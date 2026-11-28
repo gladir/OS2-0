@@ -1,0 +1,80 @@
+<%
+{ UniPascal Studio - composants du tableau de bord : compteur ou liste des
+  5 derniers enregistrements d'une entite (UpMeta.RenderComponents) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust, UpRes;
+
+Var
+  Rs : RecordSet;
+  Id, N, Po : Integer;
+  Err, Act, Url, Name, Kind, En : String;
+  On_ : Boolean;
+
+Begin
+  Require('STUDIO', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Url := '/STUDIO/COMPONENTS/INDEX.PSP';
+  If IsPost Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'del' Then
+    Begin
+      ComponentDelete(Id);
+      Flash('Composant supprimé.');
+      Response.Redirect(Url);
+    End
+    Else If ComponentSave(Id, Param('Name'), Param('Kind'), IfS(Param('Kind') = 'Ressource', Param('Resource'), Param('EntityName')),
+                          ParamInt('Position', 1), Ord(ParamBool('Active')), Err) Then
+    Begin
+      Flash('Composant enregistré : il paraît au tableau de bord.');
+      Response.Redirect(Url);
+    End;
+  End;
+  PageBegin('Composants', 'STUDIO');
+  StudioTabs('COMPONENTS');
+  ShowError(Err);
+  GridBegin('Position|Composant|Type|Entité|État|');
+  N := 0;
+  Rs := Db.Query('SELECT * FROM StdComponent ORDER BY Position');
+  While Not Rs.Eof Do
+  Begin
+    Write('<tr><td>' + IntToStr(Rs['Position']) + '</td><td>' + Lnk(Url + '?id=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' +
+          H(Rs['Kind']) + '</td><td>' + H(Rs['EntityName']) + '</td><td>' + IfS(Rs['Active'] = 1, Badge('Actif'), Badge('Inactif')) +
+          '</td><td>');
+    If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '?id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer ce composant ?');
+    WriteLn('</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('STUDIO', 'W') Then
+  Begin
+    Name := ''; Kind := 'Compteur'; En := ''; Po := N + 1; On_ := True;
+    If Id > 0 Then
+    Begin
+      Rs := Db.Query('SELECT * FROM StdComponent WHERE Id = ' + IntToStr(Id));
+      If Rs.Eof Then Id := 0 Else
+      Begin
+        Name := Rs['Name']; Kind := Rs['Kind']; En := Rs['EntityName']; Po := Rs['Position']; On_ := Rs['Active'] = 1;
+      End;
+      Rs.Close;
+    End;
+    If IsPost Then
+    Begin
+      Name := Param('Name'); Kind := Param('Kind'); En := Param('EntityName'); Po := ParamInt('Position', 1); On_ := ParamBool('Active');
+    End;
+    WriteLn('<h2>' + IfS(Id > 0, 'Modifier le composant', 'Nouveau composant') + '</h2>');
+    FormBegin(Url + '?id=' + IntToStr(Id));
+    FText('Titre', 'Name', Name, True);
+    FSelect('Type', 'Kind', CompKinds, Kind);
+    FSelect('Entité (Compteur, Liste)', 'EntityName', EntityOptions, IfS(Kind <> 'Ressource', En, ''));
+    FSelect('Ressource Web (Ressource)', 'Resource', ResOptions('Page HTML|Image|Feuille de style|Script|Texte'), IfS(Kind = 'Ressource', En, ''));
+    FText('Position', 'Position', IntToStr(Po), False);
+    FCheck('Actif', 'Active', On_);
+    FButtons('Enregistrer', Url);
+    FormEnd;
+  End;
+  PageEnd;
+End.
+%>

@@ -1,0 +1,63 @@
+<%
+{ UniPascal Studio - une table : champs (type Btrieve, position, taille),
+  index et apercu des 20 premiers enregistrements }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi;
+
+Var
+  Rs : RecordSet;
+  Id, N, K : Integer;
+  Name : String;
+
+Begin
+  Require('STUDIO', 'R');
+  Id := ParamInt('id', 0);
+  Name := DbScalar('SELECT Xf$Name FROM X$File WHERE Xf$Id = ' + IntToStr(Id));
+  If Name = '' Then Response.Redirect('/STUDIO/TABLES/INDEX.PSP');
+  PageBegin('Table ' + Name, 'STUDIO');
+  StudioTabs('TABLES');
+  WriteLn('<p>Fichier : <b>' + H(DbScalar('SELECT Xf$Loc FROM X$File WHERE Xf$Id = ' + IntToStr(Id))) + '</b></p>');
+  WriteLn('<h2>Champs</h2>');
+  GridBegin('N°|Nom|Type Btrieve|<span class="num">Position</span>');
+  N := 0;
+  Rs := Db.Query('SELECT Xe$Id, Xe$Name, Xe$DataType, Xe$Offset, Xe$Size, Xe$Dec FROM X$Field WHERE Xe$File = ' + IntToStr(Id) +
+                 ' AND Xe$DataType < 200 ORDER BY Xe$Offset');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + IntToStr(Rs[0]) + '</td><td>' + H(Rs[1]) + '</td><td>' + H(BtrieveType(Rs[2], Rs[4], Rs[5])) +
+            '</td><td class="num">' + IntToStr(Rs[3]) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  GridEnd(N = 0);
+  WriteLn('<h2>Index</h2>');
+  GridBegin('Clé|Segment|Champ|Options');
+  N := 0;
+  Rs := Db.Query('SELECT Xi$Number, Xi$Part, Xi$Field, Xi$Flags FROM X$Index WHERE Xi$File = ' + IntToStr(Id) + ' ORDER BY Xi$Number, Xi$Part');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + IntToStr(Rs[0]) + '</td><td>' + IntToStr(Rs[1]) + '</td><td>' +
+            H(DbScalar('SELECT Xe$Name FROM X$Field WHERE Xe$Id = ' + IntToStr(Rs[2]))) + '</td><td>' +
+            IfS((Rs[3] Mod 2) = 1, 'doublons permis', 'unique') + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  GridEnd(N = 0);
+  WriteLn('<h2>Aperçu</h2>');
+  Rs := Db.Query('SELECT * FROM ' + Name + ' LIMIT 20');
+  Write('<table class="grid" cellspacing="0"><tr>');
+  For K := 0 To Rs.FieldCount - 1 Do Write('<th>' + H(Rs.FieldName(K)) + '</th>');
+  WriteLn('</tr>');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    Write('<tr>');
+    For K := 0 To Rs.FieldCount - 1 Do Write('<td>' + H(Clip(Rs[K], 40)) + '</td>');
+    WriteLn('</tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  PageEnd;
+End.
+%>

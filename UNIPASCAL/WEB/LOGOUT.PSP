@@ -1,0 +1,8 @@
+<%
+{ UniPascal - deconnexion }
+Uses UpCore, UpDb, UpSec;
+Begin
+  Logout;
+  Response.Redirect('/LOGIN.PSP');
+End.
+%>

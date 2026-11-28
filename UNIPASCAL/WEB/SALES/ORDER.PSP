@@ -1,0 +1,185 @@
+<%
+{ UniPascal - commande : en-tete, lignes, totaux et taxes ; Confirmer
+  (credit, stock), Livrer, Facturer, Annuler }
+Uses UpCore, UpDb, UpSec, UpLayout, UpOrder, UpAcct, UpCmd, UpForms;
+
+Var
+  O : TOrder;
+  Err, Act : String;
+  Id, N, InvId : Integer;
+  Rs : RecordSet;
+  Draft, W : Boolean;
+
+Begin
+  Require('SALES', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  If IsPost Then
+  Begin
+    Require('SALES', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Order', Id, Act, '/SALES/ORDER.PSP?id=' + IntToStr(Id), Err) Then
+    Else If ExtPost('Order', Id, Act, '/SALES/ORDER.PSP?id=' + IntToStr(Id), Err) Then
+    Else If Id = 0 Then
+    Begin
+      Id := OrderCreate(ParamInt('AccountId', 0), ParamInt('ContactId', 0), ParamInt('opp', 0), Err);
+      If Id > 0 Then
+      Begin
+        Flash('Commande créée : ajoutez les lignes.');
+        Response.Redirect('/SALES/ORDER.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'line' Then
+    Begin
+      If OrderAddLine(Id, ParamInt('ProductId', 0), ParamNum('Qty'), ParamNum('Discount'), Err) Then
+        Response.Redirect('/SALES/ORDER.PSP?id=' + IntToStr(Id));
+    End
+    Else If Act = 'delline' Then
+    Begin
+      If OrderRemoveLine(Id, ParamInt('line', 0), Err) Then Response.Redirect('/SALES/ORDER.PSP?id=' + IntToStr(Id));
+    End
+    Else If Act = 'confirm' Then
+    Begin
+      If OrderConfirm(Id, Err) Then
+      Begin
+        Flash('Commande confirmée : le stock est réservé.');
+        Response.Redirect('/SALES/ORDER.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'ship' Then
+    Begin
+      If OrderShip(Id, Err) Then
+      Begin
+        Flash('Commande livrée : le stock est sorti.');
+        Response.Redirect('/SALES/ORDER.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'invoice' Then
+    Begin
+      If OrderInvoice(Id, InvId, Err) Then
+      Begin
+        Flash('Facture créée.');
+        Response.Redirect('/FINANCE/INVOICE.PSP?id=' + IntToStr(InvId));
+      End;
+    End
+    Else If Act = 'cancel' Then
+    Begin
+      If OrderCancel(Id, Err) Then
+      Begin
+        Flash('Commande annulée.');
+        Response.Redirect('/SALES/ORDER.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If OrderDelete(Id, Err) Then
+      Begin
+        Flash('Commande supprimée.');
+        Response.Redirect('/SALES/ORDERS.PSP');
+      End;
+    End
+    Else If OrderLoad(Id, O) Then
+    Begin
+      O.ContactId := ParamInt('ContactId', 0); O.OrderDate := Param('OrderDate'); O.WarehouseId := ParamInt('WarehouseId', 1);
+      O.Notes := Param('Notes');
+      If OrderSaveHeader(O, Err) Then
+      Begin
+        Flash('Commande enregistrée.');
+        Response.Redirect('/SALES/ORDER.PSP?id=' + IntToStr(Id));
+      End;
+    End;
+  End;
+  W := Can('SALES', 'W');
+  If Id = 0 Then
+  Begin
+    { nouvelle commande : choisir le compte }
+    PageBegin('Nouvelle commande', 'ORDER');
+    ShowError(Err);
+    FormBegin('/SALES/ORDER.PSP?id=0&opp=' + IntToStr(ParamInt('opp', 0)));
+    FLookup('Compte', 'AccountId', 'SELECT Id, Name FROM CrmAccount WHERE Status = ''Actif'' ORDER BY Name',
+            IntToStr(ParamInt('account', 0)), False);
+    If W Then FButtons('Créer la commande', '/SALES/ORDERS.PSP');
+    FormEnd;
+    PageEnd;
+    Response.End;
+  End;
+  If Not OrderLoad(Id, O) Then
+  Begin
+    FlashErr('Commande introuvable.');
+    Response.Redirect('/SALES/ORDERS.PSP');
+  End;
+  Draft := O.Status = 'Brouillon';
+  PageBegin('Commande ' + O.OrderNo, 'ORDER');
+  CmdBegin;
+  Cmd('&larr; Commandes', '/SALES/ORDERS.PSP');
+  Cmd('Compte', '/CRM/ACCOUNT.PSP?id=' + IntToStr(O.AccountId));
+  If W Then
+  Begin
+    If Draft Then CmdPost('Confirmer', '/SALES/ORDER.PSP?id=' + IntToStr(Id) + '&act=confirm', '');
+    If O.Status = 'Confirmée' Then CmdPost('Livrer', '/SALES/ORDER.PSP?id=' + IntToStr(Id) + '&act=ship', 'Livrer la commande et sortir le stock ?');
+    If (O.Status = 'Livrée') And Can('FINANCE', 'W') Then CmdPost('Facturer', '/SALES/ORDER.PSP?id=' + IntToStr(Id) + '&act=invoice', '');
+    If Draft Or (O.Status = 'Confirmée') Then CmdPost('Annuler la commande', '/SALES/ORDER.PSP?id=' + IntToStr(Id) + '&act=cancel', 'Annuler cette commande ?');
+    If Draft Then CmdPost('Supprimer', '/SALES/ORDER.PSP?id=' + IntToStr(Id) + '&act=delete', 'Supprimer ce brouillon ?');
+  End;
+  If O.Status = 'Facturée' Then
+    Cmd('Facture', '/FINANCE/INVOICE.PSP?id=' + DbScalar('SELECT Id FROM FinInvoice WHERE OrderId = ' + IntToStr(Id) + ' AND Status <> ''Annulée'''));
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Order', Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id));
+  CmdEnd;
+  ShowError(Err);
+  FormBegin('/SALES/ORDER.PSP?id=' + IntToStr(Id));
+  Section('Commande');
+  FRead('Statut', Badge(O.Status));
+  FRead('Compte', Lnk('/CRM/ACCOUNT.PSP?id=' + IntToStr(O.AccountId), AccountName(O.AccountId)));
+  If Draft Then
+  Begin
+    FLookup('Contact', 'ContactId', 'SELECT Id, LastName FROM CrmContact WHERE AccountId = ' + IntToStr(O.AccountId) +
+            ' ORDER BY LastName', IntToStr(O.ContactId), True);
+    FDate('Date', 'OrderDate', O.OrderDate);
+    FLookup('Entrepôt', 'WarehouseId', 'SELECT Id, Name FROM InvWarehouse ORDER BY Code', IntToStr(O.WarehouseId), False);
+    FArea('Notes', 'Notes', O.Notes);
+    If W Then FButtons('Enregistrer', '');
+  End
+  Else
+  Begin
+    FRead('Date', DateFr(O.OrderDate));
+    FRead('Notes', H(O.Notes));
+  End;
+  FormEnd;
+  WriteLn('<h2>Lignes</h2>');
+  GridBegin('Produit|<span class="num">Quantité</span>|<span class="num">Prix</span>|<span class="num">Remise</span>|<span class="num">Montant</span>|');
+  N := 0;
+  Rs := Db.Query('SELECT Id, Description, Qty, UnitPrice, Discount, Amount FROM SalOrderLine WHERE OrderId = ' + IntToStr(Id) +
+                 ' ORDER BY Id');
+  While Not Rs.Eof Do
+  Begin
+    Write('<tr><td>' + H(Rs['Description']) + '</td><td class="num">' + Num2(NumOf(Rs['Qty'])) + '</td><td class="num">' +
+          Money(NumOf(Rs['UnitPrice'])) + '</td><td class="num">' + Num2(NumOf(Rs['Discount'])) + ' %</td><td class="num">' +
+          Money(NumOf(Rs['Amount'])) + '</td><td>');
+    If Draft And W Then CmdPost('Retirer', '/SALES/ORDER.PSP?id=' + IntToStr(Id) + '&act=delline&line=' + IntToStr(Rs['Id']), '');
+    WriteLn('</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  WriteLn('<tr><td colspan="4">Sous-total</td><td class="num">' + Money(O.SubTotal) + '</td><td></td></tr>');
+  WriteLn('<tr><td colspan="4">' + H(TaxName(1)) + ' (' + Num2(TaxRate(1)) + ' %)</td><td class="num">' + Money(O.Tax1) + '</td><td></td></tr>');
+  WriteLn('<tr><td colspan="4">' + H(TaxName(2)) + ' (' + Num2(TaxRate(2)) + ' %)</td><td class="num">' + Money(O.Tax2) + '</td><td></td></tr>');
+  WriteLn('<tr class="total"><td colspan="4">Total</td><td class="num">' + Money(O.Total) + '</td><td></td></tr>');
+  GridEnd(False);
+  If Draft And W Then
+  Begin
+    WriteLn('<h2>Ajouter une ligne</h2>');
+    FormBegin('/SALES/ORDER.PSP?id=' + IntToStr(Id) + '&act=line');
+    FLookup('Produit', 'ProductId', 'SELECT Id, CONCAT(Code, '' - '', Name) FROM SalProduct WHERE Active = 1 ORDER BY Code', '', False);
+    FText('Quantité', 'Qty', '1', True);
+    FText('Remise (%)', 'Discount', '0', False);
+    FButtons('Ajouter', '');
+    FormEnd;
+  End;
+  { champs ajoutes et sous-listes du Studio }
+  ExtBlock('Order', Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id), W);
+  ExtSubgrids('Order', Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id));
+  PageEnd;
+End.
+%>

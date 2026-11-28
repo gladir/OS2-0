@@ -1,0 +1,55 @@
+<%
+{ UniPascal - liste des pistes }
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
+
+Var
+  CmdSel : Boolean;
+  Rs : RecordSet;
+  Q, St, Where : String;
+  Page, Size, Total, N : Integer;
+
+Begin
+  Require('CRM', 'R');
+  Q := Param('q'); St := Param('st');
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  If St = '' Then Where := '(Status = ''Nouvelle'' OR Status = ''Contactée'')'
+  Else If St = 'toutes' Then Where := ''
+  Else Where := 'Status = ' + SqlS(St);
+  If Q <> '' Then
+  Begin
+    If Where <> '' Then Where := Where + ' AND ';
+    Where := Where + '(Subject LIKE ' + SqlS('%' + Q + '%') + ' OR Company LIKE ' + SqlS('%' + Q + '%') +
+             ' OR LastName LIKE ' + SqlS('%' + Q + '%') + ')';
+  End;
+  Total := DbCount('CrmLead', Where);
+  PageBegin('Pistes', 'LEAD');
+  CmdBegin;
+  If Can('CRM', 'W') Then Cmd('+ Nouvelle piste', '/CRM/LEAD.PSP');
+  Cmd('À traiter', '/CRM/LEADS.PSP');
+  Cmd('Qualifiées', '/CRM/LEADS.PSP?st=' + UrlE('Qualifiée'));
+  Cmd('Disqualifiées', '/CRM/LEADS.PSP?st=' + UrlE('Disqualifiée'));
+  Cmd('Toutes', '/CRM/LEADS.PSP?st=toutes');
+  CmdBarList('Lead', CmdSel);
+  CmdEnd;
+  SearchBox('/CRM/LEADS.PSP', Q, 'Objet, entreprise ou nom');
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT Id, Subject, FirstName, LastName, Company, Source, Status, EstValue, Created FROM CrmLead' + Where +
+                 ' ORDER BY Created DESC LIMIT ' + IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Objet|Personne|Entreprise|Source|Statut|<span class="num">Valeur estimée</span>|Créée le');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + Lnk('/CRM/LEAD.PSP?id=' + IntToStr(Rs['Id']), Rs['Subject']) + '</td><td>' +
+            H(Rs['FirstName'] + ' ' + Rs['LastName']) + '</td><td>' + H(Rs['Company']) + '</td><td>' + H(Rs['Source']) +
+            '</td><td>' + Badge(Rs['Status']) + '</td><td class="num">' + Money(NumOf(Rs['EstValue'])) + '</td><td>' +
+            DateFr(Rs['Created']) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/CRM/LEADS.PSP?q=' + UrlE(Q) + '&st=' + UrlE(St));
+  PageEnd;
+End.
+%>

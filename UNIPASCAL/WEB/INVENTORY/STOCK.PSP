@@ -1,0 +1,64 @@
+<%
+{ UniPascal - etat des stocks ; ajustement apres inventaire physique }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStock;
+
+Var
+  Rs : RecordSet;
+  Err : String;
+  N, Wh : Integer;
+  Av : Double;
+
+Begin
+  Require('INVENTORY', 'R');
+  Err := '';
+  Wh := ParamInt('wh', 1);
+  If IsPost Then
+  Begin
+    Require('INVENTORY', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If StockAdjust(ParamInt('ProductId', 0), Wh, ParamNum('Counted'), 'Inventaire : ' + Param('Reference'), Err) Then
+    Begin
+      Flash('Stock ajusté.');
+      Response.Redirect('/INVENTORY/STOCK.PSP?wh=' + IntToStr(Wh));
+    End;
+  End;
+  PageBegin('Stocks', 'STOCK');
+  CmdBegin;
+  Rs := Db.Query('SELECT Id, Name FROM InvWarehouse ORDER BY Code');
+  While Not Rs.Eof Do
+  Begin
+    Cmd(H(Rs['Name']), '/INVENTORY/STOCK.PSP?wh=' + IntToStr(Rs['Id']));
+    Rs.Next;
+  End;
+  Cmd('Mouvements', '/INVENTORY/MOVES.PSP');
+  CmdEnd;
+  ShowError(Err);
+  WriteLn('<p>Entrepôt : <b>' + H(DbScalar('SELECT Name FROM InvWarehouse WHERE Id = ' + IntToStr(Wh))) + '</b></p>');
+  GridBegin('Produit|<span class="num">En main</span>|<span class="num">Réservé</span>|<span class="num">Disponible</span>|<span class="num">Seuil</span>|');
+  N := 0;
+  Rs := Db.Query('SELECT Id, Code, Name, ReorderLevel FROM SalProduct WHERE Active = 1 AND Category <> ''Services'' ORDER BY Code');
+  While Not Rs.Eof Do
+  Begin
+    Av := Available(Rs['Id'], Wh);
+    WriteLn('<tr><td>' + Lnk('/SALES/PRODUCT.PSP?id=' + IntToStr(Rs['Id']), Rs['Code'] + ' - ' + Rs['Name']) +
+            '</td><td class="num">' + Num2(OnHand(Rs['Id'], Wh)) + '</td><td class="num">' + Num2(Reserved(Rs['Id'], Wh)) +
+            '</td><td class="num">' + Num2(Av) + '</td><td class="num">' + IntToStr(Rs['ReorderLevel']) + '</td><td>' +
+            IfS(Av <= Rs['ReorderLevel'], Badge('À commander'), '') + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('INVENTORY', 'W') Then
+  Begin
+    WriteLn('<h2>Ajuster après un inventaire physique</h2>');
+    FormBegin('/INVENTORY/STOCK.PSP?wh=' + IntToStr(Wh));
+    FLookup('Produit', 'ProductId', 'SELECT Id, CONCAT(Code, '' - '', Name) FROM SalProduct WHERE Active = 1 AND Category <> ''Services'' ORDER BY Code', '', False);
+    FText('Quantité comptée', 'Counted', '', True);
+    FText('Référence', 'Reference', '', False);
+    FButtons('Ajuster', '');
+    FormEnd;
+  End;
+  PageEnd;
+End.
+%>

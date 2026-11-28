@@ -1,0 +1,162 @@
+<%
+{ UniPascal - fiche d'un compte : formulaire, contacts, opportunites,
+  commandes, factures et activites du compte }
+Uses UpCore, UpDb, UpSec, UpLayout, UpAcct, UpCmd, UpForms;
+
+Var
+  A : TAccount;
+  Err, Act : String;
+  Id, N : Integer;
+  Rs : RecordSet;
+  Edit : Boolean;
+
+Begin
+  Require('CRM', 'R');
+  Id := ParamInt('id', 0);
+  Act := Param('act');
+  Err := '';
+  AccountNew(A);
+  If Id > 0 Then
+    If Not AccountLoad(Id, A) Then
+    Begin
+      FlashErr('Compte introuvable.');
+      Response.Redirect('/CRM/ACCOUNTS.PSP');
+    End;
+  If IsPost Then
+  Begin
+    Require('CRM', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/ACCOUNT.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Account', Id, Act, '/CRM/ACCOUNT.PSP?id=' + IntToStr(Id), Err) Then
+    Else If Act = 'delete' Then
+    Begin
+      If AccountDelete(Id, Err) Then
+      Begin
+        Flash('Compte supprimé.');
+        Response.Redirect('/CRM/ACCOUNTS.PSP');
+      End;
+    End
+    Else
+    Begin
+      AccountFromForm(A);
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Account', A.Id, Err) Then
+      Else If AccountSave(A, Err) Then
+      Begin
+        ExtSave('Account', A.Id);
+        Flash('Compte enregistré : ' + A.Name);
+        Response.Redirect('/CRM/ACCOUNT.PSP?id=' + IntToStr(A.Id));
+      End;
+    End;
+  End;
+  Edit := Can('CRM', 'W');
+  If A.Id = 0 Then PageBegin('Nouveau compte', 'ACCOUNT') Else PageBegin(A.Name, 'ACCOUNT');
+  CmdBegin;
+  Cmd('&larr; Comptes', '/CRM/ACCOUNTS.PSP');
+  If (A.Id > 0) And Edit Then
+  Begin
+    Cmd('+ Contact', '/CRM/CONTACT.PSP?account=' + IntToStr(A.Id));
+    Cmd('+ Opportunité', '/CRM/OPP.PSP?account=' + IntToStr(A.Id));
+    Cmd('+ Activité', '/CRM/ACTIVITY.PSP?ent=Account&reg=' + IntToStr(A.Id));
+    If Can('SALES', 'W') Then Cmd('+ Commande', '/SALES/ORDER.PSP?account=' + IntToStr(A.Id));
+    CmdPost('Supprimer', '/CRM/ACCOUNT.PSP?id=' + IntToStr(A.Id) + '&act=delete', 'Supprimer ce compte ?');
+  End;
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Account', Id, '/CRM/ACCOUNT.PSP?id=' + IntToStr(Id));
+  CmdEnd;
+  ShowError(Err);
+  If A.Id > 0 Then
+  Begin
+    KpiBegin;
+    Kpi('Chiffre d''affaires', Money(AccountRevenue(A.Id)), '/SALES/ORDERS.PSP?account=' + IntToStr(A.Id));
+    Kpi('Solde à recevoir', Money(AccountBalance(A.Id)), '/FINANCE/INVOICES.PSP?account=' + IntToStr(A.Id));
+    Kpi('Opportunités ouvertes', IntToStr(DbCount('CrmOpportunity', 'AccountId = ' + IntToStr(A.Id) +
+        ' AND Stage <> ''Gagnée'' AND Stage <> ''Perdue''')), '/CRM/OPPS.PSP?account=' + IntToStr(A.Id));
+    KpiEnd;
+  End;
+  FormBegin('/CRM/ACCOUNT.PSP?id=' + IntToStr(A.Id));
+  Section('Compte');
+  If A.Id > 0 Then FRead('Numéro', H(A.AccountNo));
+  FText('Nom', 'Name', A.Name, True);
+  FSelect('Secteur', 'Industry', Industries, A.Industry);
+  FSelect('Statut', 'Status', AccountStatuses, A.Status);
+  FText('Limite de crédit', 'CreditLimit', Num2(A.CreditLimit), False);
+  FLookup('Responsable', 'OwnerId', 'SELECT Id, FullName FROM SecUser WHERE Active = 1 ORDER BY FullName', IntToStr(A.OwnerId), False);
+  Section('Coordonnées');
+  FText('Téléphone', 'Phone', A.Phone, False);
+  FText('Courriel', 'Email', A.Email, False);
+  FText('Site Web', 'Website', A.Website, False);
+  FText('Adresse', 'Address', A.Address, False);
+  FText('Ville', 'City', A.City, False);
+  FText('Province', 'Province', A.Province, False);
+  FText('Code postal', 'PostalCode', A.PostalCode, False);
+  FText('Pays', 'Country', A.Country, False);
+  FArea('Notes', 'Notes', A.Notes);
+  ExtFields('Account', A.Id);
+  If Edit Then FButtons('Enregistrer', '/CRM/ACCOUNTS.PSP');
+  FormEnd;
+  ExtSubgrids('Account', A.Id, '/CRM/ACCOUNT.PSP?id=' + IntToStr(A.Id));
+  If A.Id > 0 Then
+  Begin
+    WriteLn('<h2>Contacts</h2>');
+    GridBegin('Nom|Fonction|Courriel|Téléphone');
+    N := 0;
+    Rs := Db.Query('SELECT Id, FirstName, LastName, JobTitle, Email, Phone FROM CrmContact WHERE AccountId = ' +
+                   IntToStr(A.Id) + ' ORDER BY LastName');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + Lnk('/CRM/CONTACT.PSP?id=' + IntToStr(Rs['Id']), Rs['FirstName'] + ' ' + Rs['LastName']) +
+              '</td><td>' + H(Rs['JobTitle']) + '</td><td>' + H(Rs['Email']) + '</td><td>' + H(Rs['Phone']) + '</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+    WriteLn('<h2>Opportunités</h2>');
+    GridBegin('Nom|Étape|Probabilité|<span class="num">Montant</span>|Clôture prévue');
+    N := 0;
+    Rs := Db.Query('SELECT Id, Name, Stage, Probability, Amount, CloseDate FROM CrmOpportunity WHERE AccountId = ' +
+                   IntToStr(A.Id) + ' ORDER BY CloseDate');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + Lnk('/CRM/OPP.PSP?id=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' + Badge(Rs['Stage']) +
+              '</td><td>' + IntToStr(Rs['Probability']) + ' %</td><td class="num">' + Money(NumOf(Rs['Amount'])) +
+              '</td><td>' + DateFr(Rs['CloseDate']) + '</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+    If Can('SALES', 'R') Then
+    Begin
+      WriteLn('<h2>Commandes</h2>');
+      GridBegin('Numéro|Date|Statut|<span class="num">Total</span>');
+      N := 0;
+      Rs := Db.Query('SELECT Id, OrderNo, OrderDate, Status, Total FROM SalOrder WHERE AccountId = ' + IntToStr(A.Id) +
+                     ' ORDER BY OrderDate DESC');
+      While Not Rs.Eof Do
+      Begin
+        WriteLn('<tr><td>' + Lnk('/SALES/ORDER.PSP?id=' + IntToStr(Rs['Id']), Rs['OrderNo']) + '</td><td>' +
+                DateFr(Rs['OrderDate']) + '</td><td>' + Badge(Rs['Status']) + '</td><td class="num">' +
+                Money(NumOf(Rs['Total'])) + '</td></tr>');
+        N := N + 1;
+        Rs.Next;
+      End;
+      GridEnd(N = 0);
+    End;
+    WriteLn('<h2>Activités</h2>');
+    GridBegin('Type|Objet|Échéance|État');
+    N := 0;
+    Rs := Db.Query('SELECT Id, Kind, Subject, DueDate, Done FROM CrmActivity WHERE RegId = ' + IntToStr(A.Id) +
+                   ' AND RegEntity = ''Account'' ORDER BY DueDate');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + H(Rs['Kind']) + '</td><td>' + Lnk('/CRM/ACTIVITY.PSP?id=' + IntToStr(Rs['Id']), Rs['Subject']) +
+              '</td><td>' + DateFr(Rs['DueDate']) + '</td><td>' + IfS(Rs['Done'] = 1, Badge('Terminée'), Badge('Ouverte')) +
+              '</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+  End;
+  PageEnd;
+End.
+%>

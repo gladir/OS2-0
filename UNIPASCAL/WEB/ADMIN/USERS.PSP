@@ -1,0 +1,31 @@
+<%
+{ UniPascal - utilisateurs }
+Uses UpCore, UpDb, UpSec, UpLayout;
+
+Var
+  Rs : RecordSet;
+  N : Integer;
+
+Begin
+  Require('ADMIN', 'R');
+  PageBegin('Utilisateurs', 'USER');
+  CmdBegin;
+  If Can('ADMIN', 'W') Then Cmd('+ Nouvel utilisateur', '/ADMIN/USER.PSP');
+  CmdEnd;
+  GridBegin('Identifiant|Nom|Courriel|Rôle|Dernière connexion|État');
+  N := 0;
+  Rs := Db.Query('SELECT Id, Login, FullName, Email, RoleId, LastLogin, Active, LockedUntil FROM SecUser ORDER BY Login');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + Lnk('/ADMIN/USER.PSP?id=' + IntToStr(Rs['Id']), Rs['Login']) + '</td><td>' + H(Rs['FullName']) +
+            '</td><td>' + H(Rs['Email']) + '</td><td>' + H(DbScalar('SELECT Name FROM SecRole WHERE Id = ' + IntToStr(Rs['RoleId']))) +
+            '</td><td>' + H(Rs['LastLogin']) + '</td><td>' + IfS(Rs['Active'] = 1, IfS(Rs['LockedUntil'] > NowIso,
+            Badge('Verrouillé'), Badge('Actif')), Badge('Inactif')) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  PageEnd;
+End.
+%>

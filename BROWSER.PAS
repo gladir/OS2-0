@@ -119,7 +119,7 @@ Const
   CM_BACK = 111; CM_FORWARD = 112; CM_RELOAD = 113; CM_STOP = 114; CM_HOME = 115;
   CM_SOURCE = 121; CM_IMAGES = 122; CM_BIGFONT = 123;
   CM_ADDMARK = 131; CM_MARKS = 132;
-  CM_SETHOME = 141; CM_PROXY = 142;
+  CM_SETHOME = 141; CM_PROXY = 142; CM_CLEARCK = 143;
   CM_HELP = 151; CM_ABOUT = 152;
   CM_QR = 161; CM_DEVTOOLS = 162; CM_OPENLINK = 163; CM_QRLINK = 164; CM_COPYLINK = 165; CM_INSPECT = 166;
   CM_HIST0 = 300;                     { 300..315 : pages de l'historique (menu Aller) }
@@ -175,7 +175,11 @@ Const
 
   { types de controles de formulaire }
   CT_TEXT = 1; CT_PASSWORD = 2; CT_SUBMIT = 3; CT_CHECK = 4; CT_RADIO = 5; CT_SELECT = 6;
-  CT_TEXTAREA = 7; CT_HIDDEN = 8; CT_BUTTON = 9; CT_RESET = 10; CT_IMAGE = 11;
+  CT_TEXTAREA = 7; CT_HIDDEN = 8; CT_BUTTON = 9; CT_RESET = 10; CT_IMAGE = 11; CT_FILE = 12;
+  { boite de saisie : fichier a joindre a un <input type="file"> }
+  DM_UPLOAD = 5;
+  { corps des requetes POST (formulaires, fichiers joints) : 1 Mo au plus }
+  POST_MAX = 1048576;
 
 Type
   PLong = ^LongInt;
@@ -265,6 +269,7 @@ Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryWindowText(H, Cch, P : LongInt) : LongInt; External 'PMWIN';
 Function WinSetFocus(HD, H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryFocus(HD : LongInt) : LongInt; External 'PMWIN';
+Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
 Function WinSetActiveWindow(HD, H : LongInt) : LongInt; External 'PMWIN';
 Function WinSetPointer(HD, H : LongInt) : LongInt; External 'PMWIN';
 Function WinQuerySysPointer(HD, Id, Ld : LongInt) : LongInt; External 'PMWIN';
@@ -938,6 +943,9 @@ Var
   FBusy, FDone, FAbort : LongInt;
   FHdr : Array[0..8191] Of Byte;
   FNet : Array[0..16383] Of Byte;
+  { corps de la requete POST : FPost <> '' (marque) et PostBuf/PostLen, type PostCT }
+  PostBuf, PostLen : LongInt;
+  PostCT : String;
   ProxyHost : String;
   ProxyPort : LongInt;
   NetReady : LongInt;
@@ -1103,6 +1111,203 @@ Begin
 End;
 
 { une requete HTTP ; FStatus : code HTTP, ou -1 (erreur, FErr) }
+{ ==================================================================== }
+{ Cookies HTTP (RFC 6265) : Set-Cookie des reponses (redirections       }
+{ comprises), en-tete Cookie des requetes selon l'hote et le chemin ;   }
+{ attributs Domain, Path, Max-Age, Expires, Secure, HttpOnly. Gardes    }
+{ pendant la session du navigateur ; document.cookie lit et ecrit le    }
+{ meme magasin (sauf les cookies HttpOnly).                             }
+{ ==================================================================== }
+
+Const
+  MAX_COOKIES = 96;
+
+Var
+  CkUsed, CkSecure, CkHttpOnly, CkHostOnly : Array[0..MAX_COOKIES - 1] Of Boolean;
+  CkDomain, CkPath, CkName : Array[0..MAX_COOKIES - 1] Of String[63];
+  CkValue : Array[0..MAX_COOKIES - 1] Of String;
+  CkSeq : Array[0..MAX_COOKIES - 1] Of LongInt;
+  CkCounter : LongInt;
+
+Procedure CookieClear;
+Var K : LongInt;
+Begin
+  For K := 0 To MAX_COOKIES - 1 Do CkUsed[K] := False;
+End;
+
+Function CookieCount : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To MAX_COOKIES - 1 Do If CkUsed[K] Then Inc(N);
+  CookieCount := N;
+End;
+
+{ l'hote H appartient-il au domaine D (egal, ou se termine par .D) ? }
+Function DomainMatch(H, D : String) : Boolean;
+Begin
+  DomainMatch := (H = D) Or ((Length(H) > Length(D)) And (Copy(H, Length(H) - Length(D), 255) = '.' + D));
+End;
+
+{ le chemin P de la requete est-il sous le chemin C du cookie ? }
+Function PathMatch(P, C : String) : Boolean;
+Begin
+  PathMatch := (P = C) Or ((Copy(P, 1, Length(C)) = C) And ((C[Length(C)] = '/') Or (Copy(P, Length(C) + 1, 1) = '/')));
+End;
+
+{ chemin d'une requete, sans la requete (?...) }
+Function UrlPathOnly(P : String) : String;
+Var K : LongInt;
+Begin
+  K := Pos('?', P);
+  If K > 0 Then P := Copy(P, 1, K - 1);
+  If P = '' Then P := '/';
+  UrlPathOnly := P;
+End;
+
+{ annee d'une date HTTP (Expires=Thu, 01 Jan 1970 00:00:00 GMT) ; 0 si absente }
+Function HttpYear(S : String) : LongInt;
+Var K, Y : LongInt;
+Begin
+  HttpYear := 0;
+  For K := 1 To Length(S) - 3 Do
+    If (S[K] In ['0'..'9']) And (S[K + 1] In ['0'..'9']) And (S[K + 2] In ['0'..'9']) And (S[K + 3] In ['0'..'9']) And
+       ((K = 1) Or Not (S[K - 1] In ['0'..'9'])) Then
+    Begin
+      Y := SVal(Copy(S, K, 4), 0);
+      If (Y >= 1970) And (Y <= 9999) Then
+      Begin
+        HttpYear := Y;
+        Exit;
+      End;
+    End;
+End;
+
+{ en-tete Set-Cookie (ou affectation de document.cookie) recu de Host
+  pour le chemin ReqPath ; FromJs : document.cookie (pas de HttpOnly) }
+Procedure CookieSet(Host, ReqPath, Hdr : String; Tls, FromJs : Boolean);
+Var Nm, Vl, A, AN, AV, Dom, Pth : String; K, I, Free, Old : LongInt; Del, Sec, Ho, HostOnly : Boolean;
+    Dt : Array[0..11] Of Byte;
+Begin
+  Hdr := Hdr + ';';
+  K := Pos(';', Hdr);
+  A := TrimS(Copy(Hdr, 1, K - 1));
+  Delete(Hdr, 1, K);
+  I := Pos('=', A);
+  If I <= 1 Then Exit;
+  Nm := TrimS(Copy(A, 1, I - 1)); Vl := TrimS(Copy(A, I + 1, 255));
+  If (Length(Vl) >= 2) And (Vl[1] = '"') And (Vl[Length(Vl)] = '"') Then Vl := Copy(Vl, 2, Length(Vl) - 2);
+  Dom := ''; Pth := ''; Del := False; Sec := False; Ho := False;
+  While Pos(';', Hdr) > 0 Do
+  Begin
+    K := Pos(';', Hdr);
+    A := TrimS(Copy(Hdr, 1, K - 1));
+    Delete(Hdr, 1, K);
+    I := Pos('=', A);
+    If I > 0 Then
+    Begin
+      AN := LowStr(TrimS(Copy(A, 1, I - 1))); AV := TrimS(Copy(A, I + 1, 255));
+    End
+    Else
+    Begin
+      AN := LowStr(A); AV := '';
+    End;
+    If AN = 'domain' Then
+    Begin
+      Dom := LowStr(AV);
+      If (Dom <> '') And (Dom[1] = '.') Then Delete(Dom, 1, 1);
+    End
+    Else If AN = 'path' Then Pth := AV
+    Else If AN = 'max-age' Then
+    Begin
+      If SVal(AV, 1) <= 0 Then Del := True;
+    End
+    Else If AN = 'expires' Then
+    Begin
+      { une date passee efface le cookie (Thu, 01 Jan 1970 ...) }
+      Dummy := DosGetDateTime(LongInt(@Dt));
+      If (HttpYear(AV) > 0) And (HttpYear(AV) < (Dt[6] Or (Dt[7] Shl 8))) Then Del := True;
+    End
+    Else If AN = 'secure' Then Sec := True
+    Else If AN = 'httponly' Then Ho := True;
+  End;
+  If FromJs And Ho Then Exit;
+  { domaine : celui de la reponse, ou un domaine parent declare }
+  HostOnly := Dom = '';
+  If HostOnly Then Dom := Host
+  Else If Not DomainMatch(Host, Dom) Then Exit;
+  { chemin par defaut : dossier de la requete }
+  If (Pth = '') Or (Pth[1] <> '/') Then
+  Begin
+    Pth := UrlPathOnly(ReqPath);
+    K := Length(Pth);
+    While (K > 1) And (Pth[K] <> '/') Do Dec(K);
+    If K <= 1 Then Pth := '/' Else Pth := Copy(Pth, 1, K - 1);
+  End;
+  { remplacer le meme (nom, domaine, chemin) }
+  Free := -1; Old := -1;
+  For K := 0 To MAX_COOKIES - 1 Do
+    If CkUsed[K] Then
+    Begin
+      If (CkName[K] = Nm) And (CkDomain[K] = Dom) And (CkPath[K] = Pth) Then
+      Begin
+        If FromJs And CkHttpOnly[K] Then Exit;
+        Free := K;
+      End;
+    End
+    Else If Free < 0 Then Free := K;
+  If Del Then
+  Begin
+    If (Free >= 0) And CkUsed[Free] And (CkName[Free] = Nm) Then CkUsed[Free] := False;
+    Exit;
+  End;
+  If Free < 0 Then
+  Begin
+    { magasin plein : le plus ancien cede sa place }
+    Old := 0;
+    For K := 1 To MAX_COOKIES - 1 Do If CkSeq[K] < CkSeq[Old] Then Old := K;
+    Free := Old;
+  End;
+  Inc(CkCounter);
+  CkUsed[Free] := True; CkName[Free] := Nm; CkValue[Free] := Vl; CkDomain[Free] := Dom; CkPath[Free] := Pth;
+  CkSecure[Free] := Sec; CkHttpOnly[Free] := Ho; CkHostOnly[Free] := HostOnly; CkSeq[Free] := CkCounter;
+End;
+
+{ valeur de l'en-tete Cookie pour une requete (Host, chemin) ; FromJs :
+  document.cookie (sans les cookies HttpOnly) }
+Function CookieHeader(Host, ReqPath : String; Tls, FromJs : Boolean) : String;
+Var K : LongInt; R, P : String; Ok : Boolean;
+Begin
+  R := '';
+  P := UrlPathOnly(ReqPath);
+  For K := 0 To MAX_COOKIES - 1 Do
+    If CkUsed[K] Then
+    Begin
+      If CkHostOnly[K] Then Ok := Host = CkDomain[K] Else Ok := DomainMatch(Host, CkDomain[K]);
+      Ok := Ok And PathMatch(P, CkPath[K]) And (Tls Or Not CkSecure[K]) And Not (FromJs And CkHttpOnly[K]);
+      If Ok And (Length(R) + Length(CkName[K]) + Length(CkValue[K]) < 250) Then
+      Begin
+        If R <> '' Then R := R + '; ';
+        R := R + CkName[K] + '=' + CkValue[K];
+      End;
+    End;
+  CookieHeader := R;
+End;
+
+{ document.cookie de la page Url }
+Function JsCookieGet(Url : String) : String;
+Begin
+  JsCookieGet := '';
+  If SplitUrl(Url) And ((UScheme = 'http') Or (UScheme = 'https')) Then
+    JsCookieGet := CookieHeader(UHost, UPath, UScheme = 'https', True);
+End;
+
+Procedure JsCookieSet(Url, V : String);
+Begin
+  If SplitUrl(Url) And ((UScheme = 'http') Or (UScheme = 'https')) Then
+    CookieSet(UHost, UPath, V, UScheme = 'https', True);
+End;
+
 Procedure HttpOnce(Url : String);
 Var S, K, N, Hl, Port, St, Clen, Chunk, Ln, I : LongInt;
     Ad : Array[0..15] Of Byte; Ip : TIp4;
@@ -1191,6 +1396,9 @@ Begin
   End;
   Req := 'Accept-Language: fr-CA, fr, en' + #13#10 + 'Accept-Charset: utf-8, iso-8859-1' + #13#10 +
          'Accept-Encoding: identity' + #13#10 + 'Connection: close' + #13#10;
+  Line := CookieHeader(UHost, UPath, Tls, False);
+  If Line <> '' Then Req := Req + 'Cookie: ' + Line + #13#10;
+  Line := '';
   For I := 1 To Length(Req) Do
   Begin
     FNet[K] := Ord(Req[I]);
@@ -1198,8 +1406,7 @@ Begin
   End;
   If FPost <> '' Then
   Begin
-    Req := 'Content-Type: application/x-www-form-urlencoded' + #13#10 + 'Content-Length: ' +
-           IStr(Length(FPost)) + #13#10;
+    Req := 'Content-Type: ' + PostCT + #13#10 + 'Content-Length: ' + IStr(PostLen) + #13#10;
     For I := 1 To Length(Req) Do
     Begin
       FNet[K] := Ord(Req[I]);
@@ -1207,16 +1414,28 @@ Begin
     End;
   End;
   FNet[K] := 13; FNet[K + 1] := 10; K := K + 2;
-  For I := 1 To Length(FPost) Do
-  Begin
-    FNet[K] := Ord(FPost[I]);
-    Inc(K);
-  End;
   If NSend(S, LongInt(@FNet), K) <> K Then
   Begin
     FErr := 'Envoi de la requete impossible a ' + Host + '.';
     NClose(S);
     Exit;
+  End;
+  { corps (formulaire, fichiers joints) par tranches de 8 Ko }
+  If FPost <> '' Then
+  Begin
+    I := 0;
+    While I < PostLen Do
+    Begin
+      K := PostLen - I;
+      If K > 8192 Then K := 8192;
+      If NSend(S, PostBuf + I, K) <> K Then
+      Begin
+        FErr := 'Envoi du formulaire impossible a ' + Host + '.';
+        NClose(S);
+        Exit;
+      End;
+      I := I + K;
+    End;
   End;
   { reponse : en-tetes puis corps (Content-Length, blocs ou fin de
     connexion) }
@@ -1267,6 +1486,7 @@ Begin
               HVal := TrimS(Copy(Line, K + 1, 255));
               If HName = 'content-type' Then FCType := LowStr(HVal)
               Else If HName = 'location' Then FLocation := HVal
+              Else If HName = 'set-cookie' Then CookieSet(UHost, UPath, HVal, Tls, False)
               Else If HName = 'content-length' Then Clen := SVal(HVal, -1)
               Else If (HName = 'transfer-encoding') And (Pos('chunked', LowStr(HVal)) > 0) Then Chunked := True;
             End;
@@ -1469,12 +1689,110 @@ Begin
   FetchThread := 0;
 End;
 
+{ --- corps des requetes POST --- }
+
+Procedure PostReset;
+Begin
+  If PostBuf = 0 Then
+    If DosAllocMem(LongInt(@PostBuf), POST_MAX, $13) <> 0 Then PostBuf := 0;
+  PostLen := 0;
+End;
+
+Procedure PostByte(V : LongInt);
+Begin
+  If (PostBuf = 0) Or (PostLen >= POST_MAX) Then Exit;
+  WrB(PostBuf + PostLen, V);
+  Inc(PostLen);
+End;
+
+Procedure PostAdd(S : String);
+Var I : LongInt;
+Begin
+  For I := 1 To Length(S) Do PostByte(Ord(S[I]));
+End;
+
+{ texte de la page (page de codes) en UTF-8 }
+Procedure PostUtf(S : String);
+Var I, U : LongInt;
+Begin
+  For I := 1 To Length(S) Do
+  Begin
+    U := CpToUni(Ord(S[I]));
+    If U < $80 Then PostByte(U)
+    Else If U < $800 Then
+    Begin
+      PostByte($C0 Or (U Shr 6)); PostByte($80 Or (U And 63));
+    End
+    Else
+    Begin
+      PostByte($E0 Or (U Shr 12)); PostByte($80 Or ((U Shr 6) And 63)); PostByte($80 Or (U And 63));
+    End;
+  End;
+End;
+
+{ codage application/x-www-form-urlencoded, sans limite de longueur }
+Procedure PostEnc(S : String);
+Var I, U, B, J, N : LongInt; Bs : Array[0..3] Of LongInt;
+Const Hx : String[16] = '0123456789ABCDEF';
+Begin
+  For I := 1 To Length(S) Do
+    If S[I] In ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '*'] Then PostByte(Ord(S[I]))
+    Else If S[I] = ' ' Then PostByte(Ord('+'))
+    Else
+    Begin
+      U := CpToUni(Ord(S[I]));
+      If U < $80 Then
+      Begin
+        Bs[0] := U; N := 1;
+      End
+      Else If U < $800 Then
+      Begin
+        Bs[0] := $C0 Or (U Shr 6); Bs[1] := $80 Or (U And 63); N := 2;
+      End
+      Else
+      Begin
+        Bs[0] := $E0 Or (U Shr 12); Bs[1] := $80 Or ((U Shr 6) And 63); Bs[2] := $80 Or (U And 63); N := 3;
+      End;
+      For J := 0 To N - 1 Do
+      Begin
+        B := Bs[J];
+        PostByte(Ord('%')); PostByte(Ord(Hx[(B Shr 4) + 1])); PostByte(Ord(Hx[(B And 15) + 1]));
+      End;
+    End;
+End;
+
+{ contenu d'un fichier local ; faux s'il ne peut pas etre lu ou depasse la place }
+Function PostFile(F : String) : Boolean;
+Var B : Array[0..299] Of Byte; H, Act, N : LongInt;
+Begin
+  PostFile := False;
+  If PostBuf = 0 Then Exit;
+  PutZ(LongInt(@B), F);
+  H := 0; Act := 0;
+  If DosOpen(LongInt(@B), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  Repeat
+    N := 0;
+    If POST_MAX - PostLen <= 0 Then Break;
+    If DosRead(H, PostBuf + PostLen, MinI(8192, POST_MAX - PostLen), LongInt(@N)) <> 0 Then N := 0;
+    PostLen := PostLen + N;
+  Until N <= 0;
+  Dummy := DosClose(H);
+  PostFile := PostLen < POST_MAX;
+End;
+
 { lance un chargement ; faux si un chargement est deja en cours }
 Function StartFetch(Url, Post : String; Target : LongInt) : Boolean;
 Begin
   StartFetch := False;
   If FBusy <> 0 Then Exit;
   FUrl := Url; FPost := Post; FTarget := Target;
+  { Post = #1 : le corps est deja dans PostBuf (SubmitForm) ; sinon c'est le texte de Post }
+  If (Post <> '') And (Post <> #1) Then
+  Begin
+    PostReset;
+    PostAdd(Post);
+    PostCT := 'application/x-www-form-urlencoded';
+  End;
   FDone := 0; FAbort := 0; FBusy := 1; FBytes := 0; FTotal := 0;
   If DosCreateThread(LongInt(@ThreadTid), LongInt(@FetchThread), 0, 0, 65536) <> 0 Then
   Begin
@@ -2372,6 +2690,30 @@ Begin
   NodeText := S;
 End;
 
+{ longueur du texte brut d'un element (fins de ligne comprises) ; Nl : il
+  contient une fin de ligne }
+Function RawTextLen(N : PNode; Var Nl : Boolean) : LongInt;
+Var C : PNode; T, K : LongInt;
+Begin
+  T := 0;
+  If N <> Nil Then
+  Begin
+    C := N^.First;
+    While C <> Nil Do
+    Begin
+      If C^.Kind = NODE_TEXT Then
+      Begin
+        T := T + C^.TLen;
+        For K := 0 To C^.TLen - 1 Do
+          If (RdB(C^.Txt + K) = 10) Or (RdB(C^.Txt + K) = 13) Then Nl := True;
+      End
+      Else If C^.Tag <> TAG_SCRIPT Then T := T + RawTextLen(C, Nl);
+      C := C^.Next;
+    End;
+  End;
+  RawTextLen := T;
+End;
+
 { ==================================================================== }
 { Feuilles de style (d'apres le parseur CSS du navigateur d'origine,    }
 { restreint aux proprietes utiles a l'affichage)                        }
@@ -3023,6 +3365,9 @@ Var
   CtType, CtForm, CtSel, CtImg : Array[0..MAX_CTRLS - 1] Of LongInt;
   CtNode : Array[0..MAX_CTRLS - 1] Of PNode;
   CtChk : Array[0..MAX_CTRLS - 1] Of Boolean;
+  { zone de texte longue ou sur plusieurs lignes : son texte reste celui de
+    la page (arene) et part entier avec le formulaire ; non modifiable ici }
+  CtLong : Array[0..MAX_CTRLS - 1] Of Boolean;
   CtVal : Array[0..MAX_CTRLS - 1] Of String;
   CtX, CtY, CtW, CtH : Array[0..MAX_CTRLS - 1] Of LongInt;
   FocusCtl : LongInt;
@@ -3059,7 +3404,7 @@ Begin
         Else If T = 'button' Then CtlTypeOf := CT_BUTTON
         Else If T = 'reset' Then CtlTypeOf := CT_RESET
         Else If T = 'image' Then CtlTypeOf := CT_IMAGE
-        Else If T = 'file' Then CtlTypeOf := CT_BUTTON
+        Else If T = 'file' Then CtlTypeOf := CT_FILE
         Else CtlTypeOf := CT_TEXT;
       End;
   End;
@@ -3098,7 +3443,7 @@ End;
 { premier passage sur l'arbre : formulaires, controles, images, couleurs
   du corps du document }
 Procedure ScanDoc(N : PNode; Form : LongInt);
-Var C : PNode; T, K : LongInt; S : String;
+Var C : PNode; T, K : LongInt; S : String; Nl : Boolean;
 Begin
   If N = Nil Then Exit;
   C := N^.First;
@@ -3136,7 +3481,14 @@ Begin
         C^.Aux := K + 1;
         CtType[K] := T; CtNode[K] := C; CtForm[K] := Form; CtChk[K] := HasAttr(C, 'checked');
         CtSel[K] := 0; CtImg[K] := -1;
-        If T = CT_TEXTAREA Then CtVal[K] := NodeText(C)
+        CtLong[K] := False;
+        If T = CT_TEXTAREA Then
+        Begin
+          CtVal[K] := NodeText(C);
+          Nl := False;
+          If (RawTextLen(C, Nl) > 200) Or Nl Then CtLong[K] := True;
+        End
+        Else If T = CT_FILE Then CtVal[K] := ''
         Else CtVal[K] := GetAttr(C, 'value');
         If T = CT_IMAGE Then CtImg[K] := AddImage(GetAttr(C, 'src'));
       End;
@@ -3552,6 +3904,7 @@ Begin
       CT_IMAGE : S := GetAttr(CtNode[K], 'alt');
       CT_BUTTON : S := 'Bouton';
     End;
+  If CtType[K] = CT_FILE Then S := 'Parcourir...';
   If Length(S) > 40 Then S := Copy(S, 1, 40);
   CtlLabel := S;
 End;
@@ -3593,6 +3946,7 @@ Begin
     CT_IMAGE :
       If (CtImg[K] >= 0) Then ImgSize(CtNode[K], CtImg[K], W, H)
       Else W := Length(CtlLabel(K)) * 8 + 16;
+    CT_FILE : W := 28 * 8 + 8 + 104;
     CT_HIDDEN : W := 0;
   Else
     W := Length(CtlLabel(K)) * 8 + 20;
@@ -3996,8 +4350,37 @@ Begin
     If CMx^[K] < CMn^[K] Then CMx^[K] := CMn^[K];
 End;
 
+{ premiere cellule (td, th) d'un tableau, hors tableaux imbriques }
+Function FirstCell(N : PNode) : PNode;
+Var C, R : PNode;
+Begin
+  FirstCell := Nil;
+  C := N^.First;
+  While C <> Nil Do
+  Begin
+    If C^.Kind = NODE_ELEM Then
+    Begin
+      If (C^.Tag = TAG_TD) Or (C^.Tag = TAG_TH) Then
+      Begin
+        FirstCell := C;
+        Exit;
+      End;
+      If C^.Tag <> TAG_TABLE Then
+      Begin
+        R := FirstCell(C);
+        If R <> Nil Then
+        Begin
+          FirstCell := R;
+          Exit;
+        End;
+      End;
+    End;
+    C := C^.Next;
+  End;
+End;
+
 Procedure TableAttrs(T : PNode; Var Border, Pad, Spc : LongInt);
-Var S : String;
+Var S : String; C : PNode; Cs : PStyle;
 Begin
   Border := 0;
   If HasAttr(T, 'border') Then
@@ -4006,6 +4389,21 @@ Begin
     If S = '' Then Border := 1 Else Border := MinI(8, MaxI(0, SVal(S, 1)));
   End;
   Pad := MinI(30, MaxI(0, SVal(GetAttr(T, 'cellpadding'), 1)));
+  { sans cellpadding : le padding des cellules de la feuille de style
+    (table.grid td { padding: 6px 8px }), d'apres la premiere cellule }
+  If Not HasAttr(T, 'cellpadding') Then
+  Begin
+    C := FirstCell(T);
+    If C <> Nil Then
+    Begin
+      Cs := NodeStyle(C);
+      If Cs <> Nil Then
+      Begin
+        If Cs^.PadL > Pad Then Pad := MinI(12, Cs^.PadL);
+        If Cs^.PadR > Pad Then Pad := MinI(12, Cs^.PadR);
+      End;
+    End;
+  End;
   Spc := MinI(30, MaxI(0, SVal(GetAttr(T, 'cellspacing'), 2)));
 End;
 
@@ -9028,7 +9426,6 @@ End;
 
 { ---------------- objets natifs et DOM ---------------- }
 
-Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
 
 Var
   JsDocObj, JsConObj, JsMathObj, JsJsonObj, JsNavObj, JsLocObj, JsScrObj, JsHistObj, JsStoreObj : PJObj;
@@ -10404,7 +10801,7 @@ Begin
             If Nm = 'title' Then JvStr(R, JsPageTitle)
             Else If (Nm = 'URL') Or (Nm = 'documentURI') Then JvStr(R, JsPageUrl)
             Else If Nm = 'location' Then JvObjV(R, JsLocObj)
-            Else If Nm = 'cookie' Then JvStr(R, JsDocCookie)
+            Else If Nm = 'cookie' Then JvStr(R, JsCookieGet(JsPageUrl))
             Else If Nm = 'readyState' Then JvStr(R, 'complete')
             Else If (Nm = 'referrer') Or (Nm = 'lastModified') Then JvStr(R, '')
             Else If Nm = 'domain' Then JsLocGet('hostname', R)
@@ -10504,11 +10901,8 @@ Begin
             End
             Else If Nm = 'cookie' Then
             Begin
-              { "nom=valeur; path=..." : la paire est gardee (session) }
-              Nm := JsToPStr(V);
-              If Pos(';', Nm) > 0 Then Nm := Copy(Nm, 1, Pos(';', Nm) - 1);
-              If JsDocCookie = '' Then JsDocCookie := Nm
-              Else If Length(JsDocCookie) + Length(Nm) < 250 Then JsDocCookie := JsDocCookie + '; ' + Nm;
+              { "nom=valeur; path=...; max-age=..." : magasin des cookies HTTP }
+              JsCookieSet(JsPageUrl, JsToPStr(V));
               Exit;
             End
             Else If Nm = 'location' Then
@@ -12470,6 +12864,8 @@ Var
   FetchU : String;
   { boites de dialogue }
   DlgFr, DlgCl, DlgEf, DlgLb, DlgMode : LongInt;
+  { controle <input type="file"> dont la boite DM_UPLOAD choisit le fichier }
+  DlgCtl : LongInt;
   DlgPrompt : String;
   IconHdr : Array[0..15] Of LongInt;
   IconBits : Array[0..32 * 32 * 3 + 64] Of Byte;
@@ -12927,6 +13323,18 @@ Begin
     Begin
       { bouton (envoyer, effacer, bouton, image sans image) }
       If (CtType[K] = CT_IMAGE) And (CtImg[K] >= 0) And (ImState[CtImg[K]] = 1) Then Exit;
+      If CtType[K] = CT_FILE Then
+      Begin
+        { fichier joint : chemin choisi puis bouton Parcourir }
+        GBoxF(X, Yb, X + W - 105, Yt, $FFFFFF);
+        Sunken(X, Yb, X + W - 105, Yt);
+        S := CtVal[K];
+        If S = '' Then S := '(aucun fichier)';
+        M := (W - 112) Div 8;
+        If Length(S) > M Then S := Copy(S, Length(S) - M + 1, M);
+        TextS(X + 4, Yt - 3, S, 0);
+        X := X + W - 100; W := 100;
+      End;
       GBoxF(X, Yb, X + W - 1, Yt, $C0C0C0);
       GBoxO(X, Yb, X + W - 1, Yt, 0);
       Bevel(X + 1, Yb + 1, X + W - 2, Yt - 1, True);
@@ -13895,8 +14303,78 @@ End;
 
 { --- formulaires --- }
 
+{ un champ du formulaire : Mode 0 GET (Q), 1 urlencoded, 2 multipart (corps PostBuf) }
+Procedure FormField(Mode : LongInt; Var Q : String; Bnd, Nm, V : String);
+Begin
+  Case Mode Of
+    0 : Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(V);
+    1 :
+      Begin
+        If PostLen > 0 Then PostByte(Ord('&'));
+        PostEnc(Nm); PostByte(Ord('=')); PostEnc(V);
+      End;
+    2 :
+      Begin
+        PostAdd('--' + Bnd + #13#10 + 'Content-Disposition: form-data; name="');
+        PostUtf(Nm);
+        PostAdd('"' + #13#10 + #13#10);
+        PostUtf(V);
+        PostAdd(#13#10);
+      End;
+  End;
+End;
+
+{ texte brut d'un element ajoute au corps : Mode 1 urlencoded, 2 UTF-8 }
+Procedure PostNodeText(N : PNode; Mode : LongInt);
+Var C : PNode; Off, M : LongInt; S : String;
+Begin
+  If N = Nil Then Exit;
+  C := N^.First;
+  While C <> Nil Do
+  Begin
+    If C^.Kind = NODE_TEXT Then
+    Begin
+      Off := 0;
+      While Off < C^.TLen Do
+      Begin
+        M := MinI(200, C^.TLen - Off);
+        S := ArGet(C^.Txt + Off, M);
+        If Mode = 1 Then PostEnc(S) Else PostUtf(S);
+        Off := Off + M;
+      End;
+    End
+    Else If C^.Tag <> TAG_SCRIPT Then PostNodeText(C, Mode);
+    C := C^.Next;
+  End;
+End;
+
+{ type d'un fichier joint d'apres son extension }
+Function FileCType(F : String) : String;
+Var E : String; K : LongInt;
+Begin
+  E := '';
+  For K := Length(F) DownTo 1 Do
+    If F[K] = '.' Then
+    Begin
+      E := LowStr(Copy(F, K + 1, 10));
+      Break;
+    End
+    Else If (F[K] = '\') Or (F[K] = '/') Then Break;
+  If E = 'css' Then FileCType := 'text/css'
+  Else If E = 'js' Then FileCType := 'application/javascript'
+  Else If (E = 'htm') Or (E = 'html') Then FileCType := 'text/html'
+  Else If (E = 'txt') Then FileCType := 'text/plain'
+  Else If E = 'png' Then FileCType := 'image/png'
+  Else If E = 'gif' Then FileCType := 'image/gif'
+  Else If (E = 'jpg') Or (E = 'jpeg') Then FileCType := 'image/jpeg'
+  Else If E = 'bmp' Then FileCType := 'image/bmp'
+  Else If E = 'svg' Then FileCType := 'image/svg+xml'
+  Else If E = 'ico' Then FileCType := 'image/x-icon'
+  Else FileCType := 'application/octet-stream';
+End;
+
 Procedure SubmitForm(K : LongInt);
-Var F, J, T : LongInt; Q, Nm, Act, Meth, U : String; N : PNode;
+Var F, J, T, Mode, I : LongInt; Q, Nm, Act, Meth, U, Bnd, Fn : String; N : PNode;
 Begin
   F := CtForm[K];
   If (F < 0) Or (F >= NForms) Then Exit;
@@ -13914,36 +14392,117 @@ Begin
   End;
   Act := GetAttr(N, 'action');
   Meth := LowStr(GetAttr(N, 'method'));
-  Q := '';
+  Q := ''; Bnd := '';
+  { POST : corps dans PostBuf, sans limite de 255 caracteres ; multipart/form-data
+    si le formulaire le demande (enctype) : les <input type="file"> y joignent
+    le contenu du fichier choisi }
+  Mode := 0;
+  If Meth = 'post' Then
+  Begin
+    PostReset;
+    If PostBuf = 0 Then
+    Begin
+      SetStatus('M' + Chr(130) + 'moire insuffisante pour envoyer le formulaire.');
+      Exit;
+    End;
+    Mode := 1;
+    If Pos('multipart/form-data', LowStr(GetAttr(N, 'enctype'))) > 0 Then
+    Begin
+      Mode := 2;
+      Bnd := '----OS2ZeroFormBoundary' + IStr(KTicks);
+    End;
+  End;
   For J := 0 To NCtls - 1 Do
     If (CtForm[J] = F) And Not HasAttr(CtNode[J], 'disabled') Then
     Begin
       Nm := GetAttr(CtNode[J], 'name');
       T := CtType[J];
       If (Nm = '') And Not ((T = CT_IMAGE) And (J = K)) Then Continue;
+      If (T = CT_TEXTAREA) And CtLong[J] And (Mode > 0) Then
+      Begin
+        { texte entier de la page, fins de ligne comprises }
+        If Mode = 1 Then
+        Begin
+          If PostLen > 0 Then PostByte(Ord('&'));
+          PostEnc(Nm); PostByte(Ord('='));
+        End
+        Else
+        Begin
+          PostAdd('--' + Bnd + #13#10 + 'Content-Disposition: form-data; name="');
+          PostUtf(Nm);
+          PostAdd('"' + #13#10 + #13#10);
+        End;
+        PostNodeText(CtNode[J], Mode);
+        If Mode = 2 Then PostAdd(#13#10);
+        Continue;
+      End;
       Case T Of
-        CT_TEXT, CT_PASSWORD, CT_HIDDEN, CT_TEXTAREA :
-          Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(CtVal[J]);
+        CT_TEXT, CT_PASSWORD, CT_HIDDEN, CT_TEXTAREA : FormField(Mode, Q, Bnd, Nm, CtVal[J]);
         CT_CHECK, CT_RADIO :
           If CtChk[J] Then
           Begin
-            If HasAttr(CtNode[J], 'value') Then Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(CtVal[J])
-            Else Q := Q + '&' + FormEncode(Nm) + '=on';
+            If HasAttr(CtNode[J], 'value') Then FormField(Mode, Q, Bnd, Nm, CtVal[J])
+            Else FormField(Mode, Q, Bnd, Nm, 'on');
           End;
-        CT_SELECT : Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(OptValue(CtNode[J], CtSel[J]));
-        CT_SUBMIT : If J = K Then Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(CtlLabel(J));
+        CT_SELECT : FormField(Mode, Q, Bnd, Nm, OptValue(CtNode[J], CtSel[J]));
+        CT_SUBMIT : If J = K Then FormField(Mode, Q, Bnd, Nm, CtlLabel(J));
+        CT_FILE :
+          If Mode = 2 Then
+          Begin
+            Fn := CtVal[J];
+            For I := Length(Fn) DownTo 1 Do
+              If (Fn[I] = '\') Or (Fn[I] = '/') Or (Fn[I] = ':') Then
+              Begin
+                Fn := Copy(Fn, I + 1, 255);
+                Break;
+              End;
+            PostAdd('--' + Bnd + #13#10 + 'Content-Disposition: form-data; name="');
+            PostUtf(Nm);
+            PostAdd('"; filename="');
+            PostUtf(Fn);
+            PostAdd('"' + #13#10 + 'Content-Type: ' + FileCType(Fn) + #13#10 + #13#10);
+            If CtVal[J] <> '' Then
+              If Not PostFile(CtVal[J]) Then
+              Begin
+                SetStatus('Fichier illisible ou trop gros (1 Mo au plus) : ' + CtVal[J]);
+                Exit;
+              End;
+            PostAdd(#13#10);
+          End
+          Else FormField(Mode, Q, Bnd, Nm, CtVal[J]);
         CT_IMAGE :
           If J = K Then
           Begin
-            If Nm <> '' Then Q := Q + '&' + FormEncode(Nm) + '.x=1&' + FormEncode(Nm) + '.y=1'
-            Else Q := Q + '&x=1&y=1';
+            If Nm <> '' Then
+            Begin
+              FormField(Mode, Q, Bnd, Nm + '.x', '1'); FormField(Mode, Q, Bnd, Nm + '.y', '1');
+            End
+            Else
+            Begin
+              FormField(Mode, Q, Bnd, 'x', '1'); FormField(Mode, Q, Bnd, 'y', '1');
+            End;
           End;
       End;
     End;
   If (Q <> '') And (Q[1] = '&') Then Delete(Q, 1, 1);
   U := ResolveUrl(BaseUrl, Act);
   If Act = '' Then U := CurUrl;
-  If Meth = 'post' Then Navigate(U, Q, True)
+  If Meth = 'post' Then
+  Begin
+    If Mode = 2 Then
+    Begin
+      PostAdd('--' + Bnd + '--' + #13#10);
+      PostCT := 'multipart/form-data; boundary=' + Bnd;
+    End
+    Else PostCT := 'application/x-www-form-urlencoded';
+    If PostLen >= POST_MAX Then
+    Begin
+      SetStatus('Formulaire trop gros (1 Mo au plus).');
+      Exit;
+    End;
+    { corps vide : une marque quand meme, pour que la requete reste un POST }
+    Navigate(U, #1, True);
+  End
   Else
   Begin
     J := Pos('?', U);
@@ -13962,17 +14521,26 @@ Begin
     Begin
       CtChk[J] := HasAttr(CtNode[J], 'checked');
       If CtType[J] = CT_TEXTAREA Then CtVal[J] := NodeText(CtNode[J])
-      Else If CtType[J] In [CT_TEXT, CT_PASSWORD] Then CtVal[J] := GetAttr(CtNode[J], 'value');
+      Else If CtType[J] In [CT_TEXT, CT_PASSWORD] Then CtVal[J] := GetAttr(CtNode[J], 'value')
+      Else If CtType[J] = CT_FILE Then CtVal[J] := '';
     End;
   InitSelects;
   RedrawView;
 End;
+
+Procedure OpenInput(Mode : LongInt; Title, Prompt, Def : String); Forward;
 
 Procedure CtlClick(K : LongInt; Shift : Boolean);
 Var J, N : LongInt; Nm : String;
 Begin
   Case CtType[K] Of
     CT_TEXT, CT_PASSWORD, CT_TEXTAREA : FocusCtl := K;
+    CT_FILE :
+      Begin
+        DlgCtl := K;
+        If CtVal[K] <> '' Then Nm := CtVal[K] Else Nm := 'C:\';
+        OpenInput(DM_UPLOAD, 'Joindre un fichier', 'Fichier ' + Chr(133) + ' envoyer (exemple : C:\LOGO.PNG) :', Nm);
+      End;
     CT_CHECK :
       Begin
         CtChk[K] := Not CtChk[K];
@@ -14014,6 +14582,13 @@ Begin
   CtlKey := False;
   K := FocusCtl;
   If (K < 0) Or (K >= NCtls) Then Exit;
+  If (CtType[K] = CT_TEXTAREA) And CtLong[K] And ((Fl And KC_KEYUP) = 0) And
+     (((Fl And KC_CHAR) <> 0) Or (((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_BACKSPACE) Or (Vk = VK_ENTER) Or (Vk = VK_NEWLINE)))) Then
+  Begin
+    SetStatus('Texte long ou sur plusieurs lignes : il est envoy' + Chr(130) + ' tel quel avec le formulaire (non modifiable ici).');
+    CtlKey := True;
+    Exit;
+  End;
   If CtType[K] In [CT_TEXT, CT_PASSWORD, CT_TEXTAREA] Then
   Begin
     If ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
@@ -14393,6 +14968,8 @@ Begin
   DlgFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('WEBINPUT'), Z2(Title), 0, 0, 0, LongInt(@DlgCl));
   If DlgFr = 0 Then Exit;
   Dummy := WinSetWindowText(DlgEf, Z(Def));
+  { texte propose selectionne : la frappe le remplace }
+  Dummy := WinSendMsg(DlgEf, EM_SETSEL, 255 Shl 16, 0);
   Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
   Dummy := WinSetWindowPos(DlgFr, HWND_TOP, MaxI(0, (Sw - 460) Div 2), MaxI(0, (Sh - 130) Div 2), 460, 130,
                            SWP_SIZE Or SWP_MOVE Or SWP_SHOW Or SWP_ZORDER Or SWP_ACTIVATE);
@@ -14509,6 +15086,20 @@ Begin
       Begin
         While Pos('\', S) > 0 Do S[Pos('\', S)] := '/';
         Navigate('file:///' + S, '', True);
+      End;
+    DM_UPLOAD :
+      If (DlgCtl >= 0) And (DlgCtl < NCtls) And (CtType[DlgCtl] = CT_FILE) Then
+      Begin
+        If S = '' Then CtVal[DlgCtl] := ''
+        Else If FileThere(S) Then
+        Begin
+          CtVal[DlgCtl] := S;
+          SetStatus('Fichier joint : ' + S);
+          If JsFire(CtNode[DlgCtl], 'change') Then ;
+          JsAfterRun;
+        End
+        Else SetStatus('Fichier introuvable : ' + S);
+        RedrawView;
       End;
     DM_PROXY :
       Begin
@@ -15912,6 +16503,15 @@ Begin
         PrfPut('BROWSER', 'ACCUEIL', CurUrl);
         SetStatus('Page d''accueil : ' + CurUrl);
       End;
+    CM_CLEARCK :
+      Begin
+        If FBusy <> 0 Then SetStatus('Un chargement est en cours : recommencez ensuite.')
+        Else
+        Begin
+          SetStatus(IStr(CookieCount) + ' cookies effaces (sessions des sites fermees).');
+          CookieClear;
+        End;
+      End;
     CM_PROXY :
       OpenInput(DM_PROXY, 'Proxy HTTP', 'Proxy (hote:port, vide : connexion directe ; https:// par tunnel CONNECT) :',
                 PrfStr('BROWSER', 'PROXY'));
@@ -16118,7 +16718,8 @@ Begin
   H1 := MenuOpen;
   MItem(MIS_TEXT, CM_SETHOME, '~D' + Chr(130) + 'finir comme page d''accueil');
   MItem(MIS_TEXT, CM_PROXY, '~Proxy...');
-  MenuClose(H1, 2);
+  MItem(MIS_TEXT, CM_CLEARCK, '~Effacer les cookies');
+  MenuClose(H1, 3);
   MItem(MIS_TEXT Or MIS_SUBMENU, 150, 'A~ide');
   H1 := MenuOpen;
   MItem(MIS_TEXT, CM_HELP, '~Utilisation' + Chr(9) + 'F1');

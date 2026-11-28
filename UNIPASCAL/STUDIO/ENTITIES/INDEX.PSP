@@ -1,0 +1,56 @@
+<%
+{ UniPascal Studio - entites personnalisees : liste et creation }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta;
+
+Var
+  Rs : RecordSet;
+  E : TEntity;
+  Err : String;
+  N : Integer;
+
+Begin
+  Require('STUDIO', 'R');
+  Err := '';
+  If IsPost Then
+  Begin
+    Require('STUDIO', 'W');
+    E.Name := Param('Name'); E.Label_ := Param('Label'); E.PluralLabel := Param('PluralLabel'); E.AppName := Param('AppName');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If EntityCreate(E, Err) Then
+    Begin
+      Flash('Entité créée : ajoutez ses champs, puis publiez-la.');
+      Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(E.Id));
+    End;
+  End;
+  PageBegin('Entités', 'STUDIO');
+  StudioTabs('ENTITIES');
+  ShowError(Err);
+  GridBegin('Entité|Nom|Table Btrieve|Version|<span class="num">Champs</span>|<span class="num">Enregistrements</span>|');
+  N := 0;
+  Rs := Db.Query('SELECT * FROM StdEntity ORDER BY Label');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + Lnk('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Rs['Id']), Rs['Label']) + '</td><td>' + H(Rs['Name']) +
+            '</td><td>' + IfS(Rs['TableName'] <> '', H(Rs['TableName'] + ' (' + Rs['FileName'] + ')'), Badge('Brouillon')) +
+            '</td><td>' + IntToStr(Rs['Version']) + '</td><td class="num">' + IntToStr(DbCount('StdField', 'EntityId = ' +
+            IntToStr(Rs['Id']))) + '</td><td class="num">' + IfS(Rs['TableName'] <> '', IntToStr(DbCount(Rs['TableName'], '')), '-') +
+            '</td><td>' + IfS(Rs['TableName'] <> '', Lnk('/STUDIO/ENTITIES/RECORDS.PSP?e=' + Rs['Name'], 'Données'), '') + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('STUDIO', 'W') Then
+  Begin
+    WriteLn('<h2>Nouvelle entité</h2>');
+    FormBegin('/STUDIO/ENTITIES/INDEX.PSP');
+    FText('Nom (identifiant)', 'Name', '', True);
+    FText('Libellé', 'Label', '', True);
+    FText('Libellé au pluriel', 'PluralLabel', '', False);
+    FText('Application', 'AppName', '', False);
+    FButtons('Créer', '');
+    FormEnd;
+  End;
+  PageEnd;
+End.
+%>

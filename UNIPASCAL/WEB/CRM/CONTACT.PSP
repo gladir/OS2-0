@@ -1,0 +1,98 @@
+<%
+{ UniPascal - fiche d'un contact }
+Uses UpCore, UpDb, UpSec, UpLayout, UpContac, UpActiv, UpCmd, UpForms;
+
+Var
+  C : TContact;
+  Err, Act : String;
+  Id, N : Integer;
+  Rs : RecordSet;
+
+Begin
+  Require('CRM', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  ContactNew(C);
+  C.AccountId := ParamInt('account', 0);
+  If Id > 0 Then
+    If Not ContactLoad(Id, C) Then
+    Begin
+      FlashErr('Contact introuvable.');
+      Response.Redirect('/CRM/CONTACTS.PSP');
+    End;
+  If IsPost Then
+  Begin
+    Require('CRM', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/CONTACT.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Contact', Id, Act, '/CRM/CONTACT.PSP?id=' + IntToStr(Id), Err) Then
+    Else If Act = 'delete' Then
+    Begin
+      If ContactDelete(Id, Err) Then
+      Begin
+        Flash('Contact supprimé.');
+        Response.Redirect('/CRM/CONTACTS.PSP');
+      End;
+    End
+    Else
+    Begin
+      ContactFromForm(C);
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Contact', C.Id, Err) Then
+      Else If ContactSave(C, Err) Then
+      Begin
+        ExtSave('Contact', C.Id);
+        Flash('Contact enregistré.');
+        Response.Redirect('/CRM/CONTACT.PSP?id=' + IntToStr(C.Id));
+      End;
+    End;
+  End;
+  If C.Id = 0 Then PageBegin('Nouveau contact', 'CONTACT') Else PageBegin(C.FirstName + ' ' + C.LastName, 'CONTACT');
+  CmdBegin;
+  Cmd('&larr; Contacts', '/CRM/CONTACTS.PSP');
+  If C.AccountId > 0 Then Cmd('Compte', '/CRM/ACCOUNT.PSP?id=' + IntToStr(C.AccountId));
+  If (C.Id > 0) And Can('CRM', 'W') Then
+  Begin
+    Cmd('+ Activité', '/CRM/ACTIVITY.PSP?ent=Contact&reg=' + IntToStr(C.Id));
+    CmdPost('Supprimer', '/CRM/CONTACT.PSP?id=' + IntToStr(C.Id) + '&act=delete', 'Supprimer ce contact ?');
+  End;
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Contact', Id, '/CRM/CONTACT.PSP?id=' + IntToStr(Id));
+  CmdEnd;
+  ShowError(Err);
+  FormBegin('/CRM/CONTACT.PSP?id=' + IntToStr(C.Id));
+  Section('Contact');
+  FText('Prénom', 'FirstName', C.FirstName, False);
+  FText('Nom', 'LastName', C.LastName, True);
+  FText('Fonction', 'JobTitle', C.JobTitle, False);
+  FLookup('Compte', 'AccountId', 'SELECT Id, Name FROM CrmAccount ORDER BY Name', IntToStr(C.AccountId), True);
+  FLookup('Responsable', 'OwnerId', 'SELECT Id, FullName FROM SecUser WHERE Active = 1 ORDER BY FullName', IntToStr(C.OwnerId), False);
+  Section('Coordonnées');
+  FText('Courriel', 'Email', C.Email, False);
+  FText('Téléphone', 'Phone', C.Phone, False);
+  FText('Cellulaire', 'Mobile', C.Mobile, False);
+  FText('Ville', 'City', C.City, False);
+  FArea('Notes', 'Notes', C.Notes);
+  ExtFields('Contact', C.Id);
+  If Can('CRM', 'W') Then FButtons('Enregistrer', '/CRM/CONTACTS.PSP');
+  FormEnd;
+  ExtSubgrids('Contact', C.Id, '/CRM/CONTACT.PSP?id=' + IntToStr(C.Id));
+  If C.Id > 0 Then
+  Begin
+    WriteLn('<h2>Activités</h2>');
+    GridBegin('Type|Objet|Échéance|État');
+    N := 0;
+    Rs := Db.Query('SELECT Id, Kind, Subject, DueDate, Done FROM CrmActivity WHERE RegId = ' + IntToStr(C.Id) +
+                   ' AND RegEntity = ''Contact'' ORDER BY DueDate');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + H(Rs['Kind']) + '</td><td>' + Lnk('/CRM/ACTIVITY.PSP?id=' + IntToStr(Rs['Id']), Rs['Subject']) +
+              '</td><td>' + DateFr(Rs['DueDate']) + '</td><td>' + IfS(Rs['Done'] = 1, Badge('Terminée'), Badge('Ouverte')) +
+              '</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+  End;
+  PageEnd;
+End.
+%>

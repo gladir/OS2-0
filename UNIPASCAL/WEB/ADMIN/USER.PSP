@@ -1,0 +1,56 @@
+<%
+{ UniPascal - fiche d'un utilisateur (role, actif, mot de passe) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpUsers;
+
+Var
+  Rs : RecordSet;
+  Err, Login, FullName, Email : String;
+  Id, RoleId, Active : Integer;
+
+Begin
+  Require('ADMIN', 'R');
+  Id := ParamInt('id', 0); Err := '';
+  Login := ''; FullName := ''; Email := ''; RoleId := 0; Active := 1;
+  If Id > 0 Then
+  Begin
+    Rs := Db.Query('SELECT * FROM SecUser WHERE Id = ' + IntToStr(Id));
+    If Rs.Eof Then
+    Begin
+      FlashErr('Utilisateur introuvable.');
+      Response.Redirect('/ADMIN/USERS.PSP');
+    End;
+    Login := Rs['Login']; FullName := Rs['FullName']; Email := Rs['Email']; RoleId := Rs['RoleId']; Active := Rs['Active'];
+    Rs.Close;
+  End;
+  If IsPost Then
+  Begin
+    Require('ADMIN', 'W');
+    Login := Param('Login'); FullName := Param('FullName'); Email := Param('Email'); RoleId := ParamInt('RoleId', 0);
+    Active := Ord(ParamBool('Active'));
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Request.Form('Pass') <> Request.Form('Pass2') Then Err := 'Les deux mots de passe ne sont pas identiques.'
+    Else If UserSave(Id, Login, FullName, Email, RoleId, Active, Request.Form('Pass'), Err) Then
+    Begin
+      Flash('Utilisateur enregistré.');
+      Response.Redirect('/ADMIN/USERS.PSP');
+    End;
+  End;
+  If Id = 0 Then PageBegin('Nouvel utilisateur', 'USER') Else PageBegin('Utilisateur ' + Login, 'USER');
+  CmdBegin;
+  Cmd('&larr; Utilisateurs', '/ADMIN/USERS.PSP');
+  CmdEnd;
+  ShowError(Err);
+  FormBegin('/ADMIN/USER.PSP?id=' + IntToStr(Id));
+  FText('Identifiant', 'Login', Login, True);
+  FText('Nom complet', 'FullName', FullName, False);
+  FText('Courriel', 'Email', Email, False);
+  FLookup('Rôle', 'RoleId', 'SELECT Id, Name FROM SecRole ORDER BY Name', IntToStr(RoleId), False);
+  FCheck('Actif', 'Active', Active = 1);
+  Section(IfS(Id = 0, 'Mot de passe', 'Nouveau mot de passe (laisser vide pour le garder)'));
+  FPass('Mot de passe', 'Pass');
+  FPass('Confirmer', 'Pass2');
+  If Can('ADMIN', 'W') Then FButtons('Enregistrer', '/ADMIN/USERS.PSP');
+  FormEnd;
+  PageEnd;
+End.
+%>

@@ -1,0 +1,99 @@
+<%
+{ UniPascal - facture : montants, paiements, encaissement, annulation }
+Uses UpCore, UpDb, UpSec, UpLayout, UpInvoic, UpOrder, UpCmd, UpForms;
+
+Var
+  Rs, Iv : RecordSet;
+  Err, Act, St : String;
+  Id, N : Integer;
+  Bal : Double;
+
+Begin
+  Require('FINANCE', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  If IsPost Then
+  Begin
+    Require('FINANCE', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Invoice', Id, Act, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Err) Then
+    Else If ExtPost('Invoice', Id, Act, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Err) Then
+    Else If Act = 'pay' Then
+    Begin
+      If PaymentAdd(Id, ParamNum('Amount'), Param('Method'), Param('Reference'), Param('PayDate'), Err) Then
+      Begin
+        Flash('Paiement enregistré.');
+        Response.Redirect('/FINANCE/INVOICE.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'cancel' Then
+    Begin
+      If InvoiceCancel(Id, Err) Then
+      Begin
+        Flash('Facture annulée ; la commande redevient livrée.');
+        Response.Redirect('/FINANCE/INVOICE.PSP?id=' + IntToStr(Id));
+      End;
+    End;
+  End;
+  Iv := Db.Query('SELECT * FROM FinInvoice WHERE Id = ' + IntToStr(Id));
+  If Iv.Eof Then
+  Begin
+    FlashErr('Facture introuvable.');
+    Response.Redirect('/FINANCE/INVOICES.PSP');
+  End;
+  St := Iv['Status'];
+  Bal := InvoiceBalance(Id);
+  PageBegin('Facture ' + Iv['InvoiceNo'], 'INVOICE');
+  CmdBegin;
+  Cmd('&larr; Factures', '/FINANCE/INVOICES.PSP');
+  Cmd('Commande', '/SALES/ORDER.PSP?id=' + IntToStr(Iv['OrderId']));
+  Cmd('Compte', '/CRM/ACCOUNT.PSP?id=' + IntToStr(Iv['AccountId']));
+  If Can('FINANCE', 'W') And (St = 'Ouverte') And (NumOf(Iv['Paid']) = 0) Then
+    CmdPost('Annuler la facture', '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id) + '&act=cancel', 'Annuler cette facture ?');
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Invoice', Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id));
+  CmdEnd;
+  ShowError(Err);
+  WriteLn('<table class="form">');
+  FRead('Statut', Badge(InvoiceShownStatus(St, Iv['DueDate'])));
+  FRead('Compte', H(DbScalar('SELECT Name FROM CrmAccount WHERE Id = ' + IntToStr(Iv['AccountId']))));
+  FRead('Date', DateFr(Iv['InvDate']));
+  FRead('Échéance', DateFr(Iv['DueDate']));
+  FRead('Sous-total', Money(NumOf(Iv['SubTotal'])));
+  FRead(TaxName(1), Money(NumOf(Iv['Tax1'])));
+  FRead(TaxName(2), Money(NumOf(Iv['Tax2'])));
+  FRead('<b>Total</b>', '<b>' + Money(NumOf(Iv['Total'])) + '</b>');
+  FRead('Payé', Money(NumOf(Iv['Paid'])));
+  FRead('<b>Solde</b>', '<b>' + Money(Bal) + '</b>');
+  WriteLn('</table>');
+  Iv.Close;
+  WriteLn('<h2>Paiements</h2>');
+  GridBegin('Date|Mode|Référence|<span class="num">Montant</span>');
+  N := 0;
+  Rs := Db.Query('SELECT PayDate, Method, Reference, Amount FROM FinPayment WHERE InvoiceId = ' + IntToStr(Id) + ' ORDER BY Id');
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + DateFr(Rs['PayDate']) + '</td><td>' + H(Rs['Method']) + '</td><td>' + H(Rs['Reference']) +
+            '</td><td class="num">' + Money(NumOf(Rs['Amount'])) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('FINANCE', 'W') And (St = 'Ouverte') Then
+  Begin
+    WriteLn('<h2>Encaisser un paiement</h2>');
+    FormBegin('/FINANCE/INVOICE.PSP?id=' + IntToStr(Id) + '&act=pay');
+    FText('Montant', 'Amount', Num2(Bal), True);
+    FSelect('Mode', 'Method', PayMethods, 'Chèque');
+    FText('Référence', 'Reference', '', False);
+    FDate('Date', 'PayDate', TodayIso);
+    FButtons('Enregistrer le paiement', '');
+    FormEnd;
+  End;
+  { champs ajoutes et sous-listes du Studio }
+  ExtBlock('Invoice', Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Can('FINANCE', 'W'));
+  ExtSubgrids('Invoice', Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id));
+  PageEnd;
+End.
+%>

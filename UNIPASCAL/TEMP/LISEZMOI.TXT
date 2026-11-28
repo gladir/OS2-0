@@ -1,0 +1,4 @@
+UniPascal - dossier TEMP
+
+Fichiers temporaires (exportations, fichiers en cours d'envoi).
+Son contenu peut etre efface quand le serveur est arrete.

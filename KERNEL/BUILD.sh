@@ -159,6 +159,9 @@ mkdir -p "$W/obj" "$W/cd"
 echo "== Outils (Free Pascal)"
 "$FPC" -O1 -FU"$W/obj" -o"$W/os2pc" "$ROOT/TOOLS/OS2PC.PAS" > "$W/os2pc.log" || { cat "$W/os2pc.log"; exit 1; }
 "$FPC" -FU"$W/obj" -o"$W/makeiso" "$ROOT/TOOLS/MAKEISO.PAS" > "$W/makeiso.log" || { cat "$W/makeiso.log"; exit 1; }
+# MKPAK : archive UNIPASCL.PAK (dossier UNIPASCAL et ses sous-dossiers ; MAKEISO ne
+# place des fichiers qu'a la racine du CD-ROM), extraite par UniPascal Administration
+"$FPC" -FU"$W/obj" -o"$W/mkpak" "$ROOT/TOOLS/MKPAK.PAS" > "$W/mkpak.log" || { cat "$W/mkpak.log"; exit 1; }
 
 echo "== Noyau (OS2PC)"
 "$W/os2pc" -COS2BOOT "$HERE/OS2BOOT.PAS" "$W/cd/OS2BOOT"
@@ -287,8 +290,18 @@ echo "== Outils reseau (OS2PC : APPS/FTPCLI.PAS, Client FTP et SFTP, APPS/SSHCLI
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
 # style d'IIS (WEBSRV sans parametre) ; aucune dependance externe
+# ; bases Btrieve locales en lecture et en ecriture (Database.Connect('FOLDER=dossier'),
+# ADODB, PDO btrieve:) : moteur Btrieve 5.x (FCR, arbres B, DDF d'Xtrieve) et SQL integres
+# ; console : Appliquer et Creer un certificat montrent leurs etapes et leurs erreurs
 echo "== Serveur Web (OS2PC : APPS/WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)"
 "$W/os2pc" -Q "$ROOT/APPS/WEBSRV.PAS" "$W/cd/WEBSRV.EXE"
+# UniPascal (CRM et gestion d'entreprise en PSP, base Btrieve) : pages WEB, unites
+# Pascal UNIT (regles d'affaires), STUDIO, dans UNIPASCL.PAK ; UniPascal Administration
+# (dossier Outils reseau) l'installe dans C:\SERVER\UNIPASCAL (D: depuis le CD-ROM),
+# configure le site (WEBSRV /SITE), initialise la base (WEBSRV /PSPOUT SETUP.PSP)
+echo "== UniPascal (MKPAK : UNIPASCAL -> UNIPASCL.PAK ; OS2PC : APPS/UPADMIN.PAS, UniPascal Administration)"
+"$W/mkpak" "$W/cd/UNIPASCL.PAK" "$ROOT/UNIPASCAL" LOG BIN TEMP BACKUP CONFIG
+"$W/os2pc" -Q "$ROOT/APPS/UPADMIN.PAS" "$W/cd/UPADMIN.EXE"
 # Web Developer (dossier Developer Kit) : editeur de pages Web dans le genre de
 # HomeSite (arbre des dossiers, liste des fichiers, coloration HTML, ASP, PSP,
 # PHP, CSS et JavaScript) ; Executer la page appelle WEBSRV /PSPOUT

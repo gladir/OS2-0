@@ -1,0 +1,5 @@
+UniPascal - dossier BIN
+
+Reserve aux programmes complementaires de UniPascal (outils en ligne de
+commande, traitements par lots). Le serveur lui-meme est WEBSRV.EXE et
+l'administration UPADMIN.EXE, a la racine d'OS/2-0.

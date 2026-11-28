@@ -1,0 +1,101 @@
+<%
+{ UniPascal Studio - un enregistrement d'une entite : formulaire concu
+  (Studio > Formulaires) choisi selon le role, sinon les sections des
+  champs ; validation selon le type et les regles du formulaire, champs
+  calcules et cumuls, barre de commandes, sous-listes des relations,
+  flux de travail, activites }
+Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec, UpCmd, UpForms;
+
+Var
+  Rs : RecordSet;
+  E : TEntity;
+  Err, Act, Url, Msg, Go : String;
+  Id, N, F : Integer;
+  Have : Boolean;
+
+Begin
+  RequireLogin;
+  If Not EntityByName(Param('e'), E) Then Response.Redirect('/INDEX.PSP');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Url := '/STUDIO/ENTITIES/RECORD.PSP?e=' + E.Name + '&id=';
+  { champs, puis regles du formulaire de l'utilisateur }
+  LoadFields(E.Id);
+  F := FormPick(E.Name);
+  FormApply(F);
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'delete' Then
+    Begin
+      If RecordDelete(E, Id, Err) Then
+      Begin
+        Flash('Enregistrement supprimé.');
+        Response.Redirect('/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
+      End;
+    End
+    Else If Act = 'cmd' Then
+    Begin
+      { commande de la barre (Studio > Commandes) }
+      If CmdRun(ParamInt('cmd', 0), IntToStr(Id), Msg, Go) Then
+      Begin
+        If Go <> '' Then Response.Redirect(Go);
+        Flash(Msg);
+        If DbCount(E.TableName, 'Id = ' + IntToStr(Id)) = 0 Then Response.Redirect('/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
+        Response.Redirect(Url + IntToStr(Id));
+      End
+      Else Err := Msg;
+    End
+    Else If RelHandle(E.Name, Id, Act, Url + IntToStr(Id), Err) Then
+    Else
+    Begin
+      If LoadValues(E, Id) Then ;
+      If RecordSave(E, Id, Err) Then
+      Begin
+        Flash('Enregistré.');
+        Response.Redirect(Url + IntToStr(Id) + IfS(ParamInt('form', 0) > 0, '&form=' + Param('form'), ''));
+      End;
+    End;
+  End;
+  Have := (Id > 0) And (E.TableName <> '') And (DbCount(E.TableName, 'Id = ' + IntToStr(Id)) > 0);
+  { cumuls a jour a l'affichage (les enfants ont pu changer ailleurs) }
+  If Have And Not IsPost Then FormulaRecalc(E, Id);
+  If LoadValues(E, Id) Then ;
+  FormScript(F);
+  If Have Then PageBegin(E.Label_ + ' : ' + RecordTitle(E, Id), 'X:' + E.Name) Else PageBegin(E.Label_ + ' (nouveau)', 'X:' + E.Name);
+  CmdBegin;
+  Cmd('&larr; ' + H(E.PluralLabel), '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
+  If Have Then
+  Begin
+    Cmd('+ Activité', '/CRM/ACTIVITY.PSP?ent=' + E.Name + '&reg=' + IntToStr(Id));
+    CmdPost('Supprimer', Url + IntToStr(Id) + '&act=delete', 'Supprimer cet enregistrement ?');
+    CmdBarForm(E.Name, Id, Url + IntToStr(Id));
+  End;
+  CmdEnd;
+  ShowError(Err);
+  FormSwitcher(E.Name, F, Url + IntToStr(Id));
+  If FPending > 0 Then
+    WriteLn('<p class="hint">' + IntToStr(FPending) + ' champ(s) en attente de publication (Studio &gt; Entités).</p>');
+  FormBegin(Url + IntToStr(Id) + IfS(F > 0, '&form=' + IntToStr(F), ''));
+  FormRender(F);
+  FButtons('Enregistrer', '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
+  FormEnd;
+  If Have Then
+  Begin
+    FormSubgrids(E.Name, F, Id, Url + IntToStr(Id));
+    WriteLn('<h2>Activités</h2>');
+    GridBegin('Type|Objet|Échéance|État');
+    N := 0;
+    Rs := Db.Query('SELECT Id, Kind, Subject, DueDate, Done FROM CrmActivity WHERE RegId = ' + IntToStr(Id) + ' AND RegEntity = ' +
+                   SqlS(E.Name) + ' ORDER BY DueDate');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + H(Rs['Kind']) + '</td><td>' + Lnk('/CRM/ACTIVITY.PSP?id=' + IntToStr(Rs['Id']), Rs['Subject']) +
+              '</td><td>' + DateFr(Rs['DueDate']) + '</td><td>' + IfS(Rs['Done'] = 1, Badge('Terminée'), Badge('Ouverte')) + '</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+  End;
+  PageEnd;
+End.
+%>

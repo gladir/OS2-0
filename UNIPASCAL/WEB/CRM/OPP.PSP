@@ -1,0 +1,100 @@
+<%
+{ UniPascal - fiche d'une opportunite : etapes (avancer, gagner, perdre),
+  commande a partir d'une opportunite gagnee }
+Uses UpCore, UpDb, UpSec, UpLayout, UpOpp, UpAcct, UpContac, UpCmd, UpForms;
+
+Var
+  O : TOpp;
+  Err, Act, S, Nxt : String;
+  Id : Integer;
+
+Begin
+  Require('CRM', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  OppNew(O);
+  O.AccountId := ParamInt('account', 0);
+  If Id > 0 Then
+    If Not OppLoad(Id, O) Then
+    Begin
+      FlashErr('Opportunité introuvable.');
+      Response.Redirect('/CRM/OPPS.PSP');
+    End;
+  If IsPost Then
+  Begin
+    Require('CRM', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/OPP.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Opportunity', Id, Act, '/CRM/OPP.PSP?id=' + IntToStr(Id), Err) Then
+    Else If Act = 'stage' Then
+    Begin
+      If OppSetStage(Id, Param('to'), Err) Then
+      Begin
+        Flash('Étape : ' + Param('to'));
+        Response.Redirect('/CRM/OPP.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If OppDelete(Id, Err) Then
+      Begin
+        Flash('Opportunité supprimée.');
+        Response.Redirect('/CRM/OPPS.PSP');
+      End;
+    End
+    Else
+    Begin
+      OppFromForm(O);
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Opportunity', O.Id, Err) Then
+      Else If OppSave(O, Err) Then
+      Begin
+        ExtSave('Opportunity', O.Id);
+        Flash('Opportunité enregistrée.');
+        Response.Redirect('/CRM/OPP.PSP?id=' + IntToStr(O.Id));
+      End;
+    End;
+  End;
+  If O.Id = 0 Then PageBegin('Nouvelle opportunité', 'OPP') Else PageBegin(O.Name, 'OPP');
+  CmdBegin;
+  Cmd('&larr; Opportunités', '/CRM/OPPS.PSP');
+  If O.AccountId > 0 Then Cmd('Compte', '/CRM/ACCOUNT.PSP?id=' + IntToStr(O.AccountId));
+  If (O.Id > 0) And Can('CRM', 'W') Then
+  Begin
+    If OppIsOpen(O.Stage) Then
+    Begin
+      If O.Stage = 'Qualification' Then Nxt := 'Proposition' Else Nxt := 'Négociation';
+      If O.Stage <> 'Négociation' Then CmdPost('Étape suivante : ' + Nxt, '/CRM/OPP.PSP?id=' + IntToStr(O.Id) + '&act=stage&to=' + UrlE(Nxt), '');
+      CmdPost('Gagnée', '/CRM/OPP.PSP?id=' + IntToStr(O.Id) + '&act=stage&to=' + UrlE('Gagnée'), 'Marquer comme gagnée ?');
+      CmdPost('Perdue', '/CRM/OPP.PSP?id=' + IntToStr(O.Id) + '&act=stage&to=Perdue', 'Marquer comme perdue ?');
+    End
+    Else CmdPost('Rouvrir', '/CRM/OPP.PSP?id=' + IntToStr(O.Id) + '&act=stage&to=Proposition', '');
+    If (O.Stage = 'Gagnée') And Can('SALES', 'W') Then
+      Cmd('Créer la commande', '/SALES/ORDER.PSP?account=' + IntToStr(O.AccountId) + '&opp=' + IntToStr(O.Id));
+    Cmd('+ Activité', '/CRM/ACTIVITY.PSP?ent=Opportunity&reg=' + IntToStr(O.Id));
+    CmdPost('Supprimer', '/CRM/OPP.PSP?id=' + IntToStr(O.Id) + '&act=delete', 'Supprimer cette opportunité ?');
+  End;
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Opportunity', Id, '/CRM/OPP.PSP?id=' + IntToStr(Id));
+  CmdEnd;
+  ShowError(Err);
+  FormBegin('/CRM/OPP.PSP?id=' + IntToStr(O.Id));
+  Section('Opportunité');
+  If O.Id > 0 Then FRead('Étape', Badge(O.Stage));
+  FText('Nom', 'Name', O.Name, True);
+  FLookup('Compte', 'AccountId', 'SELECT Id, Name FROM CrmAccount WHERE Status = ''Actif'' ORDER BY Name', IntToStr(O.AccountId), True);
+  S := 'SELECT Id, LastName FROM CrmContact ORDER BY LastName';
+  If O.AccountId > 0 Then S := 'SELECT Id, LastName FROM CrmContact WHERE AccountId = ' + IntToStr(O.AccountId) + ' ORDER BY LastName';
+  FLookup('Contact', 'ContactId', S, IntToStr(O.ContactId), True);
+  FSelect('Étape', 'Stage', OppStages, O.Stage);
+  FText('Montant', 'Amount', Num2(O.Amount), False);
+  FText('Probabilité (%)', 'Probability', IntToStr(O.Probability), False);
+  FDate('Clôture prévue', 'CloseDate', O.CloseDate);
+  FLookup('Responsable', 'OwnerId', 'SELECT Id, FullName FROM SecUser WHERE Active = 1 ORDER BY FullName', IntToStr(O.OwnerId), False);
+  FArea('Notes', 'Notes', O.Notes);
+  ExtFields('Opportunity', O.Id);
+  If Can('CRM', 'W') Then FButtons('Enregistrer', '/CRM/OPPS.PSP');
+  FormEnd;
+  ExtSubgrids('Opportunity', O.Id, '/CRM/OPP.PSP?id=' + IntToStr(O.Id));
+  PageEnd;
+End.
+%>

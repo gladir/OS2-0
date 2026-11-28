@@ -1,0 +1,70 @@
+<%
+{ UniPascal Studio - modifier un champ d'une entite : nom (les donnees et
+  les references suivent), libelle, type (conversion verifiee : les
+  valeurs qui ne passent pas sont montrees et ne sont videes qu'avec
+  accord), taille ou decimales, choix, entite de recherche, section,
+  obligatoire, liste. Un changement de structure republie la table tout
+  de suite. }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta, UpCust;
+
+Var
+  Rs : RecordSet;
+  E : TEntity;
+  Err, Rep, Url, Nm, Lb, Ty, Ch, Lk, Sc : String;
+  Id, F, Sz, Total, Bad : Integer;
+  Rq, Li, Accept : Boolean;
+  Sample : String;
+
+Begin
+  Require('STUDIO', 'R');
+  Id := ParamInt('id', 0); F := ParamInt('f', 0); Err := '';
+  If Not EntityLoad(Id, E) Then Response.Redirect('/STUDIO/ENTITIES/INDEX.PSP');
+  Rs := Db.Query('SELECT * FROM StdField WHERE Id = ' + IntToStr(F) + ' AND EntityId = ' + IntToStr(Id));
+  If Rs.Eof Then Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+  Nm := Rs['Name']; Lb := Rs['Label']; Ty := Rs['FType']; Sz := Rs['Size']; Ch := Rs['Choices']; Lk := Rs['LookupEntity'];
+  Sc := Rs['Section']; Rq := Rs['Required'] = 1; Li := Rs['InList'] = 1;
+  Rs.Close;
+  Url := '/STUDIO/ENTITIES/FIELD.PSP?id=' + IntToStr(Id) + '&f=' + IntToStr(F);
+  Accept := False;
+  If IsPost Then
+  Begin
+    Require('STUDIO', 'W');
+    Nm := Trim(Param('Name')); Lb := Param('Label'); Ty := Param('FType'); Sz := ParamInt('Size', Sz); Ch := Param('Choices');
+    Lk := Param('Lookup'); Sc := Param('Section'); Rq := ParamBool('Required'); Li := ParamBool('InList');
+    Accept := ParamBool('accept');
+    ComputedFromForm(Ty, Ch, Lk);
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If FieldUpdate(F, Nm, Lb, Ty, Sz, Ord(Rq), Ch, Lk, Sc, Ord(Li), Accept, Rep, Err) Then
+    Begin
+      If Rep <> '' Then Flash('Champ modifié ; table republiée : ' + Rep + '.') Else Flash('Champ modifié.');
+      Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+    End;
+  End;
+  PageBegin('Champ ' + Nm + ' (' + E.Label_ + ')', 'STUDIO');
+  StudioTabs('ENTITIES');
+  CmdBegin;
+  Cmd('&larr; ' + H(E.Label_), '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+  CmdEnd;
+  ShowError(Err);
+  WriteLn('<p>Le libellé, la section, Obligatoire, Dans la liste et l''ordre changent sans toucher à la table. ' +
+          'Le nom, le type, la taille et l''entité de recherche republient la table aussitôt : les données sont ' +
+          'recopiées et converties, les vues, formulaires, flux de travail, relations et commandes suivent un ' +
+          'changement de nom.</p>');
+  FormBegin(Url);
+  FText('Nom (identifiant)', 'Name', Nm, True);
+  FText('Libellé', 'Label', Lb, False);
+  FSelect('Type', 'FType', FieldTypes, Ty);
+  FText('Taille (texte) ou décimales', 'Size', IntToStr(Sz), False);
+  FText('Choix (A|B|C) ou préfixe du numéro', 'Choices', IfS(FieldComputed(Ty), '', Ch), False);
+  FSelect('Recherche vers', 'Lookup', '=|' + LookupTargets, IfS(Ty = 'Recherche', Lk, ''));
+  FText('Section du formulaire', 'Section', Sc, False);
+  FCheck('Obligatoire', 'Required', Rq);
+  FCheck('Dans la liste', 'InList', Li);
+  ComputedInputs(Ty, Ch, Lk);
+  If (Err <> '') And (Pos('Cochez la case', Err) > 0) Then
+    FCheck('Vider (ou tronquer) les valeurs qui ne passent pas', 'accept', False);
+  FButtons('Enregistrer', '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+  FormEnd;
+  PageEnd;
+End.
+%>

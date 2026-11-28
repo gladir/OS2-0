@@ -1,0 +1,6 @@
+UniPascal - dossier BACKUP
+
+Sauvegardes de la base : un dossier AAAAMMJJ-HHMM par sauvegarde
+(UniPascal Administration > Base de donnees > Sauvegarder la base, ou
+UPADMIN /BACKUP). Pour restaurer : arreter le Serveur Web et recopier les
+fichiers dans le dossier DB.

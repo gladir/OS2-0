@@ -1489,6 +1489,21 @@ ASP : Server.CreateObject("ADODB.Connection"), .Open, .Execute, Rs("Nom"),
 Rs.EOF, Rs.MoveNext. Une page qui attend sa base ne bloque pas le serveur ;
 les connexions restent en reserve d'une requete a l'autre. Pas de TLS vers
 la base ni de SQL Server pour l'instant. WEBSRV /DBTEST : MD5, SHA-1, SCRAM.
+Console : Appliquer et Creer un certificat auto-signe montrent leurs etapes
+dans la barre d'etat (enregistrement, relecture par le serveur, chargement
+du certificat) et leurs erreurs (certificat impossible a creer, port pris,
+serveur muet apres 15 s).
+Bases Btrieve locales, en lecture et en ecriture, sans BTRIEVE.EXE :
+  Connexion := Database.Connect('FOLDER=madossierbtrieve');
+un dossier de fichiers .DAT decrit par FILE.DDF, FIELD.DDF et INDEX.DDF
+(Xtrieve) ; chemin relatif : dossier de la page. ASP : Cn.Open
+"FOLDER=..." ; PHP : new PDO('btrieve:dossier'). SQL : SELECT (WHERE,
+GROUP BY, HAVING, ORDER BY, DISTINCT, TOP, LIMIT, COUNT/SUM/AVG/MIN/MAX,
+LIKE, IN, BETWEEN), INSERT, UPDATE, DELETE, CREATE TABLE (DDF crees comme
+Xtrieve), CREATE INDEX, DROP TABLE. Format original de Btrieve 5.x
+(FCR, arbres B, doublons, listes libres, ACS, tous les types de cles) ;
+les fichiers 6.x, a longueur variable ou compresses sont en lecture
+seule (erreur 46). Pas de JOIN ; chaines de 255 caracteres au plus.
 PHP compile : les pages .php (lexique et fonctions du compilateur PHPCW32
 de DEV-COOLS, recrits dans WEBSRV.PAS) sont compilees une fois vers la
 machine des pages PSP et ASP. <?php ?>, <?= ?>, interpolation, heredoc,
@@ -1509,6 +1524,78 @@ OS2PC corrige au passage (tous les programmes) : un parametre chaine
 parametre suivant qui use plus de 256 chaines temporaires (son tampon de
 l'anneau STRRING est epingle jusqu'a l'appel) ; @F^[I], @F(X)^.Champ et
 Move(F^[0], ...) donnent l'adresse dans ce que rend la fonction F.
+WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]] ajoute ou
+met a jour un site dans WEBSRV.CFG (PSP, INDEX.PSP), WEBSRV /DELSITE nom
+le retire, WEBSRV /RELOAD fait relire la configuration au serveur en
+marche (codes de sortie : 2 port deja pris, 3 WEBSRV.CFG non ecrit, 4
+trop de sites). La variable du serveur PSP_CLI vaut 1 pour une page lancee
+par WEBSRV /PSP ou /PSPOUT, jamais pour une requete du reseau ; /PSPOUT
+tourne en classe de priorite "temps libre".
+
+UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
+-----------------------------------------------------------------
+UniPascal : CRM et gestion d'entreprise dans l'esprit de Dynamics, en
+pages PSP sur une base Btrieve. Comptes, contacts, pistes (qualification
+en compte, contact et opportunite), opportunites, activites ; produits,
+commandes (limite de credit, reservation du stock), factures, paiements,
+TPS et TVQ ; stocks et mouvements ; utilisateurs, roles et privileges par
+module, parametres, journal d'audit ; Studio (tables Btrieve, entites
+publiees en tables versionnees, formulaires, vues, flux de travail,
+relations, composants du tableau de bord, applications du menu).
+Les pages (WEB) n'ont que l'affichage ; les regles d'affaires sont dans
+les unites Pascal du dossier UNIT (Uses, sans fichier inclus), compilees
+avec chaque page une seule fois par le Serveur Web.
+Studio : champs Texte, Texte long, Nombre, Decimal, Montant, Date, Date
+heure, Oui/Non, Choix, Recherche, Courriel, Telephone, Adresse Web,
+Numero auto ; modifier un champ (nom, type, taille : la table est
+republiee, donnees converties, valeurs qui ne passent pas montrees et
+videes seulement avec accord ; references renommees ; ordre par
+fleches) ; apercu de la publication (colonnes, donnees perdues) ; barre
+de commandes des fiches et des listes (entites du Studio et standard :
+Adresse, Definir champ, Creer tache, Flux de travail, Supprimer la
+selection ; role, condition, confirmation).
+Theme du site (Studio > Theme) : logo (ressource Web), nom affiche,
+couleurs (bandeau, couleur principale, liens, boutons, plan du site,
+fond), police et taille ; apercu sans enregistrer ; feuille
+WEB\SHARED\THEME.CSS generee ; retour au theme d'origine.
+Ressources Web (Studio > Ressources Web) : CSS, JavaScript, images, pages
+HTML envoyees (multipart/form-data) ou ecrites, servies sous /RES/ ; type
+verifie (extension et contenu), 512 Ko au plus ; pour le theme, le
+script d'un formulaire et le tableau de bord.
+Concepteur de formulaires (Studio > Formulaires) : plusieurs formulaires
+par entite choisis selon le role ; sections de 1 a 3 colonnes ; champs
+en lecture seule, masques ou obligatoires ; regles "visible si" et
+"obligatoire si" ; sous-listes ; script du formulaire. Entites standard
+(comptes, contacts...) : champs ajoutes (entite d'extension liee par
+RefId) sur leurs fiches.
+Relations 1:N (sous-liste des enfants) et N:N (table d'association,
+liens depuis les fiches) ; suppression du parent : Restreindre,
+Detacher ou Cascade.
+Champs Calcule (formule : + - * / & = <> < > ET OU NON, SI, ARRONDI,
+CONCAT, MAJ, MIN, MAX, dates...) verifie a l'enregistrement du champ et
+recalcule a chaque enregistrement ; Cumul (SOMME, COMPTE, MIN, MAX,
+MOYENNE des enregistrements lies).
+Navigateur Web : POST jusqu'a 1 Mo, <input type="file"> (Parcourir...,
+boite Joindre un fichier), envoi multipart/form-data.
+Zone de texte longue ou sur plusieurs lignes : envoyee entiere, fins de
+ligne comprises.
+UniPascal Administration (bureau > Outils reseau) : menus Fichier,
+Serveur, Base de donnees, Aide ; boutons Installer, Site Web, Base,
+Demarrer, Arreter, Ouvrir, Sauvegarde ; etat de l'installation, de la
+base, du site et du serveur ; journal. Fichier > Tout installer : extrait
+UNIPASCL.PAK dans C:\SERVER\UNIPASCAL (D:\SERVER\UNIPASCAL depuis le
+CD-ROM), ajoute le site UniPascal (port 8080, Unites=...\UNIT,
+/STUDIO), cree la base et l'administrateur (WEBSRV /PSPOUT SETUP.PSP),
+demarre le serveur. Sauvegarde : arrete le serveur, copie DB dans
+BACKUP\AAAAMMJJ-HHMM, le redemarre. Les programmes tournent a part et
+l'extraction avance par morceaux : le bureau ne fige jamais.
+Ligne de commande : UPADMIN /INSTALL [dossier], /SETUP admin motdepasse
+[/SAMPLE], /SITE [port], /BACKUP. Details : UNIPASCAL\LISEZMOI.TXT.
+Mesure dans QEMU (emulation) : 60 ms par page en moyenne, 12 pages PSP
+par seconde ; pointeur et menu du bureau en 50 ms au plus sous 32
+connexions.
+  MKPAK UNIPASCL.PAK ..\UNIPASCAL LOG BIN TEMP BACKUP CONFIG
+  OS2PC APPS\UPADMIN.PAS                    -> UPADMIN.EXE
 
 Virtualisation (VIRTUAL.EXE, dossier Systeme OS/2)
 ---------------------------------------------------
@@ -1851,6 +1938,15 @@ TLS32.DLL, la barre d'etat l'indique ("connexion chiffree (TLS 1.3,
 certificat non verifie)") ; proxy HTTP facultatif (Options - Proxy, ou
 SET HTTP_PROXY=hote:port : tunnel CONNECT). SET BROWSER_TRACE=1
 copie la console et les etapes du chargement sur la sortie standard.
+Cookies HTTP (RFC 6265) : Set-Cookie des reponses, redirections
+comprises (connexion a un site : 302 vers la page suivante), et en-tete
+Cookie des requetes selon l'hote et le chemin ; Domain, Path, Max-Age,
+Expires, Secure, HttpOnly ; 96 cookies au plus, gardes pendant la
+session du navigateur ; document.cookie lit et ecrit le meme magasin
+(sauf HttpOnly). Options - Effacer les cookies. Les sessions des sites
+(ASP, PSP, PHP, UniPascal) marchent donc dans le navigateur. Tableaux :
+sans cellpadding, l'espacement des cellules suit le padding de la feuille
+de style (td, th).
 
 Bloc-notes (NOTEPAD.EXE, dossier Productivite)
 ----------------------------------------------

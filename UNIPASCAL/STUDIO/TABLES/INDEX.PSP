@@ -1,0 +1,30 @@
+<%
+{ UniPascal Studio - tables Btrieve de la base (dictionnaire FILE.DDF) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi;
+
+Var
+  Rs : RecordSet;
+  N, F : Integer;
+
+Begin
+  Require('STUDIO', 'R');
+  PageBegin('Tables', 'STUDIO');
+  StudioTabs('TABLES');
+  WriteLn('<p>Base : <b>' + H(DbFolder) + '</b> &middot; format original de Btrieve 5.x, dictionnaire d''Xtrieve.</p>');
+  GridBegin('N°|Table|Fichier|<span class="num">Champs</span>|<span class="num">Enregistrements</span>');
+  N := 0;
+  Rs := Db.Query('SELECT Xf$Id, Xf$Name, Xf$Loc FROM X$File ORDER BY Xf$Id');
+  While Not Rs.Eof Do
+  Begin
+    F := DbCount('X$Field', 'Xe$File = ' + IntToStr(Rs[0]) + ' AND Xe$DataType < 200');
+    WriteLn('<tr><td>' + IntToStr(Rs[0]) + '</td><td>' + Lnk('/STUDIO/TABLES/TABLE.PSP?id=' + IntToStr(Rs[0]), Rs[1]) +
+            '</td><td>' + H(Rs[2]) + '</td><td class="num">' + IntToStr(F) + '</td><td class="num">' +
+            IntToStr(DbCount(Rs[1], '')) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  PageEnd;
+End.
+%>

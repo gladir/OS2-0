@@ -1,0 +1,38 @@
+<%
+{ UniPascal - mon profil : changer mon mot de passe }
+Uses UpCore, UpDb, UpSec, UpLayout;
+
+Var
+  Err, Salt : String;
+
+Begin
+  RequireLogin;
+  Err := '';
+  If IsPost Then
+  Begin
+    Salt := DbScalar('SELECT Salt FROM SecUser WHERE Id = ' + IntToStr(UserId));
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If HashPassword(Salt, Request.Form('Old')) <> DbScalar('SELECT PassHash FROM SecUser WHERE Id = ' + IntToStr(UserId)) Then
+      Err := 'Le mot de passe actuel est incorrect.'
+    Else If Request.Form('Pass') <> Request.Form('Pass2') Then Err := 'Les deux mots de passe ne sont pas identiques.'
+    Else If SetPassword(UserId, Request.Form('Pass'), Err) Then
+    Begin
+      Flash('Mot de passe changé.');
+      Response.Redirect('/INDEX.PSP');
+    End;
+  End;
+  PageBegin('Mon profil', '');
+  ShowError(Err);
+  FormBegin('/ADMIN/PROFILE.PSP');
+  FRead('Identifiant', H(UserLogin));
+  FRead('Nom', H(UserName));
+  FRead('Rôle', H(UserRole));
+  Section('Changer de mot de passe');
+  FPass('Mot de passe actuel', 'Old');
+  FPass('Nouveau', 'Pass');
+  FPass('Confirmer', 'Pass2');
+  FButtons('Changer', '/INDEX.PSP');
+  FormEnd;
+  PageEnd;
+End.
+%>

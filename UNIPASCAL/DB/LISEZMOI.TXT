@@ -1,0 +1,10 @@
+UniPascal - dossier DB
+
+La base de donnees de UniPascal, au format original de Btrieve 5.x :
+un fichier .DAT par table (SECUSER.DAT, CRMACCT.DAT, SALORDER.DAT...) et
+le dictionnaire d'Xtrieve (FILE.DDF, FIELD.DDF, INDEX.DDF).
+
+Les fichiers sont crees par WEB\ADMIN\SETUP.PSP (UniPascal Administration :
+Base de donnees > Initialiser la base). Ce dossier n'est jamais ecrase par
+une mise a jour ; sauvegarde : Base de donnees > Sauvegarder la base
+(copie dans BACKUP\AAAAMMJJ-HHMM).

@@ -1,0 +1,5 @@
+UniPascal - dossier LOG
+
+Journaux de UniPascal Administration : SETUP.LOG (initialisation de la
+base : tables, index, roles, administrateur, donnees d'exemple).
+Le journal des requetes est celui du Serveur Web (WWW\LOGS\W3SVCn).

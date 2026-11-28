@@ -1,0 +1,74 @@
+<%
+{ UniPascal - fiche d'une activite }
+Uses UpCore, UpDb, UpSec, UpLayout, UpActiv;
+
+Var
+  A : TActivity;
+  Err, Act, Back : String;
+  Id : Integer;
+  Ok : Boolean;
+
+Begin
+  Require('CRM', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  ActivityNew(A);
+  A.RegEntity := Param('ent'); A.RegId := ParamInt('reg', 0);
+  If Id > 0 Then
+    If Not ActivityLoad(Id, A) Then
+    Begin
+      FlashErr('Activité introuvable.');
+      Response.Redirect('/CRM/ACTIVITS.PSP');
+    End;
+  Back := RegardingUrl(A.RegEntity, A.RegId);
+  If Back = '' Then Back := '/CRM/ACTIVITS.PSP';
+  If IsPost Then
+  Begin
+    Require('CRM', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'done' Then
+    Begin
+      Ok := ActivityComplete(Id);
+      Flash('Activité terminée.');
+      Response.Redirect(Back);
+    End
+    Else If Act = 'delete' Then
+    Begin
+      Ok := ActivityDelete(Id);
+      Flash('Activité supprimée.');
+      Response.Redirect(Back);
+    End
+    Else
+    Begin
+      ActivityFromForm(A);
+      If ActivitySave(A, Err) Then
+      Begin
+        Flash('Activité enregistrée.');
+        Response.Redirect(Back);
+      End;
+    End;
+  End;
+  If A.Id = 0 Then PageBegin('Nouvelle activité', 'ACTIVITY') Else PageBegin(A.Subject, 'ACTIVITY');
+  CmdBegin;
+  Cmd('&larr; Retour', Back);
+  If (A.Id > 0) And Can('CRM', 'W') Then
+  Begin
+    If A.Done = 0 Then CmdPost('Marquer terminée', '/CRM/ACTIVITY.PSP?id=' + IntToStr(A.Id) + '&act=done', '');
+    CmdPost('Supprimer', '/CRM/ACTIVITY.PSP?id=' + IntToStr(A.Id) + '&act=delete', 'Supprimer cette activité ?');
+  End;
+  CmdEnd;
+  ShowError(Err);
+  FormBegin('/CRM/ACTIVITY.PSP?id=' + IntToStr(A.Id));
+  FHidden('RegEntity', A.RegEntity);
+  FHidden('RegId', IntToStr(A.RegId));
+  If A.RegId > 0 Then FRead('Concerne', Lnk(RegardingUrl(A.RegEntity, A.RegId), RegardingName(A.RegEntity, A.RegId)));
+  FSelect('Type', 'Kind', ActivityKinds, A.Kind);
+  FText('Objet', 'Subject', A.Subject, True);
+  FDate('Échéance', 'DueDate', A.DueDate);
+  FCheck('Terminée', 'Done', A.Done = 1);
+  FLookup('Responsable', 'OwnerId', 'SELECT Id, FullName FROM SecUser WHERE Active = 1 ORDER BY FullName', IntToStr(A.OwnerId), False);
+  FArea('Notes', 'Notes', A.Notes);
+  If Can('CRM', 'W') Then FButtons('Enregistrer', Back);
+  FormEnd;
+  PageEnd;
+End.
+%>

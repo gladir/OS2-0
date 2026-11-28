@@ -1,0 +1,54 @@
+<%
+{ UniPascal - liste des comptes (recherche, filtre de statut, pagination) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
+
+Var
+  CmdSel : Boolean;
+  Rs : RecordSet;
+  Q, St, Where, Url : String;
+  Page, Size, Total, N : Integer;
+
+Begin
+  Require('CRM', 'R');
+  Q := Param('q'); St := Param('st');
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  Where := '';
+  If Q <> '' Then
+    Where := '(Name LIKE ' + SqlS('%' + Q + '%') + ' OR City LIKE ' + SqlS('%' + Q + '%') + ' OR AccountNo LIKE ' +
+             SqlS('%' + Q + '%') + ')';
+  If St <> '' Then
+  Begin
+    If Where <> '' Then Where := Where + ' AND ';
+    Where := Where + 'Status = ' + SqlS(St);
+  End;
+  Total := DbCount('CrmAccount', Where);
+  PageBegin('Comptes', 'ACCOUNT');
+  CmdBegin;
+  If Can('CRM', 'W') Then Cmd('+ Nouveau compte', '/CRM/ACCOUNT.PSP');
+  Cmd('Actifs', '/CRM/ACCOUNTS.PSP?st=Actif');
+  Cmd('Inactifs', '/CRM/ACCOUNTS.PSP?st=Inactif');
+  Cmd('Tous', '/CRM/ACCOUNTS.PSP');
+  CmdBarList('Account', CmdSel);
+  CmdEnd;
+  SearchBox('/CRM/ACCOUNTS.PSP', Q, 'Nom, ville ou numéro');
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT Id, AccountNo, Name, City, Phone, Industry, Status, CreditLimit FROM CrmAccount' + Where +
+                 ' ORDER BY Name LIMIT ' + IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Numéro|Nom|Ville|Téléphone|Secteur|Statut|<span class="num">Limite de crédit</span>');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + H(Rs['AccountNo']) + '</td><td>' + Lnk('/CRM/ACCOUNT.PSP?id=' + IntToStr(Rs['Id']), Rs['Name']) +
+            '</td><td>' + H(Rs['City']) + '</td><td>' + H(Rs['Phone']) + '</td><td>' + H(Rs['Industry']) + '</td><td>' +
+            Badge(Rs['Status']) + '</td><td class="num">' + Money(NumOf(Rs['CreditLimit'])) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Url := '/CRM/ACCOUNTS.PSP?q=' + UrlE(Q) + '&st=' + UrlE(St);
+  Pager(Total, Page, Size, Url);
+  PageEnd;
+End.
+%>

@@ -1,0 +1,56 @@
+<%
+{ UniPascal - liste des opportunites (par etape, par compte) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
+
+Var
+  CmdSel : Boolean;
+  Rs : RecordSet;
+  St, Where : String;
+  Acct, Page, Size, Total, N : Integer;
+  Sum : Double;
+
+Begin
+  Require('CRM', 'R');
+  St := Param('st'); Acct := ParamInt('account', 0);
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  If St = '' Then Where := 'Stage <> ''Gagnée'' AND Stage <> ''Perdue'''
+  Else If St = 'toutes' Then Where := ''
+  Else Where := 'Stage = ' + SqlS(St);
+  If Acct > 0 Then
+  Begin
+    If Where <> '' Then Where := Where + ' AND ';
+    Where := Where + 'AccountId = ' + IntToStr(Acct);
+  End;
+  Total := DbCount('CrmOpportunity', Where);
+  PageBegin('Opportunités', 'OPP');
+  CmdBegin;
+  If Can('CRM', 'W') Then Cmd('+ Nouvelle opportunité', '/CRM/OPP.PSP');
+  Cmd('Ouvertes', '/CRM/OPPS.PSP');
+  Cmd('Gagnées', '/CRM/OPPS.PSP?st=' + UrlE('Gagnée'));
+  Cmd('Perdues', '/CRM/OPPS.PSP?st=Perdue');
+  Cmd('Toutes', '/CRM/OPPS.PSP?st=toutes');
+  CmdBarList('Opportunity', CmdSel);
+  CmdEnd;
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT Id, Name, AccountId, Stage, Probability, Amount, CloseDate FROM CrmOpportunity' + Where +
+                 ' ORDER BY CloseDate LIMIT ' + IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Opportunité|Compte|Étape|Probabilité|<span class="num">Montant</span>|Clôture');
+  N := 0; Sum := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + Lnk('/CRM/OPP.PSP?id=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' +
+            Lnk('/CRM/ACCOUNT.PSP?id=' + IntToStr(Rs['AccountId']), DbScalar('SELECT Name FROM CrmAccount WHERE Id = ' +
+            IntToStr(Rs['AccountId']))) + '</td><td>' + Badge(Rs['Stage']) + '</td><td>' + IntToStr(Rs['Probability']) +
+            ' %</td><td class="num">' + Money(NumOf(Rs['Amount'])) + '</td><td>' + DateFr(Rs['CloseDate']) + '</td></tr>');
+    Sum := Sum + NumOf(Rs['Amount']);
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  If N > 0 Then WriteLn('<tr class="total"><td colspan="4">Total de la page</td><td class="num">' + Money(Sum) + '</td><td></td></tr>');
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/CRM/OPPS.PSP?st=' + UrlE(St) + '&account=' + IntToStr(Acct));
+  PageEnd;
+End.
+%>

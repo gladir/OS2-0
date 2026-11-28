@@ -1,0 +1,105 @@
+<%
+{ UniPascal - fiche d'une piste : enregistrer, qualifier (compte, contact,
+  opportunite), disqualifier }
+Uses UpCore, UpDb, UpSec, UpLayout, UpLead, UpCmd, UpForms;
+
+Var
+  L : TLead;
+  Err, Act : String;
+  Id, OppId : Integer;
+  Closed : Boolean;
+
+Begin
+  Require('CRM', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  LeadNew(L);
+  If Id > 0 Then
+    If Not LeadLoad(Id, L) Then
+    Begin
+      FlashErr('Piste introuvable.');
+      Response.Redirect('/CRM/LEADS.PSP');
+    End;
+  If IsPost Then
+  Begin
+    Require('CRM', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/LEAD.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Lead', Id, Act, '/CRM/LEAD.PSP?id=' + IntToStr(Id), Err) Then
+    Else If Act = 'qualify' Then
+    Begin
+      If LeadQualify(Id, OppId, Err) Then
+      Begin
+        Flash('Piste qualifiée : compte, contact et opportunité créés.');
+        Response.Redirect('/CRM/OPP.PSP?id=' + IntToStr(OppId));
+      End;
+    End
+    Else If Act = 'disqualify' Then
+    Begin
+      If LeadDisqualify(Id, Err) Then
+      Begin
+        Flash('Piste disqualifiée.');
+        Response.Redirect('/CRM/LEAD.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If LeadDelete(Id, Err) Then
+      Begin
+        Flash('Piste supprimée.');
+        Response.Redirect('/CRM/LEADS.PSP');
+      End;
+    End
+    Else
+    Begin
+      LeadFromForm(L);
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Lead', L.Id, Err) Then
+      Else If LeadSave(L, Err) Then
+      Begin
+        ExtSave('Lead', L.Id);
+        Flash('Piste enregistrée.');
+        Response.Redirect('/CRM/LEAD.PSP?id=' + IntToStr(L.Id));
+      End;
+    End;
+  End;
+  Closed := (L.Status = 'Qualifiée') Or (L.Status = 'Disqualifiée');
+  If L.Id = 0 Then PageBegin('Nouvelle piste', 'LEAD') Else PageBegin(L.Subject, 'LEAD');
+  CmdBegin;
+  Cmd('&larr; Pistes', '/CRM/LEADS.PSP');
+  If (L.Id > 0) And Can('CRM', 'W') And Not Closed Then
+  Begin
+    CmdPost('Qualifier', '/CRM/LEAD.PSP?id=' + IntToStr(L.Id) + '&act=qualify',
+            'Qualifier cette piste ? Un compte, un contact et une opportunité seront créés.');
+    CmdPost('Disqualifier', '/CRM/LEAD.PSP?id=' + IntToStr(L.Id) + '&act=disqualify', 'Disqualifier cette piste ?');
+    Cmd('+ Activité', '/CRM/ACTIVITY.PSP?ent=Lead&reg=' + IntToStr(L.Id));
+  End;
+  If (L.Id > 0) And Can('CRM', 'W') Then
+    CmdPost('Supprimer', '/CRM/LEAD.PSP?id=' + IntToStr(L.Id) + '&act=delete', 'Supprimer cette piste ?');
+  If L.AccountId > 0 Then Cmd('Compte créé', '/CRM/ACCOUNT.PSP?id=' + IntToStr(L.AccountId));
+  If L.OppId > 0 Then Cmd('Opportunité créée', '/CRM/OPP.PSP?id=' + IntToStr(L.OppId));
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Lead', Id, '/CRM/LEAD.PSP?id=' + IntToStr(Id));
+  CmdEnd;
+  ShowError(Err);
+  FormBegin('/CRM/LEAD.PSP?id=' + IntToStr(L.Id));
+  Section('Piste');
+  If L.Id > 0 Then FRead('Statut', Badge(L.Status));
+  FText('Objet', 'Subject', L.Subject, True);
+  If Not Closed Then FSelect('Étape', 'Status', 'Nouvelle|Contactée', L.Status);
+  FSelect('Source', 'Source', LeadSources, L.Source);
+  FText('Valeur estimée', 'EstValue', Num2(L.EstValue), False);
+  FLookup('Responsable', 'OwnerId', 'SELECT Id, FullName FROM SecUser WHERE Active = 1 ORDER BY FullName', IntToStr(L.OwnerId), False);
+  Section('Personne et entreprise');
+  FText('Prénom', 'FirstName', L.FirstName, False);
+  FText('Nom', 'LastName', L.LastName, False);
+  FText('Entreprise', 'Company', L.Company, False);
+  FText('Courriel', 'Email', L.Email, False);
+  FText('Téléphone', 'Phone', L.Phone, False);
+  FArea('Notes', 'Notes', L.Notes);
+  ExtFields('Lead', L.Id);
+  If Can('CRM', 'W') And Not Closed Then FButtons('Enregistrer', '/CRM/LEADS.PSP');
+  FormEnd;
+  ExtSubgrids('Lead', L.Id, '/CRM/LEAD.PSP?id=' + IntToStr(L.Id));
+  PageEnd;
+End.
+%>

@@ -1,0 +1,37 @@
+<%
+{ UniPascal - journal des paiements }
+Uses UpCore, UpDb, UpSec, UpLayout;
+
+Var
+  Rs : RecordSet;
+  Page, Size, Total, N : Integer;
+  Sum : Double;
+
+Begin
+  Require('FINANCE', 'R');
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  Total := DbCount('FinPayment', '');
+  PageBegin('Paiements', 'PAYMENT');
+  Rs := Db.Query('SELECT InvoiceId, PayDate, Method, Reference, Amount FROM FinPayment ORDER BY Id DESC LIMIT ' + IntToStr(Size) +
+                 ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Date|Facture|Compte|Mode|Référence|<span class="num">Montant</span>');
+  N := 0; Sum := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + DateFr(Rs['PayDate']) + '</td><td>' + Lnk('/FINANCE/INVOICE.PSP?id=' + IntToStr(Rs['InvoiceId']),
+            DbScalar('SELECT InvoiceNo FROM FinInvoice WHERE Id = ' + IntToStr(Rs['InvoiceId']))) + '</td><td>' +
+            H(DbScalar('SELECT Name FROM CrmAccount WHERE Id = ' + DbScalar('SELECT AccountId FROM FinInvoice WHERE Id = ' +
+            IntToStr(Rs['InvoiceId'])))) + '</td><td>' + H(Rs['Method']) + '</td><td>' + H(Rs['Reference']) +
+            '</td><td class="num">' + Money(NumOf(Rs['Amount'])) + '</td></tr>');
+    Sum := Sum + NumOf(Rs['Amount']);
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  If N > 0 Then WriteLn('<tr class="total"><td colspan="5">Total de la page</td><td class="num">' + Money(Sum) + '</td></tr>');
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/FINANCE/PAYMENTS.PSP');
+  PageEnd;
+End.
+%>

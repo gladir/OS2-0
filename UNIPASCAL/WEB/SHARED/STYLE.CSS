@@ -1,0 +1,72 @@
+/* UniPascal - feuille de style (dans l'esprit de Dynamics : barre bleu nuit,
+   plan du site a gauche, barre de commandes, grilles et formulaires sobres) */
+body { margin: 0; font-family: "Segoe UI", Helvetica, Arial, sans-serif; font-size: 14px; color: #1b1b1b; background: #f3f2f1; }
+a { color: #005a9e; text-decoration: none; }
+a:hover { text-decoration: underline; }
+table.top { width: 100%; background: #002050; color: #ffffff; }
+table.top td { padding: 10px 14px; }
+td.brand a { color: #ffffff; font-size: 18px; font-weight: bold; letter-spacing: 1px; }
+td.co { color: #c8d4ea; }
+td.user { text-align: right; color: #c8d4ea; }
+td.user a { color: #ffffff; }
+table.frame { width: 100%; }
+td.nav { width: 190px; vertical-align: top; background: #ffffff; border-right: 1px solid #e1dfdd; padding: 8px 0; }
+td.nav a { display: block; padding: 6px 16px; color: #323130; }
+td.nav a.on { background: #deecf9; border-left: 3px solid #0078d4; font-weight: bold; }
+td.nav .grp { padding: 12px 16px 4px 16px; font-size: 11px; text-transform: uppercase; color: #605e5c; font-weight: bold; }
+td.main { vertical-align: top; padding: 14px 22px; }
+h1 { font-size: 22px; font-weight: normal; margin: 4px 0 12px 0; }
+h2 { font-size: 16px; margin: 18px 0 8px 0; color: #323130; }
+.cmd { background: #ffffff; border: 1px solid #e1dfdd; padding: 6px; margin-bottom: 12px; }
+.btn { display: inline-block; padding: 5px 12px; margin: 0 4px 0 0; border: 1px solid #8a8886; background: #ffffff; color: #323130; cursor: pointer; font-size: 13px; }
+.btn:hover { background: #f3f2f1; text-decoration: none; }
+.btn.pri { background: #0078d4; border-color: #0078d4; color: #ffffff; }
+form.inl { display: inline; margin: 0; }
+form.search { margin: 0 0 10px 0; }
+.msg { padding: 8px 12px; margin: 0 0 12px 0; border: 1px solid; }
+.msg.ok { background: #dff6dd; border-color: #107c10; }
+.msg.err { background: #fde7e9; border-color: #a80000; }
+table.grid { width: 100%; background: #ffffff; border: 1px solid #e1dfdd; }
+table.grid th { text-align: left; background: #faf9f8; border-bottom: 1px solid #e1dfdd; padding: 7px 8px; font-weight: 600; }
+table.grid td { border-bottom: 1px solid #f3f2f1; padding: 6px 8px; }
+table.grid tr:hover td { background: #f3f9fd; }
+table.grid td.num, table.grid th.num { text-align: right; }
+td.empty { color: #605e5c; font-style: italic; }
+.pager { margin: 8px 0; color: #605e5c; }
+table.form { background: #ffffff; border: 1px solid #e1dfdd; padding: 8px; }
+table.form td { padding: 4px 8px; vertical-align: top; }
+td.lbl { width: 170px; color: #323130; padding-top: 7px; }
+td.sec { font-weight: bold; color: #0078d4; border-bottom: 1px solid #e1dfdd; padding-top: 12px; }
+td.buttons { padding-top: 12px; }
+.req { color: #a80000; }
+.hint { color: #8a8886; font-size: 12px; }
+input[type=text], input[type=password], select, textarea { border: 1px solid #8a8886; padding: 4px; font-size: 13px; }
+.b { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #edebe9; font-size: 12px; }
+.b.ok { background: #dff6dd; color: #0b5a08; }
+.b.bad { background: #fde7e9; color: #a80000; }
+.b.new { background: #deecf9; color: #004578; }
+table.kpis { margin: 0 -8px 8px -8px; }
+td.kpi { background: #ffffff; border: 1px solid #e1dfdd; width: 170px; padding: 12px; }
+td.kpi .v { font-size: 26px; color: #0078d4; }
+td.kpi .l { color: #605e5c; }
+td.kpi a:hover { text-decoration: none; }
+.cols td.col { vertical-align: top; padding-right: 18px; }
+.foot { text-align: center; color: #8a8886; font-size: 12px; padding: 16px; }
+.login { width: 360px; margin: 80px auto; background: #ffffff; border: 1px solid #e1dfdd; padding: 24px 28px; }
+.login h1 { color: #002050; }
+.denied { width: 520px; margin: 80px auto; background: #ffffff; border: 1px solid #a80000; padding: 20px; }
+.total td { font-weight: bold; }
+.bar { background: #deecf9; height: 14px; }
+.bar div { background: #0078d4; height: 14px; }
+img.logo { height: 28px; vertical-align: middle; margin-right: 8px; border: 0; }
+/* Studio : apercu du theme, concepteur de formulaires, ressources */
+.pv { border: 1px solid #c8c6c4; margin: 8px 0 14px 0; }
+.pv td.main { padding: 10px 16px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #8a8886; vertical-align: middle; }
+table.fcols { width: 100%; }
+table.fcols td.fcol { vertical-align: top; }
+table.fcols table.form { width: 100%; border: 0; padding: 0; }
+tr.hid { display: none; }
+td.ro { color: #323130; padding-top: 7px; }
+.sub { margin: 4px 0 14px 0; }
+pre.res { background: #ffffff; border: 1px solid #e1dfdd; padding: 8px; max-height: 300px; overflow: auto; }

@@ -1,0 +1,247 @@
+<%
+{ UniPascal Studio - concepteur de formulaires : formulaires d'une entite
+  (du Studio ou standard) choisis selon le role ; elements : sections (1 a 3
+  colonnes), champs (colonne, lecture seule, masque, obligatoire, condition
+  "visible si" ou "obligatoire si"), sous-listes des relations ; script du
+  formulaire (ressource Web). Entites standard : leurs champs ajoutes
+  (entite d'extension). }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta, UpCust, UpRes, UpRel, UpCmd, UpForms;
+
+Var
+  Rs : RecordSet;
+  X : TEntity;
+  Ent, Err, Act, Url, FUrl, Nm, Rl, Sc, Kd, Fn, Lb, CK, CF, CO, CV, Opts, Ros, Prev, El : String;
+  Fd, It, N, Ps, Cl, Rel : Integer;
+  Def, On_, RO, Hd, Rq, Sys, Fill : Boolean;
+
+Begin
+  Require('STUDIO', 'R');
+  Ent := Param('e'); Fd := ParamInt('fd', 0); It := ParamInt('it', 0); Act := Param('act'); Err := '';
+  If Not EntityKnown(Ent) Then Ent := '';
+  Sys := SysTable(Ent) <> '';
+  Url := '/STUDIO/FORMS/DESIGN.PSP?e=' + UrlE(Ent);
+  If (Fd > 0) And (DbCount('StdFormDef', 'Id = ' + IntToStr(Fd) + ' AND EntityName = ' + SqlS(Ent)) = 0) Then Fd := 0;
+  FUrl := Url + '&fd=' + IntToStr(Fd);
+  If IsPost And (Ent <> '') Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'ext' Then
+    Begin
+      { champs ajoutes a une entite standard : entite d'extension }
+      If ExtEnsure(Ent, X, Err) Then
+      Begin
+        Flash('Ajoutez les champs de ' + EntityLabel(Ent) + ' puis publiez : ils paraissent sur ses fiches.');
+        Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(X.Id));
+      End;
+    End
+    Else If Act = 'delform' Then
+    Begin
+      If FormDefDelete(Fd, Err) Then
+      Begin
+        Flash('Formulaire supprimé.');
+        Response.Redirect(Url);
+      End;
+    End
+    Else If Act = 'form' Then
+    Begin
+      Fill := (Fd = 0) And ParamBool('Fill');
+      If FormDefSave(Fd, Ent, Param('Name'), Param('RoleName'), Param('ScriptRes'), Ord(ParamBool('IsDefault')),
+                     ParamInt('Position', 1), Ord(ParamBool('Active')), Err) Then
+      Begin
+        If Fill Then FormDefFill(Fd);
+        Flash('Formulaire enregistré.');
+        Response.Redirect(Url + '&fd=' + IntToStr(Fd));
+      End;
+    End
+    Else If (Act = 'up') Or (Act = 'down') Then
+    Begin
+      If Act = 'up' Then FormItemMove(It, -1) Else FormItemMove(It, 1);
+      Response.Redirect(FUrl);
+    End
+    Else If Act = 'delitem' Then
+    Begin
+      FormItemDelete(It);
+      Response.Redirect(FUrl);
+    End
+    Else If Act = 'item' Then
+    Begin
+      If FormItemSave(It, Fd, Param('Kind'), Param('Name'), Param('Label'), ParamInt('Cols', 1), Ord(ParamBool('ReadOnly')),
+                      Ord(ParamBool('Hidden')), Ord(ParamBool('Required')), Param('CondKind'), Param('CondField'),
+                      IfS(Param('CondKind') = '', '', OpOf(Param('CondOp'))), Param('CondValue'), ParamInt('RelId', 0), Err) Then
+      Begin
+        Flash('Élément enregistré.');
+        Response.Redirect(FUrl);
+      End;
+    End;
+  End;
+  PageBegin('Concepteur de formulaires', 'STUDIO');
+  StudioTabs('FORMS');
+  Write('<form class="search" method="get" action="/STUDIO/FORMS/DESIGN.PSP">Entité : <select name="e" onchange="this.form.submit()">');
+  Opts := CmdEntityOptions + '|';
+  While Opts <> '' Do
+  Begin
+    N := Pos('|', Opts);
+    Lb := Copy(Opts, 1, N - 1);
+    Opts := Copy(Opts, N + 1, 4000);
+    If Pos('=', Lb) > 0 Then
+      Write('<option value="' + H(Copy(Lb, 1, Pos('=', Lb) - 1)) + '"' + IfS(Copy(Lb, 1, Pos('=', Lb) - 1) = Ent, ' selected', '') +
+            '>' + H(Copy(Lb, Pos('=', Lb) + 1, 100)) + '</option>');
+  End;
+  WriteLn('</select> <button class="btn" type="submit">Ouvrir</button> <a href="/STUDIO/FORMS/INDEX.PSP">Disposition simple ' +
+          '(sections des entités du Studio)</a></form>');
+  ShowError(Err);
+  If Ent = '' Then
+  Begin
+    WriteLn('<p>Choisissez une entité : chaque entité peut avoir plusieurs formulaires, montrés selon le rôle de ' +
+            'l''utilisateur (celui de son rôle, sinon celui par défaut ; le Studio peut passer de l''un à l''autre).</p>');
+    PageEnd;
+    Response.End;
+  End;
+  If Sys Then
+  Begin
+    { entite standard : ses champs d'origine restent ; le formulaire dispose les champs ajoutes }
+    If ExtEntityOf(Ent) = '' Then
+    Begin
+      WriteLn('<p>' + H(EntityLabel(Ent)) + ' est une entité standard : ses champs d''origine suivent les règles d''affaires. ' +
+              'Ajoutez-lui des champs (une entité d''extension liée à chaque fiche) : le formulaire les dispose sur ses fiches.</p>');
+      If Can('STUDIO', 'W') Then
+      Begin
+        CmdBegin;
+        CmdPost('Ajouter des champs à ' + H(EntityLabel(Ent)), Url + '&act=ext', '');
+        CmdEnd;
+      End;
+    End
+    Else If EntityByName(ExtEntityOf(Ent), X) Then
+      WriteLn('<p>Champs ajoutés à ' + H(EntityLabel(Ent)) + ' : entité <a href="/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(X.Id) +
+              '">' + H(X.Name) + '</a>' + IfS(X.TableName = '', ' (pas encore publiée)', '') + '. Les sous-listes viennent des ' +
+              '<a href="/STUDIO/RELATIONSHIPS/INDEX.PSP">relations</a>.</p>');
+  End;
+  GridBegin('Formulaire|Rôle|Par défaut|Script|Éléments|État|');
+  N := 0;
+  Rs := Db.Query('SELECT * FROM StdFormDef WHERE EntityName = ' + SqlS(Ent) + ' ORDER BY Position, Name');
+  While Not Rs.Eof Do
+  Begin
+    N := N + 1;
+    If Sys Then Prev := RecordUrl(Ent, 0) Else Prev := '/STUDIO/ENTITIES/RECORD.PSP?e=' + Ent + '&id=0';
+    Write('<tr><td>' + Lnk(Url + '&fd=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' + H(IfS(Rs['RoleName'] = '', 'tous', Rs['RoleName'])) +
+          '</td><td>' + IfS(Rs['IsDefault'] = 1, Badge('Par défaut'), '') + '</td><td>' + H(Rs['ScriptRes']) + '</td><td>' +
+          IntToStr(DbCount('StdFormItem', 'FormId = ' + IntToStr(Rs['Id']))) + '</td><td>' +
+          IfS(Rs['Active'] = 1, Badge('Actif'), Badge('Inactif')) + '</td><td><a class="btn" href="' + Prev + '&form=' +
+          IntToStr(Rs['Id']) + '">Aperçu</a>');
+    If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '&fd=' + IntToStr(Rs['Id']) + '&act=delform', 'Supprimer ce formulaire ?');
+    WriteLn('</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('STUDIO', 'W') Then
+  Begin
+    Nm := ''; Rl := ''; Sc := ''; Def := N = 0; On_ := True; Ps := N + 1;
+    If Fd > 0 Then
+    Begin
+      Rs := Db.Query('SELECT * FROM StdFormDef WHERE Id = ' + IntToStr(Fd));
+      Nm := Rs['Name']; Rl := Rs['RoleName']; Sc := Rs['ScriptRes']; Def := Rs['IsDefault'] = 1; On_ := Rs['Active'] = 1;
+      Ps := Rs['Position'];
+      Rs.Close;
+    End;
+    If IsPost And (Act = 'form') Then
+    Begin
+      Nm := Param('Name'); Rl := Param('RoleName'); Sc := Param('ScriptRes'); Def := ParamBool('IsDefault'); On_ := ParamBool('Active');
+      Ps := ParamInt('Position', 1);
+    End;
+    Ros := '=(tous)';
+    Rs := Db.Query('SELECT Name FROM SecRole ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      Ros := Ros + '|' + Rs['Name'];
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('<h2>' + IfS(Fd > 0, 'Formulaire ' + H(Nm), 'Nouveau formulaire') + '</h2>');
+    FormBegin(Url + '&fd=' + IntToStr(Fd) + '&act=form');
+    FText('Nom', 'Name', Nm, True);
+    FSelect('Rôle (qui le voit)', 'RoleName', Ros, Rl);
+    FCheck('Formulaire par défaut de ce rôle', 'IsDefault', Def);
+    FSelect('Script du formulaire (ressource JavaScript)', 'ScriptRes', ResOptions('Script'), Sc);
+    FText('Ordre', 'Position', IntToStr(Ps), False);
+    FCheck('Actif', 'Active', On_);
+    If Fd = 0 Then FCheck('Commencer avec tous les champs (section à deux colonnes) et les sous-listes', 'Fill', True);
+    FButtons('Enregistrer', IfS(Fd > 0, Url, ''));
+    FormEnd;
+  End;
+  If Fd > 0 Then
+  Begin
+    WriteLn('<h2>Éléments</h2>');
+    GridBegin('Ordre|Élément|Détail|Colonne(s)|Règles|Condition|');
+    N := 0;
+    Rs := Db.Query('SELECT * FROM StdFormItem WHERE FormId = ' + IntToStr(Fd) + ' ORDER BY Position');
+    While Not Rs.Eof Do
+    Begin
+      N := N + 1;
+      If Rs['Kind'] = 'Section' Then El := '<b>Section</b>'
+      Else If Rs['Kind'] = 'Champ' Then El := 'Champ'
+      Else El := 'Sous-liste';
+      If Rs['Kind'] = 'Champ' Then Lb := Rs['Name'] + IfS(Rs['Label'] <> '', ' (« ' + Rs['Label'] + ' »)', '')
+      Else If Rs['Kind'] = 'Sous-liste' Then Lb := DbScalar('SELECT Name FROM StdRel WHERE Id = ' + IntToStr(Rs['RelId'])) +
+                                                   IfS(Rs['Label'] <> '', ' (« ' + Rs['Label'] + ' »)', '')
+      Else Lb := Rs['Label'];
+      Write('<tr><td>' + IntToStr(N) + '</td><td>' + El + '</td><td>' + Lnk(FUrl + '&it=' + IntToStr(Rs['Id']), Lb) + '</td><td>' +
+            IfS(Rs['Kind'] = 'Sous-liste', '', IntToStr(Rs['Cols'])) + '</td><td>' +
+            IfS(Rs['ReadOnly'] = 1, Badge('Lecture seule') + ' ', '') + IfS(Rs['Hidden'] = 1, Badge('Masqué') + ' ', '') +
+            IfS(Rs['Required'] = 1, Badge('Obligatoire'), '') + '</td><td>' +
+            H(IfS(Rs['CondKind'] <> '', Rs['CondKind'] + ' ' + Rs['CondField'] + ' ' + Rs['CondOp'] + ' ' + Rs['CondValue'], '')) + '</td><td>');
+      If Can('STUDIO', 'W') Then
+      Begin
+        CmdPost('&#9650;', FUrl + '&it=' + IntToStr(Rs['Id']) + '&act=up', '');
+        CmdPost('&#9660;', FUrl + '&it=' + IntToStr(Rs['Id']) + '&act=down', '');
+        CmdPost('Retirer', FUrl + '&it=' + IntToStr(Rs['Id']) + '&act=delitem', '');
+      End;
+      WriteLn('</td></tr>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    GridEnd(N = 0);
+    If Can('STUDIO', 'W') Then
+    Begin
+      Kd := 'Champ'; Fn := ''; Lb := ''; Cl := 1; RO := False; Hd := False; Rq := False; CK := ''; CF := ''; CO := 'eq'; CV := ''; Rel := 0;
+      If It > 0 Then
+      Begin
+        Rs := Db.Query('SELECT * FROM StdFormItem WHERE Id = ' + IntToStr(It) + ' AND FormId = ' + IntToStr(Fd));
+        If Rs.Eof Then It := 0
+        Else
+        Begin
+          Kd := Rs['Kind']; Fn := Rs['Name']; Lb := Rs['Label']; Cl := Rs['Cols']; RO := Rs['ReadOnly'] = 1; Hd := Rs['Hidden'] = 1;
+          Rq := Rs['Required'] = 1; CK := Rs['CondKind']; CF := Rs['CondField']; CO := CodeOf(Rs['CondOp']); CV := Rs['CondValue'];
+          Rel := Rs['RelId'];
+        End;
+        Rs.Close;
+      End;
+      If IsPost And (Act = 'item') Then
+      Begin
+        Kd := Param('Kind'); Fn := Param('Name'); Lb := Param('Label'); Cl := ParamInt('Cols', 1); RO := ParamBool('ReadOnly');
+        Hd := ParamBool('Hidden'); Rq := ParamBool('Required'); CK := Param('CondKind'); CF := Param('CondField');
+        CO := Param('CondOp'); CV := Param('CondValue'); Rel := ParamInt('RelId', 0);
+      End;
+      WriteLn('<h2>' + IfS(It > 0, 'Modifier l''élément', 'Ajouter un élément') + '</h2>');
+      FormBegin(FUrl + '&it=' + IntToStr(It) + '&act=item');
+      FSelect('Élément', 'Kind', FormItemKinds, Kd);
+      FSelect('Champ', 'Name', FormFieldOptions(Ent), Fn);
+      FText('Titre (section) ou libellé (champ, sous-liste)', 'Label', Lb, False);
+      FSelect('Colonnes de la section / colonne du champ', 'Cols', '1|2|3', IntToStr(Cl));
+      FSelect('Sous-liste : relation', 'RelId', '0=|' + RelOptions(Ent), IntToStr(Rel));
+      Section('Règles du champ');
+      FCheck('Lecture seule', 'ReadOnly', RO);
+      FCheck('Masqué', 'Hidden', Hd);
+      FCheck('Obligatoire dans ce formulaire', 'Required', Rq);
+      FSelect('Condition', 'CondKind', FormCondKinds, CK);
+      FSelect('Si le champ', 'CondField', FormFieldOptions(Ent), CF);
+      FSelect('est', 'CondOp', ViewOps, CO);
+      FText('la valeur', 'CondValue', CV, False);
+      FButtons('Enregistrer', IfS(It > 0, FUrl, ''));
+      FormEnd;
+    End;
+  End;
+  PageEnd;
+End.
+%>
