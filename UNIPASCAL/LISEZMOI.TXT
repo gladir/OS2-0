@@ -1,0 +1,132 @@
+UniPascal - CRM et gestion d'entreprise en Pascal Server Pages
+==============================================================
+
+UniPascal est une application de gestion de la relation client et de
+gestion d'entreprise, dans l'esprit de Dynamics 365 / Dynamics CRM, ecrite
+en PSP (Pascal Server Pages) pour le Serveur Web d'OS/2-0. Les donnees sont
+dans une base au format original de Btrieve 5.x.
+
+Il est installe dans \SERVER\UNIPASCAL par UniPascal Administration
+(bureau > Outils reseau > UniPascal Administration) : C:\SERVER\UNIPASCAL
+sur un OS/2-0 installe, D:\SERVER\UNIPASCAL (disque virtuel) quand OS/2-0
+tourne depuis le CD-ROM.
+
+
+Premiers pas
+------------
+
+1. Bureau > Outils reseau > UniPascal Administration.
+2. Fichier > Tout installer : port du site (8080), identifiant et mot de
+   passe de l'administrateur (8 caracteres, une lettre et un chiffre),
+   donnees d'exemple. L'application extrait UNIPASCL.PAK, ajoute le site
+   au Serveur Web (WEBSRV /SITE), cree la base (WEBSRV /PSPOUT SETUP.PSP)
+   et demarre le serveur.
+3. Bouton Ouvrir : http://localhost:8080/ dans le Navigateur Web.
+
+En ligne de commande :
+   UPADMIN /INSTALL [dossier]
+   UPADMIN /SETUP admin motdepasse [/SAMPLE]
+   UPADMIN /SITE [port]
+   UPADMIN /BACKUP
+   WEBSRV /START
+
+
+Dossiers
+--------
+
+\SERVER\UNIPASCAL\
+   WEB\             les pages PSP (racine du site)
+      CRM\          comptes, contacts, pistes, opportunites, activites
+      SALES\        produits, commandes
+      FINANCE\      factures, paiements
+      INVENTORY\    stocks, mouvements
+      ADMIN\        utilisateurs, roles, parametres, journal d'audit,
+                    profil, SETUP.PSP (installation de la base)
+      SHARED\       STYLE.CSS, APP.JS
+   UNIT\            les unites Pascal : les regles d'affaires
+      CORE\         UPCORE (outils), UPLAYOUT (cadre des pages, formulaires,
+                    grilles, barres de commandes)
+      DB\           UPDB (connexion, audit, parametres, numeros),
+                    UPSCHEMA (tables, index, roles, donnees d'exemple)
+      SECURITY\     UPSEC (connexion, mots de passe, privileges, CSRF),
+                    UPUSERS (utilisateurs et roles)
+      CRM\          UPACCT, UPCONTAC, UPLEAD, UPOPP, UPACTIV
+      SALES\        UPPROD, UPORDER
+      FINANCE\      UPINVOIC
+      INVENTORY\    UPSTOCK
+      STUDIO\       UPMETA (entites), UPREC (enregistrements), UPCUST
+                    (formulaires, vues, flux, relations, composants,
+                    applications), UPSTDUI
+   STUDIO\          le Studio (personnalisation sans programmation),
+                    repertoire virtuel /STUDIO du site
+      TABLES\ ENTITIES\ FORMS\ VIEWS\ WORKFLOWS\ RELATIONSHIPS\
+      COMPONENTS\ APPLICATIONS\
+   DB\              la base Btrieve (un .DAT par table, FILE.DDF,
+                    FIELD.DDF, INDEX.DDF)
+   LOG\ BIN\ CONFIG\ TEMP\ BACKUP\
+
+Les pages ne contiennent que l'affichage : chaque page commence par
+"Uses UpCore, UpDb, UpSec, UpLayout, ..." et appelle les unites pour tout
+ce qui est regle d'affaires (validation, calculs, changements d'etat). Il
+n'y a aucun fichier inclus ($I). Les unites peuvent dependre les unes des
+autres ; le Serveur Web les cherche dans Unites= du site (UNIT), compile
+chaque page avec ses unites une seule fois et la recompile si une unite
+change. Les symboles de la partie Implementation d'une unite restent prives.
+
+
+Fonctions
+---------
+
+CRM : comptes (clients, limite de credit, solde, chiffre d'affaires),
+contacts, pistes (Nouvelle, Contactee, Qualifiee, Disqualifiee ; la
+qualification cree ou reprend le compte, puis le contact et
+l'opportunite), opportunites (Qualification, Proposition, Negociation,
+Gagnee, Perdue, probabilites), activites (appels, courriels, rendez-vous,
+taches) rattachees a tout enregistrement.
+
+Ventes : produits et services, commandes (Brouillon, Confirmee, Livree,
+Facturee, Annulee) : la confirmation verifie la limite de credit et
+reserve le stock (tout ou rien), la livraison sort le stock, la
+facturation cree la facture ; TPS et TVQ.
+
+Finances : factures (Ouverte, Payee, Annulee, en retard apres
+l'echeance), paiements partiels.
+
+Inventaire : stock par entrepot (en main, reserve, disponible),
+receptions, ajustements ; chaque changement ecrit un mouvement.
+
+Administration : utilisateurs, roles et privileges par module (lecture ou
+ecriture : CRM, SALES, FINANCE, INVENTORY, ADMIN, STUDIO), le dernier
+administrateur ne peut pas etre retire ; parametres (entreprise, taxes,
+conditions de paiement, taille des pages) ; journal d'audit.
+
+Studio : les tables Btrieve et leur dictionnaire ; nouvelles entites
+(champs texte, nombre, montant, date, oui/non, choix, recherche) publiees
+en tables Btrieve versionnees (les donnees sont recopiees a chaque
+publication) ; formulaires a sections ; vues (colonnes, filtre, tri) ;
+flux de travail (a la creation ou a la modification : definir un champ,
+creer une tache) ; relations N:1 ; composants du tableau de bord ;
+applications dans le menu de gauche.
+
+
+Securite
+--------
+
+Mots de passe : 500 tours de SHA-256 avec un sel aleatoire ; compte
+verrouille 15 minutes apres 5 echecs. Chaque formulaire porte un jeton
+CSRF. Chaque page verifie le privilege de son module. SETUP.PSP ne
+s'execute par le Web que tant que la base n'est pas installee (ensuite :
+administrateur connecte, ou ligne de commande, reconnue par la variable
+PSP_CLI du serveur, que le reseau ne peut pas fournir).
+
+
+Performances
+------------
+
+Le Serveur Web compile chaque page et ses unites une fois, puis
+l'execute par tranches entre lesquelles les autres connexions avancent,
+en classe de priorite "temps libre" : le bureau reste fluide. Mesure dans
+OS/2-0 sous QEMU (emulation, sans acceleration materielle) : 60 ms en
+moyenne par page, environ 12 pages PSP par seconde ; pendant ce temps, le
+pointeur et le menu contextuel du bureau repondent en 50 ms au plus, avec
+8 ou 32 connexions simultanees.

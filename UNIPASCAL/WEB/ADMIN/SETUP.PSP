@@ -3,17 +3,19 @@
   administrateur et (sur demande) donnees d'exemple.
   - par UniPascal Administration (ligne de commande) :
       WEBSRV /PSPOUT journal.txt C:\SERVER\UNIPASCAL\WEB\ADMIN\SETUP.PSP "admin=admin&pass=...&sample=1"
-  - par le Web : seulement tant que la base n'est pas installee. }
+  - par le Web : seulement tant que la base n'est pas installee (ensuite,
+    par un administrateur connecte). La ligne de commande est reconnue par
+    la variable du serveur PSP_CLI, que le reseau ne peut pas fournir. }
 Uses UpCore, UpDb, UpSchema, UpSec;
 
 Var
-  Log, Login, Pass, Err, Salt, Cli : String;
-  WasInstalled : Boolean;
+  Log, Login, Pass, Err, Salt : String;
+  WasInstalled, Cli : Boolean;
 
 Begin
   WasInstalled := DbInstalled;
-  Cli := Request.ServerVariables('REMOTE_ADDR');
-  If WasInstalled And Not Can('ADMIN', 'W') And (Param('cli') <> '1') Then
+  Cli := Request.ServerVariables('PSP_CLI') = '1';
+  If WasInstalled And Not Cli And Not Can('ADMIN', 'W') Then
   Begin
     WriteLn('UniPascal est deja installe. Connectez-vous comme administrateur pour mettre le schema a jour.');
     Response.End;

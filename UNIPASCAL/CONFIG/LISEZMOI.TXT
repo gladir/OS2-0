@@ -1,0 +1,9 @@
+UniPascal - dossier CONFIG
+
+UPADMIN.CFG : reglages de UniPascal Administration (Port=8080).
+Le site lui-meme est decrit dans WEBSRV.CFG du Serveur Web
+(C:\WWW ou D:\WWW) : Racine=...\WEB, Unites=...\UNIT,
+Virtuel=/STUDIO,...\STUDIO, Documents=INDEX.PSP.
+Les parametres d'affaires (taxes, conditions de paiement, nom de
+l'entreprise) sont dans la base (table SysSetting, page Administration >
+Parametres).

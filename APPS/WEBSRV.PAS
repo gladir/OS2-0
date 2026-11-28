@@ -14653,6 +14653,11 @@ Begin
     End
     Else If (N = 'REMOTE_ADDR') Or (N = 'REMOTE_HOST') Then S := IpStr(PeerIp)
     Else If N = 'REMOTE_PORT' Then S := IStr(PeerPort)
+    { 1 pour une page lancee par WEBSRV /PSP ou /PSPOUT (jamais par le reseau) }
+    Else If N = 'PSP_CLI' Then
+    Begin
+      If Not ServiceMode Then S := '1';
+    End
     Else If N = 'LOCAL_ADDR' Then S := IpStr(LocalIp)
     Else If N = 'SERVER_SOFTWARE' Then S := ServerName
     Else If N = 'SERVER_PROTOCOL' Then S := Ver
@@ -30645,6 +30650,11 @@ Procedure RunPageCli(Path, Q, OutF : String);
 Var K, N : LongInt; L : String; Asp : Boolean; Ob : TBuf;
 Begin
   ServiceMode := False; Quiet := True;
+  {$IFDEF OS2PC}
+  { /PSPOUT (Web Developer, UniPascal Administration) : travail de fond,
+    classe "temps libre" pour que le bureau reste fluide }
+  If OutF <> '' Then Dummy := DosSetPriority(0, 1, 0, 0);
+  {$ENDIF}
   PickDirs;
   CfgLoad;
   Dummy := Ord(StatOpen(False));
@@ -30691,6 +30701,85 @@ Begin
   WriteLn;
 End;
 
+{ WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]] : ajoute ou
+  met a jour le site "nom" (PSP, document INDEX.PSP, liaison http sur le
+  port) dans WEBSRV.CFG ; WEBSRV /DELSITE nom le retire. Le serveur en
+  marche relit sa configuration. Sert a UniPascal Administration. }
+Procedure SiteCli(Del : Boolean);
+Var K, I, Id, Port : LongInt; Nm : String;
+Begin
+  PickDirs;
+  CfgLoad;
+  Nm := ParamStr(2);
+  I := -1;
+  For K := 0 To MaxSites - 1 Do
+    If Sites[K].Used And (UpStr(Sites[K].Name) = UpStr(Nm)) Then I := K;
+  If Del Then
+  Begin
+    If I < 0 Then
+    Begin
+      WriteLn('Site introuvable : ', Nm);
+      Halt(1);
+    End;
+    Sites[I].Used := False;
+  End
+  Else
+  Begin
+    Port := SVal(ParamStr(4));
+    If (ParamCount < 4) Or (Port <= 0) Or (Port > 65535) Then
+    Begin
+      WriteLn('Syntaxe : WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]]');
+      Halt(1);
+    End;
+    { un autre site sur le meme port (sans nom d'hote) : refuse }
+    For K := 0 To MaxSites - 1 Do
+      If Sites[K].Used And (K <> I) Then
+        For Id := 0 To Sites[K].NB - 1 Do
+          If (Sites[K].B[Id].Port = Port) And (Sites[K].B[Id].Host = '') And Sites[K].Started Then
+          Begin
+            WriteLn('Le port ', Port, ' est deja pris par le site "', Sites[K].Name, '".');
+            Halt(2);
+          End;
+    If I < 0 Then
+    Begin
+      Id := 1;
+      For K := 0 To MaxSites - 1 Do If Sites[K].Used And (Sites[K].Id >= Id) Then Id := Sites[K].Id + 1;
+      For K := MaxSites - 1 DownTo 0 Do If Not Sites[K].Used Then I := K;
+      If I < 0 Then
+      Begin
+        WriteLn('Trop de sites (', MaxSites, ').');
+        Halt(4);
+      End;
+      SiteInit(Sites[I], Id);
+    End;
+    With Sites[I] Do
+    Begin
+      Name := Nm; Root := ParamStr(3); Started := True;
+      NB := 1; B[0].Tls := False; B[0].Ip := 0; B[0].Port := Port; B[0].Host := '';
+      ND := 2; Docs[0] := 'INDEX.PSP'; Docs[1] := 'index.html';
+      Psp := True; Browse := False; LogOn := True;
+      If ParamCount >= 5 Then Units := ParamStr(5);
+      If ParamCount >= 7 Then
+      Begin
+        NV := 1; VUrl[0] := ParamStr(6); VPath[0] := ParamStr(7);
+      End;
+    End;
+  End;
+  If Not CfgSave Then
+  Begin
+    WriteLn('Impossible d''enregistrer ', CfgPath);
+    Halt(3);
+  End;
+  If Del Then WriteLn('Site retire : ', Nm) Else WriteLn('Site enregistre : ', Nm, ' (port ', Port, ', ', CfgPath, ')');
+  Dummy := Ord(StatOpen(False));
+  If ServiceAlive Then
+  Begin
+    Shm^.Cmd := cmdReload;
+    Inc(Shm^.CmdSeq);
+    WriteLn('Le serveur en marche relit sa configuration.');
+  End;
+End;
+
 BEGIN
   { grandes tables dans le tas (a zero, comme les variables globales) }
   GetMem(Syms, SizeOf(TSymArr));
@@ -30713,6 +30802,8 @@ BEGIN
     Else RunPageCli(ParamStr(3), '', ParamStr(2));
   End
   Else If Arg1 = '/DBTEST' Then DbSelfTest
+  Else If (Arg1 = '/SITE') And (ParamCount >= 2) Then SiteCli(False)
+  Else If (Arg1 = '/DELSITE') And (ParamCount >= 2) Then SiteCli(True)
   Else If (Arg1 = '/SERVICE') Or (Arg1 = '-SERVICE') Then
   Begin
     VmInit;
@@ -30736,7 +30827,7 @@ BEGIN
       Else WriteLn('Le serveur Web ne repond pas encore (voir WEBSRV.LOG).');
     End;
   End
-  Else If (Arg1 = '/STOP') Or (Arg1 = '/STATUS') Then
+  Else If (Arg1 = '/STOP') Or (Arg1 = '/STATUS') Or (Arg1 = '/RELOAD') Then
   Begin
     PickDirs;
     Dummy := Ord(StatOpen(False));
@@ -30747,6 +30838,13 @@ BEGIN
       WriteLn('  requetes : ', Shm^.Requests, ', connexions : ', Shm^.CurConn, ' (max. ', Shm^.MaxConn, ')');
       WriteLn('  octets envoyes : ', Shm^.BytesOut, ', recus : ', Shm^.BytesIn, ', erreurs : ', Shm^.Errors);
       WriteLn('  pages PSP/ASP executees : ', Shm^.PspRuns, ' (erreurs : ', Shm^.PspErr, ')');
+    End
+    Else If Arg1 = '/RELOAD' Then
+    Begin
+      { relire WEBSRV.CFG (UniPascal Administration apres un ajout de site) }
+      Shm^.Cmd := cmdReload;
+      Inc(Shm^.CmdSeq);
+      WriteLn('Relecture de la configuration demandee.');
     End
     Else
     Begin

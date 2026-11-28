@@ -1524,6 +1524,44 @@ OS2PC corrige au passage (tous les programmes) : un parametre chaine
 parametre suivant qui use plus de 256 chaines temporaires (son tampon de
 l'anneau STRRING est epingle jusqu'a l'appel) ; @F^[I], @F(X)^.Champ et
 Move(F^[0], ...) donnent l'adresse dans ce que rend la fonction F.
+WEBSRV /SITE nom racine port [unites [url_virtuelle chemin]] ajoute ou
+met a jour un site dans WEBSRV.CFG (PSP, INDEX.PSP), WEBSRV /DELSITE nom
+le retire, WEBSRV /RELOAD fait relire la configuration au serveur en
+marche (codes de sortie : 2 port deja pris, 3 WEBSRV.CFG non ecrit, 4
+trop de sites). La variable du serveur PSP_CLI vaut 1 pour une page lancee
+par WEBSRV /PSP ou /PSPOUT, jamais pour une requete du reseau ; /PSPOUT
+tourne en classe de priorite "temps libre".
+
+UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
+-----------------------------------------------------------------
+UniPascal : CRM et gestion d'entreprise dans l'esprit de Dynamics, en
+pages PSP sur une base Btrieve. Comptes, contacts, pistes (qualification
+en compte, contact et opportunite), opportunites, activites ; produits,
+commandes (limite de credit, reservation du stock), factures, paiements,
+TPS et TVQ ; stocks et mouvements ; utilisateurs, roles et privileges par
+module, parametres, journal d'audit ; Studio (tables Btrieve, entites
+publiees en tables versionnees, formulaires, vues, flux de travail,
+relations, composants du tableau de bord, applications du menu).
+Les pages (WEB) n'ont que l'affichage ; les regles d'affaires sont dans
+les unites Pascal du dossier UNIT (Uses, sans fichier inclus), compilees
+avec chaque page une seule fois par le Serveur Web.
+UniPascal Administration (bureau > Outils reseau) : menus Fichier,
+Serveur, Base de donnees, Aide ; boutons Installer, Site Web, Base,
+Demarrer, Arreter, Ouvrir, Sauvegarde ; etat de l'installation, de la
+base, du site et du serveur ; journal. Fichier > Tout installer : extrait
+UNIPASCL.PAK dans C:\SERVER\UNIPASCAL (D:\SERVER\UNIPASCAL depuis le
+CD-ROM), ajoute le site UniPascal (port 8080, Unites=...\UNIT,
+/STUDIO), cree la base et l'administrateur (WEBSRV /PSPOUT SETUP.PSP),
+demarre le serveur. Sauvegarde : arrete le serveur, copie DB dans
+BACKUP\AAAAMMJJ-HHMM, le redemarre. Les programmes tournent a part et
+l'extraction avance par morceaux : le bureau ne fige jamais.
+Ligne de commande : UPADMIN /INSTALL [dossier], /SETUP admin motdepasse
+[/SAMPLE], /SITE [port], /BACKUP. Details : UNIPASCAL\LISEZMOI.TXT.
+Mesure dans QEMU (emulation) : 60 ms par page en moyenne, 12 pages PSP
+par seconde ; pointeur et menu du bureau en 50 ms au plus sous 32
+connexions.
+  MKPAK UNIPASCL.PAK ..\UNIPASCAL LOG BIN TEMP BACKUP CONFIG
+  OS2PC APPS\UPADMIN.PAS                    -> UPADMIN.EXE
 
 Virtualisation (VIRTUAL.EXE, dossier Systeme OS/2)
 ---------------------------------------------------

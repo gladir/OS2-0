@@ -184,7 +184,7 @@ Const
   IC_VIRTUAL = 93; IC_LUNAR = 94; IC_BOSTON = 95; IC_CANNONBA = 96; IC_BINGO = 97; IC_CRAPS = 98;
   IC_ROULETTE = 99; IC_XIANGQI = 100; IC_TTT3D = 101; IC_PATIENCE = 102; IC_PLOMBIER = 103;
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
-  IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110;
+  IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1800,6 +1800,10 @@ Begin
           d'IIS (APPS/WEBSRV.PAS) }
         If FileExists('C:\WEBSRV.EXE') Then
           Dummy := NewItem(V, IC_WEBSRV, OB_GAME, 'Serveur Web', 'C:\WEBSRV.EXE');
+        { UniPascal Administration : installe et configure UniPascal (CRM et
+          gestion d'entreprise en PSP) sur le Serveur Web (APPS/UPADMIN.PAS) }
+        If FileExists('C:\UPADMIN.EXE') Then
+          Dummy := NewItem(V, IC_UPADMIN, OB_GAME, 'UniPascal Administration', 'C:\UPADMIN.EXE');
       End;
     VK_SCIENCE :
       Begin
@@ -3757,6 +3761,22 @@ Begin
         GDisc(Hps, X + 24, Y + 8, 3, CLR_DARKGREEN);
         GLn(Hps, X + 12, Y + 12, X + 30, Y + 12, CLR_CYAN);
         GLn(Hps, X + 21, Y + 3, X + 21, Y + 21, CLR_CYAN);
+      End;
+    IC_UPADMIN :
+      Begin
+        { fenetre d'application (fiche client : barre de titre bleu nuit,
+          lignes d'une grille) et base de donnees (cylindre jaune) }
+        FBox(Hps, X + 1, Y + 8, X + 24, Y + 29, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 25, X + 23, Y + 28, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 21, X + 21, Y + 21, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 17, X + 21, Y + 17, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 13, X + 21, Y + 13, CLR_DARKGRAY);
+        GLn(Hps, X + 10, Y + 10, X + 10, Y + 23, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 21, 1, CLR_RED);
+        FBox(Hps, X + 17, Y + 2, X + 30, Y + 13, CLR_YELLOW, CLR_BLACK);
+        GDisc(Hps, X + 23, Y + 13, 6, CLR_BLACK);
+        GDisc(Hps, X + 23, Y + 13, 5, CLR_YELLOW);
+        GLn(Hps, X + 18, Y + 8, X + 29, Y + 8, CLR_BROWN);
       End;
     IC_SVNCLI :
       Begin
