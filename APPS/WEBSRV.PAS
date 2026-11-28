@@ -4800,7 +4800,10 @@ Begin
     vtReal :
       If PhpStyle Then MkStr(PhpRealStr(C.R), R)
       Else If VbStyle Then MkStr(VbRealStr(C.R), R)
-      Else MkStr(RealStr(C.R, -1, -1), R);
+      { PSP : un reel devenu chaine (S := X, parametre String, 'a' + X)
+        s'ecrit en decimal (42000, 1234.56) ; WriteLn(X) garde la notation
+        de Turbo Pascal (OutCell) }
+      Else MkStr(VbRealStr(C.R), R);
     vtBool :
       Begin
         If PhpStyle Then
@@ -4833,6 +4836,7 @@ Procedure OutCell(Var C : TCell; W, D : LongInt);
 Var R : TCell; S : String; P : PBytes; N : LongInt;
 Begin
   If (C.T = vtReal) And (W >= 0) Then MkStr(RealStr(C.R, W, D), R)
+  Else If (C.T = vtReal) And Not PhpStyle And Not VbStyle Then MkStr(RealStr(C.R, -1, -1), R)
   Else CellToStr(C, R);
   N := CellLen(R);
   If W > N Then
@@ -10377,6 +10381,7 @@ Begin
     { base locale : rien a ouvrir, le dossier doit exister ; un chemin
       relatif part du dossier de la page (/... : de la racine du site) }
     If Not ((Length(DbC[K].Folder) >= 2) And ((DbC[K].Folder[2] = ':') Or (Copy(DbC[K].Folder, 1, 2) = '\\'))) And
+       {$IFNDEF OS2PC} Not PFolderOk(DbC[K].Folder) And {$ENDIF}
        (VmConn >= 0) Then
       DbC[K].Folder := MapUrl(DbC[K].Folder);
     If Not PFolderOk(DbC[K].Folder) Then
@@ -10658,6 +10663,8 @@ Begin
             Else MkBool((K >= 0) And DbC[K].Used And (DbC[K].St = dsReady), R);
           mQuote :
             If K >= 0 Then SqlQuote(A0, R, DbC[K].Kind) Else SqlQuote(A0, R, 0);
+          { identifiant AUTOINC / IDENTITY du dernier INSERT }
+          mInsertId, mLastInsertId : If K >= 0 Then MkInt(DbC[K].InsId, R) Else MkInt(0, R);
         Else
           VmFail('Connexion.' + MemberNames[M] + ' inconnu');
         End;
@@ -12772,8 +12779,10 @@ Begin
   IsOrdTy := Tys[T].Kind In [ykInt, ykEnum, ykChar, ykBool];
 End;
 
+Function DepField(Var D : TBuf; Idx, F : LongInt) : String; Forward;
+
 Function Factor : LongInt;
-Var S, T, K, N, Bi, W : LongInt; D : TDes; Nm : String; C : TCell;
+Var S, T, K, N, Bi, W : LongInt; D : TDes; Nm, Sd : String; C : TCell;
 Begin
   Factor := TyVar;
   If Tok = tkInt Then
@@ -12869,7 +12878,9 @@ Begin
     Exit;
   End;
   Nm := TokS;
-  If (Nm = 'NIL') Or (Nm = 'NOTHING') Or (Nm = 'NULL') Or (Nm = 'EMPTY') Then
+  { Nil, Nothing, Null, Empty : sauf si la page ou une unite declare ce nom
+    (parametre Empty : Boolean) }
+  If ((Nm = 'NIL') Or (Nm = 'NOTHING') Or (Nm = 'NULL') Or (Nm = 'EMPTY')) And (FindSym(Nm) < 0) Then
   Begin
     NextTok;
     Emit(opPushNil);
@@ -12991,6 +13002,18 @@ Begin
         Factor := TyInt;
       End;
     End;
+    Exit;
+  End;
+  { SourceDir : dossier du fichier source (page ou unite) ou il est ecrit,
+    connu a la compilation (\SERVER\UNIPASCAL\UNIT\DB\ pour UPDB.PAS) }
+  If (Nm = 'SOURCEDIR') And (FindSym(Nm) < 0) Then
+  Begin
+    NextTok;
+    If TokLine >= 1000000 Then Sd := DepField(CDeps, TokLine Div 1000000, 1) Else Sd := SrcDir + 'x';
+    While (Length(Sd) > 0) And (Sd[Length(Sd)] <> '\') And (Sd[Length(Sd)] <> '/') Do Delete(Sd, Length(Sd), 1);
+    EmitStr(Sd);
+    Factor := TyStr;
+    D.Kind := dkValue; D.Ty := TyStr;
     Exit;
   End;
   Bi := FindBi(Nm);
@@ -14914,7 +14937,7 @@ Function FsPath(S : String) : String;
 Var K : LongInt;
 Begin
   For K := 1 To Length(S) Do If S[K] = '/' Then S[K] := '\';
-  If (Length(S) >= 1) And (S[1] = '\') And ((Length(S) < 2) Or (S[2] <> '\')) Then
+  If (Length(S) >= 1) And (S[1] = '\') And ((Length(S) < 2) Or (S[2] <> '\')) {$IFNDEF OS2PC} And Not PExists(S) {$ENDIF} Then
     S := Sites[Conns[VmConn].Site].Root + S;
   FsPath := S;
 End;
@@ -30639,7 +30662,7 @@ Begin
     State := csWaitVm; Site := 0; BFile := -1; LocalIp := $7F000001; PeerIp := $7F000001; LocalPort := 80;
   End;
   K := Length(Path);
-  While (K > 0) And (Path[K] <> '') And (Path[K] <> '/') Do Dec(K);
+  While (K > 0) And (Path[K] <> '\') And (Path[K] <> '/') Do Dec(K);
   If K > 0 Then Sites[0].Root := Copy(Path, 1, K - 1)
   Else Sites[0].Root := '.';
   Asp := UpStr(Copy(Path, Length(Path) - 3, 4)) = '.ASP';

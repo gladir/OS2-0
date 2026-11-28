@@ -1,0 +1,45 @@
+<%
+{ UniPascal - liste des contacts }
+Uses UpCore, UpDb, UpSec, UpLayout;
+
+Var
+  Rs : RecordSet;
+  Q, Where : String;
+  Page, Size, Total, N : Integer;
+
+Begin
+  Require('CRM', 'R');
+  Q := Param('q');
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  Where := '';
+  If Q <> '' Then
+    Where := 'LastName LIKE ' + SqlS('%' + Q + '%') + ' OR FirstName LIKE ' + SqlS('%' + Q + '%') + ' OR Email LIKE ' +
+             SqlS('%' + Q + '%');
+  Total := DbCount('CrmContact', Where);
+  PageBegin('Contacts', 'CONTACT');
+  CmdBegin;
+  If Can('CRM', 'W') Then Cmd('+ Nouveau contact', '/CRM/CONTACT.PSP');
+  CmdEnd;
+  SearchBox('/CRM/CONTACTS.PSP', Q, 'Nom ou courriel');
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT Id, FirstName, LastName, JobTitle, AccountId, Email, Phone FROM CrmContact' + Where +
+                 ' ORDER BY LastName, FirstName LIMIT ' + IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Nom|Fonction|Compte|Courriel|Téléphone');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + Lnk('/CRM/CONTACT.PSP?id=' + IntToStr(Rs['Id']), Rs['LastName'] + ', ' + Rs['FirstName']) +
+            '</td><td>' + H(Rs['JobTitle']) + '</td><td>' +
+            IfS(Rs['AccountId'] > 0, Lnk('/CRM/ACCOUNT.PSP?id=' + IntToStr(Rs['AccountId']),
+                DbScalar('SELECT Name FROM CrmAccount WHERE Id = ' + IntToStr(Rs['AccountId']))), '') +
+            '</td><td>' + H(Rs['Email']) + '</td><td>' + H(Rs['Phone']) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/CRM/CONTACTS.PSP?q=' + UrlE(Q));
+  PageEnd;
+End.
+%>

@@ -1,0 +1,48 @@
+<%
+{ UniPascal - activites : les miennes, en retard, toutes }
+Uses UpCore, UpDb, UpSec, UpLayout, UpActiv;
+
+Var
+  Rs : RecordSet;
+  V, Where : String;
+  Page, Size, Total, N : Integer;
+
+Begin
+  Require('CRM', 'R');
+  V := Param('v');
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  If V = 'late' Then Where := 'Done = 0 AND DueDate < ' + SqlS(TodayIso)
+  Else If V = 'all' Then Where := ''
+  Else If V = 'done' Then Where := 'Done = 1'
+  Else Where := 'OwnerId = ' + IntToStr(UserId) + ' AND Done = 0';
+  Total := DbCount('CrmActivity', Where);
+  PageBegin('Activités', 'ACTIVITY');
+  CmdBegin;
+  If Can('CRM', 'W') Then Cmd('+ Nouvelle activité', '/CRM/ACTIVITY.PSP');
+  Cmd('Mes activités ouvertes', '/CRM/ACTIVITS.PSP');
+  Cmd('En retard', '/CRM/ACTIVITS.PSP?v=late');
+  Cmd('Terminées', '/CRM/ACTIVITS.PSP?v=done');
+  Cmd('Toutes', '/CRM/ACTIVITS.PSP?v=all');
+  CmdEnd;
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT Id, Kind, Subject, RegEntity, RegId, DueDate, Done FROM CrmActivity' + Where +
+                 ' ORDER BY DueDate LIMIT ' + IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Type|Objet|Concerne|Échéance|État');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + H(Rs['Kind']) + '</td><td>' + Lnk('/CRM/ACTIVITY.PSP?id=' + IntToStr(Rs['Id']), Rs['Subject']) +
+            '</td><td>' + IfS(Rs['RegId'] > 0, Lnk(RegardingUrl(Rs['RegEntity'], Rs['RegId']),
+            RegardingName(Rs['RegEntity'], Rs['RegId'])), '') + '</td><td>' + DateFr(Rs['DueDate']) + '</td><td>' +
+            IfS(Rs['Done'] = 1, Badge('Terminée'), IfS(Rs['DueDate'] < TodayIso, Badge('En retard'), Badge('Ouverte'))) +
+            '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/CRM/ACTIVITS.PSP?v=' + V);
+  PageEnd;
+End.
+%>

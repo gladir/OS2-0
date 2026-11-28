@@ -1,0 +1,116 @@
+<%
+{ UniPascal - tableau de bord : indicateurs, pipeline des ventes, activites
+  a venir et composants ajoutes par le Studio }
+Uses UpCore, UpDb, UpSec, UpLayout, UpMeta;
+
+Var
+  Rs : RecordSet;
+  N : Integer;
+  Pipe, Weighted, Mx, V : Double;
+  Stages, S : String;
+  P : Integer;
+
+Begin
+  If Not DbInstalled Then Response.Redirect('/LOGIN.PSP');
+  RequireLogin;
+  PageBegin('Tableau de bord', 'HOME');
+  KpiBegin;
+  If Can('CRM', 'R') Then
+  Begin
+    Kpi('Comptes actifs', IntToStr(DbCount('CrmAccount', 'Status = ''Actif''')), '/CRM/ACCOUNTS.PSP?st=Actif');
+    Kpi('Pistes à traiter', IntToStr(DbCount('CrmLead', 'Status = ''Nouvelle'' OR Status = ''Contactée''')), '/CRM/LEADS.PSP');
+    Kpi('Opportunités ouvertes', IntToStr(DbCount('CrmOpportunity', 'Stage <> ''Gagnée'' AND Stage <> ''Perdue''')), '/CRM/OPPS.PSP');
+  End;
+  If Can('SALES', 'R') Then
+    Kpi('Commandes à livrer', IntToStr(DbCount('SalOrder', 'Status = ''Confirmée''')), '/SALES/ORDERS.PSP?st=Confirm%C3%A9e');
+  If Can('FINANCE', 'R') Then
+    Kpi('À recevoir', Money(NumOf(DbScalar('SELECT SUM(Total - Paid) FROM FinInvoice WHERE Status = ''Ouverte'''))),
+        '/FINANCE/INVOICES.PSP?st=Ouverte');
+  KpiEnd;
+  WriteLn('<table class="cols"><tr><td class="col">');
+  If Can('CRM', 'R') Then
+  Begin
+    WriteLn('<h2>Pipeline des ventes</h2>');
+    GridBegin('Étape|Nombre|<span class="num">Montant</span>|<span class="num">Pondéré</span>|');
+    Stages := 'Qualification|Proposition|Négociation|';
+    Pipe := 0; Weighted := 0; Mx := 1;
+    S := Stages;
+    While S <> '' Do
+    Begin
+      P := Pos('|', S);
+      V := NumOf(DbScalar('SELECT SUM(Amount) FROM CrmOpportunity WHERE Stage = ' + SqlS(Copy(S, 1, P - 1))));
+      If V > Mx Then Mx := V;
+      S := Copy(S, P + 1, 200);
+    End;
+    S := Stages;
+    While S <> '' Do
+    Begin
+      P := Pos('|', S);
+      Rs := Db.Query('SELECT COUNT(*) AS N, SUM(Amount) AS T, SUM(Amount * Probability / 100) AS W FROM CrmOpportunity WHERE Stage = ' +
+                     SqlS(Copy(S, 1, P - 1)));
+      V := NumOf(Rs['T']);
+      WriteLn('<tr><td>' + H(Copy(S, 1, P - 1)) + '</td><td>' + IntToStr(Rs['N']) + '</td><td class="num">' + Money(V) +
+              '</td><td class="num">' + Money(NumOf(Rs['W'])) + '</td><td width="160"><div class="bar"><div style="width:' +
+              IntToStr(Round(V * 100 / Mx)) + '%"></div></div></td></tr>');
+      Pipe := Pipe + V; Weighted := Weighted + NumOf(Rs['W']);
+      S := Copy(S, P + 1, 200);
+    End;
+    WriteLn('<tr class="total"><td>Total</td><td></td><td class="num">' + Money(Pipe) + '</td><td class="num">' +
+            Money(Weighted) + '</td><td></td></tr>');
+    GridEnd(False);
+    WriteLn('<h2>Mes activités à venir</h2>');
+    GridBegin('Type|Objet|Échéance');
+    N := 0;
+    Rs := Db.Query('SELECT Id, Kind, Subject, DueDate FROM CrmActivity WHERE OwnerId = ' + IntToStr(UserId) +
+                   ' AND Done = 0 ORDER BY DueDate LIMIT 10');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + H(Rs['Kind']) + '</td><td>' + Lnk('/CRM/ACTIVITY.PSP?id=' + IntToStr(Rs['Id']), Rs['Subject']) +
+              '</td><td>' + IfS(Rs['DueDate'] < TodayIso, Badge('En retard') + ' ', '') + DateFr(Rs['DueDate']) + '</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+  End;
+  WriteLn('</td><td class="col">');
+  If Can('SALES', 'R') Then
+  Begin
+    WriteLn('<h2>Dernières commandes</h2>');
+    GridBegin('Numéro|Compte|Statut|<span class="num">Total</span>');
+    N := 0;
+    Rs := Db.Query('SELECT Id, OrderNo, AccountId, Status, Total FROM SalOrder ORDER BY Id DESC LIMIT 8');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + Lnk('/SALES/ORDER.PSP?id=' + IntToStr(Rs['Id']), Rs['OrderNo']) + '</td><td>' +
+              H(DbScalar('SELECT Name FROM CrmAccount WHERE Id = ' + IntToStr(Rs['AccountId']))) + '</td><td>' +
+              Badge(Rs['Status']) + '</td><td class="num">' + Money(NumOf(Rs['Total'])) + '</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+  End;
+  If Can('INVENTORY', 'R') Then
+  Begin
+    WriteLn('<h2>Produits à commander</h2>');
+    GridBegin('Produit|<span class="num">En stock</span>|<span class="num">Seuil</span>');
+    N := 0;
+    Rs := Db.Query('SELECT Id, Code, Name, ReorderLevel FROM SalProduct WHERE Active = 1 ORDER BY Code');
+    While Not Rs.Eof Do
+    Begin
+      V := NumOf(DbScalar('SELECT SUM(QtyOnHand - QtyReserved) FROM InvStock WHERE ProductId = ' + IntToStr(Rs['Id'])));
+      If (V <= Rs['ReorderLevel']) And (Rs['ReorderLevel'] > 0) Then
+      Begin
+        WriteLn('<tr><td>' + Lnk('/SALES/PRODUCT.PSP?id=' + IntToStr(Rs['Id']), Rs['Code'] + ' ' + Rs['Name']) +
+                '</td><td class="num">' + Num2(V) + '</td><td class="num">' + IntToStr(Rs['ReorderLevel']) + '</td></tr>');
+        N := N + 1;
+      End;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+  End;
+  { composants du Studio (compteurs et listes) }
+  RenderComponents;
+  WriteLn('</td></tr></table>');
+  PageEnd;
+End.
+%>

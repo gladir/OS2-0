@@ -1,0 +1,39 @@
+<%
+{ UniPascal - installation de la base : tables, index, roles, parametres,
+  administrateur et (sur demande) donnees d'exemple.
+  - par UniPascal Administration (ligne de commande) :
+      WEBSRV /PSPOUT journal.txt C:\SERVER\UNIPASCAL\WEB\ADMIN\SETUP.PSP "admin=admin&pass=...&sample=1"
+  - par le Web : seulement tant que la base n'est pas installee. }
+Uses UpCore, UpDb, UpSchema, UpSec;
+
+Var
+  Log, Login, Pass, Err, Salt, Cli : String;
+  WasInstalled : Boolean;
+
+Begin
+  WasInstalled := DbInstalled;
+  Cli := Request.ServerVariables('REMOTE_ADDR');
+  If WasInstalled And Not Can('ADMIN', 'W') And (Param('cli') <> '1') Then
+  Begin
+    WriteLn('UniPascal est deja installe. Connectez-vous comme administrateur pour mettre le schema a jour.');
+    Response.End;
+  End;
+  Log := '';
+  SchemaInstall(Log);
+  Login := Param('admin');
+  Pass := Param('pass');
+  If (Login <> '') And (Pass <> '') Then
+  Begin
+    If PasswordRule(Pass, Err) Then
+    Begin
+      Salt := NewSalt;
+      SchemaAdmin(Login, 'Administrateur', Salt, HashPassword(Salt, Pass), Log);
+    End
+    Else Log := Log + 'Administrateur non cree : ' + Err + #10;
+  End;
+  If Param('sample') = '1' Then SchemaSampleData(Log);
+  Audit('Schema', 0, 'Installation', 'version ' + Setting('schema.version', '?'));
+  WriteLn(Log);
+  WriteLn('UniPascal : base installee dans ' + DbFolder);
+End.
+%>
