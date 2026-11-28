@@ -1579,6 +1579,15 @@ Navigateur Web : POST jusqu'a 1 Mo, <input type="file"> (Parcourir...,
 boite Joindre un fichier), envoi multipart/form-data.
 Zone de texte longue ou sur plusieurs lignes : envoyee entiere, fins de
 ligne comprises.
+Environnements (Studio > Environnements) : PROD, DEV, QA, PRATIQUE...
+chacun avec sa base (ENVS\<NOM>), ses ressources et son theme ; creation
+vide, copie complete ou personnalisation seulement ; pastille de couleur
+dans le bandeau ; passage d'un environnement a l'autre (bandeau, page de
+connexion) ; deploiement de la personnalisation vers un autre (entites et
+champs par leur nom, tables republiees, donnees conservees). Sauvegarde :
+aussi les bases des environnements.
+UniPascal Administration : adresses du site et du Studio soulignees,
+ouvertes d'un clic dans le Navigateur Web.
 UniPascal Administration (bureau > Outils reseau) : menus Fichier,
 Serveur, Base de donnees, Aide ; boutons Installer, Site Web, Base,
 Demarrer, Arreter, Ouvrir, Sauvegarde ; etat de l'installation, de la

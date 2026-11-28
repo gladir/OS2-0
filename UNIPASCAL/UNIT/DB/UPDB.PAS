@@ -17,8 +17,19 @@ Var
   Db : DatabaseConnection;
 
 { dossier de la base : \SERVER\UNIPASCAL\DB (deux niveaux au-dessus de
-  cette unite, qui est dans UNIT\DB) }
+  cette unite, qui est dans UNIT\DB) pour l'environnement principal,
+  \SERVER\UNIPASCAL\ENVS\<NOM> pour un autre environnement (DEV, QA...) }
 Function DbFolder : String;
+{ environnements : dossier de la base d'un environnement ('' : principal) }
+Function EnvFolder(Name : String) : String;
+{ base de l'environnement principal (registre des environnements) }
+Function MainFolder : String;
+{ l'environnement existe-t-il (base installee) ? }
+Function EnvExists(Name : String) : Boolean;
+{ ressources Web et theme de l'environnement Name : /RES/ ou /RES/<NOM>/,
+  /SHARED/THEME.CSS ou /SHARED/THEME_<NOM>.CSS }
+Function EnvResDir(Name : String) : String;
+Function EnvThemeFile(Name : String) : String;
 Function DbInstalled : Boolean;
 Function DbExec(Sql : String) : Integer;
 Function DbQuery(Sql : String) : RecordSet;
@@ -35,12 +46,53 @@ Function NextNumber(Key, Prefix : String) : String;
 { utilisateur courant (rempli par UpSec) pour l'audit }
 Var
   DbUserId : Integer;
+  { environnement de la session ('' : principal) }
+  CurEnv : String;
 
 Implementation
 
+Function MainFolder : String;
+Begin
+  MainFolder := ParentDir(ParentDir(SourceDir)) + 'DB';
+End;
+
+Function EnvFolder(Name : String) : String;
+Begin
+  If Name = '' Then EnvFolder := MainFolder
+  Else EnvFolder := ParentDir(ParentDir(SourceDir)) + 'ENVS\' + Name;
+End;
+
 Function DbFolder : String;
 Begin
-  DbFolder := ParentDir(ParentDir(SourceDir)) + 'DB';
+  DbFolder := EnvFolder(CurEnv);
+End;
+
+Function EnvNameOk(Name : String) : Boolean;
+Var K : Integer; C : String; Ok : Boolean;
+Begin
+  Ok := (Length(Name) >= 2) And (Length(Name) <= 12);
+  For K := 1 To Length(Name) Do
+  Begin
+    C := Copy(Name, K, 1);
+    If Not (((C >= 'A') And (C <= 'Z')) Or ((C >= '0') And (C <= '9')) Or (C = '_')) Then Ok := False;
+  End;
+  EnvNameOk := Ok;
+End;
+
+Function EnvExists(Name : String) : Boolean;
+Begin
+  If Name = '' Then EnvExists := True
+  Else EnvExists := EnvNameOk(Name) And FileExists(EnvFolder(Name) + '\SYSSET.DAT');
+End;
+
+Function EnvResDir(Name : String) : String;
+Begin
+  If Name = '' Then EnvResDir := '/RES/' Else EnvResDir := '/RES/' + Name + '/';
+End;
+
+Function EnvThemeFile(Name : String) : String;
+Begin
+  If Name = '' Then EnvThemeFile := '/SHARED/THEME.CSS' Else EnvThemeFile := '/SHARED/THEME_' + Name + '.CSS';
 End;
 
 Function DbInstalled : Boolean;
@@ -114,5 +166,8 @@ End;
 
 Initialization
   DbUserId := 0;
+  { environnement choisi a la connexion (DEV, QA...) ; sinon le principal }
+  CurEnv := UpperCase(Session('env'));
+  If Not EnvExists(CurEnv) Then CurEnv := '';
   Db := Database.Connect('FOLDER=' + DbFolder);
 End.

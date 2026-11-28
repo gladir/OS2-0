@@ -4,7 +4,8 @@
   @abstract(Target: Serveur Web d'OS/2-0, pages PSP)
   @description: UniPascal Studio - ressources Web : feuilles de style,
                 scripts, images et pages HTML envoyees ou ecrites dans le
-                Studio, servies par le site sous /RES/ (dossier WEB\RES)
+                Studio, servies par le site sous /RES/ (dossier WEB\RES ; /RES/<NOM>/ pour
+                un autre environnement que le principal)
                 et utilisables par le theme, les formulaires (script du
                 formulaire) et le tableau de bord. Le type est verifie
                 d'apres l'extension et le contenu (signature des images,
@@ -87,7 +88,7 @@ End;
 
 Function ResUrl(Name : String) : String;
 Begin
-  ResUrl := '/RES/' + Name;
+  ResUrl := EnvResDir(CurEnv) + Name;
 End;
 
 Function ResExists(Name : String) : Boolean;
@@ -169,8 +170,9 @@ Begin
   If Err <> '' Then Exit;
   If Desc = '' Then Desc := Up;
   If MakeDir('/RES') Then ;
+  If (CurEnv <> '') And MakeDir('/RES/' + CurEnv) Then ;
   { recu dans un fichier provisoire, verifie, puis mis en place }
-  Tmp := '/RES/~ENVOI.TMP';
+  Tmp := EnvResDir(CurEnv) + '~ENVOI.TMP';
   If Not UploadSave(Field, Tmp) Then
   Begin
     Err := 'Le fichier n''a pas pu être enregistré.';
@@ -179,7 +181,7 @@ Begin
   S := ReadTextFile(Tmp);
   If DeleteFile(Tmp) Then ;
   If Not ContentOk(Name, S, Err) Then Exit;
-  If Not WriteTextFile('/RES/' + Name, S) Then
+  If Not WriteTextFile(EnvResDir(CurEnv) + Name, S) Then
   Begin
     Err := 'La ressource n''a pas pu être écrite dans WEB\RES.';
     Exit;
@@ -212,7 +214,8 @@ Begin
   Else If Not ContentOk(Name, Text, Err) Then ;
   If Err <> '' Then Exit;
   If MakeDir('/RES') Then ;
-  If Not WriteTextFile('/RES/' + Name, Text) Then
+  If (CurEnv <> '') And MakeDir('/RES/' + CurEnv) Then ;
+  If Not WriteTextFile(EnvResDir(CurEnv) + Name, Text) Then
   Begin
     Err := 'La ressource n''a pas pu être écrite dans WEB\RES.';
     Exit;
@@ -225,7 +228,7 @@ End;
 
 Function ResText(Name : String) : String;
 Begin
-  If ResExists(Name) Then ResText := ReadTextFile('/RES/' + Name) Else ResText := '';
+  If ResExists(Name) Then ResText := ReadTextFile(EnvResDir(CurEnv) + Name) Else ResText := '';
 End;
 
 Function ResUsedBy(Name : String) : String;
@@ -258,7 +261,7 @@ Begin
     Err := 'La ressource ' + Nm + ' sert à ' + U + ' : retirez-la d''abord.';
     Exit;
   End;
-  If DeleteFile('/RES/' + Nm) Then ;
+  If DeleteFile(EnvResDir(CurEnv) + Nm) Then ;
   Db.Execute('DELETE FROM StdResource WHERE Id = ' + IntToStr(Id));
   Audit('StdResource', Id, 'Suppression', Nm);
   ResDelete := True;

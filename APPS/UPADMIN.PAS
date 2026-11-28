@@ -49,6 +49,9 @@ Program UpAdmin;
 
 Const
   WM_CREATE = $0001; WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024;
+  WM_BUTTON1DOWN = $0071;
+  { largeur d'un caractere de la police du systeme (liens soulignes) }
+  ChW = 8;
   WM_CLOSE = $0029; WM_QUIT = $002A; WM_CONTROL = $0030; WM_INITMENU = $0033; WM_CHAR = $007A;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10; FCF_MAXBUTTON = $20;
   FCF_DLGBORDER = $200; FCF_TASKLIST = $800;
@@ -79,6 +82,7 @@ Const
   { commandes (menus et boutons) }
   idFile = 100; idInstall = 101; idAll = 102; idExplore = 103; idExit = 104;
   idServer = 110; idSite = 111; idStart = 112; idStop = 113; idReload = 114; idBrowse = 115; idConsole = 116;
+  idBrowseStudio = 117;
   idDb = 120; idSetup = 121; idBackup = 122; idOpenLog = 123;
   idHelpM = 130; idAbout = 131; idHelp = 132;
   idRefresh = 140;
@@ -174,7 +178,8 @@ Var
   { sauvegarde }
   BkDir : String;
   BkN, BkI, BkInH, BkOutH : LongInt;
-  BkName : Array[0..63] Of String[64];
+  { fichiers a copier, relatifs a DB (ou ENVS\<NOM>\... pour les autres environnements) }
+  BkName : Array[0..511] Of String[80];
   BkWasAlive : Boolean;
   FindBuf : Array[0..4095] Of Byte;
   { boites de dialogue }
@@ -823,16 +828,23 @@ Begin
   ProgPos := PakRead - (BufLen - BufPos);
 End;
 
-{ --- sauvegarde : liste de DB\*.*, puis copie fichier par fichier --- }
+{ --- sauvegarde : liste de DB\*.* (et ENVS\<NOM>\*.*), puis copie fichier par fichier --- }
 
-Function BackupOpen(Var Err : String) : Boolean;
-Var H, N, Rc, Off, K : LongInt; S : String;
+Function LastSlash(S : String) : LongInt;
+Var K, P : LongInt;
 Begin
-  BackupOpen := False;
-  Err := '';
-  BkN := 0; BkI := 0; BkInH := 0; BkOutH := 0;
+  P := 0;
+  For K := 1 To Length(S) Do If S[K] = '\' Then P := K;
+  LastSlash := P;
+End;
+
+
+{ ajoute les fichiers (ou, Dirs, les sous-dossiers) de Dir ; Prefix devant leur nom }
+Procedure BkScan(Dir, Prefix : String; Dirs : Boolean);
+Var H, N, Rc, Off, K : LongInt; S : String; IsDir : Boolean;
+Begin
   H := -1; N := 1;
-  Rc := DosFindFirst(Z(Inst + '\DB\*.*'), LongInt(@H), $07, LongInt(@FindBuf), SizeOf(FindBuf), LongInt(@N), 1);
+  Rc := DosFindFirst(Z(Dir + '\*.*'), LongInt(@H), $17, LongInt(@FindBuf), SizeOf(FindBuf), LongInt(@N), 1);
   While (Rc = 0) And (N > 0) Do
   Begin
     Off := 0;
@@ -840,9 +852,15 @@ Begin
     Begin
       S := '';
       For K := 0 To RdB(LongInt(@FindBuf) + Off + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + Off + 29 + K));
-      If ((RdB(LongInt(@FindBuf) + Off + 24) And $10) = 0) And (BkN < 64) Then
+      IsDir := (RdB(LongInt(@FindBuf) + Off + 24) And $10) <> 0;
+      If Dirs Then
       Begin
-        BkName[BkN] := S;
+        { environnement : ENVS\<NOM>, ses fichiers }
+        If IsDir And (S <> '.') And (S <> '..') Then BkScan(Dir + '\' + S, Prefix + S + '\', False);
+      End
+      Else If (Not IsDir) And (BkN < 512) Then
+      Begin
+        BkName[BkN] := Prefix + S;
         Inc(BkN);
       End;
       Dec(N);
@@ -853,7 +871,19 @@ Begin
     Rc := DosFindNext(H, LongInt(@FindBuf), SizeOf(FindBuf), LongInt(@N));
   End;
   If H <> -1 Then Dummy := DosFindClose(H);
-  If BkN = 0 Then
+End;
+
+Function BackupOpen(Var Err : String) : Boolean;
+Var Main : LongInt;
+Begin
+  BackupOpen := False;
+  Err := '';
+  BkN := 0; BkI := 0; BkInH := 0; BkOutH := 0;
+  BkScan(Inst + '\DB', '', False);
+  Main := BkN;
+  { les autres environnements (Studio > Environnements) : ENVS\<NOM> }
+  BkScan(Inst + '\ENVS', 'ENVS\', True);
+  If Main = 0 Then
   Begin
     Err := 'La base est vide : rien '#133' sauvegarder.';
     Exit;
@@ -861,6 +891,7 @@ Begin
   BkDir := Inst + '\BACKUP\' + Stamp(True);
   MkDir_(Inst + '\BACKUP');
   MkDir_(BkDir);
+  If BkN > Main Then MkDir_(BkDir + '\ENVS');
   If Not CanWrite(BkDir) Then
   Begin
     Err := 'Impossible de cr'#130'er ' + BkDir;
@@ -883,7 +914,13 @@ Begin
       BackupStep := False;
       Exit;
     End;
-    If Not FOpenRead(Inst + '\DB\' + BkName[BkI], BkInH) Then BkInH := 0;
+    If Copy(BkName[BkI], 1, 5) = 'ENVS\' Then
+    Begin
+      { sous-dossier de l'environnement dans la sauvegarde }
+      MkDir_(BkDir + '\' + Copy(BkName[BkI], 1, LastSlash(BkName[BkI]) - 1));
+      If Not FOpenRead(Inst + '\' + BkName[BkI], BkInH) Then BkInH := 0;
+    End
+    Else If Not FOpenRead(Inst + '\DB\' + BkName[BkI], BkInH) Then BkInH := 0;
     If (BkInH = 0) Or Not FCreate(BkDir + '\' + BkName[BkI], BkOutH) Then
     Begin
       Err := 'Copie impossible : ' + BkName[BkI];
@@ -1373,10 +1410,28 @@ Begin
                   'Pascal), la base Btrieve dans ' + Inst + '\DB.', MB_OK Or MB_INFORMATION);
 End;
 
+Function StudioUrl : String;
+Begin
+  StudioUrl := SiteUrl + 'STUDIO/INDEX.PSP';
+End;
+
+Procedure OpenUrl(U : String);
+Var E : String;
+Begin
+  E := FindExe('BROWSER.EXE');
+  If E = '' Then Dummy := MsgBox('Navigateur Web introuvable (BROWSER.EXE).', MB_OK Or MB_WARNING)
+  Else
+  Begin
+    If Not Alive Then Log('Attention : le Serveur Web est arr'#136't'#130'.');
+    Launch(E, U);
+    Log('Ouverture de ' + U);
+  End;
+End;
+
 Procedure Command(Id : LongInt);
 Var E : String;
 Begin
-  If Busy And (Id <> idExit) And (Id <> idAbout) And (Id <> idHelp) And (Id <> idBrowse) And (Id <> idRefresh) Then
+  If Busy And (Id <> idExit) And (Id <> idAbout) And (Id <> idHelp) And (Id <> idBrowse) And (Id <> idBrowseStudio) And (Id <> idRefresh) Then
   Begin
     Dummy := MsgBox('Une op'#130'ration est en cours : attendez sa fin.', MB_OK Or MB_INFORMATION);
     Exit;
@@ -1455,17 +1510,8 @@ Begin
         If BkWasAlive Then StepsStart;
         JobStart;
       End;
-    idBrowse :
-    Begin
-      E := FindExe('BROWSER.EXE');
-      If E = '' Then Dummy := MsgBox('Navigateur Web introuvable (BROWSER.EXE).', MB_OK Or MB_WARNING)
-      Else
-      Begin
-        If Not Alive Then Log('Attention : le Serveur Web est arr'#136't'#130'.');
-        Launch(E, SiteUrl);
-        Log('Ouverture de ' + SiteUrl);
-      End;
-    End;
+    idBrowse : OpenUrl(SiteUrl);
+    idBrowseStudio : OpenUrl(StudioUrl);
     idConsole :
       If WebExe <> '' Then Launch(WebExe, '') Else Dummy := MsgBox('Serveur Web introuvable (WEBSRV.EXE).', MB_OK Or MB_WARNING);
     idExplore :
@@ -1551,6 +1597,7 @@ Begin
   MItem(MIS_TEXT, 0, idReload, '~Relire la configuration');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, idBrowse, '~Ouvrir UniPascal dans le navigateur');
+  MItem(MIS_TEXT, 0, idBrowseStudio, 'Ouvrir le ~Studio dans le navigateur');
   MItem(MIS_TEXT, 0, idConsole, '~Console du Serveur Web');
   MenuClose(H1, 8);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, idDb, '~Base de donn'#130'es');
@@ -1601,6 +1648,29 @@ Begin
   TextAt(Hps, 190, Y, MaxL(10, CliW - 200), Val, Fg, CLR_PALEGRAY);
 End;
 
+Procedure LinkRow(Hps, N : LongInt; Key, Url : String);
+Var Y : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  Row(Hps, N, Key, Url, CLR_BLUE);
+  { souligne, comme un lien }
+  Y := CliH - HdrH - 12 - (N + 1) * RowH;
+  Rc[0] := 190; Rc[1] := Y + 1; Rc[2] := 190 + MinL(Length(Url) * ChW, CliW - 200); Rc[3] := Y + 2;
+  Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_BLUE);
+End;
+
+{ lien sous le point (X, Y) de la zone client : son adresse, '' sinon }
+Function LinkAt(X, Y : LongInt) : String;
+Var N, Yr : LongInt; U : String;
+Begin
+  LinkAt := '';
+  For N := 5 To 6 Do
+  Begin
+    If N = 5 Then U := SiteUrl Else U := StudioUrl;
+    Yr := CliH - HdrH - 12 - (N + 1) * RowH;
+    If (Y >= Yr) And (Y < Yr + RowH) And (X >= 186) And (X <= 194 + Length(U) * ChW) Then LinkAt := U;
+  End;
+End;
+
 Procedure Paint(H : LongInt);
 Var Hps, Y, W, X : LongInt; Rc : Array[0..3] Of LongInt; S : String;
 Begin
@@ -1625,7 +1695,9 @@ Begin
   If Alive Then Row(Hps, 4, 'Serveur Web :', 'en marche (PID ' + IStr(SrvPid) + ', ' + IStr(SrvReq) + ' requ'#136'tes, ' +
                     IStr(SrvPsp) + ' pages PSP)', CLR_DARKGREEN)
   Else Row(Hps, 4, 'Serveur Web :', 'arr'#136't'#130, CLR_RED);
-  Row(Hps, 5, 'Adresse :', SiteUrl, CLR_BLUE);
+  { liens : un clic ouvre le Navigateur Web a cette adresse }
+  LinkRow(Hps, 5, 'Adresse :', SiteUrl);
+  LinkRow(Hps, 6, 'Studio :', StudioUrl);
   { progression }
   Y := LogH + 24 + BtnH + 10;
   If Busy Then
@@ -1684,7 +1756,7 @@ Begin
 End;
 
 Function ClientProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var Rc : Array[0..3] Of LongInt;
+Var Rc : Array[0..3] Of LongInt; S : String;
 Begin
   ClientProc := 0;
   Case Msg Of
@@ -1735,6 +1807,14 @@ Begin
         End;
       End;
     WM_COMMAND : Command(Lo16(Mp1));
+    WM_BUTTON1DOWN :
+    Begin
+      { clic sur l'adresse du site ou du Studio : Navigateur Web }
+      S := LinkAt(Lo16(Mp1), Hi16(Mp1));
+      Dummy := WinSetFocus(HWND_DESKTOP, H);
+      If S <> '' Then OpenUrl(S);
+      ClientProc := 1;
+    End;
     WM_CLOSE :
       If Busy Then
       Begin

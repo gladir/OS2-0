@@ -233,9 +233,34 @@ Les valeurs calculees sont enregistrees dans la table : listes, vues,
 filtres et tris s'en servent. Un champ cite par une formule ou un cumul
 ne peut pas etre retire ; renomme, les formules suivent.
 
+Environnements (Studio > Environnements), comme dans Dynamics : plusieurs
+environnements au nom de son choix (PROD, DEV, QA, PRATIQUE...). Chacun a
+sa propre base Btrieve (DB pour l'environnement principal, ENVS\<NOM> pour
+les autres), ses ressources Web (/RES/<NOM>/) et son theme
+(SHARED\THEME_<NOM>.CSS). Type : Production, Bac a sable, Developpement,
+Test ou Formation ; couleur de la pastille du bandeau des pages.
+- Creer : vide (base neuve ; roles et utilisateurs de l'environnement
+  courant repris, donnees d'exemple au choix), copie complete d'un autre
+  environnement (personnalisation et donnees), ou personnalisation
+  seulement (les donnees d'affaires sont videes).
+- Modifier (libelle, type, couleur, description), supprimer (pas
+  l'environnement principal ni celui qui est ouvert).
+- Passer a un autre : lien Environnement du bandeau (page /ENV.PSP) ou
+  liste de la page de connexion ; la session est fermee et on se
+  reconnecte dans la base de cet environnement.
+- Deployer la personnalisation de l'environnement courant vers un autre
+  (DEV vers QA, QA vers PROD) : entites et champs ajoutes ou mis a jour
+  par leur nom, tables republiees (donnees de la cible conservees et
+  converties), relations fusionnees par leur nom (liens conserves), vues,
+  dispositions, flux de travail, commandes, composants, applications,
+  formulaires concus, ressources Web et theme recopies ; les entites
+  propres a la cible restent ; formules recalculees.
+Le registre des environnements est la table SysEnv de la base principale.
+UniPascal Administration sauvegarde aussi ENVS\<NOM> (BACKUP\...\ENVS).
+
 Unites ajoutees (UNIT\STUDIO) : UPFORMUL (formules), UPREL (relations,
 suppression), UPFORMS (concepteur de formulaires, extensions), UPTHEME
-(theme), UPRES (ressources Web).
+(theme), UPRES (ressources Web), UPENV (environnements).
 
 Securite
 --------

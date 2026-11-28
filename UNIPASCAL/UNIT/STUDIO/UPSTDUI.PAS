@@ -53,6 +53,7 @@ Begin
   Tab('Applications', '/STUDIO/APPLICATIONS/INDEX.PSP', 'APPLICATIONS', Current);
   Tab('Thème', '/STUDIO/THEME/INDEX.PSP', 'THEME', Current);
   Tab('Ressources Web', '/STUDIO/RESOURCES/INDEX.PSP', 'RESOURCES', Current);
+  Tab('Environnements', '/STUDIO/ENVIRONMENTS/INDEX.PSP', 'ENVIRONMENTS', Current);
   WriteLn('</div>');
 End;
 

@@ -1261,11 +1261,11 @@ Begin
       Begin
         WriteLn('<h2>' + H(Rs['Name']) + '</h2>');
         K := DbScalar('SELECT Kind FROM StdResource WHERE Name = ' + SqlS(Rs['EntityName']));
-        If K = 'Page HTML' Then WriteLn('<div class="res">' + ReadTextFile('/RES/' + Rs['EntityName']) + '</div>')
-        Else If K = 'Image' Then WriteLn('<p><img src="/RES/' + Rs['EntityName'] + '" alt="' + H(Rs['Name']) + '"></p>')
-        Else If K = 'Feuille de style' Then WriteLn('<link rel="stylesheet" href="/RES/' + Rs['EntityName'] + '">')
-        Else If K = 'Script' Then WriteLn('<script src="/RES/' + Rs['EntityName'] + '"></script>')
-        Else WriteLn('<pre class="res">' + H(ReadTextFile('/RES/' + Rs['EntityName'])) + '</pre>');
+        If K = 'Page HTML' Then WriteLn('<div class="res">' + ReadTextFile(EnvResDir(CurEnv) + Rs['EntityName']) + '</div>')
+        Else If K = 'Image' Then WriteLn('<p><img src="' + EnvResDir(CurEnv) + Rs['EntityName'] + '" alt="' + H(Rs['Name']) + '"></p>')
+        Else If K = 'Feuille de style' Then WriteLn('<link rel="stylesheet" href="' + EnvResDir(CurEnv) + Rs['EntityName'] + '">')
+        Else If K = 'Script' Then WriteLn('<script src="' + EnvResDir(CurEnv) + Rs['EntityName'] + '"></script>')
+        Else WriteLn('<pre class="res">' + H(ReadTextFile(EnvResDir(CurEnv) + Rs['EntityName'])) + '</pre>');
       End;
     End
     Else If EntityByName(Rs['EntityName'], E) And (E.TableName <> '') Then
