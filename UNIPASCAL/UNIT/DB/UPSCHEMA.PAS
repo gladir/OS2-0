@@ -158,6 +158,23 @@ Begin
          'Place VARCHAR(8), Label VARCHAR(40), Action VARCHAR(16), Field VARCHAR(30), Value VARCHAR(200), ' +
          'WorkflowId INTEGER, RoleName VARCHAR(40), CondField VARCHAR(30), CondOp VARCHAR(4), CondValue VARCHAR(60), ' +
          'Confirm VARCHAR(120), Position INTEGER, Active INTEGER) USING ''STDCMD.DAT''', 'Table StdCommand (commandes)');
+  { extensions des entites standard (champs ajoutes), relations 1:N et N:N,
+    concepteur de formulaires, ressources Web (une base plus ancienne recoit
+    ces tables a sa premiere page : UpMeta) }
+  T(Log, 'CREATE TABLE IF NOT EXISTS StdExt (Id IDENTITY PRIMARY KEY, SysEntity VARCHAR(30) UNIQUE, EntityName VARCHAR(30)) ' +
+         'USING ''STDEXT.DAT''', 'Table StdExt (champs ajoutés aux entités standard)');
+  T(Log, 'CREATE TABLE IF NOT EXISTS StdRel (Id IDENTITY PRIMARY KEY, Name VARCHAR(60), Kind VARCHAR(4), ' +
+         'ParentEntity VARCHAR(30), ChildEntity VARCHAR(30), FieldName VARCHAR(30), AssocTable VARCHAR(20), ' +
+         'OnDelete VARCHAR(12), Label VARCHAR(60)) USING ''STDREL2.DAT''', 'Table StdRel (relations 1:N et N:N)');
+  T(Log, 'CREATE TABLE IF NOT EXISTS StdFormDef (Id IDENTITY PRIMARY KEY, EntityName VARCHAR(30), Name VARCHAR(60), ' +
+         'RoleName VARCHAR(40), IsDefault INTEGER, ScriptRes VARCHAR(60), Position INTEGER, Active INTEGER) ' +
+         'USING ''STDFDEF.DAT''', 'Table StdFormDef (formulaires conçus)');
+  T(Log, 'CREATE TABLE IF NOT EXISTS StdFormItem (Id IDENTITY PRIMARY KEY, FormId INTEGER, Kind VARCHAR(10), ' +
+         'Name VARCHAR(30), Label VARCHAR(60), Cols INTEGER, Position INTEGER, ReadOnly INTEGER, Hidden INTEGER, ' +
+         'Required INTEGER, CondKind VARCHAR(16), CondField VARCHAR(30), CondOp VARCHAR(4), CondValue VARCHAR(60), ' +
+         'RelId INTEGER) USING ''STDFITEM.DAT''', 'Table StdFormItem (éléments des formulaires)');
+  T(Log, 'CREATE TABLE IF NOT EXISTS StdResource (Id IDENTITY PRIMARY KEY, Name VARCHAR(30) UNIQUE, Kind VARCHAR(12), ' +
+         'Size INTEGER, Description VARCHAR(120), Updated CHAR(19)) USING ''STDRES.DAT''', 'Table StdResource (ressources Web)');
   { --- index des cles etrangeres (recherches par l'arbre B) --- }
   Ix(Log, 'IxUserRole', 'SecUser', 'RoleId');
   Ix(Log, 'IxContactAcct', 'CrmContact', 'AccountId');
@@ -176,6 +193,7 @@ Begin
   Ix(Log, 'IxFieldEnt', 'StdField', 'EntityId');
   Ix(Log, 'IxViewEnt', 'StdView', 'EntityId');
   Ix(Log, 'IxWfEnt', 'StdWorkflow', 'EntityId');
+  Ix(Log, 'IxFItemForm', 'StdFormItem', 'FormId');
   { --- roles et parametres de depart --- }
   Role('Administrateur', 'Tous les droits, administration et Studio', '*=W');
   Role('Gestionnaire des ventes', 'CRM, ventes et inventaire ; finances en lecture',
@@ -189,6 +207,8 @@ Begin
   Def('invoice.terms', '30');
   Def('page.size', '20');
   Def('schema.version', '1');
+  Def('schema.studio2', NowIso);
+  Def('res.maxkb', '512');
   If DbCount('InvWarehouse', '') = 0 Then
     Db.Execute('INSERT INTO InvWarehouse (Code, Name, City) VALUES (''PRINC'', ''Entrepôt principal'', ''Montréal'')');
   Log := Log + 'Rôles, paramètres et entrepôt principal' + #10;

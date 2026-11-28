@@ -11,7 +11,7 @@ Unit UpProd;
 
 Interface
 
-Uses UpCore, UpDb;
+Uses UpCore, UpDb, UpRel;
 
 Const
   ProductCategories = 'Informatique|Fournitures|Mobilier|Services|Logiciels|Autre';
@@ -104,6 +104,13 @@ Begin
     Err := 'Ce produit figure sur des commandes : rendez-le plutôt inactif.';
     Exit;
   End;
+  { relations du Studio (Restreindre, Detacher, Cascade), liens N:N et champs ajoutes }
+  If Not RelCanDelete('Product', Id, Err) Then
+  Begin
+    ProductDelete := False;
+    Exit;
+  End;
+  RelOnDelete('Product', Id);
   Db.Execute('DELETE FROM InvStock WHERE ProductId = ' + IntToStr(Id));
   Db.Execute('DELETE FROM InvMove WHERE ProductId = ' + IntToStr(Id));
   Db.Execute('DELETE FROM SalProduct WHERE Id = ' + IntToStr(Id));

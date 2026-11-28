@@ -1,6 +1,6 @@
 <%
 { UniPascal - fiche d'un contact }
-Uses UpCore, UpDb, UpSec, UpLayout, UpContac, UpActiv, UpCmd;
+Uses UpCore, UpDb, UpSec, UpLayout, UpContac, UpActiv, UpCmd, UpForms;
 
 Var
   C : TContact;
@@ -24,6 +24,7 @@ Begin
     Require('CRM', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/CONTACT.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Contact', Id, Act, '/CRM/CONTACT.PSP?id=' + IntToStr(Id), Err) Then
     Else If Act = 'delete' Then
     Begin
       If ContactDelete(Id, Err) Then
@@ -35,8 +36,11 @@ Begin
     Else
     Begin
       ContactFromForm(C);
-      If ContactSave(C, Err) Then
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Contact', C.Id, Err) Then
+      Else If ContactSave(C, Err) Then
       Begin
+        ExtSave('Contact', C.Id);
         Flash('Contact enregistré.');
         Response.Redirect('/CRM/CONTACT.PSP?id=' + IntToStr(C.Id));
       End;
@@ -68,8 +72,10 @@ Begin
   FText('Cellulaire', 'Mobile', C.Mobile, False);
   FText('Ville', 'City', C.City, False);
   FArea('Notes', 'Notes', C.Notes);
+  ExtFields('Contact', C.Id);
   If Can('CRM', 'W') Then FButtons('Enregistrer', '/CRM/CONTACTS.PSP');
   FormEnd;
+  ExtSubgrids('Contact', C.Id, '/CRM/CONTACT.PSP?id=' + IntToStr(C.Id));
   If C.Id > 0 Then
   Begin
     WriteLn('<h2>Activités</h2>');

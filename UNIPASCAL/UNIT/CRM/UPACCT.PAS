@@ -12,7 +12,7 @@ Unit UpAcct;
 
 Interface
 
-Uses UpCore, UpDb;
+Uses UpCore, UpDb, UpRel;
 
 Type
   TAccount = Record
@@ -130,6 +130,13 @@ Begin
     Err := 'Ce compte a des factures : rendez-le plutôt inactif.';
   If Err <> '' Then Exit;
   { les contacts et opportunites du compte le perdent ; ses activites sont supprimees }
+  { relations du Studio (Restreindre, Detacher, Cascade), liens N:N et champs ajoutes }
+  If Not RelCanDelete('Account', Id, Err) Then
+  Begin
+    AccountDelete := False;
+    Exit;
+  End;
+  RelOnDelete('Account', Id);
   Db.Execute('UPDATE CrmContact SET AccountId = 0 WHERE AccountId = ' + IntToStr(Id));
   Db.Execute('DELETE FROM CrmOpportunity WHERE AccountId = ' + IntToStr(Id));
   Db.Execute('DELETE FROM CrmActivity WHERE RegId = ' + IntToStr(Id) + ' AND RegEntity = ''Account''');

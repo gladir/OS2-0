@@ -11,7 +11,7 @@ Unit UpStdUi;
 
 Interface
 
-Uses UpCore, UpDb, UpLayout;
+Uses UpCore, UpDb, UpLayout, UpMeta, UpFormul;
 
 Procedure StudioTabs(Current : String);
 { liste des entites : SELECT Id, Label ... }
@@ -24,6 +24,11 @@ Function FieldOptions(EntityId : Integer) : String;
 Function EntityOptions : String;
 { entite choisie par ?ent= (0 si aucune) }
 Function CurrentEntity : Integer;
+{ champ calcule et cumul : saisies propres (formule et type du resultat ;
+  fonction, entite enfant, liaison et valeur du cumul) }
+Procedure ComputedInputs(FType, Choices, Lookup : String);
+{ ramene ces saisies dans Choices et Lookup selon le type }
+Procedure ComputedFromForm(FType : String; Var Choices, Lookup : String);
 
 Implementation
 
@@ -39,13 +44,15 @@ Begin
   Tab('Accueil', '/STUDIO/INDEX.PSP', 'HOME', Current);
   Tab('Tables', '/STUDIO/TABLES/INDEX.PSP', 'TABLES', Current);
   Tab('Entités', '/STUDIO/ENTITIES/INDEX.PSP', 'ENTITIES', Current);
-  Tab('Formulaires', '/STUDIO/FORMS/INDEX.PSP', 'FORMS', Current);
+  Tab('Formulaires', '/STUDIO/FORMS/DESIGN.PSP', 'FORMS', Current);
   Tab('Vues', '/STUDIO/VIEWS/INDEX.PSP', 'VIEWS', Current);
   Tab('Flux de travail', '/STUDIO/WORKFLOWS/INDEX.PSP', 'WORKFLOWS', Current);
   Tab('Relations', '/STUDIO/RELATIONSHIPS/INDEX.PSP', 'RELATIONSHIPS', Current);
   Tab('Commandes', '/STUDIO/COMMANDS/INDEX.PSP', 'COMMANDS', Current);
   Tab('Composants', '/STUDIO/COMPONENTS/INDEX.PSP', 'COMPONENTS', Current);
   Tab('Applications', '/STUDIO/APPLICATIONS/INDEX.PSP', 'APPLICATIONS', Current);
+  Tab('Thème', '/STUDIO/THEME/INDEX.PSP', 'THEME', Current);
+  Tab('Ressources Web', '/STUDIO/RESOURCES/INDEX.PSP', 'RESOURCES', Current);
   WriteLn('</div>');
 End;
 
@@ -124,6 +131,45 @@ Begin
   Id := ParamInt('ent', 0);
   If (Id > 0) And (DbCount('StdEntity', 'Id = ' + IntToStr(Id)) = 0) Then Id := 0;
   CurrentEntity := Id;
+End;
+
+Procedure ComputedInputs(FType, Choices, Lookup : String);
+Var F, C, L, V, Fx, Rt : String;
+Begin
+  Fx := ''; Rt := 'Décimal'; F := 'SOMME'; C := ''; L := ''; V := '';
+  If FType = 'Calculé' Then
+  Begin
+    Fx := Choices; Rt := Lookup;
+  End
+  Else If FType = 'Cumul' Then RollupSplit(Choices, F, C, L, V);
+  If IsPost Then
+  Begin
+    Fx := Param('Formula'); Rt := Param('ResultType'); F := Param('RollFunc'); C := Param('RollChild'); L := Param('RollLink');
+    V := Param('RollValue');
+  End;
+  Section('Champ calculé (type Calculé)');
+  WriteLn('<tr><td class="lbl">Formule</td><td><textarea name="Formula" rows="3" cols="60">' + H(Fx) + '</textarea><br>' +
+          '<span class="hint">Champs de l''entité par leur nom ; opérateurs + - * / &amp; (texte) = &lt;&gt; &lt; &gt; &lt;= &gt;=, ET, OU, NON ; ' +
+          'textes entre guillemets ; arguments séparés par ; ou ,. Fonctions : ' + H(FormulaFuncs) + '.</span></td></tr>');
+  FSelect('Type du résultat', 'ResultType', FormulaTypes, Rt);
+  Section('Cumul des enregistrements liés (type Cumul)');
+  FSelect('Fonction', 'RollFunc', RollupFuncs, F);
+  FSelect('Entité enfant', 'RollChild', '=|' + SysEntities + '|' + Copy(EntityOptions, 3, 4000), C);
+  FText('Champ de l''enfant qui pointe vers ce parent', 'RollLink', L, False);
+  FText('Champ à cumuler (sauf COMPTE)', 'RollValue', V, False);
+End;
+
+Procedure ComputedFromForm(FType : String; Var Choices, Lookup : String);
+Begin
+  If FType = 'Calculé' Then
+  Begin
+    Choices := Trim(Param('Formula')); Lookup := Param('ResultType');
+  End
+  Else If FType = 'Cumul' Then
+  Begin
+    Choices := Param('RollFunc') + '|' + Param('RollChild') + '|' + Trim(Param('RollLink')) + '|' + Trim(Param('RollValue'));
+    Lookup := '';
+  End;
 End;
 
 End.

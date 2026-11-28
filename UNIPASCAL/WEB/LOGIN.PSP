@@ -23,10 +23,10 @@ Begin
 %>
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><title>Connexion - UniPascal</title>
-<link rel="stylesheet" href="/SHARED/STYLE.CSS"></head>
+<link rel="stylesheet" href="/SHARED/STYLE.CSS"><%= Setting('theme.head', '') %></head>
 <body>
 <div class="login">
-<h1>UniPascal</h1>
+<h1><%= IfS(Setting('theme.top', '') <> '', Setting('theme.top', ''), 'UniPascal') %></h1>
 <p>Gestion de la relation client, ventes, finances et inventaire.</p>
 <% If Msg <> '' Then WriteLn('<div class="msg err">' + H(Msg) + '</div>'); %>
 <form method="post" action="/LOGIN.PSP">

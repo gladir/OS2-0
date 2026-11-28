@@ -1,0 +1,109 @@
+<%
+{ UniPascal Studio - ressources Web : feuilles de style, scripts, images
+  et pages HTML servies par le site (/RES/nom) ; envoi d'un fichier,
+  ecriture d'une ressource texte, modification, suppression. Le type est
+  verifie (extension et contenu) et la taille limitee (parametre
+  res.maxkb, 512 Ko par defaut). }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpRes;
+
+Var
+  Rs : RecordSet;
+  Err, Act, Url, Nm, Tx, Ds, K : String;
+  Id, N : Integer;
+
+Begin
+  Require('STUDIO', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Url := '/STUDIO/RESOURCES/INDEX.PSP';
+  If IsPost Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'del' Then
+    Begin
+      If ResDelete(Id, Err) Then
+      Begin
+        Flash('Ressource supprimée.');
+        Response.Redirect(Url);
+      End;
+    End
+    Else If Act = 'upload' Then
+    Begin
+      If ResUpload('File', Trim(Param('Name')), Param('Description'), Err) Then
+      Begin
+        Flash('Ressource envoyée : ' + ResUrl(IfS(Trim(Param('Name')) <> '', Trim(Param('Name')), UploadName('File'))));
+        Response.Redirect(Url);
+      End;
+    End
+    Else If Act = 'text' Then
+    Begin
+      If ResSaveText(Id, Trim(Param('Name')), Request.Form('Content'), Param('Description'), Err) Then
+      Begin
+        Flash('Ressource enregistrée.');
+        Response.Redirect(Url + '?id=' + IntToStr(Id));
+      End;
+    End;
+  End;
+  PageBegin('Ressources Web', 'STUDIO');
+  StudioTabs('RESOURCES');
+  ShowError(Err);
+  WriteLn('<p>Les ressources sont servies par le site à l''adresse <b>/RES/<i>nom</i></b> : le thème (logo, feuille ' +
+          'supplémentaire), le script d''un formulaire (Studio &gt; Formulaires) et les composants du tableau de bord ' +
+          'peuvent s''en servir, comme toute page. Types acceptés : ' + StrReplace(ResExts, '|', ', ') + ' ; ' +
+          IntToStr(ResMaxKb) + ' Ko au plus. Le contenu est vérifié (une image doit en être une, un texte ne contient ' +
+          'pas de données binaires).</p>');
+  GridBegin('Ressource|Type|<span class="num">Taille</span>|Description|Utilisée par|Modifiée|');
+  N := 0;
+  Rs := Db.Query('SELECT * FROM StdResource ORDER BY Name');
+  While Not Rs.Eof Do
+  Begin
+    N := N + 1;
+    Write('<tr><td>' + IfS(ResIsText(Rs['Name']), Lnk(Url + '?id=' + IntToStr(Rs['Id']), Rs['Name']), H(Rs['Name'])) +
+          ' <a class="hint" href="' + ResUrl(Rs['Name']) + '">' + ResUrl(Rs['Name']) + '</a></td><td>' + H(Rs['Kind']) +
+          '</td><td class="num">' + IntToStr((Rs['Size'] + 1023) Div 1024) + ' Ko</td><td>' + H(Rs['Description']) + '</td><td>' +
+          H(ResUsedBy(Rs['Name'])) + '</td><td>' + DateFr(Rs['Updated']) + '</td><td>');
+    If Rs['Kind'] = 'Image' Then Write('<img src="' + ResUrl(Rs['Name']) + '" alt="" height="24"> ');
+    If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '?id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer cette ressource ?');
+    WriteLn('</td></tr>');
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('STUDIO', 'W') Then
+  Begin
+    WriteLn('<h2>Envoyer un fichier</h2>');
+    WriteLn('<form method="post" action="' + Url + '?act=upload" enctype="multipart/form-data">' +
+            '<input type="hidden" name="csrf" value="' + CsrfToken + '"><table class="form">');
+    WriteLn('<tr><td class="lbl">Fichier</td><td><input type="file" name="File"></td></tr>');
+    FText('Nom de la ressource (vide : nom du fichier)', 'Name', '', False);
+    FText('Description', 'Description', '', False);
+    FButtons('Envoyer', '');
+    WriteLn('</table></form>');
+    { ressource texte : nouvelle, ou celle choisie dans la liste }
+    Nm := ''; Tx := ''; Ds := '';
+    If Id > 0 Then
+    Begin
+      Rs := Db.Query('SELECT * FROM StdResource WHERE Id = ' + IntToStr(Id));
+      If Rs.Eof Or Not ResIsText(Rs['Name']) Then Id := 0
+      Else
+      Begin
+        Nm := Rs['Name']; Ds := Rs['Description']; Tx := ResText(Nm);
+      End;
+      Rs.Close;
+    End;
+    If IsPost And (Act = 'text') Then
+    Begin
+      If Id = 0 Then Nm := Param('Name');
+      Tx := Request.Form('Content'); Ds := Param('Description');
+    End;
+    WriteLn('<h2>' + IfS(Id > 0, 'Modifier ' + H(Nm), 'Écrire une ressource texte (CSS, JavaScript, HTML)') + '</h2>');
+    FormBegin(Url + '?act=text&id=' + IntToStr(Id));
+    If Id > 0 Then FRead('Ressource', H(Nm) + ' (' + H(ResKindOf(Nm)) + ')') Else FText('Nom (exemple : style.css)', 'Name', Nm, True);
+    FText('Description', 'Description', Ds, False);
+    WriteLn('<tr><td class="lbl">Contenu</td><td><textarea name="Content" rows="16" cols="80">' + H(Tx) + '</textarea></td></tr>');
+    FButtons('Enregistrer', IfS(Id > 0, Url, ''));
+    FormEnd;
+  End;
+  PageEnd;
+End.
+%>

@@ -1,0 +1,95 @@
+<%
+{ UniPascal Studio - theme du site : logo de l'entreprise, nom affiche,
+  couleurs, police ; apercu sans enregistrer, enregistrement (feuille
+  WEB\SHARED\THEME.CSS generee) et retour au theme d'origine }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpRes, UpTheme;
+
+Var
+  T : TTheme;
+  Err, Act, Url : String;
+  Preview : Boolean;
+
+Procedure Color(Lbl, Name, V : String);
+Begin
+  WriteLn('<tr><td class="lbl">' + H(Lbl) + '</td><td><input type="color" name="' + Name + '" value="' + H(V) +
+          '" size="9"> <span class="swatch" style="background: ' + H(V) + '"></span> <span class="hint">' + H(V) +
+          '</span></td></tr>');
+End;
+
+Begin
+  Require('STUDIO', 'R');
+  Act := Param('act'); Err := ''; Preview := False;
+  Url := '/STUDIO/THEME/INDEX.PSP';
+  ThemeLoad(T);
+  If IsPost Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'reset' Then
+    Begin
+      ThemeReset;
+      Flash('Thème d''origine rétabli.');
+      Response.Redirect(Url);
+    End
+    Else
+    Begin
+      ThemeFromForm(T);
+      If Not ThemeCheck(T, Err) Then
+      Else If Act = 'preview' Then Preview := True
+      Else If ThemeSave(T, Err) Then
+      Begin
+        Flash('Thème enregistré : toutes les pages du site le suivent.');
+        Response.Redirect(Url);
+      End;
+    End;
+  End;
+  PageBegin('Thème du site', 'STUDIO');
+  StudioTabs('THEME');
+  ShowError(Err);
+  WriteLn('<p>Le logo, le nom, les couleurs et la police s''appliquent à toutes les pages (et à la page de connexion). ' +
+          'Le logo et la feuille de style supplémentaire sont des <a href="/STUDIO/RESOURCES/INDEX.PSP">ressources Web</a>. ' +
+          '<b>Aperçu</b> montre le résultat ci-dessous sans rien changer au site.' +
+          IfS(ThemeActive, ' Le site utilise un thème personnalisé.', ' Le site utilise le thème d''origine.') + '</p>');
+  { apercu : la feuille du theme appliquee a un exemple (selecteurs prefixes .pv) }
+  WriteLn('<style>' + ThemeCss(T, '.pv') + '</style>');
+  WriteLn('<h2>' + IfS(Preview, 'Aperçu (non enregistré)', 'Aperçu') + '</h2>');
+  WriteLn('<div class="pv"><table class="top" cellspacing="0"><tr><td class="brand"><a href="#">' + ThemeBrandHtml(T) +
+          '</a></td><td class="co">' + H(Setting('company.name', '')) + '</td><td class="user">' + H(UserName) +
+          ' &middot; <a href="#">Profil</a></td></tr></table>');
+  WriteLn('<table class="frame" cellspacing="0"><tr><td class="nav"><div class="grp">Clients (CRM)</div><a class="on" href="#">' +
+          'Comptes</a><a href="#">Contacts</a><a href="#">Opportunit&eacute;s</a></td><td class="main"><h1>Comptes</h1>' +
+          '<div class="cmd"><a class="btn pri" href="#">Nouveau</a><a class="btn" href="#">Exporter</a></div>' +
+          '<table class="form"><tr><td colspan="2" class="sec">Section</td></tr><tr><td class="lbl">Nom</td><td>' +
+          '<input type="text" value="Exemple inc." size="24"> <a href="#">un lien</a></td></tr></table>' +
+          '<table class="kpis" cellspacing="8"><tr><td class="kpi"><div class="v">42</div><div class="l">Comptes</div></td>' +
+          '<td class="kpi"><div class="bar"><div style="width: 60%"></div></div></td></tr></table></td></tr></table></div>');
+  If Can('STUDIO', 'W') Then
+  Begin
+    WriteLn('<h2>Personnalisation</h2>');
+    FormBegin(Url);
+    Section('Entreprise');
+    FSelect('Logo (image)', 'Logo', ResOptions('Image'), T.Logo);
+    FText('Nom affiché dans le bandeau', 'Brand', T.Brand, False);
+    Section('Couleurs');
+    Color('Bandeau', 'Banner', T.Banner);
+    Color('Texte du bandeau', 'BannerText', T.BannerText);
+    Color('Couleur principale (sections, plan du site, compteurs)', 'Primary', T.Primary);
+    Color('Liens', 'Link', T.Link);
+    Color('Boutons principaux', 'Button', T.Button);
+    Color('Texte des boutons', 'ButtonText', T.ButtonText);
+    Color('Plan du site (fond)', 'Nav', T.Nav);
+    Color('Fond des pages', 'Bg', T.Bg);
+    Section('Texte');
+    FSelect('Police', 'Font', ThemeFonts, T.Font);
+    FSelect('Taille (points)', 'Size', '10|11|12|13|14|15|16|17|18|19|20', IntToStr(T.Size));
+    FSelect('Feuille de style supplémentaire', 'Extra', ResOptions('Feuille de style'), T.Extra);
+    WriteLn('<tr><td></td><td class="buttons"><button class="btn" type="submit" name="act" value="preview">Aperçu</button> ' +
+            '<button class="btn pri" type="submit" name="act" value="save">Enregistrer</button></td></tr>');
+    FormEnd;
+    CmdBegin;
+    CmdPost('Rétablir le thème d''origine', Url + '?act=reset', 'Rétablir le thème d''origine (logo, couleurs, police) ?');
+    CmdEnd;
+  End;
+  PageEnd;
+End.
+%>

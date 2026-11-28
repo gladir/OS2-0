@@ -12,7 +12,7 @@ Unit UpOrder;
 
 Interface
 
-Uses UpCore, UpDb, UpStock, UpInvoic;
+Uses UpCore, UpDb, UpStock, UpInvoic, UpRel;
 
 Type
   TOrder = Record
@@ -288,6 +288,13 @@ Begin
     Err := 'Seule une commande en brouillon se supprime (sinon : annuler).';
     Exit;
   End;
+  { relations du Studio (Restreindre, Detacher, Cascade), liens N:N et champs ajoutes }
+  If Not RelCanDelete('Order', OrderId, Err) Then
+  Begin
+    OrderDelete := False;
+    Exit;
+  End;
+  RelOnDelete('Order', OrderId);
   Db.Execute('DELETE FROM SalOrderLine WHERE OrderId = ' + IntToStr(OrderId));
   Db.Execute('DELETE FROM SalOrder WHERE Id = ' + IntToStr(OrderId));
   Audit('SalOrder', OrderId, 'Suppression', '');

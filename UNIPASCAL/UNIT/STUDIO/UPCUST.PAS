@@ -20,7 +20,7 @@ Const
   WfOps = 'tj=toujours vrai|eq=égal à|ne=différent de|gt=plus grand que|lt=plus petit que';
   WfEvents = 'Création|Modification|Toujours';
   WfActions = 'Définir champ|Créer tâche';
-  CompKinds = 'Compteur|Liste';
+  CompKinds = 'Compteur|Liste|Ressource';
 
 { code de liste <-> operateur SQL ('eq' <-> '=') }
 Function OpOf(Code : String) : String;
@@ -280,6 +280,11 @@ Begin
   Err := '';
   If Name = '' Then Err := 'Le titre du composant est obligatoire.'
   Else If Not InList(Kind, CompKinds) Then Err := 'Type de composant invalide.'
+  Else If Kind = 'Ressource' Then
+  Begin
+    { ressource Web : page HTML, image, feuille de style ou script }
+    If DbCount('StdResource', 'Name = ' + SqlS(EntityName)) = 0 Then Err := 'Choisissez une ressource Web (Studio > Ressources Web).';
+  End
   Else If DbCount('StdEntity', 'Name = ' + SqlS(EntityName)) = 0 Then Err := 'Choisissez une entité.';
   If Err <> '' Then Exit;
   If Id = 0 Then

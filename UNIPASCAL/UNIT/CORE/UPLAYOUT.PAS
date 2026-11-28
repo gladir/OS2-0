@@ -15,6 +15,9 @@ Uses UpCore, UpDb, UpSec;
 
 Procedure PageBegin(Title, Module : String);
 Procedure PageEnd;
+{ balises ajoutees a l'en-tete (<head>) de la prochaine page : script d'un
+  formulaire du Studio... }
+Procedure HeadAdd(S : String);
 { message affiche a la page suivante (apres une redirection) }
 Procedure Flash(Msg : String);
 Procedure FlashErr(Msg : String);
@@ -55,7 +58,12 @@ Procedure KpiEnd;
 Implementation
 
 Var
-  CurModule : String;
+  CurModule, PageHead : String;
+
+Procedure HeadAdd(S : String);
+Begin
+  PageHead := PageHead + S;
+End;
 
 Procedure NavItem(Url, Lbl, Module : String);
 Begin
@@ -96,13 +104,17 @@ Begin
 End;
 
 Procedure PageBegin(Title, Module : String);
-Var F, Fe : String;
+Var F, Fe, Top : String;
 Begin
   CurModule := Module;
   WriteLn('<!DOCTYPE html>');
   WriteLn('<html lang="fr"><head><meta charset="utf-8"><title>' + H(Title) + ' - ' + UpAppName + '</title>');
-  WriteLn('<link rel="stylesheet" href="/SHARED/STYLE.CSS"><script src="/SHARED/APP.JS"></script></head><body>');
-  Write('<table class="top" cellspacing="0"><tr><td class="brand"><a href="/INDEX.PSP">' + UpAppName + '</a></td>');
+  { theme du Studio (Studio > Theme) : feuille THEME.CSS et ressource CSS }
+  WriteLn('<link rel="stylesheet" href="/SHARED/STYLE.CSS">' + Setting('theme.head', '') +
+          '<script src="/SHARED/APP.JS"></script>' + PageHead + '</head><body>');
+  Top := Setting('theme.top', '');
+  If Top = '' Then Top := UpAppName;
+  Write('<table class="top" cellspacing="0"><tr><td class="brand"><a href="/INDEX.PSP">' + Top + '</a></td>');
   Write('<td class="co">' + H(Setting('company.name', '')) + '</td>');
   If LoggedIn Then
     Write('<td class="user">' + H(UserName) + ' &middot; ' + H(UserRole) +
@@ -410,5 +422,5 @@ Begin
 End;
 
 Initialization
-  CurModule := '';
+  CurModule := ''; PageHead := '';
 End.

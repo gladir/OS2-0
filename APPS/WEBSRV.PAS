@@ -4445,6 +4445,10 @@ Var
   QsN, FmN, CkN : LongInt;
   QsK, QsV, FmK, FmV, CkK, CkV : Array[0..MaxPair - 1] Of TCell;
   QsDone, FmDone, CkDone : Boolean;
+  { fichiers envoyes (multipart/form-data) : champ, nom, type, place dans le corps }
+  UpN : LongInt;
+  UpField, UpFName, UpCType : Array[0..7] Of String[127];
+  UpOff, UpLen : Array[0..7] Of LongInt;
 
 { --- chaines de la requete --- }
 
@@ -11899,6 +11903,8 @@ Const
   bTimeValue = 124; bCurDir = 125;
   bMakeArr = 126; bEachCount = 127; bEachItem = 128; bOnError = 129; bReDim = 130;
   bSha256 = 131; bNewToken = 132;
+  bUploadName = 133; bUploadSize = 134; bUploadType = 135; bUploadSave = 136; bReadTextFile = 137;
+  bWriteTextFile = 138; bListFiles = 139; bFileSize = 140; bDeleteFile = 141; bMakeDir = 142;
   { procedures a parametres variables (adresses) }
   vInc = 1; vDec = 2; vStr = 3; vVal = 4; vDelete = 5; vInsert = 6; vNew = 7; vSetLength = 8; vDispose = 9;
   vInclude = 10; vExclude = 11;
@@ -11911,7 +11917,7 @@ Type
   End;
 
 Const
-  NBi = 78;
+  NBi = 88;
   Bis : Array[1..NBi] Of TBi = (
     (Name: 'LENGTH'; Id: bLength; MinA: 1; MaxA: 1; Ret: TyInt),
     (Name: 'COPY'; Id: bCopy; MinA: 2; MaxA: 3; Ret: TyStr),
@@ -11991,7 +11997,18 @@ Const
     (Name: 'FORMATNUMBER'; Id: bFormatNumber; MinA: 1; MaxA: 2; Ret: TyStr),
     (Name: 'ISDATE'; Id: bIsDate; MinA: 1; MaxA: 1; Ret: TyBool),
     (Name: 'SHA256'; Id: bSha256; MinA: 1; MaxA: 1; Ret: TyStr),
-    (Name: 'NEWTOKEN'; Id: bNewToken; MinA: 0; MaxA: 0; Ret: TyStr));
+    (Name: 'NEWTOKEN'; Id: bNewToken; MinA: 0; MaxA: 0; Ret: TyStr),
+    { fichiers envoyes (multipart/form-data) et fichiers du serveur }
+    (Name: 'UPLOADNAME'; Id: bUploadName; MinA: 1; MaxA: 1; Ret: TyStr),
+    (Name: 'UPLOADSIZE'; Id: bUploadSize; MinA: 1; MaxA: 1; Ret: TyInt),
+    (Name: 'UPLOADTYPE'; Id: bUploadType; MinA: 1; MaxA: 1; Ret: TyStr),
+    (Name: 'UPLOADSAVE'; Id: bUploadSave; MinA: 2; MaxA: 2; Ret: TyBool),
+    (Name: 'READTEXTFILE'; Id: bReadTextFile; MinA: 1; MaxA: 1; Ret: TyStr),
+    (Name: 'WRITETEXTFILE'; Id: bWriteTextFile; MinA: 2; MaxA: 2; Ret: TyBool),
+    (Name: 'LISTFILES'; Id: bListFiles; MinA: 1; MaxA: 1; Ret: TyStr),
+    (Name: 'FILESIZE'; Id: bFileSize; MinA: 1; MaxA: 1; Ret: TyInt),
+    (Name: 'DELETEFILE'; Id: bDeleteFile; MinA: 1; MaxA: 1; Ret: TyBool),
+    (Name: 'MAKEDIR'; Id: bMakeDir; MinA: 1; MaxA: 1; Ret: TyBool));
 
 Function FindBi(Name : String) : LongInt;
 Var K : LongInt;
@@ -14609,13 +14626,141 @@ Begin
     If Body <> Nil Then BodyPtr := Body Else BodyPtr := @Req^[HdrEnd];
 End;
 
+{ position de la chaine S dans P[From..N-1] ; -1 si absente }
+Function FindBytes(P : PBytes; N, From : LongInt; Const S : String) : LongInt;
+Var K, J, L : LongInt; Ok : Boolean;
+Begin
+  FindBytes := -1;
+  L := Length(S);
+  If L = 0 Then Exit;
+  K := From;
+  While K + L <= N Do
+  Begin
+    If P^[K] = Ord(S[1]) Then
+    Begin
+      Ok := True;
+      J := 2;
+      While Ok And (J <= L) Do
+      Begin
+        If P^[K + J - 1] <> Ord(S[J]) Then Ok := False;
+        Inc(J);
+      End;
+      If Ok Then
+      Begin
+        FindBytes := K;
+        Exit;
+      End;
+    End;
+    Inc(K);
+  End;
+End;
+
+{ valeur d'un parametre d'en-tete : name="..." }
+Function HdrParam(Const L, Key : String) : String;
+Var K : LongInt; R : String;
+Begin
+  HdrParam := '';
+  K := Pos(UpStr(Key) + '=', UpStr(L));
+  If K = 0 Then Exit;
+  R := Copy(L, K + Length(Key) + 1, 255);
+  If (R <> '') And (R[1] = '"') Then
+  Begin
+    Delete(R, 1, 1);
+    K := Pos('"', R);
+    If K > 0 Then R := Copy(R, 1, K - 1);
+  End
+  Else
+  Begin
+    K := Pos(';', R);
+    If K > 0 Then R := Copy(R, 1, K - 1);
+  End;
+  HdrParam := Trim(R);
+End;
+
+{ corps multipart/form-data : les champs vont dans Request.Form, les
+  fichiers dans UpField... (UploadName, UploadSave) }
+Procedure LoadMultipart;
+Var P : PBytes; N, K, St, HEnd, DSt, Nx, J : LongInt; Bd, Ct, L, Nm, Fn, Ty : String;
+Begin
+  Ct := HdrGet(VmConn, 'Content-Type');
+  Bd := HdrParam(Ct, 'boundary');
+  If Bd = '' Then Exit;
+  Bd := '--' + Bd;
+  P := BodyPtr; N := Conns[VmConn].BodyLen;
+  K := FindBytes(P, N, 0, Bd);
+  While (K >= 0) And (K + Length(Bd) + 2 <= N) Do
+  Begin
+    St := K + Length(Bd);
+    If (P^[St] = 45) And (P^[St + 1] = 45) Then Exit;      { --boundary-- : fin }
+    St := St + 2;                                         { CR LF }
+    HEnd := FindBytes(P, N, St, #13#10#13#10);
+    If HEnd < 0 Then Exit;
+    Nm := ''; Fn := ''; Ty := ''; J := St;
+    { lignes d'en-tete de la partie }
+    While J < HEnd Do
+    Begin
+      L := '';
+      While (J < HEnd) And (P^[J] <> 13) Do
+      Begin
+        If Length(L) < 250 Then L := L + Chr(P^[J]);
+        Inc(J);
+      End;
+      J := J + 2;
+      If UpStr(Copy(L, 1, 20)) = 'CONTENT-DISPOSITION:' Then
+      Begin
+        Nm := HdrParam(L, 'name');
+        If Pos('FILENAME=', UpStr(L)) > 0 Then
+        Begin
+          Fn := HdrParam(Copy(L, Pos('FILENAME=', UpStr(L)), 255), 'filename');
+          If Fn = '' Then Fn := '?';
+        End;
+      End
+      Else If UpStr(Copy(L, 1, 13)) = 'CONTENT-TYPE:' Then Ty := Trim(Copy(L, 14, 200));
+    End;
+    DSt := HEnd + 4;
+    Nx := FindBytes(P, N, DSt, #13#10 + Bd);
+    If Nx < 0 Then Exit;
+    If Fn <> '' Then
+    Begin
+      If (UpN < 8) And (Fn <> '?') Then
+      Begin
+        { le nom seul (les navigateurs anciens envoient le chemin) }
+        While (Pos('\', Fn) > 0) Or (Pos('/', Fn) > 0) Do
+          If Pos('\', Fn) > 0 Then Delete(Fn, 1, Pos('\', Fn)) Else Delete(Fn, 1, Pos('/', Fn));
+        UpField[UpN] := Nm; UpFName[UpN] := Fn; UpCType[UpN] := Ty; UpOff[UpN] := DSt; UpLen[UpN] := Nx - DSt;
+        Inc(UpN);
+      End;
+    End
+    Else If FmN < MaxPair Then
+    Begin
+      MkStr(Nm, FmK[FmN]);
+      MkStrB(@P^[DSt], Nx - DSt, FmV[FmN]);
+      Inc(FmN);
+    End;
+    K := Nx + 2;
+  End;
+End;
+
 Procedure LoadForm;
 Begin
   If FmDone Then Exit;
   FmDone := True;
-  FmN := 0;
-  If Pos('MULTIPART', UpStr(HdrGet(VmConn, 'Content-Type'))) > 0 Then Exit;
+  FmN := 0; UpN := 0;
+  If Pos('MULTIPART', UpStr(HdrGet(VmConn, 'Content-Type'))) > 0 Then
+  Begin
+    If Conns[VmConn].BodyLen > 0 Then LoadMultipart;
+    Exit;
+  End;
   If Conns[VmConn].BodyLen > 0 Then ParsePairs(BodyPtr, Conns[VmConn].BodyLen, 38, True, FmN, FmK, FmV);
+End;
+
+{ fichier envoye du champ Nm ; -1 si aucun }
+Function UpFind(Const Nm : String) : LongInt;
+Var K : LongInt;
+Begin
+  LoadForm;
+  UpFind := -1;
+  For K := 0 To UpN - 1 Do If UpStr(UpField[K]) = UpStr(Nm) Then UpFind := K;
 End;
 
 Procedure LoadCookies;
@@ -14938,11 +15083,22 @@ Begin
     End;
 End;
 
+{$IFNDEF OS2PC}
+{ essais sous Linux : chemin absolu dont le dossier existe (fichier a creer) }
+Function AbsExists(S : String) : Boolean;
+Var K : LongInt;
+Begin
+  K := Length(S);
+  While (K > 1) And (S[K] <> '\') Do Dec(K);
+  AbsExists := PExists(S) Or ((K > 1) And PExists(Copy(S, 1, K - 1)));
+End;
+{$ENDIF}
+
 Function FsPath(S : String) : String;
 Var K : LongInt;
 Begin
   For K := 1 To Length(S) Do If S[K] = '/' Then S[K] := '\';
-  If (Length(S) >= 1) And (S[1] = '\') And ((Length(S) < 2) Or (S[2] <> '\')) {$IFNDEF OS2PC} And Not PExists(S) {$ENDIF} Then
+  If (Length(S) >= 1) And (S[1] = '\') And ((Length(S) < 2) Or (S[2] <> '\')) {$IFNDEF OS2PC} And Not AbsExists(S) {$ENDIF} Then
     S := Sites[Conns[VmConn].Site].Root + S;
   FsPath := S;
 End;
@@ -16315,8 +16471,8 @@ End;
 { --- fonctions predefinies --- }
 
 Procedure CallBuiltin(Id, Argc : LongInt);
-Var B0, K, N, St, A, I, J, Y, Mo, Dd, H, Mi, Sc, Wd : LongInt; R, S, T, U : TCell; X : Double; Ps : String;
-    P, Q : PBytes; Tb : TBuf; Arg : Array[0..15] Of TCell; Up : Boolean; Hb : TB32;
+Var B0, K, N, St, A, I, J, Y, Mo, Dd, H, Mi, Sc, Wd : LongInt; R, S, T, U : TCell; X : Double; Ps, Nm2 : String;
+    P, Q : PBytes; Tb : TBuf; Arg : Array[0..15] Of TCell; Up, Dr : Boolean; Hb : TB32;
 Begin
   B0 := SP - Argc + 1;
   For K := 0 To Argc - 1 Do Arg[K] := Stk[B0 + K];
@@ -16769,6 +16925,62 @@ Begin
         Ps := '';
         For K := 0 To 31 Do Ps := Ps + LoStr(Hex(Hb[K], 2));
         MkStr(Ps, R);
+      End;
+    bUploadName, bUploadSize, bUploadType :
+      Begin
+        K := UpFind(ArgPStr(Arg[0]));
+        If Id = bUploadSize Then
+        Begin
+          If K < 0 Then MkInt(0, R) Else MkInt(UpLen[K], R);
+        End
+        Else If K < 0 Then MkStr('', R)
+        Else If Id = bUploadName Then MkStr(UpFName[K], R)
+        Else MkStr(UpCType[K], R);
+      End;
+    bUploadSave :
+      Begin
+        K := UpFind(ArgPStr(Arg[0]));
+        If K < 0 Then MkBool(False, R)
+        Else
+        Begin
+          P := BodyPtr;
+          MkBool(WriteFileBuf(FsPath(ArgPStr(Arg[1])), @P^[UpOff[K]], UpLen[K]), R);
+        End;
+      End;
+    bReadTextFile :
+      Begin
+        If ReadFileBuf(FsPath(ArgPStr(Arg[0])), Tb, 4194304) Then
+        Begin
+          MkStrB(Tb.P, Tb.Len, R);
+          BufFree(Tb);
+        End
+        Else MkStr('', R);
+      End;
+    bWriteTextFile :
+      Begin
+        AsStr(Arg[1], S);
+        MkBool(WriteFileBuf(FsPath(ArgPStr(Arg[0])), PoolPtr(S), S.L), R);
+      End;
+    bListFiles :
+      Begin
+        { noms des fichiers d'un dossier : '|A.CSS|B.PNG|' }
+        Ps := '|';
+        If PFindFirst(FsPath(ArgPStr(Arg[0])), Nm2, N, K, Dr) Then
+        Begin
+          Repeat
+            If (Not Dr) And (Nm2 <> '.') And (Nm2 <> '..') And (Length(Ps) + Length(Nm2) < 250) Then Ps := Ps + Nm2 + '|';
+          Until Not PFindNext(Nm2, N, K, Dr);
+          PFindClose;
+        End;
+        MkStr(Ps, R);
+      End;
+    bFileSize :
+      If PStat(FsPath(ArgPStr(Arg[0])), N, K, Dr) And Not Dr Then MkInt(N, R) Else MkInt(-1, R);
+    bDeleteFile : MkBool(PDelete(FsPath(ArgPStr(Arg[0]))), R);
+    bMakeDir :
+      Begin
+        PMkDir(FsPath(ArgPStr(Arg[0])));
+        MkBool(PExists(FsPath(ArgPStr(Arg[0]))), R);
       End;
     bNewToken :
       Begin
@@ -21896,7 +22108,7 @@ Begin
     ObjK[K] := K; ObjA[K] := 0; ObjB[K] := 0;
   End;
   NDict := 0;
-  QsDone := False; FmDone := False; CkDone := False;
+  QsDone := False; FmDone := False; CkDone := False; UpN := 0;
   For K := 0 To MaxStream - 1 Do StrmUsed[K] := False;
   Conns[C].State := csVm;
   VmOn := True;

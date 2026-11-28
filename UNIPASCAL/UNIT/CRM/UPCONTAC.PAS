@@ -10,7 +10,7 @@ Unit UpContac;
 
 Interface
 
-Uses UpCore, UpDb;
+Uses UpCore, UpDb, UpRel;
 
 Type
   TContact = Record
@@ -99,6 +99,13 @@ Begin
     Err := 'Ce contact figure sur des commandes.';
     Exit;
   End;
+  { relations du Studio (Restreindre, Detacher, Cascade), liens N:N et champs ajoutes }
+  If Not RelCanDelete('Contact', Id, Err) Then
+  Begin
+    ContactDelete := False;
+    Exit;
+  End;
+  RelOnDelete('Contact', Id);
   Db.Execute('UPDATE CrmOpportunity SET ContactId = 0 WHERE ContactId = ' + IntToStr(Id));
   Db.Execute('DELETE FROM CrmActivity WHERE RegId = ' + IntToStr(Id) + ' AND RegEntity = ''Contact''');
   Db.Execute('DELETE FROM CrmContact WHERE Id = ' + IntToStr(Id));

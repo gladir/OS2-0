@@ -18,20 +18,7 @@ Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec, UpCust;
 Const
   CmdActions = 'Adresse|Définir champ|Créer tâche|Flux de travail|Supprimer';
   CmdPlaces = 'Fiche|Liste';
-  { entites standard : nom=libelle }
-  SysEntities = 'Account=Comptes|Contact=Contacts|Lead=Pistes|Opportunity=Opportunités|Product=Produits|' +
-                'Order=Commandes|Invoice=Factures';
 
-{ table d'une entite standard ('' si ce n'en est pas une) }
-Function SysTable(Ent : String) : String;
-{ module des privileges d'une entite standard (CRM, SALES, FINANCE) }
-Function SysModule(Ent : String) : String;
-{ adresse de la fiche d'un enregistrement (entite standard ou du Studio) }
-Function RecordUrl(Ent : String; Id : Integer) : String;
-{ table d'une entite (standard ou du Studio ; '' si inconnue) }
-Function EntityTable(Ent : String) : String;
-{ libelle d'une entite (standard ou du Studio) }
-Function EntityLabel(Ent : String) : String;
 { options des entites pour une liste deroulante : standard puis Studio }
 Function CmdEntityOptions : String;
 Function CmdSave(Var Id : Integer; Ent, Place, Lbl, Action, Field, Value : String; WfId : Integer;
@@ -57,62 +44,6 @@ Function CheckedIds(Ids : String) : String;
 Procedure CmdHandle(RecId : Integer; BackUrl : String; Var Err : String);
 
 Implementation
-
-Function SysTable(Ent : String) : String;
-Begin
-  If Ent = 'Account' Then SysTable := 'CrmAccount'
-  Else If Ent = 'Contact' Then SysTable := 'CrmContact'
-  Else If Ent = 'Lead' Then SysTable := 'CrmLead'
-  Else If Ent = 'Opportunity' Then SysTable := 'CrmOpportunity'
-  Else If Ent = 'Product' Then SysTable := 'SalProduct'
-  Else If Ent = 'Order' Then SysTable := 'SalOrder'
-  Else If Ent = 'Invoice' Then SysTable := 'FinInvoice'
-  Else SysTable := '';
-End;
-
-Function SysModule(Ent : String) : String;
-Begin
-  If (Ent = 'Product') Or (Ent = 'Order') Then SysModule := 'SALES'
-  Else If Ent = 'Invoice' Then SysModule := 'FINANCE'
-  Else SysModule := 'CRM';
-End;
-
-Function RecordUrl(Ent : String; Id : Integer) : String;
-Var U : String;
-Begin
-  If Ent = 'Account' Then U := '/CRM/ACCOUNT.PSP?id='
-  Else If Ent = 'Contact' Then U := '/CRM/CONTACT.PSP?id='
-  Else If Ent = 'Lead' Then U := '/CRM/LEAD.PSP?id='
-  Else If Ent = 'Opportunity' Then U := '/CRM/OPP.PSP?id='
-  Else If Ent = 'Product' Then U := '/SALES/PRODUCT.PSP?id='
-  Else If Ent = 'Order' Then U := '/SALES/ORDER.PSP?id='
-  Else If Ent = 'Invoice' Then U := '/FINANCE/INVOICE.PSP?id='
-  Else U := '/STUDIO/ENTITIES/RECORD.PSP?e=' + Ent + '&id=';
-  RecordUrl := U + IntToStr(Id);
-End;
-
-Function EntityTable(Ent : String) : String;
-Var E : TEntity;
-Begin
-  EntityTable := SysTable(Ent);
-  If SysTable(Ent) = '' Then
-    If EntityByName(Ent, E) Then EntityTable := E.TableName;
-End;
-
-Function EntityLabel(Ent : String) : String;
-Var P : Integer; E : TEntity; L : String;
-Begin
-  L := Ent;
-  P := Pos('|' + Ent + '=', '|' + SysEntities);
-  If P > 0 Then
-  Begin
-    L := Copy(SysEntities, P + Length(Ent) + 1, 40);
-    P := Pos('|', L);
-    If P > 0 Then L := Copy(L, 1, P - 1);
-  End
-  Else If EntityByName(Ent, E) Then L := E.PluralLabel;
-  EntityLabel := L;
-End;
 
 Function CmdEntityOptions : String;
 Var Rs : RecordSet; S : String;
@@ -439,7 +370,14 @@ Begin
           End;
           Db.Execute('UPDATE ' + Tab + ' SET ' + Rs['Field'] + ' = ' + Lit + ' WHERE Id = ' + IntToStr(RecId));
           Audit(Ent, RecId, 'Commande', Rs['Label'] + ' : ' + Rs['Field'] + ' = ' + Vl);
-          If Not Sys Then RunWorkflows(E, RecId, 'Modification');
+          If Not Sys Then
+          Begin
+            RunWorkflows(E, RecId, 'Modification');
+            { formules et cumuls suivent la nouvelle valeur }
+            FormulaRecalc(E, RecId);
+          End;
+          RollupMark(Ent, RecId);
+          RollupFlush;
         End
         Else If T = 'Créer tâche' Then
         Begin

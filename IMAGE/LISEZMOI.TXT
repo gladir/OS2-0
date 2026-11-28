@@ -1554,6 +1554,29 @@ fleches) ; apercu de la publication (colonnes, donnees perdues) ; barre
 de commandes des fiches et des listes (entites du Studio et standard :
 Adresse, Definir champ, Creer tache, Flux de travail, Supprimer la
 selection ; role, condition, confirmation).
+Theme du site (Studio > Theme) : logo (ressource Web), nom affiche,
+couleurs (bandeau, couleur principale, liens, boutons, plan du site,
+fond), police et taille ; apercu sans enregistrer ; feuille
+WEB\SHARED\THEME.CSS generee ; retour au theme d'origine.
+Ressources Web (Studio > Ressources Web) : CSS, JavaScript, images, pages
+HTML envoyees (multipart/form-data) ou ecrites, servies sous /RES/ ; type
+verifie (extension et contenu), 512 Ko au plus ; pour le theme, le
+script d'un formulaire et le tableau de bord.
+Concepteur de formulaires (Studio > Formulaires) : plusieurs formulaires
+par entite choisis selon le role ; sections de 1 a 3 colonnes ; champs
+en lecture seule, masques ou obligatoires ; regles "visible si" et
+"obligatoire si" ; sous-listes ; script du formulaire. Entites standard
+(comptes, contacts...) : champs ajoutes (entite d'extension liee par
+RefId) sur leurs fiches.
+Relations 1:N (sous-liste des enfants) et N:N (table d'association,
+liens depuis les fiches) ; suppression du parent : Restreindre,
+Detacher ou Cascade.
+Champs Calcule (formule : + - * / & = <> < > ET OU NON, SI, ARRONDI,
+CONCAT, MAJ, MIN, MAX, dates...) verifie a l'enregistrement du champ et
+recalcule a chaque enregistrement ; Cumul (SOMME, COMPTE, MIN, MAX,
+MOYENNE des enregistrements lies).
+Navigateur Web : POST jusqu'a 1 Mo, <input type="file"> (Parcourir...,
+boite Joindre un fichier), envoi multipart/form-data.
 UniPascal Administration (bureau > Outils reseau) : menus Fichier,
 Serveur, Base de donnees, Aide ; boutons Installer, Site Web, Base,
 Demarrer, Arreter, Ouvrir, Sauvegarde ; etat de l'installation, de la

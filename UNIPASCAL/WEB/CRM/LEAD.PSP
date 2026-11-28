@@ -1,7 +1,7 @@
 <%
 { UniPascal - fiche d'une piste : enregistrer, qualifier (compte, contact,
   opportunite), disqualifier }
-Uses UpCore, UpDb, UpSec, UpLayout, UpLead, UpCmd;
+Uses UpCore, UpDb, UpSec, UpLayout, UpLead, UpCmd, UpForms;
 
 Var
   L : TLead;
@@ -24,6 +24,7 @@ Begin
     Require('CRM', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/LEAD.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Lead', Id, Act, '/CRM/LEAD.PSP?id=' + IntToStr(Id), Err) Then
     Else If Act = 'qualify' Then
     Begin
       If LeadQualify(Id, OppId, Err) Then
@@ -51,8 +52,11 @@ Begin
     Else
     Begin
       LeadFromForm(L);
-      If LeadSave(L, Err) Then
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Lead', L.Id, Err) Then
+      Else If LeadSave(L, Err) Then
       Begin
+        ExtSave('Lead', L.Id);
         Flash('Piste enregistrée.');
         Response.Redirect('/CRM/LEAD.PSP?id=' + IntToStr(L.Id));
       End;
@@ -92,8 +96,10 @@ Begin
   FText('Courriel', 'Email', L.Email, False);
   FText('Téléphone', 'Phone', L.Phone, False);
   FArea('Notes', 'Notes', L.Notes);
+  ExtFields('Lead', L.Id);
   If Can('CRM', 'W') And Not Closed Then FButtons('Enregistrer', '/CRM/LEADS.PSP');
   FormEnd;
+  ExtSubgrids('Lead', L.Id, '/CRM/LEAD.PSP?id=' + IntToStr(L.Id));
   PageEnd;
 End.
 %>

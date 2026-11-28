@@ -11,7 +11,7 @@ Unit UpLead;
 
 Interface
 
-Uses UpCore, UpDb, UpAcct, UpContac, UpOpp;
+Uses UpCore, UpDb, UpAcct, UpContac, UpOpp, UpRel;
 
 Const
   LeadStatuses = 'Nouvelle|Contactée|Qualifiée|Disqualifiée';
@@ -162,6 +162,13 @@ End;
 Function LeadDelete(Id : Integer; Var Err : String) : Boolean;
 Begin
   Err := '';
+  { relations du Studio (Restreindre, Detacher, Cascade), liens N:N et champs ajoutes }
+  If Not RelCanDelete('Lead', Id, Err) Then
+  Begin
+    LeadDelete := False;
+    Exit;
+  End;
+  RelOnDelete('Lead', Id);
   Db.Execute('DELETE FROM CrmActivity WHERE RegId = ' + IntToStr(Id) + ' AND RegEntity = ''Lead''');
   Db.Execute('DELETE FROM CrmLead WHERE Id = ' + IntToStr(Id));
   Audit('CrmLead', Id, 'Suppression', '');

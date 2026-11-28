@@ -1,7 +1,7 @@
 <%
 { UniPascal Studio - composants du tableau de bord : compteur ou liste des
   5 derniers enregistrements d'une entite (UpMeta.RenderComponents) }
-Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust;
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust, UpRes;
 
 Var
   Rs : RecordSet;
@@ -23,7 +23,8 @@ Begin
       Flash('Composant supprimé.');
       Response.Redirect(Url);
     End
-    Else If ComponentSave(Id, Param('Name'), Param('Kind'), Param('EntityName'), ParamInt('Position', 1), Ord(ParamBool('Active')), Err) Then
+    Else If ComponentSave(Id, Param('Name'), Param('Kind'), IfS(Param('Kind') = 'Ressource', Param('Resource'), Param('EntityName')),
+                          ParamInt('Position', 1), Ord(ParamBool('Active')), Err) Then
     Begin
       Flash('Composant enregistré : il paraît au tableau de bord.');
       Response.Redirect(Url);
@@ -67,7 +68,8 @@ Begin
     FormBegin(Url + '?id=' + IntToStr(Id));
     FText('Titre', 'Name', Name, True);
     FSelect('Type', 'Kind', CompKinds, Kind);
-    FSelect('Entité', 'EntityName', EntityOptions, En);
+    FSelect('Entité (Compteur, Liste)', 'EntityName', EntityOptions, IfS(Kind <> 'Ressource', En, ''));
+    FSelect('Ressource Web (Ressource)', 'Resource', ResOptions('Page HTML|Image|Feuille de style|Script|Texte'), IfS(Kind = 'Ressource', En, ''));
     FText('Position', 'Position', IntToStr(Po), False);
     FCheck('Actif', 'Active', On_);
     FButtons('Enregistrer', Url);

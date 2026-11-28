@@ -12,7 +12,7 @@ Unit UpRec;
 
 Interface
 
-Uses UpCore, UpDb, UpMeta;
+Uses UpCore, UpDb, UpMeta, UpRel;
 
 Const
   MaxF = 60;
@@ -22,17 +22,39 @@ Type
     Name, Label_, FType, Choices, Lookup, Section : String;
     Size, Required, Id : Integer;
     Pub : Boolean;                { colonne presente dans la table publiee }
+    { valeur courante (base, ou saisie apres un envoi) }
+    Value : String;
+    { regles du formulaire concu (Studio > Formulaires) : absent du
+      formulaire, masque, lecture seule, obligatoire, colonne de la section,
+      conditions 'visible si' et 'obligatoire si' (operateur SQL) }
+    Absent : Boolean;
+    RO, Hid, FReq, Col : Integer;
+    VisF, VisOp, VisV, ReqF, ReqOp, ReqV : String;
   End;
 
 Var
   FCount, FPending : Integer;      { FPending : champs pas encore publies }
   Fld : Array[1..60] Of TFieldDef;
   FCols : String;
+  { colonne fixee a la creation (extension d'une entite standard : RefId) }
+  RecFixCol, RecFixVal : String;
 
 { charge les champs de l'entite dans Fld[1..FCount] (ordre du formulaire
   par defaut de l'entite, sinon FormOrder) }
 Procedure LoadFields(EntityId : Integer);
 Function FieldIndex(Name : String) : Integer;
+{ valeurs des champs : enregistrement Id (vide s'il n'existe pas), puis les
+  saisies du formulaire envoye pour les champs modifiables ; nouvel
+  enregistrement : valeurs proposees par l'adresse (F_champ=...) }
+Function LoadValues(Var E : TEntity; Id : Integer) : Boolean;
+{ valeur courante d'un champ par son nom }
+Function CurValue(Name : String) : String;
+{ le champ parait-il (condition 'visible si') ? }
+Function FieldVisible(K : Integer) : Boolean;
+{ le champ est-il saisi par le formulaire ? }
+Function FieldEditable(K : Integer) : Boolean;
+{ obligatoire (champ, formulaire ou condition 'obligatoire si') }
+Function FieldRequired(K : Integer) : Boolean;
 { valeur SQL d'une saisie selon le type du champ }
 Function SqlValue(K : Integer; V : String) : String;
 { verifie les saisies du formulaire (champs F_nom) }
@@ -53,6 +75,9 @@ Begin
   Fld[FCount].Choices := Rs['Choices']; Fld[FCount].Lookup := Rs['LookupEntity']; Fld[FCount].Size := Rs['Size'];
   Fld[FCount].Required := Rs['Required']; Fld[FCount].Id := Rs['Id'];
   Fld[FCount].Pub := Pos('|' + UpperCase(Rs['Name']) + '|', FCols) > 0;
+  Fld[FCount].Value := ''; Fld[FCount].Absent := False; Fld[FCount].RO := 0; Fld[FCount].Hid := 0; Fld[FCount].FReq := 0;
+  Fld[FCount].Col := 1; Fld[FCount].VisF := ''; Fld[FCount].VisOp := ''; Fld[FCount].VisV := ''; Fld[FCount].ReqF := '';
+  Fld[FCount].ReqOp := ''; Fld[FCount].ReqV := '';
   If Not Fld[FCount].Pub Then FPending := FPending + 1;
   If Sec <> '' Then Fld[FCount].Section := Sec Else Fld[FCount].Section := Rs['Section'];
 End;
@@ -117,6 +142,56 @@ Begin
     End;
 End;
 
+Function LoadValues(Var E : TEntity; Id : Integer) : Boolean;
+Var Rs : RecordSet; K : Integer; Have : Boolean;
+Begin
+  Have := False;
+  If (Id > 0) And (E.TableName <> '') Then
+  Begin
+    Rs := Db.Query('SELECT * FROM ' + E.TableName + ' WHERE Id = ' + IntToStr(Id));
+    Have := Not Rs.Eof;
+    For K := 1 To FCount Do
+      If Have And Fld[K].Pub Then Fld[K].Value := Rs[Fld[K].Name] Else Fld[K].Value := '';
+    Rs.Close;
+  End;
+  For K := 1 To FCount Do
+    If IsPost And (Param('F__') = '1') Then
+    Begin
+      If Fld[K].Pub And Not Fld[K].Absent And (Fld[K].Hid = 0) And (Fld[K].RO = 0) And Not FieldComputed(Fld[K].FType) And
+         (Fld[K].FType <> 'Numéro auto') Then
+        Fld[K].Value := Trim(Param('F_' + Fld[K].Name));
+    End
+    Else If Not Have And (Param('F_' + Fld[K].Name) <> '') Then Fld[K].Value := Param('F_' + Fld[K].Name);
+  LoadValues := Have;
+End;
+
+Function CurValue(Name : String) : String;
+Var K : Integer;
+Begin
+  K := FieldIndex(Name);
+  If K > 0 Then CurValue := Fld[K].Value Else CurValue := '';
+End;
+
+Function FieldVisible(K : Integer) : Boolean;
+Begin
+  If Fld[K].VisF = '' Then FieldVisible := True
+  Else FieldVisible := CondCheck(Fld[K].VisOp, CurValue(Fld[K].VisF), Fld[K].VisV);
+End;
+
+Function FieldEditable(K : Integer) : Boolean;
+Begin
+  FieldEditable := Fld[K].Pub And Not Fld[K].Absent And (Fld[K].Hid = 0) And (Fld[K].RO = 0) And
+                   Not FieldComputed(Fld[K].FType) And (Fld[K].FType <> 'Numéro auto') And FieldVisible(K);
+End;
+
+Function FieldRequired(K : Integer) : Boolean;
+Var R : Boolean;
+Begin
+  R := (Fld[K].Required = 1) Or (Fld[K].FReq = 1);
+  If (Not R) And (Fld[K].ReqF <> '') Then R := CondCheck(Fld[K].ReqOp, CurValue(Fld[K].ReqF), Fld[K].ReqV);
+  FieldRequired := R;
+End;
+
 Function SqlValue(K : Integer; V : String) : String;
 Var Ok : Boolean;
 Begin
@@ -129,10 +204,10 @@ Var K, J : Integer; V, T, Lb, C : String;
 Begin
   Err := '';
   For K := 1 To FCount Do
-    If (Err = '') And Fld[K].Pub And (Fld[K].FType <> 'Numéro auto') Then
+    If (Err = '') And FieldEditable(K) Then
     Begin
       V := Trim(Param('F_' + Fld[K].Name)); T := Fld[K].FType; Lb := '« ' + Fld[K].Label_ + ' »';
-      If (Fld[K].Required = 1) And ((V = '') Or ((T = 'Recherche') And (V = '0'))) Then
+      If FieldRequired(K) And ((V = '') Or ((T = 'Recherche') And (V = '0'))) Then
         Err := 'Le champ ' + Lb + ' est obligatoire.'
       Else If V = '' Then
       Else If ((T = 'Nombre') Or (T = 'Montant') Or (T = 'Décimal')) And
@@ -169,13 +244,29 @@ Begin
     Err := 'Publiez l''entité avant d''y saisir des données.';
     Exit;
   End;
-  LoadFields(E.Id);
+  { les champs (et les regles du formulaire) sont charges par l'appelant :
+    LoadFields, puis FormApply (UpForms) et LoadValues }
+  If FCount = 0 Then
+  Begin
+    LoadFields(E.Id);
+    If LoadValues(E, Id) Then ;
+  End;
   If Not ValidateForm(Err) Then Exit;
   Cols := ''; Vals := ''; Sets := '';
+  If (Id = 0) And (RecFixCol <> '') Then
+  Begin
+    Cols := RecFixCol; Vals := RecFixVal;
+  End;
+  If Id > 0 Then RollupMark(E.Name, Id);
   For K := 1 To FCount Do
-    If Fld[K].Pub Then
+    If Fld[K].Pub And (UpperCase(Fld[K].Name) <> UpperCase(RecFixCol)) Then
     Begin
-      If Fld[K].FType = 'Numéro auto' Then
+      If FieldComputed(Fld[K].FType) Or ((Fld[K].FType <> 'Numéro auto') And Not FieldEditable(K)) Then
+      Begin
+        { calcule, absent du formulaire, masque, en lecture seule ou cache par
+          une condition : la valeur enregistree ne change pas }
+      End
+      Else If Fld[K].FType = 'Numéro auto' Then
       Begin
         { numero attribue a la creation, jamais modifie par le formulaire }
         If Id = 0 Then
@@ -200,33 +291,58 @@ Begin
         Sets := Sets + Fld[K].Name + ' = ' + SqlValue(K, Trim(Param('F_' + Fld[K].Name)));
       End;
     End;
-  If Cols = '' Then
+  If (Cols = '') And (Id = 0) Then
   Begin
-    Err := 'Aucun champ publié : publiez l''entité.';
-    Exit;
+    { rien a saisir (tout est calcule ou absent) : un enregistrement vide }
+    For K := FCount DownTo 1 Do
+      If Fld[K].Pub Then
+      Begin
+        Cols := Fld[K].Name;
+        If FieldTypeNum(FieldStoredType(Fld[K].FType, Fld[K].Lookup)) Then Vals := '0' Else Vals := '''''';
+      End;
+    If Cols = '' Then
+    Begin
+      Err := 'Aucun champ publié : publiez l''entité.';
+      Exit;
+    End;
   End;
   If Id = 0 Then
   Begin
     Db.Execute('INSERT INTO ' + E.TableName + ' (' + Cols + ') VALUES (' + Vals + ')');
     Id := Db.LastInsertId;
+    FormulaRecalc(E, Id);
     Audit(E.Name, Id, 'Création', '');
     RunWorkflows(E, Id, 'Création');
   End
   Else
   Begin
     If Sets <> '' Then Db.Execute('UPDATE ' + E.TableName + ' SET ' + Sets + ' WHERE Id = ' + IntToStr(Id));
+    FormulaRecalc(E, Id);
     Audit(E.Name, Id, 'Modification', '');
     RunWorkflows(E, Id, 'Modification');
   End;
+  { les flux de travail ont pu changer des champs : formules a jour, puis
+    cumuls des parents (ancien et nouveau) }
+  FormulaRecalc(E, Id);
+  RollupMark(E.Name, Id);
+  RollupFlush;
+  RecFixCol := ''; RecFixVal := '';
   RecordSave := True;
 End;
 
 Function RecordDelete(Var E : TEntity; Id : Integer; Var Err : String) : Boolean;
 Begin
+  RecordDelete := False;
   Err := '';
+  { relations 1:N : Restreindre refuse, Cascade supprime les enfants,
+    Detacher vide leur liaison ; liens N:N retires }
+  If Not RelCanDelete(E.Name, Id, Err) Then Exit;
+  RollupMark(E.Name, Id);
+  RelOnDelete(E.Name, Id);
   Db.Execute('DELETE FROM ' + E.TableName + ' WHERE Id = ' + IntToStr(Id));
   Db.Execute('DELETE FROM CrmActivity WHERE RegId = ' + IntToStr(Id) + ' AND RegEntity = ' + SqlS(E.Name));
   Audit(E.Name, Id, 'Suppression', '');
+  RollupFlush;
   RecordDelete := True;
 End;
 
@@ -240,5 +356,5 @@ Begin
 End;
 
 Initialization
-  FCount := 0;
+  FCount := 0; RecFixCol := ''; RecFixVal := '';
 End.

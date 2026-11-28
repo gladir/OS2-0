@@ -1,44 +1,82 @@
 <%
-{ UniPascal Studio - relations N:1 : une entite pointe vers un compte, un
-  contact, un produit, un utilisateur ou une autre entite (champ Recherche) }
-Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust;
+{ UniPascal Studio - relations : 1:N (l'enfant, une entite du Studio, porte
+  un champ Recherche vers le parent ; sous-liste sur la fiche du parent) et
+  N:N (table d'association, liens ajoutes ou retires depuis l'une ou
+  l'autre fiche) ; comportement a la suppression du parent : Restreindre,
+  Detacher ou Cascade }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta, UpRel, UpCust, UpCmd;
 
 Var
   Rs : RecordSet;
+  R : TRel;
   Id, N : Integer;
-  Err, Act, Url : String;
+  Err, Act, Url, Kind, Par, Chi, Fd, Lb, Od, Nm : String;
 
 Begin
   Require('STUDIO', 'R');
   Id := ParamInt('id', 0); Act := Param('act'); Err := '';
   Url := '/STUDIO/RELATIONSHIPS/INDEX.PSP';
+  Kind := Param('Kind');
+  If Kind = '' Then Kind := '1:N';
+  Par := Param('Parent'); Chi := Param('Child');
+  { ancien formulaire : De (l'enfant) vers (le parent) }
+  If Param('FromEntity') <> '' Then
+  Begin
+    Chi := Param('FromEntity'); Par := Param('ToEntity');
+  End;
   If IsPost Then
   Begin
     Require('STUDIO', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'del' Then
     Begin
-      RelationDelete(Id);
-      Flash('Relation supprimée (republiez l''entité pour retirer la colonne).');
-      Response.Redirect(Url);
+      If RelDelete(Id, Err) Then
+      Begin
+        Flash('Relation supprimée (le champ de liaison d''une relation 1:N reste dans l''entité enfant).');
+        Response.Redirect(Url);
+      End;
     End
-    Else If RelationCreate(Param('Name'), Param('FromEntity'), Param('ToEntity'), Param('FieldName'), Param('Label'), Err) Then
+    Else If Id > 0 Then
     Begin
-      Flash('Relation créée : republiez l''entité de départ pour ajouter la colonne.');
+      If RelSave(Id, Param('Name'), Param('Label'), Param('OnDelete'), Err) Then
+      Begin
+        Flash('Relation enregistrée.');
+        Response.Redirect(Url);
+      End;
+    End
+    Else If Kind = 'N:N' Then
+    Begin
+      If RelCreateNN(Param('Name'), Par, Chi, Param('Label'), Err) Then
+      Begin
+        Flash('Relation N:N créée : les fiches des deux entités montrent les liens.');
+        Response.Redirect(Url);
+      End;
+    End
+    Else If RelCreate1N(Param('Name'), Par, Chi, Param('FieldName'), Param('Label'), Param('OnDelete'), Err) Then
+    Begin
+      Flash('Relation créée : republiez l''entité enfant si son champ de liaison est nouveau.');
       Response.Redirect(Url);
     End;
   End;
   PageBegin('Relations', 'STUDIO');
   StudioTabs('RELATIONSHIPS');
   ShowError(Err);
-  GridBegin('Relation|De|Vers|Champ|Type|');
+  WriteLn('<p><b>1:N</b> : chaque enregistrement enfant (entité du Studio) pointe vers un parent par un champ Recherche ; ' +
+          'la fiche du parent montre la sous-liste de ses enfants. À la suppression du parent : <b>Restreindre</b> la refuse ' +
+          's''il a des enfants, <b>Détacher</b> vide leur liaison, <b>Cascade</b> les supprime aussi. <b>N:N</b> : une ' +
+          'table d''association relie deux entités (du Studio ou standard) ; les liens s''ajoutent et se retirent depuis ' +
+          'les fiches.</p>');
+  GridBegin('Relation|Type|Parent|Enfant / lié|Champ ou table|Suppression|Sous-liste|');
   N := 0;
-  Rs := Db.Query('SELECT * FROM StdRelation ORDER BY Name');
+  Rs := Db.Query('SELECT * FROM StdRel ORDER BY Name');
   While Not Rs.Eof Do
   Begin
-    Write('<tr><td>' + H(Rs['Name']) + '</td><td>' + H(Rs['FromEntity']) + '</td><td>' + H(Rs['ToEntity']) + '</td><td>' +
-          H(Rs['FieldName']) + '</td><td>' + H(Rs['Kind']) + '</td><td>');
-    If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '?id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer cette relation et son champ ?');
+    Write('<tr><td>' + Lnk(Url + '?id=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' + H(Rs['Kind']) + '</td><td>' +
+          H(EntityLabel(Rs['ParentEntity'])) + '</td><td>' + H(EntityLabel(Rs['ChildEntity'])) + '</td><td>' +
+          H(IfS(Rs['Kind'] = 'N:N', Rs['AssocTable'], Rs['FieldName'])) + '</td><td>' +
+          IfS(Rs['Kind'] = 'N:N', '', Badge(Rs['OnDelete'])) + '</td><td>' + H(Rs['Label']) + '</td><td>');
+    If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '?id=' + IntToStr(Rs['Id']) + '&act=del',
+                                       IfS(Rs['Kind'] = 'N:N', 'Supprimer cette relation et tous ses liens ?', 'Supprimer cette relation ?'));
     WriteLn('</td></tr>');
     N := N + 1;
     Rs.Next;
@@ -47,15 +85,48 @@ Begin
   GridEnd(N = 0);
   If Can('STUDIO', 'W') Then
   Begin
-    WriteLn('<h2>Nouvelle relation</h2>');
-    FormBegin(Url);
-    FText('Nom', 'Name', Param('Name'), False);
-    FSelect('Entité de départ', 'FromEntity', EntityOptions, Param('FromEntity'));
-    FSelect('Entité liée', 'ToEntity', '=|' + LookupTargets, Param('ToEntity'));
-    FText('Champ de liaison (identifiant)', 'FieldName', Param('FieldName'), True);
-    FText('Libellé du champ', 'Label', Param('Label'), False);
-    FButtons('Créer', '');
-    FormEnd;
+    If (Id > 0) And RelLoad(Id, R) Then
+    Begin
+      Nm := R.Name; Lb := R.Label_; Od := R.OnDelete;
+      If IsPost Then
+      Begin
+        Nm := Param('Name'); Lb := Param('Label'); Od := Param('OnDelete');
+      End;
+      WriteLn('<h2>Modifier la relation ' + H(R.Name) + ' (' + H(R.Kind) + ')</h2>');
+      FormBegin(Url + '?id=' + IntToStr(Id));
+      FText('Nom', 'Name', Nm, True);
+      FRead('Entités', H(EntityLabel(R.Parent)) + IfS(R.Kind = 'N:N', ' &harr; ', ' &rarr; ') + H(EntityLabel(R.Child)));
+      FText('Titre de la sous-liste', 'Label', Lb, False);
+      If R.Kind = '1:N' Then FSelect('À la suppression du parent', 'OnDelete', RelDeletes, Od)
+      Else FHidden('OnDelete', 'Détacher');
+      FButtons('Enregistrer', Url);
+      FormEnd;
+    End
+    Else
+    Begin
+      Od := Param('OnDelete');
+      If Od = '' Then Od := 'Restreindre';
+      WriteLn('<h2>Nouvelle relation 1:N</h2>');
+      FormBegin(Url);
+      FHidden('Kind', '1:N');
+      FText('Nom', 'Name', IfS(Kind = '1:N', Param('Name'), ''), False);
+      FSelect('Parent (une fiche...)', 'Parent', '=|' + LookupTargets, IfS(Kind = '1:N', Par, ''));
+      FSelect('Enfant (... a plusieurs)', 'Child', EntityOptions, IfS(Kind = '1:N', Chi, ''));
+      FText('Champ de liaison de l''enfant', 'FieldName', Param('FieldName'), True);
+      FText('Titre de la sous-liste', 'Label', IfS(Kind = '1:N', Param('Label'), ''), False);
+      FSelect('À la suppression du parent', 'OnDelete', RelDeletes, Od);
+      FButtons('Créer', '');
+      FormEnd;
+      WriteLn('<h2>Nouvelle relation N:N</h2>');
+      FormBegin(Url);
+      FHidden('Kind', 'N:N');
+      FText('Nom', 'Name', IfS(Kind = 'N:N', Param('Name'), ''), False);
+      FSelect('Première entité', 'Parent', CmdEntityOptions, IfS(Kind = 'N:N', Par, ''));
+      FSelect('Seconde entité', 'Child', CmdEntityOptions, IfS(Kind = 'N:N', Chi, ''));
+      FText('Titre de la sous-liste', 'Label', IfS(Kind = 'N:N', Param('Label'), ''), False);
+      FButtons('Créer', '');
+      FormEnd;
+    End;
   End;
   PageEnd;
 End.

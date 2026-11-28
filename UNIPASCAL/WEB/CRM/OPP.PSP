@@ -1,7 +1,7 @@
 <%
 { UniPascal - fiche d'une opportunite : etapes (avancer, gagner, perdre),
   commande a partir d'une opportunite gagnee }
-Uses UpCore, UpDb, UpSec, UpLayout, UpOpp, UpAcct, UpContac, UpCmd;
+Uses UpCore, UpDb, UpSec, UpLayout, UpOpp, UpAcct, UpContac, UpCmd, UpForms;
 
 Var
   O : TOpp;
@@ -24,6 +24,7 @@ Begin
     Require('CRM', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/OPP.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Opportunity', Id, Act, '/CRM/OPP.PSP?id=' + IntToStr(Id), Err) Then
     Else If Act = 'stage' Then
     Begin
       If OppSetStage(Id, Param('to'), Err) Then
@@ -43,8 +44,11 @@ Begin
     Else
     Begin
       OppFromForm(O);
-      If OppSave(O, Err) Then
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Opportunity', O.Id, Err) Then
+      Else If OppSave(O, Err) Then
       Begin
+        ExtSave('Opportunity', O.Id);
         Flash('Opportunité enregistrée.');
         Response.Redirect('/CRM/OPP.PSP?id=' + IntToStr(O.Id));
       End;
@@ -87,8 +91,10 @@ Begin
   FDate('Clôture prévue', 'CloseDate', O.CloseDate);
   FLookup('Responsable', 'OwnerId', 'SELECT Id, FullName FROM SecUser WHERE Active = 1 ORDER BY FullName', IntToStr(O.OwnerId), False);
   FArea('Notes', 'Notes', O.Notes);
+  ExtFields('Opportunity', O.Id);
   If Can('CRM', 'W') Then FButtons('Enregistrer', '/CRM/OPPS.PSP');
   FormEnd;
+  ExtSubgrids('Opportunity', O.Id, '/CRM/OPP.PSP?id=' + IntToStr(O.Id));
   PageEnd;
 End.
 %>

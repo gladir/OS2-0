@@ -1,7 +1,7 @@
 <%
 { UniPascal - commande : en-tete, lignes, totaux et taxes ; Confirmer
   (credit, stock), Livrer, Facturer, Annuler }
-Uses UpCore, UpDb, UpSec, UpLayout, UpOrder, UpAcct, UpCmd;
+Uses UpCore, UpDb, UpSec, UpLayout, UpOrder, UpAcct, UpCmd, UpForms;
 
 Var
   O : TOrder;
@@ -18,6 +18,8 @@ Begin
     Require('SALES', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'cmd' Then CmdHandle(Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Order', Id, Act, '/SALES/ORDER.PSP?id=' + IntToStr(Id), Err) Then
+    Else If ExtPost('Order', Id, Act, '/SALES/ORDER.PSP?id=' + IntToStr(Id), Err) Then
     Else If Id = 0 Then
     Begin
       Id := OrderCreate(ParamInt('AccountId', 0), ParamInt('ContactId', 0), ParamInt('opp', 0), Err);
@@ -175,6 +177,9 @@ Begin
     FButtons('Ajouter', '');
     FormEnd;
   End;
+  { champs ajoutes et sous-listes du Studio }
+  ExtBlock('Order', Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id), W);
+  ExtSubgrids('Order', Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id));
   PageEnd;
 End.
 %>

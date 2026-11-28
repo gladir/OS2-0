@@ -11,7 +11,7 @@ Unit UpOpp;
 
 Interface
 
-Uses UpCore, UpDb;
+Uses UpCore, UpDb, UpRel;
 
 Const
   OppStages = 'Qualification|Proposition|Négociation|Gagnée|Perdue';
@@ -142,6 +142,13 @@ Begin
     Err := 'Une commande provient de cette opportunité.';
     Exit;
   End;
+  { relations du Studio (Restreindre, Detacher, Cascade), liens N:N et champs ajoutes }
+  If Not RelCanDelete('Opportunity', Id, Err) Then
+  Begin
+    OppDelete := False;
+    Exit;
+  End;
+  RelOnDelete('Opportunity', Id);
   Db.Execute('DELETE FROM CrmActivity WHERE RegId = ' + IntToStr(Id) + ' AND RegEntity = ''Opportunity''');
   Db.Execute('DELETE FROM CrmOpportunity WHERE Id = ' + IntToStr(Id));
   Audit('CrmOpportunity', Id, 'Suppression', '');

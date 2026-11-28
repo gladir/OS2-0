@@ -1,7 +1,7 @@
 <%
 { UniPascal - fiche d'un produit : prix, marge, stock par entrepot,
   reception de marchandise }
-Uses UpCore, UpDb, UpSec, UpLayout, UpProd, UpStock, UpCmd;
+Uses UpCore, UpDb, UpSec, UpLayout, UpProd, UpStock, UpCmd, UpForms;
 
 Var
   P : TProduct;
@@ -23,6 +23,7 @@ Begin
   Begin
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'cmd' Then CmdHandle(Id, '/SALES/PRODUCT.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Product', Id, Act, '/SALES/PRODUCT.PSP?id=' + IntToStr(Id), Err) Then
     Else If Act = 'receive' Then
     Begin
       Require('INVENTORY', 'W');
@@ -45,8 +46,11 @@ Begin
     Begin
       Require('SALES', 'W');
       ProductFromForm(P);
-      If ProductSave(P, Err) Then
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Product', P.Id, Err) Then
+      Else If ProductSave(P, Err) Then
       Begin
+        ExtSave('Product', P.Id);
         Flash('Produit enregistré.');
         Response.Redirect('/SALES/PRODUCT.PSP?id=' + IntToStr(P.Id));
       End;
@@ -73,8 +77,10 @@ Begin
   FCheck('Taxable (TPS et TVQ)', 'Taxable', P.Taxable = 1);
   FCheck('Actif (se vend)', 'Active', P.Active = 1);
   FText('Seuil de réapprovisionnement', 'ReorderLevel', IntToStr(P.ReorderLevel), False);
+  ExtFields('Product', P.Id);
   If Can('SALES', 'W') Then FButtons('Enregistrer', '/SALES/PRODUCTS.PSP');
   FormEnd;
+  ExtSubgrids('Product', P.Id, '/SALES/PRODUCT.PSP?id=' + IntToStr(P.Id));
   If (P.Id > 0) And Stockable(P.Id) And Can('INVENTORY', 'R') Then
   Begin
     WriteLn('<h2>Stock</h2>');

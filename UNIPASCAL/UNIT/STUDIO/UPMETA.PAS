@@ -14,12 +14,19 @@ Unit UpMeta;
 
 Interface
 
-Uses UpCore, UpDb;
+Uses UpCore, UpDb, UpFormul;
 
 Const
   { types des champs ; Taille : caracteres (textes) ou decimales (Decimal) }
   FieldTypes = 'Texte|Texte long|Nombre|Décimal|Montant|Date|Date heure|Oui/Non|Choix|Recherche|Courriel|' +
-               'Téléphone|Adresse Web|Numéro auto';
+               'Téléphone|Adresse Web|Numéro auto|Calculé|Cumul';
+  { Calculé : Choices = formule, LookupEntity = type du resultat, Size =
+    decimales (ou caracteres) ; Cumul : Choices = 'SOMME|Enfant|Liaison|Valeur' }
+  FormulaTypes = 'Texte|Nombre|Décimal|Montant|Date|Oui/Non';
+  RollupFuncs = 'SOMME|COMPTE|MIN|MAX|MOYENNE';
+  { entites standard : nom=libelle }
+  SysEntities = 'Account=Comptes|Contact=Contacts|Lead=Pistes|Opportunity=Opportunités|Product=Produits|' +
+                'Order=Commandes|Invoice=Factures';
 
 Type
   TEntity = Record
@@ -29,6 +36,34 @@ Type
   End;
 
 Function EntityLoad(Id : Integer; Var E : TEntity) : Boolean;
+{ table d'une entite standard ('' si ce n'en est pas une) }
+Function SysTable(Ent : String) : String;
+{ module des privileges d'une entite standard (CRM, SALES, FINANCE) }
+Function SysModule(Ent : String) : String;
+{ adresse de la fiche d'un enregistrement (entite standard ou du Studio) }
+Function RecordUrl(Ent : String; Id : Integer) : String;
+{ table d'une entite (standard ou du Studio ; '' si inconnue) }
+Function EntityTable(Ent : String) : String;
+{ libelle d'une entite (standard ou du Studio) }
+Function EntityLabel(Ent : String) : String;
+{ entite standard ou du Studio : '' si inconnue }
+Function EntityKnown(Ent : String) : Boolean;
+{ colonne du titre d'un enregistrement ('' : #Id) }
+Function EntityTitleCol(Ent : String) : String;
+{ titre d'un enregistrement d'une entite standard ou du Studio }
+Function EntityTitle(Ent : String; Id : Integer) : String;
+{ liste de choix des enregistrements : SELECT Id, titre ... (200 au plus) }
+Function EntityPickSql(Ent : String) : String;
+{ champs ajoutes a une entite standard : entite du Studio liee (son champ
+  RefId porte l'identifiant de l'enregistrement standard) }
+Function ExtEntityOf(SysEnt : String) : String;
+{ entite standard d'une entite d'extension ('' sinon) }
+Function ExtSysOf(EntName : String) : String;
+{ cree au besoin l'entite d'extension d'une entite standard }
+Function ExtEnsure(SysEnt : String; Var E : TEntity; Var Err : String) : Boolean;
+{ colonne qui identifie l'enregistrement parent d'une entite : RefId pour
+  une extension, Id sinon }
+Function EntityKeyCol(Var E : TEntity) : String;
 Function EntityByName(Name : String; Var E : TEntity) : Boolean;
 { nom logique valide : lettres, chiffres, souligne ; commence par une lettre }
 Function ValidIdent(S : String) : Boolean;
@@ -37,6 +72,27 @@ Function FieldAdd(EntityId : Integer; Name, Lbl, FType : String; Size, Req : Int
                   InList : Integer; Var Err : String) : Boolean;
 { type SQL d'un champ du Studio }
 Function SqlType(FType : String; Size : Integer) : String;
+{ type des valeurs d'un champ : Calculé -> type du resultat, Cumul -> Décimal }
+Function FieldStoredType(FType, Lookup : String) : String;
+Function SqlTypeF(FType : String; Size : Integer; Lookup : String) : String;
+{ champ calcule par UniPascal (Calculé, Cumul) : jamais saisi }
+Function FieldComputed(FType : String) : Boolean;
+{ formule (Calculé) ou cumul verifie pour un champ de l'entite (FieldId : le
+  champ lui-meme, 0 s'il est nouveau) }
+Function FieldDefCheck(EntityId, FieldId : Integer; FType : String; Size : Integer; Choices, Lookup : String;
+                       Var Err : String) : Boolean;
+{ cumul : SOMME|Enfant|Liaison|Valeur -> parties }
+Procedure RollupSplit(Spec : String; Var Func, Child, Link, Value : String);
+{ recalcule les champs Calculé et Cumul d'un enregistrement (ou de tous) }
+Procedure FormulaRecalc(Var E : TEntity; RecId : Integer);
+Procedure FormulaRecalcAll(Var E : TEntity);
+Function EntityHasComputed(EntityId : Integer) : Boolean;
+{ cumuls : RollupMark note les parents de l'enregistrement enfant (avant et
+  apres une modification), RollupFlush les recalcule }
+Procedure RollupMark(ChildName : String; ChildId : Integer);
+Procedure RollupFlush;
+{ champ cite par une formule ou un cumul (libelle du champ qui l'utilise) }
+Function FieldUsedBy(EntityName, Name : String) : String;
 { type numerique (colonne INTEGER ou DECIMAL) }
 Function FieldTypeNum(FType : String) : Boolean;
 { taille effective d'un champ texte (caracteres de la colonne) }
@@ -92,6 +148,10 @@ Function AppEntities(AppName : String) : String;
 
 Implementation
 
+Var
+  { cumuls a recalculer : '|entite:parent|' }
+  RollPend : String;
+
 Function EntityFromRs(Rs : RecordSet; Var E : TEntity) : Boolean;
 Begin
   EntityFromRs := Not Rs.Eof;
@@ -111,6 +171,127 @@ Function EntityByName(Name : String; Var E : TEntity) : Boolean;
 Begin
   E.Id := 0;
   EntityByName := EntityFromRs(Db.Query('SELECT * FROM StdEntity WHERE Name = ' + SqlS(Name)), E);
+End;
+
+Function SysTable(Ent : String) : String;
+Begin
+  If Ent = 'Account' Then SysTable := 'CrmAccount'
+  Else If Ent = 'Contact' Then SysTable := 'CrmContact'
+  Else If Ent = 'Lead' Then SysTable := 'CrmLead'
+  Else If Ent = 'Opportunity' Then SysTable := 'CrmOpportunity'
+  Else If Ent = 'Product' Then SysTable := 'SalProduct'
+  Else If Ent = 'Order' Then SysTable := 'SalOrder'
+  Else If Ent = 'Invoice' Then SysTable := 'FinInvoice'
+  Else SysTable := '';
+End;
+
+Function SysModule(Ent : String) : String;
+Begin
+  If (Ent = 'Product') Or (Ent = 'Order') Then SysModule := 'SALES'
+  Else If Ent = 'Invoice' Then SysModule := 'FINANCE'
+  Else SysModule := 'CRM';
+End;
+
+Function RecordUrl(Ent : String; Id : Integer) : String;
+Var U : String;
+Begin
+  If Ent = 'Account' Then U := '/CRM/ACCOUNT.PSP?id='
+  Else If Ent = 'Contact' Then U := '/CRM/CONTACT.PSP?id='
+  Else If Ent = 'Lead' Then U := '/CRM/LEAD.PSP?id='
+  Else If Ent = 'Opportunity' Then U := '/CRM/OPP.PSP?id='
+  Else If Ent = 'Product' Then U := '/SALES/PRODUCT.PSP?id='
+  Else If Ent = 'Order' Then U := '/SALES/ORDER.PSP?id='
+  Else If Ent = 'Invoice' Then U := '/FINANCE/INVOICE.PSP?id='
+  Else U := '/STUDIO/ENTITIES/RECORD.PSP?e=' + Ent + '&id=';
+  RecordUrl := U + IntToStr(Id);
+End;
+
+Function EntityTable(Ent : String) : String;
+Var E : TEntity; T : String;
+Begin
+  T := SysTable(Ent);
+  If T = '' Then
+    If EntityByName(Ent, E) Then T := E.TableName;
+  EntityTable := T;
+End;
+
+Function EntityLabel(Ent : String) : String;
+Var P : Integer; E : TEntity; L : String;
+Begin
+  L := Ent;
+  P := Pos('|' + Ent + '=', '|' + SysEntities);
+  If P > 0 Then
+  Begin
+    L := Copy(SysEntities, P + Length(Ent) + 1, 40);
+    P := Pos('|', L);
+    If P > 0 Then L := Copy(L, 1, P - 1);
+  End
+  Else If EntityByName(Ent, E) Then L := E.PluralLabel;
+  EntityLabel := L;
+End;
+
+Function EntityKnown(Ent : String) : Boolean;
+Begin
+  EntityKnown := (Ent <> '') And ((SysTable(Ent) <> '') Or (DbCount('StdEntity', 'Name = ' + SqlS(Ent)) > 0));
+End;
+
+Function EntityTitleCol(Ent : String) : String;
+Var E : TEntity; F : String;
+Begin
+  If (Ent = 'Account') Or (Ent = 'Opportunity') Or (Ent = 'Product') Then F := 'Name'
+  Else If Ent = 'Contact' Then F := 'LastName'
+  Else If Ent = 'Lead' Then F := 'Subject'
+  Else If Ent = 'Order' Then F := 'OrderNo'
+  Else If Ent = 'Invoice' Then F := 'InvoiceNo'
+  Else If Ent = 'User' Then F := 'FullName'
+  Else
+  Begin
+    F := '';
+    If EntityByName(Ent, E) And (E.TableName <> '') Then
+    Begin
+      F := DbScalar('SELECT Name FROM StdField WHERE EntityId = ' + IntToStr(E.Id) + ' AND (FType = ''Texte'' OR FType = ''Numéro auto'') ' +
+                    'ORDER BY FormOrder');
+      If (F <> '') And (Pos('|' + UpperCase(F) + '|', TableColumns(E.TableName)) = 0) Then F := '';
+    End;
+  End;
+  EntityTitleCol := F;
+End;
+
+Function EntityTitle(Ent : String; Id : Integer) : String;
+Var T, F, S : String;
+Begin
+  If Ent = 'User' Then T := 'SecUser' Else T := EntityTable(Ent);
+  F := EntityTitleCol(Ent);
+  S := '';
+  If (T <> '') And (F <> '') Then S := DbScalar('SELECT ' + F + ' FROM ' + T + ' WHERE Id = ' + IntToStr(Id));
+  If (Ent = 'Contact') And (S <> '') Then S := Trim(DbScalar('SELECT FirstName FROM CrmContact WHERE Id = ' + IntToStr(Id)) + ' ' + S);
+  If S = '' Then S := '#' + IntToStr(Id);
+  EntityTitle := S;
+End;
+
+Function EntityPickSql(Ent : String) : String;
+Var T, F : String;
+Begin
+  If Ent = 'User' Then T := 'SecUser' Else T := EntityTable(Ent);
+  F := EntityTitleCol(Ent);
+  If T = '' Then EntityPickSql := ''
+  Else If F = '' Then EntityPickSql := 'SELECT Id, Id FROM ' + T + ' ORDER BY Id LIMIT 200'
+  Else EntityPickSql := 'SELECT Id, ' + F + ' FROM ' + T + ' ORDER BY ' + F + ' LIMIT 200';
+End;
+
+Function ExtEntityOf(SysEnt : String) : String;
+Begin
+  ExtEntityOf := DbScalar('SELECT EntityName FROM StdExt WHERE SysEntity = ' + SqlS(SysEnt));
+End;
+
+Function ExtSysOf(EntName : String) : String;
+Begin
+  ExtSysOf := DbScalar('SELECT SysEntity FROM StdExt WHERE EntityName = ' + SqlS(EntName));
+End;
+
+Function EntityKeyCol(Var E : TEntity) : String;
+Begin
+  If ExtSysOf(E.Name) <> '' Then EntityKeyCol := 'RefId' Else EntityKeyCol := 'Id';
 End;
 
 Function ValidIdent(S : String) : Boolean;
@@ -158,11 +339,12 @@ Begin
           (Pos('|' + Lookup + '|', '|Account|Contact|Product|User|') = 0) Then
     Err := 'Entité de recherche inconnue : ' + Lookup;
   If Err <> '' Then Exit;
-  If FType = 'Décimal' Then
+  If (FieldStoredType(FType, Lookup) = 'Décimal') Or (FieldStoredType(FType, Lookup) = 'Montant') Then
   Begin
     If (Size < 0) Or (Size > 6) Then Size := 2;
   End
   Else If (Size <= 0) Or (Size > 250) Then Size := 60;
+  If Not FieldDefCheck(EntityId, 0, FType, Size, Choices, Lookup, Err) Then Exit;
   If (FType = 'Choix') And (Choices = '') Then
   Begin
     Err := 'Indiquez les choix (A|B|C).';
@@ -176,6 +358,47 @@ Begin
              ', ' + IntToStr(InList) + ', ' + SqlS(Section) + ')');
   Audit('StdField', EntityId, 'Champ ajouté', Name + ' (' + FType + ')');
   FieldAdd := True;
+End;
+
+Function ExtEnsure(SysEnt : String; Var E : TEntity; Var Err : String) : Boolean;
+Var Nm : String;
+Begin
+  ExtEnsure := False;
+  Err := '';
+  If SysTable(SysEnt) = '' Then
+  Begin
+    Err := 'Entité standard inconnue.';
+    Exit;
+  End;
+  Nm := ExtEntityOf(SysEnt);
+  If Nm <> '' Then
+  Begin
+    ExtEnsure := EntityByName(Nm, E);
+    Exit;
+  End;
+  E.Name := 'Ext' + SysEnt; E.Label_ := EntityLabel(SysEnt) + ' (champs ajoutés)'; E.PluralLabel := E.Label_; E.AppName := '';
+  If DbCount('StdEntity', 'Name = ' + SqlS(E.Name)) > 0 Then E.Name := 'Ext' + SysEnt + '2';
+  If Not EntityCreate(E, Err) Then Exit;
+  If Not EntityByName(E.Name, E) Then Exit;
+  If Not FieldAdd(E.Id, 'RefId', 'Enregistrement standard', 'Nombre', 0, 0, '', '', '', 0, Err) Then Exit;
+  Db.Execute('INSERT INTO StdExt (SysEntity, EntityName) VALUES (' + SqlS(SysEnt) + ', ' + SqlS(E.Name) + ')');
+  Audit('StdExt', E.Id, 'Création', SysEnt + ' -> ' + E.Name);
+  ExtEnsure := True;
+End;
+
+Function FieldStoredType(FType, Lookup : String) : String;
+Begin
+  If FType = 'Calculé' Then
+  Begin
+    If Pos('|' + Lookup + '|', '|' + FormulaTypes + '|') > 0 Then FieldStoredType := Lookup Else FieldStoredType := 'Texte';
+  End
+  Else If FType = 'Cumul' Then FieldStoredType := 'Décimal'
+  Else FieldStoredType := FType;
+End;
+
+Function FieldComputed(FType : String) : Boolean;
+Begin
+  FieldComputed := (FType = 'Calculé') Or (FType = 'Cumul');
 End;
 
 Function FieldTypeNum(FType : String) : Boolean;
@@ -212,6 +435,11 @@ Begin
   Else If FType = 'Date heure' Then SqlType := 'CHAR(16)'
   Else If (FType = 'Oui/Non') Or (FType = 'Recherche') Then SqlType := 'INTEGER'
   Else SqlType := 'VARCHAR(' + IntToStr(FieldCharSize(FType, Size)) + ')';
+End;
+
+Function SqlTypeF(FType : String; Size : Integer; Lookup : String) : String;
+Begin
+  SqlTypeF := SqlType(FieldStoredType(FType, Lookup), Size);
 End;
 
 Function TableColumns(Table : String) : String;
@@ -393,8 +621,9 @@ End;
 Function EntityPublishEx(Id : Integer; RenFrom, RenTo : String; Var Report, Err : String) : Boolean;
 Var E : TEntity; Rs, Old : RecordSet; Cols, Ins, NewTab, NewFile, V, OldCols, Src, Lit : String;
     N, K, Copied, Bad : Integer; Ok : Boolean;
-    FNames, FTypes, FChoices : Array[1..60] Of String;
+    FNames, FTypes, FChoices, FLooks : Array[1..60] Of String;
     FSizes : Array[1..60] Of Integer;
+    Comp : Boolean;
 Begin
   EntityPublishEx := False;
   Err := ''; Report := '';
@@ -404,14 +633,17 @@ Begin
     Exit;
   End;
   Cols := ''; N := 0;
-  Rs := Db.Query('SELECT Name, FType, Size, Choices FROM StdField WHERE EntityId = ' + IntToStr(Id) + ' ORDER BY FormOrder');
+  Comp := False;
+  Rs := Db.Query('SELECT Name, FType, Size, Choices, LookupEntity FROM StdField WHERE EntityId = ' + IntToStr(Id) + ' ORDER BY FormOrder');
   While Not Rs.Eof Do
   Begin
     If N < 60 Then
     Begin
       N := N + 1;
       FNames[N] := Rs['Name']; FTypes[N] := Rs['FType']; FSizes[N] := Rs['Size']; FChoices[N] := Rs['Choices'];
-      Cols := Cols + ', ' + Rs['Name'] + ' ' + SqlType(Rs['FType'], Rs['Size']);
+      FLooks[N] := Rs['LookupEntity'];
+      If FieldComputed(FTypes[N]) Then Comp := True;
+      Cols := Cols + ', ' + Rs['Name'] + ' ' + SqlTypeF(Rs['FType'], Rs['Size'], Rs['LookupEntity']);
     End;
     Rs.Next;
   End;
@@ -441,7 +673,11 @@ Begin
       Begin
         Src := FNames[K];
         If (RenTo <> '') And (UpperCase(FNames[K]) = UpperCase(RenTo)) Then Src := RenFrom;
-        If Pos('|' + UpperCase(Src) + '|', OldCols) > 0 Then
+        If FieldComputed(FTypes[K]) Then
+        Begin
+          { recalcule apres la recopie }
+        End
+        Else If Pos('|' + UpperCase(Src) + '|', OldCols) > 0 Then
         Begin
           Lit := ConvValue(FTypes[K], FSizes[K], FChoices[K], Old[Src], Ok);
           If Not Ok Then Bad := Bad + 1;
@@ -468,6 +704,12 @@ Begin
              IntToStr(E.Version + 1) + ', Published = 1 WHERE Id = ' + IntToStr(Id));
   Report := IntToStr(Copied) + ' enregistrements recopiés';
   If Bad > 0 Then Report := Report + ', ' + IntToStr(Bad) + ' valeurs non converties (vidées ou tronquées)';
+  If Comp Then
+  Begin
+    { champs Calculé et Cumul : valeurs recalculees sur la nouvelle table }
+    If EntityLoad(Id, E) Then FormulaRecalcAll(E);
+    Report := Report + ', champs calculés recalculés';
+  End;
   Audit('StdEntity', Id, 'Publication', NewTab + ' (' + IntToStr(N) + ' champs, ' + Report + ')');
   EntityPublishEx := True;
 End;
@@ -489,6 +731,8 @@ Begin
   If Not EntityLoad(Rs['EntityId'], E) Then Exit;
   Rs.Close;
   If (E.TableName = '') Or (Pos('|' + UpperCase(Nm) + '|', TableColumns(E.TableName)) = 0) Then Exit;
+  { champ calcule : ses valeurs sont recalculees, rien n'est perdu }
+  If FieldComputed(NewType) Then Exit;
   R := Db.Query('SELECT Id, ' + Nm + ' FROM ' + E.TableName);
   While Not R.Eof Do
   Begin
@@ -535,6 +779,42 @@ Begin
   SwapToken := R;
 End;
 
+{ elements Champ (et conditions) des formulaires concus d'une entite }
+Procedure RenFormItems(Ent, Old, New : String);
+Var Rs : RecordSet;
+Begin
+  Rs := Db.Query('SELECT Id FROM StdFormDef WHERE EntityName = ' + SqlS(Ent));
+  While Not Rs.Eof Do
+  Begin
+    If New = '' Then
+    Begin
+      Db.Execute('DELETE FROM StdFormItem WHERE FormId = ' + IntToStr(Rs['Id']) + ' AND Kind = ''Champ'' AND Name = ' + SqlS(Old));
+      Db.Execute('UPDATE StdFormItem SET CondField = '''', CondKind = '''' WHERE FormId = ' + IntToStr(Rs['Id']) + ' AND CondField = ' +
+                 SqlS(Old));
+    End
+    Else
+    Begin
+      Db.Execute('UPDATE StdFormItem SET Name = ' + SqlS(New) + ' WHERE FormId = ' + IntToStr(Rs['Id']) + ' AND Kind = ''Champ'' AND Name = ' +
+                 SqlS(Old));
+      Db.Execute('UPDATE StdFormItem SET CondField = ' + SqlS(New) + ' WHERE FormId = ' + IntToStr(Rs['Id']) + ' AND CondField = ' +
+                 SqlS(Old));
+    End;
+    Rs.Next;
+  End;
+  Rs.Close;
+End;
+
+{ cumul qui cite un champ renomme de son entite enfant }
+Procedure RenCumul(FId : Integer; Spec, Child, Old, New : String);
+Var F, C, L, V : String;
+Begin
+  RollupSplit(Spec, F, C, L, V);
+  If C <> Child Then Exit;
+  If UpperCase(L) = UpperCase(Old) Then L := New;
+  If UpperCase(V) = UpperCase(Old) Then V := New;
+  Db.Execute('UPDATE StdField SET Choices = ' + SqlS(F + '|' + C + '|' + L + '|' + V) + ' WHERE Id = ' + IntToStr(FId));
+End;
+
 Procedure RenameRefs(EntityId : Integer; Old, New : String);
 Var Rs : RecordSet; E : TEntity;
 Begin
@@ -565,6 +845,30 @@ Begin
   If New = '' Then Db.Execute('DELETE FROM StdRelation WHERE FromEntity = ' + SqlS(E.Name) + ' AND FieldName = ' + SqlS(Old))
   Else Db.Execute('UPDATE StdRelation SET FieldName = ' + SqlS(New) + ' WHERE FromEntity = ' + SqlS(E.Name) +
                   ' AND FieldName = ' + SqlS(Old));
+  { formules de l'entite et cumuls d'autres entites qui citent ce champ }
+  If New <> '' Then
+  Begin
+    Rs := Db.Query('SELECT Id, Choices FROM StdField WHERE EntityId = ' + IntToStr(EntityId) + ' AND FType = ''Calculé''');
+    While Not Rs.Eof Do
+    Begin
+      If FormulaUses(Rs['Choices'], Old) Then
+        Db.Execute('UPDATE StdField SET Choices = ' + SqlS(FormulaRename(Rs['Choices'], Old, New)) + ' WHERE Id = ' + IntToStr(Rs['Id']));
+      Rs.Next;
+    End;
+    Rs.Close;
+    Rs := Db.Query('SELECT Id, Choices FROM StdField WHERE FType = ''Cumul''');
+    While Not Rs.Eof Do
+    Begin
+      RenCumul(Rs['Id'], Rs['Choices'], E.Name, Old, New);
+      Rs.Next;
+    End;
+    Rs.Close;
+  End;
+  { relations 1:N (champ de liaison de l'enfant) et elements des formulaires }
+  If New = '' Then Db.Execute('DELETE FROM StdRel WHERE ChildEntity = ' + SqlS(E.Name) + ' AND Kind = ''1:N'' AND FieldName = ' + SqlS(Old))
+  Else Db.Execute('UPDATE StdRel SET FieldName = ' + SqlS(New) + ' WHERE ChildEntity = ' + SqlS(E.Name) + ' AND FieldName = ' + SqlS(Old));
+  RenFormItems(E.Name, Old, New);
+  If ExtSysOf(E.Name) <> '' Then RenFormItems(ExtSysOf(E.Name), Old, New);
   { commandes (table creee par UpCmd sur une base plus ancienne) }
   If TableColumns('StdCommand') = '|' Then Exit;
   If New = '' Then
@@ -591,13 +895,13 @@ Begin
   OldLookup := Rs['LookupEntity'];
   If Not EntityLoad(Rs['EntityId'], E) Then Exit;
   Rs.Close;
-  If FType = 'Décimal' Then
+  If (FieldStoredType(FType, Lookup) = 'Décimal') Or (FieldStoredType(FType, Lookup) = 'Montant') Then
   Begin
     If (Size < 0) Or (Size > 6) Then Size := 2;
   End
   Else If (Size <= 0) Or (Size > 250) Then Size := 60;
   If Lbl = '' Then Lbl := Name;
-  If FType <> 'Recherche' Then Lookup := '';
+  If (FType <> 'Recherche') And (FType <> 'Calculé') Then Lookup := '';
   If Not ValidIdent(Name) Then Err := 'Nom de champ invalide.'
   Else If UpperCase(Name) = 'ID' Then Err := 'Le champ Id est réservé.'
   Else If Pos('|' + FType + '|', '|' + FieldTypes + '|') = 0 Then Err := 'Type inconnu.'
@@ -607,11 +911,15 @@ Begin
   Else If (FType = 'Choix') And (Choices = '') Then Err := 'Indiquez les choix (A|B|C).'
   Else If (FType = 'Recherche') And (DbCount('StdEntity', 'Name = ' + SqlS(Lookup)) = 0) And
           (Pos('|' + Lookup + '|', '|Account|Contact|Product|User|') = 0) Then
-    Err := 'Entité de recherche inconnue : ' + Lookup;
+    Err := 'Entité de recherche inconnue : ' + Lookup
+  Else If (UpperCase(OldName) = 'REFID') And (ExtSysOf(E.Name) <> '') And
+          ((UpperCase(Name) <> 'REFID') Or (FType <> 'Nombre')) Then
+    Err := 'Le champ RefId relie l''extension à l''entité standard : il ne peut pas changer.'
+  Else If Not FieldDefCheck(E.Id, FieldId, FType, Size, Choices, Lookup, Err) Then ;
   If Err <> '' Then Exit;
   Pub := (E.TableName <> '') And (Pos('|' + UpperCase(OldName) + '|', TableColumns(E.TableName)) > 0);
-  Struct := (Name <> OldName) Or (FType <> OldType) Or (SqlType(FType, Size) <> SqlType(OldType, OldSize)) Or
-            (Lookup <> OldLookup);
+  Struct := (Name <> OldName) Or (FType <> OldType) Or (SqlTypeF(FType, Size, Lookup) <> SqlTypeF(OldType, OldSize, OldLookup)) Or
+            ((Lookup <> OldLookup) And (FType = 'Recherche'));
   { valeurs deja saisies qui ne passeraient pas le nouveau type (ou les
     nouveaux choix) : il faut l'accord explicite }
   If Pub And (Struct Or ((FType = 'Choix') And (Choices <> OldChoices))) Then
@@ -634,6 +942,12 @@ Begin
   Begin
     { la table suit tout de suite : nouvelle version, donnees converties }
     If Not EntityPublishEx(E.Id, OldName, Name, Report, Err) Then Exit;
+  End
+  Else If Pub And FieldComputed(FType) And (Choices <> OldChoices) Then
+  Begin
+    { nouvelle formule (ou nouveau cumul) : tous les enregistrements suivent }
+    FormulaRecalcAll(E);
+    Report := 'valeurs recalculées';
   End
   Else If Pub And (FType = 'Choix') And (Choices <> OldChoices) And Accept Then
   Begin
@@ -694,6 +1008,17 @@ Begin
   End;
   Ent := Rs[0]; Nm := Rs[1];
   Rs.Close;
+  Err := FieldUsedBy(DbScalar('SELECT Name FROM StdEntity WHERE Id = ' + IntToStr(Ent)), Nm);
+  If Err <> '' Then
+  Begin
+    Err := 'Ce champ sert à ' + Err + ' : modifiez-le d''abord.';
+    Exit;
+  End;
+  If (UpperCase(Nm) = 'REFID') And (ExtSysOf(DbScalar('SELECT Name FROM StdEntity WHERE Id = ' + IntToStr(Ent))) <> '') Then
+  Begin
+    Err := 'Le champ RefId relie l''extension à l''entité standard.';
+    Exit;
+  End;
   Db.Execute('DELETE FROM StdField WHERE Id = ' + IntToStr(FieldId));
   RenameRefs(Ent, Nm, '');
   Audit('StdField', Ent, 'Champ retiré', Nm);
@@ -708,12 +1033,13 @@ Begin
   If Not EntityLoad(Id, E) Then Exit;
   Cols := TableColumns(E.TableName);
   S := ''; Names := '|ID|';
-  Rs := Db.Query('SELECT Name, FType, Size FROM StdField WHERE EntityId = ' + IntToStr(Id) + ' ORDER BY FormOrder');
+  Rs := Db.Query('SELECT Name, FType, Size, LookupEntity FROM StdField WHERE EntityId = ' + IntToStr(Id) + ' ORDER BY FormOrder');
   While Not Rs.Eof Do
   Begin
     Names := Names + UpperCase(Rs['Name']) + '|';
     If Pos('|' + UpperCase(Rs['Name']) + '|', Cols) = 0 Then
-      S := S + '+ nouvelle colonne ' + Rs['Name'] + ' (' + Rs['FType'] + ', ' + SqlType(Rs['FType'], Rs['Size']) + ')' + Chr(10);
+      S := S + '+ nouvelle colonne ' + Rs['Name'] + ' (' + Rs['FType'] + ', ' + SqlTypeF(Rs['FType'], Rs['Size'], Rs['LookupEntity']) +
+           ')' + Chr(10);
     Rs.Next;
   End;
   Rs.Close;
@@ -746,7 +1072,7 @@ Begin
 End;
 
 Function EntityDelete(Id : Integer; Var Err : String) : Boolean;
-Var E : TEntity;
+Var E : TEntity; Rs : RecordSet;
 Begin
   EntityDelete := False;
   Err := '';
@@ -755,12 +1081,32 @@ Begin
     Err := 'Entité introuvable.';
     Exit;
   End;
-  If DbCount('StdField', 'LookupEntity = ' + SqlS(E.Name)) > 0 Then
+  If DbCount('StdField', 'LookupEntity = ' + SqlS(E.Name) + ' AND FType = ''Recherche''') > 0 Then
   Begin
     Err := 'Une autre entité fait référence à celle-ci (champ de recherche).';
     Exit;
   End;
+  If DbCount('StdField', 'FType = ''Cumul'' AND Choices LIKE ' + SqlS('%|' + E.Name + '|%')) > 0 Then
+  Begin
+    Err := 'Un champ Cumul d''une autre entité additionne celle-ci.';
+    Exit;
+  End;
+  If DbCount('StdRel', 'Kind = ''N:N'' AND (ParentEntity = ' + SqlS(E.Name) + ' OR ChildEntity = ' + SqlS(E.Name) + ')') > 0 Then
+  Begin
+    Err := 'Une relation N:N relie cette entité : supprimez-la d''abord (Studio > Relations).';
+    Exit;
+  End;
   If E.TableName <> '' Then Db.Execute('DROP TABLE ' + E.TableName);
+  Db.Execute('DELETE FROM StdRel WHERE ParentEntity = ' + SqlS(E.Name) + ' OR ChildEntity = ' + SqlS(E.Name));
+  Rs := Db.Query('SELECT Id FROM StdFormDef WHERE EntityName = ' + SqlS(E.Name));
+  While Not Rs.Eof Do
+  Begin
+    Db.Execute('DELETE FROM StdFormItem WHERE FormId = ' + IntToStr(Rs['Id']));
+    Rs.Next;
+  End;
+  Rs.Close;
+  Db.Execute('DELETE FROM StdFormDef WHERE EntityName = ' + SqlS(E.Name));
+  Db.Execute('DELETE FROM StdExt WHERE EntityName = ' + SqlS(E.Name));
   Db.Execute('DELETE FROM StdField WHERE EntityId = ' + IntToStr(Id));
   Db.Execute('DELETE FROM StdView WHERE EntityId = ' + IntToStr(Id));
   Db.Execute('DELETE FROM StdForm WHERE EntityId = ' + IntToStr(Id));
@@ -834,6 +1180,9 @@ Begin
       Else If Vl = '{vide}' Then Vl := '';
       Lit := ConvValue(R['FType'], R['Size'], R['Choices'], Vl, Ok);
       Db.Execute('UPDATE ' + E.TableName + ' SET ' + Rs['ActField'] + ' = ' + Lit + ' WHERE Id = ' + IntToStr(RecId));
+      { lance a la main (commande) : les formules suivent ; a l'enregistrement,
+        RecordSave recalcule apres les flux de travail }
+      If Ev = '' Then FormulaRecalc(E, RecId);
     End;
     R.Close;
   End
@@ -872,7 +1221,9 @@ End;
 Function ShowValue(FType, LookupEntity, V : String) : String;
 Var E : TEntity; S : String;
 Begin
-  If FType = 'Montant' Then ShowValue := Money(NumOf(V))
+  If FType = 'Calculé' Then ShowValue := ShowValue(FieldStoredType(FType, LookupEntity), '', V)
+  Else If FType = 'Cumul' Then ShowValue := FormatNumber(NumOf(V), 2)
+  Else If FType = 'Montant' Then ShowValue := Money(NumOf(V))
   Else If FType = 'Décimal' Then ShowValue := FormatNumber(NumOf(V), 2)
   Else If FType = 'Date' Then ShowValue := DateFr(V)
   Else If (FType = 'Courriel') And (V <> '') Then ShowValue := '<a href="mailto:' + H(V) + '">' + H(V) + '</a>'
@@ -898,12 +1249,26 @@ Begin
 End;
 
 Procedure RenderComponents;
-Var Rs, R : RecordSet; E : TEntity; N : Integer; Cols, C : String; P : Integer;
+Var Rs, R : RecordSet; E : TEntity; N : Integer; Cols, C, K : String; P : Integer;
 Begin
   Rs := Db.Query('SELECT * FROM StdComponent WHERE Active = 1 ORDER BY Position');
   While Not Rs.Eof Do
   Begin
-    If EntityByName(Rs['EntityName'], E) And (E.TableName <> '') Then
+    If Rs['Kind'] = 'Ressource' Then
+    Begin
+      { ressource Web : page HTML inseree, image, feuille de style ou script }
+      If DbCount('StdResource', 'Name = ' + SqlS(Rs['EntityName'])) > 0 Then
+      Begin
+        WriteLn('<h2>' + H(Rs['Name']) + '</h2>');
+        K := DbScalar('SELECT Kind FROM StdResource WHERE Name = ' + SqlS(Rs['EntityName']));
+        If K = 'Page HTML' Then WriteLn('<div class="res">' + ReadTextFile('/RES/' + Rs['EntityName']) + '</div>')
+        Else If K = 'Image' Then WriteLn('<p><img src="/RES/' + Rs['EntityName'] + '" alt="' + H(Rs['Name']) + '"></p>')
+        Else If K = 'Feuille de style' Then WriteLn('<link rel="stylesheet" href="/RES/' + Rs['EntityName'] + '">')
+        Else If K = 'Script' Then WriteLn('<script src="/RES/' + Rs['EntityName'] + '"></script>')
+        Else WriteLn('<pre class="res">' + H(ReadTextFile('/RES/' + Rs['EntityName'])) + '</pre>');
+      End;
+    End
+    Else If EntityByName(Rs['EntityName'], E) And (E.TableName <> '') Then
     Begin
       WriteLn('<h2>' + H(Rs['Name']) + '</h2>');
       If Rs['Kind'] = 'Compteur' Then
@@ -941,9 +1306,310 @@ Begin
   Rs.Close;
 End;
 
+{ --- champs calcules (Calculé) et cumuls (Cumul) --- }
+
+Procedure RollupSplit(Spec : String; Var Func, Child, Link, Value : String);
+Var P : Integer;
+Begin
+  Spec := Spec + '|||';
+  P := Pos('|', Spec); Func := UpperCase(Trim(Copy(Spec, 1, P - 1))); Spec := Copy(Spec, P + 1, 500);
+  P := Pos('|', Spec); Child := Trim(Copy(Spec, 1, P - 1)); Spec := Copy(Spec, P + 1, 500);
+  P := Pos('|', Spec); Link := Trim(Copy(Spec, 1, P - 1)); Spec := Copy(Spec, P + 1, 500);
+  P := Pos('|', Spec); Value := Trim(Copy(Spec, 1, P - 1));
+End;
+
+{ le champ (ou la colonne d'une table standard) existe-t-il ? Num : numerique }
+Function ChildField(Child, Name : String; Var Num : Boolean) : Boolean;
+Var E : TEntity; Rs : RecordSet; Ok : Boolean;
+Begin
+  Ok := False; Num := False;
+  If Name = '' Then
+  Begin
+    ChildField := False;
+    Exit;
+  End;
+  If SysTable(Child) <> '' Then
+  Begin
+    Ok := Pos('|' + UpperCase(Name) + '|', TableColumns(SysTable(Child))) > 0;
+    If Ok Then Num := ColumnNumeric(SysTable(Child), Name);
+  End
+  Else If EntityByName(Child, E) Then
+  Begin
+    Rs := Db.Query('SELECT FType, LookupEntity FROM StdField WHERE EntityId = ' + IntToStr(E.Id) + ' AND Name = ' + SqlS(Name));
+    If Not Rs.Eof Then
+    Begin
+      Ok := True;
+      Num := FieldTypeNum(FieldStoredType(Rs['FType'], Rs['LookupEntity']));
+    End;
+    Rs.Close;
+  End;
+  ChildField := Ok;
+End;
+
+Function FieldDefCheck(EntityId, FieldId : Integer; FType : String; Size : Integer; Choices, Lookup : String;
+                       Var Err : String) : Boolean;
+Var Rs : RecordSet; E2 : String; F, C, L, V : String; Num : Boolean;
+Begin
+  Err := '';
+  If FType = 'Calculé' Then
+  Begin
+    If Pos('|' + Lookup + '|', '|' + FormulaTypes + '|') = 0 Then Err := 'Choisissez le type du résultat de la formule.'
+    Else If Trim(Choices) = '' Then Err := 'Écrivez la formule (exemple : Prix * Quantite).'
+    Else
+    Begin
+      { les autres champs de l'entite, sans valeurs : noms et types seulement }
+      FxClear;
+      Rs := Db.Query('SELECT Id, Name, FType, LookupEntity FROM StdField WHERE EntityId = ' + IntToStr(EntityId));
+      While Not Rs.Eof Do
+      Begin
+        If Rs['Id'] <> FieldId Then FxSet(Rs['Name'], '', FieldTypeNum(FieldStoredType(Rs['FType'], Rs['LookupEntity'])));
+        Rs.Next;
+      End;
+      Rs.Close;
+      If Not FormulaCheck(Choices, E2) Then Err := 'Formule : ' + E2 + '.';
+    End;
+  End
+  Else If FType = 'Cumul' Then
+  Begin
+    RollupSplit(Choices, F, C, L, V);
+    If Pos('|' + F + '|', '|' + RollupFuncs + '|') = 0 Then Err := 'Cumul : choisissez la fonction (' + RollupFuncs + ').'
+    Else If Not EntityKnown(C) Then Err := 'Cumul : entité enfant inconnue : ' + C + '.'
+    Else If Not ChildField(C, L, Num) Then Err := 'Cumul : champ de liaison inconnu dans ' + C + ' : ' + L + '.'
+    Else If (F <> 'COMPTE') And Not ChildField(C, V, Num) Then Err := 'Cumul : champ à cumuler inconnu dans ' + C + ' : ' + V + '.'
+    Else If (F <> 'COMPTE') And Not Num Then Err := 'Cumul : le champ ' + V + ' n''est pas numérique.';
+  End;
+  FieldDefCheck := Err = '';
+End;
+
+Function EntityHasComputed(EntityId : Integer) : Boolean;
+Begin
+  EntityHasComputed := DbCount('StdField', 'EntityId = ' + IntToStr(EntityId) + ' AND (FType = ''Calculé'' OR FType = ''Cumul'')') > 0;
+End;
+
+{ valeur d'un cumul pour le parent Key }
+Function RollupValue(Spec, Key : String) : Double;
+Var F, C, L, V, T, Fn, S : String;
+Begin
+  RollupValue := 0;
+  RollupSplit(Spec, F, C, L, V);
+  T := EntityTable(C);
+  If (T = '') Or (Key = '') Or (Key = '0') Then Exit;
+  If Pos('|' + UpperCase(L) + '|', TableColumns(T)) = 0 Then Exit;
+  If F = 'COMPTE' Then
+  Begin
+    RollupValue := DbCount(T, L + ' = ' + Key);
+    Exit;
+  End;
+  If Pos('|' + UpperCase(V) + '|', TableColumns(T)) = 0 Then Exit;
+  If F = 'SOMME' Then Fn := 'SUM' Else If F = 'MOYENNE' Then Fn := 'AVG' Else Fn := F;
+  S := DbScalar('SELECT ' + Fn + '(' + V + ') FROM ' + T + ' WHERE ' + L + ' = ' + Key);
+  RollupValue := NumOf(S);
+End;
+
+Procedure FormulaRecalc(Var E : TEntity; RecId : Integer);
+Var Rs, F : RecordSet; Cols, Sets, V, Lit, Key, Err, St : String; K, N : Integer; R : TFxVal; Ok, Chg : Boolean;
+    Names, Types, Exprs, Looks, Olds : Array[1..60] Of String;
+    Sizes : Array[1..60] Of Integer;
+Begin
+  If E.TableName = '' Then Exit;
+  Cols := TableColumns(E.TableName);
+  Rs := Db.Query('SELECT * FROM ' + E.TableName + ' WHERE Id = ' + IntToStr(RecId));
+  If Rs.Eof Then
+  Begin
+    Rs.Close;
+    Exit;
+  End;
+  FxClear; N := 0;
+  F := Db.Query('SELECT Name, FType, Size, Choices, LookupEntity FROM StdField WHERE EntityId = ' + IntToStr(E.Id) + ' ORDER BY FormOrder');
+  While Not F.Eof Do
+  Begin
+    If Pos('|' + UpperCase(F['Name']) + '|', Cols) > 0 Then
+    Begin
+      FxSet(F['Name'], Rs[F['Name']], FieldTypeNum(FieldStoredType(F['FType'], F['LookupEntity'])));
+      If FieldComputed(F['FType']) And (N < 60) Then
+      Begin
+        N := N + 1;
+        Names[N] := F['Name']; Types[N] := F['FType']; Exprs[N] := F['Choices']; Looks[N] := F['LookupEntity'];
+        Sizes[N] := F['Size']; Olds[N] := Rs[F['Name']];
+      End;
+    End;
+    F.Next;
+  End;
+  F.Close;
+  If EntityKeyCol(E) = 'RefId' Then Key := IntToStr(Round(NumOf(Rs['RefId']))) Else Key := IntToStr(RecId);
+  Rs.Close;
+  Sets := '';
+  For K := 1 To N Do
+  Begin
+    St := FieldStoredType(Types[K], Looks[K]);
+    If Types[K] = 'Calculé' Then
+    Begin
+      If FormulaEval(Exprs[K], R, Err) Then
+      Begin
+        If St = 'Oui/Non' Then V := IfS(FxTrue(R), '1', '0')
+        Else If St = 'Nombre' Then V := FxText(R, 0)
+        Else If St = 'Montant' Then V := FxText(R, 2)
+        Else If St = 'Décimal' Then V := FxText(R, Sizes[K])
+        Else V := FxText(R, -1);
+      End
+      Else V := '';
+      Lit := ConvValue(St, Sizes[K], '', V, Ok);
+      If Not Ok Then Lit := ConvValue(St, Sizes[K], '', '', Ok);
+    End
+    Else
+    Begin
+      V := SqlN(RoundD(RollupValue(Exprs[K], Key), Sizes[K]));
+      Lit := V;
+    End;
+    { la valeur sert aux formules suivantes }
+    If Copy(Lit, 1, 1) = '''' Then FxPut(Names[K], StrReplace(Copy(Lit, 2, Length(Lit) - 2), '''''', '''')) Else FxPut(Names[K], Lit);
+    If FieldTypeNum(St) Then Chg := NumOf(Lit) <> NumOf(Olds[K])
+    Else Chg := Lit <> SqlS(Olds[K]);
+    If Chg Then
+    Begin
+      If Sets <> '' Then Sets := Sets + ', ';
+      Sets := Sets + Names[K] + ' = ' + Lit;
+    End;
+  End;
+  If Sets <> '' Then Db.Execute('UPDATE ' + E.TableName + ' SET ' + Sets + ' WHERE Id = ' + IntToStr(RecId));
+End;
+
+Procedure FormulaRecalcAll(Var E : TEntity);
+Var Rs : RecordSet; Ids, C : String; P : Integer;
+Begin
+  If (E.TableName = '') Or Not EntityHasComputed(E.Id) Then Exit;
+  Ids := '';
+  Rs := Db.Query('SELECT Id FROM ' + E.TableName + ' ORDER BY Id');
+  While Not Rs.Eof Do
+  Begin
+    Ids := Ids + IntToStr(Rs['Id']) + ',';
+    Rs.Next;
+  End;
+  Rs.Close;
+  While Ids <> '' Do
+  Begin
+    P := Pos(',', Ids);
+    C := Copy(Ids, 1, P - 1);
+    Ids := Copy(Ids, P + 1, Length(Ids));
+    FormulaRecalc(E, StrToIntDef(C, 0));
+  End;
+End;
+
+Procedure RollupMark(ChildName : String; ChildId : Integer);
+Var Rs : RecordSet; F, C, L, V, T, K, Pair : String;
+Begin
+  T := EntityTable(ChildName);
+  If T = '' Then Exit;
+  Rs := Db.Query('SELECT EntityId, Choices FROM StdField WHERE FType = ''Cumul''');
+  While Not Rs.Eof Do
+  Begin
+    RollupSplit(Rs['Choices'], F, C, L, V);
+    If (C = ChildName) And (Pos('|' + UpperCase(L) + '|', TableColumns(T)) > 0) Then
+    Begin
+      K := DbScalar('SELECT ' + L + ' FROM ' + T + ' WHERE Id = ' + IntToStr(ChildId));
+      If NumOf(K) > 0 Then
+      Begin
+        Pair := IntToStr(Rs['EntityId']) + ':' + IntToStr(Round(NumOf(K)));
+        If Pos('|' + Pair + '|', RollPend) = 0 Then RollPend := RollPend + Pair + '|';
+      End;
+    End;
+    Rs.Next;
+  End;
+  Rs.Close;
+End;
+
+Procedure RollupFlush;
+Var L, Pair, K : String; P, Q, Pid : Integer; PE : TEntity;
+Begin
+  L := Copy(RollPend, 2, Length(RollPend));
+  RollPend := '|';
+  While L <> '' Do
+  Begin
+    P := Pos('|', L);
+    Pair := Copy(L, 1, P - 1);
+    L := Copy(L, P + 1, Length(L));
+    Q := Pos(':', Pair);
+    If (Q > 0) And EntityLoad(StrToIntDef(Copy(Pair, 1, Q - 1), 0), PE) And (PE.TableName <> '') Then
+    Begin
+      K := Copy(Pair, Q + 1, 20);
+      If EntityKeyCol(PE) = 'RefId' Then Pid := StrToIntDef(DbScalar('SELECT Id FROM ' + PE.TableName + ' WHERE RefId = ' + K), 0)
+      Else Pid := StrToIntDef(K, 0);
+      If Pid > 0 Then FormulaRecalc(PE, Pid);
+    End;
+  End;
+End;
+
+Function FieldUsedBy(EntityName, Name : String) : String;
+Var Rs : RecordSet; E : TEntity; F, C, L, V, U : String;
+Begin
+  U := '';
+  If EntityByName(EntityName, E) Then
+  Begin
+    Rs := Db.Query('SELECT Label, Choices FROM StdField WHERE EntityId = ' + IntToStr(E.Id) + ' AND FType = ''Calculé''');
+    While Not Rs.Eof Do
+    Begin
+      If (U = '') And FormulaUses(Rs['Choices'], Name) Then U := 'la formule « ' + Rs['Label'] + ' »';
+      Rs.Next;
+    End;
+    Rs.Close;
+  End;
+  Rs := Db.Query('SELECT Label, Choices FROM StdField WHERE FType = ''Cumul''');
+  While Not Rs.Eof Do
+  Begin
+    RollupSplit(Rs['Choices'], F, C, L, V);
+    If (U = '') And (C = EntityName) And ((UpperCase(L) = UpperCase(Name)) Or (UpperCase(V) = UpperCase(Name))) Then
+      U := 'le cumul « ' + Rs['Label'] + ' »';
+    Rs.Next;
+  End;
+  Rs.Close;
+  FieldUsedBy := U;
+End;
+
+{ --- tables ajoutees au Studio (concepteur de formulaires, relations 1:N et
+  N:N, extensions des entites standard, ressources Web) : creees ici sur une
+  base installee par une version plus ancienne --- }
+Procedure SchemaV2;
+Var Rs : RecordSet;
+Begin
+  SetSetting('schema.studio2', NowIso);
+  Db.Execute('CREATE TABLE IF NOT EXISTS StdExt (Id IDENTITY PRIMARY KEY, SysEntity VARCHAR(30) UNIQUE, EntityName VARCHAR(30)) ' +
+             'USING ''STDEXT.DAT''');
+  Db.Execute('CREATE TABLE IF NOT EXISTS StdRel (Id IDENTITY PRIMARY KEY, Name VARCHAR(60), Kind VARCHAR(4), ' +
+             'ParentEntity VARCHAR(30), ChildEntity VARCHAR(30), FieldName VARCHAR(30), AssocTable VARCHAR(20), ' +
+             'OnDelete VARCHAR(12), Label VARCHAR(60)) USING ''STDREL2.DAT''');
+  Db.Execute('CREATE TABLE IF NOT EXISTS StdFormDef (Id IDENTITY PRIMARY KEY, EntityName VARCHAR(30), Name VARCHAR(60), ' +
+             'RoleName VARCHAR(40), IsDefault INTEGER, ScriptRes VARCHAR(60), Position INTEGER, Active INTEGER) ' +
+             'USING ''STDFDEF.DAT''');
+  Db.Execute('CREATE TABLE IF NOT EXISTS StdFormItem (Id IDENTITY PRIMARY KEY, FormId INTEGER, Kind VARCHAR(10), ' +
+             'Name VARCHAR(30), Label VARCHAR(60), Cols INTEGER, Position INTEGER, ReadOnly INTEGER, Hidden INTEGER, ' +
+             'Required INTEGER, CondKind VARCHAR(16), CondField VARCHAR(30), CondOp VARCHAR(4), CondValue VARCHAR(60), ' +
+             'RelId INTEGER) USING ''STDFITEM.DAT''');
+  Db.Execute('CREATE INDEX IxFItemForm ON StdFormItem (FormId)');
+  SetSetting('ix.IxFItemForm', NowIso);
+  Db.Execute('CREATE TABLE IF NOT EXISTS StdResource (Id IDENTITY PRIMARY KEY, Name VARCHAR(30) UNIQUE, Kind VARCHAR(12), ' +
+             'Size INTEGER, Description VARCHAR(120), Updated CHAR(19)) USING ''STDRES.DAT''');
+  { relations N:1 de l'ancienne table : relations 1:N (parent = entite liee) }
+  If DbCount('StdRel', '') = 0 Then
+  Begin
+    Rs := Db.Query('SELECT * FROM StdRelation ORDER BY Id');
+    While Not Rs.Eof Do
+    Begin
+      Db.Execute('INSERT INTO StdRel (Name, Kind, ParentEntity, ChildEntity, FieldName, AssocTable, OnDelete, Label) VALUES (' +
+                 SqlS(Rs['Name']) + ', ''1:N'', ' + SqlS(Rs['ToEntity']) + ', ' + SqlS(Rs['FromEntity']) + ', ' +
+                 SqlS(Rs['FieldName']) + ', '''', ''Détacher'', ' + SqlS(Rs['FromEntity']) + ')');
+      Rs.Next;
+    End;
+    Rs.Close;
+  End;
+End;
+
 Function AppEntities(AppName : String) : String;
 Begin
   AppEntities := DbScalar('SELECT Entities FROM StdApp WHERE Name = ' + SqlS(AppName));
 End;
 
+Initialization
+  RollPend := '|';
+  If DbInstalled Then
+    If Setting('schema.studio2', '') = '' Then SchemaV2;
 End.

@@ -175,7 +175,11 @@ Const
 
   { types de controles de formulaire }
   CT_TEXT = 1; CT_PASSWORD = 2; CT_SUBMIT = 3; CT_CHECK = 4; CT_RADIO = 5; CT_SELECT = 6;
-  CT_TEXTAREA = 7; CT_HIDDEN = 8; CT_BUTTON = 9; CT_RESET = 10; CT_IMAGE = 11;
+  CT_TEXTAREA = 7; CT_HIDDEN = 8; CT_BUTTON = 9; CT_RESET = 10; CT_IMAGE = 11; CT_FILE = 12;
+  { boite de saisie : fichier a joindre a un <input type="file"> }
+  DM_UPLOAD = 5;
+  { corps des requetes POST (formulaires, fichiers joints) : 1 Mo au plus }
+  POST_MAX = 1048576;
 
 Type
   PLong = ^LongInt;
@@ -939,6 +943,9 @@ Var
   FBusy, FDone, FAbort : LongInt;
   FHdr : Array[0..8191] Of Byte;
   FNet : Array[0..16383] Of Byte;
+  { corps de la requete POST : FPost <> '' (marque) et PostBuf/PostLen, type PostCT }
+  PostBuf, PostLen : LongInt;
+  PostCT : String;
   ProxyHost : String;
   ProxyPort : LongInt;
   NetReady : LongInt;
@@ -1399,8 +1406,7 @@ Begin
   End;
   If FPost <> '' Then
   Begin
-    Req := 'Content-Type: application/x-www-form-urlencoded' + #13#10 + 'Content-Length: ' +
-           IStr(Length(FPost)) + #13#10;
+    Req := 'Content-Type: ' + PostCT + #13#10 + 'Content-Length: ' + IStr(PostLen) + #13#10;
     For I := 1 To Length(Req) Do
     Begin
       FNet[K] := Ord(Req[I]);
@@ -1408,16 +1414,28 @@ Begin
     End;
   End;
   FNet[K] := 13; FNet[K + 1] := 10; K := K + 2;
-  For I := 1 To Length(FPost) Do
-  Begin
-    FNet[K] := Ord(FPost[I]);
-    Inc(K);
-  End;
   If NSend(S, LongInt(@FNet), K) <> K Then
   Begin
     FErr := 'Envoi de la requete impossible a ' + Host + '.';
     NClose(S);
     Exit;
+  End;
+  { corps (formulaire, fichiers joints) par tranches de 8 Ko }
+  If FPost <> '' Then
+  Begin
+    I := 0;
+    While I < PostLen Do
+    Begin
+      K := PostLen - I;
+      If K > 8192 Then K := 8192;
+      If NSend(S, PostBuf + I, K) <> K Then
+      Begin
+        FErr := 'Envoi du formulaire impossible a ' + Host + '.';
+        NClose(S);
+        Exit;
+      End;
+      I := I + K;
+    End;
   End;
   { reponse : en-tetes puis corps (Content-Length, blocs ou fin de
     connexion) }
@@ -1671,12 +1689,110 @@ Begin
   FetchThread := 0;
 End;
 
+{ --- corps des requetes POST --- }
+
+Procedure PostReset;
+Begin
+  If PostBuf = 0 Then
+    If DosAllocMem(LongInt(@PostBuf), POST_MAX, $13) <> 0 Then PostBuf := 0;
+  PostLen := 0;
+End;
+
+Procedure PostByte(V : LongInt);
+Begin
+  If (PostBuf = 0) Or (PostLen >= POST_MAX) Then Exit;
+  WrB(PostBuf + PostLen, V);
+  Inc(PostLen);
+End;
+
+Procedure PostAdd(S : String);
+Var I : LongInt;
+Begin
+  For I := 1 To Length(S) Do PostByte(Ord(S[I]));
+End;
+
+{ texte de la page (page de codes) en UTF-8 }
+Procedure PostUtf(S : String);
+Var I, U : LongInt;
+Begin
+  For I := 1 To Length(S) Do
+  Begin
+    U := CpToUni(Ord(S[I]));
+    If U < $80 Then PostByte(U)
+    Else If U < $800 Then
+    Begin
+      PostByte($C0 Or (U Shr 6)); PostByte($80 Or (U And 63));
+    End
+    Else
+    Begin
+      PostByte($E0 Or (U Shr 12)); PostByte($80 Or ((U Shr 6) And 63)); PostByte($80 Or (U And 63));
+    End;
+  End;
+End;
+
+{ codage application/x-www-form-urlencoded, sans limite de longueur }
+Procedure PostEnc(S : String);
+Var I, U, B, J, N : LongInt; Bs : Array[0..3] Of LongInt;
+Const Hx : String[16] = '0123456789ABCDEF';
+Begin
+  For I := 1 To Length(S) Do
+    If S[I] In ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '*'] Then PostByte(Ord(S[I]))
+    Else If S[I] = ' ' Then PostByte(Ord('+'))
+    Else
+    Begin
+      U := CpToUni(Ord(S[I]));
+      If U < $80 Then
+      Begin
+        Bs[0] := U; N := 1;
+      End
+      Else If U < $800 Then
+      Begin
+        Bs[0] := $C0 Or (U Shr 6); Bs[1] := $80 Or (U And 63); N := 2;
+      End
+      Else
+      Begin
+        Bs[0] := $E0 Or (U Shr 12); Bs[1] := $80 Or ((U Shr 6) And 63); Bs[2] := $80 Or (U And 63); N := 3;
+      End;
+      For J := 0 To N - 1 Do
+      Begin
+        B := Bs[J];
+        PostByte(Ord('%')); PostByte(Ord(Hx[(B Shr 4) + 1])); PostByte(Ord(Hx[(B And 15) + 1]));
+      End;
+    End;
+End;
+
+{ contenu d'un fichier local ; faux s'il ne peut pas etre lu ou depasse la place }
+Function PostFile(F : String) : Boolean;
+Var B : Array[0..299] Of Byte; H, Act, N : LongInt;
+Begin
+  PostFile := False;
+  If PostBuf = 0 Then Exit;
+  PutZ(LongInt(@B), F);
+  H := 0; Act := 0;
+  If DosOpen(LongInt(@B), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  Repeat
+    N := 0;
+    If POST_MAX - PostLen <= 0 Then Break;
+    If DosRead(H, PostBuf + PostLen, MinI(8192, POST_MAX - PostLen), LongInt(@N)) <> 0 Then N := 0;
+    PostLen := PostLen + N;
+  Until N <= 0;
+  Dummy := DosClose(H);
+  PostFile := PostLen < POST_MAX;
+End;
+
 { lance un chargement ; faux si un chargement est deja en cours }
 Function StartFetch(Url, Post : String; Target : LongInt) : Boolean;
 Begin
   StartFetch := False;
   If FBusy <> 0 Then Exit;
   FUrl := Url; FPost := Post; FTarget := Target;
+  { Post = #1 : le corps est deja dans PostBuf (SubmitForm) ; sinon c'est le texte de Post }
+  If (Post <> '') And (Post <> #1) Then
+  Begin
+    PostReset;
+    PostAdd(Post);
+    PostCT := 'application/x-www-form-urlencoded';
+  End;
   FDone := 0; FAbort := 0; FBusy := 1; FBytes := 0; FTotal := 0;
   If DosCreateThread(LongInt(@ThreadTid), LongInt(@FetchThread), 0, 0, 65536) <> 0 Then
   Begin
@@ -3261,7 +3377,7 @@ Begin
         Else If T = 'button' Then CtlTypeOf := CT_BUTTON
         Else If T = 'reset' Then CtlTypeOf := CT_RESET
         Else If T = 'image' Then CtlTypeOf := CT_IMAGE
-        Else If T = 'file' Then CtlTypeOf := CT_BUTTON
+        Else If T = 'file' Then CtlTypeOf := CT_FILE
         Else CtlTypeOf := CT_TEXT;
       End;
   End;
@@ -3339,6 +3455,7 @@ Begin
         CtType[K] := T; CtNode[K] := C; CtForm[K] := Form; CtChk[K] := HasAttr(C, 'checked');
         CtSel[K] := 0; CtImg[K] := -1;
         If T = CT_TEXTAREA Then CtVal[K] := NodeText(C)
+        Else If T = CT_FILE Then CtVal[K] := ''
         Else CtVal[K] := GetAttr(C, 'value');
         If T = CT_IMAGE Then CtImg[K] := AddImage(GetAttr(C, 'src'));
       End;
@@ -3754,6 +3871,7 @@ Begin
       CT_IMAGE : S := GetAttr(CtNode[K], 'alt');
       CT_BUTTON : S := 'Bouton';
     End;
+  If CtType[K] = CT_FILE Then S := 'Parcourir...';
   If Length(S) > 40 Then S := Copy(S, 1, 40);
   CtlLabel := S;
 End;
@@ -3795,6 +3913,7 @@ Begin
     CT_IMAGE :
       If (CtImg[K] >= 0) Then ImgSize(CtNode[K], CtImg[K], W, H)
       Else W := Length(CtlLabel(K)) * 8 + 16;
+    CT_FILE : W := 28 * 8 + 8 + 104;
     CT_HIDDEN : W := 0;
   Else
     W := Length(CtlLabel(K)) * 8 + 20;
@@ -12712,6 +12831,8 @@ Var
   FetchU : String;
   { boites de dialogue }
   DlgFr, DlgCl, DlgEf, DlgLb, DlgMode : LongInt;
+  { controle <input type="file"> dont la boite DM_UPLOAD choisit le fichier }
+  DlgCtl : LongInt;
   DlgPrompt : String;
   IconHdr : Array[0..15] Of LongInt;
   IconBits : Array[0..32 * 32 * 3 + 64] Of Byte;
@@ -13169,6 +13290,18 @@ Begin
     Begin
       { bouton (envoyer, effacer, bouton, image sans image) }
       If (CtType[K] = CT_IMAGE) And (CtImg[K] >= 0) And (ImState[CtImg[K]] = 1) Then Exit;
+      If CtType[K] = CT_FILE Then
+      Begin
+        { fichier joint : chemin choisi puis bouton Parcourir }
+        GBoxF(X, Yb, X + W - 105, Yt, $FFFFFF);
+        Sunken(X, Yb, X + W - 105, Yt);
+        S := CtVal[K];
+        If S = '' Then S := '(aucun fichier)';
+        M := (W - 112) Div 8;
+        If Length(S) > M Then S := Copy(S, Length(S) - M + 1, M);
+        TextS(X + 4, Yt - 3, S, 0);
+        X := X + W - 100; W := 100;
+      End;
       GBoxF(X, Yb, X + W - 1, Yt, $C0C0C0);
       GBoxO(X, Yb, X + W - 1, Yt, 0);
       Bevel(X + 1, Yb + 1, X + W - 2, Yt - 1, True);
@@ -14137,8 +14270,54 @@ End;
 
 { --- formulaires --- }
 
+{ un champ du formulaire : Mode 0 GET (Q), 1 urlencoded, 2 multipart (corps PostBuf) }
+Procedure FormField(Mode : LongInt; Var Q : String; Bnd, Nm, V : String);
+Begin
+  Case Mode Of
+    0 : Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(V);
+    1 :
+      Begin
+        If PostLen > 0 Then PostByte(Ord('&'));
+        PostEnc(Nm); PostByte(Ord('=')); PostEnc(V);
+      End;
+    2 :
+      Begin
+        PostAdd('--' + Bnd + #13#10 + 'Content-Disposition: form-data; name="');
+        PostUtf(Nm);
+        PostAdd('"' + #13#10 + #13#10);
+        PostUtf(V);
+        PostAdd(#13#10);
+      End;
+  End;
+End;
+
+{ type d'un fichier joint d'apres son extension }
+Function FileCType(F : String) : String;
+Var E : String; K : LongInt;
+Begin
+  E := '';
+  For K := Length(F) DownTo 1 Do
+    If F[K] = '.' Then
+    Begin
+      E := LowStr(Copy(F, K + 1, 10));
+      Break;
+    End
+    Else If (F[K] = '\') Or (F[K] = '/') Then Break;
+  If E = 'css' Then FileCType := 'text/css'
+  Else If E = 'js' Then FileCType := 'application/javascript'
+  Else If (E = 'htm') Or (E = 'html') Then FileCType := 'text/html'
+  Else If (E = 'txt') Then FileCType := 'text/plain'
+  Else If E = 'png' Then FileCType := 'image/png'
+  Else If E = 'gif' Then FileCType := 'image/gif'
+  Else If (E = 'jpg') Or (E = 'jpeg') Then FileCType := 'image/jpeg'
+  Else If E = 'bmp' Then FileCType := 'image/bmp'
+  Else If E = 'svg' Then FileCType := 'image/svg+xml'
+  Else If E = 'ico' Then FileCType := 'image/x-icon'
+  Else FileCType := 'application/octet-stream';
+End;
+
 Procedure SubmitForm(K : LongInt);
-Var F, J, T : LongInt; Q, Nm, Act, Meth, U : String; N : PNode;
+Var F, J, T, Mode, I : LongInt; Q, Nm, Act, Meth, U, Bnd, Fn : String; N : PNode;
 Begin
   F := CtForm[K];
   If (F < 0) Or (F >= NForms) Then Exit;
@@ -14156,7 +14335,26 @@ Begin
   End;
   Act := GetAttr(N, 'action');
   Meth := LowStr(GetAttr(N, 'method'));
-  Q := '';
+  Q := ''; Bnd := '';
+  { POST : corps dans PostBuf, sans limite de 255 caracteres ; multipart/form-data
+    si le formulaire le demande (enctype) : les <input type="file"> y joignent
+    le contenu du fichier choisi }
+  Mode := 0;
+  If Meth = 'post' Then
+  Begin
+    PostReset;
+    If PostBuf = 0 Then
+    Begin
+      SetStatus('M' + Chr(130) + 'moire insuffisante pour envoyer le formulaire.');
+      Exit;
+    End;
+    Mode := 1;
+    If Pos('multipart/form-data', LowStr(GetAttr(N, 'enctype'))) > 0 Then
+    Begin
+      Mode := 2;
+      Bnd := '----OS2ZeroFormBoundary' + IStr(KTicks);
+    End;
+  End;
   For J := 0 To NCtls - 1 Do
     If (CtForm[J] = F) And Not HasAttr(CtNode[J], 'disabled') Then
     Begin
@@ -14164,28 +14362,72 @@ Begin
       T := CtType[J];
       If (Nm = '') And Not ((T = CT_IMAGE) And (J = K)) Then Continue;
       Case T Of
-        CT_TEXT, CT_PASSWORD, CT_HIDDEN, CT_TEXTAREA :
-          Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(CtVal[J]);
+        CT_TEXT, CT_PASSWORD, CT_HIDDEN, CT_TEXTAREA : FormField(Mode, Q, Bnd, Nm, CtVal[J]);
         CT_CHECK, CT_RADIO :
           If CtChk[J] Then
           Begin
-            If HasAttr(CtNode[J], 'value') Then Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(CtVal[J])
-            Else Q := Q + '&' + FormEncode(Nm) + '=on';
+            If HasAttr(CtNode[J], 'value') Then FormField(Mode, Q, Bnd, Nm, CtVal[J])
+            Else FormField(Mode, Q, Bnd, Nm, 'on');
           End;
-        CT_SELECT : Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(OptValue(CtNode[J], CtSel[J]));
-        CT_SUBMIT : If J = K Then Q := Q + '&' + FormEncode(Nm) + '=' + FormEncode(CtlLabel(J));
+        CT_SELECT : FormField(Mode, Q, Bnd, Nm, OptValue(CtNode[J], CtSel[J]));
+        CT_SUBMIT : If J = K Then FormField(Mode, Q, Bnd, Nm, CtlLabel(J));
+        CT_FILE :
+          If Mode = 2 Then
+          Begin
+            Fn := CtVal[J];
+            For I := Length(Fn) DownTo 1 Do
+              If (Fn[I] = '\') Or (Fn[I] = '/') Or (Fn[I] = ':') Then
+              Begin
+                Fn := Copy(Fn, I + 1, 255);
+                Break;
+              End;
+            PostAdd('--' + Bnd + #13#10 + 'Content-Disposition: form-data; name="');
+            PostUtf(Nm);
+            PostAdd('"; filename="');
+            PostUtf(Fn);
+            PostAdd('"' + #13#10 + 'Content-Type: ' + FileCType(Fn) + #13#10 + #13#10);
+            If CtVal[J] <> '' Then
+              If Not PostFile(CtVal[J]) Then
+              Begin
+                SetStatus('Fichier illisible ou trop gros (1 Mo au plus) : ' + CtVal[J]);
+                Exit;
+              End;
+            PostAdd(#13#10);
+          End
+          Else FormField(Mode, Q, Bnd, Nm, CtVal[J]);
         CT_IMAGE :
           If J = K Then
           Begin
-            If Nm <> '' Then Q := Q + '&' + FormEncode(Nm) + '.x=1&' + FormEncode(Nm) + '.y=1'
-            Else Q := Q + '&x=1&y=1';
+            If Nm <> '' Then
+            Begin
+              FormField(Mode, Q, Bnd, Nm + '.x', '1'); FormField(Mode, Q, Bnd, Nm + '.y', '1');
+            End
+            Else
+            Begin
+              FormField(Mode, Q, Bnd, 'x', '1'); FormField(Mode, Q, Bnd, 'y', '1');
+            End;
           End;
       End;
     End;
   If (Q <> '') And (Q[1] = '&') Then Delete(Q, 1, 1);
   U := ResolveUrl(BaseUrl, Act);
   If Act = '' Then U := CurUrl;
-  If Meth = 'post' Then Navigate(U, Q, True)
+  If Meth = 'post' Then
+  Begin
+    If Mode = 2 Then
+    Begin
+      PostAdd('--' + Bnd + '--' + #13#10);
+      PostCT := 'multipart/form-data; boundary=' + Bnd;
+    End
+    Else PostCT := 'application/x-www-form-urlencoded';
+    If PostLen >= POST_MAX Then
+    Begin
+      SetStatus('Formulaire trop gros (1 Mo au plus).');
+      Exit;
+    End;
+    { corps vide : une marque quand meme, pour que la requete reste un POST }
+    Navigate(U, #1, True);
+  End
   Else
   Begin
     J := Pos('?', U);
@@ -14204,17 +14446,26 @@ Begin
     Begin
       CtChk[J] := HasAttr(CtNode[J], 'checked');
       If CtType[J] = CT_TEXTAREA Then CtVal[J] := NodeText(CtNode[J])
-      Else If CtType[J] In [CT_TEXT, CT_PASSWORD] Then CtVal[J] := GetAttr(CtNode[J], 'value');
+      Else If CtType[J] In [CT_TEXT, CT_PASSWORD] Then CtVal[J] := GetAttr(CtNode[J], 'value')
+      Else If CtType[J] = CT_FILE Then CtVal[J] := '';
     End;
   InitSelects;
   RedrawView;
 End;
+
+Procedure OpenInput(Mode : LongInt; Title, Prompt, Def : String); Forward;
 
 Procedure CtlClick(K : LongInt; Shift : Boolean);
 Var J, N : LongInt; Nm : String;
 Begin
   Case CtType[K] Of
     CT_TEXT, CT_PASSWORD, CT_TEXTAREA : FocusCtl := K;
+    CT_FILE :
+      Begin
+        DlgCtl := K;
+        If CtVal[K] <> '' Then Nm := CtVal[K] Else Nm := 'C:\';
+        OpenInput(DM_UPLOAD, 'Joindre un fichier', 'Fichier ' + Chr(133) + ' envoyer (exemple : C:\LOGO.PNG) :', Nm);
+      End;
     CT_CHECK :
       Begin
         CtChk[K] := Not CtChk[K];
@@ -14635,6 +14886,8 @@ Begin
   DlgFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('WEBINPUT'), Z2(Title), 0, 0, 0, LongInt(@DlgCl));
   If DlgFr = 0 Then Exit;
   Dummy := WinSetWindowText(DlgEf, Z(Def));
+  { texte propose selectionne : la frappe le remplace }
+  Dummy := WinSendMsg(DlgEf, EM_SETSEL, 255 Shl 16, 0);
   Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
   Dummy := WinSetWindowPos(DlgFr, HWND_TOP, MaxI(0, (Sw - 460) Div 2), MaxI(0, (Sh - 130) Div 2), 460, 130,
                            SWP_SIZE Or SWP_MOVE Or SWP_SHOW Or SWP_ZORDER Or SWP_ACTIVATE);
@@ -14751,6 +15004,20 @@ Begin
       Begin
         While Pos('\', S) > 0 Do S[Pos('\', S)] := '/';
         Navigate('file:///' + S, '', True);
+      End;
+    DM_UPLOAD :
+      If (DlgCtl >= 0) And (DlgCtl < NCtls) And (CtType[DlgCtl] = CT_FILE) Then
+      Begin
+        If S = '' Then CtVal[DlgCtl] := ''
+        Else If FileThere(S) Then
+        Begin
+          CtVal[DlgCtl] := S;
+          SetStatus('Fichier joint : ' + S);
+          If JsFire(CtNode[DlgCtl], 'change') Then ;
+          JsAfterRun;
+        End
+        Else SetStatus('Fichier introuvable : ' + S);
+        RedrawView;
       End;
     DM_PROXY :
       Begin

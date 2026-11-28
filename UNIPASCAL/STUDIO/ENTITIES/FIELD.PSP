@@ -5,7 +5,7 @@
   accord), taille ou decimales, choix, entite de recherche, section,
   obligatoire, liste. Un changement de structure republie la table tout
   de suite. }
-Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta;
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta, UpCust;
 
 Var
   Rs : RecordSet;
@@ -32,6 +32,7 @@ Begin
     Nm := Trim(Param('Name')); Lb := Param('Label'); Ty := Param('FType'); Sz := ParamInt('Size', Sz); Ch := Param('Choices');
     Lk := Param('Lookup'); Sc := Param('Section'); Rq := ParamBool('Required'); Li := ParamBool('InList');
     Accept := ParamBool('accept');
+    ComputedFromForm(Ty, Ch, Lk);
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If FieldUpdate(F, Nm, Lb, Ty, Sz, Ord(Rq), Ch, Lk, Sc, Ord(Li), Accept, Rep, Err) Then
     Begin
@@ -54,11 +55,12 @@ Begin
   FText('Libellé', 'Label', Lb, False);
   FSelect('Type', 'FType', FieldTypes, Ty);
   FText('Taille (texte) ou décimales', 'Size', IntToStr(Sz), False);
-  FText('Choix (A|B|C) ou préfixe du numéro', 'Choices', Ch, False);
-  FSelect('Recherche vers', 'Lookup', '=|Account=Compte|Contact=Contact|Product=Produit|User=Utilisateur', Lk);
+  FText('Choix (A|B|C) ou préfixe du numéro', 'Choices', IfS(FieldComputed(Ty), '', Ch), False);
+  FSelect('Recherche vers', 'Lookup', '=|' + LookupTargets, IfS(Ty = 'Recherche', Lk, ''));
   FText('Section du formulaire', 'Section', Sc, False);
   FCheck('Obligatoire', 'Required', Rq);
   FCheck('Dans la liste', 'InList', Li);
+  ComputedInputs(Ty, Ch, Lk);
   If (Err <> '') And (Pos('Cochez la case', Err) > 0) Then
     FCheck('Vider (ou tronquer) les valeurs qui ne passent pas', 'accept', False);
   FButtons('Enregistrer', '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));

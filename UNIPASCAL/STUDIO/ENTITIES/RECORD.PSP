@@ -1,15 +1,16 @@
 <%
-{ UniPascal Studio - un enregistrement d'une entite : formulaire genere
-  d'apres les champs publies (sections du formulaire par defaut),
-  validation selon le type, barre de commandes de l'entite (Studio >
-  Commandes), flux de travail, activites }
-Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec, UpCmd;
+{ UniPascal Studio - un enregistrement d'une entite : formulaire concu
+  (Studio > Formulaires) choisi selon le role, sinon les sections des
+  champs ; validation selon le type et les regles du formulaire, champs
+  calcules et cumuls, barre de commandes, sous-listes des relations,
+  flux de travail, activites }
+Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec, UpCmd, UpForms;
 
 Var
   Rs : RecordSet;
   E : TEntity;
-  Err, Act, V, Sec, Sql, Url, Msg, Go : String;
-  Id, K, N : Integer;
+  Err, Act, Url, Msg, Go : String;
+  Id, N, F : Integer;
   Have : Boolean;
 
 Begin
@@ -17,6 +18,10 @@ Begin
   If Not EntityByName(Param('e'), E) Then Response.Redirect('/INDEX.PSP');
   Id := ParamInt('id', 0); Act := Param('act'); Err := '';
   Url := '/STUDIO/ENTITIES/RECORD.PSP?e=' + E.Name + '&id=';
+  { champs, puis regles du formulaire de l'utilisateur }
+  LoadFields(E.Id);
+  F := FormPick(E.Name);
+  FormApply(F);
   If IsPost Then
   Begin
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
@@ -40,19 +45,22 @@ Begin
       End
       Else Err := Msg;
     End
-    Else If RecordSave(E, Id, Err) Then
+    Else If RelHandle(E.Name, Id, Act, Url + IntToStr(Id), Err) Then
+    Else
     Begin
-      Flash('Enregistré.');
-      Response.Redirect(Url + IntToStr(Id));
+      If LoadValues(E, Id) Then ;
+      If RecordSave(E, Id, Err) Then
+      Begin
+        Flash('Enregistré.');
+        Response.Redirect(Url + IntToStr(Id) + IfS(ParamInt('form', 0) > 0, '&form=' + Param('form'), ''));
+      End;
     End;
   End;
-  LoadFields(E.Id);
-  Have := False;
-  If (Id > 0) And (E.TableName <> '') Then
-  Begin
-    Rs := Db.Query('SELECT * FROM ' + E.TableName + ' WHERE Id = ' + IntToStr(Id));
-    Have := Not Rs.Eof;
-  End;
+  Have := (Id > 0) And (E.TableName <> '') And (DbCount(E.TableName, 'Id = ' + IntToStr(Id)) > 0);
+  { cumuls a jour a l'affichage (les enfants ont pu changer ailleurs) }
+  If Have And Not IsPost Then FormulaRecalc(E, Id);
+  If LoadValues(E, Id) Then ;
+  FormScript(F);
   If Have Then PageBegin(E.Label_ + ' : ' + RecordTitle(E, Id), 'X:' + E.Name) Else PageBegin(E.Label_ + ' (nouveau)', 'X:' + E.Name);
   CmdBegin;
   Cmd('&larr; ' + H(E.PluralLabel), '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
@@ -64,49 +72,16 @@ Begin
   End;
   CmdEnd;
   ShowError(Err);
+  FormSwitcher(E.Name, F, Url + IntToStr(Id));
   If FPending > 0 Then
     WriteLn('<p class="hint">' + IntToStr(FPending) + ' champ(s) en attente de publication (Studio &gt; Entités).</p>');
-  FormBegin(Url + IntToStr(Id));
-  Sec := '#';
-  For K := 1 To FCount Do
-    If Fld[K].Pub Then
-    Begin
-      If Fld[K].Section <> Sec Then
-      Begin
-        Sec := Fld[K].Section;
-        If Sec <> '' Then Section(Sec);
-      End;
-      If IsPost Then V := Param('F_' + Fld[K].Name)
-      Else If Have Then V := Rs[Fld[K].Name]
-      Else V := '';
-      If Fld[K].FType = 'Numéro auto' Then FRead(Fld[K].Label_, IfS(Have, H(V), '(attribué à l''enregistrement)'))
-      Else If Fld[K].FType = 'Choix' Then FSelect(Fld[K].Label_, 'F_' + Fld[K].Name, '=|' + Fld[K].Choices, V)
-      Else If Fld[K].FType = 'Oui/Non' Then FCheck(Fld[K].Label_, 'F_' + Fld[K].Name, (V = '1') Or (V = 'on') Or (NumOf(V) <> 0))
-      Else If Fld[K].FType = 'Date' Then FDate(Fld[K].Label_, 'F_' + Fld[K].Name, V)
-      Else If Fld[K].FType = 'Recherche' Then
-      Begin
-        If Fld[K].Lookup = 'Account' Then Sql := 'SELECT Id, Name FROM CrmAccount ORDER BY Name'
-        Else If Fld[K].Lookup = 'Contact' Then Sql := 'SELECT Id, LastName FROM CrmContact ORDER BY LastName'
-        Else If Fld[K].Lookup = 'Product' Then Sql := 'SELECT Id, Name FROM SalProduct ORDER BY Name'
-        Else If Fld[K].Lookup = 'User' Then Sql := 'SELECT Id, FullName FROM SecUser ORDER BY FullName'
-        Else Sql := 'SELECT Id, Id FROM ' + DbScalar('SELECT TableName FROM StdEntity WHERE Name = ' + SqlS(Fld[K].Lookup));
-        FLookup(Fld[K].Label_, 'F_' + Fld[K].Name, Sql, IntToStr(Round(NumOf(V))), True);
-      End
-      Else If (Fld[K].FType = 'Montant') And Not IsPost Then
-        FText(Fld[K].Label_, 'F_' + Fld[K].Name, IfS(V = '', '', Num2(NumOf(V))), Fld[K].Required = 1)
-      Else If (Fld[K].FType = 'Décimal') And Not IsPost Then
-        FText(Fld[K].Label_, 'F_' + Fld[K].Name, IfS(V = '', '', FormatNumber(NumOf(V), Fld[K].Size)), Fld[K].Required = 1)
-      Else If (Fld[K].FType = 'Texte long') Or ((Fld[K].FType = 'Texte') And (Fld[K].Size > 100)) Then
-        FArea(Fld[K].Label_, 'F_' + Fld[K].Name, V)
-      Else If Fld[K].FType = 'Date heure' Then
-        FText(Fld[K].Label_ + ' (AAAA-MM-JJ HH:MM)', 'F_' + Fld[K].Name, V, Fld[K].Required = 1)
-      Else FText(Fld[K].Label_, 'F_' + Fld[K].Name, V, Fld[K].Required = 1);
-    End;
+  FormBegin(Url + IntToStr(Id) + IfS(F > 0, '&form=' + IntToStr(F), ''));
+  FormRender(F);
   FButtons('Enregistrer', '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
   FormEnd;
   If Have Then
   Begin
-    Rs.Close;
+    FormSubgrids(E.Name, F, Id, Url + IntToStr(Id));
     WriteLn('<h2>Activités</h2>');
     GridBegin('Type|Objet|Échéance|État');
     N := 0;

@@ -1,6 +1,6 @@
 <%
 { UniPascal - facture : montants, paiements, encaissement, annulation }
-Uses UpCore, UpDb, UpSec, UpLayout, UpInvoic, UpOrder, UpCmd;
+Uses UpCore, UpDb, UpSec, UpLayout, UpInvoic, UpOrder, UpCmd, UpForms;
 
 Var
   Rs, Iv : RecordSet;
@@ -16,6 +16,8 @@ Begin
     Require('FINANCE', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'cmd' Then CmdHandle(Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Invoice', Id, Act, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Err) Then
+    Else If ExtPost('Invoice', Id, Act, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Err) Then
     Else If Act = 'pay' Then
     Begin
       If PaymentAdd(Id, ParamNum('Amount'), Param('Method'), Param('Reference'), Param('PayDate'), Err) Then
@@ -89,6 +91,9 @@ Begin
     FButtons('Enregistrer le paiement', '');
     FormEnd;
   End;
+  { champs ajoutes et sous-listes du Studio }
+  ExtBlock('Invoice', Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Can('FINANCE', 'W'));
+  ExtSubgrids('Invoice', Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id));
   PageEnd;
 End.
 %>

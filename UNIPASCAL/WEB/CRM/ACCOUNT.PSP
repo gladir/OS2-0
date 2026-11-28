@@ -1,7 +1,7 @@
 <%
 { UniPascal - fiche d'un compte : formulaire, contacts, opportunites,
   commandes, factures et activites du compte }
-Uses UpCore, UpDb, UpSec, UpLayout, UpAcct, UpCmd;
+Uses UpCore, UpDb, UpSec, UpLayout, UpAcct, UpCmd, UpForms;
 
 Var
   A : TAccount;
@@ -27,6 +27,7 @@ Begin
     Require('CRM', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/ACCOUNT.PSP?id=' + IntToStr(Id), Err)
+    Else If RelHandle('Account', Id, Act, '/CRM/ACCOUNT.PSP?id=' + IntToStr(Id), Err) Then
     Else If Act = 'delete' Then
     Begin
       If AccountDelete(Id, Err) Then
@@ -38,8 +39,11 @@ Begin
     Else
     Begin
       AccountFromForm(A);
-      If AccountSave(A, Err) Then
+      { champs ajoutes par le Studio (extension de l'entite) }
+      If Not ExtValidate('Account', A.Id, Err) Then
+      Else If AccountSave(A, Err) Then
       Begin
+        ExtSave('Account', A.Id);
         Flash('Compte enregistré : ' + A.Name);
         Response.Redirect('/CRM/ACCOUNT.PSP?id=' + IntToStr(A.Id));
       End;
@@ -88,8 +92,10 @@ Begin
   FText('Code postal', 'PostalCode', A.PostalCode, False);
   FText('Pays', 'Country', A.Country, False);
   FArea('Notes', 'Notes', A.Notes);
+  ExtFields('Account', A.Id);
   If Edit Then FButtons('Enregistrer', '/CRM/ACCOUNTS.PSP');
   FormEnd;
+  ExtSubgrids('Account', A.Id, '/CRM/ACCOUNT.PSP?id=' + IntToStr(A.Id));
   If A.Id > 0 Then
   Begin
     WriteLn('<h2>Contacts</h2>');

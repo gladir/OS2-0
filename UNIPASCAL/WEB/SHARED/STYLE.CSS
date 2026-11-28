@@ -58,3 +58,15 @@ td.kpi a:hover { text-decoration: none; }
 .total td { font-weight: bold; }
 .bar { background: #deecf9; height: 14px; }
 .bar div { background: #0078d4; height: 14px; }
+img.logo { height: 28px; vertical-align: middle; margin-right: 8px; border: 0; }
+/* Studio : apercu du theme, concepteur de formulaires, ressources */
+.pv { border: 1px solid #c8c6c4; margin: 8px 0 14px 0; }
+.pv td.main { padding: 10px 16px; }
+.swatch { display: inline-block; width: 14px; height: 14px; border: 1px solid #8a8886; vertical-align: middle; }
+table.fcols { width: 100%; }
+table.fcols td.fcol { vertical-align: top; }
+table.fcols table.form { width: 100%; border: 0; padding: 0; }
+tr.hid { display: none; }
+td.ro { color: #323130; padding-top: 7px; }
+.sub { margin: 4px 0 14px 0; }
+pre.res { background: #ffffff; border: 1px solid #e1dfdd; padding: 8px; max-height: 300px; overflow: auto; }

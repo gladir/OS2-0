@@ -145,6 +145,98 @@ d'affaires (numeros, etats, montants, liens) ne sont pas modifiables par
 une commande, et la liste n'accepte que des adresses.
 
 
+Theme du site (Studio > Theme) : logo de l'entreprise (une image des
+ressources Web), nom affiche dans le bandeau, couleurs (bandeau et son
+texte, couleur principale des sections, du plan du site et des
+compteurs, liens, boutons principaux, fond du plan du site et des
+pages), police et taille du texte, feuille de style supplementaire.
+Apercu : les valeurs s'appliquent a un exemple, sans rien changer au
+site. Enregistrer : WEB\SHARED\THEME.CSS est ecrite (sa version est dans
+l'adresse, les navigateurs reprennent la nouvelle feuille) et toutes les
+pages la suivent, connexion comprise (parametres theme.*). Retablir le
+theme d'origine efface les parametres et la feuille.
+
+Ressources Web (Studio > Ressources Web) : feuilles de style (.css),
+scripts (.js), images (.png .gif .jpg .jpeg .bmp .svg .ico), pages HTML
+(.htm .html) et textes (.txt), envoyes par un formulaire
+multipart/form-data ou ecrits dans le Studio ; servis par le site a
+l'adresse /RES/nom (dossier WEB\RES). Le contenu est verifie (signature
+de l'image, pas d'octet nul dans un texte, pas de script dans un SVG) ;
+512 Ko au plus (parametre res.maxkb). Une ressource sert au theme (logo,
+feuille supplementaire), a un formulaire (script) ou au tableau de bord
+(composant Ressource : page HTML inseree, image) : elle ne peut alors pas
+etre supprimee.
+
+Concepteur de formulaires (Studio > Formulaires) : une entite du Studio
+ou standard peut avoir plusieurs formulaires ; chacun est reserve a un
+role (ou a tous) et peut etre celui par defaut de ce role. La fiche
+montre celui du role de l'utilisateur, sinon celui par defaut ; le
+Studio passe de l'un a l'autre (lien Formulaire : ...). Elements :
+- Section : titre, 1 a 3 colonnes ;
+- Champ : colonne, libelle propre au formulaire, lecture seule, masque,
+  obligatoire, et une condition "Visible si" ou "Obligatoire si" (champ,
+  operateur, valeur) verifiee par le serveur et suivie pendant la saisie
+  (SHARED\APP.JS) ;
+- Sous-liste : les enregistrements lies par une relation.
+Un champ absent du formulaire, masque, en lecture seule ou cache par sa
+condition garde sa valeur a l'enregistrement. Script du formulaire : une
+ressource JavaScript ajoutee a l'en-tete de la fiche. "Commencer avec
+tous les champs" cree une section a deux colonnes et les sous-listes.
+"Disposition simple" (Studio > Formulaires > Disposition simple) reste la
+disposition des entites sans formulaire concu.
+
+Champs ajoutes aux entites standard : dans le concepteur, "Ajouter des
+champs a Comptes" (Contacts, Pistes, Opportunites, Produits, Commandes,
+Factures) cree une entite d'extension (ExtAccount...) dont le champ
+RefId porte l'identifiant de l'enregistrement standard. Ses champs (tous
+les types du Studio, formules et cumuls compris) paraissent sur la fiche
+standard, disposes par le formulaire de l'entite, et sont verifies et
+enregistres avec elle (commandes et factures : leur propre formulaire,
+bouton Enregistrer).
+
+Relations (Studio > Relations) :
+- 1:N : l'enfant (entite du Studio) porte un champ Recherche vers le
+  parent (compte, contact, produit, utilisateur ou entite du Studio) ;
+  la fiche du parent montre la sous-liste des enfants et le bouton qui en
+  cree un, le parent deja choisi ;
+- N:N : table d'association XR<id> entre deux entites, du Studio ou
+  standard ; la sous-liste montre les enregistrements lies, Lier en
+  ajoute, Retirer en enleve, depuis l'une ou l'autre fiche.
+A la suppression du parent : Restreindre (refusee tant qu'il a des
+enfants), Detacher (la liaison des enfants est videe) ou Cascade (les
+enfants sont supprimes, avec leurs propres relations). Les liens N:N et
+la ligne d'extension partent avec l'enregistrement, aussi pour les
+entites standard. Une base installee par une version plus ancienne
+recoit les nouvelles tables a sa premiere page ; ses relations N:1
+deviennent des relations 1:N (Detacher).
+
+Formules :
+- Calcule : formule sur les champs de l'enregistrement (par leur nom),
+  type du resultat Texte, Nombre, Decimal, Montant, Date ou Oui/Non.
+  Operateurs + - * / (nombres), & (texte), = <> < > <= >=, ET, OU, NON ;
+  textes entre guillemets ; arguments separes par ; ou ,. Fonctions :
+  SI(condition; si vrai; si faux), ET, OU, NON, VIDE, ARRONDI(x; n),
+  ENTIER, ABS, MIN, MAX, CONCAT, MAJ, MINUS, LONGUEUR, GAUCHE, DROITE,
+  STXT(texte; debut; n), CONTIENT, TEXTE(nombre; decimales), AUJOURDHUI(),
+  DATE(annee; mois; jour), JOURS(fin; debut), AJOUTERJOURS, AJOUTERMOIS,
+  ANNEE, MOIS, JOUR. Exemple : ARRONDI(Prix * Qte * (1 - Remise / 100); 2).
+  La formule est verifiee quand le champ est enregistre (champ inconnu,
+  fonction inconnue, nombre d'arguments, syntaxe : avec la position) ;
+  la valeur est recalculee a chaque enregistrement (apres les flux de
+  travail), par les commandes, a la publication et quand la formule
+  change. Elle n'est jamais saisie.
+- Cumul : SOMME, COMPTE, MIN, MAX ou MOYENNE d'un champ des
+  enregistrements d'une entite enfant (du Studio ou standard) dont le
+  champ de liaison designe celui-ci ; recalcule quand un enfant du Studio
+  est enregistre ou supprime, et a l'affichage de la fiche.
+Les valeurs calculees sont enregistrees dans la table : listes, vues,
+filtres et tris s'en servent. Un champ cite par une formule ou un cumul
+ne peut pas etre retire ; renomme, les formules suivent.
+
+Unites ajoutees (UNIT\STUDIO) : UPFORMUL (formules), UPREL (relations,
+suppression), UPFORMS (concepteur de formulaires, extensions), UPTHEME
+(theme), UPRES (ressources Web).
+
 Securite
 --------
 

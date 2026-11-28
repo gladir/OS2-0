@@ -3,12 +3,12 @@
   descendre, retirer), apercu de la publication (colonnes ajoutees ou
   retirees, donnees perdues), publication (nouvelle version de la table
   Btrieve, donnees recopiees et converties), suppression }
-Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta;
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta, UpCust;
 
 Var
   Rs : RecordSet;
   E : TEntity;
-  Err, Act, Url, Prev, L, Rep : String;
+  Err, Act, Url, Prev, L, Rep, Ch, Lk : String;
   Id, N, Lost, P : Integer;
 
 Begin
@@ -22,8 +22,10 @@ Begin
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
     Else If Act = 'field' Then
     Begin
+      Ch := Param('Choices'); Lk := Param('Lookup');
+      ComputedFromForm(Param('FType'), Ch, Lk);
       If FieldAdd(Id, Param('Name'), Param('Label'), Param('FType'), ParamInt('Size', 60), Ord(ParamBool('Required')),
-                  Param('Choices'), Param('Lookup'), Param('Section'), Ord(ParamBool('InList')), Err) Then
+                  Ch, Lk, Param('Section'), Ord(ParamBool('InList')), Err) Then
       Begin
         Flash('Champ ajouté.' + IfS(E.Published = 1, ' Publiez pour l''ajouter à la table.', ''));
         Response.Redirect(Url);
@@ -127,10 +129,11 @@ Begin
     FSelect('Type', 'FType', FieldTypes, 'Texte');
     FText('Taille (texte) ou décimales', 'Size', '60', False);
     FText('Choix (A|B|C) ou préfixe du numéro', 'Choices', '', False);
-    FSelect('Recherche vers', 'Lookup', '=|Account=Compte|Contact=Contact|Product=Produit|User=Utilisateur', '');
+    FSelect('Recherche vers', 'Lookup', '=|' + LookupTargets, '');
     FText('Section du formulaire', 'Section', 'Général', False);
     FCheck('Obligatoire', 'Required', False);
     FCheck('Dans la liste', 'InList', True);
+    ComputedInputs('', '', '');
     FButtons('Ajouter le champ', '');
     FormEnd;
   End;
