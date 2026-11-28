@@ -13019,10 +13019,27 @@ Begin
             EmitInstr('MOV EAX,' + IntToStr_(TypeSizeofIdx(SI)))
           Else
           Begin
-            { Chercher comme variable, puis suivre les suffixes .champ ^ [..] }
-            SI := GetVarTypeIdx(PI, Up);
-            LI := FindLocal(PI, Up);
-            If (SI < 0) And (LI >= 0) Then SI := ProcTab^[PI]^.Locals^[LI].TypeIdx;
+            { Chercher comme champ d'un WITH actif (il masque les variables du
+              meme nom), puis comme variable ; suivre ensuite les suffixes
+              .champ ^ [..]. Sans le WITH, SizeOf(Champ) valait 4 :
+              FillChar(Progress, SizeOf(Progress), 255) dans un WITH ne
+              remplissait que 4 octets (decodeur JPEG de PAINT.PAS) }
+            WI := -1;
+            If WithDepth > 0 Then WI := WithFieldIndex(Up, WFOfs);
+            If WI >= 0 Then
+            Begin
+              SI := WithTypeIdx[WI];
+              LI := -1;
+              For WJ := 0 To TypeTab^[SI]^.FieldCount - 1 Do
+                If TypeTab^[SI]^.Fields^[WJ].Name = Up Then LI := TypeTab^[SI]^.Fields^[WJ].TypeIdx;
+              SI := LI;
+            End
+            Else
+            Begin
+              SI := GetVarTypeIdx(PI, Up);
+              LI := FindLocal(PI, Up);
+              If (SI < 0) And (LI >= 0) Then SI := ProcTab^[PI]^.Locals^[LI].TypeIdx;
+            End;
             Inc(EP);
             While (Not EPAtEnd) And (SI >= 0) And (SI < TypeCount) And
                   (((TokenPool^[EP]^.Kind = TK_PUNCT) And

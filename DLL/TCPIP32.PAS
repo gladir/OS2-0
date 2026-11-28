@@ -756,8 +756,25 @@ End;
 { ==================================================================== }
 
 Var
-  DhcpXid, DhcpGot, DhcpOffer : LongInt;
+  DhcpXid, DhcpGot, DhcpOffer, DhcpT0, DhcpNakSrv : LongInt;
   DhcpPkt : Array[0..599] Of Byte;
+  { journal de la derniere configuration (TCPIPDHCPLOG, IPCONFIG /RENEW) :
+    code, deux arguments, ms depuis le debut ; codes : 1 attente du lien,
+    2 lien actif (ms), 3 lien inactif, 4 DHCPDISCOVER (essai, attente ms),
+    5 DHCPOFFER (adresse, serveur), 6 pas d'offre (essai, trames recues),
+    7 DHCPREQUEST (adresse, serveur), 8 DHCPACK (adresse, bail s),
+    9 DHCPNAK (serveur), 10 pas d'accuse (adresse), 11 configuration
+    (masque, passerelle), 12 DNS (serveur), 13 echec, 14 ancienne adresse
+    liberee (adresse), 15 adresse fixe (SET IP_ADDRESS) }
+  DEvN : LongInt;
+  DEv : Array[0..63, 0..3] Of LongInt;
+
+Procedure DLog(C, A, B : LongInt);
+Begin
+  If DEvN > 63 Then Exit;
+  DEv[DEvN, 0] := C; DEv[DEvN, 1] := A; DEv[DEvN, 2] := B; DEv[DEvN, 3] := KTicks - DhcpT0;
+  Inc(DEvN);
+End;
 
 Procedure DhcpBuild(MsgType : LongInt);
 Var A, K, O : LongInt;
@@ -766,11 +783,18 @@ Begin
   ZeroMem(A, 600);
   DhcpPkt[0] := 1; DhcpPkt[1] := 1; DhcpPkt[2] := 6;
   Put32(A + 4, DhcpXid);
+  { secondes ecoulees depuis le debut (certains serveurs attendent) }
+  Put16(A + 8, ((KTicks - DhcpT0) Div 1000) And $FFFF);
   Put16(A + 10, $8000);                                { reponse en diffusion }
   For K := 0 To 5 Do DhcpPkt[28 + K] := Mac[K];
   Put32(A + 236, $63825363);
   O := 240;
   DhcpPkt[O] := 53; DhcpPkt[O + 1] := 1; DhcpPkt[O + 2] := MsgType; O := O + 3;
+  { identifiant du client (type 1 : Ethernet, adresse MAC) ; taille maximale du message }
+  DhcpPkt[O] := 61; DhcpPkt[O + 1] := 7; DhcpPkt[O + 2] := 1;
+  For K := 0 To 5 Do DhcpPkt[O + 3 + K] := Mac[K];
+  O := O + 9;
+  DhcpPkt[O] := 57; DhcpPkt[O + 1] := 2; Put16(A + O + 2, 1500); O := O + 4;
   If MsgType = 3 Then
   Begin
     DhcpPkt[O] := 50; DhcpPkt[O + 1] := 4; Put32(A + O + 2, DhcpOffer); O := O + 6;
@@ -819,35 +843,78 @@ Begin
     If Mask = 0 Then Mask := -256;
     DhcpGot := 2;
   End
-  Else If Typ = 6 Then DhcpGot := 3;
+  Else If (Typ = 6) And (DhcpGot = 1) Then
+  Begin
+    DhcpNakSrv := Sv;
+    DhcpGot := 3;
+  End;
 End;
 
+{ Configuration par DHCP (RFC 2131) : un seul identifiant (xid) pour
+  toute la demande, DHCPDISCOVER renvoye apres 2, 4, 8, 8 puis 8 s (un
+  routeur qui verifie d'abord que l'adresse est libre, par ARP ou ping,
+  repond souvent apres plus de 2 s : sa reponse n'est plus jetee) ;
+  DHCPREQUEST renvoye une fois ; DHCPNAK : on recommence. Le lien de la
+  carte est attendu 6 s (carte rebranchee, reseau change dans
+  VirtualBox : NAT -> Acces par pont). Chaque etape va au journal
+  (TCPIPDHCPLOG). }
 Function DhcpRun : Boolean;
-Var Try_, T : LongInt;
+Var Try_, T, Wait, Rx0, Rq, Old : LongInt;
 Begin
   DhcpRun := False;
+  DhcpT0 := KTicks;
+  DEvN := 0;
+  Old := MyIp;
   MyIp := 0; Mask := 0; Gw := 0;
-  For Try_ := 1 To 4 Do
+  If Old <> 0 Then DLog(14, Old, 0);
+  If LinkState = 0 Then
   Begin
-    DhcpXid := KTicks * 2654435 + Try_ * 7919 + Mac[5];
+    DLog(1, 0, 0);
+    T := KTicks;
+    While (LinkState = 0) And (KTicks - T < 6000) Do Idle;
+    If LinkState = 0 Then DLog(3, 0, 0) Else DLog(2, KTicks - T, 0);
+  End;
+  DhcpXid := KTicks * 2654435 + Mac[4] * 7919 + Mac[5];
+  Wait := 2000;
+  For Try_ := 1 To 5 Do
+  Begin
     DhcpGot := 0;
     DhcpBuild(1);
+    Rx0 := RxPkts;
     Dummy := Ord(UdpSend(-1, 68, 67, LongInt(@DhcpPkt), 300));
+    DLog(4, Try_, Wait);
     T := KTicks;
-    While (DhcpGot = 0) And (KTicks - T < 2000) Do Idle;
-    If DhcpGot = 1 Then
+    While (DhcpGot = 0) And (KTicks - T < Wait) Do Idle;
+    If DhcpGot = 0 Then
     Begin
-      DhcpBuild(3);
-      Dummy := Ord(UdpSend(-1, 68, 67, LongInt(@DhcpPkt), 300));
-      T := KTicks;
-      While (DhcpGot = 1) And (KTicks - T < 2000) Do Idle;
+      DLog(6, Try_, RxPkts - Rx0);
+      If Wait < 8000 Then Wait := Wait * 2;
+    End
+    Else
+    Begin
+      DLog(5, DhcpOffer, DhcpSrv);
+      For Rq := 1 To 2 Do
+        If DhcpGot = 1 Then
+        Begin
+          DhcpBuild(3);
+          Dummy := Ord(UdpSend(-1, 68, 67, LongInt(@DhcpPkt), 300));
+          DLog(7, DhcpOffer, DhcpSrv);
+          T := KTicks;
+          While (DhcpGot = 1) And (KTicks - T < 3000) Do Idle;
+        End;
       If DhcpGot = 2 Then
       Begin
+        DLog(8, MyIp, Lease);
+        DLog(11, Mask, Gw);
+        DLog(12, Dns, 0);
         DhcpRun := True;
         Exit;
       End;
+      If DhcpGot = 3 Then DLog(9, DhcpNakSrv, 0) Else DLog(10, DhcpOffer, 0);
+      MyIp := 0;
     End;
   End;
+  DLog(13, 0, 0);
 End;
 
 { configuration de l'interface (au premier usage) }
@@ -859,7 +926,7 @@ Begin
   If Ready = 2 Then
   Begin
     T := KTicks;
-    While (Ready = 2) And (KTicks - T < 20000) Do Idle;
+    While (Ready = 2) And (KTicks - T < 45000) Do Idle;
     If Ready = 2 Then Ready := 0;
   End;
   If Ready = 0 Then
@@ -877,6 +944,8 @@ Begin
         If Mask = 0 Then Mask := -256;
         Gw := ParseIp(Env('IP_GATEWAY'));
         Dns := ParseIp(Env('IP_DNS'));
+        DEvN := 0; DhcpT0 := KTicks;
+        DLog(15, MyIp, Mask);
         Ready := 1;
       End
       Else
@@ -2316,6 +2385,30 @@ Begin
   TcpipInfo := RdL(P);
 End;
 
+{ journal de la derniere configuration : P <- DEvN evenements de 16
+  octets (code, argument 1, argument 2, ms depuis le debut), Max au plus ;
+  rend le nombre d'evenements (IPCONFIG /RENEW les affiche pendant la
+  demande, faite dans un autre fil) }
+Function TcpipDhcpLog(P, Max : LongInt) : LongInt;
+Var K, J : LongInt;
+Begin
+  { Max < 0 : vider le journal (avant une nouvelle demande) }
+  If Max < 0 Then
+  Begin
+    DEvN := 0;
+    TcpipDhcpLog := 0;
+    Exit;
+  End;
+  K := DEvN;
+  If K > Max Then K := Max;
+  For J := 0 To K - 1 Do
+  Begin
+    WrL(P + J * 16, DEv[J, 0]); WrL(P + J * 16 + 4, DEv[J, 1]);
+    WrL(P + J * 16 + 8, DEv[J, 2]); WrL(P + J * 16 + 12, DEv[J, 3]);
+  End;
+  TcpipDhcpLog := DEvN;
+End;
+
 { refaire la configuration (DHCP) }
 Function TcpipRenew : LongInt;
 Begin
@@ -2343,6 +2436,7 @@ Exports
   SoSystem Index 902 Name 'sosystem',
   SoAbort Index 903 Name 'soabort',
   TcpipStats Index 904 Name 'TCPIPSTATS',
+  TcpipDhcpLog Index 905 Name 'TCPIPDHCPLOG',
   Os2Select Index 12 Name 'select',
   BsdSelect Index 32 Name 'bsdselect',
   Accept Index 1 Name 'accept',
