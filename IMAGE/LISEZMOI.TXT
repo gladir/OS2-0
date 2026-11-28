@@ -1489,6 +1489,10 @@ ASP : Server.CreateObject("ADODB.Connection"), .Open, .Execute, Rs("Nom"),
 Rs.EOF, Rs.MoveNext. Une page qui attend sa base ne bloque pas le serveur ;
 les connexions restent en reserve d'une requete a l'autre. Pas de TLS vers
 la base ni de SQL Server pour l'instant. WEBSRV /DBTEST : MD5, SHA-1, SCRAM.
+Console : Appliquer et Creer un certificat auto-signe montrent leurs etapes
+dans la barre d'etat (enregistrement, relecture par le serveur, chargement
+du certificat) et leurs erreurs (certificat impossible a creer, port pris,
+serveur muet apres 15 s).
 Bases Btrieve locales, en lecture et en ecriture, sans BTRIEVE.EXE :
   Connexion := Database.Connect('FOLDER=madossierbtrieve');
 un dossier de fichiers .DAT decrit par FILE.DDF, FIELD.DDF et INDEX.DDF

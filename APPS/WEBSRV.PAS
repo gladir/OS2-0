@@ -242,6 +242,7 @@ Type
     SiteState : Array[0..MaxSites - 1] Of LongInt;    { 0 arrete, 1 demarre, 2 erreur }
     SiteId : Array[0..MaxSites - 1] Of LongInt;
     LastMsg : String[127];
+    SiteMsg : Array[0..MaxSites - 1] Of String[79];  { erreur du site (certificat, port) }
     ConnIp, ConnUrl : Array[0..15] Of LongInt;        { reserve }
   End;
   PStatRec = ^TStat;
@@ -26706,7 +26707,9 @@ Begin
     Shm := @StatLocal;
     Exit;
   End;
-  If DosAllocSharedMem(LongInt(@P), Z('\SHAREMEM\WEBSRV'), 4096, $13) = 0 Then
+  { taille de TStat arrondie a la page (OS2PC range chaque String[n] d'un
+    enregistrement sur 256 octets : SiteMsg seul en prend 4 Ko) }
+  If DosAllocSharedMem(LongInt(@P), Z('\SHAREMEM\WEBSRV'), (SizeOf(TStat) + 4095) And Not 4095, $13) = 0 Then
   Begin
     Shm := Pointer(P);
     FillChar(Shm^, SizeOf(TStat), 0);
@@ -26745,6 +26748,7 @@ Begin
     Shm^.SiteReq[I] := Sites[I].Requests;
     Shm^.SiteOut[I] := Sites[I].BytesOut;
     Shm^.SiteId[I] := Sites[I].Id;
+    Shm^.SiteMsg[I] := Copy(Sites[I].Status, 1, 79);
     If Not Sites[I].Used Then Shm^.SiteState[I] := 0
     Else If Sites[I].Status <> '' Then Shm^.SiteState[I] := 2
     Else If Sites[I].Started Then Shm^.SiteState[I] := 1
@@ -26984,7 +26988,7 @@ End;
 
 { toutes les secondes : delais, journal, etat partage, commandes }
 Procedure Housekeeping;
-Var C, Idle, Lim : LongInt;
+Var C, Idle, Lim, Seq : LongInt;
 Begin
   LastHouse := PTicks;
   For C := 0 To MaxConn - 1 Do
@@ -27001,7 +27005,9 @@ Begin
   StatUpdate;
   If Shm^.CmdSeq <> Shm^.CmdAck Then
   Begin
-    Shm^.CmdAck := Shm^.CmdSeq;
+    { l'accuse de reception suit le travail : la console lit alors l'etat
+      des sites (certificat, ports) apres la relecture }
+    Seq := Shm^.CmdSeq;
     If Shm^.Cmd = cmdStop Then
     Begin
       SysLog('Arret demande par la console.');
@@ -27012,7 +27018,9 @@ Begin
       SysLog('Configuration relue.');
       CfgLoad;
       OpenListeners;
+      StatUpdate;
     End;
+    Shm^.CmdAck := Seq;
   End;
 End;
 
@@ -27717,7 +27725,7 @@ End;
 { suivi d'Appliquer : le serveur a-t-il relu la configuration ? Rend le
   message d'erreur d'un site (certificat, port) s'il y en a un }
 Procedure WaitCheck;
-Var I, Bad : LongInt;
+Var I, Bad : LongInt; E : String;
 Begin
   If WaitSeq = 0 Then Exit;
   If Not Alive Then
@@ -27729,14 +27737,19 @@ Begin
   If Shm^.CmdAck = WaitSeq Then
   Begin
     WaitSeq := 0;
-    Bad := 0;
-    For I := 0 To MaxSites - 1 Do If Shm^.SiteState[I] = 2 Then Inc(Bad);
-    If Bad = 0 Then StatusMsg := WaitWhat + ' et relue par le serveur : tout est en marche.'
+    Bad := 0; E := '';
+    For I := 0 To MaxSites - 1 Do
+      If Shm^.SiteState[I] = 2 Then
+      Begin
+        Inc(Bad);
+        If E = '' Then E := 'site ' + IStr(Shm^.SiteId[I]) + ' : ' + Shm^.SiteMsg[I];
+      End;
+    If Bad = 0 Then StatusMsg := WaitWhat + ' ; le serveur a relu la configuration : tout est en marche.'
     Else
     Begin
-      StatusMsg := WaitWhat + ' et relue ; erreur : ' + Shm^.LastMsg;
-      MsgErr('Le serveur a relu la configuration, mais un site est en erreur :' + #10 + Shm^.LastMsg +
-             #10 + 'Voyez le Journal du serveur.');
+      StatusMsg := WaitWhat + ' ; erreur, ' + E;
+      MsgErr('Le serveur a relu la configuration, mais un site est en erreur :' + #10 + E + #10 +
+             'Voyez aussi le Journal du serveur.');
     End;
     BuildPanel;
   End
@@ -28335,7 +28348,9 @@ Begin
       Begin
         Dummy := Field('Fichier PEM :', Sites[I].Cert, 12, 280, False);
         AddLbl(12, 40, 'Vide : ' + CertFile(I), cGray);
-        If PExists(CertFile(I)) Then AddLbl(12, 62, 'Certificat pr'#130'sent ; nom (CN) : ' + CertName(I), cDGreen)
+        If Alive And (Shm^.SiteState[I] = 2) And (Shm^.SiteMsg[I] <> '') Then
+          AddLbl(12, 62, 'Erreur du serveur : ' + Shm^.SiteMsg[I], cRed)
+        Else If PExists(CertFile(I)) Then AddLbl(12, 62, 'Certificat pr'#130'sent ; nom (CN) : ' + CertName(I), cDGreen)
         Else AddLbl(12, 62, 'Aucun certificat : il sera cr'#130#130' au d'#130'marrage (CN ' + CertName(I) + ').', cMaroon);
         If Not SiteHasTls(I) Then AddLbl(12, 80, 'Ce site n''a pas de liaison https.', cGray);
         Dummy := AddCtl(WC_BUTTON, BS_PUSHBUTTON, 'Cr'#130'er un certificat auto-sign'#130, 12, 106, 260, 26, 0, cmMakeCert);
