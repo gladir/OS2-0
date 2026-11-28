@@ -17624,6 +17624,7 @@ Function PSp(N : LongInt) : String;
 Var S : String;
 Begin
   S := '';
+  If N > 255 Then N := 255;
   While Length(S) < N Do S := S + ' ';
   PSp := S;
 End;
@@ -27274,6 +27275,10 @@ Var
   ReqHist, ConnHist : Array[0..59] Of LongInt;
   LastReqCnt, HistN : LongInt;
   LastAlive : Boolean;
+  { Appliquer / Creer un certificat : relecture attendue du serveur
+    (numero de commande, depuis quand, ce qui a ete fait) }
+  WaitSeq, WaitT : LongInt;
+  WaitWhat : String[79];
   ConfigSys : String;
   { boite de saisie }
   DFrame, DClient, DN : LongInt;
@@ -27681,12 +27686,20 @@ Begin
   Else SiteState := 'D'#130'marr'#130;
 End;
 
+Procedure PaintStatus; Forward;
+Procedure BuildPanel; Forward;
+
 { enregistrer et faire relire la configuration au serveur }
 Procedure SaveCfg;
 Begin
+  StatusMsg := 'Enregistrement de ' + WwwData + '\WEBSRV.CFG...';
+  PaintStatus;
   If Not CfgSave Then
   Begin
-    MsgErr('Impossible d''enregistrer ' + CfgPath + '.');
+    StatusMsg := 'Erreur : ' + CfgPath + ' n''a pas pu '#136'tre '#130'crit.';
+    PaintStatus;
+    MsgErr('Impossible d''enregistrer ' + CfgPath + '.' + #10 +
+           'V'#130'rifiez que l''unit'#130' n''est pas pleine ni en lecture seule.');
     Exit;
   End;
   Dirty := False;
@@ -27694,9 +27707,44 @@ Begin
   Begin
     Shm^.Cmd := cmdReload;
     Inc(Shm^.CmdSeq);
-    StatusMsg := 'Configuration enregistr'#130'e et relue par le serveur.';
+    WaitSeq := Shm^.CmdSeq; WaitT := PTicks; WaitWhat := 'Configuration enregistr'#130'e';
+    StatusMsg := 'Configuration enregistr'#130'e ; relecture par le serveur (PID ' + IStr(Shm^.Pid) + ')...';
   End
-  Else StatusMsg := 'Configuration enregistr'#130'e (' + CfgPath + ').';
+  Else StatusMsg := 'Configuration enregistr'#130'e (' + CfgPath + ') ; le serveur est arr'#136't'#130'.';
+  PaintStatus;
+End;
+
+{ suivi d'Appliquer : le serveur a-t-il relu la configuration ? Rend le
+  message d'erreur d'un site (certificat, port) s'il y en a un }
+Procedure WaitCheck;
+Var I, Bad : LongInt;
+Begin
+  If WaitSeq = 0 Then Exit;
+  If Not Alive Then
+  Begin
+    WaitSeq := 0;
+    StatusMsg := WaitWhat + ' ; le serveur s''est arr'#136't'#130' avant de la relire.';
+    Exit;
+  End;
+  If Shm^.CmdAck = WaitSeq Then
+  Begin
+    WaitSeq := 0;
+    Bad := 0;
+    For I := 0 To MaxSites - 1 Do If Shm^.SiteState[I] = 2 Then Inc(Bad);
+    If Bad = 0 Then StatusMsg := WaitWhat + ' et relue par le serveur : tout est en marche.'
+    Else
+    Begin
+      StatusMsg := WaitWhat + ' et relue ; erreur : ' + Shm^.LastMsg;
+      MsgErr('Le serveur a relu la configuration, mais un site est en erreur :' + #10 + Shm^.LastMsg +
+             #10 + 'Voyez le Journal du serveur.');
+    End;
+    BuildPanel;
+  End
+  Else If PTicks - WaitT > 15000 Then
+  Begin
+    WaitSeq := 0;
+    StatusMsg := WaitWhat + ', mais le serveur n''a pas r'#130'pondu en 15 s (Red'#130'marrer le serveur ?).';
+  End;
 End;
 
 { CONFIG.SYS : chemin (lecteur d'amorcage) }
@@ -28988,20 +29036,31 @@ Begin
 End;
 
 Procedure NewCert(I : LongInt);
+Var F : String;
 Begin
   If (I < 0) Or Not Sites[I].Used Then I := 0;
-  StatusMsg := 'Cr'#130'ation du certificat...';
+  F := CertFile(I);
+  StatusMsg := 'Cr'#130'ation du certificat : cl'#130' ECDSA P-256, signature, '#130'criture de ' + F + '...';
   PaintStatus;
-  If CreateCertFile(CertFile(I), CertName(I), MyIpAddr) Then
+  PMkDir(WwwData + '\CERTS');
+  If CreateCertFile(F, CertName(I), MyIpAddr) And PExists(F) Then
   Begin
-    StatusMsg := 'Certificat auto-sign'#130' cr'#130#130' : ' + CertFile(I) + ' (CN ' + CertName(I) + ').';
+    StatusMsg := 'Certificat auto-sign'#130' cr'#130#130' : ' + F + ' (CN ' + CertName(I) + ').';
     If Alive Then
     Begin
       Shm^.Cmd := cmdReload;
       Inc(Shm^.CmdSeq);
+      WaitSeq := Shm^.CmdSeq; WaitT := PTicks; WaitWhat := 'Certificat cr'#130#130;
+      StatusMsg := 'Certificat cr'#130#130' (' + F + ') ; chargement par le serveur...';
     End;
+    If SelKind = nkCert Then BuildPanel;
   End
-  Else MsgErr('Impossible d''''crire ' + CertFile(I) + '.');
+  Else
+  Begin
+    StatusMsg := 'Erreur : le certificat n''a pas pu '#136'tre '#130'crit (' + F + ').';
+    MsgErr('Impossible d'''#130'crire ' + F + '.' + #10 + 'V'#130'rifiez le chemin du fichier PEM et le dossier.');
+  End;
+  PaintStatus;
 End;
 
 { Appliquer un formulaire }
@@ -29703,6 +29762,7 @@ Begin
   If LastAlive Then ConnHist[HistN] := Shm^.CurConn Else ConnHist[HistN] := 0;
   LastReqCnt := R;
   HistN := (HistN + 1) Mod 60;
+  WaitCheck;
   If Was <> LastAlive Then
   Begin
     If LastAlive Then StatusMsg := 'Serveur Web en marche (PID ' + IStr(Shm^.Pid) + ').'

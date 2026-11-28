@@ -20675,8 +20675,13 @@ Begin
       Exit;
     End;
 
-    { Appel de procedure/fonction ? }
+    { Appel de procedure/fonction ? Un champ d un WITH actif masque les
+      sous-programmes du meme nom (portee la plus interne, comme en Pascal) :
+      With Sites[K] Do YesNo(Psp) lit le champ Psp et n appelle pas la
+      fonction globale PSp (WEBSRV : CfgSave tournait sans fin, la console
+      figeait OS/2-0 sur Appliquer) }
     SI := SymFind(Up);
+    If (SI >= 0) And (WithDepth > 0) And (WithFieldIndex(Up, WFOfs) >= 0) Then SI := -1;
     If (SI >= 0) And (SymTab^[SI]^.Kind = SK_PROC) And (Not SymTab^[SI]^.IsExternal) And
        Not ((EP + 1 < EPEnd) And (TokenPool^[EP + 1]^.Kind = TK_PUNCT) And
             (TokIsP(EP + 1, '('))) Then
@@ -20705,8 +20710,8 @@ Begin
       Exit;
     End;
 
-    { Verifier aussi dans ProcTab }
-    If SI < 0 Then
+    { Verifier aussi dans ProcTab (sauf champ d un WITH actif) }
+    If (SI < 0) And Not ((WithDepth > 0) And (WithFieldIndex(Up, WFOfs) >= 0)) Then
     Begin
       LI := 0;
       While LI < ProcCount Do
@@ -30588,8 +30593,10 @@ Begin
       Exit;
     End;
 
-    { Appel de proc (dans SymTab) }
+    { Appel de proc (dans SymTab) ; un champ d un WITH actif masque la
+      procedure du meme nom (With R Do Champ := ...) }
     SI := SymFind(Up);
+    If (SI >= 0) And (WithDepth > 0) And (WithFieldIndex(Up, FOfs) >= 0) Then SI := -1;
     If (SI >= 0) And (SymTab^[SI]^.Kind = SK_PROC) Then
     Begin
       Inc(EP);
@@ -30609,7 +30616,8 @@ Begin
          ((ProcTab^[LI]^.ParentIdx < 0) Or SymNestVisible(ProcTab^[LI]^.ParentIdx)) Then Break;
       Inc(LI);
     End;
-    If (LI < ProcCount) And (Not ProcTab^[LI]^.IsFunction) Then
+    If (LI < ProcCount) And (Not ProcTab^[LI]^.IsFunction) And
+       Not ((WithDepth > 0) And (WithFieldIndex(Up, FOfs) >= 0)) Then
     Begin
       Inc(EP);
       ParseFuncCall(PI, Up);
