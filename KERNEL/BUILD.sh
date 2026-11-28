@@ -128,6 +128,7 @@
 #     DosFSAttach, NET USE, Explorateur OS2-Zero) et les pilotes reseau DLL/E1000.PAS (Intel PRO/1000)
 #     (SMB.IFS exporte SMBSTATUS et SMBCANCEL, TCPIP32.DLL soabort et TCPIPSTATS : boite de
 #     progression non bloquante de Connecter un lecteur reseau dans l'Explorateur OS2-Zero)
+#     (TCPIP32.DLL : DHCP a attentes croissantes, journal TCPIPDHCPLOG lu par IPCONFIG /RENEW)
 #     et DLL/PCNET.PAS (AMD PCnet), et leurs programmes d'essai TESTDOS, TESTFKA,
 #     TESTHPFS, TESTVIO, TESTMOU, TESTNLS, TESTKBD, TESTMON, TESTMSG,
 #     TESTNMP, TESTSES, TESTQUE, TESTPFS, TESTRM, TESTSM, TESTHLP,

@@ -178,6 +178,7 @@ ECHO == VirtualBox (VBOXGST.DLL), VMware (VMWTOOLS.DLL) et reseau : TCPIP32.DLL,
 FOR %%B IN (VBOXGST VMWTOOLS TCPIP32 TLS32 E1000 PCNET) DO ..\BUILD\OS2PC -Q ..\DLL\%%B.PAS ..\BUILD\CD\%%B.DLL
 ECHO == Lecteurs reseau : SMB.IFS (client SMB2 des partages Windows et Samba)
 REM SMB.IFS : SMBSTATUS et SMBCANCEL (boite de progression de l'Explorateur, Annuler)
+REM TCPIP32.DLL : DHCP a attentes croissantes, TCPIPDHCPLOG (etapes de IPCONFIG /RENEW)
 ..\BUILD\OS2PC -Q ..\DLL\SMB.PAS ..\BUILD\CD\SMB.IFS
 ECHO == Multimedia : MDM.DLL et pilotes SBAUDIO.DLL, ICHAUDIO.DLL, ESAUDIO.DLL
 FOR %%B IN (MDM SBAUDIO ICHAUDIO ESAUDIO) DO ..\BUILD\OS2PC -Q ..\DLL\%%B.PAS ..\BUILD\CD\%%B.DLL

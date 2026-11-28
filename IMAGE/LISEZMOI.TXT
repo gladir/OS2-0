@@ -1679,6 +1679,10 @@ gethostbyname...). Commandes :
   WGET http[s]://hote[:port]/chemin [fichier]
   IPCONFIG [/ALL] [/RENEW]  configuration IP comme sous Windows (carte,
                       adresse physique, DHCP et son serveur, bail, DNS)
+                      /RENEW affiche chaque etape (DHCPDISCOVER, OFFER,
+                      REQUEST, ACK ou NAK, essais, trames recues) ; le
+                      DHCP attend 2, 4, 8, 8 et 8 s (routeur lent, reseau
+                      change dans VirtualBox : NAT -> Acces par pont)
   CURL [options] url  transfert http:// et https:// comme curl : -o, -O,
                       -I, -i, -X, -d, -H, -A, -L, -s, -v, -f, -x proxy
                       (sinon SET HTTPS_PROXY ou HTTP_PROXY), -k

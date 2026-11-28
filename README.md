@@ -139,7 +139,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>IPCONFIG.PAS</b></td>
-			<td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO).</td>
+			<td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO). <code>/RENEW</code> affiche chaque étape du DHCP pendant la demande (TCPIPDHCPLOG) et un diagnostic en cas d'échec.</td>
 		</tr>
 		<tr>
 			<td><b>LABEL.PAS</b></td>
@@ -402,7 +402,7 @@ Le compilateur <b>OS2PC.PAS</b> (« OS/2 Pascal Compiler », dossier <b>TOOLS</b
 	<tr><td><b>-COS2</b></td><td>Destination par défaut : programme 32 bits pour OS/2-0 (CMD.EXE et les commandes), dont les importations sont liées par le noyau. Un source commençant par <code>Library</code> produit une DLL (clause <code>exports nom [Name 'externe'] [Index ordinal]</code>, jusqu'à 4095 exportations, base préférée fixée par <code>{$IMAGEBASE $00D00000}</code>, section <code>.reloc</code> produite pour que le noyau puisse la reloger ; une constante <code>Const NOM = 'texte';</code> ou entière peut aussi être exportée comme donnée) ; une fonction déclarée <code>External 'DLL' [Name 'nom']</code> est importée de cette DLL.</td></tr>
 </table>
 
-OS2PC accepte aussi la syntaxe de Free Pascal qu'utilisent les programmes écrits pour lui (comme <b>APPS/PAINT.PAS</b>, Paint) : <code>AnsiString</code> à compteur de références (<code>{$H+}</code>), <code>Int64</code> et <code>QWord</code>, <code>PByte</code>, <code>PtrUInt</code> et l'arithmétique des pointeurs, tableaux dynamiques (<code>SetLength</code>) et paramètres tableaux ouverts, types procéduraux, procédures imbriquées appelées par une procédure sœur (lien statique), <code>Try</code> ... <code>Except</code> / <code>Finally</code> et <code>Raise</code>. Ces ajouts viennent du compilateur de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a>, un descendant d'OS2PC, et y ont été réintégrés. Comme Turbo Pascal, OS2PC signale maintenant un identificateur inconnu (au lieu d'une adresse nulle) et un identificateur déclaré deux fois dans une même portée. Une procédure ou une fonction imbriquée n'est visible que dans la routine qui la contient : une variable globale du même nom déclarée plus loin (la variable <code>T</code> du Traducteur de langue après <code>LaMatchVerb.T</code>) ou un champ lu dans un <code>With</code> (<code>ID</code>, <code>Tag</code>, <code>W</code>, <code>B</code> des décodeurs d'images de Paint) ne prend plus l'adresse du sous-programme imbriqué.
+OS2PC accepte aussi la syntaxe de Free Pascal qu'utilisent les programmes écrits pour lui (comme <b>APPS/PAINT.PAS</b>, Paint) : <code>AnsiString</code> à compteur de références (<code>{$H+}</code>), <code>Int64</code> et <code>QWord</code>, <code>PByte</code>, <code>PtrUInt</code> et l'arithmétique des pointeurs, tableaux dynamiques (<code>SetLength</code>) et paramètres tableaux ouverts, types procéduraux, procédures imbriquées appelées par une procédure sœur (lien statique), <code>Try</code> ... <code>Except</code> / <code>Finally</code> et <code>Raise</code>. Ces ajouts viennent du compilateur de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a>, un descendant d'OS2PC, et y ont été réintégrés. Comme Turbo Pascal, OS2PC signale maintenant un identificateur inconnu (au lieu d'une adresse nulle) et un identificateur déclaré deux fois dans une même portée. Une procédure ou une fonction imbriquée n'est visible que dans la routine qui la contient : une variable globale du même nom déclarée plus loin (la variable <code>T</code> du Traducteur de langue après <code>LaMatchVerb.T</code>) ou un champ lu dans un <code>With</code> (<code>ID</code>, <code>Tag</code>, <code>W</code>, <code>B</code> des décodeurs d'images de Paint) ne prend plus l'adresse du sous-programme imbriqué. Dans un <code>With</code>, <code>SizeOf(Champ)</code> donne la taille du champ (il valait 4) : <code>FillChar(Progress, SizeOf(Progress), 255)</code> ne remplissait que 4 octets, et le décodeur JPEG de Paint refusait toutes les images (« Impossible de charger »), d'un lecteur réseau comme d'un disque.
 
 <h3>Multitâche et sessions</h3>
 
@@ -1829,6 +1829,23 @@ OS/2-0 reconnaît maintenant le matériel des machines virtuelles de <b>VirtualB
 </table>
 
 <b>IPCONFIG</b> et <b>CURL</b> sont les commandes de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a>, portées des API Win32 vers celles d'OS/2. IPCONFIG lisait IPHLPAPI.DLL (GetAdaptersInfo, GetNetworkParams) ; il lit maintenant la pile elle-même (TCPIP32.DLL, point d'entrée TCPIPINFO, qui donne aussi le serveur DHCP). CURL passait par WININET.DLL ; il parle maintenant HTTP/1.1 sur les sockets de TCPIP32.DLL et chiffre les adresses https:// par TLS32.DLL (TLS 1.3 et 1.2, certificat non vérifié). Il décode les corps « chunked », suit les redirections (-L, au plus 10) et passe par un proxy : requête absolue en http://, tunnel CONNECT en https://. Il rend les codes de sortie de curl : 6 hôte inconnu, 7 connexion, 22 erreur HTTP avec -f, 35 TLS, 47 trop de redirections. IPCONFIG suit la variable LANGUAGE (EN : anglais).
+
+<b>IPCONFIG /RENEW</b> affiche maintenant chaque étape pendant qu'elle se déroule (la demande DHCP tourne dans un fil et IPCONFIG lit le journal de TCPIP32.DLL, point d'entrée <code>TCPIPDHCPLOG</code>) : ancienne adresse libérée, attente du lien de la carte, DHCPDISCOVER (essai et attente), DHCPOFFER (serveur et adresse proposée), DHCPREQUEST, DHCPACK (bail) ou DHCPNAK, puis masque, passerelle et DNS. Le client DHCP garde le même identifiant (xid) pendant toute la demande et renvoie DHCPDISCOVER après 2, 4, 8, 8 puis 8 s : un routeur domestique qui vérifie d'abord que l'adresse est libre (ARP ou ping) répond souvent après plus de 2 s, et sa réponse était jetée (nouvel identifiant à chaque essai de 2 s) ; c'est ce qui laissait OS/2-0 sans adresse après le passage de VirtualBox de NAT à « Accès par pont ». DHCPREQUEST est renvoyé une fois, un DHCPNAK fait recommencer, le lien de la carte est attendu 6 s, et la demande porte l'identifiant du client (option 61). En cas d'échec, le nombre de trames reçues pendant l'attente donne le diagnostic : aucune trame (câble, ou carte de l'hôte choisie dans « Accès par pont ») ou des trames mais aucun serveur DHCP (routeur, ou adresse fixe par <code>SET IP_ADDRESS</code>).
+
+<pre>
+[C:\]IPCONFIG /RENEW
+
+Renouvellement de l'adresse IP de lan0 (DHCP)...
+  [0,0 s] Ancienne adresse 10.0.2.15 libérée.
+  [0,0 s] DHCPDISCOVER envoyé en diffusion (essai 1/5, attente 2 s)...
+  [2,0 s] Aucune offre (essai 1) ; 0 trame(s) reçue(s) pendant l'attente.
+  [2,0 s] DHCPDISCOVER envoyé en diffusion (essai 2/5, attente 4 s)...
+  [2,6 s] DHCPOFFER du serveur 192.168.1.1 : adresse proposée 192.168.1.50.
+  [2,6 s] DHCPREQUEST : demande de l'adresse 192.168.1.50 au serveur 192.168.1.1...
+  [2,7 s] DHCPACK : adresse 192.168.1.50 attribuée, bail de 86400 s.
+  [2,7 s] Masque 255.255.255.0, passerelle 192.168.1.1.
+  [2,7 s] Serveur DNS 192.168.1.1.
+</pre>
 
 <pre>
 [C:\]IPCONFIG /ALL

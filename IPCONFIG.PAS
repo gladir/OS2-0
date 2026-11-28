@@ -18,6 +18,15 @@ Program IPCONFIG;
   description de la carte, l'adresse physique, le DHCP (serveur, bail) et
   le serveur DNS ; /RENEW refait la configuration (nouvelle demande DHCP).
 
+  /RENEW affiche chaque etape pendant qu'elle se deroule : la demande
+  DHCP tourne dans un fil (DosCreateThread) et IPCONFIG lit le journal de
+  TCPIP32.DLL (TCPIPDHCPLOG) : ancienne adresse liberee, attente du lien
+  de la carte, DHCPDISCOVER (essai, attente), DHCPOFFER (serveur,
+  adresse), DHCPREQUEST, DHCPACK (bail) ou DHCPNAK, puis le masque, la
+  passerelle et le DNS ; en cas d'echec, le nombre de trames recues dit
+  si la carte recoit quelque chose (aucune : cable, mode d'acces reseau
+  de la machine virtuelle ; des trames : pas de serveur DHCP).
+
   Pasdows 95 (Win32) lisait IPHLPAPI.DLL (GetAdaptersInfo et
   GetNetworkParams) ; OS/2-0 lit la pile TCP/IP elle-meme (TCPIP32.DLL,
   point d'entree TCPIPINFO, comme IFCONFIG). La langue suit la variable
@@ -27,6 +36,9 @@ Uses DOS;
 
 Function TcpipInfo(P : LongInt) : LongInt; External 'TCPIP32' Name 'TCPIPINFO';
 Function TcpipRenew : LongInt; External 'TCPIP32' Name 'TCPIPRENEW';
+Function TcpipDhcpLog(P, Max : LongInt) : LongInt; External 'TCPIP32' Name 'TCPIPDHCPLOG';
+Function DosCreateThread(PTid, PFn, Param, Flags, CbStack : LongInt) : LongInt; External 'DOSCALLS';
+Function DosSleep(Ms : LongInt) : LongInt; External 'DOSCALLS';
 
 Var
   Language : (_French, _English);
@@ -35,6 +47,9 @@ Var
   Info : Array[0..15] Of LongInt;
   Txt : Array[0..255] Of Byte;
   I, K, St : LongInt;
+  { /RENEW : fil de la demande DHCP et journal }
+  RnRes, RnDone, RnTid, RnShown, RnRx, RnNoOffer : LongInt;
+  Ev : Array[0..63, 0..3] Of LongInt;
 
 Function StrToUpper(S : String) : String;
 Var J : LongInt;
@@ -53,6 +68,78 @@ Var A, B, C, D : String;
 Begin
   Str((V Shr 24) And 255, A); Str((V Shr 16) And 255, B); Str((V Shr 8) And 255, C); Str(V And 255, D);
   IpStr := A + '.' + B + '.' + C + '.' + D;
+End;
+
+{ fil : la demande DHCP (aucune chaine : celles du runtime ne sont pas
+  partagees entre fils) }
+Function RenewThread(P : LongInt) : LongInt;
+Begin
+  RnRes := TcpipRenew;
+  RnDone := 1;
+  RenewThread := 0;
+End;
+
+Function Sec(Ms : LongInt) : String;
+Var A, B : String;
+Begin
+  If Ms < 0 Then Ms := 0;
+  Str(Ms Div 1000, A); Str((Ms Mod 1000) Div 100, B);
+  Sec := A + L(',', '.') + B + ' s';
+End;
+
+Function NStr(V : LongInt) : String;
+Var A : String;
+Begin
+  Str(V, A);
+  NStr := A;
+End;
+
+{ etapes du journal pas encore affichees }
+Procedure ShowLog;
+Var N, J, C, A, B : LongInt; T : String;
+Begin
+  N := TcpipDhcpLog(LongInt(@Ev), 64);
+  If N > 64 Then N := 64;
+  For J := RnShown To N - 1 Do
+  Begin
+    C := Ev[J, 0]; A := Ev[J, 1]; B := Ev[J, 2];
+    T := '  [' + Sec(Ev[J, 3]) + '] ';
+    Case C Of
+      1 : T := T + L('Lien de la carte inactif : attente qu''il revienne...',
+                     'Adapter link is down: waiting for it to come back...');
+      2 : T := T + L('Lien de la carte actif (apr'#138's ', 'Adapter link is up (after ') + Sec(A) + ').';
+      3 : T := T + L('Lien de la carte toujours inactif : la demande est envoy'#130'e quand m'#136'me.',
+                     'Adapter link still down: sending the request anyway.');
+      4 : T := T + L('DHCPDISCOVER envoy'#130' en diffusion (essai ', 'DHCPDISCOVER broadcast (attempt ') + NStr(A) +
+                 '/5, ' + L('attente ', 'waiting ') + NStr(B Div 1000) + ' s)...';
+      5 : T := T + L('DHCPOFFER du serveur ', 'DHCPOFFER from server ') + IpStr(B) + ' : ' +
+                 L('adresse propos'#130'e ', 'offered address ') + IpStr(A) + '.';
+      6 :
+      Begin
+        T := T + L('Aucune offre (essai ', 'No offer (attempt ') + NStr(A) + ') ; ' + NStr(B) +
+             L(' trame(s) re'#135'ue(s) pendant l''attente.', ' frame(s) received while waiting.');
+        RnRx := RnRx + B;
+        Inc(RnNoOffer);
+      End;
+      7 : T := T + L('DHCPREQUEST : demande de l''adresse ', 'DHCPREQUEST: requesting address ') + IpStr(A) +
+                 L(' au serveur ', ' from server ') + IpStr(B) + '...';
+      8 : T := T + L('DHCPACK : adresse ', 'DHCPACK: address ') + IpStr(A) + L(' attribu'#130'e, bail de ',
+                 ' assigned, lease ') + NStr(B) + ' s.';
+      9 : T := T + L('DHCPNAK du serveur ', 'DHCPNAK from server ') + IpStr(A) +
+                 L(' : adresse refus'#130'e, nouvelle demande.', ': address refused, starting over.');
+      10 : T := T + L('Pas d''accus'#130' (DHCPACK) pour ', 'No acknowledgement (DHCPACK) for ') + IpStr(A) +
+                  L(' : nouvelle demande.', ': starting over.');
+      11 : T := T + L('Masque ', 'Mask ') + IpStr(A) + L(', passerelle ', ', gateway ') + IpStr(B) + '.';
+      12 : T := T + L('Serveur DNS ', 'DNS server ') + IpStr(A) + '.';
+      13 : T := T + L('Aucun serveur DHCP n''a r'#130'pondu.', 'No DHCP server answered.');
+      14 : T := T + L('Ancienne adresse ', 'Previous address ') + IpStr(A) + L(' lib'#130'r'#130'e.', ' released.');
+      15 : T := T + L('Adresse fixe (SET IP_ADDRESS) : ', 'Static address (SET IP_ADDRESS): ') + IpStr(A) + '.';
+    Else
+      T := T + '?';
+    End;
+    WriteLn(T);
+  End;
+  If N > RnShown Then RnShown := N;
 End;
 
 { ligne "   Libelle . . . . . . . . : valeur" comme Windows : points dans les
@@ -97,8 +184,37 @@ BEGIN
     End;
   End;
   If Renew Then
-    If TcpipRenew <> 0 Then
+  Begin
+    WriteLn;
+    WriteLn(L('Renouvellement de l''adresse IP de lan0 (DHCP)...', 'Renewing the IP address of lan0 (DHCP)...'));
+    RnShown := 0; RnRx := 0; RnNoOffer := 0; RnDone := 0; RnRes := 1; RnTid := 0;
+    St := TcpipDhcpLog(0, -1);                    { journal vide }
+    If DosCreateThread(LongInt(@RnTid), LongInt(@RenewThread), 0, 0, 65536) = 0 Then
+    Begin
+      While RnDone = 0 Do
+      Begin
+        ShowLog;
+        DosSleep(100);
+      End;
+    End
+    Else RnRes := TcpipRenew;
+    ShowLog;
+    If RnRes <> 0 Then
+    Begin
       WriteLn(L('IPCONFIG : le serveur DHCP ne r'#130'pond pas.', 'IPCONFIG: the DHCP server does not respond.'));
+      If (RnNoOffer > 0) And (RnRx = 0) Then
+        WriteLn(L('La carte ne re'#135'oit aucune trame : v'#130'rifiez le c'#131'ble, ou dans VirtualBox le mode d''acc'#138's ' +
+                  'r'#130'seau (Acc'#138's par pont : la carte de l''h'#147'te choisie doit '#136'tre celle qui est ' +
+                  'connect'#130'e, et le c'#131'ble branch'#130').',
+                  'The adapter receives no frames: check the cable, or in VirtualBox the network attachment (Bridged ' +
+                  'Adapter: the selected host adapter must be the connected one, cable connected).'))
+      Else If RnNoOffer > 0 Then
+        WriteLn(L('Des trames arrivent, mais aucun serveur DHCP ne r'#130'pond sur ce r'#130'seau : v'#130'rifiez le ' +
+                  'routeur, ou fixez l''adresse (SET IP_ADDRESS, IP_NETMASK, IP_GATEWAY, IP_DNS dans CONFIG.SYS).',
+                  'Frames arrive, but no DHCP server answers on this network: check the router, or set a static ' +
+                  'address (SET IP_ADDRESS, IP_NETMASK, IP_GATEWAY, IP_DNS in CONFIG.SYS).'));
+    End;
+  End;
   WriteLn;
   WriteLn(L('Configuration IP d''OS/2-0', 'OS/2-0 IP Configuration'));
   WriteLn;
