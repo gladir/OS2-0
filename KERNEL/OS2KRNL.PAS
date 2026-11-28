@@ -1411,6 +1411,8 @@ End;
 Procedure KbdLeds;
 Var N, L : LongInt;
 Begin
+  { pas de controleur du clavier (machine sans 8042) : rien a attendre }
+  If Port[$64] = $FF Then Exit;
   L := 0;
   If (KbdState And $10) <> 0 Then L := L Or 1;
   If (KbdState And $20) <> 0 Then L := L Or 2;
@@ -1483,21 +1485,21 @@ Begin
   VmKeyChar := Ch;
 End;
 
-Procedure IrqKeyboard;
-Var Sc, Ch, Up, Old, Ext, B : LongInt; Toggle : Boolean;
+{ un octet du clavier (jeu 1) : interruption du clavier, ou code rendu par
+  KrnKbdCtl 5 (Serveur Bureau a distance) ; l'appelant envoie la fin
+  d'interruption }
+Procedure KbdScanIn(Sc : LongInt);
+Var Ch, Up, Old, Ext, B : LongInt; Toggle : Boolean;
 Begin
-  Sc := Port[$60];
   If SplOn And (Sc = 1) Then SplWantText := True;
   If Sc = $E0 Then
   Begin
     KbdE0 := True;
-    Port[$20] := $20;
     Exit;
   End;
   If Sc = $E1 Then
   Begin
     KbdE1 := 2;                  { Pause : E1 1D 45 E1 9D C5 }
-    Port[$20] := $20;
     Exit;
   End;
   If (Sc = $FA) Or (Sc = $FE) Or (KbdE1 > 0) Then
@@ -1509,7 +1511,6 @@ Begin
       If (KbdE1 = 0) And (Sc = $45) Then KbdPushX($4500, KbdState Or $10000);
     End;
     KbdE0 := False;
-    Port[$20] := $20;
     Exit;
   End;
   Up := Sc And $80;
@@ -1569,7 +1570,6 @@ Begin
       SasPend := True;
       If (PmSess >= 0) And (FgSess <> PmSess) Then PendSwitch := PmSess;
       KbdE0 := False;
-      Port[$20] := $20;
       Exit;
     End;
     Port[$64] := $FE;
@@ -1581,7 +1581,6 @@ Begin
     Begin
       If (KbdState And $0008) <> 0 Then PendSwitch := NextSessOf(FgSess) Else PendSwitch := PmSess;
       KbdE0 := False;
-      Port[$20] := $20;
       Exit;
     End;
   { session DOS au premier plan : codes de balayage vers la machine }
@@ -1596,7 +1595,6 @@ Begin
     End;
     If Toggle Then KbdLeds;
     KbdE0 := False;
-    Port[$20] := $20;
     Exit;
   End;
   If (Sc = 0) Or (KbdState <> Old) Or (Sc = $54) Then
@@ -1666,6 +1664,11 @@ Begin
     KbdPushX((Sc Shl 8) Or Ch, KbdState Or Ext);
   End;
   KbdE0 := False;
+End;
+
+Procedure IrqKeyboard;
+Begin
+  KbdScanIn(Port[$60]);
   Port[$20] := $20;
 End;
 
@@ -1866,6 +1869,7 @@ Const
 
 Var
   MouOk      : Boolean;
+  MouVirt    : Boolean;     { souris rendue par un programme (Bureau a distance) }
   MouPk      : Array[0..3] Of LongInt;
   MouPkLen   : LongInt;                 { 3, ou 4 avec la molette }
   MouIdx     : LongInt;
@@ -1980,6 +1984,7 @@ Procedure InitMouse;
 Var Cb, Cb2, X, Id : LongInt;
 Begin
   MouOk := False;
+  MouVirt := False;
   MouIdx := 0; MouHead := 0; MouTail := 0; MouLost := 0; MouPkLen := 3;
   MouMonOn := False; MouMonPid := 0; MouMHead := 0; MouMTail := 0;
   asm
@@ -2057,11 +2062,11 @@ End;
   perdus, resolution (mickeys par cm) ; rend 1 si la souris est presente }
 Function KrnMouInfo(P : LongInt) : LongInt;
 Begin
-  If MouOk Then MemL[0:P] := 1 Else MemL[0:P] := 0;
+  If MouOk Or MouVirt Then MemL[0:P] := 1 Else MemL[0:P] := 0;
   MemL[0:P + 4] := 3;
   MemL[0:P + 8] := MouLost;
   MemL[0:P + 12] := 40;
-  If MouOk Then KrnMouInfo := 1 Else KrnMouInfo := 0;
+  If MouOk Or MouVirt Then KrnMouInfo := 1 Else KrnMouInfo := 0;
 End;
 
 { KrnKbdRead(P, Flags) : touche suivante du clavier (KBDCALLS.DLL).
@@ -2088,7 +2093,8 @@ End;
 { KrnKbdCtl(Op, V) : 0 etat des touches ; 1 changer les verrouillages
   (bits 10h a 80h de V, voyants mis a jour) ; 2 mode (1 changements
   d'etat, 2 relachements ; rend l'ancien) ; 3 vider le tampon ;
-  4 nombre de touches en attente }
+  4 nombre de touches en attente ; 5 code de touche V (jeu 1, E0h
+  avant une touche etendue) traite comme une frappe du clavier }
 Function KrnKbdCtl(Op, V : LongInt) : LongInt;
 Var R : LongInt;
 Begin
@@ -2107,6 +2113,19 @@ Begin
         End;
     3 : KbdTail := KbdHead;
     4 : R := (KbdHead - KbdTail + 64) And 63;
+    5 : Begin
+          { code de touche rendu comme s'il venait du clavier (Serveur
+            Bureau a distance : RDPSRV) }
+          asm
+            pushfd
+            cli
+          end;
+          KbdScanIn(V And 255);
+          asm
+            popfd
+          end;
+          R := 1;
+        End;
   End;
   KrnKbdCtl := R;
 End;
@@ -2343,6 +2362,10 @@ Begin
         End
         Else If Dev = 1 Then
         Begin
+          { une souris rendue par un programme (Serveur Bureau a distance) :
+            OS/2-0 en a une meme sans souris PS/2 (machine virtuelle sans
+            8042 : AWS EC2) }
+          MouVirt := True;
           If MouPush(MemL[0:P], MemL[0:P + 4], MemL[0:P + 8], MemL[0:P + 12]) Then R := 1;
         End
         Else If (Dev >= 2) And (Dev <= 4) Then

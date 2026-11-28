@@ -539,18 +539,34 @@ End;
 Procedure Poll;
 Var Dx, Dy, B, T, Fs, OldR, OldC, Ax, Ay, Px, Py, Wz, K : LongInt; Moved : Boolean;
 Begin
+  { souris arrivee depuis (souris rendue par le Serveur Bureau a distance) }
+  If Not Present Then Present := KrnMouInfo(LongInt(@InfoK)) <> 0;
   If Not Present Then Exit;
   ModeCheck;
   OldR := CurRow; OldC := CurCol;
   While KrnMouRead(LongInt(@Pk)) <> 0 Do
   Begin
-    Dx := Accel(Pk[0]); Dy := Accel(Pk[1]); B := Pk[2]; T := Pk[3];
+    B := Pk[2]; T := Pk[3];
+    { paquet absolu (bit 16 : Serveur Bureau a distance) : position 0..65535 }
+    If (B And $10000) <> 0 Then
+    Begin
+      Ax := Pk[0]; Ay := Pk[1]; Dx := 0; Dy := 0;
+    End
+    Else
+    Begin
+      Dx := Accel(Pk[0]); Dy := Accel(Pk[1]);
+    End;
     { molette : bits 8 a 15 (signes) ; boutons : bits 0 a 2 }
     Wz := (B Shr 8) And 255;
     If Wz >= 128 Then Wz := Wz - 256;
-    B := B And 7;
     Px := PosX; Py := PosY;
-    If VBoxAbs(Ax, Ay, B) Then
+    If (B And $10000) <> 0 Then
+    Begin
+      B := B And 7;
+      PosX := ColPos((Ax * MaxCols) Div 65536);
+      PosY := RowPos((Ay * MaxRows) Div 65536);
+    End
+    Else If VBoxAbs(Ax, Ay, B) Then
     Begin
       { VirtualBox : position absolue (le paquet PS/2 ne porte que les
         boutons) ; le pointeur d'OS/2-0 est sous celui de l'hote }
@@ -562,6 +578,7 @@ Begin
       PosX := PosX + Dx;
       PosY := PosY + Dy;
     End;
+    B := B And 7;
     ClampPos;
     Moved := (PosX <> Px) Or (PosY <> Py) Or (Dx <> 0) Or (Dy <> 0);
     { etat : bouton 1 = gauche (bit 0), 2 = droit (bit 1), 3 = milieu (bit 2) }
@@ -664,6 +681,7 @@ Begin
   End;
   R := NO_ERROR;
   S := GetZ(PDrv);
+  If Not Present Then Present := KrnMouInfo(LongInt(@InfoK)) <> 0;
   If PHmou = 0 Then R := ERROR_MOUSE_INV_PARMS
   Else If Not Present Then R := ERROR_MOUSE_NO_DEVICE
   Else If (S <> '') And (S <> 'POINTER$') Then R := ERROR_MOUSE_INV_MODULE

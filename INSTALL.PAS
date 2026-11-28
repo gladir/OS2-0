@@ -1095,7 +1095,7 @@ Begin
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
-          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or
+          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Then
     Wanted := OptNet <> 0
