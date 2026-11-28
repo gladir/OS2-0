@@ -295,6 +295,28 @@ le journal (qui va aussi au port serie). SET BOOTSCREEN=TEXTE dans
 CONFIG.SYS : console seulement. Logo : KERNEL\LOGO.INC (TOOLS\MKLOGO.PY,
 IMAGE\LOGO_OS2ZERO.png).
 
+Console serie (COM1) : console serie d'AWS EC2
+----------------------------------------------
+Pour une instance EC2 d'Amazon sans aucun port reseau : COM1 (3F8h,
+IRQ 4, 115200 bauds, 8N1) sert de console (EC2 Serial Console, ou tout
+terminal VT100/xterm/PuTTY relie a COM1 ; QEMU : -serial
+tcp:127.0.0.1:4555,server=on,wait=off puis telnet 127.0.0.1 4555).
+Rien ne demarre tant que personne n'ecrit sur le port : a la premiere
+touche recue, le noyau ouvre une session "Console serie (COM1)" avec
+CMD.EXE ; EXIT la ferme, une autre touche en rouvre une. Le bureau reste
+a l'ecran.
+Pas de ralentissement : emission par un tampon de 16 Ko vide par
+l'interruption du 16550 (FIFO de 16 octets) au lieu d'attendre le port a
+chaque caractere ; reception par interruption dans un tampon de 1 Ko. Un
+terminal qui ne lit plus ne bloque pas le systeme (octets perdus quand le
+tampon est plein) ; sans IRQ 4, retour a l'ecriture directe.
+Terminal : sortie en UTF-8 (CP850 converti), edition de ligne renvoyee au
+terminal, touches VT100/xterm (fleches, Debut, Fin, Inser, Suppr, Pg
+prec/suiv, F1 a F12, Ctrl+lettre), caracteres accentues en UTF-8,
+couleurs ANSI, CLS. SET SERIALCONSOLE=NON dans CONFIG.SYS : journal
+seulement. Les programmes plein ecran (Crt, VIOCALLS) ne sont pas
+recopies sur le terminal.
+
 Carte memoire
 -------------
   00000500h          bloc d'information d'amorcage (OS2BOOT, OS2LDR)

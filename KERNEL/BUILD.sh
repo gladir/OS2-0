@@ -146,6 +146,9 @@
 # Variables : FPC (compilateur Free Pascal, defaut fpc), W (dossier de
 # travail, defaut BUILD a la racine du depot).
 # Test : qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d
+# Console serie (COM1, console serie d'AWS EC2) : ajouter
+#   -serial tcp:127.0.0.1:4555,server=on,wait=off puis telnet 127.0.0.1 4555
+#   (CMD.EXE s'ouvre a la premiere touche recue ; EXIT la ferme)
 # Installation : qemu-img create -f raw disque.img 300M, puis
 #   qemu-system-i386 -m 64 -cdrom IMAGE/OS2INST.ISO -hda disque.img -boot d
 # et ensuite (demarrage du disque dur) : qemu-system-i386 -m 64 -hda disque.img

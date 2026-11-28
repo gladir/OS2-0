@@ -547,6 +547,59 @@ Procedure SplTick; Forward;
 { Partie 3 - Console VGA texte et port serie COM1                      }
 { ==================================================================== }
 
+{ Port serie COM1 (3F8h, IRQ 4) : journal du noyau et console serie
+  (console serie d'AWS EC2, terminal sur COM1, 115200 bauds 8N1).
+
+  Emission : les caracteres vont dans un tampon circulaire de 16 Ko que
+  l'interruption "registre d'emission vide" vide par paquets de 16 (FIFO du
+  16550) : le noyau n'attend plus le port a chaque caractere (a 115200
+  bauds, 87 us par caractere : un DIR de 2000 caracteres figeait le
+  systeme 0,17 s). Le tampon plein, ou les interruptions pas encore en
+  place (demarrage, ecran TRAP), on ecrit directement en attendant le
+  port, comme avant.
+
+  Reception : l'interruption range les octets recus dans un tampon de
+  1 Ko et ne fait rien d'autre. Rien ne tourne tant que personne n'ecrit
+  sur le port : la console serie (une session CMD.EXE) ne demarre qu'a la
+  premiere touche recue (SerPoll, tache du noyau) ; ensuite, la sortie de
+  cette session (et les messages du noyau) va au terminal, en UTF-8, et
+  ses touches (fleches, Suppr, Debut, Fin : sequences VT100/xterm ;
+  caracteres accentues en UTF-8) arrivent dans sa file du clavier.
+  SET SERIALCONSOLE=NON dans CONFIG.SYS : journal seulement. }
+
+Const
+  SerTxSize = 16384;
+  SerRxSize = 1024;
+  { CP850 (80h a FFh) -> Unicode : texte de la console vers un terminal UTF-8 }
+  Cp850Uni : Array[0..127] Of Word = (
+    $00C7, $00FC, $00E9, $00E2, $00E4, $00E0, $00E5, $00E7, $00EA, $00EB, $00E8, $00EF,
+    $00EE, $00EC, $00C4, $00C5, $00C9, $00E6, $00C6, $00F4, $00F6, $00F2, $00FB, $00F9,
+    $00FF, $00D6, $00DC, $00F8, $00A3, $00D8, $00D7, $0192, $00E1, $00ED, $00F3, $00FA,
+    $00F1, $00D1, $00AA, $00BA, $00BF, $00AE, $00AC, $00BD, $00BC, $00A1, $00AB, $00BB,
+    $2591, $2592, $2593, $2502, $2524, $00C1, $00C2, $00C0, $00A9, $2563, $2551, $2557,
+    $255D, $00A2, $00A5, $2510, $2514, $2534, $252C, $251C, $2500, $253C, $00E3, $00C3,
+    $255A, $2554, $2569, $2566, $2560, $2550, $256C, $00A4, $00F0, $00D0, $00CA, $00CB,
+    $00C8, $0131, $00CD, $00CE, $00CF, $2518, $250C, $2588, $2584, $00A6, $00CC, $2580,
+    $00D3, $00DF, $00D4, $00D2, $00F5, $00D5, $00B5, $00FE, $00DE, $00DA, $00DB, $00D9,
+    $00FD, $00DD, $00AF, $00B4, $00AD, $00B1, $2017, $00BE, $00B6, $00A7, $00F7, $00B8,
+    $00B0, $00A8, $00B7, $00B9, $00B3, $00B2, $25A0, $00A0
+  );
+
+Var
+  SerTx : Array[0..SerTxSize - 1] Of Byte;
+  SerRx : Array[0..SerRxSize - 1] Of Byte;
+  SerTxHead, SerTxTail, SerRxHead, SerRxTail : LongInt;
+  SerTxBusy, SerIrqOn, SerConAllowed : Boolean;
+  SerIer : LongInt;               { IER sans l'emission : 1 reception, 0 rien }
+  SerStuck : Boolean;             { port bloque (terminal qui ne lit pas) }
+  { console serie : session, messages du noyau en cours }
+  SerConOn, SerKLog : Boolean;
+  SerSess : LongInt;
+  SerRxTotal, SerTxTotal, SerRxLost : LongInt;
+  { decodage des touches recues : sequence d'echappement, UTF-8 }
+  SerEsc, SerEscNum, SerEscT, SerUtfNeed, SerUtfCp : LongInt;
+  SerLastCr : Boolean;
+
 Procedure SerialInit;
 Begin
   Port[Com1 + 1] := $00;          { pas d'interruption }
@@ -557,15 +610,173 @@ Begin
   Port[Com1 + 2] := $C7;          { FIFO }
   Port[Com1 + 4] := $03;
   SerialOk := Port[Com1 + 5] <> $FF;
+  SerTxHead := 0; SerTxTail := 0; SerRxHead := 0; SerRxTail := 0;
+  SerTxBusy := False; SerIrqOn := False; SerConAllowed := True; SerIer := 0; SerStuck := False;
+  SerConOn := False; SerKLog := False; SerSess := -1;
+  SerRxTotal := 0; SerTxTotal := 0; SerRxLost := 0;
+  SerEsc := 0; SerEscNum := 0; SerEscT := 0; SerUtfNeed := 0; SerUtfCp := 0; SerLastCr := False;
+End;
+
+{ ecriture directe (attente du registre d'emission) ; False : le port
+  n'a pas repris (l'octet est perdu) }
+Function SerPollPut(B : LongInt) : Boolean;
+Var N : LongInt;
+Begin
+  N := 0;
+  While ((Port[Com1 + 5] And $20) = 0) And (N < 100000) Do Inc(N);
+  SerPollPut := N < 100000;
+  Port[Com1] := B;
+End;
+
+{ vider le tampon d'emission en attendant le port (ecran TRAP, arret) }
+Procedure SerialFlushSync;
+Begin
+  If Not SerialOk Then Exit;
+  asm
+    pushfd
+    cli
+  end;
+  While SerTxHead <> SerTxTail Do
+  Begin
+    If Not SerPollPut(SerTx[SerTxHead]) Then SerTxTail := SerTxHead
+    Else SerTxHead := (SerTxHead + 1) And (SerTxSize - 1);
+  End;
+  asm
+    popfd
+  end;
+End;
+
+Procedure SerByte(B : LongInt);
+Var N : LongInt;
+Begin
+  Inc(SerTxTotal);
+  If Not SerIrqOn Then
+  Begin
+    If SerStuck And ((Port[Com1 + 5] And $20) <> 0) Then SerStuck := False;
+    If Not SerStuck Then SerStuck := Not SerPollPut(B);
+    Exit;
+  End;
+  N := (SerTxTail + 1) And (SerTxSize - 1);
+  If N = SerTxHead Then
+  Begin
+    { tampon plein : les interruptions masquees depuis longtemps, on vide
+      en attendant le port (rapide : aucune donnee du journal perdue) ;
+      un port bloque (terminal qui ne lit plus) n'arrete pas le systeme :
+      l'octet est perdu, sans attente, jusqu'a ce que le port reprenne }
+    If SerStuck And ((Port[Com1 + 5] And $20) <> 0) Then SerStuck := False;
+    If SerStuck Then Exit;
+    asm
+      pushfd
+      cli
+    end;
+    If ((SerTxTail + 1) And (SerTxSize - 1)) = SerTxHead Then
+    Begin
+      If Not SerPollPut(SerTx[SerTxHead]) Then SerStuck := True;
+      SerTxHead := (SerTxHead + 1) And (SerTxSize - 1);
+    End;
+    asm
+      popfd
+    end;
+    If SerStuck Then Exit;
+  End;
+  asm
+    pushfd
+    cli
+  end;
+  SerTx[SerTxTail] := B;
+  SerTxTail := (SerTxTail + 1) And (SerTxSize - 1);
+  { l'interruption "emission vide" prend le relais (elle se declenche tout
+    de suite si le registre est vide) }
+  If Not SerTxBusy Then
+  Begin
+    SerTxBusy := True;
+    Port[Com1 + 1] := SerIer Or $02;
+  End;
+  asm
+    popfd
+  end;
+End;
+
+{ caractere de la console (CP850) : UTF-8 vers le terminal de la console serie }
+Procedure SerChar(C : Char);
+Var U : LongInt;
+Begin
+  If SerConOn And (Ord(C) >= 128) Then
+  Begin
+    U := Cp850Uni[Ord(C) - 128];
+    If U < $800 Then
+    Begin
+      SerByte($C0 Or (U Shr 6)); SerByte($80 Or (U And 63));
+    End
+    Else
+    Begin
+      SerByte($E0 Or (U Shr 12)); SerByte($80 Or ((U Shr 6) And 63)); SerByte($80 Or (U And 63));
+    End;
+  End
+  Else SerByte(Ord(C));
 End;
 
 Procedure SerialPut(C : Char);
-Var N : LongInt;
 Begin
   If (Not SerialOk) Or SerialMute Then Exit;
+  { console serie ouverte : seulement sa session et les messages du noyau }
+  If SerConOn And Not SerKLog And (CurSess <> SerSess) Then Exit;
+  SerChar(C);
+End;
+
+{ texte pour le terminal de la console serie (echo de ReadLine, messages) }
+Procedure SerOut(S : String);
+Var I : LongInt;
+Begin
+  If Not SerialOk Then Exit;
+  For I := 1 To Length(S) Do SerChar(S[I]);
+End;
+
+Procedure IrqSerial; Interrupt;
+Var Iir, N, B : LongInt;
+Begin
   N := 0;
-  While ((Port[Com1 + 5] And $20) = 0) And (N < 100000) Do Inc(N);
-  Port[Com1] := Ord(C);
+  Repeat
+    Iir := Port[Com1 + 2];
+    If (Iir And 1) <> 0 Then Break;
+    Case (Iir Shr 1) And 3 Of
+      2 :
+        { donnees recues (ou delai de la FIFO) }
+        While (Port[Com1 + 5] And 1) <> 0 Do
+        Begin
+          B := Port[Com1];
+          Inc(SerRxTotal);
+          If ((SerRxTail + 1) And (SerRxSize - 1)) <> SerRxHead Then
+          Begin
+            SerRx[SerRxTail] := B;
+            SerRxTail := (SerRxTail + 1) And (SerRxSize - 1);
+          End
+          Else Inc(SerRxLost);
+        End;
+      1 :
+        Begin
+          { emission vide : 16 octets dans la FIFO }
+          SerStuck := False;
+          B := 16;
+          While (B > 0) And (SerTxHead <> SerTxTail) Do
+          Begin
+            Port[Com1] := SerTx[SerTxHead];
+            SerTxHead := (SerTxHead + 1) And (SerTxSize - 1);
+            Dec(B);
+          End;
+          If SerTxHead = SerTxTail Then
+          Begin
+            SerTxBusy := False;
+            Port[Com1 + 1] := SerIer;
+          End;
+        End;
+      3 : B := Port[Com1 + 5];
+    Else
+      B := Port[Com1 + 6];
+    End;
+    Inc(N);
+  Until N >= 16;
+  Port[$20] := $20;
 End;
 
 { etat des sessions publie pour les DLL : 0 premier plan, 1 session
@@ -608,6 +819,8 @@ Begin
     MemW[0:VideoBase + I * 2] := (TextAttr Shl 8) Or $20;
   CurRow := 0; CurCol := 0;
   UpdateCursor;
+  { terminal de la console serie : effacer aussi }
+  If SerConOn And (CurSess = SerSess) Then SerOut(#27'[H'#27'[2J');
 End;
 
 Procedure Beep(Freq, Dur : LongInt); Forward;
@@ -663,7 +876,9 @@ Procedure KLog(S : String);
 Begin
   { une erreur : la console texte revient (ecran de demarrage) }
   If SplOn And ((Copy(S, 1, 3) = 'SYS') Or (Copy(S, 1, 8) = 'OS2KRNL:')) Then SplToText;
+  SerKLog := True;
   ConPutLn(S);
+  SerKLog := False;
 End;
 
 { ==================================================================== }
@@ -820,6 +1035,7 @@ Begin
   If CurProc >= 0 Then
     KillCurrentProcess(-1);
   ConPutLn('Redemarrez l''ordinateur.');
+  SerialFlushSync;
   asm
     cli
   @h:
@@ -1503,11 +1719,50 @@ End;
   droite, Debut, Fin, Suppr, Echap, historique (fleches haut et bas) }
 Procedure ReadLine(Var S : String);
 Var
-  K, Ch, Sc, Pos, I, StartRow, StartCol, HistIdx, OldLen : LongInt;
+  K, Ch, Sc, Pos, I, StartRow, StartCol, HistIdx, OldLen, EPos : LongInt;
+  Echo, ET : String; SerEcho : Boolean;
+
+  { terminal de la console serie : seule la partie changee de la ligne est
+    renvoyee (retour arriere jusqu'au premier caractere different, la fin
+    de la ligne, des espaces sur l'ancien texte, puis retour au curseur) }
+  Procedure SerRedraw;
+  Var J, C : LongInt;
+  Begin
+    C := 0;
+    While (C < Length(S)) And (C < Length(Echo)) And (S[C + 1] = Echo[C + 1]) Do Inc(C);
+    If (C >= Length(S)) And (Length(S) = Length(Echo)) Then
+    Begin
+      { le curseur seul : retour arriere, ou reecriture vers la droite }
+      If Pos < EPos Then
+      Begin
+        ET := '';
+        For J := Pos + 1 To EPos Do ET := ET + #8;
+        SerOut(ET);
+      End
+      Else If Pos > EPos Then SerOut(Copy(S, EPos + 1, Pos - EPos));
+      EPos := Pos;
+      Exit;
+    End;
+    If C > Pos Then C := Pos;
+    ET := '';
+    For J := C + 1 To EPos Do ET := ET + #8;
+    If EPos < C Then ET := ET + Copy(S, EPos + 1, C - EPos);
+    SerOut(ET);
+    SerOut(Copy(S, C + 1, 255));
+    ET := '';
+    For J := Length(S) + 1 To Length(Echo) Do ET := ET + ' ';
+    SerOut(ET);
+    J := Length(S) + Length(ET) - Pos;
+    ET := '';
+    While J > 0 Do Begin ET := ET + #8; Dec(J) End;
+    SerOut(ET);
+    Echo := S; EPos := Pos;
+  End;
 
   Procedure Redraw;
   Var J : LongInt;
   Begin
+    If SerEcho Then SerRedraw;
     SerialMute := True;
     CurRow := StartRow; CurCol := StartCol;
     For J := 1 To Length(S) Do ConPutRaw(S[J]);
@@ -1526,6 +1781,8 @@ Var
 Begin
   If SplOn Then SplToText;
   S := ''; Pos := 0; OldLen := 0;
+  Echo := ''; EPos := 0;
+  SerEcho := SerConOn And (CurSess = SerSess) And SerialOk;
   StartRow := CurRow; StartCol := CurCol;
   HistIdx := HistCount;
   Repeat
@@ -1579,7 +1836,8 @@ Begin
   Until False;
   Pos := Length(S);
   Redraw;
-  For I := 1 To Length(S) Do SerialPut(S[I]);
+  If Not SerEcho Then
+    For I := 1 To Length(S) Do SerialPut(S[I]);
   ConPutS(#13#10);
   If S <> '' Then
   Begin
@@ -4661,18 +4919,55 @@ End;
 
 { --- Console --- }
 
+{ terminal de la console serie : couleurs en sequences ANSI (l'ordre des
+  couleurs du texte VGA, bleu-vert-rouge, est l'inverse de celui d'ANSI) }
+Procedure SerAttr(A : LongInt);
+Const Ansi : Array[0..7] Of Byte = (0, 4, 2, 6, 1, 5, 3, 7);
+Var F, B : LongInt;
+Begin
+  If Not SerConOn Or (CurSess <> SerSess) Or SerialMute Then Exit;
+  If A = $07 Then
+  Begin
+    SerOut(#27'[0m');
+    Exit;
+  End;
+  F := Ansi[A And 7]; B := Ansi[(A Shr 4) And 7];
+  If (A And 8) <> 0 Then F := F + 90 Else F := F + 30;
+  SerOut(#27'[0;' + IntStr(F) + ';' + IntStr(B + 40) + 'm');
+End;
+
+{ terminal de la console serie : deplacement du curseur (relatif : le
+  terminal fait defiler comme la console) }
+Procedure SerMove(OR0, OC0 : LongInt);
+Var K : LongInt; T : String;
+Begin
+  If Not SerConOn Or (CurSess <> SerSess) Or SerialMute Then Exit;
+  If (CurRow = OR0) And (CurCol = OC0) Then Exit;
+  T := '';
+  If CurRow < OR0 Then T := #27'[' + IntStr(OR0 - CurRow) + 'A'
+  Else For K := OR0 + 1 To CurRow Do T := T + #10;
+  If CurCol < OC0 Then T := T + #13;
+  If (CurCol < OC0) And (CurCol > 0) Then T := T + #27'[' + IntStr(CurCol) + 'C'
+  Else If CurCol > OC0 Then T := T + #27'[' + IntStr(CurCol - OC0) + 'C';
+  SerOut(T);
+End;
+
 Function SetConsoleTextAttribute(H, Attr : LongInt) : LongInt;
 Begin
+  If (Attr And $FF) <> TextAttr Then SerAttr(Attr And $FF);
   TextAttr := Attr And $FF;
   SetConsoleTextAttribute := 1;
 End;
 
 Function SetConsoleCursorPosition(H, Coord : LongInt) : LongInt;
+Var OR0, OC0 : LongInt;
 Begin
+  OR0 := CurRow; OC0 := CurCol;
   CurCol := Coord And $FFFF;
   CurRow := (Coord Shr 16) And $FFFF;
   If CurCol >= ScrCols Then CurCol := ScrCols - 1;
   If CurRow >= ConRows Then CurRow := ConRows - 1;
+  SerMove(OR0, OC0);
   UpdateCursor;
   SetConsoleCursorPosition := 1;
 End;
@@ -4716,6 +5011,10 @@ Function FillConsoleOutputCharacterA(H, Ch, Len, Coord, PWritten : LongInt) : Lo
 Var P, I : LongInt;
 Begin
   P := ((Coord Shr 16) And $FFFF) * ScrCols + (Coord And $FFFF);
+  { terminal de la console serie : ecran efface, fin de ligne effacee }
+  If SerConOn And (CurSess = SerSess) And ((Ch And $FF) = 32) Then
+    If (P = 0) And (Len >= ScrCols * ConRows) Then SerOut(#27'[H'#27'[2J')
+    Else If (P = CurRow * ScrCols + CurCol) And ((P Mod ScrCols) + Len >= ScrCols) Then SerOut(#27'[K');
   I := 0;
   While (I < Len) And (P + I < ScrCols * ScrRows) Do
   Begin
@@ -9751,6 +10050,7 @@ Procedure PowerOff;
 Var Fadt, Dsdt, Pm1a, Pm1b, Smi, En, TypA, TypB, K : LongInt;
 Begin
   FlushAllVolumes;
+  SerialFlushSync;
   Fadt := AcpiTable('FACP');
   If Fadt <> 0 Then
   Begin
@@ -9904,6 +10204,7 @@ Begin
     8 : FlushAllVolumes;
     9 : Begin
           FlushAllVolumes;
+          SerialFlushSync;
           asm
             cli
           end;
@@ -21884,6 +22185,386 @@ Begin
   SFlush(SplX + 8, SplY + SplH - 42, SplX + SplW - 9, SplY + SplH - 18);
 End;
 
+{ ==================================================================== }
+{ Console serie (COM1) : console d'AWS EC2, terminal VT100/xterm        }
+{ ==================================================================== }
+
+Var
+  SerPid, SerPidSer, SerChkT, SerWdHead, SerWdT : LongInt;
+
+{ interruptions du port serie (IRQ 4) : emission par tampon, reception }
+Procedure SerialIrqInit;
+Var B : LongInt;
+Begin
+  If Not SerialOk Then Exit;
+  SerIer := 1;
+  asm
+    pushfd
+    cli
+  end;
+  SetGate($24, LongInt(@IrqSerial));
+  Port[Com1 + 2] := $C7;
+  B := Port[Com1 + 5]; B := Port[Com1]; B := Port[Com1 + 2]; B := Port[Com1 + 6];
+  Port[Com1 + 4] := $0B;          { DTR, RTS, OUT2 (ligne d'interruption) }
+  SerTxBusy := SerTxHead <> SerTxTail;
+  If SerTxBusy Then Port[Com1 + 1] := SerIer Or $02 Else Port[Com1 + 1] := SerIer;
+  SerIrqOn := True;
+  SerWdT := Ticks; SerWdHead := SerTxHead; SerChkT := 0;
+  Port[$21] := Port[$21] And Not $10;
+  asm
+    popfd
+  end;
+End;
+
+{ SET SERIALCONSOLE=NON (CONFIG.SYS) : le port ne sert qu'au journal }
+Procedure SerialConfig;
+Var V : String;
+Begin
+  If EnvFind('SERIALCONSOLE') = 0 Then Exit;
+  V := UpStr(Copy(PStr(EnvFind('SERIALCONSOLE')), 1, 3));
+  If (V = 'NON') Or (V = 'OFF') Or (V = 'NO') Or (V = '0') Then
+  Begin
+    SerConAllowed := False;
+    SerIer := 0;
+    If SerIrqOn And Not SerTxBusy Then Port[Com1 + 1] := 0;
+  End;
+End;
+
+{ place libre dans la file du clavier de la session de la console }
+Function SerQFree : LongInt;
+Var H, T : LongInt;
+Begin
+  If SerSess = CurSess Then
+  Begin
+    H := KbdHead; T := KbdTail;
+  End
+  Else
+  Begin
+    H := SKbdHead[SerSess]; T := SKbdTail[SerSess];
+  End;
+  SerQFree := 63 - ((H - T) And 63);
+End;
+
+{ une touche (caractere + code Shl 8, etat des touches) pour la session }
+Procedure SerKey(V, Xt : LongInt);
+Var N : LongInt;
+Begin
+  If (SerSess < 0) Or Not SUsed[SerSess] Then Exit;
+  asm
+    pushfd
+    cli
+  end;
+  If SerSess = CurSess Then
+  Begin
+    N := (KbdHead + 1) And 63;
+    If N <> KbdTail Then
+    Begin
+      KbdBuf[KbdHead] := V; KbdXt[KbdHead] := Xt; KbdTm[KbdHead] := Ticks * 10;
+      KbdHead := N;
+    End;
+  End
+  Else
+  Begin
+    N := (SKbdHead[SerSess] + 1) And 63;
+    If N <> SKbdTail[SerSess] Then
+    Begin
+      SKbdBuf[SerSess * 64 + SKbdHead[SerSess]] := V; SKbdXt[SerSess * 64 + SKbdHead[SerSess]] := Xt;
+      SKbdTm[SerSess * 64 + SKbdHead[SerSess]] := Ticks * 10;
+      SKbdHead[SerSess] := N;
+    End;
+  End;
+  asm
+    popfd
+  end;
+End;
+
+{ caractere (CP850) : code de la touche d'apres les tables du clavier }
+Procedure SerKeyChar(C : LongInt);
+Var I : LongInt;
+Begin
+  If (C <= 0) Or (C > 255) Then Exit;
+  If C >= 128 Then
+  Begin
+    SerKey(C, 0);
+    Exit;
+  End;
+  If (C >= Ord('A')) And (C <= Ord('Z')) Then
+  Begin
+    I := Pos(Chr(C), KeyHighV);
+    If I > 0 Then SerKey(((I - 1) Shl 8) Or C, $0002) Else SerKey(C, 0);
+    Exit;
+  End;
+  I := Pos(Chr(C), KeyLowV);
+  If I > 0 Then
+  Begin
+    SerKey(((I - 1) Shl 8) Or C, 0);
+    Exit;
+  End;
+  I := Pos(Chr(C), KeyHighV);
+  If I > 0 Then SerKey(((I - 1) Shl 8) Or C, $0002) Else SerKey(C, 0);
+End;
+
+{ Unicode -> CP850 (caractere recu en UTF-8) }
+Function SerUniToCp(U : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  SerUniToCp := Ord('?');
+  If U < 128 Then
+  Begin
+    SerUniToCp := U;
+    Exit;
+  End;
+  For I := 0 To 127 Do
+    If Cp850Uni[I] = U Then
+    Begin
+      SerUniToCp := 128 + I;
+      Exit;
+    End;
+End;
+
+{ fin d'une sequence d'echappement : ESC [ n ~, ESC [ A..D/H/F, ESC O x }
+Procedure SerEscFinal(F, N : LongInt);
+Const Gray = $10000;
+Begin
+  Case Chr(F) Of
+    'A' : SerKey($4800, Gray);
+    'B' : SerKey($5000, Gray);
+    'C' : SerKey($4D00, Gray);
+    'D' : SerKey($4B00, Gray);
+    'H' : SerKey($4700, Gray);
+    'F' : SerKey($4F00, Gray);
+    'P' : SerKey($3B00, 0);
+    'Q' : SerKey($3C00, 0);
+    'R' : SerKey($3D00, 0);
+    'S' : SerKey($3E00, 0);
+    'Z' : SerKey($0F00, $0002);
+    '~' :
+      Case N Of
+        1, 7 : SerKey($4700, Gray);
+        2    : SerKey($5200, Gray);
+        3    : SerKey($5300, Gray);
+        4, 8 : SerKey($4F00, Gray);
+        5    : SerKey($4900, Gray);
+        6    : SerKey($5100, Gray);
+        11..15 : SerKey(($3B + N - 11) Shl 8, 0);
+        17..21 : SerKey(($40 + N - 17) Shl 8, 0);
+        23   : SerKey($8500, 0);
+        24   : SerKey($8600, 0);
+      End;
+  End;
+End;
+
+{ un octet recu du terminal }
+Procedure SerRxByte(B : LongInt);
+Var I : LongInt;
+Begin
+  If SerUtfNeed > 0 Then
+  Begin
+    If (B And $C0) = $80 Then
+    Begin
+      SerUtfCp := (SerUtfCp Shl 6) Or (B And 63);
+      Dec(SerUtfNeed);
+      If SerUtfNeed = 0 Then SerKeyChar(SerUniToCp(SerUtfCp));
+      Exit;
+    End;
+    SerUtfNeed := 0;
+  End;
+  If SerEsc = 1 Then
+  Begin
+    If B = Ord('[') Then
+    Begin
+      SerEsc := 2; SerEscNum := 0;
+      Exit;
+    End;
+    If B = Ord('O') Then
+    Begin
+      SerEsc := 3;
+      Exit;
+    End;
+    SerEsc := 0;
+    SerKey($011B, 0);
+  End
+  Else If (SerEsc = 2) Or (SerEsc = 4) Then
+  Begin
+    { parametres : le premier nombre compte (les modificateurs ";n" non) }
+    If (B >= Ord('0')) And (B <= Ord('9')) Then
+    Begin
+      If SerEsc = 2 Then SerEscNum := SerEscNum * 10 + B - Ord('0');
+      Exit;
+    End;
+    If B = Ord(';') Then
+    Begin
+      SerEsc := 4;
+      Exit;
+    End;
+    SerEsc := 0;
+    SerEscFinal(B, SerEscNum);
+    Exit;
+  End
+  Else If SerEsc = 3 Then
+  Begin
+    SerEsc := 0;
+    SerEscFinal(B, 0);
+    Exit;
+  End;
+  If (B <> 10) Then
+    If B <> 13 Then SerLastCr := False;
+  Case B Of
+    27 :
+      Begin
+        SerEsc := 1;
+        SerEscT := Ticks;
+      End;
+    13 :
+      Begin
+        SerLastCr := True;
+        SerKey($1C0D, 0);
+      End;
+    10 :
+      If SerLastCr Then SerLastCr := False
+      Else SerKey($1C0D, 0);
+    8, 127 : SerKey($0E08, 0);
+    9 : SerKey($0F09, 0);
+    1..7, 11, 12, 14..26 :
+      Begin
+        I := Pos(Chr(B + 96), KeyLowV);
+        If I > 0 Then SerKey(((I - 1) Shl 8) Or B, $0004) Else SerKey(B, $0004);
+      End;
+    32..126 : SerKeyChar(B);
+    $C0..$DF :
+      Begin
+        SerUtfNeed := 1; SerUtfCp := B And $1F;
+      End;
+    $E0..$EF :
+      Begin
+        SerUtfNeed := 2; SerUtfCp := B And $0F;
+      End;
+    $F0..$F7 :
+      Begin
+        SerUtfNeed := 3; SerUtfCp := B And $07;
+      End;
+  End;
+End;
+
+{ premiere touche recue : une session CMD.EXE pour le terminal }
+Procedure SerConStart;
+Var P : String; S, Pid : LongInt;
+Begin
+  If NextSess >= 0 Then Exit;
+  P := FindProgram('CMD.EXE');
+  If (P = '') And (EnvFind('COMSPEC') <> 0) Then P := FindProgram(PStr(EnvFind('COMSPEC')));
+  If P = '' Then
+  Begin
+    SerOut(#13#10'OS2-Zero : CMD.EXE introuvable, pas de console serie.'#13#10);
+    Exit;
+  End;
+  S := NewSess('Console serie (COM1)', 0);
+  If S < 0 Then
+  Begin
+    SerOut(#13#10'OS2-Zero : plus de session libre pour la console serie.'#13#10);
+    Exit;
+  End;
+  SNew[S] := True;
+  NextSess := S;
+  Pid := LoadProgram(P, '"' + P + '"');
+  If Pid < 0 Then
+  Begin
+    If NextSess = S Then NextSess := -1;
+    SNew[S] := False;
+    SerOut(#13#10'OS2-Zero : impossible de charger ' + P + '.'#13#10);
+    Exit;
+  End;
+  Procs[Pid].Parent := -1;
+  SerSess := S; SerPid := Pid; SerPidSer := Procs[Pid].Serial;
+  SerEsc := 0; SerUtfNeed := 0; SerLastCr := False;
+  SerChkT := Ticks;
+  KLog('Console serie ouverte (session ' + IntStr(S) + ', PID ' + IntStr(SerPidSer) + ').');
+  SerConOn := True;
+  SerOut(#13#10'OS2-Zero ' + KVersion + ' - console serie (COM1, 115200 bauds, UTF-8).'#13#10 +
+         'Tapez EXIT pour fermer la console.'#13#10#13#10);
+  If Not StartProcess(Pid) Then
+  Begin
+    SerConOn := False;
+    SerSess := -1;
+    SerOut('OS2-Zero : impossible de demarrer ' + P + '.'#13#10);
+  End;
+End;
+
+Procedure SerConEnd;
+Begin
+  SerConOn := False;
+  SerSess := -1;
+  SerEsc := 0; SerUtfNeed := 0;
+  SerRxHead := SerRxTail;
+  SerOut(#13#10'Console serie fermee. Appuyez sur une touche pour en ouvrir une autre.'#13#10);
+End;
+
+{ tache du noyau : rien a faire tant que le port ne recoit rien (un test
+  de deux variables) ; la reception passe a la session de la console }
+Procedure SerPoll;
+Var B, N : LongInt;
+Begin
+  If Not SerIrqOn Then Exit;
+  { interruption d'emission qui ne vient pas (port sans IRQ 4) : retour
+    a l'ecriture directe }
+  If SerTxBusy Then
+  Begin
+    If (SerTxHead <> SerWdHead) Or ((Port[Com1 + 5] And $20) = 0) Then
+    Begin
+      { le port avance, ou il est occupe (terminal lent) : pas une panne
+        de l'interruption }
+      SerWdHead := SerTxHead; SerWdT := Ticks;
+    End
+    Else If Ticks - SerWdT > 100 Then
+    Begin
+      SerialFlushSync;
+      SerIrqOn := False;
+      Port[Com1 + 1] := 0;
+      Exit;
+    End;
+  End
+  Else SerWdT := Ticks;
+  If SerConOn Then
+  Begin
+    If Ticks - SerChkT >= 25 Then
+    Begin
+      SerChkT := Ticks;
+      If Not Procs[SerPid].Used Or Not Procs[SerPid].Running Or (Procs[SerPid].Serial <> SerPidSer) Then
+      Begin
+        SerConEnd;
+        Exit;
+      End;
+    End;
+    { Echap seule (pas suivie d'une sequence) }
+    If (SerEsc = 1) And (SerRxHead = SerRxTail) And (Ticks - SerEscT > 5) Then
+    Begin
+      SerEsc := 0;
+      SerKey($011B, 0);
+    End;
+  End;
+  If SerRxHead = SerRxTail Then Exit;
+  If Not SerConOn Then
+  Begin
+    If Not SerConAllowed Then
+    Begin
+      SerRxHead := SerRxTail;
+      Exit;
+    End;
+    SerConStart;
+    { la touche qui a ouvert la console ne va pas a CMD }
+    SerRxHead := SerRxTail;
+    Exit;
+  End;
+  N := 0;
+  While (SerRxHead <> SerRxTail) And (N < 64) And (SerQFree > 4) Do
+  Begin
+    B := SerRx[SerRxHead];
+    SerRxHead := (SerRxHead + 1) And (SerRxSize - 1);
+    SerRxByte(B);
+    Inc(N);
+  End;
+End;
+
 Procedure Banner;
 Begin
   TextAttr := $1F;
@@ -21921,6 +22602,7 @@ BEGIN
   InitPic;
   InitTimer;
   InitKeyboard;
+  SerialIrqInit;
   asm
     sti
   end;
@@ -22016,6 +22698,7 @@ BEGIN
   End;
   SplStep(3);
   ReadConfigSys;
+  SerialConfig;
   { SET BOOTSCREEN=TEXTE : la console plutot que l'ecran de demarrage }
   If SplOn And (EnvFind('BOOTSCREEN') <> 0) Then
     If (UpStr(Copy(PStr(EnvFind('BOOTSCREEN')), 1, 4)) = 'TEXT') Or
@@ -22099,7 +22782,11 @@ BEGIN
       KLog('SYS1041: Impossible de demarrer ' + P2 + '.');
       ExitProcess(1);
     End;
-    While Procs[Pid].Running Do Idle;
+    While Procs[Pid].Running Do
+    Begin
+      Idle;
+      SerPoll;
+    End;
     { termine avant que PM ait pris l'ecran : la console revient }
     SplToText;
     Code := Procs[Pid].ExitCode;
