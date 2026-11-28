@@ -1,0 +1,77 @@
+<%
+{ UniPascal - fiche d'un role : niveau d'acces de chaque module }
+Uses UpCore, UpDb, UpSec, UpLayout, UpUsers;
+
+Var
+  Rs : RecordSet;
+  Err, Name, Descr, Privs, M, Md, Act : String;
+  Id, P : Integer;
+
+Begin
+  Require('ADMIN', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Name := ''; Descr := ''; Privs := 'CRM=R;SALES=R;FINANCE=-;INVENTORY=R;ADMIN=-;STUDIO=-';
+  If Id > 0 Then
+  Begin
+    Rs := Db.Query('SELECT * FROM SecRole WHERE Id = ' + IntToStr(Id));
+    If Not Rs.Eof Then
+    Begin
+      Name := Rs['Name']; Descr := Rs['Description']; Privs := Rs['Privs'];
+    End;
+    Rs.Close;
+  End;
+  If IsPost Then
+  Begin
+    Require('ADMIN', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'delete' Then
+    Begin
+      If RoleDelete(Id, Err) Then
+      Begin
+        Flash('Rôle supprimé.');
+        Response.Redirect('/ADMIN/ROLES.PSP');
+      End;
+    End
+    Else
+    Begin
+      Name := Param('Name'); Descr := Param('Description');
+      Privs := '';
+      M := Modules + '|';
+      While M <> '' Do
+      Begin
+        P := Pos('|', M);
+        Md := Copy(M, 1, P - 1);
+        If Privs <> '' Then Privs := Privs + ';';
+        Privs := Privs + Md + '=' + Copy(Param('p' + Md) + '-', 1, 1);
+        M := Copy(M, P + 1, 200);
+      End;
+      If RoleSave(Id, Name, Descr, Privs, Err) Then
+      Begin
+        Flash('Rôle enregistré.');
+        Response.Redirect('/ADMIN/ROLES.PSP');
+      End;
+    End;
+  End;
+  If Id = 0 Then PageBegin('Nouveau rôle', 'ROLE') Else PageBegin('Rôle ' + Name, 'ROLE');
+  CmdBegin;
+  Cmd('&larr; Rôles', '/ADMIN/ROLES.PSP');
+  If (Id > 0) And Can('ADMIN', 'W') Then CmdPost('Supprimer', '/ADMIN/ROLE.PSP?id=' + IntToStr(Id) + '&act=delete', 'Supprimer ce rôle ?');
+  CmdEnd;
+  ShowError(Err);
+  FormBegin('/ADMIN/ROLE.PSP?id=' + IntToStr(Id));
+  FText('Nom', 'Name', Name, True);
+  FText('Description', 'Description', Descr, False);
+  Section('Accès par module');
+  M := Modules + '|';
+  While M <> '' Do
+  Begin
+    P := Pos('|', M);
+    Md := Copy(M, 1, P - 1);
+    FSelect(ModuleLabel(Md), 'p' + Md, '-=Aucun accès|R=Lecture|W=Lecture et écriture', PrivOf(Privs, Md));
+    M := Copy(M, P + 1, 200);
+  End;
+  If Can('ADMIN', 'W') Then FButtons('Enregistrer', '/ADMIN/ROLES.PSP');
+  FormEnd;
+  PageEnd;
+End.
+%>

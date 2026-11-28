@@ -1,0 +1,103 @@
+<%
+{ UniPascal - fiche d'un produit : prix, marge, stock par entrepot,
+  reception de marchandise }
+Uses UpCore, UpDb, UpSec, UpLayout, UpProd, UpStock;
+
+Var
+  P : TProduct;
+  Err, Act : String;
+  Id, N : Integer;
+  Rs : RecordSet;
+
+Begin
+  Require('SALES', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  ProductNew(P);
+  If Id > 0 Then
+    If Not ProductLoad(Id, P) Then
+    Begin
+      FlashErr('Produit introuvable.');
+      Response.Redirect('/SALES/PRODUCTS.PSP');
+    End;
+  If IsPost Then
+  Begin
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'receive' Then
+    Begin
+      Require('INVENTORY', 'W');
+      If StockReceive(Id, ParamInt('wh', 1), ParamNum('qty'), Param('ref'), Err) Then
+      Begin
+        Flash('Réception enregistrée.');
+        Response.Redirect('/SALES/PRODUCT.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'delete' Then
+    Begin
+      Require('SALES', 'W');
+      If ProductDelete(Id, Err) Then
+      Begin
+        Flash('Produit supprimé.');
+        Response.Redirect('/SALES/PRODUCTS.PSP');
+      End;
+    End
+    Else
+    Begin
+      Require('SALES', 'W');
+      ProductFromForm(P);
+      If ProductSave(P, Err) Then
+      Begin
+        Flash('Produit enregistré.');
+        Response.Redirect('/SALES/PRODUCT.PSP?id=' + IntToStr(P.Id));
+      End;
+    End;
+  End;
+  If P.Id = 0 Then PageBegin('Nouveau produit', 'PRODUCT') Else PageBegin(P.Code + ' - ' + P.Name, 'PRODUCT');
+  CmdBegin;
+  Cmd('&larr; Produits', '/SALES/PRODUCTS.PSP');
+  If (P.Id > 0) And Can('SALES', 'W') Then CmdPost('Supprimer', '/SALES/PRODUCT.PSP?id=' + IntToStr(P.Id) + '&act=delete', 'Supprimer ce produit ?');
+  CmdEnd;
+  ShowError(Err);
+  FormBegin('/SALES/PRODUCT.PSP?id=' + IntToStr(P.Id));
+  Section('Produit');
+  FText('Code', 'Code', P.Code, True);
+  FText('Nom', 'Name', P.Name, True);
+  FSelect('Catégorie', 'Category', ProductCategories, P.Category);
+  FText('Unité', 'Unit', P.Unit_, False);
+  Section('Prix');
+  FText('Prix de vente', 'Price', Num2(P.Price), False);
+  FText('Coût', 'Cost', Num2(P.Cost), False);
+  If P.Id > 0 Then FRead('Marge', Num2(Margin(P)) + ' %');
+  FCheck('Taxable (TPS et TVQ)', 'Taxable', P.Taxable = 1);
+  FCheck('Actif (se vend)', 'Active', P.Active = 1);
+  FText('Seuil de réapprovisionnement', 'ReorderLevel', IntToStr(P.ReorderLevel), False);
+  If Can('SALES', 'W') Then FButtons('Enregistrer', '/SALES/PRODUCTS.PSP');
+  FormEnd;
+  If (P.Id > 0) And Stockable(P.Id) And Can('INVENTORY', 'R') Then
+  Begin
+    WriteLn('<h2>Stock</h2>');
+    GridBegin('Entrepôt|<span class="num">En main</span>|<span class="num">Réservé</span>|<span class="num">Disponible</span>');
+    N := 0;
+    Rs := Db.Query('SELECT Id, Code, Name FROM InvWarehouse ORDER BY Code');
+    While Not Rs.Eof Do
+    Begin
+      WriteLn('<tr><td>' + H(Rs['Code'] + ' - ' + Rs['Name']) + '</td><td class="num">' + Num2(OnHand(P.Id, Rs['Id'])) +
+              '</td><td class="num">' + Num2(Reserved(P.Id, Rs['Id'])) + '</td><td class="num">' + Num2(Available(P.Id, Rs['Id'])) +
+              '</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    GridEnd(N = 0);
+    If Can('INVENTORY', 'W') Then
+    Begin
+      WriteLn('<h2>Recevoir de la marchandise</h2>');
+      FormBegin('/SALES/PRODUCT.PSP?id=' + IntToStr(P.Id) + '&act=receive');
+      FLookup('Entrepôt', 'wh', 'SELECT Id, Name FROM InvWarehouse ORDER BY Code', '1', False);
+      FText('Quantité', 'qty', '', True);
+      FText('Référence (bon de réception)', 'ref', '', False);
+      FButtons('Recevoir', '');
+      FormEnd;
+    End;
+  End;
+  PageEnd;
+End.
+%>

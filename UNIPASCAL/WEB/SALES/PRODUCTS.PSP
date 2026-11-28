@@ -1,0 +1,48 @@
+<%
+{ UniPascal - catalogue des produits }
+Uses UpCore, UpDb, UpSec, UpLayout;
+
+Var
+  Rs : RecordSet;
+  Q, Cat, Where : String;
+  Page, Size, Total, N : Integer;
+
+Begin
+  Require('SALES', 'R');
+  Q := Param('q'); Cat := Param('cat');
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  Where := '';
+  If Q <> '' Then Where := '(Code LIKE ' + SqlS('%' + Q + '%') + ' OR Name LIKE ' + SqlS('%' + Q + '%') + ')';
+  If Cat <> '' Then
+  Begin
+    If Where <> '' Then Where := Where + ' AND ';
+    Where := Where + 'Category = ' + SqlS(Cat);
+  End;
+  Total := DbCount('SalProduct', Where);
+  PageBegin('Produits', 'PRODUCT');
+  CmdBegin;
+  If Can('SALES', 'W') Then Cmd('+ Nouveau produit', '/SALES/PRODUCT.PSP');
+  CmdEnd;
+  SearchBox('/SALES/PRODUCTS.PSP', Q, 'Code ou nom');
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT Id, Code, Name, Category, Price, Unit, Active FROM SalProduct' + Where + ' ORDER BY Code LIMIT ' +
+                 IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Code|Produit|Catégorie|<span class="num">Prix</span>|Unité|<span class="num">Disponible</span>|État');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + Lnk('/SALES/PRODUCT.PSP?id=' + IntToStr(Rs['Id']), Rs['Code']) + '</td><td>' + H(Rs['Name']) +
+            '</td><td>' + H(Rs['Category']) + '</td><td class="num">' + Money(NumOf(Rs['Price'])) + '</td><td>' + H(Rs['Unit']) +
+            '</td><td class="num">' + IfS(Rs['Category'] = 'Services', '-', Num2(NumOf(DbScalar(
+            'SELECT SUM(QtyOnHand - QtyReserved) FROM InvStock WHERE ProductId = ' + IntToStr(Rs['Id']))))) + '</td><td>' +
+            IfS(Rs['Active'] = 1, Badge('Actif'), Badge('Inactif')) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/SALES/PRODUCTS.PSP?q=' + UrlE(Q) + '&cat=' + UrlE(Cat));
+  PageEnd;
+End.
+%>

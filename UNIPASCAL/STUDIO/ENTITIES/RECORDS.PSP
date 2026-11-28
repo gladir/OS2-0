@@ -1,0 +1,113 @@
+<%
+{ UniPascal Studio - enregistrements d'une entite (vue choisie : colonnes,
+  filtre, tri), recherche, pagination }
+Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec;
+
+Var
+  Rs, Vw : RecordSet;
+  E : TEntity;
+  Cols, C, Where, Order, Q, Nm : String;
+  ViewId, Page, Size, Total, N, P, K : Integer;
+
+Begin
+  RequireLogin;
+  If Not EntityByName(Param('e'), E) Then Response.Redirect('/INDEX.PSP');
+  If E.TableName = '' Then
+  Begin
+    FlashErr('Cette entité n''est pas encore publiée.');
+    Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(E.Id));
+  End;
+  LoadFields(E.Id);
+  ViewId := ParamInt('view', 0);
+  If ViewId = 0 Then ViewId := StrToIntDef(DbScalar('SELECT Id FROM StdView WHERE EntityId = ' + IntToStr(E.Id) + ' AND IsDefault = 1'), 0);
+  Cols := ListColumns(E.Id); Where := ''; Order := 'Id DESC';
+  If ViewId > 0 Then
+  Begin
+    Vw := Db.Query('SELECT * FROM StdView WHERE Id = ' + IntToStr(ViewId) + ' AND EntityId = ' + IntToStr(E.Id));
+    If Not Vw.Eof Then
+    Begin
+      If Vw['Columns'] <> '' Then Cols := Vw['Columns'];
+      K := FieldIndex(Vw['FilterField']);
+      If (K > 0) And (Vw['FilterOp'] <> '') Then Where := Fld[K].Name + ' ' + Vw['FilterOp'] + ' ' + SqlValue(K, Vw['FilterValue']);
+      If FieldIndex(Vw['SortField']) > 0 Then Order := Vw['SortField'] + IfS(Vw['SortDesc'] = 1, ' DESC', '');
+    End;
+    Vw.Close;
+  End;
+  If Cols = '' Then
+    For K := 1 To FCount Do
+      If K <= 5 Then
+      Begin
+        If Cols <> '' Then Cols := Cols + ',';
+        Cols := Cols + Fld[K].Name;
+      End;
+  Q := Param('q');
+  K := StrToIntDef(DbScalar('SELECT COUNT(*) FROM StdField WHERE EntityId = ' + IntToStr(E.Id)), 0);
+  If (Q <> '') And (FCount > 0) Then
+  Begin
+    C := '';
+    For K := 1 To FCount Do
+      If (Fld[K].FType = 'Texte') Or (Fld[K].FType = 'Choix') Then
+      Begin
+        If C <> '' Then C := C + ' OR ';
+        C := C + Fld[K].Name + ' LIKE ' + SqlS('%' + Q + '%');
+      End;
+    If C <> '' Then
+    Begin
+      If Where <> '' Then Where := Where + ' AND ';
+      Where := Where + '(' + C + ')';
+    End;
+  End;
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  Total := DbCount(E.TableName, Where);
+  PageBegin(E.PluralLabel, 'X:' + E.Name);
+  CmdBegin;
+  Cmd('+ Nouveau', '/STUDIO/ENTITIES/RECORD.PSP?e=' + E.Name);
+  Vw := Db.Query('SELECT Id, Name FROM StdView WHERE EntityId = ' + IntToStr(E.Id) + ' ORDER BY Name');
+  While Not Vw.Eof Do
+  Begin
+    Cmd(H(Vw['Name']), '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name + '&view=' + IntToStr(Vw['Id']));
+    Vw.Next;
+  End;
+  Vw.Close;
+  If Can('STUDIO', 'R') Then Cmd('Définition', '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(E.Id));
+  CmdEnd;
+  SearchBox('/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name, Q, 'Rechercher');
+  WriteLn('<input type="hidden" name="e" value="' + E.Name + '">');
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT * FROM ' + E.TableName + Where + ' ORDER BY ' + Order + ' LIMIT ' + IntToStr(Size) + ' OFFSET ' +
+                 IntToStr((Page - 1) * Size));
+  Write('<table class="grid" cellspacing="0"><tr><th>N°</th>');
+  C := Cols + ',';
+  While C <> '' Do
+  Begin
+    P := Pos(',', C);
+    Nm := Trim(Copy(C, 1, P - 1));
+    C := Copy(C, P + 1, 500);
+    K := FieldIndex(Nm);
+    If K > 0 Then Write('<th>' + H(Fld[K].Label_) + '</th>');
+  End;
+  WriteLn('</tr>');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    Write('<tr><td>' + Lnk('/STUDIO/ENTITIES/RECORD.PSP?e=' + E.Name + '&id=' + IntToStr(Rs['Id']), IntToStr(Rs['Id'])) + '</td>');
+    C := Cols + ',';
+    While C <> '' Do
+    Begin
+      P := Pos(',', C);
+      Nm := Trim(Copy(C, 1, P - 1));
+      C := Copy(C, P + 1, 500);
+      K := FieldIndex(Nm);
+      If K > 0 Then Write('<td>' + ShowValue(Fld[K].FType, Fld[K].Lookup, Rs[Fld[K].Name]) + '</td>');
+    End;
+    WriteLn('</tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name + '&view=' + IntToStr(ViewId) + '&q=' + UrlE(Q));
+  PageEnd;
+End.
+%>

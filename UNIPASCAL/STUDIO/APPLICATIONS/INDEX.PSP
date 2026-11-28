@@ -1,0 +1,88 @@
+<%
+{ UniPascal Studio - applications : regroupent des entites sous un titre
+  dans le plan du site (menu de gauche) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust;
+
+Var
+  Rs : RecordSet;
+  Id, N : Integer;
+  Err, Act, Url, Name, Lbl, Ents : String;
+  On_ : Boolean;
+
+Begin
+  Require('STUDIO', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Url := '/STUDIO/APPLICATIONS/INDEX.PSP';
+  If IsPost Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'del' Then
+    Begin
+      AppDelete(Id);
+      Flash('Application supprimée.');
+      Response.Redirect(Url);
+    End
+    Else If AppSave(Id, Param('Name'), Param('Label'), Param('Entities'), Ord(ParamBool('Active')), Err) Then
+    Begin
+      Flash('Application enregistrée : elle paraît dans le menu.');
+      Response.Redirect(Url);
+    End;
+  End;
+  PageBegin('Applications', 'STUDIO');
+  StudioTabs('APPLICATIONS');
+  ShowError(Err);
+  GridBegin('Application|Nom|Entités|État|');
+  N := 0;
+  Rs := Db.Query('SELECT * FROM StdApp ORDER BY Label');
+  While Not Rs.Eof Do
+  Begin
+    Write('<tr><td>' + Lnk(Url + '?id=' + IntToStr(Rs['Id']), Rs['Label']) + '</td><td>' + H(Rs['Name']) + '</td><td>' +
+          H(Rs['Entities']) + '</td><td>' + IfS(Rs['Active'] = 1, Badge('Actif'), Badge('Inactif')) + '</td><td>');
+    If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '?id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer cette application ?');
+    WriteLn('</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('STUDIO', 'W') Then
+  Begin
+    Name := ''; Lbl := ''; Ents := ''; On_ := True;
+    If Id > 0 Then
+    Begin
+      Rs := Db.Query('SELECT * FROM StdApp WHERE Id = ' + IntToStr(Id));
+      If Rs.Eof Then Id := 0 Else
+      Begin
+        Name := Rs['Name']; Lbl := Rs['Label']; Ents := Rs['Entities']; On_ := Rs['Active'] = 1;
+      End;
+      Rs.Close;
+    End;
+    If IsPost Then
+    Begin
+      Name := Param('Name'); Lbl := Param('Label'); Ents := Param('Entities'); On_ := ParamBool('Active');
+    End;
+    WriteLn('<h2>' + IfS(Id > 0, 'Modifier l''application', 'Nouvelle application') + '</h2>');
+    Write('<p>Entités disponibles : ');
+    N := 0;
+    Rs := Db.Query('SELECT Name FROM StdEntity ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      If N > 0 Then Write(', ');
+      Write(H(Rs['Name']));
+      N := N + 1;
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('</p>');
+    FormBegin(Url + '?id=' + IntToStr(Id));
+    FText('Nom (identifiant)', 'Name', Name, True);
+    FText('Libellé', 'Label', Lbl, True);
+    FText('Entités (nom,nom)', 'Entities', Ents, False);
+    FCheck('Actif', 'Active', On_);
+    FButtons('Enregistrer', Url);
+    FormEnd;
+  End;
+  PageEnd;
+End.
+%>

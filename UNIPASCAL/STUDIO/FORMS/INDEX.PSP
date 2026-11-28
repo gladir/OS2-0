@@ -1,0 +1,92 @@
+<%
+{ UniPascal Studio - formulaires d'une entite : sections et ordre des
+  champs (Layout = 'Section:champ,champ;Section 2:champ') ; le formulaire
+  par defaut sert a la saisie des enregistrements }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust;
+
+Var
+  Rs : RecordSet;
+  Ent, Id, N : Integer;
+  Err, Act, Url, Name, Layout : String;
+  Def : Boolean;
+
+Begin
+  Require('STUDIO', 'R');
+  Ent := CurrentEntity; Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Url := '/STUDIO/FORMS/INDEX.PSP?ent=' + IntToStr(Ent);
+  If IsPost And (Ent > 0) Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'del' Then
+    Begin
+      FormDelete(Id);
+      Flash('Formulaire supprimé.');
+      Response.Redirect(Url);
+    End
+    Else If FormSave(Id, Ent, Param('Name'), Param('Layout'), Ord(ParamBool('IsDefault')), Err) Then
+    Begin
+      Flash('Formulaire enregistré.');
+      Response.Redirect(Url);
+    End;
+  End;
+  PageBegin('Formulaires', 'STUDIO');
+  StudioTabs('FORMS');
+  EntityPicker('/STUDIO/FORMS/INDEX.PSP', Ent);
+  If Ent > 0 Then
+  Begin
+    ShowError(Err);
+    GridBegin('Formulaire|Disposition|Par défaut|');
+    N := 0;
+    Rs := Db.Query('SELECT * FROM StdForm WHERE EntityId = ' + IntToStr(Ent) + ' ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      Write('<tr><td>' + Lnk(Url + '&id=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' + H(Rs['Layout']) + '</td><td>' +
+            IfS(Rs['IsDefault'] = 1, Badge('Par défaut'), '') + '</td><td>');
+      If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '&id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer ce formulaire ?');
+      WriteLn('</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    Rs.Close;
+    GridEnd(N = 0);
+    If Can('STUDIO', 'W') Then
+    Begin
+      Name := ''; Layout := ''; Def := True;
+      If Id > 0 Then
+      Begin
+        Rs := Db.Query('SELECT * FROM StdForm WHERE Id = ' + IntToStr(Id) + ' AND EntityId = ' + IntToStr(Ent));
+        If Rs.Eof Then Id := 0 Else
+        Begin
+          Name := Rs['Name']; Layout := Rs['Layout']; Def := Rs['IsDefault'] = 1;
+        End;
+        Rs.Close;
+      End;
+      If IsPost Then
+      Begin
+        Name := Param('Name'); Layout := Param('Layout'); Def := ParamBool('IsDefault');
+      End;
+      WriteLn('<h2>' + IfS(Id > 0, 'Modifier le formulaire', 'Nouveau formulaire') + '</h2>');
+      Write('<p>Champs : ');
+      N := 0;
+      Rs := Db.Query('SELECT Name FROM StdField WHERE EntityId = ' + IntToStr(Ent) + ' ORDER BY FormOrder');
+      While Not Rs.Eof Do
+      Begin
+        If N > 0 Then Write(', ');
+        Write(H(Rs['Name']));
+        N := N + 1;
+        Rs.Next;
+      End;
+      Rs.Close;
+      WriteLn('. Exemple : <code>Général:Nom,Courriel;Suivi:Etat,Echeance</code> ; les champs omis suivent à la fin.</p>');
+      FormBegin(Url + '&id=' + IntToStr(Id));
+      FText('Nom', 'Name', Name, True);
+      FArea('Disposition', 'Layout', Layout);
+      FCheck('Formulaire par défaut', 'IsDefault', Def);
+      FButtons('Enregistrer', Url);
+      FormEnd;
+    End;
+  End;
+  PageEnd;
+End.
+%>

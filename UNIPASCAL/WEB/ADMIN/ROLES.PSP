@@ -1,0 +1,49 @@
+<%
+{ UniPascal - roles et privileges par module }
+Uses UpCore, UpDb, UpSec, UpLayout, UpUsers;
+
+Var
+  Rs : RecordSet;
+  N, P : Integer;
+  M, S, L : String;
+
+Begin
+  Require('ADMIN', 'R');
+  PageBegin('Rôles', 'ROLE');
+  CmdBegin;
+  If Can('ADMIN', 'W') Then Cmd('+ Nouveau rôle', '/ADMIN/ROLE.PSP');
+  CmdEnd;
+  S := 'Rôle|Utilisateurs';
+  M := Modules + '|';
+  While M <> '' Do
+  Begin
+    P := Pos('|', M);
+    S := S + '|' + ModuleLabel(Copy(M, 1, P - 1));
+    M := Copy(M, P + 1, 200);
+  End;
+  GridBegin(S);
+  N := 0;
+  Rs := Db.Query('SELECT Id, Name, Privs FROM SecRole ORDER BY Name');
+  While Not Rs.Eof Do
+  Begin
+    Write('<tr><td>' + Lnk('/ADMIN/ROLE.PSP?id=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' +
+          IntToStr(DbCount('SecUser', 'RoleId = ' + IntToStr(Rs['Id']))) + '</td>');
+    M := Modules + '|';
+    While M <> '' Do
+    Begin
+      P := Pos('|', M);
+      L := PrivOf(Rs['Privs'], Copy(M, 1, P - 1));
+      If L = 'W' Then Write('<td>' + Badge('Écriture') + '</td>')
+      Else If L = 'R' Then Write('<td>Lecture</td>')
+      Else Write('<td>&mdash;</td>');
+      M := Copy(M, P + 1, 200);
+    End;
+    WriteLn('</tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  PageEnd;
+End.
+%>

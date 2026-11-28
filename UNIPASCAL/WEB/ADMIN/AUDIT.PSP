@@ -1,0 +1,37 @@
+<%
+{ UniPascal - journal d'audit (qui a fait quoi, quand) }
+Uses UpCore, UpDb, UpSec, UpLayout;
+
+Var
+  Rs : RecordSet;
+  Ent, Where : String;
+  Page, Size, Total, N : Integer;
+
+Begin
+  Require('ADMIN', 'R');
+  Ent := Param('e');
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := 50;
+  Where := '';
+  If Ent <> '' Then Where := 'Entity = ' + SqlS(Ent);
+  Total := DbCount('SysAudit', Where);
+  PageBegin('Journal d''audit', 'AUDIT');
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT At, UserId, Entity, RecId, Action, Detail FROM SysAudit' + Where + ' ORDER BY Id DESC LIMIT ' +
+                 IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Quand|Qui|Objet|N°|Action|Détail');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + H(Rs['At']) + '</td><td>' + H(DbScalar('SELECT Login FROM SecUser WHERE Id = ' + IntToStr(Rs['UserId']))) +
+            '</td><td>' + Lnk('/ADMIN/AUDIT.PSP?e=' + UrlE(Rs['Entity']), Rs['Entity']) + '</td><td>' + IntToStr(Rs['RecId']) +
+            '</td><td>' + H(Rs['Action']) + '</td><td>' + H(Rs['Detail']) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/ADMIN/AUDIT.PSP?e=' + UrlE(Ent));
+  PageEnd;
+End.
+%>

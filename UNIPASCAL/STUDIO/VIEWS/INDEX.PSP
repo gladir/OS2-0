@@ -1,0 +1,92 @@
+<%
+{ UniPascal Studio - vues d'une entite : colonnes de la liste, filtre et
+  tri ; la vue par defaut est celle des enregistrements }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust;
+
+Var
+  Rs : RecordSet;
+  Ent, Id, N : Integer;
+  Err, Act, Url, Name, Cols, FF, FO, FV, SF, Opts : String;
+  Def, Desc : Boolean;
+
+Begin
+  Require('STUDIO', 'R');
+  Ent := CurrentEntity; Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Url := '/STUDIO/VIEWS/INDEX.PSP?ent=' + IntToStr(Ent);
+  If IsPost And (Ent > 0) Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'del' Then
+    Begin
+      ViewDelete(Id);
+      Flash('Vue supprimée.');
+      Response.Redirect(Url);
+    End
+    Else If ViewSave(Id, Ent, Param('Name'), Param('Columns'), Param('FilterField'), Param('FilterOp'), Param('FilterValue'),
+                     Param('SortField'), Ord(ParamBool('SortDesc')), Ord(ParamBool('IsDefault')), Err) Then
+    Begin
+      Flash('Vue enregistrée.');
+      Response.Redirect(Url);
+    End;
+  End;
+  PageBegin('Vues', 'STUDIO');
+  StudioTabs('VIEWS');
+  EntityPicker('/STUDIO/VIEWS/INDEX.PSP', Ent);
+  If Ent > 0 Then
+  Begin
+    ShowError(Err);
+    GridBegin('Vue|Colonnes|Filtre|Tri|Par défaut|');
+    N := 0;
+    Rs := Db.Query('SELECT * FROM StdView WHERE EntityId = ' + IntToStr(Ent) + ' ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      Write('<tr><td>' + Lnk(Url + '&id=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' + H(Rs['Columns']) + '</td><td>' +
+            H(IfS(Rs['FilterField'] <> '', Rs['FilterField'] + ' ' + Rs['FilterOp'] + ' ' + Rs['FilterValue'], '')) + '</td><td>' +
+            H(Rs['SortField'] + IfS(Rs['SortDesc'] = 1, ' (décroissant)', '')) + '</td><td>' +
+            IfS(Rs['IsDefault'] = 1, Badge('Par défaut'), '') + '</td><td>');
+      If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '&id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer cette vue ?');
+      WriteLn('</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    Rs.Close;
+    GridEnd(N = 0);
+    If Can('STUDIO', 'W') Then
+    Begin
+      Name := ''; Cols := ''; FF := ''; FO := 'eq'; FV := ''; SF := ''; Def := False; Desc := False;
+      If Id > 0 Then
+      Begin
+        Rs := Db.Query('SELECT * FROM StdView WHERE Id = ' + IntToStr(Id) + ' AND EntityId = ' + IntToStr(Ent));
+        If Rs.Eof Then Id := 0 Else
+        Begin
+          Name := Rs['Name']; Cols := Rs['Columns']; FF := Rs['FilterField']; FO := CodeOf(Rs['FilterOp']);
+          FV := Rs['FilterValue']; SF := Rs['SortField']; Def := Rs['IsDefault'] = 1; Desc := Rs['SortDesc'] = 1;
+        End;
+        Rs.Close;
+      End;
+      If IsPost Then
+      Begin
+        Name := Param('Name'); Cols := Param('Columns'); FF := Param('FilterField'); FO := Param('FilterOp');
+        FV := Param('FilterValue'); SF := Param('SortField'); Def := ParamBool('IsDefault'); Desc := ParamBool('SortDesc');
+      End;
+      Opts := FieldOptions(Ent);
+      WriteLn('<h2>' + IfS(Id > 0, 'Modifier la vue', 'Nouvelle vue') + '</h2>');
+      FormBegin(Url + '&id=' + IntToStr(Id));
+      FText('Nom', 'Name', Name, True);
+      FText('Colonnes (champ,champ)', 'Columns', Cols, False);
+      Section('Filtre');
+      FSelect('Champ', 'FilterField', Opts, FF);
+      FSelect('Opérateur', 'FilterOp', ViewOps, FO);
+      FText('Valeur', 'FilterValue', FV, False);
+      Section('Tri');
+      FSelect('Champ', 'SortField', Opts, SF);
+      FCheck('Décroissant', 'SortDesc', Desc);
+      FCheck('Vue par défaut', 'IsDefault', Def);
+      FButtons('Enregistrer', Url);
+      FormEnd;
+    End;
+  End;
+  PageEnd;
+End.
+%>

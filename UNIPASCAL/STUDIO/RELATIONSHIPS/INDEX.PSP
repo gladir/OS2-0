@@ -1,0 +1,62 @@
+<%
+{ UniPascal Studio - relations N:1 : une entite pointe vers un compte, un
+  contact, un produit, un utilisateur ou une autre entite (champ Recherche) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust;
+
+Var
+  Rs : RecordSet;
+  Id, N : Integer;
+  Err, Act, Url : String;
+
+Begin
+  Require('STUDIO', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Url := '/STUDIO/RELATIONSHIPS/INDEX.PSP';
+  If IsPost Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'del' Then
+    Begin
+      RelationDelete(Id);
+      Flash('Relation supprimée (republiez l''entité pour retirer la colonne).');
+      Response.Redirect(Url);
+    End
+    Else If RelationCreate(Param('Name'), Param('FromEntity'), Param('ToEntity'), Param('FieldName'), Param('Label'), Err) Then
+    Begin
+      Flash('Relation créée : republiez l''entité de départ pour ajouter la colonne.');
+      Response.Redirect(Url);
+    End;
+  End;
+  PageBegin('Relations', 'STUDIO');
+  StudioTabs('RELATIONSHIPS');
+  ShowError(Err);
+  GridBegin('Relation|De|Vers|Champ|Type|');
+  N := 0;
+  Rs := Db.Query('SELECT * FROM StdRelation ORDER BY Name');
+  While Not Rs.Eof Do
+  Begin
+    Write('<tr><td>' + H(Rs['Name']) + '</td><td>' + H(Rs['FromEntity']) + '</td><td>' + H(Rs['ToEntity']) + '</td><td>' +
+          H(Rs['FieldName']) + '</td><td>' + H(Rs['Kind']) + '</td><td>');
+    If Can('STUDIO', 'W') Then CmdPost('Supprimer', Url + '?id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer cette relation et son champ ?');
+    WriteLn('</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('STUDIO', 'W') Then
+  Begin
+    WriteLn('<h2>Nouvelle relation</h2>');
+    FormBegin(Url);
+    FText('Nom', 'Name', Param('Name'), False);
+    FSelect('Entité de départ', 'FromEntity', EntityOptions, Param('FromEntity'));
+    FSelect('Entité liée', 'ToEntity', '=|' + LookupTargets, Param('ToEntity'));
+    FText('Champ de liaison (identifiant)', 'FieldName', Param('FieldName'), True);
+    FText('Libellé du champ', 'Label', Param('Label'), False);
+    FButtons('Créer', '');
+    FormEnd;
+  End;
+  PageEnd;
+End.
+%>

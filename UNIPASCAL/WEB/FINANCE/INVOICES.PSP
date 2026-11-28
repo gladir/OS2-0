@@ -1,0 +1,59 @@
+<%
+{ UniPascal - factures (ouvertes, en retard, payees) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpInvoic;
+
+Var
+  Rs : RecordSet;
+  St, Where : String;
+  Acct, Page, Size, Total, N : Integer;
+  Due : Double;
+
+Begin
+  Require('FINANCE', 'R');
+  St := Param('st'); Acct := ParamInt('account', 0);
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  Where := '';
+  If St = 'late' Then Where := 'Status = ''Ouverte'' AND DueDate < ' + SqlS(TodayIso)
+  Else If St <> '' Then Where := 'Status = ' + SqlS(St);
+  If Acct > 0 Then
+  Begin
+    If Where <> '' Then Where := Where + ' AND ';
+    Where := Where + 'AccountId = ' + IntToStr(Acct);
+  End;
+  Total := DbCount('FinInvoice', Where);
+  PageBegin('Factures', 'INVOICE');
+  KpiBegin;
+  Kpi('Solde à recevoir', Money(NumOf(DbScalar('SELECT SUM(Total - Paid) FROM FinInvoice WHERE Status = ''Ouverte'''))),
+      '/FINANCE/INVOICES.PSP?st=Ouverte');
+  Kpi('En retard', Money(NumOf(DbScalar('SELECT SUM(Total - Paid) FROM FinInvoice WHERE Status = ''Ouverte'' AND DueDate < ' +
+      SqlS(TodayIso)))), '/FINANCE/INVOICES.PSP?st=late');
+  KpiEnd;
+  CmdBegin;
+  Cmd('Ouvertes', '/FINANCE/INVOICES.PSP?st=Ouverte');
+  Cmd('En retard', '/FINANCE/INVOICES.PSP?st=late');
+  Cmd('Payées', '/FINANCE/INVOICES.PSP?st=' + UrlE('Payée'));
+  Cmd('Toutes', '/FINANCE/INVOICES.PSP');
+  CmdEnd;
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT Id, InvoiceNo, AccountId, InvDate, DueDate, Status, Total, Paid FROM FinInvoice' + Where +
+                 ' ORDER BY Id DESC LIMIT ' + IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Numéro|Compte|Date|Échéance|Statut|<span class="num">Total</span>|<span class="num">Solde</span>');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    Due := NumOf(Rs['Total']) - NumOf(Rs['Paid']);
+    WriteLn('<tr><td>' + Lnk('/FINANCE/INVOICE.PSP?id=' + IntToStr(Rs['Id']), Rs['InvoiceNo']) + '</td><td>' +
+            H(DbScalar('SELECT Name FROM CrmAccount WHERE Id = ' + IntToStr(Rs['AccountId']))) + '</td><td>' +
+            DateFr(Rs['InvDate']) + '</td><td>' + DateFr(Rs['DueDate']) + '</td><td>' +
+            Badge(InvoiceShownStatus(Rs['Status'], Rs['DueDate'])) + '</td><td class="num">' + Money(NumOf(Rs['Total'])) +
+            '</td><td class="num">' + Money(Due) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/FINANCE/INVOICES.PSP?st=' + UrlE(St) + '&account=' + IntToStr(Acct));
+  PageEnd;
+End.
+%>

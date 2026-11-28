@@ -1,0 +1,39 @@
+<%
+{ UniPascal - mouvements de stock }
+Uses UpCore, UpDb, UpSec, UpLayout;
+
+Var
+  Rs : RecordSet;
+  Page, Size, Total, N, Prod : Integer;
+  Where : String;
+
+Begin
+  Require('INVENTORY', 'R');
+  Prod := ParamInt('product', 0);
+  Page := ParamInt('page', 1); If Page < 1 Then Page := 1;
+  Size := PageSize;
+  Where := '';
+  If Prod > 0 Then Where := 'ProductId = ' + IntToStr(Prod);
+  Total := DbCount('InvMove', Where);
+  PageBegin('Mouvements de stock', 'MOVE');
+  If Where <> '' Then Where := ' WHERE ' + Where;
+  Rs := Db.Query('SELECT ProductId, WarehouseId, MoveDate, Kind, Qty, Reference, UserId FROM InvMove' + Where +
+                 ' ORDER BY Id DESC LIMIT ' + IntToStr(Size) + ' OFFSET ' + IntToStr((Page - 1) * Size));
+  GridBegin('Date|Produit|Entrepôt|Type|<span class="num">Quantité</span>|Référence|Par');
+  N := 0;
+  While Not Rs.Eof Do
+  Begin
+    WriteLn('<tr><td>' + H(Rs['MoveDate']) + '</td><td>' + Lnk('/INVENTORY/MOVES.PSP?product=' + IntToStr(Rs['ProductId']),
+            DbScalar('SELECT Code FROM SalProduct WHERE Id = ' + IntToStr(Rs['ProductId']))) + '</td><td>' +
+            H(DbScalar('SELECT Code FROM InvWarehouse WHERE Id = ' + IntToStr(Rs['WarehouseId']))) + '</td><td>' +
+            H(Rs['Kind']) + '</td><td class="num">' + Num2(NumOf(Rs['Qty'])) + '</td><td>' + H(Rs['Reference']) + '</td><td>' +
+            H(DbScalar('SELECT Login FROM SecUser WHERE Id = ' + IntToStr(Rs['UserId']))) + '</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  Pager(Total, Page, Size, '/INVENTORY/MOVES.PSP?product=' + IntToStr(Prod));
+  PageEnd;
+End.
+%>

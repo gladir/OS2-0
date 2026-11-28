@@ -1,0 +1,103 @@
+<%
+{ UniPascal Studio - flux de travail : a la creation ou a la modification
+  d'un enregistrement, si la condition est vraie, definir un champ ou creer
+  une tache (executes par UpMeta.RunWorkflows) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpCust;
+
+Var
+  Rs : RecordSet;
+  Ent, Id, N : Integer;
+  Err, Act, Url, Name, Ev, CF, CO, CV, Ac, AF, AV, Opts : String;
+  On_ : Boolean;
+
+Begin
+  Require('STUDIO', 'R');
+  Ent := CurrentEntity; Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Url := '/STUDIO/WORKFLOWS/INDEX.PSP?ent=' + IntToStr(Ent);
+  If IsPost And (Ent > 0) Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'del' Then
+    Begin
+      WorkflowDelete(Id);
+      Flash('Flux de travail supprimé.');
+      Response.Redirect(Url);
+    End
+    Else If Act = 'toggle' Then
+    Begin
+      WorkflowToggle(Id);
+      Response.Redirect(Url);
+    End
+    Else If WorkflowSave(Id, Ent, Param('Name'), Param('OnEvent'), Param('CondField'), Param('CondOp'), Param('CondValue'),
+                         Param('Action'), Param('ActField'), Param('ActValue'), Ord(ParamBool('Active')), Err) Then
+    Begin
+      Flash('Flux de travail enregistré.');
+      Response.Redirect(Url);
+    End;
+  End;
+  PageBegin('Flux de travail', 'STUDIO');
+  StudioTabs('WORKFLOWS');
+  EntityPicker('/STUDIO/WORKFLOWS/INDEX.PSP', Ent);
+  If Ent > 0 Then
+  Begin
+    ShowError(Err);
+    GridBegin('Flux|Événement|Condition|Action|<span class="num">Exécutions</span>|État|');
+    N := 0;
+    Rs := Db.Query('SELECT * FROM StdWorkflow WHERE EntityId = ' + IntToStr(Ent) + ' ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      Write('<tr><td>' + Lnk(Url + '&id=' + IntToStr(Rs['Id']), Rs['Name']) + '</td><td>' + H(Rs['OnEvent']) + '</td><td>' +
+            H(IfS(Rs['CondField'] <> '', Rs['CondField'] + ' ' + Rs['CondOp'] + ' ' + Rs['CondValue'], 'toujours')) + '</td><td>' +
+            H(Rs['Action'] + ' : ' + IfS(Rs['ActField'] <> '', Rs['ActField'] + ' = ', '') + Rs['ActValue']) + '</td><td class="num">' +
+            IntToStr(Rs['Runs']) + '</td><td>' + IfS(Rs['Active'] = 1, Badge('Actif'), Badge('Inactif')) + '</td><td>');
+      If Can('STUDIO', 'W') Then
+      Begin
+        CmdPost(IfS(Rs['Active'] = 1, 'Désactiver', 'Activer'), Url + '&id=' + IntToStr(Rs['Id']) + '&act=toggle', '');
+        CmdPost('Supprimer', Url + '&id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer ce flux ?');
+      End;
+      WriteLn('</td></tr>');
+      N := N + 1;
+      Rs.Next;
+    End;
+    Rs.Close;
+    GridEnd(N = 0);
+    If Can('STUDIO', 'W') Then
+    Begin
+      Name := ''; Ev := 'Création'; CF := ''; CO := 'tj'; CV := ''; Ac := 'Créer tâche'; AF := ''; AV := ''; On_ := True;
+      If Id > 0 Then
+      Begin
+        Rs := Db.Query('SELECT * FROM StdWorkflow WHERE Id = ' + IntToStr(Id) + ' AND EntityId = ' + IntToStr(Ent));
+        If Rs.Eof Then Id := 0 Else
+        Begin
+          Name := Rs['Name']; Ev := Rs['OnEvent']; CF := Rs['CondField']; CO := CodeOf(Rs['CondOp']); CV := Rs['CondValue'];
+          Ac := Rs['Action']; AF := Rs['ActField']; AV := Rs['ActValue']; On_ := Rs['Active'] = 1;
+        End;
+        Rs.Close;
+      End;
+      If IsPost Then
+      Begin
+        Name := Param('Name'); Ev := Param('OnEvent'); CF := Param('CondField'); CO := Param('CondOp'); CV := Param('CondValue');
+        Ac := Param('Action'); AF := Param('ActField'); AV := Param('ActValue'); On_ := ParamBool('Active');
+      End;
+      Opts := FieldOptions(Ent);
+      WriteLn('<h2>' + IfS(Id > 0, 'Modifier le flux', 'Nouveau flux de travail') + '</h2>');
+      FormBegin(Url + '&id=' + IntToStr(Id));
+      FText('Nom', 'Name', Name, True);
+      FSelect('Événement', 'OnEvent', WfEvents, Ev);
+      Section('Condition');
+      FSelect('Champ', 'CondField', Opts, CF);
+      FSelect('Opérateur', 'CondOp', WfOps, CO);
+      FText('Valeur', 'CondValue', CV, False);
+      Section('Action');
+      FSelect('Action', 'Action', WfActions, Ac);
+      FSelect('Champ à définir', 'ActField', Opts, AF);
+      FText('Valeur / objet de la tâche', 'ActValue', AV, False);
+      FCheck('Actif', 'Active', On_);
+      FButtons('Enregistrer', Url);
+      FormEnd;
+    End;
+  End;
+  PageEnd;
+End.
+%>

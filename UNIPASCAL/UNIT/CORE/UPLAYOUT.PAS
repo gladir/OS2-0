@@ -68,6 +68,33 @@ Begin
   Write('<div class="grp">' + Title + '</div>');
 End;
 
+{ applications du Studio : un groupe par application active, une entree
+  par entite publiee (StdApp.Entities = 'nom,nom') }
+Procedure NavApps;
+Var Rs, R : RecordSet; C, Nm : String; P : Integer;
+Begin
+  Rs := Db.Query('SELECT Label, Entities FROM StdApp WHERE Active = 1 ORDER BY Label');
+  While Not Rs.Eof Do
+  Begin
+    NavGroup(H(Rs['Label']));
+    C := Rs['Entities'] + ',';
+    While C <> '' Do
+    Begin
+      P := Pos(',', C);
+      Nm := Trim(Copy(C, 1, P - 1));
+      C := Copy(C, P + 1, 500);
+      If Nm <> '' Then
+      Begin
+        R := Db.Query('SELECT PluralLabel FROM StdEntity WHERE Name = ' + SqlS(Nm) + ' AND Published = 1');
+        If Not R.Eof Then NavItem('/STUDIO/ENTITIES/RECORDS.PSP?e=' + Nm, H(R['PluralLabel']), 'X:' + Nm);
+        R.Close;
+      End;
+    End;
+    Rs.Next;
+  End;
+  Rs.Close;
+End;
+
 Procedure PageBegin(Title, Module : String);
 Var F, Fe : String;
 Begin
@@ -120,6 +147,7 @@ Begin
       NavItem('/ADMIN/SETTINGS.PSP', 'Param&egrave;tres', 'SETTING');
       NavItem('/ADMIN/AUDIT.PSP', 'Journal d''audit', 'AUDIT');
     End;
+    NavApps;
     If Can('STUDIO', 'R') Then
     Begin
       NavGroup('Studio');

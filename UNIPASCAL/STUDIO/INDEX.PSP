@@ -1,0 +1,30 @@
+<%
+{ UniPascal Studio - accueil : personnaliser l'application sans programmer
+  (tables, entites, formulaires, vues, flux de travail, relations,
+  composants du tableau de bord, applications) }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi;
+
+Begin
+  Require('STUDIO', 'R');
+  PageBegin('Studio', 'STUDIO');
+  StudioTabs('HOME');
+  KpiBegin;
+  Kpi('Tables Btrieve', IntToStr(DbCount('X$File', '')), '/STUDIO/TABLES/INDEX.PSP');
+  Kpi('Entités personnalisées', IntToStr(DbCount('StdEntity', '')), '/STUDIO/ENTITIES/INDEX.PSP');
+  Kpi('Flux de travail actifs', IntToStr(DbCount('StdWorkflow', 'Active = 1')), '/STUDIO/WORKFLOWS/INDEX.PSP');
+  Kpi('Applications', IntToStr(DbCount('StdApp', '')), '/STUDIO/APPLICATIONS/INDEX.PSP');
+  KpiEnd;
+  WriteLn('<table class="grid" cellspacing="0">');
+  WriteLn('<tr><th>Section</th><th>Rôle</th></tr>');
+  WriteLn('<tr><td><a href="/STUDIO/TABLES/INDEX.PSP">Tables</a></td><td>Les fichiers Btrieve de la base et leur dictionnaire (FILE.DDF, FIELD.DDF, INDEX.DDF) : champs, types, index, aperçu des données.</td></tr>');
+  WriteLn('<tr><td><a href="/STUDIO/ENTITIES/INDEX.PSP">Entités</a></td><td>Créer une nouvelle table de l''application : champs (texte, nombre, montant, date, oui/non, choix, recherche), publication, saisie des enregistrements.</td></tr>');
+  WriteLn('<tr><td><a href="/STUDIO/FORMS/INDEX.PSP">Formulaires</a></td><td>Ordre des champs et sections du formulaire d''une entité.</td></tr>');
+  WriteLn('<tr><td><a href="/STUDIO/VIEWS/INDEX.PSP">Vues</a></td><td>Colonnes, filtre et tri des listes d''une entité.</td></tr>');
+  WriteLn('<tr><td><a href="/STUDIO/WORKFLOWS/INDEX.PSP">Flux de travail</a></td><td>Règles automatiques à la création ou à la modification : définir un champ, créer une tâche.</td></tr>');
+  WriteLn('<tr><td><a href="/STUDIO/RELATIONSHIPS/INDEX.PSP">Relations</a></td><td>Lier une entité à un compte, un contact, un produit, un utilisateur ou une autre entité (N:1).</td></tr>');
+  WriteLn('<tr><td><a href="/STUDIO/COMPONENTS/INDEX.PSP">Composants</a></td><td>Compteurs et listes ajoutés au tableau de bord.</td></tr>');
+  WriteLn('<tr><td><a href="/STUDIO/APPLICATIONS/INDEX.PSP">Applications</a></td><td>Regrouper des entités dans le plan du site (menu de gauche).</td></tr>');
+  WriteLn('</table>');
+  PageEnd;
+End.
+%>

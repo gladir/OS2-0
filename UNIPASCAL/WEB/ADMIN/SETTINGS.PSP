@@ -1,0 +1,50 @@
+<%
+{ UniPascal - parametres de l'application }
+Uses UpCore, UpDb, UpSec, UpLayout;
+
+Var
+  Err : String;
+
+Begin
+  Require('ADMIN', 'R');
+  Err := '';
+  If IsPost Then
+  Begin
+    Require('ADMIN', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If (ParamNum('tax1rate') < 0) Or (ParamNum('tax1rate') > 50) Or (ParamNum('tax2rate') < 0) Or (ParamNum('tax2rate') > 50) Then
+      Err := 'Les taux de taxe vont de 0 à 50 %.'
+    Else If (ParamInt('terms', -1) < 0) Or (ParamInt('terms', -1) > 365) Then Err := 'Conditions de paiement : 0 à 365 jours.'
+    Else If (ParamInt('pagesize', 0) < 5) Or (ParamInt('pagesize', 0) > 200) Then Err := 'Lignes par page : 5 à 200.'
+    Else
+    Begin
+      SetSetting('company.name', Param('company'));
+      SetSetting('tax1.name', Param('tax1name')); SetSetting('tax1.rate', SqlN(ParamNum('tax1rate')));
+      SetSetting('tax2.name', Param('tax2name')); SetSetting('tax2.rate', SqlN(ParamNum('tax2rate')));
+      SetSetting('invoice.terms', IntToStr(ParamInt('terms', 30)));
+      SetSetting('page.size', IntToStr(ParamInt('pagesize', 20)));
+      Audit('SysSetting', 0, 'Modification', 'paramètres');
+      Flash('Paramètres enregistrés.');
+      Response.Redirect('/ADMIN/SETTINGS.PSP');
+    End;
+  End;
+  PageBegin('Paramètres', 'SETTING');
+  ShowError(Err);
+  FormBegin('/ADMIN/SETTINGS.PSP');
+  Section('Entreprise');
+  FText('Nom de l''entreprise', 'company', Setting('company.name', ''), False);
+  Section('Taxes');
+  FText('Taxe 1 : nom', 'tax1name', Setting('tax1.name', 'TPS'), False);
+  FText('Taxe 1 : taux (%)', 'tax1rate', Setting('tax1.rate', '5'), False);
+  FText('Taxe 2 : nom', 'tax2name', Setting('tax2.name', 'TVQ'), False);
+  FText('Taxe 2 : taux (%)', 'tax2rate', Setting('tax2.rate', '9.975'), False);
+  Section('Factures et affichage');
+  FText('Conditions de paiement (jours)', 'terms', Setting('invoice.terms', '30'), False);
+  FText('Lignes par page', 'pagesize', Setting('page.size', '20'), False);
+  FRead('Base de données', H(DbFolder));
+  FRead('Version du schéma', H(Setting('schema.version', '?')));
+  If Can('ADMIN', 'W') Then FButtons('Enregistrer', '');
+  FormEnd;
+  PageEnd;
+End.
+%>

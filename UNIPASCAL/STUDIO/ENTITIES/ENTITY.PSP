@@ -1,0 +1,100 @@
+<%
+{ UniPascal Studio - une entite : champs, publication (creation ou
+  nouvelle version de la table Btrieve, donnees recopiees), suppression }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta;
+
+Var
+  Rs : RecordSet;
+  E : TEntity;
+  Err, Act : String;
+  Id, N : Integer;
+
+Begin
+  Require('STUDIO', 'R');
+  Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  If Not EntityLoad(Id, E) Then Response.Redirect('/STUDIO/ENTITIES/INDEX.PSP');
+  If IsPost Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'field' Then
+    Begin
+      If FieldAdd(Id, Param('Name'), Param('Label'), Param('FType'), ParamInt('Size', 60), Ord(ParamBool('Required')),
+                  Param('Choices'), Param('Lookup'), Param('Section'), Ord(ParamBool('InList')), Err) Then
+      Begin
+        Flash('Champ ajouté.' + IfS(E.Published = 1, ' Publiez de nouveau pour l''ajouter à la table.', ''));
+        Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'delfield' Then
+    Begin
+      Db.Execute('DELETE FROM StdField WHERE Id = ' + IntToStr(ParamInt('f', 0)) + ' AND EntityId = ' + IntToStr(Id));
+      Audit('StdField', Id, 'Champ retiré', IntToStr(ParamInt('f', 0)));
+      Flash('Champ retiré.' + IfS(E.Published = 1, ' Publiez de nouveau pour l''enlever de la table.', ''));
+      Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+    End
+    Else If Act = 'publish' Then
+    Begin
+      If EntityPublish(Id, Err) Then
+      Begin
+        Flash('Entité publiée : la table Btrieve est prête.');
+        Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+      End;
+    End
+    Else If Act = 'delete' Then
+    Begin
+      If EntityDelete(Id, Err) Then
+      Begin
+        Flash('Entité supprimée.');
+        Response.Redirect('/STUDIO/ENTITIES/INDEX.PSP');
+      End;
+    End;
+  End;
+  PageBegin('Entité ' + E.Label_, 'STUDIO');
+  StudioTabs('ENTITIES');
+  CmdBegin;
+  If E.TableName <> '' Then Cmd('Données', '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
+  If Can('STUDIO', 'W') Then
+  Begin
+    CmdPost(IfS(E.Published = 1, 'Republier', 'Publier'), '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id) + '&act=publish', '');
+    CmdPost('Supprimer l''entité', '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id) + '&act=delete',
+            'Supprimer l''entité, sa table et ses données ?');
+  End;
+  CmdEnd;
+  ShowError(Err);
+  WriteLn('<p>Nom : <b>' + H(E.Name) + '</b> &middot; table : <b>' + IfS(E.TableName <> '', H(E.TableName + ' / ' + E.FileName),
+          'pas encore publiée') + '</b> &middot; version ' + IntToStr(E.Version) + '</p>');
+  GridBegin('Ordre|Nom|Libellé|Type|Taille|Obligatoire|Liste|Section|Détail|');
+  N := 0;
+  Rs := Db.Query('SELECT * FROM StdField WHERE EntityId = ' + IntToStr(Id) + ' ORDER BY FormOrder');
+  While Not Rs.Eof Do
+  Begin
+    Write('<tr><td>' + IntToStr(Rs['FormOrder']) + '</td><td>' + H(Rs['Name']) + '</td><td>' + H(Rs['Label']) + '</td><td>' +
+          H(Rs['FType']) + '</td><td>' + IntToStr(Rs['Size']) + '</td><td>' + IfS(Rs['Required'] = 1, 'oui', '') + '</td><td>' +
+          IfS(Rs['InList'] = 1, 'oui', '') + '</td><td>' + H(Rs['Section']) + '</td><td>' + H(Rs['Choices'] + Rs['LookupEntity']) + '</td><td>');
+    If Can('STUDIO', 'W') Then CmdPost('Retirer', '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id) + '&act=delfield&f=' + IntToStr(Rs['Id']), 'Retirer ce champ ?');
+    WriteLn('</td></tr>');
+    N := N + 1;
+    Rs.Next;
+  End;
+  Rs.Close;
+  GridEnd(N = 0);
+  If Can('STUDIO', 'W') Then
+  Begin
+    WriteLn('<h2>Ajouter un champ</h2>');
+    FormBegin('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id) + '&act=field');
+    FText('Nom (identifiant)', 'Name', '', True);
+    FText('Libellé', 'Label', '', False);
+    FSelect('Type', 'FType', FieldTypes, 'Texte');
+    FText('Taille (texte)', 'Size', '60', False);
+    FText('Choix (A|B|C)', 'Choices', '', False);
+    FSelect('Recherche vers', 'Lookup', '=|Account=Compte|Contact=Contact|Product=Produit|User=Utilisateur', '');
+    FText('Section du formulaire', 'Section', 'Général', False);
+    FCheck('Obligatoire', 'Required', False);
+    FCheck('Dans la liste', 'InList', True);
+    FButtons('Ajouter le champ', '');
+    FormEnd;
+  End;
+  PageEnd;
+End.
+%>
