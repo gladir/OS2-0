@@ -1904,6 +1904,15 @@ TLS32.DLL, la barre d'etat l'indique ("connexion chiffree (TLS 1.3,
 certificat non verifie)") ; proxy HTTP facultatif (Options - Proxy, ou
 SET HTTP_PROXY=hote:port : tunnel CONNECT). SET BROWSER_TRACE=1
 copie la console et les etapes du chargement sur la sortie standard.
+Cookies HTTP (RFC 6265) : Set-Cookie des reponses, redirections
+comprises (connexion a un site : 302 vers la page suivante), et en-tete
+Cookie des requetes selon l'hote et le chemin ; Domain, Path, Max-Age,
+Expires, Secure, HttpOnly ; 96 cookies au plus, gardes pendant la
+session du navigateur ; document.cookie lit et ecrit le meme magasin
+(sauf HttpOnly). Options - Effacer les cookies. Les sessions des sites
+(ASP, PSP, PHP, UniPascal) marchent donc dans le navigateur. Tableaux :
+sans cellpadding, l'espacement des cellules suit le padding de la feuille
+de style (td, th).
 
 Bloc-notes (NOTEPAD.EXE, dossier Productivite)
 ----------------------------------------------

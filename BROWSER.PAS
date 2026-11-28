@@ -119,7 +119,7 @@ Const
   CM_BACK = 111; CM_FORWARD = 112; CM_RELOAD = 113; CM_STOP = 114; CM_HOME = 115;
   CM_SOURCE = 121; CM_IMAGES = 122; CM_BIGFONT = 123;
   CM_ADDMARK = 131; CM_MARKS = 132;
-  CM_SETHOME = 141; CM_PROXY = 142;
+  CM_SETHOME = 141; CM_PROXY = 142; CM_CLEARCK = 143;
   CM_HELP = 151; CM_ABOUT = 152;
   CM_QR = 161; CM_DEVTOOLS = 162; CM_OPENLINK = 163; CM_QRLINK = 164; CM_COPYLINK = 165; CM_INSPECT = 166;
   CM_HIST0 = 300;                     { 300..315 : pages de l'historique (menu Aller) }
@@ -265,6 +265,7 @@ Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryWindowText(H, Cch, P : LongInt) : LongInt; External 'PMWIN';
 Function WinSetFocus(HD, H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryFocus(HD : LongInt) : LongInt; External 'PMWIN';
+Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
 Function WinSetActiveWindow(HD, H : LongInt) : LongInt; External 'PMWIN';
 Function WinSetPointer(HD, H : LongInt) : LongInt; External 'PMWIN';
 Function WinQuerySysPointer(HD, Id, Ld : LongInt) : LongInt; External 'PMWIN';
@@ -1103,6 +1104,203 @@ Begin
 End;
 
 { une requete HTTP ; FStatus : code HTTP, ou -1 (erreur, FErr) }
+{ ==================================================================== }
+{ Cookies HTTP (RFC 6265) : Set-Cookie des reponses (redirections       }
+{ comprises), en-tete Cookie des requetes selon l'hote et le chemin ;   }
+{ attributs Domain, Path, Max-Age, Expires, Secure, HttpOnly. Gardes    }
+{ pendant la session du navigateur ; document.cookie lit et ecrit le    }
+{ meme magasin (sauf les cookies HttpOnly).                             }
+{ ==================================================================== }
+
+Const
+  MAX_COOKIES = 96;
+
+Var
+  CkUsed, CkSecure, CkHttpOnly, CkHostOnly : Array[0..MAX_COOKIES - 1] Of Boolean;
+  CkDomain, CkPath, CkName : Array[0..MAX_COOKIES - 1] Of String[63];
+  CkValue : Array[0..MAX_COOKIES - 1] Of String;
+  CkSeq : Array[0..MAX_COOKIES - 1] Of LongInt;
+  CkCounter : LongInt;
+
+Procedure CookieClear;
+Var K : LongInt;
+Begin
+  For K := 0 To MAX_COOKIES - 1 Do CkUsed[K] := False;
+End;
+
+Function CookieCount : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To MAX_COOKIES - 1 Do If CkUsed[K] Then Inc(N);
+  CookieCount := N;
+End;
+
+{ l'hote H appartient-il au domaine D (egal, ou se termine par .D) ? }
+Function DomainMatch(H, D : String) : Boolean;
+Begin
+  DomainMatch := (H = D) Or ((Length(H) > Length(D)) And (Copy(H, Length(H) - Length(D), 255) = '.' + D));
+End;
+
+{ le chemin P de la requete est-il sous le chemin C du cookie ? }
+Function PathMatch(P, C : String) : Boolean;
+Begin
+  PathMatch := (P = C) Or ((Copy(P, 1, Length(C)) = C) And ((C[Length(C)] = '/') Or (Copy(P, Length(C) + 1, 1) = '/')));
+End;
+
+{ chemin d'une requete, sans la requete (?...) }
+Function UrlPathOnly(P : String) : String;
+Var K : LongInt;
+Begin
+  K := Pos('?', P);
+  If K > 0 Then P := Copy(P, 1, K - 1);
+  If P = '' Then P := '/';
+  UrlPathOnly := P;
+End;
+
+{ annee d'une date HTTP (Expires=Thu, 01 Jan 1970 00:00:00 GMT) ; 0 si absente }
+Function HttpYear(S : String) : LongInt;
+Var K, Y : LongInt;
+Begin
+  HttpYear := 0;
+  For K := 1 To Length(S) - 3 Do
+    If (S[K] In ['0'..'9']) And (S[K + 1] In ['0'..'9']) And (S[K + 2] In ['0'..'9']) And (S[K + 3] In ['0'..'9']) And
+       ((K = 1) Or Not (S[K - 1] In ['0'..'9'])) Then
+    Begin
+      Y := SVal(Copy(S, K, 4), 0);
+      If (Y >= 1970) And (Y <= 9999) Then
+      Begin
+        HttpYear := Y;
+        Exit;
+      End;
+    End;
+End;
+
+{ en-tete Set-Cookie (ou affectation de document.cookie) recu de Host
+  pour le chemin ReqPath ; FromJs : document.cookie (pas de HttpOnly) }
+Procedure CookieSet(Host, ReqPath, Hdr : String; Tls, FromJs : Boolean);
+Var Nm, Vl, A, AN, AV, Dom, Pth : String; K, I, Free, Old : LongInt; Del, Sec, Ho, HostOnly : Boolean;
+    Dt : Array[0..11] Of Byte;
+Begin
+  Hdr := Hdr + ';';
+  K := Pos(';', Hdr);
+  A := TrimS(Copy(Hdr, 1, K - 1));
+  Delete(Hdr, 1, K);
+  I := Pos('=', A);
+  If I <= 1 Then Exit;
+  Nm := TrimS(Copy(A, 1, I - 1)); Vl := TrimS(Copy(A, I + 1, 255));
+  If (Length(Vl) >= 2) And (Vl[1] = '"') And (Vl[Length(Vl)] = '"') Then Vl := Copy(Vl, 2, Length(Vl) - 2);
+  Dom := ''; Pth := ''; Del := False; Sec := False; Ho := False;
+  While Pos(';', Hdr) > 0 Do
+  Begin
+    K := Pos(';', Hdr);
+    A := TrimS(Copy(Hdr, 1, K - 1));
+    Delete(Hdr, 1, K);
+    I := Pos('=', A);
+    If I > 0 Then
+    Begin
+      AN := LowStr(TrimS(Copy(A, 1, I - 1))); AV := TrimS(Copy(A, I + 1, 255));
+    End
+    Else
+    Begin
+      AN := LowStr(A); AV := '';
+    End;
+    If AN = 'domain' Then
+    Begin
+      Dom := LowStr(AV);
+      If (Dom <> '') And (Dom[1] = '.') Then Delete(Dom, 1, 1);
+    End
+    Else If AN = 'path' Then Pth := AV
+    Else If AN = 'max-age' Then
+    Begin
+      If SVal(AV, 1) <= 0 Then Del := True;
+    End
+    Else If AN = 'expires' Then
+    Begin
+      { une date passee efface le cookie (Thu, 01 Jan 1970 ...) }
+      Dummy := DosGetDateTime(LongInt(@Dt));
+      If (HttpYear(AV) > 0) And (HttpYear(AV) < (Dt[6] Or (Dt[7] Shl 8))) Then Del := True;
+    End
+    Else If AN = 'secure' Then Sec := True
+    Else If AN = 'httponly' Then Ho := True;
+  End;
+  If FromJs And Ho Then Exit;
+  { domaine : celui de la reponse, ou un domaine parent declare }
+  HostOnly := Dom = '';
+  If HostOnly Then Dom := Host
+  Else If Not DomainMatch(Host, Dom) Then Exit;
+  { chemin par defaut : dossier de la requete }
+  If (Pth = '') Or (Pth[1] <> '/') Then
+  Begin
+    Pth := UrlPathOnly(ReqPath);
+    K := Length(Pth);
+    While (K > 1) And (Pth[K] <> '/') Do Dec(K);
+    If K <= 1 Then Pth := '/' Else Pth := Copy(Pth, 1, K - 1);
+  End;
+  { remplacer le meme (nom, domaine, chemin) }
+  Free := -1; Old := -1;
+  For K := 0 To MAX_COOKIES - 1 Do
+    If CkUsed[K] Then
+    Begin
+      If (CkName[K] = Nm) And (CkDomain[K] = Dom) And (CkPath[K] = Pth) Then
+      Begin
+        If FromJs And CkHttpOnly[K] Then Exit;
+        Free := K;
+      End;
+    End
+    Else If Free < 0 Then Free := K;
+  If Del Then
+  Begin
+    If (Free >= 0) And CkUsed[Free] And (CkName[Free] = Nm) Then CkUsed[Free] := False;
+    Exit;
+  End;
+  If Free < 0 Then
+  Begin
+    { magasin plein : le plus ancien cede sa place }
+    Old := 0;
+    For K := 1 To MAX_COOKIES - 1 Do If CkSeq[K] < CkSeq[Old] Then Old := K;
+    Free := Old;
+  End;
+  Inc(CkCounter);
+  CkUsed[Free] := True; CkName[Free] := Nm; CkValue[Free] := Vl; CkDomain[Free] := Dom; CkPath[Free] := Pth;
+  CkSecure[Free] := Sec; CkHttpOnly[Free] := Ho; CkHostOnly[Free] := HostOnly; CkSeq[Free] := CkCounter;
+End;
+
+{ valeur de l'en-tete Cookie pour une requete (Host, chemin) ; FromJs :
+  document.cookie (sans les cookies HttpOnly) }
+Function CookieHeader(Host, ReqPath : String; Tls, FromJs : Boolean) : String;
+Var K : LongInt; R, P : String; Ok : Boolean;
+Begin
+  R := '';
+  P := UrlPathOnly(ReqPath);
+  For K := 0 To MAX_COOKIES - 1 Do
+    If CkUsed[K] Then
+    Begin
+      If CkHostOnly[K] Then Ok := Host = CkDomain[K] Else Ok := DomainMatch(Host, CkDomain[K]);
+      Ok := Ok And PathMatch(P, CkPath[K]) And (Tls Or Not CkSecure[K]) And Not (FromJs And CkHttpOnly[K]);
+      If Ok And (Length(R) + Length(CkName[K]) + Length(CkValue[K]) < 250) Then
+      Begin
+        If R <> '' Then R := R + '; ';
+        R := R + CkName[K] + '=' + CkValue[K];
+      End;
+    End;
+  CookieHeader := R;
+End;
+
+{ document.cookie de la page Url }
+Function JsCookieGet(Url : String) : String;
+Begin
+  JsCookieGet := '';
+  If SplitUrl(Url) And ((UScheme = 'http') Or (UScheme = 'https')) Then
+    JsCookieGet := CookieHeader(UHost, UPath, UScheme = 'https', True);
+End;
+
+Procedure JsCookieSet(Url, V : String);
+Begin
+  If SplitUrl(Url) And ((UScheme = 'http') Or (UScheme = 'https')) Then
+    CookieSet(UHost, UPath, V, UScheme = 'https', True);
+End;
+
 Procedure HttpOnce(Url : String);
 Var S, K, N, Hl, Port, St, Clen, Chunk, Ln, I : LongInt;
     Ad : Array[0..15] Of Byte; Ip : TIp4;
@@ -1191,6 +1389,9 @@ Begin
   End;
   Req := 'Accept-Language: fr-CA, fr, en' + #13#10 + 'Accept-Charset: utf-8, iso-8859-1' + #13#10 +
          'Accept-Encoding: identity' + #13#10 + 'Connection: close' + #13#10;
+  Line := CookieHeader(UHost, UPath, Tls, False);
+  If Line <> '' Then Req := Req + 'Cookie: ' + Line + #13#10;
+  Line := '';
   For I := 1 To Length(Req) Do
   Begin
     FNet[K] := Ord(Req[I]);
@@ -1267,6 +1468,7 @@ Begin
               HVal := TrimS(Copy(Line, K + 1, 255));
               If HName = 'content-type' Then FCType := LowStr(HVal)
               Else If HName = 'location' Then FLocation := HVal
+              Else If HName = 'set-cookie' Then CookieSet(UHost, UPath, HVal, Tls, False)
               Else If HName = 'content-length' Then Clen := SVal(HVal, -1)
               Else If (HName = 'transfer-encoding') And (Pos('chunked', LowStr(HVal)) > 0) Then Chunked := True;
             End;
@@ -3996,8 +4198,37 @@ Begin
     If CMx^[K] < CMn^[K] Then CMx^[K] := CMn^[K];
 End;
 
+{ premiere cellule (td, th) d'un tableau, hors tableaux imbriques }
+Function FirstCell(N : PNode) : PNode;
+Var C, R : PNode;
+Begin
+  FirstCell := Nil;
+  C := N^.First;
+  While C <> Nil Do
+  Begin
+    If C^.Kind = NODE_ELEM Then
+    Begin
+      If (C^.Tag = TAG_TD) Or (C^.Tag = TAG_TH) Then
+      Begin
+        FirstCell := C;
+        Exit;
+      End;
+      If C^.Tag <> TAG_TABLE Then
+      Begin
+        R := FirstCell(C);
+        If R <> Nil Then
+        Begin
+          FirstCell := R;
+          Exit;
+        End;
+      End;
+    End;
+    C := C^.Next;
+  End;
+End;
+
 Procedure TableAttrs(T : PNode; Var Border, Pad, Spc : LongInt);
-Var S : String;
+Var S : String; C : PNode; Cs : PStyle;
 Begin
   Border := 0;
   If HasAttr(T, 'border') Then
@@ -4006,6 +4237,21 @@ Begin
     If S = '' Then Border := 1 Else Border := MinI(8, MaxI(0, SVal(S, 1)));
   End;
   Pad := MinI(30, MaxI(0, SVal(GetAttr(T, 'cellpadding'), 1)));
+  { sans cellpadding : le padding des cellules de la feuille de style
+    (table.grid td { padding: 6px 8px }), d'apres la premiere cellule }
+  If Not HasAttr(T, 'cellpadding') Then
+  Begin
+    C := FirstCell(T);
+    If C <> Nil Then
+    Begin
+      Cs := NodeStyle(C);
+      If Cs <> Nil Then
+      Begin
+        If Cs^.PadL > Pad Then Pad := MinI(12, Cs^.PadL);
+        If Cs^.PadR > Pad Then Pad := MinI(12, Cs^.PadR);
+      End;
+    End;
+  End;
   Spc := MinI(30, MaxI(0, SVal(GetAttr(T, 'cellspacing'), 2)));
 End;
 
@@ -9028,7 +9274,6 @@ End;
 
 { ---------------- objets natifs et DOM ---------------- }
 
-Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
 
 Var
   JsDocObj, JsConObj, JsMathObj, JsJsonObj, JsNavObj, JsLocObj, JsScrObj, JsHistObj, JsStoreObj : PJObj;
@@ -10404,7 +10649,7 @@ Begin
             If Nm = 'title' Then JvStr(R, JsPageTitle)
             Else If (Nm = 'URL') Or (Nm = 'documentURI') Then JvStr(R, JsPageUrl)
             Else If Nm = 'location' Then JvObjV(R, JsLocObj)
-            Else If Nm = 'cookie' Then JvStr(R, JsDocCookie)
+            Else If Nm = 'cookie' Then JvStr(R, JsCookieGet(JsPageUrl))
             Else If Nm = 'readyState' Then JvStr(R, 'complete')
             Else If (Nm = 'referrer') Or (Nm = 'lastModified') Then JvStr(R, '')
             Else If Nm = 'domain' Then JsLocGet('hostname', R)
@@ -10504,11 +10749,8 @@ Begin
             End
             Else If Nm = 'cookie' Then
             Begin
-              { "nom=valeur; path=..." : la paire est gardee (session) }
-              Nm := JsToPStr(V);
-              If Pos(';', Nm) > 0 Then Nm := Copy(Nm, 1, Pos(';', Nm) - 1);
-              If JsDocCookie = '' Then JsDocCookie := Nm
-              Else If Length(JsDocCookie) + Length(Nm) < 250 Then JsDocCookie := JsDocCookie + '; ' + Nm;
+              { "nom=valeur; path=...; max-age=..." : magasin des cookies HTTP }
+              JsCookieSet(JsPageUrl, JsToPStr(V));
               Exit;
             End
             Else If Nm = 'location' Then
@@ -15912,6 +16154,15 @@ Begin
         PrfPut('BROWSER', 'ACCUEIL', CurUrl);
         SetStatus('Page d''accueil : ' + CurUrl);
       End;
+    CM_CLEARCK :
+      Begin
+        If FBusy <> 0 Then SetStatus('Un chargement est en cours : recommencez ensuite.')
+        Else
+        Begin
+          SetStatus(IStr(CookieCount) + ' cookies effaces (sessions des sites fermees).');
+          CookieClear;
+        End;
+      End;
     CM_PROXY :
       OpenInput(DM_PROXY, 'Proxy HTTP', 'Proxy (hote:port, vide : connexion directe ; https:// par tunnel CONNECT) :',
                 PrfStr('BROWSER', 'PROXY'));
@@ -16118,7 +16369,8 @@ Begin
   H1 := MenuOpen;
   MItem(MIS_TEXT, CM_SETHOME, '~D' + Chr(130) + 'finir comme page d''accueil');
   MItem(MIS_TEXT, CM_PROXY, '~Proxy...');
-  MenuClose(H1, 2);
+  MItem(MIS_TEXT, CM_CLEARCK, '~Effacer les cookies');
+  MenuClose(H1, 3);
   MItem(MIS_TEXT Or MIS_SUBMENU, 150, 'A~ide');
   H1 := MenuOpen;
   MItem(MIS_TEXT, CM_HELP, '~Utilisation' + Chr(9) + 'F1');

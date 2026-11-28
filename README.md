@@ -1689,6 +1689,7 @@ Règles d'affaires : la qualification d'une piste crée ou reprend le compte, pu
 <img width="640" height="480" alt="OS/2-0 : UniPascal Administration après Tout installer" src="IMAGE/UNIPASCAL_ADMIN.png" />
 <img width="640" height="480" alt="OS/2-0 : UniPascal Administration, sauvegarde de la base" src="IMAGE/UNIPASCAL_SAUVEGARDE.png" />
 <img width="640" height="480" alt="OS/2-0 : UniPascal dans le Navigateur Web d'OS/2-0" src="IMAGE/UNIPASCAL_CONNEXION.png" />
+<img width="640" height="480" alt="OS/2-0 : tableau de bord d'UniPascal dans le Navigateur Web d'OS/2-0, après la connexion" src="IMAGE/UNIPASCAL_TABLEAU.png" />
 
 Pour UniPascal, le Serveur Web a reçu :
 <ul>
@@ -2311,6 +2312,7 @@ Le navigateur masque les exceptions du coprocesseur (arithmétique IEEE du JavaS
 	<tr><td><b>Code QR</b></td><td>Générateur écrit pour OS/2-0 : versions 1 à 10 (jusqu'à 271 octets), niveau de correction L, blocs Reed-Solomon entrelacés, choix du meilleur des 8 masques. Vérifié par un vérificateur indépendant (format BCH, syndromes Reed-Solomon) et, module par module, sur la capture d'écran.</td></tr>
 	<tr><td><b>Outils de développement (F12)</b></td><td>Panneau ancré sous la page, à la manière de <b>Firebug</b> : <b>Inspecteur</b> (arbre du DOM repliable, attributs, style calculé ; bouton de sélection puis clic dans la page, ou Inspecter du menu contextuel), <b>Débogueur</b> (scripts internes et externes), <b>Éditeur de style</b> (double clic sur une ligne d'une feuille : la page est restylée aussitôt), <b>Console</b> (messages de console.log, warn et error, erreurs des scripts ; Entrée évalue une expression dans la page, flèches haut et bas pour l'historique), <b>Réseau</b> (état, méthode, domaine, fichier, type, taille et durée de chaque requête ; clic : détails dans la barre d'état).</td></tr>
 	<tr><td><b>Presse-papiers</b></td><td>Ajouté pour l'occasion aux champs de saisie de PMWIN, avec les touches CUA d'OS/2 : Maj+Inser (coller), Ctrl+Inser (copier), Maj+Suppr (couper), et aussi Ctrl+V, Ctrl+C et Ctrl+X.</td></tr>
+	<tr><td><b>Cookies</b></td><td>Cookies HTTP (RFC 6265) : <code>Set-Cookie</code> des réponses, redirections comprises (connexion à un site : 302 vers la page suivante), et en-tête <code>Cookie</code> des requêtes selon l'hôte et le chemin ; attributs Domain, Path, Max-Age, Expires, Secure et HttpOnly ; 96 cookies au plus, gardés pendant la session du navigateur ; <code>document.cookie</code> lit et écrit le même magasin (sauf les cookies HttpOnly) ; <i>Options → Effacer les cookies</i>. Les sessions des sites (PSP, ASP, PHP, UniPascal) fonctionnent donc dans le navigateur. Tableaux : sans <code>cellpadding</code>, l'espacement des cellules suit le <code>padding</code> de la feuille de style (td, th).</td></tr>
 	<tr><td><b>Diagnostic</b></td><td><code>SET BROWSER_TRACE=1</code> dans CONFIG.SYS recopie la console et les étapes du chargement sur la sortie standard (le port série sous QEMU).</td></tr>
 </table>
 
