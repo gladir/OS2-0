@@ -2690,6 +2690,30 @@ Begin
   NodeText := S;
 End;
 
+{ longueur du texte brut d'un element (fins de ligne comprises) ; Nl : il
+  contient une fin de ligne }
+Function RawTextLen(N : PNode; Var Nl : Boolean) : LongInt;
+Var C : PNode; T, K : LongInt;
+Begin
+  T := 0;
+  If N <> Nil Then
+  Begin
+    C := N^.First;
+    While C <> Nil Do
+    Begin
+      If C^.Kind = NODE_TEXT Then
+      Begin
+        T := T + C^.TLen;
+        For K := 0 To C^.TLen - 1 Do
+          If (RdB(C^.Txt + K) = 10) Or (RdB(C^.Txt + K) = 13) Then Nl := True;
+      End
+      Else If C^.Tag <> TAG_SCRIPT Then T := T + RawTextLen(C, Nl);
+      C := C^.Next;
+    End;
+  End;
+  RawTextLen := T;
+End;
+
 { ==================================================================== }
 { Feuilles de style (d'apres le parseur CSS du navigateur d'origine,    }
 { restreint aux proprietes utiles a l'affichage)                        }
@@ -3341,6 +3365,9 @@ Var
   CtType, CtForm, CtSel, CtImg : Array[0..MAX_CTRLS - 1] Of LongInt;
   CtNode : Array[0..MAX_CTRLS - 1] Of PNode;
   CtChk : Array[0..MAX_CTRLS - 1] Of Boolean;
+  { zone de texte longue ou sur plusieurs lignes : son texte reste celui de
+    la page (arene) et part entier avec le formulaire ; non modifiable ici }
+  CtLong : Array[0..MAX_CTRLS - 1] Of Boolean;
   CtVal : Array[0..MAX_CTRLS - 1] Of String;
   CtX, CtY, CtW, CtH : Array[0..MAX_CTRLS - 1] Of LongInt;
   FocusCtl : LongInt;
@@ -3416,7 +3443,7 @@ End;
 { premier passage sur l'arbre : formulaires, controles, images, couleurs
   du corps du document }
 Procedure ScanDoc(N : PNode; Form : LongInt);
-Var C : PNode; T, K : LongInt; S : String;
+Var C : PNode; T, K : LongInt; S : String; Nl : Boolean;
 Begin
   If N = Nil Then Exit;
   C := N^.First;
@@ -3454,7 +3481,13 @@ Begin
         C^.Aux := K + 1;
         CtType[K] := T; CtNode[K] := C; CtForm[K] := Form; CtChk[K] := HasAttr(C, 'checked');
         CtSel[K] := 0; CtImg[K] := -1;
-        If T = CT_TEXTAREA Then CtVal[K] := NodeText(C)
+        CtLong[K] := False;
+        If T = CT_TEXTAREA Then
+        Begin
+          CtVal[K] := NodeText(C);
+          Nl := False;
+          If (RawTextLen(C, Nl) > 200) Or Nl Then CtLong[K] := True;
+        End
         Else If T = CT_FILE Then CtVal[K] := ''
         Else CtVal[K] := GetAttr(C, 'value');
         If T = CT_IMAGE Then CtImg[K] := AddImage(GetAttr(C, 'src'));
@@ -14291,6 +14324,30 @@ Begin
   End;
 End;
 
+{ texte brut d'un element ajoute au corps : Mode 1 urlencoded, 2 UTF-8 }
+Procedure PostNodeText(N : PNode; Mode : LongInt);
+Var C : PNode; Off, M : LongInt; S : String;
+Begin
+  If N = Nil Then Exit;
+  C := N^.First;
+  While C <> Nil Do
+  Begin
+    If C^.Kind = NODE_TEXT Then
+    Begin
+      Off := 0;
+      While Off < C^.TLen Do
+      Begin
+        M := MinI(200, C^.TLen - Off);
+        S := ArGet(C^.Txt + Off, M);
+        If Mode = 1 Then PostEnc(S) Else PostUtf(S);
+        Off := Off + M;
+      End;
+    End
+    Else If C^.Tag <> TAG_SCRIPT Then PostNodeText(C, Mode);
+    C := C^.Next;
+  End;
+End;
+
 { type d'un fichier joint d'apres son extension }
 Function FileCType(F : String) : String;
 Var E : String; K : LongInt;
@@ -14361,6 +14418,24 @@ Begin
       Nm := GetAttr(CtNode[J], 'name');
       T := CtType[J];
       If (Nm = '') And Not ((T = CT_IMAGE) And (J = K)) Then Continue;
+      If (T = CT_TEXTAREA) And CtLong[J] And (Mode > 0) Then
+      Begin
+        { texte entier de la page, fins de ligne comprises }
+        If Mode = 1 Then
+        Begin
+          If PostLen > 0 Then PostByte(Ord('&'));
+          PostEnc(Nm); PostByte(Ord('='));
+        End
+        Else
+        Begin
+          PostAdd('--' + Bnd + #13#10 + 'Content-Disposition: form-data; name="');
+          PostUtf(Nm);
+          PostAdd('"' + #13#10 + #13#10);
+        End;
+        PostNodeText(CtNode[J], Mode);
+        If Mode = 2 Then PostAdd(#13#10);
+        Continue;
+      End;
       Case T Of
         CT_TEXT, CT_PASSWORD, CT_HIDDEN, CT_TEXTAREA : FormField(Mode, Q, Bnd, Nm, CtVal[J]);
         CT_CHECK, CT_RADIO :
@@ -14507,6 +14582,13 @@ Begin
   CtlKey := False;
   K := FocusCtl;
   If (K < 0) Or (K >= NCtls) Then Exit;
+  If (CtType[K] = CT_TEXTAREA) And CtLong[K] And ((Fl And KC_KEYUP) = 0) And
+     (((Fl And KC_CHAR) <> 0) Or (((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_BACKSPACE) Or (Vk = VK_ENTER) Or (Vk = VK_NEWLINE)))) Then
+  Begin
+    SetStatus('Texte long ou sur plusieurs lignes : il est envoy' + Chr(130) + ' tel quel avec le formulaire (non modifiable ici).');
+    CtlKey := True;
+    Exit;
+  End;
   If CtType[K] In [CT_TEXT, CT_PASSWORD, CT_TEXTAREA] Then
   Begin
     If ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then

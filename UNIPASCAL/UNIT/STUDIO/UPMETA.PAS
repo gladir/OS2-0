@@ -1412,6 +1412,8 @@ Var Rs, F : RecordSet; Cols, Sets, V, Lit, Key, Err, St : String; K, N : Integer
     Sizes : Array[1..60] Of Integer;
 Begin
   If E.TableName = '' Then Exit;
+  { rien a calculer : une seule requete }
+  If Not EntityHasComputed(E.Id) Then Exit;
   Cols := TableColumns(E.TableName);
   Rs := Db.Query('SELECT * FROM ' + E.TableName + ' WHERE Id = ' + IntToStr(RecId));
   If Rs.Eof Then

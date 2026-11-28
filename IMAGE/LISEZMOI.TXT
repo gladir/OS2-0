@@ -1577,6 +1577,8 @@ recalcule a chaque enregistrement ; Cumul (SOMME, COMPTE, MIN, MAX,
 MOYENNE des enregistrements lies).
 Navigateur Web : POST jusqu'a 1 Mo, <input type="file"> (Parcourir...,
 boite Joindre un fichier), envoi multipart/form-data.
+Zone de texte longue ou sur plusieurs lignes : envoyee entiere, fins de
+ligne comprises.
 UniPascal Administration (bureau > Outils reseau) : menus Fichier,
 Serveur, Base de donnees, Aide ; boutons Installer, Site Web, Base,
 Demarrer, Arreter, Ouvrir, Sauvegarde ; etat de l'installation, de la
