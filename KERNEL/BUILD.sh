@@ -287,6 +287,8 @@ echo "== Outils reseau (OS2PC : APPS/FTPCLI.PAS, Client FTP et SFTP, APPS/SSHCLI
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
 # style d'IIS (WEBSRV sans parametre) ; aucune dependance externe
+# ; bases Btrieve locales en lecture et en ecriture (Database.Connect('FOLDER=dossier'),
+# ADODB, PDO btrieve:) : moteur Btrieve 5.x (FCR, arbres B, DDF d'Xtrieve) et SQL integres
 echo "== Serveur Web (OS2PC : APPS/WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)"
 "$W/os2pc" -Q "$ROOT/APPS/WEBSRV.PAS" "$W/cd/WEBSRV.EXE"
 # Web Developer (dossier Developer Kit) : editeur de pages Web dans le genre de

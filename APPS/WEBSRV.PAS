@@ -58,6 +58,11 @@ Program WebSrv;
       Database.Connect(chaine), Connexion.Query(sql), RecordSet['col'],
       .Eof, .Next ; ASP : ADODB.Connection et ADODB.Recordset ; une page
       qui attend sa base ne bloque pas les autres connexions ;
+    - bases Btrieve locales, en lecture et en ecriture, sans BTRIEVE.EXE :
+      Database.Connect('FOLDER=dossier') (ASP : Cn.Open "FOLDER=...", PHP :
+      new PDO('btrieve:dossier')) ; un dossier de fichiers au format
+      original de Btrieve 5.x decrit par FILE.DDF, FIELD.DDF et INDEX.DDF
+      (Xtrieve) ; SELECT, INSERT, UPDATE, DELETE, CREATE TABLE/INDEX ;
     - PHP (le lexique et les fonctions du compilateur PHPCW32 de DEV-COOLS,
       recrits ici pour la machine du serveur) : les pages .php sont
       compilees une fois, comme les pages PSP, vers la meme machine (code
@@ -526,6 +531,13 @@ Begin
   PExists := PStat(Name, Sz, Mt, Dr);
 End;
 
+{ le dossier existe-t-il ? }
+Function PFolderOk(Name : String) : Boolean;
+Var Sz, Mt : LongInt; Dr : Boolean;
+Begin
+  PFolderOk := PStat(Name, Sz, Mt, Dr) And Dr;
+End;
+
 Procedure PMkDir(Name : String);
 {$IFDEF OS2PC}
 Begin
@@ -549,6 +561,54 @@ Var K : LongInt;
 Begin
   For K := 1 To Length(Name) Do If Name[K] = '\' Then Name[K] := '/';
   PDelete := fpUnlink(Name) = 0;
+End;
+{$ENDIF}
+
+{ ouvrir un fichier existant en lecture et ecriture (fichiers Btrieve) }
+Function POpenRW(Name : String; Var H : LongInt) : Boolean;
+{$IFDEF OS2PC}
+Var A : LongInt;
+Begin
+  H := 0; A := 0;
+  POpenRW := DosOpen(Z(Name), LongInt(@H), LongInt(@A), 0, 0, 1, $42, 0) = 0;
+End;
+{$ELSE}
+Var K : LongInt;
+Begin
+  For K := 1 To Length(Name) Do If Name[K] = '\' Then Name[K] := '/';
+  H := fpOpen(Name, O_RDWR);
+  POpenRW := H >= 0;
+End;
+{$ENDIF}
+
+{ taille d'un fichier ouvert (la position revient au debut) }
+Function PFileSize(H : LongInt) : LongInt;
+{$IFDEF OS2PC}
+Var A : LongInt;
+Begin
+  A := 0;
+  Dummy := DosSetFilePtr(H, 0, 2, LongInt(@A));
+  PFileSize := A;
+  Dummy := DosSetFilePtr(H, 0, 0, LongInt(@Dummy));
+End;
+{$ELSE}
+Begin
+  PFileSize := fpLSeek(H, 0, Seek_End);
+  fpLSeek(H, 0, Seek_Set);
+End;
+{$ENDIF}
+
+Function PRename(Old, Nw : String) : Boolean;
+{$IFDEF OS2PC}
+Begin
+  PRename := DosMove(Z(Old), Z2(Nw)) = 0;
+End;
+{$ELSE}
+Var K : LongInt;
+Begin
+  For K := 1 To Length(Old) Do If Old[K] = '\' Then Old[K] := '/';
+  For K := 1 To Length(Nw) Do If Nw[K] = '\' Then Nw[K] := '/';
+  PRename := fpRename(Old, Nw) = 0;
 End;
 {$ENDIF}
 
@@ -4335,9 +4395,11 @@ Type
     V : Array[0..MaxSVar - 1] Of TPVar;
   End;
 
+  TSessArr = Array[0..MaxSess - 1] Of TSess;
+
 Var
   Pages : Array[0..MaxPage - 1] Of TProg;
-  Sess : Array[0..MaxSess - 1] Of TSess;
+  Sess : ^TSessArr;           { (dans le tas) }
   AppVars : Array[0..MaxAVar - 1] Of TPVar;
   NAppVar : LongInt;
   { machine }
@@ -4895,9 +4957,9 @@ End;
 Procedure SessFree(K : LongInt);
 Var J : LongInt;
 Begin
-  For J := 0 To Sess[K].N - 1 Do PVarFree(Sess[K].V[J]);
-  Sess[K].N := 0;
-  Sess[K].Used := False;
+  For J := 0 To Sess^[K].N - 1 Do PVarFree(Sess^[K].V[J]);
+  Sess^[K].N := 0;
+  Sess^[K].Used := False;
 End;
 
 { ==================================================================== }
@@ -4928,7 +4990,7 @@ Const
   MaxDbConn = 8;
   MaxRs = 16;
   MaxRsCol = 64;
-  dbPg = 1; dbMy = 2;
+  dbPg = 1; dbMy = 2; dbBt = 3;
   { etats d'une connexion }
   dsClosed = 0; dsHandshake = 1; dsReady = 2; dsBusy = 3;
 
@@ -4956,6 +5018,7 @@ Type
     QHaveT : Boolean;
     Affected : LongInt;
     InsId : LongInt;           { MariaDB : identifiant de la derniere insertion }
+    Folder : String;           { Btrieve : dossier des fichiers (FOLDER=) }
   End;
 
   TRs = Record
@@ -5442,6 +5505,3773 @@ Begin
   End;
 End;
 
+{ ==================================================================== }
+{ Moteur Btrieve (fichiers .DAT, .BTR, .DDF)                            }
+{ ==================================================================== }
+{ Lecture et ecriture du format original de Btrieve (versions 3 a 5.x : }
+{ premier mot du fichier nul) ; lecture seule du format 6.x ("FC", PAT  }
+{ de traduction des pages logiques). Le format, verifie sur des         }
+{ fichiers reels ecrits par le moteur de Novell (POL.DAT, CUST.DAT,     }
+{ FILE.DDF, FIELD.DDF, INDEX.DDF) :                                     }
+{  - page 0 : FCR (en-tete du fichier, $110 octets) puis les            }
+{    descripteurs de segments de cles (30 octets chacun) ;              }
+{  - mots en petit-boutiste, compteurs et pointeurs de 32 bits aux mots }
+{    inverses (mot fort d'abord) ;                                      }
+{  - page de donnees : PgSeq (4), Usage (2, bit $8000), puis des        }
+{    emplacements de PhyLen octets ; un pointeur d'enregistrement est   }
+{    l'offset de l'emplacement dans le fichier ; PhyLen = RecLen + 8    }
+{    par cle a doublons (precedent, suivant), a l'offset DupOffset du   }
+{    descripteur ;                                                      }
+{  - page d'index : PgSeq, Usage, Count (2), Above (4 : sous-arbre      }
+{    apres le dernier element), puis Count elements de Klen octets :    }
+{    page des cles inferieures (4), valeur de la cle (Siz), pointeur    }
+{    d'enregistrement (4) ou, cle a doublons, premier et dernier        }
+{    enregistrement de la chaine (8) ; arbre B (chaque valeur une seule }
+{    fois, y compris dans les pages internes) ; PgMax = (page - 12) div }
+{    Klen elements, PgMin = PgMax div 2 hors racine ;                   }
+{  - enregistrements supprimes : chaine depuis le FCR ($10), pointeur   }
+{    du suivant dans les 4 premiers octets, le reste a zero ; pages     }
+{    liberees : chaine depuis le FCR ($0C) par le champ Above d'une     }
+{    page d'index vide ;                                                }
+{  - LastAlloc ($1E) et FreeBytes ($2A) : derniere page de donnees et   }
+{    place encore jamais utilisee a sa fin ;                            }
+{  - Usage des pages : le compteur du FCR au moment de l'ecriture, le   }
+{    FCR passe ensuite a la valeur suivante ;                           }
+{  - sequence de classement (ACS) : page dont l'octet 6 vaut $AC, nom   }
+{    (8) puis table de 256 octets ; FCR $3C (nom) et $10A (page).       }
+{ Les fichiers a longueur variable, compresses ou au format 6.x sont    }
+{ lus mais pas modifies (refus explicite plutot qu'une ecriture         }
+{ incertaine).                                                          }
+
+Const
+  BtMaxKeys = 24;
+  BtMaxSegs = 64;
+  BtCacheN = 64;
+  BtNul = -1;
+  BtMaxDepth = 24;
+  { etats (numeros de Btrieve) }
+  bsOk = 0; bsIo = 2; bsNotFound = 4; bsDupKey = 5; bsKeyNotMod = 10; bsFileNotFound = 12;
+  bsDiskFull = 18; bsBadRec = 22; bsNotBtrieve = 30; bsReadOnly = 46; bsUnsupported = 41;
+
+Type
+  TBtSeg = Record
+    Beg, Len, Kf, Ext, Nul : LongInt;
+  End;
+  TBtKey = Record
+    Seg0, NSeg, Kf, Siz, Klen, PgMax, PgMin, DupOff, Entry, Total, FcrOfs : LongInt;
+    Dup : Boolean;
+  End;
+  TBtCache = Record
+    Pg : LongInt;
+    Buf : PBytes;
+    Dirty : Boolean;
+    Tick : LongInt;
+  End;
+  TBtFile = Record
+    H, Fmt, PS, NKeys, NSegs, RecLen, PhyLen, UsrFlags, Tick, Stamp : LongInt;
+    IsOpen, Writable, VarRec, Compr, Changed : Boolean;
+    Fcr : PBytes;
+    FcrPhys : LongInt;
+    Keys : Array[0..BtMaxKeys - 1] Of TBtKey;
+    Segs : Array[0..BtMaxSegs - 1] Of TBtSeg;
+    HasAcs : Boolean;
+    Acs : Array[0..255] Of Byte;
+    Cache : Array[0..BtCacheN - 1] Of TBtCache;
+    Status : LongInt;
+    Err : String;
+    Name : String;
+  End;
+  PBtFile = ^TBtFile;
+  { chemin d'une recherche dans un arbre : page et position }
+  TBtPath = Record
+    N : LongInt;
+    Pg, Ix : Array[0..BtMaxDepth - 1] Of LongInt;
+  End;
+
+Var
+  BtWork : PBytes;          { elements d'une page pendant une insertion }
+  BtWorkSz : LongInt;
+
+{ --- octets --- }
+
+Function BtW(P : PBytes; O : LongInt) : LongInt;
+Begin
+  BtW := P^[O] Or (P^[O + 1] Shl 8);
+End;
+
+Procedure BtPW(P : PBytes; O, V : LongInt);
+Begin
+  P^[O] := V And 255;
+  P^[O + 1] := (V Shr 8) And 255;
+End;
+
+{ 32 bits aux mots inverses ; $FFFFFFFF -> -1 }
+Function BtSW(P : PBytes; O : LongInt) : LongInt;
+Begin
+  BtSW := (BtW(P, O) Shl 16) Or BtW(P, O + 2);
+End;
+
+Procedure BtPSW(P : PBytes; O, V : LongInt);
+Begin
+  BtPW(P, O, (V Shr 16) And $FFFF);
+  BtPW(P, O + 2, V And $FFFF);
+End;
+
+Function BtL(P : PBytes; O : LongInt) : LongInt;
+Begin
+  BtL := BtW(P, O) Or (BtW(P, O + 2) Shl 16);
+End;
+
+Procedure BtFill(P : PBytes; O, N, V : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To N - 1 Do P^[O + K] := V;
+End;
+
+Procedure BtCopy(S : PBytes; SO : LongInt; D : PBytes; DO_, N : LongInt);
+Var K : LongInt;
+Begin
+  If (S = D) And (DO_ > SO) Then
+  Begin
+    For K := N - 1 DownTo 0 Do D^[DO_ + K] := S^[SO + K];
+  End
+  Else
+    For K := 0 To N - 1 Do D^[DO_ + K] := S^[SO + K];
+End;
+
+Procedure BtFail(Var F : TBtFile; St : LongInt; Msg : String);
+Begin
+  If F.Status = bsOk Then
+  Begin
+    F.Status := St;
+    F.Err := Msg;
+  End;
+End;
+
+{ --- pages (cache) --- }
+
+Function BtPhysRead(Var F : TBtFile; Pg : LongInt; B : PBytes) : Boolean;
+Begin
+  PSeek(F.H, Pg * F.PS);
+  BtPhysRead := PRead(F.H, B, F.PS) = F.PS;
+End;
+
+Function BtPhysWrite(Var F : TBtFile; Pg : LongInt; B : PBytes) : Boolean;
+Begin
+  PSeek(F.H, Pg * F.PS);
+  BtPhysWrite := PWrite(F.H, B, F.PS) = F.PS;
+End;
+
+{ format 6.x : page logique -> page physique (PAT la plus recente de la
+  paire) ; -1 : aucune }
+Function BtLogPhys(Var F : TBtFile; Lp : LongInt) : LongInt;
+Var Pair, Per, A, B, U1, U2, E : LongInt; Buf : Array[0..7] Of Byte;
+Begin
+  If F.Fmt = 1 Then
+  Begin
+    BtLogPhys := Lp;
+    Exit;
+  End;
+  BtLogPhys := -1;
+  Pair := 2;
+  Per := (F.PS Div 4) - 2;
+  While Lp > Per Do
+  Begin
+    Lp := Lp - Per;
+    Pair := Pair + F.PS Div 4;
+  End;
+  A := Pair * F.PS; B := A + F.PS;
+  PSeek(F.H, A + 4);
+  If PRead(F.H, PBytes(@Buf), 2) <> 2 Then Exit;
+  U1 := BtW(PBytes(@Buf), 0);
+  PSeek(F.H, B + 4);
+  If PRead(F.H, PBytes(@Buf), 2) <> 2 Then Exit;
+  U2 := BtW(PBytes(@Buf), 0);
+  If U1 > U2 Then E := A Else E := B;
+  PSeek(F.H, E + 4 + Lp * 4);
+  If PRead(F.H, PBytes(@Buf), 4) <> 4 Then Exit;
+  E := BtSW(PBytes(@Buf), 0) And $FFFFFF;
+  If E <> $FFFFFF Then BtLogPhys := E;
+End;
+
+Function BtFlushCache(Var F : TBtFile) : Boolean;
+Var K, J, Lo : LongInt;
+Begin
+  BtFlushCache := True;
+  { par numero de page croissant (le fichier s'allonge dans l'ordre) }
+  Lo := -1;
+  Repeat
+    K := -1;
+    For J := 0 To BtCacheN - 1 Do
+      If (F.Cache[J].Pg > Lo) And F.Cache[J].Dirty And ((K < 0) Or (F.Cache[J].Pg < F.Cache[K].Pg)) Then K := J;
+    If K < 0 Then Break;
+    Lo := F.Cache[K].Pg;
+    If Not BtPhysWrite(F, F.Cache[K].Pg, F.Cache[K].Buf) Then
+    Begin
+      BtFail(F, bsIo, 'ecriture impossible (page ' + IStr(F.Cache[K].Pg) + ')');
+      BtFlushCache := False;
+    End;
+    F.Cache[K].Dirty := False;
+  Until False;
+End;
+
+{ place du cache pour la page Pg (la plus ancienne est ecrite au besoin) ;
+  -1 en cas d'erreur }
+Function BtSlot(Var F : TBtFile; Pg : LongInt) : LongInt;
+Var K, Best : LongInt;
+Begin
+  BtSlot := -1;
+  Best := -1;
+  For K := 0 To BtCacheN - 1 Do
+    If (Best < 0) And (F.Cache[K].Pg < 0) Then Best := K;
+  If Best < 0 Then
+  Begin
+    Best := 0;
+    For K := 1 To BtCacheN - 1 Do
+      If F.Cache[K].Tick < F.Cache[Best].Tick Then Best := K;
+    If F.Cache[Best].Dirty Then
+    Begin
+      If Not BtPhysWrite(F, F.Cache[Best].Pg, F.Cache[Best].Buf) Then
+      Begin
+        BtFail(F, bsIo, 'ecriture impossible (page ' + IStr(F.Cache[Best].Pg) + ')');
+        Exit;
+      End;
+      F.Cache[Best].Dirty := False;
+    End;
+  End;
+  If F.Cache[Best].Buf = Nil Then GetMem(F.Cache[Best].Buf, 4096);
+  Inc(F.Tick);
+  F.Cache[Best].Pg := Pg;
+  F.Cache[Best].Dirty := False;
+  F.Cache[Best].Tick := F.Tick;
+  BtSlot := Best;
+End;
+
+{ page logique Pg en memoire ; Nil si illisible }
+Function BtPage(Var F : TBtFile; Pg : LongInt) : PBytes;
+Var K, Ph : LongInt;
+Begin
+  BtPage := Nil;
+  Inc(F.Tick);
+  For K := 0 To BtCacheN - 1 Do
+    If F.Cache[K].Pg = Pg Then
+    Begin
+      F.Cache[K].Tick := F.Tick;
+      BtPage := F.Cache[K].Buf;
+      Exit;
+    End;
+  K := BtSlot(F, Pg);
+  If K < 0 Then Exit;
+  Ph := BtLogPhys(F, Pg);
+  If (Ph < 0) Or Not BtPhysRead(F, Ph, F.Cache[K].Buf) Then
+  Begin
+    F.Cache[K].Pg := -1;
+    BtFail(F, bsIo, 'page ' + IStr(Pg) + ' illisible');
+    Exit;
+  End;
+  BtPage := F.Cache[K].Buf;
+End;
+
+{ la page Pg (deja en memoire) sera ecrite ; compteur d'usage du FCR }
+Procedure BtTouch(Var F : TBtFile; Pg : LongInt);
+Var K : LongInt; P : PBytes;
+Begin
+  For K := 0 To BtCacheN - 1 Do
+    If F.Cache[K].Pg = Pg Then
+    Begin
+      F.Cache[K].Dirty := True;
+      P := F.Cache[K].Buf;
+      BtPW(P, 4, (BtW(P, 4) And $8000) Or (F.Stamp And $7FFF));
+      F.Changed := True;
+      Exit;
+    End;
+End;
+
+{ --- FCR --- }
+
+Function BtFW(Var F : TBtFile; O : LongInt) : LongInt;
+Begin
+  BtFW := BtW(F.Fcr, O);
+End;
+
+Function BtFSW(Var F : TBtFile; O : LongInt) : LongInt;
+Begin
+  BtFSW := BtSW(F.Fcr, O);
+End;
+
+Procedure BtSetFSW(Var F : TBtFile; O, V : LongInt);
+Begin
+  BtPSW(F.Fcr, O, V);
+  F.Changed := True;
+End;
+
+Procedure BtSetFW(Var F : TBtFile; O, V : LongInt);
+Begin
+  BtPW(F.Fcr, O, V);
+  F.Changed := True;
+End;
+
+{ fin d'une operation : pages modifiees, puis le FCR (compteur d'usage
+  suivant) }
+Function BtCommit(Var F : TBtFile) : Boolean;
+Begin
+  BtCommit := True;
+  If Not F.Changed Then Exit;
+  If Not BtFlushCache(F) Then
+  Begin
+    BtCommit := False;
+    Exit;
+  End;
+  BtPW(F.Fcr, 4, (F.Stamp + 1) And $FFFF);
+  If Not BtPhysWrite(F, 0, F.Fcr) Then
+  Begin
+    BtFail(F, bsIo, 'ecriture du FCR impossible');
+    BtCommit := False;
+  End;
+  F.Stamp := BtW(F.Fcr, 4);
+  F.Changed := False;
+End;
+
+{ --- ouverture --- }
+
+Function BtFileSize(H : LongInt) : LongInt;
+Begin
+  BtFileSize := PFileSize(H);
+End;
+
+Procedure BtParseKeys(Var F : TBtFile);
+Var O, K, S : LongInt; P : PBytes;
+Begin
+  P := F.Fcr;
+  O := $110; K := 0; S := 0;
+  While (K < F.NKeys) And (S < BtMaxSegs) And (K < BtMaxKeys) And (O + 30 <= F.PS) Do
+  Begin
+    F.Segs[S].Kf := BtW(P, O + 8);
+    F.Segs[S].Beg := BtW(P, O + 20);
+    F.Segs[S].Len := BtW(P, O + 22);
+    F.Segs[S].Ext := P^[O + 28];
+    F.Segs[S].Nul := P^[O + 29];
+    If (S = 0) Or ((F.Segs[S - 1].Kf And $10) = 0) Then
+    Begin
+      { premier segment d'une cle }
+      F.Keys[K].Seg0 := S; F.Keys[K].NSeg := 0;
+      F.Keys[K].Kf := F.Segs[S].Kf;
+      F.Keys[K].Entry := BtSW(P, O);
+      F.Keys[K].Total := BtSW(P, O + 4);
+      F.Keys[K].Siz := BtW(P, O + 10);
+      F.Keys[K].Klen := BtW(P, O + 12);
+      F.Keys[K].PgMax := BtW(P, O + 14);
+      F.Keys[K].PgMin := BtW(P, O + 16);
+      F.Keys[K].DupOff := BtW(P, O + 18);
+      F.Keys[K].Dup := (F.Segs[S].Kf And 1) <> 0;
+      F.Keys[K].FcrOfs := O;
+    End;
+    Inc(F.Keys[K].NSeg);
+    If (F.Segs[S].Kf And $10) = 0 Then Inc(K);
+    Inc(S);
+    O := O + 30;
+  End;
+  F.NSegs := S;
+  If K < F.NKeys Then BtFail(F, bsNotBtrieve, 'descripteurs de cles incomplets');
+End;
+
+Procedure BtInitF(Var F : TBtFile);
+Var K : LongInt;
+Begin
+  F.IsOpen := False; F.H := -1; F.Fcr := Nil; F.Status := bsOk; F.Err := '';
+  F.Changed := False; F.Tick := 0; F.HasAcs := False;
+  For K := 0 To BtCacheN - 1 Do
+  Begin
+    F.Cache[K].Pg := -1; F.Cache[K].Buf := Nil; F.Cache[K].Dirty := False; F.Cache[K].Tick := 0;
+  End;
+End;
+
+Procedure BtClose(Var F : TBtFile);
+Var K : LongInt;
+Begin
+  If F.IsOpen And F.Writable Then Dummy := Ord(BtCommit(F));
+  If F.H >= 0 Then PClose(F.H);
+  F.H := -1;
+  For K := 0 To BtCacheN - 1 Do
+  Begin
+    If F.Cache[K].Buf <> Nil Then FreeMem(F.Cache[K].Buf, 4096);
+    F.Cache[K].Buf := Nil; F.Cache[K].Pg := -1;
+  End;
+  If F.Fcr <> Nil Then FreeMem(F.Fcr, 4096);
+  F.Fcr := Nil;
+  F.IsOpen := False;
+End;
+
+{ Write : ouvert en lecture et ecriture (format original seulement) }
+Function BtOpen(Var F : TBtFile; Name : String; Write : Boolean) : Boolean;
+Var B : Array[0..15] Of Byte; Sz, U1, U2, K, Ap : LongInt; P : PBytes;
+Begin
+  BtOpen := False;
+  BtInitF(F);
+  F.Name := Name;
+  If Write Then
+  Begin
+    If Not POpenRW(Name, F.H) Then
+    Begin
+      If Not POpenRead(Name, F.H) Then
+      Begin
+        BtFail(F, bsFileNotFound, 'fichier introuvable : ' + Name);
+        Exit;
+      End;
+      BtFail(F, bsReadOnly, 'fichier en lecture seule : ' + Name);
+      PClose(F.H); F.H := -1;
+      Exit;
+    End;
+  End
+  Else If Not POpenRead(Name, F.H) Then
+  Begin
+    BtFail(F, bsFileNotFound, 'fichier introuvable : ' + Name);
+    Exit;
+  End;
+  Sz := BtFileSize(F.H);
+  PSeek(F.H, 0);
+  If (Sz < 512) Or (PRead(F.H, PBytes(@B), 16) <> 16) Then
+  Begin
+    BtFail(F, bsNotBtrieve, Name + ' n''est pas un fichier Btrieve');
+    BtClose(F);
+    Exit;
+  End;
+  If BtW(PBytes(@B), 2) <> 0 Then K := 0
+  Else If BtW(PBytes(@B), 0) = 0 Then K := 1
+  Else If BtW(PBytes(@B), 0) = $4346 Then K := 2
+  Else K := 0;
+  F.PS := BtW(PBytes(@B), 8);
+  If (K = 0) Or (F.PS < 512) Or (F.PS > 4096) Or ((F.PS Mod 512) <> 0) Or ((Sz Mod F.PS) <> 0) Then
+  Begin
+    BtFail(F, bsNotBtrieve, Name + ' n''est pas un fichier Btrieve (signature ou taille de page)');
+    BtClose(F);
+    Exit;
+  End;
+  F.Fmt := K;
+  GetMem(F.Fcr, 4096);
+  F.FcrPhys := 0;
+  If Not BtPhysRead(F, 0, F.Fcr) Then
+  Begin
+    BtFail(F, bsIo, 'FCR illisible');
+    BtClose(F);
+    Exit;
+  End;
+  If F.Fmt = 2 Then
+  Begin
+    { deux copies du FCR : la plus recente }
+    GetMem(P, 4096);
+    If BtPhysRead(F, 1, P) And (BtW(P, 0) = $4346) Then
+    Begin
+      U1 := BtL(F.Fcr, 4); U2 := BtL(P, 4);
+      If U2 > U1 Then
+      Begin
+        BtCopy(P, 0, F.Fcr, 0, F.PS);
+        F.FcrPhys := 1;
+      End;
+    End;
+    FreeMem(P, 4096);
+  End;
+  F.NKeys := BtFW(F, $14);
+  F.RecLen := BtFW(F, $16);
+  F.PhyLen := BtFW(F, $18);
+  F.UsrFlags := BtFW(F, $106);
+  F.Stamp := BtFW(F, 4);
+  F.VarRec := ((F.UsrFlags And 1) <> 0) Or (F.Fcr^[$38] <> 0);
+  F.Compr := (F.UsrFlags And 8) <> 0;
+  If F.RecLen = 0 Then F.RecLen := BtFW(F, $10E);
+  If (F.NKeys > BtMaxKeys) Or (F.PhyLen < 4) Or (F.PhyLen > F.PS - 6) Or (F.RecLen > F.PhyLen) And Not F.Compr Then
+  Begin
+    BtFail(F, bsNotBtrieve, Name + ' : en-tete Btrieve incoherent');
+    BtClose(F);
+    Exit;
+  End;
+  BtParseKeys(F);
+  If F.Status <> bsOk Then
+  Begin
+    BtClose(F);
+    Exit;
+  End;
+  { sequence de classement (ACS) }
+  Ap := BtFSW(F, $10A);
+  If (F.Fmt = 1) And (Ap > 0) And (Ap < Sz Div F.PS) Then
+  Begin
+    P := BtPage(F, Ap);
+    If (P <> Nil) And (P^[6] = $AC) Then
+    Begin
+      F.HasAcs := True;
+      For K := 0 To 255 Do F.Acs[K] := P^[15 + K];
+    End;
+  End;
+  F.Status := bsOk; F.Err := '';
+  F.Writable := Write;
+  If Write And ((F.Fmt <> 1) Or F.VarRec Or F.Compr Or ((F.UsrFlags And $10) <> 0) Or
+     (F.Fcr^[$37] <> 0) Or (BtFW(F, 6) >= $8000) Or (BtFW(F, $24) > 1) Or (BtFW(F, $22) = $FFFF)) Then
+  Begin
+    If F.Fmt <> 1 Then BtFail(F, bsReadOnly, Name + ' : format Btrieve 6.x (lecture seule)')
+    Else If BtFW(F, $22) = $FFFF Then BtFail(F, bsReadOnly, Name + ' : fichier a recuperer (Consistent = FFFFh)')
+    Else If F.VarRec Or F.Compr Then
+      BtFail(F, bsReadOnly, Name + ' : enregistrements variables ou compresses (lecture seule)')
+    Else BtFail(F, bsReadOnly, Name + ' : fichier etendu, a proprietaire ou cles seulement (lecture seule)');
+    BtClose(F);
+    Exit;
+  End;
+  F.IsOpen := True;
+  BtOpen := True;
+End;
+
+{ --- cles --- }
+
+{ valeur de la cle K de l'enregistrement Rec (segments concatenes) }
+Procedure BtKeyOf(Var F : TBtFile; K : LongInt; Rec, Kb : PBytes);
+Var S, O : LongInt;
+Begin
+  O := 0;
+  For S := F.Keys[K].Seg0 To F.Keys[K].Seg0 + F.Keys[K].NSeg - 1 Do
+  Begin
+    BtCopy(Rec, F.Segs[S].Beg, Kb, O, F.Segs[S].Len);
+    O := O + F.Segs[S].Len;
+  End;
+End;
+
+{ la cle K de Rec est-elle nulle (absente de l'index) ? }
+Function BtKeyNull(Var F : TBtFile; K : LongInt; Rec : PBytes) : Boolean;
+Var S, I, NNul, Kf : LongInt; AllN : Boolean;
+Begin
+  BtKeyNull := False;
+  Kf := F.Keys[K].Kf;
+  If (Kf And $208) = 0 Then Exit;
+  NNul := 0;
+  For S := F.Keys[K].Seg0 To F.Keys[K].Seg0 + F.Keys[K].NSeg - 1 Do
+  Begin
+    AllN := True;
+    For I := 0 To F.Segs[S].Len - 1 Do
+      If Rec^[F.Segs[S].Beg + I] <> F.Segs[S].Nul Then AllN := False;
+    If AllN Then Inc(NNul);
+  End;
+  If (Kf And $200) <> 0 Then BtKeyNull := NNul > 0
+  Else BtKeyNull := NNul = F.Keys[K].NSeg;
+End;
+
+{ entiers signes et non signes de 1 a 8 octets (petit-boutiste) :
+  comparaison octet par octet depuis l'octet de poids fort }
+Function BtCmpInt(A, B : PBytes; OA, OB, N : LongInt; Signed : Boolean) : LongInt;
+Var K, X, Y : LongInt;
+Begin
+  BtCmpInt := 0;
+  For K := N - 1 DownTo 0 Do
+  Begin
+    X := A^[OA + K]; Y := B^[OB + K];
+    If Signed And (K = N - 1) Then
+    Begin
+      X := X Xor $80; Y := Y Xor $80;
+    End;
+    If X <> Y Then
+    Begin
+      If X < Y Then BtCmpInt := -1 Else BtCmpInt := 1;
+      Exit;
+    End;
+  End;
+End;
+
+Function BtUp(C : LongInt) : LongInt;
+Begin
+  If (C >= 97) And (C <= 122) Then BtUp := C - 32 Else BtUp := C;
+End;
+
+{ chaine (STRING, LSTRING, ZSTRING) : octets, table ACS ou sans casse }
+Function BtCmpStr(Var F : TBtFile; Kf : LongInt; A, B : PBytes; OA, LA, OB, LB : LongInt) : LongInt;
+Var K, X, Y, N : LongInt;
+Begin
+  BtCmpStr := 0;
+  N := LA;
+  If LB < N Then N := LB;
+  For K := 0 To N - 1 Do
+  Begin
+    X := A^[OA + K]; Y := B^[OB + K];
+    If ((Kf And $20) <> 0) And F.HasAcs Then
+    Begin
+      X := F.Acs[X]; Y := F.Acs[Y];
+    End
+    Else If (Kf And $400) <> 0 Then
+    Begin
+      X := BtUp(X); Y := BtUp(Y);
+    End;
+    If X <> Y Then
+    Begin
+      If X < Y Then BtCmpStr := -1 Else BtCmpStr := 1;
+      Exit;
+    End;
+  End;
+  If LA < LB Then BtCmpStr := -1 Else If LA > LB Then BtCmpStr := 1;
+End;
+
+{ valeur d'un NUMERIC (chiffres ASCII, signe sur le dernier caractere) }
+Function BtNumVal(P : PBytes; O, N : LongInt) : Double;
+Var K, C : LongInt; V : Double; Neg : Boolean;
+Begin
+  V := 0; Neg := False;
+  For K := 0 To N - 1 Do
+  Begin
+    C := P^[O + K];
+    If (K = N - 1) And Not ((C >= 48) And (C <= 57)) Then
+    Begin
+      If C = 123 Then C := 48                           { accolade ouvrante : 0 positif }
+      Else If C = 125 Then Begin C := 48; Neg := True; End  { accolade fermante : 0 negatif }
+      Else If (C >= 65) And (C <= 73) Then C := C - 16  { A..I : 1..9 }
+      Else If (C >= 74) And (C <= 82) Then Begin C := C - 25; Neg := True; End  { J..R }
+      Else If (C >= 112) And (C <= 121) Then Begin C := C - 64; Neg := True; End;  { p..y }
+    End;
+    If C = 45 Then Neg := True
+    Else If (C >= 48) And (C <= 57) Then V := V * 10 + (C - 48);
+  End;
+  If Neg Then V := -V;
+  BtNumVal := V;
+End;
+
+{ DECIMAL et MONEY : chiffres BCD, demi-octet de signe a la fin (D, B : negatif) }
+Function BtDecVal(P : PBytes; O, N : LongInt) : Double;
+Var K, C : LongInt; V : Double;
+Begin
+  V := 0;
+  For K := 0 To N - 1 Do
+  Begin
+    C := P^[O + K];
+    V := V * 10 + (C Shr 4);
+    If K < N - 1 Then V := V * 10 + (C And 15);
+  End;
+  C := P^[O + N - 1] And 15;
+  If (C = $D) Or (C = $B) Then V := -V;
+  BtDecVal := V;
+End;
+
+Function BtFloatVal(P : PBytes; O, N : LongInt) : Double;
+Var S : Single; D : Double;
+Begin
+  If N = 4 Then
+  Begin
+    BtCopy(P, O, PBytes(@S), 0, 4);
+    BtFloatVal := S;
+  End
+  Else If N = 8 Then
+  Begin
+    BtCopy(P, O, PBytes(@D), 0, 8);
+    BtFloatVal := D;
+  End
+  Else BtFloatVal := 0;
+End;
+
+{ BFLOAT (format binaire Microsoft) -> reel }
+Function BtBFloatVal(P : PBytes; O, N : LongInt) : Double;
+Var E, K : LongInt; M : Double; Neg : Boolean;
+Begin
+  BtBFloatVal := 0;
+  E := P^[O + N - 1];
+  If E = 0 Then Exit;
+  Neg := (P^[O + N - 2] And $80) <> 0;
+  M := (P^[O + N - 2] Or $80);
+  For K := N - 3 DownTo 0 Do M := M * 256 + P^[O + K];
+  For K := 1 To (N - 1) * 8 Do M := M / 2;
+  E := E - 128;
+  While E > 0 Do Begin M := M * 2; Dec(E); End;
+  While E < 0 Do Begin M := M / 2; Inc(E); End;
+  If Neg Then M := -M;
+  BtBFloatVal := M;
+End;
+
+Function BtCmpReal(X, Y : Double) : LongInt;
+Begin
+  If X < Y Then BtCmpReal := -1 Else If X > Y Then BtCmpReal := 1 Else BtCmpReal := 0;
+End;
+
+{ comparaison de deux valeurs de la cle K (segments concatenes) }
+Function BtCmpKey(Var F : TBtFile; K : LongInt; A, B : PBytes) : LongInt;
+Var S, O, L, Ty, Kf, C, LA, LB : LongInt;
+Begin
+  BtCmpKey := 0;
+  O := 0;
+  For S := F.Keys[K].Seg0 To F.Keys[K].Seg0 + F.Keys[K].NSeg - 1 Do
+  Begin
+    L := F.Segs[S].Len; Kf := F.Segs[S].Kf;
+    If (Kf And $100) <> 0 Then Ty := F.Segs[S].Ext
+    Else If (Kf And 4) <> 0 Then Ty := 14
+    Else Ty := 0;
+    Case Ty Of
+      1, 15 : C := BtCmpInt(A, B, O, O, L, True);
+      7, 14 : C := BtCmpInt(A, B, O, O, L, False);
+      2 : C := BtCmpReal(BtFloatVal(A, O, L), BtFloatVal(B, O, L));
+      9 : C := BtCmpReal(BtBFloatVal(A, O, L), BtBFloatVal(B, O, L));
+      5, 6 : C := BtCmpReal(BtDecVal(A, O, L), BtDecVal(B, O, L));
+      8 : C := BtCmpReal(BtNumVal(A, O, L), BtNumVal(B, O, L));
+      3 :
+        Begin
+          { DATE : jour, mois, annee (mot) }
+          C := BtCmpInt(A, B, O + 2, O + 2, 2, False);
+          If C = 0 Then C := BtCmpInt(A, B, O + 1, O + 1, 1, False);
+          If C = 0 Then C := BtCmpInt(A, B, O, O, 1, False);
+        End;
+      4 : C := BtCmpInt(A, B, O, O, 4, False);  { TIME : centiemes, s, min, h }
+      10 :
+        Begin
+          LA := A^[O]; LB := B^[O];
+          If LA > L - 1 Then LA := L - 1;
+          If LB > L - 1 Then LB := L - 1;
+          C := BtCmpStr(F, Kf, A, B, O + 1, LA, O + 1, LB);
+        End;
+      11 :
+        Begin
+          LA := 0; While (LA < L) And (A^[O + LA] <> 0) Do Inc(LA);
+          LB := 0; While (LB < L) And (B^[O + LB] <> 0) Do Inc(LB);
+          C := BtCmpStr(F, Kf, A, B, O, LA, O, LB);
+        End;
+    Else
+      C := BtCmpStr(F, Kf, A, B, O, L, O, L);
+    End;
+    If (Kf And $40) <> 0 Then C := -C;
+    If C <> 0 Then
+    Begin
+      BtCmpKey := C;
+      Exit;
+    End;
+    O := O + L;
+  End;
+End;
+
+{ --- arbres B des cles --- }
+
+Function BtItem(Var F : TBtFile; K, I : LongInt) : LongInt;
+Begin
+  BtItem := 12 + I * F.Keys[K].Klen;
+End;
+
+{ sous-arbre a la position I (I = Count : Above) }
+Function BtChild(Var F : TBtFile; K : LongInt; P : PBytes; I : LongInt) : LongInt;
+Begin
+  If I >= BtW(P, 6) Then BtChild := BtSW(P, 8)
+  Else BtChild := BtSW(P, BtItem(F, K, I));
+End;
+
+Procedure BtSetChild(Var F : TBtFile; K : LongInt; P : PBytes; I, V : LongInt);
+Begin
+  If I >= BtW(P, 6) Then BtPSW(P, 8, V)
+  Else BtPSW(P, BtItem(F, K, I), V);
+End;
+
+{ nouvelle page (liste des pages liberees, sinon a la fin du fichier) }
+Function BtAllocPage(Var F : TBtFile; Data : Boolean) : LongInt;
+Var Pg, K : LongInt; P : PBytes;
+Begin
+  BtAllocPage := -1;
+  Pg := BtFSW(F, $0C);
+  If Pg <> BtNul Then
+  Begin
+    P := BtPage(F, Pg);
+    If P = Nil Then Exit;
+    BtSetFSW(F, $0C, BtSW(P, 8));
+  End
+  Else
+  Begin
+    { a la fin du fichier : page neuve en memoire, ecrite a la fin de
+      l'operation }
+    Pg := BtFSW(F, $26);
+    BtSetFSW(F, $26, Pg + 1);
+    K := BtSlot(F, Pg);
+    If K < 0 Then Exit;
+    P := F.Cache[K].Buf;
+  End;
+  BtFill(P, 0, F.PS, 0);
+  BtPSW(P, 0, Pg);
+  If Data Then BtPW(P, 4, $8000)
+  Else
+  Begin
+    BtPW(P, 4, 0);
+    BtPSW(P, 8, BtNul);
+  End;
+  BtTouch(F, Pg);
+  BtAllocPage := Pg;
+End;
+
+{ page d'index rendue a la liste des pages libres }
+Procedure BtFreePage(Var F : TBtFile; Pg : LongInt);
+Var P : PBytes;
+Begin
+  P := BtPage(F, Pg);
+  If P = Nil Then Exit;
+  BtPW(P, 6, 0);
+  BtPSW(P, 8, BtFSW(F, $0C));
+  BtTouch(F, Pg);
+  BtSetFSW(F, $0C, Pg);
+End;
+
+{ recherche de la valeur Kb : chemin depuis la racine ; rend vrai si
+  trouvee (Path.Pg[N-1], Path.Ix[N-1] : l'element), sinon le chemin
+  s'arrete a la feuille ou l'inserer }
+Function BtSearch(Var F : TBtFile; K : LongInt; Kb : PBytes; Var Path : TBtPath) : Boolean;
+Var Pg, Lo, Hi, Mid, C, Cnt : LongInt; P : PBytes;
+Begin
+  BtSearch := False;
+  Path.N := 0;
+  Pg := F.Keys[K].Entry;
+  While (Pg <> BtNul) And (Path.N < BtMaxDepth) Do
+  Begin
+    P := BtPage(F, Pg);
+    If P = Nil Then Exit;
+    Cnt := BtW(P, 6);
+    { premier element >= Kb }
+    Lo := 0; Hi := Cnt;
+    While Lo < Hi Do
+    Begin
+      Mid := (Lo + Hi) Div 2;
+      C := BtCmpKey(F, K, PBytes(@P^[BtItem(F, K, Mid) + 4]), Kb);
+      If C < 0 Then Lo := Mid + 1 Else Hi := Mid;
+    End;
+    Path.Pg[Path.N] := Pg; Path.Ix[Path.N] := Lo;
+    Inc(Path.N);
+    If (Lo < Cnt) And (BtCmpKey(F, K, PBytes(@P^[BtItem(F, K, Lo) + 4]), Kb) = 0) Then
+    Begin
+      BtSearch := True;
+      Exit;
+    End;
+    Pg := BtChild(F, K, P, Lo);
+  End;
+  If Path.N >= BtMaxDepth Then BtFail(F, bsIo, 'arbre de cle trop profond (fichier endommage ?)');
+End;
+
+{ rend la page de travail assez grande pour PgMax + 1 elements }
+Procedure BtNeedWork(N : LongInt);
+Begin
+  If BtWorkSz >= N Then Exit;
+  If BtWork <> Nil Then FreeMem(BtWork, BtWorkSz);
+  BtWorkSz := N + 1024;
+  GetMem(BtWork, BtWorkSz);
+End;
+
+{ insere l'element It (Klen octets) a la position I de la page Pg du
+  chemin (niveau L) ; partage les pages pleines jusqu'a la racine }
+Function BtInsItem(Var F : TBtFile; K : LongInt; Var Path : TBtPath; L : LongInt; It : PBytes) : Boolean;
+Var Pg, I, Cnt, Kl, M, R, NR, Above, PP, PI : LongInt; P, Q : PBytes; Med : Array[0..1023] Of Byte;
+Begin
+  BtInsItem := False;
+  Kl := F.Keys[K].Klen;
+  BtCopy(It, 0, PBytes(@Med), 0, Kl);
+  Repeat
+    Pg := Path.Pg[L]; I := Path.Ix[L];
+    P := BtPage(F, Pg);
+    If P = Nil Then Exit;
+    Cnt := BtW(P, 6);
+    If Cnt < F.Keys[K].PgMax Then
+    Begin
+      { place dans la page }
+      BtCopy(P, BtItem(F, K, I), P, BtItem(F, K, I + 1), (Cnt - I) * Kl);
+      BtCopy(PBytes(@Med), 0, P, BtItem(F, K, I), Kl);
+      BtPW(P, 6, Cnt + 1);
+      BtTouch(F, Pg);
+      BtInsItem := True;
+      Exit;
+    End;
+    { page pleine : Cnt + 1 elements en memoire, partage au milieu }
+    BtNeedWork((Cnt + 1) * Kl);
+    BtCopy(P, 12, BtWork, 0, I * Kl);
+    BtCopy(PBytes(@Med), 0, BtWork, I * Kl, Kl);
+    BtCopy(P, 12 + I * Kl, BtWork, (I + 1) * Kl, (Cnt - I) * Kl);
+    Inc(Cnt);
+    M := Cnt Div 2;
+    Above := BtSW(P, 8);
+    R := BtAllocPage(F, False);
+    If R < 0 Then Exit;
+    P := BtPage(F, Pg);
+    Q := BtPage(F, R);
+    If (P = Nil) Or (Q = Nil) Then Exit;
+    { gauche : elements 0..M-1 (page d'origine) ; droite : M+1..Cnt-1 }
+    BtCopy(BtWork, 0, P, 12, M * Kl);
+    BtPW(P, 6, M);
+    BtCopy(BtWork, (M + 1) * Kl, Q, 12, (Cnt - M - 1) * Kl);
+    BtPW(Q, 6, Cnt - M - 1);
+    BtPSW(Q, 8, Above);
+    { l'element du milieu monte : ses inferieurs passent au bout de gauche }
+    BtCopy(BtWork, M * Kl, PBytes(@Med), 0, Kl);
+    BtPSW(P, 8, BtSW(PBytes(@Med), 0));
+    BtPSW(PBytes(@Med), 0, Pg);
+    BtTouch(F, Pg); BtTouch(F, R);
+    If L = 0 Then
+    Begin
+      { nouvelle racine : l'element du milieu, puis la page de droite }
+      NR := BtAllocPage(F, False);
+      If NR < 0 Then Exit;
+      Q := BtPage(F, NR);
+      If Q = Nil Then Exit;
+      BtCopy(PBytes(@Med), 0, Q, 12, Kl);
+      BtPW(Q, 6, 1);
+      BtPSW(Q, 8, R);
+      BtTouch(F, NR);
+      F.Keys[K].Entry := NR;
+      BtSetFSW(F, F.Keys[K].FcrOfs, NR);
+      BtInsItem := True;
+      Exit;
+    End;
+    { dans le parent : l'element a la position du sous-arbre, qui
+      designe maintenant la page de droite }
+    PP := Path.Pg[L - 1]; PI := Path.Ix[L - 1];
+    Q := BtPage(F, PP);
+    If Q = Nil Then Exit;
+    BtSetChild(F, K, Q, PI, R);
+    BtTouch(F, PP);
+    Dec(L);
+  Until False;
+End;
+
+{ enregistrement (offset) : lecture et ecriture des 8 octets de doublons }
+Function BtRecPtr(Var F : TBtFile; Ofs : LongInt; Var Pg, PO : LongInt) : PBytes;
+Begin
+  Pg := Ofs Div F.PS; PO := Ofs Mod F.PS;
+  BtRecPtr := BtPage(F, Pg);
+End;
+
+Function BtGetDup(Var F : TBtFile; Ofs, DupOff, Which : LongInt) : LongInt;
+Var Pg, PO : LongInt; P : PBytes;
+Begin
+  BtGetDup := BtNul;
+  P := BtRecPtr(F, Ofs, Pg, PO);
+  If P <> Nil Then BtGetDup := BtSW(P, PO + DupOff + Which * 4);
+End;
+
+Procedure BtSetDup(Var F : TBtFile; Ofs, DupOff, Which, V : LongInt);
+Var Pg, PO : LongInt; P : PBytes;
+Begin
+  P := BtRecPtr(F, Ofs, Pg, PO);
+  If P = Nil Then Exit;
+  BtPSW(P, PO + DupOff + Which * 4, V);
+  BtTouch(F, Pg);
+End;
+
+{ ajoute l'enregistrement Ofs (valeur Kb) a l'index K }
+Function BtKeyIns(Var F : TBtFile; K : LongInt; Kb : PBytes; Ofs : LongInt) : Boolean;
+Var Path : TBtPath; P : PBytes; It : Array[0..1023] Of Byte; IO, Last, Siz : LongInt;
+Begin
+  BtKeyIns := False;
+  Siz := F.Keys[K].Siz;
+  If BtSearch(F, K, Kb, Path) Then
+  Begin
+    If Not F.Keys[K].Dup Then
+    Begin
+      BtFail(F, bsDupKey, 'valeur deja presente dans la cle ' + IStr(K) + ' (doublon interdit)');
+      Exit;
+    End;
+    { doublon : au bout de la chaine (ordre d'insertion) }
+    P := BtPage(F, Path.Pg[Path.N - 1]);
+    If P = Nil Then Exit;
+    IO := BtItem(F, K, Path.Ix[Path.N - 1]);
+    Last := BtSW(P, IO + 4 + Siz + 4);
+    BtPSW(P, IO + 4 + Siz + 4, Ofs);
+    BtTouch(F, Path.Pg[Path.N - 1]);
+    BtSetDup(F, Last, F.Keys[K].DupOff, 1, Ofs);
+    BtSetDup(F, Ofs, F.Keys[K].DupOff, 0, Last);
+    BtSetDup(F, Ofs, F.Keys[K].DupOff, 1, BtNul);
+    BtKeyIns := F.Status = bsOk;
+    Exit;
+  End;
+  If F.Status <> bsOk Then Exit;
+  BtPSW(PBytes(@It), 0, BtNul);
+  BtCopy(Kb, 0, PBytes(@It), 4, Siz);
+  BtPSW(PBytes(@It), 4 + Siz, Ofs);
+  If F.Keys[K].Dup Then
+  Begin
+    BtPSW(PBytes(@It), 8 + Siz, Ofs);
+    BtSetDup(F, Ofs, F.Keys[K].DupOff, 0, BtNul);
+    BtSetDup(F, Ofs, F.Keys[K].DupOff, 1, BtNul);
+  End;
+  If Path.N = 0 Then
+  Begin
+    BtFail(F, bsIo, 'cle ' + IStr(K) + ' sans racine');
+    Exit;
+  End;
+  If Not BtInsItem(F, K, Path, Path.N - 1, PBytes(@It)) Then Exit;
+  F.Keys[K].Total := F.Keys[K].Total + 1;
+  BtSetFSW(F, F.Keys[K].FcrOfs + 4, F.Keys[K].Total);
+  BtKeyIns := F.Status = bsOk;
+End;
+
+{ retire l'element Ix de la page Pg (sans reequilibrer) }
+Procedure BtRemoveAt(Var F : TBtFile; K, Pg, Ix : LongInt);
+Var P : PBytes; Cnt, Kl : LongInt;
+Begin
+  P := BtPage(F, Pg);
+  If P = Nil Then Exit;
+  Cnt := BtW(P, 6); Kl := F.Keys[K].Klen;
+  BtCopy(P, BtItem(F, K, Ix + 1), P, BtItem(F, K, Ix), (Cnt - Ix - 1) * Kl);
+  BtFill(P, BtItem(F, K, Cnt - 1), Kl, 0);
+  BtPW(P, 6, Cnt - 1);
+  BtTouch(F, Pg);
+End;
+
+{ apres un retrait : pages sous le minimum emprunt a une voisine ou
+  fusion, en remontant le chemin }
+Procedure BtRebalance(Var F : TBtFile; K : LongInt; Var Path : TBtPath; L : LongInt);
+Var Pg, PP, PI, Lf, Rt, Kl, Min, CP, CL, CR, Sep : LongInt; P, Q, LP, RP : PBytes;
+Begin
+  Kl := F.Keys[K].Klen; Min := F.Keys[K].PgMin;
+  While L > 0 Do
+  Begin
+    Pg := Path.Pg[L];
+    P := BtPage(F, Pg);
+    If P = Nil Then Exit;
+    CP := BtW(P, 6);
+    If CP >= Min Then Exit;
+    PP := Path.Pg[L - 1]; PI := Path.Ix[L - 1];
+    Q := BtPage(F, PP);
+    If Q = Nil Then Exit;
+    Lf := BtNul; Rt := BtNul;
+    If PI > 0 Then Lf := BtChild(F, K, Q, PI - 1);
+    If PI < BtW(Q, 6) Then Rt := BtChild(F, K, Q, PI + 1);
+    CL := 0; CR := 0;
+    If Lf <> BtNul Then
+    Begin
+      LP := BtPage(F, Lf);
+      If LP = Nil Then Exit;
+      CL := BtW(LP, 6);
+    End;
+    If Rt <> BtNul Then
+    Begin
+      RP := BtPage(F, Rt);
+      If RP = Nil Then Exit;
+      CR := BtW(RP, 6);
+    End;
+    { (les pages peuvent avoir quitte le cache : relire) }
+    P := BtPage(F, Pg); Q := BtPage(F, PP);
+    If (Lf <> BtNul) And (CL > Min) Then
+    Begin
+      { emprunt a gauche : le separateur descend en tete, le dernier de
+        gauche monte }
+      LP := BtPage(F, Lf); P := BtPage(F, Pg); Q := BtPage(F, PP);
+      Sep := BtItem(F, K, PI - 1);
+      BtCopy(P, 12, P, 12 + Kl, CP * Kl);
+      BtCopy(Q, Sep, P, 12, Kl);
+      BtPSW(P, 12, BtSW(LP, 8));
+      BtPW(P, 6, CP + 1);
+      BtPSW(LP, 8, BtSW(LP, BtItem(F, K, CL - 1)));
+      BtCopy(LP, BtItem(F, K, CL - 1) + 4, Q, Sep + 4, Kl - 4);
+      BtFill(LP, BtItem(F, K, CL - 1), Kl, 0);
+      BtPW(LP, 6, CL - 1);
+      BtTouch(F, Lf); BtTouch(F, Pg); BtTouch(F, PP);
+      Exit;
+    End;
+    If (Rt <> BtNul) And (CR > Min) Then
+    Begin
+      { emprunt a droite : le separateur descend a la fin, le premier de
+        droite monte }
+      RP := BtPage(F, Rt); P := BtPage(F, Pg); Q := BtPage(F, PP);
+      Sep := BtItem(F, K, PI);
+      BtCopy(Q, Sep, P, BtItem(F, K, CP), Kl);
+      BtPSW(P, BtItem(F, K, CP), BtSW(P, 8));
+      BtPW(P, 6, CP + 1);
+      BtPSW(P, 8, BtSW(RP, 12));
+      BtCopy(RP, 16, Q, Sep + 4, Kl - 4);
+      BtCopy(RP, 12 + Kl, RP, 12, (CR - 1) * Kl);
+      BtFill(RP, BtItem(F, K, CR - 1), Kl, 0);
+      BtPW(RP, 6, CR - 1);
+      BtTouch(F, Rt); BtTouch(F, Pg); BtTouch(F, PP);
+      Exit;
+    End;
+    If Lf <> BtNul Then
+    Begin
+      { fusion dans la page de gauche : gauche + separateur + page }
+      LP := BtPage(F, Lf); P := BtPage(F, Pg); Q := BtPage(F, PP);
+      Sep := BtItem(F, K, PI - 1);
+      BtCopy(Q, Sep, LP, BtItem(F, K, CL), Kl);
+      BtPSW(LP, BtItem(F, K, CL), BtSW(LP, 8));
+      BtCopy(P, 12, LP, BtItem(F, K, CL + 1), CP * Kl);
+      BtPW(LP, 6, CL + 1 + CP);
+      BtPSW(LP, 8, BtSW(P, 8));
+      BtTouch(F, Lf);
+      BtRemoveAt(F, K, PP, PI - 1);
+      Q := BtPage(F, PP);
+      BtSetChild(F, K, Q, PI - 1, Lf);
+      BtTouch(F, PP);
+      BtFreePage(F, Pg);
+    End
+    Else If Rt <> BtNul Then
+    Begin
+      { fusion de la page de droite dans la page }
+      RP := BtPage(F, Rt); P := BtPage(F, Pg); Q := BtPage(F, PP);
+      Sep := BtItem(F, K, PI);
+      BtCopy(Q, Sep, P, BtItem(F, K, CP), Kl);
+      BtPSW(P, BtItem(F, K, CP), BtSW(P, 8));
+      BtCopy(RP, 12, P, BtItem(F, K, CP + 1), CR * Kl);
+      BtPW(P, 6, CP + 1 + CR);
+      BtPSW(P, 8, BtSW(RP, 8));
+      BtTouch(F, Pg);
+      BtRemoveAt(F, K, PP, PI);
+      Q := BtPage(F, PP);
+      BtSetChild(F, K, Q, PI, Pg);
+      BtTouch(F, PP);
+      BtFreePage(F, Rt);
+    End
+    Else Exit;
+    Dec(L);
+  End;
+  { racine vide avec un sous-arbre : il devient la racine }
+  Pg := Path.Pg[0];
+  P := BtPage(F, Pg);
+  If (P <> Nil) And (BtW(P, 6) = 0) And (BtSW(P, 8) <> BtNul) Then
+  Begin
+    F.Keys[K].Entry := BtSW(P, 8);
+    BtSetFSW(F, F.Keys[K].FcrOfs, F.Keys[K].Entry);
+    BtFreePage(F, Pg);
+  End;
+End;
+
+{ retire l'enregistrement Ofs (valeur Kb) de l'index K }
+Function BtKeyDel(Var F : TBtFile; K : LongInt; Kb : PBytes; Ofs : LongInt) : Boolean;
+Var Path : TBtPath; P, Q : PBytes; IO, First, Last, Prv, Nxt, Siz, Pg, Ix, L, Ch, Kl, Cnt : LongInt;
+Begin
+  BtKeyDel := False;
+  Siz := F.Keys[K].Siz; Kl := F.Keys[K].Klen;
+  If Not BtSearch(F, K, Kb, Path) Then
+  Begin
+    BtFail(F, bsIo, 'cle ' + IStr(K) + ' : valeur absente de l''index (fichier incoherent)');
+    Exit;
+  End;
+  Pg := Path.Pg[Path.N - 1]; Ix := Path.Ix[Path.N - 1];
+  P := BtPage(F, Pg);
+  If P = Nil Then Exit;
+  IO := BtItem(F, K, Ix);
+  If F.Keys[K].Dup Then
+  Begin
+    First := BtSW(P, IO + 4 + Siz); Last := BtSW(P, IO + 8 + Siz);
+    If First <> Last Then
+    Begin
+      { retrait de la chaine des doublons seulement }
+      Prv := BtGetDup(F, Ofs, F.Keys[K].DupOff, 0);
+      Nxt := BtGetDup(F, Ofs, F.Keys[K].DupOff, 1);
+      If Prv <> BtNul Then BtSetDup(F, Prv, F.Keys[K].DupOff, 1, Nxt);
+      If Nxt <> BtNul Then BtSetDup(F, Nxt, F.Keys[K].DupOff, 0, Prv);
+      P := BtPage(F, Pg);
+      If First = Ofs Then BtPSW(P, IO + 4 + Siz, Nxt);
+      If Last = Ofs Then BtPSW(P, IO + 8 + Siz, Prv);
+      BtTouch(F, Pg);
+      BtSetDup(F, Ofs, F.Keys[K].DupOff, 0, BtNul);
+      BtSetDup(F, Ofs, F.Keys[K].DupOff, 1, BtNul);
+      BtKeyDel := F.Status = bsOk;
+      Exit;
+    End;
+    If First <> Ofs Then
+    Begin
+      BtFail(F, bsIo, 'cle ' + IStr(K) + ' : chaine de doublons incoherente');
+      Exit;
+    End;
+  End
+  Else If BtSW(P, IO + 4 + Siz) <> Ofs Then
+  Begin
+    BtFail(F, bsIo, 'cle ' + IStr(K) + ' : l''index designe un autre enregistrement');
+    Exit;
+  End;
+  { retrait de l'element : dans une page interne, il est remplace par
+    le plus grand element de son sous-arbre inferieur }
+  Ch := BtSW(P, IO);
+  If Ch <> BtNul Then
+  Begin
+    L := Path.N;
+    Path.Ix[L - 1] := Ix;
+    While Ch <> BtNul Do
+    Begin
+      Q := BtPage(F, Ch);
+      If Q = Nil Then Exit;
+      Cnt := BtW(Q, 6);
+      Path.Pg[Path.N] := Ch; Path.Ix[Path.N] := Cnt;
+      Inc(Path.N);
+      Ch := BtSW(Q, 8);
+    End;
+    Q := BtPage(F, Path.Pg[Path.N - 1]);
+    Cnt := BtW(Q, 6);
+    P := BtPage(F, Pg);
+    BtCopy(Q, BtItem(F, K, Cnt - 1) + 4, P, IO + 4, Kl - 4);
+    BtTouch(F, Pg);
+    BtRemoveAt(F, K, Path.Pg[Path.N - 1], Cnt - 1);
+    Path.Ix[Path.N - 1] := Cnt - 1;
+  End
+  Else BtRemoveAt(F, K, Pg, Ix);
+  F.Keys[K].Total := F.Keys[K].Total - 1;
+  BtSetFSW(F, F.Keys[K].FcrOfs + 4, F.Keys[K].Total);
+  BtRebalance(F, K, Path, Path.N - 1);
+  BtKeyDel := F.Status = bsOk;
+End;
+
+{ --- enregistrements --- }
+
+Function BtNRecs(Var F : TBtFile) : LongInt;
+Begin
+  BtNRecs := BtFSW(F, $1A);
+End;
+
+{ lit l'enregistrement a l'offset Ofs (PhyLen octets) dans Buf }
+Function BtReadRec(Var F : TBtFile; Ofs : LongInt; Buf : PBytes) : Boolean;
+Var Pg, PO : LongInt; P : PBytes;
+Begin
+  BtReadRec := False;
+  If (Ofs < F.PS) Or ((Ofs Mod F.PS) < 6) Then Exit;
+  P := BtRecPtr(F, Ofs, Pg, PO);
+  If (P = Nil) Or (PO + F.PhyLen > F.PS) Then Exit;
+  If F.Fmt = 2 Then BtCopy(P, PO + 2, Buf, 0, F.PhyLen - 2)
+  Else BtCopy(P, PO, Buf, 0, F.PhyLen);
+  BtReadRec := True;
+End;
+
+{ emplacement pour un nouvel enregistrement }
+Function BtAllocSlot(Var F : TBtFile) : LongInt;
+Var O, Pg, PO, Fb, La : LongInt; P : PBytes;
+Begin
+  BtAllocSlot := -1;
+  O := BtFSW(F, $10);
+  If O <> BtNul Then
+  Begin
+    P := BtRecPtr(F, O, Pg, PO);
+    If P = Nil Then Exit;
+    BtSetFSW(F, $10, BtSW(P, PO));
+    BtAllocSlot := O;
+    Exit;
+  End;
+  Fb := BtFW(F, $2A); La := BtFSW(F, $1E);
+  If (La > 0) And (La <> BtNul) And (Fb >= F.PhyLen) Then
+  Begin
+    BtSetFW(F, $2A, Fb - F.PhyLen);
+    BtAllocSlot := La * F.PS + F.PS - Fb;
+    Exit;
+  End;
+  Pg := BtAllocPage(F, True);
+  If Pg < 0 Then Exit;
+  BtSetFSW(F, $1E, Pg);
+  BtSetFW(F, $2A, F.PS - 6 - F.PhyLen);
+  BtAllocSlot := Pg * F.PS + 6;
+End;
+
+{ valeur maximale d'une cle AUTOINCREMENT (dernier element de l'arbre) }
+Function BtMaxAuto(Var F : TBtFile; K : LongInt; Var V : LongInt) : Boolean;
+Var Pg, Cnt, S, O, N, I : LongInt; P : PBytes;
+Begin
+  BtMaxAuto := False; V := 0;
+  Pg := F.Keys[K].Entry;
+  P := Nil; Cnt := 0;
+  While Pg <> BtNul Do
+  Begin
+    P := BtPage(F, Pg);
+    If P = Nil Then Exit;
+    Cnt := BtW(P, 6);
+    If BtSW(P, 8) = BtNul Then Break;
+    Pg := BtSW(P, 8);
+  End;
+  If (P = Nil) Or (Cnt = 0) Then
+  Begin
+    BtMaxAuto := True;
+    Exit;
+  End;
+  S := F.Keys[K].Seg0; N := F.Segs[S].Len;
+  O := BtItem(F, K, Cnt - 1) + 4;
+  V := 0;
+  For I := N - 1 DownTo 0 Do V := (V Shl 8) Or P^[O + I];
+  If (N = 2) And (V >= $8000) Then V := V - $10000;
+  BtMaxAuto := True;
+End;
+
+{ valeurs AUTOINCREMENT a zero : la plus grande valeur + 1 }
+Procedure BtAutoInc(Var F : TBtFile; Rec : PBytes);
+Var K, S, I, V, N, B : LongInt; Zero : Boolean;
+Begin
+  For K := 0 To F.NKeys - 1 Do
+  Begin
+    S := F.Keys[K].Seg0;
+    If ((F.Segs[S].Kf And $100) <> 0) And (F.Segs[S].Ext = 15) And (F.Keys[K].NSeg = 1) Then
+    Begin
+      N := F.Segs[S].Len; B := F.Segs[S].Beg;
+      Zero := True;
+      For I := 0 To N - 1 Do If Rec^[B + I] <> 0 Then Zero := False;
+      If Zero And BtMaxAuto(F, K, V) Then
+      Begin
+        If V < 0 Then V := 0;
+        Inc(V);
+        For I := 0 To N - 1 Do
+        Begin
+          Rec^[B + I] := V And 255;
+          V := V Shr 8;
+        End;
+      End;
+    End;
+  End;
+End;
+
+{ la valeur de la cle K de Rec existe-t-elle deja (autre enregistrement
+  que Except) ? }
+Function BtKeyExists(Var F : TBtFile; K : LongInt; Rec : PBytes; Except_ : LongInt) : Boolean;
+Var Path : TBtPath; Kb : Array[0..511] Of Byte; P : PBytes;
+Begin
+  BtKeyExists := False;
+  BtKeyOf(F, K, Rec, PBytes(@Kb));
+  If BtSearch(F, K, PBytes(@Kb), Path) Then
+  Begin
+    P := BtPage(F, Path.Pg[Path.N - 1]);
+    If P = Nil Then Exit;
+    BtKeyExists := BtSW(P, BtItem(F, K, Path.Ix[Path.N - 1]) + 4 + F.Keys[K].Siz) <> Except_;
+  End;
+End;
+
+{ ajoute un enregistrement (RecLen octets) ; rend son offset ou -1 }
+Function BtInsert(Var F : TBtFile; Rec : PBytes) : LongInt;
+Var K, O, Pg, PO : LongInt; P : PBytes; Kb : Array[0..511] Of Byte; Full : Array[0..4095] Of Byte;
+Begin
+  BtInsert := -1;
+  If Not F.Writable Then
+  Begin
+    BtFail(F, bsReadOnly, 'fichier ouvert en lecture seule');
+    Exit;
+  End;
+  BtFill(PBytes(@Full), 0, F.PhyLen, 0);
+  BtCopy(Rec, 0, PBytes(@Full), 0, F.RecLen);
+  BtAutoInc(F, PBytes(@Full));
+  BtCopy(PBytes(@Full), 0, Rec, 0, F.RecLen);
+  { doublons interdits : verifies avant toute ecriture }
+  For K := 0 To F.NKeys - 1 Do
+    If Not F.Keys[K].Dup And Not BtKeyNull(F, K, PBytes(@Full)) Then
+      If BtKeyExists(F, K, PBytes(@Full), -2) Then
+      Begin
+        BtFail(F, bsDupKey, 'valeur deja presente dans la cle ' + IStr(K) + ' (doublon interdit)');
+        Exit;
+      End;
+  If F.Status <> bsOk Then Exit;
+  F.Stamp := BtFW(F, 4);
+  O := BtAllocSlot(F);
+  If O < 0 Then Exit;
+  P := BtRecPtr(F, O, Pg, PO);
+  If P = Nil Then Exit;
+  For K := 0 To F.NKeys - 1 Do
+    If F.Keys[K].Dup Then
+    Begin
+      BtPSW(PBytes(@Full), F.Keys[K].DupOff, BtNul);
+      BtPSW(PBytes(@Full), F.Keys[K].DupOff + 4, BtNul);
+    End;
+  BtCopy(PBytes(@Full), 0, P, PO, F.PhyLen);
+  BtTouch(F, Pg);
+  For K := 0 To F.NKeys - 1 Do
+    If Not BtKeyNull(F, K, PBytes(@Full)) Then
+    Begin
+      BtKeyOf(F, K, PBytes(@Full), PBytes(@Kb));
+      If Not BtKeyIns(F, K, PBytes(@Kb), O) Then Exit;
+    End;
+  BtSetFSW(F, $1A, BtNRecs(F) + 1);
+  If F.Status = bsOk Then BtInsert := O;
+End;
+
+{ supprime l'enregistrement a l'offset O }
+Function BtDelete(Var F : TBtFile; O : LongInt) : Boolean;
+Var K, Pg, PO : LongInt; P : PBytes; Kb : Array[0..511] Of Byte; Old : Array[0..4095] Of Byte;
+Begin
+  BtDelete := False;
+  If Not F.Writable Then
+  Begin
+    BtFail(F, bsReadOnly, 'fichier ouvert en lecture seule');
+    Exit;
+  End;
+  F.Stamp := BtFW(F, 4);
+  If Not BtReadRec(F, O, PBytes(@Old)) Then
+  Begin
+    BtFail(F, bsIo, 'enregistrement illisible');
+    Exit;
+  End;
+  For K := 0 To F.NKeys - 1 Do
+    If Not BtKeyNull(F, K, PBytes(@Old)) Then
+    Begin
+      BtKeyOf(F, K, PBytes(@Old), PBytes(@Kb));
+      If Not BtKeyDel(F, K, PBytes(@Kb), O) Then Exit;
+    End;
+  { emplacement libre : a zero, pointeur vers le libre suivant }
+  P := BtRecPtr(F, O, Pg, PO);
+  If P = Nil Then Exit;
+  BtFill(P, PO, F.PhyLen, 0);
+  BtPSW(P, PO, BtFSW(F, $10));
+  BtTouch(F, Pg);
+  BtSetFSW(F, $10, O);
+  BtSetFSW(F, $1A, BtNRecs(F) - 1);
+  BtDelete := F.Status = bsOk;
+End;
+
+{ remplace l'enregistrement a l'offset O (RecLen octets) }
+Function BtUpdate(Var F : TBtFile; O : LongInt; Rec : PBytes) : Boolean;
+Var K, Pg, PO, I : LongInt; P : PBytes; KbO, KbN : Array[0..511] Of Byte; Old, Nw : Array[0..4095] Of Byte;
+    Ch : Array[0..BtMaxKeys - 1] Of Boolean;
+    NO, NN : Boolean;
+Begin
+  BtUpdate := False;
+  If Not F.Writable Then
+  Begin
+    BtFail(F, bsReadOnly, 'fichier ouvert en lecture seule');
+    Exit;
+  End;
+  F.Stamp := BtFW(F, 4);
+  If Not BtReadRec(F, O, PBytes(@Old)) Then
+  Begin
+    BtFail(F, bsIo, 'enregistrement illisible');
+    Exit;
+  End;
+  BtCopy(PBytes(@Old), 0, PBytes(@Nw), 0, F.PhyLen);
+  BtCopy(Rec, 0, PBytes(@Nw), 0, F.RecLen);
+  { cles modifiees : permises ? doublons ? }
+  For K := 0 To F.NKeys - 1 Do
+  Begin
+    BtKeyOf(F, K, PBytes(@Old), PBytes(@KbO));
+    BtKeyOf(F, K, PBytes(@Nw), PBytes(@KbN));
+    NO := BtKeyNull(F, K, PBytes(@Old)); NN := BtKeyNull(F, K, PBytes(@Nw));
+    Ch[K] := (NO <> NN) Or (Not NO And (BtCmpKey(F, K, PBytes(@KbO), PBytes(@KbN)) <> 0));
+    { (octets differents mais egaux pour le classement : l'index est
+      mis a jour aussi, sa copie de la valeur doit suivre) }
+    If Not Ch[K] And Not NO Then
+      For I := 0 To F.Keys[K].Siz - 1 Do If KbO[I] <> KbN[I] Then Ch[K] := True;
+    If Ch[K] Then
+    Begin
+      If (F.Keys[K].Kf And 2) = 0 Then
+      Begin
+        BtFail(F, bsKeyNotMod, 'la cle ' + IStr(K) + ' n''est pas modifiable');
+        Exit;
+      End;
+      If Not F.Keys[K].Dup And Not NN Then
+        If BtKeyExists(F, K, PBytes(@Nw), O) Then
+        Begin
+          BtFail(F, bsDupKey, 'valeur deja presente dans la cle ' + IStr(K) + ' (doublon interdit)');
+          Exit;
+        End;
+    End;
+  End;
+  If F.Status <> bsOk Then Exit;
+  For K := 0 To F.NKeys - 1 Do
+    If Ch[K] And Not BtKeyNull(F, K, PBytes(@Old)) Then
+    Begin
+      BtKeyOf(F, K, PBytes(@Old), PBytes(@KbO));
+      If Not BtKeyDel(F, K, PBytes(@KbO), O) Then Exit;
+    End;
+  { donnees (les pointeurs de doublons restent ceux du fichier) }
+  P := BtRecPtr(F, O, Pg, PO);
+  If P = Nil Then Exit;
+  BtCopy(Rec, 0, P, PO, F.RecLen);
+  BtTouch(F, Pg);
+  For K := 0 To F.NKeys - 1 Do
+    If Ch[K] And Not BtKeyNull(F, K, PBytes(@Nw)) Then
+    Begin
+      BtKeyOf(F, K, PBytes(@Nw), PBytes(@KbN));
+      If Not BtKeyIns(F, K, PBytes(@KbN), O) Then Exit;
+    End;
+  BtUpdate := F.Status = bsOk;
+End;
+
+{ --- parcours --- }
+
+{ enregistrements dans l'ordre de la cle K (doublons dans l'ordre de
+  leur chaine) : offsets ajoutes a L (4 octets chacun) }
+Procedure BtWalk(Var F : TBtFile; K, Pg, Depth : LongInt; Var L : TBuf);
+Var P : PBytes; Cnt, I, Ch, O, R, N, Siz : LongInt; B : Array[0..3] Of Byte;
+Begin
+  If (Pg = BtNul) Or (Depth > BtMaxDepth) Or (F.Status <> bsOk) Then Exit;
+  P := BtPage(F, Pg);
+  If P = Nil Then Exit;
+  Cnt := BtW(P, 6); Siz := F.Keys[K].Siz;
+  For I := 0 To Cnt Do
+  Begin
+    P := BtPage(F, Pg);
+    If P = Nil Then Exit;
+    Ch := BtChild(F, K, P, I);
+    If Ch <> BtNul Then BtWalk(F, K, Ch, Depth + 1, L);
+    If I < Cnt Then
+    Begin
+      P := BtPage(F, Pg);
+      If P = Nil Then Exit;
+      O := BtItem(F, K, I);
+      R := BtSW(P, O + 4 + Siz);
+      N := 0;
+      While (R <> BtNul) And (N < 100000000) Do
+      Begin
+        B[0] := R And 255; B[1] := (R Shr 8) And 255; B[2] := (R Shr 16) And 255; B[3] := (R Shr 24) And 255;
+        BufAddB(L, PBytes(@B), 4);
+        If Not F.Keys[K].Dup Then Break;
+        R := BtGetDup(F, R, F.Keys[K].DupOff, 1);
+        Inc(N);
+      End;
+    End;
+  End;
+End;
+
+{ tous les enregistrements dans l'ordre physique (sans les supprimes) }
+Procedure BtScanPhys(Var F : TBtFile; Var L : TBuf);
+Var Free : TBuf; O, N, Pg, Np, I, Slots, Lim, J, Lo, Hi, Mid, V : LongInt; P : PBytes; B : Array[0..3] Of Byte;
+    Found : Boolean;
+Begin
+  BufInit(Free);
+  { enregistrements supprimes (tries pour la recherche) }
+  O := BtFSW(F, $10); N := 0;
+  While (O <> BtNul) And (O > 0) And (N < 4000000) Do
+  Begin
+    { insertion triee }
+    Lo := 0; Hi := Free.Len Div 4;
+    While Lo < Hi Do
+    Begin
+      Mid := (Lo + Hi) Div 2;
+      If BtL(Free.P, Mid * 4) < O Then Lo := Mid + 1 Else Hi := Mid;
+    End;
+    BufAddB(Free, PBytes(@B), 4);
+    BtCopy(Free.P, Lo * 4, Free.P, Lo * 4 + 4, Free.Len - 4 - Lo * 4);
+    Free.P^[Lo * 4] := O And 255; Free.P^[Lo * 4 + 1] := (O Shr 8) And 255;
+    Free.P^[Lo * 4 + 2] := (O Shr 16) And 255; Free.P^[Lo * 4 + 3] := (O Shr 24) And 255;
+    P := BtPage(F, O Div F.PS);
+    If P = Nil Then Break;
+    O := BtSW(P, O Mod F.PS);
+    Inc(N);
+  End;
+  Np := BtFSW(F, $26);
+  Slots := (F.PS - 6) Div F.PhyLen;
+  For Pg := 1 To Np - 1 Do
+  Begin
+    P := BtPage(F, Pg);
+    If P = Nil Then Break;
+    If (BtW(P, 4) And $8000) = 0 Then Continue;
+    If F.HasAcs And (Pg = BtFSW(F, $10A)) Then Continue;
+    Lim := Slots;
+    If (F.Fmt = 1) And (Pg = BtFSW(F, $1E)) Then Lim := (F.PS - 6 - BtFW(F, $2A)) Div F.PhyLen;
+    For I := 0 To Lim - 1 Do
+    Begin
+      O := Pg * F.PS + 6 + I * F.PhyLen;
+      If F.Fmt = 2 Then
+      Begin
+        If BtW(P, 6 + I * F.PhyLen) = 0 Then Continue;
+      End
+      Else
+      Begin
+        Lo := 0; Hi := Free.Len Div 4; Found := False;
+        While Lo < Hi Do
+        Begin
+          Mid := (Lo + Hi) Div 2;
+          V := BtL(Free.P, Mid * 4);
+          If V = O Then Begin Found := True; Break; End;
+          If V < O Then Lo := Mid + 1 Else Hi := Mid;
+        End;
+        If Found Then Continue;
+      End;
+      B[0] := O And 255; B[1] := (O Shr 8) And 255; B[2] := (O Shr 16) And 255; B[3] := (O Shr 24) And 255;
+      BufAddB(L, PBytes(@B), 4);
+    End;
+  End;
+  BufFree(Free);
+End;
+
+{ liste des enregistrements : ordre de la cle 0 (si elle indexe tout),
+  sinon ordre physique }
+Procedure BtScan(Var F : TBtFile; Var L : TBuf);
+Begin
+  If (F.Fmt = 1) And (F.NKeys > 0) And ((F.Keys[0].Kf And $208) = 0) Then
+    BtWalk(F, 0, F.Keys[0].Entry, 0, L)
+  Else BtScanPhys(F, L);
+End;
+
+{ --- creation --- }
+
+{ Segs : NS segments (Beg, Len, Kf, Ext, Nul) ; le drapeau $10 relie les
+  segments d'une meme cle ; AcsName <> '' : page de classement (table
+  Acs) }
+Var
+  BtNewSegs : Array[0..BtMaxSegs - 1] Of TBtSeg;
+
+Function BtCreate(Name : String; PS, RecLen, NS : LongInt; AcsName : String; AcsTab : PBytes; Var Err : String) : Boolean;
+Var H, K, S, O, NK, Dup, DupO, PhyLen, Siz, Klen, Pg, NP, Kf, S0, I : LongInt; P, Q : PBytes;
+Begin
+  BtCreate := False;
+  Err := '';
+  If (PS < 512) Or (PS > 4096) Or ((PS Mod 512) <> 0) Then PS := 1024;
+  { cles et longueur physique }
+  NK := 0; Dup := 0; K := 0;
+  For S := 0 To NS - 1 Do
+  Begin
+    If (S = 0) Or ((BtNewSegs[S - 1].Kf And $10) = 0) Then
+    Begin
+      Inc(NK);
+      If (BtNewSegs[S].Kf And 1) <> 0 Then Inc(Dup);
+    End;
+    If BtNewSegs[S].Beg + BtNewSegs[S].Len > RecLen Then
+    Begin
+      Err := 'segment de cle hors de l''enregistrement';
+      Exit;
+    End;
+  End;
+  If RecLen < 4 Then RecLen := 4;
+  PhyLen := RecLen + 8 * Dup;
+  If (PhyLen > PS - 6) Or (NK > BtMaxKeys) Or ($110 + NS * 30 > PS) Then
+  Begin
+    Err := 'enregistrement ou cles trop grands pour la page de ' + IStr(PS) + ' octets';
+    Exit;
+  End;
+  If Not POpenWrite(Name, False, H) Then
+  Begin
+    Err := 'creation impossible : ' + Name;
+    Exit;
+  End;
+  GetMem(P, 4096);
+  BtFill(P, 0, PS, 0);
+  BtPW(P, 4, 1);              { compteur d'usage }
+  BtPW(P, 6, $0400);          { version du format (4.0) }
+  BtPW(P, 8, PS);
+  BtPSW(P, $0C, BtNul);
+  BtPSW(P, $10, BtNul);
+  BtPW(P, $14, NK);
+  BtPW(P, $16, RecLen);
+  BtPW(P, $18, PhyLen);
+  BtPSW(P, $1A, 0);
+  BtPSW(P, $1E, 0);
+  BtPW(P, $24, 1);
+  BtPW(P, $2A, 0);
+  NP := 1;
+  If AcsName <> '' Then
+  Begin
+    For I := 0 To 7 Do
+      If I < Length(AcsName) Then P^[$3C + I] := Ord(AcsName[I + 1]) Else P^[$3C + I] := 32;
+    BtPSW(P, $10A, 1);
+    NP := 2;
+  End;
+  { descripteurs ; les racines suivent (pages vides) }
+  O := $110; DupO := RecLen; S0 := 0;
+  For S := 0 To NS - 1 Do
+  Begin
+    Kf := BtNewSegs[S].Kf;
+    BtPW(P, O + 8, Kf);
+    BtPW(P, O + 20, BtNewSegs[S].Beg);
+    BtPW(P, O + 22, BtNewSegs[S].Len);
+    P^[O + 28] := BtNewSegs[S].Ext;
+    P^[O + 29] := BtNewSegs[S].Nul;
+    If (S = 0) Or ((BtNewSegs[S - 1].Kf And $10) = 0) Then
+    Begin
+      S0 := S;
+      Siz := 0; I := S;
+      Repeat
+        Siz := Siz + BtNewSegs[I].Len;
+        Inc(I);
+      Until (I >= NS) Or ((BtNewSegs[I - 1].Kf And $10) = 0);
+      If (Kf And 1) <> 0 Then Klen := 4 + Siz + 8 Else Klen := 4 + Siz + 4;
+      BtPSW(P, O, NP);
+      Inc(NP);
+      BtPSW(P, O + 4, 0);
+      BtPW(P, O + 10, Siz);
+      BtPW(P, O + 12, Klen);
+      BtPW(P, O + 14, (PS - 12) Div Klen);
+      BtPW(P, O + 16, ((PS - 12) Div Klen) Div 2);
+      If (Kf And 1) <> 0 Then
+      Begin
+        BtPW(P, O + 18, DupO);
+        DupO := DupO + 8;
+      End;
+      If (PS - 12) Div Klen < 2 Then
+      Begin
+        Err := 'cle trop longue pour la page';
+        PClose(H); FreeMem(P, 4096);
+        Exit;
+      End;
+    End;
+    O := O + 30;
+  End;
+  BtPSW(P, $26, NP);
+  PSeek(H, 0);
+  If PWrite(H, P, PS) <> PS Then Err := 'ecriture impossible : ' + Name;
+  GetMem(Q, 4096);
+  If AcsName <> '' Then
+  Begin
+    BtFill(Q, 0, PS, 0);
+    BtPSW(Q, 0, 1);
+    Q^[6] := $AC;
+    For I := 0 To 7 Do Q^[7 + I] := P^[$3C + I];
+    For I := 0 To 255 Do Q^[15 + I] := AcsTab^[I];
+    If PWrite(H, Q, PS) <> PS Then Err := 'ecriture impossible : ' + Name;
+  End;
+  O := $110;
+  For S := 0 To NS - 1 Do
+  Begin
+    If (S = 0) Or ((BtNewSegs[S - 1].Kf And $10) = 0) Then
+    Begin
+      Pg := BtSW(P, O);
+      BtFill(Q, 0, PS, 0);
+      BtPSW(Q, 0, Pg);
+      BtPSW(Q, 8, BtNul);
+      If PWrite(H, Q, PS) <> PS Then Err := 'ecriture impossible : ' + Name;
+    End;
+    O := O + 30;
+  End;
+  PClose(H);
+  FreeMem(Q, 4096);
+  FreeMem(P, 4096);
+  BtCreate := Err = '';
+End;
+
+{ ==================================================================== }
+{ SQL sur un dossier Btrieve (Database.Connect('FOLDER=dossier'))       }
+{ ==================================================================== }
+{ Les tables sont celles du dictionnaire du dossier : FILE.DDF (nom de  }
+{ la table, fichier Btrieve), FIELD.DDF (champs : nom, type, position,  }
+{ taille, decimales) et INDEX.DDF (cles). Instructions :                }
+{   SELECT [DISTINCT] [TOP n] liste FROM table [WHERE ...]              }
+{     [GROUP BY ...] [HAVING ...] [ORDER BY ... [ASC|DESC]]             }
+{     [LIMIT n [OFFSET m]] ; COUNT, SUM, AVG, MIN, MAX ;                }
+{   INSERT INTO table [(champs)] VALUES (...)[, (...)] ;                }
+{   UPDATE table SET champ = expr, ... [WHERE ...] ;                    }
+{   DELETE FROM table [WHERE ...] ;                                     }
+{   CREATE TABLE table (champ type [PRIMARY KEY|UNIQUE|IDENTITY], ...,  }
+{     [PRIMARY KEY (...)], [UNIQUE (...)]) [USING 'fichier'] : le       }
+{     fichier Btrieve et les DDF (crees au besoin, comme ceux d'Xtrieve)}
+{   CREATE [UNIQUE] INDEX nom ON table (champs) ; DROP TABLE table ;    }
+{   BEGIN, COMMIT, ROLLBACK : acceptes (chaque instruction est ecrite   }
+{   aussitot).                                                          }
+{ Expressions : = <> != < > <= >= LIKE IN BETWEEN IS [NOT] NULL AND OR  }
+{ NOT + - * / % || ; UPPER LOWER TRIM LTRIM RTRIM LENGTH SUBSTRING      }
+{ CONCAT ABS ROUND COALESCE IFNULL. Noms : sans egard a la casse,       }
+{ "Nom avec espaces" ou [Nom avec espaces].                             }
+
+Const
+  BqMaxTok = 3000;
+  BqMaxFld = 160;
+  BqMaxSel = 64;
+  { types des jetons }
+  bqkEnd = 0; bqkId = 1; bqkNum = 2; bqkStr = 3; bqkOp = 4; bqkQId = 5;
+
+Type
+  TBqTokS = Array[0..BqMaxTok] Of String;
+  TBqVal = Record
+    T : Byte;           { 0 NULL, 1 nombre, 2 chaine }
+    N : Double;
+    S : String;
+  End;
+
+Var
+  { jetons }
+  BqTK : Array[0..BqMaxTok] Of Byte;
+  BqTS : ^TBqTokS;           { textes des jetons (alloues au premier usage) }
+  BqNT : LongInt;
+  BqP : LongInt;
+  BqErr : String;
+  BqFolder : String;
+  { table en cours }
+  BqTabName, BqTabFile : String;
+  BqTabId, BqNF : LongInt;
+  BqFName : Array[0..BqMaxFld - 1] Of String[40];
+  BqFType, BqFOfs, BqFSize, BqFDec, BqFId : Array[0..BqMaxFld - 1] Of LongInt;
+  BqF : TBtFile;
+  BqRec : PBytes;
+  BqRecBuf : Array[0..4095] Of Byte;
+  { groupe courant (fonctions d'agregat) : offsets L[GLo..GHi-1] }
+  BqRows : TBuf;
+  BqGLo, BqGHi : LongInt;
+  BqGroup : Boolean;
+  BqInsId : LongInt;
+
+{ --- jetons --- }
+
+Function BqUp(S : String) : String;
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do If (S[K] >= 'a') And (S[K] <= 'z') Then S[K] := Chr(Ord(S[K]) - 32);
+  BqUp := S;
+End;
+
+Procedure BqTok(P : PBytes; N : LongInt);
+Var I, J : LongInt; C : Char; S : String;
+Begin
+  If BqTS = Nil Then GetMem(BqTS, SizeOf(TBqTokS));
+  BqNT := 0; I := 0;
+  While (I < N) And (BqNT < BqMaxTok) Do
+  Begin
+    C := Chr(P^[I]);
+    If C In [' ', #9, #10, #13] Then Begin Inc(I); Continue; End;
+    { commentaires -- et /* */ }
+    If (C = '-') And (I + 1 < N) And (P^[I + 1] = 45) Then
+    Begin
+      While (I < N) And (P^[I] <> 10) Do Inc(I);
+      Continue;
+    End;
+    If (C = '/') And (I + 1 < N) And (P^[I + 1] = 42) Then
+    Begin
+      I := I + 2;
+      While (I + 1 < N) And Not ((P^[I] = 42) And (P^[I + 1] = 47)) Do Inc(I);
+      I := I + 2;
+      Continue;
+    End;
+    S := '';
+    If C = '''' Then
+    Begin
+      Inc(I);
+      While I < N Do
+      Begin
+        If P^[I] = 39 Then
+        Begin
+          If (I + 1 < N) And (P^[I + 1] = 39) Then Begin If Length(S) < 255 Then S := S + ''''; I := I + 2; Continue; End;
+          Inc(I); Break;
+        End;
+        If Length(S) < 255 Then S := S + Chr(P^[I]);
+        Inc(I);
+      End;
+      BqTK[BqNT] := bqkStr;
+    End
+    Else If (C = '"') Or (C = '[') Or (C = '`') Then
+    Begin
+      If C = '[' Then C := ']';
+      Inc(I);
+      While (I < N) And (Chr(P^[I]) <> C) Do Begin If Length(S) < 255 Then S := S + Chr(P^[I]); Inc(I); End;
+      Inc(I);
+      BqTK[BqNT] := bqkQId;
+    End
+    Else If (C In ['0'..'9']) Or ((C = '.') And (I + 1 < N) And (Chr(P^[I + 1]) In ['0'..'9'])) Then
+    Begin
+      While (I < N) And (Chr(P^[I]) In ['0'..'9', '.']) Do Begin S := S + Chr(P^[I]); Inc(I); End;
+      If (I < N) And (Chr(P^[I]) In ['e', 'E']) Then
+      Begin
+        S := S + 'E'; Inc(I);
+        If (I < N) And (Chr(P^[I]) In ['+', '-']) Then Begin S := S + Chr(P^[I]); Inc(I); End;
+        While (I < N) And (Chr(P^[I]) In ['0'..'9']) Do Begin S := S + Chr(P^[I]); Inc(I); End;
+      End;
+      BqTK[BqNT] := bqkNum;
+    End
+    Else If (C In ['A'..'Z', 'a'..'z', '_', '$', '#', '@']) Or (P^[I] >= 128) Then
+    Begin
+      While (I < N) And ((Chr(P^[I]) In ['A'..'Z', 'a'..'z', '_', '$', '#', '@', '0'..'9']) Or (P^[I] >= 128)) Do
+      Begin
+        If Length(S) < 255 Then S := S + Chr(P^[I]);
+        Inc(I);
+      End;
+      BqTK[BqNT] := bqkId;
+    End
+    Else
+    Begin
+      S := C; Inc(I);
+      If (I < N) And (((C = '<') And (Chr(P^[I]) In ['=', '>'])) Or ((C = '>') And (P^[I] = 61)) Or
+         ((C = '!') And (P^[I] = 61)) Or ((C = '|') And (P^[I] = 124))) Then
+      Begin
+        S := S + Chr(P^[I]); Inc(I);
+      End;
+      BqTK[BqNT] := bqkOp;
+    End;
+    BqTS^[BqNT] := S;
+    Inc(BqNT);
+  End;
+  BqTK[BqNT] := bqkEnd; BqTS^[BqNT] := '';
+  J := 0;
+End;
+
+Function BqIs(S : String) : Boolean;
+Begin
+  BqIs := ((BqTK[BqP] = bqkId) Or (BqTK[BqP] = bqkOp)) And (BqUp(BqTS^[BqP]) = S);
+End;
+
+Function BqAccept(S : String) : Boolean;
+Begin
+  BqAccept := False;
+  If BqIs(S) Then
+  Begin
+    Inc(BqP);
+    BqAccept := True;
+  End;
+End;
+
+Procedure BqFail(S : String);
+Begin
+  If BqErr = '' Then BqErr := S;
+End;
+
+Procedure BqExpect(S : String);
+Begin
+  If Not BqAccept(S) Then
+    If BqTK[BqP] = bqkEnd Then BqFail(S + ' attendu en fin d''instruction')
+    Else BqFail(S + ' attendu avant ' + BqTS^[BqP]);
+End;
+
+{ nom (identificateur ou entre guillemets) ; '' sinon }
+Function BqName : String;
+Begin
+  BqName := '';
+  If (BqTK[BqP] = bqkId) Or (BqTK[BqP] = bqkQId) Then
+  Begin
+    BqName := BqTS^[BqP];
+    Inc(BqP);
+  End;
+End;
+
+{ --- valeurs --- }
+
+Procedure BqNull(Var V : TBqVal); Begin V.T := 0; V.N := 0; V.S := ''; End;
+Procedure BqNum(Var V : TBqVal; N : Double); Begin V.T := 1; V.N := N; V.S := ''; End;
+Procedure BqStrV(Var V : TBqVal; S : String); Begin V.T := 2; V.N := 0; V.S := S; End;
+
+Function BqFmt(N : Double) : String;
+Var S : String; K, D : LongInt; A : Double;
+Begin
+  If (Frac(N) = 0) And (Abs(N) < 1E15) Then Str(N:0:0, S)
+  Else
+  Begin
+    { 13 chiffres significatifs (pas d'erreur d'arrondi visible) }
+    D := 13; A := Abs(N);
+    While (A >= 1) And (D > 0) Do Begin A := A / 10; Dec(D); End;
+    If D > 12 Then D := 12;
+    Str(N:0:D, S);
+    K := Length(S);
+    While (K > 1) And (S[K] = '0') Do Dec(K);
+    If S[K] = '.' Then Dec(K);
+    S := Copy(S, 1, K);
+  End;
+  BqFmt := S;
+End;
+
+Function BqText(Var V : TBqVal) : String;
+Begin
+  If V.T = 1 Then BqText := BqFmt(V.N) Else BqText := V.S;
+End;
+
+Function BqToNum(Var V : TBqVal; Var N : Double) : Boolean;
+Var E : Integer; S : String;
+Begin
+  BqToNum := True;
+  If V.T = 1 Then Begin N := V.N; Exit; End;
+  S := Trim(V.S);
+  Val(S, N, E);
+  BqToNum := (V.T = 2) And (S <> '') And (E = 0);
+End;
+
+Function BqTrue(Var V : TBqVal) : Boolean;
+Var N : Double;
+Begin
+  If V.T = 0 Then BqTrue := False
+  Else If V.T = 1 Then BqTrue := V.N <> 0
+  Else If BqToNum(V, N) Then BqTrue := N <> 0
+  Else BqTrue := V.S <> '';
+End;
+
+{ -1, 0, 1 ; les nombres (et les chaines numeriques face a un nombre)
+  par valeur, sinon les chaines octet par octet }
+Function BqCmp(Var A, B : TBqVal) : LongInt;
+Var X, Y : Double;
+Begin
+  BqCmp := 0;
+  If (A.T = 1) Or (B.T = 1) Then
+    If BqToNum(A, X) And BqToNum(B, Y) Then
+    Begin
+      If X < Y Then BqCmp := -1 Else If X > Y Then BqCmp := 1;
+      Exit;
+    End;
+  If BqText(A) < BqText(B) Then BqCmp := -1 Else If BqText(A) > BqText(B) Then BqCmp := 1;
+End;
+
+{ LIKE : % et _ (sans egard a la casse) }
+Function BqLike(S, M : String) : Boolean;
+Var I, J, SI, SJ : LongInt;
+Begin
+  S := BqUp(S); M := BqUp(M);
+  I := 1; J := 1; SI := 0; SJ := 0;
+  While I <= Length(S) Do
+  Begin
+    If (J <= Length(M)) And (M[J] = '%') Then Begin SJ := J; SI := I; Inc(J); End
+    Else If (J <= Length(M)) And ((M[J] = '_') Or (M[J] = S[I])) Then Begin Inc(I); Inc(J); End
+    Else If SJ > 0 Then Begin J := SJ + 1; Inc(SI); I := SI; End
+    Else Begin BqLike := False; Exit; End;
+  End;
+  While (J <= Length(M)) And (M[J] = '%') Do Inc(J);
+  BqLike := J > Length(M);
+End;
+
+{ --- champs d'un enregistrement (types d'Xtrieve / Pervasive) --- }
+
+Function BqPow10(D : LongInt) : Double;
+Var R : Double;
+Begin
+  R := 1;
+  While D > 0 Do Begin R := R * 10; Dec(D); End;
+  BqPow10 := R;
+End;
+
+Function BqPow2(N : LongInt) : Double;
+Var R : Double;
+Begin
+  R := 1;
+  While N > 0 Do Begin R := R * 2; Dec(N); End;
+  BqPow2 := R;
+End;
+
+Function Bq2(V : LongInt) : String;
+Begin
+  If V < 10 Then Bq2 := '0' + IStr(V) Else Bq2 := IStr(V);
+End;
+
+{ valeur du champ I de l'enregistrement en cours }
+Procedure BqField(I : LongInt; Var V : TBqVal);
+Var O, L, K, X : LongInt; D : Double; S : String; Neg : Boolean;
+Begin
+  BqNull(V);
+  O := BqFOfs[I]; L := BqFSize[I];
+  If (O < 0) Or (O + L > BqF.RecLen) Then Exit;
+  Case BqFType[I] Of
+    1, 15 :
+      Begin
+        D := 0;
+        For K := L - 1 DownTo 0 Do D := D * 256 + BqRec^[O + K];
+        If (L > 0) And (BqRec^[O + L - 1] >= 128) Then D := D - BqPow2(L * 8);
+        BqNum(V, D);
+      End;
+    14 :
+      Begin
+        D := 0;
+        For K := L - 1 DownTo 0 Do D := D * 256 + BqRec^[O + K];
+        BqNum(V, D);
+      End;
+    2 : BqNum(V, BtFloatVal(BqRec, O, L));
+    9 : BqNum(V, BtBFloatVal(BqRec, O, L));
+    5, 6 :
+      Begin
+        D := BtDecVal(BqRec, O, L);
+        If BqFType[I] = 6 Then K := 2 Else K := BqFDec[I];
+        BqNum(V, D / BqPow10(K));
+      End;
+    8, 17 :
+      Begin
+        D := BtNumVal(BqRec, O, L);
+        If (BqFType[I] = 17) And (BqRec^[O + L - 1] = 45) Then D := -Abs(D);
+        BqNum(V, D / BqPow10(BqFDec[I]));
+      End;
+    7 :
+      Begin
+        X := 0;
+        For K := 0 To L - 1 Do If BqRec^[O + K] <> 0 Then X := 1;
+        BqNum(V, X);
+      End;
+    16 : BqNum(V, (BqRec^[O] Shr (BqFDec[I] And 7)) And 1);
+    19 :
+      Begin
+        D := 0;
+        For K := 7 DownTo 0 Do D := D * 256 + BqRec^[O + K];
+        If BqRec^[O + 7] >= 128 Then D := D - 18446744073709551616.0;
+        BqNum(V, D / 10000);
+      End;
+    3 :
+      Begin
+        X := BqRec^[O + 2] Or (BqRec^[O + 3] Shl 8);
+        If (X = 0) And (BqRec^[O] = 0) Then Exit;
+        S := IStr(X);
+        While Length(S) < 4 Do S := '0' + S;
+        BqStrV(V, S + '-' + Bq2(BqRec^[O + 1]) + '-' + Bq2(BqRec^[O]));
+      End;
+    4 : BqStrV(V, Bq2(BqRec^[O + 3]) + ':' + Bq2(BqRec^[O + 2]) + ':' + Bq2(BqRec^[O + 1]));
+    10 :
+      Begin
+        K := BqRec^[O];
+        If K > L - 1 Then K := L - 1;
+        S := '';
+        For X := 1 To K Do If Length(S) < 255 Then S := S + Chr(BqRec^[O + X]);
+        BqStrV(V, S);
+      End;
+    11 :
+      Begin
+        S := '';
+        K := 0;
+        While (K < L) And (BqRec^[O + K] <> 0) And (Length(S) < 255) Do Begin S := S + Chr(BqRec^[O + K]); Inc(K); End;
+        BqStrV(V, S);
+      End;
+  Else
+    Begin
+      { STRING (et NOTE, LVAR) : blancs et zeros de fin retires }
+      S := '';
+      For K := 0 To L - 1 Do If Length(S) < 255 Then S := S + Chr(BqRec^[O + K]);
+      K := Length(S);
+      While (K > 0) And ((S[K] = ' ') Or (S[K] = #0)) Do Dec(K);
+      BqStrV(V, Copy(S, 1, K));
+    End;
+  End;
+End;
+
+{ type de colonne du jeu d'enregistrements : 0 chaine, 1 entier, 2 reel, 3 booleen }
+Function BqColTy(I : LongInt) : LongInt;
+Begin
+  Case BqFType[I] Of
+    1, 14, 15 : BqColTy := 1;
+    2, 9, 19 : BqColTy := 2;
+    5, 6, 8, 17 : If (BqFType[I] = 6) Or (BqFDec[I] > 0) Then BqColTy := 2 Else BqColTy := 1;
+    7, 16 : BqColTy := 3;
+  Else
+    BqColTy := 0;
+  End;
+End;
+
+Function BqParseDate(S : String; Var Y, M, D : LongInt) : Boolean;
+Var E : Integer; A, B, C : String; I : LongInt;
+Begin
+  BqParseDate := False;
+  S := Trim(S);
+  I := Pos('-', S);
+  If I = 0 Then I := Pos('/', S);
+  If I = 0 Then Exit;
+  A := Copy(S, 1, I - 1); S := Copy(S, I + 1, 255);
+  I := Pos('-', S);
+  If I = 0 Then I := Pos('/', S);
+  If I = 0 Then Exit;
+  B := Copy(S, 1, I - 1); C := Copy(S, I + 1, 255);
+  If Pos(' ', C) > 0 Then C := Copy(C, 1, Pos(' ', C) - 1);
+  If Length(A) = 4 Then
+  Begin
+    Val(A, Y, E); Val(B, M, E); Val(C, D, E);
+  End
+  Else
+  Begin
+    { JJ/MM/AAAA }
+    Val(C, Y, E); Val(B, M, E); Val(A, D, E);
+  End;
+  BqParseDate := (M >= 1) And (M <= 12) And (D >= 1) And (D <= 31);
+End;
+
+{ ecrit la valeur V dans le champ I de Rec }
+Procedure BqPut(I : LongInt; Var V : TBqVal; Rec : PBytes);
+Var O, L, K, Y, M, D, E : LongInt; N, X : Double; S : String; Neg : Boolean; Sg : Single; Db : Double;
+    Ok : Boolean; Ei : Integer;
+Begin
+  O := BqFOfs[I]; L := BqFSize[I];
+  If (O < 0) Or (O + L > BqF.RecLen) Then Exit;
+  S := BqText(V);
+  Ok := BqToNum(V, N);
+  If Not Ok Then N := 0;
+  Case BqFType[I] Of
+    1, 14, 15, 7, 19 :
+      Begin
+        If BqFType[I] = 19 Then N := N * 10000;
+        If BqFType[I] = 7 Then If BqTrue(V) Then N := 1 Else N := 0;
+        N := Int(N + 0.5 * Ord(N >= 0) - 0.5 * Ord(N < 0));
+        If N < 0 Then N := N + BqPow2(L * 8);
+        For K := 0 To L - 1 Do
+        Begin
+          X := Int(N / 256);
+          Rec^[O + K] := Round(N - X * 256) And 255;
+          N := X;
+        End;
+      End;
+    2 :
+      If L = 4 Then Begin Sg := N; BtCopy(PBytes(@Sg), 0, Rec, O, 4); End
+      Else If L = 8 Then Begin Db := N; BtCopy(PBytes(@Db), 0, Rec, O, 8); End;
+    5, 6 :
+      Begin
+        If BqFType[I] = 6 Then K := 2 Else K := BqFDec[I];
+        N := N * BqPow10(K);
+        Neg := N < 0;
+        N := Int(Abs(N) + 0.5);
+        { chiffres BCD, le dernier demi-octet : signe (C positif, D negatif) }
+        For K := L - 1 DownTo 0 Do
+        Begin
+          If K = L - 1 Then
+          Begin
+            X := Int(N / 10); D := Round(N - X * 10); N := X;
+            If Neg Then E := $D Else E := $C;
+            Rec^[O + K] := (D Shl 4) Or E;
+          End
+          Else
+          Begin
+            X := Int(N / 10); E := Round(N - X * 10); N := X;
+            X := Int(N / 10); D := Round(N - X * 10); N := X;
+            Rec^[O + K] := (D Shl 4) Or E;
+          End;
+        End;
+      End;
+    8, 17 :
+      Begin
+        N := N * BqPow10(BqFDec[I]);
+        Neg := N < 0;
+        N := Int(Abs(N) + 0.5);
+        Str(N:0:0, S);
+        If BqFType[I] = 17 Then
+        Begin
+          While Length(S) < L - 1 Do S := '0' + S;
+          If Neg Then S := S + '-' Else S := S + '+';
+        End
+        Else
+        Begin
+          While Length(S) < L Do S := '0' + S;
+          If Neg Then
+          Begin
+            K := Ord(S[Length(S)]) - 48;
+            If K = 0 Then S[Length(S)] := '}' Else S[Length(S)] := Chr(Ord('J') + K - 1);
+          End;
+        End;
+        For K := 0 To L - 1 Do Rec^[O + K] := Ord(S[Length(S) - L + 1 + K]);
+      End;
+    16 :
+      If BqTrue(V) Then Rec^[O] := Rec^[O] Or (1 Shl (BqFDec[I] And 7))
+      Else Rec^[O] := Rec^[O] And Not (1 Shl (BqFDec[I] And 7));
+    3 :
+      Begin
+        BtFill(Rec, O, 4, 0);
+        If (V.T <> 0) And BqParseDate(S, Y, M, D) Then
+        Begin
+          Rec^[O] := D; Rec^[O + 1] := M; Rec^[O + 2] := Y And 255; Rec^[O + 3] := Y Shr 8;
+        End;
+      End;
+    4 :
+      Begin
+        BtFill(Rec, O, 4, 0);
+        Val(Copy(S, 1, 2), K, Ei); Rec^[O + 3] := K;
+        Val(Copy(S, 4, 2), K, Ei); Rec^[O + 2] := K;
+        Val(Copy(S, 7, 2), K, Ei); Rec^[O + 1] := K;
+        Val(Copy(S, 10, 2), K, Ei); Rec^[O] := K;
+      End;
+    10 :
+      Begin
+        BtFill(Rec, O, L, 0);
+        If Length(S) > L - 1 Then S := Copy(S, 1, L - 1);
+        Rec^[O] := Length(S);
+        For K := 1 To Length(S) Do Rec^[O + K] := Ord(S[K]);
+      End;
+    11 :
+      Begin
+        BtFill(Rec, O, L, 0);
+        If Length(S) > L - 1 Then S := Copy(S, 1, L - 1);
+        For K := 1 To Length(S) Do Rec^[O + K - 1] := Ord(S[K]);
+      End;
+  Else
+    Begin
+      { STRING : complete par des blancs }
+      BtFill(Rec, O, L, 32);
+      For K := 1 To Length(S) Do If K <= L Then Rec^[O + K - 1] := Ord(S[K]);
+    End;
+  End;
+End;
+
+{ valeurs par defaut d'un nouvel enregistrement : blancs des STRING }
+Procedure BqBlank(Rec : PBytes);
+Var I : LongInt;
+Begin
+  BtFill(Rec, 0, BqF.PhyLen, 0);
+  For I := 0 To BqNF - 1 Do
+    If (BqFType[I] = 0) And (BqFOfs[I] + BqFSize[I] <= BqF.RecLen) Then BtFill(Rec, BqFOfs[I], BqFSize[I], 32);
+End;
+
+{ --- dictionnaire (DDF) --- }
+
+Function BqPath(Name : String) : String;
+Var S : String;
+Begin
+  S := BqFolder;
+  If (Length(Name) > 1) And ((Name[2] = ':') Or (Name[1] = '\') Or (Name[1] = '/')) Then BqPath := Name
+  Else
+  Begin
+    If (S <> '') And (S[Length(S)] <> '\') And (S[Length(S)] <> '/') Then S := S + '\';
+    BqPath := S + Name;
+  End;
+End;
+
+Function BqStrAt(P : PBytes; O, N : LongInt) : String;
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 0 To N - 1 Do If (P^[O + K] <> 0) And (Length(S) < 255) Then S := S + Chr(P^[O + K]) Else If P^[O + K] = 0 Then Break;
+  BqStrAt := Trim(S);
+End;
+
+{ cherche la table Name dans FILE.DDF et charge ses champs ; vrai si
+  trouvee }
+Function BqLoadTable(Name : String) : Boolean;
+Var D : TBtFile; L : TBuf; I, O, K, J : LongInt; B : Array[0..4095] Of Byte; S : String;
+Begin
+  BqLoadTable := False;
+  BqTabId := -1; BqNF := 0;
+  If Not BtOpen(D, BqPath('FILE.DDF'), False) Then
+  Begin
+    BqFail('dictionnaire absent : ' + BqPath('FILE.DDF') + ' (CREATE TABLE le cree)');
+    Exit;
+  End;
+  BufInit(L);
+  BtScan(D, L);
+  For I := 0 To L.Len Div 4 - 1 Do
+    If BtReadRec(D, BtL(L.P, I * 4), PBytes(@B)) Then
+      If BqUp(BqStrAt(PBytes(@B), 2, 20)) = BqUp(Trim(Name)) Then
+      Begin
+        BqTabId := BtW(PBytes(@B), 0);
+        BqTabName := BqStrAt(PBytes(@B), 2, 20);
+        BqTabFile := BqStrAt(PBytes(@B), 22, 64);
+      End;
+  BufFree(L);
+  BtClose(D);
+  If BqTabId < 0 Then
+  Begin
+    BqFail('table inconnue : ' + Name);
+    Exit;
+  End;
+  If Not BtOpen(D, BqPath('FIELD.DDF'), False) Then
+  Begin
+    BqFail('dictionnaire absent : ' + BqPath('FIELD.DDF'));
+    Exit;
+  End;
+  BufInit(L);
+  BtScan(D, L);
+  For I := 0 To L.Len Div 4 - 1 Do
+    If BtReadRec(D, BtL(L.P, I * 4), PBytes(@B)) And (BtW(PBytes(@B), 2) = BqTabId) And (BqNF < BqMaxFld) Then
+      If B[24] < 200 Then
+      Begin
+        BqFId[BqNF] := BtW(PBytes(@B), 0);
+        BqFName[BqNF] := BqStrAt(PBytes(@B), 4, 20);
+        BqFType[BqNF] := B[24];
+        BqFOfs[BqNF] := BtW(PBytes(@B), 25);
+        BqFSize[BqNF] := BtW(PBytes(@B), 27);
+        BqFDec[BqNF] := B[29];
+        Inc(BqNF);
+      End;
+  BufFree(L);
+  BtClose(D);
+  { ordre des champs : position dans l'enregistrement (puis identifiant) }
+  For I := 1 To BqNF - 1 Do
+    For J := I DownTo 1 Do
+      If (BqFOfs[J] < BqFOfs[J - 1]) Or ((BqFOfs[J] = BqFOfs[J - 1]) And (BqFId[J] < BqFId[J - 1])) Then
+      Begin
+        S := BqFName[J]; BqFName[J] := BqFName[J - 1]; BqFName[J - 1] := S;
+        K := BqFType[J]; BqFType[J] := BqFType[J - 1]; BqFType[J - 1] := K;
+        K := BqFOfs[J]; BqFOfs[J] := BqFOfs[J - 1]; BqFOfs[J - 1] := K;
+        K := BqFSize[J]; BqFSize[J] := BqFSize[J - 1]; BqFSize[J - 1] := K;
+        K := BqFDec[J]; BqFDec[J] := BqFDec[J - 1]; BqFDec[J - 1] := K;
+        K := BqFId[J]; BqFId[J] := BqFId[J - 1]; BqFId[J - 1] := K;
+      End;
+  BqLoadTable := True;
+End;
+
+Function BqFieldIx(Name : String) : LongInt;
+Var I : LongInt;
+Begin
+  BqFieldIx := -1;
+  Name := BqUp(Trim(Name));
+  For I := 0 To BqNF - 1 Do
+    If BqUp(BqFName[I]) = Name Then
+    Begin
+      BqFieldIx := I;
+      Exit;
+    End;
+End;
+
+{ --- expressions --- }
+
+Procedure BqExpr(Var V : TBqVal); Forward;
+
+Function BqIsAgg(S : String) : Boolean;
+Begin
+  S := BqUp(S);
+  BqIsAgg := (S = 'COUNT') Or (S = 'SUM') Or (S = 'AVG') Or (S = 'MIN') Or (S = 'MAX');
+End;
+
+{ fonction d'agregat sur le groupe en cours : l'argument est evalue pour
+  chaque enregistrement du groupe }
+Procedure BqAgg(F : String; Var V : TBqVal);
+Var P0, P1, I, N : LongInt; A, Acc : TBqVal; Star, Distinct : Boolean; Sum, X : Double; Save : PBytes;
+Begin
+  BqNull(V);
+  Star := False; Distinct := False;
+  If BqIs('*') Then Begin Star := True; Inc(BqP); End;
+  If BqAccept('DISTINCT') Then Distinct := True;
+  P0 := BqP;
+  If Not Star Then BqExpr(A);       { (pour trouver la fin de l'argument) }
+  P1 := BqP;
+  If Not BqGroup Then
+  Begin
+    BqFail(F + ' : fonction d''agregat hors d''un SELECT');
+    Exit;
+  End;
+  Save := BqRec;
+  N := 0; Sum := 0; BqNull(Acc);
+  For I := BqGLo To BqGHi - 1 Do
+  Begin
+    If BtReadRec(BqF, BtL(BqRows.P, I * 4), PBytes(@BqRecBuf)) Then BqRec := PBytes(@BqRecBuf);
+    If Star Then Begin Inc(N); Continue; End;
+    BqP := P0;
+    BqExpr(A);
+    If A.T = 0 Then Continue;
+    Inc(N);
+    If BqToNum(A, X) Then Sum := Sum + X;
+    If (Acc.T = 0) Or ((F = 'MIN') And (BqCmp(A, Acc) < 0)) Or ((F = 'MAX') And (BqCmp(A, Acc) > 0)) Then Acc := A;
+  End;
+  BqRec := Save;
+  BqP := P1;
+  If F = 'COUNT' Then BqNum(V, N)
+  Else If N = 0 Then BqNull(V)
+  Else If F = 'SUM' Then BqNum(V, Sum)
+  Else If F = 'AVG' Then BqNum(V, Sum / N)
+  Else V := Acc;
+  If Distinct Then;
+End;
+
+Procedure BqPrimary(Var V : TBqVal);
+Var S, F : String; I, Ix, N, E : LongInt; A, B, C : TBqVal; X : Double; Ei : Integer;
+Begin
+  BqNull(V);
+  If BqErr <> '' Then Exit;
+  Case BqTK[BqP] Of
+    bqkNum :
+      Begin
+        Val(BqTS^[BqP], X, Ei);
+        BqNum(V, X);
+        Inc(BqP);
+      End;
+    bqkStr :
+      Begin
+        BqStrV(V, BqTS^[BqP]);
+        Inc(BqP);
+      End;
+    bqkOp :
+      If BqAccept('(') Then
+      Begin
+        BqExpr(V);
+        BqExpect(')');
+      End
+      Else BqFail('expression attendue avant ' + BqTS^[BqP]);
+    bqkId, bqkQId :
+      Begin
+        S := BqTS^[BqP];
+        F := BqUp(S);
+        If (BqTK[BqP] = bqkId) And (BqTS^[BqP + 1] = '(') And (BqTK[BqP + 1] = bqkOp) Then
+        Begin
+          { fonction }
+          BqP := BqP + 2;
+          If BqIsAgg(F) Then BqAgg(F, V)
+          Else
+          Begin
+            N := 0;
+            BqNull(A); BqNull(B); BqNull(C);
+            If Not BqIs(')') Then
+            Begin
+              BqExpr(A); N := 1;
+              If BqAccept(',') Then Begin BqExpr(B); N := 2; End;
+              If BqAccept(',') Then Begin BqExpr(C); N := 3; End;
+              While BqAccept(',') Do
+              Begin
+                BqExpr(C);
+                If F = 'CONCAT' Then
+                Begin
+                  BqStrV(B, BqText(B) + BqText(C)); N := 2;
+                End
+                Else If (F = 'COALESCE') And (B.T = 0) Then B := C;
+              End;
+            End;
+            BqExpect(')');
+            If (F = 'UPPER') Or (F = 'UCASE') Then BqStrV(V, BqUp(BqText(A)))
+            Else If (F = 'LOWER') Or (F = 'LCASE') Then BqStrV(V, LoStr(BqText(A)))
+            Else If F = 'TRIM' Then BqStrV(V, Trim(BqText(A)))
+            Else If F = 'LTRIM' Then
+            Begin
+              S := BqText(A); While (S <> '') And (S[1] = ' ') Do Delete(S, 1, 1); BqStrV(V, S);
+            End
+            Else If F = 'RTRIM' Then
+            Begin
+              S := BqText(A); While (S <> '') And (S[Length(S)] = ' ') Do Delete(S, Length(S), 1); BqStrV(V, S);
+            End
+            Else If (F = 'LENGTH') Or (F = 'LEN') Or (F = 'CHAR_LENGTH') Then BqNum(V, Length(BqText(A)))
+            Else If (F = 'SUBSTRING') Or (F = 'SUBSTR') Or (F = 'MID') Then
+            Begin
+              BqToNum(B, X); I := Round(X);
+              If N >= 3 Then Begin BqToNum(C, X); E := Round(X); End Else E := 255;
+              BqStrV(V, Copy(BqText(A), I, E));
+            End
+            Else If F = 'LEFT' Then Begin BqToNum(B, X); BqStrV(V, Copy(BqText(A), 1, Round(X))); End
+            Else If F = 'RIGHT' Then
+            Begin
+              BqToNum(B, X); S := BqText(A); I := Round(X);
+              If I > Length(S) Then I := Length(S);
+              BqStrV(V, Copy(S, Length(S) - I + 1, I));
+            End
+            Else If F = 'CONCAT' Then BqStrV(V, BqText(A) + BqText(B))
+            Else If F = 'ABS' Then Begin If BqToNum(A, X) Then BqNum(V, Abs(X)); End
+            Else If F = 'ROUND' Then
+            Begin
+              If BqToNum(A, X) Then
+              Begin
+                I := 0;
+                If N >= 2 Then Begin BqToNum(B, V.N); I := Round(V.N); End;
+                BqNum(V, Int(X * BqPow10(I) + 0.5 * Ord(X >= 0) - 0.5 * Ord(X < 0)) / BqPow10(I));
+              End;
+            End
+            Else If (F = 'COALESCE') Or (F = 'IFNULL') Or (F = 'ISNULL') Or (F = 'NVL') Then
+            Begin
+              If A.T <> 0 Then V := A Else V := B;
+            End
+            Else BqFail('fonction inconnue : ' + S);
+          End;
+        End
+        Else If (BqTK[BqP] = bqkId) And (F = 'NULL') Then Begin Inc(BqP); BqNull(V); End
+        Else If (BqTK[BqP] = bqkId) And (F = 'TRUE') Then Begin Inc(BqP); BqNum(V, 1); End
+        Else If (BqTK[BqP] = bqkId) And (F = 'FALSE') Then Begin Inc(BqP); BqNum(V, 0); End
+        Else
+        Begin
+          { champ, eventuellement table.champ }
+          Inc(BqP);
+          If BqIs('.') And ((BqTK[BqP + 1] = bqkId) Or (BqTK[BqP + 1] = bqkQId)) Then
+          Begin
+            Inc(BqP);
+            S := BqTS^[BqP];
+            Inc(BqP);
+          End;
+          Ix := BqFieldIx(S);
+          If Ix < 0 Then BqFail('champ inconnu : ' + S)
+          Else If BqRec <> Nil Then BqField(Ix, V);
+        End;
+      End;
+  Else
+    BqFail('expression incomplete');
+  End;
+End;
+
+Procedure BqUnary(Var V : TBqVal);
+Var X : Double;
+Begin
+  If BqAccept('-') Then
+  Begin
+    BqUnary(V);
+    If BqToNum(V, X) Then BqNum(V, -X) Else BqNull(V);
+  End
+  Else If BqAccept('+') Then BqUnary(V)
+  Else BqPrimary(V);
+End;
+
+Procedure BqMul(Var V : TBqVal);
+Var B : TBqVal; Op : String; X, Y : Double;
+Begin
+  BqUnary(V);
+  While (BqErr = '') And (BqIs('*') Or BqIs('/') Or BqIs('%')) Do
+  Begin
+    Op := BqTS^[BqP]; Inc(BqP);
+    BqUnary(B);
+    If (V.T = 0) Or (B.T = 0) Or Not BqToNum(V, X) Or Not BqToNum(B, Y) Then BqNull(V)
+    Else If Op = '*' Then BqNum(V, X * Y)
+    Else If Y = 0 Then BqNull(V)
+    Else If Op = '/' Then BqNum(V, X / Y)
+    Else BqNum(V, X - Int(X / Y) * Y);
+  End;
+End;
+
+Procedure BqAdd(Var V : TBqVal);
+Var B : TBqVal; Op : String; X, Y : Double;
+Begin
+  BqMul(V);
+  While (BqErr = '') And (BqIs('+') Or BqIs('-') Or BqIs('||')) Do
+  Begin
+    Op := BqTS^[BqP]; Inc(BqP);
+    BqMul(B);
+    If Op = '||' Then
+    Begin
+      If (V.T = 0) Or (B.T = 0) Then BqNull(V) Else BqStrV(V, BqText(V) + BqText(B));
+    End
+    Else If (V.T = 0) Or (B.T = 0) Then BqNull(V)
+    Else If BqToNum(V, X) And BqToNum(B, Y) Then
+    Begin
+      If Op = '+' Then BqNum(V, X + Y) Else BqNum(V, X - Y);
+    End
+    Else If Op = '+' Then BqStrV(V, BqText(V) + BqText(B))
+    Else BqNull(V);
+  End;
+End;
+
+Procedure BqBool(Var V : TBqVal; B : Boolean);
+Begin
+  If B Then BqNum(V, 1) Else BqNum(V, 0);
+End;
+
+Procedure BqCmpE(Var V : TBqVal);
+Var B, C : TBqVal; Op : String; Neg, Hit : Boolean; R : LongInt;
+Begin
+  BqAdd(V);
+  If BqErr <> '' Then Exit;
+  If BqIs('=') Or BqIs('<>') Or BqIs('!=') Or BqIs('<') Or BqIs('>') Or BqIs('<=') Or BqIs('>=') Then
+  Begin
+    Op := BqTS^[BqP]; Inc(BqP);
+    BqAdd(B);
+    If (V.T = 0) Or (B.T = 0) Then Begin BqNull(V); Exit; End;
+    R := BqCmp(V, B);
+    If Op = '=' Then BqBool(V, R = 0)
+    Else If (Op = '<>') Or (Op = '!=') Then BqBool(V, R <> 0)
+    Else If Op = '<' Then BqBool(V, R < 0)
+    Else If Op = '>' Then BqBool(V, R > 0)
+    Else If Op = '<=' Then BqBool(V, R <= 0)
+    Else BqBool(V, R >= 0);
+    Exit;
+  End;
+  Neg := False;
+  If BqIs('NOT') And (BqUp(BqTS^[BqP + 1]) = 'LIKE') Or BqIs('NOT') And (BqUp(BqTS^[BqP + 1]) = 'IN') Or
+     BqIs('NOT') And (BqUp(BqTS^[BqP + 1]) = 'BETWEEN') Then
+  Begin
+    Neg := True; Inc(BqP);
+  End;
+  If BqAccept('LIKE') Then
+  Begin
+    BqAdd(B);
+    If (V.T = 0) Or (B.T = 0) Then BqNull(V) Else BqBool(V, BqLike(BqText(V), BqText(B)) <> Neg);
+  End
+  Else If BqAccept('IN') Then
+  Begin
+    BqExpect('(');
+    Hit := False;
+    Repeat
+      BqExpr(B);
+      If (V.T <> 0) And (B.T <> 0) And (BqCmp(V, B) = 0) Then Hit := True;
+    Until Not BqAccept(',') Or (BqErr <> '');
+    BqExpect(')');
+    If V.T = 0 Then BqNull(V) Else BqBool(V, Hit <> Neg);
+  End
+  Else If BqAccept('BETWEEN') Then
+  Begin
+    BqAdd(B);
+    BqExpect('AND');
+    BqAdd(C);
+    If (V.T = 0) Or (B.T = 0) Or (C.T = 0) Then BqNull(V)
+    Else BqBool(V, ((BqCmp(V, B) >= 0) And (BqCmp(V, C) <= 0)) <> Neg);
+  End
+  Else If BqAccept('IS') Then
+  Begin
+    Neg := BqAccept('NOT');
+    BqExpect('NULL');
+    BqBool(V, (V.T = 0) <> Neg);
+  End;
+End;
+
+Procedure BqNot(Var V : TBqVal);
+Begin
+  If BqAccept('NOT') Then
+  Begin
+    BqNot(V);
+    If V.T <> 0 Then BqBool(V, Not BqTrue(V));
+  End
+  Else BqCmpE(V);
+End;
+
+Procedure BqAnd(Var V : TBqVal);
+Var B : TBqVal; F : Boolean;
+Begin
+  BqNot(V);
+  While (BqErr = '') And BqAccept('AND') Do
+  Begin
+    BqNot(B);
+    F := ((V.T <> 0) And Not BqTrue(V)) Or ((B.T <> 0) And Not BqTrue(B));
+    If F Then BqBool(V, False)
+    Else If (V.T = 0) Or (B.T = 0) Then BqNull(V)
+    Else BqBool(V, True);
+  End;
+End;
+
+Procedure BqExpr(Var V : TBqVal);
+Var B : TBqVal; T : Boolean;
+Begin
+  BqAnd(V);
+  While (BqErr = '') And BqAccept('OR') Do
+  Begin
+    BqAnd(B);
+    T := ((V.T <> 0) And BqTrue(V)) Or ((B.T <> 0) And BqTrue(B));
+    If T Then BqBool(V, True)
+    Else If (V.T = 0) Or (B.T = 0) Then BqNull(V)
+    Else BqBool(V, False);
+  End;
+End;
+
+{ saute une expression (sans l'evaluer) : jusqu'a une virgule ou un mot
+  de fin au niveau 0 }
+Procedure BqSkipExpr;
+Var D : LongInt; S : String;
+Begin
+  D := 0;
+  While BqTK[BqP] <> bqkEnd Do
+  Begin
+    S := BqUp(BqTS^[BqP]);
+    If BqTK[BqP] = bqkOp Then
+    Begin
+      If S = '(' Then Inc(D)
+      Else If S = ')' Then Begin If D = 0 Then Exit; Dec(D); End
+      Else If (S = ',') And (D = 0) Then Exit
+      Else If (S = ';') And (D = 0) Then Exit;
+    End
+    Else If (D = 0) And (BqTK[BqP] = bqkId) And ((S = 'FROM') Or (S = 'WHERE') Or (S = 'GROUP') Or (S = 'ORDER') Or
+            (S = 'HAVING') Or (S = 'LIMIT') Or (S = 'AS') Or (S = 'ASC') Or (S = 'DESC') Or (S = 'OFFSET')) Then Exit;
+    Inc(BqP);
+  End;
+End;
+
+{ l'expression P (jusqu'a la fin) sur l'enregistrement d'offset O }
+Function BqEvalAt(P, O : LongInt; Var V : TBqVal) : Boolean;
+Begin
+  BqEvalAt := False;
+  If Not BtReadRec(BqF, O, PBytes(@BqRecBuf)) Then
+  Begin
+    BqFail('enregistrement illisible');
+    Exit;
+  End;
+  BqRec := PBytes(@BqRecBuf);
+  BqP := P;
+  BqExpr(V);
+  BqEvalAt := BqErr = '';
+End;
+
+{ --- jeux d'enregistrements : tri d'une colonne, OFFSET et LIMIT --- }
+
+Procedure RsCellText(Rs, Row, C : LongInt; Var V : TBqVal);
+Var Pos, O, N, K : LongInt; S : String; E : Integer; X : Double;
+Begin
+  Pos := (Row * Rss[Rs].NCol + C) * 8;
+  O := RsIdx(Rs, Pos); N := RsIdx(Rs, Pos + 4);
+  If N < 0 Then Begin BqNull(V); Exit; End;
+  S := '';
+  For K := 0 To N - 1 Do If Length(S) < 255 Then S := S + Chr(Rss[Rs].Data.P^[O + K]);
+  If (Rss[Rs].ColTy[C] = 1) Or (Rss[Rs].ColTy[C] = 2) Then
+  Begin
+    Val(S, X, E);
+    If E = 0 Then Begin BqNum(V, X); Exit; End;
+  End;
+  BqStrV(V, S);
+End;
+
+{ tri stable des lignes d'apres la colonne C (index des cellules) }
+Procedure RsSortCol(Rs, C : LongInt; Desc : Boolean);
+Var N, I, J, W, R : LongInt; A, B : TBqVal; T : Array[0..1023] Of Byte;
+Begin
+  N := Rss[Rs].NRow; W := Rss[Rs].NCol * 8;
+  If W > 1024 Then Exit;
+  For I := 1 To N - 1 Do
+  Begin
+    J := I;
+    While J > 0 Do
+    Begin
+      RsCellText(Rs, J - 1, C, A); RsCellText(Rs, J, C, B);
+      If (A.T = 0) And (B.T = 0) Then R := 0
+      Else If A.T = 0 Then R := -1
+      Else If B.T = 0 Then R := 1
+      Else R := BqCmp(A, B);
+      If Desc Then R := -R;
+      If R <= 0 Then Break;
+      BtCopy(Rss[Rs].Idx.P, (J - 1) * W, PBytes(@T), 0, W);
+      BtCopy(Rss[Rs].Idx.P, J * W, Rss[Rs].Idx.P, (J - 1) * W, W);
+      BtCopy(PBytes(@T), 0, Rss[Rs].Idx.P, J * W, W);
+      Dec(J);
+    End;
+  End;
+End;
+
+{ garde Cnt lignes (Cnt < 0 : toutes) a partir de la ligne Off }
+Procedure RsSlice(Rs, Off, Cnt : LongInt);
+Var N, W : LongInt;
+Begin
+  N := Rss[Rs].NRow; W := Rss[Rs].NCol * 8;
+  If Off > N Then Off := N;
+  If (Cnt < 0) Or (Off + Cnt > N) Then Cnt := N - Off;
+  If Off > 0 Then BtCopy(Rss[Rs].Idx.P, Off * W, Rss[Rs].Idx.P, 0, Cnt * W);
+  Rss[Rs].NRow := Cnt;
+  Rss[Rs].Idx.Len := Cnt * W;
+End;
+
+{ --- SELECT --- }
+
+Var
+  BqSelP : Array[0..BqMaxSel - 1] Of LongInt;   { debut de chaque expression ; -1 : * }
+  BqSelNm : Array[0..BqMaxSel - 1] Of String[63];
+  BqNSel : LongInt;
+  BqOrdP : Array[0..15] Of LongInt;
+  BqOrdD : Array[0..15] Of Boolean;
+  BqNOrd : LongInt;
+  BqGrpP : Array[0..15] Of LongInt;
+  BqNGrp : LongInt;
+
+{ compare deux lignes (offsets) d'apres des expressions }
+Function BqRowCmp(A, B : LongInt; Var Ps : Array Of LongInt; Var Ds : Array Of Boolean; N : LongInt) : LongInt;
+Var K, R : LongInt; X, Y : TBqVal;
+Begin
+  BqRowCmp := 0;
+  For K := 0 To N - 1 Do
+  Begin
+    Dummy := Ord(BqEvalAt(Ps[K], A, X));
+    Dummy := Ord(BqEvalAt(Ps[K], B, Y));
+    If (X.T = 0) And (Y.T = 0) Then R := 0
+    Else If X.T = 0 Then R := -1
+    Else If Y.T = 0 Then R := 1
+    Else R := BqCmp(X, Y);
+    If Ds[K] Then R := -R;
+    If R <> 0 Then
+    Begin
+      BqRowCmp := R;
+      Exit;
+    End;
+  End;
+End;
+
+{ tri stable (fusion) des offsets de BqRows[Lo..Hi-1] }
+Procedure BqSort(Lo, Hi : LongInt; Var Ps : Array Of LongInt; Var Ds : Array Of Boolean; N : LongInt);
+Var T : TBuf; Mid, I, J, A, B : LongInt; Left : Boolean;
+Begin
+  If Hi - Lo < 2 Then Exit;
+  Mid := (Lo + Hi) Div 2;
+  BqSort(Lo, Mid, Ps, Ds, N);
+  BqSort(Mid, Hi, Ps, Ds, N);
+  BufInit(T);
+  I := Lo; J := Mid;
+  While (I < Mid) Or (J < Hi) Do
+  Begin
+    If J >= Hi Then Left := True
+    Else If I >= Mid Then Left := False
+    Else
+    Begin
+      A := BtL(BqRows.P, I * 4); B := BtL(BqRows.P, J * 4);
+      Left := BqRowCmp(A, B, Ps, Ds, N) <= 0;
+    End;
+    If Left Then
+    Begin
+      BufAddB(T, PBytes(@BqRows.P^[I * 4]), 4);
+      Inc(I);
+    End
+    Else
+    Begin
+      BufAddB(T, PBytes(@BqRows.P^[J * 4]), 4);
+      Inc(J);
+    End;
+  End;
+  BtCopy(T.P, 0, BqRows.P, Lo * 4, (Hi - Lo) * 4);
+  BufFree(T);
+End;
+
+{ lignes de la table qui satisfont WHERE (expression a WP ; -1 : toutes) }
+Procedure BqFilter(WP : LongInt);
+Var L : TBuf; I, O : LongInt; V : TBqVal;
+Begin
+  BufInit(L);
+  BtScan(BqF, L);
+  For I := 0 To L.Len Div 4 - 1 Do
+  Begin
+    O := BtL(L.P, I * 4);
+    If WP < 0 Then BufAddB(BqRows, PBytes(@L.P^[I * 4]), 4)
+    Else If BqEvalAt(WP, O, V) And BqTrue(V) Then BufAddB(BqRows, PBytes(@L.P^[I * 4]), 4);
+    If BqErr <> '' Then Break;
+  End;
+  BufFree(L);
+End;
+
+{ position de la clause Word au niveau 0 (apres From) ; -1 sinon }
+Function BqClause(From : LongInt; W : String) : LongInt;
+Var D, I : LongInt;
+Begin
+  BqClause := -1;
+  D := 0;
+  For I := From To BqNT - 1 Do
+  Begin
+    If BqTK[I] = bqkOp Then
+    Begin
+      If BqTS^[I] = '(' Then Inc(D) Else If BqTS^[I] = ')' Then Dec(D);
+    End
+    Else If (D = 0) And (BqTK[I] = bqkId) And (BqUp(BqTS^[I]) = W) Then
+    Begin
+      BqClause := I;
+      Exit;
+    End;
+  End;
+End;
+
+Procedure BqSelect(Rs : LongInt);
+Var I, J, K, N, Top, Off, FromP, WP, GP, HP, OP, LP, Lo, Hi, Col, Agg, R, NEmit : LongInt; Distinct : Boolean;
+    V : TBqVal; S, Row : String; Seen : TBuf; Dup : Boolean; Tmp : Array[0..15] Of Boolean;
+    NumC, IntC : Array[0..BqMaxSel - 1] Of Boolean;
+Begin
+  Distinct := BqAccept('DISTINCT');
+  If BqAccept('ALL') Then;
+  Top := -1; Off := 0;
+  If BqAccept('TOP') Then
+  Begin
+    Val(BqTS^[BqP], Top, J);
+    Inc(BqP);
+  End;
+  { liste : positions des expressions, puis FROM }
+  FromP := BqClause(BqP, 'FROM');
+  If FromP < 0 Then
+  Begin
+    BqFail('FROM attendu');
+    Exit;
+  End;
+  BqNSel := 0; Agg := 0;
+  For I := BqP To FromP - 1 Do
+    If (BqTK[I] = bqkId) And BqIsAgg(BqTS^[I]) And (BqTS^[I + 1] = '(') Then Inc(Agg);
+  { table }
+  BqP := FromP + 1;
+  S := BqName;
+  If S = '' Then Begin BqFail('nom de table attendu apres FROM'); Exit; End;
+  If Not BqLoadTable(S) Then Exit;
+  If Not BtOpen(BqF, BqPath(BqTabFile), False) Then
+  Begin
+    BqFail('table ' + S + ' : ' + BqF.Err);
+    Exit;
+  End;
+  BqP := FromP - 0;
+  { expressions de la liste }
+  I := BqP;
+  BqP := 0;
+  While (BqP < BqNT) And Not BqIs('SELECT') Do Inc(BqP);
+  Inc(BqP);
+  If BqIs('DISTINCT') Or BqIs('ALL') Then Inc(BqP);
+  If BqIs('TOP') Then BqP := BqP + 2;
+  Repeat
+    If BqNSel >= BqMaxSel Then Break;
+    If BqIs('*') Then
+    Begin
+      Inc(BqP);
+      For J := 0 To BqNF - 1 Do
+        If BqNSel < BqMaxSel Then
+        Begin
+          BqSelP[BqNSel] := -1 - J;
+          BqSelNm[BqNSel] := BqFName[J];
+          Inc(BqNSel);
+        End;
+    End
+    Else
+    Begin
+      BqSelP[BqNSel] := BqP;
+      K := BqP;
+      BqSkipExpr;
+      S := '';
+      For J := K To BqP - 1 Do
+      Begin
+        If (BqTK[J] = bqkStr) Then S := S + '''' + BqTS^[J] + ''''
+        Else S := S + BqTS^[J];
+      End;
+      If (BqP - K = 1) Or ((BqP - K = 3) And (BqTS^[K + 1] = '.')) Then S := BqTS^[BqP - 1];
+      If BqAccept('AS') Then S := BqName
+      Else If (BqTK[BqP] = bqkQId) Or ((BqTK[BqP] = bqkId) And Not BqIs('FROM')) Then S := BqName;
+      BqSelNm[BqNSel] := Copy(S, 1, 63);
+      Inc(BqNSel);
+    End;
+  Until Not BqAccept(',');
+  { clauses }
+  WP := BqClause(FromP, 'WHERE');
+  GP := BqClause(FromP, 'GROUP');
+  HP := BqClause(FromP, 'HAVING');
+  OP := BqClause(FromP, 'ORDER');
+  LP := BqClause(FromP, 'LIMIT');
+  If WP >= 0 Then WP := WP + 1;
+  If LP >= 0 Then
+  Begin
+    BqP := LP + 1;
+    Val(BqTS^[BqP], Top, J); Inc(BqP);
+    If BqAccept(',') Then
+    Begin
+      Off := Top; Val(BqTS^[BqP], Top, J); Inc(BqP);
+    End
+    Else If BqAccept('OFFSET') Then Begin Val(BqTS^[BqP], Off, J); Inc(BqP); End;
+  End;
+  BqNGrp := 0;
+  If GP >= 0 Then
+  Begin
+    BqP := GP + 1;
+    BqExpect('BY');
+    Repeat
+      If BqNGrp < 16 Then Begin BqGrpP[BqNGrp] := BqP; Inc(BqNGrp); End;
+      BqSkipExpr;
+    Until Not BqAccept(',');
+  End;
+  BqNOrd := 0;
+  If OP >= 0 Then
+  Begin
+    BqP := OP + 1;
+    BqExpect('BY');
+    Repeat
+      If BqNOrd < 16 Then
+      Begin
+        BqOrdP[BqNOrd] := BqP; BqOrdD[BqNOrd] := False;
+        { numero ou alias de colonne : son expression }
+        If (BqTK[BqP] = bqkNum) Then
+        Begin
+          Val(BqTS^[BqP], K, J);
+          If (K >= 1) And (K <= BqNSel) Then
+          Begin
+            If BqSelP[K - 1] >= 0 Then BqOrdP[BqNOrd] := BqSelP[K - 1];
+          End;
+        End
+        Else If ((BqTK[BqP] = bqkId) Or (BqTK[BqP] = bqkQId)) And (BqFieldIx(BqTS^[BqP]) < 0) Then
+          For K := 0 To BqNSel - 1 Do
+            If (BqSelP[K] >= 0) And (BqUp(BqSelNm[K]) = BqUp(BqTS^[BqP])) Then BqOrdP[BqNOrd] := BqSelP[K];
+        BqSkipExpr;
+        If BqAccept('DESC') Then BqOrdD[BqNOrd] := True Else If BqAccept('ASC') Then;
+        Inc(BqNOrd);
+      End
+      Else BqSkipExpr;
+    Until Not BqAccept(',');
+  End;
+  If BqErr <> '' Then Exit;
+  { colonnes du resultat }
+  Rss[Rs].NCol := BqNSel;
+  For I := 0 To BqNSel - 1 Do
+  Begin
+    Rss[Rs].ColNm[I] := BqSelNm[I];
+    Rss[Rs].ColTy[I] := 0;
+    If BqSelP[I] < 0 Then Rss[Rs].ColTy[I] := BqColTy(-1 - BqSelP[I])
+    Else
+    Begin
+      K := BqSelP[I];
+      If ((BqTK[K] = bqkId) Or (BqTK[K] = bqkQId)) And (BqFieldIx(BqTS^[K]) >= 0) And
+         ((BqTS^[K + 1] = ',') Or BqIs('FROM') Or (BqTK[K + 1] = bqkEnd) Or (BqUp(BqTS^[K + 1]) = 'AS') Or
+          (BqUp(BqTS^[K + 1]) = 'FROM') Or (BqTK[K + 1] = bqkId) Or (BqTK[K + 1] = bqkQId)) Then
+        Rss[Rs].ColTy[I] := BqColTy(BqFieldIx(BqTS^[K]))
+      Else If (BqTK[K] = bqkId) And (BqUp(BqTS^[K]) = 'COUNT') Then Rss[Rs].ColTy[I] := 1;
+    End;
+  End;
+  For I := 0 To BqNSel - 1 Do Begin NumC[I] := True; IntC[I] := True; End;
+  { lignes }
+  BufInit(BqRows);
+  BqFilter(WP);
+  N := BqRows.Len Div 4;
+  BqGroup := (Agg > 0) Or (BqNGrp > 0);
+  If BqNGrp > 0 Then
+  Begin
+    For I := 0 To 15 Do Tmp[I] := False;
+    BqSort(0, N, BqGrpP, Tmp, BqNGrp);
+  End
+  Else If (BqNOrd > 0) And Not BqGroup Then BqSort(0, N, BqOrdP, BqOrdD, BqNOrd);
+  BufInit(Seen);
+  NEmit := 0;
+  Lo := 0;
+  { groupes (sans GROUP BY ni agregat : une ligne par enregistrement ;
+    agregats sans GROUP BY : un seul groupe, meme vide) }
+  While (BqErr = '') And ((Lo < N) Or (BqGroup And (BqNGrp = 0) And (Lo = 0))) Do
+  Begin
+    Hi := Lo + 1;
+    If BqGroup Then
+    Begin
+      If BqNGrp = 0 Then Hi := N
+      Else
+        While (Hi < N) And (BqRowCmp(BtL(BqRows.P, Lo * 4), BtL(BqRows.P, Hi * 4), BqGrpP, Tmp, BqNGrp) = 0) Do Inc(Hi);
+    End;
+    BqGLo := Lo; BqGHi := Hi;
+    { enregistrement representatif du groupe }
+    If Lo < N Then
+    Begin
+      Dummy := Ord(BtReadRec(BqF, BtL(BqRows.P, Lo * 4), PBytes(@BqRecBuf)));
+      BqRec := PBytes(@BqRecBuf);
+    End
+    Else BqRec := Nil;
+    If HP >= 0 Then
+    Begin
+      BqP := HP + 1;
+      BqExpr(V);
+      If Not BqTrue(V) Then
+      Begin
+        Lo := Hi;
+        If Lo = 0 Then Break;
+        Continue;
+      End;
+    End;
+    Row := '';
+    For I := 0 To BqNSel - 1 Do
+    Begin
+      If BqRec <> Nil Then
+      Begin
+        Dummy := Ord(BtReadRec(BqF, BtL(BqRows.P, Lo * 4), PBytes(@BqRecBuf)));
+        BqRec := PBytes(@BqRecBuf);
+      End;
+      If BqSelP[I] < 0 Then
+      Begin
+        If BqRec <> Nil Then BqField(-1 - BqSelP[I], V) Else BqNull(V);
+      End
+      Else
+      Begin
+        BqP := BqSelP[I];
+        BqExpr(V);
+      End;
+      S := BqText(V);
+      If V.T = 2 Then NumC[I] := False
+      Else If (V.T = 1) And (Frac(V.N) <> 0) Then IntC[I] := False;
+      If V.T = 0 Then RsAddVal(Rs, Nil, -1) Else RsAddVal(Rs, PBytes(@S[1]), Length(S));
+      If Length(Row) < 250 Then Row := Row + Chr(V.T) + S + #1;
+    End;
+    Inc(Rss[Rs].NRow);
+    { DISTINCT : ligne deja vue -> retiree }
+    If Distinct Then
+    Begin
+      Dup := False;
+      I := 0;
+      While (I < Seen.Len) And Not Dup Do
+      Begin
+        K := Seen.P^[I];
+        If K = Length(Row) Then
+        Begin
+          Dup := True;
+          For J := 1 To K Do If Seen.P^[I + J] <> Ord(Row[J]) Then Dup := False;
+        End;
+        I := I + K + 1;
+      End;
+      If Dup Then
+      Begin
+        Dec(Rss[Rs].NRow);
+        Rss[Rs].Idx.Len := Rss[Rs].Idx.Len - BqNSel * 8;
+      End
+      Else
+      Begin
+        K := Length(Row);
+        BufAddB(Seen, PBytes(@Row[0]), K + 1);
+      End;
+    End;
+    Lo := Hi;
+    If (BqGroup And (BqNGrp = 0)) Then Break;
+  End;
+  BufFree(Seen);
+  { colonnes calculees : type d'apres les valeurs obtenues }
+  For I := 0 To BqNSel - 1 Do
+    If (Rss[Rs].ColTy[I] = 0) And (BqSelP[I] >= 0) And (Rss[Rs].NRow > 0) And NumC[I] Then
+      If ((BqTK[BqSelP[I]] = bqkId) Or (BqTK[BqSelP[I]] = bqkQId)) And (BqFieldIx(BqTS^[BqSelP[I]]) >= 0) And
+         Not ((BqTS^[BqSelP[I] + 1] = '(') Or (BqTK[BqSelP[I] + 1] = bqkOp) And (BqTS^[BqSelP[I] + 1] <> ',')) Then
+      Else If IntC[I] Then Rss[Rs].ColTy[I] := 1 Else Rss[Rs].ColTy[I] := 2;
+  { groupes : ORDER BY sur le resultat (colonnes) }
+  If BqGroup And (BqNOrd > 0) And (Rss[Rs].NRow > 1) Then
+  Begin
+    { tri par colonne : seules les expressions de la liste }
+    For K := BqNOrd - 1 DownTo 0 Do
+    Begin
+      Col := -1;
+      For I := 0 To BqNSel - 1 Do If BqSelP[I] = BqOrdP[K] Then Col := I;
+      If Col >= 0 Then RsSortCol(Rs, Col, BqOrdD[K]);
+    End;
+  End;
+  { OFFSET, LIMIT / TOP }
+  If (Off > 0) Or (Top >= 0) Then RsSlice(Rs, Off, Top);
+  BufFree(BqRows);
+  BtClose(BqF);
+End;
+
+{ --- INSERT, UPDATE, DELETE --- }
+
+Function BqStatusText(Var F : TBtFile) : String;
+Begin
+  BqStatusText := 'Btrieve ' + IStr(F.Status) + ' : ' + F.Err;
+End;
+
+Function BqOpenW(Name : String) : Boolean;
+Begin
+  BqOpenW := False;
+  If Not BqLoadTable(Name) Then Exit;
+  If Not BtOpen(BqF, BqPath(BqTabFile), True) Then
+  Begin
+    BqFail('table ' + Name + ' : ' + BqStatusText(BqF));
+    Exit;
+  End;
+  BqOpenW := True;
+End;
+
+Procedure BqInsert(Var Rows : LongInt);
+Var Cols : Array[0..BqMaxFld - 1] Of LongInt; NC, I, K, O : LongInt; S : String; V : TBqVal;
+    Nw : Array[0..4095] Of Byte; Auto : LongInt;
+Begin
+  BqExpect('INTO');
+  S := BqName;
+  If (BqErr <> '') Or (S = '') Then Begin BqFail('nom de table attendu'); Exit; End;
+  If Not BqOpenW(S) Then Exit;
+  NC := 0;
+  If BqAccept('(') Then
+  Begin
+    Repeat
+      S := BqName;
+      K := BqFieldIx(S);
+      If K < 0 Then Begin BqFail('champ inconnu : ' + S); Break; End;
+      If NC < BqMaxFld Then Begin Cols[NC] := K; Inc(NC); End;
+    Until Not BqAccept(',');
+    BqExpect(')');
+  End
+  Else
+  Begin
+    For I := 0 To BqNF - 1 Do Cols[I] := I;
+    NC := BqNF;
+  End;
+  Auto := -1;
+  For I := 0 To BqNF - 1 Do If (BqFType[I] = 15) And (Auto < 0) Then Auto := I;
+  BqExpect('VALUES');
+  BqRec := Nil;
+  While BqErr = '' Do
+  Begin
+    BqExpect('(');
+    BqBlank(PBytes(@Nw));
+    I := 0;
+    Repeat
+      BqExpr(V);
+      If I < NC Then BqPut(Cols[I], V, PBytes(@Nw))
+      Else BqFail('plus de valeurs que de champs');
+      Inc(I);
+    Until Not BqAccept(',') Or (BqErr <> '');
+    BqExpect(')');
+    If (BqErr = '') And (I < NC) Then BqFail('moins de valeurs que de champs');
+    If BqErr <> '' Then Break;
+    BqF.Status := bsOk;
+    O := BtInsert(BqF, PBytes(@Nw));
+    If O < 0 Then
+    Begin
+      BqFail(BqStatusText(BqF));
+      Break;
+    End;
+    Inc(Rows);
+    If Auto >= 0 Then
+    Begin
+      BqRec := PBytes(@Nw);
+      BqField(Auto, V);
+      BqInsId := Round(V.N);
+      BqRec := Nil;
+    End;
+    If Not BqAccept(',') Then Break;
+  End;
+  Dummy := Ord(BtCommit(BqF));
+  BtClose(BqF);
+End;
+
+Procedure BqUpdDel(Upd : Boolean; Var Rows : LongInt);
+Var S : String; WP, WEnd, SetP, I, K, O, N : LongInt; V : TBqVal; Nw : Array[0..4095] Of Byte;
+    SetF : Array[0..BqMaxFld - 1] Of LongInt; SetE : Array[0..BqMaxFld - 1] Of LongInt; NS : LongInt;
+Begin
+  If Not Upd Then BqExpect('FROM');
+  S := BqName;
+  If (BqErr <> '') Or (S = '') Then Begin BqFail('nom de table attendu'); Exit; End;
+  If Not BqOpenW(S) Then Exit;
+  NS := 0;
+  If Upd Then
+  Begin
+    BqExpect('SET');
+    Repeat
+      S := BqName;
+      K := BqFieldIx(S);
+      If K < 0 Then Begin BqFail('champ inconnu : ' + S); Break; End;
+      BqExpect('=');
+      If NS < BqMaxFld Then Begin SetF[NS] := K; SetE[NS] := BqP; Inc(NS); End;
+      BqSkipExpr;
+    Until Not BqAccept(',') Or (BqErr <> '');
+  End;
+  WP := -1; WEnd := BqP;
+  If BqAccept('WHERE') Then
+  Begin
+    WP := BqP;
+    BqSkipExpr;
+    WEnd := BqP;
+  End;
+  If BqErr <> '' Then Begin BtClose(BqF); Exit; End;
+  BufInit(BqRows);
+  BqFilter(WP);
+  N := BqRows.Len Div 4;
+  For I := 0 To N - 1 Do
+  Begin
+    If BqErr <> '' Then Break;
+    O := BtL(BqRows.P, I * 4);
+    BqF.Status := bsOk;
+    If Upd Then
+    Begin
+      If Not BtReadRec(BqF, O, PBytes(@BqRecBuf)) Then Begin BqFail('enregistrement illisible'); Break; End;
+      BqRec := PBytes(@BqRecBuf);
+      BtCopy(BqRec, 0, PBytes(@Nw), 0, BqF.PhyLen);
+      For K := 0 To NS - 1 Do
+      Begin
+        BqP := SetE[K];
+        BqExpr(V);
+        BqPut(SetF[K], V, PBytes(@Nw));
+      End;
+      If BqErr <> '' Then Break;
+      If Not BtUpdate(BqF, O, PBytes(@Nw)) Then Begin BqFail(BqStatusText(BqF)); Break; End;
+    End
+    Else If Not BtDelete(BqF, O) Then Begin BqFail(BqStatusText(BqF)); Break; End;
+    Inc(Rows);
+  End;
+  BufFree(BqRows);
+  Dummy := Ord(BtCommit(BqF));
+  BtClose(BqF);
+  BqP := WEnd;
+End;
+
+{ --- dictionnaire : creation des DDF et ajouts --- }
+
+Procedure BqPutStr(P : PBytes; O, N : LongInt; S : String; Pad : Byte);
+Var K : LongInt;
+Begin
+  For K := 0 To N - 1 Do If K < Length(S) Then P^[O + K] := Ord(S[K + 1]) Else P^[O + K] := Pad;
+End;
+
+Var
+  BqUpper : Array[0..255] Of Byte;
+
+Procedure BqSeg(I, Beg, Len, Kf, Ext : LongInt);
+Begin
+  BtNewSegs[I].Beg := Beg; BtNewSegs[I].Len := Len; BtNewSegs[I].Kf := Kf;
+  BtNewSegs[I].Ext := Ext; BtNewSegs[I].Nul := 0;
+End;
+
+Function BqAddRec(Var F : TBtFile; Rec : PBytes) : Boolean;
+Begin
+  F.Status := bsOk;
+  BqAddRec := BtInsert(F, Rec) >= 0;
+  If F.Status <> bsOk Then BqFail('dictionnaire : ' + BqStatusText(F));
+End;
+
+Procedure BqFileRec(Id : LongInt; Name, Loc : String; Flags : LongInt; Var F : TBtFile);
+Var R : Array[0..127] Of Byte;
+Begin
+  BtFill(PBytes(@R), 0, 97, 0);
+  BtPW(PBytes(@R), 0, Id);
+  BqPutStr(PBytes(@R), 2, 20, Name, 32);
+  BqPutStr(PBytes(@R), 22, 64, Loc, 32);
+  R[86] := Flags;
+  If Flags <> 0 Then BtFill(PBytes(@R), 87, 10, 32);
+  Dummy := Ord(BqAddRec(F, PBytes(@R)));
+End;
+
+Procedure BqFieldRec(Id, FileId : LongInt; Name : String; Ty, Ofs, Size, Dec_, Flags : LongInt; Var F : TBtFile);
+Var R : Array[0..63] Of Byte;
+Begin
+  BtFill(PBytes(@R), 0, 32, 0);
+  BtPW(PBytes(@R), 0, Id); BtPW(PBytes(@R), 2, FileId);
+  BqPutStr(PBytes(@R), 4, 20, Name, 32);
+  R[24] := Ty; BtPW(PBytes(@R), 25, Ofs); BtPW(PBytes(@R), 27, Size); R[29] := Dec_; BtPW(PBytes(@R), 30, Flags);
+  Dummy := Ord(BqAddRec(F, PBytes(@R)));
+End;
+
+Procedure BqIndexRec(FileId, FieldId, Num, Part, Flags : LongInt; Var F : TBtFile);
+Var R : Array[0..15] Of Byte;
+Begin
+  BtPW(PBytes(@R), 0, FileId); BtPW(PBytes(@R), 2, FieldId); BtPW(PBytes(@R), 4, Num);
+  BtPW(PBytes(@R), 6, Part); BtPW(PBytes(@R), 8, Flags);
+  Dummy := Ord(BqAddRec(F, PBytes(@R)));
+End;
+
+{ FILE.DDF, FIELD.DDF et INDEX.DDF, comme ceux d'Xtrieve (pages de 512
+  octets, cles et sequence UPPER, description d'eux-memes) }
+Function BqMakeDdf : Boolean;
+Var D : TBtFile; E : String; I : LongInt;
+Begin
+  BqMakeDdf := False;
+  For I := 0 To 255 Do BqUpper[I] := I;
+  For I := 97 To 122 Do BqUpper[I] := I - 32;
+  BqSeg(0, 0, 2, $104, 14);
+  BqSeg(1, 2, 20, $122, 0);
+  If Not BtCreate(BqPath('FILE.DDF'), 512, 97, 2, 'UPPER', PBytes(@BqUpper), E) Then Begin BqFail(E); Exit; End;
+  BqSeg(0, 0, 2, $104, 14);
+  BqSeg(1, 2, 2, $105, 14);
+  BqSeg(2, 4, 20, $123, 0);
+  BqSeg(3, 2, 2, $116, 14);
+  BqSeg(4, 4, 20, $122, 0);
+  If Not BtCreate(BqPath('FIELD.DDF'), 512, 32, 5, 'UPPER', PBytes(@BqUpper), E) Then Begin BqFail(E); Exit; End;
+  BqSeg(0, 0, 2, $105, 14);
+  BqSeg(1, 2, 2, $105, 14);
+  If Not BtCreate(BqPath('INDEX.DDF'), 512, 10, 2, '', Nil, E) Then Begin BqFail(E); Exit; End;
+  If Not BtOpen(D, BqPath('FILE.DDF'), True) Then Begin BqFail(D.Err); Exit; End;
+  BqFileRec(1, 'X$File', 'FILE.DDF', 16, D);
+  BqFileRec(2, 'X$Field', 'FIELD.DDF', 16, D);
+  BqFileRec(3, 'X$Index', 'INDEX.DDF', 16, D);
+  BtClose(D);
+  If Not BtOpen(D, BqPath('FIELD.DDF'), True) Then Begin BqFail(D.Err); Exit; End;
+  BqFieldRec(1, 1, 'Xf$Id', 1, 0, 2, 0, 0, D);
+  BqFieldRec(2, 1, 'Xf$Name', 0, 2, 20, 0, 0, D);
+  BqFieldRec(3, 1, 'Xf$Loc', 0, 22, 64, 0, 0, D);
+  BqFieldRec(4, 1, 'Xf$Flags', 1, 86, 1, 0, 0, D);
+  BqFieldRec(5, 2, 'Xe$Id', 1, 0, 2, 0, 0, D);
+  BqFieldRec(6, 2, 'Xe$File', 1, 2, 2, 0, 0, D);
+  BqFieldRec(7, 2, 'Xe$Name', 0, 4, 20, 0, 0, D);
+  BqFieldRec(8, 2, 'Xe$DataType', 1, 24, 1, 0, 0, D);
+  BqFieldRec(9, 2, 'Xe$Offset', 1, 25, 2, 0, 0, D);
+  BqFieldRec(10, 2, 'Xe$Size', 1, 27, 2, 0, 0, D);
+  BqFieldRec(11, 2, 'Xe$Dec', 1, 29, 1, 0, 0, D);
+  BqFieldRec(12, 2, 'Xe$Flags', 1, 30, 2, 0, 0, D);
+  BqFieldRec(13, 3, 'Xi$File', 1, 0, 2, 0, 0, D);
+  BqFieldRec(14, 3, 'Xi$Field', 1, 2, 2, 0, 0, D);
+  BqFieldRec(15, 3, 'Xi$Number', 1, 4, 2, 0, 0, D);
+  BqFieldRec(16, 3, 'Xi$Part', 1, 6, 2, 0, 0, D);
+  BqFieldRec(17, 3, 'Xi$Flags', 1, 8, 2, 0, 0, D);
+  BtClose(D);
+  If Not BtOpen(D, BqPath('INDEX.DDF'), True) Then Begin BqFail(D.Err); Exit; End;
+  BqIndexRec(1, 1, 0, 0, $04, D);
+  BqIndexRec(1, 2, 1, 0, $22, D);
+  BqIndexRec(2, 5, 0, 0, $04, D);
+  BqIndexRec(2, 6, 1, 0, $05, D);
+  BqIndexRec(2, 7, 2, 0, $23, D);
+  BqIndexRec(2, 6, 3, 0, $16, D);
+  BqIndexRec(2, 7, 3, 1, $22, D);
+  BqIndexRec(3, 13, 0, 0, $05, D);
+  BqIndexRec(3, 14, 1, 0, $05, D);
+  BtClose(D);
+  BqMakeDdf := BqErr = '';
+End;
+
+{ plus grand identifiant (premier mot) d'un fichier du dictionnaire }
+Function BqMaxId(Name : String) : LongInt;
+Var D : TBtFile; L : TBuf; I, M : LongInt; B : Array[0..127] Of Byte;
+Begin
+  M := 0;
+  If BtOpen(D, BqPath(Name), False) Then
+  Begin
+    BufInit(L);
+    BtScan(D, L);
+    For I := 0 To L.Len Div 4 - 1 Do
+      If BtReadRec(D, BtL(L.P, I * 4), PBytes(@B)) And (BtW(PBytes(@B), 0) > M) Then M := BtW(PBytes(@B), 0);
+    BufFree(L);
+    BtClose(D);
+  End;
+  BqMaxId := M;
+End;
+
+Function BqFileExists(Name : String) : Boolean;
+Var H : LongInt; R : Boolean;
+Begin
+  R := POpenRead(Name, H);
+  If R Then PClose(H);
+  BqFileExists := R;
+End;
+
+{ type SQL -> type, taille et decimales Btrieve }
+Function BqSqlType(Var Ty, Size, Dec_ : LongInt; Var Auto : Boolean) : Boolean;
+Var T : String; A, B : LongInt; E : Integer;
+Begin
+  BqSqlType := False;
+  Auto := False;
+  T := BqUp(BqName);
+  If T = '' Then Begin BqFail('type attendu'); Exit; End;
+  If (T = 'DOUBLE') And BqIs('PRECISION') Then Inc(BqP);
+  If (T = 'CHARACTER') And BqIs('VARYING') Then Begin Inc(BqP); T := 'VARCHAR'; End;
+  A := -1; B := 0;
+  If BqAccept('(') Then
+  Begin
+    Val(BqTS^[BqP], A, E); Inc(BqP);
+    If BqAccept(',') Then Begin Val(BqTS^[BqP], B, E); Inc(BqP); End;
+    BqExpect(')');
+  End;
+  Dec_ := 0;
+  If (T = 'CHAR') Or (T = 'CHARACTER') Or (T = 'STRING') Or (T = 'NCHAR') Then Begin Ty := 0; If A < 1 Then A := 1; Size := A; End
+  Else If (T = 'VARCHAR') Or (T = 'NVARCHAR') Or (T = 'ZSTRING') Or (T = 'TEXT') Then
+  Begin
+    Ty := 11; If A < 1 Then A := 255; If A > 254 Then A := 254; Size := A + 1;
+  End
+  Else If T = 'LSTRING' Then Begin Ty := 10; If A < 1 Then A := 255; If A > 254 Then A := 254; Size := A + 1; End
+  Else If (T = 'INTEGER') Or (T = 'INT') Then Begin Ty := 1; Size := 4; If A In [1, 2, 4, 8] Then Size := A; End
+  Else If T = 'SMALLINT' Then Begin Ty := 1; Size := 2; End
+  Else If T = 'TINYINT' Then Begin Ty := 1; Size := 1; End
+  Else If T = 'BIGINT' Then Begin Ty := 1; Size := 8; End
+  Else If (T = 'UNSIGNED') Or (T = 'UINTEGER') Or (T = 'UINT') Then Begin Ty := 14; Size := 4; If A In [1, 2, 4, 8] Then Size := A; End
+  Else If (T = 'REAL') Then Begin Ty := 2; Size := 4; End
+  Else If (T = 'FLOAT') Or (T = 'DOUBLE') Then Begin Ty := 2; Size := 8; If A = 4 Then Size := 4; End
+  Else If (T = 'DECIMAL') Or (T = 'DEC') Or (T = 'NUMERIC') Then
+  Begin
+    If A < 1 Then A := 10;
+    Dec_ := B;
+    If T = 'NUMERIC' Then Begin Ty := 8; Size := A; End Else Begin Ty := 5; Size := A Div 2 + 1; End;
+  End
+  Else If (T = 'MONEY') Or (T = 'CURRENCY') Then Begin Ty := 6; Size := 8; Dec_ := 2; End
+  Else If T = 'DATE' Then Begin Ty := 3; Size := 4; End
+  Else If T = 'TIME' Then Begin Ty := 4; Size := 4; End
+  Else If (T = 'LOGICAL') Or (T = 'BOOLEAN') Or (T = 'BOOL') Or (T = 'BIT') Then Begin Ty := 7; Size := 1; End
+  Else If (T = 'AUTOINC') Or (T = 'IDENTITY') Or (T = 'AUTOINCREMENT') Or (T = 'SERIAL') Then
+  Begin
+    Ty := 15; Size := 4; Auto := True;
+    If A = 2 Then Size := 2;
+  End
+  Else
+  Begin
+    BqFail('type inconnu : ' + T);
+    Exit;
+  End;
+  BqSqlType := True;
+End;
+
+{ une cle (liste de champs) -> segments ; Kf : drapeaux communs }
+Procedure BqKeySegs(Var NSeg : LongInt; Var Fl : Array Of LongInt; NFl, Kf : LongInt);
+Var J, Ty : LongInt;
+Begin
+  For J := 0 To NFl - 1 Do
+  Begin
+    Ty := BqFType[Fl[J]];
+    If Ty = 7 Then Ty := 14;
+    If J < NFl - 1 Then BqSeg(NSeg, BqFOfs[Fl[J]], BqFSize[Fl[J]], Kf Or $110, Ty)
+    Else BqSeg(NSeg, BqFOfs[Fl[J]], BqFSize[Fl[J]], Kf Or $100, Ty);
+    Inc(NSeg);
+  End;
+End;
+
+Procedure BqCreateTable;
+Var Name, FName, E, S : String; I, J, K, Ofs, NSeg, Ps, Kl, PkN, NU, Id0, FId0 : LongInt; Auto : Boolean;
+    Pk : Array[0..15] Of LongInt; Un : Array[0..15, 0..15] Of LongInt; UnN : Array[0..15] Of LongInt;
+    D : TBtFile; Ok : Boolean; KeyOf : Array[0..BtMaxSegs - 1] Of LongInt;
+Begin
+  Name := BqName;
+  If Name = '' Then Begin BqFail('nom de table attendu'); Exit; End;
+  If BqAccept('IF') Then Begin BqExpect('NOT'); BqExpect('EXISTS'); End;
+  If Not BqFileExists(BqPath('FILE.DDF')) Then
+    If Not BqMakeDdf Then Exit;
+  BqErr := '';
+  If BqLoadTable(Name) Then
+  Begin
+    BqFail('la table ' + Name + ' existe deja');
+    Exit;
+  End;
+  BqErr := '';
+  BqNF := 0; Ofs := 0; PkN := 0; NU := 0;
+  BqExpect('(');
+  Repeat
+    If BqIs('PRIMARY') Or BqIs('UNIQUE') Or BqIs('CONSTRAINT') Or BqIs('KEY') Or BqIs('INDEX') Then
+    Begin
+      If BqAccept('CONSTRAINT') Then S := BqName;
+      If BqAccept('PRIMARY') Then
+      Begin
+        BqExpect('KEY');
+        BqExpect('(');
+        Repeat
+          K := BqFieldIx(BqName);
+          If K < 0 Then BqFail('champ inconnu dans PRIMARY KEY');
+          If PkN < 16 Then Begin Pk[PkN] := K; Inc(PkN); End;
+        Until Not BqAccept(',');
+        BqExpect(')');
+      End
+      Else
+      Begin
+        Ok := BqAccept('UNIQUE');
+        If Not Ok Then Ok := False;
+        If BqAccept('KEY') Or BqAccept('INDEX') Then If Not BqIs('(') Then S := BqName;
+        BqExpect('(');
+        If NU < 16 Then UnN[NU] := 0;
+        Repeat
+          K := BqFieldIx(BqName);
+          If K < 0 Then BqFail('champ inconnu dans UNIQUE');
+          If (NU < 16) And (UnN[NU] < 16) Then Begin Un[NU, UnN[NU]] := K; Inc(UnN[NU]); End;
+        Until Not BqAccept(',');
+        BqExpect(')');
+        If NU < 16 Then Inc(NU);
+      End;
+    End
+    Else
+    Begin
+      FName := BqName;
+      If (FName = '') Or (BqNF >= BqMaxFld) Then Begin BqFail('nom de champ attendu'); Break; End;
+      If Length(FName) > 20 Then Begin BqFail('nom de champ trop long (20 caracteres) : ' + FName); Break; End;
+      If Not BqSqlType(BqFType[BqNF], BqFSize[BqNF], BqFDec[BqNF], Auto) Then Break;
+      BqFName[BqNF] := FName; BqFOfs[BqNF] := Ofs;
+      Ofs := Ofs + BqFSize[BqNF];
+      Inc(BqNF);
+      { contraintes de colonne }
+      While Not BqIs(',') And Not BqIs(')') And (BqTK[BqP] <> bqkEnd) And (BqErr = '') Do
+      Begin
+        If BqAccept('PRIMARY') Then
+        Begin
+          BqExpect('KEY');
+          If PkN < 16 Then Begin Pk[PkN] := BqNF - 1; Inc(PkN); End;
+        End
+        Else If BqAccept('UNIQUE') Then
+        Begin
+          If NU < 16 Then Begin Un[NU, 0] := BqNF - 1; UnN[NU] := 1; Inc(NU); End;
+        End
+        Else If BqAccept('NOT') Then BqExpect('NULL')
+        Else If BqAccept('NULL') Then
+        Else If BqAccept('AUTO_INCREMENT') Or BqAccept('AUTOINCREMENT') Or BqAccept('IDENTITY') Then
+        Begin
+          BqFType[BqNF - 1] := 15;
+          If BqFSize[BqNF - 1] <> 2 Then BqFSize[BqNF - 1] := 4;
+          If BqAccept('(') Then Begin BqSkipExpr; While BqAccept(',') Do BqSkipExpr; BqExpect(')'); End;
+        End
+        Else If BqAccept('DEFAULT') Then BqSkipExpr
+        Else BqFail('mot inattendu : ' + BqTS^[BqP]);
+      End;
+      { (taille recalculee si AUTOINC a change le type) }
+      Ofs := BqFOfs[BqNF - 1] + BqFSize[BqNF - 1];
+    End;
+  Until Not BqAccept(',') Or (BqErr <> '');
+  BqExpect(')');
+  S := '';
+  If BqAccept('USING') Then
+  Begin
+    S := BqTS^[BqP]; Inc(BqP);
+  End;
+  If BqErr <> '' Then Exit;
+  If BqNF = 0 Then Begin BqFail('aucun champ'); Exit; End;
+  { nom du fichier : USING, sinon le nom de la table (8 caracteres) }
+  If S = '' Then
+  Begin
+    For I := 1 To Length(Name) Do
+      If (Length(S) < 8) And (Name[I] In ['A'..'Z', 'a'..'z', '0'..'9', '_']) Then S := S + UpCase(Name[I]);
+    If S = '' Then S := 'TABLE';
+    E := S; I := 1;
+    While BqFileExists(BqPath(S + '.DAT')) Do
+    Begin
+      S := Copy(E, 1, 6) + IStr(I); Inc(I);
+    End;
+    S := S + '.DAT';
+  End;
+  If BqFileExists(BqPath(S)) Then Begin BqFail('le fichier ' + S + ' existe deja'); Exit; End;
+  { cles : la cle primaire (unique), sinon le premier champ (doublons
+    permis) ; puis les UNIQUE }
+  NSeg := 0;
+  For I := 0 To BtMaxSegs - 1 Do KeyOf[I] := 0;
+  If PkN > 0 Then BqKeySegs(NSeg, Pk, PkN, 2)
+  Else
+  Begin
+    Pk[0] := 0; PkN := 1;
+    BqKeySegs(NSeg, Pk, 1, 3);
+  End;
+  K := 1;
+  For I := 0 To NU - 1 Do
+  Begin
+    J := NSeg;
+    BqKeySegs(NSeg, Un[I], UnN[I], 2);
+    For J := J To NSeg - 1 Do KeyOf[J] := K;
+    Inc(K);
+  End;
+  { taille de page : la plus petite ou tiennent l'enregistrement et les cles }
+  Ps := 512;
+  Repeat
+    Ok := (Ps - 6) Div (Ofs + 8 * 1) >= 2;
+    For I := 0 To NSeg - 1 Do
+    Begin
+      Kl := 4 + BtNewSegs[I].Len + 8;
+      If (Ps - 12) Div (Kl + 64) < 3 Then Ok := False;
+    End;
+    If Not Ok Then Ps := Ps * 2;
+  Until Ok Or (Ps >= 4096);
+  If Ofs < 4 Then Ofs := 4;
+  If Not BtCreate(BqPath(S), Ps, Ofs, NSeg, '', Nil, E) Then Begin BqFail(E); Exit; End;
+  { dictionnaire }
+  Id0 := BqMaxId('FILE.DDF') + 1;
+  FId0 := BqMaxId('FIELD.DDF');
+  If Not BtOpen(D, BqPath('FILE.DDF'), True) Then Begin BqFail(D.Err); Exit; End;
+  BqFileRec(Id0, Name, S, 0, D);
+  BtClose(D);
+  If Not BtOpen(D, BqPath('FIELD.DDF'), True) Then Begin BqFail(D.Err); Exit; End;
+  For I := 0 To BqNF - 1 Do
+  Begin
+    BqFieldRec(FId0 + 1 + I, Id0, BqFName[I], BqFType[I], BqFOfs[I], BqFSize[I], BqFDec[I], 0, D);
+    BqFId[I] := FId0 + 1 + I;
+  End;
+  BtClose(D);
+  If Not BtOpen(D, BqPath('INDEX.DDF'), True) Then Begin BqFail(D.Err); Exit; End;
+  J := 0; K := -1;
+  For I := 0 To NSeg - 1 Do
+  Begin
+    If KeyOf[I] <> K Then Begin K := KeyOf[I]; J := 0; End;
+    For Ofs := 0 To BqNF - 1 Do
+      If (BqFOfs[Ofs] = BtNewSegs[I].Beg) And (BqFSize[Ofs] = BtNewSegs[I].Len) Then
+      Begin
+        BqIndexRec(Id0, BqFId[Ofs], KeyOf[I], J, BtNewSegs[I].Kf, D);
+        Break;
+      End;
+    Inc(J);
+  End;
+  BtClose(D);
+End;
+
+{ CREATE [UNIQUE] INDEX nom ON table (champs) : le fichier est recree
+  avec la cle de plus (les enregistrements sont recopies) }
+Procedure BqCreateIndex(Uniq : Boolean);
+Var S, Tmp, E : String; Fl : Array[0..15] Of LongInt; NFl, I, NSeg, K, O, N0, Ps : LongInt; Old, Nw : TBtFile;
+    L : TBuf; B : Array[0..4095] Of Byte; D : TBtFile;
+Begin
+  S := BqName;
+  BqExpect('ON');
+  S := BqName;
+  If (BqErr <> '') Or (S = '') Then Begin BqFail('ON table attendu'); Exit; End;
+  If Not BqLoadTable(S) Then Exit;
+  NFl := 0;
+  BqExpect('(');
+  Repeat
+    K := BqFieldIx(BqName);
+    If K < 0 Then Begin BqFail('champ inconnu'); Exit; End;
+    If NFl < 16 Then Begin Fl[NFl] := K; Inc(NFl); End;
+    If BqAccept('ASC') Or BqAccept('DESC') Then;
+  Until Not BqAccept(',');
+  BqExpect(')');
+  If BqErr <> '' Then Exit;
+  If Not BtOpen(Old, BqPath(BqTabFile), True) Then Begin BqFail(BqStatusText(Old)); Exit; End;
+  { segments existants, puis la nouvelle cle }
+  NSeg := Old.NSegs;
+  For I := 0 To NSeg - 1 Do BtNewSegs[I] := Old.Segs[I];
+  N0 := Old.NKeys;
+  If Uniq Then BqKeySegs(NSeg, Fl, NFl, 2) Else BqKeySegs(NSeg, Fl, NFl, 3);
+  Ps := Old.PS;
+  Tmp := BqPath('BQREBLD.TMP');
+  If Not BtCreate(Tmp, Ps, Old.RecLen, NSeg, '', Nil, E) Then
+  Begin
+    BtClose(Old);
+    BqFail(E);
+    Exit;
+  End;
+  If Not BtOpen(Nw, Tmp, True) Then Begin BtClose(Old); BqFail(Nw.Err); Exit; End;
+  BufInit(L);
+  BtScan(Old, L);
+  For I := 0 To L.Len Div 4 - 1 Do
+    If BtReadRec(Old, BtL(L.P, I * 4), PBytes(@B)) Then
+    Begin
+      Nw.Status := bsOk;
+      If BtInsert(Nw, PBytes(@B)) < 0 Then
+      Begin
+        BqFail('index impossible : ' + BqStatusText(Nw));
+        Break;
+      End;
+      If (I Mod 64) = 63 Then Dummy := Ord(BtCommit(Nw));
+    End;
+  BufFree(L);
+  BtClose(Nw);
+  BtClose(Old);
+  If BqErr <> '' Then
+  Begin
+    PDelete(Tmp);
+    Exit;
+  End;
+  PDelete(BqPath(BqTabFile));
+  If Not PRename(Tmp, BqPath(BqTabFile)) Then Begin BqFail('renommage impossible de ' + Tmp); Exit; End;
+  If Not BtOpen(D, BqPath('INDEX.DDF'), True) Then Begin BqFail(D.Err); Exit; End;
+  For I := 0 To NFl - 1 Do BqIndexRec(BqTabId, BqFId[Fl[I]], N0, I, BtNewSegs[Old.NSegs + I].Kf, D);
+  BtClose(D);
+End;
+
+{ DROP TABLE : fichier et entrees du dictionnaire }
+Procedure BqDropTable;
+Var S : String; Ddf : Array[0..2] Of String; Off : Array[0..2] Of LongInt; K, I, O : LongInt; D : TBtFile; L : TBuf;
+    B : Array[0..127] Of Byte;
+Begin
+  If BqAccept('IF') Then BqExpect('EXISTS');
+  S := BqName;
+  If Not BqLoadTable(S) Then Exit;
+  Ddf[0] := 'FILE.DDF'; Ddf[1] := 'FIELD.DDF'; Ddf[2] := 'INDEX.DDF';
+  Off[0] := 0; Off[1] := 2; Off[2] := 0;
+  For K := 0 To 2 Do
+  Begin
+    If Not BtOpen(D, BqPath(Ddf[K]), True) Then Begin BqFail(D.Err); Exit; End;
+    BufInit(L);
+    BtScan(D, L);
+    For I := 0 To L.Len Div 4 - 1 Do
+    Begin
+      O := BtL(L.P, I * 4);
+      If BtReadRec(D, O, PBytes(@B)) And (BtW(PBytes(@B), Off[K]) = BqTabId) Then
+        If Not BtDelete(D, O) Then BqFail(BqStatusText(D));
+    End;
+    BufFree(L);
+    BtClose(D);
+  End;
+  PDelete(BqPath(BqTabFile));
+End;
+
+{ --- une instruction --- }
+
+{ execute Sql sur le dossier Folder ; Rs : jeu d'enregistrements (SELECT) ;
+  Rows : lignes touchees ; faux et Err en cas d'erreur }
+Function BtSqlExec(Folder : String; Sql : PBytes; SqlLen, Rs : LongInt; Var Rows, InsId : LongInt; Var Err : String) : Boolean;
+Var W : String; Uniq : Boolean;
+Begin
+  BqErr := ''; Rows := 0; BqInsId := 0;
+  BqFolder := Folder;
+  BqRec := Nil; BqGroup := False;
+  BqTok(Sql, SqlLen);
+  BqP := 0;
+  W := BqUp(BqTS^[0]);
+  Inc(BqP);
+  If W = 'SELECT' Then BqSelect(Rs)
+  Else If W = 'INSERT' Then BqInsert(Rows)
+  Else If W = 'UPDATE' Then BqUpdDel(True, Rows)
+  Else If W = 'DELETE' Then BqUpdDel(False, Rows)
+  Else If W = 'CREATE' Then
+  Begin
+    If BqAccept('TABLE') Then BqCreateTable
+    Else
+    Begin
+      Uniq := BqAccept('UNIQUE');
+      If BqAccept('INDEX') Then BqCreateIndex(Uniq) Else BqFail('CREATE TABLE ou CREATE INDEX attendu');
+    End;
+  End
+  Else If W = 'DROP' Then
+  Begin
+    If BqAccept('TABLE') Then BqDropTable Else BqFail('DROP TABLE attendu');
+  End
+  Else If (W = 'BEGIN') Or (W = 'COMMIT') Or (W = 'ROLLBACK') Or (W = 'START') Or (W = 'SET') Then
+  Else If W = '' Then
+  Else BqFail('instruction non prise en charge : ' + BqTS^[0]);
+  If (BqErr = '') And (W <> 'SELECT') And (BqTK[BqP] <> bqkEnd) And Not BqIs(';') And
+     (W <> 'BEGIN') And (W <> 'COMMIT') And (W <> 'ROLLBACK') And (W <> 'START') And (W <> 'SET') Then
+    BqFail('texte inattendu : ' + BqTS^[BqP]);
+  If BqF.IsOpen Then BtClose(BqF);
+  Err := BqErr;
+  InsId := BqInsId;
+  BtSqlExec := BqErr = '';
+End;
+
 { --- chaine de connexion --- }
 
 Function ConnKey(S, Key : String) : String;
@@ -5514,6 +9344,21 @@ Begin
         T := Copy(T, 1, P - 1);
       End;
       Host := T;
+    End
+    Else If (ConnKey(S, 'FOLDER,DIRECTORY,DATA DIRECTORY') <> '') Or (Pos('BTRIEVE', UpStr(ConnKey(S, 'PROVIDER,DRIVER'))) > 0) Then
+    Begin
+      { base locale Btrieve : un dossier (FILE.DDF, FIELD.DDF, INDEX.DDF) }
+      Kind := dbBt;
+      Folder := ConnKey(S, 'FOLDER,DIRECTORY,DATA DIRECTORY,DATABASE,DBQ,PATH');
+      If Folder = '' Then
+      Begin
+        Err := 'dossier absent de la cha'#140'ne de connexion (FOLDER=...)';
+        Exit;
+      End;
+      While (Length(Folder) > 3) And ((Folder[Length(Folder)] = '\') Or (Folder[Length(Folder)] = '/')) Do
+        Delete(Folder, Length(Folder), 1);
+      ConnParse := True;
+      Exit;
     End
     Else
     Begin
@@ -6247,7 +10092,9 @@ End;
 
 Function DbName(K : LongInt) : String;
 Begin
-  If DbC[K].Kind = dbPg Then DbName := 'PostgreSQL' Else DbName := 'MariaDB';
+  If DbC[K].Kind = dbPg Then DbName := 'PostgreSQL'
+  Else If DbC[K].Kind = dbBt Then DbName := 'Btrieve'
+  Else DbName := 'MariaDB';
 End;
 
 { l'operation en cours de la connexion K : fini (1), a suivre (0, la page
@@ -6283,6 +10130,8 @@ Begin
   If DbC[K].St <> dsReady Then DbClose(K);
 End;
 
+Function MapUrl(S : String) : String; Forward;
+
 { Database.Connect(chaine) : rend le numero de la connexion (-1 : erreur
   ou attente) }
 Function DbConnect(Var S : String) : LongInt;
@@ -6300,7 +10149,7 @@ Begin
   End;
   { une connexion libre de la reserve, meme chaine }
   For K := 0 To MaxDbConn - 1 Do
-    If DbC[K].Used And Not DbC[K].Owned And (DbC[K].St = dsReady) And (DbC[K].Key = S) Then
+    If DbC[K].Used And Not DbC[K].Owned And (DbC[K].St = dsReady) And (DbC[K].Key = S) And (DbC[K].Kind <> dbBt) Then
     Begin
       DbC[K].Owned := True;
       DbConnect := K;
@@ -6329,6 +10178,24 @@ Begin
   End;
   DbC[K].Used := True; DbC[K].Owned := True; DbC[K].Key := S;
   BufInit(DbC[K].Rx);
+  If DbC[K].Kind = dbBt Then
+  Begin
+    { base locale : rien a ouvrir, le dossier doit exister ; un chemin
+      relatif part du dossier de la page (/... : de la racine du site) }
+    If Not ((Length(DbC[K].Folder) >= 2) And ((DbC[K].Folder[2] = ':') Or (Copy(DbC[K].Folder, 1, 2) = '\\'))) And
+       (VmConn >= 0) Then
+      DbC[K].Folder := MapUrl(DbC[K].Folder);
+    If Not PFolderOk(DbC[K].Folder) Then
+    Begin
+      DbC[K].Err := 'dossier introuvable : ' + DbC[K].Folder;
+      VmFail('Btrieve : ' + DbC[K].Err);
+      DbC[K].Used := False;
+      Exit;
+    End;
+    DbC[K].St := dsReady;
+    DbConnect := K;
+    Exit;
+  End;
   Ip := PResolve(DbC[K].Host);
   If Ip = 0 Then
   Begin
@@ -6385,6 +10252,22 @@ Begin
       Exit;
     End;
     DbC[K].QRs := Rs; DbC[K].QErr := ''; DbC[K].QHaveT := False; DbC[K].Affected := 0; DbC[K].InsId := 0; DbC[K].Err := '';
+    If DbC[K].Kind = dbBt Then
+    Begin
+      { Btrieve : execute ici, sans attente }
+      DbC[K].QRs := -1;
+      If Not BtSqlExec(DbC[K].Folder, Sql.P, Sql.Len, Rs, Rows, DbC[K].InsId, DbC[K].Err) Then
+      Begin
+        RsFree(Rs);
+        VmFail('Btrieve : ' + DbC[K].Err);
+        Exit;
+      End;
+      DbC[K].Affected := Rows;
+      If (Rows = 0) And (Rs >= 0) Then Rows := Rss[Rs].NRow;
+      Rss[Rs].Affected := Rows;
+      DbQuery := Rs;
+      Exit;
+    End;
     DbC[K].St := dsBusy;
     DbC[K].Deadline := PTicks + 60000;
     If DbC[K].Kind = dbPg Then T := Ord(PgQuery(K, Sql)) Else T := Ord(MyQuery(K, Sql));
@@ -6416,7 +10299,8 @@ Procedure DbEndRequest;
 Var K : LongInt;
 Begin
   For K := 0 To MaxDbConn - 1 Do
-    If DbC[K].Used And DbC[K].Owned Then
+    If DbC[K].Used And DbC[K].Owned And (DbC[K].Kind = dbBt) Then DbClose(K)
+    Else If DbC[K].Used And DbC[K].Owned Then
     Begin
       If DbC[K].St = dsReady Then
       Begin
@@ -6480,7 +10364,8 @@ End;
 Procedure DbRelease(K : LongInt);
 Begin
   If (K < 0) Or (K >= MaxDbConn) Or Not DbC[K].Used Then Exit;
-  If DbC[K].St = dsReady Then
+  If DbC[K].Kind = dbBt Then DbClose(K)
+  Else If DbC[K].St = dsReady Then
   Begin
     DbC[K].Owned := False;
     DbC[K].LastUse := PTicks;
@@ -6695,6 +10580,7 @@ Type
     CV : TCell;
     NPar, PBase, RetTy, Patch : LongInt;   { procedures }
   End;
+  TSymArr = Array[0..MaxSym - 1] Of TSym;
   TTy = Record
     Kind : Byte;
     Size, Lo, Hi, Elem, FBase, FCount : LongInt;
@@ -6710,7 +10596,7 @@ Type
   End;
 
 Var
-  Syms : Array[0..MaxSym - 1] Of TSym;
+  Syms : ^TSymArr;            { (dans le tas : l'image du programme reste sous 4 Mo) }
   NSym : LongInt;
   Tys : Array[0..MaxTy - 1] Of TTy;
   NTy : LongInt;
@@ -7435,9 +11321,9 @@ Begin
     Exit;
   End;
   { meme nom dans la meme portee : remplace (permis au niveau de la page) }
-  FillChar(Syms[NSym], SizeOf(TSym), 0);
-  Syms[NSym].Name := Name; Syms[NSym].Kind := Kind; Syms[NSym].Lvl := CurLvl;
-  Syms[NSym].Patch := -1;
+  FillChar(Syms^[NSym], SizeOf(TSym), 0);
+  Syms^[NSym].Name := Name; Syms^[NSym].Kind := Kind; Syms^[NSym].Lvl := CurLvl;
+  Syms^[NSym].Patch := -1;
   AddSym := NSym;
   Inc(NSym);
   K := 0;
@@ -7448,7 +11334,7 @@ Var K : LongInt;
 Begin
   FindSym := -1;
   For K := NSym - 1 DownTo 0 Do
-    If Syms[K].Name = Name Then
+    If Syms^[K].Name = Name Then
     Begin
       FindSym := K;
       Exit;
@@ -7536,8 +11422,8 @@ Begin
     Repeat
       Nm := ExpectId;
       S := AddSym(Nm, skConst);
-      Syms[S].Ty := T;
-      MkInt(N, Syms[S].CV);
+      Syms^[S].Ty := T;
+      MkInt(N, Syms^[S].CV);
       Inc(N);
       If IsSym(',') Then NextTok Else Break;
     Until CErr <> '';
@@ -7552,7 +11438,7 @@ Begin
     T := NewTy(ykPtr, 1);
     Nm := ExpectId;
     S := FindSym(Nm);
-    If (S >= 0) And (Syms[S].Kind = skType) Then Tys[T].Elem := Syms[S].Ty Else Tys[T].Elem := TyVar;
+    If (S >= 0) And (Syms^[S].Kind = skType) Then Tys[T].Elem := Syms^[S].Ty Else Tys[T].Elem := TyVar;
     ParseType := T;
     Exit;
   End;
@@ -7565,9 +11451,9 @@ Begin
       { dimensions : array[a..b, c..d] of T = array[a..b] of array[c..d] of T }
       N := 0;
       Repeat
-        If (Tok = tkId) And (FindSym(TokS) >= 0) And (Syms[FindSym(TokS)].Kind = skType) Then
+        If (Tok = tkId) And (FindSym(TokS) >= 0) And (Syms^[FindSym(TokS)].Kind = skType) Then
         Begin
-          E := Syms[FindSym(TokS)].Ty;
+          E := Syms^[FindSym(TokS)].Ty;
           NextTok;
           Lo := Tys[E].Lo; Hi := Tys[E].Hi;
           If Tys[E].Kind = ykChar Then
@@ -7726,10 +11612,10 @@ Begin
   If Tok = tkId Then
   Begin
     S := FindSym(TokS);
-    If (S >= 0) And (Syms[S].Kind = skType) Then
+    If (S >= 0) And (Syms^[S].Kind = skType) Then
     Begin
       NextTok;
-      ParseType := Syms[S].Ty;
+      ParseType := Syms^[S].Ty;
       Exit;
     End;
   End;
@@ -7953,7 +11839,7 @@ Begin
         S := FindSym(TokS);
         NextTok;
         T := TyInt;
-        If S >= 0 Then T := Syms[S].Ty;
+        If S >= 0 Then T := Syms^[S].Ty;
         If N = 'HIGH' Then MkInt(Tys[T].Hi, C)
         Else If N = 'LOW' Then MkInt(Tys[T].Lo, C)
         Else MkInt(Tys[T].FBase, C);
@@ -7974,10 +11860,10 @@ Begin
       Exit;
     End;
     S := FindSym(N);
-    If (S >= 0) And ((Syms[S].Kind = skConst) Or ((Syms[S].Kind = skVar) And (Syms[S].Patch = -2))) Then
+    If (S >= 0) And ((Syms^[S].Kind = skConst) Or ((Syms^[S].Kind = skVar) And (Syms^[S].Patch = -2))) Then
     Begin
-      C := Syms[S].CV;
-      ConstFactor := Syms[S].Ty;
+      C := Syms^[S].CV;
+      ConstFactor := Syms^[S].Ty;
       NextTok;
     End
     Else CError('constante attendue : ' + N);
@@ -8093,18 +11979,18 @@ End;
 
 Procedure DesFromSym(S : LongInt; Var D : TDes);
 Begin
-  D.Kind := dkVar; D.Ty := Syms[S].Ty; D.Ref := Syms[S].Ref; D.Adr := Syms[S].Adr;
-  If Syms[S].Lvl = 0 Then
+  D.Kind := dkVar; D.Ty := Syms^[S].Ty; D.Ref := Syms^[S].Ref; D.Adr := Syms^[S].Adr;
+  If Syms^[S].Lvl = 0 Then
   Begin
     D.Mode := 0; D.Up := 0;
   End
-  Else If Syms[S].Lvl = CurLvl Then
+  Else If Syms^[S].Lvl = CurLvl Then
   Begin
     D.Mode := 1; D.Up := 0;
   End
   Else
   Begin
-    D.Mode := 2; D.Up := CurLvl - Syms[S].Lvl;
+    D.Mode := 2; D.Up := CurLvl - Syms^[S].Lvl;
   End;
 End;
 
@@ -8324,12 +12210,12 @@ Begin
     NextTok;
     If Not IsSym(')') Then
       Repeat
-        If N >= Syms[S].NPar Then
+        If N >= Syms^[S].NPar Then
         Begin
-          CError('trop d''arguments pour ' + Syms[S].Name);
+          CError('trop d''arguments pour ' + Syms^[S].Name);
           Exit;
         End;
-        K := Syms[S].PBase + N;
+        K := Syms^[S].PBase + N;
         If PRef[K] Or IsStruct(PTy[K]) Then
         Begin
           { parametre var, ou structure passee par valeur : son adresse }
@@ -8341,7 +12227,7 @@ Begin
           Else
           Begin
             T := FindSym(TokS);
-            If (T < 0) Or (Syms[T].Kind <> skVar) Then
+            If (T < 0) Or (Syms^[T].Kind <> skVar) Then
             Begin
               If PRef[K] Then
               Begin
@@ -8369,20 +12255,20 @@ Begin
       Until CErr <> '';
     Expect(')');
   End;
-  If N < Syms[S].NPar Then
+  If N < Syms^[S].NPar Then
   Begin
-    CError('arguments manquants pour ' + Syms[S].Name);
+    CError('arguments manquants pour ' + Syms^[S].Name);
     Exit;
   End;
   Emit(opCall);
-  If Syms[S].Adr < 0 Then
+  If Syms^[S].Adr < 0 Then
   Begin
     { procedure declaree forward : chaine des appels a corriger }
-    Emit(Syms[S].Patch);
-    Syms[S].Patch := Here - 1;
+    Emit(Syms^[S].Patch);
+    Syms^[S].Patch := Here - 1;
   End
-  Else Emit(Syms[S].Adr);
-  Emit(N); Emit(CurLvl - Syms[S].Lvl);
+  Else Emit(Syms^[S].Adr);
+  Emit(N); Emit(CurLvl - Syms^[S].Lvl);
 End;
 
 { adresse d'une variable (parametres var des procedures predefinies) }
@@ -8396,7 +12282,7 @@ Begin
     Exit;
   End;
   S := FindSym(TokS);
-  If (S < 0) Or (Syms[S].Kind <> skVar) Then
+  If (S < 0) Or (Syms^[S].Kind <> skVar) Then
   Begin
     CError('variable attendue : ' + TokS);
     Exit;
@@ -8594,24 +12480,24 @@ Begin
     CError('identificateur inconnu : ' + TokS);
     Exit;
   End;
-  If Syms[S].Kind = skType Then
+  If Syms^[S].Kind = skType Then
   Begin
     NextTok;
-    TypeArg := Syms[S].Ty;
+    TypeArg := Syms^[S].Ty;
     Exit;
   End;
-  If Syms[S].Kind = skVar Then
+  If Syms^[S].Kind = skVar Then
   Begin
     { variable : sans code (seul son type compte) }
     NextTok;
-    TypeArg := Syms[S].Ty;
+    TypeArg := Syms^[S].Ty;
     While IsSym('[') Or IsSym('.') Do
     Begin
       If IsSym('[') Then
       Begin
         While (Tok <> tkEof) And Not IsSym(']') Do NextTok;
         NextTok;
-        If Tys[Syms[S].Ty].Kind = ykArray Then TypeArg := Tys[Syms[S].Ty].Elem;
+        If Tys[Syms^[S].Ty].Kind = ykArray Then TypeArg := Tys[Syms^[S].Ty].Elem;
       End
       Else
       Begin
@@ -8621,7 +12507,7 @@ Begin
     End;
     Exit;
   End;
-  TypeArg := Syms[S].Ty;
+  TypeArg := Syms^[S].Ty;
   NextTok;
 End;
 
@@ -8762,12 +12648,12 @@ Begin
   S := FindSym(Nm);
   If S >= 0 Then
   Begin
-    Case Syms[S].Kind Of
+    Case Syms^[S].Kind Of
       skConst :
         Begin
           NextTok;
-          EmitConst(Syms[S].CV);
-          Factor := Syms[S].Ty;
+          EmitConst(Syms^[S].CV);
+          Factor := Syms^[S].Ty;
           Exit;
         End;
       skVar :
@@ -8783,7 +12669,7 @@ Begin
         Begin
           NextTok;
           CallUser(S);
-          D.Kind := dkValue; D.Ty := Syms[S].RetTy;
+          D.Kind := dkValue; D.Ty := Syms^[S].RetTy;
           Selectors(D);
           DesLoad(D);
           Factor := D.Ty;
@@ -8792,7 +12678,7 @@ Begin
       skObj :
         Begin
           NextTok;
-          Emit1(opIsObj, Syms[S].Adr);
+          Emit1(opIsObj, Syms^[S].Adr);
           D.Kind := dkValue; D.Ty := TyVar;
           Selectors(D);
           DesLoad(D);
@@ -8802,7 +12688,7 @@ Begin
         Begin
           { conversion de type : Integer(x), TCouleur(2), Char(65) }
           NextTok;
-          T := Syms[S].Ty;
+          T := Syms^[S].Ty;
           Expect('(');
           Dummy := Expr;
           Expect(')');
@@ -9244,7 +13130,7 @@ Begin
       Exit;
     End;
     S := FindSym(TokS);
-    If (S < 0) Or (Syms[S].Kind <> skVar) Then
+    If (S < 0) Or (Syms^[S].Kind <> skVar) Then
     Begin
       CError('variable de boucle attendue : ' + TokS);
       Exit;
@@ -9342,7 +13228,7 @@ Begin
         Exit;
       End;
       S := FindSym(TokS);
-      If (S < 0) Or (Syms[S].Kind <> skVar) Then
+      If (S < 0) Or (Syms^[S].Kind <> skVar) Then
       Begin
         CError('variable attendue : ' + TokS);
         Exit;
@@ -9379,7 +13265,7 @@ Begin
       NextTok;
       Dummy := Expr;
       Expect(')');
-      If TyCv(Syms[CurFunc].RetTy) <> cvVar Then Emit1(opConv, TyCv(Syms[CurFunc].RetTy));
+      If TyCv(Syms^[CurFunc].RetTy) <> cvVar Then Emit1(opConv, TyCv(Syms^[CurFunc].RetTy));
       Emit1(opStL, 3);
     End;
     If CurLvl = 0 Then Emit(opHalt)
@@ -9461,7 +13347,7 @@ Begin
   S := FindSym(Nm);
   If S >= 0 Then
   Begin
-    Case Syms[S].Kind Of
+    Case Syms^[S].Kind Of
       skVar :
         Begin
           NextTok;
@@ -9484,14 +13370,14 @@ Begin
             { resultat de la fonction (elle-meme ou une fonction englobante) }
             NextTok;
             Dummy := Expr;
-            If TyCv(Syms[S].RetTy) <> cvVar Then Emit1(opConv, TyCv(Syms[S].RetTy));
-            Up := CurLvl - (Syms[S].Lvl + 1);
+            If TyCv(Syms^[S].RetTy) <> cvVar Then Emit1(opConv, TyCv(Syms^[S].RetTy));
+            Up := CurLvl - (Syms^[S].Lvl + 1);
             If Up = 0 Then Emit1(opStL, 3) Else If Up > 0 Then Emit2(opStUp, Up, 3)
             Else CError('affectation du resultat hors de la fonction ' + Nm);
             Exit;
           End;
           CallUser(S);
-          D.Kind := dkValue; D.Ty := Syms[S].RetTy;
+          D.Kind := dkValue; D.Ty := Syms^[S].RetTy;
           Selectors(D);
           If D.Kind = dkMember Then AssignTo(D) Else Emit(opPop);
           Exit;
@@ -9499,7 +13385,7 @@ Begin
       skObj :
         Begin
           NextTok;
-          Emit1(opIsObj, Syms[S].Adr);
+          Emit1(opIsObj, Syms^[S].Adr);
           D.Kind := dkValue; D.Ty := TyVar;
           Selectors(D);
           If D.Kind = dkMember Then AssignTo(D)
@@ -9612,8 +13498,8 @@ Begin
   If CErr <> '' Then Exit;
   S := -1;
   For K := NSym - 1 DownTo 0 Do
-    If (Syms[K].Name = Nm) And (Syms[K].Lvl = CurLvl) And ((Syms[K].Kind = skProc) Or (Syms[K].Kind = skFunc)) And
-       (Syms[K].Adr < 0) Then
+    If (Syms^[K].Name = Nm) And (Syms^[K].Lvl = CurLvl) And ((Syms^[K].Kind = skProc) Or (Syms^[K].Kind = skFunc)) And
+       (Syms^[K].Adr < 0) Then
     Begin
       S := K;
       Break;
@@ -9621,8 +13507,8 @@ Begin
   If S < 0 Then
   Begin
     If IsFunc Then S := AddSym(Nm, skFunc) Else S := AddSym(Nm, skProc);
-    Syms[S].Adr := -1;
-    Syms[S].PBase := NParT;
+    Syms^[S].Adr := -1;
+    Syms^[S].PBase := NParT;
     N := 0;
     If IsSym('(') Then
     Begin
@@ -9663,15 +13549,15 @@ Begin
       End;
       Expect(')');
     End;
-    Syms[S].NPar := N;
+    Syms^[S].NPar := N;
     If IsFunc Then
     Begin
       Expect(':');
-      Syms[S].RetTy := ParseType;
+      Syms^[S].RetTy := ParseType;
     End
-    Else Syms[S].RetTy := -1;
-    Syms[S].Ty := TyVar;
-    If IsFunc Then Syms[S].Ty := Syms[S].RetTy;
+    Else Syms^[S].RetTy := -1;
+    Syms^[S].Ty := TyVar;
+    If IsFunc Then Syms^[S].Ty := Syms^[S].RetTy;
     Expect(';');
   End
   Else
@@ -9698,25 +13584,25 @@ Begin
   { corps : saute par le code qui l'entoure }
   Emit1(opJmp, 0);
   J := Here - 1;
-  Syms[S].Adr := Here;
-  PatchChain(Syms[S].Patch, Here);
-  Syms[S].Patch := -1;
+  Syms^[S].Adr := Here;
+  PatchChain(Syms^[S].Patch, Here);
+  Syms^[S].Patch := -1;
   Save := NSym; SLoc := LocTop; SMax := LocMax; SFunc := CurFunc; SNExit := NExit; SNWith := NWith; SLoop := LoopDepth;
   For K := 0 To NExit - 1 Do Ex[K] := ExitList[K];
   Inc(CurLvl);
   NExit := 0; NWith := 0; LoopDepth := 0;
-  LocTop := 4 + Syms[S].NPar; LocMax := LocTop;
+  LocTop := 4 + Syms^[S].NPar; LocMax := LocTop;
   If IsFunc Then CurFunc := S Else CurFunc := -1;
-  Emit2(opEnter, 0, Syms[S].NPar);
+  Emit2(opEnter, 0, Syms^[S].NPar);
   EnterAt := Here - 2;
-  For K := 0 To Syms[S].NPar - 1 Do
+  For K := 0 To Syms^[S].NPar - 1 Do
   Begin
-    P := Syms[S].PBase + K;
+    P := Syms^[S].PBase + K;
     T := AddSym(PName[P], skVar);
-    Syms[T].Ty := PTy[P]; Syms[T].Lvl := CurLvl;
+    Syms^[T].Ty := PTy[P]; Syms^[T].Lvl := CurLvl;
     If PRef[P] Then
     Begin
-      Syms[T].Adr := 4 + K; Syms[T].Ref := True;
+      Syms^[T].Adr := 4 + K; Syms^[T].Ref := True;
     End
     Else If IsStruct(PTy[P]) Then
     Begin
@@ -9725,15 +13611,15 @@ Begin
       Emit1(opLdLA, Area);
       Emit1(opLdL, 4 + K);
       Emit1(opCopy, TySize(PTy[P]));
-      Syms[T].Adr := Area;
+      Syms^[T].Adr := Area;
     End
-    Else Syms[T].Adr := 4 + K;
+    Else Syms^[T].Adr := 4 + K;
   End;
   If IsFunc Then
   Begin
     T := AddSym('RESULT', skVar);
-    Syms[T].Ty := Syms[S].RetTy; Syms[T].Lvl := CurLvl; Syms[T].Adr := 3;
-    If Not IsStruct(Syms[S].RetTy) Then EmitInit(1, 3, Syms[S].RetTy, 1, 1);
+    Syms^[T].Ty := Syms^[S].RetTy; Syms^[T].Lvl := CurLvl; Syms^[T].Adr := 3;
+    If Not IsStruct(Syms^[S].RetTy) Then EmitInit(1, 3, Syms^[S].RetTy, 1, 1);
   End;
   Declarations(False);
   Expect('BEGIN');
@@ -9770,7 +13656,7 @@ Begin
     Begin
       A := AllocVar(TySize(T));
       S := AddSym(Names[K], skVar);
-      Syms[S].Ty := T; Syms[S].Adr := A;
+      Syms^[S].Ty := T; Syms^[S].Adr := A;
       EmitInit(Mode, A, T, 1, 1);
       If (K = Cnt - 1) And (IsSym('=') Or IsKw('ABSOLUTE')) Then
       Begin
@@ -9800,7 +13686,7 @@ Begin
       Expect('=');
       A := AllocVar(TySize(T));
       S := AddSym(Nm, skVar);
-      Syms[S].Ty := T; Syms[S].Adr := A;
+      Syms^[S].Ty := T; Syms^[S].Adr := A;
       EmitInit(Mode, A, T, 1, 1);
       If IsStruct(T) Then InitValue(Mode, A, T)
       Else
@@ -9811,7 +13697,7 @@ Begin
         EmitConst(C);
         If TyCv(T) <> cvVar Then Emit1(opConv, TyCv(T));
         If Mode = 0 Then Emit1(opStG, A) Else Emit1(opStL, A);
-        Syms[S].CV := C; Syms[S].Patch := -2;
+        Syms^[S].CV := C; Syms^[S].Patch := -2;
       End;
     End
     Else
@@ -9819,7 +13705,7 @@ Begin
       Expect('=');
       T := ConstExpr(C);
       S := AddSym(Nm, skConst);
-      Syms[S].CV := C; Syms[S].Ty := T;
+      Syms^[S].CV := C; Syms^[S].Ty := T;
     End;
     Expect(';');
   End;
@@ -9835,9 +13721,9 @@ Begin
     Nm := ExpectId;
     Expect('=');
     S := AddSym(Nm, skType);
-    Syms[S].Ty := TyVar;
+    Syms^[S].Ty := TyVar;
     T := ParseType;
-    Syms[S].Ty := T;
+    Syms^[S].Ty := T;
     Expect(';');
   End;
 End;
@@ -9870,14 +13756,14 @@ Var S, T : LongInt;
     K := NewTy(Tys[Ty].Kind, 1);
     Tys[K].Lo := Lo; Tys[K].Hi := Hi; Tys[K].FBase := PSize;
     X := AddSym(Nm, skType);
-    Syms[X].Ty := K;
+    Syms^[X].Ty := K;
   End;
 
   Procedure AddObj(Nm : String; Id : LongInt);
   Var X : LongInt;
   Begin
     X := AddSym(Nm, skObj);
-    Syms[X].Adr := Id; Syms[X].Ty := TyVar;
+    Syms^[X].Adr := Id; Syms^[X].Ty := TyVar;
   End;
 
 Begin
@@ -9904,15 +13790,15 @@ Begin
   AddTy('CURRENCY', TyReal, 0, 0, 8);
   AddTy('BOOLEAN', TyBool, 0, 1, 1);
   AddTy('CHAR', TyChar, 0, 255, 1);
-  S := AddSym('STRING', skType); Syms[S].Ty := TyStr;
-  S := AddSym('SHORTSTRING', skType); Syms[S].Ty := TyStr;
-  S := AddSym('ANSISTRING', skType); Syms[S].Ty := TyStr;
-  S := AddSym('VARIANT', skType); Syms[S].Ty := TyVar;
-  S := AddSym('OBJECT', skType); Syms[S].Ty := TyVar;
-  S := AddSym('POINTER', skType); Syms[S].Ty := TyVar;
-  S := AddSym('TEXT', skType); Syms[S].Ty := TyVar;
-  S := AddSym('MAXINT', skConst); MkInt(32767, Syms[S].CV); Syms[S].Ty := TyInt;
-  S := AddSym('MAXLONGINT', skConst); MkInt(2147483647, Syms[S].CV); Syms[S].Ty := TyInt;
+  S := AddSym('STRING', skType); Syms^[S].Ty := TyStr;
+  S := AddSym('SHORTSTRING', skType); Syms^[S].Ty := TyStr;
+  S := AddSym('ANSISTRING', skType); Syms^[S].Ty := TyStr;
+  S := AddSym('VARIANT', skType); Syms^[S].Ty := TyVar;
+  S := AddSym('OBJECT', skType); Syms^[S].Ty := TyVar;
+  S := AddSym('POINTER', skType); Syms^[S].Ty := TyVar;
+  S := AddSym('TEXT', skType); Syms^[S].Ty := TyVar;
+  S := AddSym('MAXINT', skConst); MkInt(32767, Syms^[S].CV); Syms^[S].Ty := TyInt;
+  S := AddSym('MAXLONGINT', skConst); MkInt(2147483647, Syms^[S].CV); Syms^[S].Ty := TyInt;
   AddObj('REQUEST', obRequest);
   AddObj('RESPONSE', obResponse);
   AddObj('SERVER', obServer);
@@ -9920,11 +13806,11 @@ Begin
   AddObj('APPLICATION', obApplication);
   AddObj('DATABASE', obDatabase);
   { types des objets des bases de donnees }
-  S := AddSym('DATABASECONNECTION', skType); Syms[S].Ty := TyVar;
-  S := AddSym('TDATABASECONNECTION', skType); Syms[S].Ty := TyVar;
-  S := AddSym('RECORDSET', skType); Syms[S].Ty := TyVar;
-  S := AddSym('TRECORDSET', skType); Syms[S].Ty := TyVar;
-  S := AddSym('DATASET', skType); Syms[S].Ty := TyVar;
+  S := AddSym('DATABASECONNECTION', skType); Syms^[S].Ty := TyVar;
+  S := AddSym('TDATABASECONNECTION', skType); Syms^[S].Ty := TyVar;
+  S := AddSym('RECORDSET', skType); Syms^[S].Ty := TyVar;
+  S := AddSym('TRECORDSET', skType); Syms^[S].Ty := TyVar;
+  S := AddSym('DATASET', skType); Syms^[S].Ty := TyVar;
 End;
 
 Procedure ResetPage(K : LongInt);
@@ -10382,7 +14268,7 @@ Var K : LongInt;
 Begin
   SessFind := -1;
   For K := 0 To MaxSess - 1 Do
-    If Sess[K].Used And (Sess[K].Id = Id) Then
+    If Sess^[K].Used And (Sess^[K].Id = Id) Then
     Begin
       SessFind := K;
       Exit;
@@ -10401,7 +14287,7 @@ Begin
   Begin
     Id := CellPStr(CkV[K]);
     VmSess := SessFind(Id);
-    If (VmSess >= 0) And (NowUnix - Sess[VmSess].Last > Sess[VmSess].Timeout * 60) Then
+    If (VmSess >= 0) And (NowUnix - Sess^[VmSess].Last > Sess^[VmSess].Timeout * 60) Then
     Begin
       SessFree(VmSess);
       VmSess := -1;
@@ -10411,12 +14297,12 @@ Begin
   Begin
     K := -1; Old := 0;
     For J := 0 To MaxSess - 1 Do
-      If Not Sess[J].Used Then
+      If Not Sess^[J].Used Then
       Begin
         K := J;
         Break;
       End
-      Else If (K < 0) And ((Old = 0) Or (Sess[J].Last < Sess[Old].Last)) Then Old := J;
+      Else If (K < 0) And ((Old = 0) Or (Sess^[J].Last < Sess^[Old].Last)) Then Old := J;
     If K < 0 Then
     Begin
       SessFree(Old);
@@ -10425,11 +14311,11 @@ Begin
     RandFill(@B, 24);
     Id := '';
     For J := 0 To 23 Do Id := Id + Chr(65 + B[J] Mod 26);
-    Sess[K].Used := True; Sess[K].Id := Id; Sess[K].N := 0; Sess[K].Timeout := SessionTimeoutM;
+    Sess^[K].Used := True; Sess^[K].Id := Id; Sess^[K].N := 0; Sess^[K].Timeout := SessionTimeoutM;
     VmSess := K;
     VmNewSess := True;
   End;
-  Sess[VmSess].Last := NowUnix;
+  Sess^[VmSess].Last := NowUnix;
 End;
 
 Function PVarFind(Var Vars : Array Of TPVar; N : LongInt; Name : String) : LongInt;
@@ -10847,30 +14733,30 @@ Begin
         Case M Of
           mDefault, mContents :
             Begin
-              K := PVarFind(Sess[VmSess].V, Sess[VmSess].N, CellPStr(A0));
+              K := PVarFind(Sess^[VmSess].V, Sess^[VmSess].N, CellPStr(A0));
               If IsSet Then
               Begin
                 If K < 0 Then
                 Begin
-                  If Sess[VmSess].N >= MaxSVar Then
+                  If Sess^[VmSess].N >= MaxSVar Then
                   Begin
                     VmFail('trop de variables de session');
                     Exit;
                   End;
-                  K := Sess[VmSess].N;
-                  Inc(Sess[VmSess].N);
-                  Sess[VmSess].V[K].Name := CellPStr(A0);
-                  Sess[VmSess].V[K].P := Nil;
+                  K := Sess^[VmSess].N;
+                  Inc(Sess^[VmSess].N);
+                  Sess^[VmSess].V[K].Name := CellPStr(A0);
+                  Sess^[VmSess].V[K].P := Nil;
                 End;
-                PVarSet(Sess[VmSess].V[K], V);
+                PVarSet(Sess^[VmSess].V[K], V);
               End
-              Else If K >= 0 Then PVarGet(Sess[VmSess].V[K], R)
+              Else If K >= 0 Then PVarGet(Sess^[VmSess].V[K], R)
               Else MkNil(R);
             End;
-          mSessionID : MkStr(Sess[VmSess].Id, R);
+          mSessionID : MkStr(Sess^[VmSess].Id, R);
           mTimeout :
-            If IsSet Then Sess[VmSess].Timeout := CellInt(V) Else MkInt(Sess[VmSess].Timeout, R);
-          mAbandon : Sess[VmSess].Timeout := 0;
+            If IsSet Then Sess^[VmSess].Timeout := CellInt(V) Else MkInt(Sess^[VmSess].Timeout, R);
+          mAbandon : Sess^[VmSess].Timeout := 0;
         Else
           VmFail('Session.' + MemberNames[M] + ' inconnu');
         End;
@@ -14769,6 +18655,13 @@ Begin
   K := Pos(':', D);
   Drv := LoStr(Copy(D, 1, K - 1));
   D := Copy(D, K + 1, 255);
+  If Drv = 'btrieve' Then
+  Begin
+    { new PDO('btrieve:C:\DONNEES') ou 'btrieve:folder=C:\DONNEES' }
+    If Pos('=', D) = 0 Then D := 'Folder=' + D;
+    PConnPdo := 'Driver=Btrieve;' + D;
+    Exit;
+  End;
   If Drv = 'pgsql' Then R := 'Driver=PostgreSQL' Else R := 'Driver=MariaDB';
   { les cles de la DSN (host, port, dbname, user, password) : comme la chaine d'ADO }
   R := R + ';' + D;
@@ -16464,14 +20357,14 @@ Begin
     pfSessionId :
       Begin
         SessEnsure;
-        MkStr(Sess[VmSess].Id, R);
+        MkStr(Sess^[VmSess].Id, R);
       End;
     pfSessionDestroy, pfSessionUnset :
       Begin
         SessEnsure;
-        For K := 0 To Sess[VmSess].N - 1 Do PVarFree(Sess[VmSess].V[K]);
-        Sess[VmSess].N := 0;
-        If Id = pfSessionDestroy Then Sess[VmSess].Timeout := 0;
+        For K := 0 To Sess^[VmSess].N - 1 Do PVarFree(Sess^[VmSess].V[K]);
+        Sess^[VmSess].N := 0;
+        If Id = pfSessionDestroy Then Sess^[VmSess].Timeout := 0;
         MkBool(True, R);
       End;
     pfSessionStatus : MkInt(2, R);
@@ -17428,8 +21321,8 @@ Begin
   B := VmHdr;
   BufInit(VmHdr);
   If VmNewSess And (VmSess >= 0) Then
-    BufAdd(B, 'Set-Cookie: ASPSESSIONID=' + Sess[VmSess].Id + '; path=/' + Crlf);
-  If (VmSess >= 0) And (Sess[VmSess].Timeout = 0) Then SessFree(VmSess);
+    BufAdd(B, 'Set-Cookie: ASPSESSIONID=' + Sess^[VmSess].Id + '; path=/' + Crlf);
+  If (VmSess >= 0) And (Sess^[VmSess].Timeout = 0) Then SessFree(VmSess);
   BufAdd(B, 'Cache-Control: private' + Crlf);
   Ct := VmCType;
   If VmCharset <> '' Then Ct := Ct + '; charset=' + VmCharset;
@@ -17515,7 +21408,7 @@ Procedure VmHouse;
 Var K : LongInt;
 Begin
   For K := 0 To MaxSess - 1 Do
-    If Sess[K].Used And (NowUnix - Sess[K].Last > Sess[K].Timeout * 60 + 60) Then SessFree(K);
+    If Sess^[K].Used And (NowUnix - Sess^[K].Last > Sess^[K].Timeout * 60 + 60) Then SessFree(K);
   DbHouse;
 End;
 
@@ -17816,10 +21709,10 @@ Function VVar(Name : String; Create : Boolean) : LongInt;
 Var S : LongInt;
 Begin
   S := FindSym(Name);
-  If (S >= 0) And (Syms[S].Kind In [skVar, skConst, skProc, skFunc, skObj]) Then
+  If (S >= 0) And (Syms^[S].Kind In [skVar, skConst, skProc, skFunc, skObj]) Then
   Begin
     { variable locale d'une autre procedure : pas visible }
-    If (Syms[S].Kind = skVar) And (Syms[S].Lvl > 0) And (Syms[S].Lvl <> CurLvl) Then S := -1
+    If (Syms^[S].Kind = skVar) And (Syms^[S].Lvl > 0) And (Syms^[S].Lvl <> CurLvl) Then S := -1
     Else
     Begin
       VVar := S;
@@ -17829,10 +21722,10 @@ Begin
   VVar := -1;
   If Not Create Then Exit;
   S := AddSym(Name, skVar);
-  Syms[S].Ty := TyVar;
-  Syms[S].Adr := AllocVar(1);
+  Syms^[S].Ty := TyVar;
+  Syms^[S].Adr := AllocVar(1);
   If CurLvl = 0 Then Emit2(opInitS, 0, 0) Else Emit2(opInitS, 1, 0);
-  Pages[CP].Code^[Pages[CP].NCode - 1] := Syms[S].Adr;
+  Pages[CP].Code^[Pages[CP].NCode - 1] := Syms^[S].Adr;
   Emit(1); Emit(1); Emit(cvVar);
   VVar := S;
 End;
@@ -17896,12 +21789,12 @@ Begin
   End;
   If (Open_ And Not IsSym(')')) Or ((Not Open_) And Not Paren And Not VIsEol) Then
     Repeat
-      If N >= Syms[S].NPar Then
+      If N >= Syms^[S].NPar Then
       Begin
-        CError('trop d''arguments pour ' + Syms[S].Name);
+        CError('trop d''arguments pour ' + Syms^[S].Name);
         Exit;
       End;
-      K := Syms[S].PBase + N;
+      K := Syms^[S].PBase + N;
       If PRef[K] Then
       Begin
         { variable simple : son adresse ; sinon une variable temporaire }
@@ -17915,7 +21808,7 @@ Begin
           If Simple Then
           Begin
             T := VVar(TokS, False);
-            Simple := (T >= 0) And (Syms[T].Kind = skVar);
+            Simple := (T >= 0) And (Syms^[T].Kind = skVar);
           End;
         End;
         If Simple Then
@@ -17944,9 +21837,9 @@ Begin
     Until CErr <> '';
   If Open_ Then VExpect(')');
   { arguments omis : vides }
-  While N < Syms[S].NPar Do
+  While N < Syms^[S].NPar Do
   Begin
-    K := Syms[S].PBase + N;
+    K := Syms^[S].PBase + N;
     If PRef[K] Then
     Begin
       Tmp := AllocVar(1);
@@ -17956,13 +21849,13 @@ Begin
     Inc(N);
   End;
   Emit(opCall);
-  If Syms[S].Adr < 0 Then
+  If Syms^[S].Adr < 0 Then
   Begin
-    Emit(Syms[S].Patch);
-    Syms[S].Patch := Here - 1;
+    Emit(Syms^[S].Patch);
+    Syms^[S].Patch := Here - 1;
   End
-  Else Emit(Syms[S].Adr);
-  Emit(N); Emit(CurLvl - Syms[S].Lvl);
+  Else Emit(Syms^[S].Adr);
+  Emit(N); Emit(CurLvl - Syms^[S].Lvl);
 End;
 
 { fonctions de VBScript : nom -> fonction de la machine }
@@ -18148,22 +22041,22 @@ Begin
     Exit;
   End;
   S := VVar(Nm, False);
-  If (S >= 0) And (Syms[S].Kind = skObj) Then
+  If (S >= 0) And (Syms^[S].Kind = skObj) Then
   Begin
     VNext;
-    Emit1(opIsObj, Syms[S].Adr);
+    Emit1(opIsObj, Syms^[S].Adr);
     D.Kind := dkValue; D.Ty := TyVar;
     VSelectors(D, False);
     DesLoad(D);
     Exit;
   End;
-  If (S >= 0) And (Syms[S].Kind = skConst) Then
+  If (S >= 0) And (Syms^[S].Kind = skConst) Then
   Begin
     VNext;
-    EmitConst(Syms[S].CV);
+    EmitConst(Syms^[S].CV);
     Exit;
   End;
-  If (S >= 0) And (Syms[S].Kind = skFunc) Then
+  If (S >= 0) And (Syms^[S].Kind = skFunc) Then
   Begin
     VNext;
     VCall(S, True);
@@ -18183,7 +22076,7 @@ Begin
     DesLoad(D);
     Exit;
   End;
-  If (S >= 0) And (Syms[S].Kind = skProc) Then
+  If (S >= 0) And (Syms^[S].Kind = skProc) Then
   Begin
     CError('Sub employ'#130'e dans une expression : ' + Nm);
     Exit;
@@ -18350,15 +22243,15 @@ Begin
   End;
   Nm := TokS;
   S := VVar(Nm, False);
-  If (S >= 0) And (Syms[S].Kind = skObj) Then
+  If (S >= 0) And (Syms^[S].Kind = skObj) Then
   Begin
     VNext;
-    Emit1(opIsObj, Syms[S].Adr);
+    Emit1(opIsObj, Syms^[S].Adr);
     D.Kind := dkValue; D.Ty := TyVar;
     VSelectors(D, True);
     Exit;
   End;
-  If (S >= 0) And (Syms[S].Kind = skFunc) And (CurLvl = Syms[S].Lvl + 1) Then
+  If (S >= 0) And (Syms^[S].Kind = skFunc) And (CurLvl = Syms^[S].Lvl + 1) Then
   Begin
     { valeur de la fonction : cellule 3 du cadre }
     VNext;
@@ -18393,13 +22286,13 @@ Begin
     Else
     Begin
       S := FindSym(Nm);
-      If (S < 0) Or (Syms[S].Kind <> skVar) Or (Syms[S].Lvl <> CurLvl) Then
+      If (S < 0) Or (Syms^[S].Kind <> skVar) Or (Syms^[S].Lvl <> CurLvl) Then
       Begin
         S := AddSym(Nm, skVar);
-        Syms[S].Ty := TyVar;
-        Syms[S].Adr := AllocVar(1);
+        Syms^[S].Ty := TyVar;
+        Syms^[S].Adr := AllocVar(1);
       End;
-      If CurLvl = 0 Then Emit2(opInitS, 0, Syms[S].Adr) Else Emit2(opInitS, 1, Syms[S].Adr);
+      If CurLvl = 0 Then Emit2(opInitS, 0, Syms^[S].Adr) Else Emit2(opInitS, 1, Syms^[S].Adr);
       Emit(1); Emit(1); Emit(cvVar);
     End;
     If IsSym('(') Then
@@ -18418,12 +22311,12 @@ Begin
         If Re And Pres Then
         Begin
           { ancien tableau en premier argument }
-          A := Syms[S].Adr;
+          A := Syms^[S].Adr;
           If CurLvl = 0 Then Emit1(opLdG, A) Else Emit1(opLdL, A);
           Emit2(opCallB, bReDim, N + 1);
         End
         Else Emit2(opCallB, bMakeArr, N);
-        If CurLvl = 0 Then Emit1(opStG, Syms[S].Adr) Else Emit1(opStL, Syms[S].Adr);
+        If CurLvl = 0 Then Emit1(opStG, Syms^[S].Adr) Else Emit1(opStL, Syms^[S].Adr);
       End;
     End;
     If IsSym(',') Then VNext Else Break;
@@ -18714,7 +22607,7 @@ Begin
   VNext;
   S := -1;
   For K := NSym - 1 DownTo 0 Do
-    If (Syms[K].Name = Nm) And ((Syms[K].Kind = skProc) Or (Syms[K].Kind = skFunc)) Then
+    If (Syms^[K].Name = Nm) And ((Syms^[K].Kind = skProc) Or (Syms^[K].Kind = skFunc)) Then
     Begin
       S := K;
       Break;
@@ -18732,20 +22625,20 @@ Begin
   End;
   Emit1(opJmp, 0);
   J := Here - 1;
-  Syms[S].Adr := Here;
-  PatchChain(Syms[S].Patch, Here);
-  Syms[S].Patch := -1;
+  Syms^[S].Adr := Here;
+  PatchChain(Syms^[S].Patch, Here);
+  Syms^[S].Patch := -1;
   Save := NSym; SLoc := LocTop; SMax := LocMax; SExit := VbExitSub; SIn := VbInSub;
   Inc(CurLvl);
   VbExitSub := -1; VbInSub := S;
-  LocTop := 4 + Syms[S].NPar; LocMax := LocTop;
-  Emit2(opEnter, 0, Syms[S].NPar);
+  LocTop := 4 + Syms^[S].NPar; LocMax := LocTop;
+  Emit2(opEnter, 0, Syms^[S].NPar);
   EnterAt := Here - 2;
-  For K := 0 To Syms[S].NPar - 1 Do
+  For K := 0 To Syms^[S].NPar - 1 Do
   Begin
-    P := Syms[S].PBase + K;
+    P := Syms^[S].PBase + K;
     T := AddSym(PName[P], skVar);
-    Syms[T].Ty := TyVar; Syms[T].Lvl := CurLvl; Syms[T].Adr := 4 + K; Syms[T].Ref := PRef[P];
+    Syms^[T].Ty := TyVar; Syms^[T].Lvl := CurLvl; Syms^[T].Adr := 4 + K; Syms^[T].Ref := PRef[P];
   End;
   VBlock('END', '', '', '');
   VExpect('END');
@@ -18863,11 +22756,11 @@ Begin
       Else
       Begin
         T := VVar(TokS, False);
-        If (T >= 0) And (Syms[T].Kind = skConst) Then C := Syms[T].CV Else CError('constante attendue');
+        If (T >= 0) And (Syms^[T].Kind = skConst) Then C := Syms^[T].CV Else CError('constante attendue');
         VNext;
       End;
       S := AddSym(Nm, skConst);
-      Syms[S].CV := C; Syms[S].Ty := TyVar;
+      Syms^[S].CV := C; Syms^[S].Ty := TyVar;
       If IsSym(',') Then VNext Else Break;
     Until CErr <> '';
     Exit;
@@ -18973,11 +22866,11 @@ Begin
     VNext;
     Nm := TokS;
     S := VVar(Nm, False);
-    If (S >= 0) And ((Syms[S].Kind = skProc) Or (Syms[S].Kind = skFunc)) Then
+    If (S >= 0) And ((Syms^[S].Kind = skProc) Or (Syms^[S].Kind = skFunc)) Then
     Begin
       VNext;
       VCall(S, True);
-      If Syms[S].Kind = skFunc Then Emit(opPop);
+      If Syms^[S].Kind = skFunc Then Emit(opPop);
     End
     Else
     Begin
@@ -18993,11 +22886,11 @@ Begin
   If Nm = 'SET' Then VNext;
   Nm := TokS;
   S := VVar(Nm, False);
-  If (S >= 0) And ((Syms[S].Kind = skProc) Or ((Syms[S].Kind = skFunc) And (CurLvl <> Syms[S].Lvl + 1))) Then
+  If (S >= 0) And ((Syms^[S].Kind = skProc) Or ((Syms^[S].Kind = skFunc) And (CurLvl <> Syms^[S].Lvl + 1))) Then
   Begin
     VNext;
     VCall(S, False);
-    If Syms[S].Kind = skFunc Then Emit(opPop);
+    If Syms^[S].Kind = skFunc Then Emit(opPop);
     Exit;
   End;
   If (S < 0) And VbBuiltin(Nm, K) Then
@@ -19066,7 +22959,7 @@ Begin
       If Depth = 0 Then
       Begin
         If IsF Then S := AddSym(Nm, skFunc) Else S := AddSym(Nm, skProc);
-        Syms[S].Adr := -1; Syms[S].PBase := NParT; Syms[S].Lvl := 0; Syms[S].RetTy := TyVar; Syms[S].Ty := TyVar;
+        Syms^[S].Adr := -1; Syms^[S].PBase := NParT; Syms^[S].Lvl := 0; Syms^[S].RetTy := TyVar; Syms^[S].Ty := TyVar;
         VNext;
         N := 0;
         If IsSym('(') Then
@@ -19101,7 +22994,7 @@ Begin
             If IsSym(',') Then VNext;
           End;
         End;
-        Syms[S].NPar := N;
+        Syms^[S].NPar := N;
       End;
       Inc(Depth);
     End
@@ -19134,7 +23027,7 @@ Begin
   NVbWith := 0; VbExitSub := -1; VbExitFor := -1; VbExitDo := -1; VbInSub := -1;
   PredefSyms;
   Dummy := AddSym('ERR', skObj);
-  Syms[NSym - 1].Adr := obErr; Syms[NSym - 1].Ty := TyVar;
+  Syms^[NSym - 1].Adr := obErr; Syms^[NSym - 1].Ty := TyVar;
   { premier passage }
   SPos := 0; SLine := 1; InHtml := True; InEcho := False;
   VNext;
@@ -19932,7 +23825,7 @@ Begin
   End;
   S := -1;
   For K := NSym - 1 DownTo 0 Do
-    If (Syms[K].Kind = skVar) And (Syms[K].Name = '$' + Copy(Name, 1, 30)) Then
+    If (Syms^[K].Kind = skVar) And (Syms^[K].Name = '$' + Copy(Name, 1, 30)) Then
     Begin
       S := K;
       Break;
@@ -19940,8 +23833,8 @@ Begin
   If S < 0 Then
   Begin
     S := AddSym('$' + Copy(Name, 1, 30), skVar);
-    Syms[S].Ty := TyVar;
-    Syms[S].Adr := AllocVar(1);
+    Syms^[S].Ty := TyVar;
+    Syms^[S].Adr := AllocVar(1);
   End;
   DesFromSym(S, D);
 End;
@@ -20300,7 +24193,7 @@ Begin
   PExpect('(');
   If Not IsSym(')') Then
     Repeat
-      If N >= Syms[S].NPar Then
+      If N >= Syms^[S].NPar Then
       Begin
         { arguments en trop : evalues puis oublies }
         Dummy := PExpr;
@@ -20308,7 +24201,7 @@ Begin
       End
       Else
       Begin
-        P := Syms[S].PBase + N;
+        P := Syms^[S].PBase + N;
         If PRef[P] Then
         Begin
           { &$x : adresse de la variable }
@@ -20345,11 +24238,11 @@ Begin
       If IsSym(',') Then PNext Else Break;
     Until (CErr <> '') Or IsSym(')');
   PExpect(')');
-  If N > Syms[S].NPar Then N := Syms[S].NPar;
+  If N > Syms^[S].NPar Then N := Syms^[S].NPar;
   { valeurs par defaut }
-  While N < Syms[S].NPar Do
+  While N < Syms^[S].NPar Do
   Begin
-    K := Syms[S].PBase + N;
+    K := Syms^[S].PBase + N;
     If PRef[K] Then
     Begin
       Tmp := AllocVar(1);
@@ -20359,18 +24252,18 @@ Begin
     Else If PDefK[K] = 2 Then Emit1(opPhp, psNewArr)
     Else If CErr = '' Then
     Begin
-      CError('argument manquant pour ' + Syms[S].Name + '()');
+      CError('argument manquant pour ' + Syms^[S].Name + '()');
       Exit;
     End;
     Inc(N);
   End;
   Emit(opCall);
-  If Syms[S].Adr < 0 Then
+  If Syms^[S].Adr < 0 Then
   Begin
-    Emit(Syms[S].Patch);
-    Syms[S].Patch := Here - 1;
+    Emit(Syms^[S].Patch);
+    Syms^[S].Patch := Here - 1;
   End
-  Else Emit(Syms[S].Adr);
+  Else Emit(Syms^[S].Adr);
   Emit(N); Emit(CurLvl);
 End;
 
@@ -20379,7 +24272,7 @@ Var K : LongInt;
 Begin
   PFindFn := -1;
   For K := 0 To NSym - 1 Do
-    If (Syms[K].Kind = skFunc) And (Syms[K].Name = Nm) Then
+    If (Syms^[K].Kind = skFunc) And (Syms^[K].Name = Nm) Then
     Begin
       PFindFn := K;
       Exit;
@@ -20589,13 +24482,13 @@ Begin
       Exit;
     End;
     S := AddSym(UpStr(TokS), skConst);
-    Syms[S].Lvl := 0;
+    Syms^[S].Lvl := 0;
     PNext;
     PExpect(',');
     If ConstExprP(C) Then
     Begin
-      Syms[S].CV := C;
-      Syms[S].Ty := TyVar;
+      Syms^[S].CV := C;
+      Syms^[S].Ty := TyVar;
     End;
     PExpect(')');
     Emit1(opPushB, 1);
@@ -20611,13 +24504,13 @@ Begin
       Exit;
     End;
     J := FindSym(UpStr(TokS));
-    If Not ((J >= 0) And (Syms[J].Kind = skConst)) Then J := -1;
+    If Not ((J >= 0) And (Syms^[J].Kind = skConst)) Then J := -1;
     If Nm = 'DEFINED' Then
     Begin
       Emit1(opPushB, Ord((J >= 0) Or PConst(UpStr(TokS), C)));
       PCall := TyBool;
     End
-    Else If J >= 0 Then EmitConst(Syms[J].CV)
+    Else If J >= 0 Then EmitConst(Syms^[J].CV)
     Else If PConst(UpStr(TokS), C) Then EmitConst(C)
     Else CError('constante inconnue : ' + TokS);
     PNext;
@@ -20761,7 +24654,7 @@ Begin
     Else
     Begin
       S := FindSym(Nm);
-      If (S >= 0) And (Syms[S].Kind = skConst) Then C := Syms[S].CV
+      If (S >= 0) And (Syms^[S].Kind = skConst) Then C := Syms^[S].CV
       Else
       Begin
         CError('constante attendue : ' + Nm);
@@ -21241,9 +25134,9 @@ Begin
     Exit;
   End;
   S := FindSym(Nm);
-  If (S >= 0) And (Syms[S].Kind = skConst) Then
+  If (S >= 0) And (Syms^[S].Kind = skConst) Then
   Begin
-    EmitConst(Syms[S].CV);
+    EmitConst(Syms^[S].CV);
     Exit;
   End;
   If (Nm = '__FILE__') Or (Nm = '__DIR__') Then
@@ -21253,7 +25146,7 @@ Begin
   End;
   If (Nm = '__FUNCTION__') Then
   Begin
-    If PInFn >= 0 Then EmitStr(Syms[PInFn].Name) Else EmitStr('');
+    If PInFn >= 0 Then EmitStr(Syms^[PInFn].Name) Else EmitStr('');
     Exit;
   End;
   CError('constante inconnue : ' + Nm);
@@ -22109,20 +26002,20 @@ Begin
   End;
   Emit1(opJmp, 0);
   J := Here - 1;
-  Syms[S].Adr := Here;
-  PatchChain(Syms[S].Patch, Here);
-  Syms[S].Patch := -1;
+  Syms^[S].Adr := Here;
+  PatchChain(Syms^[S].Patch, Here);
+  Syms^[S].Patch := -1;
   Save := NSym; SLoc := LocTop; SMax := LocMax; SExit := PFnExit; SIn := PInFn; SLoop := LoopDepth;
   Inc(CurLvl);
   PFnExit := -1; PInFn := S; LoopDepth := 0;
-  LocTop := 4 + Syms[S].NPar; LocMax := LocTop;
-  Emit2(opEnter, 0, Syms[S].NPar);
+  LocTop := 4 + Syms^[S].NPar; LocMax := LocTop;
+  Emit2(opEnter, 0, Syms^[S].NPar);
   EnterAt := Here - 2;
-  For K := 0 To Syms[S].NPar - 1 Do
+  For K := 0 To Syms^[S].NPar - 1 Do
   Begin
-    P := Syms[S].PBase + K;
+    P := Syms^[S].PBase + K;
     T := AddSym('$' + Copy(PName[P], 1, 30), skVar);
-    Syms[T].Ty := TyVar; Syms[T].Lvl := CurLvl; Syms[T].Adr := 4 + K; Syms[T].Ref := PRef[P];
+    Syms^[T].Ty := TyVar; Syms^[T].Lvl := CurLvl; Syms^[T].Adr := 4 + K; Syms^[T].Ref := PRef[P];
   End;
   PExpect('{');
   While (CErr = '') And (Tok <> tkEof) And Not IsSym('}') Do PStatement;
@@ -22149,7 +26042,7 @@ Begin
     If CurLvl > 0 Then
     Begin
       S := AddSym('$' + Copy(TokS, 1, 30), skVar);
-      Syms[S].Ty := TyVar; Syms[S].Lvl := 0; Syms[S].Adr := PGlobSlot(TokS);
+      Syms^[S].Ty := TyVar; Syms^[S].Lvl := 0; Syms^[S].Adr := PGlobSlot(TokS);
     End;
     PNext;
     If IsSym(',') Then PNext Else Break;
@@ -22161,7 +26054,7 @@ Procedure PStaticStmt;
 Var S, Flag, Slot, J : LongInt; Nm, Fn : String; D : TDes;
 Begin
   PNext;
-  If PInFn >= 0 Then Fn := Syms[PInFn].Name Else Fn := '';
+  If PInFn >= 0 Then Fn := Syms^[PInFn].Name Else Fn := '';
   Repeat
     If Tok <> tkVar Then
     Begin
@@ -22175,7 +26068,7 @@ Begin
     If CurLvl > 0 Then
     Begin
       S := AddSym('$' + Copy(Nm, 1, 30), skVar);
-      Syms[S].Ty := TyVar; Syms[S].Lvl := 0; Syms[S].Adr := Slot;
+      Syms^[S].Ty := TyVar; Syms^[S].Lvl := 0; Syms^[S].Adr := Slot;
     End;
     If IsSym('=') Then
     Begin
@@ -22430,13 +26323,13 @@ Begin
       PNext;
       Repeat
         S := AddSym(TokS, skConst);
-        Syms[S].Lvl := 0;
+        Syms^[S].Lvl := 0;
         PNext;
         PExpect('=');
         If ConstExprP(C) Then
         Begin
-          Syms[S].CV := C;
-          Syms[S].Ty := TyVar;
+          Syms^[S].CV := C;
+          Syms^[S].Ty := TyVar;
         End;
         If IsSym(',') Then PNext Else Break;
       Until CErr <> '';
@@ -22513,7 +26406,7 @@ Begin
           Exit;
         End;
         S := AddSym(Nm, skFunc);
-        Syms[S].Adr := -1; Syms[S].PBase := NParT; Syms[S].Lvl := 0; Syms[S].RetTy := TyVar; Syms[S].Ty := TyVar;
+        Syms^[S].Adr := -1; Syms^[S].PBase := NParT; Syms^[S].Lvl := 0; Syms^[S].RetTy := TyVar; Syms^[S].Ty := TyVar;
         PNext;
         PNext;
         N := 0;
@@ -22562,7 +26455,7 @@ Begin
           End;
           If IsSym(',') Then PNext;
         End;
-        Syms[S].NPar := N;
+        Syms^[S].NPar := N;
       End;
       Continue;
     End;
@@ -26125,6 +30018,11 @@ Begin
 End;
 
 BEGIN
+  { grandes tables dans le tas (a zero, comme les variables globales) }
+  GetMem(Syms, SizeOf(TSymArr));
+  FillChar(Syms^, SizeOf(TSymArr), 0);
+  GetMem(Sess, SizeOf(TSessArr));
+  FillChar(Sess^, SizeOf(TSessArr), 0);
   Quiet := False;
   ServiceMode := False;
   Arg1 := '';

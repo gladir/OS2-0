@@ -1489,6 +1489,17 @@ ASP : Server.CreateObject("ADODB.Connection"), .Open, .Execute, Rs("Nom"),
 Rs.EOF, Rs.MoveNext. Une page qui attend sa base ne bloque pas le serveur ;
 les connexions restent en reserve d'une requete a l'autre. Pas de TLS vers
 la base ni de SQL Server pour l'instant. WEBSRV /DBTEST : MD5, SHA-1, SCRAM.
+Bases Btrieve locales, en lecture et en ecriture, sans BTRIEVE.EXE :
+  Connexion := Database.Connect('FOLDER=madossierbtrieve');
+un dossier de fichiers .DAT decrit par FILE.DDF, FIELD.DDF et INDEX.DDF
+(Xtrieve) ; chemin relatif : dossier de la page. ASP : Cn.Open
+"FOLDER=..." ; PHP : new PDO('btrieve:dossier'). SQL : SELECT (WHERE,
+GROUP BY, HAVING, ORDER BY, DISTINCT, TOP, LIMIT, COUNT/SUM/AVG/MIN/MAX,
+LIKE, IN, BETWEEN), INSERT, UPDATE, DELETE, CREATE TABLE (DDF crees comme
+Xtrieve), CREATE INDEX, DROP TABLE. Format original de Btrieve 5.x
+(FCR, arbres B, doublons, listes libres, ACS, tous les types de cles) ;
+les fichiers 6.x, a longueur variable ou compresses sont en lecture
+seule (erreur 46). Pas de JOIN ; chaines de 255 caracteres au plus.
 PHP compile : les pages .php (lexique et fonctions du compilateur PHPCW32
 de DEV-COOLS, recrits dans WEBSRV.PAS) sont compilees une fois vers la
 machine des pages PSP et ASP. <?php ?>, <?= ?>, interpolation, heredoc,

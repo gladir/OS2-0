@@ -1576,6 +1576,40 @@ END.
 	<li><code>WEBSRV /DBTEST</code> vérifie MD5, SHA-1, PBKDF2 et SCRAM-SHA-256 (vecteur de la RFC 7677).</li>
 </ul>
 
+<h4>Bases Btrieve locales (FOLDER=)</h4>
+
+Une page PSP, ASP ou PHP peut aussi travailler, en lecture et en écriture, sur une base <b>Btrieve</b> locale : un dossier de fichiers de données (<code>.DAT</code>, <code>.BTR</code>…) décrit par le dictionnaire d'<b>Xtrieve</b> / Btrieve SQL (<code>FILE.DDF</code>, <code>FIELD.DDF</code>, <code>INDEX.DDF</code>). Le moteur Btrieve et sa couche SQL sont écrits dans WEBSRV.PAS : aucun BTRIEVE.EXE, BTRIEVE.NLM ni WBTRV32.DLL n'est nécessaire.
+
+<pre>
+&lt;%
+Var
+  Connexion : DatabaseConnection;
+  Resultats : RecordSet;
+BEGIN
+  Connexion := Database.Connect('FOLDER=madossierbtrieve');
+  Resultats := Connexion.Query('SELECT "ID Number", "Last Name", City FROM Customers ORDER BY "Last Name"');
+  While Not Resultats.Eof Do
+  Begin
+    WriteLn(Resultats['Last Name'] + ' (' + Resultats['City'] + ')');
+    Resultats.Next;
+  End;
+  Resultats.Close;
+  Connexion.Execute('INSERT INTO Customers ("ID Number", "Last Name", City) VALUES (300, ' + Connexion.Quote('L''Heureux') + ', ''Laval'')');
+  Connexion.Execute('UPDATE Customers SET City = ''Sherbrooke'' WHERE "ID Number" = 300');
+  Connexion.Execute('DELETE FROM Customers WHERE "ID Number" = 300');
+  Connexion.Close;
+END.
+%&gt;
+</pre>
+
+<ul>
+	<li><b>Chaîne de connexion</b> : <code>FOLDER=dossier</code> (ou <code>Directory=</code>, <code>Data Directory=</code>, ou <code>Provider=Btrieve;Database=dossier</code>). Un chemin relatif part du dossier de la page (<code>madossierbtrieve</code> pour <code>C:\WWW\SITE1\index.psp</code> → <code>C:\WWW\SITE1\madossierbtrieve</code>), un chemin qui commence par <code>/</code> part de la racine du site ; un chemin complet (<code>D:\DONNEES\BTR</code>) est pris tel quel. ASP : <code>Cn.Open "FOLDER=madossierbtrieve"</code> ; PHP : <code>new PDO('btrieve:madossierbtrieve')</code> (<code>query</code>, <code>exec</code>, <code>prepare</code>/<code>execute</code>, <code>lastInsertId</code>).</li>
+	<li><b>SQL</b> : <code>SELECT</code> (<code>DISTINCT</code>, <code>TOP n</code>, <code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>ORDER BY</code> par expression, alias ou position, <code>LIMIT</code>/<code>OFFSET</code>, <code>COUNT</code>, <code>SUM</code>, <code>AVG</code>, <code>MIN</code>, <code>MAX</code>, <code>LIKE</code>, <code>IN</code>, <code>BETWEEN</code>, <code>IS NULL</code>, <code>UPPER</code>, <code>LOWER</code>, <code>TRIM</code>, <code>SUBSTRING</code>, <code>CONCAT</code>, <code>ROUND</code>, <code>COALESCE</code>…), <code>INSERT</code> (plusieurs lignes ; <code>AUTOINC</code>/<code>IDENTITY</code> → <code>lastInsertId</code>), <code>UPDATE</code>, <code>DELETE</code>, <code>CREATE TABLE</code> (types SQL usuels, <code>PRIMARY KEY</code>, <code>UNIQUE</code>, <code>IDENTITY</code>, <code>USING 'fichier.dat'</code> ; les DDF sont créés s'ils n'existent pas, identiques à ceux d'Xtrieve), <code>CREATE INDEX</code>, <code>DROP TABLE</code>. Noms entre guillemets (<code>"Last Name"</code>) ou crochets. Une clé unique en double rend l'erreur Btrieve 5, une clé non modifiable l'erreur 10.</li>
+	<li><b>Format</b> : le format original de Btrieve 5.x (pages de 512 à 4096 octets, FCR en page 0, pointeurs de 32 bits aux mots inversés, arbres B des index avec leurs pages de 12 octets d'en-tête, chaînes des doublons dans l'enregistrement, listes des enregistrements et des pages libérés, table de tri ACS, tous les types de clés : chaîne, entier, réel, réel BASIC, date, heure, décimal, numérique, monnaie, lstring, zstring, non signé, AUTOINC, clés descendantes, sans égard à la casse, nulles). Les pages sont écrites dans l'ordre et le FCR en dernier, avec ses compteurs (enregistrements, pages, dernière page, octets libres, compteur d'usage) tenus comme le fait Btrieve. Les fichiers de Btrieve 6.x (signature <code>FC</code>, deux FCR, table PAT), à longueur variable ou compressés se lisent mais ne s'écrivent pas (erreur 46).</li>
+	<li><b>Vérifié</b> : sur les fichiers réels d'un projet de démonstration (CUST.DAT, POL.DAT, FILE/FIELD/INDEX.DDF), 16 séries de 12 000 opérations au hasard (ajouts, suppressions, modifications) comparées à un modèle, puis chaque fichier contrôlé par un vérificateur indépendant (ordre des clés, remplissage des pages, compteurs, chaînes des doublons, listes libres) ; et dans OS/2-0 même, le moteur compilé par OS2PC. 4 000 requêtes SQL au hasard donnent les mêmes résultats que SQLite.</li>
+	<li><b>Limites</b> : pas de jointures (<code>JOIN</code>) ; chaînes de 255 caractères au plus ; <code>BEGIN</code>, <code>COMMIT</code> et <code>ROLLBACK</code> sont acceptés mais chaque instruction est écrite aussitôt (pas d'annulation) ; pas de verrous partagés avec un autre programme Btrieve qui aurait le fichier ouvert en même temps.</li>
+</ul>
+
 <h4>PHP compilé dans le Serveur Web</h4>
 
 Le Serveur Web exécute aussi les pages <b>.php</b>. Le langage reprend le lexique et la bibliothèque du compilateur <b>PHPCW32</b> du projet DEV-COOLS, réécrits dans WEBSRV.PAS (OS/2-0 reste autonome : rien n'est lu dans un autre projet) et compilés par OS2PC comme le reste du serveur. Il n'y a pas d'interpréteur PHP externe ni de processus par requête : une page .php est <b>compilée une fois</b> vers la même machine que les pages PSP et ASP (instruction <code>opPhp</code> et ses sous-opérations, fonctions intégrées appelées par numéro), gardée tant que le fichier ne change pas, et exécutée par tranches entre lesquelles les autres connexions avancent. Le gestionnaire se coche par site dans la console (<i>Mappages de gestionnaires</i> → <code>*.php : PHP</code>, actif par défaut) et <code>index.php</code> fait partie des documents par défaut. Le Site Web par défaut contient <code>demo.php</code>.
