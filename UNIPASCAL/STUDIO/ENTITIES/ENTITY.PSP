@@ -1,18 +1,21 @@
 <%
-{ UniPascal Studio - une entite : champs, publication (creation ou
-  nouvelle version de la table Btrieve, donnees recopiees), suppression }
+{ UniPascal Studio - une entite : champs (ajouter, modifier, monter,
+  descendre, retirer), apercu de la publication (colonnes ajoutees ou
+  retirees, donnees perdues), publication (nouvelle version de la table
+  Btrieve, donnees recopiees et converties), suppression }
 Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta;
 
 Var
   Rs : RecordSet;
   E : TEntity;
-  Err, Act : String;
-  Id, N : Integer;
+  Err, Act, Url, Prev, L, Rep : String;
+  Id, N, Lost, P : Integer;
 
 Begin
   Require('STUDIO', 'R');
   Id := ParamInt('id', 0); Act := Param('act'); Err := '';
   If Not EntityLoad(Id, E) Then Response.Redirect('/STUDIO/ENTITIES/INDEX.PSP');
+  Url := '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id);
   If IsPost Then
   Begin
     Require('STUDIO', 'W');
@@ -22,23 +25,33 @@ Begin
       If FieldAdd(Id, Param('Name'), Param('Label'), Param('FType'), ParamInt('Size', 60), Ord(ParamBool('Required')),
                   Param('Choices'), Param('Lookup'), Param('Section'), Ord(ParamBool('InList')), Err) Then
       Begin
-        Flash('Champ ajouté.' + IfS(E.Published = 1, ' Publiez de nouveau pour l''ajouter à la table.', ''));
-        Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+        Flash('Champ ajouté.' + IfS(E.Published = 1, ' Publiez pour l''ajouter à la table.', ''));
+        Response.Redirect(Url);
       End;
     End
     Else If Act = 'delfield' Then
     Begin
-      Db.Execute('DELETE FROM StdField WHERE Id = ' + IntToStr(ParamInt('f', 0)) + ' AND EntityId = ' + IntToStr(Id));
-      Audit('StdField', Id, 'Champ retiré', IntToStr(ParamInt('f', 0)));
-      Flash('Champ retiré.' + IfS(E.Published = 1, ' Publiez de nouveau pour l''enlever de la table.', ''));
-      Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+      If FieldDelete(ParamInt('f', 0), Err) Then
+      Begin
+        Flash('Champ retiré (et ses références dans les vues, formulaires, flux et commandes).' +
+              IfS(E.Published = 1, ' Publiez pour enlever la colonne de la table.', ''));
+        Response.Redirect(Url);
+      End;
+    End
+    Else If (Act = 'up') Or (Act = 'down') Then
+    Begin
+      If Act = 'up' Then FieldMove(ParamInt('f', 0), -1) Else FieldMove(ParamInt('f', 0), 1);
+      Response.Redirect(Url);
     End
     Else If Act = 'publish' Then
     Begin
-      If EntityPublish(Id, Err) Then
+      Prev := PublishPreview(Id, Lost);
+      If (Lost > 0) And Not ParamBool('accept') Then
+        Err := IntToStr(Lost) + ' valeur(s) seraient perdues : cochez « J''accepte la perte de ces données » puis publiez.'
+      Else If EntityPublishEx(Id, '', '', Rep, Err) Then
       Begin
-        Flash('Entité publiée : la table Btrieve est prête.');
-        Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id));
+        Flash('Entité publiée : la table Btrieve est prête (' + Rep + ').');
+        Response.Redirect(Url);
       End;
     End
     Else If Act = 'delete' Then
@@ -54,12 +67,9 @@ Begin
   StudioTabs('ENTITIES');
   CmdBegin;
   If E.TableName <> '' Then Cmd('Données', '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
+  Cmd('Commandes', '/STUDIO/COMMANDS/INDEX.PSP?ent=' + E.Name);
   If Can('STUDIO', 'W') Then
-  Begin
-    CmdPost(IfS(E.Published = 1, 'Republier', 'Publier'), '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id) + '&act=publish', '');
-    CmdPost('Supprimer l''entité', '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id) + '&act=delete',
-            'Supprimer l''entité, sa table et ses données ?');
-  End;
+    CmdPost('Supprimer l''entité', Url + '&act=delete', 'Supprimer l''entité, sa table et ses données ?');
   CmdEnd;
   ShowError(Err);
   WriteLn('<p>Nom : <b>' + H(E.Name) + '</b> &middot; table : <b>' + IfS(E.TableName <> '', H(E.TableName + ' / ' + E.FileName),
@@ -69,25 +79,54 @@ Begin
   Rs := Db.Query('SELECT * FROM StdField WHERE EntityId = ' + IntToStr(Id) + ' ORDER BY FormOrder');
   While Not Rs.Eof Do
   Begin
-    Write('<tr><td>' + IntToStr(Rs['FormOrder']) + '</td><td>' + H(Rs['Name']) + '</td><td>' + H(Rs['Label']) + '</td><td>' +
-          H(Rs['FType']) + '</td><td>' + IntToStr(Rs['Size']) + '</td><td>' + IfS(Rs['Required'] = 1, 'oui', '') + '</td><td>' +
-          IfS(Rs['InList'] = 1, 'oui', '') + '</td><td>' + H(Rs['Section']) + '</td><td>' + H(Rs['Choices'] + Rs['LookupEntity']) + '</td><td>');
-    If Can('STUDIO', 'W') Then CmdPost('Retirer', '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id) + '&act=delfield&f=' + IntToStr(Rs['Id']), 'Retirer ce champ ?');
-    WriteLn('</td></tr>');
     N := N + 1;
+    Write('<tr><td>' + IntToStr(N) + '</td><td>' + H(Rs['Name']) + '</td><td>' + H(Rs['Label']) + '</td><td>' +
+          H(Rs['FType']) + '</td><td>' + IfS(Rs['FType'] = 'Décimal', IntToStr(Rs['Size']) + ' déc.',
+          IfS(FieldTypeNum(Rs['FType']), '', IntToStr(FieldCharSize(Rs['FType'], Rs['Size'])))) + '</td><td>' +
+          IfS(Rs['Required'] = 1, 'oui', '') + '</td><td>' + IfS(Rs['InList'] = 1, 'oui', '') + '</td><td>' + H(Rs['Section']) +
+          '</td><td>' + H(Rs['Choices'] + Rs['LookupEntity']) + '</td><td>');
+    If Can('STUDIO', 'W') Then
+    Begin
+      Write(Lnk('/STUDIO/ENTITIES/FIELD.PSP?id=' + IntToStr(Id) + '&f=' + IntToStr(Rs['Id']), 'Modifier') + ' ');
+      CmdPost('&#9650;', Url + '&act=up&f=' + IntToStr(Rs['Id']), '');
+      CmdPost('&#9660;', Url + '&act=down&f=' + IntToStr(Rs['Id']), '');
+      CmdPost('Retirer', Url + '&act=delfield&f=' + IntToStr(Rs['Id']), 'Retirer ce champ ?');
+    End;
+    WriteLn('</td></tr>');
     Rs.Next;
   End;
   Rs.Close;
   GridEnd(N = 0);
+  { apercu de la prochaine publication }
+  Prev := PublishPreview(Id, Lost);
   If Can('STUDIO', 'W') Then
   Begin
+    WriteLn('<h2>Publication</h2>');
+    If Prev = '' Then WriteLn('<p>La table est à jour : rien à publier.</p>')
+    Else
+    Begin
+      WriteLn('<p>La prochaine publication fera :</p><ul>');
+      While Prev <> '' Do
+      Begin
+        P := Pos(Chr(10), Prev);
+        If P = 0 Then P := Length(Prev) + 1;
+        L := Copy(Prev, 1, P - 1);
+        Prev := Copy(Prev, P + 1, 4000);
+        If L <> '' Then WriteLn('<li>' + H(L) + '</li>');
+      End;
+      WriteLn('</ul>');
+      FormBegin(Url + '&act=publish');
+      If Lost > 0 Then FCheck('J''accepte la perte de ces données', 'accept', False);
+      FButtons(IfS(E.Published = 1, 'Republier', 'Publier'), '');
+      FormEnd;
+    End;
     WriteLn('<h2>Ajouter un champ</h2>');
-    FormBegin('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(Id) + '&act=field');
+    FormBegin(Url + '&act=field');
     FText('Nom (identifiant)', 'Name', '', True);
     FText('Libellé', 'Label', '', False);
     FSelect('Type', 'FType', FieldTypes, 'Texte');
-    FText('Taille (texte)', 'Size', '60', False);
-    FText('Choix (A|B|C)', 'Choices', '', False);
+    FText('Taille (texte) ou décimales', 'Size', '60', False);
+    FText('Choix (A|B|C) ou préfixe du numéro', 'Choices', '', False);
     FSelect('Recherche vers', 'Lookup', '=|Account=Compte|Contact=Contact|Product=Produit|User=Utilisateur', '');
     FText('Section du formulaire', 'Section', 'Général', False);
     FCheck('Obligatoire', 'Required', False);

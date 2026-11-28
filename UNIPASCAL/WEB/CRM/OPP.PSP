@@ -1,7 +1,7 @@
 <%
 { UniPascal - fiche d'une opportunite : etapes (avancer, gagner, perdre),
   commande a partir d'une opportunite gagnee }
-Uses UpCore, UpDb, UpSec, UpLayout, UpOpp, UpAcct, UpContac;
+Uses UpCore, UpDb, UpSec, UpLayout, UpOpp, UpAcct, UpContac, UpCmd;
 
 Var
   O : TOpp;
@@ -23,6 +23,7 @@ Begin
   Begin
     Require('CRM', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/OPP.PSP?id=' + IntToStr(Id), Err)
     Else If Act = 'stage' Then
     Begin
       If OppSetStage(Id, Param('to'), Err) Then
@@ -68,6 +69,8 @@ Begin
     Cmd('+ Activité', '/CRM/ACTIVITY.PSP?ent=Opportunity&reg=' + IntToStr(O.Id));
     CmdPost('Supprimer', '/CRM/OPP.PSP?id=' + IntToStr(O.Id) + '&act=delete', 'Supprimer cette opportunité ?');
   End;
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Opportunity', Id, '/CRM/OPP.PSP?id=' + IntToStr(Id));
   CmdEnd;
   ShowError(Err);
   FormBegin('/CRM/OPP.PSP?id=' + IntToStr(O.Id));

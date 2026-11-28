@@ -20,12 +20,14 @@ Const
 Type
   TFieldDef = Record
     Name, Label_, FType, Choices, Lookup, Section : String;
-    Size, Required : Integer;
+    Size, Required, Id : Integer;
+    Pub : Boolean;                { colonne presente dans la table publiee }
   End;
 
 Var
-  FCount : Integer;
+  FCount, FPending : Integer;      { FPending : champs pas encore publies }
   Fld : Array[1..60] Of TFieldDef;
+  FCols : String;
 
 { charge les champs de l'entite dans Fld[1..FCount] (ordre du formulaire
   par defaut de l'entite, sinon FormOrder) }
@@ -49,14 +51,17 @@ Begin
   FCount := FCount + 1;
   Fld[FCount].Name := Rs['Name']; Fld[FCount].Label_ := Rs['Label']; Fld[FCount].FType := Rs['FType'];
   Fld[FCount].Choices := Rs['Choices']; Fld[FCount].Lookup := Rs['LookupEntity']; Fld[FCount].Size := Rs['Size'];
-  Fld[FCount].Required := Rs['Required'];
+  Fld[FCount].Required := Rs['Required']; Fld[FCount].Id := Rs['Id'];
+  Fld[FCount].Pub := Pos('|' + UpperCase(Rs['Name']) + '|', FCols) > 0;
+  If Not Fld[FCount].Pub Then FPending := FPending + 1;
   If Sec <> '' Then Fld[FCount].Section := Sec Else Fld[FCount].Section := Rs['Section'];
 End;
 
 Procedure LoadFields(EntityId : Integer);
 Var Rs : RecordSet; Layout, Part, Sec, Names, Nm : String; P, Q : Integer;
 Begin
-  FCount := 0;
+  FCount := 0; FPending := 0;
+  FCols := TableColumns(DbScalar('SELECT TableName FROM StdEntity WHERE Id = ' + IntToStr(EntityId)));
   Layout := DbScalar('SELECT Layout FROM StdForm WHERE EntityId = ' + IntToStr(EntityId) + ' AND IsDefault = 1');
   If Layout <> '' Then
   Begin
@@ -113,34 +118,44 @@ Begin
 End;
 
 Function SqlValue(K : Integer; V : String) : String;
-Var T : String;
+Var Ok : Boolean;
 Begin
-  T := Fld[K].FType;
-  If (T = 'Nombre') Or (T = 'Recherche') Then SqlValue := IntToStr(Round(NumOf(V)))
-  Else If T = 'Montant' Then SqlValue := SqlN(Round2(NumOf(V)))
-  Else If T = 'Oui/Non' Then SqlValue := IfS((V = '1') Or (UpperCase(V) = 'ON'), '1', '0')
-  Else SqlValue := SqlS(Copy(V, 1, Fld[K].Size));
+  If Fld[K].FType = 'Oui/Non' Then V := IfS((V = '1') Or (UpperCase(V) = 'ON'), '1', '0');
+  SqlValue := ConvValue(Fld[K].FType, Fld[K].Size, Fld[K].Choices, V, Ok);
 End;
 
 Function ValidateForm(Var Err : String) : Boolean;
-Var K : Integer; V : String;
+Var K, J : Integer; V, T, Lb, C : String;
 Begin
   Err := '';
   For K := 1 To FCount Do
-    If Err = '' Then
+    If (Err = '') And Fld[K].Pub And (Fld[K].FType <> 'Numéro auto') Then
     Begin
-      V := Param('F_' + Fld[K].Name);
-      If (Fld[K].Required = 1) And ((V = '') Or ((Fld[K].FType = 'Recherche') And (V = '0'))) Then
-        Err := 'Le champ « ' + Fld[K].Label_ + ' » est obligatoire.'
-      Else If (V <> '') And ((Fld[K].FType = 'Nombre') Or (Fld[K].FType = 'Montant')) And
+      V := Trim(Param('F_' + Fld[K].Name)); T := Fld[K].FType; Lb := '« ' + Fld[K].Label_ + ' »';
+      If (Fld[K].Required = 1) And ((V = '') Or ((T = 'Recherche') And (V = '0'))) Then
+        Err := 'Le champ ' + Lb + ' est obligatoire.'
+      Else If V = '' Then
+      Else If ((T = 'Nombre') Or (T = 'Montant') Or (T = 'Décimal')) And
               Not IsNumeric(StrReplace(StrReplace(V, ',', '.'), ' ', '')) Then
-        Err := '« ' + Fld[K].Label_ + ' » doit être un nombre.'
-      Else If (V <> '') And (Fld[K].FType = 'Date') And Not ValidDate(V) Then
-        Err := '« ' + Fld[K].Label_ + ' » : date AAAA-MM-JJ.'
-      Else If (V <> '') And (Fld[K].FType = 'Choix') And (Pos('|' + V + '|', '|' + Fld[K].Choices + '|') = 0) Then
-        Err := '« ' + Fld[K].Label_ + ' » : choix inconnu.'
-      Else If Length(V) > Fld[K].Size Then
-        If (Fld[K].FType = 'Texte') Then Err := '« ' + Fld[K].Label_ + ' » : ' + IntToStr(Fld[K].Size) + ' caractères au plus.';
+        Err := Lb + ' doit être un nombre.'
+      Else If (T = 'Nombre') And (Int(NumOf(V)) <> NumOf(V)) Then Err := Lb + ' doit être un nombre entier.'
+      Else If (T = 'Date') And Not ValidDate(V) Then Err := Lb + ' : date AAAA-MM-JJ.'
+      Else If (T = 'Date heure') And Not (ValidDate(Copy(V, 1, 10)) And ((Length(V) = 10) Or
+              ((Length(V) = 16) And (Copy(V, 11, 1) = ' ') And (Copy(V, 14, 1) = ':')))) Then
+        Err := Lb + ' : date et heure AAAA-MM-JJ HH:MM.'
+      Else If (T = 'Choix') And (Pos('|' + V + '|', '|' + Fld[K].Choices + '|') = 0) Then Err := Lb + ' : choix inconnu.'
+      Else If (T = 'Courriel') And Not ValidEmail(V) Then Err := Lb + ' : adresse de courriel invalide.'
+      Else If (T = 'Adresse Web') And (Pos('.', V) = 0) Then Err := Lb + ' : adresse Web invalide.'
+      Else If T = 'Téléphone' Then
+      Begin
+        For J := 1 To Length(V) Do
+        Begin
+          C := Copy(V, J, 1);
+          If Pos(C, '0123456789 +-().poste') = 0 Then Err := Lb + ' : numéro de téléphone invalide.';
+        End;
+      End
+      Else If (Not FieldTypeNum(T)) And (Length(V) > FieldCharSize(T, Fld[K].Size)) Then
+        Err := Lb + ' : ' + IntToStr(FieldCharSize(T, Fld[K].Size)) + ' caractères au plus.';
     End;
   ValidateForm := Err = '';
 End;
@@ -158,14 +173,37 @@ Begin
   If Not ValidateForm(Err) Then Exit;
   Cols := ''; Vals := ''; Sets := '';
   For K := 1 To FCount Do
-  Begin
-    If Cols <> '' Then
+    If Fld[K].Pub Then
     Begin
-      Cols := Cols + ', '; Vals := Vals + ', '; Sets := Sets + ', ';
+      If Fld[K].FType = 'Numéro auto' Then
+      Begin
+        { numero attribue a la creation, jamais modifie par le formulaire }
+        If Id = 0 Then
+        Begin
+          If Cols <> '' Then
+          Begin
+            Cols := Cols + ', '; Vals := Vals + ', ';
+          End;
+          Cols := Cols + Fld[K].Name;
+          Vals := Vals + SqlS(NextNumber('X' + E.Name + '.' + Fld[K].Name, Fld[K].Choices));
+        End;
+      End
+      Else
+      Begin
+        If Cols <> '' Then
+        Begin
+          Cols := Cols + ', '; Vals := Vals + ', ';
+        End;
+        If Sets <> '' Then Sets := Sets + ', ';
+        Cols := Cols + Fld[K].Name;
+        Vals := Vals + SqlValue(K, Trim(Param('F_' + Fld[K].Name)));
+        Sets := Sets + Fld[K].Name + ' = ' + SqlValue(K, Trim(Param('F_' + Fld[K].Name)));
+      End;
     End;
-    Cols := Cols + Fld[K].Name;
-    Vals := Vals + SqlValue(K, Param('F_' + Fld[K].Name));
-    Sets := Sets + Fld[K].Name + ' = ' + SqlValue(K, Param('F_' + Fld[K].Name));
+  If Cols = '' Then
+  Begin
+    Err := 'Aucun champ publié : publiez l''entité.';
+    Exit;
   End;
   If Id = 0 Then
   Begin
@@ -176,7 +214,7 @@ Begin
   End
   Else
   Begin
-    Db.Execute('UPDATE ' + E.TableName + ' SET ' + Sets + ' WHERE Id = ' + IntToStr(Id));
+    If Sets <> '' Then Db.Execute('UPDATE ' + E.TableName + ' SET ' + Sets + ' WHERE Id = ' + IntToStr(Id));
     Audit(E.Name, Id, 'Modification', '');
     RunWorkflows(E, Id, 'Modification');
   End;
@@ -196,6 +234,7 @@ Function RecordTitle(Var E : TEntity; Id : Integer) : String;
 Var F : String;
 Begin
   F := DbScalar('SELECT Name FROM StdField WHERE EntityId = ' + IntToStr(E.Id) + ' AND FType = ''Texte'' ORDER BY FormOrder');
+  If (F <> '') And (Pos('|' + UpperCase(F) + '|', TableColumns(E.TableName)) = 0) Then F := '';
   If (F = '') Or (E.TableName = '') Then RecordTitle := E.Label_ + ' #' + IntToStr(Id)
   Else RecordTitle := DbScalar('SELECT ' + F + ' FROM ' + E.TableName + ' WHERE Id = ' + IntToStr(Id));
 End;

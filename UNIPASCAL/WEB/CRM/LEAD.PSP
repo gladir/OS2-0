@@ -1,7 +1,7 @@
 <%
 { UniPascal - fiche d'une piste : enregistrer, qualifier (compte, contact,
   opportunite), disqualifier }
-Uses UpCore, UpDb, UpSec, UpLayout, UpLead;
+Uses UpCore, UpDb, UpSec, UpLayout, UpLead, UpCmd;
 
 Var
   L : TLead;
@@ -23,6 +23,7 @@ Begin
   Begin
     Require('CRM', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/LEAD.PSP?id=' + IntToStr(Id), Err)
     Else If Act = 'qualify' Then
     Begin
       If LeadQualify(Id, OppId, Err) Then
@@ -72,6 +73,8 @@ Begin
     CmdPost('Supprimer', '/CRM/LEAD.PSP?id=' + IntToStr(L.Id) + '&act=delete', 'Supprimer cette piste ?');
   If L.AccountId > 0 Then Cmd('Compte créé', '/CRM/ACCOUNT.PSP?id=' + IntToStr(L.AccountId));
   If L.OppId > 0 Then Cmd('Opportunité créée', '/CRM/OPP.PSP?id=' + IntToStr(L.OppId));
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Lead', Id, '/CRM/LEAD.PSP?id=' + IntToStr(Id));
   CmdEnd;
   ShowError(Err);
   FormBegin('/CRM/LEAD.PSP?id=' + IntToStr(L.Id));

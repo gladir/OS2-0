@@ -1,8 +1,9 @@
 <%
 { UniPascal - liste des comptes (recherche, filtre de statut, pagination) }
-Uses UpCore, UpDb, UpSec, UpLayout;
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
 
 Var
+  CmdSel : Boolean;
   Rs : RecordSet;
   Q, St, Where, Url : String;
   Page, Size, Total, N : Integer;
@@ -28,6 +29,7 @@ Begin
   Cmd('Actifs', '/CRM/ACCOUNTS.PSP?st=Actif');
   Cmd('Inactifs', '/CRM/ACCOUNTS.PSP?st=Inactif');
   Cmd('Tous', '/CRM/ACCOUNTS.PSP');
+  CmdBarList('Account', CmdSel);
   CmdEnd;
   SearchBox('/CRM/ACCOUNTS.PSP', Q, 'Nom, ville ou numéro');
   If Where <> '' Then Where := ' WHERE ' + Where;

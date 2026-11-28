@@ -152,6 +152,12 @@ Begin
   T(Log, 'CREATE TABLE IF NOT EXISTS StdApp (Id IDENTITY PRIMARY KEY, Name VARCHAR(30) UNIQUE, ' +
          'Label VARCHAR(60), Entities VARCHAR(200), Active INTEGER) USING ''STDAPP.DAT''',
          'Table StdApp (applications)');
+  { barre de commandes : boutons ajoutes aux fiches et aux listes d'une
+    entite du Studio ou d'une entite standard (Account, Contact...) }
+  T(Log, 'CREATE TABLE IF NOT EXISTS StdCommand (Id IDENTITY PRIMARY KEY, EntityName VARCHAR(30), ' +
+         'Place VARCHAR(8), Label VARCHAR(40), Action VARCHAR(16), Field VARCHAR(30), Value VARCHAR(200), ' +
+         'WorkflowId INTEGER, RoleName VARCHAR(40), CondField VARCHAR(30), CondOp VARCHAR(4), CondValue VARCHAR(60), ' +
+         'Confirm VARCHAR(120), Position INTEGER, Active INTEGER) USING ''STDCMD.DAT''', 'Table StdCommand (commandes)');
   { --- index des cles etrangeres (recherches par l'arbre B) --- }
   Ix(Log, 'IxUserRole', 'SecUser', 'RoleId');
   Ix(Log, 'IxContactAcct', 'CrmContact', 'AccountId');

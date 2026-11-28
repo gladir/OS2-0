@@ -1,13 +1,15 @@
 <%
 { UniPascal Studio - enregistrements d'une entite (vue choisie : colonnes,
-  filtre, tri), recherche, pagination }
-Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec;
+  filtre, tri), recherche, pagination ; commandes de la liste (Studio >
+  Commandes) sur les lignes cochees }
+Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec, UpCmd;
 
 Var
   Rs, Vw : RecordSet;
   E : TEntity;
-  Cols, C, Where, Order, Q, Nm : String;
+  Cols, C, Where, Order, Q, Nm, Msg, Go, Ids, Self_ : String;
   ViewId, Page, Size, Total, N, P, K : Integer;
+  Sel : Boolean;
 
 Begin
   RequireLogin;
@@ -18,6 +20,19 @@ Begin
     Response.Redirect('/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(E.Id));
   End;
   LoadFields(E.Id);
+  Self_ := '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name + '&view=' + IntToStr(ParamInt('view', 0));
+  If IsPost And (Param('act') = 'cmd') Then
+  Begin
+    { commande de la liste sur les lignes cochees }
+    If Not CsrfOk Then FlashErr('Le formulaire a expiré : recommencez.')
+    Else If CmdRun(ParamInt('cmd', 0), CheckedIds(Param('ids')), Msg, Go) Then
+    Begin
+      If Go <> '' Then Response.Redirect(Go);
+      Flash(Msg);
+    End
+    Else FlashErr(Msg);
+    Response.Redirect(Self_);
+  End;
   ViewId := ParamInt('view', 0);
   If ViewId = 0 Then ViewId := StrToIntDef(DbScalar('SELECT Id FROM StdView WHERE EntityId = ' + IntToStr(E.Id) + ' AND IsDefault = 1'), 0);
   Cols := ListColumns(E.Id); Where := ''; Order := 'Id DESC';
@@ -28,14 +43,19 @@ Begin
     Begin
       If Vw['Columns'] <> '' Then Cols := Vw['Columns'];
       K := FieldIndex(Vw['FilterField']);
-      If (K > 0) And (Vw['FilterOp'] <> '') Then Where := Fld[K].Name + ' ' + Vw['FilterOp'] + ' ' + SqlValue(K, Vw['FilterValue']);
-      If FieldIndex(Vw['SortField']) > 0 Then Order := Vw['SortField'] + IfS(Vw['SortDesc'] = 1, ' DESC', '');
+      If (K > 0) And (Vw['FilterOp'] = 'LIKE') And Fld[K].Pub Then
+        Where := Fld[K].Name + ' LIKE ' + SqlS('%' + Vw['FilterValue'] + '%')
+      Else If (K > 0) And (Vw['FilterOp'] <> '') And Fld[K].Pub Then
+        Where := Fld[K].Name + ' ' + Vw['FilterOp'] + ' ' + SqlValue(K, Vw['FilterValue']);
+      K := FieldIndex(Vw['SortField']);
+      If K > 0 Then
+        If Fld[K].Pub Then Order := Vw['SortField'] + IfS(Vw['SortDesc'] = 1, ' DESC', '');
     End;
     Vw.Close;
   End;
   If Cols = '' Then
     For K := 1 To FCount Do
-      If K <= 5 Then
+      If (K <= 5) And Fld[K].Pub Then
       Begin
         If Cols <> '' Then Cols := Cols + ',';
         Cols := Cols + Fld[K].Name;
@@ -46,7 +66,8 @@ Begin
   Begin
     C := '';
     For K := 1 To FCount Do
-      If (Fld[K].FType = 'Texte') Or (Fld[K].FType = 'Choix') Then
+      If Fld[K].Pub And ((Fld[K].FType = 'Texte') Or (Fld[K].FType = 'Choix') Or (Fld[K].FType = 'Texte long') Or
+         (Fld[K].FType = 'Courriel') Or (Fld[K].FType = 'Téléphone') Or (Fld[K].FType = 'Numéro auto')) Then
       Begin
         If C <> '' Then C := C + ' OR ';
         C := C + Fld[K].Name + ' LIKE ' + SqlS('%' + Q + '%');
@@ -71,13 +92,20 @@ Begin
   End;
   Vw.Close;
   If Can('STUDIO', 'R') Then Cmd('Définition', '/STUDIO/ENTITIES/ENTITY.PSP?id=' + IntToStr(E.Id));
+  CmdBarList(E.Name, Sel);
   CmdEnd;
   SearchBox('/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name, Q, 'Rechercher');
   WriteLn('<input type="hidden" name="e" value="' + E.Name + '">');
   If Where <> '' Then Where := ' WHERE ' + Where;
   Rs := Db.Query('SELECT * FROM ' + E.TableName + Where + ' ORDER BY ' + Order + ' LIMIT ' + IntToStr(Size) + ' OFFSET ' +
                  IntToStr((Page - 1) * Size));
-  Write('<table class="grid" cellspacing="0"><tr><th>N°</th>');
+  If Sel Then
+  Begin
+    WriteLn('<form method="post" action="' + H(Self_ + '&act=cmd') + '"><input type="hidden" name="csrf" value="' + CsrfToken + '">');
+    CmdListButtons(E.Name);
+  End;
+  Ids := '';
+  Write('<table class="grid" cellspacing="0"><tr>' + IfS(Sel, '<th></th>', '') + '<th>N°</th>');
   C := Cols + ',';
   While C <> '' Do
   Begin
@@ -85,13 +113,20 @@ Begin
     Nm := Trim(Copy(C, 1, P - 1));
     C := Copy(C, P + 1, 500);
     K := FieldIndex(Nm);
-    If K > 0 Then Write('<th>' + H(Fld[K].Label_) + '</th>');
+    If K > 0 Then
+      If Fld[K].Pub Then Write('<th>' + H(Fld[K].Label_) + '</th>');
   End;
   WriteLn('</tr>');
   N := 0;
   While Not Rs.Eof Do
   Begin
-    Write('<tr><td>' + Lnk('/STUDIO/ENTITIES/RECORD.PSP?e=' + E.Name + '&id=' + IntToStr(Rs['Id']), IntToStr(Rs['Id'])) + '</td>');
+    Write('<tr>');
+    If Sel Then
+    Begin
+      Write('<td><input type="checkbox" name="s' + IntToStr(Rs['Id']) + '" value="1"></td>');
+      Ids := Ids + IntToStr(Rs['Id']) + ',';
+    End;
+    Write('<td>' + Lnk('/STUDIO/ENTITIES/RECORD.PSP?e=' + E.Name + '&id=' + IntToStr(Rs['Id']), IntToStr(Rs['Id'])) + '</td>');
     C := Cols + ',';
     While C <> '' Do
     Begin
@@ -99,7 +134,8 @@ Begin
       Nm := Trim(Copy(C, 1, P - 1));
       C := Copy(C, P + 1, 500);
       K := FieldIndex(Nm);
-      If K > 0 Then Write('<td>' + ShowValue(Fld[K].FType, Fld[K].Lookup, Rs[Fld[K].Name]) + '</td>');
+      If K > 0 Then
+        If Fld[K].Pub Then Write('<td>' + ShowValue(Fld[K].FType, Fld[K].Lookup, Rs[Fld[K].Name]) + '</td>');
     End;
     WriteLn('</tr>');
     N := N + 1;
@@ -107,6 +143,7 @@ Begin
   End;
   Rs.Close;
   GridEnd(N = 0);
+  If Sel Then WriteLn('<input type="hidden" name="ids" value="' + Ids + '"></form>');
   Pager(Total, Page, Size, '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name + '&view=' + IntToStr(ViewId) + '&q=' + UrlE(Q));
   PageEnd;
 End.

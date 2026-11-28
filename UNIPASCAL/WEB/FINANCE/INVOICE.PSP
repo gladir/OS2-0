@@ -1,6 +1,6 @@
 <%
 { UniPascal - facture : montants, paiements, encaissement, annulation }
-Uses UpCore, UpDb, UpSec, UpLayout, UpInvoic, UpOrder;
+Uses UpCore, UpDb, UpSec, UpLayout, UpInvoic, UpOrder, UpCmd;
 
 Var
   Rs, Iv : RecordSet;
@@ -15,6 +15,7 @@ Begin
   Begin
     Require('FINANCE', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id), Err)
     Else If Act = 'pay' Then
     Begin
       If PaymentAdd(Id, ParamNum('Amount'), Param('Method'), Param('Reference'), Param('PayDate'), Err) Then
@@ -47,6 +48,8 @@ Begin
   Cmd('Compte', '/CRM/ACCOUNT.PSP?id=' + IntToStr(Iv['AccountId']));
   If Can('FINANCE', 'W') And (St = 'Ouverte') And (NumOf(Iv['Paid']) = 0) Then
     CmdPost('Annuler la facture', '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id) + '&act=cancel', 'Annuler cette facture ?');
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Invoice', Id, '/FINANCE/INVOICE.PSP?id=' + IntToStr(Id));
   CmdEnd;
   ShowError(Err);
   WriteLn('<table class="form">');

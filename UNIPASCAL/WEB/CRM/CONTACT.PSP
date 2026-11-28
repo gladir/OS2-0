@@ -1,6 +1,6 @@
 <%
 { UniPascal - fiche d'un contact }
-Uses UpCore, UpDb, UpSec, UpLayout, UpContac, UpActiv;
+Uses UpCore, UpDb, UpSec, UpLayout, UpContac, UpActiv, UpCmd;
 
 Var
   C : TContact;
@@ -23,6 +23,7 @@ Begin
   Begin
     Require('CRM', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/CONTACT.PSP?id=' + IntToStr(Id), Err)
     Else If Act = 'delete' Then
     Begin
       If ContactDelete(Id, Err) Then
@@ -50,6 +51,8 @@ Begin
     Cmd('+ Activité', '/CRM/ACTIVITY.PSP?ent=Contact&reg=' + IntToStr(C.Id));
     CmdPost('Supprimer', '/CRM/CONTACT.PSP?id=' + IntToStr(C.Id) + '&act=delete', 'Supprimer ce contact ?');
   End;
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Contact', Id, '/CRM/CONTACT.PSP?id=' + IntToStr(Id));
   CmdEnd;
   ShowError(Err);
   FormBegin('/CRM/CONTACT.PSP?id=' + IntToStr(C.Id));

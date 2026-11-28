@@ -1,7 +1,7 @@
 <%
 { UniPascal - fiche d'un produit : prix, marge, stock par entrepot,
   reception de marchandise }
-Uses UpCore, UpDb, UpSec, UpLayout, UpProd, UpStock;
+Uses UpCore, UpDb, UpSec, UpLayout, UpProd, UpStock, UpCmd;
 
 Var
   P : TProduct;
@@ -22,6 +22,7 @@ Begin
   If IsPost Then
   Begin
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/SALES/PRODUCT.PSP?id=' + IntToStr(Id), Err)
     Else If Act = 'receive' Then
     Begin
       Require('INVENTORY', 'W');
@@ -55,6 +56,8 @@ Begin
   CmdBegin;
   Cmd('&larr; Produits', '/SALES/PRODUCTS.PSP');
   If (P.Id > 0) And Can('SALES', 'W') Then CmdPost('Supprimer', '/SALES/PRODUCT.PSP?id=' + IntToStr(P.Id) + '&act=delete', 'Supprimer ce produit ?');
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Product', Id, '/SALES/PRODUCT.PSP?id=' + IntToStr(Id));
   CmdEnd;
   ShowError(Err);
   FormBegin('/SALES/PRODUCT.PSP?id=' + IntToStr(P.Id));

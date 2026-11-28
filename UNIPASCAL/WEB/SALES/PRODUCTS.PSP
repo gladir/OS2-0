@@ -1,8 +1,9 @@
 <%
 { UniPascal - catalogue des produits }
-Uses UpCore, UpDb, UpSec, UpLayout;
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
 
 Var
+  CmdSel : Boolean;
   Rs : RecordSet;
   Q, Cat, Where : String;
   Page, Size, Total, N : Integer;
@@ -23,6 +24,7 @@ Begin
   PageBegin('Produits', 'PRODUCT');
   CmdBegin;
   If Can('SALES', 'W') Then Cmd('+ Nouveau produit', '/SALES/PRODUCT.PSP');
+  CmdBarList('Product', CmdSel);
   CmdEnd;
   SearchBox('/SALES/PRODUCTS.PSP', Q, 'Code ou nom');
   If Where <> '' Then Where := ' WHERE ' + Where;

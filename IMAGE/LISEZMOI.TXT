@@ -1545,6 +1545,15 @@ relations, composants du tableau de bord, applications du menu).
 Les pages (WEB) n'ont que l'affichage ; les regles d'affaires sont dans
 les unites Pascal du dossier UNIT (Uses, sans fichier inclus), compilees
 avec chaque page une seule fois par le Serveur Web.
+Studio : champs Texte, Texte long, Nombre, Decimal, Montant, Date, Date
+heure, Oui/Non, Choix, Recherche, Courriel, Telephone, Adresse Web,
+Numero auto ; modifier un champ (nom, type, taille : la table est
+republiee, donnees converties, valeurs qui ne passent pas montrees et
+videes seulement avec accord ; references renommees ; ordre par
+fleches) ; apercu de la publication (colonnes, donnees perdues) ; barre
+de commandes des fiches et des listes (entites du Studio et standard :
+Adresse, Definir champ, Creer tache, Flux de travail, Supprimer la
+selection ; role, condition, confirmation).
 UniPascal Administration (bureau > Outils reseau) : menus Fichier,
 Serveur, Base de donnees, Aide ; boutons Installer, Site Web, Base,
 Demarrer, Arreter, Ouvrir, Sauvegarde ; etat de l'installation, de la

@@ -1,7 +1,7 @@
 <%
 { UniPascal - commande : en-tete, lignes, totaux et taxes ; Confirmer
   (credit, stock), Livrer, Facturer, Annuler }
-Uses UpCore, UpDb, UpSec, UpLayout, UpOrder, UpAcct;
+Uses UpCore, UpDb, UpSec, UpLayout, UpOrder, UpAcct, UpCmd;
 
 Var
   O : TOrder;
@@ -17,6 +17,7 @@ Begin
   Begin
     Require('SALES', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id), Err)
     Else If Id = 0 Then
     Begin
       Id := OrderCreate(ParamInt('AccountId', 0), ParamInt('ContactId', 0), ParamInt('opp', 0), Err);
@@ -120,6 +121,8 @@ Begin
   End;
   If O.Status = 'Facturée' Then
     Cmd('Facture', '/FINANCE/INVOICE.PSP?id=' + DbScalar('SELECT Id FROM FinInvoice WHERE OrderId = ' + IntToStr(Id) + ' AND Status <> ''Annulée'''));
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Order', Id, '/SALES/ORDER.PSP?id=' + IntToStr(Id));
   CmdEnd;
   ShowError(Err);
   FormBegin('/SALES/ORDER.PSP?id=' + IntToStr(Id));

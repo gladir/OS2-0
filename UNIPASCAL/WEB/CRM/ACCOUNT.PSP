@@ -1,7 +1,7 @@
 <%
 { UniPascal - fiche d'un compte : formulaire, contacts, opportunites,
   commandes, factures et activites du compte }
-Uses UpCore, UpDb, UpSec, UpLayout, UpAcct;
+Uses UpCore, UpDb, UpSec, UpLayout, UpAcct, UpCmd;
 
 Var
   A : TAccount;
@@ -26,6 +26,7 @@ Begin
   Begin
     Require('CRM', 'W');
     If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'cmd' Then CmdHandle(Id, '/CRM/ACCOUNT.PSP?id=' + IntToStr(Id), Err)
     Else If Act = 'delete' Then
     Begin
       If AccountDelete(Id, Err) Then
@@ -56,6 +57,8 @@ Begin
     If Can('SALES', 'W') Then Cmd('+ Commande', '/SALES/ORDER.PSP?account=' + IntToStr(A.Id));
     CmdPost('Supprimer', '/CRM/ACCOUNT.PSP?id=' + IntToStr(A.Id) + '&act=delete', 'Supprimer ce compte ?');
   End;
+  { commandes ajoutees par le Studio (Studio > Commandes) }
+  CmdBarForm('Account', Id, '/CRM/ACCOUNT.PSP?id=' + IntToStr(Id));
   CmdEnd;
   ShowError(Err);
   If A.Id > 0 Then

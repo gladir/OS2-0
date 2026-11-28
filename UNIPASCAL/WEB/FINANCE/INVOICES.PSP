@@ -1,8 +1,9 @@
 <%
 { UniPascal - factures (ouvertes, en retard, payees) }
-Uses UpCore, UpDb, UpSec, UpLayout, UpInvoic;
+Uses UpCore, UpDb, UpSec, UpLayout, UpInvoic, UpCmd;
 
 Var
+  CmdSel : Boolean;
   Rs : RecordSet;
   St, Where : String;
   Acct, Page, Size, Total, N : Integer;
@@ -34,6 +35,7 @@ Begin
   Cmd('En retard', '/FINANCE/INVOICES.PSP?st=late');
   Cmd('Payées', '/FINANCE/INVOICES.PSP?st=' + UrlE('Payée'));
   Cmd('Toutes', '/FINANCE/INVOICES.PSP');
+  CmdBarList('Invoice', CmdSel);
   CmdEnd;
   If Where <> '' Then Where := ' WHERE ' + Where;
   Rs := Db.Query('SELECT Id, InvoiceNo, AccountId, InvDate, DueDate, Status, Total, Paid FROM FinInvoice' + Where +

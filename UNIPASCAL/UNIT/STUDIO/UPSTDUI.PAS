@@ -43,6 +43,7 @@ Begin
   Tab('Vues', '/STUDIO/VIEWS/INDEX.PSP', 'VIEWS', Current);
   Tab('Flux de travail', '/STUDIO/WORKFLOWS/INDEX.PSP', 'WORKFLOWS', Current);
   Tab('Relations', '/STUDIO/RELATIONSHIPS/INDEX.PSP', 'RELATIONSHIPS', Current);
+  Tab('Commandes', '/STUDIO/COMMANDS/INDEX.PSP', 'COMMANDS', Current);
   Tab('Composants', '/STUDIO/COMPONENTS/INDEX.PSP', 'COMPONENTS', Current);
   Tab('Applications', '/STUDIO/APPLICATIONS/INDEX.PSP', 'APPLICATIONS', Current);
   WriteLn('</div>');

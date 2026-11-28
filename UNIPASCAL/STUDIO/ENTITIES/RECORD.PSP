@@ -1,13 +1,14 @@
 <%
 { UniPascal Studio - un enregistrement d'une entite : formulaire genere
-  d'apres les champs (sections du formulaire par defaut), validation,
-  flux de travail, activites }
-Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec;
+  d'apres les champs publies (sections du formulaire par defaut),
+  validation selon le type, barre de commandes de l'entite (Studio >
+  Commandes), flux de travail, activites }
+Uses UpCore, UpDb, UpSec, UpLayout, UpMeta, UpRec, UpCmd;
 
 Var
   Rs : RecordSet;
   E : TEntity;
-  Err, Act, V, Sec, Sql, Url : String;
+  Err, Act, V, Sec, Sql, Url, Msg, Go : String;
   Id, K, N : Integer;
   Have : Boolean;
 
@@ -26,6 +27,18 @@ Begin
         Flash('Enregistrement supprimé.');
         Response.Redirect('/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
       End;
+    End
+    Else If Act = 'cmd' Then
+    Begin
+      { commande de la barre (Studio > Commandes) }
+      If CmdRun(ParamInt('cmd', 0), IntToStr(Id), Msg, Go) Then
+      Begin
+        If Go <> '' Then Response.Redirect(Go);
+        Flash(Msg);
+        If DbCount(E.TableName, 'Id = ' + IntToStr(Id)) = 0 Then Response.Redirect('/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
+        Response.Redirect(Url + IntToStr(Id));
+      End
+      Else Err := Msg;
     End
     Else If RecordSave(E, Id, Err) Then
     Begin
@@ -47,37 +60,48 @@ Begin
   Begin
     Cmd('+ Activité', '/CRM/ACTIVITY.PSP?ent=' + E.Name + '&reg=' + IntToStr(Id));
     CmdPost('Supprimer', Url + IntToStr(Id) + '&act=delete', 'Supprimer cet enregistrement ?');
+    CmdBarForm(E.Name, Id, Url + IntToStr(Id));
   End;
   CmdEnd;
   ShowError(Err);
+  If FPending > 0 Then
+    WriteLn('<p class="hint">' + IntToStr(FPending) + ' champ(s) en attente de publication (Studio &gt; Entités).</p>');
   FormBegin(Url + IntToStr(Id));
   Sec := '#';
   For K := 1 To FCount Do
-  Begin
-    If Fld[K].Section <> Sec Then
+    If Fld[K].Pub Then
     Begin
-      Sec := Fld[K].Section;
-      If Sec <> '' Then Section(Sec);
+      If Fld[K].Section <> Sec Then
+      Begin
+        Sec := Fld[K].Section;
+        If Sec <> '' Then Section(Sec);
+      End;
+      If IsPost Then V := Param('F_' + Fld[K].Name)
+      Else If Have Then V := Rs[Fld[K].Name]
+      Else V := '';
+      If Fld[K].FType = 'Numéro auto' Then FRead(Fld[K].Label_, IfS(Have, H(V), '(attribué à l''enregistrement)'))
+      Else If Fld[K].FType = 'Choix' Then FSelect(Fld[K].Label_, 'F_' + Fld[K].Name, '=|' + Fld[K].Choices, V)
+      Else If Fld[K].FType = 'Oui/Non' Then FCheck(Fld[K].Label_, 'F_' + Fld[K].Name, (V = '1') Or (V = 'on') Or (NumOf(V) <> 0))
+      Else If Fld[K].FType = 'Date' Then FDate(Fld[K].Label_, 'F_' + Fld[K].Name, V)
+      Else If Fld[K].FType = 'Recherche' Then
+      Begin
+        If Fld[K].Lookup = 'Account' Then Sql := 'SELECT Id, Name FROM CrmAccount ORDER BY Name'
+        Else If Fld[K].Lookup = 'Contact' Then Sql := 'SELECT Id, LastName FROM CrmContact ORDER BY LastName'
+        Else If Fld[K].Lookup = 'Product' Then Sql := 'SELECT Id, Name FROM SalProduct ORDER BY Name'
+        Else If Fld[K].Lookup = 'User' Then Sql := 'SELECT Id, FullName FROM SecUser ORDER BY FullName'
+        Else Sql := 'SELECT Id, Id FROM ' + DbScalar('SELECT TableName FROM StdEntity WHERE Name = ' + SqlS(Fld[K].Lookup));
+        FLookup(Fld[K].Label_, 'F_' + Fld[K].Name, Sql, IntToStr(Round(NumOf(V))), True);
+      End
+      Else If (Fld[K].FType = 'Montant') And Not IsPost Then
+        FText(Fld[K].Label_, 'F_' + Fld[K].Name, IfS(V = '', '', Num2(NumOf(V))), Fld[K].Required = 1)
+      Else If (Fld[K].FType = 'Décimal') And Not IsPost Then
+        FText(Fld[K].Label_, 'F_' + Fld[K].Name, IfS(V = '', '', FormatNumber(NumOf(V), Fld[K].Size)), Fld[K].Required = 1)
+      Else If (Fld[K].FType = 'Texte long') Or ((Fld[K].FType = 'Texte') And (Fld[K].Size > 100)) Then
+        FArea(Fld[K].Label_, 'F_' + Fld[K].Name, V)
+      Else If Fld[K].FType = 'Date heure' Then
+        FText(Fld[K].Label_ + ' (AAAA-MM-JJ HH:MM)', 'F_' + Fld[K].Name, V, Fld[K].Required = 1)
+      Else FText(Fld[K].Label_, 'F_' + Fld[K].Name, V, Fld[K].Required = 1);
     End;
-    If IsPost Then V := Param('F_' + Fld[K].Name)
-    Else If Have Then V := Rs[Fld[K].Name]
-    Else V := '';
-    If Fld[K].FType = 'Choix' Then FSelect(Fld[K].Label_, 'F_' + Fld[K].Name, '=|' + Fld[K].Choices, V)
-    Else If Fld[K].FType = 'Oui/Non' Then FCheck(Fld[K].Label_, 'F_' + Fld[K].Name, NumOf(V) <> 0)
-    Else If Fld[K].FType = 'Date' Then FDate(Fld[K].Label_, 'F_' + Fld[K].Name, V)
-    Else If Fld[K].FType = 'Recherche' Then
-    Begin
-      If Fld[K].Lookup = 'Account' Then Sql := 'SELECT Id, Name FROM CrmAccount ORDER BY Name'
-      Else If Fld[K].Lookup = 'Contact' Then Sql := 'SELECT Id, LastName FROM CrmContact ORDER BY LastName'
-      Else If Fld[K].Lookup = 'Product' Then Sql := 'SELECT Id, Name FROM SalProduct ORDER BY Name'
-      Else If Fld[K].Lookup = 'User' Then Sql := 'SELECT Id, FullName FROM SecUser ORDER BY FullName'
-      Else Sql := 'SELECT Id, Id FROM ' + DbScalar('SELECT TableName FROM StdEntity WHERE Name = ' + SqlS(Fld[K].Lookup));
-      FLookup(Fld[K].Label_, 'F_' + Fld[K].Name, Sql, IntToStr(Round(NumOf(V))), True);
-    End
-    Else If Fld[K].FType = 'Montant' Then FText(Fld[K].Label_, 'F_' + Fld[K].Name, IfS(V = '', '', Num2(NumOf(V))), Fld[K].Required = 1)
-    Else If (Fld[K].FType = 'Texte') And (Fld[K].Size > 100) Then FArea(Fld[K].Label_, 'F_' + Fld[K].Name, V)
-    Else FText(Fld[K].Label_, 'F_' + Fld[K].Name, V, Fld[K].Required = 1);
-  End;
   FButtons('Enregistrer', '/STUDIO/ENTITIES/RECORDS.PSP?e=' + E.Name);
   FormEnd;
   If Have Then

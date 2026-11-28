@@ -108,6 +108,42 @@ flux de travail (a la creation ou a la modification : definir un champ,
 creer une tache) ; relations N:1 ; composants du tableau de bord ;
 applications dans le menu de gauche.
 
+Champs du Studio : Texte, Texte long, Nombre (entier), Decimal (0 a 6
+decimales), Montant, Date, Date heure, Oui/Non, Choix, Recherche,
+Courriel, Telephone, Adresse Web, Numero auto (prefixe : TCK-000001,
+attribue a la creation ; les enregistrements existants en recoivent un
+a la publication). Chaque type est verifie a la saisie.
+
+Modifier un champ (Studio > Entites > Modifier) : le libelle, la
+section, Obligatoire, Dans la liste et l'ordre (fleches) changent sans
+toucher a la table ; le nom, le type, la taille et l'entite de recherche
+republient la table aussitot. Les donnees sont recopiees et converties
+vers le nouveau type ; si des valeurs ne passent pas (texte vers nombre,
+date invalide, choix retire, texte trop long), la page les montre
+(numero de l'enregistrement et valeur) et ne continue qu'avec l'accord
+explicite (elles sont alors videes ou tronquees). Un champ renomme garde
+ses donnees, et les vues, formulaires, flux de travail, relations et
+commandes suivent le nouveau nom. Un champ retire est enleve de ces
+references.
+
+Publication : la fiche de l'entite montre ce que fera la prochaine
+publication (colonnes ajoutees ou retirees, nombre de valeurs non vides
+qui seraient perdues, enregistrements recopies) ; s'il y a des pertes,
+il faut cocher "J'accepte la perte de ces donnees".
+
+Barre de commandes (Studio > Commandes) : boutons ajoutes a la fiche ou
+a la liste d'une entite du Studio ou d'une entite standard (comptes,
+contacts, pistes, opportunites, produits, commandes, factures). Actions :
+Adresse (lien), Definir champ, Creer tache, Flux de travail (lance a la
+main), Supprimer. Sur la liste, les commandes agissent sur les lignes
+cochees. Marques remplacees : {Id}, {Champ}, {aujourdhui},
+{maintenant}, {utilisateur}, {vide}. Chaque commande peut etre reservee
+a un role, ne paraitre sur la fiche que si une condition est vraie
+(Etat <> Ferme...) et demander une confirmation ; l'ordre se regle par
+fleches. Sur les entites standard, les champs qui suivent les regles
+d'affaires (numeros, etats, montants, liens) ne sont pas modifiables par
+une commande, et la liste n'accepte que des adresses.
+
 
 Securite
 --------

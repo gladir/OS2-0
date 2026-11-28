@@ -1,8 +1,9 @@
 <%
 { UniPascal - liste des pistes }
-Uses UpCore, UpDb, UpSec, UpLayout;
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
 
 Var
+  CmdSel : Boolean;
   Rs : RecordSet;
   Q, St, Where : String;
   Page, Size, Total, N : Integer;
@@ -29,6 +30,7 @@ Begin
   Cmd('Qualifiées', '/CRM/LEADS.PSP?st=' + UrlE('Qualifiée'));
   Cmd('Disqualifiées', '/CRM/LEADS.PSP?st=' + UrlE('Disqualifiée'));
   Cmd('Toutes', '/CRM/LEADS.PSP?st=toutes');
+  CmdBarList('Lead', CmdSel);
   CmdEnd;
   SearchBox('/CRM/LEADS.PSP', Q, 'Objet, entreprise ou nom');
   If Where <> '' Then Where := ' WHERE ' + Where;

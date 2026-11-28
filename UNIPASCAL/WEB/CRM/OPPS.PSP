@@ -1,8 +1,9 @@
 <%
 { UniPascal - liste des opportunites (par etape, par compte) }
-Uses UpCore, UpDb, UpSec, UpLayout;
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
 
 Var
+  CmdSel : Boolean;
   Rs : RecordSet;
   St, Where : String;
   Acct, Page, Size, Total, N : Integer;
@@ -29,6 +30,7 @@ Begin
   Cmd('Gagnées', '/CRM/OPPS.PSP?st=' + UrlE('Gagnée'));
   Cmd('Perdues', '/CRM/OPPS.PSP?st=Perdue');
   Cmd('Toutes', '/CRM/OPPS.PSP?st=toutes');
+  CmdBarList('Opportunity', CmdSel);
   CmdEnd;
   If Where <> '' Then Where := ' WHERE ' + Where;
   Rs := Db.Query('SELECT Id, Name, AccountId, Stage, Probability, Amount, CloseDate FROM CrmOpportunity' + Where +

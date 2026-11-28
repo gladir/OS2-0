@@ -1,0 +1,165 @@
+<%
+{ UniPascal Studio - concepteur de la barre de commandes : boutons de la
+  fiche ou de la liste d'une entite (du Studio ou standard), leur action
+  (adresse, definir un champ, creer une tache, lancer un flux de travail,
+  supprimer la selection), le role qui les voit, la condition qui les
+  montre sur la fiche et la confirmation demandee ; ordre des boutons. }
+Uses UpCore, UpDb, UpSec, UpLayout, UpStdUi, UpMeta, UpCust, UpCmd;
+
+Var
+  Rs : RecordSet;
+  E : TEntity;
+  Ent, Err, Act, Url, Pl, Lb, Ac, Fd, Vl, Rl, CF, CO, CV, Cf_, FOpts, WOpts, ROpts : String;
+  Id, N, Wf : Integer;
+  On_, Sys : Boolean;
+
+Begin
+  Require('STUDIO', 'R');
+  Ent := Param('ent'); Id := ParamInt('id', 0); Act := Param('act'); Err := '';
+  Sys := SysTable(Ent) <> '';
+  If (Ent <> '') And Not Sys Then
+    If Not EntityByName(Ent, E) Then Ent := '';
+  Url := '/STUDIO/COMMANDS/INDEX.PSP?ent=' + UrlE(Ent);
+  If IsPost And (Ent <> '') Then
+  Begin
+    Require('STUDIO', 'W');
+    If Not CsrfOk Then Err := 'Le formulaire a expiré : recommencez.'
+    Else If Act = 'del' Then
+    Begin
+      CmdDelete(Id);
+      Flash('Commande supprimée.');
+      Response.Redirect(Url);
+    End
+    Else If (Act = 'up') Or (Act = 'down') Then
+    Begin
+      If Act = 'up' Then CmdMove(Id, -1) Else CmdMove(Id, 1);
+      Response.Redirect(Url);
+    End
+    Else If CmdSave(Id, Ent, Param('Place'), Param('Label'), Param('Action'), Param('Field'), Param('Value'),
+                    ParamInt('WorkflowId', 0), Param('RoleName'), Param('CondField'), Param('CondOp'), Param('CondValue'),
+                    Param('Confirm'), Ord(ParamBool('Active')), Err) Then
+    Begin
+      Flash('Commande enregistrée : elle paraît dans la barre de ' + EntityLabel(Ent) + '.');
+      Response.Redirect(Url);
+    End;
+  End;
+  PageBegin('Commandes', 'STUDIO');
+  StudioTabs('COMMANDS');
+  Write('<form class="search" method="get" action="/STUDIO/COMMANDS/INDEX.PSP">Entité : <select name="ent" ' +
+        'onchange="this.form.submit()">');
+  FOpts := CmdEntityOptions + '|';
+  While FOpts <> '' Do
+  Begin
+    N := Pos('|', FOpts);
+    Lb := Copy(FOpts, 1, N - 1);
+    FOpts := Copy(FOpts, N + 1, 4000);
+    If Pos('=', Lb) > 0 Then
+      Write('<option value="' + H(Copy(Lb, 1, Pos('=', Lb) - 1)) + '"' + IfS(Copy(Lb, 1, Pos('=', Lb) - 1) = Ent, ' selected', '') +
+            '>' + H(Copy(Lb, Pos('=', Lb) + 1, 100)) + '</option>');
+  End;
+  WriteLn('</select> <button class="btn" type="submit">Ouvrir</button></form>');
+  If Ent <> '' Then
+  Begin
+    ShowError(Err);
+    WriteLn('<p>Les commandes de <b>' + H(EntityLabel(Ent)) + '</b> s''ajoutent à sa barre : sur la fiche, ou sur la liste ' +
+            '(elles agissent alors sur les lignes cochées). Dans l''adresse, la valeur ou l''objet : {Id}, {Champ} (valeur ' +
+            'de l''enregistrement), {aujourdhui}, {maintenant}, {utilisateur}, {vide}.' +
+            IfS(Sys, ' Entité standard : les champs qui suivent les règles d''affaires (numéros, états, montants) ne sont ' +
+            'pas modifiables, et la liste n''accepte que des adresses.', '') + '</p>');
+    GridBegin('Ordre|Bouton|Où|Action|Détail|Rôle|Condition|État|');
+    N := 0;
+    Rs := Db.Query('SELECT * FROM StdCommand WHERE EntityName = ' + SqlS(Ent) + ' ORDER BY Position');
+    While Not Rs.Eof Do
+    Begin
+      N := N + 1;
+      Write('<tr><td>' + IntToStr(N) + '</td><td>' + Lnk(Url + '&id=' + IntToStr(Rs['Id']), Rs['Label']) + '</td><td>' +
+            H(Rs['Place']) + '</td><td>' + H(Rs['Action']) + '</td><td>' +
+            H(IfS(Rs['Field'] <> '', Rs['Field'] + ' = ', '') + Rs['Value'] +
+              IfS(Rs['WorkflowId'] > 0, DbScalar('SELECT Name FROM StdWorkflow WHERE Id = ' + IntToStr(Rs['WorkflowId'])), '')) +
+            '</td><td>' + H(IfS(Rs['RoleName'] = '', 'tous', Rs['RoleName'])) + '</td><td>' +
+            H(IfS(Rs['CondField'] <> '', Rs['CondField'] + ' ' + Rs['CondOp'] + ' ' + Rs['CondValue'], '')) + '</td><td>' +
+            IfS(Rs['Active'] = 1, Badge('Actif'), Badge('Inactif')) + '</td><td>');
+      If Can('STUDIO', 'W') Then
+      Begin
+        CmdPost('&#9650;', Url + '&id=' + IntToStr(Rs['Id']) + '&act=up', '');
+        CmdPost('&#9660;', Url + '&id=' + IntToStr(Rs['Id']) + '&act=down', '');
+        CmdPost('Supprimer', Url + '&id=' + IntToStr(Rs['Id']) + '&act=del', 'Supprimer cette commande ?');
+      End;
+      WriteLn('</td></tr>');
+      Rs.Next;
+    End;
+    Rs.Close;
+    GridEnd(N = 0);
+    If Can('STUDIO', 'W') Then
+    Begin
+      Pl := 'Fiche'; Lb := ''; Ac := 'Définir champ'; Fd := ''; Vl := ''; Wf := 0; Rl := ''; CF := ''; CO := 'tj'; CV := '';
+      Cf_ := ''; On_ := True;
+      If Id > 0 Then
+      Begin
+        Rs := Db.Query('SELECT * FROM StdCommand WHERE Id = ' + IntToStr(Id) + ' AND EntityName = ' + SqlS(Ent));
+        If Rs.Eof Then Id := 0 Else
+        Begin
+          Pl := Rs['Place']; Lb := Rs['Label']; Ac := Rs['Action']; Fd := Rs['Field']; Vl := Rs['Value']; Wf := Rs['WorkflowId'];
+          Rl := Rs['RoleName']; CF := Rs['CondField']; CO := CodeOf(Rs['CondOp']); CV := Rs['CondValue']; Cf_ := Rs['Confirm'];
+          On_ := Rs['Active'] = 1;
+        End;
+        Rs.Close;
+      End;
+      If IsPost Then
+      Begin
+        Pl := Param('Place'); Lb := Param('Label'); Ac := Param('Action'); Fd := Param('Field'); Vl := Param('Value');
+        Wf := ParamInt('WorkflowId', 0); Rl := Param('RoleName'); CF := Param('CondField'); CO := Param('CondOp');
+        CV := Param('CondValue'); Cf_ := Param('Confirm'); On_ := ParamBool('Active');
+      End;
+      { champs : ceux de l'entite du Studio, ou les colonnes de la table standard }
+      If Sys Then
+      Begin
+        FOpts := '=';
+        Rs := Db.Query('SELECT * FROM ' + SysTable(Ent) + ' WHERE Id = 0');
+        For N := 0 To Rs.FieldCount - 1 Do FOpts := FOpts + '|' + Rs.FieldName(N);
+        Rs.Close;
+        WOpts := '0=(aucun)';
+      End
+      Else
+      Begin
+        FOpts := FieldOptions(E.Id);
+        WOpts := '0=(aucun)';
+        Rs := Db.Query('SELECT Id, Name FROM StdWorkflow WHERE EntityId = ' + IntToStr(E.Id) + ' ORDER BY Name');
+        While Not Rs.Eof Do
+        Begin
+          WOpts := WOpts + '|' + IntToStr(Rs['Id']) + '=' + Rs['Name'];
+          Rs.Next;
+        End;
+        Rs.Close;
+      End;
+      ROpts := '=(tous)';
+      Rs := Db.Query('SELECT Name FROM SecRole ORDER BY Name');
+      While Not Rs.Eof Do
+      Begin
+        ROpts := ROpts + '|' + Rs['Name'];
+        Rs.Next;
+      End;
+      Rs.Close;
+      WriteLn('<h2>' + IfS(Id > 0, 'Modifier la commande', 'Nouvelle commande') + '</h2>');
+      FormBegin(Url + '&id=' + IntToStr(Id));
+      FText('Libellé du bouton', 'Label', Lb, True);
+      FSelect('Emplacement', 'Place', CmdPlaces, Pl);
+      FSelect('Action', 'Action', CmdActions, Ac);
+      FSelect('Champ à définir', 'Field', FOpts, Fd);
+      FText('Valeur, adresse ou objet', 'Value', Vl, False);
+      If Not Sys Then FSelect('Flux de travail', 'WorkflowId', WOpts, IntToStr(Wf));
+      FSelect('Rôle qui voit le bouton', 'RoleName', ROpts, Rl);
+      Section('Condition (fiche : le bouton n''apparaît que si elle est vraie)');
+      FSelect('Champ', 'CondField', FOpts, CF);
+      FSelect('Opérateur', 'CondOp', WfOps + '|lk=contient', CO);
+      FText('Valeur', 'CondValue', CV, False);
+      Section('Comportement');
+      FText('Confirmation demandée', 'Confirm', Cf_, False);
+      FCheck('Actif', 'Active', On_);
+      FButtons('Enregistrer', Url);
+      FormEnd;
+    End;
+  End;
+  PageEnd;
+End.
+%>

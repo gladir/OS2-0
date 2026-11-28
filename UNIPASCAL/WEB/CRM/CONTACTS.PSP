@@ -1,8 +1,9 @@
 <%
 { UniPascal - liste des contacts }
-Uses UpCore, UpDb, UpSec, UpLayout;
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
 
 Var
+  CmdSel : Boolean;
   Rs : RecordSet;
   Q, Where : String;
   Page, Size, Total, N : Integer;
@@ -20,6 +21,7 @@ Begin
   PageBegin('Contacts', 'CONTACT');
   CmdBegin;
   If Can('CRM', 'W') Then Cmd('+ Nouveau contact', '/CRM/CONTACT.PSP');
+  CmdBarList('Contact', CmdSel);
   CmdEnd;
   SearchBox('/CRM/CONTACTS.PSP', Q, 'Nom ou courriel');
   If Where <> '' Then Where := ' WHERE ' + Where;

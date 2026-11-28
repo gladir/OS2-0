@@ -1,8 +1,9 @@
 <%
 { UniPascal - commandes (par statut, par compte) }
-Uses UpCore, UpDb, UpSec, UpLayout;
+Uses UpCore, UpDb, UpSec, UpLayout, UpCmd;
 
 Var
+  CmdSel : Boolean;
   Rs : RecordSet;
   St, Where : String;
   Acct, Page, Size, Total, N : Integer;
@@ -28,6 +29,7 @@ Begin
   Cmd('Livrées', '/SALES/ORDERS.PSP?st=' + UrlE('Livrée'));
   Cmd('Facturées', '/SALES/ORDERS.PSP?st=' + UrlE('Facturée'));
   Cmd('Toutes', '/SALES/ORDERS.PSP');
+  CmdBarList('Order', CmdSel);
   CmdEnd;
   If Where <> '' Then Where := ' WHERE ' + Where;
   Rs := Db.Query('SELECT Id, OrderNo, AccountId, OrderDate, Status, Total FROM SalOrder' + Where + ' ORDER BY Id DESC LIMIT ' +
