@@ -159,6 +159,7 @@ Type
     VUrl : Array[0..MaxVDir - 1] Of String[47];
     VPath : Array[0..MaxVDir - 1] Of String[127];
     Cert : String[127];     { certificat (PEM) ; '' : WWW\CERTS\SITEn.PEM }
+    Units : String[127];    { unites Pascal des pages PSP (Uses) : dossiers separes par ; }
     AuthUser, AuthPass : String[31];   { authentification de base ; '' : anonyme }
     Requests, BytesOut : LongInt;
     Status : String[79];    { erreur de liaison, etc. }
@@ -2806,6 +2807,7 @@ Var Bf : TBuf; K, Cur, I : LongInt; L, U, V : String; C : Char; Tb : TBind;
           End;
         End
         Else If Key = 'CERTIFICAT' Then Cert := V
+        Else If Key = 'UNITES' Then Units := V
         Else If Key = 'UTILISATEUR' Then AuthUser := V
         Else If Key = 'MOTDEPASSE' Then AuthPass := V;
       End;
@@ -2873,6 +2875,7 @@ Begin
         For J := 0 To NH - 1 Do BufAdd(Bf, 'Entete=' + Hdr[J] + Crlf);
         For J := 0 To NV - 1 Do BufAdd(Bf, 'Virtuel=' + VUrl[J] + ',' + VPath[J] + Crlf);
         If Cert <> '' Then BufAdd(Bf, 'Certificat=' + Cert + Crlf);
+        If Units <> '' Then BufAdd(Bf, 'Unites=' + Units + Crlf);
         If AuthUser <> '' Then
         Begin
           BufAdd(Bf, 'Utilisateur=' + AuthUser + Crlf);
@@ -4255,7 +4258,7 @@ Const
   StkCells = 4096;            { pile d'evaluation }
   MaxObj = 4096;
   MaxDictE = 32768;           { entrees des dictionnaires (et tableaux PHP) d'une requete }
-  MaxPage = 16;               { pages compilees gardees }
+  MaxPage = 64;               { pages compilees gardees }
   MaxSess = 64;               { sessions }
   MaxSVar = 32;               { variables d'une session }
   MaxAVar = 64;               { variables de l'application }
@@ -4400,6 +4403,8 @@ Type
 
 Var
   Pages : Array[0..MaxPage - 1] Of TProg;
+  PDeps : Array[0..MaxPage - 1] Of TBuf;     { unites compilees avec la page (voir CDeps) }
+  PDepT : Array[0..MaxPage - 1] Of LongInt;
   Sess : ^TSessArr;           { (dans le tas) }
   AppVars : Array[0..MaxAVar - 1] Of TPVar;
   NAppVar : LongInt;
@@ -7057,6 +7062,27 @@ Begin
   BufFree(Free);
 End;
 
+{ enregistrements dont la cle K vaut Kb (recherche dans l'arbre B, puis la
+  chaine des doublons) }
+Procedure BtLookupEq(Var F : TBtFile; K : LongInt; Kb : PBytes; Var L : TBuf);
+Var Path : TBtPath; P : PBytes; O, R, N : LongInt; B : Array[0..3] Of Byte;
+Begin
+  If Not BtSearch(F, K, Kb, Path) Then Exit;
+  P := BtPage(F, Path.Pg[Path.N - 1]);
+  If P = Nil Then Exit;
+  O := BtItem(F, K, Path.Ix[Path.N - 1]);
+  R := BtSW(P, O + 4 + F.Keys[K].Siz);
+  N := 0;
+  While (R <> BtNul) And (N < 100000000) Do
+  Begin
+    B[0] := R And 255; B[1] := (R Shr 8) And 255; B[2] := (R Shr 16) And 255; B[3] := (R Shr 24) And 255;
+    BufAddB(L, PBytes(@B), 4);
+    If Not F.Keys[K].Dup Then Break;
+    R := BtGetDup(F, R, F.Keys[K].DupOff, 1);
+    Inc(N);
+  End;
+End;
+
 { liste des enregistrements : ordre de la cle 0 (si elle indexe tout),
   sinon ordre physique }
 Procedure BtScan(Var F : TBtFile; Var L : TBuf);
@@ -7765,10 +7791,10 @@ End;
 
 { cherche la table Name dans FILE.DDF et charge ses champs ; vrai si
   trouvee }
-Function BqLoadTable(Name : String) : Boolean;
+Function BqLoadTableRaw(Name : String) : Boolean;
 Var D : TBtFile; L : TBuf; I, O, K, J : LongInt; B : Array[0..4095] Of Byte; S : String;
 Begin
-  BqLoadTable := False;
+  BqLoadTableRaw := False;
   BqTabId := -1; BqNF := 0;
   If Not BtOpen(D, BqPath('FILE.DDF'), False) Then
   Begin
@@ -7825,7 +7851,75 @@ Begin
         K := BqFDec[J]; BqFDec[J] := BqFDec[J - 1]; BqFDec[J - 1] := K;
         K := BqFId[J]; BqFId[J] := BqFId[J - 1]; BqFId[J - 1] := K;
       End;
-  BqLoadTable := True;
+  BqLoadTableRaw := True;
+End;
+
+{ cache du dictionnaire : la description d'une table (FILE.DDF, FIELD.DDF)
+  est gardee tant que les deux fichiers ne changent pas (date, taille) ;
+  CREATE, DROP et ALTER le vident. Une page qui fait dix requetes ne relit
+  plus dix fois les DDF. }
+Type
+  TBqDict = Record
+    Key : String[160];
+    Mt1, Sz1, Mt2, Sz2, TabId, NF : LongInt;
+    TabName, TabFile : String[80];
+    FName : Array[0..BqMaxFld - 1] Of String[40];
+    FType, FOfs, FSize, FDec, FId : Array[0..BqMaxFld - 1] Of LongInt;
+  End;
+  PBqDict = ^TBqDict;
+
+Const
+  BqDictN = 24;
+
+Var
+  BqDict : Array[0..BqDictN - 1] Of PBqDict;
+  BqDictNext : LongInt;
+
+Procedure BqDictClear;
+Var K : LongInt;
+Begin
+  For K := 0 To BqDictN - 1 Do
+    If BqDict[K] <> Nil Then BqDict[K]^.Key := '';
+End;
+
+Function BqLoadTable(Name : String) : Boolean;
+Var K, I, Mt1, Sz1, Mt2, Sz2 : LongInt; Dr : Boolean; Key : String; E : PBqDict;
+Begin
+  Key := BqPath('FILE.DDF') + '|' + BqUp(Trim(Name));
+  If Not (PStat(BqPath('FILE.DDF'), Sz1, Mt1, Dr) And PStat(BqPath('FIELD.DDF'), Sz2, Mt2, Dr)) Then
+  Begin
+    BqLoadTable := BqLoadTableRaw(Name);
+    Exit;
+  End;
+  For K := 0 To BqDictN - 1 Do
+  Begin
+    E := BqDict[K];
+    If (E <> Nil) And (E^.Key = Key) And (E^.Mt1 = Mt1) And (E^.Sz1 = Sz1) And (E^.Mt2 = Mt2) And (E^.Sz2 = Sz2) Then
+    Begin
+      BqTabId := E^.TabId; BqTabName := E^.TabName; BqTabFile := E^.TabFile; BqNF := E^.NF;
+      For I := 0 To BqNF - 1 Do
+      Begin
+        BqFName[I] := E^.FName[I]; BqFType[I] := E^.FType[I]; BqFOfs[I] := E^.FOfs[I];
+        BqFSize[I] := E^.FSize[I]; BqFDec[I] := E^.FDec[I]; BqFId[I] := E^.FId[I];
+      End;
+      BqLoadTable := True;
+      Exit;
+    End;
+  End;
+  BqLoadTable := BqLoadTableRaw(Name);
+  If BqErr <> '' Then Exit;
+  K := BqDictNext;
+  BqDictNext := (BqDictNext + 1) Mod BqDictN;
+  If BqDict[K] = Nil Then GetMem(BqDict[K], SizeOf(TBqDict));
+  If BqDict[K] = Nil Then Exit;
+  E := BqDict[K];
+  E^.Key := Key; E^.Mt1 := Mt1; E^.Sz1 := Sz1; E^.Mt2 := Mt2; E^.Sz2 := Sz2;
+  E^.TabId := BqTabId; E^.TabName := BqTabName; E^.TabFile := BqTabFile; E^.NF := BqNF;
+  For I := 0 To BqNF - 1 Do
+  Begin
+    E^.FName[I] := BqFName[I]; E^.FType[I] := BqFType[I]; E^.FOfs[I] := BqFOfs[I];
+    E^.FSize[I] := BqFSize[I]; E^.FDec[I] := BqFDec[I]; E^.FId[I] := BqFId[I];
+  End;
 End;
 
 Function BqFieldIx(Name : String) : LongInt;
@@ -8321,12 +8415,96 @@ Begin
   BufFree(T);
 End;
 
+{ WHERE col = litteral (relie par AND au reste) sur une cle d'un seul
+  segment qui couvre exactement la colonne : les enregistrements candidats
+  viennent de l'arbre B au lieu d'un parcours complet (le WHERE entier est
+  ensuite evalue sur chacun). Rend vrai si L est rempli ainsi. }
+Function BqKeyCandidates(WP : LongInt; Var L : TBuf) : Boolean;
+Var I, D, Cs, C, L0, FI, K, S : LongInt; U : String; V : TBqVal; Rec, Kb : Array[0..4095] Of Byte; Ok : Boolean;
+    E : Integer;
+Begin
+  BqKeyCandidates := False;
+  If (WP < 0) Or (BqF.NKeys = 0) Or (BqF.Fmt <> 1) Then Exit;
+  { fin de la clause ; un OR au premier niveau : pas d'index }
+  D := 0; I := WP;
+  While (I < BqNT) And (BqTK[I] <> bqkEnd) Do
+  Begin
+    If BqTK[I] = bqkOp Then
+    Begin
+      If BqTS^[I] = '(' Then Inc(D) Else If BqTS^[I] = ')' Then Dec(D);
+      If D < 0 Then Break;
+    End
+    Else If (D = 0) And (BqTK[I] = bqkId) Then
+    Begin
+      U := BqUp(BqTS^[I]);
+      If (U = 'ORDER') Or (U = 'GROUP') Or (U = 'HAVING') Or (U = 'LIMIT') Or (U = 'OFFSET') Or (U = 'UNION') Then Break;
+      If U = 'OR' Then Exit;
+    End;
+    Inc(I);
+  End;
+  L0 := I;
+  { conjoints : [col = lit] ou [lit = col] }
+  Cs := WP;
+  While Cs < L0 Do
+  Begin
+    C := Cs; D := 0;
+    While (C < L0) And Not ((D = 0) And (BqTK[C] = bqkId) And (BqUp(BqTS^[C]) = 'AND')) Do
+    Begin
+      If BqTK[C] = bqkOp Then
+      Begin
+        If BqTS^[C] = '(' Then Inc(D) Else If BqTS^[C] = ')' Then Dec(D);
+      End;
+      Inc(C);
+    End;
+    If (C - Cs = 3) And (BqTK[Cs + 1] = bqkOp) And (BqTS^[Cs + 1] = '=') Then
+    Begin
+      FI := -1; S := -1;
+      If ((BqTK[Cs] = bqkId) Or (BqTK[Cs] = bqkQId)) And ((BqTK[Cs + 2] = bqkNum) Or (BqTK[Cs + 2] = bqkStr)) Then
+      Begin
+        FI := BqFieldIx(BqTS^[Cs]); S := Cs + 2;
+      End
+      Else If ((BqTK[Cs + 2] = bqkId) Or (BqTK[Cs + 2] = bqkQId)) And ((BqTK[Cs] = bqkNum) Or (BqTK[Cs] = bqkStr)) Then
+      Begin
+        FI := BqFieldIx(BqTS^[Cs + 2]); S := Cs;
+      End;
+      If FI >= 0 Then
+        For K := 0 To BqF.NKeys - 1 Do
+          If (BqF.Keys[K].NSeg = 1) And ((BqF.Keys[K].Kf And $208) = 0) And
+             (BqF.Segs[BqF.Keys[K].Seg0].Beg = BqFOfs[FI]) And (BqF.Segs[BqF.Keys[K].Seg0].Len = BqFSize[FI]) Then
+          Begin
+            If BqTK[S] = bqkNum Then
+            Begin
+              V.T := 1; Val(BqTS^[S], V.N, E);
+              Ok := E = 0;
+            End
+            Else
+            Begin
+              V.T := 2; V.S := BqTS^[S]; Ok := True;
+            End;
+            If Not Ok Then Exit;
+            FillChar(Rec, SizeOf(Rec), 0);
+            BqPut(FI, V, PBytes(@Rec));
+            If BqErr <> '' Then
+            Begin
+              BqErr := '';
+              Exit;
+            End;
+            BtKeyOf(BqF, K, PBytes(@Rec), PBytes(@Kb));
+            BtLookupEq(BqF, K, PBytes(@Kb), L);
+            BqKeyCandidates := True;
+            Exit;
+          End;
+    End;
+    Cs := C + 1;
+  End;
+End;
+
 { lignes de la table qui satisfont WHERE (expression a WP ; -1 : toutes) }
 Procedure BqFilter(WP : LongInt);
 Var L : TBuf; I, O : LongInt; V : TBqVal;
 Begin
   BufInit(L);
-  BtScan(BqF, L);
+  If Not BqKeyCandidates(WP, L) Then BtScan(BqF, L);
   For I := 0 To L.Len Div 4 - 1 Do
   Begin
     O := BtL(L.P, I * 4);
@@ -8974,16 +9152,28 @@ End;
 Procedure BqCreateTable;
 Var Name, FName, E, S : String; I, J, K, Ofs, NSeg, Ps, Kl, PkN, NU, Id0, FId0 : LongInt; Auto : Boolean;
     Pk : Array[0..15] Of LongInt; Un : Array[0..15, 0..15] Of LongInt; UnN : Array[0..15] Of LongInt;
-    D : TBtFile; Ok : Boolean; KeyOf : Array[0..BtMaxSegs - 1] Of LongInt;
+    D : TBtFile; Ok, IfNot : Boolean; KeyOf : Array[0..BtMaxSegs - 1] Of LongInt;
 Begin
+  { CREATE TABLE IF NOT EXISTS nom (...) : rien si la table existe }
+  IfNot := False;
+  If BqIs('IF') And (BqUp(BqTS^[BqP + 1]) = 'NOT') Then
+  Begin
+    BqExpect('IF'); BqExpect('NOT'); BqExpect('EXISTS');
+    IfNot := True;
+  End;
   Name := BqName;
   If Name = '' Then Begin BqFail('nom de table attendu'); Exit; End;
-  If BqAccept('IF') Then Begin BqExpect('NOT'); BqExpect('EXISTS'); End;
+  If BqAccept('IF') Then Begin BqExpect('NOT'); BqExpect('EXISTS'); IfNot := True; End;
   If Not BqFileExists(BqPath('FILE.DDF')) Then
     If Not BqMakeDdf Then Exit;
   BqErr := '';
   If BqLoadTable(Name) Then
   Begin
+    If IfNot Then
+    Begin
+      While (BqP < BqNT) And (BqTK[BqP] <> bqkEnd) Do Inc(BqP);
+      Exit;
+    End;
     BqFail('la table ' + Name + ' existe deja');
     Exit;
   End;
@@ -9250,6 +9440,7 @@ Begin
   Else If W = 'DELETE' Then BqUpdDel(False, Rows)
   Else If W = 'CREATE' Then
   Begin
+    BqDictClear;
     If BqAccept('TABLE') Then BqCreateTable
     Else
     Begin
@@ -9259,6 +9450,7 @@ Begin
   End
   Else If W = 'DROP' Then
   Begin
+    BqDictClear;
     If BqAccept('TABLE') Then BqDropTable Else BqFail('DROP TABLE attendu');
   End
   Else If (W = 'BEGIN') Or (W = 'COMMIT') Or (W = 'ROLLBACK') Or (W = 'START') Or (W = 'SET') Then
@@ -9268,6 +9460,7 @@ Begin
      (W <> 'BEGIN') And (W <> 'COMMIT') And (W <> 'ROLLBACK') And (W <> 'START') And (W <> 'SET') Then
     BqFail('texte inattendu : ' + BqTS^[BqP]);
   If BqF.IsOpen Then BtClose(BqF);
+  If (W = 'CREATE') Or (W = 'DROP') Then BqDictClear;
   Err := BqErr;
   InsId := BqInsId;
   BtSqlExec := BqErr = '';
@@ -10229,6 +10422,32 @@ End;
 
 { requete : rend le jeu d'enregistrements (>= 0), ou -1 (erreur, ou
   attente : VmWait) ; Rows : lignes touchees }
+{ plus de jeu d'enregistrements libre : ceux qu'aucune cellule ne designe
+  plus (variable reaffectee sans Close : Rs := Cn.Query(...) dans une
+  boucle) sont liberes. On parcourt les variables globales, les cadres des
+  procedures, le tas et la pile d'evaluation. }
+Procedure RsCollect;
+Var Mark : Array[0..MaxRs - 1] Of Boolean; K : LongInt;
+
+  Procedure See(Var C : TCell);
+  Begin
+    If (C.T = vtObj) And (C.I >= 0) And (C.I < NObj) Then
+      If (ObjK[C.I] = okDbRs) Or (ObjK[C.I] = okDbFlds) Or (ObjK[C.I] = okDbFld) Then
+        If (ObjA[C.I] >= 0) And (ObjA[C.I] < MaxRs) Then Mark[ObjA[C.I]] := True;
+  End;
+
+Begin
+  If PhpStyle Then Exit;
+  For K := 0 To MaxRs - 1 Do Mark[K] := False;
+  For K := 0 To FsTop - 1 Do See(Mem^[K]);
+  For K := HeapTop To MemCells - 1 Do See(Mem^[K]);
+  For K := 0 To SP Do See(Stk[K]);
+  For K := 0 To MaxDbConn - 1 Do
+    If DbC[K].Used And (DbC[K].QRs >= 0) And (DbC[K].QRs < MaxRs) And (DbC[K].St = dsBusy) Then Mark[DbC[K].QRs] := True;
+  For K := 0 To MaxRs - 1 Do
+    If Rss[K].Used And Not Mark[K] Then RsFree(K);
+End;
+
 Function DbQuery(K : LongInt; Var Sql : TBuf; Var Rows : LongInt) : LongInt;
 Var T, Rs : LongInt;
 Begin
@@ -10247,6 +10466,11 @@ Begin
       Exit;
     End;
     Rs := RsNew;
+    If Rs < 0 Then
+    Begin
+      RsCollect;
+      Rs := RsNew;
+    End;
     If Rs < 0 Then
     Begin
       VmFail('base de donn'#130'es : trop de jeux d''enregistrements ouverts (' + IStr(MaxRs) + ')');
@@ -10568,7 +10792,7 @@ Const
   ykSet = 9; ykPtr = 10;
   { genres de symboles }
   skConst = 1; skVar = 2; skType = 3; skProc = 4; skFunc = 5; skObj = 6;
-  MaxSym = 2048; MaxTy = 512; MaxFld = 1024; MaxPar = 1024;
+  MaxSym = 8192; MaxTy = 1024; MaxFld = 2048; MaxPar = 2048;
   { designateurs }
   dkNone = 0; dkVar = 1; dkAddr = 2; dkValue = 3; dkStrIdx = 4; dkMember = 5;
 
@@ -10580,6 +10804,7 @@ Type
     Ref : Boolean;
     CV : TCell;
     NPar, PBase, RetTy, Patch : LongInt;   { procedures }
+    Pub : Boolean;           { symbole de l'interface d'une unite (deja traite) }
   End;
   TSymArr = Array[0..MaxSym - 1] Of TSym;
   TTy = Record
@@ -10623,6 +10848,14 @@ Var
   TokLine : LongInt;
   CErr : String;
   CErrLine : LongInt;
+  { unites (Uses) : fichiers compiles avec la page, une ligne par fichier
+    "NOM|chemin|date|taille" ; le fichier n (1, 2...) numerote ses lignes
+    n * 1000000 + ligne }
+  CDeps : TBuf;
+  UnitPath : String[255];    { dossiers des unites (site), separes par ; }
+  InIntf : Boolean;          { partie Interface d'une unite : en-tetes seuls }
+  SiteUnits : String[127];   { Unites= du site de la requete }
+  ErrDepPage : LongInt;      { page dont on decode la ligne d'erreur (-1 : CDeps) }
   { compilation }
   CP : LongInt;              { page en cours de compilation }
   CurLvl : LongInt;          { niveau d'imbrication (0 : page) }
@@ -10863,6 +11096,7 @@ Begin
     End;
     BufFree(Ins);
   End
+  Else If U = 'LINE' Then SLine := SVal(A)      { unite inseree par Uses : fichier n, ligne }
   Else If U = 'DEFINE' Then Defines := Defines + '|' + UpStr(A) + '|'
   Else If U = 'UNDEF' Then
   Begin
@@ -11657,6 +11891,7 @@ Const
   bFormatCurrency = 118; bFormatPercent = 119; bEval = 120; bLog = 121; bAtn = 122; bExpV = 123;
   bTimeValue = 124; bCurDir = 125;
   bMakeArr = 126; bEachCount = 127; bEachItem = 128; bOnError = 129; bReDim = 130;
+  bSha256 = 131; bNewToken = 132;
   { procedures a parametres variables (adresses) }
   vInc = 1; vDec = 2; vStr = 3; vVal = 4; vDelete = 5; vInsert = 6; vNew = 7; vSetLength = 8; vDispose = 9;
   vInclude = 10; vExclude = 11;
@@ -11669,7 +11904,7 @@ Type
   End;
 
 Const
-  NBi = 61;
+  NBi = 78;
   Bis : Array[1..NBi] Of TBi = (
     (Name: 'LENGTH'; Id: bLength; MinA: 1; MaxA: 1; Ret: TyInt),
     (Name: 'COPY'; Id: bCopy; MinA: 2; MaxA: 3; Ret: TyStr),
@@ -11731,7 +11966,25 @@ Const
     (Name: 'LOWER'; Id: bLower; MinA: 1; MaxA: 1; Ret: TyStr),
     (Name: 'ISNUMERIC'; Id: bIsNumeric; MinA: 1; MaxA: 1; Ret: TyBool),
     (Name: 'STRREPLACE'; Id: bReplace; MinA: 3; MaxA: 3; Ret: TyStr),
-    (Name: 'GETCURRENTDIR'; Id: bCurDir; MinA: 0; MaxA: 0; Ret: TyStr));
+    (Name: 'GETCURRENTDIR'; Id: bCurDir; MinA: 0; MaxA: 0; Ret: TyStr),
+    { UniPascal : dates, chaines, mots de passe }
+    (Name: 'YEAR'; Id: bYear; MinA: 1; MaxA: 1; Ret: TyInt),
+    (Name: 'MONTH'; Id: bMonth; MinA: 1; MaxA: 1; Ret: TyInt),
+    (Name: 'DAY'; Id: bDay; MinA: 1; MaxA: 1; Ret: TyInt),
+    (Name: 'HOUR'; Id: bHour; MinA: 1; MaxA: 1; Ret: TyInt),
+    (Name: 'MINUTE'; Id: bMinute; MinA: 1; MaxA: 1; Ret: TyInt),
+    (Name: 'DAYOFWEEK'; Id: bWeekday; MinA: 1; MaxA: 1; Ret: TyInt),
+    (Name: 'ENCODEDATE'; Id: bDateSerial; MinA: 3; MaxA: 3; Ret: TyVar),
+    (Name: 'STRTODATE'; Id: bCDate; MinA: 1; MaxA: 1; Ret: TyVar),
+    (Name: 'DATEADD'; Id: bDateAdd; MinA: 3; MaxA: 3; Ret: TyVar),
+    (Name: 'DATEDIFF'; Id: bDateDiff; MinA: 3; MaxA: 3; Ret: TyInt),
+    (Name: 'FORMATDATETIME'; Id: bFormatDateTime; MinA: 1; MaxA: 2; Ret: TyStr),
+    (Name: 'LEFTSTR'; Id: bLeft; MinA: 2; MaxA: 2; Ret: TyStr),
+    (Name: 'RIGHTSTR'; Id: bRight; MinA: 2; MaxA: 2; Ret: TyStr),
+    (Name: 'FORMATNUMBER'; Id: bFormatNumber; MinA: 1; MaxA: 2; Ret: TyStr),
+    (Name: 'ISDATE'; Id: bIsDate; MinA: 1; MaxA: 1; Ret: TyBool),
+    (Name: 'SHA256'; Id: bSha256; MinA: 1; MaxA: 1; Ret: TyStr),
+    (Name: 'NEWTOKEN'; Id: bNewToken; MinA: 0; MaxA: 0; Ret: TyStr));
 
 Function FindBi(Name : String) : LongInt;
 Var K : LongInt;
@@ -13576,6 +13829,7 @@ Begin
     End;
     Expect(';');
   End;
+  If InIntf Then Exit;          { interface d'une unite : le corps viendra dans l'implementation }
   If IsKw('FORWARD') Then
   Begin
     NextTok;
@@ -13729,6 +13983,9 @@ Begin
   End;
 End;
 
+Procedure UsesClause; Forward;
+Procedure UnitDecl; Forward;
+
 Procedure Declarations(Root : Boolean);
 Begin
   While CErr = '' Do
@@ -13738,6 +13995,8 @@ Begin
     Else If IsKw('TYPE') Then TypeSection
     Else If IsKw('PROCEDURE') Then ProcDecl(False)
     Else If IsKw('FUNCTION') Then ProcDecl(True)
+    Else If IsKw('USES') And (CurLvl = 0) Then UsesClause
+    Else If IsKw('UNIT') And (CurLvl = 0) Then UnitDecl
     Else If IsKw('LABEL') Or IsKw('USES') Then
     Begin
       While (CErr = '') And Not IsSym(';') And (Tok <> tkEof) Do NextTok;
@@ -13746,6 +14005,236 @@ Begin
     Else Exit;
   End;
 End;
+
+{ --- unites (Uses) ---
+  Uses A, B; cherche A.PAS dans les dossiers des unites du site (Unites=
+  de WEBSRV.CFG ; par defaut ..\UNIT a cote de la racine du site) et leurs
+  sous-dossiers, puis a cote de la page. Le texte de l'unite est insere a la
+  place de la clause (comme $I), precede de $LINE n000001 : ses lignes sont
+  numerotees dans son propre fichier. Une unite n'est compilee qu'une fois
+  par page ; les symboles de son implementation sont caches a la page. }
+
+Function DepCount : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To CDeps.Len - 1 Do If CDeps.P^[K] = 10 Then Inc(N);
+  DepCount := N;
+End;
+
+{ champ F (0 : nom, 1 : chemin, 2 : date, 3 : taille) de la ligne Idx (1...) }
+Function DepField(Var D : TBuf; Idx, F : LongInt) : String;
+Var K, L, C : LongInt; S : String;
+Begin
+  DepField := '';
+  L := 1; C := 0; S := '';
+  For K := 0 To D.Len - 1 Do
+  Begin
+    If D.P^[K] = 10 Then
+    Begin
+      If L = Idx Then Break;
+      Inc(L); C := 0; S := '';
+    End
+    Else If L = Idx Then
+    Begin
+      If D.P^[K] = Ord('|') Then
+      Begin
+        If C = F Then Break;
+        Inc(C); S := '';
+      End
+      Else If Length(S) < 250 Then S := S + Chr(D.P^[K]);
+    End;
+  End;
+  If (L = Idx) And (C = F) Then DepField := S;
+End;
+
+Function UnitLoaded(Nm : String) : Boolean;
+Var K, N : LongInt;
+Begin
+  UnitLoaded := False;
+  N := DepCount;
+  For K := 1 To N Do
+    If DepField(CDeps, K, 0) = Nm Then
+    Begin
+      UnitLoaded := True;
+      Exit;
+    End;
+End;
+
+{ fichier NOM.PAS dans un dossier ou ses sous-dossiers (3 niveaux) }
+Function FindUnitIn(Dir, Nm : String) : String;
+Var Q : Array[0..63] Of String[127]; Lv : Array[0..63] Of LongInt; QH, QT, Sz, Mt : LongInt; F, D : String;
+    Dr, Ok : Boolean;
+Begin
+  FindUnitIn := '';
+  While (Length(Dir) > 0) And ((Dir[Length(Dir)] = '\') Or (Dir[Length(Dir)] = '/')) Do Delete(Dir, Length(Dir), 1);
+  If Dir = '' Then Exit;
+  Q[0] := Dir; Lv[0] := 0; QH := 0; QT := 1;
+  While QH < QT Do
+  Begin
+    D := Q[QH];
+    Ok := PFindFirst(D, F, Sz, Mt, Dr);
+    While Ok Do
+    Begin
+      If Dr Then
+      Begin
+        If (F <> '.') And (F <> '..') And (Lv[QH] < 3) And (QT < 64) Then
+        Begin
+          Q[QT] := D + '\' + F; Lv[QT] := Lv[QH] + 1;
+          Inc(QT);
+        End;
+      End
+      Else If UpStr(F) = Nm + '.PAS' Then
+      Begin
+        PFindClose;
+        FindUnitIn := D + '\' + F;
+        Exit;
+      End;
+      Ok := PFindNext(F, Sz, Mt, Dr);
+    End;
+    PFindClose;
+    Inc(QH);
+  End;
+End;
+
+Function FindUnit(Nm : String) : String;
+Var P, R : String; K : LongInt;
+Begin
+  FindUnit := '';
+  P := UnitPath;
+  While P <> '' Do
+  Begin
+    K := Pos(';', P);
+    If K = 0 Then K := Length(P) + 1;
+    R := FindUnitIn(Trim(Copy(P, 1, K - 1)), Nm);
+    If R <> '' Then
+    Begin
+      FindUnit := R;
+      Exit;
+    End;
+    Delete(P, 1, K);
+  End;
+  { a cote de la page }
+  If PExists(SrcDir + Nm + '.PAS') Then FindUnit := SrcDir + Nm + '.PAS';
+End;
+
+{ Uses A, B, C; : insere la premiere unite pas encore compilee, suivie
+  d'une clause Uses pour les suivantes (une unite qui en utilise une autre
+  insere celle-ci avant la suite de son propre texte) }
+Procedure UsesClause;
+Var Names : Array[0..31] Of String[31]; N, K, J, Fi, Sz, Mt : LongInt; Ins, Rest, F : TBuf; P, More : String;
+    Dr : Boolean;
+Begin
+  NextTok;
+  N := 0;
+  While CErr = '' Do
+  Begin
+    If N < 32 Then
+    Begin
+      Names[N] := ExpectId;
+      Inc(N);
+    End
+    Else Dummy := Length(ExpectId);
+    If IsKw('IN') Then
+    Begin
+      NextTok;
+      NextTok;
+    End;
+    If IsSym(',') Then NextTok Else Break;
+  End;
+  If CErr <> '' Then Exit;
+  If Not IsSym(';') Then
+  Begin
+    CError(''';'' attendu apr'#138's la clause Uses');
+    Exit;
+  End;
+  { le jeton courant est le ';' : le texte suivant commence a SPos }
+  K := 0;
+  While (K < N) And UnitLoaded(Names[K]) Do Inc(K);
+  If K < N Then
+  Begin
+    P := FindUnit(Names[K]);
+    If P = '' Then
+    Begin
+      CError('unit'#130' introuvable : ' + Names[K] + '.PAS (dossiers des unit'#130's : ' + UnitPath + ')');
+      Exit;
+    End;
+    BufInit(F);
+    If Not ReadFileBuf(P, F, 2097152) Then
+    Begin
+      CError('unit'#130' illisible : ' + P);
+      Exit;
+    End;
+    If Not PStat(P, Sz, Mt, Dr) Then
+    Begin
+      Sz := F.Len; Mt := 0;
+    End;
+    BufAdd(CDeps, Names[K] + '|' + P + '|' + IStr(Mt) + '|' + IStr(Sz) + #10);
+    Fi := DepCount;
+    BufInit(Ins);
+    BufAdd(Ins, '{$LINE ' + IStr(Fi * 1000000 + 1) + '}');
+    BufAddB(Ins, F.P, F.Len);
+    BufFree(F);
+    BufAdd(Ins, #10 + '{$LINE ' + IStr(SLine) + '}');
+    More := '';
+    For J := K + 1 To N - 1 Do
+      If Not UnitLoaded(Names[J]) Then
+      Begin
+        If More <> '' Then More := More + ',';
+        More := More + Names[J];
+      End;
+    If More <> '' Then BufAdd(Ins, ' USES ' + More + ';');
+    BufInit(Rest);
+    BufAddB(Rest, @Src.P^[SPos], Src.Len - SPos);
+    Src.Len := SPos;
+    BufAddB(Src, Ins.P, Ins.Len);
+    BufAddB(Src, Rest.P, Rest.Len);
+    BufFree(Rest);
+    BufFree(Ins);
+  End;
+  NextTok;
+End;
+
+{ Unit Nom; Interface ... Implementation ... [Initialization|Begin ...] End. }
+Procedure UnitDecl;
+Var Start, Mark, K : LongInt; SaveIntf : Boolean;
+Begin
+  NextTok;
+  Dummy := Length(ExpectId);
+  Expect(';');
+  SaveIntf := InIntf;
+  Start := NSym;
+  InIntf := False;
+  If IsKw('INTERFACE') Then
+  Begin
+    NextTok;
+    InIntf := True;
+    Declarations(True);
+    InIntf := False;
+  End;
+  Mark := NSym;
+  If IsKw('IMPLEMENTATION') Then
+  Begin
+    NextTok;
+    Declarations(True);
+  End;
+  If IsKw('INITIALIZATION') Or IsKw('BEGIN') Then
+  Begin
+    NextTok;
+    StmtList('END', 'FINALIZATION');
+    If IsKw('FINALIZATION') Then
+      While (CErr = '') And Not IsKw('END') And (Tok <> tkEof) Do NextTok;
+  End;
+  Expect('END');
+  If IsSym('.') Then NextTok;
+  { l'interface reste visible ; l'implementation est cachee a la page }
+  For K := Start To Mark - 1 Do Syms^[K].Pub := True;
+  For K := Mark To NSym - 1 Do
+    If (Syms^[K].Lvl = 0) And Not Syms^[K].Pub And (Syms^[K].Name <> '') And (Syms^[K].Name[1] <> '#') Then
+      Syms^[K].Name := Copy('#' + Syms^[K].Name, 1, 31);
+  InIntf := SaveIntf;
+End;
+
 
 { types et symboles predefinis }
 Procedure PredefSyms;
@@ -13836,9 +14325,26 @@ Begin
   ResetPage(K);
   BufInit(Src);
   CErr := ''; CErrLine := 0;
+  BufFree(CDeps); BufInit(CDeps); InIntf := False; ErrDepPage := -1;
   SiteRoot := Root;
   SrcDir := Path;
   While (Length(SrcDir) > 0) And (SrcDir[Length(SrcDir)] <> '\') Do Delete(SrcDir, Length(SrcDir), 1);
+  { dossiers des unites : ceux du site (Unites=), puis le premier dossier UNIT
+    trouve en remontant depuis la page (\SERVER\UNIPASCAL\WEB\CRM\x.psp ->
+    \SERVER\UNIPASCAL\UNIT) }
+  UnitPath := SiteUnits;
+  P := Length(SrcDir) - 1;
+  While P > 2 Do
+  Begin
+    While (P > 0) And (SrcDir[P] <> '\') Do Dec(P);
+    If (P > 0) And PFolderOk(Copy(SrcDir, 1, P) + 'UNIT') Then
+    Begin
+      If UnitPath <> '' Then UnitPath := UnitPath + ';';
+      UnitPath := UnitPath + Copy(SrcDir, 1, P) + 'UNIT';
+      Break;
+    End;
+    Dec(P);
+  End;
   If Not LoadSource(Path, 0, Src) Then
   Begin
     CompilePsp := 'fichier illisible : ' + Path;
@@ -13857,7 +14363,7 @@ Begin
       If IsSym(';') Then NextTok;
     End
     Else If IsKw('VAR') Or IsKw('CONST') Or IsKw('TYPE') Or IsKw('PROCEDURE') Or IsKw('FUNCTION') Or
-            IsKw('LABEL') Or IsKw('USES') Then Declarations(True)
+            IsKw('LABEL') Or IsKw('USES') Or IsKw('UNIT') Then Declarations(True)
     Else If IsKw('BEGIN') Then
     Begin
       NextTok;
@@ -13885,7 +14391,10 @@ Begin
   BufFree(Src);
   If CErr <> '' Then
   Begin
-    CompilePsp := 'ligne ' + IStr(CErrLine) + ' : ' + CErr;
+    If CErrLine >= 1000000 Then
+      CompilePsp := 'unit'#130' ' + DepField(CDeps, CErrLine Div 1000000, 1) + ', ligne ' + IStr(CErrLine Mod 1000000) +
+                    ' : ' + CErr
+    Else CompilePsp := 'ligne ' + IStr(CErrLine) + ' : ' + CErr;
     ResetPage(K);
   End
   Else
@@ -15779,7 +16288,7 @@ End;
 
 Procedure CallBuiltin(Id, Argc : LongInt);
 Var B0, K, N, St, A, I, J, Y, Mo, Dd, H, Mi, Sc, Wd : LongInt; R, S, T, U : TCell; X : Double; Ps : String;
-    P, Q : PBytes; Tb : TBuf; Arg : Array[0..15] Of TCell; Up : Boolean;
+    P, Q : PBytes; Tb : TBuf; Arg : Array[0..15] Of TCell; Up : Boolean; Hb : TB32;
 Begin
   B0 := SP - Argc + 1;
   For K := 0 To Argc - 1 Do Arg[K] := Stk[B0 + K];
@@ -16224,6 +16733,22 @@ Begin
         MkStr(Ps, R);
       End;
     bFileExists : MkBool(PExists(FsPath(ArgPStr(Arg[0]))), R);
+    bSha256 :
+      Begin
+        { empreinte SHA-256 en hexadecimal (mots de passe sales) }
+        AsStr(Arg[0], S);
+        Sha256(PoolPtr(S), S.L, Hb);
+        Ps := '';
+        For K := 0 To 31 Do Ps := Ps + LoStr(Hex(Hb[K], 2));
+        MkStr(Ps, R);
+      End;
+    bNewToken :
+      Begin
+        RandFill(@Hb, 32);
+        Ps := '';
+        For K := 0 To 15 Do Ps := Ps + LoStr(Hex(Hb[K], 2));
+        MkStr(Ps, R);
+      End;
     bHtmlEncode, bEscape :
       Begin
         AsStr(Arg[0], S);
@@ -16391,6 +16916,14 @@ Begin
         Case N Of
           2 : MkStr(DateStr(X, 1), R);
           3, 4 : MkStr(DateStr(X, 2), R);
+          9, 10 :
+            Begin
+              { ISO (AAAA-MM-JJ HH:MM:SS ; 10 : la date seule) : se trie comme du texte }
+              DateSplit(X, Y, Mo, Dd, H, Mi, Sc, Wd);
+              Ps := IStr(Y) + '-' + Pad2(Mo) + '-' + Pad2(Dd);
+              If N = 9 Then Ps := Ps + ' ' + Pad2(H) + ':' + Pad2(Mi) + ':' + Pad2(Sc);
+              MkStr(Ps, R);
+            End;
         Else
           MkStr(DateStr(X, 0), R);
         End;
@@ -21180,6 +21713,33 @@ Function CompileAsp(K : LongInt; Path, Root : String) : String; Forward;
 Function CompilePhp(K : LongInt; Path, Root : String) : String; Forward;
 
 { Lang : 0 PSP, 1 ASP, 2 PHP }
+{ "ligne n" ou "unite fichier, ligne n" (ligne d'une unite : n * 1000000 + ligne) }
+Function ErrWhere(Line, Pg : LongInt) : String;
+Begin
+  If Line < 1000000 Then ErrWhere := 'ligne ' + IStr(Line)
+  Else If Pg >= 0 Then ErrWhere := 'unit'#130' ' + DepField(PDeps[Pg], Line Div 1000000, 1) + ', ligne ' + IStr(Line Mod 1000000)
+  Else ErrWhere := 'unit'#130' ' + DepField(CDeps, Line Div 1000000, 1) + ', ligne ' + IStr(Line Mod 1000000);
+End;
+
+{ les unites d'une page n'ont pas change (date et taille) }
+Function DepsFresh(K : LongInt) : Boolean;
+Var I, N, Sz, Mt : LongInt; Dr : Boolean;
+Begin
+  DepsFresh := True;
+  If PDeps[K].Len = 0 Then Exit;
+  If PTicks - PDepT[K] < 1000 Then Exit;
+  PDepT[K] := PTicks;
+  N := 0;
+  For I := 0 To PDeps[K].Len - 1 Do If PDeps[K].P^[I] = 10 Then Inc(N);
+  For I := 1 To N Do
+    If Not PStat(DepField(PDeps[K], I, 1), Sz, Mt, Dr) Or (IStr(Mt) <> DepField(PDeps[K], I, 2)) Or
+       (IStr(Sz) <> DepField(PDeps[K], I, 3)) Then
+    Begin
+      DepsFresh := False;
+      Exit;
+    End;
+End;
+
 Function PageFor(Path : String; Lang : LongInt; Var Err : String) : LongInt;
 Var K, Best, Sz, Mt : LongInt; Dr : Boolean;
 Begin
@@ -21193,7 +21753,7 @@ Begin
   For K := 0 To MaxPage - 1 Do
     If Pages[K].Used And (Pages[K].Path = Path) Then
     Begin
-      If (Pages[K].MTime = Mt) And (Pages[K].Size = Sz) Then
+      If (Pages[K].MTime = Mt) And (Pages[K].Size = Sz) And DepsFresh(K) Then
       Begin
         Inc(Pages[K].Hits);
         Pages[K].LastUse := PTicks;
@@ -21215,6 +21775,7 @@ Begin
     For K := 1 To MaxPage - 1 Do If Pages[K].LastUse < Pages[Best].LastUse Then Best := K;
     ResetPage(Best);
   End;
+  If VmConn >= 0 Then SiteUnits := Sites[Conns[VmConn].Site].Units Else SiteUnits := '';
   If Lang = 1 Then Err := CompileAsp(Best, Path, Sites[Conns[VmConn].Site].Root)
   Else If Lang = 2 Then Err := CompilePhp(Best, Path, Sites[Conns[VmConn].Site].Root)
   Else Err := CompilePsp(Best, Path, Sites[Conns[VmConn].Site].Root);
@@ -21222,21 +21783,34 @@ Begin
   Pages[Best].Path := Path; Pages[Best].MTime := Mt; Pages[Best].Size := Sz; Pages[Best].Asp := Lang = 1;
   Pages[Best].Php := Lang = 2;
   Pages[Best].Hits := 1; Pages[Best].LastUse := PTicks;
+  { unites utilisees : verifiees (au plus une fois par seconde) a chaque requete }
+  BufFree(PDeps[Best]);
+  If Lang = 0 Then BufAddB(PDeps[Best], CDeps.P, CDeps.Len);
+  PDepT[Best] := PTicks;
   PageFor := Best;
 End;
 
 { page d'erreur d'ASP (compilation ou execution) }
 Procedure ScriptError(C : LongInt; Kind, Msg : String; Line : LongInt);
-Var B : TBuf; L, K, N : LongInt; Src_ : TBuf; S : String;
+Var B : TBuf; L, K, N : LongInt; Src_ : TBuf; S, Fn, Where : String;
 Begin
   Inc(TotErr);
-  SysLog(Kind + ' : ' + ScriptPath[C] + ', ligne ' + IStr(Line) + ' : ' + Msg);
+  { ligne d'une unite (Uses) : fichier n, ligne }
+  Fn := ScriptPath[C]; Where := Conns[C].Uri;
+  If Line >= 1000000 Then
+  Begin
+    If ErrDepPage >= 0 Then Fn := DepField(PDeps[ErrDepPage], Line Div 1000000, 1)
+    Else Fn := DepField(CDeps, Line Div 1000000, 1);
+    Where := 'unit'#130' ' + Fn;
+    Line := Line Mod 1000000;
+  End;
+  SysLog(Kind + ' : ' + Fn + ', ligne ' + IStr(Line) + ' : ' + Msg);
   BufInit(B);
   PageTop(B, Kind);
   BufAdd(B, '<h1>' + Cp850Utf8(Kind) + '</h1><div><p><b>' + Cp850Utf8(HtmlEnc(Msg)) + '</b></p><p>' +
-         Cp850Utf8(HtmlEnc(Conns[C].Uri)) + ', ligne ' + IStr(Line) + '</p>');
+         Cp850Utf8(HtmlEnc(Where)) + ', ligne ' + IStr(Line) + '</p>');
   { la ligne du source }
-  If (Line > 0) And ReadFileBuf(ScriptPath[C], Src_, 4194304) Then
+  If (Line > 0) And ReadFileBuf(Fn, Src_, 4194304) Then
   Begin
     L := 1; K := 0;
     While (K < Src_.Len) And (L < Line) Do
@@ -21268,6 +21842,7 @@ Begin
   Prog := PageFor(ScriptPath[C], K, Err);
   If Prog < 0 Then
   Begin
+    ErrDepPage := -1;
     If ScriptPhp[C] Then ScriptError(C, 'Erreur de compilation PHP', Err, CErrLine)
     Else If ScriptAsp[C] Then ScriptError(C, 'Erreur de compilation ASP', Err, CErrLine)
     Else ScriptError(C, 'Erreur de compilation PSP', Err, CErrLine);
@@ -21313,6 +21888,7 @@ Begin
   If VmErr <> '' Then
   Begin
     Inc(Shm^.PspErr);
+    ErrDepPage := Prog;
     If Pages[Prog].Asp Then ScriptError(C, 'Erreur d''ex'#130'cution VBScript', VmErr, VmErrLine)
     Else ScriptError(C, 'Erreur d''ex'#130'cution PSP', VmErr, VmErrLine);
     Exit;
@@ -30079,15 +30655,15 @@ Begin
   Begin
     { /PSPOUT : resultat dans un fichier (Web Developer) }
     BufInit(Ob);
-    If VmErr <> '' Then BufAdd(Ob, '*** erreur ligne ' + IStr(VmErrLine) + ' : ' + VmErr + Crlf)
-    Else If Conns[0].State <> csVm Then BufAdd(Ob, '*** compilation : ' + CErr + ' (ligne ' + IStr(CErrLine) + ')' + Crlf);
+    If VmErr <> '' Then BufAdd(Ob, '*** erreur ' + ErrWhere(VmErrLine, Prog) + ' : ' + VmErr + Crlf)
+    Else If Conns[0].State <> csVm Then BufAdd(Ob, '*** compilation : ' + CErr + ' (' + ErrWhere(CErrLine, -1) + ')' + Crlf);
     If VmOut.Len > 0 Then BufAddB(Ob, VmOut.P, VmOut.Len);
     Dummy := Ord(WriteFileBuf(OutF, Ob.P, Ob.Len));
     BufFree(Ob);
     Exit;
   End;
-  If VmErr <> '' Then WriteLn('*** erreur ligne ', VmErrLine, ' : ', VmErr)
-  Else If Conns[0].State <> csVm Then WriteLn('*** compilation : ', CErr, ' (ligne ', CErrLine, ')');
+  If VmErr <> '' Then WriteLn('*** erreur ', ErrWhere(VmErrLine, Prog), ' : ', VmErr)
+  Else If Conns[0].State <> csVm Then WriteLn('*** compilation : ', CErr, ' (', ErrWhere(CErrLine, -1), ')');
   For K := 0 To VmOut.Len - 1 Do Write(Chr(VmOut.P^[K]));
   WriteLn;
 End;
