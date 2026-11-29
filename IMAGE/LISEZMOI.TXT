@@ -2157,9 +2157,11 @@ type, raccourcis) ; choix garde pour chaque dossier dans OS2.INI.
 Les fenetres a bordure de taille (dont les dossiers) se redimensionnent
 a la souris par leurs bords et leurs coins ; le pointeur devient une
 fleche de taille sur un bord ou un coin.
-Fenetres recouvertes : PMWIN ne dessine plus une fenetre dans les bandes
-couvertes par les cadres du dessus (une fenetre cachee qui se redessinait
-faisait clignoter celles du dessus).
+Fenetres recouvertes : l'Outil de migration et UniPascal Administration
+ne se redessinent plus que si leur affichage change (ils faisaient
+clignoter les fenetres placees au-dessus d'eux).
+Tab et Maj+Tab changent de champ aussi hors des boites de dialogue
+(fenetre cliente avec des controles WS_TABSTOP), dans l'ordre visuel.
 Un cadre desactive (fenetre principale sous une boite de dialogue) ne se
 redimensionne pas ; le relachement du bouton termine toujours un
 redimensionnement (avant, la souris pouvait rester coincee) ; Echap le

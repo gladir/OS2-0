@@ -159,6 +159,7 @@ Var
   Port : LongInt;
   Installed, DbReady, SiteOk, Alive : Boolean;
   SrvPid, SrvReq, SrvPsp : LongInt;
+  LastSrvKey : LongInt;          { etat du serveur deja affiche (minuterie) }
   ShmP : LongInt;
   NDb : LongInt;
   { travaux de fond : une file d'etapes }
@@ -1756,7 +1757,7 @@ Begin
 End;
 
 Function ClientProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var Rc : Array[0..3] Of LongInt; S : String;
+Var Rc : Array[0..3] Of LongInt; S : String; K : LongInt;
 Begin
   ClientProc := 0;
   Case Msg Of
@@ -1774,9 +1775,13 @@ Begin
       If Busy Then JobTick
       Else If (Tick Mod 10) = 0 Then
       Begin
-        { etat du serveur une fois par seconde (memoire partagee : rien a lancer) }
+        { etat du serveur une fois par seconde (memoire partagee : rien a lancer) ;
+          redessin seulement s'il a change : redessinee chaque seconde, la
+          fenetre faisait clignoter celles qui la couvrent }
         QueryServer;
-        Redraw;
+        K := Ord(Alive) + SrvPid * 3 + SrvReq * 7 + SrvPsp * 11;
+        If K <> LastSrvKey Then Redraw;
+        LastSrvKey := K;
       End;
     End;
     WM_CHAR :
