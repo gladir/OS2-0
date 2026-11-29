@@ -1575,6 +1575,37 @@ la fois, journal RDPSRV.LOG. Ecran en bitmaps RLE de 16 bits (tuiles
 qui changent), VGA 16 couleurs ou VESA 8 a 32 bits ; clavier et souris
 rendus au noyau (KrnKbdCtl 5, paquets absolus de MOUCALLS.DLL).
 Fichiers : C:\RDPSRV (ou D:\RDPSRV) : RDPSRV.CFG, .USR, .PEM, .LOG.
+Noms d'utilisateur comme sous Windows : 1 a 20 caracteres, espaces
+permis ("Jean Tremblay"), sans accents ni " / \ [ ] : ; | = , + * ? < > @ ;
+majuscules et minuscules confondues. En ligne de commande, nom avec
+espaces entre guillemets : RDPSRV /ADDUSER:"Jean Tremblay" /PASSWORD:mot.
+
+Outil de migration (MIGTOOLS.EXE, dossier Systeme OS/2)
+-------------------------------------------------------
+Copie OS/2-0 dans un fichier d'image de disque (RAW/IMG, VHD fixe ou
+dynamique, VDI, VMDK, QCOW2) ou dans le nuage (Amazon Web Services,
+Oracle Cloud Infrastructure). Source unique APPS\MIGTOOLS.PAS. Menus
+Fichier, Migration (Assistant de migration, Demarrer, Annuler, Tester
+la connexion), Options, Aide. Assistant en 5 etapes : destination,
+taille du disque, contenu (tout le disque ; le systeme et les
+composants de base ; le Serveur Web seulement), identifiants du nuage,
+fabrication et televersement. Disque construit sans toucher au disque
+d'OS/2-0 : secteur d'amorce, zone d'amorcage, volume HPFS, CONFIG.SYS.
+AWS : instantane EBS direct (blocs de 512 Ko non vides) puis AMI
+(BIOS, HVM). OCI : image QCOW2 dans Object Storage puis image
+personnalisee en mode emule (cle d'API) ; avec un jeton
+d'authentification, depot par l'API Swift. HTTPS (TLS 1.3/1.2) avec
+verification des certificats (racines Amazon et DigiCert incluses ;
+SET MIGTOOLS_CA=fichier.pem pour une autre autorite), signatures AWS
+SigV4 et OCI RSA-SHA256 ; cles secretes jamais enregistrees.
+Parametres : MIGTOOLS /? (/DEST:, /CONTENT:, /SIZE:, /FILE:, /FORMAT:,
+/REGION:, /KEY:, /TENANCY:, /USER:, /KEYFILE:, /BUCKET:, /TEST,
+/SELFTEST). Fichiers : C:\MIGTOOLS (ou D:\MIGTOOLS) : MIGTOOLS.INI,
+MIGTOOLS.LOG.
+Pendant la migration, la fenetre reste vivante (redessin, progression,
+journal, bouton Annuler la migration) ; fermer la fenetre annule la
+migration en cours puis quitte. L'image d'un Serveur Web envoyee dans
+le nuage demarre directement sur CMD.EXE et WEBSRV.EXE /SERVICE.
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------

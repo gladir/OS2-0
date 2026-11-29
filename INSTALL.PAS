@@ -1100,6 +1100,8 @@ Begin
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Then
     Wanted := OptNet <> 0
   Else If (U = 'DEVMGR.EXE') Or (U = 'TASKMGR.EXE') Or (U = 'BROWSER.EXE') Or (U = 'VIRTUAL.EXE') Or (U = 'NC.EXE') Or
+          { dossier Systeme OS/2 : Outil de migration (image de disque, AWS, OCI) }
+          (U = 'MIGTOOLS.EXE') Or
           (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
           (U = 'PAINT.EXE') Or (U = 'WORDIUM.EXE') Or (U = 'EXCELSIO.EXE') Or
           { dossier Science du bureau, et donnees de l'Anatomie 3D }

@@ -208,6 +208,9 @@ IF NOT EXIST ..\BUILD\CD\WEBSRV.EXE GOTO ERREUR
 ECHO == Serveur Bureau a distance (OS2PC : APPS\RDPSRV.PAS, RDP, TLS + NLA ; RDPSRV /? pour les parametres)
 ..\BUILD\OS2PC -Q ..\APPS\RDPSRV.PAS ..\BUILD\CD\RDPSRV.EXE
 IF NOT EXIST ..\BUILD\CD\RDPSRV.EXE GOTO ERREUR
+ECHO == Outil de migration (OS2PC : APPS\MIGTOOLS.PAS, images de disque, AWS, OCI ; MIGTOOLS /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\MIGTOOLS.PAS ..\BUILD\CD\MIGTOOLS.EXE
+IF NOT EXIST ..\BUILD\CD\MIGTOOLS.EXE GOTO ERREUR
 REM UniPascal : CRM et gestion d'entreprise en PSP (WEB, UNIT, STUDIO) dans UNIPASCL.PAK,
 REM et UniPascal Administration (Outils reseau) qui l'installe et le configure
 ECHO == UniPascal (MKPAK : UNIPASCAL -> UNIPASCL.PAK ; OS2PC : APPS\UPADMIN.PAS, UniPascal Administration)

@@ -27,6 +27,8 @@ Program RdpSrv;
                           cree ou change un utilisateur (installation
                           automatisee) puis quitte ;
     RDPSRV /DELUSER:nom   supprime un utilisateur puis quitte ;
+                          (nom avec espaces entre guillemets :
+                          /ADDUSER:"Jean Tremblay", comme sous Windows) ;
     RDPSRV /SELFTEST      verifie MD4, MD5, HMAC-MD5, RC4, SHA-256, NTLMv2
                           et le codage RLE (resultat sur la sortie) ;
     RDPSRV /?             aide des parametres.
@@ -3430,13 +3432,23 @@ Begin
   For K := 0 To NUsers - 1 Do If UpStr(UName[K]) = UpStr(S) Then UserFind := K;
 End;
 
+{ regle de Windows : 1 a 20 caracteres, espaces permis a l'interieur
+  ("Jean Tremblay"), sans " / \ [ ] : ; | = , + * ? < > @ ni caracteres
+  de controle ; pas seulement des points ou des espaces. Lettres
+  accentuees refusees : le client les envoie en Unicode et le hachage
+  NTLMv2 met le nom en majuscules (A..Z seulement ici). }
 Function UserNameOk(S : String) : Boolean;
-Var K : LongInt; Ok : Boolean;
+Var K : LongInt; Ok, Vis : Boolean;
 Begin
-  Ok := (Length(S) >= 1) And (Length(S) <= 20);
+  Ok := (Length(S) >= 1) And (Length(S) <= 20) And (S[1] <> ' ') And (S[Length(S)] <> ' ');
+  Vis := False;
   For K := 1 To Length(S) Do
-    If Not (S[K] In ['A'..'Z', 'a'..'z', '0'..'9', '.', '_', '-']) Then Ok := False;
-  UserNameOk := Ok;
+  Begin
+    If (Ord(S[K]) < 32) Or (Ord(S[K]) > 126) Then Ok := False
+    Else If S[K] In ['"', '/', '\', '[', ']', ':', ';', '|', '=', ',', '+', '*', '?', '<', '>', '@'] Then Ok := False;
+    If (S[K] <> ' ') And (S[K] <> '.') Then Vis := True;
+  End;
+  UserNameOk := Ok And Vis;
 End;
 
 { regle des mots de passe : 8 caracteres au moins, lettres et chiffres ;
@@ -3461,9 +3473,11 @@ Function UserSet(Nm, Pw : String) : String;
 Var K : LongInt; S : String;
 Begin
   UserSet := '';
+  Nm := Trim(Nm);
   If Not UserNameOk(Nm) Then
   Begin
-    UserSet := 'Nom d''utilisateur invalide (1 '#133' 20 lettres, chiffres, point, tiret ou soulign'#130').';
+    UserSet := 'Nom d''utilisateur invalide : 1 '#133' 20 caract'#138'res, espaces permis, sans accents ni ' +
+               '" / \ [ ] : ; | = , + * ? < > @.';
     Exit;
   End;
   S := PasswordProblem(Pw);
@@ -3493,6 +3507,7 @@ Function UserDel(Nm : String) : Boolean;
 Var K, J : LongInt;
 Begin
   UserDel := False;
+  Nm := Trim(Nm);
   K := UserFind(Nm);
   If K < 0 Then Exit;
   For J := K To NUsers - 2 Do
@@ -4224,7 +4239,7 @@ Var
   NChan : LongInt;
   ChanIds : Array[0..30] Of LongInt;
   UserChan : LongInt;
-  FastOut, NoBmpHdr, Active, Suppress : Boolean;
+  FastOut, NoBmpHdr, Active, Suppress, InfoSeen : Boolean;
   MouBtn, MouX, MouY : LongInt;
   { image precedente (meme format que l'ecran) }
   Prev : PBytes;
@@ -4555,7 +4570,7 @@ Begin
   S16(@Tx, C + 8, ScrW); S16(@Tx, C + 10, ScrH);
   S16(@Tx, C + 14, 1); S16(@Tx, C + 16, 1); S16(@Tx, C + 20, 1);
   C := Cap(3, 88);                                  { Order : aucun ordre }
-  S16(@Tx, C + 20, 1); S16(@Tx, C + 22, 20); S16(@Tx, C + 26, 1); S16(@Tx, C + 30, $22);
+  S16(@Tx, C + 20, 1); S16(@Tx, C + 22, 20); S16(@Tx, C + 26, 1); S16(@Tx, C + 30, $2A);
   S32(@Tx, C + 72, 230400);
   C := Cap(8, 10);                                  { Pointer }
   S16(@Tx, C, 1); S16(@Tx, C + 2, 25); S16(@Tx, C + 4, 25);
@@ -5115,10 +5130,17 @@ Begin
         If (Pdu[13] And $80) <> 0 Then P := 15 Else P := 14;
         If Ch <> IoChan Then Exit;
         If P + 4 > N Then Exit;
-        { en-tete de securite seulement pour Client Info et la licence }
+        { en-tete de securite seulement pour Client Info (premiere PDU du
+          canal d'E/S) : ensuite les 2 premiers octets sont la longueur
+          de la PDU, dont le bit $0040 ne veut rien dire (la Confirm
+          Active de mstsc a souvent ce bit : elle etait prise pour une
+          Client Info et le serveur renvoyait licence et Demand Active
+          -> "erreur de protocole" chez Windows) }
         Fl := G16(@Pdu, P);
-        If (Fl And $0040) <> 0 Then
+        If Not InfoSeen Then
         Begin
+          If (Fl And $0040) = 0 Then Exit;
+          InfoSeen := True;
           { Client Info : utilisateur annonce (la session est celle du compte NLA) }
           P := P + 4;
           If P + 18 <= N Then
@@ -5148,7 +5170,7 @@ Begin
   SessIp := Ip; SessUser := ''; SessClient := ''; SessTls := '';
   SessOut := 0; SessIn := 0; SessFrames := 0;
   TBytesIn := 0; TBytesOut := 0;
-  Active := False; Suppress := False; KickNow := False; RdpWhy := '';
+  Active := False; Suppress := False; KickNow := False; RdpWhy := ''; InfoSeen := False;
   MouBtn := 0; MouX := 0; MouY := 0;
   InfoUser := ''; InfoDom := '';
   NlaUser := '';
@@ -5267,7 +5289,12 @@ Begin
         If Active Then FastInput(L);
       End
       Else If L >= 8 Then
-        If Not McsPdu(L) Then Break;
+        If Not McsPdu(L) Then
+        Begin
+          If RdpWhy = '' Then
+            If TFail Then RdpWhy := TErr Else RdpWhy := 'r'#130'ponse impossible';
+          Break;
+        End;
     End;
     { inactivite }
     If (CfgIdleMin > 0) And (PTicks - SessLast > CfgIdleMin * 60000) Then
@@ -5624,6 +5651,7 @@ Begin
   WriteLn('  RDPSRV /MIN            fenetre reduite (avec /START)');
   WriteLn('  RDPSRV /ADDUSER:nom /PASSWORD:motdepasse   creer ou changer un compte');
   WriteLn('  RDPSRV /DELUSER:nom    supprimer un compte');
+  WriteLn('  (nom avec espaces entre guillemets : /ADDUSER:"Jean Tremblay")');
   WriteLn('  RDPSRV /SELFTEST       essais des algorithmes');
   WriteLn('  RDPSRV /?              cette aide');
   WriteLn;
@@ -5635,14 +5663,37 @@ Var
   OptStart, OptMin, OptQuit : Boolean;
   OptPort : LongInt;
 
+{ valeur d'un parametre /XXX:valeur ; entre guillemets elle peut
+  contenir des espaces : /ADDUSER:"Jean Tremblay" ou "/ADDUSER:Jean Tremblay"
+  (les morceaux suivants de la ligne sont alors recolles) }
+Function ArgVal(A : String; P : LongInt; Var K : LongInt) : String;
+Var V : String;
+Begin
+  V := Copy(A, P, 255);
+  If (V <> '') And (V[1] = '"') Then
+  Begin
+    Delete(V, 1, 1);
+    While ((V = '') Or (V[Length(V)] <> '"')) And (K < ParamCount) Do
+    Begin
+      Inc(K);
+      V := V + ' ' + ParamStr(K);
+    End;
+    If (V <> '') And (V[Length(V)] = '"') Then Delete(V, Length(V), 1);
+  End;
+  ArgVal := V;
+End;
+
 Procedure ParseArgs;
 Var K : LongInt; A, U, Nm, Pw : String; Act : LongInt;
 Begin
   OptStart := False; OptMin := False; OptQuit := False; OptPort := 0;
   Act := 0; Nm := ''; Pw := '';
-  For K := 1 To ParamCount Do
+  K := 0;
+  While K < ParamCount Do
   Begin
+    Inc(K);
     A := ParamStr(K);
+    If (Length(A) >= 2) And (A[1] = '"') And (A[Length(A)] = '"') Then A := Copy(A, 2, Length(A) - 2);
     U := UpStr(A);
     If (U = '/?') Or (U = '-?') Or (U = '/H') Or (U = '/HELP') Or (U = '--HELP') Then
     Begin
@@ -5664,13 +5715,13 @@ Begin
     End
     Else If Copy(U, 1, 9) = '/ADDUSER:' Then
     Begin
-      Act := 1; Nm := Copy(A, 10, 64);
+      Act := 1; Nm := ArgVal(A, 10, K);
     End
     Else If Copy(U, 1, 9) = '/DELUSER:' Then
     Begin
-      Act := 2; Nm := Copy(A, 10, 64);
+      Act := 2; Nm := ArgVal(A, 10, K);
     End
-    Else If Copy(U, 1, 10) = '/PASSWORD:' Then Pw := Copy(A, 11, 128)
+    Else If Copy(U, 1, 10) = '/PASSWORD:' Then Pw := ArgVal(A, 11, K)
     Else If U = '/SELFTEST' Then
     Begin
       SelfTest;
