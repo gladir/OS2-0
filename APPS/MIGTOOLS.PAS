@@ -5261,12 +5261,39 @@ Var
   WrBufUsed : Boolean;
   WrUuid : Array[0..15] Of Byte;
 
+Procedure LogPut(Const T : String);
+Begin
+  LogLines[(LogHead + LogCount) Mod LogMax] := Copy(T, 1, 120);
+  If LogCount < LogMax Then Inc(LogCount) Else LogHead := (LogHead + 1) Mod LogMax;
+End;
+
+{ journal : en memoire, une ligne longue est coupee aux espaces en lignes de
+  44 caracteres au plus (lisible en entier dans l'assistant) ; console et
+  fichier du journal gardent la ligne entiere }
 Procedure JobLog(S : String);
-Var H : LongInt; L : String;
+Var H, K : LongInt; L, R, Pf : String;
 Begin
   L := Copy(NowStr, 12, 8) + '  ' + S;
-  LogLines[(LogHead + LogCount) Mod LogMax] := Copy(L, 1, 120);
-  If LogCount < LogMax Then Inc(LogCount) Else LogHead := (LogHead + 1) Mod LogMax;
+  Pf := Copy(NowStr, 12, 8) + '  ';
+  R := S;
+  If R = '' Then LogPut(Pf);
+  While R <> '' Do
+  Begin
+    If Length(R) <= 44 Then
+    Begin
+      LogPut(Pf + R);
+      R := '';
+    End
+    Else
+    Begin
+      K := 45;
+      While (K > 20) And (R[K] <> ' ') Do Dec(K);
+      If K <= 20 Then K := 44;
+      LogPut(Pf + Copy(R, 1, K));
+      R := Trim(Copy(R, K + 1, 255));
+    End;
+    Pf := '          ';
+  End;
   Inc(LogSerial);
   If LogConsole Then WriteLn(L);
   JobYield;
@@ -7295,11 +7322,18 @@ End;
 Function AwsCall1(Service, Method, Path, Query, Hdrs : String; Body : PBytes; BodyLen : LongInt;
                   PayloadHex : String) : Boolean;
 Var Host, Date, Day, Scope, Signed, Line, Name : String; Cr : TBuf; K, J, N, A, B : LongInt;
-    Names : Array[0..15] Of String[40]; Vals : Array[0..15] Of String; T : String; Tn : String[40];
+    Names : Array[0..15] Of String[40]; Vals : Array[0..15] Of String; T : String; Tn : String[40]; Rg : String;
 Begin
   AwsCall1 := False;
   AwsErr := '';
-  Host := Service + '.' + AwsRegion + '.amazonaws.com';
+  { IAM : point d'acces mondial, signe pour us-east-1 }
+  Rg := AwsRegion;
+  If Service = 'iam' Then
+  Begin
+    Rg := 'us-east-1';
+    Host := 'iam.amazonaws.com';
+  End
+  Else Host := Service + '.' + AwsRegion + '.amazonaws.com';
   Date := AmzDate(NowUtc);
   Day := Copy(Date, 1, 8);
   If PayloadHex = '' Then PayloadHex := Sha256Hex(Body, BodyLen);
@@ -7351,10 +7385,10 @@ Begin
     End;
   End;
   BufAdd(Cr, #10 + Signed + #10 + PayloadHex);
-  Scope := Day + '/' + AwsRegion + '/' + Service + '/aws4_request';
+  Scope := Day + '/' + Rg + '/' + Service + '/aws4_request';
   BufAdd(HHdrs, 'Authorization: AWS4-HMAC-SHA256 Credential=' + AwsKey + '/' + Scope);
   BufAdd(HHdrs, ', SignedHeaders=' + Signed);
-  BufAdd(HHdrs, ', Signature=' + AwsSig(Cr, Date, AwsRegion, Service, AwsSecret) + #13#10);
+  BufAdd(HHdrs, ', Signature=' + AwsSig(Cr, Date, Rg, Service, AwsSecret) + #13#10);
   BufFree(Cr);
   Name := Path;
   If Query <> '' Then Name := Name + '?' + Query;
@@ -7407,6 +7441,84 @@ Begin
   If Account = '' Then AwsErr := 'r'#130'ponse inattendue de STS';
 End;
 
+{ droits IAM de la migration }
+Const
+  NAwsRights = 6;
+  AwsRights : Array[0..NAwsRights - 1] Of String[24] = ('ebs:StartSnapshot', 'ebs:PutSnapshotBlock',
+    'ebs:CompleteSnapshot', 'ec2:DescribeSnapshots', 'ec2:RegisterImage', 'ec2:CreateTags');
+
+Var
+  AwsMissing : String;          { droits refuses (separes par ', ') }
+  AwsDenied : Boolean;          { la migration a ete refusee par IAM }
+  AwsNoTags : Boolean;          { ec2:CreateTags refuse : instantane sans etiquette }
+
+{ position de S dans B a partir de From, ou -1 }
+Function BufFind(Var B : TBuf; Const S : String; From : LongInt) : LongInt;
+Var K, J : LongInt; Ok : Boolean;
+Begin
+  BufFind := -1;
+  If From < 0 Then From := 0;
+  For K := From To B.Len - Length(S) Do
+  Begin
+    Ok := True;
+    J := 1;
+    While Ok And (J <= Length(S)) Do
+    Begin
+      If B.P^[K + J - 1] <> Ord(S[J]) Then Ok := False;
+      Inc(J);
+    End;
+    If Ok Then
+    Begin
+      BufFind := K;
+      Exit;
+    End;
+  End;
+End;
+
+{ IAM SimulatePrincipalPolicy pour l'utilisateur Arn : rend Faux si la
+  verification est impossible (droit iam:SimulatePrincipalPolicy absent,
+  role ou compte racine) ; sinon AwsMissing = droits refuses ('' : tous) }
+Function AwsCheckRights(Arn : String) : Boolean;
+Var B : TBuf; K, P, E : LongInt; D : String;
+Begin
+  AwsCheckRights := False;
+  AwsMissing := '';
+  AwsNoTags := False;
+  If Pos(':user/', Arn) = 0 Then Exit;
+  BufInit(B);
+  BufAdd(B, 'Action=SimulatePrincipalPolicy&Version=2010-05-08&PolicySourceArn=' + UrlEnc(Arn, False));
+  For K := 0 To NAwsRights - 1 Do
+    BufAdd(B, '&ActionNames.member.' + IStr(K + 1) + '=' + UrlEnc(AwsRights[K], False));
+  If Not AwsQueryB('iam', B) Then
+  Begin
+    BufFree(B);
+    Exit;
+  End;
+  BufFree(B);
+  For K := 0 To NAwsRights - 1 Do
+  Begin
+    D := '';
+    P := BufFind(HResp, '<EvalActionName>' + AwsRights[K] + '</EvalActionName>', 0);
+    If P >= 0 Then
+    Begin
+      P := BufFind(HResp, '<EvalDecision>', P);
+      If P >= 0 Then
+      Begin
+        E := BufFind(HResp, '</EvalDecision>', P);
+        If E > P Then D := BufStr(HResp, P + 14, E - P - 14);
+      End;
+    End;
+    { ec2:CreateTags n'est qu'un plus (nom de l'instantane) }
+    If (D <> 'allowed') And (AwsRights[K] = 'ec2:CreateTags') Then AwsNoTags := True
+    Else If D <> 'allowed' Then
+    Begin
+      If AwsMissing <> '' Then AwsMissing := AwsMissing + ', ';
+      AwsMissing := AwsMissing + AwsRights[K];
+    End;
+  End;
+  AwsCheckRights := True;
+End;
+
 Function NewUuid : String;
 Var U : Array[0..15] Of Byte; S : String;
 Begin
@@ -7416,16 +7528,64 @@ Begin
   NewUuid := Copy(S, 1, 8) + '-' + Copy(S, 9, 4) + '-' + Copy(S, 13, 4) + '-' + Copy(S, 17, 4) + '-' + Copy(S, 21, 12);
 End;
 
+{ refus d'IAM (HTTP 403 AccessDenied, UnauthorizedOperation) : le droit
+  manquant (d'apres le message d'AWS) et les droits a accorder }
+Procedure AwsDeniedHint;
+Var K, E : LongInt; Act : String;
+Begin
+  If (HStatus <> 403) And (Pos('AccessDenied', AwsErr) = 0) And (Pos('UnauthorizedOperation', AwsErr) = 0) Then Exit;
+  JobLog('La connexion et la signature sont bonnes : c''est IAM qui refuse l''action ' +
+         '(droits de l''utilisateur de la cl'#130' d''acc'#138's).');
+  K := Pos('perform: ', AwsErr);
+  If K > 0 Then
+  Begin
+    Act := Copy(AwsErr, K + 9, 60);
+    E := Pos(' ', Act);
+    If E > 0 Then Act := Copy(Act, 1, E - 1);
+    JobLog('Droit manquant : ' + Act + '.');
+    AwsMissing := Act;
+  End;
+  AwsDenied := True;
+  JobLog('Droits n'#130'cessaires : ebs:StartSnapshot, ebs:PutSnapshotBlock, ebs:CompleteSnapshot, ' +
+         'ec2:DescribeSnapshots, ec2:RegisterImage, ec2:CreateTags.');
+  JobLog('Console AWS : IAM -> Utilisateurs -> (l''utilisateur) -> Autorisations -> Ajouter des autorisations ' +
+         '-> Cr'#130'er une strat'#130'gie en ligne (JSON : Aide -> Droits AWS (IAM)).');
+End;
+
 { instantane EBS de la source (blocs de 512 Ko non vides), puis AMI }
 Function RunAwsJob : Boolean;
-Var Body, Hd, St, Cs : String; Gib, Idx, NChunk, Lba, N, Half, Blk, Sent, Try_, Wait, T0 : LongInt;
+Var Body, Hd, St, Cs, Acc, Arn : String; Gib, Idx, NChunk, Lba, N, Half, Blk, Sent, Try_, Wait, T0 : LongInt;
     H : TB32; Data, Ok : Boolean; Q : PBytes; Bd : TBuf;
 Begin
   RunAwsJob := False;
   AwsSnap := ''; AwsAmi := '';
+  AwsDenied := False; AwsMissing := ''; AwsNoTags := False;
   If AwsVolType = '' Then AwsVolType := 'gp3';
   JobLog('AWS : r'#130'gion ' + AwsRegion + ', cl'#130' d''acc'#138's ' + Copy(AwsKey, 1, 4) + '...' +
          Copy(AwsKey, Length(AwsKey) - 3, 4));
+  { la cle, puis les droits IAM, avant de lire le disque }
+  ProgSet(0, 1, 'V'#130'rification de la cl'#130' et des droits IAM');
+  If Not AwsWhoAmI(Acc, Arn) Then
+  Begin
+    JobLog('Erreur (cl'#130' d''acc'#138's, STS GetCallerIdentity) : ' + AwsErr + '.');
+    Exit;
+  End;
+  JobLog('Compte ' + Acc + ' : ' + Arn + '.');
+  If AwsCheckRights(Arn) Then
+  Begin
+    If AwsMissing <> '' Then
+    Begin
+      AwsDenied := True;
+      JobLog('Droits IAM manquants : ' + AwsMissing + '.');
+      JobLog('Rien n''a '#130't'#130' envoy'#130'. Ajoutez ces droits '#133' l''utilisateur (Aide -> Droits AWS (IAM)), ' +
+             'puis recommencez.');
+      Exit;
+    End;
+    If AwsNoTags Then JobLog('Droits IAM v'#130'rifi'#130's (ec2:CreateTags absent : instantan'#130' sans nom).')
+    Else JobLog('Droits IAM v'#130'rifi'#130's : tous accord'#130's.');
+  End
+  Else JobLog('Droits IAM non v'#130'rifiables d''avance (iam:SimulatePrincipalPolicy non permis) : ' +
+              'ils le seront '#133' chaque '#130'tape.');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
@@ -7441,12 +7601,14 @@ Begin
   BufInit(Bd);
   BufAdd(Bd, '{"VolumeSize":' + IStr(Gib) + ',"Timeout":120,"ClientToken":"' + NewUuid + '","Description":');
   BufAdd(Bd, JsonStr('OS/2-0 (Outil de migration) : ' + CtName[JContent]));
-  BufAdd(Bd, ',"Tags":[{"Key":"Name","Value":' + JsonStr(JName) + '}]}');
+  If AwsNoTags Then BufAdd(Bd, '}')
+  Else BufAdd(Bd, ',"Tags":[{"Key":"Name","Value":' + JsonStr(JName) + '}]}');
   Ok := AwsCall('ebs', 'POST', '/snapshots', '', 'content-type:application/json', Bd.P, Bd.Len, '');
   BufFree(Bd);
   If Not Ok Then
   Begin
     JobLog('Erreur (StartSnapshot) : ' + AwsErr + '.');
+    AwsDeniedHint;
     SrcDone;
     Exit;
   End;
@@ -7508,6 +7670,7 @@ Begin
           If Not Ok Then
           Begin
             JobLog('Erreur (PutSnapshotBlock) : ' + AwsErr + '.');
+            AwsDeniedHint;
             SrcDone;
             HttpClose;
             Exit;
@@ -7526,6 +7689,7 @@ Begin
                  Nil, 0, '') Then
   Begin
     JobLog('Erreur (CompleteSnapshot) : ' + AwsErr + '.');
+    AwsDeniedHint;
     Exit;
   End;
   JobLog('Instantan'#130' termin'#130' c'#147't'#130' client (' + JsonGet(HResp, 'Status') + ') ; attente de la ' +
@@ -7576,6 +7740,7 @@ Begin
   If Not Ok Then
   Begin
     JobLog('Erreur (RegisterImage) : ' + AwsErr + '.');
+    AwsDeniedHint;
     Exit;
   End;
   AwsAmi := XmlGet(HResp, 'imageId');
@@ -7586,6 +7751,145 @@ Begin
   JResult := AwsAmi;
   HttpClose;
   RunAwsJob := True;
+End;
+
+{ --- fichier de cles d'acces d'AWS (console IAM : "Telecharger le fichier
+  .csv", par exemple os2migrationtools_accessKeys.csv) :
+    Access key ID,Secret access key
+    AKIA...,wJalr...
+  ou credentials.csv (User name,Password,Access key ID,Secret access key,...).
+  Rend vrai avec Key et Sec ; sinon Err explique. La cle secrete reste en
+  memoire seulement (tampon efface). --- }
+
+Var
+  AwsKeysFile : String;                { fichier .csv des cles (page AWS, /AWSKEYS:) }
+
+{ champ K (0..) d'une ligne CSV (guillemets permis) }
+Function CsvField(L : String; K : LongInt) : String;
+Var I, N : LongInt; Q : Boolean; S : String;
+Begin
+  S := ''; N := 0; Q := False; I := 1;
+  While I <= Length(L) Do
+  Begin
+    If L[I] = '"' Then
+    Begin
+      If Q And (I < Length(L)) And (L[I + 1] = '"') Then
+      Begin
+        If N = K Then S := S + '"';
+        Inc(I);
+      End
+      Else Q := Not Q;
+    End
+    Else If (L[I] = ',') And Not Q Then
+    Begin
+      If N = K Then
+      Begin
+        CsvField := Trim(S);
+        Exit;
+      End;
+      Inc(N);
+    End
+    Else If N = K Then S := S + L[I];
+    Inc(I);
+  End;
+  If N = K Then CsvField := Trim(S) Else CsvField := '';
+End;
+
+Function CsvCount(L : String) : LongInt;
+Var I, N : LongInt; Q : Boolean;
+Begin
+  N := 1; Q := False;
+  For I := 1 To Length(L) Do
+    If L[I] = '"' Then Q := Not Q
+    Else If (L[I] = ',') And Not Q Then Inc(N);
+  CsvCount := N;
+End;
+
+Function AwsKeyLike(S : String) : Boolean;
+Var I : LongInt;
+Begin
+  AwsKeyLike := False;
+  If (Length(S) < 16) Or (Length(S) > 128) Then Exit;
+  If (Copy(S, 1, 4) <> 'AKIA') And (Copy(S, 1, 4) <> 'ASIA') Then Exit;
+  For I := 1 To Length(S) Do
+    If Not (((S[I] >= 'A') And (S[I] <= 'Z')) Or ((S[I] >= '0') And (S[I] <= '9'))) Then Exit;
+  AwsKeyLike := True;
+End;
+
+Function AwsLoadCsv(Name : String; Var Key, Sec, Err : String) : Boolean;
+Var B : TBuf; I, P, Ln, CKey, CSec, K, N : LongInt; L, F : String; Hdr : Boolean;
+Begin
+  AwsLoadCsv := False;
+  Key := ''; Sec := ''; Err := '';
+  Name := Trim(Name);
+  If Name = '' Then
+  Begin
+    Err := 'Indiquez le fichier des cl'#130's d''acc'#138's (.csv).';
+    Exit;
+  End;
+  If Not ReadFileBuf(Name, B, 65536) Then
+  Begin
+    Err := 'Fichier introuvable : ' + Name;
+    Exit;
+  End;
+  CKey := -1; CSec := -1; Hdr := False;
+  P := 0; Ln := 0;
+  { saute l'indicateur d'ordre des octets UTF-8 }
+  If (B.Len >= 3) And (B.P^[0] = $EF) And (B.P^[1] = $BB) And (B.P^[2] = $BF) Then P := 3;
+  While (P < B.Len) And (Key = '') Do
+  Begin
+    L := '';
+    While (P < B.Len) And (B.P^[P] <> 10) Do
+    Begin
+      If (B.P^[P] <> 13) And (Length(L) < 255) Then L := L + Chr(B.P^[P]);
+      Inc(P);
+    End;
+    Inc(P);
+    Inc(Ln);
+    If Trim(L) = '' Then Continue;
+    N := CsvCount(L);
+    If Not Hdr Then
+      For I := 0 To N - 1 Do
+      Begin
+        F := LoStr(CsvField(L, I));
+        If F = 'access key id' Then CKey := I;
+        If F = 'secret access key' Then CSec := I;
+      End;
+    If (CKey >= 0) And (CSec >= 0) And Not Hdr Then
+    Begin
+      Hdr := True;
+      Continue;
+    End;
+    If Hdr Then
+    Begin
+      If AwsKeyLike(CsvField(L, CKey)) Then
+      Begin
+        Key := CsvField(L, CKey); Sec := CsvField(L, CSec);
+      End;
+    End
+    Else
+      { sans en-tete : la cle (AKIA..., ASIA...) puis la cle secrete }
+      For K := 0 To N - 2 Do
+        If (Key = '') And AwsKeyLike(CsvField(L, K)) Then
+        Begin
+          Key := CsvField(L, K); Sec := CsvField(L, K + 1);
+        End;
+  End;
+  BufFree(B);
+  L := ''; F := '';
+  If Key = '' Then
+  Begin
+    Err := 'Aucune cl'#130' d''acc'#138's AWS (AKIA...) dans ' + Name +
+           ' : choisissez le fichier .csv t'#130'l'#130'charg'#130' de la console IAM (Access key ID,Secret access key).';
+    Exit;
+  End;
+  If Length(Sec) < 16 Then
+  Begin
+    Err := 'Cl'#130' secr'#138'te absente ou trop courte dans ' + Name + '.';
+    Key := ''; Sec := '';
+    Exit;
+  End;
+  AwsLoadCsv := True;
 End;
 { ==================================================================== }
 { Oracle Cloud Infrastructure : requetes signees (cle d'API), Object     }
@@ -8541,11 +8845,17 @@ End;
 Function TestCloud : String;
 Var A, B : String;
 Begin
+  AwsMissing := '';
   If JDest = DsAws Then
   Begin
     If (AwsKey = '') Or (AwsSecret = '') Then TestCloud := 'Cl'#130' d''acc'#138's et cl'#130' secr'#138'te n'#130'cessaires.'
-    Else If AwsWhoAmI(A, B) Then TestCloud := 'Connexion r'#130'ussie : compte ' + A + ' (' + B + ').'
-    Else TestCloud := #144'chec : ' + AwsErr;
+    Else If Not AwsWhoAmI(A, B) Then TestCloud := #144'chec : ' + AwsErr
+    Else If Not AwsCheckRights(B) Then
+      TestCloud := 'Connexion r'#130'ussie : compte ' + A + ' (' + B + '). Droits EBS et EC2 non v'#130'rifiables ' +
+                   'd''avance (iam:SimulatePrincipalPolicy non permis).'
+    Else If AwsMissing <> '' Then
+      TestCloud := 'Cl'#130' valide (compte ' + A + '), mais droits IAM manquants : ' + AwsMissing + '.'
+    Else TestCloud := 'Connexion r'#130'ussie : compte ' + A + ' ; droits EBS et EC2 accord'#130's.';
   End
   Else If OciMode = 0 Then
   Begin
@@ -8742,6 +9052,7 @@ Begin
   WriteLn('  MIGTOOLS /DEST:FILE /FILE:C:\OS2-0.VDI /FORMAT:VDI /SIZE:1G /CONTENT:SYSTEM');
   WriteLn('  MIGTOOLS /DEST:VIRT [/FILE:C:\VMS\OS2-0.VDI] [/VMNAME:nom] [/VMMEM:64]  (machine de Virtualisation)');
   WriteLn('  MIGTOOLS /DEST:AWS /REGION:ca-central-1 /KEY:AKIA... (cle secrete : SET AWS_SECRET_ACCESS_KEY)');
+  WriteLn('  MIGTOOLS /DEST:AWS /REGION:ca-central-1 /AWSKEYS:C:\accessKeys.csv (fichier .csv de la console IAM)');
   WriteLn('  MIGTOOLS /DEST:OCI /REGION:ca-toronto-1 /TENANCY:ocid1... /USER:ocid1... /KEYFILE:C:\OCI.PEM');
   WriteLn('           /BUCKET:seau [/COMPARTMENT:ocid1...] [/NAMESPACE:ns]');
   WriteLn('  MIGTOOLS /DEST:OCI /OCIUSER:nom /NAMESPACE:ns /BUCKET:seau (jeton : SET OCI_AUTH_TOKEN)');
@@ -8778,9 +9089,10 @@ Begin
 End;
 
 Procedure ParseArgs;
-Var K, I : LongInt; A, U, V : String;
+Var K, I : LongInt; A, U, V, S : String;
 Begin
   OptQuit := False; OptCli := False; OptTest := False;
+  AwsKeysFile := '';
   For K := 1 To ParamCount Do
   Begin
     A := ParamStr(K);
@@ -8824,6 +9136,7 @@ Begin
       AwsRegion := LoStr(V); OciRegion := LoStr(V);
     End
     Else If Copy(U, 1, 5) = '/KEY:' Then AwsKey := V
+    Else If Copy(U, 1, 9) = '/AWSKEYS:' Then AwsKeysFile := V
     Else If Copy(U, 1, 8) = '/SECRET:' Then AwsSecret := V
     Else If Copy(U, 1, 7) = '/TOKEN:' Then
     Begin
@@ -8853,6 +9166,14 @@ Begin
       Exit;
     End;
   End;
+  { fichier .csv des cles d'acces d'AWS (console IAM) }
+  If AwsKeysFile <> '' Then
+    If Not AwsLoadCsv(AwsKeysFile, AwsKey, AwsSecret, S) Then
+    Begin
+      WriteLn('MIGTOOLS : ', S);
+      OptQuit := True;
+      Exit;
+    End;
   { cles secretes par l'environnement (pas sur la ligne de commande) }
   If AwsSecret = '' Then AwsSecret := PEnv('AWS_SECRET_ACCESS_KEY');
   If AwsKey = '' Then AwsKey := PEnv('AWS_ACCESS_KEY_ID');
@@ -8905,7 +9226,7 @@ Const
   VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F; VK_ENTER = $1E; VK_F1 = $20; VK_F3 = $22;
   { commandes }
   cmQuit = 100; cmWizard = 110; cmStart = 111; cmCancel = 112; cmTest = 113; cmLog = 120; cmSelf = 121;
-  cmHelp = 140; cmAbout = 141;
+  cmHelp = 140; cmAbout = 141; cmIam = 142;
   idBack = 200; idNext = 201; idClose = 202; idGo = 203; idTestBtn = 204; idStop = 205; idList = 206;
   idLog = 207; idOk = 208;
   idR0 = 220;                  { boutons radio }
@@ -9310,6 +9631,60 @@ End;
 
 { --- la tache de migration --- }
 
+{ boite de message d'un texte de plus de 255 caracteres (tampon) }
+Function AskBuf(Var B : TBuf; Cap : String; Fl : LongInt) : LongInt;
+Var Ow : LongInt;
+Begin
+  Ow := MainFr;
+  If DlgFr <> 0 Then Ow := DlgFr;
+  BufAddC(B, 0);
+  AskBuf := WinMessageBox(HWND_DESKTOP, Ow, LongInt(B.P), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+End;
+
+{ strategie IAM a donner a l'utilisateur de la cle d'acces (aussi ecrite
+  dans AWS-IAM.JSON du dossier des reglages) }
+Procedure IamHelp;
+Var B, J : TBuf; K : LongInt;
+Begin
+  BufInit(J);
+  BufAdd(J, '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":['#13#10);
+  BufAdd(J, '"ebs:StartSnapshot","ebs:PutSnapshotBlock","ebs:CompleteSnapshot",'#13#10);
+  BufAdd(J, '"ec2:DescribeSnapshots","ec2:RegisterImage","ec2:CreateTags"],'#13#10);
+  BufAdd(J, '"Resource":"*"}]}'#13#10);
+  Dummy := Ord(WriteFileBuf(DataDir + '\AWS-IAM.JSON', J.P, J.Len));
+  BufInit(B);
+  If AwsMissing <> '' Then
+  Begin
+    { boite courte (ecran de 640 x 480) : droits manquants et etapes }
+    If Pos(',', AwsMissing) > 0 Then BufAdd(B, 'Droits IAM manquants :'#10'  ') Else BufAdd(B, 'Droit IAM manquant :'#10'  ');
+    BufAdd(B, AwsMissing + '.'#10#10);
+    BufAdd(B, 'La cl'#130' et la connexion sont bonnes : seuls ces droits manquent '#133' l''utilisateur IAM de la cl'#130'.'#10#10);
+    BufAdd(B, 'Pour corriger (console AWS, compte administrateur) :'#10);
+    BufAdd(B, '1. IAM -> Utilisateurs -> l''utilisateur de la cl'#130' -> Autorisations ;'#10);
+    BufAdd(B, '2. Ajouter des autorisations -> Cr'#130'er une strat'#130'gie en ligne -> JSON ;'#10);
+    BufAdd(B, '3. coller la strat'#130'gie de ' + DataDir + '\AWS-IAM.JSON, Suivant, nommer, Cr'#130'er ;'#10);
+    BufAdd(B, '4. Tester la connexion de nouveau (m'#136'me cl'#130').'#10#10);
+    BufAdd(B, 'Afficher la strat'#130'gie JSON maintenant ?');
+    K := AskBuf(B, 'Droits AWS (IAM) insuffisants', MB_YESNO Or MB_ICONWARNING);
+    BufFree(B);
+    BufInit(B);
+    If K <> MBID_YES Then
+    Begin
+      BufFree(B); BufFree(J);
+      Exit;
+    End;
+  End;
+  BufAdd(B, 'Strat'#130'gie IAM pour l''utilisateur de la cl'#130' d''acc'#138's AWS (JSON) :'#10#10);
+  BufAddB(B, J.P, J.Len);
+  BufAdd(B, #10'Console AWS (administrateur) : IAM -> Utilisateurs -> l''utilisateur -> Autorisations -> ');
+  BufAdd(B, 'Ajouter des autorisations -> Cr'#130'er une strat'#130'gie en ligne -> JSON : coller, Suivant, ');
+  BufAdd(B, 'nommer (OS2-0-Migration), Cr'#130'er. Puis Tester la connexion de nouveau.'#10#10);
+  BufAdd(B, 'Tester la connexion v'#130'rifie la cl'#130' et, si l''utilisateur a iam:SimulatePrincipalPolicy, ces droits.'#10);
+  BufAdd(B, 'JSON aussi dans ' + DataDir + '\AWS-IAM.JSON.');
+  Dummy := AskBuf(B, 'Droits AWS (IAM)', MB_OK Or MB_ICONINFO);
+  BufFree(B); BufFree(J);
+End;
+
 { lance un programme sans l'attendre (DosExecPgm asynchrone) }
 Function RunProg(Exe, Arg : String) : Boolean;
 Var Args : Array[0..599] Of Byte; Res : Array[0..1] Of LongInt; Fail : Array[0..259] Of Byte; K, P : LongInt;
@@ -9345,7 +9720,8 @@ Begin
     If Not RunProg('C:\VIRTUAL.EXE', '/ADD:' + VirtVbox) Then
       JobLog('Virtualisation (C:\VIRTUAL.EXE) n''a pas pu '#136'tre ouverte.');
   { fenetre fermee pendant la tache }
-  If YieldQuit Then Dummy := WinPostMsg(MainCl, WM_QUIT, 0, 0);
+  If YieldQuit Then Dummy := WinPostMsg(MainCl, WM_QUIT, 0, 0)
+  Else If (JDest = DsAws) And AwsDenied Then IamHelp;
 End;
 
 Procedure StartJob;
@@ -9395,11 +9771,21 @@ Begin
 End;
 
 { nom du fichier : extension du format choisi }
+Var
+  FbMode : Boolean;                     { page Choisir un fichier (bouton ...) }
+
+Procedure FbShow; Forward;
+
 Procedure WizShow;
 Var Y, Model : LongInt; S : String; Nd : LongInt;
 Begin
   DlgClear;
   WizLogSeen := 0;
+  If FbMode Then
+  Begin
+    FbShow;
+    Exit;
+  End;
   Case WizPage Of
     1 :
       Begin
@@ -9481,6 +9867,10 @@ Begin
         Lbl('Cl'#130' d''acc'#138's IAM (droits EBS direct et EC2) :', WizX, 10, 440);
         Y := 38;
         Lbl('R'#130'gion :', WizX, Y, 150); Dummy := Entry(idE0, AwsRegion, WizX + 150, Y, 290, 0); Y := Y + 28;
+        { fichier .csv des cles (console IAM) : bouton ... pour le choisir }
+        Lbl('Fichier des cl'#130's :', WizX, Y, 150);
+        Dummy := Entry(idE0 + 6, AwsKeysFile, WizX + 150, Y, 252, 0);
+        Dummy := Btn(idKeyBrowse, '...', WizX + 408, Y - 3, 32, False); Y := Y + 28;
         Lbl('Cl'#130' d''acc'#138's :', WizX, Y, 150); Dummy := Entry(idE0 + 1, AwsKey, WizX + 150, Y, 290, 0); Y := Y + 28;
         Lbl('Cl'#130' secr'#138'te :', WizX, Y, 150);
         Dummy := Entry(idE0 + 2, AwsSecret, WizX + 150, Y, 290, ES_UNREADABLE); Y := Y + 28;
@@ -9641,6 +10031,14 @@ Begin
       Else If JDest = DsAws Then
       Begin
         AwsRegion := LoStr(CtlText(idE0)); AwsKey := CtlText(idE0 + 1); AwsSecret := CtlText(idE0 + 2);
+        { cles vides et fichier .csv indique : les lire }
+        AwsKeysFile := CtlText(idE0 + 6);
+        If (AwsKeysFile <> '') And ((AwsKey = '') Or (AwsSecret = '')) Then
+          If Not AwsLoadCsv(AwsKeysFile, AwsKey, AwsSecret, S) Then
+          Begin
+            Dummy := Ask(S, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
         CtlTextBuf(idE0 + 3, AwsTok);
         S := LoStr(CtlText(idE0 + 4));
         If S <> '' Then AwsVolType := S;
@@ -9664,6 +10062,7 @@ Begin
   If JSizeMb = 0 Then JSizeMb := SuggestMb(JContent);
   TestMsg := '';
   If JRunning Then WizPage := 5 Else WizPage := 1;
+  FbMode := False;
   DlgOpen(10, 'Assistant de migration', WizW, WizH);
   WizShow;
 End;
@@ -9725,6 +10124,166 @@ Begin
   Dummy := WinEndPaint(Hps);
 End;
 
+{ --- "Choisir un fichier" (bouton ... du fichier des cles d'acces AWS) :
+  la page de l'assistant devient un explorateur (unites, dossiers, fichiers
+  .csv ou tous) ; double-clic ou Entree ouvre un dossier ; Ouvrir lit les
+  cles du fichier choisi et revient a la page AWS. Dans l'assistant meme,
+  pas de seconde fenetre (la fenetre principale, redessinee par sa
+  minuterie, passait devant l'assistant). --- }
+Const
+  idKeyBrowse = 209; idFbList = 290; idFbName = 291; idFbDir = 292; idFbAll = 293; idFbOk = 294;
+  idFbCancel = 295;
+  LN_ENTER = 2;
+
+Function DosQueryCurrentDisk(PDisk, PMap : LongInt) : LongInt; External 'DOSCALLS';
+
+Var
+  FbN : LongInt;
+  FbDir, FbRes : String;
+  FbItem : Array[0..511] Of String[80];
+
+Procedure FbAdd(S : String);
+Begin
+  If FbN > 511 Then Exit;
+  FbItem[FbN] := Copy(S, 1, 80);
+  Inc(FbN);
+End;
+
+Procedure FbFill;
+Var F : TFindRec; Pass, K, Dk, Map : LongInt; Ok, All : Boolean; E : String;
+Begin
+  FbN := 0;
+  All := Checked(idFbAll);
+  If Length(FbDir) > 3 Then FbAdd('[..]');
+  For Pass := 0 To 1 Do
+  Begin
+    Ok := PFindFirst(FbDir + '*', F);
+    While Ok Do
+    Begin
+      If (F.Name <> '.') And (F.Name <> '..') And (F.Name <> '') And (Length(F.Name) <= 78) Then
+      Begin
+        E := UpStr(Copy(F.Name, Length(F.Name) - 3, 4));
+        If (Pass = 0) And ((F.Attr And $10) <> 0) Then FbAdd('[' + F.Name + ']')
+        Else If (Pass = 1) And ((F.Attr And $10) = 0) And (All Or (E = '.CSV')) Then FbAdd(F.Name);
+      End;
+      Ok := PFindNext(F);
+    End;
+    PFindClose(F);
+  End;
+  Dk := 0; Map := 0;
+  Dummy := DosQueryCurrentDisk(LongInt(@Dk), LongInt(@Map));
+  For K := 0 To 25 Do
+    If (Map And (1 Shl K)) <> 0 Then FbAdd('<' + Chr(65 + K) + ':>');
+  Dummy := WinSendMsg(WinWindowFromID(DlgCl, idFbList), LM_DELETEALL, 0, 0);
+  For K := 0 To FbN - 1 Do Dummy := WinSendMsg(WinWindowFromID(DlgCl, idFbList), LM_INSERTITEM, -1, Z(FbItem[K]));
+  SetCtl(idFbDir, 'Dossier : ' + FbDir);
+End;
+
+{ controles du mode "Choisir un fichier" (appele par WizShow) }
+Procedure FbShow;
+Begin
+  Lbl('Choisir le fichier des cl'#130's d''acc'#138's AWS (.csv) :', WizX, 10, 440);
+  Dummy := LblId(idFbDir, 'Dossier : ', WizX, 34, 440);
+  Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 58, 440, 210, idFbList);
+  Lbl('Nom du fichier :', WizX, 280, 130);
+  Dummy := Entry(idFbName, '', WizX + 130, 280, 310, 0);
+  Dummy := Ctl(WC_BUTTON, 'Tous les fichiers (sinon .csv)', BS_AUTOCHECKBOX Or WS_TABSTOP, WizX, 310, 300, 20, idFbAll);
+  GrayBg(WinWindowFromID(DlgCl, idFbAll));
+  Dummy := Btn(idFbOk, 'Ouvrir', WizX, WizH - 36, 120, True);
+  Dummy := Btn(idFbCancel, 'Annuler', WizX + 130, WizH - 36, 120, False);
+  FbFill;
+  Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idFbList));
+End;
+
+{ cles d'acces lues dans le fichier .csv de la page AWS }
+Procedure AwsKeysFromFile;
+Var K, Sc, E : String;
+Begin
+  If AwsLoadCsv(AwsKeysFile, K, Sc, E) Then
+  Begin
+    AwsKey := K; AwsSecret := Sc;
+    SetCtl(idE0 + 1, K);
+    SetCtl(idE0 + 2, Sc);
+    TestMsg := 'Cl'#130's lues : ' + Copy(K, 1, 4) + '...' + Copy(K, Length(K) - 3, 4) + ' (cl'#130' secr'#138'te masqu'#130'e).';
+    SetCtl(idOk, TestMsg);
+  End
+  Else Dummy := Ask(E, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
+  K := ''; Sc := ''; E := '';
+End;
+
+{ bouton ... : garder les valeurs de la page AWS, puis le mode fichier }
+Procedure FbStart;
+Var S : String;
+Begin
+  AwsRegion := LoStr(CtlText(idE0)); AwsKey := CtlText(idE0 + 1); AwsSecret := CtlText(idE0 + 2);
+  CtlTextBuf(idE0 + 3, AwsTok);
+  S := LoStr(CtlText(idE0 + 4));
+  If S <> '' Then AwsVolType := S;
+  JName := CtlText(idE0 + 5);
+  AwsKeysFile := CtlText(idE0 + 6);
+  { dossier de depart : celui du fichier deja indique, sinon C:\ }
+  FbDir := 'C:\';
+  S := AwsKeysFile;
+  While (S <> '') And (S[Length(S)] <> '\') Do Delete(S, Length(S), 1);
+  If (Length(S) >= 3) And (S[2] = ':') Then FbDir := S;
+  FbMode := True;
+  WizShow;
+End;
+
+{ fin du mode fichier : Ok vrai = Ouvrir }
+Procedure FbEnd(Ok : Boolean);
+Begin
+  FbMode := False;
+  If Ok Then AwsKeysFile := FbRes;
+  WizShow;
+  If Ok Then AwsKeysFromFile;
+End;
+
+Procedure FbAccept;
+Var S : String;
+Begin
+  S := CtlText(idFbName);
+  If S = '' Then Exit;
+  If (Pos(':', S) = 0) And (Copy(S, 1, 1) <> '\') Then S := FbDir + S;
+  FbRes := S;
+  FbEnd(True);
+End;
+
+Procedure FbPick(Enter : Boolean);
+Var I : LongInt; S : String;
+Begin
+  I := WinSendMsg(WinWindowFromID(DlgCl, idFbList), LM_QUERYSELECTION, -1, 0);
+  If (I < 0) Or (I >= FbN) Then Exit;
+  S := FbItem[I];
+  If S[1] = '<' Then
+  Begin
+    If Enter Then
+    Begin
+      FbDir := Copy(S, 2, 2) + '\';
+      FbFill;
+    End;
+  End
+  Else If S[1] = '[' Then
+  Begin
+    If Enter Then
+    Begin
+      S := Copy(S, 2, Length(S) - 2);
+      If S = '..' Then
+      Begin
+        Delete(FbDir, Length(FbDir), 1);
+        While (Length(FbDir) > 0) And (FbDir[Length(FbDir)] <> '\') Do Delete(FbDir, Length(FbDir), 1);
+      End
+      Else FbDir := FbDir + S + '\';
+      FbFill;
+    End;
+  End
+  Else
+  Begin
+    SetCtl(idFbName, S);
+    If Enter Then FbAccept;
+  End;
+End;
+
 Procedure DlgKey(Fs, Vk : LongInt);
 Var F, I, K : LongInt;
 Begin
@@ -9742,6 +10301,11 @@ Begin
     Dummy := WinSetFocus(HWND_DESKTOP, DlgCtl[K]);
     If WinSendMsg(DlgCtl[K], EM_SETSEL, 255 Shl 16, 0) = 0 Then I := 0;
   End
+  Else If FbMode And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
+  Begin
+    If WinQueryFocus(HWND_DESKTOP) = WinWindowFromID(DlgCl, idFbList) Then FbPick(True) Else FbAccept;
+  End
+  Else If FbMode And (Vk = VK_ESC) Then FbEnd(False)
   Else If (Vk = VK_ENTER) Or (Vk = VK_NEWLINE) Then
   Begin
     If WizPage < 5 Then Dummy := WinPostMsg(DlgCl, WM_COMMAND, idNext, 0);
@@ -9756,7 +10320,16 @@ Begin
     WM_PAINT : PaintDlg(H);
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
     WM_CONTROL :
-      If ((Mp1 And $FFFF) = idR0 + 3) And (WizPage = 1) Then
+      If FbMode Then
+      Begin
+        If (Mp1 And $FFFF) = idFbList Then
+        Begin
+          If ((Mp1 Shr 16) And $FFFF) = LN_ENTER Then FbPick(True)
+          Else If ((Mp1 Shr 16) And $FFFF) = LN_SELECT Then FbPick(False);
+        End
+        Else If (Mp1 And $FFFF) = idFbAll Then FbFill;
+      End
+      Else If ((Mp1 And $FFFF) = idR0 + 3) And (WizPage = 1) Then
       Begin
         { Virtualisation : format qu'elle lit et dossier de ses machines }
         If Not VirtFormatOk(JFormat) Then
@@ -9793,7 +10366,12 @@ Begin
             SetCtl(idOk, TestMsg);
             TestMsg := Copy(TestCloud, 1, 120);
             SetCtl(idOk, TestMsg);
+            { droits manquants : boite qui les nomme et dit comment corriger }
+            If (JDest = DsAws) And (AwsMissing <> '') Then IamHelp;
           End;
+        idKeyBrowse : FbStart;
+        idFbOk : FbAccept;
+        idFbCancel : FbEnd(False);
         idGo :
           Begin
             StartJob;
@@ -9832,17 +10410,23 @@ Begin
 End;
 
 Procedure Help;
+Var B : TBuf;
 Begin
-  Dummy := Ask('L''Outil de migration copie OS/2-0 dans une image de disque ou dans le nuage.'#10#10 +
-    'Migration -> Assistant de migration :'#10 +
-    '1. destination (fichier .IMG, .VHD, .VDI, .VMDK, .QCOW2 ; AWS ; Oracle OCI) ;'#10 +
-    '2. taille du disque '#133' cr'#130'er ;'#10 +
-    '3. contenu : tout le disque, le syst'#138'me de base, ou le Serveur Web ;'#10 +
-    '4. identifiants du nuage (bouton Tester la connexion) ;'#10 +
-    '5. fabrication et t'#130'l'#130'versement (progression et journal).'#10#10 +
-    'HTTPS v'#130'rifi'#130' (certificats Amazon et DigiCert), signatures AWS SigV4 et OCI RSA-SHA256. ' +
-    'Les cl'#130's secr'#138'tes ne sont jamais enregistr'#130'es. Param'#138'tres : MIGTOOLS /?', 'Aide', MB_OK Or MB_ICONINFO);
+  BufInit(B);
+  BufAdd(B, 'L''Outil de migration copie OS/2-0 dans une image de disque, dans Virtualisation ou dans le nuage.'#10#10);
+  BufAdd(B, 'Migration -> Assistant de migration :'#10);
+  BufAdd(B, '1. destination (fichier .IMG, .VHD, .VDI, .VMDK, .QCOW2 ; Virtualisation ; AWS ; Oracle OCI) ;'#10);
+  BufAdd(B, '2. taille du disque '#133' cr'#130'er (512M, 2G...) ;'#10);
+  BufAdd(B, '3. contenu : tout le disque, le syst'#138'me de base, ou le Serveur Web ;'#10);
+  BufAdd(B, '4. identifiants du nuage (bouton Tester la connexion) ou machine de Virtualisation ;'#10);
+  BufAdd(B, '5. fabrication et t'#130'l'#130'versement (progression et journal).'#10#10);
+  BufAdd(B, 'HTTPS v'#130'rifi'#130' (certificats Amazon et DigiCert ; X25519 ou P-256), signatures AWS SigV4 ');
+  BufAdd(B, 'et OCI RSA-SHA256. Les cl'#130's secr'#138'tes ne sont jamais enregistr'#130'es.'#10);
+  BufAdd(B, 'AWS : droits IAM n'#130'cessaires : Aide -> Droits AWS (IAM). Param'#138'tres : MIGTOOLS /?');
+  Dummy := AskBuf(B, 'Aide', MB_OK Or MB_ICONINFO);
+  BufFree(B);
 End;
+
 
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Fs, Vk : LongInt;
@@ -9897,6 +10481,7 @@ Begin
                                 'V'#130'rification', MB_OK Or MB_ICONERROR);
             End;
           cmHelp : Help;
+          cmIam : IamHelp;
           cmAbout :
             Dummy := Ask('Outil de migration d''OS/2-0, version ' + AppVer + '.'#10 +
               'Images RAW, VHD, VDI, VMDK, QCOW2 ; AWS (EBS direct, AMI) ; Oracle OCI (Object Storage, ' +
@@ -9950,6 +10535,8 @@ Begin
   MSubEnd;
   MSubBegin(303, '~Aide');
   MAdd(cmHelp, '~Utilisation'#9'F1');
+  MAdd(0, '');
+  MAdd(cmIam, '~Droits AWS (IAM)...');
   MAdd(0, '');
   MAdd(cmAbout, '~A propos de l''Outil de migration');
   MSubEnd;

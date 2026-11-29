@@ -21,7 +21,10 @@ Program NET;
 
   * demande le mot de passe sans l'afficher. Le lecteur est attache par
   DosFSAttach(lettre, "SMB", donnees, FS_ATTACH) ; DosQueryFSAttach
-  donne le chemin reseau d'un lecteur. }
+  donne le chemin reseau d'un lecteur.
+
+  Dossiers partages de VirtualBox (comme sous Windows) :
+    NET USE Z: \\VBOXSVR\partage    par VBOXSF.IFS (HGCM du VMMDev) }
 
 Function DosFSAttach(PDev, PFsd, PData, CbData, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryFSAttach(PDev, Ordinal, Level, PBuf, PCb : LongInt) : LongInt; External 'DOSCALLS';
@@ -87,13 +90,13 @@ Begin
 End;
 
 { texte de la derniere erreur de SMB.IFS (SMBLASTERROR) }
-Function SmbText : String;
+Function SmbText(Fsd : String) : String;
 Var H, F, R : LongInt; Fail : Array[0..63] Of Byte;
 Begin
   SmbText := '';
   H := 0; F := 0;
-  If DosLoadModule(LongInt(@Fail), 64, PZ(LongInt(@Z1), 'C:\SMB.IFS'), LongInt(@H)) <> 0 Then Exit;
-  If DosQueryProcAddr(H, 0, PZ(LongInt(@Z1), 'SMBLASTERROR'), LongInt(@F)) <> 0 Then Exit;
+  If DosLoadModule(LongInt(@Fail), 64, PZ(LongInt(@Z1), 'C:\' + Fsd + '.IFS'), LongInt(@H)) <> 0 Then Exit;
+  If DosQueryProcAddr(H, 0, PZ(LongInt(@Z1), Fsd + 'LASTERROR'), LongInt(@F)) <> 0 Then Exit;
   R := LongInt(@Buf);
   asm
     mov eax,256
@@ -120,7 +123,7 @@ Begin
     67 : S := 'Le nom du partage est introuvable.';
     85 : S := 'Ce lecteur est deja utilise.';
     86 : S := 'Nom d''utilisateur ou mot de passe incorrect.';
-    124 : S := 'Le systeme de fichiers SMB.IFS est absent.';
+    124 : S := 'Le systeme de fichiers (SMB.IFS ou VBOXSF.IFS) est absent.';
   Else
     Str(E, S);
     S := 'Erreur ' + S + '.';
@@ -179,11 +182,12 @@ Begin
   WriteLn('NET USE lettre: \\serveur\partage [motdepasse | *] [/USER:[domaine\]nom]');
   WriteLn('NET USE * \\serveur\partage ...             premiere lettre libre');
   WriteLn('NET USE lettre: /DELETE                     deconnecter');
+  WriteLn('NET USE lettre: \\VBOXSVR\partage            dossier partage de VirtualBox');
 End;
 
 Var
   I, R, P, D, Cur, Map : LongInt;
-  A, Dev, Remote, User, Pass, T : String;
+  A, Dev, Remote, User, Pass, T, Fsd : String;
   Del : Boolean;
 
 BEGIN
@@ -248,7 +252,10 @@ BEGIN
     Usage;
     Halt(1);
   End;
-  If Pass = '*' Then Pass := AskPassword;
+  { \\VBOXSVR\partage : dossier partage de VirtualBox (VBOXSF.IFS) }
+  Fsd := 'SMB';
+  If Copy(UpStr(Remote), 1, 10) = '\\VBOXSVR\' Then Fsd := 'VBOXSF';
+  If (Pass = '*') And (Fsd = 'SMB') Then Pass := AskPassword;
   P := 0;
   For I := 1 To Length(Remote) Do Begin Data[P] := Ord(Remote[I]); Inc(P); End;
   Data[P] := 0; Inc(P);
@@ -256,11 +263,11 @@ BEGIN
   Data[P] := 0; Inc(P);
   For I := 1 To Length(Pass) Do Begin Data[P] := Ord(Pass[I]); Inc(P); End;
   Data[P] := 0; Inc(P);
-  R := DosFSAttach(PZ(LongInt(@Z1), Dev), PZ(LongInt(@Z2), 'SMB'), LongInt(@Data), P, 0);
+  R := DosFSAttach(PZ(LongInt(@Z1), Dev), PZ(LongInt(@Z2), Fsd), LongInt(@Data), P, 0);
   If R <> 0 Then
   Begin
     WriteLn(Dev, ' ', Remote, ' : ', ErrText(R));
-    T := SmbText;
+    T := SmbText(Fsd);
     If T <> '' Then WriteLn(T);
     Halt(2);
   End;
