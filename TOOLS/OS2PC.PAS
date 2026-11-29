@@ -8356,6 +8356,9 @@ Begin
             Begin
               If (TokenPool^[J]^.Kind = TK_REAL) Or
                  ((TokenPool^[J]^.Kind = TK_STRING) And (Length(TokenPool^[J]^.Val) <> 1)) Then CxGen := True;
+              { 'A' + 'B' : chaines d un caractere jointes (pas l evaluateur numerique) }
+              If (TokenPool^[J]^.Kind = TK_STRING) And (J + 1 < TokenCount) And
+                 (TokenPool^[J + 1]^.Kind = TK_OP) And (TokenPool^[J + 1]^.Val = '+') Then CxGen := True;
               Inc(ArrElem); Inc(J);
             End;
             If (ArrElem > 1) And (Not CxGen) And (I < TokenCount) And
@@ -8399,10 +8402,15 @@ Begin
               End
               Else If (TokenPool^[I]^.Kind = TK_IDENT) Then
               Begin
-                { Peut etre une constante nommee }
+                { Peut etre une constante nommee (une constante chaine garde sa valeur chaine) }
                 SIdx := SymFind(TokenPool^[I]^.Val);
                 If (SIdx >= 0) And (SymTab^[SIdx]^.Kind = SK_CONST) Then
+                Begin
                   InitVal := SymTab^[SIdx]^.ImmVal;
+                  If (SymTab^[SIdx]^.TypeIdx = TY_IDX_STRING) And (SymTab^[SIdx]^.Offset >= 0) And
+                     (SymTab^[SIdx]^.Offset < DataCount) Then
+                    InitStr := DataTab^[SymTab^[SIdx]^.Offset]^.StrVal;
+                End;
                 Inc(I);
               End
               Else If (TokenPool^[I]^.Kind = TK_OP) And
@@ -8434,6 +8442,47 @@ Begin
                 RealV := TokenPool^[I]^.RealVal;
                 RealK := TokenPool^[I]^.RealKind;
                 Inc(I);
+              End;
+            End;
+
+            { Chaine jointe : 'abc' + 'def' + #13 + NOM (constante chaine ou caractere deja  }
+            { declaree), comme TP7 ; seul le premier morceau etait garde (le reste etait saute }
+            { jusqu au ';').                                                                 }
+            ArrElem := 0;   { 1 : chaine ou caractere en tete de l expression }
+            If (I > 0) And (I < TokenCount) Then
+            Begin
+              If (TokenPool^[I - 1]^.Kind = TK_STRING) Or (TokenPool^[I - 1]^.Kind = TK_CHAR) Then ArrElem := 1
+              Else If TokenPool^[I - 1]^.Kind = TK_IDENT Then
+              Begin
+                SIdx := SymFind(TokenPool^[I - 1]^.Val);
+                If (SIdx >= 0) And (SymTab^[SIdx]^.Kind = SK_CONST) And
+                   ((SymTab^[SIdx]^.TypeIdx = TY_IDX_STRING) Or (SymTab^[SIdx]^.TypeIdx = TY_IDX_CHAR)) Then ArrElem := 1;
+              End;
+            End;
+            If (ArrElem = 1) And (I + 1 < TokenCount) And
+               (TokenPool^[I]^.Kind = TK_OP) And (TokenPool^[I]^.Val = '+') Then
+            Begin
+              If InitStr = '' Then InitStr := Chr(InitVal And 255);
+              While (I + 1 < TokenCount) And (TokenPool^[I]^.Kind = TK_OP) And (TokenPool^[I]^.Val = '+') Do
+              Begin
+                TName := '';
+                If TokenPool^[I + 1]^.Kind = TK_STRING Then TName := TokenPool^[I + 1]^.Val
+                Else If TokenPool^[I + 1]^.Kind = TK_CHAR Then TName := Chr(TokenPool^[I + 1]^.IntVal And 255)
+                Else If TokenPool^[I + 1]^.Kind = TK_IDENT Then
+                Begin
+                  SIdx := SymFind(TokenPool^[I + 1]^.Val);
+                  If (SIdx < 0) Or (SymTab^[SIdx]^.Kind <> SK_CONST) Then Break;
+                  If SymTab^[SIdx]^.TypeIdx = TY_IDX_CHAR Then TName := Chr(SymTab^[SIdx]^.ImmVal And 255)
+                  Else If (SymTab^[SIdx]^.TypeIdx = TY_IDX_STRING) And (SymTab^[SIdx]^.Offset >= 0) And
+                          (SymTab^[SIdx]^.Offset < DataCount) Then
+                    TName := DataTab^[SymTab^[SIdx]^.Offset]^.StrVal
+                  Else Break;
+                End
+                Else Break;
+                If Length(InitStr) + Length(TName) > 255 Then
+                  WarnMsg('constante ' + VName + ' : chaine de plus de 255 caracteres, tronquee');
+                InitStr := InitStr + TName;
+                I := I + 2;
               End;
             End;
 

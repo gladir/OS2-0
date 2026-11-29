@@ -1606,6 +1606,16 @@ Pendant la migration, la fenetre reste vivante (redessin, progression,
 journal, bouton Annuler la migration) ; fermer la fenetre annule la
 migration en cours puis quitte. L'image d'un Serveur Web envoyee dans
 le nuage demarre directement sur CMD.EXE et WEBSRV.EXE /SERVICE.
+Destination "Fichier d'image disque pour Virtualisation" : image RAW,
+VHD ou VDI dans C:\VMS (D:\VMS depuis le CD-ROM), machine .VBOX ecrite
+a cote (OS/2 Warp 3, OS2-Zero, memoire de 16 a 128 Mo), inscrite dans
+OS2.INI (PM_Virtualisation) ; Virtualisation s'ouvre a la fin.
+MIGTOOLS /DEST:VIRT [/FILE:] [/VMNAME:nom] [/VMMEM:64].
+Taille : nombre en Mo ou Go selon le bouton coche, ou 512M, 2G... ;
+"100" avec Go coche : question "Vouliez-vous dire 100 Mo ?".
+TLS : echange de cles X25519 ou P-256 (les points d'acces d'AWS
+n'acceptent que P-256) ; "negociation TLS refusee par le serveur" (TLS)
+est distinct d'un refus d'IAM (HTTP 403 et code d'erreur d'AWS).
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------

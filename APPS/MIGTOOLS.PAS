@@ -145,6 +145,8 @@ Function SockErrno : LongInt; External 'TCPIP32' Name 'sock_errno';
 Function SockHostByName(N : LongInt) : LongInt; External 'TCPIP32' Name 'gethostbyname';
 Function SockInetAddr(N : LongInt) : LongInt; External 'TCPIP32' Name 'inet_addr';
 Function WinPeekMsg(Hab, P, HF, First, Last, Fl : LongInt) : LongInt; External 'PMWIN';
+Function PrfQueryProfileString(H, A, K, Df, B, M : LongInt) : LongInt; External 'PMMERGE';
+Function PrfWriteProfileString(H, A, K, D : LongInt) : LongInt; External 'PMMERGE';
 Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
 
 Var
@@ -165,6 +167,29 @@ Begin
   ZBuf2[Length(S)] := 0;
   Z2 := LongInt(@ZBuf2);
 End;
+
+{ chaines ASCIIZ en memoire }
+Procedure PutZ(A : LongInt; S : String);
+Var K : LongInt; P : PBytes;
+Begin
+  P := Pointer(A);
+  For K := 1 To Length(S) Do P^[K - 1] := Ord(S[K]);
+  P^[Length(S)] := 0;
+End;
+
+Function GetZ(A : LongInt) : String;
+Var S : String; P : PBytes; K : LongInt;
+Begin
+  S := ''; K := 0;
+  P := Pointer(A);
+  While (P^[K] <> 0) And (K < 255) Do
+  Begin
+    S := S + Chr(P^[K]);
+    Inc(K);
+  End;
+  GetZ := S;
+End;
+
 
 Function PeekB(A : LongInt) : LongInt;
 Var P : PBytes;
@@ -1918,6 +1943,418 @@ Procedure RandStir(V : LongInt);
 Begin
   Inc(RndCtr);
   RndPool[RndCtr And 63] := RndPool[RndCtr And 63] Xor V Xor PRdtsc;
+End;
+{ ==================================================================== }
+{ P-256 : nombres de 270 bits en 18 chiffres de 15 bits (produits sur   }
+{ 30 bits : pas de debordement des entiers de 32 bits), multiplication   }
+{ de Montgomery generale (modules p et n)                                }
+{ ==================================================================== }
+
+Const
+  ENL = 18;
+  LM = $7FFF;
+
+Type
+  TBig = Array[0..ENL - 1] Of LongInt;
+  TMod = Record
+    M, R2, One : TBig;
+    MInv : LongInt;
+  End;
+  TPt = Record
+    X, Y, Z : TBig;     { jacobiennes, domaine de Montgomery ; Z = 0 : infini }
+  End;
+
+Var
+  ModP, ModN : TMod;
+  GxM, GyM : TBig;      { point de base (Montgomery) }
+  EcBM : TBig;            { coefficient b (Montgomery) }
+  EccReady : Boolean;
+
+Procedure BigZero(Var A : TBig);
+Var I : LongInt;
+Begin
+  For I := 0 To ENL - 1 Do A[I] := 0;
+End;
+
+Function BigIsZero(Var A : TBig) : Boolean;
+Var I, V : LongInt;
+Begin
+  V := 0;
+  For I := 0 To ENL - 1 Do V := V Or A[I];
+  BigIsZero := V = 0;
+End;
+
+{ -1, 0, 1 }
+Function BigCmp(Var A, B : TBig) : LongInt;
+Var I : LongInt;
+Begin
+  BigCmp := 0;
+  For I := ENL - 1 DownTo 0 Do
+    If A[I] <> B[I] Then
+    Begin
+      If A[I] > B[I] Then BigCmp := 1 Else BigCmp := -1;
+      Exit;
+    End;
+End;
+
+{ A := A - B (A >= B) }
+Procedure BigSubIn(Var A, B : TBig);
+Var I, C, V : LongInt;
+Begin
+  C := 0;
+  For I := 0 To ENL - 1 Do
+  Begin
+    V := A[I] - B[I] - C;
+    If V < 0 Then
+    Begin
+      V := V + 32768; C := 1;
+    End
+    Else C := 0;
+    A[I] := V;
+  End;
+End;
+
+{ 32 octets gros-boutistes -> nombre }
+Procedure BigFromBytes(Var A : TBig; P : PBytes);
+Var I, Bit, B : LongInt;
+Begin
+  BigZero(A);
+  For I := 0 To 255 Do
+  Begin
+    B := (P^[31 - (I Div 8)] Shr (I And 7)) And 1;
+    If B <> 0 Then A[I Div 15] := A[I Div 15] Or (1 Shl (I Mod 15));
+  End;
+  Bit := 0;
+End;
+
+Procedure BigToBytes(Var A : TBig; P : PBytes);
+Var I : LongInt;
+Begin
+  For I := 0 To 31 Do P^[I] := 0;
+  For I := 0 To 255 Do
+    If ((A[I Div 15] Shr (I Mod 15)) And 1) <> 0 Then
+      P^[31 - (I Div 8)] := P^[31 - (I Div 8)] Or (1 Shl (I And 7));
+End;
+
+Procedure ModAdd(Var R : TBig; Var A, B : TBig; Var Md : TMod);
+Var I, C, V : LongInt;
+Begin
+  C := 0;
+  For I := 0 To ENL - 1 Do
+  Begin
+    V := A[I] + B[I] + C;
+    R[I] := V And LM;
+    C := V Shr 15;
+  End;
+  If BigCmp(R, Md.M) >= 0 Then BigSubIn(R, Md.M);
+End;
+
+Procedure ModSub(Var R : TBig; Var A, B : TBig; Var Md : TMod);
+Var I, C, V : LongInt; Neg : Boolean;
+Begin
+  C := 0;
+  For I := 0 To ENL - 1 Do
+  Begin
+    V := A[I] - B[I] - C;
+    If V < 0 Then
+    Begin
+      V := V + 32768; C := 1;
+    End
+    Else C := 0;
+    R[I] := V;
+  End;
+  Neg := C <> 0;
+  If Neg Then
+  Begin
+    C := 0;
+    For I := 0 To ENL - 1 Do
+    Begin
+      V := R[I] + Md.M[I] + C;
+      R[I] := V And LM;
+      C := V Shr 15;
+    End;
+  End;
+End;
+
+{ R := A * B / 2^270 mod M }
+Procedure EcMontMul(Var R : TBig; Var A, B : TBig; Var Md : TMod);
+Var T : Array[0..ENL + 1] Of LongInt; I, J, S, C, M : LongInt; Ok : Boolean; Q : TBig;
+Begin
+  For I := 0 To ENL + 1 Do T[I] := 0;
+  For I := 0 To ENL - 1 Do
+  Begin
+    C := 0;
+    For J := 0 To ENL - 1 Do
+    Begin
+      S := T[J] + A[I] * B[J] + C;
+      T[J] := S And LM;
+      C := S Shr 15;
+    End;
+    S := T[ENL] + C;
+    T[ENL] := S And LM;
+    T[ENL + 1] := S Shr 15;
+    M := (T[0] * Md.MInv) And LM;
+    S := T[0] + M * Md.M[0];
+    C := S Shr 15;
+    For J := 1 To ENL - 1 Do
+    Begin
+      S := T[J] + M * Md.M[J] + C;
+      T[J - 1] := S And LM;
+      C := S Shr 15;
+    End;
+    S := T[ENL] + C;
+    T[ENL - 1] := S And LM;
+    C := S Shr 15;
+    T[ENL] := T[ENL + 1] + C;
+  End;
+  For I := 0 To ENL - 1 Do Q[I] := T[I];
+  Ok := T[ENL] <> 0;
+  If Ok Or (BigCmp(Q, Md.M) >= 0) Then BigSubIn(Q, Md.M);
+  R := Q;
+End;
+
+{ module : -M^-1 mod 2^15, R mod M, R^2 mod M (R = 2^270) }
+Procedure ModSetup(Var Md : TMod; P : PBytes);
+Var I, Inv : LongInt; T : TBig;
+Begin
+  BigFromBytes(Md.M, P);
+  Inv := Md.M[0];
+  For I := 1 To 5 Do Inv := (Inv * (2 - ((Md.M[0] * Inv) And LM))) And LM;
+  Md.MInv := (32768 - Inv) And LM;
+  { 1 * 2^540 mod M par doublements }
+  BigZero(T);
+  T[0] := 1;
+  For I := 1 To 540 Do
+  Begin
+    ModAdd(T, T, T, Md);
+    If I = 270 Then Md.One := T;
+  End;
+  Md.R2 := T;
+End;
+
+Procedure ToMont(Var R : TBig; Var A : TBig; Var Md : TMod);
+Begin
+  EcMontMul(R, A, Md.R2, Md);
+End;
+
+Procedure FromMont(Var R : TBig; Var A : TBig; Var Md : TMod);
+Var One : TBig;
+Begin
+  BigZero(One);
+  One[0] := 1;
+  EcMontMul(R, A, One, Md);
+End;
+
+{ R := A^(M-2) (inverse, domaine de Montgomery) }
+Procedure ModInv(Var R : TBig; Var A : TBig; Var Md : TMod);
+Var E, Acc : TBig; I : LongInt;
+Begin
+  E := Md.M;
+  { E := M - 2 }
+  I := 0;
+  E[0] := E[0] - 2;
+  While E[I] < 0 Do
+  Begin
+    E[I] := E[I] + 32768;
+    Inc(I);
+    E[I] := E[I] - 1;
+  End;
+  Acc := Md.One;
+  For I := 269 DownTo 0 Do
+  Begin
+    EcMontMul(Acc, Acc, Acc, Md);
+    If ((E[I Div 15] Shr (I Mod 15)) And 1) <> 0 Then EcMontMul(Acc, Acc, A, Md);
+  End;
+  R := Acc;
+End;
+
+Const
+  P256P : Array[0..31] Of Byte = ($FF, $FF, $FF, $FF, $00, $00, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00,
+    $00, $00, $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF);
+  P256N : Array[0..31] Of Byte = ($FF, $FF, $FF, $FF, $00, $00, $00, $00, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF,
+    $BC, $E6, $FA, $AD, $A7, $17, $9E, $84, $F3, $B9, $CA, $C2, $FC, $63, $25, $51);
+  P256B : Array[0..31] Of Byte = ($5A, $C6, $35, $D8, $AA, $3A, $93, $E7, $B3, $EB, $BD, $55, $76, $98, $86, $BC,
+    $65, $1D, $06, $B0, $CC, $53, $B0, $F6, $3B, $CE, $3C, $3E, $27, $D2, $60, $4B);
+  P256Gx : Array[0..31] Of Byte = ($6B, $17, $D1, $F2, $E1, $2C, $42, $47, $F8, $BC, $E6, $E5, $63, $A4, $40, $F2,
+    $77, $03, $7D, $81, $2D, $EB, $33, $A0, $F4, $A1, $39, $45, $D8, $98, $C2, $96);
+  P256Gy : Array[0..31] Of Byte = ($4F, $E3, $42, $E2, $FE, $1A, $7F, $9B, $8E, $E7, $EB, $4A, $7C, $0F, $9E, $16,
+    $2B, $CE, $33, $57, $6B, $31, $5E, $CE, $CB, $B6, $40, $68, $37, $BF, $51, $F5);
+
+Procedure EccInit;
+Var T : TBig; B : Array[0..31] Of Byte; I : LongInt;
+Begin
+  If EccReady Then Exit;
+  For I := 0 To 31 Do B[I] := P256P[I];
+  ModSetup(ModP, @B);
+  For I := 0 To 31 Do B[I] := P256N[I];
+  ModSetup(ModN, @B);
+  For I := 0 To 31 Do B[I] := P256Gx[I];
+  BigFromBytes(T, @B); ToMont(GxM, T, ModP);
+  For I := 0 To 31 Do B[I] := P256Gy[I];
+  BigFromBytes(T, @B); ToMont(GyM, T, ModP);
+  For I := 0 To 31 Do B[I] := P256B[I];
+  BigFromBytes(T, @B); ToMont(EcBM, T, ModP);
+  EccReady := True;
+End;
+
+{ doublement (a = -3) }
+Procedure PtDbl(Var R : TPt; Var P : TPt);
+Var Delta, Gamma, Beta, Alpha, T1, T2, T3 : TBig;
+Begin
+  If BigIsZero(P.Z) Then
+  Begin
+    R := P;
+    Exit;
+  End;
+  EcMontMul(Delta, P.Z, P.Z, ModP);
+  EcMontMul(Gamma, P.Y, P.Y, ModP);
+  EcMontMul(Beta, P.X, Gamma, ModP);
+  ModSub(T1, P.X, Delta, ModP);
+  ModAdd(T2, P.X, Delta, ModP);
+  EcMontMul(T3, T1, T2, ModP);
+  ModAdd(Alpha, T3, T3, ModP);
+  ModAdd(Alpha, Alpha, T3, ModP);
+  { Z3 = (Y+Z)^2 - gamma - delta }
+  ModAdd(T1, P.Y, P.Z, ModP);
+  EcMontMul(T2, T1, T1, ModP);
+  ModSub(T2, T2, Gamma, ModP);
+  ModSub(R.Z, T2, Delta, ModP);
+  { X3 = alpha^2 - 8 beta }
+  ModAdd(Beta, Beta, Beta, ModP);
+  ModAdd(Beta, Beta, Beta, ModP);         { 4 beta }
+  EcMontMul(T1, Alpha, Alpha, ModP);
+  ModAdd(T2, Beta, Beta, ModP);
+  ModSub(R.X, T1, T2, ModP);
+  { Y3 = alpha (4 beta - X3) - 8 gamma^2 }
+  ModSub(T1, Beta, R.X, ModP);
+  EcMontMul(T2, Alpha, T1, ModP);
+  EcMontMul(T3, Gamma, Gamma, ModP);
+  ModAdd(T3, T3, T3, ModP);
+  ModAdd(T3, T3, T3, ModP);
+  ModAdd(T3, T3, T3, ModP);
+  ModSub(R.Y, T2, T3, ModP);
+End;
+
+{ R := P + Q, Q affine (Z = 1) : X2, Y2 }
+Procedure PtAddAff(Var R : TPt; Var P : TPt; Var X2, Y2 : TBig);
+Var Z1Z1, U2, S2, H, HH, I_, J, Rr, V, T1, T2 : TBig; Q : TPt;
+Begin
+  If BigIsZero(P.Z) Then
+  Begin
+    R.X := X2; R.Y := Y2; R.Z := ModP.One;
+    Exit;
+  End;
+  EcMontMul(Z1Z1, P.Z, P.Z, ModP);
+  EcMontMul(U2, X2, Z1Z1, ModP);
+  EcMontMul(T1, P.Z, Z1Z1, ModP);
+  EcMontMul(S2, Y2, T1, ModP);
+  ModSub(H, U2, P.X, ModP);
+  ModSub(T1, S2, P.Y, ModP);
+  If BigIsZero(H) Then
+  Begin
+    If BigIsZero(T1) Then PtDbl(R, P)
+    Else BigZero(R.Z);
+    Exit;
+  End;
+  EcMontMul(HH, H, H, ModP);
+  ModAdd(I_, HH, HH, ModP);
+  ModAdd(I_, I_, I_, ModP);
+  EcMontMul(J, H, I_, ModP);
+  ModAdd(Rr, T1, T1, ModP);
+  EcMontMul(V, P.X, I_, ModP);
+  EcMontMul(T1, Rr, Rr, ModP);
+  ModSub(T1, T1, J, ModP);
+  ModSub(T1, T1, V, ModP);
+  ModSub(Q.X, T1, V, ModP);
+  ModSub(T1, V, Q.X, ModP);
+  EcMontMul(T2, Rr, T1, ModP);
+  EcMontMul(T1, P.Y, J, ModP);
+  ModAdd(T1, T1, T1, ModP);
+  ModSub(Q.Y, T2, T1, ModP);
+  ModAdd(T1, P.Z, H, ModP);
+  EcMontMul(T2, T1, T1, ModP);
+  ModSub(T2, T2, Z1Z1, ModP);
+  ModSub(Q.Z, T2, HH, ModP);
+  R := Q;
+End;
+
+{ K * G -> X, Y affines (octets) }
+Procedure EcMulG(K : PBytes; X, Y : PBytes);
+Var P : TPt; I : LongInt; Zi, Z2, T, A : TBig;
+Begin
+  EccInit;
+  BigZero(P.X); BigZero(P.Y); BigZero(P.Z);
+  For I := 255 DownTo 0 Do
+  Begin
+    PtDbl(P, P);
+    If ((K^[31 - (I Div 8)] Shr (I And 7)) And 1) <> 0 Then PtAddAff(P, P, GxM, GyM);
+  End;
+  ModInv(Zi, P.Z, ModP);
+  EcMontMul(Z2, Zi, Zi, ModP);
+  EcMontMul(T, P.X, Z2, ModP);
+  FromMont(A, T, ModP);
+  BigToBytes(A, X);
+  EcMontMul(T, Z2, Zi, ModP);
+  EcMontMul(T, P.Y, T, ModP);
+  FromMont(A, T, ModP);
+  BigToBytes(A, Y);
+End;
+
+{ cle privee aleatoire (1 <= d < n) }
+Procedure EcKeyGen(D : PBytes);
+Var T : TBig;
+Begin
+  EccInit;
+  Repeat
+    RandFill(D, 32);
+    BigFromBytes(T, D);
+  Until (Not BigIsZero(T)) And (BigCmp(T, ModN.M) < 0);
+End;
+
+
+{ cle publique non compressee (04 || X || Y) de la cle privee D }
+Procedure EcPub(D : PBytes; Out_ : PBytes);
+Begin
+  Out_^[0] := 4;
+  EcMulG(D, @Out_^[1], @Out_^[33]);
+End;
+
+{ ECDH : X de D * Q, ou Q (65 octets : 04 || X || Y) est verifie : sur la
+  courbe, coordonnees < p (pas d'attaque par courbe invalide) }
+Function EcDh(D, Q, X : PBytes) : Boolean;
+Var Px, Py, T, A, Y2, X3, Zi, Z2 : TBig; P : TPt; I : LongInt;
+Begin
+  EcDh := False;
+  EccInit;
+  If Q^[0] <> 4 Then Exit;
+  BigFromBytes(T, @Q^[1]);
+  If BigCmp(T, ModP.M) >= 0 Then Exit;
+  ToMont(Px, T, ModP);
+  BigFromBytes(T, @Q^[33]);
+  If BigCmp(T, ModP.M) >= 0 Then Exit;
+  ToMont(Py, T, ModP);
+  { y^2 = x^3 - 3x + b }
+  EcMontMul(Y2, Py, Py, ModP);
+  EcMontMul(T, Px, Px, ModP);
+  EcMontMul(X3, T, Px, ModP);
+  ModSub(X3, X3, Px, ModP);
+  ModSub(X3, X3, Px, ModP);
+  ModSub(X3, X3, Px, ModP);
+  ModAdd(X3, X3, EcBM, ModP);
+  If BigCmp(Y2, X3) <> 0 Then Exit;
+  BigZero(P.X); BigZero(P.Y); BigZero(P.Z);
+  For I := 255 DownTo 0 Do
+  Begin
+    PtDbl(P, P);
+    If ((D^[31 - (I Div 8)] Shr (I And 7)) And 1) <> 0 Then PtAddAff(P, P, Px, Py);
+  End;
+  If BigIsZero(P.Z) Then Exit;
+  ModInv(Zi, P.Z, ModP);
+  EcMontMul(Z2, Zi, Zi, ModP);
+  EcMontMul(T, P.X, Z2, ModP);
+  FromMont(A, T, ModP);
+  BigToBytes(A, X);
+  EcDh := True;
 End;
 { autorites racines incluses (nom DER, module, exposant) : Amazon Root CA 1 et 2,
   Starfield Services Root CA - G2, DigiCert Global Root G2, DigiCert TLS RSA4096 Root G5 }
@@ -5281,9 +5718,9 @@ End;
 { --- reglages du travail --- }
 
 Const
-  DsFile = 0; DsAws = 1; DsOci = 2;
-  DsName : Array[0..2] Of String[40] = ('Fichier d''image de disque', 'Amazon Web Services (EC2)',
-    'Oracle Cloud Infrastructure');
+  DsFile = 0; DsAws = 1; DsOci = 2; DsVirt = 3;
+  DsName : Array[0..3] Of String[48] = ('Fichier d''image de disque', 'Amazon Web Services (EC2)',
+    'Oracle Cloud Infrastructure', 'Fichier d''image disque pour Virtualisation');
   CtName : Array[0..2] Of String[60] = ('Tout le disque, sans exception',
     'Syst'#138'me et composants de base', 'Serveur Web seulement');
   MaxSizeMb = 65536;           { 64 Go }
@@ -5291,6 +5728,11 @@ Const
 Var
   { reglages du travail }
   JDest, JContent, JSizeMb, JFormat : LongInt;
+  { Virtualisation (APPS/VIRTUAL.PAS) : machine creee pour l'image }
+  VirtName : String[60];
+  VirtMem : LongInt;
+  VirtOpen : Boolean;            { ouvrir Virtualisation a la fin (fenetre) }
+  VirtVbox : String;
   JFile : String;
   JName : String;              { nom de l'image dans le nuage }
   JRunning, JDone, JOk : Boolean;
@@ -5307,7 +5749,7 @@ End;
 
 { ==================================================================== }
 { TLS (client) : TLS 1.3 (TLS_AES_128_GCM_SHA256) ou TLS 1.2            }
-{ (ECDHE-RSA-AES128-GCM-SHA256, extended master secret), X25519 ;       }
+{ (ECDHE-RSA-AES128-GCM-SHA256, extended master secret), X25519, P-256 ;}
 { certificat du serveur VERIFIE (chaine, nom, signatures)               }
 { ==================================================================== }
 
@@ -5340,6 +5782,10 @@ Var
   TInfo : String[60];
   TFirst : Boolean;
   TTables : Boolean;
+  { echange de cles : X25519 (001Dh) ou P-256 (0017h, exige par AWS) }
+  TGroup : LongInt;
+  TEcPriv : TB32;
+  TEcPub, TEcPeer : Array[0..64] Of Byte;
 
 Procedure TlsFail(S : String);
 Begin
@@ -5617,7 +6063,9 @@ Begin
     End
     Else If IT = 21 Then
     Begin
-      If TPlLen >= 2 Then TlsFail('alerte du serveur : ' + AlertText(TPl[1])) Else TlsFail('alerte du serveur');
+      { pendant la poignee de main : negociation TLS refusee (pas les identifiants) }
+      If TPlLen >= 2 Then TlsFail('n'#130'gociation TLS refus'#130'e par le serveur (alerte : ' + AlertText(TPl[1]) + ')')
+      Else TlsFail('n'#130'gociation TLS refus'#130'e par le serveur (alerte)');
       Exit;
     End
     Else If IT = 22 Then
@@ -5786,16 +6234,29 @@ Var Shared, Early, Der, Hh, FinKey, Vd, HsSec, CHs, SHs, Ms, CAp, SAp, Zero : TB
 Begin
   Tls13 := False;
   TVer := $0304;
-  X25519(Shared, Priv, Peer);
-  FillChar(Priv, 32, 0);
-  K := 0;
-  For L := 0 To 31 Do K := K Or Shared[L];
-  If K = 0 Then
+  If TGroup = $0017 Then
   Begin
-    TlsAlert(47);
-    TlsFail('cl'#130' X25519 du serveur invalide');
-    Exit;
+    If Not EcDh(@TEcPriv, @TEcPeer, @Shared) Then
+    Begin
+      TlsAlert(47);
+      TlsFail('cl'#130' P-256 du serveur invalide');
+      Exit;
+    End;
+    FillChar(TEcPriv, 32, 0);
+  End
+  Else
+  Begin
+    X25519(Shared, Priv, Peer);
+    K := 0;
+    For L := 0 To 31 Do K := K Or Shared[L];
+    If K = 0 Then
+    Begin
+      TlsAlert(47);
+      TlsFail('cl'#130' X25519 du serveur invalide');
+      Exit;
+    End;
   End;
+  FillChar(Priv, 32, 0);
   For K := 0 To 31 Do Zero[K] := 0;
   Hmac(@Zero, 32, @Zero, 32, Early);
   ExpandLabel(Early, 'derived', @TEmptyHash, 32, 32, @Der);
@@ -5886,7 +6347,7 @@ Begin
   TlsKeys(TWr, CAp);
   TRdSec := SAp; TWrSec := CAp;
   FillChar(HsSec, 32, 0); FillChar(Ms, 32, 0); FillChar(CHs, 32, 0); FillChar(SHs, 32, 0);
-  TInfo := 'TLS 1.3, AES-128-GCM, X25519';
+  If TGroup = $0017 Then TInfo := 'TLS 1.3, AES-128-GCM, P-256' Else TInfo := 'TLS 1.3, AES-128-GCM, X25519';
   Tls13 := True;
 End;
 
@@ -5907,16 +6368,29 @@ Begin
   End;
   HsTake(L);
   If Not ChainOk(Host) Then Exit;
-  { ServerKeyExchange : courbe X25519, signature RSA }
+  { ServerKeyExchange : courbe X25519 ou P-256, signature RSA }
   If Not HsNext(Typ, L) Then Exit;
-  If (Typ <> 12) Or (L < 4 + 32 + 4) Or (THs[4] <> 3) Or (G16B(@THs, 5) <> $001D) Or (THs[7] <> 32) Then
+  TGroup := 0;
+  If (Typ = 12) And (L >= 4 + 32 + 4) And (THs[4] = 3) And (G16B(@THs, 5) = $001D) And (THs[7] = 32) Then
+    TGroup := $001D
+  Else If (Typ = 12) And (L >= 4 + 65 + 4) And (THs[4] = 3) And (G16B(@THs, 5) = $0017) And (THs[7] = 65) Then
+    TGroup := $0017;
+  If TGroup = 0 Then
   Begin
     TlsAlert(40);
-    TlsFail('ServerKeyExchange X25519 attendu');
+    TlsFail('ServerKeyExchange X25519 ou P-256 attendu');
     Exit;
   End;
-  For K := 0 To 31 Do Peer[K] := THs[8 + K];
-  PL := 36;
+  If TGroup = $0017 Then
+  Begin
+    For K := 0 To 64 Do TEcPeer[K] := THs[8 + K];
+    PL := 69;
+  End
+  Else
+  Begin
+    For K := 0 To 31 Do Peer[K] := THs[8 + K];
+    PL := 36;
+  End;
   Sch := G16B(@THs, 4 + PL); SL := G16B(@THs, 6 + PL);
   If 4 + PL + 4 + SL > 4 + L Then
   Begin
@@ -5951,12 +6425,20 @@ Begin
   End;
   HsTake(L);
   { ClientKeyExchange }
-  For K := 0 To 31 Do Base[K] := 0;
-  Base[0] := 9;
-  X25519(Pub, Priv, Base);
-  Msg[0] := 16; Msg[1] := 0; Msg[2] := 0; Msg[3] := 33;
   BufInit(Sk);
-  BufAddB(Sk, @Msg, 4); BufAddC(Sk, 32); BufAddB(Sk, @Pub, 32);
+  If TGroup = $0017 Then
+  Begin
+    Msg[0] := 16; Msg[1] := 0; Msg[2] := 0; Msg[3] := 66;
+    BufAddB(Sk, @Msg, 4); BufAddC(Sk, 65); BufAddB(Sk, @TEcPub, 65);
+  End
+  Else
+  Begin
+    For K := 0 To 31 Do Base[K] := 0;
+    Base[0] := 9;
+    X25519(Pub, Priv, Base);
+    Msg[0] := 16; Msg[1] := 0; Msg[2] := 0; Msg[3] := 33;
+    BufAddB(Sk, @Msg, 4); BufAddC(Sk, 32); BufAddB(Sk, @Pub, 32);
+  End;
   ShaUpd(TTr, Sk.P, Sk.Len);
   If Not RecSend(22, Sk.P, Sk.Len) Then
   Begin
@@ -5964,16 +6446,29 @@ Begin
     Exit;
   End;
   BufFree(Sk);
-  X25519(Pms, Priv, Peer);
-  FillChar(Priv, 32, 0);
-  K := 0;
-  For L := 0 To 31 Do K := K Or Pms[L];
-  If K = 0 Then
+  If TGroup = $0017 Then
   Begin
-    TlsAlert(47);
-    TlsFail('cl'#130' X25519 du serveur invalide');
-    Exit;
+    If Not EcDh(@TEcPriv, @TEcPeer, @Pms) Then
+    Begin
+      TlsAlert(47);
+      TlsFail('cl'#130' P-256 du serveur invalide');
+      Exit;
+    End;
+    FillChar(TEcPriv, 32, 0);
+  End
+  Else
+  Begin
+    X25519(Pms, Priv, Peer);
+    K := 0;
+    For L := 0 To 31 Do K := K Or Pms[L];
+    If K = 0 Then
+    Begin
+      TlsAlert(47);
+      TlsFail('cl'#130' X25519 du serveur invalide');
+      Exit;
+    End;
   End;
+  FillChar(Priv, 32, 0);
   If Ems Then
   Begin
     ShaFinal(TTr, Hh);
@@ -6030,7 +6525,7 @@ Begin
     Exit;
   End;
   HsDrop(L);
-  TInfo := 'TLS 1.2, ECDHE-RSA-AES128-GCM, X25519';
+  If TGroup = $0017 Then TInfo := 'TLS 1.2, ECDHE-RSA-AES128-GCM, P-256' Else TInfo := 'TLS 1.2, ECDHE-RSA-AES128-GCM, X25519';
   Tls12 := True;
 End;
 
@@ -6061,6 +6556,9 @@ Begin
   For K := 0 To 31 Do Base[K] := 0;
   Base[0] := 9;
   X25519(Pub, Priv, Base);
+  EcKeyGen(@TEcPriv);
+  EcPub(@TEcPriv, @TEcPub);
+  TGroup := 0;
   { ClientHello }
   BufInit(Body); BufInit(Msg);
   Put16B(Body, $0303);
@@ -6072,7 +6570,7 @@ Begin
   { extensions }
   Put16B(Msg, 0); Put16B(Msg, Length(Host) + 5); Put16B(Msg, Length(Host) + 3); BufAddC(Msg, 0);
   Put16B(Msg, Length(Host)); BufAdd(Msg, Host);
-  Put16B(Msg, 10); Put16B(Msg, 4); Put16B(Msg, 2); Put16B(Msg, $001D);
+  Put16B(Msg, 10); Put16B(Msg, 6); Put16B(Msg, 4); Put16B(Msg, $001D); Put16B(Msg, $0017);
   Put16B(Msg, 11); Put16B(Msg, 2); BufAddC(Msg, 1); BufAddC(Msg, 0);
   Put16B(Msg, 13); Put16B(Msg, 10); Put16B(Msg, 8);
   Put16B(Msg, $0804); Put16B(Msg, $0401); Put16B(Msg, $0501); Put16B(Msg, $0601);
@@ -6080,7 +6578,10 @@ Begin
   Put16B(Msg, $FF01); Put16B(Msg, 1); BufAddC(Msg, 0);
   Put16B(Msg, 43); Put16B(Msg, 5); BufAddC(Msg, 4); Put16B(Msg, $0304); Put16B(Msg, $0303);
   Put16B(Msg, 45); Put16B(Msg, 2); BufAddC(Msg, 1); BufAddC(Msg, 1);
-  Put16B(Msg, 51); Put16B(Msg, 38); Put16B(Msg, 36); Put16B(Msg, $001D); Put16B(Msg, 32); BufAddB(Msg, @Pub, 32);
+  { deux parts de cle : X25519 et P-256 (pas d'aller-retour HelloRetryRequest) }
+  Put16B(Msg, 51); Put16B(Msg, 107); Put16B(Msg, 105);
+  Put16B(Msg, $001D); Put16B(Msg, 32); BufAddB(Msg, @Pub, 32);
+  Put16B(Msg, $0017); Put16B(Msg, 65); BufAddB(Msg, @TEcPub, 65);
   Put16B(Body, Msg.Len); BufAddB(Body, Msg.P, Msg.Len);
   Msg.Len := 0;
   BufAddC(Msg, 1); Put24B(Msg, Body.Len); BufAddB(Msg, Body.P, Body.Len);
@@ -6106,7 +6607,7 @@ Begin
   If (SRand[0] = $CF) And (SRand[1] = $21) And (SRand[2] = $AD) And (SRand[3] = $74) And (SRand[31] = $9C) Then
   Begin
     TlsAlert(40);
-    TlsFail('le serveur refuse X25519 (HelloRetryRequest non g'#130'r'#130')');
+    TlsFail('le serveur refuse X25519 et P-256 (HelloRetryRequest)');
     Exit;
   End;
   P := 38;
@@ -6132,6 +6633,13 @@ Begin
       If (ET = 51) And (EL = 36) And (G16B(@THs, P + 4) = $001D) And (G16B(@THs, P + 6) = 32) Then
       Begin
         For K := 0 To 31 Do Peer[K] := THs[P + 8 + K];
+        TGroup := $001D;
+        HasKey := True;
+      End;
+      If (ET = 51) And (EL = 69) And (G16B(@THs, P + 4) = $0017) And (G16B(@THs, P + 6) = 65) Then
+      Begin
+        For K := 0 To 64 Do TEcPeer[K] := THs[P + 8 + K];
+        TGroup := $0017;
         HasKey := True;
       End;
       If ET = 23 Then Ems := True;
@@ -6161,7 +6669,7 @@ Begin
     Exit;
   End;
   TlsAlert(40);
-  TlsFail('aucune suite commune (TLS 1.2/1.3, AES-128-GCM, X25519, RSA)');
+  TlsFail('aucune suite commune (TLS 1.2/1.3, AES-128-GCM, X25519 ou P-256, RSA)');
 End;
 
 { KeyUpdate du serveur (TLS 1.3) }
@@ -6377,6 +6885,7 @@ Begin
   End;
   HOpen := True;
   HHost := Host;
+  If ScanDebug Then JobLog('TLS : ' + Host + ' : ' + TInfo);
   HttpConnect := True;
 End;
 
@@ -7745,6 +8254,182 @@ Begin
   RunFileJob := True;
 End;
 
+
+{ --- Virtualisation (APPS/VIRTUAL.PAS) : machine pour l'image creee --- }
+
+{ dossier des machines de Virtualisation : C:\VMS, ou D:\VMS si C: est en
+  lecture seule (OS/2-0 amorce depuis son CD-ROM), comme VIRTUAL.EXE }
+Function VirtDir : String;
+Var K, H : LongInt; D : String;
+Begin
+  VirtDir := 'C:\VMS\';
+  For K := 0 To 1 Do
+  Begin
+    D := Chr(Ord('C') + K) + ':\VMS';
+    PMkDir(D);
+    If PCreate(D + '\VMS.TMP', H) Then
+    Begin
+      PClose(H);
+      Dummy := Ord(PDelete(D + '\VMS.TMP'));
+      VirtDir := D + '\';
+      Exit;
+    End;
+  End;
+End;
+
+{ formats que Virtualisation sait lire (disque brut, VHD fixe ou
+  dynamique, VDI) }
+Function VirtFormatOk(Fmt : LongInt) : Boolean;
+Begin
+  VirtFormatOk := (Fmt = FmRaw) Or (Fmt = FmVhdFixed) Or (Fmt = FmVhdDyn) Or (Fmt = FmVdi);
+End;
+
+Function FileDir(Const P : String) : String;
+Var K : LongInt;
+Begin
+  K := Length(P);
+  While (K > 0) And (P[K] <> '\') And (P[K] <> '/') Do Dec(K);
+  FileDir := Copy(P, 1, K);
+End;
+
+Function FileBase(Const P : String) : String;
+Var K, E : LongInt; S : String;
+Begin
+  K := Length(P);
+  While (K > 0) And (P[K] <> '\') And (P[K] <> '/') Do Dec(K);
+  S := Copy(P, K + 1, 255);
+  E := Length(S);
+  While (E > 0) And (S[E] <> '.') Do Dec(E);
+  If E > 0 Then S := Copy(S, 1, E - 1);
+  FileBase := S;
+End;
+
+{ uuid entre accolades, en minuscules (forme de VirtualBox) }
+Function VbUuid : String;
+Begin
+  VbUuid := '{' + NewUuid + '}';
+End;
+
+{ attribut XML : sans guillemets ni < > & }
+Function XmlSafe(Const S : String) : String;
+Var K : LongInt; R : String;
+Begin
+  R := '';
+  For K := 1 To Length(S) Do
+    If Not (S[K] In ['"', '<', '>', '&']) Then R := R + S[K];
+  XmlSafe := R;
+End;
+
+{ ecrit le .vbox (format de VirtualBox, comme VmSave de VIRTUAL.PAS) a
+  cote de l'image et l'inscrit dans OS2.INI (PM_Virtualisation) }
+Var
+  VbBuf : TBuf;
+
+Procedure VbW(Const S : String);
+Begin
+  BufAdd(VbBuf, S);
+  BufAdd(VbBuf, #13#10);
+End;
+
+Function VirtRegister : Boolean;
+Var H, K, N : LongInt; Vb, Fmt, Mu, Du, Nm, Loc : String;
+  {$IFDEF OS2PC}
+  Q : Array[0..299] Of Byte; Cur : String; Found : Boolean;
+  {$ENDIF}
+Begin
+  VirtRegister := False;
+  Vb := FileDir(JFile) + FileBase(JFile) + '.VBOX';
+  Case JFormat Of
+    FmVhdFixed, FmVhdDyn : Fmt := 'VHD';
+    FmVdi : Fmt := 'VDI';
+  Else
+    Fmt := 'RAW';
+  End;
+  Nm := XmlSafe(VirtName);
+  If Nm = '' Then Nm := FileBase(JFile);
+  If VirtMem < 16 Then VirtMem := 64;
+  If VirtMem > 128 Then VirtMem := 128;
+  Mu := VbUuid; Du := VbUuid;
+  Loc := Copy(JFile, Length(FileDir(JFile)) + 1, 255);
+  BufInit(VbBuf);
+  VbW('<?xml version="1.0"?>');
+  VbW('<!-- Virtualisation d''OS/2-0 (format de VirtualBox) : machine creee par l''Outil de migration -->');
+  VbW('<VirtualBox xmlns="http://www.virtualbox.org/" version="1.16-windows">');
+  VbW('  <Machine uuid="' + Mu + '" name="' + Nm + '" OSType="OS2Warp3" snapshotFolder="Snapshots">');
+  VbW('    <MediaRegistry>');
+  VbW('      <HardDisks>');
+  VbW('        <HardDisk uuid="' + Du + '" location="' + XmlSafe(Loc) + '" format="' + Fmt + '" type="Normal"/>');
+  VbW('      </HardDisks>');
+  VbW('    </MediaRegistry>');
+  VbW('    <Description distribution="OS2-Zero"/>');
+  VbW('    <Hardware>');
+  VbW('      <CPU>');
+  VbW('        <HardwareVirtExLargePages enabled="false"/>');
+  VbW('      </CPU>');
+  VbW('      <Memory RAMSize="' + IStr(VirtMem) + '"/>');
+  VbW('      <Boot>');
+  VbW('        <Order position="1" device="HardDisk"/>');
+  VbW('        <Order position="2" device="Floppy"/>');
+  VbW('      </Boot>');
+  VbW('      <Display VRAMSize="8"/>');
+  VbW('    </Hardware>');
+  VbW('    <StorageControllers>');
+  VbW('      <StorageController name="IDE" type="PIIX4" PortCount="2" useHostIOCache="true" Bootable="true">');
+  VbW('        <AttachedDevice type="HardDisk" hotpluggable="false" port="0" device="0">');
+  VbW('          <Image uuid="' + Du + '"/>');
+  VbW('        </AttachedDevice>');
+  VbW('      </StorageController>');
+  VbW('      <StorageController name="Floppy" type="I82078" PortCount="1" useHostIOCache="true" Bootable="true">');
+  VbW('        <AttachedDevice type="Floppy" hotpluggable="false" port="0" device="0">');
+  VbW('        </AttachedDevice>');
+  VbW('      </StorageController>');
+  VbW('    </StorageControllers>');
+  VbW('  </Machine>');
+  VbW('</VirtualBox>');
+  Dummy := Ord(PDelete(Vb));
+  If Not PCreate(Vb, H) Then
+  Begin
+    BufFree(VbBuf);
+    JobLog('Erreur : impossible d'''#130'crire ' + Vb + '.');
+    Exit;
+  End;
+  N := PWrite(H, VbBuf.P, VbBuf.Len);
+  PClose(H);
+  K := VbBuf.Len;
+  BufFree(VbBuf);
+  If N <> K Then
+  Begin
+    JobLog('Erreur : '#130'criture de ' + Vb + ' incompl'#138'te.');
+    Exit;
+  End;
+  VirtVbox := Vb;
+  JobLog('Machine virtuelle : ' + Nm + ' (' + IStr(VirtMem) + ' Mo, OS2-Zero) : ' + Vb);
+  {$IFDEF OS2PC}
+  { registre de Virtualisation : Machines=n, Machine0..n-1=chemin du .vbox }
+  FillChar(Q, SizeOf(Q), 0);
+  Dummy := PrfQueryProfileString(-1, Z('PM_Virtualisation'), Z2('Machines'), 0, LongInt(@Q), 290);
+  N := SVal(GetZ(LongInt(@Q)), 0);
+  If N < 0 Then N := 0;
+  Found := False;
+  For K := 0 To N - 1 Do
+  Begin
+    FillChar(Q, SizeOf(Q), 0);
+    Dummy := PrfQueryProfileString(-1, Z('PM_Virtualisation'), Z2('Machine' + IStr(K)), 0, LongInt(@Q), 290);
+    Cur := GetZ(LongInt(@Q));
+    If UpStr(Cur) = UpStr(Vb) Then Found := True;
+  End;
+  If Not Found Then
+  Begin
+    PutZ(LongInt(@Q), Vb);
+    Dummy := PrfWriteProfileString(-1, Z('PM_Virtualisation'), Z2('Machine' + IStr(N)), LongInt(@Q));
+    PutZ(LongInt(@Q), IStr(N + 1));
+    Dummy := PrfWriteProfileString(-1, Z('PM_Virtualisation'), Z2('Machines'), LongInt(@Q));
+  End;
+  JobLog('Ajout'#130'e '#133' Virtualisation (Syst'#138'me OS/2 -> Virtualisation).');
+  {$ENDIF}
+  VirtRegister := True;
+End;
+
 { --- verification avant le travail --- }
 
 Function JobCheck(Var Why : String) : Boolean;
@@ -7757,8 +8442,14 @@ Begin
     Why := 'taille du disque : de 64 Mo '#133' 64 Go';
     Exit;
   End;
-  If JDest = DsFile Then
+  If (JDest = DsVirt) And (JFile = '') Then JFile := VirtDir + 'OS2-0' + FmExt[JFormat];
+  If (JDest = DsFile) Or (JDest = DsVirt) Then
   Begin
+    If (JDest = DsVirt) And Not VirtFormatOk(JFormat) Then
+    Begin
+      Why := 'Virtualisation lit les images RAW, VHD et VDI (pas VMDK ni QCOW2)';
+      Exit;
+    End;
     If JFile = '' Then
     Begin
       Why := 'nom du fichier d''image manquant';
@@ -7807,7 +8498,7 @@ Begin
       Exit;
     End;
   End;
-  If (JDest <> DsFile) And (JName = '') Then JName := DefaultName;
+  If ((JDest = DsAws) Or (JDest = DsOci)) And (JName = '') Then JName := DefaultName;
   { nom d'une AMI : lettres, chiffres, espace et ( ) [ ] . / - _ ' @ (3 a 128 caracteres) }
   If JDest = DsAws Then
   Begin
@@ -7834,6 +8525,11 @@ Begin
       DsFile : JOk := RunFileJob;
       DsAws : JOk := RunAwsJob;
       DsOci : JOk := RunOciJob;
+      DsVirt :
+        Begin
+          JOk := RunFileJob;
+          If JOk Then JOk := VirtRegister;
+        End;
     End;
   HttpClose;
   If JOk Then JobLog('=== Termin'#130' (' + IStr((PTicks - T) Div 1000) + ' s) : ' + JResult)
@@ -7889,6 +8585,7 @@ Procedure CfgLoad;
 Var B : TBuf; S : String;
 Begin
   JDest := DsFile; JContent := CtSystem; JFormat := FmVdi; JSizeMb := 0;
+  VirtName := 'OS2-0 (migration)'; VirtMem := 64; VirtOpen := True;
   AwsRegion := 'us-east-1'; OciRegion := 'ca-toronto-1'; AwsVolType := 'gp3';
   If Not ReadFileBuf(DataDir + '\MIGTOOLS.INI', B, 65536) Then Exit;
   JDest := SVal(IniLine(B, 'Destination'), DsFile);
@@ -7905,7 +8602,9 @@ Begin
   OciFinger := IniLine(B, 'OciFingerprint'); OciKeyFile := IniLine(B, 'OciKeyFile');
   OciCompartment := IniLine(B, 'OciCompartment'); OciNs := IniLine(B, 'OciNamespace');
   OciBucket := IniLine(B, 'OciBucket'); OciUserName := IniLine(B, 'OciUserName');
-  If (JDest < 0) Or (JDest > 2) Then JDest := DsFile;
+  S := IniLine(B, 'VirtName'); If S <> '' Then VirtName := Copy(S, 1, 60);
+  VirtMem := SVal(IniLine(B, 'VirtMemMb'), 64);
+  If (JDest < 0) Or (JDest > DsVirt) Then JDest := DsFile;
   If (JContent < 0) Or (JContent > 2) Then JContent := CtSystem;
   If (JFormat < 0) Or (JFormat >= NFormats) Then JFormat := FmVdi;
   BufFree(B);
@@ -7926,6 +8625,7 @@ Begin
   W('OciRegion', OciRegion); W('OciAuth', IStr(OciMode)); W('OciTenancy', OciTenancy); W('OciUser', OciUser);
   W('OciFingerprint', OciFinger); W('OciKeyFile', OciKeyFile); W('OciCompartment', OciCompartment);
   W('OciNamespace', OciNs); W('OciBucket', OciBucket); W('OciUserName', OciUserName);
+  W('VirtName', VirtName); W('VirtMemMb', IStr(VirtMem));
   Dummy := Ord(WriteFileBuf(DataDir + '\MIGTOOLS.INI', B.P, B.Len));
   BufFree(B);
 End;
@@ -7964,7 +8664,7 @@ End;
 
 Function SelfTest : Boolean;
 Var H : TB32; H64 : TB64; H16 : TB16; S, Got : String; K, Ok, N : LongInt; A : TAes; Key, Iv, P, C, Tg : TB32;
-    B : TBuf;
+    B : TBuf; Q : PBytes;
   Procedure Chk(Nm, G, W : String);
   Begin
     Inc(N);
@@ -8007,6 +8707,16 @@ Begin
   K := HexIn('e6db6867583030db3594c1a424b15f7c726624ec26b3353b10a903a6d0ab1c4c', @Iv);
   X25519(C, Key, Iv);
   Chk('X25519', HexLo(@C, 32), 'c3da55379de9c6908e94ea4df28d084f32eccf03491c71f754b4075577a28552');
+  { P-256 (ECDH) : RFC 5903, 8.1 : cle publique de i, puis x de i * g^r }
+  K := HexIn('c88f01f510d9ac3f70a292daa2316de544e9aab8afe84049c62a9c57862d1433', @Key);
+  GetMem(Q, 65);
+  EcPub(@Key, Q);
+  Got := HexLo(Q, 65);
+  K := HexIn('04d12dfb5289c8d4f81208b70270398c342296970a0bccb74c736fc7554494bf6356fbf3ca366cc23e8157854c13c58d6aac23f046ada30f8353e74f33039872ab', Q);
+  If EcDh(@Key, Q, @C) Then Got := Got + HexLo(@C, 32) Else Got := Got + 'invalide';
+  FreeMem(Q, 65);
+  Chk('P-256 (ECDH)', Copy(Got, 1, 20) + Copy(Got, 131, 64), '04dad0b65394221cf9b0' +
+      'd6840f6b42f6edafd13116e0e12565202fef8e9ece7dce03812464d04b9442de');
   { AWS Signature Version 4 : get-vanilla de la suite d'essais d'AWS }
   BufInit(B);
   BufAdd(B, 'GET'#10'/'#10#10'host:example.amazonaws.com'#10'x-amz-date:20150830T123600Z'#10#10'host;x-amz-date'#10 +
@@ -8030,6 +8740,7 @@ Begin
   WriteLn;
   WriteLn('  MIGTOOLS                fenetre et assistant (Presentation Manager)');
   WriteLn('  MIGTOOLS /DEST:FILE /FILE:C:\OS2-0.VDI /FORMAT:VDI /SIZE:1G /CONTENT:SYSTEM');
+  WriteLn('  MIGTOOLS /DEST:VIRT [/FILE:C:\VMS\OS2-0.VDI] [/VMNAME:nom] [/VMMEM:64]  (machine de Virtualisation)');
   WriteLn('  MIGTOOLS /DEST:AWS /REGION:ca-central-1 /KEY:AKIA... (cle secrete : SET AWS_SECRET_ACCESS_KEY)');
   WriteLn('  MIGTOOLS /DEST:OCI /REGION:ca-toronto-1 /TENANCY:ocid1... /USER:ocid1... /KEYFILE:C:\OCI.PEM');
   WriteLn('           /BUCKET:seau [/COMPARTMENT:ocid1...] [/NAMESPACE:ns]');
@@ -8090,8 +8801,11 @@ Begin
     Begin
       OptCli := True;
       V := UpStr(V);
-      If V = 'AWS' Then JDest := DsAws Else If V = 'OCI' Then JDest := DsOci Else JDest := DsFile;
+      If V = 'AWS' Then JDest := DsAws Else If V = 'OCI' Then JDest := DsOci
+      Else If V = 'VIRT' Then JDest := DsVirt Else JDest := DsFile;
     End
+    Else If Copy(U, 1, 8) = '/VMNAME:' Then VirtName := Copy(V, 1, 60)
+    Else If Copy(U, 1, 7) = '/VMMEM:' Then VirtMem := SVal(V, 64)
     Else If Copy(U, 1, 9) = '/CONTENT:' Then
     Begin
       V := UpStr(V);
@@ -8170,7 +8884,7 @@ Const
   WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A; WM_CONTROL = $0030; WM_CHAR = $007A;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MENU = 4; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10;
   FCF_MAXBUTTON = $20; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
-  HWND_DESKTOP = 1; HWND_TOP = 3;
+  HWND_DESKTOP = 1; HWND_TOP = 3; HWND_BOTTOM = 4;
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000; WS_GROUP = $00010000;
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
@@ -8255,27 +8969,6 @@ Var
   TestMsg : String;
   SysInfo : String;
 
-Procedure PutZ(A : LongInt; S : String);
-Var K : LongInt; P : PBytes;
-Begin
-  P := Pointer(A);
-  For K := 1 To Length(S) Do P^[K - 1] := Ord(S[K]);
-  P^[Length(S)] := 0;
-End;
-
-Function GetZ(A : LongInt) : String;
-Var S : String; P : PBytes; K : LongInt;
-Begin
-  S := ''; K := 0;
-  P := Pointer(A);
-  While (P^[K] <> 0) And (K < 255) Do
-  Begin
-    S := S + Chr(P^[K]);
-    Inc(K);
-  End;
-  GetZ := S;
-End;
-
 Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
 Var Ow : LongInt;
 Begin
@@ -8350,6 +9043,11 @@ Begin
       Begin
         FixExt;
         Dests := FmName[JFormat] + ' : ' + JFile;
+      End;
+    DsVirt :
+      Begin
+        FixExt;
+        Dests := 'Virtualisation : ' + JFile;
       End;
     DsAws : Dests := 'AWS, r'#130'gion ' + AwsRegion + ' (AMI ' + JName + ')';
   Else
@@ -8454,15 +9152,20 @@ Begin
   MenuItem(cmWizard, Not JRunning);
   MenuItem(cmStart, Not JRunning);
   MenuItem(cmCancel, JRunning);
-  MenuItem(cmTest, (Not JRunning) And (JDest <> DsFile));
+  MenuItem(cmTest, (Not JRunning) And ((JDest = DsAws) Or (JDest = DsOci)));
 End;
 
 { --- controles des boites --- }
 
+{ controle de la boite : place en dessous des precedents (HWND_BOTTOM),
+  comme une boite de dialogue de PM : l'ordre des freres est celui de la
+  creation, et un groupe de boutons radio va de celui qui a WS_GROUP au
+  prochain WS_GROUP (avec HWND_TOP, l'ordre etait inverse et plusieurs
+  boutons d'un meme groupe pouvaient rester coches) }
 Function Ctl(Cls : LongInt; T : String; Style, X, YTop, W, H, Id : LongInt) : LongInt;
 Var C : LongInt;
 Begin
-  C := WinCreateWindow(DlgCl, Cls, Z(T), WS_VISIBLE Or Style, X, DlgH - YTop - H, W, H, DlgCl, HWND_TOP, Id, 0, 0);
+  C := WinCreateWindow(DlgCl, Cls, Z(T), WS_VISIBLE Or Style, X, DlgH - YTop - H, W, H, DlgCl, HWND_BOTTOM, Id, 0, 0);
   If (NDlgCtl < 40) And (C <> 0) And ((Style And WS_TABSTOP) <> 0) Then
   Begin
     DlgCtl[NDlgCtl] := C;
@@ -8607,6 +9310,24 @@ End;
 
 { --- la tache de migration --- }
 
+{ lance un programme sans l'attendre (DosExecPgm asynchrone) }
+Function RunProg(Exe, Arg : String) : Boolean;
+Var Args : Array[0..599] Of Byte; Res : Array[0..1] Of LongInt; Fail : Array[0..259] Of Byte; K, P : LongInt;
+Begin
+  P := 0;
+  For K := 1 To Length(Exe) Do
+  Begin
+    Args[P] := Ord(Exe[K]); Inc(P);
+  End;
+  Args[P] := 0; Inc(P);
+  For K := 1 To Length(Arg) Do
+  Begin
+    Args[P] := Ord(Arg[K]); Inc(P);
+  End;
+  Args[P] := 0; Args[P + 1] := 0;
+  RunProg := DosExecPgm(LongInt(@Fail), 260, 1, LongInt(@Args), 0, LongInt(@Res), Z(Exe)) = 0;
+End;
+
 Procedure JobRun;
 Begin
   YieldHab := Hab; YieldLast := 0; YieldBusy := False;
@@ -8620,6 +9341,9 @@ Begin
     FillChar(AwsTok.P^[0], AwsTok.Len, 0); AwsTok.Len := 0;
   End;
   Dummy := WinPostMsg(MainCl, WM_TIMER, 1, 0);
+  If JOk And (JDest = DsVirt) And VirtOpen And (Not YieldQuit) And (VirtVbox <> '') Then
+    If Not RunProg('C:\VIRTUAL.EXE', '/ADD:' + VirtVbox) Then
+      JobLog('Virtualisation (C:\VIRTUAL.EXE) n''a pas pu '#136'tre ouverte.');
   { fenetre fermee pendant la tache }
   If YieldQuit Then Dummy := WinPostMsg(MainCl, WM_QUIT, 0, 0);
 End;
@@ -8683,15 +9407,17 @@ Begin
         Dummy := Radio(idR0, DsName[DsFile], JDest = DsFile, True, WizX + 10, 40);
         Dummy := Radio(idR0 + 1, DsName[DsAws], JDest = DsAws, False, WizX + 10, 64);
         Dummy := Radio(idR0 + 2, DsName[DsOci], JDest = DsOci, False, WizX + 10, 88);
-        Lbl('Format du fichier d''image :', WizX, 124, 300);
-        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 146, 420, 118, idList);
+        Dummy := Radio(idR0 + 3, DsName[DsVirt], JDest = DsVirt, False, WizX + 10, 112);
+        Lbl('Format du fichier d''image :', WizX, 142, 300);
+        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 162, 420, 106, idList);
         FillFormats;
-        Lbl('Fichier :', WizX, 276, 80);
+        Lbl('Fichier :', WizX, 278, 80);
         FixExt;
-        Dummy := Entry(idE0, JFile, WizX + 80, 276, 360, 0);
+        Dummy := Entry(idE0, JFile, WizX + 80, 278, 360, 0);
         Lbl('AWS : instantan'#130' EBS, puis image AMI.', WizX, 306, 440);
-        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 326, 440);
-        Lbl('Formats dynamiques : blocs non vides seulement.', WizX, 346, 440);
+        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 324, 440);
+        Lbl('Virtualisation : RAW, VHD ou VDI, machine ajout'#130'e.', WizX, 342, 440);
+        Lbl('Formats dynamiques : blocs non vides seulement.', WizX, 360, 440);
       End;
     2 :
       Begin
@@ -8734,6 +9460,21 @@ Begin
       Begin
         Lbl('Aucune connexion n'#130'cessaire : l''image est '#130'crite dans', WizX, 14, 440);
         Lbl(JFile, WizX + 10, 38, 430);
+      End
+      Else If JDest = DsVirt Then
+      Begin
+        Lbl('Machine virtuelle ajout'#130'e '#133' Virtualisation :', WizX, 14, 440);
+        Lbl('Nom :', WizX, 46, 150); Dummy := Entry(idE0, VirtName, WizX + 150, 46, 290, 0);
+        Lbl('M'#130'moire (Mo) :', WizX, 76, 150); Dummy := Entry(idE0 + 1, IStr(VirtMem), WizX + 150, 76, 80, 0);
+        Lbl('16 '#133' 128 (64 conseill'#130's)', WizX + 240, 76, 200);
+        Lbl('Disque :', WizX, 106, 150); Lbl(JFile, WizX + 150, 106, 290);
+        Dummy := Ctl(WC_BUTTON, 'Ouvrir Virtualisation '#133' la fin', BS_AUTOCHECKBOX Or WS_TABSTOP, WizX, 140, 300, 20,
+                     idR0 + 4);
+        GrayBg(WinWindowFromID(DlgCl, idR0 + 4));
+        If VirtOpen Then Dummy := WinSendMsg(WinWindowFromID(DlgCl, idR0 + 4), BM_SETCHECK, 1, 0);
+        Lbl('Fichier .VBOX (format de VirtualBox) '#130'crit', WizX, 180, 440);
+        Lbl(#133' c'#147't'#130' du disque ; type OS/2 Warp 3 ;', WizX, 198, 440);
+        Lbl('amor'#135'age par le disque dur.', WizX, 216, 440);
       End
       Else If JDest = DsAws Then
       Begin
@@ -8803,11 +9544,18 @@ Begin
   Case WizPage Of
     1 :
       Begin
-        If Checked(idR0 + 1) Then JDest := DsAws Else If Checked(idR0 + 2) Then JDest := DsOci Else JDest := DsFile;
+        If Checked(idR0 + 1) Then JDest := DsAws Else If Checked(idR0 + 2) Then JDest := DsOci
+        Else If Checked(idR0 + 3) Then JDest := DsVirt Else JDest := DsFile;
         K := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
         If (K >= 0) And (K < NFormats) Then JFormat := K;
         JFile := CtlText(idE0);
-        If JDest = DsFile Then
+        If (JDest = DsVirt) And Not VirtFormatOk(JFormat) Then
+        Begin
+          Dummy := Ask('Virtualisation lit les images RAW/IMG, VHD (fixe ou dynamique) et VDI : choisissez l''un ' +
+                       'de ces formats (VDI dynamique conseill'#130').', 'Destination', MB_OK Or MB_ICONERROR);
+          Exit;
+        End;
+        If (JDest = DsFile) Or (JDest = DsVirt) Then
         Begin
           FixExt;
           If (Length(JFile) < 4) Or (JFile[2] <> ':') Then
@@ -8820,11 +9568,42 @@ Begin
       End;
     2 :
       Begin
-        V := SVal(CtlText(idE0), -1);
-        If Checked(idR0 + 1) Then V := V * 1024;
+        { nombre, avec une unite au besoin (100M, 100 Mo, 2G, 2 Go) ; sans
+          unite, celle du bouton coche }
+        S := UpStr(CtlText(idE0));
+        K := 0;
+        While (Length(S) > 0) And (S[Length(S)] In ['O', 'B', ' ']) Do S := Copy(S, 1, Length(S) - 1);
+        If (Length(S) > 0) And (S[Length(S)] = 'M') Then K := 1
+        Else If (Length(S) > 0) And (S[Length(S)] = 'G') Then K := 2;
+        If K > 0 Then S := Copy(S, 1, Length(S) - 1);
+        V := SVal(S, -1);
+        If V <= 0 Then
+        Begin
+          Dummy := Ask('Indiquez la taille par un nombre entier, en Mo ou en Go (par exemple 512 Mo ou 2 Go).',
+                       'Taille', MB_OK Or MB_ICONERROR);
+          Exit;
+        End;
+        If (K = 0) And Checked(idR0 + 1) Then
+        Begin
+          { Go coche avec un nombre qui ne peut etre que des Mo (100 Go et plus
+            depasse le maximum) : proposer des Mo }
+          If (V > MaxSizeMb Div 1024) And (V >= 64) And (V <= MaxSizeMb) Then
+          Begin
+            If Ask(IStr(V) + ' Go d'#130'passe 64 Go. Vouliez-vous dire ' + IStr(V) + ' Mo ?',
+                   'Taille', MB_YESNO Or MB_ICONQUESTION) <> MBID_YES Then Exit;
+            K := 1;
+          End
+          Else K := 2;
+        End;
+        If K = 2 Then V := V * 1024;
         If (V < 64) Or (V > MaxSizeMb) Then
         Begin
-          Dummy := Ask('La taille doit aller de 64 Mo '#133' 64 Go.', 'Taille', MB_OK Or MB_ICONERROR);
+          If V < 64 Then
+            Dummy := Ask(IStr(V) + ' Mo est trop petit : la taille doit aller de 64 Mo '#133' 64 Go.', 'Taille',
+                         MB_OK Or MB_ICONERROR)
+          Else
+            Dummy := Ask(IStr(V Div 1024) + ' Go est trop grand : la taille doit aller de 64 Mo '#133' 64 Go.', 'Taille',
+                         MB_OK Or MB_ICONERROR);
           Exit;
         End;
         JSizeMb := V;
@@ -8846,7 +9625,20 @@ Begin
         End;
       End;
     4 :
-      If JDest = DsAws Then
+      If JDest = DsVirt Then
+      Begin
+        VirtName := Copy(CtlText(idE0), 1, 60);
+        If VirtName = '' Then VirtName := 'OS2-0 (migration)';
+        V := SVal(CtlText(idE0 + 1), -1);
+        If (V < 16) Or (V > 128) Then
+        Begin
+          Dummy := Ask('La m'#130'moire de la machine va de 16 '#133' 128 Mo.', 'Virtualisation', MB_OK Or MB_ICONERROR);
+          Exit;
+        End;
+        VirtMem := V;
+        VirtOpen := Checked(idR0 + 4);
+      End
+      Else If JDest = DsAws Then
       Begin
         AwsRegion := LoStr(CtlText(idE0)); AwsKey := CtlText(idE0 + 1); AwsSecret := CtlText(idE0 + 2);
         CtlTextBuf(idE0 + 3, AwsTok);
@@ -8964,7 +9756,20 @@ Begin
     WM_PAINT : PaintDlg(H);
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
     WM_CONTROL :
-      If ((Mp1 And $FFFF) = idList) And (((Mp1 Shr 16) And $FFFF) = LN_SELECT) And (WizPage = 1) Then
+      If ((Mp1 And $FFFF) = idR0 + 3) And (WizPage = 1) Then
+      Begin
+        { Virtualisation : format qu'elle lit et dossier de ses machines }
+        If Not VirtFormatOk(JFormat) Then
+        Begin
+          JFormat := FmVdi;
+          Dummy := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_SELECTITEM, JFormat, 1);
+        End;
+        JFile := CtlText(idE0);
+        If (JFile = '') Or (UpStr(Copy(JFile, 1, 9)) = 'D:\OS2-0.') Then JFile := VirtDir + 'OS2-0';
+        FixExt;
+        SetCtl(idE0, JFile);
+      End
+      Else If ((Mp1 And $FFFF) = idList) And (((Mp1 Shr 16) And $FFFF) = LN_SELECT) And (WizPage = 1) Then
       Begin
         JFormat := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
         If (JFormat < 0) Or (JFormat >= NFormats) Then JFormat := FmVdi;
