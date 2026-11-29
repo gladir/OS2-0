@@ -1613,6 +1613,9 @@ OS2.INI (PM_Virtualisation) ; Virtualisation s'ouvre a la fin.
 MIGTOOLS /DEST:VIRT [/FILE:] [/VMNAME:nom] [/VMMEM:64].
 Taille : nombre en Mo ou Go selon le bouton coche, ou 512M, 2G... ;
 "100" avec Go coche : question "Vouliez-vous dire 100 Mo ?".
+TLS : echange de cles X25519 ou P-256 (les points d'acces d'AWS
+n'acceptent que P-256) ; "negociation TLS refusee par le serveur" (TLS)
+est distinct d'un refus d'IAM (HTTP 403 et code d'erreur d'AWS).
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------
