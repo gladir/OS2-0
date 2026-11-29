@@ -1467,6 +1467,7 @@ Pour un serveur Windows Server 2019 : partager le dossier (Propriétés → Part
 Dans une machine virtuelle VirtualBox, les dossiers de <b>Configuration → Dossiers partagés</b> (par exemple <code>BACKUP</code>, un dossier de l'hôte) se connectent maintenant comme une unité d'OS/2-0. Windows les montre sous le nom <code>\\VBOXSVR\BACKUP</code>, mais <code>VBOXSVR</code> n'est pas un serveur SMB : ils passent par le périphérique d'intégration de VirtualBox (VMMDev), sans réseau. La boîte <b>Connecter un lecteur réseau</b> de l'Explorateur OS2-Zero a deux boutons radio, <b>(•) Réseau</b> et <b>( ) VirtualBox</b> : avec VirtualBox, le champ devient <i>Dossier partagé</i> et l'on tape seulement le nom (<code>BACKUP</code>) ; le nom d'utilisateur et le mot de passe sont grisés. Un chemin <code>\\VBOXSVR\nom</code> tapé en mode Réseau passe aussi par VirtualBox (c'est ce chemin, envoyé à SMB.IFS, qui échouait). « Se reconnecter à l'ouverture de session » fonctionne comme pour un partage SMB. À l'invite : <code>NET USE Z: \\VBOXSVR\BACKUP</code>.
 
 <img width="640" height="480" alt="OS/2-0 : la boîte Connecter un lecteur réseau de l'Explorateur OS2-Zero en mode VirtualBox (dossier partagé BACKUP)" src="IMAGE/EXPLORATEUR_VIRTUALBOX.png" />
+<img width="640" height="480" alt="OS/2-0 : l'Explorateur OS2-Zero après la connexion : unité E: « BACKUP sur 'VBOXSVR' » avec le contenu du dossier partagé de l'hôte" src="IMAGE/EXPLORATEUR_VIRTUALBOX2.png" />
 
 <table>
 	<tr><th>Élément</th><th>Rôle</th></tr>

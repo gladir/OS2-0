@@ -10281,6 +10281,11 @@ Begin
   FbCl := 0;
   FbFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('MigToolsFile'), Z2(Title), 0, 0, 0, LongInt(@FbCl));
   If FbFr = 0 Then Exit;
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := FbW; Rc[3] := FbH;
+  Dummy := WinCalcFrameRect(FbFr, LongInt(@Rc), 0);
+  CX := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); CY := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
+  Dummy := WinSetWindowPos(FbFr, HWND_TOP, MaxI(0, (CX - (Rc[2] - Rc[0])) Div 2), MaxI(0, (CY - (Rc[3] - Rc[1])) Div 2),
+                           Rc[2] - Rc[0], Rc[3] - Rc[1], SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
   C := FbCtl(WC_STATIC, 'Dossier : ', SS_TEXT Or DT_VCENTER, 12, 10, FbW - 24, 20, idFbDir);
   GrayBg(C);
   C := FbCtl(WC_LISTBOX, '', WS_TABSTOP, 12, 36, FbW - 24, 196, idFbList);
@@ -10292,11 +10297,6 @@ Begin
   GrayBg(C);
   C := FbCtl(WC_BUTTON, 'Ouvrir', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, FbW - 224, FbH - 36, 100, 26, 1);
   C := FbCtl(WC_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, FbW - 112, FbH - 36, 100, 26, 2);
-  Rc[0] := 0; Rc[1] := 0; Rc[2] := FbW; Rc[3] := FbH;
-  Dummy := WinCalcFrameRect(FbFr, LongInt(@Rc), 0);
-  CX := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); CY := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
-  Dummy := WinSetWindowPos(FbFr, HWND_TOP, MaxI(0, (CX - (Rc[2] - Rc[0])) Div 2), MaxI(0, (CY - (Rc[3] - Rc[1])) Div 2),
-                           Rc[2] - Rc[0], Rc[3] - Rc[1], SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
   FbFill;
   Ow := DlgFr;
   If Ow = 0 Then Ow := MainFr;
