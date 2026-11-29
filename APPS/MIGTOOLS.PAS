@@ -10447,7 +10447,9 @@ Begin
       Begin
         MenuState;
         WizTick;
-        Dummy := WinInvalidateRect(H, 0, 0);
+        { l'assistant ouvert recouvre la fenetre principale : pas besoin de la
+          redessiner (elle passait devant l'assistant en se redessinant) }
+        If DlgFr = 0 Then Dummy := WinInvalidateRect(H, 0, 0);
       End;
     WM_SIZE : Dummy := WinInvalidateRect(H, 0, 0);
     WM_CHAR :
