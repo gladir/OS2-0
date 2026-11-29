@@ -146,6 +146,9 @@
 # Variables : FPC (compilateur Free Pascal, defaut fpc), W (dossier de
 # travail, defaut BUILD a la racine du depot).
 # Test : qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d
+# Console serie (COM1, console serie d'AWS EC2) : ajouter
+#   -serial tcp:127.0.0.1:4555,server=on,wait=off puis telnet 127.0.0.1 4555
+#   (CMD.EXE s'ouvre a la premiere touche recue ; EXIT la ferme)
 # Installation : qemu-img create -f raw disque.img 300M, puis
 #   qemu-system-i386 -m 64 -cdrom IMAGE/OS2INST.ISO -hda disque.img -boot d
 # et ensuite (demarrage du disque dur) : qemu-system-i386 -m 64 -hda disque.img
@@ -295,6 +298,13 @@ echo "== Outils reseau (OS2PC : APPS/FTPCLI.PAS, Client FTP et SFTP, APPS/SSHCLI
 # ; console : Appliquer et Creer un certificat montrent leurs etapes et leurs erreurs
 echo "== Serveur Web (OS2PC : APPS/WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)"
 "$W/os2pc" -Q "$ROOT/APPS/WEBSRV.PAS" "$W/cd/WEBSRV.EXE"
+# Serveur Bureau a distance (dossier Outils reseau) : un seul source, APPS/RDPSRV.PAS
+# (RDP sur TLS 1.3/1.2 et NLA : CredSSP, NTLMv2 ; fenetre de PM ; RDPSRV /? pour
+# les parametres ; ligne RUN=...RDPSRV.EXE /START de CONFIG.SYS pour le demarrer
+# avec OS/2) ; il se compile aussi avec Free Pascal pour les essais sous Linux :
+#   fpc -Mtp -O1 -ordpsrv APPS/RDPSRV.PAS
+echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
+"$W/os2pc" -Q "$ROOT/APPS/RDPSRV.PAS" "$W/cd/RDPSRV.EXE"
 # UniPascal (CRM et gestion d'entreprise en PSP, base Btrieve) : pages WEB, unites
 # Pascal UNIT (regles d'affaires), STUDIO, dans UNIPASCL.PAK ; UniPascal Administration
 # (dossier Outils reseau) l'installe dans C:\SERVER\UNIPASCAL (D: depuis le CD-ROM),

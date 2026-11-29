@@ -17,6 +17,7 @@ IF ERRORLEVEL 1 GOTO ERREUR
 ..\BUILD\OS2PC -COS2LDR OS2LDR.PAS ..\BUILD\CD\OS2LDR
 IF ERRORLEVEL 1 GOTO ERREUR
 REM (OS2KRNL.PAS inclut LOGO.INC : logo de l'ecran de demarrage, TOOLS\MKLOGO.PY)
+REM (OS2KRNL : console serie COM1 pour la console serie d'AWS EC2, CMD.EXE a la premiere touche recue)
 ..\BUILD\OS2PC -COS2KRNL OS2KRNL.PAS ..\BUILD\CD\OS2KRNL
 IF ERRORLEVEL 1 GOTO ERREUR
 ECHO == Commandes (OS2PC -COS2)
@@ -204,6 +205,9 @@ REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=doss
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE
 IF NOT EXIST ..\BUILD\CD\WEBSRV.EXE GOTO ERREUR
+ECHO == Serveur Bureau a distance (OS2PC : APPS\RDPSRV.PAS, RDP, TLS + NLA ; RDPSRV /? pour les parametres)
+..\BUILD\OS2PC -Q ..\APPS\RDPSRV.PAS ..\BUILD\CD\RDPSRV.EXE
+IF NOT EXIST ..\BUILD\CD\RDPSRV.EXE GOTO ERREUR
 REM UniPascal : CRM et gestion d'entreprise en PSP (WEB, UNIT, STUDIO) dans UNIPASCL.PAK,
 REM et UniPascal Administration (Outils reseau) qui l'installe et le configure
 ECHO == UniPascal (MKPAK : UNIPASCAL -> UNIPASCL.PAK ; OS2PC : APPS\UPADMIN.PAS, UniPascal Administration)

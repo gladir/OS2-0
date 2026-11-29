@@ -116,9 +116,13 @@ Begin
   If Top = '' Then Top := UpAppName;
   Write('<table class="top" cellspacing="0"><tr><td class="brand"><a href="/INDEX.PSP">' + Top + '</a></td>');
   Write('<td class="co">' + H(Setting('company.name', '')) + '</td>');
+  { environnement (DEV, QA... : Studio > Environnements) }
+  F := Setting('env.top', '');
+  If (F <> '') Or (CurEnv <> '') Then Write('<td class="envc">' + IfS(F <> '', F, '<a class="env" href="/ENV.PSP">' + CurEnv + '</a>') + '</td>');
   If LoggedIn Then
     Write('<td class="user">' + H(UserName) + ' &middot; ' + H(UserRole) +
-          ' &middot; <a href="/ADMIN/PROFILE.PSP">Profil</a> &middot; <a href="/LOGOUT.PSP">D&eacute;connexion</a></td>');
+          ' &middot; <a href="/ADMIN/PROFILE.PSP">Profil</a> &middot; <a href="/ENV.PSP">Environnement</a> &middot; ' +
+          '<a href="/LOGOUT.PSP">D&eacute;connexion</a></td>');
   WriteLn('</tr></table>');
   WriteLn('<table class="frame" cellspacing="0"><tr><td class="nav">');
   If LoggedIn Then

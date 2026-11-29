@@ -13744,6 +13744,23 @@ Begin
   GDirty := 1;
 End;
 
+{ WINQUERYFRAMEBUFFER (ordinal 1012, interne : RDPSRV.EXE, Serveur Bureau
+  a distance) : image de l'ecran de PM en P (24 octets) : adresse de la
+  premiere ligne, octets par ligne, bits par pel (4 : ecran fantome du VGA
+  a un octet par pel, couleurs 0 a 15 ; 8 : couleurs 0 a 15 du VGA puis
+  cube 6 x 6 x 6 a partir de 32 ; 15, 16, 24, 32), largeur, hauteur, 0 ;
+  rend 0 si PM n'est pas en mode graphique ou si l'ecran n'est pas
+  lisible (VGA par plans sans ecran fantome) }
+Function WinQueryFramebuffer(P : LongInt) : LongInt;
+Begin
+  WinQueryFramebuffer := 0;
+  If P = 0 Then Exit;
+  WrL(P, 0); WrL(P + 4, 0); WrL(P + 8, 0); WrL(P + 12, ScrCX); WrL(P + 16, ScrCY); WrL(P + 20, 0);
+  If (GMode = 0) Or (GLfb = 0) Then Exit;
+  WrL(P, GLfb); WrL(P + 4, GPitch); WrL(P + 8, GBits);
+  WinQueryFramebuffer := 1;
+End;
+
 { WINQUERYSCREENMODE (ordinal 1008, interne) : largeur, hauteur, bits par
   pel, memoire lineaire (1 : VESA) en p (16 octets) ; rend GMode }
 Function WinQueryScreenMode(P : LongInt) : LongInt;
@@ -15844,7 +15861,8 @@ exports
   WinQueryScreenMode Index 1008 Name 'WINQUERYSCREENMODE',
   WinSetPointerStyle Index 1009 Name 'WINSETPOINTERSTYLE',
   WinQueryShadow Index 1010 Name 'WINQUERYSHADOW',
-  WinQueryObscuring Index 1011 Name 'WINQUERYOBSCURING';
+  WinQueryObscuring Index 1011 Name 'WINQUERYOBSCURING',
+  WinQueryFramebuffer Index 1012 Name 'WINQUERYFRAMEBUFFER';
 
 Var
   InitI : LongInt;

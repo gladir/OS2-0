@@ -1355,6 +1355,27 @@ Begin
   PClose(H);
 End;
 
+Function CopyFileTo(Src, Dst : String) : Boolean;
+Var Hi, Ho, N : LongInt; B : Array[0..16383] Of Byte; Ok : Boolean;
+Begin
+  CopyFileTo := False;
+  If Not POpenRead(Src, Hi) Then Exit;
+  If Not POpenWrite(Dst, False, Ho) Then
+  Begin
+    PClose(Hi);
+    Exit;
+  End;
+  Ok := True;
+  Repeat
+    N := PRead(Hi, @B[0], 16384);
+    If N > 0 Then
+      If PWrite(Ho, @B[0], N) <> N Then Ok := False;
+  Until (N <= 0) Or Not Ok;
+  PClose(Hi);
+  PClose(Ho);
+  CopyFileTo := Ok;
+End;
+
 { journal du serveur (WEBSRV.LOG) }
 Procedure SysLog(S : String);
 Var H, Y, Mo, D, Hh, Mi, Sc, Wd : LongInt; L : String;
@@ -11905,6 +11926,7 @@ Const
   bSha256 = 131; bNewToken = 132;
   bUploadName = 133; bUploadSize = 134; bUploadType = 135; bUploadSave = 136; bReadTextFile = 137;
   bWriteTextFile = 138; bListFiles = 139; bFileSize = 140; bDeleteFile = 141; bMakeDir = 142;
+  bCopyFile = 143;
   { procedures a parametres variables (adresses) }
   vInc = 1; vDec = 2; vStr = 3; vVal = 4; vDelete = 5; vInsert = 6; vNew = 7; vSetLength = 8; vDispose = 9;
   vInclude = 10; vExclude = 11;
@@ -11917,7 +11939,7 @@ Type
   End;
 
 Const
-  NBi = 88;
+  NBi = 89;
   Bis : Array[1..NBi] Of TBi = (
     (Name: 'LENGTH'; Id: bLength; MinA: 1; MaxA: 1; Ret: TyInt),
     (Name: 'COPY'; Id: bCopy; MinA: 2; MaxA: 3; Ret: TyStr),
@@ -12008,7 +12030,8 @@ Const
     (Name: 'LISTFILES'; Id: bListFiles; MinA: 1; MaxA: 1; Ret: TyStr),
     (Name: 'FILESIZE'; Id: bFileSize; MinA: 1; MaxA: 1; Ret: TyInt),
     (Name: 'DELETEFILE'; Id: bDeleteFile; MinA: 1; MaxA: 1; Ret: TyBool),
-    (Name: 'MAKEDIR'; Id: bMakeDir; MinA: 1; MaxA: 1; Ret: TyBool));
+    (Name: 'MAKEDIR'; Id: bMakeDir; MinA: 1; MaxA: 1; Ret: TyBool),
+    (Name: 'COPYFILE'; Id: bCopyFile; MinA: 2; MaxA: 2; Ret: TyBool));
 
 Function FindBi(Name : String) : LongInt;
 Var K : LongInt;
@@ -16963,16 +16986,23 @@ Begin
       End;
     bListFiles :
       Begin
-        { noms des fichiers d'un dossier : '|A.CSS|B.PNG|' }
-        Ps := '|';
+        { noms des fichiers d'un dossier : '|A.CSS|B.PNG|' (sans limite de longueur) }
+        BufInit(Tb);
+        BufAdd(Tb, '|');
         If PFindFirst(FsPath(ArgPStr(Arg[0])), Nm2, N, K, Dr) Then
         Begin
           Repeat
-            If (Not Dr) And (Nm2 <> '.') And (Nm2 <> '..') And (Length(Ps) + Length(Nm2) < 250) Then Ps := Ps + Nm2 + '|';
+            If (Not Dr) And (Nm2 <> '.') And (Nm2 <> '..') Then BufAdd(Tb, Nm2 + '|');
           Until Not PFindNext(Nm2, N, K, Dr);
           PFindClose;
         End;
-        MkStr(Ps, R);
+        MkStrB(Tb.P, Tb.Len, R);
+        BufFree(Tb);
+      End;
+    bCopyFile :
+      Begin
+        { copie d'un fichier (par blocs de 16 Ko) : COPYFILE(source, destination) }
+        MkBool(CopyFileTo(FsPath(ArgPStr(Arg[0])), FsPath(ArgPStr(Arg[1]))), R);
       End;
     bFileSize :
       If PStat(FsPath(ArgPStr(Arg[0])), N, K, Dr) And Not Dr Then MkInt(N, R) Else MkInt(-1, R);

@@ -70,3 +70,8 @@ tr.hid { display: none; }
 td.ro { color: #323130; padding-top: 7px; }
 .sub { margin: 4px 0 14px 0; }
 pre.res { background: #ffffff; border: 1px solid #e1dfdd; padding: 8px; max-height: 300px; overflow: auto; }
+/* environnement (DEV, QA...) : pastille du bandeau */
+td.envc { text-align: center; }
+a.env { display: inline-block; padding: 3px 10px; border-radius: 10px; background: #c19c00; color: #ffffff; font-weight: bold; }
+a.env:hover { text-decoration: none; }
+.envlist td.cur { font-weight: bold; }

@@ -1,8 +1,8 @@
 <%
 { UniPascal - connexion }
-Uses UpCore, UpDb, UpSec;
+Uses UpCore, UpDb, UpSec, UpEnv;
 
-Var Msg, Nxt, Login : String;
+Var Msg, Nxt, Login, Ev, Opts : String;
 
 Begin
   Msg := '';
@@ -14,6 +14,18 @@ Begin
     WriteLn('<body><div class="login"><h1>UniPascal</h1><p>La base de donn&eacute;es n''est pas encore install&eacute;e.</p>');
     WriteLn('<p>Ouvrez <b>UniPascal Administration</b> (bureau &rarr; Outils r&eacute;seau) et choisissez <i>Installation &rarr; Initialiser la base</i>.</p></div></body></html>');
     Response.End;
+  End;
+  { environnement choisi (PROD, DEV, QA...) : sa base sert a la connexion }
+  If Request.QueryString('env') <> '' Then
+  Begin
+    Ev := UpperCase(Request.QueryString('env'));
+    If (Ev = '*') Or (Ev = MainEnvName) Then Ev := '';
+    If EnvExists(Ev) And (Ev <> CurEnv) Then
+    Begin
+      Session('env') := Ev;
+      Session('uid') := '';
+      Response.Redirect('/LOGIN.PSP?next=' + UrlE(Nxt));
+    End;
   End;
   Login := Param('login');
   If IsPost Then
@@ -27,6 +39,7 @@ Begin
 <body>
 <div class="login">
 <h1><%= IfS(Setting('theme.top', '') <> '', Setting('theme.top', ''), 'UniPascal') %></h1>
+<% If Setting('env.top', '') <> '' Then WriteLn('<p>' + Setting('env.top', '') + '</p>'); %>
 <p>Gestion de la relation client, ventes, finances et inventaire.</p>
 <% If Msg <> '' Then WriteLn('<div class="msg err">' + H(Msg) + '</div>'); %>
 <form method="post" action="/LOGIN.PSP">
@@ -35,6 +48,25 @@ Begin
 <p>Mot de passe<br><input type="password" name="pass" size="32"></p>
 <p><button class="btn pri" type="submit">Se connecter</button></p>
 </form>
+<%
+  { autres environnements : liste de choix }
+  If EnvNames <> '' Then
+  Begin
+    Opts := StrReplace('|' + EnvOptions(True), '|=', '|*=') + '|';
+    Write('<form method="get" action="/LOGIN.PSP"><input type="hidden" name="next" value="' + H(Nxt) + '">' +
+          '<p class="hint">Environnement : <select name="env" onchange="this.form.submit()">');
+    Opts := Copy(Opts, 2, Length(Opts));
+    While Opts <> '' Do
+    Begin
+      Ev := Copy(Opts, 1, Pos('|', Opts) - 1);
+      Opts := Copy(Opts, Pos('|', Opts) + 1, Length(Opts));
+      Write('<option value="' + H(Copy(Ev, 1, Pos('=', Ev) - 1)) + '"' +
+            IfS((Copy(Ev, 1, Pos('=', Ev) - 1) = CurEnv) Or ((Copy(Ev, 1, 1) = '*') And (CurEnv = '')), ' selected', '') + '>' +
+            H(Copy(Ev, Pos('=', Ev) + 1, 100)) + '</option>');
+    End;
+    WriteLn('</select> <button class="btn" type="submit">Changer</button></p></form>');
+  End;
+%>
 <p class="hint"><%= H(Setting('company.name', '')) %></p>
 </div>
 </body></html>

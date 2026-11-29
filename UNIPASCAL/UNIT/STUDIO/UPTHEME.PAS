@@ -222,7 +222,7 @@ Var V, Head : String;
 Begin
   ThemeSave := False;
   If Not ThemeCheck(T, Err) Then Exit;
-  If Not WriteTextFile('/SHARED/THEME.CSS', ThemeCss(T, '')) Then
+  If Not WriteTextFile(EnvThemeFile(CurEnv), ThemeCss(T, '')) Then
   Begin
     Err := 'La feuille WEB\SHARED\THEME.CSS n''a pas pu être écrite.';
     Exit;
@@ -232,7 +232,7 @@ Begin
   Put('nav', T.Nav); Put('bg', T.Bg); Put('font', T.Font); Put('css', T.Extra); Put('size', IntToStr(T.Size));
   { version dans l'adresse : les navigateurs reprennent la nouvelle feuille }
   V := StrReplace(StrReplace(StrReplace(NowIso, '-', ''), ':', ''), ' ', '');
-  Head := '<link rel="stylesheet" href="/SHARED/THEME.CSS?v=' + V + '">';
+  Head := '<link rel="stylesheet" href="' + EnvThemeFile(CurEnv) + '?v=' + V + '">';
   If T.Extra <> '' Then Head := Head + '<link rel="stylesheet" href="' + ResUrl(T.Extra) + '">';
   Put('head', Head);
   Put('top', ThemeBrandHtml(T));
@@ -243,7 +243,7 @@ End;
 Procedure ThemeReset;
 Begin
   Db.Execute('DELETE FROM SysSetting WHERE SKey LIKE ''theme.%''');
-  If DeleteFile('/SHARED/THEME.CSS') Then ;
+  If DeleteFile(EnvThemeFile(CurEnv)) Then ;
   Audit('SysSetting', 0, 'Thème', 'réinitialisé');
 End;
 

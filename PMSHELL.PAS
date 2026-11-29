@@ -184,7 +184,7 @@ Const
   IC_VIRTUAL = 93; IC_LUNAR = 94; IC_BOSTON = 95; IC_CANNONBA = 96; IC_BINGO = 97; IC_CRAPS = 98;
   IC_ROULETTE = 99; IC_XIANGQI = 100; IC_TTT3D = 101; IC_PATIENCE = 102; IC_PLOMBIER = 103;
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
-  IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117;
+  IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1598,7 +1598,7 @@ Begin
            FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_SCIENCE, 'Science', '');
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
-           FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Then
+           FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { fichiers et dossiers du repertoire du bureau, puis raccourcis }
         AddSorted(V, DeskDir);
@@ -1804,6 +1804,10 @@ Begin
           gestion d'entreprise en PSP) sur le Serveur Web (APPS/UPADMIN.PAS) }
         If FileExists('C:\UPADMIN.EXE') Then
           Dummy := NewItem(V, IC_UPADMIN, OB_GAME, 'UniPascal Administration', 'C:\UPADMIN.EXE');
+        { Serveur Bureau a distance (RDP, TLS et NLA) : le bureau d'OS/2-0
+          commande depuis un client RDP (APPS/RDPSRV.PAS) }
+        If FileExists('C:\RDPSRV.EXE') Then
+          Dummy := NewItem(V, IC_RDPSRV, OB_GAME, 'Serveur Bureau a distance', 'C:\RDPSRV.EXE');
       End;
     VK_SCIENCE :
       Begin
@@ -3795,6 +3799,28 @@ Begin
         GDisc(Hps, X + 26, Y + 17, 2, CLR_BLUE);
         GDisc(Hps, X + 26, Y + 27, 2, CLR_BLUE);
         GDisc(Hps, X + 21, Y + 25, 2, CLR_RED);
+      End;
+    IC_RDPSRV :
+      Begin
+        { serveur (tour grise) dont l'ecran part vers un moniteur distant,
+          cadenas jaune (connexion chiffree) }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        FBox(Hps, X + 14, Y + 12, X + 30, Y + 29, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 16, Y + 15, X + 28, Y + 27, CLR_DARKCYAN, DRO_FILL);
+        GBox(Hps, X + 16, Y + 25, X + 28, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 19, Y + 9, X + 25, Y + 11, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 11, Y + 14, X + 14, Y + 18, CLR_DARKBLUE);
+        GLn(Hps, X + 12, Y + 18, X + 14, Y + 18, CLR_DARKBLUE);
+        GLn(Hps, X + 14, Y + 16, X + 14, Y + 18, CLR_DARKBLUE);
+        GBox(Hps, X + 18, Y + 1, X + 27, Y + 7, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 18, Y + 1, X + 27, Y + 7, CLR_BROWN, DRO_OUTLINE);
+        GLn(Hps, X + 20, Y + 7, X + 20, Y + 10, CLR_DARKGRAY);
+        GLn(Hps, X + 25, Y + 7, X + 25, Y + 10, CLR_DARKGRAY);
+        GLn(Hps, X + 20, Y + 10, X + 25, Y + 10, CLR_DARKGRAY);
+        GLn(Hps, X + 22, Y + 3, X + 22, Y + 5, CLR_BLACK);
       End;
     IC_MSTSC :
       Begin

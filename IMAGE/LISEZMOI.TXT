@@ -295,6 +295,28 @@ le journal (qui va aussi au port serie). SET BOOTSCREEN=TEXTE dans
 CONFIG.SYS : console seulement. Logo : KERNEL\LOGO.INC (TOOLS\MKLOGO.PY,
 IMAGE\LOGO_OS2ZERO.png).
 
+Console serie (COM1) : console serie d'AWS EC2
+----------------------------------------------
+Pour une instance EC2 d'Amazon sans aucun port reseau : COM1 (3F8h,
+IRQ 4, 115200 bauds, 8N1) sert de console (EC2 Serial Console, ou tout
+terminal VT100/xterm/PuTTY relie a COM1 ; QEMU : -serial
+tcp:127.0.0.1:4555,server=on,wait=off puis telnet 127.0.0.1 4555).
+Rien ne demarre tant que personne n'ecrit sur le port : a la premiere
+touche recue, le noyau ouvre une session "Console serie (COM1)" avec
+CMD.EXE ; EXIT la ferme, une autre touche en rouvre une. Le bureau reste
+a l'ecran.
+Pas de ralentissement : emission par un tampon de 16 Ko vide par
+l'interruption du 16550 (FIFO de 16 octets) au lieu d'attendre le port a
+chaque caractere ; reception par interruption dans un tampon de 1 Ko. Un
+terminal qui ne lit plus ne bloque pas le systeme (octets perdus quand le
+tampon est plein) ; sans IRQ 4, retour a l'ecriture directe.
+Terminal : sortie en UTF-8 (CP850 converti), edition de ligne renvoyee au
+terminal, touches VT100/xterm (fleches, Debut, Fin, Inser, Suppr, Pg
+prec/suiv, F1 a F12, Ctrl+lettre), caracteres accentues en UTF-8,
+couleurs ANSI, CLS. SET SERIALCONSOLE=NON dans CONFIG.SYS : journal
+seulement. Les programmes plein ecran (Crt, VIOCALLS) ne sont pas
+recopies sur le terminal.
+
 Carte memoire
 -------------
   00000500h          bloc d'information d'amorcage (OS2BOOT, OS2LDR)
@@ -1532,6 +1554,28 @@ trop de sites). La variable du serveur PSP_CLI vaut 1 pour une page lancee
 par WEBSRV /PSP ou /PSPOUT, jamais pour une requete du reseau ; /PSPOUT
 tourne en classe de priorite "temps libre".
 
+Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
+-------------------------------------------------------------
+Serveur RDP (port 3389) : le bureau d'OS/2-0 dans la Connexion Bureau a
+distance de Windows, FreeRDP ou Remmina, au clavier et a la souris.
+Source unique APPS\RDPSRV.PAS. Menus Fichier, Serveur (Demarrer,
+Arreter, Deconnecter la session, Parametres : port, inactivite,
+verrouillage, examen de l'ecran, journal, demarrage avec OS/2),
+Utilisateurs (ajouter, mot de passe, supprimer : un compte est
+obligatoire ; 8 caracteres au moins, lettres et chiffres ; seul le
+hachage NT est garde dans RDPSRV.USR), Options (Demarrer avec OS/2 :
+ligne RUN=C:\RDPSRV.EXE /START /MIN de CONFIG.SYS ; journal) et Aide.
+Parametres : /? /START /PORT:n /MIN /ADDUSER:nom /PASSWORD:mot
+/DELUSER:nom /SELFTEST. Rien ne tourne si le programme n'est pas lance.
+Securite : TLS 1.3 ou 1.2 (AES-128-GCM, X25519, certificat ECDSA P-256
+auto-signe, empreintes affichees) et NLA obligatoires (CredSSP, NTLMv2
+seulement, MIC, liaison a la cle publique) : RDP en clair et TLS sans
+NLA refuses ; verrouillage d'une adresse apres 5 echecs, une session a
+la fois, journal RDPSRV.LOG. Ecran en bitmaps RLE de 16 bits (tuiles
+qui changent), VGA 16 couleurs ou VESA 8 a 32 bits ; clavier et souris
+rendus au noyau (KrnKbdCtl 5, paquets absolus de MOUCALLS.DLL).
+Fichiers : C:\RDPSRV (ou D:\RDPSRV) : RDPSRV.CFG, .USR, .PEM, .LOG.
+
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------
 UniPascal : CRM et gestion d'entreprise dans l'esprit de Dynamics, en
@@ -1579,6 +1623,15 @@ Navigateur Web : POST jusqu'a 1 Mo, <input type="file"> (Parcourir...,
 boite Joindre un fichier), envoi multipart/form-data.
 Zone de texte longue ou sur plusieurs lignes : envoyee entiere, fins de
 ligne comprises.
+Environnements (Studio > Environnements) : PROD, DEV, QA, PRATIQUE...
+chacun avec sa base (ENVS\<NOM>), ses ressources et son theme ; creation
+vide, copie complete ou personnalisation seulement ; pastille de couleur
+dans le bandeau ; passage d'un environnement a l'autre (bandeau, page de
+connexion) ; deploiement de la personnalisation vers un autre (entites et
+champs par leur nom, tables republiees, donnees conservees). Sauvegarde :
+aussi les bases des environnements.
+UniPascal Administration : adresses du site et du Studio soulignees,
+ouvertes d'un clic dans le Navigateur Web.
 UniPascal Administration (bureau > Outils reseau) : menus Fichier,
 Serveur, Base de donnees, Aide ; boutons Installer, Site Web, Base,
 Demarrer, Arreter, Ouvrir, Sauvegarde ; etat de l'installation, de la
