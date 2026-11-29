@@ -10236,6 +10236,9 @@ Begin
   FbMode := False;
   If Ok Then AwsKeysFile := FbRes;
   WizShow;
+  { le focus sur un controle de la page (la liste detruite le laissait a
+    l'assistant lui-meme, que PM redessinait alors sans fin) }
+  Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idE0 + 6));
   If Ok Then AwsKeysFromFile;
 End;
 
