@@ -1602,6 +1602,10 @@ Parametres : MIGTOOLS /? (/DEST:, /CONTENT:, /SIZE:, /FILE:, /FORMAT:,
 /REGION:, /KEY:, /TENANCY:, /USER:, /KEYFILE:, /BUCKET:, /TEST,
 /SELFTEST). Fichiers : C:\MIGTOOLS (ou D:\MIGTOOLS) : MIGTOOLS.INI,
 MIGTOOLS.LOG.
+Pendant la migration, la fenetre reste vivante (redessin, progression,
+journal, bouton Annuler la migration) ; fermer la fenetre annule la
+migration en cours puis quitte. L'image d'un Serveur Web envoyee dans
+le nuage demarre directement sur CMD.EXE et WEBSRV.EXE /SERVICE.
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------

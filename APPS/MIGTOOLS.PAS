@@ -100,6 +100,14 @@ Type
 Var
   Dummy : LongInt;
   JobCancel : Boolean;          { annulation demandee (fenetre) }
+  { interface PM : la tache tourne dans le fil de la fenetre et vide la
+    file de messages de temps en temps (JobYield) ; les tampons des
+    chaines temporaires d'OS2PC sont globaux : pas de second fil }
+  YieldHab : LongInt;           { 0 : ligne de commande }
+  YieldQuit : Boolean;          { WM_QUIT recu pendant la tache }
+  YieldBusy : Boolean;
+  YieldLast : LongInt;
+  YieldMsg : Array[0..7] Of LongInt;
 
 { ==================================================================== }
 { Couche du systeme : OS/2-0 (DOSCALLS, TCPIP32) ou Linux (essais)      }
@@ -136,6 +144,8 @@ Function SockSelect(N, R, W, E, T : LongInt) : LongInt; External 'TCPIP32' Name 
 Function SockErrno : LongInt; External 'TCPIP32' Name 'sock_errno';
 Function SockHostByName(N : LongInt) : LongInt; External 'TCPIP32' Name 'gethostbyname';
 Function SockInetAddr(N : LongInt) : LongInt; External 'TCPIP32' Name 'inet_addr';
+Function WinPeekMsg(Hab, P, HF, First, Last, Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
 
 Var
   ZBuf, ZBuf2 : Array[0..299] Of Byte;
@@ -183,6 +193,30 @@ Begin
   PTicks := LongInt((Int64(T.tv_sec) * 1000 + T.tv_usec Div 1000) And $7FFFFFFF);
 End;
 {$ENDIF}
+
+{ pendant une tache lancee de la fenetre : traiter les messages de PM en
+  attente (dessin, bouton Annuler...), au plus toutes les 40 ms }
+Procedure JobYield;
+Var T : LongInt;
+Begin
+  {$IFDEF OS2PC}
+  If (YieldHab = 0) Or YieldBusy Then Exit;
+  T := PTicks;
+  If (T - YieldLast >= 0) And (T - YieldLast < 40) Then Exit;
+  YieldLast := T;
+  YieldBusy := True;
+  While WinPeekMsg(YieldHab, LongInt(@YieldMsg), 0, 0, 0, 1) <> 0 Do
+    If YieldMsg[1] = $002A Then
+    Begin
+      YieldQuit := True;
+      JobCancel := True;
+    End
+    Else Dummy := WinDispatchMsg(YieldHab, LongInt(@YieldMsg));
+  YieldBusy := False;
+  {$ELSE}
+  T := 0; T := T;
+  {$ENDIF}
+End;
 
 Procedure PSleep(Ms : LongInt);
 {$IFDEF OS2PC}
@@ -615,7 +649,10 @@ Begin
   If Not NetReady Then
   Begin
     {$IFDEF OS2PC}
-    NetReady := SockInit = 0;
+    { le code rendu varie selon la pile (deja initialisee...) : les erreurs
+      se voient a la connexion }
+    Dummy := SockInit;
+    NetReady := True;
     {$ELSE}
     NetReady := True;
     {$ENDIF}
@@ -754,20 +791,30 @@ End;
 Function PWait(S : LongInt; Wr : Boolean; Ms : LongInt) : Boolean;
 Var M : Array[0..31] Of LongInt; K : LongInt;
 {$IFDEF OS2PC}
-    Tv : Array[0..1] Of LongInt;
+    Tv : Array[0..1] Of LongInt; T0, Sl : LongInt;
 {$ELSE}
     Tv : TTimeVal;
 {$ENDIF}
 Begin
   PWait := False;
   If (S < 0) Or (S >= 1024) Then Exit;
+  {$IFDEF OS2PC}
+  { fenetre : attente par tranches de 50 ms, messages traites entre deux }
+  T0 := PTicks;
+  Repeat
+    JobYield;
+    For K := 0 To 31 Do M[K] := 0;
+    M[S Shr 5] := 1 Shl (S And 31);
+    Sl := Ms - (PTicks - T0);
+    If Sl < 0 Then Sl := 0;
+    If (YieldHab <> 0) And (Sl > 50) Then Sl := 50;
+    Tv[0] := Sl Div 1000; Tv[1] := (Sl Mod 1000) * 1000;
+    If Wr Then K := SockSelect(S + 1, 0, LongInt(@M), 0, LongInt(@Tv))
+    Else K := SockSelect(S + 1, LongInt(@M), 0, 0, LongInt(@Tv));
+  Until (K <> 0) Or (PTicks - T0 >= Ms);
+  {$ELSE}
   For K := 0 To 31 Do M[K] := 0;
   M[S Shr 5] := 1 Shl (S And 31);
-  {$IFDEF OS2PC}
-  Tv[0] := Ms Div 1000; Tv[1] := (Ms Mod 1000) * 1000;
-  If Wr Then K := SockSelect(S + 1, 0, LongInt(@M), 0, LongInt(@Tv))
-  Else K := SockSelect(S + 1, LongInt(@M), 0, 0, LongInt(@Tv));
-  {$ELSE}
   Tv.tv_sec := Ms Div 1000; Tv.tv_usec := (Ms Mod 1000) * 1000;
   If Wr Then K := fpSelect(S + 1, Nil, @M, Nil, @Tv)
   Else K := fpSelect(S + 1, @M, Nil, Nil, @Tv);
@@ -1182,6 +1229,8 @@ Begin
   If N < 0 Then N := 0;
   S[0] := Chr(N);
   If N > 0 Then Move(B.P^[O], S[1], N);
+  { OS2PC : les chaines sont aussi terminees par un octet nul }
+  If N < 255 Then S[N + 1] := #0;
   BufStr := S;
 End;
 
@@ -3097,6 +3146,7 @@ Begin
       Begin
         S[0] := Chr(MinI(P^[K + 6], 60));
         Move(P^[K + 7], S[1], Length(S));
+        S[Length(S) + 1] := #0;
       End;
       NameCN := S;
       Exit;
@@ -3140,6 +3190,7 @@ Begin
     Begin
       S[0] := Chr(L);
       Move(C.P^[O + H], S[1], L);
+      S[L + 1] := #0;
       S := LoStr(S);
       If S = Host Then
       Begin
@@ -3193,70 +3244,102 @@ Begin
 End;
 
 { verifier la chaine Certs[0..NCerts-1] pour Host ; rend '' si elle est bonne }
-Function VerifyChain(Host : String) : String;
-Var I, J, R, Depth, Today : LongInt; Found : Boolean;
+Var VDebug : Boolean;
+
+{ la signature de Certs[I] est-elle faite par une racine (incluse ou
+  ajoutee) ? }
+Function ChainRootOk(I : LongInt) : Boolean;
+Var R : LongInt;
 Begin
-  VerifyChain := '';
+  ChainRootOk := True;
+  For R := 0 To NRoots - 1 Do
+    If SameName(Certs[I].P, Certs[I].IssO, Certs[I].IssL, @RootData, RootOfs[R], RootSubjN[R]) Then
+      If CertSignedBy(Certs[I], @RootData[RootOfs[R] + RootSubjN[R]], RootModN[R],
+                      @RootData[RootOfs[R] + RootSubjN[R] + RootModN[R]], RootExpN[R]) Then
+        Exit;
+  For R := 0 To NExtra - 1 Do
+    If SameName(Certs[I].P, Certs[I].IssO, Certs[I].IssL, ExtraCa[R].P, ExtraCa[R].SubO, ExtraCa[R].SubL) Then
+      If CertSignedBy(Certs[I], @ExtraCa[R].P^[ExtraCa[R].NO], ExtraCa[R].NL, @ExtraCa[R].P^[ExtraCa[R].EO],
+                      ExtraCa[R].EL) Then
+        Exit;
+  ChainRootOk := False;
+End;
+
+{ indice de l'intermediaire de la chaine qui a signe Certs[I], ou -1 }
+Function ChainIssuer(I : LongInt) : LongInt;
+Var J : LongInt;
+Begin
+  ChainIssuer := -1;
+  For J := 0 To NCerts - 1 Do
+    If J <> I Then
+      If Certs[J].KeyRsa Then
+        If Certs[J].IsCA Then
+          If SameName(Certs[I].P, Certs[I].IssO, Certs[I].IssL, Certs[J].P, Certs[J].SubO, Certs[J].SubL) Then
+            If CertSignedBy(Certs[I], @Certs[J].P^[Certs[J].NO], Certs[J].NL, @Certs[J].P^[Certs[J].EO], Certs[J].EL) Then
+            Begin
+              ChainIssuer := J;
+              Exit;
+            End;
+End;
+
+{ verification de la chaine du serveur ; rend '' si elle est bonne, sinon
+  la raison (boucle While et resultat local : OS2PC) }
+Function VerifyChain(Host : String) : String;
+Var I, J, Depth, Today : LongInt; Res : String; Done : Boolean;
+Begin
+  Res := '';
+  Done := False;
   LoadExtraCa;
   If NCerts = 0 Then
   Begin
-    VerifyChain := 'aucun certificat';
-    Exit;
+    Res := 'aucun certificat';
+    Done := True;
   End;
-  Today := (NowUtc Div 86400);
-  For I := 0 To NCerts - 1 Do
-    If Not Certs[I].KeyRsa And (I = 0) Then
+  If Not Done Then
+    If Not Certs[0].KeyRsa Then
     Begin
-      VerifyChain := 'cl'#130' du serveur non RSA';
-      Exit;
+      Res := 'cl'#130' du serveur non RSA';
+      Done := True;
     End;
-  If Not CertHostOk(Certs[0], Host) Then
+  If Not Done Then
+    If Not CertHostOk(Certs[0], Host) Then
+    Begin
+      Res := 'le certificat n''est pas celui de ' + Host + ' (' + NameCN(Certs[0].P, Certs[0].SubO, Certs[0].SubL) + ')';
+      Done := True;
+    End;
+  Today := NowUtc Div 86400;
+  I := 0;
+  Depth := 0;
+  While (Not Done) And (Depth <= 6) Do
   Begin
-    VerifyChain := 'le certificat n''est pas celui de ' + Host + ' (' + NameCN(Certs[0].P, Certs[0].SubO, Certs[0].SubL) + ')';
-    Exit;
-  End;
-  I := 0; Depth := 0;
-  Repeat
     { dates (un jour de tolerance : fuseau de l'horloge) }
     If (Today + 1 < Certs[I].DayFrom) Or (Today - 1 > Certs[I].DayTo) Then
     Begin
-      VerifyChain := 'certificat expir'#130' ou pas encore valide : ' + NameCN(Certs[I].P, Certs[I].SubO, Certs[I].SubL) +
-                     ' (v'#130'rifiez la date de l''ordinateur)';
-      Exit;
-    End;
-    { une racine incluse ? }
-    For R := 0 To NRoots - 1 Do
-      If SameName(Certs[I].P, Certs[I].IssO, Certs[I].IssL, @RootData, RootOfs[R], RootSubjN[R]) Then
-        If CertSignedBy(Certs[I], @RootData[RootOfs[R] + RootSubjN[R]], RootModN[R],
-                        @RootData[RootOfs[R] + RootSubjN[R] + RootModN[R]], RootExpN[R]) Then
-          Exit;
-    For R := 0 To NExtra - 1 Do
-      If SameName(Certs[I].P, Certs[I].IssO, Certs[I].IssL, ExtraCa[R].P, ExtraCa[R].SubO, ExtraCa[R].SubL) Then
-        If CertSignedBy(Certs[I], @ExtraCa[R].P^[ExtraCa[R].NO], ExtraCa[R].NL, @ExtraCa[R].P^[ExtraCa[R].EO],
-                        ExtraCa[R].EL) Then
-          Exit;
-    { un intermediaire de la chaine }
-    Found := False;
-    For J := 0 To NCerts - 1 Do
-      If (Not Found) And (J <> I) And Certs[J].KeyRsa And Certs[J].IsCA And
-         SameName(Certs[I].P, Certs[I].IssO, Certs[I].IssL, Certs[J].P, Certs[J].SubO, Certs[J].SubL) Then
-        If CertSignedBy(Certs[I], @Certs[J].P^[Certs[J].NO], Certs[J].NL, @Certs[J].P^[Certs[J].EO], Certs[J].EL) Then
-        Begin
-          Found := True;
-          I := J;
-        End;
-    If Not Found Then
+      Res := 'certificat expir'#130' ou pas encore valide : ' + NameCN(Certs[I].P, Certs[I].SubO, Certs[I].SubL) +
+             ' (v'#130'rifiez la date de l''ordinateur)';
+      Done := True;
+    End
+    Else If ChainRootOk(I) Then
+      Done := True
+    Else
     Begin
-      If (Certs[I].SigAlg < 1) Or (Certs[I].SigAlg > 3) Then
-        VerifyChain := 'algorithme de signature non pris en charge : ' + NameCN(Certs[I].P, Certs[I].SubO, Certs[I].SubL)
-      Else
-        VerifyChain := 'autorit'#130' de certification inconnue : ' + NameCN(Certs[I].P, Certs[I].IssO, Certs[I].IssL) +
-                       ' (SET MIGTOOLS_CA=fichier.pem pour l''ajouter)';
-      Exit;
+      J := ChainIssuer(I);
+      If J < 0 Then
+      Begin
+        If (Certs[I].SigAlg < 1) Or (Certs[I].SigAlg > 3) Then
+          Res := 'algorithme de signature non pris en charge : ' + NameCN(Certs[I].P, Certs[I].SubO, Certs[I].SubL)
+        Else
+          Res := 'autorit'#130' de certification inconnue : ' + NameCN(Certs[I].P, Certs[I].IssO, Certs[I].IssL) +
+                 ' (SET MIGTOOLS_CA=fichier.pem pour l''ajouter)';
+        Done := True;
+      End
+      Else I := J;
     End;
     Inc(Depth);
-  Until Depth > 6;
-  VerifyChain := 'cha'#140'ne de certificats trop longue';
+  End;
+  If Not Done Then Res := 'cha'#140'ne de certificats trop longue';
+  If VDebug Then WriteLn('VC: niveaux ', Depth, ', resultat [', Res, ']');
+  VerifyChain := Res;
 End;
 { ==================================================================== }
 { Source de l'image : disque d'OS/2-0 (secteur par secteur) ou disque    }
@@ -3586,11 +3669,11 @@ Const
   Games1 = 'HANOIS.EXE BABY.EXE 421.EXE CENTIPED.EXE ASTEROID.EXE BADUGI.EXE TTT.EXE BASEBALL.EXE EXCAVAT.EXE PINBALL.EXE BARBU.EXE BREAKOUT.EXE BATAILLE.EXE INVADERS.EXE FREECELL.EXE MISSILE.EXE';
   Games2 = 'L25.EXE BUBBLE.EXE BLACKJAK.EXE BLOX.EXE GOLF.EXE FROGGER.EXE HANGMAN.EXE LIGHTS.EXE LUNAR.EXE BOSTON.EXE CANNONBA.EXE BINGO.EXE CRAPS.EXE ROULETTE.EXE XIANGQI.EXE TTT3D.EXE';
   Games3 = 'PATIENCE.EXE PLOMBIER.EXE ASTROMAN.EXE REVES.EXE CROSSGEN.EXE GSODOKU.EXE MAKEMAZE.EXE FRACTAL.EXE';
-  MultiM = 'DIGAUDIO.EXE GLTEST.EXE MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL NOTATOR.EXE MP3PLAY.EXE ' +
-           'OPENGL.DLL';
+  { (une seule chaine par constante : OS2PC ne garde que le premier
+    morceau d'une constante concatenee) }
+  MultiM = 'DIGAUDIO.EXE GLTEST.EXE MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL NOTATOR.EXE MP3PLAY.EXE OPENGL.DLL';
   { systeme minimal du Serveur Web (sans bureau) }
-  WebExe = 'CMD.EXE CHKDSK.EXE ATTRIB.EXE MORE.EXE FIND.EXE SORT.EXE TREE.EXE XCOPY.EXE MODE.EXE MEM.EXE ' +
-           'IFCONFIG.EXE IPCONFIG.EXE PING.EXE HOST.EXE NET.EXE WEBSRV.EXE';
+  WebExe = 'CMD.EXE CHKDSK.EXE ATTRIB.EXE MORE.EXE FIND.EXE SORT.EXE TREE.EXE XCOPY.EXE MODE.EXE MEM.EXE IFCONFIG.EXE IPCONFIG.EXE PING.EXE HOST.EXE NET.EXE WEBSRV.EXE';
   { extensions des fichiers du systeme }
   SysExt = 'EXE DLL IFS SYS DCP FLT ADD DMD HLP INF MSG FON ICO PAK C3D CFG';
 
@@ -3606,9 +3689,14 @@ Begin
     WantSystem := True;
     Exit;
   End;
+  { tests separes (pas de longue suite de Or d'appels de fonction) }
   If Not InList(E, SysExt) Then Exit;
   If Copy(U, 1, 4) = 'TEST' Then Exit;
-  If InList(U, Games0) Or InList(U, Games1) Or InList(U, Games2) Or InList(U, Games3) Or InList(U, MultiM) Then Exit;
+  If InList(U, Games0) Then Exit;
+  If InList(U, Games1) Then Exit;
+  If InList(U, Games2) Then Exit;
+  If InList(U, Games3) Then Exit;
+  If InList(U, MultiM) Then Exit;
   WantSystem := True;
 End;
 
@@ -4744,6 +4832,7 @@ Begin
   If LogCount < LogMax Then Inc(LogCount) Else LogHead := (LogHead + 1) Mod LogMax;
   Inc(LogSerial);
   If LogConsole Then WriteLn(L);
+  JobYield;
   If LogFile <> '' Then
     If POpenAppend(LogFile, H) Then
     Begin
@@ -5213,6 +5302,7 @@ Var
 Procedure ProgSet(Done, Tot : LongInt; Const T : String);
 Begin
   ProgDone := Done; ProgTot := Tot; ProgText := Copy(T, 1, 120);
+  JobYield;
 End;
 
 { ==================================================================== }
@@ -8039,7 +8129,7 @@ Begin
     End
     Else If Copy(U, 1, 11) = '/AUTHTOKEN:' Then OciToken := V
     Else If U = '/TEST' Then OptTest := True
-    Else If U = '/DEBUG' Then ScanDebug := True
+    Else If U = '/DEBUG' Then Begin ScanDebug := True; VDebug := True; End
     Else If U = '/YES' Then
     Else If Copy(U, 1, 5) = '/LOG:' Then LogFile := V
     Else
@@ -8111,13 +8201,12 @@ Const
   ClrRed = $C00000; ClrTeal = $008080;
   { assistant }
   WizW = 620; WizH = 440; WizX = 160;
-  StepName : Array[1..5] Of String[24] = ('Destination', 'Taille du disque', 'Contenu', 'Connexion au nuage',
+  StepName : Array[1..5] Of String[24] = ('Destination', 'Taille disque', 'Contenu', 'Connexion',
     'Fabrication');
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
 Function WinGetMsg(Hab, P, HF, First, Last : LongInt) : LongInt; External 'PMWIN';
-Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
 Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateStdWindow(HPar, Style, PFl, PCls, PTitle, CStyle, Hmod, Id, PClient : LongInt) : LongInt;
   External 'PMWIN';
@@ -8244,10 +8333,24 @@ Begin
   Bar(Hps, X1 + 2, Y1 + 2, X1 + 2 + F, Y2 - 2, ClrNavy);
 End;
 
+Procedure FixExt;
+Var K : LongInt;
+Begin
+  If JFile = '' Then JFile := 'D:\OS2-0' + FmExt[JFormat];
+  K := Length(JFile);
+  While (K > 0) And (JFile[K] <> '.') And (JFile[K] <> '\') Do Dec(K);
+  If (K > 0) And (JFile[K] = '.') Then JFile := Copy(JFile, 1, K - 1);
+  JFile := JFile + FmExt[JFormat];
+End;
+
 Function Dests : String;
 Begin
   Case JDest Of
-    DsFile : Dests := FmName[JFormat] + ' : ' + JFile;
+    DsFile :
+      Begin
+        FixExt;
+        Dests := FmName[JFormat] + ' : ' + JFile;
+      End;
     DsAws : Dests := 'AWS, r'#130'gion ' + AwsRegion + ' (AMI ' + JName + ')';
   Else
     Dests := 'OCI, r'#130'gion ' + OciRegion + ', seau ' + OciBucket + ' (image ' + JName + ')';
@@ -8271,6 +8374,7 @@ Begin
   Groove(Hps, 8, 132, W - 8, 206, 'Migration');
   If JRunning Then S := 'En cours : ' + ProgText
   Else If JDone And JOk Then S := 'Termin'#130'e : ' + JResult
+  Else If JDone And JobCancel Then S := 'Annul'#130'e par l''utilisateur.'
   Else If JDone Then S := #144'chec (voir le journal)'
   Else S := 'Pr'#136't : Migration -> Assistant de migration (5 '#130'tapes).';
   Txt(Hps, 20, 146, Copy(S, 1, (W - 40) Div 8), 0);
@@ -8503,10 +8607,11 @@ End;
 
 { --- la tache de migration --- }
 
-Function JobThread(P : LongInt) : LongInt;
+Procedure JobRun;
 Begin
-  JobThread := 0;
+  YieldHab := Hab; YieldLast := 0; YieldBusy := False;
   RunJob;
+  YieldHab := 0;
   { les secrets ne restent pas en memoire }
   FillChar(AwsSecret, SizeOf(AwsSecret), 0); AwsSecret := '';
   FillChar(OciToken, SizeOf(OciToken), 0); OciToken := '';
@@ -8515,6 +8620,8 @@ Begin
     FillChar(AwsTok.P^[0], AwsTok.Len, 0); AwsTok.Len := 0;
   End;
   Dummy := WinPostMsg(MainCl, WM_TIMER, 1, 0);
+  { fenetre fermee pendant la tache }
+  If YieldQuit Then Dummy := WinPostMsg(MainCl, WM_QUIT, 0, 0);
 End;
 
 Procedure StartJob;
@@ -8532,20 +8639,16 @@ Begin
   CfgSave;
   JRunning := True; JDone := False; JOk := False; JobCancel := False;
   ProgSet(0, 1, 'D'#130'marrage');
-  If DosCreateThread(LongInt(@JobTid), LongInt(@JobThread), 0, 0, 524288) <> 0 Then
-  Begin
-    JRunning := False;
-    Dummy := Ask('Impossible de cr'#130'er la t'#131'che de migration.', 'Outil de migration', MB_OK Or MB_ICONERROR);
-  End;
+  { dans ce fil : les messages sont traites pendant la tache (JobYield) }
+  JobRun;
 End;
 
+{ annulation : la tache (plus bas dans la pile) s'arrete a son prochain
+  point de controle }
 Procedure CancelJob;
-Var T : LongInt;
 Begin
   If Not JRunning Then Exit;
   JobCancel := True;
-  T := PTicks;
-  While JRunning And (PTicks - T < 15000) Do PSleep(100);
 End;
 
 { --- assistant --- }
@@ -8568,16 +8671,6 @@ Begin
 End;
 
 { nom du fichier : extension du format choisi }
-Procedure FixExt;
-Var K : LongInt;
-Begin
-  If JFile = '' Then JFile := 'D:\OS2-0' + FmExt[JFormat];
-  K := Length(JFile);
-  While (K > 0) And (JFile[K] <> '.') And (JFile[K] <> '\') Do Dec(K);
-  If (K > 0) And (JFile[K] = '.') Then JFile := Copy(JFile, 1, K - 1);
-  JFile := JFile + FmExt[JFormat];
-End;
-
 Procedure WizShow;
 Var Y, Model : LongInt; S : String; Nd : LongInt;
 Begin
@@ -8596,8 +8689,9 @@ Begin
         Lbl('Fichier :', WizX, 276, 80);
         FixExt;
         Dummy := Entry(idE0, JFile, WizX + 80, 276, 360, 0);
-        Lbl('AWS : instantan'#130' EBS puis AMI. OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 312, 440);
-        Lbl('Les formats dynamiques n'''#130'crivent que les blocs non vides.', WizX, 334, 440);
+        Lbl('AWS : instantan'#130' EBS, puis image AMI.', WizX, 306, 440);
+        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 326, 440);
+        Lbl('Formats dynamiques : blocs non vides seulement.', WizX, 346, 440);
       End;
     2 :
       Begin
@@ -8610,25 +8704,30 @@ Begin
         If PDiskCount > 0 Then Nd := PDiskInfo(0, S);
         If Nd > 0 Then Lbl('Disque d''OS/2-0 : ' + SizeStr(Nd Div 2048) + ' (' + Copy(S, 1, 30) + ')', WizX, 90, 440)
         Else Lbl('OS/2-0 a d'#130'marr'#130' du CD-ROM (pas de disque dur).', WizX, 90, 440);
-        Lbl('Tout le disque : au moins la fin des partitions (' + SizeStr(SuggestMb(CtAll)) + ').', WizX, 116, 440);
-        Lbl('Syst'#138'me et composants : 256 Mo au moins (1 Go conseill'#130').', WizX, 140, 440);
-        Lbl('Serveur Web seulement : 128 Mo au moins (512 Mo conseill'#130's).', WizX, 164, 440);
-        Lbl('Le volume HPFS fait 2 Go au plus ; le reste du disque reste libre.', WizX, 196, 440);
-        Lbl('AWS : arrondi au Go. OCI : le volume d''amor'#135'age fera au moins 50 Go.', WizX, 220, 440);
-        Lbl('Fichier RAW ou VHD fixe : 2 047 Mo au plus (fichiers d''OS/2-0).', WizX, 244, 440);
+        Lbl('Minimum selon le contenu (et taille conseill'#130'e) :', WizX, 116, 440);
+        Lbl('- tout le disque : ' + SizeStr(SuggestMb(CtAll)) + ' (fin des partitions)', WizX + 10, 136, 430);
+        Lbl('- syst'#138'me et composants : 256 Mo (1 Go)', WizX + 10, 156, 430);
+        Lbl('- Serveur Web seulement : 128 Mo (512 Mo)', WizX + 10, 176, 430);
+        Lbl('Le volume HPFS fait 2 Go au plus ; le reste du', WizX, 206, 440);
+        Lbl('disque reste libre. AWS : arrondi au Go.', WizX, 226, 440);
+        Lbl('OCI : volume d''amor'#135'age d''au moins 50 Go.', WizX, 246, 440);
+        Lbl('Fichier RAW ou VHD fixe : 2 047 Mo au plus.', WizX, 266, 440);
         Model := 0; Model := Model;
       End;
     3 :
       Begin
         Lbl('Que faut-il inclure dans la migration ?', WizX, 14, 420);
         Dummy := Radio(idR0, 'a) Tout le contenu du disque, sans exception', JContent = CtAll, True, WizX + 10, 44);
-        Lbl('Copie secteur par secteur du disque d''OS/2-0 (partitions, fichiers, r'#130'glages).', WizX + 34, 66, 420);
-        Dummy := Radio(idR0 + 1, 'b) Le syst'#138'me et les composants de base', JContent = CtSystem, False, WizX + 10, 100);
-        Lbl('Comme l''installation : noyau, pilotes, bureau, utilitaires, r'#130'seau ;', WizX + 34, 122, 420);
-        Lbl('sans jeux, multim'#130'dia ni documents. Disque neuf (HPFS).', WizX + 34, 142, 420);
-        Dummy := Radio(idR0 + 2, 'c) Le Serveur Web seulement', JContent = CtWeb, False, WizX + 10, 176);
-        Lbl('Syst'#138'me minimal sans bureau, r'#130'seau, WEBSRV.EXE, C:\WWW et les sites ;', WizX + 34, 198, 420);
-        Lbl('le serveur d'#130'marre avec OS/2-0 (RUN=C:\WEBSRV.EXE /SERVICE).', WizX + 34, 218, 420);
+        Lbl('Copie secteur par secteur du disque d''OS/2-0', WizX + 34, 66, 410);
+        Lbl('(partitions, fichiers et r'#130'glages).', WizX + 34, 84, 410);
+        Dummy := Radio(idR0 + 1, 'b) Le syst'#138'me et les composants de base', JContent = CtSystem, False, WizX + 10, 112);
+        Lbl('Comme l''installation : noyau, pilotes, bureau,', WizX + 34, 134, 410);
+        Lbl('utilitaires et r'#130'seau ; sans jeux, multim'#130'dia', WizX + 34, 152, 410);
+        Lbl('ni documents. Disque neuf (HPFS).', WizX + 34, 170, 410);
+        Dummy := Radio(idR0 + 2, 'c) Le Serveur Web seulement', JContent = CtWeb, False, WizX + 10, 198);
+        Lbl('Syst'#138'me minimal sans bureau : r'#130'seau, WEBSRV.EXE,', WizX + 34, 220, 410);
+        Lbl('C:\WWW et les sites ; le serveur d'#130'marre avec', WizX + 34, 238, 410);
+        Lbl('OS/2-0 (RUN=C:\WEBSRV.EXE /SERVICE).', WizX + 34, 256, 410);
       End;
     4 :
       If JDest = DsFile Then
@@ -8638,7 +8737,7 @@ Begin
       End
       Else If JDest = DsAws Then
       Begin
-        Lbl('Amazon Web Services : cl'#130' d''acc'#138's IAM (droits EBS et EC2).', WizX, 10, 440);
+        Lbl('Cl'#130' d''acc'#138's IAM (droits EBS direct et EC2) :', WizX, 10, 440);
         Y := 38;
         Lbl('R'#130'gion :', WizX, Y, 150); Dummy := Entry(idE0, AwsRegion, WizX + 150, Y, 290, 0); Y := Y + 28;
         Lbl('Cl'#130' d''acc'#138's :', WizX, Y, 150); Dummy := Entry(idE0 + 1, AwsKey, WizX + 150, Y, 290, 0); Y := Y + 28;
@@ -8652,7 +8751,8 @@ Begin
         Dummy := Entry(idE0 + 5, JName, WizX + 150, Y, 290, 0); Y := Y + 36;
         Dummy := Btn(idTestBtn, 'Tester la connexion', WizX, Y, 180, False);
         Dummy := LblId(idOk, TestMsg, WizX, Y + 32, 440);
-        Lbl('La cl'#130' secr'#138'te n''est jamais enregistr'#130'e ni envoy'#130'e (signature SigV4).', WizX, Y + 60, 440);
+        Lbl('La cl'#130' secr'#138'te n''est ni enregistr'#130'e ni envoy'#130'e :', WizX, Y + 60, 440);
+        Lbl('elle sert seulement '#133' signer (SigV4).', WizX, Y + 80, 440);
       End
       Else
       Begin
@@ -8793,6 +8893,7 @@ Begin
   If (DlgKind <> 10) Or (WizPage <> 5) Then Exit;
   If JRunning Then SetCtl(idOk, Copy(ProgText, 1, 60))
   Else If JDone And JOk Then SetCtl(idOk, 'Termin'#130' : ' + Copy(JResult, 1, 48))
+  Else If JDone And JobCancel Then SetCtl(idOk, 'Migration annul'#130'e.')
   Else If JDone Then SetCtl(idOk, #144'chec : voir le journal.');
   H := WinWindowFromID(DlgCl, idLog);
   While WizLogSeen < LogCount Do
