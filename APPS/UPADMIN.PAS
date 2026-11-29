@@ -45,7 +45,18 @@ Program UpAdmin;
     UPADMIN /INSTALL [dossier]          extraire UNIPASCL.PAK
     UPADMIN /SITE [port]                configurer le site (8080)
     UPADMIN /SETUP admin motdepasse [/SAMPLE]
-    UPADMIN /BACKUP                     sauvegarder la base }
+    UPADMIN /BACKUP                     sauvegarder la base
+    UPADMIN /DEPLOY DEV PROD [/PREVIEW] [/NOBACKUP]
+                                        deployer la personnalisation
+
+  - Deployer un environnement (Base de donnees) : boite avec une image
+    de la source vers la cible (couleur selon le type : production,
+    developpement, test...), listes des environnements (DB et ENVS\<NOM>),
+    Analyser (rapport des differences, rien n'est modifie), sauvegarde
+    de toutes les bases avant, confirmation par le nom de la cible ;
+    WEBSRV /PSPOUT LOG\DEPLOY.LOG WEB\ADMIN\DEPLOY.PSP (UPENV.EnvDeploy).
+  - Aide > Architecture : diagramme d'UniPascal (navigateur, Serveur Web
+    et moteur PSP, unites, bases des environnements). }
 
 Const
   WM_CREATE = $0001; WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024;
@@ -83,11 +94,13 @@ Const
   idFile = 100; idInstall = 101; idAll = 102; idExplore = 103; idExit = 104;
   idServer = 110; idSite = 111; idStart = 112; idStop = 113; idReload = 114; idBrowse = 115; idConsole = 116;
   idBrowseStudio = 117;
-  idDb = 120; idSetup = 121; idBackup = 122; idOpenLog = 123;
-  idHelpM = 130; idAbout = 131; idHelp = 132;
+  idDb = 120; idSetup = 121; idBackup = 122; idOpenLog = 123; idDeploy = 124;
+  idHelpM = 130; idAbout = 131; idHelp = 132; idArch = 133;
   idRefresh = 140;
   { boites de dialogue }
   ID_OK = 1; ID_CANCEL = 2; ID_E1 = 21; ID_E2 = 22; ID_E3 = 23; ID_CK = 24;
+  ID_LSRC = 25; ID_LDST = 26; ID_ANALYZE = 27;
+  LM_QUERYSELECTION = $0165; LN_SELECT = 1;
   { etapes des travaux de fond }
   stNone = 0; stChild = 1; stExtract = 2; stWaitDown = 3; stBackup = 4; stShowLog = 5; stMsg = 6;
   MaxSteps = 12;
@@ -144,6 +157,12 @@ Function DosWaitChild(Action, Option, PRes, PPid, Pid : LongInt) : LongInt; Exte
 Function DosGetNamedSharedMem(PPb, PName, Fl : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryFSAttach(PDev, Ordinal, Level, PBuf, PCb : LongInt) : LongInt; External 'DOSCALLS';
 Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+Function GpiCreateLogColorTable(Hps, Opt, Fmt, St, N, P : LongInt) : LongInt; External 'PMGPI';
+Function GpiSetColor(Hps, C : LongInt) : LongInt; External 'PMGPI';
+Function GpiMove(Hps, P : LongInt) : LongInt; External 'PMGPI';
+Function GpiLine(Hps, P : LongInt) : LongInt; External 'PMGPI';
+Function GpiBox(Hps, Fl, P, H, V : LongInt) : LongInt; External 'PMGPI';
+Function GpiCharStringAt(Hps, PPt, N, P : LongInt) : LongInt; External 'PMGPI';
 
 Var
   Hab, Hmq, Frame, Client, MenuHw, LogHw, Dummy : LongInt;
@@ -187,6 +206,7 @@ Var
   DlgEnd, DlgFr, DlgCl, DlgE1, DlgE2, DlgE3, DlgCk : LongInt;
   SetupLogin, SetupPass : String;
   SetupSample : Boolean;
+  DlgPaint : LongInt;            { dessin de la boite : 1 deploiement ; 2 architecture }
 
 { ------------------------------------------------------- utilitaires }
 
@@ -991,7 +1011,7 @@ Begin
     Else If Length(L) < 200 Then L := L + Chr(RdBuf[K]);
   End;
   If Trim(L) <> '' Then Log('  ' + L);
-  If Errs > 0 Then Dummy := MsgBox('L''initialisation de la base a signal'#130' une erreur : voyez le journal (' + Name + ').',
+  If Errs > 0 Then Dummy := MsgBox('L''op'#130'ration a signal'#130' une erreur : voyez le journal (' + Name + ').',
                                    MB_OK Or MB_WARNING);
 End;
 
@@ -1166,6 +1186,7 @@ Begin
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   Dummy := WinDestroyWindow(DlgFr);
   DlgFr := 0;
+  DlgPaint := 0;
 End;
 
 Function Ctl(Cls, Txt : LongInt; Style, X, Y, W, H, Id : LongInt) : LongInt;
@@ -1211,6 +1232,9 @@ Begin
   Dummy := Ctl(WC_BUTTON, Z('Annuler'), WS_TABSTOP Or BS_PUSHBUTTON, W - 110, 8, 100, 26, ID_CANCEL);
 End;
 
+Procedure DlgArt(Hps, W, H : LongInt); Forward;
+Procedure DlgControl(Mp1 : LongInt); Forward;
+
 Function DlgProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Hps, Fl, Vk : LongInt; Rc : Array[0..3] Of LongInt;
 Begin
@@ -1221,10 +1245,13 @@ Begin
       Hps := WinBeginPaint(H, 0, 0);
       Dummy := WinQueryWindowRect(H, LongInt(@Rc));
       Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+      If DlgPaint <> 0 Then DlgArt(Hps, Rc[2], Rc[3]);
       Dummy := WinEndPaint(Hps);
     End;
     WM_COMMAND :
-      If (Lo16(Mp1) = ID_OK) Or (Lo16(Mp1) = ID_CANCEL) Then DlgEnd := Lo16(Mp1);
+      If (Lo16(Mp1) = ID_OK) Or (Lo16(Mp1) = ID_CANCEL) Or (Lo16(Mp1) = ID_ANALYZE) Then DlgEnd := Lo16(Mp1);
+    WM_CONTROL :
+      If DlgPaint = 1 Then DlgControl(Mp1);
     WM_CHAR :
     Begin
       Fl := Lo16(Mp1); Vk := Hi16(Mp2);
@@ -1333,6 +1360,452 @@ Begin
   DlgClose;
 End;
 
+{ ------------------------------------- dessins (deploiement, architecture) }
+
+{ couleurs RVB (table logique RVB de la boite) }
+Const
+  RgbNavy = $1F3A68; RgbWhite = $FFFFFF; RgbBlack = $000000; RgbGray = $808080; RgbLight = $E8ECF2;
+  RgbFace = $CCCCCC; RgbProd = $B02020; RgbDev = $2E8B3A; RgbTest = $D08000; RgbTrain = $7040A0;
+  RgbSand = $008080; RgbOther = $2050A0; RgbUnit = $3C7D3C; RgbDb = $A06A10; RgbWeb = $28508C;
+  RgbAdm = $6A3D8F; RgbClient = $3A78B8;
+
+Procedure GFill(Hps, X1, Y1, X2, Y2, C : LongInt);
+Var P : Array[0..1] Of LongInt;
+Begin
+  If (X2 <= X1) Or (Y2 <= Y1) Then Exit;
+  Dummy := GpiSetColor(Hps, C);
+  P[0] := X1; P[1] := Y1;
+  Dummy := GpiMove(Hps, LongInt(@P));
+  P[0] := X2 - 1; P[1] := Y2 - 1;
+  Dummy := GpiBox(Hps, 3, LongInt(@P), 0, 0);
+End;
+
+Procedure GLine(Hps, X1, Y1, X2, Y2, C : LongInt);
+Var P : Array[0..1] Of LongInt;
+Begin
+  Dummy := GpiSetColor(Hps, C);
+  P[0] := X1; P[1] := Y1;
+  Dummy := GpiMove(Hps, LongInt(@P));
+  P[0] := X2; P[1] := Y2;
+  Dummy := GpiLine(Hps, LongInt(@P));
+End;
+
+{ cadre : fond, bordure d'un pixel }
+Procedure GBox(Hps, X1, Y1, X2, Y2, Fill, Border : LongInt);
+Begin
+  GFill(Hps, X1, Y1, X2, Y2, Fill);
+  GLine(Hps, X1, Y1, X2 - 1, Y1, Border); GLine(Hps, X2 - 1, Y1, X2 - 1, Y2 - 1, Border);
+  GLine(Hps, X2 - 1, Y2 - 1, X1, Y2 - 1, Border); GLine(Hps, X1, Y2 - 1, X1, Y1, Border);
+End;
+
+{ texte : Y est la ligne de base }
+Procedure GText(Hps, X, Y : LongInt; S : String; C : LongInt);
+Var P : Array[0..1] Of LongInt;
+Begin
+  If S = '' Then Exit;
+  PutZ(LongInt(@TxtBuf), S);
+  Dummy := GpiSetColor(Hps, C);
+  P[0] := X; P[1] := Y;
+  Dummy := GpiCharStringAt(Hps, LongInt(@P), Length(S), LongInt(@TxtBuf));
+End;
+
+{ texte centre entre X1 et X2 }
+Procedure GCenter(Hps, X1, X2, Y : LongInt; S : String; C : LongInt);
+Begin
+  GText(Hps, (X1 + X2 - Length(S) * ChW) Div 2, Y, S, C);
+End;
+
+{ fleche (verticale ou horizontale) epaisse de 3 pixels, pointe en (X2, Y2) }
+Procedure GArrow(Hps, X1, Y1, X2, Y2, C : LongInt);
+Var K : LongInt;
+Begin
+  If X1 = X2 Then
+  Begin
+    For K := -1 To 1 Do GLine(Hps, X1 + K, Y1, X2 + K, Y2, C);
+    If Y2 < Y1 Then
+      For K := 0 To 6 Do GLine(Hps, X2 - K, Y2 + K, X2 + K, Y2 + K, C)
+    Else
+      For K := 0 To 6 Do GLine(Hps, X2 - K, Y2 - K, X2 + K, Y2 - K, C);
+  End
+  Else
+  Begin
+    For K := -1 To 1 Do GLine(Hps, X1, Y1 + K, X2, Y2 + K, C);
+    If X2 > X1 Then
+      For K := 0 To 7 Do GLine(Hps, X2 - K, Y2 - K, X2 - K, Y2 + K, C)
+    Else
+      For K := 0 To 7 Do GLine(Hps, X2 + K, Y2 - K, X2 + K, Y2 + K, C);
+  End;
+End;
+
+{ boite titree : bande de couleur avec le titre, corps clair }
+Procedure GPanel(Hps, X1, Y1, X2, Y2, C : LongInt; Title : String);
+Begin
+  GBox(Hps, X1, Y1, X2, Y2, RgbWhite, C);
+  GFill(Hps, X1, Y2 - 20, X2, Y2, C);
+  GCenter(Hps, X1, X2, Y2 - 15, Title, RgbWhite);
+End;
+
+{ base de donnees : cylindre stylise }
+Procedure GCylinder(Hps, X1, Y1, X2, Y2, C : LongInt; Title, Sub : String);
+Var K : LongInt;
+Begin
+  GBox(Hps, X1, Y1, X2, Y2, RgbLight, C);
+  GFill(Hps, X1, Y2 - 8, X2, Y2, C);
+  For K := 1 To 2 Do GLine(Hps, X1 + 1, Y2 - 8 - K * 9, X2 - 2, Y2 - 8 - K * 9, C);
+  GCenter(Hps, X1, X2, Y1 + 18, Title, RgbBlack);
+  GCenter(Hps, X1, X2, Y1 + 4, Sub, RgbGray);
+End;
+
+{ --- environnements : DB (principal) et ENVS\<NOM> --- }
+
+Const
+  MaxEnv = 16;
+
+Var
+  EnvN : LongInt;
+  EnvNm : Array[0..MaxEnv - 1] Of String[12];   { '' : environnement principal (DB) }
+  DlgW, DlgH : LongInt;
+  DepSrc, DepDst : LongInt;                     { indices dans EnvNm (-1 : aucun) }
+  DepLstS, DepLstD : LongInt;
+
+Function EnvShow(K : LongInt) : String;
+Begin
+  If (K < 0) Or (K >= EnvN) Then EnvShow := '?'
+  Else If EnvNm[K] = '' Then EnvShow := 'PROD'
+  Else EnvShow := EnvNm[K];
+End;
+
+{ type devine d'apres le nom (le registre SysEnv est dans la base) }
+Function EnvKind(K : LongInt; Var C : LongInt) : String;
+Var S : String;
+Begin
+  S := EnvShow(K);
+  C := RgbOther; EnvKind := 'Environnement';
+  If (K = 0) Or (Copy(S, 1, 4) = 'PROD') Then
+  Begin
+    C := RgbProd; EnvKind := 'Production';
+  End
+  Else If Copy(S, 1, 3) = 'DEV' Then
+  Begin
+    C := RgbDev; EnvKind := 'D'#130'veloppement';
+  End
+  Else If (Copy(S, 1, 2) = 'QA') Or (Copy(S, 1, 4) = 'TEST') Or (Copy(S, 1, 3) = 'UAT') Or (Copy(S, 1, 3) = 'REC') Then
+  Begin
+    C := RgbTest; EnvKind := 'Test';
+  End
+  Else If (Copy(S, 1, 4) = 'FORM') Or (Copy(S, 1, 5) = 'TRAIN') Or (Copy(S, 1, 4) = 'PRAT') Then
+  Begin
+    C := RgbTrain; EnvKind := 'Formation';
+  End
+  Else If (Copy(S, 1, 4) = 'SAND') Or (Copy(S, 1, 3) = 'BAC') Then
+  Begin
+    C := RgbSand; EnvKind := 'Bac '#133' sable';
+  End;
+End;
+
+Procedure EnvScan;
+Var H, N, Rc, Off, K : LongInt; S : String; IsDir : Boolean;
+Begin
+  EnvN := 1; EnvNm[0] := '';
+  H := -1; N := 1;
+  Rc := DosFindFirst(Z(Inst + '\ENVS\*.*'), LongInt(@H), $17, LongInt(@FindBuf), SizeOf(FindBuf), LongInt(@N), 1);
+  While (Rc = 0) And (N > 0) Do
+  Begin
+    Off := 0;
+    While N > 0 Do
+    Begin
+      S := '';
+      For K := 0 To RdB(LongInt(@FindBuf) + Off + 28) - 1 Do S := S + Chr(RdB(LongInt(@FindBuf) + Off + 29 + K));
+      IsDir := (RdB(LongInt(@FindBuf) + Off + 24) And $10) <> 0;
+      If IsDir And (S <> '.') And (S <> '..') And (EnvN < MaxEnv) And (Length(S) <= 12) Then
+        If FExists(Inst + '\ENVS\' + S + '\SYSSET.DAT') Then
+        Begin
+          EnvNm[EnvN] := UpStr(S);
+          Inc(EnvN);
+        End;
+      Dec(N);
+      K := RdB(LongInt(@FindBuf) + Off) Or (RdB(LongInt(@FindBuf) + Off + 1) Shl 8);
+      If K = 0 Then N := 0 Else Off := Off + K;
+    End;
+    N := 1;
+    Rc := DosFindNext(H, LongInt(@FindBuf), SizeOf(FindBuf), LongInt(@N));
+  End;
+  If H <> -1 Then Dummy := DosFindClose(H);
+End;
+
+{ serveur stylise d'un environnement (image du deploiement) }
+Procedure EnvIcon(Hps, X1, Y1, X2, Y2, K : LongInt);
+Var C, J : LongInt; T : String;
+Begin
+  T := EnvKind(K, C);
+  If K < 0 Then
+  Begin
+    C := RgbGray; T := '(choisir)';
+  End;
+  { ombre, caisson, bande du nom, baies de disques, voyants }
+  GFill(Hps, X1 + 4, Y1 - 4, X2 + 4, Y2 - 4, $A0A0A0);
+  GBox(Hps, X1, Y1, X2, Y2, RgbLight, RgbNavy);
+  GFill(Hps, X1, Y2 - 20, X2, Y2, C);
+  If K >= 0 Then GCenter(Hps, X1, X2, Y2 - 15, EnvShow(K), RgbWhite) Else GCenter(Hps, X1, X2, Y2 - 15, '?', RgbWhite);
+  For J := 0 To 1 Do
+  Begin
+    GBox(Hps, X1 + 10, Y2 - 34 - J * 12, X2 - 30, Y2 - 26 - J * 12, $D8D8D8, RgbGray);
+    GFill(Hps, X2 - 22, Y2 - 32 - J * 12, X2 - 16, Y2 - 28 - J * 12, RgbDev);
+  End;
+  GCenter(Hps, X1, X2, Y1 + 6, T, C);
+End;
+
+{ bandeau de la boite Deployer : titre et image source -> cible }
+Procedure DeployArt(Hps, W, H : LongInt);
+Var Y, Mx, C : LongInt;
+Begin
+  GFill(Hps, 0, H - 122, W, H, RgbWhite);
+  GFill(Hps, 0, H - 26, W, H, RgbNavy);
+  GText(Hps, 12, H - 19, 'D'#130'ploiement d''un environnement UniPascal', RgbWhite);
+  GLine(Hps, 0, H - 123, W, H - 123, RgbGray);
+  Y := H - 112;
+  EnvIcon(Hps, 40, Y, 170, Y + 76, DepSrc);
+  EnvIcon(Hps, W - 170, Y, W - 40, Y + 76, DepDst);
+  { fleche et paquet de la personnalisation }
+  If (DepSrc >= 0) And (DepDst >= 0) And (DepSrc = DepDst) Then C := RgbProd Else C := RgbNavy;
+  GArrow(Hps, 186, Y + 38, W - 186, Y + 38, C);
+  Mx := W Div 2;
+  GBox(Hps, Mx - 22, Y + 28, Mx + 22, Y + 50, $F2D7A0, $8A5A00);
+  GLine(Hps, Mx - 22, Y + 39, Mx + 21, Y + 39, $8A5A00);
+  GLine(Hps, Mx, Y + 28, Mx, Y + 49, $8A5A00);
+  If (DepSrc >= 0) And (DepSrc = DepDst) Then
+    GCenter(Hps, 186, W - 186, Y + 60, 'Source = cible !', RgbProd)
+  Else GCenter(Hps, 186, W - 186, Y + 60, 'Personnalisation', RgbNavy);
+  GCenter(Hps, 186, W - 186, Y + 12, 'entit'#130's, vues, flux...', RgbGray);
+End;
+
+{ diagramme de l'architecture d'UniPascal }
+Procedure ArchArt(Hps, W, H : LongInt);
+Var X, K, Bw : LongInt; S : String;
+Begin
+  GFill(Hps, 0, 44, W, H, RgbWhite);
+  GFill(Hps, 0, H - 26, W, H, RgbNavy);
+  GText(Hps, 12, H - 19, 'Architecture d''UniPascal sur OS/2-0', RgbWhite);
+  { 1. clients }
+  GPanel(Hps, 20, H - 86, 220, H - 40, RgbClient, 'Navigateur Web');
+  GCenter(Hps, 20, 220, H - 80, 'utilisateurs, Studio', RgbBlack);
+  GPanel(Hps, W - 250, H - 86, W - 20, H - 40, RgbAdm, 'UniPascal Administration');
+  GCenter(Hps, W - 250, W - 20, H - 80, 'UPADMIN.EXE (ce programme)', RgbBlack);
+  GArrow(Hps, 120, H - 88, 120, H - 122, RgbClient);
+  GText(Hps, 130, H - 110, 'HTTP / HTTPS (port ' + IStr(Port) + ')', RgbClient);
+  GArrow(Hps, W - 135, H - 88, W - 135, H - 122, RgbAdm);
+  GText(Hps, W - 125, H - 104, '/SITE /START', RgbAdm);
+  GText(Hps, W - 125, H - 118, '/STOP /PSPOUT', RgbAdm);
+  { 2. Serveur Web et moteur PSP }
+  GPanel(Hps, 20, H - 206, W - 20, H - 124, RgbWeb, 'Serveur Web d''OS/2-0 (WEBSRV.EXE)');
+  Bw := (W - 40 - 4 * 12) Div 3;
+  X := 32;
+  For K := 0 To 2 Do
+  Begin
+    GBox(Hps, X, H - 198, X + Bw, H - 154, RgbLight, RgbWeb);
+    Case K Of
+      0 : Begin GCenter(Hps, X, X + Bw, H - 170, 'Pages PSP', RgbBlack); S := 'WEB\ (Pascal) '; End;
+      1 : Begin GCenter(Hps, X, X + Bw, H - 170, 'Moteur PSP', RgbBlack); S := 'compil'#130', sessions'; End;
+    Else
+      Begin GCenter(Hps, X, X + Bw, H - 170, 'Studio', RgbBlack); S := 'STUDIO\ (perso.)'; End;
+    End;
+    GCenter(Hps, X, X + Bw, H - 188, S, RgbGray);
+    If K < 2 Then GArrow(Hps, X + Bw + 1, H - 176, X + Bw + 11, H - 176, RgbWeb);
+    X := X + Bw + 12;
+  End;
+  GArrow(Hps, W Div 2, H - 208, W Div 2, H - 228, RgbUnit);
+  GText(Hps, W Div 2 + 10, H - 222, 'Uses ...', RgbUnit);
+  { 3. unites Pascal : regles d'affaires }
+  GPanel(Hps, 20, H - 292, W - 20, H - 230, RgbUnit, 'Unit'#130's Pascal (UNIT\) : r'#138'gles d''affaires');
+  Bw := (W - 40 - 6 * 10) Div 5;
+  X := 30;
+  For K := 0 To 4 Do
+  Begin
+    Case K Of
+      0 : S := 'CORE';
+      1 : S := 'DB';
+      2 : S := 'SECURITY';
+      3 : S := 'CRM';
+    Else
+      S := 'STUDIO';
+    End;
+    GBox(Hps, X, H - 284, X + Bw, H - 256, RgbLight, RgbUnit);
+    GCenter(Hps, X, X + Bw, H - 275, S, RgbBlack);
+    X := X + Bw + 10;
+  End;
+  GArrow(Hps, W Div 2, H - 294, W Div 2, H - 314, RgbDb);
+  GText(Hps, W Div 2 + 10, H - 308, 'Database.Connect (Btrieve, SQL)', RgbDb);
+  { 4. donnees : une base par environnement, sauvegardes, journaux }
+  Bw := (W - 40 - 4 * 12) Div 5;
+  X := 20;
+  For K := 0 To 4 Do
+  Begin
+    Case K Of
+      0 : GCylinder(Hps, X, H - 364, X + Bw, H - 318, RgbDb, 'DB', 'PROD');
+      1 : GCylinder(Hps, X, H - 364, X + Bw, H - 318, RgbDb, 'ENVS\DEV', 'd'#130'veloppement');
+      2 : GCylinder(Hps, X, H - 364, X + Bw, H - 318, RgbDb, 'ENVS\QA', 'test');
+      3 : GCylinder(Hps, X, H - 364, X + Bw, H - 318, RgbGray, 'BACKUP\', 'sauvegardes');
+    Else
+      GCylinder(Hps, X, H - 364, X + Bw, H - 318, RgbGray, 'LOG\', 'journaux');
+    End;
+    X := X + Bw + 12;
+  End;
+  { deploiement entre les bases d'environnement : sous la rangee, de QA
+    (et DEV) vers DB }
+  X := 20 + Bw Div 2;
+  GLine(Hps, X + 2 * (Bw + 12), H - 365, X + 2 * (Bw + 12), H - 378, RgbProd);
+  GLine(Hps, X + Bw + 12, H - 365, X + Bw + 12, H - 378, RgbProd);
+  For K := -1 To 1 Do GLine(Hps, X + 2 * (Bw + 12), H - 378 + K, X - 1, H - 378 + K, RgbProd);
+  GArrow(Hps, X, H - 379, X, H - 366, RgbProd);
+  GText(Hps, X + 2 * (Bw + 12) + 10, H - 382, 'd'#130'ploiement vers PROD', RgbProd);
+  GText(Hps, 12, 18, 'Dossier : ' + Inst, RgbBlack);
+End;
+
+Procedure DlgArt(Hps, W, H : LongInt);
+Begin
+  Dummy := GpiCreateLogColorTable(Hps, 0, 3, 0, 0, 0);
+  If DlgPaint = 1 Then DeployArt(Hps, W, H)
+  Else If DlgPaint = 2 Then ArchArt(Hps, W, H);
+End;
+
+{ selection d'une liste de la boite Deployer : l'image suit }
+Procedure DlgControl(Mp1 : LongInt);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  If (Hi16(Mp1) <> LN_SELECT) Or ((Lo16(Mp1) <> ID_LSRC) And (Lo16(Mp1) <> ID_LDST)) Then Exit;
+  DepSrc := WinSendMsg(DepLstS, LM_QUERYSELECTION, LIT_END, 0);
+  DepDst := WinSendMsg(DepLstD, LM_QUERYSELECTION, LIT_END, 0);
+  Rc[0] := 0; Rc[1] := DlgH - 124; Rc[2] := DlgW; Rc[3] := DlgH;
+  Dummy := WinInvalidateRect(DlgCl, LongInt(@Rc), 0);
+End;
+
+{ Deployer un environnement : rend ID_OK (deployer), ID_ANALYZE (analyser
+  seulement) ou ID_CANCEL ; DepSrc, DepDst et DepBackup choisis }
+Var
+  DepBackup : Boolean;
+
+Function DeployDialog : LongInt;
+Var W, H, K, R, C : LongInt; Done : Boolean; Ck, Conf, S : String;
+Begin
+  DeployDialog := ID_CANCEL;
+  W := 560; H := 420;
+  DlgW := W; DlgH := H;
+  If Not DlgOpen('D'#130'ployer un environnement - UniPascal Administration', W, H) Then Exit;
+  DlgPaint := 1;
+  Lbl('Source ('#133' d'#130'ployer) :', 20, H - 150, 250);
+  Lbl('Cible (mise '#133' jour) :', 290, H - 150, 250);
+  DepLstS := Ctl(WC_LISTBOX, 0, WS_TABSTOP, 20, H - 252, 250, 100, ID_LSRC);
+  DepLstD := Ctl(WC_LISTBOX, 0, WS_TABSTOP, 290, H - 252, 250, 100, ID_LDST);
+  For K := 0 To EnvN - 1 Do
+  Begin
+    S := EnvShow(K);
+    While Length(S) < 8 Do S := S + ' ';
+    S := S + ' ' + EnvKind(K, C);
+    If K = 0 Then S := S + ' (DB)' Else S := S + ' (ENVS)';
+    Dummy := WinSendMsg(DepLstS, LM_INSERTITEM, LIT_END, Z(S));
+    Dummy := WinSendMsg(DepLstD, LM_INSERTITEM, LIT_END, Z(S));
+  End;
+  { par defaut : le premier environnement de developpement vers la production }
+  If (DepSrc < 0) Or (DepSrc >= EnvN) Then
+  Begin
+    DepSrc := -1;
+    For K := EnvN - 1 DownTo 1 Do
+      If Copy(EnvNm[K], 1, 3) = 'DEV' Then DepSrc := K;
+    If (DepSrc < 0) And (EnvN > 1) Then DepSrc := 1;
+  End;
+  If (DepDst < 0) Or (DepDst >= EnvN) Then DepDst := 0;
+  { la selection de l'une relit les deux (DlgControl) : la cible d'abord }
+  K := DepSrc; C := DepDst;
+  Dummy := WinSendMsg(DepLstD, LM_SELECTITEM, C, 1);
+  If K >= 0 Then Dummy := WinSendMsg(DepLstS, LM_SELECTITEM, K, 1);
+  DepSrc := K; DepDst := C;
+  DlgCk := Ctl(WC_BUTTON, Z('Sauvegarder toutes les bases avant le d'#130'ploiement (recommand'#130')'),
+               WS_TABSTOP Or BS_AUTOCHECKBOX, 20, 124, W - 40, 20, ID_CK);
+  Gray(DlgCk);
+  Dummy := WinSendMsg(DlgCk, BM_SETCHECK, 1, 0);
+  Lbl('Pour confirmer, tapez le nom de la cible :', 20, 94, 340);
+  DlgE1 := Edit(370, 94, 120, 12, '', False, ID_E1);
+  Lbl('Les donn'#130'es de la cible sont conserv'#130'es.', 20, 64, W - 40);
+  Lbl('Le Serveur Web est arr'#136't'#130' pendant le d'#130'ploiement, puis relanc'#130'.', 20, 44, W - 40);
+  Dummy := Ctl(WC_BUTTON, Z('Analyser...'), WS_TABSTOP Or BS_PUSHBUTTON, 10, 10, 120, 26, ID_ANALYZE);
+  Dummy := Ctl(WC_BUTTON, Z('D'#130'ployer'), WS_TABSTOP Or BS_PUSHBUTTON, W - 230, 10, 110, 26, ID_OK);
+  Dummy := Ctl(WC_BUTTON, Z('Annuler'), WS_TABSTOP Or BS_PUSHBUTTON, W - 110, 10, 100, 26, ID_CANCEL);
+  Done := False;
+  Repeat
+    R := DlgRun(DepLstS);
+    DepSrc := WinSendMsg(DepLstS, LM_QUERYSELECTION, LIT_END, 0);
+    DepDst := WinSendMsg(DepLstD, LM_QUERYSELECTION, LIT_END, 0);
+    DepBackup := WinSendMsg(DlgCk, BM_QUERYCHECK, 0, 0) <> 0;
+    Conf := UpStr(Trim(CtlText(DlgE1)));
+    If (R <> ID_OK) And (R <> ID_ANALYZE) Then Done := True
+    Else If (DepSrc < 0) Or (DepDst < 0) Then
+      Dummy := MsgBox('Choisissez la source et la cible.', MB_OK Or MB_WARNING)
+    Else If DepSrc = DepDst Then
+      Dummy := MsgBox('La source et la cible doivent '#136'tre deux environnements diff'#130'rents.', MB_OK Or MB_WARNING)
+    Else If R = ID_ANALYZE Then
+    Begin
+      DeployDialog := ID_ANALYZE;
+      Done := True;
+    End
+    Else If Conf <> EnvShow(DepDst) Then
+      Dummy := MsgBox('Pour d'#130'ployer vers ' + EnvShow(DepDst) + ', tapez son nom (' + EnvShow(DepDst) +
+                      ') dans la case de confirmation.', MB_OK Or MB_WARNING)
+    Else
+    Begin
+      Ck := '';
+      If DepDst = 0 Then Ck := '|ATTENTION : la cible est la PRODUCTION.';
+      If MsgBox('D'#130'ployer la personnalisation de ' + EnvShow(DepSrc) + ' vers ' + EnvShow(DepDst) + ' ?' + Ck +
+                '||Entit'#130's, champs, vues, formulaires, flux et ressources Web mis '#133' jour ; donn'#130'es de ' +
+                EnvShow(DepDst) + ' conserv'#130'es.', MB_YESNO Or MB_WARNING) = MBID_YES Then
+      Begin
+        DeployDialog := ID_OK;
+        Done := True;
+      End;
+    End;
+  Until Done;
+  DlgClose;
+End;
+
+{ argument de DEPLOY.PSP : * pour l'environnement principal }
+Function EnvArgOf(K : LongInt) : String;
+Begin
+  If EnvNm[K] = '' Then EnvArgOf := '*' Else EnvArgOf := EnvNm[K];
+End;
+
+Procedure StepsDeploy(Preview : Boolean);
+Var Q, Lg : String;
+Begin
+  Lg := Inst + '\LOG\DEPLOY.LOG';
+  Q := 'src=' + EnvArgOf(DepSrc) + '&dst=' + EnvArgOf(DepDst);
+  If Preview Then
+  Begin
+    AddStep(stChild, '/PSPOUT ' + Lg + ' ' + Inst + '\WEB\ADMIN\DEPLOY.PSP ' + Q + '&mode=preview',
+            'Analyse du d'#130'ploiement ' + EnvShow(DepSrc) + ' -> ' + EnvShow(DepDst));
+    AddStep(stShowLog, Lg, '');
+    Exit;
+  End;
+  BkWasAlive := Alive;
+  If Alive Then StepsStop;
+  If DepBackup Then AddStep(stBackup, '', 'Sauvegarde des bases avant le d'#130'ploiement');
+  AddStep(stChild, '/PSPOUT ' + Lg + ' ' + Inst + '\WEB\ADMIN\DEPLOY.PSP ' + Q + '&mode=deploy',
+          'D'#130'ploiement ' + EnvShow(DepSrc) + ' -> ' + EnvShow(DepDst));
+  AddStep(stShowLog, Lg, '');
+  If BkWasAlive Then StepsStart;
+End;
+
+{ Aide > Architecture : le diagramme, dans une boite }
+Procedure ArchDialog;
+Var W, H : LongInt;
+Begin
+  W := 620; H := 440;
+  DlgW := W; DlgH := H;
+  If Not DlgOpen('Architecture d''UniPascal', W, H) Then Exit;
+  DlgPaint := 2;
+  Dummy := Ctl(WC_BUTTON, Z('Fermer'), WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT, W - 110, 10, 100, 26, ID_CANCEL);
+  Dummy := DlgRun(0);
+  DlgClose;
+End;
+
 { ------------------------------------------------------- commandes }
 
 { valeur d'une requete : %XX hors lettres et chiffres }
@@ -1432,7 +1905,7 @@ End;
 Procedure Command(Id : LongInt);
 Var E : String;
 Begin
-  If Busy And (Id <> idExit) And (Id <> idAbout) And (Id <> idHelp) And (Id <> idBrowse) And (Id <> idBrowseStudio) And (Id <> idRefresh) Then
+  If Busy And (Id <> idExit) And (Id <> idAbout) And (Id <> idHelp) And (Id <> idArch) And (Id <> idBrowse) And (Id <> idBrowseStudio) And (Id <> idRefresh) Then
   Begin
     Dummy := MsgBox('Une op'#130'ration est en cours : attendez sa fin.', MB_OK Or MB_INFORMATION);
     Exit;
@@ -1532,6 +2005,28 @@ Begin
       Refresh;
       Log('Etat actualis'#130'.');
     End;
+    idDeploy :
+      If NeedInstalled Then
+      Begin
+        EnvScan;
+        If EnvN < 2 Then
+          Dummy := MsgBox('Un seul environnement (PROD) : cr'#130'ez-en un autre (DEV, QA...) dans le Studio, onglet ' +
+                          'Environnements, puis d'#130'ployez sa personnalisation ici.', MB_OK Or MB_INFORMATION)
+        Else
+          Case DeployDialog Of
+            ID_ANALYZE :
+            Begin
+              StepsDeploy(True);
+              JobStart;
+            End;
+            ID_OK :
+            Begin
+              StepsDeploy(False);
+              JobStart;
+            End;
+          End;
+      End;
+    idArch : ArchDialog;
     idAbout : About;
     idHelp : Help;
     idExit : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
@@ -1605,12 +2100,14 @@ Begin
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, idSetup, '~Initialiser la base...');
   MItem(MIS_TEXT, 0, idBackup, '~Sauvegarder la base');
+  MItem(MIS_TEXT, 0, idDeploy, '~D'#130'ployer un environnement...');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, idOpenLog, '~Journal d''initialisation');
   MenuClose(H1, 4);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, idHelpM, '~Aide');
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, idHelp, '~Premiers pas');
+  MItem(MIS_TEXT, 0, idArch, 'A~rchitecture');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, idAbout, '~A propos de UniPascal Administration...');
   MenuClose(H1, 3);
@@ -1863,9 +2360,30 @@ Begin
     StepsSetup;
   End
   Else If A = '/BACKUP' Then AddStep(stBackup, '', 'Sauvegarde de la base')
+  Else If (A = '/DEPLOY') And (ParamCount >= 3) Then
+  Begin
+    { UPADMIN /DEPLOY source cible [/PREVIEW] [/NOBACKUP] : * ou PROD pour
+      l'environnement principal }
+    EnvScan;
+    DepSrc := -1; DepDst := -1;
+    For K := 0 To EnvN - 1 Do
+    Begin
+      If (UpStr(ParamStr(2)) = EnvShow(K)) Or ((K = 0) And (ParamStr(2) = '*')) Then DepSrc := K;
+      If (UpStr(ParamStr(3)) = EnvShow(K)) Or ((K = 0) And (ParamStr(3) = '*')) Then DepDst := K;
+    End;
+    If (DepSrc < 0) Or (DepDst < 0) Or (DepSrc = DepDst) Then
+    Begin
+      WriteLn('Environnement inconnu, ou source = cible. Environnements : ');
+      For K := 0 To EnvN - 1 Do WriteLn('  ', EnvShow(K));
+      Halt(1);
+    End;
+    DepBackup := (UpStr(ParamStr(4)) <> '/NOBACKUP') And (UpStr(ParamStr(5)) <> '/NOBACKUP');
+    StepsDeploy((UpStr(ParamStr(4)) = '/PREVIEW') Or (UpStr(ParamStr(5)) = '/PREVIEW'));
+  End
   Else
   Begin
-    WriteLn('Syntaxe : UPADMIN [/INSTALL [dossier] | /SITE [port] | /SETUP admin motdepasse [/SAMPLE] | /BACKUP]');
+    WriteLn('Syntaxe : UPADMIN [/INSTALL [dossier] | /SITE [port] | /SETUP admin motdepasse [/SAMPLE] | /BACKUP |');
+    WriteLn('                   /DEPLOY source cible [/PREVIEW] [/NOBACKUP]]');
     Halt(1);
   End;
   JobStart;
@@ -1885,6 +2403,7 @@ BEGIN
   Hab := 0; LogHw := 0; MenuHw := 0; ShmP := 0; Tick := 0;
   NSt := 0; Busy := False; PakOpen := False; OutH := 0; DlgFr := 0;
   SetupLogin := 'admin'; SetupPass := ''; SetupSample := True;
+  DlgPaint := 0; DepSrc := -1; DepDst := -1; EnvN := 0; DepBackup := True;
   For W := 0 To 6 Do Btn[W] := 0;
   CliMode := False;
   CliW := 620; CliH := 420;

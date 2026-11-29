@@ -3854,7 +3854,7 @@ Const
   MaxExt = 24000;
   MaxMeta = 24000;
   MaxData = 24000;
-  MaxMem = 4;
+  MaxMem = 8;
 
   { secteur d'amorce principal : code de KERNEL/HDBOOT.ASM (celui d'INSTALL.EXE) }
   MbrCode : Array[0..445] Of Byte = (
@@ -4307,6 +4307,155 @@ Begin
   ScanDir := True;
 End;
 
+{ --- Bureau a distance (RDPSRV) sur le disque construit ---
+  Etape 4 de l'assistant : serveur active par defaut pour AWS et OCI,
+  compte et mot de passe choisis. Le mot de passe n'est ni enregistre ni
+  ecrit sur le disque : seul son hachage NT (MD4 du mot de passe en
+  UTF-16LE, ce que NTLM exige, comme la base SAM de Windows) va dans
+  C:\RDPSRV\RDPSRV.USR, au format de RDPSRV (nom:hachage). Le certificat
+  (RDPSRV.PEM) est cree au premier demarrage, donc propre a chaque
+  ordinateur migre. }
+
+Const
+  RdpDefPort = 3389;
+  Md4S : Array[0..11] Of Byte = (3, 7, 11, 19, 3, 5, 9, 13, 3, 9, 11, 15);
+  Md4K2 : Array[0..15] Of Byte = (0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15);
+  Md4K3 : Array[0..15] Of Byte = (0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15);
+
+Var
+  RdpOn : Boolean;                { serveur RDP active sur le disque construit }
+  RdpTouched : Boolean;           { etape 4 deja lue : le choix de l'utilisateur est garde }
+  RdpUser : String[20];
+  RdpPort : LongInt;
+  RdpHash : TB16;                 { hachage NT du mot de passe (le mot de passe est oublie) }
+  RdpHashOk : Boolean;
+
+{ MD4 (RFC 1320) d'au plus 180 octets }
+Procedure Md4Of(P : PBytes; N : LongInt; Var Out_ : TB16);
+Var Bf : Array[0..255] Of Byte; M : Array[0..15] Of LongInt; H, X : Array[0..3] Of LongInt;
+    Tot, Blk, I, T, A, B, Cc, D, F, G, S : LongInt;
+Begin
+  For I := 0 To 255 Do Bf[I] := 0;
+  If N > 180 Then N := 180;
+  For I := 0 To N - 1 Do Bf[I] := P^[I];
+  Bf[N] := $80;
+  Tot := ((N + 8) Div 64 + 1) * 64;
+  Bf[Tot - 8] := (N Shl 3) And 255; Bf[Tot - 7] := (N Shr 5) And 255;
+  H[0] := $67452301; H[1] := LongInt($EFCDAB89); H[2] := LongInt($98BADCFE); H[3] := $10325476;
+  Blk := 0;
+  While Blk < Tot Do
+  Begin
+    For I := 0 To 15 Do
+      M[I] := Bf[Blk + I * 4] Or (Bf[Blk + I * 4 + 1] Shl 8) Or (Bf[Blk + I * 4 + 2] Shl 16) Or
+              (Bf[Blk + I * 4 + 3] Shl 24);
+    For I := 0 To 3 Do X[I] := H[I];
+    For I := 0 To 47 Do
+    Begin
+      T := (4 - (I And 3)) And 3;
+      A := X[T]; B := X[(T + 1) And 3]; Cc := X[(T + 2) And 3]; D := X[(T + 3) And 3];
+      If I < 16 Then
+      Begin
+        F := (B And Cc) Or ((Not B) And D); G := I; S := Md4S[I And 3];
+      End
+      Else If I < 32 Then
+      Begin
+        F := ((B And Cc) Or (B And D) Or (Cc And D)) + $5A827999; G := Md4K2[I - 16]; S := Md4S[4 + (I And 3)];
+      End
+      Else
+      Begin
+        F := (B Xor Cc Xor D) + $6ED9EBA1; G := Md4K3[I - 32]; S := Md4S[8 + (I And 3)];
+      End;
+      X[T] := Rol(A + F + M[G], S);
+    End;
+    For I := 0 To 3 Do H[I] := H[I] + X[I];
+    Blk := Blk + 64;
+  End;
+  For I := 0 To 3 Do
+  Begin
+    Out_[I * 4] := H[I] And 255; Out_[I * 4 + 1] := (H[I] Shr 8) And 255;
+    Out_[I * 4 + 2] := (H[I] Shr 16) And 255; Out_[I * 4 + 3] := Sr(H[I], 24) And 255;
+  End;
+  For I := 0 To 255 Do Bf[I] := 0;
+End;
+
+{ hachage NT : MD4 du mot de passe en UTF-16LE (code du caractere, comme
+  RDPSRV) }
+Procedure RdpNtHash(Const Pw : String; Var Out_ : TB16);
+Var B : Array[0..179] Of Byte; I, N : LongInt;
+Begin
+  N := Length(Pw);
+  If N > 64 Then N := 64;
+  For I := 1 To N Do
+  Begin
+    B[(I - 1) * 2] := Ord(Pw[I]); B[(I - 1) * 2 + 1] := 0;
+  End;
+  Md4Of(@B, N * 2, Out_);
+  For I := 0 To 179 Do B[I] := 0;
+End;
+
+{ memes regles que RDPSRV : nom de 1 a 20 caracteres (espaces permis, sans
+  accents ni " / \ [ ] : ; | = , + * ? < > @) }
+Function RdpUserOk(Const S : String) : Boolean;
+Var K : LongInt; Ok, Vis : Boolean;
+Begin
+  Ok := (Length(S) >= 1) And (Length(S) <= 20);
+  If Ok Then Ok := (S[1] <> ' ') And (S[Length(S)] <> ' ');
+  Vis := False;
+  For K := 1 To Length(S) Do
+  Begin
+    If (Ord(S[K]) < 32) Or (Ord(S[K]) > 126) Then Ok := False
+    Else If Pos(S[K], '"/\[]:;|=,+*?<>@') > 0 Then Ok := False;
+    If (S[K] <> ' ') And (S[K] <> '.') Then Vis := True;
+  End;
+  RdpUserOk := Ok And Vis;
+End;
+
+{ 8 a 64 caracteres, lettres et chiffres ; '' ou la raison du refus }
+Function RdpPwProblem(Const S : String) : String;
+Var K : LongInt; L, D : Boolean;
+Begin
+  RdpPwProblem := '';
+  L := False; D := False;
+  For K := 1 To Length(S) Do
+  Begin
+    If ((S[K] >= 'A') And (S[K] <= 'Z')) Or ((S[K] >= 'a') And (S[K] <= 'z')) Then L := True;
+    If (S[K] >= '0') And (S[K] <= '9') Then D := True;
+  End;
+  If Length(S) < 8 Then RdpPwProblem := 'Le mot de passe doit avoir au moins 8 caract'#138'res.'
+  Else If Length(S) > 64 Then RdpPwProblem := 'Le mot de passe est trop long (64 caract'#138'res au plus).'
+  Else If Not (L And D) Then RdpPwProblem := 'Le mot de passe doit contenir des lettres et des chiffres.';
+End;
+
+{ le serveur RDP va-t-il sur le disque construit ? (pas sur le Serveur Web
+  seul, sans bureau, ni sur la copie telle quelle du disque) }
+Function RdpActive(Content : LongInt) : Boolean;
+Begin
+  RdpActive := RdpOn And RdpHashOk And (Content = CtSystem) And PExists(SrcRoot + 'RDPSRV.EXE');
+End;
+
+{ C:\RDPSRV\RDPSRV.USR et RDPSRV.CFG du disque construit }
+Function RdpAddFiles : Boolean;
+Var D, K : LongInt; B : TBuf;
+Begin
+  RdpAddFiles := False;
+  D := -1;
+  For K := 1 To NCount - 1 Do
+    If (NParent^[K] = 0) And NodeIsDir(K) And (UpStr(NName^[K]) = 'RDPSRV') Then D := K;
+  If D < 0 Then D := NodeAdd(0, 'RDPSRV', True, 0, HNow, $10);
+  If D < 0 Then Exit;
+  BufInit(B);
+  BufAdd(B, '; comptes du Serveur Bureau a distance : nom:hachage NT (MD4)' + Crlf);
+  BufAdd(B, '; cree par l''Outil de migration (le mot de passe n''est pas enregistre)' + Crlf);
+  BufAdd(B, RdpUser + ':' + HexLo(@RdpHash, 16) + Crlf);
+  If NodeAddMem(D, 'RDPSRV.USR', B) < 0 Then Exit;
+  BufInit(B);
+  BufAdd(B, '; Serveur Bureau a distance d''OS/2-0 (RDPSRV)' + Crlf);
+  BufAdd(B, 'Port=' + IStr(RdpPort) + Crlf);
+  BufAdd(B, 'IdleMinutes=0' + Crlf + 'MaxFailures=5' + Crlf + 'LockMinutes=5' + Crlf + 'ScanMs=80' + Crlf + 'Log=1' + Crlf);
+  If NodeAddMem(D, 'RDPSRV.CFG', B) < 0 Then Exit;
+  RdpAddFiles := True;
+End;
+
 { CONFIG.SYS du disque construit : reglages de l'actuel (langue, pays,
   clavier, reseau, affichage, fuseau) et choix du contenu }
 Procedure MakeConfig(Content : LongInt; Var B : TBuf);
@@ -4369,6 +4518,11 @@ Begin
   W('REM Console serie (COM1, AWS EC2) : active des que le port est utilise.');
   W('REM Reseau : DHCP, ou SET IP_ADDRESS=, IP_NETMASK=, IP_GATEWAY=, IP_DNS=');
   If Content = CtWeb Then W('RUN=C:\WEBSRV.EXE /SERVICE');
+  If RdpActive(Content) Then
+  Begin
+    W('REM Bureau a distance (RDP, NLA) : compte ' + RdpUser + ', port ' + IStr(RdpPort) + '.');
+    W('RUN=C:\RDPSRV.EXE /START /MIN');
+  End;
 End;
 
 { arbre des fichiers selon le contenu choisi }
@@ -4438,6 +4592,16 @@ Begin
   End;
   MakeConfig(Content, B);
   If NodeAddMem(0, 'CONFIG.SYS', B) < 0 Then Exit;
+  If RdpActive(Content) Then
+    If Not RdpAddFiles Then
+    Begin
+      SrcErr := 'Impossible d''ajouter C:\RDPSRV (Bureau a distance) au disque.';
+      Exit;
+    End
+    Else JobLog('Bureau '#133' distance : RDPSRV d'#130'marre avec OS/2-0 (port ' + IStr(RdpPort) + ', compte ' + RdpUser +
+                ', NLA) ; seul le hachage NT du mot de passe est '#130'crit (C:\RDPSRV\RDPSRV.USR).')
+  Else If RdpOn And (Content = CtSystem) And Not PExists(SrcRoot + 'RDPSRV.EXE') Then
+    JobLog('Bureau '#133' distance : RDPSRV.EXE introuvable dans ' + SrcRoot + ' ; serveur RDP non install'#130'.');
   If Not PExists(SrcRoot + 'OS2KRNL') Or Not PExists(SrcRoot + 'OS2LDR') Or Not PExists(SrcRoot + 'HPFS.IFS') Then
   Begin
     SrcErr := 'OS2LDR, OS2KRNL ou HPFS.IFS introuvable dans ' + SrcRoot;
@@ -7933,7 +8097,7 @@ Begin
   BufInit(Bd);
   BufAdd(Bd, 'Action=RegisterImage&Version=2016-11-15&Name=' + UrlEnc(Utf8Of(JName), False));
   BufAdd(Bd, '&Description=' + UrlEnc('OS/2-0 (Outil de migration)', False));
-  BufAdd(Bd, '&Architecture=x86_64&VirtualizationType=hvm&BootMode=legacy-bios&EnaSupport=false');
+  BufAdd(Bd, '&Architecture=x86_64&VirtualizationType=hvm&BootMode=legacy-bios&EnaSupport=true');
   BufAdd(Bd, '&RootDeviceName=%2Fdev%2Fsda1&BlockDeviceMapping.1.DeviceName=%2Fdev%2Fsda1');
   BufAdd(Bd, '&BlockDeviceMapping.1.Ebs.SnapshotId=' + AwsSnap + '&BlockDeviceMapping.1.Ebs.VolumeType=' + AwsVolType);
   BufAdd(Bd, '&BlockDeviceMapping.1.Ebs.DeleteOnTermination=true');
@@ -7950,6 +8114,12 @@ Begin
          ').');
   JobLog('Lancement : EC2 -> Instances -> Lancer une instance -> Mes AMI ; console s'#130'rie : Actions -> ' +
          'Surveiller -> Console s'#130'rie EC2.');
+  JobLog('Type d''instance : un type Nitro (t3.micro, t3a.small, m5.large...) : la console s'#130'rie EC2 n''existe que ' +
+         'sur Nitro (pas sur t2). Le disque y est NVMe : OS/2-0 le lit par l''INT 13h du BIOS.');
+  JobLog('Console s'#130'rie : activez-la une fois par compte (EC2 -> Param'#138'tres du compte -> Acc'#138's '#133' la console ' +
+         's'#130'rie EC2) ; droit IAM ec2-instance-connect:SendSerialConsoleSSHPublicKey.');
+  JobLog('R'#130'seau : OS/2-0 n''a pas encore de pilote ENA (Nitro) ni Xen ; les contr'#147'les d'''#130'tat (1/2 ou 0/2) et ' +
+         'le Bureau '#133' distance ne r'#130'pondent donc pas sur EC2. Console s'#130'rie : oui.');
   JResult := AwsAmi;
   HttpClose;
   RunAwsJob := True;
@@ -9270,6 +9440,7 @@ Begin
   JUsb := -1;
   VirtName := 'OS2-0 (migration)'; VirtMem := 64; VirtOpen := True;
   AwsRegion := 'us-east-1'; OciRegion := 'ca-toronto-1'; AwsVolType := 'gp3';
+  RdpUser := 'Administrateur'; RdpPort := RdpDefPort; RdpOn := False; RdpTouched := False; RdpHashOk := False;
   If Not ReadFileBuf(DataDir + '\MIGTOOLS.INI', B, 65536) Then Exit;
   JDest := SVal(IniLine(B, 'Destination'), DsFile);
   JContent := SVal(IniLine(B, 'Content'), CtSystem);
@@ -9287,6 +9458,9 @@ Begin
   OciBucket := IniLine(B, 'OciBucket'); OciUserName := IniLine(B, 'OciUserName');
   S := IniLine(B, 'VirtName'); If S <> '' Then VirtName := Copy(S, 1, 60);
   VirtMem := SVal(IniLine(B, 'VirtMemMb'), 64);
+  S := IniLine(B, 'RdpUser'); If RdpUserOk(S) Then RdpUser := S;
+  RdpPort := SVal(IniLine(B, 'RdpPort'), RdpDefPort);
+  If (RdpPort < 1) Or (RdpPort > 65535) Then RdpPort := RdpDefPort;
   If (JDest < 0) Or (JDest > DsUsb) Then JDest := DsFile;
   If (JContent < 0) Or (JContent > 2) Then JContent := CtSystem;
   If (JFormat < 0) Or (JFormat >= NFormats) Then JFormat := FmVdi;
@@ -9309,6 +9483,8 @@ Begin
   W('OciFingerprint', OciFinger); W('OciKeyFile', OciKeyFile); W('OciCompartment', OciCompartment);
   W('OciNamespace', OciNs); W('OciBucket', OciBucket); W('OciUserName', OciUserName);
   W('VirtName', VirtName); W('VirtMemMb', IStr(VirtMem));
+  { Bureau a distance : nom et port seulement (ni mot de passe ni hachage) }
+  W('RdpUser', RdpUser); W('RdpPort', IStr(RdpPort));
   Dummy := Ord(WriteFileBuf(DataDir + '\MIGTOOLS.INI', B.P, B.Len));
   BufFree(B);
 End;
@@ -9372,6 +9548,8 @@ Begin
   Sha5(@S[1], 3, 512, H64); Chk('SHA-512', Copy(HexLo(@H64, 64), 1, 32), 'ddaf35a193617abacc417349ae204131');
   Sha5(@S[1], 3, 384, H64); Chk('SHA-384', Copy(HexLo(@H64, 48), 1, 32), 'cb00753f45a35e8bb5a03d699ac65007');
   Md5(@S[1], 3, H16); Chk('MD5', HexLo(@H16, 16), '900150983cd24fb0d6963f7d28e17f72');
+  Md4Of(@S[1], 3, H16); Chk('MD4', HexLo(@H16, 16), 'a448017aaf21d8525fc10ae87aa6729d');
+  RdpNtHash('password', H16); Chk('Hachage NT (RDP)', HexLo(@H16, 16), '8846f7eaee8fb117ad06bdd830b7586c');
   { HMAC-SHA256 : RFC 4231, cas 2 }
   S := 'what do ya want for nothing?';
   Got := 'Jefe';
@@ -9435,6 +9613,8 @@ Begin
   WriteLn('  /SIZE:n[M|G]             taille du disque cree (64 Mo a 64 Go)');
   WriteLn('  /FORMAT:RAW|VHD|VHDD|VDI|VMDK|QCOW2   format du fichier d''image');
   WriteLn('  /NAME:nom                nom de l''AMI ou de l''image OCI');
+  WriteLn('  /RDPUSER:nom /RDPPORT:n  Bureau a distance (RDPSRV) sur le disque construit (contenu SYSTEM) ;');
+  WriteLn('                           mot de passe : SET RDP_PASSWORD (ou /RDPPASSWORD:, visible) ; /NORDP');
   WriteLn('  /TEST                    verifier seulement la connexion au nuage');
   WriteLn('  /SECRET:cle /TOKEN:jeton /AUTHTOKEN:jeton  (deconseille : visibles dans la liste des processus)');
   WriteLn('  /SELFTEST                verifier les algorithmes');
@@ -9506,6 +9686,25 @@ Begin
         If UpStr(V) = FmKey[I] Then JFormat := I;
     End
     Else If Copy(U, 1, 6) = '/NAME:' Then JName := V
+    Else If Copy(U, 1, 9) = '/RDPUSER:' Then
+    Begin
+      If RdpUserOk(V) Then RdpUser := V;
+      RdpOn := True; RdpTouched := True;
+    End
+    Else If Copy(U, 1, 13) = '/RDPPASSWORD:' Then
+    Begin
+      If RdpPwProblem(V) = '' Then
+      Begin
+        RdpNtHash(V, RdpHash); RdpHashOk := True; RdpOn := True; RdpTouched := True;
+      End
+      Else WriteLn('Bureau a distance : ', RdpPwProblem(V));
+      V := '';
+    End
+    Else If Copy(U, 1, 9) = '/RDPPORT:' Then RdpPort := SVal(V, RdpDefPort)
+    Else If U = '/NORDP' Then
+    Begin
+      RdpOn := False; RdpTouched := True;
+    End
     Else If Copy(U, 1, 8) = '/REGION:' Then
     Begin
       AwsRegion := LoStr(V); OciRegion := LoStr(V);
@@ -9554,6 +9753,17 @@ Begin
   If AwsKey = '' Then AwsKey := PEnv('AWS_ACCESS_KEY_ID');
   If AwsTok.Len = 0 Then BufAdd(AwsTok, PEnv('AWS_SESSION_TOKEN'));
   If OciToken = '' Then OciToken := PEnv('OCI_AUTH_TOKEN');
+  { mot de passe du Bureau a distance (RDPSRV) : SET RDP_PASSWORD }
+  S := PEnv('RDP_PASSWORD');
+  If (S <> '') And Not RdpHashOk Then
+  Begin
+    If RdpPwProblem(S) = '' Then
+    Begin
+      RdpNtHash(S, RdpHash); RdpHashOk := True; RdpOn := True; RdpTouched := True;
+    End
+    Else WriteLn('Bureau a distance (RDP_PASSWORD) : ', RdpPwProblem(S));
+    S := '';
+  End;
   If OptCli And (JSizeMb = 0) Then JSizeMb := SuggestMb(JContent);
   If OptTest Then OptCli := True;
 End;
@@ -9615,8 +9825,8 @@ Const
   ClrRed = $C00000; ClrTeal = $008080;
   { assistant }
   WizW = 620; WizH = 450; WizX = 160;
-  StepName : Array[1..5] Of String[24] = ('Destination', 'Taille disque', 'Contenu', 'Connexion',
-    'Fabrication');
+  StepName : Array[1..6] Of String[24] = ('Destination', 'Taille disque', 'Contenu', 'Bureau RDP',
+    'Connexion', 'Fabrication');
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
@@ -9906,6 +10116,20 @@ Begin
   C := Ctl(WC_STATIC, T, SS_TEXT Or DT_VCENTER, X, Y, W, 20, Id);
   GrayBg(C);
   LblId := C;
+End;
+
+Var
+  WizQuiet : Boolean;                   { lecture de la page sans message (Precedent, Fermer) }
+
+{ texte tel quel (mot de passe : espaces gardes) }
+Function CtlRaw(Id : LongInt) : String;
+Var H : LongInt;
+Begin
+  H := WinWindowFromID(DlgCl, Id);
+  FillChar(TxtBuf, 300, 0);
+  Dummy := WinQueryWindowText(H, 255, LongInt(@TxtBuf));
+  CtlRaw := GetZ(LongInt(@TxtBuf));
+  FillChar(TxtBuf, 300, 0);
 End;
 
 Function CtlText(Id : LongInt) : String;
@@ -10201,7 +10425,7 @@ End;
 Procedure WizButtons;
 Begin
   Dummy := Btn(idBack, '< Pr'#130'c'#130'dent', WizX, WizH - 36, 120, False);
-  If WizPage < 5 Then Dummy := Btn(idNext, 'Suivant >', WizX + 130, WizH - 36, 120, True);
+  If WizPage < 6 Then Dummy := Btn(idNext, 'Suivant >', WizX + 130, WizH - 36, 120, True);
   Dummy := Btn(idClose, 'Fermer', WizW - 132, WizH - 36, 120, False);
   EnableId(idBack, (WizPage > 1) And Not JRunning);
 End;
@@ -10248,6 +10472,13 @@ Var
   CtxOpen : Boolean;                    { menu ouvert : la fenetre principale ne se redessine pas dessus }
 
 Procedure FbShow; Forward;
+
+{ etape 4 : champs du compte selon la case Activer }
+Procedure RdpEnable(On_ : Boolean);
+Var K : LongInt;
+Begin
+  For K := 0 To 3 Do EnableId(idE0 + K, On_);
+End;
 
 Procedure WizShow;
 Var Y, Model : LongInt; S : String; Nd : LongInt;
@@ -10319,6 +10550,66 @@ Begin
         Lbl('OS/2-0 (RUN=C:\WEBSRV.EXE /SERVICE).', WizX + 34, 256, 410);
       End;
     4 :
+      Begin
+        If Not RdpTouched Then RdpOn := (JDest = DsAws) Or (JDest = DsOci);
+        Lbl('Bureau '#133' distance (RDP) sur l''ordinateur migr'#130' :', WizX, 10, 440);
+        Dummy := Ctl(WC_BUTTON, 'Activer le Serveur Bureau '#133' distance (RDPSRV)', BS_AUTOCHECKBOX Or WS_TABSTOP,
+                     WizX + 10, 36, 400, 20, idR0 + 5);
+        GrayBg(WinWindowFromID(DlgCl, idR0 + 5));
+        If RdpOn Then Dummy := WinSendMsg(WinWindowFromID(DlgCl, idR0 + 5), BM_SETCHECK, 1, 0);
+        Lbl('Nom d''utilisateur :', WizX + 10, 70, 160); Dummy := Entry(idE0, RdpUser, WizX + 170, 70, 200, 0);
+        Lbl('Mot de passe :', WizX + 10, 98, 160);
+        Dummy := Entry(idE0 + 1, '', WizX + 170, 98, 200, ES_UNREADABLE);
+        Lbl('Confirmation :', WizX + 10, 126, 160);
+        Dummy := Entry(idE0 + 2, '', WizX + 170, 126, 200, ES_UNREADABLE);
+        Lbl('Port TCP :', WizX + 10, 154, 160); Dummy := Entry(idE0 + 3, IStr(RdpPort), WizX + 170, 154, 70, 0);
+        Lbl('(3389 par d'#130'faut)', WizX + 250, 154, 190);
+        Y := 186;
+        If JContent = CtWeb Then
+        Begin
+          Lbl('Serveur Web seulement : pas de bureau, donc pas de', WizX, Y, 440);
+          Lbl('Bureau '#133' distance. Choisissez b) '#133' l'''#130'tape 3.', WizX, Y + 18, 440);
+        End
+        Else If JContent = CtAll Then
+        Begin
+          Lbl('Copie telle quelle du disque : le Bureau '#133' distance', WizX, Y, 440);
+          Lbl('et ses comptes sont ceux de cet ordinateur (RDPSRV).', WizX, Y + 18, 440);
+        End
+        Else If Not PExists(SrcRoot + 'RDPSRV.EXE') Then
+          Lbl('RDPSRV.EXE introuvable dans ' + SrcRoot + '.', WizX, Y, 440)
+        Else
+        Begin
+          Lbl('Le serveur d'#130'marre avec OS/2-0 (RUN=C:\RDPSRV.EXE).', WizX, Y, 440);
+          Lbl('NLA obligatoire (TLS puis CredSSP, NTLMv2). Le mot de', WizX, Y + 18, 440);
+          Lbl('passe n''est pas enregistr'#130' : seul son hachage NT va', WizX, Y + 36, 440);
+          Lbl('dans C:\RDPSRV\RDPSRV.USR du disque construit.', WizX, Y + 54, 440);
+          Y := Y + 78;
+          If RdpHashOk Then
+          Begin
+            Lbl('Mot de passe d'#130'j'#133' choisi : laissez vide pour le garder.', WizX, Y, 440);
+            Y := Y + 22;
+          End;
+          If JDest = DsAws Then
+          Begin
+            Lbl('AWS : ouvrez le port TCP dans le groupe de s'#130'curit'#130',', WizX, Y, 440);
+            Lbl('pour votre adresse IP seulement (pas 0.0.0.0/0).', WizX, Y + 18, 440);
+            Lbl('Attention : OS/2-0 n''a pas encore de pilote r'#130'seau ENA', WizX, Y + 40, 440);
+            Lbl('(Nitro) ni Xen : sur EC2, le RDP attend ce pilote.', WizX, Y + 58, 440);
+          End
+          Else If JDest = DsOci Then
+          Begin
+            Lbl('OCI : mode '#130'mul'#130' (carte e1000) ; ouvrez le port dans la', WizX, Y, 440);
+            Lbl('liste de s'#130'curit'#130' du VCN, pour votre adresse seulement.', WizX, Y + 18, 440);
+          End;
+        End;
+        If (JContent <> CtSystem) Or Not PExists(SrcRoot + 'RDPSRV.EXE') Then
+        Begin
+          EnableId(idR0 + 5, False);
+          RdpEnable(False);
+        End
+        Else RdpEnable(RdpOn);
+      End;
+    5 :
       If JDest = DsFile Then
       Begin
         Lbl('Aucune connexion n'#130'cessaire : l''image est '#130'crite dans', WizX, 14, 440);
@@ -10407,12 +10698,16 @@ Begin
         Dummy := Btn(idTestBtn, 'Tester la connexion', WizX, Y, 180, False);
         Dummy := LblId(idOk, TestMsg, WizX + 190, Y + 3, 250);
       End;
-    5 :
+    6 :
       Begin
-        Lbl('R'#130'sum'#130' :', WizX, 10, 440);
-        Lbl('- ' + Copy(DsName[JDest], 1, 50), WizX + 10, 30, 430);
-        Lbl('- ' + CtName[JContent] + ', disque de ' + SizeStr(JSizeMb), WizX + 10, 50, 430);
-        Lbl('- ' + Copy(Dests, 1, 52), WizX + 10, 70, 430);
+        Lbl('R'#130'sum'#130' :', WizX, 6, 440);
+        Lbl('- ' + Copy(DsName[JDest], 1, 50), WizX + 10, 24, 430);
+        Lbl('- ' + CtName[JContent] + ', disque de ' + SizeStr(JSizeMb), WizX + 10, 41, 430);
+        Lbl('- ' + Copy(Dests, 1, 52), WizX + 10, 58, 430);
+        If RdpActive(JContent) Then S := 'activ'#130' (' + RdpUser + ', port ' + IStr(RdpPort) + ')'
+        Else If JContent = CtAll Then S := 'celui du disque copi'#130
+        Else S := 'd'#130'sactiv'#130;
+        Lbl('- Bureau RDP : ' + Copy(S, 1, 38), WizX + 10, 75, 430);
         Dummy := Btn(idGo, 'D'#130'marrer la migration', WizX, 98, 200, True);
         Dummy := Btn(idStop, 'Annuler la migration', WizX + 210, 98, 200, False);
         { barre de progression (PaintDlg) en 134-154, etat en 162, puis
@@ -10519,6 +10814,51 @@ Begin
         End;
       End;
     4 :
+      If (JContent = CtSystem) And PExists(SrcRoot + 'RDPSRV.EXE') Then
+      Begin
+        RdpTouched := True;
+        RdpOn := Checked(idR0 + 5);
+        S := CtlText(idE0);
+        If RdpUserOk(S) Then RdpUser := S;
+        If RdpOn And Not WizQuiet Then
+        Begin
+          If Not RdpUserOk(S) Then
+          Begin
+            Dummy := Ask('Nom d''utilisateur invalide : 1 '#133' 20 caract'#138'res, espaces permis, sans accents ni ' +
+                         '" / \ [ ] : ; | = , + * ? < > @.', 'Bureau '#133' distance', MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
+          V := SVal(CtlText(idE0 + 3), -1);
+          If (V < 1) Or (V > 65535) Then
+          Begin
+            Dummy := Ask('Le port TCP va de 1 '#133' 65535 (3389 par d'#130'faut).', 'Bureau '#133' distance',
+                         MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
+          RdpPort := V;
+          S := CtlRaw(idE0 + 1);
+          If Not ((S = '') And (CtlRaw(idE0 + 2) = '') And RdpHashOk) Then
+          Begin
+            If S <> CtlRaw(idE0 + 2) Then
+            Begin
+              S := '';
+              Dummy := Ask('Les deux mots de passe ne sont pas identiques.', 'Bureau '#133' distance',
+                           MB_OK Or MB_ICONERROR);
+              Exit;
+            End;
+            If RdpPwProblem(S) <> '' Then
+            Begin
+              Dummy := Ask(RdpPwProblem(S) + ' (comme pour RDPSRV)', 'Bureau '#133' distance', MB_OK Or MB_ICONERROR);
+              S := '';
+              Exit;
+            End;
+            RdpNtHash(S, RdpHash);
+            RdpHashOk := True;
+            S := '';
+          End;
+        End;
+      End;
+    5 :
       If JDest = DsUsb Then
       Begin
         K := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
@@ -10591,7 +10931,7 @@ Procedure OpenWizard;
 Begin
   If JSizeMb = 0 Then JSizeMb := SuggestMb(JContent);
   TestMsg := '';
-  If JRunning Then WizPage := 5 Else WizPage := 1;
+  If JRunning Then WizPage := 6 Else WizPage := 1;
   FbMode := False;
   DlgOpen(10, 'Assistant de migration', WizW, WizH);
   WizShow;
@@ -10600,10 +10940,15 @@ End;
 Procedure WizGo(Delta : LongInt);
 Begin
   If (Delta > 0) And Not WizRead Then Exit;
-  If Delta < 0 Then Dummy := Ord(WizRead);
+  If Delta < 0 Then
+  Begin
+    WizQuiet := True;
+    Dummy := Ord(WizRead);
+    WizQuiet := False;
+  End;
   WizPage := WizPage + Delta;
   If WizPage < 1 Then WizPage := 1;
-  If WizPage > 5 Then WizPage := 5;
+  If WizPage > 6 Then WizPage := 6;
   WizShow;
 End;
 
@@ -10611,7 +10956,7 @@ End;
 Procedure WizTick;
 Var H : LongInt;
 Begin
-  If (DlgKind <> 10) Or (WizPage <> 5) Or FbMode Then Exit;
+  If (DlgKind <> 10) Or (WizPage <> 6) Or FbMode Then Exit;
   { message du journal (copie, enregistrement) laisse 4 s }
   If (LogNote <> '') And (PTicks - LogNoteT < 4000) Then
   Else If JRunning Then SetCtl(idOk, Copy(ProgText, 1, 60))
@@ -10644,14 +10989,14 @@ Begin
     { colonne des etapes, a la maniere de l'installation d'OS/2 }
     Bar(Hps, 0, 0, WizX - 14, PaintH, ClrTeal);
     Txt(Hps, 10, 12, 'Migration', ClrWhite);
-    For K := 1 To 5 Do
+    For K := 1 To 6 Do
     Begin
       If K = WizPage Then Bar(Hps, 4, 34 + K * 30 - 4, WizX - 18, 34 + K * 30 + 20, ClrNavy);
       If K < WizPage Then Txt(Hps, 10, 34 + K * 30, IStr(K) + '. ' + Copy(StepName[K], 1, 13), $C0FFC0)
       Else Txt(Hps, 10, 34 + K * 30, IStr(K) + '. ' + Copy(StepName[K], 1, 13), ClrWhite);
     End;
     Txt(Hps, 10, PaintH - 30, 'OS/2-0', ClrWhite);
-    If (WizPage = 5) And (JRunning Or JDone) And Not FbMode Then ProgBar(Hps, WizX, 134, WizX + 440, 154, ProgDone, ProgTot);
+    If (WizPage = 6) And (JRunning Or JDone) And Not FbMode Then ProgBar(Hps, WizX, 134, WizX + 440, 154, ProgDone, ProgTot);
   End;
   Dummy := WinEndPaint(Hps);
 End;
@@ -10913,7 +11258,7 @@ Procedure LogTell(Msg : String);
 Begin
   LogNote := Msg;
   LogNoteT := PTicks;
-  If (DlgKind = 10) And (WizPage = 5) And Not FbMode Then SetCtl(idOk, Copy(Msg, 1, 54));
+  If (DlgKind = 10) And (WizPage = 6) And Not FbMode Then SetCtl(idOk, Copy(Msg, 1, 54));
   Dummy := WinInvalidateRect(MainCl, 0, 0);
 End;
 
@@ -10980,7 +11325,7 @@ Begin
   FbMode := True;
   If FromMain Then
   Begin
-    WizPage := 5;
+    WizPage := 6;
     Case Purpose Of
       1 : DlgOpen(10, 'Enregistrer le journal', WizW, WizH);
       2 : DlgOpen(10, 'Droits JSON d''AWS', WizW, WizH);
@@ -11092,7 +11437,7 @@ Begin
   Else If FbMode And (Vk = VK_ESC) Then FbEnd(False)
   Else If (Vk = VK_ENTER) Or (Vk = VK_NEWLINE) Then
   Begin
-    If WizPage < 5 Then Dummy := WinPostMsg(DlgCl, WM_COMMAND, idNext, 0);
+    If WizPage < 6 Then Dummy := WinPostMsg(DlgCl, WM_COMMAND, idNext, 0);
   End
   Else If Vk = VK_ESC Then Dummy := WinPostMsg(DlgCl, WM_COMMAND, idClose, 0);
 End;
@@ -11105,7 +11450,7 @@ Begin
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
     WM_CONTEXTMENU :
       { bouton 2 sur la liste du journal (page 5) : la ligne est choisie }
-      If (Not FbMode) And (WizPage = 5) Then
+      If (Not FbMode) And (WizPage = 6) Then
         LogMenu(WinWindowFromID(DlgCl, idLog), DlgCl, Mp1 And $FFFF, (Mp1 Shr 16) And $FFFF,
                 WinSendMsg(WinWindowFromID(DlgCl, idLog), LM_QUERYSELECTION, -1, 0));
     WM_MENUEND : CtxOpen := False;
@@ -11119,6 +11464,7 @@ Begin
         End
         Else If (Mp1 And $FFFF) = idFbAll Then FbFill;
       End
+      Else If ((Mp1 And $FFFF) = idR0 + 5) And (WizPage = 4) Then RdpEnable(Checked(idR0 + 5))
       Else If ((Mp1 And $FFFF) = idR0 + 4) And (WizPage = 1) Then
       Begin
         { cle USB : ni format ni fichier }
@@ -11159,7 +11505,9 @@ Begin
         idBack : WizGo(-1);
         idClose, idOk :
           Begin
-            If WizPage < 5 Then Dummy := Ord(WizRead);
+            WizQuiet := True;
+            If WizPage < 6 Then Dummy := Ord(WizRead);
+            WizQuiet := False;
             DlgClose;
           End;
         idTestBtn :
@@ -11293,7 +11641,7 @@ Begin
           cmStart :
             Begin
               OpenWizard;
-              WizPage := 5;
+              WizPage := 6;
               WizShow;
             End;
           cmCancel :
@@ -11302,7 +11650,7 @@ Begin
           cmTest :
             Begin
               OpenWizard;
-              WizPage := 4;
+              WizPage := 5;
               WizShow;
             End;
           cmLog : OpenLog;

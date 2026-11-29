@@ -1589,10 +1589,10 @@ Copie OS/2-0 dans un fichier d'image de disque (RAW/IMG, VHD fixe ou
 dynamique, VDI, VMDK, QCOW2) ou dans le nuage (Amazon Web Services,
 Oracle Cloud Infrastructure). Source unique APPS\MIGTOOLS.PAS. Menus
 Fichier, Migration (Assistant de migration, Demarrer, Annuler, Tester
-la connexion), Options, Aide. Assistant en 5 etapes : destination,
+la connexion), Options, Aide. Assistant en 6 etapes : destination,
 taille du disque, contenu (tout le disque ; le systeme et les
-composants de base ; le Serveur Web seulement), identifiants du nuage,
-fabrication et televersement. Disque construit sans toucher au disque
+composants de base ; le Serveur Web seulement), Bureau a distance,
+identifiants du nuage, fabrication et televersement. Disque construit sans toucher au disque
 d'OS/2-0 : secteur d'amorce, zone d'amorcage, volume HPFS, CONFIG.SYS.
 AWS : instantane EBS direct (blocs de 512 Ko non vides) puis AMI
 (BIOS, HVM). OCI : image QCOW2 dans Object Storage puis image
@@ -1637,9 +1637,9 @@ ayant tous les droits pouvait etre dite sans ebs:StartSnapshot) ; le
 journal donne la decision de chaque droit ; refus explicite (Deny,
 limite d'autorisations, SCP) nomme. Un HTTP 403 qui n'est pas un refus
 d'IAM (signature, cle inconnue, jeton expire) est nomme tel quel.
-Journal : bouton 2 (fenetre principale ou page 5 de l'assistant) :
+Journal : bouton 2 (fenetre principale ou page 6 de l'assistant) :
 Copier la ligne, Copier tout le journal, Enregistrer le journal sous...
-(aussi menu Fichier et boutons de la page 5) ; fichier texte complet
+(aussi menu Fichier et boutons de la page 6) ; fichier texte complet
 de la session (MIGTOOLS-JOURNAL.TXT par defaut).
 Cle USB (5e destination de l'etape 1) : OS/2-0 ecrit sur une cle USB qui
 demarre seule (BIOS en mode Legacy ou CSM). OS/2-0 n'a pas de pilote USB :
@@ -1648,6 +1648,22 @@ BIOS 81h"), et monte C: sur le disque du BIOS d'ou il a demarre. La cle doit
 etre branchee avant le demarrage. Etape 4 : choix de la cle (son contenu
 est efface ; confirmation). Secteur 0 ecrit en dernier puis relu.
 Ligne de commande : MIGTOOLS /DEST:USB [/DISK:n] /CONTENT:SYSTEM /YES.
+Bureau a distance (etape 4) : RDPSRV installe sur le disque construit
+(contenu b) ; active par defaut pour AWS et OCI. Nom d'utilisateur
+(Administrateur par defaut), mot de passe et confirmation (8 a 64
+caracteres, lettres et chiffres), port (3389). Le mot de passe n'est
+jamais enregistre : seul son hachage NT (MD4) va dans
+C:\RDPSRV\RDPSRV.USR du disque construit ; RUN=C:\RDPSRV.EXE /START /MIN
+dans son CONFIG.SYS ; NLA obligatoire ; certificat cree au premier
+demarrage. Ouvrir le port pour son adresse IP seulement. Ligne de
+commande : /RDPUSER:nom /RDPPORT:n, SET RDP_PASSWORD=... ; /NORDP.
+AWS EC2 : la console serie n'existe que sur les types Nitro (t3.micro...),
+pas sur t2 ; l'AMI est enregistree avec EnaSupport=true pour pouvoir
+les lancer. Le disque NVMe de Nitro est lu par l'INT 13h du BIOS (essai
+QEMU avec un seul disque NVMe : C: monte, bureau). OS/2-0 n'a pas encore
+de pilote reseau ENA ni Xen : sur EC2, pas de reseau (controles d'etat
+en echec, RDP sans reponse) ; console serie : oui. Sur OCI (mode emule,
+e1000), le reseau et le RDP fonctionnent.
 VirtualBox : son BIOS ne voit pas les cles USB ; faire une image RAW (.IMG)
 et la copier sur la cle avec Rufus, balenaEtcher ou dd.
 Menu Fichier : "Ecrire le fichier de droits JSON d'AWS..." (strategie IAM :
@@ -1726,7 +1742,18 @@ demarre le serveur. Sauvegarde : arrete le serveur, copie DB dans
 BACKUP\AAAAMMJJ-HHMM, le redemarre. Les programmes tournent a part et
 l'extraction avance par morceaux : le bureau ne fige jamais.
 Ligne de commande : UPADMIN /INSTALL [dossier], /SETUP admin motdepasse
-[/SAMPLE], /SITE [port], /BACKUP. Details : UNIPASCAL\LISEZMOI.TXT.
+[/SAMPLE], /SITE [port], /BACKUP, /DEPLOY DEV PROD [/PREVIEW]
+[/NOBACKUP]. Details : UNIPASCAL\LISEZMOI.TXT.
+Base de donnees > Deployer un environnement : la personnalisation d'un
+environnement passe dans un autre (DEV vers PROD) : image de la source et
+de la cible (couleur selon le type), listes Source et Cible (DB et
+ENVS\<NOM>), Analyser (rapport des differences, rien n'est modifie),
+sauvegarde de toutes les bases avant (cochee), confirmation en tapant le
+nom de la cible ; serveur arrete puis redemarre ; donnees de la cible
+conservees. WEBSRV /PSPOUT LOG\DEPLOY.LOG WEB\ADMIN\DEPLOY.PSP.
+Aide > Architecture : diagramme d'UniPascal (navigateur, Serveur Web et
+moteur PSP, unites CORE/DB/SECURITY/CRM/STUDIO, bases des environnements,
+sauvegardes, journaux).
 Mesure dans QEMU (emulation) : 60 ms par page en moyenne, 12 pages PSP
 par seconde ; pointeur et menu du bureau en 50 ms au plus sous 32
 connexions.
