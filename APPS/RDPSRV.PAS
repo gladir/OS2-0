@@ -4239,7 +4239,7 @@ Var
   NChan : LongInt;
   ChanIds : Array[0..30] Of LongInt;
   UserChan : LongInt;
-  FastOut, NoBmpHdr, Active, Suppress : Boolean;
+  FastOut, NoBmpHdr, Active, Suppress, InfoSeen : Boolean;
   MouBtn, MouX, MouY : LongInt;
   { image precedente (meme format que l'ecran) }
   Prev : PBytes;
@@ -4570,7 +4570,7 @@ Begin
   S16(@Tx, C + 8, ScrW); S16(@Tx, C + 10, ScrH);
   S16(@Tx, C + 14, 1); S16(@Tx, C + 16, 1); S16(@Tx, C + 20, 1);
   C := Cap(3, 88);                                  { Order : aucun ordre }
-  S16(@Tx, C + 20, 1); S16(@Tx, C + 22, 20); S16(@Tx, C + 26, 1); S16(@Tx, C + 30, $22);
+  S16(@Tx, C + 20, 1); S16(@Tx, C + 22, 20); S16(@Tx, C + 26, 1); S16(@Tx, C + 30, $2A);
   S32(@Tx, C + 72, 230400);
   C := Cap(8, 10);                                  { Pointer }
   S16(@Tx, C, 1); S16(@Tx, C + 2, 25); S16(@Tx, C + 4, 25);
@@ -5130,10 +5130,17 @@ Begin
         If (Pdu[13] And $80) <> 0 Then P := 15 Else P := 14;
         If Ch <> IoChan Then Exit;
         If P + 4 > N Then Exit;
-        { en-tete de securite seulement pour Client Info et la licence }
+        { en-tete de securite seulement pour Client Info (premiere PDU du
+          canal d'E/S) : ensuite les 2 premiers octets sont la longueur
+          de la PDU, dont le bit $0040 ne veut rien dire (la Confirm
+          Active de mstsc a souvent ce bit : elle etait prise pour une
+          Client Info et le serveur renvoyait licence et Demand Active
+          -> "erreur de protocole" chez Windows) }
         Fl := G16(@Pdu, P);
-        If (Fl And $0040) <> 0 Then
+        If Not InfoSeen Then
         Begin
+          If (Fl And $0040) = 0 Then Exit;
+          InfoSeen := True;
           { Client Info : utilisateur annonce (la session est celle du compte NLA) }
           P := P + 4;
           If P + 18 <= N Then
@@ -5163,7 +5170,7 @@ Begin
   SessIp := Ip; SessUser := ''; SessClient := ''; SessTls := '';
   SessOut := 0; SessIn := 0; SessFrames := 0;
   TBytesIn := 0; TBytesOut := 0;
-  Active := False; Suppress := False; KickNow := False; RdpWhy := '';
+  Active := False; Suppress := False; KickNow := False; RdpWhy := ''; InfoSeen := False;
   MouBtn := 0; MouX := 0; MouY := 0;
   InfoUser := ''; InfoDom := '';
   NlaUser := '';
@@ -5282,7 +5289,12 @@ Begin
         If Active Then FastInput(L);
       End
       Else If L >= 8 Then
-        If Not McsPdu(L) Then Break;
+        If Not McsPdu(L) Then
+        Begin
+          If RdpWhy = '' Then
+            If TFail Then RdpWhy := TErr Else RdpWhy := 'r'#130'ponse impossible';
+          Break;
+        End;
     End;
     { inactivite }
     If (CfgIdleMin > 0) And (PTicks - SessLast > CfgIdleMin * 60000) Then
