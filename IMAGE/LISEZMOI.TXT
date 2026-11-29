@@ -1624,7 +1624,7 @@ aussi dans C:\MIGTOOLS\AWS-IAM.JSON). Droits : ebs:StartSnapshot,
 ebs:PutSnapshotBlock, ebs:CompleteSnapshot, ec2:DescribeSnapshots,
 ec2:RegisterImage (ec2:CreateTags facultatif).
 Fichier des cles AWS : la page AWS a une ligne "Fichier des cles" et un
-bouton "..." (boite Choisir un fichier : unites, dossiers, fichiers
+bouton "..." (la page devient Choisir un fichier : unites, dossiers, fichiers
 .csv ou tous) ; le fichier .csv telecharge de la console IAM (par
 exemple os2migrationtools_accessKeys.csv : "Access key ID,Secret access
 key", ou credentials.csv) remplit la cle d'acces et la cle secrete.
@@ -1921,6 +1921,14 @@ charge C:\SMB.IFS a la premiere demande (pas de ligne IFS=).
 Windows Server 2019 : partager le dossier, autoriser le "Partage de
 fichiers et d'imprimantes (SMB-Entree)" dans le pare-feu. Le nom
 NetBIOS seul d'un serveur n'est pas resolu : nom DNS ou adresse IP.
+
+Listes de Presentation Manager (PMWIN.DLL)
+------------------------------------------
+Les listes (WC_LISTBOX) ont une barre de defilement verticale des que leurs
+articles depassent leur hauteur (liste des resolutions de Systeme -
+Parametres, page Ecran...) : fleches, clic dans la piste (une page),
+curseur a glisser et molette (trois lignes par cran) ; le clavier
+fonctionne toujours.
 
 Dossiers partages de VirtualBox (VBOXSF.IFS)
 --------------------------------------------

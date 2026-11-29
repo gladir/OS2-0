@@ -10195,19 +10195,19 @@ Begin
   Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idFbList));
 End;
 
-{ cles d'acces lues dans le fichier .csv de la page AWS }
-Procedure AwsKeysFromFile;
+{ cles d'acces lues dans le fichier .csv de la page AWS : AwsKey,
+  AwsSecret et TestMsg avant la reconstruction de la page (les champs sont
+  crees avec leur texte) ; rend le texte de l'erreur, ou '' }
+Function AwsKeysFromFile : String;
 Var K, Sc, E : String;
 Begin
+  AwsKeysFromFile := '';
   If AwsLoadCsv(AwsKeysFile, K, Sc, E) Then
   Begin
     AwsKey := K; AwsSecret := Sc;
-    SetCtl(idE0 + 1, K);
-    SetCtl(idE0 + 2, Sc);
     TestMsg := 'Cl'#130's lues : ' + Copy(K, 1, 4) + '...' + Copy(K, Length(K) - 3, 4) + ' (cl'#130' secr'#138'te masqu'#130'e).';
-    SetCtl(idOk, TestMsg);
   End
-  Else Dummy := Ask(E, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
+  Else AwsKeysFromFile := E;
   K := ''; Sc := ''; E := '';
 End;
 
@@ -10232,11 +10232,20 @@ End;
 
 { fin du mode fichier : Ok vrai = Ouvrir }
 Procedure FbEnd(Ok : Boolean);
+Var E : String;
 Begin
   FbMode := False;
-  If Ok Then AwsKeysFile := FbRes;
+  E := '';
+  If Ok Then
+  Begin
+    AwsKeysFile := FbRes;
+    E := AwsKeysFromFile;
+  End;
   WizShow;
-  If Ok Then AwsKeysFromFile;
+  { le focus sur un controle de la page (la liste detruite le laissait a
+    l'assistant lui-meme, que PM redessinait alors sans fin) }
+  Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idE0 + 6));
+  If E <> '' Then Dummy := Ask(E, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
 End;
 
 Procedure FbAccept;
@@ -10438,7 +10447,9 @@ Begin
       Begin
         MenuState;
         WizTick;
-        Dummy := WinInvalidateRect(H, 0, 0);
+        { l'assistant ouvert recouvre la fenetre principale : pas besoin de la
+          redessiner (elle passait devant l'assistant en se redessinant) }
+        If DlgFr = 0 Then Dummy := WinInvalidateRect(H, 0, 0);
       End;
     WM_SIZE : Dummy := WinInvalidateRect(H, 0, 0);
     WM_CHAR :

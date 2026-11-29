@@ -8911,8 +8911,81 @@ Begin
   If A < B Then StrCmpCI := -1 Else If A > B Then StrCmpCI := 1 Else StrCmpCI := 0;
 End;
 
+{ barre de defilement verticale de la liste : a droite, des que les articles
+  depassent la hauteur ; LSbW largeur (0 : pas de barre), WS3 : curseur
+  tenu par la souris (decalage + 1 dans le curseur) }
+Function LSbW(I : LongInt) : LongInt;
+Begin
+  LSbW := 0;
+  If KindOf(I) <> CK_LISTBOX Then Exit;
+  If ItCnt(I) <= LRows(I) Then Exit;
+  If GMode <> 0 Then
+  Begin
+    If WCX[I] >= 48 Then LSbW := 16;
+  End
+  Else If WCX[I] >= 24 Then LSbW := 8;
+End;
+
+Function LMaxTop(I : LongInt) : LongInt;
+Begin
+  LMaxTop := MaxI(ItCnt(I) - LRows(I), 0);
+End;
+
+{ geometrie (pels depuis le haut de la zone de la barre) : longueur L,
+  fleches A, position Tp et taille Ts du curseur }
+Procedure LSbGeom(I : LongInt; Var L, A, Tp, Ts : LongInt);
+Var Tr, Mx : LongInt;
+Begin
+  L := WCY[I] - 2 * LM(I);
+  If GMode <> 0 Then A := MinI(16, L Div 3) Else A := 16;
+  Tr := MaxI(L - 2 * A, 0);
+  Ts := MaxI(8, (Tr * LRows(I)) Div MaxI(ItCnt(I), 1));
+  Ts := MinI(Ts, Tr);
+  Mx := LMaxTop(I);
+  If Mx > 0 Then Tp := A + ((Tr - Ts) * MinI(WS0[I], Mx)) Div Mx Else Tp := A;
+End;
+
+Procedure LSetTop(I, T : LongInt);
+Begin
+  T := MaxI(0, MinI(T, LMaxTop(I)));
+  If T <> WS0[I] Then
+  Begin
+    WS0[I] := T;
+    InvalWin(I);
+  End;
+End;
+
+Procedure LSbPaint(I, K : LongInt);
+Var W, X1, X2, Yt, Yb, L, A, Tp, Ts, C, Ab, Rw : LongInt;
+Begin
+  W := LSbW(I);
+  If W = 0 Then Exit;
+  X2 := WCX[I] - LM(I); X1 := X2 - W;
+  Yt := WCY[I] - LM(I); Yb := LM(I);
+  LSbGeom(I, L, A, Tp, Ts);
+  If GMode <> 0 Then
+  Begin
+    GFillPS(K, X1, Yb, X2, Yt, 7);
+    If GPsClip(K) Then GFillPat(PsOrgX[K] + X1, PsOrgY[K] + Yb, PsOrgX[K] + X2, PsOrgY[K] + Yt, 15, $AA, 0);
+    GButtonPS(K, X1, Yt - A, X2, Yt, 7, False); GArrowPS(K, X1, Yt - A, X2, Yt, 0, 0);
+    GButtonPS(K, X1, Yb, X2, Yb + A, 7, False); GArrowPS(K, X1, Yb, X2, Yb + A, 1, 0);
+    If Ts > 0 Then GButtonPS(K, X1, Yt - Tp - Ts, X2, Yt - Tp, 7, False);
+  End
+  Else
+  Begin
+    { mode texte : une colonne de caracteres }
+    Ab := Attr(-17, -25);
+    Rw := MaxI(L Div 16, 1);
+    For C := 0 To Rw - 1 Do CharPS(K, X1, Yt - 16 * (C + 1), 176, Ab);
+    CharPS(K, X1, Yt - 16, 30, Ab);
+    CharPS(K, X1, Yb, 31, Ab);
+    C := Tp Div 16;
+    If (C > 0) And (C < Rw - 1) Then CharPS(K, X1, Yt - 16 * (C + 1), 219, Ab);
+  End;
+End;
+
 Procedure ListPaint(I : LongInt);
-Var K, A, ASel, R, Rows, Ix, It, Y, N : LongInt; Foc : Boolean;
+Var K, A, ASel, R, Rows, Ix, It, Y, N, Xr : LongInt; Foc : Boolean;
 Begin
   K := BeginP(I);
   If K < 0 Then Exit;
@@ -8922,7 +8995,8 @@ Begin
   If GMode <> 0 Then GSunkenPS(K, 0, 0, WCX[I], WCY[I]);
   Foc := FocusWin = I;
   Rows := LRows(I);
-  N := (WCX[I] - 2 * LM(I)) Div 8;
+  Xr := WCX[I] - LM(I) - LSbW(I);
+  N := (Xr - LM(I)) Div 8;
   For R := 0 To Rows - 1 Do
   Begin
     Ix := WS0[I] + R;
@@ -8932,17 +9006,18 @@ Begin
       Y := WCY[I] - LM(I) - 16 * (R + 1);
       If LSel(It) Then
       Begin
-        FillPS(K, LM(I), Y, WCX[I] - LM(I), Y + 16, 32, ASel);
+        FillPS(K, LM(I), Y, Xr, Y + 16, 32, ASel);
         TextPS(K, LM(I) + 8, Y, N - 1, ItTextGet(It), ASel, ASel, False);
       End
       Else TextPS(K, LM(I) + 8, Y, N - 1, ItTextGet(It), A, A, False);
       If Foc And (Ix = WS1[I]) Then
       Begin
-        If GMode <> 0 Then GDotPS(K, LM(I), Y, WCX[I] - LM(I), Y + 16, (A And 15))
+        If GMode <> 0 Then GDotPS(K, LM(I), Y, Xr, Y + 16, (A And 15))
         Else CharPS(K, 0, Y, 16, A);
       End;
     End;
   End;
+  LSbPaint(I, K);
   EndP(K);
 End;
 
@@ -8954,7 +9029,7 @@ Begin
   Case Msg Of
     WM_CREATE :
       Begin
-        WS1[I] := -1; WS5[I] := -1;
+        WS1[I] := -1; WS5[I] := -1; WS3[I] := 0;
       End;
     WM_PAINT :
       ListPaint(I);
@@ -9136,6 +9211,24 @@ Begin
     WM_BUTTON1DOWN, WM_BUTTON1DBLCLK :
       Begin
         If FocusWin <> I Then FocusTo(I);
+        { barre de defilement : fleches, piste (page), curseur a glisser }
+        If (LSbW(I) > 0) And (SLo(Mp1) >= WCX[I] - LM(I) - LSbW(I)) Then
+        Begin
+          LSbGeom(I, J, R, St, Cmd);
+          K := WCY[I] - LM(I) - 1 - SHi(Mp1);
+          Rows := LRows(I);
+          If K < R Then LSetTop(I, WS0[I] - 1)
+          Else If K >= J - R Then LSetTop(I, WS0[I] + 1)
+          Else If K < St Then LSetTop(I, WS0[I] - Rows)
+          Else If K >= St + Cmd Then LSetTop(I, WS0[I] + Rows)
+          Else
+          Begin
+            WS3[I] := K - St + 1;
+            CaptureWin := I;
+          End;
+          ListProc := 1;
+          Exit;
+        End;
         Ix := WS0[I] + MaxI(WCY[I] - LM(I) - 1 - SHi(Mp1), 0) Div 16;
         K := ItAt(I, Ix);
         If K >= 0 Then
@@ -9146,6 +9239,36 @@ Begin
         End;
         ListProc := 1;
       End;
+    WM_MOUSEMOVE :
+      If (WS3[I] > 0) And (CaptureWin = I) Then
+      Begin
+        LSbGeom(I, J, R, St, Cmd);
+        K := WCY[I] - LM(I) - 1 - SHi(Mp1) - (WS3[I] - 1);
+        If J - 2 * R - Cmd > 0 Then LSetTop(I, ((K - R) * LMaxTop(I) + (J - 2 * R - Cmd) Div 2) Div (J - 2 * R - Cmd));
+        ListProc := 1;
+      End
+      Else ListProc := DefWP(HwOf(I), Msg, Mp1, Mp2);
+    WM_BUTTON1UP :
+      If WS3[I] > 0 Then
+      Begin
+        WS3[I] := 0;
+        If CaptureWin = I Then CaptureWin := 0;
+        ListProc := 1;
+      End
+      Else ListProc := DefWP(HwOf(I), Msg, Mp1, Mp2);
+    WM_VSCROLL :
+      { molette (et SB_* d'une barre) : trois lignes par cran }
+      If KindOf(I) = CK_LISTBOX Then
+      Begin
+        Case Hi16(Mp2) Of
+          SB_LINEUP : LSetTop(I, WS0[I] - 3);
+          SB_LINEDOWN : LSetTop(I, WS0[I] + 3);
+          SB_PAGEUP : LSetTop(I, WS0[I] - LRows(I));
+          SB_PAGEDOWN : LSetTop(I, WS0[I] + LRows(I));
+        End;
+        ListProc := 1;
+      End
+      Else ListProc := DefWP(HwOf(I), Msg, Mp1, Mp2);
     WM_SETFOCUS, WM_ENABLE :
       InvalWin(I);
     WM_QUERYDLGCODE :
