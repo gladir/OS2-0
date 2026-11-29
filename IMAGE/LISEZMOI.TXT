@@ -1639,6 +1639,20 @@ Journal : bouton 2 (fenetre principale ou page 5 de l'assistant) :
 Copier la ligne, Copier tout le journal, Enregistrer le journal sous...
 (aussi menu Fichier et boutons de la page 5) ; fichier texte complet
 de la session (MIGTOOLS-JOURNAL.TXT par defaut).
+Cle USB (5e destination de l'etape 1) : OS/2-0 ecrit sur une cle USB qui
+demarre seule (BIOS en mode Legacy ou CSM). OS/2-0 n'a pas de pilote USB :
+le noyau lit et ecrit la cle par l'INT 13h etendue du BIOS ("disque du
+BIOS 81h"), et monte C: sur le disque du BIOS d'ou il a demarre. La cle doit
+etre branchee avant le demarrage. Etape 4 : choix de la cle (son contenu
+est efface ; confirmation). Secteur 0 ecrit en dernier puis relu.
+Ligne de commande : MIGTOOLS /DEST:USB [/DISK:n] /CONTENT:SYSTEM /YES.
+VirtualBox : son BIOS ne voit pas les cles USB ; faire une image RAW (.IMG)
+et la copier sur la cle avec Rufus, balenaEtcher ou dd.
+Menu Fichier : "Ecrire le fichier de droits JSON d'AWS..." (strategie IAM :
+droits de la migration et iam:SimulatePrincipalPolicy sur l'utilisateur
+lui-meme) et "Ecrire la strategie d'Oracle Cloud (OCI)..." (instructions
+Allow group OS2-0-Migration ... ; .json pour la CLI OCI, .txt pour la
+console), a l'endroit choisi ; une boite donne la marche a suivre.
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------

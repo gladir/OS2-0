@@ -574,15 +574,23 @@ End;
 
 {$IFNDEF OS2PC}
 Var
-  LinDisk : LongInt;
+  LinDisk, LinUsb : LongInt;
 {$ENDIF}
 
+Const
+  { KrnDiskCtl 1 : base du disque ; IDE : port, AHCI : 10000h + port, disque
+    du BIOS (INT 13h : cle USB) : 20000h + unite du BIOS (80h...) }
+  BiosDiskTag = $20000;
+
+{ Linux (essais) : SET MIG_DISK=image (disque 0, celui d'OS/2-0) et
+  SET MIG_USB=image (disque 1, une cle USB vue par le BIOS en 81h) }
 Function PDiskCount : LongInt;
 Begin
   {$IFDEF OS2PC}
   PDiskCount := KDisk(0, 0, 0);
   {$ELSE}
-  If PEnv('MIG_DISK') <> '' Then PDiskCount := 1 Else PDiskCount := 0;
+  If PEnv('MIG_USB') <> '' Then PDiskCount := 2
+  Else If PEnv('MIG_DISK') <> '' Then PDiskCount := 1 Else PDiskCount := 0;
   {$ENDIF}
 End;
 
@@ -602,10 +610,12 @@ Begin
   PDiskInfo := B[0] Or (B[1] Shl 8) Or (B[2] Shl 16) Or (B[3] Shl 24);
 End;
 {$ELSE}
-Var H, N : LongInt;
+Var H, N : LongInt; E : String;
 Begin
-  PDiskInfo := 0; Model := 'Image ' + PEnv('MIG_DISK');
-  If Not POpenRead(PEnv('MIG_DISK'), H) Then Exit;
+  If D = 1 Then E := 'MIG_USB' Else E := 'MIG_DISK';
+  PDiskInfo := 0; Model := 'Image ' + PEnv(E);
+  If D = 1 Then Model := 'Disque du BIOS 81h (image ' + PEnv(E) + ')';
+  If Not POpenRead(PEnv(E), H) Then Exit;
   N := PFileSize(H);
   PClose(H);
   PDiskInfo := N Div 512;
@@ -621,15 +631,60 @@ Begin
   PDiskRead := KDisk(2, D, LongInt(@R)) = 0;
 End;
 {$ELSE}
-Var Got : LongInt;
+Var Got, H : LongInt;
 Begin
   PDiskRead := False;
-  If LinDisk <= 0 Then
-    If Not POpenRead(PEnv('MIG_DISK'), LinDisk) Then Exit;
-  If fpLSeek(LinDisk, Int64(Lba) * 512, Seek_Set) < 0 Then Exit;
-  Got := fpRead(LinDisk, P^, N * 512);
+  If D = 1 Then
+  Begin
+    If LinUsb <= 0 Then LinUsb := fpOpen(PFix(PEnv('MIG_USB')), O_RDWR);
+    H := LinUsb;
+  End
+  Else
+  Begin
+    If LinDisk <= 0 Then
+      If Not POpenRead(PEnv('MIG_DISK'), LinDisk) Then Exit;
+    H := LinDisk;
+  End;
+  If H <= 0 Then Exit;
+  If fpLSeek(H, Int64(Lba) * 512, Seek_Set) < 0 Then Exit;
+  Got := fpRead(H, P^, N * 512);
   If (Got >= 0) And (Got < N * 512) Then FillChar(P^[Got], N * 512 - Got, 0);
   PDiskRead := Got >= 0;
+End;
+{$ENDIF}
+
+{ ecrire N secteurs sur le disque D a partir de Lba }
+Function PDiskWrite(D, Lba, N : LongInt; P : PBytes) : Boolean;
+{$IFDEF OS2PC}
+Var R : Array[0..2] Of LongInt;
+Begin
+  R[0] := Lba; R[1] := N; R[2] := LongInt(P);
+  PDiskWrite := KDisk(3, D, LongInt(@R)) = 0;
+End;
+{$ELSE}
+Begin
+  PDiskWrite := False;
+  If D <> 1 Then Exit;
+  If LinUsb <= 0 Then LinUsb := fpOpen(PFix(PEnv('MIG_USB')), O_RDWR);
+  If LinUsb <= 0 Then Exit;
+  If fpLSeek(LinUsb, Int64(Lba) * 512, Seek_Set) < 0 Then Exit;
+  PDiskWrite := fpWrite(LinUsb, P^, N * 512) = N * 512;
+End;
+{$ENDIF}
+
+{ base du disque D (KrnDiskCtl 1) : BiosDiskTag et plus pour un disque du
+  BIOS (cle USB) }
+Function PDiskBase(D : LongInt) : LongInt;
+{$IFDEF OS2PC}
+Var B : Array[0..63] Of Byte;
+Begin
+  PDiskBase := 0;
+  If KDisk(1, D, LongInt(@B)) <> 1 Then Exit;
+  PDiskBase := B[4] Or (B[5] Shl 8) Or (B[6] Shl 16) Or (B[7] Shl 24);
+End;
+{$ELSE}
+Begin
+  If D = 1 Then PDiskBase := BiosDiskTag + $81 Else PDiskBase := $1F0;
 End;
 {$ENDIF}
 
@@ -5772,9 +5827,10 @@ End;
 { --- reglages du travail --- }
 
 Const
-  DsFile = 0; DsAws = 1; DsOci = 2; DsVirt = 3;
-  DsName : Array[0..3] Of String[48] = ('Fichier d''image de disque', 'Amazon Web Services (EC2)',
-    'Oracle Cloud Infrastructure', 'Fichier d''image disque pour Virtualisation');
+  DsFile = 0; DsAws = 1; DsOci = 2; DsVirt = 3; DsUsb = 4;
+  DsName : Array[0..4] Of String[48] = ('Fichier d''image de disque', 'Amazon Web Services (EC2)',
+    'Oracle Cloud Infrastructure', 'Fichier d''image disque pour Virtualisation',
+    'Cl'#130' USB (OS/2-0 amor'#135'able)');
   CtName : Array[0..2] Of String[60] = ('Tout le disque, sans exception',
     'Syst'#138'me et composants de base', 'Serveur Web seulement');
   MaxSizeMb = 65536;           { 64 Go }
@@ -5794,6 +5850,8 @@ Var
   JBuf : PBytes;
   DataDir : String;            { dossier de MIGTOOLS.INI et du journal }
   OptQuit, OptCli, OptTest : Boolean;
+  OptYes : Boolean;            { /YES : effacer la cle USB sans question }
+  JUsb : LongInt;              { cle USB : disque de la table du noyau (-1 : aucun) }
 
 Procedure ProgSet(Done, Tot : LongInt; Const T : String);
 Begin
@@ -8608,6 +8666,151 @@ End;
 
 { --- fichier d'image --- }
 
+{ --- cle USB : disque que le BIOS presente comme disque dur (INT 13h) --- }
+
+{ le disque D porte-t-il C: (OS/2-0 a demarre de ce disque) ? }
+Function DiskHasC(D : LongInt) : Boolean;
+Var B : Array[0..511] Of Byte; K, E, St : LongInt;
+Begin
+  DiskHasC := False;
+  If Not PDiskRead(D, 0, 1, PBytes(@B)) Then Exit;
+  If (B[510] <> $55) Or (B[511] <> $AA) Then Exit;
+  For K := 0 To 3 Do
+  Begin
+    E := 446 + K * 16;
+    St := B[E + 8] Or (B[E + 9] Shl 8) Or (B[E + 10] Shl 16) Or (B[E + 11] Shl 24);
+    If (B[E + 4] <> 0) And (St > 0) And (PPartLetter(D, St) = 2) Then DiskHasC := True;
+  End;
+End;
+
+{ disque du BIOS (cle USB) qui peut recevoir OS/2-0 : pas celui de C: }
+Function UsbOk(D : LongInt) : Boolean;
+Var M : String;
+Begin
+  UsbOk := False;
+  If (D < 0) Or (D >= PDiskCount) Then Exit;
+  If PDiskBase(D) < BiosDiskTag Then Exit;
+  If PDiskInfo(D, M) < 2048 Then Exit;
+  UsbOk := Not DiskHasC(D);
+End;
+
+Function UsbName(D : LongInt) : String;
+Var M : String; N : LongInt;
+Begin
+  N := PDiskInfo(D, M);
+  UsbName := M + ', ' + SizeStr(N Div 2048);
+End;
+
+{ premiere cle utilisable, -1 s'il n'y en a pas }
+Function UsbFirst : LongInt;
+Var D : LongInt;
+Begin
+  UsbFirst := -1;
+  For D := PDiskCount - 1 DownTo 0 Do
+    If UsbOk(D) Then UsbFirst := D;
+End;
+
+{ OS/2-0 sur une cle USB : le disque (construit ou copie) est ecrit
+  directement sur la cle (secteurs de 1 Mo non vides ; le secteur 0, table
+  des partitions et amorce, en dernier, puis relu) }
+Function RunUsbJob : Boolean;
+Var Idx, NChunk, Lba, N, Used, T, Sec, K : LongInt; Data : Boolean; M : String;
+    S0, Chk : Array[0..511] Of Byte;
+Begin
+  RunUsbJob := False;
+  If Not UsbOk(JUsb) Then
+  Begin
+    JobLog('Erreur : aucune cl'#130' USB utilisable (elle doit '#136'tre branch'#130'e avant le d'#130'marrage, pour que le ' +
+           'BIOS la voie comme un disque).');
+    Exit;
+  End;
+  Sec := PDiskInfo(JUsb, M);
+  JobLog('Cl'#130' USB : ' + UsbName(JUsb) + ' (INT 13h du BIOS).');
+  ProgSet(0, 1, 'Pr'#130'paration de la source');
+  If Not SrcPrepare(JContent, JSizeMb) Then
+  Begin
+    JobLog('Erreur : ' + SrcErr + '.');
+    Exit;
+  End;
+  If SrcMode = 1 Then
+    JobLog('Disque construit : ' + IStr(NCount - 1) + ' fichiers et dossiers (' + IStr(SrcUsedMb) +
+           ' Mo), volume HPFS de ' + IStr(HTot Div 2048) + ' Mo.')
+  Else JobLog('Disque d''OS/2-0 : ' + IStr(SrcDiskSec Div 2048) + ' Mo, copi'#130' secteur par secteur.');
+  If SrcTotSec > Sec Then
+  Begin
+    JobLog('Erreur : la cl'#130' (' + SizeStr(Sec Div 2048) + ') est plus petite que le disque '#133' cr'#130'er (' +
+           SizeStr(SrcTotSec Div 2048) + ') : r'#130'duisez la taille ('#130'tape 2).');
+    SrcDone;
+    Exit;
+  End;
+  If JBuf = Nil Then GetMem(JBuf, ChunkBytes);
+  NChunk := (SrcTotSec + ChunkSec - 1) Div ChunkSec;
+  Used := 0;
+  T := PTicks;
+  For Idx := 0 To NChunk - 1 Do
+  Begin
+    If JobCancel Then
+    Begin
+      JobLog('Annul'#130' par l''utilisateur : la cl'#130' n''est pas amor'#135'able (secteur 0 effac'#130').');
+      SrcDone;
+      Exit;
+    End;
+    Lba := Idx * ChunkSec;
+    N := MinI(ChunkSec, SrcTotSec - Lba);
+    If Not SrcRead(Lba, N, JBuf, Data) Then
+    Begin
+      JobLog('Erreur de lecture au secteur ' + IStr(Lba) + ' : ' + SrcErr + '.');
+      SrcDone;
+      Exit;
+    End;
+    { secteur 0 mis de cote (ecrit a la fin) et efface d'abord : une cle
+      interrompue ne demarre pas a moitie ecrite }
+    If Idx = 0 Then
+    Begin
+      If Data Then Move(JBuf^[0], S0[0], 512) Else FillChar(S0, 512, 0);
+      If Not Data Then FillChar(JBuf^[0], N * 512, 0);
+      FillChar(JBuf^[0], 512, 0);
+      Data := True;
+    End;
+    If Data And ((Idx = 0) Or Not IsZero(JBuf, N * 512)) Then
+    Begin
+      If Not PDiskWrite(JUsb, Lba, N, JBuf) Then
+      Begin
+        JobLog('Erreur d'''#130'criture sur la cl'#130' au secteur ' + IStr(Lba) + ' (cl'#130' retir'#130'e ou prot'#130'g'#130'e ?).');
+        SrcDone;
+        Exit;
+      End;
+      Inc(Used);
+    End;
+    ProgSet(Idx + 1, NChunk + 1, #144'criture sur la cl'#130' USB : ' + IStr(Idx + 1) + ' / ' + IStr(NChunk) + ' Mo');
+  End;
+  SrcDone;
+  If Not PDiskWrite(JUsb, 0, 1, PBytes(@S0)) Then
+  Begin
+    JobLog('Erreur d'''#130'criture du secteur 0 de la cl'#130'.');
+    Exit;
+  End;
+  FillChar(Chk, 512, 0);
+  If Not PDiskRead(JUsb, 0, 1, PBytes(@Chk)) Then
+  Begin
+    JobLog('Erreur : relecture du secteur 0 de la cl'#130' impossible.');
+    Exit;
+  End;
+  For K := 0 To 511 Do
+    If Chk[K] <> S0[K] Then
+    Begin
+      JobLog('Erreur : le secteur 0 relu de la cl'#130' diff'#138're de celui qui a '#130't'#130' '#130'crit.');
+      Exit;
+    End;
+  ProgSet(NChunk + 1, NChunk + 1, 'Cl'#130' USB pr'#136'te');
+  JobLog('Cl'#130' USB pr'#136'te : ' + IStr(Used) + ' Mo '#130'crits sur ' + IStr(NChunk) + ' Mo (' +
+         IStr((PTicks - T) Div 1000) + ' s), secteur 0 relu et v'#130'rifi'#130'.');
+  JobLog('Pour d'#130'marrer OS/2-0 : cl'#130' branch'#130'e, choisir la cl'#130' dans le menu d''amor'#135'age du BIOS (F12, F11, ' +
+         #144'chap...), en mode Legacy ou CSM (pas UEFI seul).');
+  JResult := 'cl'#130' USB (' + M + ')';
+  RunUsbJob := True;
+End;
+
 Function RunFileJob : Boolean;
 Var Idx, NChunk, Lba, N, Used, T : LongInt; Data, Empty : Boolean;
 Begin
@@ -8890,6 +9093,28 @@ Begin
       Exit;
     End;
   End
+  Else If JDest = DsUsb Then
+  Begin
+    If Not UsbOk(JUsb) Then JUsb := UsbFirst;
+    If JUsb < 0 Then
+    Begin
+      Why := 'aucune cl'#130' USB vue par le BIOS : branchez-la, puis red'#130'marrez OS/2-0 (le BIOS ne voit que ' +
+             'les cl'#130's pr'#130'sentes au d'#130'marrage)';
+      Exit;
+    End;
+    If PDiskInfo(JUsb, Why) Div 2048 < JSizeMb Then
+    Begin
+      Why := 'la cl'#130' fait ' + SizeStr(PDiskInfo(JUsb, Why) Div 2048) + ', moins que la taille choisie (' +
+             SizeStr(JSizeMb) + ') : r'#130'duisez la taille ('#130'tape 2)';
+      Exit;
+    End;
+    Why := '';
+    If OptCli And Not OptYes Then
+    Begin
+      Why := 'tout le contenu de la cl'#130' (' + UsbName(JUsb) + ') sera effac'#130' : ajoutez /YES pour confirmer';
+      Exit;
+    End;
+  End
   Else If JDest = DsAws Then
   Begin
     If (AwsKey = '') Or (AwsSecret = '') Then
@@ -8953,6 +9178,7 @@ Begin
           JOk := RunFileJob;
           If JOk Then JOk := VirtRegister;
         End;
+      DsUsb : JOk := RunUsbJob;
     End;
   HttpClose;
   If JOk Then JobLog('=== Termin'#130' (' + IStr((PTicks - T) Div 1000) + ' s) : ' + JResult)
@@ -9016,6 +9242,7 @@ Procedure CfgLoad;
 Var B : TBuf; S : String;
 Begin
   JDest := DsFile; JContent := CtSystem; JFormat := FmVdi; JSizeMb := 0;
+  JUsb := -1;
   VirtName := 'OS2-0 (migration)'; VirtMem := 64; VirtOpen := True;
   AwsRegion := 'us-east-1'; OciRegion := 'ca-toronto-1'; AwsVolType := 'gp3';
   If Not ReadFileBuf(DataDir + '\MIGTOOLS.INI', B, 65536) Then Exit;
@@ -9035,7 +9262,7 @@ Begin
   OciBucket := IniLine(B, 'OciBucket'); OciUserName := IniLine(B, 'OciUserName');
   S := IniLine(B, 'VirtName'); If S <> '' Then VirtName := Copy(S, 1, 60);
   VirtMem := SVal(IniLine(B, 'VirtMemMb'), 64);
-  If (JDest < 0) Or (JDest > DsVirt) Then JDest := DsFile;
+  If (JDest < 0) Or (JDest > DsUsb) Then JDest := DsFile;
   If (JContent < 0) Or (JContent > 2) Then JContent := CtSystem;
   If (JFormat < 0) Or (JFormat >= NFormats) Then JFormat := FmVdi;
   BufFree(B);
@@ -9172,6 +9399,7 @@ Begin
   WriteLn('  MIGTOOLS                fenetre et assistant (Presentation Manager)');
   WriteLn('  MIGTOOLS /DEST:FILE /FILE:C:\OS2-0.VDI /FORMAT:VDI /SIZE:1G /CONTENT:SYSTEM');
   WriteLn('  MIGTOOLS /DEST:VIRT [/FILE:C:\VMS\OS2-0.VDI] [/VMNAME:nom] [/VMMEM:64]  (machine de Virtualisation)');
+  WriteLn('  MIGTOOLS /DEST:USB [/DISK:n] /YES     OS/2-0 amorcable sur une cle USB (vue par le BIOS ; effacee)');
   WriteLn('  MIGTOOLS /DEST:AWS /REGION:ca-central-1 /KEY:AKIA... (cle secrete : SET AWS_SECRET_ACCESS_KEY)');
   WriteLn('  MIGTOOLS /DEST:AWS /REGION:ca-central-1 /AWSKEYS:C:\accessKeys.csv (fichier .csv de la console IAM)');
   WriteLn('  MIGTOOLS /DEST:OCI /REGION:ca-toronto-1 /TENANCY:ocid1... /USER:ocid1... /KEYFILE:C:\OCI.PEM');
@@ -9235,8 +9463,9 @@ Begin
       OptCli := True;
       V := UpStr(V);
       If V = 'AWS' Then JDest := DsAws Else If V = 'OCI' Then JDest := DsOci
-      Else If V = 'VIRT' Then JDest := DsVirt Else JDest := DsFile;
+      Else If V = 'VIRT' Then JDest := DsVirt Else If V = 'USB' Then JDest := DsUsb Else JDest := DsFile;
     End
+    Else If Copy(U, 1, 6) = '/DISK:' Then JUsb := SVal(V, -1)
     Else If Copy(U, 1, 8) = '/VMNAME:' Then VirtName := Copy(V, 1, 60)
     Else If Copy(U, 1, 7) = '/VMMEM:' Then VirtMem := SVal(V, 64)
     Else If Copy(U, 1, 9) = '/CONTENT:' Then
@@ -9278,7 +9507,7 @@ Begin
     Else If Copy(U, 1, 11) = '/AUTHTOKEN:' Then OciToken := V
     Else If U = '/TEST' Then OptTest := True
     Else If U = '/DEBUG' Then Begin ScanDebug := True; VDebug := True; End
-    Else If U = '/YES' Then
+    Else If U = '/YES' Then OptYes := True
     Else If Copy(U, 1, 5) = '/LOG:' Then LogFile := V
     Else
     Begin
@@ -9349,6 +9578,7 @@ Const
   { commandes }
   cmQuit = 100; cmWizard = 110; cmStart = 111; cmCancel = 112; cmTest = 113; cmLog = 120; cmSelf = 121;
   cmLogLine = 130; cmLogAll = 131; cmLogSave = 132;   { journal : copier la ligne, tout, enregistrer }
+  cmAwsJson = 133; cmOciPol = 134;                     { ecrire les fichiers de droits AWS et OCI }
   cmHelp = 140; cmAbout = 141; cmIam = 142;
   idBack = 200; idNext = 201; idClose = 202; idGo = 203; idTestBtn = 204; idStop = 205; idList = 206;
   idLog = 207; idOk = 208;
@@ -9359,7 +9589,7 @@ Const
   ClrFace = $CCCCCC; ClrNavy = $000080; ClrWhite = $FFFFFF; ClrDark = $404040; ClrGreen = $008000;
   ClrRed = $C00000; ClrTeal = $008080;
   { assistant }
-  WizW = 620; WizH = 440; WizX = 160;
+  WizW = 620; WizH = 450; WizX = 160;
   StepName : Array[1..5] Of String[24] = ('Destination', 'Taille disque', 'Contenu', 'Connexion',
     'Fabrication');
 
@@ -9502,6 +9732,9 @@ Begin
         Dests := 'Virtualisation : ' + JFile;
       End;
     DsAws : Dests := 'AWS, r'#130'gion ' + AwsRegion + ' (AMI ' + JName + ')';
+    DsUsb :
+      If UsbOk(JUsb) Then Dests := 'Cl'#130' USB : ' + UsbName(JUsb)
+      Else Dests := 'Cl'#130' USB (aucune trouv'#130'e)';
   Else
     Dests := 'OCI, r'#130'gion ' + OciRegion + ', seau ' + OciBucket + ' (image ' + JName + ')';
   End;
@@ -9774,16 +10007,61 @@ Begin
   AskBuf := WinMessageBox(HWND_DESKTOP, Ow, LongInt(B.P), Z2(Cap), 0, Fl Or MB_MOVEABLE);
 End;
 
+{ strategie IAM d'AWS (JSON) pour l'utilisateur de la cle d'acces : droits
+  de la migration, et iam:SimulatePrincipalPolicy sur lui-meme (Tester la
+  connexion verifie alors ces droits d'avance) }
+Procedure AwsPolicyJson(Var J : TBuf);
+Var K : LongInt;
+Begin
+  BufAdd(J, '{'#13#10'  "Version": "2012-10-17",'#13#10'  "Statement": ['#13#10);
+  BufAdd(J, '    {'#13#10'      "Sid": "OS2Migration",'#13#10'      "Effect": "Allow",'#13#10'      "Action": ['#13#10);
+  For K := 0 To NAwsRights - 1 Do
+  Begin
+    BufAdd(J, '        "' + AwsRights[K] + '"');
+    If K < NAwsRights - 1 Then BufAdd(J, ',');
+    BufAdd(J, #13#10);
+  End;
+  BufAdd(J, '      ],'#13#10'      "Resource": "*"'#13#10'    },'#13#10);
+  BufAdd(J, '    {'#13#10'      "Sid": "OS2CheckPermissions",'#13#10'      "Effect": "Allow",'#13#10);
+  BufAdd(J, '      "Action": "iam:SimulatePrincipalPolicy",'#13#10);
+  BufAdd(J, '      "Resource": "arn:aws:iam::*:user/${aws:username}"'#13#10'    }'#13#10'  ]'#13#10'}'#13#10);
+End;
+
+{ strategie d'Oracle Cloud (OCI IAM) pour le groupe de l'utilisateur :
+  instructions "Allow group ..." ; Json : tableau JSON de chaines (pour
+  oci iam policy create --statements file://...), sinon une par ligne }
+Procedure OciPolicy(Var B : TBuf; Json : Boolean);
+Var C, W : String; St : Array[0..3] Of String; K : LongInt;
+Begin
+  If Copy(OciCompartment, 1, 18) = 'ocid1.compartment.' Then C := 'compartment id ' + OciCompartment
+  Else C := 'tenancy';
+  W := '';
+  If OciBucket <> '' Then W := ' where target.bucket.name=''' + OciBucket + '''';
+  St[0] := 'Allow group OS2-0-Migration to read objectstorage-namespaces in tenancy';
+  St[1] := 'Allow group OS2-0-Migration to read buckets in ' + C;
+  St[2] := 'Allow group OS2-0-Migration to manage objects in ' + C + W;
+  St[3] := 'Allow group OS2-0-Migration to manage instance-images in ' + C;
+  If Json Then BufAdd(B, '['#13#10);
+  For K := 0 To 3 Do
+  Begin
+    If Json Then
+    Begin
+      BufAdd(B, '  ' + JsonStr(St[K]));
+      If K < 3 Then BufAdd(B, ',');
+    End
+    Else BufAdd(B, St[K]);
+    BufAdd(B, #13#10);
+  End;
+  If Json Then BufAdd(B, ']'#13#10);
+End;
+
 { strategie IAM a donner a l'utilisateur de la cle d'acces (aussi ecrite
   dans AWS-IAM.JSON du dossier des reglages) }
 Procedure IamHelp;
 Var B, J : TBuf; K : LongInt;
 Begin
   BufInit(J);
-  BufAdd(J, '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":['#13#10);
-  BufAdd(J, '"ebs:StartSnapshot","ebs:PutSnapshotBlock","ebs:CompleteSnapshot",'#13#10);
-  BufAdd(J, '"ec2:DescribeSnapshots","ec2:RegisterImage","ec2:CreateTags"],'#13#10);
-  BufAdd(J, '"Resource":"*"}]}'#13#10);
+  AwsPolicyJson(J);
   Dummy := Ord(WriteFileBuf(DataDir + '\AWS-IAM.JSON', J.P, J.Len));
   BufInit(B);
   If AwsMissing <> '' Then
@@ -9818,8 +10096,8 @@ Begin
   BufAdd(B, #10'Console AWS (administrateur) : IAM -> Utilisateurs -> l''utilisateur -> Autorisations -> ');
   BufAdd(B, 'Ajouter des autorisations -> Cr'#130'er une strat'#130'gie en ligne -> JSON : coller, Suivant, ');
   BufAdd(B, 'nommer (OS2-0-Migration), Cr'#130'er. Puis Tester la connexion de nouveau.'#10#10);
-  BufAdd(B, 'Tester la connexion v'#130'rifie la cl'#130' et, si l''utilisateur a iam:SimulatePrincipalPolicy, ces droits.'#10);
-  BufAdd(B, 'JSON aussi dans ' + DataDir + '\AWS-IAM.JSON.');
+  BufAdd(B, 'Tester la connexion v'#130'rifie la cl'#130' et ces droits (iam:SimulatePrincipalPolicy, 2e instruction).'#10);
+  BufAdd(B, 'JSON aussi dans ' + DataDir + '\AWS-IAM.JSON ; Fichier -> '#144'crire le fichier de droits JSON d''AWS.');
   Dummy := AskBuf(B, 'Droits AWS (IAM)', MB_OK Or MB_ICONINFO);
   BufFree(B); BufFree(J);
 End;
@@ -9872,6 +10150,8 @@ Begin
     Dummy := Ask('Impossible de commencer : ' + Why + '.', 'Outil de migration', MB_OK Or MB_ICONERROR);
     Exit;
   End;
+  If (JDest = DsUsb) And (Ask('TOUT le contenu de la cl'#130' ' + UsbName(JUsb) + ' sera effac'#130' et remplac'#130' par ' +
+     'OS/2-0. Continuer ?', 'Cl'#130' USB', MB_YESNO Or MB_ICONWARNING) <> MBID_YES) Then Exit;
   If (JContent = CtAll) And (Ask('Le disque d''OS/2-0 est copi'#130' pendant qu''il sert. Fermez les programmes qui ' +
      #130'crivent des fichiers avant de continuer. Commencer ?', 'Tout le disque', MB_YESNO Or MB_ICONQUESTION) <> MBID_YES)
   Then Exit;
@@ -9909,6 +10189,29 @@ Begin
   Dummy := WinSendMsg(H, LM_SELECTITEM, JFormat, 1);
 End;
 
+{ liste des disques du BIOS (cles USB) de l'etape 4 }
+Var
+  UsbItem : Array[0..7] Of LongInt;
+  NUsbItem : LongInt;
+
+Procedure FillUsb;
+Var D, Sel : LongInt; S : String; H : LongInt;
+Begin
+  NUsbItem := 0; Sel := -1;
+  H := WinWindowFromID(DlgCl, idList);
+  For D := 0 To PDiskCount - 1 Do
+    If (PDiskBase(D) >= BiosDiskTag) And (NUsbItem < 8) Then
+    Begin
+      S := UsbName(D);
+      If DiskHasC(D) Then S := S + ' - OS/2-0 a d'#130'marr'#130' de ce disque';
+      Dummy := WinSendMsg(H, LM_INSERTITEM, -1, Z(Copy(S, 1, 100)));
+      UsbItem[NUsbItem] := D;
+      If (D = JUsb) Or ((Sel < 0) And UsbOk(D)) Then Sel := NUsbItem;
+      Inc(NUsbItem);
+    End;
+  If Sel >= 0 Then Dummy := WinSendMsg(H, LM_SELECTITEM, Sel, 1);
+End;
+
 { nom du fichier : extension du format choisi }
 Var
   FbMode : Boolean;                     { page Choisir un fichier (bouton ...) }
@@ -9938,16 +10241,20 @@ Begin
         Dummy := Radio(idR0 + 1, DsName[DsAws], JDest = DsAws, False, WizX + 10, 64);
         Dummy := Radio(idR0 + 2, DsName[DsOci], JDest = DsOci, False, WizX + 10, 88);
         Dummy := Radio(idR0 + 3, DsName[DsVirt], JDest = DsVirt, False, WizX + 10, 112);
-        Lbl('Format du fichier d''image :', WizX, 142, 300);
-        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 162, 420, 106, idList);
+        Dummy := Radio(idR0 + 4, DsName[DsUsb], JDest = DsUsb, False, WizX + 10, 136);
+        Lbl('Format du fichier d''image :', WizX, 166, 300);
+        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 186, 420, 90, idList);
         FillFormats;
-        Lbl('Fichier :', WizX, 278, 80);
+        Lbl('Fichier :', WizX, 286, 80);
         FixExt;
-        Dummy := Entry(idE0, JFile, WizX + 80, 278, 360, 0);
-        Lbl('AWS : instantan'#130' EBS, puis image AMI.', WizX, 306, 440);
-        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 324, 440);
-        Lbl('Virtualisation : RAW, VHD ou VDI, machine ajout'#130'e.', WizX, 342, 440);
-        Lbl('Formats dynamiques : blocs non vides seulement.', WizX, 360, 440);
+        Dummy := Entry(idE0, JFile, WizX + 80, 286, 360, 0);
+        Lbl('AWS : instantan'#130' EBS, puis image AMI.', WizX, 314, 440);
+        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 332, 440);
+        Lbl('Virtualisation : RAW, VHD ou VDI, machine ajout'#130'e.', WizX, 350, 440);
+        Lbl('Cl'#130' USB : OS/2-0 '#130'crit sur la cl'#130', qui d'#130'marre.', WizX, 368, 440);
+        { cle USB : ni format ni fichier }
+        EnableId(idList, JDest <> DsUsb);
+        EnableId(idE0, JDest <> DsUsb);
       End;
     2 :
       Begin
@@ -9990,6 +10297,28 @@ Begin
       Begin
         Lbl('Aucune connexion n'#130'cessaire : l''image est '#130'crite dans', WizX, 14, 440);
         Lbl(JFile, WizX + 10, 38, 430);
+      End
+      Else If JDest = DsUsb Then
+      Begin
+        Lbl('Cl'#130' USB qui recevra OS/2-0 (amor'#135'able) :', WizX, 10, 440);
+        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 32, 440, 90, idList);
+        FillUsb;
+        If NUsbItem = 0 Then
+        Begin
+          Lbl('Aucune cl'#130' USB vue par le BIOS. Branchez-la, puis', WizX, 132, 440);
+          Lbl('red'#130'marrez : le BIOS ne voit que les cl'#130's pr'#130'sentes', WizX, 150, 440);
+          Lbl('au d'#130'marrage (OS/2-0 n''a pas de pilote USB).', WizX, 168, 440);
+        End
+        Else
+        Begin
+          Lbl('TOUT le contenu de la cl'#130' choisie sera effac'#130' :', WizX, 132, 440);
+          Lbl('table des partitions, amorce d''OS/2-0, volume HPFS.', WizX, 150, 440);
+          Lbl('Le reste de la cl'#130' (au-del'#133' de la taille) reste libre.', WizX, 168, 440);
+        End;
+        Lbl('D'#130'marrer : menu d''amor'#135'age du BIOS (F12, F11...),', WizX, 198, 440);
+        Lbl('mode Legacy ou CSM. Le BIOS de VirtualBox ne voit pas', WizX, 216, 440);
+        Lbl('les cl'#130's USB : faites-y une image RAW (.IMG) et', WizX, 234, 440);
+        Lbl('copiez-la sur la cl'#130' avec Rufus, balenaEtcher ou dd.', WizX, 252, 440);
       End
       Else If JDest = DsVirt Then
       Begin
@@ -10060,10 +10389,12 @@ Begin
         Lbl('- ' + Copy(Dests, 1, 52), WizX + 10, 70, 430);
         Dummy := Btn(idGo, 'D'#130'marrer la migration', WizX, 98, 200, True);
         Dummy := Btn(idStop, 'Annuler la migration', WizX + 210, 98, 200, False);
-        Dummy := Btn(idLogCopy, 'Copier le journal', WizX, 128, 200, False);
-        Dummy := Btn(idLogSave, 'Enregistrer le journal...', WizX + 210, 128, 200, False);
-        Dummy := LblId(idOk, '', WizX, 160, 440);
-        Dummy := Ctl(WC_LISTBOX, '', 0, WizX, 184, 440, WizH - 230, idLog);
+        { barre de progression (PaintDlg) en 134-154, etat en 162, puis
+          les boutons du journal et sa liste }
+        Dummy := LblId(idOk, '', WizX, 162, 440);
+        Dummy := Btn(idLogCopy, 'Copier le journal', WizX, 188, 200, False);
+        Dummy := Btn(idLogSave, 'Enregistrer le journal...', WizX + 210, 188, 200, False);
+        Dummy := Ctl(WC_LISTBOX, '', 0, WizX, 222, 440, WizH - 268, idLog);
         EnableId(idGo, Not JRunning);
         EnableId(idStop, JRunning);
       End;
@@ -10081,7 +10412,8 @@ Begin
     1 :
       Begin
         If Checked(idR0 + 1) Then JDest := DsAws Else If Checked(idR0 + 2) Then JDest := DsOci
-        Else If Checked(idR0 + 3) Then JDest := DsVirt Else JDest := DsFile;
+        Else If Checked(idR0 + 3) Then JDest := DsVirt Else If Checked(idR0 + 4) Then JDest := DsUsb
+        Else JDest := DsFile;
         K := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
         If (K >= 0) And (K < NFormats) Then JFormat := K;
         JFile := CtlText(idE0);
@@ -10161,7 +10493,33 @@ Begin
         End;
       End;
     4 :
-      If JDest = DsVirt Then
+      If JDest = DsUsb Then
+      Begin
+        K := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
+        If (K < 0) Or (K >= NUsbItem) Then
+        Begin
+          If NUsbItem = 0 Then
+            Dummy := Ask('Aucune cl'#130' USB vue par le BIOS : branchez-la et red'#130'marrez l''ordinateur (le BIOS ne voit que ' +
+                         'les cl'#130's pr'#130'sentes au d'#130'marrage).', 'Cl'#130' USB', MB_OK Or MB_ICONERROR)
+          Else Dummy := Ask('Choisissez la cl'#130' USB dans la liste.', 'Cl'#130' USB', MB_OK Or MB_ICONERROR);
+          Exit;
+        End;
+        If Not UsbOk(UsbItem[K]) Then
+        Begin
+          Dummy := Ask('OS/2-0 a d'#130'marr'#130' de ce disque : il ne peut pas '#136'tre effac'#130'.', 'Cl'#130' USB',
+                       MB_OK Or MB_ICONERROR);
+          Exit;
+        End;
+        JUsb := UsbItem[K];
+        V := PDiskInfo(JUsb, S) Div 2048;
+        If V < JSizeMb Then
+        Begin
+          Dummy := Ask('La cl'#130' fait ' + SizeStr(V) + ', moins que la taille choisie (' + SizeStr(JSizeMb) +
+                       ') : la taille devient ' + SizeStr(V) + '.', 'Cl'#130' USB', MB_OK Or MB_ICONINFO);
+          JSizeMb := V;
+        End;
+      End
+      Else If JDest = DsVirt Then
       Begin
         VirtName := Copy(CtlText(idE0), 1, 60);
         If VirtName = '' Then VirtName := 'OS2-0 (migration)';
@@ -10267,7 +10625,7 @@ Begin
       Else Txt(Hps, 10, 34 + K * 30, IStr(K) + '. ' + Copy(StepName[K], 1, 13), ClrWhite);
     End;
     Txt(Hps, 10, PaintH - 30, 'OS/2-0', ClrWhite);
-    If (WizPage = 5) And (JRunning Or JDone) Then ProgBar(Hps, WizX, 132, WizX + 440, 152, ProgDone, ProgTot);
+    If (WizPage = 5) And (JRunning Or JDone) And Not FbMode Then ProgBar(Hps, WizX, 134, WizX + 440, 154, ProgDone, ProgTot);
   End;
   Dummy := WinEndPaint(Hps);
 End;
@@ -10313,7 +10671,8 @@ Begin
         E := UpStr(Copy(F.Name, Length(F.Name) - 3, 4));
         If (Pass = 0) And ((F.Attr And $10) <> 0) Then FbAdd('[' + F.Name + ']')
         Else If (Pass = 1) And ((F.Attr And $10) = 0) And
-                (All Or ((FbPurpose = 0) And (E = '.CSV')) Or ((FbPurpose = 1) And ((E = '.TXT') Or (E = '.LOG')))) Then
+                (All Or ((FbPurpose = 0) And (E = '.CSV')) Or ((FbPurpose = 1) And ((E = '.TXT') Or (E = '.LOG'))) Or
+                 ((FbPurpose >= 2) And ((E = 'JSON') Or (E = '.TXT')))) Then
           FbAdd(F.Name);
       End;
       Ok := PFindNext(F);
@@ -10332,15 +10691,31 @@ End;
 { controles du mode "Choisir un fichier" (appele par WizShow) }
 Procedure FbShow;
 Begin
-  If FbPurpose = 1 Then
+  If FbPurpose >= 1 Then
   Begin
-    Lbl('Enregistrer le journal (texte) sous :', WizX, 10, 440);
+    Case FbPurpose Of
+      1 : Lbl('Enregistrer le journal (texte) sous :', WizX, 10, 440);
+      2 : Lbl(#144'crire le fichier de droits JSON d''AWS (IAM) sous :', WizX, 10, 440);
+    Else
+      Lbl(#144'crire la strat'#130'gie d''Oracle Cloud (OCI) sous :', WizX, 10, 440);
+    End;
     Dummy := LblId(idFbDir, 'Dossier : ', WizX, 34, 440);
     Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 58, 440, 210, idFbList);
     Lbl('Nom du fichier :', WizX, 280, 130);
-    Dummy := Entry(idFbName, 'MIGTOOLS-JOURNAL.TXT', WizX + 130, 280, 310, 0);
-    Dummy := Ctl(WC_BUTTON, 'Tous les fichiers (sinon .txt et .log)', BS_AUTOCHECKBOX Or WS_TABSTOP, WizX, 310, 340, 20,
-                 idFbAll);
+    Case FbPurpose Of
+      1 : Dummy := Entry(idFbName, 'MIGTOOLS-JOURNAL.TXT', WizX + 130, 280, 310, 0);
+      2 : Dummy := Entry(idFbName, 'OS2MIGRATION-AWS-IAM.JSON', WizX + 130, 280, 310, 0);
+    Else
+      Dummy := Entry(idFbName, 'OS2MIGRATION-OCI-POLICY.JSON', WizX + 130, 280, 310, 0);
+    End;
+    If FbPurpose = 1 Then
+      Dummy := Ctl(WC_BUTTON, 'Tous les fichiers (sinon .txt et .log)', BS_AUTOCHECKBOX Or WS_TABSTOP, WizX, 310, 340, 20,
+                   idFbAll)
+    Else
+      Dummy := Ctl(WC_BUTTON, 'Tous les fichiers (sinon .json et .txt)', BS_AUTOCHECKBOX Or WS_TABSTOP, WizX, 310, 340, 20,
+                   idFbAll);
+    If FbPurpose = 3 Then
+      Lbl('.json : tableau pour la CLI OCI ; .txt : une instruction par ligne.', WizX, 340, 440);
     GrayBg(WinWindowFromID(DlgCl, idFbAll));
     Dummy := Btn(idFbOk, 'Enregistrer', WizX, WizH - 36, 120, True);
     Dummy := Btn(idFbCancel, 'Annuler', WizX + 130, WizH - 36, 120, False);
@@ -10400,26 +10775,36 @@ End;
 { fin du mode fichier : Ok vrai = Ouvrir }
 Procedure LogTell(Msg : String); Forward;
 
+Procedure PolicyDone(Purpose : LongInt; Const Name : String); Forward;
+
 Procedure FbEnd(Ok : Boolean);
-Var E : String; Fm : Boolean;
+Var E : String; Fm, Wrote : Boolean; Pol : TBuf; Pu : LongInt;
 Begin
-  If FbPurpose = 1 Then
+  If FbPurpose >= 1 Then
   Begin
-    { enregistrer le journal : tout le texte de la session }
+    { enregistrer : le journal (1), les droits JSON d'AWS (2), la strategie
+      d'Oracle Cloud (3) }
     If Ok Then
     Begin
       If PExists(FbRes) Then
-        If Ask('Le fichier ' + Copy(FbRes, 1, 120) + ' existe d'#130'j'#133'. Le remplacer ?', 'Enregistrer le journal',
+        If Ask('Le fichier ' + Copy(FbRes, 1, 120) + ' existe d'#130'j'#133'. Le remplacer ?', 'Enregistrer',
                MB_YESNO Or MB_ICONQUESTION) <> MBID_YES Then Exit;
-      If Not WriteFileBuf(FbRes, LogAll.P, LogAll.Len) Then
+      BufInit(Pol);
+      If FbPurpose = 2 Then AwsPolicyJson(Pol)
+      Else If FbPurpose = 3 Then OciPolicy(Pol, UpStr(Copy(FbRes, Length(FbRes) - 3, 4)) <> '.TXT');
+      If FbPurpose = 1 Then Wrote := WriteFileBuf(FbRes, LogAll.P, LogAll.Len)
+      Else Wrote := WriteFileBuf(FbRes, Pol.P, Pol.Len);
+      BufFree(Pol);
+      If Not Wrote Then
       Begin
         Dummy := Ask('Impossible d'''#130'crire ' + Copy(FbRes, 1, 120) + ' (unit'#130', dossier ou nom ?).',
-                     'Enregistrer le journal', MB_OK Or MB_ICONERROR);
+                     'Enregistrer', MB_OK Or MB_ICONERROR);
         Exit;
       End;
       LogSaveDir := FbRes;
       While (LogSaveDir <> '') And (LogSaveDir[Length(LogSaveDir)] <> '\') Do Delete(LogSaveDir, Length(LogSaveDir), 1);
     End;
+    Pu := FbPurpose;
     FbMode := False; FbPurpose := 0;
     Fm := FbFromMain; FbFromMain := False;
     If Fm Then DlgClose
@@ -10428,7 +10813,8 @@ Begin
       WizShow;
       Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idLogSave));
     End;
-    If Ok Then LogTell('Journal enregistr'#130' : ' + FbRes);
+    If Ok And (Pu = 1) Then LogTell('Journal enregistr'#130' : ' + FbRes)
+    Else If Ok Then PolicyDone(Pu, FbRes);
     Exit;
   End;
   FbMode := False;
@@ -10558,15 +10944,10 @@ End;
 
 { Enregistrer le journal : page de choix du fichier de l'assistant ; depuis
   la fenetre principale, une boite pour cela seulement }
-Procedure LogSaveStart(FromMain : Boolean);
+Procedure SaveStart(Purpose : LongInt; FromMain : Boolean);
 Begin
-  If LogAll.Len = 0 Then
-  Begin
-    LogTell('Le journal est vide.');
-    Exit;
-  End;
   If FromMain And (DlgFr <> 0) Then Exit;
-  FbPurpose := 1;
+  FbPurpose := Purpose;
   FbFromMain := FromMain;
   If LogSaveDir = '' Then LogSaveDir := 'C:\';
   FbDir := LogSaveDir;
@@ -10574,9 +10955,60 @@ Begin
   If FromMain Then
   Begin
     WizPage := 5;
-    DlgOpen(10, 'Enregistrer le journal', WizW, WizH);
+    Case Purpose Of
+      1 : DlgOpen(10, 'Enregistrer le journal', WizW, WizH);
+      2 : DlgOpen(10, 'Droits JSON d''AWS', WizW, WizH);
+    Else
+      DlgOpen(10, 'Strat'#130'gie d''Oracle Cloud', WizW, WizH);
+    End;
   End;
   WizShow;
+End;
+
+Procedure LogSaveStart(FromMain : Boolean);
+Begin
+  If LogAll.Len = 0 Then
+  Begin
+    LogTell('Le journal est vide.');
+    Exit;
+  End;
+  SaveStart(1, FromMain);
+End;
+
+{ fichier de droits ecrit : ou le donner a AWS ou a Oracle Cloud }
+Procedure PolicyDone(Purpose : LongInt; Const Name : String);
+Var B : TBuf;
+Begin
+  BufInit(B);
+  If Purpose = 2 Then
+  Begin
+    LogTell('Droits JSON d''AWS '#130'crits : ' + Name);
+    BufAdd(B, 'Fichier de droits JSON d''AWS '#130'crit :'#10'  ' + Name + #10#10);
+    BufAdd(B, 'Console AWS (compte administrateur) : IAM -> Utilisateurs -> l''utilisateur de la cl'#130' d''acc'#138's ');
+    BufAdd(B, '-> Autorisations -> Ajouter des autorisations -> Cr'#130'er une strat'#130'gie en ligne -> JSON : coller le ');
+    BufAdd(B, 'contenu du fichier, Suivant, nommer (OS2-0-Migration), Cr'#130'er.'#10#10);
+    BufAdd(B, 'Ou, avec la CLI d''AWS :'#10'  aws iam put-user-policy --user-name <utilisateur> ');
+    BufAdd(B, '--policy-name OS2-0-Migration --policy-document file://' + Copy(Name, Length(FileDir(Name)) + 1, 80) + #10#10);
+    BufAdd(B, 'Puis : Migration -> Assistant, '#130'tape 4, Tester la connexion.');
+    Dummy := AskBuf(B, 'Droits AWS (IAM)', MB_OK Or MB_ICONINFO);
+  End
+  Else
+  Begin
+    LogTell('Strat'#130'gie d''Oracle Cloud '#130'crite : ' + Name);
+    BufAdd(B, 'Strat'#130'gie d''Oracle Cloud '#130'crite :'#10'  ' + Name + #10#10);
+    BufAdd(B, 'Console OCI (administrateur) : Identit'#130' et s'#130'curit'#130' -> Groupes : cr'#130'er le groupe ');
+    BufAdd(B, 'OS2-0-Migration et y ajouter l''utilisateur de la migration ; puis Strat'#130'gies -> Cr'#130'er une ');
+    BufAdd(B, 'strat'#130'gie (dans le compartiment racine) -> '#130'diteur manuel : coller les instructions.'#10#10);
+    BufAdd(B, 'Ou, avec la CLI d''OCI (fichier .json) :'#10'  oci iam policy create --compartment-id <ocid du locataire> ');
+    BufAdd(B, '--name OS2-0-Migration --description "Outil de migration d''OS/2-0" --statements file://' +
+              Copy(Name, Length(FileDir(Name)) + 1, 80) + #10#10);
+    If Copy(OciCompartment, 1, 18) <> 'ocid1.compartment.' Then
+      BufAdd(B, 'Les droits portent sur tout le locataire (tenancy) : remplacez "tenancy" par "compartment <nom>" ' +
+                'pour les limiter '#133' un compartiment.'#10);
+    If OciBucket = '' Then BufAdd(B, 'Aucun seau indiqu'#130' (Assistant, '#130'tape 4) : les objets de tous les seaux sont permis.');
+    Dummy := AskBuf(B, 'Strat'#130'gie d''Oracle Cloud', MB_OK Or MB_ICONINFO);
+  End;
+  BufFree(B);
 End;
 
 { menu contextuel du journal en X, Y (repere de HPar) ; Line : ligne visee }
@@ -10661,8 +11093,21 @@ Begin
         End
         Else If (Mp1 And $FFFF) = idFbAll Then FbFill;
       End
+      Else If ((Mp1 And $FFFF) = idR0 + 4) And (WizPage = 1) Then
+      Begin
+        { cle USB : ni format ni fichier }
+        EnableId(idList, False);
+        EnableId(idE0, False);
+      End
+      Else If ((Mp1 And $FFFF) >= idR0) And ((Mp1 And $FFFF) <= idR0 + 2) And (WizPage = 1) Then
+      Begin
+        EnableId(idList, True);
+        EnableId(idE0, True);
+      End
       Else If ((Mp1 And $FFFF) = idR0 + 3) And (WizPage = 1) Then
       Begin
+        EnableId(idList, True);
+        EnableId(idE0, True);
         { Virtualisation : format qu'elle lit et dossier de ses machines }
         If Not VirtFormatOk(JFormat) Then
         Begin
@@ -10830,6 +11275,8 @@ Begin
             End;
           cmLog : OpenLog;
           cmLogLine, cmLogAll, cmLogSave : Dummy := Ord(LogCommand(Mp1 And $FFFF));
+          cmAwsJson : SaveStart(2, True);
+          cmOciPol : SaveStart(3, True);
           cmSelf :
             Begin
               LogConsole := False;
@@ -10881,6 +11328,9 @@ Begin
   MAdd(cmLog, 'Afficher le ~journal');
   MAdd(cmLogAll, '~Copier tout le journal');
   MAdd(cmLogSave, '~Enregistrer le journal sous...');
+  MAdd(0, '');
+  MAdd(cmAwsJson, #144'crire le fichier de droits JSON d''~AWS...');
+  MAdd(cmOciPol, #144'crire la strat'#130'gie d''~Oracle Cloud (OCI)...');
   MAdd(0, '');
   MAdd(cmQuit, '~Quitter'#9'F3');
   MSubEnd;
