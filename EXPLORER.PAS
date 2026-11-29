@@ -93,6 +93,7 @@ Const
   ES_AUTOSCROLL = 4; ES_MARGIN = 8; ES_UNREADABLE = $80;
   EM_SETTEXTLIMIT = $0143; EM_SETSEL = $0142;
   BM_QUERYCHECK = $0124; BM_SETCHECK = $0125;
+  WM_CONTROL_ND = $0030; WS_GROUP_ND = $00010000; BS_AUTORADIOBUTTON_ND = 4;
   LM_INSERTITEM = $0161; LM_SELECTITEM = $0164; LM_QUERYSELECTION = $0165;
   ID_OK = 1; ID_CANCEL = 2;
   HINI_USERPROFILE = -1;
@@ -2713,6 +2714,9 @@ Var
   NdRegDone : Boolean;
   NdTitleS : String;                    { titre des boites 2 (Renommer) et 4 (Proprietes) }
   NdData : Array[0..767] Of Byte;
+  { Connecter : (o) Reseau ( ) VirtualBox (dossier partage par VBOXSF.IFS) }
+  NdRNet, NdRVb, NdPathL, NdHint, NdUserL, NdPassL : LongInt;
+  NdVb : Boolean;
 
 Function NdCtl(Cls, Txt : LongInt; Style, X, Y, W, H, Id : LongInt) : LongInt;
 Var C : LongInt;
@@ -2781,6 +2785,29 @@ Begin
     add esp,8
   end;
   SmbText := GetZ(LongInt(@B));
+End;
+
+{ texte de la derniere erreur de VBOXSF.IFS (VBOXSFLASTERROR) }
+Function VbText : String;
+Var H, F, R : LongInt; Fail : Array[0..63] Of Byte; B : Array[0..259] Of Byte;
+Begin
+  VbText := '';
+  H := 0; F := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('C:\VBOXSF.IFS'), LongInt(@H)) <> 0 Then Exit;
+  If DosQueryProcAddr(H, 0, Z('VBOXSFLASTERROR'), LongInt(@F)) <> 0 Then Exit;
+  If F = 0 Then Exit;
+  FillChar(B, SizeOf(B), 0);
+  R := LongInt(@B);
+  asm
+    mov eax,256
+    push eax
+    mov eax,R
+    push eax
+    mov eax,F
+    call eax
+    add esp,8
+  end;
+  VbText := GetZ(LongInt(@B));
 End;
 
 Function NetErrText(E : LongInt) : String;
@@ -2858,6 +2885,17 @@ Begin
   PutZ(LongInt(@ArgBuf), C + ':');
   NetMap := DosFSAttach(LongInt(@ArgBuf), Z('SMB'), LongInt(@NdData), P, 0);
   FillChar(NdData, SizeOf(NdData), 0);       { pas de mot de passe en memoire }
+End;
+
+{ Connecter un dossier partage de VirtualBox (VBOXSF.IFS, DosFSAttach
+  "VBOXSF" : nom du partage, utilisateur et mot de passe vides) }
+Function NetMapVb(C : Char; Name : String) : LongInt;
+Var P : LongInt;
+Begin
+  P := 0;
+  NdPut(P, Name); NdPut(P, ''); NdPut(P, '');
+  PutZ(LongInt(@ArgBuf), C + ':');
+  NetMapVb := DosFSAttach(LongInt(@ArgBuf), Z('VBOXSF'), LongInt(@NdData), P, 0);
 End;
 
 Function NetUnmap(C : Char) : LongInt;
@@ -3594,7 +3632,7 @@ End;
 
 { OK de la boite Connecter }
 Procedure MapOk;
-Var C : Char; T, Remote, User, Pass, D : String; R, Ptr : LongInt;
+Var C : Char; T, Remote, User, Pass, D : String; R, Ptr : LongInt; Vb : Boolean;
 Begin
   T := UpStr(NdText(NdCombo));
   C := ' ';
@@ -3604,6 +3642,54 @@ Begin
   While (Remote <> '') And ((Remote[Length(Remote)] = ' ') Or (Remote[Length(Remote)] = '\')) Do
     Delete(Remote, Length(Remote), 1);
   For R := 1 To Length(Remote) Do If Remote[R] = '/' Then Remote[R] := '\';
+  { dossier partage de VirtualBox : le nom seul (BACKUP), ou \\VBOXSVR\nom
+    tape en mode Reseau (VBOXSVR n'est pas un serveur SMB) }
+  Vb := NdVb;
+  If Copy(UpStr(Remote), 1, 10) = '\\VBOXSVR\' Then
+  Begin
+    Vb := True;
+    Delete(Remote, 1, 10);
+  End
+  Else If Vb And (Copy(Remote, 1, 2) = '\\') Then
+  Begin
+    Delete(Remote, 1, 2);
+    If Pos('\', Remote) > 0 Then Delete(Remote, 1, Pos('\', Remote));
+  End;
+  If Vb Then
+  Begin
+    If (C = ' ') Or (Remote = '') Or (Pos('\', Remote) > 0) Then
+    Begin
+      NdMsg(L('Tapez le nom du dossier partag'#130' donn'#130' dans VirtualBox (par exemple BACKUP).',
+              'Type the name of the VirtualBox shared folder (for example BACKUP).',
+              'Geben Sie den Namen des VirtualBox-Ordners ein (zum Beispiel BACKUP).',
+              'Digitare il nome della cartella condivisa di VirtualBox (ad esempio BACKUP).',
+              'Escriba el nombre de la carpeta compartida de VirtualBox (por ejemplo BACKUP).'), MB_OK Or MB_WARNING);
+      Dummy := WinSetFocus(HWND_DESKTOP, NdPath);
+      Exit;
+    End;
+    R := NetMapVb(C, Remote);
+    If R <> 0 Then
+    Begin
+      If R = 124 Then T := L('Le pilote VBOXSF.IFS (dossiers partag'#130's de VirtualBox) est absent.',
+                             'The VBOXSF.IFS driver (VirtualBox shared folders) is missing.',
+                             'Der Treiber VBOXSF.IFS (VirtualBox-Ordner) fehlt.',
+                             'Il driver VBOXSF.IFS (cartelle condivise di VirtualBox) manca.',
+                             'Falta el controlador VBOXSF.IFS (carpetas compartidas de VirtualBox).')
+      Else T := NetErrText(R);
+      D := VbText;
+      If (D <> '') And (Lang = 0) And (R <> 124) Then T := T + Chr(10) + D;
+      T := L('Impossible de connecter ', 'Cannot connect ', 'Verbindung nicht m'#148'glich: ', 'Impossibile connettere ',
+             'No se puede conectar ') + C + ': ' + L(#133, 'to', 'mit', 'a', 'a') + ' \\VBOXSVR\' + Remote + '.' +
+           Chr(10) + T;
+      NdMsg(T, MB_OK Or MB_ERROR);
+      Dummy := WinSetFocus(HWND_DESKTOP, NdPath);
+      Exit;
+    End;
+    If WinSendMsg(NdCk, BM_QUERYCHECK, 0, 0) <> 0 Then NetSave(C) Else NetForget(C);
+    NdLet[0] := C;
+    NdEnd := ID_OK;
+    Exit;
+  End;
   If Copy(Remote, 1, 2) <> '\\' Then Remote := '\\' + Remote;
   T := Copy(Remote, 3, 255);
   If (C = ' ') Or (Pos('\', T) < 2) Or (Pos('\', T) = Length(T)) Then
@@ -3697,6 +3783,43 @@ End;
 Procedure RenameOk; Forward;
 Function PropsApply : Boolean; Forward;
 
+{ Connecter : mode Reseau (\\serveur\partage, utilisateur, mot de passe)
+  ou VirtualBox (nom du dossier partage seulement) }
+Procedure NdSetMode(Vb : Boolean);
+Var S : String;
+Begin
+  NdVb := Vb;
+  Dummy := WinSendMsg(NdRNet, BM_SETCHECK, Ord(Not Vb), 0);
+  Dummy := WinSendMsg(NdRVb, BM_SETCHECK, Ord(Vb), 0);
+  S := NdText(NdPath);
+  If Vb Then
+  Begin
+    Dummy := WinSetWindowText(NdPathL, Z(L('Dossier partag'#130' :', 'Shared folder:', 'Freigabeordner:',
+                                           'Cartella condivisa:', 'Carpeta compartida:')));
+    Dummy := WinSetWindowText(NdHint, Z(L('(nom dans VirtualBox, ex. : BACKUP)', '(name in VirtualBox, e.g. BACKUP)',
+                                          '(Name in VirtualBox, z. B. BACKUP)', '(nome in VirtualBox, es. BACKUP)',
+                                          '(nombre en VirtualBox, p. ej. BACKUP)')));
+    If Copy(UpStr(S), 1, 10) = '\\VBOXSVR\' Then Delete(S, 1, 10)
+    Else If Copy(S, 1, 2) = '\\' Then S := '';
+    Dummy := WinSetWindowText(NdPath, Z(S));
+    Dummy := WinSetWindowText(NdUser, Z(''));
+    Dummy := WinSetWindowText(NdPass, Z(''));
+  End
+  Else
+  Begin
+    Dummy := WinSetWindowText(NdPathL, Z(L('Chemin :', 'Path:', 'Pfad:', 'Percorso:', 'Ruta:')));
+    Dummy := WinSetWindowText(NdHint, Z(L('(\\serveur\partage)', '(\\server\share)', '(\\Server\Freigabe)',
+                                          '(\\server\condivisione)', '(\\servidor\recurso)')));
+    If Copy(S, 1, 2) <> '\\' Then S := '\\' + S;
+    Dummy := WinSetWindowText(NdPath, Z(S));
+  End;
+  Dummy := WinEnableWindow(NdUser, Ord(Not Vb));
+  Dummy := WinEnableWindow(NdPass, Ord(Not Vb));
+  Dummy := WinEnableWindow(NdUserL, Ord(Not Vb));
+  Dummy := WinEnableWindow(NdPassL, Ord(Not Vb));
+  Dummy := WinSendMsg(NdPath, EM_SETSEL, Length(S) Or (Length(S) Shl 16), 0);
+End;
+
 Function NdProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Ps, Fl, Vk, SvH, SvC : LongInt; Rc : Array[0..3] Of LongInt;
 Begin
@@ -3747,6 +3870,14 @@ Begin
         NdNext(-1)
       Else NdProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     End;
+    WM_CONTROL_ND :
+      { boutons radio Reseau (20) et VirtualBox (21) }
+      If (NdMode = 0) And (Hi16(Mp1) = 1) And ((Lo16(Mp1) = 20) Or (Lo16(Mp1) = 21)) Then
+      Begin
+        NdSetMode(Lo16(Mp1) = 21);
+        Dummy := WinSetFocus(HWND_DESKTOP, NdPath);
+      End
+      Else NdProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_CLOSE : NdEnd := ID_CANCEL;
   Else
     NdProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
@@ -3815,27 +3946,45 @@ Begin
     Exit;
   End;
   NdMode := 0;
-  W := 470; H := 214;
+  W := 470; H := 264;
   If Not NdOpen(W, H) Then Exit;
-  NdLabel(L('Lecteur :', 'Drive:', 'Laufwerk:', 'Unit'#133':', 'Unidad:'), 12, H - 36, 160);
-  NdCombo := NdCtl(WC_COMBOBOX, 0, WS_TABSTOP Or CBS_DROPDOWNLIST, 176, H - 36, 80, 20, 11);
+  { type : reseau (SMB) ou dossier partage de VirtualBox }
+  NdLabel(L('Connexion :', 'Connection:', 'Verbindung:', 'Connessione:', 'Conexi'#162'n:'), 12, H - 36, 160);
+  NdRNet := NdCtl(WC_BUTTON, Z(L('R'#130'seau', 'Network', 'Netzwerk', 'Rete', 'Red')),
+                  WS_TABSTOP Or WS_GROUP_ND Or BS_AUTORADIOBUTTON_ND, 176, H - 36, 110, 20, 20);
+  NdGray(NdRNet);
+  NdRVb := NdCtl(WC_BUTTON, Z('VirtualBox'), WS_TABSTOP Or WS_GROUP_ND Or BS_AUTORADIOBUTTON_ND, 296, H - 36,
+                 W - 308, 20, 21);
+  NdGray(NdRVb);
+  NdLabel(L('Lecteur :', 'Drive:', 'Laufwerk:', 'Unit'#133':', 'Unidad:'), 12, H - 66, 160);
+  NdCombo := NdCtl(WC_COMBOBOX, 0, WS_TABSTOP Or CBS_DROPDOWNLIST, 176, H - 66, 80, 20, 11);
   For K := 0 To NdN - 1 Do Dummy := WinSendMsg(NdCombo, LM_INSERTITEM, -1, Z(NdLet[K] + ':'));
   { premiere lettre libre apres les disques (comme Windows 95) }
   Sel0 := 0;
   Dummy := WinSendMsg(NdCombo, LM_SELECTITEM, Sel0, 1);
   Dummy := WinSetWindowText(NdCombo, Z(NdLet[Sel0] + ':'));
-  NdLabel(L('Chemin :', 'Path:', 'Pfad:', 'Percorso:', 'Ruta:'), 12, H - 66, 160);
-  NdPath := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, 176, H - 66, W - 188, 20, 12);
+  NdPathL := NdCtl(WC_STATIC, Z(L('Chemin :', 'Path:', 'Pfad:', 'Percorso:', 'Ruta:')), SS_TEXT Or DT_VCENTER,
+                   12, H - 96, 160, 20, 0);
+  NdGray(NdPathL);
+  NdPath := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, 176, H - 96, W - 188, 20, 12);
   Dummy := WinSendMsg(NdPath, EM_SETTEXTLIMIT, 200, 0);
   Dummy := WinSetWindowText(NdPath, Z('\\'));
   Dummy := WinSendMsg(NdPath, EM_SETSEL, 2 Or (2 Shl 16), 0);
-  NdLabel(L('Nom d''utilisateur :', 'User name:', 'Benutzername:', 'Nome utente:', 'Usuario:'), 12, H - 96, 160);
-  NdUser := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, 176, H - 96, W - 188, 20, 13);
+  NdHint := NdCtl(WC_STATIC, Z(L('(\\serveur\partage)', '(\\server\share)', '(\\Server\Freigabe)',
+                                 '(\\server\condivisione)', '(\\servidor\recurso)')), SS_TEXT Or DT_VCENTER,
+                  176, H - 118, W - 188, 20, 0);
+  NdGray(NdHint);
+  NdUserL := NdCtl(WC_STATIC, Z(L('Nom d''utilisateur :', 'User name:', 'Benutzername:', 'Nome utente:', 'Usuario:')),
+                   SS_TEXT Or DT_VCENTER, 12, H - 144, 160, 20, 0);
+  NdGray(NdUserL);
+  NdUser := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, 176, H - 144, W - 188, 20, 13);
   Dummy := WinSendMsg(NdUser, EM_SETTEXTLIMIT, 100, 0);
   NdLabel(L('(DOMAINE\nom ; vide : invit'#130')', '(DOMAIN\name; empty: guest)', '(DOM'#142'NE\Name; leer: Gast)',
-            '(DOMINIO\nome; vuoto: ospite)', '(DOMINIO\nombre; vac'#161'o: invitado)'), 176, H - 118, W - 188);
-  NdLabel(L('Mot de passe :', 'Password:', 'Kennwort:', 'Password:', 'Contrase'#164'a:'), 12, H - 144, 160);
-  NdPass := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN Or ES_UNREADABLE, 176, H - 144,
+            '(DOMINIO\nome; vuoto: ospite)', '(DOMINIO\nombre; vac'#161'o: invitado)'), 176, H - 166, W - 188);
+  NdPassL := NdCtl(WC_STATIC, Z(L('Mot de passe :', 'Password:', 'Kennwort:', 'Password:', 'Contrase'#164'a:')),
+                   SS_TEXT Or DT_VCENTER, 12, H - 192, 160, 20, 0);
+  NdGray(NdPassL);
+  NdPass := NdCtl(WC_ENTRYFIELD, 0, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN Or ES_UNREADABLE, 176, H - 192,
                   W - 188, 20, 14);
   Dummy := WinSendMsg(NdPass, EM_SETTEXTLIMIT, 100, 0);
   NdCk := NdCtl(WC_BUTTON, Z(L('Se reconnecter '#133' l''ouverture de session', 'Reconnect at logon',
@@ -3845,6 +3994,7 @@ Begin
   NdGray(NdCk);
   Dummy := WinSendMsg(NdCk, BM_SETCHECK, 1, 0);
   NdButtons(W);
+  NdSetMode(False);
   Open := ' ';
   If NdRun(NdPath) = ID_OK Then Open := NdLet[0];
   NdClose;

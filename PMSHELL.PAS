@@ -739,11 +739,11 @@ End;
   PM_NetworkDrives, cle = lettre, valeur = \\serveur\partage TAB
   utilisateur TAB #cle NT. DosFSAttach avec l'option L (connexion
   differee) : SMB.IFS ouvre la session au premier acces, le bureau
-  n'attend pas un serveur eteint. }
+  n'attend pas un serveur eteint. \\VBOXSVR\nom : dossier partage de
+  VirtualBox, rattache par VBOXSF.IFS (option L aussi). }
 Procedure NetRestore;
-Var C : Char; S, R, U, H : String; K, P : LongInt; B : Array[0..767] Of Byte;
+Var C : Char; S, R, U, H, Fsd : String; K, P : LongInt; B : Array[0..767] Of Byte;
 Begin
-  If Not FileExists('C:\SMB.IFS') Then Exit;
   For C := 'D' To 'Z' Do
   Begin
     S := PrfStr('PM_NetworkDrives', C);
@@ -754,12 +754,15 @@ Begin
     K := Pos(Chr(9), S);
     If K = 0 Then Continue;
     U := Copy(S, 1, K - 1); H := Copy(S, K + 1, 255);
+    Fsd := 'SMB';
+    If Copy(UpStr(R), 1, 10) = '\\VBOXSVR\' Then Fsd := 'VBOXSF';
+    If Not FileExists('C:\' + Fsd + '.IFS') Then Continue;
     P := 0;
     PutZ(LongInt(@B) + P, R); P := P + Length(R) + 1;
     PutZ(LongInt(@B) + P, U); P := P + Length(U) + 1;
     PutZ(LongInt(@B) + P, H); P := P + Length(H) + 1;
     PutZ(LongInt(@B) + P, 'L'); P := P + 2;
-    Dummy := DosFSAttach(Z(C + ':'), Z2('SMB'), LongInt(@B), P, 0);
+    Dummy := DosFSAttach(Z(C + ':'), Z2(Fsd), LongInt(@B), P, 0);
   End;
 End;
 

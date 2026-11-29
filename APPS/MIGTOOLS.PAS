@@ -7752,6 +7752,145 @@ Begin
   HttpClose;
   RunAwsJob := True;
 End;
+
+{ --- fichier de cles d'acces d'AWS (console IAM : "Telecharger le fichier
+  .csv", par exemple os2migrationtools_accessKeys.csv) :
+    Access key ID,Secret access key
+    AKIA...,wJalr...
+  ou credentials.csv (User name,Password,Access key ID,Secret access key,...).
+  Rend vrai avec Key et Sec ; sinon Err explique. La cle secrete reste en
+  memoire seulement (tampon efface). --- }
+
+Var
+  AwsKeysFile : String;                { fichier .csv des cles (page AWS, /AWSKEYS:) }
+
+{ champ K (0..) d'une ligne CSV (guillemets permis) }
+Function CsvField(L : String; K : LongInt) : String;
+Var I, N : LongInt; Q : Boolean; S : String;
+Begin
+  S := ''; N := 0; Q := False; I := 1;
+  While I <= Length(L) Do
+  Begin
+    If L[I] = '"' Then
+    Begin
+      If Q And (I < Length(L)) And (L[I + 1] = '"') Then
+      Begin
+        If N = K Then S := S + '"';
+        Inc(I);
+      End
+      Else Q := Not Q;
+    End
+    Else If (L[I] = ',') And Not Q Then
+    Begin
+      If N = K Then
+      Begin
+        CsvField := Trim(S);
+        Exit;
+      End;
+      Inc(N);
+    End
+    Else If N = K Then S := S + L[I];
+    Inc(I);
+  End;
+  If N = K Then CsvField := Trim(S) Else CsvField := '';
+End;
+
+Function CsvCount(L : String) : LongInt;
+Var I, N : LongInt; Q : Boolean;
+Begin
+  N := 1; Q := False;
+  For I := 1 To Length(L) Do
+    If L[I] = '"' Then Q := Not Q
+    Else If (L[I] = ',') And Not Q Then Inc(N);
+  CsvCount := N;
+End;
+
+Function AwsKeyLike(S : String) : Boolean;
+Var I : LongInt;
+Begin
+  AwsKeyLike := False;
+  If (Length(S) < 16) Or (Length(S) > 128) Then Exit;
+  If (Copy(S, 1, 4) <> 'AKIA') And (Copy(S, 1, 4) <> 'ASIA') Then Exit;
+  For I := 1 To Length(S) Do
+    If Not (((S[I] >= 'A') And (S[I] <= 'Z')) Or ((S[I] >= '0') And (S[I] <= '9'))) Then Exit;
+  AwsKeyLike := True;
+End;
+
+Function AwsLoadCsv(Name : String; Var Key, Sec, Err : String) : Boolean;
+Var B : TBuf; I, P, Ln, CKey, CSec, K, N : LongInt; L, F : String; Hdr : Boolean;
+Begin
+  AwsLoadCsv := False;
+  Key := ''; Sec := ''; Err := '';
+  Name := Trim(Name);
+  If Name = '' Then
+  Begin
+    Err := 'Indiquez le fichier des cl'#130's d''acc'#138's (.csv).';
+    Exit;
+  End;
+  If Not ReadFileBuf(Name, B, 65536) Then
+  Begin
+    Err := 'Fichier introuvable : ' + Name;
+    Exit;
+  End;
+  CKey := -1; CSec := -1; Hdr := False;
+  P := 0; Ln := 0;
+  { saute l'indicateur d'ordre des octets UTF-8 }
+  If (B.Len >= 3) And (B.P^[0] = $EF) And (B.P^[1] = $BB) And (B.P^[2] = $BF) Then P := 3;
+  While (P < B.Len) And (Key = '') Do
+  Begin
+    L := '';
+    While (P < B.Len) And (B.P^[P] <> 10) Do
+    Begin
+      If (B.P^[P] <> 13) And (Length(L) < 255) Then L := L + Chr(B.P^[P]);
+      Inc(P);
+    End;
+    Inc(P);
+    Inc(Ln);
+    If Trim(L) = '' Then Continue;
+    N := CsvCount(L);
+    If Not Hdr Then
+      For I := 0 To N - 1 Do
+      Begin
+        F := LoStr(CsvField(L, I));
+        If F = 'access key id' Then CKey := I;
+        If F = 'secret access key' Then CSec := I;
+      End;
+    If (CKey >= 0) And (CSec >= 0) And Not Hdr Then
+    Begin
+      Hdr := True;
+      Continue;
+    End;
+    If Hdr Then
+    Begin
+      If AwsKeyLike(CsvField(L, CKey)) Then
+      Begin
+        Key := CsvField(L, CKey); Sec := CsvField(L, CSec);
+      End;
+    End
+    Else
+      { sans en-tete : la cle (AKIA..., ASIA...) puis la cle secrete }
+      For K := 0 To N - 2 Do
+        If (Key = '') And AwsKeyLike(CsvField(L, K)) Then
+        Begin
+          Key := CsvField(L, K); Sec := CsvField(L, K + 1);
+        End;
+  End;
+  BufFree(B);
+  L := ''; F := '';
+  If Key = '' Then
+  Begin
+    Err := 'Aucune cl'#130' d''acc'#138's AWS (AKIA...) dans ' + Name +
+           ' : choisissez le fichier .csv t'#130'l'#130'charg'#130' de la console IAM (Access key ID,Secret access key).';
+    Exit;
+  End;
+  If Length(Sec) < 16 Then
+  Begin
+    Err := 'Cl'#130' secr'#138'te absente ou trop courte dans ' + Name + '.';
+    Key := ''; Sec := '';
+    Exit;
+  End;
+  AwsLoadCsv := True;
+End;
 { ==================================================================== }
 { Oracle Cloud Infrastructure : requetes signees (cle d'API), Object     }
 { Storage (envoi en plusieurs parties), image personnalisee (QCOW2,      }
@@ -8913,6 +9052,7 @@ Begin
   WriteLn('  MIGTOOLS /DEST:FILE /FILE:C:\OS2-0.VDI /FORMAT:VDI /SIZE:1G /CONTENT:SYSTEM');
   WriteLn('  MIGTOOLS /DEST:VIRT [/FILE:C:\VMS\OS2-0.VDI] [/VMNAME:nom] [/VMMEM:64]  (machine de Virtualisation)');
   WriteLn('  MIGTOOLS /DEST:AWS /REGION:ca-central-1 /KEY:AKIA... (cle secrete : SET AWS_SECRET_ACCESS_KEY)');
+  WriteLn('  MIGTOOLS /DEST:AWS /REGION:ca-central-1 /AWSKEYS:C:\accessKeys.csv (fichier .csv de la console IAM)');
   WriteLn('  MIGTOOLS /DEST:OCI /REGION:ca-toronto-1 /TENANCY:ocid1... /USER:ocid1... /KEYFILE:C:\OCI.PEM');
   WriteLn('           /BUCKET:seau [/COMPARTMENT:ocid1...] [/NAMESPACE:ns]');
   WriteLn('  MIGTOOLS /DEST:OCI /OCIUSER:nom /NAMESPACE:ns /BUCKET:seau (jeton : SET OCI_AUTH_TOKEN)');
@@ -8949,9 +9089,10 @@ Begin
 End;
 
 Procedure ParseArgs;
-Var K, I : LongInt; A, U, V : String;
+Var K, I : LongInt; A, U, V, S : String;
 Begin
   OptQuit := False; OptCli := False; OptTest := False;
+  AwsKeysFile := '';
   For K := 1 To ParamCount Do
   Begin
     A := ParamStr(K);
@@ -8995,6 +9136,7 @@ Begin
       AwsRegion := LoStr(V); OciRegion := LoStr(V);
     End
     Else If Copy(U, 1, 5) = '/KEY:' Then AwsKey := V
+    Else If Copy(U, 1, 9) = '/AWSKEYS:' Then AwsKeysFile := V
     Else If Copy(U, 1, 8) = '/SECRET:' Then AwsSecret := V
     Else If Copy(U, 1, 7) = '/TOKEN:' Then
     Begin
@@ -9024,6 +9166,14 @@ Begin
       Exit;
     End;
   End;
+  { fichier .csv des cles d'acces d'AWS (console IAM) }
+  If AwsKeysFile <> '' Then
+    If Not AwsLoadCsv(AwsKeysFile, AwsKey, AwsSecret, S) Then
+    Begin
+      WriteLn('MIGTOOLS : ', S);
+      OptQuit := True;
+      Exit;
+    End;
   { cles secretes par l'environnement (pas sur la ligne de commande) }
   If AwsSecret = '' Then AwsSecret := PEnv('AWS_SECRET_ACCESS_KEY');
   If AwsKey = '' Then AwsKey := PEnv('AWS_ACCESS_KEY_ID');
@@ -9707,6 +9857,10 @@ Begin
         Lbl('Cl'#130' d''acc'#138's IAM (droits EBS direct et EC2) :', WizX, 10, 440);
         Y := 38;
         Lbl('R'#130'gion :', WizX, Y, 150); Dummy := Entry(idE0, AwsRegion, WizX + 150, Y, 290, 0); Y := Y + 28;
+        { fichier .csv des cles (console IAM) : bouton ... pour le choisir }
+        Lbl('Fichier des cl'#130's :', WizX, Y, 150);
+        Dummy := Entry(idE0 + 6, AwsKeysFile, WizX + 150, Y, 252, 0);
+        Dummy := Btn(idKeyBrowse, '...', WizX + 408, Y - 3, 32, False); Y := Y + 28;
         Lbl('Cl'#130' d''acc'#138's :', WizX, Y, 150); Dummy := Entry(idE0 + 1, AwsKey, WizX + 150, Y, 290, 0); Y := Y + 28;
         Lbl('Cl'#130' secr'#138'te :', WizX, Y, 150);
         Dummy := Entry(idE0 + 2, AwsSecret, WizX + 150, Y, 290, ES_UNREADABLE); Y := Y + 28;
@@ -9867,6 +10021,14 @@ Begin
       Else If JDest = DsAws Then
       Begin
         AwsRegion := LoStr(CtlText(idE0)); AwsKey := CtlText(idE0 + 1); AwsSecret := CtlText(idE0 + 2);
+        { cles vides et fichier .csv indique : les lire }
+        AwsKeysFile := CtlText(idE0 + 6);
+        If (AwsKeysFile <> '') And ((AwsKey = '') Or (AwsSecret = '')) Then
+          If Not AwsLoadCsv(AwsKeysFile, AwsKey, AwsSecret, S) Then
+          Begin
+            Dummy := Ask(S, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
         CtlTextBuf(idE0 + 3, AwsTok);
         S := LoStr(CtlText(idE0 + 4));
         If S <> '' Then AwsVolType := S;
@@ -9951,6 +10113,221 @@ Begin
   Dummy := WinEndPaint(Hps);
 End;
 
+{ --- boite "Choisir un fichier" (bouton ... du fichier des cles d'acces
+  AWS) : unites, dossiers et fichiers .csv (ou tous) ; double-clic ou Entree
+  ouvre un dossier ; Ouvrir rend le chemin complet --- }
+Const
+  idKeyBrowse = 209; idFbList = 300; idFbName = 301; idFbDir = 302; idFbAll = 303;
+  LN_ENTER = 2; FbW = 440; FbH = 340;
+
+Function DosQueryCurrentDisk(PDisk, PMap : LongInt) : LongInt; External 'DOSCALLS';
+
+Var
+  FbFr, FbCl, FbEnd, FbN : LongInt;
+  FbReg : Boolean;
+  FbDir, FbRes : String;
+  FbItem : Array[0..511] Of String[80];
+
+Function FbCtl(Cls : LongInt; T : String; Style, X, YTop, W, H, Id : LongInt) : LongInt;
+Begin
+  FbCtl := WinCreateWindow(FbCl, Cls, Z(T), WS_VISIBLE Or Style, X, FbH - YTop - H, W, H, FbCl, HWND_BOTTOM, Id, 0, 0);
+End;
+
+Function FbText(Id : LongInt) : String;
+Begin
+  FillChar(TxtBuf, 300, 0);
+  Dummy := WinQueryWindowText(WinWindowFromID(FbCl, Id), 255, LongInt(@TxtBuf));
+  FbText := Trim(GetZ(LongInt(@TxtBuf)));
+End;
+
+Procedure FbAdd(S : String);
+Begin
+  If FbN > 511 Then Exit;
+  FbItem[FbN] := Copy(S, 1, 80);
+  Inc(FbN);
+End;
+
+Procedure FbFill;
+Var F : TFindRec; Pass, K, Dk, Map : LongInt; Ok, All : Boolean; E : String;
+Begin
+  FbN := 0;
+  All := WinSendMsg(WinWindowFromID(FbCl, idFbAll), BM_QUERYCHECK, 0, 0) = 1;
+  If Length(FbDir) > 3 Then FbAdd('[..]');
+  For Pass := 0 To 1 Do
+  Begin
+    Ok := PFindFirst(FbDir + '*', F);
+    While Ok Do
+    Begin
+      If (F.Name <> '.') And (F.Name <> '..') And (F.Name <> '') And (Length(F.Name) <= 78) Then
+      Begin
+        E := UpStr(Copy(F.Name, Length(F.Name) - 3, 4));
+        If (Pass = 0) And ((F.Attr And $10) <> 0) Then FbAdd('[' + F.Name + ']')
+        Else If (Pass = 1) And ((F.Attr And $10) = 0) And (All Or (E = '.CSV')) Then FbAdd(F.Name);
+      End;
+      Ok := PFindNext(F);
+    End;
+    PFindClose(F);
+  End;
+  Dk := 0; Map := 0;
+  Dummy := DosQueryCurrentDisk(LongInt(@Dk), LongInt(@Map));
+  For K := 0 To 25 Do
+    If (Map And (1 Shl K)) <> 0 Then FbAdd('<' + Chr(65 + K) + ':>');
+  Dummy := WinSendMsg(WinWindowFromID(FbCl, idFbList), LM_DELETEALL, 0, 0);
+  For K := 0 To FbN - 1 Do Dummy := WinSendMsg(WinWindowFromID(FbCl, idFbList), LM_INSERTITEM, -1, Z(FbItem[K]));
+  Dummy := WinSetWindowText(WinWindowFromID(FbCl, idFbDir), Z('Dossier : ' + FbDir));
+End;
+
+Procedure FbAccept;
+Var S : String;
+Begin
+  S := FbText(idFbName);
+  If S = '' Then Exit;
+  If (Pos(':', S) = 0) And (Copy(S, 1, 1) <> '\') Then S := FbDir + S;
+  FbRes := S;
+  FbEnd := 1;
+End;
+
+Procedure FbPick(Enter : Boolean);
+Var I : LongInt; S : String;
+Begin
+  I := WinSendMsg(WinWindowFromID(FbCl, idFbList), LM_QUERYSELECTION, -1, 0);
+  If (I < 0) Or (I >= FbN) Then Exit;
+  S := FbItem[I];
+  If S[1] = '<' Then
+  Begin
+    If Enter Then
+    Begin
+      FbDir := Copy(S, 2, 2) + '\';
+      FbFill;
+    End;
+  End
+  Else If S[1] = '[' Then
+  Begin
+    If Enter Then
+    Begin
+      S := Copy(S, 2, Length(S) - 2);
+      If S = '..' Then
+      Begin
+        Delete(FbDir, Length(FbDir), 1);
+        While (Length(FbDir) > 0) And (FbDir[Length(FbDir)] <> '\') Do Delete(FbDir, Length(FbDir), 1);
+      End
+      Else FbDir := FbDir + S + '\';
+      FbFill;
+    End;
+  End
+  Else
+  Begin
+    Dummy := WinSetWindowText(WinWindowFromID(FbCl, idFbName), Z(S));
+    If Enter Then FbAccept;
+  End;
+End;
+
+Function FbProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, Fs, Vk : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  FbProc := 0;
+  Case Msg Of
+    WM_PAINT :
+      Begin
+        Hps := WinBeginPaint(H, 0, 0);
+        Dummy := GpiCreateLogColorTable(Hps, 0, 3, 0, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        PaintH := Rc[3];
+        Bar(Hps, 0, 0, Rc[2], Rc[3], ClrFace);
+        Dummy := WinEndPaint(Hps);
+      End;
+    WM_COMMAND :
+      If (Mp1 And $FFFF) = 1 Then FbAccept Else FbEnd := 2;
+    WM_CONTROL :
+      If (Mp1 And $FFFF) = idFbList Then
+      Begin
+        If ((Mp1 Shr 16) And $FFFF) = LN_ENTER Then FbPick(True)
+        Else If ((Mp1 Shr 16) And $FFFF) = LN_SELECT Then FbPick(False);
+      End
+      Else If (Mp1 And $FFFF) = idFbAll Then FbFill;
+    WM_CHAR :
+      Begin
+        Fs := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF;
+        If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then FbEnd := 2
+        Else If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
+        Begin
+          If WinQueryFocus(HWND_DESKTOP) = WinWindowFromID(FbCl, idFbList) Then FbPick(True) Else FbAccept;
+        End
+        Else FbProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+      End;
+    WM_CLOSE : FbEnd := 2;
+  Else
+    FbProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+End;
+
+{ choisir un fichier : chemin complet, ou '' (Annuler) }
+Function BrowseFile(Title, Start : String) : String;
+Var Fl, CX, CY, Ow, C : LongInt; Rc : Array[0..3] Of LongInt; Qm : Array[0..7] Of LongInt; S : String;
+Begin
+  BrowseFile := '';
+  If Not FbReg Then
+  Begin
+    Dummy := WinRegisterClass(Hab, Z('MigToolsFile'), LongInt(@FbProc), 0, 0);
+    FbReg := True;
+  End;
+  { dossier de depart : celui du fichier deja indique, sinon C:\ }
+  FbDir := 'C:\';
+  S := Trim(Start);
+  While (S <> '') And (S[Length(S)] <> '\') Do Delete(S, Length(S), 1);
+  If (Length(S) >= 3) And (S[2] = ':') Then FbDir := S;
+  FbRes := ''; FbEnd := 0;
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
+  FbCl := 0;
+  FbFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('MigToolsFile'), Z2(Title), 0, 0, 0, LongInt(@FbCl));
+  If FbFr = 0 Then Exit;
+  C := FbCtl(WC_STATIC, 'Dossier : ', SS_TEXT Or DT_VCENTER, 12, 10, FbW - 24, 20, idFbDir);
+  GrayBg(C);
+  C := FbCtl(WC_LISTBOX, '', WS_TABSTOP, 12, 36, FbW - 24, 196, idFbList);
+  C := FbCtl(WC_STATIC, 'Nom du fichier :', SS_TEXT Or DT_VCENTER, 12, 242, 130, 20, 0);
+  GrayBg(C);
+  C := FbCtl(WC_ENTRYFIELD, '', ES_AUTOSCROLL Or ES_MARGIN Or WS_TABSTOP, 142, 242, FbW - 154, 20, idFbName);
+  Dummy := WinSendMsg(C, EM_SETTEXTLIMIT, 250, 0);
+  C := FbCtl(WC_BUTTON, 'Tous les fichiers (sinon .csv)', BS_AUTOCHECKBOX Or WS_TABSTOP, 12, 270, 300, 20, idFbAll);
+  GrayBg(C);
+  C := FbCtl(WC_BUTTON, 'Ouvrir', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, FbW - 224, FbH - 36, 100, 26, 1);
+  C := FbCtl(WC_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, FbW - 112, FbH - 36, 100, 26, 2);
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := FbW; Rc[3] := FbH;
+  Dummy := WinCalcFrameRect(FbFr, LongInt(@Rc), 0);
+  CX := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); CY := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
+  Dummy := WinSetWindowPos(FbFr, HWND_TOP, MaxI(0, (CX - (Rc[2] - Rc[0])) Div 2), MaxI(0, (CY - (Rc[3] - Rc[1])) Div 2),
+                           Rc[2] - Rc[0], Rc[3] - Rc[1], SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
+  FbFill;
+  Ow := DlgFr;
+  If Ow = 0 Then Ow := MainFr;
+  Dummy := WinEnableWindow(Ow, 0);
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, FbFr);
+  Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(FbCl, idFbList));
+  While FbEnd = 0 Do
+    If WinGetMsg(Hab, LongInt(@Qm), 0, 0, 0) = 0 Then FbEnd := 2
+    Else Dummy := WinDispatchMsg(Hab, LongInt(@Qm));
+  Dummy := WinEnableWindow(Ow, 1);
+  Dummy := WinDestroyWindow(FbFr);
+  FbFr := 0;
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, Ow);
+  If FbEnd = 1 Then BrowseFile := FbRes;
+End;
+
+{ cles d'acces lues dans le fichier .csv de la page AWS }
+Procedure AwsKeysFromFile;
+Var K, Sc, E : String;
+Begin
+  If AwsLoadCsv(CtlText(idE0 + 6), K, Sc, E) Then
+  Begin
+    SetCtl(idE0 + 1, K);
+    SetCtl(idE0 + 2, Sc);
+    TestMsg := 'Cl'#130's lues : ' + Copy(K, 1, 4) + '...' + Copy(K, Length(K) - 3, 4) + ' (cl'#130' secr'#138'te masqu'#130'e).';
+    SetCtl(idOk, TestMsg);
+  End
+  Else Dummy := Ask(E, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
+  K := ''; Sc := ''; E := '';
+End;
+
 Procedure DlgKey(Fs, Vk : LongInt);
 Var F, I, K : LongInt;
 Begin
@@ -10021,6 +10398,15 @@ Begin
             SetCtl(idOk, TestMsg);
             { droits manquants : boite qui les nomme et dit comment corriger }
             If (JDest = DsAws) And (AwsMissing <> '') Then IamHelp;
+          End;
+        idKeyBrowse :
+          Begin
+            FbRes := BrowseFile('Fichier des cl'#130's d''acc'#138's AWS (.csv)', CtlText(idE0 + 6));
+            If FbRes <> '' Then
+            Begin
+              SetCtl(idE0 + 6, FbRes);
+              AwsKeysFromFile;
+            End;
           End;
         idGo :
           Begin
