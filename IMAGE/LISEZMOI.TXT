@@ -851,6 +851,8 @@ PgSuiv/PgPrec : autre onglet.
 
 Installation sur un disque dur (INSTALL.EXE)
 --------------------------------------------
+(Corrige : INSTALL ne copiait que les 200 premiers fichiers du CD-ROM ;
+WEBSRV.EXE, WORDIUM.EXE, XCOPY.EXE, YATHZEE.EXE... manquaient.)
 Le CD-ROM OS2INST.ISO demarre dans INSTALL.EXE (Presentation Manager,
 apparence de l'installation de Warp 3) :
   Bienvenue : installation facile (premier disque dur, partition HPFS
@@ -1653,6 +1655,9 @@ droits de la migration et iam:SimulatePrincipalPolicy sur l'utilisateur
 lui-meme) et "Ecrire la strategie d'Oracle Cloud (OCI)..." (instructions
 Allow group OS2-0-Migration ... ; .json pour la CLI OCI, .txt pour la
 console), a l'endroit choisi ; une boite donne la marche a suivre.
+AWS : les blocs de l'instantane (PutSnapshotBlock) sont signes avec
+UNSIGNED-PAYLOAD (corps non signe, comme les kits d'AWS) ; avant, AWS
+repondait InvalidSignatureException au premier bloc.
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------
@@ -2152,6 +2157,9 @@ type, raccourcis) ; choix garde pour chaque dossier dans OS2.INI.
 Les fenetres a bordure de taille (dont les dossiers) se redimensionnent
 a la souris par leurs bords et leurs coins ; le pointeur devient une
 fleche de taille sur un bord ou un coin.
+Fenetres recouvertes : PMWIN ne dessine plus une fenetre dans les bandes
+couvertes par les cadres du dessus (une fenetre cachee qui se redessinait
+faisait clignoter celles du dessus).
 Un cadre desactive (fenetre principale sous une boite de dialogue) ne se
 redimensionne pas ; le relachement du bouton termine toujours un
 redimensionnement (avant, la souris pouvait rester coincee) ; Echap le

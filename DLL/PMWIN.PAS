@@ -3500,10 +3500,80 @@ Begin
   For K := 0 To PCnt - 1 Do AddUpd(POrd[K], X1, Y1, X2, Y2);
 End;
 
+{ Fenetres recouvertes : retirer du rectangle ecran X1..Y2 de la fenetre I
+  les bandes entieres (toute la largeur ou toute la hauteur) que couvrent
+  les cadres et les menus de premier niveau places au-dessus de la sienne
+  (opaques). Rend Faux s'il ne reste rien : une fenetre cachee ne dessine
+  plus par-dessus les autres et ne leur fait plus redessiner leur zone
+  (l'Explorateur clignotait au-dessus d'une fenetre redessinee par sa
+  minuterie). Un reste en L n'est pas retire : la fenetre y dessine, puis
+  celles du dessus s'y redessinent, comme avant. }
+Function Unhide(I : LongInt; Var X1, Y1, X2, Y2 : LongInt) : Boolean;
+Var J, T, N, Pass, A1, B1, A2, B2 : LongInt; Ch : Boolean;
+Begin
+  Unhide := (X1 < X2) And (Y1 < Y2);
+  If (I <= 1) Or (X1 >= X2) Or (Y1 >= Y2) Then Exit;
+  { fenetre de premier niveau de I }
+  T := I; N := 0;
+  While (WPar[T] > 1) And (N < 64) Do
+  Begin
+    T := WPar[T];
+    Inc(N);
+  End;
+  If WPar[T] <> 0 Then Exit;
+  For Pass := 1 To 3 Do
+  Begin
+    Ch := False;
+    For J := 2 To MaxWin - 1 Do
+      If (WUse[J] <> 0) And (J <> T) And (WPar[J] = 0) And (WZ[J] > WZ[T]) And
+         ((KindOf(J) = CK_FRAME) Or (KindOf(J) = CK_MENU)) And ((WStyle[J] And WS_VISIBLE) <> 0) Then
+        If VisRect(J, A1, B1, A2, B2) Then
+        Begin
+          If (A1 <= X1) And (A2 >= X2) And (B1 <= Y1) And (B2 >= Y2) Then
+          Begin
+            X2 := X1; Y2 := Y1;
+            Unhide := False;
+            Exit;
+          End;
+          If (A1 <= X1) And (A2 >= X2) Then
+          Begin
+            If (B1 <= Y1) And (B2 > Y1) Then
+            Begin
+              Y1 := B2; Ch := True;
+            End
+            Else If (B1 < Y2) And (B2 >= Y2) Then
+            Begin
+              Y2 := B1; Ch := True;
+            End;
+          End
+          Else If (B1 <= Y1) And (B2 >= Y2) Then
+          Begin
+            If (A1 <= X1) And (A2 > X1) Then
+            Begin
+              X1 := A2; Ch := True;
+            End
+            Else If (A1 < X2) And (A2 >= X2) Then
+            Begin
+              X2 := A1; Ch := True;
+            End;
+          End;
+          If (X1 >= X2) Or (Y1 >= Y2) Then
+          Begin
+            X2 := X1; Y2 := Y1;
+            Unhide := False;
+            Exit;
+          End;
+        End;
+    If Not Ch Then Exit;
+  End;
+End;
+
 { Invalider la fenetre I (rectangle ecran) et ce qui est dessine apres }
 Procedure InvalFrom(I, X1, Y1, X2, Y2 : LongInt);
 Var K : LongInt; Found : Boolean;
 Begin
+  { rien a dessiner si la fenetre est cachee par celles du dessus }
+  If Not Unhide(I, X1, Y1, X2, Y2) Then Exit;
   BuildPOrd;
   Found := False;
   For K := 0 To PCnt - 1 Do
@@ -3597,6 +3667,10 @@ Begin
   Else
   Begin
     If Not VisRect(I, X1, Y1, X2, Y2) Then
+    Begin
+      X2 := X1; Y2 := Y1;
+    End
+    Else If Not Unhide(I, X1, Y1, X2, Y2) Then
     Begin
       X2 := X1; Y2 := Y1;
     End;
@@ -3767,11 +3841,19 @@ Begin
   Begin
     X1 := WUx1[I]; Y1 := WUy1[I]; X2 := WUx2[I]; Y2 := WUy2[I];
     WUpd[I] := 0;
+    If Not Unhide(I, X1, Y1, X2, Y2) Then
+    Begin
+      X2 := X1; Y2 := Y1;
+    End;
     InvalAboveAll(I, X1, Y1, X2, Y2);
   End
   Else
   Begin
     If Not VisRect(I, X1, Y1, X2, Y2) Then
+    Begin
+      X2 := X1; Y2 := Y1;
+    End
+    Else If Not Unhide(I, X1, Y1, X2, Y2) Then
     Begin
       X2 := X1; Y2 := Y1;
     End;

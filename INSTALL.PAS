@@ -102,7 +102,7 @@ Const
   MinFree = 4096;
   { etapes du transfert }
   CS_LIST = 0; CS_FILE = 1; CS_DIRS = 2; CS_BOOT = 3; CS_MBR = 4; CS_END = 5;
-  MaxFiles = 200;
+  MaxFiles = 1024;            { fichiers de la racine du CD-ROM (plus de 200 depuis 2026 : WEBSRV.EXE et les suivants manquaient) }
   ChunkSize = 32768;
 
   { secteur d'amorce principal : code de KERNEL/HDBOOT.ASM (446 octets) }
