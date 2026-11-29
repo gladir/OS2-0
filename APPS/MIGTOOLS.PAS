@@ -10306,10 +10306,14 @@ Begin
   While FbEnd = 0 Do
     If WinGetMsg(Hab, LongInt(@Qm), 0, 0, 0) = 0 Then FbEnd := 2
     Else Dummy := WinDispatchMsg(Hab, LongInt(@Qm));
+  { l'assistant revient au premier plan avant la fermeture de la boite (sinon
+  PM active la fenetre principale, qui le recouvre en se redessinant) }
   Dummy := WinEnableWindow(Ow, 1);
+  Dummy := WinSetWindowPos(Ow, HWND_TOP, 0, 0, 0, 0, SWP_ZORDER Or SWP_ACTIVATE);
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, Ow);
   Dummy := WinDestroyWindow(FbFr);
   FbFr := 0;
-  Dummy := WinSetActiveWindow(HWND_DESKTOP, Ow);
+  If Ow = DlgFr Then Dummy := WinInvalidateRect(DlgCl, 0, 1);
   If FbEnd = 1 Then BrowseFile := FbRes;
 End;
 
