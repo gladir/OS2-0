@@ -1580,6 +1580,29 @@ permis ("Jean Tremblay"), sans accents ni " / \ [ ] : ; | = , + * ? < > @ ;
 majuscules et minuscules confondues. En ligne de commande, nom avec
 espaces entre guillemets : RDPSRV /ADDUSER:"Jean Tremblay" /PASSWORD:mot.
 
+Outil de migration (MIGTOOLS.EXE, dossier Systeme OS/2)
+-------------------------------------------------------
+Copie OS/2-0 dans un fichier d'image de disque (RAW/IMG, VHD fixe ou
+dynamique, VDI, VMDK, QCOW2) ou dans le nuage (Amazon Web Services,
+Oracle Cloud Infrastructure). Source unique APPS\MIGTOOLS.PAS. Menus
+Fichier, Migration (Assistant de migration, Demarrer, Annuler, Tester
+la connexion), Options, Aide. Assistant en 5 etapes : destination,
+taille du disque, contenu (tout le disque ; le systeme et les
+composants de base ; le Serveur Web seulement), identifiants du nuage,
+fabrication et televersement. Disque construit sans toucher au disque
+d'OS/2-0 : secteur d'amorce, zone d'amorcage, volume HPFS, CONFIG.SYS.
+AWS : instantane EBS direct (blocs de 512 Ko non vides) puis AMI
+(BIOS, HVM). OCI : image QCOW2 dans Object Storage puis image
+personnalisee en mode emule (cle d'API) ; avec un jeton
+d'authentification, depot par l'API Swift. HTTPS (TLS 1.3/1.2) avec
+verification des certificats (racines Amazon et DigiCert incluses ;
+SET MIGTOOLS_CA=fichier.pem pour une autre autorite), signatures AWS
+SigV4 et OCI RSA-SHA256 ; cles secretes jamais enregistrees.
+Parametres : MIGTOOLS /? (/DEST:, /CONTENT:, /SIZE:, /FILE:, /FORMAT:,
+/REGION:, /KEY:, /TENANCY:, /USER:, /KEYFILE:, /BUCKET:, /TEST,
+/SELFTEST). Fichiers : C:\MIGTOOLS (ou D:\MIGTOOLS) : MIGTOOLS.INI,
+MIGTOOLS.LOG.
+
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------
 UniPascal : CRM et gestion d'entreprise dans l'esprit de Dynamics, en

@@ -305,6 +305,14 @@ echo "== Serveur Web (OS2PC : APPS/WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, consol
 #   fpc -Mtp -O1 -ordpsrv APPS/RDPSRV.PAS
 echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 "$W/os2pc" -Q "$ROOT/APPS/RDPSRV.PAS" "$W/cd/RDPSRV.EXE"
+# Outil de migration (dossier Systeme OS/2) : un seul source, APPS/MIGTOOLS.PAS
+# (images de disque RAW, VHD, VDI, VMDK, QCOW2 ; AWS : EBS direct et AMI ; Oracle
+# OCI : Object Storage et image personnalisee ; HTTPS ecrit en Pascal avec
+# verification des certificats ; MIGTOOLS /? pour les parametres). Sous Linux, le
+# meme source donne l'outil en ligne de commande pour les essais :
+#   fpc -Mtp -O1 -omigtools APPS/MIGTOOLS.PAS
+echo "== Outil de migration (OS2PC : APPS/MIGTOOLS.PAS, images de disque, AWS, OCI)"
+"$W/os2pc" -Q "$ROOT/APPS/MIGTOOLS.PAS" "$W/cd/MIGTOOLS.EXE"
 # UniPascal (CRM et gestion d'entreprise en PSP, base Btrieve) : pages WEB, unites
 # Pascal UNIT (regles d'affaires), STUDIO, dans UNIPASCL.PAK ; UniPascal Administration
 # (dossier Outils reseau) l'installe dans C:\SERVER\UNIPASCAL (D: depuis le CD-ROM),

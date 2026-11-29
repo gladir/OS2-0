@@ -184,7 +184,7 @@ Const
   IC_VIRTUAL = 93; IC_LUNAR = 94; IC_BOSTON = 95; IC_CANNONBA = 96; IC_BINGO = 97; IC_CRAPS = 98;
   IC_ROULETTE = 99; IC_XIANGQI = 100; IC_TTT3D = 101; IC_PATIENCE = 102; IC_PLOMBIER = 103;
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
-  IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118;
+  IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118; IC_MIGTOOLS = 119;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1623,6 +1623,10 @@ Begin
           Dummy := NewItem(V, IC_WEB, OB_GAME, 'Navigateur Web', BrowserPath);
         If FileExists('C:\VIRTUAL.EXE') Then
           Dummy := NewItem(V, IC_VIRTUAL, OB_GAME, 'Virtualisation', 'C:\VIRTUAL.EXE');
+        { Outil de migration : OS/2-0 dans une image de disque (IMG, VHD,
+          VDI, VMDK, QCOW2) ou dans le nuage (AWS, Oracle OCI) }
+        If FileExists('C:\MIGTOOLS.EXE') Then
+          Dummy := NewItem(V, IC_MIGTOOLS, OB_GAME, 'Outil de migration', 'C:\MIGTOOLS.EXE');
         { North Commander : gestionnaire de fichiers a deux panneaux (NC.PAS
           du depot NORTONCOMMANDER-0), touches de fonction en bas }
         If FileExists('C:\NC.EXE') Then
@@ -3799,6 +3803,23 @@ Begin
         GDisc(Hps, X + 26, Y + 17, 2, CLR_BLUE);
         GDisc(Hps, X + 26, Y + 27, 2, CLR_BLUE);
         GDisc(Hps, X + 21, Y + 25, 2, CLR_RED);
+      End;
+    IC_MIGTOOLS :
+      Begin
+        { disque dur gris dont une fleche bleue monte vers un nuage blanc }
+        FBox(Hps, X + 1, Y + 1, X + 17, Y + 12, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 4, X + 12, Y + 4, CLR_DARKGRAY);
+        GDisc(Hps, X + 14, Y + 4, 1, CLR_GREEN);
+        GBox(Hps, X + 3, Y + 8, X + 15, Y + 10, CLR_DARKGRAY, DRO_FILL);
+        GDisc(Hps, X + 19, Y + 23, 5, CLR_WHITE);
+        GDisc(Hps, X + 25, Y + 25, 5, CLR_WHITE);
+        GDisc(Hps, X + 14, Y + 22, 4, CLR_WHITE);
+        GBox(Hps, X + 11, Y + 18, X + 30, Y + 22, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 11, Y + 18, X + 30, Y + 18, CLR_DARKBLUE);
+        GLn(Hps, X + 9, Y + 12, X + 9, Y + 17, CLR_BLUE);
+        GLn(Hps, X + 10, Y + 12, X + 10, Y + 17, CLR_BLUE);
+        GLn(Hps, X + 7, Y + 15, X + 9, Y + 17, CLR_BLUE);
+        GLn(Hps, X + 12, Y + 15, X + 10, Y + 17, CLR_BLUE);
       End;
     IC_RDPSRV :
       Begin
