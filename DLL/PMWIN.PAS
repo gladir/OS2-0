@@ -6253,6 +6253,17 @@ Begin
     If (St And 3) <> 0 Then KeyState[VK_SHIFT] := $80 Else KeyState[VK_SHIFT] := 0;
     If (St And 4) <> 0 Then KeyState[VK_CTRL] := $80 Else KeyState[VK_CTRL] := 0;
     If (St And 8) <> 0 Then KeyState[VK_ALT] := $80 Else KeyState[VK_ALT] := 0;
+    { Echap pendant un redimensionnement : taille de depart, souris rendue }
+    If (Vk = VK_ESC) And (SizeEdge <> 0) Then
+    Begin
+      If (CaptureWin > 1) And (WUse[CaptureWin] <> 0) And (KindOf(CaptureWin) = CK_FRAME) Then
+      Begin
+        Dummy := WinSetWindowPos(HwOf(CaptureWin), 0, SizeX, SizeY, SizeCX, SizeCY, SWP_MOVE Or SWP_SIZE);
+        CaptureWin := 0;
+      End;
+      SizeEdge := 0;
+      Continue;
+    End;
     { destinataire : fenetre du focus, sinon cadre actif }
     T := -1;
     If (FocusWin > 1) And (WUse[FocusWin] <> 0) And (WHmq[FocusWin] >= 0) Then T := FocusWin
@@ -6375,6 +6386,12 @@ Begin
       defilement contre le coin...) : fleches de taille, et un clic du
       bouton 1 commence le redimensionnement }
     SzF := 0; SzE := 0;
+    { fenetre qui tient la souris disparue ou desactivee : souris rendue }
+    If (CaptureWin > 1) And ((WUse[CaptureWin] = 0) Or Disabled(CaptureWin)) Then
+    Begin
+      CaptureWin := 0;
+      SizeEdge := 0;
+    End;
     If (SizeEdge <> 0) And (CaptureWin > 1) Then GShape := EdgeShape(SizeEdge)
     Else
     Begin
@@ -6386,7 +6403,10 @@ Begin
           SzF := WPar[SzF];
           Inc(K);
         End;
-        If (SzF > 1) And (WUse[SzF] <> 0) And (KindOf(SzF) = CK_FRAME) Then
+        { un cadre desactive (fenetre principale sous une boite de dialogue)
+          ne se redimensionne pas : il ne recevrait pas le relachement du
+          bouton et garderait la souris }
+        If (SzF > 1) And (WUse[SzF] <> 0) And (KindOf(SzF) = CK_FRAME) And Not Disabled(SzF) Then
           SzE := FrameSizeHit2(SzF, MouseX - AbsX(SzF), MouseY - AbsY(SzF));
         If SzE = 0 Then SzF := 0;
       End;
@@ -6439,6 +6459,13 @@ Begin
       If ((Btn And Bit) = 0) And ((MouseBtn And Bit) <> 0) Then
       Begin
         MouseMsg(Q, T, Up, Kc);
+        { redimensionnement d'un cadre : fini au relachement du bouton 1,
+          meme si le cadre ne recoit pas WM_BUTTON1UP }
+        If (K = 0) And (SizeEdge <> 0) Then
+        Begin
+          SizeEdge := 0;
+          If (CaptureWin > 1) And (WUse[CaptureWin] <> 0) And (KindOf(CaptureWin) = CK_FRAME) Then CaptureWin := 0;
+        End;
         If (T = QDownWin[TQ]) And (T > 1) Then
         Begin
           If K = 0 Then MouseMsg(Q, T, WM_BUTTON1CLICK, Kc)
@@ -9239,6 +9266,21 @@ Begin
         End;
         ListProc := 1;
       End;
+    WM_BUTTON2DOWN :
+      Begin
+        { bouton 2 : la ligne sous le pointeur est choisie, puis
+          WM_CONTEXTMENU (position dans la liste) au proprietaire, qui
+          ouvre son menu contextuel }
+        If FocusWin <> I Then FocusTo(I);
+        If (KindOf(I) = CK_LISTBOX) And Not ((LSbW(I) > 0) And (SLo(Mp1) >= WCX[I] - LM(I) - LSbW(I))) Then
+        Begin
+          Ix := WS0[I] + MaxI(WCY[I] - LM(I) - 1 - SHi(Mp1), 0) Div 16;
+          K := ItAt(I, Ix);
+          If (K >= 0) And Not LSel(K) Then LSelect(I, Ix, True);
+        End;
+        Dummy := SendM(OwnerH(I), WM_CONTEXTMENU, Mp1, 0);
+        ListProc := 1;
+      End;
     WM_MOUSEMOVE :
       If (WS3[I] > 0) And (CaptureWin = I) Then
       Begin
@@ -11658,7 +11700,8 @@ Begin
   If (Fmt = 1) And (Data <> 0) Then
   Begin
     N := 0;
-    While (RdB(Data + N) <> 0) And (N < 16383) Do Inc(N);
+    { texte jusqu'a 32 Ko (copie dans l'arene de 256 Ko de PMWIN) }
+    While (RdB(Data + N) <> 0) And (N < 32767) Do Inc(N);
     P := MemAlloc(N + 1);
     If P = 0 Then
     Begin

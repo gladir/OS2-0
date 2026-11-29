@@ -3119,6 +3119,7 @@ Type
 Const
   MaxIfs = 4;
   MaxRun = 8;
+  MaxDisk = 8;     { disques IDE, AHCI et du BIOS }
 
 Var
   Blks   : Array[0..MaxBlk - 1] Of TBlk;
@@ -3132,12 +3133,13 @@ Var
   NIfsLines : LongInt;
   RunLines : Array[0..MaxRun - 1] Of String;   { lignes RUN= de CONFIG.SYS }
   NRunLines : LongInt;
-  Disks  : Array[0..3] Of TDisk;
+  Disks  : Array[0..MaxDisk - 1] Of TDisk;
   NDisk  : LongInt;
   { amorcage depuis un disque dur (MBR d'OS/2-0, zone d'amorcage) : C:
     est la partition active (HPFS ou NTFS) ; OS2LDR a charge son pilote
     (HPFS.IFS ou NTFS.IFS) en memoire }
   HdBoot      : Boolean;
+  BootDisk    : LongInt;  { disque d'amorcage du BIOS (cle USB) ; -1 : celui de l'IDE ou de l'AHCI }
   BootPartLba : LongInt;
   BootIfsBuf  : LongInt;
   BootIfsSize : LongInt;
@@ -3205,11 +3207,86 @@ Begin
   HdIdentify := R;
 End;
 
+{ ==================================================================== }
+{ Disques du BIOS (INT 13h etendue) : cle USB et tout disque que le BIOS }
+{ presente comme disque dur (80h, 81h...) sans pilote dans le noyau.     }
+{ Le noyau n'a pas de pilote USB : le BIOS (prise en charge USB          }
+{ "legacy", celle qui permet de demarrer d'une cle) fait le travail, par }
+{ BIOSCALL (retour en mode reel). C'est aussi le disque de C: quand      }
+{ OS/2-0 demarre d'une cle USB.                                          }
+{ ==================================================================== }
+Const
+  BiosTag  = $20000;          { Disks[].Base : BiosTag + unite du BIOS (80h...) }
+  BdParm   = $7E00;           { registres de BIOSCALL (BiosParm) }
+  BdDap    = $7F00;           { paquet d'adresse du disque (16 octets) }
+  BdEdd    = $7F20;           { parametres du disque (AH = 48h, 74 octets) }
+  BdBuf    = $00060000;       { tampon de 32 Ko en memoire basse (60000h) }
+  BdMaxSec = 64;
+
+Procedure BiosInt(N : LongInt); Forward;
+Procedure BiosRegs(RAx, RBx, RCx, RDx, RSi, RDi, REs : LongInt); Forward;
+
+Function BdCarry : Boolean;
+Begin
+  BdCarry := (MemL[0:BdParm + $1C] And 1) <> 0;
+End;
+
+{ N secteurs (64 au plus) a partir de Lba, unite U du BIOS : AH = 42h
+  (lire) ou 43h (ecrire, sans verification) ; donnees dans BdBuf }
+Function BdCall(U, Lba, N : LongInt; Wr : Boolean) : Boolean;
+Var Ax : LongInt;
+Begin
+  FillMem(BdDap, 16, 0);
+  Mem[0:BdDap] := 16;
+  MemW[0:BdDap + 2] := N;
+  MemW[0:BdDap + 4] := 0;
+  MemW[0:BdDap + 6] := BdBuf Shr 4;
+  MemL[0:BdDap + 8] := Lba;
+  If Wr Then Ax := $4300 Else Ax := $4200;
+  BiosRegs(Ax, 0, 0, U, BdDap, 0, 0);
+  BiosInt($13);
+  BdCall := Not BdCarry;
+End;
+
+{ lire ou ecrire N secteurs du disque U du BIOS (par paquets de 32 Ko,
+  trois essais, remise a zero du disque entre deux) }
+Function BiosDiskIO(U, Lba, N, Addr : LongInt; Wr : Boolean) : Boolean;
+Var Done, K, Try_ : LongInt; Ok : Boolean;
+Begin
+  BiosDiskIO := False;
+  Done := 0;
+  While Done < N Do
+  Begin
+    K := N - Done;
+    If K > BdMaxSec Then K := BdMaxSec;
+    If Wr Then MoveMem(Addr + Done * 512, BdBuf, K * 512);
+    Try_ := 0;
+    Repeat
+      Ok := BdCall(U, Lba + Done, K, Wr);
+      If Not Ok Then
+      Begin
+        BiosRegs(0, 0, 0, U, 0, 0, 0);
+        BiosInt($13);
+      End;
+      Inc(Try_);
+    Until Ok Or (Try_ >= 3);
+    If Not Ok Then Exit;
+    If Not Wr Then MoveMem(BdBuf, Addr + Done * 512, K * 512);
+    Done := Done + K;
+  End;
+  BiosDiskIO := True;
+End;
+
 { Lire ou ecrire N secteurs (1 a 128) a partir de Lba (disque IDE aux
   ports Base et Ctrl) }
 Function HdIOx(Base, Ctrl : LongInt; Slave : Boolean; Lba, N, Addr : LongInt; Wr : Boolean) : Boolean;
 Var St, I, X, A, Tries : LongInt; Ok : Boolean;
 Begin
+  If Base >= BiosTag Then
+  Begin
+    HdIOx := BiosDiskIO(Base - BiosTag, Lba, N, Addr, Wr);
+    Exit;
+  End;
   If Base >= AhciTag Then
   Begin
     HdIOx := AhciIO(Base - AhciTag, Lba, N, Addr, Wr);
@@ -3349,13 +3426,70 @@ Begin
     Dec(NBlk);
   If Found Then
   Begin
-    If Base >= AhciTag Then
+    If Base >= BiosTag Then
+      KLog('Disque du BIOS ' + HexStr(Base - BiosTag, 2) + 'h : ' + IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.')
+    Else If Base >= AhciTag Then
       KLog('Disque SATA (AHCI, port ' + IntStr(Base - AhciTag) + ') : ' +
            IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.')
     Else
       KLog('Disque IDE ' + HexStr(Base, 3) + 'h ' + IntStr(Ord(Slave)) + ' : ' +
            IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.');
   End;
+End;
+
+{ Disques durs du BIOS (80h et suivants, nombre en 0:0475) qui ne sont
+  pas deja dans la table : interface ATA ou SATA dans les parametres EDD
+  (AH = 48h), ou meme taille et meme secteur 0 qu'un disque IDE ou AHCI
+  releve : c'est le meme disque, lu par son pilote. Les autres (cle USB
+  surtout) sont ajoutes comme disques du BIOS. }
+Procedure BiosDiskScan;
+Var U, Cnt, Sec, I, K : LongInt; Ifc, M : String; Same : Boolean; S0, S1 : Array[0..511] Of Byte;
+Begin
+  Cnt := Mem[0:$475];
+  If Cnt > 8 Then Cnt := 8;
+  For U := $80 To $80 + Cnt - 1 Do
+    If NDisk < MaxDisk Then
+    Begin
+      { extensions (AH = 41h) avec acces par paquets }
+      BiosRegs($4100, $55AA, 0, U, 0, 0, 0);
+      BiosInt($13);
+      If BdCarry Or ((MemL[0:BdParm + 4] And $FFFF) <> $AA55) Or ((MemL[0:BdParm + 8] And 1) = 0) Then Continue;
+      FillMem(BdEdd, 80, 0);
+      MemW[0:BdEdd] := $4A;
+      BiosRegs($4800, 0, 0, U, BdEdd, 0, 0);
+      BiosInt($13);
+      If BdCarry Then Continue;
+      Sec := MemL[0:BdEdd + $10];
+      If (MemL[0:BdEdd + $14] <> 0) Or (Sec < 0) Then Sec := $7FFFFFFF;
+      K := MemW[0:BdEdd + $18];
+      If ((K <> 0) And (K <> 512)) Or (Sec < 2048) Then Continue;
+      { type d'interface (EDD 3.0 : cle BEDDh, puis "ATA", "SATA", "USB"...) }
+      Ifc := '';
+      If (MemW[0:BdEdd] >= $42) And (MemW[0:BdEdd + $1E] = $BEDD) Then
+        For K := 0 To 7 Do
+          If (Mem[0:BdEdd + $28 + K] > 32) And (Mem[0:BdEdd + $28 + K] < 127) Then Ifc := Ifc + Chr(Mem[0:BdEdd + $28 + K]);
+      If (Copy(Ifc, 1, 3) = 'ATA') Or (Copy(Ifc, 1, 4) = 'SATA') Then Continue;
+      If Not BiosDiskIO(U, 0, 1, LongInt(@S0), False) Then Continue;
+      Same := False;
+      For I := 0 To NDisk - 1 Do
+        If (Not Same) And (Disks[I].Base < BiosTag) And (Disks[I].Sectors = Sec) Then
+          If HdIOx(Disks[I].Base, Disks[I].Ctrl, Disks[I].Slave, 0, 1, LongInt(@S1), False) Then
+          Begin
+            Same := True;
+            For K := 0 To 511 Do
+              If S0[K] <> S1[K] Then Same := False;
+          End;
+      If Same Then Continue;
+      If Ifc = 'USB' Then M := 'Cle USB (BIOS ' + HexStr(U, 2) + 'h)'
+      Else If Ifc <> '' Then M := 'Disque ' + Ifc + ' (BIOS ' + HexStr(U, 2) + 'h)'
+      Else M := 'Disque du BIOS ' + HexStr(U, 2) + 'h (cle USB ou autre)';
+      Disks[NDisk].Base := BiosTag + U; Disks[NDisk].Ctrl := 0; Disks[NDisk].Slave := False;
+      Disks[NDisk].Sectors := Sec; Disks[NDisk].Model := M;
+      If HdBoot And (U = Mem[0:BootInfo + 2]) Then BootDisk := NDisk;
+      Inc(NDisk);
+      KLog(M + ' : ' + IntStr(Sec Div 2048) + ' Mo (INT 13h du BIOS).');
+      ScanDisk(NDisk - 1);
+    End;
 End;
 
 { Chercher les disques durs IDE (sauf le lecteur de CD-ROM) : table des
@@ -3376,7 +3510,7 @@ Begin
     End;
     Slave := Odd(I);
     If Not (AtaFound And (Base = AtaBase) And (Slave = AtaSlave)) Then
-      If HdIdentify(Base, Ctrl, Slave, Sectors) And (NDisk < 4) Then
+      If HdIdentify(Base, Ctrl, Slave, Sectors) And (NDisk < MaxDisk) Then
       Begin
         { modele : mots 27 a 46 d'IDENTIFY (octets inverses) }
         M := '';
@@ -3391,7 +3525,7 @@ Begin
   { disques SATA (controleur AHCI) }
   AhciScan;
   For I := 0 To AhciMaxP - 1 Do
-    If (AhciKind[I] = 1) And (NDisk < 4) Then
+    If (AhciKind[I] = 1) And (NDisk < MaxDisk) Then
       If AhciIdentify(I, LongInt(@HdBuf), Sectors) Then
       Begin
         M := '';
@@ -3402,6 +3536,8 @@ Begin
         Inc(NDisk);
         ScanDisk(NDisk - 1);
       End;
+  { disques que seul le BIOS connait (cle USB) }
+  BiosDiskScan;
   { le lecteur de CD-ROM redevient le peripherique selectionne }
   AtaSelect;
 End;
@@ -9710,6 +9846,7 @@ Begin
     IfsVols[D].Mounted := True;
     IfsVols[D].Remote := False;
     If Blks[B].Kind = BlkRam Then S1 := 'disque virtuel'
+    Else If Blks[B].Base >= BiosTag Then S1 := 'disque du BIOS ' + HexStr(Blks[B].Base - BiosTag, 2) + 'h'
     Else If Blks[B].Base >= AhciTag Then S1 := 'disque SATA'
     Else S1 := 'disque IDE';
     KLog('Unite ' + Chr(65 + D) + ': ' + Ifss[IfsVols[D].Ifs].Name + ' (' + S1 + ', ' +
@@ -9759,7 +9896,8 @@ Begin
     If (Blks[B].Kind <> 0) And Not Blks[B].Seen Then
     Begin
       Blks[B].Seen := True;
-      If HdBoot And (Not IfsVols[2].Mounted) And (Blks[B].Kind = BlkAta) And (Blks[B].Start = BootPartLba) Then D := 2
+      If HdBoot And (Not IfsVols[2].Mounted) And (Blks[B].Kind = BlkAta) And (Blks[B].Start = BootPartLba) And
+         ((BootDisk < 0) Or (Blks[B].Disk = BootDisk)) Then D := 2
       Else D := FreeLetter;
       If D <= 25 Then MountBlk(B, D, False, '');
     End;
@@ -22652,6 +22790,7 @@ BEGIN
     d'amorcage (+38h) et pilote HPFS.IFS charge par OS2LDR (+40h adresse,
     +44h taille), recopie avant la pagination }
   NDisk := 0;
+  BootDisk := -1;
   HdBoot := MemW[0:BootInfo + $34] = $4448;
   CdLetter := -1;
   BootPartLba := 0; BootIfsBuf := 0; BootIfsSize := 0; FmtIfs := -1;

@@ -1629,6 +1629,30 @@ bouton "..." (la page devient Choisir un fichier : unites, dossiers, fichiers
 exemple os2migrationtools_accessKeys.csv : "Access key ID,Secret access
 key", ou credentials.csv) remplit la cle d'acces et la cle secrete.
 Ligne de commande : MIGTOOLS /DEST:AWS /AWSKEYS:C:\CLES\accessKeys.csv.
+Droits IAM : la reponse de SimulatePrincipalPolicy est lue resultat par
+resultat (AWS met EvalDecision avant EvalActionName ; avant, une cle
+ayant tous les droits pouvait etre dite sans ebs:StartSnapshot) ; le
+journal donne la decision de chaque droit ; refus explicite (Deny,
+limite d'autorisations, SCP) nomme. Un HTTP 403 qui n'est pas un refus
+d'IAM (signature, cle inconnue, jeton expire) est nomme tel quel.
+Journal : bouton 2 (fenetre principale ou page 5 de l'assistant) :
+Copier la ligne, Copier tout le journal, Enregistrer le journal sous...
+(aussi menu Fichier et boutons de la page 5) ; fichier texte complet
+de la session (MIGTOOLS-JOURNAL.TXT par defaut).
+Cle USB (5e destination de l'etape 1) : OS/2-0 ecrit sur une cle USB qui
+demarre seule (BIOS en mode Legacy ou CSM). OS/2-0 n'a pas de pilote USB :
+le noyau lit et ecrit la cle par l'INT 13h etendue du BIOS ("disque du
+BIOS 81h"), et monte C: sur le disque du BIOS d'ou il a demarre. La cle doit
+etre branchee avant le demarrage. Etape 4 : choix de la cle (son contenu
+est efface ; confirmation). Secteur 0 ecrit en dernier puis relu.
+Ligne de commande : MIGTOOLS /DEST:USB [/DISK:n] /CONTENT:SYSTEM /YES.
+VirtualBox : son BIOS ne voit pas les cles USB ; faire une image RAW (.IMG)
+et la copier sur la cle avec Rufus, balenaEtcher ou dd.
+Menu Fichier : "Ecrire le fichier de droits JSON d'AWS..." (strategie IAM :
+droits de la migration et iam:SimulatePrincipalPolicy sur l'utilisateur
+lui-meme) et "Ecrire la strategie d'Oracle Cloud (OCI)..." (instructions
+Allow group OS2-0-Migration ... ; .json pour la CLI OCI, .txt pour la
+console), a l'endroit choisi ; une boite donne la marche a suivre.
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------
@@ -2128,6 +2152,11 @@ type, raccourcis) ; choix garde pour chaque dossier dans OS2.INI.
 Les fenetres a bordure de taille (dont les dossiers) se redimensionnent
 a la souris par leurs bords et leurs coins ; le pointeur devient une
 fleche de taille sur un bord ou un coin.
+Un cadre desactive (fenetre principale sous une boite de dialogue) ne se
+redimensionne pas ; le relachement du bouton termine toujours un
+redimensionnement (avant, la souris pouvait rester coincee) ; Echap le
+defait. Bouton 2 sur une liste : la ligne est choisie et le proprietaire
+recoit WM_CONTEXTMENU (menu contextuel). Presse-papiers : 32 Ko de texte.
 Demarrage du disque dur : C: est la partition d'OS/2-0 et le CD-ROM
 recoit la premiere lettre libre apres les partitions (D: le plus
 souvent) ; au demarrage du CD-ROM, C: est le CD-ROM.

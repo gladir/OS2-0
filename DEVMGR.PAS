@@ -645,8 +645,19 @@ Begin
   Begin
     For P := 0 To 15 Do Info[P] := 0;
     If KDisk(1, K, LongInt(@Info)) <> 0 Then
-      AddDev(3, 'Disque dur : ' + GetZ(LongInt(@Info) + 12), 'Port ' + HexN(Info[1], 4) + 'h, ' + IStr(Info[0] Div 2048) +
-             ' Mo', 'Pilote IDE du noyau, HPFS.IFS', '', 1);
+    Begin
+      { base : port IDE ; 10000h + port AHCI ; 20000h + unite du BIOS (cle USB) }
+      If Info[1] >= $20000 Then
+        AddDev(3, GetZ(LongInt(@Info) + 12), 'INT 13h, unite ' + HexN(Info[1] - $20000, 2) + 'h, ' +
+               IStr(Info[0] Div 2048) + ' Mo', 'BIOS (prise en charge USB du BIOS), HPFS.IFS',
+               'Disque que seul le BIOS connait (cle USB...)', 1)
+      Else If Info[1] >= $10000 Then
+        AddDev(3, 'Disque dur : ' + GetZ(LongInt(@Info) + 12), 'SATA (AHCI), port ' + IStr(Info[1] - $10000) + ', ' +
+               IStr(Info[0] Div 2048) + ' Mo', 'Pilote AHCI du noyau, HPFS.IFS', '', 1)
+      Else
+        AddDev(3, 'Disque dur : ' + GetZ(LongInt(@Info) + 12), 'Port ' + HexN(Info[1], 4) + 'h, ' + IStr(Info[0] Div 2048) +
+               ' Mo', 'Pilote IDE du noyau, HPFS.IFS', '', 1);
+    End;
   End;
   AddDev(3, 'Lecteur de CD-ROM ATAPI', 'IDE', 'Pilote ATAPI du noyau (ISO 9660)', 'Unite C: au demarrage du CD-ROM', 1);
   AddDev(6, 'Minuterie systeme (8254)', 'Ports 40h-43h, IRQ 0', 'Noyau (100 Hz)', '', 1);
