@@ -9771,11 +9771,21 @@ Begin
 End;
 
 { nom du fichier : extension du format choisi }
+Var
+  FbMode : Boolean;                     { page Choisir un fichier (bouton ...) }
+
+Procedure FbShow; Forward;
+
 Procedure WizShow;
 Var Y, Model : LongInt; S : String; Nd : LongInt;
 Begin
   DlgClear;
   WizLogSeen := 0;
+  If FbMode Then
+  Begin
+    FbShow;
+    Exit;
+  End;
   Case WizPage Of
     1 :
       Begin
@@ -10052,6 +10062,7 @@ Begin
   If JSizeMb = 0 Then JSizeMb := SuggestMb(JContent);
   TestMsg := '';
   If JRunning Then WizPage := 5 Else WizPage := 1;
+  FbMode := False;
   DlgOpen(10, 'Assistant de migration', WizW, WizH);
   WizShow;
 End;
@@ -10113,32 +10124,23 @@ Begin
   Dummy := WinEndPaint(Hps);
 End;
 
-{ --- boite "Choisir un fichier" (bouton ... du fichier des cles d'acces
-  AWS) : unites, dossiers et fichiers .csv (ou tous) ; double-clic ou Entree
-  ouvre un dossier ; Ouvrir rend le chemin complet --- }
+{ --- "Choisir un fichier" (bouton ... du fichier des cles d'acces AWS) :
+  la page de l'assistant devient un explorateur (unites, dossiers, fichiers
+  .csv ou tous) ; double-clic ou Entree ouvre un dossier ; Ouvrir lit les
+  cles du fichier choisi et revient a la page AWS. Dans l'assistant meme,
+  pas de seconde fenetre (la fenetre principale, redessinee par sa
+  minuterie, passait devant l'assistant). --- }
 Const
-  idKeyBrowse = 209; idFbList = 300; idFbName = 301; idFbDir = 302; idFbAll = 303;
-  LN_ENTER = 2; FbW = 440; FbH = 340;
+  idKeyBrowse = 209; idFbList = 290; idFbName = 291; idFbDir = 292; idFbAll = 293; idFbOk = 294;
+  idFbCancel = 295;
+  LN_ENTER = 2;
 
 Function DosQueryCurrentDisk(PDisk, PMap : LongInt) : LongInt; External 'DOSCALLS';
 
 Var
-  FbFr, FbCl, FbEnd, FbN : LongInt;
-  FbReg : Boolean;
+  FbN : LongInt;
   FbDir, FbRes : String;
   FbItem : Array[0..511] Of String[80];
-
-Function FbCtl(Cls : LongInt; T : String; Style, X, YTop, W, H, Id : LongInt) : LongInt;
-Begin
-  FbCtl := WinCreateWindow(FbCl, Cls, Z(T), WS_VISIBLE Or Style, X, FbH - YTop - H, W, H, FbCl, HWND_BOTTOM, Id, 0, 0);
-End;
-
-Function FbText(Id : LongInt) : String;
-Begin
-  FillChar(TxtBuf, 300, 0);
-  Dummy := WinQueryWindowText(WinWindowFromID(FbCl, Id), 255, LongInt(@TxtBuf));
-  FbText := Trim(GetZ(LongInt(@TxtBuf)));
-End;
 
 Procedure FbAdd(S : String);
 Begin
@@ -10151,7 +10153,7 @@ Procedure FbFill;
 Var F : TFindRec; Pass, K, Dk, Map : LongInt; Ok, All : Boolean; E : String;
 Begin
   FbN := 0;
-  All := WinSendMsg(WinWindowFromID(FbCl, idFbAll), BM_QUERYCHECK, 0, 0) = 1;
+  All := Checked(idFbAll);
   If Length(FbDir) > 3 Then FbAdd('[..]');
   For Pass := 0 To 1 Do
   Begin
@@ -10172,25 +10174,85 @@ Begin
   Dummy := DosQueryCurrentDisk(LongInt(@Dk), LongInt(@Map));
   For K := 0 To 25 Do
     If (Map And (1 Shl K)) <> 0 Then FbAdd('<' + Chr(65 + K) + ':>');
-  Dummy := WinSendMsg(WinWindowFromID(FbCl, idFbList), LM_DELETEALL, 0, 0);
-  For K := 0 To FbN - 1 Do Dummy := WinSendMsg(WinWindowFromID(FbCl, idFbList), LM_INSERTITEM, -1, Z(FbItem[K]));
-  Dummy := WinSetWindowText(WinWindowFromID(FbCl, idFbDir), Z('Dossier : ' + FbDir));
+  Dummy := WinSendMsg(WinWindowFromID(DlgCl, idFbList), LM_DELETEALL, 0, 0);
+  For K := 0 To FbN - 1 Do Dummy := WinSendMsg(WinWindowFromID(DlgCl, idFbList), LM_INSERTITEM, -1, Z(FbItem[K]));
+  SetCtl(idFbDir, 'Dossier : ' + FbDir);
+End;
+
+{ controles du mode "Choisir un fichier" (appele par WizShow) }
+Procedure FbShow;
+Begin
+  Lbl('Choisir le fichier des cl'#130's d''acc'#138's AWS (.csv) :', WizX, 10, 440);
+  Dummy := LblId(idFbDir, 'Dossier : ', WizX, 34, 440);
+  Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 58, 440, 210, idFbList);
+  Lbl('Nom du fichier :', WizX, 280, 130);
+  Dummy := Entry(idFbName, '', WizX + 130, 280, 310, 0);
+  Dummy := Ctl(WC_BUTTON, 'Tous les fichiers (sinon .csv)', BS_AUTOCHECKBOX Or WS_TABSTOP, WizX, 310, 300, 20, idFbAll);
+  GrayBg(WinWindowFromID(DlgCl, idFbAll));
+  Dummy := Btn(idFbOk, 'Ouvrir', WizX, WizH - 36, 120, True);
+  Dummy := Btn(idFbCancel, 'Annuler', WizX + 130, WizH - 36, 120, False);
+  FbFill;
+  Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idFbList));
+End;
+
+{ cles d'acces lues dans le fichier .csv de la page AWS }
+Procedure AwsKeysFromFile;
+Var K, Sc, E : String;
+Begin
+  If AwsLoadCsv(AwsKeysFile, K, Sc, E) Then
+  Begin
+    AwsKey := K; AwsSecret := Sc;
+    SetCtl(idE0 + 1, K);
+    SetCtl(idE0 + 2, Sc);
+    TestMsg := 'Cl'#130's lues : ' + Copy(K, 1, 4) + '...' + Copy(K, Length(K) - 3, 4) + ' (cl'#130' secr'#138'te masqu'#130'e).';
+    SetCtl(idOk, TestMsg);
+  End
+  Else Dummy := Ask(E, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
+  K := ''; Sc := ''; E := '';
+End;
+
+{ bouton ... : garder les valeurs de la page AWS, puis le mode fichier }
+Procedure FbStart;
+Var S : String;
+Begin
+  AwsRegion := LoStr(CtlText(idE0)); AwsKey := CtlText(idE0 + 1); AwsSecret := CtlText(idE0 + 2);
+  CtlTextBuf(idE0 + 3, AwsTok);
+  S := LoStr(CtlText(idE0 + 4));
+  If S <> '' Then AwsVolType := S;
+  JName := CtlText(idE0 + 5);
+  AwsKeysFile := CtlText(idE0 + 6);
+  { dossier de depart : celui du fichier deja indique, sinon C:\ }
+  FbDir := 'C:\';
+  S := AwsKeysFile;
+  While (S <> '') And (S[Length(S)] <> '\') Do Delete(S, Length(S), 1);
+  If (Length(S) >= 3) And (S[2] = ':') Then FbDir := S;
+  FbMode := True;
+  WizShow;
+End;
+
+{ fin du mode fichier : Ok vrai = Ouvrir }
+Procedure FbEnd(Ok : Boolean);
+Begin
+  FbMode := False;
+  If Ok Then AwsKeysFile := FbRes;
+  WizShow;
+  If Ok Then AwsKeysFromFile;
 End;
 
 Procedure FbAccept;
 Var S : String;
 Begin
-  S := FbText(idFbName);
+  S := CtlText(idFbName);
   If S = '' Then Exit;
   If (Pos(':', S) = 0) And (Copy(S, 1, 1) <> '\') Then S := FbDir + S;
   FbRes := S;
-  FbEnd := 1;
+  FbEnd(True);
 End;
 
 Procedure FbPick(Enter : Boolean);
 Var I : LongInt; S : String;
 Begin
-  I := WinSendMsg(WinWindowFromID(FbCl, idFbList), LM_QUERYSELECTION, -1, 0);
+  I := WinSendMsg(WinWindowFromID(DlgCl, idFbList), LM_QUERYSELECTION, -1, 0);
   If (I < 0) Or (I >= FbN) Then Exit;
   S := FbItem[I];
   If S[1] = '<' Then
@@ -10217,119 +10279,9 @@ Begin
   End
   Else
   Begin
-    Dummy := WinSetWindowText(WinWindowFromID(FbCl, idFbName), Z(S));
+    SetCtl(idFbName, S);
     If Enter Then FbAccept;
   End;
-End;
-
-Function FbProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var Hps, Fs, Vk : LongInt; Rc : Array[0..3] Of LongInt;
-Begin
-  FbProc := 0;
-  Case Msg Of
-    WM_PAINT :
-      Begin
-        Hps := WinBeginPaint(H, 0, 0);
-        Dummy := GpiCreateLogColorTable(Hps, 0, 3, 0, 0, 0);
-        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
-        PaintH := Rc[3];
-        Bar(Hps, 0, 0, Rc[2], Rc[3], ClrFace);
-        Dummy := WinEndPaint(Hps);
-      End;
-    WM_COMMAND :
-      If (Mp1 And $FFFF) = 1 Then FbAccept Else FbEnd := 2;
-    WM_CONTROL :
-      If (Mp1 And $FFFF) = idFbList Then
-      Begin
-        If ((Mp1 Shr 16) And $FFFF) = LN_ENTER Then FbPick(True)
-        Else If ((Mp1 Shr 16) And $FFFF) = LN_SELECT Then FbPick(False);
-      End
-      Else If (Mp1 And $FFFF) = idFbAll Then FbFill;
-    WM_CHAR :
-      Begin
-        Fs := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF;
-        If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then FbEnd := 2
-        Else If ((Fs And KC_KEYUP) = 0) And ((Fs And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
-        Begin
-          If WinQueryFocus(HWND_DESKTOP) = WinWindowFromID(FbCl, idFbList) Then FbPick(True) Else FbAccept;
-        End
-        Else FbProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
-      End;
-    WM_CLOSE : FbEnd := 2;
-  Else
-    FbProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
-  End;
-End;
-
-{ choisir un fichier : chemin complet, ou '' (Annuler) }
-Function BrowseFile(Title, Start : String) : String;
-Var Fl, CX, CY, Ow, C : LongInt; Rc : Array[0..3] Of LongInt; Qm : Array[0..7] Of LongInt; S : String;
-Begin
-  BrowseFile := '';
-  If Not FbReg Then
-  Begin
-    Dummy := WinRegisterClass(Hab, Z('MigToolsFile'), LongInt(@FbProc), 0, 0);
-    FbReg := True;
-  End;
-  { dossier de depart : celui du fichier deja indique, sinon C:\ }
-  FbDir := 'C:\';
-  S := Trim(Start);
-  While (S <> '') And (S[Length(S)] <> '\') Do Delete(S, Length(S), 1);
-  If (Length(S) >= 3) And (S[2] = ':') Then FbDir := S;
-  FbRes := ''; FbEnd := 0;
-  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
-  FbCl := 0;
-  FbFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('MigToolsFile'), Z2(Title), 0, 0, 0, LongInt(@FbCl));
-  If FbFr = 0 Then Exit;
-  Rc[0] := 0; Rc[1] := 0; Rc[2] := FbW; Rc[3] := FbH;
-  Dummy := WinCalcFrameRect(FbFr, LongInt(@Rc), 0);
-  CX := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); CY := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);
-  Dummy := WinSetWindowPos(FbFr, HWND_TOP, MaxI(0, (CX - (Rc[2] - Rc[0])) Div 2), MaxI(0, (CY - (Rc[3] - Rc[1])) Div 2),
-                           Rc[2] - Rc[0], Rc[3] - Rc[1], SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
-  C := FbCtl(WC_STATIC, 'Dossier : ', SS_TEXT Or DT_VCENTER, 12, 10, FbW - 24, 20, idFbDir);
-  GrayBg(C);
-  C := FbCtl(WC_LISTBOX, '', WS_TABSTOP, 12, 36, FbW - 24, 196, idFbList);
-  C := FbCtl(WC_STATIC, 'Nom du fichier :', SS_TEXT Or DT_VCENTER, 12, 242, 130, 20, 0);
-  GrayBg(C);
-  C := FbCtl(WC_ENTRYFIELD, '', ES_AUTOSCROLL Or ES_MARGIN Or WS_TABSTOP, 142, 242, FbW - 154, 20, idFbName);
-  Dummy := WinSendMsg(C, EM_SETTEXTLIMIT, 250, 0);
-  C := FbCtl(WC_BUTTON, 'Tous les fichiers (sinon .csv)', BS_AUTOCHECKBOX Or WS_TABSTOP, 12, 270, 300, 20, idFbAll);
-  GrayBg(C);
-  C := FbCtl(WC_BUTTON, 'Ouvrir', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, FbW - 224, FbH - 36, 100, 26, 1);
-  C := FbCtl(WC_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, FbW - 112, FbH - 36, 100, 26, 2);
-  FbFill;
-  Ow := DlgFr;
-  If Ow = 0 Then Ow := MainFr;
-  Dummy := WinEnableWindow(Ow, 0);
-  Dummy := WinSetActiveWindow(HWND_DESKTOP, FbFr);
-  Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(FbCl, idFbList));
-  While FbEnd = 0 Do
-    If WinGetMsg(Hab, LongInt(@Qm), 0, 0, 0) = 0 Then FbEnd := 2
-    Else Dummy := WinDispatchMsg(Hab, LongInt(@Qm));
-  { l'assistant revient au premier plan avant la fermeture de la boite (sinon
-  PM active la fenetre principale, qui le recouvre en se redessinant) }
-  Dummy := WinEnableWindow(Ow, 1);
-  Dummy := WinSetWindowPos(Ow, HWND_TOP, 0, 0, 0, 0, SWP_ZORDER Or SWP_ACTIVATE);
-  Dummy := WinSetActiveWindow(HWND_DESKTOP, Ow);
-  Dummy := WinDestroyWindow(FbFr);
-  FbFr := 0;
-  If Ow = DlgFr Then Dummy := WinInvalidateRect(DlgCl, 0, 1);
-  If FbEnd = 1 Then BrowseFile := FbRes;
-End;
-
-{ cles d'acces lues dans le fichier .csv de la page AWS }
-Procedure AwsKeysFromFile;
-Var K, Sc, E : String;
-Begin
-  If AwsLoadCsv(CtlText(idE0 + 6), K, Sc, E) Then
-  Begin
-    SetCtl(idE0 + 1, K);
-    SetCtl(idE0 + 2, Sc);
-    TestMsg := 'Cl'#130's lues : ' + Copy(K, 1, 4) + '...' + Copy(K, Length(K) - 3, 4) + ' (cl'#130' secr'#138'te masqu'#130'e).';
-    SetCtl(idOk, TestMsg);
-  End
-  Else Dummy := Ask(E, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
-  K := ''; Sc := ''; E := '';
 End;
 
 Procedure DlgKey(Fs, Vk : LongInt);
@@ -10349,6 +10301,11 @@ Begin
     Dummy := WinSetFocus(HWND_DESKTOP, DlgCtl[K]);
     If WinSendMsg(DlgCtl[K], EM_SETSEL, 255 Shl 16, 0) = 0 Then I := 0;
   End
+  Else If FbMode And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
+  Begin
+    If WinQueryFocus(HWND_DESKTOP) = WinWindowFromID(DlgCl, idFbList) Then FbPick(True) Else FbAccept;
+  End
+  Else If FbMode And (Vk = VK_ESC) Then FbEnd(False)
   Else If (Vk = VK_ENTER) Or (Vk = VK_NEWLINE) Then
   Begin
     If WizPage < 5 Then Dummy := WinPostMsg(DlgCl, WM_COMMAND, idNext, 0);
@@ -10363,7 +10320,16 @@ Begin
     WM_PAINT : PaintDlg(H);
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
     WM_CONTROL :
-      If ((Mp1 And $FFFF) = idR0 + 3) And (WizPage = 1) Then
+      If FbMode Then
+      Begin
+        If (Mp1 And $FFFF) = idFbList Then
+        Begin
+          If ((Mp1 Shr 16) And $FFFF) = LN_ENTER Then FbPick(True)
+          Else If ((Mp1 Shr 16) And $FFFF) = LN_SELECT Then FbPick(False);
+        End
+        Else If (Mp1 And $FFFF) = idFbAll Then FbFill;
+      End
+      Else If ((Mp1 And $FFFF) = idR0 + 3) And (WizPage = 1) Then
       Begin
         { Virtualisation : format qu'elle lit et dossier de ses machines }
         If Not VirtFormatOk(JFormat) Then
@@ -10403,15 +10369,9 @@ Begin
             { droits manquants : boite qui les nomme et dit comment corriger }
             If (JDest = DsAws) And (AwsMissing <> '') Then IamHelp;
           End;
-        idKeyBrowse :
-          Begin
-            FbRes := BrowseFile('Fichier des cl'#130's d''acc'#138's AWS (.csv)', CtlText(idE0 + 6));
-            If FbRes <> '' Then
-            Begin
-              SetCtl(idE0 + 6, FbRes);
-              AwsKeysFromFile;
-            End;
-          End;
+        idKeyBrowse : FbStart;
+        idFbOk : FbAccept;
+        idFbCancel : FbEnd(False);
         idGo :
           Begin
             StartJob;
