@@ -1624,7 +1624,7 @@ aussi dans C:\MIGTOOLS\AWS-IAM.JSON). Droits : ebs:StartSnapshot,
 ebs:PutSnapshotBlock, ebs:CompleteSnapshot, ec2:DescribeSnapshots,
 ec2:RegisterImage (ec2:CreateTags facultatif).
 Fichier des cles AWS : la page AWS a une ligne "Fichier des cles" et un
-bouton "..." (boite Choisir un fichier : unites, dossiers, fichiers
+bouton "..." (la page devient Choisir un fichier : unites, dossiers, fichiers
 .csv ou tous) ; le fichier .csv telecharge de la console IAM (par
 exemple os2migrationtools_accessKeys.csv : "Access key ID,Secret access
 key", ou credentials.csv) remplit la cle d'acces et la cle secrete.
