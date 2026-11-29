@@ -5246,6 +5246,9 @@ Var
   { journal (la fenetre le lit) }
   LogLines : Array[0..LogMax - 1] Of String[120];
   LogHead, LogCount, LogSerial : LongInt;
+  LogLnEnt : Array[0..LogMax - 1] Of LongInt;   { numero d'entree de chaque ligne affichee }
+  LogFull : Array[0..LogMax - 1] Of String;     { entrees entieres (heure et texte), par numero }
+  LogAll : TBuf;                                { tout le journal de la session (Copier, Enregistrer) }
   LogConsole : Boolean;
   LogFile : String;
   { progression : Done / Tot (unites quelconques) }
@@ -5263,6 +5266,7 @@ Var
 
 Procedure LogPut(Const T : String);
 Begin
+  LogLnEnt[(LogHead + LogCount) Mod LogMax] := LogSerial;
   LogLines[(LogHead + LogCount) Mod LogMax] := Copy(T, 1, 120);
   If LogCount < LogMax Then Inc(LogCount) Else LogHead := (LogHead + 1) Mod LogMax;
 End;
@@ -5294,6 +5298,17 @@ Begin
     End;
     Pf := '          ';
   End;
+  { entree entiere : copie d'une ligne, et tout le journal (2 Mo au plus :
+    la premiere moitie part, coupee a une fin de ligne) }
+  LogFull[LogSerial Mod LogMax] := L;
+  If LogAll.Len > 2000000 Then
+  Begin
+    H := LogAll.Len Div 2;
+    While (H < LogAll.Len) And (LogAll.P^[H - 1] <> 10) Do Inc(H);
+    Move(LogAll.P^[H], LogAll.P^[0], LogAll.Len - H);
+    LogAll.Len := LogAll.Len - H;
+  End;
+  BufAdd(LogAll, L + Crlf);
   Inc(LogSerial);
   If LogConsole Then WriteLn(L);
   JobYield;
@@ -5304,6 +5319,18 @@ Begin
       Dummy := PWrite(H, @L[1], Length(L));
       PClose(H);
     End;
+End;
+
+{ entree entiere (heure et texte) de la ligne affichee K (0 : la plus
+  ancienne du journal en memoire) }
+Function LogEntry(K : LongInt) : String;
+Var E : LongInt;
+Begin
+  LogEntry := '';
+  If (K < 0) Or (K >= LogCount) Then Exit;
+  E := LogLnEnt[(LogHead + K) Mod LogMax];
+  If (E >= 0) And (E < LogSerial) And (LogSerial - E <= LogMax) Then LogEntry := LogFull[E Mod LogMax]
+  Else LogEntry := Trim(LogLines[(LogHead + K) Mod LogMax]);
 End;
 
 { --- ecriture du fichier --- }
@@ -7451,6 +7478,9 @@ Var
   AwsMissing : String;          { droits refuses (separes par ', ') }
   AwsDenied : Boolean;          { la migration a ete refusee par IAM }
   AwsNoTags : Boolean;          { ec2:CreateTags refuse : instantane sans etiquette }
+  AwsRightsTxt : String;        { decision d'IAM pour chaque droit (journal) }
+  AwsExplicit : Boolean;        { refus explicite (Deny, limite d'autorisations, SCP) }
+  AwsDenyMsg : String;          { message d'AWS du refus (boite Droits AWS) }
 
 { position de S dans B a partir de From, ou -1 }
 Function BufFind(Var B : TBuf; Const S : String; From : LongInt) : LongInt;
@@ -7475,16 +7505,41 @@ Begin
   End;
 End;
 
+{ texte entre <Tag> et </Tag> dans HResp[A..Z) ; '' si absent }
+Function BufTag(A, Z : LongInt; Const Tag : String) : String;
+Var P, E : LongInt;
+Begin
+  BufTag := '';
+  P := BufFind(HResp, '<' + Tag + '>', A);
+  If (P < 0) Or (P >= Z) Then Exit;
+  P := P + Length(Tag) + 2;
+  E := BufFind(HResp, '</' + Tag + '>', P);
+  If (E < 0) Or (E > Z) Or (E - P > 200) Then Exit;
+  BufTag := BufStr(HResp, P, E - P);
+End;
+
 { IAM SimulatePrincipalPolicy pour l'utilisateur Arn : rend Faux si la
   verification est impossible (droit iam:SimulatePrincipalPolicy absent,
-  role ou compte racine) ; sinon AwsMissing = droits refuses ('' : tous) }
+  role ou compte racine, reponse illisible) ; sinon AwsMissing = droits
+  refuses ('' : tous) et AwsRightsTxt = decision de chaque droit.
+  Chaque resultat est un <member> de <EvaluationResults> : AWS y met
+  <EvalDecision> AVANT <EvalActionName> (et des <member> imbriques :
+  MatchedStatements, ResourceSpecificResults) ; on lit donc resultat par
+  resultat, sans supposer d'ordre }
 Function AwsCheckRights(Arn : String) : Boolean;
-Var B : TBuf; K, P, E : LongInt; D : String;
+Var B : TBuf; K, P, Lim, Dep, St : LongInt; Nm, D : String; Dc : Array[0..NAwsRights - 1] Of String[24];
+    Found : Boolean;
 Begin
   AwsCheckRights := False;
   AwsMissing := '';
+  AwsRightsTxt := '';
+  AwsExplicit := False;
   AwsNoTags := False;
-  If Pos(':user/', Arn) = 0 Then Exit;
+  If Pos(':user/', Arn) = 0 Then
+  Begin
+    AwsErr := 'la cl'#130' n''est pas celle d''un utilisateur IAM (r'#147'le ou compte racine)';
+    Exit;
+  End;
   BufInit(B);
   BufAdd(B, 'Action=SimulatePrincipalPolicy&Version=2010-05-08&PolicySourceArn=' + UrlEnc(Arn, False));
   For K := 0 To NAwsRights - 1 Do
@@ -7495,19 +7550,59 @@ Begin
     Exit;
   End;
   BufFree(B);
+  For K := 0 To NAwsRights - 1 Do Dc[K] := '';
+  P := BufFind(HResp, '<EvaluationResults>', 0);
+  Lim := -1;
+  If P >= 0 Then Lim := BufFind(HResp, '</EvaluationResults>', P);
+  If Lim < 0 Then
+  Begin
+    AwsErr := 'r'#130'ponse d''IAM (SimulatePrincipalPolicy) illisible';
+    Exit;
+  End;
+  Found := False;
+  Dep := 0; St := -1;
+  While P < Lim Do
+  Begin
+    If HResp.P^[P] <> 60 Then Inc(P)
+    Else If BufStr(HResp, P, 8) = '<member>' Then
+    Begin
+      If Dep = 0 Then St := P;
+      Inc(Dep);
+      P := P + 8;
+    End
+    Else If BufStr(HResp, P, 9) = '</member>' Then
+    Begin
+      Dec(Dep);
+      If (Dep = 0) And (St >= 0) Then
+      Begin
+        { un resultat : son action et sa decision }
+        Nm := LoStr(BufTag(St, P, 'EvalActionName'));
+        D := BufTag(St, P, 'EvalDecision');
+        For K := 0 To NAwsRights - 1 Do
+          If Nm = LoStr(AwsRights[K]) Then
+          Begin
+            Dc[K] := D;
+            Found := True;
+          End;
+        St := -1;
+      End;
+      If Dep < 0 Then Dep := 0;
+      P := P + 9;
+    End
+    Else Inc(P);
+  End;
+  If Not Found Then
+  Begin
+    AwsErr := 'r'#130'ponse d''IAM (SimulatePrincipalPolicy) sans r'#130'sultat';
+    Exit;
+  End;
   For K := 0 To NAwsRights - 1 Do
   Begin
-    D := '';
-    P := BufFind(HResp, '<EvalActionName>' + AwsRights[K] + '</EvalActionName>', 0);
-    If P >= 0 Then
-    Begin
-      P := BufFind(HResp, '<EvalDecision>', P);
-      If P >= 0 Then
-      Begin
-        E := BufFind(HResp, '</EvalDecision>', P);
-        If E > P Then D := BufStr(HResp, P + 14, E - P - 14);
-      End;
-    End;
+    D := Dc[K];
+    If D = '' Then D := '?';
+    If AwsRightsTxt <> '' Then AwsRightsTxt := AwsRightsTxt + ', ';
+    AwsRightsTxt := AwsRightsTxt + AwsRights[K] + '=' + D;
+    If D = 'explicitDeny' Then AwsExplicit := True;
     { ec2:CreateTags n'est qu'un plus (nom de l'instantane) }
     If (D <> 'allowed') And (AwsRights[K] = 'ec2:CreateTags') Then AwsNoTags := True
     Else If D <> 'allowed' Then
@@ -7516,6 +7611,7 @@ Begin
       AwsMissing := AwsMissing + AwsRights[K];
     End;
   End;
+  JobLog('IAM (simulation des droits de ' + Copy(Arn, Pos(':user/', Arn) + 6, 60) + ') : ' + AwsRightsTxt + '.');
   AwsCheckRights := True;
 End;
 
@@ -7531,9 +7627,31 @@ End;
 { refus d'IAM (HTTP 403 AccessDenied, UnauthorizedOperation) : le droit
   manquant (d'apres le message d'AWS) et les droits a accorder }
 Procedure AwsDeniedHint;
-Var K, E : LongInt; Act : String;
+Var K, E : LongInt; Act, Why : String;
 Begin
   If (HStatus <> 403) And (Pos('AccessDenied', AwsErr) = 0) And (Pos('UnauthorizedOperation', AwsErr) = 0) Then Exit;
+  AwsDenyMsg := AwsErr;
+  { un 403 n'est pas toujours un refus d'IAM : signature, cle, jeton, heure }
+  If (Pos('AccessDenied', AwsErr) = 0) And (Pos('UnauthorizedOperation', AwsErr) = 0) And
+     (Pos('not authorized', AwsErr) = 0) Then
+  Begin
+    If Pos('Signature', AwsErr) > 0 Then
+      Why := 'signature refus'#130'e (cl'#130' secr'#138'te erron'#130'e, ou heure de l''ordinateur d'#130'cal'#130'e)'
+    Else If (Pos('InvalidClientTokenId', AwsErr) > 0) Or (Pos('UnrecognizedClient', AwsErr) > 0) Or
+            (Pos('AuthFailure', AwsErr) > 0) Then
+      Why := 'cl'#130' d''acc'#138's inconnue, d'#130'sactiv'#130'e ou d''un autre compte'
+    Else If Pos('Expired', AwsErr) > 0 Then Why := 'jeton de session ou requ'#136'te expir'#130's (heure de l''ordinateur ?)'
+    Else If Pos('OptInRequired', AwsErr) > 0 Then Why := 'service ou r'#130'gion non activ'#130's pour ce compte'
+    Else Why := 'motif donn'#130' par AWS ci-dessus';
+    JobLog('Refus d''AWS (HTTP 403) qui ne vient PAS des droits IAM : ' + Why + '.');
+    Exit;
+  End;
+  If Pos('explicit deny', LoStr(AwsErr)) > 0 Then
+  Begin
+    AwsExplicit := True;
+    JobLog('Refus EXPLICITE : une instruction Deny, une limite d''autorisations ou une SCP d''AWS Organizations ' +
+           'bloque ce droit ; ajouter un Allow ne suffit pas.');
+  End;
   JobLog('La connexion et la signature sont bonnes : c''est IAM qui refuse l''action ' +
          '(droits de l''utilisateur de la cl'#130' d''acc'#138's).');
   K := Pos('perform: ', AwsErr);
@@ -7559,7 +7677,7 @@ Var Body, Hd, St, Cs, Acc, Arn : String; Gib, Idx, NChunk, Lba, N, Half, Blk, Se
 Begin
   RunAwsJob := False;
   AwsSnap := ''; AwsAmi := '';
-  AwsDenied := False; AwsMissing := ''; AwsNoTags := False;
+  AwsDenied := False; AwsMissing := ''; AwsNoTags := False; AwsExplicit := False; AwsDenyMsg := '';
   If AwsVolType = '' Then AwsVolType := 'gp3';
   JobLog('AWS : r'#130'gion ' + AwsRegion + ', cl'#130' d''acc'#138's ' + Copy(AwsKey, 1, 4) + '...' +
          Copy(AwsKey, Length(AwsKey) - 3, 4));
@@ -7576,7 +7694,9 @@ Begin
     If AwsMissing <> '' Then
     Begin
       AwsDenied := True;
-      JobLog('Droits IAM manquants : ' + AwsMissing + '.');
+      If AwsExplicit Then JobLog('Droits IAM refus'#130's EXPLICITEMENT (Deny, limite d''autorisations ou SCP) : ' +
+                                 AwsMissing + '.')
+      Else JobLog('Droits IAM manquants : ' + AwsMissing + '.');
       JobLog('Rien n''a '#130't'#130' envoy'#130'. Ajoutez ces droits '#133' l''utilisateur (Aide -> Droits AWS (IAM)), ' +
              'puis recommencez.');
       Exit;
@@ -7584,8 +7704,7 @@ Begin
     If AwsNoTags Then JobLog('Droits IAM v'#130'rifi'#130's (ec2:CreateTags absent : instantan'#130' sans nom).')
     Else JobLog('Droits IAM v'#130'rifi'#130's : tous accord'#130's.');
   End
-  Else JobLog('Droits IAM non v'#130'rifiables d''avance (iam:SimulatePrincipalPolicy non permis) : ' +
-              'ils le seront '#133' chaque '#130'tape.');
+  Else JobLog('Droits IAM non v'#130'rifiables d''avance (' + AwsErr + ') : ils le seront '#133' chaque '#130'tape.');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
@@ -8845,14 +8964,16 @@ End;
 Function TestCloud : String;
 Var A, B : String;
 Begin
-  AwsMissing := '';
+  AwsMissing := ''; AwsDenyMsg := ''; AwsExplicit := False;
   If JDest = DsAws Then
   Begin
     If (AwsKey = '') Or (AwsSecret = '') Then TestCloud := 'Cl'#130' d''acc'#138's et cl'#130' secr'#138'te n'#130'cessaires.'
     Else If Not AwsWhoAmI(A, B) Then TestCloud := #144'chec : ' + AwsErr
     Else If Not AwsCheckRights(B) Then
       TestCloud := 'Connexion r'#130'ussie : compte ' + A + ' (' + B + '). Droits EBS et EC2 non v'#130'rifiables ' +
-                   'd''avance (iam:SimulatePrincipalPolicy non permis).'
+                   'd''avance (' + AwsErr + ').'
+    Else If AwsExplicit Then
+      TestCloud := 'Cl'#130' valide (compte ' + A + '), mais refus EXPLICITE (Deny, limite, SCP) : ' + AwsMissing + '.'
     Else If AwsMissing <> '' Then
       TestCloud := 'Cl'#130' valide (compte ' + A + '), mais droits IAM manquants : ' + AwsMissing + '.'
     Else TestCloud := 'Connexion r'#130'ussie : compte ' + A + ' ; droits EBS et EC2 accord'#130's.';
@@ -9203,6 +9324,7 @@ End;
 Const
   WM_CREATE = $0001; WM_DESTROY = $0002; WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023;
   WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A; WM_CONTROL = $0030; WM_CHAR = $007A;
+  WM_BUTTON2DOWN = $0074; WM_CONTEXTMENU = $0424; WM_MENUEND = $0035;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MENU = 4; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10;
   FCF_MAXBUTTON = $20; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
   HWND_DESKTOP = 1; HWND_TOP = 3; HWND_BOTTOM = 4;
@@ -9226,9 +9348,11 @@ Const
   VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F; VK_ENTER = $1E; VK_F1 = $20; VK_F3 = $22;
   { commandes }
   cmQuit = 100; cmWizard = 110; cmStart = 111; cmCancel = 112; cmTest = 113; cmLog = 120; cmSelf = 121;
+  cmLogLine = 130; cmLogAll = 131; cmLogSave = 132;   { journal : copier la ligne, tout, enregistrer }
   cmHelp = 140; cmAbout = 141; cmIam = 142;
   idBack = 200; idNext = 201; idClose = 202; idGo = 203; idTestBtn = 204; idStop = 205; idList = 206;
   idLog = 207; idOk = 208;
+  idLogCopy = 210; idLogSave = 211; idLogMsg = 212;   { page 5 : boutons du journal }
   idR0 = 220;                  { boutons radio }
   idE0 = 240;                  { zones de saisie }
   { couleurs (RVB) }
@@ -9269,6 +9393,11 @@ Function WinCalcFrameRect(H, P, FClient : LongInt) : LongInt; External 'PMWIN';
 Function WinSetPresParam(H, Id, Cb, P : LongInt) : LongInt; External 'PMWIN';
 Function WinStartTimer(Hab, H, Id, Ms : LongInt) : LongInt; External 'PMWIN';
 Function WinWindowFromID(H, Id : LongInt) : LongInt; External 'PMWIN';
+Function WinOpenClipbrd(Hab : LongInt) : LongInt; External 'PMWIN';
+Function WinEmptyClipbrd(Hab : LongInt) : LongInt; External 'PMWIN';
+Function WinSetClipbrdData(Hab, Data, Fmt, Info : LongInt) : LongInt; External 'PMWIN';
+Function WinCloseClipbrd(Hab : LongInt) : LongInt; External 'PMWIN';
+Function WinPopupMenu(HPar, HOwn, HMenu, X, Y, Id, Fs : LongInt) : LongInt; External 'PMWIN';
 Function GpiCreateLogColorTable(Hps, Opt, Fmt, St, N, P : LongInt) : LongInt; External 'PMGPI';
 Function GpiSetColor(Hps, C : LongInt) : LongInt; External 'PMGPI';
 Function GpiMove(Hps, P : LongInt) : LongInt; External 'PMGPI';
@@ -9277,6 +9406,8 @@ Function GpiCharStringAt(Hps, PPt, N, P : LongInt) : LongInt; External 'PMGPI';
 
 Var
   Hab, Hmq, MainFr, MainCl, MenuH, DlgFr, DlgCl, DlgKind, DlgH : LongInt;
+  LogNote : String;                     { message bref sur le journal (fenetre principale, assistant) }
+  LogNoteT : LongInt;
   Qmsg : Array[0..7] Of LongInt;
   MnTpl : Array[0..2047] Of Byte;
   MnLen, MnCnt, MnSubHdr, MnSubOuter : LongInt;
@@ -9398,7 +9529,9 @@ Begin
   Else S := 'Pr'#136't : Migration -> Assistant de migration (5 '#130'tapes).';
   Txt(Hps, 20, 146, Copy(S, 1, (W - 40) Div 8), 0);
   If JRunning Or JDone Then ProgBar(Hps, 20, 170, W - 20, 192, ProgDone, ProgTot);
-  Groove(Hps, 8, 220, W - 8, PaintH - 8, 'Journal');
+  If (LogNote <> '') And (PTicks - LogNoteT < 5000) Then
+    Groove(Hps, 8, 220, W - 8, PaintH - 8, 'Journal : ' + Copy(LogNote, 1, (W - 140) Div 8))
+  Else Groove(Hps, 8, 220, W - 8, PaintH - 8, 'Journal (bouton 2 : copier, enregistrer)');
   Y := 236;
   First := LogCount - (PaintH - 250) Div 16;
   If First < 0 Then First := 0;
@@ -9658,7 +9791,12 @@ Begin
     { boite courte (ecran de 640 x 480) : droits manquants et etapes }
     If Pos(',', AwsMissing) > 0 Then BufAdd(B, 'Droits IAM manquants :'#10'  ') Else BufAdd(B, 'Droit IAM manquant :'#10'  ');
     BufAdd(B, AwsMissing + '.'#10#10);
-    BufAdd(B, 'La cl'#130' et la connexion sont bonnes : seuls ces droits manquent '#133' l''utilisateur IAM de la cl'#130'.'#10#10);
+    If AwsDenyMsg <> '' Then BufAdd(B, 'Message d''AWS : ' + AwsDenyMsg + #10#10);
+    If AwsExplicit Then
+      BufAdd(B, 'Refus EXPLICITE : une instruction Deny, une limite d''autorisations ou une SCP bloque ces droits ; ' +
+                'ajouter un Allow ne suffit pas.'#10#10)
+    Else
+      BufAdd(B, 'La cl'#130' et la connexion sont bonnes : seuls ces droits manquent '#133' l''utilisateur IAM de la cl'#130'.'#10#10);
     BufAdd(B, 'Pour corriger (console AWS, compte administrateur) :'#10);
     BufAdd(B, '1. IAM -> Utilisateurs -> l''utilisateur de la cl'#130' -> Autorisations ;'#10);
     BufAdd(B, '2. Ajouter des autorisations -> Cr'#130'er une strat'#130'gie en ligne -> JSON ;'#10);
@@ -9674,6 +9812,7 @@ Begin
       Exit;
     End;
   End;
+  If (AwsMissing = '') And (AwsDenyMsg <> '') Then BufAdd(B, 'Refus d''AWS : ' + AwsDenyMsg + #10#10);
   BufAdd(B, 'Strat'#130'gie IAM pour l''utilisateur de la cl'#130' d''acc'#138's AWS (JSON) :'#10#10);
   BufAddB(B, J.P, J.Len);
   BufAdd(B, #10'Console AWS (administrateur) : IAM -> Utilisateurs -> l''utilisateur -> Autorisations -> ');
@@ -9773,6 +9912,11 @@ End;
 { nom du fichier : extension du format choisi }
 Var
   FbMode : Boolean;                     { page Choisir un fichier (bouton ...) }
+  FbPurpose : LongInt;                  { 0 : fichier des cles AWS ; 1 : enregistrer le journal }
+  FbFromMain : Boolean;                 { boite ouverte (fenetre principale) pour enregistrer seulement }
+  LogSaveDir : String;                  { dossier du dernier journal enregistre }
+  CtxMenu, CtxLine : LongInt;           { menu contextuel du journal ; ligne visee (-1 : aucune) }
+  CtxOpen : Boolean;                    { menu ouvert : la fenetre principale ne se redessine pas dessus }
 
 Procedure FbShow; Forward;
 
@@ -9916,6 +10060,8 @@ Begin
         Lbl('- ' + Copy(Dests, 1, 52), WizX + 10, 70, 430);
         Dummy := Btn(idGo, 'D'#130'marrer la migration', WizX, 98, 200, True);
         Dummy := Btn(idStop, 'Annuler la migration', WizX + 210, 98, 200, False);
+        Dummy := Btn(idLogCopy, 'Copier le journal', WizX, 128, 200, False);
+        Dummy := Btn(idLogSave, 'Enregistrer le journal...', WizX + 210, 128, 200, False);
         Dummy := LblId(idOk, '', WizX, 160, 440);
         Dummy := Ctl(WC_LISTBOX, '', 0, WizX, 184, 440, WizH - 230, idLog);
         EnableId(idGo, Not JRunning);
@@ -10081,8 +10227,10 @@ End;
 Procedure WizTick;
 Var H : LongInt;
 Begin
-  If (DlgKind <> 10) Or (WizPage <> 5) Then Exit;
-  If JRunning Then SetCtl(idOk, Copy(ProgText, 1, 60))
+  If (DlgKind <> 10) Or (WizPage <> 5) Or FbMode Then Exit;
+  { message du journal (copie, enregistrement) laisse 4 s }
+  If (LogNote <> '') And (PTicks - LogNoteT < 4000) Then
+  Else If JRunning Then SetCtl(idOk, Copy(ProgText, 1, 60))
   Else If JDone And JOk Then SetCtl(idOk, 'Termin'#130' : ' + Copy(JResult, 1, 48))
   Else If JDone And JobCancel Then SetCtl(idOk, 'Migration annul'#130'e.')
   Else If JDone Then SetCtl(idOk, #144'chec : voir le journal.');
@@ -10164,7 +10312,9 @@ Begin
       Begin
         E := UpStr(Copy(F.Name, Length(F.Name) - 3, 4));
         If (Pass = 0) And ((F.Attr And $10) <> 0) Then FbAdd('[' + F.Name + ']')
-        Else If (Pass = 1) And ((F.Attr And $10) = 0) And (All Or (E = '.CSV')) Then FbAdd(F.Name);
+        Else If (Pass = 1) And ((F.Attr And $10) = 0) And
+                (All Or ((FbPurpose = 0) And (E = '.CSV')) Or ((FbPurpose = 1) And ((E = '.TXT') Or (E = '.LOG')))) Then
+          FbAdd(F.Name);
       End;
       Ok := PFindNext(F);
     End;
@@ -10182,6 +10332,22 @@ End;
 { controles du mode "Choisir un fichier" (appele par WizShow) }
 Procedure FbShow;
 Begin
+  If FbPurpose = 1 Then
+  Begin
+    Lbl('Enregistrer le journal (texte) sous :', WizX, 10, 440);
+    Dummy := LblId(idFbDir, 'Dossier : ', WizX, 34, 440);
+    Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 58, 440, 210, idFbList);
+    Lbl('Nom du fichier :', WizX, 280, 130);
+    Dummy := Entry(idFbName, 'MIGTOOLS-JOURNAL.TXT', WizX + 130, 280, 310, 0);
+    Dummy := Ctl(WC_BUTTON, 'Tous les fichiers (sinon .txt et .log)', BS_AUTOCHECKBOX Or WS_TABSTOP, WizX, 310, 340, 20,
+                 idFbAll);
+    GrayBg(WinWindowFromID(DlgCl, idFbAll));
+    Dummy := Btn(idFbOk, 'Enregistrer', WizX, WizH - 36, 120, True);
+    Dummy := Btn(idFbCancel, 'Annuler', WizX + 130, WizH - 36, 120, False);
+    FbFill;
+    Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idFbName));
+    Exit;
+  End;
   Lbl('Choisir le fichier des cl'#130's d''acc'#138's AWS (.csv) :', WizX, 10, 440);
   Dummy := LblId(idFbDir, 'Dossier : ', WizX, 34, 440);
   Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 58, 440, 210, idFbList);
@@ -10221,6 +10387,7 @@ Begin
   If S <> '' Then AwsVolType := S;
   JName := CtlText(idE0 + 5);
   AwsKeysFile := CtlText(idE0 + 6);
+  FbPurpose := 0;
   { dossier de depart : celui du fichier deja indique, sinon C:\ }
   FbDir := 'C:\';
   S := AwsKeysFile;
@@ -10231,9 +10398,39 @@ Begin
 End;
 
 { fin du mode fichier : Ok vrai = Ouvrir }
+Procedure LogTell(Msg : String); Forward;
+
 Procedure FbEnd(Ok : Boolean);
-Var E : String;
+Var E : String; Fm : Boolean;
 Begin
+  If FbPurpose = 1 Then
+  Begin
+    { enregistrer le journal : tout le texte de la session }
+    If Ok Then
+    Begin
+      If PExists(FbRes) Then
+        If Ask('Le fichier ' + Copy(FbRes, 1, 120) + ' existe d'#130'j'#133'. Le remplacer ?', 'Enregistrer le journal',
+               MB_YESNO Or MB_ICONQUESTION) <> MBID_YES Then Exit;
+      If Not WriteFileBuf(FbRes, LogAll.P, LogAll.Len) Then
+      Begin
+        Dummy := Ask('Impossible d'''#130'crire ' + Copy(FbRes, 1, 120) + ' (unit'#130', dossier ou nom ?).',
+                     'Enregistrer le journal', MB_OK Or MB_ICONERROR);
+        Exit;
+      End;
+      LogSaveDir := FbRes;
+      While (LogSaveDir <> '') And (LogSaveDir[Length(LogSaveDir)] <> '\') Do Delete(LogSaveDir, Length(LogSaveDir), 1);
+    End;
+    FbMode := False; FbPurpose := 0;
+    Fm := FbFromMain; FbFromMain := False;
+    If Fm Then DlgClose
+    Else
+    Begin
+      WizShow;
+      Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idLogSave));
+    End;
+    If Ok Then LogTell('Journal enregistr'#130' : ' + FbRes);
+    Exit;
+  End;
   FbMode := False;
   E := '';
   If Ok Then
@@ -10293,6 +10490,126 @@ Begin
   End;
 End;
 
+{ --- journal : presse-papiers, enregistrement, menu contextuel --- }
+
+Const
+  ClipMax = 32000;              { presse-papiers de PMWIN : 32 Ko de texte au plus }
+
+{ message bref : sous les boutons de l'assistant (page 5), sinon dans le
+  titre du cadre Journal de la fenetre principale (5 s) }
+Procedure LogTell(Msg : String);
+Begin
+  LogNote := Msg;
+  LogNoteT := PTicks;
+  If (DlgKind = 10) And (WizPage = 5) And Not FbMode Then SetCtl(idOk, Copy(Msg, 1, 54));
+  Dummy := WinInvalidateRect(MainCl, 0, 0);
+End;
+
+{ texte (CF_TEXT) dans le presse-papiers : PMWIN en garde une copie }
+Function ClipPut(P : PBytes; N : LongInt) : Boolean;
+Var T : PBytes; Ok : Boolean;
+Begin
+  ClipPut := False;
+  If N < 0 Then Exit;
+  GetMem(T, N + 1);
+  If T = Nil Then Exit;
+  If N > 0 Then Move(P^[0], T^[0], N);
+  T^[N] := 0;
+  Ok := False;
+  If WinOpenClipbrd(Hab) <> 0 Then
+  Begin
+    Dummy := WinEmptyClipbrd(Hab);
+    Ok := WinSetClipbrdData(Hab, LongInt(T), 1, $400) <> 0;
+    Dummy := WinCloseClipbrd(Hab);
+  End;
+  FreeMem(T, N + 1);
+  ClipPut := Ok;
+End;
+
+{ une entree du journal (ligne affichee K) }
+Procedure LogCopyLine(K : LongInt);
+Var S : String;
+Begin
+  S := LogEntry(K);
+  If S = '' Then Exit;
+  If ClipPut(@S[1], Length(S)) Then LogTell('Ligne copi'#130'e dans le presse-papiers.')
+  Else LogTell('Presse-papiers indisponible.');
+End;
+
+{ tout le journal de la session (les 32 derniers Ko s'il est plus long) }
+Procedure LogCopyAll;
+Var A : LongInt;
+Begin
+  If LogAll.Len = 0 Then
+  Begin
+    LogTell('Le journal est vide.');
+    Exit;
+  End;
+  A := 0;
+  If LogAll.Len > ClipMax Then
+  Begin
+    A := LogAll.Len - ClipMax;
+    While (A < LogAll.Len) And (LogAll.P^[A - 1] <> 10) Do Inc(A);
+  End;
+  If Not ClipPut(@LogAll.P^[A], LogAll.Len - A) Then LogTell('Presse-papiers indisponible.')
+  Else If A > 0 Then LogTell('Fin du journal copi'#130'e (32 Ko) ; tout : Enregistrer le journal.')
+  Else LogTell('Journal copi'#130' dans le presse-papiers.');
+End;
+
+{ Enregistrer le journal : page de choix du fichier de l'assistant ; depuis
+  la fenetre principale, une boite pour cela seulement }
+Procedure LogSaveStart(FromMain : Boolean);
+Begin
+  If LogAll.Len = 0 Then
+  Begin
+    LogTell('Le journal est vide.');
+    Exit;
+  End;
+  If FromMain And (DlgFr <> 0) Then Exit;
+  FbPurpose := 1;
+  FbFromMain := FromMain;
+  If LogSaveDir = '' Then LogSaveDir := 'C:\';
+  FbDir := LogSaveDir;
+  FbMode := True;
+  If FromMain Then
+  Begin
+    WizPage := 5;
+    DlgOpen(10, 'Enregistrer le journal', WizW, WizH);
+  End;
+  WizShow;
+End;
+
+{ menu contextuel du journal en X, Y (repere de HPar) ; Line : ligne visee }
+Procedure LogMenu(HPar, HOwn, X, Y, Line : LongInt);
+Begin
+  CtxLine := Line;
+  MStart;
+  If Line >= 0 Then MAdd(cmLogLine, 'Copier la ~ligne');
+  MAdd(cmLogAll, 'Copier ~tout le journal');
+  MAdd(0, '');
+  MAdd(cmLogSave, '~Enregistrer le journal sous...');
+  If CtxMenu <> 0 Then Dummy := WinDestroyWindow(CtxMenu);
+  CtxMenu := MDone(HWND_DESKTOP);
+  If CtxMenu = 0 Then Exit;
+  CtxOpen := True;
+  If WinPopupMenu(HPar, HOwn, CtxMenu, X, Y, cmLogAll, 0) = 0 Then CtxOpen := False;
+End;
+
+{ commandes du journal (menus, boutons) }
+Function LogCommand(Cmd : LongInt) : Boolean;
+Begin
+  LogCommand := True;
+  CtxOpen := False;
+  Case Cmd Of
+    cmLogLine : LogCopyLine(CtxLine);
+    cmLogAll, idLogCopy : LogCopyAll;
+    cmLogSave : LogSaveStart(DlgFr = 0);
+    idLogSave : LogSaveStart(False);
+  Else
+    LogCommand := False;
+  End;
+End;
+
 Procedure DlgKey(Fs, Vk : LongInt);
 Var F, I, K : LongInt;
 Begin
@@ -10328,6 +10645,12 @@ Begin
   Case Msg Of
     WM_PAINT : PaintDlg(H);
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
+    WM_CONTEXTMENU :
+      { bouton 2 sur la liste du journal (page 5) : la ligne est choisie }
+      If (Not FbMode) And (WizPage = 5) Then
+        LogMenu(WinWindowFromID(DlgCl, idLog), DlgCl, Mp1 And $FFFF, (Mp1 Shr 16) And $FFFF,
+                WinSendMsg(WinWindowFromID(DlgCl, idLog), LM_QUERYSELECTION, -1, 0));
+    WM_MENUEND : CtxOpen := False;
     WM_CONTROL :
       If FbMode Then
       Begin
@@ -10379,6 +10702,7 @@ Begin
             If (JDest = DsAws) And (AwsMissing <> '') Then IamHelp;
           End;
         idKeyBrowse : FbStart;
+        idLogCopy, idLogSave, cmLogLine, cmLogAll, cmLogSave : Dummy := Ord(LogCommand(Mp1 And $FFFF));
         idFbOk : FbAccept;
         idFbCancel : FbEnd(False);
         idGo :
@@ -10437,6 +10761,24 @@ Begin
 End;
 
 
+{ bouton 2 dans la fenetre principale (X, Y : repere PM, origine en bas) }
+Procedure MainCtx(X, Y : LongInt);
+Var Rc : Array[0..3] Of LongInt; Yt, First, Row, K : LongInt;
+Begin
+  Dummy := WinQueryWindowRect(MainCl, LongInt(@Rc));
+  Yt := Rc[3] - Y;
+  K := -1;
+  If Yt >= 236 Then
+  Begin
+    { meme calcul que PaintMain }
+    First := LogCount - (Rc[3] - 250) Div 16;
+    If First < 0 Then First := 0;
+    Row := (Yt - 236) Div 16;
+    If First + Row < LogCount Then K := First + Row;
+  End;
+  LogMenu(MainCl, MainCl, X, Y, K);
+End;
+
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Fs, Vk : LongInt;
 Begin
@@ -10449,8 +10791,13 @@ Begin
         WizTick;
         { l'assistant ouvert recouvre la fenetre principale : pas besoin de la
           redessiner (elle passait devant l'assistant en se redessinant) }
-        If DlgFr = 0 Then Dummy := WinInvalidateRect(H, 0, 0);
+        If (DlgFr = 0) And Not CtxOpen Then Dummy := WinInvalidateRect(H, 0, 0);
+        If (LogNote <> '') And (PTicks - LogNoteT >= 5000) Then LogNote := '';
       End;
+    WM_BUTTON2DOWN :
+      { menu contextuel du journal ; la ligne sous le pointeur (cadre Journal) }
+      If DlgFr = 0 Then MainCtx(Mp1 And $FFFF, (Mp1 Shr 16) And $FFFF);
+    WM_MENUEND : CtxOpen := False;
     WM_SIZE : Dummy := WinInvalidateRect(H, 0, 0);
     WM_CHAR :
       Begin
@@ -10482,6 +10829,7 @@ Begin
               WizShow;
             End;
           cmLog : OpenLog;
+          cmLogLine, cmLogAll, cmLogSave : Dummy := Ord(LogCommand(Mp1 And $FFFF));
           cmSelf :
             Begin
               LogConsole := False;
@@ -10531,6 +10879,8 @@ Begin
   MStart;
   MSubBegin(300, '~Fichier');
   MAdd(cmLog, 'Afficher le ~journal');
+  MAdd(cmLogAll, '~Copier tout le journal');
+  MAdd(cmLogSave, '~Enregistrer le journal sous...');
   MAdd(0, '');
   MAdd(cmQuit, '~Quitter'#9'F3');
   MSubEnd;
