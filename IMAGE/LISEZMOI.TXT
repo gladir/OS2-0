@@ -11,7 +11,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL,
               PMCTLS.DLL, MDM.DLL, SBAUDIO.DLL, ICHAUDIO.DLL,
               ESAUDIO.DLL, VBOXGST.DLL, VMWTOOLS.DLL, TCPIP32.DLL, TLS32.DLL,
-              E1000.DLL, PCNET.DLL, CMD.EXE, PMSHELL.EXE, LAUNCHPD.EXE,
+              E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, CMD.EXE, PMSHELL.EXE, LAUNCHPD.EXE,
               INSTALL.EXE, KLONDIKE.EXE, ECHECS.EXE, MAHJONGG.EXE, SUDOKU.EXE,
               OTHELLO.EXE, TILEMAN.EXE, HEX2048.EXE, BACKGAM.EXE, POKER.EXE,
               BILLARD.EXE, CHECKERS.EXE, YATHZEE.EXE, BATTLE.EXE, POWER4.EXE,
@@ -169,6 +169,8 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC DLL\TLS32.PAS                       -> TLS32.DLL (TLS 1.3 et 1.2, https://)
   OS2PC DLL\E1000.PAS                       -> E1000.DLL (pilote Intel PRO/1000)
   OS2PC DLL\PCNET.PAS                       -> PCNET.DLL (pilote AMD PCnet)
+  OS2PC DLL\ENA.PAS                         -> ENA.DLL (pilote Amazon ENA, EC2 Nitro)
+  OS2PC DLL\XENNET.PAS                      -> XENNET.DLL (pilote Xen netfront, EC2 t2)
   OS2PC DEVMGR.PAS                          -> DEVMGR.EXE (Gestionnaire de peripheriques)
   OS2PC IFCONFIG.PAS, PING.PAS, HOST.PAS, WGET.PAS -> commandes du reseau
   OS2PC IPCONFIG.PAS, CURL.PAS               -> IPCONFIG et CURL (Pasdows 95)
@@ -1660,10 +1662,12 @@ commande : /RDPUSER:nom /RDPPORT:n, SET RDP_PASSWORD=... ; /NORDP.
 AWS EC2 : la console serie n'existe que sur les types Nitro (t3.micro...),
 pas sur t2 ; l'AMI est enregistree avec EnaSupport=true pour pouvoir
 les lancer. Le disque NVMe de Nitro est lu par l'INT 13h du BIOS (essai
-QEMU avec un seul disque NVMe : C: monte, bureau). OS/2-0 n'a pas encore
-de pilote reseau ENA ni Xen : sur EC2, pas de reseau (controles d'etat
-en echec, RDP sans reponse) ; console serie : oui. Sur OCI (mode emule,
-e1000), le reseau et le RDP fonctionnent.
+QEMU avec un seul disque NVMe : C: monte, bureau). Reseau d'EC2 : ENA.DLL
+(Nitro) ou XENNET.DLL (Xen, t2), copies avec le systeme pour AWS ; le pilote
+et l'adresse fixe de l'ordinateur d'origine ne sont pas repris pour le
+nuage (DHCP). Pas encore essayes sur une vraie instance : la console serie
+(IFCONFIG) donne le motif d'un echec. Sur OCI (mode emule, e1000), le
+reseau et le RDP fonctionnent.
 VirtualBox : son BIOS ne voit pas les cles USB ; faire une image RAW (.IMG)
 et la copier sur la cle avec Rufus, balenaEtcher ou dd.
 Menu Fichier : "Ecrire le fichier de droits JSON d'AWS..." (strategie IAM :
@@ -1918,7 +1922,14 @@ Reseau TCP/IP (TCPIP32.DLL)
 ---------------------------
 Pilotes : E1000.DLL (Intel PRO/1000 : 82540EM de VirtualBox et QEMU,
 82543GC, 82545EM, 82544, 82574L), PCNET.DLL (AMD PCnet-PCI II et
-PCnet-FAST III). CONFIG.SYS : SET NETDRIVER=E1000, PCNET ou NONE ;
+PCnet-FAST III), ENA.DLL (Amazon ENA des instances Nitro d'AWS EC2 :
+files d'administration, d'evenements, d'emission et de reception, lecture
+des registres par la carte), XENNET.DLL (netfront de Xen, instances t2 :
+xenstore, table d'autorisations, canal d'evenements, anneaux ; hypercalls
+par KrnVirt 20 et 21 du noyau). Essais : fpc -Mtp DLL\ENA.PAS et
+DLL\XENNET.PAS donnent sous Linux le pilote devant une carte ENA ou un Xen
+simules (45 et 24 essais). CONFIG.SYS : SET NETDRIVER=E1000, PCNET, ENA,
+XENNET ou NONE ;
 adresse par DHCP, ou SET IP_ADDRESS=, IP_NETMASK=, IP_GATEWAY=, IP_DNS=.
 Pile : ARP, IPv4, ICMP, UDP, DHCP, DNS, TCP client ; sockets d'OS/2
 (socket, connect, send, recv, sendto, recvfrom, soclose,

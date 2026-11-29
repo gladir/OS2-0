@@ -20163,7 +20163,16 @@ End;
     5 : effacer les compteurs de sorties
     6 : ligne A20 de l'invite (p1 = 0 fermee, 1 ouverte)
     7 : fenetre VGA A0000h-AFFFFh absente (p1 = 1, acces emules par
-        l'application dans les modes planaires) ou presente (p1 = 0) }
+        l'application dans les modes planaires) ou presente (p1 = 0)
+   20 : Xen (invite HVM d'AWS EC2, types t2...) : feuilles CPUID
+        40000000h+k*100h "XenVMMXenVMM", page d'hypercalls installee par
+        le MSR donne par la feuille +2 ; rend la version (majeure shl 16
+        + mineure) ou 0 hors de Xen ; p1 <> 0 : 4 LongInt (base CPUID,
+        MSR, adresse de la page, nombre de pages)
+   21 : hypercall Xen (anneau 0, convention 32 bits : EBX, ECX, EDX,
+        ESI, EDI) ; p1 = 6 LongInt (numero, 5 arguments) ; rend EAX
+        (XENNET.DLL : memoire, table d'autorisations, canaux d'evenements,
+        parametres HVM) }
 
 Const
   VXM_NONE = 0; VXM_SVM = 1; VXM_VMX = 2; VXM_V86 = 3;
@@ -21848,6 +21857,75 @@ Begin
   VxVgaTrap := 1;
 End;
 
+{ --- Xen : page d'hypercalls et appel (KrnVirt 20 et 21) --- }
+Var
+  XenPage, XenBase, XenMsr, XenPages, XenVer, XenCallS, XenTarget, XenRes : LongInt;
+  XenArg : Array[0..4] Of LongInt;
+
+Function XenProbe : LongInt;
+Var K, A : LongInt;
+Begin
+  XenProbe := XenVer;
+  If XenPage <> 0 Then Exit;
+  VxBuild;
+  VxCall(VxIdS);
+  If VxA = 0 Then Exit;                              { CPUID absent }
+  { hyperviseur annonce (CPUID 1, ECX bit 31) }
+  VxCpuid(1, 0);
+  If (VxC And $80000000) = 0 Then Exit;
+  XenBase := 0;
+  K := 0;
+  While (K < 256) And (XenBase = 0) Do
+  Begin
+    VxCpuid($40000000 + K * $100, 0);
+    If (VxB = $566E6558) And (VxC = $65584D4D) And (VxD = $4D4D566E) And (VxA - ($40000000 + K * $100) >= 2) Then
+      XenBase := $40000000 + K * $100;
+    Inc(K);
+  End;
+  If XenBase = 0 Then Exit;
+  VxCpuid(XenBase + 1, 0);
+  XenVer := VxA;
+  VxCpuid(XenBase + 2, 0);
+  XenPages := VxA; XenMsr := VxB;
+  If (XenPages < 1) Or (XenPages > 4) Then XenPages := 1;
+  A := KAlloc(XenPages * 4096 + 4096);
+  If A = 0 Then
+  Begin
+    XenVer := 0;
+    Exit;
+  End;
+  XenPage := (A + 4095) And Not 4095;
+  For K := 0 To XenPages - 1 Do VxWrMsr(XenMsr, XenPage + K * 4096, 0);
+  { souche : arguments, appel de l'entree du numero, resultat }
+  A := KAlloc(64);
+  XenCallS := A;
+  PutB(A, $53); PutB(A, $56); PutB(A, $57); PutB(A, $55);
+  PutB(A, $8B); PutB(A, $1D); PutD(A, LongInt(@XenArg[0]));
+  PutB(A, $8B); PutB(A, $0D); PutD(A, LongInt(@XenArg[1]));
+  PutB(A, $8B); PutB(A, $15); PutD(A, LongInt(@XenArg[2]));
+  PutB(A, $8B); PutB(A, $35); PutD(A, LongInt(@XenArg[3]));
+  PutB(A, $8B); PutB(A, $3D); PutD(A, LongInt(@XenArg[4]));
+  PutB(A, $FF); PutB(A, $15); PutD(A, LongInt(@XenTarget));      { call [XenTarget] }
+  PutB(A, $A3); PutD(A, LongInt(@XenRes));
+  PutB(A, $5D); PutB(A, $5F); PutB(A, $5E); PutB(A, $5B);
+  PutB(A, $C3);
+  KLog('Xen ' + IntStr(XenVer Shr 16) + '.' + IntStr(XenVer And $FFFF) + ' : page d''hypercalls en ' +
+       HexStr(XenPage, 8) + 'h (MSR ' + HexStr(XenMsr, 8) + 'h).');
+  XenProbe := XenVer;
+End;
+
+Function XenCall(P : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  XenCall := -38;                                    { -ENOSYS }
+  If (XenPage = 0) Or (P = 0) Then Exit;
+  If (MemL[0:P] < 0) Or (MemL[0:P] >= 128) Then Exit;
+  XenTarget := XenPage + MemL[0:P] * 32;
+  For K := 0 To 4 Do XenArg[K] := MemL[0:P + 4 + K * 4];
+  VxCall(XenCallS);
+  XenCall := XenRes;
+End;
+
 Function KrnVirt(Op, P1, P2 : LongInt) : LongInt;
 Var I : LongInt;
 Begin
@@ -21888,6 +21966,15 @@ Begin
         End;
     6 : KrnVirt := VxA20(P1);
     7 : KrnVirt := VxVgaTrap(P1);
+   20 : Begin
+          KrnVirt := XenProbe;
+          If (P1 <> 0) And (XenPage <> 0) Then
+          Begin
+            MemL[0:P1] := XenBase; MemL[0:P1 + 4] := XenMsr; MemL[0:P1 + 8] := XenPage;
+            MemL[0:P1 + 12] := XenPages;
+          End;
+        End;
+   21 : KrnVirt := XenCall(P1);
   End;
 End;
 

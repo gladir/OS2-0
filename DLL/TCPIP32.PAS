@@ -15,9 +15,11 @@ Library TCPIP32;
 
   Pile TCP/IP d'OS/2-0 (le "TCP/IP" d'OS/2 Warp : interface des sockets
   de SO32DLL.DLL et TCP32DLL.DLL), sur une carte Ethernet :
-    pilote : variable NETDRIVER de CONFIG.SYS (E1000, PCNET ou NONE), sinon
-             le premier qui trouve sa carte (E1000.DLL : Intel PRO/1000,
-             carte par defaut de VirtualBox ; PCNET.DLL : AMD PCnet) ;
+    pilote : variable NETDRIVER de CONFIG.SYS (E1000, PCNET, ENA, XENNET ou
+             NONE), sinon le premier qui trouve sa carte (E1000.DLL : Intel
+             PRO/1000, carte par defaut de VirtualBox ; PCNET.DLL : AMD
+             PCnet ; ENA.DLL : Amazon ENA des instances Nitro d'EC2 ;
+             XENNET.DLL : carte paravirtuelle de Xen, instances HVM t2) ;
     adresse : DHCP (au premier usage), ou SET IP_ADDRESS=a.b.c.d avec
              IP_NETMASK, IP_GATEWAY et IP_DNS (adresse fixe) ;
     ARP (cache de 16 adresses), IPv4 (sans fragmentation), ICMP (reponse
@@ -373,7 +375,10 @@ Begin
     If Pos('.', S) > 0 Then S := Copy(S, 1, Pos('.', S) - 1);
     If S = 'NONE' Then
     Else If S <> '' Then Dummy := Ord(TryDriver(S))
-    Else If Not TryDriver('E1000') Then Dummy := Ord(TryDriver('PCNET'));
+    Else If Not TryDriver('E1000') Then
+      If Not TryDriver('PCNET') Then
+        { AWS EC2 : instances Nitro (ENA), puis invites HVM de Xen (netfront) }
+        If Not TryDriver('ENA') Then Dummy := Ord(TryDriver('XENNET'));
   End;
   DriverReady := DrvFn <> 0;
 End;
@@ -2376,7 +2381,7 @@ Begin
       If K < 5 Then S := S + ':';
     End;
   End
-  Else S := 'Aucune carte reseau (E1000.DLL, PCNET.DLL)';
+  Else S := 'Aucune carte reseau (E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL)';
   If (RdL(P + 40) <> 0) And (RdL(P + 44) > 0) Then
   Begin
     If Length(S) > RdL(P + 44) - 1 Then S := Copy(S, 1, RdL(P + 44) - 1);

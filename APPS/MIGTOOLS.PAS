@@ -4329,6 +4329,7 @@ Var
   RdpPort : LongInt;
   RdpHash : TB16;                 { hachage NT du mot de passe (le mot de passe est oublie) }
   RdpHashOk : Boolean;
+  MkCloud, MkAws : Boolean;       { disque construit pour le nuage (OCI ou AWS), pour AWS }
 
 { MD4 (RFC 1320) d'au plus 180 octets }
 Procedure Md4Of(P : PBytes; N : LongInt; Var Out_ : TB16);
@@ -4505,7 +4506,8 @@ Begin
       Begin
         U := UpStr(Trim(L));
         If (Copy(U, 1, 13) = 'SET LANGUAGE=') Or (Copy(U, 1, 8) = 'COUNTRY=') Or (Copy(U, 1, 9) = 'CODEPAGE=') Or
-           (Copy(U, 1, 11) = 'DEVINFO=KBD') Or (Copy(U, 1, 14) = 'SET NETDRIVER=') Or (Copy(U, 1, 7) = 'SET IP_') Or
+           (Copy(U, 1, 11) = 'DEVINFO=KBD') Or
+           ((Not MkCloud) And ((Copy(U, 1, 14) = 'SET NETDRIVER=') Or (Copy(U, 1, 7) = 'SET IP_'))) Or
            (Copy(U, 1, 7) = 'SET TZ=') Or (Copy(U, 1, 16) = 'SET AUDIODRIVER=') Or
            (Copy(U, 1, 13) = 'SET MIGTOOLS_') Or (Copy(U, 1, 16) = 'SET HTTPS_PROXY=') Or
            ((Content <> CtWeb) And (Copy(U, 1, 17) = 'SET PMRESOLUTION=')) Or
@@ -4516,6 +4518,12 @@ Begin
     BufFree(Cur);
   End;
   W('REM Console serie (COM1, AWS EC2) : active des que le port est utilise.');
+  If MkCloud Then
+  Begin
+    { pilote et adresse de cet ordinateur non repris : detection de la
+      carte (E1000, PCNET, ENA, XENNET) et DHCP du nuage }
+    W('REM Nuage : carte detectee (ENA.DLL sur Nitro, XENNET.DLL sur Xen, E1000.DLL sur OCI), adresse par DHCP.');
+  End;
   W('REM Reseau : DHCP, ou SET IP_ADDRESS=, IP_NETMASK=, IP_GATEWAY=, IP_DNS=');
   If Content = CtWeb Then W('RUN=C:\WEBSRV.EXE /SERVICE');
   If RdpActive(Content) Then
@@ -4592,6 +4600,12 @@ Begin
   End;
   MakeConfig(Content, B);
   If NodeAddMem(0, 'CONFIG.SYS', B) < 0 Then Exit;
+  If MkAws Then
+  Begin
+    If PExists(SrcRoot + 'ENA.DLL') And PExists(SrcRoot + 'XENNET.DLL') Then
+      JobLog('AWS : pilotes reseau ENA.DLL (instances Nitro : t3, m5, c5...) et XENNET.DLL (Xen : t2, m4...) copies.')
+    Else JobLog('Attention : ENA.DLL ou XENNET.DLL introuvable dans ' + SrcRoot + ' : pas de reseau sur EC2.');
+  End;
   If RdpActive(Content) Then
     If Not RdpAddFiles Then
     Begin
@@ -7933,6 +7947,7 @@ Begin
   End
   Else JobLog('Droits IAM non v'#130'rifiables d''avance (' + AwsErr + ') : ils le seront '#133' chaque '#130'tape.');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci); MkAws := JDest = DsAws;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -8118,8 +8133,8 @@ Begin
          'sur Nitro (pas sur t2). Le disque y est NVMe : OS/2-0 le lit par l''INT 13h du BIOS.');
   JobLog('Console s'#130'rie : activez-la une fois par compte (EC2 -> Param'#138'tres du compte -> Acc'#138's '#133' la console ' +
          's'#130'rie EC2) ; droit IAM ec2-instance-connect:SendSerialConsoleSSHPublicKey.');
-  JobLog('R'#130'seau : OS/2-0 n''a pas encore de pilote ENA (Nitro) ni Xen ; les contr'#147'les d'''#130'tat (1/2 ou 0/2) et ' +
-         'le Bureau '#133' distance ne r'#130'pondent donc pas sur EC2. Console s'#130'rie : oui.');
+  JobLog('R'#130'seau : ENA.DLL (Nitro) ou XENNET.DLL (Xen) selon le type, adresse par DHCP ; RDP et Serveur Web ' +
+         'joignables si le groupe de s'#130'curit'#130' ouvre leurs ports.');
   JResult := AwsAmi;
   HttpClose;
   RunAwsJob := True;
@@ -8666,6 +8681,7 @@ Begin
     JobLog('Authentification Swift r'#130'ussie (' + OciUserName + ').');
   End;
   ProgSet(0, 1, 'Pr'#130'paration de la source');
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci); MkAws := JDest = DsAws;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -8922,6 +8938,7 @@ Begin
   Sec := PDiskInfo(JUsb, M);
   JobLog('Cl'#130' USB : ' + UsbName(JUsb) + ' (INT 13h du BIOS).');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci); MkAws := JDest = DsAws;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -9011,6 +9028,7 @@ Var Idx, NChunk, Lba, N, Used, T : LongInt; Data, Empty : Boolean;
 Begin
   RunFileJob := False;
   ProgSet(0, 1, 'Pr'#130'paration de la source');
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci); MkAws := JDest = DsAws;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -10593,8 +10611,8 @@ Begin
           Begin
             Lbl('AWS : ouvrez le port TCP dans le groupe de s'#130'curit'#130',', WizX, Y, 440);
             Lbl('pour votre adresse IP seulement (pas 0.0.0.0/0).', WizX, Y + 18, 440);
-            Lbl('Attention : OS/2-0 n''a pas encore de pilote r'#130'seau ENA', WizX, Y + 40, 440);
-            Lbl('(Nitro) ni Xen : sur EC2, le RDP attend ce pilote.', WizX, Y + 58, 440);
+            Lbl('R'#130'seau d''EC2 : ENA.DLL (Nitro : t3, m5...) ou', WizX, Y + 40, 440);
+            Lbl('XENNET.DLL (Xen : t2...), copi'#130's avec le syst'#138'me.', WizX, Y + 58, 440);
           End
           Else If JDest = DsOci Then
           Begin
