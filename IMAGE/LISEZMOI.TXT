@@ -1616,6 +1616,12 @@ Taille : nombre en Mo ou Go selon le bouton coche, ou 512M, 2G... ;
 TLS : echange de cles X25519 ou P-256 (les points d'acces d'AWS
 n'acceptent que P-256) ; "negociation TLS refusee par le serveur" (TLS)
 est distinct d'un refus d'IAM (HTTP 403 et code d'erreur d'AWS).
+Droits IAM verifies avant la migration (IAM SimulatePrincipalPolicy,
+si permis) : s'il en manque, rien n'est envoye et une boite les nomme
+et donne la marche a suivre (Aide -> Droits AWS (IAM) : strategie JSON,
+aussi dans C:\MIGTOOLS\AWS-IAM.JSON). Droits : ebs:StartSnapshot,
+ebs:PutSnapshotBlock, ebs:CompleteSnapshot, ec2:DescribeSnapshots,
+ec2:RegisterImage (ec2:CreateTags facultatif).
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------
