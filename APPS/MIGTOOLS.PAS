@@ -5363,14 +5363,18 @@ Begin
     Move(LogAll.P^[H], LogAll.P^[0], LogAll.Len - H);
     LogAll.Len := LogAll.Len - H;
   End;
-  BufAdd(LogAll, L + Crlf);
+  BufAdd(LogAll, L);
+  BufAdd(LogAll, Crlf);
   Inc(LogSerial);
   If LogConsole Then WriteLn(L);
   JobYield;
   If LogFile <> '' Then
     If POpenAppend(LogFile, H) Then
     Begin
-      L := NowStr + ' ' + S + Crlf;
+      { fin de ligne ecrite a part : une ligne de 255 caracteres la perdait }
+      L := NowStr + ' ' + S;
+      Dummy := PWrite(H, @L[1], Length(L));
+      L := Crlf;
       Dummy := PWrite(H, @L[1], Length(L));
       PClose(H);
     End;
@@ -7730,10 +7734,11 @@ End;
 
 { instantane EBS de la source (blocs de 512 Ko non vides), puis AMI }
 Function RunAwsJob : Boolean;
-Var Body, Hd, St, Cs, Acc, Arn : String; Gib, Idx, NChunk, Lba, N, Half, Blk, Sent, Try_, Wait, T0 : LongInt;
-    H : TB32; Data, Ok : Boolean; Q : PBytes; Bd : TBuf;
+Var Body, Hd, St, Cs, Acc, Arn, Ph : String; Gib, Idx, NChunk, Lba, N, Half, Blk, Sent, Try_, Wait, T0 : LongInt;
+    H : TB32; Data, Ok, BlkSigned, BlkSwitched : Boolean; Q : PBytes; Bd : TBuf;
 Begin
   RunAwsJob := False;
+  BlkSigned := False; BlkSwitched := False;
   AwsSnap := ''; AwsAmi := '';
   AwsDenied := False; AwsMissing := ''; AwsNoTags := False; AwsExplicit := False; AwsDenyMsg := '';
   If AwsVolType = '' Then AwsVolType := 'gp3';
@@ -7829,19 +7834,39 @@ Begin
           Blk := Idx * 2 + Half;
           Sha256(Q, AwsBlock, H);
           Cs := B64Str(@H, 32);
-          Hd := 'content-type:application/octet-stream'#10'x-amz-checksum:' + Cs + #10 +
-                'x-amz-checksum-algorithm:SHA256'#10'x-amz-data-length:' + IStr(AwsBlock);
+          { PutSnapshotBlock : corps non signe (v4-unsigned-body des kits
+            d'AWS) : empreinte UNSIGNED-PAYLOAD, aussi dans l'en-tete
+            x-amz-content-sha256 ; avec le SHA-256 du bloc, AWS repondait
+            InvalidSignatureException. L'integrite du bloc est verifiee par
+            x-amz-checksum (SHA-256 en base 64). }
           Ok := False;
           Try_ := 0;
           Repeat
             Inc(Try_);
-            Ok := AwsCall('ebs', 'PUT', '/snapshots/' + AwsSnap + '/blocks/' + IStr(Blk), '', Hd, Q, AwsBlock,
-                          HexLo(@H, 32));
+            { secours : si AWS refuse la signature, l'autre facon (corps
+              signe, son SHA-256 dans x-amz-content-sha256), une fois }
+            If BlkSigned Then Ph := HexLo(@H, 32) Else Ph := 'UNSIGNED-PAYLOAD';
+            Hd := 'content-type:application/octet-stream'#10'x-amz-checksum:' + Cs + #10 +
+                  'x-amz-checksum-algorithm:SHA256'#10'x-amz-content-sha256:' + Ph + #10 +
+                  'x-amz-data-length:' + IStr(AwsBlock);
+            Ok := AwsCall('ebs', 'PUT', '/snapshots/' + AwsSnap + '/blocks/' + IStr(Blk), '', Hd, Q, AwsBlock, Ph);
             If Not Ok Then
             Begin
               JobLog('Bloc ' + IStr(Blk) + ' : ' + AwsErr + ' (essai ' + IStr(Try_) + ').');
-              If (HStatus = 400) Or (HStatus = 403) Or (HStatus = 404) Or JobCancel Then Try_ := 99
+              If (HStatus = 403) And (Pos('Signature', AwsErr) > 0) And Not BlkSwitched Then
+              Begin
+                BlkSwitched := True;
+                BlkSigned := Not BlkSigned;
+                If BlkSigned Then JobLog('Nouvel essai avec le corps du bloc sign'#130' (SHA-256).')
+                Else JobLog('Nouvel essai avec le corps du bloc non sign'#130' (UNSIGNED-PAYLOAD).');
+              End
+              Else If (HStatus = 400) Or (HStatus = 403) Or (HStatus = 404) Or JobCancel Then Try_ := 99
               Else PSleep(1000 * Try_);
+            End
+            Else If BlkSwitched And (Sent = 0) Then
+            Begin
+              If BlkSigned Then JobLog('Signature des blocs accept'#130'e avec le corps sign'#130' (SHA-256).')
+              Else JobLog('Signature des blocs accept'#130'e avec UNSIGNED-PAYLOAD.');
             End;
           Until Ok Or (Try_ >= 4);
           If Not Ok Then
@@ -9638,6 +9663,7 @@ Var
   Hab, Hmq, MainFr, MainCl, MenuH, DlgFr, DlgCl, DlgKind, DlgH : LongInt;
   LogNote : String;                     { message bref sur le journal (fenetre principale, assistant) }
   LogNoteT : LongInt;
+  PaintKey, LastPaintKey : LongInt;     { etat affiche par la fenetre principale (minuterie) }
   Qmsg : Array[0..7] Of LongInt;
   MnTpl : Array[0..2047] Of Byte;
   MnLen, MnCnt, MnSubHdr, MnSubOuter : LongInt;
@@ -11236,8 +11262,14 @@ Begin
         WizTick;
         { l'assistant ouvert recouvre la fenetre principale : pas besoin de la
           redessiner (elle passait devant l'assistant en se redessinant) }
-        If (DlgFr = 0) And Not CtxOpen Then Dummy := WinInvalidateRect(H, 0, 0);
         If (LogNote <> '') And (PTicks - LogNoteT >= 5000) Then LogNote := '';
+        { redessin seulement si l'affichage change (journal, progression,
+          etat, message) : redessinee a chaque minuterie, la fenetre faisait
+          clignoter celles qui la couvrent }
+        PaintKey := LogSerial * 7 + ProgDone * 3 + ProgTot + Ord(JRunning) * 2 + Ord(JDone) * 5 + Length(LogNote) +
+                    Length(ProgText) * 11 + Length(JResult) * 13;
+        If (DlgFr = 0) And Not CtxOpen And (PaintKey <> LastPaintKey) Then Dummy := WinInvalidateRect(H, 0, 0);
+        LastPaintKey := PaintKey;
       End;
     WM_BUTTON2DOWN :
       { menu contextuel du journal ; la ligne sous le pointeur (cadre Journal) }
