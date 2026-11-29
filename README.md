@@ -533,6 +533,8 @@ Le programme <b>DLL/TESTVIO.PAS</b> vérifie ces fonctions (127 vérifications, 
 
 <h3>Bibliothèque MOUCALLS.DLL</h3>
  La <b>molette</b> d'une souris PS/2 IntelliMouse est reconnue (paquets de 4 octets) : MouReadEventQue rend les événements $0100 (cran vers le haut) et $0200 (cran vers le bas) quand le masque des événements (MouSetEventMask, jusqu'à $37F) les demande, et PMWIN les change en <code>WM_VSCROLL</code> pour la fenêtre sous le pointeur.
+
+Les <b>listes</b> de Presentation Manager (<code>WC_LISTBOX</code> de PMWIN.DLL) ont une <b>barre de défilement verticale</b> dès que leurs articles dépassent leur hauteur (par exemple la liste des résolutions de <i>Système - Paramètres</i>, page Écran) : flèches (une ligne), clic dans la piste (une page), curseur à glisser, et molette (trois lignes par cran) ; le clavier (flèches, Pg préc., Pg suiv., Début, Fin) fonctionne toujours. Toutes les applications qui utilisent ces listes en profitent, y compris les listes déroulantes des champs combinés.
 Le fichier <b>DLL/MOUCALLS.PAS</b> est le sous-système souris OS/2 <b>MOUCALLS.DLL</b> (lié à 00F40000h), avec ses 29 fonctions et leurs ordinaux d'origine (1 MouGetPtrShape ... 30 MouSetThreshold). Le noyau reçoit les paquets de la souris PS/2 (IRQ 12, port auxiliaire du 8042) et les met à disposition par KrnMouRead ; MOUCALLS en fait des événements et dessine le pointeur dans l'écran texte. Quand l'écran est en mode graphique (VioSetMode), les lignes et colonnes rapportées sont des pels (0 à 479 et 0 à 639 en 640 x 480) et le pointeur est dessiné par le programme (PMWIN.DLL pour Presentation Manager).
 
 <table>

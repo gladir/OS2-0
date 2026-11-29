@@ -1922,6 +1922,14 @@ Windows Server 2019 : partager le dossier, autoriser le "Partage de
 fichiers et d'imprimantes (SMB-Entree)" dans le pare-feu. Le nom
 NetBIOS seul d'un serveur n'est pas resolu : nom DNS ou adresse IP.
 
+Listes de Presentation Manager (PMWIN.DLL)
+------------------------------------------
+Les listes (WC_LISTBOX) ont une barre de defilement verticale des que leurs
+articles depassent leur hauteur (liste des resolutions de Systeme -
+Parametres, page Ecran...) : fleches, clic dans la piste (une page),
+curseur a glisser et molette (trois lignes par cran) ; le clavier
+fonctionne toujours.
+
 Dossiers partages de VirtualBox (VBOXSF.IFS)
 --------------------------------------------
 Dans une machine VirtualBox, les dossiers de Configuration -> Dossiers
