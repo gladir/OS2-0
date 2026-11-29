@@ -145,6 +145,8 @@ Function SockErrno : LongInt; External 'TCPIP32' Name 'sock_errno';
 Function SockHostByName(N : LongInt) : LongInt; External 'TCPIP32' Name 'gethostbyname';
 Function SockInetAddr(N : LongInt) : LongInt; External 'TCPIP32' Name 'inet_addr';
 Function WinPeekMsg(Hab, P, HF, First, Last, Fl : LongInt) : LongInt; External 'PMWIN';
+Function PrfQueryProfileString(H, A, K, Df, B, M : LongInt) : LongInt; External 'PMMERGE';
+Function PrfWriteProfileString(H, A, K, D : LongInt) : LongInt; External 'PMMERGE';
 Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
 
 Var
@@ -165,6 +167,29 @@ Begin
   ZBuf2[Length(S)] := 0;
   Z2 := LongInt(@ZBuf2);
 End;
+
+{ chaines ASCIIZ en memoire }
+Procedure PutZ(A : LongInt; S : String);
+Var K : LongInt; P : PBytes;
+Begin
+  P := Pointer(A);
+  For K := 1 To Length(S) Do P^[K - 1] := Ord(S[K]);
+  P^[Length(S)] := 0;
+End;
+
+Function GetZ(A : LongInt) : String;
+Var S : String; P : PBytes; K : LongInt;
+Begin
+  S := ''; K := 0;
+  P := Pointer(A);
+  While (P^[K] <> 0) And (K < 255) Do
+  Begin
+    S := S + Chr(P^[K]);
+    Inc(K);
+  End;
+  GetZ := S;
+End;
+
 
 Function PeekB(A : LongInt) : LongInt;
 Var P : PBytes;
@@ -5281,9 +5306,9 @@ End;
 { --- reglages du travail --- }
 
 Const
-  DsFile = 0; DsAws = 1; DsOci = 2;
-  DsName : Array[0..2] Of String[40] = ('Fichier d''image de disque', 'Amazon Web Services (EC2)',
-    'Oracle Cloud Infrastructure');
+  DsFile = 0; DsAws = 1; DsOci = 2; DsVirt = 3;
+  DsName : Array[0..3] Of String[48] = ('Fichier d''image de disque', 'Amazon Web Services (EC2)',
+    'Oracle Cloud Infrastructure', 'Fichier d''image disque pour Virtualisation');
   CtName : Array[0..2] Of String[60] = ('Tout le disque, sans exception',
     'Syst'#138'me et composants de base', 'Serveur Web seulement');
   MaxSizeMb = 65536;           { 64 Go }
@@ -5291,6 +5316,11 @@ Const
 Var
   { reglages du travail }
   JDest, JContent, JSizeMb, JFormat : LongInt;
+  { Virtualisation (APPS/VIRTUAL.PAS) : machine creee pour l'image }
+  VirtName : String[60];
+  VirtMem : LongInt;
+  VirtOpen : Boolean;            { ouvrir Virtualisation a la fin (fenetre) }
+  VirtVbox : String;
   JFile : String;
   JName : String;              { nom de l'image dans le nuage }
   JRunning, JDone, JOk : Boolean;
@@ -7745,6 +7775,182 @@ Begin
   RunFileJob := True;
 End;
 
+
+{ --- Virtualisation (APPS/VIRTUAL.PAS) : machine pour l'image creee --- }
+
+{ dossier des machines de Virtualisation : C:\VMS, ou D:\VMS si C: est en
+  lecture seule (OS/2-0 amorce depuis son CD-ROM), comme VIRTUAL.EXE }
+Function VirtDir : String;
+Var K, H : LongInt; D : String;
+Begin
+  VirtDir := 'C:\VMS\';
+  For K := 0 To 1 Do
+  Begin
+    D := Chr(Ord('C') + K) + ':\VMS';
+    PMkDir(D);
+    If PCreate(D + '\VMS.TMP', H) Then
+    Begin
+      PClose(H);
+      Dummy := Ord(PDelete(D + '\VMS.TMP'));
+      VirtDir := D + '\';
+      Exit;
+    End;
+  End;
+End;
+
+{ formats que Virtualisation sait lire (disque brut, VHD fixe ou
+  dynamique, VDI) }
+Function VirtFormatOk(Fmt : LongInt) : Boolean;
+Begin
+  VirtFormatOk := (Fmt = FmRaw) Or (Fmt = FmVhdFixed) Or (Fmt = FmVhdDyn) Or (Fmt = FmVdi);
+End;
+
+Function FileDir(Const P : String) : String;
+Var K : LongInt;
+Begin
+  K := Length(P);
+  While (K > 0) And (P[K] <> '\') And (P[K] <> '/') Do Dec(K);
+  FileDir := Copy(P, 1, K);
+End;
+
+Function FileBase(Const P : String) : String;
+Var K, E : LongInt; S : String;
+Begin
+  K := Length(P);
+  While (K > 0) And (P[K] <> '\') And (P[K] <> '/') Do Dec(K);
+  S := Copy(P, K + 1, 255);
+  E := Length(S);
+  While (E > 0) And (S[E] <> '.') Do Dec(E);
+  If E > 0 Then S := Copy(S, 1, E - 1);
+  FileBase := S;
+End;
+
+{ uuid entre accolades, en minuscules (forme de VirtualBox) }
+Function VbUuid : String;
+Begin
+  VbUuid := '{' + NewUuid + '}';
+End;
+
+{ attribut XML : sans guillemets ni < > & }
+Function XmlSafe(Const S : String) : String;
+Var K : LongInt; R : String;
+Begin
+  R := '';
+  For K := 1 To Length(S) Do
+    If Not (S[K] In ['"', '<', '>', '&']) Then R := R + S[K];
+  XmlSafe := R;
+End;
+
+{ ecrit le .vbox (format de VirtualBox, comme VmSave de VIRTUAL.PAS) a
+  cote de l'image et l'inscrit dans OS2.INI (PM_Virtualisation) }
+Var
+  VbBuf : TBuf;
+
+Procedure VbW(Const S : String);
+Begin
+  BufAdd(VbBuf, S);
+  BufAdd(VbBuf, #13#10);
+End;
+
+Function VirtRegister : Boolean;
+Var H, K, N : LongInt; Vb, Fmt, Mu, Du, Nm, Loc : String;
+  {$IFDEF OS2PC}
+  Q : Array[0..299] Of Byte; Cur : String; Found : Boolean;
+  {$ENDIF}
+Begin
+  VirtRegister := False;
+  Vb := FileDir(JFile) + FileBase(JFile) + '.VBOX';
+  Case JFormat Of
+    FmVhdFixed, FmVhdDyn : Fmt := 'VHD';
+    FmVdi : Fmt := 'VDI';
+  Else
+    Fmt := 'RAW';
+  End;
+  Nm := XmlSafe(VirtName);
+  If Nm = '' Then Nm := FileBase(JFile);
+  If VirtMem < 16 Then VirtMem := 64;
+  If VirtMem > 128 Then VirtMem := 128;
+  Mu := VbUuid; Du := VbUuid;
+  Loc := Copy(JFile, Length(FileDir(JFile)) + 1, 255);
+  BufInit(VbBuf);
+  VbW('<?xml version="1.0"?>');
+  VbW('<!-- Virtualisation d''OS/2-0 (format de VirtualBox) : machine creee par l''Outil de migration -->');
+  VbW('<VirtualBox xmlns="http://www.virtualbox.org/" version="1.16-windows">');
+  VbW('  <Machine uuid="' + Mu + '" name="' + Nm + '" OSType="OS2Warp3" snapshotFolder="Snapshots">');
+  VbW('    <MediaRegistry>');
+  VbW('      <HardDisks>');
+  VbW('        <HardDisk uuid="' + Du + '" location="' + XmlSafe(Loc) + '" format="' + Fmt + '" type="Normal"/>');
+  VbW('      </HardDisks>');
+  VbW('    </MediaRegistry>');
+  VbW('    <Description distribution="OS2-Zero"/>');
+  VbW('    <Hardware>');
+  VbW('      <CPU>');
+  VbW('        <HardwareVirtExLargePages enabled="false"/>');
+  VbW('      </CPU>');
+  VbW('      <Memory RAMSize="' + IStr(VirtMem) + '"/>');
+  VbW('      <Boot>');
+  VbW('        <Order position="1" device="HardDisk"/>');
+  VbW('        <Order position="2" device="Floppy"/>');
+  VbW('      </Boot>');
+  VbW('      <Display VRAMSize="8"/>');
+  VbW('    </Hardware>');
+  VbW('    <StorageControllers>');
+  VbW('      <StorageController name="IDE" type="PIIX4" PortCount="2" useHostIOCache="true" Bootable="true">');
+  VbW('        <AttachedDevice type="HardDisk" hotpluggable="false" port="0" device="0">');
+  VbW('          <Image uuid="' + Du + '"/>');
+  VbW('        </AttachedDevice>');
+  VbW('      </StorageController>');
+  VbW('      <StorageController name="Floppy" type="I82078" PortCount="1" useHostIOCache="true" Bootable="true">');
+  VbW('        <AttachedDevice type="Floppy" hotpluggable="false" port="0" device="0">');
+  VbW('        </AttachedDevice>');
+  VbW('      </StorageController>');
+  VbW('    </StorageControllers>');
+  VbW('  </Machine>');
+  VbW('</VirtualBox>');
+  Dummy := Ord(PDelete(Vb));
+  If Not PCreate(Vb, H) Then
+  Begin
+    BufFree(VbBuf);
+    JobLog('Erreur : impossible d'''#130'crire ' + Vb + '.');
+    Exit;
+  End;
+  N := PWrite(H, VbBuf.P, VbBuf.Len);
+  PClose(H);
+  K := VbBuf.Len;
+  BufFree(VbBuf);
+  If N <> K Then
+  Begin
+    JobLog('Erreur : '#130'criture de ' + Vb + ' incompl'#138'te.');
+    Exit;
+  End;
+  VirtVbox := Vb;
+  JobLog('Machine virtuelle : ' + Nm + ' (' + IStr(VirtMem) + ' Mo, OS2-Zero) : ' + Vb);
+  {$IFDEF OS2PC}
+  { registre de Virtualisation : Machines=n, Machine0..n-1=chemin du .vbox }
+  FillChar(Q, SizeOf(Q), 0);
+  Dummy := PrfQueryProfileString(-1, Z('PM_Virtualisation'), Z2('Machines'), 0, LongInt(@Q), 290);
+  N := SVal(GetZ(LongInt(@Q)), 0);
+  If N < 0 Then N := 0;
+  Found := False;
+  For K := 0 To N - 1 Do
+  Begin
+    FillChar(Q, SizeOf(Q), 0);
+    Dummy := PrfQueryProfileString(-1, Z('PM_Virtualisation'), Z2('Machine' + IStr(K)), 0, LongInt(@Q), 290);
+    Cur := GetZ(LongInt(@Q));
+    If UpStr(Cur) = UpStr(Vb) Then Found := True;
+  End;
+  If Not Found Then
+  Begin
+    PutZ(LongInt(@Q), Vb);
+    Dummy := PrfWriteProfileString(-1, Z('PM_Virtualisation'), Z2('Machine' + IStr(N)), LongInt(@Q));
+    PutZ(LongInt(@Q), IStr(N + 1));
+    Dummy := PrfWriteProfileString(-1, Z('PM_Virtualisation'), Z2('Machines'), LongInt(@Q));
+  End;
+  JobLog('Ajout'#130'e '#133' Virtualisation (Syst'#138'me OS/2 -> Virtualisation).');
+  {$ENDIF}
+  VirtRegister := True;
+End;
+
 { --- verification avant le travail --- }
 
 Function JobCheck(Var Why : String) : Boolean;
@@ -7757,8 +7963,14 @@ Begin
     Why := 'taille du disque : de 64 Mo '#133' 64 Go';
     Exit;
   End;
-  If JDest = DsFile Then
+  If (JDest = DsVirt) And (JFile = '') Then JFile := VirtDir + 'OS2-0' + FmExt[JFormat];
+  If (JDest = DsFile) Or (JDest = DsVirt) Then
   Begin
+    If (JDest = DsVirt) And Not VirtFormatOk(JFormat) Then
+    Begin
+      Why := 'Virtualisation lit les images RAW, VHD et VDI (pas VMDK ni QCOW2)';
+      Exit;
+    End;
     If JFile = '' Then
     Begin
       Why := 'nom du fichier d''image manquant';
@@ -7807,7 +8019,7 @@ Begin
       Exit;
     End;
   End;
-  If (JDest <> DsFile) And (JName = '') Then JName := DefaultName;
+  If ((JDest = DsAws) Or (JDest = DsOci)) And (JName = '') Then JName := DefaultName;
   { nom d'une AMI : lettres, chiffres, espace et ( ) [ ] . / - _ ' @ (3 a 128 caracteres) }
   If JDest = DsAws Then
   Begin
@@ -7834,6 +8046,11 @@ Begin
       DsFile : JOk := RunFileJob;
       DsAws : JOk := RunAwsJob;
       DsOci : JOk := RunOciJob;
+      DsVirt :
+        Begin
+          JOk := RunFileJob;
+          If JOk Then JOk := VirtRegister;
+        End;
     End;
   HttpClose;
   If JOk Then JobLog('=== Termin'#130' (' + IStr((PTicks - T) Div 1000) + ' s) : ' + JResult)
@@ -7889,6 +8106,7 @@ Procedure CfgLoad;
 Var B : TBuf; S : String;
 Begin
   JDest := DsFile; JContent := CtSystem; JFormat := FmVdi; JSizeMb := 0;
+  VirtName := 'OS2-0 (migration)'; VirtMem := 64; VirtOpen := True;
   AwsRegion := 'us-east-1'; OciRegion := 'ca-toronto-1'; AwsVolType := 'gp3';
   If Not ReadFileBuf(DataDir + '\MIGTOOLS.INI', B, 65536) Then Exit;
   JDest := SVal(IniLine(B, 'Destination'), DsFile);
@@ -7905,7 +8123,9 @@ Begin
   OciFinger := IniLine(B, 'OciFingerprint'); OciKeyFile := IniLine(B, 'OciKeyFile');
   OciCompartment := IniLine(B, 'OciCompartment'); OciNs := IniLine(B, 'OciNamespace');
   OciBucket := IniLine(B, 'OciBucket'); OciUserName := IniLine(B, 'OciUserName');
-  If (JDest < 0) Or (JDest > 2) Then JDest := DsFile;
+  S := IniLine(B, 'VirtName'); If S <> '' Then VirtName := Copy(S, 1, 60);
+  VirtMem := SVal(IniLine(B, 'VirtMemMb'), 64);
+  If (JDest < 0) Or (JDest > DsVirt) Then JDest := DsFile;
   If (JContent < 0) Or (JContent > 2) Then JContent := CtSystem;
   If (JFormat < 0) Or (JFormat >= NFormats) Then JFormat := FmVdi;
   BufFree(B);
@@ -7926,6 +8146,7 @@ Begin
   W('OciRegion', OciRegion); W('OciAuth', IStr(OciMode)); W('OciTenancy', OciTenancy); W('OciUser', OciUser);
   W('OciFingerprint', OciFinger); W('OciKeyFile', OciKeyFile); W('OciCompartment', OciCompartment);
   W('OciNamespace', OciNs); W('OciBucket', OciBucket); W('OciUserName', OciUserName);
+  W('VirtName', VirtName); W('VirtMemMb', IStr(VirtMem));
   Dummy := Ord(WriteFileBuf(DataDir + '\MIGTOOLS.INI', B.P, B.Len));
   BufFree(B);
 End;
@@ -8030,6 +8251,7 @@ Begin
   WriteLn;
   WriteLn('  MIGTOOLS                fenetre et assistant (Presentation Manager)');
   WriteLn('  MIGTOOLS /DEST:FILE /FILE:C:\OS2-0.VDI /FORMAT:VDI /SIZE:1G /CONTENT:SYSTEM');
+  WriteLn('  MIGTOOLS /DEST:VIRT [/FILE:C:\VMS\OS2-0.VDI] [/VMNAME:nom] [/VMMEM:64]  (machine de Virtualisation)');
   WriteLn('  MIGTOOLS /DEST:AWS /REGION:ca-central-1 /KEY:AKIA... (cle secrete : SET AWS_SECRET_ACCESS_KEY)');
   WriteLn('  MIGTOOLS /DEST:OCI /REGION:ca-toronto-1 /TENANCY:ocid1... /USER:ocid1... /KEYFILE:C:\OCI.PEM');
   WriteLn('           /BUCKET:seau [/COMPARTMENT:ocid1...] [/NAMESPACE:ns]');
@@ -8090,8 +8312,11 @@ Begin
     Begin
       OptCli := True;
       V := UpStr(V);
-      If V = 'AWS' Then JDest := DsAws Else If V = 'OCI' Then JDest := DsOci Else JDest := DsFile;
+      If V = 'AWS' Then JDest := DsAws Else If V = 'OCI' Then JDest := DsOci
+      Else If V = 'VIRT' Then JDest := DsVirt Else JDest := DsFile;
     End
+    Else If Copy(U, 1, 8) = '/VMNAME:' Then VirtName := Copy(V, 1, 60)
+    Else If Copy(U, 1, 7) = '/VMMEM:' Then VirtMem := SVal(V, 64)
     Else If Copy(U, 1, 9) = '/CONTENT:' Then
     Begin
       V := UpStr(V);
@@ -8170,7 +8395,7 @@ Const
   WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A; WM_CONTROL = $0030; WM_CHAR = $007A;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MENU = 4; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10;
   FCF_MAXBUTTON = $20; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
-  HWND_DESKTOP = 1; HWND_TOP = 3;
+  HWND_DESKTOP = 1; HWND_TOP = 3; HWND_BOTTOM = 4;
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000; WS_GROUP = $00010000;
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
@@ -8255,27 +8480,6 @@ Var
   TestMsg : String;
   SysInfo : String;
 
-Procedure PutZ(A : LongInt; S : String);
-Var K : LongInt; P : PBytes;
-Begin
-  P := Pointer(A);
-  For K := 1 To Length(S) Do P^[K - 1] := Ord(S[K]);
-  P^[Length(S)] := 0;
-End;
-
-Function GetZ(A : LongInt) : String;
-Var S : String; P : PBytes; K : LongInt;
-Begin
-  S := ''; K := 0;
-  P := Pointer(A);
-  While (P^[K] <> 0) And (K < 255) Do
-  Begin
-    S := S + Chr(P^[K]);
-    Inc(K);
-  End;
-  GetZ := S;
-End;
-
 Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
 Var Ow : LongInt;
 Begin
@@ -8350,6 +8554,11 @@ Begin
       Begin
         FixExt;
         Dests := FmName[JFormat] + ' : ' + JFile;
+      End;
+    DsVirt :
+      Begin
+        FixExt;
+        Dests := 'Virtualisation : ' + JFile;
       End;
     DsAws : Dests := 'AWS, r'#130'gion ' + AwsRegion + ' (AMI ' + JName + ')';
   Else
@@ -8454,15 +8663,20 @@ Begin
   MenuItem(cmWizard, Not JRunning);
   MenuItem(cmStart, Not JRunning);
   MenuItem(cmCancel, JRunning);
-  MenuItem(cmTest, (Not JRunning) And (JDest <> DsFile));
+  MenuItem(cmTest, (Not JRunning) And ((JDest = DsAws) Or (JDest = DsOci)));
 End;
 
 { --- controles des boites --- }
 
+{ controle de la boite : place en dessous des precedents (HWND_BOTTOM),
+  comme une boite de dialogue de PM : l'ordre des freres est celui de la
+  creation, et un groupe de boutons radio va de celui qui a WS_GROUP au
+  prochain WS_GROUP (avec HWND_TOP, l'ordre etait inverse et plusieurs
+  boutons d'un meme groupe pouvaient rester coches) }
 Function Ctl(Cls : LongInt; T : String; Style, X, YTop, W, H, Id : LongInt) : LongInt;
 Var C : LongInt;
 Begin
-  C := WinCreateWindow(DlgCl, Cls, Z(T), WS_VISIBLE Or Style, X, DlgH - YTop - H, W, H, DlgCl, HWND_TOP, Id, 0, 0);
+  C := WinCreateWindow(DlgCl, Cls, Z(T), WS_VISIBLE Or Style, X, DlgH - YTop - H, W, H, DlgCl, HWND_BOTTOM, Id, 0, 0);
   If (NDlgCtl < 40) And (C <> 0) And ((Style And WS_TABSTOP) <> 0) Then
   Begin
     DlgCtl[NDlgCtl] := C;
@@ -8607,6 +8821,24 @@ End;
 
 { --- la tache de migration --- }
 
+{ lance un programme sans l'attendre (DosExecPgm asynchrone) }
+Function RunProg(Exe, Arg : String) : Boolean;
+Var Args : Array[0..599] Of Byte; Res : Array[0..1] Of LongInt; Fail : Array[0..259] Of Byte; K, P : LongInt;
+Begin
+  P := 0;
+  For K := 1 To Length(Exe) Do
+  Begin
+    Args[P] := Ord(Exe[K]); Inc(P);
+  End;
+  Args[P] := 0; Inc(P);
+  For K := 1 To Length(Arg) Do
+  Begin
+    Args[P] := Ord(Arg[K]); Inc(P);
+  End;
+  Args[P] := 0; Args[P + 1] := 0;
+  RunProg := DosExecPgm(LongInt(@Fail), 260, 1, LongInt(@Args), 0, LongInt(@Res), Z(Exe)) = 0;
+End;
+
 Procedure JobRun;
 Begin
   YieldHab := Hab; YieldLast := 0; YieldBusy := False;
@@ -8620,6 +8852,9 @@ Begin
     FillChar(AwsTok.P^[0], AwsTok.Len, 0); AwsTok.Len := 0;
   End;
   Dummy := WinPostMsg(MainCl, WM_TIMER, 1, 0);
+  If JOk And (JDest = DsVirt) And VirtOpen And (Not YieldQuit) And (VirtVbox <> '') Then
+    If Not RunProg('C:\VIRTUAL.EXE', '/ADD:' + VirtVbox) Then
+      JobLog('Virtualisation (C:\VIRTUAL.EXE) n''a pas pu '#136'tre ouverte.');
   { fenetre fermee pendant la tache }
   If YieldQuit Then Dummy := WinPostMsg(MainCl, WM_QUIT, 0, 0);
 End;
@@ -8683,15 +8918,17 @@ Begin
         Dummy := Radio(idR0, DsName[DsFile], JDest = DsFile, True, WizX + 10, 40);
         Dummy := Radio(idR0 + 1, DsName[DsAws], JDest = DsAws, False, WizX + 10, 64);
         Dummy := Radio(idR0 + 2, DsName[DsOci], JDest = DsOci, False, WizX + 10, 88);
-        Lbl('Format du fichier d''image :', WizX, 124, 300);
-        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 146, 420, 118, idList);
+        Dummy := Radio(idR0 + 3, DsName[DsVirt], JDest = DsVirt, False, WizX + 10, 112);
+        Lbl('Format du fichier d''image :', WizX, 142, 300);
+        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 162, 420, 106, idList);
         FillFormats;
-        Lbl('Fichier :', WizX, 276, 80);
+        Lbl('Fichier :', WizX, 278, 80);
         FixExt;
-        Dummy := Entry(idE0, JFile, WizX + 80, 276, 360, 0);
+        Dummy := Entry(idE0, JFile, WizX + 80, 278, 360, 0);
         Lbl('AWS : instantan'#130' EBS, puis image AMI.', WizX, 306, 440);
-        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 326, 440);
-        Lbl('Formats dynamiques : blocs non vides seulement.', WizX, 346, 440);
+        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 324, 440);
+        Lbl('Virtualisation : RAW, VHD ou VDI, machine ajout'#130'e.', WizX, 342, 440);
+        Lbl('Formats dynamiques : blocs non vides seulement.', WizX, 360, 440);
       End;
     2 :
       Begin
@@ -8734,6 +8971,21 @@ Begin
       Begin
         Lbl('Aucune connexion n'#130'cessaire : l''image est '#130'crite dans', WizX, 14, 440);
         Lbl(JFile, WizX + 10, 38, 430);
+      End
+      Else If JDest = DsVirt Then
+      Begin
+        Lbl('Machine virtuelle ajout'#130'e '#133' Virtualisation :', WizX, 14, 440);
+        Lbl('Nom :', WizX, 46, 150); Dummy := Entry(idE0, VirtName, WizX + 150, 46, 290, 0);
+        Lbl('M'#130'moire (Mo) :', WizX, 76, 150); Dummy := Entry(idE0 + 1, IStr(VirtMem), WizX + 150, 76, 80, 0);
+        Lbl('16 '#133' 128 (64 conseill'#130's)', WizX + 240, 76, 200);
+        Lbl('Disque :', WizX, 106, 150); Lbl(JFile, WizX + 150, 106, 290);
+        Dummy := Ctl(WC_BUTTON, 'Ouvrir Virtualisation '#133' la fin', BS_AUTOCHECKBOX Or WS_TABSTOP, WizX, 140, 300, 20,
+                     idR0 + 4);
+        GrayBg(WinWindowFromID(DlgCl, idR0 + 4));
+        If VirtOpen Then Dummy := WinSendMsg(WinWindowFromID(DlgCl, idR0 + 4), BM_SETCHECK, 1, 0);
+        Lbl('Fichier .VBOX (format de VirtualBox) '#130'crit', WizX, 180, 440);
+        Lbl(#133' c'#147't'#130' du disque ; type OS/2 Warp 3 ;', WizX, 198, 440);
+        Lbl('amor'#135'age par le disque dur.', WizX, 216, 440);
       End
       Else If JDest = DsAws Then
       Begin
@@ -8803,11 +9055,18 @@ Begin
   Case WizPage Of
     1 :
       Begin
-        If Checked(idR0 + 1) Then JDest := DsAws Else If Checked(idR0 + 2) Then JDest := DsOci Else JDest := DsFile;
+        If Checked(idR0 + 1) Then JDest := DsAws Else If Checked(idR0 + 2) Then JDest := DsOci
+        Else If Checked(idR0 + 3) Then JDest := DsVirt Else JDest := DsFile;
         K := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
         If (K >= 0) And (K < NFormats) Then JFormat := K;
         JFile := CtlText(idE0);
-        If JDest = DsFile Then
+        If (JDest = DsVirt) And Not VirtFormatOk(JFormat) Then
+        Begin
+          Dummy := Ask('Virtualisation lit les images RAW/IMG, VHD (fixe ou dynamique) et VDI : choisissez l''un ' +
+                       'de ces formats (VDI dynamique conseill'#130').', 'Destination', MB_OK Or MB_ICONERROR);
+          Exit;
+        End;
+        If (JDest = DsFile) Or (JDest = DsVirt) Then
         Begin
           FixExt;
           If (Length(JFile) < 4) Or (JFile[2] <> ':') Then
@@ -8820,11 +9079,42 @@ Begin
       End;
     2 :
       Begin
-        V := SVal(CtlText(idE0), -1);
-        If Checked(idR0 + 1) Then V := V * 1024;
+        { nombre, avec une unite au besoin (100M, 100 Mo, 2G, 2 Go) ; sans
+          unite, celle du bouton coche }
+        S := UpStr(CtlText(idE0));
+        K := 0;
+        While (Length(S) > 0) And (S[Length(S)] In ['O', 'B', ' ']) Do S := Copy(S, 1, Length(S) - 1);
+        If (Length(S) > 0) And (S[Length(S)] = 'M') Then K := 1
+        Else If (Length(S) > 0) And (S[Length(S)] = 'G') Then K := 2;
+        If K > 0 Then S := Copy(S, 1, Length(S) - 1);
+        V := SVal(S, -1);
+        If V <= 0 Then
+        Begin
+          Dummy := Ask('Indiquez la taille par un nombre entier, en Mo ou en Go (par exemple 512 Mo ou 2 Go).',
+                       'Taille', MB_OK Or MB_ICONERROR);
+          Exit;
+        End;
+        If (K = 0) And Checked(idR0 + 1) Then
+        Begin
+          { Go coche avec un nombre qui ne peut etre que des Mo (100 Go et plus
+            depasse le maximum) : proposer des Mo }
+          If (V > MaxSizeMb Div 1024) And (V >= 64) And (V <= MaxSizeMb) Then
+          Begin
+            If Ask(IStr(V) + ' Go d'#130'passe 64 Go. Vouliez-vous dire ' + IStr(V) + ' Mo ?',
+                   'Taille', MB_YESNO Or MB_ICONQUESTION) <> MBID_YES Then Exit;
+            K := 1;
+          End
+          Else K := 2;
+        End;
+        If K = 2 Then V := V * 1024;
         If (V < 64) Or (V > MaxSizeMb) Then
         Begin
-          Dummy := Ask('La taille doit aller de 64 Mo '#133' 64 Go.', 'Taille', MB_OK Or MB_ICONERROR);
+          If V < 64 Then
+            Dummy := Ask(IStr(V) + ' Mo est trop petit : la taille doit aller de 64 Mo '#133' 64 Go.', 'Taille',
+                         MB_OK Or MB_ICONERROR)
+          Else
+            Dummy := Ask(IStr(V Div 1024) + ' Go est trop grand : la taille doit aller de 64 Mo '#133' 64 Go.', 'Taille',
+                         MB_OK Or MB_ICONERROR);
           Exit;
         End;
         JSizeMb := V;
@@ -8846,7 +9136,20 @@ Begin
         End;
       End;
     4 :
-      If JDest = DsAws Then
+      If JDest = DsVirt Then
+      Begin
+        VirtName := Copy(CtlText(idE0), 1, 60);
+        If VirtName = '' Then VirtName := 'OS2-0 (migration)';
+        V := SVal(CtlText(idE0 + 1), -1);
+        If (V < 16) Or (V > 128) Then
+        Begin
+          Dummy := Ask('La m'#130'moire de la machine va de 16 '#133' 128 Mo.', 'Virtualisation', MB_OK Or MB_ICONERROR);
+          Exit;
+        End;
+        VirtMem := V;
+        VirtOpen := Checked(idR0 + 4);
+      End
+      Else If JDest = DsAws Then
       Begin
         AwsRegion := LoStr(CtlText(idE0)); AwsKey := CtlText(idE0 + 1); AwsSecret := CtlText(idE0 + 2);
         CtlTextBuf(idE0 + 3, AwsTok);
@@ -8964,7 +9267,20 @@ Begin
     WM_PAINT : PaintDlg(H);
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
     WM_CONTROL :
-      If ((Mp1 And $FFFF) = idList) And (((Mp1 Shr 16) And $FFFF) = LN_SELECT) And (WizPage = 1) Then
+      If ((Mp1 And $FFFF) = idR0 + 3) And (WizPage = 1) Then
+      Begin
+        { Virtualisation : format qu'elle lit et dossier de ses machines }
+        If Not VirtFormatOk(JFormat) Then
+        Begin
+          JFormat := FmVdi;
+          Dummy := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_SELECTITEM, JFormat, 1);
+        End;
+        JFile := CtlText(idE0);
+        If (JFile = '') Or (UpStr(Copy(JFile, 1, 9)) = 'D:\OS2-0.') Then JFile := VirtDir + 'OS2-0';
+        FixExt;
+        SetCtl(idE0, JFile);
+      End
+      Else If ((Mp1 And $FFFF) = idList) And (((Mp1 Shr 16) And $FFFF) = LN_SELECT) And (WizPage = 1) Then
       Begin
         JFormat := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
         If (JFormat < 0) Or (JFormat >= NFormats) Then JFormat := FmVdi;
