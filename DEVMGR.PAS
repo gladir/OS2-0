@@ -20,8 +20,8 @@ Program DEVMGR;
   PCI (configuration par les ports CF8h/CFCh), la zone de donnees du BIOS
   (ports serie et parallele), les disques du noyau (KrnDiskCtl) et les
   pilotes eux-memes : VBOXGST.DLL (VirtualBox), VMWTOOLS.DLL (VMware
-  Workstation), E1000.DLL et PCNET.DLL
-  (reseau), MDM.DLL (son), VIOCALLS.DLL (affichage).
+  Workstation), E1000.DLL, PCNET.DLL, ENA.DLL (AWS EC2 Nitro) et
+  XENNET.DLL (Xen, AWS EC2 t2) (reseau), MDM.DLL (son), VIOCALLS.DLL (affichage).
   Souris ou fleches : choisir un peripherique ; F5 : actualiser. }
 
 Const
@@ -381,6 +381,14 @@ Begin
       If D = $1111 Then PciName := 'Adaptateur graphique standard (QEMU, Bochs : VBE DISPI)';
     $1B36 :
       If D = $0100 Then PciName := 'Adaptateur graphique QXL' Else If D = $000D Then PciName := 'Controleur USB xHCI (QEMU)';
+    $1D0F :
+      Case D Of
+        $EC20, $EC21, $0EC2, $1EC2 : PciName := 'Amazon Elastic Network Adapter (ENA, EC2 Nitro)';
+        $8061 : PciName := 'Controleur NVMe Amazon EBS';
+        $CD01 : PciName := 'Controleur NVMe Amazon (stockage d''instance)';
+      End;
+    $5853 :
+      If (D = $0001) Or (D = $0002) Then PciName := 'Carte de la plate-forme Xen (HVM)';
     $1AF4 :
       If D = $1000 Then PciName := 'Carte reseau virtio' Else If D = $1050 Then PciName := 'Adaptateur graphique virtio';
     $1022 :
@@ -546,11 +554,13 @@ Begin
             End
             Else If Cc = 2 Then
             Begin
-              If (Id = $20001022) Or ((Id And $FFFF) = $8086) Then
+              If (Id = $20001022) Or ((Id And $FFFF) = $8086) Or ((Id And $FFFF) = $1D0F) Then
               Begin
-                If Id = $20001022 Then Drv := 'PCNET.DLL' Else Drv := 'E1000.DLL';
+                If Id = $20001022 Then Drv := 'PCNET.DLL' Else If (Id And $FFFF) = $1D0F Then Drv := 'ENA.DLL'
+                Else Drv := 'E1000.DLL';
                 Drv := Drv + ' (pile TCPIP32.DLL)';
-                If Id = $20001022 Then NetFn := DrvEntry('PCNET') Else NetFn := DrvEntry('E1000');
+                If Id = $20001022 Then NetFn := DrvEntry('PCNET') Else If (Id And $FFFF) = $1D0F Then NetFn := DrvEntry('ENA')
+                Else NetFn := DrvEntry('E1000');
                 If NetFn <> 0 Then
                 Begin
                   Pk[0] := 1;
@@ -571,6 +581,28 @@ Begin
                 Info := 'Carte son utilisee par MDM.DLL : ' + GetZ(LongInt(@TxtBuf));
                 Ok := 1;
               End;
+            End
+            Else If (Id = $00015853) Or (Id = $00025853) Then
+            Begin
+              { carte reseau paravirtuelle de Xen : par cette carte (table
+                d'autorisations) et le xenstore }
+              Drv := 'XENNET.DLL (pile TCPIP32.DLL)';
+              NetFn := DrvEntry('XENNET');
+              If NetFn <> 0 Then
+              Begin
+                Pk[0] := 1;
+                If CallPtr1(NetFn, LongInt(@Pk)) = 0 Then Ok := 1;
+                Pk[0] := 5; Pk[2] := LongInt(@TxtBuf); Pk[3] := 200;
+                Dummy := CallPtr1(NetFn, LongInt(@Pk));
+                Info := GetZ(LongInt(@TxtBuf));
+              End
+              Else Info := 'Le pilote n''est pas installe.';
+            End
+            Else If (Cc = 1) And (((Cls Shr 16) And 255) = 8) Then
+            Begin
+              Drv := 'Noyau (OS2KRNL) : INT 13h du BIOS';
+              Info := 'Disque NVMe lu par le BIOS (EC2 Nitro, QEMU nvme) : pas de pilote NVMe propre';
+              Ok := 1;
             End
             Else If (Cc = 1) And (((Cls Shr 16) And 255) = 1) Then
             Begin
