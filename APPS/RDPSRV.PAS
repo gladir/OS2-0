@@ -27,6 +27,8 @@ Program RdpSrv;
                           cree ou change un utilisateur (installation
                           automatisee) puis quitte ;
     RDPSRV /DELUSER:nom   supprime un utilisateur puis quitte ;
+                          (nom avec espaces entre guillemets :
+                          /ADDUSER:"Jean Tremblay", comme sous Windows) ;
     RDPSRV /SELFTEST      verifie MD4, MD5, HMAC-MD5, RC4, SHA-256, NTLMv2
                           et le codage RLE (resultat sur la sortie) ;
     RDPSRV /?             aide des parametres.
@@ -3430,13 +3432,23 @@ Begin
   For K := 0 To NUsers - 1 Do If UpStr(UName[K]) = UpStr(S) Then UserFind := K;
 End;
 
+{ regle de Windows : 1 a 20 caracteres, espaces permis a l'interieur
+  ("Jean Tremblay"), sans " / \ [ ] : ; | = , + * ? < > @ ni caracteres
+  de controle ; pas seulement des points ou des espaces. Lettres
+  accentuees refusees : le client les envoie en Unicode et le hachage
+  NTLMv2 met le nom en majuscules (A..Z seulement ici). }
 Function UserNameOk(S : String) : Boolean;
-Var K : LongInt; Ok : Boolean;
+Var K : LongInt; Ok, Vis : Boolean;
 Begin
-  Ok := (Length(S) >= 1) And (Length(S) <= 20);
+  Ok := (Length(S) >= 1) And (Length(S) <= 20) And (S[1] <> ' ') And (S[Length(S)] <> ' ');
+  Vis := False;
   For K := 1 To Length(S) Do
-    If Not (S[K] In ['A'..'Z', 'a'..'z', '0'..'9', '.', '_', '-']) Then Ok := False;
-  UserNameOk := Ok;
+  Begin
+    If (Ord(S[K]) < 32) Or (Ord(S[K]) > 126) Then Ok := False
+    Else If S[K] In ['"', '/', '\', '[', ']', ':', ';', '|', '=', ',', '+', '*', '?', '<', '>', '@'] Then Ok := False;
+    If (S[K] <> ' ') And (S[K] <> '.') Then Vis := True;
+  End;
+  UserNameOk := Ok And Vis;
 End;
 
 { regle des mots de passe : 8 caracteres au moins, lettres et chiffres ;
@@ -3461,9 +3473,11 @@ Function UserSet(Nm, Pw : String) : String;
 Var K : LongInt; S : String;
 Begin
   UserSet := '';
+  Nm := Trim(Nm);
   If Not UserNameOk(Nm) Then
   Begin
-    UserSet := 'Nom d''utilisateur invalide (1 '#133' 20 lettres, chiffres, point, tiret ou soulign'#130').';
+    UserSet := 'Nom d''utilisateur invalide : 1 '#133' 20 caract'#138'res, espaces permis, sans accents ni ' +
+               '" / \ [ ] : ; | = , + * ? < > @.';
     Exit;
   End;
   S := PasswordProblem(Pw);
@@ -3493,6 +3507,7 @@ Function UserDel(Nm : String) : Boolean;
 Var K, J : LongInt;
 Begin
   UserDel := False;
+  Nm := Trim(Nm);
   K := UserFind(Nm);
   If K < 0 Then Exit;
   For J := K To NUsers - 2 Do
@@ -5624,6 +5639,7 @@ Begin
   WriteLn('  RDPSRV /MIN            fenetre reduite (avec /START)');
   WriteLn('  RDPSRV /ADDUSER:nom /PASSWORD:motdepasse   creer ou changer un compte');
   WriteLn('  RDPSRV /DELUSER:nom    supprimer un compte');
+  WriteLn('  (nom avec espaces entre guillemets : /ADDUSER:"Jean Tremblay")');
   WriteLn('  RDPSRV /SELFTEST       essais des algorithmes');
   WriteLn('  RDPSRV /?              cette aide');
   WriteLn;
@@ -5635,14 +5651,37 @@ Var
   OptStart, OptMin, OptQuit : Boolean;
   OptPort : LongInt;
 
+{ valeur d'un parametre /XXX:valeur ; entre guillemets elle peut
+  contenir des espaces : /ADDUSER:"Jean Tremblay" ou "/ADDUSER:Jean Tremblay"
+  (les morceaux suivants de la ligne sont alors recolles) }
+Function ArgVal(A : String; P : LongInt; Var K : LongInt) : String;
+Var V : String;
+Begin
+  V := Copy(A, P, 255);
+  If (V <> '') And (V[1] = '"') Then
+  Begin
+    Delete(V, 1, 1);
+    While ((V = '') Or (V[Length(V)] <> '"')) And (K < ParamCount) Do
+    Begin
+      Inc(K);
+      V := V + ' ' + ParamStr(K);
+    End;
+    If (V <> '') And (V[Length(V)] = '"') Then Delete(V, Length(V), 1);
+  End;
+  ArgVal := V;
+End;
+
 Procedure ParseArgs;
 Var K : LongInt; A, U, Nm, Pw : String; Act : LongInt;
 Begin
   OptStart := False; OptMin := False; OptQuit := False; OptPort := 0;
   Act := 0; Nm := ''; Pw := '';
-  For K := 1 To ParamCount Do
+  K := 0;
+  While K < ParamCount Do
   Begin
+    Inc(K);
     A := ParamStr(K);
+    If (Length(A) >= 2) And (A[1] = '"') And (A[Length(A)] = '"') Then A := Copy(A, 2, Length(A) - 2);
     U := UpStr(A);
     If (U = '/?') Or (U = '-?') Or (U = '/H') Or (U = '/HELP') Or (U = '--HELP') Then
     Begin
@@ -5664,13 +5703,13 @@ Begin
     End
     Else If Copy(U, 1, 9) = '/ADDUSER:' Then
     Begin
-      Act := 1; Nm := Copy(A, 10, 64);
+      Act := 1; Nm := ArgVal(A, 10, K);
     End
     Else If Copy(U, 1, 9) = '/DELUSER:' Then
     Begin
-      Act := 2; Nm := Copy(A, 10, 64);
+      Act := 2; Nm := ArgVal(A, 10, K);
     End
-    Else If Copy(U, 1, 10) = '/PASSWORD:' Then Pw := Copy(A, 11, 128)
+    Else If Copy(U, 1, 10) = '/PASSWORD:' Then Pw := ArgVal(A, 11, K)
     Else If U = '/SELFTEST' Then
     Begin
       SelfTest;

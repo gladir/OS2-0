@@ -1575,6 +1575,10 @@ la fois, journal RDPSRV.LOG. Ecran en bitmaps RLE de 16 bits (tuiles
 qui changent), VGA 16 couleurs ou VESA 8 a 32 bits ; clavier et souris
 rendus au noyau (KrnKbdCtl 5, paquets absolus de MOUCALLS.DLL).
 Fichiers : C:\RDPSRV (ou D:\RDPSRV) : RDPSRV.CFG, .USR, .PEM, .LOG.
+Noms d'utilisateur comme sous Windows : 1 a 20 caracteres, espaces
+permis ("Jean Tremblay"), sans accents ni " / \ [ ] : ; | = , + * ? < > @ ;
+majuscules et minuscules confondues. En ligne de commande, nom avec
+espaces entre guillemets : RDPSRV /ADDUSER:"Jean Tremblay" /PASSWORD:mot.
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------
