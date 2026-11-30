@@ -49,6 +49,8 @@ qemu-system-i386 -m 64 -hda disque.img</pre>
 
 Sous Windows, <code>KERNEL\BUILD.BAT</code> fait la même construction. La documentation complète d'OS2-0 est dans <a href="IMAGE/LISEZMOI.TXT">IMAGE/LISEZMOI.TXT</a>, également copiée sur le CD-ROM.
 
+Les conventions du projet (langue, un programme par fichier Pascal, OS2PC, intégration au bureau et à l'installation, documentation toujours complétée, essais dans QEMU) sont décrites dans <a href="CLAUDE.md">CLAUDE.md</a>, à lire avant de contribuer.
+
 <h2>Liste des fichiers</h2>
 
 Voici la liste des différents fichiers proposés dans OS2-0 :
