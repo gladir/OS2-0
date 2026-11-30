@@ -1,0 +1,162 @@
+<%
+{ UniPascal - deploiement de la personnalisation d'un environnement vers un
+  autre (par exemple DEV vers PROD), pour UniPascal Administration :
+      WEBSRV /PSPOUT journal.txt C:\SERVER\UNIPASCAL\WEB\ADMIN\DEPLOY.PSP "src=DEV&dst=PROD&mode=preview"
+  - src, dst : nom de l'environnement (ENVS\<NOM>) ; * ou le nom de
+    l'environnement principal (PROD par defaut) designe la base principale DB ;
+  - mode=preview : analyse seulement (rien n'est modifie) : entites
+    ajoutees, mises a jour ou propres a la cible, champs ajoutes, nombre de
+    vues, formulaires, flux de travail, commandes, relations, composants,
+    applications et ressources Web de part et d'autre ;
+  - mode=deploy : EnvDeploy (UPENV) comme Studio > Environnements >
+    Deployer, la source etant l'environnement courant ; donnees de la
+    cible conservees et converties.
+  Ligne de commande seulement (variable du serveur PSP_CLI, que le reseau
+  ne peut pas fournir) ou administrateur connecte. Une ligne qui contient
+  *** est une erreur (UniPascal Administration la signale). }
+Uses UpCore, UpDb, UpSchema, UpMeta, UpEnv, UpSec;
+
+Var
+  Src, Dst, Mode, Rep, Err, Names, Nm, NewE, UpdE, KeepE : String;
+  SC, TC : DatabaseConnection;
+  Rs, Rt : RecordSet;
+  NNew, NUpd, NKeep, NFldNew, Sid, Tid, K : Integer;
+
+Function EnvArg(S : String) : String;
+Begin
+  S := UpperCase(Trim(S));
+  If (S = '*') Or (S = '') Or (S = UpperCase(MainEnvName)) Then S := '';
+  EnvArg := S;
+End;
+
+Function Cnt(C : DatabaseConnection; Table : String) : Integer;
+Var R : RecordSet;
+Begin
+  R := C.Query('SELECT COUNT(*) FROM ' + Table);
+  If R.Eof Then Cnt := 0 Else Cnt := StrToIntDef(R[0], 0);
+  R.Close;
+End;
+
+{ premiere colonne de la premiere ligne, en entier (0 : aucune) }
+Function Num(C : DatabaseConnection; Sql : String) : Integer;
+Var R : RecordSet;
+Begin
+  R := C.Query(Sql);
+  If R.Eof Then Num := 0 Else Num := StrToIntDef(R[0], 0);
+  R.Close;
+End;
+
+Procedure Line(Lbl, Table : String);
+Begin
+  WriteLn('  ' + Lbl + ' : ' + IntToStr(Cnt(SC, Table)) + ' dans ' + EnvDisplay(Src) + ', ' + IntToStr(Cnt(TC, Table)) +
+          ' dans ' + EnvDisplay(Dst));
+End;
+
+Begin
+  If (Request.ServerVariables('PSP_CLI') <> '1') And Not Can('ADMIN', 'W') Then
+  Begin
+    WriteLn('*** Deploiement reserve a UniPascal Administration ou a un administrateur.');
+    Response.End;
+  End;
+  Src := EnvArg(Param('src'));
+  Dst := EnvArg(Param('dst'));
+  Mode := LowerCase(Param('mode'));
+  WriteLn('Deploiement UniPascal : ' + EnvDisplay(Src) + ' -> ' + EnvDisplay(Dst) + ' (' + NowIso + ')');
+  If Not EnvExists(Src) Then
+  Begin
+    WriteLn('*** Environnement source inconnu : ' + Param('src'));
+    Response.End;
+  End;
+  If Not EnvExists(Dst) Then
+  Begin
+    WriteLn('*** Environnement cible inconnu : ' + Param('dst'));
+    Response.End;
+  End;
+  If Src = Dst Then
+  Begin
+    WriteLn('*** La source et la cible sont le meme environnement.');
+    Response.End;
+  End;
+  SC := Database.Connect('FOLDER=' + EnvFolder(Src));
+  TC := Database.Connect('FOLDER=' + EnvFolder(Dst));
+  If Mode = 'preview' Then
+  Begin
+    { entites : par leur nom (cle du deploiement) }
+    NNew := 0; NUpd := 0; NKeep := 0; NFldNew := 0;
+    NewE := ''; UpdE := ''; KeepE := ''; Names := '|';
+    Rs := SC.Query('SELECT Id, Name FROM StdEntity ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      Nm := Rs['Name'];
+      Sid := StrToIntDef(Rs['Id'], 0);
+      Names := Names + UpperCase(Nm) + '|';
+      Rt := TC.Query('SELECT Id FROM StdEntity WHERE Name = ' + SqlS(Nm));
+      If Rt.Eof Then
+      Begin
+        NNew := NNew + 1;
+        NewE := NewE + ' ' + Nm;
+        NFldNew := NFldNew + Num(SC, 'SELECT COUNT(*) FROM StdField WHERE EntityId = ' + IntToStr(Sid));
+      End
+      Else
+      Begin
+        Tid := StrToIntDef(Rt['Id'], 0);
+        NUpd := NUpd + 1;
+        UpdE := UpdE + ' ' + Nm;
+        { champs de la source absents de la cible }
+        K := 0;
+        Rt.Close;
+        Rt := SC.Query('SELECT Name FROM StdField WHERE EntityId = ' + IntToStr(Sid));
+        While Not Rt.Eof Do
+        Begin
+          If Num(TC, 'SELECT COUNT(*) FROM StdField WHERE EntityId = ' + IntToStr(Tid) + ' AND Name = ' + SqlS(Rt['Name'])) = 0 Then
+            K := K + 1;
+          Rt.Next;
+        End;
+        NFldNew := NFldNew + K;
+      End;
+      Rt.Close;
+      Rs.Next;
+    End;
+    Rs.Close;
+    Rs := TC.Query('SELECT Name FROM StdEntity ORDER BY Name');
+    While Not Rs.Eof Do
+    Begin
+      If Pos('|' + UpperCase(Rs['Name']) + '|', Names) = 0 Then
+      Begin
+        NKeep := NKeep + 1;
+        KeepE := KeepE + ' ' + Rs['Name'];
+      End;
+      Rs.Next;
+    End;
+    Rs.Close;
+    WriteLn('Analyse (aucune modification) :');
+    WriteLn('  Entites ajoutees a la cible : ' + IntToStr(NNew) + IfS(NewE <> '', ' (' + Trim(NewE) + ')', ''));
+    WriteLn('  Entites mises a jour : ' + IntToStr(NUpd) + IfS(UpdE <> '', ' (' + Clip(Trim(UpdE), 150) + ')', ''));
+    WriteLn('  Entites propres a la cible (conservees) : ' + IntToStr(NKeep) + IfS(KeepE <> '', ' (' + Trim(KeepE) + ')', ''));
+    WriteLn('  Champs ajoutes : ' + IntToStr(NFldNew));
+    Line('Vues', 'StdView');
+    Line('Formulaires', 'StdForm');
+    Line('Formulaires concus', 'StdFormDef');
+    Line('Flux de travail', 'StdWorkflow');
+    Line('Commandes', 'StdCommand');
+    Line('Relations', 'StdRel');
+    Line('Composants', 'StdComponent');
+    Line('Applications', 'StdApp');
+    Line('Ressources Web', 'StdResource');
+    WriteLn('Les donnees d''affaires de ' + EnvDisplay(Dst) + ' sont conservees (tables republiees et converties).');
+  End
+  Else If Mode = 'deploy' Then
+  Begin
+    { la source devient l'environnement courant (comme dans le Studio) }
+    CurEnv := Src;
+    Db := SC;
+    If EnvDeploy(Dst, Rep, Err) Then
+    Begin
+      WriteLn('Personnalisation deployee vers ' + EnvDisplay(Dst) + ' : ' + Rep + '.');
+      Audit('Environnement', 0, 'Deploiement', EnvDisplay(Src) + ' -> ' + EnvDisplay(Dst) + ' (UniPascal Administration)');
+    End
+    Else WriteLn('*** Deploiement refuse : ' + Err);
+  End
+  Else WriteLn('*** Mode inconnu (preview ou deploy) : ' + Mode);
+End.
+%>

@@ -11,7 +11,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL,
               PMCTLS.DLL, MDM.DLL, SBAUDIO.DLL, ICHAUDIO.DLL,
               ESAUDIO.DLL, VBOXGST.DLL, VMWTOOLS.DLL, TCPIP32.DLL, TLS32.DLL,
-              E1000.DLL, PCNET.DLL, CMD.EXE, PMSHELL.EXE, LAUNCHPD.EXE,
+              E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, CMD.EXE, PMSHELL.EXE, LAUNCHPD.EXE,
               INSTALL.EXE, KLONDIKE.EXE, ECHECS.EXE, MAHJONGG.EXE, SUDOKU.EXE,
               OTHELLO.EXE, TILEMAN.EXE, HEX2048.EXE, BACKGAM.EXE, POKER.EXE,
               BILLARD.EXE, CHECKERS.EXE, YATHZEE.EXE, BATTLE.EXE, POWER4.EXE,
@@ -169,6 +169,8 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC DLL\TLS32.PAS                       -> TLS32.DLL (TLS 1.3 et 1.2, https://)
   OS2PC DLL\E1000.PAS                       -> E1000.DLL (pilote Intel PRO/1000)
   OS2PC DLL\PCNET.PAS                       -> PCNET.DLL (pilote AMD PCnet)
+  OS2PC DLL\ENA.PAS                         -> ENA.DLL (pilote Amazon ENA, EC2 Nitro)
+  OS2PC DLL\XENNET.PAS                      -> XENNET.DLL (pilote Xen netfront, EC2 t2)
   OS2PC DEVMGR.PAS                          -> DEVMGR.EXE (Gestionnaire de peripheriques)
   OS2PC IFCONFIG.PAS, PING.PAS, HOST.PAS, WGET.PAS -> commandes du reseau
   OS2PC IPCONFIG.PAS, CURL.PAS               -> IPCONFIG et CURL (Pasdows 95)
@@ -1583,16 +1585,42 @@ permis ("Jean Tremblay"), sans accents ni " / \ [ ] : ; | = , + * ? < > @ ;
 majuscules et minuscules confondues. En ligne de commande, nom avec
 espaces entre guillemets : RDPSRV /ADDUSER:"Jean Tremblay" /PASSWORD:mot.
 
+Serveur SSH (SSHSRV.EXE, dossier Outils reseau)
+-----------------------------------------------
+Serveur SSH-2 (port 22) : la ligne de commande CMD.EXE d'OS/2-0 depuis
+OpenSSH, PuTTY ou le Client SSH d'OS/2-0 ; "ssh nom@adresse commande"
+lance CMD.EXE /C commande et rend son code de sortie. Source unique
+APPS\SSHSRV.PAS. Menus Fichier, Serveur (Demarrer, Arreter, Deconnecter
+la session, Parametres : port, inactivite, essais par connexion,
+verrouillage, delai d'authentification, programme de la session,
+journal, demarrage avec OS/2), Utilisateurs (ajouter, mot de passe,
+supprimer : un compte est obligatoire ; 8 a 64 caracteres, lettres et
+chiffres ; SSHSRV.USR garde un PBKDF2-HMAC-SHA-256 sale, jamais le mot
+de passe), Options (Demarrer avec OS/2 : ligne RUN=C:\SSHSRV.EXE /START
+/MIN de CONFIG.SYS ; journal ; nouvelle cle d'hote) et Aide.
+Parametres : /? /START /PORT:n /MIN /ADDUSER:nom /PASSWORD:mot
+/DELUSER:nom /SELFTEST. Rien ne tourne si le programme n'est pas lance.
+Securite : SSH-2 seulement, jamais en clair : curve25519-sha256, cle
+d'hote ecdsa-sha2-nistp256 creee au premier demarrage (empreinte SHA256
+affichee, comme OpenSSH), aes128-gcm@openssh.com ou aes128-ctr avec
+hmac-sha2-256(-etm), echange strict (Terrapin), renouvellement des cles ;
+3 essais par connexion, verrouillage d'une adresse apres 5 echecs, 60 s
+pour s'authentifier, 30 min d'inactivite ; redirections, agent, X11 et
+sftp refuses ; une session a la fois (une connexion non authentifiee
+cede sa place apres 10 s) ; journal SSHSRV.LOG. Session : CMD.EXE dans
+un pseudo-terminal du noyau (KrnSesCtl 25 a 29, ANSI et UTF-8).
+Fichiers : C:\SSHSRV (ou D:\SSHSRV) : SSHSRV.CFG, .USR, .KEY, .LOG.
+
 Outil de migration (MIGTOOLS.EXE, dossier Systeme OS/2)
 -------------------------------------------------------
 Copie OS/2-0 dans un fichier d'image de disque (RAW/IMG, VHD fixe ou
 dynamique, VDI, VMDK, QCOW2) ou dans le nuage (Amazon Web Services,
 Oracle Cloud Infrastructure). Source unique APPS\MIGTOOLS.PAS. Menus
 Fichier, Migration (Assistant de migration, Demarrer, Annuler, Tester
-la connexion), Options, Aide. Assistant en 5 etapes : destination,
+la connexion), Options, Aide. Assistant en 7 etapes : destination,
 taille du disque, contenu (tout le disque ; le systeme et les
-composants de base ; le Serveur Web seulement), identifiants du nuage,
-fabrication et televersement. Disque construit sans toucher au disque
+composants de base ; le Serveur Web seulement), Bureau a distance,
+Serveur SSH, identifiants du nuage, fabrication et televersement. Disque construit sans toucher au disque
 d'OS/2-0 : secteur d'amorce, zone d'amorcage, volume HPFS, CONFIG.SYS.
 AWS : instantane EBS direct (blocs de 512 Ko non vides) puis AMI
 (BIOS, HVM). OCI : image QCOW2 dans Object Storage puis image
@@ -1637,9 +1665,9 @@ ayant tous les droits pouvait etre dite sans ebs:StartSnapshot) ; le
 journal donne la decision de chaque droit ; refus explicite (Deny,
 limite d'autorisations, SCP) nomme. Un HTTP 403 qui n'est pas un refus
 d'IAM (signature, cle inconnue, jeton expire) est nomme tel quel.
-Journal : bouton 2 (fenetre principale ou page 5 de l'assistant) :
+Journal : bouton 2 (fenetre principale ou page 7 de l'assistant) :
 Copier la ligne, Copier tout le journal, Enregistrer le journal sous...
-(aussi menu Fichier et boutons de la page 5) ; fichier texte complet
+(aussi menu Fichier et boutons de la page 7) ; fichier texte complet
 de la session (MIGTOOLS-JOURNAL.TXT par defaut).
 Cle USB (5e destination de l'etape 1) : OS/2-0 ecrit sur une cle USB qui
 demarre seule (BIOS en mode Legacy ou CSM). OS/2-0 n'a pas de pilote USB :
@@ -1648,6 +1676,35 @@ BIOS 81h"), et monte C: sur le disque du BIOS d'ou il a demarre. La cle doit
 etre branchee avant le demarrage. Etape 4 : choix de la cle (son contenu
 est efface ; confirmation). Secteur 0 ecrit en dernier puis relu.
 Ligne de commande : MIGTOOLS /DEST:USB [/DISK:n] /CONTENT:SYSTEM /YES.
+Bureau a distance (etape 4) : RDPSRV installe sur le disque construit
+(contenu b) ; active par defaut pour AWS et OCI. Nom d'utilisateur
+(Administrateur par defaut), mot de passe et confirmation (8 a 64
+caracteres, lettres et chiffres), port (3389). Le mot de passe n'est
+jamais enregistre : seul son hachage NT (MD4) va dans
+C:\RDPSRV\RDPSRV.USR du disque construit ; RUN=C:\RDPSRV.EXE /START /MIN
+dans son CONFIG.SYS ; NLA obligatoire ; certificat cree au premier
+demarrage. Ouvrir le port pour son adresse IP seulement. Ligne de
+commande : /RDPUSER:nom /RDPPORT:n, SET RDP_PASSWORD=... ; /NORDP.
+Serveur SSH (etape 5) : SSHSRV installe sur le disque construit (contenu
+b) ; active par defaut pour AWS. Nom d'utilisateur (admin par defaut),
+mot de passe et confirmation (8 a 64 caracteres, lettres et chiffres),
+port (22). Le mot de passe n'est jamais enregistre : seul un PBKDF2 sale
+va dans C:\SSHSRV\SSHSRV.USR du disque construit ; RUN=C:\SSHSRV.EXE
+/START /MIN dans son CONFIG.SYS ; cle d'hote creee au premier demarrage
+(empreinte dans SSHSRV.LOG). AWS : ouvrir le port 22 pour son adresse IP
+seulement, puis ssh admin@IP-publique. Ligne de commande : /SSHUSER:nom
+/SSHPORT:n, SET SSH_PASSWORD=... ; /NOSSH.
+/FORCLOUD:AWS ou /FORCLOUD:OCI (avec /DEST:FILE) : fichier d'image prepare
+pour le nuage (carte detectee, DHCP), a televerser soi-meme.
+AWS EC2 : la console serie n'existe que sur les types Nitro (t3.micro...),
+pas sur t2 ; l'AMI est enregistree avec EnaSupport=true pour pouvoir
+les lancer. Le disque NVMe de Nitro est lu par l'INT 13h du BIOS (essai
+QEMU avec un seul disque NVMe : C: monte, bureau). Reseau d'EC2 : ENA.DLL
+(Nitro) ou XENNET.DLL (Xen, t2), copies avec le systeme pour AWS ; le pilote
+et l'adresse fixe de l'ordinateur d'origine ne sont pas repris pour le
+nuage (DHCP). Pas encore essayes sur une vraie instance : la console serie
+(IFCONFIG) donne le motif d'un echec. Sur OCI (mode emule, e1000), le
+reseau et le RDP fonctionnent.
 VirtualBox : son BIOS ne voit pas les cles USB ; faire une image RAW (.IMG)
 et la copier sur la cle avec Rufus, balenaEtcher ou dd.
 Menu Fichier : "Ecrire le fichier de droits JSON d'AWS..." (strategie IAM :
@@ -1726,7 +1783,18 @@ demarre le serveur. Sauvegarde : arrete le serveur, copie DB dans
 BACKUP\AAAAMMJJ-HHMM, le redemarre. Les programmes tournent a part et
 l'extraction avance par morceaux : le bureau ne fige jamais.
 Ligne de commande : UPADMIN /INSTALL [dossier], /SETUP admin motdepasse
-[/SAMPLE], /SITE [port], /BACKUP. Details : UNIPASCAL\LISEZMOI.TXT.
+[/SAMPLE], /SITE [port], /BACKUP, /DEPLOY DEV PROD [/PREVIEW]
+[/NOBACKUP]. Details : UNIPASCAL\LISEZMOI.TXT.
+Base de donnees > Deployer un environnement : la personnalisation d'un
+environnement passe dans un autre (DEV vers PROD) : image de la source et
+de la cible (couleur selon le type), listes Source et Cible (DB et
+ENVS\<NOM>), Analyser (rapport des differences, rien n'est modifie),
+sauvegarde de toutes les bases avant (cochee), confirmation en tapant le
+nom de la cible ; serveur arrete puis redemarre ; donnees de la cible
+conservees. WEBSRV /PSPOUT LOG\DEPLOY.LOG WEB\ADMIN\DEPLOY.PSP.
+Aide > Architecture : diagramme d'UniPascal (navigateur, Serveur Web et
+moteur PSP, unites CORE/DB/SECURITY/CRM/STUDIO, bases des environnements,
+sauvegardes, journaux).
 Mesure dans QEMU (emulation) : 60 ms par page en moyenne, 12 pages PSP
 par seconde ; pointeur et menu du bureau en 50 ms au plus sous 32
 connexions.
@@ -1891,7 +1959,14 @@ Reseau TCP/IP (TCPIP32.DLL)
 ---------------------------
 Pilotes : E1000.DLL (Intel PRO/1000 : 82540EM de VirtualBox et QEMU,
 82543GC, 82545EM, 82544, 82574L), PCNET.DLL (AMD PCnet-PCI II et
-PCnet-FAST III). CONFIG.SYS : SET NETDRIVER=E1000, PCNET ou NONE ;
+PCnet-FAST III), ENA.DLL (Amazon ENA des instances Nitro d'AWS EC2 :
+files d'administration, d'evenements, d'emission et de reception, lecture
+des registres par la carte), XENNET.DLL (netfront de Xen, instances t2 :
+xenstore, table d'autorisations, canal d'evenements, anneaux ; hypercalls
+par KrnVirt 20 et 21 du noyau). Essais : fpc -Mtp DLL\ENA.PAS et
+DLL\XENNET.PAS donnent sous Linux le pilote devant une carte ENA ou un Xen
+simules (45 et 24 essais). CONFIG.SYS : SET NETDRIVER=E1000, PCNET, ENA,
+XENNET ou NONE ;
 adresse par DHCP, ou SET IP_ADDRESS=, IP_NETMASK=, IP_GATEWAY=, IP_DNS=.
 Pile : ARP, IPv4, ICMP, UDP, DHCP, DNS, TCP client ; sockets d'OS/2
 (socket, connect, send, recv, sendto, recvfrom, soclose,
@@ -2157,9 +2232,11 @@ type, raccourcis) ; choix garde pour chaque dossier dans OS2.INI.
 Les fenetres a bordure de taille (dont les dossiers) se redimensionnent
 a la souris par leurs bords et leurs coins ; le pointeur devient une
 fleche de taille sur un bord ou un coin.
-Fenetres recouvertes : PMWIN ne dessine plus une fenetre dans les bandes
-couvertes par les cadres du dessus (une fenetre cachee qui se redessinait
-faisait clignoter celles du dessus).
+Fenetres recouvertes : l'Outil de migration et UniPascal Administration
+ne se redessinent plus que si leur affichage change (ils faisaient
+clignoter les fenetres placees au-dessus d'eux).
+Tab et Maj+Tab changent de champ aussi hors des boites de dialogue
+(fenetre cliente avec des controles WS_TABSTOP), dans l'ordre visuel.
 Un cadre desactive (fenetre principale sous une boite de dialogue) ne se
 redimensionne pas ; le relachement du bouton termine toujours un
 redimensionnement (avant, la souris pouvait rester coincee) ; Echap le

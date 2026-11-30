@@ -42,7 +42,7 @@ Program INSTALL;
        Echecs, Mahjongg, Sudoku... : dossier Jeux du bureau ; Astromancie
        et Onirologie : dossier Loisirs du bureau), multimedia (Audio
        numerique, Lecteur MP3, MDM.DLL, pilotes des cartes son, sons), reseau TCP/IP
-       (TCPIP32.DLL, pilotes E1000 et PCNET, IFCONFIG, IPCONFIG, PING,
+       (TCPIP32.DLL, pilotes E1000, PCNET, ENA et XENNET, IFCONFIG, IPCONFIG, PING,
        HOST, WGET, CURL, messagerie Outlink) ;
     6. Transfert des fichiers (barre de progression aux logos OS/2) :
        copie des fichiers du CD-ROM, CONFIG.SYS du disque dur, zone
@@ -1092,10 +1092,10 @@ Begin
           (U = 'ESAUDIO.DLL') Or (Pos('.WAV', U) > 0) Or (U = 'NOTATOR.EXE') Or (U = 'NOTATOR.TXT') Or
           (Pos('.SON', U) > 0) Or (Pos('.MID', U) > 0) Or (U = 'MP3PLAY.EXE') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
-  Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
+  Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
-          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or
+          (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
           (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Then
     Wanted := OptNet <> 0
@@ -1930,7 +1930,7 @@ Begin
   End;
   If OptNet <> 0 Then
   Begin
-    WLine(H, 'REM Reseau : SET NETDRIVER=E1000, PCNET ou NONE (sans elle : detection) ;');
+    WLine(H, 'REM Reseau : SET NETDRIVER=E1000, PCNET, ENA, XENNET ou NONE (sans elle : detection) ;');
     WLine(H, 'REM adresse par DHCP, ou SET IP_ADDRESS=, IP_NETMASK=, IP_GATEWAY=, IP_DNS=');
   End;
   If CfgVal[CF_DISP] > 0 Then

@@ -185,6 +185,7 @@ Const
   IC_ROULETTE = 99; IC_XIANGQI = 100; IC_TTT3D = 101; IC_PATIENCE = 102; IC_PLOMBIER = 103;
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
   IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118; IC_MIGTOOLS = 119;
+  IC_SSHSRV = 120;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1601,7 +1602,8 @@ Begin
            FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_SCIENCE, 'Science', '');
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
-           FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Then
+           FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
+           FileExists('C:\SSHSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { fichiers et dossiers du repertoire du bureau, puis raccourcis }
         AddSorted(V, DeskDir);
@@ -1815,6 +1817,10 @@ Begin
           commande depuis un client RDP (APPS/RDPSRV.PAS) }
         If FileExists('C:\RDPSRV.EXE') Then
           Dummy := NewItem(V, IC_RDPSRV, OB_GAME, 'Serveur Bureau a distance', 'C:\RDPSRV.EXE');
+        { Serveur SSH (SSH-2 chiffre, compte et mot de passe) : la ligne de
+          commande CMD.EXE depuis un client SSH (APPS/SSHSRV.PAS) }
+        If FileExists('C:\SSHSRV.EXE') Then
+          Dummy := NewItem(V, IC_SSHSRV, OB_GAME, 'Serveur SSH', 'C:\SSHSRV.EXE');
       End;
     VK_SCIENCE :
       Begin
@@ -3845,6 +3851,26 @@ Begin
         GLn(Hps, X + 25, Y + 7, X + 25, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 20, Y + 10, X + 25, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 22, Y + 3, X + 22, Y + 5, CLR_BLACK);
+      End;
+    IC_SSHSRV :
+      Begin
+        { serveur (tour grise) et terminal noir a l'invite verte (>_),
+          cadenas jaune (connexion chiffree) }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        FBox(Hps, X + 13, Y + 11, X + 31, Y + 29, CLR_BLACK, CLR_DARKGRAY);
+        GBox(Hps, X + 13, Y + 26, X + 31, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 15, Y + 23, X + 18, Y + 20, CLR_GREEN);
+        GLn(Hps, X + 15, Y + 17, X + 18, Y + 20, CLR_GREEN);
+        GLn(Hps, X + 20, Y + 16, X + 25, Y + 16, CLR_GREEN);
+        GBox(Hps, X + 19, Y + 1, X + 28, Y + 7, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 19, Y + 1, X + 28, Y + 7, CLR_BROWN, DRO_OUTLINE);
+        GLn(Hps, X + 21, Y + 7, X + 21, Y + 10, CLR_DARKGRAY);
+        GLn(Hps, X + 26, Y + 7, X + 26, Y + 10, CLR_DARKGRAY);
+        GLn(Hps, X + 21, Y + 10, X + 26, Y + 10, CLR_DARKGRAY);
+        GLn(Hps, X + 23, Y + 3, X + 23, Y + 5, CLR_BLACK);
       End;
     IC_MSTSC :
       Begin

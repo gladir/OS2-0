@@ -3500,80 +3500,10 @@ Begin
   For K := 0 To PCnt - 1 Do AddUpd(POrd[K], X1, Y1, X2, Y2);
 End;
 
-{ Fenetres recouvertes : retirer du rectangle ecran X1..Y2 de la fenetre I
-  les bandes entieres (toute la largeur ou toute la hauteur) que couvrent
-  les cadres et les menus de premier niveau places au-dessus de la sienne
-  (opaques). Rend Faux s'il ne reste rien : une fenetre cachee ne dessine
-  plus par-dessus les autres et ne leur fait plus redessiner leur zone
-  (l'Explorateur clignotait au-dessus d'une fenetre redessinee par sa
-  minuterie). Un reste en L n'est pas retire : la fenetre y dessine, puis
-  celles du dessus s'y redessinent, comme avant. }
-Function Unhide(I : LongInt; Var X1, Y1, X2, Y2 : LongInt) : Boolean;
-Var J, T, N, Pass, A1, B1, A2, B2 : LongInt; Ch : Boolean;
-Begin
-  Unhide := (X1 < X2) And (Y1 < Y2);
-  If (I <= 1) Or (X1 >= X2) Or (Y1 >= Y2) Then Exit;
-  { fenetre de premier niveau de I }
-  T := I; N := 0;
-  While (WPar[T] > 1) And (N < 64) Do
-  Begin
-    T := WPar[T];
-    Inc(N);
-  End;
-  If WPar[T] <> 0 Then Exit;
-  For Pass := 1 To 3 Do
-  Begin
-    Ch := False;
-    For J := 2 To MaxWin - 1 Do
-      If (WUse[J] <> 0) And (J <> T) And (WPar[J] = 0) And (WZ[J] > WZ[T]) And
-         ((KindOf(J) = CK_FRAME) Or (KindOf(J) = CK_MENU)) And ((WStyle[J] And WS_VISIBLE) <> 0) Then
-        If VisRect(J, A1, B1, A2, B2) Then
-        Begin
-          If (A1 <= X1) And (A2 >= X2) And (B1 <= Y1) And (B2 >= Y2) Then
-          Begin
-            X2 := X1; Y2 := Y1;
-            Unhide := False;
-            Exit;
-          End;
-          If (A1 <= X1) And (A2 >= X2) Then
-          Begin
-            If (B1 <= Y1) And (B2 > Y1) Then
-            Begin
-              Y1 := B2; Ch := True;
-            End
-            Else If (B1 < Y2) And (B2 >= Y2) Then
-            Begin
-              Y2 := B1; Ch := True;
-            End;
-          End
-          Else If (B1 <= Y1) And (B2 >= Y2) Then
-          Begin
-            If (A1 <= X1) And (A2 > X1) Then
-            Begin
-              X1 := A2; Ch := True;
-            End
-            Else If (A1 < X2) And (A2 >= X2) Then
-            Begin
-              X2 := A1; Ch := True;
-            End;
-          End;
-          If (X1 >= X2) Or (Y1 >= Y2) Then
-          Begin
-            X2 := X1; Y2 := Y1;
-            Unhide := False;
-            Exit;
-          End;
-        End;
-    If Not Ch Then Exit;
-  End;
-End;
-
 { Invalider la fenetre I (rectangle ecran) et ce qui est dessine apres }
 Procedure InvalFrom(I, X1, Y1, X2, Y2 : LongInt);
 Var K : LongInt; Found : Boolean;
 Begin
-  { rien a dessiner si la fenetre est cachee par celles du dessus }
-  If Not Unhide(I, X1, Y1, X2, Y2) Then Exit;
   BuildPOrd;
   Found := False;
   For K := 0 To PCnt - 1 Do
@@ -3667,10 +3597,6 @@ Begin
   Else
   Begin
     If Not VisRect(I, X1, Y1, X2, Y2) Then
-    Begin
-      X2 := X1; Y2 := Y1;
-    End
-    Else If Not Unhide(I, X1, Y1, X2, Y2) Then
     Begin
       X2 := X1; Y2 := Y1;
     End;
@@ -3841,19 +3767,11 @@ Begin
   Begin
     X1 := WUx1[I]; Y1 := WUy1[I]; X2 := WUx2[I]; Y2 := WUy2[I];
     WUpd[I] := 0;
-    If Not Unhide(I, X1, Y1, X2, Y2) Then
-    Begin
-      X2 := X1; Y2 := Y1;
-    End;
     InvalAboveAll(I, X1, Y1, X2, Y2);
   End
   Else
   Begin
     If Not VisRect(I, X1, Y1, X2, Y2) Then
-    Begin
-      X2 := X1; Y2 := Y1;
-    End
-    Else If Not Unhide(I, X1, Y1, X2, Y2) Then
     Begin
       X2 := X1; Y2 := Y1;
     End;
@@ -7467,6 +7385,52 @@ End;
 { ==================================================================== }
 { WinDefWindowProc                                                      }
 { ==================================================================== }
+{ focus au controle suivant (Back : precedent) qui a WS_TABSTOP parmi les
+  enfants de I, dans l'ordre visuel (de haut en bas, puis de gauche a
+  droite) : des controles crees avec HWND_TOP sont empiles a l'envers de
+  leur creation ; faux s'il n'y en a pas d'autre }
+Function TabMove(I : LongInt; Back : Boolean) : Boolean;
+Var L : Array[0..63] Of LongInt; N, J, K, T, F, P, Ya, Yb : LongInt;
+Begin
+  TabMove := False;
+  { enfant direct de I qui contient le focus }
+  F := FocusWin;
+  While (F > 1) And (WPar[F] <> I) Do F := WPar[F];
+  N := 0;
+  For J := 2 To MaxWin - 1 Do
+    If (N < 64) And (WUse[J] <> 0) And (WPar[J] = I) And
+       ((WStyle[J] And (WS_TABSTOP Or WS_VISIBLE Or WS_DISABLED)) = (WS_TABSTOP Or WS_VISIBLE)) Then
+    Begin
+      L[N] := J;
+      Inc(N);
+    End;
+  If N = 0 Then Exit;
+  { tri : haut d'abord (Y du haut le plus grand, a 8 pels pres), puis gauche }
+  For J := 1 To N - 1 Do
+    For K := J DownTo 1 Do
+    Begin
+      Ya := WY[L[K]] + WCY[L[K]]; Yb := WY[L[K - 1]] + WCY[L[K - 1]];
+      If (Ya > Yb + 8) Or ((Abs(Ya - Yb) <= 8) And (WX[L[K]] < WX[L[K - 1]])) Then
+      Begin
+        T := L[K]; L[K] := L[K - 1]; L[K - 1] := T;
+      End;
+    End;
+  P := -1;
+  For J := 0 To N - 1 Do
+    If L[J] = F Then P := J;
+  If P < 0 Then
+  Begin
+    If Back Then J := L[N - 1] Else J := L[0];
+  End
+  Else If Back Then J := L[(P - 1 + N) Mod N]
+  Else J := L[(P + 1) Mod N];
+  If J = F Then Exit;
+  FocusTo(J);
+  { zone de saisie : tout son texte choisi, comme dans un dialogue }
+  If KindOf(J) = CK_ENTRYFIELD Then Dummy := SendM(HwOf(J), EM_SETSEL, Mk2(0, 255), 0);
+  TabMove := True;
+End;
+
 Function DefWP(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var I, K, T, Fs : LongInt; Tx : String;
 Begin
@@ -7499,7 +7463,15 @@ Begin
         DefWP := 1;
       End;
     WM_CHAR :
-      If (WIdx(WOwner[I]) > 1) And (WIdx(WOwner[I]) <> I) Then DefWP := SendM(WOwner[I], Msg, Mp1, Mp2);
+      { Tab / Maj+Tab non traites par la fenetre : controle suivant ou
+        precedent (WS_TABSTOP) parmi ses enfants, si le focus est dans l'un
+        d'eux, comme dans un dialogue (boites faites d'un cadre et d'une
+        fenetre cliente : Tab ne changeait pas de champ) }
+      If ((Lo16(Mp1) And (KC_KEYUP Or KC_VIRTUALKEY)) = KC_VIRTUALKEY) And
+         ((Hi16(Mp2) = VK_TAB) Or (Hi16(Mp2) = VK_BACKTAB)) And (FocusWin > 1) And (FocusWin <> I) And
+         IsChildOf(FocusWin, I) And TabMove(I, (Hi16(Mp2) = VK_BACKTAB) Or ((Lo16(Mp1) And KC_SHIFT) <> 0)) Then
+        DefWP := 1
+      Else If (WIdx(WOwner[I]) > 1) And (WIdx(WOwner[I]) <> I) Then DefWP := SendM(WOwner[I], Msg, Mp1, Mp2);
     WM_BUTTON1DOWN, WM_BUTTON2DOWN, WM_BUTTON3DOWN :
       Begin
         T := TopFrame(I);

@@ -275,7 +275,10 @@ echo "== Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, 
 "$W/os2pc" -Q "$ROOT/DLL/PMCTLS.PAS" "$W/cd/PMCTLS.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/TESTVIOP.PAS" "$W/cd/TESTVIOP.EXE"
 echo "== VirtualBox (VBOXGST.DLL), VMware (VMWTOOLS.DLL) et reseau : TCPIP32.DLL, TLS32.DLL (https), pilotes E1000.DLL et PCNET.DLL"
-for B in VBOXGST VMWTOOLS TCPIP32 TLS32 E1000 PCNET; do "$W/os2pc" -Q "$ROOT/DLL/$B.PAS" "$W/cd/$B.DLL"; done
+# pilotes d'AWS EC2 : ENA.DLL (Amazon ENA des instances Nitro) et XENNET.DLL (netfront de Xen,
+# hypercalls par KrnVirt 20/21 du noyau) ; le meme source donne sous Linux un essai devant une
+# carte ENA ou un Xen simules : fpc -Mtp DLL/ENA.PAS ; fpc -Mtp DLL/XENNET.PAS
+for B in VBOXGST VMWTOOLS TCPIP32 TLS32 E1000 PCNET ENA XENNET; do "$W/os2pc" -Q "$ROOT/DLL/$B.PAS" "$W/cd/$B.DLL"; done
 echo "== Lecteurs reseau : SMB.IFS (client SMB2 des partages Windows et Samba)"
 "$W/os2pc" -Q "$ROOT/DLL/SMB.PAS" "$W/cd/SMB.IFS"
 echo "== Dossiers partages de VirtualBox : VBOXSF.IFS (HGCM VBoxSharedFolders du VMMDev)"
@@ -308,6 +311,15 @@ echo "== Serveur Web (OS2PC : APPS/WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, consol
 #   fpc -Mtp -O1 -ordpsrv APPS/RDPSRV.PAS
 echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 "$W/os2pc" -Q "$ROOT/APPS/RDPSRV.PAS" "$W/cd/RDPSRV.EXE"
+# Serveur SSH (dossier Outils reseau) : un seul source, APPS/SSHSRV.PAS (SSH-2
+# toujours chiffre : curve25519-sha256, ecdsa-sha2-nistp256, aes128-gcm/ctr,
+# hmac-sha2-256, echange strict ; compte et mot de passe PBKDF2 ; session CMD.EXE
+# dans un pseudo-terminal du noyau ; fenetre de PM ; SSHSRV /? pour les parametres ;
+# ligne RUN=...SSHSRV.EXE /START de CONFIG.SYS pour le demarrer avec OS/2) ; il se
+# compile aussi avec Free Pascal pour les essais sous Linux (/bin/sh au lieu de CMD) :
+#   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
+echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
 # Outil de migration (dossier Systeme OS/2) : un seul source, APPS/MIGTOOLS.PAS
 # (images de disque RAW, VHD, VDI, VMDK, QCOW2 ; AWS : EBS direct et AMI ; Oracle
 # OCI : Object Storage et image personnalisee ; HTTPS ecrit en Pascal avec
@@ -358,7 +370,7 @@ cp "$ROOT/IMAGE/SYSTEM/CONFIG.SYS" "$W/cd/CONFIG.SYS"
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
-for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
+for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 cp "$W/cd/"* "$W/cdinst/"

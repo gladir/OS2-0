@@ -69,7 +69,7 @@ BEGIN
   Writeln('lan0: ', TxtStr);
   If St = 0 Then
   Begin
-    Writeln('      aucune carte reseau trouvee (Intel PRO/1000 ou AMD PCnet)');
+    Writeln('      aucune carte reseau trouvee (Intel PRO/1000, AMD PCnet, Amazon ENA ou Xen)');
     Halt(1);
   End;
   If Info[6] <> 0 Then Write('      lien actif') Else Write('      lien inactif');

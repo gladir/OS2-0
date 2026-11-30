@@ -599,6 +599,66 @@ Var
   { decodage des touches recues : sequence d'echappement, UTF-8 }
   SerEsc, SerEscNum, SerEscT, SerUtfNeed, SerUtfCp : LongInt;
   SerLastCr : Boolean;
+  SerKeySess : LongInt;           { session qui recoit les touches decodees (-1 : la console serie) }
+
+{ --- pseudo-terminaux (SSHSRV.EXE, KrnSesCtl 25 a 29) : une session
+  CMD.EXE dont l'ecran est traduit comme pour la console serie (sequences
+  ANSI, UTF-8) dans un tampon, et dont le clavier recoit les octets d'un
+  terminal distant (meme decodeur que la console serie) --- }
+Const
+  MaxPty = 4; PtySize = 16384;
+Var
+  PtyUsed : Array[0..MaxPty - 1] Of Boolean;
+  PtySess, PtyPid, PtyPidSer, PtyBuf, PtyHead, PtyTail, PtyOwner : Array[0..MaxPty - 1] Of LongInt;
+  PtyEsc, PtyEscNum, PtyEscT, PtyUtfNeed, PtyUtfCp : Array[0..MaxPty - 1] Of LongInt;
+  PtyLastCr : Array[0..MaxPty - 1] Of Boolean;
+
+Procedure Yield; Forward;
+
+{ pseudo-terminal de la session qui s'execute (-1 : aucun) }
+Function PtyCur : LongInt;
+Var K : LongInt;
+Begin
+  PtyCur := -1;
+  For K := 0 To MaxPty - 1 Do
+    If PtyUsed[K] And (PtySess[K] = CurSess) Then PtyCur := K;
+End;
+
+{ un octet pour le terminal distant ; tampon plein : le programme attend
+  que SSHSRV le vide (au plus environ 2 s, puis l'octet est perdu) }
+Procedure PtyByte(K, B : LongInt);
+Var N, T : LongInt;
+Begin
+  T := 0;
+  N := (PtyTail[K] + 1) And (PtySize - 1);
+  While (N = PtyHead[K]) And (T < 200) And PtyUsed[K] Do
+  Begin
+    Yield;
+    Inc(T);
+  End;
+  If (N = PtyHead[K]) Or Not PtyUsed[K] Then Exit;
+  Mem[0:PtyBuf[K] + PtyTail[K]] := B;
+  PtyTail[K] := N;
+End;
+
+{ caractere CP850 -> UTF-8 }
+Procedure PtyChar(K : LongInt; C : Char);
+Var U : LongInt;
+Begin
+  If Ord(C) >= 128 Then
+  Begin
+    U := Cp850Uni[Ord(C) - 128];
+    If U < $800 Then
+    Begin
+      PtyByte(K, $C0 Or (U Shr 6)); PtyByte(K, $80 Or (U And 63));
+    End
+    Else
+    Begin
+      PtyByte(K, $E0 Or (U Shr 12)); PtyByte(K, $80 Or ((U Shr 6) And 63)); PtyByte(K, $80 Or (U And 63));
+    End;
+  End
+  Else PtyByte(K, Ord(C));
+End;
 
 Procedure SerialInit;
 Begin
@@ -612,7 +672,7 @@ Begin
   SerialOk := Port[Com1 + 5] <> $FF;
   SerTxHead := 0; SerTxTail := 0; SerRxHead := 0; SerRxTail := 0;
   SerTxBusy := False; SerIrqOn := False; SerConAllowed := True; SerIer := 0; SerStuck := False;
-  SerConOn := False; SerKLog := False; SerSess := -1;
+  SerConOn := False; SerKLog := False; SerSess := -1; SerKeySess := -1;
   SerRxTotal := 0; SerTxTotal := 0; SerRxLost := 0;
   SerEsc := 0; SerEscNum := 0; SerEscT := 0; SerUtfNeed := 0; SerUtfCp := 0; SerLastCr := False;
 End;
@@ -717,8 +777,17 @@ Begin
 End;
 
 Procedure SerialPut(C : Char);
+Var K : LongInt;
 Begin
-  If (Not SerialOk) Or SerialMute Then Exit;
+  If SerialMute Then Exit;
+  { session d'un pseudo-terminal : son terminal distant (pas le port) }
+  K := PtyCur;
+  If (K >= 0) And Not SerKLog Then
+  Begin
+    PtyChar(K, C);
+    Exit;
+  End;
+  If Not SerialOk Then Exit;
   { console serie ouverte : seulement sa session et les messages du noyau }
   If SerConOn And Not SerKLog And (CurSess <> SerSess) Then Exit;
   SerChar(C);
@@ -726,8 +795,14 @@ End;
 
 { texte pour le terminal de la console serie (echo de ReadLine, messages) }
 Procedure SerOut(S : String);
-Var I : LongInt;
+Var I, K : LongInt;
 Begin
+  K := PtyCur;
+  If (K >= 0) And Not SerKLog Then
+  Begin
+    For I := 1 To Length(S) Do PtyChar(K, S[I]);
+    Exit;
+  End;
   If Not SerialOk Then Exit;
   For I := 1 To Length(S) Do SerChar(S[I]);
 End;
@@ -779,6 +854,13 @@ Begin
   Port[$20] := $20;
 End;
 
+{ la session qui s'execute a-t-elle un terminal (console serie ou
+  pseudo-terminal) ? }
+Function TermOn : Boolean;
+Begin
+  TermOn := (SerConOn And (CurSess = SerSess)) Or (PtyCur >= 0);
+End;
+
 { etat des sessions publie pour les DLL : 0 premier plan, 1 session
   courante, 2 compteur des bascules, 3 bascule en cours, 4 session PM }
 Procedure SyncFlags;
@@ -820,7 +902,7 @@ Begin
   CurRow := 0; CurCol := 0;
   UpdateCursor;
   { terminal de la console serie : effacer aussi }
-  If SerConOn And (CurSess = SerSess) Then SerOut(#27'[H'#27'[2J');
+  If TermOn Then SerOut(#27'[H'#27'[2J');
 End;
 
 Procedure Beep(Freq, Dur : LongInt); Forward;
@@ -1144,7 +1226,6 @@ End;
 { ==================================================================== }
 
 Procedure Preempt; Forward;
-Procedure Yield; Forward;
 
 { Minuterie : a la fin de la tranche (30 ms), une tache interrompue dans le
   code de son programme (fenetre 00400000h-007FFFFFh) cede la place ; le
@@ -1785,7 +1866,7 @@ Begin
   If SplOn Then SplToText;
   S := ''; Pos := 0; OldLen := 0;
   Echo := ''; EPos := 0;
-  SerEcho := SerConOn And (CurSess = SerSess) And SerialOk;
+  SerEcho := (SerConOn And (CurSess = SerSess) And SerialOk) Or (PtyCur >= 0);
   StartRow := CurRow; StartCol := CurCol;
   HistIdx := HistCount;
   Repeat
@@ -5084,7 +5165,7 @@ Procedure SerAttr(A : LongInt);
 Const Ansi : Array[0..7] Of Byte = (0, 4, 2, 6, 1, 5, 3, 7);
 Var F, B : LongInt;
 Begin
-  If Not SerConOn Or (CurSess <> SerSess) Or SerialMute Then Exit;
+  If Not TermOn Or SerialMute Then Exit;
   If A = $07 Then
   Begin
     SerOut(#27'[0m');
@@ -5100,7 +5181,7 @@ End;
 Procedure SerMove(OR0, OC0 : LongInt);
 Var K : LongInt; T : String;
 Begin
-  If Not SerConOn Or (CurSess <> SerSess) Or SerialMute Then Exit;
+  If Not TermOn Or SerialMute Then Exit;
   If (CurRow = OR0) And (CurCol = OC0) Then Exit;
   T := '';
   If CurRow < OR0 Then T := #27'[' + IntStr(OR0 - CurRow) + 'A'
@@ -5171,7 +5252,7 @@ Var P, I : LongInt;
 Begin
   P := ((Coord Shr 16) And $FFFF) * ScrCols + (Coord And $FFFF);
   { terminal de la console serie : ecran efface, fin de ligne effacee }
-  If SerConOn And (CurSess = SerSess) And ((Ch And $FF) = 32) Then
+  If TermOn And ((Ch And $FF) = 32) Then
     If (P = 0) And (Len >= ScrCols * ConRows) Then SerOut(#27'[H'#27'[2J')
     Else If (P = CurRow * ScrCols + CurCol) And ((P Mod ScrCols) + Len >= ScrCols) Then SerOut(#27'[K');
   I := 0;
@@ -7707,7 +7788,12 @@ Begin
 End;
 
 Procedure FreeSess(S : LongInt);
+Var K : LongInt;
 Begin
+  { pseudo-terminal de cette session : plus de session (le numero peut
+    resservir a une autre) }
+  For K := 0 To MaxPty - 1 Do
+    If PtyUsed[K] And (PtySess[K] = S) Then PtySess[K] := -1;
   PFree(SPT[S]); PFree(SLvb[S]);
   If SHist[S] <> 0 Then PFree(SHist[S]);
   SHist[S] := 0; SHistCap[S] := 0; SHistCnt[S] := 0; SHistHead[S] := 0; SHistTot[S] := 0;
@@ -9182,7 +9268,19 @@ End;
       le recoit desormais au lieu du redemarrage ; 0 rend 1 s'il a ete
       presse depuis le dernier appel ; 2 l'appelant y renonce (retour au
       redemarrage) ; 3 ordinateur verrouille (p2 = 1) ou non (p2 = 0) :
-      Alt+Echap et Ctrl+Echap ne changent plus de session }
+      Alt+Echap et Ctrl+Echap ne changent plus de session
+   25 pseudo-terminal (SSHSRV) : p1 = programme et parametres ASCIIZ (0 :
+      CMD.EXE), p2 = titre ASCIIZ (0 : "Terminal distant") ; une session
+      dont l'ecran est traduit pour un terminal (ANSI, UTF-8) ; rend son
+      numero (0 a 3) ou -1
+   26 lire la sortie du pseudo-terminal p1 : p2 = tampon, taille ; rend
+      le nombre d'octets, -1 si le programme est termine (et tout lu)
+   27 octets du terminal (touches, UTF-8, sequences d'echappement) pour
+      le pseudo-terminal p1 : p2 = adresse, longueur ; rend le nombre pris
+   28 fermer le pseudo-terminal p1 (fin de ses processus)
+   29 etat du pseudo-terminal p1 : 1 programme en cours, 0 termine }
+Function PtyCtl(Op, P1, P2 : LongInt) : LongInt; Forward;
+
 Function KrnSesCtl(Op, P1, P2 : LongInt) : LongInt;
 Var S, Old, KsSave : LongInt;
 Begin
@@ -9369,6 +9467,7 @@ Begin
            MemL[0:P2 + 16] := SHistCnt[P1];
            KrnSesCtl := SHistCnt[P1];
          End;
+    25..29 : KrnSesCtl := PtyCtl(Op, P1, P2);
     24 : Case P1 Of
            0 : If SasPend Then
                Begin
@@ -20163,7 +20262,16 @@ End;
     5 : effacer les compteurs de sorties
     6 : ligne A20 de l'invite (p1 = 0 fermee, 1 ouverte)
     7 : fenetre VGA A0000h-AFFFFh absente (p1 = 1, acces emules par
-        l'application dans les modes planaires) ou presente (p1 = 0) }
+        l'application dans les modes planaires) ou presente (p1 = 0)
+   20 : Xen (invite HVM d'AWS EC2, types t2...) : feuilles CPUID
+        40000000h+k*100h "XenVMMXenVMM", page d'hypercalls installee par
+        le MSR donne par la feuille +2 ; rend la version (majeure shl 16
+        + mineure) ou 0 hors de Xen ; p1 <> 0 : 4 LongInt (base CPUID,
+        MSR, adresse de la page, nombre de pages)
+   21 : hypercall Xen (anneau 0, convention 32 bits : EBX, ECX, EDX,
+        ESI, EDI) ; p1 = 6 LongInt (numero, 5 arguments) ; rend EAX
+        (XENNET.DLL : memoire, table d'autorisations, canaux d'evenements,
+        parametres HVM) }
 
 Const
   VXM_NONE = 0; VXM_SVM = 1; VXM_VMX = 2; VXM_V86 = 3;
@@ -21848,6 +21956,75 @@ Begin
   VxVgaTrap := 1;
 End;
 
+{ --- Xen : page d'hypercalls et appel (KrnVirt 20 et 21) --- }
+Var
+  XenPage, XenBase, XenMsr, XenPages, XenVer, XenCallS, XenTarget, XenRes : LongInt;
+  XenArg : Array[0..4] Of LongInt;
+
+Function XenProbe : LongInt;
+Var K, A : LongInt;
+Begin
+  XenProbe := XenVer;
+  If XenPage <> 0 Then Exit;
+  VxBuild;
+  VxCall(VxIdS);
+  If VxA = 0 Then Exit;                              { CPUID absent }
+  { hyperviseur annonce (CPUID 1, ECX bit 31) }
+  VxCpuid(1, 0);
+  If (VxC And $80000000) = 0 Then Exit;
+  XenBase := 0;
+  K := 0;
+  While (K < 256) And (XenBase = 0) Do
+  Begin
+    VxCpuid($40000000 + K * $100, 0);
+    If (VxB = $566E6558) And (VxC = $65584D4D) And (VxD = $4D4D566E) And (VxA - ($40000000 + K * $100) >= 2) Then
+      XenBase := $40000000 + K * $100;
+    Inc(K);
+  End;
+  If XenBase = 0 Then Exit;
+  VxCpuid(XenBase + 1, 0);
+  XenVer := VxA;
+  VxCpuid(XenBase + 2, 0);
+  XenPages := VxA; XenMsr := VxB;
+  If (XenPages < 1) Or (XenPages > 4) Then XenPages := 1;
+  A := KAlloc(XenPages * 4096 + 4096);
+  If A = 0 Then
+  Begin
+    XenVer := 0;
+    Exit;
+  End;
+  XenPage := (A + 4095) And Not 4095;
+  For K := 0 To XenPages - 1 Do VxWrMsr(XenMsr, XenPage + K * 4096, 0);
+  { souche : arguments, appel de l'entree du numero, resultat }
+  A := KAlloc(64);
+  XenCallS := A;
+  PutB(A, $53); PutB(A, $56); PutB(A, $57); PutB(A, $55);
+  PutB(A, $8B); PutB(A, $1D); PutD(A, LongInt(@XenArg[0]));
+  PutB(A, $8B); PutB(A, $0D); PutD(A, LongInt(@XenArg[1]));
+  PutB(A, $8B); PutB(A, $15); PutD(A, LongInt(@XenArg[2]));
+  PutB(A, $8B); PutB(A, $35); PutD(A, LongInt(@XenArg[3]));
+  PutB(A, $8B); PutB(A, $3D); PutD(A, LongInt(@XenArg[4]));
+  PutB(A, $FF); PutB(A, $15); PutD(A, LongInt(@XenTarget));      { call [XenTarget] }
+  PutB(A, $A3); PutD(A, LongInt(@XenRes));
+  PutB(A, $5D); PutB(A, $5F); PutB(A, $5E); PutB(A, $5B);
+  PutB(A, $C3);
+  KLog('Xen ' + IntStr(XenVer Shr 16) + '.' + IntStr(XenVer And $FFFF) + ' : page d''hypercalls en ' +
+       HexStr(XenPage, 8) + 'h (MSR ' + HexStr(XenMsr, 8) + 'h).');
+  XenProbe := XenVer;
+End;
+
+Function XenCall(P : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  XenCall := -38;                                    { -ENOSYS }
+  If (XenPage = 0) Or (P = 0) Then Exit;
+  If (MemL[0:P] < 0) Or (MemL[0:P] >= 128) Then Exit;
+  XenTarget := XenPage + MemL[0:P] * 32;
+  For K := 0 To 4 Do XenArg[K] := MemL[0:P + 4 + K * 4];
+  VxCall(XenCallS);
+  XenCall := XenRes;
+End;
+
 Function KrnVirt(Op, P1, P2 : LongInt) : LongInt;
 Var I : LongInt;
 Begin
@@ -21888,6 +22065,15 @@ Begin
         End;
     6 : KrnVirt := VxA20(P1);
     7 : KrnVirt := VxVgaTrap(P1);
+   20 : Begin
+          KrnVirt := XenProbe;
+          If (P1 <> 0) And (XenPage <> 0) Then
+          Begin
+            MemL[0:P1] := XenBase; MemL[0:P1 + 4] := XenMsr; MemL[0:P1 + 8] := XenPage;
+            MemL[0:P1 + 12] := XenPages;
+          End;
+        End;
+   21 : KrnVirt := XenCall(P1);
   End;
 End;
 
@@ -22393,29 +22579,31 @@ End;
 
 { place libre dans la file du clavier de la session de la console }
 Function SerQFree : LongInt;
-Var H, T : LongInt;
+Var H, T, Ks : LongInt;
 Begin
-  If SerSess = CurSess Then
+  If SerKeySess >= 0 Then Ks := SerKeySess Else Ks := SerSess;
+  If Ks = CurSess Then
   Begin
     H := KbdHead; T := KbdTail;
   End
   Else
   Begin
-    H := SKbdHead[SerSess]; T := SKbdTail[SerSess];
+    H := SKbdHead[Ks]; T := SKbdTail[Ks];
   End;
   SerQFree := 63 - ((H - T) And 63);
 End;
 
 { une touche (caractere + code Shl 8, etat des touches) pour la session }
 Procedure SerKey(V, Xt : LongInt);
-Var N : LongInt;
+Var N, Ks : LongInt;
 Begin
-  If (SerSess < 0) Or Not SUsed[SerSess] Then Exit;
+  If SerKeySess >= 0 Then Ks := SerKeySess Else Ks := SerSess;
+  If (Ks < 0) Or Not SUsed[Ks] Then Exit;
   asm
     pushfd
     cli
   end;
-  If SerSess = CurSess Then
+  If Ks = CurSess Then
   Begin
     N := (KbdHead + 1) And 63;
     If N <> KbdTail Then
@@ -22426,12 +22614,12 @@ Begin
   End
   Else
   Begin
-    N := (SKbdHead[SerSess] + 1) And 63;
-    If N <> SKbdTail[SerSess] Then
+    N := (SKbdHead[Ks] + 1) And 63;
+    If N <> SKbdTail[Ks] Then
     Begin
-      SKbdBuf[SerSess * 64 + SKbdHead[SerSess]] := V; SKbdXt[SerSess * 64 + SKbdHead[SerSess]] := Xt;
-      SKbdTm[SerSess * 64 + SKbdHead[SerSess]] := Ticks * 10;
-      SKbdHead[SerSess] := N;
+      SKbdBuf[Ks * 64 + SKbdHead[Ks]] := V; SKbdXt[Ks * 64 + SKbdHead[Ks]] := Xt;
+      SKbdTm[Ks * 64 + SKbdHead[Ks]] := Ticks * 10;
+      SKbdHead[Ks] := N;
     End;
   End;
   asm
@@ -22658,6 +22846,136 @@ Begin
   SerEsc := 0; SerUtfNeed := 0;
   SerRxHead := SerRxTail;
   SerOut(#13#10'Console serie fermee. Appuyez sur une touche pour en ouvrir une autre.'#13#10);
+End;
+
+{ --- pseudo-terminaux (KrnSesCtl 25 a 29) --- }
+
+Function PtyAlive(K : LongInt) : Boolean;
+Var P : LongInt;
+Begin
+  P := PtyPid[K];
+  PtyAlive := PtyUsed[K] And (PtySess[K] >= 0) And (P >= 0) And (P < MaxProcs) And Procs[P].Used And
+              Procs[P].Running And (Procs[P].Serial = PtyPidSer[K]);
+End;
+
+Procedure PtyKill(K : LongInt);
+Var S : LongInt;
+Begin
+  If PtySess[K] > 0 Then
+    For S := 0 To MaxProcs - 1 Do
+      If Procs[S].Used And Procs[S].Running And (Procs[S].Sess = PtySess[K]) And (S <> CurProc) Then KillOther(S, 1);
+  PtyUsed[K] := False;
+  PtySess[K] := -1;
+End;
+
+{ les octets du terminal passent par le decodeur de la console serie,
+  avec l'etat du pseudo-terminal, vers le clavier de sa session }
+Function PtyFeed(K, A, N : LongInt) : LongInt;
+Var I, SEsc, SNum, ST, SNeed, SCp : LongInt; SCr : Boolean;
+Begin
+  SEsc := SerEsc; SNum := SerEscNum; ST := SerEscT; SNeed := SerUtfNeed; SCp := SerUtfCp; SCr := SerLastCr;
+  SerEsc := PtyEsc[K]; SerEscNum := PtyEscNum[K]; SerEscT := PtyEscT[K]; SerUtfNeed := PtyUtfNeed[K];
+  SerUtfCp := PtyUtfCp[K]; SerLastCr := PtyLastCr[K];
+  SerKeySess := PtySess[K];
+  I := 0;
+  If N < 0 Then
+  Begin
+    { Echap seule depuis un moment : la touche Echap }
+    If (SerEsc = 1) And (Ticks - SerEscT > 5) Then
+    Begin
+      SerEsc := 0;
+      SerKey($011B, 0);
+    End;
+  End
+  Else
+    While (I < N) And (SerQFree > 4) Do
+    Begin
+      SerRxByte(Mem[0:A + I]);
+      Inc(I);
+    End;
+  SerKeySess := -1;
+  PtyEsc[K] := SerEsc; PtyEscNum[K] := SerEscNum; PtyEscT[K] := SerEscT; PtyUtfNeed[K] := SerUtfNeed;
+  PtyUtfCp[K] := SerUtfCp; PtyLastCr[K] := SerLastCr;
+  SerEsc := SEsc; SerEscNum := SNum; SerEscT := ST; SerUtfNeed := SNeed; SerUtfCp := SCp; SerLastCr := SCr;
+  PtyFeed := I;
+End;
+
+Function PtyCtl(Op, P1, P2 : LongInt) : LongInt;
+Var K, S, Pid, N, M, Dm : LongInt; P, Cmd, T : String;
+Begin
+  PtyCtl := -1;
+  If Op = 25 Then
+  Begin
+    { pseudo-terminaux dont le programme proprietaire n'existe plus }
+    For K := 0 To MaxPty - 1 Do
+      If PtyUsed[K] And ((PtyOwner[K] < 0) Or (PtyOwner[K] >= MaxProcs) Or Not Procs[PtyOwner[K]].Used) Then PtyKill(K);
+    K := -1;
+    For S := MaxPty - 1 DownTo 0 Do If Not PtyUsed[S] Then K := S;
+    If (K < 0) Or (NextSess >= 0) Then Exit;
+    If P1 <> 0 Then Cmd := PStr(P1) Else Cmd := '';
+    If P2 <> 0 Then T := PStr(P2) Else T := 'Terminal distant';
+    { programme : premier mot de la ligne (CMD.EXE par defaut) }
+    N := Pos(' ', Cmd);
+    If N > 0 Then P := Copy(Cmd, 1, N - 1) Else P := Cmd;
+    If P = '' Then P := 'CMD.EXE';
+    P := FindProgram(P);
+    If (P = '') And (Cmd = '') And (EnvFind('COMSPEC') <> 0) Then P := FindProgram(PStr(EnvFind('COMSPEC')));
+    If P = '' Then Exit;
+    If PtyBuf[K] = 0 Then PtyBuf[K] := KAlloc(PtySize);
+    If PtyBuf[K] = 0 Then Exit;
+    S := NewSess(Copy(T, 1, 40), 0);
+    If S < 0 Then Exit;
+    SNew[S] := True;
+    NextSess := S;
+    If N > 0 Then Cmd := '"' + P + '" ' + Copy(Cmd, N + 1, 255) Else Cmd := '"' + P + '"';
+    Pid := LoadProgram(P, Cmd);
+    If Pid < 0 Then
+    Begin
+      If NextSess = S Then NextSess := -1;
+      SNew[S] := False;
+      Exit;
+    End;
+    Procs[Pid].Parent := -1;
+    PtyHead[K] := 0; PtyTail[K] := 0;
+    PtyEsc[K] := 0; PtyEscNum[K] := 0; PtyEscT[K] := 0; PtyUtfNeed[K] := 0; PtyUtfCp[K] := 0; PtyLastCr[K] := False;
+    PtySess[K] := S; PtyPid[K] := Pid; PtyPidSer[K] := Procs[Pid].Serial; PtyOwner[K] := CurProc;
+    PtyUsed[K] := True;
+    If Not StartProcess(Pid) Then
+    Begin
+      PtyKill(K);
+      Exit;
+    End;
+    KLog('Pseudo-terminal ' + IntStr(K) + ' : ' + P + ' (session ' + IntStr(S) + ', PID ' + IntStr(PtyPidSer[K]) + ').');
+    PtyCtl := K;
+    Exit;
+  End;
+  If (P1 < 0) Or (P1 >= MaxPty) Or Not PtyUsed[P1] Then Exit;
+  K := P1;
+  Case Op Of
+    26 :
+      If P2 <> 0 Then
+      Begin
+        Dm := PtyFeed(K, 0, -1);
+        M := MemL[0:P2 + 4];
+        N := 0;
+        While (N < M) And (PtyHead[K] <> PtyTail[K]) Do
+        Begin
+          Mem[0:MemL[0:P2] + N] := Mem[0:PtyBuf[K] + PtyHead[K]];
+          PtyHead[K] := (PtyHead[K] + 1) And (PtySize - 1);
+          Inc(N);
+        End;
+        If (N = 0) And Not PtyAlive(K) Then PtyCtl := -1 Else PtyCtl := N;
+      End;
+    27 :
+      If (P2 <> 0) And (PtySess[K] >= 0) And SUsed[PtySess[K]] Then PtyCtl := PtyFeed(K, MemL[0:P2], MemL[0:P2 + 4])
+      Else PtyCtl := 0;
+    28 :
+      Begin
+        PtyKill(K);
+        PtyCtl := 1;
+      End;
+    29 : PtyCtl := Ord(PtyAlive(K));
+  End;
 End;
 
 { tache du noyau : rien a faire tant que le port ne recoit rien (un test

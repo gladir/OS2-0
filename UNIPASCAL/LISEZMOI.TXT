@@ -257,6 +257,14 @@ Test ou Formation ; couleur de la pastille du bandeau des pages.
   propres a la cible restent ; formules recalculees.
 Le registre des environnements est la table SysEnv de la base principale.
 UniPascal Administration sauvegarde aussi ENVS\<NOM> (BACKUP\...\ENVS).
+UniPascal Administration deploie aussi (Base de donnees > Deployer un
+environnement, ou UPADMIN /DEPLOY DEV PROD [/PREVIEW]) : WEB\ADMIN\DEPLOY.PSP
+(ligne de commande seulement, ou administrateur connecte), src et dst
+(* : l'environnement principal), mode=preview (analyse : entites
+ajoutees, mises a jour, propres a la cible, champs ajoutes, nombre de
+vues, formulaires, flux, commandes...) ou mode=deploy (EnvDeploy, la
+source devenant l'environnement courant). Journal : LOG\DEPLOY.LOG ;
+une ligne avec *** est une erreur.
 
 Unites ajoutees (UNIT\STUDIO) : UPFORMUL (formules), UPREL (relations,
 suppression), UPFORMS (concepteur de formulaires, extensions), UPTHEME
