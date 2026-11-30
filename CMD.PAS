@@ -1901,9 +1901,12 @@ BEGIN
   Option:=optNone;
   For I:=1 to ParamCount do Begin
    If(Option=optCommand)Then Begin
+    { CMD /C commande parametres... : tout ce qui suit /C est la commande }
     CmdStr:=ParamStr(I);
+    For J:=I+1 to ParamCount do CmdStr:=CmdStr+' '+ParamStr(J);
     RunCommand;
     Option:=optNone;
+    Break;
    End
     Else
    If StrToUpper(ParamStr(I))='/C'Then Option:=optCommand
