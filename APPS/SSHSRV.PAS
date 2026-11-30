@@ -40,6 +40,9 @@ Program SshSrv;
     SSHSRV /DELKEYS:nom   retire les cles d'acces du compte ;
     SSHSRV /SELFTEST      verifie SHA-256, HMAC, PBKDF2, AES, GCM, X25519
                           et P-256 (resultat sur la sortie) ;
+    SSHSRV /AUDIT         analyse de la securite (note sur 100, points
+                          forts, points a surveiller, risques ; comme
+                          Serveur -> Analyse de la securite) ;
     SSHSRV /?             aide des parametres.
 
   Aucun processus ne tourne si le programme n'est pas lance : le serveur
@@ -5898,6 +5901,371 @@ Begin
   WriteLn('SSHSRV : ', Ok, '/', N, ' essais reussis');
 End;
 
+{ ==================================================================== }
+{ Analyse de la securite (Serveur -> Analyse de la securite ; /AUDIT)  }
+{ ==================================================================== }
+
+{ Chaque point de controle a un domaine (1 chiffrement, 2 authentification,
+  3 protection contre les attaques, 4 exposition, 5 surveillance), un poids
+  et un etat : fort (tout le poids), a surveiller (la moitie), risque (rien)
+  ou information (hors note). La note est le pourcentage obtenu ; un
+  risque la limite a 89 (pas de verdict Bon), deux a 74, trois a 54. }
+
+Const
+  MaxSec = 20;
+  SecOk = 0; SecWarn = 1; SecRisk = 2; SecInfo = 3;
+
+Var
+  SecN, SecScore, SecSel : LongInt;
+  SecDom, SecW, SecSt : Array[0..MaxSec - 1] Of LongInt;
+  SecTit : Array[0..MaxSec - 1] Of String[64];
+  SecWhy : Array[0..MaxSec - 1] Of String[200];
+  SecFix : Array[0..MaxSec - 1] Of String[100];
+  SecPct : Array[1..5] Of LongInt;
+  SecCnt : Array[0..3] Of LongInt;
+
+Function SecDomName(D : LongInt) : String;
+Begin
+  Case D Of
+    1 : SecDomName := 'Chiffrement';
+    2 : SecDomName := 'Authentification';
+    3 : SecDomName := 'Protection';
+    4 : SecDomName := 'Exposition';
+  Else
+    SecDomName := 'Surveillance';
+  End;
+End;
+
+Function SecStName(S : LongInt) : String;
+Begin
+  Case S Of
+    SecOk : SecStName := 'Fort';
+    SecWarn : SecStName := 'Attention';
+    SecRisk : SecStName := 'Risque';
+  Else
+    SecStName := 'Information';
+  End;
+End;
+
+Function SecVerdict(N : LongInt) : String;
+Begin
+  If N >= 90 Then SecVerdict := 'Bon'
+  Else If N >= 75 Then SecVerdict := 'Correct'
+  Else If N >= 55 Then SecVerdict := 'Moyen'
+  Else SecVerdict := 'Insuffisant';
+End;
+
+{ 20000 -> 20 000 }
+Function Mil(N : LongInt) : String;
+Var S : String;
+Begin
+  S := IStr(N Mod 1000);
+  If N >= 1000 Then
+  Begin
+    While Length(S) < 3 Do S := '0' + S;
+    S := Mil(N Div 1000) + ' ' + S;
+  End;
+  Mil := S;
+End;
+
+Procedure SecAdd(Dom, W, St : LongInt; Tit, Why, Fix : String);
+Begin
+  If SecN >= MaxSec Then Exit;
+  SecDom[SecN] := Dom; SecW[SecN] := W; SecSt[SecN] := St;
+  SecTit[SecN] := Copy(Tit, 1, 64);
+  SecWhy[SecN] := Copy(Why, 1, 200);
+  SecFix[SecN] := Copy(Fix, 1, 100);
+  Inc(SecN);
+End;
+
+{ noms essayes en premier par les robots qui balaient les ports SSH }
+Function Guessable(Nm : String) : Boolean;
+Begin
+  Guessable := Pos(',' + UpStr(Nm) + ',', ',ADMIN,ADMINISTRATOR,ADMINISTRATEUR,ROOT,TEST,TESTER,USER,GUEST,' +
+                   'UBUNTU,EC2-USER,OPC,ORACLE,PI,SUPPORT,DEMO,SSH,') > 0;
+End;
+
+Function FileThere(Name : String) : Boolean;
+Var B : TBuf;
+Begin
+  FileThere := ReadFileBuf(Name, B, 65536);
+  BufFree(B);
+End;
+
+Procedure SecAnalyze(AutoKnown, AutoOn : Boolean);
+Var K, N, MinIt, Locked, T, E, D, St : LongInt; S, Nm : String;
+    Tot, Got : Array[1..5] Of LongInt;
+Begin
+  SecN := 0;
+  { --- chiffrement --- }
+  SecAdd(1, 3, SecOk, 'Protocole SSH-2 seul, aucun algorithme faible',
+    'SSH-1, CBC, RC4, SHA-1, DSA et '#174' none '#175' ne sont jamais propos'#130's : seulement curve25519, AES-128 (GCM ou CTR) ' +
+    'et HMAC-SHA-256.', 'Rien '#133' faire.');
+  SecAdd(1, 2, SecOk, #144'change de cl'#130's strict (attaque Terrapin)',
+    'kex-strict : num'#130'ros de s'#130'quence remis '#133' z'#130'ro '#133' chaque NEWKEYS ; un message inattendu pendant l'''#130'change ' +
+    'coupe la connexion (CVE-2023-48795).', 'Rien '#133' faire : OpenSSH 9.6 et PuTTY 0.80 ou plus r'#130'cents l''utilisent.');
+  If HostOk Then
+    SecAdd(1, 2, SecOk, 'Cl'#130' d''h'#147'te ECDSA P-256 propre '#133' cet ordinateur',
+      'Le client reconna'#140't le serveur '#133' son empreinte ' + HostFp + ' (refus si elle change).',
+      'Comparez l''empreinte '#133' la 1re connexion ; nouvelle cl'#130' si elle a fuit'#130'.')
+  Else If FileThere(DataDir + '\SSHSRV.KEY') Then
+    SecAdd(1, 2, SecOk, 'Cl'#130' d''h'#147'te ECDSA P-256 propre '#133' cet ordinateur',
+      'La cl'#130' d''h'#147'te (SSHSRV.KEY) a '#130't'#130' cr'#130#130'e sur cet ordinateur ; le client reconna'#140't le serveur '#133' son empreinte.',
+      'Comparez l''empreinte '#133' la 1re connexion ; nouvelle cl'#130' si elle a fuit'#130'.')
+  Else
+    SecAdd(1, 0, SecInfo, 'Cl'#130' d''h'#147'te : cr'#130#130'e au premier d'#130'marrage',
+      'Il n''y a pas encore de cl'#130' d''h'#147'te : elle sera cr'#130#130'e (ECDSA P-256) au premier d'#130'marrage du serveur.',
+      'D'#130'marrez le serveur, puis notez son empreinte SHA256.');
+  { --- authentification --- }
+  If Not CfgPwAuth Then
+    SecAdd(2, 4, SecOk, 'Cl'#130's d''acc'#138's seulement : mots de passe refus'#130's',
+      'Aucun mot de passe ne peut '#136'tre devin'#130' ni vol'#130' par le r'#130'seau : il faut poss'#130'der une cl'#130' priv'#130'e autoris'#130'e.',
+      'Rien '#133' faire ; gardez les cl'#130's priv'#130'es en lieu s'#150'r.')
+  Else If NKeys = 0 Then
+    SecAdd(2, 4, SecWarn, 'Mots de passe seulement : aucune cl'#130' d''acc'#138's',
+      'Un mot de passe peut '#136'tre devin'#130', r'#130'utilis'#130' ailleurs ou vol'#130' ; une cl'#130' d''acc'#138's priv'#130'e ne passe jamais ' +
+      'sur le r'#130'seau.', 'Fichier : exportez ou importez une cl'#130', puis refusez les mots de passe.')
+  Else
+    SecAdd(2, 4, SecWarn, 'Mots de passe encore permis malgr'#130' les cl'#130's',
+      'Des cl'#130's d''acc'#138's existent, mais on peut toujours essayer des mots de passe sur le port SSH.',
+      'Param'#138'tres : d'#130'cochez '#174' Mots de passe permis '#175' (cl'#130's seulement).');
+  If NUsers = 0 Then
+    SecAdd(2, 0, SecInfo, 'Aucun compte : aucune connexion possible',
+      'Le serveur refuse tout le monde tant qu''aucun compte n''existe.', 'Utilisateurs -> Ajouter un utilisateur.')
+  Else
+  Begin
+    N := 0;
+    For K := 0 To NUsers - 1 Do If KeysOf(UName[K]) = 0 Then Inc(N);
+    If N = 0 Then
+      SecAdd(2, 1, SecOk, 'Chaque compte a sa cl'#130' d''acc'#138's',
+        'Les ' + IStr(NUsers) + ' compte(s) peuvent se connecter par cl'#130', sans mot de passe.', 'Rien '#133' faire.')
+    Else If Not CfgPwAuth Then
+      SecAdd(2, 0, SecInfo, IStr(N) + ' compte(s) sans cl'#130' : connexion impossible',
+        'Les mots de passe '#130'tant refus'#130's, ces comptes ne peuvent pas ouvrir de session.',
+        'Utilisateurs : donnez-leur une cl'#130' ou supprimez-les.')
+    Else
+      SecAdd(2, 0, SecInfo, IStr(N) + ' compte(s) sur ' + IStr(NUsers) + ' sans cl'#130' d''acc'#138's',
+        'Ces comptes ne peuvent se connecter que par mot de passe.',
+        'Utilisateurs -> Cl'#130' d''acc'#138's... pour chacun de ces comptes.');
+    { noms devinables }
+    Nm := '';
+    For K := 0 To NUsers - 1 Do If Guessable(UName[K]) Then Nm := UName[K];
+    If Nm = '' Then
+      SecAdd(2, 2, SecOk, 'Noms de comptes peu devinables',
+        'Aucun compte ne porte un nom essay'#130' en premier par les robots (admin, root, test, ec2-user...).', 'Rien '#133' faire.')
+    Else If CfgPwAuth Then
+      SecAdd(2, 2, SecWarn, 'Nom de compte courant : ' + Copy(Nm, 1, 24),
+        'Les robots essaient d''abord admin, root, test, ec2-user... : avec ce nom, il ne leur reste qu'''#133' deviner ' +
+        'le mot de passe.', 'Cr'#130'ez un compte au nom moins courant, puis supprimez ' + Copy(Nm, 1, 20) + '.')
+    Else
+      SecAdd(2, 2, SecOk, 'Nom courant (' + Copy(Nm, 1, 20) + '), mais cl'#130's seulement',
+        'Un nom devinable ne suffit pas : sans la cl'#130' priv'#130'e, la connexion est refus'#130'e.', 'Rien '#133' faire.');
+    { stockage des mots de passe }
+    MinIt := 0;
+    For K := 0 To NUsers - 1 Do If (MinIt = 0) Or (UIter[K] < MinIt) Then MinIt := UIter[K];
+    If CfgPwAuth Then
+    Begin
+      If MinIt >= 100000 Then
+        SecAdd(2, 2, SecOk, 'Mots de passe : PBKDF2-SHA-256 sal'#130', ' + Mil(MinIt) + ' tours',
+          'Jamais enregistr'#130's en clair : SSHSRV.USR ne garde qu''une empreinte lente '#133' calculer.', 'Rien '#133' faire.')
+      Else
+        SecAdd(2, 2, SecWarn, 'Mots de passe : PBKDF2-SHA-256 sal'#130', ' + Mil(MinIt) + ' tours',
+          'Jamais enregistr'#130's en clair. Mais si SSHSRV.USR '#130'tait vol'#130', ' + Mil(MinIt) + ' tours freinent moins ' +
+          'une attaque hors ligne que les 600 000 conseill'#130's (OWASP).',
+          'Prot'#130'gez C:\SSHSRV ; mots de passe de 12 caract'#138'res ou plus.');
+    End;
+  End;
+  { --- protection contre les attaques --- }
+  If CfgTries <= 3 Then St := SecOk Else If CfgTries <= 6 Then St := SecWarn Else St := SecRisk;
+  SecAdd(3, 2, St, 'Essais par connexion : ' + IStr(CfgTries),
+    'Apr'#138's ' + IStr(CfgTries) + ' '#130'chec(s), la connexion est coup'#130'e ; une seconde d''attente suit chaque '#130'chec.',
+    'Param'#138'tres : 3 essais ou moins.');
+  If (CfgMaxFail <= 5) And (CfgLockMin >= 5) Then St := SecOk
+  Else If (CfgMaxFail <= 10) And (CfgLockMin >= 2) Then St := SecWarn
+  Else St := SecRisk;
+  SecAdd(3, 3, St, 'Verrouillage : ' + IStr(CfgMaxFail) + ' '#130'checs, ' + IStr(CfgLockMin) + ' min',
+    'Une adresse qui '#130'choue ' + IStr(CfgMaxFail) + ' fois est refus'#130'e pendant ' + IStr(CfgLockMin) +
+    ' min : une attaque par dictionnaire devient tr'#138's lente.', 'Param'#138'tres : 5 '#130'checs au plus, 5 minutes ou plus.');
+  If CfgGrace <= 60 Then St := SecOk Else If CfgGrace <= 180 Then St := SecWarn Else St := SecRisk;
+  SecAdd(3, 1, St, 'D'#130'lai pour s''authentifier : ' + IStr(CfgGrace) + ' s',
+    'Une connexion qui ne s''authentifie pas dans ce d'#130'lai est coup'#130'e.', 'Param'#138'tres : 60 secondes ou moins.');
+  SecAdd(3, 2, SecOk, 'Une session '#133' la fois, connexions lentes remplac'#130'es',
+    'Une connexion non authentifi'#130'e c'#138'de sa place apr'#138's 10 s : impossible de bloquer le serveur avec des ' +
+    'connexions inachev'#130'es.', 'Rien '#133' faire.');
+  { --- exposition --- }
+  SecAdd(4, 2, SecOk, 'Aucun relais : redirections, agent, X11, sftp refus'#130's',
+    'direct-tcpip et tcpip-forward sont refus'#130's : le serveur ne peut pas servir de passerelle vers votre r'#130'seau ' +
+    'interne.', 'Rien '#133' faire.');
+  If CfgPort = 22 Then
+    SecAdd(4, 1, SecWarn, 'Port 22 : vis'#130' par les balayages automatiques',
+      'Le port standard re'#135'oit sans cesse des essais de robots ; le verrouillage les freine, mais le journal ' +
+      'se remplit.', 'Pare-feu (groupe de s'#130'curit'#130' AWS) : port ouvert '#133' vos adresses seules.')
+  Else
+    SecAdd(4, 1, SecOk, 'Port non standard (' + IStr(CfgPort) + ') : moins de balayages',
+      'Les robots visent surtout le port 22 ; un autre port r'#130'duit le bruit, sans '#136'tre une protection en soi.',
+      'Limitez aussi l''acc'#138's au port par un pare-feu.');
+  If CfgIdleMin = 0 Then
+    SecAdd(4, 2, SecRisk, 'Sessions jamais ferm'#130'es par inactivit'#130,
+      'Une session oubli'#130'e reste ouverte sans limite : quiconque acc'#138'de au poste client peut s''en servir.',
+      'Param'#138'tres : inactivit'#130' de 30 minutes ou moins.')
+  Else If CfgIdleMin > 60 Then
+    SecAdd(4, 2, SecWarn, 'D'#130'connexion apr'#138's ' + IStr(CfgIdleMin) + ' min d''inactivit'#130,
+      'Une session oubli'#130'e reste ouverte longtemps.', 'Param'#138'tres : inactivit'#130' de 30 minutes ou moins.')
+  Else
+    SecAdd(4, 2, SecOk, 'D'#130'connexion apr'#138's ' + IStr(CfgIdleMin) + ' min d''inactivit'#130,
+      'Une session oubli'#130'e est ferm'#130'e rapidement.', 'Rien '#133' faire.');
+  If SrvRun Then S := 'Serveur en marche (port ' + IStr(SrvPort) + ')' Else S := 'Serveur arr'#136't'#130;
+  If AutoKnown Then
+    If AutoOn Then S := S + ', d'#130'marre avec OS/2' Else S := S + ', d'#130'marrage manuel';
+  SecAdd(4, 0, SecInfo, S,
+    'Avec la ligne RUN= de CONFIG.SYS, le serveur '#130'coute d'#138's le d'#130'marrage d''OS/2, m'#136'me sans personne devant l'''#130'cran.',
+    'Normal pour un serveur ; sinon Options -> D'#130'marrer avec OS/2.');
+  If CfgShell <> '' Then
+    SecAdd(4, 0, SecInfo, 'Programme de session : ' + Copy(CfgShell, 1, 30),
+      'Les comptes obtiennent ce programme au lieu de CMD.EXE ; il tourne avec tous les droits d''OS/2.',
+      'V'#130'rifiez qu''il ne permet pas de lancer d''autres programmes.');
+  { --- surveillance --- }
+  If CfgLog Then
+    SecAdd(5, 2, SecOk, 'Journal SSHSRV.LOG activ'#130,
+      'Connexions, '#130'checs, verrouillages et commandes sont enregistr'#130's avec la date et l''adresse.',
+      'Consultez-le r'#130'guli'#138'rement (Options -> Afficher le journal).')
+  Else
+    SecAdd(5, 2, SecRisk, 'Journal d'#130'sactiv'#130' : aucune trace',
+      'Sans journal, une intrusion ou une attaque passe inaper'#135'ue.', 'Param'#138'tres : cochez Journal.');
+  Locked := 0;
+  For K := 0 To MaxIpTrack - 1 Do
+    If (FailN[K] >= CfgMaxFail) And (PTicks - FailT[K] < CfgLockMin * 60000) Then Inc(Locked);
+  If Locked > 0 Then
+    SecAdd(5, 2, SecWarn, IStr(Locked) + ' adresse(s) verrouill'#130'e(s) en ce moment',
+      'Des essais r'#130'p'#130't'#130's viennent d'''#136'tre bloqu'#130's : quelqu''un tente probablement d''entrer.',
+      'Voyez le journal ; fermez le port '#133' ces adresses (pare-feu).')
+  Else If StatFail >= 10 Then
+    SecAdd(5, 2, SecWarn, IStr(StatFail) + ' authentifications refus'#130'es',
+      'Depuis le d'#130'marrage du programme, de nombreux essais ont '#130'chou'#130' : le serveur est probablement vis'#130'.',
+      'Voyez le journal ; pr'#130'f'#130'rez les cl'#130's d''acc'#138's seulement.')
+  Else If StatFail > 0 Then
+    SecAdd(5, 2, SecOk, IStr(StatFail) + ' '#130'chec(s) d''authentification, aucun verrouillage',
+      'Quelques '#130'checs depuis le d'#130'marrage du programme (erreur de frappe ou essai isol'#130').', 'Voyez le journal.')
+  Else
+    SecAdd(5, 2, SecOk, 'Aucun '#130'chec d''authentification',
+      'Personne n''a essay'#130' de mauvais mot de passe ni de mauvaise cl'#130' depuis le d'#130'marrage du programme.',
+      'Rien '#133' faire.');
+  { --- note --- }
+  For D := 1 To 5 Do
+  Begin
+    Tot[D] := 0; Got[D] := 0;
+  End;
+  For K := 0 To 3 Do SecCnt[K] := 0;
+  For K := 0 To SecN - 1 Do
+  Begin
+    Inc(SecCnt[SecSt[K]]);
+    If SecSt[K] <> SecInfo Then
+    Begin
+      D := SecDom[K];
+      Tot[D] := Tot[D] + 2 * SecW[K];
+      If SecSt[K] = SecOk Then Got[D] := Got[D] + 2 * SecW[K]
+      Else If SecSt[K] = SecWarn Then Got[D] := Got[D] + SecW[K];
+    End;
+  End;
+  T := 0; E := 0;
+  For D := 1 To 5 Do
+  Begin
+    If Tot[D] > 0 Then SecPct[D] := Got[D] * 100 Div Tot[D] Else SecPct[D] := -1;
+    T := T + Tot[D]; E := E + Got[D];
+  End;
+  If T > 0 Then SecScore := E * 100 Div T Else SecScore := 0;
+  { un risque interdit le verdict Bon, deux Correct, trois ou plus Moyen }
+  If (SecCnt[SecRisk] >= 3) And (SecScore > 54) Then SecScore := 54
+  Else If (SecCnt[SecRisk] = 2) And (SecScore > 74) Then SecScore := 74
+  Else If (SecCnt[SecRisk] = 1) And (SecScore > 89) Then SecScore := 89;
+  SecSel := -1;
+End;
+
+Function SecTag(S : LongInt) : String;
+Begin
+  Case S Of
+    SecOk : SecTag := '[ OK ]';
+    SecWarn : SecTag := '[ !! ]';
+    SecRisk : SecTag := '[RISQ]';
+  Else
+    SecTag := '[info]';
+  End;
+End;
+
+{ rapport en texte (SECURITE.TXT, SSHSRV /AUDIT) }
+Procedure SecReport(Var B : TBuf);
+Var K, D, J : LongInt; S : String;
+Begin
+  BufInit(B);
+  BufAdd(B, 'Analyse de la s'#130'curit'#130' du Serveur SSH d''OS/2-0' + Crlf);
+  BufAdd(B, '===============================================' + Crlf);
+  BufAdd(B, 'Date : ' + NowStr + '   port : ' + IStr(CfgPort) + '   comptes : ' + IStr(NUsers) + '   cl'#130's : ' +
+         IStr(NKeys) + Crlf + Crlf);
+  BufAdd(B, 'Note globale : ' + IStr(SecScore) + ' / 100 (' + SecVerdict(SecScore) + ')' + Crlf);
+  BufAdd(B, IStr(SecCnt[SecOk]) + ' point(s) fort(s), ' + IStr(SecCnt[SecWarn]) + ' '#133' surveiller, ' +
+         IStr(SecCnt[SecRisk]) + ' risque(s), ' + IStr(SecCnt[SecInfo]) + ' information(s)' + Crlf + Crlf);
+  BufAdd(B, 'Par domaine :' + Crlf);
+  For D := 1 To 5 Do
+  Begin
+    S := '  ' + SecDomName(D);
+    While Length(S) < 22 Do S := S + ' ';
+    If SecPct[D] >= 0 Then
+    Begin
+      S := S + '[';
+      For J := 0 To 19 Do If J * 5 < SecPct[D] Then S := S + '#' Else S := S + '.';
+      S := S + '] ' + IStr(SecPct[D]) + ' %';
+    End
+    Else S := S + '-';
+    BufAdd(B, S + Crlf);
+  End;
+  BufAdd(B, Crlf + 'Points de contr'#147'le :' + Crlf);
+  For K := 0 To SecN - 1 Do
+  Begin
+    BufAdd(B, Crlf + SecTag(SecSt[K]) + ' ' + SecTit[K] + ' (' + SecDomName(SecDom[K]) + ')' + Crlf);
+    BufAdd(B, '       ' + SecWhy[K] + Crlf);
+    BufAdd(B, '       Recommandation : ' + SecFix[K] + Crlf);
+  End;
+  BufAdd(B, Crlf + 'L'#130'gende : [ OK ] point fort, [ !! ] '#133' surveiller, [RISQ] risque, [info] information.' + Crlf);
+End;
+
+{ accents de la page 850 -> ASCII (sortie sous Linux) }
+Function Plain850(C : LongInt) : LongInt;
+Begin
+  Case C Of
+    130, 136, 137, 138 : Plain850 := Ord('e');
+    131, 132, 133, 134 : Plain850 := Ord('a');
+    135 : Plain850 := Ord('c');
+    139, 140, 141 : Plain850 := Ord('i');
+    147, 148, 149 : Plain850 := Ord('o');
+    150, 151 : Plain850 := Ord('u');
+    144 : Plain850 := Ord('E');
+    183 : Plain850 := Ord('A');
+    128 : Plain850 := Ord('C');
+    174 : Plain850 := Ord('"');
+    175 : Plain850 := Ord('"');
+  Else
+    Plain850 := C;
+  End;
+End;
+
+Procedure SecPrint;
+Var B : TBuf; K, C : LongInt;
+Begin
+  SecAnalyze(False, False);
+  SecReport(B);
+  For K := 0 To B.Len - 1 Do
+  Begin
+    C := B.P^[K];
+    {$IFNDEF OS2PC}
+    C := Plain850(C);
+    If C <> 13 Then Write(Chr(C));
+    {$ELSE}
+    Write(Chr(C));
+    {$ENDIF}
+  End;
+  BufFree(B);
+End;
+
 Procedure Usage;
 Begin
   WriteLn('SSHSRV ', AppVer, ' - Serveur SSH d''OS/2-0 (SSH-2, toujours chiffre)');
@@ -5915,6 +6283,7 @@ Begin
   WriteLn('                         Ed25519, ECDSA P-256, RSA ; seule la cle publique est gardee');
   WriteLn('  SSHSRV /DELKEYS:nom    retirer les cles du compte');
   WriteLn('  SSHSRV /SELFTEST       essais des algorithmes');
+  WriteLn('  SSHSRV /AUDIT          analyse de la securite (note, points forts et risques)');
   WriteLn('  SSHSRV /?              cette aide');
   WriteLn;
   WriteLn('Chiffrement : curve25519-sha256, aes128-gcm ou aes128-ctr + hmac-sha2-256,');
@@ -5996,6 +6365,12 @@ Begin
     End
     Else If Copy(U, 1, 8) = '/KEYDIR:' Then KDir := ArgVal(A, 9, K)
     Else If (Copy(U, 1, 5) = '/PUB:') Or (Copy(U, 1, 5) = '/KEY:') Then KDir := ArgVal(A, 6, K)
+    Else If U = '/AUDIT' Then
+    Begin
+      SecPrint;
+      OptQuit := True;
+      Exit;
+    End
     Else If U = '/SELFTEST' Then
     Begin
       SelfTest;
@@ -6087,10 +6462,11 @@ Const
   KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_KEYUP = $40;
   VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F; VK_ENTER = $1E; VK_F1 = $20; VK_F3 = $22;
   { commandes }
-  cmQuit = 100; cmKeyNew = 101; cmInfo = 102; cmKeyImp = 103; cmStart = 110; cmStop = 111; cmKick = 112; cmSettings = 113;
+  cmQuit = 100; cmKeyNew = 101; cmInfo = 102; cmKeyImp = 103; cmStart = 110; cmStop = 111; cmKick = 112; cmSettings = 113; cmSecurity = 114;
   cmUsers = 120; cmAddUser = 121; cmAuto = 130; cmLog = 131; cmNewKey = 132; cmHelp = 140; cmAbout = 141;
   idOk = 200; idCancel = 201; idAdd = 202; idPw = 203; idDel = 204; idList = 205;
-  idKey = 206; idKeyImp = 207; idKeyDel = 208;
+  idKey = 206; idKeyImp = 207; idKeyDel = 208; idSecWhy = 209; idSecSave = 210; idSecCfg = 211;
+  WM_BUTTON1DOWN = $0071; WM_BUTTON1DBLCLK = $0073;
   idE0 = 210; idChk0 = 230;
   { couleurs (RVB) }
   ClrFace = $CCCCCC; ClrNavy = $000080; ClrWhite = $FFFFFF; ClrDark = $404040; ClrGreen = $008000;
@@ -6814,6 +7190,188 @@ Begin
 End;
 
 { Tab, Maj+Tab, Entree, Echap dans les boites }
+{ 7 : analyse de la securite }
+Const
+  SecRow0 = 116;           { premiere ligne des points de controle }
+  SecRowH = 15;
+
+Var
+  SecBack : Boolean;
+  ExpBuf : Array[0..1279] Of Byte;
+
+Function StColor(S : LongInt) : LongInt;
+Begin
+  Case S Of
+    SecOk : StColor := ClrGreen;
+    SecWarn : StColor := $D07000;
+    SecRisk : StColor := ClrRed;
+  Else
+    StColor := $4060A0;
+  End;
+End;
+
+Function PctColor(N : LongInt) : LongInt;
+Begin
+  If N >= 90 Then PctColor := ClrGreen
+  Else If N >= 75 Then PctColor := $B09000
+  Else If N >= 55 Then PctColor := $D07000
+  Else PctColor := ClrRed;
+End;
+
+Procedure PaintSec(Hps, W : LongInt);
+Var K, D, X, Y, C, F : LongInt; S : String;
+Begin
+  { note globale : chiffre, verdict, jauge de 10 segments, compteurs }
+  Groove(Hps, 8, 8, 324, 96, 'Note de s'#130'curit'#130);
+  Txt(Hps, 18, 18, 'Note globale : ' + IStr(SecScore) + ' / 100', 0);
+  C := PctColor(SecScore);
+  Bar(Hps, 210, 16, 314, 36, C);
+  S := SecVerdict(SecScore);
+  Txt(Hps, 262 - Length(S) * 4, 19, S, ClrWhite);
+  For K := 0 To 9 Do
+  Begin
+    X := 18 + K * 30;
+    Bar(Hps, X, 44, X + 27, 60, $808080);
+    If K < 5 Then F := ClrRed Else If K < 7 Then F := $D07000 Else If K < 8 Then F := $B09000 Else F := ClrGreen;
+    If SecScore < K * 10 + 5 Then F := ClrWhite;
+    Bar(Hps, X + 1, 45, X + 26, 59, F);
+  End;
+  Bar(Hps, 18, 73, 28, 83, ClrGreen);
+  Txt(Hps, 32, 70, IStr(SecCnt[SecOk]) + ' forts', 0);
+  Bar(Hps, 100, 73, 110, 83, $D07000);
+  Txt(Hps, 114, 70, IStr(SecCnt[SecWarn]) + ' '#133' surveiller', 0);
+  Bar(Hps, 232, 73, 242, 83, ClrRed);
+  If SecCnt[SecRisk] > 1 Then S := ' risques' Else S := ' risque';
+  Txt(Hps, 246, 70, IStr(SecCnt[SecRisk]) + S, 0);
+  { graphique par domaine }
+  Groove(Hps, 332, 8, W - 8, 96, 'Par domaine');
+  For D := 1 To 5 Do
+  Begin
+    Y := 18 + (D - 1) * 14;
+    Txt(Hps, 342, Y, SecDomName(D), 0);
+    Bar(Hps, 474, Y + 3, 566, Y + 14, $808080);
+    Bar(Hps, 475, Y + 4, 565, Y + 13, ClrWhite);
+    If SecPct[D] >= 0 Then
+    Begin
+      Bar(Hps, 475, Y + 4, 475 + SecPct[D] * 90 Div 100, Y + 13, PctColor(SecPct[D]));
+      Txt(Hps, 572, Y, IStr(SecPct[D]) + '%', 0);
+    End
+    Else Txt(Hps, 572, Y, '-', ClrDark);
+  End;
+  { points de controle }
+  Groove(Hps, 8, 106, W - 8, SecRow0 + SecN * SecRowH + 6, 'Points de contr'#147'le (cliquez une ligne)');
+  For K := 0 To SecN - 1 Do
+  Begin
+    Y := SecRow0 + K * SecRowH;
+    F := 0;
+    If K = SecSel Then
+    Begin
+      Bar(Hps, 12, Y, W - 12, Y + SecRowH, ClrNavy);
+      F := ClrWhite;
+    End;
+    C := StColor(SecSt[K]);
+    Bar(Hps, 18, Y + 1, 44, Y + 14, C);
+    Case SecSt[K] Of
+      SecOk : Txt(Hps, 23, Y, 'OK', ClrWhite);
+      SecWarn : Txt(Hps, 27, Y, '!', ClrWhite);
+      SecRisk : Txt(Hps, 27, Y, 'X', ClrWhite);
+    Else
+      Txt(Hps, 27, Y, 'i', ClrWhite);
+    End;
+    Txt(Hps, 52, Y, Copy(SecTit[K], 1, (W - 172) Div 8), F);
+    If K <> SecSel Then F := C;
+    Txt(Hps, W - 114, Y, SecStName(SecSt[K]), F);
+  End;
+  { recommandation du point choisi }
+  Y := SecRow0 + SecN * SecRowH + 12;
+  If SecSel >= 0 Then Txt(Hps, 14, Y, Copy(#175' ' + SecFix[SecSel], 1, (W - 20) Div 8), ClrNavy)
+  Else Txt(Hps, 14, Y, 'Cliquez un point de contr'#147'le : sa recommandation s''affiche ici.', ClrDark);
+End;
+
+Procedure OpenSecurity;
+Var Y : LongInt;
+Begin
+  SecAnalyze(True, AutoStartOn);
+  { hauteur selon le nombre de points de controle }
+  Y := SecRow0 + SecN * SecRowH + 34;
+  DlgOpen(7, 'Analyse de la s'#130'curit'#130' du Serveur SSH', 620, Y + 34);
+  Dummy := Ctl(WC_BUTTON, 'Fermer', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, 12, Y, 96, 26, idOk);
+  Dummy := Ctl(WC_BUTTON, 'Explication...', BS_PUSHBUTTON Or WS_TABSTOP, 116, Y, 128, 26, idSecWhy);
+  Dummy := Ctl(WC_BUTTON, 'Enregistrer le rapport', BS_PUSHBUTTON Or WS_TABSTOP, 252, Y, 200, 26, idSecSave);
+  Dummy := Ctl(WC_BUTTON, 'Param'#138'tres...', BS_PUSHBUTTON Or WS_TABSTOP, 460, Y, 148, 26, idSecCfg);
+  Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idOk));
+End;
+
+{ texte coupe en lignes de 58 caracteres au plus, dans ExpBuf }
+Procedure ExpAdd(Var N : LongInt; S : String);
+Var K, L, Sp : LongInt;
+Begin
+  L := 0; Sp := -1;
+  For K := 1 To Length(S) Do
+  Begin
+    If N >= SizeOf(ExpBuf) - 2 Then Exit;
+    ExpBuf[N] := Ord(S[K]);
+    If S[K] = #10 Then L := -1
+    Else If S[K] = ' ' Then Sp := N;
+    Inc(N); Inc(L);
+    If (L > 58) And (Sp >= 0) Then
+    Begin
+      ExpBuf[Sp] := 10;
+      L := N - Sp - 1;
+      Sp := -1;
+    End;
+  End;
+End;
+
+Procedure SecExplain;
+Var N : LongInt;
+Begin
+  If (SecSel < 0) Or (SecSel >= SecN) Then
+  Begin
+    Dummy := Ask('Choisissez d''abord un point de contr'#147'le dans la liste.', 'Analyse de la s'#130'curit'#130,
+                 MB_OK Or MB_ICONINFO);
+    Exit;
+  End;
+  N := 0;
+  ExpAdd(N, SecTit[SecSel]);
+  ExpAdd(N, #10 + SecStName(SecSt[SecSel]) + ' - ' + SecDomName(SecDom[SecSel]) + #10#10);
+  ExpAdd(N, SecWhy[SecSel]);
+  ExpAdd(N, #10#10'Recommandation : ' + SecFix[SecSel]);
+  ExpBuf[N] := 0;
+  Dummy := WinMessageBox(HWND_DESKTOP, DlgFr, LongInt(@ExpBuf), Z2('Analyse de la s'#130'curit'#130), 0,
+                         MB_OK Or MB_MOVEABLE Or MB_ICONINFO);
+End;
+
+Procedure SecSave;
+Var B : TBuf; Ok : Boolean;
+Begin
+  SecReport(B);
+  Ok := WriteFileBuf(DataDir + '\SECURITE.TXT', B.P, B.Len);
+  BufFree(B);
+  If Ok Then
+  Begin
+    LogMsg('Rapport de s'#130'curit'#130' enregistr'#130' (note ' + IStr(SecScore) + ' / 100).');
+    Dummy := Ask('Rapport enregistr'#130' : ' + DataDir + '\SECURITE.TXT' + #10 + 'Note ' + IStr(SecScore) +
+                 ' / 100 (' + SecVerdict(SecScore) + ').', 'Analyse de la s'#130'curit'#130, MB_OK Or MB_ICONINFO);
+  End
+  Else Dummy := Ask('Impossible d'''#130'crire ' + DataDir + '\SECURITE.TXT.', 'Analyse de la s'#130'curit'#130,
+                    MB_OK Or MB_ICONERROR);
+End;
+
+{ clic dans la liste (coordonnees de PM : y depuis le bas) }
+Procedure SecClick(Mp1 : LongInt; Dbl : Boolean);
+Var X, Y, K : LongInt;
+Begin
+  X := Mp1 And $FFFF;
+  Y := DlgH - 1 - ((Mp1 Shr 16) And $FFFF);
+  If (X < 12) Or (X > 608) Or (Y < SecRow0) Then Exit;
+  K := (Y - SecRow0) Div SecRowH;
+  If K >= SecN Then Exit;
+  SecSel := K;
+  Dummy := WinInvalidateRect(DlgCl, 0, 1);
+  If Dbl Then SecExplain;
+End;
+
 Procedure DlgKey(Fs, Vk : LongInt);
 Var F, I, K : LongInt;
 Begin
@@ -6847,7 +7405,13 @@ Begin
         Dummy := WinQueryWindowRect(H, LongInt(@Rc));
         PaintH := Rc[3];
         Bar(Hps, 0, 0, Rc[2], Rc[3], ClrFace);
+        If DlgKind = 7 Then PaintSec(Hps, Rc[2]);
         Dummy := WinEndPaint(Hps);
+      End;
+    WM_BUTTON1DOWN, WM_BUTTON1DBLCLK :
+      Begin
+        If DlgKind = 7 Then SecClick(Mp1, Msg = WM_BUTTON1DBLCLK);
+        DlgProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
       End;
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
     WM_COMMAND :
@@ -6860,6 +7424,15 @@ Begin
             4 : KeyNewOk;
             5 : DlgClose;
             6 : KeyImportOk;
+            7 : DlgClose;
+          End;
+        idSecWhy : SecExplain;
+        idSecSave : SecSave;
+        idSecCfg :
+          Begin
+            DlgClose;
+            OpenSettings;
+            SecBack := DlgFr <> 0;
           End;
         idCancel :
           Begin
@@ -6918,6 +7491,7 @@ Begin
       End;
     WM_CLOSE :
       Begin
+        If DlgKind <> 1 Then SecBack := False;
         If (DlgKind = 3) Or (((DlgKind = 4) Or (DlgKind = 6)) And DlgBack) Then
         Begin
           DlgClose;
@@ -6927,6 +7501,12 @@ Begin
       End;
   Else
     DlgProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+  End;
+  { Parametres ouverts depuis l'analyse : y revenir, analyse refaite }
+  If ((Msg = WM_COMMAND) Or (Msg = WM_CLOSE)) And (DlgFr = 0) And SecBack Then
+  Begin
+    SecBack := False;
+    OpenSecurity;
   End;
 End;
 
@@ -7027,6 +7607,7 @@ Begin
           cmStop : StopServer;
           cmKick : If SessOn Then KickNow := True;
           cmSettings : OpenSettings;
+          cmSecurity : OpenSecurity;
           cmUsers : OpenUsers;
           cmAddUser : OpenAccount('');
           cmAuto :
@@ -7065,7 +7646,7 @@ Begin
   Dummy := WinRegisterClass(Hab, Z('SshSrvMain'), LongInt(@MainProc), 0, 0);
   Dummy := WinRegisterClass(Hab, Z('SshSrvDlg'), LongInt(@DlgProc), 0, 0);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_SIZEBORDER Or FCF_TASKLIST;
-  MainCl := 0; DlgFr := 0;
+  MainCl := 0; DlgFr := 0; SecBack := False;
   MainFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('SshSrvMain'),
                                Z2('Serveur SSH'), 0, 0, 0, LongInt(@MainCl));
   If MainFr = 0 Then Exit;
@@ -7084,6 +7665,7 @@ Begin
   MAdd(cmKick, 'D'#130'~connecter la session');
   MAdd(0, '');
   MAdd(cmSettings, '~Param'#138'tres...');
+  MAdd(cmSecurity, 'Analyse de la ~s'#130'curit'#130'...');
   MSubEnd;
   MSubBegin(302, '~Utilisateurs');
   MAdd(cmUsers, '~G'#130'rer les utilisateurs...');
