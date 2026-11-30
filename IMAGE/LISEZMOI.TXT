@@ -295,8 +295,9 @@ cercle de plus par etape et par module charge). Elle reste jusqu'a ce que
 PM prenne l'ecran. Echap, une erreur du noyau, une exception ou un
 programme en mode texte qui lit le clavier ramenent la console avec tout
 le journal (qui va aussi au port serie). SET BOOTSCREEN=TEXTE dans
-CONFIG.SYS : console seulement. Logo : KERNEL\LOGO.INC (TOOLS\MKLOGO.PY,
-IMAGE\LOGO_OS2ZERO.png).
+CONFIG.SYS : console seulement. Logo : tableaux SplPal et SplLogo ecrits
+dans KERNEL\OS2KRNL.PAS par TOOLS\MKLOGO.PY (IMAGE\LOGO_OS2ZERO.png),
+sans fichier inclus.
 
 Console serie (COM1) : console serie d'AWS EC2
 ----------------------------------------------

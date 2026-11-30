@@ -1,6 +1,8 @@
-# MKLOGO.PY - fabrique KERNEL/LOGO.INC (logo de l'ecran de demarrage).
+# MKLOGO.PY - fabrique le logo de l'ecran de demarrage, ecrit directement
+# dans KERNEL/OS2KRNL.PAS (pas de fichier inclus : le bloc entre les lignes
+# "{ --- Logo : debut ..." et "{ --- Logo : fin ..." est remplace).
 #
-#   python3 TOOLS/MKLOGO.PY IMAGE/LOGO_OS2ZERO.png KERNEL/LOGO.INC
+#   python3 TOOLS/MKLOGO.PY IMAGE/LOGO_OS2ZERO.png KERNEL/OS2KRNL.PAS
 #
 # Le logo "OS/2 ZERO (CLONE)" est recadre, reduit a 128 x 172 points et
 # trame (Floyd-Steinberg) dans une palette de 16 couleurs : 7 couleurs de
@@ -8,12 +10,14 @@
 # gris fonce, blanc, fond sombre) et 9 teintes du logo (k-moyennes sur ses
 # points clairs, plus deux gris bleutes sombres). Le noyau programme cette
 # palette dans le DAC du mode 640 x 480 x 16 couleurs (mode 12h).
-# Necessite Pillow (PIL). Le fichier produit est versionne : la
-# construction (BUILD.sh, BUILD.BAT) n'a pas besoin de Python.
+# Necessite Pillow (PIL). Le source du noyau contient deja le resultat :
+# la construction (BUILD.sh, BUILD.BAT) n'a pas besoin de Python.
 import sys, random
 from PIL import Image
 
 src, dst = sys.argv[1], sys.argv[2]
+BEGIN = '{ --- Logo : debut (bloc ecrit par TOOLS/MKLOGO.PY, ne pas modifier a la main) --- }'
+END = '{ --- Logo : fin --- }'
 im = Image.open(src).convert('RGB')
 crop = im.crop((318, 40, 706, 560))
 H = 172
@@ -44,10 +48,11 @@ for y in range(H):
     for x in range(0, W, 2):
         data.append((q.getpixel((x, y)) << 4) | q.getpixel((x + 1, y)))
 out = []
-out.append('{ LOGO.INC - logo de l\'ecran de demarrage (fabrique par TOOLS/MKLOGO.PY')
-out.append('  depuis IMAGE/LOGO_OS2ZERO.png) : %d x %d points, 4 bits par point' % (W, H))
-out.append('  (deux points par octet, le premier dans les bits forts), palette de')
-out.append('  16 couleurs (rouge, vert, bleu sur 8 bits). }')
+out.append(BEGIN)
+out.append('{ Logo de l\'ecran de demarrage (fabrique par TOOLS/MKLOGO.PY depuis')
+out.append('  IMAGE/LOGO_OS2ZERO.png) : %d x %d points, 4 bits par point (deux' % (W, H))
+out.append('  points par octet, le premier dans les bits forts), palette de 16')
+out.append('  couleurs (rouge, vert, bleu sur 8 bits). }')
 out.append('')
 out.append('Const')
 out.append('  SplLogoW = %d;' % W)
@@ -59,5 +64,10 @@ for i in range(0, 48, 12):
 out.append('  SplLogo : Array[0..%d] Of Byte = (' % (len(data) - 1))
 for i in range(0, len(data), 20):
     out.append('    ' + ','.join('$%02X' % b for b in data[i:i + 20]) + (',' if i + 20 < len(data) else ');'))
-open(dst, 'w', newline='\n').write('\n'.join(out) + '\n')
-print('%s : %d x %d, %d octets' % (dst, W, H, len(data)))
+out.append(END)
+src_pas = open(dst, encoding='latin-1').read()
+i = src_pas.index(BEGIN)
+j = src_pas.index(END, i) + len(END)
+src_pas = src_pas[:i] + '\n'.join(out) + src_pas[j:]
+open(dst, 'w', encoding='latin-1', newline='\n').write(src_pas)
+print('%s : logo %d x %d, %d octets' % (dst, W, H, len(data)))

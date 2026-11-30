@@ -50,7 +50,7 @@ qu'inventer une nouvelle façon de faire.
 
 | Emplacement | Contenu |
 |---|---|
-| `KERNEL/` | `OS2BOOT.PAS` (El Torito), `OS2LDR.PAS` (16 -> 32 bits), `OS2KRNL.PAS` (noyau, ~23 000 lignes, en « Parties » numérotées), `HDBOOT.ASM` (MBR), `BIOSCALL.ASM`, `LOGO.INC`, `BUILD.sh`, `BUILD.BAT` |
+| `KERNEL/` | `OS2BOOT.PAS` (El Torito), `OS2LDR.PAS` (16 -> 32 bits), `OS2KRNL.PAS` (noyau, ~23 000 lignes, en « Parties » numérotées), `HDBOOT.ASM` (MBR), `BIOSCALL.ASM`, `BUILD.sh`, `BUILD.BAT` |
 | `DLL/` | Bibliothèques (`Library`) et pilotes : DOSCALLS, PMWIN, PMGPI, PMMERGE, VIOCALLS, KBDCALLS, MOUCALLS, SESMGR, TCPIP32, TLS32, MDM, HPFS.IFS, NTFS.IFS, SMB.IFS, VBOXSF.IFS, pilotes réseau et son... ; `TEST*.PAS` = programmes d'essai d'une DLL |
 | racine (`*.PAS`) | Commandes (CMD, XCOPY, FORMAT...), bureau (`PMSHELL.PAS`, `LAUNCHPAD.PAS`), `INSTALL.PAS`, les 50 jeux, quelques applications (EXPLORER, CALC, WORDIUM, EXCELSIO, OUTLINK...) |
 | `APPS/` | Applications plus grosses : serveurs (WEBSRV, SSHSRV, RDPSRV), MIGTOOLS, VIRTUAL, NC, ARCHITEC, Science, Productivité, Developer Kit... |
@@ -88,9 +88,9 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
   veut pas. Tout le code et toutes les données d'un programme sont dans son
   `.PAS` (tables, images, sons en constantes ou en tableaux dans le source).
   Ne pas découper un gros fichier en morceaux inclus, ne pas créer de `.INC`.
-  Seule exception historique : `{$I LOGO.INC}` dans `KERNEL/OS2KRNL.PAS`
-  (logo de l'écran de démarrage produit par `TOOLS/MKLOGO.PY`) ; ne pas s'en
-  servir comme modèle. (`{$I-}` / `{$I+}`, le contrôle des E/S, n'est pas
+  Il n'en reste aucune dans le dépôt : le logo de l'écran de démarrage est
+  écrit directement dans `KERNEL/OS2KRNL.PAS` (tableaux `SplPal` et
+  `SplLogo`) par `TOOLS/MKLOGO.PY`. (`{$I-}` / `{$I+}`, le contrôle des E/S, n'est pas
   concerné.)
 - En-tête de fichier, comme partout :
   ```pascal

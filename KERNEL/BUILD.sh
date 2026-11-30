@@ -7,8 +7,9 @@
 #        OS2PC -COS2BOOT OS2BOOT.PAS   -> OS2BOOT  (secteur d'amorce El Torito)
 #        OS2PC -COS2LDR  OS2LDR.PAS    -> OS2LDR   (chargeur 16 -> 32 bits)
 #        OS2PC -COS2KRNL OS2KRNL.PAS   -> OS2KRNL  (noyau 32 bits)
-#     (OS2KRNL.PAS inclut LOGO.INC, le logo de l'ecran de demarrage,
-#     produit par TOOLS/MKLOGO.PY depuis IMAGE/LOGO_OS2ZERO.png) ;
+#     (le logo de l'ecran de demarrage est dans OS2KRNL.PAS meme, tableaux
+#     SplPal et SplLogo ecrits par TOOLS/MKLOGO.PY depuis IMAGE/LOGO_OS2ZERO.png ;
+#     aucun fichier inclus) ;
 #  3. compile CMD.PAS et les commandes de la racine du depot (OS2PC -COS2) ;
 #     dont les jeux du dossier Jeux du bureau : KLONDIKE.PAS (Solitaire -
 #     Klondike), ECHECS.PAS (Echecs), MAHJONGG.PAS (Mahjongg Solitaire) et
