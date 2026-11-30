@@ -1610,6 +1610,20 @@ sftp refuses ; une session a la fois (une connexion non authentifiee
 cede sa place apres 10 s) ; journal SSHSRV.LOG. Session : CMD.EXE dans
 un pseudo-terminal du noyau (KrnSesCtl 25 a 29, ANSI et UTF-8).
 Fichiers : C:\SSHSRV (ou D:\SSHSRV) : SSHSRV.CFG, .USR, .KEY, .LOG.
+Cles d'acces (methode publickey) : Fichier -> Exporter une cle d'acces
+cree une cle ECDSA P-256 pour un compte : C:\SSHSRV\CLES\nom.pem
+(OpenSSH, MobaXterm : ssh -i nom.pem nom@adresse), nom.ppk (PuTTY),
+nom.pub et nom.txt (la connexion exacte). Fichier -> Importer une cle
+d'acces fait l'inverse : .pub, cle privee OpenSSH (id_ed25519, id_rsa,
+meme protegee), .ppk de PuTTY 2 ou 3, .pem RSA (paires de cles d'AWS),
+EC ou PKCS #8, cle publique PEM ; Ed25519, ECDSA P-256, RSA de 2048 a
+4096 bits. Seule la cle publique est gardee (SSHSRV.AUT), jamais la cle
+privee. Signatures ssh-ed25519, ecdsa-sha2-nistp256, rsa-sha2-256 et
+rsa-sha2-512 (ssh-rsa SHA-1 refuse), server-sig-algs (RFC 8308).
+Parametres -> Mots de passe permis (PasswordAuth=0 : cles seulement).
+Ligne de commande : /NEWKEY:nom [/KEYDIR:dossier], /ADDKEY:nom
+/KEY:fichier, /DELKEYS:nom. Fichier -> Informations de connexion :
+adresse, port et commandes des clients.
 
 Outil de migration (MIGTOOLS.EXE, dossier Systeme OS/2)
 -------------------------------------------------------
