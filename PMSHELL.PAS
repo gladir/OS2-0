@@ -185,7 +185,7 @@ Const
   IC_ROULETTE = 99; IC_XIANGQI = 100; IC_TTT3D = 101; IC_PATIENCE = 102; IC_PLOMBIER = 103;
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
   IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118; IC_MIGTOOLS = 119;
-  IC_SSHSRV = 120; IC_ARCHITEC = 121; IC_SOCCER = 122; IC_LOTO747 = 123;
+  IC_SSHSRV = 120; IC_ARCHITEC = 121; IC_SOCCER = 122; IC_LOTO747 = 123; IC_ANAGRAM = 124;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1483,7 +1483,7 @@ Begin
   GameGenre := 0;
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D ') > 0 Then GameGenre := 2
-  Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ') > 0 Then GameGenre := 3
+  Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ') > 0 Then GameGenre := 3
   Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 ') > 0 Then GameGenre := 5;
@@ -1730,6 +1730,7 @@ Begin
         If FileExists('C:\PATIENCE.EXE') Then Dummy := NewItem(V, IC_PATIENCE, OB_GAME, 'Patience', 'C:\PATIENCE.EXE');
         If FileExists('C:\SOCCER.EXE') Then Dummy := NewItem(V, IC_SOCCER, OB_GAME, 'Soccer', 'C:\SOCCER.EXE');
         If FileExists('C:\747.EXE') Then Dummy := NewItem(V, IC_LOTO747, OB_GAME, '7/47', 'C:\747.EXE');
+        If FileExists('C:\ANAGRAM.EXE') Then Dummy := NewItem(V, IC_ANAGRAM, OB_GAME, 'Anagramme', 'C:\ANAGRAM.EXE');
         If FileExists('C:\PLOMBIER.EXE') Then Dummy := NewItem(V, IC_PLOMBIER, OB_GAME, 'Le Plombier', 'C:\PLOMBIER.EXE');
       End;
     VK_PRODUCT :
@@ -2475,6 +2476,22 @@ Begin
         GDisc(Hps, X + 23, Y + 23, 1, CLR_BLACK);
         GBox(Hps, X + 7, Y + 20, X + 9, Y + 23, CLR_RED, DRO_FILL);
         GBox(Hps, X + 7, Y + 18, X + 9, Y + 19, CLR_YELLOW, DRO_FILL);
+      End;
+    IC_ANAGRAM :
+      Begin
+        { tuiles de bois : A, M, I melangees }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKGREEN, CLR_BLACK);
+        FBox(Hps, X + 3, Y + 17, X + 14, Y + 28, CLR_YELLOW, CLR_BROWN);
+        FBox(Hps, X + 17, Y + 17, X + 28, Y + 28, CLR_YELLOW, CLR_BROWN);
+        FBox(Hps, X + 10, Y + 3, X + 21, Y + 14, CLR_BLUE, CLR_DARKBLUE);
+        GLn(Hps, X + 6, Y + 20, X + 8, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 26, X + 10, Y + 20, CLR_BLACK);
+        GLn(Hps, X + 7, Y + 23, X + 9, Y + 23, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 20, X + 20, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 26, X + 22, Y + 23, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 23, X + 24, Y + 26, CLR_BLACK);
+        GLn(Hps, X + 24, Y + 26, X + 24, Y + 20, CLR_BLACK);
+        GLn(Hps, X + 15, Y + 6, X + 15, Y + 12, CLR_WHITE);
       End;
     IC_LOTO747 :
       Begin
