@@ -31,7 +31,7 @@ Program LAUNCHPAD;
   Imprimante (file d'attente du spouleur PMSPL : travaux, annulation,
   impression d'un fichier). Chaque objet a un tiroir (fleche au-dessus
   du bouton) qui contient d'autres objets : les autres unites et le
-  dossier Lecteurs, le dossier Systeme OS/2, les Modeles, les
+  dossier Lecteurs, le dossier Systeme OS2-Zero, les Modeles, les
   informations sur le systeme (et C:\LISEZMOI.TXT s'il existe),
   l'impression d'un fichier...
 
@@ -522,7 +522,7 @@ Begin
     If (Drv <> 2) And ((L Shr Drv) And 1 <> 0) Then
       Dummy := NewObj(K_FOLDER, K, 'Lecteur ' + Chr(65 + Drv) + ':', Chr(65 + Drv) + ':\');
   K := NewObj(K_CMD, -1, 'Invite de commandes OS/2', '');
-  Dummy := NewObj(K_SYS, K, 'Systeme OS/2', '');
+  Dummy := NewObj(K_SYS, K, 'Syst'#138'me OS2-Zero', '');
   Dummy := NewObj(K_TEMPL, K, 'Modeles', '');
   K := NewObj(K_HELP, -1, 'Aide', '');
   Dummy := NewObj(K_INFO, K, 'Informations sur le systeme', '');

@@ -32,8 +32,8 @@ REM du dossier Jeux,
 REM DIGAUDIO.PAS, Audio numerique, MP3PLAY.PAS, Lecteur MP3 (tout en un fichier,
 REM exemple IMAGE\MUSIQUE\*.MP3), et NOTATOR.PAS, Notator for OS2-Zero (porte
 REM d'OFFICE-0, exemples .SON et .MID de IMAGE\NOTATOR), du dossier Multimedia, TASKMGR.PAS,
-REM Gestionnaire des taches, du dossier Systeme OS/2, BROWSER.PAS,
-REM Navigateur Web, du bureau et du dossier Systeme OS/2 (les dossiers Productivite, Jeux,
+REM Gestionnaire des taches, du dossier Systeme OS2-Zero, BROWSER.PAS,
+REM Navigateur Web, du bureau et du dossier Systeme OS2-Zero (les dossiers Productivite, Jeux,
 REM Multimedia et Loisirs sont sur le bureau), PASDEV.PAS,
 REM Pascal Developer, et GETSRC.PAS, Telecharger le code source d'OS2-Zero (GitHub), du dossier
 REM Developer Kit, CALC.PAS, Calculatrice, et

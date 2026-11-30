@@ -9,7 +9,7 @@
   relief comme ceux de PMWIN (blanc, noir, gris fonce), affichage en creux
   comme une zone de saisie, boite A propos WinMessageBox et presse-papiers
   de PM (CF_TEXT). OS/2 Warp 3 n'avait pas de calculatrice : celle-ci est
-  dans le dossier Productivite du dossier Systeme OS/2.
+  dans le dossier Productivite du dossier Systeme OS2-Zero.
 
   Comme la Calculatrice de Pasdows 95 en mode Standard : affichage,
   indicateur de memoire, touches Retour arriere, CE et C, memoire (MC,

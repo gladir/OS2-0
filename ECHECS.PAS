@@ -12,7 +12,7 @@ Program ECHECS;
 
 { Compilation : OS2PC ECHECS.PAS   (produit ECHECS.EXE)
 
-  Jeu d'echecs du dossier Jeux du bureau (Systeme OS/2, Jeux). Toutes les
+  Jeu d'echecs du dossier Jeux du bureau (Systeme OS2-Zero, Jeux). Toutes les
   regles : deplacements, prises, roque (petit et grand), prise en
   passant, promotion (en dame), echec, echec et mat, pat, regle des
   50 coups et materiel insuffisant.

@@ -13,7 +13,7 @@ Program KLONDIKE;
 { Compilation : OS2PC KLONDIKE.PAS   (produit KLONDIKE.EXE)
 
   Patience Klondike (le jeu de cartes traditionnel), du dossier Jeux du
-  bureau (Systeme OS/2, Jeux) : 52 cartes, une pioche, une defausse,
+  bureau (Systeme OS2-Zero, Jeux) : 52 cartes, une pioche, une defausse,
   quatre fondations (de l'as au roi, par couleur) et sept colonnes (cartes
   descendantes, rouges et noires en alternance ; seul un roi va dans une
   colonne vide).

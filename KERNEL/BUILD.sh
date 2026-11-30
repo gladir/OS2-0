@@ -38,9 +38,9 @@
 #     (Notator for OS2-Zero, sequenceur et editeur de partition porte de
 #     NOTATOR.PAS du depot OFFICE-0, dossier Multimedia ; ses exemples de
 #     IMAGE/NOTATOR, .SON et .MID, sont copies sur le CD-ROM), TASKMGR.PAS
-#     (Gestionnaire des taches, dossier Systeme OS/2) et BROWSER.PAS
+#     (Gestionnaire des taches, dossier Systeme OS2-Zero) et BROWSER.PAS
 #     (Navigateur Web : HTML, CSS, JavaScript, codes QR, outils F12 ;
-#     bureau et dossier Systeme OS/2), PASDEV.PAS (Pascal Developer,
+#     bureau et dossier Systeme OS2-Zero), PASDEV.PAS (Pascal Developer,
 #     environnement de developpement du dossier Developer Kit), GETSRC.PAS
 #     (Telecharger le code source d'OS2-Zero depuis GitHub, dossier
 #     Developer Kit), CALC.PAS
@@ -81,7 +81,7 @@
 #     Kit) ;
 #  3f. compile APPS/NC.PAS (North Commander, gestionnaire de fichiers a
 #     deux panneaux d'apres NC.PAS du depot NORTONCOMMANDER-0, dossier
-#     Systeme OS/2 du bureau) ;
+#     Systeme OS2-Zero du bureau) ;
 #  3g. compile APPS/TRANSLAT.PAS (Traducteur de langue, interface PM
 #     d'ARGOS-TRANSLATE.PAS du depot VIE, 22 langues d'origine, dossier
 #     Productivite du bureau) ;
@@ -320,7 +320,7 @@ echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 #   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
 echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
-# Outil de migration (dossier Systeme OS/2) : un seul source, APPS/MIGTOOLS.PAS
+# Outil de migration (dossier Systeme OS2-Zero) : un seul source, APPS/MIGTOOLS.PAS
 # (images de disque RAW, VHD, VDI, VMDK, QCOW2 ; AWS : EBS direct et AMI ; Oracle
 # OCI : Object Storage et image personnalisee ; HTTPS ecrit en Pascal avec
 # verification des certificats ; MIGTOOLS /? pour les parametres). Sous Linux, le
@@ -350,7 +350,7 @@ echo "== SQL Developer (OS2PC : APPS/SQLDEV.PAS, PostgreSQL, MariaDB/MySQL, .MDF
 "$W/os2pc" -Q "$ROOT/APPS/SQLDEV.PAS" "$W/cd/SQLDEV.EXE"
 echo "== Virtualisation (OS2PC : APPS/VIRTUAL.PAS, machines de VirtualBox par AMD-V, Intel VT-x ou mode V86, KrnVirt du noyau)"
 "$W/os2pc" -Q "$ROOT/APPS/VIRTUAL.PAS" "$W/cd/VIRTUAL.EXE"
-# North Commander (dossier Systeme OS/2) : gestionnaire de fichiers a deux
+# North Commander (dossier Systeme OS2-Zero) : gestionnaire de fichiers a deux
 # panneaux d'apres NC.PAS du depot NORTONCOMMANDER-0 ; touches de fonction en
 # bas, visualiseur ASCII et hexadecimal, editeur, menu utilisateur, NCD
 echo "== North Commander (OS2PC : APPS/NC.PAS, d'apres NC.PAS du depot NORTONCOMMANDER-0)"
