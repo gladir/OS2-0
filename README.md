@@ -1812,6 +1812,8 @@ En plus du mot de passe, un compte peut se connecter avec une <b>clé d'accès</
 
 <b>Essais des clés</b> : sous Linux, 13 formats importés (clé privée OpenSSH Ed25519 et RSA 3072, Ed25519 protégée par une phrase secrète, RSA PEM 2048, RSA PKCS #8 4096, EC PEM, EC PKCS #8, .pub ECDSA, clé publique PEM Ed25519 et RSA, Ed25519 PKCS #8 d'OpenSSL, .ppk 3) puis connexion <b>OpenSSH</b> avec chaque clé (dont rsa-sha2-256 et rsa-sha2-512 imposés) ; refusés : RSA 1024, ECDSA P-384, PEM chiffré, clé déjà autorisée, compte inconnu, clé d'un autre compte, <code>ssh-rsa</code> (SHA-1) ; clé exportée réimportée depuis son .pem, son .ppk et son .pub. Auto-test 14/14 (ajoute SHA-1, HMAC-SHA-1, vérification ECDSA, Ed25519 de la RFC 8032, clé publique Ed25519, SHA-512). Dans QEMU : clé créée sous OS/2-0 puis connexion OpenSSH avec son .pem ; clés Ed25519 et RSA importées par la boîte Importer, puis connexion OpenSSH avec chacune.
 
+<img width="640" height="480" alt="OS/2-0 : Serveur SSH, Fichier → Importer une clé d'accès : clé RSA importée pour le compte testeur, avec la commande de connexion" src="IMAGE/SSHSRV_IMPORTER.png" />
+
 <img width="640" height="480" alt="OS/2-0 : Serveur SSH (SSHSRV) en marche, session CMD.EXE ouverte depuis un client SSH, empreinte de la clé d'hôte, journal" src="IMAGE/SSHSRV.png" />
 <img width="640" height="480" alt="OS/2-0 : Serveur SSH, boîte Paramètres du serveur (port, inactivité, essais, verrouillage, délai, programme, journal, démarrage avec OS/2)" src="IMAGE/SSHSRV_PARAMETRES.png" />
 <img width="640" height="480" alt="OS/2-0 : dossier Outils réseau avec l'objet Serveur SSH" src="IMAGE/SSHSRV_OUTILS.png" />
