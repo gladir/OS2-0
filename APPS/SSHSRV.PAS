@@ -5940,7 +5940,7 @@ Function SecStName(S : LongInt) : String;
 Begin
   Case S Of
     SecOk : SecStName := 'Fort';
-    SecWarn : SecStName := #183' surveiller';
+    SecWarn : SecStName := 'Attention';
     SecRisk : SecStName := 'Risque';
   Else
     SecStName := 'Information';
@@ -5951,7 +5951,7 @@ Function SecVerdict(N : LongInt) : String;
 Begin
   If N >= 90 Then SecVerdict := 'Bon'
   Else If N >= 75 Then SecVerdict := 'Correct'
-  Else If N >= 55 Then SecVerdict := #183' renforcer'
+  Else If N >= 55 Then SecVerdict := 'Moyen'
   Else SecVerdict := 'Insuffisant';
 End;
 
@@ -6174,7 +6174,7 @@ Begin
     T := T + Tot[D]; E := E + Got[D];
   End;
   If T > 0 Then SecScore := E * 100 Div T Else SecScore := 0;
-  { un risque interdit le verdict Bon, deux Correct, trois ou plus A renforcer }
+  { un risque interdit le verdict Bon, deux Correct, trois ou plus Moyen }
   If (SecCnt[SecRisk] >= 3) And (SecScore > 54) Then SecScore := 54
   Else If (SecCnt[SecRisk] = 2) And (SecScore > 74) Then SecScore := 74
   Else If (SecCnt[SecRisk] = 1) And (SecScore > 89) Then SecScore := 89;
@@ -7368,7 +7368,7 @@ Begin
   K := (Y - SecRow0) Div SecRowH;
   If K >= SecN Then Exit;
   SecSel := K;
-  Dummy := WinInvalidateRect(DlgCl, 0, 0);
+  Dummy := WinInvalidateRect(DlgCl, 0, 1);
   If Dbl Then SecExplain;
 End;
 

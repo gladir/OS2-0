@@ -1624,8 +1624,8 @@ Parametres -> Mots de passe permis (PasswordAuth=0 : cles seulement).
 Ligne de commande : /NEWKEY:nom [/KEYDIR:dossier], /ADDKEY:nom
 /KEY:fichier, /DELKEYS:nom. Fichier -> Informations de connexion :
 adresse, port et commandes des clients.
-Serveur -> Analyse de la securite : note sur 100 (Bon, Correct, A
-renforcer, Insuffisant), jauge, barres par domaine (chiffrement,
+Serveur -> Analyse de la securite : note sur 100 (Bon, Correct,
+Moyen, Insuffisant), jauge, barres par domaine (chiffrement,
 authentification, protection, exposition, surveillance) et environ 16
 points de controle marques OK, ! (a surveiller), X (risque) ou i
 (information) ; un clic donne la recommandation, Explication... le
