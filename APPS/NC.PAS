@@ -12,7 +12,7 @@ Program NorthCommander;
 
 (* Compilation : OS2PC NC.PAS NC.EXE
 
-  North Commander (dossier Systeme OS/2 du bureau) : le gestionnaire de
+  North Commander (dossier Systeme OS2-Zero du bureau) : le gestionnaire de
   fichiers a deux panneaux de NC.PAS (depot NORTONCOMMANDER-0), dans une
   fenetre de Presentation Manager avec les menus et l'apparence d'OS/2.
 

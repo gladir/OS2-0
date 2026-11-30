@@ -5,7 +5,7 @@
   @description: VIRTUAL - Virtualisation, gestionnaire de machines
                 virtuelles d'OS/2-0 a la facon de VirtualBox, avec les
                 menus et l'apparence du Presentation Manager (dossier
-                Systeme OS/2).
+                Systeme OS2-Zero).
 }
 
 Program VIRTUAL;

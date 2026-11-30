@@ -147,7 +147,7 @@ Begin
   Loaded := True;
   For I := 1 To MaxObj Do OUsed[I] := False;
   OId[1] := '<WP_DESKTOP>'; OTitle[1] := 'Bureau';
-  OId[2] := '<WP_OS2SYS>'; OTitle[2] := 'Systeme OS/2';
+  OId[2] := '<WP_OS2SYS>'; OTitle[2] := 'Syst'#138'me OS2-Zero';
   OId[3] := '<WP_DRIVES>'; OTitle[3] := 'Lecteurs';
   OId[4] := '<WP_TEMPS>'; OTitle[4] := 'Modeles';
   OId[5] := '<WP_START>'; OTitle[5] := 'Demarrage';

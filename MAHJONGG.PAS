@@ -13,7 +13,7 @@ Program MAHJONGG;
 { Compilation : OS2PC MAHJONGG.PAS   (produit MAHJONGG.EXE)
 
   Mahjongg Solitaire (la patience traditionnelle aux tuiles de mah-jong),
-  du dossier Jeux du bureau (Systeme OS/2, Jeux). 144 tuiles empilees
+  du dossier Jeux du bureau (Systeme OS2-Zero, Jeux). 144 tuiles empilees
   en cinq etages selon la disposition classique de la tortue : 4 tuiles de
   chacune des 34 figures (cercles, bambous et caracteres de 1 a 9, quatre
   vents E, S, O, N, trois dragons rouge, vert et blanc) et 8 tuiles

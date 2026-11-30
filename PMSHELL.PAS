@@ -20,7 +20,7 @@ Program PMSHELL;
   clavier, et lance le LaunchPad (C:\LAUNCHPD.EXE, sauf si OS2.INI
   contient PMSHELL, LAUNCHPAD = 0).
 
-  Bureau : objets Systeme OS/2, Lecteurs, Invite de commandes OS/2,
+  Bureau : objets Systeme OS2-Zero, Lecteurs, Invite de commandes OS/2,
   Liste des fenetres, Modeles, Broyeur, Arret, Fenetre OS/2, Navigateur Web,
   dossiers Developer Kit, Productivite, Jeux, Multimedia et Loisirs
   (Astromancie, Onirologie), puis le contenu du
@@ -28,7 +28,7 @@ Program PMSHELL;
   objets crees ou deposes sur le bureau) et les
   raccourcis du bureau. Les icones du bureau se deplacent a la souris
   (position gardee dans OS2.INI, application PMSHELL).
-  Dossiers : Systeme OS/2, Lecteurs (une icone par unite), Modeles, et les
+  Dossiers : Systeme OS2-Zero, Lecteurs (une icone par unite), Modeles, et les
   repertoires (sous-repertoires, programmes .EXE, fichiers de commandes
   .CMD/.BAT, fichiers de donnees). Un dossier deja ouvert est active au
   lieu d'etre ouvert une seconde fois. Il n'y a pas de limite au nombre
@@ -88,7 +88,7 @@ Program PMSHELL;
   CMD, RUN programme, BATCH fichier, VIEW fichier, WINLIST, HELP, INFO,
   SHUTDOWN.
 
-  Parametres du systeme (Systeme OS/2, Configuration du systeme :
+  Parametres du systeme (Systeme OS2-Zero, Configuration du systeme :
   Systeme, Souris, Couleurs du bureau ; menu du bureau : Parametres du
   systeme...) : carnet a onglets "Systeme - Parametres" : Ecran
   (resolution : modes VGA et VESA de la carte, appliquee tout de suite
@@ -185,7 +185,7 @@ Const
   IC_ROULETTE = 99; IC_XIANGQI = 100; IC_TTT3D = 101; IC_PATIENCE = 102; IC_PLOMBIER = 103;
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
   IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118; IC_MIGTOOLS = 119;
-  IC_SSHSRV = 120;
+  IC_SSHSRV = 120; IC_ARCHITEC = 121;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1576,7 +1576,7 @@ Begin
   Case Vw(V)^.Kind Of
     VK_DESK :
       Begin
-        Dummy := NewItem(V, IC_SYSTEM, OB_SYS, 'Systeme OS/2', '');
+        Dummy := NewItem(V, IC_SYSTEM, OB_SYS, 'Syst'#138'me OS2-Zero', '');
         Dummy := NewItem(V, IC_DRIVES, OB_DRIVES, 'Lecteurs', '');
         Dummy := NewItem(V, IC_CMD, OB_CMD, 'Invite de commandes OS/2', '');
         Dummy := NewItem(V, IC_WINLIST, OB_WINLIST, 'Liste des fenetres', '');
@@ -1636,6 +1636,10 @@ Begin
           du depot NORTONCOMMANDER-0), touches de fonction en bas }
         If FileExists('C:\NC.EXE') Then
           Dummy := NewItem(V, IC_NC, OB_GAME, 'North Commander', 'C:\NC.EXE');
+        { Architecture : schemas techniques d'OS2-Zero (vue d'ensemble, noyau,
+          DLL, FAT16, HPFS, NTFS, applications DOS et OS/2, serveurs, jeux) }
+        If FileExists('C:\ARCHITEC.EXE') Then
+          Dummy := NewItem(V, IC_ARCHITEC, OB_GAME, 'Architecture', 'C:\ARCHITEC.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
@@ -3813,6 +3817,22 @@ Begin
         GDisc(Hps, X + 26, Y + 27, 2, CLR_BLUE);
         GDisc(Hps, X + 21, Y + 25, 2, CLR_RED);
       End;
+    IC_ARCHITEC :
+      Begin
+        { plan d'architecte bleu : une couche en haut, deux au milieu, une en
+          bas, reliees par des traits blancs }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKBLUE, CLR_BLACK);
+        GLn(Hps, X + 15, Y + 21, X + 15, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 9, Y + 18, X + 22, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 9, Y + 18, X + 9, Y + 17, CLR_WHITE);
+        GLn(Hps, X + 22, Y + 18, X + 22, Y + 17, CLR_WHITE);
+        GLn(Hps, X + 9, Y + 11, X + 9, Y + 9, CLR_WHITE);
+        GLn(Hps, X + 22, Y + 11, X + 22, Y + 9, CLR_WHITE);
+        FBox(Hps, X + 8, Y + 22, X + 23, Y + 27, CLR_YELLOW, CLR_BLACK);
+        FBox(Hps, X + 3, Y + 12, X + 14, Y + 17, CLR_GREEN, CLR_BLACK);
+        FBox(Hps, X + 17, Y + 12, X + 28, Y + 17, CLR_CYAN, CLR_BLACK);
+        FBox(Hps, X + 3, Y + 3, X + 28, Y + 8, CLR_RED, CLR_BLACK);
+      End;
     IC_MIGTOOLS :
       Begin
         { disque dur gris dont une fleche bleue monte vers un nuage blanc }
@@ -5098,7 +5118,7 @@ End;
 
 { vrai fichier (ou dossier) de sa vue : un repertoire, ou le bureau pour
   les fichiers de C:\DESKTOP. Les objets des dossiers du systeme (Jeux,
-  Productivite, Systeme OS/2...) et les programmes poses sur le bureau
+  Productivite, Systeme OS2-Zero...) et les programmes poses sur le bureau
   (Navigateur Web...) sont des objets programmes : comme dans le Workplace
   Shell, les deplacer ne deplace jamais leur executable (un raccourci est
   cree), et ils ne peuvent pas etre supprimes. }
@@ -5270,7 +5290,7 @@ Begin
   If (K < 0) Or (It(K)^.Use = 0) Then Exit;
   V := It(K)^.View;
   Case It(K)^.Obj Of
-    OB_SYS : OpenFolder(VK_SYS, '', 'Systeme OS/2');
+    OB_SYS : OpenFolder(VK_SYS, '', 'Syst'#138'me OS2-Zero');
     OB_DRIVES : OpenFolder(VK_DRIVES, '', 'Lecteurs');
     OB_CMD :
       Begin
@@ -6230,7 +6250,7 @@ Begin
     OpenFolder(VK_DIR, Arg, Arg);
   End
   Else If Verb = 'DRIVES' Then OpenFolder(VK_DRIVES, '', 'Lecteurs')
-  Else If Verb = 'SYS' Then OpenFolder(VK_SYS, '', 'Systeme OS/2')
+  Else If Verb = 'SYS' Then OpenFolder(VK_SYS, '', 'Syst'#138'me OS2-Zero')
   Else If Verb = 'TEMPL' Then OpenFolder(VK_TEMPL, '', 'Modeles')
   Else If Verb = 'CMD' Then RunProgram(Comspec, '', Arg, False)
   Else If Verb = 'RUN' Then RunProgram(Arg, '', DirOf(Arg), True)

@@ -14,7 +14,7 @@ Program MIGTOOLS;
 
 { Compilation : OS2PC MIGTOOLS.PAS   (produit MIGTOOLS.EXE)
 
-  Dossier Systeme OS/2 du bureau, objet "Outil de migration". Fenetre de
+  Dossier Systeme OS2-Zero du bureau, objet "Outil de migration". Fenetre de
   Presentation Manager aux menus deroulants d'OS/2 (Fichier, Migration,
   Options, Aide) et un assistant de sept etapes :
 

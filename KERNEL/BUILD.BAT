@@ -16,7 +16,7 @@ ECHO == Noyau (OS2PC)
 IF ERRORLEVEL 1 GOTO ERREUR
 ..\BUILD\OS2PC -COS2LDR OS2LDR.PAS ..\BUILD\CD\OS2LDR
 IF ERRORLEVEL 1 GOTO ERREUR
-REM (OS2KRNL.PAS inclut LOGO.INC : logo de l'ecran de demarrage, TOOLS\MKLOGO.PY)
+REM (logo de l'ecran de demarrage : tableaux SplPal et SplLogo dans OS2KRNL.PAS, ecrits par TOOLS\MKLOGO.PY)
 REM (OS2KRNL : console serie COM1 pour la console serie d'AWS EC2, CMD.EXE a la premiere touche recue)
 ..\BUILD\OS2PC -COS2KRNL OS2KRNL.PAS ..\BUILD\CD\OS2KRNL
 IF ERRORLEVEL 1 GOTO ERREUR
@@ -32,8 +32,8 @@ REM du dossier Jeux,
 REM DIGAUDIO.PAS, Audio numerique, MP3PLAY.PAS, Lecteur MP3 (tout en un fichier,
 REM exemple IMAGE\MUSIQUE\*.MP3), et NOTATOR.PAS, Notator for OS2-Zero (porte
 REM d'OFFICE-0, exemples .SON et .MID de IMAGE\NOTATOR), du dossier Multimedia, TASKMGR.PAS,
-REM Gestionnaire des taches, du dossier Systeme OS/2, BROWSER.PAS,
-REM Navigateur Web, du bureau et du dossier Systeme OS/2 (les dossiers Productivite, Jeux,
+REM Gestionnaire des taches, du dossier Systeme OS2-Zero, BROWSER.PAS,
+REM Navigateur Web, du bureau et du dossier Systeme OS2-Zero (les dossiers Productivite, Jeux,
 REM Multimedia et Loisirs sont sur le bureau), PASDEV.PAS,
 REM Pascal Developer, et GETSRC.PAS, Telecharger le code source d'OS2-Zero (GitHub), du dossier
 REM Developer Kit, CALC.PAS, Calculatrice, et
@@ -238,6 +238,9 @@ ECHO == North Commander (OS2PC : APPS\NC.PAS, d'apres NC.PAS du depot NORTONCOMM
 ECHO == Traducteur de langue (OS2PC : APPS\TRANSLAT.PAS, d'apres ARGOS-TRANSLATE.PAS du depot VIE)
 ..\BUILD\OS2PC -Q ..\APPS\TRANSLAT.PAS ..\BUILD\CD\TRANSLAT.EXE
 IF NOT EXIST ..\BUILD\CD\NC.EXE GOTO ERREUR
+ECHO == Architecture (OS2PC : APPS\ARCHITEC.PAS, schemas techniques d'OS2-Zero)
+..\BUILD\OS2PC -Q ..\APPS\ARCHITEC.PAS ..\BUILD\CD\ARCHITEC.EXE
+IF NOT EXIST ..\BUILD\CD\ARCHITEC.EXE GOTO ERREUR
 ECHO == Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)
 ..\BUILD\OS2PC -Q -CD ..\DLL\TESTVDM.PAS ..\BUILD\CD\TESTVDM.EXE
 COPY ..\IMAGE\SONS\*.WAV ..\BUILD\CD > NUL
