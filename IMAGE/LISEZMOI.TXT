@@ -22,7 +22,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               BLACKJAK.EXE, BLOX.EXE, GOLF.EXE, FROGGER.EXE, HANGMAN.EXE,
               LIGHTS.EXE, LUNAR.EXE, BOSTON.EXE, CANNONBA.EXE, BINGO.EXE,
               CRAPS.EXE, ROULETTE.EXE, XIANGQI.EXE, TTT3D.EXE, PATIENCE.EXE,
-              PLOMBIER.EXE,
+              PLOMBIER.EXE, SOCCER.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE,
               ASTRO.EXE,
@@ -141,6 +141,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC TTT3D.PAS                           -> TTT3D.EXE (Tic-Tac-Toe 3D)
   OS2PC PATIENCE.PAS                        -> PATIENCE.EXE (Patience)
   OS2PC PLOMBIER.PAS                        -> PLOMBIER.EXE (Le Plombier)
+  OS2PC SOCCER.PAS                          -> SOCCER.EXE (Soccer)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
   OS2PC APPS\REVES.PAS                      -> REVES.EXE (Onirologie)
@@ -1340,6 +1341,17 @@ traditionnels, composant Jeux de l'installation) :
   tuyaux bleus, puis les elimine ; bloc POW, clefs de plombier a deposer
   en haut (bonus), verglas, pieces, 10 phases. Fleches et Espace.
   Realise a partir du prototype MARIO.PAS (7iles), dessins originaux.
+  Soccer (SOCCER.EXE) : match de soccer a onze contre onze vu de dessus,
+  terrain de 105 x 68 m a l'echelle, camera qui suit le ballon, radar,
+  tableau d'affichage et statistiques (F3). Regles : touche, corner, coup
+  de pied de but, coup franc (mur a 9,15 m), penalty, hors-jeu, cartons
+  jaune et rouge ; Coupe (quart, demie, finale) avec prolongations et
+  tirs au but. Huit selections, quatre tactiques, jeu offensif, equilibre
+  ou defensif, trois niveaux, mi-temps de 2 a 10 minutes. Fleches,
+  Espace (passe, tacle), X (centre), Entree (tir), Tab (changer de
+  joueur), P (pause). Sans MDM.DLL (composant Multimedia), le jeu demarre
+  sans son. Realisation originale d'OS2-Zero. /SEED:n, /AUTO, /COUPE,
+  /DUREE:n, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
