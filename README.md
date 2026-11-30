@@ -1814,6 +1814,18 @@ En plus du mot de passe, un compte peut se connecter avec une <b>clé d'accès</
 
 <img width="640" height="480" alt="OS/2-0 : Serveur SSH, Fichier → Importer une clé d'accès : clé RSA importée pour le compte testeur, avec la commande de connexion" src="IMAGE/SSHSRV_IMPORTER.png" />
 
+<h4>Analyse de la sécurité</h4>
+
+<b>Serveur → Analyse de la sécurité...</b> ouvre un compte rendu de l'état du serveur, calculé à partir de ses réglages, de ses comptes et clés, et de l'activité depuis le démarrage du programme :
+<ul>
+	<li><b>Note globale sur 100</b> avec un verdict (<b>Bon</b> à partir de 90, <b>Correct</b> à partir de 75, <b>À renforcer</b> à partir de 55, sinon <b>Insuffisant</b>), une <b>jauge</b> de dix segments (rouge, orange, vert) et le nombre de points forts, de points à surveiller et de risques. Un risque interdit le verdict Bon, deux le verdict Correct, trois ou plus donnent au plus « À renforcer ».</li>
+	<li><b>Graphique par domaine</b> (barres en pourcentage) : chiffrement, authentification, protection contre les attaques, exposition et surveillance.</li>
+	<li><b>Points de contrôle</b> (environ 16), chacun marqué <b>OK</b> (fort, vert), <b>!</b> (à surveiller, orange), <b>X</b> (risque, rouge) ou <b>i</b> (information, hors note) : SSH-2 sans algorithme faible ; échange strict (Terrapin) ; clé d'hôte ; mots de passe permis ou clés d'accès seulement ; comptes sans clé ; noms de comptes devinables (admin, root, test, ec2-user…) ; stockage des mots de passe (PBKDF2, nombre de tours comparé à la recommandation de l'OWASP) ; essais par connexion ; verrouillage des adresses ; délai d'authentification ; une session à la fois ; aucun relais (redirections, agent, X11, sftp) ; port 22 exposé aux balayages ; déconnexion après inactivité ; démarrage avec OS/2 ; programme de session ; journal ; échecs d'authentification et adresses verrouillées en ce moment.</li>
+	<li>Un clic sur une ligne affiche sa <b>recommandation</b> sous la liste ; <b>Explication...</b> (ou un double clic) donne le pourquoi complet. <b>Paramètres...</b> ouvre les paramètres puis revient à l'analyse refaite ; <b>Enregistrer le rapport</b> écrit <code>C:\SSHSRV\SECURITE.TXT</code> (note, barres par domaine, chaque point avec son explication et sa recommandation).</li>
+	<li>En ligne de commande : <code>SSHSRV /AUDIT</code> écrit le même rapport sur la sortie.</li>
+</ul>
+Exemples (essais sous Linux) : compte <code>admin</code> avec mot de passe seulement, réglages par défaut : 85 / 100, « Correct » (mots de passe sans clé, nom devinable, PBKDF2 à 20 000 tours, port 22) ; clés d'accès seulement, port 2222 : 100 / 100, « Bon » ; journal coupé, sessions sans limite d'inactivité, 8 essais, verrouillage après 20 échecs, délai de 300 s : 54 / 100, « Insuffisant ».
+
 <img width="640" height="480" alt="OS/2-0 : Serveur SSH (SSHSRV) en marche, session CMD.EXE ouverte depuis un client SSH, empreinte de la clé d'hôte, journal" src="IMAGE/SSHSRV.png" />
 <img width="640" height="480" alt="OS/2-0 : Serveur SSH, boîte Paramètres du serveur (port, inactivité, essais, verrouillage, délai, programme, journal, démarrage avec OS/2)" src="IMAGE/SSHSRV_PARAMETRES.png" />
 <img width="640" height="480" alt="OS/2-0 : dossier Outils réseau avec l'objet Serveur SSH" src="IMAGE/SSHSRV_OUTILS.png" />
