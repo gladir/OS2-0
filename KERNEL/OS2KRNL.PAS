@@ -589,7 +589,7 @@ Var
   SerTx : Array[0..SerTxSize - 1] Of Byte;
   SerRx : Array[0..SerRxSize - 1] Of Byte;
   SerTxHead, SerTxTail, SerRxHead, SerRxTail : LongInt;
-  SerTxBusy, SerIrqOn, SerConAllowed : Boolean;
+  SerTxBusy, SerIrqOn, SerConAllowed, SerHintDone : Boolean;
   SerIer : LongInt;               { IER sans l'emission : 1 reception, 0 rien }
   SerStuck : Boolean;             { port bloque (terminal qui ne lit pas) }
   { console serie : session, messages du noyau en cours }
@@ -22980,13 +22980,42 @@ End;
 
 { tache du noyau : rien a faire tant que le port ne recoit rien (un test
   de deux variables) ; la reception passe a la session de la console }
+{ reception par scrutation : les octets que l'interruption n'a pas pris
+  (plate-forme ou l'IRQ 4 du port n'arrive pas, AWS EC2 Nitro par
+  exemple) ; a 100 Hz, la FIFO de 16 octets suffit pour la frappe }
+Procedure SerPollRx;
+Var B, N : LongInt;
+Begin
+  asm
+    pushfd
+    cli
+  end;
+  N := 0;
+  While ((Port[Com1 + 5] And 1) <> 0) And (N < 64) Do
+  Begin
+    B := Port[Com1];
+    Inc(SerRxTotal);
+    If ((SerRxTail + 1) And (SerRxSize - 1)) <> SerRxHead Then
+    Begin
+      SerRx[SerRxTail] := B;
+      SerRxTail := (SerRxTail + 1) And (SerRxSize - 1);
+    End
+    Else Inc(SerRxLost);
+    Inc(N);
+  End;
+  asm
+    popfd
+  end;
+End;
+
 Procedure SerPoll;
 Var B, N : LongInt;
 Begin
-  If Not SerIrqOn Then Exit;
+  If Not SerialOk Then Exit;
+  SerPollRx;
   { interruption d'emission qui ne vient pas (port sans IRQ 4) : retour
-    a l'ecriture directe }
-  If SerTxBusy Then
+    a l'ecriture directe (la reception continue par scrutation) }
+  If SerIrqOn And SerTxBusy Then
   Begin
     If (SerTxHead <> SerWdHead) Or ((Port[Com1 + 5] And $20) = 0) Then
     Begin
@@ -22999,7 +23028,7 @@ Begin
       SerialFlushSync;
       SerIrqOn := False;
       Port[Com1 + 1] := 0;
-      Exit;
+      KLog('Port serie COM1 sans interruption (IRQ 4) : emission directe, reception par scrutation.');
     End;
   End
   Else SerWdT := Ticks;
@@ -23261,6 +23290,13 @@ BEGIN
     Begin
       KLog('SYS1041: Impossible de demarrer ' + P2 + '.');
       ExitProcess(1);
+    End;
+    { console serie (AWS EC2 : on s'y connecte apres le demarrage, l'ecran
+      reste noir tant qu'aucune touche n'est envoyee) }
+    If SerialOk And SerConAllowed And Not SerHintDone Then
+    Begin
+      SerHintDone := True;
+      SerOut(#13#10'OS2-Zero : console serie (COM1) prete : appuyez sur Entree pour ouvrir CMD.EXE.'#13#10);
     End;
     While Procs[Pid].Running Do
     Begin

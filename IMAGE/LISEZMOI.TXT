@@ -1696,6 +1696,12 @@ seulement, puis ssh admin@IP-publique. Ligne de commande : /SSHUSER:nom
 /SSHPORT:n, SET SSH_PASSWORD=... ; /NOSSH.
 /FORCLOUD:AWS ou /FORCLOUD:OCI (avec /DEST:FILE) : fichier d'image prepare
 pour le nuage (carte detectee, DHCP), a televerser soi-meme.
+Console serie d'EC2 : ecran noir a la connexion (le demarrage est deja
+passe) : appuyez sur Entree, CMD.EXE s'ouvre. Le port est lu aussi par
+scrutation (100 Hz) quand l'IRQ 4 n'arrive pas. Tout le disque vers le
+nuage : MIGTOOLS dit ce qui manque au systeme copie (ENA.DLL, XENNET.DLL,
+noyau recent, pilote ou adresse fixes dans CONFIG.SYS) ; pour AWS, le
+contenu b) prepare tout.
 AWS EC2 : la console serie n'existe que sur les types Nitro (t3.micro...),
 pas sur t2 ; l'AMI est enregistree avec EnaSupport=true pour pouvoir
 les lancer. Le disque NVMe de Nitro est lu par l'INT 13h du BIOS (essai
