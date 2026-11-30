@@ -6462,7 +6462,7 @@ Const
   KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_KEYUP = $40;
   VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F; VK_ENTER = $1E; VK_F1 = $20; VK_F3 = $22;
   { commandes }
-  cmQuit = 100; cmKeyNew = 101; cmInfo = 102; cmKeyImp = 103; cmStart = 110; cmStop = 111; cmKick = 112; cmSettings = 113; cmSecurity = 114;
+  cmQuit = 100; cmKeyNew = 101; cmInfo = 102; cmKeyImp = 103; cmStart = 110; cmStop = 111; cmKick = 112; cmSettings = 113; cmSecurity = 114; cmArch = 115;
   cmUsers = 120; cmAddUser = 121; cmAuto = 130; cmLog = 131; cmNewKey = 132; cmHelp = 140; cmAbout = 141;
   idOk = 200; idCancel = 201; idAdd = 202; idPw = 203; idDel = 204; idList = 205;
   idKey = 206; idKeyImp = 207; idKeyDel = 208; idSecWhy = 209; idSecSave = 210; idSecCfg = 211;
@@ -7372,6 +7372,422 @@ Begin
   If Dbl Then SecExplain;
 End;
 
+{ ==================================================================== }
+{ Aide -> Architecture : schemas techniques en plusieurs pages           }
+{ ==================================================================== }
+
+{ Chaque page est une suite de commandes (ArCmd) separees par | :
+    H|titre                      titre de la page
+    Z|x|y|l|h|c|libelle          zone (cadre et libelle de couleur c)
+    B|x|y|l|h|c|titre|lignes...  boite : bandeau de couleur, lignes en noir
+    L|x|y|c|texte                texte
+    N|x|y|n                      numero d'etape
+    A|c|x1|y1|x2|y2|...          fleche (segments horizontaux ou verticaux)
+    D|c|x1|y1|x2|y2              fleche dans les deux sens
+    V|c|x|y1|y2                  ligne de vie (trait fin gris)
+    T|c|x1|y1|x2|y2              marque (rectangle plein)
+  Coordonnees : pixels, Y vers le bas, zone de dessin de 632 x 400 ; le
+  texte de PM fait 8 x 16. Couleurs : N marine, B bleu, G vert, R rouge,
+  O orange, P violet, T sarcelle, K gris, M bordeaux, Y olive. }
+
+Const
+  ArW = 632;
+  ArClientH = 438;
+  ArBtnY = 406;              { haut des boutons (Y vers le bas) }
+
+Var
+  ArFrame, ArClient, ArHps, ArH, ArCur, ArLastC : LongInt;
+  ArDone : Boolean;
+  ArZ : Array[0..299] Of Byte;
+  ArF : Array[0..15] Of String[120];
+  ArNF : LongInt;
+
+Function ArRgb(C : String) : LongInt;
+Begin
+  ArRgb := 0;
+  If C = '' Then Exit;
+  Case C[1] Of
+    'N' : ArRgb := $000080;
+    'B' : ArRgb := $0050C0;
+    'G' : ArRgb := $008000;
+    'R' : ArRgb := $C00000;
+    'O' : ArRgb := $C06000;
+    'P' : ArRgb := $800080;
+    'T' : ArRgb := $007070;
+    'K' : ArRgb := $606060;
+    'M' : ArRgb := $800000;
+    'Y' : ArRgb := $808000;
+  End;
+End;
+
+{ rectangle plein (X2, Y2 exclus), Y vers le bas }
+Procedure ArFill(X1, Y1, X2, Y2, C : LongInt);
+Var P : Array[0..1] Of LongInt;
+Begin
+  If (X2 <= X1) Or (Y2 <= Y1) Then Exit;
+  If C <> ArLastC Then
+  Begin
+    Dummy := GpiSetColor(ArHps, C);
+    ArLastC := C;
+  End;
+  P[0] := X1; P[1] := ArH - Y2;
+  Dummy := GpiMove(ArHps, LongInt(@P));
+  P[0] := X2 - 1; P[1] := ArH - Y1 - 1;
+  Dummy := GpiBox(ArHps, 3, LongInt(@P), 0, 0);
+End;
+
+{ texte : Y est le haut de la cellule de 16 pixels }
+Procedure ArText(X, Y : LongInt; S : String; C : LongInt);
+Var P : Array[0..1] Of LongInt; K : LongInt;
+Begin
+  If S = '' Then Exit;
+  For K := 1 To Length(S) Do ArZ[K - 1] := Ord(S[K]);
+  ArZ[Length(S)] := 0;
+  If C <> ArLastC Then
+  Begin
+    Dummy := GpiSetColor(ArHps, C);
+    ArLastC := C;
+  End;
+  P[0] := X; P[1] := ArH - Y - 13;
+  Dummy := GpiCharStringAt(ArHps, LongInt(@P), Length(S), LongInt(@ArZ));
+End;
+
+{ segment horizontal ou vertical de 2 pixels }
+Procedure ArSeg(X1, Y1, X2, Y2, C : LongInt);
+Var T : LongInt;
+Begin
+  If X1 > X2 Then Begin T := X1; X1 := X2; X2 := T; End;
+  If Y1 > Y2 Then Begin T := Y1; Y1 := Y2; Y2 := T; End;
+  If Y1 = Y2 Then ArFill(X1, Y1 - 1, X2 + 1, Y1 + 1, C)
+  Else ArFill(X1 - 1, Y1, X1 + 1, Y2 + 1, C);
+End;
+
+{ pointe de fleche en (X, Y), venant de (Fx, Fy) : trois bandes de 2 pixels }
+Procedure ArHead(Fx, Fy, X, Y, C : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To 2 Do
+    If Fy = Y Then
+    Begin
+      If X > Fx Then ArFill(X - I * 2 - 2, Y - I * 2, X - I * 2, Y + I * 2 + 1, C)
+      Else ArFill(X + I * 2, Y - I * 2, X + I * 2 + 2, Y + I * 2 + 1, C);
+    End
+    Else If Y > Fy Then ArFill(X - I * 2, Y - I * 2 - 2, X + I * 2 + 1, Y - I * 2, C)
+    Else ArFill(X - I * 2, Y + I * 2, X + I * 2 + 1, Y + I * 2 + 2, C);
+End;
+
+Function ArI(K : LongInt) : LongInt;
+Var V, E : LongInt;
+Begin
+  V := 0;
+  If K < ArNF Then Val(ArF[K], V, E);
+  ArI := V;
+End;
+
+Procedure ArCmd(S : String);
+Var K, X, Y, W, H, C, N : LongInt; T : String;
+Begin
+  { decoupage aux | }
+  ArNF := 0; T := '';
+  For K := 1 To Length(S) Do
+    If S[K] = '|' Then
+    Begin
+      If ArNF < 16 Then ArF[ArNF] := T;
+      Inc(ArNF); T := '';
+    End
+    Else T := T + S[K];
+  If ArNF < 16 Then ArF[ArNF] := T;
+  Inc(ArNF);
+  If ArNF > 16 Then ArNF := 16;
+  If ArF[0] = 'H' Then ArText(8, 2, ArF[1], $000080)
+  Else If (ArF[0] = 'Z') Or (ArF[0] = 'B') Then
+  Begin
+    X := ArI(1); Y := ArI(2); W := ArI(3); H := ArI(4); C := ArRgb(ArF[5]);
+    If ArF[0] = 'B' Then
+    Begin
+      ArFill(X, Y, X + W, Y + H, $FFFFFF);
+      ArFill(X, Y, X + W, Y + 17, C);
+      ArText(X + 4, Y, ArF[6], $FFFFFF);
+      For K := 7 To ArNF - 1 Do ArText(X + 4, Y + 18 + (K - 7) * 15, ArF[K], 0);
+    End
+    Else ArText(X + 6, Y + 1, ArF[6], C);
+    ArFill(X, Y, X + W, Y + 1, C); ArFill(X, Y + H - 1, X + W, Y + H, C);
+    ArFill(X, Y, X + 1, Y + H, C); ArFill(X + W - 1, Y, X + W, Y + H, C);
+  End
+  Else If ArF[0] = 'L' Then ArText(ArI(1), ArI(2), ArF[4], ArRgb(ArF[3]))
+  Else If ArF[0] = 'N' Then
+  Begin
+    X := ArI(1); Y := ArI(2);
+    ArFill(X, Y, X + 20, Y + 16, $000080);
+    ArText(X + 2, Y - 1, ArF[3], $FFFFFF);
+  End
+  Else If (ArF[0] = 'A') Or (ArF[0] = 'D') Then
+  Begin
+    C := ArRgb(ArF[1]);
+    N := (ArNF - 2) Div 2;
+    For K := 0 To N - 2 Do ArSeg(ArI(2 + K * 2), ArI(3 + K * 2), ArI(4 + K * 2), ArI(5 + K * 2), C);
+    If N >= 2 Then
+    Begin
+      ArHead(ArI(2 + (N - 2) * 2), ArI(3 + (N - 2) * 2), ArI(2 + (N - 1) * 2), ArI(3 + (N - 1) * 2), C);
+      If ArF[0] = 'D' Then ArHead(ArI(4), ArI(5), ArI(2), ArI(3), C);
+    End;
+  End
+  Else If ArF[0] = 'V' Then
+  Begin
+    { ligne de vie : trait fin et clair }
+    X := ArI(2);
+    ArFill(X, ArI(3), X + 1, ArI(4), $808080);
+  End
+  Else If ArF[0] = 'T' Then ArFill(ArI(2), ArI(3), ArI(4) + 1, ArI(5) + 1, ArRgb(ArF[1]));
+End;
+
+Procedure ArPage1;
+Begin
+  ArCmd('H|SSHSRV : couches SSH-2 (RFC 4251 '#133' 4254) et chemin d''une frappe au clavier');
+  ArCmd('B|6|24|180|82|B|Client SSH|OpenSSH, PuTTY,|MobaXterm, Client|SSH d''OS/2-0|ssh nom@adresse');
+  ArCmd('L|6|108|B|TCP, port 22 (r'#130'glable)');
+  ArCmd('B|6|128|180|98|K|Fichiers C:\SSHSRV|SSHSRV.CFG r'#130'glages|SSHSRV.USR comptes|SSHSRV.AUT cl'#130's' +
+    ' pub.|SSHSRV.KEY cl'#130' h'#147'te|SSHSRV.LOG journal');
+  ArCmd('B|6|236|180|68|P|Fen'#136'tre PM|menus, panneau,|Param'#138'tres, comptes,|analyse s'#130'curit'#130);
+  ArCmd('B|6|314|180|82|O|Noyau OS2KRNL|t'#131'ches, sessions,|KrnSesCtl 25 '#133' 29,|m'#130'moire, horloge,|al'#130'a' +
+    ' (RDTSC)');
+  ArCmd('Z|198|20|430|378|N|SSHSRV.EXE : t'#131'che serveur du programme');
+  ArCmd('B|206|38|414|38|T|TCPIP32.DLL + pilote (E1000, PCNET, ENA, XENNET)|socket, listen, accept ' +
+    '; recv/send non bloquants');
+  ArCmd('B|206|84|414|68|B|Transport (RFC 4253)|SSH-2.0 seul ; paquet : longueur, remplissage, MAC|' +
+    'curve25519-sha256 + kex-strict ; h'#147'te ECDSA P-256|aes128-gcm@openssh.com, aes128-ctr+hmac-' +
+    'sha2-256');
+  ArCmd('B|206|160|414|68|G|Authentification (RFC 4252)|password, keyboard-interactive : PBKDF2-SHA' +
+    '-256|publickey : Ed25519, ECDSA P-256, RSA-SHA2-256/512|3 essais, 1 s d''attente, verrouill' +
+    'age par adresse');
+  ArCmd('B|206|236|414|53|M|Connexion (RFC 4254)|1 canal session ; pty-req, shell, exec, fen'#136'tres|r' +
+    'efus'#130's : direct-tcpip, X11, agent, sftp');
+  ArCmd('B|206|297|414|53|O|Pseudo-terminal du noyau (KrnSesCtl 25 '#133' 29)|'#130'cran de la session -> ANS' +
+    'I + UTF-8 vers le canal|octets re'#135'us du canal -> touches de la session');
+  ArCmd('B|206|358|414|38|K|CMD.EXE dans sa propre session OS/2|ssh h'#147'te : interpr'#130'teur ; ssh h'#147'te ' +
+    'cmd : CMD /C');
+  ArCmd('D|N|412|76|412|84');
+  ArCmd('D|N|412|152|412|160');
+  ArCmd('D|N|412|228|412|236');
+  ArCmd('D|N|412|289|412|297');
+  ArCmd('D|N|412|350|412|358');
+  ArCmd('D|B|186|57|206|57');
+  ArCmd('A|K|186|176|196|176|196|194|206|194');
+  ArCmd('A|K|186|150|194|150|194|120|206|120');
+  ArCmd('D|P|186|270|198|270');
+  ArCmd('A|O|186|340|202|340|202|323|206|323');
+End;
+
+Procedure ArPage2;
+Begin
+  ArCmd('H|'#144'change de cl'#130's curve25519-sha256 et chiffrement (RFC 4253, 5656, 8731)');
+  ArCmd('B|20|22|144|18|B|Client SSH');
+  ArCmd('B|468|22|144|18|N|SSHSRV (serveur)');
+  ArCmd('V|B|92|40|396');
+  ArCmd('V|N|540|40|396');
+  ArCmd('N|4|50|1');
+  ArCmd('L|100|44|K|SSH-2.0-OpenSSH_9.6 (version du client)');
+  ArCmd('A|K|92|62|540|62');
+  ArCmd('N|4|77|2');
+  ArCmd('L|100|71|K|SSH-2.0-OS2Zero_SSHSRV_1.0 (SSH-1 refus'#130')');
+  ArCmd('A|K|540|89|92|89');
+  ArCmd('N|4|104|3');
+  ArCmd('L|100|98|B|KEXINIT : listes, kex-strict-c, ext-info-c');
+  ArCmd('A|B|92|116|540|116');
+  ArCmd('N|4|131|4');
+  ArCmd('L|100|125|N|KEXINIT : curve25519, ecdsa-p256, aes128-gcm/ctr');
+  ArCmd('A|N|540|143|92|143');
+  ArCmd('N|4|158|5');
+  ArCmd('L|100|152|B|KEX_ECDH_INIT : Q_C (X25519, 32 octets)');
+  ArCmd('A|B|92|170|540|170');
+  ArCmd('N|4|185|6');
+  ArCmd('L|100|183|G|K = X25519(d_S, Q_C) ; H = SHA-256(V,I,K_S,Q,K)');
+  ArCmd('T|G|534|189|546|191');
+  ArCmd('N|4|212|7');
+  ArCmd('L|100|206|N|KEX_ECDH_REPLY : K_S, Q_S, signature ECDSA de H');
+  ArCmd('A|N|540|224|92|224');
+  ArCmd('N|4|239|8');
+  ArCmd('L|100|237|B|client : v'#130'rifie la signature et l''empreinte SHA256');
+  ArCmd('T|B|86|243|98|245');
+  ArCmd('N|4|266|9');
+  ArCmd('L|100|260|R|NEWKEYS ; s'#130'quences remises '#133' 0 (anti-Terrapin)');
+  ArCmd('D|R|92|278|540|278');
+  ArCmd('N|4|293|10');
+  ArCmd('L|100|291|G|cl'#130's = SHA-256(K, H, "A".."F", id) : IV, AES, MAC');
+  ArCmd('T|G|534|297|546|299');
+  ArCmd('N|4|320|11');
+  ArCmd('L|100|314|N|EXT_INFO server-sig-algs (Ed25519, ECDSA, RSA)');
+  ArCmd('A|N|540|332|92|332');
+  ArCmd('N|4|347|12');
+  ArCmd('L|100|341|P|paquets AES-128-GCM ('#130'tiquette 16 o) ou CTR+HMAC');
+  ArCmd('D|P|92|359|540|359');
+  ArCmd('N|4|374|13');
+  ArCmd('L|100|368|K|KEXINIT du client : nouvel '#130'change, nouvelles cl'#130's');
+  ArCmd('D|K|92|386|540|386');
+End;
+
+Procedure ArPage3;
+Begin
+  ArCmd('H|Authentification (RFC 4252), canal de session (RFC 4254) et pseudo-terminal');
+  ArCmd('B|6|24|200|52|B|USERAUTH_REQUEST|nom, ssh-connection,|m'#130'thode');
+  ArCmd('B|222|24|196|52|R|Adresse verrouill'#130'e ?|oui : refus, coupure|(5 '#130'checs = 5 min)');
+  ArCmd('B|434|24|192|52|K|Nom inconnu ?|m'#136'me calcul que pour|un nom connu');
+  ArCmd('B|6|92|300|68|G|password / keyboard-interactive|PBKDF2-HMAC-SHA-256, sel 16 o,|20 000 tour' +
+    's (SSHSRV.USR) ;|comparaison en temps constant');
+  ArCmd('B|322|92|304|68|G|publickey|cl'#130' dans SSHSRV.AUT pour ce compte ?|sans signature : PK_OK ; ' +
+    'puis v'#130'rifie|signature (id de session + requ'#136'te)');
+  ArCmd('B|6|176|300|38|G|USERAUTH_SUCCESS|compteurs remis '#133' z'#130'ro, session');
+  ArCmd('B|322|176|304|38|R|USERAUTH_FAILURE|1 s d''attente ; 3 essais puis coupure');
+  ArCmd('A|B|104|76|104|92');
+  ArCmd('A|B|206|50|222|50');
+  ArCmd('A|K|418|50|434|50');
+  ArCmd('A|B|104|76|104|84|474|84|474|92');
+  ArCmd('A|G|156|160|156|176');
+  ArCmd('A|R|474|160|474|176');
+  ArCmd('Z|4|224|624|174|O|Canal de session');
+  ArCmd('B|12|244|196|68|M|CHANNEL_OPEN|"session", fen'#136'tre|et paquet maximal ;|pty-req (TERM, cols)');
+  ArCmd('B|222|244|196|68|M|shell ou exec|KrnSesCtl 25 : cr'#130'e|la session de CMD.EXE|(exec : CMD.EXE' +
+    ' /C)');
+  ArCmd('B|432|244|188|68|K|Fin|exit-status, EOF,|CLOSE ; KrnSesCtl 28 ;|inactivit'#130' : coupure');
+  ArCmd('B|12|326|296|68|O|Sortie (serveur -> client)|KrnSesCtl 26 : '#130'cran de la session|-> diff'#130're' +
+    'nces -> ANSI + UTF-8|-> CHANNEL_DATA (dans la fen'#136'tre)');
+  ArCmd('B|324|326|296|68|O|Entr'#130'e (client -> serveur)|CHANNEL_DATA -> s'#130'quences ANSI,|fl'#138'ches, F1-' +
+    'F12, UTF-8 -> touches|-> KrnSesCtl 27 ; window-change');
+  ArCmd('A|M|208|278|222|278');
+  ArCmd('A|K|418|278|432|278');
+  ArCmd('A|O|320|312|320|318|160|318|160|326');
+  ArCmd('A|O|320|312|320|318|472|318|472|326');
+End;
+
+Procedure ArPage(N : LongInt);
+Begin
+  Case N Of
+    1 : ArPage1;
+    2 : ArPage2;
+    3 : ArPage3;
+  End;
+End;
+
+Function ArTabName(N : LongInt) : String;
+Begin
+  ArTabName := '';
+  Case N Of
+    1 : ArTabName := '1. Couches';
+    2 : ArTabName := '2. Cl'#130's';
+    3 : ArTabName := '3. Session';
+  End;
+End;
+
+Const
+  ArPages = 3;
+
+
+Procedure ArPaint;
+Var K, X : LongInt;
+Begin
+  ArFill(0, 0, ArW, ArClientH, $CCCCCC);
+  ArPage(ArCur);
+  { onglet courant : trait sous le bouton }
+  For K := 1 To ArPages Do
+  Begin
+    X := 6 + (K - 1) * 146;
+    If K = ArCur Then ArFill(X, ArBtnY - 4, X + 140, ArBtnY - 1, $000080);
+  End;
+End;
+
+Function ArProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
+Var Rc : Array[0..3] Of LongInt; Fl, Vk, Id : LongInt;
+Begin
+  ArProc := 0;
+  Case Msg_ Of
+    WM_PAINT :
+      Begin
+        ArHps := WinBeginPaint(H, 0, 0);
+        Dummy := GpiCreateLogColorTable(ArHps, 0, 3, 0, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        ArH := Rc[3];
+        ArLastC := -1;
+        ArPaint;
+        Dummy := WinEndPaint(ArHps);
+      End;
+    WM_COMMAND :
+      Begin
+        Id := Mp1 And $FFFF;
+        If (Id >= 1) And (Id <= ArPages) Then
+        Begin
+          ArCur := Id;
+          Dummy := WinInvalidateRect(H, 0, 1);
+        End
+        Else ArDone := True;
+      End;
+    WM_CHAR :
+      Begin
+        Fl := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF;
+        If ((Fl And $40) = 0) And ((Fl And 2) <> 0) Then
+        Begin
+          { Echap, Entree : fermer ; fleches : page precedente ou suivante }
+          If (Vk = $0F) Or (Vk = $1E) Or (Vk = $08) Then ArDone := True
+          Else If (Vk = $15) Or (Vk = $17) Then
+          Begin
+            If Vk = $15 Then Dec(ArCur) Else Inc(ArCur);
+            If ArCur < 1 Then ArCur := ArPages;
+            If ArCur > ArPages Then ArCur := 1;
+            Dummy := WinInvalidateRect(H, 0, 1);
+          End;
+        End
+        Else ArProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+      End;
+    WM_CLOSE : ArDone := True;
+  Else
+    ArProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+  End;
+End;
+
+{ fenetre modale des schemas ; Owner : cadre de la fenetre principale }
+Procedure ArOpen(Title : String; Owner, OwnerCl : LongInt);
+Var Fl, Fw, Fh, Sw, Sh, K : LongInt; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt;
+Begin
+  ArCur := 1;
+  Dummy := WinRegisterClass(Hab, Z('ARCHWIN'), LongInt(@ArProc), 0, 0);
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
+  ArClient := 0;
+  ArFrame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('ARCHWIN'), Z2(Title), 0, 0, 0, LongInt(@ArClient));
+  If ArFrame = 0 Then Exit;
+  For K := 1 To ArPages Do
+    Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z(ArTabName(K)), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                             6 + (K - 1) * 146, ArClientH - ArBtnY - 26, 140, 26, ArClient, HWND_TOP, K, 0, 0);
+  Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z('Fermer'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                           ArW - 104, ArClientH - ArBtnY - 26, 98, 26, ArClient, HWND_TOP, 99, 0, 0);
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := ArW; Rc[3] := ArClientH;
+  Dummy := WinCalcFrameRect(ArFrame, LongInt(@Rc), 0);
+  Fw := Rc[2] - Rc[0]; Fh := Rc[3] - Rc[1];
+  Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
+  K := (Sh - Fh) Div 2;
+  If K < 0 Then K := 0;
+  Fl := (Sw - Fw) Div 2;
+  If Fl < 0 Then Fl := 0;
+  Dummy := WinSetWindowPos(ArFrame, HWND_TOP, Fl, K, Fw, Fh, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or
+                           SWP_ACTIVATE);
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, ArFrame);
+  Dummy := WinSetFocus(HWND_DESKTOP, ArClient);
+  Dummy := WinEnableWindow(Owner, 0);
+  ArDone := False;
+  While Not ArDone Do
+  Begin
+    If WinGetMsg(Hab, LongInt(@Q), 0, 0, 0) = 0 Then
+    Begin
+      ArDone := True;
+      Dummy := WinPostMsg(OwnerCl, WM_CLOSE, 0, 0);
+    End
+    Else Dummy := WinDispatchMsg(Hab, LongInt(@Q));
+  End;
+  Dummy := WinEnableWindow(Owner, 1);
+  Dummy := WinDestroyWindow(ArFrame);
+  ArFrame := 0;
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, Owner);
+  Dummy := WinSetFocus(HWND_DESKTOP, OwnerCl);
+End;
+
 Procedure DlgKey(Fs, Vk : LongInt);
 Var F, I, K : LongInt;
 Begin
@@ -7569,6 +7985,9 @@ Begin
   Case Msg Of
     WM_PAINT : PaintMain(H);
     WM_TIMER :
+      { fenetre Architecture ouverte : rien a rafraichir (sinon PM redessine
+        aussi les schemas a chaque seconde) }
+      If ArFrame = 0 Then
       Begin
         MenuState;
         Dummy := WinInvalidateRect(H, 0, 0);
@@ -7616,6 +8035,7 @@ Begin
           cmLog : OpenLog;
           cmNewKey : NewHostKey;
           cmHelp : Help;
+          cmArch : ArOpen('Architecture du Serveur SSH', MainFr, MainCl);
           cmAbout :
             Dummy := Ask('Serveur SSH d''OS/2-0, version ' + AppVer + '.'#10 +
               'SSH-2 : curve25519-sha256, ecdsa-sha2-nistp256, aes128-gcm/ctr, hmac-sha2-256, ' +
@@ -7679,6 +8099,7 @@ Begin
   MSubEnd;
   MSubBegin(304, '~Aide');
   MAdd(cmHelp, '~Utilisation'#9'F1');
+  MAdd(cmArch, 'A~rchitecture...');
   MAdd(0, '');
   MAdd(cmAbout, '~A propos du Serveur SSH');
   MSubEnd;

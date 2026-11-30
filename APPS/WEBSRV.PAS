@@ -28443,7 +28443,7 @@ Const
   cmSiteOff = 117; cmBrowse = 118; cmSiteProps = 119; cmEditSite = 120; cmGoBind = 121;
   cmActions = 131; cmRefresh = 132; cmExpand = 133; cmCollapse = 134;
   cmCert = 141; cmAutoStart = 142; cmOpenLogs = 143; cmOpenRoot = 144; cmSecurity = 145;
-  cmHelp = 151; cmAbout = 152;
+  cmHelp = 151; cmAbout = 152; cmArch = 153;
   { boutons des panneaux }
   cmApply = 201; cmCancel = 202; cmAdd = 203; cmEdit = 204; cmDel = 205; cmUp = 206; cmDown = 207;
   cmMakeCert = 208; cmClearLog = 209;
@@ -30939,6 +30939,407 @@ Begin
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
 End;
 
+Function GpiBox(Hps, Fl, P, H, V : LongInt) : LongInt; External 'PMGPI';
+Function GpiCharStringAt(Hps, PPt, N, P : LongInt) : LongInt; External 'PMGPI';
+Function GpiCreateLogColorTable(Hps, Opt, Fmt, St, N, P : LongInt) : LongInt; External 'PMGPI';
+
+{ ==================================================================== }
+{ Aide -> Architecture : schemas techniques en plusieurs pages           }
+{ ==================================================================== }
+
+{ Chaque page est une suite de commandes (ArCmd) separees par | :
+    H|titre                      titre de la page
+    Z|x|y|l|h|c|libelle          zone (cadre et libelle de couleur c)
+    B|x|y|l|h|c|titre|lignes...  boite : bandeau de couleur, lignes en noir
+    L|x|y|c|texte                texte
+    N|x|y|n                      numero d'etape
+    A|c|x1|y1|x2|y2|...          fleche (segments horizontaux ou verticaux)
+    D|c|x1|y1|x2|y2              fleche dans les deux sens
+    V|c|x|y1|y2                  ligne de vie (trait fin gris)
+    T|c|x1|y1|x2|y2              marque (rectangle plein)
+  Coordonnees : pixels, Y vers le bas, zone de dessin de 632 x 400 ; le
+  texte de PM fait 8 x 16. Couleurs : N marine, B bleu, G vert, R rouge,
+  O orange, P violet, T sarcelle, K gris, M bordeaux, Y olive. }
+
+Const
+  ArW = 632;
+  ArClientH = 438;
+  ArBtnY = 406;              { haut des boutons (Y vers le bas) }
+
+Var
+  ArFrame, ArClient, ArHps, ArH, ArCur, ArLastC : LongInt;
+  ArDone : Boolean;
+  ArZ : Array[0..299] Of Byte;
+  ArF : Array[0..15] Of String[120];
+  ArNF : LongInt;
+
+Function ArRgb(C : String) : LongInt;
+Begin
+  ArRgb := 0;
+  If C = '' Then Exit;
+  Case C[1] Of
+    'N' : ArRgb := $000080;
+    'B' : ArRgb := $0050C0;
+    'G' : ArRgb := $008000;
+    'R' : ArRgb := $C00000;
+    'O' : ArRgb := $C06000;
+    'P' : ArRgb := $800080;
+    'T' : ArRgb := $007070;
+    'K' : ArRgb := $606060;
+    'M' : ArRgb := $800000;
+    'Y' : ArRgb := $808000;
+  End;
+End;
+
+{ rectangle plein (X2, Y2 exclus), Y vers le bas }
+Procedure ArFill(X1, Y1, X2, Y2, C : LongInt);
+Var P : Array[0..1] Of LongInt;
+Begin
+  If (X2 <= X1) Or (Y2 <= Y1) Then Exit;
+  If C <> ArLastC Then
+  Begin
+    Dummy := GpiSetColor(ArHps, C);
+    ArLastC := C;
+  End;
+  P[0] := X1; P[1] := ArH - Y2;
+  Dummy := GpiMove(ArHps, LongInt(@P));
+  P[0] := X2 - 1; P[1] := ArH - Y1 - 1;
+  Dummy := GpiBox(ArHps, 3, LongInt(@P), 0, 0);
+End;
+
+{ texte : Y est le haut de la cellule de 16 pixels }
+Procedure ArText(X, Y : LongInt; S : String; C : LongInt);
+Var P : Array[0..1] Of LongInt; K : LongInt;
+Begin
+  If S = '' Then Exit;
+  For K := 1 To Length(S) Do ArZ[K - 1] := Ord(S[K]);
+  ArZ[Length(S)] := 0;
+  If C <> ArLastC Then
+  Begin
+    Dummy := GpiSetColor(ArHps, C);
+    ArLastC := C;
+  End;
+  P[0] := X; P[1] := ArH - Y - 13;
+  Dummy := GpiCharStringAt(ArHps, LongInt(@P), Length(S), LongInt(@ArZ));
+End;
+
+{ segment horizontal ou vertical de 2 pixels }
+Procedure ArSeg(X1, Y1, X2, Y2, C : LongInt);
+Var T : LongInt;
+Begin
+  If X1 > X2 Then Begin T := X1; X1 := X2; X2 := T; End;
+  If Y1 > Y2 Then Begin T := Y1; Y1 := Y2; Y2 := T; End;
+  If Y1 = Y2 Then ArFill(X1, Y1 - 1, X2 + 1, Y1 + 1, C)
+  Else ArFill(X1 - 1, Y1, X1 + 1, Y2 + 1, C);
+End;
+
+{ pointe de fleche en (X, Y), venant de (Fx, Fy) : trois bandes de 2 pixels }
+Procedure ArHead(Fx, Fy, X, Y, C : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To 2 Do
+    If Fy = Y Then
+    Begin
+      If X > Fx Then ArFill(X - I * 2 - 2, Y - I * 2, X - I * 2, Y + I * 2 + 1, C)
+      Else ArFill(X + I * 2, Y - I * 2, X + I * 2 + 2, Y + I * 2 + 1, C);
+    End
+    Else If Y > Fy Then ArFill(X - I * 2, Y - I * 2 - 2, X + I * 2 + 1, Y - I * 2, C)
+    Else ArFill(X - I * 2, Y + I * 2, X + I * 2 + 1, Y + I * 2 + 2, C);
+End;
+
+Function ArI(K : LongInt) : LongInt;
+Var V, E : LongInt;
+Begin
+  V := 0;
+  If K < ArNF Then Val(ArF[K], V, E);
+  ArI := V;
+End;
+
+Procedure ArCmd(S : String);
+Var K, X, Y, W, H, C, N : LongInt; T : String;
+Begin
+  { decoupage aux | }
+  ArNF := 0; T := '';
+  For K := 1 To Length(S) Do
+    If S[K] = '|' Then
+    Begin
+      If ArNF < 16 Then ArF[ArNF] := T;
+      Inc(ArNF); T := '';
+    End
+    Else T := T + S[K];
+  If ArNF < 16 Then ArF[ArNF] := T;
+  Inc(ArNF);
+  If ArNF > 16 Then ArNF := 16;
+  If ArF[0] = 'H' Then ArText(8, 2, ArF[1], $000080)
+  Else If (ArF[0] = 'Z') Or (ArF[0] = 'B') Then
+  Begin
+    X := ArI(1); Y := ArI(2); W := ArI(3); H := ArI(4); C := ArRgb(ArF[5]);
+    If ArF[0] = 'B' Then
+    Begin
+      ArFill(X, Y, X + W, Y + H, $FFFFFF);
+      ArFill(X, Y, X + W, Y + 17, C);
+      ArText(X + 4, Y, ArF[6], $FFFFFF);
+      For K := 7 To ArNF - 1 Do ArText(X + 4, Y + 18 + (K - 7) * 15, ArF[K], 0);
+    End
+    Else ArText(X + 6, Y + 1, ArF[6], C);
+    ArFill(X, Y, X + W, Y + 1, C); ArFill(X, Y + H - 1, X + W, Y + H, C);
+    ArFill(X, Y, X + 1, Y + H, C); ArFill(X + W - 1, Y, X + W, Y + H, C);
+  End
+  Else If ArF[0] = 'L' Then ArText(ArI(1), ArI(2), ArF[4], ArRgb(ArF[3]))
+  Else If ArF[0] = 'N' Then
+  Begin
+    X := ArI(1); Y := ArI(2);
+    ArFill(X, Y, X + 20, Y + 16, $000080);
+    ArText(X + 2, Y - 1, ArF[3], $FFFFFF);
+  End
+  Else If (ArF[0] = 'A') Or (ArF[0] = 'D') Then
+  Begin
+    C := ArRgb(ArF[1]);
+    N := (ArNF - 2) Div 2;
+    For K := 0 To N - 2 Do ArSeg(ArI(2 + K * 2), ArI(3 + K * 2), ArI(4 + K * 2), ArI(5 + K * 2), C);
+    If N >= 2 Then
+    Begin
+      ArHead(ArI(2 + (N - 2) * 2), ArI(3 + (N - 2) * 2), ArI(2 + (N - 1) * 2), ArI(3 + (N - 1) * 2), C);
+      If ArF[0] = 'D' Then ArHead(ArI(4), ArI(5), ArI(2), ArI(3), C);
+    End;
+  End
+  Else If ArF[0] = 'V' Then
+  Begin
+    { ligne de vie : trait fin et clair }
+    X := ArI(2);
+    ArFill(X, ArI(3), X + 1, ArI(4), $808080);
+  End
+  Else If ArF[0] = 'T' Then ArFill(ArI(2), ArI(3), ArI(4) + 1, ArI(5) + 1, ArRgb(ArF[1]));
+End;
+
+Procedure ArPage1;
+Begin
+  ArCmd('H|WEBSRV : d''une requ'#136'te du navigateur '#133' la r'#130'ponse (HTTP/1.1, HTTPS)');
+  ArCmd('B|6|24|150|68|B|Navigateur|GET /page.php|Host: site|cookies, POST');
+  ArCmd('L|6|94|B|TCP 80 / 443');
+  ArCmd('B|6|114|150|68|T|TCPIP32.DLL|select : 48|connexions, non|bloquantes');
+  ArCmd('B|6|196|150|98|K|C:\WWW|WEBSRV.CFG|ROOT, SITEn|CERTS\SITEn.PEM|LOGS\W3SVCn\|  exAAMMJJ.LOG');
+  ArCmd('B|6|306|150|90|P|Console (PM)|WEBSRV sans|param'#138'tre ; parle|au service par|\SHAREMEM\WEBSR' +
+    'V');
+  ArCmd('Z|166|20|462|378|N|WEBSRV /SERVICE : une t'#131'che, priorit'#130' "temps libre"');
+  ArCmd('N|172|42|1');
+  ArCmd('B|194|38|200|38|B|TLS 1.3 (https)|SNI, X25519, ECDSA');
+  ArCmd('N|400|42|2');
+  ArCmd('B|422|38|200|38|K|Lecture|en-t'#136'tes 16 Ko');
+  ArCmd('N|172|88|3');
+  ArCmd('B|194|84|200|38|K|Analyse HTTP/1.1|m'#130'thode, URI, Host');
+  ArCmd('N|400|88|4');
+  ArCmd('B|422|84|200|38|R|Contr'#147'le URL|.. \ : refus'#130's (403)');
+  ArCmd('N|172|134|5');
+  ArCmd('B|194|130|200|38|N|Site (h'#147'te virtuel)|IP:port + Host/SNI');
+  ArCmd('N|400|134|6');
+  ArCmd('B|422|130|200|38|R|Authentification|de base (401)');
+  ArCmd('N|172|180|7');
+  ArCmd('B|194|176|428|38|N|Chemin : racine du site ou r'#130'pertoire virtuel|dossier : documents par d' +
+    #130'faut, exploration ou 403');
+  ArCmd('N|172|226|8');
+  ArCmd('B|194|222|428|53|M|Gestionnaire selon l''extension (Mappages)|.psp .asp .php : page compil'#130 +
+    'e, machine du serveur|autres : fichier statique, type MIME, 304, Range 206');
+  ArCmd('N|172|287|9');
+  ArCmd('B|194|283|428|38|O|R'#130'ponse|statut, en-t'#136'tes du site, Server, cookies, longueur');
+  ArCmd('N|172|333|10');
+  ArCmd('B|194|329|210|67|O|Envoi|blocs de 16 Ko ;|TLS : enregistrements|AES-128-GCM');
+  ArCmd('N|410|333|11');
+  ArCmd('B|432|329|190|67|K|Journal W3C|date, IP, m'#130'thode,|URI, statut, octets ;|garder la connexio' +
+    'n');
+  ArCmd('D|B|156|57|166|57');
+  ArCmd('A|B|394|57|422|57');
+  ArCmd('A|K|522|76|522|80|294|80|294|84');
+  ArCmd('A|K|394|103|422|103');
+  ArCmd('A|R|522|122|522|126|294|126|294|130');
+  ArCmd('A|N|394|149|422|149');
+  ArCmd('A|R|522|168|522|172|408|172|408|176');
+  ArCmd('A|N|408|214|408|222');
+  ArCmd('A|M|408|275|408|283');
+  ArCmd('A|O|300|321|300|329');
+  ArCmd('A|O|404|362|432|362');
+  ArCmd('A|K|156|140|160|140|160|40|166|40');
+End;
+
+Procedure ArPage2;
+Begin
+  ArCmd('H|Pages actives .psp, .asp, .php : compil'#130'es une fois, ex'#130'cut'#130'es par tranches');
+  ArCmd('B|6|24|196|53|B|.psp (Pascal)|PSP86/PSPCW32 : Uses|unit'#130's de UNIT\');
+  ArCmd('B|218|24|196|53|B|.asp (VBScript)|Request, Response,|Server, Session');
+  ArCmd('B|430|24|196|53|B|.php (lexique PHPCW32)|<?php ?>, $_GET, $_POST|280 fonctions, PDO');
+  ArCmd('B|6|93|620|53|N|Compilateur par langage -> code interm'#130'diaire commun (codes d''op'#130'ration)|g' +
+    'ard'#130' en m'#130'moire tant que le fichier et ses unit'#130's ne changent pas (date) ;|une erreur de c' +
+    'ompilation donne une page d''erreur avec la ligne');
+  ArCmd('B|6|162|300|83|M|Machine du serveur|quelques milliers d''instructions|par tranche, puis les' +
+    ' autres|connexions avancent ; d'#130'lai des|scripts (90 s par d'#130'faut)');
+  ArCmd('B|322|162|304|83|G|Objets et '#130'tat|Request (requ'#136'te, formulaires,|cookies, fichiers), Respo' +
+    'nse,|Session (cookie ASPSESSIONID),|Application, Server.MapPath');
+  ArCmd('B|6|261|300|83|T|Bases de donn'#130'es|Btrieve local (FOLDER=, DDF),|PostgreSQL (SCRAM-SHA-256)' +
+    ',|MariaDB/MySQL ; une page qui|attend sa base ne bloque rien');
+  ArCmd('B|322|261|304|83|O|Sortie|Response.Write / echo -> tampon|(8 Mo au plus) ; en-t'#136'tes et|coo' +
+    'kies -> r'#130'ponse HTTP ('#130'tape 9)|-> TLS -> navigateur');
+  ArCmd('A|B|104|77|104|93');
+  ArCmd('A|B|316|77|316|93');
+  ArCmd('A|B|528|77|528|93');
+  ArCmd('A|N|156|146|156|162');
+  ArCmd('D|M|306|203|322|203');
+  ArCmd('D|T|156|245|156|261');
+  ArCmd('A|O|474|245|474|261');
+  ArCmd('B|6|356|620|40|K|WEBSRV /PSP page (ou /PSPOUT fichier page) : la m'#136'me machine sans r'#130'seau|' +
+    '(Web Developer : Ex'#130'cuter la page ; UniPascal Administration : installation)');
+End;
+
+Procedure ArPage3;
+Begin
+  ArCmd('H|S'#130'curit'#130', configuration et dialogue entre la console et le service');
+  ArCmd('B|6|24|304|113|B|TLS 1.3 du serveur|TLS_AES_128_GCM_SHA256 seulement,|'#130'change X25519 ; cer' +
+    'tificat par site|(PEM fourni ou auto-sign'#130' cr'#130#130' par|Outils ou au d'#130'marrage) ; SNI choisit|' +
+    'le certificat du site');
+  ArCmd('B|322|24|304|113|R|Contr'#147'les de chaque requ'#136'te|URL : .., \ et : refus'#130's ; en-t'#136'tes|16 Ko, ' +
+    'POST 4 Mo (413, 431) ;|d'#130'lai de connexion (Slowloris) ;|authentification de base par site ' +
+    ';|exploration d'#130'sactiv'#130'e par d'#130'faut');
+  ArCmd('B|6|149|304|98|K|WEBSRV.CFG (texte)|[Serveur] d'#130'lais, nom du serveur|[Mime] types|[Site:n]' +
+    ' liaisons, racine, documents,|  en-t'#136'tes, pages d''erreur, Unites=');
+  ArCmd('B|322|149|304|98|P|\SHAREMEM\WEBSRV|'#130'tat, compteurs (requ'#136'tes, octets,|erreurs, pages), '#130't' +
+    'at des sites ;|commandes : relire la configuration,|arr'#136'ter (Appliquer, Arr'#136'ter)');
+  ArCmd('B|6|259|620|68|N|D'#130'marrage|Action -> D'#130'marrer : la console lance WEBSRV /SERVICE (processu' +
+    's d'#130'tach'#130') ;|case "D'#130'marrer avec OS/2" : RUN=C:\WEBSRV.EXE /SERVICE dans CONFIG.SYS ;|WEBS' +
+    'RV /START, /STOP, /STATUS, /RELOAD en ligne de commande');
+  ArCmd('B|6|339|620|57|O|Outils -> Analyse de la s'#130'curit'#130' ; WEBSRV /AUDIT|note sur 100 d''apr'#138's WEB' +
+    'SRV.CFG : HTTPS, certificats, HSTS, mots de passe,|dossiers publi'#130's, exploration, en-t'#136'tes' +
+    ' de s'#130'curit'#130', journaux (SECURITE.TXT)');
+  ArCmd('D|P|310|198|322|198');
+End;
+
+Procedure ArPage(N : LongInt);
+Begin
+  Case N Of
+    1 : ArPage1;
+    2 : ArPage2;
+    3 : ArPage3;
+  End;
+End;
+
+Function ArTabName(N : LongInt) : String;
+Begin
+  ArTabName := '';
+  Case N Of
+    1 : ArTabName := '1. Requ'#136'te';
+    2 : ArTabName := '2. Pages';
+    3 : ArTabName := '3. S'#130'curit'#130;
+  End;
+End;
+
+Const
+  ArPages = 3;
+
+
+Procedure ArPaint;
+Var K, X : LongInt;
+Begin
+  ArFill(0, 0, ArW, ArClientH, $CCCCCC);
+  ArPage(ArCur);
+  { onglet courant : trait sous le bouton }
+  For K := 1 To ArPages Do
+  Begin
+    X := 6 + (K - 1) * 146;
+    If K = ArCur Then ArFill(X, ArBtnY - 4, X + 140, ArBtnY - 1, $000080);
+  End;
+End;
+
+Function ArProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
+Var Rc : Array[0..3] Of LongInt; Fl, Vk, Id : LongInt;
+Begin
+  ArProc := 0;
+  Case Msg_ Of
+    WM_PAINT :
+      Begin
+        ArHps := WinBeginPaint(H, 0, 0);
+        Dummy := GpiCreateLogColorTable(ArHps, 0, 3, 0, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        ArH := Rc[3];
+        ArLastC := -1;
+        ArPaint;
+        Dummy := WinEndPaint(ArHps);
+      End;
+    WM_COMMAND :
+      Begin
+        Id := Mp1 And $FFFF;
+        If (Id >= 1) And (Id <= ArPages) Then
+        Begin
+          ArCur := Id;
+          Dummy := WinInvalidateRect(H, 0, 1);
+        End
+        Else ArDone := True;
+      End;
+    WM_CHAR :
+      Begin
+        Fl := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF;
+        If ((Fl And $40) = 0) And ((Fl And 2) <> 0) Then
+        Begin
+          { Echap, Entree : fermer ; fleches : page precedente ou suivante }
+          If (Vk = $0F) Or (Vk = $1E) Or (Vk = $08) Then ArDone := True
+          Else If (Vk = $15) Or (Vk = $17) Then
+          Begin
+            If Vk = $15 Then Dec(ArCur) Else Inc(ArCur);
+            If ArCur < 1 Then ArCur := ArPages;
+            If ArCur > ArPages Then ArCur := 1;
+            Dummy := WinInvalidateRect(H, 0, 1);
+          End;
+        End
+        Else ArProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+      End;
+    WM_CLOSE : ArDone := True;
+  Else
+    ArProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+  End;
+End;
+
+{ fenetre modale des schemas ; Owner : cadre de la fenetre principale }
+Procedure ArOpen(Title : String; Owner, OwnerCl : LongInt);
+Var Fl, Fw, Fh, Sw, Sh, K : LongInt; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt;
+Begin
+  ArCur := 1;
+  Dummy := WinRegisterClass(Hab, Z('ARCHWIN'), LongInt(@ArProc), 0, 0);
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
+  ArClient := 0;
+  ArFrame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('ARCHWIN'), Z2(Title), 0, 0, 0, LongInt(@ArClient));
+  If ArFrame = 0 Then Exit;
+  For K := 1 To ArPages Do
+    Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z(ArTabName(K)), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                             6 + (K - 1) * 146, ArClientH - ArBtnY - 26, 140, 26, ArClient, HWND_TOP, K, 0, 0);
+  Dummy := WinCreateWindow(ArClient, WC_BUTTON, Z('Fermer'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                           ArW - 104, ArClientH - ArBtnY - 26, 98, 26, ArClient, HWND_TOP, 99, 0, 0);
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := ArW; Rc[3] := ArClientH;
+  Dummy := WinCalcFrameRect(ArFrame, LongInt(@Rc), 0);
+  Fw := Rc[2] - Rc[0]; Fh := Rc[3] - Rc[1];
+  Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
+  K := (Sh - Fh) Div 2;
+  If K < 0 Then K := 0;
+  Fl := (Sw - Fw) Div 2;
+  If Fl < 0 Then Fl := 0;
+  Dummy := WinSetWindowPos(ArFrame, HWND_TOP, Fl, K, Fw, Fh, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or
+                           SWP_ACTIVATE);
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, ArFrame);
+  Dummy := WinSetFocus(HWND_DESKTOP, ArClient);
+  Dummy := WinEnableWindow(Owner, 0);
+  ArDone := False;
+  While Not ArDone Do
+  Begin
+    If WinGetMsg(Hab, LongInt(@Q), 0, 0, 0) = 0 Then
+    Begin
+      ArDone := True;
+      Dummy := WinPostMsg(OwnerCl, WM_CLOSE, 0, 0);
+    End
+    Else Dummy := WinDispatchMsg(Hab, LongInt(@Q));
+  End;
+  Dummy := WinEnableWindow(Owner, 1);
+  Dummy := WinDestroyWindow(ArFrame);
+  ArFrame := 0;
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, Owner);
+  Dummy := WinSetFocus(HWND_DESKTOP, OwnerCl);
+End;
+
 Procedure DoCmd(C : LongInt);
 Var I : LongInt;
 Begin
@@ -31017,6 +31418,7 @@ Begin
     cmOpenLogs : Explore(WwwData + '\LOGS');
     cmOpenRoot : If I >= 0 Then Explore(Sites[I].Root);
     cmHelp : Help;
+    cmArch : ArOpen('Architecture du Serveur Web', Frame, Client);
     cmAbout : About;
     cmApply : Apply;
     cmCancel : BuildPanel;
@@ -31305,6 +31707,9 @@ End;
 Procedure Tick;
 Var Was : Boolean; R : LongInt;
 Begin
+  { fenetre Architecture ouverte : pas de rafraichissement (PM redessinerait
+    aussi les schemas a chaque seconde) }
+  If ArFrame <> 0 Then Exit;
   Was := LastAlive;
   LastAlive := Alive;
   If LastAlive Then R := Shm^.Requests Else R := LastReqCnt;
@@ -31475,9 +31880,10 @@ Begin
   MnItem(MIS_TEXT Or MIS_SUBMENU, 0, 94, '~?');
   H1 := MenuOpen;
   MnItem(MIS_TEXT, 0, cmHelp, '~Aide' + #9 + 'F1');
+  MnItem(MIS_TEXT, 0, cmArch, 'A~rchitecture...');
   Sep;
   MnItem(MIS_TEXT, 0, cmAbout, '~A propos du Serveur Web...');
-  MenuClose(H1, 3);
+  MenuClose(H1, 4);
   MenuClose(H0, 5);
   MenuHw := WinCreateMenu(Frame, LongInt(@MenuT));
 End;
