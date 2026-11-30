@@ -977,12 +977,12 @@ Begin
   ArCmd('B|6|22|300|67|B|D'#130'marrage|PMSHELL -> RunPm -> DosExecPgm (4)|WinInitialize, WinCreateMsgQu' +
     'eue|WinRegisterClass, WinCreateStdWindow');
   ArCmd('B|6|97|300|67|G|Menus et minuterie|WinCreateMenu (gabarit en m'#130'moire)|WinStartTimer 40 ms ' +
-    '(13 jeux)|  ou 30 ms (12) ; aucune : cartes');
+    '(14 jeux)|  ou 30 ms (12) ; aucune : cartes');
   ArCmd('B|6|172|300|82|P|WM_TIMER : simulation|physique, IA, collisions, score|record de la s'#130'ance' +
     ' (en m'#130'moire)|WinInvalidateRect -> WM_PAINT|/TEST : essai sans '#130'cran -> COM1');
-  ArCmd('B|6|262|300|67|O|WM_PAINT : double tampon|image 8 bits en m'#130'moire|GpiDrawBits (30 jeux sur' +
-    ' 50)|texte : police VGA (VioGetFont)');
-  ArCmd('B|6|337|300|61|R|Sons|MDMPLAY (MDM, ordinal 101)|PCM 8 bits 11025 Hz (27 jeux)');
+  ArCmd('B|6|262|300|67|O|WM_PAINT : double tampon|image 8 bits en m'#130'moire|GpiDrawBits (31 jeux sur' +
+    ' 51)|texte : police VGA (VioGetFont)');
+  ArCmd('B|6|337|300|61|R|Sons|MDMPLAY (MDM, ordinal 101)|PCM 8 bits 11025 Hz (28 jeux)');
   ArCmd('A|K|156|89|156|97');
   ArCmd('A|K|156|164|156|172');
   ArCmd('A|K|156|254|156|262');
@@ -1005,58 +1005,59 @@ End;
 { 21. Jeux : Catalogue des jeux }
 Procedure Vue21;
 Begin
-  ArCmd('H|Jeux : les 50 programmes du dossier Jeux (racine du d'#130'p'#147't)');
+  ArCmd('H|Jeux : les 51 programmes du dossier Jeux (racine du d'#130'p'#147't)');
   ArCmd('Z|6|20|620|196|G|NOM.PAS -> C:\NOM.EXE (objet cr'#130#130' si le fichier existe)');
-  ArCmd('L|18|38|G|421.EXE');
-  ArCmd('L|18|55|G|ASTEROID.EXE');
-  ArCmd('L|18|72|G|BABY.EXE');
-  ArCmd('L|18|89|G|BACCARAT.EXE');
-  ArCmd('L|18|106|G|BACKGAM.EXE');
-  ArCmd('L|18|123|G|BADUGI.EXE');
-  ArCmd('L|18|140|G|BARBU.EXE');
-  ArCmd('L|18|157|G|BASEBALL.EXE');
-  ArCmd('L|18|174|G|BATAILLE.EXE');
-  ArCmd('L|18|191|R|BATTLE.EXE');
-  ArCmd('L|140|38|G|BILLARD.EXE');
-  ArCmd('L|140|55|G|BINGO.EXE');
-  ArCmd('L|140|72|G|BLACKJAK.EXE');
-  ArCmd('L|140|89|G|BLOX.EXE');
-  ArCmd('L|140|106|G|BOSTON.EXE');
-  ArCmd('L|140|123|G|BREAKOUT.EXE');
-  ArCmd('L|140|140|G|BUBBLE.EXE');
-  ArCmd('L|140|157|G|CANNONBA.EXE');
-  ArCmd('L|140|174|G|CENTIPED.EXE');
-  ArCmd('L|140|191|G|CHECKERS.EXE');
-  ArCmd('L|262|38|G|CRAPS.EXE');
-  ArCmd('L|262|55|R|ECHECS.EXE');
-  ArCmd('L|262|72|O|EXCAVAT.EXE');
-  ArCmd('L|262|89|G|FREECELL.EXE');
-  ArCmd('L|262|106|G|FROGGER.EXE');
-  ArCmd('L|262|123|G|GOLF.EXE');
-  ArCmd('L|262|140|G|HANGMAN.EXE');
-  ArCmd('L|262|157|G|HANOIS.EXE');
-  ArCmd('L|262|174|G|HEX2048.EXE');
-  ArCmd('L|262|191|G|INVADERS.EXE');
-  ArCmd('L|384|38|R|KLONDIKE.EXE');
-  ArCmd('L|384|55|G|L25.EXE');
-  ArCmd('L|384|72|G|LIGHTS.EXE');
-  ArCmd('L|384|89|G|LUNAR.EXE');
-  ArCmd('L|384|106|R|MAHJONGG.EXE');
-  ArCmd('L|384|123|G|MISSILE.EXE');
-  ArCmd('L|384|140|G|OTHELLO.EXE');
-  ArCmd('L|384|157|G|PATIENCE.EXE');
-  ArCmd('L|384|174|P|PINBALL.EXE');
-  ArCmd('L|384|191|G|PLOMBIER.EXE');
-  ArCmd('L|506|38|G|POKER.EXE');
-  ArCmd('L|506|55|G|POWER4.EXE');
-  ArCmd('L|506|72|G|ROULETTE.EXE');
-  ArCmd('L|506|89|G|SOKOBAN.EXE');
-  ArCmd('L|506|106|G|SUDOKU.EXE');
-  ArCmd('L|506|123|G|TILEMAN.EXE');
-  ArCmd('L|506|140|G|TTT.EXE');
-  ArCmd('L|506|157|G|TTT3D.EXE');
-  ArCmd('L|506|174|G|XIANGQI.EXE');
-  ArCmd('L|506|191|G|YATHZEE.EXE');
+  ArCmd('L|18|40|G|421.EXE');
+  ArCmd('L|18|58|G|ASTEROID.EXE');
+  ArCmd('L|18|76|G|BABY.EXE');
+  ArCmd('L|18|94|G|BACCARAT.EXE');
+  ArCmd('L|18|112|G|BACKGAM.EXE');
+  ArCmd('L|18|130|G|BADUGI.EXE');
+  ArCmd('L|18|148|G|BARBU.EXE');
+  ArCmd('L|18|166|G|BASEBALL.EXE');
+  ArCmd('L|18|184|G|BATAILLE.EXE');
+  ArCmd('L|120|40|R|BATTLE.EXE');
+  ArCmd('L|120|58|G|BILLARD.EXE');
+  ArCmd('L|120|76|G|BINGO.EXE');
+  ArCmd('L|120|94|G|BLACKJAK.EXE');
+  ArCmd('L|120|112|G|BLOX.EXE');
+  ArCmd('L|120|130|G|BOSTON.EXE');
+  ArCmd('L|120|148|G|BREAKOUT.EXE');
+  ArCmd('L|120|166|G|BUBBLE.EXE');
+  ArCmd('L|120|184|G|CANNONBA.EXE');
+  ArCmd('L|222|40|G|CENTIPED.EXE');
+  ArCmd('L|222|58|G|CHECKERS.EXE');
+  ArCmd('L|222|76|G|CRAPS.EXE');
+  ArCmd('L|222|94|R|ECHECS.EXE');
+  ArCmd('L|222|112|O|EXCAVAT.EXE');
+  ArCmd('L|222|130|G|FREECELL.EXE');
+  ArCmd('L|222|148|G|FROGGER.EXE');
+  ArCmd('L|222|166|G|GOLF.EXE');
+  ArCmd('L|222|184|G|HANGMAN.EXE');
+  ArCmd('L|324|40|G|HANOIS.EXE');
+  ArCmd('L|324|58|G|HEX2048.EXE');
+  ArCmd('L|324|76|G|INVADERS.EXE');
+  ArCmd('L|324|94|R|KLONDIKE.EXE');
+  ArCmd('L|324|112|G|L25.EXE');
+  ArCmd('L|324|130|G|LIGHTS.EXE');
+  ArCmd('L|324|148|G|LUNAR.EXE');
+  ArCmd('L|324|166|R|MAHJONGG.EXE');
+  ArCmd('L|324|184|G|MISSILE.EXE');
+  ArCmd('L|426|40|G|OTHELLO.EXE');
+  ArCmd('L|426|58|G|PATIENCE.EXE');
+  ArCmd('L|426|76|P|PINBALL.EXE');
+  ArCmd('L|426|94|G|PLOMBIER.EXE');
+  ArCmd('L|426|112|G|POKER.EXE');
+  ArCmd('L|426|130|G|POWER4.EXE');
+  ArCmd('L|426|148|G|ROULETTE.EXE');
+  ArCmd('L|426|166|R|SOCCER.EXE');
+  ArCmd('L|426|184|G|SOKOBAN.EXE');
+  ArCmd('L|528|40|G|SUDOKU.EXE');
+  ArCmd('L|528|58|G|TILEMAN.EXE');
+  ArCmd('L|528|76|G|TTT.EXE');
+  ArCmd('L|528|94|G|TTT3D.EXE');
+  ArCmd('L|528|112|G|XIANGQI.EXE');
+  ArCmd('L|528|130|G|YATHZEE.EXE');
   ArCmd('B|6|222|306|97|G|Origines|44 : prototypes du d'#130'p'#147't 7iles|  (Turbo Pascal, BGI) port'#130's sur ' +
     'PM|en rouge : originaux d''OS2-Zero|en orange : EXCAVAT (r'#138'gles DigMan)|en violet : PINBALL' +
     ' (tables, sons)');
@@ -1064,7 +1065,7 @@ Begin
     'N,|  GSODOKU, MAKEMAZE, FRACTAL)|copie '#133' la racine de C:|BUILD.sh : chaque *.PAS de la rac' +
     'ine');
   ArCmd('B|6|327|620|71|K|Communs|Un seul source Pascal par jeu (OS2PC), fen'#136'tre PM avec menus et a' +
-    'ide ;|16 jeux ont /TEST (essai automatique, sortie sur COM1) ; 27 ont des sons|synth'#130'tis'#130's' +
+    'ide ;|17 jeux ont /TEST (essai automatique, sortie sur COM1) ; 28 ont des sons|synth'#130'tis'#130's' +
     ' (MDM.DLL) ; aucun fichier de records (record de la s'#130'ance).');
 End;
 

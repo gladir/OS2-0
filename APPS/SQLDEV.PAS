@@ -2041,6 +2041,7 @@ Type
     RowOfs, RowLen : PLongs;    { CSV et Btrieve : position et longueur des lignes }
     RowCap : LongInt;
     CsvHdr : Boolean;           { CSV : la premiere ligne donne les noms }
+    Ddf : Boolean;              { Btrieve : colonnes du dictionnaire FILE.DDF/FIELD.DDF }
     Names : TBuf;
     Err : String;
   End;
@@ -2382,6 +2383,375 @@ Begin
   End;
 End;
 
+{ --- Btrieve : dictionnaire (FILE.DDF, FIELD.DDF) ---
+  Un dossier de tables Btrieve decrit par un dictionnaire a la Xtrieve
+  (celui que cree le moteur Btrieve du Serveur Web, base d'UniPascal) :
+  FILE.DDF (Xf$Id 2, Xf$Name 20, Xf$Loc 64 : fichier de la table) et
+  FIELD.DDF (Xe$Id 2, Xe$File 2, Xe$Name 20, Xe$DataType 1, Xe$Offset 2,
+  Xe$Size 2, Xe$Dec 1). Avec lui, les colonnes d'un .DAT ont leur nom et
+  leur type (comme dans les pages PSP) au lieu de tranches de 16 octets.
+  Ces tables restent en lecture seule ici : leurs index ne seraient pas
+  mis a jour (les modifications passent par le Serveur Web). }
+
+{ enregistrements d'un fichier Btrieve 5.x a longueur fixe, mis bout a
+  bout dans B (RL octets chacun) }
+Function BtAllRecs(Fn : String; Var B : TBuf; Var RL : LongInt) : Boolean;
+Var Hdr : Array[0..271] Of Byte; Pg : PBytes; H, Fs, PagSize, PhyLen, Cap, PNum, Si, SOfs, K : LongInt;
+    AllZero : Boolean;
+Begin
+  BtAllRecs := False;
+  RL := 0;
+  If Not FOpenRead(Fn, H) Then Exit;
+  Fs := FSizeOf(H);
+  If (Fs >= 272) And (FReadAt(H, 0, @Hdr, 272) = 272) And (LE16(@Hdr, 0) = 0) And (LE16(@Hdr, 2) = 0) Then
+  Begin
+    PagSize := LE16(@Hdr, 8); RL := LE16(@Hdr, $16); PhyLen := LE16(@Hdr, $18);
+    If (PagSize > 0) And (PagSize Mod 512 = 0) And (PagSize <= 4096) And (Fs Mod PagSize = 0) And (RL > 0) And
+       (RL <= PhyLen) And (PhyLen <= PagSize - 6) And ((LE16(@Hdr, $106) And $0809) = 0) And (Hdr[$38] = 0) Then
+    Begin
+      Cap := (PagSize - 6) Div PhyLen;
+      GetMem(Pg, 4096);
+      For PNum := 1 To Fs Div PagSize - 1 Do
+      Begin
+        If FReadAt(H, PNum * PagSize, Pg, PagSize) <> PagSize Then Break;
+        If (LE16(Pg, 4) And $8000) = 0 Then Continue;
+        For Si := 0 To Cap - 1 Do
+        Begin
+          SOfs := 6 + Si * PhyLen;
+          AllZero := True;
+          For K := 4 To PhyLen - 1 Do
+            If Pg^[SOfs + K] <> 0 Then
+            Begin
+              AllZero := False;
+              Break;
+            End;
+          If Not AllZero Then BufAddB(B, @Pg^[SOfs], RL);
+        End;
+      End;
+      FreeMem(Pg, 4096);
+      BtAllRecs := True;
+    End;
+  End;
+  DosClose(H);
+End;
+
+Function DdfPath(Dir, N : String) : String;
+Begin
+  If (Dir <> '') And (Dir[Length(Dir)] <> '\') Then Dir := Dir + '\';
+  DdfPath := Dir + N;
+End;
+
+Function DdfStr(P : PBytes; O, N : LongInt) : String;
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 0 To N - 1 Do
+  Begin
+    If P^[O + K] = 0 Then Break;
+    If Length(S) < 255 Then S := S + Chr(P^[O + K]);
+  End;
+  DdfStr := Trim(S);
+End;
+
+{ nom de la table du fichier Fn (dossier Dir) dans FILE.DDF ; '' sans
+  dictionnaire }
+Function DdfTableName(Dir, Fn : String) : String;
+Var Fb : TBuf; FRL, I : LongInt; Me, Loc, R, Pth : String;
+Begin
+  DdfTableName := '';
+  Pth := DdfPath(Dir, 'FILE.DDF');
+  If Not FExists(Pth) Then Exit;
+  Me := UpStr(Fn);
+  R := '';
+  BufInit(Fb);
+  If BtAllRecs(Pth, Fb, FRL) And (FRL >= 86) Then
+    For I := 0 To Fb.Len Div FRL - 1 Do
+    Begin
+      Loc := DdfStr(Fb.P, I * FRL + 22, 64);
+      Loc := UpStr(NameOf(Loc));
+      If Loc = Me Then R := DdfStr(Fb.P, I * FRL + 2, 20);
+    End;
+  BufFree(Fb);
+  DdfTableName := R;
+End;
+
+{ colonnes de la table T (deja ouverte en Btrieve) d'apres le dictionnaire
+  du dossier ; vrai si la table y est decrite }
+Function DdfApply(T : LongInt) : Boolean;
+Var Fb, Eb : TBuf; FRL, ERL, I, J, Id, N, K : LongInt; Dir, Me, Loc : String;
+    FOfs, FLen, FDec, FTy : Array[0..MaxFCol - 1] Of LongInt; FNam : Array[0..MaxFCol - 1] Of String[20];
+    Sn : String;
+Begin
+  DdfApply := False;
+  Dir := DirOf(FT[T].Name);
+  Me := UpStr(NameOf(FT[T].Name));
+  If Not (FExists(DdfPath(Dir, 'FILE.DDF')) And FExists(DdfPath(Dir, 'FIELD.DDF'))) Then Exit;
+  BufInit(Fb); BufInit(Eb);
+  Id := -1;
+  If BtAllRecs(DdfPath(Dir, 'FILE.DDF'), Fb, FRL) And (FRL >= 86) Then
+    For I := 0 To Fb.Len Div FRL - 1 Do
+    Begin
+      Loc := UpStr(NameOf(DdfStr(Fb.P, I * FRL + 22, 64)));
+      If Loc = Me Then Id := LE16(Fb.P, I * FRL);
+    End;
+  N := 0;
+  If (Id >= 0) And BtAllRecs(DdfPath(Dir, 'FIELD.DDF'), Eb, ERL) And (ERL >= 30) Then
+    For I := 0 To Eb.Len Div ERL - 1 Do
+    Begin
+      J := I * ERL;
+      If (LE16(Eb.P, J + 2) = Id) And (Eb.P^[J + 24] < 200) And (N < MaxFCol) Then
+      Begin
+        FNam[N] := DdfStr(Eb.P, J + 4, 20); FTy[N] := Eb.P^[J + 24];
+        FOfs[N] := LE16(Eb.P, J + 25); FLen[N] := LE16(Eb.P, J + 27); FDec[N] := Eb.P^[J + 29];
+        If (FLen[N] > 0) And (FOfs[N] + FLen[N] <= FT[T].RecordLen) Then Inc(N);
+      End;
+    End;
+  BufFree(Fb); BufFree(Eb);
+  If N = 0 Then Exit;
+  { ordre : position dans l'enregistrement }
+  For I := 1 To N - 1 Do
+    For J := I DownTo 1 Do
+      If FOfs[J] < FOfs[J - 1] Then
+      Begin
+        K := FOfs[J]; FOfs[J] := FOfs[J - 1]; FOfs[J - 1] := K;
+        K := FLen[J]; FLen[J] := FLen[J - 1]; FLen[J - 1] := K;
+        K := FDec[J]; FDec[J] := FDec[J - 1]; FDec[J - 1] := K;
+        K := FTy[J]; FTy[J] := FTy[J - 1]; FTy[J - 1] := K;
+        Sn := FNam[J]; FNam[J] := FNam[J - 1]; FNam[J - 1] := Sn;
+      End;
+  With FT[T] Do
+  Begin
+    BufFree(Names);
+    BufInit(Names);
+    For I := 0 To N - 1 Do
+    Begin
+      FtSetColName(T, I, FNam[I]);
+      Cols[I].TypeCode := Chr(FTy[I]); Cols[I].Ofs := FOfs[I]; Cols[I].Len := FLen[I]; Cols[I].Decimals := FDec[I];
+    End;
+    NCol := N;
+    Ddf := True;
+  End;
+  DdfApply := True;
+End;
+
+Function DdfPow10(N : LongInt) : Double;
+Var R : Double;
+Begin
+  R := 1;
+  While N > 0 Do Begin R := R * 10; Dec(N); End;
+  DdfPow10 := R;
+End;
+
+{ nombre en texte : D decimales, sinon entier ou 6 decimales sans zeros }
+Function DdfNum(V : Double; D : LongInt) : String;
+Var S : String;
+Begin
+  If (V > 1.0E18) Or (V < -1.0E18) Then
+  Begin
+    Str(V, S);
+    DdfNum := Trim(S);
+    Exit;
+  End;
+  If D > 0 Then Str(V : 0 : D, S)
+  Else If Frac(V) = 0 Then Str(V : 0 : 0, S)
+  Else
+  Begin
+    Str(V : 0 : 6, S);
+    While (Length(S) > 1) And (S[Length(S)] = '0') Do Delete(S, Length(S), 1);
+    If S[Length(S)] = '.' Then Delete(S, Length(S), 1);
+  End;
+  DdfNum := S;
+End;
+
+Function Ddf2(V : LongInt) : String;
+Begin
+  If V < 10 Then Ddf2 := '0' + IStr(V) Else Ddf2 := IStr(V);
+End;
+
+{ valeur d'un champ type Btrieve (memes regles que le moteur du Serveur Web) }
+Function DdfText(T, Col : LongInt; Var Null : Boolean) : String;
+Var O, L, K, X, C, E : LongInt; D, M : Double; S : String; Neg : Boolean; Sg : Single; Db : Double;
+Begin
+  DdfText := '';
+  With FT[T] Do
+  Begin
+    O := Cols[Col].Ofs; L := Cols[Col].Len;
+    If O + L > CurLen Then
+    Begin
+      Null := True;
+      Exit;
+    End;
+    Case Ord(Cols[Col].TypeCode) Of
+      1, 14, 15 :
+        If L <= 4 Then
+        Begin
+          X := 0;
+          For K := L - 1 DownTo 0 Do X := (X Shl 8) Or Rec^[O + K];
+          If (Ord(Cols[Col].TypeCode) <> 14) And (L < 4) And (Rec^[O + L - 1] >= 128) Then X := X - (1 Shl (L * 8));
+          If (Ord(Cols[Col].TypeCode) = 14) And (L = 4) And (X < 0) Then DdfText := DdfNum(X + 4294967296.0, 0)
+          Else DdfText := IStr(X);
+        End
+        Else
+        Begin
+          D := 0;
+          For K := L - 1 DownTo 0 Do D := D * 256 + Rec^[O + K];
+          If (Ord(Cols[Col].TypeCode) <> 14) And (Rec^[O + L - 1] >= 128) Then
+            D := D - 18446744073709551616.0;
+          DdfText := DdfNum(D, 0);
+        End;
+      2 :
+        If L = 4 Then
+        Begin
+          Move(Rec^[O], Sg, 4);
+          If (Rec^[O + 3] And $7F = $7F) And (Rec^[O + 2] >= $80) Then DdfText := '?'
+          Else DdfText := DdfNum(Sg, Cols[Col].Decimals);
+        End
+        Else If L = 8 Then
+        Begin
+          Move(Rec^[O], Db, 8);
+          If (Rec^[O + 7] And $7F = $7F) And (Rec^[O + 6] >= $F0) Then DdfText := '?'
+          Else DdfText := DdfNum(Db, Cols[Col].Decimals);
+        End;
+      9 :
+        Begin
+          E := Rec^[O + L - 1];
+          If E = 0 Then DdfText := '0'
+          Else
+          Begin
+            Neg := (Rec^[O + L - 2] And $80) <> 0;
+            M := Rec^[O + L - 2] Or $80;
+            For K := L - 3 DownTo 0 Do M := M * 256 + Rec^[O + K];
+            For K := 1 To (L - 1) * 8 Do M := M / 2;
+            E := E - 128;
+            While E > 0 Do Begin M := M * 2; Dec(E); End;
+            While E < 0 Do Begin M := M / 2; Inc(E); End;
+            If Neg Then M := -M;
+            DdfText := DdfNum(M, Cols[Col].Decimals);
+          End;
+        End;
+      5, 6 :
+        Begin
+          D := 0;
+          For K := 0 To L - 1 Do
+          Begin
+            C := Rec^[O + K];
+            D := D * 10 + (C Shr 4);
+            If K < L - 1 Then D := D * 10 + (C And 15);
+          End;
+          C := Rec^[O + L - 1] And 15;
+          If (C = $D) Or (C = $B) Then D := -D;
+          If Ord(Cols[Col].TypeCode) = 6 Then K := 2 Else K := Cols[Col].Decimals;
+          DdfText := DdfNum(D / DdfPow10(K), K);
+        End;
+      8, 17 :
+        Begin
+          D := 0; Neg := False;
+          For K := 0 To L - 1 Do
+          Begin
+            C := Rec^[O + K];
+            If (K = L - 1) And Not ((C >= 48) And (C <= 57)) Then
+            Begin
+              If C = 123 Then C := 48
+              Else If C = 125 Then Begin C := 48; Neg := True; End
+              Else If (C >= 65) And (C <= 73) Then C := C - 16
+              Else If (C >= 74) And (C <= 82) Then Begin C := C - 25; Neg := True; End
+              Else If (C >= 112) And (C <= 121) Then Begin C := C - 64; Neg := True; End;
+            End;
+            If C = 45 Then Neg := True
+            Else If (C >= 48) And (C <= 57) Then D := D * 10 + (C - 48);
+          End;
+          If Neg Then D := -D;
+          DdfText := DdfNum(D / DdfPow10(Cols[Col].Decimals), Cols[Col].Decimals);
+        End;
+      7 :
+        Begin
+          X := 0;
+          For K := 0 To L - 1 Do If Rec^[O + K] <> 0 Then X := 1;
+          DdfText := IStr(X);
+        End;
+      16 : DdfText := IStr((Rec^[O] Shr (Cols[Col].Decimals And 7)) And 1);
+      19 :
+        Begin
+          D := 0;
+          For K := 7 DownTo 0 Do D := D * 256 + Rec^[O + K];
+          If Rec^[O + 7] >= 128 Then D := D - 18446744073709551616.0;
+          DdfText := DdfNum(D / 10000, 4);
+        End;
+      3 :
+        Begin
+          X := Rec^[O + 2] Or (Rec^[O + 3] Shl 8);
+          If (X = 0) And (Rec^[O] = 0) Then Null := True
+          Else
+          Begin
+            S := IStr(X);
+            While Length(S) < 4 Do S := '0' + S;
+            DdfText := S + '-' + Ddf2(Rec^[O + 1]) + '-' + Ddf2(Rec^[O]);
+          End;
+        End;
+      4 : DdfText := Ddf2(Rec^[O + 3]) + ':' + Ddf2(Rec^[O + 2]) + ':' + Ddf2(Rec^[O + 1]);
+      10 :
+        Begin
+          K := Rec^[O];
+          If K > L - 1 Then K := L - 1;
+          S := '';
+          For X := 1 To K Do If Length(S) < 255 Then S := S + Chr(Rec^[O + X]);
+          DdfText := S;
+        End;
+      11 :
+        Begin
+          S := '';
+          K := 0;
+          While (K < L) And (Rec^[O + K] <> 0) And (Length(S) < 255) Do Begin S := S + Chr(Rec^[O + K]); Inc(K); End;
+          DdfText := S;
+        End;
+    Else
+      Begin
+        { STRING : blancs et zeros de fin retires }
+        S := '';
+        For K := 0 To L - 1 Do If Length(S) < 255 Then S := S + Chr(Rec^[O + K]);
+        K := Length(S);
+        While (K > 0) And ((S[K] = ' ') Or (S[K] = #0)) Do Dec(K);
+        DdfText := Copy(S, 1, K);
+      End;
+    End;
+  End;
+End;
+
+{ type Btrieve en clair (comme CREATE TABLE du moteur du Serveur Web) }
+Function DdfTypeName(T, C : LongInt) : String;
+Var L, D : LongInt;
+Begin
+  L := FT[T].Cols[C].Len; D := FT[T].Cols[C].Decimals;
+  Case Ord(FT[T].Cols[C].TypeCode) Of
+    0 : DdfTypeName := 'CHAR(' + IStr(L) + ')';
+    1 :
+      Case L Of
+        1 : DdfTypeName := 'TINYINT';
+        2 : DdfTypeName := 'SMALLINT';
+        8 : DdfTypeName := 'BIGINT';
+      Else
+        DdfTypeName := 'INTEGER';
+      End;
+    2 : If L = 4 Then DdfTypeName := 'REAL' Else DdfTypeName := 'DOUBLE';
+    3 : DdfTypeName := 'DATE';
+    4 : DdfTypeName := 'TIME';
+    5 : DdfTypeName := 'DECIMAL(' + IStr(L * 2 - 1) + ',' + IStr(D) + ')';
+    6 : DdfTypeName := 'MONEY';
+    7 : DdfTypeName := 'LOGICAL';
+    8 : DdfTypeName := 'NUMERIC(' + IStr(L) + ',' + IStr(D) + ')';
+    9 : DdfTypeName := 'BFLOAT(' + IStr(L) + ')';
+    10 : DdfTypeName := 'LSTRING(' + IStr(L - 1) + ')';
+    11 : DdfTypeName := 'VARCHAR(' + IStr(L - 1) + ')';
+    14 : DdfTypeName := 'UNSIGNED(' + IStr(L) + ')';
+    15 : DdfTypeName := 'AUTOINC(' + IStr(L) + ')';
+    16 : DdfTypeName := 'BIT';
+    17 : DdfTypeName := 'NUMERICSTS(' + IStr(L) + ',' + IStr(D) + ')';
+    19 : DdfTypeName := 'CURRENCY';
+  Else
+    DdfTypeName := 'BINARY(' + IStr(L) + ')';
+  End;
+End;
+
 { texte d'une cellule ; Null : valeur absente }
 Function FtCell(T, R, Col : LongInt; Var Null : Boolean) : String;
 Var Raw : String; I : LongInt; Ch : Char;
@@ -2433,6 +2803,8 @@ Begin
       ftCsv : FtCell := CsvField(T, Col);
       ftClarion : FtCell := ClarionText(T, Col);
       ftBtrieve, ftMyd :
+        If Ddf Then FtCell := DdfText(T, Col, Null)
+        Else
         Begin
           Raw := '';
           For I := 0 To Cols[Col].Len - 1 Do
@@ -2932,6 +3304,21 @@ Begin
       FtClose(T);
       Exit;
     End;
+    { Btrieve : colonnes du dictionnaire du dossier (FILE.DDF, FIELD.DDF) ;
+      table alors en lecture seule (ses index ne seraient pas mis a jour) }
+    If (Fmt = ftBtrieve) And DdfApply(T) And Writable Then
+    Begin
+      DosClose(H);
+      H := 0;
+      Writable := False;
+      If Not FOpenRead(Fn, H) Then
+      Begin
+        H := 0;
+        FtErr := 'Impossible d''ouvrir ' + Fn + '.';
+        FtClose(T);
+        Exit;
+      End;
+    End;
     GetMem(Rec, RecordLen + 16);
     CurRec := -1;
     { CSV : noms des colonnes d'apres la premiere ligne }
@@ -2985,6 +3372,7 @@ Begin
           S := Cols[C].TypeCode;
         End;
       ftCsv : S := 'TEXT';
+      ftBtrieve : If Ddf Then S := DdfTypeName(T, C) Else S := 'BINARY(' + IStr(Cols[C].Len) + ')';
       ftClarion :
         Case Ord(Cols[C].TypeCode) Of
           1 : S := 'LONG';
@@ -3347,6 +3735,8 @@ Begin
     If Not Writable Then
     Begin
       If Fmt = ftMyd Then E := 'les tables MyISAM sont en lecture seule.'
+      Else If Ddf Then E := 'table Btrieve d'#130'crite par un dictionnaire (DDF) : lecture seule ici, ' +
+                            'ses index ne seraient pas mis '#133' jour (modifier par le Serveur Web).'
       Else E := 'fichier en lecture seule.';
       Exit;
     End;
@@ -7418,7 +7808,12 @@ Begin
             If FmtOfExt(ExtOf(F.Name)) <> ftNone Then
               If (ExtOf(F.Name) <> 'TXT') Or (Pos('.', F.Name) > 0) Then
               Begin
-                Dummy := NAdd(I, nkTbl, F.Name, P, '', F.Name);
+                { Btrieve avec dictionnaire : nom de la table entre parentheses }
+                Db := '';
+                If ExtOf(F.Name) = 'DAT' Then Db := DdfTableName(P, F.Name);
+                If (Db <> '') And (UpStr(Db) <> UpStr(Copy(F.Name, 1, Pos('.', F.Name) - 1))) Then
+                  Dummy := NAdd(I, nkTbl, F.Name + ' (' + Db + ')', P, '', F.Name)
+                Else Dummy := NAdd(I, nkTbl, F.Name, P, '', F.Name);
                 Inc(T);
               End;
           Until Not FindNextName(F);
@@ -12332,12 +12727,20 @@ Begin
     If (U = '/DIR') And (K < ParamCount) Then
     Begin
       Inc(K);
-      S := SrvNew(skDir);
-      If S >= 0 Then
+      { dossier deja connu (SQLDEV.INI) : meme connexion, pas de doublon }
+      S := -1;
+      For D := 0 To MaxSrv - 1 Do
+        If SUsed[D] And (SKind[D] = skDir) And (UpStr(SPath[D]) = UpStr(ParamStr(K))) Then S := D;
+      If S >= 0 Then LastS := S
+      Else
       Begin
-        SPath[S] := ParamStr(K);
-        D := NAddSrv(S);
-        LastS := S;
+        S := SrvNew(skDir);
+        If S >= 0 Then
+        Begin
+          SPath[S] := ParamStr(K);
+          D := NAddSrv(S);
+          LastS := S;
+        End;
       End;
     End
     Else If (U = '/PG') And (K < ParamCount) Then
