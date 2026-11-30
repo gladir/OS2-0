@@ -32,7 +32,10 @@ Program WebSrv;
     WEBSRV /PSPOUT fichier page [requete]
                       la meme chose, le resultat dans un fichier (Executer la
                       page de Web Developer) ;
-    WEBSRV /DBTEST    verifie MD5, SHA-1 et SCRAM-SHA-256 (RFC 7677).
+    WEBSRV /DBTEST    verifie MD5, SHA-1 et SCRAM-SHA-256 (RFC 7677) ;
+    WEBSRV /AUDIT     analyse de la securite (note sur 100, points forts,
+                      points a surveiller, risques ; comme Outils ->
+                      Analyse de la securite de la console).
 
   Le serveur :
     - HTTP/1.1 (connexions persistantes, HEAD, GET, POST, en-tetes If-Modified-
@@ -28004,6 +28007,397 @@ End;
   "Demarrer le serveur Web avec OS/2" ajoute ou retire la ligne
   RUN=...\WEBSRV.EXE /SERVICE de CONFIG.SYS (par defaut : non). }
 
+{ ==================================================================== }
+{ Analyse de la securite (Outils -> Analyse de la securite ; /AUDIT)   }
+{ ==================================================================== }
+
+{ Chaque point de controle a un domaine (1 chiffrement, 2 authentification,
+  3 protection contre les attaques, 4 exposition, 5 surveillance), un poids
+  et un etat : fort (tout le poids), a surveiller (la moitie), risque (rien)
+  ou information (hors note). La note est le pourcentage obtenu ; un
+  risque la limite a 89 (pas de verdict Bon), deux a 74, trois a 54. Les
+  points qui portent sur les sites nomment le premier site en cause. }
+
+Const
+  MaxSec = 20;
+  SecOk = 0; SecWarn = 1; SecRisk = 2; SecInfo = 3;
+
+Var
+  SecN, SecScore, SecSel : LongInt;
+  SecDom, SecW, SecSt : Array[0..MaxSec - 1] Of LongInt;
+  SecTit : Array[0..MaxSec - 1] Of String[64];
+  SecWhy : Array[0..MaxSec - 1] Of String[200];
+  SecFix : Array[0..MaxSec - 1] Of String[100];
+  SecPct : Array[1..5] Of LongInt;
+  SecCnt : Array[0..3] Of LongInt;
+
+Function SecDomName(D : LongInt) : String;
+Begin
+  Case D Of
+    1 : SecDomName := 'Chiffrement';
+    2 : SecDomName := 'Authentification';
+    3 : SecDomName := 'Protection';
+    4 : SecDomName := 'Exposition';
+  Else
+    SecDomName := 'Surveillance';
+  End;
+End;
+
+Function SecStName(S : LongInt) : String;
+Begin
+  Case S Of
+    SecOk : SecStName := 'Fort';
+    SecWarn : SecStName := 'Attention';
+    SecRisk : SecStName := 'Risque';
+  Else
+    SecStName := 'Information';
+  End;
+End;
+
+Function SecVerdict(N : LongInt) : String;
+Begin
+  If N >= 90 Then SecVerdict := 'Bon'
+  Else If N >= 75 Then SecVerdict := 'Correct'
+  Else If N >= 55 Then SecVerdict := 'Moyen'
+  Else SecVerdict := 'Insuffisant';
+End;
+
+Procedure SecAdd(Dom, W, St : LongInt; Tit, Why, Fix : String);
+Begin
+  If SecN >= MaxSec Then Exit;
+  SecDom[SecN] := Dom; SecW[SecN] := W; SecSt[SecN] := St;
+  SecTit[SecN] := Copy(Tit, 1, 64);
+  SecWhy[SecN] := Copy(Why, 1, 200);
+  SecFix[SecN] := Copy(Fix, 1, 100);
+  Inc(SecN);
+End;
+
+{ en-tete de reponse personnalise Nm (sans les deux-points) dans le site I }
+Function SiteHdr(I : LongInt; Nm : String) : Boolean;
+Var J : LongInt;
+Begin
+  SiteHdr := False;
+  Nm := UpStr(Nm) + ':';
+  For J := 0 To Sites[I].NH - 1 Do
+    If Copy(UpStr(Trim(Sites[I].Hdr[J])), 1, Length(Nm)) = Nm Then SiteHdr := True;
+End;
+
+Function SiteHasHttp(I : LongInt) : Boolean;
+Var J : LongInt;
+Begin
+  SiteHasHttp := False;
+  For J := 0 To Sites[I].NB - 1 Do If Not Sites[I].B[J].Tls Then SiteHasHttp := True;
+End;
+
+{ dossier dangereux a publier : racine d'un disque ou dossier du systeme }
+Function BadRoot(P : String) : Boolean;
+Var U : String;
+Begin
+  U := UpStr(Trim(P));
+  While (Length(U) > 3) And (U[Length(U)] = '\') Do Delete(U, Length(U), 1);
+  BadRoot := (Length(U) <= 3) Or (U = 'C:\OS2') Or (Copy(U, 1, 7) = 'C:\OS2\') Or (U = 'C:\SSHSRV') Or
+             (U = 'C:\RDPSRV') Or (U = UpStr(WwwData)) Or (U = UpStr(WwwBase)) Or (U = '/') Or (U = '/ETC');
+End;
+
+{ un mot de passe de l'authentification de base est-il faible ? }
+Function WeakPw(S : String) : Boolean;
+Var K : LongInt; L, D : Boolean;
+Begin
+  L := False; D := False;
+  For K := 1 To Length(S) Do
+  Begin
+    If S[K] In ['A'..'Z', 'a'..'z'] Then L := True;
+    If S[K] In ['0'..'9'] Then D := True;
+  End;
+  WeakPw := (Length(S) < 10) Or Not (L And D);
+End;
+
+Procedure SecAnalyze(Known, AutoOn, RunOn : Boolean);
+Var I, J, K, N, NS, NTls, NNoTls, T, E, D, St : LongInt; S, NoTls, Mixed, SelfC, Brw, NoLog, RootBad,
+    AuthHttp, AuthOk, WeakA, Act, NoHdr : String;
+    Tot, Got : Array[1..5] Of LongInt;
+Begin
+  SecN := 0;
+  NS := 0; NTls := 0; NNoTls := 0;
+  NoTls := ''; Mixed := ''; SelfC := ''; Brw := ''; NoLog := ''; RootBad := '';
+  AuthHttp := ''; AuthOk := ''; WeakA := ''; Act := ''; NoHdr := '';
+  N := 0;
+  For I := 0 To MaxSites - 1 Do
+    If Sites[I].Used Then
+    Begin
+      Inc(NS);
+      S := Sites[I].Name;
+      If SiteHasTls(I) Then
+      Begin
+        Inc(NTls);
+        { sans fichier, le serveur cree un certificat auto-signe au demarrage }
+        If ((Sites[I].Cert = '') Or Not PExists(CertFile(I))) And (SelfC = '') Then SelfC := S;
+        If SiteHasHttp(I) And Not SiteHdr(I, 'Strict-Transport-Security') And (Mixed = '') Then Mixed := S;
+      End
+      Else
+      Begin
+        Inc(NNoTls);
+        If NoTls = '' Then NoTls := S;
+      End;
+      If Sites[I].AuthUser <> '' Then
+      Begin
+        If SiteHasHttp(I) Then
+        Begin
+          If AuthHttp = '' Then AuthHttp := S;
+        End
+        Else If AuthOk = '' Then AuthOk := S;
+        If WeakPw(Sites[I].AuthPass) And (WeakA = '') Then WeakA := S;
+      End;
+      If Sites[I].Browse And (Brw = '') Then Brw := S;
+      If (Not Sites[I].LogOn) And (NoLog = '') Then NoLog := S;
+      If BadRoot(Sites[I].Root) And (RootBad = '') Then RootBad := S + ' (' + Copy(Sites[I].Root, 1, 20) + ')';
+      For J := 0 To Sites[I].NV - 1 Do
+        If BadRoot(Sites[I].VPath[J]) And (RootBad = '') Then
+          RootBad := S + ' (' + Copy(Sites[I].VUrl[J], 1, 16) + ' -> ' + Copy(Sites[I].VPath[J], 1, 16) + ')';
+      If (Sites[I].Psp Or Sites[I].Asp Or Sites[I].Php) Then Inc(N);
+      If (Not SiteHdr(I, 'X-Content-Type-Options')) And (Not SiteHdr(I, 'X-Frame-Options')) And
+         (Not SiteHdr(I, 'Content-Security-Policy')) And (NoHdr = '') Then NoHdr := S;
+    End;
+  { --- chiffrement --- }
+  If NS = 0 Then
+    SecAdd(1, 0, SecInfo, 'Aucun site configur'#130,
+      'Le serveur n''a aucun site : il ne r'#130'pond '#133' rien.', 'Action -> Ajouter un site Web.')
+  Else If NTls = 0 Then
+    SecAdd(1, 3, SecRisk, 'Aucun site en HTTPS : tout passe en clair',
+      'Pages, formulaires, cookies de session et mots de passe circulent en clair : on peut les lire ou les ' +
+      'modifier sur le r'#130'seau.', 'Liaisons : ajoutez https (port 443) et un certificat.')
+  Else If NNoTls > 0 Then
+    SecAdd(1, 3, SecWarn, 'HTTP seulement sur ' + IStr(NNoTls) + ' site(s) : ' + Copy(NoTls, 1, 24),
+      'Ce site n''a pas de liaison https : ses pages et ses formulaires circulent en clair.',
+      'Liaisons du site : ajoutez https et un certificat.')
+  Else
+    SecAdd(1, 3, SecOk, 'HTTPS sur tous les sites (' + IStr(NTls) + ')',
+      'Chaque site a une liaison https : le contenu peut '#136'tre chiffr'#130' de bout en bout.', 'Rien '#133' faire.');
+  If NTls > 0 Then
+  Begin
+    SecAdd(1, 2, SecOk, 'TLS 1.3 seulement (AES-128-GCM, X25519)',
+      'Ni SSL, ni TLS 1.0 '#133' 1.2 : seulement TLS 1.3 avec confidentialit'#130' persistante (un tr'#138's vieux navigateur ' +
+      'ne pourra pas se connecter).', 'Rien '#133' faire.');
+    If SelfC <> '' Then
+      SecAdd(1, 2, SecWarn, 'Certificat auto-sign'#130' : ' + Copy(SelfC, 1, 30),
+        'Cr'#130#130' par la console ou au d'#130'marrage, sign'#130' par personne : les navigateurs avertissent, et les visiteurs ' +
+        'apprennent '#133' ignorer ces avertissements.', 'Certificat d''une autorit'#130' (Let''s Encrypt...) : Certificat du site.')
+    Else
+      SecAdd(1, 2, SecOk, 'Certificats fournis pour les sites HTTPS',
+        'Chaque site https utilise un certificat fourni (fichier PEM indiqu'#130'), pas celui cr'#130#130' par la console.',
+        'Surveillez la date d''expiration des certificats.');
+    If Mixed <> '' Then
+      SecAdd(1, 1, SecWarn, 'HTTP et HTTPS sans HSTS : ' + Copy(Mixed, 1, 30),
+        'Le site r'#130'pond aussi en http, sans redirection : un visiteur qui tape http:// reste en clair et peut '#136'tre ' +
+        'd'#130'tourn'#130'.', 'Retirez la liaison http, ou ajoutez l''en-t'#136'te Strict-Transport-Security.');
+  End;
+  { --- authentification --- }
+  If AuthHttp <> '' Then
+    SecAdd(2, 3, SecRisk, 'Mot de passe envoy'#130' en clair (http) : ' + Copy(AuthHttp, 1, 20),
+      'L''authentification de base envoie le nom et le mot de passe en base64, lisible par quiconque '#130'coute le ' +
+      'r'#130'seau, quand le site r'#130'pond en http.', 'Liaisons : https seulement pour ce site.')
+  Else If AuthOk <> '' Then
+    SecAdd(2, 3, SecOk, 'Authentification de base prot'#130'g'#130'e par HTTPS',
+      'Les sites prot'#130'g'#130's par un mot de passe ne r'#130'pondent qu''en https : le mot de passe voyage chiffr'#130'.',
+      'Rien '#133' faire.')
+  Else
+    SecAdd(2, 0, SecInfo, 'Sites publics : aucune authentification',
+      'Aucun site ne demande de mot de passe : tout ce qui est publi'#130' est lisible par tous.',
+      'Ne publiez que ce qui peut '#136'tre public.');
+  If (AuthHttp <> '') Or (AuthOk <> '') Then
+  Begin
+    If WeakA <> '' Then St := SecRisk Else St := SecWarn;
+    If WeakA <> '' Then S := 'Mot de passe faible : ' + Copy(WeakA, 1, 30)
+    Else S := 'Mot de passe en clair dans WEBSRV.CFG';
+    SecAdd(2, 2, St, S,
+      'Le mot de passe de l''authentification de base est gard'#130' tel quel dans WEBSRV.CFG et n''a pas de ' +
+      'verrouillage apr'#138's des '#130'checs : il doit '#136'tre long et unique.',
+      'Mot de passe de 12 caract'#138'res ou plus ; prot'#130'gez C:\WWW.');
+  End;
+  { --- protection contre les attaques --- }
+  SecAdd(3, 3, SecOk, 'URL prot'#130'g'#130'es : .., \ et : refus'#130's',
+    'Une URL ne peut pas sortir du dossier du site (travers'#130'e de r'#130'pertoires) ni d'#130'signer un autre disque.',
+    'Rien '#133' faire.');
+  If ConnTimeoutS <= 120 Then St := SecOk Else If ConnTimeoutS <= 300 Then St := SecWarn Else St := SecRisk;
+  SecAdd(3, 2, St, 'D'#130'lai de connexion : ' + IStr(ConnTimeoutS) + ' s',
+    'Une connexion qui n''envoie plus rien est ferm'#130'e apr'#138's ce d'#130'lai : des connexions lentes (Slowloris) ne ' +
+    'peuvent pas occuper longtemps les ' + IStr(MaxConnCfg) + ' places.', 'Param'#138'tres du serveur : 120 s ou moins.');
+  SecAdd(3, 2, SecOk, 'Limites : ' + IStr(MaxConnCfg) + ' connexions, POST de 4 Mo, en-t'#136'tes de 16 Ko',
+    'Les requ'#136'tes trop grosses sont refus'#130'es avant d'''#136'tre lues en entier : la m'#130'moire du serveur ne peut ' +
+    'pas '#136'tre '#130'puis'#130'e par un envoi g'#130'ant.', 'Rien '#133' faire.');
+  If N > 0 Then
+  Begin
+    If ScriptTimeoutS <= 90 Then St := SecOk Else St := SecWarn;
+    SecAdd(3, 1, St, 'Pages actives arr'#136't'#130'es apr'#138's ' + IStr(ScriptTimeoutS) + ' s',
+      'Une page PSP, ASP ou PHP qui boucle est arr'#136't'#130'e : elle ne bloque pas le serveur.',
+      'Param'#138'tres du serveur : d'#130'lai des scripts de 90 s ou moins.');
+  End;
+  { --- exposition --- }
+  If RootBad <> '' Then
+    SecAdd(4, 3, SecRisk, 'Dossier sensible publi'#130' : ' + Copy(RootBad, 1, 36),
+      'La racine ou un r'#130'pertoire virtuel publie un disque entier ou un dossier du syst'#138'me (configuration, ' +
+      'mots de passe, certificats) : tout peut '#136'tre t'#130'l'#130'charg'#130'.', 'Publiez un dossier r'#130'serv'#130' au site (C:\WWW\...).')
+  Else If NS > 0 Then
+    SecAdd(4, 3, SecOk, 'Dossiers publi'#130's r'#130'serv'#130's aux sites',
+      'Aucune racine ni r'#130'pertoire virtuel ne publie un disque entier ou un dossier du syst'#138'me.', 'Rien '#133' faire.');
+  If Brw <> '' Then
+    SecAdd(4, 2, SecWarn, 'Exploration de r'#130'pertoire active : ' + Copy(Brw, 1, 24),
+      'Un dossier sans document par d'#130'faut montre la liste de ses fichiers : sauvegardes, brouillons et ' +
+      'fichiers oubli'#130's deviennent visibles.', 'Exploration de r'#130'pertoire : d'#130'cochez-la pour ce site.')
+  Else If NS > 0 Then
+    SecAdd(4, 2, SecOk, 'Exploration de r'#130'pertoire d'#130'sactiv'#130'e',
+      'Aucun site ne montre la liste des fichiers d''un dossier.', 'Rien '#133' faire.');
+  If NoHdr <> '' Then
+    SecAdd(4, 2, SecWarn, 'En-t'#136'tes de s'#130'curit'#130' absents : ' + Copy(NoHdr, 1, 24),
+      'Sans X-Content-Type-Options, X-Frame-Options ou Content-Security-Policy, le navigateur prot'#138'ge moins ' +
+      'les visiteurs (contenu d'#130'tourn'#130', page encadr'#130'e).', 'En-t'#136'tes : X-Content-Type-Options: nosniff, X-Frame-Options.')
+  Else If NS > 0 Then
+    SecAdd(4, 2, SecOk, 'En-t'#136'tes de s'#130'curit'#130' pr'#130'sents',
+      'Chaque site envoie au moins un en-t'#136'te de s'#130'curit'#130' (nosniff, X-Frame-Options ou CSP).', 'Rien '#133' faire.');
+  If Pos('/', ServerName) > 0 Then
+    SecAdd(4, 1, SecWarn, 'En-t'#136'te Server : ' + Copy(ServerName, 1, 30),
+      'Le serveur annonce son nom et sa version '#133' chaque r'#130'ponse : un attaquant sait tout de suite quoi viser.',
+      'Param'#138'tres du serveur : nom sans num'#130'ro de version.')
+  Else
+    SecAdd(4, 1, SecOk, 'En-t'#136'te Server sans version',
+      'Le serveur n''annonce pas son num'#130'ro de version dans ses r'#130'ponses.', 'Rien '#133' faire.');
+  If N > 0 Then
+    SecAdd(4, 0, SecInfo, 'Pages actives (PSP, ASP, PHP) : ' + IStr(N) + ' site(s)',
+      'Le code des pages s''ex'#130'cute dans le serveur avec les droits d''OS/2 (fichiers, bases de donn'#130'es) : une ' +
+      'page mal '#130'crite peut exposer des donn'#130'es.', 'D'#130'sactivez les gestionnaires inutiles (Mappages).');
+  If Known Then
+  Begin
+    If RunOn Then S := 'Serveur en marche' Else S := 'Serveur arr'#136't'#130;
+    If AutoOn Then S := S + ', d'#130'marre avec OS/2' Else S := S + ', d'#130'marrage manuel';
+    SecAdd(4, 0, SecInfo, S,
+      'Avec la ligne RUN= de CONFIG.SYS, les sites sont publi'#130's d'#138's le d'#130'marrage d''OS/2.',
+      'Normal pour un serveur ; sinon Outils -> D'#130'marrer avec OS/2.');
+  End;
+  { --- surveillance --- }
+  If NoLog <> '' Then
+    SecAdd(5, 2, SecRisk, 'Journal W3C d'#130'sactiv'#130' : ' + Copy(NoLog, 1, 30),
+      'Sans journal, les visites, les erreurs et les attaques de ce site ne laissent aucune trace.',
+      'Journalisation : cochez-la pour ce site.')
+  Else If NS > 0 Then
+    SecAdd(5, 2, SecOk, 'Journal W3C actif sur tous les sites',
+      'Chaque requ'#136'te est not'#130'e (date, adresse, URL, code, octets) dans C:\WWW\LOGS.',
+      'Consultez-les r'#130'guli'#138'rement (Outils -> Explorer les journaux).');
+  { --- note --- }
+  For D := 1 To 5 Do
+  Begin
+    Tot[D] := 0; Got[D] := 0;
+  End;
+  For K := 0 To 3 Do SecCnt[K] := 0;
+  For K := 0 To SecN - 1 Do
+  Begin
+    Inc(SecCnt[SecSt[K]]);
+    If SecSt[K] <> SecInfo Then
+    Begin
+      D := SecDom[K];
+      Tot[D] := Tot[D] + 2 * SecW[K];
+      If SecSt[K] = SecOk Then Got[D] := Got[D] + 2 * SecW[K]
+      Else If SecSt[K] = SecWarn Then Got[D] := Got[D] + SecW[K];
+    End;
+  End;
+  T := 0; E := 0;
+  For D := 1 To 5 Do
+  Begin
+    If Tot[D] > 0 Then SecPct[D] := Got[D] * 100 Div Tot[D] Else SecPct[D] := -1;
+    T := T + Tot[D]; E := E + Got[D];
+  End;
+  If T > 0 Then SecScore := E * 100 Div T Else SecScore := 0;
+  { un risque interdit le verdict Bon, deux Correct, trois ou plus Moyen }
+  If (SecCnt[SecRisk] >= 3) And (SecScore > 54) Then SecScore := 54
+  Else If (SecCnt[SecRisk] = 2) And (SecScore > 74) Then SecScore := 74
+  Else If (SecCnt[SecRisk] = 1) And (SecScore > 89) Then SecScore := 89;
+  SecSel := -1;
+End;
+
+Function SecTag(S : LongInt) : String;
+Begin
+  Case S Of
+    SecOk : SecTag := '[ OK ]';
+    SecWarn : SecTag := '[ !! ]';
+    SecRisk : SecTag := '[RISQ]';
+  Else
+    SecTag := '[info]';
+  End;
+End;
+
+{ rapport en texte (C:\WWW\SECURITE.TXT, WEBSRV /AUDIT) }
+Procedure SecReport(Var B : TBuf);
+Var K, D, J, N : LongInt; S : String;
+Begin
+  BufInit(B);
+  N := 0;
+  For K := 0 To MaxSites - 1 Do If Sites[K].Used Then Inc(N);
+  BufAdd(B, 'Analyse de la s'#130'curit'#130' du Serveur Web d''OS/2-0' + Crlf);
+  BufAdd(B, '================================================' + Crlf);
+  BufAdd(B, 'Date : ' + HttpDate(NowUnix) + '   sites : ' + IStr(N) + '   configuration : ' + CfgPath + Crlf + Crlf);
+  BufAdd(B, 'Note globale : ' + IStr(SecScore) + ' / 100 (' + SecVerdict(SecScore) + ')' + Crlf);
+  BufAdd(B, IStr(SecCnt[SecOk]) + ' point(s) fort(s), ' + IStr(SecCnt[SecWarn]) + ' '#133' surveiller, ' +
+         IStr(SecCnt[SecRisk]) + ' risque(s), ' + IStr(SecCnt[SecInfo]) + ' information(s)' + Crlf + Crlf);
+  BufAdd(B, 'Par domaine :' + Crlf);
+  For D := 1 To 5 Do
+  Begin
+    S := '  ' + SecDomName(D);
+    While Length(S) < 22 Do S := S + ' ';
+    If SecPct[D] >= 0 Then
+    Begin
+      S := S + '[';
+      For J := 0 To 19 Do If J * 5 < SecPct[D] Then S := S + '#' Else S := S + '.';
+      S := S + '] ' + IStr(SecPct[D]) + ' %';
+    End
+    Else S := S + '-';
+    BufAdd(B, S + Crlf);
+  End;
+  BufAdd(B, Crlf + 'Points de contr'#147'le :' + Crlf);
+  For K := 0 To SecN - 1 Do
+  Begin
+    BufAdd(B, Crlf + SecTag(SecSt[K]) + ' ' + SecTit[K] + ' (' + SecDomName(SecDom[K]) + ')' + Crlf);
+    BufAdd(B, '       ' + SecWhy[K] + Crlf);
+    BufAdd(B, '       Recommandation : ' + SecFix[K] + Crlf);
+  End;
+  BufAdd(B, Crlf + 'L'#130'gende : [ OK ] point fort, [ !! ] '#133' surveiller, [RISQ] risque, [info] information.' + Crlf);
+End;
+
+{ accents de la page 850 -> ASCII (sortie sous Linux) }
+Function Plain850(C : LongInt) : LongInt;
+Begin
+  Case C Of
+    130, 136, 137, 138 : Plain850 := Ord('e');
+    131, 132, 133, 134 : Plain850 := Ord('a');
+    135 : Plain850 := Ord('c');
+    139, 140, 141 : Plain850 := Ord('i');
+    147, 148, 149 : Plain850 := Ord('o');
+    150, 151 : Plain850 := Ord('u');
+    144 : Plain850 := Ord('E');
+    183 : Plain850 := Ord('A');
+    128 : Plain850 := Ord('C');
+    174, 175 : Plain850 := Ord('"');
+  Else
+    Plain850 := C;
+  End;
+End;
+
+Procedure SecPrint;
+Var B : TBuf; K, C : LongInt;
+Begin
+  SecAnalyze(False, False, False);
+  SecReport(B);
+  For K := 0 To B.Len - 1 Do
+  Begin
+    C := B.P^[K];
+    {$IFNDEF OS2PC}
+    C := Plain850(C);
+    If C <> 13 Then Write(Chr(C));
+    {$ELSE}
+    Write(Chr(C));
+    {$ENDIF}
+  End;
+  BufFree(B);
+End;
+
 {$IFDEF OS2PC}
 
 Const
@@ -28046,7 +28440,7 @@ Const
   cmStart = 111; cmStop = 112; cmRestart = 113; cmAddSite = 114; cmDelSite = 115; cmSiteOn = 116;
   cmSiteOff = 117; cmBrowse = 118; cmSiteProps = 119; cmEditSite = 120; cmGoBind = 121;
   cmActions = 131; cmRefresh = 132; cmExpand = 133; cmCollapse = 134;
-  cmCert = 141; cmAutoStart = 142; cmOpenLogs = 143; cmOpenRoot = 144;
+  cmCert = 141; cmAutoStart = 142; cmOpenLogs = 143; cmOpenRoot = 144; cmSecurity = 145;
   cmHelp = 151; cmAbout = 152;
   { boutons des panneaux }
   cmApply = 201; cmCancel = 202; cmAdd = 203; cmEdit = 204; cmDel = 205; cmUp = 206; cmDown = 207;
@@ -30250,6 +30644,299 @@ Begin
   BuildPanel;
 End;
 
+{ ==================================================================== }
+{ Outils -> Analyse de la securite : fenetre modale dessinee              }
+{ ==================================================================== }
+
+Const
+  SecRow0 = 116;           { premiere ligne des points de controle }
+  SecRowH = 15;
+  SecW_ = 620;
+  idSecClose = 1; idSecWhy = 2; idSecSave = 3;
+
+Var
+  SFrame, SClient, SHps, SH_ : LongInt;
+  SDone : Boolean;
+  ExpBuf : Array[0..1279] Of Byte;
+
+{ dessin dans la fenetre d'analyse (Y vers le bas) }
+Procedure SBar(X1, Y1, X2, Y2, C : LongInt);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  If (X2 <= X1) Or (Y2 <= Y1) Then Exit;
+  Rc[0] := X1; Rc[1] := SH_ - Y2; Rc[2] := X2; Rc[3] := SH_ - Y1;
+  Dummy := WinFillRect(SHps, LongInt(@Rc), C);
+End;
+
+Procedure STxt(X, Y : LongInt; S : String; Fg, Bg : LongInt);
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  If S = '' Then Exit;
+  PutZ(S);
+  Rc[0] := X; Rc[1] := SH_ - Y - 16; Rc[2] := X + Length(S) * 8; Rc[3] := SH_ - Y;
+  Dummy := WinDrawText(SHps, Length(S), LongInt(@TxtBuf), LongInt(@Rc), Fg, Bg, 0);
+End;
+
+{ cadre grave avec un titre }
+Procedure SGroove(X1, Y1, X2, Y2 : LongInt; T : String);
+Begin
+  SBar(X1, Y1, X2, Y1 + 1, cGray); SBar(X1, Y1 + 1, X2, Y1 + 2, cWhite);
+  SBar(X1, Y2 - 2, X2, Y2 - 1, cGray); SBar(X1, Y2 - 1, X2, Y2, cWhite);
+  SBar(X1, Y1, X1 + 1, Y2, cGray); SBar(X1 + 1, Y1, X1 + 2, Y2, cWhite);
+  SBar(X2 - 2, Y1, X2 - 1, Y2, cGray); SBar(X2 - 1, Y1, X2, Y2, cWhite);
+  If T <> '' Then
+  Begin
+    SBar(X1 + 8, Y1 - 7, X1 + 16 + Length(T) * 8, Y1 + 8, cSilver);
+    STxt(X1 + 12, Y1 - 8, T, cNavy, cSilver);
+  End;
+End;
+
+Function StColor(S : LongInt) : LongInt;
+Begin
+  Case S Of
+    SecOk : StColor := cDGreen;
+    SecWarn : StColor := cBrown;
+    SecRisk : StColor := cRed;
+  Else
+    StColor := cBlue;
+  End;
+End;
+
+Function PctColor(N : LongInt) : LongInt;
+Begin
+  If N >= 90 Then PctColor := cDGreen
+  Else If N >= 75 Then PctColor := cBrown
+  Else If N >= 55 Then PctColor := cMaroon
+  Else PctColor := cRed;
+End;
+
+Procedure PaintSec;
+Var K, D, X, Y, C, F, Bg : LongInt; S : String;
+Begin
+  SBar(0, 0, SecW_, SH_, cSilver);
+  { note globale : chiffre, verdict, jauge de 10 segments, compteurs }
+  SGroove(8, 8, 324, 96, 'Note de s'#130'curit'#130);
+  STxt(18, 18, 'Note globale : ' + IStr(SecScore) + ' / 100', cBlack, cSilver);
+  C := PctColor(SecScore);
+  SBar(210, 16, 314, 36, C);
+  S := SecVerdict(SecScore);
+  STxt(262 - Length(S) * 4, 19, S, cWhite, C);
+  For K := 0 To 9 Do
+  Begin
+    X := 18 + K * 30;
+    SBar(X, 44, X + 27, 60, cGray);
+    If K < 5 Then F := cRed Else If K < 7 Then F := cMaroon Else If K < 8 Then F := cBrown Else F := cDGreen;
+    If SecScore < K * 10 + 5 Then F := cWhite;
+    SBar(X + 1, 45, X + 26, 59, F);
+  End;
+  SBar(18, 73, 28, 83, cDGreen);
+  STxt(32, 70, IStr(SecCnt[SecOk]) + ' forts', cBlack, cSilver);
+  SBar(100, 73, 110, 83, cBrown);
+  STxt(114, 70, IStr(SecCnt[SecWarn]) + ' '#133' surveiller', cBlack, cSilver);
+  SBar(232, 73, 242, 83, cRed);
+  If SecCnt[SecRisk] > 1 Then S := ' risques' Else S := ' risque';
+  STxt(246, 70, IStr(SecCnt[SecRisk]) + S, cBlack, cSilver);
+  { graphique par domaine }
+  SGroove(332, 8, SecW_ - 8, 96, 'Par domaine');
+  For D := 1 To 5 Do
+  Begin
+    Y := 18 + (D - 1) * 14;
+    STxt(342, Y, SecDomName(D), cBlack, cSilver);
+    SBar(474, Y + 3, 566, Y + 14, cGray);
+    SBar(475, Y + 4, 565, Y + 13, cWhite);
+    If SecPct[D] >= 0 Then
+    Begin
+      SBar(475, Y + 4, 475 + SecPct[D] * 90 Div 100, Y + 13, PctColor(SecPct[D]));
+      STxt(572, Y, IStr(SecPct[D]) + '%', cBlack, cSilver);
+    End
+    Else STxt(572, Y, '-', cGray, cSilver);
+  End;
+  { points de controle }
+  SGroove(8, 106, SecW_ - 8, SecRow0 + SecN * SecRowH + 6, 'Points de contr'#147'le (cliquez une ligne)');
+  For K := 0 To SecN - 1 Do
+  Begin
+    Y := SecRow0 + K * SecRowH;
+    F := cBlack; Bg := cSilver;
+    If K = SecSel Then
+    Begin
+      SBar(12, Y, SecW_ - 12, Y + SecRowH, cNavy);
+      F := cWhite; Bg := cNavy;
+    End;
+    C := StColor(SecSt[K]);
+    SBar(18, Y + 1, 44, Y + 14, C);
+    Case SecSt[K] Of
+      SecOk : STxt(23, Y - 1, 'OK', cWhite, C);
+      SecWarn : STxt(27, Y - 1, '!', cWhite, C);
+      SecRisk : STxt(27, Y - 1, 'X', cWhite, C);
+    Else
+      STxt(27, Y - 1, 'i', cWhite, C);
+    End;
+    STxt(52, Y - 1, Copy(SecTit[K], 1, (SecW_ - 172) Div 8), F, Bg);
+    If K <> SecSel Then F := C;
+    STxt(SecW_ - 114, Y - 1, SecStName(SecSt[K]), F, Bg);
+  End;
+  { recommandation du point choisi }
+  Y := SecRow0 + SecN * SecRowH + 12;
+  If SecSel >= 0 Then STxt(14, Y, Copy(#175' ' + SecFix[SecSel], 1, (SecW_ - 20) Div 8), cNavy, cSilver)
+  Else STxt(14, Y, 'Cliquez un point de contr'#147'le : sa recommandation s''affiche ici.', cGray, cSilver);
+End;
+
+{ texte coupe en lignes de 58 caracteres au plus, dans ExpBuf }
+Procedure ExpAdd(Var N : LongInt; S : String);
+Var K, L, Sp : LongInt;
+Begin
+  L := 0; Sp := -1;
+  For K := 1 To Length(S) Do
+  Begin
+    If N >= SizeOf(ExpBuf) - 2 Then Exit;
+    ExpBuf[N] := Ord(S[K]);
+    If S[K] = #10 Then L := -1
+    Else If S[K] = ' ' Then Sp := N;
+    Inc(N); Inc(L);
+    If (L > 58) And (Sp >= 0) Then
+    Begin
+      ExpBuf[Sp] := 10;
+      L := N - Sp - 1;
+      Sp := -1;
+    End;
+  End;
+End;
+
+Procedure SecExplain;
+Var N : LongInt;
+Begin
+  If (SecSel < 0) Or (SecSel >= SecN) Then
+  Begin
+    Dummy := WinMessageBox(HWND_DESKTOP, SFrame, Z('Choisissez d''abord un point de contr'#147'le dans la liste.'),
+                           Z2('Analyse de la s'#130'curit'#130), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+    Exit;
+  End;
+  N := 0;
+  ExpAdd(N, SecTit[SecSel]);
+  ExpAdd(N, #10 + SecStName(SecSt[SecSel]) + ' - ' + SecDomName(SecDom[SecSel]) + #10#10);
+  ExpAdd(N, SecWhy[SecSel]);
+  ExpAdd(N, #10#10'Recommandation : ' + SecFix[SecSel]);
+  ExpBuf[N] := 0;
+  Dummy := WinMessageBox(HWND_DESKTOP, SFrame, LongInt(@ExpBuf), Z2('Analyse de la s'#130'curit'#130), 0,
+                         MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+End;
+
+Procedure SecSave;
+Var B : TBuf; Ok : Boolean; F : String;
+Begin
+  SecReport(B);
+  F := WwwData + '\SECURITE.TXT';
+  Ok := WriteFileBuf(F, B.P, B.Len);
+  BufFree(B);
+  If Ok Then
+    Dummy := WinMessageBox(HWND_DESKTOP, SFrame, Z('Rapport enregistr'#130' : ' + F + #10 + 'Note ' + IStr(SecScore) +
+                           ' / 100 (' + SecVerdict(SecScore) + ').'), Z2('Analyse de la s'#130'curit'#130), 0,
+                           MB_OK Or MB_INFORMATION Or MB_MOVEABLE)
+  Else
+    Dummy := WinMessageBox(HWND_DESKTOP, SFrame, Z('Impossible d'''#130'crire ' + F + '.'),
+                           Z2('Analyse de la s'#130'curit'#130), 0, MB_OK Or MB_ERROR Or MB_MOVEABLE);
+End;
+
+Function SecProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
+Var Rc : Array[0..3] Of LongInt; X, Y, K, Fl, Vk : LongInt;
+Begin
+  SecProc := 0;
+  Case Msg_ Of
+    WM_PAINT :
+      Begin
+        SHps := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        SH_ := Rc[3];
+        PaintSec;
+        Dummy := WinEndPaint(SHps);
+      End;
+    WM_COMMAND :
+      Case Lo16(Mp1) Of
+        idSecWhy : SecExplain;
+        idSecSave : SecSave;
+      Else
+        SDone := True;
+      End;
+    WM_BUTTON1DOWN, WM_BUTTON1DBLCLK :
+      Begin
+        X := S16(Mp1); Y := SH_ - 1 - S16(Mp1 Shr 16);
+        If (X >= 12) And (X < SecW_ - 12) And (Y >= SecRow0) Then
+        Begin
+          K := (Y - SecRow0) Div SecRowH;
+          If K < SecN Then
+          Begin
+            SecSel := K;
+            Dummy := WinInvalidateRect(H, 0, 1);
+            If Msg_ = WM_BUTTON1DBLCLK Then SecExplain;
+          End;
+        End;
+        SecProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+      End;
+    WM_CHAR :
+      Begin
+        Fl := Lo16(Mp1); Vk := Hi16(Mp2);
+        If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And
+           ((Vk = VK_ESC) Or (Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then SDone := True
+        Else If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_DOWN) Or (Vk = VK_UP)) Then
+        Begin
+          If Vk = VK_DOWN Then Inc(SecSel) Else Dec(SecSel);
+          If SecSel < 0 Then SecSel := 0;
+          If SecSel >= SecN Then SecSel := SecN - 1;
+          Dummy := WinInvalidateRect(H, 0, 1);
+        End
+        Else SecProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+      End;
+    WM_CLOSE : SDone := True;
+  Else
+    SecProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+  End;
+End;
+
+Procedure OpenSecurity;
+Var Fl, Fw, Fh, Sw, Sh, Hh, Y : LongInt; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt;
+Begin
+  SecAnalyze(True, AutoStartOn, Alive);
+  Y := SecRow0 + SecN * SecRowH + 34;          { haut des boutons (Y vers le bas) }
+  Hh := Y + 34;
+  Dummy := WinRegisterClass(Hab, Z('WEBSRVSEC'), LongInt(@SecProc), 0, 0);
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
+  SClient := 0;
+  SFrame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('WEBSRVSEC'),
+                               Z2('Analyse de la s'#130'curit'#130' du Serveur Web'), 0, 0, 0, LongInt(@SClient));
+  If SFrame = 0 Then Exit;
+  SH_ := Hh;
+  Dummy := WinCreateWindow(SClient, WC_BUTTON, Z('Fermer'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                           12, Hh - Y - 26, 96, 26, SClient, HWND_TOP, idSecClose, 0, 0);
+  Dummy := WinCreateWindow(SClient, WC_BUTTON, Z('Explication...'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                           116, Hh - Y - 26, 128, 26, SClient, HWND_TOP, idSecWhy, 0, 0);
+  Dummy := WinCreateWindow(SClient, WC_BUTTON, Z('Enregistrer le rapport'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                           252, Hh - Y - 26, 200, 26, SClient, HWND_TOP, idSecSave, 0, 0);
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := SecW_; Rc[3] := Hh;
+  Dummy := WinCalcFrameRect(SFrame, LongInt(@Rc), 0);
+  Fw := Rc[2] - Rc[0]; Fh := Rc[3] - Rc[1];
+  Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
+  Dummy := WinSetWindowPos(SFrame, HWND_TOP, MaxI(0, (Sw - Fw) Div 2), MaxI(0, (Sh - Fh) Div 2), Fw, Fh,
+                           SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, SFrame);
+  Dummy := WinSetFocus(HWND_DESKTOP, SClient);
+  Dummy := WinEnableWindow(Frame, 0);
+  SDone := False;
+  While Not SDone Do
+  Begin
+    If WinGetMsg(Hab, LongInt(@Q), 0, 0, 0) = 0 Then
+    Begin
+      SDone := True;
+      Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
+    End
+    Else Dummy := WinDispatchMsg(Hab, LongInt(@Q));
+  End;
+  Dummy := WinEnableWindow(Frame, 1);
+  Dummy := WinDestroyWindow(SFrame);
+  SFrame := 0;
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, Frame);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+End;
+
 Procedure DoCmd(C : LongInt);
 Var I : LongInt;
 Begin
@@ -30322,6 +31009,7 @@ Begin
         End;
       End;
     cmCert : NewCert(I);
+    cmSecurity : OpenSecurity;
     cmMakeCert : NewCert(SelSite);
     cmAutoStart : ToggleAutoStart(Not AutoStartOn);
     cmOpenLogs : Explore(WwwData + '\LOGS');
@@ -30779,7 +31467,9 @@ Begin
   MnItem(MIS_TEXT, 0, cmCert, 'Cr'#130'er un ~certificat auto-sign'#130'...');
   MnItem(MIS_TEXT, 0, cmOpenLogs, 'Explorer les ~journaux');
   MnItem(MIS_TEXT, 0, cmOpenRoot, 'Explorer le dossier du ~site');
-  MenuClose(H1, 5);
+  Sep;
+  MnItem(MIS_TEXT, 0, cmSecurity, 'Analyse de la s'#130'c~urit'#130'...');
+  MenuClose(H1, 7);
   MnItem(MIS_TEXT Or MIS_SUBMENU, 0, 94, '~?');
   H1 := MenuOpen;
   MnItem(MIS_TEXT, 0, cmHelp, '~Aide' + #9 + 'F1');
@@ -31044,6 +31734,12 @@ BEGIN
     Else RunPageCli(ParamStr(3), '', ParamStr(2));
   End
   Else If Arg1 = '/DBTEST' Then DbSelfTest
+  Else If Arg1 = '/AUDIT' Then
+  Begin
+    PickDirs;
+    CfgLoad;
+    SecPrint;
+  End
   Else If (Arg1 = '/SITE') And (ParamCount >= 2) Then SiteCli(False)
   Else If (Arg1 = '/DELSITE') And (ParamCount >= 2) Then SiteCli(True)
   Else If (Arg1 = '/SERVICE') Or (Arg1 = '-SERVICE') Then
