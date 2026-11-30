@@ -1754,6 +1754,18 @@ Exemples (essais sous Linux) : configuration par défaut (un site, http et https
 
 <img width="640" height="480" alt="OS/2-0 : Serveur Web, Outils → Analyse de la sécurité : note 88 / 100 (Correct), jauge, barres par domaine, points de contrôle, recommandation du point choisi" src="IMAGE/WEBSRV_SECURITE.png" />
 
+<h4>Aide → Architecture (Serveur Web)</h4>
+
+<b>? → Architecture...</b> ouvre une fenêtre de schémas techniques en trois pages (boutons ou flèches gauche et droite ; mêmes schémas dans les trois serveurs, dessinés par GPI dans le programme) :
+<ul>
+	<li><b>1. Requête</b> : le chemin d'une requête en onze étapes numérotées, du navigateur (GET, Host, cookies, POST ; TCP 80/443) jusqu'au journal : TCPIP32.DLL (select, 48 connexions non bloquantes), TLS 1.3 (SNI, X25519, ECDSA), lecture (en-têtes de 16 Ko), analyse HTTP/1.1, contrôle de l'URL (<code>..</code>, <code>\</code>, <code>:</code> : 403), site (hôte virtuel : IP, port, Host/SNI), authentification de base (401), chemin (racine ou répertoire virtuel, documents par défaut, exploration), gestionnaire selon l'extension (<b>.psp .asp .php</b> : page compilée ; autres : fichier statique, type MIME, 304, Range 206), réponse, envoi par blocs de 16 Ko en enregistrements AES-128-GCM, journal W3C ; à côté, les fichiers de C:\WWW et la console qui parle au service par <code>\SHAREMEM\WEBSRV</code>.</li>
+	<li><b>2. Pages</b> : les pages actives <b>.psp</b> (Pascal, unités de UNIT\), <b>.asp</b> (VBScript) et <b>.php</b> passent par leur compilateur vers un code intermédiaire commun gardé en mémoire tant que le fichier ne change pas ; la machine du serveur les exécute par tranches (les autres connexions avancent), avec les objets Request, Response, Session, Application, Server, les bases (Btrieve local, PostgreSQL SCRAM-SHA-256, MariaDB/MySQL) ; la sortie (8 Mo au plus) devient la réponse HTTP puis passe par TLS jusqu'au navigateur.</li>
+	<li><b>3. Sécurité</b> : TLS 1.3 du serveur et certificats par site, contrôles de chaque requête, WEBSRV.CFG, la mémoire partagée (état, compteurs, commandes), le démarrage (console, CONFIG.SYS, ligne de commande) et l'analyse de la sécurité.</li>
+</ul>
+
+<img width="640" height="480" alt="OS/2-0 : Serveur Web, ? → Architecture, page 1 : chemin d'une requête en onze étapes du navigateur au journal W3C" src="IMAGE/WEBSRV_ARCHITECTURE.png" />
+<img width="640" height="480" alt="OS/2-0 : Serveur Web, ? → Architecture, page 2 : pages actives .psp, .asp, .php, compilateur, machine du serveur, objets, bases de données, sortie" src="IMAGE/WEBSRV_ARCHITECTURE_PAGES.png" />
+
 <b>Correctif : TRAP 0010 de WEBSRV.EXE pendant l'installation d'UniPascal.</b> Sous VirtualBox, l'étape « Initialisation de la base » d'UniPascal Administration (<code>WEBSRV /PSPOUT ... SETUP.PSP</code>) s'arrêtait parfois sur <code>SYS3175 : WEBSRV.EXE ... TRAP 0010 (Erreur virgule flottante) EIP=0012FC70</code>, sans journal <code>SETUP.LOG</code>. L'adresse est dans le noyau : la fonction <code>strtod</code> (le <code>Val</code> des réels des programmes OS2PC). Pour savoir si <code>chaîne + valeur</code> est une addition ou une concaténation, les pages PSP testent la chaîne par <code>Val</code> ; un identifiant ou un sel hexadécimal tiré au hasard qui commence par exemple par <code>2e9137</code> faisait calculer 10<sup>9137</sup>. Les programmes OS2PC démasquent, comme Free Pascal, le dépassement (mot de contrôle x87 1332h) : un vrai processeur lève alors l'exception (VirtualBox et VMware imposent CR0.NE par VT-x), alors que QEMU ne la vérifiait qu'aux instructions FWAIT, d'où des essais qui passaient. Corrections :
 <ul>
 	<li><b>noyau</b> : <code>strtod</code> et <code>sprintf</code> masquent les exceptions x87 pendant leur calcul, effacent les indicateurs (FNCLEX) et rendent le mot de contrôle du programme ; un exposant trop grand donne l'infini (comme le <code>strtod</code> du C et le <code>Val</code> de Free Pascal), un exposant trop petit donne zéro, sans boucler jusqu'à 10 000 ;</li>
@@ -1799,6 +1811,18 @@ Comme pour le Serveur SSH, <b>Serveur → Analyse de la sécurité...</b> ouvre 
 Exemples (essais sous Linux) : compte <code>Administrator</code>, réglages par défaut : 83 / 100, « Correct » (hachage NT, nom devinable, une connexion à la fois, port 3389, sessions jamais fermées) ; compte « Jean Tremblay », port 3390, inactivité de 20 minutes : 93 / 100, « Bon » ; journal coupé et verrouillage après 30 échecs : 70 / 100, « Moyen ». Dans QEMU (OS/2-0) : boîte ouverte par le menu Serveur, ligne choisie, Explication....
 
 <img width="640" height="480" alt="OS/2-0 : Serveur Bureau à distance, Serveur → Analyse de la sécurité : note 83 / 100 (Correct), jauge, barres par domaine, points de contrôle, recommandation du point choisi" src="IMAGE/RDPSRV_SECURITE.png" />
+
+<h4>Aide → Architecture (Bureau à distance)</h4>
+
+<b>Aide → Architecture...</b> ouvre trois pages de schémas techniques :
+<ul>
+	<li><b>1. Couches</b> : la pile du serveur, du client RDP (mstsc, FreeRDP, Remmina ; TCP 3389) à OS/2-0 : TCPIP32.DLL, X.224 (PROTOCOL_HYBRID seulement), TLS 1.3/1.2 (AES-128-GCM, X25519, certificat ECDSA P-256), CredSSP (NLA : SPNEGO, NTLMv2, MIC, liaison à la clé publique), MCS/GCC puis RDP (Client Info, licence, capacités), chemin rapide (tuiles 64 × 64, 16 bits, RLE entrelacé ; touches, souris absolue) ; à côté, les fichiers de C:\RDPSRV, PMWIN.DLL (mémoire d'image) et le noyau (KrnKbdCtl 5, MOUCALLS).</li>
+	<li><b>2. Connexion</b> : diagramme de séquence en treize étapes, de la négociation X.224 à la poignée de main TLS, aux trois messages NTLM dans CredSSP (défi, AV_PAIRS, NTLMv2, MIC), à la vérification du hachage NT, à pubKeyAuth et aux TSCredentials, puis MCS (Connect Initial/Response, Erect, Attach, Channel Join), Client Info, licence, Demand/Confirm Active et chemin rapide.</li>
+	<li><b>3. Écran</b> : l'image (mémoire d'image, tuiles qui changent, conversion 16 bits, RLE, Bitmap Update de 16 Ko au plus, TLS) et les entrées (TS_FP_INPUT_EVENT, KrnKbdCtl 5, MOUCALLS.DLL, synchronisation des verrous, fin de session).</li>
+</ul>
+
+<img width="640" height="480" alt="OS/2-0 : Serveur Bureau à distance, Aide → Architecture, page 1 : pile X.224, TLS, CredSSP, MCS/GCC, RDP, chemin rapide" src="IMAGE/RDPSRV_ARCHITECTURE.png" />
+<img width="640" height="480" alt="OS/2-0 : Serveur Bureau à distance, Aide → Architecture, page 2 : connexion pas à pas (NLA) en treize étapes" src="IMAGE/RDPSRV_ARCHITECTURE_NLA.png" />
 
 <h3>Outils réseau : Serveur SSH (APPS/SSHSRV.PAS)</h3>
 
@@ -1860,6 +1884,18 @@ Exemples (essais sous Linux) : compte <code>admin</code> avec mot de passe seule
 Dans QEMU (OS/2-0) : boîte ouverte par le menu Serveur, ligne choisie à la souris (recommandation affichée), Explication..., Paramètres... et Enregistrer le rapport (SECURITE.TXT relu par une session SSH).
 
 <img width="640" height="480" alt="OS/2-0 : Serveur SSH, Serveur → Analyse de la sécurité : note 85 / 100 (Correct), jauge, barres par domaine, points de contrôle OK / ! / i, recommandation du point choisi" src="IMAGE/SSHSRV_SECURITE.png" />
+
+<h4>Aide → Architecture (Serveur SSH)</h4>
+
+<b>Aide → Architecture...</b> ouvre trois pages de schémas techniques :
+<ul>
+	<li><b>1. Couches</b> : les couches SSH-2 et le chemin d'une frappe au clavier : client (OpenSSH, PuTTY, MobaXterm ; TCP 22), TCPIP32.DLL et le pilote réseau, transport (RFC 4253 : paquets, curve25519-sha256, kex-strict, clé d'hôte ECDSA P-256, AES-128-GCM ou CTR + HMAC), authentification (RFC 4252 : PBKDF2-SHA-256, clés Ed25519, ECDSA, RSA-SHA2 ; essais, attente, verrouillage), connexion (RFC 4254 : canal session, pty-req, shell, exec ; refus), pseudo-terminal du noyau (KrnSesCtl 25 à 29 : écran en ANSI + UTF-8, touches), CMD.EXE ; à côté, les fichiers de C:\SSHSRV, la fenêtre PM et le noyau.</li>
+	<li><b>2. Clés</b> : diagramme de séquence en treize étapes de l'échange de clés : versions, KEXINIT, Q_C, calcul de K (X25519) et de H (SHA-256), KEX_ECDH_REPLY signé ECDSA, vérification de l'empreinte par le client, NEWKEYS (séquences remises à zéro contre Terrapin), dérivation des clés « A » à « F », EXT_INFO server-sig-algs, paquets chiffrés et renouvellement.</li>
+	<li><b>3. Session</b> : la décision d'authentification (adresse verrouillée, nom inconnu, password/keyboard-interactive, publickey avec PK_OK puis signature, succès ou échec) et le canal de session (CHANNEL_OPEN, pty-req, shell/exec et KrnSesCtl 25, sortie par KrnSesCtl 26 en ANSI + UTF-8, entrée par KrnSesCtl 27, fin : exit-status, EOF, CLOSE, KrnSesCtl 28).</li>
+</ul>
+
+<img width="640" height="480" alt="OS/2-0 : Serveur SSH, Aide → Architecture, page 1 : couches SSH-2 et chemin d'une frappe au clavier jusqu'à CMD.EXE" src="IMAGE/SSHSRV_ARCHITECTURE.png" />
+<img width="640" height="480" alt="OS/2-0 : Serveur SSH, Aide → Architecture, page 2 : échange de clés curve25519-sha256 en treize étapes" src="IMAGE/SSHSRV_ARCHITECTURE_CLES.png" />
 
 <img width="640" height="480" alt="OS/2-0 : Serveur SSH (SSHSRV) en marche, session CMD.EXE ouverte depuis un client SSH, empreinte de la clé d'hôte, journal" src="IMAGE/SSHSRV.png" />
 <img width="640" height="480" alt="OS/2-0 : Serveur SSH, boîte Paramètres du serveur (port, inactivité, essais, verrouillage, délai, programme, journal, démarrage avec OS/2)" src="IMAGE/SSHSRV_PARAMETRES.png" />
