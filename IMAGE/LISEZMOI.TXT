@@ -1584,6 +1584,13 @@ Noms d'utilisateur comme sous Windows : 1 a 20 caracteres, espaces
 permis ("Jean Tremblay"), sans accents ni " / \ [ ] : ; | = , + * ? < > @ ;
 majuscules et minuscules confondues. En ligne de commande, nom avec
 espaces entre guillemets : RDPSRV /ADDUSER:"Jean Tremblay" /PASSWORD:mot.
+Serveur -> Analyse de la securite : note sur 100 (Bon, Correct, Moyen,
+Insuffisant), jauge, barres par domaine et points de controle RDP (TLS,
+NLA, certificat auto-signe, NTLMv2, hachage NT, noms devinables,
+verrouillage, une connexion a la fois, port 3389, inactivite, canaux
+virtuels, journal) marques OK, !, X ou i ; un clic donne la
+recommandation, Explication... le detail ; Enregistrer le rapport :
+C:\RDPSRV\SECURITE.TXT. Ligne de commande : RDPSRV /AUDIT.
 
 Serveur SSH (SSHSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
