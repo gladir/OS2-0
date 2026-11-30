@@ -2622,9 +2622,12 @@ Begin
     mov eax,PageDir
     mov cr3,eax
     mov eax,cr0
-    or eax,80000000h
+    or eax,80000020h
     mov cr0,eax
   end;
+  { CR0.NE (bit 5) : une exception x87 non masquee arrive en TRAP 0010
+    (#MF), comme sous VirtualBox et VMware (VT-x l'impose) ; sans lui,
+    QEMU la changeait en IRQ 13 ignoree et les essais ne voyaient rien }
   PagingOn := True;
 End;
 
@@ -6473,7 +6476,40 @@ End;
   sprintf(Buf, "%*.*f", largeur, decimales, valeur) ou
   sprintf(Buf, "% .*E", decimales, valeur) et les lisent (Val) par
   strtod ; seuls ces deux formats sont reconnus. Appel cdecl : la valeur
-  (Double) occupe deux mots de 32 bits sur la pile. }
+  (Double) occupe deux mots de 32 bits sur la pile.
+  Ils tournent avec le mot de controle x87 du programme : celui des
+  programmes OS2PC (1332h, comme Free Pascal) demasque le depassement,
+  la division par zero et l'operation invalide. Sans precaution, une
+  chaine comme "2e9137" (identifiant hexadecimal) fait deborder strtod :
+  TRAP 0010 sur un vrai processeur (WEBSRV.EXE pendant l'installation
+  d'UniPascal). Les deux fonctions masquent donc les exceptions pendant
+  leur calcul (resultat infini, comme le strtod du C et le Val de Free
+  Pascal), effacent les indicateurs (FNCLEX) et rendent le mot de
+  controle du programme. }
+
+{ masquer les exceptions x87 ; rend le mot de controle du programme }
+Function FpuQuiet : LongInt;
+Var Sv, Mk : LongInt;
+Begin
+  Sv := 0; Mk := 0;
+  asm
+    fnstcw Sv
+    mov eax,Sv
+    or eax,3Fh
+    mov Mk,eax
+    fldcw Mk
+  end;
+  FpuQuiet := Sv And $FFFF;
+End;
+
+{ oublier les exceptions survenues et reprendre le mot de controle Sv }
+Procedure FpuRestore(Sv : LongInt);
+Begin
+  asm
+    db 0DBh,0E2h          { fnclex }
+    fldcw Sv
+  end;
+End;
 
 Procedure KrnPutS(Var Dst : LongInt; S : String);
 Var K : LongInt;
@@ -6524,8 +6560,9 @@ End;
 
 Function sprintf(Buf, Fmt, A1, A2, A3, A4 : LongInt) : LongInt;
 Var Q : Array[0..1] Of LongInt; V : Double; S, T, Num : String;
-    W, Prec, E, K, D : LongInt; Neg, Sci : Boolean;
+    W, Prec, E, K, D, Cw : LongInt; Neg, Sci : Boolean;
 Begin
+  Cw := FpuQuiet;
   { "%*.*f" : A1 largeur, A2 decimales, A3:A4 valeur ; "% .*E" : A1
     decimales, A2:A3 valeur }
   Sci := (Mem[0:Fmt + 1] = 32);
@@ -6576,11 +6613,13 @@ Begin
   KrnPutS(K, S);
   Mem[0:K] := 0;
   sprintf := Length(S);
+  FpuRestore(Cw);
 End;
 
 Function strtod(PS, PEnd : LongInt) : Double;
-Var P, C, E, ES, Dg : LongInt; V, Sc : Double; Neg, Any : Boolean;
+Var P, C, E, ES, Dg, Cw : LongInt; V, Sc : Double; Neg, Any : Boolean;
 Begin
+  Cw := FpuQuiet;
   P := PS;
   While (Mem[0:P] = 32) Or (Mem[0:P] = 9) Do Inc(P);
   Neg := False;
@@ -6616,9 +6655,20 @@ Begin
         If Dg < 10000 Then Dg := Dg * 10 + (C - 48);
         Inc(P); C := Mem[0:P];
       End;
+      { au-dela de 1E308 : infini ; en deca de 1E-324 : zero (pas de
+        boucle inutile jusqu'a 10000) }
       While Dg > 0 Do
       Begin
-        If ES > 0 Then V := V * 10 Else V := V / 10;
+        If ES > 0 Then
+        Begin
+          If V > 1.0E308 Then Break;
+          V := V * 10;
+        End
+        Else
+        Begin
+          If V = 0 Then Break;
+          V := V / 10;
+        End;
         Dec(Dg);
       End;
     End
@@ -6632,6 +6682,7 @@ Begin
     Mem[0:PEnd + 2] := (P Shr 16) And 255; Mem[0:PEnd + 3] := (P Shr 24) And 255;
   End;
   strtod := V;
+  FpuRestore(Cw);
 End;
 
 { --- Fonction absente --- }

@@ -1558,6 +1558,19 @@ marche (codes de sortie : 2 port deja pris, 3 WEBSRV.CFG non ecrit, 4
 trop de sites). La variable du serveur PSP_CLI vaut 1 pour une page lancee
 par WEBSRV /PSP ou /PSPOUT, jamais pour une requete du reseau ; /PSPOUT
 tourne en classe de priorite "temps libre".
+Outils -> Analyse de la securite : note sur 100 (Bon, Correct, Moyen,
+Insuffisant), jauge, barres par domaine et points de controle sur tous
+les sites (HTTPS, TLS 1.3, certificat, HSTS, authentification de base en
+clair, mot de passe faible, URL protegees, delais, limites, dossier
+sensible publie, exploration, en-tetes de securite, en-tete Server,
+pages actives, journal W3C) marques OK, !, X ou i ; un clic donne la
+recommandation, Explication... le detail ; Enregistrer le rapport :
+C:\WWW\SECURITE.TXT. Ligne de commande : WEBSRV /AUDIT.
+Correctif : TRAP 0010 (erreur virgule flottante) de WEBSRV.EXE pendant
+l'installation d'UniPascal sous VirtualBox. La fonction strtod du noyau
+(Val des reels) debordait sur une chaine hexadecimale comme "2e9137" ;
+elle masque maintenant les exceptions x87 pendant son calcul (resultat
+infini, comme Free Pascal) et le noyau active CR0.NE.
 
 Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
 -------------------------------------------------------------
