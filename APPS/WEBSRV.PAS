@@ -16319,7 +16319,9 @@ Begin
   S := Trim(CellPStr(C));
   For E := 1 To Length(S) Do If S[E] = ',' Then S[E] := '.';
   Val(S, R, E);
-  IsNumStr := (E = 0) And (S <> '');
+  { "2e9137" (identifiant hexadecimal, sel...) : infini, pas un nombre ;
+    la chaine reste une chaine (concatenation) }
+  IsNumStr := (E = 0) And (S <> '') And (R < 1.0E308) And (R > -1.0E308);
 End;
 
 Procedure Arith(Op : LongInt; Var A, B : TCell; Var R : TCell);

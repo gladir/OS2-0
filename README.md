@@ -1754,6 +1754,14 @@ Exemples (essais sous Linux) : configuration par défaut (un site, http et https
 
 <img width="640" height="480" alt="OS/2-0 : Serveur Web, Outils → Analyse de la sécurité : note 88 / 100 (Correct), jauge, barres par domaine, points de contrôle, recommandation du point choisi" src="IMAGE/WEBSRV_SECURITE.png" />
 
+<b>Correctif : TRAP 0010 de WEBSRV.EXE pendant l'installation d'UniPascal.</b> Sous VirtualBox, l'étape « Initialisation de la base » d'UniPascal Administration (<code>WEBSRV /PSPOUT ... SETUP.PSP</code>) s'arrêtait parfois sur <code>SYS3175 : WEBSRV.EXE ... TRAP 0010 (Erreur virgule flottante) EIP=0012FC70</code>, sans journal <code>SETUP.LOG</code>. L'adresse est dans le noyau : la fonction <code>strtod</code> (le <code>Val</code> des réels des programmes OS2PC). Pour savoir si <code>chaîne + valeur</code> est une addition ou une concaténation, les pages PSP testent la chaîne par <code>Val</code> ; un identifiant ou un sel hexadécimal tiré au hasard qui commence par exemple par <code>2e9137</code> faisait calculer 10<sup>9137</sup>. Les programmes OS2PC démasquent, comme Free Pascal, le dépassement (mot de contrôle x87 1332h) : un vrai processeur lève alors l'exception (VirtualBox et VMware imposent CR0.NE par VT-x), alors que QEMU ne la vérifiait qu'aux instructions FWAIT, d'où des essais qui passaient. Corrections :
+<ul>
+	<li><b>noyau</b> : <code>strtod</code> et <code>sprintf</code> masquent les exceptions x87 pendant leur calcul, effacent les indicateurs (FNCLEX) et rendent le mot de contrôle du programme ; un exposant trop grand donne l'infini (comme le <code>strtod</code> du C et le <code>Val</code> de Free Pascal), un exposant trop petit donne zéro, sans boucler jusqu'à 10 000 ;</li>
+	<li><b>noyau</b> : CR0.NE est activé : une exception x87 non masquée arrive en TRAP 0010 partout, comme sous VirtualBox ;</li>
+	<li><b>WEBSRV</b> : une chaîne qui ne vaut un nombre qu'en débordant (« 2e9137 ») n'est plus prise pour un nombre : <code>'2e9137' + 'x'</code> donne <code>2e9137x</code> ;</li>
+	<li><b>essai</b> : un programme OS2PC fait <code>Val('2e9137')</code> suivi d'un FWAIT dans QEMU : EXCEPTION 10 avec l'ancien noyau, aucune avec le nouveau (régression <code>fpu.sh</code>).</li>
+</ul>
+
 <h3>Outils réseau : Serveur Bureau à distance (APPS/RDPSRV.PAS)</h3>
 
 <b>RDPSRV.EXE</b> (dossier <b>Outils réseau</b> du bureau, objet « Serveur Bureau à distance ») fait d'OS/2-0 un serveur <b>RDP</b> (port 3389) : le bureau d'OS/2-0 s'affiche dans la <b>Connexion Bureau à distance</b> de Windows (mstsc), dans FreeRDP, Remmina ou le client MSTSC d'OS/2-0, et se commande au clavier et à la souris. Tout le code est dans <code>APPS/RDPSRV.PAS</code> (6 600 lignes, compilé par OS2PC) : TLS, CredSSP, NTLM, RDP et la fenêtre de Presentation Manager. Aucun processus ne tourne tant que le programme n'est pas lancé : le serveur est une tâche du programme et s'arrête avec lui.

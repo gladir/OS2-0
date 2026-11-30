@@ -1566,6 +1566,11 @@ sensible publie, exploration, en-tetes de securite, en-tete Server,
 pages actives, journal W3C) marques OK, !, X ou i ; un clic donne la
 recommandation, Explication... le detail ; Enregistrer le rapport :
 C:\WWW\SECURITE.TXT. Ligne de commande : WEBSRV /AUDIT.
+Correctif : TRAP 0010 (erreur virgule flottante) de WEBSRV.EXE pendant
+l'installation d'UniPascal sous VirtualBox. La fonction strtod du noyau
+(Val des reels) debordait sur une chaine hexadecimale comme "2e9137" ;
+elle masque maintenant les exceptions x87 pendant son calcul (resultat
+infini, comme Free Pascal) et le noyau active CR0.NE.
 
 Serveur Bureau a distance (RDPSRV.EXE, dossier Outils reseau)
 -------------------------------------------------------------
