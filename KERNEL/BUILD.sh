@@ -355,6 +355,12 @@ echo "== Virtualisation (OS2PC : APPS/VIRTUAL.PAS, machines de VirtualBox par AM
 # bas, visualiseur ASCII et hexadecimal, editeur, menu utilisateur, NCD
 echo "== North Commander (OS2PC : APPS/NC.PAS, d'apres NC.PAS du depot NORTONCOMMANDER-0)"
 "$W/os2pc" -Q "$ROOT/APPS/NC.PAS" "$W/cd/NC.EXE"
+# Architecture (dossier Systeme OS2-Zero) : un seul source, APPS/ARCHITEC.PAS ;
+# schemas techniques d'OS2-Zero dessines par GPI (vue d'ensemble par defaut, puis
+# les menus Noyau, DLL, Fichiers (FAT16, HPFS, NTFS), Applications (DOS, OS/2),
+# Serveur et Jeux)
+echo "== Architecture (OS2PC : APPS/ARCHITEC.PAS, schemas techniques d'OS2-Zero)"
+"$W/os2pc" -Q "$ROOT/APPS/ARCHITEC.PAS" "$W/cd/ARCHITEC.EXE"
 # Traducteur de langue (dossier Productivite) : ARGOS-TRANSLATE.PAS du depot
 # VIE (regles et lexiques de 22 langues) avec un editeur Unicode, la langue
 # d'origine et la langue cible, une barre d'outils et la correspondance des

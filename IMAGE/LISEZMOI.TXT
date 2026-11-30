@@ -1899,6 +1899,21 @@ informations sur les disques. INT 15h APM 1.2 : POWER ADV:OFF de MSDOS-0
 eteint la machine et ferme sa fenetre.
   OS2PC APPS\VIRTUAL.PAS                    -> VIRTUAL.EXE
 
+Architecture (ARCHITEC.EXE, dossier Systeme OS2-Zero)
+-----------------------------------------------------
+Le dossier autrefois appele "Systeme OS/2" s'appelle maintenant
+"Systeme OS2-Zero". Il contient Architecture (source APPS\ARCHITEC.PAS) :
+schemas techniques d'OS2-Zero dans une fenetre a menus deroulants
+d'OS/2. Au demarrage, la vue d'ensemble ; menus Noyau (Amorcage,
+Memoire et protection, Taches et sessions, Appels systeme, Pilotes et
+BIOS, Exceptions et SYS3175), DLL (Couches, Chargement d'un module,
+Presentation Manager), Systemes de fichiers (FAT16, HPFS, NTFS, Routeur
+IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x), Serveur (Pile TCP/IP,
+Services reseau), Jeux (Architecture d'un jeu, Catalogue), Aide
+(Legende). Pg prec / Pg suiv ou fleches : schema voisin ; Debut, Fin ;
+F3 : quitter. ARCHITEC /VUE:n ouvre le schema n.
+  OS2PC APPS\ARCHITEC.PAS                   -> ARCHITEC.EXE
+
 North Commander (NC.EXE, dossier Systeme OS2-Zero)
 ----------------------------------------------
 Gestionnaire de fichiers a deux panneaux (source APPS\NC.PAS) d'apres

@@ -219,6 +219,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>North Commander (dossier Système OS2-Zero du bureau) : gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, avec les menus et l'apparence d'OS/2 ; panneaux bref, complet, info, arbre et vue rapide, tris, filtres, sélection par groupe ; barre des touches de fonction en bas (F1 à F10, avec Maj, Ctrl et Alt) ; visualiseur ASCII et hexadécimal, éditeur interne, ligne de commande avec historique et écran de sortie, menu utilisateur NC.MNU, extensions NC.EXT, recherche de fichiers, arbre NCD, comparaison des répertoires, configuration NC.INI.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ARCHITEC.PAS</b></td>
+			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 21 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
+		</tr>
+		<tr>
 			<td><b>APPS/TRANSLAT.PAS</b></td>
 			<td>Traducteur de langue (dossier Productivité du bureau) : l'interface du Presentation Manager d'ARGOS-TRANSLATE.PAS du dépôt VIE (règles de traduction et lexiques de 22 langues d'origine, vers le français, l'anglais ou l'allemand), avec les menus et l'apparence d'OS/2 ; éditeur Unicode du texte à traduire à gauche (lettres absentes de la police de l'écran dessinées), traduction à droite, langue d'origine en haut à gauche et langue cible en haut à droite, barre des caractères spéciaux de la langue, barre d'outils, correspondance des phrases, fichiers UTF-8, UTF-16 et page 850, page Web à deux colonnes ; toutes les options d'ARGOS-TRANSLATE (-f, -t, -l, -V, -h) par les menus et les boîtes de dialogue, /O:fichier pour traduire sans fenêtre.</td>
 		</tr>
@@ -1902,6 +1906,29 @@ Dans QEMU (OS/2-0) : boîte ouverte par le menu Serveur, ligne choisie à la sou
 <img width="640" height="480" alt="OS/2-0 : dossier Outils réseau avec l'objet Serveur SSH" src="IMAGE/SSHSRV_OUTILS.png" />
 
 <b>Essais</b> : sous Linux, le même source compilé par Free Pascal (<code>fpc -Mtp -O1 APPS/SSHSRV.PAS</code> ; <code>/bin/sh</code> au lieu de CMD.EXE) : auto-test 8/8 (14/14 avec les clés d'accès) ; client <b>OpenSSH 9.6</b> avec aes128-gcm@openssh.com, aes128-ctr + hmac-sha2-256 et aes128-ctr + hmac-sha2-256-etm, mot de passe et keyboard-interactive, code de sortie rendu, 3 Mo reçus et 2 Mo envoyés (fenêtres de flux), renouvellement des clés tous les 64 Ko, pseudo-terminal (<code>ssh -tt</code>), sftp refusé ; <b>paramiko</b> : 3 essais puis coupure, noms inconnus refusés, canal direct-tcpip refusé (code 1), deuxième connexion « busy », SSH-1.5 refusé, IGNORE avant KEXINIT refusé (échange strict), longueur absurde refusée, connexion lente remplacée, adresse verrouillée ; 60 connexions de messages aléatoires (types, longueurs, champs) chiffrés et authentifiés, avant et après l'authentification, sans plantage. Dans QEMU (OS/2-0, carte e1000) : SSHSRV démarré par la console série ou par <code>RUN=</code> (disque construit par l'Outil de migration), OpenSSH de l'hôte exécute <code>VER</code> et <code>DIR</code> (CMD.EXE /C) et ouvre une session interactive CMD.EXE (DIR, ECHO, EXIT ferme la session).
+
+<h3>Système OS2-Zero : Architecture (APPS/ARCHITEC.PAS)</h3>
+
+Le dossier du bureau autrefois appelé « Système OS/2 » s'appelle maintenant <b>Système OS2-Zero</b> (icône du bureau, titre du dossier, LaunchPad, objet <code>&lt;WP_OS2SYS&gt;</code> de PMWP.DLL). Il contient <b>Architecture</b> (ARCHITEC.EXE, icône d'un plan bleu à quatre couches), une application Presentation Manager écrite dans un seul fichier Pascal qui explique comment OS2-Zero est construit et par où passent les données. Les faits des schémas sont relevés dans le code source (noyau, DLL, INSTALL.PAS, OS2PC) : numéros d'interruption, adresses, structures sur disque, noms de fonctions, limites.
+<ul>
+	<li><b>Fenêtre</b> à menus déroulants d'OS/2, avec une coche devant le schéma montré et une ligne d'état (menu, nom du schéma, numéro sur 22). Au démarrage, la <b>vue d'ensemble</b> : programmes, DLL partagées (00800000h à 00FFFFFFh), noyau OS2KRNL en anneau 0 (chargeurs, tâches, mémoire, disques et IFS, VDM), amorçage et matériel.</li>
+	<li><b>Noyau</b> : Amorçage (BIOS, OS2BOOT ou MBR HDBOOT, OS2LDR, puis l'initialisation du noyau en treize étapes, dans l'ordre du code) ; Mémoire et protection (carte de la mémoire, GDT, IDT, pagination PSE, PDE 0 et PDE 1, allocateurs) ; Tâches et sessions (limites, préemption à 100 Hz, CtxSwitch, sessions, sémaphores) ; Appels système (liens directs de l'IAT sans interruption, KrnTaskCtl, KrnSesCtl, KrnDiskCtl, KrnVideo...) ; Pilotes et BIOS (IRQ, stockage, BIOSCALL en mode réel, VBE) ; Exceptions et SYS3175.</li>
+	<li><b>DLL</b> : Couches des DLL (bases, nombres d'exportations, dépendances) ; Chargement d'un module (LoadModule en treize étapes, talons d'OS2PC) ; Presentation Manager (de l'IRQ du clavier ou de la souris au WM_CHAR, de WinBeginPaint à l'écran).</li>
+	<li><b>Systèmes de fichiers</b> : FAT16 (la FAT12/FAT16 de la disquette A:, lue par le noyau seulement, sans écriture ; pas de FSD FAT pour le disque dur), HPFS (secteurs 0 à 52+, fnode, dnode, chemin d'une lecture jusqu'à FSH_DoVolIO), NTFS (secteur d'amorce, enregistrements FILE, listes de segments, formatage NTFS 3.1), Routeur IFS (IFS= de CONFIG.SYS, tables du noyau, FSD locaux et distants).</li>
+	<li><b>Applications</b> : Application DOS (machine virtuelle 8086, moniteur V86, BIOS, DOS, XMS, EMS, DPMI) ; Application OS/2 32 bits (de DosExecPgm à la boucle de messages) ; Application OS/2 1.x (NE 16 bits, porte d'appel LDT, API16.DLL).</li>
+	<li><b>Serveur</b> : Pile TCP/IP (TCPIP32.DLL, sockets, TCP, pilotes réseau scrutés) et Services réseau (WEBSRV, SSHSRV, RDPSRV vus par le système : RUN=, mémoire partagée, pseudo-terminaux, capture de l'écran). Les protocoles de ces trois serveurs restent dans leur propre menu Aide → Architecture.</li>
+	<li><b>Jeux</b> : Architecture d'un jeu (minuterie, double tampon GpiDrawBits, sons par MDM.DLL) et Catalogue des 50 jeux avec leur origine ; <b>Aide</b> : Légende des schémas, À propos.</li>
+	<li><b>Touches</b> : Pg préc et Pg suiv (ou les flèches gauche et droite) pour le schéma voisin, Début pour la vue d'ensemble, Fin pour le dernier schéma, F3 pour quitter. <code>ARCHITEC /VUE:n</code> ouvre directement le schéma n.</li>
+	<li><b>Dessin</b> : chaque schéma est une suite de commandes texte (boîtes, zones, flèches, étapes numérotées) tracée dans une image de 632 × 420 points en mémoire, avec la police VGA 8 × 16 de VioGetFont, puis recopiée par GpiDrawBits : le changement de schéma est immédiat, même en VGA 16 couleurs.</li>
+</ul>
+
+Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une après l'autre (Pg suiv), les touches Début, Fin et flèches, <code>ARCHITEC /VUE:12</code> et <code>/VUE:15</code>, les menus avec la coche.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Système OS2-Zero avec l'objet Architecture" src="IMAGE/ARCHITECTURE_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble (programmes, DLL, noyau, amorçage, matériel)" src="IMAGE/ARCHITECTURE.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, Noyau → Mémoire et protection" src="IMAGE/ARCHITECTURE_MEMOIRE.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, Systèmes de fichiers → HPFS" src="IMAGE/ARCHITECTURE_HPFS.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, Applications → Application DOS (machine virtuelle 8086)" src="IMAGE/ARCHITECTURE_DOS.png" />
 
 <h3>Système OS2-Zero : Outil de migration (APPS/MIGTOOLS.PAS)</h3>
 
