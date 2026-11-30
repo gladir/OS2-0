@@ -2566,6 +2566,17 @@ Serveur Web (C:\WWW\ROOT ou D:\WWW\ROOT).
   - Ctrl+F9 Executer la page (PSP, ASP, PHP) : WEBSRV /PSPOUT, le resultat
     dans un nouvel onglet.
 
+UniPascal Administration : Ouvrir avec SQL Developer
+---------------------------------------------------
+Bouton au bout de la ligne "Base de donnees" (et menu Base de donnees) :
+lance SQLDEV /DIR C:\SERVER\UNIPASCAL\DB. SQL Developer y lit le
+dictionnaire FILE.DDF / FIELD.DDF : nom de chaque table (CRMACCT.DAT
+(CrmAccount)) et vraies colonnes typees (AUTOINC, VARCHAR, CHAR, DATE,
+DECIMAL...) au lieu de tranches hexadecimales ; tables en lecture seule
+dans SQL Developer (les index Btrieve ne seraient pas mis a jour). Les
+menus d'UniPascal Administration montrent de nouveau leur dernier
+article (Console du Serveur Web, Journal d'initialisation, A propos).
+
 SQL Developer (SQLDEV.EXE, dossier Developer Kit)
 ------------------------------------------------
 Outil des bases de donnees dans l'esprit de SQL Server Management Studio,

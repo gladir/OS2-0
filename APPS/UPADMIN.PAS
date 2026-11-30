@@ -94,7 +94,7 @@ Const
   idFile = 100; idInstall = 101; idAll = 102; idExplore = 103; idExit = 104;
   idServer = 110; idSite = 111; idStart = 112; idStop = 113; idReload = 114; idBrowse = 115; idConsole = 116;
   idBrowseStudio = 117;
-  idDb = 120; idSetup = 121; idBackup = 122; idOpenLog = 123; idDeploy = 124;
+  idDb = 120; idSetup = 121; idBackup = 122; idOpenLog = 123; idDeploy = 124; idSqlDev = 125;
   idHelpM = 130; idAbout = 131; idHelp = 132; idArch = 133;
   idRefresh = 140;
   { boites de dialogue }
@@ -172,6 +172,7 @@ Var
   Qmsg : Array[0..7] Of LongInt;
   CliW, CliH : LongInt;
   Btn : Array[0..6] Of LongInt;
+  BtnSql, SqlOn : LongInt;      { bouton Ouvrir avec SQL Developer (ligne Base de donnees) }
   CliMode : Boolean;
   { installation }
   Inst, PakPath, WebExe, CfgFile : String;
@@ -1902,16 +1903,38 @@ Begin
   End;
 End;
 
+{ Base de donnees -> Ouvrir avec SQL Developer : SQLDEV /DIR <installation>\DB ;
+  SQL Developer y lit le dictionnaire FILE.DDF / FIELD.DDF (tables et colonnes
+  d'UniPascal, en lecture) }
+Procedure OpenSqlDev;
+Var E : String;
+Begin
+  If Not DbReady Then
+  Begin
+    Dummy := MsgBox('La base n''est pas initialis'#130'e : Base de donn'#130'es > Initialiser la base.', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  E := FindExe('SQLDEV.EXE');
+  If E = '' Then
+  Begin
+    Dummy := MsgBox('SQL Developer introuvable (SQLDEV.EXE, composant Developer Kit).', MB_OK Or MB_WARNING);
+    Exit;
+  End;
+  Launch(E, '/DIR ' + Inst + '\DB');
+  Log('Ouverture de la base ' + Inst + '\DB dans SQL Developer');
+End;
+
 Procedure Command(Id : LongInt);
 Var E : String;
 Begin
-  If Busy And (Id <> idExit) And (Id <> idAbout) And (Id <> idHelp) And (Id <> idArch) And (Id <> idBrowse) And (Id <> idBrowseStudio) And (Id <> idRefresh) Then
+  If Busy And (Id <> idExit) And (Id <> idAbout) And (Id <> idHelp) And (Id <> idArch) And (Id <> idBrowse) And (Id <> idBrowseStudio) And (Id <> idRefresh) And (Id <> idSqlDev) Then
   Begin
     Dummy := MsgBox('Une op'#130'ration est en cours : attendez sa fin.', MB_OK Or MB_INFORMATION);
     Exit;
   End;
   NSt := 0;
   Case Id Of
+    idSqlDev : OpenSqlDev;
     idInstall :
     Begin
       If Installed Then
@@ -2046,22 +2069,34 @@ Begin
   MB(V And 255); MB((V Shr 8) And 255);
 End;
 
+{ nombre d'articles de chaque niveau du gabarit, compte par MItem (PMWIN
+  lit exactement ce nombre : un compte trop petit perd les derniers
+  articles) }
+Var
+  MDepth : LongInt;
+  MCnt : Array[0..7] Of LongInt;
+
 Function MenuOpen : LongInt;
 Begin
   MenuOpen := MenuLen;
   MW(0); MW(0); MW(0);
+  If MDepth < 7 Then Inc(MDepth);
+  MCnt[MDepth] := 0;
 End;
 
+{ Count : ignore (garde pour la lisibilite), le compte reel est MCnt }
 Procedure MenuClose(H, Count : LongInt);
 Begin
   WrW(LongInt(@MenuT) + H, MenuLen - H);
-  WrW(LongInt(@MenuT) + H + 4, Count);
+  WrW(LongInt(@MenuT) + H + 4, MCnt[MDepth]);
+  If MDepth > 0 Then Dec(MDepth);
 End;
 
 Procedure MItem(Style, Attr, Id : LongInt; S : String);
 Var K : LongInt;
 Begin
   MW(Style); MW(Attr); MW(Id);
+  Inc(MCnt[MDepth]);
   If (Style And MIS_SEPARATOR) = 0 Then
   Begin
     For K := 1 To Length(S) Do MB(Ord(S[K]));
@@ -2072,7 +2107,7 @@ End;
 Procedure BuildMenu;
 Var H0, H1 : LongInt;
 Begin
-  MenuLen := 0;
+  MenuLen := 0; MDepth := -1;
   H0 := MenuOpen;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, idFile, '~Fichier');
   H1 := MenuOpen;
@@ -2102,8 +2137,9 @@ Begin
   MItem(MIS_TEXT, 0, idBackup, '~Sauvegarder la base');
   MItem(MIS_TEXT, 0, idDeploy, '~D'#130'ployer un environnement...');
   MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, idSqlDev, '~Ouvrir avec SQL Developer');
   MItem(MIS_TEXT, 0, idOpenLog, '~Journal d''initialisation');
-  MenuClose(H1, 4);
+  MenuClose(H1, 6);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, idHelpM, '~Aide');
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, idHelp, '~Premiers pas');
@@ -2186,13 +2222,19 @@ Begin
   Else Row(Hps, 0, 'Installation :', 'non install'#130' (sera dans ' + Inst + ')', CLR_RED);
   If FExists(PakPath) Then Row(Hps, 1, 'Archive :', PakPath, CLR_BLACK)
   Else Row(Hps, 1, 'Archive :', 'UNIPASCL.PAK introuvable', CLR_RED);
-  If DbReady Then Row(Hps, 2, 'Base de donn'#130'es :', 'initialis'#130'e (' + IStr(NDb) + ' fichiers Btrieve)', CLR_DARKGREEN)
+  If DbReady Then Row(Hps, 2, 'Base de donn'#130'es :', 'initialis'#130'e, ' + IStr(NDb) + ' fichiers', CLR_DARKGREEN)
   Else Row(Hps, 2, 'Base de donn'#130'es :', 'non initialis'#130'e', CLR_RED);
   If SiteOk Then Row(Hps, 3, 'Site Web :', SiteName + ', port ' + IStr(Port) + ' (' + CfgFile + ')', CLR_DARKGREEN)
   Else Row(Hps, 3, 'Site Web :', 'non configur'#130, CLR_RED);
   If Alive Then Row(Hps, 4, 'Serveur Web :', 'en marche (PID ' + IStr(SrvPid) + ', ' + IStr(SrvReq) + ' requ'#136'tes, ' +
                     IStr(SrvPsp) + ' pages PSP)', CLR_DARKGREEN)
   Else Row(Hps, 4, 'Serveur Web :', 'arr'#136't'#130, CLR_RED);
+  { bouton Ouvrir avec SQL Developer : actif si la base existe }
+  If (BtnSql <> 0) And (Ord(DbReady) <> SqlOn) Then
+  Begin
+    SqlOn := Ord(DbReady);
+    Dummy := WinEnableWindow(BtnSql, SqlOn);
+  End;
   { liens : un clic ouvre le Navigateur Web a cette adresse }
   LinkRow(Hps, 5, 'Adresse :', SiteUrl);
   LinkRow(Hps, 6, 'Studio :', StudioUrl);
@@ -2230,6 +2272,10 @@ Begin
     X := X + W + 6;
   End;
   If LogHw <> 0 Then Dummy := WinSetWindowPos(LogHw, HWND_TOP, 8, 4, CliW - 16, LogH, SWP_SIZE Or SWP_MOVE Or SWP_SHOW);
+  { au bout de la ligne Base de donnees (ligne 2) }
+  If BtnSql <> 0 Then
+    Dummy := WinSetWindowPos(BtnSql, HWND_TOP, MaxL(400, CliW - 8 - 216), CliH - HdrH - 12 - 3 * RowH - 1, 216, RowH + 2,
+                             SWP_SIZE Or SWP_MOVE Or SWP_SHOW);
 End;
 
 Procedure MakeButtons(H : LongInt);
@@ -2251,6 +2297,9 @@ Begin
                               Id, 0, 0);
   End;
   LogHw := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE, 0, 0, 100, LogH, H, HWND_TOP, 200, 0, 0);
+  BtnSql := WinCreateWindow(H, WC_BUTTON, Z('Ouvrir avec SQL Developer'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                            0, 0, 216, RowH + 4, H, HWND_TOP, idSqlDev, 0, 0);
+  SqlOn := -1;
 End;
 
 Function ClientProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
@@ -2301,6 +2350,7 @@ Begin
         Begin
           MenuGray(idSetup, (Not Installed) Or Busy);
           MenuGray(idBackup, (Not DbReady) Or Busy);
+          MenuGray(idSqlDev, Not DbReady);
         End;
         idFile :
         Begin
@@ -2405,6 +2455,7 @@ BEGIN
   SetupLogin := 'admin'; SetupPass := ''; SetupSample := True;
   DlgPaint := 0; DepSrc := -1; DepDst := -1; EnvN := 0; DepBackup := True;
   For W := 0 To 6 Do Btn[W] := 0;
+  BtnSql := 0;
   CliMode := False;
   CliW := 620; CliH := 420;
   PickInst;
