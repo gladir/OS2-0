@@ -4335,6 +4335,7 @@ Var
   RdpHash : TB16;                 { hachage NT du mot de passe (le mot de passe est oublie) }
   RdpHashOk : Boolean;
   MkCloud, MkAws : Boolean;       { disque construit pour le nuage (OCI ou AWS), pour AWS }
+  JForCloud : LongInt;            { /FORCLOUD: fichier d'image prepare pour AWS (1) ou OCI (2) }
 
 { MD4 (RFC 1320) d'au plus 180 octets }
 Procedure Md4Of(P : PBytes; N : LongInt; Var Out_ : TB16);
@@ -8068,7 +8069,7 @@ Begin
   End
   Else JobLog('Droits IAM non v'#130'rifiables d''avance (' + AwsErr + ') : ils le seront '#133' chaque '#130'tape.');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
-  MkCloud := (JDest = DsAws) Or (JDest = DsOci); MkAws := JDest = DsAws;
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -8802,7 +8803,7 @@ Begin
     JobLog('Authentification Swift r'#130'ussie (' + OciUserName + ').');
   End;
   ProgSet(0, 1, 'Pr'#130'paration de la source');
-  MkCloud := (JDest = DsAws) Or (JDest = DsOci); MkAws := JDest = DsAws;
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -9059,7 +9060,7 @@ Begin
   Sec := PDiskInfo(JUsb, M);
   JobLog('Cl'#130' USB : ' + UsbName(JUsb) + ' (INT 13h du BIOS).');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
-  MkCloud := (JDest = DsAws) Or (JDest = DsOci); MkAws := JDest = DsAws;
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -9149,7 +9150,7 @@ Var Idx, NChunk, Lba, N, Used, T : LongInt; Data, Empty : Boolean;
 Begin
   RunFileJob := False;
   ProgSet(0, 1, 'Pr'#130'paration de la source');
-  MkCloud := (JDest = DsAws) Or (JDest = DsOci); MkAws := JDest = DsAws;
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -9760,6 +9761,7 @@ Begin
   WriteLn('  /NAME:nom                nom de l''AMI ou de l''image OCI');
   WriteLn('  /RDPUSER:nom /RDPPORT:n  Bureau a distance (RDPSRV) sur le disque construit (contenu SYSTEM) ;');
   WriteLn('                           mot de passe : SET RDP_PASSWORD (ou /RDPPASSWORD:, visible) ; /NORDP');
+  WriteLn('  /FORCLOUD:AWS|OCI       fichier d''image prepare pour le nuage (pilotes, DHCP), a televerser soi-meme');
   WriteLn('  /SSHUSER:nom /SSHPORT:n  Serveur SSH (SSHSRV) sur le disque construit (actif par defaut pour AWS) ;');
   WriteLn('                           mot de passe : SET SSH_PASSWORD (ou /SSHPASSWORD:, visible) ; /NOSSH');
   WriteLn('  /TEST                    verifier seulement la connexion au nuage');
@@ -9863,6 +9865,10 @@ Begin
     Begin
       SshPort := SVal(V, SshDefPort);
       If (SshPort < 1) Or (SshPort > 65535) Then SshPort := SshDefPort;
+    End
+    Else If Copy(U, 1, 10) = '/FORCLOUD:' Then
+    Begin
+      If UpStr(V) = 'AWS' Then JForCloud := 1 Else If UpStr(V) = 'OCI' Then JForCloud := 2 Else JForCloud := 0;
     End
     Else If U = '/NOSSH' Then
     Begin

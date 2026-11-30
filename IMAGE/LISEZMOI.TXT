@@ -1694,6 +1694,8 @@ va dans C:\SSHSRV\SSHSRV.USR du disque construit ; RUN=C:\SSHSRV.EXE
 (empreinte dans SSHSRV.LOG). AWS : ouvrir le port 22 pour son adresse IP
 seulement, puis ssh admin@IP-publique. Ligne de commande : /SSHUSER:nom
 /SSHPORT:n, SET SSH_PASSWORD=... ; /NOSSH.
+/FORCLOUD:AWS ou /FORCLOUD:OCI (avec /DEST:FILE) : fichier d'image prepare
+pour le nuage (carte detectee, DHCP), a televerser soi-meme.
 AWS EC2 : la console serie n'existe que sur les types Nitro (t3.micro...),
 pas sur t2 ; l'AMI est enregistree avec EnaSupport=true pour pouvoir
 les lancer. Le disque NVMe de Nitro est lu par l'INT 13h du BIOS (essai
