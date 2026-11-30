@@ -185,7 +185,7 @@ Const
   IC_ROULETTE = 99; IC_XIANGQI = 100; IC_TTT3D = 101; IC_PATIENCE = 102; IC_PLOMBIER = 103;
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
   IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118; IC_MIGTOOLS = 119;
-  IC_SSHSRV = 120; IC_ARCHITEC = 121; IC_SOCCER = 122;
+  IC_SSHSRV = 120; IC_ARCHITEC = 121; IC_SOCCER = 122; IC_LOTO747 = 123;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1486,7 +1486,7 @@ Begin
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ') > 0 Then GameGenre := 3
   Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER ') > 0 Then
     GameGenre := 4
-  Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE ') > 0 Then GameGenre := 5;
+  Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 ') > 0 Then GameGenre := 5;
 End;
 
 Function SortCat(K : LongInt) : LongInt;
@@ -1729,6 +1729,7 @@ Begin
         If FileExists('C:\TTT3D.EXE') Then Dummy := NewItem(V, IC_TTT3D, OB_GAME, 'Tic-Tac-Toe 3D', 'C:\TTT3D.EXE');
         If FileExists('C:\PATIENCE.EXE') Then Dummy := NewItem(V, IC_PATIENCE, OB_GAME, 'Patience', 'C:\PATIENCE.EXE');
         If FileExists('C:\SOCCER.EXE') Then Dummy := NewItem(V, IC_SOCCER, OB_GAME, 'Soccer', 'C:\SOCCER.EXE');
+        If FileExists('C:\747.EXE') Then Dummy := NewItem(V, IC_LOTO747, OB_GAME, '7/47', 'C:\747.EXE');
         If FileExists('C:\PLOMBIER.EXE') Then Dummy := NewItem(V, IC_PLOMBIER, OB_GAME, 'Le Plombier', 'C:\PLOMBIER.EXE');
       End;
     VK_PRODUCT :
@@ -2474,6 +2475,18 @@ Begin
         GDisc(Hps, X + 23, Y + 23, 1, CLR_BLACK);
         GBox(Hps, X + 7, Y + 20, X + 9, Y + 23, CLR_RED, DRO_FILL);
         GBox(Hps, X + 7, Y + 18, X + 9, Y + 19, CLR_YELLOW, DRO_FILL);
+      End;
+    IC_LOTO747 :
+      Begin
+        { boules de loto numerotees sur un billet }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKBLUE, CLR_BLACK);
+        GDisc(Hps, X + 9, Y + 21, 6, CLR_YELLOW);
+        GDisc(Hps, X + 22, Y + 21, 6, CLR_RED);
+        GDisc(Hps, X + 15, Y + 10, 6, CLR_GREEN);
+        GDisc(Hps, X + 9, Y + 21, 2, CLR_WHITE);
+        GDisc(Hps, X + 22, Y + 21, 2, CLR_WHITE);
+        GDisc(Hps, X + 15, Y + 10, 2, CLR_WHITE);
+        GLn(Hps, X + 3, Y + 3, X + 28, Y + 3, CLR_WHITE);
       End;
     IC_PINBALL :
       Begin
