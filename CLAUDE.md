@@ -84,6 +84,14 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
   `FCF_*`...) et ses `External`. Pour en écrire un nouveau, copier la charpente
   d'un programme semblable (ex. `APPS/ARCHITEC.PAS`, `LUNAR.PAS`,
   `APPS/SSHSRV.PAS`).
+- **Pas d'inclusions `{$I fichier}` / `{$INCLUDE fichier}`** : l'auteur ne les
+  veut pas. Tout le code et toutes les données d'un programme sont dans son
+  `.PAS` (tables, images, sons en constantes ou en tableaux dans le source).
+  Ne pas découper un gros fichier en morceaux inclus, ne pas créer de `.INC`.
+  Seule exception historique : `{$I LOGO.INC}` dans `KERNEL/OS2KRNL.PAS`
+  (logo de l'écran de démarrage produit par `TOOLS/MKLOGO.PY`) ; ne pas s'en
+  servir comme modèle. (`{$I-}` / `{$I+}`, le contrôle des E/S, n'est pas
+  concerné.)
 - En-tête de fichier, comme partout :
   ```pascal
   { @author: Sylvain Maltais (support@gladir.com)
@@ -214,7 +222,8 @@ serveurs Web, SSH et Bureau à distance ont leurs propres schémas de protocole
 ## 11. À ne pas faire
 
 - Réécrire une partie du système dans un autre langage, ajouter une dépendance
-  externe, ou découper un programme en plusieurs unités.
+  externe, ou découper un programme en plusieurs unités ou en fichiers inclus
+  par `{$I}`.
 - Supprimer ou réécrire des sections de la documentation ou des scripts de
   construction.
 - Changer l'apparence vers autre chose qu'OS/2 (pas de style Windows moderne,
