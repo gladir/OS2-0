@@ -1585,16 +1585,42 @@ permis ("Jean Tremblay"), sans accents ni " / \ [ ] : ; | = , + * ? < > @ ;
 majuscules et minuscules confondues. En ligne de commande, nom avec
 espaces entre guillemets : RDPSRV /ADDUSER:"Jean Tremblay" /PASSWORD:mot.
 
+Serveur SSH (SSHSRV.EXE, dossier Outils reseau)
+-----------------------------------------------
+Serveur SSH-2 (port 22) : la ligne de commande CMD.EXE d'OS/2-0 depuis
+OpenSSH, PuTTY ou le Client SSH d'OS/2-0 ; "ssh nom@adresse commande"
+lance CMD.EXE /C commande et rend son code de sortie. Source unique
+APPS\SSHSRV.PAS. Menus Fichier, Serveur (Demarrer, Arreter, Deconnecter
+la session, Parametres : port, inactivite, essais par connexion,
+verrouillage, delai d'authentification, programme de la session,
+journal, demarrage avec OS/2), Utilisateurs (ajouter, mot de passe,
+supprimer : un compte est obligatoire ; 8 a 64 caracteres, lettres et
+chiffres ; SSHSRV.USR garde un PBKDF2-HMAC-SHA-256 sale, jamais le mot
+de passe), Options (Demarrer avec OS/2 : ligne RUN=C:\SSHSRV.EXE /START
+/MIN de CONFIG.SYS ; journal ; nouvelle cle d'hote) et Aide.
+Parametres : /? /START /PORT:n /MIN /ADDUSER:nom /PASSWORD:mot
+/DELUSER:nom /SELFTEST. Rien ne tourne si le programme n'est pas lance.
+Securite : SSH-2 seulement, jamais en clair : curve25519-sha256, cle
+d'hote ecdsa-sha2-nistp256 creee au premier demarrage (empreinte SHA256
+affichee, comme OpenSSH), aes128-gcm@openssh.com ou aes128-ctr avec
+hmac-sha2-256(-etm), echange strict (Terrapin), renouvellement des cles ;
+3 essais par connexion, verrouillage d'une adresse apres 5 echecs, 60 s
+pour s'authentifier, 30 min d'inactivite ; redirections, agent, X11 et
+sftp refuses ; une session a la fois (une connexion non authentifiee
+cede sa place apres 10 s) ; journal SSHSRV.LOG. Session : CMD.EXE dans
+un pseudo-terminal du noyau (KrnSesCtl 25 a 29, ANSI et UTF-8).
+Fichiers : C:\SSHSRV (ou D:\SSHSRV) : SSHSRV.CFG, .USR, .KEY, .LOG.
+
 Outil de migration (MIGTOOLS.EXE, dossier Systeme OS/2)
 -------------------------------------------------------
 Copie OS/2-0 dans un fichier d'image de disque (RAW/IMG, VHD fixe ou
 dynamique, VDI, VMDK, QCOW2) ou dans le nuage (Amazon Web Services,
 Oracle Cloud Infrastructure). Source unique APPS\MIGTOOLS.PAS. Menus
 Fichier, Migration (Assistant de migration, Demarrer, Annuler, Tester
-la connexion), Options, Aide. Assistant en 6 etapes : destination,
+la connexion), Options, Aide. Assistant en 7 etapes : destination,
 taille du disque, contenu (tout le disque ; le systeme et les
 composants de base ; le Serveur Web seulement), Bureau a distance,
-identifiants du nuage, fabrication et televersement. Disque construit sans toucher au disque
+Serveur SSH, identifiants du nuage, fabrication et televersement. Disque construit sans toucher au disque
 d'OS/2-0 : secteur d'amorce, zone d'amorcage, volume HPFS, CONFIG.SYS.
 AWS : instantane EBS direct (blocs de 512 Ko non vides) puis AMI
 (BIOS, HVM). OCI : image QCOW2 dans Object Storage puis image
@@ -1639,9 +1665,9 @@ ayant tous les droits pouvait etre dite sans ebs:StartSnapshot) ; le
 journal donne la decision de chaque droit ; refus explicite (Deny,
 limite d'autorisations, SCP) nomme. Un HTTP 403 qui n'est pas un refus
 d'IAM (signature, cle inconnue, jeton expire) est nomme tel quel.
-Journal : bouton 2 (fenetre principale ou page 6 de l'assistant) :
+Journal : bouton 2 (fenetre principale ou page 7 de l'assistant) :
 Copier la ligne, Copier tout le journal, Enregistrer le journal sous...
-(aussi menu Fichier et boutons de la page 6) ; fichier texte complet
+(aussi menu Fichier et boutons de la page 7) ; fichier texte complet
 de la session (MIGTOOLS-JOURNAL.TXT par defaut).
 Cle USB (5e destination de l'etape 1) : OS/2-0 ecrit sur une cle USB qui
 demarre seule (BIOS en mode Legacy ou CSM). OS/2-0 n'a pas de pilote USB :
@@ -1659,6 +1685,15 @@ C:\RDPSRV\RDPSRV.USR du disque construit ; RUN=C:\RDPSRV.EXE /START /MIN
 dans son CONFIG.SYS ; NLA obligatoire ; certificat cree au premier
 demarrage. Ouvrir le port pour son adresse IP seulement. Ligne de
 commande : /RDPUSER:nom /RDPPORT:n, SET RDP_PASSWORD=... ; /NORDP.
+Serveur SSH (etape 5) : SSHSRV installe sur le disque construit (contenu
+b) ; active par defaut pour AWS. Nom d'utilisateur (admin par defaut),
+mot de passe et confirmation (8 a 64 caracteres, lettres et chiffres),
+port (22). Le mot de passe n'est jamais enregistre : seul un PBKDF2 sale
+va dans C:\SSHSRV\SSHSRV.USR du disque construit ; RUN=C:\SSHSRV.EXE
+/START /MIN dans son CONFIG.SYS ; cle d'hote creee au premier demarrage
+(empreinte dans SSHSRV.LOG). AWS : ouvrir le port 22 pour son adresse IP
+seulement, puis ssh admin@IP-publique. Ligne de commande : /SSHUSER:nom
+/SSHPORT:n, SET SSH_PASSWORD=... ; /NOSSH.
 AWS EC2 : la console serie n'existe que sur les types Nitro (t3.micro...),
 pas sur t2 ; l'AMI est enregistree avec EnaSupport=true pour pouvoir
 les lancer. Le disque NVMe de Nitro est lu par l'INT 13h du BIOS (essai

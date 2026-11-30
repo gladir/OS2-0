@@ -16,7 +16,7 @@ Program MIGTOOLS;
 
   Dossier Systeme OS/2 du bureau, objet "Outil de migration". Fenetre de
   Presentation Manager aux menus deroulants d'OS/2 (Fichier, Migration,
-  Options, Aide) et un assistant de cinq etapes :
+  Options, Aide) et un assistant de sept etapes :
 
     1. Destination : un fichier d'image de disque (RAW/IMG, VHD fixe ou
        dynamique, VDI de VirtualBox, VMDK de VMware, QCOW2 de QEMU),
@@ -28,12 +28,17 @@ Program MIGTOOLS;
        jeux, ni multimedia, ni documents) ; c) le Serveur Web seulement
        (systeme minimal, reseau, WEBSRV.EXE et C:\WWW, demarre par
        RUN=C:\WEBSRV.EXE /SERVICE, sans bureau) ;
-    4. Nuage : identifiants (AWS : cle d'acces et cle secrete, jeton de
+    4. Bureau a distance (RDPSRV) : active par defaut pour AWS et OCI,
+       compte et mot de passe (hachage NT seulement sur le disque) ;
+    5. Serveur SSH (SSHSRV) : active par defaut pour AWS, compte et mot
+       de passe (PBKDF2-HMAC-SHA-256 sale seulement sur le disque),
+       RUN=C:\SSHSRV.EXE /START /MIN ;
+    6. Nuage : identifiants (AWS : cle d'acces et cle secrete, jeton de
        session facultatif ; OCI : cle d'API - locataire, utilisateur,
        empreinte, cle privee RSA - ou utilisateur et jeton
        d'authentification) et informations de connexion (region,
        compartiment, seau, nom de l'image) ; bouton Tester la connexion ;
-    5. Fabrication de l'image et televersement, avec progression,
+    7. Fabrication de l'image et televersement, avec progression,
        journal et annulation.
 
   Images b) et c) : un disque neuf est construit secteur par secteur sans
@@ -4457,6 +4462,103 @@ Begin
   RdpAddFiles := True;
 End;
 
+{ --- Serveur SSH (SSHSRV) sur le disque construit ---
+  Etape 5 de l'assistant : serveur active par defaut pour AWS, compte et
+  mot de passe choisis. Le mot de passe n'est ni enregistre ni ecrit sur le
+  disque : C:\SSHSRV\SSHSRV.USR recoit un PBKDF2-HMAC-SHA-256 sale (20000
+  tours), au format de SSHSRV (nom:tours:sel:PBKDF2). La cle d'hote
+  (SSHSRV.KEY) est creee au premier demarrage, donc propre a chaque
+  ordinateur migre. }
+
+Const
+  SshDefPort = 22;
+  SshIter = 20000;
+
+Var
+  SshOn : Boolean;                { serveur SSH active sur le disque construit }
+  SshTouched : Boolean;           { etape 5 deja lue : le choix de l'utilisateur est garde }
+  SshUser : String[32];
+  SshPort : LongInt;
+  SshSalt : TBlk;
+  SshHash : TB32;                 { PBKDF2 du mot de passe (le mot de passe est oublie) }
+  SshHashOk : Boolean;
+
+{ PBKDF2-HMAC-SHA-256, un bloc de 32 octets (RFC 8018), comme SSHSRV }
+Procedure SshPbkdf2(Const Pw : String; Salt : PBytes; Iter : LongInt; Var Out_ : TB32);
+Var P : Array[0..67] Of Byte; B : Array[0..19] Of Byte; U, T : TB32; I, J, N : LongInt;
+Begin
+  N := Length(Pw);
+  If N > 64 Then N := 64;
+  For I := 1 To N Do P[I - 1] := Ord(Pw[I]);
+  For I := 0 To 15 Do B[I] := Salt^[I];
+  B[16] := 0; B[17] := 0; B[18] := 0; B[19] := 1;
+  Hmac(@P, N, @B, 20, U);
+  T := U;
+  For I := 2 To Iter Do
+  Begin
+    Hmac(@P, N, @U, 32, U);
+    For J := 0 To 31 Do T[J] := T[J] Xor U[J];
+  End;
+  Out_ := T;
+  For I := 0 To 67 Do P[I] := 0;
+  For J := 0 To 31 Do
+  Begin
+    U[J] := 0; T[J] := 0;
+  End;
+End;
+
+{ nouveau sel aleatoire et hachage du mot de passe }
+Procedure SshSetPassword(Const Pw : String);
+Begin
+  RandFill(@SshSalt, 16);
+  SshPbkdf2(Pw, @SshSalt, SshIter, SshHash);
+  SshHashOk := True;
+End;
+
+{ memes regles que SSHSRV : 1 a 32 caracteres, lettres sans accents,
+  chiffres, . _ - ; commence par une lettre ou un chiffre }
+Function SshUserOk(Const S : String) : Boolean;
+Var K : LongInt; Ok : Boolean;
+Begin
+  Ok := (Length(S) >= 1) And (Length(S) <= 32);
+  For K := 1 To Length(S) Do
+    If Not (((S[K] >= 'A') And (S[K] <= 'Z')) Or ((S[K] >= 'a') And (S[K] <= 'z')) Or
+            ((S[K] >= '0') And (S[K] <= '9')) Or (S[K] = '.') Or (S[K] = '_') Or (S[K] = '-')) Then Ok := False;
+  If Ok Then Ok := (S[1] <> '.') And (S[1] <> '_') And (S[1] <> '-');
+  SshUserOk := Ok;
+End;
+
+{ le serveur SSH va-t-il sur le disque construit ? (systeme et composants
+  de base seulement : il demarre avec le bureau) }
+Function SshActive(Content : LongInt) : Boolean;
+Begin
+  SshActive := SshOn And SshHashOk And (Content = CtSystem) And PExists(SrcRoot + 'SSHSRV.EXE');
+End;
+
+{ C:\SSHSRV\SSHSRV.USR et SSHSRV.CFG du disque construit }
+Function SshAddFiles : Boolean;
+Var D, K : LongInt; B : TBuf;
+Begin
+  SshAddFiles := False;
+  D := -1;
+  For K := 1 To NCount - 1 Do
+    If (NParent^[K] = 0) And NodeIsDir(K) And (UpStr(NName^[K]) = 'SSHSRV') Then D := K;
+  If D < 0 Then D := NodeAdd(0, 'SSHSRV', True, 0, HNow, $10);
+  If D < 0 Then Exit;
+  BufInit(B);
+  BufAdd(B, '; comptes du Serveur SSH : nom:tours:sel:PBKDF2-HMAC-SHA-256' + Crlf);
+  BufAdd(B, '; cree par l''Outil de migration (le mot de passe n''est pas enregistre)' + Crlf);
+  BufAdd(B, SshUser + ':' + IStr(SshIter) + ':' + HexLo(@SshSalt, 16) + ':' + HexLo(@SshHash, 32) + Crlf);
+  If NodeAddMem(D, 'SSHSRV.USR', B) < 0 Then Exit;
+  BufInit(B);
+  BufAdd(B, '; Serveur SSH d''OS/2-0 (SSHSRV)' + Crlf);
+  BufAdd(B, 'Port=' + IStr(SshPort) + Crlf);
+  BufAdd(B, 'IdleMinutes=30' + Crlf + 'MaxFailures=5' + Crlf + 'LockMinutes=5' + Crlf + 'AuthTries=3' + Crlf +
+            'LoginGrace=60' + Crlf + 'Shell=' + Crlf + 'Log=1' + Crlf);
+  If NodeAddMem(D, 'SSHSRV.CFG', B) < 0 Then Exit;
+  SshAddFiles := True;
+End;
+
 { CONFIG.SYS du disque construit : reglages de l'actuel (langue, pays,
   clavier, reseau, affichage, fuseau) et choix du contenu }
 Procedure MakeConfig(Content : LongInt; Var B : TBuf);
@@ -4531,6 +4633,11 @@ Begin
     W('REM Bureau a distance (RDP, NLA) : compte ' + RdpUser + ', port ' + IStr(RdpPort) + '.');
     W('RUN=C:\RDPSRV.EXE /START /MIN');
   End;
+  If SshActive(Content) Then
+  Begin
+    W('REM Serveur SSH (SSH-2 chiffre) : compte ' + SshUser + ', port ' + IStr(SshPort) + '.');
+    W('RUN=C:\SSHSRV.EXE /START /MIN');
+  End;
 End;
 
 { arbre des fichiers selon le contenu choisi }
@@ -4598,6 +4705,8 @@ Begin
       If (NParent^[K] = 0) And (UpStr(NName^[K]) = 'AIDE') Then Want := True;
     If Not Want Then Dummy := NodeAdd(0, 'AIDE', True, 0, HNow, $10);
   End;
+  { Serveur SSH : active par defaut pour AWS (choix de l'etape 5 garde) }
+  If Not SshTouched Then SshOn := MkAws;
   MakeConfig(Content, B);
   If NodeAddMem(0, 'CONFIG.SYS', B) < 0 Then Exit;
   If MkAws Then
@@ -4616,6 +4725,18 @@ Begin
                 ', NLA) ; seul le hachage NT du mot de passe est '#130'crit (C:\RDPSRV\RDPSRV.USR).')
   Else If RdpOn And (Content = CtSystem) And Not PExists(SrcRoot + 'RDPSRV.EXE') Then
     JobLog('Bureau '#133' distance : RDPSRV.EXE introuvable dans ' + SrcRoot + ' ; serveur RDP non install'#130'.');
+  If SshActive(Content) Then
+    If Not SshAddFiles Then
+    Begin
+      SrcErr := 'Impossible d''ajouter C:\SSHSRV (Serveur SSH) au disque.';
+      Exit;
+    End
+    Else JobLog('Serveur SSH : SSHSRV d'#130'marre avec OS/2-0 (port ' + IStr(SshPort) + ', compte ' + SshUser +
+                ') ; seul un PBKDF2 sal'#130' du mot de passe est '#130'crit (C:\SSHSRV\SSHSRV.USR).')
+  Else If SshOn And (Content = CtSystem) And Not PExists(SrcRoot + 'SSHSRV.EXE') Then
+    JobLog('Serveur SSH : SSHSRV.EXE introuvable dans ' + SrcRoot + ' ; serveur SSH non install'#130'.')
+  Else If SshOn And (Content = CtSystem) And Not SshHashOk Then
+    JobLog('Serveur SSH : aucun mot de passe choisi (SET SSH_PASSWORD ou /SSHPASSWORD:) ; serveur SSH non install'#130'.');
   If Not PExists(SrcRoot + 'OS2KRNL') Or Not PExists(SrcRoot + 'OS2LDR') Or Not PExists(SrcRoot + 'HPFS.IFS') Then
   Begin
     SrcErr := 'OS2LDR, OS2KRNL ou HPFS.IFS introuvable dans ' + SrcRoot;
@@ -9459,6 +9580,7 @@ Begin
   VirtName := 'OS2-0 (migration)'; VirtMem := 64; VirtOpen := True;
   AwsRegion := 'us-east-1'; OciRegion := 'ca-toronto-1'; AwsVolType := 'gp3';
   RdpUser := 'Administrateur'; RdpPort := RdpDefPort; RdpOn := False; RdpTouched := False; RdpHashOk := False;
+  SshUser := 'admin'; SshPort := SshDefPort; SshOn := False; SshTouched := False; SshHashOk := False;
   If Not ReadFileBuf(DataDir + '\MIGTOOLS.INI', B, 65536) Then Exit;
   JDest := SVal(IniLine(B, 'Destination'), DsFile);
   JContent := SVal(IniLine(B, 'Content'), CtSystem);
@@ -9479,6 +9601,9 @@ Begin
   S := IniLine(B, 'RdpUser'); If RdpUserOk(S) Then RdpUser := S;
   RdpPort := SVal(IniLine(B, 'RdpPort'), RdpDefPort);
   If (RdpPort < 1) Or (RdpPort > 65535) Then RdpPort := RdpDefPort;
+  S := IniLine(B, 'SshUser'); If SshUserOk(S) Then SshUser := S;
+  SshPort := SVal(IniLine(B, 'SshPort'), SshDefPort);
+  If (SshPort < 1) Or (SshPort > 65535) Then SshPort := SshDefPort;
   If (JDest < 0) Or (JDest > DsUsb) Then JDest := DsFile;
   If (JContent < 0) Or (JContent > 2) Then JContent := CtSystem;
   If (JFormat < 0) Or (JFormat >= NFormats) Then JFormat := FmVdi;
@@ -9503,6 +9628,8 @@ Begin
   W('VirtName', VirtName); W('VirtMemMb', IStr(VirtMem));
   { Bureau a distance : nom et port seulement (ni mot de passe ni hachage) }
   W('RdpUser', RdpUser); W('RdpPort', IStr(RdpPort));
+  { Serveur SSH : nom et port seulement (ni mot de passe ni hachage) }
+  W('SshUser', SshUser); W('SshPort', IStr(SshPort));
   Dummy := Ord(WriteFileBuf(DataDir + '\MIGTOOLS.INI', B.P, B.Len));
   BufFree(B);
 End;
@@ -9633,6 +9760,8 @@ Begin
   WriteLn('  /NAME:nom                nom de l''AMI ou de l''image OCI');
   WriteLn('  /RDPUSER:nom /RDPPORT:n  Bureau a distance (RDPSRV) sur le disque construit (contenu SYSTEM) ;');
   WriteLn('                           mot de passe : SET RDP_PASSWORD (ou /RDPPASSWORD:, visible) ; /NORDP');
+  WriteLn('  /SSHUSER:nom /SSHPORT:n  Serveur SSH (SSHSRV) sur le disque construit (actif par defaut pour AWS) ;');
+  WriteLn('                           mot de passe : SET SSH_PASSWORD (ou /SSHPASSWORD:, visible) ; /NOSSH');
   WriteLn('  /TEST                    verifier seulement la connexion au nuage');
   WriteLn('  /SECRET:cle /TOKEN:jeton /AUTHTOKEN:jeton  (deconseille : visibles dans la liste des processus)');
   WriteLn('  /SELFTEST                verifier les algorithmes');
@@ -9719,6 +9848,26 @@ Begin
       V := '';
     End
     Else If Copy(U, 1, 9) = '/RDPPORT:' Then RdpPort := SVal(V, RdpDefPort)
+    Else If Copy(U, 1, 9) = '/SSHUSER:' Then
+    Begin
+      If SshUserOk(V) Then SshUser := V;
+      SshOn := True; SshTouched := True;
+    End
+    Else If Copy(U, 1, 13) = '/SSHPASSWORD:' Then
+    Begin
+      If RdpPwProblem(V) = '' Then SshSetPassword(V)
+      Else WriteLn('Serveur SSH : ', RdpPwProblem(V));
+      V := '';
+    End
+    Else If Copy(U, 1, 9) = '/SSHPORT:' Then
+    Begin
+      SshPort := SVal(V, SshDefPort);
+      If (SshPort < 1) Or (SshPort > 65535) Then SshPort := SshDefPort;
+    End
+    Else If U = '/NOSSH' Then
+    Begin
+      SshOn := False; SshTouched := True;
+    End
     Else If U = '/NORDP' Then
     Begin
       RdpOn := False; RdpTouched := True;
@@ -9782,6 +9931,14 @@ Begin
     Else WriteLn('Bureau a distance (RDP_PASSWORD) : ', RdpPwProblem(S));
     S := '';
   End;
+  { mot de passe du Serveur SSH (SSHSRV) : SET SSH_PASSWORD }
+  S := PEnv('SSH_PASSWORD');
+  If (S <> '') And Not SshHashOk Then
+  Begin
+    If RdpPwProblem(S) = '' Then SshSetPassword(S)
+    Else WriteLn('Serveur SSH (SSH_PASSWORD) : ', RdpPwProblem(S));
+    S := '';
+  End;
   If OptCli And (JSizeMb = 0) Then JSizeMb := SuggestMb(JContent);
   If OptTest Then OptCli := True;
 End;
@@ -9843,8 +10000,8 @@ Const
   ClrRed = $C00000; ClrTeal = $008080;
   { assistant }
   WizW = 620; WizH = 450; WizX = 160;
-  StepName : Array[1..6] Of String[24] = ('Destination', 'Taille disque', 'Contenu', 'Bureau RDP',
-    'Connexion', 'Fabrication');
+  StepName : Array[1..7] Of String[24] = ('Destination', 'Taille disque', 'Contenu', 'Bureau RDP',
+    'Serveur SSH', 'Connexion', 'Fabrication');
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
@@ -10013,7 +10170,7 @@ Begin
   Else If JDone And JOk Then S := 'Termin'#130'e : ' + JResult
   Else If JDone And JobCancel Then S := 'Annul'#130'e par l''utilisateur.'
   Else If JDone Then S := #144'chec (voir le journal)'
-  Else S := 'Pr'#136't : Migration -> Assistant de migration (5 '#130'tapes).';
+  Else S := 'Pr'#136't : Migration -> Assistant de migration (7 '#130'tapes).';
   Txt(Hps, 20, 146, Copy(S, 1, (W - 40) Div 8), 0);
   If JRunning Or JDone Then ProgBar(Hps, 20, 170, W - 20, 192, ProgDone, ProgTot);
   If (LogNote <> '') And (PTicks - LogNoteT < 5000) Then
@@ -10443,7 +10600,7 @@ End;
 Procedure WizButtons;
 Begin
   Dummy := Btn(idBack, '< Pr'#130'c'#130'dent', WizX, WizH - 36, 120, False);
-  If WizPage < 6 Then Dummy := Btn(idNext, 'Suivant >', WizX + 130, WizH - 36, 120, True);
+  If WizPage < 7 Then Dummy := Btn(idNext, 'Suivant >', WizX + 130, WizH - 36, 120, True);
   Dummy := Btn(idClose, 'Fermer', WizW - 132, WizH - 36, 120, False);
   EnableId(idBack, (WizPage > 1) And Not JRunning);
 End;
@@ -10628,6 +10785,60 @@ Begin
         Else RdpEnable(RdpOn);
       End;
     5 :
+      Begin
+        If Not SshTouched Then SshOn := JDest = DsAws;
+        Lbl('Serveur SSH (ligne de commande '#133' distance) :', WizX, 10, 440);
+        Dummy := Ctl(WC_BUTTON, 'Activer le Serveur SSH (SSHSRV, SSH-2 chiffr'#130')', BS_AUTOCHECKBOX Or WS_TABSTOP,
+                     WizX + 10, 36, 400, 20, idR0 + 6);
+        GrayBg(WinWindowFromID(DlgCl, idR0 + 6));
+        If SshOn Then Dummy := WinSendMsg(WinWindowFromID(DlgCl, idR0 + 6), BM_SETCHECK, 1, 0);
+        Lbl('Nom d''utilisateur :', WizX + 10, 70, 160); Dummy := Entry(idE0, SshUser, WizX + 170, 70, 200, 0);
+        Lbl('Mot de passe :', WizX + 10, 98, 160);
+        Dummy := Entry(idE0 + 1, '', WizX + 170, 98, 200, ES_UNREADABLE);
+        Lbl('Confirmation :', WizX + 10, 126, 160);
+        Dummy := Entry(idE0 + 2, '', WizX + 170, 126, 200, ES_UNREADABLE);
+        Lbl('Port TCP :', WizX + 10, 154, 160); Dummy := Entry(idE0 + 3, IStr(SshPort), WizX + 170, 154, 70, 0);
+        Lbl('(22 par d'#130'faut)', WizX + 250, 154, 190);
+        Y := 186;
+        If JContent = CtWeb Then
+        Begin
+          Lbl('Serveur Web seulement : pas de Serveur SSH (il d'#130'marre', WizX, Y, 440);
+          Lbl('avec le bureau). Choisissez b) '#133' l'''#130'tape 3.', WizX, Y + 18, 440);
+        End
+        Else If JContent = CtAll Then
+        Begin
+          Lbl('Copie telle quelle du disque : le Serveur SSH et ses', WizX, Y, 440);
+          Lbl('comptes sont ceux de cet ordinateur (SSHSRV).', WizX, Y + 18, 440);
+        End
+        Else If Not PExists(SrcRoot + 'SSHSRV.EXE') Then
+          Lbl('SSHSRV.EXE introuvable dans ' + SrcRoot + '.', WizX, Y, 440)
+        Else
+        Begin
+          Lbl('Le serveur d'#130'marre avec OS/2-0 (RUN=C:\SSHSRV.EXE) :', WizX, Y, 440);
+          Lbl('CMD.EXE par ssh, toujours chiffr'#130' (curve25519, AES).', WizX, Y + 18, 440);
+          Lbl('Le mot de passe n''est pas enregistr'#130' : seul un PBKDF2', WizX, Y + 36, 440);
+          Lbl('sal'#130' va dans C:\SSHSRV\SSHSRV.USR du disque construit.', WizX, Y + 54, 440);
+          Y := Y + 78;
+          If SshHashOk Then
+          Begin
+            Lbl('Mot de passe d'#130'j'#133' choisi : laissez vide pour le garder.', WizX, Y, 440);
+            Y := Y + 22;
+          End;
+          If JDest = DsAws Then
+          Begin
+            Lbl('AWS : ouvrez le port 22 dans le groupe de s'#130'curit'#130',', WizX, Y, 440);
+            Lbl('pour votre adresse IP seulement ; ssh nom@IP publique.', WizX, Y + 18, 440);
+            Lbl('Empreinte de la cl'#130' : journal C:\SSHSRV\SSHSRV.LOG.', WizX, Y + 36, 440);
+          End;
+        End;
+        If (JContent <> CtSystem) Or Not PExists(SrcRoot + 'SSHSRV.EXE') Then
+        Begin
+          EnableId(idR0 + 6, False);
+          RdpEnable(False);
+        End
+        Else RdpEnable(SshOn);
+      End;
+    6 :
       If JDest = DsFile Then
       Begin
         Lbl('Aucune connexion n'#130'cessaire : l''image est '#130'crite dans', WizX, 14, 440);
@@ -10716,18 +10927,23 @@ Begin
         Dummy := Btn(idTestBtn, 'Tester la connexion', WizX, Y, 180, False);
         Dummy := LblId(idOk, TestMsg, WizX + 190, Y + 3, 250);
       End;
-    6 :
+    7 :
       Begin
         Lbl('R'#130'sum'#130' :', WizX, 6, 440);
-        Lbl('- ' + Copy(DsName[JDest], 1, 50), WizX + 10, 24, 430);
-        Lbl('- ' + CtName[JContent] + ', disque de ' + SizeStr(JSizeMb), WizX + 10, 41, 430);
-        Lbl('- ' + Copy(Dests, 1, 52), WizX + 10, 58, 430);
+        Lbl('- ' + Copy(DsName[JDest], 1, 50), WizX + 10, 22, 430);
+        Lbl('- ' + CtName[JContent] + ', disque de ' + SizeStr(JSizeMb), WizX + 10, 38, 430);
+        Lbl('- ' + Copy(Dests, 1, 52), WizX + 10, 54, 430);
         If RdpActive(JContent) Then S := 'activ'#130' (' + RdpUser + ', port ' + IStr(RdpPort) + ')'
         Else If JContent = CtAll Then S := 'celui du disque copi'#130
         Else S := 'd'#130'sactiv'#130;
-        Lbl('- Bureau RDP : ' + Copy(S, 1, 38), WizX + 10, 75, 430);
-        Dummy := Btn(idGo, 'D'#130'marrer la migration', WizX, 98, 200, True);
-        Dummy := Btn(idStop, 'Annuler la migration', WizX + 210, 98, 200, False);
+        Lbl('- Bureau RDP : ' + Copy(S, 1, 38), WizX + 10, 70, 430);
+        If (Not SshTouched) And (JDest = DsAws) Then SshOn := True;
+        If SshActive(JContent) Then S := 'activ'#130' (' + SshUser + ', port ' + IStr(SshPort) + ')'
+        Else If JContent = CtAll Then S := 'celui du disque copi'#130
+        Else S := 'd'#130'sactiv'#130;
+        Lbl('- Serveur SSH : ' + Copy(S, 1, 37), WizX + 10, 86, 430);
+        Dummy := Btn(idGo, 'D'#130'marrer la migration', WizX, 104, 200, True);
+        Dummy := Btn(idStop, 'Annuler la migration', WizX + 210, 104, 200, False);
         { barre de progression (PaintDlg) en 134-154, etat en 162, puis
           les boutons du journal et sa liste }
         Dummy := LblId(idOk, '', WizX, 162, 440);
@@ -10877,6 +11093,54 @@ Begin
         End;
       End;
     5 :
+      If (JContent = CtSystem) And PExists(SrcRoot + 'SSHSRV.EXE') Then
+      Begin
+        SshTouched := True;
+        SshOn := Checked(idR0 + 6);
+        S := CtlText(idE0);
+        If SshUserOk(S) Then SshUser := S;
+        If SshOn And Not WizQuiet Then
+        Begin
+          If Not SshUserOk(S) Then
+          Begin
+            Dummy := Ask('Nom d''utilisateur invalide : 1 '#133' 32 caract'#138'res, lettres sans accents, chiffres, . _ - ' +
+                         '(commence par une lettre ou un chiffre).', 'Serveur SSH', MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
+          V := SVal(CtlText(idE0 + 3), -1);
+          If (V < 1) Or (V > 65535) Then
+          Begin
+            Dummy := Ask('Le port TCP va de 1 '#133' 65535 (22 par d'#130'faut).', 'Serveur SSH', MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
+          If (V = RdpPort) And RdpActive(JContent) Then
+          Begin
+            Dummy := Ask('Le port ' + IStr(V) + ' est d'#130'j'#133' celui du Bureau '#133' distance.', 'Serveur SSH',
+                         MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
+          SshPort := V;
+          S := CtlRaw(idE0 + 1);
+          If Not ((S = '') And (CtlRaw(idE0 + 2) = '') And SshHashOk) Then
+          Begin
+            If S <> CtlRaw(idE0 + 2) Then
+            Begin
+              S := '';
+              Dummy := Ask('Les deux mots de passe ne sont pas identiques.', 'Serveur SSH', MB_OK Or MB_ICONERROR);
+              Exit;
+            End;
+            If RdpPwProblem(S) <> '' Then
+            Begin
+              Dummy := Ask(RdpPwProblem(S) + ' (comme pour SSHSRV)', 'Serveur SSH', MB_OK Or MB_ICONERROR);
+              S := '';
+              Exit;
+            End;
+            SshSetPassword(S);
+            S := '';
+          End;
+        End;
+      End;
+    6 :
       If JDest = DsUsb Then
       Begin
         K := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
@@ -10949,7 +11213,7 @@ Procedure OpenWizard;
 Begin
   If JSizeMb = 0 Then JSizeMb := SuggestMb(JContent);
   TestMsg := '';
-  If JRunning Then WizPage := 6 Else WizPage := 1;
+  If JRunning Then WizPage := 7 Else WizPage := 1;
   FbMode := False;
   DlgOpen(10, 'Assistant de migration', WizW, WizH);
   WizShow;
@@ -10966,7 +11230,7 @@ Begin
   End;
   WizPage := WizPage + Delta;
   If WizPage < 1 Then WizPage := 1;
-  If WizPage > 6 Then WizPage := 6;
+  If WizPage > 7 Then WizPage := 7;
   WizShow;
 End;
 
@@ -10974,7 +11238,7 @@ End;
 Procedure WizTick;
 Var H : LongInt;
 Begin
-  If (DlgKind <> 10) Or (WizPage <> 6) Or FbMode Then Exit;
+  If (DlgKind <> 10) Or (WizPage <> 7) Or FbMode Then Exit;
   { message du journal (copie, enregistrement) laisse 4 s }
   If (LogNote <> '') And (PTicks - LogNoteT < 4000) Then
   Else If JRunning Then SetCtl(idOk, Copy(ProgText, 1, 60))
@@ -11007,14 +11271,14 @@ Begin
     { colonne des etapes, a la maniere de l'installation d'OS/2 }
     Bar(Hps, 0, 0, WizX - 14, PaintH, ClrTeal);
     Txt(Hps, 10, 12, 'Migration', ClrWhite);
-    For K := 1 To 6 Do
+    For K := 1 To 7 Do
     Begin
       If K = WizPage Then Bar(Hps, 4, 34 + K * 30 - 4, WizX - 18, 34 + K * 30 + 20, ClrNavy);
       If K < WizPage Then Txt(Hps, 10, 34 + K * 30, IStr(K) + '. ' + Copy(StepName[K], 1, 13), $C0FFC0)
       Else Txt(Hps, 10, 34 + K * 30, IStr(K) + '. ' + Copy(StepName[K], 1, 13), ClrWhite);
     End;
     Txt(Hps, 10, PaintH - 30, 'OS/2-0', ClrWhite);
-    If (WizPage = 6) And (JRunning Or JDone) And Not FbMode Then ProgBar(Hps, WizX, 134, WizX + 440, 154, ProgDone, ProgTot);
+    If (WizPage = 7) And (JRunning Or JDone) And Not FbMode Then ProgBar(Hps, WizX, 134, WizX + 440, 154, ProgDone, ProgTot);
   End;
   Dummy := WinEndPaint(Hps);
 End;
@@ -11276,7 +11540,7 @@ Procedure LogTell(Msg : String);
 Begin
   LogNote := Msg;
   LogNoteT := PTicks;
-  If (DlgKind = 10) And (WizPage = 6) And Not FbMode Then SetCtl(idOk, Copy(Msg, 1, 54));
+  If (DlgKind = 10) And (WizPage = 7) And Not FbMode Then SetCtl(idOk, Copy(Msg, 1, 54));
   Dummy := WinInvalidateRect(MainCl, 0, 0);
 End;
 
@@ -11343,7 +11607,7 @@ Begin
   FbMode := True;
   If FromMain Then
   Begin
-    WizPage := 6;
+    WizPage := 7;
     Case Purpose Of
       1 : DlgOpen(10, 'Enregistrer le journal', WizW, WizH);
       2 : DlgOpen(10, 'Droits JSON d''AWS', WizW, WizH);
@@ -11378,7 +11642,7 @@ Begin
     BufAdd(B, 'contenu du fichier, Suivant, nommer (OS2-0-Migration), Cr'#130'er.'#10#10);
     BufAdd(B, 'Ou, avec la CLI d''AWS :'#10'  aws iam put-user-policy --user-name <utilisateur> ');
     BufAdd(B, '--policy-name OS2-0-Migration --policy-document file://' + Copy(Name, Length(FileDir(Name)) + 1, 80) + #10#10);
-    BufAdd(B, 'Puis : Migration -> Assistant, '#130'tape 4, Tester la connexion.');
+    BufAdd(B, 'Puis : Migration -> Assistant, '#130'tape 6, Tester la connexion.');
     Dummy := AskBuf(B, 'Droits AWS (IAM)', MB_OK Or MB_ICONINFO);
   End
   Else
@@ -11394,7 +11658,7 @@ Begin
     If Copy(OciCompartment, 1, 18) <> 'ocid1.compartment.' Then
       BufAdd(B, 'Les droits portent sur tout le locataire (tenancy) : remplacez "tenancy" par "compartment <nom>" ' +
                 'pour les limiter '#133' un compartiment.'#10);
-    If OciBucket = '' Then BufAdd(B, 'Aucun seau indiqu'#130' (Assistant, '#130'tape 4) : les objets de tous les seaux sont permis.');
+    If OciBucket = '' Then BufAdd(B, 'Aucun seau indiqu'#130' (Assistant, '#130'tape 6) : les objets de tous les seaux sont permis.');
     Dummy := AskBuf(B, 'Strat'#130'gie d''Oracle Cloud', MB_OK Or MB_ICONINFO);
   End;
   BufFree(B);
@@ -11455,7 +11719,7 @@ Begin
   Else If FbMode And (Vk = VK_ESC) Then FbEnd(False)
   Else If (Vk = VK_ENTER) Or (Vk = VK_NEWLINE) Then
   Begin
-    If WizPage < 6 Then Dummy := WinPostMsg(DlgCl, WM_COMMAND, idNext, 0);
+    If WizPage < 7 Then Dummy := WinPostMsg(DlgCl, WM_COMMAND, idNext, 0);
   End
   Else If Vk = VK_ESC Then Dummy := WinPostMsg(DlgCl, WM_COMMAND, idClose, 0);
 End;
@@ -11468,7 +11732,7 @@ Begin
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
     WM_CONTEXTMENU :
       { bouton 2 sur la liste du journal (page 5) : la ligne est choisie }
-      If (Not FbMode) And (WizPage = 6) Then
+      If (Not FbMode) And (WizPage = 7) Then
         LogMenu(WinWindowFromID(DlgCl, idLog), DlgCl, Mp1 And $FFFF, (Mp1 Shr 16) And $FFFF,
                 WinSendMsg(WinWindowFromID(DlgCl, idLog), LM_QUERYSELECTION, -1, 0));
     WM_MENUEND : CtxOpen := False;
@@ -11483,6 +11747,7 @@ Begin
         Else If (Mp1 And $FFFF) = idFbAll Then FbFill;
       End
       Else If ((Mp1 And $FFFF) = idR0 + 5) And (WizPage = 4) Then RdpEnable(Checked(idR0 + 5))
+      Else If ((Mp1 And $FFFF) = idR0 + 6) And (WizPage = 5) Then RdpEnable(Checked(idR0 + 6))
       Else If ((Mp1 And $FFFF) = idR0 + 4) And (WizPage = 1) Then
       Begin
         { cle USB : ni format ni fichier }
@@ -11524,7 +11789,7 @@ Begin
         idClose, idOk :
           Begin
             WizQuiet := True;
-            If WizPage < 6 Then Dummy := Ord(WizRead);
+            If WizPage < 7 Then Dummy := Ord(WizRead);
             WizQuiet := False;
             DlgClose;
           End;
@@ -11659,7 +11924,7 @@ Begin
           cmStart :
             Begin
               OpenWizard;
-              WizPage := 6;
+              WizPage := 7;
               WizShow;
             End;
           cmCancel :
@@ -11668,7 +11933,7 @@ Begin
           cmTest :
             Begin
               OpenWizard;
-              WizPage := 5;
+              WizPage := 6;
               WizShow;
             End;
           cmLog : OpenLog;

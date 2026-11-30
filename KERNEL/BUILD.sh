@@ -311,6 +311,15 @@ echo "== Serveur Web (OS2PC : APPS/WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, consol
 #   fpc -Mtp -O1 -ordpsrv APPS/RDPSRV.PAS
 echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 "$W/os2pc" -Q "$ROOT/APPS/RDPSRV.PAS" "$W/cd/RDPSRV.EXE"
+# Serveur SSH (dossier Outils reseau) : un seul source, APPS/SSHSRV.PAS (SSH-2
+# toujours chiffre : curve25519-sha256, ecdsa-sha2-nistp256, aes128-gcm/ctr,
+# hmac-sha2-256, echange strict ; compte et mot de passe PBKDF2 ; session CMD.EXE
+# dans un pseudo-terminal du noyau ; fenetre de PM ; SSHSRV /? pour les parametres ;
+# ligne RUN=...SSHSRV.EXE /START de CONFIG.SYS pour le demarrer avec OS/2) ; il se
+# compile aussi avec Free Pascal pour les essais sous Linux (/bin/sh au lieu de CMD) :
+#   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
+echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
 # Outil de migration (dossier Systeme OS/2) : un seul source, APPS/MIGTOOLS.PAS
 # (images de disque RAW, VHD, VDI, VMDK, QCOW2 ; AWS : EBS direct et AMI ; Oracle
 # OCI : Object Storage et image personnalisee ; HTTPS ecrit en Pascal avec
