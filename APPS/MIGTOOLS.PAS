@@ -8033,6 +8033,77 @@ Begin
 End;
 
 { instantane EBS de la source (blocs de 512 Ko non vides), puis AMI }
+{ « Tout le disque » vers le nuage : le systeme part tel quel ; dire ce
+  qui lui manque pour EC2/OCI (pilotes, adresse fixe, console serie) }
+Function FileHas(Name, Pat : String) : Boolean;
+Var B : TBuf; K, J : LongInt; Ok : Boolean;
+Begin
+  FileHas := False;
+  If Not ReadFileBuf(Name, B, 4194304) Then Exit;
+  For K := 0 To B.Len - Length(Pat) Do
+    If B.P^[K] = Ord(Pat[1]) Then
+    Begin
+      Ok := True;
+      For J := 2 To Length(Pat) Do
+        If Ok And (B.P^[K + J - 1] <> Ord(Pat[J])) Then Ok := False;
+      If Ok Then
+      Begin
+        FileHas := True;
+        Break;
+      End;
+    End;
+  BufFree(B);
+End;
+
+Procedure CopyCloudCheck;
+Var B : TBuf; K : LongInt; L, U, Bad : String; N : LongInt;
+Begin
+  If (JContent <> CtAll) Or Not MkCloud Then Exit;
+  N := 0;
+  JobLog('Tout le disque : le syst'#138'me de ' + SrcRoot + ' part tel quel (CONFIG.SYS, pilotes, noyau). ' +
+         'Pour le nuage, b) Syst'#138'me et composants de base pr'#130'pare tout (pilotes, DHCP, comptes RDP/SSH).');
+  If MkAws And Not PExists(SrcRoot + 'ENA.DLL') Then
+  Begin
+    JobLog('Attention : ' + SrcRoot + 'ENA.DLL absent : pas de r'#130'seau sur les instances Nitro (t3, m5...).');
+    Inc(N);
+  End;
+  If MkAws And Not PExists(SrcRoot + 'XENNET.DLL') Then
+  Begin
+    JobLog('Attention : ' + SrcRoot + 'XENNET.DLL absent : pas de r'#130'seau sur les instances Xen (t2...).');
+    Inc(N);
+  End;
+  If Not FileHas(SrcRoot + 'OS2KRNL', 'console serie (COM1) prete') Then
+  Begin
+    JobLog('Attention : noyau ' + SrcRoot + 'OS2KRNL ancien : console s'#130'rie absente ou muette sur EC2 Nitro ' +
+           '(mettez OS/2-0 '#133' jour, ou choisissez b).');
+    Inc(N);
+  End;
+  If ReadFileBuf(SrcRoot + 'CONFIG.SYS', B, 65536) Then
+  Begin
+    L := '';
+    For K := 0 To B.Len Do
+      If (K = B.Len) Or (B.P^[K] = 10) Then
+      Begin
+        U := UpStr(Trim(L));
+        Bad := '';
+        If (Copy(U, 1, 14) = 'SET NETDRIVER=') And (Pos('ENA', U) = 0) And (Pos('XENNET', U) = 0) Then
+          Bad := 'pilote r'#130'seau impos'#130' (' + Copy(Trim(L), 15, 40) + ') : la carte du nuage ne sera pas utilis'#130'e'
+        Else If Copy(U, 1, 14) = 'SET IP_ADDRESS' Then Bad := 'adresse IP fixe : le nuage donne l''adresse par DHCP'
+        Else If (Copy(U, 1, 18) = 'SET SERIALCONSOLE=') And (Pos('NON', U) + Pos('OFF', U) > 0) Then
+          Bad := 'console s'#130'rie d'#130'sactiv'#130'e';
+        If Bad <> '' Then
+        Begin
+          JobLog('Attention : CONFIG.SYS : ' + Bad + '.');
+          Inc(N);
+        End;
+        L := '';
+      End
+      Else If (B.P^[K] <> 13) And (Length(L) < 250) Then L := L + Chr(B.P^[K]);
+    BufFree(B);
+  End;
+  If N = 0 Then JobLog('Syst'#138'me copi'#130' v'#130'rifi'#130' : pilotes du nuage, noyau et CONFIG.SYS conviennent.');
+End;
+
 Function RunAwsJob : Boolean;
 Var Body, Hd, St, Cs, Acc, Arn, Ph : String; Gib, Idx, NChunk, Lba, N, Half, Blk, Sent, Try_, Wait, T0 : LongInt;
     H : TB32; Data, Ok, BlkSigned, BlkSwitched : Boolean; Q : PBytes; Bd : TBuf;
@@ -8070,6 +8141,7 @@ Begin
   Else JobLog('Droits IAM non v'#130'rifiables d''avance (' + AwsErr + ') : ils le seront '#133' chaque '#130'tape.');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
   MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  CopyCloudCheck;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -8255,6 +8327,9 @@ Begin
          'sur Nitro (pas sur t2). Le disque y est NVMe : OS/2-0 le lit par l''INT 13h du BIOS.');
   JobLog('Console s'#130'rie : activez-la une fois par compte (EC2 -> Param'#138'tres du compte -> Acc'#138's '#133' la console ' +
          's'#130'rie EC2) ; droit IAM ec2-instance-connect:SendSerialConsoleSSHPublicKey.');
+  JobLog('Console s'#130'rie : l'''#130'cran reste noir tant qu''aucune touche n''est envoy'#130'e : appuyez sur Entr'#130'e ' +
+         '(CMD.EXE s''ouvre). Pour voir si OS/2-0 a d'#130'marr'#130' : Actions -> Surveiller -> Obtenir le journal ' +
+         'syst'#138'me, ou Obtenir une capture d'''#130'cran de l''instance.');
   JobLog('R'#130'seau : ENA.DLL (Nitro) ou XENNET.DLL (Xen) selon le type, adresse par DHCP ; RDP et Serveur Web ' +
          'joignables si le groupe de s'#130'curit'#130' ouvre leurs ports.');
   JResult := AwsAmi;
@@ -8804,6 +8879,7 @@ Begin
   End;
   ProgSet(0, 1, 'Pr'#130'paration de la source');
   MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  CopyCloudCheck;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -9061,6 +9137,7 @@ Begin
   JobLog('Cl'#130' USB : ' + UsbName(JUsb) + ' (INT 13h du BIOS).');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
   MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  CopyCloudCheck;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
@@ -9151,6 +9228,7 @@ Begin
   RunFileJob := False;
   ProgSet(0, 1, 'Pr'#130'paration de la source');
   MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  CopyCloudCheck;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
     JobLog('Erreur : ' + SrcErr + '.');
