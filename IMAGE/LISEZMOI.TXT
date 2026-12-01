@@ -2033,6 +2033,27 @@ Parametres d'ARGOS-TRANSLATE : -f/--from-lang, -t/--to-lang, -l/--list,
 sans fenetre (/E:UTF8, /E:BOM, /E:850).
   OS2PC APPS\TRANSLAT.PAS                   -> TRANSLAT.EXE
 
+CorailDRAW (CORELDRW.EXE, dossier Productivite)
+-----------------------------------------------
+Logiciel de dessin vectoriel (clone de CorelDRAW) : CORELDRW.PAS du
+depot CloneDRAW porte vers le Presentation Manager (source
+APPS\CORELDRW.PAS). Courbes de Bezier, formes, texte, remplissages
+unis, degrades et motifs, contours, ombre, extrusion, calques, pages,
+reperes, operations booleennes, melange, contour, enveloppes,
+annuler/retablir. Fichiers : CDR (natif, CorelDRAW 5 a 9), WPG, SVG,
+importation DXF EPS PDF AI WMF EMF BMP PCX PNG GIF TIFF JPEG,
+exportation SVG PDF EPS DXF WMF BMP PNG et CDR 9. Barre de menus et
+menu contextuel de PM, barre d'icones et boite a outils en boutons de
+PM, barre de proprietes avec des champs de saisie (X, Y, largeur,
+hauteur en mm, Entree pour appliquer), barres de defilement de PM,
+palette (clic : remplissage, clic droit : contour), boites de dialogue
+de PM (fichiers, couleurs, calques, saisie, listes). Raccourcis :
+Ctrl+N/O/S, Ctrl+Z/Y, Ctrl+X/C/V, F1 aide, F4 page entiere, F9 apercu,
+lettres des outils (P, N, Z, H, L, Y, B, R, E, G, S, T, K, F).
+Parametres : CORELDRW fichier ; /CONVERT entree sortie (sans fenetre) ;
+/SAMPLES (exemples) ; /TEST (essais, resultats sur COM1).
+  OS2PC APPS\CORELDRW.PAS                   -> CORELDRW.EXE
+
 OpenGL (OPENGL.DLL) et Essai OpenGL (GLTEST.EXE, dossier Multimedia)
 ---------------------------------------------------------------------
 OpenGL 1.1 en rendu logiciel (source DLL\OPENGL.PAS, porte de

@@ -91,6 +91,9 @@
 #     et APPS/NOTEPAD.PAS (Bloc-notes de Pasdows 95) (dossier Productivite
 #     du bureau), APPS/OS2DBG.PAS (OS2-Zero Debugger, dossier Developer
 #     Kit) ;
+#     APPS/CORELDRW.PAS (CorailDRAW, dessin vectoriel porte du depot
+#     CloneDRAW : menus, boutons, champs de saisie et boites de PM ; dossier
+#     Productivite du bureau) ;
 #  3f. compile APPS/NC.PAS (North Commander, gestionnaire de fichiers a
 #     deux panneaux d'apres NC.PAS du depot NORTONCOMMANDER-0, dossier
 #     Systeme OS2-Zero du bureau) ;
@@ -222,6 +225,9 @@ for B in MAXIMIZE SIMPLY ACROBAT NEWS POWERPNT NOTEPAD OS2DBG; do
   "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
   echo "   $B.EXE"
 done
+echo "== CorailDRAW (OS2PC : APPS/CORELDRW.PAS, dessin vectoriel du depot CloneDRAW, dossier Productivite)"
+"$W/os2pc" -Q "$ROOT/APPS/CORELDRW.PAS" "$W/cd/CORELDRW.EXE" > "$W/CORELDRW.log" 2>&1 || { cat "$W/CORELDRW.log"; exit 1; }
+echo "   CORELDRW.EXE"
 echo "== OS2PC.EXE (compilateur natif : OS2PC.PAS compile par OS2PC) et exemples de Pascal Developer"
 "$W/os2pc" -Q "$ROOT/TOOLS/OS2PC.PAS" "$W/cd/OS2PC.EXE"
 cp "$ROOT"/IMAGE/EXEMPLES/*.PAS "$W/cd/"
