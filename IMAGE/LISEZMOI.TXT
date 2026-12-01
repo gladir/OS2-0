@@ -22,7 +22,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               BLACKJAK.EXE, BLOX.EXE, GOLF.EXE, FROGGER.EXE, HANGMAN.EXE,
               LIGHTS.EXE, LUNAR.EXE, BOSTON.EXE, CANNONBA.EXE, BINGO.EXE,
               CRAPS.EXE, ROULETTE.EXE, XIANGQI.EXE, TTT3D.EXE, PATIENCE.EXE,
-              PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE,
+              PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE,
               ASTRO.EXE,
@@ -146,6 +146,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC ANAGRAM.PAS                         -> ANAGRAM.EXE (Anagramme)
   OS2PC 1942.PAS                            -> 1942.EXE (Aviation de 1942)
   OS2PC KENO.PAS                            -> KENO.EXE (Keno)
+  OS2PC LODERUNN.PAS                        -> LODERUNN.EXE (Coureur de filons)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
   OS2PC APPS\REVES.PAS                      -> REVES.EXE (Onirologie)
@@ -1383,6 +1384,12 @@ traditionnels, composant Jeux de l'installation) :
   probabilites calculees (retour theorique de 68 a 75 %), tirages
   consecutifs, statistiques (F3). Realise a partir du prototype
   KENO.PAS (7iles). /SEED:n, /AUTO, /NOSOUND, /TEST.
+  Coureur de filons (LODERUNN.EXE) : ramasser l'or, creuser la brique
+  (Z a gauche, X a droite) pour pieger les gardiens ou descendre ; les
+  trous se referment ; echelles de sortie quand tout l'or est pris.
+  20 niveaux originaux verifies par un solveur, cordes, pieges, trois
+  vitesses de gardiens, demonstration. Realise a partir du prototype
+  LODERUNN.PAS (7iles). /SEED:n, /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
