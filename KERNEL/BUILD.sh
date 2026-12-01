@@ -39,7 +39,8 @@
 #     de la NES : 32 etapes, loopings, medailles POW, forteresses ; produit 1942.EXE),
 #     KENO.PAS (Keno, d'apres le prototype de 7iles : 20 numeros sur 80, table des
 #     gains et probabilites, boulier a air), LODERUNN.PAS (Coureur de filons :
-#     creuser, trous qui se referment, gardiens, 20 niveaux verifies par un solveur), et
+#     creuser, trous qui se referment, gardiens, 20 niveaux verifies par un solveur),
+#     ARRAYP.PAS (Casse-tete de fleches : grilles de fleches toujours gagnables), et
 #     DIGAUDIO.PAS (Audio numerique, dossier Multimedia), MP3PLAY.PAS
 #     (Lecteur MP3 : decodeur, liste de lecture et egaliseur dans le meme
 #     fichier, dossier Multimedia ; son exemple IMAGE/MUSIQUE/*.MP3 est
