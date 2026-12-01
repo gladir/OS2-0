@@ -2662,7 +2662,7 @@ L'interface que la version DOS dessinait elle-même (unités Graph, Crt et PtcMo
 	</tr>
 	<tr>
 		<td align="center"><img src="IMAGE/CORELDRW_APROPOS.png" width="400" alt="CorailDRAW : À propos"><br><i>À propos de CorailDRAW</i></td>
-		<td></td>
+		<td align="center"><img src="IMAGE/CORELDRW_DOSSIER.png" width="400" alt="Le dossier Productivité avec CorailDRAW"><br><i>Le dossier Productivité du bureau</i></td>
 	</tr>
 </table>
 
