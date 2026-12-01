@@ -94,6 +94,9 @@
 #     APPS/CORELDRW.PAS (CorailDRAW, dessin vectoriel porte du depot
 #     CloneDRAW : menus, boutons, champs de saisie et boites de PM ; dossier
 #     Productivite du bureau) ;
+#     APPS/PSP.PAS (PhotoEditor, retouche d'images portee du depot
+#     CloneDRAW : menus, boutons, champs de saisie et boites de PM, boites
+#     specialisees dans des cadres de PM ; dossier Productivite du bureau) ;
 #  3f. compile APPS/NC.PAS (North Commander, gestionnaire de fichiers a
 #     deux panneaux d'apres NC.PAS du depot NORTONCOMMANDER-0, dossier
 #     Systeme OS2-Zero du bureau) ;
@@ -228,6 +231,9 @@ done
 echo "== CorailDRAW (OS2PC : APPS/CORELDRW.PAS, dessin vectoriel du depot CloneDRAW, dossier Productivite)"
 "$W/os2pc" -Q "$ROOT/APPS/CORELDRW.PAS" "$W/cd/CORELDRW.EXE" > "$W/CORELDRW.log" 2>&1 || { cat "$W/CORELDRW.log"; exit 1; }
 echo "   CORELDRW.EXE"
+echo "== PhotoEditor (OS2PC : APPS/PSP.PAS, retouche d'images du depot CloneDRAW, dossier Productivite)"
+"$W/os2pc" -Q "$ROOT/APPS/PSP.PAS" "$W/cd/PSP.EXE" > "$W/PSP.log" 2>&1 || { cat "$W/PSP.log"; exit 1; }
+echo "   PSP.EXE"
 echo "== OS2PC.EXE (compilateur natif : OS2PC.PAS compile par OS2PC) et exemples de Pascal Developer"
 "$W/os2pc" -Q "$ROOT/TOOLS/OS2PC.PAS" "$W/cd/OS2PC.EXE"
 cp "$ROOT"/IMAGE/EXEMPLES/*.PAS "$W/cd/"

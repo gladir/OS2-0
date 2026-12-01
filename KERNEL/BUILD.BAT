@@ -93,6 +93,11 @@ REM CorailDRAW : dessin vectoriel porte du depot CloneDRAW (menus, boutons,
 REM champs de saisie et boites de PM), dossier Productivite du bureau
 ..\BUILD\OS2PC -Q ..\APPS\CORELDRW.PAS ..\BUILD\CD\CORELDRW.EXE
 IF NOT EXIST ..\BUILD\CD\CORELDRW.EXE GOTO ERREUR
+ECHO == PhotoEditor (OS2PC : APPS\PSP.PAS)
+REM PhotoEditor : retouche d'images portee du depot CloneDRAW (menus,
+REM boutons, champs de saisie et boites de PM), dossier Productivite
+..\BUILD\OS2PC -Q ..\APPS\PSP.PAS ..\BUILD\CD\PSP.EXE
+IF NOT EXIST ..\BUILD\CD\PSP.EXE GOTO ERREUR
 REM nom 8.3 sur le CD-ROM (ISO 9660 niveau 1)
 IF EXIST ..\BUILD\CD\LAUNCHPAD.EXE MOVE /Y ..\BUILD\CD\LAUNCHPAD.EXE ..\BUILD\CD\LAUNCHPD.EXE > NUL
 ECHO == OS2PC.EXE (compilateur natif : OS2PC.PAS compile par OS2PC) et exemples de Pascal Developer
