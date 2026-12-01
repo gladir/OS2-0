@@ -22,7 +22,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               BLACKJAK.EXE, BLOX.EXE, GOLF.EXE, FROGGER.EXE, HANGMAN.EXE,
               LIGHTS.EXE, LUNAR.EXE, BOSTON.EXE, CANNONBA.EXE, BINGO.EXE,
               CRAPS.EXE, ROULETTE.EXE, XIANGQI.EXE, TTT3D.EXE, PATIENCE.EXE,
-              PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE,
+              PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE,
               ASTRO.EXE,
@@ -144,6 +144,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC SOCCER.PAS                          -> SOCCER.EXE (Soccer)
   OS2PC 747.PAS                             -> 747.EXE (Loto 7/47)
   OS2PC ANAGRAM.PAS                         -> ANAGRAM.EXE (Anagramme)
+  OS2PC 1942.PAS                            -> 1942.EXE (Aviation de 1942)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
   OS2PC APPS\REVES.PAS                      -> REVES.EXE (Onirologie)
@@ -1366,6 +1367,15 @@ traditionnels, composant Jeux de l'installation) :
   parties de 10 ou 20 mots, trois niveaux, chronometre, score et record.
   Realise a partir du prototype ANAGRAM.PAS (7iles). /SEED:n, /AUTO,
   /NOSOUND, /TEST.
+  Aviation de 1942 (1942.EXE) : tir a defilement vertical selon les
+  regles du 1942 de la NES : 32 etapes du decollage d'un porte-avions a
+  l'appontage sur un autre (prime selon le taux d'avions abattus),
+  vagues d'escadrilles, bombardiers, forteresse volante toutes les 4
+  etapes, 3 loopings par etape (X), escadrille rouge et medailles POW
+  (4 canons, ailiers, eclair, looping, avion, points). Fleches, X,
+  Espace, P, Entree ; tir automatique, trois niveaux, demonstration.
+  Realise a partir du prototype 1942.PAS (7iles). /SEED:n, /AUTO,
+  /ETAPE:n, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
