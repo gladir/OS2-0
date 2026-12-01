@@ -186,6 +186,7 @@ Const
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
   IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118; IC_MIGTOOLS = 119;
   IC_SSHSRV = 120; IC_ARCHITEC = 121; IC_SOCCER = 122; IC_LOTO747 = 123; IC_ANAGRAM = 124; IC_AVIA1942 = 125; IC_KENO = 126; IC_LODERUN = 127; IC_ARRAYP = 128;
+  IC_MARSIEN = 129;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1484,7 +1485,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO ') > 0 Then GameGenre := 5;
 End;
@@ -1737,6 +1738,8 @@ Begin
           Dummy := NewItem(V, IC_LODERUN, OB_GAME, 'Coureur de filons', 'C:\LODERUNN.EXE');
         If FileExists('C:\ARRAYP.EXE') Then
           Dummy := NewItem(V, IC_ARRAYP, OB_GAME, 'Casse-t'#136'te de fl'#138'ches', 'C:\ARRAYP.EXE');
+        If FileExists('C:\MARSIEN.EXE') Then
+          Dummy := NewItem(V, IC_MARSIEN, OB_GAME, 'Les bulles du marsien', 'C:\MARSIEN.EXE');
         If FileExists('C:\PLOMBIER.EXE') Then Dummy := NewItem(V, IC_PLOMBIER, OB_GAME, 'Le Plombier', 'C:\PLOMBIER.EXE');
       End;
     VK_PRODUCT :
@@ -2482,6 +2485,27 @@ Begin
         GDisc(Hps, X + 23, Y + 23, 1, CLR_BLACK);
         GBox(Hps, X + 7, Y + 20, X + 9, Y + 23, CLR_RED, DRO_FILL);
         GBox(Hps, X + 7, Y + 18, X + 9, Y + 19, CLR_YELLOW, DRO_FILL);
+      End;
+    IC_MARSIEN :
+      Begin
+        { ciel de nuit, soucoupe volante, petit marsien vert et une bulle }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKBLUE, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 25, 3, CLR_CYAN);
+        GBox(Hps, X + 5, Y + 21, X + 26, Y + 23, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 9, Y + 20, X + 22, Y + 20, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 8, Y + 22, X + 9, Y + 22, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 15, Y + 22, X + 16, Y + 22, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 22, Y + 22, X + 23, Y + 22, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 4, Y + 28, X + 4, Y + 28, CLR_WHITE, DRO_FILL); GBox(Hps, X + 27, Y + 17, X + 27, Y + 17, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 8, Y + 13, X + 6, Y + 17, CLR_GREEN); GLn(Hps, X + 14, Y + 13, X + 16, Y + 17, CLR_GREEN);
+        GDisc(Hps, X + 6, Y + 17, 1, CLR_YELLOW); GDisc(Hps, X + 16, Y + 17, 1, CLR_YELLOW);
+        GDisc(Hps, X + 11, Y + 8, 5, CLR_GREEN);
+        GBox(Hps, X + 8, Y + 8, X + 9, Y + 10, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 13, Y + 8, X + 14, Y + 10, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 10, Y + 5, X + 12, Y + 5, CLR_DARKGREEN);
+        GDisc(Hps, X + 24, Y + 9, 5, CLR_CYAN);
+        GDisc(Hps, X + 24, Y + 9, 4, CLR_DARKBLUE);
+        GBox(Hps, X + 22, Y + 11, X + 23, Y + 12, CLR_WHITE, DRO_FILL);
       End;
     IC_ARRAYP :
       Begin
