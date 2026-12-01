@@ -40,7 +40,9 @@
 #     KENO.PAS (Keno, d'apres le prototype de 7iles : 20 numeros sur 80, table des
 #     gains et probabilites, boulier a air), LODERUNN.PAS (Coureur de filons :
 #     creuser, trous qui se referment, gardiens, 20 niveaux verifies par un solveur),
-#     ARRAYP.PAS (Casse-tete de fleches : grilles de fleches toujours gagnables), et
+#     ARRAYP.PAS (Casse-tete de fleches : grilles de fleches toujours gagnables),
+#     MARSIEN.PAS (Les bulles du marsien : jeu de plates-formes a bulles, 5 niveaux,
+#     la soucoupe atterrit sur l'immeuble et aspire les ennemis emprisonnes), et
 #     DIGAUDIO.PAS (Audio numerique, dossier Multimedia), MP3PLAY.PAS
 #     (Lecteur MP3 : decodeur, liste de lecture et egaliseur dans le meme
 #     fichier, dossier Multimedia ; son exemple IMAGE/MUSIQUE/*.MP3 est

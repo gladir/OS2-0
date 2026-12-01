@@ -23,6 +23,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               LIGHTS.EXE, LUNAR.EXE, BOSTON.EXE, CANNONBA.EXE, BINGO.EXE,
               CRAPS.EXE, ROULETTE.EXE, XIANGQI.EXE, TTT3D.EXE, PATIENCE.EXE,
               PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE, ARRAYP.EXE,
+              MARSIEN.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE,
               ASTRO.EXE,
@@ -148,6 +149,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC KENO.PAS                            -> KENO.EXE (Keno)
   OS2PC LODERUNN.PAS                        -> LODERUNN.EXE (Coureur de filons)
   OS2PC ARRAYP.PAS                          -> ARRAYP.EXE (Casse-tete de fleches)
+  OS2PC MARSIEN.PAS                         -> MARSIEN.EXE (Les bulles du marsien)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
   OS2PC APPS\REVES.PAS                      -> REVES.EXE (Onirologie)
@@ -1398,6 +1400,16 @@ traditionnels, composant Jeux de l'installation) :
   cauchemar), indice (H), grille (G), recommencer (R), demonstration.
   Realisation originale d'OS2-Zero. /SEED:n, /NIVEAU:n, /AUTO, /NOSOUND,
   /TEST.
+  Les bulles du marsien (MARSIEN.EXE) : jeu de plates-formes a bulles.
+  Un petit marsien vert, tres faible (un ennemi qui le touche lui coute
+  une vie), souffle des bulles (Espace ou X) : une bulle qui touche un
+  robot, une gelee ou un drone l'emprisonne, puis flotte d'elle-meme
+  vers la soucoupe volante posee sur le toit ; le prisonnier est aspire
+  dans le vaisseau (1 000 points) qui lache un bonus. A chaque niveau,
+  la soucoupe atterrit sur l'immeuble et redecolle quand tous les
+  ennemis sont a bord. Cinq niveaux originaux, ennemis faches apres une
+  minute, demonstration. Realisation originale d'OS2-Zero. /SEED:n,
+  /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
