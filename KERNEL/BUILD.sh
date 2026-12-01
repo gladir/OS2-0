@@ -36,7 +36,9 @@
 #     (Loto 7/47, d'apres le prototype 649.PAS de 7iles : sept boules sur 47),
 #     ANAGRAM.PAS (Anagramme, d'apres le prototype de 7iles : tuiles, chronometre),
 #     1942.PAS (Aviation de 1942, tir a defilement vertical selon les regles du 1942
-#     de la NES : 32 etapes, loopings, medailles POW, forteresses ; produit 1942.EXE), et
+#     de la NES : 32 etapes, loopings, medailles POW, forteresses ; produit 1942.EXE),
+#     KENO.PAS (Keno, d'apres le prototype de 7iles : 20 numeros sur 80, table des
+#     gains et probabilites, boulier a air), et
 #     DIGAUDIO.PAS (Audio numerique, dossier Multimedia), MP3PLAY.PAS
 #     (Lecteur MP3 : decodeur, liste de lecture et egaliseur dans le meme
 #     fichier, dossier Multimedia ; son exemple IMAGE/MUSIQUE/*.MP3 est

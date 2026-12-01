@@ -22,7 +22,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               BLACKJAK.EXE, BLOX.EXE, GOLF.EXE, FROGGER.EXE, HANGMAN.EXE,
               LIGHTS.EXE, LUNAR.EXE, BOSTON.EXE, CANNONBA.EXE, BINGO.EXE,
               CRAPS.EXE, ROULETTE.EXE, XIANGQI.EXE, TTT3D.EXE, PATIENCE.EXE,
-              PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE,
+              PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE,
               ASTRO.EXE,
@@ -145,6 +145,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC 747.PAS                             -> 747.EXE (Loto 7/47)
   OS2PC ANAGRAM.PAS                         -> ANAGRAM.EXE (Anagramme)
   OS2PC 1942.PAS                            -> 1942.EXE (Aviation de 1942)
+  OS2PC KENO.PAS                            -> KENO.EXE (Keno)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
   OS2PC APPS\REVES.PAS                      -> REVES.EXE (Onirologie)
@@ -1376,6 +1377,12 @@ traditionnels, composant Jeux de l'installation) :
   Espace, P, Entree ; tir automatique, trois niveaux, demonstration.
   Realise a partir du prototype 1942.PAS (7iles). /SEED:n, /AUTO,
   /ETAPE:n, /NOSOUND, /TEST.
+  Keno (KENO.EXE) : de 1 a 10 numeros joues sur 80, 20 tires par un
+  boulier a air anime ; gain selon les numeros joues et les bons
+  numeros, multiplie par la mise (1 a 25 $). Table des gains et
+  probabilites calculees (retour theorique de 68 a 75 %), tirages
+  consecutifs, statistiques (F3). Realise a partir du prototype
+  KENO.PAS (7iles). /SEED:n, /AUTO, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
