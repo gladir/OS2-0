@@ -186,7 +186,7 @@ Const
   IC_SVNCLI = 104; IC_GITCLI = 105; IC_WEBSRV = 106; IC_WEBDEV = 107;
   IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118; IC_MIGTOOLS = 119;
   IC_SSHSRV = 120; IC_ARCHITEC = 121; IC_SOCCER = 122; IC_LOTO747 = 123; IC_ANAGRAM = 124; IC_AVIA1942 = 125; IC_KENO = 126; IC_LODERUN = 127; IC_ARRAYP = 128;
-  IC_MARSIEN = 129;
+  IC_MARSIEN = 129; IC_CORELDRW = 130; IC_PSP = 131;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
@@ -1593,7 +1593,8 @@ Begin
         If (CalcPath <> '') Or (ExplorerPath <> '') Or (OutlinkPath <> '') Or (PaintPath <> '') Or
            (WordiumPath <> '') Or (ExcelsiorPath <> '') Or FileExists('C:\MAXIMIZE.EXE') Or
            FileExists('C:\SIMPLY.EXE') Or FileExists('C:\ACROBAT.EXE') Or FileExists('C:\NEWS.EXE') Or
-           FileExists('C:\POWERPNT.EXE') Or FileExists('C:\NOTEPAD.EXE') Or FileExists('C:\TRANSLAT.EXE') Then
+           FileExists('C:\POWERPNT.EXE') Or FileExists('C:\NOTEPAD.EXE') Or FileExists('C:\TRANSLAT.EXE') Or
+           FileExists('C:\CORELDRW.EXE') Or FileExists('C:\PSP.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_PRODUCT, 'Productivite', '');
         Dummy := NewItem(V, IC_FOLDER, OB_GAMES, 'Jeux', '');
         Dummy := NewItem(V, IC_FOLDER, OB_MMFOLDER, 'Multimedia', '');
@@ -1783,6 +1784,14 @@ Begin
           Bloc-notes, les objets precedents gardent leur place }
         If FileExists('C:\TRANSLAT.EXE') Then
           Dummy := NewItem(V, IC_TRANSLAT, OB_GAME, 'Traducteur de langue', 'C:\TRANSLAT.EXE');
+        { CorailDRAW : dessin vectoriel (CORELDRW.PAS du depot CloneDRAW),
+          apres le Traducteur de langue }
+        If FileExists('C:\CORELDRW.EXE') Then
+          Dummy := NewItem(V, IC_CORELDRW, OB_GAME, 'CorailDRAW', 'C:\CORELDRW.EXE');
+        { PhotoEditor : retouche d'images (PSP.PAS du depot CloneDRAW),
+          apres CorailDRAW }
+        If FileExists('C:\PSP.EXE') Then
+          Dummy := NewItem(V, IC_PSP, OB_GAME, 'PhotoEditor', 'C:\PSP.EXE');
       End;
     VK_LEISURE :
       Begin
@@ -3087,6 +3096,42 @@ Begin
         GLn(Hps, X + 21, Y + 10, X + 25, Y + 10, CLR_BROWN);
         GLn(Hps, X + 21, Y + 8, X + 25, Y + 8, CLR_BROWN);
         GLn(Hps, X + 21, Y + 6, X + 25, Y + 6, CLR_BROWN);
+      End;
+    IC_CORELDRW :
+      Begin
+        { CorailDRAW : branche de corail rose sur la mer, une poignee de
+          courbe de Bezier (noeud et sa tangente) }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 2, X + 29, Y + 5, CLR_BROWN, DRO_FILL);
+        GLn(Hps, X + 14, Y + 5, X + 14, Y + 14, CLR_RED); GLn(Hps, X + 15, Y + 5, X + 15, Y + 14, CLR_RED);
+        GLn(Hps, X + 14, Y + 14, X + 8, Y + 22, CLR_PINK); GLn(Hps, X + 15, Y + 14, X + 21, Y + 23, CLR_PINK);
+        GLn(Hps, X + 14, Y + 11, X + 6, Y + 15, CLR_PINK); GLn(Hps, X + 15, Y + 12, X + 24, Y + 15, CLR_PINK);
+        GLn(Hps, X + 8, Y + 22, X + 6, Y + 26, CLR_PINK); GLn(Hps, X + 8, Y + 22, X + 11, Y + 27, CLR_PINK);
+        GLn(Hps, X + 21, Y + 23, X + 19, Y + 28, CLR_PINK); GLn(Hps, X + 21, Y + 23, X + 25, Y + 27, CLR_PINK);
+        GLn(Hps, X + 14, Y + 14, X + 15, Y + 24, CLR_RED);
+        GBox(Hps, X + 4, Y + 27, X + 5, Y + 28, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 26, Y + 20, X + 27, Y + 21, CLR_WHITE, DRO_FILL);
+        { tangente et noeud de Bezier }
+        GLn(Hps, X + 3, Y + 9, X + 27, Y + 9, CLR_YELLOW);
+        GBox(Hps, X + 13, Y + 8, X + 16, Y + 10, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 2, Y + 8, X + 4, Y + 10, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 26, Y + 8, X + 28, Y + 10, CLR_YELLOW, DRO_FILL);
+      End;
+    IC_PSP :
+      Begin
+        { PhotoEditor : photo (ciel, soleil, montagne verte) dans un cadre
+          blanc, pinceau pose en travers }
+        FBox(Hps, X + 2, Y + 4, X + 27, Y + 27, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 4, Y + 6, X + 25, Y + 25, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 4, Y + 6, X + 25, Y + 11, CLR_DARKGREEN, DRO_FILL);
+        GLn(Hps, X + 4, Y + 11, X + 11, Y + 19, CLR_DARKGREEN); GLn(Hps, X + 11, Y + 19, X + 17, Y + 12, CLR_DARKGREEN);
+        GLn(Hps, X + 5, Y + 11, X + 11, Y + 18, CLR_DARKGREEN); GLn(Hps, X + 11, Y + 18, X + 16, Y + 12, CLR_DARKGREEN);
+        GLn(Hps, X + 6, Y + 11, X + 11, Y + 17, CLR_DARKGREEN); GLn(Hps, X + 11, Y + 17, X + 15, Y + 12, CLR_DARKGREEN);
+        GBox(Hps, X + 19, Y + 19, X + 22, Y + 22, CLR_YELLOW, DRO_FILL);
+        { pinceau : manche brun, virole grise, pointe rouge }
+        GLn(Hps, X + 30, Y + 30, X + 20, Y + 20, CLR_BROWN); GLn(Hps, X + 29, Y + 30, X + 19, Y + 20, CLR_BROWN);
+        GLn(Hps, X + 19, Y + 19, X + 17, Y + 17, CLR_PALEGRAY); GLn(Hps, X + 20, Y + 19, X + 18, Y + 17, CLR_PALEGRAY);
+        GLn(Hps, X + 16, Y + 16, X + 13, Y + 13, CLR_RED); GLn(Hps, X + 17, Y + 16, X + 14, Y + 14, CLR_RED);
       End;
     IC_ACRODOC :
       Begin
