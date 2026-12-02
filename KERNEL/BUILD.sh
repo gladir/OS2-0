@@ -391,6 +391,12 @@ echo "== Architecture (OS2PC : APPS/ARCHITEC.PAS, schemas techniques d'OS2-Zero)
 # phrases ; /O:fichier traduit sans fenetre comme la commande d'origine
 echo "== Traducteur de langue (OS2PC : APPS/TRANSLAT.PAS, d'apres ARGOS-TRANSLATE.PAS du depot VIE)"
 "$W/os2pc" -Q "$ROOT/APPS/TRANSLAT.PAS" "$W/cd/TRANSLAT.EXE"
+# Python 3 (dossier Outils IA) : PYTHON3.PAS du depot DEV-COOLS (compilateur
+# Python vers bytecode CPython 3.8, machine virtuelle, REPL, bibliotheque
+# standard figee). Cible -COS2LX : executable LX d'OS/2 2.x/Warp qui n'importe
+# que DOSCALLS.DLL (par ordinal), donc utilisable aussi sur un OS/2 d'origine.
+echo "== Python 3 (OS2PC -COS2LX : APPS/PYTHON3.PAS, d'apres PYTHON3.PAS du depot DEV-COOLS)"
+"$W/os2pc" -Q -COS2LX "$ROOT/APPS/PYTHON3.PAS" "$W/cd/PYTHON3.EXE"
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
