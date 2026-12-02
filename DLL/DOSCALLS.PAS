@@ -2946,7 +2946,11 @@ End;
   font que changer les attributs memorises. }
 
 Const
-  MaxMem  = 128;
+  { objets memoire (tout le systeme) : un programme qui garde beaucoup de
+    blocs de 64 Ko et plus (LXRT d'OS2PC -COS2LX : un DosAllocMem par gros
+    bloc ; LLAMA-CLI et les tenseurs d'un modele) en demande des centaines ;
+    autant que de grands blocs du noyau (MaxXBlk) }
+  MaxMem  = 2048;
   MaxSegs = 64;
   MaxTls  = 32;
 
@@ -2958,7 +2962,7 @@ Type
     Flags  : LongInt;
     Owner  : LongInt;
     Shared : Boolean;
-    Name   : String[63];     { \SHAREMEM\... pour la memoire nommee }
+    NameIx : LongInt;        { nom (MemNames) ou -1 }
     XPhys  : Boolean;        { grand bloc du noyau (KrnTaskCtl 15) }
   End;
   TSeg = Record
@@ -2971,11 +2975,46 @@ Type
     Name   : String[63];
   End;
 
+Const
+  MaxMemNames = 128;           { noms de memoire partagee }
+
 Var
   MemObjs : Array[0..MaxMem - 1] Of TMemObj;
+  { \SHAREMEM\... de la memoire nommee : a part, pour que la table des
+    objets reste petite (seule la memoire partagee porte un nom) ; un nom
+    est libre quand l'objet qui le designe n'existe plus }
+  MemNames   : Array[0..MaxMemNames - 1] Of String[63];
+  MemNameObj : Array[0..MaxMemNames - 1] Of LongInt;
   Segs    : Array[0..MaxSegs - 1] Of TSeg;
   TlsUsed : Array[0..MaxTls - 1] Of Boolean;
   TlsMem  : Array[0..MaxTls - 1] Of LongInt;
+
+Function MemGetName(I : LongInt) : String;
+Var J : LongInt;
+Begin
+  MemGetName := '';
+  J := MemObjs[I].NameIx;
+  If (J >= 0) And (J < MaxMemNames) Then
+    If MemNameObj[J] = I + 1 Then MemGetName := MemNames[J];
+End;
+
+Procedure MemSetName(I : LongInt; Const N : String);
+Var J, K : LongInt;
+Begin
+  MemObjs[I].NameIx := -1;
+  If N = '' Then Exit;
+  For J := 0 To MaxMemNames - 1 Do
+  Begin
+    K := MemNameObj[J] - 1;
+    If (K < 0) Or (Not MemObjs[K].Used) Or (MemObjs[K].NameIx <> J) Or (K = I) Then
+    Begin
+      MemNames[J] := N;
+      MemNameObj[J] := I + 1;
+      MemObjs[I].NameIx := J;
+      Exit;
+    End;
+  End;
+End;
 
 Function MemFind(A : LongInt) : LongInt;
 Var I : LongInt;
@@ -3020,7 +3059,7 @@ Begin
       MemObjs[I].Flags := Flags;
       MemObjs[I].Owner := Pid;
       MemObjs[I].Shared := Shared;
-      MemObjs[I].Name := UpStr(Name);
+      MemSetName(I, UpStr(Name));
       MemNew := I;
       Exit;
     End;
@@ -3057,7 +3096,7 @@ Begin
       Exit;
     End;
     For I := 0 To MaxMem - 1 Do
-      If MemObjs[I].Used And MemObjs[I].Shared And (MemObjs[I].Name = Name) Then
+      If MemObjs[I].Used And MemObjs[I].Shared And (MemGetName(I) = Name) Then
       Begin
         DosAllocSharedMem := ERROR_ALREADY_EXISTS;
         Exit;
@@ -3083,7 +3122,7 @@ Var I : LongInt; Name : String;
 Begin
   Name := UpStr(GetStr(PName));
   For I := 0 To MaxMem - 1 Do
-    If MemObjs[I].Used And MemObjs[I].Shared And (MemObjs[I].Name = Name) Then
+    If MemObjs[I].Used And MemObjs[I].Shared And (MemGetName(I) = Name) Then
     Begin
       PokeL(PPb, MemObjs[I].Base);
       DosGetNamedSharedMem := NO_ERROR;
@@ -7288,7 +7327,7 @@ Begin
   For I := 0 To MaxMem - 1 Do
     If MemObjs[I].Used And (MemObjs[I].Owner = Pid) Then
       WLine(KH, '  base ' + IStr(MemObjs[I].Base) + ' taille ' + IStr(MemObjs[I].Size) +
-                ' ' + MemObjs[I].Name);
+                ' ' + MemGetName(I));
   WLine(KH, 'Segments :');
   For I := 1 To MaxSegs - 1 Do
     If Segs[I].Used And (Segs[I].Owner = Pid) Then

@@ -3245,7 +3245,7 @@ Var
   { jeton lu sous $H+ (String = AnsiString) }
   TokHPlus : ^TArr_TokVariantCase;
   TokIsTry : ^TArr_TokVariantCase;   { BEGIN issu de Try }
-  LexNextIsTry, LexExcMode, LexClassMode : Boolean;
+  LexNextIsTry, LexExcMode, LexClassMode, LexNestCmt : Boolean;
   ModeFpc64 : Boolean;   { $MODE OBJFPC / DELPHI : Integer = LongInt, Trunc et Round rendent un Int64 }
   AppTypeGui : Boolean;   { $APPTYPE GUI : sous-systeme Windows (pas de console) }
   LexHPlus : Boolean;
@@ -3670,6 +3670,7 @@ End;
 
 { Sauter commentaire accolade ou traiter directive {$ }
 Procedure LexSkipBraceComment;
+Var Depth : LongInt;
 Begin
   { Detecter {$ : directive de compilation }
   If (LexColNo < Length(LexLine)) And
@@ -3679,6 +3680,7 @@ Begin
     Exit;
   End;
   Inc(LexColNo); { sauter accolade ouvrante }
+  Depth := 1;
   While Not LexEOF Do
   Begin
     If LexColNo > Length(LexLine) Then
@@ -3686,10 +3688,16 @@ Begin
     Else If LexLine[LexColNo] = '}' Then
     Begin
       Inc(LexColNo);
-      Exit;
+      Dec(Depth);
+      If Depth <= 0 Then Exit;
     End
     Else
+    Begin
+      { $MODE FPC / OBJFPC (Free Pascal) : commentaires imbriques, une
+        accolade ouvrante dans le commentaire en demande une fermante de plus }
+      If LexNestCmt And (LexLine[LexColNo] = '{') Then Inc(Depth);
       Inc(LexColNo);
+    End;
   End;
 End;
 
@@ -4750,6 +4758,8 @@ Begin
       LexExcMode := True;
       ModeFpc64 := True;
     End;
+    { commentaires entre accolades imbriques : modes FPC et OBJFPC seulement }
+    LexNestCmt := (StrUpperCase(Arg) = 'OBJFPC') Or (StrUpperCase(Arg) = 'FPC');
   End
   Else If Dir = 'MODESWITCH' Then
   Begin
@@ -6200,6 +6210,7 @@ Begin
   { Fonctions sur les chaines }
   RegFunc('LENGTH');     RegFunc('COPY');
   RegFunc('POS');        RegFunc('CONCAT');
+  RegFunc('COMPAREBYTE');
   RegFunc('UPCASE');
   RegProc('INSERT');     RegProc('DELETE');
 
@@ -15472,6 +15483,20 @@ Begin
       End;
     End;
 
+    { $MODE OBJFPC / DELPHI (Free Pascal) : dans le corps d'une fonction, son
+      nom sans parenthese designe le resultat et non un appel recursif
+      (LLAMA-CLI : If CpuCount < 1 Then CpuCount := 1 tournait sans fin) ;
+      en mode Turbo Pascal, c'est un appel, comme avant }
+    If (TokenPool^[EP]^.Kind = TK_IDENT) And W32Fpu And ModeFpc64 And (PI >= 0) And
+       ProcTab^[PI]^.IsFunction And (ProcTab^[PI]^.Name = Up) And (ProcTab^[PI]^.RetOffset < 0) And
+       Not TokIsPunct(EP + 1, '(') And
+       (FindLocal(PI, Up) < 0) And (FindParam(PI, Up) < 0) Then
+    Begin
+      GenLoadVar(PI, Up);
+      Inc(EP);
+      Exit;
+    End;
+
     { fonction declaree par le programme : prioritaire sur une primitive }
     If (TokenPool^[EP]^.Kind = TK_IDENT) And W32Fpu And (W32FindProc(PI, Up) >= 0) And
        Not ((WithDepth > 0) And (WithFieldIndex(Up, WFOfs) >= 0)) And
@@ -15544,6 +15569,26 @@ Begin
       ParseExpr(PI);
       WantCharLit := False;
       EPMatch(')');
+      { Double(X), Single(X), Real(X) : conversion de valeur (comme Free
+        Pascal), la valeur reste dans ST(0) ; Double(S) * S d'un Single
+        rendait un resultat faux (RMSNorm de LLAMA-CLI : NaN) }
+      If W32Fpu And ((Up = 'REAL') Or (Up = 'SINGLE') Or (Up = 'DOUBLE')) Then
+      Begin
+        GenEnsureReal;
+        If Up = 'SINGLE' Then
+        Begin
+          { arrondi a la precision simple }
+          EmitInstr('SUB ESP,4');
+          EmitInstr('FSTP DWORD PTR [ESP]');
+          EmitInstr('FLD DWORD PTR [ESP]');
+          EmitInstr('ADD ESP,4');
+          LastVarTypeIdx := TY_IDX_SINGLE;
+        End
+        Else If Up = 'DOUBLE' Then LastVarTypeIdx := TY_IDX_DOUBLE
+        Else LastVarTypeIdx := TY_IDX_REAL;
+        LastExprIsPascalStr := False;
+        Exit;
+      End;
       { Masquer / etendre selon la taille du type cible }
       If (Up = 'BYTE') Or (Up = 'CHAR') Or (Up = 'BOOLEAN') Then
         EmitInstr('AND EAX,0FFh')
@@ -18706,6 +18751,41 @@ Begin
         LastExprIsPascalStr := False;
         EPMatch(')');
       End;
+      Exit;
+    End;
+
+    { COMPAREBYTE(Buf1, Buf2, N) (Free Pascal) : 0 si les N octets sont
+      egaux, sinon la difference des premiers octets qui different
+      (negatif si Buf1 est plus petit) }
+    If (Up = 'COMPAREBYTE') And W32Fpu Then
+    Begin
+      Inc(EP);
+      If EPMatch('(') Then
+      Begin
+        ParseVarArgAddr(PI);
+        EmitInstr('PUSH EAX');
+        EPMatch(',');
+        ParseVarArgAddr(PI);
+        EmitInstr('PUSH EAX');
+        EPMatch(',');
+        ParseExpr(PI);
+        EmitInstr('MOV ECX,EAX');
+        EmitInstr('POP EDI');
+        EmitInstr('POP ESI');
+        LblDone := LabelGen;
+        EmitInstr('XOR EAX,EAX');
+        EmitInstr('TEST ECX,ECX');
+        EmitInstr('JLE ' + LblDone);
+        EmitInstr('CLD');
+        EmitInstr('REPE CMPSB');
+        EmitInstr('JE ' + LblDone);
+        EmitInstr('MOVZX EAX,BYTE PTR [ESI-1]');
+        EmitInstr('MOVZX EDX,BYTE PTR [EDI-1]');
+        EmitInstr('SUB EAX,EDX');
+        EmitLabel(LblDone);
+        EPMatch(')');
+      End;
+      LastVarTypeIdx := TY_IDX_LONGINT;
       Exit;
     End;
 
