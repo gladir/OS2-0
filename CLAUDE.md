@@ -74,6 +74,11 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
 - Compiler un seul programme : `$W/os2pc -Q FICHIER.PAS $W/cd/NOM.EXE`
   (`-COS2KRNL`, `-COS2LDR`, `-COS2BOOT` pour le noyau et l'amorce ; `-CD` pour
   un programme MS-DOS 16 bits).
+- `-COS2LX` : exécutable **LX** (format d'OS/2 2.x/Warp) qui n'importe que
+  `DOSCALLS.DLL`, par ordinal, avec la couche LXRT d'OS2PC (sous-ensemble de
+  Win32 sur les `Dos*`) : pour un programme qui doit aussi tourner sur un OS/2
+  d'origine (ex. `APPS/PYTHON3.PAS`). Un message « [asm] instruction non
+  assemblee » d'OS2PC signale un défaut du compilateur, pas du programme.
 - Les noms de fichiers livrés sont en **8.3** (ex. `ARCHITEC.EXE`,
   `LAUNCHPD.EXE`) : l'ISO est en ISO 9660 niveau 1, tous les fichiers à la racine.
 
