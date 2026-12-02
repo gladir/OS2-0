@@ -859,11 +859,11 @@ Begin
   ArCmd('N|6|105|4');
   ArCmd('L|32|105|X|PE (OS2PC) : base 00400000h, pile 256 Ko');
   ArCmd('N|6|132|5');
-  ArCmd('L|32|132|X|LX (OS/2 2.x) : objets, EXEPACK, FS = TIB');
+  ArCmd('L|32|132|X|LX : OS/2 2.x ou OS2PC -COS2LX ; FS = TIB');
   ArCmd('N|6|159|6');
   ArCmd('L|32|159|X|NE 16 bits -> NeLoadExe ; DOS -> VDM');
   ArCmd('N|6|186|7');
-  ArCmd('L|32|186|X|PAlloc (> 16 Mo) ; PDE 1 : fen'#136'tre de 4 Mo');
+  ArCmd('L|32|186|X|PDE 1 (4 Mo) ; LX > 4 Mo : adresse physique');
   ArCmd('N|6|213|8');
   ArCmd('L|32|213|X|importations -> IAT ; DLL partag'#130'es');
   ArCmd('N|6|240|9');
