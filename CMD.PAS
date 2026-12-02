@@ -270,10 +270,25 @@ Var
  Target:String;
  Add,Path:Boolean;
 Begin
+ { nom de programme entre guillemets ("PROG.EXE" arguments) : retirer
+   les guillemets (un nom sans espace) }
+ If(Length(CmdStr)>2)and(CmdStr[1]='"')Then Begin
+  J:=2;
+  While(J<=Length(CmdStr))and(CmdStr[J]<>'"')do Inc(J);
+  If(J<=Length(CmdStr))and(Pos(' ',Copy(CmdStr,2,J-2))=0)Then
+   CmdStr:=Copy(CmdStr,2,J-2)+Copy(CmdStr,J+1,255);
+ End;
  { chemin explicite (C:\REP\PROG, D:PROG.EXE) : le nom va jusqu'a
    l'espace ou au premier caractere special }
  Path:=(Length(CmdStr)>2)and(CmdStr[2]=':')and(CmdStr[3]<>' ');
  For I:=1 to Length(CmdStr)do Begin
+  { PROG.EXE, PROG.COM, PROG.CMD, PROG.BAT : l'extension fait partie du nom
+    (CD.. et ECHO. restent des commandes suivies de leur parametre) }
+  If(Not Path)and(I>1)and(CmdStr[I]='.')and
+    ((StrToUpper(Copy(CmdStr,I,4))='.EXE')or(StrToUpper(Copy(CmdStr,I,4))='.COM')or
+     (StrToUpper(Copy(CmdStr,I,4))='.CMD')or(StrToUpper(Copy(CmdStr,I,4))='.BAT'))and
+    ((I+4>Length(CmdStr))or Not(CmdStr[I+4]in['A'..'Z','a'..'z','_','-','0'..'9','.']))Then
+   Continue;
   If(Path and(CmdStr[I]in[' ','/','|','>','<',',',';','=']))or
     (Not Path and Not(CmdStr[I]in['A'..'Z','a'..'z','_','-','0'..'9']))Then Begin
    CurrCommand:=StrToUpper(Copy(CmdStr,1,I-1));
