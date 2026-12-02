@@ -13959,6 +13959,151 @@ End;
 { l adresse EBX selon le type T de la destination               }
 { ------------------------------------------------------------ }
 
+{ TypeHasMgd : le type (record, objet, tableau statique) contient-il un
+  champ gere (AnsiString, tableau dynamique), a n'importe quel niveau ? }
+Function TypeHasMgd(T, Depth : LongInt) : Boolean;
+Var R, J : LongInt;
+Begin
+  TypeHasMgd := False;
+  If (T < 0) Or (T >= TypeCount) Or (Depth > 16) Then Exit;
+  If TypeIsManaged(T) Then Begin TypeHasMgd := True; Exit End;
+  R := TypeResolve(T);
+  If (R < 0) Or (R >= TypeCount) Then R := T;
+  If TypeTab^[R]^.Kind In [TYK_RECORD, TYK_OBJECT] Then
+  Begin
+    For J := 0 To TypeTab^[R]^.FieldCount - 1 Do
+      If TypeHasMgd(TypeTab^[R]^.Fields^[J].TypeIdx, Depth + 1) Then
+      Begin
+        TypeHasMgd := True;
+        Exit;
+      End;
+  End
+  Else If TypeTab^[R]^.Kind = TYK_ARRAY Then
+    TypeHasMgd := TypeHasMgd(TypeTab^[R]^.BaseTypeIdx, Depth + 1);
+End;
+
+{ GenMgdFix : avant la copie octet par octet d'un agregat (ESI = source,
+  EDI = destination), compter une reference de plus pour chaque champ
+  gere de la source et (Rel) rendre celle de l'ancienne valeur de la
+  destination. Sans cela, les deux copies partagent la chaine ou le
+  tableau avec un compteur de 1 : la premiere qui change libere ce que
+  l'autre utilise encore. Les tableaux statiques de plus de 4 elements
+  sont parcourus par une boucle (compteur sur la pile). EAX est perdu ;
+  ESI, EDI et ECX sont conserves. }
+Procedure GenMgdFix(T, Ofs : LongInt; Rel : Boolean; Depth : LongInt);
+Var R, J, N, ES, K : LongInt; Lb : TString;
+  Function At(Const Rg : TString; O : LongInt) : TString;
+  Begin
+    If O = 0 Then At := 'DWORD PTR [' + Rg + ']'
+    Else At := 'DWORD PTR [' + Rg + '+' + IntToStr_(O) + ']';
+  End;
+Begin
+  If (T < 0) Or (T >= TypeCount) Or (Depth > 16) Then Exit;
+  UsedRtMgd := True;
+  If TypeIsManaged(T) Then
+  Begin
+    EmitInstr('MOV EAX,' + At('ESI', Ofs));
+    EmitInstr('CALL ' + TP_RT_PFX + 'MGADDREF');
+    If Rel Then
+    Begin
+      EmitInstr('MOV EAX,' + At('EDI', Ofs));
+      EmitInstr('CALL ' + TP_RT_PFX + 'MGRELEASE');
+    End;
+    Exit;
+  End;
+  R := TypeResolve(T);
+  If (R < 0) Or (R >= TypeCount) Then R := T;
+  If TypeTab^[R]^.Kind In [TYK_RECORD, TYK_OBJECT] Then
+  Begin
+    For J := 0 To TypeTab^[R]^.FieldCount - 1 Do
+      If TypeHasMgd(TypeTab^[R]^.Fields^[J].TypeIdx, 0) Then
+        GenMgdFix(TypeTab^[R]^.Fields^[J].TypeIdx, Ofs + TypeTab^[R]^.Fields^[J].Offset, Rel, Depth + 1);
+  End
+  Else If (TypeTab^[R]^.Kind = TYK_ARRAY) And TypeHasMgd(TypeTab^[R]^.BaseTypeIdx, 0) Then
+  Begin
+    N := TypeTab^[R]^.Hi - TypeTab^[R]^.Lo + 1;
+    ES := TypeSizeofIdx(TypeTab^[R]^.BaseTypeIdx);
+    If (N <= 0) Or (ES <= 0) Then Exit;
+    If N <= 4 Then
+    Begin
+      For K := 0 To N - 1 Do GenMgdFix(TypeTab^[R]^.BaseTypeIdx, Ofs + K * ES, Rel, Depth + 1);
+      Exit;
+    End;
+    Lb := LabelGen;
+    EmitInstr('PUSH ESI'); EmitInstr('PUSH EDI');
+    If Ofs <> 0 Then
+    Begin
+      EmitInstr('ADD ESI,' + IntToStr_(Ofs));
+      EmitInstr('ADD EDI,' + IntToStr_(Ofs));
+    End;
+    EmitInstr('PUSH ' + IntToStr_(N));
+    EmitLabel(Lb);
+    GenMgdFix(TypeTab^[R]^.BaseTypeIdx, 0, Rel, Depth + 1);
+    EmitInstr('ADD ESI,' + IntToStr_(ES));
+    EmitInstr('ADD EDI,' + IntToStr_(ES));
+    EmitInstr('DEC DWORD PTR [ESP]');
+    EmitInstr('JNZ ' + Lb);
+    EmitInstr('ADD ESP,4');
+    EmitInstr('POP EDI'); EmitInstr('POP ESI');
+  End;
+End;
+
+{ Table des champs geres d'un element de tableau dynamique, pour DYNSETLEN
+  et DYNCOPY qui recopient les elements octet par octet : DD n, puis les n
+  deplacements (dans l'element) des AnsiString et tableaux dynamiques. La
+  table est placee dans le code (sautee par JMP) ; Reg en recoit l'adresse,
+  ou 0 si l'element n'a rien de gere. }
+Var
+  MgdOffs : Array[0..255] Of LongInt;
+  MgdOffN : LongInt;
+
+Procedure CollectMgdOffs(T, Ofs, Depth : LongInt);
+Var R, J, K, N, ES : LongInt;
+Begin
+  If (T < 0) Or (T >= TypeCount) Or (Depth > 16) Or (MgdOffN > 255) Then Exit;
+  If TypeIsManaged(T) Then
+  Begin
+    If MgdOffN <= 255 Then MgdOffs[MgdOffN] := Ofs;
+    Inc(MgdOffN);
+    Exit;
+  End;
+  R := TypeResolve(T);
+  If (R < 0) Or (R >= TypeCount) Then R := T;
+  If TypeTab^[R]^.Kind In [TYK_RECORD, TYK_OBJECT] Then
+  Begin
+    For J := 0 To TypeTab^[R]^.FieldCount - 1 Do
+      If TypeHasMgd(TypeTab^[R]^.Fields^[J].TypeIdx, 0) Then
+        CollectMgdOffs(TypeTab^[R]^.Fields^[J].TypeIdx, Ofs + TypeTab^[R]^.Fields^[J].Offset, Depth + 1);
+  End
+  Else If (TypeTab^[R]^.Kind = TYK_ARRAY) And TypeHasMgd(TypeTab^[R]^.BaseTypeIdx, 0) Then
+  Begin
+    N := TypeTab^[R]^.Hi - TypeTab^[R]^.Lo + 1;
+    ES := TypeSizeofIdx(TypeTab^[R]^.BaseTypeIdx);
+    For K := 0 To N - 1 Do
+      If MgdOffN <= 255 Then CollectMgdOffs(TypeTab^[R]^.BaseTypeIdx, Ofs + K * ES, Depth + 1);
+  End;
+End;
+
+Procedure GenMgdTable(ElemT : LongInt; Const Reg : TString);
+Var K : LongInt; LTab, LSkip : TString;
+Begin
+  MgdOffN := 0;
+  If TypeHasMgd(ElemT, 0) Then CollectMgdOffs(ElemT, 0, 0);
+  If (MgdOffN <= 0) Or (MgdOffN > 256) Then
+  Begin
+    { rien de gere (ou element trop complexe : copie simple, comme avant) }
+    EmitInstr('XOR ' + Reg + ',' + Reg);
+    Exit;
+  End;
+  LTab := LabelGen; LSkip := LabelGen;
+  EmitInstr('JMP ' + LSkip);
+  EmitLabel(LTab);
+  EmitInstr('DD ' + IntToStr_(MgdOffN));
+  For K := 0 To MgdOffN - 1 Do EmitInstr('DD ' + IntToStr_(MgdOffs[K]));
+  EmitLabel(LSkip);
+  EmitInstr('LEA ' + Reg + ',[' + LTab + ']');
+End;
+
 Procedure GenStoreToAddr(T : LongInt);
 Begin
   If (T >= 0) And (T < TypeCount) Then
@@ -13983,6 +14128,8 @@ Begin
     Begin
       EmitInstr('MOV ESI,EAX');
       EmitInstr('MOV EDI,EBX');
+      { champs AnsiString / tableaux dynamiques : references comptees }
+      If ProgUsesMgd And TypeHasMgd(T, 0) Then GenMgdFix(T, 0, True, 0);
       EmitInstr('MOV ECX,' + IntToStr_(TypeTab^[T]^.Size));
       EmitInstr('REP MOVSB');
       Exit;
@@ -14052,6 +14199,8 @@ Begin
           retour de la fonction (EAX = adresse de la source) }
         EmitInstr('MOV ESI,EAX');
         EmitInstr('MOV EDI,DWORD PTR ' + EBPOfs(ProcTab^[PI]^.RetOffset));
+        If ProgUsesMgd And TypeHasMgd(ProcTab^[PI]^.RetTypeIdx, 0) Then
+          GenMgdFix(ProcTab^[PI]^.RetTypeIdx, 0, False, 0);
         EmitInstr('MOV ECX,' + IntToStr_(TypeSizeofIdx(ProcTab^[PI]^.RetTypeIdx)));
         EmitInstr('REP MOVSB');
       End
@@ -18503,6 +18652,8 @@ Begin
               EmitInstr('MOV EAX,' + IntToStr_(CopyDynSz));
               EmitAnsiTemp;
               UsedRtMgd := True;
+              { EDI : table des champs geres d'un element }
+              GenMgdTable(TypeTab^[CopyDynT]^.BaseTypeIdx, 'EDI');
               EmitInstr('CALL ' + TP_RT_PFX + 'DYNCOPY');
               LastVarTypeIdx := CopyDynT;
               LastExprIsPascalStr := False;
@@ -28617,6 +28768,8 @@ Begin
         Else If TypeIsDyn(TIdx) Then
         Begin
           EmitInstr('MOV EDX,' + IntToStr_(TypeSizeofIdx(TypeTab^[TypeResolve(TIdx)]^.BaseTypeIdx)));
+          { EAX : table des champs geres d'un element (copie d'un tableau partage) }
+          GenMgdTable(TypeTab^[TypeResolve(TIdx)]^.BaseTypeIdx, 'EAX');
           EmitInstr('CALL ' + TP_RT_PFX + 'DYNSETLEN');
         End
         Else
@@ -33819,6 +33972,8 @@ Begin
             EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN')   { copie selon l octet de longueur }
           Else
           Begin
+            If ProgUsesMgd And TypeHasMgd(ProcTab^[FI]^.Params^[PK].TypeIdx, 0) Then
+              GenMgdFix(ProcTab^[FI]^.Params^[PK].TypeIdx, 0, False, 0);
             EmitInstr('MOV ECX,' + IntToStr_(CopySz));
             EmitInstr('REP MOVSB');
           End;
@@ -65761,6 +65916,34 @@ Begin
   E('CMP ECX,EBP'); E('JLE ' + R('DSL_C')); E('MOV ECX,EBP');
   L('DSL_C');
   E('IMUL ECX,EDX'); E('REP MOVSB');
+  { ancien tableau partage (compteur > 1) : il garde ses elements ; les
+    champs geres recopies (table en EAX a l'appel, [ESP+28] apres PUSHAD)
+    recoivent une reference de plus }
+  E('MOV ESI,DWORD PTR [EBX]');
+  E('CMP DWORD PTR [ESI-8],1'); E('JLE ' + R('DSL_S'));
+  E('MOV EDI,DWORD PTR [ESP+28]');
+  E('TEST EDI,EDI'); E('JZ ' + R('DSL_S'));
+  E('MOV ECX,DWORD PTR [ESI-4]'); E('INC ECX');
+  E('CMP ECX,EBP'); E('JLE ' + R('DSL_R0')); E('MOV ECX,EBP');
+  L('DSL_R0');
+  E('PUSH EAX');
+  E('MOV ESI,EAX');
+  L('DSL_RE');
+  E('TEST ECX,ECX'); E('JZ ' + R('DSL_RD'));
+  E('PUSH ECX');
+  E('MOV ECX,DWORD PTR [EDI]');
+  E('LEA EBP,[EDI+4]');
+  L('DSL_RF');
+  E('TEST ECX,ECX'); E('JZ ' + R('DSL_RG'));
+  E('MOV EAX,DWORD PTR [EBP]');
+  E('MOV EAX,DWORD PTR [ESI+EAX]');
+  E('CALL ' + R('MGADDREF'));
+  E('ADD EBP,4'); E('DEC ECX'); E('JMP ' + R('DSL_RF'));
+  L('DSL_RG');
+  E('POP ECX');
+  E('ADD ESI,EDX'); E('DEC ECX'); E('JMP ' + R('DSL_RE'));
+  L('DSL_RD');
+  E('POP EAX');
   L('DSL_S');
   E('CALL ' + R('MGASSIGN'));
   L('DSL_X');
@@ -65789,6 +65972,29 @@ Begin
   E('TEST EAX,EAX'); E('JZ ' + R('DCP_N'));
   E('LEA EDX,[EBX-1]'); E('MOV DWORD PTR [EAX-4],EDX');
   E('MOV EDI,EAX'); E('REP MOVSB');
+  { champs geres des elements recopies (table : EDI a l'appel, [ESP+4]) :
+    une reference de plus, la source les garde }
+  E('MOV EDI,DWORD PTR [ESP+4]');
+  E('TEST EDI,EDI'); E('JZ ' + R('DCP_T'));
+  E('PUSH EAX');
+  E('MOV ESI,EAX'); E('MOV ECX,EBX');
+  L('DCP_RE');
+  E('TEST ECX,ECX'); E('JZ ' + R('DCP_RD'));
+  E('PUSH ECX');
+  E('MOV ECX,DWORD PTR [EDI]');
+  E('LEA EDX,[EDI+4]');
+  L('DCP_RF');
+  E('TEST ECX,ECX'); E('JZ ' + R('DCP_RG'));
+  E('MOV EAX,DWORD PTR [EDX]');
+  E('MOV EAX,DWORD PTR [ESI+EAX]');
+  E('CALL ' + R('MGADDREF'));
+  E('ADD EDX,4'); E('DEC ECX'); E('JMP ' + R('DCP_RF'));
+  L('DCP_RG');
+  E('POP ECX');
+  E('ADD ESI,EBP'); E('DEC ECX'); E('JMP ' + R('DCP_RE'));
+  L('DCP_RD');
+  E('POP EAX');
+  L('DCP_T');
   E('CALL ' + R('ASTRTEMP'));
   E('JMP ' + R('DCP_X'));
   L('DCP_N');
