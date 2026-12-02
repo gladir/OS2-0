@@ -1643,7 +1643,14 @@ Const
  PY_HEXVERSION = $030814F0;
  PY_MAGIC = 3413;
  PY_BUILD = '(default, Oct 19 2026, 00:00:00)';
+ {$IFDEF OS2PC}
+ { portage OS/2 : compile par OS2PC (executable LX d'OS/2 2.x/Warp) }
+ PY_COMPILER = '[OS2PC]';
+ PY_OSNAME = 'os2';
+ {$ELSE}
  PY_COMPILER = '[Free Pascal ' + '3.2.2' + ']';
+ PY_OSNAME = 'linux';
+ {$ENDIF}
 
  { Genres de valeurs }
  vkNull = 0;
@@ -44354,7 +44361,7 @@ Begin
  DictSetS(SysDict, 'ps2', VStr('... '));
  If pure And (StdinIsTTY Or Opts.optI) And Not Opts.optQ Then Begin
   ErrWrite('Python ' + PY_VERSION + ' ' + PY_BUILD + ' ' + #10 +
-   PY_COMPILER + ' on ' + Copy('linux', 1, 5 * Ord(True)) + #10 +
+   PY_COMPILER + ' on ' + PY_OSNAME + #10 +
    'Type "help", "copyright", "credits" or "license" for more information.'
    + #10);
  End;
