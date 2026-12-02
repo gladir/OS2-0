@@ -2079,6 +2079,50 @@ Parametres : PSP image ; /? (aide) ; /TEST et /TEST2 (essais,
 resultats sur COM1).
   OS2PC APPS\PSP.PAS                        -> PSP.EXE
 
+Dossier Outils IA du bureau
+---------------------------
+Le dossier Outils IA (sur le bureau, s'il contient au moins un des trois
+programmes) regroupe :
+
+Python 3 (PYTHON3.EXE) : PYTHON3.PAS du depot DEV-COOLS (compilateur
+Python vers le bytecode de CPython 3.8, machine virtuelle, invite
+interactive, bibliotheque standard figee), compile par OS2PC -COS2LX :
+executable LX d'OS/2 2.x/Warp qui n'importe que DOSCALLS.DLL, par
+ordinal, donc utilisable aussi sur un OS/2 d'origine.
+  OS2PC -COS2LX APPS\PYTHON3.PAS            -> PYTHON3.EXE
+
+Sumy - Resume de texte (SUMY.EXE) : SUMY.PAS du depot OCR-0 (clone de la
+commande sumy) devenu une application de PM : editeur de texte mis en
+forme (WYSIWYG) et volet du resume ; algorithmes LexRank, TextRank, LSA,
+Luhn, Edmundson, SumBasic, KL et Reduction, memes phrases que la
+commande d'origine.
+  OS2PC APPS\SUMY.PAS                       -> SUMY.EXE
+
+Agent conversationnel (AGENTIA.EXE) : un grand modele de langage (LLM)
+au format GGUF execute dans OS2-Zero, sans serveur. Le moteur est celui
+de LLAMA-CLI.PAS du depot VIE (clone Pascal de llama-cli de llama.cpp :
+Llama, Qwen2, Phi-3, Gemma, SmolLM... ; Q4_0 a Q8_0, K-quants ; modeles
+de conversation chatml, llama3, phi3, gemma...), dans une fenetre de PM :
+  - menus Fichier (Nouvelle conversation, Enregistrer la conversation),
+    Edition (Copier la derniere reponse, Copier toute la conversation,
+    Coller dans le message), Modele (Ouvrir un modele, Telecharger
+    depuis Hugging Face, Decharger, Informations), Options (Parametres
+    de generation, Invite systeme, Date et heure automatiques, Journal
+    du moteur), Aide ;
+  - conversation Vous / Agent (gras, code et titres du Markdown), zone de
+    saisie de plusieurs lignes (Entree envoie, Maj+Entree : nouvelle
+    ligne), boutons Envoyer et Arreter (ou Echap), ligne d'etat
+    (progression, contexte utilise, jetons par seconde).
+Modele -> Telecharger depuis Hugging Face : modeles suggeres (SmolLM2
+135M ou 360M, Qwen2.5 0.5B) ou n'importe quel depot utilisateur/modele ;
+Lister les fichiers donne les fichiers GGUF du depot et leur taille ; le
+fichier choisi (Q4_K_M propose) va dans C:\MODELES puis il est charge.
+Proxy : SET HTTPS_PROXY=hote:port ; depot prive : SET HF_TOKEN=jeton.
+Le calcul se fait dans un fil a part, qui rend la main au bureau toutes
+les 20 ms. Reglages et dernier modele dans C:\AGENTIA.INI ; AGENTIA
+fichier.gguf charge un modele au demarrage.
+  OS2PC APPS\AGENTIA.PAS                    -> AGENTIA.EXE
+
 OpenGL (OPENGL.DLL) et Essai OpenGL (GLTEST.EXE, dossier Multimedia)
 ---------------------------------------------------------------------
 OpenGL 1.1 en rendu logiciel (source DLL\OPENGL.PAS, porte de

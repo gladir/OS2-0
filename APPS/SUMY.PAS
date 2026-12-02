@@ -9,7 +9,7 @@
 
 (* Compilation : OS2PC SUMY.PAS SUMY.EXE
 
-  Resume automatique (dossier Productivite du bureau) : un petit
+  Resume automatique (dossier Outils IA du bureau) : un petit
   traitement de texte en mode Mise en page qui sait resumer le document
   ouvert. Le moteur vient de SUMY.PAS du depot OCR-0 de l'auteur
   (https://github.com/gladir/OCR-0), clone de la commande sumy : memes

@@ -126,6 +126,12 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
 - Quelques serveurs et outils se compilent **aussi avec Free Pascal** pour des
   essais sous Linux (`{$IFDEF OS2PC}` sépare les deux cibles : WEBSRV, SSHSRV,
   RDPSRV, MIGTOOLS, ENA, XENNET...). Garder cette double cible quand elle existe.
+- Sources en `{$MODE OBJFPC}` (portages de Free Pascal, ex. `APPS/AGENTIA.PAS`) :
+  OS2PC y suit Free Pascal (commentaires `{ }` imbriqués, nom de la fonction lu
+  comme son résultat, `{$H+}` : `String` = AnsiString). Les temporaires
+  d'AnsiString du runtime sont communs à tout le programme : dans un programme
+  PM à deux fils, un seul fil (celui du calcul) utilise les AnsiString, l'autre
+  se limite aux chaînes courtes (`{$H-}` ou `String[n]`).
 - Les portages venant d'autres dépôts de l'auteur (Pasdows95, OFFICE-0,
   DEV-COOLS, 7iles, VIE, NORTONCOMMANDER-0, MSDOS-0...) restent en un seul
   fichier, adaptés à Presentation Manager, et citent leur origine dans l'en-tête.
