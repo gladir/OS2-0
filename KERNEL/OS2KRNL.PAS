@@ -966,6 +966,15 @@ Begin
   SerKLog := False;
 End;
 
+{ message d'information du noyau pour la console serie (COM1) seulement :
+  il ne s'affiche pas dans la fenetre ou l'ecran du programme }
+Procedure KSerLog(S : String);
+Begin
+  SerKLog := True;
+  SerOut(S + #13#10);
+  SerKLog := False;
+End;
+
 { ==================================================================== }
 { Partie 4 - Processeur : GDT, IDT, exceptions, PIC                    }
 { ==================================================================== }
@@ -19320,7 +19329,7 @@ Begin
   Args := Trim(Args);
   PutPStr(Cm + I, Args, 256);
   Mem[0:Cm + I + Length(Args) + 1] := 0;
-  KLog('LX : demarrage de ' + Procs[P].Path + ' en ' + HexStr(E, 8) + 'h');
+  KSerLog('LX : demarrage de ' + Procs[P].Path + ' en ' + HexStr(E, 8) + 'h');
   R := 0;
   asm
     mov eax,Cm
@@ -19451,7 +19460,7 @@ Begin
   If (O >= 1) And (O <= LxNObj) And (LxL(LxH + $24) >= 65536) And
      (LxL(LxH + $24) <= ((LxObjSize[O - 1] + 4095) And Not 4095)) Then
     ProcStack[Pid] := LxObjAdr[O - 1] + LxL(LxH + $24) - 16;
-  KLog('LX : ' + Path + ' charge (' + IntStr(LxNObj) + ' objets, point d''entree ' + HexStr(E, 8) + 'h).');
+  KSerLog('LX : ' + Path + ' charge (' + IntStr(LxNObj) + ' objets, point d''entree ' + HexStr(E, 8) + 'h).');
   LastError := 0;
   LxLoadExe := Pid;
 End;
