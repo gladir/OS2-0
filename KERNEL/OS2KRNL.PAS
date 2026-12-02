@@ -248,6 +248,9 @@ Type
     CmdBuf    : LongInt;     { ligne de commande ASCIIZ (GetCommandLineA) }
     PtAlloc   : LongInt;     { bloc du tas de la table des pages }
     ImageSize : LongInt;
+    ImgBase   : LongInt;     { adresse de l'image si elle n'est pas dans la
+                               fenetre (programme LX de plus de 4 Mo, charge
+                               a son adresse physique) ; 0 : 00400000h }
     CmdLine   : String;
     Name      : String[63];
     Path      : String[127];
@@ -1077,6 +1080,11 @@ Begin
           ' CR2=' + HexStr(FaultAdr, 8) + ' EBP=' + HexStr(MemL[0:F], 8) + ' ESP=' + HexStr(F + 36, 8) +
           ' EAX=' + HexStr(MemL[0:F + 32], 8) + ' ESI=' + HexStr(MemL[0:F + 8], 8) + #13#10;
     For K := 1 To Length(Nm) Do SerialPut(Nm[K]);
+    { pile au moment de la faute (adresses de retour : diagnostic) }
+    Nm := 'PILE';
+    For K := 0 To 23 Do Nm := Nm + ' ' + HexStr(MemL[0:F + 36 + Ord(HasErr) * 4 + 12 + K * 4], 8);
+    Nm := Nm + #13#10;
+    For K := 1 To Length(Nm) Do SerialPut(Nm[K]);
     If Vec <= 19 Then Nm := ExcNames[Vec] Else Nm := 'Exception';
     Case Vec Of
       0  : ExcRec[0] := LongInt($C0000094);
@@ -1256,6 +1264,8 @@ Begin
     Else Inc(SysTicks);
     TmpEip := MemL[0:TmpIntEbp + 44];
     If Not (((TmpEip >= ProcWinBase) And (TmpEip < ProcWinBase + ProcWinSize)) Or
+            ((Procs[CurProc].ImgBase <> 0) And (TmpEip >= Procs[CurProc].ImgBase) And
+             (TmpEip < Procs[CurProc].ImgBase + Procs[CurProc].ImageSize)) Or
             ((MemL[0:TmpIntEbp + 48] And 3) = 3) Or ((MemL[0:TmpIntEbp + 52] And $20000) <> 0)) Then
       Inc(KrnTicks);
   End;
@@ -1288,6 +1298,8 @@ Begin
      ((Ticks - SliceStart >= 1) And (CurProc >= 0) And (Procs[CurProc].PrioCls = 1))) Then
   Begin
     If ((MemL[0:TmpIntEbp + 44] >= ProcWinBase) And (MemL[0:TmpIntEbp + 44] < ProcWinBase + ProcWinSize)) Or
+       ((CurProc >= 0) And (Procs[CurProc].ImgBase <> 0) And (MemL[0:TmpIntEbp + 44] >= Procs[CurProc].ImgBase) And
+        (MemL[0:TmpIntEbp + 44] < Procs[CurProc].ImgBase + Procs[CurProc].ImageSize)) Or
        ((MemL[0:TmpIntEbp + 48] And 3) = 3) Then
       Preempt;
   End;
@@ -2643,7 +2655,7 @@ End;
 Procedure MapWindow(Pid : LongInt);
 Var A : LongInt;
 Begin
-  If (Pid >= 0) And Procs[Pid].Used Then
+  If (Pid >= 0) And Procs[Pid].Used And (Procs[Pid].PageTable <> 0) Then
     MemL[0:PageDir + 4] := Procs[Pid].PageTable Or $07
   Else
     MemL[0:PageDir + 4] := 0;
@@ -4986,6 +4998,7 @@ Function GetModuleHandleA(Name : LongInt) : LongInt;
 Begin
   If Name <> 0 Then
     GetModuleHandleA := ModuleHandleByName(PStr(Name))
+  Else If (CurProc >= 0) And (Procs[CurProc].ImgBase <> 0) Then GetModuleHandleA := Procs[CurProc].ImgBase
   Else If CurProc >= 0 Then GetModuleHandleA := ProcWinBase
   Else GetModuleHandleA := $00100000;
 End;
@@ -7491,6 +7504,7 @@ Begin
   Procs[Pid].PhysBase := Phys;
   Procs[Pid].PhysSize := PhysSize;
   Procs[Pid].ImageSize := Total;
+  Procs[Pid].ImgBase := 0;
   Procs[Pid].PtAlloc := KAlloc(8192);
   Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, Total);
   Procs[Pid].ExitCode := 259;
@@ -9600,7 +9614,7 @@ Function GetModuleFileNameA(H, Buf, Size : LongInt) : LongInt;
 Var S : String; M : LongInt;
 Begin
   S := '';
-  If (H = 0) Or (H = ProcWinBase) Then
+  If (H = 0) Or (H = ProcWinBase) Or ((CurProc >= 0) And (H = Procs[CurProc].ImgBase)) Then
   Begin
     If CurProc >= 0 Then S := Procs[CurProc].Path Else S := 'C:\OS2KRNL';
   End
@@ -9626,6 +9640,9 @@ Begin
   KrnModuleFromAddr := 0;
   If (A >= ProcWinBase) And (A < ProcWinBase + ProcWinSize) And (CurProc >= 0) Then
     KrnModuleFromAddr := ProcWinBase
+  Else If (CurProc >= 0) And (Procs[CurProc].ImgBase <> 0) And (A >= Procs[CurProc].ImgBase) And
+          (A < Procs[CurProc].ImgBase + Procs[CurProc].ImageSize) Then
+    KrnModuleFromAddr := Procs[CurProc].ImgBase
   Else If (A >= $00100000) And (A < HeapStart) Then
     KrnModuleFromAddr := $00100000
   Else
@@ -18282,6 +18299,7 @@ Begin
   Procs[Pid].PhysBase := Phys;
   Procs[Pid].PhysSize := PhysSize;
   Procs[Pid].ImageSize := 0;
+  Procs[Pid].ImgBase := 0;
   Procs[Pid].PtAlloc := KAlloc(8192);
   Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, PhysSize);
   Procs[Pid].ExitCode := 259;
@@ -19252,6 +19270,7 @@ Begin
   P := CurProc;
   E := Procs[P].LxEip;
   H := ProcWinBase;
+  If Procs[P].ImgBase <> 0 Then H := Procs[P].ImgBase;
   Tib := (Procs[P].PhysBase + Procs[P].ImageSize + 4095) And Not 4095;
   FillMem(Tib, 4096, 0);
   MemL[0:Tib] := -1;                                  { fin de la chaine d'exceptions }
@@ -19323,7 +19342,7 @@ End;
   l'en-tete synthetique (le HMODULE du programme) puis les objets ; son
   fil 1 commence par LxStart ; -1 en cas d'echec }
 Function LxLoadExe(Path, CmdLine : String; Buf, Size : LongInt) : LongInt;
-Var T, Hdr, Pid, I, Phys, PhysSize, Total, E : LongInt;
+Var T, Hdr, Pid, I, Phys, PhysSize, Total, E, ImgB, Lin, O : LongInt;
 Begin
   LxLoadExe := -1;
   LastError := ErrBadFormat;
@@ -19331,7 +19350,11 @@ Begin
   If T < 0 Then Exit;
   Hdr := LxHdrSize;
   Total := Hdr + T;
-  If Total > ProcWinSize Then
+  { plus de 4 Mo (PYTHON3.EXE d'OS2PC -COS2LX) : pas de fenetre, l'image
+    est chargee a son adresse physique (les corrections internes du LX
+    la relogent) ; au plus 64 Mo }
+  ImgB := 0;
+  If Total > $04000000 Then
   Begin
     LastError := ErrNotEnoughMem;
     Exit;
@@ -19356,7 +19379,13 @@ Begin
   Procs[Pid].Used := True;
   Procs[Pid].Running := False;
   Procs[Pid].MemLive := True;
-  If Not LxLoadObjects(Phys, ProcWinBase, Hdr) Then
+  Lin := ProcWinBase;
+  If Total > ProcWinSize Then
+  Begin
+    ImgB := Phys;
+    Lin := Phys;
+  End;
+  If Not LxLoadObjects(Phys, Lin, Hdr) Then
   Begin
     ConPutLn('SYS0191: ' + Path + ' : ' + LxErr + '.');
     KLog('LX : ' + Path + ' : ' + LxErr);
@@ -19367,15 +19396,24 @@ Begin
     Exit;
   End;
   E := LxEip;
-  LxBuildHdr(Phys, ProcWinBase, Total, E);
+  LxBuildHdr(Phys, Lin, Total, E);
   If LxEntAdr <> 0 Then KFree(LxEntAdr);
   LxEntAdr := 0;
   Procs[Pid].Parent := CurProc;
   Procs[Pid].PhysBase := Phys;
   Procs[Pid].PhysSize := PhysSize;
   Procs[Pid].ImageSize := Total;
-  Procs[Pid].PtAlloc := KAlloc(8192);
-  Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, Total);
+  Procs[Pid].ImgBase := ImgB;
+  If ImgB = 0 Then
+  Begin
+    Procs[Pid].PtAlloc := KAlloc(8192);
+    Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, Total);
+  End
+  Else
+  Begin
+    Procs[Pid].PtAlloc := 0;
+    Procs[Pid].PageTable := 0;
+  End;
   Procs[Pid].ExitCode := 259;
   Procs[Pid].Filter := 0;
   Procs[Pid].CmdLine := CmdLine;
@@ -19406,8 +19444,13 @@ Begin
   Procs[Pid].LxEip := E;
   ProcEntry[Pid] := LongInt(@LxStart);
   { pile : le haut du bloc physique (vue par son adresse physique, comme
-    les programmes d'OS/2-0) }
+    les programmes d'OS/2-0), ou l'objet pile du LX (ESP : objet et
+    deplacement de l'en-tete) quand il en a un d'au moins 64 Ko }
   ProcStack[Pid] := Phys + PhysSize - 16;
+  O := LxL(LxH + $20);
+  If (O >= 1) And (O <= LxNObj) And (LxL(LxH + $24) >= 65536) And
+     (LxL(LxH + $24) <= ((LxObjSize[O - 1] + 4095) And Not 4095)) Then
+    ProcStack[Pid] := LxObjAdr[O - 1] + LxL(LxH + $24) - 16;
   KLog('LX : ' + Path + ' charge (' + IntStr(LxNObj) + ' objets, point d''entree ' + HexStr(E, 8) + 'h).');
   LastError := 0;
   LxLoadExe := Pid;
@@ -20230,6 +20273,7 @@ Begin
   { processus }
   Procs[Pid].Parent := CurProc;
   Procs[Pid].ImageSize := NeHeap[Pid];
+  Procs[Pid].ImgBase := 0;
   Procs[Pid].PtAlloc := KAlloc(8192);
   Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, ProcWinSize);
   For I := 0 To 1023 Do
