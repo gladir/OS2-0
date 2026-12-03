@@ -1440,6 +1440,19 @@ CONFIG.SYS : SET AUDIODRIVER=SBAUDIO, ICHAUDIO, ESAUDIO ou NONE (sans
 elle : detection, dans cet ordre : ICHAUDIO, ESAUDIO, SBAUDIO).
 QEMU : -audiodev pa,id=son -device sb16,audiodev=son (ou AC97, ES1370) ;
 -audiodev wav,id=son,path=sortie.wav enregistre le son produit.
+Detection de la carte son : MDM.DLL note la raison de chaque pilote
+essaye, reessaie seule toutes les 10 s (6 fois) si aucune carte n'est
+trouvee et retombe sur les autres pilotes si celui d'AUDIODRIVER
+echoue ; MDMDETECT (111) relance la detection. SBAUDIO.DLL remet le DSP
+a zero en trois essais et dit pourquoi il echoue (DSP muet, tampon DMA).
+Le Gestionnaire de peripheriques montre la carte ou, en rouge, "Carte
+son : aucune detectee" avec la raison ; menu Peripheriques - Rechercher
+une carte son. L'installation propose Detection automatique, Sound
+Blaster 16, Intel AC'97, Ensoniq AudioPCI ou Aucun, et l'ecrit dans
+CONFIG.SYS. Systeme deja installe (VirtualBox, Sound Blaster 16) :
+ajouter a C:\CONFIG.SYS les lignes
+  SET AUDIODRIVER=SBAUDIO
+  SET BLASTER=A220 I5 D1 H5 T6
 
 Lecteur MP3 (MP3PLAY.EXE, dossier Multimedia ; source : MP3PLAY.PAS,
 tout en un seul fichier, decodeur de PLAYMP3.PAS du depot
@@ -2313,6 +2326,9 @@ Systeme OS2-Zero, Configuration du systeme : le materiel par categorie (bus
 PCI, BIOS, disques), ses ressources, son pilote et son etat. Sous
 VirtualBox : VBOXGST.DLL, souris VirtualBox ; sous VMware : VMware
 Tools d'OS/2-0, souris VMware (vmmouse), adaptateur VMware SVGA II.
+Multimedia : la carte son trouvee par MDM.DLL et son pilote, ou "Carte
+son : aucune detectee" (en rouge) avec la raison donnee par chaque
+pilote ; Peripheriques - Rechercher une carte son relance la detection.
 
 Sessions DOS (machine virtuelle 8086)
 -------------------------------------

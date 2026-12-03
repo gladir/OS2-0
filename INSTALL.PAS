@@ -495,8 +495,16 @@ Begin
     CF_PRINTER : If V = 0 Then S := L('Aucune imprimante', 'No printers attached', 'Kein Drucker',
                                       'Sin impresora', 'Nessuna stampante', 'Asnj'#137' printer')
                  Else S := 'IBM Null (LPT1)';
-    CF_MMEDIA : If V = 0 Then S := L('Aucun', 'None', 'Keine', 'Ninguno', 'Nessuno', 'Asnj'#137)
-                Else S := 'Sound Blaster';
+    CF_MMEDIA :
+      Case V Of
+        0 : S := L('D'#130'tection automatique', 'Automatic detection', 'Automatische Erkennung',
+                   'Detecci'#162'n autom'#160'tica', 'Rilevamento automatico', 'Zbulim automatik');
+        1 : S := 'Sound Blaster 16';
+        2 : S := 'Intel AC''97 (ICH)';
+        3 : S := 'Ensoniq AudioPCI';
+      Else
+        S := L('Aucun', 'None', 'Keine', 'Ninguno', 'Nessuno', 'Asnj'#137);
+      End;
     CF_SCSI : If V = 0 Then S := L('Aucun', 'None', 'Keiner', 'Ninguno', 'Nessuno', 'Asnj'#137)
               Else S := L('Autre', 'Other', 'Andere', 'Otro', 'Altro', 'Tjet'#137'r');
   End;
@@ -1575,7 +1583,7 @@ Begin
   End;
   CfgCnt[CF_COUNTRY] := NCountry; CfgCnt[CF_KBD] := NCountry; CfgCnt[CF_LANG] := NLang;
   CfgCnt[CF_MOUSE] := 2; CfgCnt[CF_SERIAL] := 2; CfgCnt[CF_APM] := 2; CfgCnt[CF_CDROM] := 3;
-  CfgCnt[CF_PRINTER] := 2; CfgCnt[CF_MMEDIA] := 2; CfgCnt[CF_SCSI] := 2;
+  CfgCnt[CF_PRINTER] := 2; CfgCnt[CF_MMEDIA] := 5; CfgCnt[CF_SCSI] := 2;
   CfgSpin[CF_CDROM] := True; CfgSpin[CF_PRINTER] := True; CfgSpin[CF_MMEDIA] := True; CfgSpin[CF_SCSI] := True;
   CfgVal[CF_LANG] := Lang; CfgVal[CF_COUNTRY] := DefCountry[Lang]; CfgVal[CF_KBD] := DefCountry[Lang];
   { affichage : VGA, puis les modes VESA de 800 x 600 au moins (256
@@ -1931,7 +1939,27 @@ Begin
   If OptMM <> 0 Then
   Begin
     WLine(H, 'REM Son : SET AUDIODRIVER=SBAUDIO, ICHAUDIO, ESAUDIO ou NONE (sans elle : detection)');
-    WLine(H, 'REM SET BLASTER=A220 I5 D1 H5 T6');
+    { carte choisie a la page Configuration du systeme (Multimedia) }
+    Case CfgVal[CF_MMEDIA] Of
+      1 :
+        Begin
+          WLine(H, 'SET AUDIODRIVER=SBAUDIO');
+          WLine(H, 'SET BLASTER=A220 I5 D1 H5 T6');
+        End;
+      2 :
+        Begin
+          WLine(H, 'SET AUDIODRIVER=ICHAUDIO');
+          WLine(H, 'REM SET BLASTER=A220 I5 D1 H5 T6');
+        End;
+      3 :
+        Begin
+          WLine(H, 'SET AUDIODRIVER=ESAUDIO');
+          WLine(H, 'REM SET BLASTER=A220 I5 D1 H5 T6');
+        End;
+      4 : WLine(H, 'SET AUDIODRIVER=NONE');
+    Else
+      WLine(H, 'REM SET BLASTER=A220 I5 D1 H5 T6');
+    End;
   End;
   If OptNet <> 0 Then
   Begin

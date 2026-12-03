@@ -24,7 +24,11 @@ Library MDM;
   (SET AUDIODRIVER=SBAUDIO, ICHAUDIO, ESAUDIO ou NONE) ; sans elle, MDM
   essaie ICHAUDIO.DLL (Intel AC'97), ESAUDIO.DLL (Ensoniq AudioPCI) puis
   SBAUDIO.DLL (Sound Blaster ; la variable BLASTER donne ses ressources)
-  et garde le premier qui trouve sa carte.
+  et garde le premier qui trouve sa carte. Si le pilote de AUDIODRIVER
+  ne trouve pas sa carte, les autres sont essayes. Un echec n'est pas
+  definitif : la detection est refaite (au plus 6 fois, a 10 s d'ecart),
+  MDMAUDIOINFO rend la raison de l'echec de chaque pilote, et MDMDETECT
+  (ordinal 111, Gestionnaire de peripheriques) refait la detection.
 
   Flux : la carte lit (ou ecrit) en boucle un tampon circulaire ; un fil
   d'execution de MDM le remplit toutes les 10 ms environ en convertissant
@@ -57,7 +61,7 @@ Library MDM;
   Audio numerique et le Lecteur MP3 : MDMAUDIOINFO, MDMPLAY, MDMRECORD,
   MDMSTOP, MDMPAUSE, MDMPOSITION, MDMSTATE, MDMVOLUME, MDMCARDFORMAT,
   MDMSTREAM (flux en anneau alimente par le programme pendant la
-  lecture) et MDMFEED. }
+  lecture), MDMFEED et MDMDETECT (111). }
 
 Const
   MAXDEV = 8;
@@ -86,6 +90,10 @@ Var
   { pilote }
   DrvTried, DrvFn, DrvH, DrvCaps : LongInt;
   DrvName, CardName : String;
+  { detection : raison du dernier echec (pour le Gestionnaire de
+    peripheriques), nombre d'essais et moment du dernier essai }
+  DrvWhy : String;
+  DrvTries, DrvLast : LongInt;
   Req : Array[0..15] Of LongInt;
   { flux en cours }
   State, Paused, StopReq, ThreadOn, Done, Tid, Stall, Failed : LongInt;
@@ -122,6 +130,7 @@ Function DosRead(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
 Function DosWrite(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSetFilePtr(H, Ib, Method, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function KGetTickCount : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -303,14 +312,29 @@ Begin
   CallDrv := CallPtr1(DrvFn, LongInt(@Req));
 End;
 
+{ raison d'un echec de detection, ajoutee a DrvWhy (au plus 255) }
+Procedure AddWhy(S : String);
+Begin
+  If DrvWhy <> '' Then S := ' ; ' + S;
+  If Length(DrvWhy) + Length(S) > 255 Then S := Copy(S, 1, 255 - Length(DrvWhy));
+  DrvWhy := DrvWhy + S;
+End;
+
 Function TryDriver(N : String) : Boolean;
-Var H, F, B : LongInt;
+Var H, F, B, Rc : LongInt; W : String;
 Begin
   TryDriver := False;
   H := 0; F := 0;
-  If DosLoadModule(LongInt(@FailBuf), 128, Z(N), LongInt(@H)) <> 0 Then Exit;
+  Rc := DosLoadModule(LongInt(@FailBuf), 128, Z(N), LongInt(@H));
+  If Rc <> 0 Then
+  Begin
+    Str(Rc, W);
+    AddWhy(N + '.DLL non charge (erreur ' + W + ')');
+    Exit;
+  End;
   If (DosQueryProcAddr(H, 1, 0, LongInt(@F)) <> 0) Or (F = 0) Then
   Begin
+    AddWhy(N + '.DLL sans AUDIOSTRATEGY');
     Dummy := DosFreeModule(H);
     Exit;
   End;
@@ -318,6 +342,7 @@ Begin
   B := 0;
   If DosScanEnv(Z('BLASTER'), LongInt(@B)) <> 0 Then B := 0;
   Req[2] := B;
+  Req[3] := 0; Req[4] := 0;
   If (CallDrv(1) = 0) And (Req[1] = 0) Then
   Begin
     DrvH := H; DrvCaps := Req[3];
@@ -327,25 +352,44 @@ Begin
   End
   Else
   Begin
+    { le pilote peut rendre en +16 la raison de l'echec }
+    If Req[4] <> 0 Then AddWhy(N + ' : ' + GetZ(Req[4])) Else AddWhy(N + ' : carte absente');
     DrvFn := 0;
     Dummy := DosFreeModule(H);
   End;
 End;
 
-Function DriverReady : Boolean;
+{ Detection du pilote : AUDIODRIVER (SBAUDIO, ICHAUDIO, ESAUDIO, NONE),
+  sinon les cartes PCI puis la Sound Blaster (ISA). Un echec n'est pas
+  definitif : la detection est refaite au plus 6 fois, a 10 s d'ecart
+  (carte reglee apres coup), et MDMDETECT la refait sur demande. }
+Procedure Detect;
 Var S : String;
 Begin
-  If DrvTried = 0 Then
+  DrvTried := 1;
+  Inc(DrvTries);
+  DrvLast := KGetTickCount;
+  DrvWhy := '';
+  S := UpStr(Env('AUDIODRIVER'));
+  If (Pos('.', S) > 0) Then S := Copy(S, 1, Pos('.', S) - 1);
+  While (Pos('\', S) > 0) Do S := Copy(S, Pos('\', S) + 1, 255);
+  If S = 'NONE' Then AddWhy('SET AUDIODRIVER=NONE dans CONFIG.SYS')
+  Else If S <> '' Then
   Begin
-    DrvTried := 1;
-    S := UpStr(Env('AUDIODRIVER'));
-    If (Pos('.', S) > 0) Then S := Copy(S, 1, Pos('.', S) - 1);
-    While (Pos('\', S) > 0) Do S := Copy(S, Pos('\', S) + 1, 255);
-    If S = 'NONE' Then
-    Else If S <> '' Then Dummy := Ord(TryDriver(S))
-    Else If Not TryDriver('ICHAUDIO') Then
-      If Not TryDriver('ESAUDIO') Then Dummy := Ord(TryDriver('SBAUDIO'));
-  End;
+    { pilote impose : s'il echoue, les autres sont essayes ensuite }
+    If Not TryDriver(S) Then
+      If (S = 'SBAUDIO') Or Not TryDriver('SBAUDIO') Then
+        If (S = 'ICHAUDIO') Or Not TryDriver('ICHAUDIO') Then
+          If S <> 'ESAUDIO' Then Dummy := Ord(TryDriver('ESAUDIO'));
+  End
+  Else If Not TryDriver('ICHAUDIO') Then
+    If Not TryDriver('ESAUDIO') Then Dummy := Ord(TryDriver('SBAUDIO'));
+End;
+
+Function DriverReady : Boolean;
+Begin
+  If DrvTried = 0 Then Detect
+  Else If (DrvFn = 0) And (DrvTries < 6) And (KGetTickCount - DrvLast >= 10000) Then Detect;
   DriverReady := DrvFn <> 0;
 End;
 
@@ -714,13 +758,30 @@ End;
 Function MdmAudioInfo(PBuf, Len : LongInt) : LongInt;
 Var S : String;
 Begin
-  If DriverReady Then S := CardName + ' (' + DrvName + '.DLL)' Else S := 'Aucune carte son';
+  If DriverReady Then S := CardName + ' (' + DrvName + '.DLL)'
+  Else
+  Begin
+    S := 'Aucune carte son';
+    If DrvWhy <> '' Then S := S + ' (' + DrvWhy + ')';
+  End;
   If (PBuf <> 0) And (Len > 0) Then
   Begin
     If Length(S) > Len - 1 Then S := Copy(S, 1, Len - 1);
     PutZ(PBuf, S);
   End;
   If DriverReady Then MdmAudioInfo := DrvCaps Or 1 Else MdmAudioInfo := 0;
+End;
+
+{ refaire la detection (Gestionnaire de peripheriques : carte ajoutee ou
+  reglee apres coup) ; rend comme MDMAUDIOINFO }
+Function MdmDetect(PBuf, Len : LongInt) : LongInt;
+Begin
+  If (DrvFn = 0) And (State = 0) Then
+  Begin
+    DrvTries := 0;
+    Detect;
+  End;
+  MdmDetect := MdmAudioInfo(PBuf, Len);
 End;
 
 { jouer Bytes octets du son en PData (format Rate, Bits, Ch) }
@@ -1508,13 +1569,15 @@ Exports
   MdmVolume Index 107 Name 'MDMVOLUME',
   MdmCardFormat Index 108 Name 'MDMCARDFORMAT',
   MdmStream Index 109 Name 'MDMSTREAM',
-  MdmFeed Index 110 Name 'MDMFEED';
+  MdmFeed Index 110 Name 'MDMFEED',
+  MdmDetect Index 111 Name 'MDMDETECT';
 
 Var
   InitK : LongInt;
 
 BEGIN
   DrvTried := 0; DrvFn := 0; DrvH := 0; DrvCaps := 0; DrvName := ''; CardName := '';
+  DrvWhy := ''; DrvTries := 0; DrvLast := 0;
   State := 0; Paused := 0; StopReq := 0; ThreadOn := 0; Done := 0; PollLock := 0;
   Volume := 80; NotHwnd := 0; PostFn := 0; StrOn := 0;
   For InitK := 0 To MAXDEV - 1 Do
