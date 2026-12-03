@@ -4826,8 +4826,10 @@ Begin
     mov Lo,eax
     mov Hi,edx
   end;
-  { addition 64 bits : retenue si Lo + Frac depasse 2^32 (comparaison non signee) }
-  If ((Lo + Frac) Xor $80000000) < (Lo Xor $80000000) Then Inc(Hi);
+  { addition 64 bits : retenue si Lo + Frac depasse 2^32 (comparaison non
+    signee de deux LongWord ; l'ancienne astuce "Xor $80000000" ne vaut plus
+    depuis qu'OS2PC donne a $80000000 le type LongWord, comme Free Pascal) }
+  If LongWord(Lo + Frac) < LongWord(Lo) Then Inc(Hi);
   Lo := Lo + Frac;
   PokeL(PTime, Lo);
   PokeL(PTime + 4, Hi);

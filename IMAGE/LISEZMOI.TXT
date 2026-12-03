@@ -2088,7 +2088,9 @@ Python 3 (PYTHON3.EXE) : PYTHON3.PAS du depot DEV-COOLS (compilateur
 Python vers le bytecode de CPython 3.8, machine virtuelle, invite
 interactive, bibliotheque standard figee), compile par OS2PC -COS2LX :
 executable LX d'OS/2 2.x/Warp qui n'importe que DOSCALLS.DLL, par
-ordinal, donc utilisable aussi sur un OS/2 d'origine.
+ordinal, donc utilisable aussi sur un OS/2 d'origine. Un double-clic sur
+l'icone ouvre l'invite interactive (>>>) dans une fenetre OS/2 titree
+"Python 3" (bouclier VIO) ; le clavier va a cette fenetre.
   OS2PC -COS2LX APPS\PYTHON3.PAS            -> PYTHON3.EXE
 
 Sumy - Resume de texte (SUMY.EXE) : SUMY.PAS du depot OCR-0 (clone de la
@@ -2172,6 +2174,11 @@ demarrage, apres "OS2LDR......"). Disque et CD-ROM en IDE ou en SATA
 (controleur AHCI, pilote du noyau), toute quantite de memoire (au-dela
 de 1792 Mo, le reste est ignore). Laisser EFI desactive (Systeme ->
 Carte mere) : le CD-ROM demarre par le BIOS (El Torito).
+Lancement d'un programme depuis le CD-ROM : le noyau lit le CD par
+blocs de 16 secteurs (32 Ko par commande ATAPI READ(10), IDE ou AHCI)
+au lieu d'un secteur par commande ; les secteurs lus d'avance vont dans
+le cache du CD. Sous VirtualBox, ou chaque commande ATAPI coute cher,
+la souris restait figee quelques secondes au chargement d'un .EXE.
 
 VMware Workstation (VMWTOOLS.DLL)
 ---------------------------------

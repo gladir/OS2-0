@@ -5607,7 +5607,12 @@ Begin
     OB_GAMES : OpenFolder(VK_GAMES, '', 'Jeux');
     OB_DEVKIT : OpenFolder(VK_DEVKIT, '', 'Developer Kit');
     OB_PRODUCT : OpenFolder(VK_PRODUCT, '', 'Productivite');
-    OB_GAME : RunPm(It(K)^.Path, '');
+    OB_GAME :
+      { programme de PM : session de Presentation Manager ; programme en mode
+        texte (VIO, ex. Python 3) : dans une fenetre OS/2 (bouclier VIO),
+        comme le Workplace Shell d'OS/2 ; sans fenetre, il tournait cache }
+      If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
+      Else RunWindowOf(It(K)^.Path, It(K)^.Name, DirOf(It(K)^.Path));
     OB_MMFOLDER : OpenFolder(VK_MM, '', 'Multimedia');
     OB_LEISURE : OpenFolder(VK_LEISURE, '', 'Loisirs');
     OB_SCIENCE : OpenFolder(VK_SCIENCE, '', 'Science');
