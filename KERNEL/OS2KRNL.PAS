@@ -2715,10 +2715,15 @@ End;
 Const
   CacheSlots = 16;
 
+  CdRaMax    = 16;          { secteurs lus d'avance (32 Ko) par CdSector }
+
 Var
   CacheLba  : Array[0..CacheSlots - 1] Of LongInt;
   CacheData : Array[0..CacheSlots - 1] Of LongInt;   { 2 Ko chacun }
   CacheNext : LongInt;
+  CdRaBuf   : LongInt;       { tampon de lecture anticipee (CdRaMax secteurs) }
+  CdRaLba   : LongInt;       { premier secteur du tampon }
+  CdRaCnt   : LongInt;       { secteurs valides du tampon (0 : vide) }
 
 { ==================================================================== }
 { Pilote AHCI (SATA) : CD-ROM ATAPI et disques ATA                      }
@@ -2952,22 +2957,28 @@ Begin
   AhciCdPort := R;
 End;
 
-{ Lire un secteur de 2048 octets d'un lecteur ATAPI AHCI }
-Function AhciAtapiRead(P, Lba, Dst : LongInt) : Boolean;
+{ Lire N secteurs consecutifs de 2048 octets (N <= 16 : 32 Ko, dans
+  AhciBuf) d'un lecteur ATAPI AHCI, en une commande }
+Function AhciAtapiRead(P, Lba, N, Dst : LongInt) : Boolean;
 Var Pk : Array[0..11] Of Byte; Tries : LongInt; Ok : Boolean;
 Begin
   Ok := False;
+  If (N < 1) Or (N * 2048 > AhciBufLen) Then
+  Begin
+    AhciAtapiRead := False;
+    Exit;
+  End;
   For Tries := 1 To 3 Do
     If Not Ok Then
     Begin
       Pk[0] := $28; Pk[1] := 0;
       Pk[2] := (Lba Shr 24) And $FF; Pk[3] := (Lba Shr 16) And $FF;
       Pk[4] := (Lba Shr 8) And $FF; Pk[5] := Lba And $FF;
-      Pk[6] := 0; Pk[7] := 0; Pk[8] := 1; Pk[9] := 0; Pk[10] := 0; Pk[11] := 0;
-      { PACKET (A0h), DMA (caracteristique 1) ; 2048 octets }
-      Ok := AhciCmd(P, $A0, 2048 Shl 8, 0, 1, LongInt(@Pk), 2048, False);
+      Pk[6] := 0; Pk[7] := (N Shr 8) And $FF; Pk[8] := N And $FF; Pk[9] := 0; Pk[10] := 0; Pk[11] := 0;
+      { PACKET (A0h), DMA (caracteristique 1) ; N * 2048 octets }
+      Ok := AhciCmd(P, $A0, ((N * 2048) And $FFFF) Shl 8, 0, 1, LongInt(@Pk), N * 2048, False);
     End;
-  If Ok Then MoveMem(AhciBuf, Dst, 2048);
+  If Ok Then MoveMem(AhciBuf, Dst, N * 2048);
   AhciAtapiRead := Ok;
 End;
 
@@ -3080,17 +3091,24 @@ Begin
   End;
 End;
 
-{ Lire un secteur de 2048 octets (commande PACKET, READ(10)) a l'adresse Dst }
-Function AtaReadSector(Lba, Dst : LongInt) : Boolean;
-Var St, Cnt, Got, Tries, B : LongInt;
+{ Lire N secteurs consecutifs de 2048 octets (commande PACKET, READ(10))
+  a l'adresse Dst, en une seule commande : le lecteur les rend par blocs
+  de 2048 octets au plus (limite donnee dans les registres du cylindre).
+  Une commande par secteur coutait cher sous VirtualBox (chaque commande
+  ATAPI y passe par le fil d'E/S de l'hyperviseur) : charger un gros
+  programme du CD figeait le bureau de longues secondes }
+Function AtaReadRun(Lba, N, Dst : LongInt) : Boolean;
+Var St, Cnt, Got, Tries, B, Total : LongInt;
 Begin
-  AtaReadSector := False;
+  AtaReadRun := False;
   If Not AtaFound Then Exit;
+  If (N < 1) Or (N > 16) Then Exit;
   If AtaBase >= AhciTag Then
   Begin
-    AtaReadSector := AhciAtapiRead(AtaBase - AhciTag, Lba, Dst);
+    AtaReadRun := AhciAtapiRead(AtaBase - AhciTag, Lba, N, Dst);
     Exit;
   End;
+  Total := N * 2048;
   For Tries := 1 To 3 Do
   Begin
     AtaSelect;
@@ -3106,8 +3124,8 @@ Begin
     PortW[AtaBase] := $0028;
     PortW[AtaBase] := ((Lba Shr 24) And $FF) Or (((Lba Shr 16) And $FF) Shl 8);
     PortW[AtaBase] := ((Lba Shr 8) And $FF) Or ((Lba And $FF) Shl 8);
-    PortW[AtaBase] := $0000;
-    PortW[AtaBase] := $0001;
+    PortW[AtaBase] := (N Shr 8) And $FF;       { octet 7 : nombre (poids fort) }
+    PortW[AtaBase] := N And $FF;              { octet 8 : nombre (poids faible) }
     PortW[AtaBase] := $0000;
     Got := 0;
     Repeat
@@ -3116,7 +3134,7 @@ Begin
       If (St < 0) Or ((St And 1) <> 0) Then Break;
       If (St And 8) = 0 Then Break;
       Cnt := Port[AtaBase + 4] Or (Port[AtaBase + 5] Shl 8);
-      If (Cnt <= 0) Or (Got + Cnt > 2048) Then Break;
+      If (Cnt <= 0) Or (Got + Cnt > Total) Then Break;
       B := Dst + Got;
       asm
         push edi
@@ -3129,14 +3147,20 @@ Begin
         pop edi
       end;
       Got := Got + Cnt;
-    Until Got >= 2048;
+    Until Got >= Total;
     AtaWaitBusy;
-    If Got = 2048 Then
+    If Got = Total Then
     Begin
-      AtaReadSector := True;
+      AtaReadRun := True;
       Exit;
     End;
   End;
+End;
+
+{ Lire un secteur de 2048 octets a l'adresse Dst }
+Function AtaReadSector(Lba, Dst : LongInt) : Boolean;
+Begin
+  AtaReadSector := AtaReadRun(Lba, 1, Dst);
 End;
 
 { Secteur Lba via l'antememoire ; rend l'adresse des 2048 octets ou 0 }
@@ -3153,7 +3177,32 @@ Begin
   CacheNext := (CacheNext + 1) Mod CacheSlots;
   If CacheData[I] = 0 Then CacheData[I] := KAlloc(2048);
   CacheLba[I] := -1;
-  If AtaReadSector(Lba, CacheData[I]) Then
+  If CacheData[I] = 0 Then
+  Begin
+    CdSector := 0;
+    Exit;
+  End;
+  { lecture anticipee : un defaut lit CdRaMax secteurs d'un coup (les
+    fichiers du CD sont contigus) ; le secteur est recopie dans une case
+    de l'antememoire, comme avant, pour que l'adresse rendue reste valable
+    aussi longtemps. En fin de disque (lecture refusee) : secteur seul }
+  If Not ((CdRaCnt > 0) And (Lba >= CdRaLba) And (Lba < CdRaLba + CdRaCnt)) Then
+  Begin
+    CdRaCnt := 0;
+    If CdRaBuf = 0 Then CdRaBuf := KAlloc(CdRaMax * 2048);
+    If (CdRaBuf <> 0) And AtaReadRun(Lba, CdRaMax, CdRaBuf) Then
+    Begin
+      CdRaLba := Lba;
+      CdRaCnt := CdRaMax;
+    End;
+  End;
+  If (CdRaCnt > 0) And (Lba >= CdRaLba) And (Lba < CdRaLba + CdRaCnt) Then
+  Begin
+    MoveMem(CdRaBuf + (Lba - CdRaLba) * 2048, CacheData[I], 2048);
+    CacheLba[I] := Lba;
+    CdSector := CacheData[I];
+  End
+  Else If AtaReadSector(Lba, CacheData[I]) Then
   Begin
     CacheLba[I] := Lba;
     CdSector := CacheData[I];
@@ -23840,6 +23889,7 @@ BEGIN
     CacheLba[I] := -1;
     CacheData[I] := 0;
   End;
+  CdRaBuf := 0; CdRaLba := 0; CdRaCnt := 0;
   { ecran de demarrage graphique (disque dur) : etapes cochees }
   SplOn := False; SplRedir := False; SplWantText := False; SplBuf := 0; SplSnap := 0;
   If HdBoot Then SplStart;
