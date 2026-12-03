@@ -74,6 +74,11 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
 - Compiler un seul programme : `$W/os2pc -Q FICHIER.PAS $W/cd/NOM.EXE`
   (`-COS2KRNL`, `-COS2LDR`, `-COS2BOOT` pour le noyau et l'amorce ; `-CD` pour
   un programme MS-DOS 16 bits).
+- `-COS2LX` : exécutable **LX** (format d'OS/2 2.x/Warp) qui n'importe que
+  `DOSCALLS.DLL`, par ordinal, avec la couche LXRT d'OS2PC (sous-ensemble de
+  Win32 sur les `Dos*`) : pour un programme qui doit aussi tourner sur un OS/2
+  d'origine (ex. `APPS/PYTHON3.PAS`). Un message « [asm] instruction non
+  assemblee » d'OS2PC signale un défaut du compilateur, pas du programme.
 - Les noms de fichiers livrés sont en **8.3** (ex. `ARCHITEC.EXE`,
   `LAUNCHPD.EXE`) : l'ISO est en ISO 9660 niveau 1, tous les fichiers à la racine.
 
@@ -121,6 +126,12 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
 - Quelques serveurs et outils se compilent **aussi avec Free Pascal** pour des
   essais sous Linux (`{$IFDEF OS2PC}` sépare les deux cibles : WEBSRV, SSHSRV,
   RDPSRV, MIGTOOLS, ENA, XENNET...). Garder cette double cible quand elle existe.
+- Sources en `{$MODE OBJFPC}` (portages de Free Pascal, ex. `APPS/AGENTIA.PAS`) :
+  OS2PC y suit Free Pascal (commentaires `{ }` imbriqués, nom de la fonction lu
+  comme son résultat, `{$H+}` : `String` = AnsiString). Les temporaires
+  d'AnsiString du runtime sont communs à tout le programme : dans un programme
+  PM à deux fils, un seul fil (celui du calcul) utilise les AnsiString, l'autre
+  se limite aux chaînes courtes (`{$H-}` ou `String[n]`).
 - Les portages venant d'autres dépôts de l'auteur (Pasdows95, OFFICE-0,
   DEV-COOLS, 7iles, VIE, NORTONCOMMANDER-0, MSDOS-0...) restent en un seul
   fichier, adaptés à Presentation Manager, et citent leur origine dans l'en-tête.

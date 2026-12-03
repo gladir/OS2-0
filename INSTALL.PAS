@@ -1118,6 +1118,9 @@ Begin
           (U = 'TRANSLAT.EXE') Or (U = 'MAXIMIZE.EXE') Or (U = 'SIMPLY.EXE') Or (U = 'ACROBAT.EXE') Or (U = 'CORELDRW.EXE') Or (U = 'PSP.EXE') Or (U = 'NEWS.EXE') Or
           (U = 'POWERPNT.EXE') Or (U = 'NOTEPAD.EXE') Or (U = 'OS2DBG.EXE') Or (U = 'WEBDEV.EXE') Or
           (U = 'SQLDEV.EXE') Or (U = 'SQLCMD.EXE') Or (U = 'PF.EXE') Or
+          { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
+            l'Agent conversationnel (LLAMA-CLI du depot VIE) }
+          (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

@@ -391,6 +391,22 @@ echo "== Architecture (OS2PC : APPS/ARCHITEC.PAS, schemas techniques d'OS2-Zero)
 # phrases ; /O:fichier traduit sans fenetre comme la commande d'origine
 echo "== Traducteur de langue (OS2PC : APPS/TRANSLAT.PAS, d'apres ARGOS-TRANSLATE.PAS du depot VIE)"
 "$W/os2pc" -Q "$ROOT/APPS/TRANSLAT.PAS" "$W/cd/TRANSLAT.EXE"
+# Python 3 (dossier Outils IA) : PYTHON3.PAS du depot DEV-COOLS (compilateur
+# Python vers bytecode CPython 3.8, machine virtuelle, REPL, bibliotheque
+# standard figee). Cible -COS2LX : executable LX d'OS/2 2.x/Warp qui n'importe
+# que DOSCALLS.DLL (par ordinal), donc utilisable aussi sur un OS/2 d'origine.
+echo "== Python 3 (OS2PC -COS2LX : APPS/PYTHON3.PAS, d'apres PYTHON3.PAS du depot DEV-COOLS)"
+"$W/os2pc" -Q -COS2LX "$ROOT/APPS/PYTHON3.PAS" "$W/cd/PYTHON3.EXE"
+# Sumy (dossier Outils IA) : SUMY.PAS du depot OCR-0 (resume automatique par
+# LexRank, TextRank, LSA, Luhn, Edmundson, KL et SumBasic) devenu une application
+# de PM : editeur de texte mis en forme (WYSIWYG) avec un volet du resume
+echo "== Sumy (OS2PC : APPS/SUMY.PAS, d'apres SUMY.PAS du depot OCR-0)"
+"$W/os2pc" -Q "$ROOT/APPS/SUMY.PAS" "$W/cd/SUMY.EXE"
+# Agent conversationnel (dossier Outils IA) : moteur de LLAMA-CLI.PAS du depot
+# VIE (modeles GGUF : Llama, Qwen2, Phi-3, Gemma...) dans une fenetre de PM ;
+# telechargement des modeles depuis Hugging Face (TCPIP32.DLL et TLS32.DLL)
+echo "== Agent conversationnel (OS2PC : APPS/AGENTIA.PAS, d'apres LLAMA-CLI.PAS du depot VIE)"
+"$W/os2pc" -Q "$ROOT/APPS/AGENTIA.PAS" "$W/cd/AGENTIA.EXE"
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

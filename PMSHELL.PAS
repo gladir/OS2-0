@@ -187,9 +187,11 @@ Const
   IC_SQLDEV = 108; IC_PFLOW = 109; IC_VP = 110; IC_UPADMIN = 117; IC_RDPSRV = 118; IC_MIGTOOLS = 119;
   IC_SSHSRV = 120; IC_ARCHITEC = 121; IC_SOCCER = 122; IC_LOTO747 = 123; IC_ANAGRAM = 124; IC_AVIA1942 = 125; IC_KENO = 126; IC_LODERUN = 127; IC_ARRAYP = 128;
   IC_MARSIEN = 129; IC_CORELDRW = 130; IC_PSP = 131;
+  { dossier Outils IA : Python 3, Sumy (resume), Agent conversationnel }
+  OB_AITOOLS = 42; IC_PYTHON = 132; IC_SUMY = 133; IC_AGENTIA = 134;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
-  VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15;
+  VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16;
   { controles du carnet des parametres }
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005;
   BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_AUTORADIOBUTTON = 4; SS_TEXT = 1; SS_GROUPBOX = 2;
@@ -1229,7 +1231,7 @@ Begin
     OB_COUNTRY : Icon := IC_GLOBE;
     OB_COLORS : Icon := IC_PALETTE;
     OB_LANG : Icon := IC_LANG;
-    OB_GAMES, OB_MMFOLDER, OB_DEVKIT, OB_PRODUCT, OB_LEISURE, OB_SCIENCE, OB_NETTOOLS : Icon := IC_FOLDER;
+    OB_GAMES, OB_MMFOLDER, OB_DEVKIT, OB_PRODUCT, OB_LEISURE, OB_SCIENCE, OB_NETTOOLS, OB_AITOOLS : Icon := IC_FOLDER;
   Else
     Icon := IC_FILE;
   End;
@@ -1500,7 +1502,7 @@ Begin
   End;
   Case It(K)^.Obj Of
     OB_DIR, OB_SYS, OB_DRIVES, OB_TEMPLATES, OB_GAMES, OB_DEVKIT, OB_PRODUCT, OB_MMFOLDER, OB_LEISURE, OB_SCIENCE,
-    OB_NETTOOLS, OB_SETUP : SortCat := 0;
+    OB_NETTOOLS, OB_AITOOLS, OB_SETUP : SortCat := 0;
     OB_GAME :
       Begin
         G := GameGenre(It(K)^.Path);
@@ -1607,6 +1609,9 @@ Begin
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
            FileExists('C:\SSHSRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
+        { Outils IA : Python 3, Sumy et l'Agent conversationnel }
+        If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
+          Dummy := NewItem(V, IC_FOLDER, OB_AITOOLS, 'Outils IA', '');
         { fichiers et dossiers du repertoire du bureau, puis raccourcis }
         AddSorted(V, DeskDir);
         AddShadows(V, 'BUREAU');
@@ -1846,6 +1851,19 @@ Begin
           commande CMD.EXE depuis un client SSH (APPS/SSHSRV.PAS) }
         If FileExists('C:\SSHSRV.EXE') Then
           Dummy := NewItem(V, IC_SSHSRV, OB_GAME, 'Serveur SSH', 'C:\SSHSRV.EXE');
+      End;
+    VK_AITOOLS :
+      Begin
+        { Outils IA : interpreteur Python 3 (PYTHON3.PAS du depot DEV-COOLS,
+          executable LX qui tourne aussi sur l'OS/2 d'origine), Sumy (resume
+          automatique, SUMY.PAS du depot OCR-0) et Agent conversationnel
+          (LLAMA-CLI.PAS du depot VIE, modeles GGUF de Hugging Face) }
+        If FileExists('C:\AGENTIA.EXE') Then
+          Dummy := NewItem(V, IC_AGENTIA, OB_GAME, 'Agent conversationnel', 'C:\AGENTIA.EXE');
+        If FileExists('C:\SUMY.EXE') Then
+          Dummy := NewItem(V, IC_SUMY, OB_GAME, 'R'#130'sum'#130' automatique (Sumy)', 'C:\SUMY.EXE');
+        If FileExists('C:\PYTHON3.EXE') Then
+          Dummy := NewItem(V, IC_PYTHON, OB_GAME, 'Python 3', 'C:\PYTHON3.EXE');
       End;
     VK_SCIENCE :
       Begin
@@ -4063,6 +4081,60 @@ Begin
         GLn(Hps, X + 20, Y + 10, X + 25, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 22, Y + 3, X + 22, Y + 5, CLR_BLACK);
       End;
+    IC_PYTHON :
+      Begin
+        { Python 3 : les deux serpents entrelaces (bleu et jaune) en
+          blocs arrondis, yeux blancs }
+        FBox(Hps, X + 6, Y + 14, X + 17, Y + 29, CLR_BLUE, CLR_DARKBLUE);
+        FBox(Hps, X + 2, Y + 9, X + 16, Y + 20, CLR_BLUE, CLR_DARKBLUE);
+        GBox(Hps, X + 9, Y + 25, X + 11, Y + 27, CLR_WHITE, DRO_FILL);
+        FBox(Hps, X + 15, Y + 2, X + 26, Y + 17, CLR_YELLOW, CLR_BROWN);
+        FBox(Hps, X + 16, Y + 11, X + 30, Y + 22, CLR_YELLOW, CLR_BROWN);
+        GBox(Hps, X + 21, Y + 4, X + 23, Y + 6, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 7, Y + 15, X + 15, Y + 19, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 17, Y + 12, X + 25, Y + 16, CLR_YELLOW, DRO_FILL);
+      End;
+    IC_SUMY :
+      Begin
+        { Sumy : page de texte (lignes grises) dont trois lignes surlignees
+          en jaune passent, par une fleche, dans une petite fiche }
+        FBox(Hps, X + 1, Y + 3, X + 19, Y + 29, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 25, X + 16, Y + 25, CLR_DARKGRAY);
+        GBox(Hps, X + 3, Y + 20, X + 17, Y + 22, CLR_YELLOW, DRO_FILL);
+        GLn(Hps, X + 4, Y + 21, X + 15, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 17, X + 16, Y + 17, CLR_DARKGRAY);
+        GBox(Hps, X + 3, Y + 12, X + 17, Y + 14, CLR_YELLOW, DRO_FILL);
+        GLn(Hps, X + 4, Y + 13, X + 14, Y + 13, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 9, X + 16, Y + 9, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 6, X + 12, Y + 6, CLR_DARKGRAY);
+        FBox(Hps, X + 20, Y + 3, X + 30, Y + 14, CLR_PALEGRAY, CLR_DARKBLUE);
+        GLn(Hps, X + 22, Y + 10, X + 28, Y + 10, CLR_DARKBLUE);
+        GLn(Hps, X + 22, Y + 7, X + 27, Y + 7, CLR_DARKBLUE);
+        GLn(Hps, X + 19, Y + 19, X + 25, Y + 19, CLR_RED);
+        GLn(Hps, X + 25, Y + 19, X + 25, Y + 15, CLR_RED);
+        GLn(Hps, X + 23, Y + 17, X + 25, Y + 15, CLR_RED);
+        GLn(Hps, X + 27, Y + 17, X + 25, Y + 15, CLR_RED);
+      End;
+    IC_AGENTIA :
+      Begin
+        { Agent conversationnel : deux bulles de dialogue (blanche pour la
+          question, bleue pour la reponse) et une etincelle jaune }
+        FBox(Hps, X + 1, Y + 15, X + 20, Y + 29, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 15, X + 4, Y + 11, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 11, X + 9, Y + 15, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 25, X + 16, Y + 25, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 21, X + 12, Y + 21, CLR_DARKGRAY);
+        FBox(Hps, X + 10, Y + 3, X + 30, Y + 17, CLR_DARKBLUE, CLR_BLACK);
+        GLn(Hps, X + 26, Y + 3, X + 26, Y + 0, CLR_BLACK);
+        GLn(Hps, X + 26, Y + 0, X + 22, Y + 3, CLR_BLACK);
+        GLn(Hps, X + 13, Y + 13, X + 27, Y + 13, CLR_WHITE);
+        GLn(Hps, X + 13, Y + 10, X + 25, Y + 10, CLR_WHITE);
+        GLn(Hps, X + 13, Y + 7, X + 21, Y + 7, CLR_WHITE);
+        GLn(Hps, X + 27, Y + 22, X + 27, Y + 30, CLR_YELLOW);
+        GLn(Hps, X + 23, Y + 26, X + 31, Y + 26, CLR_YELLOW);
+        GLn(Hps, X + 25, Y + 24, X + 29, Y + 28, CLR_YELLOW);
+        GLn(Hps, X + 25, Y + 28, X + 29, Y + 24, CLR_YELLOW);
+      End;
     IC_SSHSRV :
       Begin
         { serveur (tour grise) et terminal noir a l'invite verte (>_),
@@ -5540,6 +5612,7 @@ Begin
     OB_LEISURE : OpenFolder(VK_LEISURE, '', 'Loisirs');
     OB_SCIENCE : OpenFolder(VK_SCIENCE, '', 'Science');
     OB_NETTOOLS : OpenFolder(VK_NETTOOLS, '', 'Outils r'#130'seau');
+    OB_AITOOLS : OpenFolder(VK_AITOOLS, '', 'Outils IA');
     OB_SOUND :
       If FileExists('C:\DIGAUDIO.EXE') Then RunPm('C:\DIGAUDIO.EXE', QArg(It(K)^.Path)) Else OpenViewer(It(K)^.Path);
     OB_SONG : RunPm('C:\NOTATOR.EXE', QArg(It(K)^.Path));

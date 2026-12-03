@@ -30,6 +30,12 @@
     -COS2      (par defaut) programme 32 bits pour OS/2-0 (CMD.EXE,
                commandes) : image PE 00400000h dont les importations
                sont resolues par le noyau (DOSCALLS.DLL).
+    -COS2LX    programme 32 bits pour le vrai OS/2 (Warp 3, Warp 4,
+               ArcaOS) et OS2-Zero : executable LX (objets code,
+               donnees et pile relogeables) qui n importe que
+               DOSCALLS.DLL, par ordinal. Les API de style Win32 du
+               runtime sont ecrites en Pascal sur l API Dos* (couche
+               LX_RT_LINES, inseree apres Program/Uses ; symbole OS2LX).
 
   Les autres destinations de TPCW32 (Win32, DOS 16 bits, Z80,
   6502, 6809, 68000, Cray-1...) sont conservees.
@@ -119,6 +125,7 @@ Const
   OS2_BOOT_SEG = $07C0;
   OS2_LDR_SEG  = $2000;
   OS2_KRNL_BASE = $00100000;  { base de l image PE du noyau (1 Mo) }
+  LX_CODE_BASE  = $00010000;  { -COS2LX : base de l objet de code (comme OS/2) }
   OS2_DLL_BASE  = $00C00000;  { base preferee par defaut des DLL OS/2-0 (region 8-16 Mo) }
   { Liste des API (noms Win32) utilisees par le runtime : le noyau OS/2-0
     (-COS2KRNL) exporte un point d entree pour chacune (DOSCALLS.DLL). }
@@ -161,6 +168,2073 @@ Const
     'GlobalMemoryStatus', 'GetCurrentProcessId', 'GetCurrentThreadId', 'KrnGetParentPid', 'KrnModuleFromAddr',
     'FSH_DoVolIO', 'KrnMouRead', 'KrnMouInfo', 'KrnKbdRead', 'KrnKbdCtl', 'KrnMonIo', 'SetStdHandle',
     'KrnTaskCtl', 'KrnSesCtl', 'KrnVideo', 'KrnDiskCtl', 'SetEnvironmentVariableA', 'KrnVirt');
+  { Cible -COS2LX : couche d'execution OS/2 native, en Pascal. Ces lignes
+    sont lues par le lexeur et inserees apres Program/Uses du programme ;
+    chaque fonction LXW_Nom remplace l'API Win32 Nom du runtime. }
+  LX_RT_COUNT = 2006;
+  LX_RT_LINES : Array[1..LX_RT_COUNT] Of String[140] = (
+    '{ ------------------------------------------------------------------',
+    '  Couche d''execution OS/2 native d''OS2PC (cible -COS2LX)',
+    '  ------------------------------------------------------------------',
+    '  Le runtime d''OS2PC (WriteLn, fichiers, tas, unite Dos...) appelle',
+    '  des fonctions de style Win32 (WriteFile, HeapAlloc, FindFirstFileA...).',
+    '  Pour un executable LX destine a OS/2 (Warp 3, Warp 4, ArcaOS) et a',
+    '  OS2-Zero, chaque fonction est ecrite ici en Pascal, sur l''API Dos*',
+    '  de DOSCALLS.DLL importee par ordinal (convention _System) : le',
+    '  programme n''importe rien d''autre que DOSCALLS.',
+    '  Une fonction LXW_Nom remplace l''API Nom ; OS2PC relie l''importation',
+    '  a un thunk stdcall -> Pascal. Aucune chaine Pascal (pas de tas) :',
+    '  seulement des adresses et des tampons d''octets.',
+    '  ------------------------------------------------------------------ }',
+    'Type',
+    '  LxrPL = ^LongInt;',
+    '  LxrPW = ^Word;',
+    '  LxrPB = ^Byte;',
+    '  LxrPD = ^Double;',
+    '',
+    'Function LxdExit(Action, Code : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosExit'';',
+    'Function LxdWrite(H, Buf, Cnt, PAct : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosWrite'';',
+    'Function LxdRead(H, Buf, Cnt, PAct : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosRead'';',
+    'Function LxdOpen(PName, PH, PAction, Cb, Attr, OFlags, OMode, PEa : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosOpen'';',
+    'Function LxdClose(H : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosClose'';',
+    'Function LxdSetFilePtr(H, Ib, Method, PAct : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetFilePtr'';',
+    'Function LxdQueryFileInfo(H, Level, PBuf, Cb : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryFileInfo'';',
+    'Function LxdSetFileInfo(H, Level, PBuf, Cb : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetFileInfo'';',
+    'Function LxdDelete(PName : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosDelete'';',
+    'Function LxdMove(POld, PNew : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosMove'';',
+    'Function LxdResetBuffer(H : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosResetBuffer'';',
+    'Function LxdSetFileSize(H, Cb : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetFileSize'';',
+    'Function LxdCreateDir(PName, PEa : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosCreateDir'';',
+    'Function LxdDeleteDir(PName : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosDeleteDir'';',
+    'Function LxdSetDefaultDisk(Disk : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetDefaultDisk'';',
+    'Function LxdSetCurrentDir(PName : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetCurrentDir'';',
+    'Function LxdQueryCurrentDisk(PDisk, PMap : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryCurrentDisk'';',
+    'Function LxdQueryCurrentDir(Disk, PBuf, PLen : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryCurrentDir'';',
+    'Function LxdQuerySysInfo(IStart, ILast, PBuf, Cb : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQuerySysInfo'';',
+    'Function LxdSleep(Ms : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSleep'';',
+    'Function LxdGetInfoBlocks(PPTib, PPPib : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosGetInfoBlocks'';',
+    'Function LxdBeep(Freq, Dur : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosBeep'';',
+    'Function LxdGetDateTime(PDt : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosGetDateTime'';',
+    'Function LxdSetDateTime(PDt : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetDateTime'';',
+    'Function LxdQueryPathInfo(PName, Level, PBuf, Cb : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryPathInfo'';',
+    'Function LxdSetPathInfo(PName, Level, PBuf, Cb, Opt : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetPathInfo'';',
+    'Function LxdFindFirst(PSpec, PHDir, Attr, PBuf, Cb, PCount, Level : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosFindFirst'';',
+    'Function LxdFindNext(HDir, PBuf, Cb, PCount : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosFindNext'';',
+    'Function LxdFindClose(HDir : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosFindClose'';',
+    'Function LxdQueryFSInfo(Disk, Level, PBuf, Cb : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryFSInfo'';',
+    'Function LxdScanEnv(PName, PPVal : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosScanEnv'';',
+    'Function LxdExecPgm(PObj, CbObj, Flags, PArg, PEnv, PRes, PName : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosExecPgm'';',
+    'Function LxdWaitChild(Action, Option, PRes, PPid, Pid : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosWaitChild'';',
+    'Function LxdSearchPath(Ctl, PPath, PName, PBuf, Cb : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSearchPath'';',
+    'Function LxdDupHandle(H, PNew : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosDupHandle'';',
+    'Function LxdAllocMem(PPB, Cb, Flags : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosAllocMem'';',
+    'Function LxdFreeMem(PB : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosFreeMem'';',
+    'Function LxdQueryHType(H, PType, PAttr : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryHType'';',
+    'Function LxdLoadModule(PErr, CbErr, PName, PHmod : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosLoadModule'';',
+    'Function LxdQueryProcAddr(HMod, Ord, PName, PPfn : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryProcAddr'';',
+    'Function LxdFreeModule(HMod : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosFreeModule'';',
+    'Function LxdQueryModuleName(HMod, Cb, PBuf : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryModuleName'';',
+    'Function LxdSetExceptionHandler(PRec : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetExceptionHandler'';',
+    'Function LxdKillProcess(Action, Pid : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosKillProcess'';',
+    'Function LxdSetFHState(H, Mode : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosSetFHState'';',
+    'Function LxdQueryFHState(H, PMode : LongInt) : LongInt; External ''DOSCALLS'' Name ''DosQueryFHState'';',
+    '',
+    'Var',
+    '  LxrLastErr : LongInt;',
+    '  LxrFilter : LongInt;',
+    '  LxrPibCache : LongInt;',
+    '  LxrTibCache : LongInt;',
+    '  LxrHType : Array[0..2] Of LongInt;      { 0 inconnu, 1 fichier/tuyau, 2 console }',
+    '  LxrCmdLine : Array[0..1023] Of Char;',
+    '  LxrCmdDone : Boolean;',
+    '  LxrEnvBlk : LongInt;',
+    '  LxrEnvNames : Array[0..2047] Of Char;   { NOM#0VALEUR#0 ... (SetEnvironmentVariable) }',
+    '  LxrEnvUsed : LongInt;',
+    '  LxrExcRec : Array[0..19] Of LongInt;',
+    '  LxrExcPtr : Array[0..1] Of LongInt;',
+    '  { tas : listes libres par classe (16 octets .. 64 Ko), morceaux de 1 Mo }',
+    '  LxrFree : Array[0..12] Of LongInt;',
+    '  LxrArena, LxrArenaEnd : LongInt;',
+    '  LxrChildPid : Array[0..63] Of LongInt;',
+    '  LxrChildCode : Array[0..63] Of LongInt;',
+    '  LxrChildDone : Array[0..63] Of Boolean;',
+    '  LxrWBuf : Array[0..1023] Of Char;',
+    '  LxrEntEnv, LxrEntCmd : LongInt;',
+    '',
+    'Function LxrGL(A : LongInt) : LongInt;',
+    'Begin',
+    '  LxrGL := LxrPL(Pointer(A))^;',
+    'End;',
+    '',
+    'Procedure LxrSL(A, V : LongInt);',
+    'Begin',
+    '  LxrPL(Pointer(A))^ := V;',
+    'End;',
+    '',
+    'Function LxrGW(A : LongInt) : LongInt;',
+    'Begin',
+    '  LxrGW := LxrPW(Pointer(A))^;',
+    'End;',
+    '',
+    'Procedure LxrSW(A, V : LongInt);',
+    'Begin',
+    '  LxrPW(Pointer(A))^ := V And $FFFF;',
+    'End;',
+    '',
+    'Function LxrGB(A : LongInt) : LongInt;',
+    'Begin',
+    '  LxrGB := LxrPB(Pointer(A))^;',
+    'End;',
+    '',
+    'Procedure LxrSB(A, V : LongInt);',
+    'Begin',
+    '  LxrPB(Pointer(A))^ := V And $FF;',
+    'End;',
+    '',
+    'Procedure LxrMove(Src, Dst, N : LongInt);',
+    'Var K : LongInt;',
+    'Begin',
+    '  If N <= 0 Then Exit;',
+    '  If (Dst > Src) And (Dst < Src + N) Then',
+    '  Begin',
+    '    For K := N - 1 DownTo 0 Do LxrSB(Dst + K, LxrGB(Src + K));',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    K := 0;',
+    '    While K + 4 <= N Do',
+    '    Begin',
+    '      LxrSL(Dst + K, LxrGL(Src + K));',
+    '      K := K + 4;',
+    '    End;',
+    '    While K < N Do',
+    '    Begin',
+    '      LxrSB(Dst + K, LxrGB(Src + K));',
+    '      Inc(K);',
+    '    End;',
+    '  End;',
+    'End;',
+    '',
+    '{ verification du tas (essais) : les blocs liberes sont remplis de',
+    '  A5A5A5A5h ; un bloc repris de la liste libre dont le motif a change a ete',
+    '  ecrit apres sa liberation }',
+    'Procedure LxrZero(Dst, N : LongInt);',
+    'Var K : LongInt;',
+    'Begin',
+    '  K := 0;',
+    '  While K + 4 <= N Do',
+    '  Begin',
+    '    LxrSL(Dst + K, 0);',
+    '    K := K + 4;',
+    '  End;',
+    '  While K < N Do',
+    '  Begin',
+    '    LxrSB(Dst + K, 0);',
+    '    Inc(K);',
+    '  End;',
+    'End;',
+    '',
+    'Function LxrStrLen(P : LongInt) : LongInt;',
+    'Var N : LongInt;',
+    'Begin',
+    '  N := 0;',
+    '  If P <> 0 Then',
+    '    While LxrGB(P + N) <> 0 Do Inc(N);',
+    '  LxrStrLen := N;',
+    'End;',
+    '',
+    'Function LxrUp(C : LongInt) : LongInt;',
+    'Begin',
+    '  If (C >= 97) And (C <= 122) Then C := C - 32;',
+    '  LxrUp := C;',
+    'End;',
+    '',
+    '{ resultat d''une fonction Dos* : TRUE si 0, sinon erreur memorisee }',
+    'Function LxrOk(Rc : LongInt) : LongInt;',
+    'Begin',
+    '  If Rc = 0 Then LxrOk := 1',
+    '  Else',
+    '  Begin',
+    '    LxrLastErr := Rc;',
+    '    LxrOk := 0;',
+    '  End;',
+    'End;',
+    '',
+    'Function LxrPib : LongInt;',
+    'Var T, P : LongInt;',
+    'Begin',
+    '  If LxrPibCache = 0 Then',
+    '  Begin',
+    '    T := 0; P := 0;',
+    '    LxdGetInfoBlocks(LongInt(@T), LongInt(@P));',
+    '    LxrTibCache := T;',
+    '    LxrPibCache := P;',
+    '  End;',
+    '  LxrPib := LxrPibCache;',
+    'End;',
+    '',
+    '{ 2 : console (peripherique caractere), 1 : fichier ou tuyau }',
+    'Function LxrIsCon(H : LongInt) : Boolean;',
+    'Var T, A, R : LongInt;',
+    'Begin',
+    '  R := 0;',
+    '  If (H >= 0) And (H <= 2) Then R := LxrHType[H];',
+    '  If R = 0 Then',
+    '  Begin',
+    '    T := 0; A := 0;',
+    '    If LxdQueryHType(H, LongInt(@T), LongInt(@A)) = 0 Then',
+    '    Begin',
+    '      If (T And 255) = 1 Then R := 2 Else R := 1;',
+    '    End',
+    '    Else R := 1;',
+    '    If (H >= 0) And (H <= 2) Then LxrHType[H] := R;',
+    '  End;',
+    '  LxrIsCon := (R = 2);',
+    'End;',
+    '',
+    '{ ecriture ; vers la console, LF seul devient CR LF }',
+    'Function LxrWrite(H, Buf, N, PWr : LongInt) : LongInt;',
+    'Var Rc, K, J, A, C, Prev : LongInt;',
+    'Begin',
+    '  If PWr <> 0 Then LxrSL(PWr, 0);',
+    '  If Not LxrIsCon(H) Then',
+    '  Begin',
+    '    A := 0;',
+    '    Rc := LxdWrite(H, Buf, N, LongInt(@A));',
+    '    If PWr <> 0 Then LxrSL(PWr, A);',
+    '    LxrWrite := Rc;',
+    '    Exit;',
+    '  End;',
+    '  Rc := 0; K := 0; Prev := 0;',
+    '  While (K < N) And (Rc = 0) Do',
+    '  Begin',
+    '    J := 0;',
+    '    While (K < N) And (J < 1000) Do',
+    '    Begin',
+    '      C := LxrGB(Buf + K);',
+    '      If (C = 10) And (Prev <> 13) Then',
+    '      Begin',
+    '        LxrWBuf[J] := #13;',
+    '        Inc(J);',
+    '      End;',
+    '      LxrWBuf[J] := Chr(C);',
+    '      Inc(J);',
+    '      Prev := C;',
+    '      Inc(K);',
+    '    End;',
+    '    A := 0;',
+    '    Rc := LxdWrite(H, LongInt(@LxrWBuf[0]), J, LongInt(@A));',
+    '  End;',
+    '  If PWr <> 0 Then LxrSL(PWr, K);',
+    '  LxrWrite := Rc;',
+    'End;',
+    '',
+    'Procedure LxrPutZ(P : LongInt);',
+    'Var W : LongInt;',
+    'Begin',
+    '  W := 0;',
+    '  LxrWrite(2, P, LxrStrLen(P), LongInt(@W));',
+    'End;',
+    '',
+    '{ ------------------------- processus ------------------------------ }',
+    '',
+    'Function LXW_ExitProcess(Code : LongInt) : LongInt;',
+    'Begin',
+    '  LxdExit(1, Code);',
+    '  LXW_ExitProcess := 0;',
+    'End;',
+    '',
+    'Function LXW_GetStdHandle(N : LongInt) : LongInt;',
+    'Begin',
+    '  If N = -10 Then LXW_GetStdHandle := 0',
+    '  Else If N = -11 Then LXW_GetStdHandle := 1',
+    '  Else If N = -12 Then LXW_GetStdHandle := 2',
+    '  Else LXW_GetStdHandle := -1;',
+    'End;',
+    '',
+    'Function LXW_SetStdHandle(N, H : LongInt) : LongInt;',
+    'Var S : LongInt;',
+    'Begin',
+    '  S := -1;',
+    '  If N = -10 Then S := 0',
+    '  Else If N = -11 Then S := 1',
+    '  Else If N = -12 Then S := 2;',
+    '  If S < 0 Then LXW_SetStdHandle := 0',
+    '  Else',
+    '  Begin',
+    '    If S <= 2 Then LxrHType[S] := 0;',
+    '    LXW_SetStdHandle := LxrOk(LxdDupHandle(H, LongInt(@S)));',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_GetCurrentProcessId : LongInt;',
+    'Begin',
+    '  LXW_GetCurrentProcessId := LxrGL(LxrPib);',
+    'End;',
+    '',
+    'Function LXW_GetCurrentThreadId : LongInt;',
+    'Begin',
+    '  LxrPib;',
+    '  LXW_GetCurrentThreadId := 1;',
+    '  If LxrTibCache <> 0 Then',
+    '    If LxrGL(LxrTibCache + 12) <> 0 Then',
+    '      LXW_GetCurrentThreadId := LxrGL(LxrGL(LxrTibCache + 12));',
+    'End;',
+    '',
+    'Function LXW_GetCommandLineA : LongInt;',
+    'Var P, K, J, N : LongInt; Q : Boolean;',
+    'Begin',
+    '  If Not LxrCmdDone Then',
+    '  Begin',
+    '    LxrCmdDone := True;',
+    '    J := 0;',
+    '    P := LxrEntCmd;',
+    '    If P = 0 Then P := LxrGL(LxrPib + 12);',
+    '    If P <> 0 Then',
+    '    Begin',
+    '      N := LxrStrLen(P);',
+    '      Q := False;',
+    '      For K := 0 To N - 1 Do',
+    '        If LxrGB(P + K) = 32 Then Q := True;',
+    '      If Q Then Begin LxrCmdLine[J] := ''"''; Inc(J); End;',
+    '      For K := 0 To N - 1 Do',
+    '        If J < 1000 Then',
+    '        Begin',
+    '          LxrCmdLine[J] := Chr(LxrGB(P + K));',
+    '          Inc(J);',
+    '        End;',
+    '      If Q Then Begin LxrCmdLine[J] := ''"''; Inc(J); End;',
+    '      P := P + N + 1;',
+    '      N := LxrStrLen(P);',
+    '      { les arguments commencent souvent par un espace (CMD.EXE) }',
+    '      While (N > 0) And (LxrGB(P) = 32) Do',
+    '      Begin',
+    '        Inc(P); Dec(N);',
+    '      End;',
+    '      If N > 0 Then',
+    '      Begin',
+    '        LxrCmdLine[J] := '' ''; Inc(J);',
+    '        For K := 0 To N - 1 Do',
+    '          If J < 1020 Then',
+    '          Begin',
+    '            LxrCmdLine[J] := Chr(LxrGB(P + K));',
+    '            Inc(J);',
+    '          End;',
+    '      End;',
+    '    End;',
+    '    LxrCmdLine[J] := #0;',
+    '  End;',
+    '  LXW_GetCommandLineA := LongInt(@LxrCmdLine[0]);',
+    'End;',
+    '',
+    'Function LXW_GetModuleHandleA(PName : LongInt) : LongInt;',
+    'Begin',
+    '  If PName = 0 Then LXW_GetModuleHandleA := LxrGL(LxrPib + 8)',
+    '  Else LXW_GetModuleHandleA := 0;',
+    'End;',
+    '',
+    'Function LXW_GetModuleFileNameA(HMod, PBuf, N : LongInt) : LongInt;',
+    'Begin',
+    '  If HMod = 0 Then HMod := LxrGL(LxrPib + 8);',
+    '  If (N > 0) And (LxdQueryModuleName(HMod, N, PBuf) = 0) Then',
+    '    LXW_GetModuleFileNameA := LxrStrLen(PBuf)',
+    '  Else LXW_GetModuleFileNameA := 0;',
+    'End;',
+    '',
+    'Function LXW_LoadLibraryA(PName : LongInt) : LongInt;',
+    'Var H : LongInt; Err : Array[0..63] Of Char;',
+    'Begin',
+    '  H := 0;',
+    '  If LxdLoadModule(LongInt(@Err[0]), 64, PName, LongInt(@H)) = 0 Then LXW_LoadLibraryA := H',
+    '  Else LXW_LoadLibraryA := 0;',
+    'End;',
+    '',
+    'Function LXW_GetProcAddress(HMod, PName : LongInt) : LongInt;',
+    'Var F, Rc : LongInt;',
+    'Begin',
+    '  F := 0;',
+    '  If (PName >= 0) And (PName < 65536) Then Rc := LxdQueryProcAddr(HMod, PName, 0, LongInt(@F))',
+    '  Else Rc := LxdQueryProcAddr(HMod, 0, PName, LongInt(@F));',
+    '  If Rc = 0 Then LXW_GetProcAddress := F Else LXW_GetProcAddress := 0;',
+    'End;',
+    '',
+    'Function LXW_FreeLibrary(HMod : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_FreeLibrary := LxrOk(LxdFreeModule(HMod));',
+    'End;',
+    '',
+    'Function LXW_GetLastError : LongInt;',
+    'Begin',
+    '  LXW_GetLastError := LxrLastErr;',
+    'End;',
+    '',
+    'Function LXW_SetLastError(E : LongInt) : LongInt;',
+    'Begin',
+    '  LxrLastErr := E;',
+    '  LXW_SetLastError := 0;',
+    'End;',
+    '',
+    'Function LXW_GetVersion : LongInt;',
+    'Begin',
+    '  { OS/2 : version 20.45 (Warp 4.5) dans le format de Win32 }',
+    '  LXW_GetVersion := $00002D14;',
+    'End;',
+    '',
+    'Function LXW_GetTickCount : LongInt;',
+    'Var V : LongInt;',
+    'Begin',
+    '  V := 0;',
+    '  LxdQuerySysInfo(14, 14, LongInt(@V), 4);',
+    '  LXW_GetTickCount := V;',
+    'End;',
+    '',
+    'Function LXW_Sleep(Ms : LongInt) : LongInt;',
+    'Begin',
+    '  LxdSleep(Ms);',
+    '  LXW_Sleep := 0;',
+    'End;',
+    '',
+    'Function LXW_Beep(Freq, Dur : LongInt) : LongInt;',
+    'Begin',
+    '  If Freq < 37 Then Freq := 37;',
+    '  If Freq > 32767 Then Freq := 32767;',
+    '  LxdBeep(Freq, Dur);',
+    '  LXW_Beep := 1;',
+    'End;',
+    '',
+    'Function LXW_SetUnhandledExceptionFilter(F : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_SetUnhandledExceptionFilter := LxrFilter;',
+    '  LxrFilter := F;',
+    'End;',
+    '',
+    'Function LXW_GlobalMemoryStatus(P : LongInt) : LongInt;',
+    'Var T, A : LongInt;',
+    'Begin',
+    '  T := 0; A := 0;',
+    '  LxdQuerySysInfo(17, 17, LongInt(@T), 4);',
+    '  LxdQuerySysInfo(20, 20, LongInt(@A), 4);',
+    '  LxrZero(P, 32);',
+    '  LxrSL(P, 32);',
+    '  LxrSL(P + 8, T);',
+    '  LxrSL(P + 12, A);',
+    '  LxrSL(P + 24, $7FFF0000);',
+    '  LxrSL(P + 28, A);',
+    '  LXW_GlobalMemoryStatus := 0;',
+    'End;',
+    '',
+    '{ ------------------------------ tas ------------------------------- }',
+    '{ bloc : [taille demandee][classe 0..12 ou 99][donnees] ; classe C :',
+    '  16 Shl C octets, en-tete compris ; au-dela de 64 Ko : DosAllocMem }',
+    '',
+    'Function LxrOsAlloc(N : LongInt) : LongInt;',
+    'Var P : LongInt;',
+    'Begin',
+    '  P := 0;',
+    '  { PAG_COMMIT Or PAG_READ Or PAG_WRITE }',
+    '  If LxdAllocMem(LongInt(@P), N, $13) <> 0 Then P := 0;',
+    '  LxrOsAlloc := P;',
+    'End;',
+    '',
+    'Function LXW_GetProcessHeap : LongInt;',
+    'Begin',
+    '  LXW_GetProcessHeap := 1;',
+    'End;',
+    '',
+    'Function LXW_HeapAlloc(Heap, Flags, N : LongInt) : LongInt;',
+    'Var C, Sz, P : LongInt;',
+    'Begin',
+    '  LXW_HeapAlloc := 0;',
+    '  If N < 0 Then Exit;',
+    '  Sz := N + 8;',
+    '  If Sz > 65536 Then',
+    '  Begin',
+    '    P := LxrOsAlloc((Sz + 4095) And Not 4095);',
+    '    If P = 0 Then Begin LxrLastErr := 8; Exit; End;',
+    '    LxrSL(P, N);',
+    '    LxrSL(P + 4, 99);',
+    '    LXW_HeapAlloc := P + 8;',
+    '    Exit;',
+    '  End;',
+    '  C := 0;',
+    '  While (16 Shl C) < Sz Do Inc(C);',
+    '  If LxrFree[C] <> 0 Then',
+    '  Begin',
+    '    P := LxrFree[C];',
+    '    LxrFree[C] := LxrGL(P + 8);',
+    '    LxrSL(P + 4, C);',
+    '    If (Flags And 8) <> 0 Then LxrZero(P + 8, (16 Shl C) - 8);',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    If LxrArena + (16 Shl C) > LxrArenaEnd Then',
+    '    Begin',
+    '      LxrArena := LxrOsAlloc(1048576);',
+    '      If LxrArena = 0 Then',
+    '      Begin',
+    '        LxrArenaEnd := 0;',
+    '        LxrLastErr := 8;',
+    '        Exit;',
+    '      End;',
+    '      LxrArenaEnd := LxrArena + 1048576;',
+    '    End;',
+    '    P := LxrArena;',
+    '    LxrArena := LxrArena + (16 Shl C);',
+    '  End;',
+    '  LxrSL(P, N);',
+    '  LxrSL(P + 4, C);',
+    '  LXW_HeapAlloc := P + 8;',
+    'End;',
+    '',
+    'Function LXW_HeapFree(Heap, Flags, Q : LongInt) : LongInt;',
+    'Var P, C : LongInt;',
+    'Begin',
+    '  LXW_HeapFree := 1;',
+    '  If Q = 0 Then Exit;',
+    '  P := Q - 8;',
+    '  C := LxrGL(P + 4);',
+    '  If C = 99 Then LxdFreeMem(P)',
+    '  Else If (C >= 0) And (C <= 12) Then',
+    '  Begin',
+    '    { bloc marque libre (classe + 256) : une seconde liberation est ignoree }',
+    '    LxrSL(P + 4, C + 256);',
+    '    LxrSL(P + 8, LxrFree[C]);',
+    '    LxrFree[C] := P;',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_HeapSize(Heap, Flags, Q : LongInt) : LongInt;',
+    'Begin',
+    '  If Q = 0 Then LXW_HeapSize := -1',
+    '  Else LXW_HeapSize := LxrGL(Q - 8);',
+    'End;',
+    '',
+    'Function LXW_HeapReAlloc(Heap, Flags, Q, N : LongInt) : LongInt;',
+    'Var R, Old : LongInt;',
+    'Begin',
+    '  R := LXW_HeapAlloc(Heap, Flags, N);',
+    '  If (R <> 0) And (Q <> 0) Then',
+    '  Begin',
+    '    Old := LxrGL(Q - 8);',
+    '    If Old > N Then Old := N;',
+    '    LxrMove(Q, R, Old);',
+    '    LXW_HeapFree(Heap, 0, Q);',
+    '  End;',
+    '  LXW_HeapReAlloc := R;',
+    'End;',
+    '',
+    '{ ---------------------------- fichiers ---------------------------- }',
+    '',
+    'Function LXW_WriteFile(H, Buf, N, PWr, POvl : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_WriteFile := LxrOk(LxrWrite(H, Buf, N, PWr));',
+    'End;',
+    '',
+    'Function LXW_WriteConsoleA(H, Buf, N, PWr, PRes : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_WriteConsoleA := LxrOk(LxrWrite(H, Buf, N, PWr));',
+    'End;',
+    '',
+    'Function LXW_ReadFile(H, Buf, N, PRd, POvl : LongInt) : LongInt;',
+    'Var A, Rc : LongInt;',
+    'Begin',
+    '  A := 0;',
+    '  Rc := LxdRead(H, Buf, N, LongInt(@A));',
+    '  If PRd <> 0 Then LxrSL(PRd, A);',
+    '  { tuyau ferme de l''autre cote : fin de fichier, comme Win32 }',
+    '  If Rc = 109 Then Begin Rc := 0; If PRd <> 0 Then LxrSL(PRd, 0); End;',
+    '  LXW_ReadFile := LxrOk(Rc);',
+    'End;',
+    '',
+    'Function LXW_ReadConsoleA(H, Buf, N, PRd, PRes : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_ReadConsoleA := LXW_ReadFile(H, Buf, N, PRd, 0);',
+    'End;',
+    '',
+    '{ nom de console de Win32 -> CON }',
+    'Function LxrConName(P : LongInt) : Boolean;',
+    'Begin',
+    '  LxrConName := (LxrUp(LxrGB(P)) = 67) And (LxrUp(LxrGB(P + 1)) = 79) And',
+    '    (LxrUp(LxrGB(P + 2)) = 78) And ((LxrGB(P + 3) = 0) Or (LxrGB(P + 3) = 73) Or',
+    '    (LxrGB(P + 3) = 79) Or (LxrGB(P + 3) = 105) Or (LxrGB(P + 3) = 111));',
+    'End;',
+    '',
+    'Function LXW_CreateFileA(PName, Access, Share, PSec, Disp, Flags, HTmpl : LongInt) : LongInt;',
+    'Var H, Act, OF_, OM, Rc, Attr : LongInt; Con : Array[0..3] Of Char;',
+    'Begin',
+    '  LXW_CreateFileA := -1;',
+    '  If PName = 0 Then Begin LxrLastErr := 87; Exit; End;',
+    '  If LxrConName(PName) Then',
+    '  Begin',
+    '    Con[0] := ''C''; Con[1] := ''O''; Con[2] := ''N''; Con[3] := #0;',
+    '    PName := LongInt(@Con[0]);',
+    '  End;',
+    '  Case Disp Of',
+    '    1 : OF_ := $10;      { CREATE_NEW : echec si present, creation }',
+    '    2 : OF_ := $12;      { CREATE_ALWAYS : remplacement, creation }',
+    '    3 : OF_ := $01;      { OPEN_EXISTING }',
+    '    4 : OF_ := $11;      { OPEN_ALWAYS }',
+    '    5 : OF_ := $02;      { TRUNCATE_EXISTING }',
+    '  Else OF_ := $01;',
+    '  End;',
+    '  If ((Access And $40000000) <> 0) Or ((Access And $10000000) <> 0) Then',
+    '  Begin',
+    '    If ((Access And $80000000) <> 0) Or ((Access And $10000000) <> 0) Then OM := 2 Else OM := 1;',
+    '  End',
+    '  Else If (Access And 6) <> 0 Then OM := 2',
+    '  Else OM := 0;',
+    '  If (Share And 3) = 3 Then OM := OM Or $40',
+    '  Else If (Share And 1) <> 0 Then OM := OM Or $20',
+    '  Else If (Share And 2) <> 0 Then OM := OM Or $30',
+    '  Else OM := OM Or $40;',
+    '  Attr := Flags And $27;',
+    '  H := 0; Act := 0;',
+    '  Rc := LxdOpen(PName, LongInt(@H), LongInt(@Act), 0, Attr, OF_, OM, 0);',
+    '  { un fichier en lecture seule s''ouvre quand meme en lecture }',
+    '  If (Rc = 5) And ((OM And 3) = 2) And ((Disp = 3) Or (Disp = 4)) Then',
+    '    Rc := LxdOpen(PName, LongInt(@H), LongInt(@Act), 0, Attr, OF_, (OM And Not 3), 0);',
+    '  If Rc = 110 Then',
+    '  Begin',
+    '    If (Disp = 3) Or (Disp = 5) Then Rc := 2 Else Rc := 80;',
+    '  End;',
+    '  If Rc <> 0 Then',
+    '  Begin',
+    '    LxrLastErr := Rc;',
+    '    Exit;',
+    '  End;',
+    '  If (H >= 0) And (H <= 2) Then LxrHType[H] := 0;',
+    '  LxrLastErr := 0;',
+    '  If (Disp = 4) And (Act = 1) Then LxrLastErr := 183;',
+    '  LXW_CreateFileA := H;',
+    'End;',
+    '',
+    'Function LXW_CloseHandle(H : LongInt) : LongInt;',
+    'Begin',
+    '  If (H And $7F000000) = $40000000 Then LXW_CloseHandle := 1',
+    '  Else',
+    '  Begin',
+    '    If (H >= 0) And (H <= 2) Then LxrHType[H] := 0;',
+    '    LXW_CloseHandle := LxrOk(LxdClose(H));',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_SetFilePointer(H, Lo, PHi, Method : LongInt) : LongInt;',
+    'Var A, Rc : LongInt;',
+    'Begin',
+    '  A := 0;',
+    '  If PHi <> 0 Then',
+    '  Begin',
+    '    If (LxrGL(PHi) <> 0) And Not ((LxrGL(PHi) = -1) And (Lo < 0)) Then',
+    '    Begin',
+    '      LxrLastErr := 131;',
+    '      LXW_SetFilePointer := -1;',
+    '      Exit;',
+    '    End;',
+    '  End;',
+    '  Rc := LxdSetFilePtr(H, Lo, Method, LongInt(@A));',
+    '  If Rc <> 0 Then',
+    '  Begin',
+    '    LxrLastErr := Rc;',
+    '    LXW_SetFilePointer := -1;',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    If PHi <> 0 Then LxrSL(PHi, 0);',
+    '    LxrLastErr := 0;',
+    '    LXW_SetFilePointer := A;',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_GetFileSize(H, PHi : LongInt) : LongInt;',
+    'Var Fs : Array[0..5] Of LongInt; Rc : LongInt;',
+    'Begin',
+    '  Rc := LxdQueryFileInfo(H, 1, LongInt(@Fs[0]), 24);',
+    '  If PHi <> 0 Then LxrSL(PHi, 0);',
+    '  If Rc <> 0 Then',
+    '  Begin',
+    '    LxrLastErr := Rc;',
+    '    LXW_GetFileSize := -1;',
+    '  End',
+    '  Else LXW_GetFileSize := Fs[3];',
+    'End;',
+    '',
+    'Function LXW_DeleteFileA(P : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_DeleteFileA := LxrOk(LxdDelete(P));',
+    'End;',
+    '',
+    'Function LXW_MoveFileA(POld, PNew : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_MoveFileA := LxrOk(LxdMove(POld, PNew));',
+    'End;',
+    '',
+    'Function LXW_FlushFileBuffers(H : LongInt) : LongInt;',
+    'Var Rc : LongInt;',
+    'Begin',
+    '  Rc := LxdResetBuffer(H);',
+    '  If LxrIsCon(H) Then Rc := 0;',
+    '  LXW_FlushFileBuffers := LxrOk(Rc);',
+    'End;',
+    '',
+    'Function LXW_SetEndOfFile(H : LongInt) : LongInt;',
+    'Var A, Rc : LongInt;',
+    'Begin',
+    '  A := 0;',
+    '  Rc := LxdSetFilePtr(H, 0, 1, LongInt(@A));',
+    '  If Rc = 0 Then Rc := LxdSetFileSize(H, A);',
+    '  LXW_SetEndOfFile := LxrOk(Rc);',
+    'End;',
+    '',
+    'Function LXW_CreateDirectoryA(P, PSec : LongInt) : LongInt;',
+    'Var Rc : LongInt;',
+    'Begin',
+    '  Rc := LxdCreateDir(P, 0);',
+    '  If Rc = 5 Then',
+    '    If LxdQueryPathInfo(P, 1, LongInt(@LxrWBuf[0]), 24) = 0 Then Rc := 183;',
+    '  LXW_CreateDirectoryA := LxrOk(Rc);',
+    'End;',
+    '',
+    'Function LXW_RemoveDirectoryA(P : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_RemoveDirectoryA := LxrOk(LxdDeleteDir(P));',
+    'End;',
+    '',
+    'Function LXW_SetCurrentDirectoryA(P : LongInt) : LongInt;',
+    'Var Rc, D : LongInt;',
+    'Begin',
+    '  Rc := 0;',
+    '  If (P <> 0) And (LxrGB(P + 1) = 58) Then',
+    '  Begin',
+    '    D := LxrUp(LxrGB(P)) - 64;',
+    '    Rc := LxdSetDefaultDisk(D);',
+    '    If (Rc = 0) And (LxrGB(P + 2) = 0) Then',
+    '    Begin',
+    '      LXW_SetCurrentDirectoryA := 1;',
+    '      Exit;',
+    '    End;',
+    '  End;',
+    '  If Rc = 0 Then Rc := LxdSetCurrentDir(P);',
+    '  LXW_SetCurrentDirectoryA := LxrOk(Rc);',
+    'End;',
+    '',
+    'Function LXW_GetCurrentDirectoryA(N, PBuf : LongInt) : LongInt;',
+    'Var D, M, L, K : LongInt; Tmp : Array[0..299] Of Char;',
+    'Begin',
+    '  D := 0; M := 0;',
+    '  LxdQueryCurrentDisk(LongInt(@D), LongInt(@M));',
+    '  Tmp[0] := Chr(64 + D); Tmp[1] := '':''; Tmp[2] := ''\'';',
+    '  L := 260;',
+    '  If LxdQueryCurrentDir(0, LongInt(@Tmp[3]), LongInt(@L)) <> 0 Then Tmp[3] := #0;',
+    '  L := LxrStrLen(LongInt(@Tmp[0]));',
+    '  If (N <= L) Or (PBuf = 0) Then',
+    '  Begin',
+    '    LXW_GetCurrentDirectoryA := L + 1;',
+    '    Exit;',
+    '  End;',
+    '  For K := 0 To L Do LxrSB(PBuf + K, Ord(Tmp[K]));',
+    '  LXW_GetCurrentDirectoryA := L;',
+    'End;',
+    '',
+    'Function LXW_GetFullPathNameA(PName, N, PBuf, PPart : LongInt) : LongInt;',
+    'Var Tmp : Array[0..299] Of Char; L, K, Last : LongInt;',
+    'Begin',
+    '  If LxdQueryPathInfo(PName, 5, LongInt(@Tmp[0]), 300) <> 0 Then',
+    '  Begin',
+    '    L := LxrStrLen(PName);',
+    '    If L > 290 Then L := 290;',
+    '    For K := 0 To L - 1 Do Tmp[K] := Chr(LxrGB(PName + K));',
+    '    Tmp[L] := #0;',
+    '  End;',
+    '  L := LxrStrLen(LongInt(@Tmp[0]));',
+    '  If (N <= L) Or (PBuf = 0) Then',
+    '  Begin',
+    '    LXW_GetFullPathNameA := L + 1;',
+    '    Exit;',
+    '  End;',
+    '  Last := -1;',
+    '  For K := 0 To L Do',
+    '  Begin',
+    '    LxrSB(PBuf + K, Ord(Tmp[K]));',
+    '    If (Tmp[K] = ''\'') Or (Tmp[K] = ''/'') Then Last := K;',
+    '  End;',
+    '  If PPart <> 0 Then',
+    '  Begin',
+    '    If (Last >= 0) And (Last + 1 < L) Then LxrSL(PPart, PBuf + Last + 1)',
+    '    Else LxrSL(PPart, 0);',
+    '  End;',
+    '  LXW_GetFullPathNameA := L;',
+    'End;',
+    '',
+    '{ racine X:\ ou X: : OS/2 ne donne pas d''informations sur la racine }',
+    'Function LxrIsRoot(P : LongInt) : Boolean;',
+    'Var L : LongInt;',
+    'Begin',
+    '  L := LxrStrLen(P);',
+    '  LxrIsRoot := ((L = 2) Or ((L = 3) And ((LxrGB(P + 2) = 92) Or (LxrGB(P + 2) = 47)))) And',
+    '    (LxrGB(P + 1) = 58);',
+    'End;',
+    '',
+    'Function LXW_GetFileAttributesA(P : LongInt) : LongInt;',
+    'Var Fs : Array[0..5] Of LongInt; Rc, A : LongInt;',
+    'Begin',
+    '  If LxrIsRoot(P) Then',
+    '  Begin',
+    '    LXW_GetFileAttributesA := $10;',
+    '    Exit;',
+    '  End;',
+    '  Rc := LxdQueryPathInfo(P, 1, LongInt(@Fs[0]), 24);',
+    '  If Rc <> 0 Then',
+    '  Begin',
+    '    If (Rc = 3) Or (Rc = 206) Or (Rc = 123) Then Rc := 2;',
+    '    LxrLastErr := Rc;',
+    '    LXW_GetFileAttributesA := -1;',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    A := Fs[5] And $37;',
+    '    If A = 0 Then A := $80;',
+    '    LXW_GetFileAttributesA := A;',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_SetFileAttributesA(P, A : LongInt) : LongInt;',
+    'Var Fs : Array[0..5] Of LongInt; Rc : LongInt;',
+    'Begin',
+    '  Rc := LxdQueryPathInfo(P, 1, LongInt(@Fs[0]), 24);',
+    '  If Rc = 0 Then',
+    '  Begin',
+    '    Fs[5] := (Fs[5] And $10) Or (A And $27);',
+    '    Rc := LxdSetPathInfo(P, 1, LongInt(@Fs[0]), 24, 0);',
+    '  End;',
+    '  LXW_SetFileAttributesA := LxrOk(Rc);',
+    'End;',
+    '',
+    '{ ----------------------- dates et heures -------------------------- }',
+    '{ FILETIME : centaines de nanosecondes depuis le 1er janvier 1601 }',
+    '',
+    'Function LxrDays(Y, M, D : LongInt) : LongInt;',
+    'Var A, Era, Yoe, Doy, Doe : LongInt;',
+    'Begin',
+    '  { jours depuis le 1er janvier 1601 (calendrier gregorien) }',
+    '  If M <= 2 Then Y := Y - 1;',
+    '  Era := Y Div 400;',
+    '  Yoe := Y - Era * 400;',
+    '  If M > 2 Then A := M - 3 Else A := M + 9;',
+    '  Doy := (153 * A + 2) Div 5 + D - 1;',
+    '  Doe := Yoe * 365 + Yoe Div 4 - Yoe Div 100 + Doy;',
+    '  LxrDays := Era * 146097 + Doe - 584694;',
+    'End;',
+    '',
+    'Procedure LxrCivil(Days : LongInt; Var Y, M, D : LongInt);',
+    'Var Z, Era, Doe, Yoe, Doy, Mp : LongInt;',
+    'Begin',
+    '  Z := Days + 584694;',
+    '  Era := Z Div 146097;',
+    '  Doe := Z - Era * 146097;',
+    '  Yoe := (Doe - Doe Div 1460 + Doe Div 36524 - Doe Div 146096) Div 365;',
+    '  Y := Yoe + Era * 400;',
+    '  Doy := Doe - (365 * Yoe + Yoe Div 4 - Yoe Div 100);',
+    '  Mp := (5 * Doy + 2) Div 153;',
+    '  D := Doy - (153 * Mp + 2) Div 5 + 1;',
+    '  If Mp < 10 Then M := Mp + 3 Else M := Mp - 9;',
+    '  If M <= 2 Then Inc(Y);',
+    'End;',
+    '',
+    'Procedure LxrToFt(Days, Secs, PFt : LongInt);',
+    'Var V : Int64;',
+    'Begin',
+    '  V := Int64(Days) * 86400 + Secs;',
+    '  V := V * 10000000;',
+    '  LxrSL(PFt, LongInt(V And $FFFFFFFF));',
+    '  LxrSL(PFt + 4, LongInt(V Shr 32));',
+    'End;',
+    '',
+    'Procedure LxrFromFt(PFt : LongInt; Var Days, Secs : LongInt);',
+    'Var V : Int64; Lo, Hi : LongInt;',
+    'Begin',
+    '  Lo := LxrGL(PFt); Hi := LxrGL(PFt + 4);',
+    '  V := (Int64(Hi) Shl 32) Or (Int64(Lo) And $FFFFFFFF);',
+    '  If V < 0 Then V := 0;',
+    '  V := V Div 10000000;',
+    '  Days := LongInt(V Div 86400);',
+    '  Secs := LongInt(V - Int64(Days) * 86400);',
+    'End;',
+    '',
+    'Function LXW_DosDateTimeToFileTime(Dt, Tm, PFt : LongInt) : LongInt;',
+    'Var Dy : LongInt;',
+    'Begin',
+    '  Dy := LxrDays(1980 + ((Dt Shr 9) And $7F), (Dt Shr 5) And 15, Dt And 31);',
+    '  LxrToFt(Dy, ((Tm Shr 11) And 31) * 3600 + ((Tm Shr 5) And 63) * 60 + (Tm And 31) * 2, PFt);',
+    '  LXW_DosDateTimeToFileTime := 1;',
+    'End;',
+    '',
+    'Function LXW_FileTimeToDosDateTime(PFt, PDate, PTime : LongInt) : LongInt;',
+    'Var Dy, S, Y, M, D : LongInt;',
+    'Begin',
+    '  LxrFromFt(PFt, Dy, S);',
+    '  LxrCivil(Dy, Y, M, D);',
+    '  If Y < 1980 Then Begin Y := 1980; M := 1; D := 1; S := 0; End;',
+    '  If Y > 2107 Then Y := 2107;',
+    '  If PDate <> 0 Then LxrSW(PDate, ((Y - 1980) Shl 9) Or (M Shl 5) Or D);',
+    '  If PTime <> 0 Then LxrSW(PTime, ((S Div 3600) Shl 11) Or (((S Div 60) Mod 60) Shl 5) Or ((S Mod 60) Div 2));',
+    '  LXW_FileTimeToDosDateTime := 1;',
+    'End;',
+    '',
+    'Function LXW_FileTimeToLocalFileTime(PIn, POut : LongInt) : LongInt;',
+    'Begin',
+    '  LxrMove(PIn, POut, 8);',
+    '  LXW_FileTimeToLocalFileTime := 1;',
+    'End;',
+    '',
+    'Function LXW_LocalFileTimeToFileTime(PIn, POut : LongInt) : LongInt;',
+    'Begin',
+    '  LxrMove(PIn, POut, 8);',
+    '  LXW_LocalFileTimeToFileTime := 1;',
+    'End;',
+    '',
+    'Function LXW_GetLocalTime(PSt : LongInt) : LongInt;',
+    'Var Dt : Array[0..2] Of LongInt;',
+    'Begin',
+    '  LxdGetDateTime(LongInt(@Dt[0]));',
+    '  LxrSW(PSt, LxrGW(LongInt(@Dt[0]) + 6));',
+    '  LxrSW(PSt + 2, LxrGB(LongInt(@Dt[0]) + 5));',
+    '  LxrSW(PSt + 4, LxrGB(LongInt(@Dt[0]) + 10));',
+    '  LxrSW(PSt + 6, LxrGB(LongInt(@Dt[0]) + 4));',
+    '  LxrSW(PSt + 8, LxrGB(LongInt(@Dt[0])));',
+    '  LxrSW(PSt + 10, LxrGB(LongInt(@Dt[0]) + 1));',
+    '  LxrSW(PSt + 12, LxrGB(LongInt(@Dt[0]) + 2));',
+    '  LxrSW(PSt + 14, LxrGB(LongInt(@Dt[0]) + 3) * 10);',
+    '  LXW_GetLocalTime := 0;',
+    'End;',
+    '',
+    'Function LXW_SetLocalTime(PSt : LongInt) : LongInt;',
+    'Var Dt : Array[0..2] Of LongInt;',
+    'Begin',
+    '  LxdGetDateTime(LongInt(@Dt[0]));',
+    '  LxrSW(LongInt(@Dt[0]) + 6, LxrGW(PSt));',
+    '  LxrSB(LongInt(@Dt[0]) + 5, LxrGW(PSt + 2));',
+    '  LxrSB(LongInt(@Dt[0]) + 4, LxrGW(PSt + 6));',
+    '  LxrSB(LongInt(@Dt[0]), LxrGW(PSt + 8));',
+    '  LxrSB(LongInt(@Dt[0]) + 1, LxrGW(PSt + 10));',
+    '  LxrSB(LongInt(@Dt[0]) + 2, LxrGW(PSt + 12));',
+    '  LxrSB(LongInt(@Dt[0]) + 3, LxrGW(PSt + 14) Div 10);',
+    '  LXW_SetLocalTime := LxrOk(LxdSetDateTime(LongInt(@Dt[0])));',
+    'End;',
+    '',
+    'Function LXW_GetFileTime(H, PC, PA, PW : LongInt) : LongInt;',
+    'Var Fs : Array[0..5] Of LongInt; Rc, B : LongInt;',
+    'Begin',
+    '  Rc := LxdQueryFileInfo(H, 1, LongInt(@Fs[0]), 24);',
+    '  If Rc = 0 Then',
+    '  Begin',
+    '    B := LongInt(@Fs[0]);',
+    '    If PC <> 0 Then LXW_DosDateTimeToFileTime(LxrGW(B), LxrGW(B + 2), PC);',
+    '    If PA <> 0 Then LXW_DosDateTimeToFileTime(LxrGW(B + 4), LxrGW(B + 6), PA);',
+    '    If PW <> 0 Then LXW_DosDateTimeToFileTime(LxrGW(B + 8), LxrGW(B + 10), PW);',
+    '  End;',
+    '  LXW_GetFileTime := LxrOk(Rc);',
+    'End;',
+    '',
+    'Function LXW_SetFileTime(H, PC, PA, PW : LongInt) : LongInt;',
+    'Var Fs : Array[0..5] Of LongInt; Rc, B : LongInt;',
+    'Begin',
+    '  Rc := LxdQueryFileInfo(H, 1, LongInt(@Fs[0]), 24);',
+    '  If Rc = 0 Then',
+    '  Begin',
+    '    B := LongInt(@Fs[0]);',
+    '    If PC <> 0 Then LXW_FileTimeToDosDateTime(PC, B, B + 2);',
+    '    If PA <> 0 Then LXW_FileTimeToDosDateTime(PA, B + 4, B + 6);',
+    '    If PW <> 0 Then LXW_FileTimeToDosDateTime(PW, B + 8, B + 10);',
+    '    Rc := LxdSetFileInfo(H, 1, B, 24);',
+    '  End;',
+    '  LXW_SetFileTime := LxrOk(Rc);',
+    'End;',
+    '',
+    '{ ------------------------- recherche ------------------------------ }',
+    '{ FILEFINDBUF3 d''OS/2 -> WIN32_FIND_DATAA }',
+    '',
+    'Procedure LxrFindConv(PBuf, PFd : LongInt);',
+    'Var N, K, A : LongInt;',
+    'Begin',
+    '  LxrZero(PFd, 320);',
+    '  A := LxrGL(PBuf + 24) And $37;',
+    '  If A = 0 Then A := $80;',
+    '  LxrSL(PFd, A);',
+    '  LXW_DosDateTimeToFileTime(LxrGW(PBuf + 4), LxrGW(PBuf + 6), PFd + 4);',
+    '  LXW_DosDateTimeToFileTime(LxrGW(PBuf + 8), LxrGW(PBuf + 10), PFd + 12);',
+    '  LXW_DosDateTimeToFileTime(LxrGW(PBuf + 12), LxrGW(PBuf + 14), PFd + 20);',
+    '  LxrSL(PFd + 32, LxrGL(PBuf + 16));',
+    '  N := LxrGB(PBuf + 28);',
+    '  If N > 259 Then N := 259;',
+    '  For K := 0 To N - 1 Do LxrSB(PFd + 44 + K, LxrGB(PBuf + 29 + K));',
+    '  If N <= 13 Then',
+    '    For K := 0 To N - 1 Do LxrSB(PFd + 304 + K, LxrGB(PBuf + 29 + K));',
+    'End;',
+    '',
+    'Function LXW_FindFirstFileA(PSpec, PFd : LongInt) : LongInt;',
+    'Var HDir, Cnt, Rc : LongInt; Buf : Array[0..299] Of Byte;',
+    'Begin',
+    '  HDir := -1; Cnt := 1;',
+    '  Rc := LxdFindFirst(PSpec, LongInt(@HDir), $37, LongInt(@Buf[0]), 300, LongInt(@Cnt), 1);',
+    '  If (Rc <> 0) Or (Cnt = 0) Then',
+    '  Begin',
+    '    If (Rc = 18) Or (Rc = 0) Then Rc := 2;',
+    '    LxrLastErr := Rc;',
+    '    LXW_FindFirstFileA := -1;',
+    '    Exit;',
+    '  End;',
+    '  LxrFindConv(LongInt(@Buf[0]), PFd);',
+    '  LXW_FindFirstFileA := HDir;',
+    'End;',
+    '',
+    'Function LXW_FindNextFileA(HDir, PFd : LongInt) : LongInt;',
+    'Var Cnt, Rc : LongInt; Buf : Array[0..299] Of Byte;',
+    'Begin',
+    '  Cnt := 1;',
+    '  Rc := LxdFindNext(HDir, LongInt(@Buf[0]), 300, LongInt(@Cnt));',
+    '  If (Rc = 0) And (Cnt = 0) Then Rc := 18;',
+    '  If Rc = 0 Then LxrFindConv(LongInt(@Buf[0]), PFd);',
+    '  LXW_FindNextFileA := LxrOk(Rc);',
+    'End;',
+    '',
+    'Function LXW_FindClose(HDir : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_FindClose := LxrOk(LxdFindClose(HDir));',
+    'End;',
+    '',
+    'Function LXW_GetDiskFreeSpaceA(PRoot, PSpc, PBps, PFree, PTotal : LongInt) : LongInt;',
+    'Var Fa : Array[0..4] Of LongInt; D, Rc : LongInt;',
+    'Begin',
+    '  D := 0;',
+    '  If (PRoot <> 0) And (LxrGB(PRoot + 1) = 58) Then D := LxrUp(LxrGB(PRoot)) - 64;',
+    '  Rc := LxdQueryFSInfo(D, 1, LongInt(@Fa[0]), 18);',
+    '  If Rc = 0 Then',
+    '  Begin',
+    '    If PSpc <> 0 Then LxrSL(PSpc, Fa[1]);',
+    '    If PBps <> 0 Then LxrSL(PBps, Fa[4] And $FFFF);',
+    '    If PFree <> 0 Then LxrSL(PFree, Fa[3]);',
+    '    If PTotal <> 0 Then LxrSL(PTotal, Fa[2]);',
+    '  End;',
+    '  LXW_GetDiskFreeSpaceA := LxrOk(Rc);',
+    'End;',
+    '',
+    'Function LXW_GetVolumeInformationA(PRoot, PName, NName, PSerial, PMaxLen, PFlags, PFs, NFs : LongInt) : LongInt;',
+    'Var Fi : Array[0..15] Of Byte; D, Rc, K, L : LongInt;',
+    'Begin',
+    '  D := 0;',
+    '  If (PRoot <> 0) And (LxrGB(PRoot + 1) = 58) Then D := LxrUp(LxrGB(PRoot)) - 64;',
+    '  Rc := LxdQueryFSInfo(D, 2, LongInt(@Fi[0]), 16);',
+    '  If Rc = 0 Then',
+    '  Begin',
+    '    If PSerial <> 0 Then LxrSL(PSerial, LxrGL(LongInt(@Fi[0])));',
+    '    L := Fi[4];',
+    '    If (PName <> 0) And (NName > 0) Then',
+    '    Begin',
+    '      If L >= NName Then L := NName - 1;',
+    '      For K := 0 To L - 1 Do LxrSB(PName + K, Fi[5 + K]);',
+    '      LxrSB(PName + L, 0);',
+    '    End;',
+    '    If PMaxLen <> 0 Then LxrSL(PMaxLen, 255);',
+    '    If PFlags <> 0 Then LxrSL(PFlags, 2);',
+    '    If (PFs <> 0) And (NFs > 4) Then',
+    '    Begin',
+    '      LxrSB(PFs, 72); LxrSB(PFs + 1, 80); LxrSB(PFs + 2, 70); LxrSB(PFs + 3, 83);',
+    '      LxrSB(PFs + 4, 0);',
+    '    End;',
+    '  End;',
+    '  LXW_GetVolumeInformationA := LxrOk(Rc);',
+    'End;',
+    '',
+    '{ ------------------------ environnement --------------------------- }',
+    '',
+    'Function LxrEnvFind(PName : LongInt) : LongInt;',
+    'Var K, J : LongInt; Same : Boolean;',
+    'Begin',
+    '  LxrEnvFind := -1;',
+    '  K := 0;',
+    '  While K < LxrEnvUsed Do',
+    '  Begin',
+    '    J := 0; Same := True;',
+    '    While Same And (LxrGB(PName + J) <> 0) Do',
+    '    Begin',
+    '      If LxrUp(LxrGB(PName + J)) <> LxrUp(Ord(LxrEnvNames[K + J])) Then Same := False;',
+    '      Inc(J);',
+    '    End;',
+    '    If Same And (LxrEnvNames[K + J] = #0) Then',
+    '    Begin',
+    '      LxrEnvFind := K;',
+    '      Exit;',
+    '    End;',
+    '    While LxrEnvNames[K] <> #0 Do Inc(K);',
+    '    Inc(K);',
+    '    While LxrEnvNames[K] <> #0 Do Inc(K);',
+    '    Inc(K);',
+    '  End;',
+    'End;',
+    '',
+    '{ adresse de la valeur (ou 0) ; Over : variable modifiee par le programme }',
+    'Function LxrEnvGet(PName : LongInt; Var Over : Boolean) : LongInt;',
+    'Var K, V : LongInt;',
+    'Begin',
+    '  Over := False;',
+    '  K := LxrEnvFind(PName);',
+    '  If K >= 0 Then',
+    '  Begin',
+    '    Over := True;',
+    '    While LxrEnvNames[K] <> #0 Do Inc(K);',
+    '    Inc(K);',
+    '    If LxrEnvNames[K] = #1 Then LxrEnvGet := 0   { variable supprimee }',
+    '    Else LxrEnvGet := LongInt(@LxrEnvNames[K]);',
+    '    Exit;',
+    '  End;',
+    '  V := 0;',
+    '  If LxdScanEnv(PName, LongInt(@V)) <> 0 Then V := 0;',
+    '  LxrEnvGet := V;',
+    'End;',
+    '',
+    'Function LXW_GetEnvironmentVariableA(PName, PBuf, N : LongInt) : LongInt;',
+    'Var V, L, K : LongInt; Over : Boolean;',
+    'Begin',
+    '  V := LxrEnvGet(PName, Over);',
+    '  If V = 0 Then',
+    '  Begin',
+    '    LxrLastErr := 203;',
+    '    LXW_GetEnvironmentVariableA := 0;',
+    '    Exit;',
+    '  End;',
+    '  L := LxrStrLen(V);',
+    '  If (N <= L) Or (PBuf = 0) Then',
+    '  Begin',
+    '    LXW_GetEnvironmentVariableA := L + 1;',
+    '    Exit;',
+    '  End;',
+    '  For K := 0 To L Do LxrSB(PBuf + K, LxrGB(V + K));',
+    '  LXW_GetEnvironmentVariableA := L;',
+    'End;',
+    '',
+    'Function LXW_SetEnvironmentVariableA(PName, PVal : LongInt) : LongInt;',
+    'Var K, J, LN, LV, Old, Tail : LongInt;',
+    'Begin',
+    '  LXW_SetEnvironmentVariableA := 0;',
+    '  If PName = 0 Then Exit;',
+    '  K := LxrEnvFind(PName);',
+    '  If K >= 0 Then',
+    '  Begin',
+    '    { retirer l''ancienne entree }',
+    '    Old := K;',
+    '    While LxrEnvNames[K] <> #0 Do Inc(K);',
+    '    Inc(K);',
+    '    While LxrEnvNames[K] <> #0 Do Inc(K);',
+    '    Inc(K);',
+    '    Tail := LxrEnvUsed - K;',
+    '    For J := 0 To Tail - 1 Do LxrEnvNames[Old + J] := LxrEnvNames[K + J];',
+    '    LxrEnvUsed := Old + Tail;',
+    '  End;',
+    '  LN := LxrStrLen(PName);',
+    '  If PVal = 0 Then LV := 1 Else LV := LxrStrLen(PVal);',
+    '  If LxrEnvUsed + LN + LV + 2 > 2040 Then Exit;',
+    '  For J := 0 To LN - 1 Do LxrEnvNames[LxrEnvUsed + J] := Chr(LxrGB(PName + J));',
+    '  LxrEnvUsed := LxrEnvUsed + LN;',
+    '  LxrEnvNames[LxrEnvUsed] := #0; Inc(LxrEnvUsed);',
+    '  If PVal = 0 Then LxrEnvNames[LxrEnvUsed] := #1',
+    '  Else',
+    '    For J := 0 To LV - 1 Do LxrEnvNames[LxrEnvUsed + J] := Chr(LxrGB(PVal + J));',
+    '  LxrEnvUsed := LxrEnvUsed + LV;',
+    '  LxrEnvNames[LxrEnvUsed] := #0; Inc(LxrEnvUsed);',
+    '  LXW_SetEnvironmentVariableA := 1;',
+    'End;',
+    '',
+    '{ bloc d''environnement NOM=VALEUR#0...#0 : celui du processus, corrige',
+    '  par SetEnvironmentVariableA }',
+    'Function LXW_GetEnvironmentStringsA : LongInt;',
+    'Var P, Q, N, K, J, L, Total, Eq : LongInt; Tmp : Array[0..255] Of Char;',
+    'Begin',
+    '  If LxrEnvBlk <> 0 Then LXW_HeapFree(1, 0, LxrEnvBlk);',
+    '  P := LxrEntEnv;',
+    '  If P = 0 Then P := LxrGL(LxrPib + 16);',
+    '  Total := 0;',
+    '  If P <> 0 Then',
+    '  Begin',
+    '    Q := P;',
+    '    While LxrGB(Q) <> 0 Do Q := Q + LxrStrLen(Q) + 1;',
+    '    Total := Q - P;',
+    '  End;',
+    '  LxrEnvBlk := LXW_HeapAlloc(1, 0, Total + LxrEnvUsed + 16);',
+    '  N := 0;',
+    '  If P <> 0 Then',
+    '  Begin',
+    '    Q := P;',
+    '    While LxrGB(Q) <> 0 Do',
+    '    Begin',
+    '      L := LxrStrLen(Q);',
+    '      Eq := 0;',
+    '      While (Eq < L) And (Eq < 250) And (LxrGB(Q + Eq) <> 61) Do',
+    '      Begin',
+    '        Tmp[Eq] := Chr(LxrGB(Q + Eq));',
+    '        Inc(Eq);',
+    '      End;',
+    '      Tmp[Eq] := #0;',
+    '      If LxrEnvFind(LongInt(@Tmp[0])) < 0 Then',
+    '      Begin',
+    '        LxrMove(Q, LxrEnvBlk + N, L + 1);',
+    '        N := N + L + 1;',
+    '      End;',
+    '      Q := Q + L + 1;',
+    '    End;',
+    '  End;',
+    '  K := 0;',
+    '  While K < LxrEnvUsed Do',
+    '  Begin',
+    '    J := K;',
+    '    While LxrEnvNames[K] <> #0 Do Inc(K);',
+    '    Inc(K);',
+    '    L := K;',
+    '    While LxrEnvNames[K] <> #0 Do Inc(K);',
+    '    Inc(K);',
+    '    If LxrEnvNames[L] <> #1 Then',
+    '    Begin',
+    '      While J < L - 1 Do',
+    '      Begin',
+    '        LxrSB(LxrEnvBlk + N, Ord(LxrEnvNames[J])); Inc(N); Inc(J);',
+    '      End;',
+    '      LxrSB(LxrEnvBlk + N, 61); Inc(N);',
+    '      While L < K Do',
+    '      Begin',
+    '        LxrSB(LxrEnvBlk + N, Ord(LxrEnvNames[L])); Inc(N); Inc(L);',
+    '      End;',
+    '    End;',
+    '  End;',
+    '  LxrSB(LxrEnvBlk + N, 0);',
+    '  LxrSB(LxrEnvBlk + N + 1, 0);',
+    '  LXW_GetEnvironmentStringsA := LxrEnvBlk;',
+    'End;',
+    '',
+    '{ ------------------------- programmes ----------------------------- }',
+    '{ CreateProcessA -> DosExecPgm (EXEC_ASYNCRESULT) ; le handle de',
+    '  processus vaut 40000000h + PID }',
+    '',
+    'Function LxrChildSlot(Pid : LongInt; Make : Boolean) : LongInt;',
+    'Var K : LongInt;',
+    'Begin',
+    '  LxrChildSlot := -1;',
+    '  For K := 0 To 63 Do',
+    '    If LxrChildPid[K] = Pid Then',
+    '    Begin',
+    '      LxrChildSlot := K;',
+    '      Exit;',
+    '    End;',
+    '  If Make Then',
+    '    For K := 0 To 63 Do',
+    '      If LxrChildPid[K] = 0 Then',
+    '      Begin',
+    '        LxrChildPid[K] := Pid;',
+    '        LxrChildDone[K] := False;',
+    '        LxrChildCode[K] := 259;',
+    '        LxrChildSlot := K;',
+    '        Exit;',
+    '      End;',
+    'End;',
+    '',
+    'Function LXW_CreateProcessA(PApp, PCmd, PPa, PTa, Inherit, Flags, PEnv, PDir, PSi, PPi : LongInt) : LongInt;',
+    'Var Prog : Array[0..299] Of Char; Full : Array[0..299] Of Char; Ext : Array[0..299] Of Char;',
+    '    Arg : LongInt; Res : Array[0..1] Of LongInt; Obj : Array[0..63] Of Char;',
+    '    P, K, J, L, Rc, SvIn, SvOut, SvErr, T, OldDisk, OldMap, OldLen : LongInt;',
+    '    Q, Redir, HasExt : Boolean; OldDir : Array[0..299] Of Char; PathV : Array[0..4] Of Char;',
+    'Begin',
+    '  LXW_CreateProcessA := 0;',
+    '  If PCmd = 0 Then PCmd := PApp;',
+    '  If PCmd = 0 Then Begin LxrLastErr := 87; Exit; End;',
+    '  { nom du programme : premier mot de la ligne (ou PApp) }',
+    '  P := PCmd;',
+    '  While LxrGB(P) = 32 Do Inc(P);',
+    '  J := 0; Q := False;',
+    '  While (LxrGB(P) <> 0) And (J < 290) Do',
+    '  Begin',
+    '    If LxrGB(P) = 34 Then Q := Not Q',
+    '    Else If (LxrGB(P) = 32) And Not Q Then Break',
+    '    Else',
+    '    Begin',
+    '      Prog[J] := Chr(LxrGB(P));',
+    '      Inc(J);',
+    '    End;',
+    '    Inc(P);',
+    '  End;',
+    '  Prog[J] := #0;',
+    '  If PApp <> 0 Then',
+    '  Begin',
+    '    L := LxrStrLen(PApp);',
+    '    If L > 290 Then L := 290;',
+    '    For K := 0 To L - 1 Do Prog[K] := Chr(LxrGB(PApp + K));',
+    '    Prog[L] := #0;',
+    '  End;',
+    '  { extension .EXE par defaut, recherche dans le PATH }',
+    '  HasExt := False;',
+    '  K := LxrStrLen(LongInt(@Prog[0]));',
+    '  While (K > 0) And (Prog[K - 1] <> ''\'') And (Prog[K - 1] <> ''/'') And (Prog[K - 1] <> '':'') Do',
+    '  Begin',
+    '    If Prog[K - 1] = ''.'' Then HasExt := True;',
+    '    Dec(K);',
+    '  End;',
+    '  L := LxrStrLen(LongInt(@Prog[0]));',
+    '  For K := 0 To L Do Ext[K] := Prog[K];',
+    '  If Not HasExt Then',
+    '  Begin',
+    '    Ext[L] := ''.''; Ext[L + 1] := ''E''; Ext[L + 2] := ''X''; Ext[L + 3] := ''E''; Ext[L + 4] := #0;',
+    '  End;',
+    '  PathV[0] := ''P''; PathV[1] := ''A''; PathV[2] := ''T''; PathV[3] := ''H''; PathV[4] := #0;',
+    '  { SEARCH_CUR_DIRECTORY Or SEARCH_ENVIRONMENT Or SEARCH_IGNORENETERRS }',
+    '  If LxdSearchPath(2 Or 4 Or 8, LongInt(@PathV[0]), LongInt(@Ext[0]), LongInt(@Full[0]), 300) <> 0 Then',
+    '    For K := 0 To LxrStrLen(LongInt(@Ext[0])) Do Full[K] := Ext[K];',
+    '  { arguments : programme#0 reste#0#0 }',
+    '  L := LxrStrLen(LongInt(@Full[0]));',
+    '  Arg := LXW_HeapAlloc(1, 0, L + LxrStrLen(PCmd) + 8);',
+    '  LxrMove(LongInt(@Full[0]), Arg, L + 1);',
+    '  J := L + 1;',
+    '  While LxrGB(P) = 32 Do Inc(P);',
+    '  LxrSB(Arg + J, 32); Inc(J);',
+    '  While LxrGB(P) <> 0 Do',
+    '  Begin',
+    '    LxrSB(Arg + J, LxrGB(P)); Inc(J); Inc(P);',
+    '  End;',
+    '  LxrSB(Arg + J, 0); LxrSB(Arg + J + 1, 0);',
+    '  { redirections : STARTF_USESTDHANDLES }',
+    '  Redir := (PSi <> 0) And ((LxrGL(PSi + 44) And $100) <> 0);',
+    '  SvIn := -1; SvOut := -1; SvErr := -1;',
+    '  If Redir Then',
+    '  Begin',
+    '    LxdDupHandle(0, LongInt(@SvIn));',
+    '    LxdDupHandle(1, LongInt(@SvOut));',
+    '    LxdDupHandle(2, LongInt(@SvErr));',
+    '    T := 0; If LxrGL(PSi + 56) <> -1 Then LxdDupHandle(LxrGL(PSi + 56), LongInt(@T));',
+    '    T := 1; If LxrGL(PSi + 60) <> -1 Then LxdDupHandle(LxrGL(PSi + 60), LongInt(@T));',
+    '    T := 2; If LxrGL(PSi + 64) <> -1 Then LxdDupHandle(LxrGL(PSi + 64), LongInt(@T));',
+    '  End;',
+    '  { repertoire de depart }',
+    '  OldDisk := 0;',
+    '  If PDir <> 0 Then',
+    '  Begin',
+    '    OldMap := 0;',
+    '    LxdQueryCurrentDisk(LongInt(@OldDisk), LongInt(@OldMap));',
+    '    OldDir[0] := ''\'';',
+    '    OldLen := 290;',
+    '    If LxdQueryCurrentDir(0, LongInt(@OldDir[1]), LongInt(@OldLen)) <> 0 Then OldDir[1] := #0;',
+    '    LXW_SetCurrentDirectoryA(PDir);',
+    '  End;',
+    '  If PEnv = 0 Then PEnv := LXW_GetEnvironmentStringsA;',
+    '  Res[0] := 0; Res[1] := 0;',
+    '  Rc := LxdExecPgm(LongInt(@Obj[0]), 64, 2, Arg, PEnv, LongInt(@Res[0]), LongInt(@Full[0]));',
+    '  If PDir <> 0 Then',
+    '  Begin',
+    '    LxdSetDefaultDisk(OldDisk);',
+    '    LxdSetCurrentDir(LongInt(@OldDir[0]));',
+    '  End;',
+    '  If Redir Then',
+    '  Begin',
+    '    T := 0; LxdDupHandle(SvIn, LongInt(@T)); LxdClose(SvIn);',
+    '    T := 1; LxdDupHandle(SvOut, LongInt(@T)); LxdClose(SvOut);',
+    '    T := 2; LxdDupHandle(SvErr, LongInt(@T)); LxdClose(SvErr);',
+    '    LxrHType[0] := 0; LxrHType[1] := 0; LxrHType[2] := 0;',
+    '  End;',
+    '  LXW_HeapFree(1, 0, Arg);',
+    '  If Rc <> 0 Then',
+    '  Begin',
+    '    If (Rc = 110) Or (Rc = 3) Then Rc := 2;',
+    '    LxrLastErr := Rc;',
+    '    Exit;',
+    '  End;',
+    '  LxrChildSlot(Res[0], True);',
+    '  If PPi <> 0 Then',
+    '  Begin',
+    '    LxrSL(PPi, $40000000 Or Res[0]);',
+    '    LxrSL(PPi + 4, $40000000 Or Res[0]);',
+    '    LxrSL(PPi + 8, Res[0]);',
+    '    LxrSL(PPi + 12, 1);',
+    '  End;',
+    '  LXW_CreateProcessA := 1;',
+    'End;',
+    '',
+    '{ attendre un fils (Wait) ou seulement voir s''il a fini ; Vrai si fini }',
+    'Function LxrReap(Pid : LongInt; Wait : Boolean) : Boolean;',
+    'Var S, Rc, Opt, OutPid : LongInt; Res : Array[0..1] Of LongInt;',
+    'Begin',
+    '  S := LxrChildSlot(Pid, True);',
+    '  If (S >= 0) And LxrChildDone[S] Then',
+    '  Begin',
+    '    LxrReap := True;',
+    '    Exit;',
+    '  End;',
+    '  If Wait Then Opt := 0 Else Opt := 1;',
+    '  Res[0] := 0; Res[1] := 0; OutPid := 0;',
+    '  Rc := LxdWaitChild(0, Opt, LongInt(@Res[0]), LongInt(@OutPid), Pid);',
+    '  If Rc = 0 Then',
+    '  Begin',
+    '    If S >= 0 Then',
+    '    Begin',
+    '      LxrChildDone[S] := True;',
+    '      If Res[0] = 0 Then LxrChildCode[S] := Res[1]',
+    '      Else LxrChildCode[S] := 255;',
+    '    End;',
+    '    LxrReap := True;',
+    '  End',
+    '  Else If Rc = 129 Then LxrReap := False',
+    '  Else',
+    '  Begin',
+    '    { fils inconnu (deja termine et recupere) }',
+    '    If S >= 0 Then',
+    '    Begin',
+    '      LxrChildDone[S] := True;',
+    '      If LxrChildCode[S] = 259 Then LxrChildCode[S] := 0;',
+    '    End;',
+    '    LxrReap := True;',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_WaitForSingleObject(H, Ms : LongInt) : LongInt;',
+    'Var T0 : LongInt;',
+    'Begin',
+    '  LXW_WaitForSingleObject := 0;',
+    '  If (H And $7F000000) <> $40000000 Then Exit;',
+    '  H := H And $00FFFFFF;',
+    '  If Ms = -1 Then',
+    '  Begin',
+    '    LxrReap(H, True);',
+    '    Exit;',
+    '  End;',
+    '  T0 := LXW_GetTickCount;',
+    '  While Not LxrReap(H, False) Do',
+    '  Begin',
+    '    If LXW_GetTickCount - T0 >= Ms Then',
+    '    Begin',
+    '      LXW_WaitForSingleObject := 258;',
+    '      Exit;',
+    '    End;',
+    '    LxdSleep(10);',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_GetExitCodeProcess(H, PCode : LongInt) : LongInt;',
+    'Var S : LongInt;',
+    'Begin',
+    '  LXW_GetExitCodeProcess := 1;',
+    '  If (H And $7F000000) <> $40000000 Then',
+    '  Begin',
+    '    LxrSL(PCode, 0);',
+    '    Exit;',
+    '  End;',
+    '  H := H And $00FFFFFF;',
+    '  If LxrReap(H, False) Then',
+    '  Begin',
+    '    S := LxrChildSlot(H, False);',
+    '    If S >= 0 Then LxrSL(PCode, LxrChildCode[S]) Else LxrSL(PCode, 0);',
+    '  End',
+    '  Else LxrSL(PCode, 259);',
+    'End;',
+    '',
+    'Function LXW_TerminateProcess(H, Code : LongInt) : LongInt;',
+    'Begin',
+    '  If (H And $7F000000) <> $40000000 Then LXW_TerminateProcess := 0',
+    '  Else LXW_TerminateProcess := LxrOk(LxdKillProcess(1, H And $00FFFFFF));',
+    'End;',
+    '',
+    '{ --------------------------- console ------------------------------ }',
+    '{ la console d''OS/2 comprend les sequences ANSI (ANSI ON par defaut) }',
+    '',
+    'Procedure LxrAnsi(A, B, Cmd : LongInt);',
+    'Var S : Array[0..31] Of Char; N, W : LongInt;',
+    '',
+    '  Procedure Num(V : LongInt);',
+    '  Var D : Array[0..11] Of Char; K : LongInt;',
+    '  Begin',
+    '    K := 0;',
+    '    Repeat',
+    '      D[K] := Chr(48 + V Mod 10);',
+    '      V := V Div 10;',
+    '      Inc(K);',
+    '    Until V = 0;',
+    '    While K > 0 Do',
+    '    Begin',
+    '      Dec(K);',
+    '      S[N] := D[K];',
+    '      Inc(N);',
+    '    End;',
+    '  End;',
+    '',
+    'Begin',
+    '  S[0] := #27; S[1] := ''[''; N := 2;',
+    '  If A >= 0 Then Num(A);',
+    '  If B >= 0 Then',
+    '  Begin',
+    '    S[N] := '';''; Inc(N);',
+    '    Num(B);',
+    '  End;',
+    '  S[N] := Chr(Cmd); Inc(N);',
+    '  W := 0;',
+    '  LxdWrite(1, LongInt(@S[0]), N, LongInt(@W));',
+    'End;',
+    '',
+    'Var',
+    '  LxrCurX, LxrCurY, LxrAttr : LongInt;',
+    '',
+    'Function LXW_GetConsoleScreenBufferInfo(H, P : LongInt) : LongInt;',
+    'Begin',
+    '  LxrZero(P, 22);',
+    '  LxrSW(P, 80); LxrSW(P + 2, 25);',
+    '  LxrSW(P + 4, LxrCurX); LxrSW(P + 6, LxrCurY);',
+    '  If LxrAttr = 0 Then LxrAttr := 7;',
+    '  LxrSW(P + 8, LxrAttr);',
+    '  LxrSW(P + 14, 79); LxrSW(P + 16, 24);',
+    '  LxrSW(P + 18, 80); LxrSW(P + 20, 25);',
+    '  If LxrIsCon(H) Then LXW_GetConsoleScreenBufferInfo := 1',
+    '  Else',
+    '  Begin',
+    '    LxrLastErr := 6;',
+    '    LXW_GetConsoleScreenBufferInfo := 0;',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_SetConsoleCursorPosition(H, C : LongInt) : LongInt;',
+    'Begin',
+    '  LxrCurX := C And $FFFF;',
+    '  LxrCurY := (C Shr 16) And $FFFF;',
+    '  LxrAnsi(LxrCurY + 1, LxrCurX + 1, 72);',
+    '  LXW_SetConsoleCursorPosition := 1;',
+    'End;',
+    '',
+    '{ couleur de la console (rouge = 4) -> couleur ANSI (rouge = 1) }',
+    'Function LxrAnsiCol(C : LongInt) : LongInt;',
+    'Begin',
+    '  LxrAnsiCol := ((C And 1) Shl 2) Or (C And 2) Or ((C And 4) Shr 2);',
+    'End;',
+    '',
+    'Function LXW_SetConsoleTextAttribute(H, A : LongInt) : LongInt;',
+    'Begin',
+    '  LxrAttr := A And $FF;',
+    '  LxrAnsi(0, -1, 109);',
+    '  If (A And 8) <> 0 Then LxrAnsi(1, -1, 109);',
+    '  If (A And $80) <> 0 Then LxrAnsi(5, -1, 109);',
+    '  LxrAnsi(30 + LxrAnsiCol(A And 7), 40 + LxrAnsiCol((A Shr 4) And 7), 109);',
+    '  LXW_SetConsoleTextAttribute := 1;',
+    'End;',
+    '',
+    'Function LXW_FillConsoleOutputCharacterA(H, Ch, N, C, PWr : LongInt) : LongInt;',
+    'Begin',
+    '  If (C = 0) And (N >= 80 * 25) Then LxrAnsi(2, -1, 74)',
+    '  Else',
+    '  Begin',
+    '    LxrAnsi((C Shr 16) + 1, (C And $FFFF) + 1, 72);',
+    '    LxrAnsi(-1, -1, 75);',
+    '    LxrAnsi(LxrCurY + 1, LxrCurX + 1, 72);',
+    '  End;',
+    '  If PWr <> 0 Then LxrSL(PWr, N);',
+    '  LXW_FillConsoleOutputCharacterA := 1;',
+    'End;',
+    '',
+    'Function LXW_FillConsoleOutputAttribute(H, A, N, C, PWr : LongInt) : LongInt;',
+    'Begin',
+    '  If PWr <> 0 Then LxrSL(PWr, N);',
+    '  LXW_FillConsoleOutputAttribute := 1;',
+    'End;',
+    '',
+    'Function LXW_WriteConsoleOutputAttribute(H, PA, N, C, PWr : LongInt) : LongInt;',
+    'Begin',
+    '  If PWr <> 0 Then LxrSL(PWr, N);',
+    '  LXW_WriteConsoleOutputAttribute := 1;',
+    'End;',
+    '',
+    'Function LXW_ScrollConsoleScreenBufferA(H, PRect, PClip, Dest, PFill : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_ScrollConsoleScreenBufferA := 1;',
+    'End;',
+    '',
+    'Function LXW_SetConsoleScreenBufferSize(H, C : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_SetConsoleScreenBufferSize := 1;',
+    'End;',
+    '',
+    'Function LXW_GetConsoleMode(H, PMode : LongInt) : LongInt;',
+    'Begin',
+    '  If LxrIsCon(H) Then',
+    '  Begin',
+    '    If PMode <> 0 Then LxrSL(PMode, 7);',
+    '    LXW_GetConsoleMode := 1;',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    LxrLastErr := 6;',
+    '    LXW_GetConsoleMode := 0;',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_SetConsoleMode(H, M : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_SetConsoleMode := 1;',
+    'End;',
+    '',
+    'Function LXW_FlushConsoleInputBuffer(H : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_FlushConsoleInputBuffer := 1;',
+    'End;',
+    '',
+    'Function LXW_GetNumberOfConsoleInputEvents(H, PN : LongInt) : LongInt;',
+    'Begin',
+    '  If PN <> 0 Then LxrSL(PN, 0);',
+    '  LXW_GetNumberOfConsoleInputEvents := 1;',
+    'End;',
+    '',
+    'Function LXW_PeekConsoleInputA(H, PRec, N, PRd : LongInt) : LongInt;',
+    'Begin',
+    '  If PRd <> 0 Then LxrSL(PRd, 0);',
+    '  LXW_PeekConsoleInputA := 1;',
+    'End;',
+    '',
+    '{ un caractere de l''entree standard, presente comme un KEY_EVENT }',
+    'Function LXW_ReadConsoleInputA(H, PRec, N, PRd : LongInt) : LongInt;',
+    'Var C, A : LongInt;',
+    'Begin',
+    '  C := 0; A := 0;',
+    '  LxdRead(H, LongInt(@C), 1, LongInt(@A));',
+    '  LxrZero(PRec, 20);',
+    '  LxrSW(PRec, 1);',
+    '  LxrSL(PRec + 4, 1);',
+    '  LxrSW(PRec + 8, 1);',
+    '  LxrSB(PRec + 14, C);',
+    '  If PRd <> 0 Then LxrSL(PRd, 1);',
+    '  LXW_ReadConsoleInputA := 1;',
+    'End;',
+    '',
+    'Function LXW_SetConsoleCursorInfo(H, P : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_SetConsoleCursorInfo := 1;',
+    'End;',
+    '',
+    'Function LXW_GetConsoleCursorInfo(H, P : LongInt) : LongInt;',
+    'Begin',
+    '  LxrSL(P, 25); LxrSL(P + 4, 1);',
+    '  LXW_GetConsoleCursorInfo := 1;',
+    'End;',
+    '',
+    'Function LXW_SetConsoleWindowInfo(H, Abs_, P : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_SetConsoleWindowInfo := 1;',
+    'End;',
+    '',
+    'Function LXW_MessageBoxA(HWnd, PText, PCap, Flags : LongInt) : LongInt;',
+    'Var Nl : Array[0..1] Of Char;',
+    'Begin',
+    '  Nl[0] := #10; Nl[1] := #0;',
+    '  If PCap <> 0 Then Begin LxrPutZ(PCap); LxrPutZ(LongInt(@Nl[0])); End;',
+    '  If PText <> 0 Then Begin LxrPutZ(PText); LxrPutZ(LongInt(@Nl[0])); End;',
+    '  LXW_MessageBoxA := 1;',
+    'End;',
+    '',
+    '{ ------------------------ chaines C ------------------------------- }',
+    '',
+    'Function LXW_lstrlenA(P : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_lstrlenA := LxrStrLen(P);',
+    'End;',
+    '',
+    'Function LXW_lstrcpyA(D, S : LongInt) : LongInt;',
+    'Begin',
+    '  LxrMove(S, D, LxrStrLen(S) + 1);',
+    '  LXW_lstrcpyA := D;',
+    'End;',
+    '',
+    'Function LXW_lstrcatA(D, S : LongInt) : LongInt;',
+    'Begin',
+    '  LxrMove(S, D + LxrStrLen(D), LxrStrLen(S) + 1);',
+    '  LXW_lstrcatA := D;',
+    'End;',
+    '',
+    'Function LxrCmp(A, B : LongInt; Ci : Boolean) : LongInt;',
+    'Var X, Y : LongInt;',
+    'Begin',
+    '  Repeat',
+    '    X := LxrGB(A); Y := LxrGB(B);',
+    '    If Ci Then Begin X := LxrUp(X); Y := LxrUp(Y); End;',
+    '    Inc(A); Inc(B);',
+    '  Until (X <> Y) Or (X = 0);',
+    '  If X < Y Then LxrCmp := -1 Else If X > Y Then LxrCmp := 1 Else LxrCmp := 0;',
+    'End;',
+    '',
+    'Function LXW_lstrcmpA(A, B : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_lstrcmpA := LxrCmp(A, B, False);',
+    'End;',
+    '',
+    'Function LXW_lstrcmpiA(A, B : LongInt) : LongInt;',
+    'Begin',
+    '  LXW_lstrcmpiA := LxrCmp(A, B, True);',
+    'End;',
+    '',
+    '{ --------------------- reels : sprintf, strtod -------------------- }',
+    '{ formats du runtime : "%*.*f" (largeur, decimales, valeur) et',
+    '  "% .*E" (decimales, valeur) ; exceptions x87 masquees pendant le',
+    '  calcul (le runtime demasque debordement et division par zero) }',
+    '',
+    'Function LxrFpuQuiet : LongInt;',
+    'Var Sv, Mk : LongInt;',
+    'Begin',
+    '  Sv := 0; Mk := 0;',
+    '  asm',
+    '    fnstcw Sv',
+    '    mov eax,Sv',
+    '    or eax,3Fh',
+    '    mov Mk,eax',
+    '    fldcw Mk',
+    '  end;',
+    '  LxrFpuQuiet := Sv And $FFFF;',
+    'End;',
+    '',
+    'Procedure LxrFpuRestore(Sv : LongInt);',
+    'Begin',
+    '  asm',
+    '    db 0DBh,0E2h',
+    '    fldcw Sv',
+    '  end;',
+    'End;',
+    '',
+    '{ chiffres de V >= 0 avec Prec decimales, arrondi, a partir de Dst }',
+    'Procedure LxrFix(V : Double; Prec : LongInt; Dst : LongInt; Var N : LongInt);',
+    'Var IP, F, R : Double; K, Dg, M : LongInt; T : Array[0..319] Of Char;',
+    'Begin',
+    '  R := 0.5;',
+    '  For K := 1 To Prec Do R := R / 10;',
+    '  V := V + R;',
+    '  IP := Int(V); F := V - IP;',
+    '  M := 0;',
+    '  If IP < 1 Then',
+    '  Begin',
+    '    T[0] := ''0''; M := 1;',
+    '  End',
+    '  Else',
+    '    While (IP >= 1) And (M < 310) Do',
+    '    Begin',
+    '      R := Int(IP / 10);',
+    '      Dg := Trunc(IP - R * 10 + 0.5);',
+    '      If Dg > 9 Then Dg := 9;',
+    '      If Dg < 0 Then Dg := 0;',
+    '      T[M] := Chr(48 + Dg); Inc(M);',
+    '      IP := R;',
+    '    End;',
+    '  While M > 0 Do',
+    '  Begin',
+    '    Dec(M);',
+    '    LxrSB(Dst + N, Ord(T[M])); Inc(N);',
+    '  End;',
+    '  If Prec > 0 Then',
+    '  Begin',
+    '    LxrSB(Dst + N, 46); Inc(N);',
+    '    For K := 1 To Prec Do',
+    '    Begin',
+    '      F := F * 10;',
+    '      Dg := Trunc(F);',
+    '      If Dg > 9 Then Dg := 9;',
+    '      If Dg < 0 Then Dg := 0;',
+    '      F := F - Dg;',
+    '      LxrSB(Dst + N, 48 + Dg); Inc(N);',
+    '    End;',
+    '  End;',
+    'End;',
+    '',
+    'Function LXW_sprintf(Buf, Fmt, A1, A2, A3, A4 : LongInt) : LongInt;',
+    'Var Q : Array[0..1] Of LongInt; V : Double; Tmp : Array[0..399] Of Char;',
+    '    W, Prec, E, K, D, Cw, N, B : LongInt; Neg, Sci : Boolean;',
+    'Begin',
+    '  Cw := LxrFpuQuiet;',
+    '  Sci := (LxrGB(Fmt + 1) = 32);',
+    '  If Sci Then',
+    '  Begin',
+    '    W := 0; Prec := A1; Q[0] := A2; Q[1] := A3;',
+    '  End',
+    '  Else',
+    '  Begin',
+    '    W := A1; Prec := A2; Q[0] := A3; Q[1] := A4;',
+    '  End;',
+    '  If Prec < 0 Then Prec := 6;',
+    '  If Prec > 40 Then Prec := 40;',
+    '  LxrMove(LongInt(@Q[0]), LongInt(@V), 8);',
+    '  Neg := (Q[1] < 0);',
+    '  If Neg Then V := -V;',
+    '  B := LongInt(@Tmp[0]);',
+    '  N := 0;',
+    '  If Neg Then Begin LxrSB(B, 45); N := 1; End',
+    '  Else If Sci Then Begin LxrSB(B, 32); N := 1; End;',
+    '  If (Q[1] And $7FF00000) = $7FF00000 Then',
+    '  Begin',
+    '    If ((Q[1] And $000FFFFF) <> 0) Or (Q[0] <> 0) Then',
+    '    Begin',
+    '      LxrSB(B + N, 78); LxrSB(B + N + 1, 97); LxrSB(B + N + 2, 110);',
+    '    End',
+    '    Else',
+    '    Begin',
+    '      LxrSB(B + N, 73); LxrSB(B + N + 1, 110); LxrSB(B + N + 2, 102);',
+    '    End;',
+    '    N := N + 3;',
+    '  End',
+    '  Else If Not Sci Then LxrFix(V, Prec, B, N)',
+    '  Else',
+    '  Begin',
+    '    E := 0;',
+    '    If V <> 0 Then',
+    '    Begin',
+    '      While V >= 10 Do Begin V := V / 10; Inc(E); End;',
+    '      While V < 1 Do Begin V := V * 10; Dec(E); End;',
+    '      { arrondi : 9.99... peut devenir 10.0 }',
+    '    End;',
+    '    K := N;',
+    '    LxrFix(V, Prec, B, N);',
+    '    If (LxrGB(B + K) = 49) And (LxrGB(B + K + 1) = 48) Then',
+    '    Begin',
+    '      V := V / 10; Inc(E);',
+    '      N := K;',
+    '      LxrFix(V, Prec, B, N);',
+    '    End;',
+    '    LxrSB(B + N, 69); Inc(N);',
+    '    If E < 0 Then LxrSB(B + N, 45) Else LxrSB(B + N, 43);',
+    '    Inc(N);',
+    '    D := E; If D < 0 Then D := -D;',
+    '    If D >= 100 Then Begin LxrSB(B + N, 48 + D Div 100); Inc(N); End;',
+    '    LxrSB(B + N, 48 + (D Div 10) Mod 10); Inc(N);',
+    '    LxrSB(B + N, 48 + D Mod 10); Inc(N);',
+    '  End;',
+    '  K := 0;',
+    '  While N + K < W Do',
+    '  Begin',
+    '    LxrSB(Buf + K, 32);',
+    '    Inc(K);',
+    '  End;',
+    '  LxrMove(B, Buf + K, N);',
+    '  LxrSB(Buf + K + N, 0);',
+    '  LXW_sprintf := K + N;',
+    '  LxrFpuRestore(Cw);',
+    'End;',
+    '',
+    'Function LXW_strtod(PS, PEnd : LongInt) : Double;',
+    'Var P, C, E, ES, Dg, Cw : LongInt; V, Sc : Double; Neg, Any : Boolean;',
+    'Begin',
+    '  Cw := LxrFpuQuiet;',
+    '  P := PS;',
+    '  While (LxrGB(P) = 32) Or (LxrGB(P) = 9) Do Inc(P);',
+    '  Neg := False;',
+    '  If LxrGB(P) = 45 Then Begin Neg := True; Inc(P); End',
+    '  Else If LxrGB(P) = 43 Then Inc(P);',
+    '  V := 0; Any := False;',
+    '  C := LxrGB(P);',
+    '  While (C >= 48) And (C <= 57) Do',
+    '  Begin',
+    '    V := V * 10 + (C - 48); Any := True;',
+    '    Inc(P); C := LxrGB(P);',
+    '  End;',
+    '  If C = 46 Then',
+    '  Begin',
+    '    Inc(P); C := LxrGB(P); Sc := 1;',
+    '    While (C >= 48) And (C <= 57) Do',
+    '    Begin',
+    '      Sc := Sc / 10; V := V + (C - 48) * Sc; Any := True;',
+    '      Inc(P); C := LxrGB(P);',
+    '    End;',
+    '  End;',
+    '  If Any And ((C = 69) Or (C = 101)) Then',
+    '  Begin',
+    '    E := P; Inc(P); ES := 1;',
+    '    If LxrGB(P) = 45 Then Begin ES := -1; Inc(P); End',
+    '    Else If LxrGB(P) = 43 Then Inc(P);',
+    '    C := LxrGB(P);',
+    '    If (C >= 48) And (C <= 57) Then',
+    '    Begin',
+    '      Dg := 0;',
+    '      While (C >= 48) And (C <= 57) Do',
+    '      Begin',
+    '        If Dg < 10000 Then Dg := Dg * 10 + (C - 48);',
+    '        Inc(P); C := LxrGB(P);',
+    '      End;',
+    '      While Dg > 0 Do',
+    '      Begin',
+    '        If ES > 0 Then',
+    '        Begin',
+    '          If V > 1.0E308 Then Break;',
+    '          V := V * 10;',
+    '        End',
+    '        Else',
+    '        Begin',
+    '          If V = 0 Then Break;',
+    '          V := V / 10;',
+    '        End;',
+    '        Dec(Dg);',
+    '      End;',
+    '    End',
+    '    Else P := E;',
+    '  End;',
+    '  If Not Any Then Begin P := PS; V := 0; End;',
+    '  If Neg Then V := -V;',
+    '  If PEnd <> 0 Then LxrSL(PEnd, P);',
+    '  LXW_strtod := V;',
+    '  LxrFpuRestore(Cw);',
+    'End;',
+    '',
+    '{ ------------------- fenetres et dessin (absents) ----------------- }',
+    '{ un programme en mode texte n''a pas de fenetre Win32 : ces appels de',
+    '  l''unite Graph du runtime ne font rien }',
+    '',
+    'Function LXW_Arc(A1, A2, A3, A4, A5, A6, A7, A8, A9 : LongInt) : LongInt; Begin LXW_Arc := 0; End;',
+    'Function LXW_Pie(A1, A2, A3, A4, A5, A6, A7, A8, A9 : LongInt) : LongInt; Begin LXW_Pie := 0; End;',
+    'Function LXW_BitBlt(A1, A2, A3, A4, A5, A6, A7, A8, A9 : LongInt) : LongInt; Begin LXW_BitBlt := 0; End;',
+    'Function LXW_CreateCompatibleBitmap(A1, A2, A3 : LongInt) : LongInt; Begin LXW_CreateCompatibleBitmap := 0; End;',
+    'Function LXW_CreateCompatibleDC(A1 : LongInt) : LongInt; Begin LXW_CreateCompatibleDC := 0; End;',
+    'Function LXW_CreateFontA(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12, A13, A14 : LongInt) : LongInt; Begin LXW_CreateFontA := 0; End;',
+    'Function LXW_CreatePen(A1, A2, A3 : LongInt) : LongInt; Begin LXW_CreatePen := 0; End;',
+    'Function LXW_CreateSolidBrush(A1 : LongInt) : LongInt; Begin LXW_CreateSolidBrush := 0; End;',
+    'Function LXW_CreateWindowExA(A1, A2, A3, A4, A5, A6, A7, A8, A9, A10, A11, A12 : LongInt) : LongInt; Begin LXW_CreateWindowExA := 0; End;',
+    'Function LXW_DefWindowProcA(A1, A2, A3, A4 : LongInt) : LongInt; Begin LXW_DefWindowProcA := 0; End;',
+    'Function LXW_DeleteDC(A1 : LongInt) : LongInt; Begin LXW_DeleteDC := 0; End;',
+    'Function LXW_DeleteObject(A1 : LongInt) : LongInt; Begin LXW_DeleteObject := 0; End;',
+    'Function LXW_DestroyWindow(A1 : LongInt) : LongInt; Begin LXW_DestroyWindow := 0; End;',
+    'Function LXW_DispatchMessageA(A1 : LongInt) : LongInt; Begin LXW_DispatchMessageA := 0; End;',
+    'Function LXW_Ellipse(A1, A2, A3, A4, A5 : LongInt) : LongInt; Begin LXW_Ellipse := 0; End;',
+    'Function LXW_FillRect(A1, A2, A3 : LongInt) : LongInt; Begin LXW_FillRect := 0; End;',
+    'Function LXW_FloodFill(A1, A2, A3, A4 : LongInt) : LongInt; Begin LXW_FloodFill := 0; End;',
+    'Function LXW_GetAsyncKeyState(A1 : LongInt) : LongInt; Begin LXW_GetAsyncKeyState := 0; End;',
+    'Function LXW_GetClientRect(A1, A2 : LongInt) : LongInt; Begin LXW_GetClientRect := 0; End;',
+    'Function LXW_GetCursorPos(A1 : LongInt) : LongInt; Begin LXW_GetCursorPos := 0; End;',
+    'Function LXW_GetDC(A1 : LongInt) : LongInt; Begin LXW_GetDC := 0; End;',
+    'Function LXW_GetKeyState(A1 : LongInt) : LongInt; Begin LXW_GetKeyState := 0; End;',
+    'Function LXW_GetMessageA(A1, A2, A3, A4 : LongInt) : LongInt; Begin LXW_GetMessageA := 0; End;',
+    'Function LXW_GetPixel(A1, A2, A3 : LongInt) : LongInt; Begin LXW_GetPixel := 0; End;',
+    'Function LXW_GetStockObject(A1 : LongInt) : LongInt; Begin LXW_GetStockObject := 0; End;',
+    'Function LXW_GetSystemMetrics(A1 : LongInt) : LongInt; Begin LXW_GetSystemMetrics := 0; End;',
+    'Function LXW_GetTextExtentPoint32A(A1, A2, A3, A4 : LongInt) : LongInt; Begin LXW_GetTextExtentPoint32A := 0; End;',
+    'Function LXW_InvalidateRect(A1, A2, A3 : LongInt) : LongInt; Begin LXW_InvalidateRect := 0; End;',
+    'Function LXW_LineTo(A1, A2, A3 : LongInt) : LongInt; Begin LXW_LineTo := 0; End;',
+    'Function LXW_LoadCursorA(A1, A2 : LongInt) : LongInt; Begin LXW_LoadCursorA := 0; End;',
+    'Function LXW_MoveToEx(A1, A2, A3, A4 : LongInt) : LongInt; Begin LXW_MoveToEx := 0; End;',
+    'Function LXW_PatBlt(A1, A2, A3, A4, A5, A6 : LongInt) : LongInt; Begin LXW_PatBlt := 0; End;',
+    'Function LXW_PeekMessageA(A1, A2, A3, A4, A5 : LongInt) : LongInt; Begin LXW_PeekMessageA := 0; End;',
+    'Function LXW_Polygon(A1, A2, A3 : LongInt) : LongInt; Begin LXW_Polygon := 0; End;',
+    'Function LXW_Polyline(A1, A2, A3 : LongInt) : LongInt; Begin LXW_Polyline := 0; End;',
+    'Function LXW_PostQuitMessage(A1 : LongInt) : LongInt; Begin LXW_PostQuitMessage := 0; End;',
+    'Function LXW_Rectangle(A1, A2, A3, A4, A5 : LongInt) : LongInt; Begin LXW_Rectangle := 0; End;',
+    'Function LXW_RegisterClassA(A1 : LongInt) : LongInt; Begin LXW_RegisterClassA := 0; End;',
+    'Function LXW_ReleaseDC(A1, A2 : LongInt) : LongInt; Begin LXW_ReleaseDC := 0; End;',
+    'Function LXW_SelectObject(A1, A2 : LongInt) : LongInt; Begin LXW_SelectObject := 0; End;',
+    'Function LXW_SetBkColor(A1, A2 : LongInt) : LongInt; Begin LXW_SetBkColor := 0; End;',
+    'Function LXW_SetBkMode(A1, A2 : LongInt) : LongInt; Begin LXW_SetBkMode := 0; End;',
+    'Function LXW_SetPixel(A1, A2, A3, A4 : LongInt) : LongInt; Begin LXW_SetPixel := 0; End;',
+    'Function LXW_SetTextColor(A1, A2 : LongInt) : LongInt; Begin LXW_SetTextColor := 0; End;',
+    'Function LXW_ShowCursor(A1 : LongInt) : LongInt; Begin LXW_ShowCursor := 0; End;',
+    'Function LXW_ShowWindow(A1, A2 : LongInt) : LongInt; Begin LXW_ShowWindow := 0; End;',
+    'Function LXW_TextOutA(A1, A2, A3, A4, A5 : LongInt) : LongInt; Begin LXW_TextOutA := 0; End;',
+    'Function LXW_TranslateMessage(A1 : LongInt) : LongInt; Begin LXW_TranslateMessage := 0; End;',
+    'Function LXW_UpdateWindow(A1 : LongInt) : LongInt; Begin LXW_UpdateWindow := 0; End;',
+    '',
+    '{ ------------------- exceptions du processeur --------------------- }',
+    '{ Gestionnaire d''exceptions d''OS/2 (inscrit par l''entree du programme) :',
+    '  une faute du processeur ou du x87 est traduite en code Win32 et',
+    '  remise au filtre du runtime (SetUnhandledExceptionFilter), qui',
+    '  affiche "Runtime error N at $adresse" et termine le programme.',
+    '  Rend l''adresse d''un EXCEPTION_POINTERS, ou 0 (XCPT_CONTINUE_SEARCH). }',
+    '',
+    '{ appele par _LXENTRY : enregistrement d''exception (sur la pile),',
+    '  environnement et ligne de commande recus du chargeur (programme#0',
+    '  arguments#0#0, comme pib_pchcmd) }',
+    'Procedure LXW_LxStart(PRec, PEnv, PCmd : LongInt);',
+    'Begin',
+    '  LxrEntEnv := PEnv;',
+    '  LxrEntCmd := PCmd;',
+    '  LxdSetExceptionHandler(PRec);',
+    'End;',
+    '',
+    'Function LXW_LxFilt : LongInt;',
+    'Begin',
+    '  LXW_LxFilt := LxrFilter;',
+    'End;',
+    '',
+    'Function LXW_LxXcpt(PReport, PContext : LongInt) : LongInt;',
+    'Var C, W : LongInt;',
+    'Begin',
+    '  LXW_LxXcpt := 0;',
+    '  If (PReport = 0) Or (LxrFilter = 0) Then Exit;',
+    '  { deroulement (EH_UNWINDING, EH_EXIT_UNWIND) ou exception imbriquee }',
+    '  If (LxrGL(PReport + 4) And $16) <> 0 Then Exit;',
+    '  C := LxrGL(PReport);',
+    '  W := 0;',
+    '  If C = -1073741819 Then W := -1073741819',
+    '  Else If C = -1073741818 Then W := -1073741819',
+    '  Else If C = -1073741796 Then W := -1073741819',
+    '  Else If C = -1073741667 Then W := -1073741819',
+    '  Else If C = -1073741677 Then W := -1073741819',
+    '  Else If C = -1073741669 Then W := -1073741676',
+    '  Else If C = -1073741675 Then W := -1073741682',
+    '  Else If C = -1073741673 Then W := -1073741680',
+    '  Else If C = -1073741676 Then W := -1073741680',
+    '  Else If C = -1073741671 Then W := -1073741680',
+    '  Else If C = -1073741672 Then W := -1073741679',
+    '  Else If C = -1073741670 Then W := -1073741677',
+    '  Else If C = -1073741668 Then W := -1073741675',
+    '  Else If C = -2147418111 Then W := -1073741571;',
+    '  If W = 0 Then Exit;',
+    '  LxrMove(PReport, LongInt(@LxrExcRec[0]), 80);',
+    '  LxrExcRec[0] := W;',
+    '  LxrExcPtr[0] := LongInt(@LxrExcRec[0]);',
+    '  LxrExcPtr[1] := PContext;',
+    '  LXW_LxXcpt := LongInt(@LxrExcPtr[0]);',
+    'End;');
+  { DOSCALLS.DLL : ordinaux d'OS/2 (importations LX par ordinal) }
+  LX_DOS_COUNT = 149;
+  LX_DOS_NAMES : Array[1..LX_DOS_COUNT] Of String[31] = (
+    'DosAcknowledgeSignalException', 'DosAddMuxWaitSem', 'DosAliasMem',
+    'DosAllocMem', 'DosAllocSharedMem', 'DosAllocThreadLocalMemory',
+    'DosAsyncTimer', 'DosBeep', 'DosCallNPipe', 'DosCancelLockRequest',
+    'DosClose', 'DosCloseEventSem', 'DosCloseMutexSem', 'DosCloseMuxWaitSem',
+    'DosCloseVDD', 'DosConnectNPipe', 'DosCopy', 'DosCreateDir',
+    'DosCreateEventSem', 'DosCreateMutexSem', 'DosCreateMuxWaitSem',
+    'DosCreateNPipe', 'DosCreatePipe', 'DosCreateThread', 'DosDebug',
+    'DosDelete', 'DosDeleteDir', 'DosDeleteMuxWaitSem', 'DosDevConfig',
+    'DosDevIOCtl', 'DosDisConnectNPipe', 'DosDupHandle', 'DosEditName',
+    'DosEnterCritSec', 'DosEnterMustComplete', 'DosEnumAttribute',
+    'DosErrClass', 'DosError', 'DosExecPgm', 'DosExit', 'DosExitCritSec',
+    'DosExitList', 'DosExitMustComplete', 'DosFindClose', 'DosFindFirst',
+    'DosFindNext', 'DosForceDelete', 'DosFreeMem', 'DosFreeModule',
+    'DosFreeResource', 'DosFreeThreadLocalMemory', 'DosFSAttach', 'DosFSCtl',
+    'DosGetDateTime', 'DosGetInfoBlocks', 'DosGetNamedSharedMem',
+    'DosGetResource', 'DosGetSharedMem', 'DosGiveSharedMem',
+    'DosKillProcess', 'DosKillThread', 'DosLoadModule', 'DosMove', 'DosOpen',
+    'DosOpenEventSem', 'DosOpenMutexSem', 'DosOpenMuxWaitSem', 'DosOpenVDD',
+    'DosPeekNPipe', 'DosPhysicalDisk', 'DosPostEventSem', 'DosQueryAppType',
+    'DosQueryCp', 'DosQueryCurrentDir', 'DosQueryCurrentDisk',
+    'DosQueryEventSem', 'DosQueryFHState', 'DosQueryFileInfo',
+    'DosQueryFSAttach', 'DosQueryFSInfo', 'DosQueryHType', 'DosQueryMem',
+    'DosQueryMemState', 'DosQueryModuleHandle', 'DosQueryModuleName',
+    'DosQueryMutexSem', 'DosQueryMuxWaitSem', 'DosQueryNPHState',
+    'DosQueryNPipeInfo', 'DosQueryNPipeSemState', 'DosQueryPathInfo',
+    'DosQueryProcAddr', 'DosQueryProcType', 'DosQueryResourceSize',
+    'DosQuerySysInfo', 'DosQueryVerify', 'DosRaiseException', 'DosRead',
+    'DosReleaseMutexSem', 'DosReplaceModule', 'DosRequestMutexSem',
+    'DosRequestVDD', 'DosResetBuffer', 'DosResetEventSem', 'DosResumeThread',
+    'DosScanEnv', 'DosSearchPath', 'DosSendSignalException', 'DosSetCP',
+    'DosSetCurrentDir', 'DosSetDateTime', 'DosSetDefaultDisk',
+    'DosSetExceptionHandler', 'DosSetFHState', 'DosSetFileInfo',
+    'DosSetFileLocks', 'DosSetFilePtr', 'DosSetFileSize', 'DosSetFSInfo',
+    'DosSetMaxFH', 'DosSetMem', 'DosSetNPHState', 'DosSetNPipeSem',
+    'DosSetPathInfo', 'DosSetPriority', 'DosSetProcessCp', 'DosSetRelMaxFH',
+    'DosSetSignalExceptionFocus', 'DosSetVerify', 'DosShutdown', 'DosSleep',
+    'DosStartTimer', 'DosStopTimer', 'DosSubAllocMem', 'DosSubFreeMem',
+    'DosSubSetMem', 'DosSubUnsetMem', 'DosSuspendThread', 'DosTmrQueryFreq',
+    'DosTmrQueryTime', 'DosTransactNPipe', 'DosUnsetExceptionHandler',
+    'DosUnwindException', 'DosWaitChild', 'DosWaitEventSem',
+    'DosWaitMuxWaitSem', 'DosWaitNPipe', 'DosWaitThread', 'DosWrite');
+  LX_DOS_ORDS : Array[1..LX_DOS_COUNT] Of Word = (
+    418, 341, 298, 299, 300, 454, 350, 286, 240, 429, 257, 326, 333, 339,
+    310, 241, 258, 270, 324, 331, 337, 243, 239, 311, 317, 259, 226, 342,
+    231, 284, 242, 260, 261, 232, 380, 372, 211, 212, 283, 234, 233, 296,
+    381, 263, 264, 265, 110, 304, 322, 353, 455, 269, 285, 230, 312, 301,
+    352, 302, 303, 235, 111, 318, 271, 273, 325, 332, 338, 308, 244, 287,
+    328, 323, 291, 274, 275, 330, 276, 279, 277, 278, 224, 306, 307, 319,
+    320, 336, 343, 245, 248, 249, 223, 321, 586, 572, 348, 225, 356, 281,
+    335, 417, 334, 309, 254, 327, 237, 227, 228, 379, 288, 255, 292, 220,
+    354, 221, 218, 428, 256, 272, 222, 209, 305, 250, 251, 219, 236, 289,
+    382, 378, 210, 415, 229, 351, 290, 345, 346, 344, 347, 238, 362, 363,
+    252, 355, 357, 280, 329, 340, 253, 349, 282);
 
 Type
   TString = String;
@@ -212,6 +2286,7 @@ Type
     Cray1       : Boolean;   { True si la plateforme est Cray-1 (COS Absolute Binary, emballage symbolique) }
     TO7         : Boolean;   { True si la plateforme est Thomson TO7 (CPU = 6809) }
     Os2Flat     : LongInt;   { OS2F_BOOT / OS2F_LDR : image brute 16 bits (D16) }
+    Os2Lx       : Boolean;   { -COS2LX : executable LX, runtime sur DOSCALLS }
   End;
 
 Type
@@ -467,6 +2542,7 @@ Begin
   Opts.Sane        := False;
   Opts.DestTarget  := DEST_OS2;
   Opts.Os2Flat     := OS2F_NONE;
+  Opts.Os2Lx       := False;
 End;
 
 { ------------------------------------------------------------ }
@@ -505,6 +2581,7 @@ Begin
   WriteLn('Destination OS/2-0 :');
   WriteLn('  -COS2          Programme OS/2-0 32 bits (defaut)');
   WriteLn('  -COS2KRNL      Noyau OS2KRNL (80386 mode protege, PE a 1 Mo)');
+  WriteLn('  -COS2LX        Programme LX pour OS/2 (Warp 3/4, ArcaOS) et OS2-Zero');
   WriteLn('  -COS2LDR       Chargeur OS2LDR (8086 mode reel, binaire en 2000:0000)');
   WriteLn('  -COS2BOOT      Secteur d''amorce OS2BOOT (8086, El Torito, 07C0:0000)');
   WriteLn;
@@ -640,6 +2717,12 @@ Begin
       Opts.DestTarget := DEST_OS2
     Else If (UA = '-COS2KRNL') Then
       Opts.DestTarget := DEST_OS2KRNL
+    Else If (UA = '-COS2LX') Then
+    Begin
+      { executable LX pour OS/2 (Warp 3, Warp 4, ArcaOS) et OS2-Zero }
+      Opts.DestTarget := DEST_OS2;
+      Opts.Os2Lx := True;
+    End
     Else If (UA = '-COS2LDR') Then
     Begin
       Opts.DestTarget := DEST_DOSR;
@@ -966,6 +3049,8 @@ Type
     RealKind : LongInt;      { TK_REAL : 4 Single, 8 Double, 10 Extended (plus petit type exact, comme FPC) }
     Line     : LongInt;      { ligne source (1-base)              }
     Col      : LongInt;      { colonne source (1-base)            }
+    IntHi    : LongInt;      { TK_INTEGER de 64 bits : 32 bits forts }
+    Is64     : Boolean;      { litteral entier >= 2^32 (IntVal : 32 bits faibles) }
   End;
 
 Var
@@ -997,6 +3082,8 @@ Var
   OptGen286      : Boolean;
   OptExtSyntax   : Boolean;
   LexMemActive   : Boolean;      { source integre lu en memoire (cible DOS 16) }
+  LexLxActive    : Boolean;      { -COS2LX : lecture de la couche LX_RT_LINES }
+  LexLxIdx       : LongInt;
   LexMemIdx      : LongInt;
   LexMemCount    : LongInt;
   TokenPoolLimit : LongInt;      { capacite utilisee du pool de tokens          }
@@ -1158,7 +3245,8 @@ Var
   { jeton lu sous $H+ (String = AnsiString) }
   TokHPlus : ^TArr_TokVariantCase;
   TokIsTry : ^TArr_TokVariantCase;   { BEGIN issu de Try }
-  LexNextIsTry, LexExcMode, LexClassMode : Boolean;
+  LexNextIsTry, LexExcMode, LexClassMode, LexNestCmt : Boolean;
+  ModeFpc64 : Boolean;   { $MODE OBJFPC / DELPHI : Integer = LongInt, Trunc et Round rendent un Int64 }
   AppTypeGui : Boolean;   { $APPTYPE GUI : sous-systeme Windows (pas de console) }
   LexHPlus : Boolean;
   LexHStack : Array[0..31] Of Boolean;
@@ -1206,6 +3294,8 @@ Type
     IsExternal  : Boolean;     { declare dans une unite externe ?       }
     UnitName    : TIdStr;      { nom de l unite d origine (ou '')       }
     ImmVal      : LongInt;     { valeur immediate (const, enum)         }
+    ImmHi       : LongInt;     { constante de 64 bits : 32 bits forts   }
+    Imm64       : Boolean;     { constante entiere de 64 bits           }
     ParamCount  : LongInt;     { nombre de parametres (proc/func)       }
     IsAbsolute  : Boolean;     { variable absolute $Seg:$Ofs (TODO 28)  }
     AbsSeg      : LongInt;     { segment absolute (ex: $0040)           }
@@ -1499,6 +3589,16 @@ End;
 Procedure LexNextLine;
 Begin
   If LexEOF Then Exit;
+  If LexLxActive Then
+  Begin
+    If LexLxIdx >= LX_RT_COUNT Then
+    Begin LexEOF := True; LexLine := ''; LexColNo := 1 End
+    Else
+    Begin
+      Inc(LexLxIdx); LexLine := LX_RT_LINES[LexLxIdx]; Inc(LexLineNo); LexColNo := 1;
+    End;
+    Exit;
+  End;
   If LexMemActive Then
   Begin
     If LexMemIdx >= LexMemCount Then
@@ -1570,6 +3670,7 @@ End;
 
 { Sauter commentaire accolade ou traiter directive {$ }
 Procedure LexSkipBraceComment;
+Var Depth : LongInt;
 Begin
   { Detecter {$ : directive de compilation }
   If (LexColNo < Length(LexLine)) And
@@ -1579,6 +3680,7 @@ Begin
     Exit;
   End;
   Inc(LexColNo); { sauter accolade ouvrante }
+  Depth := 1;
   While Not LexEOF Do
   Begin
     If LexColNo > Length(LexLine) Then
@@ -1586,10 +3688,16 @@ Begin
     Else If LexLine[LexColNo] = '}' Then
     Begin
       Inc(LexColNo);
-      Exit;
+      Dec(Depth);
+      If Depth <= 0 Then Exit;
     End
     Else
+    Begin
+      { $MODE FPC / OBJFPC (Free Pascal) : commentaires imbriques, une
+        accolade ouvrante dans le commentaire en demande une fermante de plus }
+      If LexNestCmt And (LexLine[LexColNo] = '{') Then Inc(Depth);
       Inc(LexColNo);
+    End;
   End;
 End;
 
@@ -1681,8 +3789,11 @@ Var
   Mant    : Int64;
   Pow5    : Int64;
   K       : LongInt;
+  L64, H64 : Int64;     { valeur entiere sur 64 bits : 32 bits faibles, 32 bits forts }
 Begin
   N       := 0;
+  L64 := 0; H64 := 0;
+  CurToken.Is64 := False; CurToken.IntHi := 0;
   IsReal  := False;
   NegExp  := False;
   FracVal := 0.0;
@@ -1720,6 +3831,9 @@ Begin
   Begin
     N := N * 10 + (Ord(LexLine[LexColNo]) - Ord('0'));
     RInt := RInt * 10.0 + (Ord(LexLine[LexColNo]) - Ord('0'));
+    L64 := L64 * 10 + (Ord(LexLine[LexColNo]) - Ord('0'));
+    H64 := (H64 * 10 + L64 Div 4294967296) Mod 4294967296;
+    L64 := L64 Mod 4294967296;
     Inc(LexColNo);
   End;
 
@@ -1820,6 +3934,14 @@ Begin
     Str(N, CurToken.Val);
     { 2^31..2^32-1 : texte non signe (litteral LongWord, voir LitIsU32) }
     If (RInt > 2147483647.0) And (RInt < 4294967296.0) Then Str(RInt:0:0, CurToken.Val);
+    { 2^32 et plus : litteral de 64 bits (Int64, ou QWord au-dela de 2^63) }
+    If H64 <> 0 Then
+    Begin
+      CurToken.Is64 := True;
+      If L64 > 2147483647 Then CurToken.IntVal := L64 - 4294967296 Else CurToken.IntVal := L64;
+      If H64 > 2147483647 Then CurToken.IntHi := H64 - 4294967296 Else CurToken.IntHi := H64;
+      Str(RInt:0:0, CurToken.Val);
+    End;
   End;
 End;
 
@@ -1830,21 +3952,34 @@ End;
 Procedure LexScanHexNumber;
 Var
   N : LongInt;
-  NN : Int64;
+  NN, L64, H64 : Int64;
 Begin
   Inc(LexColNo); { sauter '$' }
-  N := 0; NN := 0;
+  N := 0; NN := 0; L64 := 0; H64 := 0;
   While (LexColNo <= Length(LexLine)) And IsHexDigit(LexLine[LexColNo]) Do
   Begin
     N := N * 16 + HexVal(LexLine[LexColNo]);
     If NN < 4294967296 Then NN := NN * 16 + HexVal(LexLine[LexColNo]);
+    L64 := L64 * 16 + HexVal(LexLine[LexColNo]);
+    H64 := (H64 * 16 + L64 Div 4294967296) Mod 4294967296;
+    L64 := L64 Mod 4294967296;
     Inc(LexColNo);
   End;
   CurToken.Kind    := TK_INTEGER;
   CurToken.IntVal  := N;
   CurToken.RealVal := 0.0;
+  CurToken.Is64    := False;
+  CurToken.IntHi   := 0;
   Str(N, CurToken.Val);
   If (NN > 2147483647) And (NN < 4294967296) Then Str(NN, CurToken.Val);
+  { $100000000 et plus : litteral de 64 bits }
+  If H64 <> 0 Then
+  Begin
+    CurToken.Is64 := True;
+    If L64 > 2147483647 Then CurToken.IntVal := L64 - 4294967296 Else CurToken.IntVal := L64;
+    If H64 > 2147483647 Then CurToken.IntHi := H64 - 4294967296 Else CurToken.IntHi := H64;
+    Str(NN, CurToken.Val);
+  End;
 End;
 
 { ------------------------------------------------------------ }
@@ -2614,6 +4749,18 @@ Begin
   { Dispatcher les directives }
   If Dir = 'APPTYPE' Then
     AppTypeGui := StrUpperCase(Arg) = 'GUI'
+  Else If Dir = 'MODE' Then
+  Begin
+    { Free Pascal : les modes OBJFPC et DELPHI activent Try, Except,
+      Finally et Raise (comme $MODESWITCH EXCEPTIONS) }
+    If (StrUpperCase(Arg) = 'OBJFPC') Or (StrUpperCase(Arg) = 'DELPHI') Then
+    Begin
+      LexExcMode := True;
+      ModeFpc64 := True;
+    End;
+    { commentaires entre accolades imbriques : modes FPC et OBJFPC seulement }
+    LexNestCmt := (StrUpperCase(Arg) = 'OBJFPC') Or (StrUpperCase(Arg) = 'FPC');
+  End
   Else If Dir = 'MODESWITCH' Then
   Begin
     If Copy(StrUpperCase(Arg), 1, 10) = 'EXCEPTIONS' Then
@@ -2787,6 +4934,9 @@ Begin
 
   If (Opts.DestTarget = DEST_OS2) Or (Opts.DestTarget = DEST_OS2KRNL) Then
     DefineAdd('OS2PC');
+  { -COS2LX : programme pour le vrai OS/2 (API Dos* seulement) }
+  If Opts.Os2Lx Then
+    DefineAdd('OS2LX');
 
   { Symboles MSDOS, CPU86, CPU87 }
   DefineAdd('MSDOS');
@@ -3436,6 +5586,7 @@ Begin
     FatalError('source trop grand : plus de ' + IntToStr_(TokenPoolLimit) + ' jetons');
   If TokenCount >= TokCap Then TokenGrow;
   TokenPool^[TokenCount]^ := T;
+  If T.Kind <> TK_INTEGER Then TokenPool^[TokenCount]^.Is64 := False;
   TokHPlus^[TokenCount] := LexHPlus;
   TokIsTry^[TokenCount] := LexNextIsTry;
   LexNextIsTry := False;
@@ -3448,6 +5599,15 @@ End;
 { On fusionne les deux jetons quand la lettre est seule et collee au ^, }
 { et que le ^ n est ni un dereferencement (apres IDENT, ')', ']', '^') }
 { ni un type pointeur (apres ':', ou apres '=' / OF et suivi de ';' ')'). }
+{ ---- TokMove : copier le jeton Src en Dst avec ses marques (Try, $H+, CASE variant) ---- }
+Procedure TokMove(Dst, Src : LongInt);
+Begin
+  TokenPool^[Dst]^ := TokenPool^[Src]^;
+  TokHPlus^[Dst] := TokHPlus^[Src];
+  TokIsTry^[Dst] := TokIsTry^[Src];
+  TokVariantCase^[Dst] := TokVariantCase^[Src];
+End;
+
 Procedure TokenPoolMergeCaretChars;
 Var
   I, J : LongInt;
@@ -3486,7 +5646,7 @@ Begin
       If Not IsDeref And Not IsType Then
       Begin
         Ch := UpCase(TokenPool^[I + 1]^.Val[1]);
-        TokenPool^[J]^ := TokenPool^[I]^;
+        TokMove(J, I);
         TokenPool^[J]^.Kind := TK_CHAR;
         TokenPool^[J]^.IntVal := Ord(Ch) Xor 64;
         TokenPool^[J]^.Val := '#' + IntToStr_(TokenPool^[J]^.IntVal);
@@ -3495,7 +5655,7 @@ Begin
         Continue;
       End;
     End;
-    If J <> I Then TokenPool^[J]^ := TokenPool^[I]^;
+    If J <> I Then TokMove(J, I);
     Inc(J);
     Inc(I);
   End;
@@ -3527,7 +5687,7 @@ Begin
         Continue;
       End;
     End;
-    If J <> I Then TokenPool^[J]^ := TokenPool^[I]^;
+    If J <> I Then TokMove(J, I);
     Inc(J);
     Inc(I);
   End;
@@ -3780,7 +5940,7 @@ Begin
       SymTab^[Dup]^.Offset      := 0;
       SymTab^[Dup]^.IsGlobal    := (CurScopeLevel = 0);
       SymTab^[Dup]^.UnitName    := '';
-      SymTab^[Dup]^.ImmVal      := 0;
+      SymTab^[Dup]^.ImmVal      := 0; SymTab^[Dup]^.Imm64 := False; SymTab^[Dup]^.ImmHi := 0;
       SymAdd := Dup;
       Exit;
     End
@@ -3831,7 +5991,7 @@ Begin
   SymTab^[SymCount]^.IsGlobal    := (CurScopeLevel = 0);
   SymTab^[SymCount]^.IsExternal  := False;
   SymTab^[SymCount]^.UnitName    := '';
-  SymTab^[SymCount]^.ImmVal      := 0;
+  SymTab^[SymCount]^.ImmVal      := 0; SymTab^[SymCount]^.Imm64 := False; SymTab^[SymCount]^.ImmHi := 0;
   SymTab^[SymCount]^.ParamCount  := 0;
   SymTab^[SymCount]^.IsAbsolute  := False;
   SymTab^[SymCount]^.AbsSeg      := 0;
@@ -4050,6 +6210,7 @@ Begin
   { Fonctions sur les chaines }
   RegFunc('LENGTH');     RegFunc('COPY');
   RegFunc('POS');        RegFunc('CONCAT');
+  RegFunc('COMPAREBYTE');
   RegFunc('UPCASE');
   RegProc('INSERT');     RegProc('DELETE');
 
@@ -4060,6 +6221,7 @@ Begin
   RegFunc('EOF');        RegFunc('EOLN');
   RegFunc('SEEKEOF');    RegFunc('SEEKEOLN');
   RegFunc('IORESULT');   RegProc('SEEK');
+  RegFunc('EXCEPTOBJECT');
   RegFunc('FILEPOS');    RegFunc('FILESIZE');
   RegProc('TRUNCATE');
   RegProc('RENAME');     RegProc('ERASE');
@@ -4841,6 +7003,12 @@ Var
 Begin
   TypeFindByName := -1;
   Up := StrUpperCase(AName);
+  { $MODE OBJFPC / DELPHI : Integer est un LongInt (comme Free Pascal) }
+  If ModeFpc64 And (Up = 'INTEGER') Then
+  Begin
+    TypeFindByName := TY_IDX_LONGINT;
+    Exit;
+  End;
   For I := 0 To TypeCount - 1 Do
     If TypeTab^[I]^.Name = Up Then
     Begin
@@ -5145,6 +7313,19 @@ Begin
     TypeIsString := False;
   End;
 End;
+
+{ chaine Pascal (String, AnsiString...) mais pas PChar : un parametre PChar
+  par valeur est un simple pointeur sur des caracteres (#0 final), pas
+  l adresse d une chaine a recopier }
+Function TypeIsStrParm(Idx : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  TypeIsStrParm := False;
+  If Not TypeIsString(Idx) Then Exit;
+  R := TypeResolve(Idx);
+  TypeIsStrParm := TypeTab^[R]^.Kind <> TYK_PCHAR;
+End;
+
 
 { ------------------------------------------------------------ }
 { TypeIsReal : retourne True si le type est un reel            }
@@ -5633,7 +7814,9 @@ Begin
           Inc(AsmDropped);
           FatalError('asm : instruction non assemblee : ' + S);
         End
-        Else If Opts.DebugMode Or AsmNative Then
+        Else
+          { code produit par le compilateur ou son runtime : le signaler
+            toujours (SETcc, CMP r8,[m]... disparaissaient sans message) }
           WriteLn('  [asm] instruction non assemblee : ', S);
       End;
     End;
@@ -6698,7 +8881,11 @@ Begin
         Else If Up = 'MAXLONGINT' Then V := 2147483647
         Else If (Up = 'ORD') Or (Up = 'CHR') Or (Up = 'ABS') Or (Up = 'PRED') Or
                 (Up = 'SUCC') Or (Up = 'LO') Or (Up = 'HI') Or (Up = 'BYTE') Or
-                (Up = 'WORD') Or (Up = 'INTEGER') Or (Up = 'LONGINT') Or (Up = 'CHAR') Then
+                (Up = 'WORD') Or (Up = 'INTEGER') Or (Up = 'LONGINT') Or (Up = 'CHAR') Or
+                (Up = 'DWORD') Or (Up = 'LONGWORD') Or (Up = 'CARDINAL') Or
+                (Up = 'SMALLINT') Or (Up = 'SHORTINT') Or (Up = 'PTRUINT') Or
+                (Up = 'PTRINT') Or (Up = 'NATIVEINT') Or (Up = 'NATIVEUINT') Or
+                (Up = 'BOOLEAN') Or (Up = 'LONGBOOL') Then
         Begin
           If TokIsPunct(I, '(') Then Inc(I);
           V := ConstTokExprAt(I);
@@ -6707,7 +8894,18 @@ Begin
           Else If Up = 'PRED' Then Dec(V)
           Else If Up = 'SUCC' Then Inc(V)
           Else If Up = 'LO' Then V := V And $FF
-          Else If Up = 'HI' Then V := (V Shr 8) And $FF;
+          Else If Up = 'HI' Then V := (V Shr 8) And $FF
+          { transtypage d une constante : troncature comme FPC (Byte(300) = 44) }
+          Else If Up = 'BYTE' Then V := V And $FF
+          Else If Up = 'WORD' Then V := V And $FFFF
+          Else If Up = 'SHORTINT' Then
+          Begin
+            V := V And $FF; If V > 127 Then V := V - 256;
+          End
+          Else If Up = 'SMALLINT' Then
+          Begin
+            V := V And $FFFF; If V > 32767 Then V := V - 65536;
+          End;
         End
         Else If (Up = 'SIZEOF') Or (Up = 'HIGH') Or (Up = 'LOW') Then
         Begin
@@ -7396,6 +9594,8 @@ Procedure EncodeConstInitAt(T : LongInt; Var I : LongInt; Base : LongInt);
 Var
   Kd : TTypeKind;
   Sz, K, N, ElemSz, FT, FJ : LongInt;
+  Lo64, Hi64, J64 : LongInt;
+  Neg64, Par64 : Boolean;
   Up, SVal : TString;
   V : LongInt;
   FOfs : LongInt;
@@ -7411,30 +9611,41 @@ Begin
     des caracteres dans la constante }
   If Kd = TYK_ANSISTR Then
   Begin
-    SVal := '';
-    If TokenPool^[I]^.Kind = TK_STRING Then Begin SVal := TokenPool^[I]^.Val; Inc(I); End
-    Else If TokenPool^[I]^.Kind = TK_CHAR Then Begin SVal := Chr(TokenPool^[I]^.IntVal); Inc(I); End
-    Else Inc(I);
-    While TokIsOp(I, '+') And (I + 1 < TokenCount) And
-          ((TokenPool^[I + 1]^.Kind = TK_STRING) Or (TokenPool^[I + 1]^.Kind = TK_CHAR)) Do
+    { 'a' + #10 + 'b' + ... : les morceaux sont recopies directement dans
+      le pool d initialisation (sans limite de 255 caracteres) }
+    K := DataInitAlloc(8);
+    N := 0;
+    If K >= 0 Then
     Begin
-      Inc(I);
-      If TokenPool^[I]^.Kind = TK_STRING Then SVal := SVal + TokenPool^[I]^.Val
-      Else SVal := SVal + Chr(TokenPool^[I]^.IntVal);
-      Inc(I);
-    End;
-    If SVal <> '' Then
-    Begin
-      Inc(AnsiConstSeq);
-      K := DataInitAlloc(8);
-      If K >= 0 Then
+      FJ := 0;   { 1 : premier morceau lu }
+      Repeat
+        If FJ = 1 Then Inc(I);   { '+' }
+        SVal := '';
+        If TokenPool^[I]^.Kind = TK_STRING Then SVal := TokenPool^[I]^.Val
+        Else If TokenPool^[I]^.Kind = TK_CHAR Then SVal := Chr(TokenPool^[I]^.IntVal);
+        Inc(I);
+        FJ := 1;
+        If Length(SVal) > 0 Then
+        Begin
+          FOfs := DataInitAlloc(Length(SVal));
+          If FOfs >= 0 Then
+            For V := 1 To Length(SVal) Do DataInitPool^[FOfs + V - 1] := Ord(SVal[V]);
+          N := N + Length(SVal);
+        End;
+      Until Not (TokIsOp(I, '+') And (I + 1 < TokenCount) And
+                 ((TokenPool^[I + 1]^.Kind = TK_STRING) Or (TokenPool^[I + 1]^.Kind = TK_CHAR)));
+      FOfs := DataInitAlloc(1);   { NUL final }
+      If N > 0 Then
       Begin
+        Inc(AnsiConstSeq);
         DataInitPool^[K] := $FF; DataInitPool^[K + 1] := $FF;
         DataInitPool^[K + 2] := $FF; DataInitPool^[K + 3] := $FF;
-        DataInitPool^[K + 4] := Length(SVal) And 255;
-        DataInitPool^[K + 5] := (Length(SVal) Shr 8) And 255;
+        DataInitPool^[K + 4] := N And 255;
+        DataInitPool^[K + 5] := (N Shr 8) And 255;
+        DataInitPool^[K + 6] := (N Shr 16) And 255;
+        DataInitPool^[K + 7] := (N Shr 24) And 255;
         DataAdd('_TPAH_' + IntToStr_(AnsiConstSeq), DK_INIT, K, '', 8, 1);
-        DataAdd('_TPAS_' + IntToStr_(AnsiConstSeq), DK_STR, 0, SVal, 0, 0);
+        DataAdd('_TPAS_' + IntToStr_(AnsiConstSeq), DK_INIT, K + 8, '', N + 1, 1);
         DataInitAddFix(Base, '_TPAS_' + IntToStr_(AnsiConstSeq));
       End;
     End;
@@ -7625,6 +9836,39 @@ Begin
     Inc(I);
     Exit;
   End;
+  { Int64 / QWord : litteral (64 bits, signe, QWord(...) / Int64(...)) }
+  If (Sz = 8) And (Kd = TYK_INT64) Then
+  Begin
+    J64 := I; Neg64 := False; Par64 := False;
+    If (I + 1 < TokenCount) And (TokenPool^[I]^.Kind = TK_IDENT) And TokIsPunct(I + 1, '(') And
+       ((StrUpperCase(TokenPool^[I]^.Val) = 'QWORD') Or (StrUpperCase(TokenPool^[I]^.Val) = 'INT64')) Then
+    Begin
+      I := I + 2; Par64 := True;
+    End;
+    If TokIsOp(I, '-') Then Begin Neg64 := True; Inc(I); End;
+    If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_INTEGER) Then
+    Begin
+      Lo64 := TokenPool^[I]^.IntVal;
+      { un litteral est positif : de 2^31 a 2^32 - 1, IntVal est negatif mais
+        les 32 bits forts sont nuls }
+      If TokenPool^[I]^.Is64 Then Hi64 := TokenPool^[I]^.IntHi Else Hi64 := 0;
+      Inc(I);
+      If Par64 And TokIsPunct(I, ')') Then Inc(I);
+      If (I >= TokenCount) Or TokIsPunct(I, ',') Or TokIsPunct(I, ')') Or TokIsPunct(I, ';') Then
+      Begin
+        If Neg64 Then
+        Begin
+          Lo64 := -Lo64;
+          Hi64 := Not Hi64;
+          If Lo64 = 0 Then Hi64 := Hi64 + 1;
+        End;
+        DataInitPutInt(Base, 4, Lo64);
+        DataInitPutInt(Base + 4, 4, Hi64);
+        Exit;
+      End;
+    End;
+    I := J64;
+  End;
   V := ConstTokExprAt(I);
   If Sz > 4 Then Sz := 4;
   If Sz < 1 Then Sz := 1;
@@ -7678,6 +9922,8 @@ Var
   InitVal : LongInt;
   InitStr : TString;
   RealLit : Boolean;     { constante reelle non typee }
+  Big64 : Boolean;       { constante entiere de 64 bits (BigHi : 32 bits forts) }
+  BigHi : LongInt;
   CxGen   : Boolean;     { expression constante generale a evaluer }
   RealV   : Real;
   RealK   : LongInt;
@@ -8348,6 +10594,7 @@ Begin
             InitVal := 0;
             InitStr := '';
             RealLit := False;
+            Big64 := False; BigHi := 0;
 
             { Expression constante generale (Byte(' '), Ord('A'), Chr(65), N*2+1) : plus d un }
             { jeton avant le ';' sans litteral chaine ni reel -> evaluateur d expressions.       }
@@ -8365,7 +10612,15 @@ Begin
                Not ((ArrElem = 2) And (TokenPool^[I]^.Kind = TK_OP) And (TokenPool^[I]^.Val = '-')) Then
             Begin
               Up := StrUpperCase(TokenPool^[I]^.Val);
+              { QWord($...) / Int64(...) d un litteral de 64 bits }
+              J := -1;
+              If ((Up = 'QWORD') Or (Up = 'INT64')) And (I + 3 < TokenCount) And TokIsPunct(I + 1, '(') And
+                 (TokenPool^[I + 2]^.Kind = TK_INTEGER) And TokenPool^[I + 2]^.Is64 And TokIsPunct(I + 3, ')') Then
+              Begin
+                Big64 := True; BigHi := TokenPool^[I + 2]^.IntHi; J := I + 2;
+              End;
               InitVal := ConstTokExprAt(I);
+              If Big64 And (J >= 0) Then InitVal := TokenPool^[J]^.IntVal;
               If ((Up = 'CHAR') Or (Up = 'CHR')) And (ArrElem >= 3) Then
                 InitStr := Chr(InitVal And 255);       { Char(66) / Chr(65) : constante caractere }
             End
@@ -8375,6 +10630,7 @@ Begin
               If (TokenPool^[I]^.Kind = TK_INTEGER) Then
               Begin
                 InitVal := TokenPool^[I]^.IntVal;
+                If TokenPool^[I]^.Is64 Then Begin Big64 := True; BigHi := TokenPool^[I]^.IntHi; End;
                 Inc(I);
               End
               Else If (TokenPool^[I]^.Kind = TK_CHAR) Then
@@ -8514,11 +10770,17 @@ Begin
               Else TIdx := TY_IDX_EXTENDED;
               End;
             End;
+            If Big64 Then
+            Begin
+              If BigHi < 0 Then TIdx := TyQWord Else TIdx := TyInt64;
+            End;
             SIdx := SymAdd(VName, SK_CONST, TIdx);
             If SIdx >= 0 Then
             Begin
               SymTab^[SIdx]^.IsGlobal := True;
               SymTab^[SIdx]^.ImmVal   := InitVal;
+              SymTab^[SIdx]^.Imm64    := Big64;
+              SymTab^[SIdx]^.ImmHi    := BigHi;
               If DIdx >= 0 Then SymTab^[SIdx]^.Offset := DIdx;
             End;
           End;
@@ -8605,6 +10867,7 @@ Type
     Offset  : LongInt;     { offset dans la pile [EBP+N]           }
     IsVar   : Boolean;     { parametre VAR (par reference) ?       }
     IsConst : Boolean;     { parametre CONST (lecture seule) ?     }
+    DefTok1 : LongInt;     { jeton de la valeur par defaut + 1 (0 : aucune) }
   End;
 
   { Une variable locale }
@@ -9340,9 +11603,12 @@ Begin
             ProcTab^[SPI]^.Params^[J].IsVar := True;
             ProcTab^[SPI]^.Params^[J].TypeIdx := TY_IDX_BYTE;
           End;
-        { valeur par defaut (= expr) : ignoree ici }
+        { valeur par defaut (= expr) : memorisee (jeton de debut), evaluee
+          a l appel quand l argument manque (W32PushArgs) }
         If TokIsOp(I, '=') Or TokIsPunct(I, '=') Then
         Begin
+          For J := GrpSt To PC - 1 Do
+            ProcTab^[SPI]^.Params^[J].DefTok1 := I + 2;
           Depth := 0;
           While (I < TokenCount) And
                 Not ((Depth = 0) And (TokIsPunct(I, ';') Or TokIsPunct(I, ')'))) Do
@@ -10086,7 +12352,7 @@ Begin
                         { parametre VAR (ou chaine/agregat passe par adresse) : la case contient }
                         { l adresse ; la variable absolute est alors un parametre VAR fantome   }
                         AbsInd := ProcTab^[PI]^.Params^[J].IsVar Or
-                                  TypeIsString(ProcTab^[PI]^.Params^[J].TypeIdx) Or
+                                  TypeIsStrParm(ProcTab^[PI]^.Params^[J].TypeIdx) Or
                                   W32IsAggregate(ProcTab^[PI]^.Params^[J].TypeIdx);
                       End;
                   Inc(I, 2);
@@ -10706,6 +12972,20 @@ Begin
               TIdx := TypeAdd(TypeTab^[BTIdx]^.Kind, TName,
                 TypeTab^[BTIdx]^.Size, TypeTab^[BTIdx]^.Align,
                 TypeTab^[BTIdx]^.IsUnsigned, BTIdx);
+              { alias d un type compose (pointeur, tableau, ensemble,
+                enumere, procedural...) : BaseTypeIdx y designe l element ;
+                le nouveau type en est une copie (TNameSet = PSList reste
+                un pointeur de TSList, pas un pointeur de PSList) }
+              If (TIdx >= 0) And (TypeTab^[BTIdx]^.Kind In [TYK_POINTER, TYK_PCHAR,
+                 TYK_ARRAY, TYK_SET, TYK_ENUM, TYK_FILE, TYK_PROCVAR, TYK_DYNARR]) Then
+              Begin
+                TypeTab^[TIdx]^.BaseTypeIdx := TypeTab^[BTIdx]^.BaseTypeIdx;
+                TypeTab^[TIdx]^.Lo := TypeTab^[BTIdx]^.Lo;
+                TypeTab^[TIdx]^.Hi := TypeTab^[BTIdx]^.Hi;
+                TypeTab^[TIdx]^.IsOpenArr := TypeTab^[BTIdx]^.IsOpenArr;
+                TypeTab^[TIdx]^.EnumCount := TypeTab^[BTIdx]^.EnumCount;
+                TypeTab^[TIdx]^.IsPacked := TypeTab^[BTIdx]^.IsPacked;
+              End;
               If (TIdx >= 0) And (TypeTab^[BTIdx]^.Kind = TYK_RECORD) Then
               Begin
                 TypeTab^[TIdx]^.FieldCount := TypeTab^[BTIdx]^.FieldCount;
@@ -10744,6 +13024,23 @@ End;
 { record ou objet. Retourne l offset, ou -1 si non trouve.     }
 { FSize retourne la taille du champ.                           }
 { ------------------------------------------------------------ }
+
+{ $MODESWITCH AUTODEREF (Free Pascal) : P.Champ sur un pointeur de record
+  ou d objet vaut P^.Champ ; rend le type du record pointe, ou -1 }
+Function AutoDerefRecType(T : LongInt) : LongInt;
+Var R, B : LongInt;
+Begin
+  AutoDerefRecType := -1;
+  If (T < 0) Or (T >= TypeCount) Then Exit;
+  R := TypeResolve(T);
+  If (R < 0) Or (R >= TypeCount) Or (TypeTab^[R]^.Kind <> TYK_POINTER) Then Exit;
+  B := TypeTab^[R]^.BaseTypeIdx;
+  If (B < 0) Or (B >= TypeCount) Then Exit;
+  B := TypeResolve(B);
+  If (B < 0) Or (B >= TypeCount) Then Exit;
+  If (TypeTab^[B]^.Kind = TYK_RECORD) Or (TypeTab^[B]^.Kind = TYK_OBJECT) Then
+    AutoDerefRecType := B;
+End;
 
 Function FindFieldOffset(TIdx : LongInt; Const FName : TString;
                          Var FSize : LongInt) : LongInt;
@@ -10856,7 +13153,7 @@ Begin
     Exit;
   End;
   EmitOuterFrame(Level);
-  If ProcTab^[OPI]^.Params^[ParI].IsVar Or TypeIsString(ProcTab^[OPI]^.Params^[ParI].TypeIdx) Or
+  If ProcTab^[OPI]^.Params^[ParI].IsVar Or TypeIsStrParm(ProcTab^[OPI]^.Params^[ParI].TypeIdx) Or
      W32IsAggregate(ProcTab^[OPI]^.Params^[ParI].TypeIdx) Then
     EmitInstr('MOV EAX,DWORD PTR ' + EDXOfs(ProcTab^[OPI]^.Params^[ParI].Offset))
   Else
@@ -10864,6 +13161,7 @@ Begin
 End;
 
 Procedure GenLoadFromAddr(T : LongInt); Forward;
+Procedure GenAnsiPtrLenRight; Forward;
 
 Function GetVarTypeIdx(PI : LongInt; Const Name : TString) : LongInt;
 Var
@@ -11442,7 +13740,7 @@ Begin
     If ParI >= 0 Then
     Begin
       SI := ProcTab^[PI]^.Params^[ParI].TypeIdx;
-      If TypeIsString(SI) Or W32IsAggregate(SI) Then
+      If TypeIsStrParm(SI) Or W32IsAggregate(SI) Then
       Begin
         { chaine / agregat : la case contient l adresse (VAR ou valeur) }
         EmitInstr('MOV EAX,DWORD PTR ' + EBPOfs(ProcTab^[PI]^.Params^[ParI].Offset));
@@ -11507,6 +13805,7 @@ Begin
         Exit;
       End;
       EmitInstr('MOV EAX,' + IntToStr_(SymTab^[SI]^.ImmVal));
+      If SymTab^[SI]^.Imm64 And W32Fpu Then EmitInstr('MOV EDX,' + IntToStr_(SymTab^[SI]^.ImmHi));
       If SymTab^[SI]^.TypeIdx >= 0 Then LastVarTypeIdx := SymTab^[SI]^.TypeIdx;
       Exit;
     End;
@@ -11671,6 +13970,151 @@ End;
 { l adresse EBX selon le type T de la destination               }
 { ------------------------------------------------------------ }
 
+{ TypeHasMgd : le type (record, objet, tableau statique) contient-il un
+  champ gere (AnsiString, tableau dynamique), a n'importe quel niveau ? }
+Function TypeHasMgd(T, Depth : LongInt) : Boolean;
+Var R, J : LongInt;
+Begin
+  TypeHasMgd := False;
+  If (T < 0) Or (T >= TypeCount) Or (Depth > 16) Then Exit;
+  If TypeIsManaged(T) Then Begin TypeHasMgd := True; Exit End;
+  R := TypeResolve(T);
+  If (R < 0) Or (R >= TypeCount) Then R := T;
+  If TypeTab^[R]^.Kind In [TYK_RECORD, TYK_OBJECT] Then
+  Begin
+    For J := 0 To TypeTab^[R]^.FieldCount - 1 Do
+      If TypeHasMgd(TypeTab^[R]^.Fields^[J].TypeIdx, Depth + 1) Then
+      Begin
+        TypeHasMgd := True;
+        Exit;
+      End;
+  End
+  Else If TypeTab^[R]^.Kind = TYK_ARRAY Then
+    TypeHasMgd := TypeHasMgd(TypeTab^[R]^.BaseTypeIdx, Depth + 1);
+End;
+
+{ GenMgdFix : avant la copie octet par octet d'un agregat (ESI = source,
+  EDI = destination), compter une reference de plus pour chaque champ
+  gere de la source et (Rel) rendre celle de l'ancienne valeur de la
+  destination. Sans cela, les deux copies partagent la chaine ou le
+  tableau avec un compteur de 1 : la premiere qui change libere ce que
+  l'autre utilise encore. Les tableaux statiques de plus de 4 elements
+  sont parcourus par une boucle (compteur sur la pile). EAX est perdu ;
+  ESI, EDI et ECX sont conserves. }
+Procedure GenMgdFix(T, Ofs : LongInt; Rel : Boolean; Depth : LongInt);
+Var R, J, N, ES, K : LongInt; Lb : TString;
+  Function At(Const Rg : TString; O : LongInt) : TString;
+  Begin
+    If O = 0 Then At := 'DWORD PTR [' + Rg + ']'
+    Else At := 'DWORD PTR [' + Rg + '+' + IntToStr_(O) + ']';
+  End;
+Begin
+  If (T < 0) Or (T >= TypeCount) Or (Depth > 16) Then Exit;
+  UsedRtMgd := True;
+  If TypeIsManaged(T) Then
+  Begin
+    EmitInstr('MOV EAX,' + At('ESI', Ofs));
+    EmitInstr('CALL ' + TP_RT_PFX + 'MGADDREF');
+    If Rel Then
+    Begin
+      EmitInstr('MOV EAX,' + At('EDI', Ofs));
+      EmitInstr('CALL ' + TP_RT_PFX + 'MGRELEASE');
+    End;
+    Exit;
+  End;
+  R := TypeResolve(T);
+  If (R < 0) Or (R >= TypeCount) Then R := T;
+  If TypeTab^[R]^.Kind In [TYK_RECORD, TYK_OBJECT] Then
+  Begin
+    For J := 0 To TypeTab^[R]^.FieldCount - 1 Do
+      If TypeHasMgd(TypeTab^[R]^.Fields^[J].TypeIdx, 0) Then
+        GenMgdFix(TypeTab^[R]^.Fields^[J].TypeIdx, Ofs + TypeTab^[R]^.Fields^[J].Offset, Rel, Depth + 1);
+  End
+  Else If (TypeTab^[R]^.Kind = TYK_ARRAY) And TypeHasMgd(TypeTab^[R]^.BaseTypeIdx, 0) Then
+  Begin
+    N := TypeTab^[R]^.Hi - TypeTab^[R]^.Lo + 1;
+    ES := TypeSizeofIdx(TypeTab^[R]^.BaseTypeIdx);
+    If (N <= 0) Or (ES <= 0) Then Exit;
+    If N <= 4 Then
+    Begin
+      For K := 0 To N - 1 Do GenMgdFix(TypeTab^[R]^.BaseTypeIdx, Ofs + K * ES, Rel, Depth + 1);
+      Exit;
+    End;
+    Lb := LabelGen;
+    EmitInstr('PUSH ESI'); EmitInstr('PUSH EDI');
+    If Ofs <> 0 Then
+    Begin
+      EmitInstr('ADD ESI,' + IntToStr_(Ofs));
+      EmitInstr('ADD EDI,' + IntToStr_(Ofs));
+    End;
+    EmitInstr('PUSH ' + IntToStr_(N));
+    EmitLabel(Lb);
+    GenMgdFix(TypeTab^[R]^.BaseTypeIdx, 0, Rel, Depth + 1);
+    EmitInstr('ADD ESI,' + IntToStr_(ES));
+    EmitInstr('ADD EDI,' + IntToStr_(ES));
+    EmitInstr('DEC DWORD PTR [ESP]');
+    EmitInstr('JNZ ' + Lb);
+    EmitInstr('ADD ESP,4');
+    EmitInstr('POP EDI'); EmitInstr('POP ESI');
+  End;
+End;
+
+{ Table des champs geres d'un element de tableau dynamique, pour DYNSETLEN
+  et DYNCOPY qui recopient les elements octet par octet : DD n, puis les n
+  deplacements (dans l'element) des AnsiString et tableaux dynamiques. La
+  table est placee dans le code (sautee par JMP) ; Reg en recoit l'adresse,
+  ou 0 si l'element n'a rien de gere. }
+Var
+  MgdOffs : Array[0..255] Of LongInt;
+  MgdOffN : LongInt;
+
+Procedure CollectMgdOffs(T, Ofs, Depth : LongInt);
+Var R, J, K, N, ES : LongInt;
+Begin
+  If (T < 0) Or (T >= TypeCount) Or (Depth > 16) Or (MgdOffN > 255) Then Exit;
+  If TypeIsManaged(T) Then
+  Begin
+    If MgdOffN <= 255 Then MgdOffs[MgdOffN] := Ofs;
+    Inc(MgdOffN);
+    Exit;
+  End;
+  R := TypeResolve(T);
+  If (R < 0) Or (R >= TypeCount) Then R := T;
+  If TypeTab^[R]^.Kind In [TYK_RECORD, TYK_OBJECT] Then
+  Begin
+    For J := 0 To TypeTab^[R]^.FieldCount - 1 Do
+      If TypeHasMgd(TypeTab^[R]^.Fields^[J].TypeIdx, 0) Then
+        CollectMgdOffs(TypeTab^[R]^.Fields^[J].TypeIdx, Ofs + TypeTab^[R]^.Fields^[J].Offset, Depth + 1);
+  End
+  Else If (TypeTab^[R]^.Kind = TYK_ARRAY) And TypeHasMgd(TypeTab^[R]^.BaseTypeIdx, 0) Then
+  Begin
+    N := TypeTab^[R]^.Hi - TypeTab^[R]^.Lo + 1;
+    ES := TypeSizeofIdx(TypeTab^[R]^.BaseTypeIdx);
+    For K := 0 To N - 1 Do
+      If MgdOffN <= 255 Then CollectMgdOffs(TypeTab^[R]^.BaseTypeIdx, Ofs + K * ES, Depth + 1);
+  End;
+End;
+
+Procedure GenMgdTable(ElemT : LongInt; Const Reg : TString);
+Var K : LongInt; LTab, LSkip : TString;
+Begin
+  MgdOffN := 0;
+  If TypeHasMgd(ElemT, 0) Then CollectMgdOffs(ElemT, 0, 0);
+  If (MgdOffN <= 0) Or (MgdOffN > 256) Then
+  Begin
+    { rien de gere (ou element trop complexe : copie simple, comme avant) }
+    EmitInstr('XOR ' + Reg + ',' + Reg);
+    Exit;
+  End;
+  LTab := LabelGen; LSkip := LabelGen;
+  EmitInstr('JMP ' + LSkip);
+  EmitLabel(LTab);
+  EmitInstr('DD ' + IntToStr_(MgdOffN));
+  For K := 0 To MgdOffN - 1 Do EmitInstr('DD ' + IntToStr_(MgdOffs[K]));
+  EmitLabel(LSkip);
+  EmitInstr('LEA ' + Reg + ',[' + LTab + ']');
+End;
+
 Procedure GenStoreToAddr(T : LongInt);
 Begin
   If (T >= 0) And (T < TypeCount) Then
@@ -11695,6 +14139,8 @@ Begin
     Begin
       EmitInstr('MOV ESI,EAX');
       EmitInstr('MOV EDI,EBX');
+      { champs AnsiString / tableaux dynamiques : references comptees }
+      If ProgUsesMgd And TypeHasMgd(T, 0) Then GenMgdFix(T, 0, True, 0);
       EmitInstr('MOV ECX,' + IntToStr_(TypeTab^[T]^.Size));
       EmitInstr('REP MOVSB');
       Exit;
@@ -11764,6 +14210,8 @@ Begin
           retour de la fonction (EAX = adresse de la source) }
         EmitInstr('MOV ESI,EAX');
         EmitInstr('MOV EDI,DWORD PTR ' + EBPOfs(ProcTab^[PI]^.RetOffset));
+        If ProgUsesMgd And TypeHasMgd(ProcTab^[PI]^.RetTypeIdx, 0) Then
+          GenMgdFix(ProcTab^[PI]^.RetTypeIdx, 0, False, 0);
         EmitInstr('MOV ECX,' + IntToStr_(TypeSizeofIdx(ProcTab^[PI]^.RetTypeIdx)));
         EmitInstr('REP MOVSB');
       End
@@ -11937,7 +14385,7 @@ Begin
         Begin
           { parametre VAR, ou chaine/agregat (passe par adresse) : la case contient l adresse }
           If ProcTab^[PI]^.Params^[ParI].IsVar Or
-             TypeIsString(ProcTab^[PI]^.Params^[ParI].TypeIdx) Or
+             TypeIsStrParm(ProcTab^[PI]^.Params^[ParI].TypeIdx) Or
              W32IsAggregate(ProcTab^[PI]^.Params^[ParI].TypeIdx) Then
             EmitInstr('MOV EAX,DWORD PTR ' + EBPOfs(ProcTab^[PI]^.Params^[ParI].Offset))
           Else
@@ -12365,10 +14813,80 @@ Begin
   CallArgCap := NC;
 End;
 
-Procedure PushOpenArrayArg(PI : LongInt);
+{ Constructeur de tableau [e1, e2, ...] pour un parametre tableau ouvert
+  d elements ElemT : les elements sont ranges dans un bloc temporaire
+  (_TPRT_ASTRNEW, libere en fin d instruction) ; empile High puis l adresse.
+  [] : High = -1. Les AnsiString sont copiees sans compteur (le bloc ne
+  vit que le temps de l appel). }
+Procedure PushArrayCtor(PI, ElemT : LongInt);
+Var N, J, Depth, Sz, I : LongInt;
+Begin
+  N := 0;
+  If Not TokIsPunct(EP + 1, ']') Then
+  Begin
+    N := 1; J := EP + 1; Depth := 0;
+    While J < EPEnd Do
+    Begin
+      If TokIsPunct(J, '(') Or TokIsPunct(J, '[') Then Inc(Depth)
+      Else If TokIsPunct(J, ')') Or TokIsPunct(J, ']') Then
+      Begin
+        If Depth = 0 Then Break;
+        Dec(Depth);
+      End
+      Else If (Depth = 0) And TokIsPunct(J, ',') Then Inc(N);
+      Inc(J);
+    End;
+  End;
+  Inc(EP);   { [ }
+  If N = 0 Then
+  Begin
+    EPMatch(']');
+    EmitInstr('PUSH -1');
+    EmitInstr('PUSH 0');
+    Exit;
+  End;
+  Sz := TypeSizeofIdx(ElemT);
+  If Sz <= 0 Then Sz := 4;
+  EmitAnsiTemp;
+  EmitInstr('MOV ECX,' + IntToStr_(N * Sz));
+  EmitInstr('CALL ' + TP_RT_PFX + 'ASTRNEW');
+  For I := 0 To N - 1 Do
+  Begin
+    EmitInstr('PUSH EAX');
+    WantCharLit := (TypeResolve(ElemT) = TY_IDX_CHAR);
+    ParseExpr(PI);
+    WantCharLit := False;
+    If TypeIsAnsi(ElemT) Then
+    Begin
+      GenToAnsi;
+      EmitInstr('MOV EBX,DWORD PTR [ESP]');
+      If I > 0 Then EmitInstr('ADD EBX,' + IntToStr_(I * Sz));
+      EmitInstr('MOV DWORD PTR [EBX],EAX');
+    End
+    Else
+    Begin
+      EmitInstr('MOV EBX,DWORD PTR [ESP]');
+      If I > 0 Then EmitInstr('ADD EBX,' + IntToStr_(I * Sz));
+      GenStoreToAddr(ElemT);
+    End;
+    EmitInstr('POP EAX');
+    If TokIsPunct(EP, ',') Then Inc(EP);
+  End;
+  EPMatch(']');
+  EmitInstr('PUSH ' + IntToStr_(N - 1));
+  EmitInstr('PUSH EAX');
+End;
+
+Procedure PushOpenArrayArg(PI, PT : LongInt);
 Var T, SI, OLevel, OPI, OLI, OParI : LongInt; Up, Lb : TString;
     Simple : Boolean;
 Begin
+  If W32Fpu And TokIsPunct(EP, '[') And (PT >= 0) And (PT < TypeCount) And
+     (TypeTab^[PT]^.BaseTypeIdx >= 0) Then
+  Begin
+    PushArrayCtor(PI, TypeTab^[PT]^.BaseTypeIdx);
+    Exit;
+  End;
   Up := '';
   If (Not EPAtEnd) And ((TokenPool^[EP]^.Kind = TK_IDENT) Or (TokenPool^[EP]^.Kind = TK_KEYWORD)) Then
     Up := StrUpperCase(TokenPool^[EP]^.Val);
@@ -12437,6 +14955,151 @@ Var
   IsVarArg, AggVal : Boolean;
   Sz : LongInt;
   TmpLbl : TString;
+  DefI, SvEP, SvEnd, Dp : LongInt;
+
+  { un argument (EP sur son expression) selon le parametre ArgCount }
+  Procedure PushOneArg;
+  Var AS0, JJ, ASz : LongInt; HasCall : Boolean;
+  Begin
+    IsVarArg := False;
+    PT := -1;
+    If (CalledPI >= 0) And (ArgCount < ProcTab^[CalledPI]^.ParamCount) Then
+    Begin
+      IsVarArg := ProcTab^[CalledPI]^.Params^[ArgCount].IsVar;
+      PT := ProcTab^[CalledPI]^.Params^[ArgCount].TypeIdx;
+    End;
+    Sz := 4;
+    If (PT >= 0) And (PT < TypeCount) And TypeTab^[PT]^.IsOpenArr Then
+    Begin
+      PushOpenArrayArg(PI, PT);
+      Sz := 8;
+    End
+    Else If IsVarArg Then
+    Begin
+      { Parametre VAR : pousser l adresse de la variable }
+      ParseVarArgAddr(PI);
+      EmitInstr('PUSH EAX');
+    End
+    Else
+    Begin
+      { parametre enregistrement / tableau recu par adresse, argument
+        F(...) : la fonction rend la valeur (4 octets au plus) dans
+        EAX ; elle est rangee dans une case dont on passe l adresse }
+      AggVal := False;
+      If W32Fpu And (PT >= 0) And W32IsAggregate(TypeResolve(PT)) And
+         (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_IDENT) Then
+      Begin
+        FP := W32FindProc(PI, StrUpperCase(TokenPool^[EP]^.Val));
+        AggVal := (FP >= 0) And ProcTab^[FP]^.IsFunction And
+          W32IsAggregate(TypeResolve(ProcTab^[FP]^.RetTypeIdx)) And
+          (TypeSizeofIdx(ProcTab^[FP]^.RetTypeIdx) <= 4);
+      End;
+      WantCharLit := (PT = TY_IDX_CHAR);
+      AS0 := EP;
+      ParseExpr(PI);
+      WantCharLit := False;
+      If AggVal Then
+      Begin
+        TmpLbl := LabelGen;
+        DataAddDWord(TmpLbl, 0);
+        EmitInstr('MOV EAX,DWORD PTR [EAX]');
+        EmitInstr('MOV DWORD PTR [' + TmpLbl + '],EAX');
+        EmitInstr('LEA EAX,[' + TmpLbl + ']');
+      End;
+      { enregistrement rendu par une fonction : il est dans le tampon
+        statique de la fonction (ou de la case ci-dessus) ; un autre appel
+        de la meme fonction (argument suivant, ou dans l appele) l ecrase.
+        Copie dans un bloc temporaire (libere en fin d instruction). }
+      If W32Fpu And (PT >= 0) And W32IsAggregate(TypeResolve(PT)) Then
+      Begin
+        HasCall := AggVal;
+        For JJ := AS0 To EP - 1 Do
+          If TokIsPunct(JJ, '(') Then HasCall := True;
+        ASz := TypeSizeofIdx(PT);
+        If HasCall And (ASz > 0) Then
+        Begin
+          EmitInstr('PUSH EAX');
+          EmitAnsiTemp;
+          EmitInstr('MOV ECX,' + IntToStr_(ASz));
+          EmitInstr('CALL ' + TP_RT_PFX + 'ASTRNEW');
+          EmitInstr('POP ESI');
+          EmitInstr('MOV EDI,EAX');
+          EmitInstr('MOV ECX,' + IntToStr_(ASz));
+          EmitInstr('REP MOVSB');
+        End;
+      End;
+      { parametre chaine : l appele attend une chaine Pascal }
+      If (PT >= 0) And TypeIsString(PT) And
+         (TypeTab^[TypeResolve(PT)]^.Kind <> TYK_PCHAR) And
+         (Not LastExprIsPascalStr) And (Not Is68kTarget) And
+         (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
+      Begin
+        GenStrSourceESI;
+        EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
+      End;
+      { parametre chaine suivi d autres parametres : son tampon de
+        l anneau est epingle jusqu a ce qu ils soient tous evalues }
+      If (PT >= 0) And TypeIsString(PT) And
+         (TypeTab^[TypeResolve(PT)]^.Kind <> TYK_PCHAR) And
+         (Not TypeIsAnsi(PT)) And (Not Is68kTarget) And
+         (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) And
+         (EP < EPEnd) And (TokenPool^[EP]^.Kind <> TK_STRING) And
+         (TokenPool^[EP]^.Kind <> TK_CHAR) And (TokenPool^[EP]^.Val = ',') Then
+      Begin
+        EmitInstr('CALL ' + TP_RT_PFX + 'STRPIN');
+        Inc(Pins);
+      End;
+      { chaine Pascal vers un parametre PChar : adresse des caracteres }
+      If (PT >= 0) And (TypeTab^[TypeResolve(PT)]^.Kind = TYK_PCHAR) And
+         LastExprIsPascalStr Then
+        EmitInstr('INC EAX');
+      If TypeIs64(PT) And W32Fpu Then
+      Begin
+        GenExtend64(LastVarTypeIdx);
+        EmitInstr('PUSH EDX');
+        EmitInstr('PUSH EAX');
+        Sz := 8;
+        LastVarTypeIdx := TY_IDX_INTEGER;
+      End
+      Else If TypeIsAnsi(PT) And W32Fpu Then
+      Begin
+        CoerceCharArray;
+        GenToAnsi;
+        EmitInstr('PUSH EAX');
+      End
+      Else If TypeIsReal(PT) And W32Fpu Then
+      Begin
+        GenEnsureReal;
+        Sz := ParamStackSize(PT, False);
+        EmitSubEsp(Sz);
+        GenRealStore('[ESP]', PT);
+        LastVarTypeIdx := TY_IDX_INTEGER;
+      End
+      Else If TypeIsReal(LastVarTypeIdx) And W32Fpu And (PT < 0) Then
+      Begin
+        { type du parametre inconnu : Double sur la pile }
+        EmitInstr('SUB ESP,8');
+        EmitInstr('FSTP QWORD PTR [ESP]');
+        Sz := 8;
+        LastVarTypeIdx := TY_IDX_INTEGER;
+      End
+      Else
+      Begin
+        If TypeIsReal(LastVarTypeIdx) And W32Fpu Then
+        Begin
+          EmitInstr('SUB ESP,4');
+          EmitInstr('FISTP DWORD PTR [ESP]');
+          LastVarTypeIdx := TY_IDX_INTEGER;
+        End
+        Else
+          EmitInstr('PUSH EAX');
+      End;
+    End;
+    If ArgRoom(ArgCount + 1) Then CallArgSz^[ArgCount] := Sz;
+    ArgBytes := ArgBytes + Sz;
+    Inc(ArgCount);
+  End;
+
 Begin
   ArgCount := 0;
   ArgBytes := 0;
@@ -12446,125 +15109,31 @@ Begin
     If Not EPMatch(')') Then
     Begin
       Repeat
-        IsVarArg := False;
-        PT := -1;
-        If (CalledPI >= 0) And (ArgCount < ProcTab^[CalledPI]^.ParamCount) Then
-        Begin
-          IsVarArg := ProcTab^[CalledPI]^.Params^[ArgCount].IsVar;
-          PT := ProcTab^[CalledPI]^.Params^[ArgCount].TypeIdx;
-        End;
-        Sz := 4;
-        If (PT >= 0) And (PT < TypeCount) And TypeTab^[PT]^.IsOpenArr Then
-        Begin
-          PushOpenArrayArg(PI);
-          Sz := 8;
-        End
-        Else If IsVarArg Then
-        Begin
-          { Parametre VAR : pousser l adresse de la variable }
-          ParseVarArgAddr(PI);
-          EmitInstr('PUSH EAX');
-        End
-        Else
-        Begin
-          { parametre enregistrement / tableau recu par adresse, argument
-            F(...) : la fonction rend la valeur (4 octets au plus) dans
-            EAX ; elle est rangee dans une case dont on passe l adresse }
-          AggVal := False;
-          If W32Fpu And (PT >= 0) And W32IsAggregate(TypeResolve(PT)) And
-             (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_IDENT) Then
-          Begin
-            FP := W32FindProc(PI, StrUpperCase(TokenPool^[EP]^.Val));
-            AggVal := (FP >= 0) And ProcTab^[FP]^.IsFunction And
-              W32IsAggregate(TypeResolve(ProcTab^[FP]^.RetTypeIdx)) And
-              (TypeSizeofIdx(ProcTab^[FP]^.RetTypeIdx) <= 4);
-          End;
-          WantCharLit := (PT = TY_IDX_CHAR);
-          ParseExpr(PI);
-          WantCharLit := False;
-          If AggVal Then
-          Begin
-            TmpLbl := LabelGen;
-            DataAddDWord(TmpLbl, 0);
-            EmitInstr('MOV EAX,DWORD PTR [EAX]');
-            EmitInstr('MOV DWORD PTR [' + TmpLbl + '],EAX');
-            EmitInstr('LEA EAX,[' + TmpLbl + ']');
-          End;
-          { parametre chaine : l appele attend une chaine Pascal }
-          If (PT >= 0) And TypeIsString(PT) And
-             (TypeTab^[TypeResolve(PT)]^.Kind <> TYK_PCHAR) And
-             (Not LastExprIsPascalStr) And (Not Is68kTarget) And
-             (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) Then
-          Begin
-            GenStrSourceESI;
-            EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
-          End;
-          { parametre chaine suivi d autres parametres : son tampon de
-            l anneau est epingle jusqu a ce qu ils soient tous evalues }
-          If (PT >= 0) And TypeIsString(PT) And
-             (TypeTab^[TypeResolve(PT)]^.Kind <> TYK_PCHAR) And
-             (Not TypeIsAnsi(PT)) And (Not Is68kTarget) And
-             (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) And
-             (EP < EPEnd) And (TokenPool^[EP]^.Kind <> TK_STRING) And
-             (TokenPool^[EP]^.Kind <> TK_CHAR) And (TokenPool^[EP]^.Val = ',') Then
-          Begin
-            EmitInstr('CALL ' + TP_RT_PFX + 'STRPIN');
-            Inc(Pins);
-          End;
-          { chaine Pascal vers un parametre PChar : adresse des caracteres }
-          If (PT >= 0) And (TypeTab^[TypeResolve(PT)]^.Kind = TYK_PCHAR) And
-             LastExprIsPascalStr Then
-            EmitInstr('INC EAX');
-          If TypeIs64(PT) And W32Fpu Then
-          Begin
-            GenExtend64(LastVarTypeIdx);
-            EmitInstr('PUSH EDX');
-            EmitInstr('PUSH EAX');
-            Sz := 8;
-            LastVarTypeIdx := TY_IDX_INTEGER;
-          End
-          Else If TypeIsAnsi(PT) And W32Fpu Then
-          Begin
-            CoerceCharArray;
-            GenToAnsi;
-            EmitInstr('PUSH EAX');
-          End
-          Else If TypeIsReal(PT) And W32Fpu Then
-          Begin
-            GenEnsureReal;
-            Sz := ParamStackSize(PT, False);
-            EmitSubEsp(Sz);
-            GenRealStore('[ESP]', PT);
-            LastVarTypeIdx := TY_IDX_INTEGER;
-          End
-          Else If TypeIsReal(LastVarTypeIdx) And W32Fpu And (PT < 0) Then
-          Begin
-            { type du parametre inconnu : Double sur la pile }
-            EmitInstr('SUB ESP,8');
-            EmitInstr('FSTP QWORD PTR [ESP]');
-            Sz := 8;
-            LastVarTypeIdx := TY_IDX_INTEGER;
-          End
-          Else
-          Begin
-            If TypeIsReal(LastVarTypeIdx) And W32Fpu Then
-            Begin
-              EmitInstr('SUB ESP,4');
-              EmitInstr('FISTP DWORD PTR [ESP]');
-              LastVarTypeIdx := TY_IDX_INTEGER;
-            End
-            Else
-              EmitInstr('PUSH EAX');
-          End;
-        End;
-        If ArgRoom(ArgCount + 1) Then CallArgSz^[ArgCount] := Sz;
-        ArgBytes := ArgBytes + Sz;
-        Inc(ArgCount);
+        PushOneArg;
       Until Not EPMatch(',');
       If Not EPMatch(')') Then
         Inc(EP);
     End;
   End;
+  { parametres omis : valeurs par defaut de la declaration }
+  If CalledPI >= 0 Then
+    While (ArgCount < ProcTab^[CalledPI]^.ParamCount) And
+          (ProcTab^[CalledPI]^.Params^[ArgCount].DefTok1 > 0) Do
+    Begin
+      DefI := ProcTab^[CalledPI]^.Params^[ArgCount].DefTok1 - 1;
+      SvEP := EP; SvEnd := EPEnd;
+      Dp := 0; J := DefI;
+      While (J < TokenCount) And
+            Not ((Dp = 0) And (TokIsPunct(J, ';') Or TokIsPunct(J, ')'))) Do
+      Begin
+        If TokIsPunct(J, '(') Or TokIsPunct(J, '[') Then Inc(Dp)
+        Else If TokIsPunct(J, ')') Or TokIsPunct(J, ']') Then Dec(Dp);
+        Inc(J);
+      End;
+      EP := DefI; EPEnd := J;
+      PushOneArg;
+      EP := SvEP; EPEnd := SvEnd;
+    End;
   If Pins > 0 Then EmitInstr('SUB DWORD PTR [STRPINN],' + IntToStr_(Pins));
   W32PushArgs := ArgCount;
 End;
@@ -12782,6 +15351,7 @@ Procedure ParsePrimaryInner(PI : LongInt);
 Var
   WI0    : LongInt;
   CopyAnsi : Boolean;
+  CopyDynT, CopyDynSz, GdTy : LongInt;
   Up     : TString;
   GmCast : Boolean;    { GetMem(Pointer(V), n) }
   Lbl    : TString;
@@ -12832,6 +15402,13 @@ Begin
       EmitInstr('MOV EAX,' + IntToStr_(TokenPool^[EP]^.IntVal));
     If W32Fpu And LitIsU32(TokenPool^[EP]^.Val) Then
       LastVarTypeIdx := TY_IDX_LONGWORD;
+    { litteral de 64 bits : EDX:EAX, type Int64 (QWord au-dela de 2^63) }
+    If W32Fpu And TokenPool^[EP]^.Is64 Then
+    Begin
+      EmitInstr('MOV EDX,' + IntToStr_(TokenPool^[EP]^.IntHi));
+      If TokenPool^[EP]^.IntHi < 0 Then LastVarTypeIdx := TyQWord Else LastVarTypeIdx := TyInt64;
+      LastExprIsLit := False;
+    End;
     Inc(EP);
     Exit;
   End;
@@ -12906,6 +15483,20 @@ Begin
       End;
     End;
 
+    { $MODE OBJFPC / DELPHI (Free Pascal) : dans le corps d'une fonction, son
+      nom sans parenthese designe le resultat et non un appel recursif
+      (LLAMA-CLI : If CpuCount < 1 Then CpuCount := 1 tournait sans fin) ;
+      en mode Turbo Pascal, c'est un appel, comme avant }
+    If (TokenPool^[EP]^.Kind = TK_IDENT) And W32Fpu And ModeFpc64 And (PI >= 0) And
+       ProcTab^[PI]^.IsFunction And (ProcTab^[PI]^.Name = Up) And (ProcTab^[PI]^.RetOffset < 0) And
+       Not TokIsPunct(EP + 1, '(') And
+       (FindLocal(PI, Up) < 0) And (FindParam(PI, Up) < 0) Then
+    Begin
+      GenLoadVar(PI, Up);
+      Inc(EP);
+      Exit;
+    End;
+
     { fonction declaree par le programme : prioritaire sur une primitive }
     If (TokenPool^[EP]^.Kind = TK_IDENT) And W32Fpu And (W32FindProc(PI, Up) >= 0) And
        Not ((WithDepth > 0) And (WithFieldIndex(Up, WFOfs) >= 0)) And
@@ -12978,6 +15569,26 @@ Begin
       ParseExpr(PI);
       WantCharLit := False;
       EPMatch(')');
+      { Double(X), Single(X), Real(X) : conversion de valeur (comme Free
+        Pascal), la valeur reste dans ST(0) ; Double(S) * S d'un Single
+        rendait un resultat faux (RMSNorm de LLAMA-CLI : NaN) }
+      If W32Fpu And ((Up = 'REAL') Or (Up = 'SINGLE') Or (Up = 'DOUBLE')) Then
+      Begin
+        GenEnsureReal;
+        If Up = 'SINGLE' Then
+        Begin
+          { arrondi a la precision simple }
+          EmitInstr('SUB ESP,4');
+          EmitInstr('FSTP DWORD PTR [ESP]');
+          EmitInstr('FLD DWORD PTR [ESP]');
+          EmitInstr('ADD ESP,4');
+          LastVarTypeIdx := TY_IDX_SINGLE;
+        End
+        Else If Up = 'DOUBLE' Then LastVarTypeIdx := TY_IDX_DOUBLE
+        Else LastVarTypeIdx := TY_IDX_REAL;
+        LastExprIsPascalStr := False;
+        Exit;
+      End;
       { Masquer / etendre selon la taille du type cible }
       If (Up = 'BYTE') Or (Up = 'CHAR') Or (Up = 'BOOLEAN') Then
         EmitInstr('AND EAX,0FFh')
@@ -12985,7 +15596,7 @@ Begin
         EmitInstr('MOVSX EAX,AL')
       Else If Up = 'WORD' Then
         EmitInstr('AND EAX,0FFFFh')
-      Else If (Up = 'INTEGER') Or (Up = 'SMALLINT') Then
+      Else If ((Up = 'INTEGER') And Not ModeFpc64) Or (Up = 'SMALLINT') Then
         EmitInstr('MOVSX EAX,AX');
       If Up = 'CHAR' Then LastVarTypeIdx := TY_IDX_CHAR
       Else If Up = 'BOOLEAN' Then LastVarTypeIdx := TY_IDX_BOOLEAN
@@ -13524,7 +16135,29 @@ Begin
       If EPMatch('(') Then
       Begin
         ParseExpr(PI);
-        If TypeIsReal(LastVarTypeIdx) And W32Fpu Then
+        If TypeIsReal(LastVarTypeIdx) And W32Fpu And ModeFpc64 Then
+        Begin
+          { Free Pascal : resultat Int64 dans EDX:EAX }
+          EmitInstr('SUB ESP,12');
+          If Up = 'TRUNC' Then
+          Begin
+            EmitInstr('FNSTCW WORD PTR [ESP+8]');
+            EmitInstr('MOV AX,WORD PTR [ESP+8]');
+            EmitInstr('OR AX,3072');
+            EmitInstr('MOV WORD PTR [ESP+10],AX');
+            EmitInstr('FLDCW WORD PTR [ESP+10]');
+            EmitInstr('FISTP QWORD PTR [ESP]');
+            EmitInstr('FLDCW WORD PTR [ESP+8]');
+          End
+          Else
+            EmitInstr('FISTP QWORD PTR [ESP]');
+          EmitInstr('POP EAX');
+          EmitInstr('POP EDX');
+          EmitInstr('ADD ESP,4');
+          LastVarTypeIdx := TyInt64;
+          LastExprIsPascalStr := False;
+        End
+        Else If TypeIsReal(LastVarTypeIdx) And W32Fpu Then
         Begin
           If Up = 'TRUNC' Then
             EmitInstr('CALL ' + TP_RT_PFX + 'FTRUNC')
@@ -14000,6 +16633,17 @@ Begin
       Exit;
     End;
 
+    { EXCEPTOBJECT (SysUtils de Free Pascal) : objet de l exception en
+      cours de traitement (dans un bloc Except) }
+    If (Up = 'EXCEPTOBJECT') And W32Fpu Then
+    Begin
+      Inc(EP);
+      If TokIsPunct(EP, '(') And TokIsPunct(EP + 1, ')') Then EP := EP + 2;
+      EmitInstr('MOV EAX,DWORD PTR [EXCOBJ]');
+      UsedRtExc := True;
+      Exit;
+    End;
+
     { IORESULT : retourne et remet a zero la derniere erreur I/O }
     If Up = 'IORESULT' Then
     Begin
@@ -14075,6 +16719,9 @@ Begin
             Exit;
           End;
           Inc(EP);
+          { transtypage PRec(P).Champ : sauter (P), le type est celui du transtypage }
+          If (TypeFindByName(Up) >= 0) And (Not EPAtEnd) And TokIsPunct(EP, '(') Then
+            SkipBalancedAt(EP);
           { suffixes ^ .champ [i] : suivre le type }
           While (Not EPAtEnd) And (SI >= 0) And (SI < TypeCount) And
                 (((TokenPool^[EP]^.Kind = TK_OP) And ((TokenPool^[EP]^.Val = '^'))) Or
@@ -14100,6 +16747,9 @@ Begin
               Up := StrUpperCase(TokenPool^[EP]^.Val);
               Inc(EP);
               LI := -1;
+              { pointeur de record : P.Champ = P^.Champ (AUTODEREF) }
+              If W32Fpu And (AutoDerefRecType(SI) >= 0) Then SI := AutoDerefRecType(SI)
+              Else SI := TypeResolve(SI);
               For WI := 0 To TypeTab^[SI]^.FieldCount - 1 Do
                 If TypeTab^[SI]^.Fields^[WI].Name = Up Then LI := TypeTab^[SI]^.Fields^[WI].TypeIdx;
               SI := LI;
@@ -14124,11 +16774,37 @@ Begin
             End
             Else EmitInstr('XOR EAX,EAX');
           End
+          Else If W32Fpu And TypeIs64(SI) And (Not TypeIsReal(SI)) Then
+          Begin
+            { High / Low d Int64 et de QWord : valeur 64 bits dans EDX:EAX }
+            If TypeResolve(SI) = TypeResolve(TyQWord) Then
+            Begin
+              If Lbl = 'HIGH' Then
+              Begin
+                EmitInstr('MOV EAX,0FFFFFFFFh'); EmitInstr('MOV EDX,0FFFFFFFFh');
+              End
+              Else Begin EmitInstr('XOR EAX,EAX'); EmitInstr('XOR EDX,EDX'); End;
+              LastVarTypeIdx := TyQWord;
+            End
+            Else
+            Begin
+              If Lbl = 'HIGH' Then
+              Begin
+                EmitInstr('MOV EAX,0FFFFFFFFh'); EmitInstr('MOV EDX,7FFFFFFFh');
+              End
+              Else Begin EmitInstr('XOR EAX,EAX'); EmitInstr('MOV EDX,80000000h'); End;
+              LastVarTypeIdx := TyInt64;
+            End;
+            EPMatch(')');
+            Exit;
+          End
           Else
           EmitInstr('MOV EAX,' + IntToStr_(TypeBoundValue(SI, Lbl = 'HIGH')));
           LastVarTypeIdx := TY_IDX_INTEGER;
           If (SI >= 0) And (SI < TypeCount) And (TypeTab^[SI]^.Kind = TYK_CHAR) Then
-            LastVarTypeIdx := TY_IDX_CHAR;
+            LastVarTypeIdx := TY_IDX_CHAR
+          Else If W32Fpu And TypeIsUns32(SI) Then
+            LastVarTypeIdx := TY_IDX_LONGWORD;
         End;
         EPMatch(')');
       End;
@@ -15332,6 +18008,23 @@ Begin
             EmitInstr('PUSH 260');
             EmitInstr('CALL GetCurrentDirectoryA');
             EmitLabel(LblDone);
+            GdTy := GetVarTypeIdx(PI, Lbl);
+            If (StrUpperCase(Lbl) = 'RESULT') And (PI >= 0) And ProcTab^[PI]^.IsFunction Then
+              GdTy := ProcTab^[PI]^.RetTypeIdx;
+            If W32Fpu And TypeIsAnsi(GdTy) Then
+            Begin
+              { GetDir(D, S) avec S AnsiString : chaine geree }
+              EmitInstr('LEA ESI,[DIR_NAMEBUF]');
+              EmitAnsiTemp;
+              EmitInstr('CALL ' + TP_RT_PFX + 'ASTRFROMZ');
+              EmitInstr('PUSH EAX');
+              GenLoadAddr(PI, Lbl);
+              EmitInstr('MOV EBX,EAX');
+              EmitInstr('POP EAX');
+              EmitInstr('CALL ' + TP_RT_PFX + 'MGASSIGN');
+            End
+            Else
+            Begin
             { Copier DIR_NAMEBUF -> variable chaine Pascal }
             EmitInstr('LEA ESI,[DIR_NAMEBUF]');
             GenLoadAddr(PI, Lbl);
@@ -15362,6 +18055,7 @@ Begin
             EmitInstr('CLD');
             EmitInstr('REP MOVSB');
             EmitInstr('MOV BYTE PTR [EDI],0');  { NUL final }
+            End;
           End;
         End; { Case }
         EPMatch(')');
@@ -15986,6 +18680,31 @@ Begin
           Begin
             { --- Intel 80386 (Win32) --- }
             ParseExpr(PI);
+            { Copy(TableauDynamique [, I [, N]]) : nouveau tableau (temporaire) }
+            If W32Fpu And TypeIsDyn(TypeResolve(LastVarTypeIdx)) Then
+            Begin
+              CopyDynT := TypeResolve(LastVarTypeIdx);
+              EmitInstr('PUSH EAX');
+              If EPMatch(',') Then ParseExpr(PI) Else EmitInstr('XOR EAX,EAX');
+              EmitInstr('PUSH EAX');
+              If EPMatch(',') Then ParseExpr(PI)
+              Else EmitInstr('MOV EAX,2147483647');
+              EmitInstr('MOV ECX,EAX');
+              EmitInstr('POP EDX');
+              EmitInstr('POP ESI');
+              CopyDynSz := TypeSizeofIdx(TypeTab^[CopyDynT]^.BaseTypeIdx);
+              If CopyDynSz <= 0 Then CopyDynSz := 4;
+              EmitInstr('MOV EAX,' + IntToStr_(CopyDynSz));
+              EmitAnsiTemp;
+              UsedRtMgd := True;
+              { EDI : table des champs geres d'un element }
+              GenMgdTable(TypeTab^[CopyDynT]^.BaseTypeIdx, 'EDI');
+              EmitInstr('CALL ' + TP_RT_PFX + 'DYNCOPY');
+              LastVarTypeIdx := CopyDynT;
+              LastExprIsPascalStr := False;
+              EPMatch(')');
+              Exit;
+            End;
             CoerceCharArray;
             CopyAnsi := TypeIsAnsi(LastVarTypeIdx) And W32Fpu;
             If CopyAnsi Then
@@ -16032,6 +18751,41 @@ Begin
         LastExprIsPascalStr := False;
         EPMatch(')');
       End;
+      Exit;
+    End;
+
+    { COMPAREBYTE(Buf1, Buf2, N) (Free Pascal) : 0 si les N octets sont
+      egaux, sinon la difference des premiers octets qui different
+      (negatif si Buf1 est plus petit) }
+    If (Up = 'COMPAREBYTE') And W32Fpu Then
+    Begin
+      Inc(EP);
+      If EPMatch('(') Then
+      Begin
+        ParseVarArgAddr(PI);
+        EmitInstr('PUSH EAX');
+        EPMatch(',');
+        ParseVarArgAddr(PI);
+        EmitInstr('PUSH EAX');
+        EPMatch(',');
+        ParseExpr(PI);
+        EmitInstr('MOV ECX,EAX');
+        EmitInstr('POP EDI');
+        EmitInstr('POP ESI');
+        LblDone := LabelGen;
+        EmitInstr('XOR EAX,EAX');
+        EmitInstr('TEST ECX,ECX');
+        EmitInstr('JLE ' + LblDone);
+        EmitInstr('CLD');
+        EmitInstr('REPE CMPSB');
+        EmitInstr('JE ' + LblDone);
+        EmitInstr('MOVZX EAX,BYTE PTR [ESI-1]');
+        EmitInstr('MOVZX EDX,BYTE PTR [EDI-1]');
+        EmitInstr('SUB EAX,EDX');
+        EmitLabel(LblDone);
+        EPMatch(')');
+      End;
+      LastVarTypeIdx := TY_IDX_LONGINT;
       Exit;
     End;
 
@@ -16136,6 +18890,31 @@ Begin
             { Sinon (un litteral ASCIIZ) : _TPRT_POS.                    }
             ParseExpr(PI);
             CoerceCharArray;
+            If W32Fpu And ProgUsesMgd Then
+            Begin
+              { programme a AnsiString : sous-chaine et chaine en (adresse,
+                longueur), les #0 comptent ; sous-chaine vide -> 0 (FPC) }
+              GenAnsiPtrLenRight;
+              EmitInstr('MOV ESI,EDI');
+              EmitInstr('MOV ECX,EDX');
+              EmitAnsiTemp;
+              EmitInstr('CALL ' + TP_RT_PFX + 'ASTRFROM');
+              EmitInstr('PUSH EAX');
+              EPMatch(',');
+              ParseExpr(PI);
+              CoerceCharArray;
+              GenAnsiPtrLenRight;
+              EmitInstr('MOV ESI,EDI');
+              EmitInstr('MOV ECX,EDX');
+              EmitInstr('POP EDI');
+              EmitInstr('MOV EDX,DWORD PTR [EDI-4]');
+              EmitInstr('CALL ' + TP_RT_PFX + 'APOS');
+              UsedRtMgd := True;
+              LastVarTypeIdx := TY_IDX_INTEGER;
+              LastExprIsPascalStr := False;
+              EPMatch(')');
+              Exit;
+            End;
             PosSubP := LastExprIsPascalStr;
             If (Not PosSubP) And TypeIsString(LastVarTypeIdx) Then
             Begin
@@ -20936,6 +23715,8 @@ Begin
   Begin
     { fonction integree }
     If TypeIsReal(LastVarTypeIdx) And W32Fpu Then Exit;   { reel : type pose par l emetteur }
+    { Int64 (Trunc, Round en mode FPC) ; mais Chr(Int64) est un Char }
+    If TypeIs64(LastVarTypeIdx) And W32Fpu And (BuiltinFuncResultKind(Up) <> 2) Then Exit;
     K := BuiltinFuncResultKind(Up);
     If K = 1 Then Exit;                   { chaine : indicateurs poses par l emetteur }
     If ((Up = 'SUCC') Or (Up = 'PRED')) And (LastSuccPredType = TY_IDX_CHAR) Then
@@ -20943,6 +23724,14 @@ Begin
     If K = 2 Then LastVarTypeIdx := TY_IDX_CHAR
     Else If K = 3 Then LastVarTypeIdx := TY_IDX_BOOLEAN
     Else LastVarTypeIdx := TY_IDX_INTEGER;
+    { fonction External d une DLL a resultat LongBool (BOOL de Win32) :
+      garder le type, pour que Not soit logique }
+    SI := W32FindProc(PI, Up);
+    If (SI >= 0) And ProcTab^[SI]^.IsExternal And ProcTab^[SI]^.IsFunction And
+       (ProcTab^[SI]^.RetTypeIdx >= 0) And
+       (ProcTab^[SI]^.RetTypeIdx < TypeCount) And
+       (TypeTab^[TypeResolve(ProcTab^[SI]^.RetTypeIdx)]^.Kind = TYK_BOOLEAN) Then
+      LastVarTypeIdx := ProcTab^[SI]^.RetTypeIdx;
     LastExprIsPascalStr := False;
   End
   Else If (SymTab^[SI]^.TypeIdx >= 0) And Not TypeIsString(SymTab^[SI]^.TypeIdx) Then
@@ -21104,6 +23893,13 @@ Begin
       Up := StrUpperCase(TokenPool^[EP]^.Val);
       Inc(EP);
       FSize := 4;
+      { pointeur de record : dereference implicite (AUTODEREF) }
+      If W32Fpu And (AutoDerefRecType(T) >= 0) Then
+      Begin
+        If Not PtrVal Then EmitInstr('MOV EAX,[EAX]');
+        PtrVal := False;
+        T := AutoDerefRecType(T);
+      End;
       FOfs := FindFieldOffset(T, Up, FSize);
       If FOfs >= 0 Then
       Begin
@@ -21238,8 +24034,11 @@ Begin
         Else If TokIsPunct(J, ')') Then Dec(Depth);
         Inc(J);
       End;
+      { TProc(expr)(args) : la valeur (l adresse du sous-programme) }
       If Not ((J < EPEnd) And (TokIsOp(J, '^') Or TokIsPunct(J, '^') Or
-                               TokIsPunct(J, '['))) Then
+                               TokIsPunct(J, '[') Or
+                               (TokIsPunct(J, '(') And
+                                (TypeTab^[TypeResolve(K)]^.Kind = TYK_PROCVAR)))) Then
         PV := False;
     End;
     If PV Then
@@ -21298,6 +24097,9 @@ Begin
     Begin
       Inc(EP);
       SavedTypeIdx := LastVarTypeIdx;
+      { alias d un type pointeur (TNameSet = PSList) : le type pointeur }
+      If (SavedTypeIdx >= 0) And (SavedTypeIdx < TypeCount) Then
+        SavedTypeIdx := TypeResolve(SavedTypeIdx);
       If (SavedTypeIdx >= 0) And (SavedTypeIdx < TypeCount) And
          (TypeTab^[SavedTypeIdx]^.Kind = TYK_POINTER) Then
         GenLoadFromAddr(TypeTab^[SavedTypeIdx]^.BaseTypeIdx)
@@ -21312,6 +24114,10 @@ Begin
     { Acces tableau / chaine : [index] ou [i,j] multi-dimensionnel }
     If (TokenPool^[EP]^.Kind = TK_PUNCT) And (TokIsP(EP, '[')) Then
     Begin
+      { 'abc'[i] : le litteral est en ASCIIZ (pas d octet de longueur) }
+      If W32Fpu And (EP > 0) And (TokenPool^[EP - 1]^.Kind = TK_STRING) And
+         (Not LastExprIsPascalStr) Then
+        EmitInstr('DEC EAX');
       Inc(EP);
       SavedTypeIdx := LastVarTypeIdx;
       ParseIndexW32(PI, SavedTypeIdx);
@@ -21328,6 +24134,9 @@ Begin
         Up := StrUpperCase(TokenPool^[EP]^.Val);
         Inc(EP);
         FSize := 4;
+        { pointeur de record : EAX contient deja son adresse (AUTODEREF) }
+        If W32Fpu And (AutoDerefRecType(LastVarTypeIdx) >= 0) Then
+          LastVarTypeIdx := AutoDerefRecType(LastVarTypeIdx);
         FOfs := FindFieldOffset(LastVarTypeIdx, Up, FSize);
         If FOfs >= 0 Then
         Begin
@@ -21345,7 +24154,13 @@ Begin
               End;
           End;
           If SavedTypeIdx >= 0 Then
-            GenLoadFromAddr(SavedTypeIdx)
+          Begin
+            GenLoadFromAddr(SavedTypeIdx);
+            { champ procedural appele : Obj.Fn(args) }
+            If W32Fpu And (TypeTab^[TypeResolve(SavedTypeIdx)]^.Kind = TYK_PROCVAR) And
+               (Not EPAtEnd) And TokIsPunct(EP, '(') Then
+              W32CallIndirect(PI, ProcVarSig(SavedTypeIdx));
+          End
           Else If FSize = 1 Then
           Begin
             EmitInstr('MOVZX EAX,BYTE PTR [EAX]');
@@ -21388,6 +24203,20 @@ Begin
     ParseUnary(PI);
     If LastVarTypeIdx = TY_IDX_BOOLEAN Then
       EmitInstr('XOR EAX,1')
+    Else If (LastVarTypeIdx >= 0) And (LastVarTypeIdx < TypeCount) And
+            (TypeTab^[TypeResolve(LastVarTypeIdx)]^.Kind = TYK_BOOLEAN) Then
+    Begin
+      { LongBool / WordBool / ByteBool : toute valeur non nulle est vraie,
+        Not est logique (Not LongBool(1) = False, comme FPC) }
+      If TypeTab^[TypeResolve(LastVarTypeIdx)]^.Size = 1 Then
+        EmitInstr('AND EAX,0FFh')
+      Else If TypeTab^[TypeResolve(LastVarTypeIdx)]^.Size = 2 Then
+        EmitInstr('AND EAX,0FFFFh');
+      EmitInstr('TEST EAX,EAX');
+      EmitInstr('SETE AL');
+      EmitInstr('MOVZX EAX,AL');
+      LastVarTypeIdx := TY_IDX_BOOLEAN;
+    End
     Else If TypeIs64(LastVarTypeIdx) And W32Fpu Then
     Begin
       EmitInstr('NOT EAX');
@@ -21820,6 +24649,48 @@ Begin
     If ((Op = '=') Or (Op = '<>') Or (Op = '<') Or (Op = '>') Or
         (Op = '<=') Or (Op = '>=')) And LeftIsStr Then
     Begin
+      If TypeIsAnsi(LastVarTypeIdx) And W32Fpu Then
+      Begin
+        { gauche AnsiString : ses donnees restent en place (tas ou temporaire
+          inscrit) ; droite AnsiString -> comparaison selon les longueurs
+          (les #0 comptent, pas de copie limitee a 511 caracteres) }
+        EmitInstr('PUSH EAX');
+        ParseExprPrec(PI, Prec + 1);
+        CoerceCharArray;
+        If TypeIsAnsi(LastVarTypeIdx) Then
+        Begin
+          EmitInstr('MOV EDI,EAX');
+          EmitInstr('POP ESI');
+          EmitInstr('CALL ' + TP_RT_PFX + 'ASTRCMP');
+          UsedRtMgd := True;
+        End
+        Else
+        Begin
+          If (LastVarTypeIdx = TY_IDX_CHAR) And (Not LastExprIsPascalStr) Then
+          Begin
+            EmitInstr('MOVZX EAX,AL');
+            EmitInstr('MOV [CHRBUF],EAX');
+            EmitInstr('LEA EDI,[CHRBUF]');
+          End
+          Else
+          Begin
+            EmitInstr('MOV EDI,EAX');
+            If LastExprIsPascalStr Then
+              EmitInstr('INC EDI');
+          End;
+          { droite ASCIIZ -> AnsiString temporaire, puis meme comparaison
+            (une AnsiString qui contient #0 n'egale pas son prefixe) }
+          EmitInstr('MOV ESI,EDI');
+          EmitAnsiTemp;
+          EmitInstr('CALL ' + TP_RT_PFX + 'ASTRFROMZ');
+          EmitInstr('MOV EDI,EAX');
+          EmitInstr('POP ESI');
+          EmitInstr('CALL ' + TP_RT_PFX + 'ASTRCMP');
+          UsedRtMgd := True;
+        End;
+      End
+      Else
+      Begin
       If LeftPascal Then
         EmitInstr('INC EAX');           { sauter l octet de longueur gauche }
       { copie de la chaine gauche sur la pile : la droite peut utiliser le
@@ -21836,6 +24707,7 @@ Begin
       EmitInstr('MOV ESI,ESP');         { ESI = gauche (copie)  }
       EmitInstr('CALL ' + TP_RT_PFX + 'STRCOMPARE');
       EmitInstr('ADD ESP,512');
+      End;
       { EAX = resultat strcompare: <0, 0, >0 }
       LblF := LabelGen;
       LblE := LabelGen;
@@ -22160,10 +25032,67 @@ Begin
         EmitInstr('MOV EBX,EAX');
         EmitInstr('POP EAX');
       End;
+      { LongWord / Cardinal : Div et Mod non signes }
+      If W32Fpu And ((Op = 'DIV') Or (Op = 'MOD')) And
+         (TypeIsUns32(LeftT) Or TypeIsUns32(LastVarTypeIdx)) And
+         Not (TypeIsReal(LeftT) Or TypeIsReal(LastVarTypeIdx)) Then
+      Begin
+        EmitInstr('XOR EDX,EDX');
+        EmitInstr('DIV EBX');
+        If Op = 'MOD' Then EmitInstr('MOV EAX,EDX');
+        LastVarTypeIdx := TY_IDX_LONGWORD;
+      End
+      Else If W32Fpu And ((Op = '<') Or (Op = '<=') Or (Op = '>') Or (Op = '>=')) And
+         (TypeIsUns32(LeftT) Or TypeIsUns32(LastVarTypeIdx)) And
+         Not (TypeIsReal(LeftT) Or TypeIsReal(LastVarTypeIdx)) Then
+      Begin
+        { LongWord / Cardinal / pointeur : comparaison non signee ; avec un
+          entier signe, comparaison sur 64 bits (comme FPC) }
+        LblF := LabelGen;
+        If TypeIsUns32(LeftT) And TypeIsUns32(LastVarTypeIdx) Then
+        Begin
+          EmitInstr('CMP EAX,EBX');
+          If Op = '<' Then EmitInstr('JB ' + LblF)
+          Else If Op = '<=' Then EmitInstr('JBE ' + LblF)
+          Else If Op = '>' Then EmitInstr('JA ' + LblF)
+          Else EmitInstr('JAE ' + LblF);
+        End
+        Else
+        Begin
+          If TypeIsUns32(LeftT) Then EmitInstr('XOR EDX,EDX') Else EmitInstr('CDQ');
+          EmitInstr('MOV ECX,EBX');
+          If TypeIsUns32(LastVarTypeIdx) Then EmitInstr('XOR ECX,ECX')
+          Else EmitInstr('SAR ECX,31');
+          EmitInstr('CALL ' + TP_RT_PFX + 'CMP64');
+          UsedRt64 := True;
+          EmitInstr('CMP EAX,0');
+          If Op = '<' Then EmitInstr('JL ' + LblF)
+          Else If Op = '<=' Then EmitInstr('JLE ' + LblF)
+          Else If Op = '>' Then EmitInstr('JG ' + LblF)
+          Else EmitInstr('JGE ' + LblF);
+        End;
+        LblE := LabelGen;
+        EmitInstr('XOR EAX,EAX');
+        EmitInstr('JMP ' + LblE);
+        EmitLabel(LblF);
+        EmitInstr('MOV EAX,1');
+        EmitLabel(LblE);
+      End
+      Else
       EmitBinOp(Op);
       If (Op = '=') Or (Op = '<>') Or (Op = '<') Or (Op = '>') Or
          (Op = '<=') Or (Op = '>=') Or (Op = 'IN') Then
         LastVarTypeIdx := TY_IDX_BOOLEAN
+      Else If ((Op = 'DIV') Or (Op = 'MOD')) And (LastVarTypeIdx = TY_IDX_LONGWORD) Then
+        LastVarTypeIdx := TY_IDX_LONGWORD
+      { operation bit a bit avec un LongWord / Cardinal : resultat non signe
+        (sinon Not c And $FFFFFFFF, etendu a 64 bits, devenait negatif) }
+      Else If W32Fpu And ((Op = 'AND') Or (Op = 'OR') Or (Op = 'XOR') Or
+              (Op = 'SHL') Or (Op = 'SHR')) And
+              ((TypeIsUns32(LeftT) And Not TypeIsReal(LeftT)) Or
+               (TypeIsUns32(LastVarTypeIdx) And Not TypeIsReal(LastVarTypeIdx))) And
+              (LastVarTypeIdx <> TY_IDX_BOOLEAN) Then
+        LastVarTypeIdx := TY_IDX_LONGWORD
       Else If LastVarTypeIdx <> TY_IDX_BOOLEAN Then
         LastVarTypeIdx := TY_IDX_INTEGER;
       LastExprIsPascalStr := False;
@@ -22558,7 +25487,8 @@ Begin
   Begin
     GenExtend64(TIdx);
     UsedRt64 := True;
-    EmitInstr('CALL ' + TP_RT_PFX + 'I64TOSTR');
+    If TypeResolve(TIdx) = TyQWord Then EmitInstr('CALL ' + TP_RT_PFX + 'U64TOSTR')
+    Else EmitInstr('CALL ' + TP_RT_PFX + 'I64TOSTR');
     EmitInstr('LEA ESI,[NUMBUF]');
     If Width > 0 Then EmitInstr('MOV ECX,' + IntToStr_(Width))
     Else If Width = 0 Then EmitInstr('XOR ECX,ECX');
@@ -24329,7 +27259,8 @@ Begin
     If Width = -1 Then EmitInstr('PUSH ECX');
     GenExtend64(T);
     UsedRt64 := True;
-    EmitInstr('CALL ' + TP_RT_PFX + 'I64TOSTR');
+    If TypeResolve(T) = TyQWord Then EmitInstr('CALL ' + TP_RT_PFX + 'U64TOSTR')
+    Else EmitInstr('CALL ' + TP_RT_PFX + 'I64TOSTR');
     If Width = -1 Then EmitInstr('POP ECX');
   End
   Else
@@ -25917,6 +28848,8 @@ Begin
         Else If TypeIsDyn(TIdx) Then
         Begin
           EmitInstr('MOV EDX,' + IntToStr_(TypeSizeofIdx(TypeTab^[TypeResolve(TIdx)]^.BaseTypeIdx)));
+          { EAX : table des champs geres d'un element (copie d'un tableau partage) }
+          GenMgdTable(TypeTab^[TypeResolve(TIdx)]^.BaseTypeIdx, 'EAX');
           EmitInstr('CALL ' + TP_RT_PFX + 'DYNSETLEN');
         End
         Else
@@ -30633,6 +33566,8 @@ Begin
       Else If (Not EPAtEnd) And TokIsPunct(EP, '(') And
               (TypeTab^[TypeResolve(TIdx)]^.Kind = TYK_PROCVAR) Then
       Begin
+        { TProc(P)(args) : EAX = valeur ; PRec(P).Champ(args) : adresse du champ }
+        If Not TokIsPunct(EP - 1, ')') Then EmitInstr('MOV EAX,DWORD PTR [EAX]');
         W32CallIndirect(PI, ProcVarSig(TIdx));
         If TypeIsReal(LastVarTypeIdx) And W32Fpu Then EmitInstr('FSTP ST(0)');
       End;
@@ -30730,6 +33665,14 @@ Begin
             EmitInstr('ADD ECX,EBX');
             EmitInstr('MOV BYTE PTR [ECX+1],0');
           End;
+        End
+        { champ procedural appele en instruction : Obj.Proc(args) }
+        Else If W32Fpu And (Not EPAtEnd) And TokIsPunct(EP, '(') And (TIdx >= 0) And
+                (TIdx < TypeCount) And (TypeTab^[TypeResolve(TIdx)]^.Kind = TYK_PROCVAR) Then
+        Begin
+          EmitInstr('MOV EAX,DWORD PTR [EAX]');
+          W32CallIndirect(PI, ProcVarSig(TIdx));
+          If TypeIsReal(LastVarTypeIdx) Then EmitInstr('FSTP ST(0)');
         End;
         If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
            (TokIsP(EP, ';')) Then
@@ -30994,10 +33937,10 @@ Begin
   W32ParamCopied := False;
   If ProcTab^[FI]^.Params^[PK].IsVar Then Exit;
   If ProcTab^[FI]^.Params^[PK].IsConst Then
-    W32ParamCopied := TypeIsString(ProcTab^[FI]^.Params^[PK].TypeIdx) And
+    W32ParamCopied := TypeIsStrParm(ProcTab^[FI]^.Params^[PK].TypeIdx) And
                       Not TypeIsAnsi(ProcTab^[FI]^.Params^[PK].TypeIdx)
   Else
-    W32ParamCopied := TypeIsString(ProcTab^[FI]^.Params^[PK].TypeIdx) Or
+    W32ParamCopied := TypeIsStrParm(ProcTab^[FI]^.Params^[PK].TypeIdx) Or
                       W32IsAggregate(ProcTab^[FI]^.Params^[PK].TypeIdx);
 End;
 
@@ -31109,6 +34052,8 @@ Begin
             EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN')   { copie selon l octet de longueur }
           Else
           Begin
+            If ProgUsesMgd And TypeHasMgd(ProcTab^[FI]^.Params^[PK].TypeIdx, 0) Then
+              GenMgdFix(ProcTab^[FI]^.Params^[PK].TypeIdx, 0, False, 0);
             EmitInstr('MOV ECX,' + IntToStr_(CopySz));
             EmitInstr('REP MOVSB');
           End;
@@ -34442,14 +37387,23 @@ Begin
   { Entree : ESI = source ASCIIZ, EDI = destination ASCIIZ     }
   { Copie simple byte par byte (pour buffers internes)         }
   EmitBlankLine;
+  { (les tampons sont des temporaires de pile de 512 octets : au plus
+    511 caracteres, une longue AnsiString ne deborde plus sur la pile) }
   EmitLabel(TP_RT_PFX + 'STRASSIGN_PCHAR');
   EmitInstr('PUSH ESI');
   EmitInstr('PUSH EDI');
+  EmitInstr('PUSH ECX');
+  EmitInstr('MOV ECX,511');
   EmitLabel(TP_RT_PFX + 'SPCA_L');
   EmitInstr('LODSB');
-  EmitInstr('STOSB');
   EmitInstr('TEST AL,AL');
+  EmitInstr('JZ ' + TP_RT_PFX + 'SPCA_D');
+  EmitInstr('STOSB');
+  EmitInstr('DEC ECX');
   EmitInstr('JNZ ' + TP_RT_PFX + 'SPCA_L');
+  EmitLabel(TP_RT_PFX + 'SPCA_D');
+  EmitInstr('MOV BYTE PTR [EDI],0');
+  EmitInstr('POP ECX');
   EmitInstr('POP EDI');
   EmitInstr('POP ESI');
   EmitInstr('RET');
@@ -34509,6 +37463,7 @@ Begin
   EmitBlankLine;
   EmitLabel(TP_RT_PFX + 'CONCAT');
   EmitInstr('PUSHAD');
+  EmitInstr('MOV EBX,ESI');
   { Trouver la fin de ESI }
   EmitLabel(TP_RT_PFX + 'CAT_F');
   EmitInstr('CMP BYTE PTR [ESI],0');
@@ -34516,8 +37471,15 @@ Begin
   EmitInstr('INC ESI');
   EmitInstr('JMP ' + TP_RT_PFX + 'CAT_F');
   EmitLabel(TP_RT_PFX + 'CAT_C');
-  { Copier EDI a la fin }
+  { Copier EDI a la fin (au plus 511 caracteres en tout : tampon de 512) }
   EmitLabel(TP_RT_PFX + 'CAT_L');
+  EmitInstr('MOV EAX,ESI');
+  EmitInstr('SUB EAX,EBX');
+  EmitInstr('CMP EAX,511');
+  EmitInstr('JL ' + TP_RT_PFX + 'CAT_M');
+  EmitInstr('MOV BYTE PTR [ESI],0');
+  EmitInstr('JMP ' + TP_RT_PFX + 'CAT_D');
+  EmitLabel(TP_RT_PFX + 'CAT_M');
   EmitInstr('MOV AL,BYTE PTR [EDI]');
   EmitInstr('MOV BYTE PTR [ESI],AL');
   EmitInstr('TEST AL,AL');
@@ -42375,6 +45337,34 @@ Begin { BcAssemble }
     Exit;
   End;
 
+  { ---- SETcc reg8 : 0F 90+cc /0 (elles etaient ignorees sans message) ---- }
+  If (Length(Mnem) >= 4) And (Mnem[1] = 'S') And (Mnem[2] = 'E') And
+     (Mnem[3] = 'T') Then
+  Begin
+    Tmp := Copy(Mnem, 4, Length(Mnem) - 3);
+    Cp := -1;
+    If Tmp = 'O' Then Cp := 0 Else If Tmp = 'NO' Then Cp := 1
+    Else If (Tmp = 'B') Or (Tmp = 'C') Or (Tmp = 'NAE') Then Cp := 2
+    Else If (Tmp = 'AE') Or (Tmp = 'NC') Or (Tmp = 'NB') Then Cp := 3
+    Else If (Tmp = 'E') Or (Tmp = 'Z') Then Cp := 4
+    Else If (Tmp = 'NE') Or (Tmp = 'NZ') Then Cp := 5
+    Else If (Tmp = 'BE') Or (Tmp = 'NA') Then Cp := 6
+    Else If (Tmp = 'A') Or (Tmp = 'NBE') Then Cp := 7
+    Else If Tmp = 'S' Then Cp := 8 Else If Tmp = 'NS' Then Cp := 9
+    Else If (Tmp = 'P') Or (Tmp = 'PE') Then Cp := 10
+    Else If (Tmp = 'NP') Or (Tmp = 'PO') Then Cp := 11
+    Else If (Tmp = 'L') Or (Tmp = 'NGE') Then Cp := 12
+    Else If (Tmp = 'GE') Or (Tmp = 'NL') Then Cp := 13
+    Else If (Tmp = 'LE') Or (Tmp = 'NG') Then Cp := 14
+    Else If (Tmp = 'G') Or (Tmp = 'NLE') Then Cp := 15;
+    Reg1 := BcParseReg8(Op1);
+    If (Cp >= 0) And (Reg1 >= 0) Then
+    Begin
+      BcEmitB($0F); BcEmitB($90 + Cp); BcEmitB($C0 + Reg1);
+      Exit;
+    End;
+  End;
+
   { ---- MOVZX ---- }
   If (Mnem = 'MOVZX') Or (Mnem = 'MOVSX') Then
   Begin
@@ -48211,6 +51201,429 @@ Begin
   R := '';
   For K := 1 To 8 Do Begin R := HX[(V And 15) + 1] + R; V := V Shr 4 End;
   MapHex8 := R;
+End;
+
+{ ============================================================ }
+{ WriteLXFile : executable LX (-COS2LX) pour OS/2 et OS2-Zero  }
+{ ============================================================ }
+{ Disposition :                                                 }
+{   000h  en-tete MZ et petit programme DOS (message)           }
+{   080h  en-tete LX, table des objets, table des pages,        }
+{         noms residents, points d entree (vide), puis la       }
+{         section des corrections (pages, enregistrements,      }
+{         modules importes, noms de procedures)                 }
+{   pages de donnees (code puis donnees), noms non residents    }
+{ Objets : 1 code (LX_CODE_BASE), 2 donnees (IAT au debut, puis }
+{ les donnees du programme), 3 pile. Toutes les adresses        }
+{ absolues ont une correction interne (objet, deplacement) : le }
+{ chargeur peut placer les objets ou il veut. Les importations  }
+{ du runtime ecrites dans la couche LXW_ pointent sur leur      }
+{ thunk _TPX_ (correction interne) ; les autres (API Dos*) sont }
+{ des importations de DOSCALLS par ordinal (LX_DOS_ORDS), ou    }
+{ par nom pour une autre DLL.                                   }
+{ ============================================================ }
+Procedure WriteLXFile(FileName: TString);
+Var
+  CodeBase, DataBase, StackBase, CodeLen, DataLen, DataUsed, IatSz, StackSz : LongInt;
+  NCodePg, NDataPg, NPages, I, J, K, V, Obj, Ofs, Pg, Slot, MainOfs, EntryOfs : LongInt;
+  FxN, FxCap : LongInt;
+  FxPg, FxOff, FxKind, FxA, FxB : ^TProcLongArr;
+  PgCnt, PgStart, Order : ^TProcLongArr;
+  ImpMod : ^TProcStrArr;
+  NMods : LongInt;
+  ImpNames : TString;
+  ImpNameBuf : ^TProcStrArr;
+  ImpNameOfs : ^TProcLongArr;
+  NImpNames, ImpTabLen : LongInt;
+  H, ObjTabOfs, PgTabOfs, ResNameOfs, EntOfs, FixPgOfs, FixRecOfs, ImpModOfs, ImpProcOfs : LongInt;
+  LoaderEnd, FixEnd, DataPagesOfs, NonResOfs, FixRecLen, RecLen : LongInt;
+  U, Nm, ModName : TString;
+  MaxDataFix : LongInt;
+  NoLx : TString;
+
+  Function AlignUp(X, A: LongInt): LongInt;
+  Begin AlignUp := ((X + A - 1) Div A) * A; End;
+
+  Procedure AddFix(SrcObj, SrcOfs, Kind, A, B: LongInt);
+  Var P, O : LongInt;
+  Begin
+    If SrcObj = 1 Then P := SrcOfs Div 4096 Else P := NCodePg + SrcOfs Div 4096;
+    O := SrcOfs Mod 4096;
+    If FxN + 2 > FxCap Then
+    Begin
+      K := FxCap * 2; If K < 4096 Then K := 4096;
+      GrowMem(Pointer(FxPg), FxCap, K, 4); GrowMem(Pointer(FxOff), FxCap, K, 4);
+      GrowMem(Pointer(FxKind), FxCap, K, 4); GrowMem(Pointer(FxA), FxCap, K, 4);
+      GrowMem(Pointer(FxB), FxCap, K, 4);
+      FxCap := K;
+    End;
+    FxPg^[FxN] := P; FxOff^[FxN] := O; FxKind^[FxN] := Kind; FxA^[FxN] := A; FxB^[FxN] := B;
+    Inc(FxN);
+    { champ a cheval sur deux pages : aussi dans la page suivante }
+    If O > 4092 Then
+    Begin
+      FxPg^[FxN] := P + 1; FxOff^[FxN] := O - 4096; FxKind^[FxN] := Kind; FxA^[FxN] := A; FxB^[FxN] := B;
+      Inc(FxN);
+    End;
+    If (SrcObj = 2) And (SrcOfs + 4 > MaxDataFix) Then MaxDataFix := SrcOfs + 4;
+  End;
+
+  { correction interne vers l objet qui contient la cible (valeur V) }
+  Procedure AddInt(SrcObj, SrcOfs, V : LongInt; IsData : Boolean);
+  Begin
+    If IsData Then AddFix(SrcObj, SrcOfs, 0, 2, V - DataBase)
+    Else AddFix(SrcObj, SrcOfs, 0, 1, V - CodeBase);
+  End;
+
+  Function GetCodeL(O : LongInt) : LongInt;
+  Begin
+    GetCodeL := BcCode^[O] Or (BcCode^[O + 1] Shl 8) Or (BcCode^[O + 2] Shl 16) Or (LongInt(BcCode^[O + 3]) Shl 24);
+  End;
+
+  Procedure PutCodeL(O, X : LongInt);
+  Begin
+    BcCode^[O] := Byte(X); BcCode^[O + 1] := Byte(X Shr 8);
+    BcCode^[O + 2] := Byte(X Shr 16); BcCode^[O + 3] := Byte(X Shr 24);
+  End;
+
+  Function ModIndex(Const M : TString) : LongInt;
+  Var Q : LongInt;
+  Begin
+    For Q := 0 To NMods - 1 Do
+      If ImpMod^[Q] = M Then Begin ModIndex := Q + 1; Exit; End;
+    ImpMod^[NMods] := M;
+    Inc(NMods);
+    ModIndex := NMods;
+  End;
+
+  Function DosOrd(Const N : TString) : LongInt;
+  Var Q : LongInt; UN : TString;
+  Begin
+    DosOrd := 0;
+    UN := StrUpperCase(N);
+    For Q := 1 To LX_DOS_COUNT Do
+      If StrUpperCase(LX_DOS_NAMES[Q]) = UN Then Begin DosOrd := LX_DOS_ORDS[Q]; Exit; End;
+  End;
+
+  Function ProcNameOfs(Const N : TString) : LongInt;
+  Var Q : LongInt;
+  Begin
+    For Q := 0 To NImpNames - 1 Do
+      If ImpNameBuf^[Q] = N Then Begin ProcNameOfs := ImpNameOfs^[Q]; Exit; End;
+    ImpNameBuf^[NImpNames] := N;
+    ImpNameOfs^[NImpNames] := ImpTabLen;
+    ImpTabLen := ImpTabLen + 1 + Length(N);
+    ProcNameOfs := ImpNameOfs^[NImpNames];
+    Inc(NImpNames);
+  End;
+
+  Procedure WrLxStr(Const S : TString);
+  Begin
+    PEWrB(Length(S)); PEWrStrNoZ(S);
+  End;
+
+Begin
+  FxN := 0; FxCap := 0;
+  FxPg := Nil; FxOff := Nil; FxKind := Nil; FxA := Nil; FxB := Nil;
+  ImpMod := Nil; GrowMem(Pointer(ImpMod), 0, BcImportCnt + 2, SizeOf(TProcStr));
+  ImpNameBuf := Nil; GrowMem(Pointer(ImpNameBuf), 0, BcImportCnt + 2, SizeOf(TProcStr));
+  ImpNameOfs := Nil; GrowMem(Pointer(ImpNameOfs), 0, BcImportCnt + 2, 4);
+  NMods := 0; NImpNames := 0; ImpTabLen := 1;   { premier octet : chaine vide }
+  MaxDataFix := 0;
+
+  { ===== disposition des objets ===== }
+  CodeLen := BcCodeLen;
+  If CodeLen < 1 Then CodeLen := 1;
+  CodeBase := PEImgBase + PE_TEXT_RVA;
+  IatSz := AlignUp(4 * (BcImportCnt + 1), 16);
+  DataBase := CodeBase + AlignUp(CodeLen, 65536);
+  DataLen := IatSz + BcDataLen;
+  StackSz := StackResDir;
+  If StackSz < $100000 Then StackSz := $100000;
+  StackSz := AlignUp(StackSz, 4096);
+  StackBase := DataBase + AlignUp(DataLen + 16, 65536);
+  NCodePg := AlignUp(CodeLen, 4096) Div 4096;
+
+  { ===== resolution des adresses (donnees du programme apres l IAT) ===== }
+  BcResolveFixups(DataBase + IatSz);
+  { references a l IAT : emplacement Slot au debut de l objet 2 }
+  For I := 0 To BcFixupCnt - 1 Do
+    If BcFixups^[I]^.Kind = BC_FIX_ABS32_IMP Then
+    Begin
+      If BcFixups^[I]^.CodeOfs + 3 >= BcCodeLen Then Continue;
+      Slot := BcFixups^[I]^.Addend;
+      If (Slot < 0) Or (Slot >= BcImportCnt) Then Slot := 0;
+      PutCodeL(BcFixups^[I]^.CodeOfs, DataBase + Slot * 4);
+    End;
+
+  { ===== corrections du code ===== }
+  For I := 0 To BcFixupCnt - 1 Do
+  Begin
+    K := BcFixups^[I]^.CodeOfs;
+    If K + 3 >= BcCodeLen Then Continue;
+    Case BcFixups^[I]^.Kind Of
+      BC_FIX_ABS32_IMP :
+        AddFix(1, K, 0, 2, GetCodeL(K) - DataBase);
+      BC_FIX_ABS32_CODE :
+        AddInt(1, K, GetCodeL(K), False);
+      BC_FIX_ABS32_DATA :
+        AddInt(1, K, GetCodeL(K), BcFindDataLabel(BcFixups^[I]^.LblName) >= 0);
+    End;
+  End;
+  { ===== corrections des donnees (constantes typees : adresses) ===== }
+  For I := 0 To BcDFixCnt - 1 Do
+  Begin
+    K := BcDFixOfs^[I];
+    If (K < 0) Or (K + 3 >= BcDataLen) Then Continue;
+    V := BcData^[K] Or (BcData^[K + 1] Shl 8) Or (BcData^[K + 2] Shl 16) Or (LongInt(BcData^[K + 3]) Shl 24);
+    If V = 0 Then Continue;
+    Nm := BcDFixLbl^[I];
+    If (Length(Nm) > 1) And (Nm[1] = '@') Then
+      AddInt(2, IatSz + K, V, BcFindDataLabel(TP_VAR_PFX + Copy(Nm, 2, 255)) >= 0)
+    Else
+      AddInt(2, IatSz + K, V, True);
+  End;
+  { ===== IAT : thunk interne (couche LXW_) ou importation ===== }
+  NoLx := '';
+  For I := 0 To BcImportCnt - 1 Do
+  Begin
+    Nm := BcImports^[I].ApiName;
+    J := BcFindLabel('_TPX_' + Nm);
+    If J >= 0 Then
+      AddFix(2, I * 4, 0, 1, J)
+    Else
+    Begin
+      ModName := StrUpperCase(BcImports^[I].DllName);
+      If Copy(ModName, Length(ModName) - 3, 4) = '.DLL' Then ModName := Copy(ModName, 1, Length(ModName) - 4);
+      K := 0;
+      If ModName = 'DOSCALLS' Then K := DosOrd(Nm);
+      If K > 0 Then AddFix(2, I * 4, 1, ModIndex(ModName), K)
+      Else
+      Begin
+        AddFix(2, I * 4, 2, ModIndex(ModName), ProcNameOfs(Nm));
+        If ModName = 'DOSCALLS' Then NoLx := NoLx + ' ' + Nm;
+      End;
+    End;
+  End;
+  If NoLx <> '' Then
+    WriteLn('OS2PC: attention, importations absentes d''OS/2 (OS2-Zero seulement) :', NoLx);
+
+  { pages de donnees : jusqu a la derniere donnee non nulle ou corrigee }
+  DataUsed := BcDataLen;
+  While (DataUsed > 0) And (BcData^[DataUsed - 1] = 0) Do Dec(DataUsed);
+  DataUsed := IatSz + DataUsed;
+  If DataUsed < MaxDataFix Then DataUsed := MaxDataFix;
+  If DataUsed < 4 Then DataUsed := 4;
+  NDataPg := AlignUp(DataUsed, 4096) Div 4096;
+  NPages := NCodePg + NDataPg;
+
+  { -asm : carte des sous-programmes (deplacement dans l objet de code -> nom) }
+  If Opts.AsmOutput Then
+  Begin
+    Assign(PEBinF, ReplaceExt(FileName, '.map'));
+    {$I-} Rewrite(PEBinF, 1); {$I+}
+    If IOResult = 0 Then
+    Begin
+      PEOutReset;
+      For I := 0 To BcLabelCnt - 1 Do
+        If BcLabels^[I]^.Offset >= 0 Then
+        Begin
+          PEWrStrNoZ(MapHex8(BcLabels^[I]^.Offset) + ' ' + BcLabels^[I]^.Name);
+          PEWrB(13); PEWrB(10);
+        End;
+      PEFlush;
+      Close(PEBinF);
+    End;
+  End;
+
+  { point d entree }
+  EntryOfs := BcFindLabel('_LXENTRY');
+  If EntryOfs < 0 Then
+  Begin
+    MainOfs := BcFindLabel(TP_FUNC_PFX + 'Main');
+    If MainOfs < 0 Then MainOfs := 0;
+    EntryOfs := MainOfs;
+  End;
+
+  { ===== tri des corrections par page (comptage) ===== }
+  PgCnt := Nil; GrowMem(Pointer(PgCnt), 0, NPages + 2, 4);
+  PgStart := Nil; GrowMem(Pointer(PgStart), 0, NPages + 2, 4);
+  Order := Nil; GrowMem(Pointer(Order), 0, FxN + 1, 4);
+  For I := 0 To NPages + 1 Do PgCnt^[I] := 0;
+  For I := 0 To FxN - 1 Do
+    If (FxPg^[I] >= 0) And (FxPg^[I] < NPages) Then Inc(PgCnt^[FxPg^[I]]);
+  K := 0;
+  For I := 0 To NPages - 1 Do Begin PgStart^[I] := K; K := K + PgCnt^[I]; PgCnt^[I] := 0; End;
+  For I := 0 To FxN - 1 Do
+    If (FxPg^[I] >= 0) And (FxPg^[I] < NPages) Then
+    Begin
+      Order^[PgStart^[FxPg^[I]] + PgCnt^[FxPg^[I]]] := I;
+      Inc(PgCnt^[FxPg^[I]]);
+    End;
+
+  { ===== tailles des tables ===== }
+  H := $80;
+  ObjTabOfs := $C4;
+  PgTabOfs := ObjTabOfs + 3 * 24;
+  ResNameOfs := PgTabOfs + NPages * 8;
+  U := FileName;
+  For I := Length(U) DownTo 1 Do
+    If (U[I] = '/') Or (U[I] = '\') Or (U[I] = ':') Then Begin U := Copy(U, I + 1, 255); Break; End;
+  If Pos('.', U) > 0 Then U := Copy(U, 1, Pos('.', U) - 1);
+  U := StrUpperCase(U);
+  EntOfs := ResNameOfs + 1 + Length(U) + 2 + 1;
+  LoaderEnd := EntOfs + 1;
+  FixPgOfs := LoaderEnd;
+  FixRecOfs := FixPgOfs + (NPages + 1) * 4;
+  FixRecLen := 0;
+  For I := 0 To FxN - 1 Do
+  Begin
+    Case FxKind^[I] Of
+      0 : RecLen := 9;
+      1 : If FxB^[I] < 256 Then RecLen := 6 Else RecLen := 7;
+    Else RecLen := 7;
+    End;
+    FixRecLen := FixRecLen + RecLen;
+  End;
+  ImpModOfs := FixRecOfs + FixRecLen;
+  ImpProcOfs := ImpModOfs;
+  For I := 0 To NMods - 1 Do ImpProcOfs := ImpProcOfs + 1 + Length(ImpMod^[I]);
+  FixEnd := ImpProcOfs + ImpTabLen;
+  DataPagesOfs := AlignUp(H + FixEnd, 512);
+  NonResOfs := DataPagesOfs + CodeLen + DataUsed;
+
+  Assign(PEBinF, FileName);
+  {$I-} Rewrite(PEBinF, 1); {$I+}
+  If IOResult <> 0 Then
+    FatalError('impossible de creer ' + FileName + ' (lecteur en lecture seule, fichier en cours d''utilisation ?)');
+  PEOutReset;
+
+  { ===== MZ : en-tete et programme DOS ===== }
+  PEWrW($5A4D); PEWrW($80); PEWrW(1); PEWrW(0); PEWrW(4); PEWrW($10); PEWrW($FFFF);
+  PEWrW(0); PEWrW($B8); PEWrW(0); PEWrW(0); PEWrW(0); PEWrW($40); PEWrW(0);
+  PEPadTo($3C); PEWrD(H);
+  PEPadTo($40);
+  { push cs / pop ds / mov dx,0Eh / mov ah,9 / int 21h / mov ax,4C01h / int 21h }
+  PEWrB($0E); PEWrB($1F); PEWrB($BA); PEWrW($000E); PEWrB($B4); PEWrB($09); PEWrB($CD); PEWrB($21);
+  PEWrB($B8); PEWrW($4C01); PEWrB($CD); PEWrB($21);
+  PEWrStrNoZ('Ce programme exige OS/2.'#13#10'$');
+  PEPadTo(H);
+
+  { ===== en-tete LX ===== }
+  PEWrB(Ord('L')); PEWrB(Ord('X')); PEWrB(0); PEWrB(0);
+  PEWrD(0);                       { niveau du format }
+  PEWrW(2); PEWrW(1);             { 80386, OS/2 }
+  PEWrD(0);                       { version du module }
+  PEWrD($00000200);               { programme, compatible avec les fenetres PM (VIO) }
+  PEWrD(NPages);
+  PEWrD(1); PEWrD(EntryOfs);      { EIP : objet 1 }
+  PEWrD(3); PEWrD(StackSz);       { ESP : objet 3 (haut de la pile) }
+  PEWrD(4096); PEWrD(0);          { taille des pages, decalage }
+  PEWrD(FixEnd - FixPgOfs); PEWrD(0);
+  PEWrD(LoaderEnd - ObjTabOfs); PEWrD(0);
+  PEWrD(ObjTabOfs); PEWrD(3);
+  PEWrD(PgTabOfs); PEWrD(0);
+  PEWrD(ResNameOfs); PEWrD(0);    { ressources : aucune }
+  PEWrD(ResNameOfs); PEWrD(EntOfs);
+  PEWrD(0); PEWrD(0);             { directives }
+  PEWrD(FixPgOfs); PEWrD(FixRecOfs);
+  PEWrD(ImpModOfs); PEWrD(NMods);
+  PEWrD(ImpProcOfs); PEWrD(0);
+  PEWrD(DataPagesOfs); PEWrD(0);
+  PEWrD(NonResOfs); PEWrD(1 + 8 + 2 + 1); PEWrD(0);
+  PEWrD(2);                       { objet des donnees automatiques }
+  PEWrD(0); PEWrD(0); PEWrD(0); PEWrD(0);
+  PEWrD(0); PEWrD(StackSz);       { tas, pile }
+  PEPadTo(H + ObjTabOfs);
+
+  { ===== objets ===== }
+  PEWrD(CodeLen); PEWrD(CodeBase); PEWrD($2005); PEWrD(1); PEWrD(NCodePg); PEWrD(0);
+  PEWrD(AlignUp(DataLen + 16, 4096)); PEWrD(DataBase); PEWrD($2003); PEWrD(NCodePg + 1); PEWrD(NDataPg); PEWrD(0);
+  PEWrD(StackSz); PEWrD(StackBase); PEWrD($2003); PEWrD(NPages); PEWrD(0); PEWrD(0);
+  { ===== pages ===== }
+  For I := 0 To NCodePg - 1 Do
+  Begin
+    PEWrD(I * 4096);
+    If I < NCodePg - 1 Then PEWrW(4096) Else PEWrW(CodeLen - I * 4096);
+    PEWrW(0);
+  End;
+  K := CodeLen;
+  For I := 0 To NDataPg - 1 Do
+  Begin
+    PEWrD(K + I * 4096);
+    If I < NDataPg - 1 Then PEWrW(4096) Else PEWrW(DataUsed - I * 4096);
+    PEWrW(0);
+  End;
+  { ===== noms residents, points d entree ===== }
+  WrLxStr(U); PEWrW(0); PEWrB(0);
+  PEWrB(0);
+  { ===== section des corrections ===== }
+  K := 0;
+  For Pg := 0 To NPages Do
+  Begin
+    PEWrD(K);
+    If Pg < NPages Then
+      For J := PgStart^[Pg] To PgStart^[Pg] + PgCnt^[Pg] - 1 Do
+      Begin
+        I := Order^[J];
+        Case FxKind^[I] Of
+          0 : RecLen := 9;
+          1 : If FxB^[I] < 256 Then RecLen := 6 Else RecLen := 7;
+        Else RecLen := 7;
+        End;
+        K := K + RecLen;
+      End;
+  End;
+  For Pg := 0 To NPages - 1 Do
+    For J := PgStart^[Pg] To PgStart^[Pg] + PgCnt^[Pg] - 1 Do
+    Begin
+      I := Order^[J];
+      PEWrB($07);
+      Case FxKind^[I] Of
+        0 :
+          Begin
+            PEWrB($10); PEWrW(FxOff^[I] And $FFFF);
+            PEWrB(FxA^[I]); PEWrD(FxB^[I]);
+          End;
+        1 :
+          If FxB^[I] < 256 Then
+          Begin
+            PEWrB($81); PEWrW(FxOff^[I] And $FFFF); PEWrB(FxA^[I]); PEWrB(FxB^[I]);
+          End
+          Else
+          Begin
+            PEWrB($01); PEWrW(FxOff^[I] And $FFFF); PEWrB(FxA^[I]); PEWrW(FxB^[I]);
+          End;
+      Else
+        Begin
+          PEWrB($02); PEWrW(FxOff^[I] And $FFFF); PEWrB(FxA^[I]); PEWrW(FxB^[I]);
+        End;
+      End;
+    End;
+  For I := 0 To NMods - 1 Do WrLxStr(ImpMod^[I]);
+  PEWrB(0);
+  For I := 0 To NImpNames - 1 Do WrLxStr(ImpNameBuf^[I]);
+  PEPadTo(DataPagesOfs);
+  { ===== pages de donnees : code, puis IAT et donnees ===== }
+  For I := 0 To CodeLen - 1 Do
+    If I < BcCodeLen Then PEWrB(BcCode^[I]) Else PEWrB(0);
+  For I := 0 To DataUsed - 1 Do
+  Begin
+    If I < IatSz Then
+    Begin
+      { emplacement de l IAT : la correction ecrit l adresse }
+      PEWrB(0);
+    End
+    Else If I - IatSz < BcDataLen Then PEWrB(BcData^[I - IatSz])
+    Else PEWrB(0);
+  End;
+  { ===== noms non residents : description ===== }
+  WrLxStr('OS2-Zero'); PEWrW(0); PEWrB(0);
+  PEFlush;
+  Close(PEBinF);
+  If Not Opts.Quiet Then
+    WriteLn('LX : ', NCodePg, ' pages de code, ', NDataPg, ' pages de donnees, ', FxN,
+            ' corrections, ', BcImportCnt, ' importations');
 End;
 
 Procedure WritePEFile(FileName: TString);
@@ -62233,6 +65646,11 @@ Begin
   E('CMP EDX,ECX'); E('JB ' + R('M64_CLT')); E('JA ' + R('M64_CGT'));
   E('CMP EAX,EBX'); E('JB ' + R('M64_CLT')); E('JA ' + R('M64_CGT'));
   E('XOR EAX,EAX'); E('RET');
+  { U64TOSTR : EDX:EAX non signe (QWord) -> NUMBUF (ASCIIZ) }
+  L('U64TOSTR');
+  E('PUSHAD');
+  E('LEA EDI,[NUMBUF]');
+  E('JMP ' + R('M64_TSP'));
   { I64TOSTR : EDX:EAX -> NUMBUF (ASCIIZ) }
   L('I64TOSTR');
   E('PUSHAD');
@@ -62405,6 +65823,55 @@ Begin
   L('AFZ_G');
   E('CALL ' + R('ASTRFROM'));
   E('POP ECX'); E('RET');
+  { APOS : position (1..) de EDI/EDX (sous-chaine) dans ESI/ECX, ou 0 ;
+    les longueurs font foi (#0 compris) ; sous-chaine vide -> 0 }
+  L('APOS');
+  E('PUSH EBX'); E('PUSH ESI'); E('PUSH EDI'); E('PUSH EBP');
+  E('XOR EAX,EAX');
+  E('TEST EDX,EDX'); E('JLE ' + R('APS_X'));
+  E('MOV EBP,ESI');
+  E('SUB ECX,EDX'); E('JL ' + R('APS_X'));
+  L('APS_L');
+  E('PUSH ECX'); E('PUSH ESI'); E('PUSH EDI');
+  E('MOV ECX,EDX');
+  L('APS_C');
+  E('MOVZX EAX,BYTE PTR [ESI]'); E('MOVZX EBX,BYTE PTR [EDI]');
+  E('CMP EAX,EBX'); E('JNE ' + R('APS_N'));
+  E('INC ESI'); E('INC EDI'); E('DEC ECX'); E('JNZ ' + R('APS_C'));
+  E('POP EDI'); E('POP ESI'); E('POP ECX');
+  E('MOV EAX,ESI'); E('SUB EAX,EBP'); E('INC EAX');
+  E('JMP ' + R('APS_X'));
+  L('APS_N');
+  E('POP EDI'); E('POP ESI'); E('POP ECX');
+  E('INC ESI'); E('DEC ECX'); E('JGE ' + R('APS_L'));
+  E('XOR EAX,EAX');
+  L('APS_X');
+  E('POP EBP'); E('POP EDI'); E('POP ESI'); E('POP EBX'); E('RET');
+  { ASTRCMP : comparer deux AnsiString ESI / EDI (donnees, ou 0 = vide)
+    selon leurs longueurs (les #0 comptent, pas de limite de 511) ;
+    EAX < 0, = 0 ou > 0 }
+  L('ASTRCMP');
+  E('PUSH ESI'); E('PUSH EDI'); E('PUSH ECX'); E('PUSH EDX'); E('PUSH EBX');
+  E('XOR ECX,ECX'); E('TEST ESI,ESI'); E('JZ ' + R('ACM_1'));
+  E('MOV ECX,DWORD PTR [ESI-4]');
+  L('ACM_1');
+  E('XOR EDX,EDX'); E('TEST EDI,EDI'); E('JZ ' + R('ACM_2'));
+  E('MOV EDX,DWORD PTR [EDI-4]');
+  L('ACM_2');
+  E('MOV EBX,ECX'); E('CMP EBX,EDX'); E('JLE ' + R('ACM_3'));
+  E('MOV EBX,EDX');
+  L('ACM_3');
+  E('MOV EAX,ECX'); E('SUB EAX,EDX'); E('PUSH EAX');
+  L('ACM_L');
+  E('TEST EBX,EBX'); E('JZ ' + R('ACM_E'));
+  E('MOVZX EAX,BYTE PTR [ESI]'); E('MOVZX ECX,BYTE PTR [EDI]');
+  E('SUB EAX,ECX'); E('JNZ ' + R('ACM_R'));
+  E('INC ESI'); E('INC EDI'); E('DEC EBX'); E('JMP ' + R('ACM_L'));
+  L('ACM_E');
+  E('MOV EAX,DWORD PTR [ESP]');
+  L('ACM_R');
+  E('ADD ESP,4');
+  E('POP EBX'); E('POP EDX'); E('POP ECX'); E('POP EDI'); E('POP ESI'); E('RET');
   { ASTRCONCAT : ESI/ECX + EDI/EDX -> EAX temporaire }
   L('ASTRCONCAT');
   E('PUSH ECX'); E('PUSH ESI'); E('PUSH EDI');
@@ -62490,7 +65957,35 @@ Begin
   E('POPAD'); E('RET');
   L('DSL_A');
   E('MOV EBP,ECX');                     { longueur }
-  E('MOV EAX,ECX'); E('IMUL EAX,EDX'); E('MOV ECX,EAX');
+  { tableau unique (compteur 1) dont le bloc a la place : sur place }
+  E('MOV ESI,DWORD PTR [EBX]');
+  E('TEST ESI,ESI'); E('JZ ' + R('DSL_N'));
+  E('CMP DWORD PTR [ESI-8],1'); E('JNE ' + R('DSL_N'));
+  E('PUSH EDX');
+  E('LEA EAX,[ESI-8]'); E('PUSH EAX'); E('PUSH 0'); E('PUSH DWORD PTR [HHEAP]');
+  E('CALL HeapSize');
+  E('POP EDX');
+  E('SUB EAX,12');                      { octets disponibles }
+  E('MOV ECX,EBP'); E('IMUL ECX,EDX');  { octets demandes }
+  E('CMP EAX,ECX'); E('JL ' + R('DSL_N'));
+  E('MOV EDI,DWORD PTR [ESI-4]'); E('INC EDI');   { ancienne longueur }
+  E('CMP EDI,EBP'); E('JGE ' + R('DSL_I'));
+  E('IMUL EDI,EDX'); E('SUB ECX,EDI');  { nouveaux elements a zero }
+  E('ADD EDI,ESI'); E('XOR EAX,EAX'); E('REP STOSB');
+  L('DSL_I');
+  E('LEA ECX,[EBP-1]'); E('MOV DWORD PTR [ESI-4],ECX');
+  E('POPAD'); E('RET');
+  { nouveau bloc ; un tableau qui grandit recoit 50 % de reserve (les
+    SetLength(A, Length(A) + 1) successifs ne recopient plus tout) }
+  L('DSL_N');
+  E('MOV ECX,EBP');
+  E('MOV ESI,DWORD PTR [EBX]');
+  E('TEST ESI,ESI'); E('JZ ' + R('DSL_B'));
+  E('MOV EAX,DWORD PTR [ESI-4]'); E('INC EAX');
+  E('CMP EAX,EBP'); E('JGE ' + R('DSL_B'));
+  E('MOV EAX,EBP'); E('SHR EAX,1'); E('ADD ECX,EAX');
+  L('DSL_B');
+  E('IMUL ECX,EDX');
   E('CALL ' + R('MGALLOC'));
   E('TEST EAX,EAX'); E('JZ ' + R('DSL_X'));
   E('LEA ECX,[EBP-1]'); E('MOV DWORD PTR [EAX-4],ECX');
@@ -62501,10 +65996,92 @@ Begin
   E('CMP ECX,EBP'); E('JLE ' + R('DSL_C')); E('MOV ECX,EBP');
   L('DSL_C');
   E('IMUL ECX,EDX'); E('REP MOVSB');
+  { ancien tableau partage (compteur > 1) : il garde ses elements ; les
+    champs geres recopies (table en EAX a l'appel, [ESP+28] apres PUSHAD)
+    recoivent une reference de plus }
+  E('MOV ESI,DWORD PTR [EBX]');
+  E('CMP DWORD PTR [ESI-8],1'); E('JLE ' + R('DSL_S'));
+  E('MOV EDI,DWORD PTR [ESP+28]');
+  E('TEST EDI,EDI'); E('JZ ' + R('DSL_S'));
+  E('MOV ECX,DWORD PTR [ESI-4]'); E('INC ECX');
+  E('CMP ECX,EBP'); E('JLE ' + R('DSL_R0')); E('MOV ECX,EBP');
+  L('DSL_R0');
+  E('PUSH EAX');
+  E('MOV ESI,EAX');
+  L('DSL_RE');
+  E('TEST ECX,ECX'); E('JZ ' + R('DSL_RD'));
+  E('PUSH ECX');
+  E('MOV ECX,DWORD PTR [EDI]');
+  E('LEA EBP,[EDI+4]');
+  L('DSL_RF');
+  E('TEST ECX,ECX'); E('JZ ' + R('DSL_RG'));
+  E('MOV EAX,DWORD PTR [EBP]');
+  E('MOV EAX,DWORD PTR [ESI+EAX]');
+  E('CALL ' + R('MGADDREF'));
+  E('ADD EBP,4'); E('DEC ECX'); E('JMP ' + R('DSL_RF'));
+  L('DSL_RG');
+  E('POP ECX');
+  E('ADD ESI,EDX'); E('DEC ECX'); E('JMP ' + R('DSL_RE'));
+  L('DSL_RD');
+  E('POP EAX');
   L('DSL_S');
   E('CALL ' + R('MGASSIGN'));
   L('DSL_X');
   E('POPAD'); E('RET');
+  { DYNCOPY : ESI = donnees du tableau (ou nil), EDX = index (0..),
+    ECX = nombre, EAX = taille d un element -> EAX nouveau tableau
+    temporaire (Copy d un tableau dynamique) }
+  L('DYNCOPY');
+  E('PUSH EBX'); E('PUSH EDI'); E('PUSH EBP');
+  E('MOV EBP,EAX');
+  E('TEST ESI,ESI'); E('JZ ' + R('DCP_N'));
+  E('MOV EAX,DWORD PTR [ESI-4]'); E('INC EAX');
+  E('TEST EDX,EDX'); E('JGE ' + R('DCP_A')); E('XOR EDX,EDX');
+  L('DCP_A');
+  E('CMP EDX,EAX'); E('JGE ' + R('DCP_N'));
+  E('SUB EAX,EDX');
+  E('CMP ECX,EAX'); E('JLE ' + R('DCP_B')); E('MOV ECX,EAX');
+  L('DCP_B');
+  E('TEST ECX,ECX'); E('JLE ' + R('DCP_N'));
+  E('MOV EBX,ECX');
+  E('IMUL EDX,EBP'); E('ADD ESI,EDX');
+  E('IMUL ECX,EBP');
+  E('PUSH ECX');
+  E('CALL ' + R('MGALLOC'));
+  E('POP ECX');
+  E('TEST EAX,EAX'); E('JZ ' + R('DCP_N'));
+  E('LEA EDX,[EBX-1]'); E('MOV DWORD PTR [EAX-4],EDX');
+  E('MOV EDI,EAX'); E('REP MOVSB');
+  { champs geres des elements recopies (table : EDI a l'appel, [ESP+4]) :
+    une reference de plus, la source les garde }
+  E('MOV EDI,DWORD PTR [ESP+4]');
+  E('TEST EDI,EDI'); E('JZ ' + R('DCP_T'));
+  E('PUSH EAX');
+  E('MOV ESI,EAX'); E('MOV ECX,EBX');
+  L('DCP_RE');
+  E('TEST ECX,ECX'); E('JZ ' + R('DCP_RD'));
+  E('PUSH ECX');
+  E('MOV ECX,DWORD PTR [EDI]');
+  E('LEA EDX,[EDI+4]');
+  L('DCP_RF');
+  E('TEST ECX,ECX'); E('JZ ' + R('DCP_RG'));
+  E('MOV EAX,DWORD PTR [EDX]');
+  E('MOV EAX,DWORD PTR [ESI+EAX]');
+  E('CALL ' + R('MGADDREF'));
+  E('ADD EDX,4'); E('DEC ECX'); E('JMP ' + R('DCP_RF'));
+  L('DCP_RG');
+  E('POP ECX');
+  E('ADD ESI,EBP'); E('DEC ECX'); E('JMP ' + R('DCP_RE'));
+  L('DCP_RD');
+  E('POP EAX');
+  L('DCP_T');
+  E('CALL ' + R('ASTRTEMP'));
+  E('JMP ' + R('DCP_X'));
+  L('DCP_N');
+  E('XOR EAX,EAX');
+  L('DCP_X');
+  E('POP EBP'); E('POP EDI'); E('POP EBX');
+  E('RET');
   { ASTRCOPY : ESI = caracteres, ECX = longueur, EDX = index (1..),
     EAX = nombre -> EAX temporaire (Copy) }
   L('ASTRCOPY');
@@ -62667,6 +66244,77 @@ Begin
   End;
 End;
 
+{ -COS2LX : la couche LX_RT_LINES est lue par le lexeur (lignes 900001 }
+{ et suivantes) puis ses jetons sont deplaces apres Program nom; et    }
+{ la clause Uses du programme : ses routines LXW_ remplacent les API   }
+{ Win32 du runtime (voir EmitOs2LxThunks et WriteLXFile).              }
+Procedure Os2LxInjectPrelude;
+Var Start, Fin, P, L, I : LongInt; SvH : Boolean;
+    Tmp : ^TArr_TokenPool; TB : ^TArr_TokVariantCase;
+Begin
+  Start := TokenCount;
+  SvH := LexHPlus;
+  LexHPlus := False;
+  LexClose;
+  LexLxActive := True;
+  LexLxIdx := 0;
+  LexInit;
+  LexLineNo := 900000 + LexLineNo;
+  Repeat
+    LexNextToken;
+    If CurToken.Kind <> TK_EOF Then TokenPoolAdd(CurToken);
+  Until CurToken.Kind = TK_EOF;
+  LexLxActive := False;
+  LexHPlus := SvH;
+  Fin := TokenCount;
+  L := Fin - Start;
+  If L <= 0 Then Exit;
+  { point d insertion : apres Program nom [(...)] ; puis Uses ... ; }
+  P := 0;
+  If (Start > 0) And (StrUpperCase(TokenPool^[0]^.Val) = 'PROGRAM') Then
+  Begin
+    While (P < Start) And Not ((TokenPool^[P]^.Kind = TK_PUNCT) And TokIsP(P, ';')) Do Inc(P);
+    Inc(P);
+  End;
+  If (P < Start) And ((TokenPool^[P]^.Kind = TK_IDENT) Or (TokenPool^[P]^.Kind = TK_KEYWORD)) And
+     (StrUpperCase(TokenPool^[P]^.Val) = 'USES') Then
+  Begin
+    While (P < Start) And Not ((TokenPool^[P]^.Kind = TK_PUNCT) And TokIsP(P, ';')) Do Inc(P);
+    Inc(P);
+  End;
+  If P > Start Then P := Start;
+  { rotation des pointeurs de jetons : [P, Start) [Start, Fin) -> [Start, Fin) [P, Start) }
+  GetMem(Tmp, L * SizeOf(Pointer));
+  GetMem(TB, L * 3);
+  For I := 0 To L - 1 Do
+  Begin
+    Tmp^[I] := TokenPool^[Start + I];
+    TB^[I] := TokHPlus^[Start + I];
+    TB^[L + I] := TokIsTry^[Start + I];
+    TB^[2 * L + I] := TokVariantCase^[Start + I];
+  End;
+  For I := Start - 1 DownTo P Do
+  Begin
+    TokenPool^[I + L] := TokenPool^[I];
+    TokHPlus^[I + L] := TokHPlus^[I];
+    TokIsTry^[I + L] := TokIsTry^[I];
+    TokVariantCase^[I + L] := TokVariantCase^[I];
+  End;
+  For I := 0 To L - 1 Do
+  Begin
+    TokenPool^[P + I] := Tmp^[I];
+    TokHPlus^[P + I] := TB^[I];
+    TokIsTry^[P + I] := TB^[L + I];
+    TokVariantCase^[P + I] := TB^[2 * L + I];
+  End;
+  FreeMem(Tmp, L * SizeOf(Pointer));
+  FreeMem(TB, L * 3);
+  For I := 0 To IoSwitchCnt - 1 Do
+    If IoSwitchPos^[I] >= P Then IoSwitchPos^[I] := IoSwitchPos^[I] + L;
+  For I := 0 To RangeSwitchCnt - 1 Do
+    If RangeSwitchPos^[I] >= P Then RangeSwitchPos^[I] := RangeSwitchPos^[I] + L;
+End;
+
 { Avant l analyse : Library nom; -> Program nom; et retrait de la    }
 { clause exports a, b Name 'c', ...; (memorisee dans ExpNames)       }
 Procedure Os2PrepareLibrary;
@@ -62725,7 +66373,7 @@ Begin
       { retirer les jetons Start..J (point-virgule compris) }
       Removed := J - Start + 1;
       If J >= TokenCount Then Removed := TokenCount - Start;
-      For J := Start To TokenCount - Removed - 1 Do TokenPool^[J]^ := TokenPool^[J + Removed]^;
+      For J := Start To TokenCount - Removed - 1 Do TokMove(J, J + Removed);
       TokenCount := TokenCount - Removed;
       For J := 0 To IoSwitchCnt - 1 Do
         If IoSwitchPos^[J] > Start Then IoSwitchPos^[J] := IoSwitchPos^[J] - Removed;
@@ -62876,6 +66524,103 @@ Begin
             ' ecrites en Pascal, ', Missing, ' non disponibles)');
 End;
 
+{ ============================================================ }
+{ -COS2LX : couche d execution OS/2 native                      }
+{ ============================================================ }
+{ Chaque importation du runtime (API de style Win32) qui a une   }
+{ fonction LXW_nom dans la couche LX_RT_LINES devient un thunk   }
+{ _TPX_nom (stdcall -> convention d OS2PC, comme pour le noyau). }
+{ Les autres importations (API Dos* declarees External) restent  }
+{ des importations de DOSCALLS.DLL, par ordinal dans le LX.      }
+{ _LXENTRY, point d entree du LX : inscrit le gestionnaire       }
+{ d exceptions _LXXCPT (enregistrement sur la pile, FS:[0]) puis }
+{ appelle le programme. _LXXCPT (convention _System) traduit une }
+{ faute du processeur par LXW_LxXcpt et la remet au filtre du    }
+{ runtime (SetUnhandledExceptionFilter).                         }
+{ ============================================================ }
+Procedure EmitOs2LxThunks;
+Var
+  I, K, PI, N : LongInt;
+  U, Nm : TString;
+  Cdecl : Boolean;
+Begin
+  EmitBlankLine;
+  EmitComment('=== Couche d execution OS/2 (thunks stdcall -> Pascal LXW_) ===');
+  For I := 0 To BcImportCnt - 1 Do
+  Begin
+    Nm := BcImports^[I].ApiName;
+    U := StrUpperCase(Nm);
+    PI := Os2FindProc('LXW_' + U);
+    If PI < 0 Then Continue;
+    Cdecl := (U = 'SPRINTF') Or (U = 'STRTOD');
+    N := ProcTab^[PI]^.ParamCount;
+    For K := 0 To N - 1 Do
+      If ProcTab^[PI]^.Params^[K].Offset <> 8 + 4 * (N - 1 - K) Then
+        FatalError('LXW_' + Nm + ' : les parametres doivent etre des valeurs 32 bits');
+    EmitLabel('_TPX_' + Nm);
+    EmitInstr('PUSH EBP');
+    EmitInstr('MOV EBP,ESP');
+    EmitInstr('PUSH EBX');
+    EmitInstr('PUSH ESI');
+    EmitInstr('PUSH EDI');
+    For K := 0 To N - 1 Do
+      EmitInstr('PUSH DWORD PTR [EBP+' + IntToStr_(8 + 4 * K) + ']');
+    EmitInstr('CALL ' + ProcTab^[PI]^.MangledName);
+    If N > 0 Then EmitInstr('ADD ESP,' + IntToStr_(4 * N));
+    EmitInstr('POP EDI');
+    EmitInstr('POP ESI');
+    EmitInstr('POP EBX');
+    EmitInstr('POP EBP');
+    If (N > 0) And Not Cdecl Then EmitInstr('RET ' + IntToStr_(4 * N))
+    Else EmitInstr('RET');
+  End;
+  { point d entree : [ESP+4] module, [ESP+12] environnement, [ESP+16] ligne de commande }
+  EmitBlankLine;
+  EmitLabel('_LXENTRY');
+  EmitInstr('MOV ECX,DWORD PTR [ESP+12]');
+  EmitInstr('MOV EDX,DWORD PTR [ESP+16]');
+  EmitInstr('PUSH OFFSET _LXXCPT');
+  EmitInstr('PUSH -1');
+  EmitInstr('MOV EAX,ESP');
+  EmitInstr('PUSH EAX');
+  EmitInstr('PUSH ECX');
+  EmitInstr('PUSH EDX');
+  PI := Os2FindProc('LXW_LXSTART');
+  If PI >= 0 Then EmitInstr('CALL ' + ProcTab^[PI]^.MangledName);
+  EmitInstr('ADD ESP,12');
+  EmitInstr('CALL ' + TP_FUNC_PFX + 'Main');
+  EmitInstr('ADD ESP,8');
+  EmitInstr('XOR EAX,EAX');
+  EmitInstr('RET');
+  { gestionnaire d exceptions (_System) : [EBP+8] rapport, [EBP+16] contexte }
+  EmitBlankLine;
+  EmitLabel('_LXXCPT');
+  EmitInstr('PUSH EBP');
+  EmitInstr('MOV EBP,ESP');
+  EmitInstr('PUSH EBX');
+  EmitInstr('PUSH ESI');
+  EmitInstr('PUSH EDI');
+  EmitInstr('PUSH DWORD PTR [EBP+8]');
+  EmitInstr('PUSH DWORD PTR [EBP+16]');
+  PI := Os2FindProc('LXW_LXXCPT');
+  If PI >= 0 Then EmitInstr('CALL ' + ProcTab^[PI]^.MangledName)
+  Else EmitInstr('XOR EAX,EAX');
+  EmitInstr('ADD ESP,8');
+  EmitInstr('TEST EAX,EAX');
+  EmitInstr('JZ _LXXCPT_N');
+  EmitInstr('PUSH EAX');
+  PI := Os2FindProc('LXW_LXFILT');
+  If PI >= 0 Then EmitInstr('CALL ' + ProcTab^[PI]^.MangledName);
+  EmitInstr('CALL EAX');
+  EmitLabel('_LXXCPT_N');
+  EmitInstr('XOR EAX,EAX');
+  EmitInstr('POP EDI');
+  EmitInstr('POP ESI');
+  EmitInstr('POP EBX');
+  EmitInstr('POP EBP');
+  EmitInstr('RET');
+End;
+
 { ------------------------------------------------------------ }
 { CheckRedeclared : identificateurs declares deux fois dans une }
 { meme portee (Turbo Pascal : Duplicate identifier). Doublons   }
@@ -63017,6 +66762,10 @@ Begin
     Exit;
   End;
 
+  { -COS2LX : couche d execution OS/2 native (LXW_...) }
+  If Opts.Os2Lx Then
+    Os2LxInjectPrelude;
+
   { OS/2 : Library et clause exports }
   Os2PrepareLibrary;
   If IsLibrary And (StrUpperCase(ExtractExt(Opts.OutFile)) = '.EXE') And
@@ -63050,6 +66799,8 @@ Begin
   { DLL OS/2-0 : liee dans la region des DLL du noyau (00C00000h par
     defaut, ou base fixee par la directive IMAGEBASE) }
   If IsLibrary Then PEImgBase := OS2_DLL_BASE;
+  { -COS2LX : objet de code a 00010000h, comme les programmes d OS/2 }
+  If Opts.Os2Lx Then PEImgBase := LX_CODE_BASE - PE_TEXT_RVA;
   If (ImageBaseDir <> 0) And (Opts.DestTarget <> DEST_OS2KRNL) Then PEImgBase := ImageBaseDir;
 
   { Initialiser les variables de l emetteur (TODO 07) }
@@ -63186,7 +66937,7 @@ Begin
         EmitInstr('RET');
         EmitLabel(TP_RT_PFX + 'RAISE_U');
         EmitInstr('MOV EAX,217');
-        EmitInstr('CALL ' + TP_RT_PFX + 'RTERROR');
+        EmitInstr('JMP ' + TP_RT_PFX + 'RTERROR');
       End;
 
       { Emettre les routines runtime interruptions (TODO 23) }
@@ -63198,6 +66949,9 @@ Begin
       EmitOs2KrnlThunks;
     { OS/2-0 : souches des importations External 'DLL', exportations }
     EmitOs2DllStubs;
+    { -COS2LX : API du runtime ecrites en Pascal (LXW_...), entree LX }
+    If Opts.Os2Lx Then
+      EmitOs2LxThunks;
     If IsLibrary Then
       EmitOs2LibExports;
 
@@ -63329,6 +67083,12 @@ Begin
       WriteCray1AbsFile(Opts.OutFile);
       If Opts.Verbose Then
         WriteLn('  Cray-1 COS Absolute Binary genere : ', Opts.OutFile);
+    End
+    Else If Opts.Os2Lx Then
+    Begin
+      WriteLXFile(Opts.OutFile);
+      If Opts.Verbose Then
+        WriteLn('  LX OS/2 genere : ', Opts.OutFile);
     End
     Else
     Begin
