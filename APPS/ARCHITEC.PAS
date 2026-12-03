@@ -541,8 +541,8 @@ Begin
     '|IRQ 6  26h disquette 765 (DMA 2)|IRQ 12 2Ch souris PS/2, molette|masques initiaux F8h et ' +
     'FFh|disques, CD, r'#130'seau : sans IRQ');
   ArCmd('B|6|157|300|112|B|Stockage|IDE PIO 1F0h/170h, LBA 28, rep insw|AHCI (PCI 010601h, BAR5) DM' +
-    'A 25h/35h|ATAPI : PACKET A0h, READ(10) 2 Ko|INT 13h '#130'tendue (cl'#130's USB) : BIOS|disquette : ' +
-    '500/1000/250/300 kbit/s|cache CD : 16 x 2 Ko');
+    'A 25h/35h|ATAPI : PACKET A0h, READ(10) 32 Ko|INT 13h '#130'tendue (cl'#130's USB) : BIOS|disquette : ' +
+    '500/1000/250/300 kbit/s|cache CD 16 x 2 Ko, avance 32 Ko');
   ArCmd('B|6|277|300|121|Y|Bus et divers|PCI m'#130'canisme 1 : CF8h/CFCh|CMOS 70h/71h : horloge, disque' +
     'tte|haut-parleur : PIT canal 2, port 61h|Ctrl+Alt+Suppr sans bureau : 64h=FEh|FPU : CR0.NE' +
     ' -> TRAP 0010 (#MF)|FNSAVE/FRSTOR '#133' chaque bascule');
