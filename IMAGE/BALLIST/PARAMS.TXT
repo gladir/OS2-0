@@ -1,0 +1,6 @@
+# Parametres pour COMSOL -paramfile : une ligne nom=valeur
+# (-pindex choisit les lignes, comptees sans les commentaires)
+gauche=400
+droite=300
+source=50000
+n=30
