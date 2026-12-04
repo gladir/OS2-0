@@ -1129,6 +1129,9 @@ Begin
           { dossier Outils IA : Python 3 (DEV-COOLS), Sumy (OCR-0) et
             l'Agent conversationnel (LLAMA-CLI du depot VIE) }
           (U = 'PYTHON3.EXE') Or (U = 'SUMY.EXE') Or (U = 'AGENTIA.EXE') Or
+          { dossier Technologie : Soufflerie (AVIONIX) et ses profils d'aile
+            .PRO, VCCTL (CIMENT-0) et ses projets .VCT }
+          (U = 'SOUFFLE.EXE') Or (Pos('.PRO', U) > 0) Or (U = 'VCCTL.EXE') Or (Pos('.VCT', U) > 0) Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

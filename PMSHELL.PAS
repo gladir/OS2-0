@@ -189,9 +189,11 @@ Const
   IC_MARSIEN = 129; IC_CORELDRW = 130; IC_PSP = 131;
   { dossier Outils IA : Python 3, Sumy (resume), Agent conversationnel }
   OB_AITOOLS = 42; IC_PYTHON = 132; IC_SUMY = 133; IC_AGENTIA = 134;
+  { dossier Technologie : Soufflerie (AVIONIX) et VCCTL (CIMENT-0) }
+  OB_TECHNO = 43; IC_SOUFFLE = 135; IC_VCCTL = 136;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
-  VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16;
+  VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
   { controles du carnet des parametres }
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005;
   BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_AUTORADIOBUTTON = 4; SS_TEXT = 1; SS_GROUPBOX = 2;
@@ -1231,7 +1233,7 @@ Begin
     OB_COUNTRY : Icon := IC_GLOBE;
     OB_COLORS : Icon := IC_PALETTE;
     OB_LANG : Icon := IC_LANG;
-    OB_GAMES, OB_MMFOLDER, OB_DEVKIT, OB_PRODUCT, OB_LEISURE, OB_SCIENCE, OB_NETTOOLS, OB_AITOOLS : Icon := IC_FOLDER;
+    OB_GAMES, OB_MMFOLDER, OB_DEVKIT, OB_PRODUCT, OB_LEISURE, OB_SCIENCE, OB_NETTOOLS, OB_AITOOLS, OB_TECHNO : Icon := IC_FOLDER;
   Else
     Icon := IC_FILE;
   End;
@@ -1502,7 +1504,7 @@ Begin
   End;
   Case It(K)^.Obj Of
     OB_DIR, OB_SYS, OB_DRIVES, OB_TEMPLATES, OB_GAMES, OB_DEVKIT, OB_PRODUCT, OB_MMFOLDER, OB_LEISURE, OB_SCIENCE,
-    OB_NETTOOLS, OB_AITOOLS, OB_SETUP : SortCat := 0;
+    OB_NETTOOLS, OB_AITOOLS, OB_TECHNO, OB_SETUP : SortCat := 0;
     OB_GAME :
       Begin
         G := GameGenre(It(K)^.Path);
@@ -1605,6 +1607,9 @@ Begin
         If FileExists('C:\ASTRO.EXE') Or FileExists('C:\SIMUPLAN.EXE') Or FileExists('C:\CS3DA.EXE') Or
            FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_SCIENCE, 'Science', '');
+        { Technologie (entre Science et les outils) : Soufflerie et VCCTL }
+        If FileExists('C:\SOUFFLE.EXE') Or FileExists('C:\VCCTL.EXE') Then
+          Dummy := NewItem(V, IC_FOLDER, OB_TECHNO, 'Technologie', '');
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
            FileExists('C:\SSHSRV.EXE') Then
@@ -1864,6 +1869,16 @@ Begin
           Dummy := NewItem(V, IC_SUMY, OB_GAME, 'R'#130'sum'#130' automatique (Sumy)', 'C:\SUMY.EXE');
         If FileExists('C:\PYTHON3.EXE') Then
           Dummy := NewItem(V, IC_PYTHON, OB_GAME, 'Python 3', 'C:\PYTHON3.EXE');
+      End;
+    VK_TECHNO :
+      Begin
+        { Technologie : Soufflerie (SOUFFLE.PAS du depot AVIONIX, profils
+          d'aile .PRO) et VCCTL, laboratoire virtuel d'essais du ciment et
+          du beton (VCCTL.PAS du depot CIMENT-0, projets .VCT) }
+        If FileExists('C:\SOUFFLE.EXE') Then
+          Dummy := NewItem(V, IC_SOUFFLE, OB_GAME, 'Soufflerie', 'C:\SOUFFLE.EXE');
+        If FileExists('C:\VCCTL.EXE') Then
+          Dummy := NewItem(V, IC_VCCTL, OB_GAME, 'VCCTL - Ciment et b'#130'ton', 'C:\VCCTL.EXE');
       End;
     VK_SCIENCE :
       Begin
@@ -4135,6 +4150,71 @@ Begin
         GLn(Hps, X + 25, Y + 24, X + 29, Y + 28, CLR_YELLOW);
         GLn(Hps, X + 25, Y + 28, X + 29, Y + 24, CLR_YELLOW);
       End;
+    IC_SOUFFLE :
+      Begin
+        { Soufflerie : veine bleu nuit, profil d'aile blanc (bord d'attaque
+          arrondi, bord de fuite effile, legerement cabre) et filets d'air
+          cyan qui le contournent }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        For K := 0 To 18 Do
+        Begin
+          Case K Of
+            0 : R := 1;
+            1, 2 : R := 2;
+            3..8 : R := 3;
+            9..13 : R := 2;
+          Else R := 1;
+          End;
+          C := Y + 17 - (K * 3) Div 18;
+          GLn(Hps, X + 7 + K, C - R + 1 + K Div 10, X + 7 + K, C + R, CLR_WHITE);
+        End;
+        GLn(Hps, X + 7, Y + 16, X + 25, Y + 14, CLR_PALEGRAY);
+        { filet du dessus : il monte au bord d'attaque et suit l'extrados }
+        GLn(Hps, X + 2, Y + 21, X + 6, Y + 22, CLR_CYAN);
+        GLn(Hps, X + 6, Y + 22, X + 12, Y + 23, CLR_CYAN);
+        GLn(Hps, X + 12, Y + 23, X + 20, Y + 21, CLR_CYAN);
+        GLn(Hps, X + 20, Y + 21, X + 29, Y + 17, CLR_CYAN);
+        GLn(Hps, X + 2, Y + 25, X + 14, Y + 26, CLR_CYAN);
+        GLn(Hps, X + 14, Y + 26, X + 29, Y + 23, CLR_CYAN);
+        { filets du dessous : ils passent sous l'intrados }
+        GLn(Hps, X + 2, Y + 12, X + 8, Y + 11, CLR_CYAN);
+        GLn(Hps, X + 8, Y + 11, X + 18, Y + 11, CLR_CYAN);
+        GLn(Hps, X + 18, Y + 11, X + 29, Y + 11, CLR_CYAN);
+        GLn(Hps, X + 2, Y + 7, X + 29, Y + 7, CLR_CYAN);
+        { point de stagnation (bord d'attaque) en jaune }
+        GLn(Hps, X + 6, Y + 16, X + 6, Y + 17, CLR_YELLOW);
+      End;
+    IC_VCCTL :
+      Begin
+        { VCCTL : cube de microstructure (voxels de ciment gris, C-S-H
+          vert, portlandite blanche, pores bleus) en perspective }
+        For K := 0 To 3 Do
+          For R := 0 To 3 Do
+          Begin
+            Case (K * 3 + R * 5) Mod 7 Of
+              0, 4 : C := CLR_DARKGRAY;
+              1 : C := CLR_GREEN;
+              2 : C := CLR_BLUE;
+              3 : C := CLR_WHITE;
+            Else C := CLR_PALEGRAY;
+            End;
+            GBox(Hps, X + 2 + K * 5, Y + 2 + R * 5, X + 6 + K * 5, Y + 6 + R * 5, C, DRO_FILL);
+          End;
+        For K := 0 To 7 Do
+        Begin
+          GLn(Hps, X + 2 + K, Y + 22 + K, X + 21 + K, Y + 22 + K, CLR_PALEGRAY);
+          GLn(Hps, X + 22 + K, Y + 2 + K, X + 22 + K, Y + 21 + K, CLR_DARKGRAY);
+        End;
+        GLn(Hps, X + 12, Y + 25, X + 16, Y + 25, CLR_GREEN);
+        GLn(Hps, X + 24, Y + 12, X + 24, Y + 16, CLR_BLUE);
+        GLn(Hps, X + 2, Y + 21, X + 21, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 21, Y + 2, X + 21, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 21, Y + 21, X + 29, Y + 29, CLR_BLACK);
+        GLn(Hps, X + 2, Y + 21, X + 10, Y + 29, CLR_BLACK);
+        GLn(Hps, X + 10, Y + 29, X + 29, Y + 29, CLR_BLACK);
+        GLn(Hps, X + 29, Y + 10, X + 29, Y + 29, CLR_BLACK);
+        GLn(Hps, X + 21, Y + 2, X + 29, Y + 10, CLR_BLACK);
+      End;
     IC_SSHSRV :
       Begin
         { serveur (tour grise) et terminal noir a l'invite verte (>_),
@@ -5618,6 +5698,7 @@ Begin
     OB_SCIENCE : OpenFolder(VK_SCIENCE, '', 'Science');
     OB_NETTOOLS : OpenFolder(VK_NETTOOLS, '', 'Outils r'#130'seau');
     OB_AITOOLS : OpenFolder(VK_AITOOLS, '', 'Outils IA');
+    OB_TECHNO : OpenFolder(VK_TECHNO, '', 'Technologie');
     OB_SOUND :
       If FileExists('C:\DIGAUDIO.EXE') Then RunPm('C:\DIGAUDIO.EXE', QArg(It(K)^.Path)) Else OpenViewer(It(K)^.Path);
     OB_SONG : RunPm('C:\NOTATOR.EXE', QArg(It(K)^.Path));
