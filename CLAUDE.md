@@ -164,10 +164,11 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
    Multimédia, Réseau...).
 4. `PMSHELL.PAS` : l'objet dans le bon dossier (`VK_SYS`, `VK_GAMES`,
    `VK_PRODUCT`, `VK_NETTOOLS`, `VK_DEVKIT`, `VK_MM`, `VK_LEISURE`,
-   `VK_SCIENCE`...), affiché seulement si `FileExists('C:\NOM.EXE')`, avec une
+   `VK_SCIENCE`, `VK_TECHNO`, `VK_AITOOLS`...), affiché seulement si
+   `FileExists('C:\NOM.EXE')`, avec une
    icône dessinée (constante `IC_*` + son dessin dans la procédure des icônes).
    Dossiers du bureau : Système OS2-Zero, Productivité, Jeux, Multimédia,
-   Loisirs, Science, Developer Kit, Outils réseau.
+   Loisirs, Science, Technologie, Developer Kit, Outils réseau, Outils IA.
 5. `README.md` : une ligne dans le tableau « Liste des fichiers », une section
    avec des captures ; `IMAGE/LISEZMOI.TXT` : un paragraphe (ASCII, sans accents).
 6. Essai dans QEMU, captures, commit et push ; BUILD complet ; commit des ISO.

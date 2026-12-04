@@ -249,6 +249,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Agent conversationnel (dossier Outils IA du bureau) : grand modèle de langage (LLM) au format GGUF exécuté localement, avec le moteur de LLAMA-CLI.PAS du dépôt VIE (Llama, Qwen2, Phi-3, Gemma, SmolLM... ; quantifications Q4_0 à Q8_0 et K-quants) dans une fenêtre de PM aux menus d'OS/2 ; téléchargement des modèles depuis Hugging Face (liste des fichiers GGUF d'un dépôt, proxy, reprise), calcul dans un fil séparé qui laisse le bureau utilisable.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/SOUFFLE.PAS</b></td>
+			<td>Soufflerie (dossier Technologie du bureau) : SOUFFLE.PAS du dépôt AVIONIX (soufflerie 2D : écoulement de particules autour d'un profil d'aile au format .PRO, angle d'attaque, vitesse du vent, traînées, indicateur de pression) porté sur le Presentation Manager : menus d'OS/2 (Fichier, Profil, Simulation, Affichage, Aide), boîtes de dialogue grises, simulation à la minuterie ; profils Eppler EPP168 à EPP180 fournis ; <code>SOUFFLE /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/VCCTL.PAS</b></td>
+			<td>VCCTL - Laboratoire virtuel d'essais du ciment et du béton (dossier Technologie du bureau) : VCCTL.PAS du dépôt CIMENT-0 (microstructure 3D de pâte de ciment, hydratation par automate cellulaire, porosité, percolation, modules élastiques, résistance, conductivité, zone de transition) porté sur le Presentation Manager : barre de menus d'OS/2, calculs qui laissent le bureau utilisable ; projets d'exemple .VCT fournis ; mode lot <code>VCCTL /B</code> et <code>VCCTL /TEST</code>.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/GITCLI.PAS</b></td>
 			<td>Client GitHub (dossiers Outils réseau et Developer Kit du bureau) : client Git et GitHub dans le genre de GitHub Desktop, celui de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) en un seul fichier source : Git écrit en Pascal (SHA-1, zlib, objets, packs, deltas, index, fusion à trois voies), cloner, récupérer, tirer et pousser en <b>http://</b>, <b>https://</b> et <b>git://</b>, branches, historique, différences, API de GitHub.com ; <code>GITCLI /TEST</code> vérifie le tout sur COM1.</td>
 		</tr>
@@ -2798,6 +2806,63 @@ Le dossier <b>Outils IA</b> du bureau (créé s'il contient au moins un des troi
 Le calcul se fait dans un fil d'exécution à part (DosCreateThread) : les programmes du Presentation Manager ne sont pas préemptés, ce fil rend donc la main au bureau toutes les 20 ms environ (dans les produits matriciels et la lecture du fichier GGUF) et l'interface reste utilisable pendant qu'un jeton est calculé. Les deux fils se parlent par des variables simples (commande, état, anneau du texte de la réponse déjà converti d'UTF-8 en page de code 850) ; seul le fil de calcul utilise les AnsiString, dont les temporaires sont communs à tout le programme dans le runtime d'OS2PC. Les erreurs du moteur (<code>Fatal</code>) lèvent une exception rattrapée par ce fil au lieu de terminer le programme. Les réglages (dernier modèle, dossier, paramètres, invite système) sont gardés dans <code>C:\AGENTIA.INI</code> et le dernier modèle est rechargé au démarrage ; <code>AGENTIA fichier.gguf</code> charge un modèle donné.
 
 Pour le portage, OS2PC suit maintenant la sémantique de Free Pascal dans les sources en <code>{$MODE OBJFPC}</code> : commentaires entre accolades imbriqués, nom de la fonction lu comme son résultat, copie des champs gérés (AnsiString, tableaux dynamiques) des enregistrements et des tableaux, <code>CompareByte</code> et conversions <code>Single(...)</code> ; DOSCALLS.DLL garde jusqu'à 2 048 objets de mémoire (les modèles en demandent beaucoup).
+
+<h3>Technologie : Soufflerie (AVIONIX) et VCCTL (CIMENT-0)</h3>
+
+Le dossier <b>Technologie</b> du bureau, placé juste après le dossier <b>Science</b> (créé s'il contient au moins un des deux programmes), regroupe deux simulateurs d'ingénierie venus d'autres dépôts de l'auteur, chacun porté en un seul fichier source compilé par OS2PC, avec les menus, les boîtes de dialogue et l'apparence d'OS/2 Warp 3 :
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Technologie du bureau" src="IMAGE/TECHNOLOGIE.png" />
+
+<ul>
+	<li><b>Soufflerie</b> (SOUFFLE.EXE, icône d'un profil d'aile dans des lignes de courant) : soufflerie aérodynamique en deux dimensions.</li>
+	<li><b>VCCTL - Ciment et béton</b> (VCCTL.EXE, icône d'un cube de voxels) : laboratoire virtuel d'essais du ciment et du béton.</li>
+</ul>
+
+<b>La Soufflerie (APPS/SOUFFLE.PAS)</b> reprend SOUFFLE.PAS du dépôt <b>AVIONIX</b> (Turbo Pascal 7 et Free Pascal, unités Graph et Crt, menus dessinés par le programme). Un profil d'aile est lu dans un fichier <b>.PRO</b> (sections <code>$nom</code>, <code>$coord</code>, <code>$endcoord</code>) ou calculé (NACA 0012 par défaut) ; il est tourné de l'angle d'attaque et placé dans la veine d'air, où 220 particules avancent à la vitesse du vent et sont déviées le long du contour, avec une traînée de 10 positions. Les calculs et toutes les fonctions de l'original sont gardés ; pour OS/2 :
+
+<ul>
+	<li>barre de menus d'OS/2 : <b>Fichier</b> (Ouvrir un profil .PRO, Profil par défaut, Recharger, Quitter), <b>Profil</b> (Information, AoA +1°, AoA -1°, AoA = 0), <b>Simulation</b> (Démarrer, Arrêter, Réinitialiser, Vent +, Vent -), <b>Affichage</b> (Profil, Corde, Grille, Particules, Traînées, Indicateur de pression, cochés) et <b>Aide</b> (Touches, À propos), avec des choix grisés quand ils sont sans effet ;</li>
+	<li>veine d'air dessinée dans une image en mémoire recopiée par GpiDrawBits, simulation à la minuterie (40 ms) suspendue pendant les menus et les boîtes, ligne d'état (profil, angle d'attaque, vent, état) ;</li>
+	<li>boîte grise <b>Ouvrir un profil .PRO</b> (répertoires, fichiers avec leur taille), boîtes Information, Touches et À propos ; les six profils Eppler du dépôt (EPP168 à EPP180) sont copiés sur le disque ;</li>
+	<li>les touches de la version DOS (F1, F2, F3, F5, F6, Espace, + et -, 0, Pg.préc. et Pg.suiv.) et Ctrl+O ; <code>SOUFFLE fichier.PRO</code> ouvre un profil, <code>SOUFFLE /TEST</code> fait dix essais (lecture des .PRO, polygone, particules, angles extrêmes) et écrit le résultat sur COM1 ;</li>
+	<li>le profil par défaut est un vrai NACA 0012 (12 % d'épaisseur) : l'original multipliait par 50 au lieu de 500.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : la Soufflerie avec le profil Eppler 174" src="IMAGE/SOUFFLE.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/SOUFFLE_MENU.png" width="400" alt="Soufflerie : menu Affichage"><br><i>Le menu Affichage et ses coches</i></td>
+		<td align="center"><img src="IMAGE/SOUFFLE_OUVRIR.png" width="400" alt="Soufflerie : Ouvrir un profil .PRO"><br><i>La boîte Ouvrir un profil .PRO avec les profils Eppler</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/SOUFFLE_GRILLE.png" width="400" alt="Soufflerie : grille et indicateur de pression"><br><i>Grille et indicateur de pression, angle d'attaque de 6°</i></td>
+		<td align="center"><img src="IMAGE/SOUFFLE_INFO.png" width="400" alt="Soufflerie : Information du profil"><br><i>La boîte Information du profil NACA 0012</i></td>
+	</tr>
+</table>
+
+<b>VCCTL (APPS/VCCTL.PAS)</b> reprend VCCTL.PAS du dépôt <b>CIMENT-0</b>, clone du <i>Virtual Cement and Concrete Testing Laboratory</i> : choix des matériaux (ciment Portland, cendres volantes, laitier, calcaire, fumée de silice, granulats), calcul de Bogue, formulation (rapport E/L, proportions du béton), génération d'une microstructure 3D en voxels, hydratation par automate cellulaire (cinétique des phases, température, calibrage), puis propriétés : porosité, percolation, distribution des pores, modules élastiques, résistance à la compression, conductivité et diffusivité, zone de transition autour des granulats. Toutes les fonctions sont gardées, ainsi que les fichiers VCT, MIC, CSV et BMP ; pour OS/2 :
+
+<ul>
+	<li>barre de menus d'OS/2 construite par WinCreateMenu : <b>Fichier</b>, <b>Matériaux</b>, <b>Mélange</b>, <b>Hydratation</b>, <b>Propriétés</b>, <b>Vue</b> (coupes XY, XZ, YZ, vue 3D), <b>Outils</b> (Calculateur de Bogue...) et <b>Aide</b>, avec mnémoniques, coches et choix grisés ; barre d'outils, vue de la microstructure et panneau Informations (état, temps, degré d'hydratation, chaleur, porosité, phases en % du volume) ;</li>
+	<li>messages, confirmations et saisies dans des boîtes natives de PM, boîtes de paramètres, listes et graphiques dessinés dans le style d'OS/2 ;</li>
+	<li>les longs calculs (génération, hydratation, percolation, pores, conductivité) rendent la main au bureau toutes les 50 ms : on peut réduire VCCTL et travailler ailleurs pendant qu'il calcule ; Échap interrompt le calcul ;</li>
+	<li>les grilles de voxels (jusqu'à 100 × 100 × 100) sont allouées par DosAllocMem ; les calculs de virgule flottante sont protégés contre les débordements (mot de contrôle x87 d'OS2PC) ;</li>
+	<li>cinq projets d'exemple (EXEMPLE, CENDRES, LAITIER, SCELLE, ZTI .VCT) sont copiés sur le disque ; <code>VCCTL /B projet.VCT resultats.CSV</code> calcule sans fenêtre (mode lot) et <code>VCCTL /TEST</code> écrit sur COM1 un essai complet, aux mêmes valeurs que l'original compilé par Free Pascal.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : VCCTL, coupe XY de la pâte hydratée à 28 jours" src="IMAGE/VCCTL.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/VCCTL_MENU.png" width="400" alt="VCCTL : menu Matériaux"><br><i>Le menu Matériaux</i></td>
+		<td align="center"><img src="IMAGE/VCCTL_3D.png" width="400" alt="VCCTL : vue 3D"><br><i>Vue 3D du cube de pâte hydratée</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/VCCTL_COURBE.png" width="400" alt="VCCTL : degré d'hydratation"><br><i>Degré d'hydratation en fonction du temps (échelle logarithmique)</i></td>
+		<td align="center"><img src="IMAGE/VCCTL_DIALOGUE.png" width="400" alt="VCCTL : Conductivité et diffusivité"><br><i>Les paramètres de Conductivité et diffusivité</i></td>
+	</tr>
+</table>
 
 <h3>Gestionnaire des tâches (TASKMGR.PAS)</h3>
 
