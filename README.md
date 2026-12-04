@@ -261,6 +261,22 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Histoire (dossier Science du bureau) : logiciel de référence historique d'après la section Science &gt; Histoire de gladir.com (dictionnaire des dates de 1460 à 2020, les 11 pages « Les bases », les meilleurs amiraux, référence des vice-rois ; toutes les données sont des constantes du source) : tableaux triables et filtrés, recherches (mot-clé, période, lieu, recherche avancée, « Que s'est-il passé en... », comparaisons, personnages), graphiques (histogrammes, comparaison de régions, secteurs, frise chronologique, Gantt), tableaux de progression et statistiques, exportation texte/CSV/HTML ; <code>HISTORY /TEST</code> (25 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>APPS/CHAIRGUN.PAS</b></td>
+			<td>CHAIRGUN (dossier Technologie du bureau) : CHAIRGUN.PAS du dépôt BALLISTICS-0 (balistique extérieure des carabines à air : trajectoires de quatre distances de zéro, table de tir, réticules Mil-Dot et Duplex, énergie, vitesse, dérive au vent, temps de vol, zéro optimal, mesure du BC, estimation de la distance ; profils .CHG) porté sur le Presentation Manager ; <code>CHAIRGUN /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/COMSOL.PAS</b></td>
+			<td>COMSOL (dossier Technologie du bureau) : COMSOL.PAS du dépôt BALLISTICS-0 (éléments finis 2D : transfert thermique et potentiel électrique, arbre du modèle, maillage, étude, carte de couleurs et flux ; modèles .CSM, export CSV ; mode lot de comsolbatch) porté sur le Presentation Manager, calcul découpé à la minuterie ; <code>COMSOL /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/OPENVSP.PAS</b></td>
+			<td>OpenVSP (dossier Technologie du bureau) : OPENVSP.PAS du dépôt AVIONIX (modeleur d'avions paramétriques .VSP : fuselages, ailes, nacelles, hélices ; maillage, CompGeom, masse et inerties, traînée parasite, ligne portante, polaires ; exports STL, OBJ, CSV) porté sur le Presentation Manager ; 338 avions d'exemple ; <code>OPENVSP /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CEMGEMS.PAS</b></td>
+			<td>CEMGEMS (dossier Technologie du bureau) : CEMGEMS.PAS du dépôt CIMENT-0 (thermodynamique du ciment : solveur de Gibbs, base Cemdata18 simplifiée, hydratation de Parrot-Killoh, mélange, lixiviation, carbonatation, chlorures ; recettes .CGM, CSV, BMP) porté sur le Presentation Manager ; mode lot <code>CEMGEMS /B</code> et <code>CEMGEMS /TEST</code>.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/GITCLI.PAS</b></td>
 			<td>Client GitHub (dossiers Outils réseau et Developer Kit du bureau) : client Git et GitHub dans le genre de GitHub Desktop, celui de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) en un seul fichier source : Git écrit en Pascal (SHA-1, zlib, objets, packs, deltas, index, fusion à trois voies), cloner, récupérer, tirer et pousser en <b>http://</b>, <b>https://</b> et <b>git://</b>, branches, historique, différences, API de GitHub.com ; <code>GITCLI /TEST</code> vérifie le tout sur COM1.</td>
 		</tr>
@@ -2867,7 +2883,7 @@ Pour le portage, OS2PC suit maintenant la sémantique de Free Pascal dans les so
 
 <h3>Technologie : Soufflerie (AVIONIX) et VCCTL (CIMENT-0)</h3>
 
-Le dossier <b>Technologie</b> du bureau, placé juste après le dossier <b>Science</b> (créé s'il contient au moins un des deux programmes), regroupe deux simulateurs d'ingénierie venus d'autres dépôts de l'auteur, chacun porté en un seul fichier source compilé par OS2PC, avec les menus, les boîtes de dialogue et l'apparence d'OS/2 Warp 3 :
+Le dossier <b>Technologie</b> du bureau, placé juste après le dossier <b>Science</b> (créé s'il contient au moins un de ses programmes), regroupe des simulateurs d'ingénierie venus d'autres dépôts de l'auteur, chacun porté en un seul fichier source compilé par OS2PC, avec les menus, les boîtes de dialogue et l'apparence d'OS/2 Warp 3 :
 
 <img width="640" height="480" alt="OS2-Zero : le dossier Technologie du bureau" src="IMAGE/TECHNOLOGIE.png" />
 
@@ -2921,6 +2937,81 @@ Le dossier <b>Technologie</b> du bureau, placé juste après le dossier <b>Scien
 		<td align="center"><img src="IMAGE/VCCTL_DIALOGUE.png" width="400" alt="VCCTL : Conductivité et diffusivité"><br><i>Les paramètres de Conductivité et diffusivité</i></td>
 	</tr>
 </table>
+
+<h3>Technologie (suite) : CHAIRGUN, COMSOL, OpenVSP et CEMGEMS</h3>
+
+Quatre programmes de plus rejoignent le dossier <b>Technologie</b>, à la suite de la Soufflerie et de VCCTL. Comme eux, chacun est le portage en un seul fichier source, compilé par OS2PC, d'un programme d'un autre dépôt de l'auteur : la barre de menus d'OS/2 (mnémoniques, coches, articles grisés), des boîtes de dialogue grises, un dessin fait dans une image en mémoire recopiée par GpiDrawBits, et une fenêtre qui tient dans 640 × 480 en 16 couleurs. Les calculs et les formats de fichiers sont ceux des originaux : le mode <code>/TEST</code> de chacun donne sur COM1 les mêmes résultats que l'original compilé par Free Pascal sous Linux.
+
+<ul>
+	<li><b>CHAIRGUN</b> (CHAIRGUN.EXE, icône d'une lunette de visée sous une trajectoire) : balistique extérieure des carabines à air ;</li>
+	<li><b>COMSOL</b> (COMSOL.EXE, icône d'une carte de couleurs sur un maillage) : simulation par éléments finis en deux dimensions ;</li>
+	<li><b>OpenVSP</b> (OPENVSP.EXE, icône d'un avion en fil de fer) : modeleur d'avions paramétriques ;</li>
+	<li><b>CEMGEMS</b> (CEMGEMS.EXE, icône d'aires empilées) : thermodynamique de l'hydratation du ciment.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Technologie avec ses six programmes" src="IMAGE/TECHNOLOGIE6.png" />
+
+<b>CHAIRGUN (APPS/CHAIRGUN.PAS)</b> reprend CHAIRGUN.PAS du dépôt <b>BALLISTICS-0</b>. Seize champs (calibre, masse, coefficient balistique, vitesse, zéro, hauteur de la lunette, portée, pas du tableau, inclinaison, vent et son angle, grossissement, clic MOA, zone utile, température, pression) décrivent le tir ; le programme dessine les trajectoires des quatre distances de zéro (10, 20, 30 et 50 m), la table de tir (point d'impact, clics, mils, vitesse) et le réticule avec ses repères de distance. Menus <b>Fichier</b> (profils .CHG, export CSV), <b>Affichage</b>, <b>Graphiques</b> (trajectoire, vitesse, énergie, dérive au vent, temps de vol), <b>Réticule</b> (Mil-Dot, Demi Mil-Dot, Duplex), <b>Outils</b> (zéro optimal, mesure du BC, estimation de la distance) et <b>Aide</b> ; les touches de l'original (F1, Pg.préc./Pg.suiv., Tab, Entrée, 1 à 4) restent. Les profils <code>CHAIRGUN.CHG</code> et <code>CAL55.CHG</code> sont copiés sur le disque.
+
+<img width="640" height="480" alt="OS2-Zero : CHAIRGUN après le calcul du zéro optimal" src="IMAGE/CHAIRGUN.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/CHAIRGUN_MENU.png" width="400" alt="CHAIRGUN : menu Graphiques"><br><i>Le menu Graphiques et sa coche</i></td>
+		<td align="center"><img src="IMAGE/CHAIRGUN_RETICULE.png" width="400" alt="CHAIRGUN : réticule Duplex"><br><i>Réticule Duplex et graphique du temps de vol</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/CHAIRGUN_BC.png" width="400" alt="CHAIRGUN : Mesurer le BC"><br><i>Outils : la boîte Mesurer le BC</i></td>
+		<td></td>
+	</tr>
+</table>
+
+<b>COMSOL (APPS/COMSOL.PAS)</b> reprend COMSOL.PAS du dépôt <b>BALLISTICS-0</b>, un petit simulateur par éléments finis dans l'esprit du logiciel du même nom : un rectangle 2D, un matériau homogène, une physique (<b>transfert thermique</b> ou <b>potentiel électrique</b>), des conditions aux quatre bords, un maillage structuré et une étude stationnaire résolue par itérations. La fenêtre montre la barre d'outils (Nouveau, Ouvrir, Enregistrer, Mailler, Calculer F5), l'<b>arbre du modèle</b> cliquable, les <b>réglages</b> du nœud choisi, la <b>carte de couleurs</b> (ou les flux, le maillage, la géométrie) et le panneau <b>Messages / Progression</b>. Menus Fichier, Modèle, Physique, Maillage, Étude, Résultats et Aide ; modèles <b>.CSM</b>, export CSV. Le calcul est découpé à la minuterie : le bureau reste utilisable, le bouton Calculer devient Annuler et Échap interrompt. Le <b>mode lot</b> de l'original (options de comsolbatch : <code>-inputfile</code>, <code>-paramfile</code>, <code>-pindex</code>, <code>-batchlog</code>, <code>-study</code>...) est gardé. <code>CHALEUR.CSM</code>, <code>ELECTRO.CSM</code> et <code>PARAMS.TXT</code> sont copiés sur le disque.
+
+<img width="640" height="480" alt="OS2-Zero : COMSOL, solution convergée du transfert thermique" src="IMAGE/COMSOL.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/COMSOL_MENU.png" width="400" alt="COMSOL : menu Résultats"><br><i>Le menu Résultats</i></td>
+		<td align="center"><img src="IMAGE/COMSOL_CALCUL.png" width="400" alt="COMSOL : calcul en cours"><br><i>Calcul en cours sur une grille 40 × 40 : bouton Annuler, itérations en direct</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/COMSOL_ELECTRO.png" width="400" alt="COMSOL : potentiel électrique"><br><i>ELECTRO.CSM : potentiel électrique résolu</i></td>
+		<td></td>
+	</tr>
+</table>
+
+<b>OpenVSP (APPS/OPENVSP.PAS)</b> reprend OPENVSP.PAS du dépôt <b>AVIONIX</b>, modeleur d'avions paramétriques dans l'esprit d'OpenVSP de la NASA : un avion est une liste de géométries (fuselage, aile, nacelle, hélice...) aux paramètres modifiables par des curseurs (onglets Gén, Pos, Forme, Sect), affichée en 3D en fil de fer, lignes cachées ou ombré, tournée et zoomée à la souris. Menus <b>Fichier</b> (modèles .VSP, profils .PRO, exports STL, OBJ et CSV dégénéré, rapport complet), <b>Édition</b> (annuler, dupliquer, symétrie, visibilité), <b>Géométrie</b>, <b>Vue</b>, <b>Analyse</b> (CompGeom, planforme, masse et inerties, traînée parasite, ligne portante, polaires, conditions de vol) et <b>Aide</b>. Les 338 avions d'exemple du dépôt (fichiers .VSP, huit noms raccourcis en 8.3 : ALBATROS, BALTIMOR, BLERIO11, HURRICAN, MYSTER4A, PLANESPL, PLANETPL, TORNAIDS) sont copiés sur le disque ; <code>OPENVSP fichier.VSP</code> en ouvre un.
+
+<img width="640" height="480" alt="OS2-Zero : OpenVSP, B-17G en rendu ombré" src="IMAGE/OPENVSP.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/OPENVSP_MENU.png" width="400" alt="OpenVSP : menu Vue"><br><i>Le menu Vue et ses coches</i></td>
+		<td align="center"><img src="IMAGE/OPENVSP_OMBRE.png" width="400" alt="OpenVSP : DC-3 ombré"><br><i>DC3.VSP ombré, tourné et zoomé à la souris</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/OPENVSP_POLAIRES.png" width="400" alt="OpenVSP : polaires"><br><i>Analyse : polaires aérodynamiques (ligne portante)</i></td>
+		<td></td>
+	</tr>
+</table>
+
+<b>CEMGEMS (APPS/CEMGEMS.PAS)</b> reprend CEMGEMS.PAS du dépôt <b>CIMENT-0</b>, calculateur thermodynamique de l'hydratation du ciment dans l'esprit de GEMS : base Cemdata18 simplifiée, <b>solveur de Gibbs</b> (points intérieurs, puis polissage de Newton), cinétique de <b>Parrot-Killoh</b>, et six processus : équilibre, hydratation, mélange, lixiviation, carbonatation et sels (chlorures). La fenêtre montre la recette, le processus et la solution interstitielle (pH, force ionique, porosité, concentrations), le graphique des phases par étape et l'assemblage de phases de l'étape choisie. Menus Fichier, Recette, Processus, Résultats, Vue, Base de données, Outils (calculateur de Bogue, vérification du moteur) et Aide ; graphiques et aires empilées dans une fenêtre à part ; export CSV et BMP. Les calculs rendent la main au bureau toutes les 50 ms et Échap les interrompt. Neuf recettes d'exemple (.CGM : CEMI, CENDRES, LAITIER, LC3, BALAYAGE, SULFATES, CARBONAT, LIXIVIAT, CHLORURE) sont copiées sur le disque ; <code>CEMGEMS /B recette.CGM resultats.CSV</code> calcule sans fenêtre.
+
+<img width="640" height="480" alt="OS2-Zero : CEMGEMS, hydratation d'un CEM I sur 365 jours" src="IMAGE/CEMGEMS.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/CEMGEMS_MENU.png" width="400" alt="CEMGEMS : menu Recette"><br><i>Le menu Recette</i></td>
+		<td align="center"><img src="IMAGE/CEMGEMS_CIMENT.png" width="400" alt="CEMGEMS : boîte Ciment"><br><i>La boîte de recette Ciment (composition minéralogique)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/CEMGEMS_AIRES.png" width="400" alt="CEMGEMS : aires empilées"><br><i>Aires empilées : volumes des phases pendant l'hydratation</i></td>
+		<td></td>
+	</tr>
+</table>
+
+Limites connues : OS2PC calcule en précision étendue x87 (Free Pascal en double SSE), d'où quelques écarts à la 12ᵉ décimale dans le mode lot de COMSOL et un arrondi d'affichage différent dans OpenVSP (281,6 K au lieu de 281,7 K) ; les gros avions d'OpenVSP affichent « Maillage tronqué » à la résolution 0, comme l'original ; les libellés coupés de l'arbre de COMSOL et du panneau de CEMGEMS viennent des originaux.
 
 <h3>Gestionnaire des tâches (TASKMGR.PAS)</h3>
 

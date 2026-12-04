@@ -1134,6 +1134,12 @@ Begin
           { dossier Technologie : Soufflerie (AVIONIX) et ses profils d'aile
             .PRO, VCCTL (CIMENT-0) et ses projets .VCT }
           (U = 'SOUFFLE.EXE') Or (Pos('.PRO', U) > 0) Or (U = 'VCCTL.EXE') Or (Pos('.VCT', U) > 0) Or
+          { dossier Technologie : CHAIRGUN (profils .CHG) et COMSOL (modeles
+            .CSM, PARAMS.TXT) de BALLISTICS-0, OpenVSP (avions .VSP) d'AVIONIX,
+            CEMGEMS (recettes .CGM) de CIMENT-0 }
+          (U = 'CHAIRGUN.EXE') Or (Pos('.CHG', U) > 0) Or (U = 'COMSOL.EXE') Or (Pos('.CSM', U) > 0) Or
+          (U = 'PARAMS.TXT') Or (U = 'OPENVSP.EXE') Or (Pos('.VSP', U) > 0) Or
+          (U = 'CEMGEMS.EXE') Or (Pos('.CGM', U) > 0) Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
