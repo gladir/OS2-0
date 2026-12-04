@@ -43,7 +43,13 @@ Library SBAUDIO;
   (defaut 5) du controleur 8237, en mode auto-initialise sur un tampon de
   64 Ko du tas du noyau (memoire basse : sous 16 Mo, sans traverser de
   frontiere de 64 Ko). La position est lue dans le compteur du 8237 : le
-  pilote n'a pas besoin de l'interruption de la carte. }
+  pilote n'a pas besoin de l'interruption de la carte.
+
+  Remise a zero tolerante : un DSP emule (VirtualBox, QEMU) peut repondre
+  AAh plus tard qu'une vraie carte ; le pilote l'attend jusqu'a 60 ms et
+  refait la remise a zero 3 fois. En cas d'echec, DETECTER rend en +16 la
+  raison (DSP muet et octets lus, tas du noyau plein...), que MDM.DLL
+  transmet au Gestionnaire de peripheriques. }
 
 Const
   RING = 65536;
@@ -56,10 +62,12 @@ Var
   Found : LongInt;
   RingMem, RingAddr : LongInt;
   CurDir, CurBits, CurChans, CurRate, CurDma, Running : LongInt;
-  NameBuf : Array[0..63] Of Byte;
+  NameBuf : Array[0..199] Of Byte;     { nom de la carte, ou raison d'un echec }
+  LastSt, LastDt : LongInt;            { derniers octets lus en base + Eh et + Ah }
   Dummy0 : LongInt;
 
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt; External 'DOSCALLS';
+Function DosSleep(Ms : LongInt) : LongInt; External 'DOSCALLS';
 
 { ==================================================================== }
 { Ports                                                                 }
@@ -97,6 +105,7 @@ End;
 Procedure PutName(S : String);
 Var K : LongInt;
 Begin
+  If Length(S) > 199 Then S := Copy(S, 1, 199);
   For K := 1 To Length(S) Do NameBuf[K - 1] := Ord(S[K]);
   NameBuf[Length(S)] := 0;
 End;
@@ -121,20 +130,81 @@ End;
 { DSP                                                                   }
 { ==================================================================== }
 
-Function DspReset(B : LongInt) : Boolean;
-Var K : LongInt;
+{ AAh lu au port de donnees (base + Ah) pendant que base + Eh annonce
+  des donnees (bit 7) ; quelques octets restes d'avant sont sautes }
+Function DspAck(B : LongInt) : Boolean;
+Var N : LongInt;
 Begin
-  DspReset := False;
-  OutB(B + 6, 1);
-  IoDelay(10);
-  OutB(B + 6, 0);
-  { le DSP repond AAh en 100 us au plus }
-  For K := 1 To 20000 Do
-    If (InB(B + $E) And $80) <> 0 Then
+  DspAck := False;
+  N := 0;
+  LastSt := InB(B + $E);
+  While ((LastSt And $80) <> 0) And (N < 16) Do
+  Begin
+    LastDt := InB(B + $A);
+    If LastDt = $AA Then
     Begin
-      If InB(B + $A) = $AA Then DspReset := True;
+      DspAck := True;
       Exit;
     End;
+    Inc(N);
+    LastSt := InB(B + $E);
+  End;
+End;
+
+{ Remise a zero du DSP : 1 puis 0 sur base + 6 ; le DSP repond AAh en
+  100 us sur une vraie carte. Un DSP emule (VirtualBox, QEMU) peut
+  repondre plus tard, quand chaque acces a un port coute une sortie de la
+  machine virtuelle : on attend d'abord par lectures du port, puis par
+  pauses de 5 ms (60 ms en tout), et on refait la remise a zero 3 fois.
+  Un port sans carte rend FFh partout : abandon tout de suite. }
+Function DspReset(B : LongInt) : Boolean;
+Var K, T : LongInt;
+Begin
+  DspReset := False;
+  LastSt := -1; LastDt := -1;
+  For T := 1 To 3 Do
+  Begin
+    OutB(B + 6, 1);
+    IoDelay(10);
+    OutB(B + 6, 0);
+    K := 0;
+    While K < 20000 Do
+    Begin
+      Inc(K);
+      If (InB(B + $E) And $80) <> 0 Then
+      Begin
+        If DspAck(B) Then
+        Begin
+          DspReset := True;
+          Exit;
+        End;
+        { FFh au port d'etat et au port de donnees : aucune carte ici }
+        If (LastSt = $FF) And (LastDt = $FF) Then Exit;
+        K := 20000;
+      End;
+    End;
+    For K := 1 To 12 Do
+    Begin
+      Dummy0 := DosSleep(5);
+      If DspAck(B) Then
+      Begin
+        DspReset := True;
+        Exit;
+      End;
+    End;
+  End;
+End;
+
+Function Hx2(V : LongInt) : String;
+Const Dg : String[16] = '0123456789ABCDEF';
+Begin
+  If V < 0 Then Hx2 := '--' Else Hx2 := Dg[((V Shr 4) And 15) + 1] + Dg[(V And 15) + 1];
+End;
+
+Function Hx3(V : LongInt) : String;
+Const Dg : String[16] = '0123456789ABCDEF';
+Begin
+  Hx3 := Dg[((V Shr 8) And 15) + 1] + Hx2(V And 255);
 End;
 
 Procedure DspWrite(V : LongInt);
@@ -268,27 +338,54 @@ Begin
 End;
 
 Function SbDetect(PS : LongInt) : Boolean;
-Var K : LongInt;
+Var K, B0, St0, Dt0 : LongInt;
 Begin
   SbDetect := False;
   Base := 0; DmaLo := 1; DmaHi := 5; Irq := 5;
   ParseBlaster(PS);
-  If (Base <> 0) And Not DspReset(Base) Then Base := 0;
+  B0 := Base; St0 := -1; Dt0 := -1;
+  If (Base <> 0) And Not DspReset(Base) Then
+  Begin
+    St0 := LastSt; Dt0 := LastDt;
+    Base := 0;
+  End;
   If Base = 0 Then
     For K := 0 To 3 Do
-      If (Base = 0) And DspReset(SbPorts[K]) Then Base := SbPorts[K];
-  If Base = 0 Then Exit;
+      If (Base = 0) And (SbPorts[K] <> B0) Then
+      Begin
+        If DspReset(SbPorts[K]) Then Base := SbPorts[K]
+        Else If (K = 0) And (B0 = 0) Then
+        Begin
+          St0 := LastSt; Dt0 := LastDt;
+        End;
+      End;
+  If Base = 0 Then
+  Begin
+    { raison rendue a MDM.DLL (Gestionnaire de peripheriques) }
+    If B0 = 0 Then B0 := $220;
+    PutName('DSP muet aux ports 220h-280h (' + Hx3(B0 + $E) + 'h=' + Hx2(St0) + ', ' + Hx3(B0 + $A) + 'h=' +
+            Hx2(Dt0) + ')');
+    Exit;
+  End;
   DspWrite($E1);
   DspMaj := DspRead; DspMin := DspRead;
+  { tampon circulaire : 64 Ko alignes sur 64 Ko, dans le tas du noyau }
+  If RingMem = 0 Then RingMem := HeapAlloc(2, 8, 2 * RING);
+  If RingMem = 0 Then
+  Begin
+    PutName('DSP ' + Hx3(Base) + 'h : tas du noyau plein (tampon DMA de 128 Ko)');
+    Exit;
+  End;
+  RingAddr := (RingMem + RING - 1) And Not (RING - 1);
+  If RingAddr + RING > $1000000 Then
+  Begin
+    PutName('DSP ' + Hx3(Base) + 'h : tampon DMA au-dela de 16 Mo');
+    Exit;
+  End;
   If DspMaj >= 4 Then PutName('Sound Blaster 16')
   Else If DspMaj = 3 Then PutName('Sound Blaster Pro')
   Else If (DspMaj = 2) And (DspMin > 0) Then PutName('Sound Blaster 2.0')
   Else PutName('Sound Blaster');
-  { tampon circulaire : 64 Ko alignes sur 64 Ko, dans le tas du noyau }
-  If RingMem = 0 Then RingMem := HeapAlloc(2, 8, 2 * RING);
-  If RingMem = 0 Then Exit;
-  RingAddr := (RingMem + RING - 1) And Not (RING - 1);
-  If RingAddr + RING > $1000000 Then Exit;
   { melangeur : volume maximal, haut-parleur }
   If DspMaj >= 4 Then
   Begin
@@ -455,11 +552,9 @@ Begin
     1 :
       Begin
         Ok := SbDetect(RdL(P + 8));
-        If Ok Then
-        Begin
-          WrL(P + 12, 3);                      { lecture et enregistrement }
-          WrL(P + 16, LongInt(@NameBuf));
-        End;
+        If Ok Then WrL(P + 12, 3);             { lecture et enregistrement }
+        { +16 : nom de la carte, ou raison de l'echec }
+        WrL(P + 16, LongInt(@NameBuf));
         If Not Ok Then WrL(P + 4, 20);
       End;
     2 :

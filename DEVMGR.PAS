@@ -39,7 +39,7 @@ Const
   CLR_DARKGRAY = 8; CLR_DARKBLUE = 9; CLR_DARKRED = 10; CLR_DARKGREEN = 12; CLR_DARKCYAN = 13; CLR_BROWN = 14;
   CLR_PALEGRAY = 15;
   DRO_FILL = 1; DRO_OUTLINE = 2;
-  CM_REFRESH = 101; CM_QUIT = 102; CM_HELP = 201; CM_ABOUT = 202;
+  CM_REFRESH = 101; CM_QUIT = 102; CM_SOUND = 103; CM_HELP = 201; CM_ABOUT = 202;
   MAXD = 64;
   ROWH = 16;
   { categories }
@@ -59,6 +59,7 @@ Var
   RowDev : Array[0..MAXD + NCAT - 1] Of LongInt;
   Sel, Top : LongInt;
   IsVBox, VbFn, NetFn, IsVmw, VmFn : LongInt;
+  SndShown : LongInt;                { une carte son est dans la liste }
   NameZ, NameZ2, TxtBuf, FailBuf : Array[0..511] Of Byte;
   MenuT : Array[0..1023] Of Byte;
   MenuLen : LongInt;
@@ -307,21 +308,26 @@ End;
 
 { carte son de MDM.DLL (chargee a la demande : le composant Multimedia
   peut manquer) ; rend les possibilites, texte dans TxtBuf }
-Function MdmAudioInfo(PBuf, Len : LongInt) : LongInt;
+{ Fn : 0 MDMAUDIOINFO, 1 MDMDETECT (numero plutot qu'une chaine : les
+  parametres sont lus par l'assembleur) }
+Function MdmCall(Fn, PBuf, Len : LongInt) : LongInt;
 Var H, F, R : LongInt;
 Begin
-  MdmAudioInfo := 0;
+  MdmCall := 0;
   PutZ(PBuf, '');
   H := 0; F := 0;
   If DosLoadModule(LongInt(@FailBuf), 128, Z('MDM'), LongInt(@H)) <> 0 Then Exit;
-  If (DosQueryProcAddr(H, 0, Z('MDMAUDIOINFO'), LongInt(@F)) <> 0) Or (F = 0) Then Exit;
+  If Fn = 1 Then R := Z('MDMDETECT') Else R := Z('MDMAUDIOINFO');
+  If (DosQueryProcAddr(H, 0, R, LongInt(@F)) <> 0) Or (F = 0) Then Exit;
   asm
     push ebx
     push esi
     push edi
-    mov eax,PBuf
-    push eax
+    { exportation _System : 1er parametre au sommet de la pile,
+      pile nettoyee par l appelant }
     mov eax,Len
+    push eax
+    mov eax,PBuf
     push eax
     mov eax,F
     call eax
@@ -331,7 +337,12 @@ Begin
     pop esi
     pop ebx
   end;
-  MdmAudioInfo := R;
+  MdmCall := R;
+End;
+
+Function MdmAudioInfo(PBuf, Len : LongInt) : LongInt;
+Begin
+  MdmAudioInfo := MdmCall(0, PBuf, Len);
 End;
 
 { ==================================================================== }
@@ -580,6 +591,7 @@ Begin
                 Dummy := MdmAudioInfo(LongInt(@TxtBuf), 200);
                 Info := 'Carte son utilisee par MDM.DLL : ' + GetZ(LongInt(@TxtBuf));
                 Ok := 1;
+                SndShown := 1;
               End;
             End
             Else If (Id = $00015853) Or (Id = $00025853) Then
@@ -700,8 +712,23 @@ Begin
     If MdmAudioInfo(LongInt(@TxtBuf), 200) <> 0 Then
     Begin
       S := GetZ(LongInt(@TxtBuf));
-      If Pos('SBAUDIO', S) > 0 Then AddDev(2, 'Carte son Sound Blaster', 'ISA (variable BLASTER)', 'SBAUDIO.DLL (MDM.DLL)', S, 1);
+      If Pos('SBAUDIO', S) > 0 Then
+      Begin
+        AddDev(2, 'Carte son Sound Blaster', 'ISA (variable BLASTER)', 'SBAUDIO.DLL (MDM.DLL)', S, 1);
+        SndShown := 1;
+      End;
     End;
+  { aucune carte son trouvee : une ligne quand meme, avec la raison donnee
+    par MDM.DLL (chaque pilote essaye), pour la chercher de nouveau (menu
+    Peripheriques -> Rechercher une carte son) apres un reglage }
+  If (SndShown = 0) And FileExists('C:\MDM.DLL') Then
+  Begin
+    Dummy := MdmAudioInfo(LongInt(@TxtBuf), 250);
+    S := GetZ(LongInt(@TxtBuf));
+    If S = '' Then S := 'MDM.DLL ne se charge pas.';
+    AddDev(2, 'Carte son : aucune detectee', 'ISA (Sound Blaster 16 : 220h, IRQ 5, DMA 1/5) ou PCI (AC''97, AudioPCI)',
+           'MDM.DLL : SBAUDIO.DLL, ICHAUDIO.DLL, ESAUDIO.DLL', S, 0);
+  End;
 End;
 
 Procedure BuildRows;
@@ -728,7 +755,7 @@ End;
 
 Procedure Scan;
 Begin
-  NDev := 0; IsVBox := 0; IsVmw := 0; VmFn := 0; VbFn := 0;
+  NDev := 0; IsVBox := 0; IsVmw := 0; VmFn := 0; VbFn := 0; SndShown := 0;
   For Dummy := 0 To 31 Do
     If PciRead($80000000 Or (Dummy Shl 11), 0) = $CAFE80EE Then IsVBox := 1;
   If IsVBox <> 0 Then
@@ -997,6 +1024,7 @@ Begin
 End;
 
 Procedure Command(Id : LongInt);
+Var S : String;
 Begin
   Case Id Of
     CM_REFRESH :
@@ -1004,10 +1032,24 @@ Begin
         Scan;
         Redraw;
       End;
+    CM_SOUND :
+      Begin
+        { refaire la detection de la carte son (MDM.DLL), puis la liste }
+        If Not FileExists('C:\MDM.DLL') Then
+          ShowMsg('Le composant Multimedia (MDM.DLL et les pilotes de son) n''est pas installe.', 'Carte son')
+        Else
+        Begin
+          Dummy := MdmCall(1, LongInt(@TxtBuf), 250);
+          S := GetZ(LongInt(@TxtBuf));
+          Scan;
+          Redraw;
+          ShowMsg(S, 'Carte son');
+        End;
+      End;
     CM_QUIT : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
     CM_HELP : ShowMsg('La liste montre le materiel trouve, par categorie. Choisissez un peripherique (souris ou ' +
                       'fleches) pour voir ses ressources, son pilote et son etat ; en rouge : aucun pilote. F5 : ' +
-                      'actualiser.', 'Gestionnaire de peripheriques - Aide');
+                      'actualiser. Peripheriques -> Rechercher une carte son : refaire la detection du son.', 'Gestionnaire de peripheriques - Aide');
     CM_ABOUT : ShowMsg('Gestionnaire de peripheriques d''OS/2-0 : bus PCI, peripheriques du BIOS, disques, ' +
                        'pilotes (VirtualBox, reseau, son, affichage). Programme ecrit en Pascal et compile par OS2PC.',
                        'A propos');
@@ -1112,9 +1154,10 @@ BEGIN
   MItem(MIS_TEXT Or MIS_SUBMENU, 100, '~Peripheriques');
   H1 := MenuOpen;
   MItem(MIS_TEXT, CM_REFRESH, '~Actualiser' + Chr(9) + 'F5');
+  MItem(MIS_TEXT, CM_SOUND, 'Rechercher une ~carte son');
   MItem(MIS_SEPARATOR, 0, '');
   MItem(MIS_TEXT, CM_QUIT, '~Quitter');
-  MenuClose(H1, 3);
+  MenuClose(H1, 4);
   MItem(MIS_TEXT Or MIS_SUBMENU, 200, 'A~ide');
   H1 := MenuOpen;
   MItem(MIS_TEXT, CM_HELP, '~Comment utiliser' + Chr(9) + 'F1');
