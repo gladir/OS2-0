@@ -76,7 +76,10 @@
       .WXF        Wolfram Exchange Format (liste des entrees)
       .NBP        archive NBP1 (titre, auteur, date, cellules)
       .WDX        sauvegarde des definitions des symboles (WDX1)
-    Exemples : C:\MATH\*.NB et C:\MATH\*.M sur le CD.
+    Exemples (IMAGE/MATH du depot, copies a la racine du CD) :
+      CALCUL.M    arithmetique, listes, variables (Evaluer le carnet)
+      ALGEBRE.M   developpement, derivees, integrales, Solve
+      GRAPHES.NB  Plot, ParametricPlot, ListPlot, Plot3D, ContourPlot
 
   Touches :
     Maj+Entree, Entree du pave   evaluer la cellule
@@ -981,46 +984,154 @@ Begin
 End;
 
 { Str(R:0:6) de Free Pascal pour les grandes valeurs : le nombre est
-  arrondi a 17 chiffres significatifs (le Str d'OS2PC ecrit tous les
-  chiffres binaires exacts) ; au-dela de 255 caracteres Free Pascal
+  arrondi a 17 chiffres significatifs (le Str d'OS2PC ecrit les chiffres
+  exacts du nombre binaire) ; au-dela de 255 caracteres Free Pascal
   revient a l'ecriture scientifique a deux chiffres (' 1.0E+300'). }
 Function FpcFixed(R: Real): String;
-Var S, M, T, F: String; E, Code, K, P, V: Integer; Neg: Boolean;
+Var S, M, T, D, F: String; E, Code, K, P, V, IL: Integer; Neg, Up: Boolean;
 Begin
- Str(R, S);                       { ' 1.2345678901234568E+017' }
- S := TrimStr(S);
- Neg := (Length(S) > 0) And (S[1] = '-');
- If Neg Then Delete(S, 1, 1);
- P := Pos('E', S);
- If P = 0 Then Begin FpcFixed := S; Exit; End;
- M := Copy(S, 1, P - 1);
- T := Copy(S, P + 1, 10);
- If (Length(T) > 0) And (T[1] = '+') Then Delete(T, 1, 1);
- Val(T, E, Code);
- { chiffres de la mantisse, sans le point }
- T := '';
- For K := 1 To Length(M) Do If M[K] <> '.' Then T := T + M[K];
- While Length(T) < 17 Do T := T + '0';
- T := Copy(T, 1, 17);
- If E + 1 + 7 > 255 Then
- Begin
+ Neg := R < 0;
+ If Neg Then R := -R;
+ If R >= 1E247 Then Begin
+  Str(R, S);                       { ' 1.2345678901234568E+0250' }
+  S := TrimStr(S);
+  P := Pos('E', S);
+  M := Copy(S, 1, P - 1);
+  T := Copy(S, P + 1, 10);
+  If (Length(T) > 0) And (T[1] = '+') Then Delete(T, 1, 1);
+  Val(T, E, Code);
+  T := '';
+  For K := 1 To Length(M) Do If M[K] <> '.' Then T := T + M[K];
+  While Length(T) < 3 Do T := T + '0';
   V := (Ord(T[1]) - 48) * 10 + (Ord(T[2]) - 48);
   If T[3] >= '5' Then Inc(V);
   If V >= 100 Then Begin V := V Div 10; Inc(E); End;
-  Str(E, M);
-  S := Chr(48 + V Div 10) + '.' + Chr(48 + V Mod 10) + 'E+' + M;
-  If Neg Then S := '-' + S Else S := ' ' + S;
-  FpcFixed := S;
-  Exit;
+  If E + 1 + 7 > 255 Then Begin
+   Str(E, M);
+   S := Chr(48 + V Div 10) + '.' + Chr(48 + V Mod 10) + 'E+' + M;
+   If Neg Then S := '-' + S Else S := ' ' + S;
+   FpcFixed := S;
+   Exit;
+  End;
  End;
- { partie entiere : E + 1 chiffres, puis six decimales }
- S := Copy(T, 1, E + 1);
- While Length(S) < E + 1 Do S := S + '0';
- F := Copy(T, E + 2, 6);
+ { chiffres exacts }
+ If R < 1E16 Then Str(R:0:20, S) Else Str(R:0:0, S);
+ P := Pos('.', S);
+ If P > 0 Then IL := P - 1 Else IL := Length(S);
+ D := '';
+ For K := 1 To Length(S) Do If S[K] <> '.' Then D := D + S[K];
+ { arrondi a 17 chiffres (au plus proche, egalite vers le pair) }
+ If Length(D) > 17 Then Begin
+  Up := D[18] > '5';
+  If D[18] = '5' Then Begin
+   Up := Odd(Ord(D[17]));
+   For K := 19 To Length(D) Do If D[K] <> '0' Then Up := True;
+  End;
+  D := Copy(D, 1, 17);
+  If Up Then Begin
+   K := 17;
+   While (K >= 1) And (D[K] = '9') Do Begin D[K] := '0'; Dec(K); End;
+   If K >= 1 Then D[K] := Chr(Ord(D[K]) + 1)
+   Else Begin D := '1' + Copy(D, 1, 16); Inc(IL); End;
+  End;
+ End;
+ While Length(D) < 17 Do D := D + '0';
+ S := Copy(D, 1, IL);
+ While Length(S) < IL Do S := S + '0';
+ If IL < 17 Then F := Copy(D, IL + 1, 6) Else F := '';
  While Length(F) < 6 Do F := F + '0';
  S := S + '.' + F;
  If Neg Then S := '-' + S;
  FpcFixed := S;
+End;
+
+{ conversion d'un nombre ecrit en reel : les chiffres significatifs (au
+  plus 15) forment un entier exact, multiplie ou divise par une puissance
+  de 10 exacte : un seul arrondi, donc la valeur la plus proche comme le
+  Val de Free Pascal (le Val d'OS2PC peut s'ecarter du dernier chiffre).
+  Au-dela de 15 chiffres, deux parties exactes. Def : valeur rendue si le
+  nombre sort de ce cadre. }
+Function Pow10R(N: Integer): Real;
+Var P: Real; K: Integer;
+Begin
+ P := 1;
+ For K := 1 To N Do P := P * 10;
+ Pow10R := P;
+End;
+
+Function Pow5R(N: Integer): Real;
+Var P: Real; K: Integer;
+Begin
+ P := 1;
+ For K := 1 To N Do P := P * 5;
+ Pow5R := P;
+End;
+
+Function ExactReal(Const S: String; Def: Real): Real;
+Var V, A, B: Real; K, K1, Dexp, E, Code, PtPos, N: Integer; C: Char; Mant, T: String;
+Begin
+ ExactReal := Def;
+ Mant := ''; PtPos := -1; K := 1;
+ While K <= Length(S) Do Begin
+  C := S[K];
+  If C = '.' Then PtPos := Length(Mant)
+  Else If (C >= '0') And (C <= '9') Then Mant := Mant + C
+  Else Break;
+  Inc(K);
+ End;
+ If PtPos < 0 Then PtPos := Length(Mant);
+ E := 0;
+ If K <= Length(S) Then Begin
+  If (S[K] <> 'e') And (S[K] <> 'E') Then Exit;
+  T := Copy(S, K + 1, 10);
+  If (Length(T) > 0) And (T[1] = '+') Then Delete(T, 1, 1);
+  Val(T, E, Code);
+  If Code <> 0 Then Exit;
+ End;
+ Dexp := E + PtPos - Length(Mant);
+ While (Length(Mant) > 0) And (Mant[1] = '0') Do Delete(Mant, 1, 1);
+ While (Length(Mant) > 0) And (Mant[Length(Mant)] = '0') Do Begin
+  Delete(Mant, Length(Mant), 1); Inc(Dexp);
+ End;
+ If Mant = '' Then Begin ExactReal := 0; Exit; End;
+ N := Length(Mant);
+ If N > 30 Then Exit;
+ { coupure en A (K1 premiers chiffres) et B (les autres) : A * 10^M doit
+   rester exact (A * 5^M < 2^53) et B aussi (M <= 15) }
+ K1 := N;
+ If N > 15 Then Begin
+  K1 := 15;
+  While (K1 > 0) And ((N - K1 > 15) Or (Pow10R(K1) * Pow5R(N - K1) >= 9007199254740992.0)) Do
+   Dec(K1);
+  If K1 = 0 Then Exit;
+ End;
+ A := 0; B := 0;
+ For K := 1 To N Do
+  If K <= K1 Then A := A * 10 + (Ord(Mant[K]) - 48)
+  Else B := B * 10 + (Ord(Mant[K]) - 48);
+ If N > K1 Then V := A * Pow10R(N - K1) + B Else V := A;
+ { entier exact de moins de 15 chiffres : on peut deplacer jusqu'a
+   15 - N puissances de 10 sans arrondi }
+ If (Dexp > 22) And (N <= 15) And (Dexp - 22 <= 15 - N) Then Begin
+  V := V * Pow10R(Dexp - 22); Dexp := 22;
+ End;
+ If (Dexp > 22) Or (Dexp < -22) Then Exit;
+ If Dexp >= 0 Then V := V * Pow10R(Dexp) Else V := V / Pow10R(-Dexp);
+ ExactReal := V;
+End;
+
+{ exposant d'un nombre ecrit (1.5e3) : au plus 308 }
+Function ExpOk(Const S: String): Boolean;
+Var P, E, Code: Integer; T: String;
+Begin
+ ExpOk := True;
+ P := Pos('e', S);
+ If P = 0 Then P := Pos('E', S);
+ If P = 0 Then Exit;
+ T := Copy(S, P + 1, 10);
+ If (Length(T) > 0) And (T[1] = '+') Then Delete(T, 1, 1);
+ Val(T, E, Code);
+ ExpOk := (Code = 0) And (E <= 308);
 End;
 
 Function RealToShort(R: Real): String;
@@ -1286,18 +1397,16 @@ Begin
  End;
  If IsReal Then Begin
   Val(S, Rv, Code);
-  If (Code = 0) And Not RealFinite(Rv) Then Code := 1;   { OS2-Zero }
+  { OS2-Zero : valeur la plus proche (comme le Val de Free Pascal) ;
+    nombre infini refuse (le Val d'OS2PC ramene 1e400 a 1e301) }
+  If Code = 0 Then Rv := ExactReal(S, Rv);
+  If (Code = 0) And Not RealFinite(Rv) Then Code := 1;
+  If (Code = 0) And Not ExpOk(S) Then Code := 1;
   If Code <> 0 Then Begin PSetErr('Nombre invalide: '+S); ParseNumber:=-1; Exit; End;
   ParseNumber := MakeReal(Rv);
  End
  Else Begin
   Val(S, Iv, Code);
-  { OS2-Zero : le Val d'OS2PC ne signale pas le depassement d'un
-    LongInt ; on refuse comme Free Pascal }
-  If Code = 0 Then Begin
-   Val(S, Rv, Code);
-   If (Code = 0) And (Rv > 2147483647.0) Then Code := 1;
-  End;
   If Code <> 0 Then Begin PSetErr('Entier invalide: '+S); ParseNumber:=-1; Exit; End;
   ParseNumber := MakeInt(Iv);
  End;
@@ -3932,7 +4041,11 @@ Begin
   ETY_NULL   : ;
   ETY_ERROR  : BWLongStr(StringPool[ExprNodes[Idx].SIdx]);
   ETY_LIST   : Begin
-   WriteExprBin(ExprNodes[Idx].Head);
+   { OS2-Zero : la tete est un numero de symbole, pas un noeud (la version
+     d'origine ecrivait le noeud de meme numero : contenu faux, et boucle
+     sans fin quand ce noeud est l'expression elle-meme) ; ReadExprBin
+     attend un symbole }
+   BWByte(ETY_SYMBOL); BWShortStr(SymbolNames[ExprNodes[Idx].Head]);
    K := ExprNodes[Idx].ArgCnt;
    BWWord(K);
    For I := 0 To K - 1 Do
@@ -4050,7 +4163,10 @@ Begin
    NB_SetLine(C, L, Line);
   End;
   HasPlot := BRByte;
-  If HasPlot = 1 Then NB^.Cells[C].PlotExpr := ReadExprBin;
+  { OS2-Zero : HasPlot aussi (sinon .NBP n'enregistre plus le graphique) }
+  If HasPlot = 1 Then Begin
+   NB^.Cells[C].PlotExpr := ReadExprBin; NB^.Cells[C].HasPlot := True;
+  End;
   If BErr Then Break;
  End;
  Close(BFile);
@@ -4147,7 +4263,10 @@ Begin
   ETY_LIST: Begin
    N := ExprNodes[Idx].ArgCnt;
    BWByte(Ord('f')); WXFVarInt(N);
-   WriteWXFExpr(ExprNodes[Idx].Head);
+   { OS2-Zero : tete = numero de symbole (voir WriteExprBin) }
+   S := SymbolNames[ExprNodes[Idx].Head];
+   BWByte(Ord('s')); WXFVarInt(Length(S));
+   If Length(S) > 0 Then BWBuf(S[1], Length(S));
    For I := 0 To N - 1 Do
     WriteWXFExpr(ExprArgs[ExprNodes[Idx].ArgPtr + I]);
    K := 0; { unused }
@@ -6031,9 +6150,9 @@ Begin
   Str(FdSizes[K]:8, Z);
   Dummy := WinSendMsg(FdLbF, LM_INSERTITEM, -1, OsZ(S + Z));
  End;
- If FdShowAll Then S := '*.*' Else S := FdMask;
- S := FdDir + S;
- If Length(S) > 42 Then S := Copy(S, 1, 40) + '..';
+ { repertoire seul : la liste des masques est trop longue pour la ligne }
+ S := FdDir;
+ If Length(S) > 42 Then S := '..' + Copy(S, Length(S) - 39, 40);
  Dummy := WinSetWindowText(FdPath, OsZ(S));
 End;
 
@@ -6482,6 +6601,11 @@ Begin
  HL(1, '');
  HL(1, 'Le r'#130'sultat est '#130'crit en forme pleine :');
  HL(1, 'a + b donne Plus[a, b].');
+ HL(1, '');
+ HL(1, 'Remarque (comme la version d''origine) :');
+ HL(1, '/. et //. ne sont pas reconnus par');
+ HL(1, 'l''analyseur ; f[x_] := ... r'#130'pond');
+ HL(1, '"Set: lhs doit etre un symbole".');
 
  HT(2, 'Fonctions arithm'#130'tiques');
  HL(2, 'Plus[a,b]    ou  a + b');
@@ -6497,7 +6621,7 @@ Begin
  HL(2, 'Les entiers sont exacts (32 bits) ; un');
  HL(2, 'nombre avec un point est un r'#130'el.');
 
- HT(3, 'Fonctions trigonom'#130'triques');
+ HT(3, 'Trigonom'#130'trie, Exp, Log');
  HL(3, 'Sin[x], Cos[x], Tan[x]');
  HL(3, 'ArcSin[x], ArcCos[x], ArcTan[x]');
  HL(3, 'Sinh[x], Cosh[x], Tanh[x]');
@@ -7540,6 +7664,8 @@ Const
   'ContourPlot[t^2 - u^2, {t, -2, 2}, {u, -2, 2}]',
   'Plot[1/t, {t, -1, 1}]');
 
+Const GExt : Array[1..5] Of String[4] = ('.MX', '.CDF', '.NBP', '.NB', '.WXF');
+
 Procedure TestOs2;
 Var I, E, R, C : Integer; T0, N0, K, Px, Cnt : LongInt; Used : Array[0..15] Of LongInt;
     S : String;
@@ -7573,6 +7699,64 @@ Begin
   For K := 0 To 15 Do If Used[K] > 0 Then S := S + ' ' + IntToStr(K);
   TOut(GSrc[I] + ' : ' + IntToStr(Cnt) + ' points, couleurs' + S + ', ' +
        IntToStr(T0) + ' ms, noeuds ' + IntToStr(N0) + ' -> ' + IntToStr(ExprNodeCount));
+ End;
+ TOut('=== OS2-Zero : carnet avec graphiques ===');
+ NB_Init;
+ For I := 1 To G_N Do Begin
+  C := NB_AddCell(CELLT_INPUT);
+  NB_SetLine(C, 0, GSrc[I]);
+  E := ParseTopLevel(GSrc[I]);
+  R := EvalAndCatch(E);
+  C := NB_AddCell(CELLT_GRAPHICS);
+  NB^.Cells[C].PlotExpr := R; NB^.Cells[C].HasPlot := True;
+ End;
+ For I := 1 To 5 Do Begin
+  S := TestDir + 'MGRAF' + GExt[I];
+  TOut('Enregistrer ' + S);
+  NB_Init;
+  For K := 1 To G_N Do Begin
+   C := NB_AddCell(CELLT_INPUT);
+   NB_SetLine(C, 0, GSrc[K]);
+   R := EvalAndCatch(ParseTopLevel(GSrc[K]));
+   C := NB_AddCell(CELLT_GRAPHICS);
+   NB^.Cells[C].PlotExpr := R; NB^.Cells[C].HasPlot := True;
+  End;
+  EvalErrFlag := False;
+  If Not SaveNotebook(S) Then TOut('  echec : ' + EvalErrMsg)
+  Else Begin
+   TOut('  relire');
+   If Not LoadNotebook(S) Then TOut('  echec de lecture')
+   Else Begin
+    Cnt := 0;
+    For K := 0 To NB^.CellCount - 1 Do If NB^.Cells[K].PlotExpr >= 0 Then Inc(Cnt);
+    TOut('  ' + IntToStr(NB^.CellCount) + ' cellules, ' + IntToStr(Cnt) + ' graphiques');
+   End;
+  End;
+ End;
+ TOut('=== OS2-Zero : GRAPHES.NB ===');
+ If Not LoadNotebook('GRAPHES.NB') Then TOut('GRAPHES.NB absent')
+ Else Begin
+  I := 0;
+  While I < NB^.CellCount Do Begin
+   If NB^.Cells[I].Kind = CELLT_INPUT Then Begin
+    NB^.Current := I; EvaluateCurrentCell;
+   End;
+   Inc(I);
+  End;
+  For I := 0 To NB^.CellCount - 1 Do
+   If NB^.Cells[I].Kind = CELLT_GRAPHICS Then RenderPlot(I, 0);
+  TOut(IntToStr(NB^.CellCount) + ' cellules, noeuds ' + IntToStr(ExprNodeCount));
+  For I := 0 To NB^.CellCount - 1 Do
+   If NB^.Cells[I].PlotExpr >= 0 Then TOut('  ' + ExprToStr(NB^.Cells[I].PlotExpr));
+  For I := 1 To 3 Do Begin
+   S := TestDir + 'MGR2' + GExt[I];
+   TOut('Enregistrer et relire ' + S);
+   If Not SaveNotebook(S) Then TOut('  echec')
+   Else If Not LoadNotebook(S) Then TOut('  echec de lecture')
+   Else
+    For K := 0 To NB^.CellCount - 1 Do
+     If NB^.Cells[K].PlotExpr >= 0 Then TOut('  ' + ExprToStr(NB^.Cells[K].PlotExpr));
+  End;
  End;
  TOut('=== fin OS2-Zero ===');
 End;
@@ -7654,7 +7838,7 @@ BEGIN
  Busy := False; AbortReq := False; CloseReq := False; AppDone := False;
  QuietLvl := 0; KernelGen := 0; PollCnt := 0; PlClock := 0;
  Rendering := False; RedrawAgain := False; ScrollMax := 0;
- StatusMsg := 'Pr'#136't - F1 : aide, Maj+Entr'#130'e : '#130'valuer';
+ StatusMsg := 'Pr'#136't - Maj+Entr'#130'e : '#130'valuer';
  StartMsg := '';
  GPlotV[0] := 'Sin[x]'; GPlotV[1] := 'x'; GPlotV[2] := '0'; GPlotV[3] := '2*Pi';
  G3DV[0] := 'Sin[x]*Cos[y]'; G3DV[1] := 'x'; G3DV[2] := '-3'; G3DV[3] := '3';
