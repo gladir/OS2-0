@@ -418,6 +418,12 @@ for B in SOUFFLE VCCTL; do
   echo "   $B.EXE"
 done
 cp "$ROOT"/IMAGE/SOUFFLERIE/*.PRO "$ROOT"/IMAGE/VCCTL/*.VCT "$W/cd/"
+# Dossier Science du bureau : Histoire (HISTORY.PAS), dictionnaire des dates,
+# Les bases et Annexes de la section Histoire de gladir.com, recherches,
+# graphiques de comparaison et tableaux de progression ; toutes les donnees
+# et tous les textes sont des constantes du source (aucun fichier de donnees)
+echo "== Histoire (OS2PC : APPS/HISTORY.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/HISTORY.PAS" "$W/cd/HISTORY.EXE" > "$W/HISTORY.log" 2>&1 || { cat "$W/HISTORY.log"; exit 1; }
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

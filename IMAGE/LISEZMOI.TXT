@@ -1106,6 +1106,23 @@ et Annuler), messages par WinMessageBox.
   QCHIMIE) : editeur de structures chimiques (atomes, liaisons, cycles,
   fleches, texte), importation et exportation SMILES, MOL, InChI, SVG,
   BMP, analyse (formule brute, masse, RMN, spectre de masse).
+  Histoire (HISTORY.EXE ; source APPS\HISTORY.PAS) : logiciel de
+  reference historique d'apres la section Science > Histoire de
+  gladir.com (www.gladir.com/SCIENCE/HISTOIRE/index.htm). Toutes les
+  donnees et tous les textes sont des constantes du source : Dictionnaire
+  des dates (390 evenements de 1460 a 2020), les 11 pages de Les bases,
+  Annexes (21 amiraux, 150 vice-rois). La fenetre s'ouvre sur le
+  Dictionnaire des dates : tableau triable (clic sur l'en-tete), filtres
+  Siecle et Region, Entree ou double-clic : Details. Menus Fichier
+  (exporter en texte, CSV ou HTML), Edition (Copier, Ctrl+F, F3), Les
+  bases (fenetres de lecture), Annexes, Recherche (mot-cle, periode, lieu,
+  recherche avancee, Que s'est-il passe en..., comparer deux periodes ou
+  deux regions, personnage), Graphiques (histogrammes, comparaison de
+  regions, secteurs, frise chronologique, Gantt des vice-rois et des
+  amiraux, courbe cumulative), Tableaux (progression dans le temps,
+  tableau croise region x siecle, statistiques), Fenetre (F6, Ctrl+F4),
+  Aide (F1). HISTORY /TEST : 25 essais, resultat sur COM1.
+    OS2PC APPS\HISTORY.PAS                  -> HISTORY.EXE
 
 Productivite : applications d'OFFICE-0 (dossier Productivite du bureau)
 -----------------------------------------------------------------------

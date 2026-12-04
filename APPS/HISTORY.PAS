@@ -5117,11 +5117,12 @@ End;
 
 { tableau de progression dans le temps (unite U) }
 Procedure GridProg(U : LongInt);
-Var B, B1, B2, N, Cum, Prev, A, Z : LongInt; First : Boolean;
+Var B, B1, B2, N, Cum, Prev, A, Z : LongInt; First : Boolean; Lb : String;
 Begin
   GReset('Progression des '#130'v'#130'nements du Dictionnaire des dates par ' + UnitName[U]);
   If U = 3 Then GTitle := 'Progression des '#130'v'#130'nements du Dictionnaire des dates par d'#130'cennie';
-  GCol('P'#130'riode', 22, 0);
+  { un siecle s'ecrit sans ses annees (XVIe siecle) pour laisser la place aux barres }
+  If U = 0 Then GCol('Si'#138'cle', 14, 0) Else GCol('P'#130'riode', 14, 0);
   GCol('Nombre', 6, 1);
   GCol('Cumul', 5, 1);
   GCol('Part', 7, 1);
@@ -5136,7 +5137,8 @@ Begin
     BinYears(B, U, A, Z);
     N := CountDates(A, Z);
     Cum := Cum + N;
-    GAdd(BinLong(B, U) + '|' + IStr(N) + '|' + IStr(Cum) + '|' + Dec1(Pct10(N, ND)) + ' %|' +
+    If U = 0 Then Lb := CentName(B) Else Lb := BinLong(B, U);
+    GAdd(Lb + '|' + IStr(N) + '|' + IStr(Cum) + '|' + Dec1(Pct10(N, ND)) + ' %|' +
          Dec1(Pct10(Cum, ND)) + ' %|' + VarText(N, Prev, First) + '|', 0, N);
     Prev := N; First := False;
   End;
@@ -5411,12 +5413,12 @@ Var G, I, N, D, Sum, Mn, Mx, F, L, Tn, Td, Ts : LongInt; Ord1 : Array[1..NVG] Of
     Cnt : Array[1..NVG] Of LongInt; K, J, T : LongInt;
 Begin
   GReset('Dur'#130'e des mandats des vice-rois par pays');
-  GCol('Pays', 19, 0);
+  GCol('Pays', 20, 0);
   GCol('Mandats', 7, 1);
   GCol('Dat'#130's', 5, 1);
   GCol('Moyenne', 8, 1);
-  GCol('Plus court', 10, 1);
-  GCol('Plus long', 9, 1);
+  GCol('Minimum', 8, 1);
+  GCol('Maximum', 8, 1);
   GCol('Ann'#130'es', 9, 0);
   For G := 1 To NVG Do
   Begin
@@ -6252,7 +6254,13 @@ Begin
   Begin
     I := Rows[V.Sel];
     Case Ds Of
-      DS_DATES : S := DDat[I] + ' - ' + LocN[DLoc[I]] + ' - ' + RgN[DReg(I)] + ' - ' + CentName(CentOf(DY1[I]));
+      DS_DATES :
+        Begin
+          S := DDat[I] + ' - ' + LocN[DLoc[I]] + ' - ' + RgN[DReg(I)] + ' - ' + CentName(CentOf(DY1[I]));
+          { nom abrege de la region si la ligne est trop longue }
+          If Length(S) > (CW - 20) Div 8 Then
+            S := DDat[I] + ' - ' + LocN[DLoc[I]] + ' - ' + RgS[DReg(I)] + ' - ' + CentName(CentOf(DY1[I]));
+        End;
       DS_ADM : S := AName[I] + ' (' + ADat[I] + ') - ' + APays[I];
     Else
       Begin
@@ -8980,7 +8988,7 @@ Begin
       Dummy := WinSetClipbrdData(OsHab, LongInt(@ClipB), 1, $400);
       Dummy := WinCloseClipbrd(OsHab);
     End;
-  StatMsg := What + ' copi'#130' dans le presse-papiers (' + IStr(ClipN) + ' caract'#138'res)';
+  StatMsg := 'Presse-papiers : ' + What + ' (' + IStr(ClipN) + ' caract'#138'res)';
   If ClipCut Then StatMsg := StatMsg + ', tronqu'#130' '#133' 32 Ko';
 End;
 

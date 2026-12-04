@@ -257,6 +257,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>VCCTL - Laboratoire virtuel d'essais du ciment et du béton (dossier Technologie du bureau) : VCCTL.PAS du dépôt CIMENT-0 (microstructure 3D de pâte de ciment, hydratation par automate cellulaire, porosité, percolation, modules élastiques, résistance, conductivité, zone de transition) porté sur le Presentation Manager : barre de menus d'OS/2, calculs qui laissent le bureau utilisable ; projets d'exemple .VCT fournis ; mode lot <code>VCCTL /B</code> et <code>VCCTL /TEST</code>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/HISTORY.PAS</b></td>
+			<td>Histoire (dossier Science du bureau) : logiciel de référence historique d'après la section Science &gt; Histoire de gladir.com (dictionnaire des dates de 1460 à 2020, les 11 pages « Les bases », les meilleurs amiraux, référence des vice-rois ; toutes les données sont des constantes du source) : tableaux triables et filtrés, recherches (mot-clé, période, lieu, recherche avancée, « Que s'est-il passé en... », comparaisons, personnages), graphiques (histogrammes, comparaison de régions, secteurs, frise chronologique, Gantt), tableaux de progression et statistiques, exportation texte/CSV/HTML ; <code>HISTORY /TEST</code> (25 essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/GITCLI.PAS</b></td>
 			<td>Client GitHub (dossiers Outils réseau et Developer Kit du bureau) : client Git et GitHub dans le genre de GitHub Desktop, celui de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) en un seul fichier source : Git écrit en Pascal (SHA-1, zlib, objets, packs, deltas, index, fusion à trois voies), cloner, récupérer, tirer et pousser en <b>http://</b>, <b>https://</b> et <b>git://</b>, branches, historique, différences, API de GitHub.com ; <code>GITCLI /TEST</code> vérifie le tout sur COM1.</td>
 		</tr>
@@ -1293,6 +1297,7 @@ Le dossier <b>Science</b> du bureau contient cinq applications graphiques porté
 	<tr><td>Anatomie 3D du système circulatoire</td><td><code>APPS/CS3DA.PAS</code> (CS3DA.EXE, avec <code>HUMAN.C3D</code> et <code>PHYSIO.CFG</code>)</td><td>BIOLOGIE-0</td><td>Modèle 3D du corps humain (artères, veines, capillaires, cœur), animation de la circulation, physiologie (fréquence cardiaque, pression, débit…), électrocardiogramme et courbe de pression.</td></tr>
 	<tr><td>Table des éléments</td><td><code>APPS/ELEMENTS.PAS</code> (ELEMENTS.EXE)</td><td>QCHIMIE</td><td>Tableau périodique des 118 éléments (F5) ou liste des éléments (F6), fiche de chaque élément (numéro, symbole, masse, groupe, période, catégorie, état), recherche par nom, symbole ou numéro (F3), couleurs des catégories.</td></tr>
 	<tr><td>Dessin de chimie</td><td><code>APPS/CHEMDRAW.PAS</code> (CHEMDRAW.EXE)</td><td>QCHIMIE</td><td>Éditeur de structures chimiques (atomes, liaisons, cycles, flèches, texte), importation et exportation SMILES, MOL, InChI, SVG, BMP, analyse (formule brute, masse, RMN, spectre de masse).</td></tr>
+	<tr><td>Histoire</td><td><code>APPS/HISTORY.PAS</code> (HISTORY.EXE)</td><td>gladir.com (Science &gt; Histoire)</td><td>Dictionnaire des dates, Les bases, Annexes (amiraux, vice-rois), recherches historiques, graphiques de comparaison, frise chronologique, tableaux de progression ; décrite plus bas.</td></tr>
 </table>
 
 <img width="640" height="480" alt="Le dossier Science du bureau" src="IMAGE/SCIENCE.png" />
@@ -1331,6 +1336,59 @@ Le dossier <b>Science</b> du bureau contient cinq applications graphiques porté
 Les cinq programmes partagent une couche d'OS/2 qui remplace l'unité Graph du BGI, Crt et la souris : le dessin va dans une image en mémoire de 640 x 480 en 256 couleurs (palette d'origine et couleurs supplémentaires), montrée par <code>GpiDrawBits</code> et figée pendant qu'un menu ou une autre fenêtre est au premier plan ; la file de messages de PM alimente les boucles d'origine (touches, clics, choix des menus). La barre de menus dessinée par chaque programme est remplacée par celle de PM. Les saisies et les messages de l'Anatomie 3D, de la Table des éléments et du Dessin de chimie passent aussi par les boîtes de dialogue de PM. L'Anatomie 3D lit son modèle <code>HUMAN.C3D</code> et sa physiologie <code>PHYSIO.CFG</code> à côté de son programme ; ils sont copiés sur le CD-ROM et installés avec elle.
 
 Ce travail a corrigé un défaut d'<b>OS2PC</b>, valable pour tous les programmes : une constante réelle déclarée dans une procédure (<code>Const G = 0.01720209895;</code>) était écrite en données sur 8 octets (Double) mais relue selon le type de son littéral (Extended, 10 octets, ou Single) : elle valait NaN ou 0 (la vue des comètes d'Astronomie bouclait sans fin). Elle est maintenant écrite dans le type de son littéral. Une sous-routine locale d'Astronomie qui déclarait un tableau de 1000 étoiles (100 Ko) sur la pile est passée sur le tas.
+
+<h3>Histoire (APPS/HISTORY.PAS, dossier Science)</h3>
+
+<b>Histoire</b> (HISTORY.EXE, icône d'un livre ouvert devant un sablier) est un logiciel de référence historique pour le Presentation Manager. Son contenu est celui de la section <b>Science &gt; Histoire</b> du site gladir.com (<a href="https://www.gladir.com/SCIENCE/HISTOIRE/index.htm">accueil</a>, <a href="https://www.gladir.com/SCIENCE/HISTOIRE/dictionnaire-des-dates.htm">dictionnaire des dates</a>), repris en entier : toutes les données et tous les textes sont des constantes Pascal du seul fichier <code>APPS/HISTORY.PAS</code>, sans fichier de données :
+
+<ul>
+	<li>le <b>Dictionnaire des dates</b> : 390 événements de 1460 à 2020 (date, emplacement, description), rattachés à un pays, à une grande région et à un siècle pour les calculs ;</li>
+	<li>les 11 pages du menu <b>Les bases</b> : Introduction, L'étude des faits et événements historiques, Les sources historiques, La chronologie et périodisation, Les structures et organisations sociales, Les causes et conséquences, Les changements et continuités, Les interactions culturelles et échanges, L'histoire comparée et globale, Les méthodes et rigueur scientifique, L'utilité et les applications ;</li>
+	<li>les <b>Annexes</b> : le Dictionnaire des dates, Les meilleurs amiraux de tous les temps (21) et la Référence des vice-rois (150).</li>
+</ul>
+
+La fenêtre s'ouvre sur le Dictionnaire des dates : tableau à colonnes triables par un clic sur l'en-tête, filtres Siècle et Région dans des listes déroulantes, aperçu de la ligne choisie et ligne d'état ; Entrée ou un double-clic ouvre la boîte <b>Détails</b> (Précédent, Suivant, Copier, « Que s'est-il passé en... ? »), le bouton droit un menu contextuel.
+
+<img width="640" height="480" alt="OS2-Zero : Histoire, le Dictionnaire des dates" src="IMAGE/HISTORY.png" />
+
+La barre de menus d'OS/2 compte neuf menus :
+
+<ul>
+	<li><b>Fichier</b> : exporter la vue en texte, CSV ou HTML (boîte Enregistrer sous), Quitter ;</li>
+	<li><b>Édition</b> : Copier (Ctrl+C), Copier tout, Rechercher dans la vue (Ctrl+F), Rechercher le suivant (F3) ;</li>
+	<li><b>Les bases</b> : chaque page s'ouvre dans une fenêtre de lecture (titres, texte justifié, puces ; Précédente, Suivante, Sommaire, Rechercher) ; dans l'Introduction, les liens ouvrent les pages ;</li>
+	<li><b>Annexes</b> : Dictionnaire des dates, amiraux et vice-rois, chacun en tableau triable et filtrable avec ses détails ;</li>
+	<li><b>Recherche</b> : par mot-clé (casse, accents, mots entiers, sources), par période, par lieu ou région, recherche avancée, « Que s'est-il passé en... ? » (événements de l'année et des années voisines, vice-rois en fonction, amiraux vivants), comparer deux périodes, comparer deux régions ou pays, personnage ; les résultats s'ouvrent dans une liste (Détails, Filtrer le tableau, Copier, Exporter) ;</li>
+	<li><b>Graphiques</b> : histogrammes par siècle, demi-siècle, quart de siècle ou décennie (aussi empilés par région), <b>comparaison</b> de régions ou de pays, secteurs par région, <b>frise chronologique</b> (zoom, défilement), diagrammes de Gantt des mandats des vice-rois et de la vie des amiraux, courbe cumulative ;</li>
+	<li><b>Tableaux</b> : <b>progression dans le temps</b> (nombre, cumul, part, variation par rapport à la période précédente), tableau croisé région × siècle, statistiques, périodes les plus riches, années à plusieurs événements, durée des mandats, longévité des amiraux ;</li>
+	<li><b>Fenêtre</b> : jusqu'à 12 vues ouvertes (F6, Maj+F6, Ctrl+F4, Fermer toutes) ;</li>
+	<li><b>Aide</b> : Index (F1), Utilisation, Touches, Sources, À propos.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_MENU.png" width="400" alt="Histoire : menu Les bases"><br><i>Le menu Les bases</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_LECTURE.png" width="400" alt="Histoire : page Les sources historiques"><br><i>La page « Les sources historiques »</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_RECHERCHE.png" width="400" alt="Histoire : résultats d'une recherche"><br><i>Recherche par mot-clé « guerre » : 116 résultats</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_DETAILS.png" width="400" alt="Histoire : détails d'un événement"><br><i>Détails de l'événement de 1534 (Nouvelle-France)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_COMPARAISON.png" width="400" alt="Histoire : comparaison de régions"><br><i>Comparaison de régions par siècle</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_FRISE.png" width="400" alt="Histoire : frise chronologique"><br><i>Frise chronologique de 1450 à 2030, un couloir par région</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_PROGRESSION.png" width="400" alt="Histoire : tableau de progression"><br><i>Tableau de progression par siècle</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_GANTT.png" width="400" alt="Histoire : Gantt des vice-rois"><br><i>Mandats des vice-rois (diagramme de Gantt)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_SECTEURS.png" width="400" alt="Histoire : secteurs par région"><br><i>Répartition des événements par région</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_APROPOS.png" width="400" alt="Histoire : À propos"><br><i>Aide : À propos de Histoire</i></td>
+	</tr>
+</table>
+
+<code>HISTORY /TEST</code> fait 25 essais (données, tris, chaque recherche, tableaux, graphiques, exportation, presse-papiers, fenêtres) et écrit le résultat sur COM1. Un lieu qui nomme deux pays (« Angleterre / France ») compte pour les deux dans les filtres et les comparaisons, et pour le premier seulement dans les secteurs, le tableau croisé et la frise ; les dates de la Référence des vice-rois sont reprises telles que la source les donne.
 
 <h3>Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)</h3>
 
