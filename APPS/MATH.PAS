@@ -33,7 +33,8 @@
       de pointeurs) ; les operateurs sont transformes en formes pleines :
       a + b -> Plus[a, b], a - b -> Plus[a, Times[-1, b]],
       a / b -> Times[a, Power[b, -1]], a ^ b -> Power[a, b] (associatif a
-      droite), n! -> Factorial[n], {a, b} -> List[a, b], == != < > <= >=,
+      droite), n! -> Factorial[n], une liste entre accolades -> List[a, b],
+      == != < > <= >=,
       && || !, x -> y (Rule), x :> y, /. (ReplaceAll), //.
       (ReplaceRepeated), x = y (Set), f[x_] := ... (SetDelayed, motifs
       x_ et _) ;
@@ -53,21 +54,22 @@
     - symbolique : D (derivee : sommes, produits, puissances, Sin, Cos,
       Tan, Exp, Log, Sqrt, ArcSin, ArcCos, ArcTan), Integrate (primitive
       des polynomes, de Sin, Cos, Exp, Log ; integrale definie
-      Integrate[f, {x, a, b}] par la methode de Simpson a 200 pas),
+      Integrate[f, (x, a, b)] par la methode de Simpson a 200 pas),
       Simplify, Expand (distribution, (a+b)^n jusqu'a n = 8), Solve
       (equation lineaire a une inconnue), ReplaceAll et ReplaceRepeated
       avec motifs ;
-    - graphiques : Plot[f, {x, a, b}] (une ou plusieurs courbes),
-      ListPlot[{y1, y2...}] ou ListPlot[{{x1, y1}, ...}],
-      ParametricPlot[{fx, fy}, {t, a, b}], Plot3D[f, {x, a, b},
-      {y, c, d}] (fil de fer en projection isometrique) et
-      ContourPlot[f, {x, a, b}, {y, c, d}] (carte de 8 couleurs) : le
+    - graphiques (les listes entre accolades sont notees ici entre
+      parentheses) : Plot[f, (x, a, b)] (une ou plusieurs courbes),
+      ListPlot[(y1, y2...)] ou ListPlot[((x1, y1), ...)],
+      ParametricPlot[(fx, fy), (t, a, b)], Plot3D[f, (x, a, b),
+      (y, c, d)] (fil de fer en projection isometrique) et
+      ContourPlot[f, (x, a, b), (y, c, d)] (carte de 8 couleurs) : le
       resultat est une expression GraphicsPlot[...] dessinee dans la
       cellule graphique.
 
     Fichiers (meme format que la version d'origine) :
-      .NB         carnet texte simplifie Notebook[{Cell[BoxData["..."],
-                  "Input"], ...}]
+      .NB         carnet texte simplifie Notebook[ Cell[BoxData["..."],
+                  "Input"], ... ] (liste des cellules entre accolades)
       .M, .WL     script : une cellule d'entree par ligne (Importer et
                   Exporter du menu Fichier)
       .MX, .CDF   conteneur binaire MIX1 / MCDF (cellules et graphiques)
@@ -7645,7 +7647,6 @@ Var
  Help, Ok : Boolean;
 
 BEGIN
- Log('DBG debut');
  OsHab := 0; OsFrame := 0; OsClient := 0; OsMenu := 0; InDlg := 0; MenuUp := 0;
  PmLevel := 0; PmTopFr := 0; TdClsDone := False; FdClsDone := False;
  FmClsDone := False; PalClsDone := False; HelpClsDone := False;
@@ -7676,17 +7677,13 @@ BEGIN
  Pb := 0;
  If DosAllocMem(LongInt(@Pb), SizeOf(TNotebook), $13) <> 0 Then Halt(8);
  NB := PNotebook(Pb);
- Log('DBG nb alloue ' + IntToStr(SizeOf(TNotebook)) + ' cell=' + IntToStr(SizeOf(TCell)) + ' node=' + IntToStr(SizeOf(TExprNode)) + ' mc=' + IntToStr(MAX_CELLS) + ' ml=' + IntToStr(MAX_CELL_LINES) + ' c1=' + IntToStr(LongInt(@NB^.Cells[1]) - Pb) + ' nin=' + IntToStr(LongInt(@NB^.NextInNo) - Pb));
  Pb := 0;
  If DosAllocMem(LongInt(@Pb), PlSlots * PlW * PlH + 16, $13) <> 0 Then Halt(8);
  PlBuf := PBytes(Pb);
  PlotCacheClear;
 
- Log('DBG cache');
  InitKernel;
- Log('DBG noyau');
  InitHelp;
- Log('DBG aide');
  NB_Init;
  NB_AddCell(CELLT_INPUT);
  TargetNotebook;
