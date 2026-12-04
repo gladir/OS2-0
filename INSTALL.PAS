@@ -1117,6 +1117,8 @@ Begin
           { dossier Science du bureau, et donnees de l'Anatomie 3D }
           (U = 'ASTRO.EXE') Or (U = 'SIMUPLAN.EXE') Or (U = 'CS3DA.EXE') Or (U = 'ELEMENTS.EXE') Or
           (U = 'CHEMDRAW.EXE') Or (U = 'HUMAN.C3D') Or (U = 'PHYSIO.CFG') Or
+          { dossier Science : Histoire (donnees dans l'executable) }
+          (U = 'HISTORY.EXE') Or
           { dossier Productivite : Maximilien CRM, Sample Accounting,
             Acrodoc, News Master et PresentPoint (depot OFFICE-0), Bloc-notes ;
             dossier Developer Kit : OS2-Zero Debugger, Web Developer,

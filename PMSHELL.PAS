@@ -191,6 +191,8 @@ Const
   OB_AITOOLS = 42; IC_PYTHON = 132; IC_SUMY = 133; IC_AGENTIA = 134;
   { dossier Technologie : Soufflerie (AVIONIX) et VCCTL (CIMENT-0) }
   OB_TECHNO = 43; IC_SOUFFLE = 135; IC_VCCTL = 136;
+  { dossier Science : Histoire (dictionnaire des dates, gladir.com) }
+  IC_HISTORY = 137;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1605,7 +1607,7 @@ Begin
         If FileExists('C:\ASTROMAN.EXE') Or FileExists('C:\REVES.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_LEISURE, 'Loisirs', '');
         If FileExists('C:\ASTRO.EXE') Or FileExists('C:\SIMUPLAN.EXE') Or FileExists('C:\CS3DA.EXE') Or
-           FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Then
+           FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Or FileExists('C:\HISTORY.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_SCIENCE, 'Science', '');
         { Technologie (entre Science et les outils) : Soufflerie et VCCTL }
         If FileExists('C:\SOUFFLE.EXE') Or FileExists('C:\VCCTL.EXE') Then
@@ -1896,6 +1898,10 @@ Begin
           Dummy := NewItem(V, IC_ELEMENTS, OB_GAME, 'Table des '#130'l'#130'ments', 'C:\ELEMENTS.EXE');
         If FileExists('C:\CHEMDRAW.EXE') Then
           Dummy := NewItem(V, IC_CHEMDRAW, OB_GAME, 'Dessin de chimie', 'C:\CHEMDRAW.EXE');
+        { Histoire (HISTORY.PAS) : dictionnaire des dates, Les bases et
+          Annexes de la section Histoire de gladir.com }
+        If FileExists('C:\HISTORY.EXE') Then
+          Dummy := NewItem(V, IC_HISTORY, OB_GAME, 'Histoire', 'C:\HISTORY.EXE');
       End;
     VK_DEVKIT :
       Begin
@@ -3075,6 +3081,36 @@ Begin
         GLn(Hps, X + 12, Y + 12, X + 12, Y + 16, CLR_DARKBLUE);
         GLn(Hps, X + 15, Y + 22, X + 15, Y + 26, CLR_BLACK);
         GBox(Hps, X + 14, Y + 26, X + 17, Y + 28, CLR_RED, DRO_FILL);
+      End;
+    IC_HISTORY :
+      Begin
+        { Histoire : livre ouvert (pages couleur parchemin) devant un
+          sablier, le temps qui passe }
+        GBox(Hps, X + 20, Y + 27, X + 29, Y + 29, CLR_BROWN, DRO_FILL);
+        GBox(Hps, X + 20, Y + 13, X + 29, Y + 15, CLR_BROWN, DRO_FILL);
+        For K := 0 To 5 Do
+        Begin
+          GLn(Hps, X + 21 + K Div 2, Y + 26 - K, X + 28 - K Div 2, Y + 26 - K, CLR_YELLOW);
+          GLn(Hps, X + 24, Y + 21, X + 25, Y + 21, CLR_YELLOW);
+        End;
+        For K := 0 To 4 Do
+          GLn(Hps, X + 22 + K Div 2, Y + 16 + K, X + 27 - K Div 2, Y + 16 + K, CLR_YELLOW);
+        GLn(Hps, X + 21, Y + 26, X + 24, Y + 21, CLR_DARKGRAY);
+        GLn(Hps, X + 28, Y + 26, X + 25, Y + 21, CLR_DARKGRAY);
+        GLn(Hps, X + 24, Y + 21, X + 21, Y + 16, CLR_DARKGRAY);
+        GLn(Hps, X + 25, Y + 21, X + 28, Y + 16, CLR_DARKGRAY);
+        { livre ouvert : deux pages et la tranche }
+        FBox(Hps, X + 1, Y + 2, X + 15, Y + 18, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 15, Y + 2, X + 29, Y + 18, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 3, X + 14, Y + 17, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 16, Y + 3, X + 28, Y + 17, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 15, Y + 1, X + 15, Y + 18, CLR_BROWN);
+        For K := 0 To 3 Do
+        Begin
+          GLn(Hps, X + 4, Y + 14 - K * 3, X + 13, Y + 14 - K * 3, CLR_DARKGRAY);
+          GLn(Hps, X + 17, Y + 14 - K * 3, X + 26, Y + 14 - K * 3, CLR_DARKGRAY);
+        End;
+        GLn(Hps, X + 4, Y + 14, X + 8, Y + 14, CLR_RED);
       End;
     IC_NOTEPAD :
       Begin
