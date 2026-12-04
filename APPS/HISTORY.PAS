@@ -4575,7 +4575,7 @@ Begin
   Else
     Case C Of
       0 : ColHead := 'Nom';
-      1 : If Ds = DS_ADM Then ColHead := 'Dates (vie)' Else ColHead := 'Mandat';
+      1 : If Ds = DS_ADM Then ColHead := 'Vie' Else ColHead := 'Mandat';
       2 : ColHead := 'Pays';
       3 : ColHead := 'Description';
     End;
@@ -5121,12 +5121,12 @@ Var B, B1, B2, N, Cum, Prev, A, Z : LongInt; First : Boolean;
 Begin
   GReset('Progression des '#130'v'#130'nements du Dictionnaire des dates par ' + UnitName[U]);
   If U = 3 Then GTitle := 'Progression des '#130'v'#130'nements du Dictionnaire des dates par d'#130'cennie';
-  GCol('P'#130'riode', 20, 0);
-  GCol(#144'v'#130'nements', 10, 1);
-  GCol('Cumul', 6, 1);
+  GCol('P'#130'riode', 22, 0);
+  GCol('Nombre', 6, 1);
+  GCol('Cumul', 5, 1);
   GCol('Part', 7, 1);
-  GCol('Part cumul'#130'e', 12, 1);
-  GCol('Variation', 15, 1);
+  GCol('Cumul %', 7, 1);
+  GCol('Variation', 14, 1);
   GCol(#144'volution', 0, 0);
   GBarCol := 6;
   B1 := BinOf(YMIN, U); B2 := BinOf(YMAX, U);
@@ -5141,7 +5141,7 @@ Begin
     Prev := N; First := False;
   End;
   GAdd('Total|' + IStr(Cum) + '|' + IStr(Cum) + '|100,0 %|100,0 %||', 1, 0);
-  GNote := 'Chaque '#130'v'#130'nement compte pour son ann'#130'e de d'#130'but ; variation : '#130'cart avec la p'#130'riode pr'#130'c'#130'dente.';
+  GNote := 'Variation : '#130'cart avec la p'#130'riode pr'#130'c'#130'dente (ann'#130'e de d'#130'but).';
 End;
 
 { tableau croise region x siecle (region principale) }
@@ -5411,10 +5411,10 @@ Var G, I, N, D, Sum, Mn, Mx, F, L, Tn, Td, Ts : LongInt; Ord1 : Array[1..NVG] Of
     Cnt : Array[1..NVG] Of LongInt; K, J, T : LongInt;
 Begin
   GReset('Dur'#130'e des mandats des vice-rois par pays');
-  GCol('Pays', 20, 0);
+  GCol('Pays', 19, 0);
   GCol('Mandats', 7, 1);
-  GCol('Dat'#130's', 6, 1);
-  GCol('Moyenne', 10, 1);
+  GCol('Dat'#130's', 5, 1);
+  GCol('Moyenne', 8, 1);
   GCol('Plus court', 10, 1);
   GCol('Plus long', 9, 1);
   GCol('Ann'#130'es', 9, 0);
@@ -5458,7 +5458,7 @@ Begin
     Else GAdd(VgN[G] + '|' + IStr(N) + '|0|-|-|-|-', 0, 0);
   End;
   If Td > 0 Then GAdd('Ensemble|' + IStr(Tn) + '|' + IStr(Td) + '|' + Dec1((Ts * 10 + Td Div 2) Div Td) + ' ans|||', 1, 0);
-  GNote := 'Dur'#130'e = ann'#130'e de fin - ann'#130'e de d'#130'but (dates de la source) ; 0 : moins d''un an.';
+  GNote := 'Dur'#130'e = fin - d'#130'but (dates de la source) ; 0 : moins d''un an.';
 End;
 
 Procedure GridLong;
@@ -5469,7 +5469,7 @@ Begin
   GCol('Amiral', 27, 0);
   GCol('Naissance', 9, 1);
   GCol('Mort', 5, 1);
-  GCol(#131'ge', 4, 1);
+  GCol('Age', 4, 1);
   GCol('Pays', 0, 0);
   For I := 1 To NADM Do Ord1[I] := I;
   For K := 2 To NADM Do
@@ -5495,7 +5495,7 @@ Begin
     Else GAdd('-|' + AName[I] + '|' + ADat[I] + '||n.d.|' + APays[I], 0, 0);
   End;
   If N > 0 Then GAdd('|Moyenne (' + IStr(N) + ' amiraux)|||' + Dec1((Sum * 10 + N Div 2) Div N) + '|', 1, 0);
-  GNote := #131'ge au d'#130'c'#138's (ann'#130'e de mort - ann'#130'e de naissance) ; n.d. : dates connues au si'#138'cle pr'#138's.';
+  GNote := 'Age = ann'#130'e de mort - ann'#130'e de naissance ; n.d. : connues au si'#138'cle pr'#138's.';
 End;
 
 { emplacement le plus frequent d'une periode }
@@ -5592,7 +5592,7 @@ Begin
          Dec1(Pct10(X, TX1)) + ' %|' + Dec1(Pct10(Y, TY1)) + ' %', 0, 0);
   End;
   GAdd('Total|' + IStr(TX1) + '|' + IStr(TY1) + '|' + DiffText(TX1, TY1) + '|100,0 %|100,0 %', 1, 0);
-  GNote := 'Un '#130'v'#130'nement qui touche deux pays compte pour chacun ; part : du total de la s'#130'rie.';
+  GNote := 'Un '#130'v'#130'nement de deux pays compte pour chacun ; part : du total de la s'#130'rie.';
 End;
 
 Procedure GridBuild(Id, U : LongInt);
@@ -6024,8 +6024,9 @@ Begin
   Case V.Kind Of
     VK_TABLE :
       Begin
-        If V.FCent = 0 Then S := 'Tous' Else S := CentShort(V.FCent);
-        TbAdd(144, CM_DDCENT, 1, 'Si'#138'cle : ' + S, False);
+        { un siecle choisi s'ecrit seul (XVIIIe siecle) pour tenir dans le bouton }
+        If V.FCent = 0 Then S := 'Si'#138'cle : Tous' Else S := CentName(V.FCent);
+        TbAdd(144, CM_DDCENT, 1, S, False);
         If V.FReg = 0 Then
         Begin
           If V.Par = DS_DATES Then S := 'Toutes' Else S := 'Tous';
@@ -6693,7 +6694,7 @@ Begin
     Begin
       Cnt[N] := 0;
       For I := 1 To ND Do If DReg(I) = K Then Inc(Cnt[N]);
-      Nm[N] := RgN[K]; Col[N] := RgCol[K];
+      Nm[N] := RgS[K]; Col[N] := RgCol[K];
       Inc(N);
     End;
   End
@@ -6721,7 +6722,7 @@ Begin
     Begin
       Nm[K] := CtN[Idx[K]]; Col[K] := PieCol[K];
     End;
-    Cnt[9] := T; Nm[9] := 'Autres pays et zones'; Col[9] := PieCol[9];
+    Cnt[9] := T; Nm[9] := 'Autres pays'; Col[9] := PieCol[9];
     N := 10;
   End;
   Tot := 0;
@@ -6773,19 +6774,20 @@ Begin
   { legende }
   Lx := 360; Ly := VTOP + 40;
   TextB(Lx, Ly, 'L'#130'gende', cNoir);
-  Text(Lx + 192, Ly, 'Nombre', cNoir);
+  TextR(Lx + 150, Ly, 48, 'Nombre', cNoir);
+  TextR(Lx + 204, Ly, 56, 'Part', cNoir);
   For K := 0 To N - 1 Do
   Begin
     Ly := VTOP + 64 + K * 22;
-    LegendBox(Lx, Ly, Col[K], Nm[K], 190);
-    TextR(Lx + 180, Ly, 48, IStr(Cnt[K]), cNoir);
-    TextR(Lx + 222, Ly, 46, Dec1(Pct10(Cnt[K], Tot)) + '%', cGrisF);
+    LegendBox(Lx, Ly, Col[K], Nm[K], 152);
+    TextR(Lx + 150, Ly, 48, IStr(Cnt[K]), cNoir);
+    TextR(Lx + 204, Ly, 56, Dec1(Pct10(Cnt[K], Tot)) + ' %', cGrisF);
   End;
   Ly := VTOP + 64 + N * 22 + 6;
   HLine(Lx, Lx + 266, Ly, cGrisF);
   Text(Lx, Ly + 4, 'Total', cNoir);
-  TextR(Lx + 180, Ly + 4, 48, IStr(Tot), cNoir);
-  TextC(Lx, Ly + 26, CW - Lx - 8, 'Pays ou r'#130'gion principale de l''emplacement.', cGrisF);
+  TextR(Lx + 150, Ly + 4, 48, IStr(Tot), cNoir);
+  TextC(Lx, Ly + 26, CW - Lx - 8, 'Premier pays de chaque lieu.', cGrisF);
 End;
 
 { --- frise chronologique --- }
@@ -6949,7 +6951,8 @@ End;
 
 Function GtVis : LongInt;
 Begin
-  GtVis := (VBOT - 46 - (VTOP + 46)) Div 16;
+  { place laissee en bas pour trois lignes de legende }
+  GtVis := (VBOT - 62 - (VTOP + 46)) Div 16;
 End;
 
 Procedure GtRange(Ds : LongInt; Var A, B : LongInt);
@@ -7032,17 +7035,17 @@ Begin
   Frame(X0, Y0, X1, Y0 + NV * 16, cGrisF);
   SbDraw(CW - SBW - 2, Y0, Y0 + NV * 16 + 1, V.Top, MaxI(0, NGt - NV), NV);
   { legende des couleurs }
-  LX := 6; LY := VBOT - 40;
+  LX := 6; LY := VBOT - 58;
   If Ds = DS_VR Then
   Begin
     For K := 1 To NVG Do
     Begin
-      If LX + 116 > CW Then
+      If LX + 152 > CW Then
       Begin
         LX := 6; LY := LY + 18;
       End;
-      LegendBox(LX, LY, GrpColor(K), VgN[K], 112);
-      LX := LX + 124;
+      LegendBox(LX, LY, GrpColor(K), VgN[K], 152);
+      LX := LX + 156;
     End;
   End
   Else
@@ -7050,12 +7053,12 @@ Begin
     For K := 1 To NCTRY Do
       If CountGrp(DS_ADM, K) > 0 Then
       Begin
-        If LX + 116 > CW Then
+        If LX + 152 > CW Then
         Begin
           LX := 6; LY := LY + 18;
         End;
-        LegendBox(LX, LY, GrpColor(K), CtN[K], 112);
-        LX := LX + 124;
+        LegendBox(LX, LY, GrpColor(K), CtN[K], 152);
+        LX := LX + 156;
       End;
   End;
 End;
