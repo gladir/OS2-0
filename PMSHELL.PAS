@@ -196,6 +196,8 @@ Const
   { dossier Technologie : ChairGun et COMSOL (BALLISTICS-0), OpenVSP (AVIONIX),
     CEMGEMS (CIMENT-0) }
   IC_CHAIRGUN = 138; IC_COMSOL = 139; IC_OPENVSP = 140; IC_CEMGEMS = 141;
+  { dossier Science : Math (MATHEMATICA.PAS du depot MATHIX) }
+  IC_MATH = 142;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1610,7 +1612,8 @@ Begin
         If FileExists('C:\ASTROMAN.EXE') Or FileExists('C:\REVES.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_LEISURE, 'Loisirs', '');
         If FileExists('C:\ASTRO.EXE') Or FileExists('C:\SIMUPLAN.EXE') Or FileExists('C:\CS3DA.EXE') Or
-           FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Or FileExists('C:\HISTORY.EXE') Then
+           FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Or FileExists('C:\HISTORY.EXE') Or
+           FileExists('C:\MATH.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_SCIENCE, 'Science', '');
         { Technologie (entre Science et les outils) : Soufflerie, VCCTL,
           CHAIRGUN, COMSOL, OpenVSP et CEMGEMS }
@@ -1919,6 +1922,10 @@ Begin
           Annexes de la section Histoire de gladir.com }
         If FileExists('C:\HISTORY.EXE') Then
           Dummy := NewItem(V, IC_HISTORY, OB_GAME, 'Histoire', 'C:\HISTORY.EXE');
+        { Math : carnets de calcul symbolique (MATHEMATICA.PAS du depot
+          MATHIX, renomme Math) }
+        If FileExists('C:\MATH.EXE') Then
+          Dummy := NewItem(V, IC_MATH, OB_GAME, 'Math', 'C:\MATH.EXE');
       End;
     VK_DEVKIT :
       Begin
@@ -3098,6 +3105,40 @@ Begin
         GLn(Hps, X + 12, Y + 12, X + 12, Y + 16, CLR_DARKBLUE);
         GLn(Hps, X + 15, Y + 22, X + 15, Y + 26, CLR_BLACK);
         GBox(Hps, X + 14, Y + 26, X + 17, Y + 28, CLR_RED, DRO_FILL);
+      End;
+    IC_MATH :
+      Begin
+        { Math : page de carnet blanche avec une courbe sinus rouge sur des
+          axes, bandeau bleu avec le signe integrale et une cellule In }
+        FBox(Hps, X + 2, Y + 1, X + 29, Y + 30, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 25, X + 29, Y + 30, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 5, Y + 12, X + 27, Y + 12, CLR_DARKGRAY);
+        GLn(Hps, X + 6, Y + 4, X + 6, Y + 22, CLR_DARKGRAY);
+        For K := 0 To 19 Do
+        Begin
+          Case K Mod 10 Of
+            0 : R := 0; 1 : R := 3; 2 : R := 5; 3 : R := 6; 4 : R := 5;
+            5 : R := 0; 6 : R := -3; 7 : R := -5; 8 : R := -6;
+          Else R := -5;
+          End;
+          If K >= 10 Then R := -R;
+          If K < 19 Then
+          Begin
+            Case (K + 1) Mod 10 Of
+              0 : C := 0; 1 : C := 3; 2 : C := 5; 3 : C := 6; 4 : C := 5;
+              5 : C := 0; 6 : C := -3; 7 : C := -5; 8 : C := -6;
+            Else C := -5;
+            End;
+            If K + 1 >= 10 Then C := -C;
+            GLn(Hps, X + 7 + K, Y + 12 + R, X + 8 + K, Y + 12 + C, CLR_RED);
+          End;
+        End;
+        { signe integrale blanc dans le bandeau }
+        GLn(Hps, X + 6, Y + 26, X + 7, Y + 26, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 26, X + 8, Y + 29, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 29, X + 9, Y + 29, CLR_WHITE);
+        GLn(Hps, X + 12, Y + 27, X + 16, Y + 27, CLR_YELLOW);
+        GLn(Hps, X + 18, Y + 27, X + 26, Y + 27, CLR_YELLOW);
       End;
     IC_HISTORY :
       Begin

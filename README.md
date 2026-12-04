@@ -277,6 +277,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>CEMGEMS (dossier Technologie du bureau) : CEMGEMS.PAS du dépôt CIMENT-0 (thermodynamique du ciment : solveur de Gibbs, base Cemdata18 simplifiée, hydratation de Parrot-Killoh, mélange, lixiviation, carbonatation, chlorures ; recettes .CGM, CSV, BMP) porté sur le Presentation Manager ; mode lot <code>CEMGEMS /B</code> et <code>CEMGEMS /TEST</code>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/MATH.PAS</b></td>
+			<td>Math (dossier Science du bureau) : MATHEMATICA.PAS du dépôt MATHIX, renommé Math et porté sur le Presentation Manager : carnet de cellules In[n] / Out[n], langage inspiré du Wolfram Language (calcul numérique et symbolique : D, Integrate, Simplify, Expand, Solve, règles), graphiques (Plot, ListPlot, ParametricPlot, Plot3D, ContourPlot), palettes, carnets .NB, .M, .WL, .MX, .CDF, .WXF et .NBP ; exemples CALCUL.M, ALGEBRE.M et GRAPHES.NB ; <code>MATH /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/GITCLI.PAS</b></td>
 			<td>Client GitHub (dossiers Outils réseau et Developer Kit du bureau) : client Git et GitHub dans le genre de GitHub Desktop, celui de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) en un seul fichier source : Git écrit en Pascal (SHA-1, zlib, objets, packs, deltas, index, fusion à trois voies), cloner, récupérer, tirer et pousser en <b>http://</b>, <b>https://</b> et <b>git://</b>, branches, historique, différences, API de GitHub.com ; <code>GITCLI /TEST</code> vérifie le tout sur COM1.</td>
 		</tr>
@@ -1304,7 +1308,7 @@ En paramètres : <code>FRACTAL [fichier.FRC] [/F:fractale] [/BMP:image] [/W:larg
 
 <h3>Science : Astronomie, Simulateur de planète, Anatomie 3D, Table des éléments et Dessin de chimie (APPS)</h3>
 
-Le dossier <b>Science</b> du bureau contient cinq applications graphiques portées vers Presentation Manager, chacune en un seul fichier source du dossier <b>APPS</b> du dépôt :
+Le dossier <b>Science</b> du bureau contient sept applications graphiques portées vers Presentation Manager, chacune en un seul fichier source du dossier <b>APPS</b> du dépôt :
 
 <table>
 	<tr><th>Application</th><th>Source</th><th>Dépôt d'origine</th><th>Contenu</th></tr>
@@ -1314,6 +1318,7 @@ Le dossier <b>Science</b> du bureau contient cinq applications graphiques porté
 	<tr><td>Table des éléments</td><td><code>APPS/ELEMENTS.PAS</code> (ELEMENTS.EXE)</td><td>QCHIMIE</td><td>Tableau périodique des 118 éléments (F5) ou liste des éléments (F6), fiche de chaque élément (numéro, symbole, masse, groupe, période, catégorie, état), recherche par nom, symbole ou numéro (F3), couleurs des catégories.</td></tr>
 	<tr><td>Dessin de chimie</td><td><code>APPS/CHEMDRAW.PAS</code> (CHEMDRAW.EXE)</td><td>QCHIMIE</td><td>Éditeur de structures chimiques (atomes, liaisons, cycles, flèches, texte), importation et exportation SMILES, MOL, InChI, SVG, BMP, analyse (formule brute, masse, RMN, spectre de masse).</td></tr>
 	<tr><td>Histoire</td><td><code>APPS/HISTORY.PAS</code> (HISTORY.EXE)</td><td>gladir.com (Science &gt; Histoire)</td><td>Dictionnaire des dates, Les bases, Annexes (amiraux, vice-rois), recherches historiques, graphiques de comparaison, frise chronologique, tableaux de progression ; décrite plus bas.</td></tr>
+	<tr><td>Math</td><td><code>APPS/MATH.PAS</code> (MATH.EXE, avec <code>CALCUL.M</code>, <code>ALGEBRE.M</code> et <code>GRAPHES.NB</code>)</td><td>MATHIX (MATHEMATICA.PAS)</td><td>Carnet de calcul numérique et symbolique (dérivées, intégrales, simplification, développement, équations), graphiques 2D et 3D, palettes ; décrite plus bas.</td></tr>
 </table>
 
 <img width="640" height="480" alt="Le dossier Science du bureau" src="IMAGE/SCIENCE.png" />
@@ -1405,6 +1410,47 @@ La barre de menus d'OS/2 compte neuf menus :
 </table>
 
 <code>HISTORY /TEST</code> fait 25 essais (données, tris, chaque recherche, tableaux, graphiques, exportation, presse-papiers, fenêtres) et écrit le résultat sur COM1. Un lieu qui nomme deux pays (« Angleterre / France ») compte pour les deux dans les filtres et les comparaisons, et pour le premier seulement dans les secteurs, le tableau croisé et la frise ; les dates de la Référence des vice-rois sont reprises telles que la source les donne.
+
+<h3>Math (APPS/MATH.PAS, dossier Science)</h3>
+
+<b>Math</b> (MATH.EXE, icône d'une page de carnet avec le signe d'intégrale et une sinusoïde) est le portage pour le Presentation Manager de <b>MATHEMATICA.PAS</b> du dépôt <b>MATHIX</b>, un clone de Mathematica écrit en Free Pascal (unités Graph et Crt, menus dessinés à la main). Le programme est renommé <b>Math</b> ; tout le noyau de calcul est conservé dans le seul fichier <code>APPS/MATH.PAS</code> et donne les mêmes résultats que la version d'origine :
+
+<ul>
+	<li><b>Carnet</b> de cellules : on tape une expression dans une cellule d'entrée, <b>Maj+Entrée</b> (ou Entrée du pavé numérique) l'évalue ; la cellule prend le numéro <code>In[n]</code> et le résultat s'affiche dans <code>Out[n]</code>. Cellules de texte, de graphique et de message ; couper, copier et coller par le presse-papiers de PM.</li>
+	<li><b>Langage</b> inspiré du Wolfram Language : opérateurs transformés en formes pleines (<code>Plus</code>, <code>Times</code>, <code>Power</code>...), listes <code>{a, b}</code>, comparaisons, logique, règles <code>-&gt;</code> et <code>:&gt;</code>, <code>/.</code> et <code>//.</code>, affectations <code>x = y</code> et fonctions <code>f[x_] := ...</code>.</li>
+	<li><b>Calcul</b> : entiers exacts de 32 bits et réels en double précision, fonctions élémentaires, <code>Factorial</code>, <code>GCD</code>, <code>LCM</code>, <code>Mod</code>, <code>PrimeQ</code> ; listes (<code>Range</code>, <code>Table</code>, <code>Sum</code>, <code>Product</code>, <code>Map</code>, <code>Apply</code>...).</li>
+	<li><b>Symbolique</b> : <code>D</code> (dérivées), <code>Integrate</code> (primitives des polynômes, de Sin, Cos, Exp, Log ; intégrale définie par la méthode de Simpson), <code>Simplify</code>, <code>Expand</code>, <code>Solve</code> (équation linéaire), remplacements avec motifs.</li>
+	<li><b>Graphiques</b> : <code>Plot</code> (une ou plusieurs courbes), <code>ListPlot</code>, <code>ParametricPlot</code>, <code>Plot3D</code> (fil de fer) et <code>ContourPlot</code> (carte de 8 couleurs), dessinés dans le carnet ; boîtes du menu Graphiques qui insèrent et évaluent la commande.</li>
+	<li><b>Palettes</b> (mathématiques de base, symboles grecs et constantes, calcul, algèbre) : un bouton insère un modèle à la position du curseur.</li>
+	<li><b>Fichiers</b> : carnets <code>.NB</code>, scripts <code>.M</code> et <code>.WL</code> (Importer, Exporter), conteneurs <code>.MX</code> et <code>.CDF</code>, <code>.WXF</code>, archives <code>.NBP</code>, définitions <code>.WDX</code>. Trois exemples sont copiés sur le disque : <code>CALCUL.M</code> (arithmétique, listes, variables), <code>ALGEBRE.M</code> (développement, dérivées, intégrales, Solve) et <code>GRAPHES.NB</code> (les cinq sortes de graphiques).</li>
+</ul>
+
+Pour OS/2, la barre de menus d'OS/2 reprend les huit menus d'origine (Fichier, Édition, Insertion, Évaluation, Graphiques, Palettes, Fenêtre, Aide) avec mnémoniques et raccourcis ; les boîtes Ouvrir, Enregistrer sous, Importer, Exporter, les boîtes des graphiques, l'aide et À propos sont des boîtes de dialogue grises d'OS/2 ; le carnet est dessiné dans une image en mémoire recopiée par <code>GpiDrawBits</code>, avec une barre d'état et une barre de défilement d'OS/2. Les fonctions laissées vides par la version d'origine sont réalisées (presse-papiers, supprimer la cellule courante, évaluer tout le carnet, effacer les sorties, abandonner un calcul). Les longs calculs rendent la main au bureau toutes les 100 ms et s'abandonnent par Échap ; un débordement de virgule flottante devient un message <code>$Failed</code> au lieu d'arrêter le programme. Un défaut de la version d'origine est corrigé : <code>Integrate</code> d'un produit de plusieurs facteurs en x (<code>x*x</code>, <code>3*x*x</code>) se rappelait sans fin et bloquait le programme ; les puissances de x sont maintenant additionnées, et un produit non géré (<code>x*Sin[x]</code>) donne <code>$Failed</code>. Les limites de la version d'origine restent : entiers de 32 bits (<code>Factorial</code> jusqu'à 12!), résultats symboliques peu simplifiés.
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH.png" width="400" alt="Math : le carnet CALCUL.M évalué"><br><i>Le carnet d'exemple CALCUL.M évalué</i></td>
+		<td align="center"><img src="IMAGE/MATH_MENU.png" width="400" alt="Math : menu d'OS/2"><br><i>Barre de menus d'OS/2</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH_PLOT.png" width="400" alt="Math : Plot"><br><i>Graphique Plot dans le carnet</i></td>
+		<td align="center"><img src="IMAGE/MATH_GRAPHES.png" width="400" alt="Math : Plot3D et ContourPlot"><br><i>GRAPHES.NB : Plot3D et ContourPlot</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH_PALETTE.png" width="400" alt="Math : palette"><br><i>La palette Calcul (un bouton insère un modèle)</i></td>
+		<td align="center"><img src="IMAGE/MATH_CONTOUR.png" width="400" alt="Math : boîte ContourPlot"><br><i>Boîte du menu Graphiques (ContourPlot)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH_OUVRIR.png" width="400" alt="Math : Ouvrir"><br><i>Boîte Ouvrir d'OS/2</i></td>
+		<td align="center"><img src="IMAGE/MATH_AIDE.png" width="400" alt="Math : aide"><br><i>Aide en ligne</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH_APROPOS.png" width="400" alt="Math : À propos"><br><i>Aide : À propos de Math</i></td>
+		<td align="center"><img src="IMAGE/SCIENCE7.png" width="400" alt="Le dossier Science avec Math"><br><i>Le dossier Science avec Histoire et Math</i></td>
+	</tr>
+</table>
+
+<code>MATH /TEST</code> évalue une série d'expressions (arithmétique, listes, dérivées, intégrales, Expand, Solve, règles, graphiques, débordements), enregistre et relit le carnet dans chaque format, et écrit le résultat sur COM1.
 
 <h3>Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)</h3>
 

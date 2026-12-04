@@ -1123,6 +1123,23 @@ et Annuler), messages par WinMessageBox.
   tableau croise region x siecle, statistiques), Fenetre (F6, Ctrl+F4),
   Aide (F1). HISTORY /TEST : 25 essais, resultat sur COM1.
     OS2PC APPS\HISTORY.PAS                  -> HISTORY.EXE
+  Math (MATH.EXE ; source APPS\MATH.PAS) : portage pour le Presentation
+  Manager de MATHEMATICA.PAS du depot MATHIX (clone de Mathematica),
+  renomme Math. Carnet de cellules In[n] / Out[n] : on tape une
+  expression, Maj+Entree l'evalue. Langage inspire du Wolfram Language :
+  entiers de 32 bits et reels, listes, regles (-> :> /. //.), fonctions
+  f[x_] := ..., derivees (D), primitives et integrales definies
+  (Integrate), Simplify, Expand, Solve ; graphiques Plot, ListPlot,
+  ParametricPlot, Plot3D et ContourPlot dessines dans le carnet ;
+  palettes d'insertion. Menus Fichier, Edition, Insertion, Evaluation,
+  Graphiques, Palettes, Fenetre et Aide ; boites Ouvrir et Enregistrer
+  d'OS/2 ; formats .NB, .M, .WL, .MX, .CDF, .WXF, .NBP et .WDX.
+  Exemples sur le disque : CALCUL.M, ALGEBRE.M et GRAPHES.NB. Les longs
+  calculs laissent le bureau utilisable et Echap les abandonne.
+  Correction : Integrate[x*x, x] bouclait sans fin dans la version
+  d'origine ; il donne maintenant x^(2+1)/(2+1). MATH /TEST : essais du
+  noyau et des formats de fichiers, resultat sur COM1.
+    OS2PC APPS\MATH.PAS                     -> MATH.EXE
 
 Productivite : applications d'OFFICE-0 (dossier Productivite du bureau)
 -----------------------------------------------------------------------

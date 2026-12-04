@@ -438,6 +438,13 @@ for B in CHAIRGUN COMSOL OPENVSP CEMGEMS; do
   echo "   $B.EXE"
 done
 cp "$ROOT"/IMAGE/BALLIST/* "$ROOT"/IMAGE/OPENVSP/*.VSP "$ROOT"/IMAGE/CEMGEMS/*.CGM "$W/cd/"
+# Dossier Science (suite) : Math (MATH.PAS), portage de MATHEMATICA.PAS du depot
+# MATHIX : carnets de calcul symbolique (analyseur et evaluateur, D, Integrate,
+# Solve, Plot, Plot3D, ContourPlot ; carnets .NB, .M, .WL, .MX, .CDF, .WXF...)
+# sur Presentation Manager ; exemples IMAGE/MATH (CALCUL.M, ALGEBRE.M, GRAPHES.NB)
+echo "== Math (OS2PC : APPS/MATH.PAS, d'apres MATHEMATICA.PAS du depot MATHIX)"
+"$W/os2pc" -Q "$ROOT/APPS/MATH.PAS" "$W/cd/MATH.EXE" > "$W/MATH.log" 2>&1 || { cat "$W/MATH.log"; exit 1; }
+cp "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB "$W/cd/"
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

@@ -1119,6 +1119,9 @@ Begin
           (U = 'CHEMDRAW.EXE') Or (U = 'HUMAN.C3D') Or (U = 'PHYSIO.CFG') Or
           { dossier Science : Histoire (donnees dans l'executable) }
           (U = 'HISTORY.EXE') Or
+          { dossier Science : Math (MATHEMATICA.PAS de MATHIX) et ses carnets
+            d'exemple }
+          (U = 'MATH.EXE') Or (U = 'CALCUL.M') Or (U = 'ALGEBRE.M') Or (U = 'GRAPHES.NB') Or
           { dossier Productivite : Maximilien CRM, Sample Accounting,
             Acrodoc, News Master et PresentPoint (depot OFFICE-0), Bloc-notes ;
             dossier Developer Kit : OS2-Zero Debugger, Web Developer,

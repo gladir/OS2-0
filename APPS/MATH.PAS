@@ -147,7 +147,12 @@
       programme ; les entiers trop grands sont refuses comme par le Val
       de Free Pascal ;
     - /TEST : une serie d'expressions est evaluee et ecrite sur COM1,
-      puis le carnet est enregistre et relu dans chaque format.
+      puis le carnet est enregistre et relu dans chaque format ;
+    - Integrate d'un produit de plusieurs facteurs en x (x*x, 3*x*x,
+      x*x^2) : la version d'origine se rappelait sans fin sur le meme
+      produit et bloquait le programme ; les facteurs sont maintenant
+      aplatis (constantes d'un cote, puissances de x additionnees de
+      l'autre) et un produit non gere (x*Sin[x]) donne $Failed.
 }
 
 Program Math;
@@ -2775,6 +2780,30 @@ Var
  VFact: Array[0..63] Of Integer;
  VarPart, IntVar: Integer;
  Buf2: Array[0..1] Of Integer;
+ Tot: LongInt; Bad: Boolean;
+
+ Procedure Collect(U: Integer);
+ { produits imbriques Times[Times[x, x], x] ou Times[Times[3, x], x] :
+   facteurs constants dans CFact, x et x^n (n entier) comptes dans Tot }
+ Var J: Integer;
+ Begin
+  If Bad Then Exit;
+  If Not ContainsSymbol(U, Sy) Then Begin
+   If NC < 64 Then Begin CFact[NC] := U; Inc(NC); End Else Bad := True;
+  End
+  Else If (ExprNodes[U].Kind = ETY_SYMBOL) And (ExprNodes[U].IVal = Sy) Then Inc(Tot)
+  Else If (ExprNodes[U].Kind = ETY_LIST) And (HeadName(U) = 'Times') Then Begin
+   For J := 0 To ExprNodes[U].ArgCnt - 1 Do Collect(GetArg(U, J));
+  End
+  Else If (ExprNodes[U].Kind = ETY_LIST) And (HeadName(U) = 'Power') And
+          (ExprNodes[U].ArgCnt = 2) And
+          (ExprNodes[GetArg(U, 0)].Kind = ETY_SYMBOL) And
+          (ExprNodes[GetArg(U, 0)].IVal = Sy) And
+          (ExprNodes[GetArg(U, 1)].Kind = ETY_INTEGER) Then
+   Tot := Tot + ExprNodes[GetArg(U, 1)].IVal
+  Else Bad := True;
+ End;
+
 Begin
  N := ExprNodes[Idx].ArgCnt;
  If N > 64 Then N := 64;
@@ -2794,7 +2823,20 @@ Begin
   Exit;
  End;
  If NV = 1 Then VarPart := VFact[0]
- Else VarPart := MakeListN(InternSymbol('Times'), VFact, NV);
+ Else Begin
+  { Correction (OS2-Zero) : l'original rappelait IntegrateExpr sur le meme
+    produit Times[x, x] quand aucun facteur n'etait constant, d'ou une
+    recursion sans fin (Integrate[x*x, x] figeait le programme). Les
+    facteurs x et x^n (n entier) sont regroupes en une puissance de x ;
+    un autre produit de facteurs en x n'est pas gere (message d'erreur). }
+  Tot := 0; Bad := False;
+  For K := 0 To NV - 1 Do Collect(VFact[K]);
+  If Bad Then Begin
+   IntegrateTimes := MakeError('Integrate: produit de facteurs en x non gere');
+   Exit;
+  End;
+  VarPart := PowerOf(MakeSym(SymbolNames[Sy]), MakeInt(Tot));
+ End;
  IntVar := IntegrateExpr(VarPart, Sy);
  If NC = 0 Then Begin IntegrateTimes := IntVar; Exit; End;
  Buf2[0] := TimesOfN(CFact, NC);
