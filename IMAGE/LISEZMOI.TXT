@@ -2138,6 +2138,39 @@ les 20 ms. Reglages et dernier modele dans C:\AGENTIA.INI ; AGENTIA
 fichier.gguf charge un modele au demarrage.
   OS2PC APPS\AGENTIA.PAS                    -> AGENTIA.EXE
 
+Dossier Technologie du bureau
+-----------------------------
+Le dossier Technologie (sur le bureau juste apres Science, s'il contient
+au moins un des deux programmes) regroupe deux simulateurs portes sur le
+Presentation Manager, avec les menus et l'apparence d'OS/2 Warp 3 :
+
+Soufflerie (SOUFFLE.EXE) : SOUFFLE.PAS du depot AVIONIX. Soufflerie 2D :
+un profil d'aile lu dans un fichier .PRO ($nom, $coord, $endcoord) ou le
+NACA 0012 par defaut, tourne de l'angle d'attaque (AoA), dans une veine
+d'air ou 220 particules sont deviees le long du contour. Menus Fichier
+(Ouvrir un profil .PRO, Profil par defaut, Recharger, Quitter), Profil
+(Information, AoA +1, AoA -1, AoA = 0), Simulation (Demarrer, Arreter,
+Reinitialiser, Vent +, Vent -), Affichage (Profil, Corde, Grille,
+Particules, Trainees, Indicateur de pression) et Aide. Touches de la
+version DOS : F1, F2, F3, F5, F6, Espace, + et -, 0, Pg.prec./Pg.suiv.,
+Ctrl+O. Les profils Eppler EPP168 a EPP180 (.PRO) sont copies sur le
+disque. SOUFFLE fichier.PRO ouvre un profil ; SOUFFLE /TEST : essais,
+resultat sur COM1.
+  OS2PC APPS\SOUFFLE.PAS                    -> SOUFFLE.EXE
+
+VCCTL - Ciment et beton (VCCTL.EXE) : VCCTL.PAS du depot CIMENT-0, clone
+du Virtual Cement and Concrete Testing Laboratory. Materiaux (ciment,
+cendres volantes, laitier, calcaire, fumee de silice, granulats), calcul
+de Bogue, formulation, microstructure 3D en voxels, hydratation par
+automate cellulaire, puis porosite, percolation, pores, modules
+elastiques, resistance, conductivite et zone de transition. Menus
+Fichier, Materiaux, Melange, Hydratation, Proprietes, Vue (coupes XY, XZ,
+YZ, vue 3D), Outils et Aide. Les longs calculs rendent la main au bureau
+toutes les 50 ms ; Echap les interrompt. Projets d'exemple (.VCT) copies
+sur le disque. VCCTL /B projet.VCT resultats.CSV : mode lot ; VCCTL
+/TEST : essai complet sur COM1.
+  OS2PC APPS\VCCTL.PAS                      -> VCCTL.EXE
+
 OpenGL (OPENGL.DLL) et Essai OpenGL (GLTEST.EXE, dossier Multimedia)
 ---------------------------------------------------------------------
 OpenGL 1.1 en rendu logiciel (source DLL\OPENGL.PAS, porte de

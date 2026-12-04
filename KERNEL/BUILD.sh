@@ -407,6 +407,17 @@ echo "== Sumy (OS2PC : APPS/SUMY.PAS, d'apres SUMY.PAS du depot OCR-0)"
 # telechargement des modeles depuis Hugging Face (TCPIP32.DLL et TLS32.DLL)
 echo "== Agent conversationnel (OS2PC : APPS/AGENTIA.PAS, d'apres LLAMA-CLI.PAS du depot VIE)"
 "$W/os2pc" -Q "$ROOT/APPS/AGENTIA.PAS" "$W/cd/AGENTIA.EXE"
+# Dossier Technologie du bureau : Soufflerie (SOUFFLE.PAS du depot AVIONIX,
+# simulateur aerodynamique 2D de profils d'aile .PRO) et VCCTL (VCCTL.PAS du
+# depot CIMENT-0, laboratoire virtuel d'essais du ciment et du beton : projets
+# .VCT) portes sur Presentation Manager (menus et apparence d'OS/2) ; les
+# exemples IMAGE/SOUFFLERIE/*.PRO et IMAGE/VCCTL/*.VCT vont sur le CD-ROM
+echo "== Technologie (OS2PC : APPS/SOUFFLE.PAS du depot AVIONIX et APPS/VCCTL.PAS du depot CIMENT-0)"
+for B in SOUFFLE VCCTL; do
+  "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
+  echo "   $B.EXE"
+done
+cp "$ROOT"/IMAGE/SOUFFLERIE/*.PRO "$ROOT"/IMAGE/VCCTL/*.VCT "$W/cd/"
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
