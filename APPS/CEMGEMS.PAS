@@ -6124,6 +6124,20 @@ Begin
  LoadRecipe := True;
 End;
 
+{ OS2-ZERO : OS2PC coupe le resultat d'une concatenation de chaines
+  courtes a 254 caracteres (Turbo Pascal et Free Pascal : 255) ; l'en-tete
+  du CSV depasse 255 caracteres et l'original le coupe a 255 : il est
+  donc allonge caractere par caractere pour donner le meme fichier. }
+Procedure SAdd(Var S: String; Const P: String);
+Var I: Integer;
+Begin
+ For I := 1 To Length(P) Do
+  If Length(S) < 255 Then Begin
+   S[0] := Chr(Length(S) + 1);
+   S[Length(S)] := P[I];
+  End;
+End;
+
 Procedure ExportResultsCSV(Const FN: String);
 Var F: Text; I, K: Integer; Row: ^TRow; S: String;
 Begin
@@ -6133,8 +6147,8 @@ Begin
  {$I+}
  If IOResult <> 0 Then Begin ErrBox('Erreur', 'Impossible d''ecrire ' + FN); Exit; End;
  S := 'x;pH;force_ionique;eau_libre_g;porosite_pct;volume_total_cm3;chaleur_J_g;Ca_SiCSH';
- For K := 0 To NIT - 1 Do S := S + ';' + ItemName(K) + '_g';
- For K := 0 To 9 Do S := S + ';' + MName[C_CA + K] + '_mmol_kg';
+ For K := 0 To NIT - 1 Do SAdd(S, ';' + ItemName(K) + '_g');
+ For K := 0 To 9 Do SAdd(S, ';' + MName[C_CA + K] + '_mmol_kg');
  WriteLn(F, S);
  For I := 0 To NRes - 1 Do Begin
   Row := @Res^[I];
@@ -6821,11 +6835,11 @@ Begin
  End;
  TLog('processus ' + IStr(ResKind) + ' : ' + IStr(NRes) + ' etape(s) en ' + IStr(NowMs - T0) + ' ms');
  { en-tete et lignes du CSV ; l'en-tete est construit comme dans
-   ExportResultsCSV (chaine courte : coupee a 255 caracteres, comme le
-   fichier de l'original) }
+   ExportResultsCSV (SAdd : coupe a 255 caracteres, comme le fichier de
+   l'original) }
  S := 'x;pH;force_ionique;eau_libre_g;porosite_pct;volume_total_cm3;chaleur_J_g;Ca_SiCSH';
- For K := 0 To NIT - 1 Do S := S + ';' + ItemName(K) + '_g';
- For K := 0 To 9 Do S := S + ';' + MName[C_CA + K] + '_mmol_kg';
+ For K := 0 To NIT - 1 Do SAdd(S, ';' + ItemName(K) + '_g');
+ For K := 0 To 9 Do SAdd(S, ';' + MName[C_CA + K] + '_mmol_kg');
  TLog('H ' + Copy(S, 1, 150));
  If Length(S) > 150 Then TLog('+ ' + Copy(S, 151, 150));
  For I := 0 To NRes - 1 Do Begin
