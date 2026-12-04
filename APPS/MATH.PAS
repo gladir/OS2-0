@@ -4604,6 +4604,7 @@ Begin
  NB^.Modified := False;
  LoadNotebook := True;
  {$I+}
+End;
 
 { --------------------------------------------------------------------- }
 { Plot rendering                                                        }
@@ -5011,10 +5012,6 @@ Begin
   SetColor(LightRed); OutTextXY(X1 + 8, Y1 + 8, 'Graphique inconnu: '+H);
  End;
 End;
-
-{ --------------------------------------------------------------------- }
-{ Notebook drawing                                                      }
-{ --------------------------------------------------------------------- }
 
 { --------------------------------------------------------------------- }
 { Notebook : insertion et suppression de cellules (OS2-Zero)            }
@@ -7648,6 +7645,7 @@ Var
  Help, Ok : Boolean;
 
 BEGIN
+ Log('DBG debut');
  OsHab := 0; OsFrame := 0; OsClient := 0; OsMenu := 0; InDlg := 0; MenuUp := 0;
  PmLevel := 0; PmTopFr := 0; TdClsDone := False; FdClsDone := False;
  FmClsDone := False; PalClsDone := False; HelpClsDone := False;
@@ -7678,13 +7676,17 @@ BEGIN
  Pb := 0;
  If DosAllocMem(LongInt(@Pb), SizeOf(TNotebook), $13) <> 0 Then Halt(8);
  NB := PNotebook(Pb);
+ Log('DBG nb alloue ' + IntToStr(SizeOf(TNotebook)) + ' cell=' + IntToStr(SizeOf(TCell)) + ' node=' + IntToStr(SizeOf(TExprNode)) + ' mc=' + IntToStr(MAX_CELLS) + ' ml=' + IntToStr(MAX_CELL_LINES) + ' c1=' + IntToStr(LongInt(@NB^.Cells[1]) - Pb) + ' nin=' + IntToStr(LongInt(@NB^.NextInNo) - Pb));
  Pb := 0;
  If DosAllocMem(LongInt(@Pb), PlSlots * PlW * PlH + 16, $13) <> 0 Then Halt(8);
  PlBuf := PBytes(Pb);
  PlotCacheClear;
 
+ Log('DBG cache');
  InitKernel;
+ Log('DBG noyau');
  InitHelp;
+ Log('DBG aide');
  NB_Init;
  NB_AddCell(CELLT_INPUT);
  TargetNotebook;

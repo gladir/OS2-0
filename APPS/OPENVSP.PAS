@@ -2641,10 +2641,10 @@ Begin
  MI(ACT_SAVEAS, 'Enregistrer ~sous...');
  MSep;
  MI(ACT_EX1, 'Exemple : avion ~l'#130'ger');
- MI(ACT_EX2, 'Exemple : avion de l~igne');
+ MI(ACT_EX2, 'Exemple : avion de li~gne');
  MSep;
  MI(ACT_IMPORT, '~Importer un profil .PRO...');
- MI(ACT_EXSTL, 'Exporter ~STL...');
+ MI(ACT_EXSTL, 'Exporter S~TL...');
  MI(ACT_EXOBJ, 'Exporter O~BJ...');
  MI(ACT_EXCSV, 'Exporter d'#130'g'#130'n'#130'r'#130' ~CSV...');
  MSep;
@@ -2676,7 +2676,7 @@ Begin
  MI(ACT_AXES, '~Axes'#9'A');
  MI(ACT_GRID, '~Grille'#9'G');
  MSep;
- MI(ACT_MESH0, 'Maillage ~grossier');
+ MI(ACT_MESH0, 'Maillage gro~ssier');
  MI(ACT_MESH1, 'Maillage ~normal');
  MI(ACT_MESH2, 'Maillage f~in');
  MSep;
@@ -2685,8 +2685,8 @@ Begin
  MI(ACT_VFRONT, 'Fa~ce'#9'3');
  MI(ACT_VBACK, 'A~rri'#138're'#9'4');
  MI(ACT_VLEFT, 'Ga~uche'#9'5');
- MI(ACT_VRIGHT, 'Dr~oite'#9'6');
- MI(ACT_VISO, 'I~som'#130'trique'#9'7');
+ MI(ACT_VRIGHT, 'Droi~te'#9'6');
+ MI(ACT_VISO, 'Isom'#130'tri~que'#9'7');
  MSep;
  MI(ACT_FIT, 'A~juster'#9'Orig.');
  MI(ACT_ZOOMIN, '~Zoom avant'#9'+');
@@ -4038,7 +4038,7 @@ Begin
 End;
 
 Procedure ShowReport(Const Title: String);
-Var W, H, I, Fr, Cl, Sw : LongInt; S : String;
+Var W, H, I, Fr, Cl, Sw, MaxC, K : LongInt; S, T : String;
 Begin
  If TestMode Or (OsClient = 0) Then Begin
   For I := 0 To RepN - 1 Do Log('R ' + Rep[I]);
@@ -4057,10 +4057,27 @@ Begin
  If Fr = 0 Then Begin DlgLeave; Exit; End;
  RpLb := WinCreateWindow(Cl, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP,
    4, 44, W - 8, H - 48, Cl, HWND_TOP, ID_RLIST, 0, 0);
+ { une ligne plus large que la liste est coupee (a un espace si possible)
+   et continue sur la ligne suivante, en retrait de 20 colonnes comme la
+   colonne des explications de l'ecran des touches ; le fichier .TXT
+   enregistre garde les lignes d'origine }
+ MaxC := (W - 56) Div 8;
+ If MaxC > 63 Then MaxC := 63;   { PMWIN garde 63 caracteres par element }
  For I := 0 To RepN - 1 Do Begin
   S := Rep[I];
   If S = '' Then S := ' ';
-  Dummy := WinSendMsg(RpLb, LM_INSERTITEM, -1, OsZ(S));
+  Repeat
+   If Length(S) <= MaxC Then Begin T := S; S := ''; End
+   Else Begin
+    K := MaxC;
+    While (K > MaxC Div 2) And (S[K] <> ' ') Do Dec(K);
+    If S[K] <> ' ' Then K := MaxC;
+    T := Copy(S, 1, K); Delete(S, 1, K);
+    While (Length(S) > 0) And (S[1] = ' ') Do Delete(S, 1, 1);
+    If S <> '' Then S := '                    ' + S;
+   End;
+   Dummy := WinSendMsg(RpLb, LM_INSERTITEM, -1, OsZ(T));
+  Until S = '';
  End;
  Dummy := PmButton(Cl, 12, 8, 176, 'Enregistrer .TXT...', ID_RSAVE, False);
  Dummy := PmButton(Cl, W - 108, 8, 96, 'Fermer', ID_POK, True);

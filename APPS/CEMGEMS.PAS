@@ -4831,13 +4831,13 @@ Begin
   OutTextXY(VX0 + 14, VY0 + 106, ' 3. R'#130'sultats > Phases, Solution, Graphiques');
   SetColor(DarkGray);
   OutTextXY(VX0 + 14, VY0 + 130, 'Raccourcis :');
-  OutTextXY(VX0 + 14, VY0 + 142, ' F2 formulation  F5 equilibre  F6 hydratation');
+  OutTextXY(VX0 + 14, VY0 + 142, ' F2 formulation  F5 '#130'quilibre  F6 hydratation');
   OutTextXY(VX0 + 14, VY0 + 154, ' F3 phases  F4 solution  F7 graphiques');
   OutTextXY(VX0 + 14, VY0 + 166, ' Gauche/Droite  '#130'tape pr'#130'c'#130'dente / suivante');
   OutTextXY(VX0 + 14, VY0 + 178, ' F10 menus   F1 aide   Alt+X quitter');
   SetColor(Blue);
   OutTextXY(VX0 + 14, VY1 - 22, 'Moteur : minimisation de l'''#130'nergie libre de');
-  OutTextXY(VX0 + 14, VY1 - 12, 'Gibbs (points interieurs), base type Cemdata18');
+  OutTextXY(VX0 + 14, VY1 - 12, 'Gibbs (points int'#130'rieurs), base type Cemdata18');
   Exit;
  End;
  NBar := NRes;
@@ -5382,7 +5382,7 @@ Begin
  Row := @Res^[CurStep];
  TClear;
  TAdd(ProcName(ResKind) + ' : '#130'tape ' + IStr(CurStep + 1) + ' / ' + IStr(NRes) + '   x = ' + RTrim(ResX[CurStep], 3));
- TAdd('(quantites pour 100 g de liant anhydre)');
+ TAdd('(quantit'#130's pour 100 g de liant anhydre)');
  TAdd('');
  TAdd('Phase                   Masse (g)  Volume (cm3)  Vol. (%)');
  TAdd('--------------------------------------------------------');

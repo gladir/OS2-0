@@ -583,6 +583,16 @@ Begin
  For I := 1 To Length(S) Do
  Begin
   C := Ord(S[I]);
+  { lettres accentuees (page 850) ramenees a l'ASCII sur la ligne serie }
+  Case C Of
+   130, 136, 137, 138 : C := Ord('e');
+   144 : C := Ord('E');
+   131, 133 : C := Ord('a');
+   135 : C := Ord('c');
+   139, 140 : C := Ord('i');
+   147 : C := Ord('o');
+   248 : C := Ord('o');
+  End;
   asm
     mov dx,3FDh
     mov ecx,100000

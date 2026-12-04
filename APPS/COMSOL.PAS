@@ -603,6 +603,16 @@ Begin
  For I := 1 To Length(S) Do
  Begin
   C := Ord(S[I]);
+  { lettres accentuees (page 850) ramenees a l'ASCII sur la ligne serie }
+  Case C Of
+   130, 136, 137, 138 : C := Ord('e');
+   144 : C := Ord('E');
+   131, 133 : C := Ord('a');
+   135 : C := Ord('c');
+   139, 140 : C := Ord('i');
+   147 : C := Ord('o');
+   248 : C := Ord('o');
+  End;
   asm
     mov dx,3FDh
     mov ecx,100000
@@ -702,7 +712,10 @@ Begin
   1, 2 : Valid := (V >= 0.000001) And (V <= 10000);
   3 : Valid := (V >= 0.000001) And (V <= 1000000);
   4..8 : Valid := (V >= -1.0E9) And (V <= 1.0E9);
-  9 : Valid := (V >= 1.0E-10) And (V <= 1);
+  { 1.0E-10 ecrit 1.0 / 1.0E10 : OS2PC forme un litteral a exposant negatif
+    par divisions successives (pas toujours au plus pres) ; ici la borne vaut
+    exactement le nombre que ParseReal lit pour 1E-10 }
+  9 : Valid := (V >= 1.0 / 1.0E10) And (V <= 1);
   10 : Valid := (V >= 1) And (V <= 30000) And (V = Trunc(V));
  End;
 End;
@@ -2318,7 +2331,7 @@ Begin
  TdAdd('MPH natif : moteur externe ; fichiers autonomes .csm.');
  TdAdd('');
  TdAdd('Diff'#130'rences finies sur n x n cellules, Gauss-Seidel');
- TdAdd('jusqu'#133' la tol'#130'rance ou au nombre maximal d''it'#130'rations.');
+ TdAdd('jusqu'''#133' la tol'#130'rance ou au nombre maximal d''it'#130'rations.');
  TdAdd('');
  TdCol('Largeur, hauteur (m)', '0.000001 '#133' 10000', 30);
  TdCol('Conductivit'#130, '0.000001 '#133' 1000000', 30);
