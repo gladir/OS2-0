@@ -80,7 +80,10 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
   d'origine (ex. `APPS/PYTHON3.PAS`). Un message « [asm] instruction non
   assemblee » d'OS2PC signale un défaut du compilateur, pas du programme.
 - Les noms de fichiers livrés sont en **8.3** (ex. `ARCHITEC.EXE`,
-  `LAUNCHPD.EXE`) : l'ISO est en ISO 9660 niveau 1, tous les fichiers à la racine.
+  `LAUNCHPD.EXE`) : l'ISO est en ISO 9660 niveau 1, tous les fichiers à la racine,
+  sauf les exemples d'une application, rangés dans un répertoire à son nom
+  (`C:\OPENVSP`, `C:\MATH`... : un seul niveau, voir `Exemples` dans
+  `BUILD.sh`) ; l'application lancée sans fichier s'y place (`SmpGo`).
 
 ## 5. Conventions du code Pascal
 

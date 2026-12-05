@@ -7076,6 +7076,40 @@ Begin
 End;
 
 { --------------------------------------------------------------------- }
+{ Repertoire des exemples (projets .VCT) : C:\VCCTL, sur le lecteur du programme.
+  Les exemples ne sont plus a la racine du disque : lance sans fichier
+  (bureau), le programme se place dans ce repertoire, et la boite Ouvrir
+  montre directement ses fichiers ; en mode /TEST ou en ligne de
+  commande, un nom de fichier relatif absent du repertoire courant est
+  cherche dans ce repertoire (SmpFile).                                 }
+{ --------------------------------------------------------------------- }
+{$I-}                    { SmpFile et SmpGo lisent IOResult }
+Function SmpDir : String;
+Var S : String;
+Begin
+ S := ParamStr(0);
+ If (Length(S) >= 2) And (S[2] = ':') Then S := Copy(S, 1, 2) Else S := 'C:';
+ SmpDir := S + '\VCCTL';
+End;
+
+Function SmpFile(N : String) : String;
+Var F : File;
+Begin
+ SmpFile := N;
+ If (N = '') Or (Pos('\', N) > 0) Or (Pos('/', N) > 0) Or (Pos(':', N) > 0) Then Exit;
+ Assign(F, N);
+ Reset(F, 1);
+ If IOResult = 0 Then Close(F) Else SmpFile := SmpDir + '\' + N;
+End;
+
+Procedure SmpGo;
+Begin
+ ChDir(SmpDir);
+ If IOResult <> 0 Then ;
+End;
+{$I+}
+
+{ --------------------------------------------------------------------- }
 { Mode lot                                                              }
 { --------------------------------------------------------------------- }
 
@@ -7088,8 +7122,8 @@ Begin
  If ParamCount >= 3 Then Outf := ParamStr(3);
  If (Prj <> '') And (UpStr(ExtractExt(Prj)) = '.CSV') Then Begin Outf := Prj; Prj := ''; End;
  If Prj <> '' Then Begin
-  If Not FileOK(Prj) Then Begin WriteLn('Projet introuvable : ', Prj); Halt(1); End;
-  Assign(Fh, Prj); Reset(Fh);
+  If Not FileOK(SmpFile(Prj)) Then Begin WriteLn('Projet introuvable : ', Prj); Halt(1); End;
+  Assign(Fh, SmpFile(Prj)); Reset(Fh);
   ReadLn(Fh, Hdr);
   IOErr := False;
   ProjIO(Fh, False);
@@ -7165,8 +7199,8 @@ Begin
  Nb := 0;
  T0 := NowMs;
  TLog('VCCTL /TEST : debut');
- If FileOK('EXEMPLE.VCT') Then Begin
-  Assign(Fh, 'EXEMPLE.VCT'); Reset(Fh);
+ If FileOK(SmpFile('EXEMPLE.VCT')) Then Begin
+  Assign(Fh, SmpFile('EXEMPLE.VCT')); Reset(Fh);
   ReadLn(Fh, Hdr);
   IOErr := False;
   ProjIO(Fh, False);
@@ -7295,9 +7329,10 @@ BEGIN
  InitializeGraphics;
  InitializeAll;
  SetViewPort(0, 0, ScreenWidth - 1, ScreenHeight - 1, True);
+ If ParamCount = 0 Then SmpGo;              { la boite Ouvrir montre C:\VCCTL }
  If ParamCount >= 1 Then Begin
-  If FileOK(ParamStr(1)) Then Begin
-   If LoadProject(ParamStr(1)) Then ;
+  If FileOK(SmpFile(ParamStr(1))) Then Begin
+   If LoadProject(SmpFile(ParamStr(1))) Then ;
   End
   Else StatusMsg := 'Fichier introuvable : ' + ParamStr(1);
  End;

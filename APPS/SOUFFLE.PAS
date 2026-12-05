@@ -2118,6 +2118,38 @@ Begin
  InCanvasAll := Ok;
 End;
 
+{ --------------------------------------------------------------------- }
+{ Repertoire des exemples (profils .PRO) : C:\SOUFFLE, sur le lecteur du programme.
+  Les exemples ne sont plus a la racine du disque : lance sans fichier
+  (bureau), le programme se place dans ce repertoire, et la boite Ouvrir
+  montre directement ses fichiers ; en mode /TEST ou en ligne de
+  commande, un nom de fichier relatif absent du repertoire courant est
+  cherche dans ce repertoire (SmpFile).                                 }
+{ --------------------------------------------------------------------- }
+Function SmpDir : String;
+Var S : String;
+Begin
+ S := ParamStr(0);
+ If (Length(S) >= 2) And (S[2] = ':') Then S := Copy(S, 1, 2) Else S := 'C:';
+ SmpDir := S + '\SOUFFLE';
+End;
+
+Function SmpFile(N : String) : String;
+Var F : File;
+Begin
+ SmpFile := N;
+ If (N = '') Or (Pos('\', N) > 0) Or (Pos('/', N) > 0) Or (Pos(':', N) > 0) Then Exit;
+ Assign(F, N);
+ Reset(F, 1);
+ If IOResult = 0 Then Close(F) Else SmpFile := SmpDir + '\' + N;
+End;
+
+Procedure SmpGo;
+Begin
+ ChDir(SmpDir);
+ If IOResult <> 0 Then ;
+End;
+
 Procedure RunTests(FN : String);
 Var
  Ok, Tot, K, N, Near, Inside, I : LongInt;
@@ -2154,7 +2186,7 @@ Begin
  { 3 : lecture d'un fichier .PRO }
  Inc(Tot);
  If FN = '' Then FN := 'EPP168.PRO';
- If LoadProfile(FN, TmpProf) Then Begin
+ If LoadProfile(SmpFile(FN), TmpProf) Then Begin
   Log('SOUFFLE : TEST3 fichier ' + FN + ' nom "' + TmpProf.Name + '" points ' + IntToStr(TmpProf.Count) +
       ' X ' + RealToStr(TmpProf.MinX, 2) + '..' + RealToStr(TmpProf.MaxX, 2) +
       ' Y ' + RealToStr(TmpProf.MinY, 2) + '..' + RealToStr(TmpProf.MaxY, 2));
@@ -2307,6 +2339,9 @@ BEGIN
   RunTests(FN);
   Halt(0);
  End;
+
+ { Lance sans fichier : la boite Ouvrir montre C:\SOUFFLE. }
+ If FN = '' Then SmpGo Else FN := SmpFile(FN);
 
  { Chargement initial : argument de ligne de commande s'il existe. }
  Profile.Loaded := False;

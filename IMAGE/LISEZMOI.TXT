@@ -1134,8 +1134,8 @@ et Annuler), messages par WinMessageBox.
   palettes d'insertion. Menus Fichier, Edition, Insertion, Evaluation,
   Graphiques, Palettes, Fenetre et Aide ; boites Ouvrir et Enregistrer
   d'OS/2 ; formats .NB, .M, .WL, .MX, .CDF, .WXF, .NBP et .WDX.
-  Exemples sur le disque : CALCUL.M, ALGEBRE.M et GRAPHES.NB. Les longs
-  calculs laissent le bureau utilisable et Echap les abandonne.
+  Exemples sur le disque (C:\MATH) : CALCUL.M, ALGEBRE.M et GRAPHES.NB.
+  Les longs calculs laissent le bureau utilisable et Echap les abandonne.
   Correction : Integrate[x*x, x] bouclait sans fin dans la version
   d'origine ; il donne maintenant x^(2+1)/(2+1). MATH /TEST : essais du
   noyau et des formats de fichiers, resultat sur COM1.
@@ -2188,8 +2188,8 @@ Reinitialiser, Vent +, Vent -), Affichage (Profil, Corde, Grille,
 Particules, Trainees, Indicateur de pression) et Aide. Touches de la
 version DOS : F1, F2, F3, F5, F6, Espace, + et -, 0, Pg.prec./Pg.suiv.,
 Ctrl+O. Les profils Eppler EPP168 a EPP180 (.PRO) sont copies sur le
-disque. SOUFFLE fichier.PRO ouvre un profil ; SOUFFLE /TEST : essais,
-resultat sur COM1.
+disque (C:\SOUFFLE). SOUFFLE fichier.PRO ouvre un profil ; SOUFFLE
+/TEST : essais, resultat sur COM1.
   OS2PC APPS\SOUFFLE.PAS                    -> SOUFFLE.EXE
 
 VCCTL - Ciment et beton (VCCTL.EXE) : VCCTL.PAS du depot CIMENT-0, clone
@@ -2201,8 +2201,8 @@ elastiques, resistance, conductivite et zone de transition. Menus
 Fichier, Materiaux, Melange, Hydratation, Proprietes, Vue (coupes XY, XZ,
 YZ, vue 3D), Outils et Aide. Les longs calculs rendent la main au bureau
 toutes les 50 ms ; Echap les interrompt. Projets d'exemple (.VCT) copies
-sur le disque. VCCTL /B projet.VCT resultats.CSV : mode lot ; VCCTL
-/TEST : essai complet sur COM1.
+sur le disque (C:\VCCTL). VCCTL /B projet.VCT resultats.CSV : mode lot ;
+VCCTL /TEST : essai complet sur COM1.
   OS2PC APPS\VCCTL.PAS                      -> VCCTL.EXE
 
 CHAIRGUN (CHAIRGUN.EXE) : CHAIRGUN.PAS du depot BALLISTICS-0, balistique
@@ -2213,7 +2213,8 @@ mils, vitesse) et reticule. Menus Fichier (profils .CHG, export CSV),
 Affichage, Graphiques (trajectoire, vitesse, energie, derive, temps de
 vol), Reticule (Mil-Dot, Demi Mil-Dot, Duplex), Outils (zero optimal,
 mesure du BC, estimation de la distance) et Aide. Profils CHAIRGUN.CHG
-et CAL55.CHG copies sur le disque. CHAIRGUN /TEST : essais sur COM1.
+et CAL55.CHG copies sur le disque (C:\CHAIRGUN). CHAIRGUN /TEST : essais
+sur COM1.
   OS2PC APPS\CHAIRGUN.PAS                   -> CHAIRGUN.EXE
 
 COMSOL (COMSOL.EXE) : COMSOL.PAS du depot BALLISTICS-0, elements finis
@@ -2224,7 +2225,8 @@ geometrie) et panneau Messages. Menus Fichier (modeles .CSM, export CSV),
 Modele, Physique, Maillage, Etude, Resultats et Aide. Le calcul est
 decoupe a la minuterie (Echap l'annule). Mode lot de comsolbatch
 (-inputfile, -paramfile, -pindex, -batchlog, -study...). CHALEUR.CSM,
-ELECTRO.CSM et PARAMS.TXT copies sur le disque. COMSOL /TEST : essais.
+ELECTRO.CSM et PARAMS.TXT copies sur le disque (C:\COMSOL). COMSOL
+/TEST : essais.
   OS2PC APPS\COMSOL.PAS                     -> COMSOL.EXE
 
 OpenVSP (OPENVSP.EXE) : OPENVSP.PAS du depot AVIONIX, modeleur d'avions
@@ -2234,8 +2236,8 @@ des parametres. Menus Fichier (modeles .VSP, profils .PRO, exports STL,
 OBJ et CSV, rapport complet), Edition, Geometrie, Vue, Analyse (CompGeom,
 planforme, masse et inerties, trainee parasite, ligne portante,
 polaires, conditions de vol) et Aide. Les 338 avions d'exemple (.VSP)
-sont copies sur le disque ; OPENVSP fichier.VSP en ouvre un ; OPENVSP
-/TEST [fichier] [/TOUS] : essais sur COM1.
+sont copies sur le disque (C:\OPENVSP) ; OPENVSP fichier.VSP en ouvre un ;
+OPENVSP /TEST [fichier] [/TOUS] : essais sur COM1.
   OS2PC APPS\OPENVSP.PAS                    -> OPENVSP.EXE
 
 CEMGEMS (CEMGEMS.EXE) : CEMGEMS.PAS du depot CIMENT-0, thermodynamique
@@ -2245,9 +2247,28 @@ melange, lixiviation, carbonatation et sels. Menus Fichier, Recette,
 Processus, Resultats, Vue, Base de donnees, Outils et Aide ; graphiques
 et aires empilees, export CSV et BMP. Les calculs rendent la main au
 bureau toutes les 50 ms ; Echap les interrompt. Neuf recettes (.CGM)
-copiees sur le disque. CEMGEMS /B recette.CGM resultats.CSV : mode lot ;
-CEMGEMS /TEST [recette] : essais sur COM1.
+copiees sur le disque (C:\CEMGEMS). CEMGEMS /B recette.CGM resultats.CSV :
+mode lot ; CEMGEMS /TEST [recette] : essais sur COM1.
   OS2PC APPS\CEMGEMS.PAS                    -> CEMGEMS.EXE
+
+Exemples dans le repertoire de chaque application
+-------------------------------------------------
+Les fichiers d'exemple ne sont plus a la racine du CD-ROM et du disque :
+chacun est dans le repertoire de son application.
+  C:\OPENVSP    OpenVSP     338 avions .VSP
+  C:\SOUFFLE    Soufflerie  profils EPP168.PRO a EPP180.PRO
+  C:\VCCTL      VCCTL       projets .VCT
+  C:\CHAIRGUN   CHAIRGUN    CHAIRGUN.CHG, CAL55.CHG
+  C:\COMSOL     COMSOL      CHALEUR.CSM, ELECTRO.CSM, PARAMS.TXT
+  C:\CEMGEMS    CEMGEMS     recettes .CGM
+  C:\MATH       Math        CALCUL.M, ALGEBRE.M, GRAPHES.NB
+Lancee sans fichier (bureau ou invite), l'application se place dans son
+repertoire : sa boite Ouvrir montre tout de suite ses exemples. En ligne
+de commande (OPENVSP C172.VSP, VCCTL /B LAITIER.VCT, CEMGEMS /B CEMI.CGM,
+COMSOL -inputfile CHALEUR.CSM, MATH CALCUL.M...) et en mode /TEST, un nom
+sans chemin absent du repertoire courant est cherche dans le repertoire
+de l'application. MAKEISO fait un repertoire du CD-ROM de chaque
+sous-repertoire (un niveau) et INSTALL les recopie sur le disque dur.
 
 OpenGL (OPENGL.DLL) et Essai OpenGL (GLTEST.EXE, dossier Multimedia)
 ---------------------------------------------------------------------

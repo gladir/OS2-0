@@ -6729,6 +6729,40 @@ Begin
 End;
 
 { --------------------------------------------------------------------- }
+{ Repertoire des exemples (recettes .CGM) : C:\CEMGEMS, sur le lecteur du programme.
+  Les exemples ne sont plus a la racine du disque : lance sans fichier
+  (bureau), le programme se place dans ce repertoire, et la boite Ouvrir
+  montre directement ses fichiers ; en mode /TEST ou en ligne de
+  commande, un nom de fichier relatif absent du repertoire courant est
+  cherche dans ce repertoire (SmpFile).                                 }
+{ --------------------------------------------------------------------- }
+{$I-}                    { SmpFile et SmpGo lisent IOResult }
+Function SmpDir : String;
+Var S : String;
+Begin
+ S := ParamStr(0);
+ If (Length(S) >= 2) And (S[2] = ':') Then S := Copy(S, 1, 2) Else S := 'C:';
+ SmpDir := S + '\CEMGEMS';
+End;
+
+Function SmpFile(N : String) : String;
+Var F : File;
+Begin
+ SmpFile := N;
+ If (N = '') Or (Pos('\', N) > 0) Or (Pos('/', N) > 0) Or (Pos(':', N) > 0) Then Exit;
+ Assign(F, N);
+ Reset(F, 1);
+ If IOResult = 0 Then Close(F) Else SmpFile := SmpDir + '\' + N;
+End;
+
+Procedure SmpGo;
+Begin
+ ChDir(SmpDir);
+ If IOResult <> 0 Then ;
+End;
+{$I+}
+
+{ --------------------------------------------------------------------- }
 { Mode lot                                                               }
 { --------------------------------------------------------------------- }
 
@@ -6741,8 +6775,8 @@ Begin
  If ParamCount >= 3 Then Outf := ParamStr(3);
  If (Prj <> '') And (UpStr(ExtractExt(Prj)) = '.CSV') Then Begin Outf := Prj; Prj := ''; End;
  If Prj <> '' Then Begin
-  If Not FileOK(Prj) Then Begin WriteLn('Recette introuvable : ', Prj); Halt(1); End;
-  If Not LoadRecipe(Prj, True) Then Begin WriteLn('Recette invalide : ', Prj); Halt(1); End;
+  If Not FileOK(SmpFile(Prj)) Then Begin WriteLn('Recette introuvable : ', Prj); Halt(1); End;
+  If Not LoadRecipe(SmpFile(Prj), True) Then Begin WriteLn('Recette invalide : ', Prj); Halt(1); End;
   If ParamCount < 3 Then Outf := ChangeExt(Prj, '.CSV');
  End;
  WriteLn('CEMGEMS - mode lot');
@@ -6822,7 +6856,7 @@ Begin
  TLog('CEMGEMS /TEST : debut');
  Prj := 'CEMI.CGM';
  If ParamCount >= 2 Then Prj := ParamStr(2);
- If FileOK(Prj) And LoadRecipe(Prj, True) Then
+ If FileOK(SmpFile(Prj)) And LoadRecipe(SmpFile(Prj), True) Then
   TLog('recette ' + Prj + ' chargee : ' + Cem.Name + ' ; E/L = ' + RStr(WB, 3) +
        ' ; T = ' + RStr(TempC, 1) + ' C ; processus ' + IStr(ProcSel))
  Else TLog('recette ' + Prj + ' absente ou invalide : valeurs par defaut');
@@ -6963,9 +6997,10 @@ BEGIN
  InitializeGraphics;
  InitializeAll;
  SetViewPort(0, 0, ScreenWidth - 1, ScreenHeight - 1, True);
+ If ParamCount = 0 Then SmpGo;              { la boite Ouvrir montre C:\CEMGEMS }
  If ParamCount >= 1 Then Begin
-  If FileOK(ParamStr(1)) Then Begin
-   If LoadRecipe(ParamStr(1), False) Then ;
+  If FileOK(SmpFile(ParamStr(1))) Then Begin
+   If LoadRecipe(SmpFile(ParamStr(1)), False) Then ;
   End
   Else StatusMsg := 'Fichier introuvable : ' + ParamStr(1);
  End;

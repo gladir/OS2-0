@@ -2390,6 +2390,38 @@ Begin
  WriteLn('Mod'#138'le balistique simplifi'#130', sans '#130'quivalence G1/G7 ou Hawke.');
 End;
 
+{ --------------------------------------------------------------------- }
+{ Repertoire des exemples (profils .CHG) : C:\CHAIRGUN, sur le lecteur du programme.
+  Les exemples ne sont plus a la racine du disque : lance sans fichier
+  (bureau), le programme se place dans ce repertoire, et la boite Ouvrir
+  montre directement ses fichiers ; en mode /TEST ou en ligne de
+  commande, un nom de fichier relatif absent du repertoire courant est
+  cherche dans ce repertoire (SmpFile).                                 }
+{ --------------------------------------------------------------------- }
+Function SmpDir : String;
+Var S : String;
+Begin
+ S := ParamStr(0);
+ If (Length(S) >= 2) And (S[2] = ':') Then S := Copy(S, 1, 2) Else S := 'C:';
+ SmpDir := S + '\CHAIRGUN';
+End;
+
+Function SmpFile(N : String) : String;
+Var F : File;
+Begin
+ SmpFile := N;
+ If (N = '') Or (Pos('\', N) > 0) Or (Pos('/', N) > 0) Or (Pos(':', N) > 0) Then Exit;
+ Assign(F, N);
+ Reset(F, 1);
+ If IOResult = 0 Then Close(F) Else SmpFile := SmpDir + '\' + N;
+End;
+
+Procedure SmpGo;
+Begin
+ ChDir(SmpDir);
+ If IOResult <> 0 Then ;
+End;
+
 Var
  Fl, Fw, Fh, Sw, Sh, X, Y : LongInt;
  Rc : Array[0..3] Of LongInt;
@@ -2414,6 +2446,7 @@ BEGIN
   Tests;
   Halt(0);
  End;
+ SmpGo;                      { la boite Ouvrir montre C:\CHAIRGUN }
  ResetDefaults;
  Status := 'F10 menus | Entr'#130'e modifier | Tab champ | 1..4 courbes | F1 aide';
  InitBmi;

@@ -13,6 +13,11 @@ Program MAKEISO;
 
   - Les fichiers sont places a la racine du CD-ROM (ISO 9660 niveau 1,
     noms 8.3 en majuscules, version ;1).
+  - Un sous-repertoire rencontre par un joker (ex. cd/* et cd/OPENVSP)
+    devient un repertoire du CD-ROM avec ses fichiers (un seul niveau :
+    les sous-repertoires d'un sous-repertoire sont ignores). Les exemples
+    des applications y sont ranges (C:\OPENVSP\*.VSP...) au lieu de
+    remplir la racine.
   - /BOOT: designe le fichier d amorce (OS2BOOT) : il est decrit dans le
     catalogue El Torito en mode "sans emulation", charge par le BIOS en
     0000:7C00 (segment de chargement 0 = 07C0h). Le nombre de secteurs
@@ -20,7 +25,9 @@ Program MAKEISO;
   - Disposition : secteurs 0..15 reserves, 16 descripteur primaire,
     17 descripteur d amorce El Torito, 18 terminateur, 19 table des
     chemins (L), 20 table des chemins (M), 21 catalogue d amorce,
-    22.. repertoire racine, puis les fichiers. }
+    22.. repertoire racine, les sous-repertoires, puis les fichiers.
+    Les tables des chemins decrivent la racine (numero 1) et ses
+    sous-repertoires. }
 
 {$IFDEF FPC}
   {$MODE TP}
@@ -31,6 +38,7 @@ Uses Dos;
 Const
   SECT       = 2048;
   MAX_FILES  = 1024;          { 128 jusqu'ici : au-dela, des fichiers etaient perdus en silence }
+  MAX_DIRS   = 64;            { sous-repertoires de la racine }
 
 Type
   TSector = Array[0..SECT-1] Of Byte;
@@ -42,13 +50,20 @@ Var
   FileSizes : Array[1..MAX_FILES] Of LongInt;
   FileLBA   : Array[1..MAX_FILES] Of LongInt;
   FileTime  : Array[1..MAX_FILES] Of LongInt;    { date et heure DOS compactees }
+  FileDir   : Array[1..MAX_FILES] Of Integer;    { 0 = racine, sinon numero du sous-repertoire }
+  DirNames  : Array[1..MAX_DIRS] Of String[12];  { noms ISO des sous-repertoires }
+  DirLBA, DirSectors : Array[1..MAX_DIRS] Of LongInt;
+  NDirs     : Integer;
+  PathTblSize : LongInt;
+  SR2 : SearchRec;
+  Sep : Char;
   NowTime   : LongInt;
   NFiles    : Integer;
   BootIdx   : Integer;
   RootLBA, RootSectors, TotalSectors : LongInt;
   Iso : File;
   Sec : TSector;
-  I, J : Integer;
+  I, J, K : Integer;
   Arg, U : String;
   Yr, Mo, Dy, Dw, Hr, Mi, Sc, S100 : Word;
   SR : SearchRec;
@@ -232,40 +247,65 @@ Begin
   Close(F);
 End;
 
-Procedure WriteRootDir;
-Var Ofs, L, K : Integer; Name : String;
-Begin
-  FillSec(0);
-  Ofs := 0;
-  Ofs := Ofs + PutDirRec(Ofs, RootLBA, RootSectors * SECT, 2, '', 0, NowTime);
-  Ofs := Ofs + PutDirRec(Ofs, RootLBA, RootSectors * SECT, 2, '', 1, NowTime);
-  For K := 1 To NFiles Do
+{ Ecrire (DoWrite) ou compter les secteurs du repertoire D (0 = racine) :
+  "." et "..", puis les fichiers du repertoire et, pour la racine, les
+  sous-repertoires, ensemble par ordre de nom }
+Function EmitDir(D : Integer; DoWrite : Boolean) : LongInt;
+Var Ofs, L, K, Q : Integer; N, SelfLBA, SelfSize : LongInt; Name : String;
+    TakeDir : Boolean;
+
+  Procedure Rec(LBA, Size : LongInt; Flags : Byte; Const Nm : String; T : LongInt);
   Begin
-    Name := IsoNames[K] + ';1';
-    L := 33 + Length(Name);
+    L := 33 + Length(Nm);
     If Odd(L) Then Inc(L);
     If Ofs + L > SECT Then
     Begin
       { un enregistrement ne chevauche jamais deux secteurs }
-      WriteSec; FillSec(0); Ofs := 0;
+      If DoWrite Then WriteSec;
+      FillSec(0); Ofs := 0; Inc(N);
     End;
-    Ofs := Ofs + PutDirRec(Ofs, FileLBA[K], FileSizes[K], 0, Name, -1, FileTime[K]);
+    If DoWrite Then Ofs := Ofs + PutDirRec(Ofs, LBA, Size, Flags, Nm, -1, T)
+    Else Ofs := Ofs + L;
   End;
-  WriteSec;
-End;
 
-Function CountRootSectors : LongInt;
-Var Ofs, L, K : Integer; N : LongInt;
 Begin
-  N := 1; Ofs := 34 + 34;
-  For K := 1 To NFiles Do
+  N := 1;
+  FillSec(0);
+  If D = 0 Then Begin SelfLBA := RootLBA; SelfSize := RootSectors * SECT; End
+  Else Begin SelfLBA := DirLBA[D]; SelfSize := DirSectors[D] * SECT; End;
+  Ofs := 0;
+  If DoWrite Then
   Begin
-    L := 33 + Length(IsoNames[K]) + 2;
-    If Odd(L) Then Inc(L);
-    If Ofs + L > SECT Then Begin Inc(N); Ofs := 0 End;
-    Ofs := Ofs + L;
+    Ofs := Ofs + PutDirRec(Ofs, SelfLBA, SelfSize, 2, '', 0, NowTime);
+    Ofs := Ofs + PutDirRec(Ofs, RootLBA, RootSectors * SECT, 2, '', 1, NowTime);
+  End
+  Else Ofs := 34 + 34;
+  K := 1; Q := 1;
+  While K <= NFiles Do
+  Begin
+    If FileDir[K] <> D Then Begin Inc(K); Continue; End;
+    { les sous-repertoires dont le nom precede ce fichier }
+    TakeDir := (D = 0) And (Q <= NDirs) And (DirNames[Q] < IsoNames[K]);
+    If TakeDir Then
+    Begin
+      Rec(DirLBA[Q], DirSectors[Q] * SECT, 2, DirNames[Q], NowTime);
+      Inc(Q);
+    End
+    Else
+    Begin
+      Name := IsoNames[K] + ';1';
+      Rec(FileLBA[K], FileSizes[K], 0, Name, FileTime[K]);
+      Inc(K);
+    End;
   End;
-  CountRootSectors := N;
+  If D = 0 Then
+    While Q <= NDirs Do
+    Begin
+      Rec(DirLBA[Q], DirSectors[Q] * SECT, 2, DirNames[Q], NowTime);
+      Inc(Q);
+    End;
+  If DoWrite Then WriteSec;
+  EmitDir := N;
 End;
 
 Procedure WriteBootCatalog;
@@ -296,6 +336,7 @@ Begin
 End;
 
 Procedure WritePathTable(BigEndian : Boolean);
+Var Ofs, K, L : Integer;
 Begin
   FillSec(0);
   PutB(0, 1);       { longueur de l identificateur }
@@ -303,6 +344,19 @@ Begin
   If BigEndian Then Begin PutDBE(2, RootLBA); PutWBE(6, 1) End
   Else Begin PutD(2, RootLBA); PutW(6, 1) End;
   PutB(8, 0);
+  { sous-repertoires : parent = racine (numero 1) }
+  Ofs := 10;
+  For K := 1 To NDirs Do
+  Begin
+    L := Length(DirNames[K]);
+    PutB(Ofs, L);
+    PutB(Ofs + 1, 0);
+    If BigEndian Then Begin PutDBE(Ofs + 2, DirLBA[K]); PutWBE(Ofs + 6, 1) End
+    Else Begin PutD(Ofs + 2, DirLBA[K]); PutW(Ofs + 6, 1) End;
+    PutStr(Ofs + 8, L, DirNames[K]);
+    Ofs := Ofs + 8 + L;
+    If Odd(L) Then Inc(Ofs);
+  End;
   WriteSec;
 End;
 
@@ -319,7 +373,7 @@ Begin
   PutW2(120, 1);              { taille de l ensemble }
   PutW2(124, 1);              { numero de sequence }
   PutW2(128, SECT);           { taille de bloc logique }
-  PutD2(132, 10);             { taille de la table des chemins }
+  PutD2(132, PathTblSize);    { taille de la table des chemins }
   PutD(140, 19);              { table L }
   PutD(144, 0);
   PutDBE(148, 20);            { table M }
@@ -371,7 +425,7 @@ Begin
 End;
 
 BEGIN
-  IsoName := ''; BootName := ''; VolLabel := 'OS2_0'; NFiles := 0;
+  IsoName := ''; BootName := ''; VolLabel := 'OS2_0'; NFiles := 0; NDirs := 0;
   GetDate(Yr, Mo, Dy, Dw); GetTime(Hr, Mi, Sc, S100);
   NowDT.Year := Yr; NowDT.Month := Mo; NowDT.Day := Dy;
   NowDT.Hour := Hr; NowDT.Min := Mi; NowDT.Sec := Sc;
@@ -391,18 +445,55 @@ BEGIN
       Dir := Arg;
       While (Length(Dir) > 0) And Not (Dir[Length(Dir)] In ['\', '/', ':']) Do
         Delete(Dir, Length(Dir), 1);
-      FindFirst(Arg, ReadOnly Or Archive Or Hidden Or SysFile, SR);
+      If Pos('\', Arg) > 0 Then Sep := '\' Else Sep := '/';
+      FindFirst(Arg, ReadOnly Or Archive Or Hidden Or SysFile Or Directory, SR);
       While DosError = 0 Do
       Begin
-        If NFiles >= MAX_FILES Then
+        If (SR.Attr And Directory) <> 0 Then
         Begin
-          WriteLn('MAKEISO: plus de ', MAX_FILES, ' fichiers.');
-          Halt(1);
+          { sous-repertoire : ses fichiers vont dans un repertoire du CD }
+          If (SR.Name <> '.') And (SR.Name <> '..') Then
+          Begin
+            If NDirs >= MAX_DIRS Then
+            Begin
+              WriteLn('MAKEISO: plus de ', MAX_DIRS, ' sous-repertoires.');
+              Halt(1);
+            End;
+            Inc(NDirs);
+            DirNames[NDirs] := Copy(UpStr(SR.Name), 1, 8);
+            FindFirst(Dir + SR.Name + Sep + '*', ReadOnly Or Archive Or Hidden Or SysFile, SR2);
+            While DosError = 0 Do
+            Begin
+              If (SR2.Attr And Directory) = 0 Then
+              Begin
+                If NFiles >= MAX_FILES Then
+                Begin
+                  WriteLn('MAKEISO: plus de ', MAX_FILES, ' fichiers.');
+                  Halt(1);
+                End;
+                Inc(NFiles);
+                FileNames[NFiles] := Dir + SR.Name + Sep + SR2.Name;
+                FileDir[NFiles] := NDirs;
+              End;
+              FindNext(SR2);
+            End;
+            FindClose(SR2);
+          End;
+        End
+        Else
+        Begin
+          If NFiles >= MAX_FILES Then
+          Begin
+            WriteLn('MAKEISO: plus de ', MAX_FILES, ' fichiers.');
+            Halt(1);
+          End;
+          Inc(NFiles);
+          FileNames[NFiles] := Dir + SR.Name;
+          FileDir[NFiles] := 0;
         End;
-        Inc(NFiles);
-        FileNames[NFiles] := Dir + SR.Name;
         FindNext(SR);
       End;
+      FindClose(SR);
     End
     Else
     Begin
@@ -413,6 +504,7 @@ BEGIN
       End;
       Inc(NFiles);
       FileNames[NFiles] := Arg;
+      FileDir[NFiles] := 0;
     End;
   End;
   If IsoName = '' Then ShowHelp;
@@ -421,10 +513,10 @@ BEGIN
   If BootName <> '' Then
   Begin
     For I := 1 To NFiles Do
-      If UpStr(BaseName(FileNames[I])) = UpStr(BaseName(BootName)) Then BootIdx := I;
+      If (FileDir[I] = 0) And (UpStr(BaseName(FileNames[I])) = UpStr(BaseName(BootName))) Then BootIdx := I;
     If BootIdx = 0 Then
     Begin
-      Inc(NFiles); FileNames[NFiles] := BootName; BootIdx := NFiles;
+      Inc(NFiles); FileNames[NFiles] := BootName; FileDir[NFiles] := 0; BootIdx := NFiles;
     End;
   End;
   For I := 1 To NFiles Do
@@ -432,20 +524,59 @@ BEGIN
     IsoNames[I] := IsoFileName(FileNames[I]);
     FileSizes[I] := SizeOfFile(FileNames[I], FileTime[I]);
   End;
-  { tri des noms (ordre exige par ISO 9660) }
+  { tri des noms (ordre exige par ISO 9660), repertoire par repertoire ;
+    les sous-repertoires gardent leur numero (FileDir), tries a part }
   For I := 1 To NFiles - 1 Do
     For J := I + 1 To NFiles Do
-      If IsoNames[J] < IsoNames[I] Then
+      If (FileDir[J] < FileDir[I]) Or
+         ((FileDir[J] = FileDir[I]) And (IsoNames[J] < IsoNames[I])) Then
       Begin
         U := IsoNames[I]; IsoNames[I] := IsoNames[J]; IsoNames[J] := U;
         U := FileNames[I]; FileNames[I] := FileNames[J]; FileNames[J] := U;
         RootLBA := FileSizes[I]; FileSizes[I] := FileSizes[J]; FileSizes[J] := RootLBA;
         RootLBA := FileTime[I]; FileTime[I] := FileTime[J]; FileTime[J] := RootLBA;
+        RootLBA := FileDir[I]; FileDir[I] := FileDir[J]; FileDir[J] := RootLBA;
         If BootIdx = I Then BootIdx := J Else If BootIdx = J Then BootIdx := I;
       End;
+  For I := 1 To NDirs - 1 Do
+    For J := I + 1 To NDirs Do
+      If DirNames[J] < DirNames[I] Then
+      Begin
+        U := DirNames[I]; DirNames[I] := DirNames[J]; DirNames[J] := U;
+        For K := 1 To NFiles Do
+          If FileDir[K] = I Then FileDir[K] := J
+          Else If FileDir[K] = J Then FileDir[K] := I;
+      End;
+  { les fichiers d'un repertoire restent contigus et tries apres le
+    renumerotage : nouveau tri par (repertoire, nom) }
+  For I := 1 To NFiles - 1 Do
+    For J := I + 1 To NFiles Do
+      If (FileDir[J] < FileDir[I]) Or
+         ((FileDir[J] = FileDir[I]) And (IsoNames[J] < IsoNames[I])) Then
+      Begin
+        U := IsoNames[I]; IsoNames[I] := IsoNames[J]; IsoNames[J] := U;
+        U := FileNames[I]; FileNames[I] := FileNames[J]; FileNames[J] := U;
+        RootLBA := FileSizes[I]; FileSizes[I] := FileSizes[J]; FileSizes[J] := RootLBA;
+        RootLBA := FileTime[I]; FileTime[I] := FileTime[J]; FileTime[J] := RootLBA;
+        RootLBA := FileDir[I]; FileDir[I] := FileDir[J]; FileDir[J] := RootLBA;
+        If BootIdx = I Then BootIdx := J Else If BootIdx = J Then BootIdx := I;
+      End;
+  PathTblSize := 10;
+  For I := 1 To NDirs Do
+  Begin
+    PathTblSize := PathTblSize + 8 + Length(DirNames[I]);
+    If Odd(Length(DirNames[I])) Then Inc(PathTblSize);
+  End;
   RootLBA := 22;
-  RootSectors := CountRootSectors;
+  RootSectors := EmitDir(0, False);
   TotalSectors := RootLBA + RootSectors;
+  For I := 1 To NDirs Do
+  Begin
+    DirLBA[I] := TotalSectors;
+    DirSectors[I] := 1;
+    DirSectors[I] := EmitDir(I, False);
+    TotalSectors := TotalSectors + DirSectors[I];
+  End;
   For I := 1 To NFiles Do
   Begin
     FileLBA[I] := TotalSectors;
@@ -467,15 +598,18 @@ BEGIN
   WritePathTable(False);
   WritePathTable(True);
   WriteBootCatalog;
-  WriteRootDir;
+  RootSectors := EmitDir(0, True);
+  For I := 1 To NDirs Do DirSectors[I] := EmitDir(I, True);
   For I := 1 To NFiles Do
     If FileSizes[I] > 0 Then CopyFileData(FileNames[I], FileSizes[I]);
   Close(Iso);
-  WriteLn('MAKEISO: ', IsoName, ' : ', NFiles, ' fichier(s), ', TotalSectors,
-          ' secteurs de 2048 octets');
+  WriteLn('MAKEISO: ', IsoName, ' : ', NFiles, ' fichier(s), ', NDirs,
+          ' sous-repertoire(s), ', TotalSectors, ' secteurs de 2048 octets');
   For I := 1 To NFiles Do
   Begin
-    Write('  ', IsoNames[I]:12, FileSizes[I]:9, ' octets  LBA ', FileLBA[I]);
+    If FileDir[I] > 0 Then Write('  ', DirNames[FileDir[I]] + '\' + IsoNames[I]:21)
+    Else Write('  ', IsoNames[I]:21);
+    Write(FileSizes[I]:9, ' octets  LBA ', FileLBA[I]);
     If I = BootIdx Then Write('  (amorce El Torito)');
     WriteLn;
   End;
