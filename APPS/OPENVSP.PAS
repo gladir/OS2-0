@@ -6073,8 +6073,41 @@ Begin
  If Good Then CLaText := F4(PolCLa) Else CLaText := '-';
 End;
 
+{ --------------------------------------------------------------------- }
+{ Repertoire des exemples (modeles .VSP) : C:\OPENVSP, sur le lecteur du programme.
+  Les exemples ne sont plus a la racine du disque : lance sans fichier
+  (bureau), le programme se place dans ce repertoire, et la boite Ouvrir
+  montre directement ses fichiers ; en mode /TEST ou en ligne de
+  commande, un nom de fichier relatif absent du repertoire courant est
+  cherche dans ce repertoire (SmpFile).                                 }
+{ --------------------------------------------------------------------- }
+Function SmpDir : String;
+Var S : String;
+Begin
+ S := ParamStr(0);
+ If (Length(S) >= 2) And (S[2] = ':') Then S := Copy(S, 1, 2) Else S := 'C:';
+ SmpDir := S + '\OPENVSP';
+End;
+
+Function SmpFile(N : String) : String;
+Var F : File;
+Begin
+ SmpFile := N;
+ If (N = '') Or (Pos('\', N) > 0) Or (Pos('/', N) > 0) Or (Pos(':', N) > 0) Then Exit;
+ Assign(F, N);
+ Reset(F, 1);
+ If IOResult = 0 Then Close(F) Else SmpFile := SmpDir + '\' + N;
+End;
+
+Procedure SmpGo;
+Begin
+ ChDir(SmpDir);
+ If IOResult <> 0 Then ;
+End;
+
 Procedure RunTests(FN : String; All : Boolean);
 Var
+ Pfx : String;
  I, N, NQ1, GC, Slot, P1, P2, P3, PG : LongInt;
  R, S1, S2, CD : Real;
  Good : Boolean;
@@ -6111,7 +6144,7 @@ Begin
  { 4 : lecture du fichier .VSP (sortie comparee avec Linux) }
  If FN = '' Then FN := 'C172.VSP';
  Log('OPENVSP : fichier ' + FN);
- Good := LoadModel(FN);
+ Good := LoadModel(SmpFile(FN));
  If Good Then TModel;
  TCheck(Good And (GeomCount > 0), 'lecture de ' + FN);
  If Not Good Then ExampleLight;
@@ -6139,7 +6172,9 @@ Begin
  TCheck(Good And (P1 > 7) And (P2 >= NV + 1) And (P3 > 1), 'exportations');
 
  { 7 : profil .PRO (EPP168.PRO de la Soufflerie) }
- Slot := LoadPRO('EPP168.PRO');
+ Pfx := SmpFile('EPP168.PRO');                { profil de la Soufflerie : C:\SOUFFLE }
+ If Pfx <> 'EPP168.PRO' Then Pfx := Copy(SmpDir, 1, 2) + '\SOUFFLE\EPP168.PRO';
+ Slot := LoadPRO(Pfx);
  If Slot > 0 Then
   Log('OPENVSP : profil ' + AFLib^[Slot].Name + ' : ' + IntToStr(AFLib^[Slot].NU) + '+' +
       IntToStr(AFLib^[Slot].NL) + ' points, epaisseur ' + F2(AFLib^[Slot].Thick * 100) + ' %')
@@ -6187,12 +6222,14 @@ Begin
  { 12 : tous les modeles .VSP du repertoire (/TOUS) }
  If All Then Begin
   N := 0; P1 := 0;
-  FindFirst('*.VSP', AnyFile, SR);
+  Pfx := '';                                  { exemples dans C:\OPENVSP }
+  If SmpFile('C172.VSP') <> 'C172.VSP' Then Pfx := SmpDir + '\';
+  FindFirst(Pfx + '*.VSP', AnyFile, SR);
   While DosError = 0 Do Begin
    Nm := SR.Name;
    If (UpStr(Nm) <> 'TESTVSP.VSP') Then Begin
     Inc(N);
-    If LoadModel(Nm) Then Begin
+    If LoadModel(Pfx + Nm) Then Begin
      BuildMesh;
      P2 := EffRes;              { resolution du maillage (avant l'integration) }
      CD := RepDrag(False);
@@ -6257,6 +6294,9 @@ BEGIN
   RunTests(FN, AllFiles);
   Halt(0);
  End;
+
+ { lance sans fichier : la boite Ouvrir montre C:\OPENVSP }
+ If FN = '' Then SmpGo Else FN := SmpFile(FN);
 
  { chargement initial (comme Initialize de la version DOS) }
  If FN <> '' Then Begin

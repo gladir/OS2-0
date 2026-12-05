@@ -2838,6 +2838,38 @@ End;
 { Programme principal (comme la version DOS)                            }
 { --------------------------------------------------------------------- }
 
+{ --------------------------------------------------------------------- }
+{ Repertoire des exemples (modeles .CSM et PARAMS.TXT) : C:\COMSOL, sur le lecteur du programme.
+  Les exemples ne sont plus a la racine du disque : lance sans fichier
+  (bureau), le programme se place dans ce repertoire, et la boite Ouvrir
+  montre directement ses fichiers ; en mode /TEST ou en ligne de
+  commande, un nom de fichier relatif absent du repertoire courant est
+  cherche dans ce repertoire (SmpFile).                                 }
+{ --------------------------------------------------------------------- }
+Function SmpDir : String;
+Var S : String;
+Begin
+ S := ParamStr(0);
+ If (Length(S) >= 2) And (S[2] = ':') Then S := Copy(S, 1, 2) Else S := 'C:';
+ SmpDir := S + '\COMSOL';
+End;
+
+Function SmpFile(N : String) : String;
+Var F : File;
+Begin
+ SmpFile := N;
+ If (N = '') Or (Pos('\', N) > 0) Or (Pos('/', N) > 0) Or (Pos(':', N) > 0) Then Exit;
+ Assign(F, N);
+ Reset(F, 1);
+ If IOResult = 0 Then Close(F) Else SmpFile := SmpDir + '\' + N;
+End;
+
+Procedure SmpGo;
+Begin
+ ChDir(SmpDir);
+ If IOResult <> 0 Then ;
+End;
+
 Var
  HasBatch : Boolean;
 
@@ -2852,6 +2884,10 @@ BEGIN
  CancelOpt := False; Testing := False; BatchMode := False; Solving := False; Residual := 0;
  NewModel; Alive := 10; Quit := False; GraphOpen := False;
  Parse;
+ { modeles .CSM et fichier de parametres relatifs : aussi cherches dans C:\COMSOL }
+ If Extension(InputFile) = '.CSM' Then InputFile := SmpFile(InputFile);
+ If Extension(LicenseFile) = '.CSM' Then LicenseFile := SmpFile(LicenseFile);
+ ParamFile := SmpFile(ParamFile);
  If Testing Then
  Begin
   TestMode := True;
@@ -2902,6 +2938,7 @@ BEGIN
    If Not Converged And (Method <> 'mesh') Then Halt(3) Else Halt(0);
   End;
  End;
+ If ParamCount = 0 Then SmpGo;              { la boite Ouvrir montre C:\COMSOL }
  OpenGraphics;
  While WinGetMsg(OsHab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do
   Dummy := WinDispatchMsg(OsHab, LongInt(@Qmsg));

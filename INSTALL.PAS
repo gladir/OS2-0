@@ -161,10 +161,11 @@ Var
   { composants }
   OptDesk, OptUtil, OptTest, OptRam, OptGames, OptMM, OptNet : LongInt;
   { transfert }
-  FName : Array[0..MaxFiles - 1] Of String[16];
+  FName : Array[0..MaxFiles - 1] Of String[24];   { NOM.EXT, ou REPERT\NOM.EXT (exemples) }
   FSize : Array[0..MaxFiles - 1] Of LongInt;
   NFiles, CurF, HSrc, HDst, CopyStep, TotBytes, DoneBytes, CopiedFiles : LongInt;
   CurName, CopyErr, ShownName : String;
+  LastDir : String;              { dernier sous-repertoire cree sur la cible }
   ShownFill : LongInt;
   CopyBuf : Array[0..ChunkSize - 1] Of Byte;
   Prm : Array[0..4] Of LongInt;
@@ -1153,12 +1154,15 @@ Begin
   If TgtNtfs Then FsTxt := 'NTFS' Else FsTxt := 'HPFS';
 End;
 
-Procedure ListFiles;
+{ fichiers de C:\Pfx (Pfx = '' pour la racine du CD-ROM, ou 'NOM\' pour un
+  sous-repertoire) ; les fichiers de la racine passent par Wanted (composants),
+  ceux d'un sous-repertoire sont les exemples d'une application et sont
+  toujours copies, dans le meme sous-repertoire de la cible }
+Procedure AddFiles(Pfx : String);
 Var H, N, Rc, Off, A, K : LongInt; S : String; Fb : Array[0..4095] Of Byte;
 Begin
-  NFiles := 0; TotBytes := 0;
   H := -1; N := 1;
-  Rc := DosFindFirst(Z('C:\*.*'), LongInt(@H), $27, LongInt(@Fb), 4096, LongInt(@N), 1);
+  Rc := DosFindFirst(Z('C:\' + Pfx + '*.*'), LongInt(@H), $27, LongInt(@Fb), 4096, LongInt(@N), 1);
   While (Rc = 0) And (N > 0) Do
   Begin
     Off := 0;
@@ -1167,9 +1171,10 @@ Begin
       A := RdL(LongInt(@Fb) + Off + 24);
       S := '';
       For K := 0 To RdB(LongInt(@Fb) + Off + 28) - 1 Do S := S + Chr(RdB(LongInt(@Fb) + Off + 29 + K));
-      If ((A And $10) = 0) And (NFiles < MaxFiles) And (Length(S) <= 16) And Wanted(S) Then
+      If ((A And $10) = 0) And (NFiles < MaxFiles) And (Length(Pfx + S) <= 24) And
+         ((Pfx <> '') Or ((Length(S) <= 16) And Wanted(S))) Then
       Begin
-        FName[NFiles] := UpStr(S);
+        FName[NFiles] := UpStr(Pfx + S);
         FSize[NFiles] := RdL(LongInt(@Fb) + Off + 16);
         TotBytes := TotBytes + FSize[NFiles];
         Inc(NFiles);
@@ -1181,6 +1186,41 @@ Begin
     Rc := DosFindNext(H, LongInt(@Fb), 4096, LongInt(@N));
   End;
   If H <> -1 Then Dummy := DosFindClose(H);
+End;
+
+Procedure ListFiles;
+Var H, N, Rc, Off, A, K, ND : LongInt; S : String; Fb : Array[0..4095] Of Byte;
+    Dirs : Array[0..31] Of String[12];
+Begin
+  NFiles := 0; TotBytes := 0;
+  AddFiles('');
+  { sous-repertoires de la racine du CD-ROM : exemples des applications
+    (C:\OPENVSP, C:\SOUFFLE, C:\VCCTL, C:\CHAIRGUN, C:\COMSOL, C:\CEMGEMS,
+    C:\MATH...) ; la liste est lue avant de les parcourir }
+  ND := 0;
+  H := -1; N := 1;
+  Rc := DosFindFirst(Z('C:\*.*'), LongInt(@H), $37, LongInt(@Fb), 4096, LongInt(@N), 1);
+  While (Rc = 0) And (N > 0) Do
+  Begin
+    Off := 0;
+    While N > 0 Do
+    Begin
+      A := RdL(LongInt(@Fb) + Off + 24);
+      S := '';
+      For K := 0 To RdB(LongInt(@Fb) + Off + 28) - 1 Do S := S + Chr(RdB(LongInt(@Fb) + Off + 29 + K));
+      If ((A And $10) <> 0) And (S <> '.') And (S <> '..') And (Length(S) <= 12) And (ND < 32) Then
+      Begin
+        Dirs[ND] := UpStr(S);
+        Inc(ND);
+      End;
+      Dec(N);
+      If RdL(LongInt(@Fb) + Off) = 0 Then N := 0 Else Off := Off + RdL(LongInt(@Fb) + Off);
+    End;
+    N := 1;
+    Rc := DosFindNext(H, LongInt(@Fb), 4096, LongInt(@N));
+  End;
+  If H <> -1 Then Dummy := DosFindClose(H);
+  For K := 0 To ND - 1 Do AddFiles(Dirs[K] + '\');
 End;
 
 Function FreeKb(D : LongInt) : LongInt;
@@ -2100,6 +2140,7 @@ End;
 Procedure StartCopy;
 Begin
   CopyErr := ''; CurName := ''; DoneBytes := 0; CopiedFiles := 0; CurF := 0; HSrc := 0; HDst := 0;
+  LastDir := '';
   CopyStep := CS_LIST; ShownName := ''; ShownFill := 0;
   GoPage(PG_COPY);
   Dummy := WinStartTimer(Hab, Client, 1, 20);
@@ -2126,6 +2167,13 @@ Begin
           If HSrc = 0 Then
           Begin
             CurName := 'C:\' + FName[CurF];
+            { exemple d'une application : creer d'abord son sous-repertoire }
+            If Pos('\', FName[CurF]) > 0 Then
+              If Copy(FName[CurF], 1, Pos('\', FName[CurF]) - 1) <> LastDir Then
+              Begin
+                LastDir := Copy(FName[CurF], 1, Pos('\', FName[CurF]) - 1);
+                Dummy := DosCreateDir(Z(Dst(LastDir)), 0);
+              End;
             HSrc := OpenRead('C:\' + FName[CurF]);
             HDst := OpenWrite(Dst(FName[CurF]));
             If (HSrc = 0) Or (HDst = 0) Then

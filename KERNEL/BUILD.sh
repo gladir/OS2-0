@@ -412,12 +412,24 @@ echo "== Agent conversationnel (OS2PC : APPS/AGENTIA.PAS, d'apres LLAMA-CLI.PAS 
 # depot CIMENT-0, laboratoire virtuel d'essais du ciment et du beton : projets
 # .VCT) portes sur Presentation Manager (menus et apparence d'OS/2) ; les
 # exemples IMAGE/SOUFFLERIE/*.PRO et IMAGE/VCCTL/*.VCT vont sur le CD-ROM
+# Exemples des applications : chacun dans le repertoire de son application
+# (C:\SOUFFLE, C:\VCCTL, C:\CHAIRGUN, C:\COMSOL, C:\OPENVSP, C:\CEMGEMS,
+# C:\MATH), et non plus a la racine du CD ; MAKEISO fait un repertoire du CD de chaque
+# sous-repertoire de $W/cd et INSTALL les recopie sur le disque dur. Lancee sans
+# fichier, l'application se place dans son repertoire (boite Ouvrir). La copie
+# laissee a la racine de $W/cd par une construction precedente est retiree.
+Exemples() {
+  D="$1"; shift
+  mkdir -p "$W/cd/$D"
+  for F in "$@"; do rm -f "$W/cd/${F##*/}"; cp "$F" "$W/cd/$D/"; done
+}
 echo "== Technologie (OS2PC : APPS/SOUFFLE.PAS du depot AVIONIX et APPS/VCCTL.PAS du depot CIMENT-0)"
 for B in SOUFFLE VCCTL; do
   "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
   echo "   $B.EXE"
 done
-cp "$ROOT"/IMAGE/SOUFFLERIE/*.PRO "$ROOT"/IMAGE/VCCTL/*.VCT "$W/cd/"
+Exemples SOUFFLE "$ROOT"/IMAGE/SOUFFLERIE/*.PRO
+Exemples VCCTL "$ROOT"/IMAGE/VCCTL/*.VCT
 # Dossier Science du bureau : Histoire (HISTORY.PAS), dictionnaire des dates,
 # Les bases et Annexes de la section Histoire de gladir.com, recherches,
 # graphiques de comparaison et tableaux de progression ; toutes les donnees
@@ -437,14 +449,17 @@ for B in CHAIRGUN COMSOL OPENVSP CEMGEMS; do
   "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
   echo "   $B.EXE"
 done
-cp "$ROOT"/IMAGE/BALLIST/* "$ROOT"/IMAGE/OPENVSP/*.VSP "$ROOT"/IMAGE/CEMGEMS/*.CGM "$W/cd/"
+Exemples CHAIRGUN "$ROOT"/IMAGE/BALLIST/*.CHG
+Exemples COMSOL "$ROOT"/IMAGE/BALLIST/*.CSM "$ROOT"/IMAGE/BALLIST/PARAMS.TXT
+Exemples OPENVSP "$ROOT"/IMAGE/OPENVSP/*.VSP
+Exemples CEMGEMS "$ROOT"/IMAGE/CEMGEMS/*.CGM
 # Dossier Science (suite) : Math (MATH.PAS), portage de MATHEMATICA.PAS du depot
 # MATHIX : carnets de calcul symbolique (analyseur et evaluateur, D, Integrate,
 # Solve, Plot, Plot3D, ContourPlot ; carnets .NB, .M, .WL, .MX, .CDF, .WXF...)
 # sur Presentation Manager ; exemples IMAGE/MATH (CALCUL.M, ALGEBRE.M, GRAPHES.NB)
 echo "== Math (OS2PC : APPS/MATH.PAS, d'apres MATHEMATICA.PAS du depot MATHIX)"
 "$W/os2pc" -Q "$ROOT/APPS/MATH.PAS" "$W/cd/MATH.EXE" > "$W/MATH.log" 2>&1 || { cat "$W/MATH.log"; exit 1; }
-cp "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB "$W/cd/"
+Exemples MATH "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
@@ -457,7 +472,8 @@ echo "== CD-ROM amorcable"
 for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
-cp "$W/cd/"* "$W/cdinst/"
+# -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)
+cp -r "$W/cd/"* "$W/cdinst/"
 cp "$ROOT/IMAGE/INSTALL/CONFIG.SYS" "$W/cdinst/CONFIG.SYS"
 "$W/makeiso" "$ROOT/IMAGE/OS2INST.ISO" /BOOT:"$W/cdinst/OS2BOOT" /LABEL:OS2_0_INSTALL "$W/cdinst/*"
 echo "Termine : $ROOT/IMAGE/OS2CD.ISO et $ROOT/IMAGE/OS2INST.ISO"

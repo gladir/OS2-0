@@ -7708,6 +7708,40 @@ Const
 
 Const GExt : Array[1..5] Of String[4] = ('.MX', '.CDF', '.NBP', '.NB', '.WXF');
 
+{ --------------------------------------------------------------------- }
+{ Repertoire des exemples (carnets .M et .NB) : C:\MATH, sur le lecteur du programme.
+  Les exemples ne sont plus a la racine du disque : lance sans fichier
+  (bureau), le programme se place dans ce repertoire, et la boite Ouvrir
+  montre directement ses fichiers ; en mode /TEST ou en ligne de
+  commande, un nom de fichier relatif absent du repertoire courant est
+  cherche dans ce repertoire (SmpFile).                                 }
+{ --------------------------------------------------------------------- }
+{$I-}                    { SmpFile et SmpGo lisent IOResult }
+Function SmpDir : String;
+Var S : String;
+Begin
+ S := ParamStr(0);
+ If (Length(S) >= 2) And (S[2] = ':') Then S := Copy(S, 1, 2) Else S := 'C:';
+ SmpDir := S + '\MATH';
+End;
+
+Function SmpFile(N : String) : String;
+Var F : File;
+Begin
+ SmpFile := N;
+ If (N = '') Or (Pos('\', N) > 0) Or (Pos('/', N) > 0) Or (Pos(':', N) > 0) Then Exit;
+ Assign(F, N);
+ Reset(F, 1);
+ If IOResult = 0 Then Close(F) Else SmpFile := SmpDir + '\' + N;
+End;
+
+Procedure SmpGo;
+Begin
+ ChDir(SmpDir);
+ If IOResult <> 0 Then ;
+End;
+{$I+}
+
 Procedure TestOs2;
 Var I, E, R, C : Integer; T0, N0, K, Px, Cnt : LongInt; Used : Array[0..15] Of LongInt;
     S : String;
@@ -7776,7 +7810,7 @@ Begin
   End;
  End;
  TOut('=== OS2-Zero : GRAPHES.NB ===');
- If Not LoadNotebook('GRAPHES.NB') Then TOut('GRAPHES.NB absent')
+ If Not LoadNotebook(SmpFile('GRAPHES.NB')) Then TOut('GRAPHES.NB absent')
  Else Begin
   I := 0;
   While I < NB^.CellCount Do Begin
@@ -7937,6 +7971,9 @@ BEGIN
  OsFrame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), OsZ('MATH'),
    OsZ2(PROG_TITLE), 0, 0, 0, LongInt(@OsClient));
  BuildMenuBar;
+
+ { Lance sans fichier : la boite Ouvrir montre C:\MATH }
+ If FN = '' Then SmpGo Else FN := SmpFile(FN);
 
  { Ligne de commande : charger le fichier passe en parametre }
  If FN <> '' Then Begin
