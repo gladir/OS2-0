@@ -24748,6 +24748,7 @@ Var
   Prec     : LongInt;
   LblF     : TString;
   LblE     : TString;
+  LblN     : TString;
   LeftIsStr : Boolean;
   LeftPascal : Boolean;
   LeftReal, RightReal : Boolean;
@@ -25117,12 +25118,19 @@ Begin
         EmitInstr('SAHF');
         LblF := LabelGen;
         LblE := LabelGen;
+        LblN := LabelGen;
+        { NaN (non ordonne : ZF = PF = CF = 1) : = < > <= >= faux, <> vrai,
+          comme Free Pascal (correction de WPC, moteur JavaScript Jx) }
+        If Op = '<>' Then EmitInstr('JP ' + LblF)
+        Else If (Op = '=') Or (Op = '>') Or (Op = '>=') Then
+          EmitInstr('JP ' + LblN);
         If Op = '=' Then EmitInstr('JE ' + LblF)
         Else If Op = '<>' Then EmitInstr('JNE ' + LblF)
         Else If Op = '>' Then EmitInstr('JB ' + LblF)
         Else If Op = '<' Then EmitInstr('JA ' + LblF)
         Else If Op = '>=' Then EmitInstr('JBE ' + LblF)
         Else EmitInstr('JAE ' + LblF);
+        EmitLabel(LblN);
         EmitInstr('XOR EAX,EAX');
         EmitInstr('JMP ' + LblE);
         EmitLabel(LblF);
@@ -28420,11 +28428,14 @@ Begin
        ((PI < 0) Or ((FindLocal(PI, Up) < 0) And (FindParam(PI, Up) < 0))) And
        Not IsOuterVarName(PI, Up) And
        Not (TokIsOp(EP + 1, ':=') Or TokIsPunct(EP + 1, '[') Or TokIsPunct(EP + 1, '.') Or
-            TokIsOp(EP + 1, '^')) Then
+            ((TokIsOp(EP + 1, '^') Or TokIsPunct(EP + 1, '^')) And
+             Not (ProcTab^[LI]^.IsFunction And
+                  ((PI < 0) Or (ProcTab^[PI]^.Name <> Up))))) Then
     Begin
       Inc(EP);
       ParseFuncCall(PI, Up);
-      { F(args)^.champ := expr }
+      { F(args)^.champ := expr, F^ := expr (fonction sans argument :
+        l instruction etait ignoree ; correction de WPC, moteur Jx) }
       If FuncDerefAssignW32(PI, Up) Then
       Else If ProcTab^[LI]^.IsFunction And TypeIsReal(ProcTab^[LI]^.RetTypeIdx) Then
         EmitInstr('FSTP ST(0)');
@@ -45314,7 +45325,9 @@ Begin { BcAssemble }
      (Mnem = 'JGE') Or (Mnem = 'JL') Or (Mnem = 'JLE') Or
      (Mnem = 'JA') Or (Mnem = 'JB') Or (Mnem = 'JBE') Or
      (Mnem = 'JAE') Or (Mnem = 'JNC') Or
-     (Mnem = 'JC') Or (Mnem = 'JS') Or (Mnem = 'JNS') Then
+     (Mnem = 'JC') Or (Mnem = 'JS') Or (Mnem = 'JNS') Or
+     (Mnem = 'JP') Or (Mnem = 'JPE') Or (Mnem = 'JNP') Or (Mnem = 'JPO') Or
+     (Mnem = 'JO') Or (Mnem = 'JNO') Then
   Begin
     If (Mnem = 'JMP') And BcIsImport(Op1) And (BcFindLabel(Op1) < 0) Then
     Begin
@@ -45340,7 +45353,11 @@ Begin { BcAssemble }
       Else If Mnem = 'JBE' Then BcEmitB($86)
       Else If (Mnem = 'JAE') Or (Mnem = 'JNC') Then BcEmitB($83)
       Else If Mnem = 'JS' Then BcEmitB($88)
-      Else If Mnem = 'JNS' Then BcEmitB($89);
+      Else If Mnem = 'JNS' Then BcEmitB($89)
+      Else If (Mnem = 'JP') Or (Mnem = 'JPE') Then BcEmitB($8A)
+      Else If (Mnem = 'JNP') Or (Mnem = 'JPO') Then BcEmitB($8B)
+      Else If Mnem = 'JO' Then BcEmitB($80)
+      Else If Mnem = 'JNO' Then BcEmitB($81);
     End;
     BcAddFixup(BC_FIX_REL32, Op1, 0);
     BcEmitD(0);
@@ -46773,7 +46790,9 @@ Begin { BcAssemble8086 }
      (Mnem = 'JGE') Or (Mnem = 'JL') Or (Mnem = 'JLE') Or
      (Mnem = 'JA') Or (Mnem = 'JB') Or (Mnem = 'JBE') Or
      (Mnem = 'JAE') Or (Mnem = 'JNC') Or
-     (Mnem = 'JC') Or (Mnem = 'JS') Or (Mnem = 'JNS') Then
+     (Mnem = 'JC') Or (Mnem = 'JS') Or (Mnem = 'JNS') Or
+     (Mnem = 'JP') Or (Mnem = 'JPE') Or (Mnem = 'JNP') Or (Mnem = 'JPO') Or
+     (Mnem = 'JO') Or (Mnem = 'JNO') Then
   Begin
     If Mnem = 'JMP' Then
     Begin
@@ -46796,7 +46815,11 @@ Begin { BcAssemble8086 }
       Else If Mnem = 'JBE' Then BcEmitB($77) { JA }
       Else If (Mnem = 'JAE') Or (Mnem = 'JNC') Then BcEmitB($72) { JB }
       Else If Mnem = 'JS'  Then BcEmitB($79) { JNS }
-      Else If Mnem = 'JNS' Then BcEmitB($78); { JS }
+      Else If Mnem = 'JNS' Then BcEmitB($78) { JS }
+      Else If (Mnem = 'JP') Or (Mnem = 'JPE') Then BcEmitB($7B) { JNP }
+      Else If (Mnem = 'JNP') Or (Mnem = 'JPO') Then BcEmitB($7A) { JP }
+      Else If Mnem = 'JO'  Then BcEmitB($71) { JNO }
+      Else If Mnem = 'JNO' Then BcEmitB($70); { JO }
       BcEmitB($03); { deplacement: sauter 3 octets (le JMP E9 XX XX) }
       { Puis le JMP inconditionnel }
       BcEmitB($E9); { JMP rel16 }
