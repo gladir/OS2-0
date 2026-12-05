@@ -74,7 +74,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>BROWSER.PAS</b></td>
-			<td>Navigateur Web de Presentation Manager avec l'apparence d'OS/2 Warp 3 (adapté du BROWSER.PAS de DEV-COOLS) : HTML, CSS, JavaScript, images GIF, PNG, JPEG et BMP, code source, codes QR, menu contextuel et outils de développement F12 (Inspecteur, Débogueur, Éditeur de style, Console, Réseau).</td>
+			<td>Navigateur Web de Presentation Manager avec l'apparence d'OS/2 Warp 3 (adapté du BROWSER.PAS de DEV-COOLS) : HTML, CSS, JavaScript, images GIF, PNG, JPEG et BMP, code source, codes QR, menu contextuel et outils de développement F12 (Inspecteur, Débogueur, Éditeur de style, Console, Réseau). Depuis 2026 : rendu CSS 2, moteur JavaScript Jx (ECMAScript 2025) et cookies RFC 6265 repris du BROWSER.PAS de Pasdows95, sans jamais geler le bureau.</td>
 		</tr>
 		<tr>
 			<td><b>CALC.PAS</b></td>
@@ -3204,7 +3204,7 @@ Le navigateur masque les exceptions du coprocesseur (arithmétique IEEE du JavaS
 <table>
 	<tr><th>Fonction</th><th>Détails</th></tr>
 	<tr><td><b>Pages</b></td><td>HTML (titres, paragraphes, listes, tableaux, formulaires, liens, ancres, &lt;meta refresh&gt;), CSS (feuilles &lt;link&gt; et &lt;style&gt;, attribut style ; couleurs, fonds, polices, alignement, marges et espacements), images GIF, PNG, JPEG et BMP, pages text/plain, adresses http://, file:///C:/... et about:home. Enregistrer sous : les octets reçus tels quels, avec confirmation avant de remplacer un fichier.</td></tr>
-	<tr><td><b>JavaScript</b></td><td>Sous-ensemble d'ECMAScript 5 et 6 : var, let, const, fonctions et fonctions fléchées, objets, tableaux (map, filter, reduce, forEach...), chaînes, décomposition (...), switch, try/catch, for-in/for-of, Math, Date, JSON ; document.write, DOM (getElementById, querySelector, innerHTML, textContent, style, classList, createElement, appendChild...), événements (onclick, addEventListener, onload, DOMContentLoaded, onsubmit, onchange, survol), setTimeout et setInterval, location, history, alert.</td></tr>
+	<tr><td><b>JavaScript</b></td><td>Moteur Jx (ECMAScript 2025, voir « Le moteur de Pasdows95 » plus bas), qui remplace le sous-ensemble d'ECMAScript 5 et 6 d'origine : var, let, const, fonctions et fonctions fléchées, objets, tableaux (map, filter, reduce, forEach...), chaînes, décomposition (...), switch, try/catch, for-in/for-of, Math, Date, JSON ; document.write, DOM (getElementById, querySelector, innerHTML, textContent, style, classList, createElement, appendChild...), événements (onclick, addEventListener, onload, DOMContentLoaded, onsubmit, onchange, survol), setTimeout et setInterval, location, history, alert.</td></tr>
 	<tr><td><b>Code source</b></td><td>view-source:adresse, Ctrl+U ou menu Affichage : lignes numérotées ; balises, attributs, valeurs, commentaires, scripts et styles en couleurs.</td></tr>
 	<tr><td><b>Menu contextuel</b></td><td>Bouton 2 dans la page : Ouvrir le lien, Code QR du lien, Copier l'adresse du lien (presse-papiers de PM), Précédent, Suivant, Actualiser, Voir le code source, Enregistrer sous..., Créer un code QR pour cette page, Inspecter (F12). Les actions impossibles sont grisées.</td></tr>
 	<tr><td><b>Code QR</b></td><td>Générateur écrit pour OS/2-0 : versions 1 à 10 (jusqu'à 271 octets), niveau de correction L, blocs Reed-Solomon entrelacés, choix du meilleur des 8 masques. Vérifié par un vérificateur indépendant (format BCH, syndromes Reed-Solomon) et, module par module, sur la capture d'écran.</td></tr>
@@ -3216,6 +3216,33 @@ Le navigateur masque les exceptions du coprocesseur (arithmétique IEEE du JavaS
 </table>
 
 Pour l'essayer sous QEMU, il faut une carte réseau : <code>qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d -nic user,model=e1000</code>. Les sites en <b>https://</b> passent par <b>TLS32.DLL</b> (voir plus bas) ; un proxy HTTP reste possible (menu Options - Proxy, ou <code>SET HTTP_PROXY=hôte:port</code> : tunnel CONNECT). Du navigateur d'origine, ne sont pas encore repris : les flux RSS/Atom, les cadres &lt;iframe&gt; affichés dans la page (ils sont remplacés par un lien), la liste des répertoires ftp://, le texte des PDF et les images SVG.
+
+<h4>Le moteur de Pasdows95 : CSS 2, JavaScript Jx et fluidité</h4>
+
+Le navigateur était devenu le maillon faible : <b>www.gladir.com</b> y était à peine reconnaissable à côté de Chrome ou de Firefox. Entre-temps, le BROWSER.PAS de <b>Pasdows95</b> (porté au départ de cette version d'OS/2-0) avait beaucoup progressé. Ses apports sont ramenés dans OS/2-0, toujours en un seul fichier source et adaptés à Presentation Manager :
+
+<table>
+	<tr><th>Apport</th><th>Détails</th></tr>
+	<tr><td><b>Rendu CSS 2</b></td><td>Modèle de boîtes (marges, bordures, rembourrage, largeurs en % et <code>calc()</code>), <code>float</code> et <code>clear</code>, <code>position</code> relative, absolue et fixe, <code>display</code> (block, inline-block, table-cell, none), <code>overflow</code> (découpage par une région de PM, <code>GpiSetClipRegion</code>), images de fond (<code>background-image</code>, <code>-repeat</code>, <code>-position</code>), cascade, héritage et requêtes <code>@media</code>.</td></tr>
+	<tr><td><b>JavaScript Jx</b></td><td>Moteur complet <b>ECMAScript 2025</b> : analyseur, compilateur en code octet, machine virtuelle, ramasse-miettes ; classes (champs privés), générateurs, promesses, <code>async</code>/<code>await</code>, modules, expressions régulières Unicode, <code>Map</code>/<code>Set</code>, méthodes récentes (<code>toSorted</code>, <code>Object.groupBy</code>...). Liaison avec le DOM : document, éléments, événements, minuteries, <code>localStorage</code>, <code>fetch</code> et <code>XMLHttpRequest</code>, <code>document.cookie</code>.</td></tr>
+	<tr><td><b>Cookies</b></td><td>Magasin conforme à la RFC 6265 et aux préfixes <code>__Secure-</code> / <code>__Host-</code> et à <code>SameSite</code> de la RFC 6265bis.</td></tr>
+	<tr><td><b>Mémoire</b></td><td>Les grandes tables (expressions régulières, cookies) sont allouées par <code>DosAllocMem</code> au démarrage : l'image de BROWSER.EXE (3 Mo) tient dans la fenêtre de 4 Mo d'un processus d'OS/2-0 (une image plus grande était refusée par le chargeur, erreur 8).</td></tr>
+</table>
+
+<b>Fluidité.</b> Un programme de Presentation Manager n'est pas préempté, et PMWIN ne lit la souris et le clavier que dans <code>WinGetMsg</code> / <code>WinPeekMsg</code> : tant que le navigateur calcule dans le fil de sa fenêtre, le pointeur et tout le bureau sont figés. C'était le « monopole » du navigateur. Toutes ses boucles longues (analyse HTML, feuilles de style, mise en page, décodage des images et <i>inflate</i>, analyse, compilation et exécution du JavaScript, ramasse-miettes) passent maintenant par <code>BwPulse</code> : au plus toutes les 40 ms, le navigateur regarde si <b>Échap</b> a été tapée (arrêt du script), puis cède le processeur par <code>DosSleep(0)</code> ; les autres programmes de PM lisent alors leurs messages et le pointeur bouge. Rien n'est distribué pendant la cession (les procédures de fenêtre du navigateur passent la main à <code>WinDefWindowProc</code>), si bien que le moteur n'est jamais réentré. La fluidité se mesure : compilé avec <code>os2pc -DBWTRACE</code>, le navigateur écrit sur COM1 tout intervalle de plus de 120 ms sans cession. Sous QEMU sans accélération matérielle (environ vingt fois plus lent qu'un vrai processeur), le pire intervalle sur gladir.com est passé de 2 040 ms (le prélude JavaScript du DOM, du code sans boucle, échappait au compteur des sauts arrière) à environ 300 ms, celui du dessin de la page la plus chargée en images ; une boucle <code>while(true){}</code> n'empêche plus de déplacer la souris, et Échap l'arrête.
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/WEB_GLADIR_CSS2.png" width="400" alt="Navigateur Web : page d'accueil de gladir.com avec le rendu CSS 2"><br><i>Copie locale de www.gladir.com : bandeau dégradé (image de fond), logo, cases Nouvelles et Recherches flottantes, date de mise à jour écrite par le JavaScript de la page</i></td>
+		<td align="center"><img src="IMAGE/WEB_GLADIR_CSS2_BAS.png" width="400" alt="Navigateur Web : bas de la page d'accueil de gladir.com"><br><i>Plus bas : colonne des rubriques avec icônes, image JPEG, statistiques</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/WEB_JX.png" width="400" alt="Navigateur Web : essai du moteur Jx et du CSS 2"><br><i>Boîtes flottantes, classe à champ privé, Map, gabarits, toSorted, Object.groupBy, événement et document.cookie</i></td>
+		<td align="center"><img src="IMAGE/WEB_ECHAP.png" width="400" alt="Navigateur Web : boucle sans fin arrêtée par Échap"><br><i>Boucle <code>while(true){}</code> : la souris reste libre, Échap l'arrête (« Chargement arrete »)</i></td>
+	</tr>
+</table>
+
+Comparée dans Chromium, la même page a la même structure (bandeau, logo, cases, rubriques, image, statistiques) ; les différences tiennent à la police unique de PM (8 × 16, sans les polices proportionnelles du Web) et à la palette de 16 couleurs. Le cadre <code>&lt;iframe&gt;</code> des nouvelles est remplacé par un lien <code>[Cadre : ...]</code>.
 
 <h3>Pascal Developer (PASDEV.PAS) et dossier Developer Kit</h3>
 

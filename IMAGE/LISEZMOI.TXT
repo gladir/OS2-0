@@ -2543,7 +2543,7 @@ QEMU : -nic user,model=e1000) ; about:home est la page d'accueil.
                  PNG, JPEG et BMP, UTF-8 converti en page 850, signets
                  (OS2.INI), historique, Enregistrer sous (octets recus,
                  confirmation avant de remplacer un fichier).
-  JavaScript     sous-ensemble d'ECMAScript 5/6 : document.write, DOM
+  JavaScript     moteur Jx (ECMAScript 2025) : document.write, DOM
                  (getElementById, querySelector, innerHTML, style...),
                  evenements (onclick, addEventListener, onload...),
                  setTimeout/setInterval, JSON, Math, Date, console ; une
@@ -2579,6 +2579,19 @@ session du navigateur ; document.cookie lit et ecrit le meme magasin
 (ASP, PSP, PHP, UniPascal) marchent donc dans le navigateur. Tableaux :
 sans cellpadding, l'espacement des cellules suit le padding de la feuille
 de style (td, th).
+
+Navigateur Web : moteur de Pasdows95 et fluidite
+------------------------------------------------
+Les apports du BROWSER.PAS de Pasdows95 sont repris dans le navigateur :
+rendu CSS 2 (boites, float, position, display, overflow, images de fond,
+@media), moteur JavaScript Jx (ECMAScript 2025 : classes, generateurs,
+promesses, async/await, modules, expressions regulieres Unicode...) lie
+au DOM (evenements, minuteries, localStorage, fetch, XMLHttpRequest,
+document.cookie), cookies RFC 6265. Le navigateur ne fige plus le
+bureau : ses longs calculs (analyse, mise en page, images, JavaScript,
+ramasse-miettes) cedent le processeur au moins toutes les 40 ms
+(DosSleep(0)), la souris reste libre et Echap arrete un script sans fin.
+os2pc -DBWTRACE BROWSER.PAS ecrit sur COM1 tout gel de plus de 120 ms.
 
 Bloc-notes (NOTEPAD.EXE, dossier Productivite)
 ----------------------------------------------
