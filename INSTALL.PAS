@@ -1117,6 +1117,11 @@ Begin
           { dossier Science du bureau, et donnees de l'Anatomie 3D }
           (U = 'ASTRO.EXE') Or (U = 'SIMUPLAN.EXE') Or (U = 'CS3DA.EXE') Or (U = 'ELEMENTS.EXE') Or
           (U = 'CHEMDRAW.EXE') Or (U = 'HUMAN.C3D') Or (U = 'PHYSIO.CFG') Or
+          { dossier Science : Histoire (donnees dans l'executable) }
+          (U = 'HISTORY.EXE') Or
+          { dossier Science : Math (MATHEMATICA.PAS de MATHIX) et ses carnets
+            d'exemple }
+          (U = 'MATH.EXE') Or (U = 'CALCUL.M') Or (U = 'ALGEBRE.M') Or (U = 'GRAPHES.NB') Or
           { dossier Productivite : Maximilien CRM, Sample Accounting,
             Acrodoc, News Master et PresentPoint (depot OFFICE-0), Bloc-notes ;
             dossier Developer Kit : OS2-Zero Debugger, Web Developer,
@@ -1132,6 +1137,12 @@ Begin
           { dossier Technologie : Soufflerie (AVIONIX) et ses profils d'aile
             .PRO, VCCTL (CIMENT-0) et ses projets .VCT }
           (U = 'SOUFFLE.EXE') Or (Pos('.PRO', U) > 0) Or (U = 'VCCTL.EXE') Or (Pos('.VCT', U) > 0) Or
+          { dossier Technologie : CHAIRGUN (profils .CHG) et COMSOL (modeles
+            .CSM, PARAMS.TXT) de BALLISTICS-0, OpenVSP (avions .VSP) d'AVIONIX,
+            CEMGEMS (recettes .CGM) de CIMENT-0 }
+          (U = 'CHAIRGUN.EXE') Or (Pos('.CHG', U) > 0) Or (U = 'COMSOL.EXE') Or (Pos('.CSM', U) > 0) Or
+          (U = 'PARAMS.TXT') Or (U = 'OPENVSP.EXE') Or (Pos('.VSP', U) > 0) Or
+          (U = 'CEMGEMS.EXE') Or (Pos('.CGM', U) > 0) Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

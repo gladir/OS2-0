@@ -191,6 +191,13 @@ Const
   OB_AITOOLS = 42; IC_PYTHON = 132; IC_SUMY = 133; IC_AGENTIA = 134;
   { dossier Technologie : Soufflerie (AVIONIX) et VCCTL (CIMENT-0) }
   OB_TECHNO = 43; IC_SOUFFLE = 135; IC_VCCTL = 136;
+  { dossier Science : Histoire (dictionnaire des dates, gladir.com) }
+  IC_HISTORY = 137;
+  { dossier Technologie : ChairGun et COMSOL (BALLISTICS-0), OpenVSP (AVIONIX),
+    CEMGEMS (CIMENT-0) }
+  IC_CHAIRGUN = 138; IC_COMSOL = 139; IC_OPENVSP = 140; IC_CEMGEMS = 141;
+  { dossier Science : Math (MATHEMATICA.PAS du depot MATHIX) }
+  IC_MATH = 142;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1605,10 +1612,14 @@ Begin
         If FileExists('C:\ASTROMAN.EXE') Or FileExists('C:\REVES.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_LEISURE, 'Loisirs', '');
         If FileExists('C:\ASTRO.EXE') Or FileExists('C:\SIMUPLAN.EXE') Or FileExists('C:\CS3DA.EXE') Or
-           FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Then
+           FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Or FileExists('C:\HISTORY.EXE') Or
+           FileExists('C:\MATH.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_SCIENCE, 'Science', '');
-        { Technologie (entre Science et les outils) : Soufflerie et VCCTL }
-        If FileExists('C:\SOUFFLE.EXE') Or FileExists('C:\VCCTL.EXE') Then
+        { Technologie (entre Science et les outils) : Soufflerie, VCCTL,
+          CHAIRGUN, COMSOL, OpenVSP et CEMGEMS }
+        If FileExists('C:\SOUFFLE.EXE') Or FileExists('C:\VCCTL.EXE') Or
+           FileExists('C:\CHAIRGUN.EXE') Or FileExists('C:\COMSOL.EXE') Or
+           FileExists('C:\OPENVSP.EXE') Or FileExists('C:\CEMGEMS.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_TECHNO, 'Technologie', '');
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
@@ -1879,6 +1890,17 @@ Begin
           Dummy := NewItem(V, IC_SOUFFLE, OB_GAME, 'Soufflerie', 'C:\SOUFFLE.EXE');
         If FileExists('C:\VCCTL.EXE') Then
           Dummy := NewItem(V, IC_VCCTL, OB_GAME, 'VCCTL - Ciment et b'#130'ton', 'C:\VCCTL.EXE');
+        { CHAIRGUN (balistique exterieure) et COMSOL (elements finis 2D) du
+          depot BALLISTICS-0, OpenVSP (avions parametriques .VSP) du depot
+          AVIONIX et CEMGEMS (thermodynamique du ciment .CGM) du depot CIMENT-0 }
+        If FileExists('C:\CHAIRGUN.EXE') Then
+          Dummy := NewItem(V, IC_CHAIRGUN, OB_GAME, 'CHAIRGUN', 'C:\CHAIRGUN.EXE');
+        If FileExists('C:\COMSOL.EXE') Then
+          Dummy := NewItem(V, IC_COMSOL, OB_GAME, 'COMSOL', 'C:\COMSOL.EXE');
+        If FileExists('C:\OPENVSP.EXE') Then
+          Dummy := NewItem(V, IC_OPENVSP, OB_GAME, 'OpenVSP', 'C:\OPENVSP.EXE');
+        If FileExists('C:\CEMGEMS.EXE') Then
+          Dummy := NewItem(V, IC_CEMGEMS, OB_GAME, 'CEMGEMS', 'C:\CEMGEMS.EXE');
       End;
     VK_SCIENCE :
       Begin
@@ -1896,6 +1918,14 @@ Begin
           Dummy := NewItem(V, IC_ELEMENTS, OB_GAME, 'Table des '#130'l'#130'ments', 'C:\ELEMENTS.EXE');
         If FileExists('C:\CHEMDRAW.EXE') Then
           Dummy := NewItem(V, IC_CHEMDRAW, OB_GAME, 'Dessin de chimie', 'C:\CHEMDRAW.EXE');
+        { Histoire (HISTORY.PAS) : dictionnaire des dates, Les bases et
+          Annexes de la section Histoire de gladir.com }
+        If FileExists('C:\HISTORY.EXE') Then
+          Dummy := NewItem(V, IC_HISTORY, OB_GAME, 'Histoire', 'C:\HISTORY.EXE');
+        { Math : carnets de calcul symbolique (MATHEMATICA.PAS du depot
+          MATHIX, renomme Math) }
+        If FileExists('C:\MATH.EXE') Then
+          Dummy := NewItem(V, IC_MATH, OB_GAME, 'Math', 'C:\MATH.EXE');
       End;
     VK_DEVKIT :
       Begin
@@ -3076,6 +3106,70 @@ Begin
         GLn(Hps, X + 15, Y + 22, X + 15, Y + 26, CLR_BLACK);
         GBox(Hps, X + 14, Y + 26, X + 17, Y + 28, CLR_RED, DRO_FILL);
       End;
+    IC_MATH :
+      Begin
+        { Math : page de carnet blanche avec une courbe sinus rouge sur des
+          axes, bandeau bleu avec le signe integrale et une cellule In }
+        FBox(Hps, X + 2, Y + 1, X + 29, Y + 30, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 25, X + 29, Y + 30, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 5, Y + 12, X + 27, Y + 12, CLR_DARKGRAY);
+        GLn(Hps, X + 6, Y + 4, X + 6, Y + 22, CLR_DARKGRAY);
+        For K := 0 To 19 Do
+        Begin
+          Case K Mod 10 Of
+            0 : R := 0; 1 : R := 3; 2 : R := 5; 3 : R := 6; 4 : R := 5;
+            5 : R := 0; 6 : R := -3; 7 : R := -5; 8 : R := -6;
+          Else R := -5;
+          End;
+          If K >= 10 Then R := -R;
+          If K < 19 Then
+          Begin
+            Case (K + 1) Mod 10 Of
+              0 : C := 0; 1 : C := 3; 2 : C := 5; 3 : C := 6; 4 : C := 5;
+              5 : C := 0; 6 : C := -3; 7 : C := -5; 8 : C := -6;
+            Else C := -5;
+            End;
+            If K + 1 >= 10 Then C := -C;
+            GLn(Hps, X + 7 + K, Y + 12 + R, X + 8 + K, Y + 12 + C, CLR_RED);
+          End;
+        End;
+        { signe integrale blanc dans le bandeau }
+        GLn(Hps, X + 6, Y + 26, X + 7, Y + 26, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 26, X + 8, Y + 29, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 29, X + 9, Y + 29, CLR_WHITE);
+        GLn(Hps, X + 12, Y + 27, X + 16, Y + 27, CLR_YELLOW);
+        GLn(Hps, X + 18, Y + 27, X + 26, Y + 27, CLR_YELLOW);
+      End;
+    IC_HISTORY :
+      Begin
+        { Histoire : livre ouvert (pages couleur parchemin) devant un
+          sablier, le temps qui passe }
+        GBox(Hps, X + 20, Y + 27, X + 29, Y + 29, CLR_BROWN, DRO_FILL);
+        GBox(Hps, X + 20, Y + 13, X + 29, Y + 15, CLR_BROWN, DRO_FILL);
+        For K := 0 To 5 Do
+        Begin
+          GLn(Hps, X + 21 + K Div 2, Y + 26 - K, X + 28 - K Div 2, Y + 26 - K, CLR_YELLOW);
+          GLn(Hps, X + 24, Y + 21, X + 25, Y + 21, CLR_YELLOW);
+        End;
+        For K := 0 To 4 Do
+          GLn(Hps, X + 22 + K Div 2, Y + 16 + K, X + 27 - K Div 2, Y + 16 + K, CLR_YELLOW);
+        GLn(Hps, X + 21, Y + 26, X + 24, Y + 21, CLR_DARKGRAY);
+        GLn(Hps, X + 28, Y + 26, X + 25, Y + 21, CLR_DARKGRAY);
+        GLn(Hps, X + 24, Y + 21, X + 21, Y + 16, CLR_DARKGRAY);
+        GLn(Hps, X + 25, Y + 21, X + 28, Y + 16, CLR_DARKGRAY);
+        { livre ouvert : deux pages et la tranche }
+        FBox(Hps, X + 1, Y + 2, X + 15, Y + 18, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 15, Y + 2, X + 29, Y + 18, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 3, X + 14, Y + 17, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 16, Y + 3, X + 28, Y + 17, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 15, Y + 1, X + 15, Y + 18, CLR_BROWN);
+        For K := 0 To 3 Do
+        Begin
+          GLn(Hps, X + 4, Y + 14 - K * 3, X + 13, Y + 14 - K * 3, CLR_DARKGRAY);
+          GLn(Hps, X + 17, Y + 14 - K * 3, X + 26, Y + 14 - K * 3, CLR_DARKGRAY);
+        End;
+        GLn(Hps, X + 4, Y + 14, X + 8, Y + 14, CLR_RED);
+      End;
     IC_NOTEPAD :
       Begin
         { Bloc-notes : bloc de papier ligne a reliure en spirale }
@@ -4214,6 +4308,92 @@ Begin
         GLn(Hps, X + 10, Y + 29, X + 29, Y + 29, CLR_BLACK);
         GLn(Hps, X + 29, Y + 10, X + 29, Y + 29, CLR_BLACK);
         GLn(Hps, X + 21, Y + 2, X + 29, Y + 10, CLR_BLACK);
+      End;
+    IC_CHAIRGUN :
+      Begin
+        { CHAIRGUN : trajectoire rouge en cloche au-dessus d'une lunette de
+          visee (cercle noir, reticule et graduations mil-dot) }
+        GDisc(Hps, X + 12, Y + 12, 11, CLR_BLACK);
+        GDisc(Hps, X + 12, Y + 12, 9, CLR_PALEGRAY);
+        GDisc(Hps, X + 12, Y + 12, 8, CLR_WHITE);
+        GLn(Hps, X + 3, Y + 12, X + 21, Y + 12, CLR_BLACK);
+        GLn(Hps, X + 12, Y + 3, X + 12, Y + 21, CLR_BLACK);
+        For K := 1 To 3 Do
+        Begin
+          GLn(Hps, X + 11, Y + 12 - K * 2, X + 13, Y + 12 - K * 2, CLR_RED);
+          GLn(Hps, X + 12 + K * 2, Y + 11, X + 12 + K * 2, Y + 13, CLR_DARKGRAY);
+        End;
+        GLn(Hps, X + 1, Y + 20, X + 8, Y + 26, CLR_RED);
+        GLn(Hps, X + 8, Y + 26, X + 16, Y + 29, CLR_RED);
+        GLn(Hps, X + 16, Y + 29, X + 24, Y + 28, CLR_RED);
+        GLn(Hps, X + 24, Y + 28, X + 30, Y + 22, CLR_RED);
+        GLn(Hps, X + 30, Y + 22, X + 31, Y + 18, CLR_RED);
+        GDisc(Hps, X + 30, Y + 20, 1, CLR_DARKBLUE);
+      End;
+    IC_COMSOL :
+      Begin
+        { COMSOL : carte de couleurs d'un champ (chaud a gauche, froid a
+          droite) sur un maillage carre gris, avec l'echelle de couleurs }
+        For K := 0 To 4 Do
+          For R := 0 To 4 Do
+          Begin
+            Case K + Abs(R - 2) Div 2 Of
+              0 : C := CLR_RED;
+              1 : C := CLR_YELLOW;
+              2 : C := CLR_GREEN;
+              3 : C := CLR_CYAN;
+            Else C := CLR_BLUE;
+            End;
+            GBox(Hps, X + 1 + K * 5, Y + 4 + R * 5, X + 5 + K * 5, Y + 8 + R * 5, C, DRO_FILL);
+          End;
+        For K := 0 To 5 Do
+        Begin
+          GLn(Hps, X + 1 + K * 5, Y + 4, X + 1 + K * 5, Y + 29, CLR_DARKGRAY);
+          GLn(Hps, X + 1, Y + 4 + K * 5, X + 26, Y + 4 + K * 5, CLR_DARKGRAY);
+        End;
+        GBox(Hps, X + 28, Y + 23, X + 31, Y + 29, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 28, Y + 17, X + 31, Y + 22, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 28, Y + 11, X + 31, Y + 16, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 28, Y + 4, X + 31, Y + 10, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 28, Y + 4, X + 31, Y + 29, CLR_BLACK, DRO_OUTLINE);
+      End;
+    IC_OPENVSP :
+      Begin
+        { OpenVSP : avion vu de dessus (fuselage, ailes en fleche,
+          empennage) en fil de fer cyan sur fond noir, avec les axes }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BLACK, CLR_DARKGRAY);
+        GBox(Hps, X + 14, Y + 4, X + 17, Y + 28, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 15, Y + 29, X + 16, Y + 29, CLR_PALEGRAY);
+        For K := 0 To 3 Do
+        Begin
+          GLn(Hps, X + 14, Y + 19 - K, X + 3, Y + 13 - K, CLR_CYAN);
+          GLn(Hps, X + 17, Y + 19 - K, X + 28, Y + 13 - K, CLR_CYAN);
+        End;
+        GLn(Hps, X + 14, Y + 7, X + 9, Y + 4, CLR_CYAN);
+        GLn(Hps, X + 14, Y + 6, X + 9, Y + 3, CLR_CYAN);
+        GLn(Hps, X + 17, Y + 7, X + 22, Y + 4, CLR_CYAN);
+        GLn(Hps, X + 17, Y + 6, X + 22, Y + 3, CLR_CYAN);
+        GLn(Hps, X + 3, Y + 10, X + 3, Y + 13, CLR_CYAN);
+        GLn(Hps, X + 28, Y + 10, X + 28, Y + 13, CLR_CYAN);
+        GLn(Hps, X + 3, Y + 3, X + 7, Y + 3, CLR_RED);
+        GLn(Hps, X + 3, Y + 3, X + 3, Y + 7, CLR_GREEN);
+      End;
+    IC_CEMGEMS :
+      Begin
+        { CEMGEMS : aires empilees de l'assemblage de phases (C-S-H vert,
+          portlandite rouge, ettringite bleue, clinker gris, eau bleu nuit)
+          dans un cadre de graphique }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_WHITE, CLR_BLACK);
+        For K := 0 To 13 Do
+        Begin
+          R := Y + 3 + K Div 2;
+          C := R + 2 + K Div 4;
+          GBox(Hps, X + 2 + K * 2, Y + 20 - K Div 2, X + 3 + K * 2, Y + 28, CLR_DARKBLUE, DRO_FILL);
+          GBox(Hps, X + 2 + K * 2, C + 2, X + 3 + K * 2, Y + 20 - K Div 2, CLR_DARKGRAY, DRO_FILL);
+          GBox(Hps, X + 2 + K * 2, C, X + 3 + K * 2, C + 2, CLR_BLUE, DRO_FILL);
+          GBox(Hps, X + 2 + K * 2, R, X + 3 + K * 2, C, CLR_RED, DRO_FILL);
+          GBox(Hps, X + 2 + K * 2, Y + 3, X + 3 + K * 2, R, CLR_GREEN, DRO_FILL);
+        End;
       End;
     IC_SSHSRV :
       Begin

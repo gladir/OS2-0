@@ -418,6 +418,33 @@ for B in SOUFFLE VCCTL; do
   echo "   $B.EXE"
 done
 cp "$ROOT"/IMAGE/SOUFFLERIE/*.PRO "$ROOT"/IMAGE/VCCTL/*.VCT "$W/cd/"
+# Dossier Science du bureau : Histoire (HISTORY.PAS), dictionnaire des dates,
+# Les bases et Annexes de la section Histoire de gladir.com, recherches,
+# graphiques de comparaison et tableaux de progression ; toutes les donnees
+# et tous les textes sont des constantes du source (aucun fichier de donnees)
+echo "== Histoire (OS2PC : APPS/HISTORY.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/HISTORY.PAS" "$W/cd/HISTORY.EXE" > "$W/HISTORY.log" 2>&1 || { cat "$W/HISTORY.log"; exit 1; }
+# Dossier Technologie (suite) : CHAIRGUN (balistique exterieure des carabines a
+# air, CHAIRGUN.PAS) et COMSOL (elements finis 2D : thermique et electrostatique,
+# mode lot, COMSOL.PAS) du depot BALLISTICS-0, OpenVSP (modeleur d'avions
+# parametriques .VSP, maillage, CompGeom, aerodynamique, OPENVSP.PAS) du depot
+# AVIONIX et CEMGEMS (thermodynamique de l'hydratation du ciment, solveur de
+# Gibbs, recettes .CGM, CEMGEMS.PAS) du depot CIMENT-0, portes sur Presentation
+# Manager ; exemples IMAGE/BALLIST (.CHG, .CSM, PARAMS.TXT), IMAGE/OPENVSP
+# (338 avions .VSP) et IMAGE/CEMGEMS (.CGM) copies sur le CD-ROM
+echo "== Technologie (OS2PC : CHAIRGUN, COMSOL, OPENVSP, CEMGEMS)"
+for B in CHAIRGUN COMSOL OPENVSP CEMGEMS; do
+  "$W/os2pc" -Q "$ROOT/APPS/$B.PAS" "$W/cd/$B.EXE" > "$W/$B.log" 2>&1 || { cat "$W/$B.log"; exit 1; }
+  echo "   $B.EXE"
+done
+cp "$ROOT"/IMAGE/BALLIST/* "$ROOT"/IMAGE/OPENVSP/*.VSP "$ROOT"/IMAGE/CEMGEMS/*.CGM "$W/cd/"
+# Dossier Science (suite) : Math (MATH.PAS), portage de MATHEMATICA.PAS du depot
+# MATHIX : carnets de calcul symbolique (analyseur et evaluateur, D, Integrate,
+# Solve, Plot, Plot3D, ContourPlot ; carnets .NB, .M, .WL, .MX, .CDF, .WXF...)
+# sur Presentation Manager ; exemples IMAGE/MATH (CALCUL.M, ALGEBRE.M, GRAPHES.NB)
+echo "== Math (OS2PC : APPS/MATH.PAS, d'apres MATHEMATICA.PAS du depot MATHIX)"
+"$W/os2pc" -Q "$ROOT/APPS/MATH.PAS" "$W/cd/MATH.EXE" > "$W/MATH.log" 2>&1 || { cat "$W/MATH.log"; exit 1; }
+cp "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB "$W/cd/"
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

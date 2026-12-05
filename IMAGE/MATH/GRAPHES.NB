@@ -1,0 +1,14 @@
+(* Mathix Notebook - format texte simplifie *)
+Notebook[{
+Cell[BoxData["Plot[Sin[x], {x, 0, 2*Pi}]"], "Input"]
+,
+Cell[BoxData["Plot[{Sin[x], Cos[x]}, {x, 0, 2*Pi}]"], "Input"]
+,
+Cell[BoxData["ParametricPlot[{Cos[t], Sin[2*t]}, {t, 0, 2*Pi}]"], "Input"]
+,
+Cell[BoxData["ListPlot[{1, 4, 9, 16, 25, 36, 49}]"], "Input"]
+,
+Cell[BoxData["Plot3D[Sin[x]*Cos[y], {x, -3, 3}, {y, -3, 3}]"], "Input"]
+,
+Cell[BoxData["ContourPlot[x^2 - y^2, {x, -2, 2}, {y, -2, 2}]"], "Input"]
+}]

@@ -257,6 +257,30 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>VCCTL - Laboratoire virtuel d'essais du ciment et du béton (dossier Technologie du bureau) : VCCTL.PAS du dépôt CIMENT-0 (microstructure 3D de pâte de ciment, hydratation par automate cellulaire, porosité, percolation, modules élastiques, résistance, conductivité, zone de transition) porté sur le Presentation Manager : barre de menus d'OS/2, calculs qui laissent le bureau utilisable ; projets d'exemple .VCT fournis ; mode lot <code>VCCTL /B</code> et <code>VCCTL /TEST</code>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/HISTORY.PAS</b></td>
+			<td>Histoire (dossier Science du bureau) : logiciel de référence historique d'après la section Science &gt; Histoire de gladir.com (dictionnaire des dates de 1460 à 2020, les 11 pages « Les bases », les meilleurs amiraux, référence des vice-rois ; toutes les données sont des constantes du source) : tableaux triables et filtrés, recherches (mot-clé, période, lieu, recherche avancée, « Que s'est-il passé en... », comparaisons, personnages), graphiques (histogrammes, comparaison de régions, secteurs, frise chronologique, Gantt), tableaux de progression et statistiques, exportation texte/CSV/HTML ; <code>HISTORY /TEST</code> (25 essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CHAIRGUN.PAS</b></td>
+			<td>CHAIRGUN (dossier Technologie du bureau) : CHAIRGUN.PAS du dépôt BALLISTICS-0 (balistique extérieure des carabines à air : trajectoires de quatre distances de zéro, table de tir, réticules Mil-Dot et Duplex, énergie, vitesse, dérive au vent, temps de vol, zéro optimal, mesure du BC, estimation de la distance ; profils .CHG) porté sur le Presentation Manager ; <code>CHAIRGUN /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/COMSOL.PAS</b></td>
+			<td>COMSOL (dossier Technologie du bureau) : COMSOL.PAS du dépôt BALLISTICS-0 (éléments finis 2D : transfert thermique et potentiel électrique, arbre du modèle, maillage, étude, carte de couleurs et flux ; modèles .CSM, export CSV ; mode lot de comsolbatch) porté sur le Presentation Manager, calcul découpé à la minuterie ; <code>COMSOL /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/OPENVSP.PAS</b></td>
+			<td>OpenVSP (dossier Technologie du bureau) : OPENVSP.PAS du dépôt AVIONIX (modeleur d'avions paramétriques .VSP : fuselages, ailes, nacelles, hélices ; maillage, CompGeom, masse et inerties, traînée parasite, ligne portante, polaires ; exports STL, OBJ, CSV) porté sur le Presentation Manager ; 338 avions d'exemple ; <code>OPENVSP /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CEMGEMS.PAS</b></td>
+			<td>CEMGEMS (dossier Technologie du bureau) : CEMGEMS.PAS du dépôt CIMENT-0 (thermodynamique du ciment : solveur de Gibbs, base Cemdata18 simplifiée, hydratation de Parrot-Killoh, mélange, lixiviation, carbonatation, chlorures ; recettes .CGM, CSV, BMP) porté sur le Presentation Manager ; mode lot <code>CEMGEMS /B</code> et <code>CEMGEMS /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/MATH.PAS</b></td>
+			<td>Math (dossier Science du bureau) : MATHEMATICA.PAS du dépôt MATHIX, renommé Math et porté sur le Presentation Manager : carnet de cellules In[n] / Out[n], langage inspiré du Wolfram Language (calcul numérique et symbolique : D, Integrate, Simplify, Expand, Solve, règles), graphiques (Plot, ListPlot, ParametricPlot, Plot3D, ContourPlot), palettes, carnets .NB, .M, .WL, .MX, .CDF, .WXF et .NBP ; exemples CALCUL.M, ALGEBRE.M et GRAPHES.NB ; <code>MATH /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/GITCLI.PAS</b></td>
 			<td>Client GitHub (dossiers Outils réseau et Developer Kit du bureau) : client Git et GitHub dans le genre de GitHub Desktop, celui de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) en un seul fichier source : Git écrit en Pascal (SHA-1, zlib, objets, packs, deltas, index, fusion à trois voies), cloner, récupérer, tirer et pousser en <b>http://</b>, <b>https://</b> et <b>git://</b>, branches, historique, différences, API de GitHub.com ; <code>GITCLI /TEST</code> vérifie le tout sur COM1.</td>
 		</tr>
@@ -1284,7 +1308,7 @@ En paramètres : <code>FRACTAL [fichier.FRC] [/F:fractale] [/BMP:image] [/W:larg
 
 <h3>Science : Astronomie, Simulateur de planète, Anatomie 3D, Table des éléments et Dessin de chimie (APPS)</h3>
 
-Le dossier <b>Science</b> du bureau contient cinq applications graphiques portées vers Presentation Manager, chacune en un seul fichier source du dossier <b>APPS</b> du dépôt :
+Le dossier <b>Science</b> du bureau contient sept applications graphiques portées vers Presentation Manager, chacune en un seul fichier source du dossier <b>APPS</b> du dépôt :
 
 <table>
 	<tr><th>Application</th><th>Source</th><th>Dépôt d'origine</th><th>Contenu</th></tr>
@@ -1293,6 +1317,8 @@ Le dossier <b>Science</b> du bureau contient cinq applications graphiques porté
 	<tr><td>Anatomie 3D du système circulatoire</td><td><code>APPS/CS3DA.PAS</code> (CS3DA.EXE, avec <code>HUMAN.C3D</code> et <code>PHYSIO.CFG</code>)</td><td>BIOLOGIE-0</td><td>Modèle 3D du corps humain (artères, veines, capillaires, cœur), animation de la circulation, physiologie (fréquence cardiaque, pression, débit…), électrocardiogramme et courbe de pression.</td></tr>
 	<tr><td>Table des éléments</td><td><code>APPS/ELEMENTS.PAS</code> (ELEMENTS.EXE)</td><td>QCHIMIE</td><td>Tableau périodique des 118 éléments (F5) ou liste des éléments (F6), fiche de chaque élément (numéro, symbole, masse, groupe, période, catégorie, état), recherche par nom, symbole ou numéro (F3), couleurs des catégories.</td></tr>
 	<tr><td>Dessin de chimie</td><td><code>APPS/CHEMDRAW.PAS</code> (CHEMDRAW.EXE)</td><td>QCHIMIE</td><td>Éditeur de structures chimiques (atomes, liaisons, cycles, flèches, texte), importation et exportation SMILES, MOL, InChI, SVG, BMP, analyse (formule brute, masse, RMN, spectre de masse).</td></tr>
+	<tr><td>Histoire</td><td><code>APPS/HISTORY.PAS</code> (HISTORY.EXE)</td><td>gladir.com (Science &gt; Histoire)</td><td>Dictionnaire des dates, Les bases, Annexes (amiraux, vice-rois), recherches historiques, graphiques de comparaison, frise chronologique, tableaux de progression ; décrite plus bas.</td></tr>
+	<tr><td>Math</td><td><code>APPS/MATH.PAS</code> (MATH.EXE, avec <code>CALCUL.M</code>, <code>ALGEBRE.M</code> et <code>GRAPHES.NB</code>)</td><td>MATHIX (MATHEMATICA.PAS)</td><td>Carnet de calcul numérique et symbolique (dérivées, intégrales, simplification, développement, équations), graphiques 2D et 3D, palettes ; décrite plus bas.</td></tr>
 </table>
 
 <img width="640" height="480" alt="Le dossier Science du bureau" src="IMAGE/SCIENCE.png" />
@@ -1331,6 +1357,100 @@ Le dossier <b>Science</b> du bureau contient cinq applications graphiques porté
 Les cinq programmes partagent une couche d'OS/2 qui remplace l'unité Graph du BGI, Crt et la souris : le dessin va dans une image en mémoire de 640 x 480 en 256 couleurs (palette d'origine et couleurs supplémentaires), montrée par <code>GpiDrawBits</code> et figée pendant qu'un menu ou une autre fenêtre est au premier plan ; la file de messages de PM alimente les boucles d'origine (touches, clics, choix des menus). La barre de menus dessinée par chaque programme est remplacée par celle de PM. Les saisies et les messages de l'Anatomie 3D, de la Table des éléments et du Dessin de chimie passent aussi par les boîtes de dialogue de PM. L'Anatomie 3D lit son modèle <code>HUMAN.C3D</code> et sa physiologie <code>PHYSIO.CFG</code> à côté de son programme ; ils sont copiés sur le CD-ROM et installés avec elle.
 
 Ce travail a corrigé un défaut d'<b>OS2PC</b>, valable pour tous les programmes : une constante réelle déclarée dans une procédure (<code>Const G = 0.01720209895;</code>) était écrite en données sur 8 octets (Double) mais relue selon le type de son littéral (Extended, 10 octets, ou Single) : elle valait NaN ou 0 (la vue des comètes d'Astronomie bouclait sans fin). Elle est maintenant écrite dans le type de son littéral. Une sous-routine locale d'Astronomie qui déclarait un tableau de 1000 étoiles (100 Ko) sur la pile est passée sur le tas.
+
+<h3>Histoire (APPS/HISTORY.PAS, dossier Science)</h3>
+
+<b>Histoire</b> (HISTORY.EXE, icône d'un livre ouvert devant un sablier) est un logiciel de référence historique pour le Presentation Manager. Son contenu est celui de la section <b>Science &gt; Histoire</b> du site gladir.com (<a href="https://www.gladir.com/SCIENCE/HISTOIRE/index.htm">accueil</a>, <a href="https://www.gladir.com/SCIENCE/HISTOIRE/dictionnaire-des-dates.htm">dictionnaire des dates</a>), repris en entier : toutes les données et tous les textes sont des constantes Pascal du seul fichier <code>APPS/HISTORY.PAS</code>, sans fichier de données :
+
+<ul>
+	<li>le <b>Dictionnaire des dates</b> : 390 événements de 1460 à 2020 (date, emplacement, description), rattachés à un pays, à une grande région et à un siècle pour les calculs ;</li>
+	<li>les 11 pages du menu <b>Les bases</b> : Introduction, L'étude des faits et événements historiques, Les sources historiques, La chronologie et périodisation, Les structures et organisations sociales, Les causes et conséquences, Les changements et continuités, Les interactions culturelles et échanges, L'histoire comparée et globale, Les méthodes et rigueur scientifique, L'utilité et les applications ;</li>
+	<li>les <b>Annexes</b> : le Dictionnaire des dates, Les meilleurs amiraux de tous les temps (21) et la Référence des vice-rois (150).</li>
+</ul>
+
+La fenêtre s'ouvre sur le Dictionnaire des dates : tableau à colonnes triables par un clic sur l'en-tête, filtres Siècle et Région dans des listes déroulantes, aperçu de la ligne choisie et ligne d'état ; Entrée ou un double-clic ouvre la boîte <b>Détails</b> (Précédent, Suivant, Copier, « Que s'est-il passé en... ? »), le bouton droit un menu contextuel.
+
+<img width="640" height="480" alt="OS2-Zero : Histoire, le Dictionnaire des dates" src="IMAGE/HISTORY.png" />
+
+La barre de menus d'OS/2 compte neuf menus :
+
+<ul>
+	<li><b>Fichier</b> : exporter la vue en texte, CSV ou HTML (boîte Enregistrer sous), Quitter ;</li>
+	<li><b>Édition</b> : Copier (Ctrl+C), Copier tout, Rechercher dans la vue (Ctrl+F), Rechercher le suivant (F3) ;</li>
+	<li><b>Les bases</b> : chaque page s'ouvre dans une fenêtre de lecture (titres, texte justifié, puces ; Précédente, Suivante, Sommaire, Rechercher) ; dans l'Introduction, les liens ouvrent les pages ;</li>
+	<li><b>Annexes</b> : Dictionnaire des dates, amiraux et vice-rois, chacun en tableau triable et filtrable avec ses détails ;</li>
+	<li><b>Recherche</b> : par mot-clé (casse, accents, mots entiers, sources), par période, par lieu ou région, recherche avancée, « Que s'est-il passé en... ? » (événements de l'année et des années voisines, vice-rois en fonction, amiraux vivants), comparer deux périodes, comparer deux régions ou pays, personnage ; les résultats s'ouvrent dans une liste (Détails, Filtrer le tableau, Copier, Exporter) ;</li>
+	<li><b>Graphiques</b> : histogrammes par siècle, demi-siècle, quart de siècle ou décennie (aussi empilés par région), <b>comparaison</b> de régions ou de pays, secteurs par région, <b>frise chronologique</b> (zoom, défilement), diagrammes de Gantt des mandats des vice-rois et de la vie des amiraux, courbe cumulative ;</li>
+	<li><b>Tableaux</b> : <b>progression dans le temps</b> (nombre, cumul, part, variation par rapport à la période précédente), tableau croisé région × siècle, statistiques, périodes les plus riches, années à plusieurs événements, durée des mandats, longévité des amiraux ;</li>
+	<li><b>Fenêtre</b> : jusqu'à 12 vues ouvertes (F6, Maj+F6, Ctrl+F4, Fermer toutes) ;</li>
+	<li><b>Aide</b> : Index (F1), Utilisation, Touches, Sources, À propos.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_MENU.png" width="400" alt="Histoire : menu Les bases"><br><i>Le menu Les bases</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_LECTURE.png" width="400" alt="Histoire : page Les sources historiques"><br><i>La page « Les sources historiques »</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_RECHERCHE.png" width="400" alt="Histoire : résultats d'une recherche"><br><i>Recherche par mot-clé « guerre » : 116 résultats</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_DETAILS.png" width="400" alt="Histoire : détails d'un événement"><br><i>Détails de l'événement de 1534 (Nouvelle-France)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_COMPARAISON.png" width="400" alt="Histoire : comparaison de régions"><br><i>Comparaison de régions par siècle</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_FRISE.png" width="400" alt="Histoire : frise chronologique"><br><i>Frise chronologique de 1450 à 2030, un couloir par région</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_PROGRESSION.png" width="400" alt="Histoire : tableau de progression"><br><i>Tableau de progression par siècle</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_GANTT.png" width="400" alt="Histoire : Gantt des vice-rois"><br><i>Mandats des vice-rois (diagramme de Gantt)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/HISTORY_SECTEURS.png" width="400" alt="Histoire : secteurs par région"><br><i>Répartition des événements par région</i></td>
+		<td align="center"><img src="IMAGE/HISTORY_APROPOS.png" width="400" alt="Histoire : À propos"><br><i>Aide : À propos de Histoire</i></td>
+	</tr>
+</table>
+
+<code>HISTORY /TEST</code> fait 25 essais (données, tris, chaque recherche, tableaux, graphiques, exportation, presse-papiers, fenêtres) et écrit le résultat sur COM1. Un lieu qui nomme deux pays (« Angleterre / France ») compte pour les deux dans les filtres et les comparaisons, et pour le premier seulement dans les secteurs, le tableau croisé et la frise ; les dates de la Référence des vice-rois sont reprises telles que la source les donne.
+
+<h3>Math (APPS/MATH.PAS, dossier Science)</h3>
+
+<b>Math</b> (MATH.EXE, icône d'une page de carnet avec le signe d'intégrale et une sinusoïde) est le portage pour le Presentation Manager de <b>MATHEMATICA.PAS</b> du dépôt <b>MATHIX</b>, un clone de Mathematica écrit en Free Pascal (unités Graph et Crt, menus dessinés à la main). Le programme est renommé <b>Math</b> ; tout le noyau de calcul est conservé dans le seul fichier <code>APPS/MATH.PAS</code> et donne les mêmes résultats que la version d'origine :
+
+<ul>
+	<li><b>Carnet</b> de cellules : on tape une expression dans une cellule d'entrée, <b>Maj+Entrée</b> (ou Entrée du pavé numérique) l'évalue ; la cellule prend le numéro <code>In[n]</code> et le résultat s'affiche dans <code>Out[n]</code>. Cellules de texte, de graphique et de message ; couper, copier et coller par le presse-papiers de PM.</li>
+	<li><b>Langage</b> inspiré du Wolfram Language : opérateurs transformés en formes pleines (<code>Plus</code>, <code>Times</code>, <code>Power</code>...), listes <code>{a, b}</code>, comparaisons, logique, règles <code>-&gt;</code> et <code>:&gt;</code>, <code>/.</code> et <code>//.</code>, affectations <code>x = y</code> et fonctions <code>f[x_] := ...</code>.</li>
+	<li><b>Calcul</b> : entiers exacts de 32 bits et réels en double précision, fonctions élémentaires, <code>Factorial</code>, <code>GCD</code>, <code>LCM</code>, <code>Mod</code>, <code>PrimeQ</code> ; listes (<code>Range</code>, <code>Table</code>, <code>Sum</code>, <code>Product</code>, <code>Map</code>, <code>Apply</code>...).</li>
+	<li><b>Symbolique</b> : <code>D</code> (dérivées), <code>Integrate</code> (primitives des polynômes, de Sin, Cos, Exp, Log ; intégrale définie par la méthode de Simpson), <code>Simplify</code>, <code>Expand</code>, <code>Solve</code> (équation linéaire), remplacements avec motifs.</li>
+	<li><b>Graphiques</b> : <code>Plot</code> (une ou plusieurs courbes), <code>ListPlot</code>, <code>ParametricPlot</code>, <code>Plot3D</code> (fil de fer) et <code>ContourPlot</code> (carte de 8 couleurs), dessinés dans le carnet ; boîtes du menu Graphiques qui insèrent et évaluent la commande.</li>
+	<li><b>Palettes</b> (mathématiques de base, symboles grecs et constantes, calcul, algèbre) : un bouton insère un modèle à la position du curseur.</li>
+	<li><b>Fichiers</b> : carnets <code>.NB</code>, scripts <code>.M</code> et <code>.WL</code> (Importer, Exporter), conteneurs <code>.MX</code> et <code>.CDF</code>, <code>.WXF</code>, archives <code>.NBP</code>, définitions <code>.WDX</code>. Trois exemples sont copiés sur le disque : <code>CALCUL.M</code> (arithmétique, listes, variables), <code>ALGEBRE.M</code> (développement, dérivées, intégrales, Solve) et <code>GRAPHES.NB</code> (les cinq sortes de graphiques).</li>
+</ul>
+
+Pour OS/2, la barre de menus d'OS/2 reprend les huit menus d'origine (Fichier, Édition, Insertion, Évaluation, Graphiques, Palettes, Fenêtre, Aide) avec mnémoniques et raccourcis ; les boîtes Ouvrir, Enregistrer sous, Importer, Exporter, les boîtes des graphiques, l'aide et À propos sont des boîtes de dialogue grises d'OS/2 ; le carnet est dessiné dans une image en mémoire recopiée par <code>GpiDrawBits</code>, avec une barre d'état et une barre de défilement d'OS/2. Les fonctions laissées vides par la version d'origine sont réalisées (presse-papiers, supprimer la cellule courante, évaluer tout le carnet, effacer les sorties, abandonner un calcul). Les longs calculs rendent la main au bureau toutes les 100 ms et s'abandonnent par Échap ; un débordement de virgule flottante devient un message <code>$Failed</code> au lieu d'arrêter le programme. Un défaut de la version d'origine est corrigé : <code>Integrate</code> d'un produit de plusieurs facteurs en x (<code>x*x</code>, <code>3*x*x</code>) se rappelait sans fin et bloquait le programme ; les puissances de x sont maintenant additionnées, et un produit non géré (<code>x*Sin[x]</code>) donne <code>$Failed</code>. Les limites de la version d'origine restent : entiers de 32 bits (<code>Factorial</code> jusqu'à 12!), résultats symboliques peu simplifiés.
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH.png" width="400" alt="Math : le carnet CALCUL.M évalué"><br><i>Le carnet d'exemple CALCUL.M évalué</i></td>
+		<td align="center"><img src="IMAGE/MATH_MENU.png" width="400" alt="Math : menu d'OS/2"><br><i>Barre de menus d'OS/2</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH_PLOT.png" width="400" alt="Math : Plot"><br><i>Graphique Plot dans le carnet</i></td>
+		<td align="center"><img src="IMAGE/MATH_GRAPHES.png" width="400" alt="Math : Plot3D et ContourPlot"><br><i>GRAPHES.NB : Plot3D et ContourPlot</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH_PALETTE.png" width="400" alt="Math : palette"><br><i>La palette Calcul (un bouton insère un modèle)</i></td>
+		<td align="center"><img src="IMAGE/MATH_CONTOUR.png" width="400" alt="Math : boîte ContourPlot"><br><i>Boîte du menu Graphiques (ContourPlot)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH_OUVRIR.png" width="400" alt="Math : Ouvrir"><br><i>Boîte Ouvrir d'OS/2</i></td>
+		<td align="center"><img src="IMAGE/MATH_AIDE.png" width="400" alt="Math : aide"><br><i>Aide en ligne</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/MATH_APROPOS.png" width="400" alt="Math : À propos"><br><i>Aide : À propos de Math</i></td>
+		<td align="center"><img src="IMAGE/SCIENCE7.png" width="400" alt="Le dossier Science avec Math"><br><i>Le dossier Science avec Histoire et Math</i></td>
+	</tr>
+</table>
+
+<code>MATH /TEST</code> évalue une série d'expressions (arithmétique, listes, dérivées, intégrales, Expand, Solve, règles, graphiques, débordements), enregistre et relit le carnet dans chaque format, et écrit le résultat sur COM1.
 
 <h3>Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)</h3>
 
@@ -2809,7 +2929,7 @@ Pour le portage, OS2PC suit maintenant la sémantique de Free Pascal dans les so
 
 <h3>Technologie : Soufflerie (AVIONIX) et VCCTL (CIMENT-0)</h3>
 
-Le dossier <b>Technologie</b> du bureau, placé juste après le dossier <b>Science</b> (créé s'il contient au moins un des deux programmes), regroupe deux simulateurs d'ingénierie venus d'autres dépôts de l'auteur, chacun porté en un seul fichier source compilé par OS2PC, avec les menus, les boîtes de dialogue et l'apparence d'OS/2 Warp 3 :
+Le dossier <b>Technologie</b> du bureau, placé juste après le dossier <b>Science</b> (créé s'il contient au moins un de ses programmes), regroupe des simulateurs d'ingénierie venus d'autres dépôts de l'auteur, chacun porté en un seul fichier source compilé par OS2PC, avec les menus, les boîtes de dialogue et l'apparence d'OS/2 Warp 3 :
 
 <img width="640" height="480" alt="OS2-Zero : le dossier Technologie du bureau" src="IMAGE/TECHNOLOGIE.png" />
 
@@ -2863,6 +2983,81 @@ Le dossier <b>Technologie</b> du bureau, placé juste après le dossier <b>Scien
 		<td align="center"><img src="IMAGE/VCCTL_DIALOGUE.png" width="400" alt="VCCTL : Conductivité et diffusivité"><br><i>Les paramètres de Conductivité et diffusivité</i></td>
 	</tr>
 </table>
+
+<h3>Technologie (suite) : CHAIRGUN, COMSOL, OpenVSP et CEMGEMS</h3>
+
+Quatre programmes de plus rejoignent le dossier <b>Technologie</b>, à la suite de la Soufflerie et de VCCTL. Comme eux, chacun est le portage en un seul fichier source, compilé par OS2PC, d'un programme d'un autre dépôt de l'auteur : la barre de menus d'OS/2 (mnémoniques, coches, articles grisés), des boîtes de dialogue grises, un dessin fait dans une image en mémoire recopiée par GpiDrawBits, et une fenêtre qui tient dans 640 × 480 en 16 couleurs. Les calculs et les formats de fichiers sont ceux des originaux : le mode <code>/TEST</code> de chacun donne sur COM1 les mêmes résultats que l'original compilé par Free Pascal sous Linux.
+
+<ul>
+	<li><b>CHAIRGUN</b> (CHAIRGUN.EXE, icône d'une lunette de visée sous une trajectoire) : balistique extérieure des carabines à air ;</li>
+	<li><b>COMSOL</b> (COMSOL.EXE, icône d'une carte de couleurs sur un maillage) : simulation par éléments finis en deux dimensions ;</li>
+	<li><b>OpenVSP</b> (OPENVSP.EXE, icône d'un avion en fil de fer) : modeleur d'avions paramétriques ;</li>
+	<li><b>CEMGEMS</b> (CEMGEMS.EXE, icône d'aires empilées) : thermodynamique de l'hydratation du ciment.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Technologie avec ses six programmes" src="IMAGE/TECHNOLOGIE6.png" />
+
+<b>CHAIRGUN (APPS/CHAIRGUN.PAS)</b> reprend CHAIRGUN.PAS du dépôt <b>BALLISTICS-0</b>. Seize champs (calibre, masse, coefficient balistique, vitesse, zéro, hauteur de la lunette, portée, pas du tableau, inclinaison, vent et son angle, grossissement, clic MOA, zone utile, température, pression) décrivent le tir ; le programme dessine les trajectoires des quatre distances de zéro (10, 20, 30 et 50 m), la table de tir (point d'impact, clics, mils, vitesse) et le réticule avec ses repères de distance. Menus <b>Fichier</b> (profils .CHG, export CSV), <b>Affichage</b>, <b>Graphiques</b> (trajectoire, vitesse, énergie, dérive au vent, temps de vol), <b>Réticule</b> (Mil-Dot, Demi Mil-Dot, Duplex), <b>Outils</b> (zéro optimal, mesure du BC, estimation de la distance) et <b>Aide</b> ; les touches de l'original (F1, Pg.préc./Pg.suiv., Tab, Entrée, 1 à 4) restent. Les profils <code>CHAIRGUN.CHG</code> et <code>CAL55.CHG</code> sont copiés sur le disque.
+
+<img width="640" height="480" alt="OS2-Zero : CHAIRGUN après le calcul du zéro optimal" src="IMAGE/CHAIRGUN.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/CHAIRGUN_MENU.png" width="400" alt="CHAIRGUN : menu Graphiques"><br><i>Le menu Graphiques et sa coche</i></td>
+		<td align="center"><img src="IMAGE/CHAIRGUN_RETICULE.png" width="400" alt="CHAIRGUN : réticule Duplex"><br><i>Réticule Duplex et graphique du temps de vol</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/CHAIRGUN_BC.png" width="400" alt="CHAIRGUN : Mesurer le BC"><br><i>Outils : la boîte Mesurer le BC</i></td>
+		<td></td>
+	</tr>
+</table>
+
+<b>COMSOL (APPS/COMSOL.PAS)</b> reprend COMSOL.PAS du dépôt <b>BALLISTICS-0</b>, un petit simulateur par éléments finis dans l'esprit du logiciel du même nom : un rectangle 2D, un matériau homogène, une physique (<b>transfert thermique</b> ou <b>potentiel électrique</b>), des conditions aux quatre bords, un maillage structuré et une étude stationnaire résolue par itérations. La fenêtre montre la barre d'outils (Nouveau, Ouvrir, Enregistrer, Mailler, Calculer F5), l'<b>arbre du modèle</b> cliquable, les <b>réglages</b> du nœud choisi, la <b>carte de couleurs</b> (ou les flux, le maillage, la géométrie) et le panneau <b>Messages / Progression</b>. Menus Fichier, Modèle, Physique, Maillage, Étude, Résultats et Aide ; modèles <b>.CSM</b>, export CSV. Le calcul est découpé à la minuterie : le bureau reste utilisable, le bouton Calculer devient Annuler et Échap interrompt. Le <b>mode lot</b> de l'original (options de comsolbatch : <code>-inputfile</code>, <code>-paramfile</code>, <code>-pindex</code>, <code>-batchlog</code>, <code>-study</code>...) est gardé. <code>CHALEUR.CSM</code>, <code>ELECTRO.CSM</code> et <code>PARAMS.TXT</code> sont copiés sur le disque.
+
+<img width="640" height="480" alt="OS2-Zero : COMSOL, solution convergée du transfert thermique" src="IMAGE/COMSOL.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/COMSOL_MENU.png" width="400" alt="COMSOL : menu Résultats"><br><i>Le menu Résultats</i></td>
+		<td align="center"><img src="IMAGE/COMSOL_CALCUL.png" width="400" alt="COMSOL : calcul en cours"><br><i>Calcul en cours sur une grille 40 × 40 : bouton Annuler, itérations en direct</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/COMSOL_ELECTRO.png" width="400" alt="COMSOL : potentiel électrique"><br><i>ELECTRO.CSM : potentiel électrique résolu</i></td>
+		<td></td>
+	</tr>
+</table>
+
+<b>OpenVSP (APPS/OPENVSP.PAS)</b> reprend OPENVSP.PAS du dépôt <b>AVIONIX</b>, modeleur d'avions paramétriques dans l'esprit d'OpenVSP de la NASA : un avion est une liste de géométries (fuselage, aile, nacelle, hélice...) aux paramètres modifiables par des curseurs (onglets Gén, Pos, Forme, Sect), affichée en 3D en fil de fer, lignes cachées ou ombré, tournée et zoomée à la souris. Menus <b>Fichier</b> (modèles .VSP, profils .PRO, exports STL, OBJ et CSV dégénéré, rapport complet), <b>Édition</b> (annuler, dupliquer, symétrie, visibilité), <b>Géométrie</b>, <b>Vue</b>, <b>Analyse</b> (CompGeom, planforme, masse et inerties, traînée parasite, ligne portante, polaires, conditions de vol) et <b>Aide</b>. Les 338 avions d'exemple du dépôt (fichiers .VSP, huit noms raccourcis en 8.3 : ALBATROS, BALTIMOR, BLERIO11, HURRICAN, MYSTER4A, PLANESPL, PLANETPL, TORNAIDS) sont copiés sur le disque ; <code>OPENVSP fichier.VSP</code> en ouvre un.
+
+<img width="640" height="480" alt="OS2-Zero : OpenVSP, B-17G en rendu ombré" src="IMAGE/OPENVSP.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/OPENVSP_MENU.png" width="400" alt="OpenVSP : menu Vue"><br><i>Le menu Vue et ses coches</i></td>
+		<td align="center"><img src="IMAGE/OPENVSP_OMBRE.png" width="400" alt="OpenVSP : DC-3 ombré"><br><i>DC3.VSP ombré, tourné et zoomé à la souris</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/OPENVSP_POLAIRES.png" width="400" alt="OpenVSP : polaires"><br><i>Analyse : polaires aérodynamiques (ligne portante)</i></td>
+		<td></td>
+	</tr>
+</table>
+
+<b>CEMGEMS (APPS/CEMGEMS.PAS)</b> reprend CEMGEMS.PAS du dépôt <b>CIMENT-0</b>, calculateur thermodynamique de l'hydratation du ciment dans l'esprit de GEMS : base Cemdata18 simplifiée, <b>solveur de Gibbs</b> (points intérieurs, puis polissage de Newton), cinétique de <b>Parrot-Killoh</b>, et six processus : équilibre, hydratation, mélange, lixiviation, carbonatation et sels (chlorures). La fenêtre montre la recette, le processus et la solution interstitielle (pH, force ionique, porosité, concentrations), le graphique des phases par étape et l'assemblage de phases de l'étape choisie. Menus Fichier, Recette, Processus, Résultats, Vue, Base de données, Outils (calculateur de Bogue, vérification du moteur) et Aide ; graphiques et aires empilées dans une fenêtre à part ; export CSV et BMP. Les calculs rendent la main au bureau toutes les 50 ms et Échap les interrompt. Neuf recettes d'exemple (.CGM : CEMI, CENDRES, LAITIER, LC3, BALAYAGE, SULFATES, CARBONAT, LIXIVIAT, CHLORURE) sont copiées sur le disque ; <code>CEMGEMS /B recette.CGM resultats.CSV</code> calcule sans fenêtre.
+
+<img width="640" height="480" alt="OS2-Zero : CEMGEMS, hydratation d'un CEM I sur 365 jours" src="IMAGE/CEMGEMS.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/CEMGEMS_MENU.png" width="400" alt="CEMGEMS : menu Recette"><br><i>Le menu Recette</i></td>
+		<td align="center"><img src="IMAGE/CEMGEMS_CIMENT.png" width="400" alt="CEMGEMS : boîte Ciment"><br><i>La boîte de recette Ciment (composition minéralogique)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/CEMGEMS_AIRES.png" width="400" alt="CEMGEMS : aires empilées"><br><i>Aires empilées : volumes des phases pendant l'hydratation</i></td>
+		<td></td>
+	</tr>
+</table>
+
+Limites connues : OS2PC calcule en précision étendue x87 (Free Pascal en double SSE), d'où quelques écarts à la 12ᵉ décimale dans le mode lot de COMSOL et un arrondi d'affichage différent dans OpenVSP (281,6 K au lieu de 281,7 K) ; les gros avions d'OpenVSP affichent « Maillage tronqué » à la résolution 0, comme l'original ; les libellés coupés de l'arbre de COMSOL et du panneau de CEMGEMS viennent des originaux.
 
 <h3>Gestionnaire des tâches (TASKMGR.PAS)</h3>
 

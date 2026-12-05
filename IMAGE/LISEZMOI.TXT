@@ -1106,6 +1106,40 @@ et Annuler), messages par WinMessageBox.
   QCHIMIE) : editeur de structures chimiques (atomes, liaisons, cycles,
   fleches, texte), importation et exportation SMILES, MOL, InChI, SVG,
   BMP, analyse (formule brute, masse, RMN, spectre de masse).
+  Histoire (HISTORY.EXE ; source APPS\HISTORY.PAS) : logiciel de
+  reference historique d'apres la section Science > Histoire de
+  gladir.com (www.gladir.com/SCIENCE/HISTOIRE/index.htm). Toutes les
+  donnees et tous les textes sont des constantes du source : Dictionnaire
+  des dates (390 evenements de 1460 a 2020), les 11 pages de Les bases,
+  Annexes (21 amiraux, 150 vice-rois). La fenetre s'ouvre sur le
+  Dictionnaire des dates : tableau triable (clic sur l'en-tete), filtres
+  Siecle et Region, Entree ou double-clic : Details. Menus Fichier
+  (exporter en texte, CSV ou HTML), Edition (Copier, Ctrl+F, F3), Les
+  bases (fenetres de lecture), Annexes, Recherche (mot-cle, periode, lieu,
+  recherche avancee, Que s'est-il passe en..., comparer deux periodes ou
+  deux regions, personnage), Graphiques (histogrammes, comparaison de
+  regions, secteurs, frise chronologique, Gantt des vice-rois et des
+  amiraux, courbe cumulative), Tableaux (progression dans le temps,
+  tableau croise region x siecle, statistiques), Fenetre (F6, Ctrl+F4),
+  Aide (F1). HISTORY /TEST : 25 essais, resultat sur COM1.
+    OS2PC APPS\HISTORY.PAS                  -> HISTORY.EXE
+  Math (MATH.EXE ; source APPS\MATH.PAS) : portage pour le Presentation
+  Manager de MATHEMATICA.PAS du depot MATHIX (clone de Mathematica),
+  renomme Math. Carnet de cellules In[n] / Out[n] : on tape une
+  expression, Maj+Entree l'evalue. Langage inspire du Wolfram Language :
+  entiers de 32 bits et reels, listes, regles (-> :> /. //.), fonctions
+  f[x_] := ..., derivees (D), primitives et integrales definies
+  (Integrate), Simplify, Expand, Solve ; graphiques Plot, ListPlot,
+  ParametricPlot, Plot3D et ContourPlot dessines dans le carnet ;
+  palettes d'insertion. Menus Fichier, Edition, Insertion, Evaluation,
+  Graphiques, Palettes, Fenetre et Aide ; boites Ouvrir et Enregistrer
+  d'OS/2 ; formats .NB, .M, .WL, .MX, .CDF, .WXF, .NBP et .WDX.
+  Exemples sur le disque : CALCUL.M, ALGEBRE.M et GRAPHES.NB. Les longs
+  calculs laissent le bureau utilisable et Echap les abandonne.
+  Correction : Integrate[x*x, x] bouclait sans fin dans la version
+  d'origine ; il donne maintenant x^(2+1)/(2+1). MATH /TEST : essais du
+  noyau et des formats de fichiers, resultat sur COM1.
+    OS2PC APPS\MATH.PAS                     -> MATH.EXE
 
 Productivite : applications d'OFFICE-0 (dossier Productivite du bureau)
 -----------------------------------------------------------------------
@@ -2141,7 +2175,7 @@ fichier.gguf charge un modele au demarrage.
 Dossier Technologie du bureau
 -----------------------------
 Le dossier Technologie (sur le bureau juste apres Science, s'il contient
-au moins un des deux programmes) regroupe deux simulateurs portes sur le
+au moins un de ses programmes) regroupe des simulateurs portes sur le
 Presentation Manager, avec les menus et l'apparence d'OS/2 Warp 3 :
 
 Soufflerie (SOUFFLE.EXE) : SOUFFLE.PAS du depot AVIONIX. Soufflerie 2D :
@@ -2170,6 +2204,50 @@ toutes les 50 ms ; Echap les interrompt. Projets d'exemple (.VCT) copies
 sur le disque. VCCTL /B projet.VCT resultats.CSV : mode lot ; VCCTL
 /TEST : essai complet sur COM1.
   OS2PC APPS\VCCTL.PAS                      -> VCCTL.EXE
+
+CHAIRGUN (CHAIRGUN.EXE) : CHAIRGUN.PAS du depot BALLISTICS-0, balistique
+exterieure des carabines a air. Seize champs (calibre, masse, coefficient
+balistique, vitesse, zero, lunette, portee, vent, temperature, pression...),
+trajectoires des zeros a 10, 20, 30 et 50 m, table de tir (impact, clics,
+mils, vitesse) et reticule. Menus Fichier (profils .CHG, export CSV),
+Affichage, Graphiques (trajectoire, vitesse, energie, derive, temps de
+vol), Reticule (Mil-Dot, Demi Mil-Dot, Duplex), Outils (zero optimal,
+mesure du BC, estimation de la distance) et Aide. Profils CHAIRGUN.CHG
+et CAL55.CHG copies sur le disque. CHAIRGUN /TEST : essais sur COM1.
+  OS2PC APPS\CHAIRGUN.PAS                   -> CHAIRGUN.EXE
+
+COMSOL (COMSOL.EXE) : COMSOL.PAS du depot BALLISTICS-0, elements finis
+en 2D : transfert thermique ou potentiel electrique sur un rectangle,
+conditions aux bords, maillage structure, etude stationnaire. Barre
+d'outils, arbre du modele, reglages, carte de couleurs (ou flux, maillage,
+geometrie) et panneau Messages. Menus Fichier (modeles .CSM, export CSV),
+Modele, Physique, Maillage, Etude, Resultats et Aide. Le calcul est
+decoupe a la minuterie (Echap l'annule). Mode lot de comsolbatch
+(-inputfile, -paramfile, -pindex, -batchlog, -study...). CHALEUR.CSM,
+ELECTRO.CSM et PARAMS.TXT copies sur le disque. COMSOL /TEST : essais.
+  OS2PC APPS\COMSOL.PAS                     -> COMSOL.EXE
+
+OpenVSP (OPENVSP.EXE) : OPENVSP.PAS du depot AVIONIX, modeleur d'avions
+parametriques (fuselages, ailes, nacelles, helices) : vue 3D en fil de
+fer, lignes cachees ou ombree, rotation et zoom a la souris, curseurs
+des parametres. Menus Fichier (modeles .VSP, profils .PRO, exports STL,
+OBJ et CSV, rapport complet), Edition, Geometrie, Vue, Analyse (CompGeom,
+planforme, masse et inerties, trainee parasite, ligne portante,
+polaires, conditions de vol) et Aide. Les 338 avions d'exemple (.VSP)
+sont copies sur le disque ; OPENVSP fichier.VSP en ouvre un ; OPENVSP
+/TEST [fichier] [/TOUS] : essais sur COM1.
+  OS2PC APPS\OPENVSP.PAS                    -> OPENVSP.EXE
+
+CEMGEMS (CEMGEMS.EXE) : CEMGEMS.PAS du depot CIMENT-0, thermodynamique
+de l'hydratation du ciment : base Cemdata18 simplifiee, solveur de
+Gibbs, cinetique de Parrot-Killoh ; processus equilibre, hydratation,
+melange, lixiviation, carbonatation et sels. Menus Fichier, Recette,
+Processus, Resultats, Vue, Base de donnees, Outils et Aide ; graphiques
+et aires empilees, export CSV et BMP. Les calculs rendent la main au
+bureau toutes les 50 ms ; Echap les interrompt. Neuf recettes (.CGM)
+copiees sur le disque. CEMGEMS /B recette.CGM resultats.CSV : mode lot ;
+CEMGEMS /TEST [recette] : essais sur COM1.
+  OS2PC APPS\CEMGEMS.PAS                    -> CEMGEMS.EXE
 
 OpenGL (OPENGL.DLL) et Essai OpenGL (GLTEST.EXE, dossier Multimedia)
 ---------------------------------------------------------------------
