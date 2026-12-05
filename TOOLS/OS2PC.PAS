@@ -3769,6 +3769,230 @@ Begin
 End;
 
 { ------------------------------------------------------------ }
+{ Conversion exacte d'un litteral reel decimal en Double       }
+{                                                              }
+{ Le litteral (chiffres D, exposant decimal E : valeur D x     }
+{ 10^E) etait converti par divisions ou multiplications        }
+{ successives par 10, chacune arrondie : 1.0E-10 tombait a 2   }
+{ ulp du Double le plus proche, 1.0E-308 et 2.5E-300 a        }
+{ quelques ulp, et la borne 1.0E300 contre le debordement     }
+{ ramenait 1.7976931348623157E308 a environ 1E300. Le calcul  }
+{ se fait maintenant sur des entiers multiprecision (chiffres  }
+{ de base 65536) : D x 10^E si E >= 0, sinon le quotient      }
+{ (D x 2^S) / 10^-E sur au moins 55 bits et son reste ; la    }
+{ mantisse de 53 bits (moins pour un nombre denormalise) est   }
+{ arrondie au plus pres, au pair en cas d'egalite, comme le    }
+{ font FPC et les compilateurs C. Le Double est ensuite forme  }
+{ par multiplications exactes par 2 ou 0.5. Un litteral trop   }
+{ grand donne le plus grand Double fini (comme l'ancienne      }
+{ borne), un litteral trop petit donne 0.                     }
+{ ------------------------------------------------------------ }
+
+Const
+  LXB_MAX = 160;                           { 160 chiffres de 16 bits : 2560 bits }
+Type
+  TLexBig = Record
+    Len : LongInt;                         { chiffres utilises (sans zeros de tete) }
+    D   : Array[0..LXB_MAX - 1] Of LongInt; { base 65536, poids faible d'abord }
+  End;
+Var
+  LxNum, LxDen, LxQuo : TLexBig;
+
+Procedure LxBigNorm(Var A : TLexBig);
+Begin
+  While (A.Len > 0) And (A.D[A.Len - 1] = 0) Do Dec(A.Len);
+End;
+
+{ A := A x M + C (M <= 32768, C < 65536) }
+Procedure LxBigMulAdd(Var A : TLexBig; M, C : LongInt);
+Var I, T : LongInt;
+Begin
+  For I := 0 To A.Len - 1 Do
+  Begin
+    T := A.D[I] * M + C;
+    A.D[I] := T And $FFFF;
+    C := T Shr 16;
+  End;
+  While (C <> 0) And (A.Len < LXB_MAX) Do
+  Begin
+    A.D[A.Len] := C And $FFFF;
+    C := C Shr 16;
+    Inc(A.Len);
+  End;
+End;
+
+{ A := A x 2^N }
+Procedure LxBigShl(Var A : TLexBig; N : LongInt);
+Var I, W : LongInt;
+Begin
+  If (A.Len = 0) Or (N <= 0) Then Exit;
+  W := N Div 16;
+  If A.Len + W > LXB_MAX Then W := LXB_MAX - A.Len;
+  If W > 0 Then
+  Begin
+    For I := A.Len - 1 DownTo 0 Do A.D[I + W] := A.D[I];
+    For I := 0 To W - 1 Do A.D[I] := 0;
+    A.Len := A.Len + W;
+  End;
+  If (N Mod 16) <> 0 Then LxBigMulAdd(A, 1 Shl (N Mod 16), 0);
+End;
+
+{ A := A Div 2 }
+Procedure LxBigShr1(Var A : TLexBig);
+Var I : LongInt;
+Begin
+  For I := 0 To A.Len - 1 Do
+  Begin
+    A.D[I] := A.D[I] Shr 1;
+    If (I + 1 < A.Len) And ((A.D[I + 1] And 1) <> 0) Then A.D[I] := A.D[I] Or $8000;
+  End;
+  LxBigNorm(A);
+End;
+
+Function LxBigBits(Var A : TLexBig) : LongInt;
+Var B, T : LongInt;
+Begin
+  If A.Len = 0 Then Begin LxBigBits := 0; Exit; End;
+  T := A.D[A.Len - 1];
+  B := 0;
+  While T <> 0 Do Begin Inc(B); T := T Shr 1; End;
+  LxBigBits := (A.Len - 1) * 16 + B;
+End;
+
+{ bit N de A (0 hors du nombre) }
+Function LxBigBit(Var A : TLexBig; N : LongInt) : LongInt;
+Begin
+  LxBigBit := 0;
+  If (N < 0) Or (N Div 16 >= A.Len) Then Exit;
+  LxBigBit := (A.D[N Div 16] Shr (N Mod 16)) And 1;
+End;
+
+Function LxBigCmp(Var A, B : TLexBig) : LongInt;
+Var I : LongInt;
+Begin
+  LxBigCmp := 0;
+  If A.Len <> B.Len Then
+  Begin
+    If A.Len > B.Len Then LxBigCmp := 1 Else LxBigCmp := -1;
+    Exit;
+  End;
+  For I := A.Len - 1 DownTo 0 Do
+    If A.D[I] <> B.D[I] Then
+    Begin
+      If A.D[I] > B.D[I] Then LxBigCmp := 1 Else LxBigCmp := -1;
+      Exit;
+    End;
+End;
+
+{ A := A - B (A >= B) }
+Procedure LxBigSub(Var A, B : TLexBig);
+Var I, T, Br : LongInt;
+Begin
+  Br := 0;
+  For I := 0 To A.Len - 1 Do
+  Begin
+    T := A.D[I] - Br;
+    If I < B.Len Then T := T - B.D[I];
+    If T < 0 Then Begin T := T + 65536; Br := 1; End Else Br := 0;
+    A.D[I] := T;
+  End;
+  LxBigNorm(A);
+End;
+
+{ Dig (chiffres decimaux) x 10^E10, arrondi au Double le plus proche }
+Function LxDecToReal(Var Dig : String; E10 : LongInt) : Real;
+Var
+  I, First, NDig, S, NB, BQ, Drop, F : LongInt;
+  Sticky, RoundUp : Boolean;
+  M : Real;
+Begin
+  LxDecToReal := 0.0;
+  First := 1;
+  While (First <= Length(Dig)) And (Dig[First] = '0') Do Inc(First);
+  NDig := Length(Dig) - First + 1;
+  If NDig <= 0 Then Exit;                       { zero }
+  If NDig + E10 < -324 Then Exit;               { < 1E-324 : 0 }
+  If NDig + E10 > 310 Then
+  Begin
+    LxDecToReal := 1.7976931348623157E308;      { trop grand : plus grand Double }
+    Exit;
+  End;
+  { D }
+  LxNum.Len := 0;
+  For I := First To Length(Dig) Do LxBigMulAdd(LxNum, 10, Ord(Dig[I]) - Ord('0'));
+  S := 0;
+  Sticky := False;
+  If E10 >= 0 Then
+  Begin
+    For I := 1 To E10 Do LxBigMulAdd(LxNum, 10, 0);
+    LxQuo := LxNum;
+  End
+  Else
+  Begin
+    { 10^-E10 }
+    LxDen.Len := 1;
+    LxDen.D[0] := 1;
+    For I := 1 To -E10 Do LxBigMulAdd(LxDen, 10, 0);
+    { quotient d'au moins 55 bits : 53 de mantisse, garde, et plus }
+    S := 55 + LxBigBits(LxDen) - LxBigBits(LxNum);
+    If S < 0 Then S := 0;
+    LxBigShl(LxNum, S);
+    NB := LxBigBits(LxNum) - LxBigBits(LxDen);
+    LxQuo.Len := 0;
+    If NB >= 0 Then
+    Begin
+      LxQuo.Len := NB Div 16 + 1;
+      For I := 0 To LxQuo.Len - 1 Do LxQuo.D[I] := 0;
+      LxBigShl(LxDen, NB);
+      For I := NB DownTo 0 Do
+      Begin
+        If LxBigCmp(LxNum, LxDen) >= 0 Then
+        Begin
+          LxBigSub(LxNum, LxDen);
+          LxQuo.D[I Div 16] := LxQuo.D[I Div 16] Or (1 Shl (I Mod 16));
+        End;
+        If I > 0 Then LxBigShr1(LxDen);
+      End;
+      LxBigNorm(LxQuo);
+    End;
+    Sticky := LxNum.Len > 0;                    { reste non nul }
+  End;
+  { valeur = Quo x 2^-S (+ reste) : garder 53 bits, moins si denormalise }
+  BQ := LxBigBits(LxQuo);
+  Drop := BQ - 53;
+  If Drop < 0 Then Drop := 0;
+  F := Drop - S;
+  If F < -1074 Then
+  Begin
+    Drop := Drop + (-1074 - F);
+    F := -1074;
+  End;
+  M := 0.0;
+  For I := BQ - 1 DownTo Drop Do M := M * 2.0 + LxBigBit(LxQuo, I);
+  If Drop > 0 Then
+  Begin
+    For I := 0 To Drop - 2 Do
+      If LxBigBit(LxQuo, I) <> 0 Then Sticky := True;
+    RoundUp := (LxBigBit(LxQuo, Drop - 1) <> 0) And
+               (Sticky Or (LxBigBit(LxQuo, Drop) <> 0));
+    If RoundUp Then
+    Begin
+      M := M + 1.0;
+      If M >= 9007199254740992.0 Then Begin M := 4503599627370496.0; Inc(F); End;
+    End;
+  End;
+  If F > 971 Then
+  Begin
+    LxDecToReal := 1.7976931348623157E308;
+    Exit;
+  End;
+  { M x 2^F : chaque etape est exacte }
+  While F > 0 Do Begin M := M * 2.0; Dec(F); End;
+  While F < 0 Do Begin M := M * 0.5; Inc(F); End;
+  LxDecToReal := M;
+End;
+
+{ ------------------------------------------------------------ }
 { LexScanNumber : entier decimal ou reel                       }
 { Gere decimaux, reels (3.14, 1.5E3), token '..' vs '.'       }
 { ------------------------------------------------------------ }
@@ -3790,8 +4014,12 @@ Var
   Pow5    : Int64;
   K       : LongInt;
   L64, H64 : Int64;     { valeur entiere sur 64 bits : 32 bits faibles, 32 bits forts }
+  Dig     : String;     { tous les chiffres du litteral (partie entiere et decimale) }
+  FracCnt : LongInt;    { nombre de chiffres apres le point                         }
 Begin
   N       := 0;
+  Dig     := '';
+  FracCnt := 0;
   L64 := 0; H64 := 0;
   CurToken.Is64 := False; CurToken.IntHi := 0;
   IsReal  := False;
@@ -3834,6 +4062,7 @@ Begin
     L64 := L64 * 10 + (Ord(LexLine[LexColNo]) - Ord('0'));
     H64 := (H64 * 10 + L64 Div 4294967296) Mod 4294967296;
     L64 := L64 Mod 4294967296;
+    If Length(Dig) < 255 Then Dig := Dig + LexLine[LexColNo];
     Inc(LexColNo);
   End;
 
@@ -3857,6 +4086,7 @@ Begin
         Inc(FracDig);
       End
       Else FracDig := -1;
+      If Length(Dig) < 255 Then Begin Dig := Dig + LexLine[LexColNo]; Inc(FracCnt); End;
       Inc(LexColNo);
     End;
   End;
@@ -3880,20 +4110,17 @@ Begin
     While (LexColNo <= Length(LexLine)) And
           (LexLine[LexColNo] >= '0') And (LexLine[LexColNo] <= '9') Do
     Begin
-      ExpVal := ExpVal * 10 + (Ord(LexLine[LexColNo]) - Ord('0'));
+      If ExpVal < 100000 Then ExpVal := ExpVal * 10 + (Ord(LexLine[LexColNo]) - Ord('0'));
       Inc(LexColNo);
     End;
   End;
 
   If IsReal Then
   Begin
-    FltVal := RInt + FracVal;
-    While ExpVal > 0 Do
-    Begin
-      If NegExp Then FltVal := FltVal / 10.0
-      Else If FltVal < 1.0E300 Then FltVal := FltVal * 10.0;  { borne: evite le debordement (1E2466) }
-      Dec(ExpVal);
-    End;
+    { valeur exacte arrondie au Double le plus proche (voir LxDecToReal) ;
+      elle se faisait par multiplications ou divisions successives par 10 }
+    If NegExp Then ExpVal := -ExpVal;
+    FltVal := LxDecToReal(Dig, ExpVal - FracCnt);
     CurToken.Kind    := TK_REAL;
     CurToken.RealVal := FltVal;
     { Type du litteral : le plus petit type reel le representant exactement (FPC) }

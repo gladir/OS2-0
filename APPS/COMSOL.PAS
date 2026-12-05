@@ -712,10 +712,9 @@ Begin
   1, 2 : Valid := (V >= 0.000001) And (V <= 10000);
   3 : Valid := (V >= 0.000001) And (V <= 1000000);
   4..8 : Valid := (V >= -1.0E9) And (V <= 1.0E9);
-  { 1.0E-10 ecrit 1.0 / 1.0E10 : OS2PC forme un litteral a exposant negatif
-    par divisions successives (pas toujours au plus pres) ; ici la borne vaut
-    exactement le nombre que ParseReal lit pour 1E-10 }
-  9 : Valid := (V >= 1.0 / 1.0E10) And (V <= 1);
+  { OS2PC forme maintenant le Double le plus proche de 1.0E-10 : la borne
+    vaut exactement le nombre que ParseReal lit pour 1E-10 (1 / 1E10) }
+  9 : Valid := (V >= 1.0E-10) And (V <= 1);
   10 : Valid := (V >= 1) And (V <= 30000) And (V = Trunc(V));
  End;
 End;
