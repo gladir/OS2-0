@@ -891,6 +891,11 @@ en +38h) ; OS2LDR charge OS2KRNL et HPFS.IFS (en 00600000h) ; le noyau
 monte la partition active en C: (HPFS) puis lit C:\CONFIG.SYS. API du
 noyau : KrnDiskCtl (disques IDE, secteurs, formatage, montage,
 redemarrage), SetEnvironmentVariableA.
+(Corrige : sur un disque de 300 Mo ou plus, le formatage echouait,
+"SYS1719 ... (erreur 29)" puis "Le formatage a echoue (erreur 31)". Le
+pilote IDE du noyau n'attendait pas assez la fin du vidage du cache du
+disque (CACHE FLUSH, apres chaque ecriture) ; il attend maintenant a la
+minuterie, jusqu'a 30 s. Le pilote AHCI a la meme garde.)
 
 Langue (variable LANGUAGE de CONFIG.SYS)
 ----------------------------------------
