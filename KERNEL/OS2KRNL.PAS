@@ -2826,7 +2826,7 @@ End;
   Feat), paquet ATAPI facultatif (Pkt : 12 octets), Len octets en DMA
   vers ou depuis AhciBuf. Vrai si la commande aboutit sans erreur. }
 Function AhciCmd(P, Cmd, Lba, Count, Feat, Pkt, Len : LongInt; Wr : Boolean) : Boolean;
-Var R, M, T, H, N, I, Fl : LongInt; Ok, Restarted : Boolean;
+Var R, M, T, H, N, I, Fl, T0 : LongInt; Ok, Restarted : Boolean;
 Begin
   AhciCmd := False;
   If (AhciAbar = 0) Or (AhciMem[P] = 0) Then Exit;
@@ -2863,6 +2863,7 @@ Begin
   MemL[0:R + $38] := 1;                               { CI : emplacement 0 }
   Ok := True;
   N := 0;
+  T0 := Ticks;
   While (MemL[0:R + $38] And 1) <> 0 Do
   Begin
     If (MemL[0:R + $10] And $40000000) <> 0 Then      { TFES : erreur de fichier de taches }
@@ -2871,7 +2872,10 @@ Begin
       Break;
     End;
     Inc(N);
-    If N > 20000000 Then
+    { delai : 30 s a la minuterie (un FLUSH CACHE peut durer plusieurs
+      secondes, voir HdWaitMs) ; 20 millions de lectures si la minuterie
+      n'avance pas }
+    If ((Ticks - T0) > 3000) Or ((N > 20000000) And (Ticks = T0)) Then
     Begin
       Ok := False;
       Break;
@@ -3313,6 +3317,27 @@ Begin
   HdWait := St;
 End;
 
+{ Attendre que BSY retombe pendant au plus Ms millisecondes (minuterie a
+  100 Hz) ; rend le registre d'etat ou -1. Sert apres une ecriture : le
+  vidage du cache du disque (CACHE FLUSH) peut durer plusieurs secondes
+  (jusqu'a 30 s selon la norme ATA), bien plus que le million de lectures
+  de HdWait. Celle-ci faisait echouer au hasard les ecritures longues et
+  le formatage des disques de plus de 256 Mo (nombreuses bandes, donc
+  nombreux vidages : erreur 29, SYS1719). Si la minuterie n'avance pas
+  (interruptions masquees), la limite devient Ms milliers de lectures. }
+Function HdWaitMs(Base, Ms : LongInt) : LongInt;
+Var N, St, T0 : LongInt;
+Begin
+  N := 0;
+  T0 := Ticks;
+  Repeat
+    St := Port[Base + 7];
+    Inc(N);
+  Until ((St And $80) = 0) Or ((Ticks - T0) * 10 > Ms) Or (N > Ms * 1000);
+  If (St And $80) <> 0 Then St := -1;
+  HdWaitMs := St;
+End;
+
 { IDENTIFY DEVICE (ECh) : vrai si un disque ATA repond ; Sectors <-
   nombre de secteurs adressables (LBA 28 bits) }
 Function HdIdentify(Base, Ctrl : LongInt; Slave : Boolean; Var Sectors : LongInt) : Boolean;
@@ -3502,9 +3527,9 @@ Begin
       End;
       If Ok And Wr Then
       Begin
-        St := HdWait(Base);
+        St := HdWaitMs(Base, 5000);
         Port[Base + 7] := $E7;                    { CACHE FLUSH }
-        St := HdWait(Base);
+        St := HdWaitMs(Base, 30000);
         If (St < 0) Or ((St And 1) <> 0) Then Ok := False;
       End;
     End;
