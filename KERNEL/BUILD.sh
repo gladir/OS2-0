@@ -319,6 +319,18 @@ echo "== Outils reseau (OS2PC : APPS/FTPCLI.PAS, Client FTP et SFTP, APPS/SSHCLI
 "$W/os2pc" -Q "$ROOT/APPS/MSTSC.PAS" "$W/cd/MSTSC.EXE"
 "$W/os2pc" -Q "$ROOT/APPS/GITCLI.PAS" "$W/cd/GITCLI.EXE"
 "$W/os2pc" -Q "$ROOT/APPS/SVNCLI.PAS" "$W/cd/SVNCLI.EXE"
+# Client IRC (dossier Outils reseau) : un seul source, APPS/IRCCLI.PAS (Internet
+# Relay Chat : plusieurs reseaux, canaux et conversations privees en onglets,
+# liste des utilisateurs, TLS, SASL PLAIN, CAP, couleurs de mIRC, CTCP,
+# journaux) ; fenetre de PM avec menus et barre d'outils d'OS/2
+echo "== Client IRC (OS2PC : APPS/IRCCLI.PAS, Internet Relay Chat, TLS, SASL)"
+"$W/os2pc" -Q "$ROOT/APPS/IRCCLI.PAS" "$W/cd/IRCCLI.EXE"
+# Client Usenet (dossier Outils reseau) : un seul source, APPS/NNTPCLI.PAS (NNTP,
+# RFC 3977 : abonnements, groupes, articles en fils de discussion, MIME, RFC 2047,
+# pieces jointes, uuencode, TLS, AUTHINFO, redaction et reponses, annulation,
+# marques de lecture au format .newsrc) ; fenetre de PM a trois volets
+echo "== Client Usenet (OS2PC : APPS/NNTPCLI.PAS, NNTP, fils, MIME, TLS)"
+"$W/os2pc" -Q "$ROOT/APPS/NNTPCLI.PAS" "$W/cd/NNTPCLI.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le

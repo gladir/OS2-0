@@ -174,6 +174,7 @@ Function WinQueryWindowText(H, Cch, P : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinIsWindow(Hab, H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryPointerPos(HD, P : LongInt) : LongInt; External 'PMWIN';
+Function WinWindowFromPoint(HPar, PPtl, Children : LongInt) : LongInt; External 'PMWIN';
 Function WinAlarm(HD, T : LongInt) : LongInt; External 'PMWIN';
 
 { --- PMGPI.DLL --- }
@@ -1906,6 +1907,9 @@ Begin
         Pt[0] := 0; Pt[1] := 0;
         Dummy := WinQueryPointerPos(HWND_DESKTOP, LongInt(@Pt));
         X := Pt[0] - BarX; Y := Pt[1] - BarY;
+        { pas de bulle quand une autre fenetre recouvre le LaunchPad }
+        K := WinWindowFromPoint(HWND_DESKTOP, LongInt(@Pt), 0);
+        If (K <> BarHw) And (K <> TipHw) Then X := -1;
         If (X < 0) Or (Y < 0) Or (X >= BarW) Or (Y >= BarH) Or (Dragging <> 0) Or (Pressed >= 0) Or (LockHw <> 0) Then
         Begin
           Hover := -1;

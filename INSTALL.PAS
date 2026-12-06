@@ -1106,7 +1106,11 @@ Begin
           (U = 'FTPCLI.EXE') Or (U = 'SSHCLI.EXE') Or (U = 'MSTSC.EXE') Or (U = 'SVNCLI.EXE') Or
           (U = 'GITCLI.EXE') Or (U = 'WEBSRV.EXE') Or (U = 'RDPSRV.EXE') Or (U = 'SSHSRV.EXE') Or
           { UniPascal Administration et l'archive d'UniPascal (CRM en PSP) }
-          (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Then
+          (U = 'UPADMIN.EXE') Or (U = 'UNIPASCL.PAK') Or
+          { Client IRC (Internet Relay Chat) }
+          (U = 'IRCCLI.EXE') Or
+          { Client Usenet (NNTP) }
+          (U = 'NNTPCLI.EXE') Then
     Wanted := OptNet <> 0
   Else If (U = 'DEVMGR.EXE') Or (U = 'TASKMGR.EXE') Or (U = 'BROWSER.EXE') Or (U = 'VIRTUAL.EXE') Or (U = 'NC.EXE') Or
           { dossier Systeme OS2-Zero : Outil de migration (image de disque, AWS, OCI) }

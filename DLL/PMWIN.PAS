@@ -6116,6 +6116,26 @@ Begin
   If (Sc = $75) Then V := VK_END;
   If (Sc = $84) Then V := VK_PAGEUP;
   If (Sc = $76) Then V := VK_PAGEDOWN;
+  { Ctrl+Haut, Ctrl+Bas, Ctrl+Inser, Ctrl+Suppr (codes etendus) }
+  If (Sc = $8D) Then V := VK_UP;
+  If (Sc = $91) Then V := VK_DOWN;
+  If (Sc = $92) Then V := VK_INSERT;
+  If (Sc = $93) Then V := VK_DELETE;
+  { Alt+touches de deplacement (codes etendus 97h-A3h) : sans elles,
+    Alt+Fleche gauche (Precedent du navigateur) arrivait sans touche
+    virtuelle }
+  Case Sc Of
+    $97 : V := VK_HOME;
+    $98 : V := VK_UP;
+    $99 : V := VK_PAGEUP;
+    $9B : V := VK_LEFT;
+    $9D : V := VK_RIGHT;
+    $9F : V := VK_END;
+    $A0 : V := VK_DOWN;
+    $A1 : V := VK_PAGEDOWN;
+    $A2 : V := VK_INSERT;
+    $A3 : V := VK_DELETE;
+  End;
   If (Ch = $E0) And (Sc = $1C) Then V := VK_ENTER;
   ScanVk := V;
 End;
