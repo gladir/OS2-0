@@ -10862,7 +10862,10 @@ Begin
               End
               Else If (TokenPool^[I]^.Kind = TK_CHAR) Then
               Begin
+                { #nn : constante de type Char (comme 'x') ; sans type, elle etait lue
+                  comme un entier et CK + 'texte' prenait le code pour une adresse }
                 InitVal := TokenPool^[I]^.IntVal;
+                InitStr := Chr(InitVal And 255);
                 Inc(I);
               End
               Else If (TokenPool^[I]^.Kind = TK_STRING) Then
