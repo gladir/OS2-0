@@ -1864,6 +1864,9 @@ Begin
           AUTHINFO, redaction et reponses, APPS/NNTPCLI.PAS) }
         If FileExists('C:\NNTPCLI.EXE') Then
           Dummy := NewItem(V, IC_NNTPCLI, OB_GAME, 'Client Usenet', 'C:\NNTPCLI.EXE');
+        { Outlink : courriel (POP3, IMAP, SMTP), calendrier et contacts ; le
+          meme programme que l'objet du dossier Productivite (OUTLINK.PAS) }
+        If OutlinkPath <> '' Then Dummy := NewItem(V, IC_OUTLINK, OB_GAME, 'Outlink', OutlinkPath);
         { Serveur Web (HTTP, HTTPS, PSP, ASP) et sa console dans le style
           d'IIS (APPS/WEBSRV.PAS) }
         If FileExists('C:\WEBSRV.EXE') Then

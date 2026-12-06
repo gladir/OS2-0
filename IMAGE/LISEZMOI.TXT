@@ -2848,6 +2848,8 @@ Client de messagerie dans l'esprit d'Outlook, porte de OUTLOOK.PAS du
 depot OFFICE-0 (source OUTLINK.PAS). Bureau - Productivite -
 Outlink, ou OUTLINK [/ACCOUNTS:fichier] a l'invite (OUTLINK /? : aide).
 Il faut le composant Reseau TCP/IP (TCPIP32.DLL, TLS32.DLL).
+Outlink figure aussi dans le dossier Outils reseau (meme programme,
+seconde icone, a cote du Client IRC et du Client Usenet).
   - fenetre de Presentation Manager : barre de titre et barre de menus
     d'OS/2 (Fichier, Edition, Affichage, Outils, Message, ?), barre
     d'outils, dossiers des comptes, liste des messages (De, Objet, Date

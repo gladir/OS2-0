@@ -5930,7 +5930,9 @@ Begin
       End;
     WM_SETFOCUS :
       If (Mp2 <> 0) And (Inp <> 0) Then Dummy := WinPostMsg(H, WM_USER + 9, 0, 0);
-    WM_USER + 9 : Dummy := WinSetFocus(HWND_DESKTOP, Inp);
+    { focus rendu a la ligne de saisie, sauf pendant une boite (le focus
+      reste a la boite ; elle ne doit pas passer derriere la fenetre) }
+    WM_USER + 9 : If DlgFrm = 0 Then Dummy := WinSetFocus(HWND_DESKTOP, Inp);
     WM_CLOSE :
       Begin
         If Registered Then Disconnect('')

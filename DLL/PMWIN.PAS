@@ -5624,10 +5624,31 @@ Begin
 End;
 
 { --- focus et activation --- }
+
+{ cadre desactive par une boite modale de son programme (fenetre
+  principale sous une boite de dialogue) : rend la boite (cadre visible et
+  actif du meme processus, le plus haut), sinon le cadre lui-meme. Comme
+  dans OS/2, l'activation du cadre desactive passe a sa boite : sans cela,
+  un WinSetFocus tardif vers un controle de la fenetre principale la faisait
+  passer devant la boite, qui restait cachee, et le programme semblait gele }
+Function ModalOf(F : LongInt) : LongInt;
+Var J, B : LongInt;
+Begin
+  ModalOf := F;
+  If (F < 2) Or (WUse[F] = 0) Or (KindOf(F) <> CK_FRAME) Or ((WStyle[F] And WS_DISABLED) = 0) Then Exit;
+  B := -1;
+  For J := 2 To MaxWin - 1 Do
+    If (J <> F) And (WUse[J] <> 0) And (WPar[J] = WPar[F]) And (WPid[J] = WPid[F]) And
+       (KindOf(J) = CK_FRAME) And ((WStyle[J] And (WS_VISIBLE Or WS_DISABLED)) = WS_VISIBLE) Then
+      If (B < 0) Or (WZ[J] > WZ[B]) Then B := J;
+  If B > 1 Then ModalOf := B;
+End;
+
 Procedure Activate(F : LongInt);
 Var Old : LongInt;
 Begin
   If (F < 2) Or (WUse[F] = 0) Then Exit;
+  F := ModalOf(F);
   Old := ActiveWin;
   If Old = F Then Exit;
   ActiveWin := F;
@@ -5642,7 +5663,7 @@ Begin
 End;
 
 Procedure FocusTo(I : LongInt);
-Var Old, F : LongInt;
+Var Old, F, M, S : LongInt;
 Begin
   If (I > 1) And (WUse[I] = 0) Then I := 0;
   Old := FocusWin;
@@ -5650,6 +5671,25 @@ Begin
   If I > 1 Then
   Begin
     F := TopFrame(I);
+    M := ModalOf(F);
+    If M <> F Then
+    Begin
+      { controle d'une fenetre desactivee par une boite modale : la boite
+        garde (ou reprend) l'activation et le focus }
+      If M = ActiveWin Then Exit;
+      F := M;
+      I := M;
+      If WData[M] <> 0 Then
+      Begin
+        S := WIdx(RdL(WData[M] + $18));
+        If (S > 1) And (WUse[S] <> 0) And IsChildOf(S, M) Then I := S;
+      End;
+      If I = Old Then
+      Begin
+        Activate(F);
+        Exit;
+      End;
+    End;
     If (F > 1) And (F <> ActiveWin) Then Activate(F);
     If (KindOf(F) = CK_FRAME) And (WData[F] <> 0) Then WrL(WData[F] + $18, HwOf(I));
   End;
@@ -6345,7 +6385,7 @@ Begin
 End;
 
 Procedure MouseInput(Q : LongInt);
-Var Ev : Array[0..11] Of Byte; Wait, H, Fs, Btn, T, N, Kc, K, Bit, Dn, Up, Dbl, TQ, SzF, SzE : LongInt;
+Var Ev : Array[0..11] Of Byte; Wait, H, Fs, Btn, T, N, Kc, K, Bit, Dn, Up, Dbl, TQ, SzF, SzE, MF, MM : LongInt;
 Begin
   If QMou[Q] = 0 Then
   Begin
@@ -6471,6 +6511,20 @@ Begin
       End;
       If ((Btn And Bit) <> 0) And ((MouseBtn And Bit) = 0) Then
       Begin
+        { clic sur une fenetre desactivee par une boite modale de son
+          programme : la boite repasse devant (comme dans OS/2) }
+        If (T > 1) And (WUse[T] <> 0) And Disabled(T) Then
+        Begin
+          MF := TopFrame(T);
+          MM := ModalOf(MF);
+          If MM <> MF Then
+            If MM <> ActiveWin Then Activate(MM)
+            Else
+            Begin
+              ZTop(MM);
+              InvalWin(MM);
+            End;
+        End;
         If (QDownWin[TQ] = T) And (QLastDown[TQ] = Bit) And (KGetTickCount - QDownTime[TQ] < SysVal[1]) Then
           MouseMsg(Q, T, Dbl, Kc)
         Else MouseMsg(Q, T, Dn, Kc);
