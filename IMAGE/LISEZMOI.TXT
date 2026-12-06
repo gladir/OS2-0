@@ -36,7 +36,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               WORDIUM.EXE, MONSTER.GAT, LETTRE.PDF, EXCELSIO.EXE, BUDGET.XLC,
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
-              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, VIRTUAL.EXE,
+              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, VIRTUAL.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
               TESTDOS.EXE, TESTFKA.EXE, TESTHPFS.EXE, TESTVIO.EXE (et
@@ -1588,6 +1588,24 @@ proxy HTTP_PROXY). Copie de travail dans .pasvn, reglages dans OS2.INI.
 Parametres : SVNCLI dossier ; SVNCLI url dossier ; /CHECKOUT url dossier
 (sans fenetre) ; /USER: /PASS: ; /TEST [urls] (essais sur COM1).
   OS2PC APPS\SVNCLI.PAS                     -> SVNCLI.EXE
+
+Client IRC (IRCCLI.EXE, dossier Outils reseau)
+----------------------------------------------
+Client Internet Relay Chat complet (source APPS\IRCCLI.PAS, un seul
+fichier) aux menus, barre d'outils et boites grises d'OS/2 : canaux et
+conversations privees en onglets, liste des utilisateurs triee par rang
+(menu contextuel : Whois, operateur, parole, expulser, bannir, ignorer),
+sujet et modes du canal, couleurs et mise en forme de mIRC, liste des
+canaux, CTCP, historique et completion (Tab), Alt+1 a Alt+9, journaux
+dans C:\RESEAU\IRC\. Connexion en clair (6667) ou par TLS (6697,
+TLS32.DLL), mot de passe du serveur, CAP LS 302, SASL PLAIN,
+reconnexion automatique, controle du debit des envois. Boite Connexion :
+Libera.Chat, OFTC, EFnet, IRCnet, Undernet, DALnet, QuakeNet, Rizon,
+Snoonet ou serveur personnalise. Reglages dans OS2.INI ; les mots de
+passe ne sont jamais enregistres. /help ouvre la liste des commandes.
+TLS32.DLL exporte aussi TLSPENDING (octets deja recus que select() ne
+voit plus sur la socket).
+  OS2PC APPS\IRCCLI.PAS                     -> IRCCLI.EXE
 
 Serveur Web (WEBSRV.EXE, dossier Outils reseau)
 -----------------------------------------------

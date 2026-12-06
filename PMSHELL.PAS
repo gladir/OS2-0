@@ -198,6 +198,8 @@ Const
   IC_CHAIRGUN = 138; IC_COMSOL = 139; IC_OPENVSP = 140; IC_CEMGEMS = 141;
   { dossier Science : Math (MATHEMATICA.PAS du depot MATHIX) }
   IC_MATH = 142;
+  { Outils reseau : Client IRC (APPS/IRCCLI.PAS) }
+  IC_IRCCLI = 143;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1623,7 +1625,7 @@ Begin
           Dummy := NewItem(V, IC_FOLDER, OB_TECHNO, 'Technologie', '');
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
-           FileExists('C:\SSHSRV.EXE') Then
+           FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -1851,6 +1853,10 @@ Begin
           Dummy := NewItem(V, IC_GITCLI, OB_GAME, 'Client GitHub', 'C:\GITCLI.EXE');
         If FileExists('C:\SVNCLI.EXE') Then
           Dummy := NewItem(V, IC_SVNCLI, OB_GAME, 'Client SVN', 'C:\SVNCLI.EXE');
+        { Client IRC (Internet Relay Chat : plusieurs reseaux, canaux,
+          conversations privees, TLS, SASL, couleurs de mIRC, APPS/IRCCLI.PAS) }
+        If FileExists('C:\IRCCLI.EXE') Then
+          Dummy := NewItem(V, IC_IRCCLI, OB_GAME, 'Client IRC', 'C:\IRCCLI.EXE');
         { Serveur Web (HTTP, HTTPS, PSP, ASP) et sa console dans le style
           d'IIS (APPS/WEBSRV.PAS) }
         If FileExists('C:\WEBSRV.EXE') Then
@@ -4016,6 +4022,27 @@ Begin
         GDisc(Hps, X + 12, Y + 16, 3, CLR_RED);
         GDisc(Hps, X + 12, Y + 25, 3, CLR_RED);
         GDisc(Hps, X + 22, Y + 23, 3, CLR_GREEN);
+      End;
+    IC_IRCCLI :
+      Begin
+        { Client IRC : bulle blanche avec le # d'un canal (bleu) et bulle
+          jaune de reponse avec trois points }
+        FBox(Hps, X + 1, Y + 13, X + 21, Y + 30, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 13, X + 3, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 8, X + 10, Y + 13, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 13, X + 9, Y + 13, CLR_WHITE);
+        GLn(Hps, X + 8, Y + 16, X + 10, Y + 27, CLR_BLUE);
+        GLn(Hps, X + 9, Y + 16, X + 11, Y + 27, CLR_BLUE);
+        GLn(Hps, X + 13, Y + 16, X + 15, Y + 27, CLR_BLUE);
+        GLn(Hps, X + 14, Y + 16, X + 16, Y + 27, CLR_BLUE);
+        GLn(Hps, X + 5, Y + 19, X + 18, Y + 19, CLR_BLUE);
+        GLn(Hps, X + 5, Y + 24, X + 18, Y + 24, CLR_BLUE);
+        FBox(Hps, X + 12, Y + 3, X + 30, Y + 15, CLR_YELLOW, CLR_BLACK);
+        GLn(Hps, X + 25, Y + 3, X + 28, Y + 0, CLR_BLACK);
+        GLn(Hps, X + 28, Y + 0, X + 28, Y + 3, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 9, 1, CLR_DARKBLUE);
+        GDisc(Hps, X + 21, Y + 9, 1, CLR_DARKBLUE);
+        GDisc(Hps, X + 26, Y + 9, 1, CLR_DARKBLUE);
       End;
     IC_WEBDEV :
       Begin
