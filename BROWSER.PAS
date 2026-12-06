@@ -165,7 +165,9 @@ Const
   ID_DOK = 1; ID_DCANCEL = 2; ID_DEF = 20; ID_DLIST = 21; ID_DDEL = 22;
 
   { --- limites (corrections de robustesse) --- }
-  HTTP_UA = 'Mozilla/4.0 (compatible; OS/2-0 Navigateur Web 1.0; OS/2)';
+  { Mozilla/5.0 : les sites (Google...) refusent les navigateurs qui
+    s'annoncent en Mozilla/4.0 ("Mettez a jour votre navigateur") }
+  HTTP_UA = 'Mozilla/5.0 (OS/2; Warp 3) OS2-Zero/1.0 (Navigateur Web)';
   REFRESH_MAX = 20;                { <meta refresh> enchaines au plus (anti-boucle) }
   ARENA_SIZE = 12582912;          { 12 Mo par page : arbre, textes, mise en page, images }
   SRC_MAX = 4194304;              { corps de reponse : 4 Mo au plus }
@@ -3410,9 +3412,12 @@ Begin
           End;
         End;
     End;
-    { contenu brut : script, style, textarea, title, xmp }
+    { contenu brut : script, style, textarea, title, xmp ; noscript aussi,
+      comme dans un navigateur dont les scripts sont actifs (norme HTML) :
+      sinon un <meta http-equiv="refresh"> qu'il contient (Google : "Activez
+      JavaScript") etait suivi avant que les scripts de la page s'executent }
     If (Tg = TAG_SCRIPT) Or (Tg = TAG_STYLE) Or (Tg = TAG_TEXTAREA) Or (Tg = TAG_TITLE) Or (Nm = 'xmp') Or
-       (Nm = 'plaintext') Then
+       (Nm = 'plaintext') Or (Tg = TAG_NOSCRIPT) Then
     Begin
       If SelfClose Then Continue;
       Ve := FindRawEnd(I, Nm);
@@ -3425,7 +3430,7 @@ Begin
           If DocTitle = '' Then DocTitle := TrimS(ArGet(T^.Txt, T^.TLen));
         End;
       End
-      Else AppendChild(N, MakeText(I, Ve, (Tg <> TAG_STYLE) And (Tg <> TAG_SCRIPT)));
+      Else AppendChild(N, MakeText(I, Ve, (Tg <> TAG_STYLE) And (Tg <> TAG_SCRIPT) And (Tg <> TAG_NOSCRIPT)));
       { sauter </nom> }
       K := Ve;
       While (K < SrcLen) And (SrcCh(K) <> 62) Do Inc(K);
@@ -5538,7 +5543,7 @@ Begin
                  (T = TAG_META) Or (T = TAG_LINK) Or (T = TAG_BASE) Or (T = TAG_MAP) Or (T = TAG_AREA) Or
                  (T = TAG_OPTION) Or (T = TAG_OPTGROUP) Or (T = TAG_AUDIO) Or (T = TAG_VIDEO) Or
                  (T = TAG_CANVAS) Or (T = TAG_SVG) Or (T = TAG_EMBED) Or (T = TAG_OBJECT) Or (T = TAG_COLGROUP) Or
-                 (T = TAG_COL) Or (T = TAG_DIALOG);
+                 (T = TAG_COL) Or (T = TAG_DIALOG) Or (T = TAG_NOSCRIPT);
 End;
 
 Function FontScale(Size : LongInt) : LongInt;
@@ -49834,8 +49839,9 @@ Begin
   BwHostFn(H, 'parseDocument', H_PARSEDOC, 2);
   BwHostFn(H, 'newDocument', H_NEWDOC, 0);
   BwHostFn(H, 'moFlag', H_MOFLAG, 1);
-  BwStrR(V, 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ' +
-            'Chrome/120.0.0.0 Safari/537.36 Pasdows/95');
+  { navigator.userAgent : le meme que l'en-tete User-Agent (un site qui
+    compare les deux, comme la verification de Google, sinon les refuse) }
+  BwStrR(V, HTTP_UA);
   JxDefData(H, JxAtomP('ua'), V, JP_WEC);
   JxObjV(V, BwDoc);
   JxDefData(H, JxAtomP('doc'), V, JP_WEC);
@@ -49910,7 +49916,8 @@ Begin
   Root^.Js := BwDoc;
 End;
 
-{ evenement Ev sur N (Nil : la fenetre) ; faux si annule (preventDefault) }
+{ evenement Ev sur N (Nil : la fenetre) ; faux si annule (preventDefault),
+  vrai sinon, comme dispatchEvent : l'action par defaut suit si vrai }
 Function JsFire(N : PNode; Ev : String) : Boolean;
 Var A0, A1, A2, R : TJx;
 Begin
@@ -50343,6 +50350,11 @@ Begin
       GBoxO(X, Yb, X + W - 1, Yt, 0);
       Bevel(X + 1, Yb + 1, X + W - 2, Yt - 1, True);
       S := CtlLabel(K);
+      { libelle plus large que le bouton (case de tableau etroite) : coupe
+        a droite ; centre, il debordait a gauche et son debut etait efface
+        par le dessin voisin ("erche Google" pour "Recherche Google") }
+      M := MaxI(0, (W - 6) Div 8);
+      If Length(S) > M Then S := Copy(S, 1, M);
       TextS(X + (W - Length(S) * 8) Div 2, Yt - (H - 16) Div 2, S, 0);
     End;
   End;
@@ -51044,14 +51056,19 @@ Var Old, K, J, N, Ni : LongInt;
 Begin
   JsRescan := False;
   N := NCtls;
-  Old := ArAlloc(N * 16 + 16);
+  Old := ArAlloc(N * 20 + 20);
   If Old = 0 Then Exit;
   For K := 0 To N - 1 Do
   Begin
-    WrL(Old + K * 16, LongInt(CtNode[K]));
-    WrL(Old + K * 16 + 4, Ord(CtChk[K]));
-    WrL(Old + K * 16 + 8, CtSel[K]);
-    WrL(Old + K * 16 + 12, ArStr(CtVal[K]));
+    WrL(Old + K * 20, LongInt(CtNode[K]));
+    WrL(Old + K * 20 + 4, Ord(CtChk[K]));
+    WrL(Old + K * 20 + 8, CtSel[K]);
+    { ArStr range les caracteres seuls, sans octet de longueur : la longueur
+      est gardee a part (lue autrefois dans le premier caractere, les
+      valeurs restaurees perdaient leurs premiers caracteres : champs caches
+      hl=fr, gbv=1 de Google envoyes vides) }
+    WrL(Old + K * 20 + 12, ArStr(CtVal[K]));
+    WrL(Old + K * 20 + 16, Length(CtVal[K]));
   End;
   Ni := NImgs;
   NForms := 0; NCtls := 0;
@@ -51059,11 +51076,11 @@ Begin
   InitSelects;
   For J := 0 To NCtls - 1 Do
     For K := 0 To N - 1 Do
-      If RdL(Old + K * 16) = LongInt(CtNode[J]) Then
+      If RdL(Old + K * 20) = LongInt(CtNode[J]) Then
       Begin
-        CtChk[J] := RdL(Old + K * 16 + 4) <> 0;
-        CtSel[J] := RdL(Old + K * 16 + 8);
-        If RdL(Old + K * 16 + 12) <> 0 Then CtVal[J] := ArGet(RdL(Old + K * 16 + 12) + 1, RdB(RdL(Old + K * 16 + 12)));
+        CtChk[J] := RdL(Old + K * 20 + 4) <> 0;
+        CtSel[J] := RdL(Old + K * 20 + 8);
+        If RdL(Old + K * 20 + 12) <> 0 Then CtVal[J] := ArGet(RdL(Old + K * 20 + 12), RdL(Old + K * 20 + 16));
       End;
   { nouvelles images a charger }
   If (NImgs > Ni) And LoadImages And (LoadingImg = 0) And (FBusy = 0) Then
@@ -51579,7 +51596,7 @@ Begin
   If JsHasHandler(N, 'submit') Then
   Begin
     SetJsPage;
-    If JsFire(N, 'submit') Then
+    If Not JsFire(N, 'submit') Then
     Begin
       JsAfterRun;
       Exit;
@@ -51765,7 +51782,9 @@ Begin
       End;
     CT_SUBMIT, CT_IMAGE : SubmitForm(K);
     CT_RESET : ResetForm(K);
-    CT_BUTTON : SetStatus('Ce bouton demande JavaScript, qui n''est pas pris en charge.');
+    { <input type="button"> / <button type="button"> : aucune action par
+      defaut, l'evenement click des scripts (ViewClick) a deja ete envoye }
+    CT_BUTTON : ;
   End;
   RedrawView;
 End;
@@ -51893,7 +51912,7 @@ Begin
   If Tgt <> Nil Then
   Begin
     SetJsPage;
-    If JsFire(Tgt, 'click') Then
+    If Not JsFire(Tgt, 'click') Then
     Begin
       JsAfterRun;
       Exit;
@@ -51908,7 +51927,7 @@ Procedure ClickElem(N : PNode);
 Var K : LongInt;
 Begin
   If N = Nil Then Exit;
-  If JsFire(N, 'click') Then Exit;
+  If Not JsFire(N, 'click') Then Exit;
   K := N^.Aux - 1;
   If (K >= 0) And (K < NCtls) And (CtNode[K] = N) Then DefaultClick(K, '', False)
   Else If (N^.Tag = TAG_A) And HasAttr(N, 'href') Then DefaultClick(-1, ResolveUrl(BaseUrl, GetAttr(N, 'href')), False);

@@ -3244,6 +3244,27 @@ Le navigateur était devenu le maillon faible : <b>www.gladir.com</b> y était �
 
 Comparée dans Chromium, la même page a la même structure (bandeau, logo, cases, rubriques, image, statistiques) ; les différences tiennent à la police unique de PM (8 × 16, sans les polices proportionnelles du Web) et à la palette de 16 couleurs. Le cadre <code>&lt;iframe&gt;</code> des nouvelles est remplacé par un lien <code>[Cadre : ...]</code>.
 
+<h4>Formulaires et recherche sur Google</h4>
+
+Essayés après la fusion, les formulaires ne fonctionnaient plus : un clic dans un champ ne lui donnait pas la saisie (la barre d'espace faisait défiler la page) et ni Entrée ni le bouton d'envoi ne partaient. La fonction <code>JsFire</code> du moteur Jx rend <b>vrai si l'événement n'est pas annulé</b> (comme <code>dispatchEvent</code>), alors que le clic, l'envoi d'un formulaire et <code>element.click()</code>, hérités de l'ancien navigateur, la lisaient à l'envers : tout clic sur un élément passait pour annulé par un script. Les autres défauts trouvés en cherchant sur Google :
+
+<ul>
+	<li><b>Champs cachés tronqués</b> : après l'exécution des scripts, les contrôles sont relevés de nouveau et les valeurs déjà saisies restaurées ; la longueur était lue dans le premier caractère de la copie (<code>ArStr</code> n'a pas d'octet de longueur). Les valeurs perdaient leurs premiers caractères : <code>hl=fr</code>, <code>source=hp</code> et <code>gbv=1</code> de Google partaient vides.</li>
+	<li><b>&lt;noscript&gt;</b> est maintenant du texte brut non affiché, comme dans un navigateur dont les scripts sont actifs (norme HTML) : le <code>&lt;meta http-equiv="refresh"&gt;</code> qu'il contient (page « Activez JavaScript pour continuer à rechercher » de Google) était suivi avant l'exécution des scripts de la page.</li>
+	<li><b>User-Agent</b> <code>Mozilla/5.0 (OS/2; Warp 3) OS2-Zero/1.0</code>, le même dans l'en-tête HTTP et dans <code>navigator.userAgent</code> : Google répondait « Mettez à jour votre navigateur » à l'ancien <code>Mozilla/4.0</code>.</li>
+	<li><b>Libellé de bouton</b> plus large que le bouton : coupé à droite au lieu de déborder à gauche (« erche Google »). Un <code>&lt;input type="button"&gt;</code> ne dit plus que JavaScript n'est pas pris en charge.</li>
+	<li><b>Alt+Flèche gauche / droite</b> (Précédent, Suivant) : PMWIN ne traduisait pas les codes étendus d'Alt+touches de déplacement (97h-A3h) ni ceux de Ctrl+Haut, Bas, Inser, Suppr en touches virtuelles.</li>
+</ul>
+
+Vérifié dans QEMU avec un petit serveur d'écho : un formulaire GET (<code>/search?q=os2+warp</code>, par Entrée ou par le bouton) et un formulaire POST (texte, case à cocher, liste, zone de texte : <code>nom=GladirXY&amp;ok=on&amp;lang=en&amp;txt=abc</code>) partent correctement, et le formulaire d'une copie locale de la page d'accueil de Google envoie tous ses champs (<code>hl=fr&amp;source=hp&amp;q=...&amp;btnG=Recherche+Google&amp;iflsig=...&amp;gbv=2</code>, <code>gbv=2</code> étant écrit par le script de la page ; <code>biw</code> et <code>bih</code>, la taille de la fenêtre, restent vides). Sur le vrai Google, la recherche part, mais le serveur de Google répond depuis l'environnement d'essai (adresse d'un centre de données) par sa page « Nos systèmes ont détecté un trafic exceptionnel » (erreur 429) : c'est un blocage de l'adresse IP par Google, pas un défaut du navigateur, et le défi JavaScript de la page de résultats n'a donc pas pu être essayé.
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/WEB_FORMULAIRE.png" width="400" alt="Navigateur Web : formulaire rempli"><br><i>Formulaire d'essai : champ Nom modifié au clavier, case cochée, liste, zone de texte</i></td>
+		<td align="center"><img src="IMAGE/WEB_FORMULAIRE_POST.png" width="400" alt="Navigateur Web : réponse du serveur au formulaire POST"><br><i>Réponse du serveur d'écho : le corps POST reçu</i></td>
+	</tr>
+</table>
+
 <h3>Pascal Developer (PASDEV.PAS) et dossier Developer Kit</h3>
 
 Le bureau a maintenant un dossier <b>Developer Kit</b> qui contient <b>Pascal Developer</b> (PASDEV.EXE), un environnement de développement intégré Pascal dans l'esprit de Borland Pascal, mais avec l'apparence d'OS/2 :

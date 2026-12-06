@@ -2593,6 +2593,18 @@ ramasse-miettes) cedent le processeur au moins toutes les 40 ms
 (DosSleep(0)), la souris reste libre et Echap arrete un script sans fin.
 os2pc -DBWTRACE BROWSER.PAS ecrit sur COM1 tout gel de plus de 120 ms.
 
+Navigateur Web : formulaires et recherche sur Google
+----------------------------------------------------
+Un clic dans un champ de formulaire lui donne la saisie, Entree ou le
+bouton d'envoi envoient le formulaire (GET ou POST) : l'evenement click
+des scripts n'est plus pris pour annule. Les valeurs des champs caches
+sont gardees entieres apres l'execution des scripts ; <noscript> n'est
+plus affiche ni suivi (son meta refresh) puisque JavaScript est actif ;
+User-Agent Mozilla/5.0 (OS/2; Warp 3) OS2-Zero/1.0 ; Alt+Fleche gauche
+et droite (Precedent, Suivant) fonctionnent. Sur Google, la recherche
+part ; depuis l'adresse d'un centre de donnees, Google peut repondre par
+sa page "trafic exceptionnel" (erreur 429), un blocage de l'adresse IP.
+
 Bloc-notes (NOTEPAD.EXE, dossier Productivite)
 ----------------------------------------------
 Le Bloc-notes de Pasdows 95 porte vers l'API d'OS/2 (source
