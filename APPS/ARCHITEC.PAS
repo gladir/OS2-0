@@ -606,7 +606,7 @@ Begin
     '00h, KBDCALLS 0C80000h|MOUCALLS 00F40000h, MONCALLS|SESMGR 41, NLS, MSG, QUECALLS|NAMPIPES' +
     ', FKA, RMINFO, LIBUNI');
   ArCmd('B|320|96|306|97|T|R'#130'seau et multim'#130'dia|TCPIP32 29 exp. -> NETREQUEST (ord 1)|  E1000, PCNE' +
-    'T, ENA, XENNET|TLS32 6 exp. : client TLS 1.3 / 1.2|MDM 13 exp. -> AUDIOSTRATEGY (ord. 1)| ' +
+    'T, ENA, XENNET|TLS32 7 exp. : client TLS 1.3 / 1.2|MDM 13 exp. -> AUDIOSTRATEGY (ord. 1)| ' +
     ' ICHAUDIO, ESAUDIO, SBAUDIO');
   ArCmd('B|6|200|306|82|Y|Syst'#138'mes de fichiers (.IFS)|HPFS 00E00000h, NTFS 00A60000h|  43 points FS' +
     '_* chacun|SMB (TCPIP32), VBOXSF (HGCM)|appellent FSH_DoVolIO du noyau');

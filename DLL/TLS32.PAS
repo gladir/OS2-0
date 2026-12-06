@@ -54,7 +54,13 @@ Library TLS32;
                                fermer par soclose)
     TLSERROR(PBuf, Cb)         texte de la derniere erreur (ASCIIZ)
     TLSINFO(H)                 version (0304h TLS 1.3, 0303h TLS 1.2)
-                               shl 16 or suite (1301h, C02Fh, C02Bh) }
+                               shl 16 or suite (1301h, C02Fh, C02Bh)
+    TLSPENDING(H)              octets deja recus de la socket et pas encore
+                               rendus par TLSRECV (texte clair en attente,
+                               enregistrements dans le tampon) : un client
+                               qui scrute la socket par select() doit
+                               appeler TLSRECV tant que ce nombre n'est pas
+                               nul, la socket n'etant plus lisible }
 
 Function Send(S, B, L, F : LongInt) : LongInt; External 'TCPIP32' Name 'send';
 Function Recv(S, B, L, F : LongInt) : LongInt; External 'TCPIP32' Name 'recv';
@@ -1586,13 +1592,21 @@ Begin
   TlsInfo := (TVer Shl 16) Or TSuite;
 End;
 
+{ octets en attente dans la DLL (voir TLSPENDING en tete du fichier) }
+Function TlsPending(H : LongInt) : LongInt;
+Begin
+  If TState <> 1 Then TlsPending := 0
+  Else TlsPending := (PlN - PlP) + (NetN - NetP);
+End;
+
 Exports
   TlsOpen Index 1 Name 'TLSOPEN',
   TlsSend Index 2 Name 'TLSSEND',
   TlsRecv Index 3 Name 'TLSRECV',
   TlsClose Index 4 Name 'TLSCLOSE',
   TlsError Index 5 Name 'TLSERROR',
-  TlsInfo Index 6 Name 'TLSINFO';
+  TlsInfo Index 6 Name 'TLSINFO',
+  TlsPending Index 7 Name 'TLSPENDING';
 
 BEGIN
   TlsInitTables;
