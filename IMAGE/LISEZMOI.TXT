@@ -36,7 +36,8 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               WORDIUM.EXE, MONSTER.GAT, LETTRE.PDF, EXCELSIO.EXE, BUDGET.XLC,
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
-              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, VIRTUAL.EXE,
+              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE,
+              VIRTUAL.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
               TESTDOS.EXE, TESTFKA.EXE, TESTHPFS.EXE, TESTVIO.EXE (et
@@ -1606,6 +1607,27 @@ passe ne sont jamais enregistres. /help ouvre la liste des commandes.
 TLS32.DLL exporte aussi TLSPENDING (octets deja recus que select() ne
 voit plus sur la socket).
   OS2PC APPS\IRCCLI.PAS                     -> IRCCLI.EXE
+
+Client Usenet (NNTPCLI.EXE, dossier Outils reseau)
+--------------------------------------------------
+Lecteur de nouvelles Usenet (protocole NNTP, RFC 3977 ; source
+APPS\NNTPCLI.PAS, un seul fichier) aux menus, barre d'outils et boites
+grises d'OS/2. Trois volets : groupes abonnes et non lus, liste des
+articles en fils de discussion (tri par date, numero, sujet ou auteur,
+clic sur l'en-tete d'une colonne), article avec citations en couleur.
+MIME (quoted-printable, base64, multipart, HTML ramene a du texte),
+UTF-8 et Latin-1 vers la page de codes 850, en-tetes RFC 2047, pieces
+jointes MIME et uuencode enregistrees dans C:\RESEAU\NEWS\PJ\.
+Connexion en clair (119) ou par TLS (563, TLS32.DLL), AUTHINFO USER/PASS,
+OVER ou XOVER, reconnexion automatique. Abonnements parmi tous les
+groupes du serveur (filtre, motifs comme comp.os.*). Redaction d'un
+article ou d'une reponse citee (editeur avec retour a la ligne a 72
+colonnes), signature, envoi en UTF-8, brouillon garde si le serveur
+refuse, annulation de son propre article. Touches : N ou Espace (non lu
+suivant), P, T, M, K, C, R, Ctrl+N, F5, Tab. Marques de lecture par
+serveur au format .newsrc (C:\RESEAU\NEWS\serveur.RC). Reglages dans
+OS2.INI ; le mot de passe n'est jamais enregistre.
+  OS2PC APPS\NNTPCLI.PAS                    -> NNTPCLI.EXE
 
 Serveur Web (WEBSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
