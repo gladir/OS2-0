@@ -73,6 +73,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de demander ou de changer les attributs d'un fichier.</td>
 		</tr>
 		<tr>
+			<td><b>BACKUP.PAS</b></td>
+			<td>Cette commande permet de sauvegarder des fichiers sur disquettes (A:, plusieurs disquettes au besoin, un fichier trop gros est coupé) ou dans le répertoire \BACKUP d'une unité de disque dur, au format BACKUP.nnn / CONTROL.nnn de DOS 3.3 et d'OS/2 (/S, /M, /A, /D:, /T:, /F:, /L).</td>
+		</tr>
+		<tr>
 			<td><b>BROWSER.PAS</b></td>
 			<td>Navigateur Web de Presentation Manager avec l'apparence d'OS/2 Warp 3 (adapté du BROWSER.PAS de DEV-COOLS) : HTML, CSS, JavaScript, images GIF, PNG, JPEG et BMP, code source, codes QR, menu contextuel et outils de développement F12 (Inspecteur, Débogueur, Éditeur de style, Console, Réseau). Depuis 2026 : rendu CSS 2, moteur JavaScript Jx (ECMAScript 2025) et cookies RFC 6265 repris du BROWSER.PAS de Pasdows95, sans jamais geler le bureau.</td>
 		</tr>
@@ -103,6 +107,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>COPYDISK.PAS</b></td>
 			<td>Copie de disque (dossier Système OS2-Zero du bureau, menu « Copier le disque... » des lecteurs) : copie secteur par secteur d'une disquette, d'une partition de disque dur ou de clé USB, ou d'un fichier image vers une autre unité ou un fichier image, avec un seul lecteur de disquettes (changement de disquette), vérification de la copie et progression sans figer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>CREATEDD.PAS</b></td>
+			<td>Cette commande permet de préparer une disquette de vidage (<code>CREATEDD A:</code>) : étiquette DUMP DISK 1 et fichier DUMPDATA.001 qui occupe tout l'espace libre en amas consécutifs, avec un en-tête signé 'OS2ZDUMP'.</td>
 		</tr>
 		<tr>
 			<td><b>CURL.PAS</b></td>
@@ -375,6 +383,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>REPLACE.PAS</b></td>
 			<td>Cette commande permet de remplacer un fichier. Cette commande est un équivalent du DOS.</td>
+		</tr>
+		<tr>
+			<td><b>RESTORE.PAS</b></td>
+			<td>Cette commande permet de restaurer les fichiers sauvegardés par BACKUP, à leur chemin d'origine, depuis des disquettes (demandées une par une, parties recollées) ou une unité de disque dur (/S, /P, /M, /N, /B:, /A:, /E:, /L:).</td>
 		</tr>
 		<tr>
 			<td><b>SCANDISK.PAS</b></td>
@@ -921,6 +933,58 @@ CHKDSK n'a trouvé aucune erreur sur le disque.
 Dans une session DOS, deux COMMAND imbriqués, EXIT revient au niveau 2, puis EXIT_VDM ferme toute la session (« C:\COMMAND.COM termine (code 0) », « fin de la machine virtuelle » dans le journal du noyau) :
 
 <img width="720" height="400" alt="OS2-Zero : session DOS avec COMMAND imbriqués avant EXIT_VDM" src="IMAGE/EXITVDM.png" />
+
+<h3>Commandes BACKUP, RESTORE et CREATEDD</h3>
+
+Les commandes <b>BACKUP</b> et <b>RESTORE</b> sauvegardent et restaurent des fichiers au format de DOS 3.3 et d'OS/2 : chaque disquette (ou le répertoire <code>\BACKUP</code> d'une unité de disque dur) reçoit <b>BACKUP.nnn</b>, le contenu des fichiers mis bout à bout, et <b>CONTROL.nnn</b>, leur description. Le format est décrit octet par octet dans l'en-tête de BACKUP.PAS : en-tête de 139 octets, bloc de 70 octets par répertoire, entrée de 34 octets par fichier.
+
+<pre>
+BACKUP [[unité:]chemin]nomfic [unitécible:] [/S] [/M] [/A] [/D:jj-mm-aa] [/T:hh:mm:ss] [/F:taille] [/L[:nomfich]]
+RESTORE unitésource: [unitécible:][chemin]nomfic [/S] [/P] [/M] [/N] [/B:jj-mm-aa] [/A:jj-mm-aa] [/E:hh:mm:ss] [/L:hh:mm:ss]
+CREATEDD A:
+</pre>
+
+<ul>
+	<li><b>Disquettes</b> : BACKUP écrit lui-même le FAT12 de la disquette A: en secteurs bruts (<code>KrnDiskCtl</code> 20). Il formate une disquette vierge (ou toujours avec <code>/F:360|720|1200|1440|2880</code>), écrit l'étiquette « BACKUP  nnn », coupe un fichier trop gros pour la place qui reste et demande la disquette suivante. <code>/A</code> ajoute à la dernière disquette d'un jeu.</li>
+	<li><b>Disque dur</b> : les fichiers vont dans <code>X:\BACKUP\</code> ; la place nécessaire est vérifiée avant d'effacer une ancienne sauvegarde (SYS0112 sinon).</li>
+	<li><b>Sélection</b> : <code>/S</code> sous-répertoires, <code>/M</code> fichiers modifiés (bit archive, effacé ensuite), <code>/D:</code> et <code>/T:</code> date et heure ; <code>/L</code> tient un journal (numéro de disquette et chemin de chaque fichier). Les noms longs de HPFS, qui n'existent pas dans le format, sont signalés et ignorés.</li>
+	<li><b>RESTORE</b> remet les fichiers à leur chemin d'origine sur l'unité cible, avec leur date, leur heure et leurs attributs ; il demande les disquettes dans l'ordre et refuse la mauvaise ; <code>/P</code> demande avant de remplacer un fichier en lecture seule ou plus récent, <code>/M</code> et <code>/N</code> ne remettent que les fichiers modifiés ou effacés, ou absents. L'option /F de RESTORE d'OS/2 n'est pas gérée (SYS0087).</li>
+	<li><b>CREATEDD</b> prépare une disquette de vidage : étiquette « DUMP DISK 1 » et fichier <b>DUMPDATA.001</b> qui occupe tout l'espace libre en amas consécutifs, avec un en-tête signé 'OS2ZDUMP' (date, premier secteur, nombre de secteurs, géométrie, somme de contrôle). Le noyau n'écrit pas encore de vidage sur cette disquette : il lui faudrait un déclencheur (TRAP ou Ctrl+Alt+Verr Num deux fois) et un pilote de disquette sans interruptions ; c'est décrit dans l'en-tête de CREATEDD.PAS. Le vidage d'un processus arrêté par une exception se fait en attendant par DUMPPROCESS (fichier PDUMP.nnn).</li>
+	<li>Le lecteur B: n'est pas géré (le noyau n'a qu'un lecteur de disquettes).</li>
+</ul>
+
+Essais dans QEMU (console COM1, disquettes changées par le moniteur) : sauvegarde de six fichiers (dont un de 2,8 Mo et un de 300 Ko) sur trois disquettes de 1,44 Mo, relues sous Linux (<code>fsck.fat</code> sans erreur ; les fichiers recollés depuis CONTROL et BACKUP sont identiques aux originaux), puis restauration sur une autre unité, comparée par COMP. Sauvegarde sur le disque virtuel E:, RESTORE /N, /P et /M, /A sur disquette, /F:720, disquette protégée en écriture (SYS0019), CREATEDD sur disquette vierge et formatée.
+
+<pre>
+[C:\]BACKUP C:\BKT\*.* A: /S /L
+...
+*** Sauvegarde sur la disquette n° 3 ***
+\BKT\SUB\MID.DAT
+\BKT\SUB\DEEP\DEEP.TXT
+6 fichier(s) sauvegardé(s) sur 3 disquette(s).
+Journal : C:\BACKUP.LOG
+[C:\]DIR A:
+BACKUP.003            261302 2026-12-07 20:34
+CONTROL.003              347 2026-12-07 20:34
+[C:\]TYPE C:\BACKUP.LOG
+07-12-2026  20:34:24
+001  \BKT\LETTRE.TXT
+001  \BKT\RO.TXT
+001  \BKT\VIDE.TXT
+001  \BKT\SUB\BIG.BIN
+002  \BKT\SUB\MID.DAT
+003  \BKT\SUB\DEEP\DEEP.TXT
+
+[C:\]RESTORE A: E:\BKT\*.* /S
+...
+*** Disquette n° 3 ***
+\BKT\SUB\DEEP\DEEP.TXT
+6 fichier(s) restauré(s).
+[C:\]DIR E:\BKT\SUB
+BIG.BIN              2864640 2026-12-07 20:22
+DEEP         &lt;DIR&gt;           2026-12-07 20:35
+MID.DAT               300001 2026-12-07 20:22
+</pre>
 
 <h3>Système de fichiers HPFS.IFS</h3>
 

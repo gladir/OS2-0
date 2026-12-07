@@ -626,6 +626,20 @@ premiere ligne d'un fichier de commandes le passe a un autre
 interpreteur. Dans une session DOS, EXIT_VDM ferme toute la session,
 meme depuis un COMMAND imbrique (EXIT ne quitte qu'un niveau).
 
+BACKUP, RESTORE et CREATEDD
+---------------------------
+BACKUP source [cible:] [/S] [/M] [/A] [/D:jj-mm-aa] [/T:hh:mm:ss]
+[/F:taille] [/L[:fichier]] sauvegarde des fichiers au format de DOS 3.3
+et d'OS/2 (BACKUP.nnn et CONTROL.nnn) sur des disquettes A: (formatees
+au besoin, un fichier trop gros est coupe sur la suivante) ou dans le
+repertoire \BACKUP d'une unite de disque dur. RESTORE source: [cible:]
+[chemin]fichiers [/S] [/P] [/M] [/N] [/B:] [/A:] [/E:] [/L:] remet les
+fichiers a leur chemin d'origine, avec date, heure et attributs. Les
+noms longs de HPFS ne sont pas sauvegardes (signales). CREATEDD A:
+prepare une disquette de vidage (DUMP DISK 1, fichier DUMPDATA.001) ;
+le noyau n'y ecrit pas encore de vidage (voir DUMPPROCESS pour le
+vidage d'un processus).
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,
