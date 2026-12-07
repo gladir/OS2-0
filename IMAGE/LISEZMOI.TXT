@@ -3112,6 +3112,29 @@ Bureau - Developer Kit - Visual Pascal, ou VP fichier.VPP.
   - VP /EXEMPLE CALCULATRICE /MAKE D:\CALC.EXE /LOG D:\VP.LOG : generer et
     compiler sans intervention (essais automatiques) ; /RUN : executer.
 
+GW-BASIC (GWBASIC.EXE, dossier Developer Kit)
+---------------------------------------------
+Interpreteur GW-BASIC du depot GWBASIC-0 (GWBASIC.PAS, version 0.83)
+porte sur Presentation Manager ; source APPS/GWBASIC.PAS, un seul
+fichier compile par OS2PC. Bureau - Developer Kit - GW-BASIC, ou
+GWBASIC fichier.BAS (execute le programme).
+  - ecran : texte de 80 ou 40 colonnes sur 25 lignes (police de la carte
+    VGA), ligne des touches de fonction, graphiques SCREEN 1 et 7
+    (320 x 200), 2 et 8 (640 x 200), 9 (640 x 350) en 16 couleurs, dans
+    une image en memoire recopiee dans la fenetre ;
+  - menus d'OS/2 : Fichier (Nouveau, Ouvrir..., Enregistrer, Enregistrer
+    sous..., Quitter), Edition (Copier l'ecran, Coller), Programme
+    (Lister, Executer, Continuer, Interrompre, Trace, Effacer l'ecran),
+    Options (touches de fonction, 80 ou 40 colonnes, mode texte), Aide ;
+    les commandes des menus sont tapees a l'invite Ok (LOAD, SAVE, RUN...);
+  - Ctrl+C ou Ctrl+Pause interrompt le programme ; fermer la fenetre
+    propose d'enregistrer un programme modifie ;
+  - BEEP, SOUND et PLAY : carte son (MDM.DLL) ou haut-parleur ; SHELL :
+    CMD.EXE dans une fenetre OS/2 ; LPRINT et LLIST : fichier GWBASIC.PRN ;
+  - exemples dans C:\GWBASIC (GW-BASIC s'y place quand il est lance sans
+    fichier) : TABLE.BAS, DEVINE.BAS, FONCTION.BAS, DEMOEGA.BAS,
+    SPIRALE.BAS, MUSIQUE.BAS.
+
 Pascal Developer (PASDEV.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Environnement de developpement Pascal (source PASDEV.PAS), dans l'esprit

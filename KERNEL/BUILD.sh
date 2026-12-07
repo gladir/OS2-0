@@ -481,6 +481,15 @@ Exemples CEMGEMS "$ROOT"/IMAGE/CEMGEMS/*.CGM
 echo "== Math (OS2PC : APPS/MATH.PAS, d'apres MATHEMATICA.PAS du depot MATHIX)"
 "$W/os2pc" -Q "$ROOT/APPS/MATH.PAS" "$W/cd/MATH.EXE" > "$W/MATH.log" 2>&1 || { cat "$W/MATH.log"; exit 1; }
 Exemples MATH "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB
+# Dossier Developer Kit : GW-BASIC (GWBASIC.PAS), interpreteur GW-BASIC porte
+# du depot GWBASIC-0 sur Presentation Manager : ecran texte 80/40 colonnes et
+# graphiques SCREEN 1, 2, 7, 8, 9 dans une image en memoire, menus OS/2
+# (Fichier, Edition, Programme, Options, Aide), boite Ouvrir/Enregistrer,
+# SOUND/PLAY par MDM.DLL, SHELL dans une session OS/2 ; exemples IMAGE/GWBASIC
+# (.BAS) dans C:\GWBASIC
+echo "== GW-BASIC (OS2PC : APPS/GWBASIC.PAS, du depot GWBASIC-0)"
+"$W/os2pc" -Q "$ROOT/APPS/GWBASIC.PAS" "$W/cd/GWBASIC.EXE" > "$W/GWBASIC.log" 2>&1 || { cat "$W/GWBASIC.log"; exit 1; }
+Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

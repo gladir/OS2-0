@@ -204,6 +204,8 @@ Const
   IC_NNTPCLI = 144;
   { Outils reseau : Client Gopher (APPS/GOPHERCL.PAS) }
   IC_GOPHERCL = 145;
+  { Developer Kit : GW-BASIC (APPS/GWBASIC.PAS, depot GWBASIC-0) }
+  IC_GWBASIC = 146;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1982,6 +1984,10 @@ Begin
           Dummy := NewItem(V, IC_GITCLI, OB_GAME, 'Client GitHub', 'C:\GITCLI.EXE');
         If FileExists('C:\SVNCLI.EXE') Then
           Dummy := NewItem(V, IC_SVNCLI, OB_GAME, 'Client SVN', 'C:\SVNCLI.EXE');
+        { GW-BASIC : interpreteur BASIC (depot GWBASIC-0), exemples dans
+          C:\GWBASIC }
+        If FileExists('C:\GWBASIC.EXE') Then
+          Dummy := NewItem(V, IC_GWBASIC, OB_GAME, 'GW-BASIC', 'C:\GWBASIC.EXE');
       End;
     VK_SETUP :
       Begin
@@ -4149,6 +4155,21 @@ Begin
         GLn(Hps, X + 16, Y + 8, X + 19, Y + 8, CLR_BLACK);
         GLn(Hps, X + 25, Y + 5, X + 25, Y + 11, CLR_DARKBLUE);
         GLn(Hps, X + 26, Y + 5, X + 28, Y + 5, CLR_DARKBLUE);
+      End;
+    IC_GWBASIC :
+      Begin
+        { moniteur d'ordinateur personnel : ecran noir, invite Ok, lignes
+          de programme et curseur, sur son pied }
+        FBox(Hps, X + 2, Y + 7, X + 29, Y + 29, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 5, Y + 10, X + 26, Y + 26, CLR_BLACK, CLR_DARKGRAY);
+        GLn(Hps, X + 7, Y + 23, X + 18, Y + 23, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 20, X + 22, Y + 20, CLR_PALEGRAY);
+        GLn(Hps, X + 7, Y + 17, X + 15, Y + 17, CLR_YELLOW);
+        GLn(Hps, X + 7, Y + 14, X + 10, Y + 14, CLR_WHITE);
+        GBox(Hps, X + 12, Y + 12, X + 14, Y + 14, CLR_GREEN, DRO_FILL);
+        FBox(Hps, X + 11, Y + 3, X + 20, Y + 6, CLR_DARKGRAY, CLR_BLACK);
+        FBox(Hps, X + 7, Y + 1, X + 24, Y + 3, CLR_PALEGRAY, CLR_BLACK);
+        GDisc(Hps, X + 26, Y + 8, 1, CLR_GREEN);
       End;
     IC_SQLDEV :
       Begin
