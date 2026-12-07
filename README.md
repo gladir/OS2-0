@@ -3705,7 +3705,7 @@ Corrections faites pour Pascal/4 Developer :
 
 <h3>SolderRun-BPM (APPS/SOLDERUN.PAS)</h3>
 
-Le dossier <b>Developer Kit</b> contient <b>SolderRun-BPM</b> (SOLDERUN.EXE, icône d'une entité externe reliée par des flèches à un processus et à un magasin de données), un éditeur de <b>diagrammes de flux de données</b> (DFD) hiérarchiques pour l'analyse des systèmes et des processus d'affaires. C'est le portage sur Presentation Manager de <b>SR.PAS</b> du dépôt <b>CloneDRAW</b> (clone de SolderRun), dans un seul fichier, <b>APPS/SOLDERUN.PAS</b>. Le moteur d'origine est conservé : le modèle, les dictionnaires, les rapports, la vérification, les formats de fichiers et les cinq langues (variable <code>LANGUAGE</code> de CONFIG.SYS : français par défaut, EN, GR, SP, IT). L'interface dessinée par la version DOS est remplacée par celle d'OS/2 Warp.
+Le dossier <b>Developer Kit</b> contient <b>SolderRun-BPM</b> (SOLDERUN.EXE, icône d'une entité externe reliée par des flèches à un processus et à un magasin de données), un éditeur de <b>diagrammes de flux de données</b> (DFD) hiérarchiques pour l'analyse des systèmes et des processus d'affaires. C'est le portage sur Presentation Manager de <b>SR.PAS</b> du dépôt <b>CloneDRAW</b>, dans un seul fichier, <b>APPS/SOLDERUN.PAS</b>. Le moteur d'origine est conservé : le modèle, les dictionnaires, les rapports, la vérification, les formats de fichiers et les cinq langues (variable <code>LANGUAGE</code> de CONFIG.SYS : français par défaut, EN, GR, SP, IT). L'interface dessinée par la version DOS est remplacée par celle d'OS/2 Warp.
 
 <img width="640" height="480" alt="OS2-Zero : le dossier Developer Kit avec l'icône de SolderRun-BPM" src="IMAGE/SOLDERUN_DEVKIT.png" />
 
@@ -3745,6 +3745,33 @@ La décomposition du processus « Traiter les commandes » (1.1, 1.2, 1.3, magas
 <img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, deux fenêtres de diagramme en mosaïque verticale" src="IMAGE/SOLDERUN_MOSAIQUE.png" />
 
 Essais dans OS2-Zero sous QEMU : lancement depuis le dossier Developer Kit, modèle d'exemple, menus de la barre (Fichier, Fenêtre, Aide), menu contextuel, boîtes Propriétés et Ouvrir, menu système (Restaurer), décomposition, Fenêtre -> Mosaïque verticale, Nouveau (Ctrl+N), Fichier -> Quitter.
+
+<h3>SolderRun-BPM : boîte de fichiers, licence MIT</h3>
+
+<b>Fichier -> Ouvrir...</b> (Ctrl+O) ouvre une vraie boîte de fichiers de Presentation Manager, sur le modèle de celle d'OS/2 Warp (procédure <code>FileDlg</code> de APPS/SOLDERUN.PAS) :
+
+<ul>
+	<li><b>Nom du fichier</b> : un nom, un chemin complet, une unité (<code>D:</code>), un répertoire (on y entre) ou un masque comme <code>*.SRD</code> (la liste est filtrée) ;</li>
+	<li><b>Type de fichier</b> : liste déroulante des types (Modèles SolderRun *.SRD;*.DFD, SolderRun *.SRD, Diagrammes DFD *.DFD, Tous les fichiers *.*) ; en enregistrement, le nom reçoit l'extension du type choisi ;</li>
+	<li><b>Unité</b> : liste déroulante des unités du système (DosQueryCurrentDisk) ;</li>
+	<li><b>Répertoire</b> : les sous-répertoires du répertoire courant, triés ; « .. » remonte ; double clic ou Entrée pour y entrer ;</li>
+	<li><b>Fichier</b> : les fichiers du type choisi, triés ; un clic copie le nom dans le champ, un double clic ouvre le fichier ;</li>
+	<li>le <b>répertoire courant</b> est affiché en entier ; les boutons <b>Ouvrir</b> (ou <b>Enregistrer</b>), <b>Annuler</b> et <b>Aide</b> ; Tab et Maj+Tab passent d'un contrôle à l'autre, Échap annule ; un fichier absent est refusé à l'ouverture ; le dernier répertoire visité est gardé.</li>
+</ul>
+
+La même boîte sert à Enregistrer sous, Fusionner, Scinder, Importer-Exporter (SVG, CSV, texte), Fichiers HTML, Imprimer (dans un fichier) et à l'enregistrement des rapports.
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, boîte Ouvrir, liste déroulante Type de fichier" src="IMAGE/SOLDERUN_TYPES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, boîte Ouvrir, tous les fichiers du répertoire C:\" src="IMAGE/SOLDERUN_OUVRIR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, boîte Enregistrer sous" src="IMAGE/SOLDERUN_ENREG.png" />
+
+<b>Aide -> Licences</b> : SolderRun-BPM est un logiciel libre sous <b>licence MIT</b> (Copyright (c) 2026 Sylvain Maltais) ; l'aide donne le texte officiel de la licence, l'origine (SR.PAS du dépôt CloneDRAW), le courriel et le site Web ; la boîte <b>À propos</b> les rappelle.
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, Aide -> Licences (licence MIT)" src="IMAGE/SOLDERUN_LICENCES.png" />
+
+Essais dans OS2-Zero sous QEMU : Ouvrir (navigation dans les répertoires, liste déroulante des types, Tous les fichiers, choix d'un fichier dans la liste, Échap), Enregistrer sous, Aide -> Licences (début et fin du texte), À propos.
 
 <h3>LaunchPad (LAUNCHPAD.PAS)</h3>
 

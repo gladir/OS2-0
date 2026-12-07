@@ -3237,7 +3237,7 @@ le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Editeur de diagrammes de flux de donnees (DFD) hierarchiques, portage de
-SR.PAS du depot CloneDRAW (clone de SolderRun) sur Presentation Manager
+SR.PAS du depot CloneDRAW sur Presentation Manager
 (source APPS/SOLDERUN.PAS, un seul fichier), avec les menus et
 l'apparence d'OS/2 Warp.
   - modele : processus (1, 2... puis 1.1, 1.2... dans leur
@@ -3260,6 +3260,15 @@ l'apparence d'OS/2 Warp.
     SVG et CSV ; cinq langues (LANGUAGE=FR, EN, GR, SP, IT) ;
   - SOLDERUN fichier.SRD ouvre un modele ; SOLDERUN /EXEMPLE construit
     un modele d'exemple (traitement des commandes et sa decomposition).
+  - Fichier -> Ouvrir : boite de fichiers de PM (comme celle d'OS/2
+    Warp) : nom du fichier, type de fichier (liste deroulante), unite,
+    repertoires (double clic pour y entrer, .. remonte), fichiers du
+    type choisi, repertoire courant, boutons Ouvrir, Annuler et Aide ;
+    la meme boite sert a Enregistrer sous, Fusionner, Scinder,
+    Importer-Exporter, Fichiers HTML, Imprimer et aux rapports ;
+  - Aide -> Licences : SolderRun-BPM est un logiciel libre sous licence
+    MIT (Copyright (c) 2026 Sylvain Maltais), texte officiel de la
+    licence, origine, courriel et site Web.
 
 Pascal Developer (PASDEV.EXE, dossier Developer Kit)
 ---------------------------------------------------
