@@ -10,13 +10,29 @@ Program CMD;
 
 Uses Crt,DOS;
 
+{ Commandes internes propres a OS/2 (ajoutees en fin de liste) :
+   CODEPAGE    pages de codes preparees (comme CODEPAGE= de CONFIG.SYS)
+   DETACH      lancer un programme detache (sans fenetre ni attente)
+   DPATH       chemins de recherche des fichiers de donnees
+   DUMPPROCESS unite du vidage des processus (comme DUMPPROCESS= de
+               CONFIG.SYS)
+   ENDLOCAL    rendre l'environnement et le repertoire sauves par SETLOCAL
+   EXTPROC     (premiere ligne d'un .CMD) autre interpreteur de commandes
+   SETLOCAL    sauver l'environnement et le repertoire courant
+  CALL appelle un fichier de commandes comme un sous-programme (avec ses
+  parametres %0 a %9 et SHIFT) ; un fichier de commandes lance sans CALL
+  depuis un autre le remplace (l'appelant ne reprend pas), comme dans
+  CMD.EXE d'OS/2. }
 Const
- CommandList:Array[0..37]of String[8]=(
+ CommandList:Array[0..44]of String[11]=(
   'BREAK','CALL','CD','CHCP','CHDIR','CLS','COPY','CTTY','DEL','DELETE',
   'DIR','ECHO','ERA','ERASE','EXIT','FOR','HELP','IF','LOADHIGH','MD','MKDIR',
   'PATH','PAUSE','PROMPT','RD','REM','REN','RENAME','RMDIR','SET',
-  'SHIFT','TIME','TRUENAME','TYPE','VER','VERIFY','VOL','DATE'
+  'SHIFT','TIME','TRUENAME','TYPE','VER','VERIFY','VOL','DATE',
+  'CODEPAGE','DETACH','DPATH','DUMPPROCESS','ENDLOCAL','EXTPROC','SETLOCAL'
  );
+ MaxBat=20;      { fichiers de commandes imbriques }
+ MaxLocal=8;     { SETLOCAL imbriques }
 
 Var
  Language:(_French,_English,_Germany,_Italian,_Spain);
@@ -33,6 +49,19 @@ Var
  CmdStr:String;
  CurrCommand,ParamList,PipeCommand:String;
  I,J:Byte;
+  { fichiers de commandes : %0 (nom) puis les parametres, decalage de
+    SHIFT, arret (fichier remplace par un autre), niveau SETLOCAL a
+    l'entree }
+ BatArgs:Array[1..MaxBat]of String;
+ BatShift:Array[1..MaxBat]of Byte;
+ BatStop:Array[1..MaxBat]of Boolean;
+ BatLocal:Array[1..MaxBat]of Byte;
+  { SETLOCAL : copie de l'environnement (chaines Pascal a la suite) et
+    repertoire courant }
+ LocalN:Byte;
+ LocalEnv:Array[1..MaxLocal]of Pointer;
+ LocalSize:Array[1..MaxLocal]of LongInt;
+ LocalDir:Array[1..MaxLocal]of String;
 
 Function PadRight(S:String;Space:Byte):String;
 Var
@@ -182,6 +211,10 @@ End;
 Function SetStdHandle(N,H:LongInt):LongInt; External 'DOSCALLS';
 Function VioGetMode(P,H:LongInt):LongInt; External 'VIOCALLS';
 Function VioSetMode(P,H:LongInt):LongInt; External 'VIOCALLS';
+Function SetEnvironmentVariableA(N,V:LongInt):LongInt; External 'DOSCALLS';
+Function DosExecPgm(PObj,CbObj,Flags,PArg,PEnv,PRes,PName:LongInt):LongInt; External 'DOSCALLS';
+Function DosQueryCp(Cb,PCp,PcbActual:LongInt):LongInt; External 'DOSCALLS';
+Function DosSetProcessCp(Cp:LongInt):LongInt; External 'DOSCALLS';
 
 { Un programme (Presentation Manager, graphiques) a laisse l'ecran en
   mode graphique : revenir au mode texte 80 x 25 }
@@ -198,7 +231,19 @@ Begin
   VioSetMode(LongInt(@M),0);
  End;
 End;
+{$ELSE}
+Function SetEnvironmentVariableA(N,V:LongInt):LongInt;Begin SetEnvironmentVariableA:=0;End;
+Function DosExecPgm(PObj,CbObj,Flags,PArg,PEnv,PRes,PName:LongInt):LongInt;Begin DosExecPgm:=1;End;
+Function DosQueryCp(Cb,PCp,PcbActual:LongInt):LongInt;Begin DosQueryCp:=1;End;
+Function DosSetProcessCp(Cp:LongInt):LongInt;Begin DosSetProcessCp:=1;End;
 {$ENDIF}
+
+Procedure PutEnv(Name,Value:String);Forward;
+Procedure PathVar(Name:String);Forward;
+Procedure RunBatch(Name,Args:String);Forward;
+Procedure RunCommand;Forward;
+Function BatchName(S:String):String;Forward;
+Function BatArg(N:Integer):String;Forward;
 
 Function TrimR(S:String):String;
 Begin
@@ -433,8 +478,35 @@ Begin
  End;
 End;
 
-Procedure CallCommand;Begin
- WriteLn('Cette commande n''est pas mise en oeuvre');
+{ CALL fichier [parametres] : executer un fichier de commandes comme un
+  sous-programme, puis revenir a la ligne suivante de l'appelant (un
+  fichier de commandes nomme sans CALL remplace l'appelant) }
+Procedure CallCommand;
+Var
+ Name,Args,B:String;
+ K:Integer;
+Begin
+ Name:=ExtractParam(1);
+ If(Name='')or(Name='/?')Then Begin
+  WriteLn('CALL   Cette commande permet d''appeler un fichier de commandes comme un');
+  WriteLn('       sous-programme : le fichier appelant reprend '#133' la ligne suivante.');
+  WriteLn;
+  WriteLn('Syntaxe : CALL [unit'#130':][chemin]fichier [param'#138'tres]');
+  WriteLn;
+  WriteLn('  fichier      Fichier de commandes (.CMD ou .BAT) ou programme.');
+  WriteLn('  param'#138'tres  Re'#135'us par le fichier dans %1 '#133' %9 (SHIFT pour les suivants).');
+  Exit;
+ End;
+ Args:=TrimL(ParamList);
+ K:=Pos(Name,Args);
+ If K=1Then Args:=TrimL(Copy(Args,Length(Name)+1,255));
+ B:=BatchName(Name);
+ If B<>''Then RunBatch(B,Args)
+  Else
+ Begin
+  CmdStr:=ParamList;
+  RunCommand;
+ End;
 End;
 
 Procedure ChDirCommand;
@@ -482,10 +554,13 @@ Begin
  End;
 End;
 
+{ CHCP [page] : page de codes du processus (une des pages preparees par
+  CODEPAGE= dans CONFIG.SYS) }
 Procedure CHCPCommand;
 Var
  Err:Word;
- Regs:Registers;
+ N,R,Got,K:LongInt;
+ Tab:Array[0..7]of LongInt;
  FirstParam:String;
 Begin
  FirstParam:=ExtractParam(1);
@@ -497,30 +572,28 @@ Begin
   WriteLn('CHCP [/?] [code]');
   WriteLn;
   WriteLn('  /?     Ce parametre permet d''afficher l''aide sur cette commande');
-  WriteLn(' code    Ce parametre permet d''indiquer la page de code');
+  WriteLn(' code    Ce parametre permet d''indiquer la page de code (une page');
+  WriteLn('         pr'#130'par'#130'e par CODEPAGE= dans CONFIG.SYS)');
  End
   Else
  If FirstParam<>''Then Begin
-  Regs.AX:=$6602;
-  Val(FirstParam,Regs.BX,Err);
+  Val(FirstParam,N,Err);
   If Err=0Then Begin
-   Intr($21,Regs);
-   If(Regs.Flags and FCarry=FCarry)Then Begin
-    WriteLn('Impossible de changer le code de page actif');
-   End;
+   R:=DosSetProcessCp(N);
+   If R<>0Then
+    WriteLn('SYS1023: La page de codes ',N,' n''est pas pr'#130'par'#130'e pour le syst'#138'me.');
   End
    Else
-  WriteLn('Code de page invalide.');
+  WriteLn('SYS1003: Code de page invalide.');
  End
   Else
  Begin
-  Regs.AX:=$6601;
-  Intr($21,Regs);
-  If(Regs.Flags and FCarry=FCarry)Then Begin
-   WriteLn('Page de code active inconnnu');
-  End
-   Else
-  WriteLn('Page de code active : ',Regs.BX);
+  Got:=0;
+  For K:=0 to 7 do Tab[K]:=0;
+  If DosQueryCp(SizeOf(Tab),LongInt(@Tab),LongInt(@Got))<>0Then
+   WriteLn('Page de code active inconnue')
+  Else
+   WriteLn('Page de codes active : ',Tab[0]);
  End;
 End;
 
@@ -1112,7 +1185,7 @@ Begin
 End;
 
 Procedure PathCommand;Begin
- WriteLn(GetEnv('PATH'));
+ PathVar('PATH');
 End;
 
 Procedure PauseCommand;
@@ -1307,7 +1380,9 @@ Begin
     WriteLn('Syntaxe:');
     WriteLn;
     WriteLn('SET [/?] [/P]');
+    WriteLn('SET nom=[valeur]');
     WriteLn;
+    WriteLn(' nom=valeur  Fixe la variable (sans valeur : la supprime)');
     WriteLn(' /?   Ce parametre permet d''afficher l''aide sur cette commande');
     WriteLn(' /P   Ce parametre permet d''effectuer une pause entre chaque page');
    End;
@@ -1315,9 +1390,23 @@ Begin
   Exit;
  End
   Else
- If(FirstParam='/P')or(FirstParam='/p')Then Pause:=True;
+ If(FirstParam='/P')or(FirstParam='/p')Then Pause:=True
+  Else
+ If Pos('=',ParamList)>1Then Begin
+  { SET NOM=valeur : fixer ; SET NOM= : supprimer }
+  P:=Pos('=',ParamList);
+  PutEnv(StrToUpper(TrimR(TrimL(Copy(ParamList,1,P-1)))),Copy(ParamList,P+1,255));
+  Exit;
+ End
+  Else
+ If FirstParam<>''Then Begin
+  { SET NOM : afficher les variables qui commencent par NOM }
+  For I:=1 to EnvCount do
+   If Copy(StrToUpper(EnvStr(I)),1,Length(FirstParam))=StrToUpper(FirstParam)Then WriteLn(EnvStr(I));
+  Exit;
+ End;
  P:=0;
- For I:=0to EnvCount do Begin
+ For I:=1to EnvCount do Begin
   WriteLn(EnvStr(I));
   If(Pause)Then Begin
    Inc(P);
@@ -1331,8 +1420,16 @@ Begin
  End;
 End;
 
+{ SHIFT : %1 devient %0, %2 devient %1... }
 Procedure ShiftCommand;Begin
- WriteLn('Cette commande n''est pas mise en oeuvre');
+ If ParamList='/?'Then Begin
+  WriteLn('SHIFT   Cette commande permet de d'#130'caler les param'#138'tres d''un fichier de');
+  WriteLn('        commandes : %1 devient %0, %2 devient %1, etc.');
+  WriteLn;
+  WriteLn('Syntaxe : SHIFT');
+  Exit;
+ End;
+ If(InCmd>0)and(BatShift[InCmd]<250)Then Inc(BatShift[InCmd]);
 End;
 
 Procedure TimeCommand;
@@ -1584,6 +1681,447 @@ Begin
  End;
 End;
 
+{ ------------------------------------------------------------------ }
+{ Environnement, pages de codes et commandes propres a OS/2           }
+{ ------------------------------------------------------------------ }
+
+{ Variable d'environnement (environnement du systeme : les programmes
+  lances ensuite la recoivent) ; Value = '' : la supprimer }
+Procedure PutEnv(Name,Value:String);
+Var
+ N,V:Array[0..255]of Char;
+ K:Integer;
+Begin
+ For K:=1 to Length(Name)do N[K-1]:=Name[K];
+ N[Length(Name)]:=#0;
+ For K:=1 to Length(Value)do V[K-1]:=Value[K];
+ V[Length(Value)]:=#0;
+ If Value=''Then SetEnvironmentVariableA(LongInt(@N),0)
+            Else SetEnvironmentVariableA(LongInt(@N),LongInt(@V));
+End;
+
+{ Nom d'une entree NOM=VALEUR }
+Function EnvName(S:String):String;Begin
+ If Pos('=',S)>0Then EnvName:=StrToUpper(Copy(S,1,Pos('=',S)-1))
+                Else EnvName:=StrToUpper(S);
+End;
+
+{ PATH et DPATH : afficher, fixer (chemins) ou vider (;) }
+Procedure PathVar(Name:String);
+Var
+ S:String;
+Begin
+ S:=ParamList;
+ If(S<>'')and(S[1]='=')Then S:=Copy(S,2,255);
+ S:=TrimR(TrimL(S));
+ If S='/?'Then Begin
+  If Name='DPATH'Then Begin
+   WriteLn('DPATH   Cette commande permet d''indiquer les r'#130'pertoires de recherche des');
+   WriteLn('        fichiers de donn'#130'es des applications OS/2.');
+  End
+   Else
+  WriteLn('PATH    Cette commande permet d''indiquer les r'#130'pertoires de recherche des programmes.');
+  WriteLn;
+  WriteLn('Syntaxe : ',Name,' [[unit'#130':]chemin[;[unit'#130':]chemin...]]');
+  WriteLn('          ',Name,' ;');
+  WriteLn;
+  WriteLn('  ;   Ce param'#138'tre seul permet de vider la liste de recherche.');
+  Exit;
+ End;
+ If S=''Then Begin
+  If GetEnv(Name)=''Then WriteLn(Name,' : aucun chemin')
+                    Else WriteLn(Name,'=',GetEnv(Name));
+ End
+  Else
+ If S=';'Then PutEnv(Name,'')
+         Else PutEnv(Name,StrToUpper(S));
+End;
+
+Procedure DPathCommand;Begin
+ PathVar('DPATH');
+End;
+
+{ Pages de codes admises par CODEPAGE= (OS/2 Warp) }
+Function CpValid(N:LongInt):Boolean;Begin
+ CpValid:=(N=437)or(N=850)or(N=852)or(N=860)or(N=861)or(N=862)or(N=863)or
+          (N=864)or(N=865)or(N=936)or(N=942)or(N=944)or(N=948);
+End;
+
+Function CpName(N:LongInt):String;Begin
+ Case N of
+  437:CpName:='Etats-Unis';
+  850:CpName:='Multilingue (Latin 1)';
+  852:CpName:='Slave (Latin 2)';
+  860:CpName:='Portugais';
+  861:CpName:='Islandais';
+  862:CpName:='H'#130'breu (Isra'#139'l)';
+  863:CpName:='Fran'#135'ais canadien (Qu'#130'bec)';
+  864:CpName:='Arabe';
+  865:CpName:='Nordique';
+  936:CpName:='Chinois (Chine)';
+  942:CpName:='Japonais';
+  944:CpName:='Cor'#130'en (Cor'#130'e du Sud)';
+  948:CpName:='Chinois (Taiwan)';
+  Else CpName:='';
+ End;
+End;
+
+{ CODEPAGE[=]xxx[,yyy] : pages de codes preparees ; sans parametre :
+  affiche les pages preparees et la page active }
+Procedure CodePageCommand;
+Var
+ S,W,L:String;
+ P,Cnt:Integer;
+ N:LongInt;
+ Err:Word;
+ Ok:Boolean;
+ Tab:Array[0..7]of LongInt;
+ Got:LongInt;
+Begin
+ S:=ParamList;
+ If(S<>'')and(S[1]='=')Then S:=Copy(S,2,255);
+ S:=TrimR(TrimL(S));
+ If S='/?'Then Begin
+  WriteLn('CODEPAGE   Cette commande permet de fixer ou de demander les pages de codes');
+  WriteLn('           pr'#130'par'#130'es du syst'#138'me (comme CODEPAGE= de CONFIG.SYS).');
+  WriteLn;
+  WriteLn('Syntaxe : CODEPAGE [=] xxx[,yyy]');
+  WriteLn;
+  WriteLn('  xxx   Premi'#138're page de codes (page par d'#130'faut des nouveaux processus)');
+  WriteLn('  yyy   Deuxi'#138'me page de codes');
+  WriteLn;
+  WriteLn('  Pages : 437 850 852 860 861 862 863 864 865 936 942 944 948');
+  Exit;
+ End;
+ If S=''Then Begin
+  For P:=0 to 7 do Tab[P]:=0;
+  Got:=0;
+  If DosQueryCp(32,LongInt(@Tab),LongInt(@Got))<>0Then Begin
+   WriteLn('Impossible de lire les pages de codes.');
+   Exit;
+  End;
+  WriteLn('Page de codes active : ',Tab[0],'  ',CpName(Tab[0]));
+  Write('Pages pr'#130'par'#130'es     :');
+  For P:=1 to Got div 4-1 do Write(' ',Tab[P]);
+  WriteLn;
+  If GetEnv('CODEPAGE')=''Then
+   WriteLn('(aucune ligne CODEPAGE= dans CONFIG.SYS : pages par d'#130'faut)');
+  Exit;
+ End;
+ { verifier la liste : une ou deux pages connues }
+ L:='';Cnt:=0;Ok:=True;W:=S+',';
+ While(W<>'')and Ok do Begin
+  P:=Pos(',',W);
+  Val(TrimR(TrimL(Copy(W,1,P-1))),N,Err);
+  W:=Copy(W,P+1,255);
+  If(Err<>0)or Not CpValid(N)Then Ok:=False
+   Else
+  Begin
+   Inc(Cnt);
+   Str(N,S);
+   If L<>''Then L:=L+',';
+   L:=L+S;
+  End;
+ End;
+ If Not Ok or(Cnt>2)Then Begin
+  WriteLn('SYS1721: La page de codes indiqu'#130'e n''est pas valable.');
+  WriteLn('Pages : 437 850 852 860 861 862 863 864 865 936 942 944 948 (deux au plus)');
+  Exit;
+ End;
+ PutEnv('CODEPAGE',L);
+ WriteLn('Pages de codes pr'#130'par'#130'es : ',L);
+ WriteLn('(pour les garder au prochain d'#130'marrage : CODEPAGE=',L,' dans C:\CONFIG.SYS)');
+End;
+
+{ DUMPPROCESS[=]unite : vidage des processus arretes par une exception
+  (unite:\PDUMP.nnn) ; OFF : desactive ; sans parametre : etat }
+Procedure DumpProcessCommand;
+Var
+ S:String;
+Begin
+ S:=ParamList;
+ If(S<>'')and(S[1]='=')Then S:=Copy(S,2,255);
+ S:=StrToUpper(TrimR(TrimL(S)));
+ If S='/?'Then Begin
+  WriteLn('DUMPPROCESS   Cette commande permet d''activer le vidage des processus : un');
+  WriteLn('              programme arr'#136't'#130' par une exception (SYS3175) est d'#130'crit dans');
+  WriteLn('              unit'#130':\PDUMP.nnn (rapport lisible : registres, code, pile).');
+  WriteLn;
+  WriteLn('Syntaxe : DUMPPROCESS [=] unit'#130'[:]');
+  WriteLn('          DUMPPROCESS [=] OFF');
+  Exit;
+ End;
+ If S=''Then Begin
+  If GetEnv('DUMPPROCESS')=''Then WriteLn('DUMPPROCESS : d'#130'sactiv'#130)
+                             Else WriteLn('DUMPPROCESS=',GetEnv('DUMPPROCESS'));
+ End
+  Else
+ If S='OFF'Then PutEnv('DUMPPROCESS','')
+  Else
+ If(S[1]in['A'..'Z'])and((Length(S)=1)or((Length(S)=2)and(S[2]=':')))Then
+  PutEnv('DUMPPROCESS',S[1])
+ Else WriteLn('SYS1721: Unit'#130' non valable : ',S);
+End;
+
+{ DETACH commande : programme lance en arriere-plan, sans fenetre, sans
+  attendre sa fin ; affiche son numero de processus }
+Procedure DetachCommand;
+Var
+ Prog,Args:String;
+ Obj:Array[0..255]of Char;
+ PName,PArg:Array[0..511]of Char;
+ Res:Array[0..1]of LongInt;
+ K,R:LongInt;
+Begin
+ If(ParamList='')or(ParamList='/?')Then Begin
+  WriteLn('DETACH   Cette commande permet de lancer un programme d'#130'tach'#130' : il s''ex'#130'cute');
+  WriteLn('         en arri'#138're-plan, sans fen'#136'tre, et l''invite revient tout de suite.');
+  WriteLn;
+  WriteLn('Syntaxe : DETACH commande [param'#138'tres]');
+  Exit;
+ End;
+ Prog:=ExtractParam(1);
+ Args:=TrimL(Copy(ParamList,Pos(Prog,ParamList)+Length(Prog),255));
+ If(Pos('.',Prog)=0)Then Prog:=Prog+'.EXE';
+ For K:=1 to Length(Prog)do PName[K-1]:=Prog[K];
+ PName[Length(Prog)]:=#0;
+ { arguments : "programme#0arguments#0#0" }
+ For K:=1 to Length(Prog)do PArg[K-1]:=Prog[K];
+ PArg[Length(Prog)]:=#0;
+ For K:=1 to Length(Args)do PArg[Length(Prog)+K]:=Args[K];
+ PArg[Length(Prog)+Length(Args)+1]:=#0;
+ PArg[Length(Prog)+Length(Args)+2]:=#0;
+ Res[0]:=0;Res[1]:=0;
+ R:=DosExecPgm(LongInt(@Obj),256,4,LongInt(@PArg),0,LongInt(@Res),LongInt(@PName));
+ If R<>0Then Begin
+  If(R=2)or(R=3)Then WriteLn('SYS1041: Le nom indiqu'#130' n''est pas reconnu comme commande ',
+                             'interne ou externe, programme ou fichier de commandes.')
+                Else WriteLn('SYS',R,': Impossible de d'#130'tacher ',Prog,'.');
+ End
+  Else
+ WriteLn('L''identificateur du processus est ',Res[0],'.');
+End;
+
+{ Parametre N (0 = nom du fichier) du fichier de commandes courant,
+  apres les SHIFT }
+Function BatArg(N:Integer):String;
+Var
+ S,W:String;
+ K:Integer;
+Begin
+ BatArg:='';
+ If InCmd=0Then Exit;
+ S:=BatArgs[InCmd];
+ N:=N+BatShift[InCmd];
+ K:=0;
+ While S<>'' do Begin
+  S:=TrimL(S);
+  If S=''Then Exit;
+  W:='';
+  While(S<>'')and(S[1]<>' ')do Begin
+   W:=W+S[1];
+   Delete(S,1,1);
+  End;
+  If K=N Then Begin
+   BatArg:=W;
+   Exit;
+  End;
+  Inc(K);
+ End;
+End;
+
+{ %0 a %9, %% et %VARIABLE% d'une ligne de fichier de commandes }
+Function BatSubst(L:String):String;
+Var
+ R:String;
+ I,K:Integer;
+Begin
+ R:='';I:=1;
+ While I<=Length(L)do Begin
+  If(L[I]='%')and(I<Length(L))Then Begin
+   If L[I+1]='%'Then Begin
+    R:=R+'%';
+    Inc(I,2);
+    Continue;
+   End;
+   If L[I+1]in['0'..'9']Then Begin
+    R:=R+BatArg(Ord(L[I+1])-48);
+    Inc(I,2);
+    Continue;
+   End;
+   K:=I+1;
+   While(K<=Length(L))and(L[K]<>'%')and(L[K]<>' ')do Inc(K);
+   If(K<=Length(L))and(L[K]='%')and(K>I+1)Then Begin
+    R:=R+GetEnv(Copy(L,I+1,K-I-1));
+    I:=K+1;
+    Continue;
+   End;
+  End;
+  R:=R+L[I];
+  Inc(I);
+ End;
+ BatSubst:=R;
+End;
+
+{ SETLOCAL : sauver l'environnement et le repertoire courant. La copie
+  est faite d'entrees ASCIIZ a la suite (un 0 de plus a la fin), copiees
+  octet par octet : Move sur une variable String ne passe pas par l'octet
+  de longueur sous OS2PC. }
+Procedure SetLocalCommand;
+Var
+ N,K,I:Integer;
+ Size,Ofs:LongInt;
+ S:String;
+ P:^Byte;
+Begin
+ If ParamList='/?'Then Begin
+  WriteLn('SETLOCAL   Cette commande permet de sauver les variables d''environnement et');
+  WriteLn('           le r'#130'pertoire courant ; ENDLOCAL les rend (et la fin du fichier');
+  WriteLn('           de commandes aussi).');
+  WriteLn;
+  WriteLn('Syntaxe : SETLOCAL');
+  Exit;
+ End;
+ If LocalN>=MaxLocal Then Begin
+  WriteLn('SYS1063: Trop de SETLOCAL imbriqu'#130's (',MaxLocal,' au plus).');
+  Exit;
+ End;
+ N:=EnvCount;
+ Size:=1;
+ For K:=1 to N do Begin
+  S:=EnvStr(K);
+  Size:=Size+Length(S)+1;
+ End;
+ Inc(LocalN);
+ GetMem(LocalEnv[LocalN],Size);
+ LocalSize[LocalN]:=Size;
+ Ofs:=0;
+ For K:=1 to N do Begin
+  S:=EnvStr(K);
+  For I:=1 to Length(S)do Begin
+   If Ofs<Size-1 Then Begin
+    P:=Pointer(LongInt(LocalEnv[LocalN])+Ofs);
+    P^:=Ord(S[I]);
+    Inc(Ofs);
+   End;
+  End;
+  If Ofs<Size-1 Then Begin
+   P:=Pointer(LongInt(LocalEnv[LocalN])+Ofs);
+   P^:=0;
+   Inc(Ofs);
+  End;
+ End;
+ P:=Pointer(LongInt(LocalEnv[LocalN])+Ofs);
+ P^:=0;
+ {$I-}GetDir(0,LocalDir[LocalN]);{$I+}
+ If IoResult<>0Then LocalDir[LocalN]:='';
+End;
+
+{ Entree ASCIIZ a la position Ofs de la derniere copie SETLOCAL ; Ofs
+  avance apres l'entree ; '' a la fin }
+Function LocalItem(Var Ofs:LongInt):String;
+Var
+ S:String;
+ P:^Byte;
+Begin
+ S:='';
+ While Ofs<LocalSize[LocalN]do Begin
+  P:=Pointer(LongInt(LocalEnv[LocalN])+Ofs);
+  Inc(Ofs);
+  If P^=0Then Break;
+  If Length(S)<255Then S:=S+Chr(P^);
+ End;
+ LocalItem:=S;
+End;
+
+{ La variable Name est-elle dans la copie du dernier SETLOCAL ? }
+Function LocalHas(Name:String):Boolean;
+Var
+ Ofs:LongInt;
+ S:String;
+Begin
+ LocalHas:=False;
+ Ofs:=0;
+ Repeat
+  S:=LocalItem(Ofs);
+  If S=''Then Exit;
+  If EnvName(S)=Name Then Begin
+   LocalHas:=True;
+   Exit;
+  End;
+ Until Ofs>=LocalSize[LocalN];
+End;
+
+{ Rendre l'environnement et le repertoire du dernier SETLOCAL }
+Procedure EndLocalPop;
+Var
+ K,N:Integer;
+ Ofs:LongInt;
+ S,V:String;
+ Found:Boolean;
+Begin
+ If LocalN=0Then Exit;
+ { variables creees depuis SETLOCAL : supprimees }
+ Repeat
+  Found:=False;
+  N:=EnvCount;
+  For K:=1 to N do Begin
+   S:=EnvStr(K);
+   If(S<>'')and Not LocalHas(EnvName(S))Then Begin
+    PutEnv(EnvName(S),'');
+    Found:=True;
+    Break;
+   End;
+  End;
+ Until Not Found;
+ { variables sauvees : remises a leur valeur }
+ Ofs:=0;
+ Repeat
+  S:=LocalItem(Ofs);
+  If S=''Then Break;
+  If Pos('=',S)>0Then Begin
+   V:=Copy(S,Pos('=',S)+1,255);
+   If GetEnv(EnvName(S))<>V Then PutEnv(EnvName(S),V);
+  End;
+ Until Ofs>=LocalSize[LocalN];
+ If LocalDir[LocalN]<>''Then Begin
+  {$I-}ChDir(LocalDir[LocalN]);{$I+}
+  If IoResult<>0Then;
+ End;
+ FreeMem(LocalEnv[LocalN],LocalSize[LocalN]);
+ Dec(LocalN);
+End;
+
+Procedure EndLocalCommand;Begin
+ If ParamList='/?'Then Begin
+  WriteLn('ENDLOCAL   Cette commande permet de rendre les variables d''environnement et');
+  WriteLn('           le r'#130'pertoire courant sauv'#130's par le dernier SETLOCAL.');
+  WriteLn;
+  WriteLn('Syntaxe : ENDLOCAL');
+  Exit;
+ End;
+ If(LocalN=0)or((InCmd>0)and(LocalN<=BatLocal[InCmd]))Then Begin
+  WriteLn('SYS1064: ENDLOCAL sans SETLOCAL dans ce fichier de commandes.');
+  Exit;
+ End;
+ EndLocalPop;
+End;
+
+{ EXTPROC : valable seulement en premiere ligne d'un fichier .CMD (voir
+  RunBatch) }
+Procedure ExtProcCommand;Begin
+ WriteLn('EXTPROC   Cette directive, en premi'#138're ligne d''un fichier de commandes,');
+ WriteLn('          d'#130'signe l''interpr'#130'teur qui l''ex'#130'cute '#133' la place de CMD.EXE :');
+ WriteLn('          il est lanc'#130' avec ses arguments, le nom du fichier de commandes');
+ WriteLn('          puis les param'#138'tres de celui-ci.');
+ WriteLn;
+ WriteLn('Syntaxe : EXTPROC [unit'#130':][chemin]nomfich [arguments]');
+ If ParamList<>'/?'Then Begin
+  WriteLn;
+  WriteLn('SYS1003: EXTPROC n''est accept'#130' qu''en premi'#138're ligne d''un fichier de commandes.');
+ End;
+End;
+
 Procedure HelpCommand;Begin
  If ParamList<>''Then Begin
   For J:=Low(CommandList) to High(CommandList) do Begin
@@ -1629,6 +2167,13 @@ Procedure HelpCommand;Begin
      35:VerifyCommand;
      36:VolCommand;
      37:DateCommand;
+     38:CodePageCommand;
+     39:DetachCommand;
+     40:DPathCommand;
+     41:DumpProcessCommand;
+     42:EndLocalCommand;
+     43:ExtProcCommand;
+     44:SetLocalCommand;
     End;
     Exit;
    End;
@@ -1640,11 +2185,15 @@ Procedure HelpCommand;Begin
  WriteLn('CHCP      Cette commande permet de changer le page de code');
  WriteLn('CHDIR     Cette commande permet de fixer ou de demander le repertoire courant.');
  WriteLn('CLS       Cette commande permet d''effacer l''ecran.');
+ WriteLn('CODEPAGE  Cette commande permet de preparer les pages de codes du systeme.');
  WriteLn('COPY      Cette commande permet d''effacer la copie de fichier vers un autre ',
                   'emplacement.');
  WriteLn('CTTY      Cette commande permet de changer un peripherique du prompt ',
                   'de commande du systäme d''exploitation.');
  WriteLn('DATE      Cette commande permet de fixer ou de demander la date du systeme d''exploitation');
+ WriteLn('DETACH    Cette commande permet de lancer un programme en arriere-plan, sans fenetre.');
+ WriteLn('DPATH     Cette commande permet d''indiquer les repertoires des fichiers de donnees.');
+ WriteLn('DUMPPROCESS Cette commande permet d''ecrire un vidage des processus en erreur.');
  WriteLn('DEL       Cette commande permet d''effectuer la suppression de fichier sur un ',
                   'unite de disque.');
  WriteLn('DELETE    Cette commande permet d''effectuer la suppression de fichier sur un ',
@@ -1653,9 +2202,11 @@ Procedure HelpCommand;Begin
                  'l''unite de disque.');
  WriteLn('ECHO      Cette commande permet d''activer ou desactiver le prompt de commande ',
                  'ou d''afficher un message sur le console du systeme d''exploitation.');
+ WriteLn('ENDLOCAL  Cette commande permet de rendre l''environnement sauve par SETLOCAL.');
  WriteLn('ERA       Cette commande permet d''effectuer la suppression de fichier sur un unite de disque.');
  WriteLn('ERASE     Cette commande permet d''effectuer la suppression de fichier sur un unite de disque.');
  WriteLn('EXIT      Cette commande permet de quitter l''interpreteur de commande.');
+ WriteLn('EXTPROC   Cette directive designe l''interpreteur d''un fichier de commandes.');
  WriteLn('FOR       Cette commande permet d''effectuer le traitement d''un groupe de ',
                   'fichier a une commande.');
  WriteLn('HELP      Cette commande permet d''afficher la liste des commandes');
@@ -1677,6 +2228,7 @@ Procedure HelpCommand;Begin
  WriteLn('RMDIR     Cette commande permet de supprimer un repertoire vide.');
  WriteLn('SET       Cette commande permet de fixer ou demander le contenu des ',
           'variables d''environnement du systeme d''exploitation');
+ WriteLn('SETLOCAL  Cette commande permet de sauver l''environnement et le repertoire courant.');
  WriteLn('SHIFT     Cette commande permet de changer la position d''un paramätre ',
                     'de fichier de traitement par lots (Batch).');
  WriteLn('TIME      Cette commande permet de fixer ou l''heure du systeme ',
@@ -1706,7 +2258,7 @@ Begin
   2:WriteLn('Commande ou nom de fichier non reconnu');
   Else Write(GetErrorMessage(Err));
  End;
- WriteLn;
+ If(InCmd=0)or(Echo)or(Err<>0)Then WriteLn;
 End;
 
 { Fichier de commandes : NOM.CMD (OS/2) ou NOM.BAT, ou le nom donne avec
@@ -1720,6 +2272,66 @@ Begin
  If((Copy(U,Length(U)-3,4)='.CMD')or(Copy(U,Length(U)-3,4)='.BAT'))and FileExist(S)Then BatchName:=S Else
  If FileExist(S+'.CMD')Then BatchName:=S+'.CMD' Else
  If FileExist(S+'.BAT')Then BatchName:=S+'.BAT';
+End;
+
+{ Executer le fichier de commandes Name avec les parametres Args.
+  EXTPROC en premiere ligne : l'interpreteur designe recoit le nom du
+  fichier et les parametres. Les lignes vides et les etiquettes sont
+  sautees ; @ en tete : la ligne n'est pas affichee. A la fin, les
+  SETLOCAL restes ouverts sont rendus. }
+Procedure RunBatch(Name,Args:String);
+Var
+ FileBat:Text;
+ LastEcho,First:Boolean;
+ L,U:String;
+ Err:Word;
+Begin
+ If InCmd>=MaxBat Then Begin
+  WriteLn('Limite de ',MaxBat,' fichiers de commandes imbriqu'#130's.');
+  Exit;
+ End;
+ Assign(FileBat,Name);
+ {$I-}Reset(FileBat);{$I+}
+ Err:=IoResult;
+ If Err<>0Then Begin
+  WriteLn('Probleme de lecture du fichier de traitement par lot ',Name);
+  Exit;
+ End;
+ Inc(InCmd);
+ BatArgs[InCmd]:=Name;
+ If Args<>''Then BatArgs[InCmd]:=Name+' '+Args;
+ BatShift[InCmd]:=0;
+ BatStop[InCmd]:=False;
+ BatLocal[InCmd]:=LocalN;
+ LastEcho:=Echo;
+ First:=True;
+ While Not EOF(FileBat)and Not BatStop[InCmd]and Not Terminated do Begin
+  ReadLn(FileBat,L);
+  L:=TrimL(L);
+  U:=StrToUpper(L);
+  If(First)and(Copy(U,1,8)='EXTPROC ')Then Begin
+   { interpreteur externe : il traite tout le fichier }
+   L:=TrimR(TrimL(Copy(L,9,255)));
+   CmdStr:=L+' '+Name;
+   If Args<>''Then CmdStr:=CmdStr+' '+Args;
+   RunCommand;
+   Break;
+  End;
+  First:=False;
+  If(L='')or(L[1]=':')Then Continue;
+  If L[1]='@'Then Begin
+   L:=TrimL(Copy(L,2,255));
+   If L=''Then Continue;
+  End
+   Else
+  If(Echo)Then WriteLn(L);
+  CmdStr:=BatSubst(L);
+  RunCommand;
+ End;
+ Close(FileBat);
+ While LocalN>BatLocal[InCmd]do EndLocalPop;
+ If Not Terminated Then Echo:=LastEcho;
+ Dec(InCmd);
 End;
 
 Procedure RunCommand;
@@ -1817,11 +2429,17 @@ Restart:
     35:VerifyCommand;
     36:VolCommand;
     37:DateCommand;
+    38:CodePageCommand;
+    39:DetachCommand;
+    40:DPathCommand;
+    41:DumpProcessCommand;
+    42:EndLocalCommand;
+    43:ExtProcCommand;
+    44:SetLocalCommand;
    End;
-   If J<=High(CommandList)Then Begin
-    CommandFound:=True;
-    Break;
-   End;
+   { J (globale) peut avoir change dans un appel imbrique (CALL) }
+   CommandFound:=True;
+   Break;
   End;
  End;
   { un programme externe ecrit lui aussi dans la redirection (heritee) }
@@ -1841,38 +2459,24 @@ Restart:
  End;
  If(CommandFound)Then Begin
   If Not(WasRedir)Then StopRedir;
-  WriteLn;
+   { pas de ligne vide entre les commandes d'un fichier en ECHO OFF }
+  If(InCmd=0)or(Echo)Then WriteLn;
  End;
  If Not(CommandFound)Then Begin
   If CmdStr='?'Then Begin
-   For I:=Low(CommandList) to High(CommandList) do Write(PadRight(CommandList[I],10));
+   For I:=Low(CommandList) to High(CommandList) do Write(PadRight(CommandList[I],12));
    WriteLn;
    WriteLn;
   End
    Else
-  If BatchName(CmdStr)<>''Then Begin
-   Inc(InCmd);
-   If InCmd>20Then Begin
-    WriteLn('Limite de 20 fichiers de traitements par lots maximum.');
-    Exit;
-   End;
-   LastEcho:=Echo;
-   Assign(FileBat,BatchName(CmdStr));
-   {$I-}Reset(FileBat);{$I+}
-   If IOResult=0Then Begin
-    While Not EOF(FileBat)do Begin
-     ReadLn(FileBat,CmdStr);
-     If(Echo)Then WriteLn(CmdStr);
-     RunCommand;
-    End;
-   End
-    Else
-   WriteLn('Probleme de lecture du fichier de traitement par lot');
-   Close(FileBat);
-   Echo:=LastEcho;
-   Dec(InCmd);
+  If BatchName(CurrCommand)<>''Then Begin
+   { sans CALL : le fichier nomme remplace le fichier courant }
+   LastEcho:=False;
+   If InCmd>0Then LastEcho:=True;
+   RunBatch(BatchName(CurrCommand),ParamList);
+   If(LastEcho)and(InCmd>0)Then BatStop[InCmd]:=True;
   End
-   Else
+  Else
   UnknownCommand;
   If Not(WasRedir)Then StopRedir;
  End;
@@ -1896,7 +2500,7 @@ BEGIN
   If(StrToUpper(Copy(TmpLanguage,1,2))='SP')or(StrToUpper(Copy(TmpLanguage,1,2))='ES')Then Language:=_Spain;
  End;
  Echo:=True;Pipe:=False;PipeToCommand:=False;RedirOn:=False;
- InCmd:=0;
+ InCmd:=0;LocalN:=0;Terminated:=False;
  If(ParamStr(1)='/?')or(ParamStr(1)='--help')or(ParamStr(1)='-h')Then Begin
   Case Language of
    _English:Begin
