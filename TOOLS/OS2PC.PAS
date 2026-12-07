@@ -15538,7 +15538,23 @@ End;
 Var
   LastSuccPredType : LongInt;   { type de l operande du dernier Succ/Pred }
   LastIndexIsStrLen : Boolean;  { la derniere lvalue indexee est S[0] (octet de longueur) }
+  LastIndexStrCap : LongInt;    { capacite de cette chaine (255, ou n pour String[n]) }
   LvPtrValue : Boolean;  { EAX = valeur d un pointeur transtype (pas son adresse) }
+
+{ S[0] := n (EBX = adresse de S, AL = n) : maintenir le terminateur NUL de la
+  vue ASCIIZ, sauf si la chaine est pleine (n = capacite) : le NUL tomberait
+  hors de la variable (sur la pile : l EBP sauvegarde de l appelant) }
+Procedure EmitStrLenNul;
+Var L : TString;
+Begin
+  L := LabelGen;
+  EmitInstr('MOVZX ECX,AL');
+  EmitInstr('CMP ECX,' + IntToStr_(LastIndexStrCap));
+  EmitInstr('JAE ' + L);
+  EmitInstr('ADD ECX,EBX');
+  EmitInstr('MOV BYTE PTR [ECX+1],0');
+  EmitLabel(L);
+End;
 
 { CharLitArgFollows : l argument qui suit est un litteral d un seul caractere : ('x') }
 Function CharLitArgFollows : Boolean;
@@ -17141,12 +17157,7 @@ Begin
           EmitInstr('ADD EAX,ECX');
           GenRangeCheck(LI);
           GenStoreScalar('[EBX]', LI);
-          If LastIndexIsStrLen Then
-          Begin
-            EmitInstr('MOVZX ECX,AL');
-            EmitInstr('ADD ECX,EBX');
-            EmitInstr('MOV BYTE PTR [ECX+1],0');
-          End;
+          If LastIndexIsStrLen Then EmitStrLenNul;
         End;
         EPMatch(')');
       End;
@@ -17188,12 +17199,7 @@ Begin
           EmitInstr('SUB EAX,ECX');
           GenRangeCheck(LI);
           GenStoreScalar('[EBX]', LI);
-          If LastIndexIsStrLen Then
-          Begin
-            EmitInstr('MOVZX ECX,AL');
-            EmitInstr('ADD ECX,EBX');
-            EmitInstr('MOV BYTE PTR [ECX+1],0');
-          End;
+          If LastIndexIsStrLen Then EmitStrLenNul;
         End;
         EPMatch(')');
       End;
@@ -24106,7 +24112,12 @@ Begin
     Else If (T >= 0) And (T < TypeCount) And
             ((TypeTab^[T]^.Kind = TYK_STRING) Or (TypeTab^[T]^.Kind = TYK_PCHAR)) Then
     Begin
-      If (TypeTab^[T]^.Kind = TYK_STRING) And IsZero Then LastIndexIsStrLen := True;
+      If (TypeTab^[T]^.Kind = TYK_STRING) And IsZero Then
+      Begin
+        LastIndexIsStrLen := True;
+        LastIndexStrCap := TypeTab^[T]^.Size - 1;
+        If (LastIndexStrCap < 1) Or (LastIndexStrCap > 255) Then LastIndexStrCap := 255;
+      End;
       If (TypeTab^[T]^.Kind = TYK_STRING) And RangeCheckAt(EP) And Not IsZero Then
         GenRangeCheckLoHi(0, 255);   { R+ : indice de chaine hors de 0..255 -> erreur 201 }
       T := TY_IDX_CHAR;         { S[i] : octet i (S[0] = longueur) }
@@ -28906,12 +28917,7 @@ Begin
         GenRangeCheckAssign(TIdx);
         EmitInstr('POP EBX');
         GenStoreToAddr(TIdx);
-        If LastIndexIsStrLen Then
-        Begin
-          EmitInstr('MOVZX ECX,AL');
-          EmitInstr('ADD ECX,EBX');
-          EmitInstr('MOV BYTE PTR [ECX+1],0');
-        End;
+        If LastIndexIsStrLen Then EmitStrLenNul;
       End;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
@@ -34034,13 +34040,7 @@ Begin
           GenRangeCheckAssign(TIdx);
           EmitInstr('POP EBX');
           GenStoreToAddr(TIdx);
-          If LastIndexIsStrLen Then
-          Begin
-            { S[0] := n : maintenir le terminateur NUL de la vue ASCIIZ }
-            EmitInstr('MOVZX ECX,AL');
-            EmitInstr('ADD ECX,EBX');
-            EmitInstr('MOV BYTE PTR [ECX+1],0');
-          End;
+          If LastIndexIsStrLen Then EmitStrLenNul;   { S[0] := n }
         End
         { champ procedural appele en instruction : Obj.Proc(args) }
         Else If W32Fpu And (Not EPAtEnd) And TokIsPunct(EP, '(') And (TIdx >= 0) And
