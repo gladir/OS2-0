@@ -4209,6 +4209,18 @@ Begin
   End;
 End;
 
+{ AddCh : ajouter le caractere C a S (octet de longueur et caractere ecrits
+  directement : un caractere #0 reste dans la chaine, meme dans OS2PC
+  compile par lui-meme, ou la concatenation passe par des chaines ASCIIZ) }
+Procedure AddCh(Var S : TString; C : Char);
+Var N : LongInt;
+Begin
+  N := Length(S);
+  If N >= 255 Then Exit;
+  S[0] := Chr(N + 1);
+  S[N + 1] := C;
+End;
+
 { ------------------------------------------------------------ }
 { LexLitTail : suite de segments #nn, #$nn et 'xxx' concatenes  }
 { (ex. #0#27'abc'#8#9'def'#13'ghi')                              }
@@ -4244,8 +4256,10 @@ Begin
           Inc(LexColNo);
         End;
       End;
+      { AddCh et non S + Chr(V) : un #0 reste dans le litteral meme quand
+        OS2PC est compile par lui-meme (concatenation par chaines ASCIIZ) }
       If Length(S) < MAX_STR Then
-        S := S + Chr(V And $FF);
+        AddCh(S, Chr(V And $FF));
     End
     Else
     Begin
@@ -4258,7 +4272,7 @@ Begin
           Inc(LexColNo);
           If (LexColNo <= Length(LexLine)) And (LexLine[LexColNo] = '''') Then
           Begin
-            If Length(S) < MAX_STR Then S := S + '''';
+            If Length(S) < MAX_STR Then AddCh(S, '''');
             Inc(LexColNo);
           End
           Else
@@ -4267,7 +4281,7 @@ Begin
         Else
         Begin
           If Length(S) < MAX_STR Then
-            S := S + Ch;
+            AddCh(S, Ch);
           Inc(LexColNo);
         End;
       End;
@@ -4281,17 +4295,6 @@ End;
 { ------------------------------------------------------------ }
 
 
-{ AddCh : ajouter le caractere C a S (octet de longueur et caractere ecrits
-  directement : un caractere #0 reste dans la chaine, meme dans OS2PC
-  compile par lui-meme, ou la concatenation passe par des chaines ASCIIZ) }
-Procedure AddCh(Var S : TString; C : Char);
-Var N : LongInt;
-Begin
-  N := Length(S);
-  If N >= 255 Then Exit;
-  S[0] := Chr(N + 1);
-  S[N + 1] := C;
-End;
 
 Procedure LexScanString;
 Var
