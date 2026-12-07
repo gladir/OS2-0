@@ -77,6 +77,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Navigateur Web de Presentation Manager avec l'apparence d'OS/2 Warp 3 (adapté du BROWSER.PAS de DEV-COOLS) : HTML, CSS, JavaScript, images GIF, PNG, JPEG et BMP, code source, codes QR, menu contextuel et outils de développement F12 (Inspecteur, Débogueur, Éditeur de style, Console, Réseau). Depuis 2026 : rendu CSS 2, moteur JavaScript Jx (ECMAScript 2025) et cookies RFC 6265 repris du BROWSER.PAS de Pasdows95, sans jamais geler le bureau.</td>
 		</tr>
 		<tr>
+			<td><b>CACHE.PAS</b></td>
+			<td>Cette commande permet de régler l'antémémoire du système de fichiers HPFS : écriture différée (<code>/LAZY:ON|OFF</code>), âge maximal des tampons (<code>/MAXAGE:</code>), délais d'inactivité du disque et des tampons (<code>/DISKIDLE:</code>, <code>/BUFFERIDLE:</code>, 500 ms par défaut) ; sans paramètre, elle affiche les réglages et les statistiques (lectures trouvées, secteurs à écrire, démon d'écriture).</td>
+		</tr>
+		<tr>
 			<td><b>CALC.PAS</b></td>
 			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : mode Standard, mémoire, presse-papiers de PM.</td>
 		</tr>
@@ -135,6 +139,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>FDISK.PAS</b></td>
 			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
+		</tr>
+		<tr>
+			<td><b>FDISKPM.PAS</b></td>
+			<td>Partitionnement des disques (dossier Système OS2-Zero du bureau) : outil graphique de partitionnement dans l'esprit du FDISKPM d'OS/2, avec les menus et l'apparence de Warp 3 : liste des disques, barre du disque à l'échelle avec la couleur de chaque type, table des partitions (unité, état, type, début, taille, nom du volume), création, suppression, partition amorçable, changement de type, montage, formatage par l'application Formatage, changements appliqués aussitôt ou enregistrés en une fois.</td>
 		</tr>
 		<tr>
 			<td><b>FIND.PAS</b></td>
@@ -239,6 +247,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/SOLDERUN.PAS</b></td>
 			<td>SolderRun-BPM (dossier Developer Kit du bureau) : éditeur de diagrammes de flux de données (DFD) hiérarchiques, portage de SR.PAS du dépôt CloneDRAW sur Presentation Manager, avec les menus et l'apparence d'OS/2 : processus, magasins de données, entités externes et flux, décomposition 1, 1.1, 1.1.1..., dictionnaires, rapports, vérification du modèle, fichiers .SRD, lecture des .DFD de SolderRun, export SVG et CSV ; SOLDERUN /EXEMPLE ouvre un modèle d'exemple.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PMETER.PAS</b></td>
+			<td>Test de charge (dossier Developer Kit du bureau) : portage sur Presentation Manager de PMETER (clone de JMeter du dépôt DEV-COOLS), avec les menus et l'apparence d'OS/2 : plan de test en arbre (.PMT ou .JMX de JMeter), groupes d'unités virtuelles, requêtes HTTP et HTTPS, TCP, DNS, contrôleurs, assertions, extracteurs ; rapport de synthèse, rapport agrégé, arbre de résultats, graphiques, fichiers JTL et CSV, tableau de bord HTML. Le test tourne dans un fil séparé (<code>DosCreateThread</code>) ; <code>PMETER /TEST plan.pmt</code> l'exécute sans fenêtre.</td>
 		</tr>
 		<tr>
 			<td><b>SQLCMD.PAS</b></td>
@@ -791,6 +803,124 @@ Après une installation, OS2-Zero démarré du disque dur ne montrait plus le le
 Essais (QEMU, démarrage du disque dur) : CD présent (IDE) ; lecteur vide en IDE et en AHCI (q35), puis insertion de <code>OS2CD.ISO</code> par le moniteur (<code>DIR D:\CMD.EXE</code> le trouve), éjection, puis insertion de <code>OS2INST.ISO</code> (<code>INSTALL.EXE</code> trouvé).
 
 <img width="640" height="480" alt="OS2-Zero démarré du disque dur : le dossier Lecteurs montre le lecteur de CD-ROM D:" src="IMAGE/LECTEURS_CDROM.png" />
+
+<h3>Partitionnement des disques (FDISKPM.PAS)</h3>
+
+Le dossier <b>Système OS2-Zero</b> contient l'objet <b>Partitionnement des disques</b> (FDISKPM.EXE), l'outil graphique de partitionnement d'OS2-Zero, dans l'esprit du FDISKPM d'OS/2 Warp mais écrit pour OS2-Zero. Il a l'allure de Warp 3 : menus Fichier, Disque, Partition, Options et Aide avec leurs mnémoniques, cadres gravés, boîtes de dialogue grises. La logique des partitions (premier emplacement libre de la table, partition active, nouveau MBR, conversion LBA vers CHS, noms des types) vient du FDISK de MSDOS-0.
+
+<pre>FDISKPM [n] [/?]          n : disque dur choisi au démarrage (1 = premier)</pre>
+
+<ul>
+	<li><b>Disques durs</b> : la liste des disques IDE, SATA et des disques vus par le BIOS (clé USB), avec leur modèle, leur taille et leur bus.</li>
+	<li><b>Barre du disque</b> : le disque entier à l'échelle. Chaque partition a la couleur de son type : bleu pour HPFS ou NTFS (07h), vert pour FAT32, cyan foncé pour FAT16, brun pour FAT12, gris foncé pour une partition étendue (avec ses partitions logiques dessinées à l'intérieur), rouge foncé pour un autre type. L'espace libre est hachuré. Un clic choisit une partition ; le bouton 2 ouvre le menu contextuel de ses actions.</li>
+	<li><b>Table des partitions</b> : numéro de l'entrée (1 à 4, puis 5 et plus pour les partitions logiques), unité, état (Amorçable, Système), type, début, taille en Mo et nom du volume. Un double clic crée une partition (espace libre) ou ouvre ses propriétés ; Inser crée, Suppr supprime.</li>
+	<li><b>Actions</b> : créer une partition primaire (alignée sur 1 Mo, champs CHS calculés pour 255 têtes et 63 secteurs, 32 premiers secteurs mis à zéro), supprimer, rendre amorçable, changer le type, monter ou démonter une unité, formater (lance l'application Formatage), initialiser la table (nouveau MBR avec le code d'amorce d'OS2-Zero).</li>
+	<li><b>Options</b> : par défaut, chaque changement est confirmé puis écrit aussitôt. Sinon, les changements s'accumulent en mémoire (la table porte une étoile) et <b>Enregistrer les modifications</b> les écrit en une fois.</li>
+	<li><b>Sécurité</b> : seules les 4 entrées principales du MBR changent ; les partitions logiques d'une partition étendue sont affichées et peuvent être montées, mais pas modifiées. Comme pour FDISK, la partition du système en service ne peut pas être supprimée.</li>
+	<li><b>Noyau</b> : FDISKPM passe par <code>KrnDiskCtl</code> (DOSCALLS.DLL) : nombre et description des disques, lecture et écriture des secteurs, lettre d'une partition, démontage, montage et vidage des tampons.</li>
+</ul>
+
+Essais dans QEMU (disque de 200 Mo en second disque, avec une partition FAT32, une partition étendue avec deux partitions logiques et une partition HPFS) :
+
+<img width="640" height="480" alt="OS2-Zero : Partitionnement des disques, barre du disque 2 et table des partitions" src="IMAGE/FDISKPM.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Partition de Partitionnement des disques" src="IMAGE/FDISKPM_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Créer une partition dans l'espace libre" src="IMAGE/FDISKPM_CREER.png" />
+<img width="640" height="480" alt="OS2-Zero : menu contextuel d'une partition (bouton 2 sur la barre du disque)" src="IMAGE/FDISKPM_CONTEXTE.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Monter une partition et attribuer une lettre" src="IMAGE/FDISKPM_MONTER.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Changer le type de la partition" src="IMAGE/FDISKPM_TYPE.png" />
+
+<h3>Test de charge (APPS/PMETER.PAS)</h3>
+
+Le dossier <b>Developer Kit</b> contient l'objet <b>Test de charge</b> (PMETER.EXE) : le portage sur Presentation Manager de <b>PMETER</b> (version 2.00) du dépôt <b>DEV-COOLS</b>, un outil de tests de charge et de mesure des performances dans l'esprit d'Apache JMeter. Le moteur est repris tel quel ; Winsock, WinInet, la libc, OpenSSL et l'unité Graph de l'original sont remplacés par les services d'OS2-Zero (TCPIP32.DLL, TLS32.DLL, DOSCALLS, PMWIN et PMGPI).
+
+<ul>
+	<li><b>Plan de test</b> (fichier .PMT en texte, ou .JMX d'Apache JMeter) : groupes d'unités (utilisateurs virtuels) ; échantillonneurs HTTP et HTTPS, TCP, DNS, fichier, programme, pause ; contrôleurs (transaction, boucle, Si, Tant que, une seule fois, simple) ; en-têtes, témoins, valeurs HTTP par défaut, variables, source CSV ; minuteries, assertions et extracteurs ; variables et fonctions écrites <code>${...}</code>.</li>
+	<li><b>Résultats</b> : rapport de synthèse, rapport agrégé (médiane, centiles 90, 95 et 99), arbre de résultats (onglets Résultat, Requête et Réponse), six graphiques, fichier JTL (CSV de JMeter), rapport CSV, tableau de bord HTML avec APDEX.</li>
+	<li><b>Fenêtre</b> (640 × 480, 16 couleurs) : l'arbre du plan à gauche, les propriétés de l'élément choisi à droite (champs, cases à cocher, listes de PM), la vue du récepteur en bas du panneau ; menus Fichier, Édition, Exécuter, Options et Aide ; menu contextuel de l'arbre.</li>
+	<li><b>Le bureau reste libre</b> : le test tourne dans un fil créé par <code>DosCreateThread</code> ; le moteur (boucle d'événements sur le <code>select</code> de TCPIP32) cède le processeur au moins toutes les 20 ms, et la fenêtre relit son état toutes les 250 ms. Échap arrête le test.</li>
+	<li><b>Limites d'OS2-Zero</b> : 48 unités au plus (TCPIP32 a 96 sockets pour tout le système) ; TLS32 ne gère qu'une connexion à la fois, de façon bloquante : les requêtes HTTPS passent l'une après l'autre, sans connexion persistante.</li>
+	<li><code>PMETER /TEST plan.pmt</code> exécute un plan sans fenêtre et recopie le journal et le résumé sur COM1.</li>
+</ul>
+
+Essai dans QEMU : un plan de 8 unités virtuelles (transaction de trois pages, une page absente pour vérifier les assertions) contre un serveur HTTP de l'hôte.
+
+<img width="640" height="480" alt="OS2-Zero : Test de charge, plan de test en arbre et propriétés" src="IMAGE/PMETER.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge en cours, rapport agrégé" src="IMAGE/PMETER_ESSAI.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge, rapport de synthèse" src="IMAGE/PMETER_SYNTHESE.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge, graphique des temps de réponse" src="IMAGE/PMETER_GRAPHIQUE.png" />
+
+<h3>Commandes d'OS/2 : APPEND, CACHE, CALL, CODEPAGE, DETACH, DPATH, DUMPPROCESS, ENDLOCAL, EXIT_VDM, EXTPROC</h3>
+
+Ces commandes d'OS/2 Warp sont maintenant dans OS2-Zero, inspirées de MSDOS-0 et adaptées au noyau d'OS2-Zero. Les commandes internes sont dans CMD.EXE (et, pour EXIT_VDM, dans l'interpréteur des sessions DOS du noyau) ; APPEND et CACHE sont des programmes.
+
+<table>
+	<tr><th>Commande</th><th>Type</th><th>Ce qu'elle fait dans OS2-Zero</th></tr>
+	<tr><td><b>APPEND</b></td><td>externe</td><td><code>APPEND [[lecteur:]chemin[;...]] [/X[:ON|:OFF]] [/PATH:ON|/PATH:OFF] [/E]</code> ; <code>APPEND ;</code> vide la liste. La liste est gardée par le noyau pour toutes les sessions DOS (<code>KrnTaskCtl</code> 90 et 91) ; l'INT 21h des sessions DOS l'utilise pour ouvrir un fichier (3Dh) et, avec /X, pour exécuter (4Bh) et chercher (4Eh). /E garde aussi la liste dans la variable APPEND. La commande existe aussi dans l'interpréteur des sessions DOS.</td></tr>
+	<tr><td><b>CACHE</b></td><td>externe</td><td><code>CACHE [/LAZY:ON|OFF] [/MAXAGE:ms] [/DISKIDLE:ms] [/BUFFERIDLE:ms]</code> : règle l'antémémoire de HPFS.IFS par <code>DosFSCtl</code>. Avec l'écriture différée, les secteurs écrits restent dans l'antémémoire ; un démon (CACHE lancé en processus détaché) les écrit quand ils atteignent MAXAGE, quand le disque est inactif depuis DISKIDLE ou quand le tampon est inactif depuis BUFFERIDLE (500 ms par défaut). <code>CACHE /LAZY:OFF</code> écrit tout de suite les tampons en attente.</td></tr>
+	<tr><td><b>CALL</b></td><td>interne</td><td>Appelle un fichier de commandes (.CMD ou .BAT) depuis un autre et revient au suivant ; %0 à %9, SHIFT et les variables %NOM% sont remplacés. Sans CALL, le second fichier remplace le premier, comme sous OS/2.</td></tr>
+	<tr><td><b>CODEPAGE</b></td><td>interne</td><td><code>CODEPAGE [=] xxx[,yyy]</code> fixe ou affiche les pages de codes préparées (437, 850, 852, 860, 861, 862, 863, 864, 865, 936, 942, 944, 948), comme <code>CODEPAGE=</code> de CONFIG.SYS, que le noyau lit maintenant ; <b>CHCP</b> passe de l'une à l'autre (<code>DosSetProcessCp</code>) et refuse une page non préparée (SYS1023).</td></tr>
+	<tr><td><b>DETACH</b></td><td>interne</td><td>Lance un programme détaché (<code>DosExecPgm</code>, en arrière-plan, sans fenêtre) et affiche son identificateur de processus ; l'invite revient tout de suite.</td></tr>
+	<tr><td><b>DPATH</b></td><td>interne</td><td>Fixe ou affiche le chemin de recherche des fichiers de données des programmes OS/2 (variable DPATH) ; <code>DPATH ;</code> l'efface.</td></tr>
+	<tr><td><b>DUMPPROCESS</b></td><td>interne</td><td><code>DUMPPROCESS [=] unité</code> (ou <code>OFF</code>), aussi en ligne <code>DUMPPROCESS=</code> de CONFIG.SYS : un programme arrêté par une exception (SYS3175) est décrit dans <code>unité:\PDUMP.nnn</code> (registres, code, pile, modules).</td></tr>
+	<tr><td><b>SETLOCAL / ENDLOCAL</b></td><td>interne</td><td>SETLOCAL garde l'environnement et le répertoire courant ; ENDLOCAL les rétablit (variables changées, variables créées retirées, répertoire). À la fin d'un fichier de commandes, les SETLOCAL encore ouverts sont fermés.</td></tr>
+	<tr><td><b>EXIT_VDM</b></td><td>interne (session DOS)</td><td>Ferme toute la session DOS, même depuis un COMMAND.COM imbriqué, alors qu'EXIT ne quitte que l'interpréteur courant. L'interpréteur interne des sessions DOS accepte maintenant <code>COMMAND</code> pour ouvrir un niveau de plus.</td></tr>
+	<tr><td><b>EXTPROC</b></td><td>première ligne d'un fichier de commandes</td><td><code>EXTPROC programme [paramètres]</code> : CMD.EXE passe le fichier de commandes à un autre interpréteur (le nom du fichier et ses paramètres suivent ceux d'EXTPROC).</td></tr>
+</table>
+
+Deux corrections ont accompagné ces commandes : le runtime d'OS2PC (<code>EnvStr</code>) renvoyait un pointeur dans le bloc d'environnement, et SET montait des restes de la chaîne précédente ; il copie maintenant l'entrée dans un tampon terminé par un zéro. SET n'affiche plus la première variable deux fois.
+
+Essais dans QEMU (démarrage du disque dur, console série COM1). SETLOCAL et ENDLOCAL dans un fichier de commandes, puis APPEND avec un programme MS-DOS 16 bits (APPT.EXE, compilé par <code>OS2PC -CD</code>, ouvre le fichier nommé et en écrit le contenu dans C:\APPT.OUT) :
+
+<pre>
+[C:\]SET ZZ=bonjour
+[C:\]L
+dans L : ZZ=change NOUV=1
+apres : ZZ=bonjour NOUV=
+
+[C:\]APPEND C:\DATA /X:ON /E
+[C:\]APPEND
+APPEND=C:\DATA
+  /X:ON  /PATH:ON
+[C:\]APPT X.TXT
+Lancement de C:\APPT.EXE (session DOS 2)
+DOS : C:\APPT.EXE termine (code 0)
+[C:\]TYPE C:\APPT.OUT
+APPT : X.TXT -> contenu du fichier X
+
+[C:\]APPEND ;
+[C:\]APPT X.TXT
+[C:\]TYPE C:\APPT.OUT
+APPT : X.TXT introuvable
+</pre>
+
+CACHE avec l'écriture différée, deux écritures dans un fichier, puis l'arrêt de l'écriture différée et CHKDSK (aucune erreur) :
+
+<pre>
+[C:\]CACHE /LAZY:ON /MAXAGE:3000 /BUFFERIDLE:800
+Démon d'écriture différée lancé (processus 15).
+...
+[C:\]ECHO ligne 1> C:\T1.TXT
+[C:\]ECHO ligne 2>> C:\T1.TXT
+[C:\]CACHE
+Antémémoire HPFS (unité C:)
+  Ecriture différée (LAZY)    : ACTIVE
+  Age maximal (MAXAGE)        : 3000 ms
+  Disque inactif (DISKIDLE)   : 1000 ms
+  Tampon inactif (BUFFERIDLE) : 800 ms
+  Taille de l'antémémoire    : 64 secteurs (32 Ko)
+  Lectures trouvées          : 2506 sur 2557 (98 %)
+  Secteurs à écrire          : 0
+  Ecritures différées         : 10
+  Démon d'écriture           : processus 15
+[C:\]CACHE /LAZY:OFF
+[C:\]CHKDSK C:
+...
+CHKDSK n'a trouvé aucune erreur sur le disque.
+</pre>
+
+Dans une session DOS, deux COMMAND imbriqués, EXIT revient au niveau 2, puis EXIT_VDM ferme toute la session (« C:\COMMAND.COM termine (code 0) », « fin de la machine virtuelle » dans le journal du noyau) :
+
+<img width="720" height="400" alt="OS2-Zero : session DOS avec COMMAND imbriqués avant EXIT_VDM" src="IMAGE/EXITVDM.png" />
 
 <h3>Système de fichiers HPFS.IFS</h3>
 
