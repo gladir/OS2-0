@@ -15713,6 +15713,39 @@ Begin
       End;
     End;
 
+    { Un champ d un WITH actif masque aussi les fonctions predefinies et
+      externes du meme nom (Pos, Copy, Length...) : With ForStk[I] Do
+      CurrPos := Pos lisait l adresse de la primitive POS au lieu du champ
+      (GWBASIC : NEXT donnait Erreur de syntaxe). Meme code que la lecture
+      d un champ implicite plus bas. }
+    If (TokenPool^[EP]^.Kind = TK_IDENT) And (WithDepth > 0) And
+       (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) And
+       Not TokIsPunct(EP + 1, '(') And (SymFind(Up) >= 0) Then
+    Begin
+      If SymTab^[SymFind(Up)]^.IsExternal Then
+      Begin
+        WI := WithFieldIndex(Up, WFOfs);
+        If WI >= 0 Then
+        Begin
+          EmitInstr('MOV EAX,' + WithRef(WI));
+          If WFOfs > 0 Then
+            EmitInstr('ADD EAX,' + IntToStr_(WFOfs));
+          LastVarTypeIdx := WithTypeIdx[WI];
+          WJ := 0;
+          While (WJ < TypeTab^[LastVarTypeIdx]^.FieldCount) And
+                (TypeTab^[LastVarTypeIdx]^.Fields^[WJ].Name <> Up) Do
+            Inc(WJ);
+          If WJ < TypeTab^[LastVarTypeIdx]^.FieldCount Then
+            GenLoadFromAddr(TypeTab^[LastVarTypeIdx]^.Fields^[WJ].TypeIdx)
+          Else
+            GenLoadFromAddr(-1);
+          LastPrimaryName := Up;
+          Inc(EP);
+          Exit;
+        End;
+      End;
+    End;
+
     { $MODE OBJFPC / DELPHI (Free Pascal) : dans le corps d'une fonction, son
       nom sans parenthese designe le resultat et non un appel recursif
       (LLAMA-CLI : If CpuCount < 1 Then CpuCount := 1 tournait sans fin) ;
