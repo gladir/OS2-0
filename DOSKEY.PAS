@@ -473,6 +473,8 @@ Procedure HideCursor;Assembler;ASM
  Int 10h
 END;
 
+{$IFNDEF OS2PC}
+{ code 16 bits de Turbo Pascal (inutilise sous OS/2-0) }
 Function BiosReadKey:Char;Assembler;
 Const
  BiosSaveScan:Byte=0;
@@ -487,6 +489,7 @@ ASM
  Mov BiosSaveScan,Ah
 @Return:
 END;
+{$ENDIF}
 
 Function Keypress:Boolean;Begin
  Inline($FA); (* CLI *)

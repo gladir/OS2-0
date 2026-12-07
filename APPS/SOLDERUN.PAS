@@ -415,6 +415,8 @@ Const
  FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MINBUTTON = $10; FCF_DLGBORDER = $100;
  FCF_TASKLIST = $800;
  HWND_DESKTOP = 1; HWND_TOP = 3;
+ VK_SHIFT = 9;              { touche Maj (codes VK_ de PM) : WinGetKeyState }
+
  SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
  MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000;
  MIA_DISABLED = $4000; MM_SETITEMATTR = $0192;
@@ -441,6 +443,7 @@ Type
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
+Function WinGetKeyState(HD, Vk : LongInt) : LongInt; External 'PMWIN';
 Function WinPeekMsg(Hab, P, HF, First, Last, Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
 Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; External 'PMWIN';

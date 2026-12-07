@@ -19791,7 +19791,9 @@ Begin
 End;
 Procedure ShowCommandLineHelp;
 Begin
- Assign(Output,'');Rewrite(Output);
+ {$IFNDEF OS2PC}
+ Assign(Output,'');Rewrite(Output); { OS2PC : Output est deja la console }
+ {$ENDIF}
  WriteLn(Output,'PSP - Cette commande permet de lancer PhotoEditor.');
  WriteLn(Output);
  WriteLn(Output,'Syntaxe : PSP [-maxscreen] [-maxcolors] [image]');

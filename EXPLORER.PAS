@@ -5383,7 +5383,7 @@ Begin
 End;
 
 Var
-  Fl, Sw, Sh, Fw, Fh, X, Y : LongInt;
+  Fl, Sw, Sh, Fw, Fh, X, Y, I : LongInt;
   Qmsg : Array[0..7] Of LongInt;
   Start : String;
 

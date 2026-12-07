@@ -2667,7 +2667,7 @@ End;
 Function HtmlToText(A, N, Dst, Cs : LongInt) : LongInt;
 Var I, J, V, C : LongInt; T : String; Skip, Sp : Boolean;
 Begin
-  HtDst := Dst; HtI := 0; Skip := False; Sp := False;
+  HtDst := Dst; HtL := 0; I := 0; Skip := False; Sp := False;
   While I < N Do
   Begin
     C := PByt(A + I)^;

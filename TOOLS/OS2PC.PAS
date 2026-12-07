@@ -3057,7 +3057,12 @@ Var
   { Lexeur }
   LexSrcF   : Text;          { handle du fichier source           }
   LexOpened : Boolean;        { fichier ouvert ?                   }
-  LexLine   : TString;       { ligne courante                     }
+  { ligne courante : AnsiString pour le compilateur hote (Free Pascal) ; une
+    ligne de plus de 255 caracteres etait tronquee sans message par ReadLn
+    (fin d'un litteral perdue, declaration suivante avalee : PASCAL4, BATTLE,
+    BROWSER). OS2PC.EXE compile par lui-meme garde une chaine courte et
+    signale une ligne trop longue. }
+  LexLine   : {$IFDEF OS2PC}TString{$ELSE}AnsiString{$ENDIF};
   LexLineNo : LongInt;        { numero de ligne courante           }
   LexColNo  : LongInt;        { colonne courante dans LexLine      }
   LexEOF    : Boolean;        { fin de fichier atteinte ?          }
@@ -3626,6 +3631,10 @@ Begin
     ReadLn(LexSrcF, LexLine);
     Inc(LexLineNo);
     Inc(TotalLines);
+    {$IFDEF OS2PC}
+    If Length(LexLine) >= 255 Then
+      WriteLn('OS2PC: avertissement : ligne ', LexLineNo, ' : plus de 254 caracteres, peut-etre tronquee');
+    {$ENDIF}
     If PrgP <> Nil Then
     Begin
       PrgP^[2] := TotalLines; PrgP^[3] := TotalLines;
@@ -6597,6 +6606,9 @@ Begin
   RegRtlVar('CHECKSNOW', 'CHECKSNOW', TY_IDX_BOOLEAN);
   RegRtlVar('FILEMODE', 'FILEMODE', TY_IDX_BYTE);
   RegRtlVar('INOUTRES', 'FILE_IOERR', TY_IDX_INTEGER);
+  { graine de Random (RandSeed := n rend la suite reproductible) ; c etait
+    une variable implicite sans effet }
+  RegRtlVar('RANDSEED', 'RAND_SEED', TY_IDX_LONGINT);
 
   { ---------------------------------------------------------- }
   { Procedures et fonctions de l unite Graph (TODO 20)         }
@@ -8982,6 +8994,24 @@ Function MakeProcSigType(Var I : LongInt; IsFunc : Boolean; Const TName : TStrin
 
 { --- Expression constante sur les jetons : entiers, caracteres, constantes nommees, }
 {     + - * DIV MOD SHL SHR AND OR XOR, parentheses, Ord Chr SizeOf Pred Succ Abs    }
+{ Identificateurs non declares : une variable (EnsureImplicitGlobal) ou une
+  constante (ConstTokAtomAt) inconnue etait acceptee en silence et valait 0
+  (ex. WC_COMBOBOX oublie : controle jamais cree). Ils sont releves ici avec
+  leur ligne, puis refuses par une erreur de compilation a la resolution des
+  liens (BcResolveFixups), apres avoir tous ete enumeres. }
+Var
+  UndeclList : AnsiString;
+  UndeclN    : LongInt;
+
+Procedure UndeclNote(Const Up : TString; Ln : LongInt);
+Var E : TString;
+Begin
+  E := ' ' + Up + '(' + IntToStr_(Ln) + ')';
+  If Pos(E + ' ', UndeclList + ' ') > 0 Then Exit;
+  Inc(UndeclN);
+  If UndeclN <= 60 Then UndeclList := UndeclList + E;
+End;
+
 Function ConstTokExprAt(Var I : LongInt) : LongInt; Forward;
 
 { Constantes pas encore enregistrees (les sections TYPE sont analysees
@@ -9115,7 +9145,8 @@ Begin
                 (Up = 'DWORD') Or (Up = 'LONGWORD') Or (Up = 'CARDINAL') Or
                 (Up = 'SMALLINT') Or (Up = 'SHORTINT') Or (Up = 'PTRUINT') Or
                 (Up = 'PTRINT') Or (Up = 'NATIVEINT') Or (Up = 'NATIVEUINT') Or
-                (Up = 'BOOLEAN') Or (Up = 'LONGBOOL') Then
+                (Up = 'BOOLEAN') Or (Up = 'LONGBOOL') Or (Up = 'INT64') Or
+                (Up = 'QWORD') Or (Up = 'UINT64') Then
         Begin
           If TokIsPunct(I, '(') Then Inc(I);
           V := ConstTokExprAt(I);
@@ -9169,7 +9200,12 @@ Begin
         Begin
           SI := SymFind(Up);
           If (SI >= 0) And (SymTab^[SI]^.Kind = SK_CONST) Then V := SymTab^[SI]^.ImmVal
-          Else If SI < 0 Then V := FwdConstValue(Up, Found);
+          Else If SI < 0 Then
+          Begin
+            V := FwdConstValue(Up, Found);
+            { ni constante ni declaration connue : identificateur non declare }
+            If Not Found Then UndeclNote(Up, TokenPool^[I - 1]^.Line);
+          End;
         End;
       End;
   Else
@@ -11589,8 +11625,11 @@ Begin
     If TokenPool^[I]^.Kind = TK_KEYWORD Then
     Begin
       Up := StrUpperCase(TokenPool^[I]^.Val);
+      { ASM : corps d une routine Assembler precede d un Const local (DOSKEY :
+        BiosReadKey) ; sinon le corps et la routine suivante etaient lus comme
+        des declarations locales et cette routine devenait imbriquee }
       If ((Up = 'VAR') Or (Up = 'CONST') Or (Up = 'TYPE') Or (Up = 'BEGIN') Or
-          (Up = 'LABEL') Or (Up = 'SEGMENT') Or
+          (Up = 'ASM') Or (Up = 'LABEL') Or (Up = 'SEGMENT') Or
           (((Up = 'PROCEDURE') Or (Up = 'FUNCTION')) And Not TokIsProcType(I))) Then
         Break;
     End;
@@ -13677,6 +13716,8 @@ Begin
                    IntToStr_(TokenPool^[EP]^.Line) + ')';
     Inc(ImplUnkN);
   End;
+  If (EP >= 0) And (EP < TokenCount) Then UndeclNote(Up, TokenPool^[EP]^.Line)
+  Else UndeclNote(Up, 0);
   DataAdd(TP_VAR_PFX + Up, DK_DWORD, 0, '', 0, 0);
   SI := SymAdd(Up, SK_VAR, TY_IDX_LONGINT);
   If SI >= 0 Then
@@ -49297,6 +49338,15 @@ Begin
     If ImplUnkList <> '' Then WriteLn('OS2PC: lignes :', ImplUnkList);
     If UnkTypeList <> '' Then WriteLn('OS2PC: types inconnus :', UnkTypeList);
     FatalError('identificateur(s) inconnu(s) : ' + BcUnresList);
+  End;
+  { identificateurs non declares (variables implicites, constantes inconnues) :
+    erreur, comme l erreur 3 de Turbo Pascal (Unknown identifier) }
+  If UndeclN > 0 Then
+  Begin
+    WriteLn('OS2PC: identificateur(s) non declare(s) (ligne) :', UndeclList);
+    If UndeclN > 60 Then WriteLn('OS2PC: ... et ', UndeclN - 60, ' autre(s)');
+    FatalError('erreur 3 : ' + IntToStr_(UndeclN) +
+               ' identificateur(s) non declare(s) (numero de ligne entre parentheses)');
   End;
 End;
 

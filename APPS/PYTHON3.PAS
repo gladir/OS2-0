@@ -1148,6 +1148,9 @@ Begin
  End;
 End;
 
+{$IFNDEF OS2PC}
+{ Format (Array Of Const, constantes vt*) : inutilise ; OS2PC n'a pas les
+  tableaux de constantes : compile pour Free Pascal seulement }
 { Format restreint : %d %s %x avec largeur et precision }
 Function Format(Const fmt: AnsiString; Const args: Array Of Const): AnsiString;
 Var
@@ -1220,6 +1223,7 @@ Begin
   Inc(i);
  End;
 End;
+{$ENDIF}
 
 { ---- fichiers et repertoires ---- }
 { BOGUE REEL CORRIGE (identifiants BaseUnix introuvables - "Stat",
