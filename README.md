@@ -149,6 +149,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de changer le nom d'un volume.</td>
 		</tr>
 		<tr>
+			<td><b>MASM.PAS</b></td>
+			<td>Macro assembleur 8086 compatible MASM 5.x, porté de MASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : assemblage en deux passes, fichiers .OBJ (OMF) et .LST, macros, STRUC, blocs IF ; l'option /EXE écrit un exécutable MS-DOS que la machine virtuelle DOS lance directement ; exemples dans C:\MASM.</td>
+		</tr>
+		<tr>
 			<td><b>MEM.PAS</b></td>
 			<td>Cette commande permet d'afficher les informations sur la mémoire. Cette commande est un clone de la commande MS-DOS ou PC-DOS.</td>
 		</tr>
@@ -3585,6 +3589,25 @@ Le dossier <b>Developer Kit</b> contient <b>GW-BASIC</b> (GWBASIC.EXE, icône d'
 <img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec l'icône de GW-BASIC" src="IMAGE/GWBASIC_DEVKIT.png" />
 
 Porter GW-BASIC a montré un défaut d'OS2PC : dans un <code>With</code>, un champ portant le nom d'une fonction prédéfinie (<code>Pos</code>, <code>Pred</code>, <code>Sin</code>...) était lu comme la fonction et non comme le champ (<code>With ForStk[I] Do CurrPos := Pos</code> donnait l'adresse de la routine POS, si bien que NEXT finissait en « Erreur de syntaxe »). Le champ masque maintenant la fonction, comme en Pascal. La même correction répare deux programmes déjà livrés : la fiche d'un employé de Sample Accounting (le champ SIN, numéro d'assurance sociale) et l'écriture des images compressées par Acrodoc (le champ Pred, prédicteur PNG d'un flux FlateDecode).
+
+<h3>Macro Assembler (MASM.PAS)</h3>
+
+<b>MASM.EXE</b> est le macro assembleur 8086 du dépôt <b>DEV-COOLS</b> (MASM.PAS), un clone de Microsoft Macro Assembler 5.x, porté sur OS2-Zero. C'est une commande en mode texte (fenêtre OS/2 ou plein écran) : un exécutable 32 bits produit par OS2PC qui assemble du code 8086 (16 bits). Elle n'a pas d'icône sur le bureau : on la tape à l'invite de CMD.EXE.
+<ul>
+	<li><b>Syntaxe</b> : <code>MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]]</code> ; <code>MASM /?</code> affiche toutes les options (listage, références croisées, majuscules et minuscules, symboles /Dnom=valeur, niveau d'avertissement /W0 à /W2, mode silencieux /T...).</li>
+	<li><b>Langage</b> : deux passes (références avant), segments et groupes, ASSUME, PROC et ENDP, EQU, = et TEXTEQU, macros avec paramètres et étiquettes LOCAL, REPT, IRP et IRPC, STRUC, blocs IF/IFDEF/IFB imbriqués, INCLUDE, PUBLIC et EXTRN ; le .OBJ est au format OMF d'Intel (LINK, TLINK, WLINK).</li>
+	<li><b>/EXE</b> : en plus du .OBJ, MASM écrit un exécutable MS-DOS (MZ) d'un seul module ; il n'y a pas d'éditeur de liens sur le CD, /EXE en tient lieu. <code>MASM /EXE FIBO</code> puis <code>FIBO</code> : le programme s'exécute dans la machine virtuelle DOS d'OS2-Zero, dans la même fenêtre.</li>
+	<li><b>Exemples</b> dans <b>C:\MASM</b> : HELLO.ASM (INT 21h, fonction 09h), ARITH.ASM (addition, soustraction, multiplication et division, affichage décimal), FIBO.ASM (les 20 premiers nombres de Fibonacci), MACRO.ASM (macros AFFICHE, ABS_AX avec LOCAL et CHIFFRE) et CALLSUB.ASM (sous-programme et paramètres passés par la pile). Tous terminent par INT 21h fonction 4Ch, qui convient à un .EXE.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : MASM /EXE ARITH puis ARITH dans une fenêtre OS/2" src="IMAGE/MASM.png" />
+
+Le port a demandé quelques corrections :
+<ul>
+	<li><b>OS2PC</b> : <code>Assign</code>, <code>Reset</code>, <code>Eof</code> et <code>ReadLn</code> sur un fichier qui est un champ d'un <code>With</code> (<code>With IncStack[Top] Do Reset(F)</code>), ainsi que <code>Read</code> et <code>Write</code> sur un fichier désigné par un élément de tableau ou un champ (<code>WriteLn(St[2].F, ...)</code>), visaient une mauvaise adresse (MASM finissait en « Runtime error 103 » dès la première passe). La même correction répare les fichiers de <b>GW-BASIC</b> : PRINT#, WRITE#, INPUT# et LINE INPUT# (<code>Write(FT[N], ...)</code> dans GWBASIC.PAS) écrivent et relisent maintenant leurs données.</li>
+	<li><b>MASM.PAS</b> : les étiquettes LOCAL d'une macro écrites en minuscules n'étaient pas remplacées, et leur compteur n'était pas remis à zéro entre les deux passes (« Erreur de phase ») ; une variable désignée sans <code>PTR</code> prenait toujours la taille d'un octet (<code>MUL val_b</code>, avec <code>val_b DW 56</code>, multipliait par l'octet bas : F6 au lieu de F7), elle prend maintenant la taille de sa déclaration (DB, DW, DD).</li>
+	<li><b>Noyau</b> : les millisecondes de GetLocalTime n'étaient pas alignées sur la seconde de l'horloge CMOS (MASM affichait parfois une durée de 86399,9 s) ; un programme DOS lancé à l'invite d'une fenêtre OS/2 commence maintenant à la ligne du curseur de CMD.EXE au lieu d'écrire sur les premières lignes, et l'invite revient sous ce qu'il a affiché.</li>
+</ul>
 
 <h3>LaunchPad (LAUNCHPAD.PAS)</h3>
 

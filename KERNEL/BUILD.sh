@@ -490,6 +490,11 @@ Exemples MATH "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB
 echo "== GW-BASIC (OS2PC : APPS/GWBASIC.PAS, du depot GWBASIC-0)"
 "$W/os2pc" -Q "$ROOT/APPS/GWBASIC.PAS" "$W/cd/GWBASIC.EXE" > "$W/GWBASIC.log" 2>&1 || { cat "$W/GWBASIC.log"; exit 1; }
 Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
+# Dossier Developer Kit : MASM (MASM.PAS de la racine, compile par la boucle
+# des commandes), macro assembleur 8086 compatible MASM 5.x porte du depot
+# DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
+# virtuelle DOS ; exemples IMAGE/MASM (.ASM) dans C:\MASM
+Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

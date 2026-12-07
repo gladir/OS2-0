@@ -3135,6 +3135,25 @@ GWBASIC fichier.BAS (execute le programme).
     fichier) : TABLE.BAS, DEVINE.BAS, FONCTION.BAS, DEMOEGA.BAS,
     SPIRALE.BAS, MUSIQUE.BAS.
 
+Macro Assembler (MASM.EXE, commande de CMD.EXE)
+-----------------------------------------------
+Macro assembleur 8086 compatible MASM 5.x, porte de MASM.PAS du depot
+DEV-COOLS ; source MASM.PAS, un seul fichier compile par OS2PC.
+MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]] ; MASM /?
+affiche les options.
+  - deux passes, segments, groupes, ASSUME, PROC, EQU, TEXTEQU, macros
+    (LOCAL, REPT, IRP, IRPC), STRUC, IF/IFDEF/IFB, INCLUDE, PUBLIC et
+    EXTRN ; fichier .OBJ au format OMF, listage .LST (/L) ;
+  - /EXE : ecrit aussi un executable MS-DOS d'un seul module, que la
+    machine virtuelle DOS lance directement (MASM /EXE FIBO puis FIBO) ;
+  - exemples dans C:\MASM : HELLO.ASM, ARITH.ASM, FIBO.ASM, MACRO.ASM,
+    CALLSUB.ASM (ils terminent par INT 21h fonction 4Ch).
+  - corrections faites pour ce port : OS2PC (fichiers dans un With et
+    Read/Write sur un element de tableau : repare aussi PRINT# et INPUT#
+    de GW-BASIC), noyau (millisecondes de l'heure ; un programme DOS lance
+    dans une fenetre OS/2 commence a la ligne du curseur de CMD.EXE),
+    MASM.PAS (LOCAL en minuscules, taille d'une variable DW sans PTR).
+
 Pascal Developer (PASDEV.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Environnement de developpement Pascal (source PASDEV.PAS), dans l'esprit

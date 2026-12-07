@@ -1165,6 +1165,9 @@ Begin
           { dossier Developer Kit : GW-BASIC (depot GWBASIC-0) et ses
             programmes d'exemple .BAS (C:\GWBASIC) }
           (U = 'GWBASIC.EXE') Or (Copy(U, Length(U) - 3, 4) = '.BAS') Or
+          { dossier Developer Kit : MASM (DEV-COOLS) et ses exemples .ASM
+            (C:\MASM) }
+          (U = 'MASM.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ASM') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
