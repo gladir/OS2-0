@@ -554,6 +554,92 @@ disk, Format disk et Copy disk de Warp) : Analyser/Reparer le disque...
 proposees pour le CD-ROM ni pour une unite reseau. Le dossier Lecteurs
 montre aussi le lecteur de disquettes (Lecteur A).
 
+FDISK : partitions des disques durs
+-----------------------------------
+FDISK est importe du depot MSDOS-0 : meme menu en mode texte (creation,
+activation, suppression et affichage des partitions, choix du disque,
+creation d'un fichier image) et memes commandes : FDISK [/DISK:n]
+[fichier] [list | create [taille] [type] | delete n | activate n |
+init], FDISK image fichier Mo. L'INT 13h du BIOS est remplacee par
+KrnDiskCtl du noyau (lecture et ecriture en LBA, taille reelle du
+disque, lettre des partitions). Une partition montee qui change est
+demontee avant l'ecriture de la table ; la partition du systeme (C:) ne
+peut pas changer. Une nouvelle partition se prepare ensuite avec FORMAT
+ou Formatage. /DISK:n choisit le disque dur (1 = premier disque).
+
+CD-ROM apres un demarrage du disque dur
+---------------------------------------
+Il ne manquait aucun pilote : le lecteur ATAPI (IDE ou SATA/AHCI) est
+pilote par le noyau. Sous VirtualBox, les premieres commandes apres la
+mise sous tension rendent UNIT ATTENTION (support change) : le noyau
+envoie maintenant TEST UNIT READY et REQUEST SENSE, attend un disque
+qui tourne et reconnait un lecteur muet a sa signature. Le lecteur
+recoit toujours sa lettre, meme vide ; un disque insere ou change plus
+tard est lu au premier acces.
+
+Partitionnement des disques (FDISKPM)
+-------------------------------------
+Le dossier Systeme OS2-Zero contient Partitionnement des disques
+(FDISKPM.EXE), l'outil graphique de partitionnement, dans l'esprit du
+FDISKPM d'OS/2 avec l'apparence de Warp 3 : liste des disques, barre
+du disque a l'echelle (une couleur par type, espace libre hachure),
+table des partitions (unite, etat, type, debut, taille, nom du
+volume). Il cree une partition primaire (alignee sur 1 Mo), la
+supprime, la rend amorcable, change son type, la monte ou la demonte,
+lance Formatage et peut initialiser la table (MBR d'OS2-Zero). Par
+defaut chaque changement est confirme puis ecrit ; sinon, Enregistrer
+les modifications les ecrit en une fois. Seules les 4 entrees du MBR
+changent ; la partition du systeme ne peut pas etre supprimee.
+FDISKPM [n] choisit le disque au demarrage.
+
+Test de charge (PMETER)
+-----------------------
+Le dossier Developer Kit contient Test de charge (PMETER.EXE), portage
+sur Presentation Manager de PMETER du depot DEV-COOLS (tests de charge
+dans l'esprit d'Apache JMeter). Un plan de test (.PMT, ou .JMX de
+JMeter) decrit des groupes d'utilisateurs virtuels qui envoient des
+requetes HTTP ou HTTPS, TCP ou DNS, avec controleurs, minuteries,
+assertions et extracteurs. Resultats : rapport de synthese, rapport
+agrege, arbre de resultats, graphiques, fichiers JTL et CSV, tableau de
+bord HTML. Le test tourne dans un fil separe : le bureau reste libre.
+48 unites au plus ; les requetes HTTPS passent l'une apres l'autre.
+PMETER /TEST plan.pmt execute un plan sans fenetre (resume sur COM1).
+
+Commandes APPEND, CACHE, CALL, CODEPAGE, DETACH, DPATH, DUMPPROCESS...
+---------------------------------------------------------------------
+APPEND [chemin[;...]] [/X[:ON|:OFF]] [/PATH:ON|/PATH:OFF] [/E] : les
+programmes DOS trouvent leurs fichiers de donnees dans ces repertoires
+(liste gardee par le noyau pour toutes les sessions DOS) ; APPEND ;
+vide la liste.
+CACHE [/LAZY:ON|OFF] [/MAXAGE:ms] [/DISKIDLE:ms] [/BUFFERIDLE:ms] :
+ecriture differee de HPFS ; un demon ecrit les tampons en attente.
+Sans parametre, CACHE affiche les reglages et les statistiques.
+Commandes de CMD.EXE : CALL (appelle un fichier de commandes et
+revient), SETLOCAL et ENDLOCAL (gardent puis retablissent
+l'environnement et le repertoire), DETACH (lance un programme en
+arriere-plan et affiche son PID), DPATH (chemin des fichiers de donnees
+des programmes OS/2), CODEPAGE = xxx,yyy (pages de codes preparees,
+aussi CODEPAGE= dans CONFIG.SYS ; CHCP passe de l'une a l'autre),
+DUMPPROCESS = unite (un programme arrete par SYS3175 est decrit dans
+unite:\PDUMP.nnn ; aussi DUMPPROCESS= dans CONFIG.SYS). EXTPROC sur la
+premiere ligne d'un fichier de commandes le passe a un autre
+interpreteur. Dans une session DOS, EXIT_VDM ferme toute la session,
+meme depuis un COMMAND imbrique (EXIT ne quitte qu'un niveau).
+
+BACKUP, RESTORE et CREATEDD
+---------------------------
+BACKUP source [cible:] [/S] [/M] [/A] [/D:jj-mm-aa] [/T:hh:mm:ss]
+[/F:taille] [/L[:fichier]] sauvegarde des fichiers au format de DOS 3.3
+et d'OS/2 (BACKUP.nnn et CONTROL.nnn) sur des disquettes A: (formatees
+au besoin, un fichier trop gros est coupe sur la suivante) ou dans le
+repertoire \BACKUP d'une unite de disque dur. RESTORE source: [cible:]
+[chemin]fichiers [/S] [/P] [/M] [/N] [/B:] [/A:] [/E:] [/L:] remet les
+fichiers a leur chemin d'origine, avec date, heure et attributs. Les
+noms longs de HPFS ne sont pas sauvegardes (signales). CREATEDD A:
+prepare une disquette de vidage (DUMP DISK 1, fichier DUMPDATA.001) ;
+le noyau n'y ecrit pas encore de vidage (voir DUMPPROCESS pour le
+vidage d'un processus).
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,

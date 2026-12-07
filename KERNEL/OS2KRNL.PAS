@@ -1024,6 +1024,13 @@ Var
   TrapSeq   : LongInt;
   TrapMsg   : String;
   TrapProc  : LongInt;    { processus de la derniere exception }
+  { APPEND des sessions DOS (partie 13b) : liste des repertoires, /X:ON,
+    /PATH:ON ; KrnTaskCtl 90/91 }
+  VmAppDirs : String;
+  VmAppX    : Boolean;
+  VmAppPath : Boolean;
+  VmAppBuf  : Array[0..319] Of Byte;
+  ShLevel   : LongInt;    { COMMAND imbriques dans l'interpreteur interne }
 
 Const
   ExcNames : Array[0..19] Of String[40] = (
@@ -1041,6 +1048,9 @@ Const
   debogue ; exception d'un programme debogue (montree au debogueur) }
 Function DbgTrap(Vec : LongInt) : Boolean; Forward;
 Procedure DbgHold(F, Vec : LongInt); Forward;
+
+{ DUMPPROCESS=unite : fichier de vidage du processus (partie 13) }
+Procedure ProcDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0 : LongInt; Nm : String); Forward;
 
 Procedure Trap(Vec : LongInt; HasErr : Boolean);
 Var F, Eip, Err, FaultAdr, K, Ebp0, Esp0, Bp, N : LongInt; Nm, Calls : String;
@@ -1097,6 +1107,10 @@ Begin
                '  EBP=' + HexStr(Ebp0, 8) + '  ESP=' + HexStr(Esp0, 8);
     If Calls <> '' Then TrapMsg := TrapMsg + '  Appels :' + Calls;
   End;
+  { DUMPPROCESS=unite (CONFIG.SYS ou commande DUMPPROCESS) : vidage du
+    processus dans unite:\PDUMP.nnn avant sa fin }
+  If CurProc >= 0 Then
+    ProcDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0, Nm);
   { un programme OS2PC installe un filtre (SetUnhandledExceptionFilter) qui
     affiche "Runtime error N at ..." et termine le processus }
   If (CurProc >= 0) And (Procs[CurProc].Filter <> 0) Then
@@ -3117,7 +3131,10 @@ Begin
   If Port[Base + 7] = $FF Then Exit;          { bus absent }
   Port[Ctrl] := 2;                             { nIEN : pas d'IRQ }
   AtaSelect;
-  If Port[Base + 7] = 0 Then Exit;
+  { etat 0 : pas de peripherique, sauf un lecteur ATAPI qui n'a encore
+    recu aucune commande (DRDY reste a 0 apres la remise a zero) ; il se
+    reconnait a sa signature 14h/EBh dans les registres du cylindre }
+  If (Port[Base + 7] = 0) And ((Port[Base + 4] <> $14) Or (Port[Base + 5] <> $EB)) Then Exit;
   Port[Base + 7] := $A1;
   AtaDelay;
   St := AtaWaitBusy;
@@ -3264,6 +3281,157 @@ Begin
   End
   Else
     CdSector := 0;
+End;
+
+{ Commande ATAPI sans donnees ou en lecture (Len octets au plus, recopies
+  en Dst) : TEST UNIT READY, REQUEST SENSE... Vrai si le lecteur l'a
+  acceptee (pas de CHECK CONDITION) }
+Function AtapiCmd(Pk, Len, Dst : LongInt) : Boolean;
+Var St, Cnt, Got, I, W, F : LongInt;
+Begin
+  AtapiCmd := False;
+  If Not AtaFound Then Exit;
+  If AtaBase >= AhciTag Then
+  Begin
+    F := 0;
+    If Len > 0 Then F := 1;
+    If AhciCmd(AtaBase - AhciTag, $A0, (Len And $FFFF) Shl 8, 0, F, Pk, Len, False) Then
+    Begin
+      If Len > 0 Then MoveMem(AhciBuf, Dst, Len);
+      AtapiCmd := True;
+    End;
+    Exit;
+  End;
+  AtaSelect;
+  If AtaWaitBusy < 0 Then Exit;
+  Port[AtaBase + 1] := 0;                     { PIO }
+  Port[AtaBase + 4] := Len And $FF;
+  Port[AtaBase + 5] := (Len Shr 8) And $FF;
+  Port[AtaBase + 7] := $A0;                   { PACKET }
+  AtaDelay;
+  St := AtaWaitBusy;
+  If (St < 0) Or ((St And 1) <> 0) Or ((St And 8) = 0) Then Exit;
+  For I := 0 To 5 Do PortW[AtaBase] := Mem[0:Pk + I * 2] Or (Mem[0:Pk + I * 2 + 1] Shl 8);
+  Got := 0;
+  Repeat
+    AtaDelay;
+    St := AtaWaitBusy;
+    If (St < 0) Or ((St And 1) <> 0) Then Exit;
+    If (St And 8) = 0 Then Break;
+    Cnt := Port[AtaBase + 4] Or (Port[AtaBase + 5] Shl 8);
+    If Cnt <= 0 Then Break;
+    For I := 0 To (Cnt + 1) Div 2 - 1 Do
+    Begin
+      W := PortW[AtaBase];
+      If Got < Len Then Mem[0:Dst + Got] := W And $FF;
+      If Got + 1 < Len Then Mem[0:Dst + Got + 1] := (W Shr 8) And $FF;
+      Got := Got + 2;
+    End;
+  Until False;
+  St := AtaWaitBusy;
+  AtapiCmd := (St >= 0) And ((St And 1) = 0);
+End;
+
+{ Attendre environ Ms millisecondes (minuterie ; si elle n'avance pas,
+  Ms milliers de lectures d'un port) }
+Procedure CdWait(Ms : LongInt);
+Var N, T0, X : LongInt;
+Begin
+  N := 0;
+  T0 := Ticks;
+  Repeat
+    X := Port[$61];
+    Inc(N);
+  Until ((Ticks - T0) * 10 >= Ms) Or (N > Ms * 1000);
+End;
+
+{ Le lecteur est-il pret ? TEST UNIT READY, et REQUEST SENSE apres un
+  refus : UNIT ATTENTION (6/28h, support change ; 6/29h, remise a zero)
+  est consomme et note dans Changed, NOT READY 2/04h (le disque tourne)
+  est attendu jusqu'a WaitMs millisecondes ; 2/3Ah : pas de disque.
+  VirtualBox rend UNIT ATTENTION aux premieres commandes qui suivent la
+  mise sous tension : au demarrage d'un CD-ROM, le BIOS les a deja
+  consommees, mais pas au demarrage d'un disque dur.
+  Rend 0 (pret), 1 (pret, support peut-etre change) ou -1 (pas pret) }
+Function CdUnitReady(WaitMs : LongInt) : LongInt;
+Var Pk : Array[0..11] Of Byte; Sense : Array[0..17] Of Byte;
+    I, N, T0, Key, Asc : LongInt; Changed : Boolean;
+Begin
+  CdUnitReady := -1;
+  If Not AtaFound Then Exit;
+  Changed := False;
+  N := 0;
+  T0 := Ticks;
+  Repeat
+    For I := 0 To 11 Do Pk[I] := 0;            { TEST UNIT READY (00h) }
+    If AtapiCmd(LongInt(@Pk), 0, 0) Then
+    Begin
+      If Changed Then CdUnitReady := 1 Else CdUnitReady := 0;
+      Exit;
+    End;
+    For I := 0 To 11 Do Pk[I] := 0;
+    Pk[0] := $03; Pk[4] := 18;                 { REQUEST SENSE }
+    For I := 0 To 17 Do Sense[I] := 0;
+    Key := -1; Asc := 0;
+    If AtapiCmd(LongInt(@Pk), 18, LongInt(@Sense)) Then
+    Begin
+      Key := Sense[2] And $0F;
+      Asc := Sense[12];
+    End;
+    Inc(N);
+    If Key = 6 Then Changed := True
+    Else If (Key = 2) And (Asc = $3A) Then Exit  { pas de disque }
+    Else If ((Ticks - T0) * 10 >= WaitMs) And (N > 4) Then Exit
+    Else CdWait(100);
+  Until N > 60;
+End;
+
+{ Lire le descripteur de volume (secteur 16) du CD-ROM d'un demarrage du
+  disque dur : racine de l'ISO 9660 ; vide l'antememoire du CD-ROM }
+Var
+  CdMedia : Boolean;      { demarrage du disque dur : un CD ISO 9660 est lu }
+  CdChkT  : LongInt;      { heure de la derniere verification du lecteur }
+
+Function CdReadPvd : Boolean;
+Var A, I : LongInt;
+Begin
+  CdReadPvd := False;
+  CdMedia := False;
+  For I := 0 To CacheSlots - 1 Do CacheLba[I] := -1;
+  CdRaCnt := 0;
+  A := CdSector(16);
+  If A = 0 Then Exit;
+  If (Mem[0:A] <> 1) Or (Mem[0:A + 1] <> Ord('C')) Or (Mem[0:A + 2] <> Ord('D')) Or
+     (Mem[0:A + 3] <> Ord('0')) Or (Mem[0:A + 4] <> Ord('0')) Or (Mem[0:A + 5] <> Ord('1')) Then Exit;
+  RootLba := GetD(A + 156 + 2);
+  RootSize := GetD(A + 156 + 10);
+  CdMedia := True;
+  CdReadPvd := True;
+End;
+
+{ Avant un acces au CD-ROM d'un demarrage du disque dur : le lecteur est
+  verifie (au plus toutes les 2 s) ; un disque insere ou change est lu
+  (OS/2 donne une lettre au lecteur meme vide) }
+Function CdEnsure : Boolean;
+Var R : LongInt;
+Begin
+  CdEnsure := True;
+  If Not HdBoot Then Exit;
+  CdEnsure := False;
+  If (CdLetter < 0) Or Not AtaFound Then Exit;
+  If CdMedia And (Ticks >= CdChkT) And (Ticks - CdChkT < 200) Then
+  Begin
+    CdEnsure := True;
+    Exit;
+  End;
+  CdChkT := Ticks;
+  If CdMedia Then R := CdUnitReady(0) Else R := CdUnitReady(2000);
+  If R < 0 Then CdMedia := False
+  Else If (R = 1) Or Not CdMedia Then
+  Begin
+    If CdReadPvd Then KLog('Unite ' + Chr(65 + CdLetter) + ': disque ISO 9660 lu.');
+  End;
+  CdEnsure := CdMedia;
 End;
 
 { ==================================================================== }
@@ -4051,6 +4219,7 @@ Var Rest, Comp, Nm : String; P, I : LongInt; Found : Boolean;
     ELba, ESize, EAttr, ETime : LongInt;
 Begin
   IsoLookup := False;
+  If Not CdEnsure Then Exit;
   Lba := RootLba; Size := RootSize; Attr := FileAttrDirectory Or FileAttrReadOnly; Time := 0;
   Rest := Copy(Path, 4, 255);
   While Rest <> '' Do
@@ -9508,6 +9677,26 @@ Begin
             PutPStr(P2 + 96, Procs[P1].Path, 127);
             KrnTaskCtl := 1;
           End;
+   { 90 : APPEND des sessions DOS : liste des repertoires (ASCIIZ) en P1
+          (P2 octets) ; rend bit 0 /X:ON, bit 1 /PATH:ON, bit 2 liste non
+          vide }
+   90 : Begin
+          If (P1 <> 0) And (P2 > 0) Then PutPStr(P1, VmAppDirs, P2);
+          S := 0;
+          If VmAppX Then S := S Or 1;
+          If VmAppPath Then S := S Or 2;
+          If VmAppDirs <> '' Then S := S Or 4;
+          KrnTaskCtl := S;
+        End;
+   { 91 : APPEND : P1 = nouvelle liste (ASCIIZ ; 0 : inchangee ; "" :
+          vider) ; P2 bit 8 : changer /X (bit 0 = ON), bit 9 : changer
+          /PATH (bit 1 = ON) }
+   91 : Begin
+          If P1 <> 0 Then VmAppDirs := Copy(PStr(P1), 1, 250);
+          If (P2 And $100) <> 0 Then VmAppX := (P2 And 1) <> 0;
+          If (P2 And $200) <> 0 Then VmAppPath := (P2 And 2) <> 0;
+          KrnTaskCtl := 1;
+        End;
   End;
 End;
 
@@ -10106,7 +10295,8 @@ Begin
     GetVolumeInformationA := 1;
     Exit;
   End;
-  A := CdSector(16);
+  A := 0;
+  If CdEnsure Then A := CdSector(16);
   If A = 0 Then
   Begin
     LastError := ErrNotReady;
@@ -10165,7 +10355,32 @@ End;
 { Partie 14 - Demarrage du systeme                                     }
 { ==================================================================== }
 
-{ CONFIG.SYS : PROTSHELL=, LIBPATH=, IFS=, COUNTRY=, RUN=, SET NOM=VALEUR ; les
+{ Liste de pages de codes "850" ou "850,437" : deux au plus, connues
+  d'OS/2 }
+Function CpListOk(L : String) : Boolean;
+Var P, N, Cnt : LongInt; W : String;
+Begin
+  CpListOk := False;
+  Cnt := 0;
+  While L <> '' Do
+  Begin
+    P := Pos(',', L);
+    If P = 0 Then P := Length(L) + 1;
+    W := Trim(Copy(L, 1, P - 1));
+    L := Copy(L, P + 1, 255);
+    N := 0;
+    For P := 1 To Length(W) Do
+      If W[P] In ['0'..'9'] Then N := N * 10 + Ord(W[P]) - 48 Else Exit;
+    If Not ((N = 437) Or (N = 850) Or (N = 852) Or (N = 860) Or (N = 861) Or (N = 862) Or
+            (N = 863) Or (N = 864) Or (N = 865) Or (N = 936) Or (N = 942) Or (N = 944) Or
+            (N = 948)) Then Exit;
+    Inc(Cnt);
+  End;
+  CpListOk := (Cnt >= 1) And (Cnt <= 2);
+End;
+
+{ CONFIG.SYS : PROTSHELL=, LIBPATH=, IFS=, COUNTRY=, RUN=, CODEPAGE=,
+  DUMPPROCESS=, SET NOM=VALEUR ; les
   autres lignes (DEVICE=, BUFFERS=...) sont acceptees sans effet }
 Procedure ReadConfigSys;
 Var Buf, Size, I, P : LongInt; Line, U : String; C : Char;
@@ -10210,6 +10425,25 @@ Var Buf, Size, I, P : LongInt; Line, U : String; C : Char;
       If P > 0 Then Line := Copy(Line, 1, P - 1);
       While (Length(Line) > 1) And (Line[1] = '0') Do Delete(Line, 1, 1);
       If Line <> '' Then EnvSet('COUNTRY', Line);
+    End
+    Else If Copy(U, 1, 9) = 'CODEPAGE=' Then
+    Begin
+      { CODEPAGE=xxx[,yyy] : pages de codes preparees (la premiere est la
+        page par defaut) ; variable CODEPAGE lue par DOSCALLS.DLL
+        (DosQueryCp, DosSetProcessCp) et la commande CHCP. Pages admises :
+        437 850 852 860 861 862 863 864 865 936 942 944 948 }
+      Line := Trim(Copy(U, 10, 255));
+      If CpListOk(Line) Then EnvSet('CODEPAGE', Line)
+      Else KLog('SYS1721: CODEPAGE=' + Line + ' : page de codes non valable (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 12) = 'DUMPPROCESS=' Then
+    Begin
+      { DUMPPROCESS=unite : vidage des processus arretes par une exception
+        (unite:\PDUMP.nnn) }
+      Line := Trim(Copy(U, 13, 255));
+      If (Length(Line) >= 1) And (Line[1] In ['A'..'Z']) And ((Length(Line) = 1) Or (Line[2] = ':')) Then
+        EnvSet('DUMPPROCESS', Line[1])
+      Else KLog('SYS1721: DUMPPROCESS=' + Line + ' : unite non valable (ligne ignoree).');
     End
     Else If Copy(U, 1, 4) = 'SET ' Then
     Begin
@@ -10462,16 +10696,17 @@ Procedure CdMount;
 Var A : LongInt;
 Begin
   CdLetter := -1;
-  A := CdSector(16);
-  If A = 0 Then Exit;
-  If (Mem[0:A] <> 1) Or (Mem[0:A + 1] <> Ord('C')) Or (Mem[0:A + 2] <> Ord('D')) Or
-     (Mem[0:A + 3] <> Ord('0')) Or (Mem[0:A + 4] <> Ord('0')) Or (Mem[0:A + 5] <> Ord('1')) Then Exit;
-  RootLba := GetD(A + 156 + 2);
-  RootSize := GetD(A + 156 + 10);
   A := FreeLetter;
   If A > 25 Then Exit;
   CdLetter := A;
-  KLog('Unite ' + Chr(65 + A) + ': CD-ROM (ISO 9660).');
+  { lecteur pret (UNIT ATTENTION consommees, disque qui tourne attendu
+    jusqu'a 5 s), puis descripteur de volume ; sans disque, le lecteur
+    garde sa lettre et le disque sera lu a son insertion (CdEnsure) }
+  CdChkT := Ticks;
+  If (CdUnitReady(5000) >= 0) And CdReadPvd Then
+    KLog('Unite ' + Chr(65 + A) + ': CD-ROM (ISO 9660).')
+  Else
+    KLog('Unite ' + Chr(65 + A) + ': CD-ROM (lecteur vide ou disque illisible).');
 End;
 
 { Presenter aux pilotes IFS les peripheriques bloc qui ne l'ont pas encore
@@ -11027,12 +11262,13 @@ Begin
    { 19 : FS_FSCTL du FSD de l'unite (comme DosFSCtl, methode 2), P2 =
           [fonction, adresse des parametres, longueur, adresse des donnees,
           longueur, longueur rendue]. Fonctions 8001h (verifier, option bit 0 :
-          corriger) et 8002h (etat du volume) : le premier double mot des
+          corriger), 8002h (etat du volume), 8003h et 8004h (ecriture
+          differee de HPFS : commande CACHE) : le premier double mot des
           parametres est la lettre de l'unite (0 = A:). Le formatage (8000h)
           reste reserve aux operations 5 et 11. }
    19 : If (P1 < 2) Or (P1 > 25) Or (P2 = 0) Or Not IfsVols[P1].Mounted Or IfsVols[P1].Remote Then
           KrnDiskCtl := 15
-        Else If ((MemL[0:P2] <> $8001) And (MemL[0:P2] <> $8002)) Or (MemL[0:P2 + 4] = 0) Or
+        Else If (MemL[0:P2] < $8001) Or (MemL[0:P2] > $8004) Or (MemL[0:P2 + 4] = 0) Or
                 (MemL[0:P2 + 8] < 4) Then
           KrnDiskCtl := 1                                   { fonction invalide }
         Else If Ifss[IfsVols[P1].Ifs].FFsCtl = 0 Then KrnDiskCtl := 50  { non pris en charge }
@@ -11462,6 +11698,125 @@ Begin
   G := 0;
   If WriteFile(H, Buf, N, LongInt(@G), 0) = 0 Then KWriteFile := -1
   Else KWriteFile := G;
+End;
+
+{ ==================================================================== }
+{ DUMPPROCESS : vidage d'un processus arrete par une exception         }
+{ ==================================================================== }
+{ Comme DUMPPROCESS=unite d'OS/2 Warp : quand un processus provoque une
+  exception (SYS3175), le noyau ecrit unite:\PDUMP.nnn (nnn = 001, 002...,
+  le premier libre) avant de l'arreter. Ici le vidage est un rapport texte
+  lisible (TYPE, Bloc-notes) : processus, exception, registres, octets du
+  code autour de EIP, pile, chaine des appels (EBP) et image. La variable
+  DUMPPROCESS de l'environnement (CONFIG.SYS, commande DUMPPROCESS de
+  CMD.EXE) donne l'unite ; vide ou OFF : pas de vidage. Une seule ecriture a
+  la fois (un processus qui faute pendant le vidage est arrete sans vidage).
+  Les adresses lues sont limitees a l'image du processus et a sa memoire. }
+Var
+  DumpBusy : Boolean;
+  DumpH    : LongInt;
+  DumpTxt  : String;
+
+Procedure DumpLn(S : String);
+Begin
+  DumpTxt := S + #13#10;
+  KWriteFile(DumpH, LongInt(@DumpTxt[1]), Length(DumpTxt));
+End;
+
+{ adresse A..A+N-1 lisible dans le processus courant }
+Function DumpAdrOk(A, N : LongInt) : Boolean;
+Begin
+  DumpAdrOk := ((A >= PhysProcBase) And (A + N <= MemUseKb * 1024)) Or
+               ((CurProc >= 0) And (A >= ProcWinBase) And
+                (A + N <= ProcWinBase + Procs[CurProc].ImageSize));
+End;
+
+Function DumpD2(V : LongInt) : String;
+Begin
+  DumpD2 := Chr(48 + (V Div 10) Mod 10) + Chr(48 + V Mod 10);
+End;
+
+Procedure ProcDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0 : LongInt; Nm : String);
+Var D, Name, S : String; I, K, Bp : LongInt; T : Array[0..7] Of Word;
+Begin
+  If DumpBusy Or (CurProc < 0) Or (EnvFind('DUMPPROCESS') = 0) Then Exit;
+  D := UpStr(Trim(PStr(EnvFind('DUMPPROCESS'))));
+  If (D = '') Or (D = 'OFF') Or Not (D[1] In ['A'..'Z']) Then Exit;
+  DumpBusy := True;
+  DumpH := INVALID_HANDLE;
+  I := 1;
+  While (DumpH = INVALID_HANDLE) And (I <= 999) Do
+  Begin
+    Name := IntStr(I);
+    While Length(Name) < 3 Do Name := '0' + Name;
+    Name := D[1] + ':\PDUMP.' + Name;
+    DumpH := KOpenFile(Name, True, 1);            { CREATE_NEW : le premier libre }
+    Inc(I);
+  End;
+  If DumpH = INVALID_HANDLE Then
+  Begin
+    KLog('DUMPPROCESS : impossible de creer PDUMP.nnn sur ' + D[1] + ':');
+    DumpBusy := False;
+    Exit;
+  End;
+  GetLocalTime(LongInt(@T));
+  DumpLn('OS2-Zero - vidage du processus (DUMPPROCESS=' + D[1] + ')');
+  DumpLn('==================================================');
+  DumpLn('Date       : ' + IntStr(T[0]) + '-' + DumpD2(T[1]) + '-' + DumpD2(T[3]) + ' ' +
+         DumpD2(T[4]) + ':' + DumpD2(T[5]) + ':' + DumpD2(T[6]));
+  DumpLn('Processus  : ' + Procs[CurProc].Name + '  (PID ' + IntStr(Procs[CurProc].Serial) + ')');
+  DumpLn('Programme  : ' + Procs[CurProc].Path);
+  DumpLn('Image      : ' + HexStr(ProcWinBase, 8) + ' - ' + HexStr(ProcWinBase + Procs[CurProc].ImageSize - 1, 8) +
+         '  (' + IntStr(Procs[CurProc].ImageSize) + ' octets)');
+  DumpLn('');
+  DumpLn('SYS3175 : TRAP ' + HexStr(Vec, 4) + ' (' + Nm + ')  ERRCD=' + HexStr(Err, 4));
+  DumpLn('EIP=' + HexStr(Eip, 8) + '  CR2=' + HexStr(FaultAdr, 8) + '  CS:EIP dans le module ' +
+         HexStr(KrnModuleFromAddr(Eip), 8));
+  DumpLn('EAX=' + HexStr(MemL[0:F + 32], 8) + ' EBX=' + HexStr(MemL[0:F + 20], 8) +
+         ' ECX=' + HexStr(MemL[0:F + 28], 8) + ' EDX=' + HexStr(MemL[0:F + 24], 8));
+  DumpLn('ESI=' + HexStr(MemL[0:F + 8], 8) + ' EDI=' + HexStr(MemL[0:F + 4], 8) +
+         ' EBP=' + HexStr(Ebp0, 8) + ' ESP=' + HexStr(Esp0, 8));
+  DumpLn('');
+  DumpLn('Code autour de EIP :');
+  If DumpAdrOk(Eip - 16, 48) Then
+    For K := 0 To 2 Do
+    Begin
+      S := HexStr(Eip - 16 + K * 16, 8) + ' ';
+      For I := 0 To 15 Do S := S + ' ' + HexStr(Mem[0:Eip - 16 + K * 16 + I], 2);
+      DumpLn(S);
+    End
+  Else DumpLn('  (EIP hors de l''image du processus)');
+  DumpLn('');
+  DumpLn('Pile (depuis ESP) :');
+  For K := 0 To 15 Do
+    If DumpAdrOk(Esp0 + K * 16, 16) Then
+    Begin
+      S := HexStr(Esp0 + K * 16, 8) + ' ';
+      For I := 0 To 3 Do S := S + ' ' + HexStr(MemL[0:Esp0 + K * 16 + I * 4], 8);
+      DumpLn(S);
+    End;
+  DumpLn('');
+  DumpLn('Chaine des appels (EBP) :');
+  Bp := Ebp0; K := 0;
+  While (K < 16) And DumpAdrOk(Bp, 8) Do
+  Begin
+    DumpLn('  EBP=' + HexStr(Bp, 8) + '  retour ' + HexStr(MemL[0:Bp + 4], 8));
+    If MemL[0:Bp] <= Bp Then Break;
+    Bp := MemL[0:Bp];
+    Inc(K);
+  End;
+  DumpLn('');
+  DumpLn('Debut de l''image (512 octets) :');
+  If DumpAdrOk(ProcWinBase, 512) Then
+    For K := 0 To 31 Do
+    Begin
+      S := HexStr(ProcWinBase + K * 16, 8) + ' ';
+      For I := 0 To 15 Do S := S + ' ' + HexStr(Mem[0:ProcWinBase + K * 16 + I], 2);
+      DumpLn(S);
+    End;
+  CloseHandle(DumpH);
+  KLog('DUMPPROCESS : ' + Procs[CurProc].Name + ' -> ' + Name);
+  DumpBusy := False;
 End;
 
 { unites presentes : C:, volumes IFS (et A: avec une disquette) }
@@ -14045,12 +14400,78 @@ Begin
   VmNoIret := True;
 End;
 
+{ ------------------------------------------------------------------ }
+{ APPEND : repertoires de donnees des programmes DOS                   }
+{ ------------------------------------------------------------------ }
+{ Comme la commande APPEND d'OS/2 (et de MS-DOS 3.3 a 6.22) : un
+  programme DOS qui ouvre un fichier (INT 21h 3Dh) absent du repertoire
+  courant le trouve aussi dans les repertoires de la liste. /X:ON etend la
+  recherche a l'EXEC (4Bh) et a la recherche de fichiers (4Eh) ;
+  /PATH:ON l'etend aux noms qui ont deja une unite ou un chemin. La liste
+  est commune aux sessions DOS : la commande APPEND (APPEND.EXE dans une
+  session OS/2, APPEND de COMMAND.COM dans une session DOS) la change par
+  KrnTaskCtl 90/91 ; /E la copie aussi dans la variable APPEND de
+  l'environnement. }
+{ (variables VmAppDirs, VmAppX, VmAppPath : partie 6, avant KrnTaskCtl) }
+
+{ I-eme repertoire (1, 2...) de la liste, termine par \ ; '' apres le
+  dernier }
+Function VmAppDir(I : LongInt) : String;
+Var S : String; P : LongInt;
+Begin
+  S := VmAppDirs;
+  While I > 1 Do
+  Begin
+    P := Pos(';', S);
+    If P = 0 Then S := '' Else S := Copy(S, P + 1, 255);
+    Dec(I);
+  End;
+  P := Pos(';', S);
+  If P > 0 Then S := Copy(S, 1, P - 1);
+  S := Trim(S);
+  If (S <> '') And Not (S[Length(S)] In ['\', ':']) Then S := S + '\';
+  VmAppDir := S;
+End;
+
+{ Le nom Raw (tel que le programme le donne) peut-il passer par APPEND ? }
+Function VmAppOk(Const Raw : String) : Boolean;
+Begin
+  VmAppOk := (VmAppDirs <> '') And (Raw <> '') And
+             (VmAppPath Or ((Pos('\', Raw) = 0) And (Pos(':', Raw) = 0) And (Pos('/', Raw) = 0)));
+End;
+
+{ Chemin complet du fichier a ouvrir : Full s'il existe, sinon le premier
+  fichier du meme nom dans un repertoire d'APPEND, sinon Full }
+Function VmAppOpen(Const Raw, Full : String) : String;
+Var I, A : LongInt; D, F : String;
+Begin
+  VmAppOpen := Full;
+  If Not VmAppOk(Raw) Then Exit;
+  PutPStr(LongInt(@VmAppBuf), Full, 256);
+  If GetFileAttributesA(LongInt(@VmAppBuf)) <> -1 Then Exit;
+  For I := 1 To 32 Do
+  Begin
+    D := VmAppDir(I);
+    If D = '' Then Exit;
+    F := VmFullPath(D + BaseName(Raw));
+    PutPStr(LongInt(@VmAppBuf), F, 256);
+    A := GetFileAttributesA(LongInt(@VmAppBuf));
+    If (A <> -1) And ((A And $10) = 0) Then
+    Begin
+      VmAppOpen := F;
+      Exit;
+    End;
+  End;
+End;
+
 { AH=4Bh : EXEC }
 Procedure VmExec;
 Var AL, Pb, Err, Psp, Cs, Ip, Ss, Sp, T, I : LongInt; Path, Tail : String;
 Begin
   AL := VRL(fEax);
   Path := VmFullPath(PStr(VmPtr(fDs, fEdx)));
+  { APPEND /X:ON : programme cherche aussi dans les repertoires d'APPEND }
+  If VmAppX Then Path := VmAppOpen(PStr(VmPtr(fDs, fEdx)), Path);
   Pb := VmPtr(fEs, fEbx);
   If AL = 3 Then
   Begin
@@ -14127,6 +14548,20 @@ Begin
     End;
     S := VmPathAt(VmPtr(fDs, fEdx), 0);
     H := FindFirstFileA(VmTmp, Fd);
+    { APPEND /X:ON : le modele est aussi cherche dans les repertoires
+      d'APPEND }
+    If (H = INVALID_HANDLE) And VmAppX And VmAppOk(PStr(VmPtr(fDs, fEdx))) Then
+    Begin
+      K := 1;
+      While (H = INVALID_HANDLE) And (VmAppDir(K) <> '') And (K <= 32) Do
+      Begin
+        PutPStr(VmTmp, VmFullPath(VmAppDir(K) + BaseName(PStr(VmPtr(fDs, fEdx)))), 256);
+        H := FindFirstFileA(VmTmp, Fd);
+        If H <> INVALID_HANDLE Then S := PStr(VmTmp);
+        Inc(K);
+      End;
+      If H = INVALID_HANDLE Then PutPStr(VmTmp, S, 256);
+    End;
     If H = INVALID_HANDLE Then
     Begin
       { aucun fichier : 12h si le repertoire existe, sinon 03h }
@@ -14510,6 +14945,56 @@ Begin
   VmChDir := True;
 End;
 
+{ APPEND [[unite:]chemin[;...]] [/X[:ON|:OFF]] [/PATH:ON|/PATH:OFF] [/E]
+  et APPEND ; (vider la liste) : la meme liste que APPEND.EXE (KrnTaskCtl
+  90/91) ; /E la copie dans la variable APPEND de l'environnement }
+Procedure ShAppend(Arg : String);
+Var W, U, Dirs : String; E, SetDirs : Boolean;
+Begin
+  Arg := Trim(Arg);
+  If Arg = '' Then
+  Begin
+    If VmAppDirs = '' Then
+      VmConStr(VmL('Aucun chemin APPEND', 'No Append', 'Kein Append-Pfad',
+                 'Nessun percorso APPEND', 'Ninguna ruta APPEND') + #13#10)
+    Else VmConStr('APPEND=' + VmAppDirs + #13#10);
+    Exit;
+  End;
+  E := False; SetDirs := False; Dirs := '';
+  While Arg <> '' Do
+  Begin
+    W := '';
+    While (Arg <> '') And (Arg[1] = ' ') Do Delete(Arg, 1, 1);
+    While (Arg <> '') And (Arg[1] <> ' ') Do
+    Begin
+      W := W + Arg[1];
+      Delete(Arg, 1, 1);
+      If (Arg <> '') And (Arg[1] = '/') Then Break;
+    End;
+    U := UpStr(W);
+    If U = '' Then
+    Else If (U = '/X') Or (U = '/X:ON') Then VmAppX := True
+    Else If U = '/X:OFF' Then VmAppX := False
+    Else If U = '/PATH:ON' Then VmAppPath := True
+    Else If U = '/PATH:OFF' Then VmAppPath := False
+    Else If U = '/E' Then E := True
+    Else If U[1] = '/' Then
+    Begin
+      VmConStr(VmL('Parametre non valide - ', 'Invalid parameter - ',
+                 'Ungueltiger Parameter - ', 'Parametro non valido - ',
+                 'Parametro no valido - ') + W + #13#10);
+      Exit;
+    End
+    Else
+    Begin
+      SetDirs := True;
+      If U = ';' Then Dirs := '' Else Dirs := U;
+    End;
+  End;
+  If SetDirs Then VmAppDirs := Dirs;
+  If E Then EnvSet('APPEND', VmAppDirs);
+End;
+
 Procedure ShExit;
 Begin
   VS(fEax, $4C00 Or (VmRetCode And $FF));
@@ -14623,11 +15108,42 @@ Begin
                ' bytes disponibles') + #13#10);
   End
   Else If (Cmd = 'HELP') Or (Cmd = '?') Then
-    VmConStr('CD CLS COPY DEL DIR ECHO EXIT MD MEM PATH REN RD SET TYPE ' +
-             'VER X:'#13#10)
+    VmConStr('APPEND CD CLS COMMAND COPY DEL DIR ECHO EXIT EXIT_VDM MD MEM PATH REN RD ' +
+             'SET TYPE VER X:'#13#10)
   Else If Cmd = 'EXIT' Then
   Begin
-    ShExit;
+    If ShLevel > 0 Then
+      Dec(ShLevel)   { retour a l'interpreteur precedent }
+    Else
+    Begin
+      ShExit;
+      ShExec := True;
+    End;
+  End
+  Else If ((Cmd = 'COMMAND') Or (Cmd = 'COMMAND.COM') Or
+           (Cmd = 'C:\COMMAND.COM')) And (Pos('/C', UpStr(Arg)) = 0) Then
+  Begin
+    { COMMAND imbrique : un niveau de plus ; EXIT y revient,
+      EXIT_VDM ferme toute la session }
+    Inc(ShLevel);
+    VmConStr(#13#10 + VmL('Interpreteur COMMAND.COM imbrique (niveau ',
+             'Nested COMMAND.COM interpreter (level ',
+             'Verschachtelter COMMAND.COM-Interpreter (Ebene ',
+             'Interprete COMMAND.COM annidato (livello ',
+             'Interprete COMMAND.COM anidado (nivel ') + ShNum(ShLevel + 1) +
+             ').'#13#10 + VmL('EXIT y revient, EXIT_VDM ferme la session DOS.',
+             'EXIT returns, EXIT_VDM closes the DOS session.',
+             'EXIT kehrt zurueck, EXIT_VDM beendet die DOS-Sitzung.',
+             'EXIT ritorna, EXIT_VDM chiude la sessione DOS.',
+             'EXIT vuelve, EXIT_VDM cierra la sesion DOS.') + #13#10);
+  End
+  Else If Cmd = 'APPEND' Then ShAppend(Arg)
+  Else If Cmd = 'EXIT_VDM' Then
+  Begin
+    { EXIT_VDM : fermer la session DOS entiere, meme depuis un
+      COMMAND.COM imbrique (EXIT ne ferme que l'interpreteur courant) }
+    ShLevel := 0;
+    VmQuit(0);
     ShExec := True;
   End
   Else
@@ -14699,6 +15215,7 @@ Begin
   If Mem[0:A + $11] = 0 Then
   Begin
     Mem[0:A + $11] := 1;
+    If VmCurPsp = VmTopPsp Then ShLevel := 0;
     If VmCurPsp = VmTopPsp Then
       { session DOS (DOS plein ecran du bureau, COMMAND de CMD.EXE) }
       VmConStr(#13#10 + VmL('Session DOS d''OS/2-0 (DOS 5.00). Tapez EXIT pour la fermer.',
@@ -15107,7 +15624,17 @@ Begin
     $3B : If Not VmChDir(PStr(VmPtr(fDs, fEdx))) Then VmFail(3);
     $3C : VmOpenH(VmPathAt(VmPtr(fDs, fEdx), 0), 2, 2);
     $5B : VmOpenH(VmPathAt(VmPtr(fDs, fEdx), 0), 2, 1);
-    $3D : VmOpenH(VmPathAt(VmPtr(fDs, fEdx), 0), AL, 3);
+    $3D :
+    Begin
+      Path := VmPathAt(VmPtr(fDs, fEdx), 0);
+      { fichier absent : repertoires d'APPEND }
+      If VmAppDirs <> '' Then
+      Begin
+        Path := VmAppOpen(PStr(VmPtr(fDs, fEdx)), Path);
+        PutPStr(VmTmp, Path, 256);
+      End;
+      VmOpenH(Path, AL, 3);
+    End;
     $5A :
     Begin
       P := VmPtr(fDs, fEdx);
@@ -24380,9 +24907,10 @@ BEGIN
   HdNDirty := 0; HdLastWr := 0; AhciDirty := 0; AhciLastWr := 0;
   BootDisk := -1;
   HdBoot := MemW[0:BootInfo + $34] = $4448;
-  CdLetter := -1;
+  CdLetter := -1; CdMedia := False; CdChkT := 0;
   BootPartLba := 0; BootIfsBuf := 0; BootIfsSize := 0; FmtIfs := -1;
   TrapSeq := 0; TrapMsg := ''; TrapProc := -1;
+  VmAppDirs := ''; VmAppX := False; VmAppPath := True;  { /PATH:ON par defaut, comme DOS }
   BootIfsName := 'HPFS.IFS';
   If HdBoot Then
   Begin

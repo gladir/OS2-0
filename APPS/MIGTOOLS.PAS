@@ -4608,7 +4608,7 @@ Begin
       If (K = Cur.Len) Or (Cur.P^[K] = 10) Then
       Begin
         U := UpStr(Trim(L));
-        If (Copy(U, 1, 13) = 'SET LANGUAGE=') Or (Copy(U, 1, 8) = 'COUNTRY=') Or (Copy(U, 1, 9) = 'CODEPAGE=') Or
+        If (Copy(U, 1, 13) = 'SET LANGUAGE=') Or (Copy(U, 1, 8) = 'COUNTRY=') Or (Copy(U, 1, 9) = 'CODEPAGE=') Or (Copy(U, 1, 12) = 'DUMPPROCESS=') Or
            (Copy(U, 1, 11) = 'DEVINFO=KBD') Or
            ((Not MkCloud) And ((Copy(U, 1, 14) = 'SET NETDRIVER=') Or (Copy(U, 1, 7) = 'SET IP_'))) Or
            (Copy(U, 1, 7) = 'SET TZ=') Or (Copy(U, 1, 16) = 'SET AUDIODRIVER=') Or

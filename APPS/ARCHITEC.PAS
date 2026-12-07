@@ -541,7 +541,7 @@ Begin
     '|IRQ 6  26h disquette 765 (DMA 2)|IRQ 12 2Ch souris PS/2, molette|masques initiaux F8h et ' +
     'FFh|disques, CD, r'#130'seau : sans IRQ');
   ArCmd('B|6|157|300|112|B|Stockage|IDE PIO 1F0h/170h, LBA 28, rep insw|AHCI (PCI 010601h, BAR5) DM' +
-    'A 25h/35h|ATAPI : PACKET A0h, READ(10) 32 Ko|INT 13h '#130'tendue (cl'#130's USB) : BIOS|disquette : ' +
+    'A 25h/35h|ATAPI A0h : READ(10) 32 Ko, TUR+SENSE|INT 13h '#130'tendue (cl'#130's USB) : BIOS|disquette : ' +
     '500/1000/250/300 kbit/s|cache CD 16 x 2 Ko, avance 32 Ko');
   ArCmd('B|6|277|300|121|Y|Bus et divers|PCI m'#130'canisme 1 : CF8h/CFCh|CMOS 70h/71h : horloge, disque' +
     'tte|haut-parleur : PIT canal 2, port 61h|Ctrl+Alt+Suppr sans bureau : 64h=FEh|FPU : CR0.NE' +
@@ -752,8 +752,8 @@ Begin
   ArCmd('+|+4 premier octet libre, +12 parent|entr'#130'e : +4 fnode, +12 taille, +30 nom|drapeaux 01h ^' +
     'A^A, 04h vers le bas, 08h fin|noms de 254 car., casse gard'#130'e, CP 850|Lookup, FindLeaf, Ins' +
     'ertInto (scission)');
-  ArCmd('B|264|230|362|67|O|Cache, EA et options|/CACHE:n -> min(2n, 64) secteurs|structures '#130'crites' +
-    ' aussit'#147't ; EA FEA2/GEA2|donn'#130'es hors cache, sauf fin de fichier');
+  ArCmd('B|264|230|362|67|O|Cache, EA et options|/CACHE:n -> min(2n, 64) secteurs|EA FEA2/GEA2 ; CAC' +
+    'HE /LAZY:ON : diff'#130'r'#130'|donn'#130'es hors cache, sauf fin de fichier');
   ArCmd('B|264|304|362|94|N|Chemin d''une lecture|DosRead -> ReadFile -> IfsRW|FS_READ -> ReadData -' +
     '> MapSec|DataRead -> DevIO -> FSH_DoVolIO|BlkIO -> HdIO : IDE, AHCI ou BIOS');
   ArCmd('A|B|256|261|260|261|260|70|264|70');

@@ -359,6 +359,12 @@ REM boites de dialogue de PM ; SOLDERUN /EXEMPLE ouvre un modele d'exemple)
 ECHO == SolderRun-BPM (OS2PC : APPS\SOLDERUN.PAS, diagrammes de flux de donnees)
 ..\BUILD\OS2PC -Q ..\APPS\SOLDERUN.PAS ..\BUILD\CD\SOLDERUN.EXE
 IF NOT EXIST ..\BUILD\CD\SOLDERUN.EXE GOTO ERREUR
+REM Dossier Developer Kit : Test de charge (APPS\PMETER.PAS), portage sur
+REM Presentation Manager de PMETER de DEV-COOLS (tests de charge HTTP dans
+REM l'esprit de JMeter) : menus d'OS/2, look & feel de Warp 3 et API d'OS/2
+ECHO == Test de charge (OS2PC : APPS\PMETER.PAS, PMETER de DEV-COOLS)
+..\BUILD\OS2PC -Q ..\APPS\PMETER.PAS ..\BUILD\CD\PMETER.EXE
+IF NOT EXIST ..\BUILD\CD\PMETER.EXE GOTO ERREUR
 ECHO == Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)
 ..\BUILD\OS2PC -Q -CD ..\DLL\TESTVDM.PAS ..\BUILD\CD\TESTVDM.EXE
 COPY ..\IMAGE\SONS\*.WAV ..\BUILD\CD > NUL

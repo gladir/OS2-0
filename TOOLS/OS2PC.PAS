@@ -40571,13 +40571,27 @@ Begin
   EmitInstr('JNE ' + TP_RT_PFX + 'ENVS_K');
   EmitInstr('DEC ECX');
   EmitInstr('JMP ' + TP_RT_PFX + 'ENVS_L');
+  { copie ASCIIZ (255 caracteres au plus) dans DOS_ENVBUF, comme
+    GETENV : le pointeur direct dans le bloc d'environnement donnait des
+    chaines suivies de restes de la precedente (SET de CMD.EXE) }
   EmitLabel(TP_RT_PFX + 'ENVS_F');
-  EmitInstr('MOV EAX,ESI');       { point to the N-th string }
-  EmitInstr('POP ESI');
-  EmitInstr('POP EBP');
-  EmitInstr('RET');
   EmitLabel(TP_RT_PFX + 'ENVS_E');
-  EmitInstr('MOV EAX,ESI');       { empty string if out of range }
+  EmitInstr('PUSH EDI');
+  EmitInstr('LEA EDI,[DOS_ENVBUF]');
+  EmitInstr('MOV ECX,255');
+  EmitLabel(TP_RT_PFX + 'ENVS_C');
+  EmitInstr('MOV AL,BYTE PTR [ESI]');
+  EmitInstr('TEST AL,AL');
+  EmitInstr('JZ ' + TP_RT_PFX + 'ENVS_Z');
+  EmitInstr('MOV BYTE PTR [EDI],AL');
+  EmitInstr('INC ESI');
+  EmitInstr('INC EDI');
+  EmitInstr('DEC ECX');
+  EmitInstr('JNZ ' + TP_RT_PFX + 'ENVS_C');
+  EmitLabel(TP_RT_PFX + 'ENVS_Z');
+  EmitInstr('MOV BYTE PTR [EDI],0');
+  EmitInstr('LEA EAX,[DOS_ENVBUF]');
+  EmitInstr('POP EDI');
   EmitInstr('POP ESI');
   EmitInstr('POP EBP');
   EmitInstr('RET');

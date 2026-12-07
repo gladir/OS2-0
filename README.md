@@ -73,8 +73,16 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de demander ou de changer les attributs d'un fichier.</td>
 		</tr>
 		<tr>
+			<td><b>BACKUP.PAS</b></td>
+			<td>Cette commande permet de sauvegarder des fichiers sur disquettes (A:, plusieurs disquettes au besoin, un fichier trop gros est coupé) ou dans le répertoire \BACKUP d'une unité de disque dur, au format BACKUP.nnn / CONTROL.nnn de DOS 3.3 et d'OS/2 (/S, /M, /A, /D:, /T:, /F:, /L).</td>
+		</tr>
+		<tr>
 			<td><b>BROWSER.PAS</b></td>
 			<td>Navigateur Web de Presentation Manager avec l'apparence d'OS/2 Warp 3 (adapté du BROWSER.PAS de DEV-COOLS) : HTML, CSS, JavaScript, images GIF, PNG, JPEG et BMP, code source, codes QR, menu contextuel et outils de développement F12 (Inspecteur, Débogueur, Éditeur de style, Console, Réseau). Depuis 2026 : rendu CSS 2, moteur JavaScript Jx (ECMAScript 2025) et cookies RFC 6265 repris du BROWSER.PAS de Pasdows95, sans jamais geler le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>CACHE.PAS</b></td>
+			<td>Cette commande permet de régler l'antémémoire du système de fichiers HPFS : écriture différée (<code>/LAZY:ON|OFF</code>), âge maximal des tampons (<code>/MAXAGE:</code>), délais d'inactivité du disque et des tampons (<code>/DISKIDLE:</code>, <code>/BUFFERIDLE:</code>, 500 ms par défaut) ; sans paramètre, elle affiche les réglages et les statistiques (lectures trouvées, secteurs à écrire, démon d'écriture).</td>
 		</tr>
 		<tr>
 			<td><b>CALC.PAS</b></td>
@@ -99,6 +107,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>COPYDISK.PAS</b></td>
 			<td>Copie de disque (dossier Système OS2-Zero du bureau, menu « Copier le disque... » des lecteurs) : copie secteur par secteur d'une disquette, d'une partition de disque dur ou de clé USB, ou d'un fichier image vers une autre unité ou un fichier image, avec un seul lecteur de disquettes (changement de disquette), vérification de la copie et progression sans figer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>CREATEDD.PAS</b></td>
+			<td>Cette commande permet de préparer une disquette de vidage (<code>CREATEDD A:</code>) : étiquette DUMP DISK 1 et fichier DUMPDATA.001 qui occupe tout l'espace libre en amas consécutifs, avec un en-tête signé 'OS2ZDUMP'.</td>
 		</tr>
 		<tr>
 			<td><b>CURL.PAS</b></td>
@@ -131,6 +143,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>EXPLORER.PAS</b></td>
 			<td>Explorateur OS2-Zero : explorateur de fichiers à deux volets dans le style de Windows 95 (arbre des dossiers, Grandes icônes ou Détails, barre d'état, Connecter un lecteur réseau), porté de l'Explorateur Pasdows ; application de Presentation Manager indépendante (bureau → Productivité, menu contextuel du bureau).</td>
+		</tr>
+		<tr>
+			<td><b>FDISK.PAS</b></td>
+			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
+		</tr>
+		<tr>
+			<td><b>FDISKPM.PAS</b></td>
+			<td>Partitionnement des disques (dossier Système OS2-Zero du bureau) : outil graphique de partitionnement dans l'esprit du FDISKPM d'OS/2, avec les menus et l'apparence de Warp 3 : liste des disques, barre du disque à l'échelle avec la couleur de chaque type, table des partitions (unité, état, type, début, taille, nom du volume), création, suppression, partition amorçable, changement de type, montage, formatage par l'application Formatage, changements appliqués aussitôt ou enregistrés en une fois.</td>
 		</tr>
 		<tr>
 			<td><b>FIND.PAS</b></td>
@@ -235,6 +255,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/SOLDERUN.PAS</b></td>
 			<td>SolderRun-BPM (dossier Developer Kit du bureau) : éditeur de diagrammes de flux de données (DFD) hiérarchiques, portage de SR.PAS du dépôt CloneDRAW sur Presentation Manager, avec les menus et l'apparence d'OS/2 : processus, magasins de données, entités externes et flux, décomposition 1, 1.1, 1.1.1..., dictionnaires, rapports, vérification du modèle, fichiers .SRD, lecture des .DFD de SolderRun, export SVG et CSV ; SOLDERUN /EXEMPLE ouvre un modèle d'exemple.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PMETER.PAS</b></td>
+			<td>Test de charge (dossier Developer Kit du bureau) : portage sur Presentation Manager de PMETER (clone de JMeter du dépôt DEV-COOLS), avec les menus et l'apparence d'OS/2 : plan de test en arbre (.PMT ou .JMX de JMeter), groupes d'unités virtuelles, requêtes HTTP et HTTPS, TCP, DNS, contrôleurs, assertions, extracteurs ; rapport de synthèse, rapport agrégé, arbre de résultats, graphiques, fichiers JTL et CSV, tableau de bord HTML. Le test tourne dans un fil séparé (<code>DosCreateThread</code>) ; <code>PMETER /TEST plan.pmt</code> l'exécute sans fenêtre.</td>
 		</tr>
 		<tr>
 			<td><b>SQLCMD.PAS</b></td>
@@ -359,6 +383,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>REPLACE.PAS</b></td>
 			<td>Cette commande permet de remplacer un fichier. Cette commande est un équivalent du DOS.</td>
+		</tr>
+		<tr>
+			<td><b>RESTORE.PAS</b></td>
+			<td>Cette commande permet de restaurer les fichiers sauvegardés par BACKUP, à leur chemin d'origine, depuis des disquettes (demandées une par une, parties recollées) ou une unité de disque dur (/S, /P, /M, /N, /B:, /A:, /E:, /L:).</td>
 		</tr>
 		<tr>
 			<td><b>SCANDISK.PAS</b></td>
@@ -754,6 +782,209 @@ Elles ne sont pas proposées pour le CD-ROM ni pour une unité réseau ou un dos
 
 <img width="640" height="480" alt="OS2-Zero : menu contextuel du lecteur D dans le dossier Lecteurs : Analyser/Réparer, Formater et Copier le disque" src="IMAGE/LECTEURS_MENU.png" />
 <img width="640" height="480" alt="OS2-Zero : menu contextuel de l'unité E: dans l'arbre de l'Explorateur OS2-Zero" src="IMAGE/EXPLORATEUR_MENU_DISQUE.png" />
+
+<h3>Commande FDISK : partitions des disques durs (FDISK.PAS)</h3>
+
+La commande <b>FDISK</b> est importée du dépôt <b>MSDOS-0</b> (FDISK.PAS, Turbo Pascal et Free Pascal) : même menu en mode texte (« Options de FDISK » : création, activation, suppression, affichage des partitions, choix du disque, création d'un fichier image) et mêmes commandes non interactives. Syntaxe :
+
+<pre>
+FDISK [/DISK:n] [fichier] [list | create [taille] [type] | delete n | activate n | init]
+FDISK image fichier Mo
+</pre>
+
+<ul>
+	<li><b>Accès au disque</b> : sous MS-DOS, FDISK lisait et écrivait le disque par l'INT 13h du BIOS (fonctions 02h, 03h et 08h, adressage CHS limité à 1024 cylindres). Sous OS2-Zero, il passe par <code>KrnDiskCtl</code> du noyau : 0 (nombre de disques : IDE, SATA/AHCI, disques du BIOS), 1 (taille et modèle), 2 et 3 (lecture et écriture en LBA, sans limite de cylindres), 4 (lettre d'une partition), 6, 7 et 8 (démonter, monter, vider les tampons). La taille du disque est celle lue par le noyau (IDENTIFY) et non plus une estimation sur 1024 cylindres ; les champs CHS de la table sont calculés avec 255 têtes et 63 secteurs par piste.</li>
+	<li><b>Sécurité</b> : avant d'écrire la table, une partition montée dont l'entrée change (début, taille ou type) est vidée puis démontée ; la partition du système (unité C:) ne peut ni être supprimée ni changer. Après l'écriture, une partition reconnue par un pilote IFS (HPFS, FAT32, NTFS) reçoit une lettre ; une partition nouvelle se prépare avec FORMAT ou l'application Formatage. La liste des partitions montre la lettre que le noyau a donnée à chaque partition.</li>
+	<li><b>/DISK:n</b> (nouveau) choisit le disque dur (1 = premier disque) ; les fichiers images RAW, VHD (fixe ou dynamique) et VMDK de MSDOS-0 sont toujours acceptés.</li>
+	<li><b>Essais</b> (QEMU, disque vierge de 120 Mo en second disque) : création d'une partition HPFS de 50 Mo et d'une FAT32 avec le reste, activation, affichage, suppression ; refus de supprimer la partition du système ; image de 20 Mo créée sur C:, partitionnée et activée. Le MBR écrit a été relu sous Linux (type 07h actif, LBA 63, 102 400 secteurs, signature 55AAh).</li>
+</ul>
+
+<img width="720" height="400" alt="OS2-Zero : menu Options de FDISK sur le disque dur 2" src="IMAGE/FDISK.png" />
+<img width="720" height="400" alt="OS2-Zero : FDISK affiche la partition HPFS active du disque 2" src="IMAGE/FDISK_LISTE.png" />
+
+<h3>CD-ROM après un démarrage du disque dur</h3>
+
+Après une installation, OS2-Zero démarré du disque dur ne montrait plus le lecteur de CD-ROM sous VirtualBox. Aucun pilote ne manquait : le lecteur ATAPI (IDE ou SATA/AHCI) est piloté par le noyau lui-même. Trois défauts du noyau sont corrigés :
+
+<ul>
+	<li><b>UNIT ATTENTION</b> : VirtualBox rend « support peut-être changé » (6/28h) aux premières commandes qui suivent la mise sous tension ; au démarrage du CD-ROM, le BIOS les a déjà consommées, mais pas au démarrage du disque dur, et la lecture du descripteur de volume échouait. Le noyau envoie maintenant TEST UNIT READY et REQUEST SENSE (IDE et AHCI) : les UNIT ATTENTION sont consommées, un disque qui tourne encore (2/04h) est attendu jusqu'à 5 s, un lecteur vide (2/3Ah) est reconnu.</li>
+	<li><b>Lecteur encore muet</b> : un lecteur ATAPI qui n'a reçu aucune commande peut rendre un état 0 ; il est maintenant reconnu à sa signature (14h/EBh).</li>
+	<li><b>Lecteur vide au démarrage</b> : comme sous OS/2, le lecteur reçoit toujours sa lettre (D: après les partitions) et apparaît dans le dossier Lecteurs ; un disque inséré ou changé plus tard est lu au premier accès (vérification au plus toutes les 2 s).</li>
+</ul>
+
+Essais (QEMU, démarrage du disque dur) : CD présent (IDE) ; lecteur vide en IDE et en AHCI (q35), puis insertion de <code>OS2CD.ISO</code> par le moniteur (<code>DIR D:\CMD.EXE</code> le trouve), éjection, puis insertion de <code>OS2INST.ISO</code> (<code>INSTALL.EXE</code> trouvé).
+
+<img width="640" height="480" alt="OS2-Zero démarré du disque dur : le dossier Lecteurs montre le lecteur de CD-ROM D:" src="IMAGE/LECTEURS_CDROM.png" />
+
+<h3>Partitionnement des disques (FDISKPM.PAS)</h3>
+
+Le dossier <b>Système OS2-Zero</b> contient l'objet <b>Partitionnement des disques</b> (FDISKPM.EXE), l'outil graphique de partitionnement d'OS2-Zero, dans l'esprit du FDISKPM d'OS/2 Warp mais écrit pour OS2-Zero. Il a l'allure de Warp 3 : menus Fichier, Disque, Partition, Options et Aide avec leurs mnémoniques, cadres gravés, boîtes de dialogue grises. La logique des partitions (premier emplacement libre de la table, partition active, nouveau MBR, conversion LBA vers CHS, noms des types) vient du FDISK de MSDOS-0.
+
+<pre>FDISKPM [n] [/?]          n : disque dur choisi au démarrage (1 = premier)</pre>
+
+<ul>
+	<li><b>Disques durs</b> : la liste des disques IDE, SATA et des disques vus par le BIOS (clé USB), avec leur modèle, leur taille et leur bus.</li>
+	<li><b>Barre du disque</b> : le disque entier à l'échelle. Chaque partition a la couleur de son type : bleu pour HPFS ou NTFS (07h), vert pour FAT32, cyan foncé pour FAT16, brun pour FAT12, gris foncé pour une partition étendue (avec ses partitions logiques dessinées à l'intérieur), rouge foncé pour un autre type. L'espace libre est hachuré. Un clic choisit une partition ; le bouton 2 ouvre le menu contextuel de ses actions.</li>
+	<li><b>Table des partitions</b> : numéro de l'entrée (1 à 4, puis 5 et plus pour les partitions logiques), unité, état (Amorçable, Système), type, début, taille en Mo et nom du volume. Un double clic crée une partition (espace libre) ou ouvre ses propriétés ; Inser crée, Suppr supprime.</li>
+	<li><b>Actions</b> : créer une partition primaire (alignée sur 1 Mo, champs CHS calculés pour 255 têtes et 63 secteurs, 32 premiers secteurs mis à zéro), supprimer, rendre amorçable, changer le type, monter ou démonter une unité, formater (lance l'application Formatage), initialiser la table (nouveau MBR avec le code d'amorce d'OS2-Zero).</li>
+	<li><b>Options</b> : par défaut, chaque changement est confirmé puis écrit aussitôt. Sinon, les changements s'accumulent en mémoire (la table porte une étoile) et <b>Enregistrer les modifications</b> les écrit en une fois.</li>
+	<li><b>Sécurité</b> : seules les 4 entrées principales du MBR changent ; les partitions logiques d'une partition étendue sont affichées et peuvent être montées, mais pas modifiées. Comme pour FDISK, la partition du système en service ne peut pas être supprimée.</li>
+	<li><b>Noyau</b> : FDISKPM passe par <code>KrnDiskCtl</code> (DOSCALLS.DLL) : nombre et description des disques, lecture et écriture des secteurs, lettre d'une partition, démontage, montage et vidage des tampons.</li>
+</ul>
+
+Essais dans QEMU (disque de 200 Mo en second disque, avec une partition FAT32, une partition étendue avec deux partitions logiques et une partition HPFS) :
+
+<img width="640" height="480" alt="OS2-Zero : Partitionnement des disques, barre du disque 2 et table des partitions" src="IMAGE/FDISKPM.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Partition de Partitionnement des disques" src="IMAGE/FDISKPM_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Créer une partition dans l'espace libre" src="IMAGE/FDISKPM_CREER.png" />
+<img width="640" height="480" alt="OS2-Zero : menu contextuel d'une partition (bouton 2 sur la barre du disque)" src="IMAGE/FDISKPM_CONTEXTE.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Monter une partition et attribuer une lettre" src="IMAGE/FDISKPM_MONTER.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Changer le type de la partition" src="IMAGE/FDISKPM_TYPE.png" />
+
+<h3>Test de charge (APPS/PMETER.PAS)</h3>
+
+Le dossier <b>Developer Kit</b> contient l'objet <b>Test de charge</b> (PMETER.EXE) : le portage sur Presentation Manager de <b>PMETER</b> (version 2.00) du dépôt <b>DEV-COOLS</b>, un outil de tests de charge et de mesure des performances dans l'esprit d'Apache JMeter. Le moteur est repris tel quel ; Winsock, WinInet, la libc, OpenSSL et l'unité Graph de l'original sont remplacés par les services d'OS2-Zero (TCPIP32.DLL, TLS32.DLL, DOSCALLS, PMWIN et PMGPI).
+
+<ul>
+	<li><b>Plan de test</b> (fichier .PMT en texte, ou .JMX d'Apache JMeter) : groupes d'unités (utilisateurs virtuels) ; échantillonneurs HTTP et HTTPS, TCP, DNS, fichier, programme, pause ; contrôleurs (transaction, boucle, Si, Tant que, une seule fois, simple) ; en-têtes, témoins, valeurs HTTP par défaut, variables, source CSV ; minuteries, assertions et extracteurs ; variables et fonctions écrites <code>${...}</code>.</li>
+	<li><b>Résultats</b> : rapport de synthèse, rapport agrégé (médiane, centiles 90, 95 et 99), arbre de résultats (onglets Résultat, Requête et Réponse), six graphiques, fichier JTL (CSV de JMeter), rapport CSV, tableau de bord HTML avec APDEX.</li>
+	<li><b>Fenêtre</b> (640 × 480, 16 couleurs) : l'arbre du plan à gauche, les propriétés de l'élément choisi à droite (champs, cases à cocher, listes de PM), la vue du récepteur en bas du panneau ; menus Fichier, Édition, Exécuter, Options et Aide ; menu contextuel de l'arbre.</li>
+	<li><b>Le bureau reste libre</b> : le test tourne dans un fil créé par <code>DosCreateThread</code> ; le moteur (boucle d'événements sur le <code>select</code> de TCPIP32) cède le processeur au moins toutes les 20 ms, et la fenêtre relit son état toutes les 250 ms. Échap arrête le test.</li>
+	<li><b>Limites d'OS2-Zero</b> : 48 unités au plus (TCPIP32 a 96 sockets pour tout le système) ; TLS32 ne gère qu'une connexion à la fois, de façon bloquante : les requêtes HTTPS passent l'une après l'autre, sans connexion persistante.</li>
+	<li><code>PMETER /TEST plan.pmt</code> exécute un plan sans fenêtre et recopie le journal et le résumé sur COM1.</li>
+</ul>
+
+Essai dans QEMU : un plan de 8 unités virtuelles (transaction de trois pages, une page absente pour vérifier les assertions) contre un serveur HTTP de l'hôte.
+
+<img width="640" height="480" alt="OS2-Zero : Test de charge, plan de test en arbre et propriétés" src="IMAGE/PMETER.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge en cours, rapport agrégé" src="IMAGE/PMETER_ESSAI.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge, rapport de synthèse" src="IMAGE/PMETER_SYNTHESE.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge, graphique des temps de réponse" src="IMAGE/PMETER_GRAPHIQUE.png" />
+
+<h3>Commandes d'OS/2 : APPEND, CACHE, CALL, CODEPAGE, DETACH, DPATH, DUMPPROCESS, ENDLOCAL, EXIT_VDM, EXTPROC</h3>
+
+Ces commandes d'OS/2 Warp sont maintenant dans OS2-Zero, inspirées de MSDOS-0 et adaptées au noyau d'OS2-Zero. Les commandes internes sont dans CMD.EXE (et, pour EXIT_VDM, dans l'interpréteur des sessions DOS du noyau) ; APPEND et CACHE sont des programmes.
+
+<table>
+	<tr><th>Commande</th><th>Type</th><th>Ce qu'elle fait dans OS2-Zero</th></tr>
+	<tr><td><b>APPEND</b></td><td>externe</td><td><code>APPEND [[lecteur:]chemin[;...]] [/X[:ON|:OFF]] [/PATH:ON|/PATH:OFF] [/E]</code> ; <code>APPEND ;</code> vide la liste. La liste est gardée par le noyau pour toutes les sessions DOS (<code>KrnTaskCtl</code> 90 et 91) ; l'INT 21h des sessions DOS l'utilise pour ouvrir un fichier (3Dh) et, avec /X, pour exécuter (4Bh) et chercher (4Eh). /E garde aussi la liste dans la variable APPEND. La commande existe aussi dans l'interpréteur des sessions DOS.</td></tr>
+	<tr><td><b>CACHE</b></td><td>externe</td><td><code>CACHE [/LAZY:ON|OFF] [/MAXAGE:ms] [/DISKIDLE:ms] [/BUFFERIDLE:ms]</code> : règle l'antémémoire de HPFS.IFS par <code>DosFSCtl</code>. Avec l'écriture différée, les secteurs écrits restent dans l'antémémoire ; un démon (CACHE lancé en processus détaché) les écrit quand ils atteignent MAXAGE, quand le disque est inactif depuis DISKIDLE ou quand le tampon est inactif depuis BUFFERIDLE (500 ms par défaut). <code>CACHE /LAZY:OFF</code> écrit tout de suite les tampons en attente.</td></tr>
+	<tr><td><b>CALL</b></td><td>interne</td><td>Appelle un fichier de commandes (.CMD ou .BAT) depuis un autre et revient au suivant ; %0 à %9, SHIFT et les variables %NOM% sont remplacés. Sans CALL, le second fichier remplace le premier, comme sous OS/2.</td></tr>
+	<tr><td><b>CODEPAGE</b></td><td>interne</td><td><code>CODEPAGE [=] xxx[,yyy]</code> fixe ou affiche les pages de codes préparées (437, 850, 852, 860, 861, 862, 863, 864, 865, 936, 942, 944, 948), comme <code>CODEPAGE=</code> de CONFIG.SYS, que le noyau lit maintenant ; <b>CHCP</b> passe de l'une à l'autre (<code>DosSetProcessCp</code>) et refuse une page non préparée (SYS1023).</td></tr>
+	<tr><td><b>DETACH</b></td><td>interne</td><td>Lance un programme détaché (<code>DosExecPgm</code>, en arrière-plan, sans fenêtre) et affiche son identificateur de processus ; l'invite revient tout de suite.</td></tr>
+	<tr><td><b>DPATH</b></td><td>interne</td><td>Fixe ou affiche le chemin de recherche des fichiers de données des programmes OS/2 (variable DPATH) ; <code>DPATH ;</code> l'efface.</td></tr>
+	<tr><td><b>DUMPPROCESS</b></td><td>interne</td><td><code>DUMPPROCESS [=] unité</code> (ou <code>OFF</code>), aussi en ligne <code>DUMPPROCESS=</code> de CONFIG.SYS : un programme arrêté par une exception (SYS3175) est décrit dans <code>unité:\PDUMP.nnn</code> (registres, code, pile, modules).</td></tr>
+	<tr><td><b>SETLOCAL / ENDLOCAL</b></td><td>interne</td><td>SETLOCAL garde l'environnement et le répertoire courant ; ENDLOCAL les rétablit (variables changées, variables créées retirées, répertoire). À la fin d'un fichier de commandes, les SETLOCAL encore ouverts sont fermés.</td></tr>
+	<tr><td><b>EXIT_VDM</b></td><td>interne (session DOS)</td><td>Ferme toute la session DOS, même depuis un COMMAND.COM imbriqué, alors qu'EXIT ne quitte que l'interpréteur courant. L'interpréteur interne des sessions DOS accepte maintenant <code>COMMAND</code> pour ouvrir un niveau de plus.</td></tr>
+	<tr><td><b>EXTPROC</b></td><td>première ligne d'un fichier de commandes</td><td><code>EXTPROC programme [paramètres]</code> : CMD.EXE passe le fichier de commandes à un autre interpréteur (le nom du fichier et ses paramètres suivent ceux d'EXTPROC).</td></tr>
+</table>
+
+Deux corrections ont accompagné ces commandes : le runtime d'OS2PC (<code>EnvStr</code>) renvoyait un pointeur dans le bloc d'environnement, et SET montait des restes de la chaîne précédente ; il copie maintenant l'entrée dans un tampon terminé par un zéro. SET n'affiche plus la première variable deux fois.
+
+Essais dans QEMU (démarrage du disque dur, console série COM1). SETLOCAL et ENDLOCAL dans un fichier de commandes, puis APPEND avec un programme MS-DOS 16 bits (APPT.EXE, compilé par <code>OS2PC -CD</code>, ouvre le fichier nommé et en écrit le contenu dans C:\APPT.OUT) :
+
+<pre>
+[C:\]SET ZZ=bonjour
+[C:\]L
+dans L : ZZ=change NOUV=1
+apres : ZZ=bonjour NOUV=
+
+[C:\]APPEND C:\DATA /X:ON /E
+[C:\]APPEND
+APPEND=C:\DATA
+  /X:ON  /PATH:ON
+[C:\]APPT X.TXT
+Lancement de C:\APPT.EXE (session DOS 2)
+DOS : C:\APPT.EXE termine (code 0)
+[C:\]TYPE C:\APPT.OUT
+APPT : X.TXT -> contenu du fichier X
+
+[C:\]APPEND ;
+[C:\]APPT X.TXT
+[C:\]TYPE C:\APPT.OUT
+APPT : X.TXT introuvable
+</pre>
+
+CACHE avec l'écriture différée, deux écritures dans un fichier, puis l'arrêt de l'écriture différée et CHKDSK (aucune erreur) :
+
+<pre>
+[C:\]CACHE /LAZY:ON /MAXAGE:3000 /BUFFERIDLE:800
+Démon d'écriture différée lancé (processus 15).
+...
+[C:\]ECHO ligne 1> C:\T1.TXT
+[C:\]ECHO ligne 2>> C:\T1.TXT
+[C:\]CACHE
+Antémémoire HPFS (unité C:)
+  Ecriture différée (LAZY)    : ACTIVE
+  Age maximal (MAXAGE)        : 3000 ms
+  Disque inactif (DISKIDLE)   : 1000 ms
+  Tampon inactif (BUFFERIDLE) : 800 ms
+  Taille de l'antémémoire    : 64 secteurs (32 Ko)
+  Lectures trouvées          : 2506 sur 2557 (98 %)
+  Secteurs à écrire          : 0
+  Ecritures différées         : 10
+  Démon d'écriture           : processus 15
+[C:\]CACHE /LAZY:OFF
+[C:\]CHKDSK C:
+...
+CHKDSK n'a trouvé aucune erreur sur le disque.
+</pre>
+
+Dans une session DOS, deux COMMAND imbriqués, EXIT revient au niveau 2, puis EXIT_VDM ferme toute la session (« C:\COMMAND.COM termine (code 0) », « fin de la machine virtuelle » dans le journal du noyau) :
+
+<img width="720" height="400" alt="OS2-Zero : session DOS avec COMMAND imbriqués avant EXIT_VDM" src="IMAGE/EXITVDM.png" />
+
+<h3>Commandes BACKUP, RESTORE et CREATEDD</h3>
+
+Les commandes <b>BACKUP</b> et <b>RESTORE</b> sauvegardent et restaurent des fichiers au format de DOS 3.3 et d'OS/2 : chaque disquette (ou le répertoire <code>\BACKUP</code> d'une unité de disque dur) reçoit <b>BACKUP.nnn</b>, le contenu des fichiers mis bout à bout, et <b>CONTROL.nnn</b>, leur description. Le format est décrit octet par octet dans l'en-tête de BACKUP.PAS : en-tête de 139 octets, bloc de 70 octets par répertoire, entrée de 34 octets par fichier.
+
+<pre>
+BACKUP [[unité:]chemin]nomfic [unitécible:] [/S] [/M] [/A] [/D:jj-mm-aa] [/T:hh:mm:ss] [/F:taille] [/L[:nomfich]]
+RESTORE unitésource: [unitécible:][chemin]nomfic [/S] [/P] [/M] [/N] [/B:jj-mm-aa] [/A:jj-mm-aa] [/E:hh:mm:ss] [/L:hh:mm:ss]
+CREATEDD A:
+</pre>
+
+<ul>
+	<li><b>Disquettes</b> : BACKUP écrit lui-même le FAT12 de la disquette A: en secteurs bruts (<code>KrnDiskCtl</code> 20). Il formate une disquette vierge (ou toujours avec <code>/F:360|720|1200|1440|2880</code>), écrit l'étiquette « BACKUP  nnn », coupe un fichier trop gros pour la place qui reste et demande la disquette suivante. <code>/A</code> ajoute à la dernière disquette d'un jeu.</li>
+	<li><b>Disque dur</b> : les fichiers vont dans <code>X:\BACKUP\</code> ; la place nécessaire est vérifiée avant d'effacer une ancienne sauvegarde (SYS0112 sinon).</li>
+	<li><b>Sélection</b> : <code>/S</code> sous-répertoires, <code>/M</code> fichiers modifiés (bit archive, effacé ensuite), <code>/D:</code> et <code>/T:</code> date et heure ; <code>/L</code> tient un journal (numéro de disquette et chemin de chaque fichier). Les noms longs de HPFS, qui n'existent pas dans le format, sont signalés et ignorés.</li>
+	<li><b>RESTORE</b> remet les fichiers à leur chemin d'origine sur l'unité cible, avec leur date, leur heure et leurs attributs ; il demande les disquettes dans l'ordre et refuse la mauvaise ; <code>/P</code> demande avant de remplacer un fichier en lecture seule ou plus récent, <code>/M</code> et <code>/N</code> ne remettent que les fichiers modifiés ou effacés, ou absents. L'option /F de RESTORE d'OS/2 n'est pas gérée (SYS0087).</li>
+	<li><b>CREATEDD</b> prépare une disquette de vidage : étiquette « DUMP DISK 1 » et fichier <b>DUMPDATA.001</b> qui occupe tout l'espace libre en amas consécutifs, avec un en-tête signé 'OS2ZDUMP' (date, premier secteur, nombre de secteurs, géométrie, somme de contrôle). Le noyau n'écrit pas encore de vidage sur cette disquette : il lui faudrait un déclencheur (TRAP ou Ctrl+Alt+Verr Num deux fois) et un pilote de disquette sans interruptions ; c'est décrit dans l'en-tête de CREATEDD.PAS. Le vidage d'un processus arrêté par une exception se fait en attendant par DUMPPROCESS (fichier PDUMP.nnn).</li>
+	<li>Le lecteur B: n'est pas géré (le noyau n'a qu'un lecteur de disquettes).</li>
+</ul>
+
+Essais dans QEMU (console COM1, disquettes changées par le moniteur) : sauvegarde de six fichiers (dont un de 2,8 Mo et un de 300 Ko) sur trois disquettes de 1,44 Mo, relues sous Linux (<code>fsck.fat</code> sans erreur ; les fichiers recollés depuis CONTROL et BACKUP sont identiques aux originaux), puis restauration sur une autre unité, comparée par COMP. Sauvegarde sur le disque virtuel E:, RESTORE /N, /P et /M, /A sur disquette, /F:720, disquette protégée en écriture (SYS0019), CREATEDD sur disquette vierge et formatée.
+
+<pre>
+[C:\]BACKUP C:\BKT\*.* A: /S /L
+...
+*** Sauvegarde sur la disquette n° 3 ***
+\BKT\SUB\MID.DAT
+\BKT\SUB\DEEP\DEEP.TXT
+6 fichier(s) sauvegardé(s) sur 3 disquette(s).
+Journal : C:\BACKUP.LOG
+[C:\]DIR A:
+BACKUP.003            261302 2026-12-07 20:34
+CONTROL.003              347 2026-12-07 20:34
+[C:\]TYPE C:\BACKUP.LOG
+07-12-2026  20:34:24
+001  \BKT\LETTRE.TXT
+001  \BKT\RO.TXT
+001  \BKT\VIDE.TXT
+001  \BKT\SUB\BIG.BIN
+002  \BKT\SUB\MID.DAT
+003  \BKT\SUB\DEEP\DEEP.TXT
+
+[C:\]RESTORE A: E:\BKT\*.* /S
+...
+*** Disquette n° 3 ***
+\BKT\SUB\DEEP\DEEP.TXT
+6 fichier(s) restauré(s).
+[C:\]DIR E:\BKT\SUB
+BIG.BIN              2864640 2026-12-07 20:22
+DEEP         &lt;DIR&gt;           2026-12-07 20:35
+MID.DAT               300001 2026-12-07 20:22
+</pre>
 
 <h3>Système de fichiers HPFS.IFS</h3>
 
