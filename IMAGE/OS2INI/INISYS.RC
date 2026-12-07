@@ -1,0 +1,22 @@
+/* INISYS.RC - valeurs par defaut du fichier d'initialisation du systeme
+   (C:\OS2SYS.INI) d'OS2-Zero.
+
+   MAKEINI C:\OS2SYS.INI INISYS.RC
+
+   Le spouleur (PMSPL.DLL) : l'imprimante PRINTER1 sur LPT1 (pilote
+   IBMNULL) et sa file d'attente LPT1Q (processeur PMPRINT, priorite 5),
+   repertoire C:\SPOOL ; ce sont les valeurs que PMSPL.DLL cree quand
+   aucune file n'existe. KEEPDATA : les imprimantes et les files deja
+   definies sont gardees. */
+
+CODEPAGE 850
+STRINGTABLE KEEPDATA
+BEGIN
+  "PM_SPOOLER"               "QUEUE"    "LPT1Q;"
+  "PM_SPOOLER"               "PRINTER"  "PRINTER1;"
+  "PM_SPOOLER"               "DIR"      "C:\\SPOOL;"
+  "PM_SPOOLER_PRINTER"       "PRINTER1" "LPT1;IBMNULL;LPT1Q;;"
+  "PM_SPOOLER_PRINTER_DESCR" "PRINTER1" "Imprimante sur LPT1;"
+  "PM_SPOOLER_QUEUE"         "LPT1Q"    "PRINTER1;5;0;0;0;;PMPRINT;;;0;"
+  "PM_SPOOLER_QUEUE_DESCR"   "LPT1Q"    "File d'attente de LPT1;"
+END

@@ -373,11 +373,30 @@ Var
     unite ou repertoire d'OS/2 (X:\ ou X:\REP) vu par la lettre DOS }
   FsaTgt           : Array[0..25] Of String[80];
   NextSerial       : LongInt;       { prochain PID }
+  { MAXWAIT= (CONFIG.SYS) : secondes au bout desquelles une tache prete
+    qui n'a pas eu le processeur passe devant les autres (3 par defaut) ;
+    nombre de fois ou c'est arrive }
+  MaxWaitSec, MaxWaitBoosts : LongInt;
+  { MEMMAN= : bit 0 SWAP, 1 MOVE, 2 COMMIT, 3 PROTECT ; bit 8 : ligne
+    MEMMAN= lue dans CONFIG.SYS }
+  MemManFlags      : LongInt;
+  { MODE : ports serie COM1 a COM4 (vitesse, bits de donnees, parite,
+    bits d'arret x 10, reprise) et paralleles LPT1 a LPT3 (colonnes,
+    lignes par pouce, reprise, redirection vers COMn : 0 aucune) ; page
+    de codes choisie pour les sessions DOS (MODE CON CODEPAGE) et pages
+    preparees }
+  ComBaud, ComData, ComStop : Array[0..3] Of LongInt;
+  ComPar, ComRetry : Array[0..3] Of Char;
+  LptCols, LptLpi, LptRedir : Array[0..2] Of LongInt;
+  LptRetry         : Array[0..2] Of Char;
+  ModeCp, ModePrepCnt : LongInt;
+  ModePrep         : Array[0..1] Of LongInt;
 
   { Taches (multitache) : la tache 0 est le noyau ; chaque processus a son
     fil 1 et ses fils crees par KrnTaskCtl }
   TkUsed           : Array[0..MaxTasks - 1] Of LongInt;   { 0 libre, 1 active, 2 morte }
   TkSkip : Array[0..MaxTasks - 1] Of LongInt;   { tours a laisser passer (classe temps libre) }
+  TkLastRun : Array[0..MaxTasks - 1] Of LongInt; { Ticks du dernier passage (MAXWAIT) }
   TkProc, TkEsp, TkStack, TkLastErr, TkTid, TkFn, TkArg : Array[0..MaxTasks - 1] Of LongInt;
   CurTask, NTasks, IdleStreak, SliceStart, SwSave, SwNew, SwWin, TmpIntEbp : LongInt;
   SwPde            : LongInt;       { entree 0 du repertoire de la tache reprise }
@@ -1609,6 +1628,7 @@ Var
   KbdDeadT   : Array[0..767] Of Byte;  { 256 combinaisons au plus }
   KbdDeadCh  : LongInt;                { touche morte en attente }
   KbdDeadOut : LongInt;                { touche morte a rendre avant }
+  KbdTypematic : LongInt;              { delai Shl 8 + cadence (MODE CON) }
 
 { caractere de la touche Sc (< 58, ou 56h avec KEYB ; sans E0h) ; -1 :
   touche morte retenue }
@@ -1905,6 +1925,7 @@ Begin
   KeyAltV := '';
   KbdLayOn := False; KbdLayName := 'US'; KbdLayCp := 437; KbdLayId := 103;
   KbdDeadN := 0; KbdDeadCh := 0; KbdDeadOut := 0;
+  KbdTypematic := $010B;               { 500 ms, 10,9 car./s (BIOS) }
   HistOn := True; HistLast := '';
   KbdHead := 0; KbdTail := 0;
   KbdState := 0; KbdMode := 0; KbdE1 := 0;
@@ -2424,6 +2445,25 @@ Begin
             If R = Ord('X') Then R := 0;
           End;
         End;
+    { 9 : cadence de repetition (MODE CON RATE= DELAY=, KBD_SETTYPAMATICRATE)
+          V = delai (0 a 3 : 250 a 1000 ms) Shl 8 + code de cadence du 8042
+          (0 : 30 car./s a 31 : 2 car./s) ; -1 : lire ; rend la valeur }
+    9 : Begin
+          If V >= 0 Then
+          Begin
+            KbdTypematic := ((V Shr 8) And 3) Shl 8 Or (V And 31);
+            If Port[$64] <> $FF Then
+            Begin
+              I := 0;
+              While ((Port[$64] And 2) <> 0) And (I < 100000) Do Inc(I);
+              Port[$60] := $F3;
+              I := 0;
+              While ((Port[$64] And 2) <> 0) And (I < 100000) Do Inc(I);
+              Port[$60] := (((KbdTypematic Shr 8) And 3) Shl 5) Or (KbdTypematic And 31);
+            End;
+          End;
+          R := KbdTypematic;
+        End;
   End;
   KrnKbdCtl := R;
 End;
@@ -2449,6 +2489,63 @@ Var
   PrnMData  : Array[0..PrnMQSize * PrnPkMax - 1] Of Byte;
   PrnMHead, PrnMTail : LongInt;
 
+{ MODE COMn : adresse du port COMn (zone du BIOS, 0 : absent) }
+Function ComBase(K : LongInt) : LongInt;
+Begin
+  ComBase := 0;
+  If (K >= 0) And (K <= 3) Then ComBase := MemW[0:$400 + K * 2];
+End;
+
+{ Programmer l'UART du port K d'apres la table de MODE : diviseur
+  115200 / bauds, registre de ligne (bits de donnees, d'arret, parite) }
+Procedure ComProgram(K : LongInt);
+Var B, D, L : LongInt;
+Begin
+  B := ComBase(K);
+  If (B = 0) Or (ComBaud[K] <= 0) Then Exit;
+  D := 115200 Div ComBaud[K];
+  If D < 1 Then D := 1;
+  L := (ComData[K] - 5) And 3;
+  If ComStop[K] > 10 Then L := L Or 4;
+  Case ComPar[K] Of
+    'O' : L := L Or $08;
+    'E' : L := L Or $18;
+    'M' : L := L Or $28;
+    'S' : L := L Or $38;
+  End;
+  Port[B + 3] := $80 Or L;               { DLAB : diviseur }
+  Port[B + 0] := D And $FF;
+  Port[B + 1] := (D Shr 8) And $FF;
+  Port[B + 3] := L;
+End;
+
+{ Envoyer N octets au port serie K (MODE LPTn=COMm) ; RETRY=R : un port
+  occupe est considere comme pret ; rend le nombre d'octets envoyes }
+Function ComOut(K, Buf, N : LongInt) : LongInt;
+Var B, I, T, Lim : LongInt;
+Begin
+  B := ComBase(K);
+  If B = 0 Then
+  Begin
+    ComOut := -1;
+    Exit;
+  End;
+  Lim := 200000;
+  If ComRetry[K] In ['B', 'E', 'P'] Then Lim := 2000000;
+  For I := 0 To N - 1 Do
+  Begin
+    T := 0;
+    While ((Port[B + 5] And $20) = 0) And (T < Lim) Do Inc(T);
+    If (T >= Lim) And (ComRetry[K] <> 'R') Then
+    Begin
+      ComOut := I;
+      Exit;
+    End;
+    Port[B] := Mem[0:Buf + I];
+  End;
+  ComOut := N;
+End;
+
 Function LptBase(Lpt : LongInt) : LongInt;
 Begin
   LptBase := 0;
@@ -2458,7 +2555,7 @@ End;
 { Envoyer N octets au port parallele ; rend le nombre d'octets envoyes
   (-1 : pas de port) }
 Function PrnOut(Lpt, Buf, N : LongInt) : LongInt;
-Var B, I, T : LongInt;
+Var B, I, T, Lim : LongInt;
 Begin
   B := LptBase(Lpt);
   If B = 0 Then
@@ -2466,14 +2563,18 @@ Begin
     PrnOut := -1;
     Exit;
   End;
+  { MODE LPTn RETRY= : B, E, P attendent plus longtemps ; R fait comme
+    si l'imprimante occupee etait prete (rend N) }
+  Lim := 500000;
+  If LptRetry[Lpt] In ['B', 'E', 'P'] Then Lim := 5000000;
   I := 0;
   While I < N Do
   Begin
     T := 0;
-    While ((Port[B + 1] And $80) = 0) And (T < 500000) Do Inc(T);   { occupee }
-    If T >= 500000 Then
+    While ((Port[B + 1] And $80) = 0) And (T < Lim) Do Inc(T);   { occupee }
+    If T >= Lim Then
     Begin
-      PrnOut := I;
+      If LptRetry[Lpt] = 'R' Then PrnOut := N Else PrnOut := I;
       Exit;
     End;
     Port[B] := Mem[0:Buf + I];
@@ -2509,6 +2610,8 @@ Begin
     End;
     PrnWrite := Done;
   End
+  Else If LptRedir[Lpt] > 0 Then
+    PrnWrite := ComOut(LptRedir[Lpt] - 1, Buf, N)    { MODE LPTn=COMm }
   Else
     PrnWrite := PrnOut(Lpt, Buf, N);
 End;
@@ -8833,9 +8936,27 @@ Begin
 End;
 
 Function NextTask : LongInt;
-Var I, T, Skipped : LongInt;
+Var I, T, Skipped, Lim : LongInt;
 Begin
   NextTask := CurTask;
+  { MAXWAIT : une tache prete qui attend depuis MaxWaitSec secondes passe
+    avant les autres, meme si elle devait laisser passer des tours
+    (classe temps libre) }
+  If MaxWaitSec > 0 Then
+  Begin
+    Lim := MaxWaitSec * 100;
+    For I := 1 To MaxTasks - 1 Do
+    Begin
+      T := (CurTask + I) Mod MaxTasks;
+      If (TkUsed[T] = 1) And (Ticks - TkLastRun[T] >= Lim) Then
+      Begin
+        TkSkip[T] := 0;
+        Inc(MaxWaitBoosts);
+        NextTask := T;
+        Exit;
+      End;
+    End;
+  End;
   Skipped := -1;
   For I := 1 To MaxTasks Do
   Begin
@@ -8901,6 +9022,7 @@ Begin
   CurProc := TkProc[N];
   LastError := TkLastErr[N];
   SliceStart := Ticks;
+  TkLastRun[N] := Ticks;
   CtxSwitch;
 End;
 
@@ -9070,6 +9192,7 @@ Begin
     cli
   end;
   TkSkip[T] := 0;
+  TkLastRun[T] := Ticks;
   TkUsed[T] := 1;
   Inc(NTasks);
   asm
@@ -9667,8 +9790,46 @@ Begin
   FsaSet := 0;
 End;
 
+{ MODE CODEPAGE : page preparee numero I (0 ou 1) ; sans MODE CODEPAGE
+  PREPARE, la liste CODEPAGE= de CONFIG.SYS (850,437 sans elle) ; 0 : aucune }
+Function ModeCpPrep(I : LongInt) : LongInt;
+Var S : String; K, N, V : LongInt;
+Begin
+  ModeCpPrep := 0;
+  If ModePrepCnt > 0 Then
+  Begin
+    If (I >= 0) And (I < ModePrepCnt) Then ModeCpPrep := ModePrep[I];
+    Exit;
+  End;
+  If EnvFind('CODEPAGE') = 0 Then
+  Begin
+    If I = 0 Then ModeCpPrep := 850
+    Else If I = 1 Then ModeCpPrep := 437;
+    Exit;
+  End;
+  S := PStr(EnvFind('CODEPAGE')) + ',';
+  N := 0; V := 0;
+  For K := 1 To Length(S) Do
+    If S[K] In ['0'..'9'] Then V := V * 10 + Ord(S[K]) - 48
+    Else If S[K] = ',' Then
+    Begin
+      If N = I Then
+      Begin
+        ModeCpPrep := V;
+        Exit;
+      End;
+      Inc(N); V := 0;
+    End;
+End;
+
+{ page de codes active des peripheriques (MODE CODEPAGE SELECT) }
+Function ModeCpCur : LongInt;
+Begin
+  If ModeCp <> 0 Then ModeCpCur := ModeCp Else ModeCpCur := ModeCpPrep(0);
+End;
+
 Function KrnTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt;
-Var P, S, Sz, T0, K : LongInt; T : String;
+Var P, S, Sz, T0, K, J, M : LongInt; T : String;
 Begin
   If (Op >= 60) And (Op <= 70) Then
   Begin
@@ -9914,6 +10075,204 @@ Begin
             PutPStr(P2 + 96, Procs[P1].Path, 127);
             KrnTaskCtl := 1;
           End;
+   { 100 : MAXWAIT= : rend les secondes ; P2 <> 0 : MemL[P2] = nombre de
+           taches relancees (passees devant les autres) depuis le demarrage }
+   100 : Begin
+           If P2 <> 0 Then MemL[0:P2] := MaxWaitBoosts;
+           KrnTaskCtl := MaxWaitSec;
+         End;
+   { 101 : MEMMAN= : bit 0 SWAP, 1 MOVE, 2 COMMIT, 3 PROTECT, 8 ligne lue
+           dans CONFIG.SYS }
+   101 : KrnTaskCtl := MemManFlags;
+   { 102 : module (DLL) numero P1 -> P2 (256 octets) : +0 base, +4 taille,
+           +8 nom (64), +72 chemin (128) ; rend 1 (entree utilisee), 0
+           (libre), -1 (au-dela de la table) }
+   102 : If (P1 < 0) Or (P1 >= ModCap) Then KrnTaskCtl := -1
+         Else If Mods^[P1].Used And (P2 <> 0) Then
+         Begin
+           MemL[0:P2] := Mods^[P1].Base;
+           MemL[0:P2 + 4] := Mods^[P1].Size;
+           PutPStr(P2 + 8, Mods^[P1].Name, 64);
+           PutPStr(P2 + 72, Mods^[P1].Path, 128);
+           KrnTaskCtl := 1;
+         End;
+   { 103 : memoire physique. P1 = -1 : resume en P2 (+0 debut de la zone
+           des processus, +4 haut libre, +8 nombre de blocs, +12 Ko de
+           memoire, +16 octets libres) ; P1 >= 0 : bloc P1 en P2 (+0 base,
+           +4 taille, +8 sorte : 0 systeme, 1 programme, 2 DosAllocMem,
+           3 pile de fil, 4 noyau, 5 machine DOS, 6 DLL ; +12 processus,
+           +16 nom (48)) ; rend 1, ou -1 au-dela du dernier bloc }
+   103 : If P2 = 0 Then KrnTaskCtl := -1
+         Else If P1 < 0 Then
+         Begin
+           MemL[0:P2] := PhysProcBase;
+           MemL[0:P2 + 4] := PhysTop;
+           MemL[0:P2 + 8] := PCount;
+           MemL[0:P2 + 12] := MemTotalKb;
+           MemL[0:P2 + 16] := PhysFree;
+           KrnTaskCtl := 1;
+         End
+         Else If P1 >= PCount Then KrnTaskCtl := -1
+         Else
+         Begin
+           For K := 0 To 15 Do MemL[0:P2 + K * 4] := 0;
+           MemL[0:P2] := PBase[P1];
+           MemL[0:P2 + 4] := PSize[P1];
+           MemL[0:P2 + 12] := -1;
+           M := 0; T := '';
+           For K := 0 To MaxProcs - 1 Do
+             If (M = 0) And Procs[K].Used And Procs[K].MemLive And
+                (Procs[K].PhysBase = PBase[P1]) Then
+             Begin
+               M := 1; J := K; T := Procs[K].Name;
+             End;
+           If M = 0 Then
+             For K := 0 To MaxXBlk - 1 Do
+               If (M = 0) And (XBase[K] = PBase[P1]) Then
+               Begin
+                 M := 2; J := XOwner[K];
+                 If (J >= 0) And (J < MaxProcs) Then T := Procs[J].Name;
+               End;
+           If M = 0 Then
+             For K := 1 To MaxTasks - 1 Do
+               If (M = 0) And (TkUsed[K] = 1) And (TkStack[K] = PBase[P1]) Then
+               Begin
+                 M := 3; J := TkProc[K];
+                 If (J >= 0) And (J < MaxProcs) Then T := Procs[J].Name;
+               End;
+           If (M = 0) And ((PBase[P1] = KernPT) Or (PBase[P1] = GfxScratch)) Then
+           Begin
+             M := 4; J := -1; T := 'OS2KRNL';
+           End;
+           If (M = 0) And (VmRamPhys <> 0) And (PBase[P1] = VmRamPhys) Then
+           Begin
+             M := 5; J := VmPid; T := 'DOS';
+           End;
+           If M = 0 Then
+             For K := 0 To ModCap - 1 Do
+               If (M = 0) And Mods^[K].Used And (Mods^[K].Base = PBase[P1]) Then
+               Begin
+                 M := 6; J := -1; T := Mods^[K].Name;
+               End;
+           MemL[0:P2 + 8] := M;
+           If M <> 0 Then
+           Begin
+             If (J >= 0) And (J < MaxProcs) Then MemL[0:P2 + 12] := Procs[J].Serial;
+             PutPStr(P2 + 16, T, 48);
+           End;
+           KrnTaskCtl := 1;
+         End;
+   { 104 : blocs (MCB) de la machine DOS : bloc numero P1 en P2 (+0
+           segment, +4 proprietaire (PSP, 0 libre), +8 paragraphes, +12
+           'M'/'Z', +16 nom (8 caracteres)) ; rend 1, ou -1 (pas de
+           machine DOS, ou au-dela du dernier bloc) }
+   104 : Begin
+           KrnTaskCtl := -1;
+           If VmOn And (VmRamPhys <> 0) And (P2 <> 0) And (P1 >= 0) Then
+           Begin
+             S := $0080;      { premier MCB (VmFirstMcb) }
+             K := 0;
+             While (S < $A000) And (Mem[0:VmRamPhys + S * 16] In [Ord('M'), Ord('Z')]) Do
+             Begin
+               If K = P1 Then
+               Begin
+                 For J := 0 To 7 Do MemL[0:P2 + J * 4] := 0;
+                 MemL[0:P2] := S;
+                 MemL[0:P2 + 4] := MemW[0:VmRamPhys + S * 16 + 1];
+                 MemL[0:P2 + 8] := MemW[0:VmRamPhys + S * 16 + 3];
+                 MemL[0:P2 + 12] := Mem[0:VmRamPhys + S * 16];
+                 For J := 0 To 7 Do Mem[0:P2 + 16 + J] := Mem[0:VmRamPhys + S * 16 + 8 + J];
+                 KrnTaskCtl := 1;
+                 Break;
+               End;
+               If Mem[0:VmRamPhys + S * 16] = Ord('Z') Then Break;
+               S := S + 1 + MemW[0:VmRamPhys + S * 16 + 3];
+               Inc(K);
+             End;
+           End;
+         End;
+   { 105 : MODE COMn : port P1 (0 a 3) ; P2 = 0 lire, 1 ecrire ; P3 :
+           +0 bauds, +4 bits de donnees, +8 arret (10, 15, 20), +12
+           parite (N O E M S), +16 RETRY (B E P R N), +20 adresse du port
+           (lecture) ; rend l'adresse du port (0 : absent), -1 : erreur }
+   105 : If (P1 < 0) Or (P1 > 3) Or (P3 = 0) Then KrnTaskCtl := -1
+         Else If P2 = 0 Then
+         Begin
+           MemL[0:P3] := ComBaud[P1]; MemL[0:P3 + 4] := ComData[P1];
+           MemL[0:P3 + 8] := ComStop[P1];
+           MemL[0:P3 + 12] := Ord(ComPar[P1]); MemL[0:P3 + 16] := Ord(ComRetry[P1]);
+           MemL[0:P3 + 20] := ComBase(P1);
+           KrnTaskCtl := ComBase(P1);
+         End
+         Else If ComBase(P1) = 0 Then KrnTaskCtl := 0
+         Else If (MemL[0:P3] < 110) Or (MemL[0:P3] > 115200) Or
+                 (MemL[0:P3 + 4] < 5) Or (MemL[0:P3 + 4] > 8) Or
+                 Not (MemL[0:P3 + 8] In [10, 15, 20]) Or
+                 Not (Chr(MemL[0:P3 + 12] And $FF) In ['N', 'O', 'E', 'M', 'S']) Or
+                 Not (Chr(MemL[0:P3 + 16] And $FF) In ['B', 'E', 'P', 'R', 'N']) Then
+           KrnTaskCtl := -1
+         Else
+         Begin
+           ComBaud[P1] := MemL[0:P3]; ComData[P1] := MemL[0:P3 + 4];
+           ComStop[P1] := MemL[0:P3 + 8];
+           ComPar[P1] := Chr(MemL[0:P3 + 12] And $FF);
+           ComRetry[P1] := Chr(MemL[0:P3 + 16] And $FF);
+           ComProgram(P1);
+           KrnTaskCtl := ComBase(P1);
+         End;
+   { 106 : MODE LPTn : imprimante P1 (0 a 2) ; P2 = 0 lire, 1 ecrire ;
+           P3 : +0 colonnes (80, 132), +4 lignes par pouce (6, 8), +8
+           redirection (0, ou m pour COMm), +12 RETRY, +16 adresse du port
+           (lecture) ; rend l'adresse du port, -1 : erreur }
+   106 : If (P1 < 0) Or (P1 > 2) Or (P3 = 0) Then KrnTaskCtl := -1
+         Else If P2 = 0 Then
+         Begin
+           MemL[0:P3] := LptCols[P1]; MemL[0:P3 + 4] := LptLpi[P1];
+           MemL[0:P3 + 8] := LptRedir[P1]; MemL[0:P3 + 12] := Ord(LptRetry[P1]);
+           MemL[0:P3 + 16] := LptBase(P1);
+           KrnTaskCtl := LptBase(P1);
+         End
+         Else If Not (MemL[0:P3] In [80, 132]) Or Not (MemL[0:P3 + 4] In [6, 8]) Or
+                 (MemL[0:P3 + 8] < 0) Or (MemL[0:P3 + 8] > 4) Or
+                 Not (Chr(MemL[0:P3 + 12] And $FF) In ['B', 'E', 'P', 'R', 'N']) Then
+           KrnTaskCtl := -1
+         Else
+         Begin
+           LptCols[P1] := MemL[0:P3]; LptLpi[P1] := MemL[0:P3 + 4];
+           LptRedir[P1] := MemL[0:P3 + 8]; LptRetry[P1] := Chr(MemL[0:P3 + 12] And $FF);
+           KrnTaskCtl := LptBase(P1);
+         End;
+   { 107 : MODE CODEPAGE : P1 = -1 rend la page active ; P1 > 0 la
+           choisit (SELECT), si elle est preparee (sinon -1) }
+   107 : If P1 < 0 Then KrnTaskCtl := ModeCpCur
+         Else If (P1 > 0) And ((P1 = ModeCpPrep(0)) Or (P1 = ModeCpPrep(1))) Then
+         Begin
+           ModeCp := P1;
+           KrnTaskCtl := P1;
+         End
+         Else KrnTaskCtl := -1;
+   { 108 : MODE CODEPAGE PREPARE : P1 = -1 lit (P2 recoit 2 LongInt, rend
+           le nombre) ; P1 = 1 ou 2 : prepare les P1 pages de P2 }
+   108 : If P1 < 0 Then
+         Begin
+           K := 0;
+           If ModeCpPrep(0) <> 0 Then Inc(K);
+           If ModeCpPrep(1) <> 0 Then Inc(K);
+           If P2 <> 0 Then
+           Begin
+             MemL[0:P2] := ModeCpPrep(0); MemL[0:P2 + 4] := ModeCpPrep(1);
+           End;
+           KrnTaskCtl := K;
+         End
+         Else If (P1 >= 1) And (P1 <= 2) And (P2 <> 0) Then
+         Begin
+           ModePrep[0] := MemL[0:P2]; ModePrep[1] := 0;
+           If P1 = 2 Then ModePrep[1] := MemL[0:P2 + 4];
+           ModePrepCnt := P1;
+           If (ModeCp <> ModePrep[0]) And (ModeCp <> ModePrep[1]) Then ModeCp := 0;
+           KrnTaskCtl := P1;
+         End
+         Else KrnTaskCtl := -1;
    { 90 : APPEND des sessions DOS : liste des repertoires (ASCIIZ) en P1
           (P2 octets) ; rend bit 0 /X:ON, bit 1 /PATH:ON, bit 2 liste non
           vide }
@@ -10689,13 +11048,34 @@ Begin
   CpListOk := (Cnt >= 1) And (Cnt <= 2);
 End;
 
+{ MODE : valeurs de depart des ports (COM1 : console serie, 115200
+  bauds, 8N1) et de la page de codes des sessions }
+Procedure ModeInit;
+Var K : LongInt;
+Begin
+  MaxWaitSec := 3; MaxWaitBoosts := 0;
+  MemManFlags := 1 Or 8;          { SWAP,PROTECT (valeur d'OS/2 Warp) }
+  For K := 0 To 3 Do
+  Begin
+    ComBaud[K] := 9600; ComData[K] := 8; ComStop[K] := 10;
+    ComPar[K] := 'N'; ComRetry[K] := 'N';
+  End;
+  ComBaud[0] := 115200;
+  For K := 0 To 2 Do
+  Begin
+    LptCols[K] := 80; LptLpi[K] := 6; LptRedir[K] := 0; LptRetry[K] := 'N';
+  End;
+  ModeCp := 0; ModePrepCnt := 0; ModePrep[0] := 0; ModePrep[1] := 0;
+End;
+
 { CONFIG.SYS : PROTSHELL=, LIBPATH=, IFS=, COUNTRY=, RUN=, CODEPAGE=,
-  DUMPPROCESS=, SET NOM=VALEUR ; les
+  DUMPPROCESS=, MAXWAIT=, MEMMAN=, SET NOM=VALEUR ; les
   autres lignes (DEVICE=, BUFFERS=...) sont acceptees sans effet }
 Procedure ReadConfigSys;
 Var Buf, Size, I, P : LongInt; Line, U : String; C : Char;
 
   Procedure DoLine;
+  Var V, K, Bad : LongInt; W, T : String;
   Begin
     Line := Trim(Line);
     U := UpStr(Line);
@@ -10754,6 +11134,39 @@ Var Buf, Size, I, P : LongInt; Line, U : String; C : Char;
       If (Length(Line) >= 1) And (Line[1] In ['A'..'Z']) And ((Length(Line) = 1) Or (Line[2] = ':')) Then
         EnvSet('DUMPPROCESS', Line[1])
       Else KLog('SYS1721: DUMPPROCESS=' + Line + ' : unite non valable (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 8) = 'MAXWAIT=' Then
+    Begin
+      { MAXWAIT=x : 1 a 255 secondes avant qu'une tache prete qui attend
+        passe devant les autres (3 par defaut) }
+      W := Trim(Copy(U, 9, 255));
+      V := 0; Bad := 0;
+      If W = '' Then Bad := 1;
+      For K := 1 To Length(W) Do
+        If W[K] In ['0'..'9'] Then V := V * 10 + Ord(W[K]) - 48 Else Bad := 1;
+      If (Bad = 0) And (V >= 1) And (V <= 255) Then MaxWaitSec := V
+      Else KLog('SYS1721: MAXWAIT=' + W + ' : valeur non valable, 1 a 255 (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 7) = 'MEMMAN=' Then
+    Begin
+      { MEMMAN=[SWAP|NOSWAP][,MOVE|NOMOVE][,COMMIT][,PROTECT] }
+      W := Trim(Copy(U, 8, 255)) + ',';
+      V := MemManFlags And $F; Bad := 0;
+      While W <> '' Do
+      Begin
+        K := Pos(',', W);
+        T := Trim(Copy(W, 1, K - 1));
+        W := Copy(W, K + 1, 255);
+        If T = 'SWAP' Then V := V Or 1
+        Else If T = 'NOSWAP' Then V := V And Not 1
+        Else If T = 'MOVE' Then V := V Or 2
+        Else If T = 'NOMOVE' Then V := V And Not 2
+        Else If T = 'COMMIT' Then V := V Or 4
+        Else If T = 'PROTECT' Then V := V Or 8
+        Else If T <> '' Then Bad := 1;
+      End;
+      If Bad = 0 Then MemManFlags := V Or $100
+      Else KLog('SYS1721: ' + Line + ' : option non valable (ligne ignoree).');
     End
     Else If Copy(U, 1, 4) = 'SET ' Then
     Begin
@@ -15083,6 +15496,127 @@ Begin
   ShNum := R;
 End;
 
+{ MEM de la session DOS : /C (/CLASSIFY) programmes et leur memoire,
+  /D (/DEBUG) chaque bloc (MCB) avec son genre, /F (/FREE) blocs libres,
+  /M nom (/MODULE) blocs d'un programme, /P (/PAGE) accepte (sortie
+  continue dans la session) }
+Procedure ShMem(Arg : String);
+Var U, W, Nm, Md : String; Opt, M, I, Own, Sz, N, Tot : LongInt; C : Char;
+
+  Function McbName(Seg : LongInt) : String;
+  Var R : String; J : LongInt; B : Byte;
+  Begin
+    R := '';
+    For J := 0 To 7 Do
+    Begin
+      B := Mem[0:McbA(Seg) + 8 + J];
+      If (B < 33) Or (B > 126) Then Break;
+      R := R + Chr(B);
+    End;
+    McbName := R;
+  End;
+
+  { nom du proprietaire : nom du MCB qui precede son PSP }
+  Function OwnerName(Own : LongInt) : String;
+  Begin
+    If Own = 0 Then OwnerName := VmL('(libre)', '(free)', '(frei)', '(libero)', '(libre)')
+    Else If Own = 8 Then OwnerName := 'IO/DOS'
+    Else If Own = VmRootPsp Then OwnerName := 'COMMAND'
+    Else If (Own > 1) And (Own < $A000) And (Mem[0:McbA(Own - 1)] In [Ord('M'), Ord('Z')]) And
+            (McbName(Own - 1) <> '') Then OwnerName := McbName(Own - 1)
+    Else OwnerName := HexStr(Own, 4);
+  End;
+
+Begin
+  U := UpStr(Arg);
+  For I := 1 To Length(U) Do
+    If U[I] = ':' Then U[I] := ' ';
+  Opt := 0; Md := '';
+  While U <> '' Do
+  Begin
+    W := ShWord(U);
+    If W = '/' Then
+    Begin
+      W := ShWord(U);
+      If (W = 'C') Or (W = 'CLASSIFY') Then Opt := Opt Or 1
+      Else If (W = 'D') Or (W = 'DEBUG') Then Opt := Opt Or 2
+      Else If (W = 'F') Or (W = 'FREE') Then Opt := Opt Or 4
+      Else If (W = 'M') Or (W = 'MODULE') Then
+      Begin
+        Opt := Opt Or 8;
+        Md := ShWord(U);
+      End
+      Else If (W = 'P') Or (W = 'PAGE') Then Opt := Opt Or 16;
+    End;
+  End;
+  If (Opt And 15) = 0 Then Exit;
+  If (Opt And 8) <> 0 Then
+    VmConStr(#13#10 + VmL('Module ', 'Module ', 'Modul ', 'Modulo ', 'Modulo ') + Md + ' :'#13#10)
+  Else If (Opt And 4) <> 0 Then
+    VmConStr(#13#10 + VmL('Memoire conventionnelle libre :', 'Free conventional memory:',
+             'Freier konventioneller Speicher:', 'Memoria convenzionale libera:',
+             'Memoria convencional libre:') + #13#10)
+  Else If (Opt And 2) <> 0 Then
+    VmConStr(#13#10 + VmL('Segment  Taille     Proprio  Genre', 'Segment  Size       Owner    Type',
+             'Segment  Groesse    Besitzer Art', 'Segmento Dimensione Propr.   Tipo',
+             'Segmento Tamano     Propiet. Tipo') + #13#10 +
+             '-------  ---------  -------  -----------------'#13#10)
+  Else
+    VmConStr(#13#10 + VmL('Programme   Segment  Taille', 'Name        Segment  Size',
+             'Name        Segment  Groesse', 'Nome        Segmento Dimensione',
+             'Nombre      Segmento Tamano') + #13#10 +
+             '----------  -------  ---------'#13#10);
+  M := VmFirstMcb; N := 0; Tot := 0;
+  Repeat
+    C := Chr(Mem[0:McbA(M)]);
+    If Not (C In ['M', 'Z']) Then Break;
+    Own := MemW[0:McbA(M) + 1];
+    Sz := MemW[0:McbA(M) + 3] * 16;
+    Nm := OwnerName(Own);
+    If (Opt And 8) <> 0 Then
+    Begin
+      If (Own <> 0) And (UpStr(Nm) = Md) Then
+      Begin
+        If Own = M + 1 Then W := VmL('programme', 'program', 'Programm', 'programma', 'programa')
+        Else If (Own < $A000) And (MemW[0:McbA(Own - 1) + 16 + $2C] = M + 1) Then
+          W := VmL('environnement', 'environment', 'Umgebung', 'ambiente', 'entorno')
+        Else W := VmL('donnees', 'data', 'Daten', 'dati', 'datos');
+        VmConStr('  ' + HexStr(M + 1, 4) + 'h  ' + ShPad(ShNum(Sz), 9, True) + '  ' + W + #13#10);
+        Tot := Tot + Sz; Inc(N);
+      End;
+    End
+    Else If (Opt And 4) <> 0 Then
+    Begin
+      If Own = 0 Then
+      Begin
+        VmConStr('  ' + HexStr(M + 1, 4) + 'h  ' + ShPad(ShNum(Sz), 9, True) + #13#10);
+        Tot := Tot + Sz; Inc(N);
+      End;
+    End
+    Else If (Opt And 2) <> 0 Then
+    Begin
+      If Own = 0 Then W := VmL('libre', 'free', 'frei', 'libero', 'libre')
+      Else If Own = M + 1 Then W := VmL('programme ', 'program ', 'Programm ', 'programma ', 'programa ') + McbName(M)
+      Else If (Own < $A000) And (Own > 1) And (MemW[0:McbA(Own - 1) + 16 + $2C] = M + 1) Then
+        W := VmL('environnement de ', 'environment of ', 'Umgebung von ', 'ambiente di ', 'entorno de ') + Nm
+      Else W := VmL('donnees de ', 'data of ', 'Daten von ', 'dati di ', 'datos de ') + Nm;
+      VmConStr('  ' + HexStr(M + 1, 4) + 'h  ' + ShPad(ShNum(Sz), 9, True) + '  ' +
+               HexStr(Own, 4) + 'h   ' + W + #13#10);
+      Tot := Tot + Sz; Inc(N);
+    End
+    Else If Own <> 0 Then
+    Begin
+      VmConStr(ShPad(Nm, 10, False) + '  ' + HexStr(M + 1, 4) + 'h  ' + ShPad(ShNum(Sz), 9, True) + #13#10);
+      Tot := Tot + Sz; Inc(N);
+    End;
+    If C = 'Z' Then Break;
+    M := M + 1 + MemW[0:McbA(M) + 3];
+  Until M >= $A000;
+  VmConStr(VmL('Total : ', 'Total: ', 'Summe: ', 'Totale: ', 'Total: ') + ShNum(Tot) +
+           VmL(' octets dans ', ' bytes in ', ' Bytes in ', ' byte in ', ' bytes en ') + ShNum(N) +
+           VmL(' bloc(s)', ' block(s)', ' Block(en)', ' blocco/i', ' bloque(s)') + #13#10);
+End;
+
 Function Dig2(V : LongInt) : String;
 Begin
   Dig2 := Chr(48 + (V Div 10) Mod 10) + Chr(48 + V Mod 10);
@@ -15491,6 +16025,7 @@ Begin
     VmConStr('PATH=' + ShEnv('PATH') + #13#10)
   Else If Cmd = 'MEM' Then
   Begin
+    ShMem(Arg);
     McbAlloc($FFFF, 0, Max);
     VmConStr(#13#10 + ShPad(ShNum(655360), 11, True) +
              VmL(' octets de memoire conventionnelle',
@@ -15504,7 +16039,7 @@ Begin
                ' bytes disponibles') + #13#10);
   End
   Else If (Cmd = 'HELP') Or (Cmd = '?') Then
-    VmConStr('APPEND CD CLS COMMAND COPY DEL DIR ECHO EXIT EXIT_VDM FSACCESS LOADHIGH (LH) MD MEM PATH REN RD ' +
+    VmConStr('APPEND CD CLS COMMAND COPY DEL DIR ECHO EXIT EXIT_VDM FSACCESS LOADHIGH (LH) MD MEM [/C /D /F /M nom] PATH REN RD ' +
              'SET TYPE VER X:'#13#10)
   Else If Cmd = 'EXIT' Then
   Begin
@@ -16299,8 +16834,27 @@ Begin
     $65 : VmCountryX;
     $66 :
     Begin
-      VS(fEbx, 437);
-      VS(fEdx, 437);
+      { CHCP : AL = 1 lire (BX active, DX page du systeme), AL = 2 choisir
+        BX parmi les pages preparees (MODE CODEPAGE PREPARE / CODEPAGE=) }
+      If AL = 2 Then
+      Begin
+        N := VR(fEbx);
+        If (N = ModeCpPrep(0)) Or (N = ModeCpPrep(1)) Then
+        Begin
+          ModeCp := N;
+          VmSetCF(False);
+        End
+        Else
+        Begin
+          VS(fEax, 2);
+          VmSetCF(True);
+        End;
+      End
+      Else
+      Begin
+        VS(fEbx, ModeCpCur);
+        VS(fEdx, ModeCpPrep(0));
+      End;
     End;
     $67 :
     Begin
@@ -25397,6 +25951,7 @@ BEGIN
     End;
   End;
   SplStep(3);
+  ModeInit;
   ReadConfigSys;
   SerialConfig;
   { SET BOOTSCREEN=TEXTE : la console plutot que l'ecran de demarrage }

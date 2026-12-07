@@ -1184,6 +1184,12 @@ Begin
           { dossier Developer Kit : SolderRun-BPM (diagrammes de flux de
             donnees, SR.PAS de CloneDRAW) }
           (U = 'SOLDERUN.EXE') Or
+          { commandes d'OS/2 du systeme de base : MAKEINI (et INI.RC,
+            INISYS.RC), MEM, MODE, PATCH ; dossier Productivite : PICVIEW
+            (metafichiers, exemples C:\PICVIEW) ; Developer Kit : PMREXX
+            (REXX sous Presentation Manager, exemples C:\PMREXX) }
+          (U = 'MAKEINI.EXE') Or (U = 'INI.RC') Or (U = 'INISYS.RC') Or (U = 'MEM.EXE') Or
+          (U = 'MODE.EXE') Or (U = 'PATCH.EXE') Or (U = 'PICVIEW.EXE') Or (U = 'PMREXX.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

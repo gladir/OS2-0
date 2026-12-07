@@ -492,7 +492,7 @@ Begin
   ArCmd('+|Idle : Yield, ou HLT si tout attend');
   ArCmd('B|6|277|300|121|B|CtxSwitch et SwitchTo|pushfd, cli, pushad, FNSAVE (108 o)|'#130'change d''ESP ' +
     '; PDE 0, CR3 (session)|MapWindow : PDE 1 du processus|TSS.ESP0, s'#130'lecteur FS (TIB LX)|FRST' +
-    'OR, popad, popfd|NextTask : tourniquet');
+    'OR, popad, popfd|NextTask : tourniquet + MAXWAIT=');
   ArCmd('Z|318|20|308|378|N|Sessions ('#130'crans virtuels)');
   ArCmd('B|326|40|292|82|K|Par session|table 4 Ko (PDE 0), tampon 32 Ko|file de 64 touches, console' +
     '|A0000h, B8000h r'#130'els si avant-plan,|  sinon m'#130'moire propre (SessMap)');

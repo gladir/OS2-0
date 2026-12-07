@@ -193,16 +193,20 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet d'afficher, de créer, de changer ou de supprimer le nom d'un volume (<code>LABEL [lecteur:][nom]</code>), comme LABEL d'OS/2 : numéro de série et nom par DosQueryFSInfo, nouveau nom par DosSetFSInfo (niveau 2) sur le système de fichiers de l'unité (HPFS, FAT32, NTFS...).</td>
 		</tr>
 		<tr>
+			<td><b>MAKEINI.PAS</b></td>
+			<td>Cette commande permet de recréer les fichiers d'initialisation du système (OS2.INI et OS2SYS.INI) avec les valeurs par défaut : <code>MAKEINI fichier.INI fichier.RC</code> (INI.RC pour OS2.INI, INISYS.RC pour OS2SYS.INI) ou <code>MAKEINI utilisateur.INI système.INI</code> (les deux) ; le fichier endommagé est renommé en .BAK, les clés d'un fichier sain sont gardées ou remplacées selon le .RC (REPLACEMODE, KEEPDATA).</td>
+		</tr>
+		<tr>
 			<td><b>MASM.PAS</b></td>
 			<td>Macro assembleur 8086 compatible MASM 5.x, porté de MASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : assemblage en deux passes, fichiers .OBJ (OMF) et .LST, macros, STRUC, blocs IF ; l'option /EXE écrit un exécutable MS-DOS que la machine virtuelle DOS lance directement ; exemples dans C:\MASM.</td>
 		</tr>
 		<tr>
 			<td><b>MEM.PAS</b></td>
-			<td>Cette commande permet d'afficher les informations sur la mémoire. Cette commande est un clone de la commande MS-DOS ou PC-DOS.</td>
+			<td>Cette commande permet d'afficher les informations sur la mémoire, comme MEM d'OS/2 : résumé (mémoire physique, zone des processus, tas du noyau, images des DLL), <code>/CLASSIFY</code> (programmes et DLL), <code>/DEBUG</code> (chaque bloc de mémoire physique et son propriétaire), <code>/FREE</code> (zones libres), <code>/MODULE nom</code>, <code>/PAGE</code> (pause à chaque écran) ; valeurs de MEMMAN= et MAXWAIT= de CONFIG.SYS ; blocs (MCB) d'une session DOS ouverte. Aussi commande interne de COMMAND.COM.</td>
 		</tr>
 		<tr>
 			<td><b>MODE.PAS</b></td>
-			<td>Cette commande permet d'effectuer la gestion des paramètres d'un périphérique.</td>
+			<td>Cette commande permet d'effectuer la gestion des paramètres d'un périphérique, comme MODE d'OS/2 : état de tous les périphériques (<code>/STATUS</code>), ports série (<code>MODE COM2 9600,E,7,2</code> ou <code>BAUD= PARITY= DATA= STOP= RETRY=</code>, programmation de l'UART), imprimantes (<code>MODE LPT1 132,8,P</code>, <code>COLS= LINES= RETRY=</code>, redirection <code>MODE LPT1=COM2</code>), clavier (<code>MODE CON RATE= DELAY=</code>), écran (<code>MODE CO80</code>, <code>MODE CON COLS= LINES=</code>) et pages de codes (<code>CODEPAGE PREPARE / SELECT / REFRESH / STATUS</code>).</td>
 		</tr>
 		<tr>
 			<td><b>MORE.PAS</b></td>
@@ -235,6 +239,18 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>PASDEV.PAS</b></td>
 			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information.</td>
+		</tr>
+		<tr>
+			<td><b>PATCH.PAS</b></td>
+			<td>Cette commande permet d'appliquer des correctifs (octets) à un fichier : <code>PATCH fichier</code> (mode interactif : position, 16 octets affichés, nouvelles valeurs, confirmation avant l'écriture) ou <code>PATCH fichier.PAT /A</code> (fichier de correctifs à lignes FILE, VER, CHA : toutes les vérifications avant le premier changement ; code de sortie 2 si une vérification échoue).</td>
+		</tr>
+		<tr>
+			<td><b>PICVIEW.PAS</b></td>
+			<td>Visionneuse d'images (dossier Productivité du bureau), comme PICVIEW d'OS/2 : affiche les métafichiers .MET, les fichiers d'échange d'images .PIF et les fichiers du spouleur .SPL, ajustés à la fenêtre ; <code>PICVIEW fichier [/P] [/S]</code> (/P imprime sans ouvrir de fenêtre, /S remet la fenêtre à sa position par défaut) ; exemples dans C:\PICVIEW.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PMREXX.PAS</b></td>
+			<td>PMREXX (dossier Developer Kit du bureau) : exécute une procédure REXX dans une fenêtre de Presentation Manager (<code>PMREXX fichier arguments</code>), avec l'interpréteur REXX de REXX.PAS du dépôt DEV-COOLS dans un fil séparé : sortie dans la fenêtre, ligne de saisie pour PULL et les questions, menus Fichier, Édition (copier la sortie), Options (Pause, Arrêter, Relancer) et Aide ; exemples dans C:\PMREXX.</td>
 		</tr>
 		<tr>
 			<td><b>GETSRC.PAS</b></td>
@@ -1076,6 +1092,134 @@ Session DOS après <code>JOIN X: C:\JEUX</code>, <code>FSACCESS ! D</code>, <cod
 Le même clavier FR dans le Bloc-notes (Presentation Manager) :
 
 <img width="640" height="480" alt="OS2-Zero : Bloc-notes avec le clavier FR (KEYB FR)" src="IMAGE/KEYBPM.png" />
+
+<h3>Commandes MAKEINI, MAXWAIT, MEM, MEMMAN, MODE, PATCH, PICVIEW et PMREXX</h3>
+
+Ce lot ajoute les commandes d'OS/2 suivantes (d'après MSDOS-0 pour MEM et MODE, d'après REXX.PAS du dépôt DEV-COOLS pour PMREXX) :
+
+<pre>
+MAKEINI fichier.INI fichier.RC  |  MAKEINI utilisateur.INI système.INI
+MAXWAIT = x                                        (CONFIG.SYS, 1 à 255 secondes)
+MEM [/CLASSIFY | /DEBUG | /FREE | /MODULE programme] [/PAGE]
+MEMMAN = [SWAP | NOSWAP] [, MOVE | NOMOVE] [, COMMIT] [, PROTECT]   (CONFIG.SYS)
+MODE [périphérique] [/STATUS]
+MODE périphérique CODEPAGE PREPARE=((cp,cp) [unité:][chemin]fichier.DCP)
+MODE périphérique CODEPAGE SELECT=cp  |  CODEPAGE REFRESH  |  CODEPAGE /STATUS
+MODE COMm[:] b[,p[,d[,s[,r]]]]  |  MODE COMm BAUD=b PARITY=p DATA=d STOP=s RETRY=r
+MODE CON RATE=r DELAY=d  |  MODE CON COLS=c LINES=n
+MODE LPTn[:] c[,l[,r]]  |  MODE LPTn COLS=c LINES=l RETRY=r  |  MODE LPTn[:]=COMm[:]
+MODE adaptateur[,décalage[,T]]  |  MODE [adaptateur][,n]
+PATCH [unité:][chemin]nomfich.suf [/A]
+PICVIEW fichier [/P] [/S]
+PMREXX fichier arguments
+</pre>
+
+<ul>
+	<li><b>MAXWAIT</b> (CONFIG.SYS) : une tâche prête qui n'a pas eu le processeur depuis MAXWAIT secondes (3 par défaut) passe devant les autres au tour suivant de l'ordonnanceur ; MEM affiche la valeur et le nombre de tâches relancées depuis le démarrage. Une valeur hors de 1 à 255 donne SYS1721 et garde la valeur par défaut.</li>
+	<li><b>MEMMAN</b> (CONFIG.SYS) : la valeur est lue, vérifiée (SYS1721 si un mot est inconnu) et affichée par MEM, mais OS2-Zero n'a pas de fichier d'échange : toute la mémoire est physique, SWAP et MOVE ne changent pas la pagination.</li>
+	<li><b>MEM</b> lit les tables du noyau (KrnTaskCtl 34, 35 et 100 à 104) : résumé de la mémoire physique, programmes avec leurs fils (<code>/C</code>), chaque bloc de la zone des processus avec son genre (programme, DosAllocMem, pile de fil, DLL, machine DOS) et son propriétaire (<code>/D</code>), zones libres (<code>/F</code>), un module (<code>/M</code>), pause à chaque écran (<code>/P</code>). Quand une session DOS est ouverte, ses blocs de mémoire (MCB) sont ajoutés. COMMAND.COM a la même commande en interne.</li>
+	<li><b>MODE</b> : les ports série sont reprogrammés (diviseur, bits de données, parité, bits d'arrêt de l'UART) ; <code>RETRY</code> choisit ce que fait l'écriture quand le port est occupé (B, E, P, R, N). Une imprimante peut être redirigée vers un port série (<code>MODE LPT1=COM2</code>) : tout ce qui part vers LPT1 sort alors sur COM2 ; <code>MODE LPT1</code> annule la redirection. Les colonnes et les lignes par pouce d'une imprimante envoient les codes ESC/P correspondants. <code>MODE CON RATE= DELAY=</code> programme la cadence du clavier (commande F3h du contrôleur). Les pages de codes préparées (au plus deux, parmi 437, 850, 852, 860, 863, 865) sont celles qu'une session DOS peut choisir par INT 21h fonction 66h.</li>
+	<li><b>MAKEINI</b> lit un fichier .RC (STRINGTABLE, REPLACEMODE et KEEPDATA, chaînes avec \n, \t et \xHH) et écrit un fichier INI au format binaire d'OS/2 ; un fichier existant est fusionné, un fichier endommagé est renommé en .BAK. INI.RC (valeurs du bureau) et INISYS.RC (spouleur) sont à la racine du CD. Il faut redémarrer pour que PMMERGE relise OS2.INI ou OS2SYS.INI.</li>
+	<li><b>PATCH</b> : en mode interactif, il demande la position, montre les 16 octets en hexadécimal et en caractères, puis les nouvelles valeurs (<code>.</code> garde l'octet) ; rien n'est écrit avant la confirmation. Avec <code>/A</code>, toutes les vérifications <code>VER</code> d'un fichier passent avant le premier <code>CHA</code>.</li>
+	<li><b>PICVIEW</b> (Visionneuse d'images, dossier Productivité) affiche les métafichiers .MET, les fichiers .PIF (convertis par PMPIC.DLL) et les travaux d'impression .SPL du spouleur, ajustés à la fenêtre ; <code>/P</code> imprime sans ouvrir de fenêtre, <code>/S</code> ne relit pas la position gardée dans OS2.INI.</li>
+	<li><b>PMREXX</b> (dossier Developer Kit) exécute une procédure REXX (.CMD) dans un fil séparé : la sortie s'ajoute dans la fenêtre, les lignes demandées par PULL se tapent dans la zone Entrée, le menu Options met le programme en pause, l'arrête (SIGNAL ON HALT) ou le relance ; une commande pour CMD.EXE s'ouvre dans une fenêtre OS/2.</li>
+</ul>
+
+Essais par la console série (COM1), sur un disque dont CONFIG.SYS contient <code>MAXWAIT=2</code>, <code>MEMMAN=NOSWAP,MOVE,PROTECT</code> et une ligne fautive <code>MEMMAN=FOO</code> (refusée) :
+
+<pre>
+[C:\]MEM
+Mémoire physique totale ...............    130 944 Ko
+  noyau, DLL du système, VGA (0-16 Mo)      16 384 Ko
+  zone des processus ..................    110 464 Ko
+    utilisée (  17 blocs) .............      2 648 Ko
+    libre ..............................    107 816 Ko
+Tas du noyau ...........................      1 552 Ko
+  utilisé ..............................        426 Ko
+  dont processus .......................         42 Ko
+Images des DLL ( 14) ...................      6 156 Ko
+
+Processus : 4   Fils : 5   Handles : 9
+MEMMAN = NOSWAP,MOVE,PROTECT
+         (pas de fichier d'échange : toute la mémoire est physique)
+MAXWAIT = 2 s  (0 tâche(s) relancée(s) depuis le démarrage)
+
+[C:\]MEM /C
+Programme        PID  Fils   Mémoire (octets)  Image (octets)
+---------------  ----  ----  -----------------  --------------
+PMSHELL.EXE         2     1          1 153 296         593 920
+LAUNCHPD.EXE        3     1            454 864         184 320
+CMD.EXE             4     1            544 768         282 624
+MEM.EXE             5     1            405 504         143 360
+Total : 2 558 432 octets pour 4 programme(s)
+
+DLL              Base       Taille (octets)  Chemin
+---------------  ---------  ---------------  ----------------------
+HPFS.IFS         00E00000h          462 848  C:\HPFS.IFS
+DOSCALLS.DLL     00C00000h          450 560  C:\DOSCALLS.DLL
+PMWIN.DLL        00800000h        1 486 848  C:\PMWIN.DLL
+...
+[C:\]MODE COM2 9600,E,7,2
+État de COM2 : (port 2F8h)
+  BAUD = 9600   PARITY = E   DATA = 7   STOP = 2   RETRY = N
+[C:\]MODE COM2 BAUD=2400 PARITY=O DATA=7 STOP=1 RETRY=B
+État de COM2 : (port 2F8h)
+  BAUD = 2400   PARITY = O   DATA = 7   STOP = 1   RETRY = B
+[C:\]MODE LPT1=COM2
+LPT1: redirigé vers COM2:
+[C:\]MODE LPT2=COM3
+MODE : Le port COM3 n'existe pas.
+[C:\]COPY C:\PTEST.BIN LPT1                (le texte sort sur COM2)
+1 fichier copie
+[C:\]MODE CON CP PREP=((437,865))
+Pages de codes préparées pour CON : 437, 865
+[C:\]MODE CON CP SEL=865
+Page de codes active pour CON : 865
+[C:\]MODE CON CP SEL=850
+MODE : La page de codes 850 n'est pas préparée (MODE CON CODEPAGE PREPARE=...) : pages préparées 437, 865.
+[C:\]MODE CON RATE=20 DELAY=2
+Clavier : RATE = 20   DELAY = 2 (500 ms)
+[C:\]MAKEINI C:\ESSAI.INI C:\INI.RC
+C:\ESSAI.INI créé d'après C:\INI.RC : 20 clé(s) ajoutée(s), 0 remplacée(s), 0 gardée(s).
+[C:\]MAKEINI C:\ESSAI.INI C:\INISYS.RC
+C:\ESSAI.INI : 20 clé(s) conservée(s).
+C:\ESSAI.INI mis à jour d'après C:\INISYS.RC : 7 clé(s) ajoutée(s), 0 remplacée(s), 0 gardée(s).
+[C:\]MAKEINI C:\MAUVAIS.INI C:\INI.RC
+C:\MAUVAIS.INI est endommagé : renommé en C:\MAUVAIS.BAK.
+C:\MAUVAIS.INI créé d'après C:\INI.RC : 20 clé(s) ajoutée(s), 0 remplacée(s), 0 gardée(s).
+[C:\]MAKEINI C:\U.INI C:\S.INI
+C:\U.INI créé d'après INI.RC : 20 clé(s) ajoutée(s), 0 remplacée(s), 0 gardée(s).
+C:\S.INI créé d'après INISYS.RC : 7 clé(s) ajoutée(s), 0 remplacée(s), 0 gardée(s).
+[C:\]PATCH C:\PTEST.PAT /A                 (FILE, VER 0 41 42 43, CHA 0 58 59 5A, CHA 1A 2D)
+Correction de C:\PTEST.BIN...
+C:\PTEST.BIN : 3 octet(s) vérifié(s), 4 octet(s) changé(s).
+[C:\]TYPE C:\PTEST.BIN
+XYZDEFGHIJKLMNOPQRSTUVWXYZ-12345
+[C:\]PATCH C:\PTEST.PAT /A
+Correction de C:\PTEST.BIN...
+PATCH : C:\PTEST.BIN : la vérification a échoué à la position 00000000h (58 au lieu de 41).
+        Le fichier n'est pas modifié (autre version, ou correctif déjà appliqué).
+[C:\]IF ERRORLEVEL 2 ECHO NIVEAU 2
+NIVEAU 2
+</pre>
+
+MEM, commande interne de COMMAND.COM, dans une session DOS :
+
+<img width="720" height="400" alt="OS2-Zero : MEM /C dans une session DOS" src="IMAGE/MEMDOS.png" />
+
+La Visionneuse d'images (PICVIEW) avec l'exemple MAISON.PIF, et l'objet du dossier Productivité :
+
+<img width="640" height="480" alt="OS2-Zero : PICVIEW, Visionneuse d'images" src="IMAGE/PICVIEW1.png" />
+
+<img width="640" height="480" alt="OS2-Zero : dossier Productivité avec la Visionneuse d'images" src="IMAGE/PICVIEW2.png" />
+
+<code>PICVIEW C:\PICVIEW\GRAPHE.PIF /P</code> imprime sans ouvrir de fenêtre : 38 883 octets d'ESC/P en mode graphique sont sortis sur le port parallèle (relevé dans un fichier par QEMU, image décodée conforme au graphique).
+
+PMREXX avec l'exemple CALCUL.CMD (procédures récursives, puis PULL : <code>12 * 4</code>, <code>100 / 8</code> et <code>FIN</code> tapés dans la zone Entrée), et l'objet du dossier Developer Kit :
+
+<img width="640" height="480" alt="OS2-Zero : PMREXX exécutant CALCUL.CMD" src="IMAGE/PMREXX1.png" />
+
+<img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec PMREXX" src="IMAGE/PMREXX2.png" />
 
 <h3>Système de fichiers HPFS.IFS</h3>
 

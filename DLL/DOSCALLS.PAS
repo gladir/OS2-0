@@ -365,6 +365,7 @@ Function KGetExitCodeProcess(H, PCode : LongInt) : LongInt; External 'DOSCALLS' 
 Function KWaitForSingleObject(H, Ms : LongInt) : LongInt; External 'DOSCALLS' Name 'WaitForSingleObject';
 Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function KDiskCtl(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnDiskCtl';
+Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KrnMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMonIo';
 Procedure KExitProcess(Code : LongInt); External 'DOSCALLS' Name 'ExitProcess';
 Function KHeapAlloc(Heap, Flags, Size : LongInt) : LongInt; External 'DOSCALLS' Name 'HeapAlloc';
@@ -7117,7 +7118,22 @@ Begin
       End;
     $04 : { IOCTL_KEYBOARD }
       Case Func Of
-        $51, $53, $54, $56, $5C, $5D : ;
+        $51, $53, $56, $5C, $5D : ;
+        $54 : { KBD_SETTYPAMATICRATE (MODE CON RATE= DELAY=) : WORD delai en
+                ms, WORD cadence en caracteres par seconde -> octet $F3 du
+                clavier (KrnKbdCtl 9 : delai 0..3, cadence 0..31) }
+              If PParm <> 0 Then
+              Begin
+                N := (PeekW(PParm) Div 250) - 1;
+                If N < 0 Then N := 0;
+                If N > 3 Then N := 3;
+                InRec[0] := PeekW(PParm + 2);
+                If InRec[0] < 2 Then InRec[0] := 2;
+                If InRec[0] > 30 Then InRec[0] := 30;
+                { 30 car/s -> code 0, 2 car/s -> code 31 (proche de MODE) }
+                InRec[1] := 31 - ((InRec[0] - 2) * 31) Div 28;
+                KKbdCtl(9, (N Shl 8) Or InRec[1]);
+              End;
         $71 : Begin PokeB(PData, 0); PokeL(PcbData, 1); End;       { mode ASCII }
         $73 : Begin FillB(PData, 6, 0); PokeL(PcbData, 6); End;    { SHIFTSTATE }
         $74 : Begin                                                 { lire un caractere }

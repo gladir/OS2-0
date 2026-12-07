@@ -4172,7 +4172,7 @@ Const
   { systeme minimal du Serveur Web (sans bureau) }
   WebExe = 'CMD.EXE CHKDSK.EXE ATTRIB.EXE MORE.EXE FIND.EXE SORT.EXE TREE.EXE XCOPY.EXE MODE.EXE MEM.EXE IFCONFIG.EXE IPCONFIG.EXE PING.EXE HOST.EXE NET.EXE WEBSRV.EXE';
   { extensions des fichiers du systeme }
-  SysExt = 'EXE DLL IFS SYS DCP FLT ADD DMD HLP INF MSG FON ICO PAK C3D CFG';
+  SysExt = 'EXE DLL IFS SYS DCP FLT ADD DMD HLP INF MSG FON ICO PAK C3D CFG RC';
 
 Function WantSystem(Const N : String) : Boolean;
 Var U, E : String;
