@@ -1350,6 +1350,7 @@ Begin
     If IdleStreak > NTasks * 2 Then
     Begin
       IdleStreak := 0;
+      HdFlushIdle;
       InHlt := True;
       asm
         sti
@@ -1361,6 +1362,7 @@ Begin
   End
   Else
   Begin
+    HdFlushIdle;
     InHlt := True;
     asm
       sti
@@ -3042,6 +3044,12 @@ Begin
   AhciIdentify := Ok;
 End;
 
+{ Ports AHCI ecrits depuis le dernier FLUSH CACHE (un bit par port) et
+  heure de la derniere ecriture : le vidage est differe comme pour l'IDE
+  (voir HdFlushAll) }
+Var
+  AhciDirty, AhciLastWr : LongInt;
+
 { Lire ou ecrire N secteurs (1 a 128) d'un disque AHCI }
 Function AhciIO(P, Lba, N, Addr : LongInt; Wr : Boolean) : Boolean;
 Var Ok : Boolean; Tries : LongInt;
@@ -3060,7 +3068,12 @@ Begin
       If Wr Then Ok := AhciCmd(P, $35, Lba, N, 0, 0, N * 512, True)
       Else Ok := AhciCmd(P, $25, Lba, N, 0, 0, N * 512, False);
     End;
-  If Ok And Wr Then Ok := AhciCmd(P, $EA, 0, 0, 0, 0, 0, False);   { FLUSH CACHE EXT }
+  If Ok And Wr Then
+  Begin
+    { FLUSH CACHE EXT differe (HdFlushIdle) }
+    AhciDirty := AhciDirty Or (LongInt(1) Shl (P And 31));
+    AhciLastWr := Ticks;
+  End;
   If Ok And Not Wr Then MoveMem(AhciBuf, Addr, N * 512);
   AhciIO := Ok;
 End;
@@ -3376,6 +3389,63 @@ Begin
   HdWaitMs := St;
 End;
 
+{ Vidage differe du cache des disques ATA. Chaque ecriture etait suivie
+  d'un CACHE FLUSH (E7h) attendu dans le noyau (qui n'est pas preempte) :
+  un programme qui ecrit beaucoup de petits morceaux (la traduction d'un
+  programme Pascal/4 : plus de 20 000 ecritures d'un secteur) figeait tout
+  le systeme, souris comprise, pendant 20 a 40 s. Les disques ecrits sont
+  maintenant notes ici ; le vidage est fait quand le systeme attend (Idle,
+  2 s apres la derniere ecriture) et avant l'arret (FlushAllVolumes).
+  Les disques SATA (AHCI) suivent la meme regle (AhciDirty). }
+Const
+  MaxHdDirty = 8;
+Var
+  HdDBase, HdDCtrl : Array[0..MaxHdDirty - 1] Of LongInt;
+  HdDSlave : Array[0..MaxHdDirty - 1] Of Boolean;
+  HdNDirty, HdLastWr : LongInt;
+
+Procedure HdMarkDirty(Base, Ctrl : LongInt; Slave : Boolean);
+Var I : LongInt;
+Begin
+  HdLastWr := Ticks;
+  For I := 0 To HdNDirty - 1 Do
+    If (HdDBase[I] = Base) And (HdDSlave[I] = Slave) Then Exit;
+  If HdNDirty >= MaxHdDirty Then Exit;
+  HdDBase[HdNDirty] := Base; HdDCtrl[HdNDirty] := Ctrl; HdDSlave[HdNDirty] := Slave;
+  Inc(HdNDirty);
+End;
+
+{ CACHE FLUSH sur chaque disque ATA ecrit depuis le dernier vidage }
+Procedure HdFlushAll;
+Var I, X, St, Base : LongInt;
+Begin
+  For I := 0 To HdNDirty - 1 Do
+  Begin
+    Base := HdDBase[I];
+    If HdDSlave[I] Then Port[Base + 6] := $F0 Else Port[Base + 6] := $E0;
+    For X := 1 To 4 Do St := Port[HdDCtrl[I]];
+    If HdWaitMs(Base, 5000) >= 0 Then
+    Begin
+      Port[Base + 7] := $E7;                      { CACHE FLUSH }
+      St := HdWaitMs(Base, 30000);
+    End;
+  End;
+  HdNDirty := 0;
+  { disques SATA (AHCI) : FLUSH CACHE EXT }
+  If AhciDirty <> 0 Then
+    For I := 0 To 31 Do
+      If (AhciDirty And (LongInt(1) Shl I)) <> 0 Then
+        If AhciCmd(I, $EA, 0, 0, 0, 0, 0, False) Then;
+  AhciDirty := 0;
+End;
+
+{ vidage differe : 2 s sans ecriture }
+Procedure HdFlushIdle;
+Begin
+  If ((HdNDirty > 0) And (Ticks - HdLastWr >= 200))
+    Or ((AhciDirty <> 0) And (Ticks - AhciLastWr >= 200)) Then HdFlushAll;
+End;
+
 { IDENTIFY DEVICE (ECh) : vrai si un disque ATA repond ; Sectors <-
   nombre de secteurs adressables (LBA 28 bits) }
 Function HdIdentify(Base, Ctrl : LongInt; Slave : Boolean; Var Sectors : LongInt) : Boolean;
@@ -3565,10 +3635,10 @@ Begin
       End;
       If Ok And Wr Then
       Begin
+        { fin de l'ecriture ; le CACHE FLUSH est differe (HdFlushIdle) }
         St := HdWaitMs(Base, 5000);
-        Port[Base + 7] := $E7;                    { CACHE FLUSH }
-        St := HdWaitMs(Base, 30000);
-        If (St < 0) Or ((St And 1) <> 0) Then Ok := False;
+        If (St < 0) Or ((St And 1) <> 0) Then Ok := False
+        Else HdMarkDirty(Base, Ctrl, Slave);
       End;
     End;
   End;
@@ -3714,6 +3784,12 @@ Begin
           If (Mem[0:BdEdd + $28 + K] > 32) And (Mem[0:BdEdd + $28 + K] < 127) Then Ifc := Ifc + Chr(Mem[0:BdEdd + $28 + K]);
       If (Copy(Ifc, 1, 3) = 'ATA') Or (Copy(Ifc, 1, 4) = 'SATA') Then Continue;
       If Not BiosDiskIO(U, 0, 1, LongInt(@S0), False) Then Continue;
+      { secteur 0 sans signature 55AAh : lecture invalide. C'est le cas d'un
+        disque SATA, deja pris par le pilote AHCI du noyau : la liste de
+        commandes du port a ete deplacee et le BIOS lit des zeros. Le
+        disque paraissait alors different du disque SATA, devenait le
+        disque d'amorce, et C: ne pouvait plus etre monte. }
+      If (S0[510] <> $55) Or (S0[511] <> $AA) Then Continue;
       Same := False;
       For I := 0 To NDisk - 1 Do
         If (Not Same) And (Disks[I].Base < BiosTag) And (Disks[I].Sectors = Sec) Then
@@ -10329,6 +10405,8 @@ Begin
       IfsArg[0] := D; IfsArg[1] := 0;
       IfsCall(Ifss[IfsVols[D].Ifs].FFlush, 2);
     End;
+  { cache des disques ATA (vidage differe) }
+  HdFlushAll;
 End;
 
 { ---- unites distantes (DosFSAttach) : un FSD distant (SMB.IFS) les
@@ -24046,6 +24124,7 @@ BEGIN
     d'amorcage (+38h) et pilote HPFS.IFS charge par OS2LDR (+40h adresse,
     +44h taille), recopie avant la pagination }
   NDisk := 0;
+  HdNDirty := 0; HdLastWr := 0; AhciDirty := 0; AhciLastWr := 0;
   BootDisk := -1;
   HdBoot := MemW[0:BootInfo + $34] = $4448;
   CdLetter := -1;
