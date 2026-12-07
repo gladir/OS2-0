@@ -554,6 +554,29 @@ disk, Format disk et Copy disk de Warp) : Analyser/Reparer le disque...
 proposees pour le CD-ROM ni pour une unite reseau. Le dossier Lecteurs
 montre aussi le lecteur de disquettes (Lecteur A).
 
+FDISK : partitions des disques durs
+-----------------------------------
+FDISK est importe du depot MSDOS-0 : meme menu en mode texte (creation,
+activation, suppression et affichage des partitions, choix du disque,
+creation d'un fichier image) et memes commandes : FDISK [/DISK:n]
+[fichier] [list | create [taille] [type] | delete n | activate n |
+init], FDISK image fichier Mo. L'INT 13h du BIOS est remplacee par
+KrnDiskCtl du noyau (lecture et ecriture en LBA, taille reelle du
+disque, lettre des partitions). Une partition montee qui change est
+demontee avant l'ecriture de la table ; la partition du systeme (C:) ne
+peut pas changer. Une nouvelle partition se prepare ensuite avec FORMAT
+ou Formatage. /DISK:n choisit le disque dur (1 = premier disque).
+
+CD-ROM apres un demarrage du disque dur
+---------------------------------------
+Il ne manquait aucun pilote : le lecteur ATAPI (IDE ou SATA/AHCI) est
+pilote par le noyau. Sous VirtualBox, les premieres commandes apres la
+mise sous tension rendent UNIT ATTENTION (support change) : le noyau
+envoie maintenant TEST UNIT READY et REQUEST SENSE, attend un disque
+qui tourne et reconnait un lecteur muet a sa signature. Le lecteur
+recoit toujours sa lettre, meme vide ; un disque insere ou change plus
+tard est lu au premier acces.
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,

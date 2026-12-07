@@ -133,6 +133,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Explorateur OS2-Zero : explorateur de fichiers à deux volets dans le style de Windows 95 (arbre des dossiers, Grandes icônes ou Détails, barre d'état, Connecter un lecteur réseau), porté de l'Explorateur Pasdows ; application de Presentation Manager indépendante (bureau → Productivité, menu contextuel du bureau).</td>
 		</tr>
 		<tr>
+			<td><b>FDISK.PAS</b></td>
+			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
+		</tr>
+		<tr>
 			<td><b>FIND.PAS</b></td>
 			<td>Cette commande permet de rechercher une chaine de caractères dans des fichiers. Cette commande est un équivalent du DOS.</td>
 		</tr>
@@ -754,6 +758,39 @@ Elles ne sont pas proposées pour le CD-ROM ni pour une unité réseau ou un dos
 
 <img width="640" height="480" alt="OS2-Zero : menu contextuel du lecteur D dans le dossier Lecteurs : Analyser/Réparer, Formater et Copier le disque" src="IMAGE/LECTEURS_MENU.png" />
 <img width="640" height="480" alt="OS2-Zero : menu contextuel de l'unité E: dans l'arbre de l'Explorateur OS2-Zero" src="IMAGE/EXPLORATEUR_MENU_DISQUE.png" />
+
+<h3>Commande FDISK : partitions des disques durs (FDISK.PAS)</h3>
+
+La commande <b>FDISK</b> est importée du dépôt <b>MSDOS-0</b> (FDISK.PAS, Turbo Pascal et Free Pascal) : même menu en mode texte (« Options de FDISK » : création, activation, suppression, affichage des partitions, choix du disque, création d'un fichier image) et mêmes commandes non interactives. Syntaxe :
+
+<pre>
+FDISK [/DISK:n] [fichier] [list | create [taille] [type] | delete n | activate n | init]
+FDISK image fichier Mo
+</pre>
+
+<ul>
+	<li><b>Accès au disque</b> : sous MS-DOS, FDISK lisait et écrivait le disque par l'INT 13h du BIOS (fonctions 02h, 03h et 08h, adressage CHS limité à 1024 cylindres). Sous OS2-Zero, il passe par <code>KrnDiskCtl</code> du noyau : 0 (nombre de disques : IDE, SATA/AHCI, disques du BIOS), 1 (taille et modèle), 2 et 3 (lecture et écriture en LBA, sans limite de cylindres), 4 (lettre d'une partition), 6, 7 et 8 (démonter, monter, vider les tampons). La taille du disque est celle lue par le noyau (IDENTIFY) et non plus une estimation sur 1024 cylindres ; les champs CHS de la table sont calculés avec 255 têtes et 63 secteurs par piste.</li>
+	<li><b>Sécurité</b> : avant d'écrire la table, une partition montée dont l'entrée change (début, taille ou type) est vidée puis démontée ; la partition du système (unité C:) ne peut ni être supprimée ni changer. Après l'écriture, une partition reconnue par un pilote IFS (HPFS, FAT32, NTFS) reçoit une lettre ; une partition nouvelle se prépare avec FORMAT ou l'application Formatage. La liste des partitions montre la lettre que le noyau a donnée à chaque partition.</li>
+	<li><b>/DISK:n</b> (nouveau) choisit le disque dur (1 = premier disque) ; les fichiers images RAW, VHD (fixe ou dynamique) et VMDK de MSDOS-0 sont toujours acceptés.</li>
+	<li><b>Essais</b> (QEMU, disque vierge de 120 Mo en second disque) : création d'une partition HPFS de 50 Mo et d'une FAT32 avec le reste, activation, affichage, suppression ; refus de supprimer la partition du système ; image de 20 Mo créée sur C:, partitionnée et activée. Le MBR écrit a été relu sous Linux (type 07h actif, LBA 63, 102 400 secteurs, signature 55AAh).</li>
+</ul>
+
+<img width="720" height="400" alt="OS2-Zero : menu Options de FDISK sur le disque dur 2" src="IMAGE/FDISK.png" />
+<img width="720" height="400" alt="OS2-Zero : FDISK affiche la partition HPFS active du disque 2" src="IMAGE/FDISK_LISTE.png" />
+
+<h3>CD-ROM après un démarrage du disque dur</h3>
+
+Après une installation, OS2-Zero démarré du disque dur ne montrait plus le lecteur de CD-ROM sous VirtualBox. Aucun pilote ne manquait : le lecteur ATAPI (IDE ou SATA/AHCI) est piloté par le noyau lui-même. Trois défauts du noyau sont corrigés :
+
+<ul>
+	<li><b>UNIT ATTENTION</b> : VirtualBox rend « support peut-être changé » (6/28h) aux premières commandes qui suivent la mise sous tension ; au démarrage du CD-ROM, le BIOS les a déjà consommées, mais pas au démarrage du disque dur, et la lecture du descripteur de volume échouait. Le noyau envoie maintenant TEST UNIT READY et REQUEST SENSE (IDE et AHCI) : les UNIT ATTENTION sont consommées, un disque qui tourne encore (2/04h) est attendu jusqu'à 5 s, un lecteur vide (2/3Ah) est reconnu.</li>
+	<li><b>Lecteur encore muet</b> : un lecteur ATAPI qui n'a reçu aucune commande peut rendre un état 0 ; il est maintenant reconnu à sa signature (14h/EBh).</li>
+	<li><b>Lecteur vide au démarrage</b> : comme sous OS/2, le lecteur reçoit toujours sa lettre (D: après les partitions) et apparaît dans le dossier Lecteurs ; un disque inséré ou changé plus tard est lu au premier accès (vérification au plus toutes les 2 s).</li>
+</ul>
+
+Essais (QEMU, démarrage du disque dur) : CD présent (IDE) ; lecteur vide en IDE et en AHCI (q35), puis insertion de <code>OS2CD.ISO</code> par le moniteur (<code>DIR D:\CMD.EXE</code> le trouve), éjection, puis insertion de <code>OS2INST.ISO</code> (<code>INSTALL.EXE</code> trouvé).
+
+<img width="640" height="480" alt="OS2-Zero démarré du disque dur : le dossier Lecteurs montre le lecteur de CD-ROM D:" src="IMAGE/LECTEURS_CDROM.png" />
 
 <h3>Système de fichiers HPFS.IFS</h3>
 
