@@ -212,6 +212,9 @@ Const
   IC_SOLDERUN = 148;
   { Systeme OS2-Zero : ScanDisk (port PM de SCANDISK.PAS de Pasdows 95) }
   IC_SCANDISK = 149;
+  { Systeme OS2-Zero : Formatage (FORMATER.PAS) et Copie de disque
+    (COPYDISK.PAS) ; dossier Lecteurs : lecteur de disquettes A: }
+  IC_FORMATER = 150; IC_COPYDISK = 151; IC_FLOPPY = 152;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -232,6 +235,8 @@ Const
   CM_NEWBMP = 121; CM_NEWCMD = 122; CM_CUT = 123; CM_COPY = 124; CM_PASTE = 125; CM_SELALL = 126;
   CM_RENAME = 127; CM_EDIT = 128; CM_EXPLHERE = 129; CM_PASTESH = 130; CM_CMDITEM = 131; CM_SELINV = 132;
   CM_SORTNONE = 133; CM_SORTALPHA = 134; CM_SORTCAT = 135; MIA_CHECKED = $2000;
+  { menu d'un lecteur (comme Check disk, Format disk, Copy disk de Warp) }
+  CM_CHKDISK = 136; CM_FMTDISK = 137; CM_COPYDISK = 138;
   { presse-papiers des objets : memoire partagee de l'Explorateur OS2-Zero
     (+0 : 1 copier, 2 couper ; +4 : nombre ; +16 : chemins ; +32768 : texte) }
   ClipName = '\SHAREMEM\EXPLORER.CLP'; ClipSz = 65536; ClipTxt = 32768;
@@ -1682,6 +1687,14 @@ Begin
           NTFS), balayage de surface et carte du disque }
         If FileExists('C:\SCANDISK.EXE') Then
           Dummy := NewItem(V, IC_SCANDISK, OB_GAME, 'ScanDisk', 'C:\SCANDISK.EXE');
+        { Formatage : disquettes, partitions, espace libre, disque entier
+          (cle USB) et disque virtuel, avec apercu du disque et progression }
+        If FileExists('C:\FORMATER.EXE') Then
+          Dummy := NewItem(V, IC_FORMATER, OB_GAME, 'Formatage', 'C:\FORMATER.EXE');
+        { Copie de disque : disquette sur disquette (un seul lecteur),
+          partition sur partition, disque <-> fichier image }
+        If FileExists('C:\COPYDISK.EXE') Then
+          Dummy := NewItem(V, IC_COPYDISK, OB_GAME, 'Copie de disque', 'C:\COPYDISK.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
@@ -2025,6 +2038,9 @@ Begin
         { lettre du CD-ROM : C: au demarrage du CD, sinon la premiere libre
           apres les partitions du disque dur (D: le plus souvent) }
         Cd := KDiskCtl(12, 0, 0);
+        { A: : le lecteur de disquettes, quand il existe (comme le
+          "Drive A" du dossier Drives de Warp) }
+        If (L And 1) <> 0 Then Dummy := NewItem(V, IC_FLOPPY, OB_DIR, 'Lecteur A', 'A:');
         For K := 2 To 25 Do
           If (L And (1 Shl K)) <> 0 Then
           Begin
@@ -4293,6 +4309,49 @@ Begin
         GDisc(Hps, X + 26, Y + 27, 2, CLR_BLUE);
         GDisc(Hps, X + 21, Y + 25, 2, CLR_RED);
       End;
+    IC_FLOPPY :
+      Begin
+        { disquette 3 1/2 bleue : volet metallique en haut, etiquette blanche }
+        FBox(Hps, X + 4, Y + 2, X + 27, Y + 29, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 10, Y + 20, X + 22, Y + 28, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 17, Y + 22, X + 19, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 8, Y + 4, X + 23, Y + 15, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 10, Y + 12, X + 21, Y + 12, CLR_BLUE);
+        GLn(Hps, X + 10, Y + 8, X + 21, Y + 8, CLR_BLUE);
+      End;
+    IC_FORMATER :
+      Begin
+        { disque dur gris, disquette bleue et eclair jaune (formatage) }
+        FBox(Hps, X + 1, Y + 2, X + 22, Y + 13, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 5, X + 14, Y + 5, CLR_DARKGRAY);
+        GDisc(Hps, X + 18, Y + 5, 1, CLR_GREEN);
+        GBox(Hps, X + 3, Y + 9, X + 16, Y + 11, CLR_DARKGRAY, DRO_FILL);
+        FBox(Hps, X + 12, Y + 14, X + 29, Y + 30, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 16, Y + 25, X + 25, Y + 29, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 15, Y + 15, X + 26, Y + 21, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 9, Y + 29, X + 4, Y + 21, CLR_YELLOW);
+        GLn(Hps, X + 4, Y + 21, X + 9, Y + 21, CLR_YELLOW);
+        GLn(Hps, X + 9, Y + 21, X + 5, Y + 14, CLR_YELLOW);
+        GLn(Hps, X + 10, Y + 29, X + 5, Y + 21, CLR_YELLOW);
+        GLn(Hps, X + 10, Y + 21, X + 6, Y + 14, CLR_YELLOW);
+      End;
+    IC_COPYDISK :
+      Begin
+        { deux disquettes (bleue, grise) et une fleche verte de l'une a
+          l'autre }
+        FBox(Hps, X + 1, Y + 12, X + 15, Y + 29, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 4, Y + 24, X + 11, Y + 28, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 3, Y + 13, X + 13, Y + 19, CLR_WHITE, DRO_FILL);
+        FBox(Hps, X + 16, Y + 1, X + 30, Y + 18, CLR_DARKGRAY, CLR_BLACK);
+        GBox(Hps, X + 19, Y + 13, X + 26, Y + 17, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 18, Y + 2, X + 28, Y + 8, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 16, Y + 26, X + 24, Y + 26, CLR_GREEN);
+        GLn(Hps, X + 16, Y + 25, X + 24, Y + 25, CLR_GREEN);
+        GLn(Hps, X + 24, Y + 26, X + 24, Y + 20, CLR_GREEN);
+        GLn(Hps, X + 23, Y + 26, X + 23, Y + 20, CLR_GREEN);
+        GLn(Hps, X + 20, Y + 22, X + 23, Y + 19, CLR_GREEN);
+        GLn(Hps, X + 27, Y + 22, X + 24, Y + 19, CLR_GREEN);
+      End;
     IC_SCANDISK :
       Begin
         { disque dur gris vu de face, loupe bleue et coche verte }
@@ -4868,6 +4927,24 @@ Begin
   PasteView := (Vw(V)^.Kind = VK_DESK) Or (Vw(V)^.Kind = VK_DIR);
 End;
 
+{ lettre d'un objet qui est la racine d'un lecteur local ('D:\'), ou ' '
+  (CD-ROM, lecteur reseau, autre objet) }
+Function DriveOfItem(K : LongInt) : Char;
+Var P : String; C : Char;
+Begin
+  DriveOfItem := ' ';
+  If (K < 0) Or (It(K)^.Obj <> OB_DIR) Or (It(K)^.Icon = IC_CDROM) Then Exit;
+  P := It(K)^.Path;
+  { 'X:\' pour les disques, 'A:' pour la disquette }
+  If (Length(P) = 3) And (P[3] = '\') Then P := Copy(P, 1, 2);
+  If (Length(P) <> 2) Or (P[2] <> ':') Then Exit;
+  C := UpCase(P[1]);
+  If (C < 'A') Or (C > 'Z') Then Exit;
+  If Ord(C) - 65 = KDiskCtl(12, 0, 0) Then Exit;
+  If (C >= 'C') And (RemoteOf(Ord(C) - 65) <> '') Then Exit;
+  DriveOfItem := C;
+End;
+
 Procedure ContextMenu(V, K, X, Y : LongInt);
 Var J, Ob : LongInt; AllDel, AllFile, One : Boolean;
 Begin
@@ -4892,6 +4969,15 @@ Begin
     End;
     If One And ((Ob = OB_BATCH) Or (Ob = OB_HTML) Or (Ob = OB_DATA) Or (Ob = OB_TEXT)) And
        FileExists('C:\NOTEPAD.EXE') Then MenuAdd(CM_EDIT, '~Modifier (Bloc-notes)');
+    { lecteur local (dossier Lecteurs ou son raccourci) : Analyser/Reparer
+      (ScanDisk), Formater (Formatage), Copier le disque (Copie de disque) }
+    If One And (DriveOfItem(K) <> ' ') Then
+    Begin
+      MenuAdd(0, '');
+      MenuAddX(CM_CHKDISK, '~Analyser/R'#130'parer le disque...', Not FileExists('C:\SCANDISK.EXE'));
+      MenuAddX(CM_FMTDISK, '~Formater le disque...', Not FileExists('C:\FORMATER.EXE'));
+      MenuAddX(CM_COPYDISK, 'Co~pier le disque...', Not FileExists('C:\COPYDISK.EXE'));
+    End;
     MenuAdd(0, '');
     MenuAddX(CM_CUT, 'Co~uper' + Chr(9) + 'Ctrl+X', Not AllDel);
     MenuAdd(CM_COPY, '~Copier' + Chr(9) + 'Ctrl+C');
@@ -6743,6 +6829,9 @@ Begin
     CM_SELINV : SelectInvert(V);
     CM_RENAME : RenameItem(K);
     CM_EDIT : If K >= 0 Then RunPm('C:\NOTEPAD.EXE', QArg(It(K)^.Path));
+    CM_CHKDISK : If DriveOfItem(K) <> ' ' Then RunPm('C:\SCANDISK.EXE', DriveOfItem(K) + ':');
+    CM_FMTDISK : If DriveOfItem(K) <> ' ' Then RunPm('C:\FORMATER.EXE', DriveOfItem(K) + ':');
+    CM_COPYDISK : If DriveOfItem(K) <> ' ' Then RunPm('C:\COPYDISK.EXE', DriveOfItem(K) + ':');
     CM_EXPLHERE :
       If (K >= 0) And (It(K)^.Path <> '') Then RunPm(ExplorerPath, QArg(NoSlash(It(K)^.Path)))
       Else If Vw(V)^.Kind = VK_DIR Then RunPm(ExplorerPath, QArg(NoSlash(Vw(V)^.Path)));

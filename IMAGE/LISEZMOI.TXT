@@ -498,6 +498,62 @@ reste utilisable ; Arreter (Echap) interrompt la verification. Ligne
 de commande : SCANDISK [unite:] [/SURFACE] [/AUTOFIX] [/N]. Logiciel
 libre sous licence MIT.
 
+FORMAT : disques durs, cles USB et disque virtuel
+-------------------------------------------------
+FORMAT formate maintenant, en plus de la disquette, une partition d'un
+disque dur ou d'une cle USB, le disque virtuel et un fichier image de
+disquette : FORMAT unite: [/FS:systeme] [/V:nom] [/Q] [/F:taille] [/Y]
+(/FS: HPFS, NTFS, FAT32, FAT16, FAT12 ou FAT ; /Q formatage rapide ;
+/F: format de la disquette en Ko ; /Y sans confirmation). La disquette
+passe par KrnDiskCtl 20 (acces direct au controleur 765, formatage des
+pistes, une piste au plus par appel). Une partition est demontee
+(KrnDiskCtl 6), effacee et relue sans /Q, ecrite par le code de
+formatage des pilotes (FormatVol de FAT32.IFS, HPFS.IFS et NTFS.IFS,
+repris dans le programme), son type est mis a jour dans le MBR, puis
+elle est remontee sur la meme lettre (KrnDiskCtl 21). Le disque virtuel
+est formate par son pilote (KrnDiskCtl 22). L'unite du systeme et le
+CD-ROM sont refuses. Les ecritures se font par blocs de 64 secteurs en
+cedant le processeur : le bureau reste utilisable.
+
+Formatage (dossier Systeme OS2-Zero)
+------------------------------------
+FORMATER.EXE formate une disquette, une partition d'un disque dur ou
+d'une cle USB, l'espace libre d'un disque (une partition principale y
+est creee), un disque entier sans table de partitions (nouveau MBR) ou
+le disque virtuel. Fenetre a l'allure de Warp 3 : menus Fichier,
+Options et Aide ; liste des disques cibles ; options (HPFS, FAT ou NTFS,
+nom de volume, Formatage rapide, Verifier la surface) ; apercu du disque
+cible (le disque en une barre, les partitions a l'echelle et en couleur,
+la cible designee par une fleche, son contenu actuel et ce qu'elle
+deviendra) ; traitement (les etapes cochees au fur et a mesure, la carte
+de la surface, la barre de progression et le debit). Le travail se fait
+dans un fil separe qui ecrit par blocs de 64 secteurs et cede le
+processeur toutes les 20 ms : la souris et le bureau ne figent pas.
+Arreter interrompt le travail. FORMATER [unite:] choisit l'unite au
+demarrage. L'unite C: d'un systeme demarre du disque dur est protegee.
+
+Copie de disque (dossier Systeme OS2-Zero)
+------------------------------------------
+COPYDISK.EXE copie secteur par secteur une disquette, une partition
+d'un disque dur ou d'une cle USB, ou un fichier image (.IMG) vers une
+autre unite ou un fichier image : lecteur source, lecteur cible, nom du
+fichier image, Verifier la copie (relecture de la cible). Disquette
+vers disquette avec un seul lecteur : la source est lue en memoire,
+puis le programme demande la disquette cible (bouton Continuer). Une
+partition cible recoit le type du systeme de fichiers copie dans le MBR
+et est remontee. Meme fonctionnement sans gel que Formatage (fil separe,
+blocs de 64 secteurs). Ligne de commande : COPYDISK source: [cible:].
+
+Menus des lecteurs
+------------------
+Le menu contextuel d'un lecteur, dans le dossier Lecteurs du bureau et
+dans l'Explorateur OS2-Zero, a trois commandes de plus (comme Check
+disk, Format disk et Copy disk de Warp) : Analyser/Reparer le disque...
+(ScanDisk), Formater le disque... (Formatage) et Copier le disque...
+(Copie de disque), chacune lancee sur ce lecteur. Elles ne sont pas
+proposees pour le CD-ROM ni pour une unite reseau. Le dossier Lecteurs
+montre aussi le lecteur de disquettes (Lecteur A).
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,

@@ -4266,6 +4266,155 @@ Begin
   End;
 End;
 
+{ un secteur Lba lu (Wr False) ou ecrit (Wr True) par le tampon DMA ;
+  0, 19 (disquette protegee en ecriture) ou 29/30 (erreur d'ecriture ou de
+  lecture) }
+Function FdIo(Lba, Buf : LongInt; Wr : Boolean) : LongInt;
+Var C, H, S, T, I : LongInt;
+Begin
+  If Wr Then FdIo := 29 Else FdIo := 30;
+  If (FdSpt <= 0) Or (FdHeads <= 0) Then Exit;
+  C := Lba Div (FdSpt * FdHeads);
+  H := (Lba Div FdSpt) Mod FdHeads;
+  S := Lba Mod FdSpt + 1;
+  If Wr Then MoveMem(Buf, FdBuf, 512);
+  For T := 1 To 3 Do
+  Begin
+    If FdLastCyl <> C Then FdSeek(C, H);
+    { DMA canal 2 : 46h (vers la memoire) ou 4Ah (vers le controleur) }
+    Port[$0A] := 6;
+    Port[$0C] := 0;
+    If Wr Then Port[$0B] := $4A Else Port[$0B] := $46;
+    Port[$04] := FdBuf And $FF; Port[$04] := (FdBuf Shr 8) And $FF;
+    Port[$81] := (FdBuf Shr 16) And $FF;
+    Port[$05] := $FF; Port[$05] := 1;
+    Port[$0A] := 2;
+    FdIrqF := False;
+    If Wr Then FdOut($C5) Else FdOut($E6);
+    FdOut(H Shl 2);
+    FdOut(C); FdOut(H); FdOut(S); FdOut(2);
+    FdOut(FdSpt); FdOut($1B); FdOut($FF);
+    FdWaitIrq;
+    For I := 0 To 6 Do FdRes[I] := FdIn;
+    If (FdRes[0] And $C0) = 0 Then
+    Begin
+      If Not Wr Then MoveMem(FdBuf, Buf, 512);
+      FdIo := 0;
+      Exit;
+    End;
+    If Wr And ((FdRes[1] And 2) <> 0) Then
+    Begin
+      FdIo := 19;
+      FdReset;
+      Exit;
+    End;
+    FdReset;
+  End;
+End;
+
+{ formater la piste C, face H (commande 4Dh : FdSpt secteurs de 512
+  octets, octet de remplissage Fill) ; meme code de retour que FdIo }
+Function FdFormatTrack(C, H, Fill : LongInt) : LongInt;
+Var T, I, Gap : LongInt;
+Begin
+  FdFormatTrack := 29;
+  If (FdSpt <= 0) Or (FdHeads <= 0) Then Exit;
+  { identifiants des secteurs (C, H, R, N) dans le tampon DMA }
+  For I := 0 To FdSpt - 1 Do
+  Begin
+    Mem[0:FdBuf + I * 4] := C; Mem[0:FdBuf + I * 4 + 1] := H;
+    Mem[0:FdBuf + I * 4 + 2] := I + 1; Mem[0:FdBuf + I * 4 + 3] := 2;
+  End;
+  If FdSpt >= 36 Then Gap := $53
+  Else If FdSpt >= 18 Then Gap := $6C
+  Else If FdSpt >= 15 Then Gap := $54
+  Else Gap := $50;
+  For T := 1 To 3 Do
+  Begin
+    If FdLastCyl <> C Then FdSeek(C, H);
+    Port[$0A] := 6;
+    Port[$0C] := 0;
+    Port[$0B] := $4A;
+    Port[$04] := FdBuf And $FF; Port[$04] := (FdBuf Shr 8) And $FF;
+    Port[$81] := (FdBuf Shr 16) And $FF;
+    Port[$05] := (FdSpt * 4 - 1) And $FF; Port[$05] := (FdSpt * 4 - 1) Shr 8;
+    Port[$0A] := 2;
+    FdIrqF := False;
+    FdOut($4D);
+    FdOut(H Shl 2);
+    FdOut(2); FdOut(FdSpt); FdOut(Gap); FdOut(Fill And $FF);
+    FdWaitIrq;
+    For I := 0 To 6 Do FdRes[I] := FdIn;
+    If (FdRes[0] And $C0) = 0 Then
+    Begin
+      FdFormatTrack := 0;
+      Exit;
+    End;
+    If (FdRes[1] And 2) <> 0 Then
+    Begin
+      FdFormatTrack := 19;
+      FdReset;
+      Exit;
+    End;
+    FdReset;
+  End;
+End;
+
+{ KrnDiskCtl 20 : acces direct a la disquette A: (FORMAT, Formatage, Copie
+  de disque) ; P2 = [a, b, adresse ou octet de remplissage, secteurs par
+  piste, faces, debit (0 500 kbit/s, 1 300, 2 250, 3 1 Mbit/s)] }
+Function FdDirect(Op, P : LongInt) : LongInt;
+Var I, R, Spt, Hd, Rt : LongInt;
+Begin
+  FdDirect := 0;
+  If Op = 0 Then
+  Begin
+    If FdOk Then FdDirect := CmosRead($10) Shr 4;
+    Exit;
+  End;
+  If Not FdOk Then
+  Begin
+    FdDirect := 15;
+    Exit;
+  End;
+  If Op = 4 Then
+  Begin
+    FdMounted := False;
+    FlpSecLba := -1;
+    Exit;
+  End;
+  If P = 0 Then
+  Begin
+    FdDirect := 87;
+    Exit;
+  End;
+  Spt := MemL[0:P + 12]; Hd := MemL[0:P + 16]; Rt := MemL[0:P + 20] And 3;
+  If (Spt < 8) Or (Spt > 36) Or (Hd < 1) Or (Hd > 2) Then
+  Begin
+    FdDirect := 87;
+    Exit;
+  End;
+  FdMounted := False;
+  FlpSecLba := -1;
+  Port[$3F2] := $1C;
+  If (FdRate <> Rt) Or (FdSpt <> Spt) Or (FdHeads <> Hd) Or (FdLastCyl < 0) Then
+  Begin
+    FdRate := Rt; FdSpt := Spt; FdHeads := Hd;
+    FdReset;
+    FdSeek(0, 0);
+  End;
+  R := 0;
+  Case Op Of
+    1, 2 :
+      For I := 0 To MemL[0:P + 4] - 1 Do
+        If R = 0 Then R := FdIo(MemL[0:P] + I, MemL[0:P + 8] + I * 512, Op = 2);
+    3 : R := FdFormatTrack(MemL[0:P], MemL[0:P + 4], MemL[0:P + 8]);
+  Else
+    R := 1;
+  End;
+  FdDirect := R;
+End;
+
 { debits essayes : 500 kbit/s (1,44 Mo), 1 Mbit/s (2,88 Mo), 250 (720 Ko),
   300 (360 Ko) }
 Function FdRate3(I : LongInt) : LongInt;
@@ -10717,7 +10866,19 @@ End;
    16 mettre l'ordinateur hors tension (apres vidage ; ACPI, etat S5) ;
       rend 1 si l'alimentation n'a pas pu etre coupee
    10 demarrage : rend 1 si le systeme a demarre d'un disque dur (p2 :
-      debut de la partition d'amorcage) }
+      debut de la partition d'amorcage)
+   20 disquette A: (FORMAT, Formatage, Copie de disque) : p1 operation
+      (0 type du lecteur d'apres le CMOS, 1 lire, 2 ecrire des secteurs,
+      3 formater une piste, 4 relire la disquette au prochain acces) ;
+      p2 = [secteur ou cylindre, nombre ou face, adresse ou octet de
+      remplissage, secteurs par piste, faces, debit]
+   21 monter la partition du disque p1 sur une lettre choisie : p2 =
+      debut, nombre, lettre voulue (2 = C:...) puis lettre obtenue (+8) ;
+      une autre lettre libre si elle est prise (Formatage, Copie de disque)
+   22 formater l'unite montee p1 (3 = D:...) par un pilote IFS : p2 =
+      systeme de fichiers ASCIIZ ('HPFS', 'FAT32', 'NTFS' ; 0 : celui de
+      l'unite), nom de volume ASCIIZ (ou 0) ; l'unite reste montee sur la
+      meme lettre (FORMAT, disque virtuel) }
 Function KrnDiskCtl(Op, P1, P2 : LongInt) : LongInt;
 Var R, B, D, N, Done, K : LongInt;
 Begin
@@ -10852,6 +11013,8 @@ Begin
           MemL[0:P2 + 8] := Blks[B].Count;
           MemL[0:P2 + 12] := P1;
           PutPStr(P2 + 16, Ifss[IfsVols[P1].Ifs].Name, 16);
+          MemL[0:P2 + 32] := Blks[B].Disk;            { disque (KrnDiskCtl 1 a 3), -1 : disque virtuel }
+          MemL[0:P2 + 36] := Blks[B].PType;
         End;
    { 18 : lecture brute de secteurs du volume, P2 = [secteur relatif au
           volume, nombre, adresse] ; les tampons des FSD sont d'abord ecrits
@@ -10882,6 +11045,48 @@ Begin
           IfsArg[8] := LongInt(@IfsCnt);
           KrnDiskCtl := IfsCall(Ifss[IfsVols[P1].Ifs].FFsCtl, 9);
           MemL[0:P2 + 20] := IfsCnt;
+        End;
+   20 : KrnDiskCtl := FdDirect(P1, P2);
+   21 : If (P1 < 0) Or (P1 >= NDisk) Or (P2 = 0) Or (NIfs = 0) Then KrnDiskCtl := 15
+        Else
+        Begin
+          D := PartLetter(P1, MemL[0:P2]);
+          If D < 0 Then
+          Begin
+            D := MemL[0:P2 + 8];
+            If (D < 3) Or (D > 25) Or IfsVols[D].Mounted Or (D = CdLetter) Then D := FreeLetter;
+            B := PartBlk(P1, MemL[0:P2], MemL[0:P2 + 4]);
+            If (B < 0) Or (D > 25) Then KrnDiskCtl := 8
+            Else If Not MountBlk(B, D, False, '') Then KrnDiskCtl := 31;
+          End;
+          MemL[0:P2 + 8] := PartLetter(P1, MemL[0:P2]);
+        End;
+   22 : If (P1 < 3) Or (P1 > 25) Or Not IfsVols[P1].Mounted Or IfsVols[P1].Remote Or
+           (IfsVols[P1].Blk < 0) Or (IfsVols[P1].Blk >= NBlk) Or (NIfs = 0) Then KrnDiskCtl := 15
+        Else
+        Begin
+          B := IfsVols[P1].Blk;
+          FmtIfs := IfsVols[P1].Ifs;
+          If (P2 <> 0) And (MemL[0:P2] <> 0) Then
+          Begin
+            FmtIfs := -2;
+            For K := NIfs - 1 DownTo 0 Do
+              If UpStr(Ifss[K].Name) = UpStr(PStr(MemL[0:P2])) Then FmtIfs := K;
+          End;
+          If FmtIfs = -2 Then KrnDiskCtl := 124
+          Else
+          Begin
+            Unmount(P1);
+            If (P2 <> 0) And (MemL[0:P2 + 4] <> 0) Then R := Ord(MountBlk(B, P1, True, PStr(MemL[0:P2 + 4])))
+            Else R := Ord(MountBlk(B, P1, True, ''));
+            If R = 0 Then
+            Begin
+              KrnDiskCtl := 31;
+              FmtIfs := -1;
+              MountBlk(B, P1, False, '');
+            End;
+          End;
+          FmtIfs := -1;
         End;
   End;
 End;
