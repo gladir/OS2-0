@@ -513,6 +513,13 @@ Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.P4 "$ROOT"/IMAGE/PASCAL4/ODBC.INI
 echo "== Pascal/4 Developer (OS2PC : APPS/P4DEV.PAS, EDI de PASCAL4.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/P4DEV.PAS" "$W/cd/P4DEV.EXE" > "$W/P4DEV.log" 2>&1 || { cat "$W/P4DEV.log"; exit 1; }
 Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.ABP
+# Dossier Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS), editeur de
+# diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du depot
+# CloneDRAW : barre de menus et menus surgissants de PM, fenetres de diagramme
+# dans le style d'OS/2, boites de dialogue de PM ; fichiers .SRD et .DFD
+# (SolderRun 3.1 / 2.2.4) ; SOLDERUN /EXEMPLE ouvre un modele d'exemple
+echo "== SolderRun-BPM (OS2PC : APPS/SOLDERUN.PAS, diagrammes de flux de donnees)"
+"$W/os2pc" -Q "$ROOT/APPS/SOLDERUN.PAS" "$W/cd/SOLDERUN.EXE" > "$W/SOLDERUN.log" 2>&1 || { cat "$W/SOLDERUN.log"; exit 1; }
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

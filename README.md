@@ -225,6 +225,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Pascal/4 Developer (dossier Developer Kit du bureau) : environnement de développement du langage Pascal/4 avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de Pascal et de Pascal/4, compilation par PASCAL4.EXE (fichier externe) suivie dans une boîte de progression, fenêtre Messages, exécution dans une fenêtre OS/2, modèles de programmes, concepteur d'écrans et de formulaires (SCREEN et FORM) et importation d'un programme ABAP/4 converti automatiquement en Pascal/4.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/SOLDERUN.PAS</b></td>
+			<td>SolderRun-BPM (dossier Developer Kit du bureau) : éditeur de diagrammes de flux de données (DFD) hiérarchiques, portage de SR.PAS du dépôt CloneDRAW sur Presentation Manager, avec les menus et l'apparence d'OS/2 : processus, magasins de données, entités externes et flux, décomposition 1, 1.1, 1.1.1..., dictionnaires, rapports, vérification du modèle, fichiers .SRD, lecture des .DFD de SolderRun, export SVG et CSV ; SOLDERUN /EXEMPLE ouvre un modèle d'exemple.</td>
+		</tr>
+		<tr>
 			<td><b>SQLCMD.PAS</b></td>
 			<td>SQLCMD : clone de SQL Server en ligne de commande (copie de SQLCMD.PAS de DEV-COOLS) qui lit et écrit directement les fichiers .MDF ; programme séparé, lancé par SQL Developer pour les bases .MDF.</td>
 		</tr>
@@ -3697,6 +3701,50 @@ Corrections faites pour Pascal/4 Developer :
 		<li><b>Démarrage depuis un disque SATA (corrigé)</b> : pendant ces essais, un disque installé sur un contrôleur SATA (AHCI) s'arrêtait sur « la partition d'amorçage (secteur 8192) ne peut pas être montée en C: ». Le noyau cherche aussi les disques que seul le BIOS connaît (clé USB). Le pilote AHCI du noyau avait déjà déplacé la liste de commandes du port, et la lecture du secteur 0 par le BIOS rendait des zéros. Le disque du BIOS 80h paraissait donc différent du disque SATA, devenait le disque d'amorçage, et la partition SATA était montée en D:. Un disque du BIOS dont le secteur 0 n'a pas la signature 55AAh est maintenant ignoré. Essai : démarrage, traduction et compilation d'ARTICLES.P4 sur le même disque en SATA (QEMU, <code>-device ahci</code>) puis en IDE.</li>
 	</ul></li>
 </ul>
+
+
+<h3>SolderRun-BPM (APPS/SOLDERUN.PAS)</h3>
+
+Le dossier <b>Developer Kit</b> contient <b>SolderRun-BPM</b> (SOLDERUN.EXE, icône d'une entité externe reliée par des flèches à un processus et à un magasin de données), un éditeur de <b>diagrammes de flux de données</b> (DFD) hiérarchiques pour l'analyse des systèmes et des processus d'affaires. C'est le portage sur Presentation Manager de <b>SR.PAS</b> du dépôt <b>CloneDRAW</b> (clone de SolderRun), dans un seul fichier, <b>APPS/SOLDERUN.PAS</b>. Le moteur d'origine est conservé : le modèle, les dictionnaires, les rapports, la vérification, les formats de fichiers et les cinq langues (variable <code>LANGUAGE</code> de CONFIG.SYS : français par défaut, EN, GR, SP, IT). L'interface dessinée par la version DOS est remplacée par celle d'OS/2 Warp.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Developer Kit avec l'icône de SolderRun-BPM" src="IMAGE/SOLDERUN_DEVKIT.png" />
+
+<ul>
+	<li><b>Modèle</b> : processus (numérotés 1, 2... puis 1.1, 1.2... dans leur décomposition), magasins de données (S-1, S-2...), entités externes, flux nommés (droits ou pliés), textes et cartouche du modèle (nom, créateur, version, dates). Un processus se <b>décompose</b> en un diagramme enfant, ouvert dans sa propre fenêtre ; <b>Diagramme parent</b> remonte d'un niveau.</li>
+	<li><b>Menus de PM</b> : la barre de menus (Fichier, Édition, Affichage, Modèle, Projet, Outils, Fenêtre, Aide) est construite à partir des tables de menus de la version d'origine, avec les mnémoniques, les raccourcis (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+P...), les coches et les choix grisés quand ils ne s'appliquent pas. Elle est refaite quand la liste des fenêtres ou des fichiers récents change (menu Fenêtre : Cascade, Mosaïque horizontale et verticale, Fermer tout, Réorganiser les icônes, puis la liste des fenêtres, la fenêtre active cochée).</li>
+	<li><b>Menu contextuel</b> (bouton 2 de la souris) : un menu surgissant de PM (Propriétés, Décomposer, Diagramme parent, Couper, Copier, Dupliquer, Effacer, Cadrer, Cacher, Mettre en évidence, Premier plan, Arrière-plan...).</li>
+	<li><b>Fenêtres de diagramme</b> dans le style d'OS/2 : cadre gris en relief, barre de titre bleu marine (grise pour une fenêtre inactive) au titre centré, menu système à gauche (Restaurer, Réduire, Agrandir, Fermer Ctrl+F4 ; Agrandir est grisé quand la fenêtre l'est déjà), boutons Réduire et Agrandir/Restaurer à droite ; double clic sur la barre de titre : agrandir ou restaurer.</li>
+	<li><b>Palette d'outils</b> flottante (barre de titre bleu marine, bouton de masquage) et barre d'outils en relief d'OS/2 ; barre d'état (message, zoom, nombre d'objets sélectionnés).</li>
+	<li><b>Boîtes de dialogue de PM</b> : messages et questions (WinMessageBox), saisies, formulaires (Propriétés : étiquettes, champs de saisie, cases à cocher, boutons de choix) et listes (Ouvrir : liste de PM avec sa barre de défilement).</li>
+	<li><b>Fichiers</b> : format natif .SRD, lecture des .DFD de SolderRun 3.1 et 2.2.4, export SVG et CSV, rapports. <code>SOLDERUN fichier.SRD</code> ouvre un modèle ; <code>SOLDERUN /EXEMPLE</code> construit un modèle d'exemple (traitement des commandes : un client, un fournisseur, un processus et sa décomposition en trois processus et deux magasins).</li>
+	<li>Le diagramme est dessiné par le moteur de la version DOS dans une image en mémoire de 640 × 480, montrée dans la zone client par GpiDrawBits ; les glisser (déplacer, redimensionner, plier un flux, défiler) gardent leur boucle d'origine, alimentée par la file de messages de PM. Maj + clic étend la sélection.</li>
+</ul>
+
+Le modèle d'exemple (<code>SOLDERUN /EXEMPLE</code>) : le diagramme de contexte :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, diagramme de contexte du modèle d'exemple" src="IMAGE/SOLDERUN.png" />
+
+Le menu Fichier, un menu de PM construit à partir des tables de la version d'origine :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, menu Fichier" src="IMAGE/SOLDERUN_MENU.png" />
+
+Le menu contextuel d'un processus (bouton 2) et la boîte Propriétés :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, menu contextuel d'un processus" src="IMAGE/SOLDERUN_CONTEXTE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, boîte Propriétés d'un processus" src="IMAGE/SOLDERUN_PROPS.png" />
+
+Le menu système d'une fenêtre de diagramme (Agrandir grisé : la fenêtre est déjà agrandie) :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, menu système d'une fenêtre de diagramme" src="IMAGE/SOLDERUN_SYSMENU.png" />
+
+La décomposition du processus « Traiter les commandes » (1.1, 1.2, 1.3, magasins S-1 et S-2), puis les deux fenêtres en mosaïque verticale (fenêtre active en bleu marine, l'autre en gris) :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, décomposition du processus Traiter les commandes" src="IMAGE/SOLDERUN_DECOMP.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, deux fenêtres de diagramme en mosaïque verticale" src="IMAGE/SOLDERUN_MOSAIQUE.png" />
+
+Essais dans OS2-Zero sous QEMU : lancement depuis le dossier Developer Kit, modèle d'exemple, menus de la barre (Fichier, Fenêtre, Aide), menu contextuel, boîtes Propriétés et Ouvrir, menu système (Restaurer), décomposition, Fenêtre -> Mosaïque verticale, Nouveau (Ctrl+N), Fichier -> Quitter.
 
 <h3>LaunchPad (LAUNCHPAD.PAS)</h3>
 

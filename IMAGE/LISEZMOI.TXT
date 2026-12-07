@@ -3234,6 +3234,33 @@ le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
     un autre disque ; un disque du BIOS sans signature 55AAh au
     secteur 0 est maintenant ignore.
 
+SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
+---------------------------------------------------
+Editeur de diagrammes de flux de donnees (DFD) hierarchiques, portage de
+SR.PAS du depot CloneDRAW (clone de SolderRun) sur Presentation Manager
+(source APPS/SOLDERUN.PAS, un seul fichier), avec les menus et
+l'apparence d'OS/2 Warp.
+  - modele : processus (1, 2... puis 1.1, 1.2... dans leur
+    decomposition), magasins de donnees, entites externes, flux droits
+    ou plies, cartouche du modele ; Decomposer ouvre le diagramme enfant
+    dans sa propre fenetre ; dictionnaires, rapports, verification ;
+  - barre de menus de PM (Fichier, Edition, Affichage, Modele, Projet,
+    Outils, Fenetre, Aide) construite a partir des tables de menus
+    d'origine : mnemoniques, raccourcis, coches, choix grises ; menu
+    Fenetre : Cascade, Mosaique, Fermer tout, liste des fenetres ;
+  - bouton 2 : menu surgissant de PM (Proprietes, Decomposer, Couper,
+    Copier, Dupliquer, Effacer, Premier plan...) ;
+  - fenetres de diagramme dans le style d'OS/2 : barre de titre bleu
+    marine (grise si inactive), menu systeme (Restaurer, Reduire,
+    Agrandir, Fermer), boutons Reduire et Agrandir ; palette d'outils
+    flottante et barre d'outils en relief ;
+  - boites de dialogue de PM : messages, saisies, formulaires
+    (Proprietes), listes (Ouvrir) ;
+  - fichiers .SRD, lecture des .DFD de SolderRun 3.1 et 2.2.4, export
+    SVG et CSV ; cinq langues (LANGUAGE=FR, EN, GR, SP, IT) ;
+  - SOLDERUN fichier.SRD ouvre un modele ; SOLDERUN /EXEMPLE construit
+    un modele d'exemple (traitement des commandes et sa decomposition).
+
 Pascal Developer (PASDEV.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Environnement de developpement Pascal (source PASDEV.PAS), dans l'esprit

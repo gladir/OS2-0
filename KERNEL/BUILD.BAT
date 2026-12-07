@@ -352,6 +352,13 @@ ECHO == Pascal/4 Developer (OS2PC : APPS\P4DEV.PAS, EDI de PASCAL4.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\P4DEV.PAS ..\BUILD\CD\P4DEV.EXE
 IF NOT EXIST ..\BUILD\CD\P4DEV.EXE GOTO ERREUR
 COPY ..\IMAGE\PASCAL4\*.ABP ..\BUILD\CD\PASCAL4 > NUL
+REM Dossier Developer Kit : SolderRun-BPM (APPS\SOLDERUN.PAS), editeur de
+REM diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du
+REM depot CloneDRAW (menus de PM, fenetres de diagramme dans le style d'OS/2,
+REM boites de dialogue de PM ; SOLDERUN /EXEMPLE ouvre un modele d'exemple)
+ECHO == SolderRun-BPM (OS2PC : APPS\SOLDERUN.PAS, diagrammes de flux de donnees)
+..\BUILD\OS2PC -Q ..\APPS\SOLDERUN.PAS ..\BUILD\CD\SOLDERUN.EXE
+IF NOT EXIST ..\BUILD\CD\SOLDERUN.EXE GOTO ERREUR
 ECHO == Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)
 ..\BUILD\OS2PC -Q -CD ..\DLL\TESTVDM.PAS ..\BUILD\CD\TESTVDM.EXE
 COPY ..\IMAGE\SONS\*.WAV ..\BUILD\CD > NUL
