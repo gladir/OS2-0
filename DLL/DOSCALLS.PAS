@@ -2474,13 +2474,14 @@ End;
 { DosFSCtl : interface etendue avec le FSD ; fonction 1 (FSCTL_ERROR_INFO)
   rend un message vide, fonction 2 (FSCTL_MAX_EASIZE) les tailles maximales
   des attributs etendus (aucun) }
-{ Fonctions 8001h (verifier, corriger si bit 0 des options) et 8002h (etat
-  du volume) du FSD d'une unite locale, methode 2 (FSCTL_PATHNAME, PRoute =
+{ Fonctions 8001h (verifier, corriger si bit 0 des options), 8002h (etat
+  du volume), 8003h (parametres de l'ecriture differee, commande CACHE) et
+  8004h (ecriture des tampons ages, demon de CACHE) du FSD d'une unite locale, methode 2 (FSCTL_PATHNAME, PRoute =
   "X:") : transmises au FS_FSCTL du pilote par KrnDiskCtl 19 (CHKDSK). }
 Function DosFSCtl(PData, CbData, PcbData, PParm, CbParm, PcbParm, Func, PRoute, H, Method : LongInt) : LongInt;
 Var FA : Array[0..5] Of LongInt; L : LongInt;
 Begin
-  If ((Func = $8001) Or (Func = $8002)) And (Method = 2) And (PRoute <> 0) Then
+  If (Func >= $8001) And (Func <= $8004) And (Method = 2) And (PRoute <> 0) Then
   Begin
     L := PeekB(PRoute);
     If (L >= Ord('a')) And (L <= Ord('z')) Then L := L - 32;
@@ -6685,20 +6686,59 @@ Begin
   DosGetDBCSEv := DosQueryDBCSEnv(Cb, Pcc, PBuf);
 End;
 
-{ Pages de codes : courante puis preparees (850, 437, 863) }
+{ Pages de codes preparees : CODEPAGE=xxx,yyy de CONFIG.SYS (variable
+  CODEPAGE de l'environnement, ecrite par le noyau ou par la commande
+  CODEPAGE de CMD.EXE) ; sans elle : 850, 437 et 863. CpList rend leur
+  nombre et les met dans CpTab. }
+Var
+  CpTab : Array[0..3] Of LongInt;
+
+Function CpList : LongInt;
+Var B : Array[0..63] Of Byte; S : String; N, K, V : LongInt;
+Begin
+  N := KGetEnvironmentVariableA(Z('CODEPAGE', 1), LongInt(@B), 64);
+  K := 0;
+  If (N > 0) And (N < 64) Then
+  Begin
+    S := GetStr(LongInt(@B));
+    V := 0;
+    For N := 1 To Length(S) + 1 Do
+      If (N <= Length(S)) And (S[N] >= '0') And (S[N] <= '9') Then V := V * 10 + Ord(S[N]) - 48
+      Else
+      Begin
+        If (V > 0) And (K < 4) Then
+        Begin
+          CpTab[K] := V;
+          Inc(K);
+        End;
+        V := 0;
+      End;
+  End;
+  If K = 0 Then
+  Begin
+    CpTab[0] := 850; CpTab[1] := 437; CpTab[2] := 863;
+    K := 3;
+  End;
+  CpList := K;
+End;
+
+{ Pages de codes : courante puis preparees }
 Function DosQueryCp(Cb, PCp, PcbActual : LongInt) : LongInt;
-Var N : LongInt;
+Var N, K, I : LongInt;
 Begin
   If Cb < 4 Then
   Begin
     DosQueryCp := ERROR_BUFFER_OVERFLOW;
     Exit;
   End;
-  N := 0;
+  K := CpList;
   PokeL(PCp, CurCp); N := 4;
-  If Cb >= 8 Then Begin PokeL(PCp + 4, 850); N := 8 End;
-  If Cb >= 12 Then Begin PokeL(PCp + 8, 437); N := 12 End;
-  If Cb >= 16 Then Begin PokeL(PCp + 12, 863); N := 16 End;
+  For I := 0 To K - 1 Do
+    If Cb >= N + 4 Then
+    Begin
+      PokeL(PCp + N, CpTab[I]);
+      N := N + 4;
+    End;
   PokeL(PcbActual, N);
   DosQueryCp := NO_ERROR;
 End;
@@ -6708,9 +6748,15 @@ Begin
   DosGetCP := DosQueryCp(Cb, PCp, PcbActual);
 End;
 
+{ Seules les pages preparees sont admises (ERROR_INVALID_CODE_PAGE) }
 Function DosSetProcessCp(Cp : LongInt) : LongInt;
+Var K, I : LongInt; Ok : Boolean;
 Begin
-  If (Cp <> 437) And (Cp <> 850) And (Cp <> 863) Then
+  K := CpList;
+  Ok := False;
+  For I := 0 To K - 1 Do
+    If CpTab[I] = Cp Then Ok := True;
+  If Not Ok Then
   Begin
     DosSetProcessCp := ERROR_INVALID_CODE_PAGE;
     Exit;
@@ -7723,6 +7769,8 @@ Var
 BEGIN
   InitHandles;
   CurCp := 850;
+  { CODEPAGE=xxx,yyy : la premiere page preparee est la page par defaut }
+  If CpList > 0 Then CurCp := CpTab[0];
   CtryDefault := 2;                         { Canada (francais) }
   N := KGetEnvironmentVariableA(Z('COUNTRY', 1), LongInt(@Tmp), 16);
   If (N > 0) And (N < 16) Then

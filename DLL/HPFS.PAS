@@ -79,7 +79,9 @@ Library HPFS;
     FS_WRITE
   Le detail des parametres de chacun est donne avec sa fonction
   (partie 13). Fonctions privees de FS_FSCTL : 8000h formater un volume,
-  8001h verifier un volume (comme CHKDSK), 8002h statistiques.
+  8001h verifier un volume (comme CHKDSK), 8002h statistiques, 8003h
+  parametres de l'ecriture differee et 8004h ecriture des tampons ages
+  (commande CACHE et son demon, voir partie 4).
 
   Organisation :
     Partie 1  - Constantes, types et variables
@@ -328,6 +330,21 @@ Var
   CacheTick : LongInt;
   CacheHits, CacheMiss : LongInt;
 
+  { ecriture differee (commande CACHE /LAZY:ON) : secteurs modifies gardes
+    en antememoire ; T0 = premiere modification, T1 = derniere (ms) }
+  CacheDirty : Array[0..CacheMax - 1] Of Boolean;
+  CacheT0    : Array[0..CacheMax - 1] Of LongInt;
+  CacheT1    : Array[0..CacheMax - 1] Of LongInt;
+  LzOn       : Boolean;     { /LAZY:ON }
+  LzMaxAge   : LongInt;     { /MAXAGE (ms) }
+  LzDiskIdle : LongInt;     { /DISKIDLE (ms) }
+  LzBufIdle  : LongInt;     { /BUFFERIDLE (ms) }
+  LzDirtyN   : LongInt;     { secteurs modifies en attente }
+  LzLastIO   : LongInt;     { derniere entree/sortie demandee (ms) }
+  LzWrites   : LongInt;     { secteurs ecrits par l'ecriture differee }
+  LzDaemon   : LongInt;     { PID du demon de CACHE (0 : aucun) }
+  LzDaemonT  : LongInt;     { son dernier passage (ms) }
+
   { bitmap de bande courante et bitmap de la bande des repertoires }
   BmpBuf    : Array[0..2047] Of Byte;
   BmpVol, BmpBand : LongInt;
@@ -393,6 +410,7 @@ Function KGetProcessHeap : LongInt; External 'DOSCALLS' Name 'GetProcessHeap';
 Function KHeapAlloc(H, Flags, Size : LongInt) : LongInt; External 'DOSCALLS' Name 'HeapAlloc';
 Function KHeapFree(H, Flags, P : LongInt) : LongInt; External 'DOSCALLS' Name 'HeapFree';
 Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
+Function KGetTickCount : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 
 { ==================================================================== }
 { Partie 3 - Utilitaires                                               }
@@ -733,7 +751,23 @@ End;
 { Les secteurs de structure (fnodes, anodes, dnodes, superbloc...) passent
   par une petite antememoire a ecriture immediate (/CACHE:n Ko, 32 Ko au
   plus). Les donnees des fichiers et les bitmaps sont lus et ecrits
-  directement ; une ecriture directe invalide les copies en antememoire. }
+  directement ; une ecriture directe invalide les copies en antememoire.
+
+  Ecriture differee (lazy write) : avec CACHE /LAZY:ON (FS_FSCTL 8003h),
+  WriteSecs ne fait que copier les secteurs dans l'antememoire et les
+  marquer modifies ; ils sont ecrits plus tard :
+    - par le demon de CACHE (FS_FSCTL 8004h, plusieurs fois par seconde) :
+      un secteur plus vieux que MAXAGE ms est toujours ecrit ; un secteur
+      qui n'a pas change depuis BUFFERIDLE ms est ecrit si le disque est
+      au repos depuis DISKIDLE ms (aucune lecture ni ecriture demandee) ;
+    - quand sa place est reprise par un autre secteur (CacheVictim) ;
+    - a la synchronisation du volume (FlushVol : DosResetBuffer,
+      demontage, arret, /LAZY:OFF).
+  Toutes les entrees/sorties passent par DevIO, qui garde l'antememoire
+  coherente : une lecture directe recoit les secteurs modifies en attente,
+  une ecriture directe remplace (et abandonne) leur copie. Le bit "volume
+  modifie" du bloc de reserve reste pose tant qu'un secteur est en
+  attente : apres une coupure, CHKDSK /F repare le volume. }
 
 Function FindVol(HVpb : LongInt) : LongInt;
 Var I, R : LongInt;
@@ -755,7 +789,7 @@ Begin
 End;
 
 { Entree/sortie physique par le noyau }
-Function DevIO(V, Op, Sec, N, Addr : LongInt) : LongInt;
+Function DevIORaw(V, Op, Sec, N, Addr : LongInt) : LongInt;
 Var Cnt, R : LongInt;
 Begin
   If (Sec < 0) Or (N <= 0) Or (Sec + N > Vols[V].TotSec) Then
@@ -769,22 +803,121 @@ Begin
       If Op = DVIO_OPWRITE Then R := ERROR_WRITE_FAULT Else R := ERROR_READ_FAULT;
     End;
   End;
+  DevIORaw := R;
+End;
+
+{ Entree/sortie d'un volume, coherente avec l'ecriture differee }
+Function DevIO(V, Op, Sec, N, Addr : LongInt) : LongInt;
+Var I, R : LongInt;
+Begin
+  LzLastIO := KGetTickCount;
+  If (LzDirtyN > 0) And (Op = DVIO_OPWRITE) Then
+    For I := 0 To CacheN - 1 Do
+      If CacheDirty[I] And (CacheVol[I] = V) And (CacheSec[I] >= Sec) And (CacheSec[I] < Sec + N) Then
+      Begin
+        CacheDirty[I] := False;
+        Dec(LzDirtyN);
+        CacheVol[I] := -1;
+      End;
+  R := DevIORaw(V, Op, Sec, N, Addr);
+  If (R = NO_ERROR) And (LzDirtyN > 0) And (Op = DVIO_OPREAD) Then
+    For I := 0 To CacheN - 1 Do
+      If CacheDirty[I] And (CacheVol[I] = V) And (CacheSec[I] >= Sec) And (CacheSec[I] < Sec + N) Then
+        MoveB(LongInt(@CacheData[I * 512]), Addr + (CacheSec[I] - Sec) * 512, 512);
   DevIO := R;
 End;
 
+{ Ecrire le secteur modifie de l'entree C (ecriture differee) }
+Function CacheFlushOne(C : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := NO_ERROR;
+  If CacheDirty[C] Then
+  Begin
+    CacheDirty[C] := False;
+    Dec(LzDirtyN);
+    If CacheVol[C] >= 0 Then
+    Begin
+      R := DevIORaw(CacheVol[C], DVIO_OPWRITE, CacheSec[C], 1, LongInt(@CacheData[C * 512]));
+      If R = NO_ERROR Then Inc(LzWrites) Else CacheVol[C] := -1;
+    End;
+  End;
+  CacheFlushOne := R;
+End;
+
+{ Ecrire tous les secteurs en attente du volume V (-1 : tous les volumes),
+  dans l'ordre des secteurs }
+Function CacheFlushVol(V : LongInt) : LongInt;
+Var I, B, R, R2 : LongInt;
+Begin
+  R := NO_ERROR;
+  While LzDirtyN > 0 Do
+  Begin
+    B := -1;
+    For I := 0 To CacheN - 1 Do
+      If CacheDirty[I] And ((V < 0) Or (CacheVol[I] = V)) Then
+        If (B < 0) Or (CacheVol[I] < CacheVol[B]) Or
+           ((CacheVol[I] = CacheVol[B]) And (CacheSec[I] < CacheSec[B])) Then B := I;
+    If B < 0 Then Break;
+    R2 := CacheFlushOne(B);
+    If R = NO_ERROR Then R := R2;
+  End;
+  CacheFlushVol := R;
+End;
+
+{ Ecrire les secteurs selon MAXAGE, BUFFERIDLE et DISKIDLE ; rend leur
+  nombre }
+Function CacheLazyTick : LongInt;
+Var I, Now, N : LongInt; Idle : Boolean;
+Begin
+  N := 0;
+  If LzDirtyN > 0 Then
+  Begin
+    Now := KGetTickCount;
+    Idle := Now - LzLastIO >= LzDiskIdle;
+    For I := 0 To CacheN - 1 Do
+      If CacheDirty[I] Then
+        If (Now - CacheT0[I] >= LzMaxAge) Or (Idle And (Now - CacheT1[I] >= LzBufIdle)) Then
+        Begin
+          CacheFlushOne(I);
+          Inc(N);
+        End;
+  End;
+  CacheLazyTick := N;
+End;
+
+{ Secteurs liberes ou recrits directement : la copie (meme modifiee)
+  est abandonnee }
 Procedure CacheInvalidate(V, Sec, N : LongInt);
 Var I : LongInt;
 Begin
   For I := 0 To CacheN - 1 Do
     If (CacheVol[I] = V) And (CacheSec[I] >= Sec) And (CacheSec[I] < Sec + N) Then
+    Begin
+      If CacheDirty[I] Then
+      Begin
+        CacheDirty[I] := False;
+        Dec(LzDirtyN);
+      End;
       CacheVol[I] := -1;
+    End;
 End;
 
+{ Volume formate, monte ou demonte : son antememoire est videe (les
+  secteurs en attente ont ete ecrits par FlushVol avant un demontage) }
 Procedure CacheDropVol(V : LongInt);
 Var I : LongInt;
 Begin
   For I := 0 To CacheMax - 1 Do
-    If CacheVol[I] = V Then CacheVol[I] := -1;
+    If CacheVol[I] = V Then
+    Begin
+      If CacheDirty[I] Then
+      Begin
+        CacheDirty[I] := False;
+        Dec(LzDirtyN);
+      End;
+      CacheVol[I] := -1;
+    End;
   If BmpVol = V Then BmpVol := -1;
   If DbVol = V Then DbVol := -1;
   If ExtVol = V Then ExtVol := -1;
@@ -841,6 +974,7 @@ Begin
         Begin
           Inc(CacheMiss);
           C := CacheVictim;
+          If CacheDirty[C] Then CacheFlushOne(C);
           CacheVol[C] := -1;
           R := DevIO(V, DVIO_OPREAD, Sec + I, 1, LongInt(@CacheData[C * 512]));
           If R = NO_ERROR Then
@@ -863,11 +997,43 @@ End;
 
 Procedure MarkDirty(V : LongInt); Forward;
 
-{ Ecrire N secteurs de structure (sur le volume et dans l'antememoire) }
+{ Ecrire N secteurs de structure (sur le volume et dans l'antememoire ;
+  avec l'ecriture differee, dans l'antememoire seulement) }
 Function WriteSecs(V, Sec, N, Addr : LongInt) : LongInt;
-Var I, C, R : LongInt;
+Var I, C, R, T : LongInt;
 Begin
   MarkDirty(V);
+  If LzOn And (CacheN >= 8) And (N <= CacheN Div 4) Then
+  Begin
+    R := NO_ERROR;
+    T := KGetTickCount;
+    LzLastIO := T;
+    For I := 0 To N - 1 Do
+    Begin
+      C := CacheFind(V, Sec + I);
+      If C < 0 Then
+      Begin
+        C := CacheVictim;
+        If CacheDirty[C] Then CacheFlushOne(C);
+        CacheVol[C] := V;
+        CacheSec[C] := Sec + I;
+      End;
+      If Not CacheDirty[C] Then
+      Begin
+        CacheDirty[C] := True;
+        Inc(LzDirtyN);
+        CacheT0[C] := T;
+      End;
+      CacheT1[C] := T;
+      Inc(CacheTick);
+      CacheAge[C] := CacheTick;
+      MoveB(Addr + I * 512, LongInt(@CacheData[C * 512]), 512);
+    End;
+    { MAXAGE respecte meme sans le demon }
+    CacheLazyTick;
+    WriteSecs := R;
+    Exit;
+  End;
   R := DevIO(V, DVIO_OPWRITE, Sec, N, Addr);
   If R = NO_ERROR Then
     For I := 0 To N - 1 Do
@@ -972,7 +1138,10 @@ Function FlushVol(V : LongInt) : LongInt;
 Var R : LongInt;
 Begin
   R := NO_ERROR;
-  If Vols[V].Mounted And Vols[V].Dirty Then
+  { secteurs en attente (ecriture differee) d'abord : le volume n'est
+    marque propre qu'apres eux }
+  If LzDirtyN > 0 Then R := CacheFlushVol(V);
+  If (R = NO_ERROR) And Vols[V].Mounted And Vols[V].Dirty Then
   Begin
     R := SetSpareDirty(V, False);
     If R = NO_ERROR Then Vols[V].Dirty := False;
@@ -3787,6 +3956,10 @@ Begin
     LogCount := 0;
     BmpVol := -1; DbVol := -1; ExtVol := -1;
     CacheTick := 0; CacheHits := 0; CacheMiss := 0;
+    For I := 0 To CacheMax - 1 Do CacheDirty[I] := False;
+    LzOn := False; LzDirtyN := 0; LzWrites := 0; LzDaemon := 0; LzDaemonT := 0;
+    LzMaxAge := 5000; LzDiskIdle := 1000; LzBufIdle := 500;
+    LzLastIO := 0;
   End;
   { parametres (un nouvel appel ne change que les options) }
   OptCache := 32;
@@ -3818,7 +3991,13 @@ Begin
   C := OptCache * 2;
   If C > CacheMax Then C := CacheMax;
   If C < 0 Then C := 0;
-  For I := 0 To CacheMax - 1 Do CacheVol[I] := -1;
+  If LzDirtyN > 0 Then CacheFlushVol(-1);
+  For I := 0 To CacheMax - 1 Do
+  Begin
+    CacheVol[I] := -1;
+    CacheDirty[I] := False;
+  End;
+  LzDirtyN := 0;
   CacheN := C;
   ShutDown := False;
   InitDone := True;
@@ -5102,6 +5281,8 @@ Var I : LongInt;
 Begin
   For I := 0 To MaxObj - 1 Do
     If Objs[I].Used Then ObjSync(I);
+  CacheFlushVol(-1);
+  LzOn := False;
   If SType = 1 Then
   Begin
     For I := 0 To MaxVol - 1 Do
@@ -5145,7 +5326,16 @@ End;
              dnodes libres de la bande des repertoires, taille de la
              bande (dnodes), volume modifie, fichiers ouverts, volume mal
              ferme au montage, verification automatique demandee
-             (/AUTOCHECK) }
+             (/AUTOCHECK)
+      8003h  ecriture differee (commande CACHE) : pParm = hVPB, LAZY (0,
+             1 ou -1 : inchange), MAXAGE, DISKIDLE, BUFFERIDLE (ms, -1 :
+             inchange) ; pData <- LAZY, MAXAGE, DISKIDLE, BUFFERIDLE,
+             secteurs en attente, taille de l'antememoire (secteurs),
+             lectures servies, lectures du disque, PID du demon, demon
+             actif (1/0), secteurs ecrits en differe (44 octets)
+      8004h  demon de CACHE : pParm = hVPB ; ecrit les secteurs ages ;
+             pData <- LAZY, secteurs en attente, secteurs ecrits,
+             BUFFERIDLE (16 octets) }
 Function FS_FSCTL(PArgdat, IArgType, Func, PParm, LenParm, PLenParmIO, PData, LenData, PLenDataIO : LongInt) : LongInt;
 Var V, R, I, Lost, N : LongInt; S : String;
 Begin
@@ -5249,6 +5439,52 @@ Begin
           Else
             WrL(PLenDataIO, 32);
         End;
+      End;
+    $8003 :
+      If LenData < 44 Then R := ERROR_BUFFER_OVERFLOW
+      Else
+      Begin
+        If LenParm >= 20 Then
+        Begin
+          N := RdL(PParm + 8);  If (N >= 1) And (N <= 3600000) Then LzMaxAge := N;
+          N := RdL(PParm + 12); If (N >= 1) And (N <= 3600000) Then LzDiskIdle := N;
+          N := RdL(PParm + 16); If (N >= 1) And (N <= 3600000) Then LzBufIdle := N;
+        End;
+        If LenParm >= 8 Then
+        Begin
+          N := RdL(PParm + 4);
+          If N = 1 Then LzOn := True
+          Else If N = 0 Then
+          Begin
+            LzOn := False;
+            R := CacheFlushVol(-1);
+          End;
+        End;
+        If LzOn Then WrL(PData, 1) Else WrL(PData, 0);
+        WrL(PData + 4, LzMaxAge);
+        WrL(PData + 8, LzDiskIdle);
+        WrL(PData + 12, LzBufIdle);
+        WrL(PData + 16, LzDirtyN);
+        WrL(PData + 20, CacheN);
+        WrL(PData + 24, CacheHits);
+        WrL(PData + 28, CacheMiss);
+        WrL(PData + 32, LzDaemon);
+        If (LzDaemon <> 0) And (KGetTickCount - LzDaemonT < 5000) Then WrL(PData + 36, 1) Else WrL(PData + 36, 0);
+        WrL(PData + 40, LzWrites);
+        WrL(PLenDataIO, 44);
+      End;
+    $8004 :
+      If LenData < 16 Then R := ERROR_BUFFER_OVERFLOW
+      Else
+      Begin
+        LzDaemon := KGetCurrentProcessId;
+        LzDaemonT := KGetTickCount;
+        N := CacheLazyTick;
+        If LzOn Then WrL(PData, 1) Else WrL(PData, 0);
+        WrL(PData + 4, LzDirtyN);
+        WrL(PData + 8, N);
+        WrL(PData + 12, LzBufIdle);
+        WrL(PLenDataIO, 16);
       End;
   Else
     R := ERROR_INVALID_FUNCTION;
