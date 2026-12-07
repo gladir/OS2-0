@@ -752,8 +752,8 @@ Begin
   ArCmd('+|+4 premier octet libre, +12 parent|entr'#130'e : +4 fnode, +12 taille, +30 nom|drapeaux 01h ^' +
     'A^A, 04h vers le bas, 08h fin|noms de 254 car., casse gard'#130'e, CP 850|Lookup, FindLeaf, Ins' +
     'ertInto (scission)');
-  ArCmd('B|264|230|362|67|O|Cache, EA et options|/CACHE:n -> min(2n, 64) secteurs|structures '#130'crites' +
-    ' aussit'#147't ; EA FEA2/GEA2|donn'#130'es hors cache, sauf fin de fichier');
+  ArCmd('B|264|230|362|67|O|Cache, EA et options|/CACHE:n -> min(2n, 64) secteurs|EA FEA2/GEA2 ; CAC' +
+    'HE /LAZY:ON : diff'#130'r'#130'|donn'#130'es hors cache, sauf fin de fichier');
   ArCmd('B|264|304|362|94|N|Chemin d''une lecture|DosRead -> ReadFile -> IfsRW|FS_READ -> ReadData -' +
     '> MapSec|DataRead -> DevIO -> FSH_DoVolIO|BlkIO -> HdIO : IDE, AHCI ou BIOS');
   ArCmd('A|B|256|261|260|261|260|70|264|70');
