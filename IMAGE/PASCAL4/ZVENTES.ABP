@@ -1,0 +1,66 @@
+REPORT zventes LINE-SIZE 80 NO STANDARD PAGE HEADING.
+* Rapport de ventes : tables internes, FORM, ecran de selection
+TYPES: BEGIN OF ty_vente,
+         client(10) TYPE c,
+         region(4)  TYPE c,
+         montant    TYPE p DECIMALS 2,
+         qte        TYPE i,
+       END OF ty_vente.
+DATA: gt_ventes TYPE STANDARD TABLE OF ty_vente,
+      gs_vente  TYPE ty_vente,
+      gv_total  TYPE p DECIMALS 2,
+      gv_nb     TYPE i.
+FIELD-SYMBOLS <fs> TYPE ty_vente.
+CONSTANTS gc_seuil TYPE p DECIMALS 2 VALUE '100.00'.
+PARAMETERS: p_reg(4) TYPE c DEFAULT 'EST',
+            p_detail AS CHECKBOX DEFAULT 'X'.
+
+INITIALIZATION.
+  gv_nb = 0.
+
+TOP-OF-PAGE.
+  WRITE: / 'Rapport des ventes - region', p_reg.
+  ULINE.
+
+START-OF-SELECTION.
+  PERFORM remplir.
+  SORT gt_ventes BY montant DESCENDING.
+  LOOP AT gt_ventes INTO gs_vente WHERE region = p_reg.
+    ADD 1 TO gv_nb.
+    PERFORM cumuler USING gs_vente-montant CHANGING gv_total.
+    IF p_detail = 'X'.
+      WRITE: / gs_vente-client, gs_vente-montant, gs_vente-qte.
+      IF gs_vente-montant > gc_seuil.
+        WRITE '*'.
+      ENDIF.
+    ENDIF.
+  ENDLOOP.
+  READ TABLE gt_ventes INTO gs_vente WITH KEY client = 'BETA'.
+  IF sy-subrc = 0.
+    WRITE: / 'BETA trouve, index', sy-tabix.
+  ENDIF.
+  LOOP AT gt_ventes ASSIGNING <fs>.
+    <fs>-qte = <fs>-qte * 2.
+  ENDLOOP.
+  DESCRIBE TABLE gt_ventes LINES gv_nb.
+  WRITE: / 'Lignes :', gv_nb.
+  DELETE gt_ventes WHERE region <> p_reg.
+  WRITE: / 'Apres DELETE :', lines( gt_ventes ).
+  WRITE: / 'Total :', gv_total.
+
+END-OF-SELECTION.
+  WRITE: / 'Fin.'.
+
+FORM remplir.
+  CLEAR gs_vente.
+  gs_vente-client = 'ALPHA'. gs_vente-region = 'EST'. gs_vente-montant = '150.50'. gs_vente-qte = 3.
+  APPEND gs_vente TO gt_ventes.
+  gs_vente-client = 'BETA'. gs_vente-region = 'OUES'. gs_vente-montant = '75.25'. gs_vente-qte = 1.
+  APPEND gs_vente TO gt_ventes.
+  gs_vente-client = 'GAMMA'. gs_vente-region = 'EST'. gs_vente-montant = '320.00'. gs_vente-qte = 7.
+  APPEND gs_vente TO gt_ventes.
+ENDFORM.
+
+FORM cumuler USING pv_m TYPE p CHANGING pv_t TYPE p.
+  pv_t = pv_t + pv_m.
+ENDFORM.

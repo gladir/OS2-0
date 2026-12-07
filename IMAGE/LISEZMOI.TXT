@@ -3182,6 +3182,39 @@ options (/P, /K, /S, /C:chemin, /LX, /D:symbole, /U, /Q, /V).
     #0 par une chaine vide (touches de fonction ignorees dans les
     programmes compiles dans OS2-Zero).
 
+Pascal/4 Developer (P4DEV.EXE, dossier Developer Kit)
+----------------------------------------------------
+Environnement de developpement du langage Pascal/4 (source
+APPS/P4DEV.PAS, un seul fichier), avec les menus et l'apparence d'OS/2 ;
+le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
+  - editeur a fenetres multiples (celui de Pascal Developer) ; coloration
+    des mots du Pascal (bleu fonce) et de Pascal/4 (brun) ;
+  - Fichier : Nouveau, Nouveau a partir d'un modele (8 modeles), Ouvrir,
+    Importer ABAP/4, Enregistrer, Enregistrer sous, Enregistrer tout,
+    Fermer, Quitter ; Edition ; Recherche ; Executer (Ctrl+F9,
+    Parametres) ; Compiler (F9, Verifier la syntaxe Maj+F9, Traduire en
+    Pascal, Ouvrir le Pascal traduit, Information, PE ou LX, Options du
+    compilateur) ; Outils ; Fenetre ; Aide (Touches, Langage Pascal/4,
+    A propos) ;
+  - compilation asynchrone : boite Compilation (traduction puis etapes
+    d'OS2PC, option /PRG de PASCAL4), fenetre Messages (double clic :
+    la ligne du source .P4 ou du Pascal traduit) ;
+  - Executer : le programme dans une fenetre OS/2, par P4RUN.CMD (le
+    programme puis PAUSE) ; source sur CD-ROM : compile dans le
+    repertoire de travail ;
+  - Importer ABAP/4 (.ABAP, .ABP, .TXT) : conversion automatique en
+    Pascal/4 (DATA, TYPES, tables internes, Open SQL, WRITE, FORM,
+    FUNCTION, evenements, chaines...) ; ce qui n'a pas d'equivalent
+    (ABAP Objets, Dynpro, macros) devient un commentaire et un
+    avertissement ; exemple C:\PASCAL4\ZVENTES.ABP ;
+  - Concepteur d'ecrans et de formulaires : textes, champs, boutons et
+    cadres sur une grille de 72 x 20 (glisser : deplacer ; double clic :
+    proprietes) ; SCREEN ou FORM ; lit l'ecran du source, l'y remplace
+    (Appliquer), cree un nouveau programme ou montre son code ;
+  - Alt+F9 n'est pas utilise (dans OS/2 : Reduire la fenetre) ;
+  - corrections de PASCAL4 : option /PRG, instruction NEWLINE,
+    VALIDATE Type.Champ, longueur des String[n] (lue comme 255).
+
 Pascal Developer (PASDEV.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Environnement de developpement Pascal (source PASDEV.PAS), dans l'esprit

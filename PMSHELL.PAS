@@ -206,6 +206,8 @@ Const
   IC_GOPHERCL = 145;
   { Developer Kit : GW-BASIC (APPS/GWBASIC.PAS, depot GWBASIC-0) }
   IC_GWBASIC = 146;
+  { Developer Kit : Pascal/4 Developer (APPS/P4DEV.PAS, EDI de PASCAL4) }
+  IC_P4DEV = 147;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1988,6 +1990,10 @@ Begin
           C:\GWBASIC }
         If FileExists('C:\GWBASIC.EXE') Then
           Dummy := NewItem(V, IC_GWBASIC, OB_GAME, 'GW-BASIC', 'C:\GWBASIC.EXE');
+        { Pascal/4 Developer : EDI du langage Pascal/4 (compilateur
+          PASCAL4.EXE), concepteur de formulaires, importation ABAP/4 }
+        If FileExists('C:\P4DEV.EXE') Then
+          Dummy := NewItem(V, IC_P4DEV, OB_GAME, 'Pascal/4 Developer', 'C:\P4DEV.EXE');
       End;
     VK_SETUP :
       Begin
@@ -4170,6 +4176,23 @@ Begin
         FBox(Hps, X + 11, Y + 3, X + 20, Y + 6, CLR_DARKGRAY, CLR_BLACK);
         FBox(Hps, X + 7, Y + 1, X + 24, Y + 3, CLR_PALEGRAY, CLR_BLACK);
         GDisc(Hps, X + 26, Y + 8, 1, CLR_GREEN);
+      End;
+    IC_P4DEV :
+      Begin
+        { formulaire de saisie (boite grise, barre de titre bleue, champs
+          cyan) et pastille jaune du "4" de Pascal/4 }
+        FBox(Hps, X + 1, Y + 3, X + 25, Y + 28, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 1, Y + 24, X + 25, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 19, X + 9, Y + 19, CLR_BLACK);
+        FBox(Hps, X + 11, Y + 17, X + 23, Y + 21, CLR_CYAN, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 13, X + 9, Y + 13, CLR_BLACK);
+        FBox(Hps, X + 11, Y + 11, X + 23, Y + 15, CLR_CYAN, CLR_DARKGRAY);
+        FBox(Hps, X + 5, Y + 5, X + 13, Y + 8, CLR_WHITE, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 8, 7, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 8, 6, CLR_YELLOW);
+        GLn(Hps, X + 25, Y + 4, X + 25, Y + 12, CLR_DARKBLUE);
+        GLn(Hps, X + 21, Y + 7, X + 27, Y + 7, CLR_DARKBLUE);
+        GLn(Hps, X + 21, Y + 7, X + 25, Y + 12, CLR_DARKBLUE);
       End;
     IC_SQLDEV :
       Begin

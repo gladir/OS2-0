@@ -17,7 +17,8 @@
     /P traduire seulement, /K garder le .PAS traduit, /S syntaxe seulement,
     /C:chemin compilateur OS2PC, /LX executable LX, /D:sym symbole,
     /RT:fichier runtime externe, /RTOUT:fichier ecrire le runtime integre,
-    /U identificateurs inconnus en avertissement, /Q silencieux, /V details.
+    /U identificateurs inconnus en avertissement, /Q silencieux, /V details,
+    /PRG progression d'OS2PC (-PRG) pour l'EDI Pascal/4 Developer.
   Les messages d'erreur ont la forme  SOURCE.P4(ligne) Erreur : texte  (lus
   par l'EDI Pascal/4 Developer). Code de sortie : 0 succes, 1 erreurs du
   programme, 2 probleme de fichier ou d'option.
@@ -68,7 +69,8 @@
     REPORT Nom; TITLE e; PAGEWIDTH n; PAGELENGTH n; DATA t INTO x; SORT BY f;
     NEWPAGE BY f; HEADER Begin ... End; DETAIL Begin ... End; SUBTOTAL BY f
     Begin ... Sum(x) ... End; FOOTER Begin ... Count(*) ... End; PAGEFOOTER
-    Begin ... End; END; puis PRINT Nom. NEW-PAGE, SKIP n, ULINE.
+    Begin ... End; END; puis PRINT Nom. NEW-PAGE, SKIP n, ULINE, NEWLINE (termine
+    la ligne commencee, sans ligne vide si elle est deja terminee).
   Ecran de selection
     PARAMETERS p : DATE DEFAULT 'TODAY' LABEL 'Date' ; SELECT-OPTIONS s :
     String[10] ; (x In s dans une condition ou WHERE col In s). L'ecran
@@ -259,7 +261,7 @@ Var
   NKnown : LongInt;
 
   SrcName, OutName, GenName, ProgName, ProgTitle, CompPath, RtName : String;
-  OptPasOnly, OptKeep, OptQuiet, OptVerbose, OptSyntax, OptLX, OptUnkWarn, OptFpc : Boolean;
+  OptPasOnly, OptKeep, OptQuiet, OptVerbose, OptSyntax, OptLX, OptUnkWarn, OptFpc, OptPrg : Boolean;
   OptDefs : String;
   NErr, NWarn : LongInt;
   Level : LongInt;          { 0 = global }
@@ -3620,6 +3622,7 @@ Begin
       Exit;
     End;
     If U = 'ULINE' Then Begin Inc(P); Emit('P4ULine'); Exit; End;
+    If (U = 'NEWLINE') And Not IsS(P + 1, ':=') And Not IsS(P + 1, '(') Then Begin Inc(P); Emit('P4NewLine'); Exit; End;
     If U = 'CHECK' Then Begin StCheck; Exit; End;
     If U = 'VALIDATE' Then Begin StValidate; Exit; End;
     If U = 'WAIT' Then Begin StWait; Exit; End;
@@ -3755,6 +3758,8 @@ Begin
                (U = 'REFERENCES') Or (U = 'PRIMARY') Or (U = 'KEY') Or (U = 'LABEL') Or
                (U = 'DESCRIPTION') Or (U = 'CAPTION') Or (U = 'LOWER') Or (U = 'AS') Or (U = 'FOR') Or
                (U = 'WIDTH') Or (U = 'NOT');
+  { VALIDATE Type.Champ; est un bloc de validation, pas la clause VALIDATE Fonction }
+  If (U = 'VALIDATE') And IsS(I + 2, '.') Then IsClauseW := False;
 End;
 
 { saute les clauses ; renvoie le debut et la fin (lexemes) }
@@ -4081,10 +4086,12 @@ Begin
     P := P + 2;
     A := P;
     P := ExprEnd(P, '');
+    E := P;
     S := TrExpr(A, P);
     Expect(']');
     T := NewTI(bkStr, ctScalar, 'String[' + S + ']');
-    TIs^[T].Size := NumLit(LitText(A, P), 255) + 1;
+    { la longueur lue avant le ']' (sinon 255 : String[20] etait vu comme String) }
+    TIs^[T].Size := NumLit(LitText(A, E), 255) + 1;
     ParseType := T; Exit;
   End;
   If (U = 'DECIMAL') Or (U = 'NUMERIC') Or (U = 'DEC') Or (U = 'CURRENCY') Or (U = 'QUANTITY') Or
@@ -5746,6 +5753,11 @@ Begin
   L('  Inc(P4LineOnPage);');
   L('  Inc(Sys.LineNumber);');
   L('End;');
+  L('{ NEWLINE : termine la ligne commencee (comme NEW-LINE et / d''ABAP) }');
+  L('Procedure P4NewLine;');
+  L('Begin');
+  L('  If Not P4AtLineStart Then Begin WriteLn(P4Out); P4AL; End;');
+  L('End;');
   L('Procedure P4NewPage;');
   L('Begin');
   L('  If P4LineOnPage > 0 Then');
@@ -5772,6 +5784,8 @@ Begin
   L('  If (W <= 0) Or (W > 255) Then W := 79;');
   L('  S := '''';');
   L('  While Length(S) < W Do S := S + ''-'';');
+  L('  { comme ULINE d''ABAP : la ligne commencee est d''abord terminee }');
+  L('  If Not P4AtLineStart Then Begin WriteLn(P4Out); P4AL; End;');
   L('  P4BL; WriteLn(P4Out, S); P4AL;');
   L('End;');
   L('{ . [abc] [a-z] [^...] \d \w \s \. * + ? (n) (n,m) entre accolades, ^ $ ; le motif entier doit');
@@ -10011,6 +10025,12 @@ Begin
   L('    {$ELSE}');
   L('    Raise TObject.Create;');
   L('    {$ENDIF}');
+  L('  End;');
+  L('  { exception de classe (CX_...) que rien n''intercepte : la nommer avant l''arret }');
+  L('  If Copy(P4Up(Sys.Message), 1, 3) = ''CX_'' Then');
+  L('  Begin');
+  L('    {$I-} WriteLn(P4Out); WriteLn(P4Out, ''Exception non interceptee : '', Sys.Message); {$I+}');
+  L('    If IOResult <> 0 Then ;');
   L('  End;');
   L('  P4Rollback;');
   L('  P4DequeueAll;');
@@ -14993,6 +15013,7 @@ Begin
   WriteLn('  /U          identificateurs inconnus : avertissement au lieu d''erreur');
   WriteLn('  /Q          silencieux (erreurs seulement)');
   WriteLn('  /V          d'#130'tails (etapes, nombre de lignes)');
+  WriteLn('  /PRG        progression d''OS2PC dans la m'#130'moire partag'#130'e (EDI Pascal/4 Developer)');
   WriteLn('  /? ou /H    cette aide');
   WriteLn('Le programme produit accepte : /BATCH /JOB:nom /DDL[:pilote] /RFC:port /USER:nom /LANG:xx');
   WriteLn('/AUTH:fichier /LOCKS:dossier et NOM=valeur pour les PARAMETERS.');
@@ -15155,7 +15176,7 @@ Var
 
 Begin
   OptPasOnly := False; OptKeep := False; OptQuiet := False; OptVerbose := False; OptSyntax := False;
-  OptLX := False; OptUnkWarn := False; OptFpc := False;
+  OptLX := False; OptUnkWarn := False; OptFpc := False; OptPrg := False;
   OptDefs := ''; SrcName := ''; OutName := ''; CompPath := ''; RtName := ''; RtOut := '';
   For MI := 1 To ParamCount Do
   Begin
@@ -15170,6 +15191,7 @@ Begin
       Else If MU = 'Q' Then OptQuiet := True
       Else If MU = 'V' Then OptVerbose := True
       Else If MU = 'LX' Then OptLX := True
+      Else If MU = 'PRG' Then OptPrg := True
       Else If MU = 'U' Then OptUnkWarn := True
       Else If Copy(MU, 1, 2) = 'C:' Then CompPath := Copy(MA, 4, 255)
       Else If Copy(MU, 1, 2) = 'D:' Then OptDefs := OptDefs + ' -D' + Copy(MA, 4, 255)
@@ -15251,6 +15273,7 @@ Begin
     Halt(2);
   End;
   MArgs := '-Q';
+  If OptPrg Then MArgs := MArgs + ' -PRG';
   If OptLX Then MArgs := MArgs + ' -COS2LX' Else MArgs := MArgs + ' -COS2';
   MArgs := MArgs + OptDefs + ' ' + GenName + ' ' + OutName;
   If OptVerbose Then WriteLn(CompPath, ' ', MArgs);

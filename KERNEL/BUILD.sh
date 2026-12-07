@@ -503,6 +503,16 @@ Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
 # le fait compiler par OS2PC.EXE ; exemples IMAGE/PASCAL4 (.P4, ODBC.INI) dans
 # C:\PASCAL4
 Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.P4 "$ROOT"/IMAGE/PASCAL4/ODBC.INI
+# Dossier Developer Kit : Pascal/4 Developer (P4DEV.PAS), EDI du langage
+# Pascal/4 a la facon de Pascal Developer (menus OS/2, fenetres multiples,
+# coloration) : il lance le compilateur externe PASCAL4.EXE (option /PRG pour
+# la boite de progression), importe un programme ABAP/4 et le transforme en
+# Pascal/4 (convertisseur integre), modeles de programmes, concepteur
+# d'ecrans et de formulaires (SCREEN, FORM) ; exemple ABAP/4 ZVENTES.ABP
+# dans C:\PASCAL4
+echo "== Pascal/4 Developer (OS2PC : APPS/P4DEV.PAS, EDI de PASCAL4.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/P4DEV.PAS" "$W/cd/P4DEV.EXE" > "$W/P4DEV.log" 2>&1 || { cat "$W/P4DEV.log"; exit 1; }
+Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.ABP
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
