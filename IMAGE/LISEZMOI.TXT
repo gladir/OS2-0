@@ -36,7 +36,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               WORDIUM.EXE, MONSTER.GAT, LETTRE.PDF, EXCELSIO.EXE, BUDGET.XLC,
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
-              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE,
+              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE,
               VIRTUAL.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
@@ -1651,6 +1651,22 @@ suivant), P, T, M, K, C, R, Ctrl+N, F5, Tab. Marques de lecture par
 serveur au format .newsrc (C:\RESEAU\NEWS\serveur.RC). Reglages dans
 OS2.INI ; le mot de passe n'est jamais enregistre.
   OS2PC APPS\NNTPCLI.PAS                    -> NNTPCLI.EXE
+
+Client Gopher (GOPHERCL.EXE, dossier Outils reseau)
+---------------------------------------------------
+Navigateur de l'espace Gopher (RFC 1436, adresses gopher:// de la
+RFC 4266 ; source APPS\GOPHERCL.PAS, un seul fichier) aux menus, barre
+d'outils, barre d'adresse et boites grises d'OS/2. Menus dessines avec
+une icone par type d'element (dossier, texte, recherche, page Web,
+Telnet, image, son, fichier, erreur), documents texte avec retour a la
+ligne, UTF-8 ou Latin-1 detecte et converti vers la page de codes 850.
+Recherches (type 7), telechargement des fichiers dans C:\RESEAU\GOPHER\,
+liens h vers http(s) ouverts dans le Navigateur Web. La connexion vit
+dans une tache separee : l'interface n'est jamais bloquee. Precedent et
+Suivant (Alt+Gauche, Alt+Droite), Haut, Accueil, Actualiser (F5),
+historique (Ctrl+H), signets dans OS2.INI (Ctrl+D, Ctrl+B), recherche
+dans la page, copie et enregistrement, aide (F1).
+  OS2PC APPS\GOPHERCL.PAS                   -> GOPHERCL.EXE
 
 Serveur Web (WEBSRV.EXE, dossier Outils reseau)
 -----------------------------------------------

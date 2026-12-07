@@ -202,6 +202,8 @@ Const
   IC_IRCCLI = 143;
   { Outils reseau : Client Usenet (APPS/NNTPCLI.PAS) }
   IC_NNTPCLI = 144;
+  { Outils reseau : Client Gopher (APPS/GOPHERCL.PAS) }
+  IC_GOPHERCL = 145;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1628,7 +1630,7 @@ Begin
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
            FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or
-           FileExists('C:\NNTPCLI.EXE') Then
+           FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -1864,6 +1866,10 @@ Begin
           AUTHINFO, redaction et reponses, APPS/NNTPCLI.PAS) }
         If FileExists('C:\NNTPCLI.EXE') Then
           Dummy := NewItem(V, IC_NNTPCLI, OB_GAME, 'Client Usenet', 'C:\NNTPCLI.EXE');
+        { Client Gopher (RFC 1436 : menus, textes, recherches, telechargements,
+          signets, APPS/GOPHERCL.PAS) }
+        If FileExists('C:\GOPHERCL.EXE') Then
+          Dummy := NewItem(V, IC_GOPHERCL, OB_GAME, 'Client Gopher', 'C:\GOPHERCL.EXE');
         { Outlink : courriel (POP3, IMAP, SMTP), calendrier et contacts ; le
           meme programme que l'objet du dossier Productivite (OUTLINK.PAS) }
         If OutlinkPath <> '' Then Dummy := NewItem(V, IC_OUTLINK, OB_GAME, 'Outlink', OutlinkPath);
@@ -4065,6 +4071,24 @@ Begin
         GLn(Hps, X + 4, Y + 15, X + 11, Y + 15, CLR_DARKGRAY);
         GLn(Hps, X + 4, Y + 12, X + 11, Y + 12, CLR_DARKGRAY);
         FBox(Hps, X + 13, Y + 12, X + 20, Y + 19, CLR_PALEGRAY, CLR_DARKGRAY);
+        GDisc(Hps, X + 23, Y + 8, 8, CLR_BLACK);
+        GDisc(Hps, X + 23, Y + 8, 7, CLR_BLUE);
+        GDisc(Hps, X + 21, Y + 10, 2, CLR_DARKGREEN);
+        GDisc(Hps, X + 26, Y + 5, 2, CLR_DARKGREEN);
+        GLn(Hps, X + 16, Y + 8, X + 30, Y + 8, CLR_CYAN);
+        GLn(Hps, X + 23, Y + 1, X + 23, Y + 15, CLR_CYAN);
+      End;
+    IC_GOPHERCL :
+      Begin
+        { Client Gopher : menu Gopher (dossier jaune, lignes de liens bleues)
+          et petit globe du reseau }
+        FBox(Hps, X + 1, Y + 8, X + 24, Y + 30, CLR_WHITE, CLR_BLACK);
+        FBox(Hps, X + 3, Y + 24, X + 8, Y + 28, CLR_YELLOW, CLR_BROWN);
+        GLn(Hps, X + 10, Y + 26, X + 21, Y + 26, CLR_DARKBLUE);
+        FBox(Hps, X + 3, Y + 18, X + 8, Y + 22, CLR_YELLOW, CLR_BROWN);
+        GLn(Hps, X + 10, Y + 20, X + 21, Y + 20, CLR_DARKBLUE);
+        FBox(Hps, X + 4, Y + 11, X + 7, Y + 16, CLR_WHITE, CLR_DARKGRAY);
+        GLn(Hps, X + 10, Y + 14, X + 15, Y + 14, CLR_DARKBLUE);
         GDisc(Hps, X + 23, Y + 8, 8, CLR_BLACK);
         GDisc(Hps, X + 23, Y + 8, 7, CLR_BLUE);
         GDisc(Hps, X + 21, Y + 10, 2, CLR_DARKGREEN);

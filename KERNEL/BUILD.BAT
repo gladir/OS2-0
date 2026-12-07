@@ -227,6 +227,10 @@ REM Client Usenet (Outils reseau) : NNTP, groupes, fils de discussion, MIME, TLS
 ECHO == Client Usenet (OS2PC : APPS\NNTPCLI.PAS, NNTP, fils, MIME, TLS)
 ..\BUILD\OS2PC -Q ..\APPS\NNTPCLI.PAS ..\BUILD\CD\NNTPCLI.EXE
 IF NOT EXIST ..\BUILD\CD\NNTPCLI.EXE GOTO ERREUR
+REM Client Gopher (Outils reseau) : Gopher RFC 1436, menus, textes, recherches, telechargements, signets
+ECHO == Client Gopher (OS2PC : APPS\GOPHERCL.PAS, Gopher RFC 1436, signets)
+..\BUILD\OS2PC -Q ..\APPS\GOPHERCL.PAS ..\BUILD\CD\GOPHERCL.EXE
+IF NOT EXIST ..\BUILD\CD\GOPHERCL.EXE GOTO ERREUR
 REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=dossier'), ADODB, PDO btrieve:)
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE

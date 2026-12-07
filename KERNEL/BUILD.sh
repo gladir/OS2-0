@@ -334,6 +334,12 @@ echo "== Client IRC (OS2PC : APPS/IRCCLI.PAS, Internet Relay Chat, TLS, SASL)"
 # marques de lecture au format .newsrc) ; fenetre de PM a trois volets
 echo "== Client Usenet (OS2PC : APPS/NNTPCLI.PAS, NNTP, fils, MIME, TLS)"
 "$W/os2pc" -Q "$ROOT/APPS/NNTPCLI.PAS" "$W/cd/NNTPCLI.EXE"
+# Client Gopher (dossier Outils reseau) : un seul source, APPS/GOPHERCL.PAS (Gopher,
+# RFC 1436 et adresses gopher:// RFC 4266 : menus, textes, recherches, fichiers
+# telecharges, liens h vers le Navigateur Web, signets, historique, UTF-8 et
+# Latin-1 vers la page 850) ; fenetre de PM avec barre d'adresse et barre d'outils
+echo "== Client Gopher (OS2PC : APPS/GOPHERCL.PAS, Gopher RFC 1436, signets)"
+"$W/os2pc" -Q "$ROOT/APPS/GOPHERCL.PAS" "$W/cd/GOPHERCL.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le

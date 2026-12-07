@@ -1122,7 +1122,9 @@ Begin
           { Client IRC (Internet Relay Chat) }
           (U = 'IRCCLI.EXE') Or
           { Client Usenet (NNTP) }
-          (U = 'NNTPCLI.EXE') Then
+          (U = 'NNTPCLI.EXE') Or
+          { Client Gopher }
+          (U = 'GOPHERCL.EXE') Then
     Wanted := OptNet <> 0
   Else If (U = 'DEVMGR.EXE') Or (U = 'TASKMGR.EXE') Or (U = 'BROWSER.EXE') Or (U = 'VIRTUAL.EXE') Or (U = 'NC.EXE') Or
           { dossier Systeme OS2-Zero : Outil de migration (image de disque, AWS, OCI) }
