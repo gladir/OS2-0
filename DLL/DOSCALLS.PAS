@@ -2332,14 +2332,16 @@ Begin
   If D = 0 Then D := CurDrive;
   If Not DriveExists(D) Then DosSetFSInfo := ERROR_INVALID_DRIVE
   Else If Level <> 2 Then DosSetFSInfo := ERROR_INVALID_LEVEL
-  Else If D = 3 Then DosSetFSInfo := ERROR_WRITE_PROTECT    { CD-ROM }
   Else
   Begin
+    { le FSD de l'unite (C: aussi quand elle est sur le disque dur) ; sans
+      FSD, C: est le CD-ROM du systeme en direct (lecture seule) }
     M := KGetModuleHandleA(Z(FsNameOf(D) + '.IFS', 0));
     F := 0;
     If M <> 0 Then F := KGetProcAddress(M, Z('FS_FSINFO', 1));
-    If F = 0 Then DosSetFSInfo := ERROR_NOT_SUPPORTED
-    Else DosSetFSInfo := CallPtr5(F, 1, D - 1, PBuf, Cb, 2);
+    If F <> 0 Then DosSetFSInfo := CallPtr5(F, 1, D - 1, PBuf, Cb, 2)
+    Else If D = 3 Then DosSetFSInfo := ERROR_WRITE_PROTECT
+    Else DosSetFSInfo := ERROR_NOT_SUPPORTED;
   End;
 End;
 

@@ -640,6 +640,37 @@ prepare une disquette de vidage (DUMP DISK 1, fichier DUMPDATA.001) ;
 le noyau n'y ecrit pas encore de vidage (voir DUMPPROCESS pour le
 vidage d'un processus).
 
+FOR, GOTO, IF, LIBPATH, LOADHIGH et KEYS
+----------------------------------------
+CMD.EXE connait FOR %%v IN (groupe) DO commande (jokers acceptes ;
+%v a l'invite), GOTO etiquette, IF [NOT] ERRORLEVEL n, IF [NOT]
+chaine1==chaine2, IF [NOT] EXIST fichier, LIBPATH (sans parametre :
+afficher ; LIBPATH = C:\;C:\OS2\DLL : changer le chemin des DLL du
+noyau) et LOADHIGH ou LH (lance le programme ; /L et /S sont ignores).
+KEYS ON | OFF | LIST regle le rappel des commandes de l'editeur de ligne
+(fleches haut et bas, 16 lignes ; F3 redonne la derniere ligne).
+
+LABEL, JOIN et FSACCESS
+-----------------------
+LABEL [lecteur:][nom] affiche, cree, change ou supprime le nom d'un
+volume (DosQueryFSInfo / DosSetFSInfo). JOIN X: C:\JEUX cree l'unite
+virtuelle X: dont la racine est C:\JEUX ; JOIN X: /D la retire ; JOIN
+seul les affiche. FSACCESS choisit les unites vues par les sessions
+DOS : FSACCESS ! D (cacher D:), FSACCESS D-G (plage), FSACCESS E = C:
+ou FSACCESS F = C:\JEUX (lettre DOS associee a une unite ou a un
+repertoire). FSACCESS est aussi une commande de COMMAND.COM.
+
+KEYB
+----
+KEYB xx[,yyy[,fichier]] [/E] [/ID:nnn] choisit la disposition du
+clavier : BE BR CF CZ DK FR GR HU IT LA NL NO PL PO SF SG SL SP SU SV
+UK US YU, pages de codes 437 850 852 860 863 865. Plans normal, Maj et
+Alt Gr, touches mortes (^ + e donne e circonflexe...). La disposition
+vaut pour les programmes en mode texte, les sessions DOS et Presentation
+Manager. KEYB US revient au clavier americain ; KEYB seul affiche la
+disposition actuelle. Le fichier (KEYBOARD.SYS) doit exister mais les
+tables sont dans KEYB.EXE.
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,

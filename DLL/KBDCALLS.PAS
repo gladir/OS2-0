@@ -200,6 +200,7 @@ Var
   { touche lue : resultat de la traduction }
   KChar, KScan, KStatus, KState, KTime : LongInt;
   KRaw      : Array[0..2] Of LongInt;      { KrnKbdRead : touche, etat, heure }
+  KLay      : Array[0..31] Of Byte;         { KrnKbdCtl 7 : disposition de KEYB }
 
   { remplacement }
   RegEntry, RegFuns : LongInt;
@@ -604,7 +605,20 @@ Begin
         Keep := True;
       End
       Else If (X And $20000) = 0 Then
+      Begin
         Keep := Translate(HXt[H], (KRaw[0] Shr 8) And $7F, (X And $10000) <> 0, KState);
+        { disposition de KEYB (KrnKbdCtl 7 rend 1) avec la table par
+          defaut : le caractere traduit par le noyau (lettres AZERTY,
+          touches mortes, Alt Gr...) remplace celui de la table americaine }
+        If Keep And (HXt[H] = DefXtAdr) And ((X And $10000) = 0) And
+           ((KRaw[0] And $FF) <> 0) And ((((KRaw[0] Shr 8) And $7F) < 58) Or (((KRaw[0] Shr 8) And $7F) = $56)) Then
+          If KrnKbdCtl(7, LongInt(@KLay)) = 1 Then
+          Begin
+            KChar := KRaw[0] And $FF;
+            KScan := (KRaw[0] Shr 8) And $7F;
+            KStatus := ST_FINAL;
+          End;
+      End;
       If Keep Then
       Begin
         Got := True;

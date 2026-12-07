@@ -161,6 +161,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de formater une disquette, une partition de disque dur ou de clé USB, le disque virtuel ou un fichier image de disquette, en FAT12, FAT16, FAT32, HPFS ou NTFS (/FS:, /V:, /Q, /F:, /Y).</td>
 		</tr>
 		<tr>
+			<td><b>FSACCESS.PAS</b></td>
+			<td>Cette commande permet de choisir les unités d'OS/2 que voient les sessions DOS : <code>FSACCESS [!] E:</code> (cacher ou montrer une lettre), <code>FSACCESS [!] D-G</code> (une plage), <code>FSACCESS E = C:</code> ou <code>FSACCESS F = C:\JEUX</code> (une lettre DOS associée à une unité d'OS/2 ou à un répertoire : des unités virtuelles faites de répertoires). Table du noyau (KrnTaskCtl 96/97), aussi commande interne de COMMAND.COM.</td>
+		</tr>
+		<tr>
 			<td><b>FORMATER.PAS</b></td>
 			<td>Formatage (dossier Système OS2-Zero du bureau, menu « Formater le disque... » des lecteurs) : formate une disquette, une partition, l'espace libre d'un disque, un disque entier (clé USB neuve) ou le disque virtuel, avec un aperçu du disque cible, la liste des étapes et la carte de la surface, sans figer la souris ni le bureau.</td>
 		</tr>
@@ -173,8 +177,20 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO). <code>/RENEW</code> affiche chaque étape du DHCP pendant la demande (TCPIPDHCPLOG) et un diagnostic en cas d'échec.</td>
 		</tr>
 		<tr>
+			<td><b>JOIN.PAS</b></td>
+			<td>Cette commande permet de créer une unité de disque virtuelle dont la racine est un répertoire (<code>JOIN X: C:\JEUX</code>) et de la retirer (<code>JOIN X: /D</code>) ; sans paramètre, elle affiche les unités virtuelles. Le noyau traduit les chemins (KrnTaskCtl 94/95) pour tous les programmes OS/2 et les sessions DOS.</td>
+		</tr>
+		<tr>
+			<td><b>KEYB.PAS</b></td>
+			<td>Cette commande permet de choisir la disposition du clavier : <code>KEYB xx[,yyy[,fichier]] [/E] [/ID:nnn]</code>, 23 pays (BE BR CF CZ DK FR GR HU IT LA NL NO PL PO SF SG SL SP SU SV UK US YU), pages de codes 437, 850, 852, 860, 863 et 865 ; plans normal, Maj et Alt Gr, touches mortes. Les dispositions sont écrites dans KEYB.PAS par <b>TOOLS/MKKEYB.PY</b> ; le noyau les applique (KrnKbdCtl 6) aux programmes en mode texte, aux sessions DOS et à Presentation Manager.</td>
+		</tr>
+		<tr>
+			<td><b>KEYS.PAS</b></td>
+			<td>Cette commande permet de rappeler les commandes déjà tapées : <code>KEYS ON</code> (flèches haut et bas), <code>KEYS OFF</code>, <code>KEYS LIST</code> (les commandes gardées) ; sans paramètre, l'état actuel. L'historique est celui de l'éditeur de ligne du noyau (KrnTaskCtl 98/99).</td>
+		</tr>
+		<tr>
 			<td><b>LABEL.PAS</b></td>
-			<td>Cette commande permet de changer le nom d'un volume.</td>
+			<td>Cette commande permet d'afficher, de créer, de changer ou de supprimer le nom d'un volume (<code>LABEL [lecteur:][nom]</code>), comme LABEL d'OS/2 : numéro de série et nom par DosQueryFSInfo, nouveau nom par DosSetFSInfo (niveau 2) sur le système de fichiers de l'unité (HPFS, FAT32, NTFS...).</td>
 		</tr>
 		<tr>
 			<td><b>MASM.PAS</b></td>
@@ -985,6 +1001,81 @@ BIG.BIN              2864640 2026-12-07 20:22
 DEEP         &lt;DIR&gt;           2026-12-07 20:35
 MID.DAT               300001 2026-12-07 20:22
 </pre>
+
+<h3>Commandes FOR, GOTO, IF, LIBPATH, LOADHIGH, KEYS, LABEL, JOIN, FSACCESS et KEYB</h3>
+
+Ce lot complète les commandes d'OS/2 (d'après MSDOS-0 pour la syntaxe et les messages) :
+
+<pre>
+FOR %%variable IN (groupe) DO commande [param]       (dans un fichier .CMD)
+FOR %variable IN (groupe) DO commande [param]        (à l'invite)
+GOTO étiquette
+IF [NOT] ERRORLEVEL nombre commande
+IF [NOT] chaîne1==chaîne2 commande
+IF [NOT] EXIST fichier commande
+LIBPATH = unité:chemin;...
+LOADHIGH [/L:région1[,taillemin1][;région2...] [/S]] [lecteur:][chemin]fichier [paramètres]
+KEYS [ON | OFF | LIST]
+LABEL [lecteur:][nom]
+JOIN unitéACréer: unité:\répertoire  |  JOIN unité: /D
+FSACCESS [!] lettreDOS  |  FSACCESS [!] lettreDOS - lettreDOS  |  FSACCESS lettreDOS = unitéOS2[:\répertoire]
+KEYB [xx[,[yyy][,[lecteur:][chemin]fichier]]] [/E] [/ID:nnn]
+</pre>
+
+<ul>
+	<li><b>FOR, GOTO, IF</b> (commandes internes de CMD.EXE) : le groupe de FOR accepte les jokers (<code>*.SYS</code> donne les fichiers trouvés) ; GOTO relit le fichier de commandes depuis le début et cherche <code>:étiquette</code> (8 caractères significatifs, SYS1739 si elle manque) ; IF ERRORLEVEL compare le code de retour du dernier programme (<code>DosExitCode</code>, 1 pour une commande inconnue).</li>
+	<li><b>LIBPATH</b> (interne) : sans paramètre, affiche le chemin des DLL ; <code>LIBPATH = ...</code> le change dans le noyau (KrnTaskCtl 92/93), qui s'en sert pour charger les DLL. <b>LOADHIGH</b> (ou <b>LH</b>, interne de CMD.EXE et de COMMAND.COM) lance le programme ; /L et /S sont acceptés et ignorés, il n'y a pas de mémoire supérieure à gérer.</li>
+	<li><b>KEYS</b> : l'éditeur de ligne du noyau garde les 16 dernières commandes (une ligne tapée deux fois de suite n'est gardée qu'une fois) ; <code>KEYS OFF</code> vide l'historique, <b>F3</b> redonne toujours la dernière ligne.</li>
+	<li><b>LABEL</b> était un portage pour Windows (SetVolumeLabelA) : il est refait pour OS/2 avec DosQueryFSInfo et DosSetFSInfo (niveau 2), que DOSCALLS passe à FS_FSINFO du système de fichiers. <code>LABEL</code> seul affiche le nom et le numéro de série puis demande le nouveau nom ; Entrée sans nom propose de supprimer le nom actuel (O/N). VOL et DIR de CMD.EXE lisent maintenant le nom par DosQueryFSInfo (le nom d'un volume HPFS n'était pas trouvé).</li>
+	<li><b>JOIN</b> : la lettre créée n'est pas une unité réelle ; chaque chemin complet est traduit par le noyau avant d'aller au système de fichiers (<code>X:\PACMAN</code> → <code>C:\JEUX\PACMAN</code>), mais le répertoire courant, l'invite et GetFullPathName gardent la lettre <code>X:</code>. L'unité compte dans les unités logiques et dure jusqu'au redémarrage.</li>
+	<li><b>FSACCESS</b> : sous OS/2, il se tape dans une session DOS démarrée d'une image de disquette ; dans OS2-Zero, les sessions DOS sont servies par le DOS du noyau et la table vaut pour toutes. Une lettre cachée donne « Lecteur non valide » ; une lettre associée à un répertoire crée une unité virtuelle de la session (<code>FSACCESS F = C:\JEUX</code>).</li>
+	<li><b>KEYB</b> : les 23 dispositions (rangée des chiffres, trois rangées de lettres, touche \ et touche 56h des claviers à 102 touches, en plans normal, Maj et Alt Gr) sont gardées en Unicode et converties dans la page de codes choisie ; les touches mortes (^ ` ~ ´ ¨ ¸ ˇ ˘ ˛ ˙ ˝ ˚) se combinent avec la lettre suivante (101 combinaisons). Le fichier KEYBOARD.SYS donné doit exister mais n'est pas lu : les tables sont dans KEYB.EXE. <code>KEYB US</code> rétablit le clavier américain du noyau, <code>KEYB</code> seul affiche la disposition, la page de codes et l'identificateur. KBDCALLS.DLL (donc Presentation Manager) prend le caractère traduit par le noyau quand une disposition est chargée.</li>
+</ul>
+
+Essais dans QEMU (console COM1 puis clavier par le moniteur) :
+
+<pre>
+[C:\]E X
+Element A
+Element B
+CONFIG existe
+RIEN absent
+param X
+SYS1739: Le système ne trouve pas l'étiquette indiquée - NULLE.
+[C:\]FOR %F IN (C:\*.SYS) DO ECHO trouve %F
+trouve C:\CONFIG.SYS
+[C:\]LIBPATH = C:\;C:\OS2\DLL
+[C:\]LIBPATH
+LIBPATH=C:\;C:\OS2\DLL
+[C:\]KEYS LIST
+ 12  E
+ 13  E X
+ ...
+[C:\]LABEL C: OS2ZERO
+[C:\]VOL C:
+Le volume de l'unite C est OS2ZERO
+[C:\]JOIN X: C:\JEUX
+L'unité X: est le répertoire C:\JEUX.
+[C:\]X:
+[X:\]DIR
+...
+TEST.TXT                   9 2026-12-07 21:32
+[X:\]C:
+[C:\]JOIN Y: C:\RIEN
+SYS0003: Le répertoire C:\RIEN est introuvable.
+[C:\]KEYB FR
+Clavier FR, page de codes 850, identificateur 189.
+[C:\]KEYB FR /ID:999
+SYS1800: L'identificateur de clavier 999 n'est pas valide pour FR (189,120).
+</pre>
+
+Session DOS après <code>JOIN X: C:\JEUX</code>, <code>FSACCESS ! D</code>, <code>FSACCESS F = C:\JEUX</code> et <code>KEYB FR</code> : la ligne <code>echo</code> est tapée au clavier AZERTY (Alt Gr+à et Alt Gr+", accent circonflexe mort puis e, é, è, à) :
+
+<img width="720" height="400" alt="OS2-Zero : session DOS avec FSACCESS, JOIN et le clavier FR" src="IMAGE/KEYBDOS.png" />
+
+Le même clavier FR dans le Bloc-notes (Presentation Manager) :
+
+<img width="640" height="480" alt="OS2-Zero : Bloc-notes avec le clavier FR (KEYB FR)" src="IMAGE/KEYBPM.png" />
 
 <h3>Système de fichiers HPFS.IFS</h3>
 
