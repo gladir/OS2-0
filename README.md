@@ -185,6 +185,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Paint : programme de dessin bitmap dans l'esprit de Paint, porté de Pasdows 95 (CloneDRAW) vers Presentation Manager (bureau → Productivité).</td>
 		</tr>
 		<tr>
+			<td><b>PASCAL4.PAS</b></td>
+			<td>Pascal/4 : compilateur d'un Pascal étendu aux instructions de gestion d'ABAP/4 (tables internes, SQL intégré pour SQLite, PostgreSQL, MariaDB, Oracle, SQL Server et ODBC, domaines, tables persistantes, types DECIMAL/DATE/QUANTITY, écrans de sélection, formulaires, rapports, événements, transactions, droits, verrous, modules fonction, RFC, travaux d'arrière-plan) ; traduit le .P4 en Pascal et appelle OS2PC.EXE ; exemples dans C:\PASCAL4.</td>
+		</tr>
+		<tr>
 			<td><b>PASDEV.PAS</b></td>
 			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information.</td>
 		</tr>
@@ -3608,6 +3612,38 @@ Le port a demandé quelques corrections :
 	<li><b>MASM.PAS</b> : les étiquettes LOCAL d'une macro écrites en minuscules n'étaient pas remplacées, et leur compteur n'était pas remis à zéro entre les deux passes (« Erreur de phase ») ; une variable désignée sans <code>PTR</code> prenait toujours la taille d'un octet (<code>MUL val_b</code>, avec <code>val_b DW 56</code>, multipliait par l'octet bas : F6 au lieu de F7), elle prend maintenant la taille de sa déclaration (DB, DW, DD).</li>
 	<li><b>Noyau</b> : les millisecondes de GetLocalTime n'étaient pas alignées sur la seconde de l'horloge CMOS (MASM affichait parfois une durée de 86399,9 s) ; un programme DOS lancé à l'invite d'une fenêtre OS/2 commence maintenant à la ligne du curseur de CMD.EXE au lieu d'écrire sur les premières lignes, et l'invite revient sous ce qu'il a affiché.</li>
 </ul>
+
+<h3>Compilateur Pascal/4 (PASCAL4.PAS)</h3>
+
+<b>PASCAL4.EXE</b> est le compilateur de <b>Pascal/4</b> : Pascal/4 est au Pascal ce qu'ABAP/4 est au langage de quatrième génération de SAP. C'est le Pascal d'OS2PC (Turbo Pascal 7 avec Try/Except) auquel s'ajoutent les instructions d'un langage de gestion d'entreprise. PASCAL4 traduit un programme Pascal/4 (.P4) en un programme Pascal complet qui contient son environnement d'exécution, puis appelle <b>OS2PC.EXE</b> pour produire l'exécutable OS/2. Tout le compilateur et tout l'environnement d'exécution sont dans le seul fichier PASCAL4.PAS. C'est une commande de CMD.EXE (fenêtre OS/2 ou plein écran), dans le dossier Developer Kit pour l'installation.
+
+<ul>
+	<li><b>Syntaxe</b> : <code>PASCAL4 [options] source[.P4] [sortie.EXE]</code> ; <code>PASCAL4 /?</code> affiche les options : /P traduire seulement, /K garder le .PAS traduit, /S vérifier la syntaxe seulement, /C:chemin d'OS2PC, /LX exécutable LX (pour un OS/2 d'origine, SQLite seulement), /D:symbole, /RT:fichier et /RTOUT:fichier (environnement d'exécution externe), /U identificateurs inconnus en avertissement, /Q silencieux, /V détails. Les erreurs ont la forme <code>SOURCE.P4(ligne) Erreur : texte</code> ; code de sortie 0, 1 (erreurs du programme) ou 2 (fichier ou option).</li>
+	<li><b>Types de gestion</b> : DECIMAL[p, s] et NUMERIC (nombres exacts arrondis à chaque affectation), CURRENCY[p, s, 'CAD'], QUANTITY[p, s, 'KG'], DATE, TIME, DATETIME, TIMESTAMP.</li>
+	<li><b>Dictionnaire de données</b> : DOMAIN (type, DESCRIPTION, valeurs permises), TABLE persistante (KEY, NAME, REFERENCES) dont le programme lancé avec /DDL écrit les CREATE TABLE, et les clauses de validation REQUIRED, RANGE, MINIMUM, MAXIMUM, PATTERN, VALUES, DEFAULT, UNIQUE, READONLY, LABEL ; VALIDATE x et les blocs VALIDATE Type.Champ.</li>
+	<li><b>Tables internes</b> : STANDARD, SORTED et HASHED TABLE OF avec leur clé ; APPEND, INSERT, COLLECT, SORT, READ TABLE (BINARY SEARCH), LOOP AT ... ENDLOOP avec AT FIRST, AT LAST, AT NEW, AT END OF, MODIFY, DELETE (ADJACENT DUPLICATES), FILTER, DESCRIBE TABLE, CLEAR, FREE, MOVE-CORRESPONDING et FIELD-SYMBOLS.</li>
+	<li><b>SQL intégré</b> : SELECT (INTO, INTO TABLE, SELECT SINGLE, boucle SELECT ... ENDSELECT), INSERT, UPDATE, DELETE, MODIFY, curseurs (OPEN CURSOR, FETCH, CLOSE CURSOR), EXEC SQL ... ENDEXEC, COMMIT WORK et ROLLBACK WORK, CONNECT TO et DISCONNECT ; Sys.SubRC et Sys.DBCount comme SY-SUBRC et SY-DBCNT.</li>
+	<li><b>Pilotes de bases de données</b> : <b>SQLite</b> (moteur intégré qui lit et écrit lui-même le format de fichier SQLite 3), <b>PostgreSQL</b> (protocole v3, SCRAM-SHA-256), <b>MariaDB</b>/MySQL, <b>SQL Server</b> (TDS 7.4), <b>Oracle</b> (par ORDS, le service REST d'Oracle) et <b>ODBC</b> (DSN du fichier ODBC.INI, qui désigne un des pilotes précédents). Les pilotes réseau passent par TCPIP32.DLL, sans TLS.</li>
+	<li><b>Écran de sélection, formulaires, rapports</b> : PARAMETERS et SELECTOPTIONS donnent un écran de sélection généré (F8 exécute, F1 aide ; NOM=valeur et /BATCH sur la ligne de commande) ; SCREEN (écran en mode texte à la Dynpro) et FORM (disposition automatique, règles vérifiées à la saisie), CALL SCREEN ; REPORT avec TITLE, HEADER, DETAIL, SUBTOTAL BY, FOOTER, PAGEFOOTER, Sum, Count, Avg, NEWPAGE, puis PRINT : la liste s'affiche dans une liste interactive (ON LINESELECT).</li>
+	<li><b>Événements et entreprise</b> : ON INITIALIZATION, ON VALIDATE, ON START, ON FINISH, ON PAGEHEADER, ON COMMAND... ; TRANSACTION ... EXCEPT ... END (annulation automatique), AUTHORITY CHECK, ENQUEUE et DEQUEUE, MESSAGE de type I, S, W ou E ; FUNCTION MODULE et CALL FUNCTION, appels distants (RFC : le programme lancé avec /RFC:port sert ses modules REMOTE, CALL FUNCTION ... DESTINATION 'hôte:port'), SUBMIT ... IN BACKGROUND (travaux d'arrière-plan) ; champs système Sys.Date, Sys.Time, Sys.UserName, Sys.TabIndex, Sys.PageNumber...</li>
+	<li><b>Exemples</b> dans <b>C:\PASCAL4</b> : BONJOUR.P4 (tables internes et DECIMAL), VENTES.P4 (domaines, table persistante SQLite, écran de sélection, transaction, COLLECT, module fonction et rapport à sous-totaux), ARTICLES.P4 (validation, FORM et SCREEN, curseur, droits et verrous), BDRESEAU.P4 (le même programme sur chaque pilote : SQLite par défaut, ou PDrv=PostgreSQL PInfo='...'), TAXESRV.P4 et TAXECLI.P4 (RFC sur le port 3300), et ODBC.INI.</li>
+</ul>
+
+Compilation de BONJOUR.P4 puis exécution dans une fenêtre OS/2 :
+
+<img width="640" height="480" alt="OS2-Zero : PASCAL4 /V BONJOUR.P4 puis BONJOUR dans une fenêtre OS/2" src="IMAGE/PASCAL4.png" />
+
+L'écran de sélection généré pour les PARAMETERS et SELECTOPTIONS de VENTES.P4 :
+
+<img width="640" height="480" alt="OS2-Zero : écran de sélection de VENTES.P4 (F8 = Exécuter)" src="IMAGE/PASCAL4_SEL.png" />
+
+VENTES.P4 compilé dans OS2-Zero, après F8 : la fin de la liste et le rapport à sous-totaux (REPORT, SUBTOTAL BY Region, FOOTER) :
+
+<img width="640" height="480" alt="OS2-Zero : rapport des ventes de VENTES.P4 avec sous-totaux par région" src="IMAGE/PASCAL4_RAP.png" />
+
+Essais : les exemples ont été compilés par PASCAL4 et OS2PC dans OS2-Zero sous QEMU, et exécutés (SQLite) ; le compilateur et les exemples ont aussi été essayés sous Linux (Free Pascal), le pilote PostgreSQL contre PostgreSQL 16 et le pilote MariaDB contre MariaDB, la RFC entre deux programmes et ODBC par un DSN. Le pilote Oracle (ORDS) n'a été essayé que contre une simulation du service REST, et le pilote SQL Server (TDS) n'a pas encore été essayé contre un vrai serveur.
+
+Le travail sur Pascal/4 a fait trouver une erreur d'<b>OS2PC</b> : compilé par lui-même (OS2PC.EXE dans OS2-Zero), il traduisait le caractère <code>#0</code> par une chaîne vide, car la concaténation <code>S + Chr(0)</code> de son runtime passe par une chaîne ASCIIZ et perdait le NUL. Les programmes compilés dans OS2-Zero ne reconnaissaient donc pas les touches de fonction (<code>If C = #0</code>) : F8 dans l'écran de sélection écrivait « B ». Le lexique d'OS2PC ajoute maintenant les caractères par AddCh ; un programme compilé dans OS2-Zero est identique, octet pour octet, à celui que produit OS2PC sous Linux.
 
 <h3>LaunchPad (LAUNCHPAD.PAS)</h3>
 

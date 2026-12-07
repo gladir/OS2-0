@@ -3154,6 +3154,34 @@ affiche les options.
     dans une fenetre OS/2 commence a la ligne du curseur de CMD.EXE),
     MASM.PAS (LOCAL en minuscules, taille d'une variable DW sans PTR).
 
+Compilateur Pascal/4 (PASCAL4.EXE, commande de CMD.EXE)
+-------------------------------------------------------
+Pascal/4 est au Pascal ce qu'ABAP/4 est au langage de SAP : le Pascal
+d'OS2PC avec les instructions d'un langage de gestion. PASCAL4 traduit
+un programme .P4 en Pascal (avec son environnement d'execution) puis
+appelle OS2PC.EXE ; source PASCAL4.PAS, un seul fichier.
+PASCAL4 [options] source[.P4] [sortie.EXE] ; PASCAL4 /? affiche les
+options (/P, /K, /S, /C:chemin, /LX, /D:symbole, /U, /Q, /V).
+  - types DECIMAL, CURRENCY, QUANTITY, DATE, TIME ; DOMAIN, TABLE
+    persistante et regles de validation (REQUIRED, RANGE, PATTERN...) ;
+  - tables internes (STANDARD, SORTED, HASHED ; APPEND, COLLECT, SORT,
+    READ TABLE, LOOP AT ... ENDLOOP, AT NEW, MODIFY, DELETE, FILTER) ;
+  - SQL integre (SELECT, INSERT, UPDATE, DELETE, curseurs, COMMIT WORK)
+    pour SQLite (moteur integre), PostgreSQL, MariaDB, SQL Server (TDS),
+    Oracle (ORDS) et ODBC (ODBC.INI) ;
+  - ecran de selection (PARAMETERS, SELECTOPTIONS, F8 = executer),
+    SCREEN et FORM, REPORT (HEADER, DETAIL, SUBTOTAL, FOOTER), evenements
+    ON ..., TRANSACTION ... EXCEPT, AUTHORITY CHECK, ENQUEUE/DEQUEUE,
+    MESSAGE, modules fonction, RFC (/RFC:port), SUBMIT en arriere-plan ;
+  - exemples dans C:\PASCAL4 : BONJOUR.P4, VENTES.P4, ARTICLES.P4,
+    BDRESEAU.P4, TAXESRV.P4 et TAXECLI.P4 (RFC), ODBC.INI ;
+  - essais : SQLite dans OS2-Zero ; PostgreSQL et MariaDB sous Linux
+    contre de vrais serveurs ; Oracle (ORDS) contre une simulation ; SQL
+    Server pas encore essaye contre un vrai serveur ;
+  - correction faite pour Pascal/4 : OS2PC compile par lui-meme traduisait
+    #0 par une chaine vide (touches de fonction ignorees dans les
+    programmes compiles dans OS2-Zero).
+
 Pascal Developer (PASDEV.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Environnement de developpement Pascal (source PASDEV.PAS), dans l'esprit

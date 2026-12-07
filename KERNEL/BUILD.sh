@@ -495,6 +495,14 @@ Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
 # virtuelle DOS ; exemples IMAGE/MASM (.ASM) dans C:\MASM
 Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
+# Dossier Developer Kit : Pascal/4 (PASCAL4.PAS de la racine, compile par la
+# boucle des commandes), compilateur Pascal/4 : Pascal etendu des apports de
+# gestion d'ABAP/4 (tables internes, SQL integre pour SQLite, PostgreSQL,
+# MariaDB, SQL Server, Oracle par ORDS et ODBC, DOMAIN, rapports, ecrans,
+# PARAMETERS, TRANSACTION, RFC...) ; il traduit le programme .P4 en Pascal et
+# le fait compiler par OS2PC.EXE ; exemples IMAGE/PASCAL4 (.P4, ODBC.INI) dans
+# C:\PASCAL4
+Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.P4 "$ROOT"/IMAGE/PASCAL4/ODBC.INI
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

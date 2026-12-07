@@ -1168,6 +1168,9 @@ Begin
           { dossier Developer Kit : MASM (DEV-COOLS) et ses exemples .ASM
             (C:\MASM) }
           (U = 'MASM.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ASM') Or
+          { dossier Developer Kit : compilateur Pascal/4, ses exemples .P4 et
+            ODBC.INI (C:\PASCAL4) }
+          (U = 'PASCAL4.EXE') Or (Copy(U, Length(U) - 2, 3) = '.P4') Or (U = 'ODBC.INI') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
