@@ -476,6 +476,28 @@ une unite sans pilote de disque (A:, CD-ROM, reseau, VBOXSF), seul
 l'espace est donne. Codes de sortie : 0 aucune erreur, 1 erreurs
 trouvees, 2 erreurs restantes apres /F, 3 verification impossible.
 
+ScanDisk (dossier Systeme OS2-Zero)
+-----------------------------------
+SCANDISK.EXE est le port pour Presentation Manager de ScanDisk de
+Pasdows 95 (DOS/SCANDISK.PAS). Il verifie une unite FAT12, FAT16,
+FAT32, HPFS ou NTFS avec le meme moteur que CHKDSK. La liste donne les
+unites montees par un pilote de disque (systeme de fichiers, taille,
+nom de volume). Verification Standard (fichiers et dossiers, cinq
+etapes nommees selon le systeme de fichiers) ou Minutieuse (en plus,
+balayage de surface : lecture de tous les secteurs, par blocs de 64
+puis secteur par secteur dans un bloc illisible). Chaque etape est
+cochee en vert ou marquee d'une croix rouge ; la carte du disque montre
+l'espace libre, en partie utilise, utilise et les secteurs defectueux,
+et s'allume pendant le balayage. S'il y a des erreurs, ScanDisk demande
+s'il faut corriger (ou corrige seul avec Correction automatique) : le
+pilote du volume corrige (DosFSCtl 8001h, comme CHKDSK /F), puis tout
+est verifie de nouveau. Le rapport (unite, volume, erreurs, espace,
+unites d'allocation, surface) s'enregistre dans %TEMP%\SCANDISK.LOG ou
+C:\SCANDISK.LOG. Le travail se fait dans un fil separe : le bureau
+reste utilisable ; Arreter (Echap) interrompt la verification. Ligne
+de commande : SCANDISK [unite:] [/SURFACE] [/AUTOFIX] [/N]. Logiciel
+libre sous licence MIT.
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,

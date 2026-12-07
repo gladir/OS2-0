@@ -210,6 +210,8 @@ Const
   IC_P4DEV = 147;
   { Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS, SR.PAS de CloneDRAW) }
   IC_SOLDERUN = 148;
+  { Systeme OS2-Zero : ScanDisk (port PM de SCANDISK.PAS de Pasdows 95) }
+  IC_SCANDISK = 149;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1676,6 +1678,10 @@ Begin
           DLL, FAT16, HPFS, NTFS, applications DOS et OS/2, serveurs, jeux) }
         If FileExists('C:\ARCHITEC.EXE') Then
           Dummy := NewItem(V, IC_ARCHITEC, OB_GAME, 'Architecture', 'C:\ARCHITEC.EXE');
+        { ScanDisk : verification et correction des disques (FAT, HPFS,
+          NTFS), balayage de surface et carte du disque }
+        If FileExists('C:\SCANDISK.EXE') Then
+          Dummy := NewItem(V, IC_SCANDISK, OB_GAME, 'ScanDisk', 'C:\SCANDISK.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
@@ -4286,6 +4292,23 @@ Begin
         GDisc(Hps, X + 26, Y + 17, 2, CLR_BLUE);
         GDisc(Hps, X + 26, Y + 27, 2, CLR_BLUE);
         GDisc(Hps, X + 21, Y + 25, 2, CLR_RED);
+      End;
+    IC_SCANDISK :
+      Begin
+        { disque dur gris vu de face, loupe bleue et coche verte }
+        FBox(Hps, X + 1, Y + 4, X + 24, Y + 16, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 7, X + 15, Y + 7, CLR_DARKGRAY);
+        GDisc(Hps, X + 20, Y + 7, 1, CLR_GREEN);
+        GBox(Hps, X + 3, Y + 11, X + 18, Y + 13, CLR_DARKGRAY, DRO_FILL);
+        GLn(Hps, X + 16, Y + 17, X + 9, Y + 10, CLR_DARKBLUE);
+        GLn(Hps, X + 17, Y + 17, X + 10, Y + 10, CLR_DARKBLUE);
+        GLn(Hps, X + 16, Y + 16, X + 9, Y + 9, CLR_DARKBLUE);
+        GDisc(Hps, X + 21, Y + 22, 7, CLR_BLACK);
+        GDisc(Hps, X + 21, Y + 22, 5, CLR_CYAN);
+        GLn(Hps, X + 18, Y + 22, X + 20, Y + 19, CLR_GREEN);
+        GLn(Hps, X + 20, Y + 19, X + 25, Y + 25, CLR_GREEN);
+        GLn(Hps, X + 18, Y + 23, X + 20, Y + 20, CLR_GREEN);
+        GLn(Hps, X + 20, Y + 20, X + 25, Y + 26, CLR_GREEN);
       End;
     IC_ARCHITEC :
       Begin
