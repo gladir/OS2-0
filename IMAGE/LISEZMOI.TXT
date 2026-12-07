@@ -202,6 +202,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC DLL\TESTFKA.PAS                     -> TESTFKA.EXE (essai de FKA.DLL)
   OS2PC DLL\HPFS.PAS HPFS.IFS               -> HPFS.IFS (systeme de fichiers HPFS)
   OS2PC DLL\NTFS.PAS NTFS.IFS               -> NTFS.IFS (systeme de fichiers NTFS)
+  OS2PC DLL\FAT32.PAS FAT32.IFS             -> FAT32.IFS (systemes de fichiers FAT)
   OS2PC DLL\TESTNTFS.PAS                    -> TESTNTFS.EXE (essai de NTFS.IFS)
   OS2PC DLL\TESTHPFS.PAS                    -> TESTHPFS.EXE (essai de HPFS.IFS)
   OS2PC DLL\VIOCALLS.PAS                    -> VIOCALLS.DLL (sous-systeme video VIO)
@@ -427,6 +428,28 @@ compresses ou chiffres non lus, attributs etendus d'OS/2 non
 enregistres, fichiers a liste d'attributs en lecture seule, fichiers de
 2 Go et plus en lecture seule, pas de noms 8.3 generes. TESTNTFS
 [unite] [GARDER | FORMATER [GRAND] | NOYAU] verifie le pilote.
+
+FAT32.IFS
+---------
+Pilote FAT (DLL\FAT32.PAS, porte de la partie FAT de Pasdows 95) :
+lecture et ecriture des partitions FAT32 (0Bh, 0Ch), FAT16 (04h, 06h,
+0Eh) et FAT12 (01h) des disques durs et des cles USB, et des disques
+sans table de partitions qui commencent par un secteur d'amorce FAT.
+Noms longs VFAT (255 caracteres, convertis entre UTF-16 et la page de
+codes 850) avec un nom court NOM~1.EXT genere comme Windows ; dates de
+creation, d'acces et de modification ; FSInfo (grappes libres) et bit
+"volume ferme proprement" tenus a jour. Formatage (FS_FSCTL 8000h, ou
+KrnDiskCtl 11 avec 'FAT32') : tailles de grappes de Microsoft, FAT16
+sous 33 Mo environ ; verification et correction (8001h, CHKDSK et
+/AUTOCHECK) ; code d'amorce FAT32 seul (8003h). CONFIG.SYS :
+IFS=C:\FAT32.IFS /CACHE:64. OS/2-0 peut s'installer et demarrer sur une
+partition FAT32 : choix FAT32 de la page Formatage d'INSTALL (ou /FAT32,
+ou SET INSTALL_FS=FAT32), la partition devient de type 0Ch, FAT32.IFS
+va dans la zone d'amorcage. Une partition FAT32 formatee par le pilote
+demarre aussi par son propre secteur d'amorce (pour un gestionnaire de
+demarrage) : il charge OS2LDR de la racine, qui y lit OS2KRNL et
+FAT32.IFS. Limites : fichiers de 2 Go - 1 octet au plus (le format en
+permet 4), pas d'attributs etendus d'OS/2.
 
 VIOCALLS.DLL
 ------------

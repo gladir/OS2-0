@@ -3275,7 +3275,7 @@ Type
   End;
 
 Const
-  MaxIfs = 4;
+  MaxIfs = 8;      { HPFS, NTFS, FAT32, SMB, VBOXSF... }
   MaxRun = 8;
   MaxDisk = 8;     { disques IDE, AHCI et du BIOS }
 
@@ -3301,7 +3301,7 @@ Var
   BootPartLba : LongInt;
   BootIfsBuf  : LongInt;
   BootIfsSize : LongInt;
-  BootIfsName : String;   { pilote de C: charge par OS2LDR : HPFS.IFS ou NTFS.IFS }
+  BootIfsName : String;   { pilote de C: charge par OS2LDR : HPFS.IFS, NTFS.IFS ou FAT32.IFS }
   FmtIfs      : LongInt;  { pilote demande pour formater (KrnDiskCtl 11), -1 : defaut }
 
 Function HdWait(Base : LongInt) : LongInt;
@@ -3558,9 +3558,30 @@ Begin
   NewBlk := R;
 End;
 
-{ Volumes d'un disque : partitions principales de type 07h de la table
-  du secteur 0, ou disque entier s'il commence par un secteur d'amorce
-  HPFS (sans table de partitions) }
+{ Volumes d'un disque : partitions principales de la table du secteur 0
+  (type 07h : HPFS ou NTFS ; 01h, 04h, 06h, 0Bh, 0Ch, 0Eh : FAT12, FAT16
+  et FAT32, montees par FAT32.IFS), ou disque entier s'il commence par
+  un secteur d'amorce HPFS ou FAT (sans table de partitions : cle USB
+  "superdisquette") }
+
+{ Le secteur en HdBuf est-il un secteur d'amorce FAT (et non un MBR) ?
+  Saut EBh/E9h, 512 octets par secteur, secteurs par cluster puissance
+  de 2, 1 a 4 FAT, nom "FAT" en +36h (FAT12/16) ou +52h (FAT32) }
+Function HdFatBoot : Boolean;
+Var Spc : LongInt;
+Begin
+  Spc := HdBuf[13];
+  HdFatBoot := ((HdBuf[0] = $EB) Or (HdBuf[0] = $E9)) And (HdBuf[11] = 0) And (HdBuf[12] = 2) And
+               (Spc > 0) And ((Spc And (Spc - 1)) = 0) And (HdBuf[16] >= 1) And (HdBuf[16] <= 4) And
+               (((HdBuf[54] = Ord('F')) And (HdBuf[55] = Ord('A')) And (HdBuf[56] = Ord('T'))) Or
+                ((HdBuf[82] = Ord('F')) And (HdBuf[83] = Ord('A')) And (HdBuf[84] = Ord('T'))));
+End;
+
+{ Type de partition reconnu (HPFS/NTFS, FAT) }
+Function PartTypeOk(T : LongInt) : Boolean;
+Begin
+  PartTypeOk := (T = 7) Or (T = 1) Or (T = 4) Or (T = 6) Or (T = $0B) Or (T = $0C) Or (T = $0E);
+End;
 Procedure ScanDisk(Dk : LongInt);
 Var B, I, E, T, S, N, Base, Ctrl, Sectors : LongInt; Found, Slave : Boolean;
 Begin
@@ -3580,6 +3601,12 @@ Begin
     Blks[B].PType := 7;
     Found := True;
   End
+  Else If HdFatBoot And (HdBuf[510] = $55) And (HdBuf[511] = $AA) Then
+  Begin
+    { disque entier en FAT (sans table de partitions) }
+    If HdBuf[82] = Ord('F') Then Blks[B].PType := $0C Else Blks[B].PType := 6;
+    Found := True;
+  End
   Else If (HdBuf[510] = $55) And (HdBuf[511] = $AA) Then
   Begin
     Dec(NBlk);
@@ -3589,7 +3616,7 @@ Begin
       T := Mem[0:E + 4];
       S := MemL[0:E + 8];
       N := MemL[0:E + 12];
-      If (T = 7) And (N > 0) And (S + N <= Sectors) Then
+      If PartTypeOk(T) And (N > 0) And (S + N <= Sectors) Then
       Begin
         B := NewBlk;
         If B >= 0 Then
@@ -3606,13 +3633,13 @@ Begin
   If Found Then
   Begin
     If Base >= BiosTag Then
-      KLog('Disque du BIOS ' + HexStr(Base - BiosTag, 2) + 'h : ' + IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.')
+      KLog('Disque du BIOS ' + HexStr(Base - BiosTag, 2) + 'h : ' + IntStr(Sectors Div 2048) + ' Mo, volume(s) HPFS, NTFS ou FAT.')
     Else If Base >= AhciTag Then
       KLog('Disque SATA (AHCI, port ' + IntStr(Base - AhciTag) + ') : ' +
-           IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.')
+           IntStr(Sectors Div 2048) + ' Mo, volume(s) HPFS, NTFS ou FAT.')
     Else
       KLog('Disque IDE ' + HexStr(Base, 3) + 'h ' + IntStr(Ord(Slave)) + ' : ' +
-           IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.');
+           IntStr(Sectors Div 2048) + ' Mo, volume(s) HPFS, NTFS ou FAT.');
   End;
 End;
 
@@ -10051,8 +10078,9 @@ Begin
     A := LongInt(@IfsInfo);
     MemL[0:A] := D;
     MemL[0:A + 4] := LongInt(@IfsName2);
+    MemL[0:A + 8] := Blks[B].Start;           { debut de la partition (FAT32 : BPB) }
     IfsArgs4(0, 3, $8000, A);
-    IfsArgs8(8, LongInt(@IfsCnt), 0, 0);
+    IfsArgs8(12, LongInt(@IfsCnt), 0, 0);
     IfsArg[8] := LongInt(@IfsCnt);
     R := IfsCall(Ifss[FI].FFsCtl, 9);
     If R = 0 Then
@@ -23893,6 +23921,7 @@ BEGIN
     BootIfsSize := MemL[0:BootInfo + $44];
     { +48h = 'N' : la partition d'amorcage est en NTFS (NTFS.IFS) }
     If Mem[0:BootInfo + $48] = Ord('N') Then BootIfsName := 'NTFS.IFS';
+    If Mem[0:BootInfo + $48] = Ord('F') Then BootIfsName := 'FAT32.IFS';
     If BootIfsSize > 0 Then
     Begin
       BootIfsBuf := KAlloc(BootIfsSize);

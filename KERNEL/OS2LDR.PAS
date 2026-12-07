@@ -38,7 +38,8 @@ Program OS2LDR;
     +34 'HD' (4448h) : demarrage d'un disque dur (ecrit par le MBR)
     +38 debut de la partition d'amorcage  +3C sa taille (secteurs)
     +40 adresse de HPFS.IFS charge en memoire  +44 sa taille
-    +48 'N' : c'est NTFS.IFS (partition d'amorcage en NTFS)
+    +48 'N' : c'est NTFS.IFS (partition d'amorcage en NTFS) ; 'F' : c'est
+        FAT32.IFS (partition d'amorcage en FAT32)
   GDT temporaire en 0000:0A00, GDTR en 0000:0A20, code de transition
   32 bits en 0000:0A40.
 
@@ -49,7 +50,16 @@ Program OS2LDR;
   1 ('OS20BOOT', nombre d'entrees, puis des entrees de 32 octets en +16 :
   nom ASCIIZ de 16 octets, LBA, taille), OS2KRNL, et HPFS.IFS (ou
   NTFS.IFS) qu'il recopie en 00600000h pour que le noyau puisse monter C:
-  (partition active, HPFS ou NTFS) avant de lire ses fichiers. }
+  (partition active, HPFS ou NTFS) avant de lire ses fichiers.
+
+  Demarrage d'une partition FAT32 : le code d'amorcage ecrit par
+  FAT32.IFS dans le secteur d'amorce de la partition (charge par
+  n'importe quel MBR) trouve OS2LDR dans la racine, le charge en
+  2000:0000 et met 'FT' en +34 et le debut de la partition en +38.
+  OS2LDR lit alors le BPB de la partition et cherche OS2KRNL et
+  FAT32.IFS dans la racine FAT32 (chaines de clusters suivies dans la
+  FAT), puis met 'HD' en +34 et 'F' en +48 : le noyau monte la
+  partition en C: par FAT32.IFS, comme pour un disque installe. }
 
 {$S-,R-,I-}
 
@@ -59,6 +69,7 @@ Const
   ZeroSeg   = $4000;          { 32 Ko de zeros (40000h)                 }
   Staging   = $00400000;      { zone de transit du fichier OS2KRNL      }
   IfsAddr   = $00600000;      { HPFS.IFS (demarrage d'un disque dur)    }
+  FatSeg    = $4800;          { secteur de la FAT (demarrage FAT32)     }
   Info      = $0500;
   E820Tab   = $0600;
   E820Max   = 40;
@@ -92,6 +103,13 @@ Var
   ContVal    : LongInt;       { valeur de continuation E820 (EBX) }
   HdMode     : Boolean;       { demarrage d'un disque dur (zone d'amorcage) }
   SecSize    : LongInt;       { 2048 (CD-ROM) ou 512 (disque dur) }
+  FatMode    : Boolean;       { demarrage d'une partition FAT32 ('FT') }
+  FatSpc     : Word;          { secteurs par cluster }
+  FatLba     : LongInt;       { premier secteur de la FAT }
+  DataLba    : LongInt;       { premier secteur du cluster 2 }
+  FatRoot    : LongInt;       { premier cluster de la racine }
+  FatCached  : LongInt;       { secteur de la FAT present en FatSeg }
+  FileClus   : LongInt;       { premier cluster du fichier trouve }
 
 { ------------------------------------------------------------------ }
 { Affichage par le BIOS                                              }
@@ -225,9 +243,100 @@ Begin
     End;
 End;
 
+{ --- partition FAT32 (demarrage par le secteur d'amorce FAT32) --- }
+
+{ BPB de la partition (debut en +38h du bloc d'information) }
+Procedure FatInit;
+Var Part, Tot : LongInt; NF : Word;
+Begin
+  Part := GetD(0, Info + $38);
+  If Not ReadSector(Part, BufSeg) Then Fatal('erreur de lecture du secteur d''amorce FAT32');
+  FatSpc := Mem[BufSeg:13];
+  NF := Mem[BufSeg:16];
+  If (MemW[BufSeg:11] <> 512) Or (FatSpc = 0) Or (FatSpc > 64) Or (NF = 0) Or (MemW[BufSeg:22] <> 0) Then
+    Fatal('partition FAT32 invalide');
+  FatLba := Part + MemW[BufSeg:14];
+  DataLba := FatLba + LongInt(NF) * GetD(BufSeg, 36);
+  FatRoot := GetD(BufSeg, 44);
+  Tot := GetD(BufSeg, 32);
+  MemW[0:Info + $3C] := Word(Tot); MemW[0:Info + $3E] := Word(Tot Shr 16);
+  MemW[0:Info + 8] := 512; MemW[0:Info + 10] := 0;
+  FatCached := -1;
+End;
+
+Function ClusLba(C : LongInt) : LongInt;
+Begin
+  ClusLba := DataLba + (C - 2) * FatSpc;
+End;
+
+{ Cluster suivant dans la FAT ; 0 a la fin de la chaine }
+Function FatNext(C : LongInt) : LongInt;
+Var Sec : LongInt; Ofs : Word;
+Begin
+  Sec := FatLba + (C Shr 7);
+  Ofs := Word(C And 127) * 4;
+  If Sec <> FatCached Then
+  Begin
+    If Not ReadSector(Sec, FatSeg) Then Fatal('erreur de lecture de la FAT');
+    FatCached := Sec;
+  End;
+  C := GetD(FatSeg, Ofs) And $0FFFFFFF;
+  If (C < 2) Or (C >= $0FFFFFF7) Then C := 0;
+  FatNext := C;
+End;
+
+{ Chercher Name (8.3) dans la racine FAT32 }
+Procedure FindFatFile(Const Name : String);
+Var N83 : String[11]; I, J, K : Integer; C, Guard : LongInt; Ofs : Word; Ok, Stop : Boolean;
+Begin
+  Found := False;
+  N83 := '           ';
+  J := 1;
+  For I := 1 To Length(Name) Do
+    If Name[I] = '.' Then J := 9
+    Else If J <= 11 Then
+    Begin
+      N83[J] := UpCase(Name[I]);
+      Inc(J);
+    End;
+  C := FatRoot;
+  Guard := 0;
+  Stop := False;
+  While (C >= 2) And (Not Found) And (Not Stop) And (Guard < 65536) Do
+  Begin
+    If Not ReadSectors(ClusLba(C), FatSpc, BufSeg) Then Fatal('erreur de lecture du repertoire FAT32');
+    For K := 0 To FatSpc * 16 - 1 Do
+      If (Not Found) And (Not Stop) Then
+      Begin
+        Ofs := K * 32;
+        If Mem[BufSeg:Ofs] = 0 Then Stop := True
+        Else If (Mem[BufSeg:Ofs] <> $E5) And ((Mem[BufSeg:Ofs + 11] And $18) = 0) Then
+        Begin
+          Ok := True;
+          For I := 1 To 11 Do
+            If Chr(Mem[BufSeg:Ofs + I - 1]) <> N83[I] Then Ok := False;
+          If Ok Then
+          Begin
+            FileClus := LongInt(MemW[BufSeg:Ofs + 20]) * 65536 + MemW[BufSeg:Ofs + 26];
+            FileSize := GetD(BufSeg, Ofs + 28);
+            FileLba := 0;
+            Found := True;
+          End;
+        End;
+      End;
+    C := FatNext(C);
+    Inc(Guard);
+  End;
+End;
+
 Procedure FindFile(Const Name : String);
 Var Sector, NSect : LongInt; Ofs, RecLen : Word;
 Begin
+  If FatMode Then
+  Begin
+    FindFatFile(Name);
+    Exit;
+  End;
   If HdMode Then
   Begin
     FindBootFile(Name);
@@ -468,8 +577,25 @@ Var
 
 { fichier FileLba / FileSize -> memoire etendue (blocs de 32 Ko) }
 Procedure ReadFileTo(Dst : LongInt; Const What : String);
-Var N : Word;
+Var N : Word; C, P, Cb : LongInt;
 Begin
+  If FatMode Then
+  Begin
+    { chaine de clusters, un cluster (32 Ko au plus) a la fois }
+    Cb := LongInt(FatSpc) * 512;
+    C := FileClus;
+    P := 0;
+    While (P < FileSize) And (C >= 2) Do
+    Begin
+      If Not ReadSectors(ClusLba(C), FatSpc, BufSeg) Then Fatal('erreur de lecture de ' + What);
+      ExtCopy(LongInt(BufSeg) * 16, Dst + P, Cb);
+      P := P + Cb;
+      If (P And 32767) = 0 Then PutC('.');
+      C := FatNext(C);
+    End;
+    If P < FileSize Then Fatal(What + ' : chaine de clusters trop courte');
+    Exit;
+  End;
   NSectors := (FileSize + SecSize - 1) Div SecSize;
   Sector := 0;
   While Sector < NSectors Do
@@ -483,19 +609,30 @@ Begin
   End;
 End;
 
-{ demarrage d'un disque dur : pilote de C: (HPFS.IFS, sinon NTFS.IFS) en
-  memoire pour le noyau ; +48h = 'N' quand c'est NTFS.IFS }
+{ demarrage d'un disque dur : pilote de C: (HPFS.IFS, sinon NTFS.IFS,
+  sinon FAT32.IFS ; toujours FAT32.IFS au demarrage d'une partition
+  FAT32) en memoire pour le noyau ; +48h = 'N' quand c'est NTFS.IFS,
+  'F' quand c'est FAT32.IFS }
 Procedure LoadBootIfs;
 Begin
   Mem[0:Info + $48] := 0;
-  FindFile('HPFS.IFS');
+  If FatMode Then Found := False Else FindFile('HPFS.IFS');
   If Found Then ReadFileTo(IfsAddr, 'HPFS.IFS')
   Else
   Begin
-    FindFile('NTFS.IFS');
-    If Not Found Then Fatal('HPFS.IFS ou NTFS.IFS introuvable dans la zone d''amorcage');
-    ReadFileTo(IfsAddr, 'NTFS.IFS');
-    Mem[0:Info + $48] := Ord('N');
+    If FatMode Then Found := False Else FindFile('NTFS.IFS');
+    If Found Then
+    Begin
+      ReadFileTo(IfsAddr, 'NTFS.IFS');
+      Mem[0:Info + $48] := Ord('N');
+    End
+    Else
+    Begin
+      FindFile('FAT32.IFS');
+      If Not Found Then Fatal('HPFS.IFS, NTFS.IFS ou FAT32.IFS introuvable');
+      ReadFileTo(IfsAddr, 'FAT32.IFS');
+      Mem[0:Info + $48] := Ord('F');
+    End;
   End;
   MemW[0:Info + $40] := Word(IfsAddr); MemW[0:Info + $42] := Word(IfsAddr Shr 16);
   MemW[0:Info + $44] := Word(FileSize); MemW[0:Info + $46] := Word(FileSize Shr 16);
@@ -606,7 +743,8 @@ BEGIN
   If MemW[0:Info] <> $424F Then Fatal('bloc d''information d''amorcage absent');
   RootLba := GetD(0, Info + 4);
   RootSize := GetD(0, Info + 8);
-  HdMode := MemW[0:Info + $34] = $4448;
+  FatMode := MemW[0:Info + $34] = $5446;
+  HdMode := (MemW[0:Info + $34] = $4448) Or FatMode;
   If HdMode Then SecSize := 512
   Else
   Begin
@@ -618,8 +756,11 @@ BEGIN
   For I := 0 To 16383 Do MemW[ZeroSeg:I * 2] := 0;
   EnableA20;
   ReadMemoryMap;
+  If FatMode Then FatInit;
   LoadKernel;
   If HdMode Then LoadBootIfs;
+  { le noyau voit un demarrage de disque dur ordinaire }
+  If FatMode Then MemW[0:Info + $34] := $4448;
   { A20 : les copies INT 15h/87h ont pu la couper (BIOS de VirtualBox) }
   EnableA20;
   If Not A20On Then PutS(' A20 ?');

@@ -36,7 +36,10 @@ Program INSTALL;
     4. Formatage : HPFS (par defaut ; FS_FSCTL 8000h de HPFS.IFS, par le
        noyau : KrnDiskCtl 5) ou NTFS (NTFS.IFS : KrnDiskCtl 11), nom du
        volume, ou conservation des fichiers d'une partition HPFS ou NTFS
-       existante ;
+       existante ; FAT32 (FAT32.IFS : KrnDiskCtl 11, partition retypee
+       en 0Ch, ou 0Eh si le pilote a choisi FAT16 pour une petite
+       partition ; une partition 0Bh, 0Ch, 06h ou 0Eh peut aussi etre
+       choisie dans l'installation avancee) ;
     5. Composants : bureau et LaunchPad, utilitaires, programmes
        d'essai, disque virtuel, jeux et loisirs (Solitaire - Klondike,
        Echecs, Mahjongg, Sudoku... : dossier Jeux du bureau ; Astromancie
@@ -47,15 +50,16 @@ Program INSTALL;
     6. Transfert des fichiers (barre de progression aux logos OS/2) :
        copie des fichiers du CD-ROM, CONFIG.SYS du disque dur, zone
        d'amorcage (secteurs 1 et suivants du disque : repertoire
-       'OS20BOOT', OS2LDR, OS2KRNL, HPFS.IFS ou NTFS.IFS) et secteur d'amorce
+       'OS20BOOT', OS2LDR, OS2KRNL, HPFS.IFS, NTFS.IFS ou FAT32.IFS) et secteur d'amorce
        principal (KERNEL/HDBOOT.ASM : tableau MbrCode) avec la partition
        active ;
     7. Fin : retirer le CD-ROM et redemarrer ; OS/2-0 demarre alors du
-       disque dur (C: = la partition HPFS ou NTFS).
+       disque dur (C: = la partition HPFS, NTFS ou FAT32).
 
   Parametres : /AUTO (installation facile sans question, pour les
   essais), /NTFS (formater en NTFS plutot qu'en HPFS, avec /AUTO ou
   comme choix initial ; aussi SET INSTALL_FS=NTFS dans CONFIG.SYS),
+  /FAT32 (de meme pour FAT32 ; SET INSTALL_FS=FAT32),
   /LANG:xx (langue de l'assistant). }
 
 Const
@@ -89,7 +93,7 @@ Const
   ID_EASY = 101; ID_ADV = 102; ID_QUIT = 103; ID_OK = 110; ID_HELP = 111; ID_BACK = 112;
   ID_PLIST = 200; ID_PSIZE = 201; ID_PCREATE = 202; ID_PDELETE = 203; ID_PINSTALL = 205; ID_PPREV = 207;
   ID_PNEXT = 208;
-  ID_FHPFS = 300; ID_FNTFS = 301; ID_FKEEP = 302; ID_FLABEL = 303; ID_FGO = 310;
+  ID_FHPFS = 300; ID_FNTFS = 301; ID_FKEEP = 302; ID_FLABEL = 303; ID_FGO = 310; ID_FFAT = 304;
   ID_CBASE = 400; ID_CDESK = 401; ID_CUTIL = 402; ID_CTEST = 403; ID_CRAM = 404; ID_CGAMES = 405; ID_CMM = 406; ID_CNET = 407; ID_CGO = 410;
   ID_REBOOT = 600;
   ID_CHLIST = 700; ID_CHOK = 701; ID_CHCANCEL = 702;
@@ -170,6 +174,7 @@ Var
   CopyBuf : Array[0..ChunkSize - 1] Of Byte;
   Prm : Array[0..4] Of LongInt;
   TgtNtfs : Boolean;             { partition cible en NTFS (sinon HPFS) }
+  TgtFat : Boolean;              { partition cible en FAT32 (FAT32.IFS) }
   BootLbaT, BootSizeT : Array[0..2] Of LongInt;
 
 { --- DOSCALLS.DLL et noyau --- }
@@ -853,6 +858,13 @@ Begin
   WriteTable := DiskRW(D, 0, 1, LongInt(@Mbr), True) = 0;
 End;
 
+{ partition ou OS/2-0 peut s'installer : 07h (HPFS, NTFS), 0Bh et 0Ch
+  (FAT32), 06h et 0Eh (FAT16 de plus de 32 Mo), reformatees au choix }
+Function PartUsable(T : LongInt) : Boolean;
+Begin
+  PartUsable := (T = 7) Or (T = $0B) Or (T = $0C) Or (T = 6) Or (T = $0E);
+End;
+
 Function PartTypeName(T : LongInt) : String;
 Begin
   Case T Of
@@ -1155,7 +1167,7 @@ End;
 { systeme de fichiers de la partition cible (textes) }
 Function FsTxt : String;
 Begin
-  If TgtNtfs Then FsTxt := 'NTFS' Else FsTxt := 'HPFS';
+  If TgtFat Then FsTxt := 'FAT32' Else If TgtNtfs Then FsTxt := 'NTFS' Else FsTxt := 'HPFS';
 End;
 
 { fichiers de C:\Pfx (Pfx = '' pour la racine du CD-ROM, ou 'NOM\' pour un
@@ -1280,18 +1292,23 @@ Begin
         Hw := Check(30, 110, ID_FHPFS, L('HPFS - syst'#138'me de fichiers haute performance (recommand'#130')',
                     'HPFS - High Performance File System (recommended)', 'HPFS - High Performance File System (empfohlen)',
                     'HPFS - sistema de archivos de alto rendimiento', 'HPFS - file system ad alte prestazioni',
-                    'HPFS - sistem skedar'#137'sh me performanc'#137' t'#137' lart'#137), Not TgtNtfs,
+                    'HPFS - sistem skedar'#137'sh me performanc'#137' t'#137' lart'#137), Not TgtNtfs And Not TgtFat,
                     BS_AUTORADIOBUTTON Or WS_GROUP);
         Hw := Check(30, 134, ID_FNTFS, L('NTFS - partage avec Windows et Linux (NTFS.IFS)',
                     'NTFS - shared with Windows and Linux (NTFS.IFS)', 'NTFS - mit Windows und Linux teilbar (NTFS.IFS)',
                     'NTFS - compartido con Windows y Linux (NTFS.IFS)', 'NTFS - condiviso con Windows e Linux (NTFS.IFS)',
-                    'NTFS - i ndar'#137' me Windows dhe Linux (NTFS.IFS)'), TgtNtfs, BS_AUTORADIOBUTTON);
-        Hw := Check(30, 170, ID_FKEEP, L('Ne pas formater : conserver les fichiers de la partition (HPFS ou NTFS)',
-                    'Do not format: keep the files of the partition (HPFS or NTFS)', 'Nicht formatieren: Dateien behalten',
+                    'NTFS - i ndar'#137' me Windows dhe Linux (NTFS.IFS)'), TgtNtfs And Not TgtFat, BS_AUTORADIOBUTTON);
+        Hw := Check(30, 158, ID_FFAT, L('FAT32 - lisible partout : DOS, Windows, Linux (FAT32.IFS)',
+                    'FAT32 - readable everywhere: DOS, Windows, Linux (FAT32.IFS)',
+                    'FAT32 - '#129'berall lesbar: DOS, Windows, Linux (FAT32.IFS)',
+                    'FAT32 - legible en DOS, Windows y Linux (FAT32.IFS)', 'FAT32 - leggibile da DOS, Windows e Linux (FAT32.IFS)',
+                    'FAT32 - lexohet nga DOS, Windows, Linux (FAT32.IFS)'), TgtFat, BS_AUTORADIOBUTTON);
+        Hw := Check(30, 190, ID_FKEEP, L('Ne pas formater : garder les fichiers existants (HPFS, NTFS, FAT32)',
+                    'Do not format: keep the existing files (HPFS, NTFS, FAT32)', 'Nicht formatieren: Dateien behalten',
                     'No formatear: conservar los archivos', 'Non formattare: conservare i file',
                     'Mos e formato: ruaj skedar'#137't'), False, BS_AUTOCHECKBOX);
         If TgtDrive < 2 Then Dummy := WinEnableWindow(Hw, 0);
-        Hw := AddCtl(WC_ENTRYFIELD, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, 30 + 20 * 8, 210, 140, 22, ID_FLABEL,
+        Hw := AddCtl(WC_ENTRYFIELD, WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN, 30 + 20 * 8, 226, 140, 22, ID_FLABEL,
                      'OS2-0');
         Hw := Button(40, CH - 40, 0, ID_FGO, L('Formater', 'Format', 'Formatieren', 'Formatear', 'Formatta', 'Formato'));
         Dummy := WinSetFocus(HWND_DESKTOP, Hw);
@@ -1491,16 +1508,16 @@ Begin
   TextAt(Hps, 30, 20, S, CLR_BLACK, CLR_PALEGRAY);
   TextAt(Hps, 30, 80, L('Syst'#138'me de fichiers :', 'File system:', 'Dateisystem:', 'Sistema de archivos:',
          'File system:', 'Sistemi i skedar'#137've:'), CLR_DARKBLUE, CLR_PALEGRAY);
-  TextAt(Hps, 30, 213, L('Nom du volume :', 'Volume label:', 'Datentr'#132'gername:', 'Etiqueta:', 'Etichetta:',
+  TextAt(Hps, 30, 229, L('Nom du volume :', 'Volume label:', 'Datentr'#132'gername:', 'Etiqueta:', 'Etichetta:',
          'Emri i v'#137'llimit:'), CLR_BLACK, CLR_PALEGRAY);
-  H := WrapAt(Hps, 30, 250, (CW - 60) Div 8, L(
+  H := WrapAt(Hps, 30, 262, (CW - 60) Div 8, L(
     'Attention : le formatage efface toutes les donn'#130'es de la partition.',
     'Warning: formatting erases all the data on the partition.',
     'Achtung: Formatieren l'#148'scht alle Daten der Partition.',
     'Atenci'#162'n: el formateo borra todos los datos de la partici'#162'n.',
     'Attenzione: la formattazione cancella tutti i dati della partizione.',
     'Kujdes: formatimi fshin t'#137' gjitha t'#137' dh'#137'nat e ndarjes.'), CLR_DARKRED);
-  If StatusMsg <> '' Then H := WrapAt(Hps, 30, 290, (CW - 60) Div 8, StatusMsg, CLR_DARKBLUE);
+  If StatusMsg <> '' Then H := WrapAt(Hps, 30, 300, (CW - 60) Div 8, StatusMsg, CLR_DARKBLUE);
 End;
 
 Procedure PaintComp(Hps : LongInt);
@@ -1817,7 +1834,7 @@ Begin
         End;
       End;
     ID_PINSTALL :
-      If (R >= 0) And (R < NRow) And (RowKind[R] = 0) And (PType[RowA[R]] = 7) Then
+      If (R >= 0) And (R < NRow) And (RowKind[R] = 0) And PartUsable(PType[RowA[R]]) Then
       Begin
         E := RowA[R];
         If FirstUsed < MinFree Then
@@ -1847,7 +1864,7 @@ End;
 
 { formatage (ou montage si les fichiers sont conserves) de la partition }
 Function DoFormat(Keep : Boolean; Lbl : String) : Boolean;
-Var R : LongInt; Fs : Array[0..7] Of Byte;
+Var R, T : LongInt; Fs : Array[0..7] Of Byte;
 Begin
   DoFormat := False;
   If Keep And (TgtDrive >= 2) Then
@@ -1855,9 +1872,16 @@ Begin
     { fichiers conserves : le systeme de fichiers est celui de la
       partition (signature "NTFS    " du secteur d'amorce) }
     TgtNtfs := False;
+    TgtFat := False;
     If DiskRW(DiskCur, TgtStart, 1, LongInt(@CopyBuf), False) = 0 Then
+    Begin
       TgtNtfs := (CopyBuf[3] = Ord('N')) And (CopyBuf[4] = Ord('T')) And (CopyBuf[5] = Ord('F')) And
                  (CopyBuf[6] = Ord('S'));
+      { FAT : "FAT" a l'octet 82 (FAT32) ou 54 (FAT12/16) du BPB }
+      TgtFat := ((CopyBuf[82] = Ord('F')) And (CopyBuf[83] = Ord('A')) And (CopyBuf[84] = Ord('T'))) Or
+                ((CopyBuf[54] = Ord('F')) And (CopyBuf[55] = Ord('A')) And (CopyBuf[56] = Ord('T')));
+      If TgtFat Then TgtNtfs := False;
+    End;
     DoFormat := True;
     Exit;
   End;
@@ -1870,12 +1894,37 @@ Begin
     Prm[4] := LongInt(@Fs);
     R := KDisk(11, DiskCur, LongInt(@Prm));
   End
+  Else If TgtFat Then
+  Begin
+    { formatage par FAT32.IFS (FAT32, ou FAT16 sous 33 Mo environ) }
+    Fs[0] := Ord('F'); Fs[1] := Ord('A'); Fs[2] := Ord('T'); Fs[3] := Ord('3'); Fs[4] := Ord('2'); Fs[5] := 0;
+    Prm[4] := LongInt(@Fs);
+    R := KDisk(11, DiskCur, LongInt(@Prm));
+  End
   Else R := KDisk(5, DiskCur, LongInt(@Prm));
   If (R = 0) And (Prm[3] >= 3) Then
   Begin
     TgtDrive := Prm[3];
     Formatted := 1;
     DoFormat := True;
+    { type de la partition : 07h (HPFS, NTFS), 0Ch (FAT32 LBA) ou 0Eh
+      (FAT16 LBA), d'apres le secteur d'amorce ecrit par le pilote }
+    If (TgtEntry >= 0) And (TgtEntry <= 3) Then
+    Begin
+      ReadTable(DiskCur);
+      T := 7;
+      If TgtFat Then
+      Begin
+        T := $0C;
+        If DiskRW(DiskCur, TgtStart, 1, LongInt(@CopyBuf), False) = 0 Then
+          If (CopyBuf[82] <> Ord('F')) Or (CopyBuf[86] <> Ord('2')) Then T := $0E;
+      End;
+      If (PStart[TgtEntry] = TgtStart) And (PType[TgtEntry] <> T) Then
+      Begin
+        PType[TgtEntry] := T;
+        If Not WriteTable(DiskCur, False) Then;
+      End;
+    End;
   End
   Else CopyErr := L('Le formatage a '#130'chou'#130' (erreur ', 'Formatting failed (error ', 'Formatieren fehlgeschlagen (Fehler ',
                     'Error al formatear (error ', 'Formattazione non riuscita (errore ', 'Formatimi d'#137'shtoi (gabim ') +
@@ -1979,7 +2028,12 @@ Begin
   { pilote de C: en premier (/AUTOCHECK:C), puis l'autre : HPFS.IFS et
     NTFS.IFS lisent et ecrivent les partitions 07h de l'un et l'autre
     systeme ; le disque virtuel est en HPFS }
-  If TgtNtfs Then
+  If TgtFat Then
+  Begin
+    WLine(H, 'IFS=C:\FAT32.IFS /CACHE:64 /AUTOCHECK:C');
+    S := 'IFS=C:\HPFS.IFS /CACHE:64';
+  End
+  Else If TgtNtfs Then
   Begin
     WLine(H, 'IFS=C:\NTFS.IFS /AUTOCHECK:C');
     S := 'IFS=C:\HPFS.IFS /CACHE:64';
@@ -1988,6 +2042,8 @@ Begin
   If OptRam <> 0 Then S := S + ' /RAMDISK:4096';
   WLine(H, S);
   If Not TgtNtfs Then WLine(H, 'IFS=C:\NTFS.IFS');
+  { FAT32.IFS : partitions FAT12, FAT16 et FAT32 des autres systemes }
+  If Not TgtFat Then WLine(H, 'IFS=C:\FAT32.IFS /CACHE:64');
   WLine(H, 'SET COMSPEC=C:\CMD.EXE');
   WLine(H, 'SET PATH=C:\;');
   WLine(H, 'SET LANGUAGE=' + LangCode(Lang));
@@ -2052,7 +2108,7 @@ Begin
       0 : Nm := 'OS2LDR';
       1 : Nm := 'OS2KRNL';
     Else
-      If TgtNtfs Then Nm := 'NTFS.IFS' Else Nm := 'HPFS.IFS';
+      If TgtFat Then Nm := 'FAT32.IFS' Else If TgtNtfs Then Nm := 'NTFS.IFS' Else Nm := 'HPFS.IFS';
     End;
     BootSizeT[K] := -1;
     For J := 0 To NFiles - 1 Do
@@ -2083,7 +2139,7 @@ Begin
       0 : Nm := 'OS2LDR';
       1 : Nm := 'OS2KRNL';
     Else
-      If TgtNtfs Then Nm := 'NTFS.IFS' Else Nm := 'HPFS.IFS';
+      If TgtFat Then Nm := 'FAT32.IFS' Else If TgtNtfs Then Nm := 'NTFS.IFS' Else Nm := 'HPFS.IFS';
     End;
     PutZ(LongInt(@CopyBuf) + 16 + K * 32, Nm);
     WrL(LongInt(@CopyBuf) + 16 + K * 32 + 16, BootLbaT[K]);
@@ -2101,7 +2157,7 @@ Begin
       0 : Nm := 'OS2LDR';
       1 : Nm := 'OS2KRNL';
     Else
-      If TgtNtfs Then Nm := 'NTFS.IFS' Else Nm := 'HPFS.IFS';
+      If TgtFat Then Nm := 'FAT32.IFS' Else If TgtNtfs Then Nm := 'NTFS.IFS' Else Nm := 'HPFS.IFS';
     End;
     H := OpenRead('C:\' + Nm);
     If H = 0 Then
@@ -2355,16 +2411,18 @@ Begin
       Begin
         Keep := False;
         For K := 0 To NCtl - 1 Do
-          If (K = 2) And Checked(Ctl[K]) Then Keep := True;
-        { HPFS (par defaut) ou NTFS }
+          If (K = 3) And Checked(Ctl[K]) Then Keep := True;
+        { HPFS (par defaut), NTFS ou FAT32 }
         TgtNtfs := Checked(Ctl[1]);
+        TgtFat := Checked(Ctl[2]);
+        If TgtFat Then TgtNtfs := False;
         If Not Keep Then
           If Not AskYes(L('Formater la partition ? Toutes ses donn'#130'es seront perdues.',
                           'Format the partition? All its data will be lost.', 'Partition formatieren? Alle Daten gehen verloren.',
                           ''#168'Formatear la partici'#162'n? Se perder'#160'n todos los datos.',
                           'Formattare la partizione? Tutti i dati andranno persi.',
                           'T'#137' formatohet ndarja? T'#137' gjitha dh'#137'nat do t'#137' humbasin.')) Then Exit;
-        Dummy := WinQueryWindowText(Ctl[3], 12, LongInt(@NameZ2));
+        Dummy := WinQueryWindowText(Ctl[4], 12, LongInt(@NameZ2));
         StatusMsg := L('Formatage en cours, veuillez patienter...', 'Formatting, please wait...',
                        'Formatierung l'#132'uft, bitte warten...', 'Formateando, espere por favor...',
                        'Formattazione in corso, attendere...', 'Po formatohet, ju lutemi prisni...');
@@ -2523,13 +2581,15 @@ BEGIN
     P := UpStr(ParamStr(I));
     If P = '/AUTO' Then AutoMode := 1;
     If P = '/NTFS' Then TgtNtfs := True;
+    If P = '/FAT32' Then TgtFat := True;
     If Copy(P, 1, 6) = '/LANG:' Then Lang := LangOfCode(Copy(P, 7, 5));
   End;
   { SET INSTALL_FS=NTFS dans CONFIG.SYS (le PROTSHELL ne recoit pas de
     parametres) : NTFS par defaut }
   I := 0;
   If DosScanEnv(Z('INSTALL_FS'), LongInt(@I)) = 0 Then
-    If UpStr(GetZ(I)) = 'NTFS' Then TgtNtfs := True;
+    If UpStr(GetZ(I)) = 'NTFS' Then TgtNtfs := True
+    Else If UpStr(GetZ(I)) = 'FAT32' Then TgtFat := True;
   InitConfig;
   ScanDisks;
   Hab := WinInitialize(0);
