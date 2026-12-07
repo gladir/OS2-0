@@ -520,6 +520,13 @@ Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.ABP
 # (SolderRun 3.1 / 2.2.4) ; SOLDERUN /EXEMPLE ouvre un modele d'exemple
 echo "== SolderRun-BPM (OS2PC : APPS/SOLDERUN.PAS, diagrammes de flux de donnees)"
 "$W/os2pc" -Q "$ROOT/APPS/SOLDERUN.PAS" "$W/cd/SOLDERUN.EXE" > "$W/SOLDERUN.log" 2>&1 || { cat "$W/SOLDERUN.log"; exit 1; }
+# Dossier Developer Kit : Test de charge (APPS/PMETER.PAS), portage sur
+# Presentation Manager de PMETER de DEV-COOLS (tests de charge HTTP dans
+# l'esprit de JMeter) : menus d'OS/2, look & feel de Warp 3 et API d'OS/2
+# (DosCreateThread, TCPIP32.DLL) ; FDISKPM.PAS (Partitionnement des disques)
+# est a la racine et compile avec les autres programmes
+echo "== Test de charge (OS2PC : APPS/PMETER.PAS, PMETER de DEV-COOLS)"
+"$W/os2pc" -Q "$ROOT/APPS/PMETER.PAS" "$W/cd/PMETER.EXE" > "$W/PMETER.log" 2>&1 || { cat "$W/PMETER.log"; exit 1; }
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
