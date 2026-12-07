@@ -5225,9 +5225,24 @@ Begin
   KDelay(Ms);
 End;
 
+{ millisecondes de GetLocalTime : comptees depuis le changement de seconde
+  du RTC (Ticks Mod 100 n'etait pas aligne sur la seconde : l'heure pouvait
+  reculer d'une fraction de seconde, et MASM affichait une duree de 86399 s) }
+Var GltSec, GltTick0 : LongInt;
+
 Procedure GetLocalTime(P : LongInt);
+Var Ms : LongInt;
 Begin
   ReadRtc;
+  If (RtcSec <> GltSec) Or (Ticks - GltTick0 > 200) Or (Ticks < GltTick0) Then
+  Begin
+    { seconde nouvelle (ou appel apres une longue pause : phase inconnue,
+      on repart de 0, ce qui garde l'heure croissante) }
+    GltTick0 := Ticks;
+    GltSec := RtcSec;
+  End;
+  Ms := (Ticks - GltTick0) * 10;
+  If Ms > 990 Then Ms := 990;
   MemW[0:P] := RtcYear;
   MemW[0:P + 2] := RtcMonth;
   MemW[0:P + 4] := RtcDow;
@@ -5235,7 +5250,7 @@ Begin
   MemW[0:P + 8] := RtcHour;
   MemW[0:P + 10] := RtcMin;
   MemW[0:P + 12] := RtcSec;
-  MemW[0:P + 14] := (Ticks Mod 100) * 10;
+  MemW[0:P + 14] := Ms;
 End;
 
 Function ToBcd(V : LongInt) : LongInt;
@@ -18271,6 +18286,13 @@ Begin
     CurCol := Mem[0:VmRamPhys + $450];
     CurRow := Mem[0:VmRamPhys + $451];
     If CurRow > ScrRows - 1 Then CurRow := ScrRows - 1;
+  End
+  Else If (VmRamPhys <> 0) And (VmSess >= 0) And (VmSess < MaxSess) Then
+  Begin
+    { session en arriere-plan (fenetre OS/2) : son curseur memorise }
+    SCurCol[VmSess] := Mem[0:VmRamPhys + $450];
+    SCurRow[VmSess] := Mem[0:VmRamPhys + $451];
+    If SCurRow[VmSess] > ScrRows - 1 Then SCurRow[VmSess] := ScrRows - 1;
   End;
   { mode graphique au premier plan : retour au texte }
   If VgHwGfx And (Fg <> 0) Then
@@ -18307,15 +18329,35 @@ End;
 { Tache de la machine (fil 1 du processus) : creer la machine, charger
   le programme puis l'executer }
 Procedure DosMain;
-Var Err, Psp, Cs, Ip, Ss, Sp : LongInt;
+Var Err, Psp, Cs, Ip, Ss, Sp, R0, C0 : LongInt;
 Begin
   VmTask := CurTask;
+  { curseur de depart : celui de la session (CMD.EXE d'une fenetre OS/2 ou
+    d'un plein ecran), releve avant VmSetup, dont VmSetMode($83) le remet
+    a 0,0 ; sans cela, un programme DOS lance a l'invite ecrivait sur les
+    premieres lignes de l'ecran, par-dessus CMD.EXE }
+  R0 := 0; C0 := 0;
+  If (VmSess >= 0) And (VmSess < MaxSess) Then
+  Begin
+    If CurSess = VmSess Then
+    Begin
+      C0 := CurCol; R0 := CurRow;
+    End
+    Else
+    Begin
+      C0 := SCurCol[VmSess]; R0 := SCurRow[VmSess];
+    End;
+    If R0 > 24 Then R0 := 24;
+    If R0 < 0 Then R0 := 0;
+    If (C0 < 0) Or (C0 > 79) Then C0 := 0;
+  End;
   If Not VmSetup Then
   Begin
     ConPutLn('SYS0008: Memoire insuffisante pour la session DOS.');
     DosStop;
     KillCurrentProcess(8);
   End;
+  VmSetCur(0, C0, R0);
   Err := VmLoad(VmProg, VmArgs, 0, 0, 0, 0, Psp, Cs, Ip, Ss, Sp);
   If Err <> 0 Then
   Begin
