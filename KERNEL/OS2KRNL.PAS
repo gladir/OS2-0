@@ -323,6 +323,8 @@ Var
   KbdShift, KbdCtrl, KbdAlt, KbdCaps, KbdNum, KbdE0 : Boolean;
   History          : Array[0..15] Of String[127];
   HistCount        : LongInt;
+  HistOn           : Boolean;       { KEYS ON : rappel par les fleches }
+  HistLast         : String[127];   { derniere ligne (F3, meme KEYS OFF) }
   LineBuf          : String;
   LinePos          : LongInt;       { prochain caractere a rendre par ReadFile }
   LineReady        : Boolean;
@@ -364,6 +366,12 @@ Var
   KCmdLine         : Array[0..255] Of Byte;
   ExcFilter        : LongInt;
   LibPath          : String;        { LIBPATH= de CONFIG.SYS }
+  { JOIN : unite virtuelle -> repertoire (X:\REP, ou X:\ pour une
+    unite entiere) ; '' : pas d'unite virtuelle }
+  JoinTgt          : Array[0..25] Of String[80];
+  { FSACCESS (sessions DOS) : '' meme unite, '!' unite cachee, sinon
+    unite ou repertoire d'OS/2 (X:\ ou X:\REP) vu par la lettre DOS }
+  FsaTgt           : Array[0..25] Of String[80];
   NextSerial       : LongInt;       { prochain PID }
 
   { Taches (multitache) : la tache 0 est le noyau ; chaque processus a son
@@ -1584,17 +1592,31 @@ Begin
   End;
 End;
 
-{ caractere d'une touche enfoncee (comme ci-dessous ; session DOS) }
-Function VmKeyChar(Sc : LongInt) : LongInt;
-Var Ch : LongInt;
+{ Disposition du clavier (KEYB.EXE, KrnKbdCtl 6) : tables de 88 codes de
+  balayage (0 a 57 et la touche 56h des claviers a 102 touches, < > en
+  Europe) pour les plans normal, Maj et Alt Gr (Alt de droite), drapeaux
+  par touche (1/2/4 : touche morte dans le plan normal, Maj, Alt Gr ;
+  16 : lettre, Verr maj inverse les plans normal et Maj) et combinaisons
+  des touches mortes (morte, base, resultat). Sans disposition chargee :
+  KeyLow/KeyHigh (clavier americain). Les caracteres sont dans la page
+  de codes choisie par KEYB. }
+Var
+  KeyAltV    : String;                 { plan Alt Gr }
+  KeyFlg     : Array[0..87] Of Byte;
+  KbdLayOn   : Boolean;
+  KbdLayName : String[15];
+  KbdLayCp, KbdLayId, KbdDeadN : LongInt;
+  KbdDeadT   : Array[0..767] Of Byte;  { 256 combinaisons au plus }
+  KbdDeadCh  : LongInt;                { touche morte en attente }
+  KbdDeadOut : LongInt;                { touche morte a rendre avant }
+
+{ caractere de la touche Sc (< 58, ou 56h avec KEYB ; sans E0h) ; -1 :
+  touche morte retenue }
+Function KbdLayChar(Sc : LongInt) : LongInt;
+Var Ch, F, I : LongInt; Sh, AltGr : Boolean;
 Begin
-  Ch := 0;
-  If KbdE0 Then
-  Begin
-    If Sc = $1C Then Ch := 13
-    Else If Sc = $35 Then Ch := Ord('/');
-  End
-  Else If Sc < 58 Then
+  KbdDeadOut := 0;
+  If Not KbdLayOn Then
   Begin
     If KbdShift Then
     Begin
@@ -1606,17 +1628,90 @@ Begin
       Ch := Ord(KeyLowV[Sc + 1]);
       If Ch = Ord('X') Then Ch := 0;
     End;
-    Case Sc Of
-      $01 : Ch := 27;
-      $0E : Ch := 8;
-      $0F : Ch := 9;
-      $1C : Ch := 13;
-    End;
     If KbdCaps And (Chr(Ch) In ['a'..'z']) Then Ch := Ch - 32
     Else If KbdCaps And (Chr(Ch) In ['A'..'Z']) Then Ch := Ch + 32;
-    If KbdCtrl And (Chr(Ch) In ['a'..'z']) Then Ch := Ch - 96
-    Else If KbdCtrl And (Chr(Ch) In ['A'..'Z']) Then Ch := Ch - 64;
-    If KbdAlt Then Ch := 0;
+  End
+  Else
+  Begin
+    F := KeyFlg[Sc];
+    AltGr := (KbdState And $0800) <> 0;
+    Sh := KbdShift;
+    If KbdCaps And ((F And 16) <> 0) Then Sh := Not Sh;
+    If AltGr Then
+    Begin
+      Ch := Ord(KeyAltV[Sc + 1]);
+      F := F And 4;
+    End
+    Else If Sh Then
+    Begin
+      Ch := Ord(KeyHighV[Sc + 1]);
+      F := F And 2;
+    End
+    Else
+    Begin
+      Ch := Ord(KeyLowV[Sc + 1]);
+      F := F And 1;
+    End;
+    If (F <> 0) And (Ch <> 0) And Not KbdCtrl Then
+    Begin
+      { touche morte : retenue jusqu'a la touche suivante (deux de suite :
+        la premiere est rendue telle quelle) }
+      If KbdDeadCh <> 0 Then KbdDeadOut := KbdDeadCh;
+      KbdDeadCh := Ch;
+      If KbdDeadOut <> 0 Then
+      Begin
+        KbdDeadCh := 0;
+        KbdLayChar := KbdDeadOut;
+        KbdDeadOut := 0;
+        Exit;
+      End;
+      KbdLayChar := -1;
+      Exit;
+    End;
+    If KbdDeadCh <> 0 Then
+    Begin
+      If Ch = 32 Then Ch := KbdDeadCh
+      Else If Ch <> 0 Then
+      Begin
+        I := 0;
+        While (I < KbdDeadN) And Not ((KbdDeadT[I * 3] = KbdDeadCh) And (KbdDeadT[I * 3 + 1] = Ch)) Do Inc(I);
+        If I < KbdDeadN Then Ch := KbdDeadT[I * 3 + 2] Else KbdDeadOut := KbdDeadCh;
+      End;
+      KbdDeadCh := 0;
+    End;
+    If AltGr Then
+    Begin
+      KbdLayChar := Ch;
+      Exit;
+    End;
+  End;
+  Case Sc Of
+    $01 : Ch := 27;
+    $0E : Ch := 8;
+    $0F : Ch := 9;
+    $1C : Ch := 13;
+  End;
+  If KbdCtrl And (Chr(Ch) In ['a'..'z']) Then Ch := Ch - 96
+  Else If KbdCtrl And (Chr(Ch) In ['A'..'Z']) Then Ch := Ch - 64;
+  If KbdAlt Then Ch := 0;
+  KbdLayChar := Ch;
+End;
+
+{ caractere d'une touche enfoncee (comme ci-dessous ; session DOS) ;
+  -1 : touche morte retenue }
+Function VmKeyChar(Sc : LongInt) : LongInt;
+Var Ch : LongInt;
+Begin
+  Ch := 0;
+  If KbdE0 Then
+  Begin
+    If Sc = $1C Then Ch := 13
+    Else If Sc = $35 Then Ch := Ord('/');
+  End
+  Else If (Sc < 58) Or ((Sc = $56) And KbdLayOn) Then
+  Begin
+    Ch := KbdLayChar(Sc);
+    KbdDeadOut := 0;
   End;
   VmKeyChar := Ch;
 End;
@@ -1727,7 +1822,8 @@ Begin
     Else If (Sc <> 0) And (Up = 0) Then
     Begin
       If (Sc = $52) And (KbdE0 Or Not KbdNum Or KbdShift) Then KbdState := KbdState Xor $0080;
-      DosKeyIn(False, Sc, KbdE0, VmKeyChar(Sc));
+      Ch := VmKeyChar(Sc);
+      If Ch >= 0 Then DosKeyIn(False, Sc, KbdE0, Ch);
     End;
     If Toggle Then KbdLeds;
     KbdE0 := False;
@@ -1758,29 +1854,20 @@ Begin
       If Sc = $1C Then Ch := 13
       Else If Sc = $35 Then Ch := Ord('/');
     End
-    Else If Sc < 58 Then
+    Else If (Sc < 58) Or ((Sc = $56) And KbdLayOn) Then
     Begin
-      If KbdShift Then
+      Ch := KbdLayChar(Sc);
+      If Ch < 0 Then
       Begin
-        Ch := Ord(KeyHighV[Sc + 1]);
-        If Ch = Ord('x') Then Ch := 0;
-      End
-      Else
+        { touche morte (KEYB) : rien avant la touche suivante }
+        KbdE0 := False;
+        Exit;
+      End;
+      If KbdDeadOut <> 0 Then
       Begin
-        Ch := Ord(KeyLowV[Sc + 1]);
-        If Ch = Ord('X') Then Ch := 0;
+        KbdPushX((Sc Shl 8) Or KbdDeadOut, KbdState Or Ext);
+        KbdDeadOut := 0;
       End;
-      Case Sc Of
-        $01 : Ch := 27;
-        $0E : Ch := 8;
-        $0F : Ch := 9;
-        $1C : Ch := 13;
-      End;
-      If KbdCaps And (Chr(Ch) In ['a'..'z']) Then Ch := Ch - 32
-      Else If KbdCaps And (Chr(Ch) In ['A'..'Z']) Then Ch := Ch + 32;
-      If KbdCtrl And (Chr(Ch) In ['a'..'z']) Then Ch := Ch - 96
-      Else If KbdCtrl And (Chr(Ch) In ['A'..'Z']) Then Ch := Ch - 64;
-      If KbdAlt Then Ch := 0;
     End
     Else If (Sc >= $47) And (Sc <= $53) And KbdNum And Not KbdShift Then
     Begin
@@ -1815,6 +1902,10 @@ Var N, X : LongInt;
 Begin
   KeyLowV := KeyLow;
   KeyHighV := KeyHigh;
+  KeyAltV := '';
+  KbdLayOn := False; KbdLayName := 'US'; KbdLayCp := 437; KbdLayId := 103;
+  KbdDeadN := 0; KbdDeadCh := 0; KbdDeadOut := 0;
+  HistOn := True; HistLast := '';
   KbdHead := 0; KbdTail := 0;
   KbdState := 0; KbdMode := 0; KbdE1 := 0;
   KbdMonOn := False; KbdMonPid := 0; MonKHead := 0; MonKTail := 0;
@@ -1855,7 +1946,8 @@ Begin
 End;
 
 { Editeur de ligne : saisie avec echo, retour arriere, fleches gauche et
-  droite, Debut, Fin, Suppr, Echap, historique (fleches haut et bas) }
+  droite, Debut, Fin, Suppr, Echap, historique (fleches haut et bas, avec
+  KEYS ON : KrnTaskCtl 98/99), F3 (derniere ligne) }
 Procedure ReadLine(Var S : String);
 Var
   K, Ch, Sc, Pos, I, StartRow, StartCol, HistIdx, OldLen, EPos : LongInt;
@@ -1951,13 +2043,18 @@ Begin
         $47 : Begin Pos := 0; Redraw End;                               { Debut }
         $4F : Begin Pos := Length(S); Redraw End;                       { Fin }
         $53 : If Pos < Length(S) Then Begin Delete(S, Pos + 1, 1); Redraw End;
-        $48 : If HistIdx > 0 Then                                       { haut }
+        $3D : If Length(HistLast) > Length(S) Then                      { F3 }
+              Begin
+                S := S + Copy(HistLast, Length(S) + 1, 255); Pos := Length(S);
+                Redraw;
+              End;
+        $48 : If HistOn And (HistIdx > 0) Then                          { haut }
               Begin
                 Dec(HistIdx);
                 S := History[HistIdx]; Pos := Length(S);
                 Redraw;
               End;
-        $50 : If HistIdx < HistCount Then                               { bas }
+        $50 : If HistOn And (HistIdx < HistCount) Then                  { bas }
               Begin
                 Inc(HistIdx);
                 If HistIdx = HistCount Then S := '' Else S := History[HistIdx];
@@ -1978,7 +2075,8 @@ Begin
   If Not SerEcho Then
     For I := 1 To Length(S) Do SerialPut(S[I]);
   ConPutS(#13#10);
-  If S <> '' Then
+  If S <> '' Then HistLast := S;
+  If (S <> '') And HistOn And ((HistCount = 0) Or (History[HistCount - 1] <> S)) Then
   Begin
     If HistCount = 16 Then
     Begin
@@ -2230,9 +2328,18 @@ End;
   (bits 10h a 80h de V, voyants mis a jour) ; 2 mode (1 changements
   d'etat, 2 relachements ; rend l'ancien) ; 3 vider le tampon ;
   4 nombre de touches en attente ; 5 code de touche V (jeu 1, E0h
-  avant une touche etendue) traite comme une frappe du clavier }
+  avant une touche etendue) traite comme une frappe du clavier ;
+  6 disposition du clavier (KEYB) : V = 0 clavier americain, sinon bloc :
+  +0 plan normal, +88 Maj, +176 Alt Gr (88 octets chacun, indices = codes
+  de balayage 0 a 87, 0 = rien), +264 drapeaux (88 octets : 1/2/4 touche
+  morte, 16 lettre), +352 nombre N de combinaisons (<= 256), +356 page de
+  codes, +360 identificateur du clavier (/ID), +364 nom (ASCIIZ, 16
+  octets), +380 N fois (morte, base, resultat) ; 7 disposition courante dans V (24 octets : nom ASCIIZ en
+  +0, page de codes en +16, identificateur en +20) ; rend 1 si une
+  disposition de KEYB est chargee ; 8 caractere (plan normal) du code de
+  balayage V (lettres des mnemoniques Alt+lettre de PM) }
 Function KrnKbdCtl(Op, V : LongInt) : LongInt;
-Var R : LongInt;
+Var R, I : LongInt;
 Begin
   R := 0;
   Case Op Of
@@ -2261,6 +2368,61 @@ Begin
             popfd
           end;
           R := 1;
+        End;
+    6 : Begin
+          asm
+            pushfd
+            cli
+          end;
+          KbdDeadCh := 0; KbdDeadOut := 0;
+          If V = 0 Then
+          Begin
+            KeyLowV := KeyLow;
+            KeyHighV := KeyHigh;
+            KeyAltV := '';
+            KbdLayOn := False; KbdLayName := 'US'; KbdLayCp := 437; KbdLayId := 103;
+            KbdDeadN := 0;
+          End
+          Else
+          Begin
+            KeyLowV[0] := Chr(88); KeyHighV[0] := Chr(88); KeyAltV[0] := Chr(88);
+            For I := 0 To 87 Do
+            Begin
+              KeyLowV[I + 1] := Chr(Mem[0:V + I]);
+              KeyHighV[I + 1] := Chr(Mem[0:V + 88 + I]);
+              KeyAltV[I + 1] := Chr(Mem[0:V + 176 + I]);
+              KeyFlg[I] := Mem[0:V + 264 + I];
+            End;
+            KbdDeadN := MemL[0:V + 352];
+            If (KbdDeadN < 0) Or (KbdDeadN > 256) Then KbdDeadN := 0;
+            For I := 0 To KbdDeadN * 3 - 1 Do KbdDeadT[I] := Mem[0:V + 380 + I];
+            KbdLayCp := MemL[0:V + 356];
+            KbdLayId := MemL[0:V + 360];
+            KbdLayName := Copy(PStr(V + 364), 1, 15);
+            KbdLayOn := True;
+          End;
+          asm
+            popfd
+          end;
+          R := 1;
+        End;
+    7 : Begin
+          If V <> 0 Then
+          Begin
+            PutPStr(V, KbdLayName, 16);
+            MemL[0:V + 16] := KbdLayCp;
+            MemL[0:V + 20] := KbdLayId;
+          End;
+          R := Ord(KbdLayOn);
+        End;
+    8 : If (V > 0) And ((V < 58) Or ((V = $56) And KbdLayOn)) Then
+        Begin
+          If KbdLayOn Then R := Ord(KeyLowV[V + 1])
+          Else
+          Begin
+            R := Ord(KeyLowV[V + 1]);
+            If R = Ord('X') Then R := 0;
+          End;
         End;
   End;
   KrnKbdCtl := R;
@@ -4984,8 +5146,9 @@ Begin
   If CurProc >= 0 Then CurDir := Procs[CurProc].CurDir Else CurDir := KernelDir;
 End;
 
-{ Chemin complet en majuscules : C:\REP\FICHIER (unite, ., .., / acceptes) }
-Function FullPathX(Name : String; Up : Boolean) : String;
+{ Chemin complet en majuscules : C:\REP\FICHIER (unite, ., .., / acceptes),
+  avant JOIN et FSACCESS (repertoire courant d'un processus) }
+Function FullPathR(Name : String; Up : Boolean) : String;
 Var Base, Res, Comp : String; P : LongInt;
 Begin
   If Up Then Name := UpStr(Trim(Name))
@@ -5030,7 +5193,45 @@ Begin
     If Res[Length(Res)] <> '\' Then Res := Res + '\';
     Res := Res + Comp;
   End;
-  FullPathX := Res;
+  FullPathR := Res;
+End;
+
+{ T (X:\ ou X:\REP) suivi du reste Rest (\..., au moins \) d'un chemin }
+Function AliasJoin(T, Rest : String) : String;
+Begin
+  If Rest = '' Then Rest := '\';
+  If T[Length(T)] = '\' Then AliasJoin := T + Copy(Rest, 2, 255)
+  Else If Rest = '\' Then AliasJoin := T
+  Else AliasJoin := T + Rest;
+End;
+
+{ Chemin reel d'un chemin complet : unites de FSACCESS (programme d'une
+  session DOS), puis unites virtuelles de JOIN. Une unite cachee par
+  FSACCESS devient ?: (unite non valide). }
+Function AliasPath(Res : String) : String;
+Var D : LongInt;
+Begin
+  AliasPath := Res;
+  If (Length(Res) < 2) Or (Res[2] <> ':') Then Exit;
+  D := Ord(UpCase(Res[1])) - 65;
+  If (D < 0) Or (D > 25) Then Exit;
+  If VmOn And (CurProc >= 0) And (CurProc = VmPid) And (FsaTgt[D] <> '') Then
+  Begin
+    If FsaTgt[D] = '!' Then
+    Begin
+      AliasPath := '?' + Copy(Res, 2, 255);
+      Exit;
+    End;
+    Res := AliasJoin(FsaTgt[D], Copy(Res, 3, 255));
+    D := Ord(Res[1]) - 65;
+  End;
+  If JoinTgt[D] <> '' Then Res := AliasJoin(JoinTgt[D], Copy(Res, 3, 255));
+  AliasPath := Res;
+End;
+
+Function FullPathX(Name : String; Up : Boolean) : String;
+Begin
+  FullPathX := AliasPath(FullPathR(Name, Up));
 End;
 
 Function FullPath(Name : String) : String;
@@ -6687,7 +6888,9 @@ Begin
     LastError := ErrPathNotFound;
     Exit;
   End;
-  If IfsDrive(Path) >= 0 Then Path := FullPathOf(PName);
+  { le repertoire courant garde la lettre donnee (unite de JOIN ou de
+    FSACCESS) : le chemin reel est refait a chaque usage }
+  Path := FullPathR(PStr(PName), IfsDrive(Path) < 0);
   If CurProc >= 0 Then Procs[CurProc].CurDir := Path Else KernelDir := Path;
   SetCurrentDirectoryA := 1;
 End;
@@ -6708,7 +6911,9 @@ End;
 Function GetFullPathNameA(PName, N, Buf, PFile : LongInt) : LongInt;
 Var S : String; P : LongInt;
 Begin
-  S := FullPathOf(PName);
+  { le chemin garde la lettre donnee (unite de JOIN ou de FSACCESS),
+    comme le repertoire courant : GetDir(X) rend X:\... }
+  S := FullPathR(PStr(PName), IfsDrive(FullPath(PStr(PName))) < 0);
   If Length(S) + 1 > N Then
   Begin
     GetFullPathNameA := Length(S) + 1;
@@ -6729,6 +6934,8 @@ Var Root : String;
 Begin
   GetDiskFreeSpaceA := 0;
   If PRoot <> 0 Then Root := UpStr(PStr(PRoot)) Else Root := CurDir;
+  { unite de JOIN ou de FSACCESS : celle du repertoire reel }
+  If (Length(Root) >= 2) And (Root[2] = ':') Then Root := Copy(FullPath(Copy(Root, 1, 2) + '\'), 1, 3);
   If FlpPath(Root) Then
   Begin
     If Not FlpReady Then
@@ -9430,8 +9637,38 @@ Begin
   End;
 End;
 
+{ FSACCESS : la lettre DOS D (0 = A:) vers T ('' meme unite, '!' cachee,
+  X, X: ou X:\REP) ; rend 0, 15 (unite non valide) ou 3 (repertoire
+  introuvable) }
+Function FsaSet(D : LongInt; T : String) : LongInt;
+Begin
+  FsaSet := 15;
+  If (D < 0) Or (D > 25) Then Exit;
+  T := UpStr(Trim(T));
+  If (T = '') Or (T = '!') Then
+  Begin
+    FsaTgt[D] := T;
+    FsaSet := 0;
+    Exit;
+  End;
+  If Length(T) = 1 Then T := T + ':';
+  If (Length(T) < 2) Or (T[2] <> ':') Or Not (T[1] In ['A'..'Z']) Then Exit;
+  If Length(T) = 2 Then T := T + '\';
+  T := FullPathR(T, True);
+  If (Length(T) > 80) Or ((GetLogicalDrives And (1 Shl (Ord(T[1]) - 65))) = 0) Then Exit;
+  If (Length(T) > 3) And Not IsDir(AliasPath(T)) Then
+  Begin
+    FsaSet := 3;
+    Exit;
+  End;
+  { la meme unite sans repertoire : pas d'association }
+  If T = Chr(65 + D) + ':\' Then T := '';
+  FsaTgt[D] := T;
+  FsaSet := 0;
+End;
+
 Function KrnTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt;
-Var P, S, Sz, T0, K : LongInt;
+Var P, S, Sz, T0, K : LongInt; T : String;
 Begin
   If (Op >= 60) And (Op <= 70) Then
   Begin
@@ -9697,6 +9934,77 @@ Begin
           If (P2 And $200) <> 0 Then VmAppPath := (P2 And 2) <> 0;
           KrnTaskCtl := 1;
         End;
+   { 98 : KEYS LIST : nombre de lignes de l'historique ; P1 >= 0 : la
+          ligne P1 (0 = la plus ancienne) en P2 (P3 octets) }
+   98 : Begin
+          If (P1 >= 0) And (P1 < HistCount) And (P2 <> 0) And (P3 > 0) Then
+            PutPStr(P2, History[P1], P3);
+          KrnTaskCtl := HistCount;
+        End;
+   { 99 : KEYS : P1 = 0 OFF (l'historique est vide), 1 ON, autre :
+          lire ; rend l'etat d'avant (1 ON) }
+   99 : Begin
+          KrnTaskCtl := Ord(HistOn);
+          If (P1 = 0) Or (P1 = 1) Then HistOn := P1 = 1;
+          If P1 = 0 Then HistCount := 0;
+        End;
+   { 92 : LIBPATH (repertoires des DLL) en P1 (P2 octets) ; rend sa
+          longueur. 93 : nouveau LIBPATH (ASCIIZ en P1), jusqu'au
+          redemarrage (LIBPATH= de CONFIG.SYS au demarrage) }
+   92 : Begin
+          If (P1 <> 0) And (P2 > 0) Then PutPStr(P1, LibPath, P2);
+          KrnTaskCtl := Length(LibPath);
+        End;
+   93 : Begin
+          If P1 <> 0 Then LibPath := Copy(Trim(PStr(P1)), 1, 250);
+          KrnTaskCtl := 1;
+        End;
+   { 94 : JOIN de l'unite P1 (0 = A:) : repertoire en P2 (P3 octets) ;
+          rend 1 si l'unite est virtuelle. 95 : JOIN de l'unite P1 vers
+          le repertoire P2 (ASCIIZ ; 0 : retirer) ; rend 0, 15 (unite
+          non valide ou deja reelle), 3 (repertoire introuvable), 85
+          (unite deja associee) }
+   94 : If (P1 >= 0) And (P1 <= 25) Then
+        Begin
+          If (P2 <> 0) And (P3 > 0) Then PutPStr(P2, JoinTgt[P1], P3);
+          KrnTaskCtl := Ord(JoinTgt[P1] <> '');
+        End;
+   95 : Begin
+          KrnTaskCtl := 15;
+          If (P1 < 0) Or (P1 > 25) Then Exit;
+          If P2 = 0 Then
+          Begin
+            If JoinTgt[P1] = '' Then Exit;
+            JoinTgt[P1] := '';
+            KrnTaskCtl := 0;
+            Exit;
+          End;
+          If (RealDrives And (1 Shl P1)) <> 0 Then Exit;
+          If JoinTgt[P1] <> '' Then
+          Begin
+            KrnTaskCtl := 85;
+            Exit;
+          End;
+          T := FullPath(PStr(P2));
+          If (Length(T) < 3) Or (T[2] <> ':') Or (Ord(T[1]) - 65 = P1) Or
+             (Length(T) > 80) Or Not DriveOk(T) Then Exit;
+          If (Length(T) > 3) And Not IsDir(T) Then
+          Begin
+            KrnTaskCtl := 3;
+            Exit;
+          End;
+          JoinTgt[P1] := T;
+          KrnTaskCtl := 0;
+        End;
+   { 96 : FSACCESS de la lettre DOS P1 en P2 (P3 octets : '' meme unite,
+          '!' cachee, sinon X:\ ou X:\REP). 97 : changer (ASCIIZ en P2,
+          meme forme ; X: seul devient X:\) ; rend 0, 15 ou 3 }
+   96 : If (P1 >= 0) And (P1 <= 25) Then
+        Begin
+          If (P2 <> 0) And (P3 > 0) Then PutPStr(P2, FsaTgt[P1], P3);
+          KrnTaskCtl := Ord(FsaTgt[P1] <> '');
+        End;
+   97 : If P2 <> 0 Then KrnTaskCtl := FsaSet(P1, PStr(P2)) Else KrnTaskCtl := 15;
   End;
 End;
 
@@ -10266,6 +10574,8 @@ Var A, I, Sum, D : LongInt; S : String;
 Begin
   GetVolumeInformationA := 0;
   If PRoot <> 0 Then S := PStr(PRoot) Else S := CurDir;
+  { unite de JOIN ou de FSACCESS : le volume du repertoire reel }
+  If (Length(S) >= 2) And (S[2] = ':') Then S := Copy(FullPath(Copy(S, 1, 2) + '\'), 1, 3);
   If FlpPath(UpStr(S)) Then
   Begin
     { disquette A: : etiquette et numero de serie du BPB, FAT }
@@ -11820,7 +12130,8 @@ Begin
 End;
 
 { unites presentes : C:, volumes IFS (et A: avec une disquette) }
-Function GetLogicalDrives : LongInt;
+{ unites reelles (sans les unites virtuelles de JOIN) }
+Function RealDrives : LongInt;
 Var R, D : LongInt;
 Begin
   R := 4;
@@ -11828,6 +12139,15 @@ Begin
   For D := 0 To 25 Do
     If IfsVols[D].Mounted Then R := R Or (1 Shl D);
   If CdLetter >= 0 Then R := R Or (1 Shl CdLetter);
+  RealDrives := R;
+End;
+
+Function GetLogicalDrives : LongInt;
+Var R, D : LongInt;
+Begin
+  R := RealDrives;
+  For D := 0 To 25 Do
+    If JoinTgt[D] <> '' Then R := R Or (1 Shl D);
   GetLogicalDrives := R;
 End;
 
@@ -12710,6 +13030,12 @@ Begin
       VmBiosKey := (Sc Shl 8) Or Ord(VmPadCh[Sc - $46])
     Else If Ext Then VmBiosKey := (Sc Shl 8) Or $E0
     Else VmBiosKey := Sc Shl 8;
+    Exit;
+  End;
+  { Alt Gr d'une disposition de KEYB : le caractere du 3e plan (@, #...) }
+  If ((KbdState And $0800) <> 0) And KbdLayOn And (Ch > 0) Then
+  Begin
+    VmBiosKey := (Sc Shl 8) Or (Ch And $FF);
     Exit;
   End;
   If Al Then
@@ -13747,10 +14073,15 @@ End;
 { DOS : chemins, fichiers et poignees                                }
 { ------------------------------------------------------------------ }
 
+{ unite DOS valide : FSACCESS peut la cacher ou la faire voir sur une
+  autre unite (ou un repertoire) d'OS/2 }
 Function VmDriveOk(D : LongInt) : Boolean;
 Begin
-  VmDriveOk := (D >= 0) And (D < 26) And
-               ((GetLogicalDrives And (1 Shl D)) <> 0);
+  VmDriveOk := False;
+  If (D < 0) Or (D > 25) Then Exit;
+  If FsaTgt[D] = '!' Then Exit;
+  If FsaTgt[D] <> '' Then D := Ord(FsaTgt[D][1]) - 65;
+  VmDriveOk := (GetLogicalDrives And (1 Shl D)) <> 0;
 End;
 
 { Chemin complet (X:\...) d'un nom DOS }
@@ -14762,6 +15093,14 @@ Var H, Fd, Ok, N, Tot, A, D, T, P, Spc : LongInt; S, Nm, Ex : String;
 Begin
   While (Arg <> '') And (Arg[1] = '/') Do ShWord(Arg);
   S := VmFullPath(Arg);
+  { lettre cachee par FSACCESS (ou absente) }
+  If Not VmDriveOk(Ord(S[1]) - 65) Then
+  Begin
+    VmConStr(VmL('Lecteur non valide', 'Invalid drive specification',
+                 'Laufwerk ungueltig', 'Unita non valida',
+                 'Unidad no valida') + #13#10);
+    Exit;
+  End;
   If (Arg = '') Or (ShExists(S, A) And ((A And $10) <> 0)) Then
   Begin
     If S[Length(S)] <> '\' Then S := S + '\';
@@ -14948,6 +15287,63 @@ End;
 { APPEND [[unite:]chemin[;...]] [/X[:ON|:OFF]] [/PATH:ON|/PATH:OFF] [/E]
   et APPEND ; (vider la liste) : la meme liste que APPEND.EXE (KrnTaskCtl
   90/91) ; /E la copie dans la variable APPEND de l'environnement }
+{ FSACCESS [!] lettre[:] | [!] lettre - lettre | lettre = unite[:\rep]
+  (sessions DOS ; la meme table que FSACCESS.EXE, KrnTaskCtl 96/97) ;
+  sans parametre : les unites vues par les sessions DOS }
+Procedure ShFsAccess(Arg : String);
+Var A, B, D, R, I : LongInt; Neg : Boolean; T, W : String;
+Begin
+  W := '';
+  For I := 1 To Length(Arg) Do
+    If Arg[I] <> ' ' Then W := W + UpCase(Arg[I]);
+  If W = '' Then
+  Begin
+    For D := 0 To 25 Do
+      If FsaTgt[D] = '!' Then
+      Begin
+        If (GetLogicalDrives And (1 Shl D)) <> 0 Then
+          VmConStr(Chr(65 + D) + ': ' + VmL('non accessible', 'not accessible',
+                   'nicht zugaenglich', 'non accessibile', 'no accesible') + #13#10);
+      End
+      Else If FsaTgt[D] <> '' Then
+        VmConStr(Chr(65 + D) + ': = ' + FsaTgt[D] + #13#10)
+      Else If (GetLogicalDrives And (1 Shl D)) <> 0 Then
+        VmConStr(Chr(65 + D) + ': = ' + Chr(65 + D) + ':' + #13#10);
+    Exit;
+  End;
+  Neg := W[1] = '!';
+  If Neg Then W := Copy(W, 2, 255);
+  R := 15;
+  If (W <> '') And (W[1] In ['A'..'Z']) Then
+  Begin
+    A := Ord(W[1]) - 65;
+    W := Copy(W, 2, 255);
+    If (W <> '') And (W[1] = ':') Then W := Copy(W, 2, 255);
+    If W = '' Then
+    Begin
+      If Neg Then R := FsaSet(A, '!') Else R := FsaSet(A, '');
+    End
+    Else If (W[1] = '-') And (Length(W) >= 2) And (W[2] In ['A'..'Z']) And
+            ((Length(W) = 2) Or (Copy(W, 3, 255) = ':')) Then
+    Begin
+      B := Ord(W[2]) - 65;
+      If B >= A Then
+        For D := A To B Do
+          If Neg Then R := FsaSet(D, '!') Else R := FsaSet(D, '');
+    End
+    Else If (W[1] = '=') And Not Neg Then
+      R := FsaSet(A, Copy(W, 2, 255));
+  End;
+  If R = 3 Then
+    VmConStr(VmL('Repertoire non valide', 'Invalid directory',
+                 'Ungueltiges Verzeichnis', 'Directory non valida',
+                 'Directorio no valido') + #13#10)
+  Else If R <> 0 Then
+    VmConStr(VmL('Parametre non valide', 'Invalid parameter',
+                 'Ungueltiger Parameter', 'Parametro non valido',
+                 'Parametro no valido') + ' - FSACCESS [!] x[:] | [!] x - y | x = y[:\rep]' + #13#10);
+End;
+
 Procedure ShAppend(Arg : String);
 Var W, U, Dirs : String; E, SetDirs : Boolean;
 Begin
@@ -15108,7 +15504,7 @@ Begin
                ' bytes disponibles') + #13#10);
   End
   Else If (Cmd = 'HELP') Or (Cmd = '?') Then
-    VmConStr('APPEND CD CLS COMMAND COPY DEL DIR ECHO EXIT EXIT_VDM MD MEM PATH REN RD ' +
+    VmConStr('APPEND CD CLS COMMAND COPY DEL DIR ECHO EXIT EXIT_VDM FSACCESS LOADHIGH (LH) MD MEM PATH REN RD ' +
              'SET TYPE VER X:'#13#10)
   Else If Cmd = 'EXIT' Then
   Begin
@@ -15138,6 +15534,25 @@ Begin
              'EXIT vuelve, EXIT_VDM cierra la sesion DOS.') + #13#10);
   End
   Else If Cmd = 'APPEND' Then ShAppend(Arg)
+  Else If Cmd = 'FSACCESS' Then ShFsAccess(Arg)
+  Else If (Cmd = 'LOADHIGH') Or (Cmd = 'LH') Then
+  Begin
+    { LOADHIGH [/L:region[,taille][;...]] [/S] programme : la memoire
+      superieure n'est pas geree ; les options sont lues et le programme
+      est lance en memoire conventionnelle }
+    While (Length(Arg) > 1) And (Arg[1] = '/') Do
+    Begin
+      P := Pos(' ', Arg);
+      If P = 0 Then Arg := '' Else Arg := Trim(Copy(Arg, P + 1, 255));
+    End;
+    If Arg = '' Then
+      VmConStr(VmL('Syntaxe : LOADHIGH [/L:region[,taille][;...] [/S]] programme [parametres]',
+                   'Syntax: LOADHIGH [/L:region[,size][;...] [/S]] program [parameters]',
+                   'Syntax: LOADHIGH [/L:Region[,Groesse][;...] [/S]] Programm [Parameter]',
+                   'Sintassi: LOADHIGH [/L:regione[,dim][;...] [/S]] programma [parametri]',
+                   'Sintaxis: LOADHIGH [/L:region[,tam][;...] [/S]] programa [parametros]') + #13#10)
+    Else ShExec := ShExec(Arg);
+  End
   Else If Cmd = 'EXIT_VDM' Then
   Begin
     { EXIT_VDM : fermer la session DOS entiere, meme depuis un
@@ -24911,6 +25326,11 @@ BEGIN
   BootPartLba := 0; BootIfsBuf := 0; BootIfsSize := 0; FmtIfs := -1;
   TrapSeq := 0; TrapMsg := ''; TrapProc := -1;
   VmAppDirs := ''; VmAppX := False; VmAppPath := True;  { /PATH:ON par defaut, comme DOS }
+  For I := 0 To 25 Do
+  Begin
+    JoinTgt[I] := '';
+    FsaTgt[I] := '';
+  End;
   BootIfsName := 'HPFS.IFS';
   If HdBoot Then
   Begin

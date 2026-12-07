@@ -19,17 +19,35 @@ Uses Crt,DOS;
    ENDLOCAL    rendre l'environnement et le repertoire sauves par SETLOCAL
    EXTPROC     (premiere ligne d'un .CMD) autre interpreteur de commandes
    SETLOCAL    sauver l'environnement et le repertoire courant
+   GOTO        aller a une etiquette (:nom) du fichier de commandes
+   LIBPATH     repertoires de recherche des DLL (comme LIBPATH= de
+               CONFIG.SYS, jusqu'au redemarrage ; KrnTaskCtl 92/93)
+   LH          abreviation de LOADHIGH
+  FOR %%v IN (groupe) DO commande : le groupe est une liste de mots
+  (separes par des espaces, des virgules ou des points-virgules) ; un mot
+  avec * ou ? donne les fichiers qui lui correspondent (avec le chemin
+  ecrit). %%v dans un fichier de commandes, %v sur la ligne de commande.
+  IF [NOT] ERRORLEVEL n | [NOT] chaine1==chaine2 | [NOT] EXIST fichier
+  commande : ERRORLEVEL est vrai si le code de retour du dernier
+  programme est superieur ou egal a n ; EXIST accepte * et ?.
+  GOTO etiquette : la lecture du fichier reprend apres la ligne
+  ":etiquette" (recherche depuis le debut, majuscules et minuscules
+  confondues, 8 caracteres significatifs comme sous DOS et OS/2).
+  LOADHIGH (LH) [/L:region[,taille][;...]] [/S] programme : les sessions
+  OS/2 n'ont pas de memoire superieure ; les options sont lues et le
+  programme est lance normalement (de meme dans les sessions DOS).
   CALL appelle un fichier de commandes comme un sous-programme (avec ses
   parametres %0 a %9 et SHIFT) ; un fichier de commandes lance sans CALL
   depuis un autre le remplace (l'appelant ne reprend pas), comme dans
   CMD.EXE d'OS/2. }
 Const
- CommandList:Array[0..44]of String[11]=(
+ CommandList:Array[0..47]of String[11]=(
   'BREAK','CALL','CD','CHCP','CHDIR','CLS','COPY','CTTY','DEL','DELETE',
   'DIR','ECHO','ERA','ERASE','EXIT','FOR','HELP','IF','LOADHIGH','MD','MKDIR',
   'PATH','PAUSE','PROMPT','RD','REM','REN','RENAME','RMDIR','SET',
   'SHIFT','TIME','TRUENAME','TYPE','VER','VERIFY','VOL','DATE',
-  'CODEPAGE','DETACH','DPATH','DUMPPROCESS','ENDLOCAL','EXTPROC','SETLOCAL'
+  'CODEPAGE','DETACH','DPATH','DUMPPROCESS','ENDLOCAL','EXTPROC','SETLOCAL',
+  'GOTO','LIBPATH','LH'
  );
  MaxBat=20;      { fichiers de commandes imbriques }
  MaxLocal=8;     { SETLOCAL imbriques }
@@ -62,6 +80,15 @@ Var
  LocalEnv:Array[1..MaxLocal]of Pointer;
  LocalSize:Array[1..MaxLocal]of LongInt;
  LocalDir:Array[1..MaxLocal]of String;
+  { code de retour du dernier programme (IF ERRORLEVEL), GOTO en attente
+    (etiquette, niveau du fichier de commandes), appels imbriques de
+    RunCommand (IF, FOR, LOADHIGH : pas de ligne vide en plus) }
+ ErrorLevel:Word;
+ PendingGoto:String;
+ GotoLevel:Byte;
+ Nested:Byte;
+ ForN:Integer;
+ ForList:Array[1..200]of String[79];
 
 Function PadRight(S:String;Space:Byte):String;
 Var
@@ -124,11 +151,31 @@ Function Path2Drive(Path:String):Char;Begin
  Path2Drive:=Path[1];
 End;
 
+{$IFDEF OS2PC}
+Function DosQueryFSInfoL(Disk,Level,PBuf,Cb:LongInt):LongInt; External 'DOSCALLS' Name 'DosQueryFSInfo';
+{$ENDIF}
+
+{ nom de volume : DosQueryFSInfo niveau 2 (le systeme de fichiers de
+  l'unite, HPFS, FAT32, NTFS... : le nom ecrit par LABEL), sinon l'entree
+  VolumeID de la racine (FAT) }
 Function GetDiskLabel(Dsk:Byte):String;
 Var
  Info:SearchRec;
  CurrentDir:String;
+ {$IFDEF OS2PC}
+ Buf:Array[0..63]of Byte;
+ J:Integer;
+ {$ENDIF}
 Begin
+ {$IFDEF OS2PC}
+ For J:=0 to 63 do Buf[J]:=0;
+ If DosQueryFSInfoL(Dsk,2,LongInt(@Buf),64)=0Then Begin
+  CurrentDir:='';
+  For J:=1 to Buf[4]do If(J<=11)and(Buf[4+J]<>0)Then CurrentDir:=CurrentDir+Chr(Buf[4+J]);
+  GetDiskLabel:=CurrentDir;
+  Exit;
+ End;
+ {$ENDIF}
  If Dsk=0Then GetDir(0,CurrentDir)
          Else CurrentDir:=Char(Dsk+64);
  FindFirst(CurrentDir[1]+':\*.*',VolumeID,Info);
@@ -215,6 +262,7 @@ Function SetEnvironmentVariableA(N,V:LongInt):LongInt; External 'DOSCALLS';
 Function DosExecPgm(PObj,CbObj,Flags,PArg,PEnv,PRes,PName:LongInt):LongInt; External 'DOSCALLS';
 Function DosQueryCp(Cb,PCp,PcbActual:LongInt):LongInt; External 'DOSCALLS';
 Function DosSetProcessCp(Cp:LongInt):LongInt; External 'DOSCALLS';
+Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 
 { Un programme (Presentation Manager, graphiques) a laisse l'ecran en
   mode graphique : revenir au mode texte 80 x 25 }
@@ -236,6 +284,7 @@ Function SetEnvironmentVariableA(N,V:LongInt):LongInt;Begin SetEnvironmentVariab
 Function DosExecPgm(PObj,CbObj,Flags,PArg,PEnv,PRes,PName:LongInt):LongInt;Begin DosExecPgm:=1;End;
 Function DosQueryCp(Cb,PCp,PcbActual:LongInt):LongInt;Begin DosQueryCp:=1;End;
 Function DosSetProcessCp(Cp:LongInt):LongInt;Begin DosSetProcessCp:=1;End;
+Function KTaskCtl(Op,P1,P2,P3:LongInt):LongInt;Begin KTaskCtl:=0;End;
 {$ENDIF}
 
 Procedure PutEnv(Name,Value:String);Forward;
@@ -1129,17 +1178,334 @@ Begin
  ExitCommand:=True;
 End;
 
-Procedure ForCommand;Begin
- WriteLn('Cette commande n''est pas mise en oeuvre');
+{ Executer une commande depuis IF, FOR ou LOADHIGH }
+Procedure RunNested(S:String);
+Begin
+ CmdStr:=S;
+ Inc(Nested);
+ RunCommand;
+ Dec(Nested);
 End;
 
-Procedure IfCommand;Begin
- WriteLn('Cette commande n''est pas mise en oeuvre');
+{ un fichier (ou un repertoire) correspond-il a Name (* et ? acceptes) }
+Function ExistMatch(Name:String):Boolean;
+Var
+ Info:SearchRec;
+Begin
+ ExistMatch:=False;
+ If Name=''Then Exit;
+ FindFirst(Name,AnyFile,Info);
+ While DosError=0 do Begin
+  If(Info.Name<>'.')and(Info.Name<>'..')Then Begin
+   ExistMatch:=True;
+   Exit;
+  End;
+  FindNext(Info);
+ End;
 End;
 
-Procedure LoadHighCommand;Begin
- WriteLn('Cette commande n''est pas mise en oeuvre');
+Procedure SyntaxError;Begin
+ WriteLn('SYS1003: La syntaxe de la commande n''est pas correcte.');
 End;
+
+{ FOR %%v IN (groupe) DO commande ; %%v est devenu %v (BatSubst) dans un
+  fichier de commandes, %v sur la ligne de commande }
+Procedure ForCommand;
+Var
+ S,U,V,SetS,Cmd,W,Dir,L:String;
+ I,K,P:Integer;
+ Info:SearchRec;
+Begin
+ S:=TrimL(ParamList);
+ If S='/?'Then Begin
+  WriteLn('FOR       Cette commande permet d''ex'#130'cuter une commande pour chaque '#130'l'#130'ment');
+  WriteLn('          d''un groupe (fichiers avec * et ?).');
+  WriteLn;
+  WriteLn('Syntaxe : FOR %%variable IN (groupe) DO commande [param'#138'tres]');
+  WriteLn('          FOR %variable IN (groupe) DO commande [param'#138'tres]');
+  WriteLn;
+  WriteLn('  %%variable   dans un fichier de commandes (une lettre)');
+  WriteLn('  %variable    sur la ligne de commande');
+  WriteLn('  (groupe)     mots s'#130'par'#130's par des espaces, des virgules ou des');
+  WriteLn('               points-virgules ; *.TXT donne les fichiers .TXT');
+  WriteLn('Exemple : FOR %F IN (*.CMD *.BAT) DO TYPE %F');
+  Exit;
+ End;
+ { variable : %x ou %%x (la forme %% tapee sur la ligne de commande) }
+ If(Length(S)>=2)and(S[1]='%')and(S[2]='%')Then Delete(S,1,1);
+ If(Length(S)<3)or(S[1]<>'%')or(S[3]<>' ')Then Begin
+  SyntaxError;
+  Exit;
+ End;
+ V:=Copy(S,1,2);
+ S:=TrimL(Copy(S,4,255));
+ U:=StrToUpper(S);
+ If(Copy(U,1,2)<>'IN')Then Begin
+  SyntaxError;
+  Exit;
+ End;
+ S:=TrimL(Copy(S,3,255));
+ If(S='')or(S[1]<>'(')or(Pos(')',S)=0)Then Begin
+  SyntaxError;
+  Exit;
+ End;
+ P:=Pos(')',S);
+ SetS:=Copy(S,2,P-2);
+ S:=TrimL(Copy(S,P+1,255));
+ U:=StrToUpper(S);
+ If(Copy(U,1,3)<>'DO ')Then Begin
+  SyntaxError;
+  Exit;
+ End;
+ Cmd:=TrimL(Copy(S,4,255));
+ If Cmd=''Then Begin
+  SyntaxError;
+  Exit;
+ End;
+ { elements du groupe : les fichiers sont trouves avant d'executer }
+ ForN:=0;
+ While SetS<>''do Begin
+  While(SetS<>'')and(SetS[1]in[' ',',',';',#9])do Delete(SetS,1,1);
+  If SetS=''Then Break;
+  W:='';
+  While(SetS<>'')and Not(SetS[1]in[' ',',',';',#9])do Begin
+   W:=W+SetS[1];
+   Delete(SetS,1,1);
+  End;
+  If(Pos('*',W)>0)or(Pos('?',W)>0)Then Begin
+   Dir:='';
+   For K:=1 to Length(W)do If W[K]in['\',':']Then Dir:=Copy(W,1,K);
+   FindFirst(W,AnyFile,Info);
+   While(DosError=0)and(ForN<200)do Begin
+    If(Info.Attr and(Directory or VolumeID))=0Then Begin
+     Inc(ForN);
+     ForList[ForN]:=Dir+Info.Name;
+    End;
+    FindNext(Info);
+   End;
+  End
+   Else
+  If ForN<200Then Begin
+   Inc(ForN);
+   ForList[ForN]:=W;
+  End;
+ End;
+ I:=1;
+ While I<=ForN do Begin
+  { %v remplace par l'element (la lettre telle qu'ecrite) }
+  L:='';K:=1;
+  While K<=Length(Cmd)do Begin
+   If(K<Length(Cmd))and(Cmd[K]='%')and(Cmd[K+1]=V[2])Then Begin
+    L:=L+ForList[I];
+    Inc(K,2);
+   End
+    Else
+   Begin
+    L:=L+Cmd[K];
+    Inc(K);
+   End;
+  End;
+  If(InCmd=0)or(Echo)Then WriteLn(L);
+  RunNested(L);
+  If Terminated or(PendingGoto<>'')Then Break;
+  If(InCmd>0)Then If BatStop[InCmd]Then Break;
+  Inc(I);
+ End;
+End;
+
+{ IF [NOT] ERRORLEVEL n | [NOT] chaine1==chaine2 | [NOT] EXIST fichier
+  commande }
+Procedure IfCommand;
+Var
+ S,U,W,S1,S2:String;
+ Neg,Cond,Ok:Boolean;
+ N,Err,P:Integer;
+Begin
+ S:=TrimL(ParamList);
+ If S='/?'Then Begin
+  WriteLn('IF        Cette commande permet d''ex'#130'cuter une commande selon une condition.');
+  WriteLn;
+  WriteLn('Syntaxe : IF [NOT] ERRORLEVEL nombre commande');
+  WriteLn('          IF [NOT] cha'#140'ne1==cha'#140'ne2 commande');
+  WriteLn('          IF [NOT] EXIST fichier commande');
+  WriteLn;
+  WriteLn('  ERRORLEVEL nombre    vrai si le code de retour du dernier programme est');
+  WriteLn('                       sup'#130'rieur ou '#130'gal au nombre');
+  WriteLn('  cha'#140'ne1==cha'#140'ne2    vrai si les deux cha'#140'nes sont identiques');
+  WriteLn('  EXIST fichier        vrai si le fichier existe (* et ? accept'#130's)');
+  WriteLn('  NOT                  inverse la condition');
+  Exit;
+ End;
+ Neg:=False;
+ U:=StrToUpper(S);
+ If Copy(U,1,4)='NOT 'Then Begin
+  Neg:=True;
+  S:=TrimL(Copy(S,5,255));
+  U:=StrToUpper(S);
+ End;
+ Ok:=False;Cond:=False;
+ If Copy(U,1,11)='ERRORLEVEL 'Then Begin
+  S:=TrimL(Copy(S,12,255));
+  W:='';
+  While(S<>'')and(S[1]in['0'..'9'])do Begin
+   W:=W+S[1];
+   Delete(S,1,1);
+  End;
+  Val(W,N,Err);
+  If(W<>'')and(Err=0)Then Begin
+   Ok:=True;
+   Cond:=ErrorLevel>=N;
+  End;
+ End
+  Else
+ If Copy(U,1,6)='EXIST 'Then Begin
+  S:=TrimL(Copy(S,7,255));
+  W:='';
+  While(S<>'')and(S[1]<>' ')do Begin
+   W:=W+S[1];
+   Delete(S,1,1);
+  End;
+  Ok:=W<>'';
+  Cond:=ExistMatch(W);
+ End
+  Else
+ Begin
+  P:=Pos('==',S);
+  If P>1Then Begin
+   S1:=TrimR(Copy(S,1,P-1));
+   S:=TrimL(Copy(S,P+2,255));
+   S2:='';
+   If(S<>'')and(S[1]='"')Then Begin
+    S2:='"';
+    Delete(S,1,1);
+    While(S<>'')and(S[1]<>'"')do Begin
+     S2:=S2+S[1];
+     Delete(S,1,1);
+    End;
+    If S<>''Then Begin
+     S2:=S2+'"';
+     Delete(S,1,1);
+    End;
+   End
+    Else
+   While(S<>'')and(S[1]<>' ')do Begin
+    S2:=S2+S[1];
+    Delete(S,1,1);
+   End;
+   Ok:=True;
+   Cond:=S1=S2;
+  End;
+ End;
+ S:=TrimL(S);
+ If Not(Ok)or(S='')Then Begin
+  SyntaxError;
+  Exit;
+ End;
+ If Neg Then Cond:=Not Cond;
+ If(Cond)Then RunNested(S);
+End;
+
+{ LOADHIGH (LH) [/L:region[,taille][;...]] [/S] programme [parametres] :
+  pas de memoire superieure dans une session OS/2 ; le programme est
+  lance normalement }
+Procedure LoadHighCommand;
+Var
+ S:String;
+ P:Integer;
+Begin
+ S:=TrimL(ParamList);
+ If(S='')or(S='/?')Then Begin
+  WriteLn('LOADHIGH  Cette commande permet de charger un programme en m'#130'moire sup'#130'rieure.');
+  WriteLn;
+  WriteLn('Syntaxe : LOADHIGH [lecteur:][chemin]fichier [param'#138'tres]');
+  WriteLn('          LOADHIGH [/L:r'#130'gion1[,taillemin1][;r'#130'gion2[,taillemin2]...] [/S]]');
+  WriteLn('                   [lecteur:][chemin]fichier [param'#138'tres]');
+  WriteLn;
+  WriteLn('  /L:r'#130'gion  r'#130'gions de m'#130'moire sup'#130'rieure (et taille minimale)');
+  WriteLn('  /S         r'#130'duire la r'#130'gion '#133' la taille minimale');
+  WriteLn('Une session OS/2 n''a pas de m'#130'moire sup'#130'rieure : le programme est');
+  WriteLn('lanc'#130' normalement (dans une session DOS : en m'#130'moire conventionnelle).');
+  Exit;
+ End;
+ While(Length(S)>1)and(S[1]='/')do Begin
+  P:=Pos(' ',S);
+  If P=0Then S:=''Else S:=TrimL(Copy(S,P+1,255));
+ End;
+ If S=''Then Begin
+  SyntaxError;
+  Exit;
+ End;
+ RunNested(S);
+End;
+
+{ GOTO etiquette : RunBatch reprend apres la ligne :etiquette }
+Procedure GotoCommand;
+Var
+ S:String;
+ K:Integer;
+Begin
+ S:=TrimL(ParamList);
+ If S='/?'Then Begin
+  WriteLn('GOTO      Cette commande permet de poursuivre un fichier de commandes '#133' une '#130'tiquette.');
+  WriteLn;
+  WriteLn('Syntaxe : GOTO '#130'tiquette');
+  WriteLn;
+  WriteLn('L'''#130'tiquette est une ligne du fichier qui commence par deux-points (:FIN).');
+  Exit;
+ End;
+ If InCmd=0Then Exit;
+ While(S<>'')and(S[1]=':')do Delete(S,1,1);
+ K:=1;
+ While(K<=Length(S))and Not(S[K]in[' ',#9,'+','=',',',';'])do Inc(K);
+ S:=StrToUpper(Copy(S,1,K-1));
+ If S=''Then Begin
+  SyntaxError;
+  Exit;
+ End;
+ PendingGoto:=S;
+ GotoLevel:=InCmd;
+End;
+
+{ LIBPATH [=] [chemin[;...]] : repertoires des DLL, gardes par le noyau
+  (LIBPATH= de CONFIG.SYS au demarrage) ; LIBPATH ; : vider }
+Procedure LibPathCommand;
+Var
+ S:String;
+ B:Array[0..259]of Char;
+ K:Integer;
+ R:LongInt;
+Begin
+ S:=TrimR(TrimL(ParamList));
+ If(S<>'')and(S[1]='=')Then S:=TrimL(Copy(S,2,255));
+ If S='/?'Then Begin
+  WriteLn('LIBPATH   Cette commande permet d''indiquer les r'#130'pertoires de recherche des');
+  WriteLn('          biblioth'#138'ques de liens dynamiques (DLL).');
+  WriteLn;
+  WriteLn('Syntaxe : LIBPATH [=] [unit'#130':]chemin[;[unit'#130':]chemin...]');
+  WriteLn('          LIBPATH ;');
+  WriteLn;
+  WriteLn('Sans param'#138'tre, la liste actuelle est affich'#130'e. Le changement vaut');
+  WriteLn('jusqu''au red'#130'marrage (LIBPATH= de CONFIG.SYS au d'#130'marrage). Les DLL');
+  WriteLn('sont aussi cherch'#130'es dans C:\, C:\DLL et les r'#130'pertoires de PATH.');
+  Exit;
+ End;
+ If S=''Then Begin
+  For K:=0 to 259 do B[K]:=#0;
+  R:=KTaskCtl(92,LongInt(@B),256,0);
+  S:='';K:=0;
+  While(K<255)and(B[K]<>#0)do Begin
+   S:=S+B[K];
+   Inc(K);
+  End;
+  WriteLn('LIBPATH=',S);
+  Exit;
+ End;
+ If S=';'Then S:='';
+ For K:=1 to Length(S)do B[K-1]:=S[K];
+ B[Length(S)]:=#0;
+ R:=KTaskCtl(93,LongInt(@B),0,0);
+End;
+
 
 Procedure MkDirCommand;Var
  P:Byte;
@@ -1663,7 +2029,7 @@ Begin
    Write('Le volume de l''unite ',UpCase(FirstParam[1]));
    Volume:=GetDiskLabel(Byte(UpCase(FirstParam[1]))-64);
    If Length(Volume)=0Then WriteLn(' n''a pas d''etiquette')
-                      Else WriteLn(Volume);
+                      Else WriteLn(' est ',Volume);
   End
    Else
   InvalidParam(1);
@@ -1677,7 +2043,7 @@ Begin
    Write('Le volume de l''unite ',GetCurrentDisk);
    Volume:=GetDiskLabel(0);
    If Length(Volume)=0Then WriteLn(' n''a pas d''etiquette')
-                      Else WriteLn(Volume);
+                      Else WriteLn(' est ',Volume);
  End;
 End;
 
@@ -2174,6 +2540,9 @@ Procedure HelpCommand;Begin
      42:EndLocalCommand;
      43:ExtProcCommand;
      44:SetLocalCommand;
+     45:GotoCommand;
+     46:LibPathCommand;
+     47:LoadHighCommand;
     End;
     Exit;
    End;
@@ -2210,7 +2579,10 @@ Procedure HelpCommand;Begin
  WriteLn('FOR       Cette commande permet d''effectuer le traitement d''un groupe de ',
                   'fichier a une commande.');
  WriteLn('HELP      Cette commande permet d''afficher la liste des commandes');
+ WriteLn('GOTO      Cette commande permet d''aller '#133' une '#130'tiquette d''un fichier de commandes.');
  WriteLn('IF        Cette commande permet d''effectuer une commande conditionnelle.');
+ WriteLn('LH        Cette commande est l''abr'#130'viation de LOADHIGH.');
+ WriteLn('LIBPATH   Cette commande permet d''indiquer les r'#130'pertoires de recherche des DLL.');
  WriteLn('LOADHIGH  Cette commande permet d''effectuer le chargement d''un programme dans la m‚moire ',
                     'sup‚rieur (entre le 640 Ko et 1 Mo).');
  WriteLn('MD        Cette commande permet de creer un repertoire.');
@@ -2248,6 +2620,7 @@ Var
 Begin
  Exec(CurrCommand,ParamList);
  Err:=DosError;
+ If Err=0Then ErrorLevel:=DosExitCode Else ErrorLevel:=1;
  {$IFDEF OS2PC}
   TextModeBack;
  {$ENDIF}
@@ -2258,7 +2631,7 @@ Begin
   2:WriteLn('Commande ou nom de fichier non reconnu');
   Else Write(GetErrorMessage(Err));
  End;
- If(InCmd=0)or(Echo)or(Err<>0)Then WriteLn;
+ If(((InCmd=0)or(Echo))and(Nested=0))or(Err<>0)Then WriteLn;
 End;
 
 { Fichier de commandes : NOM.CMD (OS/2) ou NOM.BAT, ou le nom donne avec
@@ -2282,9 +2655,10 @@ End;
 Procedure RunBatch(Name,Args:String);
 Var
  FileBat:Text;
- LastEcho,First:Boolean;
+ LastEcho,First,Found:Boolean;
  L,U:String;
  Err:Word;
+ K:Integer;
 Begin
  If InCmd>=MaxBat Then Begin
   WriteLn('Limite de ',MaxBat,' fichiers de commandes imbriqu'#130's.');
@@ -2327,6 +2701,32 @@ Begin
   If(Echo)Then WriteLn(L);
   CmdStr:=BatSubst(L);
   RunCommand;
+  If(PendingGoto<>'')and(GotoLevel=InCmd)Then Begin
+   { GOTO : relire le fichier depuis le debut jusqu'a :etiquette }
+   U:=PendingGoto;
+   PendingGoto:='';
+   Close(FileBat);
+   Reset(FileBat);
+   First:=False;
+   Found:=False;
+   While Not EOF(FileBat)do Begin
+    ReadLn(FileBat,L);
+    L:=TrimL(L);
+    If(L<>'')and(L[1]=':')Then Begin
+     L:=TrimL(Copy(L,2,255));
+     K:=1;
+     While(K<=Length(L))and Not(L[K]in[' ',#9,'+','=',',',';'])do Inc(K);
+     If Copy(StrToUpper(Copy(L,1,K-1)),1,8)=Copy(U,1,8)Then Begin
+      Found:=True;
+      Break;
+     End;
+    End;
+   End;
+   If Not(Found)Then Begin
+    WriteLn('SYS1739: Le syst'#138'me ne trouve pas l'''#130'tiquette indiqu'#130'e - ',U,'.');
+    Break;
+   End;
+  End;
  End;
  Close(FileBat);
  While LocalN>BatLocal[InCmd]do EndLocalPop;
@@ -2436,6 +2836,9 @@ Restart:
     42:EndLocalCommand;
     43:ExtProcCommand;
     44:SetLocalCommand;
+    45:GotoCommand;
+    46:LibPathCommand;
+    47:LoadHighCommand;
    End;
    { J (globale) peut avoir change dans un appel imbrique (CALL) }
    CommandFound:=True;
@@ -2459,8 +2862,9 @@ Restart:
  End;
  If(CommandFound)Then Begin
   If Not(WasRedir)Then StopRedir;
-   { pas de ligne vide entre les commandes d'un fichier en ECHO OFF }
-  If(InCmd=0)or(Echo)Then WriteLn;
+   { pas de ligne vide entre les commandes d'un fichier en ECHO OFF, ni
+     apres une commande lancee par IF, FOR ou LOADHIGH }
+  If((InCmd=0)or(Echo))and(Nested=0)Then WriteLn;
  End;
  If Not(CommandFound)Then Begin
   If CmdStr='?'Then Begin
@@ -2501,6 +2905,7 @@ BEGIN
  End;
  Echo:=True;Pipe:=False;PipeToCommand:=False;RedirOn:=False;
  InCmd:=0;LocalN:=0;Terminated:=False;
+ ErrorLevel:=0;PendingGoto:='';GotoLevel:=0;Nested:=0;ForN:=0;
  If(ParamStr(1)='/?')or(ParamStr(1)='--help')or(ParamStr(1)='-h')Then Begin
   Case Language of
    _English:Begin

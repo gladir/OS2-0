@@ -411,6 +411,7 @@ Function KrnMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'Krn
 Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
 Function KTask(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+Function KKbdCtl(Op, V : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnKbdCtl';
 Function KGetTickCount : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function KbdCharIn(PInfo, Wait, H : LongInt) : LongInt; External 'KBDCALLS' Name 'KbdCharIn';
 Function MouOpen(PDrv, PH : LongInt) : LongInt; External 'MOUCALLS' Name 'MouOpen';
@@ -6180,11 +6181,23 @@ Begin
   ScanVk := V;
 End;
 
-{ lettre d'une touche (Alt+lettre : caractere nul) }
+{ lettre d'une touche (Alt+lettre : caractere nul) : selon la disposition
+  du clavier (KEYB, KrnKbdCtl 8), sinon le clavier americain }
 Function ScanChar(Sc : LongInt) : LongInt;
 Var S : String; R : LongInt;
 Begin
   R := 0;
+  If (Sc > 0) And (Sc < 58) Then
+  Begin
+    R := KKbdCtl(8, Sc);
+    If Chr(R) In ['A'..'Z'] Then R := R + 32;
+    If Chr(R) In ['a'..'z'] Then
+    Begin
+      ScanChar := R;
+      Exit;
+    End;
+    R := 0;
+  End;
   S := 'qwertyuiop';
   If (Sc >= $10) And (Sc <= $19) Then R := Ord(S[Sc - $10 + 1]);
   S := 'asdfghjkl';
@@ -6296,7 +6309,8 @@ Begin
     End;
     If (St And 3) <> 0 Then Fs := Fs Or KC_SHIFT;
     If (St And 4) <> 0 Then Fs := Fs Or KC_CTRL;
-    If (St And 8) <> 0 Then Fs := Fs Or KC_ALT;
+    { Alt Gr (Alt de droite) avec un caractere (KEYB) : caractere simple }
+    If ((St And 8) <> 0) And Not (((St And $0800) <> 0) And (Ch <> 0)) Then Fs := Fs Or KC_ALT;
     If (Ch = 0) And ((Fs And (KC_ALT Or KC_CTRL)) <> 0) And (ScanChar(Sc) <> 0) Then
     Begin
       Ch := ScanChar(Sc);
