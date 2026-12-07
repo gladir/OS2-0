@@ -14426,9 +14426,21 @@ Begin
     Begin
       If TypeIsString(ProcTab^[PI]^.RetTypeIdx) Then
       Begin
-        { resultat chaine : copie (format Pascal) dans l anneau STRRING }
-        GenStrSourceESI;
-        EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
+        { resultat chaine : copie (format Pascal) dans l anneau STRRING ;
+          une chaine Pascal (variable, F := P^, F := A[I]^...) est copiee
+          selon son octet de longueur (PSTRRET) : une chaine allouee a sa
+          taille exacte sur le tas n est pas suivie d un NUL }
+        CoerceCharArray;
+        If LastExprIsPascalStr Then
+        Begin
+          EmitInstr('MOV ESI,EAX');
+          EmitInstr('CALL ' + TP_RT_PFX + 'PSTRRET');
+        End
+        Else
+        Begin
+          GenStrSourceESI;
+          EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
+        End;
       End;
       If (TypeIsReal(ProcTab^[PI]^.RetTypeIdx) And W32Fpu) Or
          TypeIs64(ProcTab^[PI]^.RetTypeIdx) Or
@@ -37934,6 +37946,20 @@ Begin
   EmitInstr('ADD EAX,EDI');
   EmitInstr('MOV EDI,EAX');
   EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
+  EmitInstr('POP EDI');
+  EmitInstr('RET');
+
+  { ------ _TPRT_PSTRRET : ESI = chaine Pascal (octet de longueur) -> EAX = copie dans ---- }
+  { le prochain tampon de l anneau STRRING (la longueur vient de l octet de longueur)      }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'PSTRRET');
+  EmitInstr('PUSH EDI');
+  EmitInstr('CALL ' + TP_RT_PFX + 'RINGNEXT');
+  EmitInstr('SHL EAX,8');
+  EmitInstr('MOV EDI,OFFSET STRRING');
+  EmitInstr('ADD EAX,EDI');
+  EmitInstr('MOV EDI,EAX');
+  EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN');
   EmitInstr('POP EDI');
   EmitInstr('RET');
 
