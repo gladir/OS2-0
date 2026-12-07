@@ -30,7 +30,13 @@
    - palette d'outils flottante et barre d'outils en relief d'OS/2 ;
    - boites de dialogue de PM : messages et questions (WinMessageBox),
      saisie, formulaires (etiquettes, champs de saisie, cases a cocher,
-     boutons de choix), listes (liste de PM, barre de defilement, boutons).
+     boutons de choix), listes (liste de PM, barre de defilement, boutons) ;
+   - boite de fichiers de PM pour Ouvrir, Enregistrer sous, Fusionner,
+     Scinder, Importer-Exporter, Fichiers HTML, Imprimer dans un fichier
+     et l'enregistrement des rapports : nom du fichier, type de fichier
+     (liste deroulante), unite, repertoires, fichiers, repertoire courant,
+     boutons Ouvrir/Enregistrer, Annuler et Aide (FileDlg).
+  SolderRun-BPM est distribue sous la licence MIT (Aide -> Licences).
   Le diagramme est dessine par le moteur de la version DOS dans une image
   en memoire de 640 x 480, montree dans la zone client par GpiDrawBits
   (les lignes 0 a 35, barre de titre et menus de la version DOS, ne sont
@@ -409,6 +415,8 @@ Const
  FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MINBUTTON = $10; FCF_DLGBORDER = $100;
  FCF_TASKLIST = $800;
  HWND_DESKTOP = 1; HWND_TOP = 3;
+ VK_SHIFT = 9;              { touche Maj (codes VK_ de PM) : WinGetKeyState }
+
  SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
  MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000;
  MIA_DISABLED = $4000; MM_SETITEMATTR = $0192;
@@ -435,6 +443,7 @@ Type
 
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
+Function WinGetKeyState(HD, Vk : LongInt) : LongInt; External 'PMWIN';
 Function WinPeekMsg(Hab, P, HF, First, Last, Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
 Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; External 'PMWIN';
@@ -3835,6 +3844,539 @@ Begin
  Dirty:=True;
 End;
 
+{ ====================================================================== }
+{ OS2-Zero : BOITE DE FICHIERS DE PRESENTATION MANAGER                    }
+{ ====================================================================== }
+{ Boite Ouvrir / Enregistrer sous, sur le modele de la boite de fichiers  }
+{ standard d'OS/2 Warp :                                                  }
+{  - Nom du fichier : champ de saisie (un nom, un chemin complet, une     }
+{    unite "D:", un repertoire, ou un masque comme *.SRD) ;               }
+{  - Type de fichier : liste deroulante (WC_COMBOBOX) des types, chacun   }
+{    avec ses masques entre parentheses, separes par ";" ;                }
+{  - Unite : liste deroulante des unites (DosQueryCurrentDisk) ;          }
+{  - Repertoire : liste des sous-repertoires (".." remonte) ; double clic }
+{    ou Entree pour y entrer ;                                            }
+{  - Fichier : liste triee des fichiers du type choisi ; un clic copie le }
+{    nom dans le champ, un double clic choisit le fichier ;               }
+{  - le repertoire courant est affiche en entier sous le champ du nom ;   }
+{  - boutons Ouvrir (ou Enregistrer), Annuler et Aide ; Tab et Maj+Tab    }
+{    passent d'un controle a l'autre, Echap annule.                       }
+{ En ouverture, un fichier qui n'existe pas est refuse ; en               }
+{ enregistrement, le nom sans extension recoit celle du type choisi. Le   }
+{ dernier repertoire visite est garde pour la boite suivante.            }
+
+Const
+ FD_MAXF = 400; FD_MAXD = 200; FD_MAXT = 8;
+ ID_FDEF = 140; ID_FDTYPE = 141; ID_FDDRV = 142; ID_FDDIRS = 143;
+ ID_FDFILES = 144; ID_FDHELP = 146;
+ WC_COMBOBOX = $FFFF0002;
+ CBN_LBSELECT = 3;
+
+Function DosQueryCurrentDisk(PDisk, PLogical : LongInt) : LongInt; External 'DOSCALLS';
+
+Type
+ TFdName = String[79];
+
+Var
+ FdClsDone, FdSave, FdBusy : Boolean;
+ FdFr, FdCl, FdEf, FdTy, FdDv, FdDl, FdFl, FdCur, FdOk, FdCan, FdHlp : LongInt;
+ FdDir : String;                            { repertoire courant, finit par \ }
+ FdMask : String;                           { masques du type, separes par ; }
+ FdRes : String;
+ FdTypes : String;
+ FdNT, FdDrvN : Integer;
+ FdFile : Array[0..FD_MAXF - 1] Of TFdName;
+ FdSub : Array[0..FD_MAXD - 1] Of TFdName;
+ FdNF, FdND : Integer;
+ FdDrv : Array[0..25] Of Char;
+
+{ masques d'un type : "Modeles SolderRun (*.SRD;*.DFD)" -> "*.SRD;*.DFD" }
+Function FdTypeMask(T : String) : String;
+Var A, B, K : Integer;
+Begin
+ A := 0; B := 0;
+ For K := 1 To Length(T) Do
+ Begin
+  If T[K] = '(' Then A := K;
+  If T[K] = ')' Then B := K;
+ End;
+ If (A > 0) And (B > A) Then FdTypeMask := Copy(T, A + 1, B - A - 1)
+ Else FdTypeMask := '*.*';
+End;
+
+{ comparaison avec jokers * et ? (sans tenir compte de la casse) }
+Function FdMatch(P, N : String) : Boolean;
+Var I, J, SI, SJ : Integer;
+Begin
+ P := Upper(P); N := Upper(N);
+ If P = '*.*' Then
+ Begin
+  FdMatch := True;
+  Exit;
+ End;
+ I := 1; J := 1; SI := 0; SJ := 0;
+ While J <= Length(N) Do
+ Begin
+  If (I <= Length(P)) And ((P[I] = '?') Or (P[I] = N[J])) Then
+  Begin
+   Inc(I); Inc(J);
+  End
+  Else If (I <= Length(P)) And (P[I] = '*') Then
+  Begin
+   SI := I; SJ := J; Inc(I);
+  End
+  Else If SI > 0 Then
+  Begin
+   I := SI + 1; Inc(SJ); J := SJ;
+  End
+  Else
+  Begin
+   FdMatch := False;
+   Exit;
+  End;
+ End;
+ While (I <= Length(P)) And (P[I] = '*') Do Inc(I);
+ { "NOM.*" accepte aussi un nom sans extension }
+ If (I + 1 = Length(P)) And (P[I] = '.') And (P[I + 1] = '*') Then I := I + 2;
+ FdMatch := I > Length(P);
+End;
+
+Function FdMaskOk(N : String) : Boolean;
+Var M, P : String; K : Integer;
+Begin
+ FdMaskOk := True;
+ M := FdMask + ';';
+ P := '';
+ For K := 1 To Length(M) Do
+  If M[K] = ';' Then
+  Begin
+   P := TrimStr(P);
+   If (P <> '') And FdMatch(P, N) Then Exit;
+   P := '';
+  End
+  Else P := P + M[K];
+ FdMaskOk := False;
+End;
+
+{ premiere extension du type (pour l'enregistrement) : "" si joker }
+Function FdDefExt : String;
+Var S : String; K : Integer;
+Begin
+ S := FdMask;
+ K := Pos(';', S);
+ If K > 0 Then S := Copy(S, 1, K - 1);
+ K := Pos('.', S);
+ If K > 0 Then S := Copy(S, K + 1, 10) Else S := '';
+ If (Pos('*', S) > 0) Or (Pos('?', S) > 0) Then S := '';
+ FdDefExt := TrimStr(S);
+End;
+
+{ tri par insertion des noms FdFile[0..N-1] ou FdSub[A..N-1] }
+Procedure FdSortFiles;
+Var I, J : Integer; T : TFdName;
+Begin
+ For I := 1 To FdNF - 1 Do
+ Begin
+  T := FdFile[I]; J := I - 1;
+  While (J >= 0) And (Upper(FdFile[J]) > Upper(T)) Do
+  Begin
+   FdFile[J + 1] := FdFile[J]; Dec(J);
+  End;
+  FdFile[J + 1] := T;
+ End;
+End;
+
+Procedure FdSortDirs(A : Integer);
+Var I, J : Integer; T : TFdName;
+Begin
+ For I := A + 1 To FdND - 1 Do
+ Begin
+  T := FdSub[I]; J := I - 1;
+  While (J >= A) And (Upper(FdSub[J]) > Upper(T)) Do
+  Begin
+   FdSub[J + 1] := FdSub[J]; Dec(J);
+  End;
+  FdSub[J + 1] := T;
+ End;
+End;
+
+{ relit le repertoire FdDir : sous-repertoires et fichiers du type }
+Procedure FdFill;
+Var SR : SearchRec; N : String; I : Integer;
+Begin
+ FdBusy := True;
+ FdNF := 0; FdND := 0;
+ If Length(FdDir) > 3 Then
+ Begin
+  FdSub[0] := '..'; FdND := 1;
+ End;
+ FindFirst(FdDir + '*.*', AnyFile, SR);
+ While DosError = 0 Do
+ Begin
+  N := SR.Name;
+  If (N <> '.') And (N <> '..') And (N <> '') Then
+  Begin
+   If (SR.Attr And Directory) <> 0 Then
+   Begin
+    If FdND < FD_MAXD Then
+    Begin
+     FdSub[FdND] := Copy(N, 1, 79); Inc(FdND);
+    End;
+   End
+   Else If ((SR.Attr And VolumeID) = 0) And FdMaskOk(N) And (FdNF < FD_MAXF) Then
+   Begin
+    FdFile[FdNF] := Copy(N, 1, 79); Inc(FdNF);
+   End;
+  End;
+  FindNext(SR);
+ End;
+ FindClose(SR);
+ If Length(FdDir) > 3 Then FdSortDirs(1) Else FdSortDirs(0);
+ FdSortFiles;
+ Dummy := WinSendMsg(FdDl, LM_DELETEALL, 0, 0);
+ For I := 0 To FdND - 1 Do Dummy := WinSendMsg(FdDl, LM_INSERTITEM, -1, OsZ(FdSub[I]));
+ Dummy := WinSendMsg(FdFl, LM_DELETEALL, 0, 0);
+ For I := 0 To FdNF - 1 Do Dummy := WinSendMsg(FdFl, LM_INSERTITEM, -1, OsZ(FdFile[I]));
+ Dummy := WinSetWindowText(FdCur, OsZ(Copy(T5('R@epertoire courant : ', 'Current directory: ',
+   'Aktuelles Verzeichnis: ', 'Directorio actual: ', 'Cartella corrente: ') + FdDir, 1, 72)));
+ { unite courante dans sa liste }
+ For I := 0 To FdDrvN - 1 Do
+  If UpCase(FdDir[1]) = FdDrv[I] Then Dummy := WinSendMsg(FdDv, LM_SELECTITEM, I, 1);
+ FdBusy := False;
+End;
+
+{ un repertoire est-il lisible ? (unite sans support, repertoire absent) }
+Function FdDirOk(D : String) : Boolean;
+Var SR : SearchRec;
+Begin
+ FindFirst(D + '*.*', AnyFile, SR);
+ FdDirOk := (DosError = 0) Or (DosError = 18);
+ FindClose(SR);
+End;
+
+Procedure FdGo(D : String);
+Begin
+ If (D <> '') And (D[Length(D)] <> '\') Then D := D + '\';
+ If FdDirOk(D) Then FdDir := D
+ Else Msg(T5('Impossible de lire ', 'Cannot read ', 'Kann nicht lesen: ',
+   'No se puede leer ', 'Impossibile leggere ') + D);
+ FdFill;
+End;
+
+Procedure FdEnter(D : String);
+Var K : Integer;
+Begin
+ If D = '..' Then
+ Begin
+  K := Length(FdDir) - 1;
+  While (K > 0) And (FdDir[K] <> '\') Do Dec(K);
+  If K > 0 Then FdGo(Copy(FdDir, 1, K));
+ End
+ Else FdGo(FdDir + D + '\');
+End;
+
+{ choix du nom S : True si la boite est finie (nom complet dans FdRes) }
+Function FdChoose(S : String) : Boolean;
+Var SR : SearchRec; E : String;
+Begin
+ FdChoose := False;
+ S := TrimStr(S);
+ If S = '' Then Exit;
+ If (Pos('*', S) > 0) Or (Pos('?', S) > 0) Then
+ Begin
+  FdMask := S;
+  FdFill;
+  Exit;
+ End;
+ If S = '..' Then
+ Begin
+  FdEnter('..');
+  Exit;
+ End;
+ If (Length(S) = 2) And (S[2] = ':') Then S := S + '\';
+ If (Pos(':', S) = 0) And (S[1] <> '\') Then S := FdDir + S
+ Else If S[1] = '\' Then S := Copy(FdDir, 1, 2) + S;
+ If S[Length(S)] = '\' Then
+ Begin
+  FdGo(S);
+  Exit;
+ End;
+ FindFirst(S, Directory, SR);
+ If (DosError = 0) And ((SR.Attr And Directory) <> 0) Then
+ Begin
+  FindClose(SR);
+  FdGo(S + '\');
+  Exit;
+ End;
+ FindClose(SR);
+ E := FdDefExt;
+ If FdSave Then
+ Begin
+  If (E <> '') And Not HasExt(S) Then S := S + '.' + E;
+ End
+ Else If Not FileExists(S) Then
+ Begin
+  If (Not HasExt(S)) And (E <> '') And FileExists(S + '.' + E) Then S := S + '.' + E
+  Else
+  Begin
+   Msg(T5('Fichier introuvable : ', 'File not found: ', 'Datei nicht gefunden: ',
+     'Archivo no encontrado: ', 'File non trovato: ') + S);
+   Exit;
+  End;
+ End;
+ FdRes := S;
+ FdChoose := True;
+End;
+
+{ nouveau type choisi : masques, et en enregistrement l'extension du nom }
+Procedure FdTypeSel;
+Var I : LongInt; S : String;
+Begin
+ I := WinSendMsg(FdTy, LM_QUERYSELECTION, -1, 0);
+ If (I < 0) Or (I >= FdNT) Then Exit;
+ FdMask := FdTypeMask(OptItem(FdTypes, I + 1));
+ If FdSave Then
+ Begin
+  S := TrimStr(MxText(FdEf));
+  If (S <> '') And (FdDefExt <> '') And (Pos('*', S) = 0) Then
+   Dummy := WinSetWindowText(FdEf, OsZ(ChangeExt(S, FdDefExt)));
+ End;
+ FdFill;
+End;
+
+Procedure FdHelp;
+Begin
+ Msg(T5('Tapez un nom de fichier ou choisissez-le dans la liste Fichier. '+
+   'Double-cliquez sur un r@epertoire pour y entrer (.. remonte). '+
+   'Type de fichier filtre la liste ; un masque comme *.SRD tap@e dans le '+
+   'champ du nom la filtre aussi.',
+   'Type a file name or pick it in the File list. Double-click a directory '+
+   'to enter it (.. goes up). File type filters the list; a mask such as '+
+   '*.SRD typed in the name field filters it too.',
+   'Dateinamen eingeben oder in der Dateiliste w@1hlen. Doppelklick auf ein '+
+   'Verzeichnis @2ffnet es (.. geht nach oben). Dateityp filtert die Liste.',
+   'Escriba un nombre de archivo o el@jjalo en la lista. Doble clic en un '+
+   'directorio para entrar (.. sube). Tipo de archivo filtra la lista.',
+   'Digitare un nome di file o sceglierlo nell''elenco. Doppio clic su una '+
+   'cartella per entrarvi (.. risale). Tipo di file filtra l''elenco.'));
+End;
+
+Function FdProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var Hps, I, Id, Code, Fl, Vk, F, K, N : LongInt; Rc : Array[0..3] Of LongInt;
+    L : Array[0..9] Of LongInt;
+Begin
+ FdProc := 0;
+ Case Msg Of
+  WM_PAINT :
+   Begin
+    Hps := WinBeginPaint(H, 0, 0);
+    Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+    Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_PALEGRAY);
+    Dummy := WinEndPaint(Hps);
+   End;
+  WM_CONTROL :
+   If Not FdBusy Then
+   Begin
+    Id := PmLo(Mp1); Code := PmHi(Mp1);
+    If (Id = ID_FDTYPE) And (Code = CBN_LBSELECT) Then FdTypeSel
+    Else If (Id = ID_FDDRV) And (Code = CBN_LBSELECT) Then
+    Begin
+     I := WinSendMsg(FdDv, LM_QUERYSELECTION, -1, 0);
+     If (I >= 0) And (I < FdDrvN) Then
+      If FdDrv[I] <> UpCase(FdDir[1]) Then FdGo(FdDrv[I] + ':\');
+    End
+    Else If (Id = ID_FDDIRS) And (Code = LN_ENTER) Then
+    Begin
+     I := WinSendMsg(FdDl, LM_QUERYSELECTION, -1, 0);
+     If (I >= 0) And (I < FdND) Then FdEnter(FdSub[I]);
+    End
+    Else If (Id = ID_FDFILES) And ((Code = LN_SELECT) Or (Code = LN_ENTER)) Then
+    Begin
+     I := WinSendMsg(FdFl, LM_QUERYSELECTION, -1, 0);
+     If (I >= 0) And (I < FdNF) Then
+     Begin
+      Dummy := WinSetWindowText(FdEf, OsZ(FdFile[I]));
+      If Code = LN_ENTER Then
+       If FdChoose(FdFile[I]) Then PmDone(1);
+     End;
+    End;
+   End;
+  WM_COMMAND :
+   Begin
+    Id := PmLo(Mp1);
+    If Id = ID_POK Then
+    Begin
+     If FdChoose(MxText(FdEf)) Then PmDone(1);
+    End
+    Else If Id = ID_PCANCEL Then PmDone(2)
+    Else If Id = ID_FDHELP Then FdHelp;
+   End;
+  WM_CHAR :
+   Begin
+    Fl := PmLo(Mp1); Vk := PmHi(Mp2);
+    FdProc := 1;
+    If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And
+       ((Vk = VK_TAB) Or (Vk = VK_BACKTAB)) Then
+    Begin
+     L[0] := FdEf; L[1] := FdTy; L[2] := FdDv; L[3] := FdDl; L[4] := FdFl;
+     L[5] := FdOk; L[6] := FdCan; L[7] := FdHlp; N := 8;
+     F := WinQueryFocus(HWND_DESKTOP);
+     K := 0;
+     For I := 0 To N - 1 Do If L[I] = F Then K := I;
+     If (Vk = VK_BACKTAB) Or ((Fl And KC_SHIFT) <> 0) Then K := (K + N - 1) Mod N
+     Else K := (K + 1) Mod N;
+     Dummy := WinSetFocus(HWND_DESKTOP, L[K]);
+    End
+    Else If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And
+       ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
+    Begin
+     F := WinQueryFocus(HWND_DESKTOP);
+     If F = FdCan Then PmDone(2)
+     Else If F = FdHlp Then FdHelp
+     Else If F = FdDl Then
+     Begin
+      I := WinSendMsg(FdDl, LM_QUERYSELECTION, -1, 0);
+      If (I >= 0) And (I < FdND) Then FdEnter(FdSub[I]);
+     End
+     Else If FdChoose(MxText(FdEf)) Then PmDone(1);
+    End
+    Else If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then
+     PmDone(2)
+    Else FdProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+   End;
+  WM_CLOSE : PmDone(2);
+ Else
+  FdProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
+ End;
+End;
+
+Function FdLabel(X, Y, W : LongInt; S : String) : LongInt;
+Var L : LongInt;
+Begin
+ L := WinCreateWindow(FdCl, WC_STATIC, OsZ(S), WS_VISIBLE Or SS_TEXT Or DT_VCENTER,
+   X, Y, W, 18, FdCl, HWND_TOP, 0, 0, 0);
+ MxGray(L);
+ FdLabel := L;
+End;
+
+{ boite de fichiers : Types = "Libelle (*.A;*.B)|Libelle (*.C)|..." deja
+  traduits ; FN : nom propose, puis nom complet choisi }
+Function FileDlg(Title, Types : String; Save : Boolean; Var FN : String) : Boolean;
+Var W, H, I, K, LW, D, Map, St : LongInt; S, B : String;
+Begin
+ FileDlg := False;
+ SrRegister;
+ If Not FdClsDone Then
+ Begin
+  FdClsDone := True;
+  Dummy := WinRegisterClass(OsHab, OsZ('SRFILEDLG'), LongInt(@FdProc), 0, 0);
+ End;
+ { repertoire de depart : celui du nom propose, sinon le dernier visite,
+   sinon le repertoire courant }
+ S := TrimStr(FN);
+ K := Length(S);
+ While (K > 0) And (S[K] <> '\') Do Dec(K);
+ If (K > 0) And (Pos(':', S) = 2) Then
+ Begin
+  FdDir := Copy(S, 1, K);
+  Delete(S, 1, K);
+ End;
+ If FdDir <> '' Then
+  If Not FdDirOk(FdDir) Then FdDir := '';
+ If FdDir = '' Then
+ Begin
+  GetDir(0, FdDir);
+  If (FdDir = '') Or (FdDir[Length(FdDir)] <> '\') Then FdDir := FdDir + '\';
+ End;
+ FdTypes := Types;
+ FdNT := OptCount(Types);
+ If FdNT > FD_MAXT Then FdNT := FD_MAXT;
+ FdMask := FdTypeMask(OptItem(Types, 1));
+ FdSave := Save;
+ FdBusy := True;
+ W := 600; H := 372; LW := 220;
+ FdFr := PmOpenBox('SRFILEDLG', Title, W, H, FdCl);
+ If FdFr = 0 Then Exit;
+ { Nom du fichier / Type de fichier }
+ Dummy := FdLabel(10, H - 26, 300, T5('Nom du fichier :', 'File name:', 'Dateiname:',
+   'Nombre del archivo:', 'Nome del file:'));
+ FdEf := WinCreateWindow(FdCl, WC_ENTRYFIELD, 0, WS_VISIBLE Or WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN,
+   12, H - 50, 296, 20, FdCl, HWND_TOP, ID_FDEF, 0, 0);
+ Dummy := WinSendMsg(FdEf, EM_SETTEXTLIMIT, 250, 0);
+ Dummy := FdLabel(324, H - 26, W - 334, T5('Type de fichier :', 'File type:', 'Dateityp:',
+   'Tipo de archivo:', 'Tipo di file:'));
+ FdTy := WinCreateWindow(FdCl, WC_COMBOBOX, 0, WS_VISIBLE Or WS_TABSTOP Or 4,
+   324, H - 51, W - 334, 22, FdCl, HWND_TOP, ID_FDTYPE, 0, 0);
+ For I := 1 To FdNT Do Dummy := WinSendMsg(FdTy, LM_INSERTITEM, -1, OsZ(OptItem(Types, I)));
+ Dummy := WinSendMsg(FdTy, LM_SELECTITEM, 0, 1);
+ { repertoire courant }
+ FdCur := FdLabel(10, H - 78, W - 20, '');
+ { Unite }
+ Dummy := FdLabel(10, H - 102, LW, T5('Unit@e :', 'Drive:', 'Laufwerk:', 'Unidad:', 'Unit@a:'));
+ FdDv := WinCreateWindow(FdCl, WC_COMBOBOX, 0, WS_VISIBLE Or WS_TABSTOP Or 4,
+   12, H - 127, LW - 2, 22, FdCl, HWND_TOP, ID_FDDRV, 0, 0);
+ D := 0; Map := 0;
+ Dummy := DosQueryCurrentDisk(LongInt(@D), LongInt(@Map));
+ If Map = 0 Then Map := 4;
+ FdDrvN := 0;
+ For I := 0 To 25 Do
+  If ((Map Shr I) And 1) <> 0 Then
+  Begin
+   FdDrv[FdDrvN] := Chr(65 + I);
+   Inc(FdDrvN);
+   Dummy := WinSendMsg(FdDv, LM_INSERTITEM, -1, OsZ(Chr(65 + I) + ':'));
+  End;
+ { Repertoire / Fichier }
+ Dummy := FdLabel(10, H - 154, LW, T5('R@epertoire :', 'Directory:', 'Verzeichnis:',
+   'Directorio:', 'Cartella:'));
+ FdDl := WinCreateWindow(FdCl, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP,
+   12, 48, LW - 2, H - 156 - 48, FdCl, HWND_TOP, ID_FDDIRS, 0, 0);
+ Dummy := FdLabel(LW + 22, H - 102, W - LW - 32, T5('Fichier :', 'File:', 'Datei:',
+   'Archivo:', 'File:'));
+ FdFl := WinCreateWindow(FdCl, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP,
+   LW + 22, 48, W - LW - 34, H - 104 - 48, FdCl, HWND_TOP, ID_FDFILES, 0, 0);
+ { boutons }
+ If Save Then B := T5('Enregistrer', 'Save', 'Speichern', 'Guardar', 'Salva')
+ Else B := T5('Ouvrir', 'Open', '@5ffnen', 'Abrir', 'Apri');
+ St := WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON;
+ FdOk := WinCreateWindow(FdCl, WC_BUTTON, OsZ(B), St Or BS_DEFAULT,
+   12, 10, 104, 26, FdCl, HWND_TOP, ID_POK, 0, 0);
+ FdCan := WinCreateWindow(FdCl, WC_BUTTON, OsZ(T5('Annuler', 'Cancel', 'Abbrechen',
+   'Cancelar', 'Annulla')), St, 124, 10, 104, 26, FdCl, HWND_TOP, ID_PCANCEL, 0, 0);
+ FdHlp := WinCreateWindow(FdCl, WC_BUTTON, OsZ(T5('Aide', 'Help', 'Hilfe', 'Ayuda',
+   'Aiuto')), St, 236, 10, 104, 26, FdCl, HWND_TOP, ID_FDHELP, 0, 0);
+ FdFill;
+ Dummy := WinSetWindowText(FdEf, OsZ(S));
+ Dummy := WinSendMsg(FdEf, EM_SETSEL, Length(S) Shl 16, 0);
+ FdRes := '';
+ If PmModal(FdFr, FdEf, 0) = 1 Then
+  If FdRes <> '' Then
+  Begin
+   FN := FdRes;
+   FileDlg := True;
+  End;
+ Dirty := True;
+End;
+
+{ types de fichiers des boites de SolderRun }
+Function FtModel : String;
+Begin
+ FtModel := T5('Mod@gles SolderRun (*.SRD;*.DFD)|SolderRun (*.SRD)|Diagrammes DFD (*.DFD)|'+
+   'Tous les fichiers (*.*)',
+   'SolderRun models (*.SRD;*.DFD)|SolderRun (*.SRD)|DFD diagrams (*.DFD)|All files (*.*)',
+   'SolderRun-Modelle (*.SRD;*.DFD)|SolderRun (*.SRD)|DFD-Diagramme (*.DFD)|Alle Dateien (*.*)',
+   'Modelos SolderRun (*.SRD;*.DFD)|SolderRun (*.SRD)|Diagramas DFD (*.DFD)|'+
+   'Todos los archivos (*.*)',
+   'Modelli SolderRun (*.SRD;*.DFD)|SolderRun (*.SRD)|Diagrammi DFD (*.DFD)|Tutti i file (*.*)');
+End;
+
+{ un type et "Tous les fichiers" }
+Function FtOne(Lbl, Ext : String) : String;
+Begin
+ FtOne := Lbl + ' (*.' + Ext + ')|' + T5('Tous les fichiers (*.*)', 'All files (*.*)',
+   'Alle Dateien (*.*)', 'Todos los archivos (*.*)', 'Tutti i file (*.*)');
+End;
+
 { ---- liste a choisir / visionneuse de texte ---- }
 
 Var
@@ -3921,9 +4463,8 @@ Begin
      'Guardar...|Cerrar','Salva...|Chiudi'),Sel);
   If R=1 Then Begin
    FN:='RAPPORT.TXT';
-   If InputBox(T5('Enregistrer le texte','Save text','Text speichern',
-     'Guardar texto','Salva testo'),
-      T5('Fichier :','File:','Datei:','Archivo:','File:'),FN,60) Then Begin
+   If FileDlg(T5('Enregistrer le texte','Save text','Text speichern',
+     'Guardar texto','Salva testo'),FtOne(T5('Fichiers texte','Text files','Textdateien','Archivos de texto','File di testo'),'TXT'),True,FN) Then Begin
     SaveTextLines(FN);
     R:=2;
    End;
@@ -4260,9 +4801,9 @@ Begin
    'Notas de la versi@pn','Note di rilascio'),cmRelNotes);
  MAdd(8,T5('Licences','Licenses','Lizenzen','Licencias','Licenze'),cmLicenses);
  MAdd(8,'-',0);
- MAdd(8,T5('A propos de SOLDERRUN-BPM...','About SOLDERRUN-BPM...',
-   '@6ber SOLDERRUN-BPM...','Acerca de SOLDERRUN-BPM...',
-   'Informazioni su SOLDERRUN-BPM...'),cmAbout);
+ MAdd(8,T5('A propos de SolderRun-BPM...','About SolderRun-BPM...',
+   '@6ber SolderRun-BPM...','Acerca de SolderRun-BPM...',
+   'Informazioni su SolderRun-BPM...'),cmAbout);
  { Sous-menus }
  MAdd(9,T5('Montrer','Show','Anzeigen','Mostrar','Mostra'),cmLabShow);
  MAdd(9,T5('Replacer','Reset Positions','Zur@3cksetzen','Reubicar',
@@ -6296,9 +6837,10 @@ Var S: String;
 Begin
  DoSaveAs:=False;
  If FileN<>'' Then S:=ChangeExt(FileN,'SRD') Else S:=FileTitle+'.SRD';
- If Not InputBox(T5('Enregistrer sous','Save As','Speichern unter',
-   'Guardar como','Salva con nome'),
-    T5('Fichier :','File:','Datei:','Archivo:','File:'),S,60) Then Exit;
+ If Not FileDlg(T5('Enregistrer sous','Save As','Speichern unter',
+   'Guardar como','Salva con nome'),FtOne(T5('Mod@gles SolderRun',
+   'SolderRun models','SolderRun-Modelle','Modelos SolderRun',
+   'Modelli SolderRun'),'SRD'),True,S) Then Exit;
  S:=AddExt(TrimStr(S),'SRD');
  If FileExists(S) And (S<>FileN) Then
   If MsgBox(T5('Le fichier existe d@ej@a. Le remplacer ?',
@@ -6350,43 +6892,11 @@ Begin
 End;
 
 Function PickFile(Var FN: String): Boolean;
-Var SR: SearchRec; Sel,R,I,J: Integer; Names: Array[1..60] Of String[40]; N:
-  Integer; Pat: Integer; S: String;
-    Dup: Boolean;
+{ boite Ouvrir de PM : unites, repertoires, fichiers, type de fichier }
 Begin
- PickFile:=False;N:=0;
- For Pat:=1 To 4 Do Begin
-  Case Pat Of
-   1: S:='*.SRD'; 2: S:='*.DFD'; 3: S:='*.srd'; Else S:='*.dfd';
-  End;
-  FindFirst(S,AnyFile,SR);
-  While (DosError=0) And (N<60) Do Begin
-   Dup:=False;
-   For I:=1 To N Do If Upper(Names[I])=Upper(SR.Name) Then Dup:=True;
-   If Not Dup Then Begin Inc(N);Names[N]:=SR.Name;End;
-   FindNext(SR);
-  End;
- End;
- For I:=1 To N-1 Do For J:=I+1 To N Do
-  If Upper(Names[J])<Upper(Names[I]) Then Begin S:=Names[I];Names[I]:=Names[J];
-    Names[J]:=S;End;
- TLClear;
- For I:=1 To N Do TLAdd(Names[I]);
- If TLN=0 Then TLAdd(T5('(aucun fichier .SRD / .DFD)','(no .SRD / .DFD file)',
-   '(keine .SRD / .DFD Datei)','(ning@vn archivo .SRD / .DFD)',
-   '(nessun file .SRD / .DFD)'));
- Sel:=1;
- R:=ListBox(T5('Ouvrir','Open','@5ffnen','Abrir','Apri'),
-   T5('Ouvrir|Autre...|Annuler','Open|Other...|Cancel',
-   '@5ffnen|Andere...|Abbrechen','Abrir|Otro...|Cancelar',
-   'Apri|Altro...|Annulla'),Sel);
- If (R=1) And (N>0) Then Begin FN:=Names[Sel];PickFile:=True;End
- Else If R=2 Then Begin
-  FN:='';
-  If InputBox(T5('Ouvrir','Open','@5ffnen','Abrir','Apri'),T5('Fichier :',
-    'File:','Datei:','Archivo:','File:'),FN,60) Then
-   If TrimStr(FN)<>'' Then PickFile:=True;
- End;
+ FN:='';
+ PickFile:=FileDlg(T5('Ouvrir','Open','@5ffnen','Abrir','Apri'),FtModel,False,
+   FN);
 End;
 
 Procedure LoadFile(FN: String);
@@ -6822,9 +7332,9 @@ Procedure CmdPrint;
 Var FN: String; K: Integer; F: Text; I: Integer;
 Begin
  FN:='SRPRINT.TXT';
- If Not InputBox(T5('Imprimer','Print','Drucken','Imprimir','Stampa'),
-   T5('Destination :','Destination:','Ziel:','Destino:','Destinazione:'),FN,40)
-   Then Exit;
+ If Not FileDlg(T5('Imprimer dans un fichier','Print to file',
+   'In Datei drucken','Imprimir en archivo','Stampa su file'),
+   FtOne(T5('Fichiers texte','Text files','Textdateien','Archivos de texto','File di testo'),'TXT'),True,FN) Then Exit;
  {$I-}
  Assign(F,FN);Rewrite(F);
  {$I+}
@@ -6997,11 +7507,29 @@ Begin
     'Als SVG exportieren|Als CSV exportieren|Prozesse importieren (Text)',
     'Exportar a SVG|Exportar a CSV|Importar procesos (texto)',
     'Esporta in SVG|Esporta in CSV|Importa processi (testo)'));
- FormAdd(0,T5('Fichier','File','Datei','Archivo','File'),ChangeExt(FileTitle,
-   'SVG'),60,'');
  If Not RunForm Then Exit;
- K:=ValInt(Frm.Val[1],1);FN:=TrimStr(Frm.Val[2]);
- If FN='' Then Exit;
+ K:=ValInt(Frm.Val[1],1);
+ Case K Of
+  1: Begin
+      FN:=ChangeExt(FileTitle,'SVG');
+      If Not FileDlg(T5('Exporter en SVG','Export to SVG','Als SVG exportieren',
+        'Exportar a SVG','Esporta in SVG'),FtOne(T5('Images SVG','SVG images',
+        'SVG-Bilder','Im@rgenes SVG','Immagini SVG'),'SVG'),True,FN) Then Exit;
+     End;
+  2: Begin
+      FN:=ChangeExt(FileTitle,'CSV');
+      If Not FileDlg(T5('Exporter en CSV','Export to CSV','Als CSV exportieren',
+        'Exportar a CSV','Esporta in CSV'),FtOne(T5('Valeurs s@epar@ees (CSV)',
+        'Comma-separated values','CSV-Dateien','Valores separados (CSV)',
+        'Valori separati (CSV)'),'CSV'),True,FN) Then Exit;
+     End;
+  Else Begin
+      FN:='';
+      If Not FileDlg(T5('Importer des processus','Import processes',
+        'Prozesse importieren','Importar procesos','Importa processi'),
+        FtOne(T5('Fichiers texte','Text files','Textdateien','Archivos de texto','File di testo'),'TXT'),False,FN) Then Exit;
+     End;
+ End;
  Case K Of
   1: ExportSVG(AddExt(FN,'SVG'));
   2: ExportCSV(AddExt(FN,'CSV'));
@@ -7098,8 +7626,9 @@ Var D,I: Integer; FN: String; T: PModel; Sv: PModel;
 Begin
  D:=CurDiag;If D=0 Then Exit;
  FN:=ChangeExt(FileTitle+'_'+IntStr(D),'SRD');
- If Not InputBox(T5('Scinder','Split','Aufteilen','Dividir','Dividi'),
-   T5('Fichier :','File:','Datei:','Archivo:','File:'),FN,60) Then Exit;
+ If Not FileDlg(T5('Scinder','Split','Aufteilen','Dividir','Dividi'),
+   FtOne(T5('Mod@gles SolderRun','SolderRun models','SolderRun-Modelle',
+   'Modelos SolderRun','Modelli SolderRun'),'SRD'),True,FN) Then Exit;
  New(T);
  T^:=Mdl^;
  For I:=1 To MAXDG Do If T^.Dg[I].Used And Not InSubtree(I,D) Then
@@ -7314,9 +7843,9 @@ Begin
  TLClear;
  Case K Of
   1: Begin
-    TLAdd(T5('AIDE DE SOLDERRUN-BPM (clone)','SOLDERRUN-BPM HELP (clone)',
-      'SOLDERRUN-BPM-HILFE (Klon)','AYUDA DE SOLDERRUN-BPM (clon)',
-      'GUIDA DI SOLDERRUN-BPM (clone)'));
+    TLAdd(T5('AIDE DE SOLDERRUN-BPM','SOLDERRUN-BPM HELP',
+      'SOLDERRUN-BPM-HILFE','AYUDA DE SOLDERRUN-BPM',
+      'GUIDA DI SOLDERRUN-BPM'));
     TLAdd('');
     TLAdd(T5('Palette d''outils (colonne de droite) : Pointeur,',
       'Tool box (right column): Pointer,','Werkzeugpalette (rechts): Zeiger,',
@@ -7401,11 +7930,11 @@ Begin
       'NOTAS DE LA VERSI@pN','NOTE DI RILASCIO'));
     TLAdd('');
     TLAdd('1.00');
-    TLAdd(T5('- Premi@gre version du clone SOLDERRUN-BPM.',
-      '- First version of the SOLDERRUN-BPM clone.',
-      '- Erste Version des SOLDERRUN-BPM-Klons.',
-      '- Primera versi@pn del clon de SOLDERRUN-BPM.',
-      '- Prima versione del clone SOLDERRUN-BPM.'));
+    TLAdd(T5('- Premi@gre version de SolderRun-BPM.',
+      '- First version of SolderRun-BPM.',
+      '- Erste Version von SolderRun-BPM.',
+      '- Primera versi@pn de SolderRun-BPM.',
+      '- Prima versione di SolderRun-BPM.'));
     TLAdd(T5('- Lecture des fichiers .DFD de SolderRun (3.1 et 2.2.4), '+
       'positions des processus lues.',
       '- Reading SolderRun .DFD files (3.1 and 2.2.4), process positions read.',
@@ -7540,18 +8069,59 @@ Begin
   Else Begin
     TLAdd(T5('LICENCES','LICENSES','LIZENZEN','LICENCIAS','LICENZE'));
     TLAdd('');
-    TLAdd(T5('Clone ind@ependant d''une application de diagrammes de flux.',
-      'Independent clone of a data flow diagram application.',
-      'Unabh@1ngiger Klon einer Datenflussdiagramm-Anwendung.',
-      'Clon independiente de una aplicaci@pn de diagramas de flujo.',
-      'Clone indipendente di un''applicazione di diagrammi di flusso.'));
-    TLAdd(T5('SolderRun est une marque de ses propri@etaires.',
-      'SolderRun is a trademark of its owners.',
-      'SolderRun ist eine Marke seiner Eigent@3mer.',
-      'SolderRun es una marca de sus propietarios.',
-      'SolderRun @a un marchio dei suoi proprietari.'));
-    TLAdd('Sylvain Maltais - support@@gladir.com - '+
-      'https://www.gladir.com/office-0');
+    TLAdd('SolderRun-BPM 1.00 - OS2-Zero');
+    TLAdd(T5('@Editeur de diagrammes de flux de donn@ees (DFD) hi@erarchiques.',
+      'Hierarchical data flow diagram (DFD) editor.',
+      'Editor f@3r hierarchische Datenflussdiagramme (DFD).',
+      'Editor de diagramas de flujo de datos (DFD) jer@rrquicos.',
+      'Editor di diagrammi di flusso di dati (DFD) gerarchici.'));
+    TLAdd('');
+    TLAdd('Copyright (c) 2026 Sylvain Maltais');
+    TLAdd(T5('Logiciel libre distribu@e sous la licence MIT ;',
+      'Free software released under the MIT License;',
+      'Freie Software unter der MIT-Lizenz;',
+      'Software libre distribuido bajo la licencia MIT;',
+      'Software libero distribuito con licenza MIT;'));
+    TLAdd(T5('le texte officiel (en anglais) suit.',
+      'the official text follows.',
+      'der offizielle Text (Englisch) folgt.',
+      'el texto oficial (en ingl@gs) sigue.',
+      'segue il testo ufficiale (in inglese).'));
+    TLAdd('');
+    TLAdd(T5('Origine  : SR.PAS du d@ep@ot CloneDRAW','Origin   : SR.PAS, CloneDRAW repository',
+      'Herkunft : SR.PAS, Repository CloneDRAW','Origen   : SR.PAS, repositorio CloneDRAW',
+      'Origine  : SR.PAS, repository CloneDRAW'));
+    TLAdd('           https://github.com/gladir/clonedraw');
+    TLAdd(T5('Courriel : ','E-mail   : ','E-Mail   : ','Correo   : ','E-mail   : ')+
+      'support@gladir.com');
+    TLAdd(T5('Site Web : ','Web site : ','Website  : ','Sitio web: ','Sito web : ')+
+      'https://www.gladir.com/os2-0');
+    TLAdd('');
+    TLAdd('MIT License');
+    TLAdd('');
+    TLAdd('Copyright (c) 2026 Sylvain Maltais');
+    TLAdd('');
+    TLAdd('Permission is hereby granted, free of charge, to any person');
+    TLAdd('obtaining a copy of this software and associated documentation');
+    TLAdd('files (the "Software"), to deal in the Software without');
+    TLAdd('restriction, including without limitation the rights to use,');
+    TLAdd('copy, modify, merge, publish, distribute, sublicense, and/or');
+    TLAdd('sell copies of the Software, and to permit persons to whom the');
+    TLAdd('Software is furnished to do so, subject to the following');
+    TLAdd('conditions:');
+    TLAdd('');
+    TLAdd('The above copyright notice and this permission notice shall be');
+    TLAdd('included in all copies or substantial portions of the');
+    TLAdd('Software.');
+    TLAdd('');
+    TLAdd('THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY');
+    TLAdd('KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE');
+    TLAdd('WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR');
+    TLAdd('PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR');
+    TLAdd('COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER');
+    TLAdd('LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR');
+    TLAdd('OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE');
+    TLAdd('SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.');
    End;
  End;
 End;
@@ -7774,9 +8344,9 @@ Procedure CmdGenHtml;
 Var FN: String; F: Text; D,I,N: Integer;
 Begin
  FN:=ChangeExt(FileTitle,'HTM');
- If Not InputBox(T5('Fichiers HTML','HTML Files','HTML-Dateien','Archivos HTML',
-   'File HTML'),T5('Fichier :','File:','Datei:','Archivo:','File:'),FN,60) Then
-   Exit;
+ If Not FileDlg(T5('Fichiers HTML','HTML Files','HTML-Dateien','Archivos HTML',
+   'File HTML'),FtOne(T5('Pages HTML','HTML pages','HTML-Seiten','P@rginas HTML',
+   'Pagine HTML'),'HTM'),True,FN) Then Exit;
  FN:=AddExt(TrimStr(FN),'HTM');
  {$I-}
  Assign(F,FN);Rewrite(F);
@@ -8946,12 +9516,13 @@ Begin
   cmGuide: ShowHelp(2);
   cmRelNotes: ShowHelp(3);
   cmLicenses: ShowHelp(4);
-  cmAbout: Msg('SOLDERRUN-BPM (clone)~'+T5('Version 1.00 - Clone Turbo Pascal'+
-    ' / Free Pascal','Version 1.00 - Turbo Pascal / Free Pascal clone',
-    'Version 1.00 - Turbo-Pascal-/Free-Pascal-Klon',
-    'Versi@pn 1.00 - Clon en Turbo Pascal / Free Pascal',
-    'Versione 1.00 - Clone Turbo Pascal / Free Pascal')+'~Sylvain Maltais - '+
-    'www.gladir.com/office-0');
+  cmAbout: Msg(T5('SolderRun-BPM pour OS2-Zero','SolderRun-BPM for OS2-Zero',
+    'SolderRun-BPM f@3r OS2-Zero','SolderRun-BPM para OS2-Zero',
+    'SolderRun-BPM per OS2-Zero')+'~'+T5('Version 1.00 - licence MIT',
+    'Version 1.00 - MIT License','Version 1.00 - MIT-Lizenz',
+    'Versi@pn 1.00 - licencia MIT','Versione 1.00 - licenza MIT')+
+    '~Copyright (c) 2026 Sylvain Maltais~support@gladir.com~'+
+    'https://www.gladir.com/os2-0');
   cmProps: PropsOfSel;
   cmRename: PropsOfSel;
   cmDecomp: DoDecompose;
@@ -9089,8 +9660,8 @@ End;
 
 Procedure ShowHelpLine;
 Begin
- WriteLn('SR - Clone de SolderRun (SOLDERRUN-BPM), diagrammes de flux de '+
-   'donnees.');
+ WriteLn('SOLDERUN - SolderRun-BPM, diagrammes de flux de donnees ',
+   '(licence MIT).');
  WriteLn;
  WriteLn('Utilisation : SR [fichier.SRD|fichier.DFD] [/?]');
  WriteLn;

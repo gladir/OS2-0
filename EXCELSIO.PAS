@@ -130,6 +130,8 @@ Const
  OsMaxW = 1024; OsMaxH = 768;
  OsKeyMax = 256; OsCmdMax = 32;
  OS_MENUID = 9000;                 { commandes : OS_MENUID + menu * 32 + element }
+ OS_CMD_QUIT = -1;                 { file des commandes : fermeture de la fenetre (WM_CLOSE) }
+ MB_ERROR = $40;
  MIA_CHECKED = $2000;
 
 Const

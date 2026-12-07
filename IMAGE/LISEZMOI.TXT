@@ -451,6 +451,53 @@ demarrage) : il charge OS2LDR de la racine, qui y lit OS2KRNL et
 FAT32.IFS. Limites : fichiers de 2 Go - 1 octet au plus (le format en
 permet 4), pas d'attributs etendus d'OS/2.
 
+Commande CHKDSK (verification et correction des disques)
+--------------------------------------------------------
+CHKDSK [unite:] [/F] [/V] [/?] verifie le systeme de fichiers d'une
+unite FAT12, FAT16, FAT32, HPFS ou NTFS. Le moteur de verification est
+celui de SCANDISK.PAS de Pasdows 95 et le rapport suit celui de
+CHKDSK.PAS du meme projet. Les tampons des pilotes sont ecrits sur le
+disque (KrnDiskCtl 8), puis les secteurs du volume sont lus tels quels
+(KrnDiskCtl 17 : peripherique et pilote de l'unite ; KrnDiskCtl 18 :
+lecture brute) et parcourus en cinq phases : FAT (secteur d'amorce,
+copies de la FAT, arborescence, clusters croises, chaines perdues),
+HPFS (superbloc, bitmaps, dnodes et fnodes, bande des repertoires,
+espace libre) ou NTFS (MFT, correctifs de secteurs, attributs, index,
+bitmaps). Le rapport donne le nom et le numero de serie du volume, les
+erreurs, puis l'espace total, dans les repertoires, dans les fichiers,
+dans des secteurs defectueux et disponible. Sans /F, rien n'est ecrit.
+Avec /F, la correction est faite par le pilote du volume (DosFSCtl
+8001h, option 1 ; KrnDiskCtl 19 transmet la demande au FSD) : bitmaps
+et secteurs perdus en HPFS, chaines de clusters et FAT en FAT32,
+bitmaps et enregistrements en NTFS ; CHKDSK refait ensuite toute la
+verification. DosFSCtl 8002h signale un volume ferme sans arret du
+systeme. /V affiche les repertoires parcourus et les remarques. Pour
+une unite sans pilote de disque (A:, CD-ROM, reseau, VBOXSF), seul
+l'espace est donne. Codes de sortie : 0 aucune erreur, 1 erreurs
+trouvees, 2 erreurs restantes apres /F, 3 verification impossible.
+
+ScanDisk (dossier Systeme OS2-Zero)
+-----------------------------------
+SCANDISK.EXE est le port pour Presentation Manager de ScanDisk de
+Pasdows 95 (DOS/SCANDISK.PAS). Il verifie une unite FAT12, FAT16,
+FAT32, HPFS ou NTFS avec le meme moteur que CHKDSK. La liste donne les
+unites montees par un pilote de disque (systeme de fichiers, taille,
+nom de volume). Verification Standard (fichiers et dossiers, cinq
+etapes nommees selon le systeme de fichiers) ou Minutieuse (en plus,
+balayage de surface : lecture de tous les secteurs, par blocs de 64
+puis secteur par secteur dans un bloc illisible). Chaque etape est
+cochee en vert ou marquee d'une croix rouge ; la carte du disque montre
+l'espace libre, en partie utilise, utilise et les secteurs defectueux,
+et s'allume pendant le balayage. S'il y a des erreurs, ScanDisk demande
+s'il faut corriger (ou corrige seul avec Correction automatique) : le
+pilote du volume corrige (DosFSCtl 8001h, comme CHKDSK /F), puis tout
+est verifie de nouveau. Le rapport (unite, volume, erreurs, espace,
+unites d'allocation, surface) s'enregistre dans %TEMP%\SCANDISK.LOG ou
+C:\SCANDISK.LOG. Le travail se fait dans un fil separe : le bureau
+reste utilisable ; Arreter (Echap) interrompt la verification. Ligne
+de commande : SCANDISK [unite:] [/SURFACE] [/AUTOFIX] [/N]. Logiciel
+libre sous licence MIT.
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,
@@ -3237,7 +3284,7 @@ le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Editeur de diagrammes de flux de donnees (DFD) hierarchiques, portage de
-SR.PAS du depot CloneDRAW (clone de SolderRun) sur Presentation Manager
+SR.PAS du depot CloneDRAW sur Presentation Manager
 (source APPS/SOLDERUN.PAS, un seul fichier), avec les menus et
 l'apparence d'OS/2 Warp.
   - modele : processus (1, 2... puis 1.1, 1.2... dans leur
@@ -3260,6 +3307,15 @@ l'apparence d'OS/2 Warp.
     SVG et CSV ; cinq langues (LANGUAGE=FR, EN, GR, SP, IT) ;
   - SOLDERUN fichier.SRD ouvre un modele ; SOLDERUN /EXEMPLE construit
     un modele d'exemple (traitement des commandes et sa decomposition).
+  - Fichier -> Ouvrir : boite de fichiers de PM (comme celle d'OS/2
+    Warp) : nom du fichier, type de fichier (liste deroulante), unite,
+    repertoires (double clic pour y entrer, .. remonte), fichiers du
+    type choisi, repertoire courant, boutons Ouvrir, Annuler et Aide ;
+    la meme boite sert a Enregistrer sous, Fusionner, Scinder,
+    Importer-Exporter, Fichiers HTML, Imprimer et aux rapports ;
+  - Aide -> Licences : SolderRun-BPM est un logiciel libre sous licence
+    MIT (Copyright (c) 2026 Sylvain Maltais), texte officiel de la
+    licence, origine, courriel et site Web.
 
 Pascal Developer (PASDEV.EXE, dossier Developer Kit)
 ---------------------------------------------------

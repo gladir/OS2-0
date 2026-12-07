@@ -79,6 +79,11 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
   Win32 sur les `Dos*`) : pour un programme qui doit aussi tourner sur un OS/2
   d'origine (ex. `APPS/PYTHON3.PAS`). Un message « [asm] instruction non
   assemblee » d'OS2PC signale un défaut du compilateur, pas du programme.
+- OS2PC refuse un identificateur non déclaré (« erreur 3 », avec la liste
+  `NOM(ligne)`) : déclarer la constante, la variable ou l'`External` manquant ;
+  pour une routine propre à Turbo Pascal ou Free Pascal, l'entourer de
+  `{$IFNDEF OS2PC}` ... `{$ENDIF}`. Les lignes du source peuvent dépasser
+  255 caractères (OS2PC hôte), mais pas les chaînes.
 - Les noms de fichiers livrés sont en **8.3** (ex. `ARCHITEC.EXE`,
   `LAUNCHPD.EXE`) : l'ISO est en ISO 9660 niveau 1, tous les fichiers à la racine,
   sauf les exemples d'une application, rangés dans un répertoire à son nom

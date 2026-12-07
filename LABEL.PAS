@@ -9,6 +9,9 @@ Program _Label;
 {$IFDEF FPC}
  Uses DOS,SysUtils;
 
+ Const
+  MAX_PATH=260; { unite Windows absente : longueur maximale d'un chemin }
+
  Var
   NewName:String;
 
