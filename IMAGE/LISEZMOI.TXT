@@ -671,6 +671,50 @@ Manager. KEYB US revient au clavier americain ; KEYB seul affiche la
 disposition actuelle. Le fichier (KEYBOARD.SYS) doit exister mais les
 tables sont dans KEYB.EXE.
 
+MAXWAIT, MEMMAN et MEM
+----------------------
+MAXWAIT=x (CONFIG.SYS, 1 a 255 secondes, 3 par defaut) : une tache
+prete qui attend depuis x secondes passe devant les autres. MEMMAN=
+[SWAP|NOSWAP],[MOVE|NOMOVE],[COMMIT],[PROTECT] est lu et affiche par
+MEM, sans effet : OS2-Zero n'a pas de fichier d'echange. MEM [/C] [/D]
+[/F] [/M programme] [/P] affiche la memoire : resume, programmes et
+DLL, blocs de la zone des processus, zones libres, un module ; avec
+une session DOS ouverte, ses blocs (MCB). MEM est aussi une commande
+de COMMAND.COM.
+
+MODE
+----
+MODE (ou MODE /STATUS) affiche l'etat de CON, COM1 a COM4 et LPT1 a
+LPT3. MODE COM2 9600,E,7,2 ou MODE COM2 BAUD=9600 PARITY=E DATA=7
+STOP=2 RETRY=B reprogramme le port serie. MODE LPT1 132,8,P regle
+l'imprimante ; MODE LPT1=COM2 envoie les sorties de LPT1 sur COM2
+(MODE LPT1 annule). MODE CON RATE=20 DELAY=2 regle la cadence du
+clavier. MODE CON CP PREPARE=((850,437)), CP SELECT=437, CP REFRESH,
+CP /STATUS : pages de codes des sessions DOS (437 850 852 860 863
+865). L'ecran texte reste en 80 colonnes et 25 lignes (MODE CO80,
+MODE BW80, MODE MONO ; 40 colonnes, 43 et 50 lignes sont refuses).
+
+MAKEINI et PATCH
+----------------
+MAKEINI C:\OS2.INI INI.RC (ou C:\OS2SYS.INI INISYS.RC) recree un
+fichier d'initialisation avec les valeurs par defaut ; MAKEINI
+C:\OS2.INI C:\OS2SYS.INI fait les deux. Un fichier endommage est
+renomme en .BAK. Redemarrer ensuite. PATCH fichier corrige des octets
+en mode interactif (rien n'est ecrit avant la confirmation) ; PATCH
+fichier.PAT /A applique un fichier de correctifs (lignes FILE, VER et
+CHA, en hexadecimal) ; code de sortie 2 si une verification echoue.
+
+PICVIEW et PMREXX
+-----------------
+PICVIEW fichier [/P] [/S] (Visionneuse d'images, dossier Productivite)
+affiche un metafichier .MET, .PIF ou .SPL ; /P imprime sans fenetre,
+/S remet la fenetre a sa position de depart. Exemples dans C:\PICVIEW.
+PMREXX fichier arguments (dossier Developer Kit) execute une procedure
+REXX (.CMD) dans une fenetre de Presentation Manager : sortie dans la
+fenetre, zone Entree pour PULL, menu Options (Pause, Arreter,
+Relancer). Interpreteur de REXX.PAS du depot DEV-COOLS. Exemples dans
+C:\PMREXX.
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,
