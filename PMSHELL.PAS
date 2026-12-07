@@ -202,6 +202,12 @@ Const
   IC_IRCCLI = 143;
   { Outils reseau : Client Usenet (APPS/NNTPCLI.PAS) }
   IC_NNTPCLI = 144;
+  { Outils reseau : Client Gopher (APPS/GOPHERCL.PAS) }
+  IC_GOPHERCL = 145;
+  { Developer Kit : GW-BASIC (APPS/GWBASIC.PAS, depot GWBASIC-0) }
+  IC_GWBASIC = 146;
+  { Developer Kit : Pascal/4 Developer (APPS/P4DEV.PAS, EDI de PASCAL4) }
+  IC_P4DEV = 147;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1628,7 +1634,7 @@ Begin
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
            FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or
-           FileExists('C:\NNTPCLI.EXE') Then
+           FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -1864,6 +1870,13 @@ Begin
           AUTHINFO, redaction et reponses, APPS/NNTPCLI.PAS) }
         If FileExists('C:\NNTPCLI.EXE') Then
           Dummy := NewItem(V, IC_NNTPCLI, OB_GAME, 'Client Usenet', 'C:\NNTPCLI.EXE');
+        { Client Gopher (RFC 1436 : menus, textes, recherches, telechargements,
+          signets, APPS/GOPHERCL.PAS) }
+        If FileExists('C:\GOPHERCL.EXE') Then
+          Dummy := NewItem(V, IC_GOPHERCL, OB_GAME, 'Client Gopher', 'C:\GOPHERCL.EXE');
+        { Outlink : courriel (POP3, IMAP, SMTP), calendrier et contacts ; le
+          meme programme que l'objet du dossier Productivite (OUTLINK.PAS) }
+        If OutlinkPath <> '' Then Dummy := NewItem(V, IC_OUTLINK, OB_GAME, 'Outlink', OutlinkPath);
         { Serveur Web (HTTP, HTTPS, PSP, ASP) et sa console dans le style
           d'IIS (APPS/WEBSRV.PAS) }
         If FileExists('C:\WEBSRV.EXE') Then
@@ -1973,6 +1986,14 @@ Begin
           Dummy := NewItem(V, IC_GITCLI, OB_GAME, 'Client GitHub', 'C:\GITCLI.EXE');
         If FileExists('C:\SVNCLI.EXE') Then
           Dummy := NewItem(V, IC_SVNCLI, OB_GAME, 'Client SVN', 'C:\SVNCLI.EXE');
+        { GW-BASIC : interpreteur BASIC (depot GWBASIC-0), exemples dans
+          C:\GWBASIC }
+        If FileExists('C:\GWBASIC.EXE') Then
+          Dummy := NewItem(V, IC_GWBASIC, OB_GAME, 'GW-BASIC', 'C:\GWBASIC.EXE');
+        { Pascal/4 Developer : EDI du langage Pascal/4 (compilateur
+          PASCAL4.EXE), concepteur de formulaires, importation ABAP/4 }
+        If FileExists('C:\P4DEV.EXE') Then
+          Dummy := NewItem(V, IC_P4DEV, OB_GAME, 'Pascal/4 Developer', 'C:\P4DEV.EXE');
       End;
     VK_SETUP :
       Begin
@@ -4069,6 +4090,24 @@ Begin
         GLn(Hps, X + 16, Y + 8, X + 30, Y + 8, CLR_CYAN);
         GLn(Hps, X + 23, Y + 1, X + 23, Y + 15, CLR_CYAN);
       End;
+    IC_GOPHERCL :
+      Begin
+        { Client Gopher : menu Gopher (dossier jaune, lignes de liens bleues)
+          et petit globe du reseau }
+        FBox(Hps, X + 1, Y + 8, X + 24, Y + 30, CLR_WHITE, CLR_BLACK);
+        FBox(Hps, X + 3, Y + 24, X + 8, Y + 28, CLR_YELLOW, CLR_BROWN);
+        GLn(Hps, X + 10, Y + 26, X + 21, Y + 26, CLR_DARKBLUE);
+        FBox(Hps, X + 3, Y + 18, X + 8, Y + 22, CLR_YELLOW, CLR_BROWN);
+        GLn(Hps, X + 10, Y + 20, X + 21, Y + 20, CLR_DARKBLUE);
+        FBox(Hps, X + 4, Y + 11, X + 7, Y + 16, CLR_WHITE, CLR_DARKGRAY);
+        GLn(Hps, X + 10, Y + 14, X + 15, Y + 14, CLR_DARKBLUE);
+        GDisc(Hps, X + 23, Y + 8, 8, CLR_BLACK);
+        GDisc(Hps, X + 23, Y + 8, 7, CLR_BLUE);
+        GDisc(Hps, X + 21, Y + 10, 2, CLR_DARKGREEN);
+        GDisc(Hps, X + 26, Y + 5, 2, CLR_DARKGREEN);
+        GLn(Hps, X + 16, Y + 8, X + 30, Y + 8, CLR_CYAN);
+        GLn(Hps, X + 23, Y + 1, X + 23, Y + 15, CLR_CYAN);
+      End;
     IC_WEBDEV :
       Begin
         { page de code (balises colorees) et petit globe du Web }
@@ -4122,6 +4161,38 @@ Begin
         GLn(Hps, X + 16, Y + 8, X + 19, Y + 8, CLR_BLACK);
         GLn(Hps, X + 25, Y + 5, X + 25, Y + 11, CLR_DARKBLUE);
         GLn(Hps, X + 26, Y + 5, X + 28, Y + 5, CLR_DARKBLUE);
+      End;
+    IC_GWBASIC :
+      Begin
+        { moniteur d'ordinateur personnel : ecran noir, invite Ok, lignes
+          de programme et curseur, sur son pied }
+        FBox(Hps, X + 2, Y + 7, X + 29, Y + 29, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 5, Y + 10, X + 26, Y + 26, CLR_BLACK, CLR_DARKGRAY);
+        GLn(Hps, X + 7, Y + 23, X + 18, Y + 23, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 20, X + 22, Y + 20, CLR_PALEGRAY);
+        GLn(Hps, X + 7, Y + 17, X + 15, Y + 17, CLR_YELLOW);
+        GLn(Hps, X + 7, Y + 14, X + 10, Y + 14, CLR_WHITE);
+        GBox(Hps, X + 12, Y + 12, X + 14, Y + 14, CLR_GREEN, DRO_FILL);
+        FBox(Hps, X + 11, Y + 3, X + 20, Y + 6, CLR_DARKGRAY, CLR_BLACK);
+        FBox(Hps, X + 7, Y + 1, X + 24, Y + 3, CLR_PALEGRAY, CLR_BLACK);
+        GDisc(Hps, X + 26, Y + 8, 1, CLR_GREEN);
+      End;
+    IC_P4DEV :
+      Begin
+        { formulaire de saisie (boite grise, barre de titre bleue, champs
+          cyan) et pastille jaune du "4" de Pascal/4 }
+        FBox(Hps, X + 1, Y + 3, X + 25, Y + 28, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 1, Y + 24, X + 25, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 19, X + 9, Y + 19, CLR_BLACK);
+        FBox(Hps, X + 11, Y + 17, X + 23, Y + 21, CLR_CYAN, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 13, X + 9, Y + 13, CLR_BLACK);
+        FBox(Hps, X + 11, Y + 11, X + 23, Y + 15, CLR_CYAN, CLR_DARKGRAY);
+        FBox(Hps, X + 5, Y + 5, X + 13, Y + 8, CLR_WHITE, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 8, 7, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 8, 6, CLR_YELLOW);
+        GLn(Hps, X + 25, Y + 4, X + 25, Y + 12, CLR_DARKBLUE);
+        GLn(Hps, X + 21, Y + 7, X + 27, Y + 7, CLR_DARKBLUE);
+        GLn(Hps, X + 21, Y + 7, X + 25, Y + 12, CLR_DARKBLUE);
       End;
     IC_SQLDEV :
       Begin

@@ -4209,6 +4209,18 @@ Begin
   End;
 End;
 
+{ AddCh : ajouter le caractere C a S (octet de longueur et caractere ecrits
+  directement : un caractere #0 reste dans la chaine, meme dans OS2PC
+  compile par lui-meme, ou la concatenation passe par des chaines ASCIIZ) }
+Procedure AddCh(Var S : TString; C : Char);
+Var N : LongInt;
+Begin
+  N := Length(S);
+  If N >= 255 Then Exit;
+  S[0] := Chr(N + 1);
+  S[N + 1] := C;
+End;
+
 { ------------------------------------------------------------ }
 { LexLitTail : suite de segments #nn, #$nn et 'xxx' concatenes  }
 { (ex. #0#27'abc'#8#9'def'#13'ghi')                              }
@@ -4244,8 +4256,10 @@ Begin
           Inc(LexColNo);
         End;
       End;
+      { AddCh et non S + Chr(V) : un #0 reste dans le litteral meme quand
+        OS2PC est compile par lui-meme (concatenation par chaines ASCIIZ) }
       If Length(S) < MAX_STR Then
-        S := S + Chr(V And $FF);
+        AddCh(S, Chr(V And $FF));
     End
     Else
     Begin
@@ -4258,7 +4272,7 @@ Begin
           Inc(LexColNo);
           If (LexColNo <= Length(LexLine)) And (LexLine[LexColNo] = '''') Then
           Begin
-            If Length(S) < MAX_STR Then S := S + '''';
+            If Length(S) < MAX_STR Then AddCh(S, '''');
             Inc(LexColNo);
           End
           Else
@@ -4267,7 +4281,7 @@ Begin
         Else
         Begin
           If Length(S) < MAX_STR Then
-            S := S + Ch;
+            AddCh(S, Ch);
           Inc(LexColNo);
         End;
       End;
@@ -4281,17 +4295,6 @@ End;
 { ------------------------------------------------------------ }
 
 
-{ AddCh : ajouter le caractere C a S (octet de longueur et caractere ecrits
-  directement : un caractere #0 reste dans la chaine, meme dans OS2PC
-  compile par lui-meme, ou la concatenation passe par des chaines ASCIIZ) }
-Procedure AddCh(Var S : TString; C : Char);
-Var N : LongInt;
-Begin
-  N := Length(S);
-  If N >= 255 Then Exit;
-  S[0] := Chr(N + 1);
-  S[N + 1] := C;
-End;
 
 Procedure LexScanString;
 Var
@@ -14426,9 +14429,21 @@ Begin
     Begin
       If TypeIsString(ProcTab^[PI]^.RetTypeIdx) Then
       Begin
-        { resultat chaine : copie (format Pascal) dans l anneau STRRING }
-        GenStrSourceESI;
-        EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
+        { resultat chaine : copie (format Pascal) dans l anneau STRRING ;
+          une chaine Pascal (variable, F := P^, F := A[I]^...) est copiee
+          selon son octet de longueur (PSTRRET) : une chaine allouee a sa
+          taille exacte sur le tas n est pas suivie d un NUL }
+        CoerceCharArray;
+        If LastExprIsPascalStr Then
+        Begin
+          EmitInstr('MOV ESI,EAX');
+          EmitInstr('CALL ' + TP_RT_PFX + 'PSTRRET');
+        End
+        Else
+        Begin
+          GenStrSourceESI;
+          EmitInstr('CALL ' + TP_RT_PFX + 'STRRET');
+        End;
       End;
       If (TypeIsReal(ProcTab^[PI]^.RetTypeIdx) And W32Fpu) Or
          TypeIs64(ProcTab^[PI]^.RetTypeIdx) Or
@@ -14906,7 +14921,7 @@ End;
   Z.F, element de tableau T[I], pointeur P^) ; FileVarT : son type }
 Var FileVarT : LongInt;
 Procedure GenFileVarAddr(PI : LongInt);
-Var Nm : TString;
+Var Nm : TString; WI, WJ, WFOfs : LongInt;
 Begin
   Nm := TokenPool^[EP]^.Val;
   If (EP + 1 < EPEnd) And (TokIsPunct(EP + 1, '.') Or TokIsPunct(EP + 1, '[') Or
@@ -14917,6 +14932,26 @@ Begin
   End
   Else
   Begin
+    { champ fichier d un WITH actif : With Pile[I] Do Begin Assign(F, Nom);
+      Reset(F) End prenait l adresse d une variable F globale (ou
+      implicite) au lieu du champ (MASM : Runtime error 103 en passe 1) }
+    WI := -1; WFOfs := 0;
+    If (WithDepth > 0) And (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And
+       (Not Opts.Dos16Mode) Then
+      WI := WithFieldIndex(StrUpperCase(Nm), WFOfs);
+    If WI >= 0 Then
+    Begin
+      EmitInstr('MOV EAX,' + WithRef(WI));
+      If WFOfs > 0 Then EmitInstr('ADD EAX,' + IntToStr_(WFOfs));
+      FileVarT := -1;
+      WJ := 0;
+      While (WJ < TypeTab^[WithTypeIdx[WI]]^.FieldCount) And
+            (TypeTab^[WithTypeIdx[WI]]^.Fields^[WJ].Name <> StrUpperCase(Nm)) Do Inc(WJ);
+      If WJ < TypeTab^[WithTypeIdx[WI]]^.FieldCount Then
+        FileVarT := TypeTab^[WithTypeIdx[WI]]^.Fields^[WJ].TypeIdx;
+      Inc(EP);
+      Exit;
+    End;
     FileVarT := FileVarType(PI, Nm);
     GenLoadAddr(PI, Nm);
     Inc(EP);
@@ -15506,7 +15541,23 @@ End;
 Var
   LastSuccPredType : LongInt;   { type de l operande du dernier Succ/Pred }
   LastIndexIsStrLen : Boolean;  { la derniere lvalue indexee est S[0] (octet de longueur) }
+  LastIndexStrCap : LongInt;    { capacite de cette chaine (255, ou n pour String[n]) }
   LvPtrValue : Boolean;  { EAX = valeur d un pointeur transtype (pas son adresse) }
+
+{ S[0] := n (EBX = adresse de S, AL = n) : maintenir le terminateur NUL de la
+  vue ASCIIZ, sauf si la chaine est pleine (n = capacite) : le NUL tomberait
+  hors de la variable (sur la pile : l EBP sauvegarde de l appelant) }
+Procedure EmitStrLenNul;
+Var L : TString;
+Begin
+  L := LabelGen;
+  EmitInstr('MOVZX ECX,AL');
+  EmitInstr('CMP ECX,' + IntToStr_(LastIndexStrCap));
+  EmitInstr('JAE ' + L);
+  EmitInstr('ADD ECX,EBX');
+  EmitInstr('MOV BYTE PTR [ECX+1],0');
+  EmitLabel(L);
+End;
 
 { CharLitArgFollows : l argument qui suit est un litteral d un seul caractere : ('x') }
 Function CharLitArgFollows : Boolean;
@@ -15710,6 +15761,39 @@ Begin
         GenLoadVar(PI, Up);
         Inc(EP);
         Exit;
+      End;
+    End;
+
+    { Un champ d un WITH actif masque aussi les fonctions predefinies et
+      externes du meme nom (Pos, Copy, Length...) : With ForStk[I] Do
+      CurrPos := Pos lisait l adresse de la primitive POS au lieu du champ
+      (GWBASIC : NEXT donnait Erreur de syntaxe). Meme code que la lecture
+      d un champ implicite plus bas. }
+    If (TokenPool^[EP]^.Kind = TK_IDENT) And (WithDepth > 0) And
+       (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode) And
+       Not TokIsPunct(EP + 1, '(') And (SymFind(Up) >= 0) Then
+    Begin
+      If SymTab^[SymFind(Up)]^.IsExternal Then
+      Begin
+        WI := WithFieldIndex(Up, WFOfs);
+        If WI >= 0 Then
+        Begin
+          EmitInstr('MOV EAX,' + WithRef(WI));
+          If WFOfs > 0 Then
+            EmitInstr('ADD EAX,' + IntToStr_(WFOfs));
+          LastVarTypeIdx := WithTypeIdx[WI];
+          WJ := 0;
+          While (WJ < TypeTab^[LastVarTypeIdx]^.FieldCount) And
+                (TypeTab^[LastVarTypeIdx]^.Fields^[WJ].Name <> Up) Do
+            Inc(WJ);
+          If WJ < TypeTab^[LastVarTypeIdx]^.FieldCount Then
+            GenLoadFromAddr(TypeTab^[LastVarTypeIdx]^.Fields^[WJ].TypeIdx)
+          Else
+            GenLoadFromAddr(-1);
+          LastPrimaryName := Up;
+          Inc(EP);
+          Exit;
+        End;
       End;
     End;
 
@@ -17076,12 +17160,7 @@ Begin
           EmitInstr('ADD EAX,ECX');
           GenRangeCheck(LI);
           GenStoreScalar('[EBX]', LI);
-          If LastIndexIsStrLen Then
-          Begin
-            EmitInstr('MOVZX ECX,AL');
-            EmitInstr('ADD ECX,EBX');
-            EmitInstr('MOV BYTE PTR [ECX+1],0');
-          End;
+          If LastIndexIsStrLen Then EmitStrLenNul;
         End;
         EPMatch(')');
       End;
@@ -17123,12 +17202,7 @@ Begin
           EmitInstr('SUB EAX,ECX');
           GenRangeCheck(LI);
           GenStoreScalar('[EBX]', LI);
-          If LastIndexIsStrLen Then
-          Begin
-            EmitInstr('MOVZX ECX,AL');
-            EmitInstr('ADD ECX,EBX');
-            EmitInstr('MOV BYTE PTR [ECX+1],0');
-          End;
+          If LastIndexIsStrLen Then EmitStrLenNul;
         End;
         EPMatch(')');
       End;
@@ -24041,7 +24115,12 @@ Begin
     Else If (T >= 0) And (T < TypeCount) And
             ((TypeTab^[T]^.Kind = TYK_STRING) Or (TypeTab^[T]^.Kind = TYK_PCHAR)) Then
     Begin
-      If (TypeTab^[T]^.Kind = TYK_STRING) And IsZero Then LastIndexIsStrLen := True;
+      If (TypeTab^[T]^.Kind = TYK_STRING) And IsZero Then
+      Begin
+        LastIndexIsStrLen := True;
+        LastIndexStrCap := TypeTab^[T]^.Size - 1;
+        If (LastIndexStrCap < 1) Or (LastIndexStrCap > 255) Then LastIndexStrCap := 255;
+      End;
       If (TypeTab^[T]^.Kind = TYK_STRING) And RangeCheckAt(EP) And Not IsZero Then
         GenRangeCheckLoHi(0, 255);   { R+ : indice de chaine hors de 0..255 -> erreur 201 }
       T := TY_IDX_CHAR;         { S[i] : octet i (S[0] = longueur) }
@@ -26853,6 +26932,62 @@ Begin
   Inc(EP);
 End;
 
+{ W32FileDesig : le premier argument de Read/Write designe-t-il un fichier
+  par un champ (Z.F, T[I].F, P^.F) ou par un champ d un WITH actif (F seul
+  dans With T[I] Do) ? FVarTIdx recoit alors son type et le resultat est la
+  position du designateur (sinon -1) ; EP n est pas deplace, rien n est emis.
+  Avant : ReadLn(Pile[I].F, S) lisait le clavier (MASM, lecture des sources
+  et des INCLUDE) }
+Function W32FileDesig(PI : LongInt; Var FVarTIdx : LongInt) : LongInt;
+Var WI, WJ, WFOfs, T : LongInt; Up : TString;
+Begin
+  W32FileDesig := -1;
+  If Is68kTarget Or (Opts.DestTarget = DEST_CRAY1) Or Opts.Dos16Mode Then Exit;
+  If EPAtEnd Or (TokenPool^[EP]^.Kind <> TK_IDENT) Then Exit;
+  Up := StrUpperCase(TokenPool^[EP]^.Val);
+  If (EP + 1 < EPEnd) And (TokIsPunct(EP + 1, '.') Or TokIsPunct(EP + 1, '[') Or
+     TokIsOp(EP + 1, '^') Or TokIsPunct(EP + 1, '^')) Then
+  Begin
+    T := InferExprType(PI);
+    If IsFileVarType(T) Then
+    Begin
+      FVarTIdx := T;
+      W32FileDesig := EP;
+    End;
+    Exit;
+  End;
+  If WithDepth <= 0 Then Exit;
+  WFOfs := 0;
+  WI := WithFieldIndex(Up, WFOfs);
+  If WI < 0 Then Exit;
+  WJ := 0;
+  While (WJ < TypeTab^[WithTypeIdx[WI]]^.FieldCount) And
+        (TypeTab^[WithTypeIdx[WI]]^.Fields^[WJ].Name <> Up) Do Inc(WJ);
+  If WJ >= TypeTab^[WithTypeIdx[WI]]^.FieldCount Then Exit;
+  T := TypeTab^[WithTypeIdx[WI]]^.Fields^[WJ].TypeIdx;
+  If IsFileVarType(T) Then
+  Begin
+    FVarTIdx := T;
+    W32FileDesig := EP;
+  End;
+End;
+
+{ GenFileArgAddr : EAX = adresse de la variable fichier de Read/Write :
+  par son nom, ou en relisant son designateur a la position FArgEP }
+Procedure GenFileArgAddr(PI, FArgEP : LongInt; Const Name : TString);
+Var SaveEP : LongInt;
+Begin
+  If FArgEP < 0 Then
+  Begin
+    GenLoadAddr(PI, Name);
+    Exit;
+  End;
+  SaveEP := EP;
+  EP := FArgEP;
+  GenFileVarAddr(PI);
+  EP := SaveEP;
+End;
+
 Procedure ParseWriteStmt(PI : LongInt; IsWriteLn : Boolean);
 Var
   TIdx : LongInt;
@@ -26862,6 +26997,7 @@ Var
   FVarTIdx    : LongInt;
   FileArgTIdx : LongInt;
   FileArgName : TString;
+  FArgEP      : LongInt;  { designateur du fichier (Z.F, T[I].F, champ de WITH) }
   Up          : TString;
   LI, SI      : LongInt;
   SavedTIdx : LongInt;
@@ -26880,6 +27016,7 @@ Begin
     EmitComment('write');
 
   IsFileWrite := False;
+  FArgEP := -1;
 
   { Gerer WriteLn sans arguments -> juste CR+LF }
   If EPAtEnd Then
@@ -26943,7 +27080,8 @@ Begin
       SI := SymFind(Up);
       If SI >= 0 Then FVarTIdx := SymTab^[SI]^.TypeIdx;
     End;
-    If (Up = 'OUTPUT') And (SymFind(Up) < 0) Then
+    FArgEP := W32FileDesig(PI, FVarTIdx);
+    If (Up = 'OUTPUT') And (SymFind(Up) < 0) And (FArgEP < 0) Then
     Begin
       { Write(Output, ...) : sortie standard }
       Inc(EP);
@@ -26957,8 +27095,13 @@ Begin
       IsFileWrite := True;
       FileArgTIdx := FVarTIdx;
       FileArgName := TokenPool^[EP]^.Val;
-      GenLoadAddr(PI, TokenPool^[EP]^.Val);
-      Inc(EP);
+      If FArgEP >= 0 Then
+        GenFileVarAddr(PI)          { EP passe le designateur }
+      Else
+      Begin
+        GenLoadAddr(PI, TokenPool^[EP]^.Val);
+        Inc(EP);
+      End;
       EmitInstr('MOV EBX,EAX');
       EmitInstr('CALL ' + TP_RT_PFX + 'FCHKOPEN');   { fichier ferme : erreur 103 }
       EmitIoCheck;
@@ -26979,7 +27122,7 @@ Begin
       If (TokenPool^[EP]^.Kind = TK_PUNCT) And (TokIsP(EP, ')')) Then Break;
       If TokenPool^[EP]^.Kind = TK_IDENT Then
       Begin
-        GenLoadAddr(PI, FileArgName);
+        GenFileArgAddr(PI, FArgEP, FileArgName);
         EmitInstr('PUSH EAX');
         GenLoadAddr(PI, TokenPool^[EP]^.Val);
         Inc(EP);
@@ -27143,12 +27286,14 @@ Var
   IsFileRead: Boolean;
   FVarTIdx  : LongInt;
   FileArgName  : TString;   { variable fichier de Read(F, ...) }
+  FArgEP       : LongInt;   { designateur du fichier (Z.F, T[I].F, champ de WITH) }
   FileArgTIdx  : LongInt;
   FileByRecord : Boolean;   { File Of T : un enregistrement par variable }
   FileByChar   : Boolean;   { Read(F, C) : caractere par caractere }
   FileByStr    : Boolean;   { Read(F, S) : chaine jusqu a la fin de ligne }
   LblLoop, LblDone : TString;
 Begin
+  FArgEP := -1;
   FileArgName := ''; FileArgTIdx := -1; FileByRecord := False; FileByChar := False; FileByStr := False;
   If IsReadLn Then
     EmitComment('readln')
@@ -27189,7 +27334,8 @@ Begin
       SI := SymFind(Up);
       If SI >= 0 Then FVarTIdx := SymTab^[SI]^.TypeIdx;
     End;
-    If (Up = 'INPUT') And (SymFind(Up) < 0) Then
+    FArgEP := W32FileDesig(PI, FVarTIdx);
+    If (Up = 'INPUT') And (SymFind(Up) < 0) And (FArgEP < 0) Then
     Begin
       { Read(Input, ...) : entree standard }
       Inc(EP);
@@ -27203,7 +27349,10 @@ Begin
       IsFileRead := True;
       FileArgName := TokenPool^[EP]^.Val;
       FileArgTIdx := FVarTIdx;
-      Inc(EP);
+      If FArgEP >= 0 Then
+        GenFileVarAddr(PI)   { EP passe le designateur (Z.F, T[I].F) }
+      Else
+        Inc(EP);
       { Sauter la virgule si presente }
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ',')) Then
@@ -27224,7 +27373,7 @@ Begin
         FileByStr := True
       Else
       Begin
-        GenLoadAddr(PI, FileArgName);
+        GenFileArgAddr(PI, FArgEP, FileArgName);
         EmitInstr('PUSH EAX');  { adresse de la variable fichier }
         EmitInstr('CALL ' + TP_RT_PFX + 'READLN_FILE');
         EmitInstr('ADD ESP,4');
@@ -27242,7 +27391,7 @@ Begin
       Begin
         VName := TokenPool^[EP]^.Val;
         Inc(EP);
-        GenLoadAddr(PI, FileArgName);
+        GenFileArgAddr(PI, FArgEP, FileArgName);
         EmitInstr('PUSH EAX');
         GenLoadAddr(PI, VName);
         EmitInstr('PUSH EAX');
@@ -27270,7 +27419,7 @@ Begin
     GenLoadAddr(PI, VName);
     EmitInstr('MOV BYTE PTR [EAX],0');
     EmitLabel(LblLoop);
-    GenLoadAddr(PI, FileArgName);
+    GenFileArgAddr(PI, FArgEP, FileArgName);
     EmitInstr('PUSH EAX');
     EmitInstr('CALL ' + TP_RT_PFX + 'EOLN_FILE');
     EmitInstr('ADD ESP,4');
@@ -27279,7 +27428,7 @@ Begin
     GenLoadAddr(PI, VName);
     EmitInstr('CMP BYTE PTR [EAX],255');
     EmitInstr('JAE ' + LblDone);
-    GenLoadAddr(PI, FileArgName);
+    GenFileArgAddr(PI, FArgEP, FileArgName);
     EmitInstr('PUSH EAX');
     EmitInstr('CALL ' + TP_RT_PFX + 'READCH_FILE');
     EmitInstr('ADD ESP,4');
@@ -27305,7 +27454,7 @@ Begin
       Begin
         VName := TokenPool^[EP]^.Val;
         Inc(EP);
-        GenLoadAddr(PI, FileArgName);
+        GenFileArgAddr(PI, FArgEP, FileArgName);
         EmitInstr('PUSH EAX');
         EmitInstr('CALL ' + TP_RT_PFX + 'READCH_FILE');
         EmitInstr('ADD ESP,4');
@@ -28771,12 +28920,7 @@ Begin
         GenRangeCheckAssign(TIdx);
         EmitInstr('POP EBX');
         GenStoreToAddr(TIdx);
-        If LastIndexIsStrLen Then
-        Begin
-          EmitInstr('MOVZX ECX,AL');
-          EmitInstr('ADD ECX,EBX');
-          EmitInstr('MOV BYTE PTR [ECX+1],0');
-        End;
+        If LastIndexIsStrLen Then EmitStrLenNul;
       End;
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
@@ -33899,13 +34043,7 @@ Begin
           GenRangeCheckAssign(TIdx);
           EmitInstr('POP EBX');
           GenStoreToAddr(TIdx);
-          If LastIndexIsStrLen Then
-          Begin
-            { S[0] := n : maintenir le terminateur NUL de la vue ASCIIZ }
-            EmitInstr('MOVZX ECX,AL');
-            EmitInstr('ADD ECX,EBX');
-            EmitInstr('MOV BYTE PTR [ECX+1],0');
-          End;
+          If LastIndexIsStrLen Then EmitStrLenNul;   { S[0] := n }
         End
         { champ procedural appele en instruction : Obj.Proc(args) }
         Else If W32Fpu And (Not EPAtEnd) And TokIsPunct(EP, '(') And (TIdx >= 0) And
@@ -37811,6 +37949,20 @@ Begin
   EmitInstr('ADD EAX,EDI');
   EmitInstr('MOV EDI,EAX');
   EmitInstr('CALL ' + TP_RT_PFX + 'STRASSIGN');
+  EmitInstr('POP EDI');
+  EmitInstr('RET');
+
+  { ------ _TPRT_PSTRRET : ESI = chaine Pascal (octet de longueur) -> EAX = copie dans ---- }
+  { le prochain tampon de l anneau STRRING (la longueur vient de l octet de longueur)      }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'PSTRRET');
+  EmitInstr('PUSH EDI');
+  EmitInstr('CALL ' + TP_RT_PFX + 'RINGNEXT');
+  EmitInstr('SHL EAX,8');
+  EmitInstr('MOV EDI,OFFSET STRRING');
+  EmitInstr('ADD EAX,EDI');
+  EmitInstr('MOV EDI,EAX');
+  EmitInstr('CALL ' + TP_RT_PFX + 'PSTRASSIGN');
   EmitInstr('POP EDI');
   EmitInstr('RET');
 

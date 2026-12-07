@@ -36,7 +36,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               WORDIUM.EXE, MONSTER.GAT, LETTRE.PDF, EXCELSIO.EXE, BUDGET.XLC,
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
-              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE,
+              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE,
               VIRTUAL.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
@@ -202,6 +202,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC DLL\TESTFKA.PAS                     -> TESTFKA.EXE (essai de FKA.DLL)
   OS2PC DLL\HPFS.PAS HPFS.IFS               -> HPFS.IFS (systeme de fichiers HPFS)
   OS2PC DLL\NTFS.PAS NTFS.IFS               -> NTFS.IFS (systeme de fichiers NTFS)
+  OS2PC DLL\FAT32.PAS FAT32.IFS             -> FAT32.IFS (systemes de fichiers FAT)
   OS2PC DLL\TESTNTFS.PAS                    -> TESTNTFS.EXE (essai de NTFS.IFS)
   OS2PC DLL\TESTHPFS.PAS                    -> TESTHPFS.EXE (essai de HPFS.IFS)
   OS2PC DLL\VIOCALLS.PAS                    -> VIOCALLS.DLL (sous-systeme video VIO)
@@ -427,6 +428,28 @@ compresses ou chiffres non lus, attributs etendus d'OS/2 non
 enregistres, fichiers a liste d'attributs en lecture seule, fichiers de
 2 Go et plus en lecture seule, pas de noms 8.3 generes. TESTNTFS
 [unite] [GARDER | FORMATER [GRAND] | NOYAU] verifie le pilote.
+
+FAT32.IFS
+---------
+Pilote FAT (DLL\FAT32.PAS, porte de la partie FAT de Pasdows 95) :
+lecture et ecriture des partitions FAT32 (0Bh, 0Ch), FAT16 (04h, 06h,
+0Eh) et FAT12 (01h) des disques durs et des cles USB, et des disques
+sans table de partitions qui commencent par un secteur d'amorce FAT.
+Noms longs VFAT (255 caracteres, convertis entre UTF-16 et la page de
+codes 850) avec un nom court NOM~1.EXT genere comme Windows ; dates de
+creation, d'acces et de modification ; FSInfo (grappes libres) et bit
+"volume ferme proprement" tenus a jour. Formatage (FS_FSCTL 8000h, ou
+KrnDiskCtl 11 avec 'FAT32') : tailles de grappes de Microsoft, FAT16
+sous 33 Mo environ ; verification et correction (8001h, CHKDSK et
+/AUTOCHECK) ; code d'amorce FAT32 seul (8003h). CONFIG.SYS :
+IFS=C:\FAT32.IFS /CACHE:64. OS/2-0 peut s'installer et demarrer sur une
+partition FAT32 : choix FAT32 de la page Formatage d'INSTALL (ou /FAT32,
+ou SET INSTALL_FS=FAT32), la partition devient de type 0Ch, FAT32.IFS
+va dans la zone d'amorcage. Une partition FAT32 formatee par le pilote
+demarre aussi par son propre secteur d'amorce (pour un gestionnaire de
+demarrage) : il charge OS2LDR de la racine, qui y lit OS2KRNL et
+FAT32.IFS. Limites : fichiers de 2 Go - 1 octet au plus (le format en
+permet 4), pas d'attributs etendus d'OS/2.
 
 VIOCALLS.DLL
 ------------
@@ -1628,6 +1651,22 @@ suivant), P, T, M, K, C, R, Ctrl+N, F5, Tab. Marques de lecture par
 serveur au format .newsrc (C:\RESEAU\NEWS\serveur.RC). Reglages dans
 OS2.INI ; le mot de passe n'est jamais enregistre.
   OS2PC APPS\NNTPCLI.PAS                    -> NNTPCLI.EXE
+
+Client Gopher (GOPHERCL.EXE, dossier Outils reseau)
+---------------------------------------------------
+Navigateur de l'espace Gopher (RFC 1436, adresses gopher:// de la
+RFC 4266 ; source APPS\GOPHERCL.PAS, un seul fichier) aux menus, barre
+d'outils, barre d'adresse et boites grises d'OS/2. Menus dessines avec
+une icone par type d'element (dossier, texte, recherche, page Web,
+Telnet, image, son, fichier, erreur), documents texte avec retour a la
+ligne, UTF-8 ou Latin-1 detecte et converti vers la page de codes 850.
+Recherches (type 7), telechargement des fichiers dans C:\RESEAU\GOPHER\,
+liens h vers http(s) ouverts dans le Navigateur Web. La connexion vit
+dans une tache separee : l'interface n'est jamais bloquee. Precedent et
+Suivant (Alt+Gauche, Alt+Droite), Haut, Accueil, Actualiser (F5),
+historique (Ctrl+H), signets dans OS2.INI (Ctrl+D, Ctrl+B), recherche
+dans la page, copie et enregistrement, aide (F1).
+  OS2PC APPS\GOPHERCL.PAS                   -> GOPHERCL.EXE
 
 Serveur Web (WEBSRV.EXE, dossier Outils reseau)
 -----------------------------------------------
@@ -2848,6 +2887,8 @@ Client de messagerie dans l'esprit d'Outlook, porte de OUTLOOK.PAS du
 depot OFFICE-0 (source OUTLINK.PAS). Bureau - Productivite -
 Outlink, ou OUTLINK [/ACCOUNTS:fichier] a l'invite (OUTLINK /? : aide).
 Il faut le composant Reseau TCP/IP (TCPIP32.DLL, TLS32.DLL).
+Outlink figure aussi dans le dossier Outils reseau (meme programme,
+seconde icone, a cote du Client IRC et du Client Usenet).
   - fenetre de Presentation Manager : barre de titre et barre de menus
     d'OS/2 (Fichier, Edition, Affichage, Outils, Message, ?), barre
     d'outils, dossiers des comptes, liste des messages (De, Objet, Date
@@ -3070,6 +3111,109 @@ Bureau - Developer Kit - Visual Pascal, ou VP fichier.VPP.
   - Fichier - Exemples : Calculatrice, Demonstration ; projets .VPP ;
   - VP /EXEMPLE CALCULATRICE /MAKE D:\CALC.EXE /LOG D:\VP.LOG : generer et
     compiler sans intervention (essais automatiques) ; /RUN : executer.
+
+GW-BASIC (GWBASIC.EXE, dossier Developer Kit)
+---------------------------------------------
+Interpreteur GW-BASIC du depot GWBASIC-0 (GWBASIC.PAS, version 0.83)
+porte sur Presentation Manager ; source APPS/GWBASIC.PAS, un seul
+fichier compile par OS2PC. Bureau - Developer Kit - GW-BASIC, ou
+GWBASIC fichier.BAS (execute le programme).
+  - ecran : texte de 80 ou 40 colonnes sur 25 lignes (police de la carte
+    VGA), ligne des touches de fonction, graphiques SCREEN 1 et 7
+    (320 x 200), 2 et 8 (640 x 200), 9 (640 x 350) en 16 couleurs, dans
+    une image en memoire recopiee dans la fenetre ;
+  - menus d'OS/2 : Fichier (Nouveau, Ouvrir..., Enregistrer, Enregistrer
+    sous..., Quitter), Edition (Copier l'ecran, Coller), Programme
+    (Lister, Executer, Continuer, Interrompre, Trace, Effacer l'ecran),
+    Options (touches de fonction, 80 ou 40 colonnes, mode texte), Aide ;
+    les commandes des menus sont tapees a l'invite Ok (LOAD, SAVE, RUN...);
+  - Ctrl+C ou Ctrl+Pause interrompt le programme ; fermer la fenetre
+    propose d'enregistrer un programme modifie ;
+  - BEEP, SOUND et PLAY : carte son (MDM.DLL) ou haut-parleur ; SHELL :
+    CMD.EXE dans une fenetre OS/2 ; LPRINT et LLIST : fichier GWBASIC.PRN ;
+  - exemples dans C:\GWBASIC (GW-BASIC s'y place quand il est lance sans
+    fichier) : TABLE.BAS, DEVINE.BAS, FONCTION.BAS, DEMOEGA.BAS,
+    SPIRALE.BAS, MUSIQUE.BAS.
+
+Macro Assembler (MASM.EXE, commande de CMD.EXE)
+-----------------------------------------------
+Macro assembleur 8086 compatible MASM 5.x, porte de MASM.PAS du depot
+DEV-COOLS ; source MASM.PAS, un seul fichier compile par OS2PC.
+MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]] ; MASM /?
+affiche les options.
+  - deux passes, segments, groupes, ASSUME, PROC, EQU, TEXTEQU, macros
+    (LOCAL, REPT, IRP, IRPC), STRUC, IF/IFDEF/IFB, INCLUDE, PUBLIC et
+    EXTRN ; fichier .OBJ au format OMF, listage .LST (/L) ;
+  - /EXE : ecrit aussi un executable MS-DOS d'un seul module, que la
+    machine virtuelle DOS lance directement (MASM /EXE FIBO puis FIBO) ;
+  - exemples dans C:\MASM : HELLO.ASM, ARITH.ASM, FIBO.ASM, MACRO.ASM,
+    CALLSUB.ASM (ils terminent par INT 21h fonction 4Ch).
+  - corrections faites pour ce port : OS2PC (fichiers dans un With et
+    Read/Write sur un element de tableau : repare aussi PRINT# et INPUT#
+    de GW-BASIC), noyau (millisecondes de l'heure ; un programme DOS lance
+    dans une fenetre OS/2 commence a la ligne du curseur de CMD.EXE),
+    MASM.PAS (LOCAL en minuscules, taille d'une variable DW sans PTR).
+
+Compilateur Pascal/4 (PASCAL4.EXE, commande de CMD.EXE)
+-------------------------------------------------------
+Pascal/4 est au Pascal ce qu'ABAP/4 est au langage de SAP : le Pascal
+d'OS2PC avec les instructions d'un langage de gestion. PASCAL4 traduit
+un programme .P4 en Pascal (avec son environnement d'execution) puis
+appelle OS2PC.EXE ; source PASCAL4.PAS, un seul fichier.
+PASCAL4 [options] source[.P4] [sortie.EXE] ; PASCAL4 /? affiche les
+options (/P, /K, /S, /C:chemin, /LX, /D:symbole, /U, /Q, /V).
+  - types DECIMAL, CURRENCY, QUANTITY, DATE, TIME ; DOMAIN, TABLE
+    persistante et regles de validation (REQUIRED, RANGE, PATTERN...) ;
+  - tables internes (STANDARD, SORTED, HASHED ; APPEND, COLLECT, SORT,
+    READ TABLE, LOOP AT ... ENDLOOP, AT NEW, MODIFY, DELETE, FILTER) ;
+  - SQL integre (SELECT, INSERT, UPDATE, DELETE, curseurs, COMMIT WORK)
+    pour SQLite (moteur integre), PostgreSQL, MariaDB, SQL Server (TDS),
+    Oracle (ORDS) et ODBC (ODBC.INI) ;
+  - ecran de selection (PARAMETERS, SELECTOPTIONS, F8 = executer),
+    SCREEN et FORM, REPORT (HEADER, DETAIL, SUBTOTAL, FOOTER), evenements
+    ON ..., TRANSACTION ... EXCEPT, AUTHORITY CHECK, ENQUEUE/DEQUEUE,
+    MESSAGE, modules fonction, RFC (/RFC:port), SUBMIT en arriere-plan ;
+  - exemples dans C:\PASCAL4 : BONJOUR.P4, VENTES.P4, ARTICLES.P4,
+    BDRESEAU.P4, TAXESRV.P4 et TAXECLI.P4 (RFC), ODBC.INI ;
+  - essais : SQLite dans OS2-Zero ; PostgreSQL et MariaDB sous Linux
+    contre de vrais serveurs ; Oracle (ORDS) contre une simulation ; SQL
+    Server pas encore essaye contre un vrai serveur ;
+  - correction faite pour Pascal/4 : OS2PC compile par lui-meme traduisait
+    #0 par une chaine vide (touches de fonction ignorees dans les
+    programmes compiles dans OS2-Zero).
+
+Pascal/4 Developer (P4DEV.EXE, dossier Developer Kit)
+----------------------------------------------------
+Environnement de developpement du langage Pascal/4 (source
+APPS/P4DEV.PAS, un seul fichier), avec les menus et l'apparence d'OS/2 ;
+le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
+  - editeur a fenetres multiples (celui de Pascal Developer) ; coloration
+    des mots du Pascal (bleu fonce) et de Pascal/4 (brun) ;
+  - Fichier : Nouveau, Nouveau a partir d'un modele (8 modeles), Ouvrir,
+    Importer ABAP/4, Enregistrer, Enregistrer sous, Enregistrer tout,
+    Fermer, Quitter ; Edition ; Recherche ; Executer (Ctrl+F9,
+    Parametres) ; Compiler (F9, Verifier la syntaxe Maj+F9, Traduire en
+    Pascal, Ouvrir le Pascal traduit, Information, PE ou LX, Options du
+    compilateur) ; Outils ; Fenetre ; Aide (Touches, Langage Pascal/4,
+    A propos) ;
+  - compilation asynchrone : boite Compilation (traduction puis etapes
+    d'OS2PC, option /PRG de PASCAL4), fenetre Messages (double clic :
+    la ligne du source .P4 ou du Pascal traduit) ;
+  - Executer : le programme dans une fenetre OS/2, par P4RUN.CMD (le
+    programme puis PAUSE) ; source sur CD-ROM : compile dans le
+    repertoire de travail ;
+  - Importer ABAP/4 (.ABAP, .ABP, .TXT) : conversion automatique en
+    Pascal/4 (DATA, TYPES, tables internes, Open SQL, WRITE, FORM,
+    FUNCTION, evenements, chaines...) ; ce qui n'a pas d'equivalent
+    (ABAP Objets, Dynpro, macros) devient un commentaire et un
+    avertissement ; exemple C:\PASCAL4\ZVENTES.ABP ;
+  - Concepteur d'ecrans et de formulaires : textes, champs, boutons et
+    cadres sur une grille de 72 x 20 (glisser : deplacer ; double clic :
+    proprietes) ; SCREEN ou FORM ; lit l'ecran du source, l'y remplace
+    (Appliquer), cree un nouveau programme ou montre son code ;
+  - Alt+F9 n'est pas utilise (dans OS/2 : Reduire la fenetre) ;
+  - corrections de PASCAL4 : option /PRG, instruction NEWLINE,
+    VALIDATE Type.Champ, longueur des String[n] (lue comme 255).
 
 Pascal Developer (PASDEV.EXE, dossier Developer Kit)
 ---------------------------------------------------

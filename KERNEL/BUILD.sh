@@ -248,6 +248,9 @@ echo "== Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, 
 "$W/os2pc" -Q "$ROOT/DLL/TESTFKA.PAS" "$W/cd/TESTFKA.EXE"
 "$W/os2pc" -Q "$ROOT/DLL/HPFS.PAS" "$W/cd/HPFS.IFS"
 "$W/os2pc" -Q "$ROOT/DLL/NTFS.PAS" "$W/cd/NTFS.IFS"
+# FAT32.IFS : FAT12, FAT16 et FAT32 en lecture et ecriture (noms longs
+# VFAT), formatage, CHKDSK, code d'amorce FAT32 (porte de Pasdows 95)
+"$W/os2pc" -Q "$ROOT/DLL/FAT32.PAS" "$W/cd/FAT32.IFS"
 "$W/os2pc" -Q "$ROOT/DLL/TESTNTFS.PAS" "$W/cd/TESTNTFS.EXE"
 "$W/os2pc" -Q "$ROOT/DLL/TESTHPFS.PAS" "$W/cd/TESTHPFS.EXE"
 "$W/os2pc" -Q "$ROOT/DLL/VIOCALLS.PAS" "$W/cd/VIOCALLS.DLL"
@@ -331,6 +334,12 @@ echo "== Client IRC (OS2PC : APPS/IRCCLI.PAS, Internet Relay Chat, TLS, SASL)"
 # marques de lecture au format .newsrc) ; fenetre de PM a trois volets
 echo "== Client Usenet (OS2PC : APPS/NNTPCLI.PAS, NNTP, fils, MIME, TLS)"
 "$W/os2pc" -Q "$ROOT/APPS/NNTPCLI.PAS" "$W/cd/NNTPCLI.EXE"
+# Client Gopher (dossier Outils reseau) : un seul source, APPS/GOPHERCL.PAS (Gopher,
+# RFC 1436 et adresses gopher:// RFC 4266 : menus, textes, recherches, fichiers
+# telecharges, liens h vers le Navigateur Web, signets, historique, UTF-8 et
+# Latin-1 vers la page 850) ; fenetre de PM avec barre d'adresse et barre d'outils
+echo "== Client Gopher (OS2PC : APPS/GOPHERCL.PAS, Gopher RFC 1436, signets)"
+"$W/os2pc" -Q "$ROOT/APPS/GOPHERCL.PAS" "$W/cd/GOPHERCL.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
@@ -472,6 +481,38 @@ Exemples CEMGEMS "$ROOT"/IMAGE/CEMGEMS/*.CGM
 echo "== Math (OS2PC : APPS/MATH.PAS, d'apres MATHEMATICA.PAS du depot MATHIX)"
 "$W/os2pc" -Q "$ROOT/APPS/MATH.PAS" "$W/cd/MATH.EXE" > "$W/MATH.log" 2>&1 || { cat "$W/MATH.log"; exit 1; }
 Exemples MATH "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB
+# Dossier Developer Kit : GW-BASIC (GWBASIC.PAS), interpreteur GW-BASIC porte
+# du depot GWBASIC-0 sur Presentation Manager : ecran texte 80/40 colonnes et
+# graphiques SCREEN 1, 2, 7, 8, 9 dans une image en memoire, menus OS/2
+# (Fichier, Edition, Programme, Options, Aide), boite Ouvrir/Enregistrer,
+# SOUND/PLAY par MDM.DLL, SHELL dans une session OS/2 ; exemples IMAGE/GWBASIC
+# (.BAS) dans C:\GWBASIC
+echo "== GW-BASIC (OS2PC : APPS/GWBASIC.PAS, du depot GWBASIC-0)"
+"$W/os2pc" -Q "$ROOT/APPS/GWBASIC.PAS" "$W/cd/GWBASIC.EXE" > "$W/GWBASIC.log" 2>&1 || { cat "$W/GWBASIC.log"; exit 1; }
+Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
+# Dossier Developer Kit : MASM (MASM.PAS de la racine, compile par la boucle
+# des commandes), macro assembleur 8086 compatible MASM 5.x porte du depot
+# DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
+# virtuelle DOS ; exemples IMAGE/MASM (.ASM) dans C:\MASM
+Exemples MASM "$ROOT"/IMAGE/MASM/*.ASM
+# Dossier Developer Kit : Pascal/4 (PASCAL4.PAS de la racine, compile par la
+# boucle des commandes), compilateur Pascal/4 : Pascal etendu des apports de
+# gestion d'ABAP/4 (tables internes, SQL integre pour SQLite, PostgreSQL,
+# MariaDB, SQL Server, Oracle par ORDS et ODBC, DOMAIN, rapports, ecrans,
+# PARAMETERS, TRANSACTION, RFC...) ; il traduit le programme .P4 en Pascal et
+# le fait compiler par OS2PC.EXE ; exemples IMAGE/PASCAL4 (.P4, ODBC.INI) dans
+# C:\PASCAL4
+Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.P4 "$ROOT"/IMAGE/PASCAL4/ODBC.INI
+# Dossier Developer Kit : Pascal/4 Developer (P4DEV.PAS), EDI du langage
+# Pascal/4 a la facon de Pascal Developer (menus OS/2, fenetres multiples,
+# coloration) : il lance le compilateur externe PASCAL4.EXE (option /PRG pour
+# la boite de progression), importe un programme ABAP/4 et le transforme en
+# Pascal/4 (convertisseur integre), modeles de programmes, concepteur
+# d'ecrans et de formulaires (SCREEN, FORM) ; exemple ABAP/4 ZVENTES.ABP
+# dans C:\PASCAL4
+echo "== Pascal/4 Developer (OS2PC : APPS/P4DEV.PAS, EDI de PASCAL4.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/P4DEV.PAS" "$W/cd/P4DEV.EXE" > "$W/P4DEV.log" 2>&1 || { cat "$W/P4DEV.log"; exit 1; }
+Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.ABP
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
@@ -481,7 +522,7 @@ cp "$ROOT/IMAGE/SYSTEM/CONFIG.SYS" "$W/cd/CONFIG.SYS"
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
-for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
+for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 # -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)

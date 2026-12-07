@@ -13,7 +13,7 @@
     Noyau         Amorcage, Memoire et protection, Taches et sessions,
                   Appels systeme, Pilotes et BIOS, Exceptions et SYS3175
     DLL           Couches des DLL, Chargement d'un module, Presentation Manager
-    Systemes de fichiers   FAT16, HPFS, NTFS, Routeur IFS
+    Systemes de fichiers   FAT16, HPFS, NTFS, FAT32, Routeur IFS
     Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE)
     Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV)
     Jeux          Architecture d'un jeu, Catalogue des jeux
@@ -384,7 +384,7 @@ Begin
   ArCmd('B|10|132|118|67|B|PM|PMWIN 662 exp|PMGPI 575 exp|PMMERGE 1039');
   ArCmd('B|132|132|118|67|N|Base|DOSCALLS 320|VIO, KBD, MOU|SESMGR, NLS..');
   ArCmd('B|254|132|118|67|T|R'#130'seau|TCPIP32 (BSD)|TLS32 client|E1000 ENA XEN');
-  ArCmd('B|376|132|118|67|Y|Fichiers|HPFS.IFS (43)|NTFS.IFS (43)|SMB, VBOXSF');
+  ArCmd('B|376|132|118|67|Y|Fichiers|HPFS.IFS (43)|NTFS, FAT32|SMB, VBOXSF');
   ArCmd('B|498|132|118|67|P|Multim'#130'dia|MDM.DLL (MCI)|3 pilotes son|OPENGL 1.1');
   ArCmd('Z|4|208|624|103|R|OS2KRNL : noyau 32 bits en anneau 0, PE charg'#130' '#133' 00100000h');
   ArCmd('B|10|226|118|82|R|Chargeurs|PE (OS2PC)|LX (OS/2 2.x)|NE 16 bits|DOS .COM/.EXE');
@@ -413,7 +413,7 @@ Begin
     #130'pertoire OS20BOOT|OS2LDR -> 2000:0000 (127 secteurs)|0:0534 = ''HD'' (amor'#135'age disque)');
   ArCmd('B|6|276|300|122|N|OS2LDR (mode r'#130'el, 16 bits)');
   ArCmd('+|A20 : INT 15h 2401h, port 92h, 8042|carte E820 -> 0:0600 ; E801h|OS2KRNL PE -> 1 Mo (INT' +
-    ' 15h/87h)|disque : HPFS ou NTFS.IFS -> 6 Mo|GDT 0:0A00 : 08h code, 10h donn'#130'es|CR0.PE, sau' +
+    ' 15h/87h)|disque : HPFS/NTFS/FAT32.IFS -> 6 Mo|GDT 0:0A00 : 08h code, 10h donn'#130'es|CR0.PE, sau' +
     't 08h:0A40h, ESP 90000h');
   ArCmd('A|K|156|89|156|96');
   ArCmd('A|K|156|268|156|276');
@@ -709,8 +709,9 @@ End;
 Procedure Vue11;
 Begin
   ArCmd('H|FAT16 / FAT12 : la disquette A: lue par le noyau');
-  ArCmd('B|6|22|620|52|K|Pas de FSD FAT|Le noyau lit la FAT de A: seulement (Partie 10b), sans '#130'cri' +
-    'ture ; les|partitions FAT du disque dur ne sont pas mont'#130'es (ScanDisk : type 07h).');
+  ArCmd('B|6|22|620|52|K|Disquette : noyau ; disque dur : FAT32.IFS|Le noyau lit la FAT de A: (Partie 1' +
+    '0b), sans '#130'criture ; les partitions|FAT du disque dur (01h 04h 06h 0Bh 0Ch 0Eh) : FAT32.IFS' +
+    ' (sch'#130'ma 23).');
   ArCmd('B|6|82|306|112|B|Contr'#147'leur 765 (FdXfer)|IRQ 6 (26h), DMA 2, tampon < 16 Mo|LBA -> CHS, co' +
     'mmande E6h READ DATA|d'#130'bits 500, 1000, 250, 300 kbit/s|DSKCHG (3F7h bit 7) : remontage|CMO' +
     'S 10h : lecteur pr'#130'sent ?|pas de commande d'''#130'criture');
@@ -792,10 +793,10 @@ End;
 Procedure Vue14;
 Begin
   ArCmd('H|Routeur IFS : du lecteur X: au pilote de syst'#138'me de fichiers');
-  ArCmd('B|6|22|196|82|B|CONFIG.SYS|IFS=C:\HPFS.IFS| /CACHE:32 /AUTOCHECK:D|  /RAMDISK:4096|IFS=C:\' +
-    'NTFS.IFS');
+  ArCmd('B|6|22|196|82|B|CONFIG.SYS|IFS=C:\HPFS.IFS| /CACHE:32 /RAMDISK:n|IFS=C:\NTFS.IFS|IFS=C:' +
+    '\FAT32.IFS');
   ArCmd('B|214|22|196|82|R|LoadIfs|LoadModule (DLL PE)|25 exports FS_* par nom|FS_NAME, puis FS_INI' +
-    'T|4 FSD au plus (MaxIfs)');
+    'T|8 FSD au plus (MaxIfs)');
   ArCmd('B|422|22|204|82|N|MountBlk|secteur 0 -> FS_MOUNT|  de chaque FSD|lettre libre (D: ...)|FS_' +
     'FSCTL 8001h : v'#130'rif.');
   ArCmd('A|K|202|63|214|63');
@@ -807,8 +808,8 @@ Begin
     '|128 secteurs par appel|bit 0 de Op : '#130'crire');
   ArCmd('B|422|132|196|97|G|Lecteurs sp'#130'ciaux|C: du CD : ISO 9660 +|  fichiers en m'#130'moire|A: disque' +
     'tte (FAT)|CdMount : CD001|RAM : /RAMDISK:n');
-  ArCmd('B|6|244|196|154|B|Locaux (disques)|HPFS.IFS (43 FS_*)|NTFS.IFS (43 FS_*)|partition 07h, ou' +
-    '|  HPFS '#133' +54|IDE PIO 1F0h/170h|AHCI DMA|BIOS INT 13h (USB)');
+  ArCmd('B|6|244|196|154|B|Locaux (disques)|HPFS.IFS, NTFS.IFS|FAT32.IFS (43 FS_*)|07h, 0Bh, 0Ch, ' +
+    '06h..|  ou disque entier|IDE PIO 1F0h/170h|AHCI DMA|BIOS INT 13h (USB)');
   ArCmd('B|214|244|196|154|T|Distants (DosFSAttach)|KrnDiskCtl 13/14/15|NetAttach -> IfsByName|  ch' +
     'arge C:\nom.IFS|SMB.IFS : SMB2, 445|  NTLMv2, signature|VBOXSF.IFS : HGCM|  VBoxSharedFold' +
     'ers');
@@ -1107,7 +1108,35 @@ Begin
 End;
 
 Const
-  NVues = 22;
+  NVues = 23;
+
+{ 23. Systemes de fichiers : FAT32 }
+Procedure Vue23;
+Begin
+  ArCmd('H|FAT32.IFS : FAT12, FAT16, FAT32 et noms longs VFAT');
+  ArCmd('B|6|22|306|112|B|Secteur d''amorce (MountVol)|+11 = 512, +13 sect./grappe|+14 r'#130'serv'#130 +
+    's, +16 FAT, +17 racine|+24h secteurs/FAT, +2Ch racine|+30h FSInfo (grappes libres)|< 4085 FAT' +
+    '12, < 65525 FAT16|types 01h 04h 06h 0Bh 0Ch 0Eh');
+  ArCmd('B|6|142|306|112|R|Table FAT (FatGet, FatSet)|12, 16 ou 28 bits ; FFFFFF8h : fin|miroir da' +
+    'ns toutes les FAT|FatAlloc : apr'#138's NextFree|FatFreeChain, ChainLen, CountFree|entr'#130'e 1 : ' +
+    'volume ferm'#130' proprement|antem'#130'moire /CACHE:n (VolCommit)');
+  ArCmd('B|6|262|306|136|G|Formatage (FS_FSCTL 8000h)|grappes : tableau de Microsoft|  (1 '#133' 64 s' +
+    'ecteurs selon la taille)|32 r'#130'serv'#130's, amorce copi'#130'e en 6|FSInfo en 1 et 7, 2 FAT, rac' +
+    'ine 2|moins de 65525 grappes : FAT16|8003h : code d''amorce seul|8001h : CHKDSK (grappes perd' +
+    'ues)');
+  ArCmd('B|320|22|306|112|Y|R'#130'pertoire VFAT (entr'#130'es 32 o)|+0 nom 8.3, +11 attributs, +12 cas' +
+    'se|+14 cr'#130'ation, +18 acc'#138's, +22 '#130'criture|+20/+26 grappe, +28 taille|noms longs : entr' +
+    #130'es 0Fh|  13 car. UTF-16, somme du nom court|nom court NOM~1.EXT g'#130'n'#130'r'#130);
+  ArCmd('B|320|142|306|97|O|Identit'#130' des fichiers|r'#130'pertoire = sa premi'#138're grappe|fichie' +
+    'r = position de l''entr'#130'e 8.3|Lookup, DirCreate, DirErase|FS_MOVE : renommer, d'#130'placer' +
+    '|fichiers de 2 Go au plus (noyau)');
+  ArCmd('B|320|247|306|151|N|Amor'#135'age d''une partition FAT32|MBR -> zone d''amor'#135'age -> OS2LD' +
+    'R|  0:0548 = ''F'' : FAT32.IFS|ou VBR FAT32 (420 o, INT 13h 42h) :|  OS2LDR de la racine -> 2' +
+    '000:0000|  0:0534 = ''FT'', +38h d'#130'but|OS2LDR suit la FAT : OS2KRNL,|  FAT32.IFS ; puis 0:' +
+    '0534 = ''HD''|noyau : C: mont'#130' par FAT32.IFS');
+  ArCmd('A|B|312|78|320|78');
+  ArCmd('A|R|312|198|320|198');
+End;
 
 Procedure Vue(N : LongInt);
 Begin
@@ -1134,6 +1163,7 @@ Begin
     20 : Vue20;
     21 : Vue21;
     22 : Vue22;
+    23 : Vue23;
   End;
 End;
 
@@ -1163,6 +1193,7 @@ Begin
     20 : VueNom := 'Architecture d''un jeu';
     21 : VueNom := 'Catalogue des jeux';
     22 : VueNom := 'L'#130'gende';
+    23 : VueNom := 'FAT32';
   End;
 End;
 
@@ -1192,6 +1223,7 @@ Begin
     20 : VueMenu := 'Jeux';
     21 : VueMenu := 'Jeux';
     22 : VueMenu := 'Aide';
+    23 : VueMenu := 'Syst'#138'mes de fichiers';
   End;
 End;
 
@@ -1382,6 +1414,7 @@ Begin
   MAdd(cmVue + 11, '~FAT16');
   MAdd(cmVue + 12, '~HPFS');
   MAdd(cmVue + 13, '~NTFS');
+  MAdd(cmVue + 23, 'FAT~32');
   MAdd(0, '');
   MAdd(cmVue + 14, '~Routeur IFS');
   MSubEnd;

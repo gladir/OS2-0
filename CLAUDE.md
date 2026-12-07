@@ -211,7 +211,7 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
 
 ## 10. L'architecture en bref (détails : application Architecture)
 
-`APPS/ARCHITEC.PAS` (dossier Système OS2-Zero) contient **22 schémas** de
+`APPS/ARCHITEC.PAS` (dossier Système OS2-Zero) contient **23 schémas** de
 l'architecture, relevés dans le code ; c'est la référence d'ensemble. Les
 serveurs Web, SSH et Bureau à distance ont leurs propres schémas de protocole
 (menu Aide -> Architecture de WEBSRV, SSHSRV, RDPSRV). Points à connaître :
@@ -225,9 +225,11 @@ serveurs Web, SSH et Bureau à distance ont leurs propres schémas de protocole
   `{$IMAGEBASE}`, sinon relogées) ; le noyau charge aussi les LX (OS/2 2.x), les
   NE 16 bits (OS/2 1.x, API16.DLL) et les programmes DOS (machine virtuelle V86).
 - 100 Hz, tranches de 30 ms, 64 processus, 128 tâches, 16 sessions.
-- Fichiers : routeur IFS du noyau + FSD chargés par `IFS=` (HPFS, NTFS, SMB,
-  VBOXSF). **Il n'y a pas de FSD FAT** : seule la disquette A: (FAT12/16) est
-  lue, par le noyau, sans écriture.
+- Fichiers : routeur IFS du noyau + FSD chargés par `IFS=` (HPFS, NTFS,
+  FAT32, SMB, VBOXSF ; 8 FSD au plus). **FAT32.IFS** (`DLL/FAT32.PAS`) lit et
+  écrit les partitions FAT12/16/32 du disque dur (noms longs VFAT), les
+  formate et sait démarrer OS2-Zero d'une partition FAT32 ; la disquette A:
+  (FAT12/16) reste lue par le noyau seul, sans écriture.
 - Réseau : TCPIP32.DLL, pilotes **scrutés** (sans IRQ) par une seule entrée
   `NETREQUEST`.
 - Quand un de ces faits change dans le code, corriger le schéma concerné dans

@@ -371,7 +371,7 @@ Var
   TkUsed           : Array[0..MaxTasks - 1] Of LongInt;   { 0 libre, 1 active, 2 morte }
   TkSkip : Array[0..MaxTasks - 1] Of LongInt;   { tours a laisser passer (classe temps libre) }
   TkProc, TkEsp, TkStack, TkLastErr, TkTid, TkFn, TkArg : Array[0..MaxTasks - 1] Of LongInt;
-  CurTask, NTasks, IdleStreak, SliceStart, SwSave, SwNew, TmpIntEbp : LongInt;
+  CurTask, NTasks, IdleStreak, SliceStart, SwSave, SwNew, SwWin, TmpIntEbp : LongInt;
   SwPde            : LongInt;       { entree 0 du repertoire de la tache reprise }
   FpuInit          : Array[0..27] Of LongInt;  { etat x87 initial (FNSAVE, 108 octets) }
   SessNoPde        : Boolean;       { SessSwap sans changer l'entree 0 }
@@ -1043,7 +1043,7 @@ Function DbgTrap(Vec : LongInt) : Boolean; Forward;
 Procedure DbgHold(F, Vec : LongInt); Forward;
 
 Procedure Trap(Vec : LongInt; HasErr : Boolean);
-Var F, Eip, Err, FaultAdr, K : LongInt; Nm : String;
+Var F, Eip, Err, FaultAdr, K, Ebp0, Esp0, Bp, N : LongInt; Nm, Calls : String;
 Begin
   asm
     mov eax,[ebp]
@@ -1064,6 +1064,23 @@ Begin
     Eip := MemL[0:F + 36];
   End;
   If Vec <= 19 Then Nm := ExcNames[Vec] Else Nm := 'Exception';
+  { cadre (depuis F) : DS, puis PUSHAD (EDI ESI EBP ESP EBX EDX ECX EAX),
+    puis le code d'erreur eventuel, EIP, CS, EFLAGS ; EBP et ESP du
+    programme au moment de la faute (en anneau 0, la pile ne change pas) }
+  Ebp0 := MemL[0:F + 12];
+  Esp0 := F + 36 + Ord(HasErr) * 4 + 12;
+  { adresses de retour par la chaine des EBP (diagnostic), seulement
+    dans la memoire des processus ou dans la fenetre de l'image }
+  Calls := '';
+  Bp := Ebp0; N := 0;
+  While (N < 4) And (Bp > Esp0 - 4) And (((Bp >= PhysProcBase) And (Bp < MemUseKb * 1024 - 8)) Or
+        ((CurProc >= 0) And (Bp >= ProcWinBase) And (Bp < ProcWinBase + Procs[CurProc].ImageSize - 8))) Do
+  Begin
+    Calls := Calls + ' ' + HexStr(MemL[0:Bp + 4], 8);
+    If MemL[0:Bp] <= Bp Then Break;
+    Bp := MemL[0:Bp];
+    Inc(N);
+  End;
   { programme debogue : le debogueur voit l'exception avant la fin }
   If (CurProc >= 0) And (Procs[CurProc].DbgOwner <> 0) Then
   Begin
@@ -1077,7 +1094,8 @@ Begin
     TrapProc := CurProc;
     TrapMsg := 'SYS3175 : ' + Procs[CurProc].Name + ' a provoque une exception et a ete arrete. TRAP ' +
                HexStr(Vec, 4) + ' (' + Nm + ')  EIP=' + HexStr(Eip, 8) + '  CR2=' + HexStr(FaultAdr, 8) +
-               '  EBP=' + HexStr(MemL[0:F], 8);
+               '  EBP=' + HexStr(Ebp0, 8) + '  ESP=' + HexStr(Esp0, 8);
+    If Calls <> '' Then TrapMsg := TrapMsg + '  Appels :' + Calls;
   End;
   { un programme OS2PC installe un filtre (SetUnhandledExceptionFilter) qui
     affiche "Runtime error N at ..." et termine le processus }
@@ -1086,7 +1104,7 @@ Begin
     { journal (port serie seulement) : le programme n'affichera que
       "Runtime error N at ..." ; ici le detail, pour le diagnostic }
     Nm := 'EXCEPTION ' + HexStr(Vec, 2) + ' ' + Procs[CurProc].Name + ' EIP=' + HexStr(Eip, 8) +
-          ' CR2=' + HexStr(FaultAdr, 8) + ' EBP=' + HexStr(MemL[0:F], 8) + ' ESP=' + HexStr(F + 36, 8) +
+          ' CR2=' + HexStr(FaultAdr, 8) + ' EBP=' + HexStr(Ebp0, 8) + ' ESP=' + HexStr(Esp0, 8) +
           ' EAX=' + HexStr(MemL[0:F + 32], 8) + ' ESI=' + HexStr(MemL[0:F + 8], 8) + #13#10;
     For K := 1 To Length(Nm) Do SerialPut(Nm[K]);
     { pile au moment de la faute (adresses de retour : diagnostic) }
@@ -1129,7 +1147,7 @@ Begin
   ConPutLn('EAX=' + HexStr(MemL[0:F + 32], 8) + ' EBX=' + HexStr(MemL[0:F + 20], 8) +
            ' ECX=' + HexStr(MemL[0:F + 28], 8) + ' EDX=' + HexStr(MemL[0:F + 24], 8));
   ConPutLn('ESI=' + HexStr(MemL[0:F + 8], 8) + ' EDI=' + HexStr(MemL[0:F + 4], 8) +
-           ' EBP=' + HexStr(MemL[0:F], 8) + ' ESP=' + HexStr(F + 36, 8));
+           ' EBP=' + HexStr(Ebp0, 8) + ' ESP=' + HexStr(Esp0, 8));
   TextAttr := $07;
   If CurProc >= 0 Then
     KillCurrentProcess(-1);
@@ -3275,7 +3293,7 @@ Type
   End;
 
 Const
-  MaxIfs = 4;
+  MaxIfs = 8;      { HPFS, NTFS, FAT32, SMB, VBOXSF... }
   MaxRun = 8;
   MaxDisk = 8;     { disques IDE, AHCI et du BIOS }
 
@@ -3301,7 +3319,7 @@ Var
   BootPartLba : LongInt;
   BootIfsBuf  : LongInt;
   BootIfsSize : LongInt;
-  BootIfsName : String;   { pilote de C: charge par OS2LDR : HPFS.IFS ou NTFS.IFS }
+  BootIfsName : String;   { pilote de C: charge par OS2LDR : HPFS.IFS, NTFS.IFS ou FAT32.IFS }
   FmtIfs      : LongInt;  { pilote demande pour formater (KrnDiskCtl 11), -1 : defaut }
 
 Function HdWait(Base : LongInt) : LongInt;
@@ -3558,9 +3576,30 @@ Begin
   NewBlk := R;
 End;
 
-{ Volumes d'un disque : partitions principales de type 07h de la table
-  du secteur 0, ou disque entier s'il commence par un secteur d'amorce
-  HPFS (sans table de partitions) }
+{ Volumes d'un disque : partitions principales de la table du secteur 0
+  (type 07h : HPFS ou NTFS ; 01h, 04h, 06h, 0Bh, 0Ch, 0Eh : FAT12, FAT16
+  et FAT32, montees par FAT32.IFS), ou disque entier s'il commence par
+  un secteur d'amorce HPFS ou FAT (sans table de partitions : cle USB
+  "superdisquette") }
+
+{ Le secteur en HdBuf est-il un secteur d'amorce FAT (et non un MBR) ?
+  Saut EBh/E9h, 512 octets par secteur, secteurs par cluster puissance
+  de 2, 1 a 4 FAT, nom "FAT" en +36h (FAT12/16) ou +52h (FAT32) }
+Function HdFatBoot : Boolean;
+Var Spc : LongInt;
+Begin
+  Spc := HdBuf[13];
+  HdFatBoot := ((HdBuf[0] = $EB) Or (HdBuf[0] = $E9)) And (HdBuf[11] = 0) And (HdBuf[12] = 2) And
+               (Spc > 0) And ((Spc And (Spc - 1)) = 0) And (HdBuf[16] >= 1) And (HdBuf[16] <= 4) And
+               (((HdBuf[54] = Ord('F')) And (HdBuf[55] = Ord('A')) And (HdBuf[56] = Ord('T'))) Or
+                ((HdBuf[82] = Ord('F')) And (HdBuf[83] = Ord('A')) And (HdBuf[84] = Ord('T'))));
+End;
+
+{ Type de partition reconnu (HPFS/NTFS, FAT) }
+Function PartTypeOk(T : LongInt) : Boolean;
+Begin
+  PartTypeOk := (T = 7) Or (T = 1) Or (T = 4) Or (T = 6) Or (T = $0B) Or (T = $0C) Or (T = $0E);
+End;
 Procedure ScanDisk(Dk : LongInt);
 Var B, I, E, T, S, N, Base, Ctrl, Sectors : LongInt; Found, Slave : Boolean;
 Begin
@@ -3580,6 +3619,12 @@ Begin
     Blks[B].PType := 7;
     Found := True;
   End
+  Else If HdFatBoot And (HdBuf[510] = $55) And (HdBuf[511] = $AA) Then
+  Begin
+    { disque entier en FAT (sans table de partitions) }
+    If HdBuf[82] = Ord('F') Then Blks[B].PType := $0C Else Blks[B].PType := 6;
+    Found := True;
+  End
   Else If (HdBuf[510] = $55) And (HdBuf[511] = $AA) Then
   Begin
     Dec(NBlk);
@@ -3589,7 +3634,7 @@ Begin
       T := Mem[0:E + 4];
       S := MemL[0:E + 8];
       N := MemL[0:E + 12];
-      If (T = 7) And (N > 0) And (S + N <= Sectors) Then
+      If PartTypeOk(T) And (N > 0) And (S + N <= Sectors) Then
       Begin
         B := NewBlk;
         If B >= 0 Then
@@ -3606,13 +3651,13 @@ Begin
   If Found Then
   Begin
     If Base >= BiosTag Then
-      KLog('Disque du BIOS ' + HexStr(Base - BiosTag, 2) + 'h : ' + IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.')
+      KLog('Disque du BIOS ' + HexStr(Base - BiosTag, 2) + 'h : ' + IntStr(Sectors Div 2048) + ' Mo, volume(s) HPFS, NTFS ou FAT.')
     Else If Base >= AhciTag Then
       KLog('Disque SATA (AHCI, port ' + IntStr(Base - AhciTag) + ') : ' +
-           IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.')
+           IntStr(Sectors Div 2048) + ' Mo, volume(s) HPFS, NTFS ou FAT.')
     Else
       KLog('Disque IDE ' + HexStr(Base, 3) + 'h ' + IntStr(Ord(Slave)) + ' : ' +
-           IntStr(Sectors Div 2048) + ' Mo, volume(s) de type 07h.');
+           IntStr(Sectors Div 2048) + ' Mo, volume(s) HPFS, NTFS ou FAT.');
   End;
 End;
 
@@ -5180,9 +5225,24 @@ Begin
   KDelay(Ms);
 End;
 
+{ millisecondes de GetLocalTime : comptees depuis le changement de seconde
+  du RTC (Ticks Mod 100 n'etait pas aligne sur la seconde : l'heure pouvait
+  reculer d'une fraction de seconde, et MASM affichait une duree de 86399 s) }
+Var GltSec, GltTick0 : LongInt;
+
 Procedure GetLocalTime(P : LongInt);
+Var Ms : LongInt;
 Begin
   ReadRtc;
+  If (RtcSec <> GltSec) Or (Ticks - GltTick0 > 200) Or (Ticks < GltTick0) Then
+  Begin
+    { seconde nouvelle (ou appel apres une longue pause : phase inconnue,
+      on repart de 0, ce qui garde l'heure croissante) }
+    GltTick0 := Ticks;
+    GltSec := RtcSec;
+  End;
+  Ms := (Ticks - GltTick0) * 10;
+  If Ms > 990 Then Ms := 990;
   MemW[0:P] := RtcYear;
   MemW[0:P + 2] := RtcMonth;
   MemW[0:P + 4] := RtcDow;
@@ -5190,7 +5250,7 @@ Begin
   MemW[0:P + 8] := RtcHour;
   MemW[0:P + 10] := RtcMin;
   MemW[0:P + 12] := RtcSec;
-  MemW[0:P + 14] := (Ticks Mod 100) * 10;
+  MemW[0:P + 14] := Ms;
 End;
 
 Function ToBcd(V : LongInt) : LongInt;
@@ -8171,7 +8231,15 @@ Begin
     d'identite }
   If VmOn And (VmSess = CurSess) And (TkProc[N] < 0) Then SwPde := KernPT Or 7
   Else SwPde := SPT[CurSess] Or 7;
-  If TkProc[N] <> TkProc[CurTask] Then MapWindow(TkProc[N]);
+  { fenetre du processus de la tache elue : reinstallee des que l'entree
+    du repertoire differe (et non seulement quand le numero du processus
+    change : un numero repris par un nouveau processus, ou une fenetre
+    laissee par un autre chemin, ferait executer le code d'un programme
+    dans l'image d'un autre) }
+  SwWin := 0;
+  If (TkProc[N] >= 0) And Procs[TkProc[N]].Used And (Procs[TkProc[N]].PageTable <> 0) Then
+    SwWin := Procs[TkProc[N]].PageTable Or 7;
+  If (TkProc[N] <> TkProc[CurTask]) Or (MemL[0:PageDir + 4] <> SwWin) Then MapWindow(TkProc[N]);
   SwSave := LongInt(@TkEsp) + CurTask * 4;
   SwNew := TkEsp[N];
   If TkEsp0[N] <> 0 Then Tss[1] := TkEsp0[N];
@@ -10051,8 +10119,9 @@ Begin
     A := LongInt(@IfsInfo);
     MemL[0:A] := D;
     MemL[0:A + 4] := LongInt(@IfsName2);
+    MemL[0:A + 8] := Blks[B].Start;           { debut de la partition (FAT32 : BPB) }
     IfsArgs4(0, 3, $8000, A);
-    IfsArgs8(8, LongInt(@IfsCnt), 0, 0);
+    IfsArgs8(12, LongInt(@IfsCnt), 0, 0);
     IfsArg[8] := LongInt(@IfsCnt);
     R := IfsCall(Ifss[FI].FFsCtl, 9);
     If R = 0 Then
@@ -18217,6 +18286,13 @@ Begin
     CurCol := Mem[0:VmRamPhys + $450];
     CurRow := Mem[0:VmRamPhys + $451];
     If CurRow > ScrRows - 1 Then CurRow := ScrRows - 1;
+  End
+  Else If (VmRamPhys <> 0) And (VmSess >= 0) And (VmSess < MaxSess) Then
+  Begin
+    { session en arriere-plan (fenetre OS/2) : son curseur memorise }
+    SCurCol[VmSess] := Mem[0:VmRamPhys + $450];
+    SCurRow[VmSess] := Mem[0:VmRamPhys + $451];
+    If SCurRow[VmSess] > ScrRows - 1 Then SCurRow[VmSess] := ScrRows - 1;
   End;
   { mode graphique au premier plan : retour au texte }
   If VgHwGfx And (Fg <> 0) Then
@@ -18253,15 +18329,35 @@ End;
 { Tache de la machine (fil 1 du processus) : creer la machine, charger
   le programme puis l'executer }
 Procedure DosMain;
-Var Err, Psp, Cs, Ip, Ss, Sp : LongInt;
+Var Err, Psp, Cs, Ip, Ss, Sp, R0, C0 : LongInt;
 Begin
   VmTask := CurTask;
+  { curseur de depart : celui de la session (CMD.EXE d'une fenetre OS/2 ou
+    d'un plein ecran), releve avant VmSetup, dont VmSetMode($83) le remet
+    a 0,0 ; sans cela, un programme DOS lance a l'invite ecrivait sur les
+    premieres lignes de l'ecran, par-dessus CMD.EXE }
+  R0 := 0; C0 := 0;
+  If (VmSess >= 0) And (VmSess < MaxSess) Then
+  Begin
+    If CurSess = VmSess Then
+    Begin
+      C0 := CurCol; R0 := CurRow;
+    End
+    Else
+    Begin
+      C0 := SCurCol[VmSess]; R0 := SCurRow[VmSess];
+    End;
+    If R0 > 24 Then R0 := 24;
+    If R0 < 0 Then R0 := 0;
+    If (C0 < 0) Or (C0 > 79) Then C0 := 0;
+  End;
   If Not VmSetup Then
   Begin
     ConPutLn('SYS0008: Memoire insuffisante pour la session DOS.');
     DosStop;
     KillCurrentProcess(8);
   End;
+  VmSetCur(0, C0, R0);
   Err := VmLoad(VmProg, VmArgs, 0, 0, 0, 0, Psp, Cs, Ip, Ss, Sp);
   If Err <> 0 Then
   Begin
@@ -23893,6 +23989,7 @@ BEGIN
     BootIfsSize := MemL[0:BootInfo + $44];
     { +48h = 'N' : la partition d'amorcage est en NTFS (NTFS.IFS) }
     If Mem[0:BootInfo + $48] = Ord('N') Then BootIfsName := 'NTFS.IFS';
+    If Mem[0:BootInfo + $48] = Ord('F') Then BootIfsName := 'FAT32.IFS';
     If BootIfsSize > 0 Then
     Begin
       BootIfsBuf := KAlloc(BootIfsSize);
