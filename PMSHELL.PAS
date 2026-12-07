@@ -218,6 +218,9 @@ Const
   { Systeme OS2-Zero : Partitionnement des disques (FDISKPM.PAS) ;
     Developer Kit : Test de charge (APPS/PMETER.PAS de DEV-COOLS) }
   IC_FDISKPM = 153; IC_PMETER = 154;
+  { Productivite : visionneuse de metafichiers (PICVIEW.PAS) ;
+    Developer Kit : REXX sous Presentation Manager (APPS/PMREXX.PAS) }
+  IC_PICVIEW = 155; IC_PMREXX = 156;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1627,7 +1630,7 @@ Begin
            (WordiumPath <> '') Or (ExcelsiorPath <> '') Or FileExists('C:\MAXIMIZE.EXE') Or
            FileExists('C:\SIMPLY.EXE') Or FileExists('C:\ACROBAT.EXE') Or FileExists('C:\NEWS.EXE') Or
            FileExists('C:\POWERPNT.EXE') Or FileExists('C:\NOTEPAD.EXE') Or FileExists('C:\TRANSLAT.EXE') Or
-           FileExists('C:\CORELDRW.EXE') Or FileExists('C:\PSP.EXE') Then
+           FileExists('C:\CORELDRW.EXE') Or FileExists('C:\PSP.EXE') Or FileExists('C:\PICVIEW.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_PRODUCT, 'Productivite', '');
         Dummy := NewItem(V, IC_FOLDER, OB_GAMES, 'Jeux', '');
         Dummy := NewItem(V, IC_FOLDER, OB_MMFOLDER, 'Multimedia', '');
@@ -1840,6 +1843,9 @@ Begin
         { Bloc-notes en dernier : les objets precedents gardent leur place }
         If FileExists('C:\NOTEPAD.EXE') Then
           Dummy := NewItem(V, IC_NOTEPAD, OB_GAME, 'Bloc-notes', 'C:\NOTEPAD.EXE');
+        { Visionneuse d'images : metafichiers .MET, .PIF et .SPL (PICVIEW) }
+        If FileExists('C:\PICVIEW.EXE') Then
+          Dummy := NewItem(V, IC_PICVIEW, OB_GAME, 'Visionneuse d''images', 'C:\PICVIEW.EXE');
         { Traducteur de langue (ARGOS-TRANSLATE.PAS du depot VIE) : apres le
           Bloc-notes, les objets precedents gardent leur place }
         If FileExists('C:\TRANSLAT.EXE') Then
@@ -2030,6 +2036,10 @@ Begin
           porte sur PM et les API d'OS/2 }
         If FileExists('C:\PMETER.EXE') Then
           Dummy := NewItem(V, IC_PMETER, OB_GAME, 'Test de charge', 'C:\PMETER.EXE');
+        { PMREXX : procedures REXX executees dans une fenetre de PM
+          (REXX.PAS du depot DEV-COOLS) }
+        If FileExists('C:\PMREXX.EXE') Then
+          Dummy := NewItem(V, IC_PMREXX, OB_GAME, 'PMREXX', 'C:\PMREXX.EXE');
       End;
     VK_SETUP :
       Begin
@@ -4393,6 +4403,47 @@ Begin
         GLn(Hps, X + 16, Y + 8, X + 23, Y + 15, CLR_BLACK);
         GLn(Hps, X + 16, Y + 9, X + 23, Y + 16, CLR_BLACK);
         GDisc(Hps, X + 16, Y + 8, 2, CLR_DARKBLUE);
+      End;
+    IC_PICVIEW :
+      Begin
+        { cadre de tableau brun : ciel bleu, soleil jaune, colline verte,
+          maison blanche au toit rouge }
+        FBox(Hps, X + 1, Y + 2, X + 30, Y + 29, CLR_BROWN, CLR_BLACK);
+        GBox(Hps, X + 4, Y + 5, X + 27, Y + 26, CLR_CYAN, DRO_FILL);
+        GDisc(Hps, X + 22, Y + 21, 3, CLR_YELLOW);
+        GBox(Hps, X + 4, Y + 5, X + 27, Y + 10, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 8, Y + 10, X + 16, Y + 17, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 8, Y + 10, X + 16, Y + 17, CLR_BLACK, DRO_OUTLINE);
+        GLn(Hps, X + 7, Y + 17, X + 12, Y + 22, CLR_RED);
+        GLn(Hps, X + 12, Y + 22, X + 17, Y + 17, CLR_RED);
+        GLn(Hps, X + 8, Y + 17, X + 12, Y + 21, CLR_RED);
+        GLn(Hps, X + 12, Y + 21, X + 16, Y + 17, CLR_RED);
+        GBox(Hps, X + 11, Y + 10, X + 13, Y + 14, CLR_BROWN, DRO_FILL);
+      End;
+    IC_PMREXX :
+      Begin
+        { fenetre de PM : barre de titre bleue, zone blanche avec des
+          lignes de sortie, et le mot REXX dessine en rouge }
+        FBox(Hps, X + 1, Y + 2, X + 30, Y + 29, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 28, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 20, X + 20, Y + 20, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 17, X + 25, Y + 17, CLR_DARKGRAY);
+        { R }
+        GLn(Hps, X + 4, Y + 5, X + 4, Y + 13, CLR_RED);
+        GLn(Hps, X + 4, Y + 13, X + 7, Y + 13, CLR_RED);
+        GLn(Hps, X + 7, Y + 13, X + 7, Y + 9, CLR_RED);
+        GLn(Hps, X + 7, Y + 9, X + 4, Y + 9, CLR_RED);
+        GLn(Hps, X + 5, Y + 9, X + 8, Y + 5, CLR_RED);
+        { E }
+        GLn(Hps, X + 10, Y + 5, X + 10, Y + 13, CLR_RED);
+        GLn(Hps, X + 10, Y + 13, X + 13, Y + 13, CLR_RED);
+        GLn(Hps, X + 10, Y + 9, X + 12, Y + 9, CLR_RED);
+        GLn(Hps, X + 10, Y + 5, X + 13, Y + 5, CLR_RED);
+        { X X }
+        GLn(Hps, X + 15, Y + 5, X + 19, Y + 13, CLR_RED);
+        GLn(Hps, X + 15, Y + 13, X + 19, Y + 5, CLR_RED);
+        GLn(Hps, X + 21, Y + 5, X + 25, Y + 13, CLR_RED);
+        GLn(Hps, X + 21, Y + 13, X + 25, Y + 5, CLR_RED);
       End;
     IC_SCANDISK :
       Begin

@@ -527,6 +527,19 @@ echo "== SolderRun-BPM (OS2PC : APPS/SOLDERUN.PAS, diagrammes de flux de donnees
 # est a la racine et compile avec les autres programmes
 echo "== Test de charge (OS2PC : APPS/PMETER.PAS, PMETER de DEV-COOLS)"
 "$W/os2pc" -Q "$ROOT/APPS/PMETER.PAS" "$W/cd/PMETER.EXE" > "$W/PMETER.log" 2>&1 || { cat "$W/PMETER.log"; exit 1; }
+# Commandes d'OS/2 : PMREXX (APPS/PMREXX.PAS), interpreteur REXX porte de
+# REXX.PAS du depot DEV-COOLS, execute dans un fil a part, sortie dans une
+# fenetre de Presentation Manager (PMREXX fichier arguments) ; exemples
+# IMAGE/PMREXX (.CMD) dans C:\PMREXX. PICVIEW.PAS (visionneuse de metafichiers
+# .MET/.PIF/.SPL), MAKEINI.PAS, PATCH.PAS, MEM.PAS et MODE.PAS sont a la
+# racine et compiles avec les autres programmes ; exemples de PICVIEW
+# (IMAGE/PICVIEW, .PIF) dans C:\PICVIEW ; INI.RC et INISYS.RC (valeurs par
+# defaut d'OS2.INI et d'OS2SYS.INI, lues par MAKEINI) a la racine du CD
+echo "== PMREXX (OS2PC : APPS/PMREXX.PAS, REXX.PAS de DEV-COOLS sur PM)"
+"$W/os2pc" -Q "$ROOT/APPS/PMREXX.PAS" "$W/cd/PMREXX.EXE" > "$W/PMREXX.log" 2>&1 || { cat "$W/PMREXX.log"; exit 1; }
+Exemples PMREXX "$ROOT"/IMAGE/PMREXX/*.CMD
+Exemples PICVIEW "$ROOT"/IMAGE/PICVIEW/*.PIF
+cp "$ROOT"/IMAGE/OS2INI/INI.RC "$ROOT"/IMAGE/OS2INI/INISYS.RC "$W/cd/"
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

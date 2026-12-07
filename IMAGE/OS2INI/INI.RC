@@ -1,0 +1,35 @@
+/* INI.RC - valeurs par defaut du fichier d'initialisation de l'utilisateur
+   (C:\OS2.INI) d'OS2-Zero.
+
+   MAKEINI C:\OS2.INI INI.RC
+
+   Application PMSHELL : reglages du bureau (Systeme - Parametres, Souris,
+   Pays, LaunchPad), les memes valeurs que celles que PMSHELL.EXE prend
+   quand la cle manque. Les reglages du pays (PM_National) et la
+   resolution de l'ecran (PM_Display) ne sont pas ecrits : sans eux, le
+   bureau les prend de COUNTRY= et de la carte graphique. */
+
+CODEPAGE 850
+STRINGTABLE REPLACEMODE
+BEGIN
+  "PMSHELL" "LAUNCHPAD"    "1"
+  "PMSHELL" "CONF_DOSSIER" "1"
+  "PMSHELL" "CONF_OBJET"   "1"
+  "PMSHELL" "CONF_ARRET"   "1"
+  "PMSHELL" "TITRE"        "0"
+  "PMSHELL" "FENETRE"      "0"
+  "PMSHELL" "LOGO"         "0"
+  "PMSHELL" "DOUBLECLIC"   "500"
+  "PMSHELL" "GAUCHER"      "0"
+  "PMSHELL" "COULEUR"      "0"
+  "PMSHELL" "VITESSE"      "3"
+  "PMSHELL" "MAP_LISTE"    "0"
+  "PMSHELL" "MAP_MENU"     "0"
+  "PMSHELL" "MAP_GLISSER"  "0"
+  "PMSHELL" "PTR_GRAND"    "0"
+  "PMSHELL" "PTR_INVERSE"  "0"
+  "PMSHELL" "COMETE"       "0"
+  "PMSHELL" "COMETE_LONG"  "4"
+  "PMSHELL" "TITRE_SOURIS" "Souris"
+  "PMSHELL" "TITRE_PAYS"   "Pays"
+END
