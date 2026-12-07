@@ -670,9 +670,9 @@ End;
 Procedure Vue10;
 Begin
   ArCmd('H|DLL : Presentation Manager, de l''IRQ au WM_CHAR et au WM_PAINT');
-  ArCmd('B|6|22|196|52|R|IRQ 1 (21h)|IrqKeyboard, port 60h|KbdScanIn, raccourcis');
+  ArCmd('B|6|22|196|52|R|IRQ 1 (21h)|IrqKeyboard, KbdScanIn|KbdLayChar : KEYB');
   ArCmd('B|6|82|196|52|M|File de la session|KbdPushRaw ; moniteurs|KBD$ (KrnMonIo)');
-  ArCmd('B|6|142|196|52|N|KBDCALLS|KbdCharIn ->|KrnKbdRead (noyau)');
+  ArCmd('B|6|142|196|52|N|KBDCALLS|KbdCharIn -> KrnKbdRead|car. du noyau si KEYB');
   ArCmd('B|6|202|196|67|P|PMWIN : NextMsg|PollInput -> KeyInput|cible : FocusWin,|sinon ActiveWin');
   ArCmd('B|6|277|196|52|B|WM_CHAR|KeyDeliver (post'#130')|autre processus : file');
   ArCmd('B|6|337|196|61|G|Programme|WinGetMsg ->|WinDispatchMsg -> proc');
@@ -801,7 +801,7 @@ Begin
     'FSCTL 8001h : v'#130'rif.');
   ArCmd('A|K|202|63|214|63');
   ArCmd('A|K|410|63|422|63');
-  ArCmd('Z|6|112|620|124|K|Tables du noyau (Partie 11b)');
+  ArCmd('Z|6|112|620|124|K|Tables du noyau (11b) ; AliasPath : JOIN X:, FSACCESS (DOS)');
   ArCmd('B|14|132|196|97|Y|IfsVols[0..25]|Vpfsi 44 o, Vpfsd 64 o|Blk, Ifs, Remote|hVPB = n'#248' de lect' +
     'eur|IfsDrive(chemin)|IfsPrep : nom, CDFSI');
   ArCmd('B|218|132|196|97|M|TBlk (8 au plus)|BlkAta, BlkRam|secteurs du volume|FSH_DoVolIO -> BlkIO' +
@@ -839,7 +839,7 @@ Begin
   ArCmd('B|322|40|296|82|G|BIOS|INT 10h vid'#130'o, 13h disque, 15h|INT 16h clavier, 1Ah horloge|INT 08h' +
     ' et 09h virtuelles|police VGA fournie par le noyau');
   ArCmd('B|322|130|296|82|N|DOS : VmInt21|MCB, PSP, SFT, fichiers du noyau|EXEC 4B00h, 4B01h, 4B03h' +
-    '|COMMAND.COM : VmShell int'#130'gr'#130'|INT 2Fh : XMS 4300h, DPMI 1687h');
+    '|COMMAND.COM : VmShell (FSACCESS, LH)|INT 2Fh : XMS 4300h, DPMI 1687h');
   ArCmd('B|322|220|296|82|P|M'#130'moire '#130'tendue|XMS 3.0 (VmXms) : 16 Mo au plus|EMS 4.0 (INT 67h) : cad' +
     're E000h|INT 2Fh 4310h : entr'#130'e XMS|1er Mo : celui de la session');
   ArCmd('B|322|310|296|82|M|DPMI 0.9 (INT 31h, DpCall)|INT 2Fh 1687h : point d''entr'#130'e|clients 16 ou' +
