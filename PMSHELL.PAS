@@ -215,6 +215,9 @@ Const
   { Systeme OS2-Zero : Formatage (FORMATER.PAS) et Copie de disque
     (COPYDISK.PAS) ; dossier Lecteurs : lecteur de disquettes A: }
   IC_FORMATER = 150; IC_COPYDISK = 151; IC_FLOPPY = 152;
+  { Systeme OS2-Zero : Partitionnement des disques (FDISKPM.PAS) ;
+    Developer Kit : Test de charge (APPS/PMETER.PAS de DEV-COOLS) }
+  IC_FDISKPM = 153; IC_PMETER = 154;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1695,6 +1698,10 @@ Begin
           partition sur partition, disque <-> fichier image }
         If FileExists('C:\COPYDISK.EXE') Then
           Dummy := NewItem(V, IC_COPYDISK, OB_GAME, 'Copie de disque', 'C:\COPYDISK.EXE');
+        { Partitionnement des disques (FDISKPM) : partitions des disques
+          durs en une barre a l'echelle, creer, supprimer, activer }
+        If FileExists('C:\FDISKPM.EXE') Then
+          Dummy := NewItem(V, IC_FDISKPM, OB_GAME, 'Partitionnement des disques', 'C:\FDISKPM.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
@@ -2019,6 +2026,10 @@ Begin
           (SR.PAS du depot CloneDRAW) }
         If FileExists('C:\SOLDERUN.EXE') Then
           Dummy := NewItem(V, IC_SOLDERUN, OB_GAME, 'SolderRun-BPM', 'C:\SOLDERUN.EXE');
+        { Test de charge : PMETER de DEV-COOLS (tests de charge HTTP)
+          porte sur PM et les API d'OS/2 }
+        If FileExists('C:\PMETER.EXE') Then
+          Dummy := NewItem(V, IC_PMETER, OB_GAME, 'Test de charge', 'C:\PMETER.EXE');
       End;
     VK_SETUP :
       Begin
@@ -4351,6 +4362,37 @@ Begin
         GLn(Hps, X + 23, Y + 26, X + 23, Y + 20, CLR_GREEN);
         GLn(Hps, X + 20, Y + 22, X + 23, Y + 19, CLR_GREEN);
         GLn(Hps, X + 27, Y + 22, X + 24, Y + 19, CLR_GREEN);
+      End;
+    IC_FDISKPM :
+      Begin
+        { disque dur gris et, dessus, une barre de partitions en trois
+          couleurs (bleu, vert, blanc libre) }
+        FBox(Hps, X + 1, Y + 2, X + 30, Y + 14, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 5, X + 18, Y + 5, CLR_DARKGRAY);
+        GDisc(Hps, X + 25, Y + 6, 1, CLR_GREEN);
+        GBox(Hps, X + 1, Y + 18, X + 30, Y + 28, CLR_BLACK, DRO_OUTLINE);
+        GBox(Hps, X + 2, Y + 19, X + 13, Y + 27, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 14, Y + 19, X + 22, Y + 27, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 23, Y + 19, X + 29, Y + 27, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 13, Y + 18, X + 13, Y + 28, CLR_BLACK);
+        GLn(Hps, X + 22, Y + 18, X + 22, Y + 28, CLR_BLACK);
+      End;
+    IC_PMETER :
+      Begin
+        { cadran de mesure : demi-cercle blanc, zones verte, jaune et
+          rouge, aiguille noire pres du rouge }
+        FBox(Hps, X + 1, Y + 2, X + 30, Y + 29, CLR_PALEGRAY, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 8, 12, CLR_WHITE);
+        GBox(Hps, X + 2, Y + 3, X + 29, Y + 7, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 5, Y + 9, X + 9, Y + 16, CLR_GREEN);
+        GLn(Hps, X + 6, Y + 9, X + 10, Y + 16, CLR_GREEN);
+        GLn(Hps, X + 11, Y + 18, X + 20, Y + 18, CLR_YELLOW);
+        GLn(Hps, X + 11, Y + 17, X + 20, Y + 17, CLR_YELLOW);
+        GLn(Hps, X + 22, Y + 16, X + 27, Y + 9, CLR_RED);
+        GLn(Hps, X + 21, Y + 16, X + 26, Y + 9, CLR_RED);
+        GLn(Hps, X + 16, Y + 8, X + 23, Y + 15, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 9, X + 23, Y + 16, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 8, 2, CLR_DARKBLUE);
       End;
     IC_SCANDISK :
       Begin

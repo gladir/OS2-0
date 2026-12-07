@@ -1135,6 +1135,9 @@ Begin
           (U = 'SCANDISK.EXE') Or
           { dossier Systeme OS2-Zero : Formatage et Copie de disque }
           (U = 'FORMATER.EXE') Or (U = 'COPYDISK.EXE') Or
+          { dossier Systeme OS2-Zero : Partitionnement des disques (FDISKPM) ;
+            Developer Kit : Test de charge (PMETER de DEV-COOLS) }
+          (U = 'FDISKPM.EXE') Or (U = 'PMETER.EXE') Or
           (U = 'PASDEV.EXE') Or (U = 'OS2PC.EXE') Or (U = 'GETSRC.EXE') Or (U = 'CALC.EXE') Or (U = 'EXPLORER.EXE') Or
           (U = 'PAINT.EXE') Or (U = 'WORDIUM.EXE') Or (U = 'EXCELSIO.EXE') Or
           { dossier Science du bureau, et donnees de l'Anatomie 3D }
