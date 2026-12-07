@@ -84,6 +84,9 @@ Const
   cmMapNet = 141; cmUnmapNet = 142; cmDisconnect = 143;
   cmCut = 151; cmCopy = 152; cmPaste = 153; cmDelete = 154; cmRename = 155; cmSelAll = 156;
   cmNewDir = 157; cmInvSel = 158; cmPasteIn = 159; cmPasteTree = 160;
+  { menu contextuel d'un lecteur : Analyser/Reparer (SCANDISK.EXE),
+    Formater (FORMATER.EXE), Copier le disque (COPYDISK.EXE) }
+  cmChkDisk = 161; cmFmtDisk = 162; cmCopyDisk = 163;
   { controles de PM (boites Connecter et Deconnecter un lecteur reseau) }
   WC_COMBOBOX = $FFFF0002; WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006;
   WC_LISTBOX = $FFFF0007;
@@ -4941,10 +4944,14 @@ End;
   - fond d'un dossier : Selectionner tout, Actualiser, Coller, Nouveau
     dossier, Proprietes ;
   - Poste de travail et lecteurs : Ouvrir, Connecter et Deconnecter un
-    lecteur reseau (lecteur reseau : Deconnecter), Proprietes ;
+    lecteur reseau (lecteur reseau : Deconnecter), Proprietes ; un
+    lecteur local (pas le CD-ROM) a aussi Analyser/Reparer le disque
+    (ScanDisk), Formater le disque (Formatage) et Copier le disque (Copie
+    de disque), lances sur ce lecteur ;
   - dossier de l'arbre : Ouvrir, Coller, Nouveau dossier, Proprietes }
 Var
   CtxN : LongInt;
+  CtxDrv : Char;     { lecteur du menu contextuel (' ' : aucun) }
 
 Procedure It(Id : LongInt; S : String);
 Begin
@@ -4958,24 +4965,48 @@ Begin
   Inc(CtxN);
 End;
 
+{ options d'un lecteur local (disque dur, disquette, disque virtuel ; pas
+  le CD-ROM ni un lecteur reseau), comme le menu d'un lecteur de Warp
+  (Check disk, Format disk, Copy disk) : chacune lance l'application sur
+  ce lecteur }
+Procedure DriveItems;
+Begin
+  It(cmChkDisk, L('~Analyser/R'#130'parer le disque...', 'Chec~k Disk...', 'Datentr'#132'ger ~pr'#129'fen...',
+     'Contro~lla disco...', 'Co~mprobar disco...'));
+  It(cmFmtDisk, L('~Formater le disque...', '~Format Disk...', 'Datentr'#132'ger ~formatieren...',
+     '~Formatta disco...', '~Formatear disco...'));
+  It(cmCopyDisk, L('Co~pier le disque...', 'Co~py Disk...', 'Datentr'#132'ger ~kopieren...',
+     'Co~pia disco...', 'Co~piar disco...'));
+  Sep;
+End;
+
 Procedure Context(X, Y : LongInt; Tree : Boolean);
-Var Pc, Net, Item, IsDir : Boolean;
+Var Pc, Net, Item, IsDir : Boolean; K : LongInt;
 Begin
   MenuLen := 0;
   MW(0); MW(0); MW(0);
   CtxN := 0;
+  CtxDrv := ' ';
   If Tree Then
   Begin
     Pc := (TSel >= 0) And (TSel < TN) And (NdD[TSel] <= 2) And ((NdP[TSel] = '') Or (Length(NdP[TSel]) = 2));
     Net := (TSel >= 0) And (TSel < TN) And (Length(NdP[TSel]) = 2) And (DrvKind[Ord(UpCase(NdP[TSel][1])) - 65] = ekNet);
     Item := False;
+    If (TSel >= 0) And (TSel < TN) And (Length(NdP[TSel]) = 2) Then CtxDrv := UpCase(NdP[TSel][1]);
   End
   Else
   Begin
     Pc := CurPath = '';
     Net := Pc And (Sel >= 0) And (Sel < NEnt) And (E(Sel)^.Kind = ekNet);
     Item := (Not Pc) And (Sel >= 0) And (Sel < NEnt) And SelF[Sel];
+    If Pc And (Sel >= 0) And (Sel < NEnt) And SelF[Sel] Then CtxDrv := UpCase(E(Sel)^.Nm[1]);
   End;
+  If (CtxDrv >= 'A') And (CtxDrv <= 'Z') Then
+  Begin
+    K := Ord(CtxDrv) - 65;
+    If (DrvKind[K] = ekCd) Or (DrvKind[K] = ekNet) Then CtxDrv := ' ';
+  End
+  Else CtxDrv := ' ';
   If Item Or Net Or Pc Or Tree Then
   Begin
     It(cmOpen, L('~Ouvrir', '~Open', #148'~ffnen', '~Apri', '~Abrir'));
@@ -5002,12 +5033,14 @@ Begin
   End
   Else If Pc Then
   Begin
+    If CtxDrv <> ' ' Then DriveItems;
     MapItems;
     CtxN := CtxN + 2;
     Sep;
   End
   Else If Tree Then
   Begin
+    If CtxDrv <> ' ' Then DriveItems;
     It(cmPasteTree, L('C~oller', '~Paste', '~Einf'#129'gen', 'I~ncolla', '~Pegar'));
     It(cmNewDir, L('~Nouveau dossier', '~New Folder', '~Neuer Ordner', '~Nuova cartella', '~Nueva carpeta'));
     Sep;
@@ -5072,6 +5105,9 @@ Begin
     End;
     cmMapNet : MapDialog;
     cmUnmapNet : UnmapDialog(' ');
+    cmChkDisk : If CtxDrv <> ' ' Then RunPm('C:\SCANDISK.EXE', CtxDrv + ':');
+    cmFmtDisk : If CtxDrv <> ' ' Then RunPm('C:\FORMATER.EXE', CtxDrv + ':');
+    cmCopyDisk : If CtxDrv <> ' ' Then RunPm('C:\COPYDISK.EXE', CtxDrv + ':');
     cmDisconnect :
       If Focus = 1 Then
       Begin
