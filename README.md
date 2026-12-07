@@ -82,7 +82,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CHKDSK.PAS</b></td>
-			<td>Cette commande permet de vérifier le disque. Cette commande est inspiré du DOS.</td>
+			<td>Cette commande permet de vérifier le disque : analyse des unités FAT12, FAT16, FAT32, HPFS et NTFS (moteur de ScanDisk de Pasdows 95) et correction des erreurs par le pilote du volume avec /F.</td>
 		</tr>		
 		<tr>
 			<td><b>CMD.PAS</b></td>
@@ -639,6 +639,21 @@ Le fichier <b>DLL/FKA.PAS</b> est la bibliothèque OS/2 <b>FKA.DLL</b> (<i>Funct
 </table>
 
 Sans Presentation Manager, la zone est dessinée en mode texte sur les dernières lignes de l'écran, retirées de la zone de défilement de la console. Le programme <b>DLL/TESTFKA.PAS</b> la vérifie (24 vérifications, et <code>TESTFKA VOIR</code> pour la parcourir au clavier).
+
+<h3>Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)</h3>
+
+<b>CHKDSK</b> vérifie vraiment le système de fichiers d'une unité et, avec <b>/F</b>, corrige les erreurs. Syntaxe : <code>CHKDSK [unité:] [/F] [/V] [/?]</code> (<b>/V</b> : détail de la vérification, répertoires parcourus et remarques). Le moteur de vérification est celui de <b>ScanDisk</b> de <a href="https://github.com/gladir/pasdows95">Pasdows 95</a> (<code>DOS/SCANDISK.PAS</code>, vérification 32 bits de FAT12, FAT16, FAT32, HPFS et NTFS) et la présentation du rapport reprend celle de <code>DOS/CHKDSK.PAS</code> du même projet ; les deux sont réunis dans le seul fichier CHKDSK.PAS.
+<ul>
+	<li><b>Lecture</b> : l'unité doit être montée par un pilote de systèmes de fichiers (HPFS.IFS, NTFS.IFS, FAT32.IFS ; le disque virtuel compris). Les tampons des pilotes sont d'abord écrits, puis CHKDSK lit les secteurs du volume tels quels, sans rien écrire, par trois nouvelles opérations du noyau : <code>KrnDiskCtl</code> <b>17</b> (description de l'unité : périphérique, premier secteur, taille, nom du pilote), <b>18</b> (lecture de secteurs relatifs au volume) et <b>19</b> (appel du <code>FS_FSCTL</code> du pilote).</li>
+	<li><b>Cinq phases</b> selon le système de fichiers : FAT (secteur d'amorce, copies de la FAT, arborescence et chaînes de clusters, clusters croisés, chaînes perdues), HPFS (superbloc et bloc de réserve, bitmaps, arbre des dnodes et fnodes, bande des répertoires, espace libre), NTFS (secteur d'amorce, MFT et ses correctifs, index des répertoires, bitmap de la MFT, <code>$Bitmap</code>). La progression s'affiche sur une ligne par phase.</li>
+	<li><b>Rapport</b> à la façon de CHKDSK : type du système de fichiers, nom et numéro de série du volume, liste des erreurs, Ko d'espace total, dans les répertoires, dans les fichiers, réservés au système, dans des secteurs défectueux et disponibles, taille et nombre des unités d'allocation. Un volume qui n'a pas été fermé proprement est signalé (<code>DosFSCtl</code> 8002h).</li>
+	<li><b>Sans /F</b>, rien n'est écrit : « Des erreurs ont été trouvées ; le paramètre F n'est pas spécifié. Les corrections ne seront pas écrites sur le disque. » <b>Avec /F</b>, la correction est faite par le pilote du volume lui-même, le seul qui puisse écrire un volume en service sans contredire ses tampons : <code>DosFSCtl</code> 8001h avec l'option « corriger » (DOSCALLS la transmet maintenant au pilote de l'unité) ; HPFS.IFS remet les bitmaps d'accord avec l'arborescence, FAT32.IFS libère les chaînes perdues et coupe les chaînes invalides, NTFS.IFS corrige les bitmaps. CHKDSK affiche le nombre d'erreurs corrigées et d'unités libérées, puis refait toute la vérification.</li>
+	<li>Pour une unité qu'aucun pilote local ne porte (CD-ROM, disquette A:, dossier partagé), CHKDSK dit qu'il ne peut pas en lire les secteurs et donne l'espace total et libre ; une unité réseau est refusée. Codes de sortie : 0 aucune erreur, 1 erreurs (sans /F), 2 erreurs restantes après /F, 3 vérification impossible. Messages en français, ou en anglais avec <code>SET LANGUAGE=EN</code>.</li>
+	<li><b>Essais</b> (QEMU, disque HPFS de 64 Mo construit par MIGTOOLS, disques FAT32 et NTFS formatés sous Linux) : volumes sains sans fausse erreur (HPFS, FAT32, NTFS écrit par NTFS.IFS, disque virtuel) ; HPFS abîmé à la main (fnode de la racine marqué libre, quatre secteurs libres marqués occupés) : deux erreurs trouvées, corrigées par <code>CHKDSK D: /F</code>, bitmaps vérifiés ensuite depuis Linux ; FAT32 avec une chaîne perdue de trois clusters : trouvée, libérée par /F, puis <code>fsck.fat</code> de Linux ne trouve plus rien.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : CHKDSK D: trouve deux erreurs dans les bitmaps d'un volume HPFS, dans une fenêtre OS/2" src="IMAGE/CHKDSK.png" />
+<img width="640" height="480" alt="OS2-Zero : CHKDSK D: /F fait corriger les erreurs par HPFS.IFS puis vérifie de nouveau le disque" src="IMAGE/CHKDSK_F.png" />
 
 <h3>Système de fichiers HPFS.IFS</h3>
 

@@ -10835,6 +10835,54 @@ Begin
           PowerOff;
           KrnDiskCtl := 1;
         End;
+   { 17 a 19 : verification des volumes (CHKDSK, SCANDISK) par lettre d'unite
+     P1 (0 = A:, 2 = C:...) ; seules les unites locales montees par un FSD
+     (HPFS, NTFS, FAT32) sont acceptees, sinon erreur 15 (unite invalide).
+     17 : description de l'unite dans P2^ (48 octets) : +0 genre du
+          peripherique bloc (1 ATA, 2 disque virtuel), +4 premier secteur sur
+          le disque, +8 nombre de secteurs, +12 lettre, +16 nom du FSD (ASCIIZ) }
+   17 : If (P1 < 2) Or (P1 > 25) Or (P2 = 0) Or Not IfsVols[P1].Mounted Or IfsVols[P1].Remote Or
+           (IfsVols[P1].Blk < 0) Or (IfsVols[P1].Blk >= NBlk) Then KrnDiskCtl := 15
+        Else
+        Begin
+          B := IfsVols[P1].Blk;
+          FillMem(P2, 48, 0);
+          MemL[0:P2] := Blks[B].Kind;
+          MemL[0:P2 + 4] := Blks[B].Start;
+          MemL[0:P2 + 8] := Blks[B].Count;
+          MemL[0:P2 + 12] := P1;
+          PutPStr(P2 + 16, Ifss[IfsVols[P1].Ifs].Name, 16);
+        End;
+   { 18 : lecture brute de secteurs du volume, P2 = [secteur relatif au
+          volume, nombre, adresse] ; les tampons des FSD sont d'abord ecrits
+          (operation 8) par l'appelant. Lecture seule : les corrections passent
+          par le FSD (operation 19). }
+   18 : If (P1 < 2) Or (P1 > 25) Or (P2 = 0) Or Not IfsVols[P1].Mounted Or IfsVols[P1].Remote Then
+          KrnDiskCtl := 15
+        Else If (MemL[0:P2 + 8] = 0) Or (MemL[0:P2 + 4] <= 0) Then KrnDiskCtl := 87
+        Else KrnDiskCtl := BlkIO(IfsVols[P1].Blk, 0, MemL[0:P2], MemL[0:P2 + 4], MemL[0:P2 + 8]);
+   { 19 : FS_FSCTL du FSD de l'unite (comme DosFSCtl, methode 2), P2 =
+          [fonction, adresse des parametres, longueur, adresse des donnees,
+          longueur, longueur rendue]. Fonctions 8001h (verifier, option bit 0 :
+          corriger) et 8002h (etat du volume) : le premier double mot des
+          parametres est la lettre de l'unite (0 = A:). Le formatage (8000h)
+          reste reserve aux operations 5 et 11. }
+   19 : If (P1 < 2) Or (P1 > 25) Or (P2 = 0) Or Not IfsVols[P1].Mounted Or IfsVols[P1].Remote Then
+          KrnDiskCtl := 15
+        Else If ((MemL[0:P2] <> $8001) And (MemL[0:P2] <> $8002)) Or (MemL[0:P2 + 4] = 0) Or
+                (MemL[0:P2 + 8] < 4) Then
+          KrnDiskCtl := 1                                   { fonction invalide }
+        Else If Ifss[IfsVols[P1].Ifs].FFsCtl = 0 Then KrnDiskCtl := 50  { non pris en charge }
+        Else
+        Begin
+          MemL[0:MemL[0:P2 + 4]] := P1;
+          IfsCnt := MemL[0:P2 + 16];
+          IfsArgs4(0, 3, MemL[0:P2], MemL[0:P2 + 4]);
+          IfsArgs8(MemL[0:P2 + 8], 0, MemL[0:P2 + 12], MemL[0:P2 + 16]);
+          IfsArg[8] := LongInt(@IfsCnt);
+          KrnDiskCtl := IfsCall(Ifss[IfsVols[P1].Ifs].FFsCtl, 9);
+          MemL[0:P2 + 20] := IfsCnt;
+        End;
   End;
 End;
 

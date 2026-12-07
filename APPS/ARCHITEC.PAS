@@ -526,8 +526,8 @@ Begin
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
     ' pseudo-terminaux (SSHSRV)');
-  ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire et '#130'crire|5 formater HPFS, 1' +
-    '1 autre FS|6/7 monter, 8 vider, 9 red'#130'marrer|13-15 FSD distants, 16 ACPI S5');
+  ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire et '#130'crire|5/11 formater, 17-19 CHKDSK' +
+    '|6/7 monter, 8 vider, 9 red'#130'marrer|13-15 FSD distants, 16 ACPI S5');
   ArCmd('B|320|305|306|93|B|Autres exports Krn*|KrnVideo : VBE, mode BIOS, '#130'tat VGA|KrnKbdRead/Ctl ' +
     ': touches, 5 injecter|KrnMouRead, KrnMonIo (moniteurs)|KrnVirt : SVM, VMX, V86, Xen');
 End;

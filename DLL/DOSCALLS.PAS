@@ -2474,8 +2474,27 @@ End;
 { DosFSCtl : interface etendue avec le FSD ; fonction 1 (FSCTL_ERROR_INFO)
   rend un message vide, fonction 2 (FSCTL_MAX_EASIZE) les tailles maximales
   des attributs etendus (aucun) }
+{ Fonctions 8001h (verifier, corriger si bit 0 des options) et 8002h (etat
+  du volume) du FSD d'une unite locale, methode 2 (FSCTL_PATHNAME, PRoute =
+  "X:") : transmises au FS_FSCTL du pilote par KrnDiskCtl 19 (CHKDSK). }
 Function DosFSCtl(PData, CbData, PcbData, PParm, CbParm, PcbParm, Func, PRoute, H, Method : LongInt) : LongInt;
+Var FA : Array[0..5] Of LongInt; L : LongInt;
 Begin
+  If ((Func = $8001) Or (Func = $8002)) And (Method = 2) And (PRoute <> 0) Then
+  Begin
+    L := PeekB(PRoute);
+    If (L >= Ord('a')) And (L <= Ord('z')) Then L := L - 32;
+    If (L < Ord('A')) Or (L > Ord('Z')) Or (PeekB(PRoute + 1) <> Ord(':')) Then
+      DosFSCtl := ERROR_INVALID_DRIVE
+    Else
+    Begin
+      FA[0] := Func; FA[1] := PParm; FA[2] := CbParm;
+      FA[3] := PData; FA[4] := CbData; FA[5] := 0;
+      DosFSCtl := KDiskCtl(19, L - Ord('A'), LongInt(@FA));
+      If PcbData <> 0 Then PokeL(PcbData, FA[5]);
+    End;
+    Exit;
+  End;
   Case Func Of
     1 : Begin
           If CbData > 0 Then PokeB(PData, 0);
