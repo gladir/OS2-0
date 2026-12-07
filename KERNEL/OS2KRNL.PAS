@@ -3117,7 +3117,10 @@ Begin
   If Port[Base + 7] = $FF Then Exit;          { bus absent }
   Port[Ctrl] := 2;                             { nIEN : pas d'IRQ }
   AtaSelect;
-  If Port[Base + 7] = 0 Then Exit;
+  { etat 0 : pas de peripherique, sauf un lecteur ATAPI qui n'a encore
+    recu aucune commande (DRDY reste a 0 apres la remise a zero) ; il se
+    reconnait a sa signature 14h/EBh dans les registres du cylindre }
+  If (Port[Base + 7] = 0) And ((Port[Base + 4] <> $14) Or (Port[Base + 5] <> $EB)) Then Exit;
   Port[Base + 7] := $A1;
   AtaDelay;
   St := AtaWaitBusy;
@@ -3264,6 +3267,157 @@ Begin
   End
   Else
     CdSector := 0;
+End;
+
+{ Commande ATAPI sans donnees ou en lecture (Len octets au plus, recopies
+  en Dst) : TEST UNIT READY, REQUEST SENSE... Vrai si le lecteur l'a
+  acceptee (pas de CHECK CONDITION) }
+Function AtapiCmd(Pk, Len, Dst : LongInt) : Boolean;
+Var St, Cnt, Got, I, W, F : LongInt;
+Begin
+  AtapiCmd := False;
+  If Not AtaFound Then Exit;
+  If AtaBase >= AhciTag Then
+  Begin
+    F := 0;
+    If Len > 0 Then F := 1;
+    If AhciCmd(AtaBase - AhciTag, $A0, (Len And $FFFF) Shl 8, 0, F, Pk, Len, False) Then
+    Begin
+      If Len > 0 Then MoveMem(AhciBuf, Dst, Len);
+      AtapiCmd := True;
+    End;
+    Exit;
+  End;
+  AtaSelect;
+  If AtaWaitBusy < 0 Then Exit;
+  Port[AtaBase + 1] := 0;                     { PIO }
+  Port[AtaBase + 4] := Len And $FF;
+  Port[AtaBase + 5] := (Len Shr 8) And $FF;
+  Port[AtaBase + 7] := $A0;                   { PACKET }
+  AtaDelay;
+  St := AtaWaitBusy;
+  If (St < 0) Or ((St And 1) <> 0) Or ((St And 8) = 0) Then Exit;
+  For I := 0 To 5 Do PortW[AtaBase] := Mem[0:Pk + I * 2] Or (Mem[0:Pk + I * 2 + 1] Shl 8);
+  Got := 0;
+  Repeat
+    AtaDelay;
+    St := AtaWaitBusy;
+    If (St < 0) Or ((St And 1) <> 0) Then Exit;
+    If (St And 8) = 0 Then Break;
+    Cnt := Port[AtaBase + 4] Or (Port[AtaBase + 5] Shl 8);
+    If Cnt <= 0 Then Break;
+    For I := 0 To (Cnt + 1) Div 2 - 1 Do
+    Begin
+      W := PortW[AtaBase];
+      If Got < Len Then Mem[0:Dst + Got] := W And $FF;
+      If Got + 1 < Len Then Mem[0:Dst + Got + 1] := (W Shr 8) And $FF;
+      Got := Got + 2;
+    End;
+  Until False;
+  St := AtaWaitBusy;
+  AtapiCmd := (St >= 0) And ((St And 1) = 0);
+End;
+
+{ Attendre environ Ms millisecondes (minuterie ; si elle n'avance pas,
+  Ms milliers de lectures d'un port) }
+Procedure CdWait(Ms : LongInt);
+Var N, T0, X : LongInt;
+Begin
+  N := 0;
+  T0 := Ticks;
+  Repeat
+    X := Port[$61];
+    Inc(N);
+  Until ((Ticks - T0) * 10 >= Ms) Or (N > Ms * 1000);
+End;
+
+{ Le lecteur est-il pret ? TEST UNIT READY, et REQUEST SENSE apres un
+  refus : UNIT ATTENTION (6/28h, support change ; 6/29h, remise a zero)
+  est consomme et note dans Changed, NOT READY 2/04h (le disque tourne)
+  est attendu jusqu'a WaitMs millisecondes ; 2/3Ah : pas de disque.
+  VirtualBox rend UNIT ATTENTION aux premieres commandes qui suivent la
+  mise sous tension : au demarrage d'un CD-ROM, le BIOS les a deja
+  consommees, mais pas au demarrage d'un disque dur.
+  Rend 0 (pret), 1 (pret, support peut-etre change) ou -1 (pas pret) }
+Function CdUnitReady(WaitMs : LongInt) : LongInt;
+Var Pk : Array[0..11] Of Byte; Sense : Array[0..17] Of Byte;
+    I, N, T0, Key, Asc : LongInt; Changed : Boolean;
+Begin
+  CdUnitReady := -1;
+  If Not AtaFound Then Exit;
+  Changed := False;
+  N := 0;
+  T0 := Ticks;
+  Repeat
+    For I := 0 To 11 Do Pk[I] := 0;            { TEST UNIT READY (00h) }
+    If AtapiCmd(LongInt(@Pk), 0, 0) Then
+    Begin
+      If Changed Then CdUnitReady := 1 Else CdUnitReady := 0;
+      Exit;
+    End;
+    For I := 0 To 11 Do Pk[I] := 0;
+    Pk[0] := $03; Pk[4] := 18;                 { REQUEST SENSE }
+    For I := 0 To 17 Do Sense[I] := 0;
+    Key := -1; Asc := 0;
+    If AtapiCmd(LongInt(@Pk), 18, LongInt(@Sense)) Then
+    Begin
+      Key := Sense[2] And $0F;
+      Asc := Sense[12];
+    End;
+    Inc(N);
+    If Key = 6 Then Changed := True
+    Else If (Key = 2) And (Asc = $3A) Then Exit  { pas de disque }
+    Else If ((Ticks - T0) * 10 >= WaitMs) And (N > 4) Then Exit
+    Else CdWait(100);
+  Until N > 60;
+End;
+
+{ Lire le descripteur de volume (secteur 16) du CD-ROM d'un demarrage du
+  disque dur : racine de l'ISO 9660 ; vide l'antememoire du CD-ROM }
+Var
+  CdMedia : Boolean;      { demarrage du disque dur : un CD ISO 9660 est lu }
+  CdChkT  : LongInt;      { heure de la derniere verification du lecteur }
+
+Function CdReadPvd : Boolean;
+Var A, I : LongInt;
+Begin
+  CdReadPvd := False;
+  CdMedia := False;
+  For I := 0 To CacheSlots - 1 Do CacheLba[I] := -1;
+  CdRaCnt := 0;
+  A := CdSector(16);
+  If A = 0 Then Exit;
+  If (Mem[0:A] <> 1) Or (Mem[0:A + 1] <> Ord('C')) Or (Mem[0:A + 2] <> Ord('D')) Or
+     (Mem[0:A + 3] <> Ord('0')) Or (Mem[0:A + 4] <> Ord('0')) Or (Mem[0:A + 5] <> Ord('1')) Then Exit;
+  RootLba := GetD(A + 156 + 2);
+  RootSize := GetD(A + 156 + 10);
+  CdMedia := True;
+  CdReadPvd := True;
+End;
+
+{ Avant un acces au CD-ROM d'un demarrage du disque dur : le lecteur est
+  verifie (au plus toutes les 2 s) ; un disque insere ou change est lu
+  (OS/2 donne une lettre au lecteur meme vide) }
+Function CdEnsure : Boolean;
+Var R : LongInt;
+Begin
+  CdEnsure := True;
+  If Not HdBoot Then Exit;
+  CdEnsure := False;
+  If (CdLetter < 0) Or Not AtaFound Then Exit;
+  If CdMedia And (Ticks >= CdChkT) And (Ticks - CdChkT < 200) Then
+  Begin
+    CdEnsure := True;
+    Exit;
+  End;
+  CdChkT := Ticks;
+  If CdMedia Then R := CdUnitReady(0) Else R := CdUnitReady(2000);
+  If R < 0 Then CdMedia := False
+  Else If (R = 1) Or Not CdMedia Then
+  Begin
+    If CdReadPvd Then KLog('Unite ' + Chr(65 + CdLetter) + ': disque ISO 9660 lu.');
+  End;
+  CdEnsure := CdMedia;
 End;
 
 { ==================================================================== }
@@ -4051,6 +4205,7 @@ Var Rest, Comp, Nm : String; P, I : LongInt; Found : Boolean;
     ELba, ESize, EAttr, ETime : LongInt;
 Begin
   IsoLookup := False;
+  If Not CdEnsure Then Exit;
   Lba := RootLba; Size := RootSize; Attr := FileAttrDirectory Or FileAttrReadOnly; Time := 0;
   Rest := Copy(Path, 4, 255);
   While Rest <> '' Do
@@ -10106,7 +10261,8 @@ Begin
     GetVolumeInformationA := 1;
     Exit;
   End;
-  A := CdSector(16);
+  A := 0;
+  If CdEnsure Then A := CdSector(16);
   If A = 0 Then
   Begin
     LastError := ErrNotReady;
@@ -10462,16 +10618,17 @@ Procedure CdMount;
 Var A : LongInt;
 Begin
   CdLetter := -1;
-  A := CdSector(16);
-  If A = 0 Then Exit;
-  If (Mem[0:A] <> 1) Or (Mem[0:A + 1] <> Ord('C')) Or (Mem[0:A + 2] <> Ord('D')) Or
-     (Mem[0:A + 3] <> Ord('0')) Or (Mem[0:A + 4] <> Ord('0')) Or (Mem[0:A + 5] <> Ord('1')) Then Exit;
-  RootLba := GetD(A + 156 + 2);
-  RootSize := GetD(A + 156 + 10);
   A := FreeLetter;
   If A > 25 Then Exit;
   CdLetter := A;
-  KLog('Unite ' + Chr(65 + A) + ': CD-ROM (ISO 9660).');
+  { lecteur pret (UNIT ATTENTION consommees, disque qui tourne attendu
+    jusqu'a 5 s), puis descripteur de volume ; sans disque, le lecteur
+    garde sa lettre et le disque sera lu a son insertion (CdEnsure) }
+  CdChkT := Ticks;
+  If (CdUnitReady(5000) >= 0) And CdReadPvd Then
+    KLog('Unite ' + Chr(65 + A) + ': CD-ROM (ISO 9660).')
+  Else
+    KLog('Unite ' + Chr(65 + A) + ': CD-ROM (lecteur vide ou disque illisible).');
 End;
 
 { Presenter aux pilotes IFS les peripheriques bloc qui ne l'ont pas encore
@@ -24380,7 +24537,7 @@ BEGIN
   HdNDirty := 0; HdLastWr := 0; AhciDirty := 0; AhciLastWr := 0;
   BootDisk := -1;
   HdBoot := MemW[0:BootInfo + $34] = $4448;
-  CdLetter := -1;
+  CdLetter := -1; CdMedia := False; CdChkT := 0;
   BootPartLba := 0; BootIfsBuf := 0; BootIfsSize := 0; FmtIfs := -1;
   TrapSeq := 0; TrapMsg := ''; TrapProc := -1;
   BootIfsName := 'HPFS.IFS';
