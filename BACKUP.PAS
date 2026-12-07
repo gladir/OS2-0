@@ -134,8 +134,10 @@
   l'unite cible (cree au besoin) : X:\BACKUP\BACKUP.001 et
   X:\BACKUP\CONTROL.001, ecrits par les routines de fichiers de Pascal.
   Sans /A, les fichiers deja presents dans X:\BACKUP sont effaces (apres
-  confirmation). Si l'unite est pleine, la sauvegarde s'arrete
-  (SYS0112) : un disque dur n'est pas change en cours de route.
+  confirmation). La place necessaire est verifiee avant (SYS0112 sans
+  rien effacer si elle manque) ; si l'unite se remplit quand meme, la
+  sauvegarde s'arrete (SYS0112) : un disque dur n'est pas change en
+  cours de route.
 
   Autres regles
   -------------
@@ -472,6 +474,7 @@ Var P : Pointer; NC : LongInt;
 Begin
   If CtlLen + N <= CtlCap Then Exit;
   NC := CtlCap * 2;
+  If NC < 65536 Then NC := 65536;
   While NC < CtlLen + N Do NC := NC * 2;
   GetMem(P, NC);
   FillChar(P^, NC, 0);
@@ -662,7 +665,7 @@ Begin
       R := KDisk(20, 3, LongInt(@Par));
       FdMust(R);
     End;
-    Write(#13, (C + 1) * 100 Div FlCyl[Kind], ' % format'#130's');
+    If (C Mod 10 = 9) Or (C = FlCyl[Kind] - 1) Then Write(#13, (C + 1) * 100 Div FlCyl[Kind], ' % format'#130's');
   End;
   WriteLn;
   A := LongInt(@BootBuf);
@@ -1137,6 +1140,7 @@ Begin
   If (Sp <= 0) Or ((Size > 0) And (Sp < 512) And (Size > Sp)) Then NextDisk;
   If (Not HasBlk) Or (CurDir <> RelDir) Then CtlDir(RelDir);
   StartDisk := DiskNo;
+  WriteLn('\', RelDir, Copy('\', 1, Ord(RelDir <> '')), Name);
   Part := 1;
   E := CtlFile(Name, Size, Part, Attr, T);
   Rem := Size;
@@ -1180,7 +1184,6 @@ Begin
     WrB(Ctl + E + 13, 1);
     Inc(NSkipped);
   End;
-  WriteLn('\', RelDir, Copy('\', 1, Ord(RelDir <> '')), Name);
   LogLine(Z3(StartDisk) + '  \' + RelDir + Copy('\', 1, Ord(RelDir <> '')) + Name);
   Inc(NFiles);
   If Ok And OptM And ((Attr And Archive) <> 0) Then
@@ -1302,7 +1305,7 @@ Var
   A, U, Src : String;
   SR : SearchRec;
   CurD : String;
-  TgtSet : Boolean;
+  TgtSet, LogOld : Boolean;
 
 Begin
   OptS := False; OptM := False; OptA := False; OptLog := False;
@@ -1450,6 +1453,24 @@ Begin
     Halt(1);
   End;
   WriteLn(NFound, ' fichier(s) '#133' sauvegarder, ', TotFound, ' octets.');
+  { disque dur : pas de changement de support, la place doit suffire }
+  If (Not TgtFloppy) And (Not OptA) And (TotFound + NFound * 104 + 65536 > DiskFree(Ord(TgtDrv) - 64)) Then
+  Begin
+    FindFirst(TgtDir + '*.*', AnyFile, SR);
+    I := 0;
+    While DosError = 0 Do
+    Begin
+      If (SR.Attr And (Directory Or VolumeID)) = 0 Then I := I + SR.Size;
+      FindNext(SR);
+    End;
+    FindClose(SR);
+    If TotFound + NFound * 104 + 65536 > DiskFree(Ord(TgtDrv) - 64) + I Then
+    Begin
+      WriteLn(ErrText(112));
+      WriteLn('Il faut ', TotFound + NFound * 104, ' octets sur l''unit'#130' ', TgtDrv, ': (', DiskFree(Ord(TgtDrv) - 64) + I, ' disponibles).');
+      Halt(4);
+    End;
+  End;
   { preparer la cible }
   DiskNo := 1;
   If TgtFloppy Then
@@ -1502,11 +1523,12 @@ Begin
   Begin
     Assign(LogF, LogName);
     Append(LogF);
-    If IOResult <> 0 Then Rewrite(LogF);
+    LogOld := IOResult = 0;
+    If Not LogOld Then Rewrite(LogF);
     If IOResult = 0 Then
     Begin
       LogOpen := True;
-      WriteLn(LogF);
+      If LogOld Then WriteLn(LogF);
       WriteLn(LogF, DateStr(NowDos), '  ', TimeStr(NowDos));
     End
     Else WriteLn('Impossible d''ouvrir le journal ', LogName, '.');

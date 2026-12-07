@@ -39,8 +39,8 @@
     /E:hh:mm:ss   seulement les fichiers modifies a cette heure ou avant
     /L:hh:mm:ss   seulement les fichiers modifies a cette heure ou apres
 
-    L'option /F d'OS/2 (rapports avec le gestionnaire de fichiers
-    "Disquettes BACKUP") n'est pas geree.
+    L'option /F de RESTORE d'OS/2 n'est pas geree : elle est refusee
+    (SYS0087, parametre incorrect).
 
   Fonctionnement
   --------------

@@ -375,7 +375,7 @@ Begin
       R := KDisk(20, 3, LongInt(@Par));
       If R <> 0 Then Fail(R);
     End;
-    Write(#13, (C + 1) * 100 Div FlCyl[Kind], ' % format'#130's');
+    If (C Mod 10 = 9) Or (C = FlCyl[Kind] - 1) Then Write(#13, (C + 1) * 100 Div FlCyl[Kind], ' % format'#130's');
   End;
   WriteLn;
 End;
