@@ -254,6 +254,11 @@ Type
     Refs     : LongInt;
     Dirty    : Boolean;
     Swap     : Boolean;
+    { dernier secteur partiel ecrit (PutData) : garde en memoire tant que
+      les petites ecritures s'y ajoutent ; TailDisk = 0 : aucun }
+    TailDisk : LongInt;
+    TailDirty : Boolean;
+    TailBuf  : Array[0..511] Of Byte;
   End;
 
   TOpen = Record
@@ -886,17 +891,52 @@ Begin
   WriteSecs := R;
 End;
 
-{ Donnees des fichiers : pas d'antememoire }
-Function DataRead(V, Sec, N, Addr : LongInt) : LongInt;
-Begin
-  DataRead := DevIO(V, DVIO_OPREAD, Sec, N, Addr);
-End;
-
+{ Donnees des fichiers : pas d'antememoire, sauf le dernier secteur
+  partiel de chaque fichier ouvert (TailBuf). Un programme qui ecrit un
+  fichier par petits morceaux (fichiers Text : une ecriture par Write)
+  faisait pour chacun une lecture et une ecriture du meme secteur ; le
+  secteur reste maintenant en memoire et n'est ecrit qu'en passant au
+  secteur suivant, a la synchronisation (ObjSync : fermeture, DosResetBuffer,
+  arret) ou quand une lecture le demande. }
 Function DataWrite(V, Sec, N, Addr : LongInt) : LongInt;
+Var I : LongInt;
 Begin
   MarkDirty(V);
   CacheInvalidate(V, Sec, N);
+  { secteurs recouverts : la copie en memoire est perimee }
+  For I := 0 To MaxObj - 1 Do
+    If Objs[I].Used And (Objs[I].TailDisk <> 0) And (Objs[I].Vol = V) And
+       (Objs[I].TailDisk >= Sec) And (Objs[I].TailDisk < Sec + N) Then
+    Begin
+      Objs[I].TailDisk := 0;
+      Objs[I].TailDirty := False;
+    End;
   DataWrite := DevIO(V, DVIO_OPWRITE, Sec, N, Addr);
+End;
+
+{ ecrire le dernier secteur partiel de l'objet O s'il a change }
+Function TailFlush(O : LongInt) : LongInt;
+Var R, D : LongInt;
+Begin
+  R := NO_ERROR;
+  If Objs[O].TailDirty And (Objs[O].TailDisk <> 0) Then
+  Begin
+    D := Objs[O].TailDisk;
+    Objs[O].TailDirty := False;
+    MarkDirty(Objs[O].Vol);
+    CacheInvalidate(Objs[O].Vol, D, 1);
+    R := DevIO(Objs[O].Vol, DVIO_OPWRITE, D, 1, LongInt(@Objs[O].TailBuf));
+  End;
+  TailFlush := R;
+End;
+
+Function DataRead(V, Sec, N, Addr : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  For I := 0 To MaxObj - 1 Do
+    If Objs[I].Used And Objs[I].TailDirty And (Objs[I].Vol = V) And
+       (Objs[I].TailDisk >= Sec) And (Objs[I].TailDisk < Sec + N) Then TailFlush(I);
+  DataRead := DevIO(V, DVIO_OPREAD, Sec, N, Addr);
 End;
 
 { Etat du volume dans le bloc de reserve (secteur 17) : bit 0 = volume
@@ -3166,6 +3206,8 @@ Begin
       Objs[R].Refs := 0;
       Objs[R].Dirty := False;
       Objs[R].Swap := False;
+      Objs[R].TailDisk := 0;
+      Objs[R].TailDirty := False;
     End;
   End;
   If R >= 0 Then Inc(Objs[R].Refs);
@@ -3177,7 +3219,8 @@ Function ObjSync(O : LongInt) : LongInt;
 Var V, R : LongInt;
 Begin
   R := NO_ERROR;
-  If Objs[O].Used And Objs[O].Dirty Then
+  If Objs[O].Used Then R := TailFlush(O);
+  If (R = NO_ERROR) And Objs[O].Used And Objs[O].Dirty Then
   Begin
     V := Objs[O].Vol;
     R := ReadFnode(V, Objs[O].Fnode, LongInt(@FnBuf2));
@@ -3393,15 +3436,29 @@ Begin
     End
     Else
     Begin
-      { secteur partiel : lecture, modification, ecriture }
-      If Sec * 512 < Objs[O].Size Then R := DataRead(V, Disk, 1, LongInt(@SecBuf))
-      Else FillB(LongInt(@SecBuf), 512, 0);
+      { secteur partiel : modifie dans TailBuf (lu au besoin), ecrit plus
+        tard (TailFlush) }
+      If Objs[O].TailDisk <> Disk Then
+      Begin
+        R := TailFlush(O);
+        Objs[O].TailDisk := 0;
+        If R = NO_ERROR Then
+        Begin
+          If Sec * 512 < Objs[O].Size Then R := DataRead(V, Disk, 1, LongInt(@Objs[O].TailBuf))
+          Else FillB(LongInt(@Objs[O].TailBuf), 512, 0);
+        End;
+        If R = NO_ERROR Then Objs[O].TailDisk := Disk;
+      End;
       Chunk := 512 - Ofs;
       If Chunk > Len - Done Then Chunk := Len - Done;
-      If Src <> 0 Then MoveB(Src + Done, LongInt(@SecBuf) + Ofs, Chunk)
-      Else FillB(LongInt(@SecBuf) + Ofs, Chunk, 0);
-      If R = NO_ERROR Then R := DataWrite(V, Disk, 1, LongInt(@SecBuf));
-      If R = NO_ERROR Then Done := Done + Chunk;
+      If R = NO_ERROR Then
+      Begin
+        If Src <> 0 Then MoveB(Src + Done, LongInt(@Objs[O].TailBuf) + Ofs, Chunk)
+        Else FillB(LongInt(@Objs[O].TailBuf) + Ofs, Chunk, 0);
+        Objs[O].TailDirty := True;
+        MarkDirty(V);
+        Done := Done + Chunk;
+      End;
     End;
   End;
   PutData := R;
@@ -3461,6 +3518,9 @@ Function SetSize(O, NewSize : LongInt) : LongInt;
 Var R, R2, V : LongInt;
 Begin
   V := Objs[O].Vol;
+  { le dernier secteur partiel d'abord (il peut etre libere) }
+  TailFlush(O);
+  Objs[O].TailDisk := 0;
   If NewSize < 0 Then R := ERROR_INVALID_PARAMETER
   Else If NewSize < Objs[O].Size Then
   Begin
