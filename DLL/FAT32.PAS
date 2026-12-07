@@ -83,8 +83,9 @@ Library FAT32;
   ecriture differee : chaque point d'entree qui modifie les repertoires
   ecrit les secteurs modifies avant de rendre la main (VolCommit), dans
   l'ordre du disque, les secteurs consecutifs en une seule commande
-  (le noyau vide l'antememoire du disque apres chaque ecriture : le
-  nombre de commandes fait le debit). Les donnees des fichiers sont lues
+  (moins de commandes : meilleur debit ; le noyau ne vide plus
+  l'antememoire du disque apres chaque ecriture, mais au repos, 2 s apres
+  la derniere ecriture, et avant l'arret). Les donnees des fichiers sont lues
   et ecrites directement, par groupes de clusters contigus, sauf les
   petites ecritures (moins de 8 Ko, comme les blocs de 1000 octets de
   COPY) et les secteurs partiels, qui passent par l'antememoire ; FS_WRITE
@@ -850,8 +851,7 @@ Begin
     Else
     Begin
       { les secteurs modifies qui suivent sont ecrits avec lui en une
-        seule commande (chaque ecriture du disque coute un vidage de son
-        antememoire) }
+        seule commande (moins de commandes au disque) }
       MoveMem(CacheData + Best * 512, LongInt(@WbBuf), 512);
       CacheMod[Best] := False;
       N := 1;

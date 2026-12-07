@@ -3223,6 +3223,11 @@ le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
     ecriture, et avant l'arret) et HPFS.IFS garde en memoire le dernier
     secteur incomplet du fichier ; traduction d'ARTICLES.P4 : 1 vidage
     au lieu de 20 834, 2 s au lieu de 20 a 40 s ;
+  - FAT32.IFS : meme comportement sans changer sa logique ; ses petites
+    ecritures et ses secteurs partiels passent deja par son antememoire
+    a ecriture differee (un secteur au-dela de la fin du fichier n'est
+    pas relu), ecrite par groupes de secteurs consecutifs a la fermeture,
+    a FS_COMMIT ou a FS_FLUSHBUF ; il profite du vidage differe du noyau ;
   - demarrage depuis un disque SATA (corrige) : "la partition
     d'amorcage ne peut pas etre montee en C:". Le disque, relu par le
     BIOS apres la prise du controleur AHCI par le noyau, paraissait etre
