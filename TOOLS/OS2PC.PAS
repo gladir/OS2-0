@@ -14906,7 +14906,7 @@ End;
   Z.F, element de tableau T[I], pointeur P^) ; FileVarT : son type }
 Var FileVarT : LongInt;
 Procedure GenFileVarAddr(PI : LongInt);
-Var Nm : TString;
+Var Nm : TString; WI, WJ, WFOfs : LongInt;
 Begin
   Nm := TokenPool^[EP]^.Val;
   If (EP + 1 < EPEnd) And (TokIsPunct(EP + 1, '.') Or TokIsPunct(EP + 1, '[') Or
@@ -14917,6 +14917,26 @@ Begin
   End
   Else
   Begin
+    { champ fichier d un WITH actif : With Pile[I] Do Begin Assign(F, Nom);
+      Reset(F) End prenait l adresse d une variable F globale (ou
+      implicite) au lieu du champ (MASM : Runtime error 103 en passe 1) }
+    WI := -1; WFOfs := 0;
+    If (WithDepth > 0) And (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And
+       (Not Opts.Dos16Mode) Then
+      WI := WithFieldIndex(StrUpperCase(Nm), WFOfs);
+    If WI >= 0 Then
+    Begin
+      EmitInstr('MOV EAX,' + WithRef(WI));
+      If WFOfs > 0 Then EmitInstr('ADD EAX,' + IntToStr_(WFOfs));
+      FileVarT := -1;
+      WJ := 0;
+      While (WJ < TypeTab^[WithTypeIdx[WI]]^.FieldCount) And
+            (TypeTab^[WithTypeIdx[WI]]^.Fields^[WJ].Name <> StrUpperCase(Nm)) Do Inc(WJ);
+      If WJ < TypeTab^[WithTypeIdx[WI]]^.FieldCount Then
+        FileVarT := TypeTab^[WithTypeIdx[WI]]^.Fields^[WJ].TypeIdx;
+      Inc(EP);
+      Exit;
+    End;
     FileVarT := FileVarType(PI, Nm);
     GenLoadAddr(PI, Nm);
     Inc(EP);
@@ -26886,6 +26906,62 @@ Begin
   Inc(EP);
 End;
 
+{ W32FileDesig : le premier argument de Read/Write designe-t-il un fichier
+  par un champ (Z.F, T[I].F, P^.F) ou par un champ d un WITH actif (F seul
+  dans With T[I] Do) ? FVarTIdx recoit alors son type et le resultat est la
+  position du designateur (sinon -1) ; EP n est pas deplace, rien n est emis.
+  Avant : ReadLn(Pile[I].F, S) lisait le clavier (MASM, lecture des sources
+  et des INCLUDE) }
+Function W32FileDesig(PI : LongInt; Var FVarTIdx : LongInt) : LongInt;
+Var WI, WJ, WFOfs, T : LongInt; Up : TString;
+Begin
+  W32FileDesig := -1;
+  If Is68kTarget Or (Opts.DestTarget = DEST_CRAY1) Or Opts.Dos16Mode Then Exit;
+  If EPAtEnd Or (TokenPool^[EP]^.Kind <> TK_IDENT) Then Exit;
+  Up := StrUpperCase(TokenPool^[EP]^.Val);
+  If (EP + 1 < EPEnd) And (TokIsPunct(EP + 1, '.') Or TokIsPunct(EP + 1, '[') Or
+     TokIsOp(EP + 1, '^') Or TokIsPunct(EP + 1, '^')) Then
+  Begin
+    T := InferExprType(PI);
+    If IsFileVarType(T) Then
+    Begin
+      FVarTIdx := T;
+      W32FileDesig := EP;
+    End;
+    Exit;
+  End;
+  If WithDepth <= 0 Then Exit;
+  WFOfs := 0;
+  WI := WithFieldIndex(Up, WFOfs);
+  If WI < 0 Then Exit;
+  WJ := 0;
+  While (WJ < TypeTab^[WithTypeIdx[WI]]^.FieldCount) And
+        (TypeTab^[WithTypeIdx[WI]]^.Fields^[WJ].Name <> Up) Do Inc(WJ);
+  If WJ >= TypeTab^[WithTypeIdx[WI]]^.FieldCount Then Exit;
+  T := TypeTab^[WithTypeIdx[WI]]^.Fields^[WJ].TypeIdx;
+  If IsFileVarType(T) Then
+  Begin
+    FVarTIdx := T;
+    W32FileDesig := EP;
+  End;
+End;
+
+{ GenFileArgAddr : EAX = adresse de la variable fichier de Read/Write :
+  par son nom, ou en relisant son designateur a la position FArgEP }
+Procedure GenFileArgAddr(PI, FArgEP : LongInt; Const Name : TString);
+Var SaveEP : LongInt;
+Begin
+  If FArgEP < 0 Then
+  Begin
+    GenLoadAddr(PI, Name);
+    Exit;
+  End;
+  SaveEP := EP;
+  EP := FArgEP;
+  GenFileVarAddr(PI);
+  EP := SaveEP;
+End;
+
 Procedure ParseWriteStmt(PI : LongInt; IsWriteLn : Boolean);
 Var
   TIdx : LongInt;
@@ -26895,6 +26971,7 @@ Var
   FVarTIdx    : LongInt;
   FileArgTIdx : LongInt;
   FileArgName : TString;
+  FArgEP      : LongInt;  { designateur du fichier (Z.F, T[I].F, champ de WITH) }
   Up          : TString;
   LI, SI      : LongInt;
   SavedTIdx : LongInt;
@@ -26913,6 +26990,7 @@ Begin
     EmitComment('write');
 
   IsFileWrite := False;
+  FArgEP := -1;
 
   { Gerer WriteLn sans arguments -> juste CR+LF }
   If EPAtEnd Then
@@ -26976,7 +27054,8 @@ Begin
       SI := SymFind(Up);
       If SI >= 0 Then FVarTIdx := SymTab^[SI]^.TypeIdx;
     End;
-    If (Up = 'OUTPUT') And (SymFind(Up) < 0) Then
+    FArgEP := W32FileDesig(PI, FVarTIdx);
+    If (Up = 'OUTPUT') And (SymFind(Up) < 0) And (FArgEP < 0) Then
     Begin
       { Write(Output, ...) : sortie standard }
       Inc(EP);
@@ -26990,8 +27069,13 @@ Begin
       IsFileWrite := True;
       FileArgTIdx := FVarTIdx;
       FileArgName := TokenPool^[EP]^.Val;
-      GenLoadAddr(PI, TokenPool^[EP]^.Val);
-      Inc(EP);
+      If FArgEP >= 0 Then
+        GenFileVarAddr(PI)          { EP passe le designateur }
+      Else
+      Begin
+        GenLoadAddr(PI, TokenPool^[EP]^.Val);
+        Inc(EP);
+      End;
       EmitInstr('MOV EBX,EAX');
       EmitInstr('CALL ' + TP_RT_PFX + 'FCHKOPEN');   { fichier ferme : erreur 103 }
       EmitIoCheck;
@@ -27012,7 +27096,7 @@ Begin
       If (TokenPool^[EP]^.Kind = TK_PUNCT) And (TokIsP(EP, ')')) Then Break;
       If TokenPool^[EP]^.Kind = TK_IDENT Then
       Begin
-        GenLoadAddr(PI, FileArgName);
+        GenFileArgAddr(PI, FArgEP, FileArgName);
         EmitInstr('PUSH EAX');
         GenLoadAddr(PI, TokenPool^[EP]^.Val);
         Inc(EP);
@@ -27176,12 +27260,14 @@ Var
   IsFileRead: Boolean;
   FVarTIdx  : LongInt;
   FileArgName  : TString;   { variable fichier de Read(F, ...) }
+  FArgEP       : LongInt;   { designateur du fichier (Z.F, T[I].F, champ de WITH) }
   FileArgTIdx  : LongInt;
   FileByRecord : Boolean;   { File Of T : un enregistrement par variable }
   FileByChar   : Boolean;   { Read(F, C) : caractere par caractere }
   FileByStr    : Boolean;   { Read(F, S) : chaine jusqu a la fin de ligne }
   LblLoop, LblDone : TString;
 Begin
+  FArgEP := -1;
   FileArgName := ''; FileArgTIdx := -1; FileByRecord := False; FileByChar := False; FileByStr := False;
   If IsReadLn Then
     EmitComment('readln')
@@ -27222,7 +27308,8 @@ Begin
       SI := SymFind(Up);
       If SI >= 0 Then FVarTIdx := SymTab^[SI]^.TypeIdx;
     End;
-    If (Up = 'INPUT') And (SymFind(Up) < 0) Then
+    FArgEP := W32FileDesig(PI, FVarTIdx);
+    If (Up = 'INPUT') And (SymFind(Up) < 0) And (FArgEP < 0) Then
     Begin
       { Read(Input, ...) : entree standard }
       Inc(EP);
@@ -27236,7 +27323,10 @@ Begin
       IsFileRead := True;
       FileArgName := TokenPool^[EP]^.Val;
       FileArgTIdx := FVarTIdx;
-      Inc(EP);
+      If FArgEP >= 0 Then
+        GenFileVarAddr(PI)   { EP passe le designateur (Z.F, T[I].F) }
+      Else
+        Inc(EP);
       { Sauter la virgule si presente }
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ',')) Then
@@ -27257,7 +27347,7 @@ Begin
         FileByStr := True
       Else
       Begin
-        GenLoadAddr(PI, FileArgName);
+        GenFileArgAddr(PI, FArgEP, FileArgName);
         EmitInstr('PUSH EAX');  { adresse de la variable fichier }
         EmitInstr('CALL ' + TP_RT_PFX + 'READLN_FILE');
         EmitInstr('ADD ESP,4');
@@ -27275,7 +27365,7 @@ Begin
       Begin
         VName := TokenPool^[EP]^.Val;
         Inc(EP);
-        GenLoadAddr(PI, FileArgName);
+        GenFileArgAddr(PI, FArgEP, FileArgName);
         EmitInstr('PUSH EAX');
         GenLoadAddr(PI, VName);
         EmitInstr('PUSH EAX');
@@ -27303,7 +27393,7 @@ Begin
     GenLoadAddr(PI, VName);
     EmitInstr('MOV BYTE PTR [EAX],0');
     EmitLabel(LblLoop);
-    GenLoadAddr(PI, FileArgName);
+    GenFileArgAddr(PI, FArgEP, FileArgName);
     EmitInstr('PUSH EAX');
     EmitInstr('CALL ' + TP_RT_PFX + 'EOLN_FILE');
     EmitInstr('ADD ESP,4');
@@ -27312,7 +27402,7 @@ Begin
     GenLoadAddr(PI, VName);
     EmitInstr('CMP BYTE PTR [EAX],255');
     EmitInstr('JAE ' + LblDone);
-    GenLoadAddr(PI, FileArgName);
+    GenFileArgAddr(PI, FArgEP, FileArgName);
     EmitInstr('PUSH EAX');
     EmitInstr('CALL ' + TP_RT_PFX + 'READCH_FILE');
     EmitInstr('ADD ESP,4');
@@ -27338,7 +27428,7 @@ Begin
       Begin
         VName := TokenPool^[EP]^.Val;
         Inc(EP);
-        GenLoadAddr(PI, FileArgName);
+        GenFileArgAddr(PI, FArgEP, FileArgName);
         EmitInstr('PUSH EAX');
         EmitInstr('CALL ' + TP_RT_PFX + 'READCH_FILE');
         EmitInstr('ADD ESP,4');
