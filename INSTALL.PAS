@@ -1174,6 +1174,9 @@ Begin
           { dossier Developer Kit : Pascal/4 Developer (EDI de PASCAL4) et
             l'exemple ABAP/4 a importer (C:\PASCAL4\*.ABP) }
           (U = 'P4DEV.EXE') Or (Copy(U, Length(U) - 3, 4) = '.ABP') Or
+          { dossier Developer Kit : SolderRun-BPM (diagrammes de flux de
+            donnees, SR.PAS de CloneDRAW) }
+          (U = 'SOLDERUN.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

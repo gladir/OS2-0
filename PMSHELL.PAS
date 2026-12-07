@@ -208,6 +208,8 @@ Const
   IC_GWBASIC = 146;
   { Developer Kit : Pascal/4 Developer (APPS/P4DEV.PAS, EDI de PASCAL4) }
   IC_P4DEV = 147;
+  { Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS, SR.PAS de CloneDRAW) }
+  IC_SOLDERUN = 148;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1994,6 +1996,10 @@ Begin
           PASCAL4.EXE), concepteur de formulaires, importation ABAP/4 }
         If FileExists('C:\P4DEV.EXE') Then
           Dummy := NewItem(V, IC_P4DEV, OB_GAME, 'Pascal/4 Developer', 'C:\P4DEV.EXE');
+        { SolderRun-BPM : diagrammes de flux de donnees hierarchiques
+          (SR.PAS du depot CloneDRAW) }
+        If FileExists('C:\SOLDERUN.EXE') Then
+          Dummy := NewItem(V, IC_SOLDERUN, OB_GAME, 'SolderRun-BPM', 'C:\SOLDERUN.EXE');
       End;
     VK_SETUP :
       Begin
@@ -4193,6 +4199,29 @@ Begin
         GLn(Hps, X + 25, Y + 4, X + 25, Y + 12, CLR_DARKBLUE);
         GLn(Hps, X + 21, Y + 7, X + 27, Y + 7, CLR_DARKBLUE);
         GLn(Hps, X + 21, Y + 7, X + 25, Y + 12, CLR_DARKBLUE);
+      End;
+    IC_SOLDERUN :
+      Begin
+        { diagramme de flux de donnees : entite externe (carre), processus
+          (boite arrondie, bande bleue du numero), magasin (barre ouverte)
+          et flux fleches }
+        FBox(Hps, X + 1, Y + 19, X + 10, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 20, X + 9, Y + 27, CLR_BLACK, DRO_OUTLINE);
+        FBox(Hps, X + 17, Y + 13, X + 30, Y + 29, CLR_WHITE, CLR_BLACK);
+        FBox(Hps, X + 17, Y + 25, X + 30, Y + 29, CLR_DARKBLUE, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 20, X + 27, Y + 20, CLR_DARKGRAY);
+        GLn(Hps, X + 20, Y + 17, X + 26, Y + 17, CLR_DARKGRAY);
+        GLn(Hps, X + 11, Y + 23, X + 16, Y + 23, CLR_DARKRED);
+        GLn(Hps, X + 14, Y + 25, X + 16, Y + 23, CLR_DARKRED);
+        GLn(Hps, X + 14, Y + 21, X + 16, Y + 23, CLR_DARKRED);
+        GLn(Hps, X + 23, Y + 12, X + 23, Y + 8, CLR_DARKRED);
+        GLn(Hps, X + 21, Y + 10, X + 23, Y + 12, CLR_DARKRED);
+        GLn(Hps, X + 25, Y + 10, X + 23, Y + 12, CLR_DARKRED);
+        FBox(Hps, X + 9, Y + 2, X + 30, Y + 7, CLR_PALEGRAY, CLR_PALEGRAY);
+        GLn(Hps, X + 9, Y + 7, X + 30, Y + 7, CLR_BLACK);
+        GLn(Hps, X + 9, Y + 2, X + 30, Y + 2, CLR_BLACK);
+        GLn(Hps, X + 9, Y + 2, X + 9, Y + 7, CLR_BLACK);
+        GLn(Hps, X + 14, Y + 2, X + 14, Y + 7, CLR_BLACK);
       End;
     IC_SQLDEV :
       Begin
