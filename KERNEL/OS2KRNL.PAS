@@ -2726,6 +2726,26 @@ Begin
   BuildPageTableAt := T;
 End;
 
+{ Bloc de la table de pages d'un processus : une page de memoire physique
+  au-dela de 16 Mo (PAlloc rend des pages alignees), sinon 8 Ko du tas du
+  noyau. Le tas du noyau (moins de 1 Mo de libre) est partage par tout le
+  systeme : quand quelques programmes l'avaient rempli, KAlloc(8192)
+  rendait 0, la table n'etait pas construite et le programme demarrait
+  sans fenetre (SYS3175 TRAP 000E a sa premiere instruction, CR2 = EIP). }
+Function PtNew : LongInt;
+Var A : LongInt;
+Begin
+  A := PAlloc(4096);
+  If A = 0 Then A := KAlloc(8192);
+  PtNew := A;
+End;
+
+Procedure PtFree(A : LongInt);
+Begin
+  If A = 0 Then Exit;
+  If A >= PhysProcBase Then PFree(A) Else KFree(A);
+End;
+
 { ==================================================================== }
 { Partie 9 - Pilote ATAPI (CD-ROM IDE, mode PIO, sans interruption)    }
 { ==================================================================== }
@@ -5018,9 +5038,14 @@ Function ArSize(A : LongInt) : LongInt; Forward;
   plus KUseMax octets, le reste de ses petits blocs vient de ses arenes
   (Partie 9, memoire physique au-dela de 16 Mo). Sans cette limite, un
   gros programme (OS2PC.EXE compilant un jeu) epuisait le tas du noyau :
-  GetMem rendait alors Nil et le systeme entier manquait de memoire. }
+  GetMem rendait alors Nil et le systeme entier manquait de memoire.
+  64 Ko par processus (et non 256 Ko) : avec quatre ou cinq programmes
+  ouverts (bureau, Norton Commander, Pascal/4 Developer...), 256 Ko
+  chacun suffisaient a remplir le tas du noyau, et le systeme ne pouvait
+  plus charger une DLL (erreur 127), lire un programme (erreur 8) ni
+  construire la table des pages d'un nouveau processus. }
 Const
-  KUseMax = 262144;
+  KUseMax = 65536;
 
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt;
 Var A : LongInt;
@@ -6922,14 +6947,16 @@ Begin
 End;
 
 { Lire tout un fichier dans un bloc du tas ; rend l'adresse ou 0 }
-{ Tampon d'un fichier lu en entier : les gros fichiers (DLL de plus de
-  256 Ko) vont en memoire physique, le tas du noyau ne compte que quelques
+{ Tampon d'un fichier lu en entier : les fichiers de plus de 32 Ko (DLL,
+  programmes) vont en memoire physique, le tas du noyau ne compte que quelques
   Mo ; KFree rend les deux genres de blocs }
 Function FileAlloc(Size : LongInt) : LongInt;
 Var A, I : LongInt;
 Begin
   A := 0;
-  If Size > 256 * 1024 Then
+  { a partir de 32 Ko : memoire physique au-dela de 16 Mo, pour menager le
+    tas du noyau (une DLL de 180 Ko n'y trouvait plus de bloc contigu) }
+  If Size > 32 * 1024 Then
     For I := 0 To 15 Do
       If (A = 0) And (FBufs[I] = 0) Then
       Begin
@@ -7505,7 +7532,7 @@ Function LoadProgram(Path, CmdLine : String) : LongInt;
 Var
   Buf, Size, Pe, Opt, NSect, OptSize, Base, ImgSize, HdrSize, Entry : LongInt;
   Total, Phys, PhysSize, Pid, I, Sec, VSize, VAddr, RawSize, RawPtr, N : LongInt;
-  ImpRva, Desc, Thunks, Iat, J, V, Adr, StkSz : LongInt;
+  ImpRva, Desc, Thunks, Iat, J, V, Adr, StkSz, PtA : LongInt;
   Nm : String;
 Begin
   LoadProgram := -1;
@@ -7587,6 +7614,17 @@ Begin
     KFree(Buf);
     Exit;
   End;
+  { table des pages : prise avant les importations, et verifiee (sans
+    elle, le programme s'executerait sans fenetre) }
+  PtA := PtNew;
+  If PtA = 0 Then
+  Begin
+    ConPutLn('SYS0008: memoire insuffisante pour la table des pages de ' + Path + '.');
+    LastError := ErrNotEnoughMem;
+    PFree(Phys);
+    KFree(Buf);
+    Exit;
+  End;
   { image : en-tetes puis sections }
   FillMem(Phys, PhysSize, 0);
   MoveMem(Buf, Phys, HdrSize);
@@ -7621,6 +7659,7 @@ Begin
         Begin
           ConPutLn('SYS0191: importation par ordinal non prise en charge.');
           PFree(Phys);
+          PtFree(PtA);
           Exit;
         End;
         Nm := PStr(Phys + V + 2);
@@ -7631,6 +7670,7 @@ Begin
                    PStr(Phys + MemL[0:Desc + 12]) + ' (' + Path + ').');
           LastError := 127;
           PFree(Phys);
+          PtFree(PtA);
           Exit;
         End;
         MemL[0:Phys + Iat + J * 4] := Adr;
@@ -7648,13 +7688,13 @@ Begin
   Procs[Pid].PhysSize := PhysSize;
   Procs[Pid].ImageSize := Total;
   Procs[Pid].ImgBase := 0;
-  Procs[Pid].PtAlloc := KAlloc(8192);
+  Procs[Pid].PtAlloc := PtA;
   Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, Total);
   Procs[Pid].ExitCode := 259;
   Procs[Pid].Filter := 0;
   Procs[Pid].CmdLine := CmdLine;
   Procs[Pid].CmdBuf := KAlloc(Length(CmdLine) + 1);
-  PutPStr(Procs[Pid].CmdBuf, CmdLine, 256);
+  If Procs[Pid].CmdBuf <> 0 Then PutPStr(Procs[Pid].CmdBuf, CmdLine, 256);
   Procs[Pid].Name := BaseName(Path);
   Procs[Pid].Path := Path;
   If NextSerial < 2 Then NextSerial := 2;      { PID 1 : le noyau }
@@ -8290,7 +8330,11 @@ Begin
             XBase[K] := 0;
           End;
         PFree(Procs[P].PhysBase);
-        KFree(Procs[P].PtAlloc);
+        PtFree(Procs[P].PtAlloc);
+        Procs[P].PtAlloc := 0;
+        { ligne de commande (KAlloc a la creation) : rendue au tas }
+        If Procs[P].CmdBuf <> 0 Then KFree(Procs[P].CmdBuf);
+        Procs[P].CmdBuf := 0;
         Procs[P].MemLive := False;
         If Not Procs[P].HandleOpen Then Procs[P].Used := False;
       End;
@@ -18479,13 +18523,21 @@ Begin
   Procs[Pid].PhysSize := PhysSize;
   Procs[Pid].ImageSize := 0;
   Procs[Pid].ImgBase := 0;
-  Procs[Pid].PtAlloc := KAlloc(8192);
+  Procs[Pid].PtAlloc := PtNew;
   Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, PhysSize);
+  If Procs[Pid].PageTable = 0 Then
+  Begin
+    ConPutLn('SYS0008: memoire insuffisante pour la table des pages de ' + Path + '.');
+    Procs[Pid].Used := False;
+    PFree(Phys);
+    LastError := ErrNotEnoughMem;
+    Exit;
+  End;
   Procs[Pid].ExitCode := 259;
   Procs[Pid].Filter := 0;
   Procs[Pid].CmdLine := CmdLine;
   Procs[Pid].CmdBuf := KAlloc(Length(CmdLine) + 1);
-  PutPStr(Procs[Pid].CmdBuf, CmdLine, 256);
+  If Procs[Pid].CmdBuf <> 0 Then PutPStr(Procs[Pid].CmdBuf, CmdLine, 256);
   Procs[Pid].Name := BaseName(Path);
   Procs[Pid].Path := Path;
   If NextSerial < 2 Then NextSerial := 2;
@@ -19585,8 +19637,16 @@ Begin
   Procs[Pid].ImgBase := ImgB;
   If ImgB = 0 Then
   Begin
-    Procs[Pid].PtAlloc := KAlloc(8192);
+    Procs[Pid].PtAlloc := PtNew;
     Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, Total);
+    If Procs[Pid].PageTable = 0 Then
+    Begin
+      ConPutLn('SYS0008: memoire insuffisante pour la table des pages de ' + Path + '.');
+      Procs[Pid].Used := False;
+      PFree(Phys);
+      LastError := ErrNotEnoughMem;
+      Exit;
+    End;
   End
   Else
   Begin
@@ -19597,7 +19657,7 @@ Begin
   Procs[Pid].Filter := 0;
   Procs[Pid].CmdLine := CmdLine;
   Procs[Pid].CmdBuf := KAlloc(Length(CmdLine) + 1);
-  PutPStr(Procs[Pid].CmdBuf, CmdLine, 256);
+  If Procs[Pid].CmdBuf <> 0 Then PutPStr(Procs[Pid].CmdBuf, CmdLine, 256);
   Procs[Pid].Name := BaseName(Path);
   Procs[Pid].Path := Path;
   If NextSerial < 2 Then NextSerial := 2;
@@ -20453,15 +20513,24 @@ Begin
   Procs[Pid].Parent := CurProc;
   Procs[Pid].ImageSize := NeHeap[Pid];
   Procs[Pid].ImgBase := 0;
-  Procs[Pid].PtAlloc := KAlloc(8192);
+  Procs[Pid].PtAlloc := PtNew;
   Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, ProcWinSize);
+  If Procs[Pid].PageTable = 0 Then
+  Begin
+    ConPutLn('SYS0008: memoire insuffisante pour la table des pages de ' + Path + '.');
+    NeKill(Pid);
+    Procs[Pid].Used := False;
+    PFree(Phys);
+    LastError := ErrNotEnoughMem;
+    Exit;
+  End;
   For I := 0 To 1023 Do
     MemL[0:Procs[Pid].PageTable + I * 4] := MemL[0:Procs[Pid].PageTable + I * 4] Or 4;
   Procs[Pid].ExitCode := 259;
   Procs[Pid].Filter := 0;
   Procs[Pid].CmdLine := CmdLine;
   Procs[Pid].CmdBuf := KAlloc(Length(CmdLine) + 1);
-  PutPStr(Procs[Pid].CmdBuf, CmdLine, 256);
+  If Procs[Pid].CmdBuf <> 0 Then PutPStr(Procs[Pid].CmdBuf, CmdLine, 256);
   Procs[Pid].Name := BaseName(Path);
   Procs[Pid].Path := Path;
   If NextSerial < 2 Then NextSerial := 2;
