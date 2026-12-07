@@ -371,7 +371,7 @@ Var
   TkUsed           : Array[0..MaxTasks - 1] Of LongInt;   { 0 libre, 1 active, 2 morte }
   TkSkip : Array[0..MaxTasks - 1] Of LongInt;   { tours a laisser passer (classe temps libre) }
   TkProc, TkEsp, TkStack, TkLastErr, TkTid, TkFn, TkArg : Array[0..MaxTasks - 1] Of LongInt;
-  CurTask, NTasks, IdleStreak, SliceStart, SwSave, SwNew, TmpIntEbp : LongInt;
+  CurTask, NTasks, IdleStreak, SliceStart, SwSave, SwNew, SwWin, TmpIntEbp : LongInt;
   SwPde            : LongInt;       { entree 0 du repertoire de la tache reprise }
   FpuInit          : Array[0..27] Of LongInt;  { etat x87 initial (FNSAVE, 108 octets) }
   SessNoPde        : Boolean;       { SessSwap sans changer l'entree 0 }
@@ -1043,7 +1043,7 @@ Function DbgTrap(Vec : LongInt) : Boolean; Forward;
 Procedure DbgHold(F, Vec : LongInt); Forward;
 
 Procedure Trap(Vec : LongInt; HasErr : Boolean);
-Var F, Eip, Err, FaultAdr, K : LongInt; Nm : String;
+Var F, Eip, Err, FaultAdr, K, Ebp0, Esp0, Bp, N : LongInt; Nm, Calls : String;
 Begin
   asm
     mov eax,[ebp]
@@ -1064,6 +1064,23 @@ Begin
     Eip := MemL[0:F + 36];
   End;
   If Vec <= 19 Then Nm := ExcNames[Vec] Else Nm := 'Exception';
+  { cadre (depuis F) : DS, puis PUSHAD (EDI ESI EBP ESP EBX EDX ECX EAX),
+    puis le code d'erreur eventuel, EIP, CS, EFLAGS ; EBP et ESP du
+    programme au moment de la faute (en anneau 0, la pile ne change pas) }
+  Ebp0 := MemL[0:F + 12];
+  Esp0 := F + 36 + Ord(HasErr) * 4 + 12;
+  { adresses de retour par la chaine des EBP (diagnostic), seulement
+    dans la memoire des processus ou dans la fenetre de l'image }
+  Calls := '';
+  Bp := Ebp0; N := 0;
+  While (N < 4) And (Bp > Esp0 - 4) And (((Bp >= PhysProcBase) And (Bp < MemUseKb * 1024 - 8)) Or
+        ((CurProc >= 0) And (Bp >= ProcWinBase) And (Bp < ProcWinBase + Procs[CurProc].ImageSize - 8))) Do
+  Begin
+    Calls := Calls + ' ' + HexStr(MemL[0:Bp + 4], 8);
+    If MemL[0:Bp] <= Bp Then Break;
+    Bp := MemL[0:Bp];
+    Inc(N);
+  End;
   { programme debogue : le debogueur voit l'exception avant la fin }
   If (CurProc >= 0) And (Procs[CurProc].DbgOwner <> 0) Then
   Begin
@@ -1077,7 +1094,8 @@ Begin
     TrapProc := CurProc;
     TrapMsg := 'SYS3175 : ' + Procs[CurProc].Name + ' a provoque une exception et a ete arrete. TRAP ' +
                HexStr(Vec, 4) + ' (' + Nm + ')  EIP=' + HexStr(Eip, 8) + '  CR2=' + HexStr(FaultAdr, 8) +
-               '  EBP=' + HexStr(MemL[0:F], 8);
+               '  EBP=' + HexStr(Ebp0, 8) + '  ESP=' + HexStr(Esp0, 8);
+    If Calls <> '' Then TrapMsg := TrapMsg + '  Appels :' + Calls;
   End;
   { un programme OS2PC installe un filtre (SetUnhandledExceptionFilter) qui
     affiche "Runtime error N at ..." et termine le processus }
@@ -1086,7 +1104,7 @@ Begin
     { journal (port serie seulement) : le programme n'affichera que
       "Runtime error N at ..." ; ici le detail, pour le diagnostic }
     Nm := 'EXCEPTION ' + HexStr(Vec, 2) + ' ' + Procs[CurProc].Name + ' EIP=' + HexStr(Eip, 8) +
-          ' CR2=' + HexStr(FaultAdr, 8) + ' EBP=' + HexStr(MemL[0:F], 8) + ' ESP=' + HexStr(F + 36, 8) +
+          ' CR2=' + HexStr(FaultAdr, 8) + ' EBP=' + HexStr(Ebp0, 8) + ' ESP=' + HexStr(Esp0, 8) +
           ' EAX=' + HexStr(MemL[0:F + 32], 8) + ' ESI=' + HexStr(MemL[0:F + 8], 8) + #13#10;
     For K := 1 To Length(Nm) Do SerialPut(Nm[K]);
     { pile au moment de la faute (adresses de retour : diagnostic) }
@@ -1129,7 +1147,7 @@ Begin
   ConPutLn('EAX=' + HexStr(MemL[0:F + 32], 8) + ' EBX=' + HexStr(MemL[0:F + 20], 8) +
            ' ECX=' + HexStr(MemL[0:F + 28], 8) + ' EDX=' + HexStr(MemL[0:F + 24], 8));
   ConPutLn('ESI=' + HexStr(MemL[0:F + 8], 8) + ' EDI=' + HexStr(MemL[0:F + 4], 8) +
-           ' EBP=' + HexStr(MemL[0:F], 8) + ' ESP=' + HexStr(F + 36, 8));
+           ' EBP=' + HexStr(Ebp0, 8) + ' ESP=' + HexStr(Esp0, 8));
   TextAttr := $07;
   If CurProc >= 0 Then
     KillCurrentProcess(-1);
@@ -8198,7 +8216,15 @@ Begin
     d'identite }
   If VmOn And (VmSess = CurSess) And (TkProc[N] < 0) Then SwPde := KernPT Or 7
   Else SwPde := SPT[CurSess] Or 7;
-  If TkProc[N] <> TkProc[CurTask] Then MapWindow(TkProc[N]);
+  { fenetre du processus de la tache elue : reinstallee des que l'entree
+    du repertoire differe (et non seulement quand le numero du processus
+    change : un numero repris par un nouveau processus, ou une fenetre
+    laissee par un autre chemin, ferait executer le code d'un programme
+    dans l'image d'un autre) }
+  SwWin := 0;
+  If (TkProc[N] >= 0) And Procs[TkProc[N]].Used And (Procs[TkProc[N]].PageTable <> 0) Then
+    SwWin := Procs[TkProc[N]].PageTable Or 7;
+  If (TkProc[N] <> TkProc[CurTask]) Or (MemL[0:PageDir + 4] <> SwWin) Then MapWindow(TkProc[N]);
   SwSave := LongInt(@TkEsp) + CurTask * 4;
   SwNew := TkEsp[N];
   If TkEsp0[N] <> 0 Then Tss[1] := TkEsp0[N];
