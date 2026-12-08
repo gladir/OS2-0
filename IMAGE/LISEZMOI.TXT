@@ -1898,6 +1898,43 @@ decode en avance (anneau de 3 s, MDMSTREAM/MDMFEED) et cede le
 processeur par DosSleep(0) apres chaque trame : la fenetre reste
 active. Exemple : AURORE.MP3 (composition originale synthetisee).
 
+Manettes de jeu USB (GAMEPAD.DLL, Manette de jeu MANETTE.EXE)
+-------------------------------------------------------------
+GAMEPAD.DLL (source DLL\GAMEPAD.PAS) est le pilote des manettes de jeu
+USB : ASUS ROG Raikiri Pro et autres manettes de style Xbox (Xbox One et
+Series par le protocole GIP, Xbox 360 par XInput) et manettes ou
+joysticks HID. C'est la premiere pile USB d'OS2-Zero, reduite a ce qu'il
+faut pour les manettes : controleurs UHCI, OHCI, EHCI (avec ses
+compagnons) et xHCI, pris au BIOS au premier usage, ports racine
+seulement. Le pilote est scrute (sans IRQ), comme le reseau : chaque
+lecture de l'etat sert les controleurs. 4 manettes au plus. Si le
+systeme a demarre d'une cle USB lue par le BIOS, les controleurs restent
+au BIOS.
+Manette de jeu (MANETTE.EXE, dossier Multimedia) : trois vues (onglets
+ou menu Affichage) : Test (boutons qui s'allument, sticks, gachettes,
+croix, debit des rapports), Informations (VID/PID, fabricant, produit,
+protocole, vitesse, controleur et port, points d'acces ; liste des
+controleurs USB et de leurs ports) et Donnees brutes (dernier rapport
+et descripteurs USB decodes). Boutons 1 a 4 : choix de la manette.
+Manette - Vibrations... ; Fichier - Enregistrer le rapport
+(C:\MANETTE.TXT).
+  MANETTE [/TEST [/CON]]
+Casse-Brique : menu Manette (Utiliser la manette, Vibrations,
+Sensibilite, Manette 1 a 4, Etat de la manette...). Stick gauche ou
+croix : raquette ; A : lancer ; Menu : pause ; View : nouvelle partie.
+Vibrations a la balle perdue et a chaque brique ; manette debranchee :
+pause.
+VirtualBox : Configuration - USB (USB 2.0 OHCI + EHCI, ou USB 3.0
+xHCI), ajouter un filtre pour la manette (ex. ASUSTeK ROG RAIKIRI PRO).
+Essais dans QEMU (pas de manette Xbox emulee) : SET GAMEPAD=TEST fait
+d'une souris ou d'une tablette USB une manette (-device
+pci-ohci,id=oh -device usb-tablet,bus=oh.0).
+Limites : pas de concentrateur (hub) USB externe ; le clavier et la
+souris USB emules par le BIOS ne repondent plus une fois les
+controleurs pris (PS/2 non touche) ; pas de vibreur sur les manettes
+HID. Les protocoles GIP et XInput n'ont pas encore ete essayes avec une
+vraie manette.
+
 Client FTP (FTPCLI.EXE, dossier Outils reseau)
 ----------------------------------------------
 Client FTP et SFTP (SSH-2) porte de Pasdows 95 (source APPS\FTPCLI.PAS).
