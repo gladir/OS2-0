@@ -10197,9 +10197,9 @@ Begin
  R:=IdeRows-1;
  BFill(R,0,79,' ',AtStatus);
  If StatusTxt<>''Then BStr(R,1,StatusTxt,AtStatus) Else
- If(EditorOnly)Then BStr(R,1,'<F1=Aide> <F2=SUBs> <F3=Suivant> <Alt=Menus> <Maj+Fl'#138'ches=S'#130'lection>',AtStatus)
+ If(EditorOnly)Then BStr(R,1,'<F1=Aide> <F2=SUBs> <F3=Suivant> <Alt=Menus>',AtStatus)
   Else
- BStr(R,1,'<F1=Aide> <F2=SUBs> <F4=Sortie> <F5=Continuer> <Maj+F5=D'#130'marrer> <F8=Pas>',AtStatus);
+ BStr(R,1,'<F1=Aide> <F4=Sortie> <F5=Continuer> <Maj+F5=D'#130'marrer>',AtStatus);
  If StatusTxt=''Then Begin
   If(FocusImm)Then T:=Pad0(1,5)+':'+Pad0(ImmC,3)
               Else T:=Pad0(EdR,5)+':'+Pad0(EdC,3);

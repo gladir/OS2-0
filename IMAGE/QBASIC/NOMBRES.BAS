@@ -41,7 +41,8 @@ DO
     LOOP
     IF Premier% THEN S.Premiers = S.Premiers + 1: P$ = P$ + ", premier"
     S.Somme = S.Somme + N%
-    PRINT USING "## : \     \ & "; N%; T$; P$
+    PRINT USING "##"; N%;
+    PRINT " : "; T$; TAB(16); P$
 LOOP UNTIL N% >= 20
 PRINT STRING$(40, "-")
 PRINT "Pairs :"; S.Pairs; " Premiers :"; S.Premiers; " Somme :"; S.Somme
