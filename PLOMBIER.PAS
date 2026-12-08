@@ -96,7 +96,32 @@ Program PLOMBIER;
   Parametres : /SEED:n ; /PHASE:n (phase de depart) ; /AUTO
   (demonstration) ; /NOSOUND ; /TEST (essais du jeu sans fenetre, puis
   partie reproductible jouee par l'ordinateur ; resultat sur le port
-  serie COM1). }
+  serie COM1).
+
+  Manette de jeu (menu Manette) : GAMEPAD.DLL est chargee au demarrage
+  par DosLoadModule et ses fonctions sont cherchees par nom
+  (DosQueryProcAddr : GpOpen, GpClose, GpCount, GpPoll, GpInfo, GpRumble,
+  GpHostCount), puis appelees par GpCall (adresse dans un registre, comme
+  au Casse-Brique). Sans la DLL, ou sans manette branchee, le jeu se joue
+  comme avant au clavier et a la souris (le menu Manette est alors grise,
+  sauf "Etat de la manette..."). GpOpen est appele une fois (pas en mode
+  /TEST), GpPoll a chaque tic de la minuterie du jeu (WM_TIMER, 30 ms) et
+  GpClose en sortant. Commandes : stick gauche (zone morte) ou croix :
+  Lorenzo avance tant qu'on les tient et s'arrete quand on les lache
+  (contrairement aux fleches du clavier, la manette sait quand on relache) ;
+  A, B ou croix haut : sauter (A reprend aussi apres une pause et commence
+  une nouvelle partie apres la fin) ; Menu (Start) : pause ; Affichage
+  (View/Back) : nouvelle partie, confirmee dans le jeu par A (B ou Menu :
+  non) si une partie est en cours. La manette reprend la main pendant la
+  demonstration. Vibrations (jamais pendant la demonstration ni dans les
+  parties simulees par l'ordinateur) : forte quand Lorenzo perd une vie,
+  moyenne au bloc POW, petite quand un ennemi est elimine, toute petite
+  quand il est retourne, double pour une phase terminee. Une manette
+  debranchee pendant la partie la met en pause avec un message ;
+  rebranchee, Menu, A ou P reprend. Reglages (en memoire) : utiliser la
+  manette, vibrations, manette 1 a 4 (pas de sensibilite : Lorenzo court a
+  vitesse fixe). Pendant une boite de message, la minuterie ne fait rien
+  (InDlg) et les vibrations sont coupees. }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -104,7 +129,7 @@ Const
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MINBUTTON = $10; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
   HWND_DESKTOP = 1; HWND_TOP = 3;
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
-  MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000;
+  MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000; MIA_DISABLED = $4000;
   MM_SETITEMATTR = $0192;
   MB_OK = 0; MB_INFORMATION = $30; MB_MOVEABLE = $4000;
   KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
@@ -116,6 +141,12 @@ Const
   CM_NEW = 101; CM_PAUSE = 102; CM_QUIT = 103;
   CM_AUTO = 201; CM_SOUND = 202;
   CM_RULES = 301; CM_ABOUT = 302;
+  { menu Manette }
+  CM_PADUSE = 401; CM_PADVIB = 402;
+  CM_PAD1 = 421; CM_PAD2 = 422; CM_PAD3 = 423; CM_PAD4 = 424; CM_PADINFO = 431;
+  { manette (GAMEPAD.DLL) : boutons de TGpState, zone morte du stick }
+  GB_A = $1; GB_B = $2; GB_VIEW = $40; GB_MENU = $80; GB_UP = $800; GB_LEFT = $2000; GB_RIGHT = $4000;
+  GP_DZ = 8000;
   { image de 600 x 400 : 30 carres de 20 points de large }
   BW = 600; BH = 400; OX = 12; OY = 8;
   CWant = 624; CHWant = 436;
@@ -633,9 +664,119 @@ Begin
   WrapD := D;
 End;
 
+{ ==================================================================== }
+{ Manette de jeu : GAMEPAD.DLL chargee si elle est la                   }
+{ ==================================================================== }
+
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+
+Var
+  GpMod, FnOpen, FnClose, FnCount, FnPoll, FnInfo, FnRumble, FnHosts : LongInt;
+  PadOk, PadErr, PadUse, PadVib, PadIdx : LongInt;
+  PadConn, PadPrev, PadPend, PadMov, PadAsk, PadBan, RumbleT, RumbleBig, PadMsgT : LongInt;
+  PadMsg : String;
+  GpSt : Array[0..15] Of LongInt;      { TGpState (64 octets) }
+  GpInf : Array[0..511] Of Byte;       { TGpInfo }
+
+{ appel d'une fonction de GAMEPAD.DLL par son adresse ; trois parametres
+  sont toujours empiles (les derniers sont ignores par une fonction qui en
+  prend moins) et ESP est remis en place apres l'appel }
+Function GpCall(F, P1, P2, P3 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  GpCall := R;
+End;
+
+Function GpProc(S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If DosQueryProcAddr(GpMod, 0, Z(S), LongInt(@A)) <> 0 Then A := 0;
+  GpProc := A;
+End;
+
+{ chargement de GAMEPAD.DLL et GpOpen (une seule fois, au demarrage) ;
+  sans la DLL, PadOk reste a 0 et le jeu se passe de la manette }
+Procedure PadLoad;
+Var Fail : Array[0..63] Of Byte; R : LongInt;
+Begin
+  PadOk := 0; PadErr := 0; GpMod := 0;
+  FnOpen := 0; FnClose := 0; FnCount := 0; FnPoll := 0; FnInfo := 0; FnRumble := 0; FnHosts := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('GAMEPAD'), LongInt(@GpMod)) <> 0 Then
+  Begin
+    GpMod := 0;
+    Exit;
+  End;
+  FnOpen := GpProc('GpOpen'); FnClose := GpProc('GpClose'); FnCount := GpProc('GpCount');
+  FnPoll := GpProc('GpPoll'); FnInfo := GpProc('GpInfo'); FnRumble := GpProc('GpRumble');
+  FnHosts := GpProc('GpHostCount');
+  If (FnOpen = 0) Or (FnClose = 0) Or (FnPoll = 0) Then
+  Begin
+    PadErr := -1000;
+    Exit;
+  End;
+  R := GpCall(FnOpen, 0, 0, 0);
+  If R < 0 Then
+  Begin
+    PadErr := R;
+    Exit;
+  End;
+  PadOk := 1;
+End;
+
+{ manette prete a jouer }
+Function PadReady : Boolean;
+Begin
+  PadReady := (PadOk <> 0) And (PadUse <> 0) And (PadConn <> 0);
+End;
+
+{ coupe les vibrations en cours }
+Procedure PadQuiet;
+Begin
+  If (PadOk <> 0) And (RumbleT > 0) Then Dummy := GpCall(FnRumble, PadIdx, 0, 0);
+  RumbleT := 0; RumbleBig := 0;
+End;
+
+{ vibration de T tics (30 ms) ; une petite (Big = 0) n'interrompt pas une
+  grande ; rien pendant la demonstration, les parties simulees par
+  l'ordinateur (Sim) et le mode /TEST }
+Procedure PadRumble(L, R, T, Big : LongInt);
+Begin
+  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Then Exit;
+  If (Sim <> 0) Or (AutoAll <> 0) Or (TestMode <> 0) Then Exit;
+  If (RumbleT > 0) And (RumbleBig <> 0) And (Big = 0) Then Exit;
+  Dummy := GpCall(FnRumble, PadIdx, L, R);
+  RumbleT := T; RumbleBig := Big;
+End;
+
+{ message de la manette dans la barre d'etat (environ 3 secondes) }
+Procedure PadSay(S : String);
+Begin
+  PadMsg := S; PadMsgT := 100;
+End;
+
 Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
 Begin
   Inc(InDlg);
+  PadQuiet;
   Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
   Dec(InDlg);
 End;
@@ -691,6 +832,7 @@ End;
 Function LMsgBox(Cap : String; Fl : LongInt) : LongInt;
 Begin
   Inc(InDlg);
+  PadQuiet;
   LMsgBox := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LBuf), Z2(Cap), 0, Fl Or MB_MOVEABLE);
   Dec(InDlg);
 End;
@@ -1280,6 +1422,7 @@ Begin
   AddPts(10);
   Inc(G.Flips);
   Snd(SND_FLIP);
+  PadRumble(0, 70, 2, 0);
 End;
 
 Procedure EntUnflip(I : LongInt; Angrier : Boolean);
@@ -1353,6 +1496,7 @@ Begin
   Inc(G.Pows);
   G.PowFlash := 12;
   Snd(SND_POW);
+  PadRumble(170, 120, 8, 1);
   For I := 0 To MaxE - 1 Do
     If (E[I].Gnd >= 0) And ((E[I].St = S_WALK) Or (E[I].St = S_FLIP)) Then HitBelow(I, True);
   If G.PowLeft = 0 Then
@@ -1399,6 +1543,7 @@ Begin
   AddPop(E[I].X Div SU, E[I].Y Div SU - 24, P);
   Inc(G.Kills);
   Snd(SND_KICK);
+  PadRumble(0, 120, 4, 0);
   CoinFromPipe;
 End;
 
@@ -1407,6 +1552,7 @@ Begin
   G.State := ST_DIE; G.Dead := 0; G.Carry := 0; G.LVX := 0; G.LVY := 0; G.ComboT := 0;
   Inc(G.Deaths);
   Snd(SND_DIE);
+  PadRumble(230, 180, 16, 1);
 End;
 
 { gravite et atterrissage d'un personnage }
@@ -1760,6 +1906,7 @@ Begin
       Begin
         If G.PIdx = 9 Then AddPts(8000) Else AddPts(5000);
         Snd(SND_CLEAR);
+        PadRumble(110, 150, 10, 1);
       End
       Else Snd(SND_PIPE);
       G.State := ST_BEND; G.StT := 120;
@@ -1793,6 +1940,7 @@ Begin
     G.State := ST_CLEAR; G.StT := 110;
     Inc(G.Cleared);
     Snd(SND_CLEAR);
+    PadRumble(110, 150, 10, 1);
   End;
 End;
 
@@ -1941,6 +2089,7 @@ Begin
   B := G.Best;
   FillChar(G, SizeOf(G), 0);
   G.Best := B; G.Lives := 3;
+  PadAsk := 0; PadBan := 0;
   StartPhase(StartPhase0);
 End;
 
@@ -2699,7 +2848,22 @@ Begin
   L1 := ''; L2 := '';
   If G.Paused <> 0 Then
   Begin
-    L1 := 'PAUSE'; L2 := 'P pour reprendre';
+    If PadBan = 1 Then
+    Begin
+      L1 := 'NOUVELLE PARTIE ?'; L2 := 'A ou Affichage : oui    B ou Menu : non';
+    End
+    Else If PadBan = 2 Then
+    Begin
+      L1 := 'MANETTE D' + Chr(144) + 'BRANCH' + Chr(144) + 'E'; L2 := 'Rebranchez-la, puis Menu, A ou P';
+    End
+    Else If PadReady Then
+    Begin
+      L1 := 'PAUSE'; L2 := 'P, Menu ou A pour reprendre';
+    End
+    Else
+    Begin
+      L1 := 'PAUSE'; L2 := 'P pour reprendre';
+    End;
   End
   Else
     Case G.State Of
@@ -2728,6 +2892,7 @@ Begin
       ST_OVER :
         Begin
           L1 := 'FIN DE LA PARTIE'; L2 := 'F2 ou Entr' + Chr(130) + 'e : nouvelle partie';
+          If PadReady Then L2 := 'F2, Entr' + Chr(130) + 'e ou A : nouvelle partie';
         End;
     End;
   If L1 = '' Then Exit;
@@ -2841,12 +3006,24 @@ End;
 
 Procedure SetMsg;
 Begin
-  If G.Paused <> 0 Then Msg := 'Pause : P pour reprendre.'
+  If PadMsgT > 0 Then Msg := PadMsg
+  Else If (G.Paused <> 0) And (PadBan = 1) Then
+    Msg := 'Abandonner la partie en cours ? A : oui ; B ou Menu : non.'
+  Else If (G.Paused <> 0) And (PadBan = 2) Then
+    Msg := 'Manette d' + Chr(130) + 'branch' + Chr(130) + 'e : partie en pause (Menu, A ou P : reprendre).'
+  Else If (G.Paused <> 0) And PadReady Then Msg := 'Pause : P, Menu ou A pour reprendre.'
+  Else If G.Paused <> 0 Then Msg := 'Pause : P pour reprendre.'
+  Else If (AutoAll <> 0) And PadReady Then
+    Msg := 'D' + Chr(130) + 'monstration : l''ordinateur joue (fl' + Chr(138) + 'che, Espace ou A : reprendre).'
+  Else If (G.State = ST_OVER) And PadReady Then
+    Msg := 'Fin de la partie. F2, Entr' + Chr(130) + 'e ou A : nouvelle partie.'
   Else If AutoAll <> 0 Then
     Msg := 'D' + Chr(130) + 'monstration : l''ordinateur joue (fl' + Chr(138) + 'che ou Espace : reprendre la main).'
   Else If G.State = ST_OVER Then Msg := 'Fin de la partie. F2 ou Entr' + Chr(130) + 'e : nouvelle partie.'
   Else If G.Bonus <> 0 Then Msg := 'Phase bonus : ramassez les 10 pi' + Chr(138) + 'ces avant la fin du temps.'
   Else If G.Carry <> 0 Then Msg := 'Lorenzo porte une clef : d' + Chr(130) + 'posez-la sur une plateforme du haut.'
+  Else If PadReady Then
+    Msg := 'Manette : stick ou croix : avancer  A : sauter  Menu : pause  F1 : r' + Chr(138) + 'gles'
   Else Msg := 'Fl' + Chr(138) + 'ches : avancer (Bas : arr' + Chr(136) + 't)  Espace : sauter  P : pause  F1 : r' +
               Chr(138) + 'gles';
 End;
@@ -2898,8 +3075,11 @@ Begin
 End;
 
 Procedure SetMarks;
+Var K : LongInt;
 Begin
   SetMark(CM_AUTO, AutoAll <> 0); SetMark(CM_SOUND, SoundOn <> 0); SetMark(CM_PAUSE, G.Paused <> 0);
+  SetMark(CM_PADUSE, PadUse <> 0); SetMark(CM_PADVIB, PadVib <> 0);
+  For K := 0 To 3 Do SetMark(CM_PAD1 + K, PadIdx = K);
 End;
 
 Procedure TimerTick;
@@ -2943,10 +3123,125 @@ Procedure TogglePause;
 Begin
   If G.State = ST_OVER Then Exit;
   G.Paused := 1 - G.Paused;
+  If G.Paused = 0 Then
+  Begin
+    PadAsk := 0; PadBan := 0;
+  End;
+  SetMarks;
+End;
+
+{ ==================================================================== }
+{ Manette : etat, nouvelle partie confirmee                             }
+{ ==================================================================== }
+
+{ chaine ASCIIZ de TGpInfo (64 octets au plus) }
+Function GpZStr(Ofs : LongInt) : String;
+Var S : String; K : LongInt;
+Begin
+  S := ''; K := 0;
+  While (K < 63) And (GpInf[Ofs + K] <> 0) Do
+  Begin
+    S := S + Chr(GpInf[Ofs + K]);
+    Inc(K);
+  End;
+  GpZStr := S;
+End;
+
+{ nom de la manette choisie, entre parentheses, ou rien }
+Function PadName : String;
+Var S : String;
+Begin
+  PadName := '';
+  If (FnInfo = 0) Or (GpCall(FnInfo, PadIdx, LongInt(@GpInf), 0) <> 0) Then Exit;
+  S := GpZStr(192);
+  If Length(S) > 32 Then S := Copy(S, 1, 32);
+  If S <> '' Then PadName := ' (' + S + ')';
+End;
+
+Function Hex4(V : LongInt) : String;
+Var S : String; K : LongInt;
+Begin
+  S := '';
+  For K := 3 DownTo 0 Do S := S + Copy('0123456789ABCDEF', ((V Shr (K * 4)) And 15) + 1, 1);
+  Hex4 := S;
+End;
+
+{ Manette -> Etat de la manette... }
+Procedure PadStatus;
+Var R, N, Cn : LongInt;
+Begin
+  LClr;
+  If GpMod = 0 Then
+  Begin
+    LAdd('GAMEPAD.DLL est introuvable : la manette de jeu n''est pas utilisable. Le jeu se joue au ' +
+         'clavier et ' + Chr(133) + ' la souris.');
+    Dummy := LMsgBox(Chr(144) + 'tat de la manette', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  If PadOk = 0 Then
+  Begin
+    If PadErr = -1000 Then LAdd('GAMEPAD.DLL est charg' + Chr(130) + 'e, mais il lui manque des fonctions ' +
+                               '(GpOpen, GpPoll ou GpClose).')
+    Else LAdd('GAMEPAD.DLL est charg' + Chr(130) + 'e, mais GpOpen a ' + Chr(130) + 'chou' + Chr(130) +
+              ' (code ' + IStr(PadErr) + ') : pas de contr' + Chr(147) + 'leur USB utilisable.');
+    Dummy := LMsgBox(Chr(144) + 'tat de la manette', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  FillChar(GpSt, SizeOf(GpSt), 0);
+  R := GpCall(FnPoll, PadIdx, LongInt(@GpSt), 0);
+  If (R = 0) And (GpSt[0] = 1) Then Cn := 1 Else Cn := 0;
+  N := GpCall(FnCount, 0, 0, 0);
+  LAdd('Manette choisie : ' + IStr(PadIdx + 1));
+  If PadUse <> 0 Then LAdd(' (utilis' + Chr(130) + 'e par le jeu).' + Chr(10))
+  Else LAdd(' (le jeu ne l''utilise pas : menu Manette).' + Chr(10));
+  If Cn <> 0 Then LAdd('Connexion : branch' + Chr(130) + 'e et pr' + Chr(136) + 'te (' + IStr(GpSt[8]) +
+                       ' rapports re' + Chr(135) + 'us).' + Chr(10))
+  Else If PadIdx < N Then LAdd('Connexion : d' + Chr(130) + 'branch' + Chr(130) + 'e.' + Chr(10))
+  Else LAdd('Connexion : aucune manette ' + IStr(PadIdx + 1) + ' d' + Chr(130) + 'tect' + Chr(130) + 'e.' + Chr(10));
+  If (PadIdx < N) And (FnInfo <> 0) And (GpCall(FnInfo, PadIdx, LongInt(@GpInf), 0) = 0) Then
+  Begin
+    LAdd('Nom : ' + GpZStr(192) + Chr(10));
+    If GpZStr(128) <> '' Then LAdd('Fabricant : ' + GpZStr(128) + Chr(10));
+    LAdd('Protocole : ' + GpZStr(320) + Chr(10));
+    LAdd('Identifiant USB : ' + Hex4(RdL(LongInt(@GpInf))) + ':' + Hex4(RdL(LongInt(@GpInf) + 4)));
+    If RdL(LongInt(@GpInf) + 64) <> 0 Then LAdd(' ; vibreur : oui' + Chr(10)) Else LAdd(' ; vibreur : non' + Chr(10));
+    LAdd('Contr' + Chr(147) + 'leur : ' + GpZStr(384) + ', port ' + IStr(RdL(LongInt(@GpInf) + 20)) + Chr(10));
+  End;
+  LAdd(Chr(10) + 'Manettes connues : ' + IStr(N));
+  If FnHosts <> 0 Then LAdd(' ; contr' + Chr(147) + 'leurs USB : ' + IStr(GpCall(FnHosts, 0, 0, 0)));
+  LAdd('.');
+  Dummy := LMsgBox(Chr(144) + 'tat de la manette', MB_OK Or MB_INFORMATION);
+End;
+
+{ changement de manette ou arret : on repart sans etat ni vibration ;
+  Lorenzo s'arrete s'il avancait a la manette }
+Procedure PadReset;
+Begin
+  PadQuiet;
+  If PadMov <> 0 Then G.Want := 0;
+  PadConn := 0; PadPend := 0; PadMov := 0; PadAsk := 0; PadPrev := 0;
+  { question "Nouvelle partie ?" sans reponse : on reprend ; pause de la
+    manette debranchee : elle reste une pause ordinaire }
+  If (PadBan = 1) And (G.Paused <> 0) Then TogglePause;
+  PadBan := 0;
+End;
+
+{ partie commencee (une nouvelle partie demande alors confirmation) }
+Function GameRunning : Boolean;
+Begin
+  GameRunning := (G.State <> ST_OVER) And ((G.Score <> 0) Or (G.Phase <> StartPhase0) Or (G.State <> ST_START));
+End;
+
+{ Affichage (View/Back) pendant une partie : pause et question dans le jeu,
+  pour y repondre avec la manette (A ou Affichage : oui ; B ou Menu : non) }
+Procedure PadAskNew;
+Begin
+  G.Paused := 1; PadAsk := 1; PadBan := 1; PadMsgT := 0;
   SetMarks;
 End;
 
 Procedure Command(Id : LongInt);
+Var Sep : String;
 Begin
   Case Id Of
     CM_NEW : Begin NewGame; SetMarks; End;
@@ -2960,24 +3255,67 @@ Begin
         SetMarks;
       End;
     CM_SOUND : Begin SoundOn := 1 - SoundOn; SetMarks; End;
+    CM_PADUSE :
+      If PadOk <> 0 Then
+      Begin
+        PadReset;
+        If PadUse <> 0 Then
+        Begin
+          PadUse := 0;
+          PadSay('Manette de jeu d' + Chr(130) + 'sactiv' + Chr(130) + 'e.');
+        End
+        Else
+        Begin
+          PadUse := 1;
+          PadSay('Manette de jeu activ' + Chr(130) + 'e.');
+        End;
+        SetMarks;
+        Dummy := WinInvalidateRect(Client, 0, 0);
+      End;
+    CM_PADVIB :
+      Begin
+        If PadVib <> 0 Then PadVib := 0 Else PadVib := 1;
+        PadQuiet;
+        SetMarks;
+      End;
+    CM_PAD1, CM_PAD2, CM_PAD3, CM_PAD4 :
+      If PadIdx <> Id - CM_PAD1 Then
+      Begin
+        PadReset;
+        PadIdx := Id - CM_PAD1;
+        PadSay('Manette ' + IStr(PadIdx + 1) + ' choisie.');
+        SetMarks;
+        Dummy := WinInvalidateRect(Client, 0, 0);
+      End;
+    CM_PADINFO : PadStatus;
     CM_RULES :
       Begin
+        { avec GAMEPAD.DLL, les paragraphes sont serres pour que celui de la
+          manette tienne dans la boite }
+        If GpMod <> 0 Then Sep := Chr(10) Else Sep := Chr(10) + Chr(10);
         LClr;
         LAdd('Des ennemis sortent des tuyaux du haut. Sautez sous une plateforme pour frapper son dessous : ' +
              'l''ennemi au-dessus se retourne ; touchez-le pour l''' + Chr(130) + 'liminer avant qu''il se ' +
              'rel' + Chr(138) + 've (plus rapide). ');
         LAdd('Un ennemi debout co' + Chr(150) + 'te une vie. La phase finit quand tous sont ' + Chr(130) + 'limin' +
-             Chr(130) + 's.' + Chr(10) + Chr(10));
+             Chr(130) + 's.' + Sep);
         LAdd('Tortue, rat : un coup. Crabe, crocodile : deux coups. Mouche : seulement quand elle touche la ' +
              'plateforme. Verglas : un coup ; il g' + Chr(138) + 'le les plateformes. Pi' + Chr(138) + 'ces : 800 ' +
-             'points.' + Chr(10) + Chr(10));
+             'points.' + Sep);
         LAdd('POW (3 coups par phase) : retourne les ennemis au sol. Clef de plombier : ramassez-la sur le ' +
              'plancher, d' + Chr(130) + 'posez-la en haut (1000, 2000... points). Phases 4 et 9 : bonus. ');
         LAdd(Chr(144) + 'liminations ' + Chr(133) + ' la suite : 800 ' + Chr(133) + ' 3200. Vie de plus ' + Chr(133) +
-             ' 20 000 points.' + Chr(10) + Chr(10));
+             ' 20 000 points.' + Sep);
         LAdd('Fl' + Chr(138) + 'ches : avancer (Lorenzo continue ; la fl' + Chr(138) + 'che oppos' + Chr(130) +
              'e ou Bas l''arr' + Chr(136) + 'te), Espace : sauter, P : pause, F2 : nouvelle partie. Souris : clic ' +
              Chr(133) + ' gauche, ' + Chr(133) + ' droite, au-dessus de Lorenzo ou sur lui.');
+        If GpMod <> 0 Then
+        Begin
+          LAdd(Chr(10) + 'Manette (menu Manette) : stick ou croix : avancer (Lorenzo s''arr' + Chr(136) +
+               'te quand on les l' + Chr(131) + 'che) ; A, B ou haut : sauter ; Menu : pause ; Affichage : ');
+          LAdd('nouvelle partie (A : oui, B : non). Vibrations : vie perdue, POW, ennemi ' + Chr(130) + 'limin' +
+               Chr(130) + ', phase termin' + Chr(130) + 'e.');
+        End;
         Dummy := LMsgBox('Le Plombier - R' + Chr(138) + 'gles', MB_OK Or MB_INFORMATION);
       End;
     CM_ABOUT : Dummy := Ask('Le Plombier pour OS/2-0 (Presentation Manager), jeu de plateformes ' +
@@ -3048,6 +3386,134 @@ Begin
   Else PlayerDir(Sgn(D));
 End;
 
+{ ==================================================================== }
+{ Manette : lecture a chaque tic de la minuterie                        }
+{ ==================================================================== }
+
+Procedure PadPoll;
+Var R, B, Nw, X, D, Cn : LongInt;
+Begin
+  If PadMsgT > 0 Then Dec(PadMsgT);
+  If G.Paused = 0 Then
+  Begin
+    PadAsk := 0; PadBan := 0;
+  End;
+  If (PadOk = 0) Or (PadUse = 0) Then Exit;
+  If RumbleT > 0 Then
+  Begin
+    Dec(RumbleT);
+    If RumbleT = 0 Then
+    Begin
+      Dummy := GpCall(FnRumble, PadIdx, 0, 0);
+      RumbleBig := 0;
+    End;
+  End;
+  FillChar(GpSt, SizeOf(GpSt), 0);
+  R := GpCall(FnPoll, PadIdx, LongInt(@GpSt), 0);
+  If (R = 0) And (GpSt[0] = 1) Then Cn := 1 Else Cn := 0;
+  { branchement, debranchement }
+  If Cn <> PadConn Then
+  Begin
+    PadConn := Cn;
+    If Cn <> 0 Then
+    Begin
+      PadPend := 0; PadPrev := GpSt[1];
+      If G.Paused <> 0 Then PadSay('Manette ' + IStr(PadIdx + 1) + ' branch' + Chr(130) + 'e' + PadName +
+                                   '. Menu ou A : reprendre.')
+      Else PadSay('Manette ' + IStr(PadIdx + 1) + ' branch' + Chr(130) + 'e' + PadName + '.');
+    End
+    Else
+    Begin
+      RumbleT := 0; RumbleBig := 0;
+      If PadMov <> 0 Then G.Want := 0;
+      If PadAsk <> 0 Then
+      Begin
+        PadAsk := 0; PadBan := 0;
+      End;
+      If (G.State <> ST_OVER) And (AutoAll = 0) Then PadPend := 1;
+      PadSay('Manette ' + IStr(PadIdx + 1) + ' d' + Chr(130) + 'branch' + Chr(130) + 'e.');
+    End;
+    PadMov := 0;
+  End;
+  If PadConn = 0 Then
+  Begin
+    { debranchee pendant la partie : pause avec un message }
+    If G.State = ST_OVER Then PadPend := 0;
+    If PadPend <> 0 Then
+    Begin
+      PadPend := 0;
+      G.Paused := 1; PadBan := 2; PadMsgT := 0;
+      SetMarks;
+    End;
+    Exit;
+  End;
+  B := GpSt[1];
+  Nw := B And Not PadPrev;
+  PadPrev := B;
+  { question "Nouvelle partie ?" }
+  If PadAsk <> 0 Then
+  Begin
+    If (Nw And (GB_A Or GB_VIEW)) <> 0 Then
+    Begin
+      TakeOver;
+      NewGame;
+      SetMarks;
+    End
+    Else If (Nw And (GB_B Or GB_MENU)) <> 0 Then TogglePause;
+    Exit;
+  End;
+  { direction : stick gauche (zone morte) ou croix ; Lorenzo avance tant
+    qu'on la tient et s'arrete quand on la lache }
+  X := GpSt[2]; D := 0;
+  If X > GP_DZ Then D := 1 Else If X < -GP_DZ Then D := -1;
+  If ((B And GB_LEFT) <> 0) Or ((GpSt[10] >= 5) And (GpSt[10] <= 7)) Then D := -1;
+  If ((B And GB_RIGHT) <> 0) Or ((GpSt[10] >= 1) And (GpSt[10] <= 3)) Then D := 1;
+  If (G.Paused = 0) And (G.State <> ST_OVER) Then
+  Begin
+    If D <> 0 Then
+    Begin
+      TakeOver;
+      G.Want := D;
+      PadMov := 1;
+    End
+    Else If PadMov <> 0 Then
+    Begin
+      G.Want := 0;
+      PadMov := 0;
+    End;
+  End;
+  { boutons (a l'appui) : A, B ou croix haut : sauter (A : reprendre,
+    rejouer) ; Menu comme P ; Affichage : nouvelle partie }
+  If (Nw And (GB_A Or GB_B Or GB_UP)) <> 0 Then
+  Begin
+    If G.State = ST_OVER Then
+    Begin
+      If (Nw And GB_A) <> 0 Then
+      Begin
+        TakeOver;
+        NewGame;
+        SetMarks;
+      End;
+    End
+    Else If G.Paused <> 0 Then
+    Begin
+      If (Nw And GB_A) <> 0 Then TogglePause;
+    End
+    Else PlayerJump;
+  End
+  Else If (Nw And GB_MENU) <> 0 Then TogglePause
+  Else If (Nw And GB_VIEW) <> 0 Then
+  Begin
+    If (AutoAll <> 0) Or Not GameRunning Then
+    Begin
+      TakeOver;
+      NewGame;
+      SetMarks;
+    End
+    Else PadAskNew;
+  End;
+End;
+
 Function MainProc(H, Msg0, Mp1, Mp2 : LongInt) : LongInt;
 Var Rc : Array[0..3] Of LongInt;
 Begin
@@ -3059,7 +3525,12 @@ Begin
         CW := Rc[2]; CH := Rc[3];
       End;
     WM_PAINT : PaintAll(H);
-    WM_TIMER : If Lo16(Mp1) = 1 Then TimerTick;
+    WM_TIMER :
+      If (Lo16(Mp1) = 1) And (InDlg = 0) Then
+      Begin
+        PadPoll;
+        TimerTick;
+      End;
     WM_BUTTON1DOWN :
       Begin
         Dummy := WinSetFocus(HWND_DESKTOP, H);
@@ -3354,13 +3825,16 @@ Begin
 End;
 
 Var
-  Flg, H0, H1, H2, H3, Sw, Sh, Fw, Fh, M, K, Er, X, Y : LongInt;
+  Flg, H0, H1, H2, H3, H4, Dis, Sw, Sh, Fw, Fh, M, K, Er, X, Y : LongInt;
   Dt : Array[0..15] Of Byte;
   Rc : Array[0..3] Of LongInt;
   S : String;
 
 BEGIN
   InDlg := 0; Sim := 0; Tick := 0; AiAct := 0; AiPrev := 1;
+  GpMod := 0; PadOk := 0; PadErr := 0; PadUse := 0; PadVib := 1; PadIdx := 0;
+  PadConn := 0; PadPrev := 0; PadPend := 0; PadMov := 0; PadAsk := 0; PadBan := 0;
+  RumbleT := 0; RumbleBig := 0; PadMsgT := 0; PadMsg := '';
   FillChar(Dt, SizeOf(Dt), 0);
   Dummy := DosGetDateTime(LongInt(@Dt));
   Seed := Dt[0] * 3600 + Dt[1] * 60 + Dt[2] + Dt[3] * 7919;
@@ -3394,6 +3868,18 @@ BEGIN
     RunTests;
     Halt(0);
   End;
+  PadLoad;
+  If PadOk <> 0 Then
+  Begin
+    PadUse := 1;
+    { manette deja branchee : les messages de la premiere partie la citent }
+    FillChar(GpSt, SizeOf(GpSt), 0);
+    If (GpCall(FnPoll, PadIdx, LongInt(@GpSt), 0) = 0) And (GpSt[0] = 1) Then
+    Begin
+      PadConn := 1;
+      PadPrev := GpSt[1];
+    End;
+  End;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   LoadFont;
@@ -3418,12 +3904,22 @@ BEGIN
   MItem(MIS_TEXT, 0, CM_AUTO, '~D' + Chr(130) + 'monstration');
   MItem(MIS_TEXT, 0, CM_SOUND, '~Son');
   MenuClose(H3, 2);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 400, '~Manette');
+  H4 := MenuOpen;
+  If PadOk <> 0 Then Dis := 0 Else Dis := MIA_DISABLED;
+  MItem(MIS_TEXT, Dis, CM_PADUSE, '~Utiliser la manette de jeu');
+  MItem(MIS_TEXT, Dis, CM_PADVIB, '~Vibrations');
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  For K := 0 To 3 Do MItem(MIS_TEXT, Dis, CM_PAD1 + K, 'Manette ~' + IStr(K + 1));
+  MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_PADINFO, Chr(144) + 'tat de la ~manette...');
+  MenuClose(H4, 9);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 300, 'A~ide');
   H2 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_RULES, '~R' + Chr(138) + 'gles du jeu' + Chr(9) + 'F1');
   MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos du Plombier');
   MenuClose(H2, 2);
-  MenuClose(H0, 3);
+  MenuClose(H0, 4);
   M := WinCreateMenu(Frame, LongInt(@MenuT));
   Rc[0] := 0; Rc[1] := 0; Rc[2] := CWant; Rc[3] := CHWant;
   Dummy := WinCalcFrameRect(Frame, LongInt(@Rc), 0);
@@ -3438,5 +3934,10 @@ BEGIN
   Dummy := WinStartTimer(Hab, Client, 1, 30);
   Dummy := WinSetFocus(HWND_DESKTOP, Client);
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
+  If PadOk <> 0 Then
+  Begin
+    PadQuiet;
+    Dummy := GpCall(FnClose, 0, 0, 0);
+  End;
   Dummy := WinDestroyWindow(Frame);
 END.

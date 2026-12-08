@@ -1935,6 +1935,85 @@ controleurs pris (PS/2 non touche) ; pas de vibreur sur les manettes
 HID. Les protocoles GIP et XInput n'ont pas encore ete essayes avec une
 vraie manette.
 
+Jeux a la manette : en plus du Casse-Brique, treize jeux se jouent a
+la manette, chacun avec le meme menu Manette (Utiliser la manette,
+Vibrations, Sensibilite pour Bubble Shooter, Asteroide, Soccer,
+Aviation de 1942 et Invasion de l'espace, Manette 1 a 4, Etat de la
+manette...). Sans GAMEPAD.DLL ou sans manette, le menu est grise et le
+jeu marche comme avant au clavier et a la souris. Partout : Menu met en
+pause, Affichage propose une nouvelle partie (A : oui, B : non ; dans
+Soko-Ban : recommencer l'etage), une
+manette debranchee met la partie en pause.
+
+Le Plombier : stick gauche ou croix : Lorenzo avance tant qu'on les
+tient et s'arrete quand on les lache ; A, B ou croix haut : sauter.
+Vibrations : vie perdue, bloc POW, ennemi elimine, phase terminee.
+
+Grenouille : croix ou stick gauche : un bond par appui (tenus, ils
+repetent le bond lentement) ; A : bond vers le haut. Vibrations :
+grenouille perdue, nenuphar atteint, niveau reussi. Le panneau indique
+l'etat de la manette.
+
+Machine a boule : LB, gachette gauche ou croix gauche : batteur
+gauche ; RB, gachette droite ou croix droite : batteur droit (tenus
+comme Maj) ; A, croix bas ou stick vers le bas : ressort (tenir pour
+tirer, lacher pour lancer) ; Y ou coup de stick : secouer (cinq fois :
+TILT). Vibrations : balle perdue, TILT, secousse, lancer, bumpers.
+
+Bubble Shooter : le stick gauche ou la croix tournent le canon (LB et
+RB : reglage fin d'un demi-degre ; le stick droit vise directement), A
+ou la croix haut tirent. Petite vibration quand une grappe eclate,
+moyenne quand le plafond descend, forte quand la partie est perdue.
+
+Coureur de filons : stick gauche ou croix pour courir, grimper et
+lacher la corde ; X, LB ou gachette gauche : creuser a gauche ; B, RB
+ou gachette droite : creuser a droite ; A : creuser du cote ou regarde
+le coureur (et reprendre, rejouer). Vibrations quand un coureur est
+perdu, un niveau reussi, un gardien pris ou enseveli.
+
+Blox : la croix ou le stick gauche deplacent la piece (repetition
+comme au clavier) et la font descendre, A (ou la croix haut, ou RB) la
+tourne, B (ou LB) la tourne dans l'autre sens, X ou Y la font tomber ;
+A rejoue apres la fin de la partie. Vibrations pour les lignes
+completes, quand une rangee de briques monte et quand la partie est
+perdue.
+
+Asteroide : le stick vise, la croix tourne, A ou la gachette droite
+tire (tir continu). Vibrations quand le vaisseau est touche ou qu'un
+asteroide explose.
+
+Baseball : A lance ou frappe, stick ou croix haut/bas (ou LB/RB) :
+puissance ; P met aussi en pause. Vibrations au contact du baton, au
+retrait sur trois prises et au coup de circuit.
+
+Soccer : stick gauche (analogique, sensibilite reglable) ou croix :
+deplacer, A : passe ou tacle, X : centre, B : tir (tenu : plus fort),
+Y ou LB : changer de joueur. Vibrations sur les buts, les tacles et
+les fautes.
+
+Aviation de 1942 : stick gauche analogique (sensibilite reglable) ou
+croix pour voler, A pour tirer, B ou X pour un looping. Vibrations
+quand l'avion est abattu et pour les gros avions abattus.
+
+Invasion de l'espace : stick ou croix pour le canon, A pour tirer.
+Vibrations quand le canon est detruit, pour le vaisseau mere et pour
+chaque envahisseur abattu.
+
+Soko-Ban : croix ou stick gauche : marcher (tenus, ils repetent le
+pas) ; B : annuler un pas ; Y ou Affichage : recommencer l'etage ; LB
+et RB : etage precedent et suivant ; Menu : choisir l'etage (A :
+jouer) ; A : etage suivant une fois l'etage reussi. Recommencer ou
+changer d'etage apres des pas demande confirmation (A : oui, B : non).
+Vibrations : caisse sur une cible, etage reussi.
+
+Les bulles du marsien : le stick gauche ou la croix font courir le
+marsien, A ou la croix haut sautent, B ou X soufflent une bulle ; A
+rejoue apres la fin de la partie. La manette vibre quand un ennemi est
+pris ou aspire dans la soucoupe et quand le marsien perd une vie.
+
+GAMEPAD.DLL : une manette debranchee puis rebranchee (meme sur un
+autre port) reprend son numero au lieu d'en prendre un nouveau.
+
 Client FTP (FTPCLI.EXE, dossier Outils reseau)
 ----------------------------------------------
 Client FTP et SFTP (SSH-2) porte de Pasdows 95 (source APPS\FTPCLI.PAS).

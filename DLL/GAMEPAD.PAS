@@ -3009,7 +3009,11 @@ Begin
 End;
 
 { une manette pour le peripherique D : la meme qu'avant (debranchee puis
-  rebranchee au meme endroit), sinon une libre, sinon une debranchee }
+  rebranchee au meme endroit), sinon une debranchee du meme modele (VID/PID,
+  rebranchee sur un autre port), sinon la premiere debranchee, sinon une
+  libre. Une manette rebranchee reprend ainsi son numero : un joueur seul
+  reste la manette 1 et le jeu, regle sur la manette 1, reprend sans passer
+  par son menu Manette. }
 Function AssignPad(D : LongInt) : LongInt;
 Var P, R : LongInt;
 Begin
@@ -3018,9 +3022,12 @@ Begin
     If (R < 0) And (Pads[P].Used <> 0) And (Pads[P].Dev < 0) And (Pads[P].Vid = Dv[D].Vid) And
        (Pads[P].Pid = Dv[D].Pid) And (Pads[P].Host = Dv[D].Host) And (Pads[P].Port = Dv[D].Port) Then R := P;
   For P := 0 To MaxPad - 1 Do
-    If (R < 0) And (Pads[P].Used = 0) Then R := P;
+    If (R < 0) And (Pads[P].Used <> 0) And (Pads[P].Dev < 0) And (Pads[P].Vid = Dv[D].Vid) And
+       (Pads[P].Pid = Dv[D].Pid) Then R := P;
   For P := 0 To MaxPad - 1 Do
-    If (R < 0) And (Pads[P].Dev < 0) Then R := P;
+    If (R < 0) And (Pads[P].Used <> 0) And (Pads[P].Dev < 0) Then R := P;
+  For P := 0 To MaxPad - 1 Do
+    If (R < 0) And (Pads[P].Used = 0) Then R := P;
   AssignPad := R;
   If R < 0 Then Exit;
   Pads[R].Used := 1;

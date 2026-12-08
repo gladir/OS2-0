@@ -996,7 +996,7 @@ Begin
   ArCmd('B|320|232|306|52|Y|Pilote : AUDIOSTRATEGY (ord. 1)|AC97 (ICH), ES1370, Sound Blaster|DMA d' +
     'e la carte son');
   ArCmd('B|320|292|306|106|K|Particularit'#130's|BATTLE : 5 langues (SET LANGUAGE)|PINBALL : 10 640 lign' +
-    'es, KBDCALLS|OPENGL : GLTEST ; GAMEPAD : BREAKOUT|souris : WM_BUTTON1DOWN, MOUSEMOVE|clavier : WM' +
+    'es, KBDCALLS|OPENGL : GLTEST ; GAMEPAD : 14 jeux|souris : WM_BUTTON1DOWN, MOUSEMOVE|clavier : WM' +
     '_CHAR, touches virtuelles');
   ArCmd('A|P|306|295|314|295|314|115|320|115');
   ArCmd('A|R|306|367|316|367|316|190|320|190');
