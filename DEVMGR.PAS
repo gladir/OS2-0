@@ -22,6 +22,11 @@ Program DEVMGR;
   pilotes eux-memes : VBOXGST.DLL (VirtualBox), VMWTOOLS.DLL (VMware
   Workstation), E1000.DLL, PCNET.DLL, ENA.DLL (AWS EC2 Nitro) et
   XENNET.DLL (Xen, AWS EC2 t2) (reseau), MDM.DLL (son), VIOCALLS.DLL (affichage).
+  Les peripheriques USB branches (cameras, manettes, claviers, souris...)
+  viennent de la pile USB de GAMEPAD.DLL (UsbDevInfo, chargee a la
+  demande) : les cameras dans la categorie Cameras (pilote CAMERA.DLL),
+  les manettes, claviers et souris USB dans Entree, l'audio USB dans
+  Multimedia, les autres dans Peripheriques USB.
   Souris ou fleches : choisir un peripherique ; F5 : actualiser. }
 
 Const
@@ -43,7 +48,7 @@ Const
   MAXD = 64;
   ROWH = 16;
   { categories }
-  NCAT = 10;
+  NCAT = 12;
 
 Var
   Hab, Hmq, Frame, Client, Dummy, CW, CH, Hps : LongInt;
@@ -296,11 +301,13 @@ Begin
     1 : CatName := 'Reseau';
     2 : CatName := 'Multimedia';
     3 : CatName := 'Stockage';
-    4 : CatName := 'Entree (clavier et souris)';
+    4 : CatName := 'Entree (clavier, souris, manettes)';
     5 : CatName := 'Ports';
     6 : CatName := 'Peripheriques systeme';
     7 : CatName := 'Ponts et bus PCI';
     8 : CatName := 'Bus serie (USB)';
+    9 : CatName := 'Cameras';
+    10 : CatName := 'Peripheriques USB';
   Else
     CatName := 'Autres';
   End;
@@ -731,6 +738,123 @@ Begin
   End;
 End;
 
+{ appel d'une exportation de GAMEPAD.DLL (2 parametres au plus ; la
+  pile est remise par ESP, quelle que soit la convention) }
+Function CallPtr2(F, A1, A2 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      push esi
+      push edi
+      mov ebx,esp
+      mov eax,A2
+      push eax
+      mov eax,A1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop edi
+      pop esi
+      pop ebx
+      mov R,eax
+    end;
+  CallPtr2 := R;
+End;
+
+Function UsbSpeed(V : LongInt) : String;
+Begin
+  Case V Of
+    0 : UsbSpeed := 'basse vitesse';
+    1 : UsbSpeed := 'pleine vitesse';
+    2 : UsbSpeed := 'haute vitesse';
+    3 : UsbSpeed := 'super vitesse';
+  Else
+    UsbSpeed := '?';
+  End;
+End;
+
+Function UsbHost(T : LongInt) : String;
+Begin
+  Case T Of
+    1 : UsbHost := 'UHCI';
+    2 : UsbHost := 'OHCI';
+    3 : UsbHost := 'EHCI';
+    4 : UsbHost := 'xHCI';
+  Else
+    UsbHost := '?';
+  End;
+End;
+
+{ peripheriques USB branches : pile USB de GAMEPAD.DLL (chargee a la
+  demande : le composant peut manquer, ou une version sans UsbDevInfo) }
+Procedure ScanUsb;
+Var H, FOpen, FClose, FCount, FInfo, N, K, Kind, Cat, Ok : LongInt;
+    Info : Array[0..79] Of LongInt; Nm, Res, Drv, Inf : String;
+Begin
+  If Not FileExists('C:\GAMEPAD.DLL') Then Exit;
+  H := 0;
+  If DosLoadModule(LongInt(@FailBuf), 128, Z('GAMEPAD'), LongInt(@H)) <> 0 Then Exit;
+  FOpen := 0; FClose := 0; FCount := 0; FInfo := 0;
+  If DosQueryProcAddr(H, 0, Z('GPOPEN'), LongInt(@FOpen)) <> 0 Then FOpen := 0;
+  If DosQueryProcAddr(H, 0, Z('GPCLOSE'), LongInt(@FClose)) <> 0 Then FClose := 0;
+  If DosQueryProcAddr(H, 0, Z('USBDEVCOUNT'), LongInt(@FCount)) <> 0 Then FCount := 0;
+  If DosQueryProcAddr(H, 0, Z('USBDEVINFO'), LongInt(@FInfo)) <> 0 Then FInfo := 0;
+  If (FOpen = 0) Or (FClose = 0) Or (FCount = 0) Or (FInfo = 0) Then Exit;
+  If CallPtr2(FOpen, 0, 0) < 0 Then
+  Begin
+    AddDev(10, 'Pile USB occupee', 'GAMEPAD.DLL', 'GAMEPAD.DLL', 'GpOpen a echoue : F5 pour recommencer.', 0);
+    Exit;
+  End;
+  N := CallPtr2(FCount, 0, 0);
+  If N > 64 Then N := 64;
+  For K := 0 To N - 1 Do
+    If CallPtr2(FInfo, K, LongInt(@Info)) <> 0 Then
+    Begin
+      Kind := Info[10];
+      Nm := GetZ(LongInt(@Info) + 128);
+      If Nm = '' Then Nm := GetZ(LongInt(@Info) + 256);
+      Res := 'USB ' + UsbSpeed(Info[4]) + ', ' + UsbHost(Info[14]) + ' port ' + IStr(Info[2]) + ', adresse ' + IStr(Info[3]);
+      Ok := 1;
+      Case Kind Of
+        10 : Begin
+               Cat := 9;
+               If FileExists('C:\CAMERA.DLL') Then Drv := 'CAMERA.DLL (UVC) sur GAMEPAD.DLL'
+               Else
+               Begin
+                 Drv := 'CAMERA.DLL absente';
+                 Ok := 0;
+               End;
+             End;
+        1, 2, 3, 4 : Begin
+                       Cat := 4; Drv := 'GAMEPAD.DLL (manettes)';
+                     End;
+        5, 6 : Begin
+                 Cat := 4; Drv := 'GAMEPAD.DLL (HID)';
+               End;
+        11 : Begin
+               Cat := 2; Drv := 'aucun (audio USB)'; Ok := 0;
+             End;
+        7 : Begin
+              Cat := 10; Drv := 'aucun (concentrateur)'; Ok := 0;
+            End;
+        8 : Begin
+              Cat := 10; Drv := 'BIOS (INT 13h) seulement';
+            End;
+      Else
+        Cat := 10; Drv := 'aucun'; Ok := 0;
+      End;
+      Inf := 'VID:PID ' + HexN(Info[5], 4) + ':' + HexN(Info[6], 4) + ', ' + GetZ(LongInt(@Info) + 256);
+      If GetZ(LongInt(@Info) + 64) <> '' Then Inf := Inf + ', ' + GetZ(LongInt(@Info) + 64);
+      If GetZ(LongInt(@Info) + 192) <> '' Then Inf := Inf + ', serie ' + GetZ(LongInt(@Info) + 192);
+      AddDev(Cat, Copy(Nm, 1, 60), Res, Drv, Copy(Inf, 1, 200), Ok);
+    End;
+  Dummy := CallPtr2(FClose, 0, 0);
+End;
+
 Procedure BuildRows;
 Var C, K : LongInt;
 Begin
@@ -779,6 +903,7 @@ Begin
   End;
   ScanPci;
   ScanLegacy;
+  ScanUsb;
   BuildRows;
   Sel := -1;
   For Dummy := NRow - 1 DownTo 0 Do
@@ -862,6 +987,13 @@ Begin
         GBox(X + 1, Y + 4, X + 14, Y + 9, CLR_BROWN, DRO_FILL);
         GBox(X + 3, Y + 6, X + 4, Y + 7, CLR_YELLOW, DRO_FILL); GBox(X + 7, Y + 6, X + 8, Y + 7, CLR_YELLOW, DRO_FILL);
         GBox(X + 11, Y + 6, X + 12, Y + 7, CLR_YELLOW, DRO_FILL);
+      End;
+    9 :
+      Begin
+        GBox(X + 1, Y + 3, X + 14, Y + 11, CLR_DARKGRAY, DRO_FILL);
+        GBox(X + 4, Y + 11, X + 8, Y + 13, CLR_DARKGRAY, DRO_FILL);
+        GBox(X + 5, Y + 5, X + 10, Y + 9, CLR_CYAN, DRO_FILL);
+        GBox(X + 6, Y + 6, X + 9, Y + 8, CLR_DARKBLUE, DRO_FILL);
       End;
   Else
     Begin

@@ -4,7 +4,9 @@
   @abstract(Target: OS2PC -COS2)
   @description: Pilote GAMEPAD.DLL de OS2-Zero : manettes de jeu USB (Xbox One
                 et Series par le protocole GIP, Xbox 360 XInput, manettes et
-                joysticks HID) sur les controleurs USB UHCI, OHCI, EHCI et xHCI.
+                joysticks HID) sur les controleurs USB UHCI, OHCI, EHCI et xHCI,
+                et couche USB generique (transferts de controle, flux
+                isochrones et en bloc) pour le pilote des cameras CAMERA.DLL.
 }
 
 Library GAMEPAD;
@@ -116,7 +118,33 @@ Library GAMEPAD;
      essayees hors d'OS2-Zero (Free Pascal) avec des octets connus.
  10. Plusieurs programmes peuvent appeler la DLL (donnees partagees) : un
      indicateur "occupe" evite qu'un appel en serve un autre pendant une
-     attente (Sleep cede le processeur). }
+     attente (Sleep cede le processeur).
+ 11. Couche USB generique (pour CAMERA.DLL, le pilote des cameras UVC, et
+     le Gestionnaire de peripheriques), exportee par nom :
+       UsbDevCount, UsbDevInfo(Index, PInfo) : fiche de 320 octets
+              (+0 poignee, +4 hote, +8 port, +12 adresse, +16 vitesse,
+              +20 VID, +24 PID, +28 bcdUSB, +32 bcdDevice, +36 classe,
+              +40 genre, +44/48/52 classe, sous-classe et protocole de
+              l'interface, +56 type d'hote, +60 erreurs, +64 fabricant,
+              +128 produit, +192 numero de serie, +256 genre en clair) ;
+       UsbCtl(Poignee, bmRequestType, bRequest, wValue, wIndex, Longueur,
+              PTampon) : transfert de controle de 16 Ko au plus, par un
+              grand tampon pris hors du tas (KrnTaskCtl 19) ;
+       UsbStrOpen(Poignee, Point, Type, wMaxPacketSize, bInterval, Taille),
+       UsbStrRead(Flux, PTampon, Taille), UsbStrInfo(Flux, PInfo),
+       UsbStrClose(Flux) : flux isochrone (Type 1) ou en bloc (Type 2) en
+              entree, sur EHCI (haute vitesse) et xHCI ; l'OHCI et l'UHCI
+              n'en ont pas (E_NOTSUP). Chaque flux a un bloc permanent de
+              2 Mo (KrnTaskCtl 19) : descripteurs et 1,5 Mo de donnees.
+              EHCI : 64 iTD (une par trame) lues d'apres FRINDEX, ou un QH
+              en bloc et 32 qTD de 16 Ko en anneau ; xHCI : Configure
+              Endpoint, anneau de 384 a 512 TRB isochrones (SIA) ou de 64
+              TRB normaux, anneau d'evenements agrandi a 1024 TRB ;
+       UsbPoll : sert le pilote (branchements, evenements).
+     Une poignee de peripherique porte un numero de branchement : apres un
+     debranchement, elle ne vaut plus rien (E_GONE) ; ses flux s'arretent.
+     Genres : une interface video (classe 0Eh) donne "Camera USB (UVC)"
+     (K_VIDEO), une interface audio (01h) "Audio USB" (K_AUDIO). }
 
 { ==================================================================== }
 { PROTOCOLE : debut                                                     }
@@ -137,6 +165,8 @@ Const
   { genre d'un peripherique }
   K_NONE = 0; K_X360 = 1; K_GIP = 2; K_HIDPAD = 3; K_HIDTEST = 4;
   K_KBD = 5; K_MOUSE = 6; K_HUB = 7; K_STORAGE = 8; K_OTHER = 9;
+  K_VIDEO = 10;         { camera USB (classe video 0Eh, pilotee par CAMERA.DLL) }
+  K_AUDIO = 11;         { peripherique audio USB (classe 01h) }
 
   { TGpState : LongInt d'indice }
   ST_CONN = 0; ST_BTN = 1; ST_LX = 2; ST_LY = 3; ST_RX = 4; ST_RY = 5;
@@ -215,6 +245,7 @@ Type
     RepId, RepBits, NFld, AppUse, NBtn, NAxe, Absolute : LongInt;
     SrcX, SrcY, SrcRX, SrcRY, SrcLT, SrcRT, SrcHat : LongInt;
     DescLen : LongInt;
+    Gen, XMaxDci : LongInt;   { numero de branchement ; xHCI : dernier DCI configure }
     Desc : Array[0..1041] Of Byte;
     Manu, Prod, Ser, Txt : String[63];
     RawLen : LongInt;
@@ -272,6 +303,17 @@ Procedure CopyB(S, D, N : LongInt);
 Var K : LongInt;
 Begin
   For K := 0 To N - 1 Do WrB(D + K, RdB(S + K));
+End;
+
+{ copie rapide (flux video : des centaines de Ko par image) }
+Procedure MoveB(S, D, N : LongInt);
+Type PB = ^Byte;
+Var PS, PD : PB;
+Begin
+  If (N <= 0) Or (S = 0) Or (D = 0) Then Exit;
+  PS := Pointer(S);
+  PD := Pointer(D);
+  Move(PS^, PD^, N);
 End;
 
 { --- mise a l'echelle --- }
@@ -921,6 +963,7 @@ Type
     Typ, PciA, Ven, Dvc, Bdf, Base, Op, NPorts, Irq, State : LongInt;
     Mem, Bit64, NCC, CtxSz, Slots, Db, Ir0, H0Dum : LongInt;
     CmdIdx, CmdCyc, EvIdx, EvCyc, CmdDone, CmdCC, CmdSlot : LongInt;
+    EvR, NEv : LongInt;   { xHCI : anneau d'evenements (adresse, nombre de TRB) }
     Name : String[63];
   End;
 
@@ -965,6 +1008,7 @@ Function KGetTickCount : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Procedure KSleep(Ms : LongInt); External 'DOSCALLS' Name 'Sleep';
 Function KDiskCtl(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnDiskCtl';
 Function KGetEnv(PName, Buf, Size : LongInt) : LongInt; External 'DOSCALLS' Name 'GetEnvironmentVariableA';
+Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 
 { ==================================================================== }
 { Utilitaires materiels                                                 }
@@ -1107,6 +1151,66 @@ Begin
   If A = 0 Then DmaAlloc := 0
   Else DmaAlloc := (A + Align - 1) And Not (Align - 1);
 End;
+
+{ grand tampon de controle (16 Ko, aligne sur une page, sans traverser de
+  limite de 64 Ko) pris hors du tas par KrnTaskCtl 19 : sert a UsbCtl
+  (descripteurs de configuration des cameras, requetes de classe). Quand
+  CBufOvr <> 0, les transferts de controle l'utilisent a la place de la
+  zone DM_CBUF du peripherique. }
+Var BigBuf, CBufOvr : LongInt;
+
+Function CBuf(D : LongInt) : LongInt;
+Begin
+  If CBufOvr <> 0 Then CBuf := CBufOvr Else CBuf := Dv[D].Mem + DM_CBUF;
+End;
+
+Function BigBufGet : LongInt;
+Var A : LongInt;
+Begin
+  If BigBuf = 0 Then
+  Begin
+    A := KTaskCtl(19, 32768, 0, 0);
+    If A <> 0 Then
+    Begin
+      A := (A + $FFF) And Not $FFF;
+      If (A And $FFFF) > $C000 Then A := (A + $FFFF) And Not $FFFF;
+      BigBuf := A;
+    End;
+  End;
+  BigBufGet := BigBuf;
+End;
+
+{ flux isochrones et en bloc (cameras USB, pour CAMERA.DLL) : un bloc de
+  memoire permanent par flux (KrnTaskCtl 19), aligne sur 64 Ko :
+    +0       suivi des TD xHCI (16 octets par TD : fait, code, reste)
+    +4000h   descripteurs (iTD EHCI, QH et qTD EHCI, anneau de TRB xHCI)
+    +10000h  donnees (1,5 Mo) }
+Const
+  MaxStr = 2;
+  STR_BLK = $210000;
+  STR_DESC = $4000;
+  STR_DATA = $10000;
+  STR_DSZ = $180000;
+  NIso = 64;            { EHCI : iTD (une par trame, 64 ms de reserve) }
+  ITDSZ = 128;          { place d'une iTD }
+  ISZ = $6000;          { donnees d'une iTD (8 x 3072 au plus) }
+  NBulkE = 32;          { EHCI : qTD de la file en bloc }
+  NBulkX = 64;          { xHCI : TRB normaux en bloc }
+  BulkSz = 16384;       { taille d'une qTD ou d'un TRB normal }
+  E_NOTSUP = -5; E_GONE = -6; E_NOMEM = -7; E_BADARG = -8; E_BUSY = -9;
+
+Type
+  TStream = Record
+    Used : LongInt;     { 0 libre, 1 ouvert, 2 peripherique debranche }
+    Dev, Gen, Typ, Ep, Dci, Mps, Mult, Burst, PktSz, IvUf, XSz : LongInt;
+    Blk, Desc, Data, NT, SlotSz, Qh : LongInt;
+    Last, Head, RIdx, RCyc, Kick, GapPend : LongInt;
+    Pkts, Bytes, Errs, Lost, Shorts, Gaps, Reads, Resets : LongInt;
+  End;
+
+Var
+  Sx : Array[0..MaxStr - 1] Of TStream;
+  GenCtr : LongInt;
 
 Procedure PutStr(A : LongInt; S : String; Max : LongInt);
 Var K : LongInt;
@@ -1269,7 +1373,7 @@ Begin
   { SETUP }
   WrL(T, 1); WrL(T + 4, UCtl(D)); WrL(T + 8, UTok(D, $2D, 0, 0, 8)); WrL(T + 12, Dv[D].Mem + DM_SETUP);
   N := 1;
-  Rem := Len; Buf := Dv[D].Mem + DM_CBUF; Tog := 1;
+  Rem := Len; Buf := CBuf(D); Tog := 1;
   If DirIn Then Pid := $69 Else Pid := $E1;
   While (Rem > 0) And (N < U_NTD - 1) Do
   Begin
@@ -1590,7 +1694,7 @@ Begin
   H := Dv[D].Host;
   Ed := Hs[H].Mem + O_CED;
   T0 := Hs[H].Mem + O_CTD; T1 := T0 + 16; T2 := T0 + 32; T3 := T0 + 48;
-  Buf := Dv[D].Mem + DM_CBUF;
+  Buf := CBuf(D);
   WrL(Ed, RdL(Ed) Or (1 Shl 14));
   OhciSof(H);
   WrL(Ed, OEd(D, 0, 0, Dv[D].Mps0, 1));
@@ -1999,7 +2103,7 @@ Begin
   H := Dv[D].Host;
   EhciCtlQh(D, Q, Ring);
   If Dv[D].Addr = 0 Then Dum := Hs[H].H0Dum Else Dum := Dv[D].CDum;
-  Buf := Dv[D].Mem + DM_CBUF;
+  Buf := CBuf(D);
   I0 := Dum; I1 := (Dum + 1) Mod 8; I2 := (Dum + 2) Mod 8; I3 := (Dum + 3) Mod 8;
   If Len > 0 Then NewDum := I3 Else NewDum := I2;
   If Len > 0 Then NS := 3 Else NS := 2;
@@ -2192,7 +2296,7 @@ End;
 Const
   X_CMD = $100; X_EV = $400; X_ERST = $800; X_SPA = $840; X_SIZE = $A40;
   XR_0 = $000; XR_IN = $100; XR_OUT = $200;
-  NCmdTrb = 32; NEvTrb = 64; NXfrTrb = 16;
+  NCmdTrb = 32; NEvTrb = 64; NXfrTrb = 16; NEvBig = 1024;
 
 Function XR32(H, R : LongInt) : LongInt;
 Begin
@@ -2248,13 +2352,36 @@ Begin
 End;
 
 { anneau d'evenements : achever les transferts et les commandes }
+{ evenement de transfert d'un flux xHCI : noter l'etat du TD (le suivi est
+  dans le bloc du flux) ; rend True si l'evenement est a un flux }
+Function XStrEvent(D, Ep, Ptr, Cc, Rem : LongInt) : Boolean;
+Var S, K, R : LongInt;
+Begin
+  XStrEvent := False;
+  For S := 0 To MaxStr - 1 Do
+    If (Sx[S].Used = 1) And (Sx[S].Dev = D) And (Sx[S].Dci = Ep) Then
+    Begin
+      XStrEvent := True;
+      R := Sx[S].Desc;
+      If (Ptr >= R) And (Ptr < R + Sx[S].NT * 16) Then
+      Begin
+        K := (Ptr - R) Div 16;
+        WrL(Sx[S].Blk + K * 16, 1);
+        WrL(Sx[S].Blk + K * 16 + 4, Cc);
+        WrL(Sx[S].Blk + K * 16 + 8, Rem);
+      End
+      Else If (Cc = 14) Or (Cc = 15) Then Sx[S].Kick := 1;   { anneau vide }
+      Exit;
+    End;
+End;
+
 Procedure XEvents(H : LongInt);
 Var T, C, Typ, Slot, Ep, Cc, Rem, Ptr, D, S, N : LongInt;
 Begin
   N := 0;
-  While N < NEvTrb Do
+  While N < Hs[H].NEv Do
   Begin
-    T := Hs[H].Mem + X_EV + Hs[H].EvIdx * 16;
+    T := Hs[H].EvR + Hs[H].EvIdx * 16;
     C := RdL(T + 12);
     If (C And 1) <> Hs[H].EvCyc Then Break;
     Typ := (C Shr 10) And $3F;
@@ -2266,7 +2393,7 @@ Begin
       Rem := RdL(T + 8) And $FFFFFF;
       Ptr := RdL(T);
       D := XFindSlot(H, Slot);
-      If D >= 0 Then
+      If (D >= 0) And Not XStrEvent(D, Ep, Ptr, Cc, Rem) Then
       Begin
         If Ep = 1 Then
         Begin
@@ -2304,7 +2431,7 @@ Begin
       Hs[H].CmdSlot := (C Shr 24) And $FF;
     End;
     Inc(Hs[H].EvIdx);
-    If Hs[H].EvIdx >= NEvTrb Then
+    If Hs[H].EvIdx >= Hs[H].NEv Then
     Begin
       Hs[H].EvIdx := 0;
       Hs[H].EvCyc := 1 - Hs[H].EvCyc;
@@ -2313,7 +2440,7 @@ Begin
   End;
   If N > 0 Then
   Begin
-    WrL(Hs[H].Ir0 + $18, (Hs[H].Mem + X_EV + Hs[H].EvIdx * 16) Or 8);
+    WrL(Hs[H].Ir0 + $18, (Hs[H].EvR + Hs[H].EvIdx * 16) Or 8);
     WrL(Hs[H].Ir0 + $1C, 0);
   End;
 End;
@@ -2416,13 +2543,30 @@ Begin
   Hs[H].CmdIdx := 0; Hs[H].CmdCyc := 1;
   XW32(H, $18, (Hs[H].Mem + X_CMD) Or 1);
   XW32(H, $1C, 0);
-  WrL(Hs[H].Mem + X_ERST, Hs[H].Mem + X_EV);
+  { anneau d'evenements : 1024 TRB hors du tas (flux isochrones : un
+    evenement par micro-trame), sinon les 64 de la zone du controleur }
+  If Hs[H].EvR = 0 Then
+  Begin
+    V := KTaskCtl(19, 65536 + 16384, 0, 0);
+    If V <> 0 Then
+    Begin
+      { 16 Ko qui ne traversent pas une limite de 64 Ko }
+      If (V And $FFFF) > $C000 Then V := (V + $FFFF) And Not $FFFF;
+      Hs[H].EvR := V; Hs[H].NEv := NEvBig;
+    End
+    Else
+    Begin
+      Hs[H].EvR := Hs[H].Mem + X_EV; Hs[H].NEv := NEvTrb;
+    End;
+  End;
+  FillL(Hs[H].EvR, Hs[H].NEv * 16);
+  WrL(Hs[H].Mem + X_ERST, Hs[H].EvR);
   WrL(Hs[H].Mem + X_ERST + 4, 0);
-  WrL(Hs[H].Mem + X_ERST + 8, NEvTrb);
+  WrL(Hs[H].Mem + X_ERST + 8, Hs[H].NEv);
   WrL(Hs[H].Mem + X_ERST + 12, 0);
   Hs[H].EvIdx := 0; Hs[H].EvCyc := 1;
   WrL(Hs[H].Ir0 + 8, 1);
-  WrL(Hs[H].Ir0 + $18, Hs[H].Mem + X_EV);
+  WrL(Hs[H].Ir0 + $18, Hs[H].EvR);
   WrL(Hs[H].Ir0 + $1C, 0);
   WrL(Hs[H].Ir0 + $10, Hs[H].Mem + X_ERST);
   WrL(Hs[H].Ir0 + $14, 0);
@@ -2580,10 +2724,10 @@ Begin
   If Len > 0 Then
   Begin
     If DirIn Then
-      Dv[D].CtlDataTrb := XPut(R, NXfrTrb, Dv[D].R0Idx, Dv[D].R0Cyc, M + DM_CBUF, 0, Len,
+      Dv[D].CtlDataTrb := XPut(R, NXfrTrb, Dv[D].R0Idx, Dv[D].R0Cyc, CBuf(D), 0, Len,
                                (3 Shl 10) Or (1 Shl 16) Or (1 Shl 2))
     Else
-      Dv[D].CtlDataTrb := XPut(R, NXfrTrb, Dv[D].R0Idx, Dv[D].R0Cyc, M + DM_CBUF, 0, Len, 3 Shl 10);
+      Dv[D].CtlDataTrb := XPut(R, NXfrTrb, Dv[D].R0Idx, Dv[D].R0Cyc, CBuf(D), 0, Len, 3 Shl 10);
   End;
   If (Len = 0) Or Not DirIn Then Sd := 1 Else Sd := 0;
   Dv[D].CtlStatTrb := XPut(R, NXfrTrb, Dv[D].R0Idx, Dv[D].R0Cyc, 0, 0, 0, (4 Shl 10) Or (1 Shl 5) Or (Sd Shl 16));
@@ -2668,6 +2812,7 @@ Begin
   WrL(Sc + 4, (Dv[D].Port + 1) Shl 16);
   Cc := XCmd(H, M + DM_ICTX, 0, 0, (12 Shl 10) Or (Dv[D].Slot Shl 24));
   XhciPipeSetup := Cc = 1;
+  If Cc = 1 Then Dv[D].XMaxDci := MaxDci;
 End;
 
 Procedure XhciArm(D : LongInt);
@@ -2802,7 +2947,15 @@ Function Ctl(D, RT, Rq, Val, Idx, Len : LongInt) : LongInt;
 Var M, R : LongInt; DirIn : Boolean;
 Begin
   M := Dv[D].Mem;
-  If Len > CBufSz Then Len := CBufSz;
+  If CBufOvr = 0 Then R := CBufSz
+  Else
+    Case Hs[Dv[D].Host].Typ Of
+      HT_UHCI : R := (U_NTD - 2) * Dv[D].Mps0;
+      HT_OHCI : R := 8192;
+    Else
+      R := 16384;
+    End;
+  If Len > R Then Len := R;
   If Len < 0 Then Len := 0;
   WrB(M + DM_SETUP, RT); WrB(M + DM_SETUP + 1, Rq);
   WrB(M + DM_SETUP + 2, Val And 255); WrB(M + DM_SETUP + 3, (Val Shr 8) And 255);
@@ -2886,6 +3039,467 @@ Begin
 End;
 
 { ==================================================================== }
+{ Flux isochrones et en bloc (cameras USB : CAMERA.DLL)                 }
+{ ==================================================================== }
+{ Un flux lit un point d'acces IN d'un peripherique a haute vitesse sans
+  arret : les tampons sont armes d'avance et UsbStrRead recueille ceux qui
+  sont faits, les recopie dans le tampon de l'appelant (un en-tete de 4
+  octets par paquet : longueur, etat, paquet court) et les rearme.
+  - EHCI isochrone : 64 iTD, une par trame ; l'entree f de la liste des
+    trames pointe l'iTD f mod 64, dont le lien suivant est l'ancienne
+    entree. Les trames passees sont lues d'apres FRINDEX.
+  - EHCI en bloc : un QH dans la file asynchrone et un anneau de 32 qTD de
+    16 Ko (une qTD inactive arrete le QH jusqu'a ce qu'elle soit rearmee).
+  - xHCI : Configure Endpoint (isochrone IN ou en bloc IN), anneau de TRB
+    isochrones (SIA) ou normaux ; les evenements notent chaque TD. }
+
+Function DevOf(Hdl : LongInt) : LongInt;
+Var D : LongInt;
+Begin
+  DevOf := -1;
+  D := (Hdl And 255) - 1;
+  If (D < 0) Or (D >= MaxDev) Then Exit;
+  If (Dv[D].Used = 0) Or (Dv[D].Gen <> ((Hdl Shr 8) And $FFFF)) Then Exit;
+  DevOf := D;
+End;
+
+Function DevHdl(D : LongInt) : LongInt;
+Begin
+  DevHdl := ((Dv[D].Gen And $FFFF) Shl 8) Or (D + 1);
+End;
+
+Function StrBlock(S : LongInt) : Boolean;
+Var A : LongInt;
+Begin
+  If Sx[S].Blk = 0 Then
+  Begin
+    A := KTaskCtl(19, STR_BLK, 0, 0);
+    If A <> 0 Then Sx[S].Blk := (A + $FFFF) And Not $FFFF;
+  End;
+  StrBlock := Sx[S].Blk <> 0;
+End;
+
+{ ecrire un paquet dans le tampon de l'appelant }
+Procedure SEmit(S : LongInt; Var P : LongInt; St, Len, Src, Fl : LongInt);
+Begin
+  If Sx[S].GapPend <> 0 Then
+  Begin
+    WrL(P, 2 Shl 16);
+    P := P + 4;
+    Sx[S].GapPend := 0;
+    Inc(Sx[S].Gaps);
+  End;
+  WrL(P, (Len And $FFFF) Or (St Shl 16) Or Fl);
+  P := P + 4;
+  If Len > 0 Then MoveB(Src, P, Len);
+  P := P + ((Len + 3) And Not 3);
+  Sx[S].Bytes := Sx[S].Bytes + Len;
+End;
+
+{ --- EHCI isochrone --- }
+
+Function EIsoUsed(S, I, J : LongInt) : Boolean;
+Begin
+  If Sx[S].IvUf <= 8 Then EIsoUsed := (J Mod Sx[S].IvUf) = 0
+  Else EIsoUsed := (J = 0) And ((I Mod (Sx[S].IvUf Div 8)) = 0);
+End;
+
+Procedure EIsoArm(S, I : LongInt);
+Var T, J, Ofs : LongInt;
+Begin
+  T := Sx[S].Desc + I * ITDSZ;
+  For J := 0 To 7 Do
+  Begin
+    Ofs := J * Sx[S].PktSz;
+    If EIsoUsed(S, I, J) Then
+      WrL(T + 4 + J * 4, $80000000 Or (Sx[S].PktSz Shl 16) Or ((Ofs Shr 12) Shl 12) Or (Ofs And $FFF))
+    Else WrL(T + 4 + J * 4, 0);
+  End;
+End;
+
+Function EIsoOpen(S, D : LongInt) : LongInt;
+Var H, I, T, B, F, FL, K : LongInt;
+Begin
+  H := Dv[D].Host;
+  Sx[S].NT := NIso;
+  FillL(Sx[S].Desc, NIso * ITDSZ);
+  For I := 0 To NIso - 1 Do
+  Begin
+    T := Sx[S].Desc + I * ITDSZ;
+    B := Sx[S].Data + I * ISZ;
+    WrL(T, 1);
+    WrL(T + 36, B Or ((Sx[S].Ep And 15) Shl 8) Or (Dv[D].Addr And 127));
+    WrL(T + 40, (B + $1000) Or $800 Or Sx[S].Mps);
+    WrL(T + 44, (B + $2000) Or Sx[S].Mult);
+    For K := 3 To 6 Do WrL(T + 36 + K * 4, B + K * $1000);
+    EIsoArm(S, I);
+  End;
+  FL := Hs[H].Mem;
+  For F := 0 To 1023 Do
+  Begin
+    T := Sx[S].Desc + (F Mod NIso) * ITDSZ;
+    WrL(T, RdL(FL + F * 4));
+    WrL(FL + F * 4, T);
+  End;
+  Sx[S].Last := ((ER32(H, $0C) Shr 3) + 2) And 1023;
+  EIsoOpen := 0;
+End;
+
+Procedure EIsoUnlink(S, H : LongInt);
+Var F, P, L, A, K, Lo, Hi : LongInt;
+Begin
+  Lo := Sx[S].Desc; Hi := Lo + NIso * ITDSZ;
+  For F := 0 To 1023 Do
+  Begin
+    P := Hs[H].Mem + F * 4;
+    K := 0;
+    While K < 8 Do
+    Begin
+      L := RdL(P);
+      If ((L And 1) <> 0) Or ((L And 6) <> 0) Then Break;
+      A := L And $FFFFFFE0;
+      If (A >= Lo) And (A < Hi) Then WrL(P, RdL(A))
+      Else P := A;
+      Inc(K);
+    End;
+  End;
+  WaitMs(3);
+End;
+
+Procedure EIsoRead(S : LongInt; Var P : LongInt; PEnd : LongInt);
+Var H, Cur, N, I, J, T, St, L, Room : LongInt;
+Begin
+  H := Dv[Sx[S].Dev].Host;
+  Cur := (ER32(H, $0C) Shr 3) And 1023;
+  N := (Cur - Sx[S].Last) And 1023;
+  If N >= 1000 Then Exit;   { premiere trame pas encore passee }
+  If N > NIso - 4 Then
+  Begin
+    { lu trop tard : les trames les plus anciennes sont perdues }
+    Sx[S].Lost := Sx[S].Lost + N - (NIso - 4);
+    Sx[S].GapPend := 1;
+    Sx[S].Last := (Cur - (NIso - 4)) And 1023;
+    N := NIso - 4;
+  End;
+  Room := 8 + 8 * (8 + Sx[S].PktSz);
+  While N > 0 Do
+  Begin
+    If PEnd - P < Room Then Break;
+    I := Sx[S].Last Mod NIso;
+    T := Sx[S].Desc + I * ITDSZ;
+    For J := 0 To 7 Do
+      If EIsoUsed(S, I, J) Then
+      Begin
+        St := RdL(T + 4 + J * 4);
+        If (St And $80000000) <> 0 Then
+        Begin
+          Inc(Sx[S].Lost);
+          Sx[S].GapPend := 1;
+        End
+        Else If (St And $70000000) <> 0 Then
+        Begin
+          Inc(Sx[S].Errs);
+          SEmit(S, P, 1, 0, 0, 0);
+        End
+        Else
+        Begin
+          L := (St Shr 16) And $FFF;
+          Inc(Sx[S].Pkts);
+          If L > 0 Then
+          Begin
+            If L < Sx[S].PktSz Then Inc(Sx[S].Shorts);
+            SEmit(S, P, 0, L, Sx[S].Data + I * ISZ + J * Sx[S].PktSz, 0);
+          End;
+        End;
+      End;
+    EIsoArm(S, I);
+    Sx[S].Last := (Sx[S].Last + 1) And 1023;
+    Dec(N);
+  End;
+End;
+
+{ --- EHCI en bloc --- }
+
+Function EBlkTd(S, I : LongInt) : LongInt;
+Begin
+  EBlkTd := Sx[S].Desc + $100 + I * 64;
+End;
+
+Procedure EBlkRing(S : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To Sx[S].NT - 1 Do
+    ETd(EBlkTd(S, I), EBlkTd(S, (I + 1) Mod Sx[S].NT), 1, 1, 0, Sx[S].Data + I * BulkSz, BulkSz, True);
+  Sx[S].Head := 0;
+End;
+
+Procedure EAsyncUnlink(H, Q : LongInt);
+Var P, N, K, T0 : LongInt;
+Begin
+  P := Hs[H].Mem + E_A0Q;
+  For K := 0 To 80 Do
+  Begin
+    N := RdL(P) And $FFFFFFE0;
+    If N = Q Then
+    Begin
+      WrL(P, RdL(Q));
+      { attendre que le controleur ait quitte ce QH (Async Advance) }
+      EW32(H, 4, $20);
+      EW32(H, 0, ER32(H, 0) Or $40);
+      T0 := Ticks;
+      While ((ER32(H, 4) And $20) = 0) And Not TimeOut(T0, 20) Do;
+      EW32(H, 4, $20);
+      Exit;
+    End;
+    If N = Hs[H].Mem + E_A0Q Then Exit;
+    P := N;
+  End;
+End;
+
+Function EBlkOpen(S, D : LongInt) : LongInt;
+Var H, Q : LongInt;
+Begin
+  H := Dv[D].Host;
+  Sx[S].NT := NBulkE;
+  Q := Sx[S].Desc;
+  Sx[S].Qh := Q;
+  EQhInit(Q, Dv[D].Addr, Sx[S].Ep And 15, Sx[S].Mps, 0, 0, 0, EBlkTd(S, 0));
+  EBlkRing(S);
+  WrL(Q, RdL(Hs[H].Mem + E_A0Q));
+  WrL(Hs[H].Mem + E_A0Q, Q Or 2);
+  EBlkOpen := 0;
+End;
+
+Procedure EBlkRead(S : LongInt; Var P : LongInt; PEnd : LongInt);
+Var N, T, Tok, L, Q : LongInt;
+Begin
+  N := 0;
+  While N < Sx[S].NT Do
+  Begin
+    T := EBlkTd(S, Sx[S].Head);
+    Tok := RdL(T + 8);
+    If (Tok And $80) <> 0 Then Break;
+    If PEnd - P < BulkSz + 16 Then Break;
+    If (Tok And $40) <> 0 Then
+    Begin
+      { arret (STALL, erreurs repetees) : repartir du debut de l'anneau }
+      Inc(Sx[S].Errs); Inc(Sx[S].Resets);
+      SEmit(S, P, 1, 0, 0, 0);
+      EBlkRing(S);
+      Q := Sx[S].Qh;
+      WrL(Q + 16, EBlkTd(S, 0));
+      WrL(Q + 20, 1);
+      WrL(Q + 24, 0);
+      Break;
+    End;
+    L := BulkSz - ((Tok Shr 16) And $7FFF);
+    Inc(Sx[S].Pkts);
+    If L < BulkSz Then
+    Begin
+      Inc(Sx[S].Shorts);
+      SEmit(S, P, 0, L, Sx[S].Data + Sx[S].Head * BulkSz, 1 Shl 24);
+    End
+    Else SEmit(S, P, 0, L, Sx[S].Data + Sx[S].Head * BulkSz, 0);
+    ETd(T, EBlkTd(S, (Sx[S].Head + 1) Mod Sx[S].NT), 1, 1, 0, Sx[S].Data + Sx[S].Head * BulkSz, BulkSz, True);
+    Sx[S].Head := (Sx[S].Head + 1) Mod Sx[S].NT;
+    Inc(N);
+  End;
+End;
+
+{ --- xHCI --- }
+
+Procedure XStrPut(S, K : LongInt);
+Var Ctl, NPk, Bs, Tbc, Tl : LongInt;
+Begin
+  WrL(Sx[S].Blk + K * 16, 0);
+  If Sx[S].Typ = 1 Then
+  Begin
+    NPk := (Sx[S].PktSz + Sx[S].Mps - 1) Div Sx[S].Mps;
+    If NPk < 1 Then NPk := 1;
+    Bs := Sx[S].Burst + 1;
+    Tbc := (NPk + Bs - 1) Div Bs - 1;
+    Tl := (NPk - 1) Mod Bs;
+    Ctl := (17 Shl 10) Or (1 Shl 2) Or (1 Shl 5) Or ((Tbc And 3) Shl 7) Or ((Tl And 15) Shl 16) Or $80000000;
+    Tl := XPut(Sx[S].Desc, Sx[S].NT + 1, Sx[S].RIdx, Sx[S].RCyc, Sx[S].Data + K * Sx[S].SlotSz, 0, Sx[S].PktSz, Ctl);
+  End
+  Else
+    Tl := XPut(Sx[S].Desc, Sx[S].NT + 1, Sx[S].RIdx, Sx[S].RCyc, Sx[S].Data + K * BulkSz, 0, BulkSz,
+               (1 Shl 10) Or (1 Shl 2) Or (1 Shl 5));
+End;
+
+Procedure XStrRing(S : LongInt);
+Var K : LongInt;
+Begin
+  XRingInit(Sx[S].Desc, Sx[S].NT + 1);
+  FillL(Sx[S].Blk, Sx[S].NT * 16);
+  Sx[S].RIdx := 0; Sx[S].RCyc := 1; Sx[S].Head := 0;
+  For K := 0 To Sx[S].NT - 1 Do XStrPut(S, K);
+End;
+
+Function XStrOpen(S, D, BInt : LongInt) : LongInt;
+Var H, M, E, Sc, Cc, Iv, MaxDci, SMult : LongInt;
+Begin
+  H := Dv[D].Host; M := Dv[D].Mem;
+  Sx[S].Dci := (Sx[S].Ep And 15) * 2 + 1;
+  If Sx[S].Typ = 1 Then
+  Begin
+    Sx[S].SlotSz := 1024;
+    While Sx[S].SlotSz < Sx[S].PktSz Do Sx[S].SlotSz := Sx[S].SlotSz * 2;
+    Sx[S].NT := STR_DSZ Div Sx[S].SlotSz;
+    If Sx[S].NT > 512 Then Sx[S].NT := 512;
+  End
+  Else Sx[S].NT := NBulkX;
+  XStrRing(S);
+  FillL(M + DM_ICTX, 33 * 64);
+  WrL(M + DM_ICTX + 4, 1 Or (1 Shl Sx[S].Dci));
+  E := XInCtx(D, Sx[S].Dci);
+  If Sx[S].Typ = 1 Then
+  Begin
+    If BInt < 1 Then BInt := 1;
+    If BInt > 16 Then BInt := 16;
+    If Dv[D].Speed >= 2 Then Iv := BInt - 1 Else Iv := BInt + 2;
+    SMult := 0;
+    If Dv[D].Speed >= 3 Then SMult := Sx[S].Mult - 1;
+    WrL(E, (Iv Shl 16) Or ((SMult And 3) Shl 8));
+    WrL(E + 4, (5 Shl 3) Or (Sx[S].Burst Shl 8) Or (Sx[S].Mps Shl 16));
+    WrL(E + 16, (Sx[S].PktSz And $FFFF) Or ((Sx[S].PktSz And $FFFF) Shl 16));
+  End
+  Else
+  Begin
+    WrL(E, 0);
+    WrL(E + 4, (3 Shl 1) Or (6 Shl 3) Or (Sx[S].Burst Shl 8) Or (Sx[S].Mps Shl 16));
+    WrL(E + 16, BulkSz);
+  End;
+  WrL(E + 8, Sx[S].Desc Or 1);
+  WrL(E + 12, 0);
+  MaxDci := Dv[D].XMaxDci;
+  If MaxDci < Sx[S].Dci Then MaxDci := Sx[S].Dci;
+  If MaxDci < 1 Then MaxDci := 1;
+  Sc := XInCtx(D, 0);
+  WrL(Sc, (Dv[D].CtxSpeed Shl 20) Or (MaxDci Shl 27));
+  WrL(Sc + 4, (Dv[D].Port + 1) Shl 16);
+  Cc := XCmd(H, M + DM_ICTX, 0, 0, (12 Shl 10) Or (Dv[D].Slot Shl 24));
+  If Cc <> 1 Then
+  Begin
+    XStrOpen := E_XACT;
+    Exit;
+  End;
+  Dv[D].XMaxDci := MaxDci;
+  WrL(Hs[H].Db + Dv[D].Slot * 4, Sx[S].Dci);
+  XStrOpen := 0;
+End;
+
+Procedure XStrStop(S : LongInt);
+Var D, H, M, Cc : LongInt;
+Begin
+  D := Sx[S].Dev; H := Dv[D].Host; M := Dv[D].Mem;
+  If Dv[D].Slot <= 0 Then Exit;
+  Cc := XCmd(H, 0, 0, 0, (15 Shl 10) Or (Sx[S].Dci Shl 16) Or (Dv[D].Slot Shl 24));
+  FillL(M + DM_ICTX, 33 * 64);
+  WrL(M + DM_ICTX, 1 Shl Sx[S].Dci);
+  WrL(M + DM_ICTX + 4, 1);
+  WrL(XInCtx(D, 0), (Dv[D].CtxSpeed Shl 20) Or (Dv[D].XMaxDci Shl 27));
+  WrL(XInCtx(D, 0) + 4, (Dv[D].Port + 1) Shl 16);
+  Cc := XCmd(H, M + DM_ICTX, 0, 0, (12 Shl 10) Or (Dv[D].Slot Shl 24));
+End;
+
+Procedure XStrRead(S : LongInt; Var P : LongInt; PEnd : LongInt);
+Var D, H, K, J, N, Cc, L, Rem, Need, Any : LongInt; Found : Boolean;
+Begin
+  D := Sx[S].Dev; H := Dv[D].Host;
+  XEvents(H);
+  If Sx[S].Typ = 1 Then Need := Sx[S].PktSz + 16 Else Need := BulkSz + 16;
+  N := 0; Any := Sx[S].Kick;
+  Sx[S].Kick := 0;
+  While N < Sx[S].NT Do
+  Begin
+    K := Sx[S].Head;
+    If PEnd - P < Need Then Break;
+    If RdL(Sx[S].Blk + K * 16) = 0 Then
+    Begin
+      If Sx[S].Typ <> 1 Then Break;
+      { isochrone : un TD saute (service manque) se voit a un TD suivant fait }
+      Found := False;
+      For J := 1 To Sx[S].NT - 1 Do
+        If RdL(Sx[S].Blk + ((K + J) Mod Sx[S].NT) * 16) <> 0 Then
+        Begin
+          Found := True;
+          Break;
+        End;
+      If Not Found Then Break;
+      Inc(Sx[S].Lost);
+      Sx[S].GapPend := 1;
+    End
+    Else
+    Begin
+      Cc := RdL(Sx[S].Blk + K * 16 + 4);
+      Rem := RdL(Sx[S].Blk + K * 16 + 8);
+      If Sx[S].Typ = 1 Then L := Sx[S].PktSz - Rem Else L := BulkSz - Rem;
+      If (Cc = 1) Or (Cc = 13) Then
+      Begin
+        Inc(Sx[S].Pkts);
+        If (Cc = 13) Or (L < Sx[S].PktSz) Then Inc(Sx[S].Shorts);
+        If Sx[S].Typ = 1 Then
+        Begin
+          If L > 0 Then SEmit(S, P, 0, L, Sx[S].Data + K * Sx[S].SlotSz, 0);
+        End
+        Else If L < BulkSz Then SEmit(S, P, 0, L, Sx[S].Data + K * BulkSz, 1 Shl 24)
+        Else SEmit(S, P, 0, L, Sx[S].Data + K * BulkSz, 0);
+      End
+      Else If (Cc = 23) Or (Cc = 18) Then
+      Begin
+        { service manque ou TD saute }
+        Inc(Sx[S].Lost);
+        Sx[S].GapPend := 1;
+      End
+      Else
+      Begin
+        Inc(Sx[S].Errs);
+        SEmit(S, P, 1, 0, 0, 0);
+        If Sx[S].Typ <> 1 Then
+        Begin
+          { en bloc : point d'acces arrete, repartir du debut de l'anneau }
+          Inc(Sx[S].Resets);
+          Cc := XCmd(H, 0, 0, 0, (14 Shl 10) Or (Sx[S].Dci Shl 16) Or (Dv[D].Slot Shl 24));
+          XStrRing(S);
+          Cc := XCmd(H, Sx[S].Desc Or 1, 0, 0, (16 Shl 10) Or (Sx[S].Dci Shl 16) Or (Dv[D].Slot Shl 24));
+          WrL(Hs[H].Db + Dv[D].Slot * 4, Sx[S].Dci);
+          Exit;
+        End;
+      End;
+    End;
+    XStrPut(S, K);
+    Any := 1;
+    Sx[S].Head := (K + 1) Mod Sx[S].NT;
+    Inc(N);
+  End;
+  If Any <> 0 Then WrL(Hs[H].Db + Dv[D].Slot * 4, Sx[S].Dci);
+End;
+
+{ arreter un flux ; Alive : le peripherique est encore branche }
+Procedure StrStop(S : LongInt; Alive : Boolean);
+Var D, H : LongInt;
+Begin
+  If Sx[S].Used <> 1 Then Exit;
+  D := Sx[S].Dev; H := Dv[D].Host;
+  If Hs[H].Typ = HT_EHCI Then
+  Begin
+    If Sx[S].Typ = 1 Then EIsoUnlink(S, H)
+    Else EAsyncUnlink(H, Sx[S].Qh);
+  End
+  Else If Alive Then XStrStop(S);
+  Sx[S].Used := 2;
+End;
+
+{ peripherique debranche : ses flux s'arretent }
+Procedure StrKillDev(D : LongInt);
+Var S : LongInt;
+Begin
+  For S := 0 To MaxStr - 1 Do
+    If (Sx[S].Used = 1) And (Sx[S].Dev = D) Then StrStop(S, False);
+End;
+
+{ ==================================================================== }
 { Manettes                                                              }
 { ==================================================================== }
 
@@ -2906,6 +3520,8 @@ Begin
       Else KindName := 'Souris HID';
     K_HUB : KindName := 'Concentrateur USB (non g'#130'r'#130')';
     K_STORAGE : KindName := 'Stockage de masse USB';
+    K_VIDEO : KindName := 'Cam'#130'ra USB (UVC)';
+    K_AUDIO : KindName := 'Audio USB';
   Else
     KindName := 'P'#130'riph'#130'rique USB (classe ' + HexN(Dv[D].Cls, 2) + 'h)';
   End;
@@ -3216,6 +3832,7 @@ Begin
   Dv[D].GipSeq := 0; Dv[D].Guide := 0; Dv[D].AckSeq := -1; Dv[D].InitDone := 0; Dv[D].Flags := 0;
   Dv[D].RepId := -1; Dv[D].AppUse := 0; Dv[D].Absolute := 0; Dv[D].Cls := 0;
   Dv[D].ICls := 0; Dv[D].ISub := 0; Dv[D].IProto := 0; Dv[D].IfNum := 0; Dv[D].Interval := 0;
+  Dv[D].Gen := GenCtr And ; Inc(GenCtr); Dv[D].XMaxDci := 1;
   Case Sp Of
     0, 1 : Dv[D].Mps0 := 8;
     2 : Dv[D].Mps0 := 64;
@@ -3353,6 +3970,21 @@ Begin
         Else If (BKind = K_NONE) And (IfProto[K] = 2) Then BKind := K_MOUSE;
       End;
     End;
+  { camera : une interface video (0Eh) l'emporte sur l'interface HID des
+    boutons ; le canal n'est pas ouvert ici, CAMERA.DLL s'en charge }
+  For K := NIf - 1 DownTo 0 Do
+    If (Best < 0) And (IfCls[K] = $0E) And (IfSub[K] = 1) Then
+    Begin
+      BKind := K_VIDEO;
+      UseIf(D, K);
+    End;
+  If (Best < 0) And (BKind = K_NONE) Then
+    For K := NIf - 1 DownTo 0 Do
+      If IfCls[K] = 1 Then
+      Begin
+        BKind := K_AUDIO;
+        UseIf(D, K);
+      End;
   If (BKind = K_NONE) And (NIf > 0) Then
   Begin
     UseIf(D, 0);
@@ -3428,6 +4060,7 @@ Begin
       Pads[Pd].Dev := -1;
       ZeroState(Pd);
     End;
+    StrKillDev(D);
     HcDevStop(D);
     Dv[D].Used := 0;
     Dv[D].Pad := -1;
@@ -3945,6 +4578,284 @@ Begin
   GpPortInfo := 0;
 End;
 
+{ ==================================================================== }
+{ Exportations USB generiques (CAMERA.DLL, Gestionnaire de peripheriques) }
+{ ==================================================================== }
+
+{ nombre d'entrees de la table des peripheriques }
+Function UsbDevCount : LongInt;
+Begin
+  UsbDevCount := MaxDev;
+End;
+
+{ fiche d'un peripherique (320 octets) ; rend sa poignee ou 0 }
+Function UsbDevInfo(Index, PInfo : LongInt) : LongInt;
+Var D : LongInt;
+Begin
+  UsbDevInfo := 0;
+  If PInfo = 0 Then Exit;
+  FillB(PInfo, 320, 0);
+  If Opened = 0 Then Exit;
+  Service;
+  D := Index;
+  If (D < 0) Or (D >= MaxDev) Then Exit;
+  If (Dv[D].Used = 0) Or (Dv[D].Addr = 0) Then Exit;
+  WrL(PInfo, DevHdl(D));
+  WrL(PInfo + 4, Dv[D].Host);
+  WrL(PInfo + 8, Dv[D].Port + 1);
+  WrL(PInfo + 12, Dv[D].Addr);
+  WrL(PInfo + 16, Dv[D].Speed);
+  WrL(PInfo + 20, Dv[D].Vid);
+  WrL(PInfo + 24, Dv[D].Pid);
+  WrL(PInfo + 28, Dv[D].BcdUsb);
+  WrL(PInfo + 32, Dv[D].BcdDev);
+  WrL(PInfo + 36, Dv[D].Cls);
+  WrL(PInfo + 40, Dv[D].Kind);
+  WrL(PInfo + 44, Dv[D].ICls);
+  WrL(PInfo + 48, Dv[D].ISub);
+  WrL(PInfo + 52, Dv[D].IProto);
+  WrL(PInfo + 56, Hs[Dv[D].Host].Typ);
+  WrL(PInfo + 60, Dv[D].Errors);
+  PutStr(PInfo + 64, Dv[D].Manu, 64);
+  PutStr(PInfo + 128, Dv[D].Prod, 64);
+  PutStr(PInfo + 192, Dv[D].Ser, 64);
+  PutStr(PInfo + 256, KindName(D), 64);
+  UsbDevInfo := DevHdl(D);
+End;
+
+{ transfert de controle (16 Ko au plus) ; rend la longueur ou une erreur }
+Function UsbCtl(Hdl, RT, Rq, Val, Idx, Len, PBuf : LongInt) : LongInt;
+Var D, B, R : LongInt;
+Begin
+  D := DevOf(Hdl);
+  If D < 0 Then
+  Begin
+    UsbCtl := E_GONE;
+    Exit;
+  End;
+  If Busy <> 0 Then
+  Begin
+    UsbCtl := E_BUSY;
+    Exit;
+  End;
+  B := BigBufGet;
+  If B = 0 Then
+  Begin
+    UsbCtl := E_NOMEM;
+    Exit;
+  End;
+  If Len > 16384 Then Len := 16384;
+  If Len < 0 Then Len := 0;
+  If (Len > 0) And (PBuf = 0) Then Len := 0;
+  Busy := 1;
+  If ((RT And $80) = 0) And (Len > 0) Then MoveB(PBuf, B, Len);
+  CBufOvr := B;
+  R := Ctl(D, RT, Rq, Val, Idx, Len);
+  CBufOvr := 0;
+  If (R > 0) And ((RT And $80) <> 0) Then MoveB(B, PBuf, R);
+  Busy := 0;
+  UsbCtl := R;
+End;
+
+{ ouvrir un flux IN : Typ 1 isochrone, 2 en bloc ; WMax : wMaxPacketSize
+  du descripteur (bits 12:11 = transactions de plus a haute vitesse) et,
+  pour un peripherique SuperSpeed, bMaxBurst en bits 23:16 et le Mult du
+  compagnon en bits 25:24 ; BInt : bInterval. Rend la poignee du flux (> 0). }
+Function UsbStrOpen(Hdl, EpAddr, Typ, WMax, BInt, XferSize : LongInt) : LongInt;
+Var D, H, S, K, R : LongInt;
+Begin
+  D := DevOf(Hdl);
+  If D < 0 Then
+  Begin
+    UsbStrOpen := E_GONE;
+    Exit;
+  End;
+  H := Dv[D].Host;
+  If ((EpAddr And $80) = 0) Or ((Typ <> 1) And (Typ <> 2)) Or ((WMax And $7FF) = 0) Then
+  Begin
+    UsbStrOpen := E_BADARG;
+    Exit;
+  End;
+  If (Hs[H].Typ <> HT_EHCI) And (Hs[H].Typ <> HT_XHCI) Then
+  Begin
+    UsbStrOpen := E_NOTSUP;
+    Exit;
+  End;
+  If (Hs[H].Typ = HT_EHCI) And (Dv[D].Speed <> 2) Then
+  Begin
+    UsbStrOpen := E_NOTSUP;
+    Exit;
+  End;
+  If Busy <> 0 Then
+  Begin
+    UsbStrOpen := E_BUSY;
+    Exit;
+  End;
+  S := -1;
+  For K := MaxStr - 1 DownTo 0 Do
+  Begin
+    If Sx[K].Used = 0 Then S := K;
+    If (Sx[K].Used = 1) And (Sx[K].Dev = D) And (Sx[K].Ep = EpAddr) Then
+    Begin
+      UsbStrOpen := E_BADARG;
+      Exit;
+    End;
+  End;
+  If S < 0 Then
+  Begin
+    UsbStrOpen := E_BUSY;
+    Exit;
+  End;
+  If Not StrBlock(S) Then
+  Begin
+    UsbStrOpen := E_NOMEM;
+    Exit;
+  End;
+  Busy := 1;
+  Sx[S].Dev := D; Sx[S].Gen := Dv[D].Gen; Sx[S].Typ := Typ; Sx[S].Ep := EpAddr And $8F;
+  Sx[S].Dci := -1; Sx[S].Mps := WMax And $7FF;
+  Sx[S].Desc := Sx[S].Blk + STR_DESC; Sx[S].Data := Sx[S].Blk + STR_DATA;
+  If Dv[D].Speed >= 3 Then
+  Begin
+    Sx[S].Burst := (WMax Shr 16) And 15;
+    Sx[S].Mult := ((WMax Shr 24) And 3) + 1;
+    Sx[S].PktSz := Sx[S].Mps * (Sx[S].Burst + 1) * Sx[S].Mult;
+  End
+  Else
+  Begin
+    Sx[S].Mult := ((WMax Shr 11) And 3) + 1;
+    If Typ = 1 Then Sx[S].Burst := Sx[S].Mult - 1 Else Sx[S].Burst := 0;
+    If Typ = 1 Then Sx[S].PktSz := Sx[S].Mps * Sx[S].Mult Else Sx[S].PktSz := Sx[S].Mps;
+  End;
+  If Sx[S].PktSz > 65536 Then Sx[S].PktSz := 65536;
+  If BInt < 1 Then BInt := 1;
+  If BInt > 10 Then BInt := 10;
+  If Dv[D].Speed >= 2 Then Sx[S].IvUf := 1 Shl (BInt - 1) Else Sx[S].IvUf := 8 Shl (BInt - 1);
+  If Sx[S].IvUf > 512 Then Sx[S].IvUf := 512;
+  Sx[S].XSz := XferSize;
+  Sx[S].Pkts := 0; Sx[S].Bytes := 0; Sx[S].Errs := 0; Sx[S].Lost := 0; Sx[S].Shorts := 0;
+  Sx[S].Gaps := 0; Sx[S].Reads := 0; Sx[S].Resets := 0; Sx[S].Kick := 0; Sx[S].GapPend := 0;
+  If Hs[H].Typ = HT_EHCI Then
+  Begin
+    If (Typ = 1) And (Sx[S].PktSz > 3072) Then R := E_BADARG
+    Else If Typ = 1 Then R := EIsoOpen(S, D)
+    Else R := EBlkOpen(S, D);
+  End
+  Else
+  Begin
+    Sx[S].Used := 1;          { les evenements du flux sont notes des l'ouverture }
+    R := XStrOpen(S, D, BInt);
+  End;
+  If R < 0 Then
+  Begin
+    Sx[S].Used := 0;
+    Busy := 0;
+    UsbStrOpen := R;
+    Exit;
+  End;
+  Sx[S].Used := 1;
+  Busy := 0;
+  UsbStrOpen := S + 1;
+End;
+
+{ lire les paquets recus : en-tete de 4 octets par paquet (bits 15:0
+  longueur, 23:16 etat : 0 bon, 1 erreur, 2 paquets perdus avant celui-ci ;
+  bit 24 paquet court), puis les donnees, completees a 4 octets. Rend le
+  nombre d'octets ecrits, ou une erreur (E_GONE : camera debranchee). }
+Function UsbStrRead(Sh, PBuf, Size : LongInt) : LongInt;
+Var S, D, P : LongInt;
+Begin
+  UsbStrRead := E_BADARG;
+  S := Sh - 1;
+  If (S < 0) Or (S >= MaxStr) Then Exit;
+  If Sx[S].Used = 0 Then Exit;
+  If (Ticks - LastScan >= 250) Or (Ticks < LastScan) Then Service;
+  If Sx[S].Used = 2 Then
+  Begin
+    UsbStrRead := E_GONE;
+    Exit;
+  End;
+  D := Sx[S].Dev;
+  If (Dv[D].Used = 0) Or (Dv[D].Gen <> Sx[S].Gen) Then
+  Begin
+    UsbStrRead := E_GONE;
+    Exit;
+  End;
+  UsbStrRead := 0;
+  If (Busy <> 0) Or (PBuf = 0) Then Exit;
+  Busy := 1;
+  P := PBuf;
+  Inc(Sx[S].Reads);
+  If Hs[Dv[D].Host].Typ = HT_EHCI Then
+  Begin
+    If Sx[S].Typ = 1 Then EIsoRead(S, P, PBuf + Size) Else EBlkRead(S, P, PBuf + Size);
+  End
+  Else XStrRead(S, P, PBuf + Size);
+  Busy := 0;
+  UsbStrRead := P - PBuf;
+End;
+
+{ compteurs d'un flux (64 octets) }
+Function UsbStrInfo(Sh, PInfo : LongInt) : LongInt;
+Var S : LongInt;
+Begin
+  UsbStrInfo := E_BADARG;
+  S := Sh - 1;
+  If (S < 0) Or (S >= MaxStr) Or (PInfo = 0) Then Exit;
+  If Sx[S].Used = 0 Then Exit;
+  FillB(PInfo, 64, 0);
+  WrL(PInfo, Sx[S].Typ);
+  WrL(PInfo + 4, Sx[S].Used);
+  WrL(PInfo + 8, Sx[S].Ep);
+  WrL(PInfo + 12, Sx[S].PktSz);
+  WrL(PInfo + 16, Sx[S].IvUf);
+  WrL(PInfo + 20, Sx[S].Pkts);
+  WrL(PInfo + 24, Sx[S].Bytes);
+  WrL(PInfo + 28, Sx[S].Errs);
+  WrL(PInfo + 32, Sx[S].Lost);
+  WrL(PInfo + 36, Sx[S].Shorts);
+  WrL(PInfo + 40, Sx[S].Gaps);
+  WrL(PInfo + 44, Sx[S].Reads);
+  WrL(PInfo + 48, Sx[S].NT);
+  WrL(PInfo + 52, Hs[Dv[Sx[S].Dev].Host].Typ);
+  WrL(PInfo + 56, Sx[S].Resets);
+  UsbStrInfo := 0;
+End;
+
+Function UsbStrClose(Sh : LongInt) : LongInt;
+Var S, D : LongInt;
+Begin
+  UsbStrClose := E_BADARG;
+  S := Sh - 1;
+  If (S < 0) Or (S >= MaxStr) Then Exit;
+  If Sx[S].Used = 0 Then Exit;
+  UsbStrClose := 0;
+  If Sx[S].Used = 1 Then
+  Begin
+    If Busy <> 0 Then
+    Begin
+      UsbStrClose := E_BUSY;
+      Exit;
+    End;
+    Busy := 1;
+    D := Sx[S].Dev;
+    StrStop(S, (Dv[D].Used <> 0) And (Dv[D].Gen = Sx[S].Gen));
+    Busy := 0;
+  End;
+  Sx[S].Used := 0;
+End;
+
+{ service du pilote (ports, evenements) ; rend le nombre de peripheriques }
+Function UsbPoll : LongInt;
+Var D, N : LongInt;
+Begin
+  Service;
+  N := 0;
+  For D := 0 To MaxDev - 1 Do
+    If (Dv[D].Used <> 0) And (Dv[D].Addr <> 0) Then Inc(N);
+  UsbPoll := N;
+End;
+
 Exports
   GpOpen Index 1 Name 'GPOPEN',
   GpClose Index 2 Name 'GPCLOSE',
@@ -3956,10 +4867,24 @@ Exports
   GpDesc Index 8 Name 'GPDESC',
   GpHostCount Index 9 Name 'GPHOSTCOUNT',
   GpHostInfo Index 10 Name 'GPHOSTINFO',
-  GpPortInfo Index 11 Name 'GPPORTINFO';
+  GpPortInfo Index 11 Name 'GPPORTINFO',
+  UsbDevCount Index 12 Name 'USBDEVCOUNT',
+  UsbDevInfo Index 13 Name 'USBDEVINFO',
+  UsbCtl Index 14 Name 'USBCTL',
+  UsbStrOpen Index 15 Name 'USBSTROPEN',
+  UsbStrRead Index 16 Name 'USBSTRREAD',
+  UsbStrInfo Index 17 Name 'USBSTRINFO',
+  UsbStrClose Index 18 Name 'USBSTRCLOSE',
+  UsbPoll Index 19 Name 'USBPOLL';
 
 BEGIN
   NHost := 0; NPads := 0; OpenCnt := 0; Busy := 0; Opened := 0; BiosOwns := 0; TestMode := 0;
+  BigBuf := 0; CBufOvr := 0; GenCtr := 1;
+  For Dummy0 := 0 To MaxStr - 1 Do
+  Begin
+    Sx[Dummy0].Used := 0;
+    Sx[Dummy0].Blk := 0;
+  End;
   For Dummy0 := 0 To MaxPad - 1 Do
   Begin
     Pads[Dummy0].Used := 0;

@@ -1115,6 +1115,8 @@ Begin
           { Manette de jeu (MANETTE.PAS) ; son pilote GAMEPAD.DLL est dans la
             base, car le Casse-Brique s'en sert aussi }
           (U = 'MANETTE.EXE') Or
+          { Camera (WEBCAM.PAS) et son pilote UVC CAMERA.DLL (sur GAMEPAD.DLL) }
+          (U = 'WEBCAM.EXE') Or (U = 'CAMERA.DLL') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
