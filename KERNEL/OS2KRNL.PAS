@@ -202,6 +202,8 @@ Type
     IsIfs    : Boolean;      { fichier d'un volume IFS (HPFS.IFS...) }
     IfsDrv   : LongInt;      { unite (3 = D:) }
     IsFlp    : Boolean;      { fichier de la disquette A: (Lba = 1er cluster) }
+    ShAcc    : LongInt;      { SHARE : acces demande (bit 0 lecture, 1 ecriture) }
+    ShMode   : LongInt;      { SHARE : partage permis (bit 0 lecture, 1 ecriture) }
     Sffsi    : Array[0..63] Of Byte;   { SFT : partie du noyau }
     Sffsd    : Array[0..31] Of Byte;   { SFT : partie du pilote }
   End;
@@ -391,12 +393,46 @@ Var
   LptRetry         : Array[0..2] Of Char;
   ModeCp, ModePrepCnt : LongInt;
   ModePrep         : Array[0..1] Of LongInt;
+  { THREADS= : nombre maximal de taches (fils) du systeme (64 a 4095,
+    limite a MaxTasks) ; TIMESLICE=x,y : tranche minimale et maximale en
+    millisecondes et en tops de 10 ms (une tache qui garde le processeur
+    jusqu'au bout de sa tranche voit la suivante allongee de x, jusqu'a y ;
+    elle revient a x quand elle cede le processeur) }
+  ThreadsMax       : LongInt;
+  SliceMinMs, SliceMaxMs, SliceMinT, SliceMaxT : LongInt;
+  { TRACE= / TRACEBUF= et commande TRACE : tampon circulaire d'evenements
+    (enregistrements de 64 octets) ; codes majeurs actifs (bits), PID
+    surveille (0 : tous), suspendu (/S) }
+  TrcOn, TrcSusp   : Boolean;
+  TrcMask          : Array[0..7] Of LongInt;
+  TrcPid, TrcBuf, TrcCap, TrcHead, TrcCount, TrcTotal, TrcUnits : LongInt;
+  { TRAPDUMP= : bit 0 ON (toute trappe), 1 R0/HF (trappes du code du
+    systeme), 2 EF (exceptions des programmes), 3 LS (alertes et erreurs
+    internes -> TRAPLOG.TXT) ; unite de chaque genre ; texte de la ligne }
+  TrapDF           : LongInt;
+  TrapDrvSys, TrapDrvExc, TrapDrvLog : Char;
+  TrapCfg          : String[80];
+  { SETVER : version de DOS rendue a certains programmes des sessions DOS
+    (C:\SETVER.DAT : lignes NOM.EXT n.nn) }
+  SvCount          : LongInt;
+  SvName           : Array[0..63] Of String[12];
+  SvVer            : Array[0..63] Of LongInt;    { majeure + mineure * 256 }
+  { SHARE : controle du partage des fichiers et des verrous (actif apres la
+    commande SHARE) ; place pour les noms (/F) et nombre de verrous (/L) }
+  ShareOn          : Boolean;
+  ShareSpace, ShareLocks : LongInt;
+  LkFile, LkOwner, LkOff, LkLen : Array[0..255] Of LongInt;
+  LkUsed           : LongInt;
+  { DELDIR : suppression definitive demandee (DosForceDelete, purge) }
+  DelForce         : Boolean;
+  KOpenShare       : LongInt;   { partage des ouvertures de KOpenFile (3, sauf INT 21h 3Dh) }
 
   { Taches (multitache) : la tache 0 est le noyau ; chaque processus a son
     fil 1 et ses fils crees par KrnTaskCtl }
   TkUsed           : Array[0..MaxTasks - 1] Of LongInt;   { 0 libre, 1 active, 2 morte }
   TkSkip : Array[0..MaxTasks - 1] Of LongInt;   { tours a laisser passer (classe temps libre) }
   TkLastRun : Array[0..MaxTasks - 1] Of LongInt; { Ticks du dernier passage (MAXWAIT) }
+  TkSlice : Array[0..MaxTasks - 1] Of LongInt;   { tranche courante en tops (TIMESLICE) }
   TkProc, TkEsp, TkStack, TkLastErr, TkTid, TkFn, TkArg : Array[0..MaxTasks - 1] Of LongInt;
   CurTask, NTasks, IdleStreak, SliceStart, SwSave, SwNew, SwWin, TmpIntEbp : LongInt;
   SwPde            : LongInt;       { entree 0 du repertoire de la tache reprise }
@@ -983,9 +1019,185 @@ Begin
   ConPutS(S + #13#10);
 End;
 
+{ ==================================================================== }
+{ TRACE : tampon circulaire des evenements du systeme                  }
+{ ==================================================================== }
+{ Comme TRACE= / TRACEBUF= de CONFIG.SYS et la commande TRACE d'OS/2 :
+  quand le tracage est actif (TRACE ON), les points de tracage du noyau
+  ecrivent un enregistrement de 64 octets dans un tampon circulaire de
+  TRACEBUF=x tranches de 4 Ko (4 par defaut : 256 evenements) ; le plus
+  ancien est remplace quand le tampon est plein. TRACEFMT les montre du
+  plus recent au plus ancien.
+    +0 top (10 ms)  +4 numero  +8 code majeur  +9 code mineur
+    +10 longueur du texte  +12 PID  +16 TID  +20 texte (44 octets)
+  Codes majeurs (TrcNames) : 1 PROC (debut/fin des processus), 2 THREAD
+  (fils), 3 MODULE (DLL chargees/liberees), 4 FILE (ouverture, creation,
+  suppression), 5 SESSION (bascules), 6 EXCEPT (trappes), 7 VDM (sessions
+  DOS et programmes qu'elles lancent), 8 MEM (allocations de memoire),
+  9 LOG (messages du journal du noyau). }
+Const
+  TrcMaxMaj = 9;
+  TrcNames : Array[1..TrcMaxMaj] Of String[7] = (
+    'PROC', 'THREAD', 'MODULE', 'FILE', 'SESSION', 'EXCEPT', 'VDM', 'MEM', 'LOG');
+
+Var
+  TrcTmp : String;
+  { TRAPDUMP=LS : alertes en attente d'ecriture dans TRAPLOG.TXT }
+  TrapLogQ : Array[0..15] Of String[120];
+  TrapLogN : LongInt;
+
+Procedure TraceEv(Maj, Min : LongInt; S : String);
+Var A, Pid, Tid, K : LongInt;
+Begin
+  If (Not TrcOn) Or TrcSusp Or (TrcBuf = 0) Or (Maj < 1) Or (Maj > 255) Then Exit;
+  If (TrcMask[Maj Shr 5] And (1 Shl (Maj And 31))) = 0 Then Exit;
+  Pid := 0; Tid := 0;
+  If (CurProc >= 0) And (CurProc < MaxProcs) Then
+  Begin
+    Pid := Procs[CurProc].Serial;
+    Tid := TkTid[CurTask];
+  End;
+  If (TrcPid <> 0) And (Pid <> TrcPid) Then Exit;
+  If Length(S) > 44 Then S := Copy(S, 1, 44);
+  asm
+    pushfd
+    cli
+  end;
+  A := TrcBuf + TrcHead * 64;
+  TrcHead := (TrcHead + 1) Mod TrcCap;
+  If TrcCount < TrcCap Then Inc(TrcCount);
+  Inc(TrcTotal);
+  MemL[0:A] := Ticks; MemL[0:A + 4] := TrcTotal;
+  Mem[0:A + 8] := Maj; Mem[0:A + 9] := Min And 255;
+  Mem[0:A + 10] := Length(S); Mem[0:A + 11] := 0;
+  MemL[0:A + 12] := Pid; MemL[0:A + 16] := Tid;
+  For K := 1 To Length(S) Do Mem[0:A + 19 + K] := Ord(S[K]);
+  asm
+    popfd
+  end;
+End;
+
+{ Commande TRACE (et ligne TRACE= de CONFIG.SYS) :
+    ON | OFF [code|nom,...] [/P:pid] [/S] [/R] [/C]
+  code : 1 a 255 (code majeur), nom : PROC, THREAD... (TrcNames) ou ALL ;
+  ON sans code : tous ; OFF sans code : arret complet ; /P:pid (ou
+  /P:ALL) : un seul processus ; /S suspendre (definitions gardees) ; /R
+  reprendre ; /C vider le tampon. Rend 0, ou 87 (parametre non valable). }
+Function TraceCmd(Arg : String) : LongInt;
+Var I, K, V, Mode, Any, NPid : LongInt; T, W : String; M : Array[0..7] Of LongInt; Bad, PidSet : Boolean;
+Begin
+  TraceCmd := 87;
+  For K := 1 To Length(Arg) Do
+  Begin
+    Arg[K] := UpCase(Arg[K]);
+    If (Arg[K] = ',') Or (Arg[K] = #9) Or (Arg[K] = ';') Then Arg[K] := ' ';
+  End;
+  Mode := 0; Any := 0; NPid := TrcPid; Bad := False; PidSet := False;
+  For K := 0 To 7 Do M[K] := 0;
+  W := Arg + ' ';
+  { premier passage : verifier tout, sans rien changer }
+  While W <> '' Do
+  Begin
+    I := Pos(' ', W);
+    T := Copy(W, 1, I - 1);
+    W := Copy(W, I + 1, 255);
+    If T = '' Then Continue;
+    If T = 'ON' Then Mode := 1
+    Else If T = 'OFF' Then Mode := 2
+    Else If (T = '/S') Or (T = '/R') Or (T = '/C') Then
+    Else If Copy(T, 1, 3) = '/P:' Then
+    Begin
+      T := Copy(T, 4, 255);
+      PidSet := True;
+      If T = 'ALL' Then NPid := 0
+      Else
+      Begin
+        V := 0;
+        If T = '' Then Bad := True;
+        For K := 1 To Length(T) Do
+          If T[K] In ['0'..'9'] Then V := V * 10 + Ord(T[K]) - 48 Else Bad := True;
+        NPid := V;
+      End;
+    End
+    Else If T = 'ALL' Then
+    Begin
+      For K := 0 To 7 Do M[K] := -1;
+      Any := 1;
+    End
+    Else
+    Begin
+      V := 0;
+      For K := 1 To TrcMaxMaj Do
+        If TrcNames[K] = T Then V := K;
+      If (V = 0) And (T[1] In ['0'..'9']) Then
+      Begin
+        { code majeur, ou majeur.mineur (le mineur n'est pas filtre) }
+        If Pos('.', T) > 0 Then T := Copy(T, 1, Pos('.', T) - 1);
+        For K := 1 To Length(T) Do
+          If T[K] In ['0'..'9'] Then V := V * 10 + Ord(T[K]) - 48 Else Bad := True;
+      End;
+      If (V < 1) Or (V > 255) Then Bad := True
+      Else
+      Begin
+        M[V Shr 5] := M[V Shr 5] Or (1 Shl (V And 31));
+        Any := 1;
+      End;
+    End;
+  End;
+  If Bad Then Exit;
+  If Mode = 1 Then
+  Begin
+    If Any = 0 Then
+      For K := 0 To 7 Do M[K] := -1;
+    For K := 0 To 7 Do TrcMask[K] := TrcMask[K] Or M[K];
+    TrcOn := True; TrcSusp := False;
+    If PidSet Then TrcPid := NPid;
+  End
+  Else If Mode = 2 Then
+  Begin
+    If Any = 0 Then
+    Begin
+      For K := 0 To 7 Do TrcMask[K] := 0;
+      TrcOn := False;
+    End
+    Else
+    Begin
+      V := 0;
+      For K := 0 To 7 Do
+      Begin
+        TrcMask[K] := TrcMask[K] And Not M[K];
+        V := V Or TrcMask[K];
+      End;
+      If V = 0 Then TrcOn := False;
+    End;
+  End
+  Else If PidSet Then TrcPid := NPid;
+  { options /S, /R, /C }
+  W := Arg + ' ';
+  While W <> '' Do
+  Begin
+    I := Pos(' ', W);
+    T := Copy(W, 1, I - 1);
+    W := Copy(W, I + 1, 255);
+    If T = '/S' Then TrcSusp := True
+    Else If T = '/R' Then TrcSusp := False
+    Else If T = '/C' Then
+    Begin
+      TrcHead := 0; TrcCount := 0;
+    End;
+  End;
+  TraceCmd := 0;
+End;
+
 { Journal du noyau : console et port serie }
 Procedure KLog(S : String);
 Begin
+  TraceEv(9, 1, S);
+  If ((TrapDF And 8) <> 0) And (Copy(S, 1, 3) = 'SYS') And (TrapLogN < 16) Then
+  Begin
+    TrapLogQ[TrapLogN] := Copy(S, 1, 120);
+    Inc(TrapLogN);
+  End;
   { une erreur : la console texte revient (ecran de demarrage) }
   If SplOn And ((Copy(S, 1, 3) = 'SYS') Or (Copy(S, 1, 8) = 'OS2KRNL:')) Then SplToText;
   SerKLog := True;
@@ -1078,6 +1290,11 @@ Procedure DbgHold(F, Vec : LongInt); Forward;
 
 { DUMPPROCESS=unite : fichier de vidage du processus (partie 13) }
 Procedure ProcDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0 : LongInt; Nm : String); Forward;
+{ TRAPDUMP= : cliche du systeme lors d'une trappe, alertes (TRAPLOG.TXT) }
+Procedure TrapDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0 : LongInt; Nm : String); Forward;
+Procedure TrapLogFlush; Forward;
+Function TrapDumpCfg(A : String) : Boolean; Forward;
+Procedure SvLoad; Forward;
 
 Procedure Trap(Vec : LongInt; HasErr : Boolean);
 Var F, Eip, Err, FaultAdr, K, Ebp0, Esp0, Bp, N : LongInt; Nm, Calls : String;
@@ -1101,6 +1318,7 @@ Begin
     Eip := MemL[0:F + 36];
   End;
   If Vec <= 19 Then Nm := ExcNames[Vec] Else Nm := 'Exception';
+  TraceEv(6, Vec, 'TRAP ' + HexStr(Vec, 4) + ' EIP=' + HexStr(Eip, 8));
   { cadre (depuis F) : DS, puis PUSHAD (EDI ESI EBP ESP EBX EDX ECX EAX),
     puis le code d'erreur eventuel, EIP, CS, EFLAGS ; EBP et ESP du
     programme au moment de la faute (en anneau 0, la pile ne change pas) }
@@ -1138,6 +1356,8 @@ Begin
     processus dans unite:\PDUMP.nnn avant sa fin }
   If CurProc >= 0 Then
     ProcDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0, Nm);
+  { TRAPDUMP=ON|R0|HF|EF|LS : cliche du systeme, alertes }
+  TrapDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0, Nm);
   { un programme OS2PC installe un filtre (SetUnhandledExceptionFilter) qui
     affiche "Runtime error N at ..." et termine le processus }
   If (CurProc >= 0) And (Procs[CurProc].Filter <> 0) Then
@@ -1357,12 +1577,13 @@ Begin
      ((MemL[0:TmpIntEbp + 48] And 3) = 3)) Then
   Begin
     VmTick(TmpIntEbp + 12);
-    If (NTasks > 1) And (Ticks - SliceStart >= 3) Then Preempt;
+    If (NTasks > 1) And (Ticks - SliceStart >= TkSlice[CurTask]) Then Preempt;
     Exit;
   End;
-  { tranche de temps : 30 ms, 10 ms pour un programme de la classe
-    "temps libre" (serveur Web : il ne ralentit pas les autres) }
-  If (NTasks > 1) And (CurTask > 0) And ((Ticks - SliceStart >= 3) Or
+  { tranche de temps : 30 ms (TIMESLICE= : de x a y), 10 ms pour un
+    programme de la classe "temps libre" (serveur Web : il ne ralentit pas
+    les autres) }
+  If (NTasks > 1) And (CurTask > 0) And ((Ticks - SliceStart >= TkSlice[CurTask]) Or
      ((Ticks - SliceStart >= 1) And (CurProc >= 0) And (Procs[CurProc].PrioCls = 1))) Then
   Begin
     If ((MemL[0:TmpIntEbp + 44] >= ProcWinBase) And (MemL[0:TmpIntEbp + 44] < ProcWinBase + ProcWinSize)) Or
@@ -5397,6 +5618,7 @@ Begin
       Files[I].Owner := CurProc;
       Files[I].Name := '';
       Files[I].IsIfs := False;
+      Files[I].ShAcc := 0; Files[I].ShMode := 3;
       Files[I].IsFlp := False;
       NewFileSlot := I;
       Exit;
@@ -5748,6 +5970,7 @@ Const
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt;
 Var A : LongInt;
 Begin
+  If Size >= 4096 Then TraceEv(8, 1, 'allocation de ' + IntStr(Size) + ' octets (tas ' + IntStr(Heap) + ')');
   If (Heap = 1) And (Size >= 65536) Then
   Begin
     A := XBlkAlloc(Size);
@@ -6277,11 +6500,46 @@ End;
 
 { --- Fichiers --- }
 
+{ SHARE : acces et partage d'un fichier ; 0, 32 (violation de partage)
+  ou 36 (espace de partage epuise, /F de SHARE) }
+Function ShareCheck(Slot : LongInt; Path : String; Access, Share : LongInt) : LongInt;
+Var I, Acc, Tot, R : LongInt; U : String;
+Begin
+  R := 0;
+  Acc := 0;
+  If (Access And $80000000) <> 0 Then Acc := Acc Or 1;
+  If (Access And $40000000) <> 0 Then Acc := Acc Or 2;
+  If (Access And $10000000) <> 0 Then Acc := 3;
+  If Acc = 0 Then Acc := 1;
+  Files[Slot].ShAcc := Acc;
+  Files[Slot].ShMode := Share And 3;
+  If ShareOn Then
+  Begin
+    U := UpStr(Path);
+    Tot := Length(U) + 11;
+    For I := 0 To MaxFiles - 1 Do
+      If Files[I].Used And (I <> Slot) Then
+      Begin
+        Tot := Tot + Length(Files[I].Name) + 11;
+        If (R = 0) And (UpStr(Files[I].Name) = U) Then
+        Begin
+          { chacun doit permettre l'acces de l'autre }
+          If (Acc And Not Files[I].ShMode) <> 0 Then R := 32
+          Else If (Files[I].ShAcc And Not (Share And 3)) <> 0 Then R := 32;
+        End;
+      End;
+    If (R = 0) And (Tot > ShareSpace) Then R := 36;
+    If R <> 0 Then TraceEv(4, 3, 'partage refuse ' + U);
+  End;
+  ShareCheck := R;
+End;
+
 Function CreateFileA(PName, Access, Share, Sec, Disp, Flags, Templ : LongInt) : LongInt;
 Var Path, Nm : String; H, R, Attr, Size, Time, Lba, Ram : LongInt; Exists, Wr : Boolean;
 Begin
   CreateFileA := -1;
   Nm := UpStr(Trim(PStr(PName)));
+  TraceEv(4, 1, Nm);
   H := NewFileSlot;
   If H < 0 Then
   Begin
@@ -6315,6 +6573,13 @@ Begin
   End;
   Path := FullPath(Nm);
   Files[H].Name := Path;
+  R := ShareCheck(H, Path, Access, Share);
+  If R <> 0 Then
+  Begin
+    Files[H].Used := False;
+    LastError := R;
+    Exit;
+  End;
   If IfsDrive(Path) >= 0 Then
   Begin
     { volume IFS : FS_OPENCREATE }
@@ -6420,6 +6685,93 @@ Begin
   CreateFileA := HFileBase + H;
 End;
 
+{ SHARE : verrous de regions de fichiers (DosSetFileLocks, INT 21h 5Ch) }
+Function FilePosOf(F : LongInt) : LongInt;
+Begin
+  If Files[F].IsIfs Then FilePosOf := MemL[0:LongInt(@Files[F].Sffsi) + 24]
+  Else FilePosOf := Files[F].Pos;
+End;
+
+{ une autre poignee du meme fichier verrouille-t-elle [Off, Off+Len[ ? }
+Function LockConflict(F, Off, Len : LongInt) : Boolean;
+Var I : LongInt; U : String;
+Begin
+  LockConflict := False;
+  If (LkUsed = 0) Or (Len <= 0) Then Exit;
+  U := UpStr(Files[F].Name);
+  For I := 0 To LkUsed - 1 Do
+    If (LkFile[I] <> F) And Files[LkFile[I]].Used Then
+      If (Off < LkOff[I] + LkLen[I]) And (LkOff[I] < Off + Len) Then
+        If UpStr(Files[LkFile[I]].Name) = U Then
+        Begin
+          LockConflict := True;
+          Exit;
+        End;
+End;
+
+Procedure LockDel(I : LongInt);
+Begin
+  LkFile[I] := LkFile[LkUsed - 1]; LkOwner[I] := LkOwner[LkUsed - 1];
+  LkOff[I] := LkOff[LkUsed - 1]; LkLen[I] := LkLen[LkUsed - 1];
+  LkUsed := LkUsed - 1;
+End;
+
+Procedure LockFreeSlot(F : LongInt);
+Var I : LongInt;
+Begin
+  I := 0;
+  While I < LkUsed Do
+    If LkFile[I] = F Then LockDel(I) Else I := I + 1;
+End;
+
+{ verrouiller (Lock) ou deverrouiller une region : 0, 6, 33, 36, 158 }
+Function LockRegion(H, Off, Len : LongInt; Lock : Boolean) : LongInt;
+Var F, I, Max : LongInt;
+Begin
+  LockRegion := 0;
+  F := FileSlot(H);
+  If F < 0 Then
+  Begin
+    LockRegion := 6;
+    Exit;
+  End;
+  If Len <= 0 Then Exit;
+  If Not Lock Then
+  Begin
+    For I := 0 To LkUsed - 1 Do
+      If (LkFile[I] = F) And (LkOff[I] = Off) And (LkLen[I] = Len) Then
+      Begin
+        LockDel(I);
+        TraceEv(4, 5, 'deverrouille ' + Files[F].Name);
+        Exit;
+      End;
+    LockRegion := 158;
+    Exit;
+  End;
+  If LockConflict(F, Off, Len) Then
+  Begin
+    LockRegion := 33;
+    Exit;
+  End;
+  For I := 0 To LkUsed - 1 Do
+    If (LkFile[I] = F) And (Off < LkOff[I] + LkLen[I]) And (LkOff[I] < Off + Len) Then
+    Begin
+      LockRegion := 33;
+      Exit;
+    End;
+  Max := 256;
+  If ShareOn And (ShareLocks < Max) Then Max := ShareLocks;
+  If LkUsed >= Max Then
+  Begin
+    LockRegion := 36;
+    Exit;
+  End;
+  LkFile[LkUsed] := F; LkOwner[LkUsed] := CurProc;
+  LkOff[LkUsed] := Off; LkLen[LkUsed] := Len;
+  LkUsed := LkUsed + 1;
+  TraceEv(4, 4, 'verrouille ' + Files[F].Name);
+End;
+
 Function CloseHandle(H : LongInt) : LongInt;
 Var F : LongInt;
 Begin
@@ -6428,6 +6780,7 @@ Begin
   If F >= 0 Then
   Begin
     If Files[F].IsIfs Then IfsClose(F);
+    If LkUsed > 0 Then LockFreeSlot(F);
     Files[F].Used := False;
     Exit;
   End;
@@ -6449,6 +6802,18 @@ Var F, Got, A, Sect, Ofs, Chunk, Ram, IR : LongInt; S : String;
 Begin
   ReadFile := 1;
   Got := 0;
+  If LkUsed > 0 Then
+  Begin
+    F := FileSlot(H);
+    If F >= 0 Then
+      If LockConflict(F, FilePosOf(F), N) Then
+      Begin
+        LastError := 33;
+        If PRead <> 0 Then MemL[0:PRead] := 0;
+        ReadFile := 0;
+        Exit;
+      End;
+  End;
   If (H = HStdIn) Or ((FileSlot(H) >= 0) And Files[FileSlot(H)].IsCon) Then
   Begin
     { lecture de la console en mode ligne : echo, edition, CR LF final }
@@ -6547,6 +6912,18 @@ Function WriteFile(H, Buf, N, PWritten, Ovl : LongInt) : LongInt;
 Var F, Ram, IR, Done : LongInt;
 Begin
   WriteFile := 1;
+  If LkUsed > 0 Then
+  Begin
+    F := FileSlot(H);
+    If F >= 0 Then
+      If LockConflict(F, FilePosOf(F), N) Then
+      Begin
+        LastError := 33;
+        If PWritten <> 0 Then MemL[0:PWritten] := 0;
+        WriteFile := 0;
+        Exit;
+      End;
+  End;
   If H = HStdOut Then
     If StdOutTarget <> 0 Then H := StdOutTarget;
   If (H = HStdOut) Or (H = HStdErr) Then
@@ -6802,6 +7179,193 @@ Begin
   SetFileAttributesA := 1;
 End;
 
+Function MoveFileA(PSrc, PDst : LongInt) : LongInt; Forward;
+Function CreateDirectoryA(PName, Sec : LongInt) : LongInt; Forward;
+Function DeleteFileA(PName : LongInt) : LongInt; Forward;
+
+{ UNDELETE : repertoires DELDIR (SET DELDIR=C:\DELETE,512;D:\DELETE,512;).
+  Un fichier supprime est deplace dans <DELDIR>\xxxxxxxx.DEL et une ligne
+  "xxxxxxxx|chemin d'origine|taille|AAAA-MM-JJ HH:MM" est ajoutee a
+  <DELDIR>\DELDIR.LST ; au-dela de la limite (Ko), les plus anciens sont
+  supprimes pour de bon. }
+Var
+  DlH, DlLen, DlPos : LongInt;
+  DlBuf : Array[0..511] Of Byte;
+
+Function DlLine(Var S : String) : Boolean;
+Var C, Got : LongInt;
+Begin
+  S := '';
+  DlLine := False;
+  While True Do
+  Begin
+    If DlPos >= DlLen Then
+    Begin
+      Got := 0;
+      If ReadFile(DlH, LongInt(@DlBuf), 512, LongInt(@Got), 0) = 0 Then Got := 0;
+      DlLen := Got; DlPos := 0;
+      If Got <= 0 Then
+      Begin
+        DlLine := S <> '';
+        Exit;
+      End;
+    End;
+    C := DlBuf[DlPos]; DlPos := DlPos + 1;
+    DlLine := True;
+    If C = 10 Then Exit;
+    If (C <> 13) And (Length(S) < 255) Then S := S + Chr(C);
+  End;
+End;
+
+Procedure DlWrite(H : LongInt; S : String);
+Var W : LongInt;
+Begin
+  S := S + #13#10;
+  WriteFile(H, LongInt(@S[1]), Length(S), LongInt(@W), 0);
+End;
+
+{ taille (4e champ... 3e) d'une ligne de DELDIR.LST }
+Function DlField(S : String; N : LongInt) : String;
+Var P : LongInt;
+Begin
+  While N > 1 Do
+  Begin
+    P := Pos('|', S);
+    If P = 0 Then S := '' Else Delete(S, 1, P);
+    N := N - 1;
+  End;
+  P := Pos('|', S);
+  If P > 0 Then S := Copy(S, 1, P - 1);
+  DlField := S;
+End;
+
+{ repertoire DELDIR de l'unite de Path ('' si aucun) et sa limite en Ko }
+Function DelDirOf(Path : String; Var Lim : LongInt) : String;
+Var A, P, E2 : LongInt; E, It, Dir : String;
+Begin
+  DelDirOf := '';
+  Lim := 512;
+  A := EnvFind('DELDIR');
+  If (A = 0) Or (Length(Path) < 2) Then Exit;
+  E := UpStr(PStr(A));
+  Dir := '';
+  While (E <> '') And (Dir = '') Do
+  Begin
+    P := Pos(';', E);
+    If P = 0 Then P := Length(E) + 1;
+    It := Trim(Copy(E, 1, P - 1));
+    Delete(E, 1, P);
+    If (Length(It) > 2) And (It[1] = UpCase(Path[1])) And (It[2] = ':') Then
+    Begin
+      P := Pos(',', It);
+      If P > 0 Then
+      Begin
+        Val(Trim(Copy(It, P + 1, 10)), Lim, E2);
+        If (E2 <> 0) Or (Lim <= 0) Then Lim := 512;
+        It := Copy(It, 1, P - 1);
+      End;
+      Dir := It;
+    End;
+  End;
+  If (Dir <> '') And (Dir[Length(Dir)] = '\') Then Dir := Copy(Dir, 1, Length(Dir) - 1);
+  DelDirOf := Dir;
+End;
+
+{ retirer les plus anciens fichiers de DELDIR tant que le total depasse Lim Ko }
+Procedure DelPurge(Dir : String; Lim : LongInt);
+Var Tot, Sz, E, K, Skip, H2 : LongInt; S : String; B1, B2 : Array[0..263] Of Byte;
+Begin
+  PutPStr(LongInt(@B1), Dir + '\DELDIR.LST', 260);
+  DlH := CreateFileA(LongInt(@B1), $80000000, 3, 0, 3, $80, 0);
+  If DlH = -1 Then Exit;
+  DlLen := 0; DlPos := 0; Tot := 0;
+  While DlLine(S) Do
+  Begin
+    Val(DlField(S, 3), Sz, E);
+    If E = 0 Then Tot := Tot + Sz;
+  End;
+  CloseHandle(DlH);
+  If Tot <= Lim * 1024 Then Exit;
+  { premiere passe : supprimer les plus anciens }
+  DlH := CreateFileA(LongInt(@B1), $80000000, 3, 0, 3, $80, 0);
+  If DlH = -1 Then Exit;
+  DlLen := 0; DlPos := 0; Skip := 0;
+  PutPStr(LongInt(@B2), Dir + '\DELDIR.TMP', 260);
+  H2 := CreateFileA(LongInt(@B2), $40000000, 3, 0, 2, $80, 0);
+  While DlLine(S) Do
+  Begin
+    Val(DlField(S, 3), Sz, E);
+    If E <> 0 Then Sz := 0;
+    If (Tot > Lim * 1024) And (DlField(S, 1) <> '') Then
+    Begin
+      Tot := Tot - Sz;
+      Skip := Skip + 1;
+      PutPStr(LongInt(@B2), Dir + '\' + DlField(S, 1) + '.DEL', 260);
+      DelForce := True;
+      DeleteFileA(LongInt(@B2));
+      DelForce := False;
+    End
+    Else If H2 <> -1 Then DlWrite(H2, S);
+  End;
+  CloseHandle(DlH);
+  If H2 <> -1 Then
+  Begin
+    CloseHandle(H2);
+    DelForce := True;
+    DeleteFileA(LongInt(@B1));
+    DelForce := False;
+    PutPStr(LongInt(@B2), Dir + '\DELDIR.TMP', 260);
+    MoveFileA(LongInt(@B2), LongInt(@B1));
+  End;
+  K := Skip;
+  TraceEv(4, 6, 'DELDIR purge ' + IntStr(K));
+End;
+
+{ deplacer Path dans DELDIR au lieu de le supprimer ; True si fait }
+Function DelSave(Path : String) : Boolean;
+Var Lim, Sz, H, N, Tries : LongInt; Dir, Dst, Ln : String;
+    B1, B2, B3 : Array[0..263] Of Byte; St : Array[0..7] Of Word;
+Begin
+  DelSave := False;
+  If DelForce Then Exit;
+  Dir := DelDirOf(Path, Lim);
+  If Dir = '' Then Exit;
+  If Copy(UpStr(Path), 1, Length(Dir) + 1) = Dir + '\' Then Exit;
+  PutPStr(LongInt(@B1), Path, 260);
+  H := GetFileAttributesA(LongInt(@B1));
+  If (H = -1) Or ((H And (FileAttrDirectory Or FileAttrReadOnly)) <> 0) Then Exit;
+  H := CreateFileA(LongInt(@B1), $80000000, 3, 0, 3, $80, 0);
+  If H = -1 Then Exit;
+  Sz := GetFileSize(H, 0);
+  CloseHandle(H);
+  If (Sz < 0) Or (Sz > Lim * 1024) Then Exit;
+  PutPStr(LongInt(@B2), Dir, 260);
+  If Not IsDir(Dir) Then CreateDirectoryA(LongInt(@B2), 0);
+  If Not IsDir(Dir) Then Exit;
+  N := Ticks; Tries := 0;
+  Repeat
+    Dst := HexStr(N, 8);
+    PutPStr(LongInt(@B3), Dir + '\' + Dst + '.DEL', 260);
+    N := N + 1; Tries := Tries + 1;
+  Until (GetFileAttributesA(LongInt(@B3)) = -1) Or (Tries > 50);
+  If MoveFileA(LongInt(@B1), LongInt(@B3)) = 0 Then Exit;
+  GetLocalTime(LongInt(@St));
+  Ln := Dst + '|' + UpStr(Path) + '|' + IntStr(Sz) + '|' + IntStr(St[0]) + '-' +
+    Copy(IntStr(100 + St[1]), 2, 2) + '-' + Copy(IntStr(100 + St[3]), 2, 2) + ' ' +
+    Copy(IntStr(100 + St[4]), 2, 2) + ':' + Copy(IntStr(100 + St[5]), 2, 2);
+  PutPStr(LongInt(@B2), Dir + '\DELDIR.LST', 260);
+  H := CreateFileA(LongInt(@B2), $40000000, 3, 0, 4, $80, 0);
+  If H <> -1 Then
+  Begin
+    SetFilePointer(H, 0, 0, 2);
+    DlWrite(H, Ln);
+    CloseHandle(H);
+  End;
+  TraceEv(4, 2, 'DELDIR ' + Path);
+  DelPurge(Dir, Lim);
+  DelSave := True;
+End;
+
 Function DeleteFileA(PName : LongInt) : LongInt;
 Var Path : String; R, I : LongInt;
 Begin
@@ -6810,6 +7374,11 @@ Begin
   If FlpPath(Path) Then
   Begin
     LastError := 19;          { disquette protegee en ecriture (lecture seule) }
+    Exit;
+  End;
+  If DelSave(Path) Then
+  Begin
+    DeleteFileA := 1;
     Exit;
   End;
   If IfsDrive(Path) >= 0 Then
@@ -8229,6 +8798,7 @@ Begin
   End;
   LastError := 0;
   LoadModule := M;
+  TraceEv(3, 1, 'charge ' + Path);
 End;
 
 { Charger un programme PE ; rend le numero de processus ou -1 }
@@ -8834,6 +9404,7 @@ Begin
   SessMap(T, True);
   FgSess := T;
   Inc(Epoch);
+  TraceEv(5, 1, 'session ' + IntStr(From) + ' -> ' + IntStr(T));
   SyncFlags;
   If SMode[T] = 0 Then
   Begin
@@ -9100,6 +9671,9 @@ End;
 { Ceder le processeur (attente cooperative) }
 Procedure Yield;
 Begin
+  { TIMESLICE : la tache qui cede le processeur revient a la tranche
+    minimale }
+  TkSlice[CurTask] := SliceMinT;
   CheckPending;
   asm
     cli
@@ -9116,6 +9690,13 @@ Procedure Preempt;
 Begin
   If (CurProc >= 0) And Procs[CurProc].NoPreempt Then Exit;
   If (CurProc >= 0) And (Procs[CurProc].PrioCls = 1) Then TkSkip[CurTask] := 2;
+  { TIMESLICE : tache qui a garde le processeur jusqu'au bout de sa
+    tranche : la suivante est plus longue, jusqu'a la tranche maximale }
+  If TkSlice[CurTask] < SliceMaxT Then
+  Begin
+    TkSlice[CurTask] := TkSlice[CurTask] + SliceMinT;
+    If TkSlice[CurTask] > SliceMaxT Then TkSlice[CurTask] := SliceMaxT;
+  End;
   SwitchTo(NextTask);
 End;
 
@@ -9172,6 +9753,12 @@ Begin
   For K := MaxTasks - 1 DownTo 1 Do
     If TkUsed[K] = 0 Then T := K;
   If T < 0 Then Exit;
+  { THREADS= : nombre maximal de taches du systeme }
+  If NTasks >= ThreadsMax Then
+  Begin
+    KSerLog('THREADS=' + IntStr(ThreadsMax) + ' : nombre maximal de fils atteint.');
+    Exit;
+  End;
   S := StackTop And Not 15;
   MemL[0:S - 4] := LongInt(@TaskStart);
   MemL[0:S - 8] := 0;
@@ -9193,12 +9780,14 @@ Begin
   end;
   TkSkip[T] := 0;
   TkLastRun[T] := Ticks;
+  TkSlice[T] := SliceMinT;
   TkUsed[T] := 1;
   Inc(NTasks);
   asm
     sti
   end;
   NewTask := T;
+  If Proc >= 0 Then TraceEv(2, 1, 'fil ' + IntStr(Tid) + ' de ' + Procs[Proc].Name);
 End;
 
 { Demarrer le fil 1 d'un processus charge }
@@ -9219,7 +9808,9 @@ Begin
   End;
   DbgArm := 0;
   Ok := NewTask(Pid, ProcEntry[Pid], 0, ProcStack[Pid], 0, 1) >= 0;
-  If Not Ok Then Procs[Pid].Running := False;
+  If Not Ok Then Procs[Pid].Running := False
+  Else TraceEv(1, 1, 'debut ' + Procs[Pid].Name + ' (PID ' + IntStr(Procs[Pid].Serial) + ')');
+  TrapLogFlush;
   StartProcess := Ok;
 End;
 
@@ -9231,6 +9822,7 @@ Begin
   For K := 1 To MaxTasks - 1 Do
     If (K <> CurTask) And (TkUsed[K] = 1) And (TkProc[K] = CurProc) Then Others := True;
   If (Not Others) Or (TkTid[CurTask] = 1) Then KillCurrentProcess(Code);
+  TraceEv(2, 2, 'fin du fil ' + IntStr(TkTid[CurTask]) + ' code ' + IntStr(Code));
   asm
     cli
   end;
@@ -9248,6 +9840,7 @@ Var Pid, I : LongInt;
 Begin
   Pid := CurProc;
   If Pid < 0 Then Exit;
+  TraceEv(1, 2, 'fin ' + Procs[Pid].Name + ' code ' + IntStr(Code));
   { debogueur qui se termine : ses programmes debogues aussi }
   For I := 0 To MaxProcs - 1 Do
     If Procs[I].Used And Procs[I].Running And (Procs[I].DbgOwner = Pid + 1) And (I <> Pid) Then KillOther(I, 1);
@@ -10364,6 +10957,115 @@ Begin
           KrnTaskCtl := Ord(FsaTgt[P1] <> '');
         End;
    97 : If P2 <> 0 Then KrnTaskCtl := FsaSet(P1, PStr(P2)) Else KrnTaskCtl := 15;
+   { 109 : commande TRACE (ASCIIZ en P1) ; rend 0 ou 87 }
+   109 : If P1 <> 0 Then KrnTaskCtl := TraceCmd(PStr(P1)) Else KrnTaskCtl := 87;
+   { 110 : etat du tracage en P1 (60 octets) : +0 actif, +4 PID (0 tous),
+           +8 capacite, +12 evenements gardes, +16 total, +20 TRACEBUF,
+           +24 masque des codes (8 x 32 bits), +56 suspendu ; rend actif }
+   110 : Begin
+           If P1 <> 0 Then
+           Begin
+             MemL[0:P1] := Ord(TrcOn); MemL[0:P1 + 4] := TrcPid;
+             MemL[0:P1 + 8] := TrcCap; MemL[0:P1 + 12] := TrcCount;
+             MemL[0:P1 + 16] := TrcTotal; MemL[0:P1 + 20] := TrcUnits;
+             For K := 0 To 7 Do MemL[0:P1 + 24 + K * 4] := TrcMask[K];
+             MemL[0:P1 + 56] := Ord(TrcSusp);
+           End;
+           KrnTaskCtl := Ord(TrcOn);
+         End;
+   { 111 : evenement P1 (0 = le plus recent) en P2 (64 octets) ; rend le
+           nombre d'evenements gardes }
+   111 : Begin
+           If (P1 >= 0) And (P1 < TrcCount) And (P2 <> 0) And (TrcBuf <> 0) Then
+           Begin
+             S := TrcBuf + ((TrcHead - 1 - P1 + 2 * TrcCap) Mod TrcCap) * 64;
+             For K := 0 To 15 Do MemL[0:P2 + K * 4] := MemL[0:S + K * 4];
+           End;
+           KrnTaskCtl := TrcCount;
+         End;
+   { 112 : THREADS= et TIMESLICE= en P1 (20 octets) : +0 THREADS, +4
+           tranche minimale (ms), +8 maximale, +12 fils actifs, +16 limite
+           du noyau ; rend THREADS }
+   112 : Begin
+           If P1 <> 0 Then
+           Begin
+             MemL[0:P1] := ThreadsMax; MemL[0:P1 + 4] := SliceMinMs;
+             MemL[0:P1 + 8] := SliceMaxMs; MemL[0:P1 + 12] := NTasks;
+             MemL[0:P1 + 16] := MaxTasks;
+           End;
+           KrnTaskCtl := ThreadsMax;
+         End;
+   { 113 : TRAPDUMP= en P1 (P2 octets) ; rend les drapeaux (1 ON, 2 R0/HF,
+           4 EF, 8 LS) ; P3 <> 0 : nouvelle valeur (ASCIIZ), rend -1 si
+           elle n'est pas valable }
+   113 : Begin
+           If P3 <> 0 Then
+             If Not TrapDumpCfg(PStr(P3)) Then
+             Begin
+               KrnTaskCtl := -1;
+               Exit;
+             End;
+           If (P1 <> 0) And (P2 > 0) Then PutPStr(P1, TrapCfg, P2);
+           KrnTaskCtl := TrapDF;
+         End;
+   { 114 : relire C:\SETVER.DAT ; rend le nombre d'entrees }
+   114 : Begin
+           SvLoad;
+           KrnTaskCtl := SvCount;
+         End;
+   { 115 : supprimer le fichier P1 (ASCIIZ) sans passer par DELDIR ;
+           rend 0 ou le code d'erreur }
+   115 : Begin
+           DelForce := True;
+           K := DeleteFileA(P1);
+           DelForce := False;
+           If K <> 0 Then KrnTaskCtl := 0 Else KrnTaskCtl := LastError;
+         End;
+   { 116 : SHARE : P1 = 1 activer (P2 = /F espace, P3 = /L verrous ; 0 :
+           valeur par defaut), P1 = 0 desactiver, autre : lire ; P2 (si P1
+           n'est pas 1) recoit +0 espace, +4 verrous, +8 verrous poses,
+           +12 fichiers ouverts, +16 espace utilise ; rend 1 si actif }
+   116 : Begin
+           If P1 = 1 Then
+           Begin
+             If P2 > 0 Then ShareSpace := P2;
+             If P3 > 0 Then ShareLocks := P3;
+             If ShareLocks > 256 Then ShareLocks := 256;
+             ShareOn := True;
+             KLog('SHARE actif : /F:' + IntStr(ShareSpace) + ' /L:' + IntStr(ShareLocks));
+           End
+           Else If P1 = 0 Then ShareOn := False
+           Else If P2 <> 0 Then
+           Begin
+             J := 0; M := 0;
+             For K := 0 To MaxFiles - 1 Do
+               If Files[K].Used And Not Files[K].IsCon And Not Files[K].IsNul And Not Files[K].IsPrn Then
+               Begin
+                 Inc(J);
+                 M := M + Length(Files[K].Name) + 11;
+               End;
+             MemL[0:P2] := ShareSpace; MemL[0:P2 + 4] := ShareLocks;
+             MemL[0:P2 + 8] := LkUsed; MemL[0:P2 + 12] := J; MemL[0:P2 + 16] := M;
+           End;
+           KrnTaskCtl := Ord(ShareOn);
+         End;
+   { 117 : verrouiller (119 : deverrouiller) la region P2, longueur P3, du
+           fichier de poignee noyau P1 ; rend 0, 6, 33, 36 ou 158 }
+   117 : KrnTaskCtl := LockRegion(P1, P2, P3, True);
+   119 : KrnTaskCtl := LockRegion(P1, P2, P3, False);
+   { 118 : P1 = -1 : nombre d'entrees de la table des fichiers ; sinon
+           fichier ouvert numero P1 : nom en P2 (P3 octets), rend -1 (libre)
+           ou acces (bits 0-1) + partage (bits 2-3) * 4 + PID * 256 }
+   118 : If P1 = -1 Then KrnTaskCtl := MaxFiles
+         Else If (P1 < 0) Or (P1 >= MaxFiles) Then KrnTaskCtl := -1
+         Else If Not Files[P1].Used Or Files[P1].IsCon Or Files[P1].IsNul Or Files[P1].IsPrn Then KrnTaskCtl := -1
+         Else
+         Begin
+           If (P2 <> 0) And (P3 > 0) Then PutPStr(P2, Files[P1].Name, P3);
+           K := 0;
+           If (Files[P1].Owner >= 0) And (Files[P1].Owner < MaxProcs) Then K := Procs[Files[P1].Owner].Serial;
+           KrnTaskCtl := (Files[P1].ShAcc And 3) + (Files[P1].ShMode And 3) * 4 + K * 256;
+         End;
   End;
 End;
 
@@ -10883,7 +11585,12 @@ End;
 Function FreeLibrary(H : LongInt) : LongInt;
 Begin
   { les DLL restent residentes (memoire partagee) }
-  If ModuleOfHandle(H) >= 0 Then FreeLibrary := 1 Else FreeLibrary := 0;
+  If ModuleOfHandle(H) >= 0 Then
+  Begin
+    FreeLibrary := 1;
+    TraceEv(3, 2, 'liberation ' + HexStr(H, 8));
+  End
+  Else FreeLibrary := 0;
 End;
 
 Function GetModuleFileNameA(H, Buf, Size : LongInt) : LongInt;
@@ -11055,6 +11762,19 @@ Var K : LongInt;
 Begin
   MaxWaitSec := 3; MaxWaitBoosts := 0;
   MemManFlags := 1 Or 8;          { SWAP,PROTECT (valeur d'OS/2 Warp) }
+  { THREADS, TIMESLICE (30 ms fixes sans la ligne), TRACE, TRAPDUMP,
+    SHARE (inactif ; valeurs de SHARE de DOS : /F:2048 /L:20) }
+  ThreadsMax := MaxTasks;
+  SliceMinMs := 30; SliceMaxMs := 30; SliceMinT := 3; SliceMaxT := 3;
+  For K := 0 To MaxTasks - 1 Do TkSlice[K] := 3;
+  TrcOn := False; TrcSusp := False; TrcPid := 0; TrcBuf := 0; TrcCap := 0;
+  TrcHead := 0; TrcCount := 0; TrcTotal := 0; TrcUnits := 4;
+  For K := 0 To 7 Do TrcMask[K] := 0;
+  TrapDF := 0; TrapDrvSys := 'C'; TrapDrvExc := 'C'; TrapDrvLog := 'C'; TrapCfg := '';
+  TrapLogN := 0;
+  SvCount := 0;
+  ShareOn := False; ShareSpace := 2048; ShareLocks := 20; LkUsed := 0;
+  DelForce := False; KOpenShare := 3;
   For K := 0 To 3 Do
   Begin
     ComBaud[K] := 9600; ComData[K] := 8; ComStop[K] := 10;
@@ -11068,14 +11788,120 @@ Begin
   ModeCp := 0; ModePrepCnt := 0; ModePrep[0] := 0; ModePrep[1] := 0;
 End;
 
+{ TRAPDUMP=element [element...] (separes par des espaces ou des ;) :
+    ON[,X:]  cliche de toute trappe (programme ou systeme) X:\TRAPDUMP.nnn
+    OFF      aucun cliche
+    R0[,X:]  cliche des trappes du code du systeme (noyau, DLL, pilotes)
+    HF,X:    erreur grave du systeme : comme R0 ; pas de cliche lors d'un
+             redemarrage manuel
+    EF,X:    cliche des exceptions des programmes (violations d'acces...)
+    LS,X:    alertes et erreurs internes (messages SYSnnnn du noyau)
+             ajoutees a X:\TRAPLOG.TXT
+  X: par defaut : C:. Rend False si un element n'est pas reconnu. }
+Function TrapDumpCfg(A : String) : Boolean;
+Var W, T, K : String; I, F : LongInt; D : Char; Bad : Boolean;
+Begin
+  TrapDumpCfg := False;
+  A := UpStr(Trim(A));
+  For I := 1 To Length(A) Do
+    If A[I] = ';' Then A[I] := ' ';
+  W := A + ' '; F := 0; Bad := False;
+  While W <> '' Do
+  Begin
+    I := Pos(' ', W);
+    T := Copy(W, 1, I - 1);
+    W := Copy(W, I + 1, 255);
+    If T = '' Then Continue;
+    K := T; D := 'C';
+    If Pos(',', T) > 0 Then
+    Begin
+      K := Copy(T, 1, Pos(',', T) - 1);
+      T := Copy(T, Pos(',', T) + 1, 255);
+      If (Length(T) >= 1) And (T[1] In ['A'..'Z']) And ((Length(T) = 1) Or ((Length(T) = 2) And (T[2] = ':'))) Then
+        D := T[1]
+      Else Bad := True;
+    End;
+    If K = 'ON' Then Begin F := F Or 1; TrapDrvSys := D; TrapDrvExc := D; End
+    Else If K = 'OFF' Then F := 0
+    Else If (K = 'R0') Or (K = 'HF') Then Begin F := F Or 2; TrapDrvSys := D; End
+    Else If K = 'EF' Then Begin F := F Or 4; TrapDrvExc := D; End
+    Else If K = 'LS' Then Begin F := F Or 8; TrapDrvLog := D; End
+    Else Bad := True;
+  End;
+  If Bad Then Exit;
+  TrapDF := F;
+  TrapCfg := Copy(A, 1, 80);
+  TrapDumpCfg := True;
+End;
+
+{ SETVER : table C:\SETVER.DAT (lignes NOM.EXT n.nn ; ; commentaire) }
+Procedure SvLoad;
+Var Buf, Size, I, P, V : LongInt; Line, N : String; C : Char;
+
+  Procedure SvLine;
+  Var K, Ma, Mi : LongInt; T : String;
+  Begin
+    Line := UpStr(Trim(Line));
+    If (Line = '') Or (Line[1] = ';') Or (SvCount >= 64) Then Exit;
+    K := Pos(' ', Line);
+    If K = 0 Then Exit;
+    N := Copy(Line, 1, K - 1);
+    T := Trim(Copy(Line, K + 1, 255));
+    K := Pos('.', T);
+    If (K < 2) Or (Length(N) > 12) Then Exit;
+    Ma := 0; Mi := 0;
+    For P := 1 To K - 1 Do
+      If T[P] In ['0'..'9'] Then Ma := Ma * 10 + Ord(T[P]) - 48 Else Exit;
+    For P := K + 1 To Length(T) Do
+      If T[P] In ['0'..'9'] Then Mi := Mi * 10 + Ord(T[P]) - 48 Else Exit;
+    If (Ma < 2) Or (Ma > 9) Or (Mi > 99) Then Exit;
+    SvName[SvCount] := N;
+    SvVer[SvCount] := Ma + Mi * 256;
+    Inc(SvCount);
+  End;
+
+Begin
+  SvCount := 0;
+  Buf := ReadWholeFile('C:\SETVER.DAT', Size);
+  If Buf = 0 Then Exit;
+  Line := '';
+  For I := 0 To Size - 1 Do
+  Begin
+    C := Chr(Mem[0:Buf + I]);
+    If (C = #13) Or (C = #10) Then
+    Begin
+      SvLine;
+      Line := '';
+    End
+    Else If (C <> #26) And (Length(Line) < 250) Then Line := Line + C;
+  End;
+  SvLine;
+  KFree(Buf);
+  V := 0;
+End;
+
+{ tampon de tracage (TRACEBUF= : tranches de 4 Ko) }
+Procedure TrcAlloc;
+Begin
+  TrcCap := TrcUnits * 64;
+  TrcBuf := KAlloc(TrcCap * 64);
+  If TrcBuf = 0 Then
+  Begin
+    TrcCap := 0;
+    KLog('SYS1722: TRACEBUF : memoire insuffisante pour le tampon de tracage.');
+  End;
+  TrcHead := 0; TrcCount := 0;
+End;
+
 { CONFIG.SYS : PROTSHELL=, LIBPATH=, IFS=, COUNTRY=, RUN=, CODEPAGE=,
-  DUMPPROCESS=, MAXWAIT=, MEMMAN=, SET NOM=VALEUR ; les
+  DUMPPROCESS=, MAXWAIT=, MEMMAN=, THREADS=, TIMESLICE=, TRACE=,
+  TRACEBUF=, TRAPDUMP=, SET NOM=VALEUR ; les
   autres lignes (DEVICE=, BUFFERS=...) sont acceptees sans effet }
 Procedure ReadConfigSys;
 Var Buf, Size, I, P : LongInt; Line, U : String; C : Char;
 
   Procedure DoLine;
-  Var V, K, Bad : LongInt; W, T : String;
+  Var V, K, Bad, J : LongInt; W, T : String;
   Begin
     Line := Trim(Line);
     U := UpStr(Line);
@@ -11167,6 +11993,70 @@ Var Buf, Size, I, P : LongInt; Line, U : String; C : Char;
       End;
       If Bad = 0 Then MemManFlags := V Or $100
       Else KLog('SYS1721: ' + Line + ' : option non valable (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 8) = 'THREADS=' Then
+    Begin
+      { THREADS=x : 64 a 4095 fils (limite a MaxTasks taches) }
+      W := Trim(Copy(U, 9, 255));
+      V := 0; Bad := 0;
+      If W = '' Then Bad := 1;
+      For K := 1 To Length(W) Do
+        If W[K] In ['0'..'9'] Then V := V * 10 + Ord(W[K]) - 48 Else Bad := 1;
+      If (Bad = 0) And (V >= 64) And (V <= 4095) Then
+      Begin
+        If V > MaxTasks Then
+        Begin
+          KSerLog('THREADS=' + W + ' : OS2-Zero gere au plus ' + IntStr(MaxTasks) + ' taches.');
+          V := MaxTasks;
+        End;
+        ThreadsMax := V;
+      End
+      Else KLog('SYS1721: THREADS=' + W + ' : valeur non valable, 64 a 4095 (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 10) = 'TIMESLICE=' Then
+    Begin
+      { TIMESLICE=x[,y] : x >= 32 ms, x <= y <= 65536 ms }
+      W := Trim(Copy(U, 11, 255));
+      If Pos(',', W) = 0 Then W := W + ',' + W;
+      T := Trim(Copy(W, Pos(',', W) + 1, 255));
+      W := Trim(Copy(W, 1, Pos(',', W) - 1));
+      V := 0; K := 0; Bad := 0;
+      If (W = '') Or (T = '') Then Bad := 1;
+      For J := 1 To Length(W) Do
+        If W[J] In ['0'..'9'] Then V := V * 10 + Ord(W[J]) - 48 Else Bad := 1;
+      For J := 1 To Length(T) Do
+        If T[J] In ['0'..'9'] Then K := K * 10 + Ord(T[J]) - 48 Else Bad := 1;
+      If (Bad = 0) And (V >= 32) And (K >= V) And (K <= 65536) Then
+      Begin
+        SliceMinMs := V; SliceMaxMs := K;
+        SliceMinT := (V + 5) Div 10; SliceMaxT := (K + 5) Div 10;
+        If SliceMinT < 1 Then SliceMinT := 1;
+        If SliceMaxT < SliceMinT Then SliceMaxT := SliceMinT;
+        For J := 0 To MaxTasks - 1 Do TkSlice[J] := SliceMinT;
+      End
+      Else KLog('SYS1721: TIMESLICE=' + W + ',' + T + ' : valeurs non valables, x >= 32 et x <= y <= 65536 (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 9) = 'TRACEBUF=' Then
+    Begin
+      { TRACEBUF=x : tampon de tracage de x tranches de 4 Ko (1 a 63) }
+      W := Trim(Copy(U, 10, 255));
+      V := 0; Bad := 0;
+      If W = '' Then Bad := 1;
+      For K := 1 To Length(W) Do
+        If W[K] In ['0'..'9'] Then V := V * 10 + Ord(W[K]) - 48 Else Bad := 1;
+      If (Bad = 0) And (V >= 1) And (V <= 63) Then TrcUnits := V
+      Else KLog('SYS1721: TRACEBUF=' + W + ' : valeur non valable, 1 a 63 (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 6) = 'TRACE=' Then
+    Begin
+      { TRACE=ON|OFF[,codes] : comme la commande TRACE }
+      If TraceCmd(Trim(Copy(U, 7, 255))) <> 0 Then
+        KLog('SYS1721: ' + Line + ' : parametre non valable (ligne ignoree).');
+    End
+    Else If Copy(U, 1, 9) = 'TRAPDUMP=' Then
+    Begin
+      If Not TrapDumpCfg(Trim(Copy(U, 10, 255))) Then
+        KLog('SYS1721: ' + Line + ' : parametre non valable (ligne ignoree).');
     End
     Else If Copy(U, 1, 4) = 'SET ' Then
     Begin
@@ -12402,7 +13292,7 @@ Begin
   PutPStr(LongInt(@VmCwdBuf), Name, 256);
   Acc := LongInt($80000000);
   If Wr Then Acc := Acc Or $40000000;
-  H := CreateFileA(LongInt(@VmCwdBuf), Acc, 3, 0, Disp, $80, 0);
+  H := CreateFileA(LongInt(@VmCwdBuf), Acc, KOpenShare, 0, Disp, $80, 0);
   If (H = 0) Or (H = -1) Then H := INVALID_HANDLE;
   KOpenFile := H;
 End;
@@ -12540,6 +13430,141 @@ Begin
   CloseHandle(DumpH);
   KLog('DUMPPROCESS : ' + Procs[CurProc].Name + ' -> ' + Name);
   DumpBusy := False;
+End;
+
+{ ==================================================================== }
+{ TRAPDUMP : cliche du systeme lors d'une trappe                        }
+{ ==================================================================== }
+{ TRAPDUMP=ON|R0|HF|EF|LS[,X:] (CONFIG.SYS, voir TrapDumpCfg) : lors d'une
+  trappe, le noyau ecrit X:\TRAPDUMP.nnn (le premier libre) : la trappe,
+  les registres, le code et la pile, puis l'etat du systeme (processus,
+  taches, modules, memoire) et les 32 derniers evenements du tampon de
+  TRACE (s'il est actif). Une trappe du code du systeme (noyau, DLL,
+  pilotes : EIP hors de l'image d'un programme, ou sans processus) est
+  prise par ON, R0 et HF ; l'exception d'un programme par ON et EF.
+  LS : les alertes du noyau (messages SYSnnnn) sont ajoutees a
+  X:\TRAPLOG.TXT au lancement du programme suivant ou a la trappe. }
+Procedure TrapLogFlush;
+Var H, I : LongInt; T : Array[0..7] Of Word;
+Begin
+  If (TrapLogN = 0) Or DumpBusy Or ((TrapDF And 8) = 0) Then Exit;
+  DumpBusy := True;
+  DumpH := KOpenFile(TrapDrvLog + ':\TRAPLOG.TXT', True, 4);     { OPEN_ALWAYS }
+  If DumpH <> INVALID_HANDLE Then
+  Begin
+    SetFilePointer(DumpH, 0, 0, 2);
+    GetLocalTime(LongInt(@T));
+    For I := 0 To TrapLogN - 1 Do
+      DumpLn(IntStr(T[0]) + '-' + DumpD2(T[1]) + '-' + DumpD2(T[3]) + ' ' + DumpD2(T[4]) + ':' +
+             DumpD2(T[5]) + ':' + DumpD2(T[6]) + '  ' + TrapLogQ[I]);
+    CloseHandle(DumpH);
+  End;
+  TrapLogN := 0;
+  DumpBusy := False;
+  H := 0;
+End;
+
+Procedure TrapDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0 : LongInt; Nm : String);
+Var D : Char; Name, S, Mj : String; I, K, N, A, Sys : LongInt; T : Array[0..7] Of Word;
+Begin
+  If TrapDF = 0 Then Exit;
+  { trappe du code du systeme ou d'un programme }
+  Sys := 1;
+  If (CurProc >= 0) And (((Eip >= ProcWinBase) And (Eip < ProcWinBase + Procs[CurProc].ImageSize)) Or
+     ((Procs[CurProc].ImgBase <> 0) And (Eip >= Procs[CurProc].ImgBase) And
+      (Eip < Procs[CurProc].ImgBase + Procs[CurProc].ImageSize))) Then Sys := 0;
+  If (TrapDF And 8) <> 0 Then
+  Begin
+    If CurProc >= 0 Then S := Procs[CurProc].Name Else S := 'systeme';
+    If TrapLogN < 16 Then
+    Begin
+      TrapLogQ[TrapLogN] := 'TRAP ' + HexStr(Vec, 4) + ' (' + Nm + ') dans ' + S + ' EIP=' + HexStr(Eip, 8) +
+                            ' CR2=' + HexStr(FaultAdr, 8);
+      Inc(TrapLogN);
+    End;
+    TrapLogFlush;
+  End;
+  If ((TrapDF And 1) <> 0) Or (((TrapDF And 2) <> 0) And (Sys = 1)) Then D := TrapDrvSys
+  Else If ((TrapDF And 4) <> 0) And (Sys = 0) Then D := TrapDrvExc
+  Else Exit;
+  If ((TrapDF And 1) <> 0) And (Sys = 0) Then D := TrapDrvExc;
+  If DumpBusy Then Exit;
+  DumpBusy := True;
+  DumpH := INVALID_HANDLE;
+  I := 1;
+  While (DumpH = INVALID_HANDLE) And (I <= 999) Do
+  Begin
+    Name := IntStr(I);
+    While Length(Name) < 3 Do Name := '0' + Name;
+    Name := D + ':\TRAPDUMP.' + Name;
+    DumpH := KOpenFile(Name, True, 1);            { CREATE_NEW : le premier libre }
+    Inc(I);
+  End;
+  If DumpH = INVALID_HANDLE Then
+  Begin
+    DumpBusy := False;
+    KSerLog('TRAPDUMP : impossible de creer TRAPDUMP.nnn sur ' + D + ':');
+    Exit;
+  End;
+  GetLocalTime(LongInt(@T));
+  DumpLn('OS2-Zero - cliche de la trappe (TRAPDUMP=' + TrapCfg + ')');
+  DumpLn('==================================================');
+  DumpLn('Date       : ' + IntStr(T[0]) + '-' + DumpD2(T[1]) + '-' + DumpD2(T[3]) + ' ' +
+         DumpD2(T[4]) + ':' + DumpD2(T[5]) + ':' + DumpD2(T[6]));
+  If Sys = 1 Then DumpLn('Genre      : trappe du code du systeme (noyau, DLL ou pilote)')
+  Else DumpLn('Genre      : exception d''un programme');
+  If CurProc >= 0 Then
+    DumpLn('Processus  : ' + Procs[CurProc].Name + '  (PID ' + IntStr(Procs[CurProc].Serial) + ', tache ' +
+           IntStr(CurTask) + ', fil ' + IntStr(TkTid[CurTask]) + ')')
+  Else DumpLn('Processus  : aucun (noyau)');
+  DumpLn('TRAP ' + HexStr(Vec, 4) + ' (' + Nm + ')  ERRCD=' + HexStr(Err, 4));
+  DumpLn('EIP=' + HexStr(Eip, 8) + '  CR2=' + HexStr(FaultAdr, 8) + '  module ' + HexStr(KrnModuleFromAddr(Eip), 8));
+  DumpLn('EAX=' + HexStr(MemL[0:F + 32], 8) + ' EBX=' + HexStr(MemL[0:F + 20], 8) +
+         ' ECX=' + HexStr(MemL[0:F + 28], 8) + ' EDX=' + HexStr(MemL[0:F + 24], 8));
+  DumpLn('ESI=' + HexStr(MemL[0:F + 8], 8) + ' EDI=' + HexStr(MemL[0:F + 4], 8) +
+         ' EBP=' + HexStr(Ebp0, 8) + ' ESP=' + HexStr(Esp0, 8));
+  DumpLn('');
+  DumpLn('Pile (depuis ESP) :');
+  For K := 0 To 7 Do
+    If DumpAdrOk(Esp0 + K * 16, 16) Or ((Esp0 + K * 16 >= $1000) And (Esp0 + K * 16 + 16 <= MemUseKb * 1024)) Then
+    Begin
+      S := HexStr(Esp0 + K * 16, 8) + ' ';
+      For I := 0 To 3 Do S := S + ' ' + HexStr(MemL[0:Esp0 + K * 16 + I * 4], 8);
+      DumpLn(S);
+    End;
+  DumpLn('');
+  DumpLn('Processus :');
+  For I := 0 To MaxProcs - 1 Do
+    If Procs[I].Used Then
+      DumpLn('  PID ' + IntStr(Procs[I].Serial) + '  ' + Procs[I].Name + '  session ' + IntStr(Procs[I].Sess) +
+             '  ' + Procs[I].Path);
+  N := 0;
+  For I := 0 To MaxTasks - 1 Do
+    If TkUsed[I] = 1 Then Inc(N);
+  DumpLn('Taches     : ' + IntStr(N) + ' actives (THREADS=' + IntStr(ThreadsMax) + ', TIMESLICE=' +
+         IntStr(SliceMinMs) + ',' + IntStr(SliceMaxMs) + ')');
+  DumpLn('Memoire    : ' + IntStr(MemUseKb) + ' Ko geres');
+  DumpLn('');
+  If TrcCount > 0 Then
+  Begin
+    DumpLn('Derniers evenements de TRACE (du plus recent au plus ancien) :');
+    N := TrcCount;
+    If N > 32 Then N := 32;
+    For K := 0 To N - 1 Do
+    Begin
+      A := TrcBuf + ((TrcHead - 1 - K + TrcCap * 2) Mod TrcCap) * 64;
+      S := '';
+      For I := 1 To Mem[0:A + 10] Do S := S + Chr(Mem[0:A + 19 + I]);
+      If (Mem[0:A + 8] >= 1) And (Mem[0:A + 8] <= TrcMaxMaj) Then Mj := TrcNames[Mem[0:A + 8]]
+      Else Mj := IntStr(Mem[0:A + 8]);
+      DumpLn('  ' + IntStr(MemL[0:A]) + '  ' + Mj + '.' + IntStr(Mem[0:A + 9]) + '  PID ' +
+             IntStr(MemL[0:A + 12]) + '  ' + S);
+    End;
+  End
+  Else DumpLn('(tampon de TRACE vide ou tracage inactif)');
+  CloseHandle(DumpH);
+  DumpBusy := False;
+  KSerLog('TRAPDUMP : cliche ecrit dans ' + Name);
 End;
 
 { unites presentes : C:, volumes IFS (et A: avec une disquette) }
@@ -14646,7 +15671,7 @@ Var E : LongInt;
 Begin
   E := LastError;
   Case E Of
-    2, 3, 4, 5, 6, 8, 15, 16, 17, 18, 32, 80 : ;
+    2, 3, 4, 5, 6, 8, 15, 16, 17, 18, 32, 33, 36, 80 : ;
     183 : E := 80;
     145 : E := 5;
   Else
@@ -15216,6 +16241,7 @@ Begin
   Path := VmFullPath(PStr(VmPtr(fDs, fEdx)));
   { APPEND /X:ON : programme cherche aussi dans les repertoires d'APPEND }
   If VmAppX Then Path := VmAppOpen(PStr(VmPtr(fDs, fEdx)), Path);
+  TraceEv(7, 2, 'execution ' + Path);
   Pb := VmPtr(fEs, fEbx);
   If AL = 3 Then
   Begin
@@ -16522,8 +17548,21 @@ Begin
     End;
     $30 :
     Begin
-      { DOS 5.00, comme les sessions DOS d'OS/2 (DOS_VERSION) }
-      VS(fEax, $0005);
+      { DOS 5.00, comme les sessions DOS d'OS/2 (DOS_VERSION), ou la
+        version de la table de SETVER pour ce programme (nom du MCB de
+        son PSP) }
+      N := 0;
+      If (SvCount > 0) And (VmCurPsp > 0) Then
+      Begin
+        Path := '';
+        For P := 0 To 7 Do
+          If (Mem[0:McbA(VmCurPsp - 1) + 8 + P] > 32) And (Length(Path) = P) Then
+            Path := Path + UpCase(Chr(Mem[0:McbA(VmCurPsp - 1) + 8 + P]));
+        For P := 0 To SvCount - 1 Do
+          If (Path <> '') And ((SvName[P] = Path) Or (Copy(SvName[P], 1, Length(Path) + 1) = Path + '.')) Then N := SvVer[P];
+      End;
+      If N = 0 Then N := $0005;
+      VS(fEax, N);
       If AL = 1 Then VS(fEbx, $0000) Else VS(fEbx, $FF00);
       VS(fEcx, 0);
     End;
@@ -16583,7 +17622,15 @@ Begin
         Path := VmAppOpen(PStr(VmPtr(fDs, fEdx)), Path);
         PutPStr(VmTmp, Path, 256);
       End;
+      { bits 4-6 : partage (SHARE) ; compatibilite et "aucun refus" :
+        tout permis, 1 refus total, 2 refus d'ecriture, 3 refus de lecture }
+      Case (AL Shr 4) And 7 Of
+        1 : KOpenShare := 0;
+        2 : KOpenShare := 1;
+        3 : KOpenShare := 2;
+      End;
       VmOpenH(Path, AL, 3);
+      KOpenShare := 3;
     End;
     $5A :
     Begin
@@ -16819,7 +17866,20 @@ Begin
       VS(fEbx, $0D01);
       VSH(fEcx, 1);
     End;
-    $5C : ;
+    { verrouiller (AL = 0) / deverrouiller (AL = 1) CX:DX, longueur SI:DI }
+    $5C :
+    Begin
+      S := VmSftOf(VR(fEbx));
+      If S < 0 Then VmFail(6)
+      Else If (SftDev[S] = 0) And (AL <= 1) Then
+      Begin
+        N := LockRegion(SftH[S], (VR(fEcx) Shl 16) Or VR(fEdx),
+                        (VR(fEsi) Shl 16) Or VR(fEdi), AL = 0);
+        If N = 158 Then N := 33;
+        If N <> 0 Then VmFail(N);
+      End
+      Else If AL > 1 Then VmFail(1);
+    End;
     $60 :
     Begin
       Path := VmFullPath(PStr(VmPtr(fDs, fEsi)));
@@ -20131,6 +21191,7 @@ Procedure DosStop;
 Var I, Fg : LongInt;
 Begin
   If Not VmOn Then Exit;
+  TraceEv(7, 3, 'fin de la session DOS');
   For I := 0 To VmMaxSft - 1 Do
   Begin
     If (SftRef[I] > 0) And (SftDev[I] = 0) Then CloseHandle(SftH[I]);
@@ -20405,6 +21466,7 @@ Begin
   A := Trim(A);
   If A <> '' Then VmArgs := ' ' + A Else VmArgs := '';
   VmProg := Path;
+  TraceEv(7, 1, 'session DOS : ' + Path);
   VmOn := True;
   VmPid := Pid;
   VmSess := Procs[Pid].Sess;
@@ -25953,6 +27015,8 @@ BEGIN
   SplStep(3);
   ModeInit;
   ReadConfigSys;
+  TrcAlloc;
+  SvLoad;
   SerialConfig;
   { SET BOOTSCREEN=TEXTE : la console plutot que l'ecran de demarrage }
   If SplOn And (EnvFind('BOOTSCREEN') <> 0) Then

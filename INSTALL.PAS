@@ -1112,6 +1112,9 @@ Begin
   Else If (U = 'DIGAUDIO.EXE') Or (U = 'GLTEST.EXE') Or (U = 'MDM.DLL') Or (U = 'SBAUDIO.DLL') Or (U = 'ICHAUDIO.DLL') Or
           (U = 'ESAUDIO.DLL') Or (Pos('.WAV', U) > 0) Or (U = 'NOTATOR.EXE') Or (U = 'NOTATOR.TXT') Or
           (Pos('.SON', U) > 0) Or (Pos('.MID', U) > 0) Or (U = 'MP3PLAY.EXE') Or
+          { Manette de jeu (MANETTE.PAS) ; son pilote GAMEPAD.DLL est dans la
+            base, car le Casse-Brique s'en sert aussi }
+          (U = 'MANETTE.EXE') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or
@@ -1190,6 +1193,13 @@ Begin
             (REXX sous Presentation Manager, exemples C:\PMREXX) }
           (U = 'MAKEINI.EXE') Or (U = 'INI.RC') Or (U = 'INISYS.RC') Or (U = 'MEM.EXE') Or
           (U = 'MODE.EXE') Or (U = 'PATCH.EXE') Or (U = 'PICVIEW.EXE') Or (U = 'PMREXX.EXE') Or
+          { commandes d'OS/2 du systeme de base : SETVER, SHARE, SUBST,
+            UNDELETE, UNPACK, VMDISK, XDFCOPY ; dossier Systeme OS2-Zero :
+            TRACEFMT (tampon de tracage), VIEW (livres .INF, dont
+            CMDREF.INF) ; Developer Kit : QBASIC (exemples C:\QBASIC) }
+          (U = 'SETVER.EXE') Or (U = 'SHARE.EXE') Or (U = 'SUBST.EXE') Or (U = 'UNDELETE.EXE') Or
+          (U = 'UNPACK.EXE') Or (U = 'VMDISK.EXE') Or (U = 'XDFCOPY.EXE') Or (U = 'TRACEFMT.EXE') Or
+          (U = 'VIEW.EXE') Or (Copy(U, Length(U) - 3, 4) = '.INF') Or (U = 'QBASIC.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

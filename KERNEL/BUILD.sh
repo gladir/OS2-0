@@ -184,6 +184,9 @@ echo "== Outils (Free Pascal)"
 # MKPAK : archive UNIPASCL.PAK (dossier UNIPASCAL et ses sous-dossiers ; MAKEISO ne
 # place des fichiers qu'a la racine du CD-ROM), extraite par UniPascal Administration
 "$FPC" -FU"$W/obj" -o"$W/mkpak" "$ROOT/TOOLS/MKPAK.PAS" > "$W/mkpak.log" || { cat "$W/mkpak.log"; exit 1; }
+# IPFC : compilateur IPF -> .INF (documents en ligne lus par VIEW : Reference
+# des commandes CMDREF.INF, Utilisation de VIEW VIEW.INF)
+"$FPC" -FU"$W/obj" -o"$W/ipfc" "$ROOT/TOOLS/IPFC.PAS" > "$W/ipfc.log" || { cat "$W/ipfc.log"; exit 1; }
 
 echo "== Noyau (OS2PC)"
 "$W/os2pc" -COS2BOOT "$HERE/OS2BOOT.PAS" "$W/cd/OS2BOOT"
@@ -306,6 +309,13 @@ echo "== VirtualBox (VBOXGST.DLL), VMware (VMWTOOLS.DLL) et reseau : TCPIP32.DLL
 # hypercalls par KrnVirt 20/21 du noyau) ; le meme source donne sous Linux un essai devant une
 # carte ENA ou un Xen simules : fpc -Mtp DLL/ENA.PAS ; fpc -Mtp DLL/XENNET.PAS
 for B in VBOXGST VMWTOOLS TCPIP32 TLS32 E1000 PCNET ENA XENNET; do "$W/os2pc" -Q "$ROOT/DLL/$B.PAS" "$W/cd/$B.DLL"; done
+# GAMEPAD.DLL (DLL/GAMEPAD.PAS) : pilote USB des manettes de jeu, scrute (sans IRQ) ;
+# controleurs UHCI, OHCI, EHCI (avec ses compagnons) et xHCI, ports racine ; protocoles
+# GIP (Xbox One/Series, ASUS ROG Raikiri Pro), XInput (Xbox 360) et HID ; SET GAMEPAD=TEST
+# presente une tablette ou une souris USB comme manette (essais dans QEMU). Servi a
+# MANETTE.EXE (Manette de jeu, dossier Multimedia) et au Casse-Brique (BREAKOUT.EXE)
+echo "== Manettes de jeu USB : GAMEPAD.DLL"
+"$W/os2pc" -Q "$ROOT/DLL/GAMEPAD.PAS" "$W/cd/GAMEPAD.DLL" > "$W/GAMEPAD.log" 2>&1 || { cat "$W/GAMEPAD.log"; exit 1; }
 echo "== Lecteurs reseau : SMB.IFS (client SMB2 des partages Windows et Samba)"
 "$W/os2pc" -Q "$ROOT/DLL/SMB.PAS" "$W/cd/SMB.IFS"
 echo "== Dossiers partages de VirtualBox : VBOXSF.IFS (HGCM VBoxSharedFolders du VMMDev)"
@@ -490,6 +500,15 @@ Exemples MATH "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB
 echo "== GW-BASIC (OS2PC : APPS/GWBASIC.PAS, du depot GWBASIC-0)"
 "$W/os2pc" -Q "$ROOT/APPS/GWBASIC.PAS" "$W/cd/GWBASIC.EXE" > "$W/GWBASIC.log" 2>&1 || { cat "$W/GWBASIC.log"; exit 1; }
 Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
+# Dossier Developer Kit : QBASIC (APPS/QBASIC.PAS), environnement QBasic sur
+# Presentation Manager : editeur plein ecran bleu (menus Fichier, Edition,
+# Affichage, Recherche, Execution, Debogage, Options, Aide), interpreteur
+# structure (SUB/FUNCTION, SELECT CASE, DO/LOOP, TYPE), SCREEN 12/13 dans une
+# image en memoire, options /B /EDITOR /G /H /MBF /NOHI /RUN ; exemples
+# IMAGE/QBASIC (.BAS) dans C:\QBASIC
+echo "== QBASIC (OS2PC : APPS/QBASIC.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/QBASIC.PAS" "$W/cd/QBASIC.EXE" > "$W/QBASIC.log" 2>&1 || { cat "$W/QBASIC.log"; exit 1; }
+Exemples QBASIC "$ROOT"/IMAGE/QBASIC/*.BAS
 # Dossier Developer Kit : MASM (MASM.PAS de la racine, compile par la boucle
 # des commandes), macro assembleur 8086 compatible MASM 5.x porte du depot
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine
@@ -540,6 +559,16 @@ echo "== PMREXX (OS2PC : APPS/PMREXX.PAS, REXX.PAS de DEV-COOLS sur PM)"
 Exemples PMREXX "$ROOT"/IMAGE/PMREXX/*.CMD
 Exemples PICVIEW "$ROOT"/IMAGE/PICVIEW/*.PIF
 cp "$ROOT"/IMAGE/OS2INI/INI.RC "$ROOT"/IMAGE/OS2INI/INISYS.RC "$W/cd/"
+# Commandes d'OS/2 : VIEW (APPS/VIEW.PAS), visualiseur des documents en ligne
+# .INF/.HLP de l'IPF (table des matieres, index, recherche, liens) ; IPFC
+# compile IMAGE/VIEW/CMDREF.IPF (Reference des commandes : VIEW CMDREF DIR,
+# VIEW /MEM avec SET BOOKSHELF) et VIEW.IPF. SETVER, SHARE, SUBST, UNDELETE,
+# UNPACK, VMDISK, XDFCOPY et TRACEFMT (tampon de TRACE, PM) sont a la racine
+# et compiles avec les autres programmes
+echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
+"$W/os2pc" -Q "$ROOT/APPS/VIEW.PAS" "$W/cd/VIEW.EXE" > "$W/VIEW.log" 2>&1 || { cat "$W/VIEW.log"; exit 1; }
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/CMDREF.IPF" "$W/cd/CMDREF.INF" || exit 1
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/VIEW.IPF" "$W/cd/VIEW.INF" || exit 1
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
@@ -549,7 +578,7 @@ cp "$ROOT/IMAGE/SYSTEM/CONFIG.SYS" "$W/cd/CONFIG.SYS"
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
-for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
+for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 # -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)

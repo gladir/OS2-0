@@ -385,7 +385,7 @@ Begin
   ArCmd('B|132|132|118|67|N|Base|DOSCALLS 320|VIO, KBD, MOU|SESMGR, NLS..');
   ArCmd('B|254|132|118|67|T|R'#130'seau|TCPIP32 (BSD)|TLS32 client|E1000 ENA XEN');
   ArCmd('B|376|132|118|67|Y|Fichiers|HPFS.IFS (43)|NTFS, FAT32|SMB, VBOXSF');
-  ArCmd('B|498|132|118|67|P|Multim'#130'dia|MDM.DLL (MCI)|3 pilotes son|OPENGL 1.1');
+  ArCmd('B|498|132|118|67|P|Multim'#130'dia|MDM.DLL (MCI)|3 pilotes son|OPENGL GAMEPAD');
   ArCmd('Z|4|208|624|103|R|OS2KRNL : noyau 32 bits en anneau 0, PE charg'#130' '#133' 00100000h');
   ArCmd('B|10|226|118|82|R|Chargeurs|PE (OS2PC)|LX (OS/2 2.x)|NE 16 bits|DOS .COM/.EXE');
   ArCmd('B|132|226|118|82|M|T'#131'ches|128 t'#131'ches|64 processus|100 Hz, 30 ms|16 sessions');
@@ -395,7 +395,7 @@ Begin
   ArCmd('B|6|316|306|82|K|Amor'#135'age|CD : OS2BOOT El Torito -> OS2LDR|disque : MBR HDBOOT -> OS2LDR|O' +
     'S2LDR : A20, E820, PE, mode prot'#130'g'#130'|CONFIG.SYS : IFS= RUN= PROTSHELL=');
   ArCmd('B|320|316|306|82|K|Mat'#130'riel x86 et machines virtuelles|PIC, PIT 100 Hz, clavier, souris PS' +
-    '/2|ATA/ATAPI, AHCI, disquette 765, COM1|VGA, VBE (BIOSCALL), cartes PCI|VirtualBox, VMware' +
+    '/2|ATA/ATAPI, AHCI, disquette 765, COM1|VGA, VBE (BIOSCALL), PCI, USB|VirtualBox, VMware' +
     ', Xen/AWS, QEMU');
   ArCmd('D|K|158|308|158|316');
   ArCmd('D|K|474|308|474|316');
@@ -482,12 +482,12 @@ Procedure Vue4;
 Begin
   ArCmd('H|Noyau : t'#131'ches, ordonnanceur '#133' 100 Hz et sessions');
   ArCmd('B|6|22|300|112|M|Limites et structures');
-  ArCmd('+|64 processus, 128 t'#131'ches (0 = noyau)|16 sessions ; PID d'#138's 2 (1 = noyau)|pile 256 Ko (ou' +
+  ArCmd('+|64 processus ; THREADS= : 128 t'#131'ches|16 sessions ; PID d'#138's 2 (1 = noyau)|pile 256 Ko (ou' +
     ' SizeOfStackReserve)|NewTask : EFLAGS 202h, FPU initiale|StartProcess : fil 1 du processus' +
     '|Reap : lib'#138're t'#131'ches et sessions');
   ArCmd('B|6|142|300|127|R|IrqTimer (IRQ 0, diviseur 11932)');
   ArCmd('+|pr'#130'empte si EIP dans 400000h-7FFFFFh|ou si CPL = 3 (NE 16 bits, DPMI)|noyau et DLL : jam' +
-    'ais pr'#130'empt'#130's|tranche 3 tops = 30 ms (classe 1 :|  10 ms) ; PM : NoPreempt (KTask 4)|VDM :' +
+    'ais pr'#130'empt'#130's|tranche TIMESLICE= (30 ms par|  d'#130'faut ; classe 1 : 10 ms) ; PM : NoPreempt (KTask 4)|VDM :' +
     ' VmTick (interr. virtuelles)');
   ArCmd('+|Idle : Yield, ou HLT si tout attend');
   ArCmd('B|6|277|300|121|B|CtxSwitch et SwitchTo|pushfd, cli, pushad, FNSAVE (108 o)|'#130'change d''ESP ' +
@@ -539,7 +539,7 @@ Begin
   ArCmd('B|6|22|300|127|R|Interruptions (PIC 8259 remapp'#130')');
   ArCmd('+|IRQ 0  20h horloge PIT 100 Hz|IRQ 1  21h clavier (60h, jeu 1)|IRQ 4  24h COM1 115200 8N1' +
     '|IRQ 6  26h disquette 765 (DMA 2)|IRQ 12 2Ch souris PS/2, molette|masques initiaux F8h et ' +
-    'FFh|disques, CD, r'#130'seau : sans IRQ');
+    'FFh|disques, CD, r'#130'seau, USB : sans IRQ');
   ArCmd('B|6|157|300|112|B|Stockage|IDE PIO 1F0h/170h, LBA 28, rep insw|AHCI (PCI 010601h, BAR5) DM' +
     'A 25h/35h|ATAPI A0h : READ(10) 32 Ko, TUR+SENSE|INT 13h '#130'tendue (cl'#130's USB) : BIOS|disquette : ' +
     '500/1000/250/300 kbit/s|cache CD 16 x 2 Ko, avance 32 Ko');
@@ -606,8 +606,8 @@ Begin
     '00h, KBDCALLS 0C80000h|MOUCALLS 00F40000h, MONCALLS|SESMGR 41, NLS, MSG, QUECALLS|NAMPIPES' +
     ', FKA, RMINFO, LIBUNI');
   ArCmd('B|320|96|306|97|T|R'#130'seau et multim'#130'dia|TCPIP32 29 exp. -> NETREQUEST (ord 1)|  E1000, PCNE' +
-    'T, ENA, XENNET|TLS32 7 exp. : client TLS 1.3 / 1.2|MDM 13 exp. -> AUDIOSTRATEGY (ord. 1)| ' +
-    ' ICHAUDIO, ESAUDIO, SBAUDIO');
+    'T, ENA, XENNET|TLS32 7 exp. : client TLS 1.3 / 1.2|MDM 13 exp. -> AUDIOSTRATEGY (ord. 1)|' +
+    'ICHAUDIO, ESAUDIO, SBAUDIO ; GAMEPAD');
   ArCmd('B|6|200|306|82|Y|Syst'#138'mes de fichiers (.IFS)|HPFS 00E00000h, NTFS 00A60000h|  43 points FS' +
     '_* chacun|SMB (TCPIP32), VBOXSF (HGCM)|appellent FSH_DoVolIO du noyau');
   ArCmd('B|320|200|306|82|K|Compatibilit'#130' et invit'#130'|API16 00FC0000h : OS/2 1.x (NE)|VBOXGST, VMWTOO' +
@@ -801,7 +801,7 @@ Begin
     'FSCTL 8001h : v'#130'rif.');
   ArCmd('A|K|202|63|214|63');
   ArCmd('A|K|410|63|422|63');
-  ArCmd('Z|6|112|620|124|K|Tables du noyau (11b) ; AliasPath : JOIN X:, FSACCESS (DOS)');
+  ArCmd('Z|6|112|620|124|K|Tables du noyau (11b) ; AliasPath : JOIN, SUBST, FSACCESS ; SHARE ; DELDIR');
   ArCmd('B|14|132|196|97|Y|IfsVols[0..25]|Vpfsi 44 o, Vpfsd 64 o|Blk, Ifs, Remote|hVPB = n'#248' de lect' +
     'eur|IfsDrive(chemin)|IfsPrep : nom, CDFSI');
   ArCmd('B|218|132|196|97|M|TBlk (8 au plus)|BlkAta, BlkRam|secteurs du volume|FSH_DoVolIO -> BlkIO' +
@@ -996,7 +996,7 @@ Begin
   ArCmd('B|320|232|306|52|Y|Pilote : AUDIOSTRATEGY (ord. 1)|AC97 (ICH), ES1370, Sound Blaster|DMA d' +
     'e la carte son');
   ArCmd('B|320|292|306|106|K|Particularit'#130's|BATTLE : 5 langues (SET LANGUAGE)|PINBALL : 10 640 lign' +
-    'es, KBDCALLS|OPENGL.DLL : seulement GLTEST|souris : WM_BUTTON1DOWN, MOUSEMOVE|clavier : WM' +
+    'es, KBDCALLS|OPENGL : GLTEST ; GAMEPAD : BREAKOUT|souris : WM_BUTTON1DOWN, MOUSEMOVE|clavier : WM' +
     '_CHAR, touches virtuelles');
   ArCmd('A|P|306|295|314|295|314|115|320|115');
   ArCmd('A|R|306|367|316|367|316|190|320|190');

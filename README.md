@@ -27,7 +27,7 @@ OS2-0 démarre d'un CD-ROM ou d'un disque dur, dans QEMU, VirtualBox (y compris 
 	<li><b>Noyau 32 bits</b> (OS2KRNL) : mode protégé, pagination, tâches préemptives, sessions plein écran et fenêtrées, chargeur de programmes et de DLL 32 bits (PE et LX), programmes 16 bits d'OS/2 1.x (NE) et machine virtuelle DOS en mode V86 (Turbo Pascal 7, BGI, DPMI).</li>
 	<li><b>Systèmes de fichiers</b> : HPFS par défaut, NTFS en lecture, écriture et formatage pour partager ses fichiers avec Windows et Linux, FAT12, FAT16 et FAT32 sur disque dur et clé USB (FAT32.IFS : lecture, écriture, formatage et démarrage), FAT12 sur disquette, ISO 9660 sur CD-ROM, disque virtuel en mémoire ; pilotes IFS chargés par <code>IFS=</code> de CONFIG.SYS.</li>
 	<li><b>Presentation Manager et Workplace Shell</b> : fenêtres, menus, contrôles, GPI, presse-papiers, glisser-déposer, raccourcis, modèles, LaunchPad, carnets Système, Souris, Pays et Langue ; de 640 × 480 en 16 couleurs (VGA) à 1024 × 768 en 16 millions de couleurs (VESA).</li>
-	<li><b>Applications</b> : Explorateur OS2-Zero, Calculatrice, Paint (dessin bitmap), WorDium (traitement de texte : DOCX, PDF, GAT du MonsterBook, correcteur d'orthographe), Excelsior (tableur : XLC, XLS, XLSX, formules, graphiques), Outlink (courrier IMAP, POP3 et SMTP), Navigateur Web, Gestionnaire des tâches, Gestionnaire de périphériques, Audio numérique, Lecteur MP3, Notator for OS2-Zero, Essai OpenGL (OPENGL.DLL, OpenGL 1.1), Client FTP (FTP et SFTP), Client SSH (terminal xterm, SFTP, macros) et Connexion Bureau à distance (RDP vers Windows Server, TLS et NLA) du dossier Outils réseau, North Commander (gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, touches de fonction en bas, visualiseur ASCII et hexadécimal), ScanDisk (vérification et correction des disques, balayage de surface, port de ScanDisk de Pasdows 95), Formatage (disquettes, partitions, espace libre, clés USB, disque virtuel : aperçu du disque cible et progression), Copie de disque (disquettes, partitions et fichiers images) et Outil de migration (OS/2-0 dans une image de disque IMG, VHD, VDI, VMDK ou QCOW2, dans le nuage Amazon Web Services et Oracle Cloud Infrastructure, ou sur une clé USB amorçable) du dossier Système OS2-Zero, Pascal Developer, Astromancie (interprétation de l'astrologie), Onirologie (interprétation des rêves) Générateur de mots croisés (d'après CROSSGEN du dépôt VIE) Générateur de Sodoku (d'après GSODOKU du dépôt VIE) Générateur de labyrinthe (d'après MAKEMAZE du dépôt VIE) et Générateur de Fractal (18 fractales prédéfinies) du dossier Loisirs, Astronomie, Simulateur de planète, Anatomie 3D du système circulatoire, Table des éléments et Dessin de chimie du dossier Science, Maximilien CRM, Sample Accounting, Acrodoc (PDF), News Master, PresentPoint, Bloc-notes, Traducteur de langue (d'après ARGOS-TRANSLATE du dépôt VIE : 22 langues d'origine vers le français, l'anglais ou l'allemand) CorailDRAW (dessin vectoriel d'après CORELDRW du dépôt CloneDRAW) et PhotoEditor (retouche d'images d'après PSP du dépôt CloneDRAW : calques, filtres, rotation, 3D) du dossier Productivité, OS2-Zero Debugger (débogueur graphique dans l'esprit de Turbo Debugger), Web Developer (éditeur de pages Web HTML, ASP, PSP, PHP, CSS et JavaScript dans le genre de HomeSite), SQL Developer (PostgreSQL, MariaDB et MySQL, SQL Server en fichiers .MDF, tables dBASE, CSV, Clarion, Btrieve et MyISAM, dans l'esprit de SSMS), PascalFlow (flux d'automatisation dans l'esprit de Power Automate, enregistrés en Pascal), Visual Pascal (feuilles, contrôles et événements dans l'esprit de Visual Basic 6, programmes en Pascal compilés par OS2PC), GW-BASIC (interpréteur GW-BASIC du dépôt GWBASIC-0 : mode texte, graphiques CGA et EGA, SOUND et PLAY), Pascal/4 Developer (environnement de développement de Pascal/4 : concepteur d'écrans et de formulaires, importation et conversion de programmes ABAP/4), Client GitHub et Client SVN du dossier Developer Kit (aussi dans Outils réseau), Serveur Web (HTTP, HTTPS, PSP, ASP et PHP, console dans le style d'IIS), Serveur Bureau à distance (RDP sur le port 3389, toujours chiffré par TLS et authentifié par NLA : le bureau d'OS/2-0 commandé depuis la Connexion Bureau à distance de Windows ou FreeRDP), Client IRC (Internet Relay Chat : canaux et conversations privées en onglets, TLS, SASL, couleurs de mIRC), Client Usenet (groupes de discussion NNTP : abonnements, articles en fils de discussion, MIME et pièces jointes, TLS, rédaction et réponses), Client Gopher (espace Gopher : menus, textes, recherches, téléchargements, signets) et UniPascal Administration (installe et configure UniPascal, CRM et gestion d'entreprise en pages PSP sur une base Btrieve) du dossier Outils réseau, jeux (Solitaire Klondike, Échecs, Mahjongg, Sudoku, Othello, TileMan, Hex 2048, Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale, Puissance 4, Soko-Ban, Baccarat, Tours de Hanoï, Baby, 421, Mille-pattes, Astéroïde, Badugi, Tic-Tac-Toe, Baseball, Excavateur, Machine à boule, Barbu, Casse-Brique, Bataille, Invasion de l'espace, FreeCell, Commandement des missiles, L25, Bubble Shooter, BlackJack, Blox, Golf, Grenouille, Bonhomme pendu, Lights, Alunissage, Boston, Cannonball, Bingo, Craps, Roulette, Xiangqi, Le Plombier, Tic-Tac-Toe 3D, Patience, Soccer, Loto 7/47, Anagramme, Aviation de 1942, Keno, Coureur de filons, Casse-tête de flèches, Les bulles du marsien), fenêtres OS/2 et DOS, les commandes d'OS/2 (CMD.EXE, CHKDSK, FORMAT, XCOPY, MODE, TREE…).</li>
+	<li><b>Applications</b> : Explorateur OS2-Zero, Calculatrice, Paint (dessin bitmap), WorDium (traitement de texte : DOCX, PDF, GAT du MonsterBook, correcteur d'orthographe), Excelsior (tableur : XLC, XLS, XLSX, formules, graphiques), Outlink (courrier IMAP, POP3 et SMTP), Navigateur Web, Gestionnaire des tâches, Gestionnaire de périphériques, Audio numérique, Lecteur MP3, Notator for OS2-Zero, Essai OpenGL (OPENGL.DLL, OpenGL 1.1), Manette de jeu (manettes USB Xbox One et Series, ASUS ROG Raikiri Pro, Xbox 360 et HID : essai, informations, données brutes, vibrations ; pilote GAMEPAD.DLL), Client FTP (FTP et SFTP), Client SSH (terminal xterm, SFTP, macros) et Connexion Bureau à distance (RDP vers Windows Server, TLS et NLA) du dossier Outils réseau, North Commander (gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, touches de fonction en bas, visualiseur ASCII et hexadécimal), ScanDisk (vérification et correction des disques, balayage de surface, port de ScanDisk de Pasdows 95), Formatage (disquettes, partitions, espace libre, clés USB, disque virtuel : aperçu du disque cible et progression), Copie de disque (disquettes, partitions et fichiers images) et Outil de migration (OS/2-0 dans une image de disque IMG, VHD, VDI, VMDK ou QCOW2, dans le nuage Amazon Web Services et Oracle Cloud Infrastructure, ou sur une clé USB amorçable) du dossier Système OS2-Zero, Pascal Developer, Astromancie (interprétation de l'astrologie), Onirologie (interprétation des rêves) Générateur de mots croisés (d'après CROSSGEN du dépôt VIE) Générateur de Sodoku (d'après GSODOKU du dépôt VIE) Générateur de labyrinthe (d'après MAKEMAZE du dépôt VIE) et Générateur de Fractal (18 fractales prédéfinies) du dossier Loisirs, Astronomie, Simulateur de planète, Anatomie 3D du système circulatoire, Table des éléments et Dessin de chimie du dossier Science, Maximilien CRM, Sample Accounting, Acrodoc (PDF), News Master, PresentPoint, Bloc-notes, Traducteur de langue (d'après ARGOS-TRANSLATE du dépôt VIE : 22 langues d'origine vers le français, l'anglais ou l'allemand) CorailDRAW (dessin vectoriel d'après CORELDRW du dépôt CloneDRAW) et PhotoEditor (retouche d'images d'après PSP du dépôt CloneDRAW : calques, filtres, rotation, 3D) du dossier Productivité, OS2-Zero Debugger (débogueur graphique dans l'esprit de Turbo Debugger), Web Developer (éditeur de pages Web HTML, ASP, PSP, PHP, CSS et JavaScript dans le genre de HomeSite), SQL Developer (PostgreSQL, MariaDB et MySQL, SQL Server en fichiers .MDF, tables dBASE, CSV, Clarion, Btrieve et MyISAM, dans l'esprit de SSMS), PascalFlow (flux d'automatisation dans l'esprit de Power Automate, enregistrés en Pascal), Visual Pascal (feuilles, contrôles et événements dans l'esprit de Visual Basic 6, programmes en Pascal compilés par OS2PC), GW-BASIC (interpréteur GW-BASIC du dépôt GWBASIC-0 : mode texte, graphiques CGA et EGA, SOUND et PLAY), Pascal/4 Developer (environnement de développement de Pascal/4 : concepteur d'écrans et de formulaires, importation et conversion de programmes ABAP/4), Client GitHub et Client SVN du dossier Developer Kit (aussi dans Outils réseau), Serveur Web (HTTP, HTTPS, PSP, ASP et PHP, console dans le style d'IIS), Serveur Bureau à distance (RDP sur le port 3389, toujours chiffré par TLS et authentifié par NLA : le bureau d'OS/2-0 commandé depuis la Connexion Bureau à distance de Windows ou FreeRDP), Client IRC (Internet Relay Chat : canaux et conversations privées en onglets, TLS, SASL, couleurs de mIRC), Client Usenet (groupes de discussion NNTP : abonnements, articles en fils de discussion, MIME et pièces jointes, TLS, rédaction et réponses), Client Gopher (espace Gopher : menus, textes, recherches, téléchargements, signets) et UniPascal Administration (installe et configure UniPascal, CRM et gestion d'entreprise en pages PSP sur une base Btrieve) du dossier Outils réseau, jeux (Solitaire Klondike, Échecs, Mahjongg, Sudoku, Othello, TileMan, Hex 2048, Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale, Puissance 4, Soko-Ban, Baccarat, Tours de Hanoï, Baby, 421, Mille-pattes, Astéroïde, Badugi, Tic-Tac-Toe, Baseball, Excavateur, Machine à boule, Barbu, Casse-Brique, Bataille, Invasion de l'espace, FreeCell, Commandement des missiles, L25, Bubble Shooter, BlackJack, Blox, Golf, Grenouille, Bonhomme pendu, Lights, Alunissage, Boston, Cannonball, Bingo, Craps, Roulette, Xiangqi, Le Plombier, Tic-Tac-Toe 3D, Patience, Soccer, Loto 7/47, Anagramme, Aviation de 1942, Keno, Coureur de filons, Casse-tête de flèches, Les bulles du marsien), fenêtres OS/2 et DOS, les commandes d'OS/2 (CMD.EXE, CHKDSK, FORMAT, XCOPY, MODE, TREE…).</li>
 	<li><b>Matériel</b> : disques IDE et ATAPI, clés USB par le BIOS (INT 13h : écrire OS/2-0 sur une clé et en démarrer), lecteur de disquettes, cartes son (Sound Blaster, AC'97, AudioPCI), réseau (Intel PRO/1000, AMD PCnet) avec pile TCP/IP, DHCP, DNS et TLS ; outils invités de VirtualBox et de VMware (souris absolue, écran redimensionnable).</li>
 	<li><b>Console série</b> (COM1, pour la <b>console série d'AWS EC2</b> ou tout terminal VT100/xterm) : une invite CMD.EXE s'ouvre à la première touche reçue, sans aucun port réseau ; pilote par interruptions qui ne coûte rien tant que le port ne sert pas.</li>
 	<li><b>Virtualisation</b> : machines virtuelles de VirtualBox (.vbox, VHD, VDI) exécutées directement sur le processeur par <b>AMD-V</b> (SVM et tables imbriquées NPT), <b>Intel VT-x</b> (VMX, EPT, invité sans restriction) ou, à défaut, le <b>mode virtuel 8086</b> du 80386 ; MS-DOS 6.22 y démarre ; installation de MSDOS-0, UNIX-0, OS2-Zero et Pasdows95 à partir de leur image ISO téléchargée de GitHub (CD-ROM El Torito, IDE ATA/ATAPI, VGA planaire émulé).</li>
@@ -197,6 +197,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de recréer les fichiers d'initialisation du système (OS2.INI et OS2SYS.INI) avec les valeurs par défaut : <code>MAKEINI fichier.INI fichier.RC</code> (INI.RC pour OS2.INI, INISYS.RC pour OS2SYS.INI) ou <code>MAKEINI utilisateur.INI système.INI</code> (les deux) ; le fichier endommagé est renommé en .BAK, les clés d'un fichier sain sont gardées ou remplacées selon le .RC (REPLACEMODE, KEEPDATA).</td>
 		</tr>
 		<tr>
+			<td><b>MANETTE.PAS</b></td>
+			<td>Cette application (dossier Multimédia) permet d'essayer la manette de jeu USB en service et d'obtenir ses informations : vue Test (boutons, sticks, gâchettes, croix, débit des rapports), vue Informations (VID/PID, fabricant, produit, protocole, vitesse, contrôleur hôte et port, points d'accès, contrôleurs USB et ports racine), vue Données brutes (dernier rapport et descripteurs USB décodés), vibrations, rapport dans C:\MANETTE.TXT ; pilote GAMEPAD.DLL.</td>
+		</tr>
+		<tr>
 			<td><b>MASM.PAS</b></td>
 			<td>Macro assembleur 8086 compatible MASM 5.x, porté de MASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : assemblage en deux passes, fichiers .OBJ (OMF) et .LST, macros, STRUC, blocs IF ; l'option /EXE écrit un exécutable MS-DOS que la machine virtuelle DOS lance directement ; exemples dans C:\MASM.</td>
 		</tr>
@@ -279,6 +283,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>APPS/GWBASIC.PAS</b></td>
 			<td>GW-BASIC (dossier Developer Kit du bureau) : interpréteur GW-BASIC porté du dépôt GWBASIC-0 sur Presentation Manager : écran texte de 80 ou 40 colonnes et graphiques SCREEN 1, 2, 7, 8 et 9 dans une image en mémoire, menus d'OS/2 (Fichier, Édition, Programme, Options, Aide), boîtes Ouvrir et Enregistrer, SOUND et PLAY par MDM.DLL, SHELL dans une session OS/2 ; programmes d'exemple dans C:\GWBASIC.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/QBASIC.PAS</b></td>
+			<td>QBasic (dossier Developer Kit du bureau) : environnement QBasic sur Presentation Manager, bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13 ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/P4DEV.PAS</b></td>
@@ -425,20 +433,56 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>ScanDisk (dossier Système OS2-Zero du bureau) : port pour Presentation Manager de ScanDisk de Pasdows 95. Vérification standard ou minutieuse (balayage de surface) des unités FAT12, FAT16, FAT32, HPFS et NTFS, carte du disque, correction par le pilote du volume, rapport enregistrable.</td>
 		</tr>
 		<tr>
+			<td><b>SETVER.PAS</b></td>
+			<td>Cette commande permet de gérer la table des versions de DOS (C:\SETVER.DAT) : <code>SETVER [lecteur:chemin]</code> liste la table, <code>SETVER fichier n.nn</code> ajoute une entrée, <code>SETVER fichier /DELETE [/QUIET]</code> l'enlève ; le noyau relit la table et la session DOS rend cette version (INT 21h fonction 30h) au programme nommé.</td>
+		</tr>
+		<tr>
+			<td><b>SHARE.PAS</b></td>
+			<td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td>
+		</tr>
+		<tr>
 			<td><b>SORT.PAS</b></td>
 			<td>Cette commande permet de trier une fichier texte ASCII et de retourner le résultat. Cette commande est un équivalent de la commande du DOS.</td>
+		</tr>
+		<tr>
+			<td><b>SUBST.PAS</b></td>
+			<td>Cette commande permet d'associer une lettre d'unité à un répertoire : <code>SUBST X: C:\CHEMIN</code>, <code>SUBST X: /D</code> pour l'enlever, <code>SUBST</code> seul pour la liste (même table du noyau que JOIN), d'après SUBST.PAS de MSDOS-0.</td>
 		</tr>
 		<tr>
 			<td><b>TASKMGR.PAS</b></td>
 			<td>Gestionnaire des tâches de Presentation Manager : applications, processus, performances (processeur et mémoire), réseau et utilisateurs, dans le style du Gestionnaire des tâches de Windows XP avec l'apparence d'OS/2 Warp 3.</td>
 		</tr>
 		<tr>
+			<td><b>TRACEFMT.PAS</b></td>
+			<td>Tampon de traçage (dossier Système OS2-Zero) : affiche dans une fenêtre de Presentation Manager les événements du tampon de traçage du noyau (TRACEBUF=, TRACE ON), du plus récent au plus ancien, en couleur selon le type ; menus Fichier, Traçage (ON, OFF, suspendre, reprendre, vider), Affichage (ordre, actualisation automatique) et Aide ; <code>TRACEFMT /F:fichier</code> écrit la liste dans un fichier texte.</td>
+		</tr>
+		<tr>
 			<td><b>TREE.PAS</b></td>
 			<td>Cette commande permet d'afficher un arbre de répertoire.</td>
 		</tr>
 		<tr>
+			<td><b>UNDELETE.PAS</b></td>
+			<td>Cette commande permet de récupérer les fichiers effacés gardés dans le répertoire de DELDIR (<code>SET DELDIR=C:\DELETE,512;</code>) : <code>UNDELETE [[unité:]chemin]nomfich [/L] [/S] [/A] [/F]</code> (/L liste, /S sous-répertoires, /A sans question, /F efface définitivement).</td>
+		</tr>
+		<tr>
+			<td><b>UNPACK.PAS</b></td>
+			<td>Cette commande permet d'extraire les fichiers d'une archive PAK d'OS2-Zero (comme UNIPASCL.PAK) : <code>UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]</code> ou <code>UNPACK nomfich /SHOW</code> pour lister le contenu.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/VIEW.PAS</b></td>
+			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF et VIEW.INF.</td>
+		</tr>
+		<tr>
+			<td><b>VMDISK.PAS</b></td>
+			<td>Cette commande permet de copier une disquette dans un fichier image brut : <code>VMDISK A: C:\VMB\DOS.IMG</code> ou <code>VMDISK A: C: \VMB DOS.IMG</code> (360 Ko à 2,88 Mo, format reconnu tout seul).</td>
+		</tr>
+		<tr>
 			<td><b>XCOPY.PAS</b></td>
 			<td>Cette commande permet d'effectuer la copie étendue avec sous-répertoire de fichier(s) vers un nouvel emplacement.</td>
+		</tr>
+		<tr>
+			<td><b>XDFCOPY.PAS</b></td>
+			<td>Cette commande permet de copier une disquette par un fichier image : <code>XDFCOPY A: fichier</code> (disquette vers image), <code>XDFCOPY fichier A:</code> (image vers disquette, vérifiée piste par piste) ou <code>XDFCOPY A: fichier A:</code> (les deux : copie de disquette par une image). Les disquettes XDF de 1,86 Mo d'IBM ne sont pas lisibles (secteurs de 512 octets seulement).</td>
 		</tr>
 	</table>
 
@@ -477,7 +521,7 @@ Comme OS/2 Warp 3, le bureau a un dossier <b>Jeux</b> avec cinquante-huit jeux d
 	<tr><td><b>Excavateur</b> (EXCAVAT.EXE)</td><td>Jeu du genre des creuseurs de galeries, écrit à partir des règles d'un clone en Turbo Pascal fourni (<i>DigMan In the Rock</i>, de l'équipe dark-cloud, mode 320 × 200) : les dessins, les huit niveaux, les créatures et l'apparence sont propres à OS/2-0. Image en mémoire (GpiDrawBits, seules les parties qui changent sont recopiées) : ciel avec le chevalement de la mine, terre en quatre couches avec cailloux et racines, galeries creusées au pixel près, excavatrice jaune à foret (tournée dans les quatre directions), taupes, foreuses casquées, pierres précieuses taillées (émeraudes, rubis, saphirs, améthystes, topazes selon le niveau), sacs d'or, tas d'or, lanterne. L'excavatrice creuse où elle va et ramasse les pierres (25 points ; huit à la suite : 250 de plus). Un sac que plus rien ne soutient se balance puis tombe (pas tant que l'excavatrice est juste dessous) ; tombé de deux étages ou plus, il s'ouvre (or : 500 points) ; il écrase ce qui est dessous ; il se pousse à gauche ou à droite. Les taupes sortent du repaire et suivent les galeries ; certaines deviennent des foreuses qui creusent et mangent les pierres. Le tir part dans la galerie et se recharge. La lanterne, au repaire quand la moitié des créatures sont vaincues, les effraie : on les attrape (200 à 1600 points). Trois vies, une de plus tous les 20000 points. Flèches (une case par appui, la répétition de la touche fait continuer : Presentation Manager ne signale pas le relâchement), Espace, P, trois vitesses (menu Options). <code>/SEED:n</code> ; <code>/AUTO</code> (démonstration) ; <code>/LEVEL:n</code>.</td></tr>
 	<tr><td><b>Machine à boule</b> (PINBALL.EXE)</td><td>Porté du flipper fourni (Turbo Pascal, mode X 320 × 400, Sound Blaster ; jeu d'origine de Ansgar Scherp et Joachim Gelhaus, dont les sources, les tables et les sons sont réutilisables en citant les auteurs) avec ses deux tables, <b>Glace</b> et <b>Rat de l'espace</b>, leurs masques de collision, les bras des batteurs, la balle, le ressort, les polices de l'afficheur et ses quatorze sons. Tout est dans le programme (constantes Pascal, compressées en LZSS) : un seul fichier, PINBALL.EXE. La physique d'origine est reprise (la balle suit le masque au pixel près, gravité réduite sur la table du rat), ainsi que les événements des deux tables : bumpers, lumières, P-C-S et SPECIAL, trou de ver, boucles, température et feux pour la glace ; R-A-T, P-H-A-S-E-R, porte et balle verrouillée, rampe, trous de sortie, relance pour le rat ; bonus comptés en fin de balle. Fenêtre de Presentation Manager : la table défile pour suivre la balle, afficheur à points rouges au-dessus (messages traduits, tapés puis défilant comme l'original), panneau des pointages de 1 à 4 joueurs avec la table en miniature, menus Partie, Options (table, joueurs, son) et Aide. Sons joués à leur fréquence d'origine par MDM.DLL. Batteurs : Maj gauche et Maj droite tenues (état du clavier lu à chaque image, comme l'original ; flèches : un coup) ; ressort : Espace puis Espace (ou Ctrl tenu puis relâché) ; K secoue la table (cinq fois : TILT, la balle est perdue). Le lancement de la table du rat est plus fort que l'original, qui ne franchissait pas la courbe du haut. <code>/TABLE:1</code> ou <code>2</code> ; <code>/AUTO</code> (démonstration) ; <code>/NOSOUND</code> ; <code>/SEED:n</code>.</td></tr>
 	<tr><td><b>Barbu</b> (BARBU.EXE)</td><td>Porté du prototype <code>BARBU.PAS</code> du dépôt 7iles (Turbo Pascal et BGI, cartes en rectangles) : tapis vert dans un cadre de bois, vous au sud contre Ouest, Nord et Est (l'ordinateur), cartes dessinées comme au Poker, mains adverses en éventail, levée au centre, cartes jouables surlignées, panneau de la donne, du contrat et des points. Le donneur choisit le contrat : <b>Pas de levées</b> (2 par levée), <b>Pas de cœurs</b> (2 par cœur), <b>Pas de dames</b> (6 par dame), <b>Le Barbu</b> (le roi de cœur, 16), <b>Pas la dernière levée</b> (16) ou <b>La salade</b> (tout à la fois) ; le moins de points gagne. Ajouts au prototype : la salade, le choix du contrat par le donneur, partie courte (6 donnes) ou complète (24 donnes, chaque donneur joue chaque contrat), l'as le plus fort, pas d'entame à cœur tant qu'on a autre chose, le roi de cœur à défausser au Barbu, la donne qui s'arrête quand toutes les pénalités sont tombées, un ordinateur qui passe sous la carte maîtresse et se défait de ses cartes dangereuses. Souris, ou flèches et Entrée ; 1 à 6 pour le contrat. Menus Partie, Options et Aide. <code>/AUTO</code> ; <code>/SEED:n</code>.</td></tr>
-	<tr><td><b>Casse-Brique</b> (BREAKOUT.EXE)</td><td>Porté du prototype <code>BREAKOUT.PAS</code> du dépôt 7iles (mode texte de 40 colonnes) en graphique : image en mémoire recopiée par morceaux, mur métallique riveté, six rangées de 19 briques en relief (deux rouges à 7 points, une orange et deux vertes à 4 points, une bleue à 1 point), raquette chromée, balle lumineuse, éclats des briques, panneau du pointage, des balles et du niveau, bruitages synthétisés joués par MDM.DLL. Comme le prototype : 5 balles, une balle de plus et un nouveau mur à chaque mur abattu. Ajouts : la balle rebondit selon l'endroit où elle touche la raquette et accélère au fil des coups, chaque nouveau mur commence plus bas, la souris guide la raquette, record de la séance. Options : balles illimitées, briques restantes, son. <code>/FULLBALLS</code> ; <code>/SHOWBRICKS</code> ; <code>/NOSOUND</code> ; <code>/AUTO</code> ; <code>/SEED:n</code>.</td></tr>
+	<tr><td><b>Casse-Brique</b> (BREAKOUT.EXE)</td><td>Porté du prototype <code>BREAKOUT.PAS</code> du dépôt 7iles (mode texte de 40 colonnes) en graphique : image en mémoire recopiée par morceaux, mur métallique riveté, six rangées de 19 briques en relief (deux rouges à 7 points, une orange et deux vertes à 4 points, une bleue à 1 point), raquette chromée, balle lumineuse, éclats des briques, panneau du pointage, des balles et du niveau, bruitages synthétisés joués par MDM.DLL. Comme le prototype : 5 balles, une balle de plus et un nouveau mur à chaque mur abattu. Ajouts : la balle rebondit selon l'endroit où elle touche la raquette et accélère au fil des coups, chaque nouveau mur commence plus bas, la souris guide la raquette, record de la séance. Options : balles illimitées, briques restantes, son. <code>/FULLBALLS</code> ; <code>/SHOWBRICKS</code> ; <code>/NOSOUND</code> ; <code>/AUTO</code> ; <code>/SEED:n</code>. Se joue aussi à la <b>manette de jeu</b> USB (menu Manette, vibrations) : voir « Manettes de jeu USB ».</td></tr>
 	<tr><td><b>Bataille</b> (BATAILLE.EXE)</td><td>Porté du prototype <code>BATAILLE.PAS</code> du dépôt 7iles (Turbo Pascal et BGI) : tapis vert, paquets en relief, cartes dessinées retournées une à une, batailles montrées carte par carte (trois cartes cachées, une visible, et ainsi de suite), panneau du compte des cartes avec jauges, plis, batailles et parties gagnées. Celui qui ne peut pas finir une bataille perd la partie ; les cartes gagnées vont sous le paquet dans un ordre mélangé. Espace ou clic pour jouer, jeu automatique en trois vitesses. <code>/AUTO</code> ; <code>/BATAILLE</code> (le premier pli est une bataille) ; <code>/SEED:n</code>.</td></tr>
 	<tr><td><b>Invasion de l'espace</b> (INVADERS.EXE)</td><td>Porté du prototype <code>INVADERS.PAS</code> du dépôt 7iles (Turbo Pascal et BGI en noir et blanc, titre en caractères) en couleur : image en mémoire recopiée par morceaux, ciel étoilé avec planète et nébuleuse, envahisseurs dessinés d'après les dessins de 24 × 16 points du prototype (en couleur, avec relief et ombre, deux poses qui alternent), quatre abris qui s'effritent au point près, canon, vaisseau mère, explosions, écran titre avec la table des pointages, panneau du pointage, des canons et des envahisseurs restants. Comme le prototype : cinq rangées de douze envahisseurs qui descendent à chaque bord et tirent, 40, 30, 20 et 10 points selon la rangée, 100 points pour le vaisseau mère, trois canons, un canon de plus par tableau terminé. Ajouts : la marche des envahisseurs s'accélère quand il en reste peu, chaque tableau commence plus bas, un tir peut détruire une bombe, la souris, le record de la séance, une démonstration (menu Options). Bruitages joués par MDM.DLL (tirs, explosions, vaisseau mère, marche des envahisseurs). <code>/AUTO</code> ; <code>/LEVEL:n</code> ; <code>/NOSOUND</code> ; <code>/SEED:n</code>.</td></tr>
 	<tr><td><b>FreeCell</b> (FREECELL.EXE)</td><td>Porté du prototype <code>FREECELL.PAS</code> du dépôt 7iles (Turbo Pascal et BGI, cartes en rectangles de 50 × 70) : tapis vert, cartes dessinées comme au Poker (cartes recouvertes dessinées en allégé pour un affichage rapide), quatre cellules libres et quatre fondations marquées de leur couleur, cartes choisies surlignées, colonnes resserrées quand elles s'allongent. Comme le prototype : 52 cartes visibles en huit colonnes, une carte se pose sur la suivante de l'autre couleur, toute carte va sur une colonne vide, fondations de l'as au roi ; clic pour choisir puis clic pour déposer. Ajouts : les donnes numérotées (les mêmes que celles du FreeCell de Windows, la donne 1 commence par le valet de carreau), le déplacement d'une suite d'un coup selon les cellules et colonnes libres, les cartes qui montent seules aux fondations quand elles ne servent plus, le double clic, l'annulation (Ctrl+Z), donne suivante et rejouer la donne, clavier (1 à 8, A à D, H). <code>/DEAL:n</code> ; <code>/AUTO</code> (coups évidents) ; <code>/SEED:n</code>.</td></tr>
@@ -1220,6 +1264,197 @@ PMREXX avec l'exemple CALCUL.CMD (procédures récursives, puis PULL : <code>12 
 <img width="640" height="480" alt="OS2-Zero : PMREXX exécutant CALCUL.CMD" src="IMAGE/PMREXX1.png" />
 
 <img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec PMREXX" src="IMAGE/PMREXX2.png" />
+
+<h3>Commandes PROMPT, QBASIC, SETVER, SHARE, SUBST, THREADS, TIMESLICE, TRACE, TRACEBUF, TRACEFMT, TRAPDUMP, UNDELETE, UNPACK, VIEW, VMDISK et XDFCOPY</h3>
+
+Ce lot ajoute les commandes d'OS/2 suivantes (SUBST, SETVER, SHARE et UNDELETE d'après MSDOS-0) :
+
+<pre>
+PROMPT [texte]                       ($$ $B $D $E $G $H $L $N $P $Q $T $V $_)
+QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN][unité:][chemin]fichier]
+SETVER [unité:chemin]  |  SETVER [unité:chemin] fichier n.nn  |  SETVER fichier /DELETE [/QUIET]
+SHARE [/F:espace] [/L:verrous]
+SUBST [unité1: [unité2:]chemin]  |  SUBST unité1: /D
+THREADS=x                                          (CONFIG.SYS, 128 au plus)
+TIMESLICE=x[,y]                                    (CONFIG.SYS, x ≥ 32, y ≤ 65536)
+TRACE OFF | ON [codes] [/P:pid] [/S] [/R] [/C]     (commande, et TRACE=ON dans CONFIG.SYS)
+TRACEBUF=x                                         (CONFIG.SYS, en tranches de 4 Ko)
+TRACEFMT [/F:fichier]
+TRAPDUMP=[ON[,X:] | OFF | R0[,X:] | HF,X: | EF,X: | LS,X:]   (CONFIG.SYS)
+UNDELETE [[unité:]chemin]nomfich [/L] [/S] [/A] [/F]
+UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]  |  UNPACK nomfich /SHOW
+VIEW /sujet  |  VIEW [unité:chemin]nomfich [sujet]
+VMDISK unité_source [unité_cible][chemin]nomfich  |  VMDISK unité_source unité_cible chemin nomfich
+XDFCOPY unité_source fichier_image unité_cible     (ou les deux premiers, ou les deux derniers)
+</pre>
+
+<ul>
+	<li><b>PROMPT</b> est une commande interne de CMD.EXE : elle change la variable PROMPT ; tous les codes $ d'OS/2 sont reconnus, et <code>PROMPT</code> seul revient à l'invite <code>[$P]</code>.</li>
+	<li><b>SHARE</b> active dans le noyau un second contrôle du partage, commun à tous les systèmes de fichiers et aux sessions DOS : modes de partage d'OS/2 (refus : erreur 32), espace des noms des fichiers ouverts (<code>/F</code>) et nombre de régions verrouillées (<code>/L</code>). Les verrous de plages (DosSetFileLocks, erreur 33) marchent toujours ; HPFS.IFS applique déjà lui-même les modes de partage, comme le vrai OS/2.</li>
+	<li><b>SUBST</b> range ses unités dans la même table du noyau que JOIN : tout chemin complet est traduit avant d'aller au système de fichiers, pour les programmes OS/2 comme pour les sessions DOS.</li>
+	<li><b>QBASIC</b> (dossier Developer Kit) ouvre l'environnement QBasic : un éditeur plein écran (lignes sans numéros, étiquettes, F1 aide sur le mot, F2 liste des SUB, F5 exécuter, F8 pas à pas, F9 point d'arrêt) et l'interpréteur de GW-BASIC enrichi des structures de QBasic (SUB, FUNCTION, SELECT CASE, DO/LOOP, IF ... ELSEIF ... END IF, TYPE, CONST, DIM ... AS, REDIM, SCREEN 12 et 13). <code>/RUN fichier</code> exécute le programme puis revient à l'éditeur ; <code>/EDITOR</code> ne garde que l'éditeur (sans les menus Exécution et Débogage) ; <code>/B</code> passe en noir et blanc ; <code>/H</code> montre 50 lignes ; <code>/MBF</code> fait lire et écrire les nombres au format binaire de Microsoft par MKS$, MKD$, CVS et CVD ; <code>/NOHI</code> se limite à 8 couleurs ; <code>/G</code> est accepté sans effet. Exemples dans C:\QBASIC (RECURS, NOMBRES, GRAPHE, MUSIQUE, DEVINE). QBASIC.EXE se sert de MDM.DLL (SOUND et PLAY), comme GW-BASIC.</li>
+	<li><b>SETVER</b> écrit C:\SETVER.DAT et le noyau relit la table : un programme nommé reçoit cette version de DOS (INT 21h fonction 30h) dans une session DOS.</li>
+	<li><b>THREADS</b> et <b>TIMESLICE</b> sont lus au démarrage et affichés par MEM. Le noyau a au plus 128 tâches : <code>THREADS=256</code> est ramené à 128. <code>TIMESLICE=32,64</code> donne des tranches de 32 à 64 ms (30 ms sans la ligne).</li>
+	<li><b>TRACE</b> (commande interne de CMD.EXE et ligne de CONFIG.SYS), <b>TRACEBUF</b> et <b>TRACEFMT</b> : le noyau garde ses événements dans un tampon circulaire de TRACEBUF × 4 Ko (64 octets par événement). Les codes sont 1 PROC (début et fin des programmes), 2 THREAD, 3 MODULE (DLL chargées et libérées), 4 FILE (ouvertures, DELDIR, partage refusé, verrous), 5 SESSION, 6 EXCEPT (trappes), 7 VDM, 8 MEM et 9 LOG. <code>TRACE ON codes</code> ajoute des codes, <code>TRACE OFF codes</code> en retire ; <code>/P</code> ne garde qu'un processus, <code>/S</code> suspend, <code>/R</code> reprend, <code>/C</code> vide le tampon. TRACEFMT (dossier Système OS2-Zero) les montre du plus récent au plus ancien.</li>
+	<li><b>TRAPDUMP</b> : à une trappe, le noyau écrit X:\TRAPDUMP.nnn (registres, pile, liste des processus, THREADS et TIMESLICE, derniers événements du traçage) ; <code>LS,X:</code> ajoute ses alertes à X:\TRAPLOG.TXT.</li>
+	<li><b>UNDELETE</b> : avec <code>SET DELDIR=C:\DELETE,512;</code> dans CONFIG.SYS, DEL et DosDelete déplacent le fichier dans C:\DELETE (liste DELDIR.LST, les plus anciens purgés au-delà de 512 Ko) ; UNDELETE les liste (<code>/L</code>, <code>/S</code>), les remet en place (<code>/A</code> sans question) ou les efface pour de bon (<code>/F</code>, DosForceDelete).</li>
+	<li><b>UNPACK</b> extrait les archives PAK d'OS2-Zero (celles de MKPAK, comme UNIPASCL.PAK) ; <code>/F</code> est accepté sans effet, et les archives PACK des disquettes d'IBM ne sont pas lues. Le format PACK d'IBM est décrit dans <a href="https://www.os2.kr/komh/os2books/os2tk45/toolsref/345_L3_RunningPACKWithIndiv.html">Running PACK with Individual Files</a> et <a href="https://discmaster.textfiles.com/view/21568/36-Tips.zip/os2unpac.txt">os2unpac.txt</a>.</li>
+	<li><b>VIEW</b> (Référence des commandes, dossier Système OS2-Zero) lit les documents en ligne .INF et les aides .HLP de l'IPF : table des matières, index, recherche, liens, historique. L'outil de construction TOOLS/IPFC.PAS compile IMAGE/VIEW/CMDREF.IPF (toutes les commandes d'OS2-Zero) en CMDREF.INF. <code>VIEW CMDREF DIR</code> ouvre la page de DIR ; <code>VIEW /sujet</code> cherche dans les livres de SET BOOKSHELF.</li>
+	<li><b>VMDISK</b> et <b>XDFCOPY</b> lisent et écrivent la disquette par l'accès direct au lecteur (KrnDiskCtl 20) : le système de fichiers FAT de A: reste en lecture seule. Le pilote ne connaît que les secteurs de 512 octets : une vraie disquette XDF (1,86 Mo) est refusée.</li>
+</ul>
+
+Essais par la console série (COM1), sur un disque dont CONFIG.SYS contient <code>THREADS=256</code>, <code>TIMESLICE=32,64</code>, <code>TRACEBUF=8</code>, <code>TRACE=ON</code>, <code>TRAPDUMP=ON</code> et <code>SET DELDIR=C:\DELETE,512;</code>, avec une disquette de 1,44 Mo dans A: :
+
+<pre>
+[C:\]xdfcopy a: c:\vmb\x.img a:
+Insérer la disquette SOURCE dans A:.
+Appuyer sur Entrée pour continuer...
+Disquette de 1440 Ko.
+1474560 octets écrits dans C:\VMB\X.IMG.
+Image de 1440 Ko.
+Insérer la disquette CIBLE dans A: ; son contenu sera remplacé.
+Appuyer sur Entrée pour continuer...
+Copie terminée : 1440 Ko écrits et vérifiés sur A:.
+[C:\]type a:\lisez.txt
+Fichier sur la disquette d'essai
+[C:\]prompt [$d $t] $n:$_$p$g
+[08-12-2026 00:57:10,00] C:
+C:\>cd \vmb
+[08-12-2026 00:57:13,00] C:
+C:\vmb>prompt
+[C:\vmb]cd \
+[C:\]subst w: c:\vmb
+[C:\]subst
+W: => C:\VMB
+[C:\]dir w:\
+Le volume de l'unite W est OS2-0
+.            &lt;DIR&gt;           2026-12-08  0:53
+..           &lt;DIR&gt;           2026-12-08  0:51
+X.IMG                1474560 2026-12-08  0:53
+ Les 3 fichier(s) utilisent 1474560 octet(s)
+ 240704000 octet(s) de libre
+[C:\]subst w: /d
+[C:\]setver jeu.exe 5.00
+La table des versions a été mise à jour.
+Le changement vaut pour les programmes DOS lancés dorénavant.
+[C:\]setver monprog.exe 3.30
+...
+[C:\]setver
+JEU.EXE       5.00
+MONPROG.EXE   3.30
+[C:\]setver jeu.exe /delete /quiet
+[C:\]share /f:4096 /l:40
+SHARE actif : /F:4096 /L:40
+SHARE est installé.
+SHARE est actif : /F:4096 /L:40
+  Fichiers ouverts : 0 (0 octets sur 4096)
+  Régions verrouillées : 0 sur 40
+[C:\]echo bonjour > c:\essai.txt
+[C:\]del c:\essai.txt
+1 fichier de supprime
+[C:\]undelete c:\*.* /l
+Répertoire DELDIR : C:\DELETE (512 Ko au plus)
+Fichiers : C:\*.*
+  2026-12-08 00:57          9  C:\ESSAI.TXT
+1 fichier(s) récupérable(s).
+[C:\]undelete c:\essai.txt /a
+Répertoire DELDIR : C:\DELETE (512 Ko au plus)
+Fichiers : C:\ESSAI.TXT
+  C:\ESSAI.TXT récupéré.
+1 fichier(s) récupéré(s).
+[C:\]type c:\essai.txt
+bonjour
+[C:\]unpack c:\unipascl.pak c:\up /n:*.css /v
+Extraction de C:\UNIPASCL.PAK vers C:\UP\
+  C:\UP\WEB\SHARED\STYLE.CSS
+1 fichier(s) extrait(s), 4908 octets.
+[C:\]trace
+TRACE : actif
+  Processus : tous
+  Codes     : PROC THREAD MODULE FILE SESSION EXCEPT VDM MEM LOG 10-255
+  Tampon    : 32 Ko (512 événements), 119 gardés, 119 en tout
+[C:\]tracefmt /f:c:\trace.txt
+122 événement(s) écrit(s) dans c:\trace.txt.
+[C:\]type c:\trace.txt
+TRACEFMT - OS2-Zero
+Traçage actif - 122 événement(s) sur 512 (total 122), TRACEBUF=8
+Codes : PROC,THREAD,MODULE,FILE,SESSION,EXCEPT,VDM,MEM,LOG
+   Temps   N°   PID TID Type    Mi Texte
+  341,61   122   4   1 PROC     1 debut TRACEFMT.EXE (PID 18)
+  341,61   121   4   1 THREAD   1 fil 1 de TRACEFMT.EXE
+  341,56   120   4   1 FILE     1 C:\TRACEFMT.EXE
+  329,75   119  17   1 PROC     2 fin UNPACK.EXE code 0
+  329,70   118  17   1 FILE     1 C:\UP\WEB\SHARED\STYLE.CSS
+  ...
+  317,74    99   4   1 FILE     2 DELDIR C:\ESSAI.TXT
+  ...
+  308,74    90  13   1 LOG      1 SHARE actif : /F:4096 /L:40
+  ...
+</pre>
+
+Dans les essais précédents du même lot : deux ouvertures en lecture/écriture exclusives du même fichier donnent l'erreur 32 (avec SHARE actif, le traçage note « partage refusé »), une lecture dans une région verrouillée par un autre handle donne l'erreur 33 puis réussit après le déverrouillage ; un programme qui divise par zéro, avec <code>TRAPDUMP=ON</code>, laisse C:\TRAPDUMP.001 ; <code>UNPACK C:\UNIPASCL.PAK /SHOW</code> liste toute l'archive ; <code>VMDISK A: C: \VMB DOS.IMG</code> écrit une image de 1 474 560 octets.
+
+Le Tampon de traçage (TRACEFMT) en fenêtre de Presentation Manager, après les essais ci-dessus :
+
+<img width="640" height="480" alt="OS2-Zero : QBASIC, l'éditeur avec NOMBRES.BAS" src="IMAGE/QBASIC1.png" />
+
+<img width="640" height="480" alt="OS2-Zero : QBASIC /RUN NOMBRES.BAS, sortie du programme" src="IMAGE/QBASIC2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : TRACEFMT, Tampon de traçage" src="IMAGE/TRACEFMT.png" />
+
+VIEW avec la Référence des commandes (CMDREF.INF) :
+
+<img width="640" height="480" alt="OS2-Zero : VIEW, Référence des commandes" src="IMAGE/VIEW1.png" />
+
+<img width="640" height="480" alt="OS2-Zero : VIEW, recherche dans la Référence des commandes" src="IMAGE/VIEW2.png" />
+
+<h3>Manettes de jeu USB : GAMEPAD.DLL, Manette de jeu et Casse-Brique</h3>
+
+OS2-Zero sait lire les <b>manettes de jeu USB</b> : l'<b>ASUS ROG Raikiri Pro</b> et les autres manettes de style Xbox (Xbox One et Series, Xbox 360), ainsi que les manettes et joysticks HID. Le pilote est <b>GAMEPAD.DLL</b> (<code>DLL/GAMEPAD.PAS</code>), la première pile USB du système, réduite à ce qu'il faut pour les manettes ; l'application <b>Manette de jeu</b> (MANETTE.EXE, dossier <b>Multimédia</b>) l'essaie et en donne les informations, et le <b>Casse-Brique</b> se joue à la manette.
+
+<ul>
+	<li><b>Contrôleurs</b> : GAMEPAD.DLL ne touche à rien avant le premier <code>GpOpen</code> ; il cherche alors sur le bus PCI les contrôleurs USB (classe 0Ch, sous-classe 03h) <b>UHCI</b>, <b>OHCI</b>, <b>EHCI</b> et <b>xHCI</b> (8 au plus), les prend au BIOS (OHCI : OwnershipChangeRequest ; EHCI et xHCI : capacité « USB Legacy Support », bit « OS Owned » ; UHCI : SMI coupées), les remet à zéro et alimente leurs ports racine. Un port pleine ou basse vitesse de l'EHCI est rendu à son contrôleur compagnon (OHCI ou UHCI) ; sur les chipsets Intel, les ports partagés sont dirigés vers le xHCI. Si le système a démarré d'une clé USB lue par le BIOS, les contrôleurs restent au BIOS (état « laissé au BIOS »).</li>
+	<li><b>Pilote scruté</b>, comme le réseau : pas d'interruption ; chaque <code>GpPoll</code> sert les contrôleurs, relit les ports racine toutes les 50 ms, énumère un appareil branché (descripteurs, adresse, configuration, chaînes) et relit les transferts d'interruption en file. La mémoire des échanges vient du tas du noyau (adresse linéaire = adresse physique) ; les registres sont lus à leur adresse physique (projection à l'identique des 4 Go).</li>
+	<li><b>Protocoles</b> : <b>GIP</b> (Xbox One et Series, ROG Raikiri Pro ; interface FFh/47h/D0h, paquets d'initialisation, touche Xbox acquittée, vibrations par la commande 09h), <b>XInput</b> (Xbox 360 ; DEL du numéro de manette, vibrations) et <b>HID</b> (descripteur de rapport analysé : sticks, gâchettes, chapeau, jusqu'à 27 boutons ; pas de vibreur). Quatre manettes au plus ; état commun de 64 octets (boutons, sticks de -32768 à 32767, gâchettes de 0 à 255, croix).</li>
+	<li><b>Interface</b> (exports par nom) : <code>GpOpen</code>, <code>GpClose</code>, <code>GpCount</code>, <code>GpPoll</code>, <code>GpInfo</code>, <code>GpRumble</code>, <code>GpRaw</code>, <code>GpDesc</code>, <code>GpHostCount</code>, <code>GpHostInfo</code>, <code>GpPortInfo</code>. Les programmes la chargent par <code>DosLoadModule</code> et fonctionnent sans elle.</li>
+	<li><b>Mode d'essai</b> : <code>SET GAMEPAD=TEST</code> fait aussi d'une souris ou d'une tablette USB HID une manette (déplacement → stick gauche, boutons → A, B…) ; c'est ce qui a servi aux essais dans QEMU (<code>-device pci-ohci,id=oh -device usb-tablet,bus=oh.0</code>), QEMU n'émulant pas de manette Xbox.</li>
+	<li><b>VirtualBox</b> : brancher la manette à la machine virtuelle par un filtre USB (Configuration → USB, contrôleur USB 2.0 OHCI + EHCI ou USB 3.0 xHCI, filtre « ASUSTeK ROG RAIKIRI PRO »), puis lancer Manette de jeu.</li>
+	<li><b>Limites</b> : les concentrateurs (hubs) USB externes ne sont pas gérés (seuls les ports racine) ; une fois les contrôleurs pris par GAMEPAD.DLL, le clavier et la souris USB émulés par le BIOS ne répondent plus (le clavier et la souris PS/2 restent) ; les manettes HID n'ont pas de vibreur. Les protocoles GIP et XInput sont écrits d'après les sources publiques (xpad de Linux) ; ils n'ont pas encore été essayés avec une vraie manette Xbox ou Raikiri Pro : les quatre types de contrôleurs et le chemin HID ont été essayés dans QEMU.</li>
+</ul>
+
+<b>Manette de jeu</b> (MANETTE.EXE) : fenêtre à l'apparence d'OS/2 Warp 3 (menus Fichier, Affichage, Manette, Aide) avec trois vues choisies par les onglets ou le menu Affichage, et les boutons 1 à 4 (voyant vert : manette branchée) pour choisir la manette :
+
+<ul>
+	<li><b>Test</b> : la manette dessinée dont les boutons s'allument (A, B, X, Y, LB, RB, View, Menu, Xbox, Partager, clics des sticks, croix), les deux sticks avec leur point et leurs valeurs, les gâchettes en barres, le chapeau, les 32 bits du masque des boutons, le nombre de rapports reçus et leur débit ;</li>
+	<li><b>Informations</b> : VID/PID, fabricant, produit, numéro de série, protocole, vitesse USB, contrôleur hôte et port, points d'accès et intervalle, boutons, axes, vibreur, erreurs, puis la liste des contrôleurs USB et de leurs ports racine ;</li>
+	<li><b>Données brutes</b> : le dernier rapport reçu et les descripteurs USB en hexadécimal, avec un court décodage (appareil, configuration, interface, point d'accès, HID).</li>
+</ul>
+
+Manette → Vibrations... règle les deux moteurs et les essaie ; Fichier → Enregistrer le rapport écrit tout dans <code>C:\MANETTE.TXT</code> ; <code>MANETTE /TEST</code> écrit les informations sur COM1 (essais automatiques). Sans GAMEPAD.DLL, l'application démarre et dit ce qui manque.
+
+<b>Casse-Brique</b> : nouveau menu <b>Manette</b> (Utiliser la manette, Vibrations, Sensibilité lente, normale ou rapide, Manette 1 à 4, État de la manette...). Le stick gauche ou la croix déplace la raquette, A lance la balle, Menu met en pause, View commence une nouvelle partie (confirmation à la manette) ; la manette vibre quand une balle est perdue et, légèrement, à chaque brique cassée ; une manette débranchée met la partie en pause. Sans GAMEPAD.DLL ou sans manette, le jeu se joue comme avant au clavier et à la souris.
+
+Manette de jeu, vue Test (mode d'essai dans QEMU : la tablette USB tient lieu de manette, boutons A et B pressés) :
+
+<img width="640" height="480" alt="OS2-Zero : Manette de jeu, vue Test" src="IMAGE/MANETTE1.png" />
+
+Vue Informations (appareil, contrôleur OHCI et port racine) :
+
+<img width="640" height="480" alt="OS2-Zero : Manette de jeu, vue Informations" src="IMAGE/MANETTE2.png" />
+
+Vue Données brutes (rapport et descripteurs USB décodés) :
+
+<img width="640" height="480" alt="OS2-Zero : Manette de jeu, vue Données brutes" src="IMAGE/MANETTE3.png" />
+
+L'objet Manette de jeu dans le dossier Multimédia :
+
+<img width="640" height="480" alt="OS2-Zero : dossier Multimédia avec Manette de jeu" src="IMAGE/MANETTE4.png" />
+
+Le Casse-Brique joué à la manette (« Manette 1 : prête ») et son menu Manette :
+
+<img width="640" height="480" alt="OS2-Zero : Casse-Brique joué à la manette" src="IMAGE/BREAKOUT2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Casse-Brique, menu Manette" src="IMAGE/BREAKOUT3.png" />
 
 <h3>Système de fichiers HPFS.IFS</h3>
 
@@ -3212,6 +3447,7 @@ OS/2-0 reconnaît maintenant le matériel des machines virtuelles de <b>VirtualB
 	<tr><td><b>PCNET.DLL</b> (DLL/PCNET.PAS)</td><td>AMD PCnet-PCI II (Am79C970A) et PCnet-FAST III (Am79C973), les autres cartes de VirtualBox (QEMU <code>pcnet</code>) : mode 32 bits, structures de style 2, bloc d'initialisation, anneaux de descripteurs.</td></tr>
 	<tr><td><b>ENA.DLL</b> (DLL/ENA.PAS)</td><td>Amazon <b>Elastic Network Adapter</b>, la carte des instances <b>Nitro</b> d'AWS EC2 (t3, t3a, m5, c5… ; PCI 1D0F:EC20, EC21, 0EC2, 1EC2) : registres lus par la carte elle-même quand la révision PCI l'exige (« readless » : MMIO_REG_READ, réponse en mémoire), remise à zéro (DEV_CTL/DEV_STS), file d'administration AQ/ACQ de 64 octets par entrée avec bits de phase, événements AENQ (changement de lien, maintien en vie), GET_FEATURE attributs (adresse MAC, MTU maximal), SET_FEATURE (événements, MTU 1500), CREATE_CQ puis CREATE_SQ pour l'émission et la réception en mémoire de l'ordinateur (sans LLQ, repli prévu par la carte), files de complétion par interrogation (mode interruption demandé, jamais démasqué, si la carte l'exige), un descripteur par trame, tampons de réception de 2 Ko rendus aussitôt, trame sur plusieurs tampons jetée.</td></tr>
 	<tr><td><b>XENNET.DLL</b> (DLL/XENNET.PAS)</td><td>Carte paravirtuelle de <b>Xen</b> (« netfront ») des invites HVM (AWS EC2 t2, m4…) : le noyau détecte Xen (CPUID « XenVMMXenVMM ») et installe la page d'hypercalls par le MSR annoncé (<code>KrnVirt</code> 20 ; les hypercalls passent par <code>KrnVirt</code> 21, en anneau 0) ; paramètres HVM (page et canal du xenstore), table d'autorisations v1 placée par <code>XENMEM_add_to_physmap</code> dans l'espace de la carte PCI de la plate-forme Xen (5853:0001), xenstore (READ, WRITE, DIRECTORY sur l'anneau de 1 Ko), canal d'événements vers le dorsal (<code>EVTCHNOP_alloc_unbound</code>, <code>EVTCHNOP_send</code>), anneaux d'émission et de réception de 256 entrées, clés <code>tx-ring-ref</code>, <code>rx-ring-ref</code>, <code>event-channel</code>, <code>request-rx-copy=1</code>, état Connected ; réception par copie dans 32 pages autorisées au dorsal, émission depuis 16 pages en lecture seule.</td></tr>
+	<tr><td><b>GAMEPAD.DLL</b> (DLL/GAMEPAD.PAS)</td><td>Manettes de jeu <b>USB</b> : première pile USB d'OS2-Zero, scrutée (sans IRQ), sur les contrôleurs UHCI, OHCI, EHCI (et ses compagnons) et xHCI, ports racine ; protocoles GIP (Xbox One et Series, ASUS ROG Raikiri Pro), XInput (Xbox 360) et HID. Voir « Manettes de jeu USB ».</td></tr>
 	<tr><td><b>TLS32.DLL</b> (DLL/TLS32.PAS)</td><td>Connexions chiffrées <b>TLS 1.3</b> (TLS_AES_128_GCM_SHA256) et <b>TLS 1.2</b> (ECDHE-RSA et ECDHE-ECDSA-AES128-GCM-SHA256) sur une socket de TCPIP32.DLL, échange de clés <b>X25519</b> ; SHA-256, HMAC, HKDF, PRF, AES-128, GCM et X25519 écrits en Pascal. Points d'entrée <code>TLSOPEN</code>, <code>TLSSEND</code>, <code>TLSRECV</code>, <code>TLSCLOSE</code>, <code>TLSERROR</code>, <code>TLSINFO</code> ; utilisée par le Navigateur Web et WGET pour <code>https://</code>. Les certificats du serveur ne sont pas vérifiés (pas de magasin d'autorités) : la connexion est chiffrée, pas authentifiée.</td></tr>
 	<tr><td><b>TCPIP32.DLL</b> (DLL/TCPIP32.PAS)</td><td>Pile TCP/IP : ARP, IPv4, ICMP (réponse aux échos, sockets bruts), UDP, DHCP (au premier usage ; sinon <code>SET IP_ADDRESS=</code>, <code>IP_NETMASK</code>, <code>IP_GATEWAY</code>, <code>IP_DNS</code>), DNS, TCP client (ouverture en trois temps, MSS, accusés de réception et réémission, fenêtre, FIN, RST) ; interface des sockets d'OS/2 : <code>sock_init</code>, <code>socket</code>, <code>bind</code>, <code>connect</code>, <code>send</code>, <code>recv</code>, <code>sendto</code>, <code>recvfrom</code>, <code>soclose</code>, <code>shutdown</code>, <code>sock_errno</code>, <code>gethostbyname</code>, <code>gethostid</code>, <code>inet_addr</code>. Pilote : <code>SET NETDRIVER=E1000</code>, <code>PCNET</code> ou <code>NONE</code>, sinon détection.</td></tr>
 	<tr><td>Commandes</td><td><b>IFCONFIG</b> (interface lan0 : carte, MAC, adresse, masque, passerelle, DNS, DHCP et bail ; <code>/RENEW</code>), <b>PING</b> hôte [nombre], <b>HOST</b> nom (DNS), <b>WGET</b> http[s]://hôte[:port]/chemin [fichier] (HTTP/1.0 ; https:// par TLS32.DLL), <b>NET USE</b> (lecteurs réseau Windows et Samba par SMB.IFS, voir <i>Lecteurs réseau</i>), <b>IPCONFIG</b> [/ALL] [/RENEW] et <b>CURL</b> [options] url, portées de Pasdows 95 (voir ci-dessous).</td></tr>
@@ -4411,7 +4647,7 @@ Le fichier <b>INSTALL.PAS</b> est le programme OS/2 <b>INSTALL.EXE</b>, le progr
 	<tr><td>Configuration du système</td><td>Le tableau de bord de Warp 3 : pays, clavier, <b>langue</b> (nouveau, français par défaut), souris, ports série, affichage principal (VGA 640 x 480 ou un mode VESA : <code>SET PMRESOLUTION=</code>), affichage secondaire, gestion de l'alimentation, PCMCIA, CD-ROM, imprimante, multimédia, SCSI. Un clic sur l'icône (ou le titre) d'un choix ouvre la liste de ses valeurs ; les champs à flèches changent de valeur. L'assistant change aussitôt de langue (français, anglais, allemand, espagnol, italien, albanais ; le portugais, le suédois, le danois et le japonais sont affichés en anglais), le pays et le clavier suivent.</td></tr>
 	<tr><td>Partitionnement du disque dur</td><td>Comme FDISK : disques IDE (modèle, taille), partitions principales et espaces libres ; création d'une partition HPFS (07h) dont on donne la taille en Mo (alignée sur 1 Mo, après les 4 premiers Mo du disque), suppression (après confirmation), choix de la partition. La table est écrite au secteur 0 du disque.</td></tr>
 	<tr><td>Formatage</td><td><b>HPFS</b> (choix par défaut, le système de fichiers d'OS/2, par HPFS.IFS : FS_FSCTL 8000h) ou <b>NTFS</b> (par NTFS.IFS : KrnDiskCtl 11 ; les fichiers se partagent alors facilement avec Windows et Linux) ou <b>FAT32</b> (par FAT32.IFS : KrnDiskCtl 11 ; partition de type 0Ch, lisible par DOS, Windows et Linux ; <code>INSTALL /FAT32</code> ou <code>SET INSTALL_FS=FAT32</code>), avec le nom du volume ; « Ne pas formater » garde les fichiers d'une partition HPFS, NTFS ou FAT32 existante (réinstallation). <code>SET INSTALL_FS=NTFS</code> dans le CONFIG.SYS du CD-ROM d'installation fait de NTFS le choix initial (et le choix de l'installation facile).</td></tr>
-	<tr><td>Composants</td><td>Système de base et Presentation Manager (obligatoire), bureau et LaunchPad (sinon <code>PROTSHELL=C:\CMD.EXE</code>), utilitaires, programmes d'essai TEST*.EXE, disque virtuel de 4 Mo (les applications, dont celles des dossiers Science et Productivité, sont toujours installées), jeux (Solitaire - Klondike, Échecs, Mahjongg, Sudoku, Othello, TileMan, Hex 2048, Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale, Puissance 4, Soko-Ban, Baccarat, Tours de Hanoï, Baby, 421, Mille-pattes, Astéroïde, Badugi, Tic-Tac-Toe, Baseball, Excavateur, Machine à boule, Barbu, Casse-Brique, Bataille, Invasion de l'espace, FreeCell, Commandement des missiles, L25, Bubble Shooter, BlackJack, Blox, Golf, Grenouille, Bonhomme pendu, Lights, Alunissage, Boston, Cannonball, Bingo, Craps, Roulette, Xiangqi, Le Plombier, Tic-Tac-Toe 3D, Patience, Soccer, Loto 7/47, Anagramme, Aviation de 1942, Keno, Coureur de filons, Casse-tête de flèches, Les bulles du marsien) et loisirs (Astromancie, Onirologie et son récit d'exemple REVE.TXT), multimédia (Audio numérique, Lecteur MP3 et son morceau d'exemple, Notator for OS2-Zero et ses exemples, MDM.DLL, pilotes des cartes son, sons), réseau TCP/IP (TCPIP32.DLL, E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, IFCONFIG, IPCONFIG, PING, HOST, WGET, CURL, Outlink) ; espace nécessaire et espace disponible.</td></tr>
+	<tr><td>Composants</td><td>Système de base et Presentation Manager (obligatoire), bureau et LaunchPad (sinon <code>PROTSHELL=C:\CMD.EXE</code>), utilitaires, programmes d'essai TEST*.EXE, disque virtuel de 4 Mo (les applications, dont celles des dossiers Science et Productivité, sont toujours installées), jeux (Solitaire - Klondike, Échecs, Mahjongg, Sudoku, Othello, TileMan, Hex 2048, Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale, Puissance 4, Soko-Ban, Baccarat, Tours de Hanoï, Baby, 421, Mille-pattes, Astéroïde, Badugi, Tic-Tac-Toe, Baseball, Excavateur, Machine à boule, Barbu, Casse-Brique, Bataille, Invasion de l'espace, FreeCell, Commandement des missiles, L25, Bubble Shooter, BlackJack, Blox, Golf, Grenouille, Bonhomme pendu, Lights, Alunissage, Boston, Cannonball, Bingo, Craps, Roulette, Xiangqi, Le Plombier, Tic-Tac-Toe 3D, Patience, Soccer, Loto 7/47, Anagramme, Aviation de 1942, Keno, Coureur de filons, Casse-tête de flèches, Les bulles du marsien) et loisirs (Astromancie, Onirologie et son récit d'exemple REVE.TXT), multimédia (Audio numérique, Lecteur MP3 et son morceau d'exemple, Notator for OS2-Zero et ses exemples, MDM.DLL, Manette de jeu, pilotes des cartes son, sons), réseau TCP/IP (TCPIP32.DLL, E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, IFCONFIG, IPCONFIG, PING, HOST, WGET, CURL, Outlink) ; espace nécessaire et espace disponible.</td></tr>
 	<tr><td>Transfert des fichiers</td><td>Barre de progression aux logos OS/2, fichier courant ; copie des fichiers du CD-ROM, création de C:\DESKTOP et C:\AIDE, CONFIG.SYS du disque dur (<code>IFS=C:\HPFS.IFS /CACHE:64 /AUTOCHECK:C</code>, <code>SET LANGUAGE=</code>, <code>COUNTRY=</code>, <code>DEVINFO=KBD,...</code>, <code>SET PMRESOLUTION=</code>...), zone d'amorçage et secteur d'amorce principal.</td></tr>
 	<tr><td>Fin</td><td>Retirer le CD-ROM puis Redémarrer (les tampons des volumes sont vidés, puis remise à zéro par le contrôleur du clavier).</td></tr>
 </table>
@@ -4451,7 +4687,7 @@ Langue : la variable <code>LANGUAGE</code> de CONFIG.SYS (convention commune ave
 
 <img width="640" height="480" alt="OS/2-0 : onglet Langue du carnet Système - Paramètres" src="IMAGE/LANGUE.png" />
 
-Le CD-ROM amorçable <b>IMAGE/OS2CD.ISO</b> contient OS2BOOT, OS2LDR, OS2KRNL, CONFIG.SYS, DOSCALLS.DLL, FKA.DLL, HPFS.IFS, VIOCALLS.DLL, MOUCALLS.DLL, NLS.DLL, KBDCALLS.DLL, MONCALLS.DLL, MSG.DLL, NAMPIPES.DLL, SESMGR.DLL, QUECALLS.DLL, SPOOLCP.DLL, RMINFO.DLL, OS2SM.DLL, HELPMGR.DLL, LIBUNI.DLL, PMDRAG.DLL, PMWIN.DLL, PMGPI.DLL, PMMERGE.DLL, PMPIC.DLL, PMSHAPI.DLL, PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL, PMCTLS.DLL, MDM.DLL, SBAUDIO.DLL, ICHAUDIO.DLL, ESAUDIO.DLL, VBOXGST.DLL, VMWTOOLS.DLL, TCPIP32.DLL, TLS32.DLL, NTFS.IFS, FAT32.IFS, E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, CMD.EXE, PMSHELL.EXE, LAUNCHPD.EXE, INSTALL.EXE, KLONDIKE.EXE, ECHECS.EXE, MAHJONGG.EXE, DIGAUDIO.EXE, MP3PLAY.EXE, ASTROMAN.EXE, REVES.EXE, REVE.TXT, ASTRO.EXE, SIMUPLAN.EXE, CS3DA.EXE, HUMAN.C3D, PHYSIO.CFG, ELEMENTS.EXE, CHEMDRAW.EXE, DEVMGR.EXE, TASKMGR.EXE, BROWSER.EXE, IFCONFIG.EXE, IPCONFIG.EXE, PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, DEMARRE.WAV, CLOCHE.WAV, AURORE.MP3, TESTDOS.EXE, TESTFKA.EXE, TESTHPFS.EXE, TESTVIO.EXE, TESTMOU.EXE, TESTNLS.EXE, TESTKBD.EXE, TESTMON.EXE, TESTMSG.EXE, TESTNMP.EXE, TESTSES.EXE, TESTQUE.EXE, TESTPFS.EXE, TESTRM.EXE, TESTSM.EXE, TESTHLP.EXE, TESTUNI.EXE, TESTDRG.EXE, TESTWIN.EXE, TESTGPI.EXE, TESTMRG.EXE, TESTPIC.EXE, TESTSHA.EXE, TESTSPL.EXE, TESTVIOP.EXE, TESTMDM.EXE, TESTVDM.EXE et les commandes du dépôt compilées avec OS2PC. Il se fabrique avec <b>TOOLS/MAKEISO.PAS</b> (ISO 9660 + El Torito) ; le script <b>KERNEL/BUILD.sh</b> (ou <b>KERNEL/BUILD.BAT</b>) reconstruit le tout :
+Le CD-ROM amorçable <b>IMAGE/OS2CD.ISO</b> contient OS2BOOT, OS2LDR, OS2KRNL, CONFIG.SYS, DOSCALLS.DLL, FKA.DLL, HPFS.IFS, VIOCALLS.DLL, MOUCALLS.DLL, NLS.DLL, KBDCALLS.DLL, MONCALLS.DLL, MSG.DLL, NAMPIPES.DLL, SESMGR.DLL, QUECALLS.DLL, SPOOLCP.DLL, RMINFO.DLL, OS2SM.DLL, HELPMGR.DLL, LIBUNI.DLL, PMDRAG.DLL, PMWIN.DLL, PMGPI.DLL, PMMERGE.DLL, PMPIC.DLL, PMSHAPI.DLL, PMSPL.DLL, PMVIOP.DLL, API16.DLL, PMWP.DLL, PMCTLS.DLL, MDM.DLL, SBAUDIO.DLL, ICHAUDIO.DLL, ESAUDIO.DLL, VBOXGST.DLL, VMWTOOLS.DLL, TCPIP32.DLL, TLS32.DLL, NTFS.IFS, FAT32.IFS, E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, GAMEPAD.DLL, CMD.EXE, MANETTE.EXE, PMSHELL.EXE, LAUNCHPD.EXE, INSTALL.EXE, KLONDIKE.EXE, ECHECS.EXE, MAHJONGG.EXE, DIGAUDIO.EXE, MP3PLAY.EXE, ASTROMAN.EXE, REVES.EXE, REVE.TXT, ASTRO.EXE, SIMUPLAN.EXE, CS3DA.EXE, HUMAN.C3D, PHYSIO.CFG, ELEMENTS.EXE, CHEMDRAW.EXE, DEVMGR.EXE, TASKMGR.EXE, BROWSER.EXE, IFCONFIG.EXE, IPCONFIG.EXE, PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, DEMARRE.WAV, CLOCHE.WAV, AURORE.MP3, TESTDOS.EXE, TESTFKA.EXE, TESTHPFS.EXE, TESTVIO.EXE, TESTMOU.EXE, TESTNLS.EXE, TESTKBD.EXE, TESTMON.EXE, TESTMSG.EXE, TESTNMP.EXE, TESTSES.EXE, TESTQUE.EXE, TESTPFS.EXE, TESTRM.EXE, TESTSM.EXE, TESTHLP.EXE, TESTUNI.EXE, TESTDRG.EXE, TESTWIN.EXE, TESTGPI.EXE, TESTMRG.EXE, TESTPIC.EXE, TESTSHA.EXE, TESTSPL.EXE, TESTVIOP.EXE, TESTMDM.EXE, TESTVDM.EXE et les commandes du dépôt compilées avec OS2PC. Il se fabrique avec <b>TOOLS/MAKEISO.PAS</b> (ISO 9660 + El Torito) ; le script <b>KERNEL/BUILD.sh</b> (ou <b>KERNEL/BUILD.BAT</b>) reconstruit le tout :
 
 <pre>KERNEL/BUILD.sh
 qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d</pre>
