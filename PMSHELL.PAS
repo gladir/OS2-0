@@ -221,6 +221,9 @@ Const
   { Productivite : visionneuse de metafichiers (PICVIEW.PAS) ;
     Developer Kit : REXX sous Presentation Manager (APPS/PMREXX.PAS) }
   IC_PICVIEW = 155; IC_PMREXX = 156;
+  { Systeme OS2-Zero : tampon de tracage (TRACEFMT.PAS) et livres .INF
+    (APPS/VIEW.PAS) ; Developer Kit : QBasic (APPS/QBASIC.PAS) }
+  IC_TRACEFMT = 157; IC_VIEW = 158; IC_QBASIC = 159;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1705,6 +1708,13 @@ Begin
           durs en une barre a l'echelle, creer, supprimer, activer }
         If FileExists('C:\FDISKPM.EXE') Then
           Dummy := NewItem(V, IC_FDISKPM, OB_GAME, 'Partitionnement des disques', 'C:\FDISKPM.EXE');
+        { TRACEFMT : evenements du tampon de tracage (TRACE=, TRACEBUF=),
+          du plus recent au plus ancien }
+        If FileExists('C:\TRACEFMT.EXE') Then
+          Dummy := NewItem(V, IC_TRACEFMT, OB_GAME, 'Tampon de tracage', 'C:\TRACEFMT.EXE');
+        { VIEW : livres en ligne .INF (Reference des commandes CMDREF.INF) }
+        If FileExists('C:\VIEW.EXE') Then
+          Dummy := NewItem(V, IC_VIEW, OB_GAME, 'Reference des commandes', 'C:\VIEW.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
@@ -2040,6 +2050,10 @@ Begin
           (REXX.PAS du depot DEV-COOLS) }
         If FileExists('C:\PMREXX.EXE') Then
           Dummy := NewItem(V, IC_PMREXX, OB_GAME, 'PMREXX', 'C:\PMREXX.EXE');
+        { QBasic : environnement QBASIC (editeur bleu, interpreteur),
+          exemples dans C:\QBASIC }
+        If FileExists('C:\QBASIC.EXE') Then
+          Dummy := NewItem(V, IC_QBASIC, OB_GAME, 'QBasic', 'C:\QBASIC.EXE');
       End;
     VK_SETUP :
       Begin
@@ -4444,6 +4458,53 @@ Begin
         GLn(Hps, X + 15, Y + 13, X + 19, Y + 5, CLR_RED);
         GLn(Hps, X + 21, Y + 5, X + 25, Y + 13, CLR_RED);
         GLn(Hps, X + 21, Y + 13, X + 25, Y + 5, CLR_RED);
+      End;
+    IC_TRACEFMT :
+      Begin
+        { feuille blanche avec des lignes de trace de couleurs (une par type
+          d'evenement) et une loupe noire }
+        FBox(Hps, X + 3, Y + 1, X + 26, Y + 30, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 4, Y + 26, X + 25, Y + 29, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 6, Y + 23, X + 22, Y + 23, CLR_DARKBLUE);
+        GLn(Hps, X + 6, Y + 20, X + 18, Y + 20, CLR_DARKGREEN);
+        GLn(Hps, X + 6, Y + 17, X + 23, Y + 17, CLR_DARKRED);
+        GLn(Hps, X + 6, Y + 14, X + 16, Y + 14, CLR_DARKCYAN);
+        GLn(Hps, X + 6, Y + 11, X + 20, Y + 11, CLR_BLACK);
+        GDisc(Hps, X + 22, Y + 9, 5, CLR_BLACK);
+        GDisc(Hps, X + 22, Y + 9, 3, CLR_CYAN);
+        GLn(Hps, X + 25, Y + 6, X + 29, Y + 2, CLR_BLACK);
+        GLn(Hps, X + 26, Y + 6, X + 30, Y + 2, CLR_BLACK);
+      End;
+    IC_VIEW :
+      Begin
+        { livre ouvert d'OS/2 : couverture bleue, deux pages blanches avec
+          des lignes de texte }
+        GBox(Hps, X + 1, Y + 4, X + 30, Y + 26, CLR_DARKBLUE, DRO_FILL);
+        FBox(Hps, X + 3, Y + 6, X + 15, Y + 27, CLR_WHITE, CLR_BLACK);
+        FBox(Hps, X + 16, Y + 6, X + 28, Y + 27, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 23, X + 13, Y + 23, CLR_DARKBLUE);
+        GLn(Hps, X + 5, Y + 20, X + 13, Y + 20, CLR_DARKGRAY);
+        GLn(Hps, X + 5, Y + 17, X + 12, Y + 17, CLR_DARKGRAY);
+        GLn(Hps, X + 5, Y + 14, X + 13, Y + 14, CLR_DARKGRAY);
+        GLn(Hps, X + 5, Y + 11, X + 11, Y + 11, CLR_DARKGRAY);
+        GLn(Hps, X + 18, Y + 23, X + 26, Y + 23, CLR_DARKBLUE);
+        GLn(Hps, X + 18, Y + 20, X + 26, Y + 20, CLR_DARKGRAY);
+        GLn(Hps, X + 18, Y + 17, X + 25, Y + 17, CLR_DARKGRAY);
+        GLn(Hps, X + 18, Y + 14, X + 26, Y + 14, CLR_DARKGRAY);
+        GLn(Hps, X + 18, Y + 11, X + 24, Y + 11, CLR_DARKGRAY);
+      End;
+    IC_QBASIC :
+      Begin
+        { ecran bleu de l'editeur : barre de menus grise, lignes de code
+          blanches et jaunes }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_DARKBLUE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 27, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 4, Y + 20, X + 16, Y + 20, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 17, X + 22, Y + 17, CLR_YELLOW);
+        GLn(Hps, X + 7, Y + 14, X + 20, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 7, Y + 11, X + 18, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 8, X + 12, Y + 8, CLR_YELLOW);
+        GBox(Hps, X + 2, Y + 4, X + 29, Y + 5, CLR_CYAN, DRO_FILL);
       End;
     IC_SCANDISK :
       Begin

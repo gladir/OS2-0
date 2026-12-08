@@ -184,6 +184,9 @@ echo "== Outils (Free Pascal)"
 # MKPAK : archive UNIPASCL.PAK (dossier UNIPASCAL et ses sous-dossiers ; MAKEISO ne
 # place des fichiers qu'a la racine du CD-ROM), extraite par UniPascal Administration
 "$FPC" -FU"$W/obj" -o"$W/mkpak" "$ROOT/TOOLS/MKPAK.PAS" > "$W/mkpak.log" || { cat "$W/mkpak.log"; exit 1; }
+# IPFC : compilateur IPF -> .INF (documents en ligne lus par VIEW : Reference
+# des commandes CMDREF.INF, Utilisation de VIEW VIEW.INF)
+"$FPC" -FU"$W/obj" -o"$W/ipfc" "$ROOT/TOOLS/IPFC.PAS" > "$W/ipfc.log" || { cat "$W/ipfc.log"; exit 1; }
 
 echo "== Noyau (OS2PC)"
 "$W/os2pc" -COS2BOOT "$HERE/OS2BOOT.PAS" "$W/cd/OS2BOOT"
@@ -540,6 +543,16 @@ echo "== PMREXX (OS2PC : APPS/PMREXX.PAS, REXX.PAS de DEV-COOLS sur PM)"
 Exemples PMREXX "$ROOT"/IMAGE/PMREXX/*.CMD
 Exemples PICVIEW "$ROOT"/IMAGE/PICVIEW/*.PIF
 cp "$ROOT"/IMAGE/OS2INI/INI.RC "$ROOT"/IMAGE/OS2INI/INISYS.RC "$W/cd/"
+# Commandes d'OS/2 : VIEW (APPS/VIEW.PAS), visualiseur des documents en ligne
+# .INF/.HLP de l'IPF (table des matieres, index, recherche, liens) ; IPFC
+# compile IMAGE/VIEW/CMDREF.IPF (Reference des commandes : VIEW CMDREF DIR,
+# VIEW /MEM avec SET BOOKSHELF) et VIEW.IPF. SETVER, SHARE, SUBST, UNDELETE,
+# UNPACK, VMDISK, XDFCOPY et TRACEFMT (tampon de TRACE, PM) sont a la racine
+# et compiles avec les autres programmes
+echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
+"$W/os2pc" -Q "$ROOT/APPS/VIEW.PAS" "$W/cd/VIEW.EXE" > "$W/VIEW.log" 2>&1 || { cat "$W/VIEW.log"; exit 1; }
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/CMDREF.IPF" "$W/cd/CMDREF.INF" || exit 1
+"$W/ipfc" /Q "$ROOT/IMAGE/VIEW/VIEW.IPF" "$W/cd/VIEW.INF" || exit 1
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"

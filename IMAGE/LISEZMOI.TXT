@@ -715,6 +715,90 @@ fenetre, zone Entree pour PULL, menu Options (Pause, Arreter,
 Relancer). Interpreteur de REXX.PAS du depot DEV-COOLS. Exemples dans
 C:\PMREXX.
 
+PROMPT
+------
+PROMPT [texte] change l'invite de CMD.EXE (variable PROMPT). Codes :
+$$ ($), $B (|), $D (date), $E (Echap, pour les sequences ANSI), $G
+(>), $H (efface le caractere precedent), $L (<), $N (unite), $P
+(unite et repertoire), $Q (=), $T (heure), $V (version), $_ (retour a
+la ligne). PROMPT seul revient a l'invite d'origine [$P].
+
+SETVER, SHARE et SUBST
+----------------------
+SETVER [unite:chemin] liste la table des versions (C:\SETVER.DAT) ;
+SETVER fichier n.nn ajoute une entree, SETVER fichier /DELETE [/QUIET]
+l'enleve. Le noyau relit la table : la session DOS rend cette version
+(INT 21h fonction 30h) au programme nomme. SHARE [/F:espace]
+[/L:verrous] active le controle du partage dans le noyau (modes de
+partage d'OS/2 pour tous les systemes de fichiers, limite des noms et
+des verrous) ; SHARE seul affiche l'etat et les fichiers ouverts. Les
+verrous de plages (DosSetFileLocks, erreur 33) marchent toujours ;
+HPFS.IFS applique toujours les modes de partage (erreur 32). SUBST X:
+C:\CHEMIN cree une unite qui designe un repertoire, SUBST X: /D
+l'enleve, SUBST seul liste les unites substituees.
+
+THREADS et TIMESLICE
+--------------------
+THREADS=x (CONFIG.SYS) fixe le nombre de fils ; le noyau a au plus 128
+taches, une valeur plus grande est ramenee a 128. TIMESLICE=x[,y]
+(x au moins 32 ms, y au plus 65536) fixe la tranche de temps minimale
+et maximale de l'ordonnanceur (30 ms par defaut). MEM affiche les deux
+valeurs.
+
+TRACE, TRACEBUF, TRACEFMT et TRAPDUMP
+-------------------------------------
+TRACEBUF=x (CONFIG.SYS) reserve x fois 4 Ko pour le tampon de tracage
+du noyau ; TRACE=ON [codes] le demarre. La commande TRACE ON|OFF
+[codes] [/P:pid] [/S] [/R] [/C] choisit les types d'evenements
+(1 processus, 2 fils, 3 modules, 4 fichiers, 5 sessions, 6 exceptions,
+7 sessions DOS, 8 memoire, 9 journal), un seul processus (/P),
+suspend (/S), reprend (/R) ou vide (/C) le tampon ; TRACE seul affiche
+l'etat. TRACEFMT (dossier Systeme OS2-Zero) montre les evenements du
+plus recent au plus ancien, dans une fenetre de Presentation Manager
+(menus Fichier, Tracage, Affichage, Aide) ; TRACEFMT /F:fichier ecrit
+la liste dans un fichier texte. TRAPDUMP=ON[,X:] ecrit X:\TRAPDUMP.nnn
+a chaque trappe : registres, pile, processus, THREADS/TIMESLICE et
+derniers evenements du tampon de tracage. HF,X: (ou R0) ne garde que
+les trappes du code du systeme, EF,X: les exceptions des programmes ;
+LS,X: ajoute les alertes du noyau (messages SYSnnnn) a X:\TRAPLOG.TXT.
+
+UNDELETE
+--------
+SET DELDIR=C:\DELETE,512; (CONFIG.SYS) garde les fichiers effaces
+(DEL, DosDelete) dans C:\DELETE au lieu de les detruire, jusqu'a 512
+Ko (les plus anciens sont purges). UNDELETE [[unite:]chemin]nomfich
+[/L] [/S] [/A] [/F] : /L liste, /S inclut les sous-repertoires, /A
+recupere sans rien demander, /F efface definitivement (DosForceDelete).
+
+UNPACK
+------
+UNPACK [unite:[chemin]]nomfich [unite:[chemin]] [/V] [/F] [/N:nomfich]
+extrait les fichiers d'une archive PAK d'OS2-Zero (comme
+UNIPASCL.PAK) : /V verifie apres l'ecriture, /N: n'extrait que les
+noms correspondants (jokers * et ?). UNPACK nomfich /SHOW liste le
+contenu. /F est accepte mais n'a pas d'effet ; les archives PACK
+d'IBM (disquettes d'installation d'OS/2) ne sont pas lues.
+
+VIEW
+----
+VIEW [unite:chemin]nomfich [sujet] (Reference des commandes, dossier
+Systeme OS2-Zero) ouvre un document en ligne .INF ou une aide .HLP de
+l'IPF : table des matieres, index, recherche, liens, historique.
+VIEW CMDREF DIR ouvre la Reference des commandes a la commande DIR ;
+VIEW /sujet cherche le sujet dans les livres de SET BOOKSHELF. IPFC
+(outil de construction) compile les sources .IPF en .INF.
+
+VMDISK et XDFCOPY
+-----------------
+VMDISK A: C:\VMB\DOS.IMG (ou VMDISK A: C: \VMB DOS.IMG) copie une
+disquette dans un fichier image brut (360 Ko a 2,88 Mo), pour la
+Virtualisation, la Copie de disque ou XDFCOPY. XDFCOPY A: C:\X.IMG
+copie la disquette dans une image, XDFCOPY C:\X.IMG A: ecrit l'image
+sur la disquette (verifiee piste par piste), XDFCOPY A: C:\X.IMG A:
+fait les deux (copie de disquette par une image). Le pilote de
+disquettes ne connait que les secteurs de 512 octets : une vraie
+disquette XDF (1,86 Mo) est refusee.
+
 VIOCALLS.DLL
 ------------
 Les 76 fonctions Vio* (ordinaux d'origine ; alias VioScrollRi,

@@ -425,20 +425,56 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>ScanDisk (dossier Système OS2-Zero du bureau) : port pour Presentation Manager de ScanDisk de Pasdows 95. Vérification standard ou minutieuse (balayage de surface) des unités FAT12, FAT16, FAT32, HPFS et NTFS, carte du disque, correction par le pilote du volume, rapport enregistrable.</td>
 		</tr>
 		<tr>
+			<td><b>SETVER.PAS</b></td>
+			<td>Cette commande permet de gérer la table des versions de DOS (C:\SETVER.DAT) : <code>SETVER [lecteur:chemin]</code> liste la table, <code>SETVER fichier n.nn</code> ajoute une entrée, <code>SETVER fichier /DELETE [/QUIET]</code> l'enlève ; le noyau relit la table et la session DOS rend cette version (INT 21h fonction 30h) au programme nommé.</td>
+		</tr>
+		<tr>
+			<td><b>SHARE.PAS</b></td>
+			<td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td>
+		</tr>
+		<tr>
 			<td><b>SORT.PAS</b></td>
 			<td>Cette commande permet de trier une fichier texte ASCII et de retourner le résultat. Cette commande est un équivalent de la commande du DOS.</td>
+		</tr>
+		<tr>
+			<td><b>SUBST.PAS</b></td>
+			<td>Cette commande permet d'associer une lettre d'unité à un répertoire : <code>SUBST X: C:\CHEMIN</code>, <code>SUBST X: /D</code> pour l'enlever, <code>SUBST</code> seul pour la liste (même table du noyau que JOIN), d'après SUBST.PAS de MSDOS-0.</td>
 		</tr>
 		<tr>
 			<td><b>TASKMGR.PAS</b></td>
 			<td>Gestionnaire des tâches de Presentation Manager : applications, processus, performances (processeur et mémoire), réseau et utilisateurs, dans le style du Gestionnaire des tâches de Windows XP avec l'apparence d'OS/2 Warp 3.</td>
 		</tr>
 		<tr>
+			<td><b>TRACEFMT.PAS</b></td>
+			<td>Tampon de traçage (dossier Système OS2-Zero) : affiche dans une fenêtre de Presentation Manager les événements du tampon de traçage du noyau (TRACEBUF=, TRACE ON), du plus récent au plus ancien, en couleur selon le type ; menus Fichier, Traçage (ON, OFF, suspendre, reprendre, vider), Affichage (ordre, actualisation automatique) et Aide ; <code>TRACEFMT /F:fichier</code> écrit la liste dans un fichier texte.</td>
+		</tr>
+		<tr>
 			<td><b>TREE.PAS</b></td>
 			<td>Cette commande permet d'afficher un arbre de répertoire.</td>
 		</tr>
 		<tr>
+			<td><b>UNDELETE.PAS</b></td>
+			<td>Cette commande permet de récupérer les fichiers effacés gardés dans le répertoire de DELDIR (<code>SET DELDIR=C:\DELETE,512;</code>) : <code>UNDELETE [[unité:]chemin]nomfich [/L] [/S] [/A] [/F]</code> (/L liste, /S sous-répertoires, /A sans question, /F efface définitivement).</td>
+		</tr>
+		<tr>
+			<td><b>UNPACK.PAS</b></td>
+			<td>Cette commande permet d'extraire les fichiers d'une archive PAK d'OS2-Zero (comme UNIPASCL.PAK) : <code>UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]</code> ou <code>UNPACK nomfich /SHOW</code> pour lister le contenu.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/VIEW.PAS</b></td>
+			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF et VIEW.INF.</td>
+		</tr>
+		<tr>
+			<td><b>VMDISK.PAS</b></td>
+			<td>Cette commande permet de copier une disquette dans un fichier image brut : <code>VMDISK A: C:\VMB\DOS.IMG</code> ou <code>VMDISK A: C: \VMB DOS.IMG</code> (360 Ko à 2,88 Mo, format reconnu tout seul).</td>
+		</tr>
+		<tr>
 			<td><b>XCOPY.PAS</b></td>
 			<td>Cette commande permet d'effectuer la copie étendue avec sous-répertoire de fichier(s) vers un nouvel emplacement.</td>
+		</tr>
+		<tr>
+			<td><b>XDFCOPY.PAS</b></td>
+			<td>Cette commande permet de copier une disquette par un fichier image : <code>XDFCOPY A: fichier</code> (disquette vers image), <code>XDFCOPY fichier A:</code> (image vers disquette, vérifiée piste par piste) ou <code>XDFCOPY A: fichier A:</code> (les deux : copie de disquette par une image). Les disquettes XDF de 1,86 Mo d'IBM ne sont pas lisibles (secteurs de 512 octets seulement).</td>
 		</tr>
 	</table>
 

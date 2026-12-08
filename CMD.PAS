@@ -41,13 +41,13 @@ Uses Crt,DOS;
   depuis un autre le remplace (l'appelant ne reprend pas), comme dans
   CMD.EXE d'OS/2. }
 Const
- CommandList:Array[0..47]of String[11]=(
+ CommandList:Array[0..48]of String[11]=(
   'BREAK','CALL','CD','CHCP','CHDIR','CLS','COPY','CTTY','DEL','DELETE',
   'DIR','ECHO','ERA','ERASE','EXIT','FOR','HELP','IF','LOADHIGH','MD','MKDIR',
   'PATH','PAUSE','PROMPT','RD','REM','REN','RENAME','RMDIR','SET',
   'SHIFT','TIME','TRUENAME','TYPE','VER','VERIFY','VOL','DATE',
   'CODEPAGE','DETACH','DPATH','DUMPPROCESS','ENDLOCAL','EXTPROC','SETLOCAL',
-  'GOTO','LIBPATH','LH'
+  'GOTO','LIBPATH','LH','TRACE'
  );
  MaxBat=20;      { fichiers de commandes imbriques }
  MaxLocal=8;     { SETLOCAL imbriques }
@@ -468,13 +468,95 @@ Procedure HomeMessage;Begin
  WriteLn;
 End;
 
+{ Ligne d'aide du haut de l'ecran (code $I de PROMPT) }
+Procedure HelpLine;
+Var
+ X,Y,R:Byte;
+Begin
+ X:=WhereX;Y:=WhereY;
+ R:=Hi(WindMax);
+ Window(1,1,Lo(WindMax)+1,R);
+ GotoXY(1,1);
+ TextBackground(1);
+ TextColor(15);
+ Write('  OS/2');
+ ClrEol;
+ GotoXY(63,1);
+ Write('Type HELP = aide');
+ Window(1,2,Lo(WindMax)+1,R);
+ TextBackground(0);
+ TextColor(7);
+ GotoXY(X,Y);
+End;
+
+{ Invite de commande : variable PROMPT (par defaut [$P]) ; codes $$ $A $B
+  $C $D $E $F $G $H $I $L $N $P $Q $R $S $T $V $_ comme dans CMD.EXE
+  d'OS/2 }
 Procedure ShowPrompt;
 Var
- CurrentDir:String;
+ P,S,T:String;
+ K:Integer;
+ Y,M,D,W,H,Mi,Sc,Cs:Word;
 Begin
  If Not(Echo)Then Exit;
- GetDir(0,CurrentDir);
- Write('[',CurrentDir,']');
+ P:=GetEnv('PROMPT');
+ If P=''Then P:='[$P]';
+ S:='';
+ K:=1;
+ While K<=Length(P)do Begin
+  If(P[K]='$')and(K<Length(P))Then Begin
+   Inc(K);
+   Case UpCase(P[K])of
+    '$':S:=S+'$';
+    'A':S:=S+'&';
+    'B':S:=S+'|';
+    'C':S:=S+'(';
+    'F':S:=S+')';
+    'G':S:=S+'>';
+    'L':S:=S+'<';
+    'Q':S:=S+'=';
+    'S':S:=S+' ';
+    'E':S:=S+#27;
+    'H':If S<>''Then S:=Copy(S,1,Length(S)-1);
+    '_':Begin
+     WriteLn(S);
+     S:='';
+    End;
+    'D':Begin
+     GetDate(Y,M,D,W);
+     Str(Y,T);
+     S:=S+Chr(48+D Div 10)+Chr(48+D Mod 10)+'-'+Chr(48+M Div 10)+Chr(48+M Mod 10)+'-'+T;
+    End;
+    'T':Begin
+     GetTime(H,Mi,Sc,Cs);
+     S:=S+Chr(48+H Div 10)+Chr(48+H Mod 10)+':'+Chr(48+Mi Div 10)+Chr(48+Mi Mod 10)+':'+
+          Chr(48+Sc Div 10)+Chr(48+Sc Mod 10)+','+Chr(48+Cs Div 10)+Chr(48+Cs Mod 10);
+    End;
+    'N':Begin
+     GetDir(0,T);
+     S:=S+T[1];
+    End;
+    'P':Begin
+     GetDir(0,T);
+     S:=S+T;
+    End;
+    'R':Begin
+     Str(ErrorLevel,T);
+     S:=S+T;
+    End;
+    'V':S:=S+'OS2-Zero Version 3.00';
+    'I':Begin
+     Write(S);
+     S:='';
+     HelpLine;
+    End;
+   End;
+  End
+   Else
+  S:=S+P[K];
+  Inc(K);
+ End;
+ Write(S);
 End;
 
 Procedure InvalidParam(P:Byte);Begin
@@ -1591,8 +1673,41 @@ Begin
  End;
 End;
 
-Procedure PromptCommand;Begin
- WriteLn('Cette commande n''est pas mise en oeuvre');
+{ PROMPT [texte] : definir l'invite (variable PROMPT) ; sans texte,
+  revenir a l'invite par defaut [$P] }
+Procedure PromptCommand;
+Var
+ S:String;
+Begin
+ S:=ParamList;
+ If(S<>'')and(S[1]='=')Then S:=Copy(S,2,255);
+ If TrimR(TrimL(S))='/?'Then Begin
+  If Language=_English Then Begin
+   WriteLn('Purpose:  Changes the command prompt.');
+   WriteLn;
+   WriteLn('Format:   PROMPT [text]');
+   WriteLn;
+   WriteLn('  $$ $    $A &    $B |    $C (    $D date   $E Esc  $F )    $G >');
+   WriteLn('  $H BS   $I help line    $L <    $N drive  $P path $Q =    $R rc');
+   WriteLn('  $S space $T time  $V version  $_ new line');
+  End
+   Else
+  Begin
+   WriteLn('PROMPT  Cette commande permet de changer l''invite de commande.');
+   WriteLn;
+   WriteLn('Syntaxe : PROMPT [texte]');
+   WriteLn;
+   WriteLn('  Sans texte, l''invite revient '#133' [$P]. Codes du texte :');
+   WriteLn('  $$ le caract'#138're $      $A &              $B |              $C (');
+   WriteLn('  $D date             $E '#130'chappement ($E[ : ANSI)                $F )');
+   WriteLn('  $G >                $H recule d''un caract'#138're $I ligne d''aide   $L <');
+   WriteLn('  $N unit'#130'          $P unit'#130' et r'#130'pertoire courants      $Q =');
+   WriteLn('  $R code de retour   $S espace         $T heure          $V version');
+   WriteLn('  $_ retour '#133' la ligne');
+  End;
+  Exit;
+ End;
+ PutEnv('PROMPT',TrimR(S));
 End;
 
 Procedure RmDirCommand;Var
@@ -2488,6 +2603,71 @@ Procedure ExtProcCommand;Begin
  End;
 End;
 
+{ TRACE ON|OFF [codes] [/P:pid] [/S] [/R] [/C] : tracage du systeme
+  (noyau, KrnTaskCtl 109) ; TRACE seul : etat (KrnTaskCtl 110) ; les
+  evenements se lisent avec TRACEFMT }
+Procedure TraceCommand;
+Const
+ Names:Array[1..9]of String[7]=('PROC','THREAD','MODULE','FILE','SESSION','EXCEPT','VDM','MEM','LOG');
+Var
+ B:Array[0..255]of Char;
+ St:Array[0..15]of LongInt;
+ S,T:String;
+ K,R,N:Integer;
+ U:String;
+Begin
+ S:=TrimR(TrimL(ParamList));
+ If S='/?'Then Begin
+  WriteLn('TRACE   Cette commande permet d''activer ou d''arr'#136'ter le tra'#135'age du syst'#138'me.');
+  WriteLn;
+  WriteLn('Syntaxe : TRACE OFF|ON [code[,code...]] [/P:pid|/P:ALL] [/S] [/R] [/C]');
+  WriteLn;
+  WriteLn('  ON|OFF  Activer ou arr'#136'ter (sans code : tous les codes).');
+  WriteLn('  code    Code majeur (1 '#133' 255, ou majeur.mineur) ou nom : PROC, THREAD,');
+  WriteLn('          MODULE, FILE, SESSION, EXCEPT, VDM, MEM, LOG, ALL.');
+  WriteLn('  /P:pid  Ne tracer que le processus pid (/P:ALL : tous).');
+  WriteLn('  /S      Suspendre (les d'#130'finitions sont gard'#130'es).    /R  Reprendre.');
+  WriteLn('  /C      Vider le tampon (TRACEBUF= de CONFIG.SYS).');
+  WriteLn;
+  WriteLn('Les '#130'v'#130'nements se lisent avec TRACEFMT (du plus r'#130'cent au plus ancien).');
+  Exit;
+ End;
+ If S=''Then Begin
+  KTaskCtl(110,LongInt(@St),0,0);
+  If St[0]=0Then WriteLn('TRACE : inactif')
+   Else If St[14]<>0Then WriteLn('TRACE : suspendu (/R pour reprendre)')
+   Else WriteLn('TRACE : actif');
+  If St[1]=0Then WriteLn('  Processus : tous')
+            Else WriteLn('  Processus : ',St[1]);
+  T:='';
+  For K:=1 to 9 do
+   If(St[6+K Shr 5]And(1 Shl(K And 31)))<>0Then T:=T+' '+Names[K];
+  { codes numeriques 10 a 255 (aucun point de tracage du noyau) : tous
+    d'un coup, ou leur liste }
+  N:=0;
+  For K:=10 to 255 do
+   If(St[6+K Shr 5]And(1 Shl(K And 31)))<>0Then Inc(N);
+  If N=246Then T:=T+' 10-255'
+  Else If N>0Then
+   For K:=10 to 255 do
+    If((St[6+K Shr 5]And(1 Shl(K And 31)))<>0)and(Length(T)<200)Then Begin
+     Str(K,U);
+     T:=T+' '+U;
+    End;
+  If T=''Then T:=' aucun';
+  WriteLn('  Codes     :',T);
+  WriteLn('  Tampon    : ',St[5]*4,' Ko (',St[2],' '#130'v'#130'nements), ',St[3],' gard'#130's, ',St[4],' en tout');
+  Exit;
+ End;
+ For K:=1 to Length(S)do B[K-1]:=S[K];
+ B[Length(S)]:=#0;
+ R:=KTaskCtl(109,LongInt(@B),0,0);
+ If R<>0Then Begin
+  WriteLn('SYS0087: Le param'#138'tre ',S,' n''est pas valable.');
+  ErrorLevel:=1;
+ End;
+End;
+
 Procedure HelpCommand;Begin
  If ParamList<>''Then Begin
   For J:=Low(CommandList) to High(CommandList) do Begin
@@ -2543,6 +2723,7 @@ Procedure HelpCommand;Begin
      45:GotoCommand;
      46:LibPathCommand;
      47:LoadHighCommand;
+     48:TraceCommand;
     End;
     Exit;
    End;
@@ -2605,6 +2786,7 @@ Procedure HelpCommand;Begin
                     'de fichier de traitement par lots (Batch).');
  WriteLn('TIME      Cette commande permet de fixer ou l''heure du systeme ',
                  'd''exploitation');
+ WriteLn('TRACE     Cette commande permet d''activer ou d''arr'#136'ter le tra'#135'age du syst'#138'me (TRACEFMT).');
  WriteLn('TRUENAME  Cette commande permet d''afficher le nom complet d''un unite, repertoire ou d''un nom de fichier');
  WriteLn('TYPE      Cette commande permet d''afficher le contenu d''un fichier');
  WriteLn('VER       Cette commande permet de demander la version du systeme d''exploitation.');
@@ -2839,6 +3021,7 @@ Restart:
     45:GotoCommand;
     46:LibPathCommand;
     47:LoadHighCommand;
+    48:TraceCommand;
    End;
    { J (globale) peut avoir change dans un appel imbrique (CALL) }
    CommandFound:=True;

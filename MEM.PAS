@@ -283,7 +283,7 @@ Begin
 End;
 
 Procedure Summary;
-Var J, NDll, DllSz : LongInt;
+Var J, NDll, DllSz : LongInt; Thr : Array[0..4] Of LongInt;
 Begin
   KTaskCtl(34, LongInt(@Sys), 0, 0);
   KTaskCtl(103, -1, LongInt(@Sum), 0);
@@ -310,6 +310,10 @@ Begin
   Line('Images des DLL (' + PadL(Num(NDll), 3) + ') ...................' + Kb(DllSz Div 1024));
   Line('');
   Line('Processus : ' + Num(Sys[10]) + '   Fils : ' + Num(Sys[9]) + '   Handles : ' + Num(Sys[11]));
+  { THREADS= et TIMESLICE= de CONFIG.SYS (KrnTaskCtl 112) }
+  KTaskCtl(112, LongInt(@Thr), 0, 0);
+  Line('THREADS=' + Num(Thr[0]) + ' (' + Num(Thr[3]) + ' fils actifs, ' + Num(Thr[4]) +
+       ' au plus dans le noyau)   TIMESLICE=' + Num(Thr[1]) + ',' + Num(Thr[2]) + ' ms');
   MemManLine;
   DosBlocks(0);
 End;

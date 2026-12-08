@@ -482,12 +482,12 @@ Procedure Vue4;
 Begin
   ArCmd('H|Noyau : t'#131'ches, ordonnanceur '#133' 100 Hz et sessions');
   ArCmd('B|6|22|300|112|M|Limites et structures');
-  ArCmd('+|64 processus, 128 t'#131'ches (0 = noyau)|16 sessions ; PID d'#138's 2 (1 = noyau)|pile 256 Ko (ou' +
+  ArCmd('+|64 processus ; THREADS= : 128 t'#131'ches|16 sessions ; PID d'#138's 2 (1 = noyau)|pile 256 Ko (ou' +
     ' SizeOfStackReserve)|NewTask : EFLAGS 202h, FPU initiale|StartProcess : fil 1 du processus' +
     '|Reap : lib'#138're t'#131'ches et sessions');
   ArCmd('B|6|142|300|127|R|IrqTimer (IRQ 0, diviseur 11932)');
   ArCmd('+|pr'#130'empte si EIP dans 400000h-7FFFFFh|ou si CPL = 3 (NE 16 bits, DPMI)|noyau et DLL : jam' +
-    'ais pr'#130'empt'#130's|tranche 3 tops = 30 ms (classe 1 :|  10 ms) ; PM : NoPreempt (KTask 4)|VDM :' +
+    'ais pr'#130'empt'#130's|tranche TIMESLICE= (30 ms par|  d'#130'faut ; classe 1 : 10 ms) ; PM : NoPreempt (KTask 4)|VDM :' +
     ' VmTick (interr. virtuelles)');
   ArCmd('+|Idle : Yield, ou HLT si tout attend');
   ArCmd('B|6|277|300|121|B|CtxSwitch et SwitchTo|pushfd, cli, pushad, FNSAVE (108 o)|'#130'change d''ESP ' +
@@ -801,7 +801,7 @@ Begin
     'FSCTL 8001h : v'#130'rif.');
   ArCmd('A|K|202|63|214|63');
   ArCmd('A|K|410|63|422|63');
-  ArCmd('Z|6|112|620|124|K|Tables du noyau (11b) ; AliasPath : JOIN X:, FSACCESS (DOS)');
+  ArCmd('Z|6|112|620|124|K|Tables du noyau (11b) ; AliasPath : JOIN, SUBST, FSACCESS ; SHARE ; DELDIR');
   ArCmd('B|14|132|196|97|Y|IfsVols[0..25]|Vpfsi 44 o, Vpfsd 64 o|Blk, Ifs, Remote|hVPB = n'#248' de lect' +
     'eur|IfsDrive(chemin)|IfsPrep : nom, CDFSI');
   ArCmd('B|218|132|196|97|M|TBlk (8 au plus)|BlkAta, BlkRam|secteurs du volume|FSH_DoVolIO -> BlkIO' +

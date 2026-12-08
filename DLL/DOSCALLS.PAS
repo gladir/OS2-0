@@ -756,7 +756,7 @@ End;
 { Ouverture commune a DosOpen, DosOpen2, DosOpenL et DosProtectOpen }
 Function OpenFile(PName, PHf, PAction, CbFile, Attr, Flags, Mode : LongInt) : LongInt;
 Var
-  Name, U : String; H, KH, Access, Disp, A, Action, Written, I : LongInt;
+  Name, U : String; H, KH, Access, Disp, A, Action, Written, I, Share : LongInt;
   Exists : Boolean;
 Begin
   Name := Trim(GetStr(PName));
@@ -853,7 +853,16 @@ Begin
     OpenFile := ERROR_TOO_MANY_OPEN_FILES;
     Exit;
   End;
-  KH := KCreateFileA(Z(Name, 0), Access, 3, 0, Disp, $80, 0);
+  { partage (SHARE) : OPEN_SHARE_DENYREADWRITE 10h, DENYWRITE 20h,
+    DENYREAD 30h, DENYNONE 40h -> FILE_SHARE_* du noyau }
+  Case Mode And $70 Of
+    $10 : Share := 0;
+    $20 : Share := 1;
+    $30 : Share := 2;
+  Else
+    Share := 3;
+  End;
+  KH := KCreateFileA(Z(Name, 0), Access, Share, 0, Disp, $80, 0);
   If KH = -1 Then
   Begin
     Hd[H].Kind := HK_FREE;
@@ -1168,8 +1177,9 @@ End;
 
 Function DosForceDelete(PName : LongInt) : LongInt;
 Begin
-  { pas de corbeille (DELDIR) : suppression definitive dans les deux cas }
-  DosForceDelete := DosDelete(PName);
+  { DosDelete passe par la corbeille DELDIR (UNDELETE) quand elle est
+    definie ; DosForceDelete supprime pour de bon (KrnTaskCtl 115) }
+  DosForceDelete := KTaskCtl(115, PName, 0, 0);
 End;
 
 Function DosMove(POld, PNew : LongInt) : LongInt;
@@ -1538,27 +1548,59 @@ Begin
   DosSetRelMaxFH := NO_ERROR;
 End;
 
-{ Verrous de plages : un seul processus s'execute a la fois, un verrou
-  est donc toujours accorde (le handle et les plages sont verifies). }
-Function DosSetFileLocks(H, PUnlock, PLock, Timeout, Flags : LongInt) : LongInt;
+{ Verrous de plages (SHARE) : le noyau tient la table des verrous
+  (KrnTaskCtl 117 verrouiller, 119 deverrouiller) ; une lecture ou une
+  ecriture d'une autre poignee dans une plage verrouillee echoue (33).
+  Le deverrouillage passe avant le verrouillage ; un verrou refuse est
+  redemande toutes les 10 ms pendant Timeout ms. }
+Function LockSet(H, PUnlock, PLock, Timeout, Step : LongInt) : LongInt;
+Var R, W : LongInt;
 Begin
   If Not HValid(H) Or (HKind(H) <> HK_FILE) Then
   Begin
-    DosSetFileLocks := ERROR_INVALID_HANDLE;
+    LockSet := ERROR_INVALID_HANDLE;
     Exit;
   End;
-  If ((PUnlock <> 0) And (PeekL(PUnlock + 4) < 0)) Or ((PLock <> 0) And (PeekL(PLock + 4) < 0)) Then
+  If ((PUnlock <> 0) And (PeekL(PUnlock + Step) < 0)) Or ((PLock <> 0) And (PeekL(PLock + Step) < 0)) Then
   Begin
-    DosSetFileLocks := ERROR_LOCK_VIOLATION;
+    LockSet := ERROR_LOCK_VIOLATION;
     Exit;
   End;
-  DosSetFileLocks := NO_ERROR;
+  If (PUnlock <> 0) And (PeekL(PUnlock + Step) > 0) Then
+  Begin
+    R := KTaskCtl(119, Hd[H].KH, PeekL(PUnlock), PeekL(PUnlock + Step));
+    If R <> 0 Then
+    Begin
+      LockSet := R;
+      Exit;
+    End;
+  End;
+  R := 0;
+  If (PLock <> 0) And (PeekL(PLock + Step) > 0) Then
+  Begin
+    W := 0;
+    Repeat
+      R := KTaskCtl(117, Hd[H].KH, PeekL(PLock), PeekL(PLock + Step));
+      If (R = ERROR_LOCK_VIOLATION) And (W < Timeout) Then
+      Begin
+        KSleep(10);
+        W := W + 10;
+      End
+      Else Break;
+    Until False;
+  End;
+  LockSet := R;
 End;
 
+Function DosSetFileLocks(H, PUnlock, PLock, Timeout, Flags : LongInt) : LongInt;
+Begin
+  DosSetFileLocks := LockSet(H, PUnlock, PLock, Timeout, 4);
+End;
+
+{ FILELOCKL : deplacement et longueur sur 64 bits (32 bits bas utilises) }
 Function DosSetFileLocksL(H, PUnlock, PLock, Timeout, Flags : LongInt) : LongInt;
 Begin
-  If Not HValid(H) Or (HKind(H) <> HK_FILE) Then DosSetFileLocksL := ERROR_INVALID_HANDLE
-  Else DosSetFileLocksL := NO_ERROR;
+  DosSetFileLocksL := LockSet(H, PUnlock, PLock, Timeout, 8);
 End;
 
 Function DosFileLocks(H, PUnlock, PLock : LongInt) : LongInt;

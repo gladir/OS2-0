@@ -1190,6 +1190,13 @@ Begin
             (REXX sous Presentation Manager, exemples C:\PMREXX) }
           (U = 'MAKEINI.EXE') Or (U = 'INI.RC') Or (U = 'INISYS.RC') Or (U = 'MEM.EXE') Or
           (U = 'MODE.EXE') Or (U = 'PATCH.EXE') Or (U = 'PICVIEW.EXE') Or (U = 'PMREXX.EXE') Or
+          { commandes d'OS/2 du systeme de base : SETVER, SHARE, SUBST,
+            UNDELETE, UNPACK, VMDISK, XDFCOPY ; dossier Systeme OS2-Zero :
+            TRACEFMT (tampon de tracage), VIEW (livres .INF, dont
+            CMDREF.INF) ; Developer Kit : QBASIC (exemples C:\QBASIC) }
+          (U = 'SETVER.EXE') Or (U = 'SHARE.EXE') Or (U = 'SUBST.EXE') Or (U = 'UNDELETE.EXE') Or
+          (U = 'UNPACK.EXE') Or (U = 'VMDISK.EXE') Or (U = 'XDFCOPY.EXE') Or (U = 'TRACEFMT.EXE') Or
+          (U = 'VIEW.EXE') Or (Copy(U, Length(U) - 3, 4) = '.INF') Or (U = 'QBASIC.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
