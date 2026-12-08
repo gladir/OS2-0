@@ -696,6 +696,17 @@ Le travail a aussi corrigé trois défauts du compilateur lui-même :
 </ul>
 Les binaires produits par l'ancien et le nouveau compilateur ont été comparés un à un : seuls changent les cinq programmes ci-dessus dont le source était tronqué ou utilisait <code>RandSeed</code> (BATTLE, BROWSER, INSTALL, PASCAL4, SQLCMD) ; tous les autres sont identiques octet par octet.
 
+<h3>OS2PC : des exécutables plus petits (ISO de 92,7 Mo à 71,5 Mo)</h3>
+
+Le runtime d'OS2PC réserve dans le segment de données de chaque programme et de chaque DLL des tampons remplis de zéros : <code>STRRING</code> (anneau des chaînes temporaires, 64 Ko), <code>ASTRLIST</code> (16 Ko), <code>OUTBUF</code> (4 Ko), les tampons des paramètres et des fichiers... Ils étaient placés <b>avant</b> les constantes et les variables initialisées du programme : comme le .EXE ne peut omettre que les zéros de <b>fin</b> du segment de données, environ 80 Ko de zéros étaient écrits dans chaque fichier, soit à peu près 21 Mo pour l'ensemble du CD-ROM.
+<ul>
+	<li>Pour les cibles d'OS2-Zero (<code>-COS2</code>, et <code>-COS2LX</code>), ces tampons sont maintenant placés à la toute fin du segment de données, après les données du programme. Les zéros de fin ne sont pas écrits dans le fichier (la taille virtuelle de la section reste la même) et le chargeur du noyau met l'image à zéro, comme avant. Les autres cibles (DOS, Win32, noyau) ne changent pas.</li>
+	<li>Exemples : TTT.EXE passe de 133 120 à 55 808 octets, CALC.EXE de 129 024 à 51 712, DEVMGR.EXE de 143 360 à 66 048.</li>
+	<li>Chacune des deux images ISO passe de 92 710 912 octets à <b>71 493 632</b> octets.</li>
+	<li>Les exemples d'OpenVSP (<code>C:\OPENVSP</code>) ne font que 0,8 Mo : les ranger dans un .PAK décompressé à l'installation aurait peu changé la taille de l'ISO.</li>
+</ul>
+Essais dans QEMU avec le CD-ROM reconstruit : démarrage du bureau, <code>WEBCAM /TEST /CON</code> (caméra UVC émulée, MJPEG et YUY2), compilation d'un programme par OS2PC.EXE dans OS2-Zero puis exécution du programme produit, <code>PYTHON3 -c</code> (exécutable LX), <code>MEM</code>, ouverture de WorDium.
+
 <h3>Multitâche et sessions</h3>
 
 Le noyau <b>OS2KRNL</b> est multitâche : chaque fil d'exécution est une tâche (la tâche 0 est le noyau lui-même), avec sa propre pile ; <code>CtxSwitch</code> passe de l'une à l'autre en sauvant les registres et les drapeaux. Une attente (clavier, <code>DosSleep</code>, sémaphore, fin d'un processus...) cède le processeur aux autres tâches, et le processeur s'arrête (<code>HLT</code>) quand toutes attendent. La minuterie (100 Hz) interrompt toutes les 30 ms une tâche qui exécute le code de son programme (fenêtre 00400000h-007FFFFFh) ; le noyau et les DLL, dont les données sont globales et partagées, ne sont jamais interrompus au milieu d'un appel, et un programme de Presentation Manager (dont PMWIN.DLL appelle les procédures de fenêtre) cède la main en attendant ses messages. <code>CreateProcessA</code> est asynchrone ; <code>DosExecPgm</code> attend la fin de l'enfant en <code>EXEC_SYNC</code>, la laisse à <code>DosWaitChild</code> en <code>EXEC_ASYNC</code> ou le détache (<code>EXEC_BACKGROUND</code>) ; <code>DosCreateThread</code> crée un vrai fil. La mémoire physique des processus est allouée par blocs et rendue à leur fin, quel que soit l'ordre ; le noyau gère 64 processus et 128 tâches.

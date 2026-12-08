@@ -3878,6 +3878,12 @@ avec une taille de 64 octets ecrite en dur, alors que le code produit
 par OS2PC donne 256 octets a toute chaine courte : il ecrit maintenant
 SizeOf(TProcStr). OS2PC.EXE produit pour 421.PAS et FREECELL.PAS les
 memes fichiers, octet pour octet, que le compilateur de Free Pascal.
+Les tampons a zero du runtime d'OS2PC (STRRING 64 Ko, ASTRLIST 16 Ko,
+OUTBUF...) sont places a la fin du segment de donnees des programmes et
+des DLL d'OS2-Zero (-COS2, -COS2LX) : les zeros de fin ne sont pas
+ecrits dans le fichier (le chargeur met l'image a zero). Chaque .EXE et
+chaque .DLL perd environ 80 Ko (TTT.EXE : 133 120 -> 55 808 octets) et
+chaque image ISO passe de 92,7 Mo a 71,5 Mo.
 
 LaunchPad (LAUNCHPD.EXE)
 ------------------------
