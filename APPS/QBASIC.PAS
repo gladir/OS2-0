@@ -6477,6 +6477,7 @@ Var
  Top:Boolean;
 Begin
  P:=StmtPos;
+ While(P<=Length(CurrLine))and(CurrLine[P]in[' ',#9])do Inc(P);
  Eval;
  NeedNum;
  If ErrCode<>0 Then Exit;
@@ -6796,6 +6797,7 @@ Var
  Top,Cond:Boolean;
 Begin
  P:=StmtPos;
+ While(P<=Length(CurrLine))and(CurrLine[P]in[' ',#9])do Inc(P);
  Top:=(DoSP>0)and(DoStk[DoSP].LP=CurrLinePtr)and(DoStk[DoSP].Pos=P);
  Cond:=DoCond;
  If ErrCode<>0 Then Exit;
