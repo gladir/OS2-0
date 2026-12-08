@@ -226,6 +226,8 @@ Const
   IC_TRACEFMT = 157; IC_VIEW = 158; IC_QBASIC = 159;
   { Multimedia : Manette de jeu (MANETTE.PAS, pilote GAMEPAD.DLL) }
   IC_MANETTE = 160;
+  { Multimedia : Camera (WEBCAM.PAS, pilote CAMERA.DLL) }
+  IC_CAMERA = 161;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1742,6 +1744,10 @@ Begin
           Xbox One/Series, HID) par le pilote GAMEPAD.DLL }
         If FileExists('C:\MANETTE.EXE') Then
           Dummy := NewItem(V, IC_MANETTE, OB_GAME, 'Manette de jeu', 'C:\MANETTE.EXE');
+        { Camera : apercu, formats, reglages, informations et essai des
+          cameras USB (classe video UVC) par le pilote CAMERA.DLL }
+        If FileExists('C:\WEBCAM.EXE') Then
+          Dummy := NewItem(V, IC_CAMERA, OB_GAME, 'Cam'#130'ra', 'C:\WEBCAM.EXE');
         If FileExists('C:\DEMARRE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'DEMARRE.WAV', 'C:\DEMARRE.WAV');
         If FileExists('C:\CLOCHE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'CLOCHE.WAV', 'C:\CLOCHE.WAV');
       End;
@@ -4521,6 +4527,20 @@ Begin
         GDisc(Hps, X + 26, Y + 21, 1, CLR_RED);
         GDisc(Hps, X + 20, Y + 21, 1, CLR_BLUE);
         GDisc(Hps, X + 23, Y + 24, 1, CLR_YELLOW);
+      End;
+    IC_CAMERA :
+      Begin
+        { camera USB : pied gris, boitier noir arrondi, objectif bleu
+          avec reflet blanc, temoin vert allume }
+        GBox(Hps, X + 9, Y + 3, X + 22, Y + 5, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 14, Y + 5, X + 17, Y + 10, CLR_DARKGRAY, DRO_FILL);
+        GDisc(Hps, X + 16, Y + 19, 11, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 19, 10, CLR_DARKGRAY);
+        GDisc(Hps, X + 16, Y + 19, 7, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 19, 5, CLR_DARKBLUE);
+        GDisc(Hps, X + 16, Y + 19, 3, CLR_BLUE);
+        GDisc(Hps, X + 14, Y + 21, 1, CLR_WHITE);
+        GDisc(Hps, X + 24, Y + 26, 1, CLR_GREEN);
       End;
     IC_QBASIC :
       Begin

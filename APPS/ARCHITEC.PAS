@@ -385,7 +385,7 @@ Begin
   ArCmd('B|132|132|118|67|N|Base|DOSCALLS 320|VIO, KBD, MOU|SESMGR, NLS..');
   ArCmd('B|254|132|118|67|T|R'#130'seau|TCPIP32 (BSD)|TLS32 client|E1000 ENA XEN');
   ArCmd('B|376|132|118|67|Y|Fichiers|HPFS.IFS (43)|NTFS, FAT32|SMB, VBOXSF');
-  ArCmd('B|498|132|118|67|P|Multim'#130'dia|MDM.DLL (MCI)|3 pilotes son|OPENGL GAMEPAD');
+  ArCmd('B|498|132|118|67|P|Multim'#130'dia|MDM, OPENGL|3 pilotes son|GAMEPAD CAMERA');
   ArCmd('Z|4|208|624|103|R|OS2KRNL : noyau 32 bits en anneau 0, PE charg'#130' '#133' 00100000h');
   ArCmd('B|10|226|118|82|R|Chargeurs|PE (OS2PC)|LX (OS/2 2.x)|NE 16 bits|DOS .COM/.EXE');
   ArCmd('B|132|226|118|82|M|T'#131'ches|128 t'#131'ches|64 processus|100 Hz, 30 ms|16 sessions');
@@ -607,7 +607,7 @@ Begin
     ', FKA, RMINFO, LIBUNI');
   ArCmd('B|320|96|306|97|T|R'#130'seau et multim'#130'dia|TCPIP32 29 exp. -> NETREQUEST (ord 1)|  E1000, PCNE' +
     'T, ENA, XENNET|TLS32 7 exp. : client TLS 1.3 / 1.2|MDM 13 exp. -> AUDIOSTRATEGY (ord. 1)|' +
-    'ICHAUDIO, ESAUDIO, SBAUDIO ; GAMEPAD');
+    'ICH/ES/SBAUDIO ; GAMEPAD -> CAMERA');
   ArCmd('B|6|200|306|82|Y|Syst'#138'mes de fichiers (.IFS)|HPFS 00E00000h, NTFS 00A60000h|  43 points FS' +
     '_* chacun|SMB (TCPIP32), VBOXSF (HGCM)|appellent FSH_DoVolIO du noyau');
   ArCmd('B|320|200|306|82|K|Compatibilit'#130' et invit'#130'|API16 00FC0000h : OS/2 1.x (NE)|VBOXGST, VMWTOO' +
@@ -996,7 +996,7 @@ Begin
   ArCmd('B|320|232|306|52|Y|Pilote : AUDIOSTRATEGY (ord. 1)|AC97 (ICH), ES1370, Sound Blaster|DMA d' +
     'e la carte son');
   ArCmd('B|320|292|306|106|K|Particularit'#130's|BATTLE : 5 langues (SET LANGUAGE)|PINBALL : 10 640 lign' +
-    'es, KBDCALLS|OPENGL : GLTEST ; GAMEPAD : 14 jeux|souris : WM_BUTTON1DOWN, MOUSEMOVE|clavier : WM' +
+    'es, KBDCALLS|GLTEST ; GAMEPAD : 14 jeux, WEBCAM|souris : WM_BUTTON1DOWN, MOUSEMOVE|clavier : WM' +
     '_CHAR, touches virtuelles');
   ArCmd('A|P|306|295|314|295|314|115|320|115');
   ArCmd('A|R|306|367|316|367|316|190|320|190');

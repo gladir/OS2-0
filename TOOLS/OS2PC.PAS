@@ -48874,11 +48874,49 @@ Begin { BcAssemble68000 }
   { WriteLn('BcAssemble68000: non reconnu: [', S, ']'); }
 End;
 
+{ Tampons du runtime remplis de zeros (STRRING 64 Ko, ASTRLIST 16 Ko,
+  OUTBUF...). Pour OS/2-0, ils sont places a la fin de .data, apres les
+  variables du programme : les zeros de fin ne sont pas ecrits dans le
+  fichier (le chargeur met l'image a zero), ce qui economise environ
+  80 Ko par programme et par DLL. Les autres cibles les gardent a leur
+  place. }
+Var
+  BcZDefN : LongInt;
+  BcZDefNm : Array[0..127] Of String[40];
+  BcZDefSz : Array[0..127] Of LongInt;
+
+Procedure BcZeroLabel(Const Nm : TString; N : LongInt);
+Begin
+  If (Opts.DestTarget = DEST_OS2) And (BcZDefN < 128) Then
+  Begin
+    BcZDefNm[BcZDefN] := Nm;
+    BcZDefSz[BcZDefN] := N;
+    Inc(BcZDefN);
+  End
+  Else
+  Begin
+    BcDefineDataLabel(Nm);
+    BcDataZeros(N);
+  End;
+End;
+
+Procedure BcZeroFlush;
+Var K : LongInt;
+Begin
+  For K := 0 To BcZDefN - 1 Do
+  Begin
+    While (BcDataLen And 3) <> 0 Do BcDataB(0);
+    BcDefineDataLabel(BcZDefNm[K]);
+    BcDataZeros(BcZDefSz[K]);
+  End;
+  BcZDefN := 0;
+End;
+
 { --- Construction de la section .data binaire --- }
 Procedure BcBuildData;
 Var I, J, Pass: LongInt; S: TString; ZeroKind: Boolean;
 Begin
-  BcDataLen := 0; BcDLabelCnt := 0; BcDFixCnt := 0;
+  BcDataLen := 0; BcDLabelCnt := 0; BcDFixCnt := 0; BcZDefN := 0;
   BcHashCheck; BcHashResetData;
 
   If Is68kTarget Then
@@ -48971,26 +49009,26 @@ Begin
   BcDefineDataLabel('HSTDOUT');   BcDataD(0);
   BcDefineDataLabel('HSTDIN');    BcDataD(0);
   BcDefineDataLabel('HHEAP');     BcDataD(0);
-  BcDefineDataLabel('NUMBUF');    BcDataZeros(32);
-  BcDefineDataLabel('INBUF');     BcDataZeros(256);
-  BcDefineDataLabel('CHRBUF');    BcDataZeros(4);
-  BcDefineDataLabel('OUTBUF');    BcDataZeros(4096);
+  BcZeroLabel('NUMBUF',    32);
+  BcZeroLabel('INBUF',     256);
+  BcZeroLabel('CHRBUF',    4);
+  BcZeroLabel('OUTBUF',    4096);
   BcDefineDataLabel('OUTBUFLEN'); BcDataD(0);
   BcDefineDataLabel('RTERR_MSG'); BcDataStr('Runtime error ');
   BcDefineDataLabel('RTERR_AT');  BcDataStr(' at $');
-  BcDefineDataLabel('REALTMP');   BcDataZeros(8);
-  BcDefineDataLabel('FMTBUF');    BcDataZeros(96);
+  BcZeroLabel('REALTMP',   8);
+  BcZeroLabel('FMTBUF',    96);
   BcDefineDataLabel('FMT_FIX');   BcDataStr('%*.*f');
   BcDefineDataLabel('FMT_SCI');   BcDataStr('% .*E');
   BcDefineDataLabel('FPUCW');     BcDataB($32); BcDataB($13); BcDataB(0); BcDataB(0);
-  BcDefineDataLabel('HEXBUF');    BcDataZeros(12);
+  BcZeroLabel('HEXBUF',    12);
   BcDefineDataLabel('BYTESWR');   BcDataD(0);
   BcDefineDataLabel('BYTESRD');   BcDataD(0);
   BcDefineDataLabel('CRLF');      BcDataB(13); BcDataB(10); BcDataB(0);
-  BcDefineDataLabel('STRTMP');    BcDataZeros(256);
-  BcDefineDataLabel('STRBUF1');   BcDataZeros(256);
-  BcDefineDataLabel('STRBUF2');   BcDataZeros(256);
-  BcDefineDataLabel('WITHPTR');   BcDataZeros(32);
+  BcZeroLabel('STRTMP',    256);
+  BcZeroLabel('STRBUF1',   256);
+  BcZeroLabel('STRBUF2',   256);
+  BcZeroLabel('WITHPTR',   32);
   If UsedRtExc Then
   Begin
     BcDefineDataLabel('EXCTOP'); BcDataD(0);
@@ -49001,9 +49039,9 @@ Begin
     BcDefineDataLabel('ASTREMPTY'); BcDataD(-1); BcDataD(0); BcDataD(0);
     BcDefineDataLabel('ASTRTOP');   BcDataD(0);
     BcDefineDataLabel('ASTRMARK');  BcDataD(0);
-    BcDefineDataLabel('ASTRLIST');  BcDataZeros(4096 * 4);
+    BcZeroLabel('ASTRLIST',  4096 * 4);
   End;
-  BcDefineDataLabel('SETBUF');    BcDataZeros(256);
+  BcZeroLabel('SETBUF',    256);
   BcDefineDataLabel('VALCODE');   BcDataD(0);
   BcDefineDataLabel('TRUE_STR');  BcDataStr('TRUE');
   BcDefineDataLabel('FALSE_STR'); BcDataStr('FALSE');
@@ -49017,36 +49055,36 @@ Begin
   BcDefineDataLabel('CHECKBREAK'); BcDataD(1);
   BcDefineDataLabel('CHECKEOF');   BcDataD(0);
   BcDefineDataLabel('CHECKSNOW');  BcDataD(0);
-  BcDefineDataLabel('CRT_CSBI');   BcDataZeros(22);
-  BcDefineDataLabel('CRT_INREC');  BcDataZeros(20);
+  BcZeroLabel('CRT_CSBI',   22);
+  BcZeroLabel('CRT_INREC',  20);
   BcDefineDataLabel('CRT_NEVT');   BcDataD(0);
   BcDefineDataLabel('CRT_PEND');   BcDataD(0);
   BcDefineDataLabel('CRT_NWRT');   BcDataD(0);
-  BcDefineDataLabel('CRT_SCROLL'); BcDataZeros(16);
+  BcZeroLabel('CRT_SCROLL', 16);
   BcDefineDataLabel('CRT_FILL');   BcDataD(0); BcDataD(0);
 
   { Variables DOS }
   BcDefineDataLabel('DOSERROR');    BcDataD(0);
   BcDefineDataLabel('DOSEXITCODE'); BcDataD(0);
-  BcDefineDataLabel('DOS_SYSTIME'); BcDataZeros(16);
+  BcZeroLabel('DOS_SYSTIME', 16);
   BcDefineDataLabel('DOS_FATTR');   BcDataD(0);
-  BcDefineDataLabel('DOS_ENVBUF');  BcDataZeros(256);
-  BcDefineDataLabel('DOS_PATHBUF'); BcDataZeros(260);
-  BcDefineDataLabel('DOS_DKFREE');  BcDataZeros(16);
-  BcDefineDataLabel('DOS_FINDDATA');BcDataZeros(320);
+  BcZeroLabel('DOS_ENVBUF',  256);
+  BcZeroLabel('DOS_PATHBUF', 260);
+  BcZeroLabel('DOS_DKFREE',  16);
+  BcZeroLabel('DOS_FINDDATA',320);
   BcDefineDataLabel('DOS_FINDHDL'); BcDataD(-1);
   BcDefineDataLabel('DOS_FINDATTR'); BcDataD(0);
-  BcDefineDataLabel('DOS_FTTMP');   BcDataZeros(12);
-  BcDefineDataLabel('SF_FTTMP');    BcDataZeros(16);
-  BcDefineDataLabel('DOS_PROCINFO');BcDataZeros(16);
-  BcDefineDataLabel('DOS_STARTINFO');BcDataZeros(68);
-  BcDefineDataLabel('DOS_CMDBUF');  BcDataZeros(520);
+  BcZeroLabel('DOS_FTTMP',   12);
+  BcZeroLabel('SF_FTTMP',    16);
+  BcZeroLabel('DOS_PROCINFO',16);
+  BcZeroLabel('DOS_STARTINFO',68);
+  BcZeroLabel('DOS_CMDBUF',  520);
   BcDefineDataLabel('DOS_EXITVAL'); BcDataD(0);
 
   { Variables File I/O }
-  BcDefineDataLabel('FILE_NAMEBUF'); BcDataZeros(260);
-  BcDefineDataLabel('FILE_RENBUF');  BcDataZeros(260);
-  BcDefineDataLabel('FILE_RDBUF');   BcDataZeros(256);
+  BcZeroLabel('FILE_NAMEBUF', 260);
+  BcZeroLabel('FILE_RENBUF',  260);
+  BcZeroLabel('FILE_RDBUF',   256);
   BcDefineDataLabel('FILE_BUFPOS');  BcDataD(0);
   BcDefineDataLabel('FILE_BUFEND');  BcDataD(0);
   BcDefineDataLabel('FILE_EOFFLG'); BcDataD(0);
@@ -49065,8 +49103,8 @@ Begin
   BcDefineDataLabel('PARAM_PARSED'); BcDataD(0);
   BcDefineDataLabel('PARAM_COUNT');  BcDataD(0);
   BcDefineDataLabel('PARAM_ARGC');   BcDataD(0);
-  BcDefineDataLabel('PARAM_PTRS');   BcDataZeros(64 * 4);  { 64 DWORDs }
-  BcDefineDataLabel('PARAM_BUF');    BcDataZeros(1024);
+  BcZeroLabel('PARAM_PTRS',   64 * 4);  { 64 DWORDs }
+  BcZeroLabel('PARAM_BUF',    1024);
 
   { Variables Graph }
   BcDefineDataLabel('GR_RESULT');   BcDataD(0);
@@ -49101,11 +49139,11 @@ Begin
   BcDefineDataLabel('GR_MAXCOLOR'); BcDataD(15);
   BcDefineDataLabel('GR_WNDCLASS'); BcDataStr('TPGraphWnd');
   BcDefineDataLabel('GR_WNDTITLE'); BcDataStr('Turbo Pascal Graphics');
-  BcDefineDataLabel('GR_CLSREC');   BcDataZeros(40);
-  BcDefineDataLabel('GR_RECT');     BcDataZeros(16);
-  BcDefineDataLabel('GR_MSG');      BcDataZeros(28);
-  BcDefineDataLabel('GR_TXBUF');    BcDataZeros(256);
-  BcDefineDataLabel('GR_TXSIZE2');  BcDataZeros(8);
+  BcZeroLabel('GR_CLSREC',   40);
+  BcZeroLabel('GR_RECT',     16);
+  BcZeroLabel('GR_MSG',      28);
+  BcZeroLabel('GR_TXBUF',    256);
+  BcZeroLabel('GR_TXSIZE2',  8);
   BcDefineDataLabel('GR_PALETTE');
   { 16 couleurs EGA/VGA COLORREF }
   BcDataD($000000); BcDataD($AA0000); BcDataD($00AA00); BcDataD($AAAA00);
@@ -49125,28 +49163,28 @@ Begin
   BcDefineDataLabel('GR_ARCYS');    BcDataD(0);
   BcDefineDataLabel('GR_ARCXE');    BcDataD(0);
   BcDefineDataLabel('GR_ARCYE');    BcDataD(0);
-  BcDefineDataLabel('GR_VIDCFG');   BcDataZeros(44);
-  BcDefineDataLabel('GR_KEYBUF');    BcDataZeros(256);
+  BcZeroLabel('GR_VIDCFG',   44);
+  BcZeroLabel('GR_KEYBUF',    256);
   BcDefineDataLabel('GR_KEYHEAD');   BcDataD(0);
   BcDefineDataLabel('GR_KEYTAIL');   BcDataD(0);
 
   { Variables Strings/Printer/Overlay/Objects }
-  BcDefineDataLabel('STR_TMPBUF'); BcDataZeros(256);
-  BcDefineDataLabel('STR_PASBUF'); BcDataZeros(256);
-  BcDefineDataLabel('STRRING'); BcDataZeros(65536);
+  BcZeroLabel('STR_TMPBUF', 256);
+  BcZeroLabel('STR_PASBUF', 256);
+  BcZeroLabel('STRRING', 65536);
   BcDefineDataLabel('STRRINGIDX'); BcDataD(0);
   BcDefineDataLabel('STRPINN'); BcDataD(0);
-  BcDefineDataLabel('STRPIN'); BcDataZeros(64);
+  BcZeroLabel('STRPIN', 64);
   BcDefineDataLabel('PRN_HANDLE'); BcDataD(-1);
   BcDefineDataLabel('PRN_FNAME');  BcDataStr('NUL');
   BcDefineDataLabel('OVR_RESULT'); BcDataD(0);
   BcDefineDataLabel('OVR_BUFSIZE');BcDataD(0);
   BcDefineDataLabel('OBJ_STATUS'); BcDataD(0);
-  BcDefineDataLabel('OBJ_STRBUF'); BcDataZeros(256);
+  BcZeroLabel('OBJ_STRBUF', 256);
   BcDefineDataLabel('OBJ_TMPHDL'); BcDataD(-1);
   BcDefineDataLabel('OBJ_TMPPOS'); BcDataD(0);
   BcDefineDataLabel('OBJ_TMPSIZ'); BcDataD(0);
-  BcDefineDataLabel('OBJ_TMPBUF'); BcDataZeros(1024);
+  BcZeroLabel('OBJ_TMPBUF', 1024);
   BcDefineDataLabel('OBJ_BYTESRW');BcDataD(0);
 
   { Variables Mem/Port }
@@ -49165,9 +49203,9 @@ Begin
   BcDefineDataLabel('INT_MOUSEVIS');BcDataD(0);
   BcDefineDataLabel('INT_KBCHAR'); BcDataB(0);
   BcDefineDataLabel('INT_KBSCAN'); BcDataB(0);
-  BcDefineDataLabel('INT_CSBI');   BcDataZeros(24);
-  BcDefineDataLabel('INT_CURPOS'); BcDataZeros(8);
-  BcDefineDataLabel('INT_INPREC'); BcDataZeros(32);
+  BcZeroLabel('INT_CSBI',   24);
+  BcZeroLabel('INT_CURPOS', 8);
+  BcZeroLabel('INT_INPREC', 32);
   BcDefineDataLabel('INT_INEVCNT');BcDataD(0);
 
   { Constantes et donnees utilisateur depuis DataTab ; OS/2-0 : d'abord
@@ -49205,6 +49243,8 @@ Begin
         BcDataInitBytes(DataTab^[I]^.IntVal, DataTab^[I]^.ElemCount);
     End;
   End;
+  { tampons du runtime reportes (OS/2-0) : a la toute fin }
+  BcZeroFlush;
 End;
 
 { --- Resolution des fixups (code relatif + donnees absolues) --- }
