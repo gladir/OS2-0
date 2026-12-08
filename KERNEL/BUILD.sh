@@ -493,6 +493,15 @@ Exemples MATH "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB
 echo "== GW-BASIC (OS2PC : APPS/GWBASIC.PAS, du depot GWBASIC-0)"
 "$W/os2pc" -Q "$ROOT/APPS/GWBASIC.PAS" "$W/cd/GWBASIC.EXE" > "$W/GWBASIC.log" 2>&1 || { cat "$W/GWBASIC.log"; exit 1; }
 Exemples GWBASIC "$ROOT"/IMAGE/GWBASIC/*.BAS
+# Dossier Developer Kit : QBASIC (APPS/QBASIC.PAS), environnement QBasic sur
+# Presentation Manager : editeur plein ecran bleu (menus Fichier, Edition,
+# Affichage, Recherche, Execution, Debogage, Options, Aide), interpreteur
+# structure (SUB/FUNCTION, SELECT CASE, DO/LOOP, TYPE), SCREEN 12/13 dans une
+# image en memoire, options /B /EDITOR /G /H /MBF /NOHI /RUN ; exemples
+# IMAGE/QBASIC (.BAS) dans C:\QBASIC
+echo "== QBASIC (OS2PC : APPS/QBASIC.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/QBASIC.PAS" "$W/cd/QBASIC.EXE" > "$W/QBASIC.log" 2>&1 || { cat "$W/QBASIC.log"; exit 1; }
+Exemples QBASIC "$ROOT"/IMAGE/QBASIC/*.BAS
 # Dossier Developer Kit : MASM (MASM.PAS de la racine, compile par la boucle
 # des commandes), macro assembleur 8086 compatible MASM 5.x porte du depot
 # DEV-COOLS ; MASM /EXE ecrit un executable MS-DOS lance par la machine

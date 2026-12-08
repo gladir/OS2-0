@@ -15,7 +15,7 @@ Rosace 120, 360, 80
 Rosace 520, 360, 80
 LOCATE 2, 30: COLOR 14: PRINT "SCREEN 12 : 640 x 480"
 LOCATE 29, 25: COLOR 7: PRINT "Appuyez sur une touche...";
-SLEEP
+SLEEP: K$ = INKEY$  ' SLEEP laisse la touche : INKEY$ la retire
 
 SCREEN 13
 FOR Y% = 0 TO 199
@@ -27,7 +27,7 @@ FOR I% = 0 TO 99
     CIRCLE (X%, Y%), 4, 32 + (I% MOD 72)
 NEXT I%
 LOCATE 2, 10: PRINT "SCREEN 13 : 256 couleurs"
-SLEEP
+SLEEP: K$ = INKEY$  ' SLEEP laisse la touche : INKEY$ la retire
 SCREEN 0
 PRINT "Fin de la demonstration graphique."
 

@@ -1271,8 +1271,10 @@ Begin
 End;
 
 { zone client de 640 x H : la fenetre garde la position de sa barre de titre }
+Const SvTop:LongInt=-1; { haut du cadre avant l'agrandissement a 480 lignes }
+
 Procedure SetClientH(H:LongInt);
-Var Rc:Array[0..3]of LongInt;Swp:Array[0..8]of LongInt;W,Fh,Y:LongInt;
+Var Rc:Array[0..3]of LongInt;Swp:Array[0..8]of LongInt;W,Fh,Y,Tp:LongInt;
 Begin
  If(H=ClientH)or(OsFrame=0)Then Exit;
  Rc[0]:=0;Rc[1]:=0;Rc[2]:=FbW;Rc[3]:=H;
@@ -1280,7 +1282,18 @@ Begin
  W:=Rc[2]-Rc[0];Fh:=Rc[3]-Rc[1];
  FillChar(Swp,SizeOf(Swp),0);
  Dummy:=WinQueryWindowPos(OsFrame,LongInt(@Swp));
- Y:=Swp[3]+Swp[1]-Fh;
+ Tp:=Swp[3]+Swp[1];
+ { en revenant a 400 lignes, le cadre reprend sa place d'avant (sa barre
+   de titre a pu sortir de l'ecran pendant l'affichage de 480 lignes) }
+ If H>ClientH Then Begin
+  If SvTop<0 Then SvTop:=Tp;
+ End
+  Else
+ If SvTop>=0 Then Begin
+  Tp:=SvTop;
+  SvTop:=-1;
+ End;
+ Y:=Tp-Fh;
  If Y<0 Then Y:=0;
  Dummy:=WinSetWindowPos(OsFrame,0,Swp[4],Y,W,Fh,SWP_SIZE Or SWP_MOVE);
  ClientH:=H;
@@ -9649,7 +9662,7 @@ Type
 
 Var
  BCh,BAt,FCh,FAt:Array[0..49,0..79]of Byte;
- Mono,NoHi,UpperKw:Boolean;
+ BwMode,NoHi,UpperKw:Boolean; { BwMode (/B) : le nom Mono est la constante 7 de Crt }
  AtMenu,AtMenuHi,AtMenuSel,AtMenuSelHi,AtEd,AtEdSel,AtEdCur,AtEdBp,AtBorder,
  AtTitle,AtStatus,AtStatusR,AtDlg,AtDlgHi,AtField,AtBtnF,AtListSel,AtScroll:Byte;
  EdL:Array[1..MaxLine]of StrPointer;   { texte du programme dans l'editeur }
@@ -9670,6 +9683,7 @@ Var
  StatusTxt:String;
  Ctl:Array[1..8]of TCtl;               { boites de dialogue }
  NCtl,DFocus,DLink:Integer;
+ DSel:Boolean; { texte initial du champ remplace a la premiere frappe }
  DLR,DLC:Array[1..12]of Integer;
  DLS:Array[1..12]of String[78];
  NDL:Integer;
@@ -9682,7 +9696,7 @@ Var
 
  { --- couleurs de l'EDI --- }
 Procedure SetScheme;Begin
- If Not(Mono)Then Begin
+ If Not(BwMode)Then Begin
   AtMenu:=$70;AtMenuHi:=$7F;AtMenuSel:=$07;AtMenuSelHi:=$0F;
   AtEd:=$17;AtEdSel:=$71;AtEdCur:=$3F;AtEdBp:=$4F;AtBorder:=$17;AtTitle:=$71;
   AtStatus:=$3F;AtStatusR:=$30;AtDlg:=$70;AtDlgHi:=$7F;AtField:=$1F;AtBtnF:=$7F;
@@ -9698,7 +9712,7 @@ Procedure SetScheme;Begin
  If(NoHi)Then Begin
    { /NOHI : 8 couleurs, sans intensite ; les lettres des menus en rouge }
   AtMenuHi:=$74;AtMenuSelHi:=$04;AtDlgHi:=$74;AtBtnF:=$74;
-  If Not(Mono)Then Begin
+  If Not(BwMode)Then Begin
    AtStatus:=$30;AtEdCur:=$30;AtEdBp:=$47;AtField:=$17;AtListSel:=$17;
   End;
  End;
@@ -10105,7 +10119,7 @@ End;
 Function ItemChecked(I:Integer):Boolean;Begin
  Case MnCmd[I]of
   cmTrace:ItemChecked:=Tron;
-  cmMono:ItemChecked:=Mono;
+  cmMono:ItemChecked:=BwMode;
   cmUpper:ItemChecked:=UpperKw;
   Else ItemChecked:=False;
  End;
@@ -10304,6 +10318,7 @@ Procedure DlgBegin(R1,C1,R2,C2:Integer;Const Title:String);Begin
  DR1:=R1;DC1:=C1;DR2:=R2;DC2:=C2;
  DTitle:=Title;
  NCtl:=0;NDL:=0;DLink:=0;DFocus:=1;
+ DSel:=True;
 End;
 
 Procedure AddLbl(R,C:Integer;Const S:String);Begin
@@ -10412,6 +10427,7 @@ Begin
   K:=IdeGetKey;
   If K=KbWake Then Exit;
   If K=27 Then Exit;
+  If Not((K>=32)and(K<=255)and(Ctl[DFocus].Kind=1))Then DSel:=False;
   If K=9 Then Begin
    DFocus:=DFocus Mod NCtl+1;
    Continue;
@@ -10466,8 +10482,13 @@ Begin
       DFocus:=DFocus Mod NCtl+1;
      End;
      32..255:If Length(S)<250 Then Begin
+      If(DSel)Then Begin
+       S:='';
+       P:=1;
+      End;
       Insert(Chr(K),S,P);
       Inc(P);
+      DSel:=False;
      End;
     End;
    End;
@@ -10761,6 +10782,7 @@ Begin
   Ctl[1].S:=FdMask;
   Ctl[1].P:=Length(FdMask)+1;
   DFocus:=1;
+  DSel:=True;
  Until False;
 End;
 
@@ -12301,7 +12323,7 @@ Begin
   cmBp:Bp[EdR]:=Not(Bp[EdR]);
   cmClearBp:FillChar(Bp,SizeOf(Bp),0);
   cmMono:Begin
-   Mono:=Not(Mono);
+   BwMode:=Not(BwMode);
    SetScheme;
   End;
   cmUpper:UpperKw:=Not(UpperKw);
@@ -12523,7 +12545,7 @@ Var
 
 BEGIN
  KeyH:=0;KeyT:=0;PendScan:=-1;CmdH:=0;CmdT:=0;
- Mono:=False;NoHi:=False;EditorOnly:=False;MbfMode:=False;RunArg:=False;
+ BwMode:=False;NoHi:=False;EditorOnly:=False;MbfMode:=False;RunArg:=False;
  IdeRows:=25;
  Arg0:='';
  For I0:=1 to ParamCount do Begin
@@ -12540,7 +12562,7 @@ BEGIN
    Halt;
   End
    Else
-  If P0='/B'Then Mono:=True Else
+  If P0='/B'Then BwMode:=True Else
   If(P0='/EDITOR')or(P0='/ED')Then EditorOnly:=True Else
   If P0='/G'Then Else
   If P0='/H'Then IdeRows:=50 Else

@@ -723,6 +723,20 @@ $$ ($), $B (|), $D (date), $E (Echap, pour les sequences ANSI), $G
 (unite et repertoire), $Q (=), $T (heure), $V (version), $_ (retour a
 la ligne). PROMPT seul revient a l'invite d'origine [$P].
 
+QBASIC
+------
+QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier] (dossier
+Developer Kit) ouvre l'environnement QBasic : editeur plein ecran sans
+numeros de ligne (F1 aide, F2 liste des SUB, F5 executer, F8 pas a pas,
+F9 point d'arret, fenetre Immediate) et interpreteur de GW-BASIC avec
+les structures de QBasic (SUB, FUNCTION, SELECT CASE, DO/LOOP, IF en
+bloc, TYPE, CONST, DIM ... AS, SCREEN 12 et 13). /RUN execute le
+fichier puis revient a l'editeur, /EDITOR ne garde que l'editeur, /B
+noir et blanc, /H 50 lignes, /MBF format binaire de Microsoft pour MKS$,
+MKD$, CVS et CVD, /NOHI 8 couleurs ; /G est accepte sans effet.
+Exemples dans C:\QBASIC. QBASIC.EXE a besoin de MDM.DLL (composant
+Multimedia), comme GW-BASIC.
+
 SETVER, SHARE et SUBST
 ----------------------
 SETVER [unite:chemin] liste la table des versions (C:\SETVER.DAT) ;
