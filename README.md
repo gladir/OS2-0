@@ -1257,6 +1257,144 @@ PMREXX avec l'exemple CALCUL.CMD (procédures récursives, puis PULL : <code>12 
 
 <img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec PMREXX" src="IMAGE/PMREXX2.png" />
 
+<h3>Commandes PROMPT, QBASIC, SETVER, SHARE, SUBST, THREADS, TIMESLICE, TRACE, TRACEBUF, TRACEFMT, TRAPDUMP, UNDELETE, UNPACK, VIEW, VMDISK et XDFCOPY</h3>
+
+Ce lot ajoute les commandes d'OS/2 suivantes (SUBST, SETVER, SHARE et UNDELETE d'après MSDOS-0) :
+
+<pre>
+PROMPT [texte]                       ($$ $B $D $E $G $H $L $N $P $Q $T $V $_)
+QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN][unité:][chemin]fichier]
+SETVER [unité:chemin]  |  SETVER [unité:chemin] fichier n.nn  |  SETVER fichier /DELETE [/QUIET]
+SHARE [/F:espace] [/L:verrous]
+SUBST [unité1: [unité2:]chemin]  |  SUBST unité1: /D
+THREADS=x                                          (CONFIG.SYS, 128 au plus)
+TIMESLICE=x[,y]                                    (CONFIG.SYS, x ≥ 32, y ≤ 65536)
+TRACE OFF | ON [codes] [/P:pid] [/S] [/R] [/C]     (commande, et TRACE=ON dans CONFIG.SYS)
+TRACEBUF=x                                         (CONFIG.SYS, en tranches de 4 Ko)
+TRACEFMT [/F:fichier]
+TRAPDUMP=[ON[,X:] | OFF | R0[,X:] | HF,X: | EF,X: | LS,X:]   (CONFIG.SYS)
+UNDELETE [[unité:]chemin]nomfich [/L] [/S] [/A] [/F]
+UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]  |  UNPACK nomfich /SHOW
+VIEW /sujet  |  VIEW [unité:chemin]nomfich [sujet]
+VMDISK unité_source [unité_cible][chemin]nomfich  |  VMDISK unité_source unité_cible chemin nomfich
+XDFCOPY unité_source fichier_image unité_cible     (ou les deux premiers, ou les deux derniers)
+</pre>
+
+<ul>
+	<li><b>PROMPT</b> est une commande interne de CMD.EXE : elle change la variable PROMPT ; tous les codes $ d'OS/2 sont reconnus, et <code>PROMPT</code> seul revient à l'invite <code>[$P]</code>.</li>
+	<li><b>SHARE</b> active dans le noyau un second contrôle du partage, commun à tous les systèmes de fichiers et aux sessions DOS : modes de partage d'OS/2 (refus : erreur 32), espace des noms des fichiers ouverts (<code>/F</code>) et nombre de régions verrouillées (<code>/L</code>). Les verrous de plages (DosSetFileLocks, erreur 33) marchent toujours ; HPFS.IFS applique déjà lui-même les modes de partage, comme le vrai OS/2.</li>
+	<li><b>SUBST</b> range ses unités dans la même table du noyau que JOIN : tout chemin complet est traduit avant d'aller au système de fichiers, pour les programmes OS/2 comme pour les sessions DOS.</li>
+	<li><b>SETVER</b> écrit C:\SETVER.DAT et le noyau relit la table : un programme nommé reçoit cette version de DOS (INT 21h fonction 30h) dans une session DOS.</li>
+	<li><b>THREADS</b> et <b>TIMESLICE</b> sont lus au démarrage et affichés par MEM. Le noyau a au plus 128 tâches : <code>THREADS=256</code> est ramené à 128. <code>TIMESLICE=32,64</code> donne des tranches de 32 à 64 ms (30 ms sans la ligne).</li>
+	<li><b>TRACE</b> (commande interne de CMD.EXE et ligne de CONFIG.SYS), <b>TRACEBUF</b> et <b>TRACEFMT</b> : le noyau garde ses événements dans un tampon circulaire de TRACEBUF × 4 Ko (64 octets par événement). Les codes sont 1 PROC (début et fin des programmes), 2 THREAD, 3 MODULE (DLL chargées et libérées), 4 FILE (ouvertures, DELDIR, partage refusé, verrous), 5 SESSION, 6 EXCEPT (trappes), 7 VDM, 8 MEM et 9 LOG. <code>TRACE ON codes</code> ajoute des codes, <code>TRACE OFF codes</code> en retire ; <code>/P</code> ne garde qu'un processus, <code>/S</code> suspend, <code>/R</code> reprend, <code>/C</code> vide le tampon. TRACEFMT (dossier Système OS2-Zero) les montre du plus récent au plus ancien.</li>
+	<li><b>TRAPDUMP</b> : à une trappe, le noyau écrit X:\TRAPDUMP.nnn (registres, pile, liste des processus, THREADS et TIMESLICE, derniers événements du traçage) ; <code>LS,X:</code> ajoute ses alertes à X:\TRAPLOG.TXT.</li>
+	<li><b>UNDELETE</b> : avec <code>SET DELDIR=C:\DELETE,512;</code> dans CONFIG.SYS, DEL et DosDelete déplacent le fichier dans C:\DELETE (liste DELDIR.LST, les plus anciens purgés au-delà de 512 Ko) ; UNDELETE les liste (<code>/L</code>, <code>/S</code>), les remet en place (<code>/A</code> sans question) ou les efface pour de bon (<code>/F</code>, DosForceDelete).</li>
+	<li><b>UNPACK</b> extrait les archives PAK d'OS2-Zero (celles de MKPAK, comme UNIPASCL.PAK) ; <code>/F</code> est accepté sans effet, et les archives PACK des disquettes d'IBM ne sont pas lues. Le format PACK d'IBM est décrit dans <a href="https://www.os2.kr/komh/os2books/os2tk45/toolsref/345_L3_RunningPACKWithIndiv.html">Running PACK with Individual Files</a> et <a href="https://discmaster.textfiles.com/view/21568/36-Tips.zip/os2unpac.txt">os2unpac.txt</a>.</li>
+	<li><b>VIEW</b> (Référence des commandes, dossier Système OS2-Zero) lit les documents en ligne .INF et les aides .HLP de l'IPF : table des matières, index, recherche, liens, historique. L'outil de construction TOOLS/IPFC.PAS compile IMAGE/VIEW/CMDREF.IPF (toutes les commandes d'OS2-Zero) en CMDREF.INF. <code>VIEW CMDREF DIR</code> ouvre la page de DIR ; <code>VIEW /sujet</code> cherche dans les livres de SET BOOKSHELF.</li>
+	<li><b>VMDISK</b> et <b>XDFCOPY</b> lisent et écrivent la disquette par l'accès direct au lecteur (KrnDiskCtl 20) : le système de fichiers FAT de A: reste en lecture seule. Le pilote ne connaît que les secteurs de 512 octets : une vraie disquette XDF (1,86 Mo) est refusée.</li>
+</ul>
+
+Essais par la console série (COM1), sur un disque dont CONFIG.SYS contient <code>THREADS=256</code>, <code>TIMESLICE=32,64</code>, <code>TRACEBUF=8</code>, <code>TRACE=ON</code>, <code>TRAPDUMP=ON</code> et <code>SET DELDIR=C:\DELETE,512;</code>, avec une disquette de 1,44 Mo dans A: :
+
+<pre>
+[C:\]xdfcopy a: c:\vmb\x.img a:
+Insérer la disquette SOURCE dans A:.
+Appuyer sur Entrée pour continuer...
+Disquette de 1440 Ko.
+1474560 octets écrits dans C:\VMB\X.IMG.
+Image de 1440 Ko.
+Insérer la disquette CIBLE dans A: ; son contenu sera remplacé.
+Appuyer sur Entrée pour continuer...
+Copie terminée : 1440 Ko écrits et vérifiés sur A:.
+[C:\]type a:\lisez.txt
+Fichier sur la disquette d'essai
+[C:\]prompt [$d $t] $n:$_$p$g
+[08-12-2026 00:57:10,00] C:
+C:\>cd \vmb
+[08-12-2026 00:57:13,00] C:
+C:\vmb>prompt
+[C:\vmb]cd \
+[C:\]subst w: c:\vmb
+[C:\]subst
+W: => C:\VMB
+[C:\]dir w:\
+Le volume de l'unite W est OS2-0
+.            &lt;DIR&gt;           2026-12-08  0:53
+..           &lt;DIR&gt;           2026-12-08  0:51
+X.IMG                1474560 2026-12-08  0:53
+ Les 3 fichier(s) utilisent 1474560 octet(s)
+ 240704000 octet(s) de libre
+[C:\]subst w: /d
+[C:\]setver jeu.exe 5.00
+La table des versions a été mise à jour.
+Le changement vaut pour les programmes DOS lancés dorénavant.
+[C:\]setver monprog.exe 3.30
+...
+[C:\]setver
+JEU.EXE       5.00
+MONPROG.EXE   3.30
+[C:\]setver jeu.exe /delete /quiet
+[C:\]share /f:4096 /l:40
+SHARE actif : /F:4096 /L:40
+SHARE est installé.
+SHARE est actif : /F:4096 /L:40
+  Fichiers ouverts : 0 (0 octets sur 4096)
+  Régions verrouillées : 0 sur 40
+[C:\]echo bonjour > c:\essai.txt
+[C:\]del c:\essai.txt
+1 fichier de supprime
+[C:\]undelete c:\*.* /l
+Répertoire DELDIR : C:\DELETE (512 Ko au plus)
+Fichiers : C:\*.*
+  2026-12-08 00:57          9  C:\ESSAI.TXT
+1 fichier(s) récupérable(s).
+[C:\]undelete c:\essai.txt /a
+Répertoire DELDIR : C:\DELETE (512 Ko au plus)
+Fichiers : C:\ESSAI.TXT
+  C:\ESSAI.TXT récupéré.
+1 fichier(s) récupéré(s).
+[C:\]type c:\essai.txt
+bonjour
+[C:\]unpack c:\unipascl.pak c:\up /n:*.css /v
+Extraction de C:\UNIPASCL.PAK vers C:\UP\
+  C:\UP\WEB\SHARED\STYLE.CSS
+1 fichier(s) extrait(s), 4908 octets.
+[C:\]trace
+TRACE : actif
+  Processus : tous
+  Codes     : PROC THREAD MODULE FILE SESSION EXCEPT VDM MEM LOG 10-255
+  Tampon    : 32 Ko (512 événements), 119 gardés, 119 en tout
+[C:\]tracefmt /f:c:\trace.txt
+122 événement(s) écrit(s) dans c:\trace.txt.
+[C:\]type c:\trace.txt
+TRACEFMT - OS2-Zero
+Traçage actif - 122 événement(s) sur 512 (total 122), TRACEBUF=8
+Codes : PROC,THREAD,MODULE,FILE,SESSION,EXCEPT,VDM,MEM,LOG
+   Temps   N°   PID TID Type    Mi Texte
+  341,61   122   4   1 PROC     1 debut TRACEFMT.EXE (PID 18)
+  341,61   121   4   1 THREAD   1 fil 1 de TRACEFMT.EXE
+  341,56   120   4   1 FILE     1 C:\TRACEFMT.EXE
+  329,75   119  17   1 PROC     2 fin UNPACK.EXE code 0
+  329,70   118  17   1 FILE     1 C:\UP\WEB\SHARED\STYLE.CSS
+  ...
+  317,74    99   4   1 FILE     2 DELDIR C:\ESSAI.TXT
+  ...
+  308,74    90  13   1 LOG      1 SHARE actif : /F:4096 /L:40
+  ...
+</pre>
+
+Dans les essais précédents du même lot : deux ouvertures en lecture/écriture exclusives du même fichier donnent l'erreur 32 (avec SHARE actif, le traçage note « partage refusé »), une lecture dans une région verrouillée par un autre handle donne l'erreur 33 puis réussit après le déverrouillage ; un programme qui divise par zéro, avec <code>TRAPDUMP=ON</code>, laisse C:\TRAPDUMP.001 ; <code>UNPACK C:\UNIPASCL.PAK /SHOW</code> liste toute l'archive ; <code>VMDISK A: C: \VMB DOS.IMG</code> écrit une image de 1 474 560 octets.
+
+Le Tampon de traçage (TRACEFMT) en fenêtre de Presentation Manager, après les essais ci-dessus :
+
+<img width="640" height="480" alt="OS2-Zero : TRACEFMT, Tampon de traçage" src="IMAGE/TRACEFMT.png" />
+
+VIEW avec la Référence des commandes (CMDREF.INF) :
+
+<img width="640" height="480" alt="OS2-Zero : VIEW, Référence des commandes" src="IMAGE/VIEW1.png" />
+
+<img width="640" height="480" alt="OS2-Zero : VIEW, recherche dans la Référence des commandes" src="IMAGE/VIEW2.png" />
+
 <h3>Système de fichiers HPFS.IFS</h3>
 
 Le fichier <b>DLL/HPFS.PAS</b> est le pilote de système de fichiers installable OS/2 <b>HPFS.IFS</b> (<i>High Performance File System</i>), lié à 00E00000h. Il utilise le vrai format HPFS sur disque : secteur d'amorce, superbloc, bloc de réserve, bitmaps par bandes de 8 Mo, bande des répertoires, fnodes, arbres B+ d'allocation (anodes), répertoires en arbres B de dnodes triés sans tenir compte de la casse (page de codes 850), noms longs (254 caractères) à casse conservée, dates de création, d'accès et d'écriture, attributs étendus (EA). Le noyau le charge d'après CONFIG.SYS :

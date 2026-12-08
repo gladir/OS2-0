@@ -592,7 +592,7 @@ TRACE=ON | OFF [;sp&ea.c]   (CONFIG.SYS)
 :pt.:hp2.ON | OFF:ehp2.
 :pd.active ou arr&ec.te le tra&cc.age du syst&eg.me
 :pt.:hp2.sp&ea.c_code_maj:ehp2.
-:pd.codes majeurs des &ea.v&ea.nements trac&ea.s (ex. 4 pour les appels Dos*)
+:pd.codes majeurs des &ea.v&ea.nements trac&ea.s &colon. 1 PROC, 2 THREAD, 3 MODULE, 4 FILE, 5 SESSION, 6 EXCEPT, 7 VDM, 8 MEM, 9 LOG
 :pt.:hp2.sp&ea.c_code_min:ehp2.
 :pd.codes mineurs, sous la forme maj.min
 :pt.:hp2.sp&ea.c_tdf:ehp2.
@@ -600,11 +600,11 @@ TRACE=ON | OFF [;sp&ea.c]   (CONFIG.SYS)
 :pt.:hp2./P&colon.sp&ea.c_pid:ehp2.
 :pd.ne trace que les processus donn&ea.s
 :pt.:hp2./S:ehp2.
-:pd.affiche l'&ea.tat du tra&cc.age
+:pd.suspend le tra&cc.age (les d&ea.finitions sont gard&ea.es)
 :pt.:hp2./R:ehp2.
-:pd.vide la m&ea.moire tampon de tra&cc.age
+:pd.reprend le tra&cc.age suspendu
 :pt.:hp2./C:ehp2.
-:pd.ajoute les &ea.v&ea.nements sans effacer les pr&ea.c&ea.dents
+:pd.vide la m&ea.moire tampon de tra&cc.age
 :eparml.
 :p.:hp7.Description:ehp7.
 :p.Contr&oc.le le tra&cc.age du syst&eg.me &colon. les &ea.v&ea.nements choisis sont &ea.crits dans la m&ea.moire tampon de tra&cc.age (TRACEBUF=), puis affich&ea.s par TRACEFMT.
@@ -964,18 +964,23 @@ MEM /FREE
 :p.:hp2.MODE:ehp2. (commande externe)
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
-MODE COMn[&colon.]d&ea.bit[,parit&ea.[,donn&ea.es[,arr&ec.t]]]
-MODE LPTn[&colon.] [colonnes][,[lignes]]
-MODE CO80 | BW80 | CO40 | MONO
-MODE colonnes,lignes
+MODE [p&ea.riph&ea.rique] [/STATUS]
+MODE COMn[&colon.] d&ea.bit[,parit&ea.[,donn&ea.es[,arr&ec.t[,r]]]]
+MODE COMn BAUD=b PARITY=p DATA=d STOP=s RETRY=r
+MODE LPTn[&colon.] colonnes[,lignes[,r]]  |  MODE LPTn=COMm
+MODE CON RATE=r DELAY=d
+MODE CON CODEPAGE PREPARE=((cp,cp) fichier.DCP) | SELECT=cp | REFRESH | /STATUS
+MODE CO80 | BW80 | MONO
 :exmp.
 :p.:hp7.Description:ehp7.
 :p.R&eg.gle les ports s&ea.rie et parall&eg.les et le mode de l'&ea.cran de la session.
 :p.:hp7.Exemple:ehp7.
 :xmp.
-MODE COM1&colon.9600,N,8,1
-MODE 80,50
+MODE COM1 9600,N,8,1
+MODE LPT1=COM2
+MODE CON RATE=20 DELAY=2
 :exmp.
+:p.L'&ea.cran texte reste en 80 colonnes et 25 lignes &colon. 40 colonnes, 43 et 50 lignes sont refus&ea.s.
 :h2 res=162 id=C_MORE.MORE
 :i1.MORE
 :p.:hp2.MORE:ehp2. (commande externe)
@@ -1085,7 +1090,7 @@ SHARE [/F&colon.espace] [/L&colon.verrous]
 :pd.nombre de verrous
 :eparml.
 :p.:hp7.Description:ehp7.
-:p.Partage et verrouillage des fichiers des sessions DOS.
+:p.Active le contr&oc.le du partage des fichiers dans le noyau &colon. modes de partage d'OS/2 pour tous les syst&eg.mes de fichiers (et les sessions DOS), espace des noms et nombre de r&ea.gions verrouill&ea.es limit&ea.s. Sans param&eg.tre, affiche l'&ea.tat et les fichiers ouverts.
 :h2 res=168 id=C_SORT.SORT
 :i1.SORT
 :p.:hp2.SORT:ehp2. (commande externe)
@@ -1191,9 +1196,9 @@ UNPACK nomfich /SHOW
 :pt.:hp2./V:ehp2.
 :pd.v&ea.rifie les fichiers &ea.crits
 :pt.:hp2./F:ehp2.
-:pd.remplace les fichiers existants
+:pd.accept&ea. sans effet
 :pt.:hp2./N:ehp2.
-:pd.ne d&ea.compacte que ce fichier
+:pd.n'extrait que les fichiers de ce nom (jokers * et ?)
 :pt.:hp2./SHOW:ehp2.
 :pd.affiche le contenu du fichier compact&ea.
 :eparml.
@@ -1235,9 +1240,10 @@ VIEW /MEM
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
 VMDISK unit&ea._source [unit&ea._cible][chemin]nomfich
+VMDISK unit&ea._source unit&ea._cible chemin nomfich
 :exmp.
 :p.:hp7.Description:ehp7.
-:p.Copie une disquette dans un fichier image, utilisable comme unit&ea. A&colon. d'une session DOS (FSFILTER.SYS).
+:p.Copie une disquette (360 Ko &ag. 2,88 Mo) dans un fichier image brut, secteur par secteur. Les r&ea.pertoires du chemin sont cr&ea.&ea.s au besoin. L'image sert &ag. la Virtualisation, &ag. la Copie de disque et &ag. XDFCOPY.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 VMDISK A&colon. C&colon.\DOS.IMG
@@ -1263,9 +1269,15 @@ XCOPY C&colon.\TRAVAIL D&colon.\COPIE /S
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
 XDFCOPY unit&ea._source fichier_image unit&ea._cible
+XDFCOPY unit&ea._source fichier_image
+XDFCOPY fichier_image unit&ea._cible
 :exmp.
 :p.:hp7.Description:ehp7.
-:p.Copie une disquette au format XDF (1,86 Mo) ou une image .XDF sur une disquette.
+:p.Copie une disquette par un fichier image &colon. disquette vers image, image vers disquette (v&ea.rifi&ea.e piste par piste), ou les deux &ag. la suite. Le pilote de disquettes d'OS2-Zero ne lit que les secteurs de 512 octets &colon. une vraie disquette XDF (1,86 Mo) est refus&ea.e.
+:p.:hp7.Exemple:ehp7.
+:xmp.
+XDFCOPY A&colon. C&colon.\VMB\X.IMG A&colon.
+:exmp.
 :p.Voir aussi : :link reftype=hd refid=C_DISKCOPY.DISKCOPY:elink., :link reftype=hd refid=C_VMDISK.VMDISK:elink..
 :h1 res=178 id=CONFIG.Instructions de CONFIG.SYS
 :i1.CONFIG.SYS
@@ -1404,7 +1416,7 @@ SET BOOKSHELF=C&colon.\;C&colon.\BOOK
 THREADS=x
 :exmp.
 :p.:hp7.Description:ehp7.
-:p.Nombre maximal de fils d'ex&ea.cution (t&ac.ches) du syst&eg.me.
+:p.Nombre maximal de fils d'ex&ea.cution (t&ac.ches) du syst&eg.me. Le noyau d'OS2-Zero a au plus 128 t&ac.ches &colon. une valeur plus grande est ramen&ea.e &ag. 128. MEM affiche la valeur.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 THREADS=128
@@ -1425,7 +1437,7 @@ TIMESLICE=x[,y]
 :pd.tranche maximale (65536 au plus)
 :eparml.
 :p.:hp7.Description:ehp7.
-:p.Dur&ea.e des tranches de temps de l'ordonnanceur.
+:p.Dur&ea.e des tranches de temps de l'ordonnanceur (30 ms sans cette ligne). MEM affiche la valeur.
 :p.:hp7.Exemple:ehp7.
 :xmp.
 TIMESLICE=32,64
@@ -1451,8 +1463,9 @@ TRACEBUF=63
 :p.:hp7.Syntaxe:ehp7.
 :xmp.
 TRAPDUMP=[HF,unit&ea.&colon. | EF,unit&ea.&colon. | LS,unit&ea.&colon.]
+TRAPDUMP=ON[,unit&ea.&colon.] | OFF | R0[,unit&ea.&colon.]
 :exmp.
 :p.:hp7.Description:ehp7.
-:p.&Ea.crit le contenu de la m&ea.moire sur l'unit&ea. donn&ea.e lorsque le syst&eg.me s'arr&ec.te sur une erreur grave.
+:p.&Ea.crit un clich&ea. du syst&eg.me (registres, pile, processus, THREADS et TIMESLICE, derniers &ea.v&ea.nements du tra&cc.age) dans unit&ea.&colon.\TRAPDUMP.nnn lors d'une trappe &colon. ON toute trappe, HF (ou R0) celles du code du syst&eg.me, EF les exceptions des programmes. LS ajoute les alertes du noyau (messages SYSnnnn) &ag. unit&ea.&colon.\TRAPLOG.TXT. Unit&ea. par d&ea.faut &colon. C&colon..
 :p.Voir aussi : :link reftype=hd refid=C_DUMPPROCESS.DUMPPROCESS=:elink., :link reftype=hd refid=C_CREATEDD.CREATEDD:elink..
 :euserdoc.
