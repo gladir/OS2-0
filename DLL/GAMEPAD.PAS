@@ -284,6 +284,11 @@ Begin
   If Mx <= Mn Then Exit;
   If V < Mn Then V := Mn;
   If V > Mx Then V := Mx;
+  { etendue de plus de 31 bits : reduire avant la soustraction }
+  While (Mx > $3FFFFFFF) Or (Mn < -$3FFFFFFF) Do
+  Begin
+    Mx := Mx Div 2; Mn := Mn Div 2; V := V Div 2;
+  End;
   R := Mx - Mn;
   X := V - Mn;
   If R < 0 Then Exit;
@@ -304,6 +309,11 @@ Begin
   If Mx <= Mn Then Exit;
   If V < Mn Then V := Mn;
   If V > Mx Then V := Mx;
+  { etendue de plus de 31 bits : reduire avant la soustraction }
+  While (Mx > $3FFFFFFF) Or (Mn < -$3FFFFFFF) Do
+  Begin
+    Mx := Mx Div 2; Mn := Mn Div 2; V := V Div 2;
+  End;
   R := Mx - Mn;
   X := V - Mn;
   If R < 0 Then Exit;

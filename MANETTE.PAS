@@ -52,8 +52,11 @@
   Fichier -> Enregistrer le rapport ecrit tout (manettes, etats, rapports
   bruts, descripteurs, controleurs et ports) dans C:\MANETTE.TXT.
 
-  MANETTE /TEST ecrit les informations et quelques etats lus sur COM1 et
-  sur la sortie standard, sans ouvrir de fenetre (essais automatiques). }
+  MANETTE /TEST ecrit les informations, quelques etats lus et la duree du
+  dessin d'une image sur COM1, sans ouvrir de fenetre (essais
+  automatiques) ; MANETTE /TEST /CON les ecrit sur la sortie standard a
+  la place (lance depuis la console serie, la sortie standard va deja sur
+  COM1 : ecrire aux deux endroits doublerait chaque ligne). }
 
 Program Manette;
 
@@ -220,7 +223,8 @@ Var
   Lines : Array[0..MaxLines - 1] Of String[90];
   AutoOn, Dirty, TimerOn : Boolean;
   InDlg : LongInt;
-  RateT0, RateN0, Rate, LastInfoT : LongInt;
+  RateT0, RateN0, Rate, LastInfoT, LastMask, NextDraw : LongInt;
+  DrawPending : Boolean;
   TestEnv : Boolean;
   VibL, VibR, VibRc : LongInt;
 
@@ -473,7 +477,9 @@ Begin
   Connected := DllReady And (PollRc[P] = 0) And (St[P][0] <> 0);
 End;
 
-{ lit l'etat des 4 manettes (GpPoll sert aussi les controleurs) }
+{ lit l'etat des manettes connues du pilote et de la manette choisie
+  (GpPoll sert aussi les controleurs : la manette 1 est toujours lue, ce
+  qui suffit a voir une nouvelle manette branchee) }
 Procedure PollAll;
 Var P : LongInt;
 Begin
@@ -481,10 +487,12 @@ Begin
   Begin
     FillChar(St[P], 64, 0);
     St[P][10] := -1;
-    If DllReady Then PollRc[P] := GpCall(FnPoll, P, LongInt(@St[P]), 0)
-    Else PollRc[P] := 1;
+    PollRc[P] := 1;
+    If DllReady And ((P = 0) Or (P < NPads) Or (P = CurPad)) Then
+      PollRc[P] := GpCall(FnPoll, P, LongInt(@St[P]), 0);
   End;
   If DllReady Then NPads := GpCall(FnCount, 0, 0, 0) Else NPads := 0;
+  If (NPads < 0) Or (NPads > 4) Then NPads := 0;
 End;
 
 Procedure ReadInfo(P : LongInt);
@@ -1702,8 +1710,11 @@ Begin
 End;
 
 { une lecture : etats, debit par seconde }
+{ La lecture (GpPoll) se fait a chaque minuterie ; le dessin est espace
+  de sorte qu'il prenne au plus la moitie du temps : PM n'est pas
+  preempte, un programme qui dessine sans arret ralentirait le bureau. }
 Procedure Tick;
-Var T, P : LongInt; Ch : Boolean;
+Var T, P, K, Mask, T0 : LongInt; Chg : Boolean;
 Begin
   PollAll;
   P := CurPad;
@@ -1715,18 +1726,30 @@ Begin
     RateT0 := T; RateN0 := St[P][8];
     Dirty := True;
   End;
-  Ch := False;
-  If (St[P][0] <> LastSt[0]) Or (St[P][1] <> LastSt[1]) Or (St[P][2] <> LastSt[2]) Or (St[P][3] <> LastSt[3]) Or
-     (St[P][4] <> LastSt[4]) Or (St[P][5] <> LastSt[5]) Or (St[P][6] <> LastSt[6]) Or (St[P][7] <> LastSt[7]) Or
-     (St[P][10] <> LastSt[10]) Then Ch := True;
-  If (View = 2) And (St[P][8] <> LastSt[8]) Then Ch := True;
+  Chg := False;
+  For K := 0 To 10 Do
+    If St[P][K] <> LastSt[K] Then
+      If K <> 9 Then Chg := True;
+  Mask := NPads Shl 8;
+  For K := 0 To 3 Do
+    If Connected(K) Then Mask := Mask Or (1 Shl K);
+  If Mask <> LastMask Then Chg := True;
+  LastMask := Mask;
   If (View = 1) And (T - LastInfoT >= 1000) Then
   Begin
     LastInfoT := T;
-    Ch := True;
+    Chg := True;
   End;
   Move(St[P], LastSt, 64);
-  If Ch Or Dirty Then Update;
+  If Chg Then DrawPending := True;
+  If (DrawPending Or Dirty) And (T - NextDraw >= 0) Then
+  Begin
+    T0 := MsNow;
+    Update;
+    DrawPending := False;
+    T := MsNow;
+    NextDraw := T + (T - T0);
+  End;
 End;
 
 { F5 : la DLL est recherchee de nouveau si elle manquait, GpOpen est
@@ -2050,7 +2073,7 @@ Begin
 End;
 
 Function VibProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var Ps, Fl, Vk, Y, K, Ch : LongInt; Rc : Array[0..3] Of LongInt;
+Var Ps, Fl, Vk, Y, K, Cc : LongInt; Rc : Array[0..3] Of LongInt;
 Begin
   VibProc := 0;
   Case Msg Of
@@ -2102,10 +2125,11 @@ Begin
       End;
     WM_CHAR :
       Begin
-        Fl := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF; Ch := Mp2 And $FFFF;
+        Fl := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF; Cc := Mp2 And $FFFF;
         VibProc := 1;
         If (Fl And KC_KEYUP) <> 0 Then VibProc := WinDefWindowProc(H, Msg, Mp1, Mp2)
         Else If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then VibEnd := 1
+        Else If ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then PatStart
         Else If ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_UP) Or (Vk = VK_DOWN)) Then
         Begin
           VibSel := 1 - VibSel;
@@ -2118,18 +2142,18 @@ Begin
           If VibSel = 0 Then VibL := VibL + K Else VibR := VibR + K;
           VibApply;
         End
-        Else If ((Fl And KC_CHAR) <> 0) And ((Ch = Ord('g')) Or (Ch = Ord('G'))) Then
+        Else If ((Fl And KC_CHAR) <> 0) And ((Cc = Ord('g')) Or (Cc = Ord('G'))) Then
         Begin
           VibSel := 0;
           VibRedraw;
         End
-        Else If ((Fl And KC_CHAR) <> 0) And ((Ch = Ord('d')) Or (Ch = Ord('D'))) Then
+        Else If ((Fl And KC_CHAR) <> 0) And ((Cc = Ord('d')) Or (Cc = Ord('D'))) Then
         Begin
           VibSel := 1;
           VibRedraw;
         End
-        Else If ((Fl And KC_CHAR) <> 0) And ((Ch = Ord('t')) Or (Ch = Ord('T'))) Then PatStart
-        Else If ((Fl And KC_CHAR) <> 0) And ((Ch = Ord('a')) Or (Ch = Ord('A'))) Then
+        Else If ((Fl And KC_CHAR) <> 0) And ((Cc = Ord('t')) Or (Cc = Ord('T'))) Then PatStart
+        Else If ((Fl And KC_CHAR) <> 0) And ((Cc = Ord('a')) Or (Cc = Ord('A'))) Then
           Dummy := WinPostMsg(H, WM_COMMAND, ID_VSTOP, 0)
         Else VibProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
       End;
@@ -2237,7 +2261,7 @@ Begin
 End;
 
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
-Var Id, Fl, Vk, Ch : LongInt;
+Var Id, Fl, Vk, Cc : LongInt;
 Begin
   MainProc := 0;
   Case Msg Of
@@ -2268,7 +2292,7 @@ Begin
       End;
     WM_CHAR :
       Begin
-        Fl := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF; Ch := Mp2 And $FFFF;
+        Fl := Mp1 And $FFFF; Vk := (Mp2 Shr 16) And $FFFF; Cc := Mp2 And $FFFF;
         MainProc := 1;
         If (Fl And KC_KEYUP) <> 0 Then MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2)
         Else If (Fl And KC_VIRTUALKEY) <> 0 Then
@@ -2287,8 +2311,8 @@ Begin
           Else
             MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
           End
-        Else If ((Fl And KC_CHAR) <> 0) And (Ch >= Ord('1')) And (Ch <= Ord('4')) Then SetPad(Ch - Ord('1'))
-        Else If ((Fl And KC_CHAR) <> 0) And ((Ch = Ord('v')) Or (Ch = Ord('V'))) Then VibDialog
+        Else If ((Fl And KC_CHAR) <> 0) And (Cc >= Ord('1')) And (Cc <= Ord('4')) Then SetPad(Cc - Ord('1'))
+        Else If ((Fl And KC_CHAR) <> 0) And ((Cc = Ord('v')) Or (Cc = Ord('V'))) Then VibDialog
         Else MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
       End;
     WM_CLOSE : Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
@@ -2398,6 +2422,7 @@ Begin
   If DllState = 2 Then Out('GpOpen = ' + IStr(OpenRc));
   If TestEnv Then Out('GAMEPAD=TEST');
   PollAll;
+  PollAll;
   Out('GpCount = ' + IStr(NPads));
   NLines := 0;
   AddDllState;
@@ -2490,7 +2515,9 @@ Begin
     Halt(0);
   End;
   PollAll;
+  PollAll;
   RateT0 := MsNow; RateN0 := St[0][8]; Rate := 0; LastInfoT := 0;
+  LastMask := -1; NextDraw := 0; DrawPending := False;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 0);
   LoadFont;
