@@ -224,6 +224,8 @@ Const
   { Systeme OS2-Zero : tampon de tracage (TRACEFMT.PAS) et livres .INF
     (APPS/VIEW.PAS) ; Developer Kit : QBasic (APPS/QBASIC.PAS) }
   IC_TRACEFMT = 157; IC_VIEW = 158; IC_QBASIC = 159;
+  { Multimedia : Manette de jeu (MANETTE.PAS, pilote GAMEPAD.DLL) }
+  IC_MANETTE = 160;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1736,6 +1738,10 @@ Begin
         { Essai OpenGL : OPENGL.DLL (OpenGL 1.1, interface PGL) }
         If FileExists('C:\GLTEST.EXE') Then
           Dummy := NewItem(V, IC_SCREEN, OB_GAME, 'Essai OpenGL', 'C:\GLTEST.EXE');
+        { Manette de jeu : essai et informations des manettes USB (Xbox 360,
+          Xbox One/Series, HID) par le pilote GAMEPAD.DLL }
+        If FileExists('C:\MANETTE.EXE') Then
+          Dummy := NewItem(V, IC_MANETTE, OB_GAME, 'Manette de jeu', 'C:\MANETTE.EXE');
         If FileExists('C:\DEMARRE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'DEMARRE.WAV', 'C:\DEMARRE.WAV');
         If FileExists('C:\CLOCHE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'CLOCHE.WAV', 'C:\CLOCHE.WAV');
       End;
@@ -4492,6 +4498,29 @@ Begin
         GLn(Hps, X + 18, Y + 17, X + 25, Y + 17, CLR_DARKGRAY);
         GLn(Hps, X + 18, Y + 14, X + 26, Y + 14, CLR_DARKGRAY);
         GLn(Hps, X + 18, Y + 11, X + 24, Y + 11, CLR_DARKGRAY);
+      End;
+    IC_MANETTE :
+      Begin
+        { manette de jeu : gachettes, corps gris fonce et poignees,
+          stick, croix, boutons A (vert) B (rouge) X (bleu) Y (jaune) }
+        FBox(Hps, X + 6, Y + 26, X + 12, Y + 29, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 19, Y + 26, X + 25, Y + 29, CLR_PALEGRAY, CLR_BLACK);
+        GDisc(Hps, X + 8, Y + 10, 7, CLR_BLACK);
+        GDisc(Hps, X + 23, Y + 10, 7, CLR_BLACK);
+        GBox(Hps, X + 3, Y + 12, X + 28, Y + 27, CLR_BLACK, DRO_FILL);
+        GDisc(Hps, X + 8, Y + 10, 6, CLR_DARKGRAY);
+        GDisc(Hps, X + 23, Y + 10, 6, CLR_DARKGRAY);
+        GBox(Hps, X + 4, Y + 13, X + 27, Y + 26, CLR_DARKGRAY, DRO_FILL);
+        GDisc(Hps, X + 8, Y + 22, 3, CLR_BLACK);
+        GDisc(Hps, X + 8, Y + 22, 2, CLR_PALEGRAY);
+        GBox(Hps, X + 12, Y + 12, X + 14, Y + 18, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 10, Y + 14, X + 16, Y + 16, CLR_BLACK, DRO_FILL);
+        GDisc(Hps, X + 19, Y + 15, 2, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 23, 1, CLR_WHITE);
+        GDisc(Hps, X + 23, Y + 18, 1, CLR_GREEN);
+        GDisc(Hps, X + 26, Y + 21, 1, CLR_RED);
+        GDisc(Hps, X + 20, Y + 21, 1, CLR_BLUE);
+        GDisc(Hps, X + 23, Y + 24, 1, CLR_YELLOW);
       End;
     IC_QBASIC :
       Begin
