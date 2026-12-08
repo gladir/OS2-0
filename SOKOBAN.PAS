@@ -2138,6 +2138,7 @@ Begin
 End;
 
 Procedure DrawPanel;
+Var Y0 : LongInt;
 Begin
   BigText(PnX + (PW - 8 * 16) Div 2, 10, 'SOKO-BAN', CLR_DARKPINK, CLR_PALEGRAY);
   DrawCounters;
@@ -2146,26 +2147,29 @@ Begin
   Button(PnX, 244, 68, 28, '<');
   Button(PnX + 72, 244, 68, 28, '>');
   Button(PnX, 278, PW, 28, 'Choisir...');
+  { avec GAMEPAD.DLL, l'aide monte de 4 points pour laisser la place a la
+    ligne de la manette }
+  If GpMod <> 0 Then Y0 := 312 Else Y0 := 316;
   If PadReady Then
   Begin
     { manette prete : ses commandes a la place de celles du clavier }
-    OutTxt(PnX, 316, 'Croix : marcher', CLR_DARKGRAY, CLR_PALEGRAY);
-    OutTxt(PnX, 332, 'B : annuler', CLR_DARKGRAY, CLR_PALEGRAY);
-    OutTxt(PnX, 348, 'LB RB : ' + Chr(130) + 'tage', CLR_DARKGRAY, CLR_PALEGRAY);
+    OutTxt(PnX, Y0, 'Croix : marcher', CLR_DARKGRAY, CLR_PALEGRAY);
+    OutTxt(PnX, Y0 + 16, 'B : annuler', CLR_DARKGRAY, CLR_PALEGRAY);
+    OutTxt(PnX, Y0 + 32, 'LB RB : ' + Chr(130) + 'tage', CLR_DARKGRAY, CLR_PALEGRAY);
   End
   Else
   Begin
-    OutTxt(PnX, 316, 'Fl' + Chr(138) + 'ches : marcher', CLR_DARKGRAY, CLR_PALEGRAY);
-    OutTxt(PnX, 332, 'Ctrl+Z : annuler', CLR_DARKGRAY, CLR_PALEGRAY);
-    OutTxt(PnX, 348, 'F8 F9 : ' + Chr(130) + 'tage', CLR_DARKGRAY, CLR_PALEGRAY);
+    OutTxt(PnX, Y0, 'Fl' + Chr(138) + 'ches : marcher', CLR_DARKGRAY, CLR_PALEGRAY);
+    OutTxt(PnX, Y0 + 16, 'Ctrl+Z : annuler', CLR_DARKGRAY, CLR_PALEGRAY);
+    OutTxt(PnX, Y0 + 32, 'F8 F9 : ' + Chr(130) + 'tage', CLR_DARKGRAY, CLR_PALEGRAY);
   End;
   { etat de la manette (seulement avec GAMEPAD.DLL) }
   If GpMod <> 0 Then
   Begin
-    If (PadOk = 0) Or (PadUse = 0) Then OutTxt(PnX, 364, 'Manette : inactive', CLR_DARKGRAY, CLR_PALEGRAY)
-    Else If PadConn <> 0 Then OutTxt(PnX, 364, 'Manette ' + IStr(PadIdx + 1) + ' : pr' + Chr(136) + 'te', CLR_DARKGREEN,
+    If (PadOk = 0) Or (PadUse = 0) Then OutTxt(PnX, 360, 'Manette : inactive', CLR_DARKGRAY, CLR_PALEGRAY)
+    Else If PadConn <> 0 Then OutTxt(PnX, 360, 'Manette ' + IStr(PadIdx + 1) + ' : pr' + Chr(136) + 'te', CLR_DARKGREEN,
                                      CLR_PALEGRAY)
-    Else OutTxt(PnX, 364, 'Manette ' + IStr(PadIdx + 1) + ' : aucune', CLR_DARKRED, CLR_PALEGRAY);
+    Else OutTxt(PnX, 360, 'Manette ' + IStr(PadIdx + 1) + ' : aucune', CLR_DARKRED, CLR_PALEGRAY);
   End;
 End;
 
