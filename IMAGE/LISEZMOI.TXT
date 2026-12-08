@@ -2014,6 +2014,66 @@ pris ou aspire dans la soucoupe et quand le marsien perd une vie.
 GAMEPAD.DLL : une manette debranchee puis rebranchee (meme sur un
 autre port) reprend son numero au lieu d'en prendre un nouveau.
 
+
+Cameras USB (CAMERA.DLL, Camera WEBCAM.EXE)
+-------------------------------------------
+CAMERA.DLL (source DLL\CAMERA.PAS) est le pilote des cameras USB de la
+classe video (UVC 1.0, 1.1 et 1.5) : Anker PowerConf C200, Logitech C270
+et C920, Microsoft LifeCam et la plupart des webcams. Il ne touche pas
+au materiel : il s'appuie sur la pile USB de GAMEPAD.DLL, qui exporte
+maintenant une couche USB generique (UsbDevCount, UsbDevInfo, UsbCtl,
+UsbStrOpen, UsbStrRead, UsbStrInfo, UsbStrClose, UsbPoll) : fiches des
+peripheriques, transferts de controle, flux isochrones et en bloc sur
+les controleurs EHCI (USB 2.0, haute vitesse) et xHCI (USB 3). CAMERA.DLL
+lit les descripteurs UVC (formats MJPEG, YUY2, NV12 ; H.264 liste
+seulement), negocie le flux (PROBE / COMMIT), choisit le reglage de
+bande passante, reassemble les images (en-tetes UVC, bit FID, fin
+d'image) et pilote les commandes de l'image (luminosite, contraste,
+saturation, nettete, gamma, balance des blancs, gain, frequence du
+secteur, exposition automatique...).
+Camera (WEBCAM.EXE, dossier Multimedia) : cinq vues (onglets, menu
+Affichage ou Tab) :
+- Apercu : l'image en direct (MJPEG decode dans le programme), le
+  format, la cadence, les images recues et jetees ;
+- Formats : les formats, tailles et cadences ; Entree demarre ;
+- Reglages : curseurs, cases et listes des commandes, valeurs par
+  defaut ;
+- Informations : fabricant, produit, numero de serie, VID:PID, vitesse,
+  controleur et port, version UVC, reglages de bande, negociation du
+  flux, compteurs USB et de decodage, descripteurs decodes et en
+  hexadecimal ;
+- Test : essai complet (pilote, pile USB, detection, descripteurs,
+  formats, commande de luminosite, puis 4 s par format pour compter les
+  images recues et decodees).
+Boutons 1 a 4 : choix de la camera (voyant vert : en marche). Espace :
+demarrer ou arreter ; P : photo C:\PHOTOnnn.BMP ; Fichier - Enregistrer
+l'image JPEG (C:\PHOTOnnn.JPG, image de la camera telle quelle) ;
+Fichier - Enregistrer le rapport (C:\CAMERA.TXT) ; F5 : rechercher. Une
+camera debranchee arrete le flux ; rebranchee, elle reprend.
+  WEBCAM [/TEST [/CON]]
+Le decodage se fait dans un fil de calcul (DosCreateThread), qui cede
+le processeur par DosSleep(0) toutes les 12 ms : le bureau reste
+fluide.
+Gestionnaire de peripheriques : les peripheriques USB branches sont
+listes (pile de GAMEPAD.DLL) : cameras dans la nouvelle categorie
+Cameras (pilote CAMERA.DLL), manettes, claviers et souris USB dans
+Entree, les autres dans Peripheriques USB ; vitesse, controleur, port,
+adresse, VID:PID, fabricant et numero de serie.
+VirtualBox : Configuration - USB : controleur USB 2.0 (OHCI + EHCI) ou
+USB 3.0 (xHCI), filtre pour la camera (ex. Anker PowerConf C200), puis
+lancer Camera.
+Les controleurs USB ne sont plus marques "Aucun pilote" dans le
+Gestionnaire de peripheriques : leur pilote est GAMEPAD.DLL.
+Limites : pas de concentrateur (hub) USB externe ; pas de flux video
+par OHCI ou UHCI (une camera pleine vitesse doit etre sur EHCI ou
+xHCI) ; H.264 non decode ; pas de son (l'interface audio USB de la
+camera est listee, sans pilote). Les essais ont ete faits dans QEMU
+avec une camera UVC emulee (usb-redir) ; pas encore avec une vraie
+camera. WEBCAM /TEST : environ 30 images/s dans chaque format, sans
+image jetee ni erreur USB, sur EHCI et xHCI, en isochrone et en bloc.
+Dans QEMU sans acceleration, le dessin de l'apercu ralentit l'invite :
+la fenetre montre alors de 3 a 16 images/s.
+
 Client FTP (FTPCLI.EXE, dossier Outils reseau)
 ----------------------------------------------
 Client FTP et SFTP (SSH-2) porte de Pasdows 95 (source APPS\FTPCLI.PAS).

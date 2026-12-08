@@ -3659,9 +3659,11 @@ Begin
       X := SliderX(I);
       Box(X, Y, X + 8, Y + 19, cGray);
       Raised(X, Y, X + 8, Y + 19);
-      Txt(466, Y + 2, Cut(CtlVal(I, CtlI[I][5]), 8), C);
+      { reglage en automatique : '(auto)' a la place de la valeur }
+      If (CtlI[I][6] And 4) <> 0 Then Txt(466, Y + 2, '(auto)', cDGray)
+      Else Txt(466, Y + 2, Cut(CtlVal(I, CtlI[I][5]), 8), C);
     End;
-    If (CtlI[I][6] And 4) <> 0 Then Txt(466, Y + 2, '(auto)', cDGray);
+    If ((CtlI[I][6] And 4) <> 0) And ((CtlKind(I) = 1) Or (CtlKind(I) = 3)) Then Txt(466, Y + 2, '(auto)', cDGray);
     If Can Then
     Begin
       Button(534, Y, 554, Y + 19, '-', False);

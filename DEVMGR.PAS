@@ -636,6 +636,26 @@ Begin
                            '(ethernet0.virtualDev dans le fichier .vmx) : E1000.DLL ou PCNET.DLL';
               If Id = $074015AD Then Ok := 1;
             End
+            Else If (Cc = $0C) And (((Cls Shr 16) And 255) = 3) Then
+            Begin
+              { controleur USB : la pile USB d'OS2-Zero est dans GAMEPAD.DLL
+                (UHCI, OHCI, EHCI, xHCI) ; les flux video de CAMERA.DLL
+                passent par EHCI et xHCI }
+              Case (Cls Shr 8) And 255 Of
+                $00 : Info := 'UHCI (USB 1.1)';
+                $10 : Info := 'OHCI (USB 1.1)';
+                $20 : Info := 'EHCI (USB 2.0)';
+                $30 : Info := 'xHCI (USB 3)';
+              Else Info := 'type inconnu';
+              End;
+              If FileExists('C:\GAMEPAD.DLL') Then
+              Begin
+                Drv := 'GAMEPAD.DLL (pile USB : manettes, clavier, souris, cameras)';
+                Info := 'Controleur ' + Info + ' pris en charge par GAMEPAD.DLL ; flux video (CAMERA.DLL) : EHCI et xHCI';
+                Ok := 1;
+              End
+              Else Info := 'Controleur ' + Info + ' : GAMEPAD.DLL n''est pas installe.';
+            End
             Else If (Cc = 6) Or ((Cc = 8) And (Id <> $CAFE80EE)) Then
             Begin
               Drv := 'Aucun pilote necessaire';
