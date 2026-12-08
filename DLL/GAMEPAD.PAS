@@ -3319,7 +3319,7 @@ Begin
     Bs := Sx[S].Burst + 1;
     Tbc := (NPk + Bs - 1) Div Bs - 1;
     Tl := (NPk - 1) Mod Bs;
-    Ctl := (17 Shl 10) Or (1 Shl 2) Or (1 Shl 5) Or ((Tbc And 3) Shl 7) Or ((Tl And 15) Shl 16) Or $80000000;
+    Ctl := (5 Shl 10) Or (1 Shl 2) Or (1 Shl 5) Or ((Tbc And 3) Shl 7) Or ((Tl And 15) Shl 16) Or $80000000;
     Tl := XPut(Sx[S].Desc, Sx[S].NT + 1, Sx[S].RIdx, Sx[S].RCyc, Sx[S].Data + K * Sx[S].SlotSz, 0, Sx[S].PktSz, Ctl);
   End
   Else
