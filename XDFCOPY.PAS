@@ -158,6 +158,23 @@ Begin
  End;
 End;
 
+{ creer les repertoires du chemin de l'image (comme VMDISK) }
+Procedure MakeDirs(S:String);
+Var
+ J:Integer;
+ Attr:Word;
+ G:File;
+Begin
+ For J:=4 to Length(S)do If S[J]='\'Then Begin
+  Assign(G,Copy(S,1,J-1));
+  GetFAttr(G,Attr);
+  If DosError<>0Then Begin
+   MkDir(Copy(S,1,J-1));
+   If IOResult<>0Then;
+  End;
+ End;
+End;
+
 Procedure Wait(S:String);Begin
  WriteLn(S);
  Write('Appuyer sur Entr'#130'e pour continuer...');
@@ -320,6 +337,7 @@ BEGIN
  If Not DstFlp Then Begin
   { disquette -> image }
   Dst:=FExpand(Dst);
+  MakeDirs(Dst);
   Assign(F,Dst);
   Rewrite(F,1);
   If IOResult<>0Then Begin
