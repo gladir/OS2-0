@@ -26,21 +26,41 @@ Program ECHECS;
   case d'arrivee. Clavier : F2 nouvelle partie, Ctrl+Z annuler le dernier
   coup (et la reponse de l'ordinateur).
   Notation des coups (francaise) : R roi, D dame, T tour, F fou,
-  C cavalier ; "Cg1-f3", "e5xd6", "O-O", "+" echec, "#" mat. }
+  C cavalier ; "Cg1-f3", "e5xd6", "O-O", "+" echec, "#" mat.
+
+  Jeu en ligne (Partie -> Jouer en ligne...) : a deux, par le Serveur de
+  jeux d'OS2-Zero (GAMESRV.EXE, protocole GNP/1 sur TCP 7700, jeu
+  "CHESS"). GAMENET.DLL n'est chargee qu'a ce moment (DosLoadModule,
+  fonctions cherchees par nom et appelees par NetCall) ; sa boite "Jouer
+  en ligne" demande le serveur, le joueur et le mot de passe (ou une clef
+  .GSK, ou rien pour un invite) et rend la main quand l'adversaire est la.
+  La place 0 du salon a les blancs et commence ; l'echiquier est tourne
+  pour celui qui a les noirs. Paquets (premier octet : une lettre) :
+    'M' n(2) depart arrivee promotion : le coup numero n (demi-coups
+        depuis le debut) ; le recepteur verifie que n est attendu et que
+        le coup est dans ses coups legaux, sinon la partie s'arrete ;
+    'O' : abandon (Nouvelle partie ou Quitter pendant la partie).
+  Mat, pat et nulles (50 coups, materiel insuffisant) sont reconnus des
+  deux cotes avec les memes regles ; chacun envoie son resultat au
+  serveur (GnResult : 1 gagne, 0 perdu, 2 nul), qui tient le classement.
+  Un adversaire qui quitte (ou dont la connexion tombe) perd par forfait.
+  Une minuterie de 100 ms lit le reseau (GnNext, 16 trames au plus par
+  tic, jamais d'attente). Pas d'annulation, de niveau ni d'ordinateur
+  pendant une partie en ligne. }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_CLOSE = $0029; WM_QUIT = $002A;
-  WM_BUTTON1DOWN = $0071; WM_CHAR = $007A; WM_THINK = $1001;
+  WM_BUTTON1DOWN = $0071; WM_CHAR = $007A; WM_THINK = $1001; WM_TIMER = $0024;
   FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_MINBUTTON = $10; FCF_TASKLIST = $800;
   HWND_DESKTOP = 1; HWND_TOP = 3;
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
   MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000; MM_SETITEMATTR = $0192;
-  MB_OK = 0; MB_INFORMATION = $30; MB_MOVEABLE = $4000;
+  MB_OK = 0; MB_YESNO = 4; MB_QUERY = $10; MB_INFORMATION = $30; MB_MOVEABLE = $4000; MBID_YES = 6;
   KC_VIRTUALKEY = 2; KC_CTRL = $10; KC_KEYUP = $40; VK_F1 = $20; VK_F2 = $21;
   CLR_WHITE = -2; CLR_BLACK = -1; CLR_BLUE = 1; CLR_RED = 2; CLR_GREEN = 4; CLR_YELLOW = 6; CLR_DARKGRAY = 8;
   CLR_DARKBLUE = 9; CLR_DARKRED = 10; CLR_DARKGREEN = 12; CLR_DARKCYAN = 13; CLR_BROWN = 14; CLR_PALEGRAY = 15;
   DRO_FILL = 1; DRO_OUTLINE = 2;
-  CM_NEW = 101; CM_UNDO = 102; CM_QUIT = 103; CM_LEVEL1 = 201; CM_LEVEL2 = 202; CM_LEVEL3 = 203;
+  CM_NEW = 101; CM_UNDO = 102; CM_QUIT = 103; CM_ONLINE = 104; CM_LEVEL1 = 201; CM_LEVEL2 = 202; CM_LEVEL3 = 203;
   CM_BLACK = 210; CM_TWO = 211; CM_RULES = 301; CM_ABOUT = 302;
   { pieces : 1 pion, 2 cavalier, 3 fou, 4 tour, 5 dame, 6 roi (noir < 0) }
   PAWN = 1; KNIGHT = 2; BISHOP = 3; ROOK = 4; QUEEN = 5; KING = 6;
@@ -118,6 +138,7 @@ Var
   Over : LongInt;                     { 0 en cours, 1 mat, 2 pat, 3 nulle }
   Thinking : LongInt;
   Nodes : LongInt;
+  InDlg, MyColor, NetRemote, NetWas : LongInt;   { jeu en ligne : boite ouverte, mes pieces, coup recu }
   Status : String;
   NameZ, NameZ2, TxtBuf : Array[0..511] Of Byte;
   MenuT : Array[0..1023] Of Byte;
@@ -151,6 +172,9 @@ Function GpiSetColor(Hps, C : LongInt) : LongInt; External 'PMGPI';
 Function GpiMove(Hps, P : LongInt) : LongInt; External 'PMGPI';
 Function GpiBox(Hps, Fl, P, H, V : LongInt) : LongInt; External 'PMGPI';
 Function GpiLine(Hps, P : LongInt) : LongInt; External 'PMGPI';
+Function WinStartTimer(Hab, H, Id, Dt : LongInt) : LongInt; External 'PMWIN';
+Function WinStopTimer(Hab, H, Id : LongInt) : LongInt; External 'PMWIN';
+Function WinSetFocus(HD, H : LongInt) : LongInt; External 'PMWIN';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -230,7 +254,189 @@ End;
 
 Procedure ShowMsg(Text, Cap : String);
 Begin
+  Inc(InDlg);
   Dummy := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+  Dec(InDlg);
+End;
+
+Function AskYes(Text, Cap : String) : Boolean;
+Begin
+  Inc(InDlg);
+  AskYes := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, MB_YESNO Or MB_QUERY Or MB_MOVEABLE) = MBID_YES;
+  Dec(InDlg);
+End;
+
+{ ==================================================================== }
+{ Jeu en ligne : GAMENET.DLL (Serveur de jeux GAMESRV, protocole GNP/1) }
+{ ==================================================================== }
+
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+
+Const
+  NET_DATA = $A0; NET_PEERLEFT = $93;
+
+Type
+  TNetB = Array[0..1023] Of Byte;
+
+Var
+  NetMod, NfLobby, NfSend, NfNext, NfInfo, NfResult, NfClose, NfPeer : LongInt;
+  Online, NetH, NetSlot : LongInt;
+  OppName : String;
+  NetBuf : TNetB;
+  NetInf : Array[0..8] Of LongInt;
+
+{ appel d'une fonction de GAMENET.DLL par son adresse (quatre parametres
+  empiles, ESP remis en place apres l'appel) }
+Function NetCall(Fn, P1, P2, P3, P4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If Fn <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,P4
+      push eax
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,Fn
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  NetCall := R;
+End;
+
+Function NetProc(S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If DosQueryProcAddr(NetMod, 0, Z(S), LongInt(@A)) <> 0 Then A := 0;
+  NetProc := A;
+End;
+
+{ GAMENET.DLL n'est chargee qu'au premier "Jouer en ligne" : le jeu hors
+  ligne ne charge pas la pile TCP/IP }
+Procedure NetLoad;
+Var Fail : Array[0..63] Of Byte;
+Begin
+  NetMod := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('GAMENET'), LongInt(@NetMod)) <> 0 Then
+  Begin
+    NetMod := 0;
+    Exit;
+  End;
+  NfLobby := NetProc('GNLOBBY'); NfSend := NetProc('GNSEND'); NfNext := NetProc('GNNEXT');
+  NfInfo := NetProc('GNINFO'); NfResult := NetProc('GNRESULT'); NfClose := NetProc('GNCLOSE');
+  NfPeer := NetProc('GNPEERNAME');
+  If (NfLobby = 0) Or (NfSend = 0) Or (NfNext = 0) Or (NfInfo = 0) Or (NfClose = 0) Then NetMod := 0;
+End;
+
+{ paquet de jeu (NetBuf, N octets) a l'adversaire }
+Procedure NetPut(N : LongInt);
+Begin
+  If (Online = 0) Or (NetH = 0) Then Exit;
+  Dummy := NetCall(NfSend, NetH, 255, LongInt(@NetBuf), N);
+End;
+
+Procedure NetPut32(Ofs, V : LongInt);
+Begin
+  NetBuf[Ofs] := V And 255; NetBuf[Ofs + 1] := (V Shr 8) And 255;
+  NetBuf[Ofs + 2] := (V Shr 16) And 255; NetBuf[Ofs + 3] := (V Shr 24) And 255;
+End;
+
+Function NetGet32(Var B : TNetB; Ofs : LongInt) : LongInt;
+Begin
+  NetGet32 := B[Ofs] Or (B[Ofs + 1] Shl 8) Or (B[Ofs + 2] Shl 16) Or (B[Ofs + 3] Shl 24);
+End;
+
+{ fin de la partie en ligne : resultat au serveur (Outcome 0 perdu, 1
+  gagne, 2 nul ; -1 aucun), puis la connexion est fermee }
+Procedure NetClose(Outcome, Score : LongInt);
+Begin
+  If Online = 0 Then Exit;
+  If (Outcome >= 0) And (NfResult <> 0) Then Dummy := NetCall(NfResult, NetH, Score, Outcome, 0);
+  Dummy := NetCall(NfClose, NetH, 0, 0, 0);
+  NetH := 0; Online := 0;
+End;
+
+{ boite "Jouer en ligne" de GAMENET.DLL ; True quand l'adversaire est la
+  (NetSlot : ma place, 0 commence ; NetInf[5] : graine commune) }
+Function NetOpen(Id, Title : String) : Boolean;
+Var H, K : LongInt; B : Array[0..63] Of Byte;
+Begin
+  NetOpen := False;
+  If Online <> 0 Then Exit;
+  If NetMod = 0 Then NetLoad;
+  If NetMod = 0 Then
+  Begin
+    Dummy := WinMessageBox(HWND_DESKTOP, Frame, Z('Le jeu en ligne demande GAMENET.DLL et le r' + Chr(130) +
+                           'seau TCP/IP (composant R' + Chr(130) + 'seau de l''installation).'),
+                           Z2('Jouer en ligne'), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+    Exit;
+  End;
+  Inc(InDlg);
+  H := NetCall(NfLobby, Frame, Z(Id), Z2(Title), 2);
+  Dec(InDlg);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  If H <= 0 Then Exit;
+  FillChar(NetInf, SizeOf(NetInf), 0);
+  Dummy := NetCall(NfInfo, H, LongInt(@NetInf), 0, 0);
+  NetH := H; Online := 1;
+  NetSlot := NetInf[2] And 1;
+  OppName := 'Adversaire';
+  If NfPeer <> 0 Then
+  Begin
+    FillChar(B, SizeOf(B), 0);
+    If NetCall(NfPeer, H, 1 - NetSlot, LongInt(@B), 40) > 0 Then
+    Begin
+      OppName := '';
+      K := 0;
+      While (K < 24) And (B[K] <> 0) Do
+      Begin
+        OppName := OppName + Chr(B[K]);
+        Inc(K);
+      End;
+      If OppName = '' Then OppName := 'Adversaire';
+    End;
+  End;
+  NetOpen := True;
+End;
+
+{ trame suivante (jamais d'attente) : 0 rien, -1 connexion perdue, sinon
+  son type ; N : taille des donnees }
+Function NetNext(Var B : TNetB; Var N : LongInt) : LongInt;
+Var T : LongInt; Inf : Array[0..1] Of LongInt;
+Begin
+  NetNext := 0; N := 0;
+  If (Online = 0) Or (NetH = 0) Then Exit;
+  Inf[0] := 0; Inf[1] := -1;
+  T := NetCall(NfNext, NetH, LongInt(@B), 1024, LongInt(@Inf));
+  If T < 0 Then
+  Begin
+    Dummy := NetCall(NfClose, NetH, 0, 0, 0);
+    NetH := 0; Online := 0;
+    NetNext := -1;
+    Exit;
+  End;
+  N := Inf[0];
+  NetNext := T;
+End;
+
+{ abandon d'une partie en ligne : 'O' a l'adversaire, partie perdue }
+Procedure NetResign;
+Begin
+  If Online = 0 Then Exit;
+  NetBuf[0] := Ord('O');
+  NetPut(1);
+  NetClose(0, 0);
+  Dummy := WinStopTimer(Hab, Client, 2);
 End;
 
 Procedure GBox(Hps, X1, Y1, X2, Y2, C, Fl, R : LongInt);
@@ -874,17 +1080,37 @@ Begin
 End;
 
 Procedure PlayMove(M : LongInt);
-Var T : String;
+Var T : String; Oc : LongInt;
 Begin
   T := MoveText(M);
   SaveHist(M, T);
+  If (Online <> 0) And (NetRemote = 0) Then
+  Begin
+    NetBuf[0] := Ord('M');
+    NetBuf[1] := (NHist - 1) And 255; NetBuf[2] := ((NHist - 1) Shr 8) And 255;
+    NetBuf[3] := MvFrom(M); NetBuf[4] := MvTo(M); NetBuf[5] := MvPromo(M);
+    NetPut(6);
+  End;
   DoMove(M);
   LastFrom := MvFrom(M); LastTo := MvTo(M);
   Sel := -1;
   UpdateStatus;
+  If (Online <> 0) And (Over <> 0) Then
+  Begin
+    { fin de partie reconnue des deux cotes : resultat au serveur }
+    If Over <> 1 Then Oc := 2 Else If Side <> MyColor Then Oc := 1 Else Oc := 0;
+    NetClose(Oc, Ord(Oc = 1));
+    Dummy := WinStopTimer(Hab, Client, 2);
+    If Oc = 1 Then T := ' Victoire en ligne contre ' + OppName + ' !'
+    Else If Oc = 0 Then T := ' D' + Chr(130) + 'faite en ligne contre ' + OppName + '.'
+    Else T := ' Partie nulle en ligne.';
+    Dummy := WinInvalidateRect(Client, 0, 1);
+    ShowMsg(Status + T, 'Echecs en ligne');
+    Exit;
+  End;
   Dummy := WinInvalidateRect(Client, 0, 1);
   If Over <> 0 Then ShowMsg(Status, 'Echecs')
-  Else If (TwoPlayers = 0) And (Side = CompSide) Then
+  Else If (TwoPlayers = 0) And (Side = CompSide) And (NetWas = 0) Then
   Begin
     Thinking := 1;
     Status := 'L''ordinateur reflechit...';
@@ -906,7 +1132,7 @@ Begin
   NHist := 0; Sel := -1; LastFrom := -1; LastTo := -1; Thinking := 0;
   UpdateStatus;
   Dummy := WinInvalidateRect(Client, 0, 1);
-  If (TwoPlayers = 0) And (CompSide = 1) Then
+  If (TwoPlayers = 0) And (CompSide = 1) And (NetWas = 0) Then
   Begin
     Thinking := 1;
     Status := 'L''ordinateur reflechit...';
@@ -918,7 +1144,7 @@ Procedure ComputerMove;
 Var M : LongInt;
 Begin
   Thinking := 0;
-  If (Over <> 0) Or (Side <> CompSide) Or (TwoPlayers <> 0) Then Exit;
+  If (Over <> 0) Or (Side <> CompSide) Or (TwoPlayers <> 0) Or (NetWas <> 0) Then Exit;
   Ply := 0;
   M := BestMove(Level);
   If M <> 0 Then PlayMove(M) Else UpdateStatus;
@@ -928,7 +1154,7 @@ End;
 Procedure UndoMove;
 Var N, K : LongInt;
 Begin
-  If (NHist = 0) Or (Thinking <> 0) Then Exit;
+  If (NHist = 0) Or (Thinking <> 0) Or (NetWas <> 0) Then Exit;
   { le coup du joueur (et la reponse de l'ordinateur) }
   If (TwoPlayers = 0) And (Side <> CompSide) And (NHist >= 2) Then N := 2 Else N := 1;
   If (TwoPlayers = 0) And (Side <> CompSide) And (NHist = 1) Then Exit;
@@ -948,9 +1174,104 @@ Begin
   Dummy := WinInvalidateRect(Client, 0, 1);
 End;
 
+{ --- jeu en ligne : debut, reception --- }
+
+{ Partie -> Jouer en ligne... : la place 0 a les blancs }
+Procedure NetStart;
+Begin
+  If Thinking <> 0 Then Exit;
+  If Not NetOpen('CHESS', 'Echecs') Then
+  Begin
+    If Online = 0 Then Status := 'Partie en ligne annul' + Chr(130) + 'e.';
+    Dummy := WinInvalidateRect(Client, 0, 1);
+    Exit;
+  End;
+  If NetSlot = 0 Then MyColor := 1 Else MyColor := -1;
+  NetWas := 1; NetRemote := 0;
+  NewGame;
+  Dummy := WinStartTimer(Hab, Client, 2, 100);
+  If MyColor = 1 Then
+    ShowMsg('Partie en ligne contre ' + OppName + ' : vous avez les blancs et commencez.', 'Echecs en ligne')
+  Else
+    ShowMsg('Partie en ligne contre ' + OppName + ' : vous avez les noirs ; ' + OppName + ' commence.',
+            'Echecs en ligne');
+End;
+
+{ fin forcee (abandon ou depart de l'adversaire, connexion perdue, paquet
+  incoherent) }
+Procedure NetStop(Why : String; Oc : LongInt);
+Begin
+  If Oc >= 0 Then NetClose(Oc, Ord(Oc = 1));
+  Online := 0; NetH := 0;
+  Dummy := WinStopTimer(Hab, Client, 2);
+  If Over = 0 Then Over := 4;
+  Status := Why;
+  Sel := -1;
+  Dummy := WinInvalidateRect(Client, 0, 1);
+  ShowMsg(Why, 'Echecs en ligne');
+End;
+
+{ trames recues (16 au plus par tic de 100 ms, jamais d'attente) }
+Procedure NetPoll;
+Var T, K, N, I, M, Fr, To_, Pr, Ply_ : LongInt; B : TNetB;
+Begin
+  For K := 1 To 16 Do
+  Begin
+    If (Online = 0) Or (InDlg > 0) Then Exit;
+    T := NetNext(B, N);
+    If T = 0 Then Exit;
+    If T < 0 Then
+    Begin
+      NetStop('Connexion au serveur de jeux perdue : la partie s''arr' + Chr(136) + 'te.', -1);
+      Exit;
+    End;
+    If (T = NET_DATA) And (N >= 1) Then
+    Begin
+      If (B[0] = Ord('M')) And (N >= 6) Then
+      Begin
+        Ply_ := B[1] Or (B[2] Shl 8); Fr := B[3]; To_ := B[4]; Pr := B[5];
+        M := 0;
+        If (Over = 0) And (Side <> MyColor) And (Ply_ = NHist) And (Fr < 64) And (To_ < 64) Then
+        Begin
+          Ply := 0;
+          N := LegalMoves;
+          For I := 0 To N - 1 Do
+            If (MvFrom(LegL[I]) = Fr) And (MvTo(LegL[I]) = To_) And (MvPromo(LegL[I]) = Pr) Then M := LegL[I];
+        End;
+        If M = 0 Then
+        Begin
+          NetStop('Coup incoh' + Chr(130) + 'rent re' + Chr(135) + 'u de ' + OppName + ' : partie arr' + Chr(136) +
+                  't' + Chr(130) + 'e.', 2);
+          Exit;
+        End;
+        NetRemote := 1;
+        PlayMove(M);
+        NetRemote := 0;
+      End
+      Else If B[0] = Ord('O') Then
+      Begin
+        NetStop(OppName + ' abandonne : vous gagnez la partie en ligne !', 1);
+        Exit;
+      End;
+    End
+    Else If T = NET_PEERLEFT Then
+    Begin
+      NetStop(OppName + ' a quitt' + Chr(130) + ' la partie : vous gagnez par forfait.', 1);
+      Exit;
+    End;
+  End;
+End;
+
 { ==================================================================== }
 { Dessin                                                                }
 { ==================================================================== }
+
+{ echiquier tourne : l'ordinateur a les blancs, ou j'ai les noirs en ligne }
+Function Flipped : Boolean;
+Begin
+  If NetWas <> 0 Then Flipped := MyColor = -1
+  Else Flipped := (CompSide = 1) And (TwoPlayers = 0);
+End;
 
 Procedure BoardOrigin(Var X0, Y0 : LongInt);
 Begin
@@ -964,7 +1285,7 @@ Var X0, Y0, F, R : LongInt;
 Begin
   BoardOrigin(X0, Y0);
   F := S And 7; R := S Shr 3;
-  If (CompSide = 1) And (TwoPlayers = 0) Then
+  If Flipped Then
   Begin
     F := 7 - F; R := 7 - R;
   End;
@@ -978,7 +1299,7 @@ Begin
   SqAt := -1;
   If (X < X0) Or (Y < Y0) Or (X >= X0 + 8 * Sq) Or (Y >= Y0 + 8 * Sq) Then Exit;
   F := (X - X0) Div Sq; R := (Y - Y0) Div Sq;
-  If (CompSide = 1) And (TwoPlayers = 0) Then
+  If Flipped Then
   Begin
     F := 7 - F; R := 7 - R;
   End;
@@ -1094,7 +1415,12 @@ Begin
   { panneau : etat et coups joues }
   X := X0 + 8 * Sq + 20;
   TextXY(Hps, X, CH - 24, 'Echecs', CLR_DARKBLUE, CLR_PALEGRAY);
-  If TwoPlayers <> 0 Then T := 'Deux joueurs'
+  If NetWas <> 0 Then
+  Begin
+    If Online <> 0 Then T := 'En ligne : ' + OppName Else T := 'Contre ' + OppName + ' (fini)';
+    If Length(T) > 26 Then T := Copy(T, 1, 26);
+  End
+  Else If TwoPlayers <> 0 Then T := 'Deux joueurs'
   Else
   Begin
     Case Level Of
@@ -1107,6 +1433,12 @@ Begin
   TextXY(Hps, X, CH - 42, T, CLR_BLACK, CLR_PALEGRAY);
   { etat sur deux lignes au besoin }
   T := Status;
+  If (Online <> 0) And (Over = 0) Then
+  Begin
+    If MyColor = 1 Then T := 'Blancs' Else T := 'Noirs';
+    If Side = MyColor Then T := T + ' : ' + Chr(133) + ' vous de jouer.' Else T := T + ' ; au tour de ' + OppName + '.';
+    If Copy(Status, 1, 7) = 'Echec !' Then T := 'Echec ! ' + T;
+  End;
   If Length(T) > 26 Then
   Begin
     K := 26;
@@ -1142,7 +1474,8 @@ Procedure ClickSquare(S : LongInt);
 Var N, K, M : LongInt;
 Begin
   If (S < 0) Or (Over <> 0) Or (Thinking <> 0) Then Exit;
-  If (TwoPlayers = 0) And (Side = CompSide) Then Exit;
+  If (NetWas = 0) And (TwoPlayers = 0) And (Side = CompSide) Then Exit;
+  If (NetWas <> 0) And ((Online = 0) Or (Side <> MyColor)) Then Exit;
   If Bd[S] * Side > 0 Then
   Begin
     { piece du camp au trait : choisie }
@@ -1171,12 +1504,29 @@ Begin
   Dummy := WinInvalidateRect(Client, 0, 1);
 End;
 
+{ une partie en ligne en cours : demander d'abandonner (partie perdue) }
+Function LeaveOnline : Boolean;
+Begin
+  LeaveOnline := True;
+  If Online = 0 Then Exit;
+  If Over <> 0 Then Exit;
+  If AskYes('Une partie en ligne contre ' + OppName + ' est en cours. L''abandonner (partie perdue) ?',
+            'Echecs en ligne') Then NetResign
+  Else LeaveOnline := False;
+End;
+
 Procedure Command(Id : LongInt);
 Begin
   If Thinking <> 0 Then Exit;
+  If (NetWas <> 0) And ((Id = CM_NEW) Or (Id = CM_BLACK) Or (Id = CM_TWO) Or (Id = CM_ONLINE)) Then
+  Begin
+    If Not LeaveOnline Then Exit;
+    NetWas := 0;
+  End;
   Case Id Of
     CM_NEW : NewGame;
-    CM_UNDO : UndoMove;
+    CM_ONLINE : NetStart;
+    CM_UNDO : If NetWas = 0 Then UndoMove;
     CM_QUIT : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
     CM_LEVEL1 : SetLevel(1);
     CM_LEVEL2 : SetLevel(2);
@@ -1222,6 +1572,7 @@ Begin
         Dummy := WinUpdateWindow(H);
         ComputerMove;
       End;
+    WM_TIMER : If Lo16(Mp1) = 2 Then NetPoll Else MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_COMMAND : Command(Lo16(Mp1));
     WM_CHAR :
       If (Lo16(Mp1) And KC_KEYUP) = 0 Then
@@ -1232,7 +1583,7 @@ Begin
                 (Lo16(Mp2) = Ord('Z'))) Then Command(CM_UNDO)
         Else MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
       End;
-    WM_CLOSE : Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+    WM_CLOSE : If LeaveOnline Then Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
   Else
     MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
@@ -1243,6 +1594,7 @@ Var
 
 BEGIN
   Level := 2; CompSide := -1; TwoPlayers := 0; Status := ''; Ply := 0;
+  InDlg := 0; Online := 0; NetH := 0; NetMod := 0; NetWas := 0; NetRemote := 0; MyColor := 1;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   Dummy := WinRegisterClass(Hab, Z('ECHECS'), LongInt(@MainProc), 0, 0);
@@ -1256,8 +1608,10 @@ BEGIN
   MItem(MIS_TEXT, 0, CM_NEW, '~Nouvelle partie' + Chr(9) + 'F2');
   MItem(MIS_TEXT, 0, CM_UNDO, '~Annuler le coup' + Chr(9) + 'Ctrl+Z');
   MItem(MIS_SEPARATOR, 0, 0, '');
+  MItem(MIS_TEXT, 0, CM_ONLINE, 'Jouer en ~ligne...');
+  MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
-  MenuClose(H1, 4);
+  MenuClose(H1, 6);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Options');
   H2 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_LEVEL1, 'Niveau ~facile');

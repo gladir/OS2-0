@@ -1578,6 +1578,14 @@ traditionnels, composant Jeux de l'installation) :
   promotion, mat, pat, 50 coups) ; l'ordinateur (alpha-beta, niveaux
   facile, moyen, difficile) joue les noirs, les blancs ou personne ;
   coups en notation francaise ; Ctrl+Z annuler.
+  En ligne : Partie -> Jouer en ligne... ouvre la boite du Serveur de
+  jeux (GAMENET.DLL, identifiant CHESS). La place 0 joue les Blancs,
+  la place 1 les Noirs (echiquier tourne). Chaque coup est envoye a
+  l'adversaire, qui le verifie avec ses propres regles : un coup
+  illegal arrete la partie. Pas d'annulation, de conseil ni
+  d'ordinateur en ligne ; "Nouvelle partie" demande d'abandonner
+  (partie perdue). Mat, pat et abandon sont envoyes au serveur ; si
+  l'adversaire quitte, on gagne par forfait.
   Mahjongg Solitaire (MAHJONGG.EXE) : 144 tuiles, disposition de la
   tortue (5 etages) ; retirer les paires de tuiles libres ; donnes
   toujours faisables ; I indice, Ctrl+Z annuler, recommencer.
@@ -1608,6 +1616,14 @@ traditionnels, composant Jeux de l'installation) :
   blanc puis sa case d'arrivee (point jaune) ; Ctrl+Z annule le tour.
   Porte du prototype BACKGAM.PAS de 7iles. /AUTO : l'ordinateur joue
   les deux couleurs.
+  En ligne : Partie -> Jouer en ligne... (identifiant BACKGAM) :
+  chaque joueur voit ses pions en blanc, en bas a droite. Le lancer
+  d'ouverture vient de la graine commune du salon ; ensuite le joueur
+  au trait lance ses des et joue. A la fin du tour, les des et les
+  pions joues partent d'un seul paquet ; l'adversaire reverifie chaque
+  pion avec ses propres regles avant de les rejouer : un tour
+  incoherent arrete la partie. La fin (1, 2 ou 3 points) ou l'abandon
+  est envoye au serveur de jeux.
   Poker (POKER.EXE) : poker a cinq cartes contre l'ordinateur ; mise
   (10 a 100 $), cartes a echanger (clic ou 1 a 5), puis Abattre,
   Relancer ou Se coucher ; mains nommees, hauteurs departagent. Porte du
@@ -1616,6 +1632,13 @@ traditionnels, composant Jeux de l'installation) :
   l'ordinateur ou a deux ; viser a la souris, maintenir le bouton pour la
   puissance, relacher pour tirer (ou fleches, Espace, Entree) ; ligne de
   visee ; fautes. Porte du prototype BILLARD.PAS de 7iles. /AUTO.
+  En ligne : Partie -> Jouer en ligne... (identifiant BILLARD) : la
+  graine commune du salon donne le meme triangle sur les deux postes ;
+  la place 0 casse. L'adversaire voit la queue bouger pendant la visee
+  ; le tir est rejoue par les deux postes (physique en entiers), puis
+  le tireur envoie les positions finales des boules pour recaler
+  l'autre poste. Un tir hors de son tour ou une boule hors de la table
+  arrete la partie.
   Checkers (CHECKERS.EXE) : dames anglaises contre l'ordinateur (Facile,
   Moyen, Difficile : alpha-beta) ou a deux ; prise obligatoire, rafles,
   dames ; cliquer un pion puis une case marquee ; Ctrl+Z annuler. Porte du
@@ -1812,6 +1835,14 @@ traditionnels, composant Jeux de l'installation) :
   joueur), P (pause). Sans MDM.DLL (composant Multimedia), le jeu demarre
   sans son. Realisation originale d'OS2-Zero. /SEED:n, /AUTO, /COUPE,
   /DUREE:n, /NOSOUND, /TEST.
+  En ligne : Partie -> Jouer en ligne... (identifiant SOCCER) : l'hote
+  (place 0) dirige l'equipe de gauche et calcule tout le match ;
+  l'invite dirige l'equipe de droite et envoie ses commandes (clavier
+  ou manette) toutes les deux etapes. L'hote renvoie l'etat du
+  terrain, du ballon et des 22 joueurs ; l'invite prolonge les
+  mouvements entre deux paquets. Pas de pause, de coupe ni de
+  demonstration en ligne ; "Nouvelle partie" demande d'abandonner
+  (match perdu). Le pointage final va au serveur de jeux.
   7/47 (747.EXE) : loto de sept numeros sur 47 (regles de la 6/49) ; de
   1 a 5 billets de 3 $, bulletin a cocher (souris, fleches, numero tape,
   AUTO, EFF.), tirage anime dans un boulier : sept boules et le numero
@@ -2585,6 +2616,12 @@ GAMENET.DLL (API des jeux) : GnLobby (boite Jouer en ligne), GnOpen,
 GnQuick, GnCreate, GnJoin, GnGo, GnInfo, GnSend, GnNext, GnChat,
 GnResult, GnTop, GnSyncStats, GnClose ; la connexion se fait dans une
 tache de la DLL, ensuite rien ne bloque la minuterie du jeu.
+Jeux en ligne (Partie -> Jouer en ligne...) : Blox, Bataille de chars
+(CHARS, temps reel), Bataille navale (BATTLE), Echecs (CHESS), Dames
+(CHECKERS), Puissance 4 (POWER4), Billard (BILLARD), Soccer (SOCCER,
+temps reel), Tic-Tac-Toe (TTT) et Backgammon (BACKGAM). Chaque jeu
+verifie ce qui arrive de l'adversaire ; le resultat va au serveur ; un
+adversaire qui quitte perd par forfait.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 
