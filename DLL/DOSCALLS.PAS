@@ -5523,6 +5523,16 @@ Begin
   For I := 0 To MaxThr - 1 Do
     If (T < 0) And (Not Thr[I].Used Or ((Thr[I].State = 2) And Thr[I].Waited) Or
        ((Thr[I].Pid <> Pid) And (Thr[I].State = 2))) Then T := I;
+  { table pleine : un fil termine du meme processus que personne n'a
+    attendu (DosWaitThread) est recycle, le plus ancien d'abord (comme
+    OS/2, ou l'identifiant d'un fil termine se reutilise). Sans cela, un
+    programme qui cree un fil par operation (MDM.DLL : un fil par son
+    joue) remplissait la table : apres 32 sons, DosCreateThread echouait
+    et le jeu devenait muet jusqu'a ce qu'il soit relance. }
+  If T < 0 Then
+    For I := 0 To MaxThr - 1 Do
+      If Thr[I].Used And (Thr[I].State = 2) And (Thr[I].Pid = Pid) Then
+        If (T < 0) Or (Thr[I].Tid < Thr[T].Tid) Then T := I;
   If T < 0 Then
   Begin
     DosCreateThread := ERROR_TOO_MANY_HANDLES;

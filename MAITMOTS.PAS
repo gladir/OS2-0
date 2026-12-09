@@ -29,6 +29,9 @@ Program MAITMOTS;
   - Les lettres manquantes sont sur le chevalet, 7 a la fois ; quand une
     lettre est placee, le chevalet est complete avec les lettres qui
     restent a trouver.
+  - Les cases vides sont dessinees en creux clairs, qu'elles portent un
+    bonus ou non : une case LD, LT, MD ou MT vide a un cadre et une
+    etiquette de couleur, mais elle attend une lettre comme les autres.
   - Une lettre se pose sur N'IMPORTE QUELLE case vide de la grille : les
     lettres ne sont pas liees a un mot, on peut en mettre deux dans un
     mot, deux dans un autre, une dans un troisieme...
@@ -144,7 +147,7 @@ Const
   C_LD = 9; C_TILE = 10; C_TILEHI = 11; C_TILELO = 12; C_INK = 13; C_TENT = 14; C_LAST = 15; C_BLUE = 16;
   C_RED = 17; C_GREEN = 18; C_SEL = 19; C_WOOD = 20; C_WOOD2 = 21; C_STAR = 22; C_JOKER = 23; C_SHADOW = 24;
   C_DIS = 25; C_BANNER = 26; C_GOLD = 27; C_LGREEN = 28; C_PALE = 29; C_WOOD3 = 30; C_TENTHI = 31;
-  C_LASTHI = 32; C_MDTXT = 33; C_LDTXT = 34; C_VOID = 35; C_VOIDHI = 36; C_BAD = 37; C_FOUNDLO = 38;
+  C_LASTHI = 32; C_MDTXT = 33; C_LDTXT = 34; C_VOID = 35; C_VOIDHI = 36; C_BAD = 37; C_FOUNDLO = 38; C_SLOT = 39;
   SndRate = 11025;
   SN_TILE = 0; SN_GOOD = 1; SN_BAD = 2; SN_WORD = 3; SN_END = 4; SN_SHUF = 5; SN_GRID = 6;
   GameName = 'Ma'#140'tre des mots';
@@ -2163,6 +2166,7 @@ Begin
   SetPal(C_LGREEN, $46C85A); SetPal(C_PALE, $D2D2D2); SetPal(C_WOOD3, $C89A62); SetPal(C_TENTHI, $FFF6BE);
   SetPal(C_LASTHI, $DEF6D4); SetPal(C_MDTXT, $8A2620); SetPal(C_LDTXT, $1C4880);
   SetPal(C_VOID, $4E5A66); SetPal(C_VOIDHI, $66727E); SetPal(C_BAD, $E0503C); SetPal(C_FOUNDLO, $5E9A50);
+  SetPal(C_SLOT, $F4EEDC);
 End;
 
 Procedure Pix(X, Y, C : LongInt);
@@ -2395,17 +2399,27 @@ Begin
       Else If Reveal <> 0 Then TileSmall(X, Y, Sol[Sq], 3)
       Else
       Begin
-        Lb := ''; Fg := C_WHITE;
+        { case vide = emplacement a remplir : toujours un creux beige (ombre en
+          haut et a gauche), qu'elle porte un bonus ou non ; le bonus est un
+          cadre de couleur et une etiquette (LD, LT, MD, MT) dans ce creux, et
+          non plus une case pleine de couleur qu'on prenait pour un decor }
+        Lb := ''; Fg := C_INK; Bg := -1;
         Case Prem[Sq] Of
           1 : Begin Bg := C_LD; Lb := 'LD'; Fg := C_LDTXT; End;
-          2 : Begin Bg := C_LT; Lb := 'LT'; End;
+          2 : Begin Bg := C_LT; Lb := 'LT'; Fg := C_LT; End;
           3 : Begin Bg := C_MD; Lb := 'MD'; Fg := C_MDTXT; End;
-          4 : Begin Bg := C_MT; Lb := 'MT'; End;
+          4 : Begin Bg := C_MT; Lb := 'MT'; Fg := C_MT; End;
           5 : Bg := C_MD;
-        Else
-          Bg := C_BOARD;
         End;
-        Rect(X, Y, X + CS - 2, Y + CS - 2, Bg);
+        Rect(X, Y, X + CS - 2, Y + CS - 2, C_SLOT);
+        Rect(X, Y, X + CS - 2, Y + 1, C_SHADOW); Rect(X, Y, X + 1, Y + CS - 2, C_SHADOW);
+        Rect(X, Y + CS - 2, X + CS - 2, Y + CS - 2, C_WHITE);
+        Rect(X + CS - 2, Y, X + CS - 2, Y + CS - 2, C_WHITE);
+        If Bg >= 0 Then
+        Begin
+          Frame2(X + 2, Y + 2, X + CS - 3, Y + CS - 3, Bg);
+          Frame2(X + 3, Y + 3, X + CS - 4, Y + CS - 4, Bg);
+        End;
         If Lb <> '' Then FbText(X + 3, Y + 3, Lb, Fg, 1);
         If Prem[Sq] = 5 Then Star(X + 11, Y + 11);
         { case de l'indice : cadre dore toujours visible, fond dore qui clignote }
@@ -3138,6 +3152,8 @@ Begin
   LClr;
   LAdd('But : compl' + #130 + 'ter la grille de mots crois' + #130 + 's. Une partie des lettres est cach' +
        #130 + 'e ; les lettres qui manquent sont sur le chevalet, en bas.' + #10#10);
+  LAdd('Les cases vides sont les creux clairs, y compris celles marqu' + #130 + 'es LD, LT, MD ou MT : ' +
+       'chacune attend une lettre du chevalet ou de la r' + #130 + 'serve.' + #10#10);
   LAdd('Glissez une lettre sur n''importe quelle case vide : les lettres ne sont pas li' + #130 +
        'es ' + #133 + ' un mot, vous pouvez en mettre deux dans un mot, deux dans un autre, une dans un ' +
        'troisi' + #138 + 'me...' + #10#10);
