@@ -29,7 +29,23 @@ Program HANOIS;
   animee a partir de la position courante), F1 (regles).
   Souris : cliquer une tige pour prendre son disque, puis une autre pour
   le poser.
-  Parametres : /DISKS:n (3 a 8 disques) ; /SOLVE (lance la solution). }
+  Parametres : /DISKS:n (3 a 8 disques) ; /SOLVE (lance la solution) ;
+  /NOSOUND (sans son).
+
+  Sons (menu Options -> Son, ou touche S) : fabriques au demarrage dans
+  le programme (aucun fichier) et joues par MDM.DLL (MDMPLAY, 8 bits,
+  11025 Hz), chargee par DosLoadModule : sans MDM.DLL ou sans carte son,
+  le jeu est muet et un coup illegal fait sonner l'alarme de PM.
+  - prendre un disque : petit glissando montant (bois frotte) ;
+  - poser un disque : choc de bois amorti, d'autant plus grave que le
+    disque est grand (un son par taille, 8 tailles) ; la solution animee
+    pose ses disques avec le meme son ;
+  - reposer un disque sur sa tige : choc doux ;
+  - coup illegal ou tige vide : bourdonnement grave ;
+  - annuler un coup : glissando descendant ;
+  - nouvelle partie : deux notes ;
+  - pile deplacee : petite fanfare ; en nombre minimum de coups,
+    fanfare plus longue (accord arpege puis note tenue). }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -49,7 +65,10 @@ Const
   CLR_DARKCYAN = 13; CLR_BROWN = 14; CLR_PALEGRAY = 15;
   CM_RESTART = 101; CM_UNDO = 102; CM_SOLVE = 103; CM_QUIT = 104;
   CM_D3 = 113;                     { CM_D3 .. CM_D3 + 5 : 3 a 8 disques }
-  CM_RULES = 301; CM_ABOUT = 302;
+  CM_RULES = 301; CM_ABOUT = 302; CM_SOUND = 401;
+  { sons : SN_DROP + taille du disque (1 a 8) }
+  SN_PICK = 0; SN_DROP = 0; SN_PUT = 9; SN_BAD = 10; SN_UNDO = 11; SN_NEW = 12; SN_WIN = 13; SN_PERFECT = 14;
+  NSnd = 15; SndRate = 11025;
   MaxD = 8; MaxHist = 2000;
   { disposition (zone client, Y vers le bas) }
   BX0 = 10; BY0 = 10; AW = 440; AH = 362;
@@ -72,6 +91,10 @@ Var
   Font : Array[0..4095] Of Byte;
   FontH : LongInt;
   Qmsg : Array[0..7] Of LongInt;
+  SndBuf : Array[0..79999] Of Byte;
+  SndOfs, SndLen : Array[0..NSnd - 1] Of LongInt;
+  NSndBuf, SoundOn, MdmFn, Started : LongInt;
+  FailBuf : Array[0..63] Of Byte;
 
 
 { --- PMWIN.DLL, PMGPI.DLL, VIOCALLS.DLL, DOSCALLS.DLL --- }
@@ -102,6 +125,8 @@ Function WinAlarm(HD, Typ : LongInt) : LongInt; External 'PMWIN';
 Function WinCalcFrameRect(H, P, FClient : LongInt) : LongInt; External 'PMWIN';
 Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
 Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -188,6 +213,168 @@ Function WinGetPS(H : LongInt) : LongInt; External 'PMWIN';
 Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
 Begin
   Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+End;
+
+{ ==================================================================== }
+{ Sons (MDM.DLL)                                                        }
+{ ==================================================================== }
+
+Procedure MdmInit;
+Var H : LongInt;
+Begin
+  MdmFn := 0; H := 0;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('MDM'), LongInt(@H)) <> 0 Then Exit;
+  If DosQueryProcAddr(H, 0, Z('MDMPLAY'), LongInt(@MdmFn)) <> 0 Then MdmFn := 0;
+End;
+
+{ appel de MDMPLAY par son adresse (DLL chargee a la demande) }
+Function MdmPlay(PData, Bytes, Rate, Bits, Ch : LongInt) : LongInt;
+Var F, R : LongInt;
+Begin
+  F := MdmFn; R := 0;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,Ch
+      push eax
+      mov eax,Bits
+      push eax
+      mov eax,Rate
+      push eax
+      mov eax,Bytes
+      push eax
+      mov eax,PData
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  MdmPlay := R;
+End;
+
+Procedure SndPut(K, V : LongInt);
+Begin
+  If V > 127 Then V := 127;
+  If V < -127 Then V := -127;
+  SndBuf[NSndBuf + K] := 128 + V;
+End;
+
+{ onde triangulaire (-128 a 127) d'une phase sur 16 bits }
+Function Tri(Ph : LongInt) : LongInt;
+Begin
+  If Ph < 32768 Then Tri := (Ph Shr 7) - 128 Else Tri := 383 - (Ph Shr 7);
+End;
+
+{ choc de bois : triangle de frequence F (avec sa quinte grave) qui
+  s'eteint vite, plus un bruit bref au contact }
+Procedure AddWood(F, Ms, Vol : LongInt);
+Var K, Len, Ph, Ph2, Env, V, R, N : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If NSndBuf + Len > SizeOf(SndBuf) Then Exit;
+  Ph := 0; Ph2 := 0; R := 777 + F;
+  For K := 0 To Len - 1 Do
+  Begin
+    Ph := (Ph + F * 65536 Div SndRate) And $FFFF;
+    Ph2 := (Ph2 + F * 2 * 65536 Div (SndRate * 3)) And $FFFF;
+    Env := 255 * (Len - K) Div Len;
+    Env := Env * Env Div 255;
+    If K < 20 Then Env := Env * K Div 20;
+    V := (Tri(Ph) * 2 + Tri(Ph2)) Div 3 * Vol Div 128 * Env Div 255;
+    If K < SndRate Div 60 Then
+    Begin
+      R := (R * 1103515245 + 12345) And $7FFFFFFF;
+      N := ((R Shr 16) And 255) - 128;
+      V := V + N * Vol Div 256 * (SndRate Div 60 - K) Div (SndRate Div 60);
+    End;
+    SndPut(K, V);
+  End;
+  NSndBuf := NSndBuf + Len;
+End;
+
+{ note (triangle, attaque et chute douces), glissando de F1 a F2 ; F1 = 0 :
+  silence }
+Procedure AddNote(F1, F2, Ms, Vol : LongInt);
+Var K, Len, F, Ph, Env, A : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If NSndBuf + Len > SizeOf(SndBuf) Then Exit;
+  Ph := 0; A := SndRate Div 100;
+  For K := 0 To Len - 1 Do
+  Begin
+    F := F1 + (F2 - F1) * K Div Len;
+    Ph := (Ph + F * 65536 Div SndRate) And $FFFF;
+    If K < A Then Env := 255 * K Div A
+    Else Env := 255 - 155 * (K - A) Div (Len - A + 1);
+    If Len - K < A Then Env := Env * (Len - K) Div A;
+    If F1 = 0 Then SndPut(K, 0) Else SndPut(K, Tri(Ph) * Vol Div 128 * Env Div 255);
+  End;
+  NSndBuf := NSndBuf + Len;
+End;
+
+{ bourdonnement : onde carree grave adoucie }
+Procedure AddBuzz(F, Ms, Vol : LongInt);
+Var K, Len, Ph, Env, V : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If NSndBuf + Len > SizeOf(SndBuf) Then Exit;
+  Ph := 0;
+  For K := 0 To Len - 1 Do
+  Begin
+    Ph := (Ph + F * 65536 Div SndRate) And $FFFF;
+    If K < 60 Then Env := 255 * K Div 60 Else Env := 255 * (Len - K) Div (Len - 60 + 1);
+    If Ph < 32768 Then V := Vol Else V := -Vol;
+    SndPut(K, (V + Tri(Ph) * Vol Div 128) Div 2 * Env Div 255);
+  End;
+  NSndBuf := NSndBuf + Len;
+End;
+
+Procedure SndBegin(N : LongInt);
+Begin
+  SndOfs[N] := NSndBuf;
+End;
+
+Procedure SndEnd(N : LongInt);
+Begin
+  SndLen[N] := NSndBuf - SndOfs[N];
+End;
+
+Procedure MakeSounds;
+Var K : LongInt;
+Begin
+  NSndBuf := 0;
+  SndBegin(SN_PICK); AddNote(520, 780, 70, 50); SndEnd(SN_PICK);
+  For K := 1 To MaxD Do
+  Begin
+    SndBegin(SN_DROP + K); AddWood(900 - (K - 1) * 75, 150 + K * 10, 110); SndEnd(SN_DROP + K);
+  End;
+  SndBegin(SN_PUT); AddWood(600, 90, 60); SndEnd(SN_PUT);
+  SndBegin(SN_BAD); AddBuzz(110, 110, 70); AddNote(0, 0, 30, 0); AddBuzz(92, 180, 70); SndEnd(SN_BAD);
+  SndBegin(SN_UNDO); AddNote(780, 420, 110, 55); SndEnd(SN_UNDO);
+  SndBegin(SN_NEW); AddNote(523, 523, 90, 55); AddNote(784, 784, 140, 55); SndEnd(SN_NEW);
+  SndBegin(SN_WIN);
+  AddNote(523, 523, 110, 60); AddNote(659, 659, 110, 60); AddNote(784, 784, 110, 60); AddNote(1046, 1046, 330, 60);
+  SndEnd(SN_WIN);
+  SndBegin(SN_PERFECT);
+  AddNote(392, 392, 110, 60); AddNote(523, 523, 110, 60); AddNote(659, 659, 110, 60); AddNote(784, 784, 220, 60);
+  AddNote(659, 659, 110, 60); AddNote(784, 784, 110, 60); AddNote(1046, 1046, 110, 60); AddNote(1318, 1318, 110, 60);
+  AddNote(1568, 1568, 520, 60);
+  SndEnd(SN_PERFECT);
+End;
+
+Procedure PlaySnd(N : LongInt);
+Begin
+  If (SoundOn = 0) Or (MdmFn = 0) Or (N < 0) Or (N >= NSnd) Or (SndLen[N] = 0) Then Exit;
+  Dummy := MdmPlay(LongInt(@SndBuf[SndOfs[N]]), SndLen[N], SndRate, 8, 1);
+End;
+
+{ coup refuse : bourdonnement, ou alarme de PM sans son }
+Procedure Refuse;
+Begin
+  If (SoundOn <> 0) And (MdmFn <> 0) Then PlaySnd(SN_BAD) Else Dummy := WinAlarm(HWND_DESKTOP, 0);
 End;
 
 { ==================================================================== }
@@ -571,6 +758,7 @@ Procedure SetMarks;
 Var K : LongInt;
 Begin
   For K := 3 To MaxD Do SetMark(CM_D3 + K - 3, K = NDisk);
+  SetMark(CM_SOUND, SoundOn <> 0);
 End;
 
 Procedure Restart(N : LongInt);
@@ -584,6 +772,7 @@ Begin
   Msg := 'D' + Chr(130) + 'placez les ' + IStr(N) + ' disques de la tige 2 vers la tige 1 ou 3 (au moins ' +
          IStr(MinMoves) + ' coups).';
   If Frame <> 0 Then SetMarks;
+  If Started <> 0 Then PlaySnd(SN_NEW);
   Redraw;
 End;
 
@@ -596,6 +785,7 @@ Begin
     If (BestD[NDisk] = 0) Or (Moves < BestD[NDisk]) Then BestD[NDisk] := Moves;
   Solving := 0;
   Msg := 'F' + Chr(130) + 'licitations - il t''a fallu ' + IStr(Moves) + ' coups (minimum : ' + IStr(MinMoves) + ').';
+  If Moves = MinMoves Then PlaySnd(SN_PERFECT) Else PlaySnd(SN_WIN);
   Redraw;
   If Moves = MinMoves Then S := Msg + Chr(10) + 'Parfait : le nombre minimum de coups !' Else S := Msg;
   If Ask(S + Chr(10) + Chr(10) + 'Nouvelle partie ?', 'Tours de Hanoi', MB_YESNO Or MB_QUERY) = MBID_YES Then
@@ -621,12 +811,13 @@ Begin
   Begin
     If TopDisk(P) = 0 Then
     Begin
-      Dummy := WinAlarm(HWND_DESKTOP, 0);
+      Refuse;
       Msg := 'La tige ' + IStr(P) + ' est vide.';
     End
     Else
     Begin
       Held := P;
+      PlaySnd(SN_PICK);
       Msg := 'Disque ' + IStr(TopDisk(P)) + ' pris sur la tige ' + IStr(P) + ' : o' + Chr(151) +
              ' le poser (1, 2 ou 3) ?';
     End;
@@ -634,10 +825,12 @@ Begin
   Else If Held = P Then
   Begin
     Held := 0;
+    PlaySnd(SN_PUT);
     Msg := 'Disque repos' + Chr(130) + '.';
   End
   Else If CanMove(Held, P) Then
   Begin
+    PlaySnd(SN_DROP + TopDisk(Held));
     DoMove(Held, P);
     Held := 0;
     Msg := 'Coup ' + IStr(Moves) + '.';
@@ -647,7 +840,7 @@ Begin
   End
   Else
   Begin
-    Dummy := WinAlarm(HWND_DESKTOP, 0);
+    Refuse;
     Msg := 'Coup ill' + Chr(130) + 'gal : un disque ne se pose pas sur un plus petit. Recommencez.';
   End;
   Redraw;
@@ -658,9 +851,10 @@ Begin
   Solving := 0; Held := 0;
   If (NHist = 0) Or (Done <> 0) Then
   Begin
-    Dummy := WinAlarm(HWND_DESKTOP, 0);
+    Refuse;
     Exit;
   End;
+  PlaySnd(SN_UNDO);
   Dec(NHist);
   DPeg[TopDisk(HistT[NHist])] := HistF[NHist];
   Dec(Moves);
@@ -686,6 +880,7 @@ Begin
     Solving := 0;
     Exit;
   End;
+  PlaySnd(SN_DROP + TopDisk(M Div 10));
   DoMove(M Div 10, M Mod 10);
   Cur := M Mod 10;
   Msg := 'Solution : coup ' + IStr(Moves) + ', disque ' + IStr(TopDisk(M Mod 10)) + ' de la tige ' + IStr(M Div 10) +
@@ -695,6 +890,7 @@ Begin
   Begin
     Done := 1; Solving := 0;
     Msg := 'Solution termin' + Chr(130) + 'e en ' + IStr(Moves) + ' coups (minimum : ' + IStr(MinMoves) + ').';
+    PlaySnd(SN_WIN);
     Redraw;
   End;
 End;
@@ -711,6 +907,19 @@ Begin
     CM_UNDO : Undo;
     CM_SOLVE : StartSolve;
     CM_QUIT : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
+    CM_SOUND :
+      Begin
+        SoundOn := 1 - SoundOn;
+        SetMarks;
+        If SoundOn <> 0 Then
+        Begin
+          If MdmFn = 0 Then Msg := 'Son activ' + Chr(130) + ', mais MDM.DLL ou la carte son est absente.'
+          Else Msg := 'Son activ' + Chr(130) + '.';
+          PlaySnd(SN_PUT);
+        End
+        Else Msg := 'Son d' + Chr(130) + 'sactiv' + Chr(130) + '.';
+        Redraw;
+      End;
     CM_RULES :
       Begin
         LClr;
@@ -723,7 +932,7 @@ Begin
         LAdd('Clavier : 1, 2, 3 (prendre puis poser, comme le De : et ' + Chr(133) + ' : du prototype), ' +
              'fl' + Chr(138) + 'ches et Espace (m' + Chr(136) + 'me chose avec le curseur), Ctrl+Z (annuler), ');
         LAdd('F2 (recommencer), F3 (solution anim' + Chr(130) + 'e depuis la position courante). Le menu Disques ' +
-             'choisit 3 ' + Chr(133) + ' 8 disques.');
+             'choisit 3 ' + Chr(133) + ' 8 disques ; Options -> Son (ou S) coupe ou remet les sons.');
         Dummy := LMsgBox('Tours de Hanoi - R' + Chr(138) + 'gles', MB_OK Or MB_INFORMATION);
       End;
     CM_ABOUT : Dummy := Ask('Tours de Hanoi pour OS/2-0 (Presentation Manager), port' + Chr(130) + ' du prototype ' +
@@ -758,9 +967,9 @@ Begin
     Begin
       If X < PnX + 70 Then
       Begin
-        If NDisk > 3 Then Restart(NDisk - 1) Else Dummy := WinAlarm(HWND_DESKTOP, 0);
+        If NDisk > 3 Then Restart(NDisk - 1) Else Refuse;
       End
-      Else If NDisk < MaxD Then Restart(NDisk + 1) Else Dummy := WinAlarm(HWND_DESKTOP, 0);
+      Else If NDisk < MaxD Then Restart(NDisk + 1) Else Refuse;
     End;
   End;
 End;
@@ -827,6 +1036,11 @@ Begin
       PickPeg(Cur);
       Exit;
     End;
+    If (Ch = Ord('s')) Or (Ch = Ord('S')) Then
+    Begin
+      Command(CM_SOUND);
+      Exit;
+    End;
   End;
   KeyChar := False;
 End;
@@ -859,7 +1073,7 @@ Begin
 End;
 
 Var
-  Fl, H0, H1, H2, H3, Sw, Sh, Fw, Fh, M, K, E, X, Y, Nd, Sv : LongInt;
+  Fl, H0, H1, H2, H3, H4, Sw, Sh, Fw, Fh, M, K, E, X, Y, Nd, Sv : LongInt;
   Dt : Array[0..15] Of Byte;
   Rc : Array[0..3] Of LongInt;
   S : String;
@@ -868,7 +1082,7 @@ BEGIN
   FillChar(Dt, SizeOf(Dt), 0);
   Dummy := DosGetDateTime(LongInt(@Dt));
   Seed := Dt[0] * 3600 + Dt[1] * 60 + Dt[2] + Dt[3] * 7919;
-  Msg := ''; Nd := 7; Sv := 0; Frame := 0;
+  Msg := ''; Nd := 7; Sv := 0; Frame := 0; SoundOn := 1; Started := 0;
   For K := 3 To MaxD Do BestD[K] := 0;
   Client := 0;
   For K := 1 To ParamCount Do
@@ -877,10 +1091,13 @@ BEGIN
     If (Length(S) > 7) And ((Copy(S, 1, 7) = '/DISKS:') Or (Copy(S, 1, 7) = '/disks:')) Then
       Val(Copy(S, 8, 20), Nd, E);
     If (S = '/SOLVE') Or (S = '/solve') Then Sv := 1;
+    If (S = '/NOSOUND') Or (S = '/nosound') Then SoundOn := 0;
   End;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   LoadFont;
+  MdmInit;
+  MakeSounds;
   Dummy := WinRegisterClass(Hab, Z('HANOIS'), LongInt(@MainProc), 0, 0);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_DLGBORDER Or FCF_TASKLIST;
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('HANOIS'), Z2('Tours de Hanoi'), 0, 0, 0,
@@ -900,12 +1117,16 @@ BEGIN
   H3 := MenuOpen;
   For K := 3 To MaxD Do MItem(MIS_TEXT, 0, CM_D3 + K - 3, '~' + IStr(K) + ' disques');
   MenuClose(H3, MaxD - 2);
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 400, '~Options');
+  H4 := MenuOpen;
+  MItem(MIS_TEXT, 0, CM_SOUND, '~Son' + Chr(9) + 'S');
+  MenuClose(H4, 1);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 300, 'A~ide');
   H2 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_RULES, '~R' + Chr(138) + 'gles du jeu' + Chr(9) + 'F1');
   MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos de Tours de Hanoi');
   MenuClose(H2, 2);
-  MenuClose(H0, 3);
+  MenuClose(H0, 4);
   M := WinCreateMenu(Frame, LongInt(@MenuT));
   Rc[0] := 0; Rc[1] := 0; Rc[2] := CWant; Rc[3] := CHWant;
   Dummy := WinCalcFrameRect(Frame, LongInt(@Rc), 0);
@@ -917,6 +1138,7 @@ BEGIN
   Dummy := WinSetWindowPos(Frame, HWND_TOP, X, Y, Fw, Fh, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or
                            SWP_ACTIVATE);
   Restart(Nd);
+  Started := 1;
   If Sv <> 0 Then StartSolve;
   Dummy := WinStartTimer(Hab, Client, 1, 250);
   Dummy := WinSetFocus(HWND_DESKTOP, Client);

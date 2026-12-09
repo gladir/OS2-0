@@ -1682,7 +1682,11 @@ traditionnels, composant Jeux de l'installation) :
   Tours de Hanoi (HANOIS.EXE) : deplacer la pile de la tige 2 vers la
   tige 1 ou 3 ; clic ou 1 2 3 pour prendre puis poser, Ctrl+Z annuler,
   F3 solution animee, 3 a 8 disques. Porte du prototype HANOIS.PAS de
-  7iles. /DISKS:n, /SOLVE.
+  7iles. /DISKS:n, /SOLVE, /NOSOUND.
+  Sons (Options -> Son, ou S ; par MDM.DLL, muet sans carte son) :
+  disque pris, choc de bois a la pose (plus grave pour un grand disque),
+  coup illegal, annulation, nouvelle partie, fanfare a la fin (plus
+  longue en nombre minimum de coups).
   Baby (BABY.EXE) : faire rebondir les bebes qui sautent de l'immeuble
   en feu jusqu'a l'ambulance ; fleches, A B C ou 1 2 3, souris, P pause.
   Porte du prototype BABY.PAS de 7iles (avec ses images). /AUTO.
