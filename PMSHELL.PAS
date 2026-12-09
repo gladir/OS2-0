@@ -228,6 +228,8 @@ Const
   IC_MANETTE = 160;
   { Multimedia : Camera (WEBCAM.PAS, pilote CAMERA.DLL) }
   IC_CAMERA = 161;
+  { Jeux : Globule blanc (GLOBULE.PAS) et Statistiques de jeu (GAMESTAT.PAS) }
+  IC_GLOBULE = 162; IC_GAMESTAT = 163;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -250,6 +252,9 @@ Const
   CM_SORTNONE = 133; CM_SORTALPHA = 134; CM_SORTCAT = 135; MIA_CHECKED = $2000;
   { menu d'un lecteur (comme Check disk, Format disk, Copy disk de Warp) }
   CM_CHKDISK = 136; CM_FMTDISK = 137; CM_COPYDISK = 138;
+  { banderole des trophees du dossier Jeux (GAMERS.DLL) }
+  CM_BANEXP = 139; CM_BANIMP = 140; CM_BANSTAT = 141;
+  BanHt = 44; GameStatPath = 'C:\GAMESTAT.EXE';
   { presse-papiers des objets : memoire partagee de l'Explorateur OS2-Zero
     (+0 : 1 copier, 2 couper ; +4 : nombre ; +16 : chemins ; +32768 : texte) }
   ClipName = '\SHAREMEM\EXPLORER.CLP'; ClipSz = 65536; ClipTxt = 32768;
@@ -345,6 +350,9 @@ Var
   NbLblS : Array[0..15] Of String[60];
   NbMW, NbMH, NbMB : Array[0..127] Of LongInt;
   DeskDir : String[40];               { repertoire du bureau (C:\DESKTOP ou D:\DESKTOP) }
+  { GAMERS.DLL (statistiques du joueur), chargee a l'ouverture du dossier
+    Jeux ; elle reste ensuite en memoire }
+  BanMod, FnBanSerial, FnBanTroph, FnBanPlayer, FnBanLaunched, FnBanExport, BanSerial : LongInt;
   CfgIn, CfgOut : Array[0..8191] Of Byte;  { CONFIG.SYS (onglet Langue) }
   { carnet Pays : valeurs (PM_National) et copie a l'ouverture (Annuler) }
   NatN, UndoN : Array[0..6] Of LongInt;
@@ -391,6 +399,8 @@ Function DosCreateDir(PName, PEa : LongInt) : LongInt; External 'DOSCALLS';
 Function DosDeleteDir(PName : LongInt) : LongInt; External 'DOSCALLS';
 Function DosWrite(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS';
 Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesCtl';
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Function KSetEnv(PName, PValue : LongInt) : LongInt; External 'DOSCALLS' Name 'SetEnvironmentVariableA';
 
 { --- PMWIN.DLL --- }
@@ -906,13 +916,25 @@ Begin
   ClientW := Rc[2];
 End;
 
+{ hauteur de la banderole des trophees (dossier Jeux seulement) }
+Function BanH(V : LongInt) : LongInt;
+Begin
+  If Vw(V)^.Kind = VK_GAMES Then BanH := BanHt Else BanH := 0;
+End;
+
+{ le point (X, Y) du client est-il dans la banderole ? }
+Function InBanner(V, Y : LongInt) : Boolean;
+Begin
+  InBanner := (BanH(V) > 0) And (Y >= ClientH(V) - BanH(V));
+End;
+
 { rectangle (coordonnees du client) de la cellule de l'objet K }
 Procedure CellRect(K : LongInt; Var X1, Y1, X2, Y2 : LongInt);
 Var V : LongInt;
 Begin
   V := It(K)^.View;
   X1 := It(K)^.X; X2 := It(K)^.X + CW;
-  Y2 := ClientH(V) - (It(K)^.Top - Vw(V)^.Top);
+  Y2 := ClientH(V) - BanH(V) - (It(K)^.Top - Vw(V)^.Top);
   Y1 := Y2 - CH;
 End;
 
@@ -1025,6 +1047,12 @@ Function HitItem(V, X, Y : LongInt) : LongInt;
 Var K, R, X1, Y1, X2, Y2 : LongInt;
 Begin
   R := -1;
+  { banderole des trophees : pas d'objet dessous }
+  If InBanner(V, Y) Then
+  Begin
+    HitItem := -1;
+    Exit;
+  End;
   For K := 0 To ItemCap - 1 Do
     If (It(K)^.Use <> 0) And (It(K)^.View = V) Then
     Begin
@@ -1098,7 +1126,7 @@ Begin
   If Vw(V)^.Kind = VK_DESK Then Exit;
   Sb := WinWindowFromID(Vw(V)^.Frame, FID_VERTSCROLL);
   If Sb = 0 Then Exit;
-  H := ClientH(V);
+  H := ClientH(V) - BanH(V);
   M := MaxI(0, Vw(V)^.Max - H);
   If Vw(V)^.Top > M Then Vw(V)^.Top := M;
   If Vw(V)^.Top < 0 Then Vw(V)^.Top := 0;
@@ -1112,7 +1140,7 @@ Var V, H : LongInt;
 Begin
   V := It(K)^.View;
   If Vw(V)^.Kind = VK_DESK Then Exit;
-  H := ClientH(V);
+  H := ClientH(V) - BanH(V);
   If It(K)^.Top < Vw(V)^.Top Then Vw(V)^.Top := MaxI(0, It(K)^.Top - 8)
   Else If It(K)^.Top + CH > Vw(V)^.Top + H Then Vw(V)^.Top := It(K)^.Top + CH + 8 - H
   Else Exit;
@@ -1528,7 +1556,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO ') > 0 Then GameGenre := 5;
 End;
@@ -1827,6 +1855,10 @@ Begin
         If FileExists('C:\MARSIEN.EXE') Then
           Dummy := NewItem(V, IC_MARSIEN, OB_GAME, 'Les bulles du marsien', 'C:\MARSIEN.EXE');
         If FileExists('C:\PLOMBIER.EXE') Then Dummy := NewItem(V, IC_PLOMBIER, OB_GAME, 'Le Plombier', 'C:\PLOMBIER.EXE');
+        If FileExists('C:\GLOBULE.EXE') Then Dummy := NewItem(V, IC_GLOBULE, OB_GAME, 'Globule blanc', 'C:\GLOBULE.EXE');
+        { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
+        If FileExists(GameStatPath) Then
+          Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
       End;
     VK_PRODUCT :
       Begin
@@ -4528,6 +4560,38 @@ Begin
         GDisc(Hps, X + 20, Y + 21, 1, CLR_BLUE);
         GDisc(Hps, X + 23, Y + 24, 1, CLR_YELLOW);
       End;
+    IC_GLOBULE :
+      Begin
+        { Globule blanc : paroi rose d'un vaisseau, globule blanc a bouche
+          ouverte vers la droite, virus vert devant lui }
+        GBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_PINK, DRO_FILL);
+        GBox(Hps, X + 1, Y + 3, X + 30, Y + 6, CLR_DARKPINK, DRO_FILL);
+        GBox(Hps, X + 1, Y + 25, X + 30, Y + 28, CLR_DARKPINK, DRO_FILL);
+        GDisc(Hps, X + 12, Y + 16, 9, CLR_DARKGRAY);
+        GDisc(Hps, X + 12, Y + 16, 8, CLR_WHITE);
+        GDisc(Hps, X + 10, Y + 15, 3, CLR_PALEGRAY);
+        For K := 0 To 7 Do GLn(Hps, X + 13 + K, Y + 16 - (K + 1) * 6 Div 8, X + 13 + K, Y + 16 + (K + 1) * 6 Div 8, CLR_PINK);
+        GBox(Hps, X + 11, Y + 20, X + 12, Y + 21, CLR_BLACK, DRO_FILL);
+        GDisc(Hps, X + 25, Y + 16, 3, CLR_DARKGREEN);
+        GLn(Hps, X + 21, Y + 16, X + 29, Y + 16, CLR_DARKGREEN); GLn(Hps, X + 25, Y + 12, X + 25, Y + 20, CLR_DARKGREEN);
+        GLn(Hps, X + 22, Y + 13, X + 28, Y + 19, CLR_DARKGREEN); GLn(Hps, X + 22, Y + 19, X + 28, Y + 13, CLR_DARKGREEN);
+        GDisc(Hps, X + 25, Y + 16, 2, CLR_GREEN);
+      End;
+    IC_GAMESTAT :
+      Begin
+        { Statistiques de jeu : graphique a barres sur fond blanc, medaille
+          d'or en haut a droite }
+        FBox(Hps, X + 2, Y + 3, X + 29, Y + 26, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 6, X + 26, Y + 6, CLR_DARKGRAY); GLn(Hps, X + 5, Y + 6, X + 5, Y + 23, CLR_DARKGRAY);
+        GBox(Hps, X + 7, Y + 7, X + 10, Y + 13, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 12, Y + 7, X + 15, Y + 18, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 17, Y + 7, X + 20, Y + 15, CLR_DARKGREEN, DRO_FILL);
+        GBox(Hps, X + 22, Y + 7, X + 25, Y + 11, CLR_DARKCYAN, DRO_FILL);
+        GLn(Hps, X + 21, Y + 30, X + 24, Y + 24, CLR_BLUE); GLn(Hps, X + 27, Y + 30, X + 24, Y + 24, CLR_RED);
+        GDisc(Hps, X + 24, Y + 21, 5, CLR_BROWN);
+        GDisc(Hps, X + 24, Y + 21, 4, CLR_YELLOW);
+        GDisc(Hps, X + 23, Y + 22, 1, CLR_WHITE);
+      End;
     IC_CAMERA :
       Begin
         { camera USB : pied gris, boitier noir arrondi, objectif bleu
@@ -5002,6 +5066,170 @@ Begin
   If L3 <> '' Then GText(Hps, X1 + (CW - Length(L3) * 8) Div 2, Y2 - 88, L3, Fg, Bg);
 End;
 
+{ ==================================================================== }
+{ Banderole des trophees du dossier Jeux (GAMERS.DLL)                   }
+{ ==================================================================== }
+
+{ appel d'une fonction d'une DLL par son adresse : quatre parametres
+  sont toujours empiles et ESP est remis en place apres l'appel }
+Function DllCall(F, P1, P2, P3, P4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      push esi
+      push edi
+      mov ebx,esp
+      mov eax,P4
+      push eax
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop edi
+      pop esi
+      pop ebx
+      mov R,eax
+    end;
+  DllCall := R;
+End;
+
+Function BanProc(S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If (BanMod = 0) Or (DosQueryProcAddr(BanMod, 0, Z(S), LongInt(@A)) <> 0) Then A := 0;
+  BanProc := A;
+End;
+
+{ charger GAMERS.DLL (une fois : la DLL reste ensuite en memoire) }
+Procedure BanLoad;
+Begin
+  If BanMod <> 0 Then Exit;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('GAMERS'), LongInt(@BanMod)) <> 0 Then
+  Begin
+    BanMod := 0;
+    Exit;
+  End;
+  FnBanSerial := BanProc('GmSerial'); FnBanTroph := BanProc('GmTrophies');
+  FnBanPlayer := BanProc('GmPlayer'); FnBanLaunched := BanProc('GmLaunched');
+  FnBanExport := BanProc('GmExport');
+  BanSerial := DllCall(FnBanSerial, 0, 0, 0, 0);
+End;
+
+{ medaille : ruban bleu et rouge, disque borde, reflet }
+Procedure BanMedal(Hps, X, Y, Fill, Edge, Lite : LongInt);
+Begin
+  GLn(Hps, X - 5, Y + 17, X - 1, Y + 8, CLR_BLUE); GLn(Hps, X - 4, Y + 17, X, Y + 8, CLR_BLUE);
+  GLn(Hps, X + 5, Y + 17, X + 1, Y + 8, CLR_RED); GLn(Hps, X + 4, Y + 17, X, Y + 8, CLR_RED);
+  GDisc(Hps, X, Y, 10, Edge);
+  GDisc(Hps, X, Y, 8, Fill);
+  GDisc(Hps, X - 3, Y + 3, 2, Lite);
+  GLn(Hps, X - 4, Y - 5, X + 4, Y - 5, Edge);
+End;
+
+{ banderole en haut du client : nom du joueur, trophees Or, Argent,
+  Bronze, bouton des statistiques detaillees }
+Procedure PaintBanner(Hps, V : LongInt);
+Var W, H, Y1, X, I, N : LongInt; Nm : String; B : Array[0..63] Of Byte;
+Begin
+  W := ClientW(V); H := ClientH(V);
+  Y1 := H - BanHt;
+  FBox(Hps, 0, Y1, W - 1, H - 1, CLR_PALEGRAY, CLR_PALEGRAY);
+  { relief : clair en haut et a gauche, sombre en bas et a droite }
+  GLn(Hps, 0, H - 1, W - 1, H - 1, CLR_WHITE); GLn(Hps, 0, Y1 + 1, 0, H - 1, CLR_WHITE);
+  GLn(Hps, 1, Y1 + 1, W - 1, Y1 + 1, CLR_DARKGRAY); GLn(Hps, W - 1, Y1 + 1, W - 1, H - 1, CLR_DARKGRAY);
+  GLn(Hps, 0, Y1, W - 1, Y1, CLR_BLACK);
+  If (BanMod = 0) Or (FnBanTroph = 0) Then
+  Begin
+    GText(Hps, 12, Y1 + 14, 'Statistiques de jeu non disponibles (GAMERS.DLL absente)', CLR_DARKGRAY, CLR_PALEGRAY);
+    Exit;
+  End;
+  B[0] := 0;
+  Dummy := DllCall(FnBanPlayer, LongInt(@B), 40, 0, 0);
+  Nm := GetZ(LongInt(@B));
+  If Length(Nm) > 17 Then Nm := Copy(Nm, 1, 16) + '.';
+  { coupe stylisee a gauche }
+  GBox(Hps, 12, Y1 + 8, 27, Y1 + 10, CLR_BROWN, DRO_FILL);
+  GBox(Hps, 17, Y1 + 11, 22, Y1 + 15, CLR_BROWN, DRO_FILL);
+  GBox(Hps, 13, Y1 + 16, 26, Y1 + 34, CLR_YELLOW, DRO_FILL);
+  GBox(Hps, 13, Y1 + 16, 26, Y1 + 34, CLR_BROWN, DRO_OUTLINE);
+  GLn(Hps, 10, Y1 + 31, 10, Y1 + 23, CLR_BROWN); GLn(Hps, 29, Y1 + 31, 29, Y1 + 23, CLR_BROWN);
+  GLn(Hps, 10, Y1 + 31, 13, Y1 + 31, CLR_BROWN); GLn(Hps, 26, Y1 + 31, 29, Y1 + 31, CLR_BROWN);
+  GLn(Hps, 10, Y1 + 23, 13, Y1 + 20, CLR_BROWN); GLn(Hps, 29, Y1 + 23, 26, Y1 + 20, CLR_BROWN);
+  GLn(Hps, 16, Y1 + 31, 16, Y1 + 20, CLR_WHITE);
+  GText(Hps, 36, Y1 + 23, 'Troph'#130'es de', CLR_DARKBLUE, CLR_PALEGRAY);
+  GText(Hps, 36, Y1 + 5, Nm, CLR_BLACK, CLR_PALEGRAY);
+  { les trois medailles et leur nombre }
+  For I := 1 To 3 Do
+  Begin
+    X := 180 + (I - 1) * 96;
+    N := DllCall(FnBanTroph, I, 0, 0, 0);
+    If N < 0 Then N := 0;
+    Case I Of
+      1 : BanMedal(Hps, X, Y1 + 16, CLR_YELLOW, CLR_BROWN, CLR_WHITE);
+      2 : BanMedal(Hps, X, Y1 + 16, CLR_WHITE, CLR_DARKGRAY, CLR_PALEGRAY);
+      3 : BanMedal(Hps, X, Y1 + 16, CLR_BROWN, CLR_DARKRED, CLR_YELLOW);
+    End;
+    Case I Of
+      1 : GText(Hps, X + 16, Y1 + 23, 'Or', CLR_DARKGRAY, CLR_PALEGRAY);
+      2 : GText(Hps, X + 16, Y1 + 23, 'Argent', CLR_DARKGRAY, CLR_PALEGRAY);
+      3 : GText(Hps, X + 16, Y1 + 23, 'Bronze', CLR_DARKGRAY, CLR_PALEGRAY);
+    End;
+    GText(Hps, X + 16, Y1 + 5, IStr(N), CLR_BLACK, CLR_PALEGRAY);
+  End;
+  { bouton des statistiques detaillees (si la fenetre est assez large) :
+    131 points, assez pour 'detaillees...' (14 caracteres) centre, et
+    a droite du libelle Bronze (qui finit a 436) }
+  If W - 140 >= 440 Then
+  Begin
+    X := W - 140;
+    FBox(Hps, X, Y1 + 5, W - 9, H - 6, CLR_PALEGRAY, CLR_BLACK);
+    GLn(Hps, X + 1, H - 7, W - 10, H - 7, CLR_WHITE); GLn(Hps, X + 1, Y1 + 6, X + 1, H - 7, CLR_WHITE);
+    GLn(Hps, X + 1, Y1 + 6, W - 10, Y1 + 6, CLR_DARKGRAY); GLn(Hps, W - 10, Y1 + 6, W - 10, H - 7, CLR_DARKGRAY);
+    GText(Hps, X + 17, Y1 + 21, 'Statistiques', CLR_BLACK, CLR_PALEGRAY);
+    GText(Hps, X + 9, Y1 + 7, 'd'#130'taill'#130'es...', CLR_BLACK, CLR_PALEGRAY);
+  End;
+End;
+
+{ redessiner la banderole des dossiers Jeux ouverts }
+Procedure BanInval;
+Var V : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  For V := 0 To ViewCap - 1 Do
+    If (Vw(V)^.Use <> 0) And (Vw(V)^.Kind = VK_GAMES) And (Vw(V)^.Client <> 0) Then
+    Begin
+      Rc[0] := 0; Rc[1] := ClientH(V) - BanHt; Rc[2] := ClientW(V); Rc[3] := ClientH(V);
+      Dummy := WinInvalidateRect(Vw(V)^.Client, LongInt(@Rc), 1);
+    End;
+End;
+
+{ minuterie du bureau (1 s) : un jeu a-t-il change les statistiques ? }
+Procedure BanPoll;
+Var S : LongInt;
+Begin
+  If FnBanSerial = 0 Then Exit;
+  S := DllCall(FnBanSerial, 0, 0, 0, 0);
+  If S <> BanSerial Then
+  Begin
+    BanSerial := S;
+    BanInval;
+  End;
+End;
+
+{ un jeu du dossier Jeux est lance : GAMERS.DLL compte les lancements }
+Procedure BanLaunched(Nm : String);
+Begin
+  If FnBanLaunched <> 0 Then Dummy := DllCall(FnBanLaunched, Z(Nm), 0, 0, 0);
+End;
+
 Procedure PaintView(V : LongInt);
 Var Hps, K, X1, Y1, X2, Y2, Fg, Bg : LongInt; Rc : Array[0..3] Of LongInt;
 Begin
@@ -5024,6 +5252,9 @@ Begin
       CellRect(K, X1, Y1, X2, Y2);
       If (X2 > Rc[0]) And (X1 < Rc[2]) And (Y2 > Rc[1]) And (Y1 - 16 < Rc[3]) Then DrawItem(Hps, K, Fg, Bg);
     End;
+  { dossier Jeux : la banderole des trophees, par-dessus les objets qui
+    defilent sous elle }
+  If (BanH(V) > 0) And (Rc[3] > ClientH(V) - BanHt) Then PaintBanner(Hps, V);
   Dummy := WinEndPaint(Hps);
 End;
 
@@ -5118,6 +5349,18 @@ Begin
   If MenuH <> 0 Then Dummy := WinDestroyWindow(MenuH);
   MenuH := WinCreateMenu(HWND_DESKTOP, LongInt(@MenuTpl));
   If MenuH <> 0 Then Dummy := WinPopupMenu(Vw(V)^.Client, Vw(V)^.Client, MenuH, X, Y, First, 0);
+End;
+
+{ menu contextuel de la banderole des trophees (bouton 2) }
+Procedure BanMenu(V, X, Y : LongInt);
+Begin
+  MenuView := V; MenuItem := -1;
+  MenuStart;
+  MenuAddX(CM_BANEXP, '~Exporter les statistiques', FnBanExport = 0);
+  MenuAddX(CM_BANIMP, '~Importer les statistiques...', Not FileExists(GameStatPath));
+  MenuAdd(0, '');
+  MenuAddX(CM_BANSTAT, '~Statistiques d'#130'taill'#130'es...', Not FileExists(GameStatPath));
+  MenuShow(V, X, Y, CM_BANEXP);
 End;
 
 Function ClipAvail : Boolean; Forward;
@@ -5365,8 +5608,10 @@ Begin
   { le dossier Jeux (vingt jeux) s'ouvre plus grand : cinq colonnes }
   If Kind = VK_GAMES Then
   Begin
+    { GAMERS.DLL : trophees du joueur dans la banderole du haut }
+    BanLoad;
     If Not OpenFrame(V, 'WPFolder', FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_MAXBUTTON Or
-                     FCF_SIZEBORDER Or FCF_VERTSCROLL, 8 + N * 12, MaxI(0, ScrH - 420 - N * 20), 612, 390) Then Exit;
+                     FCF_SIZEBORDER Or FCF_VERTSCROLL, 8 + N * 12, MaxI(0, ScrH - 464 - N * 20), 612, 390 + BanHt) Then Exit;
   End
   Else If Not OpenFrame(V, 'WPFolder', FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_SIZEBORDER Or
                FCF_VERTSCROLL, 130 + N * 24, ScrH - 330 - N * 24, 420, 300) Then Exit;
@@ -6335,8 +6580,13 @@ Begin
       { programme de PM : session de Presentation Manager ; programme en mode
         texte (VIO, ex. Python 3) : dans une fenetre OS/2 (bouclier VIO),
         comme le Workplace Shell d'OS/2 ; sans fenetre, il tournait cache }
+    Begin
+      { jeu lance du dossier Jeux : GAMERS.DLL compte les lancements }
+      If (Vw(It(K)^.View)^.Kind = VK_GAMES) And (UpStr(It(K)^.Path) <> GameStatPath) Then
+        BanLaunched(It(K)^.Name);
       If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
       Else RunWindowOf(It(K)^.Path, It(K)^.Name, DirOf(It(K)^.Path));
+    End;
     OB_MMFOLDER : OpenFolder(VK_MM, '', 'Multimedia');
     OB_LEISURE : OpenFolder(VK_LEISURE, '', 'Loisirs');
     OB_SCIENCE : OpenFolder(VK_SCIENCE, '', 'Science');
@@ -6985,6 +7235,19 @@ Begin
   K := MenuItem;
   If (K >= 0) And ((It(K)^.Use = 0) Or (It(K)^.View <> V)) Then K := -1;
   Case Cmd Of
+    CM_BANSTAT : RunPm(GameStatPath, '');
+    CM_BANIMP : RunPm(GameStatPath, '/IMPORT');
+    CM_BANEXP :
+      If FnBanExport <> 0 Then
+      Begin
+        D := DeskDir + 'STATJEUX.TXT';
+        If DllCall(FnBanExport, Z(D), 0, 0, 0) = 0 Then
+        Begin
+          RefreshDir(DeskDir);
+          ShowMsg('Statistiques export'#130'es dans ' + D + '.', 'Jeux', MB_OK Or MB_INFORMATION);
+        End
+        Else ShowMsg('Impossible d'''#130'crire ' + D + '.', 'Jeux', MB_OK Or MB_ERROR);
+      End;
     CM_OPEN :
       Begin
         GatherSel(V, K);
@@ -8868,6 +9131,7 @@ Begin
   If (Msg = WM_TIMER) And ((Mp1 And $FFFF) = 11) Then
   Begin
     CheckTrap;
+    BanPoll;
     Exit;
   End;
   If (Msg = WM_TIMER) And ((Mp1 And $FFFF) = 12) Then
@@ -8909,6 +9173,14 @@ Begin
       If (Vw(V)^.Kind = VK_DESK) And (Lo16(Mp1) <> 0) Then
         Dummy := WinSetWindowPos(H, HWND_BOTTOM, 0, 0, 0, 0, SWP_ZORDER);
     WM_BUTTON1DOWN :
+      If InBanner(V, S16(Mp1 Shr 16)) Then
+      Begin
+        { banderole des trophees : statistiques detaillees }
+        Dummy := WinDefWindowProc(H, Msg, Mp1, Mp2);
+        If FileExists(GameStatPath) Then RunPm(GameStatPath, '');
+        ViewProc := 1;
+      End
+      Else
       Begin
         If Vw(V)^.Kind = VK_DESK Then Dummy := WinSetFocus(HWND_DESKTOP, H)
         Else ViewProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
@@ -9011,6 +9283,8 @@ Begin
         ViewProc := 1;
       End;
     WM_BUTTON1DBLCLK :
+      If InBanner(V, S16(Mp1 Shr 16)) Then ViewProc := 1
+      Else
       Begin
         X := S16(Mp1); Y := S16(Mp1 Shr 16);
         DragItem := -1; Dragging := 0;
@@ -9024,6 +9298,13 @@ Begin
         ViewProc := 1;
       End;
     WM_BUTTON2DOWN :
+      If InBanner(V, S16(Mp1 Shr 16)) Then
+      Begin
+        Dummy := WinDefWindowProc(H, Msg, Mp1, Mp2);
+        NoMenu := 0;
+        ViewProc := 1;
+      End
+      Else
       Begin
         If Vw(V)^.Kind = VK_DESK Then Dummy := WinSetFocus(HWND_DESKTOP, H)
         Else Dummy := WinDefWindowProc(H, Msg, Mp1, Mp2);
@@ -9067,7 +9348,9 @@ Begin
       End;
     WM_BUTTON2CLICK :
       Begin
-        If (NoMenu = 0) And (CfgMapMenu = 0) Then
+        If (NoMenu = 0) And (CfgMapMenu = 0) And InBanner(V, S16(Mp1 Shr 16)) Then
+          BanMenu(V, S16(Mp1), S16(Mp1 Shr 16))
+        Else If (NoMenu = 0) And (CfgMapMenu = 0) Then
         Begin
           X := S16(Mp1); Y := S16(Mp1 Shr 16);
           K := HitItem(V, X, Y);

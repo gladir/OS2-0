@@ -607,7 +607,7 @@ Begin
     ', FKA, RMINFO, LIBUNI');
   ArCmd('B|320|96|306|97|T|R'#130'seau et multim'#130'dia|TCPIP32 29 exp. -> NETREQUEST (ord 1)|  E1000, PCNE' +
     'T, ENA, XENNET|TLS32 7 exp. : client TLS 1.3 / 1.2|MDM 13 exp. -> AUDIOSTRATEGY (ord. 1)|' +
-    'ICH/ES/SBAUDIO ; GAMEPAD -> CAMERA');
+    'ICH/ES/SB ; GAMEPAD->CAMERA ; GAMERS');
   ArCmd('B|6|200|306|82|Y|Syst'#138'mes de fichiers (.IFS)|HPFS 00E00000h, NTFS 00A60000h|  43 points FS' +
     '_* chacun|SMB (TCPIP32), VBOXSF (HGCM)|appellent FSH_DoVolIO du noyau');
   ArCmd('B|320|200|306|82|K|Compatibilit'#130' et invit'#130'|API16 00FC0000h : OS/2 1.x (NE)|VBOXGST, VMWTOO' +
@@ -987,8 +987,7 @@ Begin
   ArCmd('A|K|156|89|156|97');
   ArCmd('A|K|156|164|156|172');
   ArCmd('A|K|156|254|156|262');
-  ArCmd('B|320|22|306|52|B|Programme du jeu (un seul .PAS)|OS2PC -COS2 -> PE '#133' 00400000h|ni fichier' +
-    ' de donn'#130'es, ni record');
+  ArCmd('B|320|22|306|52|B|Programme du jeu (un seul .PAS)|OS2PC -COS2 -> PE '#133' 00400000h|records, troph'#130'es : GAMERS.DLL');
   ArCmd('B|320|82|306|67|P|PMWIN + PMGPI|messages, menus, minuterie|GpiDrawBits -> mode 12h ou LFB|' +
     'VirtualBox : '#130'cran redimensionnable');
   ArCmd('B|320|157|306|67|N|MDM.DLL (MMPM/2)|MDMPLAY -> flux audio|SET AUDIODRIVER= ou d'#130'tection :|' +
