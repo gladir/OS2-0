@@ -1130,7 +1130,7 @@ End;
 
 { fond fixe : plateau en bois avec ses trous, panneaux, palette, legende }
 Procedure RenderBack;
-Var X, Y, R, P, K, Px, Py, S, Cx : LongInt;
+Var X, Y, R, P, K, Px, Py, S, Cx : LongInt; T : String;
 Begin
   FillChar(Fb, SizeOf(Fb), C_GRAY);
   { ombre et bois du plateau }
@@ -1160,9 +1160,9 @@ Begin
       PinPos(K, Y, Px, Py);
       Hole(Px, Py, 2);
     End;
-    S := IStr(R + 1);
-    FbText(31 - Length(S) * 8 + 1, Y - 7, S, C_SHADOW, 1);
-    FbText(31 - Length(S) * 8, Y - 8, S, C_LABEL, 1);
+    T := IStr(R + 1);
+    FbText(31 - Length(T) * 8 + 1, Y - 7, T, C_SHADOW, 1);
+    FbText(31 - Length(T) * 8, Y - 8, T, C_LABEL, 1);
     If R > 0 Then Rect(BdX1 + 10, Y + Pitch Div 2, BdX2 - 10, Y + Pitch Div 2, 7);
   End;
   { palette }
@@ -1230,6 +1230,12 @@ Begin
   End;
 End;
 
+{ trophee d'or, d'argent, de bronze }
+Function MedalOf(M : LongInt) : String;
+Begin
+  If M = 3 Then MedalOf := 'de bronze' Else MedalOf := 'd''' + MedalName(M);
+End;
+
 Function Plural(N : LongInt; S : String) : String;
 Begin
   If N > 1 Then Plural := IStr(N) + ' ' + S + 's' Else Plural := IStr(N) + ' ' + S;
@@ -1262,7 +1268,7 @@ Begin
   If (State = S_OVER) Then S := 'Essais jou' + #130 + 's : ' + IStr(NRows) + ' sur ' + IStr(OptT);
   FbText(X, Y + 54, S, C_BLACK, 1);
   S := 'Temps : ' + TimeStr(GameMs);
-  If Mode = 0 Then S := S + '    Indices : ' + IStr(Hints);
+  If (Mode = 0) And (Demo = 0) Then S := S + '    Indices : ' + IStr(Hints);
   FbText(X, Y + 72, S, C_BLACK, 1);
   If (GmMod <> 0) And (FnGmBest <> 0) Then S := 'Record : ' + NStr(Best) + ' points'
   Else If StBestT > 0 Then S := 'Meilleur : ' + Plural(StBestT, 'essai') + ' en ' + TimeStr(StBestMs)
@@ -1276,44 +1282,44 @@ End;
 Procedure DrawBanner;
 Var X, Y, K, P, Cx : LongInt; S : String;
 Begin
-  X := PnX1 + 10; Y := BnY1 + 6; Cx := (PnX1 + PnX2) Div 2;
+  X := PnX1 + 10; Y := BnY1 + 5; Cx := (PnX1 + PnX2) Div 2;
   Case State Of
     S_EDIT :
       Begin
         FbText(X, Y, 'Composez votre essai :', C_BLUE, 1);
-        FbText(X, Y + 18, 'cliquez une couleur puis un trou, ou', C_BLACK, 1);
-        FbText(X, Y + 36, 'glissez-la ; touches 1 ' + #133 + ' ' + IStr(OptC) + ' et fl' + #138 + 'ches.', C_BLACK, 1);
+        FbText(X, Y + 17, 'cliquez une couleur puis un trou, ou', C_BLACK, 1);
+        FbText(X, Y + 34, 'glissez-la ; touches 1 ' + #133 + ' ' + IStr(OptC) + ' et fl' + #138 + 'ches.', C_BLACK, 1);
         If OptBlk <> 0 Then S := 'Entr' + #130 + 'e : valider (trou vide permis)'
         Else S := 'Entr' + #130 + 'e : valider l''essai';
-        FbText(X, Y + 54, S, C_BLACK, 1);
-        FbText(X, Y + 72, 'I : indice    Ctrl+Z : annuler', C_DIM, 1);
+        FbText(X, Y + 51, S, C_BLACK, 1);
+        FbText(X, Y + 68, 'I : indice    Ctrl+Z : annuler', C_DIM, 1);
       End;
     S_SETCODE :
       Begin
         FbText(X, Y, 'Composez votre code secret', C_BLUE, 1);
-        FbText(X, Y + 18, '(rang' + #130 + 'e du haut), puis Entr' + #130 + 'e.', C_BLACK, 1);
-        FbText(X, Y + 36, 'H : un code au hasard.', C_BLACK, 1);
+        FbText(X, Y + 17, '(rang' + #130 + 'e du haut), puis Entr' + #130 + 'e.', C_BLACK, 1);
+        FbText(X, Y + 34, 'H : un code au hasard.', C_BLACK, 1);
         If ManFb <> 0 Then
         Begin
-          FbText(X, Y + 54, 'Entr' + #130 + 'e sans code : code gard' + #130, C_BLACK, 1);
-          FbText(X, Y + 72, 'en t' + #136 + 'te (fiches non v' + #130 + 'rifi' + #130 + 'es).', C_BLACK, 1);
+          FbText(X, Y + 51, 'Entr' + #130 + 'e sans code : code gard' + #130, C_BLACK, 1);
+          FbText(X, Y + 68, 'en t' + #136 + 'te (fiches non v' + #130 + 'rifi' + #130 + 'es).', C_BLACK, 1);
         End
-        Else FbText(X, Y + 54, 'Les fiches seront calcul' + #130 + 'es.', C_BLACK, 1);
+        Else FbText(X, Y + 51, 'Les fiches seront calcul' + #130 + 'es.', C_BLACK, 1);
       End;
     S_THINK, S_PLACE :
       Begin
         If ThinkFor = TF_HINT Then S := 'Recherche d''un indice...' Else S := 'L''ordinateur r' + #130 + 'fl' + #130 + 'chit...';
         FbText(X, Y, S, C_BLUE, 1);
         If (State = S_THINK) And (TkPhase >= 2) Then
-          FbText(X, Y + 18, 'Codes encore possibles : ' + NStr(SN), C_BLACK, 1)
+          FbText(X, Y + 17, 'Codes encore possibles : ' + NStr(SN), C_BLACK, 1)
         Else If State = S_PLACE Then
-          FbText(X, Y + 18, 'Codes encore possibles : ' + NStr(SN), C_BLACK, 1)
-        Else FbText(X, Y + 18, 'Tri des codes possibles...', C_BLACK, 1);
+          FbText(X, Y + 17, 'Codes encore possibles : ' + NStr(SN), C_BLACK, 1)
+        Else FbText(X, Y + 17, 'Tri des codes possibles...', C_BLACK, 1);
         Rect(X, Y + 42, PnX2 - 12, Y + 56, C_FIELD);
         Bevel(X - 1, Y + 41, PnX2 - 11, Y + 57, C_DKGRAY, C_WHITE);
         If State = S_PLACE Then K := 1000 Else K := ThinkProgress;
         If K > 0 Then Rect(X + 1, Y + 43, X + 1 + (PnX2 - 14 - X) * K Div 1000, Y + 55, C_BAR);
-        If State = S_PLACE Then FbText(X, Y + 66, 'Essai ' + IStr(NRows + 1) + ' : ' + CodeStr(PendIdx), C_BLACK, 1);
+        If State = S_PLACE Then FbText(X, Y + 64, 'Essai ' + IStr(NRows + 1) + ' : ' + CodeStr(PendIdx), C_BLACK, 1);
       End;
     S_FICHE :
       Begin
@@ -1324,7 +1330,7 @@ Begin
         FbText(FbBMx + 50, FbBY1 + 2, Plural(GivB, 'noire') + ' (N)', C_BLACK, 1);
         PaintShaded(FbBMx + 36, FbBY2 + 10, 4, 9, C_DKGRAY);
         FbText(FbBMx + 50, FbBY2 + 2, Plural(GivW, 'blanche') + ' (B)', C_BLACK, 1);
-        FbText(X, Y + 72, 'Entr' + #130 + 'e : donner la fiche', C_DIM, 1);
+        FbText(X, Y + 68, 'Entr' + #130 + 'e : donner la fiche', C_DIM, 1);
       End;
     S_PINS :
       FbText(X, Y, 'Fiche de l''essai ' + IStr(NRows) + '...', C_BLUE, 1);
@@ -1335,47 +1341,47 @@ Begin
           If GameRes = R_FOUND Then S := 'TROUV' + #144 + ' !' Else S := 'RAT' + #144;
           FbMid(Cx, Y, S, C_GREEN, C_WHITE, 2);
           FbMid(Cx, Y + 40, 'L''ordinateur a trouv' + #130 + ' en ' + Plural(NRows, 'essai') + '.', C_BLACK, -1, 1);
-          FbMid(Cx, Y + 62, 'Une touche ou un clic : jouer.', C_DIM, -1, 1);
+          FbMid(Cx, Y + 60, 'Une touche ou un clic : jouer.', C_DIM, -1, 1);
         End
         Else If Mode = 0 Then
         Begin
           If GameRes = R_FOUND Then
           Begin
             FbMid(Cx, Y, 'BRAVO !', C_GREEN, C_WHITE, 2);
-            FbMid(Cx, Y + 36, 'Trouv' + #130 + ' en ' + Plural(NRows, 'essai') + ', ' + TimeStr(GameMs), C_BLACK, -1, 1);
+            FbMid(Cx, Y + 34, 'Trouv' + #130 + ' en ' + Plural(NRows, 'essai') + ', ' + TimeStr(GameMs), C_BLACK, -1, 1);
             If LastMedal = 1 Then K := C_GOLD2 Else If LastMedal = 2 Then K := C_DIM Else K := C_BRONZE;
-            FbMid(Cx, Y + 54, 'Troph' + #130 + 'e ' + MedalName(LastMedal) + ' - ' + NStr(LastScore) + ' points', K, -1, 1);
+            FbMid(Cx, Y + 51, 'Troph' + #130 + 'e ' + MedalOf(LastMedal) + ' - ' + NStr(LastScore) + ' points', K, -1, 1);
           End
           Else
           Begin
             FbMid(Cx, Y, 'PERDU', C_RED, C_WHITE, 2);
             If GameRes = R_GIVEUP Then S := 'Abandon : le code est montr' + #130 + '.'
             Else S := 'Plus d''essai : le code est montr' + #130 + '.';
-            FbMid(Cx, Y + 36, S, C_BLACK, -1, 1);
+            FbMid(Cx, Y + 34, S, C_BLACK, -1, 1);
           End;
-          FbMid(Cx, Y + 72, 'F2 : nouvelle partie', C_DIM, -1, 1);
+          FbMid(Cx, Y + 68, 'F2 : nouvelle partie', C_DIM, -1, 1);
         End
         Else
         Begin
           If GameRes = R_FOUND Then
           Begin
             FbMid(Cx, Y, 'TROUV' + #144 + ' !', C_RED, C_WHITE, 2);
-            FbMid(Cx, Y + 36, 'L''ordinateur a trouv' + #130 + ' votre code', C_BLACK, -1, 1);
-            FbMid(Cx, Y + 54, 'en ' + Plural(NRows, 'essai') + '.', C_BLACK, -1, 1);
+            FbMid(Cx, Y + 34, 'L''ordinateur a trouv' + #130 + ' votre code', C_BLACK, -1, 1);
+            FbMid(Cx, Y + 51, 'en ' + Plural(NRows, 'essai') + '.', C_BLACK, -1, 1);
           End
           Else If GameRes = R_FAILED Then
           Begin
             FbMid(Cx, Y, 'GAGN' + #144 + ' !', C_GREEN, C_WHITE, 2);
-            FbMid(Cx, Y + 36, 'L''ordinateur n''a pas trouv' + #130, C_BLACK, -1, 1);
-            FbMid(Cx, Y + 54, 'en ' + Plural(OptT, 'essai') + '.', C_BLACK, -1, 1);
+            FbMid(Cx, Y + 34, 'L''ordinateur n''a pas trouv' + #130, C_BLACK, -1, 1);
+            FbMid(Cx, Y + 51, 'en ' + Plural(OptT, 'essai') + '.', C_BLACK, -1, 1);
           End
           Else
           Begin
             FbMid(Cx, Y, 'FICHE FAUSSE', C_RED, C_WHITE, 2);
-            FbMid(Cx, Y + 36, 'Aucun code ne donne ces fiches.', C_BLACK, -1, 1);
-            FbMid(Cx, Y + 54, 'Ctrl+Z : corriger la derni' + #138 + 're.', C_BLACK, -1, 1);
+            FbMid(Cx, Y + 34, 'Aucun code ne donne ces fiches.', C_BLACK, -1, 1);
+            FbMid(Cx, Y + 51, 'Ctrl+Z : corriger la derni' + #138 + 're.', C_BLACK, -1, 1);
           End;
-          FbMid(Cx, Y + 72, 'F2 : nouvelle partie', C_DIM, -1, 1);
+          FbMid(Cx, Y + 68, 'F2 : nouvelle partie', C_DIM, -1, 1);
         End;
       End;
   End;
@@ -2117,8 +2123,8 @@ Begin
       End;
       Report(LastScore, 1);
       If LastScore > Best Then Best := LastScore;
-      SetMsg('Bravo : code trouv' + #130 + ' en ' + Plural(NRows, 'essai') + ' et ' + TimeStr(GameMs) + ' ; troph' +
-             #130 + 'e ' + MedalName(Medal) + ', ' + NStr(LastScore) + ' points. F2 : nouvelle partie.');
+      SetMsg('Bravo : trouv' + #130 + ' en ' + Plural(NRows, 'essai') + ' et ' + TimeStr(GameMs) + ' ; troph' +
+             #130 + 'e ' + MedalOf(Medal) + ', ' + NStr(LastScore) + ' points.');
       PlaySnd(SN_WIN);
     End
     Else
@@ -2126,7 +2132,7 @@ Begin
       Inc(StLoss);
       Report(0, 0);
       If R = R_GIVEUP Then SetMsg('Abandon : voici le code secret. F2 : nouvelle partie.')
-      Else SetMsg('Perdu : les ' + IStr(OptT) + ' essais sont jou' + #130 + 's ; voici le code secret. F2 : nouvelle partie.');
+      Else SetMsg('Perdu : ' + IStr(OptT) + ' essais jou' + #130 + 's ; le code est montr' + #130 + '. F2 : nouvelle partie.');
       PlaySnd(SN_LOSE);
     End;
   End
@@ -2146,7 +2152,7 @@ Begin
     End
     Else
     Begin
-      SetMsg('Aucun code ne correspond ' + #133 + ' vos fiches : l''une d''elles est fausse (Ctrl+Z : la corriger).');
+      SetMsg('Aucun code ne donne ces fiches : une est fausse (Ctrl+Z : la corriger).');
       PlaySnd(SN_ERR);
     End;
   End;
@@ -2222,8 +2228,8 @@ Begin
   Else If (Any = 0) Or ((Full = 0) And (OptBlk = 0)) Then
   Begin
     If ManFb <> 0 Then
-      SetMsg('Remplissez les ' + IStr(OptH) + ' trous du code (H : au hasard ; Entr' + #130 +
-             'e sans code : code en t' + #136 + 'te).')
+      SetMsg('Remplissez les ' + IStr(OptH) + ' trous du code (H : au hasard ; sans code : code en t' + #136 +
+             'te).')
     Else SetMsg('Remplissez les ' + IStr(OptH) + ' trous du code (H : au hasard).');
     PlaySnd(SN_ERR);
     Touch;
@@ -2373,7 +2379,7 @@ Begin
               CurPos := 0;
               Inc(Hints);
               If SN = 1 Then SetMsg('Indice : il ne reste qu''un code possible, le voici. Entr' + #130 + 'e : le jouer.')
-              Else SetMsg('Indice : il reste ' + NStr(SN) + ' codes possibles ; en voici un (Ctrl+Z : le retirer).');
+              Else SetMsg('Indice : ' + NStr(SN) + ' codes encore possibles ; en voici un (Ctrl+Z : le retirer).');
               PlaySnd(SN_PICK);
             End;
             Touch;
@@ -2411,8 +2417,8 @@ Begin
         Begin
           GivB := 0; GivW := 0;
           State := S_FICHE;
-          SetMsg('Essai ' + IStr(NRows + 1) + ' de l''ordinateur : ' + CodeStr(PendIdx) + '. Donnez sa fiche (N : ' +
-                 'noire, B : blanche), puis Entr' + #130 + 'e.');
+          SetMsg('Essai ' + IStr(NRows + 1) + ' de l''ordinateur : ' + CodeStr(PendIdx) + '. Sa fiche : N noire, ' +
+                 'B blanche, Entr' + #130 + 'e.');
           Touch;
         End;
       End;
@@ -2640,7 +2646,7 @@ Begin
       If State = S_EDIT Then ValidateGuess
       Else If State = S_SETCODE Then ValidateCode
       Else If State = S_FICHE Then GiveFiche
-      Else If State = S_OVER Then
+      Else If (State = S_OVER) And (StT > 25) Then
       Begin
         NewGame;
         Redraw;
