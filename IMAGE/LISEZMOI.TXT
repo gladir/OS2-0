@@ -23,7 +23,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               LIGHTS.EXE, LUNAR.EXE, BOSTON.EXE, CANNONBA.EXE, BINGO.EXE,
               CRAPS.EXE, ROULETTE.EXE, XIANGQI.EXE, TTT3D.EXE, PATIENCE.EXE,
               PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE, ARRAYP.EXE,
-              MARSIEN.EXE, MAITMOTS.EXE,
+              MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE,
               ASTRO.EXE,
@@ -153,6 +153,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC ARRAYP.PAS                          -> ARRAYP.EXE (Casse-tete de fleches)
   OS2PC MARSIEN.PAS                         -> MARSIEN.EXE (Les bulles du marsien)
   OS2PC MAITMOTS.PAS                        -> MAITMOTS.EXE (Maitre des mots)
+  OS2PC CHARS.PAS                           -> CHARS.EXE (Bataille de chars)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -1577,6 +1578,14 @@ traditionnels, composant Jeux de l'installation) :
   promotion, mat, pat, 50 coups) ; l'ordinateur (alpha-beta, niveaux
   facile, moyen, difficile) joue les noirs, les blancs ou personne ;
   coups en notation francaise ; Ctrl+Z annuler.
+  En ligne : Partie -> Jouer en ligne... ouvre la boite du Serveur de
+  jeux (GAMENET.DLL, identifiant CHESS). La place 0 joue les Blancs,
+  la place 1 les Noirs (echiquier tourne). Chaque coup est envoye a
+  l'adversaire, qui le verifie avec ses propres regles : un coup
+  illegal arrete la partie. Pas d'annulation, de conseil ni
+  d'ordinateur en ligne ; "Nouvelle partie" demande d'abandonner
+  (partie perdue). Mat, pat et abandon sont envoyes au serveur ; si
+  l'adversaire quitte, on gagne par forfait.
   Mahjongg Solitaire (MAHJONGG.EXE) : 144 tuiles, disposition de la
   tortue (5 etages) ; retirer les paires de tuiles libres ; donnes
   toujours faisables ; I indice, Ctrl+Z annuler, recommencer.
@@ -1607,6 +1616,14 @@ traditionnels, composant Jeux de l'installation) :
   blanc puis sa case d'arrivee (point jaune) ; Ctrl+Z annule le tour.
   Porte du prototype BACKGAM.PAS de 7iles. /AUTO : l'ordinateur joue
   les deux couleurs.
+  En ligne : Partie -> Jouer en ligne... (identifiant BACKGAM) :
+  chaque joueur voit ses pions en blanc, en bas a droite. Le lancer
+  d'ouverture vient de la graine commune du salon ; ensuite le joueur
+  au trait lance ses des et joue. A la fin du tour, les des et les
+  pions joues partent d'un seul paquet ; l'adversaire reverifie chaque
+  pion avec ses propres regles avant de les rejouer : un tour
+  incoherent arrete la partie. La fin (1, 2 ou 3 points) ou l'abandon
+  est envoye au serveur de jeux.
   Poker (POKER.EXE) : poker a cinq cartes contre l'ordinateur ; mise
   (10 a 100 $), cartes a echanger (clic ou 1 a 5), puis Abattre,
   Relancer ou Se coucher ; mains nommees, hauteurs departagent. Porte du
@@ -1615,10 +1632,22 @@ traditionnels, composant Jeux de l'installation) :
   l'ordinateur ou a deux ; viser a la souris, maintenir le bouton pour la
   puissance, relacher pour tirer (ou fleches, Espace, Entree) ; ligne de
   visee ; fautes. Porte du prototype BILLARD.PAS de 7iles. /AUTO.
+  En ligne : Partie -> Jouer en ligne... (identifiant BILLARD) : la
+  graine commune du salon donne le meme triangle sur les deux postes ;
+  la place 0 casse. L'adversaire voit la queue bouger pendant la visee
+  ; le tir est rejoue par les deux postes (physique en entiers), puis
+  le tireur envoie les positions finales des boules pour recaler
+  l'autre poste. Un tir hors de son tour ou une boule hors de la table
+  arrete la partie.
   Checkers (CHECKERS.EXE) : dames anglaises contre l'ordinateur (Facile,
   Moyen, Difficile : alpha-beta) ou a deux ; prise obligatoire, rafles,
   dames ; cliquer un pion puis une case marquee ; Ctrl+Z annuler. Porte du
   prototype CHECKERS.PAS de 7iles. /AUTO.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  la place 0 a les blancs et commence ; chaque coup part avec son chemin
+  et doit etre un coup permis (prise obligatoire, rafle complete) ; pas
+  d'annulation ; abandonner = perdre ; un adversaire qui quitte perd par
+  forfait.
   Yahtzee (YATHZEE.EXE) : treize tours de trois lancers de cinq des ;
   garder des des d'un clic (ou 1 a 5), inscrire le resultat dans une case
   de la feuille (points possibles affiches) ; seul, contre l'ordinateur
@@ -1629,9 +1658,19 @@ traditionnels, composant Jeux de l'installation) :
   (rideau entre les tours) ou ordinateur contre ordinateur ; en francais,
   anglais, espagnol, italien et allemand (menu Langue, SET LANGUAGE= ou
   /LANG:FR, EN, ES, IT, DE). /AUTO.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  chacun place sa flotte, qui reste cachee ; c'est son proprietaire qui
+  annonce eau, touche ou coule (le navire coule est devoile) ; la place 0
+  tire la premiere, un tir par tour ; tirs et reponses verifies, flottes
+  devoilees et comparees aux reponses a la fin ; abandonner = perdre ; un
+  adversaire qui quitte perd par forfait. Dans les cinq langues du jeu.
   Puissance 4 (POWER4.EXE) : aligner quatre jetons ; cliquer une colonne
   ou fleches et Entree ; contre l'ordinateur (alpha-beta, trois niveaux)
   ou a deux ; Ctrl+Z annuler. Porte du prototype POWER4.PAS de 7iles.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  la place 0 a les rouges et commence ; coups verifies (numero, tour,
+  colonne pas pleine) ; pas d'annulation ; abandonner = perdre ; un
+  adversaire qui quitte perd par forfait.
   Soko-Ban (SOKOBAN.EXE) : pousser les caisses sur les cibles ; 85
   etages ; fleches ou clic (le magasinier y va), Ctrl+Z annuler, F10
   recommencer, F8 et F9 etage precedent et suivant, F2 choisir l'etage,
@@ -1670,6 +1709,10 @@ traditionnels, composant Jeux de l'installation) :
   Tic-Tac-Toe (TTT.EXE) : aligner trois X contre l'ordinateur ; trois
   niveaux (Facile, Moyen comme le prototype, Difficile imbattable),
   souris ou 1 a 9, Ctrl+Z annuler. Porte du prototype TTT.PAS de 7iles.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  la place 0 a les X et commence ; coups verifies (numero, tour, case
+  libre) ; pas d'annulation ; abandonner = perdre ; un adversaire qui
+  quitte perd par forfait.
   Baseball (BASEBALL.EXE) : neuf manches contre l'ordinateur, terrain
   vu d'en haut ; au baton, Espace ou clic au passage de la balle ; au
   monticule, + et - la force du lancer ; bruitages (menu Options, Son).
@@ -1792,6 +1835,14 @@ traditionnels, composant Jeux de l'installation) :
   joueur), P (pause). Sans MDM.DLL (composant Multimedia), le jeu demarre
   sans son. Realisation originale d'OS2-Zero. /SEED:n, /AUTO, /COUPE,
   /DUREE:n, /NOSOUND, /TEST.
+  En ligne : Partie -> Jouer en ligne... (identifiant SOCCER) : l'hote
+  (place 0) dirige l'equipe de gauche et calcule tout le match ;
+  l'invite dirige l'equipe de droite et envoie ses commandes (clavier
+  ou manette) toutes les deux etapes. L'hote renvoie l'etat du
+  terrain, du ballon et des 22 joueurs ; l'invite prolonge les
+  mouvements entre deux paquets. Pas de pause, de coupe ni de
+  demonstration en ligne ; "Nouvelle partie" demande d'abandonner
+  (match perdu). Le pointage final va au serveur de jeux.
   7/47 (747.EXE) : loto de sept numeros sur 47 (regles de la 6/49) ; de
   1 a 5 billets de 3 $, bulletin a cocher (souris, fleches, numero tape,
   AUTO, EFF.), tirage anime dans un boulier : sept boules et le numero
@@ -1842,17 +1893,33 @@ traditionnels, composant Jeux de l'installation) :
   ennemis sont a bord. Cinq niveaux originaux, ennemis faches apres une
   minute, demonstration. Realisation originale d'OS2-Zero. /SEED:n,
   /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
-  Maitre des mots (MAITMOTS.EXE) : jeu de mots croises contre
-  l'ordinateur, dans le genre de Word Master. Grille de 15 x 15 cases
-  avec cases bonus (LD, LT, MD, MT), sac de 102 lettres (2 jokers),
-  chevalet de 7 lettres en bas de la fenetre. Glisser les lettres sur la
-  grille (ou les taper au clavier), puis Jouer. Chaque proposition
-  refusee coute un essai (3 par tour) ; le Maitre (F8) montre le
-  meilleur coup 3 fois par partie. Echanger (F6), Passer (F7).
-  Dictionnaire de 311 494 mots (an-array-of-french-words, licence MIT)
-  ecrit dans le source par TOOLS/MKDICO.PY. Ordinateur facile, moyen ou
-  difficile. Trophees dans GAMERS.DLL. /SEED:n, /NOSOUND, /AUTO
+  Maitre des mots (MAITMOTS.EXE) : grille de mots croises a completer
+  lettre par lettre, dans le genre de Master Word. La grille couvre tout
+  le plateau de 15 x 15 cases (une trentaine de mots) et elle est
+  montree en entier des le depart, avec cases bonus (LD, LT, MD, MT).
+  Une partie des lettres est cachee ; les lettres qui manquent sont sur
+  le chevalet de 7 lettres en bas de la fenetre. Une lettre se pose sur
+  n'importe quelle case vide (les lettres ne sont pas liees a un mot) et
+  elle est jugee seule : bonne, elle reste en vert ; mauvaise, la case
+  clignote en rouge, la lettre revient au chevalet et une chance est
+  perdue (3 par grille). Sans chance, la partie est terminee et la
+  grille est devoilee. 3 indices par partie (F8) : la case ou la lettre
+  peut aller a un cadre dore. Points des lettres et des mots completes,
+  50 points par grille terminee, puis grille suivante avec plus de
+  lettres cachees. Grilles faciles, moyennes ou difficiles. Grilles
+  fabriquees au hasard dans un dictionnaire de 311 494 mots
+  (an-array-of-french-words, licence MIT) ecrit dans le source par
+  TOOLS/MKDICO.PY. Trophees dans GAMERS.DLL. /SEED:n, /NOSOUND, /AUTO
   (demonstration), /TEST (COM1).
+  Bataille de chars (CHARS.EXE) : realisation originale dans le genre
+  des jeux de chars en labyrinthe. Proteger le quartier general (bunker
+  au drapeau) et detruire les 20 chars ennemis de chaque niveau (4 a
+  l'ecran au plus) ; 24 niveaux, briques cassees quart par quart, acier,
+  eau, buissons, glace ; ennemis leger, rapide, a tir rapide et blinde ;
+  bonus etoile, bouclier, rempart, bombe, sablier et char. Duel en ligne
+  par le Serveur de jeux (Partie, Jouer en ligne : QG adverse ou 5 coups
+  au but). Fleches, Espace, P, Entree, F2 ; manette USB ; trois niveaux,
+  demonstration. /SEED:n, /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
@@ -2028,6 +2095,11 @@ Les bulles du marsien : le stick gauche ou la croix font courir le
 marsien, A ou la croix haut sautent, B ou X soufflent une bulle ; A
 rejoue apres la fin de la partie. La manette vibre quand un ennemi est
 pris ou aspire dans la soucoupe et quand le marsien perd une vie.
+
+Bataille de chars : la croix ou le stick gauche font rouler le char, A
+ou la gachette droite tirent, Menu met en pause, Affichage commence une
+nouvelle partie. La manette vibre quand le char ou le quartier general
+est touche, et un peu pour un ennemi detruit ou un bonus.
 
 GAMEPAD.DLL : une manette debranchee puis rebranchee (meme sur un
 autre port) reprend son numero au lieu d'en prendre un nouveau.
@@ -2544,6 +2616,12 @@ GAMENET.DLL (API des jeux) : GnLobby (boite Jouer en ligne), GnOpen,
 GnQuick, GnCreate, GnJoin, GnGo, GnInfo, GnSend, GnNext, GnChat,
 GnResult, GnTop, GnSyncStats, GnClose ; la connexion se fait dans une
 tache de la DLL, ensuite rien ne bloque la minuterie du jeu.
+Jeux en ligne (Partie -> Jouer en ligne...) : Blox, Bataille de chars
+(CHARS, temps reel), Bataille navale (BATTLE), Echecs (CHESS), Dames
+(CHECKERS), Puissance 4 (POWER4), Billard (BILLARD), Soccer (SOCCER,
+temps reel), Tic-Tac-Toe (TTT) et Backgammon (BACKGAM). Chaque jeu
+verifie ce qui arrive de l'adversaire ; le resultat va au serveur ; un
+adversaire qui quitte perd par forfait.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 

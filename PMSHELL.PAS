@@ -235,6 +235,8 @@ Const
   IC_TELEGRAM = 164; IC_TCPCFG = 165; IC_MAITMOTS = 166;
   { Outils reseau : Serveur de jeux (APPS/GAMESRV.PAS) }
   IC_GAMESRV = 167;
+  { Jeux : Bataille de chars (CHARS.PAS) }
+  IC_CHARS = 168;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1561,7 +1563,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO ') > 0 Then GameGenre := 5;
 End;
@@ -1853,10 +1855,13 @@ Begin
         If FileExists('C:\SOCCER.EXE') Then Dummy := NewItem(V, IC_SOCCER, OB_GAME, 'Soccer', 'C:\SOCCER.EXE');
         If FileExists('C:\747.EXE') Then Dummy := NewItem(V, IC_LOTO747, OB_GAME, '7/47', 'C:\747.EXE');
         If FileExists('C:\ANAGRAM.EXE') Then Dummy := NewItem(V, IC_ANAGRAM, OB_GAME, 'Anagramme', 'C:\ANAGRAM.EXE');
-        { Maitre des mots : mots croises contre l'ordinateur, essais limites
-          (MAITMOTS.PAS) }
+        { Maitre des mots : grille de mots croises a completer lettre par
+          lettre, 3 chances par grille, 3 indices par partie (MAITMOTS.PAS) }
         If FileExists('C:\MAITMOTS.EXE') Then
           Dummy := NewItem(V, IC_MAITMOTS, OB_GAME, 'Ma'#140'tre des mots', 'C:\MAITMOTS.EXE');
+        { Bataille de chars : chars vus de dessus, briques, acier, eau et
+          foret, base a defendre ; manette et jeu en ligne (CHARS.PAS) }
+        If FileExists('C:\CHARS.EXE') Then Dummy := NewItem(V, IC_CHARS, OB_GAME, 'Bataille de chars', 'C:\CHARS.EXE');
         If FileExists('C:\1942.EXE') Then Dummy := NewItem(V, IC_AVIA1942, OB_GAME, 'Aviation de 1942', 'C:\1942.EXE');
         If FileExists('C:\KENO.EXE') Then Dummy := NewItem(V, IC_KENO, OB_GAME, 'Keno', 'C:\KENO.EXE');
         If FileExists('C:\LODERUNN.EXE') Then
@@ -4655,6 +4660,29 @@ Begin
         GLn(Hps, X + 21, Y + 23, X + 25, Y + 23, CLR_BLACK); GLn(Hps, X + 23, Y + 23, X + 23, Y + 18, CLR_BLACK);
         GBox(Hps, X + 1, Y + 1, X + 30, Y + 4, CLR_BROWN, DRO_FILL);
         For K := 0 To 4 Do FBox(Hps, X + 2 + K * 6, Y + 4, X + 6 + K * 6, Y + 9, CLR_YELLOW, CLR_BROWN);
+      End;
+    IC_CHARS :
+      Begin
+        { Bataille de chars : mur de briques rouges en bas a gauche, char
+          jaune vu de dessus (chenilles grises, tourelle, canon vers le
+          haut), obus blanc au-dessus du canon }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BLACK, DRO_FILL);
+        For K := 0 To 2 Do
+        Begin
+          GBox(Hps, X + 1, Y + 2 + K * 4, X + 9, Y + 4 + K * 4, CLR_RED, DRO_FILL);
+          GLn(Hps, X + 4 + (K Mod 2) * 2, Y + 2 + K * 4, X + 4 + (K Mod 2) * 2, Y + 4 + K * 4, CLR_PALEGRAY);
+        End;
+        GBox(Hps, X + 11, Y + 4, X + 14, Y + 21, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 25, Y + 4, X + 28, Y + 21, CLR_DARKGRAY, DRO_FILL);
+        For K := 0 To 5 Do
+        Begin
+          GLn(Hps, X + 11, Y + 5 + K * 3, X + 14, Y + 5 + K * 3, CLR_BLACK);
+          GLn(Hps, X + 25, Y + 5 + K * 3, X + 28, Y + 5 + K * 3, CLR_BLACK);
+        End;
+        FBox(Hps, X + 15, Y + 6, X + 24, Y + 19, CLR_YELLOW, CLR_BROWN);
+        GDisc(Hps, X + 19, Y + 12, 3, CLR_BROWN);
+        GBox(Hps, X + 19, Y + 15, X + 20, Y + 25, CLR_BROWN, DRO_FILL);
+        GBox(Hps, X + 19, Y + 28, X + 20, Y + 29, CLR_WHITE, DRO_FILL);
       End;
     IC_GAMESTAT :
       Begin

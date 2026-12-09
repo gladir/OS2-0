@@ -90,7 +90,32 @@ Program SOCCER;
   en pause avec un message ; rebranchee, Menu, A ou P reprend. Reglages
   (en memoire) : utiliser la manette, vibrations, sensibilite lente,
   normale ou rapide, manette 1 a 4. Pendant une boite de message
-  (Modal), la minuterie ne fait rien et les vibrations sont coupees. }
+  (Modal), la minuterie ne fait rien et les vibrations sont coupees.
+
+  Jeu en ligne (Partie -> Jouer en ligne...) : GAMENET.DLL, chargee
+  seulement a ce moment, ouvre la boite du Serveur de jeux (GAMESRV) pour
+  un match amical a deux. La place 0 est l'hote : son poste calcule tout
+  le match (equipe 0, la sienne) ; la place 1 est l'invite (equipe 1) :
+  son poste ne calcule rien, il envoie ses commandes et dessine l'etat
+  recu. Paquets : 'H' equipe, tactique, style (les deux postes, au
+  debut ; l'hote attend celui de l'invite 5 s au plus) ; 'M' (hote) :
+  equipes, tactiques, styles, duree, niveau, peau et cheveux des 22
+  joueurs ; 'I' (invite, environ 12 par seconde et a chaque action) :
+  fleches tenues, Espace, X, tir (et sa force), Tab, stick de la
+  manette ; 'S' (hote, toutes les 80 ms) : etat, periode, chronometre,
+  score, statistiques, ballon, arbitre, 22 joueurs (position, vitesse,
+  direction, pas, action), joueur controle de l'invite, dernier son ;
+  'T' (hote, quand ils changent) : bandeau et barre d'etat. Sur l'hote,
+  les deux equipes sont humaines : la commande de l'invite est rangee a
+  part (Ctx*) et echangee avec celle de l'hote (NetCtx) le temps de son
+  pas (HumanStep, coups de pied arretes, plongeon au penalty). Pas de
+  pause, de Coupe ni de demonstration en ligne ; Nouveau match, Quitter
+  ou un autre reglage demandent d'abandonner (match perdu). Le match
+  continue meme si la fenetre n'est pas active (il n'est alors pas
+  dessine). Fin : chacun envoie son resultat (GnResult : buts, 0/1/2) puis
+  ferme ; depart de l'adversaire : victoire par forfait ; connexion
+  perdue : message et le match s'arrete ; une trame incoherente (taille,
+  etat, joueur, position hors du terrain) arrete aussi le match. }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -108,7 +133,7 @@ Const
   CLR_YELLOW = 6; CLR_DARKGRAY = 8; CLR_DARKBLUE = 9; CLR_DARKRED = 10; CLR_DARKGREEN = 12;
   CLR_DARKCYAN = 13; CLR_BROWN = 14; CLR_PALEGRAY = 15;
   { commandes }
-  CM_NEW = 101; CM_PAUSE = 102; CM_FRIENDLY = 103; CM_CUP = 104; CM_DEMO = 105; CM_QUIT = 106;
+  CM_NEW = 101; CM_PAUSE = 102; CM_FRIENDLY = 103; CM_CUP = 104; CM_DEMO = 105; CM_QUIT = 106; CM_ONLINE = 107;
   CM_TEAM = 120; CM_OPP = 130;
   CM_FORM = 140; CM_STYLE = 145;
   CM_DUR = 150; CM_LEVEL = 160; CM_OFFSIDE = 170; CM_SOUND = 171;
@@ -531,6 +556,194 @@ Begin
   Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
 End;
 
+{ ==================================================================== }
+{ Jeu en ligne : GAMENET.DLL (Serveur de jeux GAMESRV, protocole GNP/1) }
+{ ==================================================================== }
+
+
+Const
+  NET_DATA = $A0; NET_PEERLEFT = $93;
+
+Type
+  TNetB = Array[0..1023] Of Byte;
+
+Var
+  NetMod, NfLobby, NfSend, NfNext, NfInfo, NfResult, NfClose, NfPeer : LongInt;
+  Online, NetH, NetSlot : LongInt;
+  OppName : String;
+  NetBuf : TNetB;
+  NetInf : Array[0..8] Of LongInt;
+  InDlg : LongInt;
+  { soccer en ligne : NetSoc 0 hors ligne, 1 hote (place 0, il calcule le match), 2 invite }
+  NetSoc, NetPh, NetWait, NetEndT, NetSTick, NetISent, NetWas, NetGotH : LongInt;
+  NetGTeam, NetGForm, NetGStyle, NetPadT, NetTab, NetLastI, NetLastP : LongInt;
+  NetSndSeq, NetSndId, NetLastSeq, NetBanC : LongInt;
+  NetBan, NetBan2, NetMsgS : String;
+  NetStat : Array[0..63] Of Byte;
+  { commandes des deux equipes humaines (hote) : la commande "courante" est
+    dans Ctl, KeyT, SpaceDown... ; l'autre est rangee ici }
+  CtxCtl, CtxSpace, CtxX, CtxCharg, CtxPow, CtxPDX, CtxPDY, CtxPSp : Array[0..1] Of LongInt;
+  CtxKey : Array[0..1, 0..3] Of LongInt;
+  NetSavT : Array[0..3] Of LongInt;
+  NetAge, NetBusy, NetGoals, NetTN : LongInt;
+  NetEndMsg : String;
+
+{ appel d'une fonction de GAMENET.DLL par son adresse (quatre parametres
+  empiles, ESP remis en place apres l'appel) }
+Function NetCall(Fn, P1, P2, P3, P4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If Fn <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,P4
+      push eax
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,Fn
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  NetCall := R;
+End;
+
+Function NetProc(S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If DosQueryProcAddr(NetMod, 0, Z(S), LongInt(@A)) <> 0 Then A := 0;
+  NetProc := A;
+End;
+
+{ GAMENET.DLL n'est chargee qu'au premier "Jouer en ligne" : le jeu hors
+  ligne ne charge pas la pile TCP/IP }
+Procedure NetLoad;
+Var Fail : Array[0..63] Of Byte;
+Begin
+  NetMod := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('GAMENET'), LongInt(@NetMod)) <> 0 Then
+  Begin
+    NetMod := 0;
+    Exit;
+  End;
+  NfLobby := NetProc('GNLOBBY'); NfSend := NetProc('GNSEND'); NfNext := NetProc('GNNEXT');
+  NfInfo := NetProc('GNINFO'); NfResult := NetProc('GNRESULT'); NfClose := NetProc('GNCLOSE');
+  NfPeer := NetProc('GNPEERNAME');
+  If (NfLobby = 0) Or (NfSend = 0) Or (NfNext = 0) Or (NfInfo = 0) Or (NfClose = 0) Then NetMod := 0;
+End;
+
+{ paquet de jeu (NetBuf, N octets) a l'adversaire }
+Procedure NetPut(N : LongInt);
+Begin
+  If (Online = 0) Or (NetH = 0) Then Exit;
+  Dummy := NetCall(NfSend, NetH, 255, LongInt(@NetBuf), N);
+End;
+
+Procedure NetPut32(Ofs, V : LongInt);
+Begin
+  NetBuf[Ofs] := V And 255; NetBuf[Ofs + 1] := (V Shr 8) And 255;
+  NetBuf[Ofs + 2] := (V Shr 16) And 255; NetBuf[Ofs + 3] := (V Shr 24) And 255;
+End;
+
+Function NetGet32(Var B : TNetB; Ofs : LongInt) : LongInt;
+Begin
+  NetGet32 := B[Ofs] Or (B[Ofs + 1] Shl 8) Or (B[Ofs + 2] Shl 16) Or (B[Ofs + 3] Shl 24);
+End;
+
+{ fin de la partie en ligne : resultat au serveur (Outcome 0 perdu, 1
+  gagne, 2 nul ; -1 aucun), puis la connexion est fermee }
+Procedure NetClose(Outcome, Score : LongInt);
+Begin
+  If Online = 0 Then Exit;
+  If (Outcome >= 0) And (NfResult <> 0) Then Dummy := NetCall(NfResult, NetH, Score, Outcome, 0);
+  Dummy := NetCall(NfClose, NetH, 0, 0, 0);
+  NetH := 0; Online := 0;
+End;
+
+{ boite "Jouer en ligne" de GAMENET.DLL ; True quand l'adversaire est la
+  (NetSlot : ma place, 0 commence ; NetInf[5] : graine commune) }
+Function NetOpen(Id, Title : String) : Boolean;
+Var H, K : LongInt; B : Array[0..63] Of Byte;
+Begin
+  NetOpen := False;
+  If Online <> 0 Then Exit;
+  If NetMod = 0 Then NetLoad;
+  If NetMod = 0 Then
+  Begin
+    Dummy := WinMessageBox(HWND_DESKTOP, Frame, Z('Le jeu en ligne demande GAMENET.DLL et le r' + Chr(130) +
+                           'seau TCP/IP (composant R' + Chr(130) + 'seau de l''installation).'),
+                           Z2('Jouer en ligne'), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+    Exit;
+  End;
+  Inc(InDlg);
+  H := NetCall(NfLobby, Frame, Z(Id), Z2(Title), 2);
+  Dec(InDlg);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  If H <= 0 Then Exit;
+  FillChar(NetInf, SizeOf(NetInf), 0);
+  Dummy := NetCall(NfInfo, H, LongInt(@NetInf), 0, 0);
+  NetH := H; Online := 1;
+  NetSlot := NetInf[2] And 1;
+  OppName := 'Adversaire';
+  If NfPeer <> 0 Then
+  Begin
+    FillChar(B, SizeOf(B), 0);
+    If NetCall(NfPeer, H, 1 - NetSlot, LongInt(@B), 40) > 0 Then
+    Begin
+      OppName := '';
+      K := 0;
+      While (K < 24) And (B[K] <> 0) Do
+      Begin
+        OppName := OppName + Chr(B[K]);
+        Inc(K);
+      End;
+      If OppName = '' Then OppName := 'Adversaire';
+    End;
+  End;
+  NetOpen := True;
+End;
+
+{ trame suivante (jamais d'attente) : 0 rien, -1 connexion perdue, sinon
+  son type ; N : taille des donnees }
+Function NetNext(Var B : TNetB; Var N : LongInt) : LongInt;
+Var T : LongInt; Inf : Array[0..1] Of LongInt;
+Begin
+  NetNext := 0; N := 0;
+  If (Online = 0) Or (NetH = 0) Then Exit;
+  Inf[0] := 0; Inf[1] := -1;
+  T := NetCall(NfNext, NetH, LongInt(@B), 1024, LongInt(@Inf));
+  If T < 0 Then
+  Begin
+    Dummy := NetCall(NfClose, NetH, 0, 0, 0);
+    NetH := 0; Online := 0;
+    NetNext := -1;
+    Exit;
+  End;
+  N := Inf[0];
+  NetNext := T;
+End;
+
+{ mon equipe : 0 (hote ou hors ligne), 1 (invite) }
+Function NetMe : LongInt;
+Begin
+  If NetSoc = 2 Then NetMe := 1 Else NetMe := 0;
+End;
+
+{ ligne d'etat du match en ligne quand le jeu n'a rien a dire }
+Function NetIdle : String;
+Begin
+  NetIdle := 'En ligne contre ' + OppName + ' : vous jouez ' + TName[TeamId[NetMe]] +
+             ' (fl' + Chr(138) + 'ches, Espace, X, Entr' + Chr(130) + 'e, Tab).';
+End;
+
 { journal : port serie COM1 (mode /TEST) }
 Procedure Log(S : String);
 Var I, C : LongInt;
@@ -694,6 +907,10 @@ End;
 Procedure PlaySnd(N : LongInt);
 Var T : LongInt;
 Begin
+  If NetSoc = 1 Then
+  Begin
+    NetSndSeq := (NetSndSeq + 1) And 255; NetSndId := N;
+  End;
   If (SoundOn = 0) Or (TestMode <> 0) Or (SndLen[N] = 0) Or (MdmFn = 0) Then Exit;
   T := SndNow;
   If (SndPri[N] < SndCur) And (T < SndEnd) And (T >= SndEnd - 60000) Then Exit;
@@ -1215,11 +1432,34 @@ End;
 Function IsHuman(P : LongInt) : Boolean;
 Begin
   IsHuman := (AutoAll = 0) And (TeamOf(P) = Human) And (P = Ctl);
+  { en ligne : le joueur controle de l'autre equipe humaine }
+  If (NetSoc = 1) And (AutoAll = 0) And (TeamOf(P) <> Human) And (P = CtxCtl[TeamOf(P)]) Then IsHuman := True;
 End;
 
 Function HumanTeam(T : LongInt) : Boolean;
 Begin
   HumanTeam := (AutoAll = 0) And (T = Human);
+  If NetSoc = 1 Then HumanTeam := (T = 0) Or (T = 1);
+End;
+
+{ joueur controle de l'equipe humaine T }
+Function CtlOf(T : LongInt) : LongInt;
+Begin
+  If T = Human Then CtlOf := Ctl Else If NetSoc = 1 Then CtlOf := CtxCtl[T] Else CtlOf := -1;
+End;
+
+{ en ligne (hote) : la commande courante devient celle de l'equipe T }
+Procedure NetCtx(T : LongInt);
+Var K : LongInt;
+Begin
+  If (NetSoc <> 1) Or (T = Human) Or (T < 0) Or (T > 1) Then Exit;
+  CtxCtl[Human] := Ctl; CtxSpace[Human] := SpaceDown; CtxX[Human] := XDown; CtxCharg[Human] := Charging;
+  CtxPow[Human] := ShootPow; CtxPDX[Human] := PadDX; CtxPDY[Human] := PadDY; CtxPSp[Human] := PadSp;
+  For K := 0 To 3 Do CtxKey[Human, K] := KeyT[K];
+  Human := T;
+  Ctl := CtxCtl[T]; SpaceDown := CtxSpace[T]; XDown := CtxX[T]; Charging := CtxCharg[T];
+  ShootPow := CtxPow[T]; PadDX := CtxPDX[T]; PadDY := CtxPDY[T]; PadSp := CtxPSp[T];
+  For K := 0 To 3 Do KeyT[K] := CtxKey[T, K];
 End;
 
 { dans la surface de reparation que defend l'equipe T }
@@ -2045,9 +2285,9 @@ Begin
         B2 := P; D2 := D;
       End;
     End;
-    If HumanTeam(T) And (Ctl >= 0) Then
+    If HumanTeam(T) And (CtlOf(T) >= 0) Then
     Begin
-      If B1 = Ctl Then Cover[T] := B2 Else Cover[T] := B1;
+      If B1 = CtlOf(T) Then Cover[T] := B2 Else Cover[T] := B1;
     End
     Else
     Begin
@@ -2319,7 +2559,7 @@ Begin
     Px[P] := Px[P] + Vx[P]; Py[P] := Py[P] + Vy[P];
     Px[P] := Clamp(Px[P], X0 - 3 * MF, X1 + 3 * MF);
     Py[P] := Clamp(Py[P], Y0 - 3 * MF, Y1 + 3 * MF);
-    If (Abs(Vx[P]) + Abs(Vy[P]) > 60) And Not ((P = Ctl) And IsHuman(P) And (Own <> P)) Then
+    If (Abs(Vx[P]) + Abs(Vy[P]) > 60) And Not (IsHuman(P) And (Own <> P)) Then
       Dir[P] := DirOf(Vx[P], Vy[P]);
     If (Own = P) And IsHuman(P) And (Abs(Vx[P]) + Abs(Vy[P]) > 60) Then Dir[P] := DirOf(Vx[P], Vy[P]);
     Phase[P] := Phase[P] + 1 + (Abs(Vx[P]) + Abs(Vy[P])) Div 300;
@@ -2524,7 +2764,7 @@ Begin
     ChalCD[P] := 30;
     Pr := 28 + (RateOf(T) - RateOf(1 - T)) Div 2 + DefBonus(T);
     If Not HumanTeam(T) Then Pr := Pr + (Level - 1) * 8;
-    If HumanTeam(1 - T) And (Q = Ctl) Then Pr := Pr - 6;
+    If HumanTeam(1 - T) And (Q = CtlOf(1 - T)) Then Pr := Pr - 6;
     If Role[P] = 0 Then Pr := Pr + 30;
     If Rnd(100) < Pr Then
     Begin
@@ -2679,6 +2919,7 @@ End;
 
 Procedure HumanHint;
 Begin
+  If NetSoc <> 0 Then Exit;        { en ligne : pas d'aide (le message irait aux deux postes) }
   If (RType = R_PENALTY) And HumanTeam(1 - RTeam) Then
     Msg := 'Penalty contre vous : tenez une fl' + Chr(138) + 'che (gauche ou droite) au moment du tir.';
   If (RType = R_PENALTY) And HumanTeam(1 - RTeam) And PadReady Then
@@ -2706,8 +2947,18 @@ Begin
   End;
 End;
 
+{ cote tenu par l'equipe humaine T (plongeon du gardien au penalty) }
+Function KeySideOf(T : LongInt) : LongInt;
+Var H0 : LongInt;
+Begin
+  H0 := Human;
+  NetCtx(T);
+  KeySideOf := KeySide;
+  NetCtx(H0);
+End;
+
 Procedure SetupRestart;
-Var P, T, D, X, Y, K, Gx, Gy, N : LongInt;
+Var P, T, D, X, Y, K, Gx, Gy, N, H0 : LongInt;
 Begin
   State := S_SET; SetT := 0; Own := -1;
   Bvx := 0; Bvy := 0; Bvz := 0; Bz := 0;
@@ -2824,10 +3075,18 @@ Begin
   End;
   If Taker < 0 Then Taker := T * 11;
   Own := -1;
+  H0 := Human;
+  NetCtx(T);
   If HumanTeam(T) And (Role[Taker] <> 0) Then Ctl := Taker
   Else If HumanTeam(T) And (RType = R_GOALKICK) Then Ctl := Taker;
   If (Not HumanTeam(T)) And (AutoAll = 0) And (Ctl >= 0) And (Period <> 5) Then HumanSwitch(True);
   SpaceDown := 0; XDown := 0; Charging := 0; ShootPow := 0;
+  If NetSoc = 1 Then
+  Begin
+    NetCtx(1 - T);
+    SpaceDown := 0; XDown := 0; Charging := 0; ShootPow := 0;
+  End;
+  NetCtx(H0);
   Msg := Banner;
   If Banner2 <> '' Then Msg := Banner + ' : ' + Banner2;
   HumanHint;
@@ -2937,7 +3196,7 @@ Begin
         Shoot(P, Power, SideK);
         { plongeon du gardien }
         G := (1 - T) * 11;
-        If HumanTeam(1 - T) Then Dv := KeySide Else
+        If HumanTeam(1 - T) Then Dv := KeySideOf(1 - T) Else
         Begin
           Dv := Rnd(10);
           If Dv < 4 Then Dv := -1 Else If Dv < 8 Then Dv := 1 Else Dv := 0;
@@ -3390,7 +3649,15 @@ Begin
   ComputeChasers;
   HumanStep;
   TeamAI(0);
-  TeamAI(1);
+  If NetSoc = 1 Then
+  Begin
+    { en ligne (hote) : le pas de l'invite (equipe 1) avec sa commande }
+    NetCtx(1);
+    HumanStep;
+    TeamAI(1);
+    NetCtx(0);
+  End
+  Else TeamAI(1);
   If State <> S_PLAY Then Exit;
   Challenges;
   If State <> S_PLAY Then Exit;
@@ -3430,7 +3697,12 @@ Begin
     S_SET :
       Begin
         If (Period < 5) And (PerTick >= PerLimit) And (RType <> R_PENALTY) Then EndPeriod
-        Else SetStep;
+        Else
+        Begin
+          NetCtx(RTeam);
+          SetStep;
+          NetCtx(0);
+        End;
         { le chronometre part au coup d'envoi }
         If (Period < 5) And (State = S_SET) And (RType <> R_KICKOFF) Then Inc(PerTick);
       End;
@@ -3501,6 +3773,11 @@ Begin
   If TRate[OppTeam] >= TRate[MyTeam] + 3 Then Style[1] := 0
   Else If TRate[OppTeam] + 6 <= TRate[MyTeam] Then Style[1] := 2
   Else Style[1] := 1;
+  If NetSoc = 1 Then
+  Begin
+    { en ligne : tactique et style choisis par l'invite }
+    Form[1] := NetGForm; Style[1] := NetGStyle;
+  End;
   If AutoAll <> 0 Then
   Begin
     Form[0] := Rnd(NForm); Style[0] := Rnd(3);
@@ -3531,6 +3808,14 @@ Begin
   CamX := CXf Div F - VW Div 2; CamY := CYf Div F - VH Div 2;
   CamL := CamX; CamT := CamY;
   If AutoAll = 0 Then HumanSwitch(True);
+  If NetSoc = 1 Then
+  Begin
+    CtxCtl[1] := -1; CtxSpace[1] := 0; CtxX[1] := 0; CtxCharg[1] := 0; CtxPow[1] := 0; CtxPSp[1] := 0;
+    For K := 0 To 3 Do CtxKey[1, K] := 0;
+    NetCtx(1);
+    HumanSwitch(True);
+    NetCtx(0);
+  End;
   If Cup <> 0 Then
     Stop(R_KICKOFF, KickOffTeam, CXf, CYf, 75, RoundName(CupRound), TName[MyTeam] + ' - ' + TName[OppTeam], C_YELLOW)
   Else
@@ -4061,7 +4346,11 @@ Begin
   { tableau d'affichage }
   FBar(PnX, 38, PnX + PW - 1, 104, CLR_BLACK);
   Edge(PnX, 38, PnX + PW - 1, 104, CLR_DARKGRAY, CLR_WHITE);
-  If (AutoAll = 0) Then
+  If NetSoc = 2 Then
+  Begin
+    C0 := CLR_WHITE; C1 := CLR_YELLOW;
+  End
+  Else If (AutoAll = 0) Then
   Begin
     C0 := CLR_YELLOW; C1 := CLR_WHITE;
   End
@@ -4080,7 +4369,8 @@ Begin
   OutC(83, S, CLR_PALEGRAY, CLR_BLACK);
   { radar et informations }
   Edge(PnX - 1, RY0 - 1, PnX + RW, RY0 + RH, CLR_DARKGRAY, CLR_WHITE);
-  If AutoAll <> 0 Then S := 'D' + Chr(130) + 'mo' Else If Cup <> 0 Then S := 'Coupe' Else S := 'Amical';
+  If AutoAll <> 0 Then S := 'D' + Chr(130) + 'mo' Else If NetSoc <> 0 Then S := 'En ligne'
+  Else If Cup <> 0 Then S := 'Coupe' Else S := 'Amical';
   OutTxt(PnX + 80, RY0, S, CLR_DARKBLUE, CLR_PALEGRAY);
   If (Cup <> 0) And (AutoAll = 0) Then
   Begin
@@ -4093,8 +4383,8 @@ Begin
     OutTxt(PnX + 80, RY0 + 16, S, CLR_DARKBLUE, CLR_PALEGRAY);
   End;
   OutTxt(PnX + 80, RY0 + 36, 'Tactique', CLR_DARKGRAY, CLR_PALEGRAY);
-  OutTxt(PnX + 80, RY0 + 52, FormName[Form[0]], CLR_BLACK, CLR_PALEGRAY);
-  Case Style[0] Of
+  OutTxt(PnX + 80, RY0 + 52, FormName[Form[NetMe]], CLR_BLACK, CLR_PALEGRAY);
+  Case Style[NetMe] Of
     0 : S := 'Offensive';
     1 : S := 'Equilibr' + Chr(130) + 'e';
   Else
@@ -4137,7 +4427,12 @@ Procedure DrawStatus;
 Begin
   FBar(0, CH - 22, CW - 1, CH - 1, CLR_PALEGRAY);
   Edge(2, CH - 21, CW - 3, CH - 2, CLR_DARKGRAY, CLR_WHITE);
-  OutTxt(8, CH - 19, Copy(Msg, 1, (CW - 16) Div 8), CLR_BLACK, CLR_PALEGRAY);
+  If (NetSoc <> 0) And (Msg = '') And (NetPh = 0) Then
+    OutTxt(8, CH - 19, Copy(NetIdle, 1, (CW - 16) Div 8), CLR_BLACK, CLR_PALEGRAY)
+  Else If (NetSoc <> 0) And (NetPh <> 0) Then
+    OutTxt(8, CH - 19, 'En ligne contre ' + OppName + ' : le match va commencer...', CLR_BLACK, CLR_PALEGRAY)
+  Else
+    OutTxt(8, CH - 19, Copy(Msg, 1, (CW - 16) Div 8), CLR_BLACK, CLR_PALEGRAY);
 End;
 
 Procedure PaintAll(H : LongInt);
@@ -4199,9 +4494,580 @@ End;
   mais le chronometre garde sa cadence }
 Procedure PadPoll; Forward;
 
+{ image du match : vue, radar (une fois sur deux), panneau si besoin }
+Procedure ShowFrame;
+Begin
+  UpdateCam;
+  RenderView;
+  RadarOn := 1 - RadarOn;
+  If RadarOn <> 0 Then RenderRadar;
+  Hps := WinGetPS(Client);
+  If Hps = 0 Then Exit;
+  BlitView(Hps);
+  If RadarOn <> 0 Then BlitRadar(Hps);
+  Dummy := WinReleasePS(Hps);
+  If ((PanelDirty <> 0) And (Tick - LastPanel >= 4)) Or (Tick - LastPanel >= 125) Or (Tick < LastPanel) Then
+    PanelOnly;
+End;
+
+{ ==================================================================== }
+{ Match en ligne : l'hote calcule, l'invite envoie ses commandes        }
+{ ==================================================================== }
+
+Procedure NPut16(Ofs, V : LongInt);
+Begin
+  NetBuf[Ofs] := V And 255; NetBuf[Ofs + 1] := (V Shr 8) And 255;
+End;
+
+Function NGet16(Var B : TNetB; Ofs : LongInt) : LongInt;
+Begin
+  NGet16 := S16(B[Ofs] Or (B[Ofs + 1] Shl 8));
+End;
+
+
+{ fin du match en ligne : resultat au serveur, retour hors ligne ; la
+  boite de message est montree a la fin de NetTick }
+Procedure NetEnd(Why : String; Oc : LongInt);
+Var Me : LongInt;
+Begin
+  Me := NetMe;
+  If NetSoc = 1 Then NetCtx(0);
+  If Oc >= 0 Then NetClose(Oc, Score[Me]) Else NetClose(-1, 0);
+  Online := 0; NetH := 0;
+  NetSoc := 0; Human := 0; Ctl := -1;
+  MyTeam := NetSavT[0]; OppTeam := NetSavT[1]; MyForm := NetSavT[2]; MyStyle := NetSavT[3];
+  If State <> S_OVER Then
+  Begin
+    State := S_OVER; Own := -1;
+    If Oc = 1 Then
+    Begin
+      Winner := Me;
+      Banner := 'VICTOIRE'; Banner2 := 'par forfait'; BannerC := C_YELLOW; BannerT := 1000000;
+    End
+    Else
+    Begin
+      Winner := -1;
+      Banner := 'MATCH ARRETE'; Banner2 := ''; BannerC := C_WHITE; BannerT := 1000000;
+    End;
+  End;
+  Msg := Why;
+  NetEndMsg := Why;
+  PanelDirty := 1;
+End;
+
+Procedure NetBad(What : String);
+Begin
+  NetEnd('Trame incoh' + Chr(130) + 'rente (' + What + ') re' + Chr(135) + 'ue de ' + OppName +
+         ' : le match s''arr' + Chr(136) + 'te.', -1);
+End;
+
+{ fin normale (coup de sifflet final) }
+Procedure NetFinal;
+Var Me, Oc : LongInt; S : String;
+Begin
+  Me := NetMe;
+  If Winner = Me Then
+  Begin
+    Oc := 1; S := 'Vous gagnez !';
+  End
+  Else If Winner < 0 Then
+  Begin
+    Oc := 2; S := 'Match nul.';
+  End
+  Else
+  Begin
+    Oc := 0; S := 'Vous perdez.';
+  End;
+  NetEnd('Fin du match en ligne contre ' + OppName + ' : ' + ScoreStr + '. ' + S, Oc);
+End;
+
+{ hote : etat du match ('S', 352 octets) }
+Procedure NetSendS;
+Var P, K, O : LongInt;
+Begin
+  NetBuf[0] := Ord('S');
+  NetBuf[1] := State; NetBuf[2] := Period; NetBuf[3] := RType; NetBuf[4] := RTeam;
+  NetBuf[5] := (AimDir + 1) And 255;
+  NetBuf[6] := Score[0] And 255; NetBuf[7] := Score[1] And 255;
+  NetPut32(8, PerTick);
+  NetBuf[12] := MinL(MaxL(BannerT, 0), 255);
+  NetBuf[13] := NetSndSeq And 255; NetBuf[14] := NetSndId And 255;
+  NetBuf[15] := (CtxCtl[1] + 1) And 255; NetBuf[16] := (Ctl + 1) And 255; NetBuf[17] := (Own + 1) And 255;
+  NPut16(18, Bx Div 16); NPut16(20, By Div 16); NPut16(22, Bz Div 16);
+  NPut16(24, Bvx); NPut16(26, Bvy); NPut16(28, Bvz);
+  NPut16(30, RefX Div 16); NPut16(32, RefY Div 16); NPut16(34, RefVx); NPut16(36, RefVy);
+  NetBuf[38] := RefDir And 7; NetBuf[39] := RefPh And 255;
+  For K := 0 To 1 Do
+  Begin
+    NetBuf[40 + K] := Shots[K] And 255; NetBuf[42 + K] := OnTarget[K] And 255;
+    NetBuf[44 + K] := Corners[K] And 255; NetBuf[46 + K] := Fouls[K] And 255;
+    NetBuf[48 + K] := Yellows[K] And 255; NetBuf[50 + K] := Reds[K] And 255;
+    NetBuf[52 + K] := Offsides[K] And 255;
+    NetPut32(54 + K * 4, PossT[K]);
+    NetBuf[63 + K] := PenScore[K] And 255; NetBuf[65 + K] := PenTaken[K] And 255;
+    For O := 0 To 9 Do NetBuf[67 + K * 10 + O] := (PenRes[K, O] + 1) And 255;
+  End;
+  NetBuf[62] := (Winner + 1) And 255;
+  For P := 0 To NP - 1 Do
+  Begin
+    O := 88 + P * 12;
+    NPut16(O, Px[P] Div 16); NPut16(O + 2, Py[P] Div 16); NPut16(O + 4, Vx[P]); NPut16(O + 6, Vy[P]);
+    NetBuf[O + 8] := Dir[P] And 7; NetBuf[O + 9] := Phase[P] And 255; NetBuf[O + 10] := Act[P] And 255;
+    NetBuf[O + 11] := (Sent[P] And 1) Or ((Yel[P] And 3) Shl 1);
+  End;
+  NetPut(352);
+End;
+
+{ hote : bandeau, barre d'etat et buts ('T'), quand ils changent }
+Procedure NetPutS(S : String);
+Var J : LongInt;
+Begin
+  NetBuf[NetTN] := Length(S); Inc(NetTN);
+  For J := 1 To Length(S) Do
+  Begin
+    NetBuf[NetTN] := Ord(S[J]); Inc(NetTN);
+  End;
+End;
+
+Procedure NetSendT;
+Var N, K, G : LongInt;
+Begin
+  If (Banner = NetBan) And (Banner2 = NetBan2) And (Msg = NetMsgS) And (BannerC = NetBanC) And (NGoals = NetGoals) Then
+    Exit;
+  NetBan := Banner; NetBan2 := Banner2; NetMsgS := Msg; NetBanC := BannerC; NetGoals := NGoals;
+  NetBuf[0] := Ord('T'); NetBuf[1] := BannerC And 255;
+  NetTN := 2;
+  NetPutS(Banner); NetPutS(Banner2); NetPutS(Msg);
+  N := NetTN;
+  G := MinL(MaxL(NGoals, 0), 31);
+  NetBuf[N] := G; Inc(N);
+  For K := 0 To G - 1 Do
+  Begin
+    NetBuf[N] := GoalMin[K] And 255; NetBuf[N + 1] := GoalNum[K] And 255; NetBuf[N + 2] := GoalTeam[K] And 1;
+    N := N + 3;
+  End;
+  NetPut(N);
+End;
+
+{ hote : debut du match (equipe, tactique et style de l'invite recus) }
+Procedure NetBegin;
+Var P : LongInt;
+Begin
+  If NetGotH = 0 Then
+  Begin
+    NetGTeam := (MyTeam + 1) Mod NTeams; NetGForm := 0; NetGStyle := 1;
+  End;
+  If NetGTeam = MyTeam Then NetGTeam := (MyTeam + 1) Mod NTeams;
+  OppTeam := NetGTeam; Cup := 0; AutoAll := 0;
+  NewMatch;
+  NetPh := 0; NetEndT := 0; NetSTick := 0;
+  NetBan := #1; NetGoals := -1;
+  NetBuf[0] := Ord('M');
+  NetBuf[1] := TeamId[0]; NetBuf[2] := TeamId[1]; NetBuf[3] := Form[0]; NetBuf[4] := Form[1];
+  NetBuf[5] := Style[0]; NetBuf[6] := Style[1]; NetBuf[7] := HalfMin; NetBuf[8] := Level; NetBuf[9] := OffsideOn And 1;
+  For P := 0 To NP - 1 Do
+  Begin
+    NetBuf[10 + P] := Skin[P]; NetBuf[32 + P] := Hair[P];
+  End;
+  NetPut(54);
+  Redraw;
+End;
+
+{ invite : le match commence ('M') }
+Procedure NetGotM(Var B : TNetB; N : LongInt);
+Var P, K : LongInt;
+Begin
+  If (N <> 54) Or (B[1] >= NTeams) Or (B[2] >= NTeams) Or (B[3] >= NForm) Or (B[4] >= NForm) Or (B[5] > 2) Or
+     (B[6] > 2) Or (B[8] > 2) Or (B[9] > 1) Or Not (B[7] In [2, 4, 6, 10]) Then
+  Begin
+    NetBad('d' + Chr(130) + 'but du match');
+    Exit;
+  End;
+  For K := 10 To 53 Do
+    If B[K] > 2 Then
+    Begin
+      NetBad('joueurs');
+      Exit;
+    End;
+  MyTeam := B[1]; OppTeam := B[2]; MyForm := B[3]; MyStyle := B[5];
+  HalfMin := B[7]; Level := B[8]; OffsideOn := B[9];
+  Cup := 0; AutoAll := 0;
+  NewMatch;
+  Form[1] := B[4]; Style[1] := B[6];
+  SetupPlayers;
+  For P := 0 To NP - 1 Do
+  Begin
+    Skin[P] := B[10 + P]; Hair[P] := B[32 + P];
+  End;
+  MyTeam := NetSavT[0]; OppTeam := NetSavT[1]; MyForm := NetSavT[2]; MyStyle := NetSavT[3];
+  NetPh := 0; NetAge := 0; NetLastSeq := -1; NetSTick := 0;
+  Msg := '';
+  Redraw;
+End;
+
+{ invite : etat du match ('S') }
+Procedure NetGotS(Var B : TNetB; N : LongInt);
+Var P, O, K, V, Ch : LongInt;
+Begin
+  If (N <> 352) Or (B[1] > 3) Or (B[2] < 1) Or (B[2] > 5) Or (B[3] > 6) Or (B[4] > 1) Or (B[5] > 8) Or
+     (B[15] > NP) Or (B[16] > NP) Or (B[17] > NP) Or (B[38] > 7) Or (B[62] > 2) Then
+  Begin
+    NetBad('' + Chr(130) + 'tat');
+    Exit;
+  End;
+  For P := 0 To NP - 1 Do
+  Begin
+    O := 88 + P * 12;
+    If (NGet16(B, O) < -200) Or (NGet16(B, O) > WW * 16 + 200) Or (NGet16(B, O + 2) < -200) Or
+       (NGet16(B, O + 2) > WH * 16 + 200) Or (B[O + 8] > 7) Or (B[O + 10] > 4) Then
+    Begin
+      NetBad('joueur');
+      Exit;
+    End;
+  End;
+  If (NGet16(B, 18) < -400) Or (NGet16(B, 18) > WW * 16 + 400) Or (NGet16(B, 20) < -400) Or
+     (NGet16(B, 20) > WH * 16 + 400) Then
+  Begin
+    NetBad('ballon');
+    Exit;
+  End;
+  Ch := 0;
+  If (State <> B[1]) Or (Period <> B[2]) Or (Score[0] <> B[6]) Or (Score[1] <> B[7]) Then Ch := 1;
+  State := B[1]; Period := B[2]; RType := B[3]; RTeam := B[4]; AimDir := B[5] - 1;
+  Score[0] := B[6]; Score[1] := B[7];
+  PerTick := NetGet32(B, 8);
+  If (PerTick < 0) Or (PerTick > 1000000) Then PerTick := 0;
+  BannerT := B[12];
+  If B[12] = 255 Then BannerT := 1000000;
+  If B[13] <> NetLastSeq Then
+  Begin
+    If (NetLastSeq >= 0) And (B[14] < 16) Then PlaySnd(B[14]);
+    NetLastSeq := B[13];
+  End;
+  Ctl := B[15] - 1; Own := B[17] - 1;
+  Bx := NGet16(B, 18) * 16; By := NGet16(B, 20) * 16; Bz := NGet16(B, 22) * 16;
+  Bvx := NGet16(B, 24); Bvy := NGet16(B, 26); Bvz := NGet16(B, 28);
+  RefX := NGet16(B, 30) * 16; RefY := NGet16(B, 32) * 16; RefVx := NGet16(B, 34); RefVy := NGet16(B, 36);
+  RefDir := B[38]; RefPh := B[39];
+  For K := 0 To 1 Do
+  Begin
+    V := B[40 + K] + B[42 + K] + B[44 + K] + B[46 + K] + B[48 + K] + B[50 + K] + B[52 + K];
+    If V <> Shots[K] + OnTarget[K] + Corners[K] + Fouls[K] + Yellows[K] + Reds[K] + Offsides[K] Then Ch := 1;
+    Shots[K] := B[40 + K]; OnTarget[K] := B[42 + K]; Corners[K] := B[44 + K]; Fouls[K] := B[46 + K];
+    Yellows[K] := B[48 + K]; Reds[K] := B[50 + K]; Offsides[K] := B[52 + K];
+    PossT[K] := NetGet32(B, 54 + K * 4);
+    If (PenScore[K] <> B[63 + K]) Or (PenTaken[K] <> B[65 + K]) Then Ch := 1;
+    PenScore[K] := B[63 + K]; PenTaken[K] := B[65 + K];
+    For O := 0 To 9 Do PenRes[K, O] := B[67 + K * 10 + O] - 1;
+  End;
+  Winner := B[62] - 1;
+  For P := 0 To NP - 1 Do
+  Begin
+    O := 88 + P * 12;
+    Px[P] := NGet16(B, O) * 16; Py[P] := NGet16(B, O + 2) * 16; Vx[P] := NGet16(B, O + 4); Vy[P] := NGet16(B, O + 6);
+    Dir[P] := B[O + 8]; Phase[P] := B[O + 9]; Act[P] := B[O + 10];
+    Sent[P] := B[O + 11] And 1; Yel[P] := (B[O + 11] Shr 1) And 3;
+  End;
+  NetAge := 0;
+  If Ch <> 0 Then PanelDirty := 1;
+  If State = S_OVER Then NetFinal;
+End;
+
+{ invite : bandeau, barre d'etat, buts ('T') }
+Procedure NetGotT(Var B : TNetB; N : LongInt);
+Var I, K, L : LongInt; S : Array[0..2] Of String;
+Begin
+  If N < 6 Then Begin NetBad('texte'); Exit; End;
+  I := 2;
+  For K := 0 To 2 Do
+  Begin
+    L := B[I]; Inc(I);
+    If I + L > N Then Begin NetBad('texte'); Exit; End;
+    S[K] := '';
+    While L > 0 Do
+    Begin
+      If (B[I] >= 32) Then S[K] := S[K] + Chr(B[I]);
+      Inc(I); Dec(L);
+    End;
+  End;
+  If I >= N Then Begin NetBad('buts'); Exit; End;
+  L := B[I]; Inc(I);
+  If (L > 31) Or (I + L * 3 > N) Then Begin NetBad('buts'); Exit; End;
+  Banner := S[0]; Banner2 := S[1]; Msg := S[2]; BannerC := B[1] And 63;
+  NGoals := L;
+  For K := 0 To L - 1 Do
+  Begin
+    GoalMin[K] := B[I]; GoalNum[K] := B[I + 1]; GoalTeam[K] := B[I + 2] And 1;
+    I := I + 3;
+  End;
+  PanelDirty := 1;
+End;
+
+{ hote : commandes de l'invite ('I') }
+Procedure NetGotI(Var B : TNetB; N : LongInt);
+Var K, F : LongInt;
+Begin
+  If N <> 12 Then Begin NetBad('commandes'); Exit; End;
+  For K := 0 To 3 Do CtxKey[1, K] := MinL(B[1 + K], 20);
+  F := B[5];
+  If (F And 1) <> 0 Then CtxSpace[1] := 2;
+  If (F And 2) <> 0 Then CtxX[1] := 2;
+  If (F And 4) <> 0 Then
+  Begin
+    CtxCharg[1] := 2; CtxPow[1] := MinL(B[6], 25);
+  End;
+  CtxPDX[1] := Clamp(NGet16(B, 7), -1000, 1000); CtxPDY[1] := Clamp(NGet16(B, 9), -1000, 1000);
+  CtxPSp[1] := MinL(B[11], 100);
+  NetPadT := 12;
+  If ((F And 8) <> 0) And (State = S_PLAY) Then
+  Begin
+    NetCtx(1);
+    HumanSwitch(True);
+    NetCtx(0);
+  End;
+End;
+
+{ invite : mes commandes ('I') }
+Procedure NetSendI(Force : Boolean);
+Var K, F : LongInt;
+Begin
+  F := 0;
+  If SpaceDown = 2 Then Begin F := F Or 1; SpaceDown := 1; End;
+  If XDown = 2 Then Begin F := F Or 2; XDown := 1; End;
+  If Charging = 2 Then Begin F := F Or 4; Charging := 0; End;
+  If NetTab <> 0 Then Begin F := F Or 8; NetTab := 0; End;
+  If (F = 0) And Not Force Then Exit;
+  NetBuf[0] := Ord('I');
+  For K := 0 To 3 Do NetBuf[1 + K] := MinL(MaxL(KeyT[K], 0), 255);
+  NetBuf[5] := F; NetBuf[6] := MinL(MaxL(ShootPow, 0), 255);
+  If (F And 4) <> 0 Then ShootPow := 0;
+  NPut16(7, PadDX); NPut16(9, PadDY); NetBuf[11] := MinL(MaxL(PadSp, 0), 100);
+  NetPut(12);
+End;
+
+{ trames recues (16 au plus par tic, jamais d'attente) }
+Procedure NetRecv;
+Var K, T, N : LongInt; B : TNetB;
+Begin
+  For K := 1 To 16 Do
+  Begin
+    If NetSoc = 0 Then Exit;
+    T := NetNext(B, N);
+    If T = 0 Then Exit;
+    If T < 0 Then
+    Begin
+      NetEnd('Connexion au serveur de jeux perdue : le match s''arr' + Chr(136) + 'te.', -1);
+      Exit;
+    End;
+    If T = NET_PEERLEFT Then
+    Begin
+      If (NetSoc = 1) And (NetPh = 0) And (State = S_OVER) Then Continue;
+      NetEnd(OppName + ' a quitt' + Chr(130) + ' le match : vous gagnez par forfait.', 1);
+      Exit;
+    End;
+    If (T <> NET_DATA) Or (N < 1) Then Continue;
+    Case Chr(B[0]) Of
+      'H' :
+        If (NetSoc = 1) And (NetPh = 1) And (N >= 4) Then
+        Begin
+          If (B[1] < NTeams) Then NetGTeam := B[1] Else NetGTeam := (MyTeam + 1) Mod NTeams;
+          If B[2] < NForm Then NetGForm := B[2] Else NetGForm := 0;
+          If B[3] < 3 Then NetGStyle := B[3] Else NetGStyle := 1;
+          NetGotH := 1;
+        End;
+      'M' : If (NetSoc = 2) And (NetPh = 1) Then NetGotM(B, N);
+      'S' : If (NetSoc = 2) And (NetPh = 0) Then NetGotS(B, N);
+      'T' : If (NetSoc = 2) And (NetPh = 0) Then NetGotT(B, N);
+      'I' : If (NetSoc = 1) And (NetPh = 0) Then NetGotI(B, N);
+      'O' :
+        Begin
+          NetEnd(OppName + ' abandonne : vous gagnez le match en ligne !', 1);
+          Exit;
+        End;
+    End;
+  End;
+End;
+
+{ un pas (40 ms) de l'hote }
+Procedure NetHostStep;
+Var K : LongInt;
+Begin
+  For K := 0 To 3 Do
+    If CtxKey[1, K] > 0 Then Dec(CtxKey[1, K]);
+  If NetPadT > 0 Then
+  Begin
+    Dec(NetPadT);
+    If NetPadT = 0 Then CtxPSp[1] := 0;
+  End;
+  If NetPh = 1 Then
+  Begin
+    Inc(NetWait);
+    If (NetGotH <> 0) Or (NetWait > 125) Then NetBegin;
+    Exit;
+  End;
+  GameStep;
+  { fin : l'etat final part encore 2 s, puis le resultat }
+  If State = S_OVER Then Inc(NetEndT);
+  Inc(NetSTick);
+  If (NetSTick And 1) = 0 Then
+  Begin
+    NetSendT;
+    NetSendS;
+  End;
+  If NetEndT >= 50 Then NetFinal;
+End;
+
+{ un pas de l'invite : rien n'est calcule, les objets avancent selon leur
+  vitesse en attendant l'etat suivant }
+Procedure NetGuestStep;
+Var P : LongInt;
+Begin
+  If NetPh = 1 Then Exit;
+  Inc(Tick);
+  If (BannerT > 0) And (BannerT < 1000000) Then Dec(BannerT);
+  If NetAge < 3 Then
+  Begin
+    For P := 0 To NP - 1 Do
+    Begin
+      Px[P] := Px[P] + Vx[P]; Py[P] := Py[P] + Vy[P];
+    End;
+    Bx := Bx + Bvx; By := By + Bvy;
+    If Bz + Bvz > 0 Then Bz := Bz + Bvz;
+    RefX := RefX + RefVx; RefY := RefY + RefVy;
+  End;
+  Inc(NetAge);
+  Inc(NetSTick);
+  NetSendI((NetSTick And 1) = 0);
+End;
+
+Procedure NetTick;
+Var K, Now, Steps, N, Cap : LongInt; Show : Boolean; S : String;
+Begin
+  If NetBusy <> 0 Then Exit;
+  NetBusy := 1;
+  Cap := WinQueryCapture(HWND_DESKTOP);
+  If (MenuUp <> 0) And (Cap = 0) Then
+  Begin
+    Inc(MenuStale);
+    If MenuStale > 5 Then MenuUp := 0;
+  End
+  Else MenuStale := 0;
+  { le match continue meme si la fenetre n'est pas active ; il n'est alors pas dessine }
+  Show := (Modal = 0) And (InDlg = 0) And (MenuUp = 0) And ((Cap = 0) Or (Cap = Client)) And
+          (WinQueryActiveWindow(HWND_DESKTOP) = Frame);
+  If Not Show Then
+  Begin
+    WasActive := 0;
+    PadSp := 0;
+  End
+  Else
+  Begin
+    If WasActive = 0 Then
+    Begin
+      WasActive := 1;
+      Redraw;
+    End;
+    PadPoll;
+  End;
+  Paused := 0; PadAsk := 0;
+  Now := SndNow;
+  K := Now - LastMs;
+  LastMs := Now;
+  If (K < 0) Or (K > 1000) Then K := 40;
+  AccMs := AccMs + K;
+  Steps := AccMs Div 40;
+  AccMs := AccMs Mod 40;
+  If Steps > 5 Then Steps := 5;
+  NetRecv;
+  For N := 1 To Steps Do
+  Begin
+    If NetSoc = 0 Then Break;
+    For K := 0 To 3 Do
+      If KeyT[K] > 0 Then Dec(KeyT[K]);
+    If SpaceT > 0 Then Dec(SpaceT);
+    If XT > 0 Then Dec(XT);
+    If EnterT > 0 Then Dec(EnterT);
+    If NetSoc = 1 Then NetHostStep Else NetGuestStep;
+  End;
+  If Show And ((Steps > 0) Or (NetEndMsg <> '')) Then ShowFrame;
+  NetBusy := 0;
+  If NetEndMsg <> '' Then
+  Begin
+    S := NetEndMsg;
+    NetEndMsg := '';
+    PanelOnly;
+    Modal := 1;
+    Dummy := Ask(S, 'Soccer en ligne', MB_OK Or MB_INFORMATION);
+    Modal := 0;
+    LastMs := SndNow; AccMs := 0; WasActive := 0;
+    Redraw;
+  End;
+End;
+
+{ Jouer en ligne... }
+Procedure NetStart;
+Var Ok : Boolean;
+Begin
+  If NetSoc <> 0 Then Exit;
+  AutoAll := 0; Cup := 0; Paused := 0; PadAsk := 0;
+  Modal := 1;
+  Ok := NetOpen('SOCCER', 'Soccer');
+  Modal := 0;
+  LastMs := SndNow; AccMs := 0; WasActive := 0;
+  If Not Ok Then
+  Begin
+    Redraw;
+    Exit;
+  End;
+  NetSoc := 1 + NetSlot;
+  NetSavT[0] := MyTeam; NetSavT[1] := OppTeam; NetSavT[2] := MyForm; NetSavT[3] := MyStyle;
+  NetPh := 1; NetWait := 0; NetGotH := 0; NetLastSeq := -1; NetSndSeq := 0; NetTab := 0; NetSTick := 0;
+  NetEndT := 0; NetPadT := 0; NetBusy := 0; NetEndMsg := ''; NetBan := #1; NetGoals := -1;
+  Human := NetMe; Ctl := -1;
+  SpaceDown := 0; XDown := 0; Charging := 0; ShootPow := 0;
+  NetBuf[0] := Ord('H'); NetBuf[1] := MyTeam; NetBuf[2] := MyForm; NetBuf[3] := MyStyle;
+  NetPut(4);
+  State := S_OVER; Own := -1;
+  Banner := 'EN LIGNE'; Banner2 := 'Contre ' + OppName; BannerC := C_YELLOW; BannerT := 1000000;
+  Msg := '';
+  PanelDirty := 1;
+  Redraw;
+End;
+
+{ commande qui quitte le match en ligne : demander d'abandonner }
+Function LeaveOnline : Boolean;
+Var Me, A : LongInt;
+Begin
+  LeaveOnline := True;
+  If NetSoc = 0 Then Exit;
+  Inc(InDlg);
+  A := Ask('Un match en ligne contre ' + OppName + ' est en cours. L''abandonner (match perdu) ?',
+               'Soccer en ligne', MB_YESNO Or MB_QUERY);
+  Dec(InDlg);
+  If NetSoc = 0 Then Exit;
+  If A <> MBID_YES Then
+  Begin
+    LeaveOnline := False;
+    Exit;
+  End;
+  Me := NetMe;
+  NetBuf[0] := Ord('O');
+  NetPut(1);
+  NetEnd('Match en ligne abandonn' + Chr(130) + '.', 0);
+  NetEndMsg := '';
+  LastMs := SndNow; AccMs := 0;
+  Redraw;
+End;
+
 Procedure TimerTick;
 Var K, Now, Steps, N, Cap : LongInt;
 Begin
+  { en ligne : le match continue pendant une boite de message (il n'est pas dessine) }
+  If (NetSoc <> 0) And (Client <> 0) Then
+  Begin
+    NetTick;
+    Exit;
+  End;
   If (Modal <> 0) Or (Client = 0) Then Exit;
   { PM ne decoupe pas le dessin par les fenetres qui recouvrent celle-ci : pendant qu'un menu est
     ouvert ou qu'une autre fenetre est active, le match est suspendu et rien n'est dessine hors de
@@ -4255,17 +5121,7 @@ Begin
     End;
   End;
   If (Steps = 0) And (Paused = 0) Then Exit;
-  UpdateCam;
-  RenderView;
-  RadarOn := 1 - RadarOn;
-  If RadarOn <> 0 Then RenderRadar;
-  Hps := WinGetPS(Client);
-  If Hps = 0 Then Exit;
-  BlitView(Hps);
-  If RadarOn <> 0 Then BlitRadar(Hps);
-  Dummy := WinReleasePS(Hps);
-  If ((PanelDirty <> 0) And (Tick - LastPanel >= 4)) Or (Tick - LastPanel >= 125) Or (Tick < LastPanel) Then
-    PanelOnly;
+  ShowFrame;
 End;
 
 { ==================================================================== }
@@ -4527,6 +5383,7 @@ End;
   pour y repondre avec la manette (A ou Affichage : oui ; B ou Menu : non) }
 Procedure PadAskNew;
 Begin
+  If NetSoc <> 0 Then Exit;
   If Paused = 0 Then Paused := 1;
   PadAsk := 1;
   Msg := 'Abandonner le match en cours ? A : oui ; B ou Menu : non.';
@@ -4537,7 +5394,22 @@ End;
 Procedure Command(Id : LongInt);
 Var K, Old : LongInt;
 Begin
+  If NetSoc <> 0 Then
+  Begin
+    { en ligne : pas de pause ; un reglage qui change le match demande d'abandonner }
+    If Id = CM_PAUSE Then
+    Begin
+      Msg := 'Pas de pause en ligne.';
+      PanelDirty := 1;
+      Exit;
+    End;
+    If (Id <> CM_RULES) And (Id <> CM_STATS) And (Id <> CM_ABOUT) And (Id <> CM_SOUND) And (Id <> CM_QUIT) And
+       (Id <> CM_KEYS) And
+       ((Id < CM_PADUSE) Or (Id > CM_PADINFO)) Then
+      If Not LeaveOnline Then Exit;
+  End;
   Case Id Of
+    CM_ONLINE : NetStart;
     CM_NEW : CmdNew;
     CM_PAUSE :
       Begin
@@ -4730,7 +5602,8 @@ Begin
       VK_NEWLINE, VK_ENTER : Begin KeyEnter; Exit; End;
       VK_TAB :
         Begin
-          If (State = S_PLAY) And (AutoAll = 0) Then HumanSwitch(True);
+          If NetSoc = 2 Then NetTab := 1
+          Else If (State = S_PLAY) And (AutoAll = 0) Then HumanSwitch(True);
           Exit;
         End;
     End;
@@ -4889,7 +5762,8 @@ Begin
   If (Nw And GB_A) <> 0 Then SpaceDown := 2;
   If (Nw And GB_X) <> 0 Then XDown := 2;
   If (Nw And (GB_Y Or GB_LB)) <> 0 Then
-    If (State = S_PLAY) And (AutoAll = 0) Then HumanSwitch(True);
+    If NetSoc = 2 Then NetTab := 1
+    Else If (State = S_PLAY) And (AutoAll = 0) Then HumanSwitch(True);
   { B : tir dose, de 50 % (appui bref) a 100 % (tenu 0,8 s : il part seul) }
   If (B And GB_B) <> 0 Then
   Begin
@@ -4945,7 +5819,7 @@ Begin
     WM_MENUEND : MenuUp := 0;
     WM_CHAR :
       If Not KeyChar(Mp1, Mp2) Then MainProc := WinDefWindowProc(H, Msg_, Mp1, Mp2) Else MainProc := 1;
-    WM_CLOSE : Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+    WM_CLOSE : If LeaveOnline Then Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
   Else
     MainProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
   End;
@@ -5021,6 +5895,7 @@ Begin
   MCheck(CM_FRIENDLY, (Cup = 0) And (AutoAll = 0), 'Match ~amical');
   MCheck(CM_CUP, (Cup <> 0) And (AutoAll = 0), '~Coupe (quarts, demies, finale)');
   MCheck(CM_DEMO, AutoAll <> 0, '~D' + Chr(130) + 'monstration');
+  MItem(MIS_TEXT, 0, CM_ONLINE, 'Jouer en ~ligne...');
   MSep;
   MItem(MIS_TEXT, 0, CM_STATS, '~Statistiques du match' + Chr(9) + 'F3');
   MSep;
@@ -5112,6 +5987,7 @@ BEGIN
   SoundOn := 1; SndCur := 0; SndEnd := 0; Paused := 0;
   MyTeam := 0; OppTeam := 1; MyForm := 0; MyStyle := 1; HalfMin := 4; Level := 1; OffsideOn := 1; Cup := 0;
   CupRound := 0; CupStatus := 0; Human := 0; Ctl := -1; FontH := 0; DemoCup := 0;
+  InDlg := 0; Online := 0; NetH := 0; NetMod := 0; NetSoc := 0; NetWas := 0; NetSndSeq := 0; NetTab := 0;
   PadOk := 0; PadUse := 0; PadConn := 0; GpMod := 0; PadSp := 0; RumbleT := 0;
   For K := 0 To 3 Do KeyT[K] := 0;
   For K := 1 To ParamCount Do
