@@ -3851,7 +3851,7 @@ Begin
   Rect(0, Y, PW - 1, Y, C_DGRAY);
   If (Phase = PH_OVER) Then S := 'Partie termin'#130'e'
   Else If Phase = PH_NONE Then S := ''
-  Else If HumanTurn Then S := #133' vous, ' + PName[Cur]
+  Else If HumanTurn Then S := 'Votre tour, ' + PName[Cur]
   Else S := 'Au tour de ' + PName[Cur];
   FbText(4, Y + 2, FitText(S, 25), C_BLACK, 1);
   For K := 0 To NBtn - 1 Do PanelButton(K);
@@ -5676,7 +5676,7 @@ Begin
     If AutoAll <> 0 Then S := 'D'#130'monstration termin'#130'e : une nouvelle commence bient'#147't.'
     Else S := 'Partie termin'#130'e. Partie -> Nouvelle partie (F2) pour rejouer.';
   End
-  Else If AutoAll <> 0 Then S := 'D'#130'monstration (tous les joueurs sont l''ordinateur) : une touche pour l''arr'#136'ter.'
+  Else If AutoAll <> 0 Then S := 'D'#130'monstration : appuyez sur une touche pour jouer.'
   Else If HumanTurn Then
   Begin
     Case Phase Of
