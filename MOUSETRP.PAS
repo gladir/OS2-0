@@ -565,7 +565,7 @@ Var
   NLeft, NCheeseGot, NCat, Level : LongInt;
   { acteurs : 0 la souris, 1..NCat les chats }
   AX, AY, ADX, ADY, AProg, ALen, AFace, AStep, AWait, ACaught, AKind, OldPX, OldPY : Array[0..MaxCat] Of LongInt;
-  AutoIdle, AutoLeft, DistOk, Want, CurD, DogT, DogLen, Chain, PopT, PopX, PopY, ReadyAuto, AutoDoorT, TitleT : LongInt;
+  AutoTgt, AutoIdle, AutoLeft, DistOk, Want, CurD, DogT, DogLen, Chain, PopT, PopX, PopY, AutoDoorT, TitleT : LongInt;
   PopS : String;
   { partie }
   State, StT, Score, Best, Lives, LivesLost, Paused, Speed, CatLevel, AutoAll, SoundOn, TestMode, Seed, Tick : LongInt;
@@ -1539,7 +1539,7 @@ Procedure StartLevel;
 Begin
   LoadLevel;
   ResetActors;
-  State := S_READY; StT := 0; ReadyAuto := 0;
+  State := S_READY; StT := 0;
   BackDirty := 1; AllDirty := 1; PanelDirty := 1;
   SetBanner('NIVEAU ' + IStr(Level + 1), LevName[Level]);
   If PadReady Then Msg := LevelLabel + '. Fl' + #138 + 'che ou stick pour commencer.'
@@ -1635,7 +1635,7 @@ Begin
   If (State = S_PLAY) Or (State = S_READY) Or (State = S_DEAD) Or (State = S_WON) Then
     If (Score > 0) Or (GameMs > 5000) Then Report(2);
   Score := 0; Lives := 3; LivesLost := 0; Paused := 0; GameMs := 0; Medal := 0; Reported := 0;
-  NextLife := 10000; AutoDoorT := 0; AutoIdle := 0; AutoLeft := -1;
+  NextLife := 10000; AutoDoorT := 0; AutoIdle := 0; AutoLeft := -1; AutoTgt := -1;
   Level := N;
   GmId := -1;
   If (FnGmStart <> 0) And (AutoAll = 0) And (TestMode = 0) Then GmId := DllCall(FnGmStart, Z(GameName), 0, 0, 0);
@@ -2010,10 +2010,9 @@ Begin
   Begin
     AutoLeft := NLeft; AutoIdle := 0;
   End
-  Else Inc(AutoIdle, ALen[0]);
-  If (AutoIdle > 300) And (DogT <= 0) Then
+  Else If AutoIdle < 1200 Then Inc(AutoIdle, ALen[0]);
+  If (AutoIdle Mod 300 = 299) And (DogT <= 0) Then
   Begin
-    AutoIdle := 0;
     If Not FoodReach(P) Then
       For K := 0 To 2 Do
       Begin
@@ -2064,7 +2063,8 @@ Begin
         Begin
           Old := V - DeadD[C] * 3 * AvML; Bd := C;
         End;
-        If (Item[C] <> I_NONE) And ((V >= (4 + 2 * DeadD[C]) * AvML) Or (Item[C] = I_BONE)) Then
+        If (Item[C] <> I_NONE) And ((V >= MaxI((4 + 2 * DeadD[C]) * AvML - AutoIdle Div 16, (2 + 2 * DeadD[C]) * AvML + 8)) Or
+                                    (Item[C] = I_BONE)) Then
         Begin
           V := Bfs[C];
           If (Item[C] = I_BONE) And (Near <= 7) Then V := V Div 3
@@ -2075,6 +2075,11 @@ Begin
           End;
         End;
       End;
+    { la cible choisie avant est gardee tant qu'elle reste assez sure }
+    C := AutoTgt;
+    If (C >= 0) And (C <> Tgt) And (Item[C] <> I_NONE) And (Bfs[C] > 0) And (Bfs[C] < 9999) Then
+      If MinI(DistC[C], 40) * AvCL - Bfs[C] * AvML >= (2 + 2 * DeadD[C]) * AvML + 8 Then Tgt := C;
+    AutoTgt := Tgt;
     If Tgt >= 0 Then TD := FirstD[Tgt]
     Else If Bd >= 0 Then TD := FirstD[Bd];
   End;
@@ -2093,7 +2098,13 @@ Begin
       End;
     TD := Bd;
   End;
-  If TD >= 0 Then Want := TD;
+  { un demi-tour prevu pour l'arrivee : s'arreter d'abord sur la case
+    (sinon la souris ferait demi-tour tout de suite, sans l'atteindre) }
+  If Moving And (TD >= 0) And (TD = (AFace[0] Xor 1)) Then
+  Begin
+    Want := -1; CurD := -1;
+  End
+  Else If TD >= 0 Then Want := TD;
 End;
 
 { ==================================================================== }
@@ -2111,7 +2122,7 @@ Begin
     S_READY :
       Begin
         If AutoAll <> 0 Then K := 30 Else K := 0;
-        If (Want >= 0) Or ((K > 0) And (StT > K)) Or ((ReadyAuto <> 0) And (StT > 110)) Then
+        If (Want >= 0) Or ((K > 0) And (StT > K)) Then
         Begin
           State := S_PLAY; StT := 0;
           SetBanner('', '');
@@ -2150,9 +2161,11 @@ Begin
         Else
         Begin
           ResetActors;
-          State := S_READY; StT := 0; ReadyAuto := 1;
-          SetBanner('PR' + #210 + 'TE ?', IStr(Lives) + ' vie(s)');
-          Msg := LevelLabel + '. La partie reprend dans un instant (ou une fl' + #138 + 'che).';
+          State := S_READY; StT := 0;
+          If Lives = 1 Then SetBanner('PR' + #210 + 'TE ?', 'Derni' + #138 + 're vie')
+          Else SetBanner('PR' + #210 + 'TE ?', IStr(Lives) + ' vies');
+          If PadReady Then Msg := LevelLabel + '. Fl' + #138 + 'che ou stick pour repartir.'
+          Else Msg := LevelLabel + '. Une fl' + #138 + 'che pour repartir.';
         End;
       End;
     S_WON :
@@ -2470,9 +2483,9 @@ Begin
   For K := 0 To 2 Do
   Begin
     MapCat(K, 0);
-    DrawSpr(SP_CSIDE, 6 + K * 38, 196, 2, 1);
+    DrawSpr(SP_CSIDE, 4 + K * 42, 196, 2, 1);
   End;
-  TitleLine(124, 208, 'les chats');
+  TitleLine(134, 208, 'les chats');
   MapBase;
   DrawSpr(SP_DSIDE, 14, 242, 2, 0);
   TitleLine(60, 248, 'Le chien chasse');
@@ -3574,15 +3587,8 @@ Begin
     K := 0;
     While (K < 12000) And (State <> S_OVER) And (State <> S_END) Do
     Begin
-      C := State;
       GameStep;
       Inc(K);
-      If (C = S_PLAY) And (State = S_DEAD) Then
-      Begin
-        S := '  DBG mort pas ' + IStr(K) + ' souris ' + IStr(AX[0]) + ',' + IStr(AY[0]) + ' d' + IStr(ADX[0]) + IStr(ADY[0]) + ' p' + IStr(AProg[0]) + ' want ' + IStr(Want) + ' chien ' + IStr(DogT);
-        For X := 1 To NCat Do S := S + ' | ' + IStr(AX[X]) + ',' + IStr(AY[X]) + ' d' + IStr(ADX[X]) + IStr(ADY[X]) + ' p' + IStr(AProg[X]) + ' w' + IStr(AWait[X]);
-        Log(S);
-      End;
     End;
     Inc(Games);
     Tot := Tot + Score;
