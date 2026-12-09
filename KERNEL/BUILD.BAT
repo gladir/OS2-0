@@ -48,6 +48,8 @@ REM porte d'OFFICE-0 : IMAP, POP3, SMTP par TCPIP32.DLL et TLS32.DLL), du dossie
 REM WORDIUM.PAS, WorDium (traitement de texte porte de WORD.PAS d'OFFICE-0 : DOCX, DOC, PDF,
 REM GAT du MonsterBook, correcteur d'orthographe), est aussi dans le dossier Productivite,
 REM comme EXCELSIO.PAS, Excelsior (tableur porte d'EXCEL.PAS d'OFFICE-0 : XLC, XLS, XLSX)
+REM VOITURE.PAS, Test de conduite (simulateur de conduite vu du siege du conducteur :
+REM six modeles imaginaires, retroviseur, circulation, police et radar), du dossier Loisirs
 REM (APPS\PAINT.PAS, Paint porte de Pasdows 95, utilise les AnsiString, Int64, PByte,
 REM tableaux dynamiques et Try/Except de Free Pascal, qu'OS2PC accepte)
 REM Programmes de la racine, dont SQLCMD.PAS (bases .MDF) et PF.PAS (PascalFlow)

@@ -15,7 +15,7 @@
 #     Klondike), ECHECS.PAS (Echecs), MAHJONGG.PAS (Mahjongg Solitaire) et
 #     SUDOKU.PAS (Sudoku), OTHELLO.PAS (Othello), TILEMAN.PAS (TileMan),
 #     HEX2048.PAS (Hex 2048), BACKGAM.PAS (Backgammon), POKER.PAS (Poker),
-#     BILLARD.PAS (Billard), CHECKERS.PAS (Checkers), YATHZEE.PAS (Yahtzee),
+#     BILLARD.PAS (Billard), CHECKERS.PAS (Dames), YATHZEE.PAS (Yahtzee),
 #     BATTLE.PAS (Bataille navale, en cinq langues), POWER4.PAS (Puissance 4),
 #     SOKOBAN.PAS (Soko-Ban), BACCARAT.PAS (Baccarat), HANOIS.PAS (Tours de
 #     Hanoi), BABY.PAS (Baby, sauvetage de bebes), 421.PAS (421, des),
@@ -66,7 +66,9 @@
 #     MonsterBook, correcteur d'orthographe ; dossier Productivite) et
 #     EXCELSIO.PAS (Excelsior, tableur porte de EXCEL.PAS du depot
 #     OFFICE-0 : XLC, XLS, XLSX, formules, graphiques ; dossier
-#     Productivite) ;
+#     Productivite) et VOITURE.PAS (Test de conduite, simulateur de
+#     conduite vu du siege du conducteur : six modeles imaginaires,
+#     retroviseur, circulation, police et radar ; dossier Loisirs) ;
 #  3a. compile APPS/PAINT.PAS (Paint, porte de Pasdows 95, dossier
 #     Productivite) avec OS2PC, qui accepte les AnsiString, Int64, QWord,
 #     PByte, tableaux dynamiques, types proceduraux et Try/Except de Free

@@ -237,6 +237,8 @@ Const
   IC_GAMESRV = 167;
   { Jeux : Bataille de chars (CHARS.PAS) }
   IC_CHARS = 168;
+  { Loisirs : Test de conduite (VOITURE.PAS) }
+  IC_VOITURE = 169;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1676,7 +1678,8 @@ Begin
           Dummy := NewItem(V, IC_FOLDER, OB_PRODUCT, 'Productivite', '');
         Dummy := NewItem(V, IC_FOLDER, OB_GAMES, 'Jeux', '');
         Dummy := NewItem(V, IC_FOLDER, OB_MMFOLDER, 'Multimedia', '');
-        If FileExists('C:\ASTROMAN.EXE') Or FileExists('C:\REVES.EXE') Then
+        If FileExists('C:\ASTROMAN.EXE') Or FileExists('C:\REVES.EXE') Or
+           FileExists('C:\VOITURE.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_LEISURE, 'Loisirs', '');
         If FileExists('C:\ASTRO.EXE') Or FileExists('C:\SIMUPLAN.EXE') Or FileExists('C:\CS3DA.EXE') Or
            FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Or FileExists('C:\HISTORY.EXE') Or
@@ -1803,7 +1806,7 @@ Begin
         If FileExists('C:\BACKGAM.EXE') Then Dummy := NewItem(V, IC_BACKGAM, OB_GAME, 'Backgammon', 'C:\BACKGAM.EXE');
         If FileExists('C:\POKER.EXE') Then Dummy := NewItem(V, IC_POKER, OB_GAME, 'Poker', 'C:\POKER.EXE');
         If FileExists('C:\BILLARD.EXE') Then Dummy := NewItem(V, IC_BILLARD, OB_GAME, 'Billard', 'C:\BILLARD.EXE');
-        If FileExists('C:\CHECKERS.EXE') Then Dummy := NewItem(V, IC_CHECKERS, OB_GAME, 'Checkers', 'C:\CHECKERS.EXE');
+        If FileExists('C:\CHECKERS.EXE') Then Dummy := NewItem(V, IC_CHECKERS, OB_GAME, 'Dames', 'C:\CHECKERS.EXE');
         If FileExists('C:\YATHZEE.EXE') Then Dummy := NewItem(V, IC_YAHTZEE, OB_GAME, 'Yahtzee', 'C:\YATHZEE.EXE');
         If FileExists('C:\BATTLE.EXE') Then Dummy := NewItem(V, IC_BATTLE, OB_GAME, 'Bataille navale', 'C:\BATTLE.EXE');
         If FileExists('C:\POWER4.EXE') Then Dummy := NewItem(V, IC_POWER4, OB_GAME, 'Puissance 4', 'C:\POWER4.EXE');
@@ -1950,6 +1953,10 @@ Begin
         { Generateur de Fractal (FRACTAL.PAS) }
         If FileExists('C:\FRACTAL.EXE') Then
           Dummy := NewItem(V, IC_FRACTAL, OB_GAME, 'G'#130'n'#130'rateur de Fractal', 'C:\FRACTAL.EXE');
+        { Test de conduite : simulateur de conduite vu du siege du
+          conducteur (VOITURE.PAS) }
+        If FileExists('C:\VOITURE.EXE') Then
+          Dummy := NewItem(V, IC_VOITURE, OB_GAME, 'Test de conduite', 'C:\VOITURE.EXE');
       End;
     VK_NETTOOLS :
       Begin
@@ -4683,6 +4690,21 @@ Begin
         GDisc(Hps, X + 19, Y + 12, 3, CLR_BROWN);
         GBox(Hps, X + 19, Y + 15, X + 20, Y + 25, CLR_BROWN, DRO_FILL);
         GBox(Hps, X + 19, Y + 28, X + 20, Y + 29, CLR_WHITE, DRO_FILL);
+      End;
+    IC_VOITURE :
+      Begin
+        { Test de conduite : volant vu du siege (jante noire, route grise
+          et ciel bleu dans la jante, trois branches, moyeu rouge, repere rouge
+          en haut de la jante) }
+        GDisc(Hps, X + 16, Y + 15, 14, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 15, 12, CLR_DARKGRAY);
+        GDisc(Hps, X + 16, Y + 15, 10, CLR_CYAN);
+        GBox(Hps, X + 9, Y + 9, X + 23, Y + 13, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 5, Y + 14, X + 27, Y + 16, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 15, Y + 3, X + 17, Y + 15, CLR_BLACK, DRO_FILL);
+        GDisc(Hps, X + 16, Y + 15, 4, CLR_DARKGRAY);
+        GDisc(Hps, X + 16, Y + 15, 2, CLR_RED);
+        GBox(Hps, X + 15, Y + 27, X + 17, Y + 29, CLR_RED, DRO_FILL);
       End;
     IC_GAMESTAT :
       Begin
