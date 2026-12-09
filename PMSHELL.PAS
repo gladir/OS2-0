@@ -244,6 +244,11 @@ Const
   { Science : StormView, visionneuse de radar meteo (APPS/STORMVW.PAS, depot
     METEOPOLIS) et Statistiques de temperature (APPS/TEMP.PAS) }
   IC_STORMVW = 171; IC_TEMP = 172;
+  { Jeux : Croque-Bonbons (PCMAN.PAS), Dominos (DOMINO.PAS), Quilles
+    (BOWLING.PAS), Maitre du code (MASTERMD.PAS), Trappe de souris
+    (MOUSETRP.PAS) et Immopolis (MONOPOLY.PAS) }
+  IC_PCMAN = 173; IC_DOMINO = 174; IC_BOWLING = 175; IC_MASTERMD = 176;
+  IC_MOUSETRP = 177; IC_IMMOPOL = 178;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1568,11 +1573,11 @@ Begin
   B := ' ' + B + ' ';
   GameGenre := 0;
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
-  Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D ') > 0 Then GameGenre := 2
-  Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS ') > 0 Then
+  Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
+  Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP ') > 0 Then
     GameGenre := 4
-  Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO ') > 0 Then GameGenre := 5;
+  Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
 
 Function SortCat(K : LongInt) : LongInt;
@@ -1880,6 +1885,25 @@ Begin
           Dummy := NewItem(V, IC_MARSIEN, OB_GAME, 'Les bulles du marsien', 'C:\MARSIEN.EXE');
         If FileExists('C:\PLOMBIER.EXE') Then Dummy := NewItem(V, IC_PLOMBIER, OB_GAME, 'Le Plombier', 'C:\PLOMBIER.EXE');
         If FileExists('C:\GLOBULE.EXE') Then Dummy := NewItem(V, IC_GLOBULE, OB_GAME, 'Globule blanc', 'C:\GLOBULE.EXE');
+        { Croque-Bonbons : jeu de labyrinthe dans le genre de PC-Man (DOS,
+          1982), quatre poursuivants, bonbons a la place des fruits
+          (PCMAN.PAS) }
+        If FileExists('C:\PCMAN.EXE') Then Dummy := NewItem(V, IC_PCMAN, OB_GAME, 'Croque-Bonbons', 'C:\PCMAN.EXE');
+        { Dominos double-six contre l'ordinateur (DOMINO.PAS, 7iles) }
+        If FileExists('C:\DOMINO.EXE') Then Dummy := NewItem(V, IC_DOMINO, OB_GAME, 'Dominos', 'C:\DOMINO.EXE');
+        { Quilles : bowling a 10 quilles, 1 a 4 quilleurs (BOWLING.PAS, 7iles) }
+        If FileExists('C:\BOWLING.EXE') Then Dummy := NewItem(V, IC_BOWLING, OB_GAME, 'Quilles', 'C:\BOWLING.EXE');
+        { Maitre du code : code secret de couleurs, ou l'ordinateur devine
+          le votre (MASTERMD.PAS, 7iles) }
+        If FileExists('C:\MASTERMD.EXE') Then
+          Dummy := NewItem(V, IC_MASTERMD, OB_GAME, 'Ma'#140'tre du code', 'C:\MASTERMD.EXE');
+        { Trappe de souris : la souris mange le fromage et ferme les portes
+          aux chats (MOUSETRP.PAS, 7iles) }
+        If FileExists('C:\MOUSETRP.EXE') Then
+          Dummy := NewItem(V, IC_MOUSETRP, OB_GAME, 'Trappe de souris', 'C:\MOUSETRP.EXE');
+        { Immopolis : jeu de proprietes immobilieres, 2 a 6 joueurs
+          (MONOPOLY.PAS, 7iles) }
+        If FileExists('C:\MONOPOLY.EXE') Then Dummy := NewItem(V, IC_IMMOPOL, OB_GAME, 'Immopolis', 'C:\MONOPOLY.EXE');
         { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
         If FileExists(GameStatPath) Then
           Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
@@ -4612,6 +4636,132 @@ Begin
         GDisc(Hps, X + 26, Y + 21, 1, CLR_RED);
         GDisc(Hps, X + 20, Y + 21, 1, CLR_BLUE);
         GDisc(Hps, X + 23, Y + 24, 1, CLR_YELLOW);
+      End;
+    IC_PCMAN :
+      Begin
+        { Croque-Bonbons : labyrinthe bleu sur fond noir, glouton jaune
+          bouche ouverte vers la droite, pastilles, poursuivant rouge et
+          sucette en haut }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BLUE, DRO_OUTLINE);
+        GBox(Hps, X + 3, Y + 3, X + 28, Y + 28, CLR_BLUE, DRO_OUTLINE);
+        GDisc(Hps, X + 10, Y + 12, 6, CLR_YELLOW);
+        For K := 0 To 6 Do GLn(Hps, X + 10 + K, Y + 12 - (K + 1) * 4 Div 7, X + 10 + K, Y + 12 + (K + 1) * 4 Div 7, CLR_BLACK);
+        GBox(Hps, X + 9, Y + 15, X + 10, Y + 16, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 19, Y + 11, X + 20, Y + 12, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 24, Y + 11, X + 25, Y + 12, CLR_WHITE, DRO_FILL);
+        GDisc(Hps, X + 21, Y + 23, 4, CLR_RED);
+        GBox(Hps, X + 17, Y + 18, X + 25, Y + 23, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 19, Y + 22, X + 20, Y + 24, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 22, Y + 22, X + 23, Y + 24, CLR_WHITE, DRO_FILL);
+        GDisc(Hps, X + 8, Y + 24, 3, CLR_PINK);
+        GLn(Hps, X + 8, Y + 17, X + 8, Y + 21, CLR_WHITE);
+      End;
+    IC_DOMINO :
+      Begin
+        { Dominos : deux dominos blancs sur le tapis vert, l'un debout
+          (6 et 3), l'autre couche (5 et 2) }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKGREEN, DRO_FILL);
+        FBox(Hps, X + 3, Y + 6, X + 13, Y + 28, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 17, X + 12, Y + 17, CLR_BLACK);
+        For K := 0 To 2 Do
+        Begin
+          GBox(Hps, X + 5, Y + 20 + K * 3, X + 6, Y + 21 + K * 3, CLR_BLACK, DRO_FILL);
+          GBox(Hps, X + 10, Y + 20 + K * 3, X + 11, Y + 21 + K * 3, CLR_BLACK, DRO_FILL);
+          GBox(Hps, X + 5 + K * 2, Y + 13 - K * 2, X + 6 + K * 2, Y + 14 - K * 2, CLR_BLACK, DRO_FILL);
+        End;
+        FBox(Hps, X + 9, Y + 2, X + 29, Y + 12, CLR_WHITE, CLR_BLACK);
+        FBox(Hps, X + 14, Y + 2, X + 29, Y + 12, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 19, Y + 3, X + 19, Y + 11, CLR_BLACK);
+        GBox(Hps, X + 15, Y + 9, X + 16, Y + 10, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 15, Y + 4, X + 16, Y + 5, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 16, Y + 6, X + 17, Y + 7, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 22, Y + 9, X + 23, Y + 10, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 26, Y + 4, X + 27, Y + 5, CLR_BLACK, DRO_FILL);
+      End;
+    IC_BOWLING :
+      Begin
+        { Quilles : allee en bois, trois quilles blanches a col rouge et
+          boule bleue qui roule vers elles }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BROWN, DRO_FILL);
+        GBox(Hps, X + 1, Y + 1, X + 3, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 28, Y + 1, X + 30, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        For K := 0 To 2 Do
+        Begin
+          GDisc(Hps, X + 9 + K * 7, Y + 19, 3, CLR_WHITE);
+          GBox(Hps, X + 8 + K * 7, Y + 22, X + 10 + K * 7, Y + 26, CLR_WHITE, DRO_FILL);
+          GBox(Hps, X + 8 + K * 7, Y + 23, X + 10 + K * 7, Y + 23, CLR_RED, DRO_FILL);
+          GDisc(Hps, X + 9 + K * 7, Y + 27, 2, CLR_WHITE);
+        End;
+        GDisc(Hps, X + 13, Y + 8, 6, CLR_DARKBLUE);
+        GDisc(Hps, X + 12, Y + 9, 5, CLR_BLUE);
+        GBox(Hps, X + 11, Y + 10, X + 11, Y + 10, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 14, Y + 10, X + 14, Y + 10, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 13, Y + 7, X + 13, Y + 7, CLR_BLACK, DRO_FILL);
+      End;
+    IC_MASTERMD :
+      Begin
+        { Maitre du code : plateau de bois, deux rangees de pions de
+          couleur et leurs fiches noires et blanches, code cache en haut }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BROWN, CLR_BLACK);
+        GBox(Hps, X + 3, Y + 24, X + 23, Y + 28, CLR_DARKGRAY, DRO_FILL);
+        For K := 0 To 3 Do
+        Begin
+          GDisc(Hps, X + 5 + K * 5, Y + 7, 2, CLR_BLACK);
+          GDisc(Hps, X + 5 + K * 5, Y + 15, 2, CLR_BLACK);
+        End;
+        GDisc(Hps, X + 5, Y + 7, 2, CLR_RED); GDisc(Hps, X + 10, Y + 7, 2, CLR_GREEN);
+        GDisc(Hps, X + 15, Y + 7, 2, CLR_BLUE); GDisc(Hps, X + 20, Y + 7, 2, CLR_YELLOW);
+        GDisc(Hps, X + 5, Y + 15, 2, CLR_YELLOW); GDisc(Hps, X + 10, Y + 15, 2, CLR_RED);
+        GDisc(Hps, X + 15, Y + 15, 2, CLR_CYAN); GDisc(Hps, X + 20, Y + 15, 2, CLR_PINK);
+        GBox(Hps, X + 25, Y + 8, X + 26, Y + 9, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 28, Y + 8, X + 29, Y + 9, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 25, Y + 5, X + 26, Y + 6, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 25, Y + 16, X + 26, Y + 17, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 28, Y + 16, X + 29, Y + 17, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 25, Y + 13, X + 26, Y + 14, CLR_WHITE, DRO_FILL);
+        GText(Hps, X + 9, Y + 18, '?', CLR_WHITE, CLR_DARKGRAY);
+      End;
+    IC_MOUSETRP :
+      Begin
+        { Trappe de souris : souris grise aux grandes oreilles roses et
+          longue queue, morceau de fromage jaune devant elle }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKBLUE, DRO_FILL);
+        GDisc(Hps, X + 12, Y + 12, 6, CLR_DARKGRAY);
+        GDisc(Hps, X + 12, Y + 13, 5, CLR_PALEGRAY);
+        GDisc(Hps, X + 17, Y + 20, 4, CLR_PINK);
+        GDisc(Hps, X + 9, Y + 20, 4, CLR_PINK);
+        For K := 0 To 4 Do GLn(Hps, X + 16 + K, Y + 15 - K, X + 16 + K, Y + 11 + K Div 2, CLR_PALEGRAY);
+        GBox(Hps, X + 21, Y + 12, X + 22, Y + 13, CLR_PINK, DRO_FILL);
+        GBox(Hps, X + 15, Y + 14, X + 16, Y + 15, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 18, Y + 11, X + 24, Y + 9, CLR_WHITE);
+        GLn(Hps, X + 18, Y + 12, X + 24, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 6, Y + 9, X + 3, Y + 4, CLR_PINK);
+        GLn(Hps, X + 3, Y + 4, X + 7, Y + 2, CLR_PINK);
+        For K := 0 To 7 Do GLn(Hps, X + 22 + K, Y + 3, X + 22 + K, Y + 3 + K, CLR_YELLOW);
+        GBox(Hps, X + 26, Y + 5, X + 26, Y + 5, CLR_BROWN, DRO_FILL);
+        GBox(Hps, X + 28, Y + 8, X + 28, Y + 8, CLR_BROWN, DRO_FILL);
+      End;
+    IC_IMMOPOL :
+      Begin
+        { Immopolis : plateau carre (bandes de couleur des proprietes sur
+          le pourtour), maison verte et hotel rouge au centre }
+        FBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_PALEGRAY, CLR_BLACK);
+        GBox(Hps, X + 7, Y + 7, X + 24, Y + 24, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 7, Y + 7, X + 24, Y + 24, CLR_BLACK, DRO_OUTLINE);
+        GBox(Hps, X + 8, Y + 25, X + 15, Y + 27, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 17, Y + 25, X + 23, Y + 27, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 25, Y + 8, X + 27, Y + 15, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 25, Y + 17, X + 27, Y + 23, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 8, Y + 4, X + 15, Y + 6, CLR_BROWN, DRO_FILL);
+        GBox(Hps, X + 17, Y + 4, X + 23, Y + 6, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 4, Y + 8, X + 6, Y + 15, CLR_PINK, DRO_FILL);
+        GBox(Hps, X + 4, Y + 17, X + 6, Y + 23, CLR_DARKRED, DRO_FILL);
+        GBox(Hps, X + 10, Y + 10, X + 14, Y + 14, CLR_GREEN, DRO_FILL);
+        For K := 0 To 2 Do GLn(Hps, X + 10 + K, Y + 15 + K, X + 14 - K, Y + 15 + K, CLR_GREEN);
+        GBox(Hps, X + 17, Y + 10, X + 22, Y + 17, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 18, Y + 13, X + 19, Y + 14, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 20, Y + 13, X + 21, Y + 14, CLR_WHITE, DRO_FILL);
       End;
     IC_GLOBULE :
       Begin
