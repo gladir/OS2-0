@@ -16,7 +16,8 @@
     Systemes de fichiers   FAT16, HPFS, NTFS, FAT32, Routeur IFS
     Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE)
     Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV)
-    Jeux          Architecture d'un jeu, Catalogue des jeux
+    Jeux          Architecture d'un jeu, Catalogue des jeux, Jeux en ligne
+                  (Serveur de jeux GAMESRV et GAMENET.DLL)
     Aide          Legende, A propos
 
   Les protocoles du Serveur Web, du Serveur SSH et du Serveur Bureau a
@@ -377,7 +378,7 @@ Begin
   ArCmd('Z|4|20|624|88|N|Programmes : PE '#133' 00400000h, appels directs aux DLL (IAT)');
   ArCmd('B|10|38|118|67|B|Bureau PM|PMSHELL.EXE|LAUNCHPD.EXE|OS2.INI, Prf*');
   ArCmd('B|132|38|118|67|P|Applications|Explorateur,|WorDium,Paint|Excelsior...');
-  ArCmd('B|254|38|118|67|M|Serveurs|WEBSRV SSHSRV|RDPSRV|RUN= d'#130'tach'#130's');
+  ArCmd('B|254|38|118|67|M|Serveurs|WEBSRV SSHSRV|RDPSRV GAMESRV|RUN= d'#130'tach'#130's');
   ArCmd('B|376|38|118|67|G|Jeux (50)|minuterie PM|GpiDrawBits|sons MDM.DLL');
   ArCmd('B|498|38|118|67|O|Texte et DOS|CMD.EXE (PE)|OS/2 1.x (NE)|COMMAND.COM');
   ArCmd('Z|4|114|624|88|T|DLL partag'#130'es (00800000h '#133' 00FFFFFFh) : exports, puis noyau');
@@ -1107,7 +1108,7 @@ Begin
 End;
 
 Const
-  NVues = 23;
+  NVues = 24;
 
 { 23. Systemes de fichiers : FAT32 }
 Procedure Vue23;
@@ -1137,6 +1138,28 @@ Begin
   ArCmd('A|R|312|198|320|198');
 End;
 
+{ 24. Jeux : Jeux en ligne (APPS/GAMESRV.PAS, DLL/GAMENET.PAS) }
+Procedure Vue24;
+Begin
+  ArCmd('H|Jeux en ligne : Serveur de jeux (GAMESRV) et GAMENET.DLL');
+  ArCmd('B|6|22|196|82|B|Poste A : le jeu (BLOX)|Partie > Jouer en ligne|GnLobby : bo'#140'te modale|minuterie : GnSend et|  GnNext (sans attente)');
+  ArCmd('B|6|127|196|97|T|GAMENET.DLL (poste A)|DosLoadModule (jeu)|connexion : sa t'#131'che|  (PBKDF2, DosSleep 0)|puis select de 0 ms,|  file de 16 Ko');
+  ArCmd('B|430|22|196|82|B|Poste B : le m'#136'me jeu|m'#136'me graine : m'#136'mes|  briques, m'#136'mes pi'#138'ces|puits de l''adversaire|  en direct (paquet S)');
+  ArCmd('B|430|127|196|97|T|GAMENET.DLL (poste B)|C:\GAMENET.INI : serveur|  port, joueur, clef|  (pas le mot de passe)|GnSyncStats : envoie|  GAMERS.DLL (GmExport)');
+  ArCmd('B|218|22|196|187|M|GAMESRV.EXE|fen'#136'tre PM (arbre)|+ t'#131'che du serveur|select 50 ms|tout non bloquant|32 connexions|salons de 2 '#133' 4|DATA relay'#130' tel quel|120 paquets/s/joueur|tampons 2 Ko et 8 Ko');
+  ArCmd('+|RUN=GAMESRV /START /MIN|fermer = serveur arr'#136't'#130);
+  ArCmd('A|B|104|104|104|127');
+  ArCmd('A|B|528|104|528|127');
+  ArCmd('D|T|202|175|218|175');
+  ArCmd('D|T|414|175|430|175');
+  ArCmd('L|6|228|K|TCP 7700 (GNP/1)');
+  ArCmd('L|500|228|K|TCP 7700');
+  ArCmd('B|6|247|306|151|K|Protocole GNP/1 : une partie');
+  ArCmd('+|trame : type, longueur, donn'#130'es|01 HELLO -> 81 CHALLENGE (sel)|02 AUTH (preuve) -> 82 WELCOME|13 QUICK -> 91 JOINED, 92 ROOMSTATE|94 START : graine, place, noms|20 DATA -> A0 DATA (relais)|21 RESULT ; 93 PEERLEFT ; 0F BYE');
+  ArCmd('B|320|247|306|82|R|Authentification (esprit SCRAM)|PBKDF2-HMAC-SHA-256 sur le poste|preuve : ClientKey xor HMAC|serveur : StoredKey, ServerKey|5 '#130'checs : adresse verrouill'#130'e');
+  ArCmd('B|320|337|306|61|Y|C:\GAMESRV (ou D:\GAMESRV)|CFG, USR, KEY (secret), LOG|MATCHES.TXT, STATS\, CLEFS\*.GSK');
+End;
+
 Procedure Vue(N : LongInt);
 Begin
   Case N Of
@@ -1163,6 +1186,7 @@ Begin
     21 : Vue21;
     22 : Vue22;
     23 : Vue23;
+    24 : Vue24;
   End;
 End;
 
@@ -1193,6 +1217,7 @@ Begin
     21 : VueNom := 'Catalogue des jeux';
     22 : VueNom := 'L'#130'gende';
     23 : VueNom := 'FAT32';
+    24 : VueNom := 'Jeux en ligne';
   End;
 End;
 
@@ -1223,6 +1248,7 @@ Begin
     21 : VueMenu := 'Jeux';
     22 : VueMenu := 'Aide';
     23 : VueMenu := 'Syst'#138'mes de fichiers';
+    24 : VueMenu := 'Jeux';
   End;
 End;
 
@@ -1429,6 +1455,7 @@ Begin
   MSubBegin(306, '~Jeux');
   MAdd(cmVue + 20, '~Architecture d''un jeu');
   MAdd(cmVue + 21, '~Catalogue des jeux');
+  MAdd(cmVue + 24, 'Jeux en ~ligne (Serveur de jeux)');
   MSubEnd;
   MSubBegin(307, '~Aide');
   MAdd(cmVue + 22, '~L'#130'gende des sch'#130'mas');

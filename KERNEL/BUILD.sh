@@ -330,6 +330,13 @@ echo "== Cameras USB (UVC) : CAMERA.DLL"
 # par GAMESTAT.EXE (Statistiques de jeu) ; elle reste ensuite en memoire
 echo "== Statistiques des joueurs : GAMERS.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/GAMERS.PAS" "$W/cd/GAMERS.DLL" > "$W/GAMERS.log" 2>&1 || { cat "$W/GAMERS.log"; exit 1; }
+# GAMENET.DLL (DLL/GAMENET.PAS) : client du Serveur de jeux (protocole GNP/1, TCP 7700) pour
+# les jeux en ligne : connexion dans une tache (resolution, PBKDF2, preuve d'identite
+# SCRAM-SHA-256, signature du serveur verifiee), salons, partie rapide, relais des
+# paquets des joueurs, resultats, envoi des statistiques de GAMERS.DLL, boite modale
+# "Jouer en ligne" (GnLobby). Chargee par DosLoadModule par les jeux (Blox)
+echo "== Jeux en ligne : GAMENET.DLL (client du Serveur de jeux)"
+"$W/os2pc" -Q "$ROOT/DLL/GAMENET.PAS" "$W/cd/GAMENET.DLL" > "$W/GAMENET.log" 2>&1 || { cat "$W/GAMENET.log"; exit 1; }
 echo "== Lecteurs reseau : SMB.IFS (client SMB2 des partages Windows et Samba)"
 "$W/os2pc" -Q "$ROOT/DLL/SMB.PAS" "$W/cd/SMB.IFS"
 echo "== Dossiers partages de VirtualBox : VBOXSF.IFS (HGCM VBoxSharedFolders du VMMDev)"
@@ -399,6 +406,17 @@ echo "== Serveur Bureau a distance (OS2PC : APPS/RDPSRV.PAS, RDP, TLS + NLA)"
 #   fpc -Mtp -O1 -osshsrv APPS/SSHSRV.PAS
 echo "== Serveur SSH (OS2PC : APPS/SSHSRV.PAS, SSH-2 chiffre, CMD.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/SSHSRV.PAS" "$W/cd/SSHSRV.EXE"
+# Serveur de jeux (dossier Outils reseau) : un seul source, APPS/GAMESRV.PAS
+# (protocole GNP/1 sur TCP 7700 : comptes avec mot de passe PBKDF2 ou clef .GSK,
+# invites, salons, partie rapide, relais en temps reel des paquets des joueurs,
+# statistiques et trophees cumules des postes (GAMERS.DLL), classement Elo ;
+# console de PM avec arbre a gauche ; GAMESRV /? pour les parametres ; ligne
+# RUN=...GAMESRV.EXE /START de CONFIG.SYS pour le demarrer avec OS2-Zero ; plus de
+# serveur quand la fenetre est fermee) ; il se compile aussi avec Free Pascal pour
+# les essais sous Linux :
+#   fpc -Mtp -O1 -ogamesrv APPS/GAMESRV.PAS
+echo "== Serveur de jeux (OS2PC : APPS/GAMESRV.PAS, GNP/1, salons, relais, statistiques)"
+"$W/os2pc" -Q "$ROOT/APPS/GAMESRV.PAS" "$W/cd/GAMESRV.EXE"
 # Outil de migration (dossier Systeme OS2-Zero) : un seul source, APPS/MIGTOOLS.PAS
 # (images de disque RAW, VHD, VDI, VMDK, QCOW2 ; AWS : EBS direct et AMI ; Oracle
 # OCI : Object Storage et image personnalisee ; HTTPS ecrit en Pascal avec
@@ -602,7 +620,7 @@ cp "$ROOT/IMAGE/SYSTEM/CONFIG.SYS" "$W/cd/CONFIG.SYS"
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
-for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL GAMERS.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
+for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL GAMERS.DLL GAMENET.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 # -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)

@@ -69,7 +69,27 @@ Program BLOX;
   rebranchee, Menu, A ou P reprend. Reglages (en memoire) : utiliser la
   manette, vibrations, manette 1 a 4 (le deplacement est sur une grille :
   pas de reglage de sensibilite). Pendant une boite de message, la
-  minuterie ne fait rien (InDlg) et les vibrations sont coupees. }
+  minuterie ne fait rien (InDlg) et les vibrations sont coupees.
+
+  Jeu en ligne (Partie -> Jouer en ligne...) : a deux, par le Serveur de
+  jeux d'OS2-Zero (GAMESRV.EXE, protocole GNP/1 sur TCP 7700).
+  GAMENET.DLL n'est chargee qu'a ce moment (DosLoadModule, fonctions par
+  nom, appelees par NetCall comme GpCall) ; sa boite "Jouer en ligne"
+  demande le serveur, le joueur et le mot de passe (ou un fichier de clef
+  .GSK, ou rien pour un invite) et rend la main quand l'adversaire est la.
+  Le serveur donne la meme graine aux deux postes : memes briques au
+  fond du puits (niveau 2) et memes pieces, tirees par un generateur a
+  part (RndP) que les rangees qui montent ne derangent pas. Tous les 6
+  tics (180 ms), le jeu envoie son etat ('S' : pointage, lignes, niveau,
+  puits avec la piece qui tombe, 108 octets) : le puits de l'adversaire
+  s'affiche en petit a droite. Deux lignes ou plus d'un coup envoient
+  des lignes de briques ('G' : 1 pour 2, 2 pour 3, 4 pour 4, moins celles
+  qui attendaient) ; elles montent avant la piece suivante, toutes avec
+  le meme trou. Le premier qui deborde envoie 'O' et perd ; l'autre
+  gagne (aussi si l'adversaire quitte). Chacun envoie son resultat au
+  serveur (GnResult) qui tient les statistiques. Pas de pause ni de
+  demonstration en ligne ; F2 abandonne (partie perdue). La reception
+  (GnNext) ne bloque jamais : 16 trames au plus par tic. }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -392,6 +412,83 @@ Begin
   Dec(InDlg);
 End;
 
+{ ==================================================================== }
+{ Jeu en ligne : GAMENET.DLL (Serveur de jeux), chargee a la demande     }
+{ ==================================================================== }
+
+Const
+  CM_ONLINE = 105;
+  NET_DATA = $A0; NET_PEERLEFT = $93;
+
+Var
+  NetMod, FnLobby, FnSend, FnNext, FnNInfo, FnResult, FnNClose, FnPeer : LongInt;
+  Online, NetView, NetH, NetSlot, PSeed, NetOutcome, NetSendT, NetSent, Garbage, GarbHole : LongInt;
+  OppBoard : Array[0..NX * NY - 1] Of Byte;
+  OppScore, OppLines, OppLevel, OppOver, OppSeen : LongInt;
+  OppName : String;
+  NetBuf : Array[0..1023] Of Byte;
+  NetInf : Array[0..8] Of LongInt;
+
+{ appel d'une fonction de GAMENET.DLL par son adresse (quatre parametres
+  empiles, ESP remis en place apres l'appel, comme GpCall) }
+Function NetCall(F, P1, P2, P3, P4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,P4
+      push eax
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  NetCall := R;
+End;
+
+Function NetProc(S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If DosQueryProcAddr(NetMod, 0, Z(S), LongInt(@A)) <> 0 Then A := 0;
+  NetProc := A;
+End;
+
+{ GAMENET.DLL n'est chargee qu'au premier "Jouer en ligne" : le jeu
+  hors ligne ne charge pas la pile TCP/IP }
+Procedure NetLoad;
+Var Fail : Array[0..63] Of Byte;
+Begin
+  NetMod := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('GAMENET'), LongInt(@NetMod)) <> 0 Then
+  Begin
+    NetMod := 0;
+    Exit;
+  End;
+  FnLobby := NetProc('GNLOBBY'); FnSend := NetProc('GNSEND'); FnNext := NetProc('GNNEXT');
+  FnNInfo := NetProc('GNINFO'); FnResult := NetProc('GNRESULT'); FnNClose := NetProc('GNCLOSE');
+  FnPeer := NetProc('GNPEERNAME');
+  If (FnLobby = 0) Or (FnSend = 0) Or (FnNext = 0) Or (FnNInfo = 0) Or (FnNClose = 0) Then NetMod := 0;
+End;
+
+{ tirage des pieces en ligne : generateur a part, initialise par la graine
+  du serveur, pour que les deux joueurs recoivent les memes pieces }
+Function RndP(N : LongInt) : LongInt;
+Begin
+  PSeed := (PSeed * 1103515245 + 12345) And $7FFFFFFF;
+  RndP := (PSeed Shr 8) Mod N;
+End;
+
 { journal : port serie COM1 (mode /TEST) }
 Procedure Log(S : String);
 Var I, C : LongInt;
@@ -709,7 +806,7 @@ Begin
     For I := 0 To 6 Do Bag[I] := I;
     For I := 6 DownTo 1 Do
     Begin
-      J := Rnd(I + 1);
+      If Online <> 0 Then J := RndP(I + 1) Else J := Rnd(I + 1);
       T := Bag[I]; Bag[I] := Bag[J]; Bag[J] := T;
     End;
     BagN := 7;
@@ -1186,6 +1283,20 @@ Begin
   Panel(386, 16, 546, 120, 'Suivante');
   Rect(402, 36, 530, 112, C_WELL);
   Bevel(401, 35, 531, 113, True);
+  If NetView <> 0 Then
+  Begin
+    { partie en ligne : le puits de l'adversaire en petit }
+    Panel(386, 128, 546, 376, 'Adversaire');
+    Rect(396, 150, 485, 329, C_WELL);
+    Bevel(395, 149, 486, 330, True);
+    FbText(492, 150, 'Pts', C_INK, 1);
+    FbText(492, 194, 'Lig.', C_INK, 1);
+    FbText(492, 238, 'Niv.', C_INK, 1);
+    FbText(492, 282, 'Env.', C_INK, 1);
+    Move(Fb, Back, SizeOf(Fb));
+    Dirty := 1;
+    Exit;
+  End;
   Panel(386, 128, 546, 318, 'Touches');
   FbText(398, 152, Chr(27) + ' ' + Chr(26) + '  d' + Chr(130) + 'placer', C_INK, 1);
   FbText(398, 172, Chr(24) + ' X  tourner', C_INK, 1);
@@ -1214,6 +1325,35 @@ Begin
   FbCenter(Cx, 198, Banner2, C_TITLE, 1);
 End;
 
+{ puits de l'adversaire (recu du Serveur de jeux), en blocs de 9 points }
+Procedure OppDraw;
+Var X, Y, P, C : LongInt; S : String;
+Begin
+  For Y := 0 To NY - 1 Do
+    For X := 0 To NX - 1 Do
+    Begin
+      P := OppBoard[Y * NX + X];
+      If P <> 0 Then
+      Begin
+        If OppOver <> 0 Then C := C_GRAYB + 2
+        Else If P >= 8 Then C := C_BRICK
+        Else C := C_PIECE + (P - 1) * 8;
+        Rect(396 + X * 9, 150 + Y * 9, 396 + X * 9 + 7, 150 + Y * 9 + 7, C);
+      End;
+    End;
+  FbRight(540, 168, IStr(OppScore), C_VAL, 1);
+  FbRight(540, 212, IStr(OppLines), C_VAL, 1);
+  FbRight(540, 256, IStr(OppLevel), C_VAL, 1);
+  FbRight(540, 300, IStr(NetSent), C_VAL, 1);
+  FbText(394, 336, Copy(OppName, 1, 18), C_VAL, 1);
+  If OppOver <> 0 Then S := 'a perdu'
+  Else If Online = 0 Then S := 'partie finie'
+  Else If OppSeen = 0 Then S := 'en attente'
+  Else S := 'en jeu';
+  If (Online <> 0) And (Garbage > 0) Then S := S + ' (+' + IStr(Garbage) + ')';
+  FbText(394, 354, S, C_INK, 1);
+End;
+
 { la scene entiere dans Fb }
 Procedure RenderScene;
 Var X, Y, V, I, Gy, P, F : LongInt; S : String;
@@ -1232,7 +1372,7 @@ Begin
   FbText(26, 304, IStr(V) + ' ligne', C_WHITE, 1);
   If V > 1 Then FbText(26 + Length(IStr(V)) * 8 + 48, 304, 's', C_WHITE, 1);
   FbRight(166, 354, IStr(Best), C_VAL, 1);
-  FbRight(538, 352, IStr(Pieces), C_VAL, 1);
+  If NetView <> 0 Then OppDraw Else FbRight(538, 352, IStr(Pieces), C_VAL, 1);
   { piece suivante }
   If State <> S_IDLE Then PieceAt(466, 74, Next, Cell);
   { puits }
@@ -1246,7 +1386,7 @@ Begin
       P := Board[Y * NX + X];
       If P <> 0 Then
       Begin
-        If (State = S_OVER) And (Y >= OverRow) Then DrawBlock(WX + X * Cell, WY + Y * Cell, 8)
+        If (State = S_OVER) And (Y >= OverRow) And (NetOutcome <> 1) Then DrawBlock(WX + X * Cell, WY + Y * Cell, 8)
         Else If (F <> 0) And ((Anim Div 2) Mod 2 = 0) Then
           Rect(WX + X * Cell, WY + Y * Cell, WX + X * Cell + Cell - 1, WY + Y * Cell + Cell - 1, C_FLASH)
         Else If P = 8 Then DrawBlock(WX + X * Cell, WY + Y * Cell, 7)
@@ -1353,6 +1493,59 @@ End;
 { Deroulement de la partie                                              }
 { ==================================================================== }
 
+{ --- jeu en ligne : envois au Serveur de jeux --- }
+
+Procedure NetPut(N : LongInt);
+Begin
+  If (Online = 0) Or (NetH = 0) Then Exit;
+  Dummy := NetCall(FnSend, NetH, 255, LongInt(@NetBuf), N);
+End;
+
+Procedure NetPut32(Ofs, V : LongInt);
+Begin
+  NetBuf[Ofs] := V And 255; NetBuf[Ofs + 1] := (V Shr 8) And 255;
+  NetBuf[Ofs + 2] := (V Shr 16) And 255; NetBuf[Ofs + 3] := (V Shr 24) And 255;
+End;
+
+{ etat du joueur ('S') : pointage, lignes, niveau, puits avec la piece qui
+  tombe (deux cases par octet) ; envoye tous les 6 tics (180 ms) }
+Procedure NetState;
+Var I, X, Y : LongInt; T : Array[0..NX * NY - 1] Of Byte;
+Begin
+  NetSendT := 0;
+  If Online = 0 Then Exit;
+  For I := 0 To NX * NY - 1 Do T[I] := Board[I];
+  If State = S_PLAY Then
+    For I := 0 To 3 Do
+    Begin
+      X := PosX + PX[Cur * 16 + Rot * 4 + I]; Y := PosY + PY[Cur * 16 + Rot * 4 + I];
+      If (X >= 0) And (X < NX) And (Y >= 0) And (Y < NY) Then T[Y * NX + X] := Cur + 1;
+    End;
+  NetBuf[0] := Ord('S');
+  NetPut32(1, Score);
+  NetBuf[5] := Lines And 255; NetBuf[6] := (Lines Shr 8) And 255; NetBuf[7] := Level And 255;
+  For I := 0 To NX * NY Div 2 - 1 Do NetBuf[8 + I] := T[I * 2] Or (T[I * 2 + 1] Shl 4);
+  NetPut(8 + NX * NY Div 2);
+End;
+
+{ fin de la partie en ligne : resultat au serveur (0 perdu, 1 gagne),
+  puis la connexion est fermee }
+Procedure NetFinish(Outcome : LongInt);
+Begin
+  If Online = 0 Then Exit;
+  If Outcome = 0 Then
+  Begin
+    NetState;
+    NetBuf[0] := Ord('O');
+    NetPut32(1, Score);
+    NetPut(5);
+  End;
+  If FnResult <> 0 Then Dummy := NetCall(FnResult, NetH, Score, Outcome, 0);
+  Dummy := NetCall(FnNClose, NetH, 0, 0, 0);
+  NetH := 0; Online := 0; Garbage := 0;
+  NetOutcome := Outcome;
+End;
+
 Procedure Show(B1, B2 : String; C, T : LongInt);
 Begin
   Banner := B1; Banner2 := B2; BannerC := C; BanT := T;
@@ -1373,22 +1566,59 @@ Procedure GameOver;
 Begin
   State := S_OVER; OverRow := NY; Anim := 0;
   If Score > Best Then Best := Score;
+  If Online <> 0 Then NetFinish(0);
   PlaySnd(6);
   PadRumble(240, 190, 24, 1);
-  If PadReady Then
+  If NetOutcome = 0 Then
+    Msg := 'D' + Chr(130) + 'faite en ligne contre ' + OppName + ' : ' + IStr(Score) + ' points. F2 : nouvelle partie.'
+  Else If PadReady Then
     Msg := 'Partie termin' + Chr(130) + 'e : ' + IStr(Score) + ' points, ' + IStr(Lines) + ' lignes. F2 ou A : rejouer.'
   Else
     Msg := 'Partie termin' + Chr(130) + 'e : ' + IStr(Score) + ' points, ' + IStr(Lines) + ' lignes. F2 : nouvelle partie.';
 End;
 
+{ lignes de briques envoyees par l'adversaire : elles montent du fond,
+  toutes avec le meme trou ; rend faux si le tas deborde }
+Function TakeGarbage : Boolean;
+Var X, Y, N : LongInt;
+Begin
+  TakeGarbage := True;
+  N := MinI(Garbage, NY - 1);
+  Garbage := 0;
+  While N > 0 Do
+  Begin
+    For X := 0 To NX - 1 Do If Board[X] <> 0 Then TakeGarbage := False;
+    For Y := 0 To NY - 2 Do
+      For X := 0 To NX - 1 Do Board[Y * NX + X] := Board[(Y + 1) * NX + X];
+    For X := 0 To NX - 1 Do
+      If X = GarbHole Then Board[(NY - 1) * NX + X] := 0 Else Board[(NY - 1) * NX + X] := 8;
+    Dec(N);
+  End;
+  Bricks := CountBricks;
+  PlaySnd(8);
+  PadRumble(130, 70, 8, 0);
+End;
+
 Procedure NextPiece;
 Begin
   State := S_PLAY;
+  If (Online <> 0) And (Garbage > 0) Then
+    If Not TakeGarbage Then
+    Begin
+      GameOver;
+      Exit;
+    End;
   If Not Spawn Then GameOver;
 End;
 
 Procedure NewGame;
 Begin
+  NetOutcome := -1;
+  If (Online = 0) And (NetView <> 0) Then
+  Begin
+    NetView := 0;
+    RenderBack;
+  End;
   Level := StartLevel; Score := 0; Lines := 0; Pieces := 0; Paused := 0; NFull := 0;
   Delay := DelayFor(Level);
   BagN := 0;
@@ -1401,6 +1631,21 @@ Begin
   Dirty := 1;
 End;
 
+{ deux lignes ou plus d'un coup : des lignes de briques partent chez
+  l'adversaire (1 pour 2, 2 pour 3, 4 pour 4), moins celles qui
+  attendaient chez soi (elles s'annulent) }
+Procedure NetAttack(N : LongInt);
+Var G, K : LongInt;
+Begin
+  If N >= 4 Then G := 4 Else G := N - 1;
+  K := MinI(Garbage, G);
+  Garbage := Garbage - K; G := G - K;
+  If G <= 0 Then Exit;
+  NetBuf[0] := Ord('G'); NetBuf[1] := G; NetBuf[2] := Rnd(NX);
+  NetPut(3);
+  NetSent := NetSent + G;
+End;
+
 { la piece se pose : lignes completes ou piece suivante }
 Procedure Lock;
 Begin
@@ -1410,6 +1655,7 @@ Begin
     Exit;
   End;
   FindFull;
+  If (Online <> 0) And (NFull >= 2) Then NetAttack(NFull);
   If NFull > 0 Then
   Begin
     State := S_CLEAR; Anim := 0;
@@ -1495,12 +1741,153 @@ Begin
   Else SoftDrop;
 End;
 
+{ --- jeu en ligne : reception --- }
+
+Procedure NetWin(Why : String);
+Begin
+  OppOver := 1;
+  NetFinish(1);
+  State := S_OVER; OverRow := 0; Anim := 0; Paused := 0;
+  If Score > Best Then Best := Score;
+  PlaySnd(7);
+  Show('Victoire !', Why, C_GOLD, 0);
+  Msg := 'Victoire en ligne contre ' + OppName + ' : ' + IStr(Score) + ' points. F2 : nouvelle partie.';
+  Dirty := 1;
+End;
+
+{ trames recues (16 au plus par tic) : etat de l'adversaire, lignes de
+  briques, fin ; l'appel ne bloque jamais }
+Procedure NetPoll;
+Var T, K, I, N : LongInt; Inf : Array[0..1] Of LongInt; B : Array[0..1023] Of Byte;
+Begin
+  For K := 1 To 16 Do
+  Begin
+    If Online = 0 Then Exit;
+    Inf[0] := 0; Inf[1] := -1;
+    T := NetCall(FnNext, NetH, LongInt(@B), 1024, LongInt(@Inf));
+    If T = 0 Then Exit;
+    If T < 0 Then
+    Begin
+      Dummy := NetCall(FnNClose, NetH, 0, 0, 0);
+      NetH := 0; Online := 0; Garbage := 0;
+      Msg := 'Connexion au serveur de jeux perdue : la partie continue hors ligne.';
+      Dirty := 1;
+      Exit;
+    End;
+    N := Inf[0];
+    If (T = NET_DATA) And (N >= 1) Then
+      Case Chr(B[0]) Of
+        'S' :
+          If N >= 8 + NX * NY Div 2 Then
+          Begin
+            OppScore := B[1] Or (B[2] Shl 8) Or (B[3] Shl 16) Or (B[4] Shl 24);
+            OppLines := B[5] Or (B[6] Shl 8); OppLevel := B[7];
+            For I := 0 To NX * NY Div 2 - 1 Do
+            Begin
+              OppBoard[I * 2] := B[8 + I] And 15; OppBoard[I * 2 + 1] := B[8 + I] Shr 4;
+            End;
+            OppSeen := 1;
+            Dirty := 1;
+          End;
+        'G' :
+          If (N >= 3) And (State <> S_OVER) Then
+          Begin
+            Garbage := MinI(Garbage + B[1], 12);
+            GarbHole := B[2] Mod NX;
+            Msg := OppName + ' vous envoie ' + IStr(B[1]) + ' ligne(s) de briques !';
+            Dirty := 1;
+          End;
+        'O' :
+          If State <> S_OVER Then
+          Begin
+            If N >= 5 Then OppScore := B[1] Or (B[2] Shl 8) Or (B[3] Shl 16) Or (B[4] Shl 24);
+            NetWin(OppName + ' a perdu (' + IStr(OppScore) + ' points)');
+            Exit;
+          End;
+      End
+    Else If (T = NET_PEERLEFT) And (State <> S_OVER) Then
+    Begin
+      NetWin(OppName + ' a quitt' + Chr(130) + ' la partie');
+      Exit;
+    End;
+  End;
+End;
+
+{ Partie -> Jouer en ligne... : boite de GAMENET.DLL (serveur, joueur,
+  mot de passe ou clef), puis la partie commence quand l'adversaire est la }
+Procedure NetStart;
+Var H, Lv, WasP, K : LongInt; B : Array[0..63] Of Byte;
+Begin
+  If Online <> 0 Then Exit;
+  If NetMod = 0 Then NetLoad;
+  If NetMod = 0 Then
+  Begin
+    Dummy := Ask('Le jeu en ligne demande GAMENET.DLL et le r' + Chr(130) + 'seau TCP/IP (composant R' + Chr(130) +
+                 'seau de l''installation).', 'Jouer en ligne', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  WasP := Paused;
+  If State = S_PLAY Then Paused := 1;
+  Inc(InDlg);
+  PadQuiet;
+  H := NetCall(FnLobby, Frame, Z('BLOX'), Z2('Blox'), 2);
+  Dec(InDlg);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  If H <= 0 Then
+  Begin
+    Paused := WasP;
+    Msg := 'Partie en ligne annul' + Chr(130) + 'e.';
+    Exit;
+  End;
+  FillChar(NetInf, SizeOf(NetInf), 0);
+  Dummy := NetCall(FnNInfo, H, LongInt(@NetInf), 0, 0);
+  NetH := H; Online := 1; NetView := 1;
+  NetSlot := NetInf[2];
+  OppName := 'Adversaire';
+  If FnPeer <> 0 Then
+  Begin
+    FillChar(B, SizeOf(B), 0);
+    If NetCall(FnPeer, H, 1 - NetSlot, LongInt(@B), 40) > 0 Then
+    Begin
+      OppName := '';
+      K := 0;
+      While (K < 40) And (B[K] <> 0) Do
+      Begin
+        OppName := OppName + Chr(B[K]);
+        Inc(K);
+      End;
+    End;
+  End;
+  FillChar(OppBoard, SizeOf(OppBoard), 0);
+  OppScore := 0; OppLines := 0; OppLevel := 2; OppOver := 0; OppSeen := 0;
+  Garbage := 0; GarbHole := 0; NetSent := 0; NetSendT := 0;
+  { meme graine des deux cotes : memes briques de depart, memes pieces }
+  Seed := NetInf[5] And $7FFFFFFF;
+  PSeed := (NetInf[5] Xor $2545F491) And $7FFFFFFF;
+  AutoAll := 0;
+  Lv := StartLevel; StartLevel := 2;
+  RenderBack;
+  NewGame;
+  StartLevel := Lv;
+  Show('En ligne', 'contre ' + OppName, C_GOLD, 60);
+  Msg := 'En ligne contre ' + OppName + ' : 2 lignes ou plus envoient des briques.';
+  NetState;
+  SetMarks;
+  Dirty := 1;
+End;
+
 Procedure Command(Id : LongInt); Forward;
 
 Procedure TimerTick;
 Begin
   If InDlg > 0 Then Exit;
   Inc(Tick);
+  If Online <> 0 Then
+  Begin
+    NetPoll;
+    Inc(NetSendT);
+    If (Online <> 0) And (NetSendT >= 6) Then NetState;
+  End;
   If BanT > 0 Then
   Begin
     Dec(BanT);
@@ -1543,7 +1930,8 @@ Begin
         Dirty := 1;
         If OverRow = 0 Then
         Begin
-          Show('Partie termin' + Chr(130) + 'e', IStr(Score) + ' points, ' + IStr(Lines) + ' lignes', C_RED, 0);
+          If NetOutcome = 0 Then Show('D' + Chr(130) + 'faite', OppName + ' gagne la partie en ligne', C_RED, 0)
+          Else Show('Partie termin' + Chr(130) + 'e', IStr(Score) + ' points, ' + IStr(Lines) + ' lignes', C_RED, 0);
           Anim := 0;
         End;
       End
@@ -1672,6 +2060,11 @@ End;
 Procedure TogglePause;
 Begin
   If State <> S_PLAY Then Exit;
+  If Online <> 0 Then
+  Begin
+    Msg := 'Pas de pause pendant une partie en ligne : l''adversaire joue en m' + Chr(136) + 'me temps.';
+    Exit;
+  End;
   Paused := 1 - Paused;
   If (Paused <> 0) And PadReady Then Show('Pause', 'P, Menu ou A pour reprendre', C_GOLD, 0)
   Else If Paused <> 0 Then Show('Pause', 'P pour reprendre', C_GOLD, 0) Else Banner := '';
@@ -1685,6 +2078,16 @@ Var WasP : LongInt;
 Begin
   Case Id Of
     CM_NEW :
+      If Online <> 0 Then
+      Begin
+        If Ask('Abandonner la partie en ligne ? Elle sera compt' + Chr(130) + 'e comme perdue.', 'Blox',
+               MB_YESNO Or MB_QUERY) = MBID_YES Then
+        Begin
+          NetFinish(0);
+          NewGame;
+        End;
+      End
+      Else
       Begin
         WasP := Paused;
         If (State = S_PLAY) Or (State = S_CLEAR) Then Paused := 1;
@@ -1693,10 +2096,13 @@ Begin
           NewGame
         Else Paused := WasP;
       End;
+    CM_ONLINE : NetStart;
     CM_PAUSE : TogglePause;
     CM_QUIT : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
     CM_GHOST : Ghost := 1 - Ghost;
     CM_AUTO :
+      If Online <> 0 Then Msg := 'Pas de d' + Chr(130) + 'monstration pendant une partie en ligne.'
+      Else
       Begin
         AutoAll := 1 - AutoAll; AiOn := 0;
         If (AutoAll <> 0) And (State = S_OVER) Then NewGame;
@@ -1768,6 +2174,9 @@ Begin
         LAdd('Affichage (View/Back) : nouvelle partie, confirm' + Chr(130) + 'e par A (B : non). Vibrations ' +
              'pour les lignes compl' + Chr(138) + 'tes et quand la partie est perdue. Une manette d' + Chr(130) +
              'branch' + Chr(130) + 'e met la partie en pause.');
+        LAdd(Chr(10) + Chr(10) + 'En ligne (Partie, Jouer en ligne...) : deux joueurs re' + Chr(135) + 'oivent les ' +
+             'm' + Chr(136) + 'mes pi' + Chr(138) + 'ces par le Serveur de jeux ; deux lignes ou plus d''un coup ' +
+             'envoient des briques chez l''adversaire. Le premier qui d' + Chr(130) + 'borde perd.');
         Dummy := LMsgBox('Blox - R' + Chr(138) + 'gles', MB_OK Or MB_INFORMATION);
         Paused := WasP;
       End;
@@ -1949,7 +2358,7 @@ Begin
   If (Nw And GB_MENU) <> 0 Then TogglePause
   Else If (Nw And GB_VIEW) <> 0 Then
   Begin
-    If GameRunning Then PadAskNew Else Command(CM_NEW);
+    If (Online = 0) And GameRunning Then PadAskNew Else Command(CM_NEW);
   End;
 End;
 
@@ -2032,7 +2441,11 @@ Begin
     WM_COMMAND : Command(Lo16(Mp1));
     WM_CHAR :
       If Not KeyChar(Mp1, Mp2) Then MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2) Else MainProc := 1;
-    WM_CLOSE : Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+    WM_CLOSE :
+      Begin
+        If Online <> 0 Then NetFinish(0);
+        Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+      End;
   Else
     MainProc := WinDefWindowProc(H, Msg0, Mp1, Mp2);
   End;
@@ -2206,10 +2619,11 @@ BEGIN
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 100, '~Partie');
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_NEW, '~Nouvelle partie' + Chr(9) + 'F2');
+  MItem(MIS_TEXT, 0, CM_ONLINE, 'Jouer en ~ligne...');
   MItem(MIS_TEXT, 0, CM_PAUSE, '~Pause' + Chr(9) + 'P');
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
-  MenuClose(H1, 4);
+  MenuClose(H1, 5);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Options');
   H3 := MenuOpen;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, CM_LEVEL, '~Niveau de d' + Chr(130) + 'part');

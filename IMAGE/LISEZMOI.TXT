@@ -37,6 +37,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
               GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TCPCFG.EXE,
+              GAMESRV.EXE, GAMENET.DLL,
               VIRTUAL.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
@@ -1739,6 +1740,10 @@ traditionnels, composant Jeux de l'installation) :
   briques deja posees au fond (une rangee de plus tous les 10 lignes) ;
   pieces suivante et ombre, chute immediate (Espace), pause (P). Porte
   de BLOX.PAS (7iles). /SEED:n, /LEVEL:n, /AUTO, /TEST.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  memes briques et memes pieces chez les deux joueurs, puits de
+  l'adversaire en direct, 2 lignes ou plus envoient des rangees de
+  briques chez l'autre ; le premier qui deborde perd.
   Golf (GOLF.EXE) : Golf a six cartes contre l'ordinateur, paires de meme
   rang a 0, parcours de 9 ou 3 trous. Porte de GOLF.PAS (7iles).
   /SEED:n, /HOLES:n, /AUTO, /TEST.
@@ -2501,6 +2506,47 @@ Aide -> Architecture : schemas techniques en trois pages (1. Couches :
 transport, authentification, connexion, pseudo-terminal, CMD.EXE ;
 2. Cles : treize etapes de l'echange curve25519 ; 3. Session).
 
+Serveur de jeux (GAMESRV.EXE et GAMENET.DLL, dossier Outils reseau)
+-------------------------------------------------------------------
+Service de jeu pour les postes OS2-Zero (sources APPS\GAMESRV.PAS et
+DLL\GAMENET.PAS) : comptes des joueurs, salons, relais en temps reel des
+paquets des jeux a deux (ou jusqu'a quatre) joueurs a distance, et
+statistiques et trophees cumules de plusieurs postes (exportes de
+GAMERS.DLL). Protocole GNP/1 sur TCP 7700 : trame = type (1 octet),
+longueur (2 octets), donnees (1024 octets au plus).
+Fenetre : menus Fichier, Serveur, Utilisateurs, Affichage, Options,
+Aide ; arbre a gauche (comme le Serveur Web) : Serveur de jeux,
+Connexions, Utilisateurs, Salons, Jeux, Parties, Statistiques
+(Trophees, Classements Elo), Ressources (graphiques des 60 dernieres
+secondes), Journal, Parametres.
+Connexion : compte et mot de passe (dans l'esprit de SCRAM-SHA-256 :
+PBKDF2-HMAC-SHA-256 sale, preuve et signature HMAC ; le mot de passe ne
+passe jamais sur le reseau et n'est jamais enregistre, le client verifie
+aussi le serveur), clef d'acces (fichier nom.GSK, Utilisateurs -> Clef)
+ou invite si le serveur l'accepte. 5 echecs : adresse verrouillee 5 min.
+Salons : Partie rapide, Nouveau salon, Rejoindre ; la partie commence
+quand le salon est plein (ou quand l'hote la lance des 2 joueurs) avec
+une graine commune ; chaque paquet de jeu est relaye tel quel a un
+joueur ou a tous ; messages, resultats (MATCHES.TXT, classement Elo).
+Fluidite : le serveur est une tache du programme qui attend le reseau
+(select, 50 ms ; tout non bloquant), tampons fixes, 120 paquets/s par
+joueur au plus, un client lent perd des paquets au lieu de ralentir les
+autres, fenetre redessinee au plus une fois par seconde.
+Options -> Demarrer avec OS2-Zero : ligne RUN=C:\GAMESRV.EXE /START /MIN
+de CONFIG.SYS. Fermer la fenetre arrete le serveur de jeux ; il faut
+relancer l'application pour qu'il revienne. Parametres : /START, /MIN,
+/PORT:n, /ADDUSER:nom /PASSWORD:motdepasse, /ADDKEY:nom, /DELUSER:nom,
+/SELFTEST, /?.
+Fichiers : C:\GAMESRV (ou D:\GAMESRV) : GAMESRV.CFG, .USR, .KEY (secret
+cree au premier demarrage, jamais affiche), .LOG, MATCHES.TXT, STATS\,
+CLEFS\. Cote poste : C:\GAMENET.INI (jamais le mot de passe).
+GAMENET.DLL (API des jeux) : GnLobby (boite Jouer en ligne), GnOpen,
+GnQuick, GnCreate, GnJoin, GnGo, GnInfo, GnSend, GnNext, GnChat,
+GnResult, GnTop, GnSyncStats, GnClose ; la connexion se fait dans une
+tache de la DLL, ensuite rien ne bloque la minuterie du jeu.
+  OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
+  OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
+
 Outil de migration (MIGTOOLS.EXE, dossier Systeme OS2-Zero)
 -------------------------------------------------------
 Copie OS/2-0 dans un fichier d'image de disque (RAW/IMG, VHD fixe ou
@@ -2752,6 +2798,9 @@ IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x), Serveur (Pile TCP/IP,
 Services reseau), Jeux (Architecture d'un jeu, Catalogue), Aide
 (Legende). Pg prec / Pg suiv ou fleches : schema voisin ; Debut, Fin ;
 F3 : quitter. ARCHITEC /VUE:n ouvre le schema n.
+Jeux -> Jeux en ligne (schema 24) : deux postes et leur GAMENET.DLL
+relies au Serveur de jeux (GAMESRV), une partie en GNP/1,
+l'authentification et les fichiers de C:\GAMESRV.
   OS2PC APPS\ARCHITEC.PAS                   -> ARCHITEC.EXE
 
 North Commander (NC.EXE, dossier Systeme OS2-Zero)

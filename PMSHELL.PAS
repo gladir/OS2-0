@@ -233,6 +233,8 @@ Const
   { Outils reseau : Messagerie Telegram (APPS/TELEGRAM.PAS) et
     Configuration TCP/IP (TCPCFG.PAS) ; Jeux : Maitre des mots (MAITMOTS.PAS) }
   IC_TELEGRAM = 164; IC_TCPCFG = 165; IC_MAITMOTS = 166;
+  { Outils reseau : Serveur de jeux (APPS/GAMESRV.PAS) }
+  IC_GAMESRV = 167;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1688,7 +1690,8 @@ Begin
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
            FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or
            FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
-           FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Then
+           FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Or
+           FileExists('C:\GAMESRV.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -1997,6 +2000,11 @@ Begin
           commande CMD.EXE depuis un client SSH (APPS/SSHSRV.PAS) }
         If FileExists('C:\SSHSRV.EXE') Then
           Dummy := NewItem(V, IC_SSHSRV, OB_GAME, 'Serveur SSH', 'C:\SSHSRV.EXE');
+        { Serveur de jeux (GNP/1 sur TCP 7700) : comptes, salons, relais en
+          temps reel des jeux a plusieurs, statistiques et trophees cumules
+          des postes (APPS/GAMESRV.PAS) }
+        If FileExists('C:\GAMESRV.EXE') Then
+          Dummy := NewItem(V, IC_GAMESRV, OB_GAME, 'Serveur de jeux', 'C:\GAMESRV.EXE');
       End;
     VK_AITOOLS :
       Begin
@@ -4986,6 +4994,29 @@ Begin
         GLn(Hps, X + 26, Y + 7, X + 26, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 21, Y + 10, X + 26, Y + 10, CLR_DARKGRAY);
         GLn(Hps, X + 23, Y + 3, X + 23, Y + 5, CLR_BLACK);
+      End;
+    IC_GAMESRV :
+      Begin
+        { serveur (tour grise) relie par deux fleches (envoi et reception)
+          a une manette de jeu grise aux boutons de couleur }
+        FBox(Hps, X + 1, Y + 1, X + 11, Y + 26, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 3, Y + 22, X + 9, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 3, Y + 19, X + 9, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 6, Y + 6, 1, CLR_GREEN);
+        GLn(Hps, X + 14, Y + 26, X + 29, Y + 26, CLR_DARKGREEN);
+        GLn(Hps, X + 26, Y + 29, X + 29, Y + 26, CLR_DARKGREEN);
+        GLn(Hps, X + 26, Y + 23, X + 29, Y + 26, CLR_DARKGREEN);
+        GLn(Hps, X + 14, Y + 19, X + 29, Y + 19, CLR_DARKBLUE);
+        GLn(Hps, X + 17, Y + 22, X + 14, Y + 19, CLR_DARKBLUE);
+        GLn(Hps, X + 17, Y + 16, X + 14, Y + 19, CLR_DARKBLUE);
+        GDisc(Hps, X + 16, Y + 5, 3, CLR_DARKGRAY);
+        GDisc(Hps, X + 28, Y + 5, 3, CLR_DARKGRAY);
+        FBox(Hps, X + 13, Y + 5, X + 31, Y + 13, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 15, Y + 9, X + 19, Y + 9, CLR_BLACK);
+        GLn(Hps, X + 17, Y + 7, X + 17, Y + 11, CLR_BLACK);
+        GDisc(Hps, X + 25, Y + 10, 1, CLR_RED);
+        GDisc(Hps, X + 28, Y + 8, 1, CLR_BLUE);
+        GDisc(Hps, X + 25, Y + 7, 1, CLR_GREEN);
       End;
     IC_MSTSC :
       Begin
