@@ -405,6 +405,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Math (dossier Science du bureau) : MATHEMATICA.PAS du dépôt MATHIX, renommé Math et porté sur le Presentation Manager : carnet de cellules In[n] / Out[n], langage inspiré du Wolfram Language (calcul numérique et symbolique : D, Integrate, Simplify, Expand, Solve, règles), graphiques (Plot, ListPlot, ParametricPlot, Plot3D, ContourPlot), palettes, carnets .NB, .M, .WL, .MX, .CDF, .WXF et .NBP ; exemples CALCUL.M, ALGEBRE.M et GRAPHES.NB ; <code>MATH /TEST</code> (essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>APPS/STORMVW.PAS</b></td>
+			<td>StormView (dossier Science du bureau) : STORMVIEW.PAS du dépôt METEOPOLIS, visionneuse de radar météo, porté sur le Presentation Manager avec les menus et l'apparence d'OS/2 : séquences d'images radar (.SVR, grilles ESRI ASCII .ASC et listes .LST), carte, lieux, stations, foudre, alertes, cellules orageuses, suivi et trajectoire prévue, mesure, animation ; échantillons dans <code>C:\STORMVW</code> ; <code>STORMVW /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/TEMP.PAS</b></td>
+			<td>Statistiques de température (dossier Science du bureau) : d'après TEMP.PAS et CONVERS.PAS du dépôt METEOPOLIS ; températures mensuelles (moyennes, minimums, maximums) de 249 pays et territoires dans le source, graphiques en colonnes, tableau, comparaison, classement, carte du monde et histogramme, exportations TXT, CSV, SQL, XML et HTML, menu Outils (conversions entre huit échelles) ; ligne de commande d'origine conservée (<code>/SQL</code>, <code>/XML</code>, <code>/TEXTE</code>, <code>/CONV</code>) ; <code>TEMP /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/GITCLI.PAS</b></td>
 			<td>Client GitHub (dossiers Outils réseau et Developer Kit du bureau) : client Git et GitHub dans le genre de GitHub Desktop, celui de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) en un seul fichier source : Git écrit en Pascal (SHA-1, zlib, objets, packs, deltas, index, fusion à trois voies), cloner, récupérer, tirer et pousser en <b>http://</b>, <b>https://</b> et <b>git://</b>, branches, historique, différences, API de GitHub.com ; <code>GITCLI /TEST</code> vérifie le tout sur COM1.</td>
 		</tr>
@@ -2572,6 +2580,8 @@ Le dossier <b>Science</b> du bureau contient sept applications graphiques porté
 	<tr><td>Dessin de chimie</td><td><code>APPS/CHEMDRAW.PAS</code> (CHEMDRAW.EXE)</td><td>QCHIMIE</td><td>Éditeur de structures chimiques (atomes, liaisons, cycles, flèches, texte), importation et exportation SMILES, MOL, InChI, SVG, BMP, analyse (formule brute, masse, RMN, spectre de masse).</td></tr>
 	<tr><td>Histoire</td><td><code>APPS/HISTORY.PAS</code> (HISTORY.EXE)</td><td>gladir.com (Science &gt; Histoire)</td><td>Dictionnaire des dates, Les bases, Annexes (amiraux, vice-rois), recherches historiques, graphiques de comparaison, frise chronologique, tableaux de progression ; décrite plus bas.</td></tr>
 	<tr><td>Math</td><td><code>APPS/MATH.PAS</code> (MATH.EXE, avec <code>CALCUL.M</code>, <code>ALGEBRE.M</code> et <code>GRAPHES.NB</code>)</td><td>MATHIX (MATHEMATICA.PAS)</td><td>Carnet de calcul numérique et symbolique (dérivées, intégrales, simplification, développement, équations), graphiques 2D et 3D, palettes ; décrite plus bas.</td></tr>
+	<tr><td>StormView</td><td><code>APPS/STORMVW.PAS</code> (STORMVW.EXE, avec ses échantillons dans <code>C:\STORMVW</code>)</td><td>METEOPOLIS (STORMVIEW.PAS)</td><td>Visionneuse de radar météo : séquences d'images, carte, cellules orageuses, suivi, alertes, foudre, animation ; décrite plus bas.</td></tr>
+	<tr><td>Statistiques de température</td><td><code>APPS/TEMP.PAS</code> (TEMP.EXE)</td><td>METEOPOLIS (TEMP.PAS et CONVERS.PAS)</td><td>Températures mensuelles de 249 pays, graphiques en colonnes, comparaisons, classements, carte du monde, exportations, conversions ; décrite plus bas.</td></tr>
 </table>
 
 <img width="640" height="480" alt="Le dossier Science du bureau" src="IMAGE/SCIENCE.png" />
@@ -2704,6 +2714,55 @@ Pour OS/2, la barre de menus d'OS/2 reprend les huit menus d'origine (Fichier, �
 </table>
 
 <code>MATH /TEST</code> évalue une série d'expressions (arithmétique, listes, dérivées, intégrales, Expand, Solve, règles, graphiques, débordements), enregistre et relit le carnet dans chaque format, et écrit le résultat sur COM1.
+
+<h3>StormView (APPS/STORMVW.PAS, dossier Science)</h3>
+
+<b>StormView</b> (STORMVW.EXE, icône d'un écran de radar rond avec un orage en couleurs) est le portage pour le Presentation Manager de <b>STORMVIEW.PAS</b> du dépôt <b>METEOPOLIS</b>, une visionneuse de radar météo écrite pour Turbo Pascal 7 et Free Pascal (unités Graph, Crt et Dos, souris par l'interruption 33h, menus et boîtes dessinés par le programme). Les données, la lecture des fichiers, les calculs, les dessins de la carte et des panneaux et toutes les commandes sont conservés dans le seul fichier <code>APPS/STORMVW.PAS</code> :
+
+<ul>
+	<li><b>Séquences</b> d'au plus 24 images radar sur une grille d'au plus 120 × 80 cases (2 dBZ par niveau) : fichiers <code>.SVR</code> (source, produit, boîte géographique, lieux, stations, foudre, alertes avec polygone, images), grilles ESRI ASCII <code>.ASC</code> (réduites au besoin) et listes <code>.LST</code> de grilles ; un balayage polaire est converti en grille.</li>
+	<li><b>Carte</b> en projection équirectangulaire : contours, villes, grille de latitudes et longitudes, échelle, zoom et déplacement à la souris ; légende des dBZ, vue d'ensemble, état du lieu choisi, conditions des stations, alertes actives.</li>
+	<li><b>Cellules orageuses</b> (zones connexes d'au moins 40 dBZ), <b>suivi</b> d'une cellule d'image en image avec vitesse, cap, trajectoire prévue à +1 h et +2 h et heure d'arrivée sur le lieu ; <b>mesure</b> de distance et de cap ; <b>animation</b> (lecture, boucle, image par image, ligne du temps).</li>
+	<li><b>Sources</b> : MRMS (NOAA), NEXRAD niveau II, NOAA nowCOAST, HRRR, RainViewer, ECCC GeoMet (informations et adresse de chaque source) ; exportation de la séquence en <code>.SVR</code>.</li>
+</ul>
+
+Pour OS/2, la barre de menus d'OS/2 (Fichier, Source, Couches, Animation, Outils, Aide) remplace les menus dessinés, avec mnémoniques, raccourcis, coches et choix grisés ; un menu contextuel s'ouvre sur la carte (bouton 2). La barre d'outils, la ligne du temps et la barre d'état sont grises, en relief ; la carte et les panneaux gardent le fond noir du radar. Les boîtes Ouvrir, Exporter, Informations, Légende, Formats, Source, Aide et À propos sont des boîtes de dialogue grises d'OS/2. L'écran est dessiné dans une image en mémoire recopiée par <code>GpiDrawBits</code>, et l'animation avance à la minuterie de PM au lieu d'une boucle avec Delay. Les échantillons (Oklahoma, KTLX, Texas, Floride, Grands Lacs, Québec et quatre grilles ASCII du Québec) sont copiés dans <code>C:\STORMVW</code> ; lancé sans fichier, StormView ouvre <code>OKLAHOMA.SVR</code>. <code>STORMVW /TEST</code> lit tous les échantillons, cherche les cellules, suit une cellule, mesure, exporte puis relit la séquence, dessine l'écran et écrit le résultat sur COM1.
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/STORMVW.png" width="400" alt="StormView : orages en Oklahoma"><br><i>Séquence OKLAHOMA.SVR : orages, lieux, stations et alerte</i></td>
+		<td align="center"><img src="IMAGE/STORMVW_SOURCE.png" width="400" alt="StormView : menu Source"><br><i>Menu Source d'OS/2 pendant l'animation</i></td>
+	</tr>
+</table>
+
+<h3>Statistiques de température (APPS/TEMP.PAS, dossier Science)</h3>
+
+<b>Statistiques de température</b> (TEMP.EXE, icône d'un graphique en colonnes du froid au chaud à côté d'un thermomètre) est une application du Presentation Manager construite sur <b>TEMP.PAS</b> du dépôt <b>METEOPOLIS</b>, une commande qui affichait les températures mensuelles d'un pays ou d'une capitale à l'écran, en SQL ou en XML ; le menu <b>Outils</b> reprend les conversions de <b>CONVERS.PAS</b> du même dépôt. Tout est dans le seul fichier <code>APPS/TEMP.PAS</code>, données comprises : les 249 pays et territoires de l'original (nom, capitale, position, superficie, 12 moyennes, 12 minimums et 12 maximums mensuels) sont des tableaux constants du source.
+
+<ul>
+	<li><b>Fenêtre</b> : barre d'outils (vues, unités °C, °F, K, pays précédent et suivant), liste des pays avec une zone de recherche (les lettres tapées filtrent la liste, sans tenir compte des accents ni de la casse ; le nom de la capitale marche aussi), en-tête du pays (capitale, coordonnées, superficie, moyenne annuelle, régime thermique, mois le plus chaud et le plus froid), barre d'état ; le survol d'une colonne ou d'une case donne ses valeurs.</li>
+	<li><b>Vues</b> : <b>Moyennes</b> (graphique en colonnes coloré selon la température, valeurs, moyenne annuelle en pointillé), <b>Min-Max</b> (minimums, moyennes et maximums groupés par mois), <b>Tableau</b> (minimum, moyenne, maximum, écart et écart à l'année de chaque mois, ligne de l'année, saisons selon l'hémisphère), <b>Comparer</b> (jusqu'à quatre pays), <b>Classement</b> (les 249 pays selon la moyenne annuelle, le mois le plus chaud ou le plus froid, l'amplitude, le maximum ou le minimum absolu) et <b>Monde</b> (carte des capitales colorées selon la moyenne annuelle, un clic choisit le pays, et histogramme par tranches de 5 °C).</li>
+	<li><b>Menus</b> d'OS/2 : Fichier (exporter le pays, tous les pays ou le classement en texte, CSV, SQL, XML ou HTML par une boîte Enregistrer sous), Édition (copier la vue ou le tableau CSV, rechercher), Affichage (vues, unités, valeurs, quadrillage, moyenne), Analyse (fiche du pays, comparer des pays, critères de classement, statistiques mondiales), Outils et Aide ; menu contextuel par le bouton 2.</li>
+	<li><b>Outils</b> : boîte <b>Conversion de températures</b> (Ctrl+T) qui convertit en direct entre Celsius, Fahrenheit, Kelvin, Rankine, Réaumur, Newton, Delisle et Rømer, table de conversion de -40 à 100 °C avec le zéro absolu, et formules. CONVERS.PAS prenait 273,16 et 491,69 ; les valeurs exactes 273,15 et 491,67 sont employées.</li>
+	<li><b>Ligne de commande</b> de l'original conservée : <code>TEMP Canada /SQL</code>, <code>TEMP Ottawa /XML</code>, <code>TEMP Yaounde /TEXTE</code> écrivent la sortie d'origine sans ouvrir de fenêtre (l'étiquette XML de novembre, mal fermée dans l'original, est corrigée) ; <code>TEMP /CONV:37,5,C</code> et la syntaxe de CONVERS.PAS (<code>TEMP /CONV celcius TO fahrenheit 100</code>) convertissent ; <code>TEMP pays</code> ouvre la fenêtre sur ce pays, plusieurs pays ouvrent la comparaison, <code>/F</code>, <code>/K</code> et <code>/TABLEAU</code>, <code>/MONDE</code>... choisissent l'unité et la vue de départ.</li>
+</ul>
+
+Les données sont celles de la source, sans retouche : pour 90 mois, la moyenne de la capitale sort de l'intervalle minimum-maximum du pays (la fiche Aide → Sources l'explique). <code>TEMP /TEST</code> vérifie les données, la recherche, le filtre, les statistiques, les unités, les conversions, le classement, le dessin des six vues dans les trois unités, les sorties SQL, XML et texte de l'original, les exportations et la navigation, et écrit le résultat sur COM1 (12 essais).
+
+<table>
+	<tr>
+		<td align="center"><img src="IMAGE/TEMP.png" width="400" alt="Statistiques de température : moyennes du Brésil"><br><i>Moyennes mensuelles du Brésil</i></td>
+		<td align="center"><img src="IMAGE/TEMP_TABLEAU.png" width="400" alt="Statistiques de température : tableau"><br><i>Tableau mensuel et saisons de l'hémisphère sud</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/TEMP_COMPARER.png" width="400" alt="Statistiques de température : comparaison"><br><i>Comparaison de quatre pays</i></td>
+		<td align="center"><img src="IMAGE/TEMP_MONDE.png" width="400" alt="Statistiques de température : monde"><br><i>Carte des capitales et histogramme mondial</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="IMAGE/TEMP_CONVERSION.png" width="400" alt="Statistiques de température : conversion"><br><i>Outils → Conversion de températures</i></td>
+		<td align="center"><img src="IMAGE/SCIENCE8.png" width="400" alt="Le dossier Science avec StormView et Statistiques de température"><br><i>Le dossier Science avec StormView et Statistiques de température</i></td>
+	</tr>
+</table>
 
 <h3>Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)</h3>
 

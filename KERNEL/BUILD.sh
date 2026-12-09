@@ -535,6 +535,21 @@ Exemples CEMGEMS "$ROOT"/IMAGE/CEMGEMS/*.CGM
 echo "== Math (OS2PC : APPS/MATH.PAS, d'apres MATHEMATICA.PAS du depot MATHIX)"
 "$W/os2pc" -Q "$ROOT/APPS/MATH.PAS" "$W/cd/MATH.EXE" > "$W/MATH.log" 2>&1 || { cat "$W/MATH.log"; exit 1; }
 Exemples MATH "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB
+# Dossier Science (suite) : StormView (STORMVW.PAS), portage de STORMVIEW.PAS
+# du depot METEOPOLIS sur Presentation Manager : visionneuse de radar meteo
+# (Level II NEXRAD, .SVR, grilles ASCII du Quebec), menus et apparence d'OS/2 ;
+# echantillons IMAGE/STORMVW (.SVR, QC_*.ASC, QC_ASC.LST) dans C:\STORMVW
+echo "== StormView (OS2PC : APPS/STORMVW.PAS, d'apres STORMVIEW.PAS du depot METEOPOLIS)"
+"$W/os2pc" -Q "$ROOT/APPS/STORMVW.PAS" "$W/cd/STORMVW.EXE" > "$W/STORMVW.log" 2>&1 || { cat "$W/STORMVW.log"; exit 1; }
+Exemples STORMVW "$ROOT"/IMAGE/STORMVW/*.SVR "$ROOT"/IMAGE/STORMVW/*.ASC "$ROOT"/IMAGE/STORMVW/QC_ASC.LST
+# Dossier Science (suite) : Statistiques de temperature (TEMP.PAS), d'apres
+# TEMP.PAS et CONVERS.PAS du depot METEOPOLIS : 249 pays (moyennes, minimums
+# et maximums mensuels en constantes du source), graphiques en colonnes,
+# tableau, comparaison, classement, carte du monde, exportations TXT, CSV, SQL,
+# XML et HTML, menu Outils (conversions de temperatures) ; garde les parametres
+# de la ligne de commande d'origine (/SQL, /XML, /CONV...)
+echo "== Statistiques de temperature (OS2PC : APPS/TEMP.PAS, d'apres le depot METEOPOLIS)"
+"$W/os2pc" -Q "$ROOT/APPS/TEMP.PAS" "$W/cd/TEMP.EXE" > "$W/TEMP.log" 2>&1 || { cat "$W/TEMP.log"; exit 1; }
 # Dossier Developer Kit : GW-BASIC (GWBASIC.PAS), interpreteur GW-BASIC porte
 # du depot GWBASIC-0 sur Presentation Manager : ecran texte 80/40 colonnes et
 # graphiques SCREEN 1, 2, 7, 8, 9 dans une image en memoire, menus OS/2
