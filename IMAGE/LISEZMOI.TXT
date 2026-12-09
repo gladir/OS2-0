@@ -1842,16 +1842,23 @@ traditionnels, composant Jeux de l'installation) :
   ennemis sont a bord. Cinq niveaux originaux, ennemis faches apres une
   minute, demonstration. Realisation originale d'OS2-Zero. /SEED:n,
   /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
-  Maitre des mots (MAITMOTS.EXE) : jeu de mots croises contre
-  l'ordinateur, dans le genre de Word Master. Grille de 15 x 15 cases
-  avec cases bonus (LD, LT, MD, MT), sac de 102 lettres (2 jokers),
-  chevalet de 7 lettres en bas de la fenetre. Glisser les lettres sur la
-  grille (ou les taper au clavier), puis Jouer. Chaque proposition
-  refusee coute un essai (3 par tour) ; le Maitre (F8) montre le
-  meilleur coup 3 fois par partie. Echanger (F6), Passer (F7).
-  Dictionnaire de 311 494 mots (an-array-of-french-words, licence MIT)
-  ecrit dans le source par TOOLS/MKDICO.PY. Ordinateur facile, moyen ou
-  difficile. Trophees dans GAMERS.DLL. /SEED:n, /NOSOUND, /AUTO
+  Maitre des mots (MAITMOTS.EXE) : grille de mots croises a completer
+  lettre par lettre, dans le genre de Master Word. La grille couvre tout
+  le plateau de 15 x 15 cases (une trentaine de mots) et elle est
+  montree en entier des le depart, avec cases bonus (LD, LT, MD, MT).
+  Une partie des lettres est cachee ; les lettres qui manquent sont sur
+  le chevalet de 7 lettres en bas de la fenetre. Une lettre se pose sur
+  n'importe quelle case vide (les lettres ne sont pas liees a un mot) et
+  elle est jugee seule : bonne, elle reste en vert ; mauvaise, la case
+  clignote en rouge, la lettre revient au chevalet et une chance est
+  perdue (3 par grille). Sans chance, la partie est terminee et la
+  grille est devoilee. 3 indices par partie (F8) : la case ou la lettre
+  peut aller a un cadre dore. Points des lettres et des mots completes,
+  50 points par grille terminee, puis grille suivante avec plus de
+  lettres cachees. Grilles faciles, moyennes ou difficiles. Grilles
+  fabriquees au hasard dans un dictionnaire de 311 494 mots
+  (an-array-of-french-words, licence MIT) ecrit dans le source par
+  TOOLS/MKDICO.PY. Trophees dans GAMERS.DLL. /SEED:n, /NOSOUND, /AUTO
   (demonstration), /TEST (COM1).
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,

@@ -2,9 +2,9 @@
   @created: 2026
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2)
-  @description: MAITMOTS - Maitre des mots, jeu de mots croises contre
-                l'ordinateur pour le Presentation Manager d'OS2-Zero
-                (dossier Jeux du bureau).
+  @description: MAITMOTS - Maitre des mots, grille de mots croises a
+                completer lettre par lettre pour le Presentation Manager
+                d'OS2-Zero (dossier Jeux du bureau).
 }
 
 Program MAITMOTS;
@@ -13,49 +13,57 @@ Program MAITMOTS;
 
 { Compilation : OS2PC MAITMOTS.PAS   (produit MAITMOTS.EXE)
 
-  Jeu de mots croises a deux joueurs, le joueur contre l'ordinateur, dans
-  le genre de Word Master (memes regles que les jeux de lettres sur une
-  grille : poser un mot qui croise ceux de la grille, cases qui
-  multiplient les points). Realisation originale d'OS2-Zero : grille,
-  disposition des cases bonus, dessins et textes sont propres a ce jeu.
-
-  Le materiel
-  -----------
-  - Grille de 15 x 15 cases. Cases bonus (disposition originale,
-    symetrique par rapport aux deux diagonales et aux deux axes) :
-    LD lettre compte double (bleu clair), LT lettre compte triple (bleu),
-    MD mot compte double (rose), MT mot compte triple (rouge) ; l'etoile
-    du centre compte comme un mot compte double et doit etre couverte par
-    le premier mot. Un bonus ne compte que pour la lettre posee dessus,
-    au tour ou elle est posee.
-  - Sac de 102 lettres avec la repartition et les valeurs francaises
-    habituelles (E x 15, A x 9, I x 8... ; K, W, X, Y, Z valent 10) et 2
-    jokers (valeur 0) qui remplacent n'importe quelle lettre.
-  - Chevalet de 7 lettres en bas de la fenetre ; il est complete apres
-    chaque coup tant que le sac n'est pas vide.
+  Jeu de lettres dans le genre de Master Word / Word Master : une grille
+  de mots croises dont une partie des lettres est cachee ; les lettres
+  manquantes sont proposees en bas de la fenetre et il faut trouver ou
+  les mettre. Realisation originale d'OS2-Zero : les grilles sont
+  fabriquees au hasard a partir du dictionnaire, la disposition des
+  cases bonus, les dessins et les textes sont propres a ce jeu.
 
   Regles
   ------
-  - Les lettres posees en un coup sont sur une meme ligne ou une meme
-    colonne, sans trou, et touchent les lettres deja posees (le premier
-    mot couvre l'etoile). Tous les mots formes (le mot principal et les
-    mots croises) doivent etre dans le dictionnaire.
-  - Points : somme des valeurs des lettres (bonus de lettre), multipliee
-    par les bonus de mot, pour chaque mot forme ; 50 points de prime quand
-    les 7 lettres du chevalet sont posees en un coup.
-  - Essais limites : le joueur a un nombre limite de propositions par
-    tour (3 par defaut ; 5 ou illimite dans Options). Chaque proposition
-    refusee (lettres mal placees ou mot inconnu) coute un essai ; sans
-    essai, les lettres reviennent au chevalet et le tour est perdu.
-  - Le Maitre (bouton Maitre, F8) montre le meilleur coup du chevalet en
-    posant les lettres sur la grille ; il ne sert que 3 fois par partie
-    (5 dans Options).
-  - Echanger (des lettres du chevalet contre des lettres du sac, s'il en
-    reste au moins 7) ou Passer termine le tour sans points.
-  - Fin de partie : quand le sac est vide et qu'un joueur a pose toutes
-    ses lettres (il gagne les points des lettres de l'autre, qui les
-    perd), ou apres 6 tours de suite sans points (chacun perd la valeur
-    de ses lettres).
+  - Chaque grille couvre tout le plateau de 15 x 15 cases et elle est
+    montree en entier des le depart : une trentaine de mots qui se
+    croisent (17 a 50). Une partie des lettres est montree, les autres
+    cases sont vides ; chaque mot garde au moins une lettre visible.
+  - Les lettres manquantes sont sur le chevalet, 7 a la fois ; quand une
+    lettre est placee, le chevalet est complete avec les lettres qui
+    restent a trouver.
+  - Une lettre se pose sur N'IMPORTE QUELLE case vide de la grille : les
+    lettres ne sont pas liees a un mot, on peut en mettre deux dans un
+    mot, deux dans un autre, une dans un troisieme...
+  - Chaque lettre est jugee SEULE, des qu'elle est posee : bonne, elle
+    reste sur la grille (en vert) et rapporte ses points ; mauvaise, la
+    case clignote en rouge, la lettre revient au chevalet et une chance
+    est perdue. 3 chances par grille (5 ou illimitees dans Options) :
+    sans chance, la partie est terminee et la grille est devoilee.
+  - Indices : 3 par partie (5 dans Options). Un indice montre une case
+    ou la lettre choisie sur le chevalet (ou la premiere) peut etre mise
+    (la case a un cadre dore et son fond clignote).
+  - Points : valeur de la lettre, doublee ou triplee sur une case LD ou
+    LT ; quand un mot est complete, la somme de ses lettres, doublee ou
+    triplee pour chaque case MD (ou l'etoile) ou MT remplie par le
+    joueur ; grille terminee : 50 points plus 10 par chance qui reste.
+  - La grille suivante a plus de lettres cachees (2 % de plus par
+    grille, 55 % au plus). Les niveaux (Options) reglent la longueur des
+    mots (7, 8 ou 9 lettres au plus) et la part des lettres cachees
+    (25, 33 ou 41 % a la premiere grille).
+
+  Fabrication d'une grille
+  ------------------------
+  Le premier mot est pose a l'horizontale au milieu de la grille. Ensuite,
+  jusqu'a 5 000 essais (ou 700 echecs de suite) : choisir une lettre d'un
+  mot deja pose, de preference loin du centre (la plus eloignee de 3
+  lettres tirees au hasard), pour que la grille s'etende vers les bords ;
+  puis une longueur et la position du croisement, et chercher dans le graphe de
+  mots un mot qui respecte les lettres deja la (croisements). Un mot
+  n'est accepte que s'il ne touche aucune autre lettre (pas de case
+  pleine juste avant ou juste apres, pas de voisine sur les cotes des
+  cases nouvelles, pas deux croisements cote a cote) : toutes les suites
+  de lettres de la grille sont donc des mots du dictionnaire. La
+  recherche parcourt le graphe a partir d'une arete tiree au hasard dans
+  chaque noeud et tire un mot parmi les 60 premiers trouves (30 000 pas
+  au plus) : quelques millisecondes par mot.
 
   Le dictionnaire
   ---------------
@@ -70,54 +78,35 @@ Program MAITMOTS;
   tableau. Chaque noeud du graphe est une suite d'aretes (lettre, fin de
   mot, derniere arete, premiere arete du noeud fils).
 
-  L'ordinateur
-  ------------
-  Generateur de coups d'Appel et Jacobson ("The World's Fastest Scrabble
-  Program", 1988) sur le graphe de mots : pour chaque ligne et chaque
-  colonne, calcul des controles croises (lettres permises dans chaque
-  case vide par les mots perpendiculaires, avec leurs points), des cases
-  ancres (cases vides voisines d'une lettre), puis pour chaque ancre la
-  partie gauche (lettres du chevalet, ou lettres deja posees a gauche)
-  et l'extension a droite ; jokers compris. Tous les coups sont comptes ;
-  les 40 meilleurs sont gardes, plus un echantillon de 40 coups au hasard.
-  Niveaux : Difficile joue le meilleur coup ; Moyen un bon coup (autour
-  de 75 % du meilleur) ; Facile un coup plus modeste et plus court. Sans
-  coup possible, l'ordinateur echange ses lettres ou passe.
-  Le Presentation Manager n'est pas preemptif : la recherche est
-  decoupee par la minuterie (40 ms), quelques lignes de la grille a la
-  fois (25 ms au plus), avec une barre de progression ; la fenetre reste
-  vivante pendant que l'ordinateur reflechit.
-
   Interface
   ---------
   Fenetre de PM avec les menus d'OS/2 (Partie, Options, Aide), dessinee
   dans une image en memoire (256 couleurs) recopiee par GpiDrawBits :
-  grille a gauche, chevalet en bas, a droite le pointage (Vous,
-  Ordinateur, Sac), le tour (essais restants, Maitre, reflexion de
-  l'ordinateur), les derniers coups et six boutons (Jouer, Rappeler,
-  Melanger, Echanger, Passer, Maitre). Barre d'etat en bas.
+  grille a gauche (cases sombres hors des mots, lettres montrees en
+  beige, lettres trouvees en vert, cases a remplir avec leur bonus),
+  chevalet en bas, a droite le pointage (points, grille, lettres
+  trouvees, record), la grille en cours (chances, indices), les mots
+  completes et quatre boutons (Melanger, Indice, Grille suivante,
+  Nouvelle partie). Barre d'etat en bas.
   Souris : glisser une lettre du chevalet sur une case (ou la cliquer,
-  puis cliquer la case), glisser une lettre posee ailleurs ou la ramener
-  au chevalet (un clic la ramene), glisser une lettre sur le chevalet
-  pour les ranger. Un joker pose demande sa lettre.
-  Clavier : fleches (curseur de la grille), Espace (sens horizontal ou
-  vertical), lettres (posees au curseur), Retour arriere (reprendre la
-  derniere), Entree (Jouer), Echap (Rappeler), F5 (Melanger), F6
-  (Echanger), F7 (Passer), F8 ou ? (Maitre), F2 (nouvelle partie), F1
-  (regles).
+  puis cliquer la case) ; glisser une lettre sur le chevalet pour le
+  ranger. Clavier : fleches (curseur de la grille), lettres (posees au
+  curseur), Entree (grille suivante), F5 (Melanger), F8 ou ? (Indice),
+  F2 (nouvelle partie), F1 (regles).
 
   GAMERS.DLL (statistiques du joueur, dossier Jeux) est chargee par
   DosLoadModule (le jeu s'en passe si elle manque) : GmGameStart au debut
-  d'une partie, GmGameEnd a la fin (gagnee, perdue, abandonnee), GmAward
-  pour le trophee d'une victoire (or : ecart de 100 points ou plus ;
-  argent : 40 ; bronze sinon ; un rang de plus au niveau Difficile, un de
-  moins au niveau Facile), GmBestScore pour le record affiche.
+  d'une partie, GmGameEnd a la fin (gagnee si au moins une grille est
+  terminee, perdue sinon, abandonnee), GmAward pour le trophee (or : 5
+  grilles ou plus ; argent : 3 ; bronze : 1 ; un rang de plus au niveau
+  difficile, un de moins au niveau facile), GmBestScore pour le record.
 
-  Parametres : /SEED:n ; /NOSOUND ; /AUTO (demonstration : le Maitre joue
-  a la place du joueur, sans statistiques dans GAMERS.DLL) ; /TEST (essais
-  sans fenetre, resultats sur le port serie COM1 : decodage du
-  dictionnaire, mots connus et inconnus, validation des coups, points,
-  parties de l'ordinateur contre lui-meme verifiees coup par coup). }
+  Parametres : /SEED:n ; /NOSOUND ; /AUTO (demonstration : le jeu place
+  les lettres lui-meme, avec quelques erreurs, sans statistiques dans
+  GAMERS.DLL) ; /TEST (essais sans fenetre, resultats sur le port serie
+  COM1 : decodage du dictionnaire, mots connus et inconnus, 120 grilles
+  fabriquees et verifiees case par case, lettres bonnes et mauvaises,
+  chances, indices, points, grille terminee). }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -135,8 +124,7 @@ Const
   VK_F1 = $20; VK_F2 = $21; VK_F5 = $24; VK_F6 = $25; VK_F7 = $26; VK_F8 = $27;
   CLR_WHITE = -2; CLR_BLACK = -1; CLR_DARKGRAY = 8; CLR_PALEGRAY = 15;
   { commandes }
-  CM_NEW = 101; CM_PLAY = 102; CM_RECALL = 103; CM_SHUFFLE = 104; CM_EXCH = 105; CM_PASS = 106; CM_HINT = 107;
-  CM_QUIT = 108;
+  CM_NEW = 101; CM_NEXT = 102; CM_SHUFFLE = 104; CM_HINT = 107; CM_QUIT = 108;
   CM_LV0 = 201; CM_LV1 = 202; CM_LV2 = 203; CM_TR3 = 211; CM_TR5 = 212; CM_TRINF = 213; CM_MA3 = 221;
   CM_MA5 = 222; CM_SOUND = 231;
   CM_RULES = 301; CM_VALUES = 302; CM_ABOUT = 303; CM_KEYS = 304;
@@ -146,27 +134,24 @@ Const
   CS = 23; BX0 = 10; BY0 = 10;            { grille : cases de 23 points }
   RTW = 38; RTH = 40; RGap = 5; RX0 = 34; RY = 364;   { chevalet }
   PX0 = 366; PX1 = 614;                   { panneau de droite }
-  BtnW = 118; BtnH = 28; BtnY0 = 314;
-  JkX0 = 62; JkY0 = 110; JkW = 240; JkH = 134;        { choix de la lettre du joker }
-  AllMask = $7FFFFFE;
+  BtnW = 118; BtnH = 28; BtnY0 = 346; NBtn = 4;
   NoTries = 99;
+  MaxW = 64;                              { mots d'une grille }
   { etats }
-  S_HUMAN = 0; S_AI = 1; S_HINT = 2; S_OVER = 3;
+  S_PLAY = 0; S_DONE = 1; S_OVER = 3;
   { couleurs de l'image }
   C_GRAY = 0; C_WHITE = 1; C_BLACK = 2; C_DGRAY = 3; C_BOARD = 4; C_GRID = 5; C_MT = 6; C_MD = 7; C_LT = 8;
   C_LD = 9; C_TILE = 10; C_TILEHI = 11; C_TILELO = 12; C_INK = 13; C_TENT = 14; C_LAST = 15; C_BLUE = 16;
   C_RED = 17; C_GREEN = 18; C_SEL = 19; C_WOOD = 20; C_WOOD2 = 21; C_STAR = 22; C_JOKER = 23; C_SHADOW = 24;
   C_DIS = 25; C_BANNER = 26; C_GOLD = 27; C_LGREEN = 28; C_PALE = 29; C_WOOD3 = 30; C_TENTHI = 31;
-  C_LASTHI = 32; C_MDTXT = 33; C_LDTXT = 34;
+  C_LASTHI = 32; C_MDTXT = 33; C_LDTXT = 34; C_VOID = 35; C_VOIDHI = 36; C_BAD = 37; C_FOUNDLO = 38;
   SndRate = 11025;
-  SN_TILE = 0; SN_GOOD = 1; SN_BAD = 2; SN_AI = 3; SN_END = 4; SN_SHUF = 5;
+  SN_TILE = 0; SN_GOOD = 1; SN_BAD = 2; SN_WORD = 3; SN_END = 4; SN_SHUF = 5; SN_GRID = 6;
   GameName = 'Ma'#140'tre des mots';
 
-  { valeurs et nombres des lettres (1 = A ... 26 = Z, 27 = joker) }
+  { valeurs des lettres (1 = A ... 26 = Z) }
   LetVal : Array[0..27] Of LongInt = (0, 1, 3, 3, 2, 1, 4, 2, 4, 1, 8, 10, 1, 2, 1, 1, 3, 8, 1, 1, 1, 1, 4, 10, 10,
                                       10, 10, 0);
-  LetNb : Array[0..27] Of LongInt = (0, 9, 2, 2, 3, 15, 2, 2, 2, 8, 1, 1, 5, 3, 6, 6, 2, 1, 6, 6, 6, 6, 2, 1, 1, 1,
-                                     1, 2);
   { quart de la grille (lignes et colonnes 0 a 7) : d LD, t LT, D MD, T MT, * etoile }
   PremQ : Array[0..7] Of String[8] = ('...T..d.', '.D...t..', '..d....d', 'T..D....', '.....d..', '.t..d.t.',
                                       'd....t..', '..d....*');
@@ -1422,10 +1407,6 @@ Const
 Type
   PByte = ^Byte;
   PLong = ^LongInt;
-  TMove = Record
-    Dir, Line, Start, Len, Score, NPl, Jk : LongInt;
-    W : String[15];
-  End;
 
 Var
   Hab, Hmq, Frame, Client, Dummy, CW, CH, Hps : LongInt;
@@ -1433,36 +1414,35 @@ Var
   Bmi : Array[0..16 + 256 * 4 - 1] Of Byte;
   Edge : Array[0..NEdges - 1] Of LongInt;
   DicoN : LongInt;
-  { grille }
-  Prem, Bd, BdJ, BdNew : Array[0..224] Of LongInt;
-  Tb, TbJ, TbN : Array[0..224] Of LongInt;
-  Bag : Array[0..101] Of LongInt;
-  NBag, BoardTiles : LongInt;
-  { chevalets : lettre (0 vide, 27 joker) ; joueur : case posee (-1 au chevalet), lettre du joker posee,
-    selection d'echange, ordre de pose }
-  HR, HPos, HJk, HSel, HSeq : Array[0..6] Of LongInt;
-  CR : Array[0..6] Of LongInt;
-  SeqN : LongInt;
+  { grille : solution (0 hors des mots), lettre visible, case cachee au depart, clignotement }
+  Prem, Sol, Bd, Hid, Flash, FlashC, FlashL : Array[0..224] Of LongInt;
+  { mots de la grille : ligne, colonne, sens (0 horizontal), longueur, complete }
+  WR, WC, WD, WL, WDone : Array[0..MaxW - 1] Of LongInt;
+  WTxt : Array[0..MaxW - 1] Of String[15];
+  NW : LongInt;
+  { lettres a trouver qui ne sont pas sur le chevalet }
+  Pool : Array[0..224] Of LongInt;
+  NPool, NHid, NFound : LongInt;
+  { chevalet : lettre (0 vide) }
+  HR : Array[0..6] Of LongInt;
+  { recherche d'un mot dans le graphe }
+  Pat, PCur : Array[0..15] Of LongInt;
+  PLen, PVisit, PFound : LongInt;
+  PBest : String[15];
   { partie }
-  ScoreH, ScoreC, State, Diff, TriesMax, TriesLeft, HintsMax, HintsLeft, Scoreless, Moves, Best : LongInt;
-  GameT0, Reported, Started, Medal : LongInt;
-  CurR, CurC, CurDir, ShowCur : LongInt;
-  DragSlot, DragFrom, DragX, DragY, DownX, DownY, DragMoved, Picked, HoverSq, BtnDown : LongInt;
-  ExMode, JokSlot : LongInt;
+  ScoreH, State, Diff, GridDiff, TriesMax, TriesLeft, HintsMax, HintsLeft, Moves, Best, GridNo, GridsDone : LongInt;
+  Errors, HintSq, HintT, GenMs : LongInt;
+  GameT0, Reported, Started, Medal, Reveal : LongInt;
+  CurR, CurC, ShowCur : LongInt;
+  DragSlot, DragX, DragY, DownX, DownY, DragMoved, Picked, HoverSq, BtnDown : LongInt;
   Hist : Array[0..4] Of String[40];
   HistC : Array[0..4] Of LongInt;
   Msg, LastMsg, Banner, Banner2 : String;
-  AutoMode, AutoGo, SoundOn, TestMode, Seed, Modal, MenuUp, MenuStale, WasActive, Dirty, Tick : LongInt;
-  { generateur de coups }
-  GLn, GJk, GCC, GXS, GHX, GLm, GWm, GAnc, GPl, GPj, GPLet, GPJk : Array[0..15] Of LongInt;
-  GCnt : Array[0..27] Of LongInt;
-  GDir, GLine, GAnchor, GStart, GNPl, GPLen, GIdx, GBusy, GPurpose, GNodes, GSeen, GT0, GTime : LongInt;
-  Top, Rsv : Array[0..39] Of TMove;
-  NTop, NRsv : LongInt;
+  AutoMode, AutoT, SoundOn, TestMode, Seed, Modal, MenuUp, MenuStale, WasActive, Dirty, Tick : LongInt;
   { GAMERS.DLL }
   GmMod, FnGmStart, FnGmEnd, FnGmAward, FnGmBest, GmId : LongInt;
   { bruitages }
-  SndBuf : Array[0..23999] Of Byte;
+  SndBuf : Array[0..47999] Of Byte;
   SndOfs, SndLen, SndPri : Array[0..15] Of LongInt;
   NSndBuf, SndPrio, SndCur, SndEnd, MdmFn : LongInt;
   NameZ, NameZ2, TxtBuf : Array[0..1023] Of Byte;
@@ -1811,9 +1791,8 @@ Begin
   End;
   IsWord := (Edge[E] And 32) <> 0;
 End;
-
 { ==================================================================== }
-{ Grille, sac, chevalets                                                 }
+{ Grille : cases bonus                                                  }
 { ==================================================================== }
 
 Procedure InitPrem;
@@ -1856,457 +1835,73 @@ Begin
   End;
 End;
 
-Procedure ShuffleBag;
-Var K, J, T : LongInt;
-Begin
-  For K := NBag - 1 DownTo 1 Do
-  Begin
-    J := Rnd(K + 1);
-    T := Bag[K]; Bag[K] := Bag[J]; Bag[J] := T;
-  End;
-End;
-
-Procedure FillBag;
-Var L, K : LongInt;
-Begin
-  NBag := 0;
-  For L := 1 To 27 Do
-    For K := 1 To LetNb[L] Do
-    Begin
-      Bag[NBag] := L;
-      Inc(NBag);
-    End;
-  ShuffleBag;
-End;
-
-Function DrawOne : LongInt;
-Begin
-  If NBag <= 0 Then DrawOne := 0
-  Else
-  Begin
-    Dec(NBag);
-    DrawOne := Bag[NBag];
-  End;
-End;
-
-Procedure RefillC;
-Var K : LongInt;
-Begin
-  For K := 0 To 6 Do
-    If CR[K] = 0 Then CR[K] := DrawOne;
-End;
-
-Procedure RefillH;
-Var K : LongInt;
-Begin
-  For K := 0 To 6 Do
-    If HR[K] = 0 Then
-    Begin
-      HR[K] := DrawOne; HPos[K] := -1; HJk[K] := 0; HSel[K] := 0;
-    End;
-End;
-
-Function RackCount(Var R : Array Of LongInt) : LongInt;
-Var K, N : LongInt;
-Begin
-  N := 0;
-  For K := 0 To 6 Do
-    If R[K] <> 0 Then Inc(N);
-  RackCount := N;
-End;
-
-Function RackValue(Var R : Array Of LongInt) : LongInt;
-Var K, N : LongInt;
-Begin
-  N := 0;
-  For K := 0 To 6 Do N := N + LetVal[R[K]];
-  RackValue := N;
-End;
-
-{ lettre posee a l'essai sur la case Sq (indice dans le chevalet, -1 : aucune) }
-Function TentAt(Sq : LongInt) : LongInt;
-Var K : LongInt;
-Begin
-  TentAt := -1;
-  For K := 0 To 6 Do
-    If (HR[K] <> 0) And (HPos[K] = Sq) And (K <> DragSlot) Then
-    Begin
-      TentAt := K;
-      Exit;
-    End;
-End;
-
-Function NTent : LongInt;
-Var K, N : LongInt;
-Begin
-  N := 0;
-  For K := 0 To 6 Do
-    If (HR[K] <> 0) And (HPos[K] >= 0) Then Inc(N);
-  NTent := N;
-End;
-
 Function LetterCh(L : LongInt) : Char;
 Begin
   If (L >= 1) And (L <= 26) Then LetterCh := Chr(64 + L) Else LetterCh := '?';
 End;
 
 { ==================================================================== }
-{ Generateur de coups (Appel et Jacobson)                               }
+{ Fabrication d'une grille de mots croises                              }
 { ==================================================================== }
 
-Function BdAt(D, Ln, P : LongInt) : LongInt;
+{ parcours du graphe : mots de PLen lettres qui respectent Pat (0 : lettre
+  libre) ; chaque noeud est parcouru a partir d'une arete tiree au hasard,
+  un mot est tire parmi ceux trouves (60 au plus, 30 000 pas au plus) }
+Procedure PatWalk(Node, D : LongInt);
+Var E, V, L, N, K, St, I : LongInt;
 Begin
-  If (Ln < 0) Or (Ln > 14) Or (P < 0) Or (P > 14) Then BdAt := 0
-  Else If D = 0 Then BdAt := Bd[Ln * 15 + P]
-  Else BdAt := Bd[P * 15 + Ln];
-End;
-
-Function SqOf(D, Ln, P : LongInt) : LongInt;
-Begin
-  If D = 0 Then SqOf := Ln * 15 + P Else SqOf := P * 15 + Ln;
-End;
-
-{ controle croise de la case P de la ligne GLine : lettres permises par le mot perpendiculaire }
-Procedure CrossOf(P : LongInt);
-Var K, A, B, Node, E, E2, V, L, M, Sum, Ok, Q : LongInt;
-Begin
-  A := GLine;
-  While (A > 0) And (BdAt(GDir, A - 1, P) <> 0) Do Dec(A);
-  B := GLine;
-  While (B < 14) And (BdAt(GDir, B + 1, P) <> 0) Do Inc(B);
-  If (A = GLine) And (B = GLine) Then
-  Begin
-    GCC[P] := AllMask; GHX[P] := 0; GXS[P] := 0;
-    Exit;
-  End;
-  Sum := 0;
-  For K := A To B Do
-    If (K <> GLine) And (BdJ[SqOf(GDir, K, P)] = 0) Then Sum := Sum + LetVal[BdAt(GDir, K, P)];
-  GXS[P] := Sum; GHX[P] := 1; GCC[P] := 0;
-  Node := 1;
-  For K := A To GLine - 1 Do
-  Begin
-    E := FindEdge(Node, BdAt(GDir, K, P));
-    If E = 0 Then Exit;
-    Node := Edge[E] Shr 7;
-  End;
-  If Node = 0 Then Exit;
-  M := 0;
-  E := Node;
+  If (Node <= 0) Or (Node >= NEdges) Or (PVisit > 30000) Then Exit;
+  N := 0; E := Node;
   Repeat
-    V := Edge[E]; L := V And 31;
-    If B = GLine Then
+    V := Edge[E];
+    Inc(N); Inc(E);
+  Until ((V And 64) <> 0) Or (E >= NEdges);
+  St := Rnd(N);
+  For K := 0 To N - 1 Do
+  Begin
+    If (PFound >= 60) Or (PVisit > 30000) Then Exit;
+    E := Node + (St + K) Mod N;
+    V := Edge[E];
+    L := V And 31;
+    Inc(PVisit);
+    If (Pat[D] = 0) Or (Pat[D] = L) Then
     Begin
-      If (V And 32) <> 0 Then M := M Or (1 Shl L);
-    End
-    Else
-    Begin
-      Q := V Shr 7; Ok := 1;
-      K := GLine + 1;
-      While (Ok = 1) And (K <= B) Do
+      PCur[D] := L;
+      If D = PLen - 1 Then
       Begin
-        E2 := FindEdge(Q, BdAt(GDir, K, P));
-        If E2 = 0 Then Ok := 0
-        Else
+        If (V And 32) <> 0 Then
         Begin
-          If (K = B) And ((Edge[E2] And 32) = 0) Then Ok := 0;
-          Q := Edge[E2] Shr 7;
-        End;
-        Inc(K);
-      End;
-      If Ok = 1 Then M := M Or (1 Shl L);
-    End;
-    Inc(E);
-  Until (V And 64) <> 0;
-  GCC[P] := M;
-End;
-
-Procedure AddCand(Var M : TMove);
-Var K, J : LongInt;
-Begin
-  Inc(GSeen);
-  { echantillon au hasard }
-  If NRsv < 40 Then
-  Begin
-    Rsv[NRsv] := M;
-    Inc(NRsv);
-  End
-  Else
-  Begin
-    J := Rnd(GSeen);
-    If J < 40 Then Rsv[J] := M;
-  End;
-  { les 40 meilleurs }
-  If (NTop >= 40) And (M.Score <= Top[39].Score) Then Exit;
-  For K := 0 To NTop - 1 Do
-    If (Top[K].Score = M.Score) And (Top[K].Dir = M.Dir) And (Top[K].Line = M.Line) And (Top[K].Start = M.Start) And
-       (Top[K].W = M.W) Then Exit;
-  If NTop < 40 Then Inc(NTop);
-  K := NTop - 1;
-  While (K > 0) And (Top[K - 1].Score < M.Score) Do
-  Begin
-    Top[K] := Top[K - 1];
-    Dec(K);
-  End;
-  Top[K] := M;
-End;
-
-{ mot complet de GStart a Pos - 1 : points et enregistrement }
-Procedure RecordMove(Pos : LongInt);
-Var P, L, Main, WMulT, Cross, V, J : LongInt; M : TMove;
-Begin
-  Main := 0; WMulT := 1; Cross := 0; J := 0;
-  M.W := '';
-  For P := GStart To Pos - 1 Do
-  Begin
-    If GLn[P] <> 0 Then
-    Begin
-      L := GLn[P];
-      If GJk[P] = 0 Then Main := Main + LetVal[L] Else J := J Or (1 Shl (P - GStart));
-    End
-    Else
-    Begin
-      L := GPl[P];
-      If GPj[P] <> 0 Then
-      Begin
-        V := 0;
-        J := J Or (1 Shl (P - GStart));
-      End
-      Else V := LetVal[L];
-      Main := Main + V * GLm[P];
-      WMulT := WMulT * GWm[P];
-      If GHX[P] <> 0 Then Cross := Cross + (GXS[P] + V * GLm[P]) * GWm[P];
-    End;
-    M.W := M.W + Chr(64 + L);
-  End;
-  M.Score := Main * WMulT + Cross;
-  If GNPl >= 7 Then M.Score := M.Score + 50;
-  M.Dir := GDir; M.Line := GLine; M.Start := GStart; M.Len := Pos - GStart; M.NPl := GNPl; M.Jk := J;
-  AddCand(M);
-End;
-
-Procedure ExtendRight(Pos, Node, Eow : LongInt);
-Var E, V, L : LongInt;
-Begin
-  Inc(GNodes);
-  If (Pos > 14) Or (GLn[Pos] = 0) Then
-  Begin
-    If (Eow <> 0) And (Pos > GAnchor) Then RecordMove(Pos);
-    If (Pos > 14) Or (Node = 0) Then Exit;
-    E := Node;
-    Repeat
-      V := Edge[E]; L := V And 31;
-      If (GCC[Pos] And (1 Shl L)) <> 0 Then
-      Begin
-        If GCnt[L] > 0 Then
-        Begin
-          Dec(GCnt[L]); GPl[Pos] := L; GPj[Pos] := 0; Inc(GNPl);
-          ExtendRight(Pos + 1, V Shr 7, (V Shr 5) And 1);
-          Inc(GCnt[L]); Dec(GNPl); GPl[Pos] := 0;
-        End;
-        If GCnt[27] > 0 Then
-        Begin
-          Dec(GCnt[27]); GPl[Pos] := L; GPj[Pos] := 1; Inc(GNPl);
-          ExtendRight(Pos + 1, V Shr 7, (V Shr 5) And 1);
-          Inc(GCnt[27]); Dec(GNPl); GPl[Pos] := 0; GPj[Pos] := 0;
-        End;
-      End;
-      Inc(E);
-    Until (V And 64) <> 0;
-  End
-  Else
-  Begin
-    If Node = 0 Then Exit;
-    E := FindEdge(Node, GLn[Pos]);
-    If E <> 0 Then ExtendRight(Pos + 1, Edge[E] Shr 7, (Edge[E] Shr 5) And 1);
-  End;
-End;
-
-{ partie gauche faite de lettres du chevalet (cases vides sans voisin) }
-Procedure LeftPart(Node, Lim : LongInt);
-Var E, V, L, K : LongInt;
-Begin
-  GStart := GAnchor - GPLen;
-  For K := 0 To GPLen - 1 Do
-  Begin
-    GPl[GStart + K] := GPLet[K];
-    GPj[GStart + K] := GPJk[K];
-  End;
-  ExtendRight(GAnchor, Node, 0);
-  If (Lim <= 0) Or (Node = 0) Then Exit;
-  E := Node;
-  Repeat
-    V := Edge[E]; L := V And 31;
-    If GCnt[L] > 0 Then
-    Begin
-      Dec(GCnt[L]); GPLet[GPLen] := L; GPJk[GPLen] := 0; Inc(GPLen); Inc(GNPl);
-      LeftPart(V Shr 7, Lim - 1);
-      Dec(GPLen); Dec(GNPl); Inc(GCnt[L]);
-    End;
-    If GCnt[27] > 0 Then
-    Begin
-      Dec(GCnt[27]); GPLet[GPLen] := L; GPJk[GPLen] := 1; Inc(GPLen); Inc(GNPl);
-      LeftPart(V Shr 7, Lim - 1);
-      Dec(GPLen); Dec(GNPl); Inc(GCnt[27]);
-    End;
-    Inc(E);
-  Until (V And 64) <> 0;
-End;
-
-{ tous les coups d'une ligne (D = 0) ou d'une colonne (D = 1) }
-Procedure GenLine(D, Ln : LongInt);
-Var P, Q, Lim, Node, E, S : LongInt;
-Begin
-  GDir := D; GLine := Ln;
-  For P := 0 To 15 Do
-  Begin
-    GLn[P] := 0; GJk[P] := 0; GPl[P] := 0; GPj[P] := 0; GAnc[P] := 0;
-  End;
-  For P := 0 To 14 Do
-  Begin
-    GLn[P] := BdAt(D, Ln, P); GJk[P] := BdJ[SqOf(D, Ln, P)];
-    GLm[P] := LMul(SqOf(D, Ln, P)); GWm[P] := WMul(SqOf(D, Ln, P));
-  End;
-  For P := 0 To 14 Do
-    If GLn[P] = 0 Then
-    Begin
-      CrossOf(P);
-      If BoardTiles > 0 Then
-      Begin
-        If ((P > 0) And (GLn[P - 1] <> 0)) Or ((P < 14) And (GLn[P + 1] <> 0)) Or (GHX[P] <> 0) Then GAnc[P] := 1;
-      End
-      Else If (Ln = 7) And (P = 7) Then GAnc[P] := 1;
-    End;
-  For P := 0 To 14 Do
-    If GAnc[P] <> 0 Then
-    Begin
-      GAnchor := P;
-      If (P > 0) And (GLn[P - 1] <> 0) Then
-      Begin
-        S := P - 1;
-        While (S > 0) And (GLn[S - 1] <> 0) Do Dec(S);
-        Node := 1; Q := S;
-        While (Q < P) And (Node <> 0) Do
-        Begin
-          E := FindEdge(Node, GLn[Q]);
-          If E = 0 Then Node := 0 Else Node := Edge[E] Shr 7;
-          Inc(Q);
-        End;
-        If Node <> 0 Then
-        Begin
-          GStart := S; GNPl := 0;
-          ExtendRight(P, Node, 0);
+          Inc(PFound);
+          If Rnd(PFound) = 0 Then
+          Begin
+            PBest := '';
+            For I := 0 To PLen - 1 Do PBest := PBest + Chr(64 + PCur[I]);
+          End;
         End;
       End
-      Else
-      Begin
-        Lim := 0; Q := P - 1;
-        While (Q >= 0) And (GLn[Q] = 0) And (GAnc[Q] = 0) Do
-        Begin
-          Inc(Lim);
-          Dec(Q);
-        End;
-        If Lim > 6 Then Lim := 6;
-        GPLen := 0; GNPl := 0;
-        LeftPart(1, Lim);
-      End;
-    End;
-End;
-
-{ debut d'une recherche : Purpose 1 coup de l'ordinateur, 2 Maitre (chevalet du joueur), 0 essais }
-Procedure GenBegin(Purpose : LongInt);
-Var K : LongInt;
-Begin
-  For K := 0 To 27 Do GCnt[K] := 0;
-  For K := 0 To 6 Do
-    If Purpose >= 2 Then Inc(GCnt[HR[K]]) Else Inc(GCnt[CR[K]]);
-  GCnt[0] := 0;
-  NTop := 0; NRsv := 0; GSeen := 0; GIdx := 0; GNodes := 0;
-  GPurpose := Purpose; GBusy := 1; GT0 := KTicks;
-End;
-
-Procedure GenAll;
-Begin
-  While GIdx < 30 Do
-  Begin
-    GenLine(GIdx Div 15, GIdx Mod 15);
-    Inc(GIdx);
-  End;
-  GBusy := 0;
-  GTime := KTicks - GT0;
-End;
-
-{ choix du coup de l'ordinateur selon le niveau (-1 : aucun) ; le coup est copie dans M }
-Function ChooseMove(Var M : TMove) : Boolean;
-Var K, Target, BestK, BestD, Dd : LongInt;
-Begin
-  ChooseMove := False;
-  If NTop = 0 Then Exit;
-  ChooseMove := True;
-  M := Top[0];
-  If Diff = 2 Then Exit;
-  If Diff = 1 Then
-  Begin
-    Target := Top[0].Score * 3 Div 4;
-    BestK := -1;
-    For K := 0 To NTop - 1 Do
-      If (BestK < 0) And (Top[K].Score <= Target) Then BestK := K;
-    If BestK < 0 Then BestK := NTop - 1;
-    { un peu de hasard parmi les voisins }
-    K := BestK + Rnd(3) - 1;
-    If K < 0 Then K := 0;
-    If K > NTop - 1 Then K := NTop - 1;
-    M := Top[K];
-    Exit;
-  End;
-  { facile : un coup modeste de l'echantillon, de preference court }
-  Target := MaxI(6, Top[0].Score * 2 Div 5);
-  BestK := -1; BestD := 1000000;
-  For K := 0 To NRsv - 1 Do
-  Begin
-    Dd := Abs(Rsv[K].Score - Target);
-    If Rsv[K].NPl > 4 Then Dd := Dd + 15;
-    If Dd < BestD Then
-    Begin
-      BestD := Dd;
-      BestK := K;
+      Else PatWalk(V Shr 7, D + 1);
     End;
   End;
-  If BestK >= 0 Then M := Rsv[BestK];
 End;
 
-{ ==================================================================== }
-{ Validation d'un coup du joueur                                        }
-{ ==================================================================== }
-
-{ grille d'essai : grille + lettres posees a l'essai par le joueur }
-Procedure BuildTb;
-Var K : LongInt;
+Function FindWord(L : LongInt) : String;
 Begin
-  For K := 0 To 224 Do
-  Begin
-    Tb[K] := Bd[K]; TbJ[K] := BdJ[K]; TbN[K] := 0;
-  End;
-  For K := 0 To 6 Do
-    If (HR[K] <> 0) And (HPos[K] >= 0) Then
-    Begin
-      If HR[K] = 27 Then
-      Begin
-        Tb[HPos[K]] := HJk[K]; TbJ[HPos[K]] := 1;
-      End
-      Else
-      Begin
-        Tb[HPos[K]] := HR[K]; TbJ[HPos[K]] := 0;
-      End;
-      TbN[HPos[K]] := 1;
-    End;
+  PLen := L; PVisit := 0; PFound := 0; PBest := '';
+  PatWalk(1, 0);
+  FindWord := PBest;
 End;
 
-{ mot de la grille d'essai qui passe par Sq dans le sens D : longueur, lettres et points }
-Function WordThrough(D, Sq : LongInt; Var W : String; Var Sc : LongInt) : LongInt;
-Var R, C, Dr, Dc, L, Main, WM, V, Q : LongInt;
+Function SolAt(R, C : LongInt) : LongInt;
 Begin
-  R := Sq Div 15; C := Sq Mod 15;
+  If (R < 0) Or (R > 14) Or (C < 0) Or (C > 14) Then SolAt := 0 Else SolAt := Sol[R * 15 + C];
+End;
+
+{ pose d'un mot de L lettres a partir de (R, C), sens D (0 horizontal, 1
+  vertical), qui croise les lettres deja posees sans en toucher d'autres }
+Function TryPlace(R, C, D, L : LongInt) : Boolean;
+Var K, Rr, Cc, Dr, Dc, Cross : LongInt; W : String;
+Begin
+  TryPlace := False;
   If D = 0 Then
   Begin
     Dr := 0; Dc := 1;
@@ -2315,170 +1910,228 @@ Begin
   Begin
     Dr := 1; Dc := 0;
   End;
-  While (R - Dr >= 0) And (C - Dc >= 0) And (Tb[(R - Dr) * 15 + C - Dc] <> 0) Do
+  If (R < 0) Or (C < 0) Or (R + Dr * (L - 1) > 14) Or (C + Dc * (L - 1) > 14) Or (L > 15) Then Exit;
+  If SolAt(R - Dr, C - Dc) <> 0 Then Exit;
+  If SolAt(R + Dr * L, C + Dc * L) <> 0 Then Exit;
+  Cross := 0;
+  For K := 0 To L - 1 Do
   Begin
-    R := R - Dr; C := C - Dc;
-  End;
-  W := ''; Main := 0; WM := 1; L := 0;
-  While (R <= 14) And (C <= 14) And (Tb[R * 15 + C] <> 0) Do
-  Begin
-    Q := R * 15 + C;
-    If TbJ[Q] <> 0 Then V := 0 Else V := LetVal[Tb[Q]];
-    If TbN[Q] <> 0 Then
+    Rr := R + Dr * K; Cc := C + Dc * K;
+    If Sol[Rr * 15 + Cc] <> 0 Then
     Begin
-      Main := Main + V * LMul(Q);
-      WM := WM * WMul(Q);
+      { croisement : la lettre n'appartient qu'a un mot de l'autre sens }
+      If (SolAt(Rr - Dr, Cc - Dc) <> 0) Or (SolAt(Rr + Dr, Cc + Dc) <> 0) Then Exit;
+      Pat[K] := Sol[Rr * 15 + Cc];
+      Inc(Cross);
     End
-    Else Main := Main + V;
-    W := W + Chr(64 + Tb[Q]);
-    Inc(L);
-    R := R + Dr; C := C + Dc;
+    Else
+    Begin
+      { case nouvelle : rien sur les cotes }
+      If (SolAt(Rr + Dc, Cc + Dr) <> 0) Or (SolAt(Rr - Dc, Cc - Dr) <> 0) Then Exit;
+      Pat[K] := 0;
+    End;
   End;
-  Sc := Main * WM;
-  WordThrough := L;
+  If ((Cross = 0) And (NW > 0)) Or (Cross = L) Or (NW >= MaxW) Then Exit;
+  W := FindWord(L);
+  If Length(W) <> L Then Exit;
+  For K := 0 To NW - 1 Do
+    If WTxt[K] = W Then Exit;
+  For K := 0 To L - 1 Do Sol[(R + Dr * K) * 15 + C + Dc * K] := Ord(W[K + 1]) - 64;
+  WR[NW] := R; WC[NW] := C; WD[NW] := D; WL[NW] := L; WTxt[NW] := W; WDone[NW] := 0;
+  Inc(NW);
+  TryPlace := True;
 End;
 
-{ 0 coup valable (points dans Sc, mots dans Why), 1 lettres mal placees, 2 mot(s) inconnu(s) }
-Function Evaluate(Var Sc : LongInt; Var Why : String) : LongInt;
-Var K, N, Sq, R0, C0, SameR, SameC, D, A, B, P, Conn, NW, L, S1, Lo, Hi : LongInt; W, Bad, Good : String;
+{ le mot W passe-t-il par la case Sq ? }
+Function InWord(W, Sq : LongInt) : Boolean;
+Var R, C : LongInt;
 Begin
-  Sc := 0; Why := '';
-  Evaluate := 1;
-  BuildTb;
-  N := 0; R0 := -1; C0 := -1; SameR := 1; SameC := 1; Sq := -1;
-  For K := 0 To 224 Do
-    If TbN[K] <> 0 Then
+  R := Sq Div 15; C := Sq Mod 15;
+  If WD[W] = 0 Then InWord := (R = WR[W]) And (C >= WC[W]) And (C < WC[W] + WL[W])
+  Else InWord := (C = WC[W]) And (R >= WR[W]) And (R < WR[W] + WL[W]);
+End;
+
+Function WSq(W, K : LongInt) : LongInt;
+Begin
+  If WD[W] = 0 Then WSq := WR[W] * 15 + WC[W] + K Else WSq := (WR[W] + K) * 15 + WC[W];
+End;
+
+{ cases visibles d'un mot (Hid = 0) }
+Function WVisible(W : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To WL[W] - 1 Do
+    If Hid[WSq(W, K)] = 0 Then Inc(N);
+  WVisible := N;
+End;
+
+{ grille complete : le premier mot traverse le milieu, puis on ajoute des
+  mots tant qu'il en entre (700 essais de suite sans succes au plus) ; une
+  fois sur deux, la lettre de depart est la plus eloignee du centre parmi
+  trois tirees, pour que la grille gagne les bords du plateau. Une grille
+  qui ne couvre pas 13 x 13 cases au moins est refaite (6 fois au plus). }
+Procedure GenWords;
+Var K, I, P, R, C, D, L, Off, MaxL, Tries, Fails, Rounds, J, Best, Dist, BI, BR, BC, R0, R1, C0, C1 : LongInt;
+    Ok : Boolean;
+Begin
+  Rounds := 0;
+  MaxL := 7 + GridDiff;
+  Repeat
+    Inc(Rounds);
+    For K := 0 To 224 Do Sol[K] := 0;
+    NW := 0;
+    Tries := 0;
+    Repeat
+      L := MaxL - Rnd(3);
+      Ok := TryPlace(7, (15 - L) Div 2, 0, L);
+      Inc(Tries);
+    Until Ok Or (Tries > 30);
+    Tries := 0; Fails := 0;
+    While (NW > 0) And (NW < MaxW) And (Tries < 5000) And (Fails < 700) Do
     Begin
-      If N = 0 Then
+      Inc(Tries);
+      Best := -1; BI := 0; BR := 0; BC := 0;
+      For J := 1 To 1 + 2 * Rnd(2) Do
       Begin
-        R0 := K Div 15; C0 := K Mod 15; Sq := K;
-      End
-      Else
-      Begin
-        If K Div 15 <> R0 Then SameR := 0;
-        If K Mod 15 <> C0 Then SameC := 0;
-      End;
-      Inc(N);
-    End;
-  If N = 0 Then
-  Begin
-    Why := 'Posez d''abord des lettres sur la grille.';
-    Exit;
-  End;
-  If (SameR = 0) And (SameC = 0) Then
-  Begin
-    Why := 'Les lettres doivent ' + #136 + 'tre sur une m' + #136 + 'me ligne ou une m' + #136 + 'me colonne.';
-    Exit;
-  End;
-  If N = 1 Then
-  Begin
-    If ((C0 > 0) And (Tb[Sq - 1] <> 0)) Or ((C0 < 14) And (Tb[Sq + 1] <> 0)) Then D := 0 Else D := 1;
-  End
-  Else If SameR <> 0 Then D := 0
-  Else D := 1;
-  { pas de trou entre la premiere et la derniere lettre posee }
-  Lo := 99; Hi := -1;
-  For K := 0 To 224 Do
-    If TbN[K] <> 0 Then
-    Begin
-      If D = 0 Then P := K Mod 15 Else P := K Div 15;
-      If P < Lo Then Lo := P;
-      If P > Hi Then Hi := P;
-    End;
-  For P := Lo To Hi Do
-  Begin
-    If D = 0 Then A := R0 * 15 + P Else A := P * 15 + C0;
-    If Tb[A] = 0 Then
-    Begin
-      Why := 'Il ne doit pas y avoir de case vide entre les lettres pos' + #130 + 'es.';
-      Exit;
-    End;
-  End;
-  If BoardTiles = 0 Then
-  Begin
-    If TbN[112] = 0 Then
-    Begin
-      Why := 'Le premier mot doit couvrir l''' + #130 + 'toile du centre.';
-      Exit;
-    End;
-    If N < 2 Then
-    Begin
-      Why := 'Le premier mot doit avoir au moins deux lettres.';
-      Exit;
-    End;
-  End
-  Else
-  Begin
-    Conn := 0;
-    For K := 0 To 224 Do
-      If TbN[K] <> 0 Then
-      Begin
-        A := K Div 15; B := K Mod 15;
-        If (A > 0) And (Bd[K - 15] <> 0) Then Conn := 1;
-        If (A < 14) And (Bd[K + 15] <> 0) Then Conn := 1;
-        If (B > 0) And (Bd[K - 1] <> 0) Then Conn := 1;
-        If (B < 14) And (Bd[K + 1] <> 0) Then Conn := 1;
-      End;
-    If Conn = 0 Then
-    Begin
-      Why := 'Le mot doit toucher une lettre d' + #130 + 'j' + #133 + ' pos' + #130 + 'e.';
-      Exit;
-    End;
-  End;
-  { les mots formes }
-  NW := 0; Bad := ''; Good := '';
-  L := WordThrough(D, Sq, W, S1);
-  If L >= 2 Then
-  Begin
-    Inc(NW);
-    If IsWord(W) Then
-    Begin
-      Sc := Sc + S1;
-      Good := W + ' ' + IStr(S1);
-    End
-    Else Bad := W;
-  End;
-  For K := 0 To 224 Do
-    If TbN[K] <> 0 Then
-    Begin
-      L := WordThrough(1 - D, K, W, S1);
-      If L >= 2 Then
-      Begin
-        Inc(NW);
-        If IsWord(W) Then
+        I := Rnd(NW); P := Rnd(WL[I]);
+        If WD[I] = 0 Then
         Begin
-          Sc := Sc + S1;
-          If Length(Good) < 150 Then
-          Begin
-            If Good <> '' Then Good := Good + ', ';
-            Good := Good + W + ' ' + IStr(S1);
-          End;
+          R := WR[I]; C := WC[I] + P;
         End
-        Else If Length(Bad) < 150 Then
+        Else
         Begin
-          If Bad <> '' Then Bad := Bad + ', ';
-          Bad := Bad + W;
+          R := WR[I] + P; C := WC[I];
+        End;
+        Dist := Abs(R - 7) + Abs(C - 7);
+        If Dist > Best Then
+        Begin
+          Best := Dist; BI := I; BR := R; BC := C;
         End;
       End;
+      D := 1 - WD[BI];
+      L := 3 + Rnd(MaxL - 2);
+      Off := Rnd(L);
+      If D = 0 Then Ok := TryPlace(BR, BC - Off, 0, L) Else Ok := TryPlace(BR - Off, BC, 1, L);
+      If Ok Then Fails := 0 Else Inc(Fails);
     End;
-  If NW = 0 Then
+    R0 := 14; R1 := 0; C0 := 14; C1 := 0;
+    For K := 0 To 224 Do
+      If Sol[K] <> 0 Then
+      Begin
+        R0 := MinI(R0, K Div 15); R1 := MaxI(R1, K Div 15);
+        C0 := MinI(C0, K Mod 15); C1 := MaxI(C1, K Mod 15);
+      End;
+  Until ((R1 - R0 >= 12) And (C1 - C0 >= 12)) Or (Rounds >= 6);
+End;
+
+{ lettres cachees : une part des cases, chaque mot en garde au moins une
+  visible (deux pour les mots de 5 lettres et plus au niveau facile) }
+Procedure ChooseHidden;
+Var Cells : Array[0..224] Of LongInt; N, K, J, T, Target, Pct, W, Need : LongInt; Ok : Boolean;
+Begin
+  N := 0;
+  For K := 0 To 224 Do
   Begin
-    Why := 'Un mot a au moins deux lettres.';
-    Exit;
+    Hid[K] := 0;
+    If Sol[K] <> 0 Then
+    Begin
+      Cells[N] := K;
+      Inc(N);
+    End;
   End;
-  If Bad <> '' Then
+  For K := N - 1 DownTo 1 Do
   Begin
-    Evaluate := 2;
-    Why := 'Mot inconnu : ' + Bad + '.';
-    Exit;
+    J := Rnd(K + 1);
+    T := Cells[K]; Cells[K] := Cells[J]; Cells[J] := T;
   End;
-  If N >= 7 Then
+  Pct := 25 + 8 * GridDiff + 2 * (GridNo - 1);
+  If Pct > 55 Then Pct := 55;
+  Target := N * Pct Div 100;
+  NHid := 0;
+  For K := 0 To N - 1 Do
+    If NHid < Target Then
+    Begin
+      Hid[Cells[K]] := 1;
+      Ok := True;
+      For W := 0 To NW - 1 Do
+        If Ok And InWord(W, Cells[K]) Then
+        Begin
+          Need := 1;
+          If (GridDiff = 0) And (WL[W] >= 5) Then Need := 2;
+          If WVisible(W) < Need Then Ok := False;
+        End;
+      If Ok Then Inc(NHid) Else Hid[Cells[K]] := 0;
+    End;
+End;
+
+{ premiere lettre de la reserve sur le chevalet }
+Function DrawPool : LongInt;
+Begin
+  If NPool <= 0 Then DrawPool := 0
+  Else
   Begin
-    Sc := Sc + 50;
-    Good := Good + ', prime 50';
+    Dec(NPool);
+    DrawPool := Pool[NPool];
   End;
-  Why := Good;
-  Evaluate := 0;
+End;
+
+Procedure RefillRack;
+Var K : LongInt;
+Begin
+  For K := 0 To 6 Do
+    If HR[K] = 0 Then HR[K] := DrawPool;
+End;
+
+Procedure NewGridData;
+Var K, J, T : LongInt;
+Begin
+  T := KTicks;
+  GenWords;
+  ChooseHidden;
+  GenMs := KTicks - T;
+  NPool := 0; NFound := 0;
+  For K := 0 To 224 Do
+  Begin
+    Flash[K] := 0; FlashC[K] := 0; FlashL[K] := 0;
+    If Hid[K] <> 0 Then
+    Begin
+      Bd[K] := 0;
+      Pool[NPool] := Sol[K];
+      Inc(NPool);
+    End
+    Else Bd[K] := Sol[K];
+  End;
+  For K := NPool - 1 DownTo 1 Do
+  Begin
+    J := Rnd(K + 1);
+    T := Pool[K]; Pool[K] := Pool[J]; Pool[J] := T;
+  End;
+  For K := 0 To 6 Do HR[K] := 0;
+  RefillRack;
+  { mots entierement visibles des le depart : deja complets }
+  For K := 0 To NW - 1 Do
+    If WVisible(K) = WL[K] Then WDone[K] := 1;
+End;
+
+{ case vide qui attend une lettre }
+Function OpenSq(Sq : LongInt) : Boolean;
+Begin
+  OpenSq := (Sq >= 0) And (Sq <= 224) And (Sol[Sq] <> 0) And (Bd[Sq] = 0);
+End;
+
+{ une case ouverte qui attend la lettre L (au hasard, -1 : aucune) }
+Function SqFor(L : LongInt) : LongInt;
+Var K, N, R : LongInt;
+Begin
+  N := 0; R := -1;
+  For K := 0 To 224 Do
+    If OpenSq(K) And (Sol[K] = L) Then
+    Begin
+      Inc(N);
+      If Rnd(N) = 0 Then R := K;
+    End;
+  SqFor := R;
 End;
 
 { ==================================================================== }
@@ -2509,6 +2162,7 @@ Begin
   SetPal(C_SHADOW, $6A6252); SetPal(C_DIS, $777777); SetPal(C_BANNER, $14306C); SetPal(C_GOLD, $F4CC40);
   SetPal(C_LGREEN, $46C85A); SetPal(C_PALE, $D2D2D2); SetPal(C_WOOD3, $C89A62); SetPal(C_TENTHI, $FFF6BE);
   SetPal(C_LASTHI, $DEF6D4); SetPal(C_MDTXT, $8A2620); SetPal(C_LDTXT, $1C4880);
+  SetPal(C_VOID, $4E5A66); SetPal(C_VOIDHI, $66727E); SetPal(C_BAD, $E0503C); SetPal(C_FOUNDLO, $5E9A50);
 End;
 
 Procedure Pix(X, Y, C : LongInt);
@@ -2655,43 +2309,41 @@ Begin
   RackX := RX0 + K * (RTW + RGap);
 End;
 
-{ tuile de la grille (22 x 22) : Kind 0 posee, 1 a l'essai, 2 dernier coup }
-Procedure TileSmall(X, Y, L, Jk, Kind : LongInt);
-Var Body, Hi, Ink : LongInt;
+{ tuile de la grille (22 x 22) : Kind 0 montree au depart, 1 en cours de
+  glissement, 2 trouvee par le joueur, 3 devoilee (fin de partie),
+  4 mauvaise (clignotement rouge) }
+Procedure TileSmall(X, Y, L, Kind : LongInt);
+Var Body, Hi, Lo, Ink : LongInt;
 Begin
+  Lo := C_TILELO; Ink := C_INK;
   Case Kind Of
     1 : Begin Body := C_TENT; Hi := C_TENTHI; End;
-    2 : Begin Body := C_LAST; Hi := C_LASTHI; End;
+    2 : Begin Body := C_LAST; Hi := C_LASTHI; Lo := C_FOUNDLO; End;
+    3 : Begin Body := C_PALE; Hi := C_WHITE; Lo := C_DGRAY; Ink := C_RED; End;
+    4 : Begin Body := C_BAD; Hi := C_WHITE; Lo := C_RED; Ink := C_WHITE; End;
   Else
     Begin Body := C_TILE; Hi := C_TILEHI; End;
   End;
   Rect(X, Y, X + 21, Y + 21, Body);
   Rect(X, Y, X + 21, Y, Hi); Rect(X, Y, X, Y + 21, Hi);
   Rect(X + 1, Y + 1, X + 20, Y + 1, Hi);
-  Rect(X, Y + 21, X + 21, Y + 21, C_TILELO); Rect(X + 21, Y, X + 21, Y + 21, C_TILELO);
-  Rect(X + 1, Y + 20, X + 20, Y + 20, C_TILELO);
-  If Jk <> 0 Then Ink := C_JOKER Else Ink := C_INK;
+  Rect(X, Y + 21, X + 21, Y + 21, Lo); Rect(X + 21, Y, X + 21, Y + 21, Lo);
+  Rect(X + 1, Y + 20, X + 20, Y + 20, Lo);
   FbText(X + 4, Y + 3, LetterCh(L), Ink, 1);
   FbText(X + 5, Y + 3, LetterCh(L), Ink, 1);
-  If Jk = 0 Then Tiny(X + 19, Y + 15, LetVal[L], C_INK);
+  Tiny(X + 19, Y + 15, LetVal[L], Ink);
 End;
 
-{ tuile du chevalet (38 x 40) ; L = 27 : joker blanc }
+{ tuile du chevalet (38 x 40) }
 Procedure TileRack(X, Y, L, Mark : LongInt);
-Var Body : LongInt;
 Begin
   RRect(X + 2, Y + 3, X + RTW + 1, Y + RTH + 2, 4, C_WOOD);
-  If Mark = 2 Then Body := C_TENT Else Body := C_TILE;
   RRect(X, Y, X + RTW - 1, Y + RTH - 1, 4, C_TILELO);
-  RRect(X, Y, X + RTW - 1, Y + RTH - 4, 4, Body);
+  RRect(X, Y, X + RTW - 1, Y + RTH - 4, 4, C_TILE);
   Rect(X + 4, Y + 2, X + RTW - 5, Y + 3, C_TILEHI);
-  If L = 27 Then FbText(X + 11, Y + 4, '?', C_TILELO, 2)
-  Else
-  Begin
-    FbText(X + 6, Y + 3, LetterCh(L), C_INK, 2);
-    If LetVal[L] < 10 Then FbText(X + RTW - 11, Y + RTH - 21, IStr(LetVal[L]), C_INK, 1)
-    Else FbNarrowR(X + RTW - 3, Y + RTH - 21, IStr(LetVal[L]), C_INK);
-  End;
+  FbText(X + 6, Y + 3, LetterCh(L), C_INK, 2);
+  If LetVal[L] < 10 Then FbText(X + RTW - 11, Y + RTH - 21, IStr(LetVal[L]), C_INK, 1)
+  Else FbNarrowR(X + RTW - 3, Y + RTH - 21, IStr(LetVal[L]), C_INK);
   If Mark = 1 Then
   Begin
     Frame2(X - 2, Y - 2, X + RTW + 1, Y + RTH + 1, C_SEL);
@@ -2713,7 +2365,7 @@ Begin
 End;
 
 Procedure DrawBoard;
-Var R, C, Sq, X, Y, K, Bg, Fg : LongInt; Lb : String;
+Var R, C, Sq, X, Y, Bg, Fg : LongInt; Lb : String;
 Begin
   Bevel(BX0 - 3, BY0 - 3, BX0 + 15 * CS + 2, BY0 + 15 * CS + 2, C_DGRAY, C_WHITE);
   Bevel(BX0 - 2, BY0 - 2, BX0 + 15 * CS + 1, BY0 + 15 * CS + 1, C_BLACK, C_PALE);
@@ -2723,15 +2375,24 @@ Begin
     Begin
       Sq := R * 15 + C;
       X := CellX(C); Y := CellY(R);
-      K := TentAt(Sq);
-      If Bd[Sq] <> 0 Then
+      If Sol[Sq] = 0 Then
       Begin
-        If BdNew[Sq] <> 0 Then TileSmall(X, Y, Bd[Sq], BdJ[Sq], 2) Else TileSmall(X, Y, Bd[Sq], BdJ[Sq], 0);
+        { case noire (hors des mots) }
+        Rect(X, Y, X + CS - 2, Y + CS - 2, C_VOID);
+        Rect(X + 3, Y + 3, X + 4, Y + 4, C_VOIDHI);
       End
-      Else If K >= 0 Then
+      Else If Bd[Sq] <> 0 Then
       Begin
-        If HR[K] = 27 Then TileSmall(X, Y, HJk[K], 1, 1) Else TileSmall(X, Y, HR[K], 0, 1);
+        If Hid[Sq] = 0 Then TileSmall(X, Y, Bd[Sq], 0) Else TileSmall(X, Y, Bd[Sq], 2);
+        If (Flash[Sq] > 0) And (FlashC[Sq] = 2) And ((Flash[Sq] Div 3) Mod 2 = 0) Then
+        Begin
+          Frame2(X - 1, Y - 1, X + CS - 1, Y + CS - 1, C_LGREEN);
+          Frame2(X, Y, X + CS - 2, Y + CS - 2, C_LGREEN);
+        End;
       End
+      Else If (Flash[Sq] > 0) And (FlashC[Sq] = 1) And ((Flash[Sq] Div 3) Mod 2 = 0) Then
+        TileSmall(X, Y, FlashL[Sq], 4)
+      Else If Reveal <> 0 Then TileSmall(X, Y, Sol[Sq], 3)
       Else
       Begin
         Lb := ''; Fg := C_WHITE;
@@ -2747,6 +2408,14 @@ Begin
         Rect(X, Y, X + CS - 2, Y + CS - 2, Bg);
         If Lb <> '' Then FbText(X + 3, Y + 3, Lb, Fg, 1);
         If Prem[Sq] = 5 Then Star(X + 11, Y + 11);
+        { case de l'indice : cadre dore toujours visible, fond dore qui clignote }
+        If Sq = HintSq Then
+        Begin
+          If (Tick Div 6) Mod 2 = 0 Then Rect(X + 3, Y + 3, X + CS - 5, Y + CS - 5, C_GOLD);
+          Frame2(X, Y, X + CS - 2, Y + CS - 2, C_GOLD);
+          Frame2(X + 1, Y + 1, X + CS - 3, Y + CS - 3, C_GOLD);
+          Frame2(X + 2, Y + 2, X + CS - 4, Y + CS - 4, C_GOLD);
+        End;
         If (Sq = HoverSq) And (DragSlot >= 0) Then
         Begin
           Frame2(X, Y, X + CS - 2, Y + CS - 2, C_SEL);
@@ -2755,17 +2424,11 @@ Begin
       End;
     End;
   { curseur du clavier }
-  If (ShowCur <> 0) And (State = S_HUMAN) And (DragSlot < 0) Then
+  If (ShowCur <> 0) And (State = S_PLAY) And (DragSlot < 0) Then
   Begin
     X := CellX(CurC); Y := CellY(CurR);
     Frame2(X - 1, Y - 1, X + CS - 1, Y + CS - 1, C_SEL);
     Frame2(X, Y, X + CS - 2, Y + CS - 2, C_SEL);
-    If CurDir = 0 Then
-    Begin
-      For K := 0 To 3 Do Rect(X + CS - 7 + K, Y + 7 + K, X + CS - 7 + K, Y + 13 - K, C_SEL);
-    End
-    Else
-      For K := 0 To 3 Do Rect(X + 7 + K, Y + CS - 7 + K, X + 13 - K, Y + CS - 7 + K, C_SEL);
   End;
 End;
 
@@ -2778,13 +2441,11 @@ Begin
   Rect(RX0 - 8, RY + RTH + 1, RackX(6) + RTW + 7, BH - 7, C_WOOD2);
   Rect(RX0 - 8, RY + RTH + 1, RackX(6) + RTW + 7, RY + RTH + 1, C_WOOD3);
   For K := 0 To 6 Do
-    If (HR[K] <> 0) And (HPos[K] < 0) And (K <> DragSlot) Then
+    If (HR[K] <> 0) And ((K <> DragSlot) Or (DragMoved = 0)) Then
     Begin
       X := RackX(K);
-      Mark := 0;
-      If (ExMode <> 0) And (HSel[K] <> 0) Then Mark := 2
-      Else If K = Picked Then Mark := 1;
-      If Mark = 2 Then TileRack(X, RY - 6, HR[K], Mark) Else TileRack(X, RY, HR[K], Mark);
+      If K = Picked Then Mark := 1 Else Mark := 0;
+      TileRack(X, RY, HR[K], Mark);
     End;
 End;
 
@@ -2827,28 +2488,22 @@ End;
 Function BtnLabel(I : LongInt) : String;
 Begin
   Case I Of
-    0 : BtnLabel := 'Jouer';
-    1 : If ExMode <> 0 Then BtnLabel := 'Annuler' Else BtnLabel := 'Rappeler';
-    2 : BtnLabel := 'M' + #130 + 'langer';
-    3 : If ExMode <> 0 Then BtnLabel := 'Confirmer' Else BtnLabel := #144 + 'changer';
-    4 : BtnLabel := 'Passer';
+    0 : BtnLabel := 'M' + #130 + 'langer';
+    1 : BtnLabel := 'Indice (' + IStr(HintsLeft) + ')';
+    2 : BtnLabel := 'Suivante';
   Else
-    BtnLabel := 'Ma' + #140 + 'tre (' + IStr(HintsLeft) + ')';
+    BtnLabel := 'Recommencer';
   End;
 End;
 
 Function BtnEnabled(I : LongInt) : Boolean;
-Var H : Boolean;
 Begin
-  H := (State = S_HUMAN) And (JokSlot < 0);
   Case I Of
-    0 : BtnEnabled := H And (ExMode = 0) And (NTent > 0);
-    1 : BtnEnabled := H And ((ExMode <> 0) Or (NTent > 0));
-    2 : BtnEnabled := H And (ExMode = 0);
-    3 : BtnEnabled := H And (NBag >= 7);
-    4 : BtnEnabled := H And (ExMode = 0);
+    0 : BtnEnabled := State = S_PLAY;
+    1 : BtnEnabled := (State = S_PLAY) And (HintsLeft > 0);
+    2 : BtnEnabled := State = S_DONE;
   Else
-    BtnEnabled := H And (ExMode = 0) And (HintsLeft > 0);
+    BtnEnabled := True;
   End;
 End;
 
@@ -2862,10 +2517,16 @@ Begin
   End;
 End;
 
-Procedure Arrow(X, Y, C : LongInt);
-Var K : LongInt;
+Procedure Dots(Y, N, Max, Col : LongInt);
+Var K, X, C : LongInt;
 Begin
-  For K := 0 To 4 Do Rect(X + K, Y + K, X + K, Y + 10 - K, C);
+  For K := 0 To Max - 1 Do
+  Begin
+    X := PX0 + 108 + K * 18;
+    If K < N Then C := Col Else C := C_PALE;
+    Disc(X, Y, 6, C);
+    Ring(X, Y, 6, C_DGRAY);
+  End;
 End;
 
 Procedure DrawPanel;
@@ -2873,63 +2534,34 @@ Var Y, K, X, C, N : LongInt; S : String;
 Begin
   { pointage }
   GroupBox(PX0, 4, PX1, 108, 'Pointage');
-  If (State = S_HUMAN) Or (State = S_HINT) Then Arrow(PX0 + 8, 27, C_GREEN);
-  If State = S_AI Then Arrow(PX0 + 8, 47, C_GREEN);
-  FbText(PX0 + 18, 24, 'Vous', C_BLACK, 1);
+  FbText(PX0 + 12, 24, 'Points', C_BLACK, 1);
   FbRight(PX1 - 10, 24, IStr(ScoreH), C_BLACK);
-  FbText(PX0 + 18, 44, 'Ordinateur (' + DiffName + ')', C_BLACK, 1);
-  FbRight(PX1 - 10, 44, IStr(ScoreC), C_BLACK);
-  FbText(PX0 + 18, 64, 'Sac', C_BLACK, 1);
-  FbRight(PX1 - 10, 64, IStr(NBag) + ' lettre(s)', C_BLACK);
-  FbText(PX0 + 18, 84, 'Record', C_DGRAY, 1);
+  FbText(PX0 + 12, 44, 'Grille', C_BLACK, 1);
+  FbRight(PX1 - 10, 44, IStr(GridNo) + ' (' + DiffName + ')', C_BLACK);
+  FbText(PX0 + 12, 64, 'Lettres trouv' + #130 + 'es', C_BLACK, 1);
+  FbRight(PX1 - 10, 64, IStr(NFound) + ' / ' + IStr(NHid), C_BLACK);
+  FbText(PX0 + 12, 84, 'Record', C_DGRAY, 1);
   FbRight(PX1 - 10, 84, IStr(Best), C_DGRAY);
-  { ce tour }
-  GroupBox(PX0, 114, PX1, 196, 'Ce tour');
-  FbText(PX0 + 10, 132, 'Essais :', C_BLACK, 1);
-  If TriesMax >= NoTries Then FbText(PX0 + 90, 132, 'illimit' + #130 + 's', C_BLACK, 1)
+  { grille en cours }
+  GroupBox(PX0, 114, PX1, 196, 'Cette grille');
+  FbText(PX0 + 10, 132, 'Chances :', C_BLACK, 1);
+  If TriesMax >= NoTries Then FbText(PX0 + 100, 132, 'illimit' + #130 + 'es', C_BLACK, 1)
+  Else Dots(140, TriesLeft, TriesMax, C_LGREEN);
+  FbText(PX0 + 10, 152, 'Indices :', C_BLACK, 1);
+  Dots(160, HintsLeft, HintsMax, C_GOLD);
+  Case State Of
+    S_DONE : Begin S := 'Grille termin' + #130 + 'e (Entr' + #130 + 'e)'; C := C_GREEN; End;
+    S_OVER : Begin S := 'Partie termin' + #130 + 'e (F2)'; C := C_RED; End;
   Else
-    For K := 0 To TriesMax - 1 Do
     Begin
-      X := PX0 + 98 + K * 18;
-      If K < TriesLeft Then C := C_LGREEN Else C := C_PALE;
-      Disc(X, 140, 6, C);
-      Ring(X, 140, 6, C_DGRAY);
+      N := NHid - NFound;
+      S := IStr(N) + ' lettre(s) ' + #133 + ' placer';
+      C := C_BLACK;
     End;
-  FbText(PX0 + 10, 152, 'Ma' + #140 + 'tre :', C_BLACK, 1);
-  For K := 0 To HintsMax - 1 Do
-  Begin
-    X := PX0 + 98 + K * 18;
-    If K < HintsLeft Then C := C_GOLD Else C := C_PALE;
-    Disc(X, 160, 6, C);
-    Ring(X, 160, 6, C_DGRAY);
   End;
-  If (State = S_AI) Or (State = S_HINT) Then
-  Begin
-    If State = S_AI Then S := 'L''ordinateur r' + #130 + 'fl' + #130 + 'chit' Else S := 'Le Ma' + #140 + 'tre cherche...';
-    FbText(PX0 + 10, 172, S, C_BLUE, 1);
-    Bevel(PX1 - 64, 174, PX1 - 10, 186, C_DGRAY, C_WHITE);
-    Rect(PX1 - 63, 175, PX1 - 11, 185, C_PALE);
-    N := 52 * GIdx Div 30;
-    If N > 0 Then Rect(PX1 - 63, 175, PX1 - 63 + N - 1, 185, C_SEL);
-  End
-  Else If State = S_OVER Then FbText(PX0 + 10, 172, 'Partie termin' + #130 + 'e (F2)', C_RED, 1)
-  Else If ExMode <> 0 Then FbText(PX0 + 10, 172, #144 + 'change : ' + IStr(0) + '', C_BLUE, 1)
-  Else
-  Begin
-    N := NTent;
-    If N = 0 Then S := 'A vous de jouer' Else S := IStr(N) + ' lettre(s) pos' + #130 + 'e(s)';
-    FbText(PX0 + 10, 172, S, C_BLACK, 1);
-  End;
-  If ExMode <> 0 Then
-  Begin
-    N := 0;
-    For K := 0 To 6 Do
-      If HSel[K] <> 0 Then Inc(N);
-    Rect(PX0 + 8, 172, PX1 - 8, 188, C_GRAY);
-    FbText(PX0 + 10, 172, #144 + 'change : ' + IStr(N) + ' lettre(s)', C_BLUE, 1);
-  End;
-  { derniers coups }
-  GroupBox(PX0, 202, PX1, 304, 'Derniers coups');
+  FbText(PX0 + 10, 172, S, C, 1);
+  { mots completes }
+  GroupBox(PX0, 202, PX1, 304, 'Mots trouv' + #130 + 's');
   Y := 220;
   For K := 0 To 4 Do
   Begin
@@ -2938,6 +2570,7 @@ Begin
       Case HistC[K] Of
         1 : C := C_BLUE;
         2 : C := C_RED;
+        3 : C := C_GREEN;
       Else
         C := C_DGRAY;
       End;
@@ -2945,29 +2578,13 @@ Begin
     End;
     Y := Y + 16;
   End;
+  { reserve : lettres a venir }
+  FbText(PX0 + 10, 318, 'En r' + #130 + 'serve : ' + IStr(NPool) + ' lettre(s)', C_DGRAY, 1);
   { boutons }
-  For K := 0 To 5 Do
+  For K := 0 To NBtn - 1 Do
   Begin
     BtnPos(K, X, Y);
-    FbButton(X, Y, BtnLabel(K), BtnEnabled(K), BtnDown = K, K = 0);
-  End;
-End;
-
-Procedure DrawJokerBox;
-Var K, X, Y : LongInt;
-Begin
-  Rect(JkX0 + 4, JkY0 + 4, JkX0 + JkW + 3, JkY0 + JkH + 3, C_SHADOW);
-  Rect(JkX0, JkY0, JkX0 + JkW - 1, JkY0 + JkH - 1, C_GRAY);
-  Bevel(JkX0, JkY0, JkX0 + JkW - 1, JkY0 + JkH - 1, C_WHITE, C_BLACK);
-  Rect(JkX0 + 3, JkY0 + 3, JkX0 + JkW - 4, JkY0 + 20, C_BLUE);
-  FbMid(JkX0 + JkW Div 2, JkY0 + 4, 'Lettre du joker', C_WHITE, 1);
-  For K := 0 To 25 Do
-  Begin
-    X := JkX0 + 10 + (K Mod 7) * 32;
-    Y := JkY0 + 28 + (K Div 7) * 25;
-    Rect(X, Y, X + 27, Y + 21, C_TILE);
-    Bevel(X, Y, X + 27, Y + 21, C_TILEHI, C_TILELO);
-    FbText(X + 10, Y + 3, Chr(65 + K), C_JOKER, 1);
+    FbButton(X, Y, BtnLabel(K), BtnEnabled(K), BtnDown = K, (K = 2) And (State = S_DONE));
   End;
 End;
 
@@ -2989,10 +2606,7 @@ Begin
   If (DragSlot < 0) Or (DragMoved = 0) Then Exit;
   L := HR[DragSlot];
   If L = 0 Then Exit;
-  If (DragX < BX0 + 15 * CS) And (DragY < BY0 + 15 * CS) Then
-  Begin
-    If L = 27 Then TileSmall(DragX - 11, DragY - 11, 0, 1, 1) Else TileSmall(DragX - 11, DragY - 11, L, 0, 1);
-  End
+  If (DragX < BX0 + 15 * CS) And (DragY < BY0 + 15 * CS) Then TileSmall(DragX - 11, DragY - 11, L, 1)
   Else TileRack(DragX - RTW Div 2, DragY - RTH Div 2, L, 0);
 End;
 
@@ -3003,7 +2617,6 @@ Begin
   DrawRack;
   DrawPanel;
   DrawBanner;
-  If JokSlot >= 0 Then DrawJokerBox;
   DrawDrag;
 End;
 
@@ -3211,7 +2824,8 @@ Begin
   SndPrio := 0; MakeNoise(SN_TILE, 30, 70, 3);
   SndPrio := 2; MakeTone(SN_GOOD, 520, 1300, 380, 45);
   SndPrio := 1; MakeTone(SN_BAD, 230, 160, 280, 40);
-  SndPrio := 1; MakeTone(SN_AI, 700, 900, 160, 35);
+  SndPrio := 1; MakeTone(SN_WORD, 660, 1600, 300, 45);
+  SndPrio := 3; MakeTone(SN_GRID, 500, 1800, 700, 45);
   SndPrio := 3; MakeTone(SN_END, 400, 1500, 800, 45);
   SndPrio := 0; MakeNoise(SN_SHUF, 200, 50, 2);
   SndPrio := 0;
@@ -3265,6 +2879,10 @@ End;
 { Deroulement de la partie                                              }
 { ==================================================================== }
 
+{ ==================================================================== }
+{ Deroulement de la partie                                              }
+{ ==================================================================== }
+
 Procedure AddHist(S : String; C : LongInt);
 Var K : LongInt;
 Begin
@@ -3285,451 +2903,213 @@ Begin
   End;
 End;
 
-Procedure Recall;
-Var K : LongInt;
+{ fin de la partie : plus de chance ; la grille est devoilee }
+Procedure GameOver;
+Var R : String;
 Begin
-  For K := 0 To 6 Do
-  Begin
-    HPos[K] := -1;
-    If HR[K] = 27 Then HJk[K] := 0;
-  End;
-  Picked := -1; JokSlot := -1;
-End;
-
-Procedure ClearNew;
-Var K : LongInt;
-Begin
-  For K := 0 To 224 Do BdNew[K] := 0;
-End;
-
-{ pose d'un coup du generateur sur la grille ; Who 1 ordinateur (retire de CR) }
-Procedure ApplyMove(Var M : TMove);
-Var I, Sq, L, J, K : LongInt;
-Begin
-  ClearNew;
-  For I := 0 To M.Len - 1 Do
-  Begin
-    Sq := SqOf(M.Dir, M.Line, M.Start + I);
-    If Bd[Sq] = 0 Then
-    Begin
-      L := Ord(M.W[I + 1]) - 64;
-      If (M.Jk And (1 Shl I)) <> 0 Then J := 1 Else J := 0;
-      Bd[Sq] := L; BdJ[Sq] := J; BdNew[Sq] := 1;
-      Inc(BoardTiles);
-      { retirer la lettre du chevalet de l'ordinateur }
-      For K := 0 To 6 Do
-        If ((J = 1) And (CR[K] = 27)) Or ((J = 0) And (CR[K] = L)) Then
-        Begin
-          CR[K] := 0;
-          Break;
-        End;
-    End;
-  End;
-End;
-
-Procedure EndGame(Who : LongInt);
-Var VH, VC, Res, Margin : LongInt; R : String;
-Begin
-  { Who : 0 le joueur a vide son chevalet, 1 l'ordinateur, 2 tours sans points }
-  VH := 0;
-  For Res := 0 To 6 Do VH := VH + LetVal[HR[Res]];
-  VC := RackValue(CR);
-  Case Who Of
-    0 : Begin ScoreH := ScoreH + VC; ScoreC := ScoreC - VC; End;
-    1 : Begin ScoreC := ScoreC + VH; ScoreH := ScoreH - VH; End;
-  Else
-    Begin ScoreH := ScoreH - VH; ScoreC := ScoreC - VC; End;
-  End;
-  State := S_OVER; ExMode := 0; JokSlot := -1; Recall;
+  State := S_OVER; Reveal := 1; HintSq := -1; Picked := -1;
   If ScoreH > Best Then Best := ScoreH;
-  Margin := ScoreH - ScoreC;
-  If Margin > 0 Then
+  Banner := 'PARTIE TERMIN' + #144 + 'E';
+  Banner2 := IStr(ScoreH) + ' points - ' + IStr(GridsDone) + ' grille(s) r' + #130 + 'ussie(s)';
+  Msg := 'Plus de chance : grille d' + #130 + 'voil' + #130 + 'e, ' + IStr(ScoreH) +
+         ' points. F2 : nouvelle partie.';
+  If GridsDone > 0 Then
   Begin
-    Banner := 'VICTOIRE !';
-    If Margin >= 100 Then Medal := 1 Else If Margin >= 40 Then Medal := 2 Else Medal := 3;
+    If GridsDone >= 5 Then Medal := 1 Else If GridsDone >= 3 Then Medal := 2 Else Medal := 3;
     If (Diff = 2) And (Medal > 1) Then Dec(Medal);
     If (Diff = 0) And (Medal < 3) Then Inc(Medal);
-    Banner2 := IStr(ScoreH) + ' ' + #133 + ' ' + IStr(ScoreC) + ' - troph' + #130 + 'e ' + MedalName(Medal);
-    Msg := 'Vous gagnez par ' + IStr(Margin) + ' points ! Troph' + #130 + 'e ' + MedalName(Medal) +
-           '. F2 : nouvelle partie.';
     If (GmId >= 0) And (Reported = 0) And (TestMode = 0) Then
     Begin
-      R := 'Victoire de ' + IStr(Margin) + ' points (' + DiffName + ')';
+      R := IStr(GridsDone) + ' grille(s) r' + #130 + 'ussie(s) (' + DiffName + ')';
       Dummy := DllCall(FnGmAward, GmId, Medal, Z(R), ScoreH);
     End;
+    Banner2 := Banner2 + ' - ' + MedalName(Medal);
     Report(1);
   End
-  Else
-  Begin
-    If Margin = 0 Then Banner := 'MATCH NUL' Else Banner := 'D' + #144 + 'FAITE';
-    Banner2 := IStr(ScoreH) + ' ' + #133 + ' ' + IStr(ScoreC);
-    If Margin = 0 Then Msg := 'Match nul. F2 : nouvelle partie.'
-    Else Msg := 'L''ordinateur gagne par ' + IStr(-Margin) + ' points. F2 : nouvelle partie.';
-    Report(0);
-  End;
-  Case Who Of
-    0 : AddHist('Vous : chevalet vide', 1);
-    1 : AddHist('Ordinateur : chevalet vide', 2);
-  Else
-    AddHist('6 tours sans points : fin', 0);
-  End;
+  Else Report(0);
   PlaySnd(SN_END);
   Dirty := 1;
 End;
 
-Procedure StartHuman;
+{ grille terminee : prime, puis grille suivante (Entree) }
+Procedure GridComplete;
+Var B : LongInt;
 Begin
-  State := S_HUMAN; TriesLeft := TriesMax; ExMode := 0; JokSlot := -1; Picked := -1;
+  B := 50;
+  If TriesMax < NoTries Then B := B + 10 * TriesLeft;
+  ScoreH := ScoreH + B;
+  Inc(GridsDone);
+  If ScoreH > Best Then Best := ScoreH;
+  State := S_DONE; HintSq := -1; Picked := -1;
+  Banner := 'GRILLE R' + #144 + 'USSIE !';
+  Banner2 := 'Prime : ' + IStr(B) + ' points - Entr' + #130 + 'e : grille suivante';
+  AddHist('Grille ' + IStr(GridNo) + ' : +' + IStr(B), 3);
+  Msg := 'Bravo ! Grille ' + IStr(GridNo) + ' r' + #130 + 'ussie (+' + IStr(B) + ' points). Entr' + #130 +
+         'e : grille suivante.';
+  PlaySnd(SN_GRID);
   Dirty := 1;
 End;
 
-Procedure StartAI;
+{ mots completes par la lettre posee en Sq : la somme de leurs lettres,
+  multipliee par les cases MD et MT remplies par le joueur }
+Function CheckWords(Sq : LongInt) : LongInt;
+Var W, K, Q, Sum, Mul, Tot, Full : LongInt;
 Begin
-  Recall;
-  ExMode := 0;
-  If Scoreless >= 6 Then
-  Begin
-    EndGame(2);
-    Exit;
-  End;
-  State := S_AI;
-  GenBegin(1);
-  Dirty := 1;
-End;
-
-{ fin de la recherche de l'ordinateur : jouer, echanger ou passer }
-Procedure AIPlay;
-Var M : TMove; K, J, T, N : LongInt;
-Begin
-  Inc(Moves);
-  If ChooseMove(M) Then
-  Begin
-    ApplyMove(M);
-    ScoreC := ScoreC + M.Score;
-    RefillC;
-    Scoreless := 0;
-    AddHist('Ordinateur : ' + M.W + ' +' + IStr(M.Score), 2);
-    Msg := 'L''ordinateur joue ' + M.W + ' (' + IStr(M.Score) + ' points). C''est ' + #133 + ' vous.';
-    PlaySnd(SN_AI);
-    If (RackCount(CR) = 0) And (NBag = 0) Then
+  Tot := 0;
+  For W := 0 To NW - 1 Do
+    If (WDone[W] = 0) And InWord(W, Sq) Then
     Begin
-      EndGame(1);
-      Exit;
-    End;
-  End
-  Else If NBag >= 7 Then
-  Begin
-    { echange de tout le chevalet }
-    N := 0;
-    For K := 0 To 6 Do
-      If CR[K] <> 0 Then
+      Full := 1; Sum := 0; Mul := 1;
+      For K := 0 To WL[W] - 1 Do
       Begin
-        Bag[NBag] := CR[K]; Inc(NBag); CR[K] := 0; Inc(N);
+        Q := WSq(W, K);
+        If Bd[Q] = 0 Then Full := 0;
+        Sum := Sum + LetVal[Sol[Q]];
+        If Hid[Q] <> 0 Then Mul := Mul * WMul(Q);
       End;
-    ShuffleBag;
-    { les lettres rendues sont melangees dans le sac ; tirer par le haut }
-    For K := 0 To 6 Do
-    Begin
-      J := Rnd(NBag);
-      T := Bag[J]; Bag[J] := Bag[NBag - 1]; Bag[NBag - 1] := T;
-      CR[K] := DrawOne;
+      If Full <> 0 Then
+      Begin
+        WDone[W] := 1;
+        Tot := Tot + Sum * Mul;
+        AddHist(WTxt[W] + ' +' + IStr(Sum * Mul), 1);
+      End;
     End;
-    Inc(Scoreless);
-    ClearNew;
-    AddHist('Ordinateur : ' + #130 + 'change ' + IStr(N), 2);
-    Msg := 'L''ordinateur ' + #130 + 'change ' + IStr(N) + ' lettre(s). C''est ' + #133 + ' vous.';
+  CheckWords := Tot;
+End;
+
+{ la lettre du chevalet K posee sur la case Sq : chaque lettre est jugee
+  seule ; rend True si elle est bonne }
+Function TryLetter(K, Sq : LongInt) : Boolean;
+Var L, P, Wp : LongInt;
+Begin
+  TryLetter := False;
+  If (State <> S_PLAY) Or (K < 0) Or (K > 6) Or Not OpenSq(Sq) Then Exit;
+  L := HR[K];
+  If L = 0 Then Exit;
+  Inc(Moves);
+  Picked := -1;
+  If Sol[Sq] = L Then
+  Begin
+    Bd[Sq] := L; Inc(NFound);
+    HR[K] := DrawPool;
+    Flash[Sq] := 12; FlashC[Sq] := 2;
+    P := LetVal[L] * LMul(Sq);
+    Wp := CheckWords(Sq);
+    ScoreH := ScoreH + P + Wp;
+    If ScoreH > Best Then Best := ScoreH;
+    If HintSq = Sq Then HintSq := -1;
+    If (HintSq >= 0) And Not OpenSq(HintSq) Then HintSq := -1;
+    If Wp > 0 Then
+    Begin
+      Msg := LetterCh(L) + ' : bonne lettre (+' + IStr(P) + '), mot complet (+' + IStr(Wp) + ') !';
+      PlaySnd(SN_WORD);
+    End
+    Else
+    Begin
+      Msg := LetterCh(L) + ' : bonne lettre (+' + IStr(P) + ').';
+      PlaySnd(SN_GOOD);
+    End;
+    TryLetter := True;
+    If NFound >= NHid Then GridComplete;
   End
   Else
   Begin
-    Inc(Scoreless);
-    ClearNew;
-    AddHist('Ordinateur : passe', 2);
-    Msg := 'L''ordinateur passe son tour. C''est ' + #133 + ' vous.';
-  End;
-  If Scoreless >= 6 Then
-  Begin
-    EndGame(2);
-    Exit;
-  End;
-  StartHuman;
-End;
-
-{ fin de la recherche du Maitre : poser le meilleur coup a l'essai }
-Procedure HintShow;
-Var M : TMove; I, Sq, L, K, J : LongInt; Used : Array[0..6] Of LongInt;
-Begin
-  State := S_HUMAN;
-  If NTop = 0 Then
-  Begin
-    If GPurpose = 3 Then AutoGo := 2;
-    Msg := 'Le Ma' + #140 + 'tre ne trouve aucun mot : ' + #130 + 'changez ou passez.';
-    Dirty := 1;
-    Exit;
-  End;
-  M := Top[0];
-  If GPurpose = 3 Then AutoGo := 1 Else Dec(HintsLeft);
-  Recall;
-  For K := 0 To 6 Do Used[K] := 0;
-  For I := 0 To M.Len - 1 Do
-  Begin
-    Sq := SqOf(M.Dir, M.Line, M.Start + I);
-    If Bd[Sq] = 0 Then
+    Inc(Errors);
+    Flash[Sq] := 18; FlashC[Sq] := 1; FlashL[Sq] := L;
+    If TriesMax < NoTries Then Dec(TriesLeft);
+    PlaySnd(SN_BAD);
+    If (TriesMax < NoTries) And (TriesLeft <= 0) Then
     Begin
-      L := Ord(M.W[I + 1]) - 64;
-      If (M.Jk And (1 Shl I)) <> 0 Then J := 27 Else J := L;
-      For K := 0 To 6 Do
-        If (Used[K] = 0) And (HR[K] = J) Then
-        Begin
-          Used[K] := 1;
-          HPos[K] := Sq;
-          If J = 27 Then HJk[K] := L;
-          Inc(SeqN); HSeq[K] := SeqN;
-          Break;
-        End;
+      Msg := LetterCh(L) + ' ne va pas ici.';
+      GameOver;
+    End
+    Else If TriesMax < NoTries Then
+      Msg := LetterCh(L) + ' ne va pas ici : retour au chevalet. Il reste ' + IStr(TriesLeft) + ' chance(s).'
+    Else Msg := LetterCh(L) + ' ne va pas ici : la lettre revient au chevalet.';
+  End;
+  Dirty := 1;
+End;
+
+Procedure NewGrid;
+Var K : LongInt;
+Begin
+  GridDiff := Diff;
+  NewGridData;
+  TriesLeft := TriesMax;
+  State := S_PLAY; Reveal := 0; HintSq := -1; HintT := 0; Picked := -1;
+  DragSlot := -1; BtnDown := -1; HoverSq := -1;
+  Banner := ''; Banner2 := '';
+  CurR := 7; CurC := 7; ShowCur := 0;
+  For K := 0 To 224 Do
+    If (ShowCur = 0) And OpenSq(K) Then
+    Begin
+      CurR := K Div 15; CurC := K Mod 15;
     End;
-  End;
-  Msg := 'Le Ma' + #140 + 'tre propose ' + M.W + ' (' + IStr(M.Score) + ' points) : Jouer pour le poser.';
-  PlaySnd(SN_TILE);
+  Msg := 'Grille ' + IStr(GridNo) + ' : ' + IStr(NW) + ' mots, ' + IStr(NHid) +
+         ' lettres. Glissez une lettre sur une case vide.';
   Dirty := 1;
-End;
-
-Procedure GenFinished;
-Begin
-  If GPurpose = 1 Then AIPlay
-  Else If GPurpose >= 2 Then HintShow;
-End;
-
-{ un pas de recherche (minuterie) : quelques lignes, 25 ms au plus }
-Procedure GenStep;
-Var T : LongInt;
-Begin
-  If GBusy = 0 Then Exit;
-  T := KTicks;
-  While (GIdx < 30) And (KTicks - T < 25) Do
-  Begin
-    GenLine(GIdx Div 15, GIdx Mod 15);
-    Inc(GIdx);
-  End;
-  Dirty := 1;
-  { laisser voir la reflexion au moins 0,6 s }
-  If (GIdx >= 30) And (KTicks - GT0 >= 600) Then
-  Begin
-    GBusy := 0;
-    GTime := KTicks - GT0;
-    GenFinished;
-  End;
 End;
 
 Procedure NewGame;
 Var K : LongInt;
 Begin
-  If (Started <> 0) And (State <> S_OVER) Then Report(2);
-  For K := 0 To 224 Do
-  Begin
-    Bd[K] := 0; BdJ[K] := 0; BdNew[K] := 0;
-  End;
-  BoardTiles := 0;
-  FillBag;
-  For K := 0 To 6 Do
-  Begin
-    HR[K] := 0; HPos[K] := -1; HJk[K] := 0; HSel[K] := 0; HSeq[K] := 0; CR[K] := 0;
-  End;
-  RefillH; RefillC;
-  ScoreH := 0; ScoreC := 0; Scoreless := 0; Moves := 0; HintsLeft := HintsMax;
+  If (Started <> 0) And (State <> S_OVER) And (Reported = 0) Then Report(2);
+  ScoreH := 0; Moves := 0; Errors := 0; GridNo := 1; GridsDone := 0; HintsLeft := HintsMax; Medal := 0;
   For K := 0 To 4 Do
   Begin
     Hist[K] := ''; HistC[K] := 0;
   End;
-  Banner := ''; Banner2 := ''; GBusy := 0; DragSlot := -1; BtnDown := -1; HoverSq := -1;
-  CurR := 7; CurC := 7; CurDir := 0; ShowCur := 0; Medal := 0;
   GameT0 := KTicks; Reported := 0; Started := 1;
   GmId := -1;
   If (FnGmStart <> 0) And (TestMode = 0) And (AutoMode = 0) Then GmId := DllCall(FnGmStart, Z(GameName), 0, 0, 0);
   If GmMod <> 0 Then Best := MaxI(Best, GmBest);
-  StartHuman;
-  Msg := 'Formez un premier mot sur l''' + #130 + 'toile du centre : glissez les lettres.';
+  NewGrid;
 End;
 
-{ coup du joueur : Jouer }
-Procedure HumanPlay;
-Var R, Sc, K, N : LongInt; Why, W : String;
+Procedure NextGrid;
 Begin
-  If (State <> S_HUMAN) Or (ExMode <> 0) Or (JokSlot >= 0) Then Exit;
-  If NTent = 0 Then
-  Begin
-    Msg := 'Posez d''abord des lettres sur la grille.';
-    Exit;
-  End;
-  R := Evaluate(Sc, Why);
-  If R = 0 Then
-  Begin
-    ClearNew;
-    N := 0; W := '';
-    For K := 0 To 6 Do
-      If (HR[K] <> 0) And (HPos[K] >= 0) Then
-      Begin
-        If HR[K] = 27 Then
-        Begin
-          Bd[HPos[K]] := HJk[K]; BdJ[HPos[K]] := 1;
-        End
-        Else
-        Begin
-          Bd[HPos[K]] := HR[K]; BdJ[HPos[K]] := 0;
-        End;
-        BdNew[HPos[K]] := 2;
-        Inc(BoardTiles); Inc(N);
-        HR[K] := 0; HPos[K] := -1; HJk[K] := 0;
-      End;
-    ScoreH := ScoreH + Sc;
-    Scoreless := 0;
-    Inc(Moves);
-    W := Why;
-    If Pos(' ', W) > 0 Then W := Copy(W, 1, Pos(' ', W) - 1);
-    AddHist('Vous : ' + W + ' +' + IStr(Sc), 1);
-    Msg := 'Accept' + #130 + ' : ' + Why + ' = ' + IStr(Sc) + ' points.';
-    If Length(Msg) > 75 Then Msg := 'Accept' + #130 + ' : ' + IStr(Sc) + ' points.';
-    PlaySnd(SN_GOOD);
-    RefillH;
-    If (RackCount(HR) = 0) And (NBag = 0) Then
-    Begin
-      EndGame(0);
-      Exit;
-    End;
-    StartAI;
-  End
-  Else
-  Begin
-    PlaySnd(SN_BAD);
-    If TriesMax < NoTries Then Dec(TriesLeft);
-    If (TriesMax < NoTries) And (TriesLeft <= 0) Then
-    Begin
-      Msg := Why + ' Plus d''essai : tour perdu.';
-      AddHist('Vous : tour perdu', 1);
-      Inc(Scoreless);
-      Inc(Moves);
-      StartAI;
-    End
-    Else If TriesMax < NoTries Then
-      Msg := Why + ' Essai(s) restant(s) : ' + IStr(TriesLeft) + '.'
-    Else Msg := Why;
-  End;
-  Dirty := 1;
+  If State <> S_DONE Then Exit;
+  Inc(GridNo);
+  NewGrid;
 End;
 
-Procedure HumanPass;
-Begin
-  If (State <> S_HUMAN) Or (ExMode <> 0) Then Exit;
-  If Ask('Passer votre tour ?', 'Ma' + #140 + 'tre des mots', MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
-  Inc(Scoreless); Inc(Moves);
-  AddHist('Vous : passe', 1);
-  Msg := 'Vous passez votre tour.';
-  StartAI;
-End;
-
-Procedure HumanExchange;
-Var K, N, J, T : LongInt;
-Begin
-  If (State <> S_HUMAN) Or (JokSlot >= 0) Then Exit;
-  If ExMode = 0 Then
-  Begin
-    If NBag < 7 Then
-    Begin
-      Msg := 'Le sac doit contenir au moins 7 lettres pour ' + #130 + 'changer.';
-      Dirty := 1;
-      Exit;
-    End;
-    Recall;
-    ExMode := 1;
-    For K := 0 To 6 Do HSel[K] := 0;
-    Msg := 'Cliquez les lettres ' + #133 + ' ' + #130 + 'changer, puis Confirmer (Echap : annuler).';
-    Dirty := 1;
-    Exit;
-  End;
-  N := 0;
-  For K := 0 To 6 Do
-    If (HSel[K] <> 0) And (HR[K] <> 0) Then Inc(N);
-  If N = 0 Then
-  Begin
-    ExMode := 0;
-    Msg := #144 + 'change annul' + #130 + '.';
-    Dirty := 1;
-    Exit;
-  End;
-  { tirer d'abord, puis rendre les lettres au sac }
-  For K := 0 To 6 Do
-    If (HSel[K] <> 0) And (HR[K] <> 0) Then
-    Begin
-      T := HR[K];
-      HR[K] := DrawOne;
-      J := Rnd(NBag + 1);
-      Bag[NBag] := Bag[J]; Bag[J] := T; Inc(NBag);
-      HSel[K] := 0; HPos[K] := -1; HJk[K] := 0;
-    End;
-  ExMode := 0;
-  Inc(Scoreless); Inc(Moves);
-  ClearNew;
-  AddHist('Vous : ' + #130 + 'change ' + IStr(N), 1);
-  Msg := 'Vous ' + #130 + 'changez ' + IStr(N) + ' lettre(s).';
-  PlaySnd(SN_SHUF);
-  StartAI;
-End;
-
+{ indice : une case ou la lettre choisie (ou la premiere du chevalet) va }
 Procedure HumanHint;
+Var K, Sq : LongInt;
 Begin
-  If (State <> S_HUMAN) Or (ExMode <> 0) Or (JokSlot >= 0) Then Exit;
+  If State <> S_PLAY Then Exit;
   If HintsLeft <= 0 Then
   Begin
-    Msg := 'Le Ma' + #140 + 'tre a d' + #130 + 'j' + #133 + ' donn' + #130 + ' tous ses conseils pour cette partie.';
+    Msg := 'Plus d''indice pour cette partie.';
+    Dirty := 1;
     Exit;
   End;
-  Recall;
-  State := S_HINT;
-  GenBegin(2);
-  Msg := 'Le Ma' + #140 + 'tre cherche le meilleur coup...';
-  Dirty := 1;
-End;
-
-Procedure ShuffleRack;
-Var K, J, T, N : LongInt; Idx : Array[0..6] Of LongInt;
-Begin
-  N := 0;
-  For K := 0 To 6 Do
-    If HPos[K] < 0 Then
-    Begin
-      Idx[N] := K;
-      Inc(N);
-    End;
-  For K := N - 1 DownTo 1 Do
+  K := Picked;
+  If (K < 0) Or (HR[K] = 0) Then
   Begin
-    J := Rnd(K + 1);
-    T := HR[Idx[K]]; HR[Idx[K]] := HR[Idx[J]]; HR[Idx[J]] := T;
-    T := HSel[Idx[K]]; HSel[Idx[K]] := HSel[Idx[J]]; HSel[Idx[J]] := T;
+    K := 0;
+    While (K < 6) And (HR[K] = 0) Do Inc(K);
   End;
-  Picked := -1;
-End;
-
-{ case Sq : poser la lettre du chevalet K }
-Procedure PlaceSlot(K, Sq : LongInt);
-Begin
-  HPos[K] := Sq;
-  Inc(SeqN); HSeq[K] := SeqN;
-  Picked := -1;
-  If HR[K] = 27 Then
-  Begin
-    HJk[K] := 0;
-    JokSlot := K;
-    Msg := 'Choisissez la lettre du joker (clic ou touche).';
-  End;
+  If HR[K] = 0 Then Exit;
+  Sq := SqFor(HR[K]);
+  If Sq < 0 Then Exit;
+  Dec(HintsLeft);
+  HintSq := Sq; HintT := 200; Picked := K;
+  CurR := Sq Div 15; CurC := Sq Mod 15;
+  Msg := 'Indice : la lettre ' + LetterCh(HR[K]) + ' peut aller dans la case dor' + #130 + 'e.';
   PlaySnd(SN_TILE);
   Dirty := 1;
 End;
 
-Procedure Unplace(K : LongInt);
+Procedure ShuffleRack;
+Var K, J, T : LongInt;
 Begin
-  HPos[K] := -1;
-  If HR[K] = 27 Then HJk[K] := 0;
-  If JokSlot = K Then JokSlot := -1;
-  Dirty := 1;
+  For K := 6 DownTo 1 Do
+  Begin
+    J := Rnd(K + 1);
+    T := HR[K]; HR[K] := HR[J]; HR[J] := T;
+  End;
+  Picked := -1;
 End;
 
 { ==================================================================== }
@@ -3756,35 +3136,32 @@ End;
 Procedure ShowRules;
 Begin
   LClr;
-  LAdd('But : marquer plus de points que l''ordinateur en formant des mots sur la grille.' + #10#10);
-  LAdd('Glissez des lettres du chevalet sur la grille, puis Jouer. Les lettres pos' + #130 + 'es en un tour ' +
-       'sont align' + #130 + 'es, sans trou, et touchent celles de la grille ; le premier mot couvre l''' + #130 +
-       'toile. Tous les mots form' + #130 + 's doivent exister.' + #10#10);
-  LAdd('Points : valeur des lettres ; LD et LT doublent ou triplent la lettre pos' + #130 + 'e dessus, MD (et ' +
-       'l''' + #130 + 'toile) et MT le mot. Les 7 lettres en un coup : 50 points de plus. Joker (?) : ' +
-       'n''importe quelle lettre, 0 point.' + #10#10);
-  LAdd('Essais : chaque proposition refus' + #130 + 'e co' + #150 + 'te un essai (3 par tour). Sans essai, ' +
-       'le tour passe ' + #133 + ' l''ordinateur. Le Ma' + #140 + 'tre montre le meilleur coup, 3 fois par ' +
-       'partie.' + #10#10);
-  LAdd(#144 + 'changer (au moins 7 lettres dans le sac) ou Passer : tour sans points. Fin : sac vide et un ' +
-       'chevalet vide (ce joueur gagne la valeur des lettres de l''autre), ou 6 tours sans points.' + #10#10);
-  LAdd('Clavier et souris : Aide, Clavier et souris.');
+  LAdd('But : compl' + #130 + 'ter la grille de mots crois' + #130 + 's. Une partie des lettres est cach' +
+       #130 + 'e ; les lettres qui manquent sont sur le chevalet, en bas.' + #10#10);
+  LAdd('Glissez une lettre sur n''importe quelle case vide : les lettres ne sont pas li' + #130 +
+       'es ' + #133 + ' un mot, vous pouvez en mettre deux dans un mot, deux dans un autre, une dans un ' +
+       'troisi' + #138 + 'me...' + #10#10);
+  LAdd('Chaque lettre est jug' + #130 + 'e seule : bonne, elle reste (en vert) ; mauvaise, la case ' +
+       'clignote en rouge, la lettre revient au chevalet et vous perdez une chance (3 par grille). ' +
+       'Sans chance, la partie est termin' + #130 + 'e.' + #10#10);
+  LAdd('Indices : 3 par partie. Un indice montre o' + #151 + ' la lettre choisie (ou la premi' + #138 +
+       're du chevalet) peut ' + #136 + 'tre mise.' + #10#10);
+  LAdd('Points : valeur de la lettre (LD double, LT triple) ; un mot complet rapporte la somme de ses ' +
+       'lettres, doubl' + #130 + 'e ou tripl' + #130 + 'e par les cases MD et MT que vous avez remplies ; ' +
+       'grille termin' + #130 + 'e : 50 points et 10 par chance qui reste.' + #10#10);
+  LAdd('Chaque grille suivante a plus de mots et plus de lettres cach' + #130 + 'es.');
   Dummy := LMsgBox('R' + #138 + 'gles de Ma' + #140 + 'tre des mots', MB_OK Or MB_INFORMATION);
 End;
 
 Procedure ShowKeys;
 Begin
   LClr;
-  LAdd('Souris : glisser une lettre du chevalet sur une case (ou cliquer la lettre puis la case) ; ' +
-       'glisser une lettre pos' + #130 + 'e ailleurs, ou la cliquer pour la reprendre ; glisser une lettre ' +
-       'sur le chevalet pour le ranger.' + #10#10);
-  LAdd('Clavier : cliquer une case (ou fl' + #138 + 'ches) place le curseur ; un second clic sur la m' + #136 +
-       'me case ou Espace change le sens (fl' + #138 + 'che du curseur). Les lettres tap' + #130 +
-       'es sont pos' + #130 + 'es au curseur.' + #10#10);
-  LAdd('Retour arri' + #138 + 're : reprendre la derni' + #138 + 're lettre' + #10 + 'Entr' + #130 +
-       'e : Jouer' + #10 + 'Echap : Rappeler les lettres' + #10 + 'F5 : M' + #130 + 'langer' + #10 + 'F6 : ' +
-       #144 + 'changer' + #10 + 'F7 : Passer' + #10 + 'F8 ou ? : Ma' + #140 + 'tre' + #10 +
-       'F2 : nouvelle partie' + #10 + 'F1 : r' + #138 + 'gles');
+  LAdd('Souris : glisser une lettre du chevalet sur une case vide (ou cliquer la lettre puis la case) ; ' +
+       'glisser une lettre sur le chevalet pour le ranger.' + #10#10);
+  LAdd('Clavier : cliquer une case (ou fl' + #138 + 'ches) place le curseur ; une lettre tap' + #130 +
+       'e est pos' + #130 + 'e au curseur si elle est sur le chevalet.' + #10#10);
+  LAdd('Entr' + #130 + 'e : grille suivante' + #10 + 'F5 : M' + #130 + 'langer le chevalet' + #10 +
+       'F8 ou ? : Indice' + #10 + 'F2 : nouvelle partie' + #10 + 'F1 : r' + #138 + 'gles');
   Dummy := LMsgBox('Clavier et souris', MB_OK Or MB_INFORMATION);
 End;
 
@@ -3792,19 +3169,20 @@ Procedure ShowValues;
 Var L : LongInt; T : String;
 Begin
   LClr;
-  LAdd('Valeur et nombre de chaque lettre (sac de 102 lettres) :' + #10#10);
+  LAdd('Valeur de chaque lettre :' + #10#10);
   For L := 1 To 26 Do
   Begin
-    T := Chr(64 + L) + ' : ' + IStr(LetVal[L]) + ' pt (x' + IStr(LetNb[L]) + ')';
-    If L Mod 3 = 0 Then LAdd(T + #10)
+    T := Chr(64 + L) + ' : ' + IStr(LetVal[L]) + ' pt';
+    If L Mod 4 = 0 Then LAdd(T + #10)
     Else
     Begin
-      While Length(T) < 19 Do T := T + ' ';
+      While Length(T) < 14 Do T := T + ' ';
       LAdd(T);
     End;
   End;
-  LAdd('Joker : 0 pt (x2)' + #10#10 + 'Cases : LD lettre compte double, LT lettre compte triple, ' +
-       'MD mot compte double, MT mot compte triple ; l''' + #130 + 'toile du centre compte double.');
+  LAdd(#10#10 + 'Cases : LD lettre compte double, LT lettre compte triple, MD mot compte double, ' +
+       'MT mot compte triple ; l''' + #130 + 'toile du centre compte double. Les cases bonus ne comptent ' +
+       'que pour les lettres que vous placez.');
   Dummy := LMsgBox('Valeur des lettres', MB_OK Or MB_INFORMATION);
 End;
 
@@ -3821,36 +3199,23 @@ Procedure Command(Id : LongInt);
 Begin
   Case Id Of
     CM_NEW : AskNew;
-    CM_PLAY : HumanPlay;
-    CM_RECALL :
-      If State = S_HUMAN Then
-      Begin
-        If ExMode <> 0 Then
-        Begin
-          ExMode := 0;
-          Msg := #144 + 'change annul' + #130 + '.';
-        End
-        Else Recall;
-        Dirty := 1;
-      End;
+    CM_NEXT : NextGrid;
     CM_SHUFFLE :
-      If (State = S_HUMAN) And (ExMode = 0) Then
+      If State = S_PLAY Then
       Begin
         ShuffleRack;
         PlaySnd(SN_SHUF);
         Dirty := 1;
       End;
-    CM_EXCH : HumanExchange;
-    CM_PASS : HumanPass;
     CM_HINT : HumanHint;
     CM_QUIT : Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
     CM_LV0, CM_LV1, CM_LV2 :
       Begin
         Diff := Id - CM_LV0;
-        Msg := 'Niveau de l''ordinateur : ' + DiffName + '.';
+        Msg := 'Niveau ' + DiffName + ' : il s''applique ' + #133 + ' la prochaine grille.';
         Dirty := 1;
       End;
-    CM_TR3 : Begin TriesMax := 3; If State = S_HUMAN Then TriesLeft := MinI(TriesLeft, 3); Dirty := 1; End;
+    CM_TR3 : Begin TriesMax := 3; If State = S_PLAY Then TriesLeft := MinI(TriesLeft, 3); Dirty := 1; End;
     CM_TR5 : Begin TriesMax := 5; Dirty := 1; End;
     CM_TRINF : Begin TriesMax := NoTries; TriesLeft := NoTries; Dirty := 1; End;
     CM_MA3 :
@@ -3871,12 +3236,12 @@ Begin
       Begin
         LClr;
         LAdd('Ma' + #140 + 'tre des mots pour OS2-Zero (Presentation Manager)' + #10#10);
-        LAdd('Jeu de mots crois' + #130 + 's contre l''ordinateur : grille de 15 x 15 cases, chevalet de 7 lettres, ' +
-             'essais limit' + #130 + 's et conseils du Ma' + #140 + 'tre. R' + #130 + 'alisation originale en Pascal, ' +
-             'compil' + #130 + 'e par OS2PC.' + #10#10);
+        LAdd('Grilles de mots crois' + #130 + 's ' + #133 + ' compl' + #130 + 'ter lettre par lettre : ' +
+             'chaque lettre est jug' + #130 + 'e seule, chances limit' + #130 + 'es et 3 indices par partie. ' +
+             'R' + #130 + 'alisation originale en Pascal, compil' + #130 + 'e par OS2PC.' + #10#10);
         LAdd('Dictionnaire : ' + IStr(NDicoWords) + ' mots, d''apr' + #138 + 's la liste an-array-of-french-words ' +
-             'de Zeke Sikelianos (licence MIT). Ordinateur : g' + #130 + 'n' + #130 + 'rateur de coups d''Appel et ' +
-             'Jacobson sur un graphe de mots.');
+             'de Zeke Sikelianos (licence MIT), rang' + #130 + 's dans un graphe de mots ; les grilles sont ' +
+             'fabriqu' + #130 + 'es au hasard ' + #133 + ' partir de ce graphe.');
         Dummy := LMsgBox('A propos de Ma' + #140 + 'tre des mots', MB_OK Or MB_INFORMATION);
       End;
   End;
@@ -3884,83 +3249,30 @@ Begin
   Frame1;
 End;
 
-{ lettre tapee : choisir la lettre d'un joker, selectionner pour l'echange ou poser au curseur }
+{ lettre tapee : posee au curseur si elle est sur le chevalet }
 Procedure TypeLetter(L : LongInt);
 Var K, Sq, J : LongInt;
 Begin
-  If JokSlot >= 0 Then
-  Begin
-    HJk[JokSlot] := L;
-    JokSlot := -1;
-    Msg := 'Joker : ' + Chr(64 + L) + '.';
-    Dirty := 1;
-    Exit;
-  End;
-  If State <> S_HUMAN Then Exit;
-  If ExMode <> 0 Then
-  Begin
-    For K := 0 To 6 Do
-      If (HR[K] = L) And (HSel[K] = 0) Then
-      Begin
-        HSel[K] := 1;
-        Dirty := 1;
-        Exit;
-      End;
-    Exit;
-  End;
+  If State <> S_PLAY Then Exit;
   ShowCur := 1;
-  { avancer sur les cases deja occupees }
   Sq := CurR * 15 + CurC;
-  While (CurR <= 14) And (CurC <= 14) And ((Bd[Sq] <> 0) Or (TentAt(Sq) >= 0)) Do
+  If Not OpenSq(Sq) Then
   Begin
-    If CurDir = 0 Then Inc(CurC) Else Inc(CurR);
-    Sq := CurR * 15 + CurC;
-  End;
-  If (CurR > 14) Or (CurC > 14) Then
-  Begin
-    CurR := MinI(CurR, 14); CurC := MinI(CurC, 14);
-    Msg := 'Bord de la grille.';
+    Msg := 'Placez d''abord le curseur sur une case vide (fl' + #138 + 'ches ou clic).';
     Dirty := 1;
     Exit;
   End;
   J := -1;
+  If (Picked >= 0) And (HR[Picked] = L) Then J := Picked;
   For K := 0 To 6 Do
-    If (J < 0) And (HR[K] = L) And (HPos[K] < 0) Then J := K;
-  If J < 0 Then
-    For K := 0 To 6 Do
-      If (J < 0) And (HR[K] = 27) And (HPos[K] < 0) Then J := K;
+    If (J < 0) And (HR[K] = L) Then J := K;
   If J < 0 Then
   Begin
-    Msg := 'Pas de ' + Chr(64 + L) + ' sur votre chevalet.';
+    Msg := 'Pas de ' + Chr(64 + L) + ' sur le chevalet.';
     Dirty := 1;
     Exit;
   End;
-  HPos[J] := Sq;
-  If HR[J] = 27 Then HJk[J] := L;
-  Inc(SeqN); HSeq[J] := SeqN;
-  If CurDir = 0 Then
-  Begin
-    If CurC < 14 Then Inc(CurC);
-  End
-  Else If CurR < 14 Then Inc(CurR);
-  PlaySnd(SN_TILE);
-  Dirty := 1;
-End;
-
-Procedure BackSpace;
-Var K, J, M : LongInt;
-Begin
-  If (State <> S_HUMAN) Or (JokSlot >= 0) Then Exit;
-  J := -1; M := -1;
-  For K := 0 To 6 Do
-    If (HR[K] <> 0) And (HPos[K] >= 0) And (HSeq[K] > M) Then
-    Begin
-      M := HSeq[K];
-      J := K;
-    End;
-  If J < 0 Then Exit;
-  CurR := HPos[J] Div 15; CurC := HPos[J] Mod 15;
-  Unplace(J);
+  Dummy := Ord(TryLetter(J, Sq));
 End;
 
 Function KeyChar(Mp1, Mp2 : LongInt) : Boolean;
@@ -3979,43 +3291,21 @@ Begin
       VK_F1 : Begin Command(CM_RULES); Exit; End;
       VK_F2 : Begin Command(CM_NEW); Exit; End;
       VK_F5 : Begin Command(CM_SHUFFLE); Exit; End;
-      VK_F6 : Begin Command(CM_EXCH); Exit; End;
-      VK_F7 : Begin Command(CM_PASS); Exit; End;
       VK_F8 : Begin Command(CM_HINT); Exit; End;
       VK_NEWLINE, VK_ENTER :
         Begin
-          If ExMode <> 0 Then Command(CM_EXCH) Else Command(CM_PLAY);
+          Command(CM_NEXT);
           Exit;
         End;
       VK_ESC :
         Begin
-          If JokSlot >= 0 Then
-          Begin
-            Unplace(JokSlot);
-            Msg := 'Joker repris.';
-          End
-          Else Command(CM_RECALL);
-          Frame1;
-          Exit;
-        End;
-      VK_BACKSPACE, VK_DELETE :
-        Begin
-          BackSpace;
-          Frame1;
-          Exit;
-        End;
-      VK_SPACE :
-        Begin
-          If State = S_HUMAN Then
-          Begin
-            CurDir := 1 - CurDir; ShowCur := 1;
-            Dirty := 1; Frame1;
-          End;
+          Picked := -1; HintSq := -1;
+          Dirty := 1; Frame1;
           Exit;
         End;
       VK_LEFT, VK_RIGHT, VK_UP, VK_DOWN :
         Begin
-          If State = S_HUMAN Then
+          If State = S_PLAY Then
           Begin
             If ShowCur <> 0 Then
               Case Vk Of
@@ -4063,7 +3353,7 @@ Begin
   RackHit := -1;
   If (Y < RY - 6) Or (Y >= RY + RTH) Then Exit;
   For K := 0 To 6 Do
-    If (X >= RackX(K)) And (X < RackX(K) + RTW) And (HR[K] <> 0) And (HPos[K] < 0) Then
+    If (X >= RackX(K)) And (X < RackX(K) + RTW) And (HR[K] <> 0) Then
     Begin
       RackHit := K;
       Exit;
@@ -4086,7 +3376,7 @@ Function BtnAt(X, Y : LongInt) : LongInt;
 Var K, Bx, By : LongInt;
 Begin
   BtnAt := -1;
-  For K := 0 To 5 Do
+  For K := 0 To NBtn - 1 Do
   Begin
     BtnPos(K, Bx, By);
     If (X >= Bx) And (X < Bx + BtnW) And (Y >= By) And (Y < By + BtnH) Then
@@ -4097,38 +3387,10 @@ Begin
   End;
 End;
 
-Function JokAt(X, Y : LongInt) : LongInt;
-Var K, Bx, By : LongInt;
-Begin
-  JokAt := 0;
-  For K := 0 To 25 Do
-  Begin
-    Bx := JkX0 + 10 + (K Mod 7) * 32;
-    By := JkY0 + 28 + (K Div 7) * 25;
-    If (X >= Bx) And (X < Bx + 28) And (Y >= By) And (Y < By + 22) Then
-    Begin
-      JokAt := K + 1;
-      Exit;
-    End;
-  End;
-End;
-
 Procedure MouseDown(Mx, My : LongInt);
 Var X, Y, K, Sq, B : LongInt;
 Begin
   X := Mx - OX; Y := CH - 1 - My - OY;
-  If JokSlot >= 0 Then
-  Begin
-    K := JokAt(X, Y);
-    If K > 0 Then TypeLetter(K)
-    Else If (X < JkX0) Or (X >= JkX0 + JkW) Or (Y < JkY0) Or (Y >= JkY0 + JkH) Then
-    Begin
-      Unplace(JokSlot);
-      Msg := 'Joker repris.';
-    End;
-    Dirty := 1;
-    Exit;
-  End;
   B := BtnAt(X, Y);
   If B >= 0 Then
   Begin
@@ -4140,31 +3402,27 @@ Begin
     End;
     Exit;
   End;
-  If State <> S_HUMAN Then Exit;
+  If (State = S_DONE) And (SqAt(X, Y) >= 0) Then
+  Begin
+    NextGrid;
+    Exit;
+  End;
+  If State <> S_PLAY Then Exit;
   K := RackHit(X, Y);
   If K >= 0 Then
   Begin
-    DragSlot := K; DragFrom := 0; DownX := X; DownY := Y; DragX := X; DragY := Y; DragMoved := 0;
+    DragSlot := K; DownX := X; DownY := Y; DragX := X; DragY := Y; DragMoved := 0;
     Dummy := WinSetCapture(HWND_DESKTOP, Client);
     Exit;
   End;
   Sq := SqAt(X, Y);
-  If (Sq >= 0) And (ExMode = 0) Then
+  If Sq >= 0 Then
   Begin
-    K := TentAt(Sq);
-    If K >= 0 Then
+    If (Picked >= 0) And OpenSq(Sq) Then
     Begin
-      DragSlot := K; DragFrom := 1; DownX := X; DownY := Y; DragX := X; DragY := Y; DragMoved := 0;
-      Dummy := WinSetCapture(HWND_DESKTOP, Client);
+      Dummy := Ord(TryLetter(Picked, Sq));
       Exit;
     End;
-    If (Bd[Sq] = 0) And (Picked >= 0) Then
-    Begin
-      PlaceSlot(Picked, Sq);
-      Exit;
-    End;
-    { curseur du clavier ; un second clic change le sens }
-    If (ShowCur <> 0) And (CurR = Sq Div 15) And (CurC = Sq Mod 15) Then CurDir := 1 - CurDir;
     CurR := Sq Div 15; CurC := Sq Mod 15; ShowCur := 1;
     Dirty := 1;
   End;
@@ -4178,7 +3436,7 @@ Begin
   If (Abs(X - DownX) > 3) Or (Abs(Y - DownY) > 3) Then DragMoved := 1;
   DragX := X; DragY := Y;
   Sq := SqAt(X, Y);
-  If (Sq >= 0) And ((Bd[Sq] <> 0) Or (TentAt(Sq) >= 0)) Then Sq := -1;
+  If Not OpenSq(Sq) Then Sq := -1;
   HoverSq := Sq;
   Dirty := 1;
 End;
@@ -4195,12 +3453,10 @@ Begin
     Dirty := 1;
     If BtnAt(X, Y) = K Then
       Case K Of
-        0 : Command(CM_PLAY);
-        1 : Command(CM_RECALL);
-        2 : Command(CM_SHUFFLE);
-        3 : Command(CM_EXCH);
-        4 : Command(CM_PASS);
-        5 : Command(CM_HINT);
+        0 : Command(CM_SHUFFLE);
+        1 : Command(CM_HINT);
+        2 : Command(CM_NEXT);
+        3 : Command(CM_NEW);
       End;
     Exit;
   End;
@@ -4210,77 +3466,81 @@ Begin
   Dirty := 1;
   If DragMoved = 0 Then
   Begin
-    If DragFrom = 0 Then
+    If Picked = K Then Picked := -1
+    Else
     Begin
-      If ExMode <> 0 Then HSel[K] := 1 - HSel[K]
-      Else If Picked = K Then Picked := -1
-      Else
-      Begin
-        Picked := K;
-        Msg := 'Cliquez maintenant la case o' + #151 + ' poser ' + LetterCh(HR[K]) + '.';
-        If HR[K] = 27 Then Msg := 'Cliquez maintenant la case o' + #151 + ' poser le joker.';
-      End;
-    End
-    Else Unplace(K);
+      Picked := K;
+      Msg := 'Cliquez maintenant la case o' + #151 + ' poser ' + LetterCh(HR[K]) + '.';
+    End;
     Exit;
   End;
   Sq := SqAt(X, Y);
-  If (Sq >= 0) And (ExMode = 0) And (Bd[Sq] = 0) And (TentAt(Sq) < 0) Then
+  If OpenSq(Sq) Then
   Begin
-    If (DragFrom = 1) And (HR[K] = 27) Then
-    Begin
-      { joker deplace sur la grille : il garde sa lettre }
-      HPos[K] := Sq;
-      PlaySnd(SN_TILE);
-    End
-    Else PlaceSlot(K, Sq);
+    Dummy := Ord(TryLetter(K, Sq));
     Exit;
   End;
   T := RackSlotNear(X, Y);
-  If T >= 0 Then
+  If (T >= 0) And (T <> K) Then
   Begin
-    If DragFrom = 1 Then Unplace(K);
-    If (T <> K) And ((HR[T] = 0) Or (HPos[T] < 0)) Then
+    { ranger le chevalet : echanger les deux places }
+    V := HR[T]; HR[T] := HR[K]; HR[K] := V;
+    If Picked = K Then Picked := T Else If Picked = T Then Picked := K;
+  End;
+End;
+
+{ /AUTO : le jeu place les lettres lui-meme (une erreur de temps en temps,
+  jamais la derniere chance) }
+Procedure AutoStep;
+Var K, Sq, Q : LongInt;
+Begin
+  Inc(AutoT);
+  If State = S_DONE Then
+  Begin
+    If AutoT >= 50 Then
     Begin
-      { ranger le chevalet : echanger les deux places }
-      V := HR[T]; HR[T] := HR[K]; HR[K] := V;
-      V := HPos[T]; HPos[T] := HPos[K]; HPos[K] := V;
-      V := HJk[T]; HJk[T] := HJk[K]; HJk[K] := V;
-      V := HSel[T]; HSel[T] := HSel[K]; HSel[K] := V;
-      V := HSeq[T]; HSeq[T] := HSeq[K]; HSeq[K] := V;
-      If Picked = K Then Picked := T Else If Picked = T Then Picked := K;
+      AutoT := 0;
+      NextGrid;
     End;
     Exit;
   End;
-  If DragFrom = 1 Then Unplace(K);
+  If State = S_OVER Then
+  Begin
+    If AutoT >= 100 Then
+    Begin
+      AutoT := 0;
+      NewGame;
+    End;
+    Exit;
+  End;
+  If AutoT < 14 Then Exit;
+  AutoT := 0;
+  K := Rnd(7);
+  While HR[K] = 0 Do K := (K + 1) Mod 7;
+  Sq := SqFor(HR[K]);
+  If (Rnd(7) = 0) And (TriesLeft > 1) Then
+    For Q := 0 To 224 Do
+      If OpenSq(Q) And (Sol[Q] <> HR[K]) Then Sq := Q;
+  If Sq >= 0 Then Dummy := Ord(TryLetter(K, Sq));
 End;
 
 Procedure TimerTick;
-Var Cap : LongInt;
+Var Cap, K : LongInt;
 Begin
   If (Modal <> 0) Or (Client = 0) Then Exit;
-  If GBusy <> 0 Then GenStep;
-  { /AUTO (demonstration et essais) : le Maitre joue a la place du joueur }
-  If (AutoMode <> 0) And (State = S_HUMAN) And (GBusy = 0) And (JokSlot < 0) And (ExMode = 0) Then
-  Begin
-    If AutoGo = 1 Then
+  For K := 0 To 224 Do
+    If Flash[K] > 0 Then
     Begin
-      AutoGo := 0;
-      HumanPlay;
-    End
-    Else If AutoGo = 2 Then
-    Begin
-      AutoGo := 0;
-      Inc(Scoreless); Inc(Moves);
-      AddHist('Vous : passe', 1);
-      StartAI;
-    End
-    Else
-    Begin
-      State := S_HINT;
-      GenBegin(3);
+      Dec(Flash[K]);
+      Dirty := 1;
     End;
+  If HintSq >= 0 Then
+  Begin
+    Dirty := 1;
+    Dec(HintT);
+    If HintT <= 0 Then HintSq := -1;
   End;
+  If AutoMode <> 0 Then AutoStep;
   Cap := WinQueryCapture(HWND_DESKTOP);
   If (MenuUp <> 0) And (Cap = 0) Then
   Begin
@@ -4395,244 +3655,249 @@ Begin
   Else Log('  ECHEC  ' + S);
 End;
 
-{ pose un mot a l'essai dans le chevalet du joueur (lettres prises du chevalet) }
-Function PutTent(S : String; R, C, D : LongInt) : Boolean;
-Var I, K, L, Sq : LongInt; Ok : Boolean;
+{ verification d'une grille : chaque suite de 2 lettres ou plus est un mot
+  de la liste et du dictionnaire ; lettres reliees ; mots visibles ; la
+  reserve et le chevalet contiennent exactement les lettres cachees }
+Function CheckGrid(Var Why : String) : Boolean;
+Var D, Ln, P, Q, K, W, N, Found, Head, Tail : LongInt; S : String;
+    Cnt : Array[0..27] Of LongInt; Seen, Queue : Array[0..224] Of LongInt;
 Begin
-  Ok := True;
-  For I := 1 To Length(S) Do
-  Begin
-    If D = 0 Then Sq := R * 15 + C + I - 1 Else Sq := (R + I - 1) * 15 + C;
-    If Bd[Sq] = 0 Then
+  CheckGrid := False;
+  N := 0;
+  For D := 0 To 1 Do
+    For Ln := 0 To 14 Do
     Begin
-      L := Ord(S[I]) - 64;
-      K := 0;
-      While (K < 7) And Not ((HR[K] = L) And (HPos[K] < 0)) Do Inc(K);
-      If K < 7 Then HPos[K] := Sq Else Ok := False;
+      P := 0;
+      While P <= 14 Do
+      Begin
+        If D = 0 Then K := Ln * 15 + P Else K := P * 15 + Ln;
+        If Sol[K] = 0 Then Inc(P)
+        Else
+        Begin
+          S := '';
+          Q := P;
+          While Q <= 14 Do
+          Begin
+            If D = 0 Then K := Ln * 15 + Q Else K := Q * 15 + Ln;
+            If Sol[K] = 0 Then Break;
+            S := S + Chr(64 + Sol[K]);
+            Inc(Q);
+          End;
+          If Length(S) >= 2 Then
+          Begin
+            Inc(N);
+            Found := 0;
+            For W := 0 To NW - 1 Do
+              If (WTxt[W] = S) And (WD[W] = D) Then Found := 1;
+            If (Found = 0) Or Not IsWord(S) Then
+            Begin
+              Why := 'suite non prevue : ' + S;
+              Exit;
+            End;
+          End;
+          P := Q;
+        End;
+      End;
+    End;
+  If N <> NW Then
+  Begin
+    Why := IStr(N) + ' suites pour ' + IStr(NW) + ' mots';
+    Exit;
+  End;
+  { lettres reliees (parcours en largeur depuis la premiere) }
+  For K := 0 To 224 Do Seen[K] := 0;
+  Head := 0; Tail := 0;
+  K := 0;
+  While (K < 225) And (Sol[K] = 0) Do Inc(K);
+  If K < 225 Then
+  Begin
+    Queue[Tail] := K; Inc(Tail); Seen[K] := 1;
+  End;
+  While Head < Tail Do
+  Begin
+    K := Queue[Head]; Inc(Head);
+    For D := 0 To 3 Do
+    Begin
+      Case D Of
+        0 : If K Mod 15 > 0 Then Q := K - 1 Else Q := -1;
+        1 : If K Mod 15 < 14 Then Q := K + 1 Else Q := -1;
+        2 : Q := K - 15;
+      Else
+        Q := K + 15;
+      End;
+      If (Q >= 0) And (Q <= 224) And (Seen[Q] = 0) And (Sol[Q] <> 0) Then
+      Begin
+        Seen[Q] := 1;
+        Queue[Tail] := Q; Inc(Tail);
+      End;
     End;
   End;
-  PutTent := Ok;
+  N := 0;
+  For K := 0 To 224 Do
+    If Sol[K] <> 0 Then Inc(N);
+  If Tail <> N Then
+  Begin
+    Why := 'lettres non reliees (' + IStr(Tail) + ' sur ' + IStr(N) + ')';
+    Exit;
+  End;
+  For W := 0 To NW - 1 Do
+    If WVisible(W) < 1 Then
+    Begin
+      Why := 'mot sans lettre visible : ' + WTxt[W];
+      Exit;
+    End;
+  For K := 0 To 27 Do Cnt[K] := 0;
+  N := 0;
+  For K := 0 To 224 Do
+    If OpenSq(K) Then
+    Begin
+      Inc(Cnt[Sol[K]]);
+      Inc(N);
+    End;
+  For K := 0 To NPool - 1 Do Dec(Cnt[Pool[K]]);
+  For K := 0 To 6 Do
+    If HR[K] <> 0 Then Dec(Cnt[HR[K]]);
+  For K := 0 To 27 Do
+    If Cnt[K] <> 0 Then
+    Begin
+      Why := 'reserve et chevalet ne correspondent pas aux cases vides';
+      Exit;
+    End;
+  CheckGrid := True;
 End;
 
-Procedure SetRack(S : String);
-Var K : LongInt;
+{ etendue de la grille : la plus petite des deux dimensions (en cases) }
+Function GridSpan : LongInt;
+Var K, R0, R1, C0, C1 : LongInt;
 Begin
-  For K := 0 To 6 Do
-  Begin
-    If K < Length(S) Then HR[K] := Ord(S[K + 1]) - 64 Else HR[K] := 0;
-    If (K < Length(S)) And (S[K + 1] = '?') Then HR[K] := 27;
-    HPos[K] := -1; HJk[K] := 0;
-  End;
+  R0 := 14; R1 := 0; C0 := 14; C1 := 0;
+  For K := 0 To 224 Do
+    If Sol[K] <> 0 Then
+    Begin
+      R0 := MinI(R0, K Div 15); R1 := MaxI(R1, K Div 15);
+      C0 := MinI(C0, K Mod 15); C1 := MaxI(C1, K Mod 15);
+    End;
+  GridSpan := MinI(R1 - R0, C1 - C0) + 1;
 End;
 
 Procedure RunTests;
-Var NOk, NAll, K, N, Sc, R, G, Bad, Mv, Tiles, Sq, Tmax, Ttot, NGen, NBingo, Who, Sh, SC0, I : LongInt;
-    Why : String; M : TMove; Ok : Boolean; Cnt : Array[0..27] Of LongInt; Oth : Array[0..6] Of LongInt;
-    OSc : LongInt;
+Var SpMin, SpTot, NCTot : LongInt;
+    NOk, NAll, K, N, G, Bad, Tmax, Ttot, NWTot, NWMin, NHTot, Sq, Sc0, T0, Rk : LongInt;
+    Why : String; Ok : Boolean;
 Begin
   NOk := 0; NAll := 0;
   Log('MAITMOTS /TEST : debut');
   { 1. dictionnaire }
   K := KTicks;
   DecodeDico;
+  InitPrem;
   Log('  decodage : ' + IStr(DicoN) + ' aretes en ' + IStr(KTicks - K) + ' ms');
   Verdict(DicoN = NEdges, 'aretes decodees : ' + IStr(DicoN) + ' (attendu ' + IStr(NEdges) + ')', NOk, NAll);
   For K := 0 To NEdges - 1 Do MemoC[K] := 0;
   N := CountWords(1);
-  Verdict(N = NDicoWords, 'mots dans le graphe : ' + IStr(N) + ' (attendu ' + IStr(NDicoWords) + ')', NOk, NAll);
-  Ok := IsWord('MAISON') And IsWord('CHAT') And IsWord('CHATS') And IsWord('MANGER') And IsWord('ORDINATEUR') And
-        IsWord('BONJOUR') And IsWord('ZEN') And IsWord('KIWI') And IsWord('MAITRE') And IsWord('ETOILE') And
-        IsWord('JE') And IsWord('TU') And IsWord('maison');
-  Verdict(Ok, 'mots connus : MAISON CHAT CHATS MANGER ORDINATEUR BONJOUR ZEN KIWI MAITRE ETOILE JE TU', NOk, NAll);
-  Ok := Not IsWord('XQZW') And Not IsWord('MANGERZ') And Not IsWord('AAAA') And Not IsWord('A') And
-        Not IsWord('CHA') And Not IsWord('KG') And Not IsWord('ORDINATEURX');
-  Verdict(Ok, 'mots inconnus refuses : XQZW MANGERZ AAAA A CHA KG ORDINATEURX', NOk, NAll);
-  { 2. validation et points }
-  InitPrem;
-  Verdict((Prem[112] = 5) And (Prem[3] = 4) And (Prem[45] = 4) And (Prem[16] = 3) And (Prem[6] = 1) And
-          (Prem[8] = 1) And (Prem[11] = 4) And (Prem[224 - 3] = 4),
-          'cases bonus symetriques (MT, MD, LD, etoile)', NOk, NAll);
-  For K := 0 To 224 Do
+  Verdict(N = NDicoWords, 'mots du graphe : ' + IStr(N) + ' (attendu ' + IStr(NDicoWords) + ')', NOk, NAll);
+  Verdict(IsWord('MAISON') And IsWord('ARBRE') And IsWord('chateau') And IsWord('ETE'), 'mots connus', NOk, NAll);
+  Verdict(Not IsWord('XQZW') And Not IsWord('MAISONQ') And Not IsWord('A'), 'mots inconnus refuses', NOk, NAll);
+  { 2. fabrication de 120 grilles }
+  Bad := 0; Tmax := 0; Ttot := 0; NWTot := 0; NWMin := 99; NHTot := 0; SpMin := 99; SpTot := 0; NCTot := 0;
+  For G := 0 To 119 Do
   Begin
-    Bd[K] := 0; BdJ[K] := 0; BdNew[K] := 0;
+    Diff := G Mod 3; GridDiff := Diff; GridNo := 1 + (G Div 3) Mod 8;
+    T0 := KTicks;
+    NewGridData;
+    T0 := KTicks - T0;
+    Ttot := Ttot + T0;
+    If T0 > Tmax Then Tmax := T0;
+    NWTot := NWTot + NW; NHTot := NHTot + NHid;
+    If NW < NWMin Then NWMin := NW;
+    K := GridSpan;
+    SpTot := SpTot + K;
+    If K < SpMin Then SpMin := K;
+    For K := 0 To 224 Do
+      If Sol[K] <> 0 Then Inc(NCTot);
+    If Not CheckGrid(Why) Then
+    Begin
+      Inc(Bad);
+      If Bad <= 5 Then Log('    grille ' + IStr(G) + ' : ' + Why);
+    End;
+    If G = 0 Then
+    Begin
+      Log('  exemple (grille 1, facile) :');
+      For K := 0 To 14 Do
+      Begin
+        Why := '    ';
+        For N := 0 To 14 Do
+          If Sol[K * 15 + N] = 0 Then Why := Why + '.'
+          Else If Hid[K * 15 + N] <> 0 Then Why := Why + Chr(96 + Sol[K * 15 + N])
+          Else Why := Why + Chr(64 + Sol[K * 15 + N]);
+        Log(Why);
+      End;
+      Why := '    mots :';
+      For K := 0 To NW - 1 Do
+        If Length(Why) < 200 Then Why := Why + ' ' + WTxt[K];
+      Log(Why);
+    End;
   End;
-  BoardTiles := 0; DragSlot := -1;
-  SetRack('CHATSER');
-  Dummy := Ord(PutTent('CHAT', 7, 6, 0));
-  R := Evaluate(Sc, Why);
-  Verdict((R = 0) And (Sc = 18), 'premier mot CHAT sur l''etoile : ' + IStr(Sc) + ' points (attendu 18) ' + Why,
+  Verdict(Bad = 0, '120 grilles verifiees case par case (' + IStr(Bad) + ' en defaut)', NOk, NAll);
+  Verdict(NWMin >= 6, 'mots par grille : ' + IStr(NWMin) + ' au moins, ' + IStr(NWTot Div 120) + ' en moyenne',
           NOk, NAll);
-  SetRack('CHATSER');
-  Dummy := Ord(PutTent('CHAT', 2, 2, 0));
-  R := Evaluate(Sc, Why);
-  Verdict(R = 1, 'premier mot hors de l''etoile refuse : ' + Why, NOk, NAll);
-  SetRack('CHATSER');
-  Dummy := Ord(PutTent('HCAT', 7, 6, 0));
-  R := Evaluate(Sc, Why);
-  Verdict(R = 2, 'mot inconnu HCAT refuse : ' + Why, NOk, NAll);
-  { poser CHAT, puis S au bout (CHATS) et un mot croise }
-  SetRack('CHATSER');
-  Dummy := Ord(PutTent('CHAT', 7, 6, 0));
-  R := Evaluate(Sc, Why);
-  For K := 0 To 6 Do
-    If HPos[K] >= 0 Then
-    Begin
-      Bd[HPos[K]] := HR[K]; Inc(BoardTiles); HR[K] := 0; HPos[K] := -1;
-    End;
-  SetRack('SERAIEN');
-  Dummy := Ord(PutTent('S', 7, 10, 0));
-  R := Evaluate(Sc, Why);
-  Verdict((R = 0) And (Sc = 10), 'CHATS (S pose seul) : ' + IStr(Sc) + ' points (attendu 10) ' + Why, NOk, NAll);
-  SetRack('SERAIEN');
-  Dummy := Ord(PutTent('SERA', 8, 2, 0));
-  R := Evaluate(Sc, Why);
-  Verdict(R = 1, 'mot qui ne touche rien refuse : ' + Why, NOk, NAll);
-  SetRack('SERAIEN');
-  HPos[0] := 7 * 15 + 10; HPos[1] := 7 * 15 + 12;
-  R := Evaluate(Sc, Why);
-  Verdict((R = 1) And (Pos('vide', Why) > 0), 'trou entre les lettres refuse : ' + Why, NOk, NAll);
-  SetRack('SERAIEN');
-  HPos[0] := 8 * 15 + 4; HPos[1] := 9 * 15 + 5;
-  R := Evaluate(Sc, Why);
-  Verdict(R = 1, 'lettres en diagonale refusees : ' + Why, NOk, NAll);
-  { 3. generateur : le coup du Maitre est accepte et vaut le meme nombre de points }
-  SetRack('SERAIEN');
-  GenBegin(2); GenAll;
-  Ok := NTop > 0;
-  If Ok Then
+  Log('    lettres cachees : ' + IStr(NHTot Div 120) + ' en moyenne ; fabrication : ' + IStr(Ttot Div 120) +
+      ' ms en moyenne, ' + IStr(Tmax) + ' ms au plus');
+  Verdict(SpMin >= 11, 'grille sur tout le plateau : ' + IStr(SpMin) + ' x ' + IStr(SpMin) + ' cases au moins, ' +
+          IStr(SpTot Div 120) + ' en moyenne ; ' + IStr(NCTot Div 120) + ' cases de lettres en moyenne', NOk, NAll);
+  Verdict(Tmax < 2000, 'fabrication rapide (' + IStr(Tmax) + ' ms au plus)', NOk, NAll);
+  { 3. partie : lettres bonnes et mauvaises }
+  Diff := 1; TriesMax := 3; HintsMax := 3; Seed := 4242;
+  NewGame;
+  Verdict((State = S_PLAY) And (TriesLeft = 3) And (HintsLeft = 3) And CheckGrid(Why), 'nouvelle partie', NOk, NAll);
+  { mauvaise lettre : une case qui attend une autre lettre }
+  Sq := -1;
+  For K := 0 To 224 Do
+    If OpenSq(K) And (Sol[K] <> HR[0]) Then Sq := K;
+  Sc0 := ScoreH; Rk := HR[0];
+  Ok := Not TryLetter(0, Sq);
+  Verdict(Ok And (TriesLeft = 2) And (Bd[Sq] = 0) And (HR[0] = Rk) And (ScoreH = Sc0) And (FlashC[Sq] = 1),
+          'mauvaise lettre : refusee, une chance de moins, lettre rendue au chevalet', NOk, NAll);
+  { bonne lettre }
+  Sq := SqFor(HR[0]); Rk := HR[0]; N := NFound;
+  Ok := TryLetter(0, Sq);
+  Verdict(Ok And (Bd[Sq] = Rk) And (NFound = N + 1) And (ScoreH >= Sc0 + LetVal[Rk]) And CheckGrid(Why),
+          'bonne lettre : posee, points (' + IStr(ScoreH) + '), chevalet complete', NOk, NAll);
+  { indice }
+  HumanHint;
+  Verdict((HintsLeft = 2) And (HintSq >= 0) And OpenSq(HintSq) And (Picked >= 0) And (Sol[HintSq] = HR[Picked]),
+          'indice : case ouverte qui attend la lettre choisie', NOk, NAll);
+  Ok := TryLetter(Picked, HintSq);
+  Verdict(Ok And (HintSq < 0), 'lettre posee sur la case de l''indice', NOk, NAll);
+  { lettres dans plusieurs mots : tout poser, dans l'ordre du chevalet }
+  K := 0;
+  While (State = S_PLAY) And (K < 500) Do
   Begin
-    M := Top[0];
-    SetRack('SERAIEN');
-    For K := 0 To 6 Do HSeq[K] := 0;
-    HR[0] := 19; HR[1] := 5; HR[2] := 18; HR[3] := 1; HR[4] := 9; HR[5] := 5; HR[6] := 14;
-    Ok := PutTent('', 0, 0, 0);
-    { pose du coup }
-    For I := 0 To M.Len - 1 Do
-    Begin
-      Sq := SqOf(M.Dir, M.Line, M.Start + I);
-      If Bd[Sq] = 0 Then
-        For K := 0 To 6 Do
-          If (HPos[K] < 0) And (((M.Jk And (1 Shl I)) = 0) And (HR[K] = Ord(M.W[I + 1]) - 64)) Then
-          Begin
-            HPos[K] := Sq;
-            Break;
-          End;
-    End;
-    R := Evaluate(Sc, Why);
-    Ok := (R = 0) And (Sc = M.Score);
-    Log('  Maitre (SERAIEN) : ' + M.W + ' ' + IStr(M.Score) + ' points, ' + IStr(GSeen) + ' coups trouves en ' +
-        IStr(GTime) + ' ms ; validation : ' + IStr(R) + ' ' + IStr(Sc) + ' ' + Why);
+    N := 0;
+    While HR[N] = 0 Do Inc(N);
+    Dummy := Ord(TryLetter(N, SqFor(HR[N])));
+    Inc(K);
   End;
-  Verdict(Ok, 'meilleur coup du generateur valide, memes points', NOk, NAll);
-  { 4. parties de l'ordinateur contre lui-meme (niveaux difficile, moyen, facile), chaque coup verifie
-       par la validation du joueur ; CR : chevalet du joueur qui joue, Oth : celui de l'autre }
-  Bad := 0; Tmax := 0; Ttot := 0; NGen := 0; NBingo := 0;
-  For G := 1 To 4 Do
+  N := 0;
+  For K := 0 To NW - 1 Do
+    If WDone[K] = 0 Then Inc(N);
+  Verdict((State = S_DONE) And (NFound = NHid) And (N = 0) And (GridsDone = 1),
+          'grille terminee : ' + IStr(NW) + ' mots complets, ' + IStr(ScoreH) + ' points', NOk, NAll);
+  NextGrid;
+  Verdict((State = S_PLAY) And (GridNo = 2) And (TriesLeft = 3) And (HintsLeft = 2) And CheckGrid(Why),
+          'grille suivante (chances rendues, indices gardes)', NOk, NAll);
+  { trois mauvaises lettres : fin de partie }
+  For G := 1 To 3 Do
   Begin
-    Seed := 1000 + G * 77;
+    Sq := -1;
     For K := 0 To 224 Do
-    Begin
-      Bd[K] := 0; BdJ[K] := 0; BdNew[K] := 0;
-    End;
-    BoardTiles := 0;
-    FillBag;
-    For K := 0 To 6 Do
-    Begin
-      HR[K] := 0; HPos[K] := -1; HJk[K] := 0; CR[K] := 0;
-    End;
-    RefillC;
-    For K := 0 To 6 Do
-    Begin
-      Oth[K] := CR[K]; CR[K] := 0;
-    End;
-    RefillC;
-    ScoreC := 0; OSc := 0; Scoreless := 0; Mv := 0;
-    Case G Of
-      3 : Diff := 1;
-      4 : Diff := 0;
-    Else
-      Diff := 2;
-    End;
-    While (Mv < 80) And (Scoreless < 6) Do
-    Begin
-      GenBegin(1); GenAll;
-      Inc(NGen); Ttot := Ttot + GTime;
-      If GTime > Tmax Then Tmax := GTime;
-      If ChooseMove(M) Then
-      Begin
-        { verification : le meme coup pose a l'essai depuis le chevalet (copie dans HR) doit etre accepte }
-        For K := 0 To 6 Do
-        Begin
-          HR[K] := CR[K]; HPos[K] := -1; HJk[K] := 0;
-        End;
-        For I := 0 To M.Len - 1 Do
-        Begin
-          Sq := SqOf(M.Dir, M.Line, M.Start + I);
-          If Bd[Sq] = 0 Then
-            For K := 0 To 6 Do
-              If HPos[K] < 0 Then
-                If (((M.Jk And (1 Shl I)) <> 0) And (HR[K] = 27)) Or (((M.Jk And (1 Shl I)) = 0) And
-                   (HR[K] = Ord(M.W[I + 1]) - 64)) Then
-                Begin
-                  HPos[K] := Sq;
-                  If HR[K] = 27 Then HJk[K] := Ord(M.W[I + 1]) - 64;
-                  Break;
-                End;
-        End;
-        R := Evaluate(Sc, Why);
-        If (R <> 0) Or (Sc <> M.Score) Then
-        Begin
-          Inc(Bad);
-          Log('  ECHEC coup ' + M.W + ' gen ' + IStr(M.Score) + ' val ' + IStr(R) + ' ' + IStr(Sc) + ' ' + Why);
-        End;
-        If M.NPl = 7 Then Inc(NBingo);
-        For K := 0 To 6 Do
-        Begin
-          HR[K] := 0; HPos[K] := -1; HJk[K] := 0;
-        End;
-        ApplyMove(M);
-        ScoreC := ScoreC + M.Score;
-        RefillC;
-        Scoreless := 0;
-      End
-      Else Inc(Scoreless);
-      Inc(Mv);
-      If (RackCount(CR) = 0) And (NBag = 0) Then Break;
-      { au tour de l'autre joueur }
-      For K := 0 To 6 Do
-      Begin
-        I := Oth[K]; Oth[K] := CR[K]; CR[K] := I;
-      End;
-      I := OSc; OSc := ScoreC; ScoreC := I;
-    End;
-    { conservation des lettres }
-    For K := 0 To 27 Do Cnt[K] := 0;
-    For K := 0 To NBag - 1 Do Inc(Cnt[Bag[K]]);
-    For K := 0 To 6 Do
-    Begin
-      Inc(Cnt[Oth[K]]); Inc(Cnt[CR[K]]);
-    End;
-    For K := 0 To 224 Do
-      If Bd[K] <> 0 Then
-      Begin
-        If BdJ[K] <> 0 Then Inc(Cnt[27]) Else Inc(Cnt[Bd[K]]);
-      End;
-    Tiles := 0;
-    For K := 1 To 27 Do
-      If Cnt[K] <> LetNb[K] Then Inc(Tiles);
-    If Tiles <> 0 Then Inc(Bad);
-    Log('  partie ' + IStr(G) + ' : ' + IStr(Mv) + ' coups, ' + IStr(BoardTiles) + ' lettres sur la grille, sac ' +
-        IStr(NBag) + ', niveau ' + DiffName + ', points ' + IStr(ScoreC) + ' et ' + IStr(OSc) + ', lettres conservees : ' +
-        IStr(Ord(Tiles = 0)));
+      If OpenSq(K) And (Sol[K] <> HR[0]) Then Sq := K;
+    Dummy := Ord(TryLetter(0, Sq));
   End;
-  If NGen > 0 Then SC0 := Ttot Div NGen Else SC0 := 0;
-  Log('  recherches : ' + IStr(NGen) + ', moyenne ' + IStr(SC0) + ' ms, maximum ' + IStr(Tmax) + ' ms, ' +
-      IStr(NBingo) + ' coup(s) de 7 lettres');
-  Verdict(Bad = 0, '4 parties ordinateur contre ordinateur : coups valides, points identiques, 102 lettres', NOk, NAll);
-  { 5. niveaux }
-  Diff := 0;
-  SetRack('SERAIEN');
-  Log('  MAITMOTS /TEST : ' + IStr(NOk) + '/' + IStr(NAll) + ' essais reussis');
+  Verdict((State = S_OVER) And (Reveal = 1) And (TriesLeft = 0), 'trois erreurs : partie terminee, grille devoilee',
+          NOk, NAll);
+  Verdict(Not TryLetter(0, SqFor(HR[0])), 'plus de lettre acceptee apres la fin', NOk, NAll);
+  Log('MAITMOTS /TEST : ' + IStr(NOk) + ' / ' + IStr(NAll) + ' essais reussis');
   Log('MAITMOTS /TEST : fin');
 End;
 
@@ -4710,28 +3975,25 @@ Begin
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 100, '~Partie');
   MenuOpen;
   MItem(MIS_TEXT, 0, CM_NEW, '~Nouvelle partie' + #9 + 'F2');
+  MItem(MIS_TEXT, 0, CM_NEXT, '~Grille suivante' + #9 + 'Entr' + #130 + 'e');
   MSep;
-  MItem(MIS_TEXT, 0, CM_PLAY, '~Jouer le mot' + #9 + 'Entr' + #130 + 'e');
-  MItem(MIS_TEXT, 0, CM_RECALL, '~Rappeler les lettres' + #9 + 'Echap');
   MItem(MIS_TEXT, 0, CM_SHUFFLE, '~M' + #130 + 'langer le chevalet' + #9 + 'F5');
-  MItem(MIS_TEXT, 0, CM_EXCH, #144 + '~changer des lettres' + #9 + 'F6');
-  MItem(MIS_TEXT, 0, CM_PASS, '~Passer son tour' + #9 + 'F7');
-  MItem(MIS_TEXT, 0, CM_HINT, 'Demander au ~Ma' + #140 + 'tre' + #9 + 'F8');
+  MItem(MIS_TEXT, 0, CM_HINT, 'Demander un ~indice' + #9 + 'F8');
   MSep;
   MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
   MenuClose;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, '~Options');
   MenuOpen;
-  MItem(MIS_TEXT, 0, CM_LV0, 'Ordinateur ~facile');
-  MItem(MIS_TEXT, 0, CM_LV1, 'Ordinateur ~moyen');
-  MItem(MIS_TEXT, 0, CM_LV2, 'Ordinateur ~difficile');
+  MItem(MIS_TEXT, 0, CM_LV0, 'Grilles ~faciles');
+  MItem(MIS_TEXT, 0, CM_LV1, 'Grilles ~moyennes');
+  MItem(MIS_TEXT, 0, CM_LV2, 'Grilles ~difficiles');
   MSep;
-  MItem(MIS_TEXT, 0, CM_TR3, '~3 essais par tour');
-  MItem(MIS_TEXT, 0, CM_TR5, '~5 essais par tour');
-  MItem(MIS_TEXT, 0, CM_TRINF, '~Essais illimit' + #130 + 's');
+  MItem(MIS_TEXT, 0, CM_TR3, '~3 chances par grille');
+  MItem(MIS_TEXT, 0, CM_TR5, '~5 chances par grille');
+  MItem(MIS_TEXT, 0, CM_TRINF, '~Chances illimit' + #130 + 'es');
   MSep;
-  MItem(MIS_TEXT, 0, CM_MA3, 'Ma' + #140 + 'tre : 3 ~conseils par partie');
-  MItem(MIS_TEXT, 0, CM_MA5, 'Ma' + #140 + 'tre : 5 c~onseils par partie');
+  MItem(MIS_TEXT, 0, CM_MA3, '3 i~ndices par partie');
+  MItem(MIS_TEXT, 0, CM_MA5, '5 in~dices par partie');
   MSep;
   MItem(MIS_TEXT, 0, CM_SOUND, '~Son');
   MenuClose;
@@ -4759,8 +4021,8 @@ BEGIN
   Msg := ''; LastMsg := '-'; Banner := ''; Banner2 := ''; Tick := 0; Client := 0; Frame := 0;
   SoundOn := 1; SndCur := 0; SndEnd := 0; TestMode := 0; Dirty := 1; Modal := 0;
   MenuUp := 0; MenuStale := 0; WasActive := 1; CW := CWant; CH := CHWant;
-  MdmFn := 0; FontH := 0; AutoMode := 0; AutoGo := 0; Diff := 1; TriesMax := 3; HintsMax := 3; Best := 0; Started := 0; State := S_OVER;
-  DragSlot := -1; BtnDown := -1; Picked := -1; JokSlot := -1; ExMode := 0; HoverSq := -1; GBusy := 0; SeqN := 0;
+  MdmFn := 0; FontH := 0; AutoMode := 0; AutoT := 0; Diff := 1; GridDiff := 1; TriesMax := 3; HintsMax := 3; Best := 0; Started := 0; State := S_OVER;
+  DragSlot := -1; BtnDown := -1; Picked := -1; HoverSq := -1; HintSq := -1; Reveal := 0; GridNo := 1;
   GmMod := 0; FnGmStart := 0; FnGmEnd := 0; FnGmAward := 0; FnGmBest := 0; GmId := -1; Reported := 1; Moves := 0;
   For K := 1 To ParamCount Do
   Begin
@@ -4807,3 +4069,4 @@ BEGIN
   While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
   Dummy := WinDestroyWindow(Frame);
 END.
+
