@@ -1110,6 +1110,8 @@ Begin
           { Globule blanc, Statistiques de jeu et GAMERS.DLL (statistiques et
             trophees du joueur, banderole du dossier Jeux) }
           (U = 'GLOBULE.EXE') Or (U = 'GAMESTAT.EXE') Or (U = 'GAMERS.DLL') Or
+          { Maitre des mots (mots croises contre l'ordinateur) }
+          (U = 'MAITMOTS.EXE') Or
           (U = 'ASTROMAN.EXE') Or (U = 'REVES.EXE') Or (U = 'CROSSGEN.EXE') Or (U = 'GSODOKU.EXE') Or (U = 'MAKEMAZE.EXE') Or (U = 'FRACTAL.EXE') Then
     Wanted := OptGames <> 0
   Else If (U = 'DIGAUDIO.EXE') Or (U = 'GLTEST.EXE') Or (U = 'MDM.DLL') Or (U = 'SBAUDIO.DLL') Or (U = 'ICHAUDIO.DLL') Or
@@ -1132,7 +1134,9 @@ Begin
           { Client Usenet (NNTP) }
           (U = 'NNTPCLI.EXE') Or
           { Client Gopher }
-          (U = 'GOPHERCL.EXE') Then
+          (U = 'GOPHERCL.EXE') Or
+          { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
+          (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Then
     Wanted := OptNet <> 0
   Else If (U = 'DEVMGR.EXE') Or (U = 'TASKMGR.EXE') Or (U = 'BROWSER.EXE') Or (U = 'VIRTUAL.EXE') Or (U = 'NC.EXE') Or
           { dossier Systeme OS2-Zero : Outil de migration (image de disque, AWS, OCI) }

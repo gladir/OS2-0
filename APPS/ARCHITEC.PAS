@@ -925,24 +925,24 @@ Begin
   ArCmd('B|6|96|380|82|G|TCP (TcpIn, TcpOutput, TcpTimers 20 ms)|MSS 1400, fen'#136'tre 16 x 1400, RTO 7' +
     '00 ms|10 '#130'tats : LISTEN, SYNRCVD, ESTAB...|listen : 16 '#133' 48 connexions filles|  (8 Ko re'#135'u' +
     's, 24 Ko envoy'#130's)');
-  ArCmd('B|6|186|380|67|T|UDP, ICMP, DHCP, DNS|DHCP 68 -> 67 si IP_ADDRESS absent|DNS UDP 53 (getho' +
-    'stbyname 211)|ICMP '#130'cho ; socket brut (PING)');
-  ArCmd('B|6|261|380|52|Y|IPv4 et ARP|IpIn, IpSend ; pas de fragmentation|cache ARP de 64 ; bouclag' +
-    'e 127.x');
+  ArCmd('B|6|186|380|67|T|UDP, ICMP, DHCP, DNS|DHCP 68 -> 67 si IP_ADDRESS absent|HOSTS puis DNS 1' +
+    ' et 2 (gethostbyname 211)|ICMP '#130'cho ; socket brut (PING)');
+  ArCmd('B|6|261|380|52|Y|IPv4 et ARP|IpIn, IpSend ; pas de fragmentation|cache ARP de 64 ; boucle ' +
+    'locale (127.x et soi)');
   ArCmd('B|6|321|380|77|O|NetPoll : r'#130'ception par scrutation|RawRecv -> EthIn -> IpIn|Idle = NetPol' +
     'l + DosSleep(5)|SockGc : sockets des processus morts');
   ArCmd('D|K|196|89|196|96');
   ArCmd('D|K|196|178|196|186');
   ArCmd('D|K|196|253|196|261');
   ArCmd('D|K|196|313|196|321');
-  ArCmd('B|394|22|232|112|R|Choix du pilote|SET NETDRIVER= (NONE)|sinon E1000, PCNET,|  ENA, XENNET' +
-    '|DosLoadModule +|  NETREQUEST (ord. 1)|1 DETECT 2 SEND 3 RECV');
-  ArCmd('B|394|142|232|97|K|Pilotes (sans IRQ)|E1000 : 7 Intel PCI|PCNET : AMD 1022:2000|ENA : Amaz' +
-    'on Nitro|XENNET : grant, canaux|  (KrnVirt 20/21)');
-  ArCmd('B|394|247|232|67|N|Configuration|IP_ADDRESS, IP_NETMASK|IP_GATEWAY, IP_DNS|(SET de CONFIG.' +
-    'SYS)');
-  ArCmd('B|394|322|232|76|P|Commandes et clients|IFCONFIG, IPCONFIG, PING|HOST, WGET, CURL, NET|SMB' +
-    '.IFS, Outlink, MSTSC');
+  ArCmd('B|394|22|232|97|R|Choix du pilote|SET NETDRIVER= (NONE)|sinon E1000, PCNET,|  ENA, XENNET' +
+    '|DosLoadModule + NETREQUEST|1 DETECT 2 SEND 3 RECV');
+  ArCmd('B|394|127|232|82|K|Pilotes (sans IRQ)|E1000 : 7 Intel PCI|PCNET : AMD 1022:2000|ENA : Amaz' +
+    'on Nitro|XENNET (KrnVirt 20/21)');
+  ArCmd('B|394|217|232|82|N|Configuration (SET)|IP_ADDRESS/NETMASK/GATEWAY|IP_DNS, IP_DNS2, IP_DOM' +
+    'AIN|HOSTNAME, IP_INTERFACE=OFF|TCPCFG : CONFIG.SYS + RENEW');
+  ArCmd('B|394|307|232|91|P|Commandes et clients|IFCONFIG, IPCONFIG, PING|HOST, WGET, CURL, NET|SMB' +
+    '.IFS, Outlink, MSTSC|Telegram (MTProto 2.0)');
   ArCmd('A|O|386|360|390|360|390|78|394|78');
 End;
 

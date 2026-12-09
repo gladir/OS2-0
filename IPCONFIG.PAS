@@ -134,6 +134,7 @@ Begin
       13 : T := T + L('Aucun serveur DHCP n''a r'#130'pondu.', 'No DHCP server answered.');
       14 : T := T + L('Ancienne adresse ', 'Previous address ') + IpStr(A) + L(' lib'#130'r'#130'e.', ' released.');
       15 : T := T + L('Adresse fixe (SET IP_ADDRESS) : ', 'Static address (SET IP_ADDRESS): ') + IpStr(A) + '.';
+      16 : T := T + L('Interface d'#130'sactiv'#130'e (SET IP_INTERFACE=OFF).', 'Interface disabled (SET IP_INTERFACE=OFF).');
     Else
       T := T + '?';
     End;
@@ -265,6 +266,12 @@ BEGIN
     If Info[6] <> 0 Then Row(L('Etat du lien', 'Media State'), L('Connect'#130, 'Connected'))
     Else Row(L('Etat du lien', 'Media State'), L('D'#130'connect'#130, 'Disconnected'));
   End;
+  If (St = 1) And ((Info[14] And 1) <> 0) Then
+  Begin
+    Row(L('Adresse IP', 'IP Address'), L('aucune (interface d'#130'sactiv'#130'e : Configuration TCP/IP)',
+        'none (interface disabled: TCP/IP Configuration)'));
+    Halt(1);
+  End;
   If St = 1 Then
   Begin
     Row(L('Adresse IP', 'IP Address'), L('aucune (le serveur DHCP ne r'#130'pond pas)',
@@ -283,5 +290,7 @@ BEGIN
       Row(L('Bail (secondes)', 'Lease (seconds)'), S);
     End;
     Row(L('Serveurs DNS', 'DNS Servers'), IpStr(Info[4]));
+    { DNS secondaire (IP_DNS2), sur la ligne suivante comme Windows }
+    If Info[13] <> 0 Then WriteLn('                                         ', IpStr(Info[13]));
   End;
 END.

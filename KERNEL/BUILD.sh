@@ -364,6 +364,16 @@ echo "== Client Usenet (OS2PC : APPS/NNTPCLI.PAS, NNTP, fils, MIME, TLS)"
 # Latin-1 vers la page 850) ; fenetre de PM avec barre d'adresse et barre d'outils
 echo "== Client Gopher (OS2PC : APPS/GOPHERCL.PAS, Gopher RFC 1436, signets)"
 "$W/os2pc" -Q "$ROOT/APPS/GOPHERCL.PAS" "$W/cd/GOPHERCL.EXE"
+# Messagerie Telegram (dossier Outils reseau) : un seul source, APPS/TELEGRAM.PAS
+# (MTProto 2.0 ecrit en Pascal : cle d'autorisation DH 2048 bits, AES-256 IGE,
+# SHA-1/256/512, RSA ; transports TCP intermediaire, HTTP et HTTPS ; connexion
+# a un vrai compte par le numero de telephone, le code et le mot de passe SRP ;
+# conversations, photos, fichiers ; camera USB (CAMERA.DLL) : photos JPEG et
+# messages video H.264/MP4 encodes dans le programme). Le schema TL est ecrit
+# dans le source par l'outil hote TOOLS/MKTL.PY. L'api_id et l'api_hash sont
+# ceux de l'utilisateur (my.telegram.org), saisis dans le programme.
+echo "== Messagerie Telegram (OS2PC : APPS/TELEGRAM.PAS, MTProto 2.0, camera)"
+"$W/os2pc" -Q "$ROOT/APPS/TELEGRAM.PAS" "$W/cd/TELEGRAM.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
