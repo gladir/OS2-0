@@ -1606,6 +1606,33 @@ et Annuler), messages par WinMessageBox.
   d'origine ; il donne maintenant x^(2+1)/(2+1). MATH /TEST : essais du
   noyau et des formats de fichiers, resultat sur COM1.
     OS2PC APPS\MATH.PAS                     -> MATH.EXE
+  StormView (STORMVW.EXE ; source APPS\STORMVW.PAS) : portage pour le
+  Presentation Manager de STORMVIEW.PAS du depot METEOPOLIS, visionneuse
+  de radar meteo. Sequences d'au plus 24 images radar (fichiers .SVR,
+  grilles ESRI ASCII .ASC, listes .LST), carte (contours, villes, grille,
+  echelle, zoom), lieux, stations, foudre, alertes, cellules orageuses
+  (40 dBZ et plus), suivi d'une cellule avec trajectoire prevue et heure
+  d'arrivee, mesure de distance et de cap, animation. Menus d'OS/2
+  Fichier, Source, Couches, Animation, Outils et Aide ; boites Ouvrir,
+  Exporter, Informations, Legende, Formats, Source et A propos d'OS/2.
+  Echantillons dans C:\STORMVW (OKLAHOMA.SVR s'ouvre sans fichier).
+  STORMVW /TEST : essais, resultat sur COM1.
+    OS2PC APPS\STORMVW.PAS                  -> STORMVW.EXE
+  Statistiques de temperature (TEMP.EXE ; source APPS\TEMP.PAS) : d'apres
+  TEMP.PAS et CONVERS.PAS du depot METEOPOLIS. Temperatures mensuelles
+  (moyennes, minimums, maximums) de 249 pays et territoires, contenues
+  dans le source. Liste des pays avec recherche, vues Moyennes (graphique
+  en colonnes), Min-Max, Tableau (avec les saisons), Comparer (4 pays),
+  Classement (6 criteres) et Monde (carte des capitales et histogramme) ;
+  unites degres Celsius, Fahrenheit ou kelvins. Fichier : exporter en
+  texte, CSV, SQL, XML ou HTML ; Outils : conversion de temperatures
+  (Celsius, Fahrenheit, Kelvin, Rankine, Reaumur, Newton, Delisle,
+  Romer ; Ctrl+T), table et formules. La ligne de commande d'origine
+  reste : TEMP Canada /SQL, TEMP Ottawa /XML, TEMP Yaounde /TEXTE,
+  TEMP /CONV:37,5,C, TEMP /CONV celcius TO fahrenheit 100, TEMP /LISTE ;
+  TEMP pays ouvre la fenetre sur ce pays. TEMP /TEST : 12 essais,
+  resultat sur COM1.
+    OS2PC APPS\TEMP.PAS                     -> TEMP.EXE
 
 Productivite : applications d'OFFICE-0 (dossier Productivite du bureau)
 -----------------------------------------------------------------------
@@ -3205,6 +3232,7 @@ chacun est dans le repertoire de son application.
   C:\COMSOL     COMSOL      CHALEUR.CSM, ELECTRO.CSM, PARAMS.TXT
   C:\CEMGEMS    CEMGEMS     recettes .CGM
   C:\MATH       Math        CALCUL.M, ALGEBRE.M, GRAPHES.NB
+  C:\STORMVW    StormView   sequences .SVR, grilles QC_*.ASC, QC_ASC.LST
 Lancee sans fichier (bureau ou invite), l'application se place dans son
 repertoire : sa boite Ouvrir montre tout de suite ses exemples. En ligne
 de commande (OPENVSP C172.VSP, VCCTL /B LAITIER.VCT, CEMGEMS /B CEMI.CGM,
@@ -3424,6 +3452,14 @@ rendu au retour). Disquette A: (FAT12) en lecture. Turbo Pascal 7
 s'installe depuis ses disquettes (A:, INSTALL ; dans QEMU : -fda
 Disk01.img, puis change floppy0 Disk02.img...) ; TURBO, TPC, BGIDEMO
 et TPX (DPMI) fonctionnent. TESTVDM verifie la machine.
+Comme MS-DOS, un fichier .EXE qui ne commence pas par MZ est charge
+comme un .COM (jeux des annees 1980 : images .COM renommees en .EXE) ;
+un module OS/2 nu (LX, LE, NE, PE) n'en est pas un. Les jeux CGA de
+cette epoque (mode 4, palette par le port 3D9h, haut-parleur, cadence
+par INT 1Ah) fonctionnent en plein ecran. Apres chaque appel du BIOS en
+mode reel, le noyau vide le controleur 8042 : une touche relachee
+pendant l'appel (Alt+Echap vers une session DOS graphique) ne bloque
+plus le clavier ni la souris.
 
 Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)
 ------------------------------------------------------

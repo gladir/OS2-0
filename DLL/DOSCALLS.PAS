@@ -6407,6 +6407,16 @@ Begin
   Got := 0;
   KReadFile(H, LongInt(@Scratch), 1024, LongInt(@Got), 0);
   KCloseHandle(H);
+  { .COM, ou .EXE sans en-tete MZ (image .COM renommee) : programme DOS,
+    sauf un module OS/2 nu (LX, LE, NE, PE) }
+  If (Got >= 2) And (PeekW(LongInt(@Scratch)) <> $5A4D) And
+     (PeekW(LongInt(@Scratch)) <> $584C) And (PeekW(LongInt(@Scratch)) <> $454C) And
+     (PeekW(LongInt(@Scratch)) <> $454E) And (PeekW(LongInt(@Scratch)) <> $4550) Then
+  Begin
+    PokeL(PFlags, $20);
+    DosQueryAppType := NO_ERROR;
+    Exit;
+  End;
   If (Got < 64) Or (PeekW(LongInt(@Scratch)) <> $5A4D) Then
   Begin
     DosQueryAppType := ERROR_INVALID_EXE_SIGNATURE;

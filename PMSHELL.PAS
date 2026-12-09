@@ -241,6 +241,9 @@ Const
   IC_VOITURE = 169;
   { Loisirs : Flight, simulateur de vol (APPS/FLIGHT.PAS, depot AVIONIX) }
   IC_FLIGHT = 170;
+  { Science : StormView, visionneuse de radar meteo (APPS/STORMVW.PAS, depot
+    METEOPOLIS) et Statistiques de temperature (APPS/TEMP.PAS) }
+  IC_STORMVW = 171; IC_TEMP = 172;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1685,7 +1688,7 @@ Begin
           Dummy := NewItem(V, IC_FOLDER, OB_LEISURE, 'Loisirs', '');
         If FileExists('C:\ASTRO.EXE') Or FileExists('C:\SIMUPLAN.EXE') Or FileExists('C:\CS3DA.EXE') Or
            FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Or FileExists('C:\HISTORY.EXE') Or
-           FileExists('C:\MATH.EXE') Then
+           FileExists('C:\MATH.EXE') Or FileExists('C:\STORMVW.EXE') Or FileExists('C:\TEMP.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_SCIENCE, 'Science', '');
         { Technologie (entre Science et les outils) : Soufflerie, VCCTL,
           CHAIRGUN, COMSOL, OpenVSP et CEMGEMS }
@@ -2082,6 +2085,14 @@ Begin
           MATHIX, renomme Math) }
         If FileExists('C:\MATH.EXE') Then
           Dummy := NewItem(V, IC_MATH, OB_GAME, 'Math', 'C:\MATH.EXE');
+        { StormView : visionneuse de radar meteo (Level II, .SVR, ASCII du
+          Quebec), portage de STORMVIEW.PAS du depot METEOPOLIS }
+        If FileExists('C:\STORMVW.EXE') Then
+          Dummy := NewItem(V, IC_STORMVW, OB_GAME, 'StormView', 'C:\STORMVW.EXE');
+        { Statistiques de temperature : 249 pays, graphiques en colonnes,
+          conversions (d'apres TEMP.PAS et CONVERS.PAS du depot METEOPOLIS) }
+        If FileExists('C:\TEMP.EXE') Then
+          Dummy := NewItem(V, IC_TEMP, OB_GAME, 'Statistiques de temp'#130'rature', 'C:\TEMP.EXE');
       End;
     VK_DEVKIT :
       Begin
@@ -4727,6 +4738,38 @@ Begin
         GBox(Hps, X + 15, Y + 21, X + 16, Y + 24, CLR_BLUE, DRO_FILL);
         GBox(Hps, X + 5, Y + 18, X + 6, Y + 19, CLR_RED, DRO_FILL);
         GBox(Hps, X + 25, Y + 18, X + 26, Y + 19, CLR_GREEN, DRO_FILL);
+      End;
+    IC_STORMVW :
+      Begin
+        { StormView : ecran de radar rond (fond noir, anneaux verts, ligne de
+          balayage) avec un orage en couleurs (vert, jaune, rouge) }
+        GDisc(Hps, X + 16, Y + 16, 13, CLR_DARKGRAY);
+        GDisc(Hps, X + 16, Y + 16, 12, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 16, 9, CLR_DARKGREEN);
+        GDisc(Hps, X + 16, Y + 16, 8, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 16, 5, CLR_DARKGREEN);
+        GDisc(Hps, X + 16, Y + 16, 4, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 16, X + 28, Y + 16, CLR_DARKGREEN);
+        GLn(Hps, X + 16, Y + 4, X + 16, Y + 28, CLR_DARKGREEN);
+        GDisc(Hps, X + 21, Y + 20, 4, CLR_GREEN);
+        GDisc(Hps, X + 22, Y + 21, 2, CLR_YELLOW);
+        GBox(Hps, X + 22, Y + 21, X + 23, Y + 22, CLR_RED, DRO_FILL);
+        GLn(Hps, X + 16, Y + 16, X + 25, Y + 25, CLR_GREEN);
+      End;
+    IC_TEMP :
+      Begin
+        { Statistiques de temperature : graphique en colonnes colorees du
+          froid au chaud sur fond blanc et thermometre a bulbe rouge }
+        FBox(Hps, X + 2, Y + 3, X + 22, Y + 26, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 10, X + 20, Y + 10, CLR_DARKGRAY);
+        GBox(Hps, X + 5, Y + 6, X + 7, Y + 10, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 9, Y + 10, X + 11, Y + 14, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 13, Y + 10, X + 15, Y + 20, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 17, Y + 10, X + 19, Y + 23, CLR_RED, DRO_FILL);
+        FBox(Hps, X + 24, Y + 8, X + 28, Y + 29, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 26, Y + 6, X + 26, Y + 22, CLR_RED, DRO_FILL);
+        GDisc(Hps, X + 26, Y + 6, 3, CLR_BLACK);
+        GDisc(Hps, X + 26, Y + 6, 2, CLR_RED);
       End;
     IC_GAMESTAT :
       Begin

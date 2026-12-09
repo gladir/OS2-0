@@ -1171,6 +1171,13 @@ Begin
           { dossier Science : Math (MATHEMATICA.PAS de MATHIX) et ses carnets
             d'exemple }
           (U = 'MATH.EXE') Or (U = 'CALCUL.M') Or (U = 'ALGEBRE.M') Or (U = 'GRAPHES.NB') Or
+          { dossier Science : StormView (radar meteo, STORMVIEW.PAS de
+            METEOPOLIS) et ses echantillons (C:\STORMVW), Statistiques de
+            temperature (TEMP.PAS, donnees dans l'executable) }
+          (U = 'STORMVW.EXE') Or (U = 'TEMP.EXE') Or (U = 'QC_ASC.LST') Or
+          ((Copy(U, 1, 3) = 'QC_') And (Copy(U, Length(U) - 3, 4) = '.ASC')) Or
+          (U = 'OKLAHOMA.SVR') Or (U = 'KTLX.SVR') Or (U = 'TEXAS.SVR') Or (U = 'FLORIDE.SVR') Or
+          (U = 'GRDLACS.SVR') Or (U = 'QUEBEC.SVR') Or
           { dossier Productivite : Maximilien CRM, Sample Accounting,
             Acrodoc, News Master et PresentPoint (depot OFFICE-0), Bloc-notes ;
             dossier Developer Kit : OS2-Zero Debugger, Web Developer,
