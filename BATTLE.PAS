@@ -34,7 +34,38 @@ Program BATTLE;
   bouton 2 : pivoter le navire a placer. Clavier : fleches, Entree ou
   Espace (placer ou tirer), R (pivoter), A (placement au hasard), F2
   (nouvelle partie), F1 (regles).
-  Parametres : /SEED:n ; /AUTO (ordinateur contre ordinateur). }
+  Parametres : /SEED:n ; /AUTO (ordinateur contre ordinateur).
+
+  Jeu en ligne (Partie -> Jouer en ligne...) : a deux, par le Serveur de
+  jeux d'OS2-Zero (GAMESRV.EXE, protocole GNP/1 sur TCP 7700, jeu
+  BATTLE). GAMENET.DLL n'est chargee qu'a ce moment (DosLoadModule,
+  fonctions cherchees par nom, appelees par NetCall) ; sa boite "Jouer en
+  ligne" demande le serveur, le joueur et le mot de passe (ou un fichier
+  de clef .GSK, ou rien pour un invite) et rend la main quand
+  l'adversaire est la. Chacun place sa flotte, qui reste cachee : seul
+  son proprietaire la connait, et c'est lui qui annonce le resultat des
+  tirs. La place 0 du salon tire la premiere ; un tir par tour (pas de
+  salve en ligne). Paquets (relayes tels quels par le serveur) :
+    'R'                  flotte placee, pret
+    'F' n c              tir numero n (modulo 256) sur la case c (0 a 99)
+    'A' c r s p d        reponse : r = 0 dans l'eau, 1 touche, 2 coule ;
+                         s = navire touche (0 a 4) ; p, d = position et
+                         direction du navire coule (il n'est plus secret)
+    'V' p0 d0 .. p4 d4   fin de partie : la flotte est devoilee
+    'O'                  abandon
+  Tout est verifie : numero du tir, tour, case pas encore visee, reponse
+  a la case visee, compte des touches de chaque navire (un navire n'est
+  coule qu'a sa derniere case, et toutes ses cases ont ete touchees) ; a
+  la fin, la flotte devoilee doit etre d'accord avec toutes les reponses
+  recues (sinon un message le signale). Un paquet incoherent arrete la
+  partie. La reception (GnNext, 16 trames au plus par tic de la minuterie
+  de 100 ms) ne bloque jamais ; un tir recu pendant l'affichage du
+  resultat precedent attend son tour. Pendant le tour de l'adversaire, on
+  ne peut pas tirer ; pas de demonstration en ligne ; Nouvelle partie, un
+  autre mode ou le tir en salve demande d'abandonner (la partie est
+  perdue). Fin : la flotte de chacun est devoilee, puis chacun envoie son
+  resultat au serveur (GnResult : gagne ou perdu) ; un adversaire qui
+  quitte perd par forfait ; une connexion perdue arrete la partie. }
 
 Const
   WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
@@ -55,6 +86,8 @@ Const
   CM_EASY = 121; CM_NORMAL = 122; CM_SALVO = 131;
   CM_LANG0 = 201;                   { 201 a 205 : langues }
   CM_RULES = 301; CM_ABOUT = 302;
+  CM_ONLINE = 105;
+  NET_DATA = $A0; NET_PEERLEFT = $93;
   NShip = 5;
   { disposition (zone client, Y vers le bas) }
   Cs = 24; LX = 36; RX = 340; GY = 48; GW = 240;
@@ -625,9 +658,14 @@ Function WinReleasePS(Hps : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
 Function DosScanEnv(PName, PVal : LongInt) : LongInt; External 'DOSCALLS';
 
+Var
+  InDlg : LongInt;                               { boite ouverte : la minuterie ne lit pas le reseau }
+
 Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
 Begin
+  Inc(InDlg);
   Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  Dec(InDlg);
 End;
 
 { remplace le premier % de S par A }
@@ -690,9 +728,239 @@ Begin
   Opp := 1 - P;
 End;
 
+{ ==================================================================== }
+{ Jeu en ligne : GAMENET.DLL (Serveur de jeux, protocole GNP/1)         }
+{ ==================================================================== }
+
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+
+Type
+  TNetBuf = Array[0..1023] Of Byte;
+
+Var
+  NetMod, FnLobby, FnSend, FnNext, FnNInfo, FnResult, FnNClose, FnPeer : LongInt;
+  Online, NetGame, NetH, NetSlot, MyP, NetPend, NetPendNo, NetGone : LongInt;
+  OppName : String;
+  NetBuf : TNetBuf;
+  NetInf : Array[0..8] Of LongInt;
+
+{ appel d'une fonction de GAMENET.DLL par son adresse (quatre parametres
+  empiles, ESP remis en place apres l'appel) }
+Function NetCall(F, P1, P2, P3, P4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,P4
+      push eax
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  NetCall := R;
+End;
+
+Function NetProc(S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If DosQueryProcAddr(NetMod, 0, Z(S), LongInt(@A)) <> 0 Then A := 0;
+  NetProc := A;
+End;
+
+{ GAMENET.DLL n'est chargee qu'au premier "Jouer en ligne" }
+Procedure NetLoad;
+Var Fail : Array[0..63] Of Byte;
+Begin
+  NetMod := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('GAMENET'), LongInt(@NetMod)) <> 0 Then
+  Begin
+    NetMod := 0;
+    Exit;
+  End;
+  FnLobby := NetProc('GNLOBBY'); FnSend := NetProc('GNSEND'); FnNext := NetProc('GNNEXT');
+  FnNInfo := NetProc('GNINFO'); FnResult := NetProc('GNRESULT'); FnNClose := NetProc('GNCLOSE');
+  FnPeer := NetProc('GNPEERNAME');
+  If (FnLobby = 0) Or (FnSend = 0) Or (FnNext = 0) Or (FnNInfo = 0) Or (FnNClose = 0) Then NetMod := 0;
+End;
+
+Procedure NetPut(N : LongInt);
+Begin
+  If (Online = 0) Or (NetH = 0) Then Exit;
+  Dummy := NetCall(FnSend, NetH, 255, LongInt(@NetBuf), N);
+End;
+
+{ fin de la partie en ligne : resultat au serveur (0 perdu, 1 gagne,
+  2 nul ; -1 : aucun), puis la connexion est fermee }
+Procedure NetEnd(Score, Outcome : LongInt);
+Begin
+  If Online = 0 Then Exit;
+  If (FnResult <> 0) And (Outcome >= 0) Then Dummy := NetCall(FnResult, NetH, Score, Outcome, 0);
+  Dummy := NetCall(FnNClose, NetH, 0, 0, 0);
+  NetH := 0; Online := 0;
+End;
+
+{ boite "Jouer en ligne" de GAMENET.DLL ; True quand l'adversaire est la }
+Function NetOpen(Id, Title : String) : Boolean;
+Var H, K : LongInt; B : Array[0..63] Of Byte;
+Begin
+  NetOpen := False;
+  If Online <> 0 Then Exit;
+  If NetMod = 0 Then NetLoad;
+  If NetMod = 0 Then
+  Begin
+    Inc(InDlg);
+    Dummy := WinMessageBox(HWND_DESKTOP, Frame, Z('Le jeu en ligne demande GAMENET.DLL et le r' + Chr(130) +
+                           'seau TCP/IP (composant R' + Chr(130) + 'seau de l''installation).'),
+                           Z2('Jouer en ligne'), 0, MB_OK Or MB_INFORMATION Or MB_MOVEABLE);
+    Dec(InDlg);
+    Exit;
+  End;
+  Inc(InDlg);
+  H := NetCall(FnLobby, Frame, Z(Id), Z2(Title), 2);
+  Dec(InDlg);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  If H <= 0 Then Exit;
+  FillChar(NetInf, SizeOf(NetInf), 0);
+  Dummy := NetCall(FnNInfo, H, LongInt(@NetInf), 0, 0);
+  NetH := H; Online := 1;
+  NetSlot := NetInf[2] And 1;
+  NetPend := -1; NetPendNo := 0; NetGone := 0;
+  OppName := 'Adversaire';
+  If FnPeer <> 0 Then
+  Begin
+    FillChar(B, SizeOf(B), 0);
+    If NetCall(FnPeer, H, 1 - NetSlot, LongInt(@B), 40) > 0 Then
+    Begin
+      OppName := '';
+      K := 0;
+      While (K < 40) And (B[K] <> 0) Do
+      Begin
+        OppName := OppName + Chr(B[K]);
+        Inc(K);
+      End;
+      If OppName = '' Then OppName := 'Adversaire';
+    End;
+  End;
+  NetOpen := True;
+End;
+
+
+Var
+  NetNo, NetReady, NetOppReady, NetWaitShot, NetInShot, NetInNo, NetFinal, NetEndT : LongInt;
+
+{ textes du jeu en ligne (memes langues que Tx) }
+Function NTx(N : LongInt) : String;
+Begin
+  NTx := '';
+  Case N * 8 + Lang Of
+    8 : NTx := 'En ligne contre % : ' + Chr(133) + ' vous de tirer (grille de droite).';
+    9 : NTx := 'Online against %: your turn to fire (right grid).';
+    10 : NTx := 'En l' + Chr(161) + 'nea contra %: le toca disparar (cuadr' + Chr(161) + 'cula derecha).';
+    11 : NTx := 'In linea contro %: tocca a te sparare (griglia di destra).';
+    12 : NTx := 'Online gegen %: du schie' + Chr(225) + 't (rechtes Raster).';
+    16 : NTx := 'En ligne : au tour de %...';
+    17 : NTx := 'Online: %''s turn...';
+    18 : NTx := 'En l' + Chr(161) + 'nea: turno de %...';
+    19 : NTx := 'In linea: tocca a %...';
+    20 : NTx := 'Online: % ist dran...';
+    24 : NTx := 'En attente de % (placement de sa flotte)...';
+    25 : NTx := 'Waiting for % (placing the fleet)...';
+    26 : NTx := 'Esperando a % (colocando su flota)...';
+    27 : NTx := 'In attesa di % (posiziona la flotta)...';
+    28 : NTx := 'Warten auf % (stellt die Flotte auf)...';
+    32 : NTx := 'Jouer en ~ligne...';
+    33 : NTx := 'Play ~online...';
+    34 : NTx := 'Jugar en ~l' + Chr(161) + 'nea...';
+    35 : NTx := 'Gioca in ~linea...';
+    36 : NTx := '~Online spielen...';
+    40 : NTx := 'Tir en % : en attente de la r' + Chr(130) + 'ponse...';
+    41 : NTx := 'Shot at %: waiting for the answer...';
+    42 : NTx := 'Disparo a %: esperando la respuesta...';
+    43 : NTx := 'Colpo su %: in attesa della risposta...';
+    44 : NTx := 'Schuss auf %: warte auf die Antwort...';
+    48 : NTx := 'Abandonner la partie en ligne contre % ? Elle sera perdue.';
+    49 : NTx := 'Give up the online game against %? It will be lost.';
+    50 : NTx := Chr(168) + 'Abandonar la partida en l' + Chr(161) + 'nea contra %? Se perder' + Chr(160) + '.';
+    51 : NTx := 'Abbandonare la partita in linea contro %? Sar' + Chr(133) + ' persa.';
+    52 : NTx := 'Online-Spiel gegen % aufgeben? Es gilt als verloren.';
+    56 : NTx := 'Victoire en ligne par forfait : %';
+    57 : NTx := 'Online win by forfeit: %';
+    58 : NTx := 'Victoria en l' + Chr(161) + 'nea por abandono: %';
+    59 : NTx := 'Vittoria in linea a tavolino: %';
+    60 : NTx := 'Online-Sieg durch Aufgabe: %';
+    64 : NTx := '% abandonne la partie.';
+    65 : NTx := '% gives up.';
+    66 : NTx := '% abandona la partida.';
+    67 : NTx := '% abbandona la partita.';
+    68 : NTx := '% gibt auf.';
+    72 : NTx := '% a quitt' + Chr(130) + ' la partie.';
+    73 : NTx := '% left the game.';
+    74 : NTx := '% sali' + Chr(162) + ' de la partida.';
+    75 : NTx := '% ha lasciato la partita.';
+    76 : NTx := '% hat das Spiel verlassen.';
+    80 : NTx := 'Connexion au serveur de jeux perdue : partie arr' + Chr(136) + 't' + Chr(130) + 'e.';
+    81 : NTx := 'Connection to the game server lost: game stopped.';
+    82 : NTx := 'Conexi' + Chr(162) + 'n con el servidor de juegos perdida: partida detenida.';
+    83 : NTx := 'Connessione al server di gioco persa: partita interrotta.';
+    84 : NTx := 'Verbindung zum Spielserver verloren: Spiel beendet.';
+    88 : NTx := 'Paquet incoh' + Chr(130) + 'rent re' + Chr(135) + 'u de % : partie arr' + Chr(136) + 't' + Chr(130) + 'e.';
+    89 : NTx := 'Inconsistent packet from %: game stopped.';
+    90 : NTx := 'Paquete incoherente de %: partida detenida.';
+    91 : NTx := 'Pacchetto incoerente da %: partita interrotta.';
+    92 : NTx := 'Ung' + Chr(129) + 'ltiges Paket von %: Spiel beendet.';
+    96 : NTx := 'Partie en ligne annul' + Chr(130) + 'e.';
+    97 : NTx := 'Online game cancelled.';
+    98 : NTx := 'Partida en l' + Chr(161) + 'nea cancelada.';
+    99 : NTx := 'Partita in linea annullata.';
+    100 : NTx := 'Online-Spiel abgebrochen.';
+    104 : NTx := 'Bataille navale en ligne';
+    105 : NTx := 'Online Battleship';
+    106 : NTx := 'Batalla naval en l' + Chr(161) + 'nea';
+    107 : NTx := 'Battaglia navale in linea';
+    108 : NTx := 'Schiffe versenken online';
+    112 : NTx := 'Victoire en ligne contre % : toute sa flotte est coul' + Chr(130) + 'e !';
+    113 : NTx := 'Online win against %: the whole fleet is sunk!';
+    114 : NTx := Chr(173) + 'Victoria en l' + Chr(161) + 'nea contra %: toda su flota est' + Chr(160) + ' hundida!';
+    115 : NTx := 'Vittoria in linea contro %: tutta la flotta ' + Chr(138) + ' affondata!';
+    116 : NTx := 'Online-Sieg gegen %: die ganze Flotte ist versenkt!';
+    120 : NTx := 'D' + Chr(130) + 'faite en ligne : % a coul' + Chr(130) + ' toute votre flotte.';
+    121 : NTx := 'Online defeat: % sank your whole fleet.';
+    122 : NTx := 'Derrota en l' + Chr(161) + 'nea: % hundi' + Chr(162) + ' toda su flota.';
+    123 : NTx := 'Sconfitta in linea: % ha affondato tutta la tua flotta.';
+    124 : NTx := 'Online-Niederlage: % hat deine ganze Flotte versenkt.';
+    128 : NTx := 'La flotte d' + Chr(130) + 'voil' + Chr(130) + 'e par % ne correspond pas ' + Chr(133) + ' ses r' + Chr(130) + 'ponses !';
+    129 : NTx := 'The fleet revealed by % does not match the answers!';
+    130 : NTx := Chr(173) + 'La flota revelada por % no corresponde a sus respuestas!';
+    131 : NTx := 'La flotta svelata da % non corrisponde alle risposte!';
+    132 : NTx := 'Die von % gezeigte Flotte passt nicht zu den Antworten!';
+    136 : NTx := 'Pas de d' + Chr(130) + 'monstration dans une partie en ligne.';
+    137 : NTx := 'No demonstration in an online game.';
+    138 : NTx := 'Sin demostraci' + Chr(162) + 'n en una partida en l' + Chr(161) + 'nea.';
+    139 : NTx := 'Nessuna dimostrazione in una partita in linea.';
+    140 : NTx := 'Keine Vorf' + Chr(129) + 'hrung im Online-Spiel.';
+  End;
+End;
+
 Function PName(P : LongInt) : String;
 Begin
-  If Mode = 0 Then
+  If NetGame <> 0 Then
+  Begin
+    If P = 0 Then PName := Tx(T_YOU) Else PName := OppName;
+  End
+  Else If Mode = 0 Then
   Begin
     If P = 0 Then PName := Tx(T_YOU) Else PName := Tx(T_COMPUTER);
   End
@@ -895,7 +1163,9 @@ End;
 
 Function LMsgBox(Cap : String; Fl : LongInt) : LongInt;
 Begin
+  Inc(InDlg);
   LMsgBox := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LBuf), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  Dec(InDlg);
 End;
 { ==================================================================== }
 
@@ -979,12 +1249,13 @@ End;
 
 Function Placing : Boolean;
 Begin
-  Placing := (Phase = 0) And (Kind[Placer] = 0) And (Curtain = 0);
+  Placing := (Phase = 0) And (Kind[Placer] = 0) And (Curtain = 0) And ((NetGame = 0) Or (NetReady = 0));
 End;
 
 Function HumanFires : Boolean;
 Begin
-  HumanFires := (Phase = 1) And (Over = 0) And (Curtain = 0) And (Pending = 0) And (Kind[Turn] = 0) And (Wait = 0);
+  HumanFires := (Phase = 1) And (Over = 0) And (Curtain = 0) And (Pending = 0) And (Kind[Turn] = 0) And (Wait = 0) And
+                ((NetGame = 0) Or ((Online <> 0) And (NetWaitShot < 0)));
 End;
 
 Procedure Button(X, Y, W, H : LongInt; S : String; On : Boolean);
@@ -1282,7 +1553,7 @@ Var S, K, Y, Col, W : LongInt; T : String;
 Begin
   FBar(X0 - 30, PanY, X0 + GW + 1, PanY + 114, CLR_PALEGRAY);
   If Mine And (Mode = 0) Then T := Tx(T_YOURFLEET)
-  Else If Mine Or (Mode <> 0) Then T := Fmt1(Tx(T_FLEETOF), PName(P))
+  Else If Mine Or (Mode <> 0) Or (NetGame <> 0) Then T := Fmt1(Tx(T_FLEETOF), PName(P))
   Else T := Tx(T_ENEMYFLEET);
   OutTxt(X0, PanY, T, CLR_DARKBLUE, CLR_PALEGRAY);
   FBar(X0, PanY + 17, X0 + Length(T) * 8, PanY + 17, CLR_DARKBLUE);
@@ -1489,12 +1760,30 @@ End;
 
 Function ShotsFor(P : LongInt) : LongInt;
 Begin
-  If Salvo <> 0 Then ShotsFor := Afloat(P) Else ShotsFor := 1;
+  If (Salvo <> 0) And (NetGame = 0) Then ShotsFor := Afloat(P) Else ShotsFor := 1;
 End;
 
 { message de la barre d'etat selon l'etat de la partie }
 Procedure StateMsg;
 Begin
+  If NetGame <> 0 Then
+  Begin
+    If Over <> 0 Then
+    Begin
+      If Winner = 0 Then Msg := Fmt1(NTx(14), OppName) Else Msg := Fmt1(NTx(15), OppName);
+      Exit;
+    End;
+    If (Phase = 0) And (NetReady <> 0) Then
+    Begin
+      Msg := Fmt1(NTx(3), OppName);
+      Exit;
+    End;
+    If Phase = 1 Then
+    Begin
+      If Turn = 0 Then Msg := Fmt1(NTx(1), OppName) Else Msg := Fmt1(NTx(2), OppName);
+      Exit;
+    End;
+  End;
   If Over <> 0 Then Msg := Fmt1(Tx(T_GAMEOVER), PName(Winner))
   Else If Phase = 0 Then
   Begin
@@ -1507,11 +1796,13 @@ End;
 
 Procedure StartBattle;
 Begin
-  Phase := 1; Turn := 0; ShotsLeft := ShotsFor(0); Pending := 0; Cur := 44;
+  Phase := 1; Turn := 0; Pending := 0; Cur := 44;
+  If (NetGame <> 0) And (NetSlot = 1) Then Turn := 1;
+  ShotsLeft := ShotsFor(Turn);
   If Mode = 1 Then Curtain := 1;
   If Kind[Turn] = 1 Then Wait := 6 Else Wait := 0;
   StateMsg;
-  If Mode = 2 Then Msg := Tx(T_DEMO);
+  If (Mode = 2) And (NetGame = 0) Then Msg := Tx(T_DEMO);
   Redraw;
 End;
 
@@ -1540,6 +1831,8 @@ Begin
     Begin Kind[0] := 1; Kind[1] := 1; End;
   End;
   Over := 0; Winner := 0; Curtain := 0; Pending := 0; Wait := 0;
+  NetGame := 0; NetReady := 0; NetOppReady := 0; NetWaitShot := -1; NetInShot := -1; NetNo := 0; NetFinal := -1;
+  NetEndT := 0;
   For P := 0 To 1 Do If Kind[P] = 1 Then RandomFleet(P);
   If Kind[0] = 0 Then StartPlacing(0) Else StartBattle;
 End;
@@ -1550,6 +1843,22 @@ Begin
   If CurShip >= 0 Then
   Begin
     Dummy := WinAlarm(HWND_DESKTOP, 0);
+    Exit;
+  End;
+  If NetGame <> 0 Then
+  Begin
+    { en ligne : on annonce qu'on est pret ; la bataille commence quand
+      l'adversaire l'est aussi }
+    If Online = 0 Then Exit;
+    NetBuf[0] := Ord('R');
+    NetPut(1);
+    NetReady := 1; Hover := -1;
+    If NetOppReady <> 0 Then StartBattle
+    Else
+    Begin
+      StateMsg;
+      Redraw;
+    End;
     Exit;
   End;
   If (Mode = 1) And (Placer = 0) Then StartPlacing(1) Else StartBattle;
@@ -1610,10 +1919,34 @@ Begin
   Redraw;
 End;
 
+{ fin d'une partie en ligne : la flotte est devoilee ('V'), puis le
+  resultat part au serveur un peu plus tard (NetEndT), pour recevoir
+  aussi la flotte de l'adversaire }
+Procedure NetReveal;
+Var S : LongInt;
+Begin
+  NetBuf[0] := Ord('V');
+  For S := 0 To NShip - 1 Do
+  Begin
+    NetBuf[1 + 2 * S] := SPos[S] And 255; NetBuf[2 + 2 * S] := SDir[S];
+  End;
+  NetPut(1 + 2 * NShip);
+End;
+
 Procedure GameOver(W : LongInt);
 Var S : String; A : LongInt;
 Begin
   Over := 1; Winner := W; Pending := 0; Curtain := 0;
+  If NetGame <> 0 Then
+  Begin
+    NetReveal;
+    If W = 0 Then NetFinal := 1 Else NetFinal := 0;
+    NetEndT := 15;
+    NetInShot := -1; NetWaitShot := -1;
+    StateMsg;
+    Redraw;
+    Exit;
+  End;
   StateMsg;
   Redraw;
   If AutoAll <> 0 Then Exit;
@@ -1639,6 +1972,35 @@ Begin
       Redraw;
     End;
     Exit;
+  End;
+  If (NetGame <> 0) And (T = 0) Then
+  Begin
+    { en ligne : le tir part ; le resultat vient de l'adversaire ('A') }
+    If (Online = 0) Or (NetWaitShot >= 0) Then Exit;
+    NetBuf[0] := Ord('F'); NetBuf[1] := NetNo And 255; NetBuf[2] := C;
+    NetPut(3);
+    Inc(NetNo);
+    NetWaitShot := C;
+    Msg := Fmt1(NTx(5), SqName(C));
+    Redraw;
+    Exit;
+  End;
+  If (NetGame <> 0) And (T = 1) Then
+  Begin
+    { tir de l'adversaire sur notre flotte : on lui annonce le resultat }
+    S := Own[C];
+    NetBuf[0] := Ord('A'); NetBuf[1] := C; NetBuf[2] := 0; NetBuf[3] := 0; NetBuf[4] := 0; NetBuf[5] := 0;
+    If S > 0 Then
+    Begin
+      If SHits[S - 1] + 1 >= SLen[S - 1] Then
+      Begin
+        NetBuf[2] := 2; NetBuf[4] := SPos[S - 1]; NetBuf[5] := SDir[S - 1];
+      End
+      Else NetBuf[2] := 1;
+      NetBuf[3] := S - 1;
+    End;
+    NetPut(6);
+    Inc(NetNo);
   End;
   Inc(NShots[T]);
   LastShot[Q] := C;
@@ -1688,8 +2050,312 @@ Begin
   Redraw;
 End;
 
+{ --- jeu en ligne : reception, verification, abandon --- }
+
+{ la partie en ligne s'arrete sans resultat (connexion perdue, paquet
+  incoherent) }
+Procedure NetStop(Why : String);
+Begin
+  NetEnd(0, -1);
+  If Over = 0 Then Over := 1;
+  NetInShot := -1; NetWaitShot := -1; NetFinal := -1; NetEndT := 0; Pending := 0;
+  Msg := Why;
+  Redraw;
+End;
+
+Procedure NetBad;
+Begin
+  NetStop(Fmt1(NTx(11), OppName));
+End;
+
+{ resultat au serveur et boite de fin (apres l'echange des flottes) }
+Procedure NetFinish;
+Var S : String; A, R : LongInt;
+Begin
+  R := NetFinal;
+  NetFinal := -1; NetEndT := 0;
+  If R < 0 Then Exit;
+  NetEnd(NHits[0], R);
+  A := 0;
+  If NShots[0] > 0 Then A := NHits[0] * 100 Div NShots[0];
+  StateMsg;
+  S := Msg;
+  Redraw;
+  S := S + Chr(10) + Fmt2(Tx(T_STATS), IStr(NShots[0]), IStr(NHits[0])) + '  ' + Fmt1(Tx(T_ACCURACY), IStr(A));
+  Dummy := Ask(S, NTx(13), MB_OK Or MB_INFORMATION);
+End;
+
+{ victoire par forfait (l'adversaire abandonne ou quitte) }
+Procedure NetForfeit(Why : String);
+Begin
+  If Over <> 0 Then Exit;
+  Over := 1; Winner := 0; Pending := 0; NetInShot := -1; NetWaitShot := -1;
+  NetEnd(NHits[0], 1);
+  Msg := Fmt1(NTx(7), Why);
+  Redraw;
+  Dummy := Ask(Msg, NTx(13), MB_OK Or MB_INFORMATION);
+End;
+
+{ abandon demande par le joueur (Nouvelle partie, mode, fermeture) ;
+  True : la partie en ligne est finie, on peut continuer }
+Function NetQuit(AskIt : Boolean) : Boolean;
+Begin
+  NetQuit := True;
+  If NetGame = 0 Then Exit;
+  If NetFinal >= 0 Then
+  Begin
+    { fin deja jouee : le resultat part maintenant }
+    NetEnd(NHits[0], NetFinal);
+    NetFinal := -1;
+  End;
+  If (Online <> 0) And (Over = 0) Then
+  Begin
+    If AskIt Then
+      If Ask(Fmt1(NTx(6), OppName), NTx(13), MB_YESNO Or MB_QUERY) <> MBID_YES Then
+      Begin
+        NetQuit := False;
+        Exit;
+      End;
+    If (Online <> 0) And (Over = 0) Then
+    Begin
+      NetBuf[0] := Ord('O');
+      NetPut(1);
+      NetEnd(NHits[0], 0);
+    End;
+  End;
+  NetEnd(0, -1);
+  NetGame := 0;
+End;
+
+{ reponse de l'adversaire a notre tir }
+Procedure NetAnswer(C, R, S, P, D : LongInt);
+Var K, Q : LongInt;
+Begin
+  If (Over <> 0) Or (Phase <> 1) Or (Turn <> 0) Or (NetWaitShot < 0) Or (C <> NetWaitShot) Or (R > 2) Or
+     ((R > 0) And (S >= NShip)) Then
+  Begin
+    NetBad;
+    Exit;
+  End;
+  NetWaitShot := -1;
+  Inc(NShots[0]);
+  LastShot[1] := C;
+  If R = 0 Then
+  Begin
+    Shot[100 + C] := 1;
+    Msg := Fmt2(Tx(T_MISS), PName(0), SqName(C));
+  End
+  Else
+  Begin
+    { un navire n'est coule qu'a sa derniere case }
+    If ((R = 2) And (SHits[NShip + S] + 1 <> SLen[S])) Or ((R = 1) And (SHits[NShip + S] + 1 >= SLen[S])) Then
+    Begin
+      NetBad;
+      Exit;
+    End;
+    Shot[100 + C] := 2; Own[100 + C] := S + 1;
+    Inc(SHits[NShip + S]); Inc(NHits[0]);
+    If R = 2 Then
+    Begin
+      { le navire coule est devoile : toutes ses cases doivent etre touchees }
+      If (P > 99) Or (D > 1) Or ((D = 0) And (P Mod 10 + SLen[S] > 10)) Or ((D = 1) And (P Div 10 + SLen[S] > 10)) Then
+      Begin
+        NetBad;
+        Exit;
+      End;
+      For K := 0 To SLen[S] - 1 Do
+      Begin
+        Q := ShipCell(P, D, K);
+        If (Shot[100 + Q] <> 2) Or ((Own[100 + Q] <> 0) And (Own[100 + Q] <> S + 1)) Then
+        Begin
+          NetBad;
+          Exit;
+        End;
+      End;
+      Place(1, S, P, D);
+      Msg := Fmt1(Fmt2(Tx(T_SUNK), PName(0), SqName(C)), ShipName(S));
+      If Afloat(1) = 0 Then
+      Begin
+        GameOver(0);
+        Exit;
+      End;
+    End
+    Else Msg := Fmt2(Tx(T_HIT), PName(0), SqName(C));
+  End;
+  Dec(ShotsLeft);
+  Pending := 1; Wait := 7;
+  Redraw;
+End;
+
+{ tir recu en attente : joue quand l'affichage du resultat precedent est
+  fini }
+Procedure NetApplyShot;
+Var C, N : LongInt;
+Begin
+  C := NetInShot; N := NetInNo;
+  NetInShot := -1;
+  If Over <> 0 Then Exit;
+  If (Turn <> 1) Or (N <> (NetNo And 255)) Or (C > 99) Or (Shot[C] <> 0) Then
+  Begin
+    NetBad;
+    Exit;
+  End;
+  Fire(C);
+End;
+
+{ flotte devoilee par l'adversaire : elle doit etre d'accord avec ses
+  reponses (cases dans l'eau, cases touchees et navire de chacune) }
+Procedure NetShowFleet(Var B : TNetBuf);
+Var S, C, P, D : LongInt; Ok : Boolean; Bak : Array[0..99] Of LongInt; BakP, BakD : Array[0..NShip - 1] Of LongInt;
+Begin
+  For C := 0 To 99 Do Bak[C] := Own[100 + C];
+  For S := 0 To NShip - 1 Do
+  Begin
+    BakP[S] := SPos[NShip + S]; BakD[S] := SDir[NShip + S];
+  End;
+  For S := 0 To NShip - 1 Do Unplace(1, S);
+  For C := 0 To 99 Do Own[100 + C] := 0;
+  Ok := True;
+  For S := 0 To NShip - 1 Do
+  Begin
+    P := B[1 + 2 * S]; D := B[2 + 2 * S];
+    If (D > 1) Or Not CanPlace(1, S, P, D) Then Ok := False
+    Else Place(1, S, P, D);
+  End;
+  If Ok Then
+    For C := 0 To 99 Do
+    Begin
+      If (Shot[100 + C] = 1) And (Own[100 + C] <> 0) Then Ok := False;
+      If (Shot[100 + C] = 2) And (Own[100 + C] <> Bak[C]) Then Ok := False;
+    End;
+  If Not Ok Then
+  Begin
+    { flotte refusee : on garde seulement ce que les reponses ont montre
+      (cases touchees, navires coules) }
+    For S := 0 To NShip - 1 Do
+    Begin
+      SPos[NShip + S] := BakP[S]; SDir[NShip + S] := BakD[S];
+    End;
+    For C := 0 To 99 Do Own[100 + C] := Bak[C];
+    Msg := Fmt1(NTx(16), OppName);
+    NetFinal := -1;
+    If Online <> 0 Then
+    Begin
+      If Winner = 0 Then NetEnd(NHits[0], 1) Else NetEnd(NHits[0], 0);
+    End;
+    Dummy := Ask(Msg, NTx(13), MB_OK Or MB_INFORMATION);
+  End;
+  Redraw;
+End;
+
+Procedure NetRecv(Var B : TNetBuf; N : LongInt);
+Begin
+  Case Chr(B[0]) Of
+    'R' :
+      Begin
+        If (Phase <> 0) Or (NetOppReady <> 0) Or (Over <> 0) Then
+        Begin
+          NetBad;
+          Exit;
+        End;
+        NetOppReady := 1;
+        If NetReady <> 0 Then StartBattle;
+      End;
+    'F' :
+      Begin
+        If (N < 3) Or (NetInShot >= 0) Or (Over <> 0) Then
+        Begin
+          NetBad;
+          Exit;
+        End;
+        NetInShot := B[2]; NetInNo := B[1];
+      End;
+    'A' :
+      If N < 6 Then NetBad Else NetAnswer(B[1], B[2], B[3], B[4], B[5]);
+    'V' :
+      If (N >= 1 + 2 * NShip) And (Over <> 0) Then NetShowFleet(B)
+      Else If Over = 0 Then NetBad;
+    'O' : NetForfeit(Fmt1(NTx(8), OppName));
+  Else
+    NetBad;
+  End;
+End;
+
+{ trames recues (16 au plus par tic) ; l'appel ne bloque jamais }
+Procedure NetPoll;
+Var T, K : LongInt; Inf : Array[0..1] Of LongInt; B : TNetBuf;
+Begin
+  For K := 1 To 16 Do
+  Begin
+    If Online = 0 Then Exit;
+    Inf[0] := 0; Inf[1] := -1;
+    T := NetCall(FnNext, NetH, LongInt(@B), 1024, LongInt(@Inf));
+    If T = 0 Then Exit;
+    If T < 0 Then
+    Begin
+      If NetFinal >= 0 Then NetFinish Else NetStop(NTx(10));
+      Exit;
+    End;
+    If (T = NET_DATA) And (Inf[0] >= 1) Then NetRecv(B, Inf[0])
+    Else If T = NET_PEERLEFT Then
+    Begin
+      { un dernier tir de l'adversaire peut arriver juste avant : le
+        forfait n'est compte qu'apres l'avoir joue }
+      NetGone := 1;
+      Exit;
+    End;
+    If NetInShot >= 0 Then Exit;
+  End;
+End;
+
+{ Partie -> Jouer en ligne... }
+Procedure NetStart;
+Begin
+  If (NetGame <> 0) And (Online <> 0) And (Over = 0) Then
+  Begin
+    Dummy := WinAlarm(HWND_DESKTOP, 0);
+    Exit;
+  End;
+  Dummy := NetQuit(False);
+  If Not NetOpen('BATTLE', Tx(T_TITLE)) Then
+  Begin
+    Msg := NTx(12);
+    Redraw;
+    Exit;
+  End;
+  AutoAll := 0;
+  If Mode <> 0 Then
+  Begin
+    Mode := 0;
+    SetMarks;
+  End;
+  NewGame;
+  NetGame := 1;
+  Kind[1] := 2;                                  { l'adversaire, au loin }
+  ClearFleet(1);
+  StateMsg;
+  Redraw;
+End;
+
 Procedure TimerTick;
 Begin
+  If InDlg > 0 Then Exit;
+  If NetGame <> 0 Then
+  Begin
+    If Online <> 0 Then NetPoll;
+    If NetEndT > 0 Then
+    Begin
+      Dec(NetEndT);
+      If NetEndT = 0 Then NetFinish;
+      Exit;
+    End;
+    If (NetGone <> 0) And (NetInShot < 0) Then
+    Begin
+      NetGone := 0;
+      If (Online <> 0) And (Over = 0) Then NetForfeit(Fmt1(NTx(9), OppName));
+      Exit;
+    End;
+  End;
   If Over <> 0 Then
   Begin
     If AutoAll <> 0 Then
@@ -1710,6 +2376,11 @@ Begin
     SwitchTurn;
     Exit;
   End;
+  If (NetGame <> 0) And (NetInShot >= 0) Then
+  Begin
+    NetApplyShot;
+    Exit;
+  End;
   If Kind[Turn] = 1 Then Fire(CpuTarget(Opp(Turn)));
 End;
 
@@ -1725,6 +2396,7 @@ Begin
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 100, Tx(T_MGAME));
   H1 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_NEW, Tx(T_MNEW) + Chr(9) + 'F2');
+  MItem(MIS_TEXT, 0, CM_ONLINE, NTx(4));
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_HVC, Tx(T_MHVC));
   MItem(MIS_TEXT, 0, CM_HVH, Tx(T_MHVH));
@@ -1736,7 +2408,7 @@ Begin
   MItem(MIS_TEXT, 0, CM_SALVO, Tx(T_MSALVO));
   MItem(MIS_SEPARATOR, 0, 0, '');
   MItem(MIS_TEXT, 0, CM_QUIT, Tx(T_MQUIT));
-  MenuClose(H1, 12);
+  MenuClose(H1, 13);
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 200, Tx(T_MLANG));
   H2 := MenuOpen;
   For L := 0 To 4 Do MItem(MIS_TEXT, 0, CM_LANG0 + L, LangName(L));
@@ -1774,7 +2446,10 @@ Begin
     SetLang(Id - CM_LANG0);
     Exit;
   End;
+  If (NetGame <> 0) And ((Id = CM_NEW) Or (Id = CM_HVC) Or (Id = CM_HVH) Or (Id = CM_CVC) Or (Id = CM_SALVO)) Then
+    If Not NetQuit(True) Then Exit;
   Case Id Of
+    CM_ONLINE : NetStart;
     CM_NEW : NewGame;
     CM_HVC : SetMode(0);
     CM_HVH : SetMode(1);
@@ -1965,7 +2640,11 @@ Begin
     WM_COMMAND : Command(Lo16(Mp1));
     WM_CHAR :
       If Not KeyChar(Mp1, Mp2) Then MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2) Else MainProc := 1;
-    WM_CLOSE : Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+    WM_CLOSE :
+      Begin
+        Dummy := NetQuit(False);
+        Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+      End;
   Else
     MainProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
@@ -1984,6 +2663,8 @@ BEGIN
   SLen[0] := 5; SLen[1] := 4; SLen[2] := 3; SLen[3] := 3; SLen[4] := 2;
   Msg := ''; AutoAll := 0; Mode := 0; Level := 1; Salvo := 0; Phase := 0; Curtain := 0; Over := 0; Pending := 0;
   Client := 0; Frame := 0;
+  Online := 0; NetGame := 0; NetMod := 0; NetH := 0; InDlg := 0; NetPend := -1; MyP := 0; OppName := '';
+  NetInShot := -1; NetWaitShot := -1; NetFinal := -1; NetEndT := 0; NetReady := 0; NetOppReady := 0; NetNo := 0;
   Lang := LangOf(EnvLang);
   For K := 1 To ParamCount Do
   Begin

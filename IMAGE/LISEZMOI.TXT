@@ -1619,6 +1619,11 @@ traditionnels, composant Jeux de l'installation) :
   Moyen, Difficile : alpha-beta) ou a deux ; prise obligatoire, rafles,
   dames ; cliquer un pion puis une case marquee ; Ctrl+Z annuler. Porte du
   prototype CHECKERS.PAS de 7iles. /AUTO.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  la place 0 a les blancs et commence ; chaque coup part avec son chemin
+  et doit etre un coup permis (prise obligatoire, rafle complete) ; pas
+  d'annulation ; abandonner = perdre ; un adversaire qui quitte perd par
+  forfait.
   Yahtzee (YATHZEE.EXE) : treize tours de trois lancers de cinq des ;
   garder des des d'un clic (ou 1 a 5), inscrire le resultat dans une case
   de la feuille (points possibles affiches) ; seul, contre l'ordinateur
@@ -1629,9 +1634,19 @@ traditionnels, composant Jeux de l'installation) :
   (rideau entre les tours) ou ordinateur contre ordinateur ; en francais,
   anglais, espagnol, italien et allemand (menu Langue, SET LANGUAGE= ou
   /LANG:FR, EN, ES, IT, DE). /AUTO.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  chacun place sa flotte, qui reste cachee ; c'est son proprietaire qui
+  annonce eau, touche ou coule (le navire coule est devoile) ; la place 0
+  tire la premiere, un tir par tour ; tirs et reponses verifies, flottes
+  devoilees et comparees aux reponses a la fin ; abandonner = perdre ; un
+  adversaire qui quitte perd par forfait. Dans les cinq langues du jeu.
   Puissance 4 (POWER4.EXE) : aligner quatre jetons ; cliquer une colonne
   ou fleches et Entree ; contre l'ordinateur (alpha-beta, trois niveaux)
   ou a deux ; Ctrl+Z annuler. Porte du prototype POWER4.PAS de 7iles.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  la place 0 a les rouges et commence ; coups verifies (numero, tour,
+  colonne pas pleine) ; pas d'annulation ; abandonner = perdre ; un
+  adversaire qui quitte perd par forfait.
   Soko-Ban (SOKOBAN.EXE) : pousser les caisses sur les cibles ; 85
   etages ; fleches ou clic (le magasinier y va), Ctrl+Z annuler, F10
   recommencer, F8 et F9 etage precedent et suivant, F2 choisir l'etage,
@@ -1670,6 +1685,10 @@ traditionnels, composant Jeux de l'installation) :
   Tic-Tac-Toe (TTT.EXE) : aligner trois X contre l'ordinateur ; trois
   niveaux (Facile, Moyen comme le prototype, Difficile imbattable),
   souris ou 1 a 9, Ctrl+Z annuler. Porte du prototype TTT.PAS de 7iles.
+  En ligne (Partie -> Jouer en ligne..., GAMENET.DLL et Serveur de jeux) :
+  la place 0 a les X et commence ; coups verifies (numero, tour, case
+  libre) ; pas d'annulation ; abandonner = perdre ; un adversaire qui
+  quitte perd par forfait.
   Baseball (BASEBALL.EXE) : neuf manches contre l'ordinateur, terrain
   vu d'en haut ; au baton, Espace ou clic au passage de la balle ; au
   monticule, + et - la force du lancer ; bruitages (menu Options, Son).
