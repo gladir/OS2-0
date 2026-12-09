@@ -66,7 +66,9 @@
 #     MonsterBook, correcteur d'orthographe ; dossier Productivite) et
 #     EXCELSIO.PAS (Excelsior, tableur porte de EXCEL.PAS du depot
 #     OFFICE-0 : XLC, XLS, XLSX, formules, graphiques ; dossier
-#     Productivite) ;
+#     Productivite) et VOITURE.PAS (Test de conduite, simulateur de
+#     conduite vu du siege du conducteur : six modeles imaginaires,
+#     retroviseur, circulation, police et radar ; dossier Loisirs) ;
 #  3a. compile APPS/PAINT.PAS (Paint, porte de Pasdows 95, dossier
 #     Productivite) avec OS2PC, qui accepte les AnsiString, Int64, QWord,
 #     PByte, tableaux dynamiques, types proceduraux et Try/Except de Free
