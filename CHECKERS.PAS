@@ -2,8 +2,10 @@
   @created: 2026
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2)
-  @description: CHECKERS - jeu de dames anglaises (checkers) pour le
-                Presentation Manager d'OS/2-0 (dossier Jeux du bureau).
+  @description: CHECKERS - jeu de Dames (dames anglaises, checkers) pour
+                le Presentation Manager d'OS/2-0 (dossier Jeux du bureau).
+                Nom visible : Dames (autrefois Checkers) ; le fichier
+                reste CHECKERS.EXE et l'identifiant en ligne CHECKERS.
 }
 
 Program CHECKERS;
@@ -842,7 +844,7 @@ End;
 Procedure DrawPanel;
 Var K, First, Y : LongInt; S : String;
 Begin
-  BigText(PnX + (PW - 8 * 16) Div 2, GY + 2, 'CHECKERS', CLR_DARKRED, CLR_PALEGRAY);
+  BigText(PnX + (PW - 5 * 16) Div 2, GY + 2, 'DAMES', CLR_DARKRED, CLR_PALEGRAY);
   SideBox(GY + 44, SR);
   SideBox(GY + 104, SW);
   If NetGame <> 0 Then
@@ -979,7 +981,7 @@ Begin
   If AutoAll <> 0 Then Exit;
   If (Mode = 0) And (W = SW) Then S := S + Chr(10) + 'Bravo, vous avez battu l''ordinateur !'
   Else If (Mode = 0) And (W = SR) Then S := S + Chr(10) + 'L''ordinateur gagne cette fois.';
-  If Ask(S + Chr(10) + Chr(10) + 'Une nouvelle partie ?', 'Checkers', MB_YESNO Or MB_QUERY) = MBID_YES Then
+  If Ask(S + Chr(10) + Chr(10) + 'Une nouvelle partie ?', 'Dames', MB_YESNO Or MB_QUERY) = MBID_YES Then
   Begin
     Over := 0;
     Dummy := WinPostMsg(Client, WM_COMMAND, CM_NEW, 0);
@@ -1336,12 +1338,12 @@ Begin
       LAdd('' + 'Souris : un pion puis une case marqu' + Chr(130) + 'e d''un point (une rafle ' +
            'se joue sur sa case d''arriv' + Chr(130) + 'e). Clavier : fl' + Chr(138) + 'ches, ' + 'Entr' +
            Chr(130) + 'e, ' + Chr(144) + 'chap, Ctrl+Z (annuler), F2 (nouvelle partie).');
-      Dummy := LMsgBox('Checkers - R' + Chr(138) + 'gles', MB_OK Or MB_INFORMATION);
+      Dummy := LMsgBox('Dames - R' + Chr(138) + 'gles', MB_OK Or MB_INFORMATION);
     End;
-    CM_ABOUT : Dummy := Ask('Checkers pour OS/2-0 (Presentation Manager), port' + Chr(130) + ' du prototype ' +
+    CM_ABOUT : Dummy := Ask('Dames (dames anglaises) pour OS2-Zero (Presentation Manager), port' + Chr(130) + ' du prototype ' +
                             'CHECKERS.PAS de 7iles : dames anglaises contre l''ordinateur (alpha-b' + Chr(130) +
                             'ta) ou ' + Chr(133) + ' deux joueurs.' + Chr(10) + 'Programme ' + Chr(130) + 'crit en ' +
-                            'Pascal et compil' + Chr(130) + ' par OS2PC.', 'A propos de Checkers',
+                            'Pascal et compil' + Chr(130) + ' par OS2PC.', 'A propos de Dames',
                             MB_OK Or MB_INFORMATION);
   End;
 End;
@@ -1522,7 +1524,7 @@ BEGIN
   LoadFont;
   Dummy := WinRegisterClass(Hab, Z('CHECKERS'), LongInt(@MainProc), 0, 0);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_DLGBORDER Or FCF_TASKLIST;
-  Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('CHECKERS'), Z2('Checkers'), 0, 0, 0, LongInt(@Client));
+  Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('CHECKERS'), Z2('Dames'), 0, 0, 0, LongInt(@Client));
   MenuLen := 0;
   H0 := MenuOpen;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 100, '~Partie');
@@ -1544,7 +1546,7 @@ BEGIN
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 300, 'A~ide');
   H2 := MenuOpen;
   MItem(MIS_TEXT, 0, CM_RULES, '~R' + Chr(138) + 'gles du jeu' + Chr(9) + 'F1');
-  MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos de Checkers');
+  MItem(MIS_TEXT, 0, CM_ABOUT, '~A propos de Dames');
   MenuClose(H2, 2);
   MenuClose(H0, 2);
   M := WinCreateMenu(Frame, LongInt(@MenuT));

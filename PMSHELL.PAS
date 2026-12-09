@@ -1803,7 +1803,7 @@ Begin
         If FileExists('C:\BACKGAM.EXE') Then Dummy := NewItem(V, IC_BACKGAM, OB_GAME, 'Backgammon', 'C:\BACKGAM.EXE');
         If FileExists('C:\POKER.EXE') Then Dummy := NewItem(V, IC_POKER, OB_GAME, 'Poker', 'C:\POKER.EXE');
         If FileExists('C:\BILLARD.EXE') Then Dummy := NewItem(V, IC_BILLARD, OB_GAME, 'Billard', 'C:\BILLARD.EXE');
-        If FileExists('C:\CHECKERS.EXE') Then Dummy := NewItem(V, IC_CHECKERS, OB_GAME, 'Checkers', 'C:\CHECKERS.EXE');
+        If FileExists('C:\CHECKERS.EXE') Then Dummy := NewItem(V, IC_CHECKERS, OB_GAME, 'Dames', 'C:\CHECKERS.EXE');
         If FileExists('C:\YATHZEE.EXE') Then Dummy := NewItem(V, IC_YAHTZEE, OB_GAME, 'Yahtzee', 'C:\YATHZEE.EXE');
         If FileExists('C:\BATTLE.EXE') Then Dummy := NewItem(V, IC_BATTLE, OB_GAME, 'Bataille navale', 'C:\BATTLE.EXE');
         If FileExists('C:\POWER4.EXE') Then Dummy := NewItem(V, IC_POWER4, OB_GAME, 'Puissance 4', 'C:\POWER4.EXE');

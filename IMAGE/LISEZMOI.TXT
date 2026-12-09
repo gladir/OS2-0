@@ -104,7 +104,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC BACKGAM.PAS                         -> BACKGAM.EXE (Backgammon)
   OS2PC POKER.PAS                           -> POKER.EXE (Poker)
   OS2PC BILLARD.PAS                         -> BILLARD.EXE (Billard)
-  OS2PC CHECKERS.PAS                        -> CHECKERS.EXE (Checkers)
+  OS2PC CHECKERS.PAS                        -> CHECKERS.EXE (Dames)
   OS2PC YATHZEE.PAS                         -> YATHZEE.EXE (Yahtzee)
   OS2PC BATTLE.PAS                          -> BATTLE.EXE (Bataille navale)
   OS2PC POWER4.PAS                          -> POWER4.EXE (Puissance 4)
@@ -1639,7 +1639,7 @@ traditionnels, composant Jeux de l'installation) :
   le tireur envoie les positions finales des boules pour recaler
   l'autre poste. Un tir hors de son tour ou une boule hors de la table
   arrete la partie.
-  Checkers (CHECKERS.EXE) : dames anglaises contre l'ordinateur (Facile,
+  Dames (CHECKERS.EXE) : dames anglaises contre l'ordinateur (Facile,
   Moyen, Difficile : alpha-beta) ou a deux ; prise obligatoire, rafles,
   dames ; cliquer un pion puis une case marquee ; Ctrl+Z annuler. Porte du
   prototype CHECKERS.PAS de 7iles. /AUTO.
@@ -1926,7 +1926,7 @@ traditionnels, composant Jeux de l'installation) :
   demonstration. /SEED:n, /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
-Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
+Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,
 Puissance 4, Baccarat, Baby, 421, Mille-pattes, Asteroide, Badugi,
 Tic-Tac-Toe, Baseball, Excavateur, Machine a boule, Barbu, Casse-Brique,
 Bataille, Invasion de l'espace, FreeCell, Commandement des missiles) :

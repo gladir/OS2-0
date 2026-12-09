@@ -15,7 +15,7 @@
 #     Klondike), ECHECS.PAS (Echecs), MAHJONGG.PAS (Mahjongg Solitaire) et
 #     SUDOKU.PAS (Sudoku), OTHELLO.PAS (Othello), TILEMAN.PAS (TileMan),
 #     HEX2048.PAS (Hex 2048), BACKGAM.PAS (Backgammon), POKER.PAS (Poker),
-#     BILLARD.PAS (Billard), CHECKERS.PAS (Checkers), YATHZEE.PAS (Yahtzee),
+#     BILLARD.PAS (Billard), CHECKERS.PAS (Dames), YATHZEE.PAS (Yahtzee),
 #     BATTLE.PAS (Bataille navale, en cinq langues), POWER4.PAS (Puissance 4),
 #     SOKOBAN.PAS (Soko-Ban), BACCARAT.PAS (Baccarat), HANOIS.PAS (Tours de
 #     Hanoi), BABY.PAS (Baby, sauvetage de bebes), 421.PAS (421, des),
