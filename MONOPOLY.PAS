@@ -86,7 +86,9 @@ Program IMMOPOLIS;
   d'y rester (fin de partie), juge les echanges (il refuse de donner un
   groupe complet sans contrepartie) et en propose : echange de terrains
   qui complete un groupe pour chacun, ou achat d'un terrain contre
-  argent.
+  argent. Au fil des tours (toutes les 25), il devient plus conciliant
+  dans les echanges et rachete les terrains isoles d'un groupe partage,
+  pour qu'une partie bloquee finisse par se denouer.
 
   Fenetre
   -------
@@ -123,7 +125,7 @@ Program IMMOPOLIS;
   Sauvegarde : C:\IMMOPOLI.SAV (fichier texte), menu Partie.
 
   Parametres : /SEED:n ; /AUTO (demonstration : quatre ordinateurs
-  jouent) ; /NOSOUND ; /TEST (essais des regles sans fenetre, resultats
+  jouent, partie limitee a 200 tours, puis une autre commence) ; /NOSOUND ; /TEST (essais des regles sans fenetre, resultats
   sur le port serie COM1 : plateau, loyers, groupes, construction egale,
   banque limitee, hypotheques, prison, cartes, encheres, echanges,
   faillite, sauvegarde et parties automatiques completes). }
