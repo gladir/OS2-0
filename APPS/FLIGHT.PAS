@@ -88,9 +88,17 @@
     - les fiches .FLT sont dans C:\FLIGHT (trois noms raccourcis en 8.3 :
       ALBATROS, BLERIO11, HURRICAN) et les modeles 3D sont les .VSP de
       C:\OPENVSP (OpenVSP, dossier Technologie) ;
+    - manette de jeu USB (GAMEPAD.DLL, chargee si elle est la, comme
+      dans les jeux du dossier Jeux) : stick gauche = manche, stick
+      droit et LB/RB = palonnier, stick droit haut/bas = volets,
+      gachettes = gaz, A freins, B pilote automatique, X train, Y vue,
+      Affichage carte, Menu pause ; vibrations a l'ecrasement, au
+      toucher des roues et au decrochage ; menu Options -> Manette de
+      jeu et Vibrations de la manette (voir "Manette de jeu" plus bas) ;
     - un mode /TEST verifie les fiches, les modeles, le roulage, le
       decollage automatique, le dessin des quatre vues, du tableau de
-      bord et de l'ecran d'accueil sans ouvrir de fenetre.
+      bord et de l'ecran d'accueil, et la correspondance de la manette
+      (etat fabrique), sans ouvrir de fenetre.
 }
 Program Flight;
 
@@ -8484,6 +8492,312 @@ Begin
  HandleKeys:=Res;
 End;
 
+{ ------------------------------------------------------------------ }
+{ Manette de jeu : GAMEPAD.DLL (chargee si elle est la)              }
+{ ------------------------------------------------------------------ }
+{ Comme les jeux du dossier Jeux (VOITURE.PAS, 1942.PAS...), la DLL  }
+{ est chargee par DosLoadModule au demarrage ; sans elle, ou sans    }
+{ manette branchee, Flight se pilote au clavier comme avant. A       }
+{ chaque image (40 ms) GpPoll rend l'etat de la manette 1 (TGpState, }
+{ 64 octets) :                                                       }
+{   stick gauche   -> manche (ailerons, profondeur ; pousser le      }
+{                     manche fait piquer, comme la fleche haut),     }
+{                     courbe exponentielle pour la finesse au centre }
+{                     et retour au neutre quand on le lache ;        }
+{   stick droit X, LB/RB -> palonnier (gouverne de direction) ;      }
+{   stick droit Y  -> volets (haut : rentrer, bas : sortir) ;        }
+{   gachettes      -> gaz progressifs (droite : plus, gauche :       }
+{                     moins ; vitesse du pilote automatique s'il est }
+{                     engage) ;                                      }
+{   A freins (B), B pilote automatique (A), X train (G), Y vue (V),  }
+{   Affichage carte (M), Menu pause (Echap), croix = fleches.        }
+{ Les boutons passent par la file des touches (KeyPush) : HandleKeys }
+{ les traite exactement comme le clavier. Sur l'ecran d'accueil, la  }
+{ croix (ou le stick) choisit les lignes et les options, A active la }
+{ ligne, Menu fait decoller. Vibrations : ecrasement, toucher des    }
+{ roues, decrochage. Manette debranchee en vol : pause.              }
+
+Const
+ GS_CONN = 0; GS_BTN = 1; GS_LX = 2; GS_LY = 3; GS_RX = 4; GS_RY = 5; GS_LT = 6; GS_RT = 7;
+ GB_A = $1; GB_B = $2; GB_X = $4; GB_Y = $8; GB_LB = $10; GB_RB = $20; GB_VIEW = $40; GB_MENU = $80;
+ GB_UP = $800; GB_DOWN = $1000; GB_LEFT = $2000; GB_RIGHT = $4000;
+ GP_DZ = 6000;
+ GP_DIR = 20000;    { stick vu comme une fleche (accueil, volets) }
+
+Var
+ GpMod, FnOpen, FnClose, FnPoll, FnRumble : LongInt;
+ PadOk, PadUse, PadVib, PadIdx, PadConn, PadPrev, RumbleT : LongInt;
+ PadStick, PadCrash, PadGround : Boolean;
+ PadDirPrev, PadHold : LongInt;   { fleches de la croix ou du stick }
+ PadFlapPrev : LongInt;           { stick droit Y : -1, 0, 1 }
+ PadNew : LongInt;                { boutons enfonces a cette image }
+ GpSt : Array[0..15] Of LongInt;  { TGpState (64 octets) }
+
+{ appel d'une fonction d'une DLL par son adresse : quatre parametres
+  sont toujours empiles (une fonction qui en prend moins ignore les
+  derniers) et ESP est remis en place apres l'appel }
+Function DllCall(F, P1, P2, P3, P4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+ R := -1;
+ If F <> 0 Then
+  asm
+    push ebx
+    push esi
+    push edi
+    mov ebx,esp
+    mov eax,P4
+    push eax
+    mov eax,P3
+    push eax
+    mov eax,P2
+    push eax
+    mov eax,P1
+    push eax
+    mov eax,F
+    call eax
+    mov esp,ebx
+    pop edi
+    pop esi
+    pop ebx
+    mov R,eax
+  end;
+ DllCall := R;
+End;
+
+Function ProcOf(M : LongInt; S : String) : LongInt;
+Var A : LongInt;
+Begin
+ A := 0;
+ If (M = 0) Or (DosQueryProcAddr(M, 0, OsZ(S), LongInt(@A)) <> 0) Then A := 0;
+ ProcOf := A;
+End;
+
+{ chargement de GAMEPAD.DLL et GpOpen (une seule fois, au demarrage) }
+Procedure PadLoad;
+Begin
+ PadOk := 0; GpMod := 0;
+ FnOpen := 0; FnClose := 0; FnPoll := 0; FnRumble := 0;
+ If DosLoadModule(LongInt(@FailBuf), 64, OsZ('GAMEPAD'), LongInt(@GpMod)) <> 0 Then
+ Begin
+  GpMod := 0;
+  Exit;
+ End;
+ FnOpen := ProcOf(GpMod, 'GpOpen'); FnClose := ProcOf(GpMod, 'GpClose');
+ FnPoll := ProcOf(GpMod, 'GpPoll'); FnRumble := ProcOf(GpMod, 'GpRumble');
+ If (FnOpen = 0) Or (FnClose = 0) Or (FnPoll = 0) Then Exit;
+ If DllCall(FnOpen, 0, 0, 0, 0) < 0 Then Exit;
+ PadOk := 1;
+End;
+
+Procedure PadQuiet;
+Begin
+ If (PadOk <> 0) And (RumbleT > 0) And (FnRumble <> 0) Then Dummy := DllCall(FnRumble, PadIdx, 0, 0, 0);
+ RumbleT := 0;
+End;
+
+{ vibration (moteurs gauche et droit, 0 a 255) pendant T images }
+Procedure PadRumble(L, R, T : LongInt);
+Begin
+ If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or TestMode Then Exit;
+ If FnRumble = 0 Then Exit;
+ Dummy := DllCall(FnRumble, PadIdx, L, R, 0);
+ RumbleT := T;
+End;
+
+{ fin de vibration : a chaque image }
+Procedure PadTick;
+Begin
+ If RumbleT > 0 Then
+ Begin
+  Dec(RumbleT);
+  If RumbleT = 0 Then
+  Begin
+   RumbleT := 1;
+   PadQuiet;
+  End;
+ End;
+End;
+
+{ lecture de la manette ; False si elle n'est pas utilisable. Une
+  manette debranchee pendant le vol met le vol en pause. }
+Function PadPoll : Boolean;
+Var R, B : LongInt;
+Begin
+ PadPoll := False;
+ PadNew := 0;
+ If (PadOk = 0) Or (PadUse = 0) Then Exit;
+ FillChar(GpSt, SizeOf(GpSt), 0);
+ R := DllCall(FnPoll, PadIdx, LongInt(@GpSt), 0, 0);
+ If (R = 0) And (GpSt[GS_CONN] = 1) Then
+ Begin
+  If PadConn = 0 Then
+  Begin
+   PadPrev := GpSt[GS_BTN];
+   PadDirPrev := -1;
+  End;
+  PadConn := 1;
+ End
+ Else
+ Begin
+  If PadConn <> 0 Then
+  Begin
+   PadConn := 0;
+   RumbleT := 0;
+   PadStick := False;
+   If Not Paused Then
+   Begin
+    Paused := True;
+    SetMsg('Manette d'#130'branch'#130'e : pause (P pour reprendre)', Yellow, 5.0);
+   End;
+  End;
+  Exit;
+ End;
+ B := GpSt[GS_BTN];
+ PadNew := B And Not PadPrev;
+ PadPrev := B;
+ PadPoll := True;
+End;
+
+{ axe de -32768..32767 vers -1..1, zone morte au centre }
+Function PadAxis(A : LongInt) : Real;
+Begin
+ If A > GP_DZ Then PadAxis := (A - GP_DZ) / (32767.0 - GP_DZ)
+ Else If A < -GP_DZ Then PadAxis := (A + GP_DZ) / (32768.0 - GP_DZ)
+ Else PadAxis := 0.0;
+End;
+
+{ courbe exponentielle : fine au centre, pleine course au bout }
+Function PadExpo(V : Real) : Real;
+Begin
+ V := Clamp(V, -1.0, 1.0);
+ PadExpo := 0.35 * V + 0.65 * V * V * V;
+End;
+
+{ fleche de la croix (et du stick gauche si Stick) : code de touche
+  (256 + code de balayage) ou 0. Une fleche tenue se repete comme au
+  clavier. }
+Function PadArrow(Stick : Boolean) : LongInt;
+Var D, K : LongInt;
+Begin
+ D := 0;
+ K := GpSt[GS_BTN];
+ If (K And GB_UP) <> 0 Then D := 256 + 72
+ Else If (K And GB_DOWN) <> 0 Then D := 256 + 80
+ Else If (K And GB_LEFT) <> 0 Then D := 256 + 75
+ Else If (K And GB_RIGHT) <> 0 Then D := 256 + 77
+ Else If Stick Then
+ Begin
+  { stick gauche : l'axe le plus pousse ; haut > 0 }
+  If Abs(GpSt[GS_LY]) >= Abs(GpSt[GS_LX]) Then
+  Begin
+   If GpSt[GS_LY] > GP_DIR Then D := 256 + 72
+   Else If GpSt[GS_LY] < -GP_DIR Then D := 256 + 80;
+  End
+  Else
+  Begin
+   If GpSt[GS_LX] > GP_DIR Then D := 256 + 77
+   Else If GpSt[GS_LX] < -GP_DIR Then D := 256 + 75;
+  End;
+ End;
+ PadArrow := 0;
+ If D = 0 Then
+ Begin
+  PadDirPrev := 0;
+  Exit;
+ End;
+ If D <> PadDirPrev Then
+ Begin
+  PadDirPrev := D;
+  PadHold := 0;
+  PadArrow := D;
+ End
+ Else
+ Begin
+  Inc(PadHold);
+  If (PadHold >= 8) And (PadHold Mod 2 = 0) Then PadArrow := D;
+ End;
+End;
+
+{ manette pendant le vol (avant HandleKeys) : les boutons deviennent des
+  touches de la file, le manche, le palonnier et les gaz sont regles
+  directement }
+Procedure PadApply(Var F : TFlt; Dt : Real);
+Var Ax, Ay, Rx, Rt, Lt : Real; K, Fp : LongInt; Own : Boolean;
+Begin
+ If (PadNew And GB_MENU) <> 0 Then KeyPush(27);
+ If (PadNew And GB_A) <> 0 Then KeyPush(Ord('B'));
+ If (PadNew And GB_B) <> 0 Then KeyPush(Ord('A'));
+ If (PadNew And GB_X) <> 0 Then KeyPush(Ord('G'));
+ If (PadNew And GB_Y) <> 0 Then KeyPush(Ord('V'));
+ If (PadNew And GB_VIEW) <> 0 Then KeyPush(Ord('M'));
+ K := PadArrow(False);
+ If K <> 0 Then KeyPush(K);
+ { volets : stick droit vers le haut ou le bas (une cran par poussee) }
+ Fp := 0;
+ If GpSt[GS_RY] > GP_DIR Then Fp := 1 Else If GpSt[GS_RY] < -GP_DIR Then Fp := -1;
+ If Fp <> PadFlapPrev Then
+ Begin
+  If Fp = 1 Then KeyPush(Ord('D')) Else If Fp = -1 Then KeyPush(Ord('F'));
+  PadFlapPrev := Fp;
+ End;
+ If Paused Or F.Crashed Then Exit;
+ { manche : le pilote automatique et le decollage automatique gardent
+   la main tant que le stick reste au centre }
+ Ax := PadAxis(GpSt[GS_LX]);
+ Ay := PadAxis(GpSt[GS_LY]);
+ Own := (Ax <> 0.0) Or (Ay <> 0.0);
+ If Own And (F.ATO <> 0) Then EndAutoTakeoff(F, False);
+ If Own And (Not F.AP) Then
+ Begin
+  F.Ail := PadExpo(Ax);
+  F.Elev := -PadExpo(Ay);
+  PadStick := True;
+ End
+ Else If PadStick Then
+ Begin
+  { manche lache : profondeur au neutre (assiette de compensation) }
+  PadStick := False;
+  If Not F.AP Then F.Elev := 0.0;
+ End;
+ { palonnier }
+ Rx := PadAxis(GpSt[GS_RX]);
+ If (GpSt[GS_BTN] And GB_LB) <> 0 Then Rx := -1.0;
+ If (GpSt[GS_BTN] And GB_RB) <> 0 Then Rx := 1.0;
+ If Rx <> 0.0 Then F.Rud := PadExpo(Rx);
+ { gaz : 0..255 par gachette }
+ Rt := GpSt[GS_RT] / 255.0;
+ Lt := GpSt[GS_LT] / 255.0;
+ If (Rt > 0.06) Or (Lt > 0.06) Then
+ Begin
+  If F.ATO <> 0 Then EndAutoTakeoff(F, False);
+  If F.AP Then F.APSpd := MaxR(30.0, F.APSpd + (Rt - Lt) * 15.0 * Dt)
+  Else F.Thr := Clamp(F.Thr + (Rt - Lt) * 0.6 * Dt, 0.0, 1.0);
+ End;
+End;
+
+Procedure PadFly(Var F : TFlt; Dt : Real);
+Begin
+ If PadPoll Then PadApply(F, Dt);
+End;
+
+{ vibrations apres une image du vol }
+Procedure PadFeel(Var F : TFlt);
+Begin
+ If (PadOk = 0) Or (PadConn = 0) Then Exit;
+ If F.Crashed Then
+ Begin
+  If Not PadCrash Then PadRumble(255, 255, 25);
+  PadCrash := True;
+ End
+ Else PadCrash := False;
+ If F.OnGround And (Not PadGround) And (Not F.Crashed) Then PadRumble(110, 110, 4);
+ PadGround := F.OnGround;
+ If (Not Paused) And (CurrentWarning(F) = W_STALL) And (RumbleT = 0) And (FrameNo Mod 8 = 0) Then
+  PadRumble(0, 140, 4);
+ PadTick;
+End;
+
 { Son : alarme de decrochage }
 Procedure UpdateSound(Var F:TFlt);
 Var
@@ -8521,6 +8835,7 @@ Const
  CM_FLAPSDN = 306; CM_FLAPSUP = 307; CM_BRAKES = 308; CM_CENTER = 309;
  CM_AIRPORT = 400; CM_START = 410; CM_DAY = 420; CM_NIGHT = 421; CM_WIND = 430;
  CM_WX = 440; CM_DETAIL = 450; CM_ASSIST = 460; CM_SOUND = 461;
+ CM_PAD = 462; CM_PADVIB = 463;
  CM_VIEW = 500; CM_ZOOMIN = 510; CM_ZOOMOUT = 511; CM_DEST = 512;
  CM_KEYS = 601; CM_ABOUT = 602;
  { ecran d'accueil : 10 lignes (8 options, Voler, Quitter) }
@@ -8684,6 +8999,19 @@ Begin
  HomeKey(13);
 End;
 
+{ manette sur l'ecran d'accueil : croix ou stick gauche = fleches,
+  A = Entree, Menu = Voler }
+Procedure PadHome;
+Var K : LongInt;
+Begin
+ If Not PadPoll Then Exit;
+ K := PadArrow(True);
+ If K <> 0 Then HomeKey(K);
+ If Flying Or QuitReq Then Exit;
+ If (PadNew And GB_A) <> 0 Then HomeKey(13)
+ Else If (PadNew And GB_MENU) <> 0 Then StartFlight;
+End;
+
 { ------------------------------------------------------------------ }
 { Vol                                                                }
 { ------------------------------------------------------------------ }
@@ -8697,6 +9025,7 @@ Begin
  MapZoom := 250.0;
  KeyFlush;
  SoundOn := False;
+ PadGround := Fl.OnGround; PadCrash := False; PadStick := False; PadFlapPrev := 0;
  Flying := True;
  FlLast := KTicks;
  Pending := 1;
@@ -8709,6 +9038,7 @@ Begin
  Flying := False;
  Paused := False;
  NoSound;
+ PadQuiet;
  SoundOn := False;
  KeyFlush;
  SetTitle('Flight');
@@ -8726,6 +9056,7 @@ Begin
  FlLast := T;
  Dt := Clamp(Dt, 0.001, 0.1);
  UseCanvas(0);
+ PadFly(Fl, Dt);
  Res := HandleKeys(Fl);
  If Not Flying Then Exit;
  If Res <> 0 Then
@@ -8768,6 +9099,7 @@ Begin
  DrawOverlay(Fl);
  DrawPanel(Fl);
  UpdateSound(Fl);
+ PadFeel(Fl);
  Inc(FrameNo);
  ShowFrame;
 End;
@@ -8864,6 +9196,14 @@ Begin
  TdAdd('Les commandes sont aussi dans les menus Vol, Avion,');
  TdAdd('Commandes, Options et Affichage. F1 ou H : cette aide.');
  TdAdd('Les menus et les bo'#140'tes de dialogue figent le vol.');
+ TdAdd('');
+ TdAdd('#Manette de jeu (GAMEPAD.DLL)');
+ TdAdd('Stick gauche : manche (pousser = piquer, tirer = cabrer).');
+ TdAdd('Stick droit : palonnier (gauche/droite), volets (haut/bas).');
+ TdAdd('LB / RB : palonnier.  G'#131'chettes : gaz (droite +, gauche -).');
+ TdAdd('A freins, B pilote automatique, X train, Y vue suivante.');
+ TdAdd('Affichage : carte.  Menu : pause.  Croix : comme les fl'#138'ches.');
+ TdAdd('Accueil : croix ou stick pour choisir, A valide, Menu d'#130'colle.');
  TdShow('Flight - ' + Tr(H_TITLE));
  FlLast := KTicks;
 End;
@@ -9260,7 +9600,9 @@ Begin
  MnItem(MIS_SEPARATOR, 0, 806, '');
  MnItem(MIS_TEXT, 0, CM_ASSIST, '~Stabilisateur (assistance)'#9'S');
  MnItem(MIS_TEXT, 0, CM_SOUND, 'Alarme ~sonore');
- MnClose(H1, 9);
+ MnItem(MIS_TEXT, 0, CM_PAD, 'Ma~nette de jeu');
+ MnItem(MIS_TEXT, 0, CM_PADVIB, '~Vibrations de la manette');
+ MnClose(H1, 11);
  MnItem(MIS_TEXT Or MIS_SUBMENU, 0, 905, 'A~ffichage');
  H1 := MnOpen;
  MnItem(MIS_TEXT, 0, CM_VIEW, '~Cockpit');
@@ -9339,6 +9681,10 @@ Begin
  If Flying Then AssistNow := Fl.Assist Else AssistNow := OptAssist = 1;
  MnAttr(CM_ASSIST, MIA_CHECKED, AssistNow);
  MnAttr(CM_SOUND, MIA_CHECKED, SoundEnabled);
+ MnAttr(CM_PAD, MIA_DISABLED, PadOk = 0);
+ MnAttr(CM_PAD, MIA_CHECKED, (PadOk <> 0) And (PadUse <> 0));
+ MnAttr(CM_PADVIB, MIA_DISABLED, (PadOk = 0) Or (PadUse = 0));
+ MnAttr(CM_PADVIB, MIA_CHECKED, (PadOk <> 0) And (PadUse <> 0) And (PadVib <> 0));
  For I := 0 To 3 Do
  Begin
   MnAttr(CM_VIEW + I, MIA_CHECKED, ViewMode = I);
@@ -9391,6 +9737,17 @@ Begin
   CM_ASSIST :
    If Flying Then KeyPush(Ord('S')) Else OptAssist := 1 - OptAssist;
   CM_SOUND : SoundEnabled := Not SoundEnabled;
+  CM_PAD :
+   Begin
+    PadQuiet;
+    PadUse := 1 - PadUse;
+    PadConn := 0; PadStick := False;
+   End;
+  CM_PADVIB :
+   Begin
+    PadQuiet;
+    PadVib := 1 - PadVib;
+   End;
   CM_VIEW..CM_VIEW + 3 : If Flying Then ViewMode := Id - CM_VIEW;
   CM_ZOOMIN : KeyPush(Ord('['));
   CM_ZOOMOUT : KeyPush(Ord(']'));
@@ -9434,7 +9791,11 @@ Begin
       If Flying And (FrameNo Mod 8 = 0) Then MenuInit;
      End;
     End
-    Else If (Not Flying) And (Pending <> 0) Then ShowFrame;
+    Else If (Not Flying) And (InDlg = 0) Then
+    Begin
+     If (MenuUp = 0) And (WinQueryActiveWindow(HWND_DESKTOP) = OsFrame) Then PadHome;
+     If (Not Flying) And (Pending <> 0) Then ShowFrame;
+    End;
    End;
   WM_CHAR :
    Begin
@@ -9501,7 +9862,7 @@ End;
 
 Procedure RunTests;
 Var
- I, K, N, P1, P2 : LongInt;
+ I, K, N, P1, P2, Res0 : LongInt;
  T0, T1 : LongInt;
  Spd0, Alt0 : Real;
  Ok : Boolean;
@@ -9587,6 +9948,36 @@ Begin
  HomeRow := 8;
  DrawHome;
  TCheck(ViewPixels(0) > 50000, 'ecran d''accueil');
+ { manette : etat fabrique (GAMEPAD.DLL n'est pas appelee) }
+ OptNight := 0; OptWeather := 0; OptStart := 2;
+ SetupFlight(Fl);
+ KeyFlush; Paused := False;
+ FillChar(GpSt, SizeOf(GpSt), 0);
+ GpSt[GS_CONN] := 1; GpSt[GS_LX] := 32767; GpSt[GS_LY] := 32767;
+ GpSt[GS_BTN] := GB_A Or GB_X; PadNew := GB_A Or GB_X;
+ PadDirPrev := 0; PadFlapPrev := 0; PadStick := False;
+ Ok := Fl.GearDn; Spd0 := Fl.Thr;
+ Fl.Brakes := False;
+ PadApply(Fl, 0.04);
+ TCheck((Fl.Ail > 0.95) And (Fl.Elev < -0.95), 'manette : stick gauche -> manche (ailerons ' + RealStr(Fl.Ail, 2) +
+        ', profondeur ' + RealStr(Fl.Elev, 2) + ')');
+ Res0 := HandleKeys(Fl);
+ TCheck(Fl.Brakes And (Fl.GearDn <> Ok) Or (Fl.Brakes And Not Specs[Fl.Spec].Retract),
+        'manette : A -> freins, X -> train');
+ GpSt[GS_LX] := 0; GpSt[GS_LY] := 0; PadNew := 0; GpSt[GS_BTN] := 0;
+ PadApply(Fl, 0.04);
+ TCheck(Abs(Fl.Elev) < 0.001, 'manette : manche lache -> profondeur au neutre');
+ GpSt[GS_RT] := 255;
+ For I := 1 To 25 Do PadApply(Fl, 0.04);
+ TCheck(Fl.Thr >= MinR(1.0, Spd0 + 0.5) - 0.01, 'manette : gachette droite -> gaz (' + RealStr(Spd0, 2) + ' -> ' +
+        RealStr(Fl.Thr, 2) + ')');
+ GpSt[GS_RT] := 0; GpSt[GS_RY] := -32000; GpSt[GS_BTN] := GB_RB;
+ I := Fl.Flaps;
+ PadApply(Fl, 0.04);
+ Res0 := HandleKeys(Fl);
+ TCheck((Fl.Rud > 0.95) And ((Fl.Flaps = I + 1) Or (Not Specs[Fl.Spec].HasFlaps) Or (I = 3)),
+        'manette : RB -> palonnier, stick droit bas -> volets');
+ KeyFlush;
  { nuit, orage }
  OptNight := 1; OptWeather := WX_STORM;
  SetupFlight(Fl);
@@ -9636,6 +10027,8 @@ BEGIN
  PmLevel := 0; PmTopFr := 0; CurTitle := '';
  TdClsDone := False; PsClsDone := False; PcClsDone := False; AcNmDone := False;
  Flying := False; QuitReq := False; HomeRow := 8;
+ GpMod := 0; PadOk := 0; PadUse := 0; PadVib := 1; PadIdx := 0; PadConn := 0; PadPrev := 0; RumbleT := 0;
+ PadStick := False; PadCrash := False; PadGround := True; PadDirPrev := 0; PadHold := 0; PadFlapPrev := 0;
  KeyFlush;
  TrueMode := False;
  For Rc := 0 To 15 Do
@@ -9672,6 +10065,8 @@ BEGIN
  End;
 
  MdmInit;
+ PadLoad;
+ If PadOk <> 0 Then PadUse := 1;
  OsHab := WinInitialize(0);
  OsHmq := WinCreateMsgQueue(OsHab, 64);
  Dummy := WinRegisterClass(OsHab, OsZ('FLIGHT'), LongInt(@ClientProc), 0, 0);
@@ -9706,5 +10101,10 @@ BEGIN
   Dummy := WinDispatchMsg(OsHab, LongInt(@Qmsg));
  If TimerOn <> 0 Then Dummy := WinStopTimer(OsHab, OsClient, 1);
  NoSound;
+ If PadOk <> 0 Then
+ Begin
+  PadQuiet;
+  Dummy := DllCall(FnClose, 0, 0, 0, 0);
+ End;
  Dummy := WinDestroyWindow(OsFrame);
 END.
