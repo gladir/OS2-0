@@ -741,6 +741,7 @@ Comme OS/2 Warp 3, le bureau a un dossier <b>Jeux</b> avec cinquante-huit jeux d
 <img width="640" height="480" alt="OS2-Zero : Maître des mots, partie terminée : la grille est dévoilée, les lettres manquantes en rouge" src="IMAGE/MAITMOTS5.png" />
 <img width="640" height="480" alt="OS2-Zero : Maître des mots, une lettre mal placée clignote en rouge et coûte une chance" src="IMAGE/MAITMOTS6.png" />
 <img width="640" height="480" alt="OS2-Zero : Maître des mots, sixième grille après cinq grilles réussies" src="IMAGE/MAITMOTS7.png" />
+<p>Toutes les cases vides de la grille sont dessinées en <b>creux clairs</b>, y compris les cases bonus : une case LD, LT, MD ou MT vide garde un cadre et une étiquette de couleur dans son creux, mais elle attend une lettre comme les autres (auparavant, une case bonus vide était un carré plein de couleur qu'on pouvait prendre pour un décor, et il semblait rester moins de cases que de lettres sur le chevalet). Le nombre de cases vides est toujours égal aux lettres à placer (chevalet + réserve), et chaque lettre du chevalet a au moins une case qui l'attend.</p>
 
 <h3>Bataille de chars (CHARS.EXE)</h3>
 

@@ -2021,6 +2021,10 @@ traditionnels, composant Jeux de l'installation) :
   (an-array-of-french-words, licence MIT) ecrit dans le source par
   TOOLS/MKDICO.PY. Trophees dans GAMERS.DLL. /SEED:n, /NOSOUND, /AUTO
   (demonstration), /TEST (COM1).
+  Toutes les cases vides de Maitre des mots sont dessinees en creux
+  clairs, y compris les cases bonus (LD, LT, MD, MT : cadre et etiquette
+  de couleur dans le creux) : chaque case vide attend une lettre du
+  chevalet ou de la reserve, et la grille se termine toujours.
   Bataille de chars (CHARS.EXE) : realisation originale dans le genre
   des jeux de chars en labyrinthe. Proteger le quartier general (bunker
   au drapeau) et detruire les 20 chars ennemis de chaque niveau (4 a
