@@ -2162,8 +2162,8 @@ Begin
         Begin
           ResetActors;
           State := S_READY; StT := 0;
-          If Lives = 1 Then SetBanner('PR' + #210 + 'TE ?', 'Derni' + #138 + 're vie')
-          Else SetBanner('PR' + #210 + 'TE ?', IStr(Lives) + ' vies');
+          If Lives = 1 Then SetBanner('EN PISTE !', 'Derni' + #138 + 're vie')
+          Else SetBanner('EN PISTE !', IStr(Lives) + ' vies');
           If PadReady Then Msg := LevelLabel + '. Fl' + #138 + 'che ou stick pour repartir.'
           Else Msg := LevelLabel + '. Une fl' + #138 + 'che pour repartir.';
         End;
