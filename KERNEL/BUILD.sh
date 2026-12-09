@@ -323,6 +323,13 @@ echo "== Manettes de jeu USB : GAMEPAD.DLL"
 # dossier Multimedia) et au Gestionnaire de peripheriques (DEVMGR.EXE, categorie Cameras)
 echo "== Cameras USB (UVC) : CAMERA.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/CAMERA.PAS" "$W/cd/CAMERA.DLL" > "$W/CAMERA.log" 2>&1 || { cat "$W/CAMERA.log"; exit 1; }
+# GAMERS.DLL (DLL/GAMERS.PAS) : statistiques du joueur courant (joueurs, parties, meilleurs
+# pointages, temps de jeu, trophees d'or, d'argent et de bronze par jeu), fichier C:\GAMERS.DAT
+# (SET GAMERS=...), export/import en texte. Chargee par DosLoadModule par les jeux (Globule
+# blanc), par le Workplace Shell a l'ouverture du dossier Jeux (banderole des trophees) et
+# par GAMESTAT.EXE (Statistiques de jeu) ; elle reste ensuite en memoire
+echo "== Statistiques des joueurs : GAMERS.DLL"
+"$W/os2pc" -Q "$ROOT/DLL/GAMERS.PAS" "$W/cd/GAMERS.DLL" > "$W/GAMERS.log" 2>&1 || { cat "$W/GAMERS.log"; exit 1; }
 echo "== Lecteurs reseau : SMB.IFS (client SMB2 des partages Windows et Samba)"
 "$W/os2pc" -Q "$ROOT/DLL/SMB.PAS" "$W/cd/SMB.IFS"
 echo "== Dossiers partages de VirtualBox : VBOXSF.IFS (HGCM VBoxSharedFolders du VMMDev)"
@@ -585,7 +592,7 @@ cp "$ROOT/IMAGE/SYSTEM/CONFIG.SYS" "$W/cd/CONFIG.SYS"
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
-for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
+for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL GAMERS.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 # -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)

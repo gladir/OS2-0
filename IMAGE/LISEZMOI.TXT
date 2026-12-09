@@ -2074,6 +2074,57 @@ image jetee ni erreur USB, sur EHCI et xHCI, en isochrone et en bloc.
 Dans QEMU sans acceleration, le dessin de l'apercu ralentit l'invite :
 la fenetre montre alors de 3 a 16 images/s.
 
+Globule blanc, GAMERS.DLL et Statistiques de jeu (dossier Jeux)
+---------------------------------------------------------------
+Globule blanc (GLOBULE.EXE, source GLOBULE.PAS) est un jeu de poursuite
+original : le joueur est un globule blanc qui se promene dans les
+vaisseaux sanguins du corps humain et mange les virus et les mechantes
+bacteries. Les vaisseaux (47 points, 64 vaisseaux) sont des courbes
+continues aux parois roses ; le globule reste au centre de la fenetre et
+le corps defile sous lui. A droite, le corps humain complet avec un
+rectangle jaune qui montre la partie affichee ; on y voit aussi les
+virus (vert), les bacteries (magenta), les cellules infectees (rouge) et
+le plomb (gris).
+Regles : virus 100 points, mechante bacterie 200, cellule infectee 250 ;
+le plomb, qui suit tres lentement le courant, est mortel (une vie de
+moins) ; un globule rouge mange coute 50 points, une bonne bacterie 150 ;
+le sel, les mineraux et le sucre n'ont presque pas d'effet (10 points).
+Un virus peut infecter une cellule de la paroi, qui eclate et libere
+d'autres virus. Indicateur de contamination : a 0 %, le corps est gueri
+et la partie est gagnee (trophee d'or, d'argent ou de bronze) ; a 100 %
+ou sans vie, elle est perdue.
+Touches : fleches (direction), Espace (s'arreter), P ou Echap (pause),
+F1 (regles), F2 (nouvelle partie), F3 (legende). Manette de jeu (menu
+Manette). Menus Partie, Options (difficulte, vitesse, son,
+demonstration), Manette, Aide.
+  GLOBULE [/SEED:n] [/AUTO] [/NOSOUND] [/TEST]
+
+GAMERS.DLL (source DLL\GAMERS.PAS) garde les statistiques de jeu du
+joueur courant : lancements, parties jouees, gagnees, perdues et
+abandonnees, meilleur et dernier pointage, temps de jeu, trophees d'or,
+d'argent et de bronze (jeu, date, pointage, motif). Plusieurs joueurs.
+Fichier C:\GAMERS.DAT (D:\GAMERS.DAT sur le CD en direct ; SET GAMERS=
+dans CONFIG.SYS choisit un autre fichier). La DLL est chargee par les
+jeux, par le bureau a l'ouverture du dossier Jeux et par Statistiques de
+jeu ; elle reste ensuite en memoire jusqu'a l'arret du systeme.
+Exportation et importation en texte ([GAMERS 1], lignes JOUEUR=, JEU=,
+TROPHEE=) : fusion avec le joueur courant ou remplacement.
+
+Banderole des trophees : en haut de la fenetre du dossier Jeux, le
+joueur et le nombre de trophees Or, Argent et Bronze. Premier bouton de
+la souris : Statistiques de jeu. Deuxieme bouton : Exporter les
+statistiques (STATJEUX.TXT sur le bureau), Importer les statistiques...,
+Statistiques detaillees...
+
+Statistiques de jeu (GAMESTAT.EXE, source GAMESTAT.PAS) : carnet a
+quatre onglets, Vue d'ensemble (medailles, resume, resultats en pointes
+de tarte, parties par jeu), Par jeu (fiche et graphiques de chaque jeu),
+Trophees (du plus recent au plus ancien) et Comparaisons (jeux compares
+par temps de jeu, parties, taux de victoire ou trophees ; joueurs
+compares entre eux). Menus Fichier (exporter, importer, remettre a
+zero), Joueur (changer, nouveau, renommer, supprimer), Affichage, Aide.
+  GAMESTAT [/IMPORT] [/EXPORT] [/PAGE:n] [/TEST]
+
 Client FTP (FTPCLI.EXE, dossier Outils reseau)
 ----------------------------------------------
 Client FTP et SFTP (SSH-2) porte de Pasdows 95 (source APPS\FTPCLI.PAS).

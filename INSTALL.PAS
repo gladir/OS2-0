@@ -1107,6 +1107,9 @@ Begin
           (U = 'LIGHTS.EXE') Or
           (U = 'LUNAR.EXE') Or (U = 'BOSTON.EXE') Or (U = 'CANNONBA.EXE') Or (U = 'BINGO.EXE') Or (U = 'CRAPS.EXE') Or
           (U = 'ROULETTE.EXE') Or (U = 'XIANGQI.EXE') Or (U = 'TTT3D.EXE') Or (U = 'PATIENCE.EXE') Or (U = 'PLOMBIER.EXE') Or (U = 'SOCCER.EXE') Or (U = '747.EXE') Or (U = 'ANAGRAM.EXE') Or (U = '1942.EXE') Or (U = 'KENO.EXE') Or (U = 'LODERUNN.EXE') Or (U = 'ARRAYP.EXE') Or (U = 'MARSIEN.EXE') Or
+          { Globule blanc, Statistiques de jeu et GAMERS.DLL (statistiques et
+            trophees du joueur, banderole du dossier Jeux) }
+          (U = 'GLOBULE.EXE') Or (U = 'GAMESTAT.EXE') Or (U = 'GAMERS.DLL') Or
           (U = 'ASTROMAN.EXE') Or (U = 'REVES.EXE') Or (U = 'CROSSGEN.EXE') Or (U = 'GSODOKU.EXE') Or (U = 'MAKEMAZE.EXE') Or (U = 'FRACTAL.EXE') Then
     Wanted := OptGames <> 0
   Else If (U = 'DIGAUDIO.EXE') Or (U = 'GLTEST.EXE') Or (U = 'MDM.DLL') Or (U = 'SBAUDIO.DLL') Or (U = 'ICHAUDIO.DLL') Or
