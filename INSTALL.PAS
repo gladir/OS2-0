@@ -1115,6 +1115,10 @@ Begin
           (U = 'MAITMOTS.EXE') Or
           { Bataille de chars (chars vus de dessus, manette, jeu en ligne) }
           (U = 'CHARS.EXE') Or
+          { Croque-Bonbons (labyrinthe), Dominos, Quilles, Maitre du code,
+            Trappe de souris et Immopolis (proprietes immobilieres) }
+          (U = 'PCMAN.EXE') Or (U = 'DOMINO.EXE') Or (U = 'BOWLING.EXE') Or (U = 'MASTERMD.EXE') Or
+          (U = 'MOUSETRP.EXE') Or (U = 'MONOPOLY.EXE') Or
           (U = 'ASTROMAN.EXE') Or (U = 'REVES.EXE') Or (U = 'CROSSGEN.EXE') Or (U = 'GSODOKU.EXE') Or (U = 'MAKEMAZE.EXE') Or (U = 'FRACTAL.EXE') Or
           { Test de conduite (simulateur de conduite, dossier Loisirs) }
           (U = 'VOITURE.EXE') Or
