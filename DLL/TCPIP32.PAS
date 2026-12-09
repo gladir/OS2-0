@@ -41,7 +41,30 @@ Library TCPIP32;
   masques fd_set, struct timeval) ; points d'entree internes TCPIPINFO (etat de l'interface
   lan0 : IFCONFIG, gestionnaire de peripheriques) et TCPIPRENEW (refaire
   la configuration). Codes d'erreur (sock_errno) : SOCBASEERR (10000) +
-  code BSD. }
+  code BSD.
+
+  Configuration (application Configuration TCP/IP, TCPCFG.EXE, du dossier
+  Outils reseau : elle ecrit ces lignes SET dans CONFIG.SYS, les met dans
+  l'environnement du systeme et appelle TCPIPRENEW, sans redemarrer) :
+    IP_ADDRESS=a.b.c.d (ou DHCP), IP_NETMASK, IP_GATEWAY, IP_DNS : comme
+      avant ; avec le DHCP, IP_GATEWAY et IP_DNS, s'ils sont donnes,
+      remplacent la passerelle et le serveur DNS du serveur DHCP ;
+    IP_DNS2=a.b.c.d : serveur DNS secondaire (essaye si le premier ne
+      repond pas ou ne connait pas le nom) ;
+    IP_DOMAIN=domaine : domaine ajoute aux noms sans point qui ne sont
+      pas trouves tels quels ;
+    HOSTNAME=nom : nom de l'ordinateur (gethostbyname le resout en
+      notre propre adresse, ou 127.0.0.1 sans adresse ; sans HOSTNAME,
+      le nom est OS2-0 comme pour IPCONFIG) ;
+    IP_INTERFACE=OFF : interface lan0 desactivee (pas d'adresse, pas de
+      DHCP ; la boucle locale 127.0.0.1 reste) ;
+    fichier HOSTS : %ETC%\HOSTS, sinon C:\HOSTS puis D:\HOSTS (lignes
+      "adresse nom [alias...]", # commentaire), lu par gethostbyname
+      avant le DNS.
+  TCPIPINFO donne aussi P[13] le DNS secondaire et P[14] des indicateurs
+  (bit 0 : interface desactivee par IP_INTERFACE=OFF). Les echos ICMP
+  vers 127.x ou vers notre propre adresse sont repondus par la boucle
+  locale (PING 127.0.0.1, PING du nom de l'ordinateur). }
 
 Const
   MAXS = 96;
@@ -75,6 +98,8 @@ Var
   { configuration }
   Ready, Dhcp : LongInt;
   MyIp, Mask, Gw, Dns, DhcpSrv, Lease : LongInt;
+  Dns2, IfOff : LongInt;           { DNS secondaire (IP_DNS2), IP_INTERFACE=OFF }
+  HostsBuf : Array[0..8191] Of Byte;
   IpId, NextPort, Errno, HErr : LongInt;
   RxPkts, TxPkts : LongInt;
   RxBytes, TxBytes : LongInt;      { octets des trames (TCPIPSTATS) }
@@ -123,6 +148,9 @@ Function KHeapFree(Heap, Flags, P : LongInt) : LongInt; External 'DOSCALLS' Name
 Function KTicks : LongInt; External 'DOSCALLS' Name 'GetTickCount';
 Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function KPid : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
+Function DosOpen(PName, PH, PAct, Size, Attr, OFlag, OMode, Ea : LongInt) : LongInt; External 'DOSCALLS';
+Function DosRead(H, P, N, PGot : LongInt) : LongInt; External 'DOSCALLS';
+Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
 
 { ==================================================================== }
 { Utilitaires                                                           }
@@ -468,6 +496,7 @@ Procedure TcpIn(Ip, Th, N, Src : LongInt); Forward;
 Procedure DhcpIn(A, N : LongInt); Forward;
 Procedure TcpTimers; Forward;
 Function Alive(S : LongInt) : Boolean; Forward;
+Function IpSend(Dst, Proto, Data, N : LongInt) : Boolean; Forward;
 
 Function MyPid : LongInt;
 Begin
@@ -509,8 +538,9 @@ Begin
     1 :
       Begin
         Typ := RdB(P);
-        { echo demande : reponse }
-        If (Typ = 8) And (Dst = MyIp) And (L <= 1400) Then
+        { echo demande : reponse (aussi par la boucle locale : 127.x et
+          notre propre adresse) }
+        If (Typ = 8) And ((Dst = MyIp) Or (((Dst Shr 24) And 255) = 127)) And (L <= 1400) Then
         Begin
           MoveMem(A, LongInt(@Seg), Tot);
           { adresses echangees, type 0 }
@@ -520,7 +550,8 @@ Begin
           Put16(LongInt(@Seg) + Ihl + 2, Fold(Sum16(LongInt(@Seg) + Ihl, L, 0)));
           Put16(LongInt(@Seg) + 10, 0);
           Put16(LongInt(@Seg) + 10, Fold(Sum16(LongInt(@Seg), Ihl, 0)));
-          K := ArpFind(Src);
+          If (((Src Shr 24) And 255) = 127) Or (Src = MyIp) Then K := Ord(IpSend(Src, 1, LongInt(@Seg) + Ihl, L)) - 2
+          Else K := ArpFind(Src);
           If K >= 0 Then
           Begin
             EthHeader(LongInt(@ArpMac) + K * 6, $0800);
@@ -770,7 +801,8 @@ Var
     7 DHCPREQUEST (adresse, serveur), 8 DHCPACK (adresse, bail s),
     9 DHCPNAK (serveur), 10 pas d'accuse (adresse), 11 configuration
     (masque, passerelle), 12 DNS (serveur), 13 echec, 14 ancienne adresse
-    liberee (adresse), 15 adresse fixe (SET IP_ADDRESS) }
+    liberee (adresse), 15 adresse fixe (SET IP_ADDRESS), 16 interface
+    desactivee (SET IP_INTERFACE=OFF) }
   DEvN : LongInt;
   DEv : Array[0..63, 0..3] Of LongInt;
 
@@ -937,7 +969,19 @@ Begin
   If Ready = 0 Then
   Begin
     Ready := 2;
-    If DriverReady Then
+    Dns2 := ParseIp(Env('IP_DNS2'));
+    IfOff := Ord(UpStr(Env('IP_INTERFACE')) = 'OFF');
+    If IfOff <> 0 Then
+    Begin
+      { interface desactivee : plus d'adresse (la boucle locale reste) }
+      DEvN := 0; DhcpT0 := KTicks;
+      If MyIp <> 0 Then DLog(14, MyIp, 0);
+      MyIp := 0; Mask := 0; Gw := 0; Dns := 0; Dns2 := 0; DhcpSrv := 0; Lease := 0;
+      DLog(16, 0, 0);
+      Dummy := Ord(DriverReady);     { la carte reste connue (TCPIPINFO) }
+      Ready := -1;
+    End
+    Else If DriverReady Then
     Begin
       For K := 0 To 63 Do ArpIp[K] := 0;
       S := Env('IP_ADDRESS');
@@ -959,6 +1003,8 @@ Begin
         If DhcpRun Then Ready := 1 Else Ready := -1;
       End;
       If (Ready = 1) And (Env('IP_DNS') <> '') And (ParseIp(Env('IP_DNS')) <> 0) Then Dns := ParseIp(Env('IP_DNS'));
+      { DHCP : passerelle imposee par IP_GATEWAY }
+      If (Ready = 1) And (Dhcp = 1) And (ParseIp(Env('IP_GATEWAY')) <> 0) Then Gw := ParseIp(Env('IP_GATEWAY'));
     End
     Else Ready := -1;
   End;
@@ -2230,13 +2276,13 @@ End;
 { DNS                                                                   }
 { ==================================================================== }
 
-{ adresse de Name par le serveur DNS (0 : introuvable) }
-Function DnsQuery(Name : String) : LongInt;
+{ adresse de Name par le serveur DNS Srv (0 : introuvable) }
+Function DnsQuery1(Srv : LongInt; Name : String) : LongInt;
 Var S, K, L, O, N, Qd, An, Typ, RdLen, Try_, Id : LongInt; Q : Array[0..299] Of Byte; R : Array[0..1023] Of Byte;
     Lab : String;
 Begin
-  DnsQuery := 0;
-  If Dns = 0 Then Exit;
+  DnsQuery1 := 0;
+  If Srv = 0 Then Exit;
   S := Socket(2, SOCK_DGRAM, 0) - 3;
   If S < 0 Then Exit;
   Id := KTicks And $FFFF;
@@ -2262,7 +2308,7 @@ Begin
   O := O + 5;
   For Try_ := 1 To 3 Do
   Begin
-    Dummy := Ord(UdpSend(Dns, SLPort[S], 53, LongInt(@Q), O));
+    Dummy := Ord(UdpSend(Srv, SLPort[S], 53, LongInt(@Q), O));
     N := DgramRead(S, LongInt(@R), 1024, 0, 0, 2500);
     If (N <= 0) And (Errno <> SOCETIMEDOUT) Then Break;
     If (N > 12) And (Get16(LongInt(@R)) = Id) Then
@@ -2285,7 +2331,7 @@ Begin
         Typ := Get16(LongInt(@R) + K); RdLen := Get16(LongInt(@R) + K + 8);
         If (Typ = 1) And (RdLen = 4) And (K + 14 <= N) Then
         Begin
-          DnsQuery := Get32(LongInt(@R) + K + 10);
+          DnsQuery1 := Get32(LongInt(@R) + K + 10);
           Dummy := SoClose(S + 3);
           Exit;
         End;
@@ -2298,8 +2344,81 @@ Begin
   Dummy := SoClose(S + 3);
 End;
 
+{ serveur DNS principal, puis secondaire (IP_DNS2) }
+Function DnsQuery(Name : String) : LongInt;
+Var Ip : LongInt;
+Begin
+  Ip := DnsQuery1(Dns, Name);
+  If (Ip = 0) And (Dns2 <> 0) And (Dns2 <> Dns) Then Ip := DnsQuery1(Dns2, Name);
+  DnsQuery := Ip;
+End;
+
+{ fichier HOSTS : %ETC%\HOSTS, sinon C:\HOSTS, puis D:\HOSTS (CD-ROM en
+  direct : disque virtuel) ; lignes "adresse nom [alias...]" ; 0 : absent }
+Function HostsRead(Path : String) : LongInt;
+Var H, A, Got : LongInt;
+Begin
+  HostsRead := 0;
+  H := 0; A := 0; Got := 0;
+  PutZ(LongInt(@NameZ), Path);
+  If DosOpen(LongInt(@NameZ), LongInt(@H), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  If DosRead(H, LongInt(@HostsBuf), SizeOf(HostsBuf) - 1, LongInt(@Got)) <> 0 Then Got := 0;
+  Dummy := DosClose(H);
+  If (Got < 0) Or (Got > SizeOf(HostsBuf) - 1) Then Got := 0;
+  HostsRead := Got;
+End;
+
+Function HostsLookup(Name : String) : LongInt;
+Var N, K, Ip : LongInt; S, Tok : String; Words : LongInt; C : Char;
+Begin
+  HostsLookup := 0;
+  S := Env('ETC');
+  N := 0;
+  If S <> '' Then
+  Begin
+    If S[Length(S)] <> '\' Then S := S + '\';
+    N := HostsRead(S + 'HOSTS');
+  End;
+  If N = 0 Then N := HostsRead('C:\HOSTS');
+  If N = 0 Then N := HostsRead('D:\HOSTS');
+  If N = 0 Then Exit;
+  Name := UpStr(Name);
+  Ip := 0; Words := 0; Tok := '';
+  K := 0;
+  While K <= N Do
+  Begin
+    If K = N Then C := #10 Else C := Chr(HostsBuf[K]);
+    If C = '#' Then
+    Begin
+      { commentaire : jusqu'a la fin de la ligne }
+      While (K < N) And (HostsBuf[K] <> 10) Do Inc(K);
+      C := #10;
+    End;
+    If (C = ' ') Or (C = #9) Or (C = #13) Or (C = #10) Then
+    Begin
+      If Tok <> '' Then
+      Begin
+        If Words = 0 Then Ip := ParseIp(Tok)
+        Else If (Ip <> 0) And (UpStr(Tok) = Name) Then
+        Begin
+          HostsLookup := Ip;
+          Exit;
+        End;
+        Inc(Words);
+        Tok := '';
+      End;
+      If C = #10 Then
+      Begin
+        Words := 0; Ip := 0;
+      End;
+    End
+    Else If Length(Tok) < 200 Then Tok := Tok + C;
+    Inc(K);
+  End;
+End;
+
 Function GetHostByName(PName : LongInt) : LongInt;
-Var S : String; Ip : LongInt;
+Var S, D : String; Ip : LongInt;
 Begin
   GetHostByName := 0;
   HErr := 1;
@@ -2309,7 +2428,27 @@ Begin
   Ip := ParseIp(S);
   If Ip = 0 Then
   Begin
-    If UpStr(S) = 'LOCALHOST' Then Ip := $7F000001 Else Ip := DnsQuery(S);
+    { localhost, notre nom (HOSTNAME), le fichier HOSTS, puis le DNS (et
+      le domaine IP_DOMAIN pour un nom sans point) }
+    If UpStr(S) = 'LOCALHOST' Then Ip := $7F000001
+    Else If ((Env('HOSTNAME') <> '') And (UpStr(S) = UpStr(Env('HOSTNAME')))) Or
+            ((Env('HOSTNAME') = '') And (UpStr(S) = 'OS2-0')) Then
+    Begin
+      Ip := MyIp;
+      If Ip = 0 Then Ip := $7F000001;
+    End
+    Else
+    Begin
+      Ip := HostsLookup(S);
+      If Ip = 0 Then Ip := DnsQuery(S);
+      D := Env('IP_DOMAIN');
+      If (Ip = 0) And (D <> '') And (Pos('.', S) = 0) Then
+      Begin
+        If D[1] = '.' Then Delete(D, 1, 1);
+        Ip := HostsLookup(S + '.' + D);
+        If Ip = 0 Then Ip := DnsQuery(S + '.' + D);
+      End;
+    End;
   End;
   If Ip = 0 Then Exit;
   PutZ(LongInt(@HostName), S);
@@ -2372,6 +2511,10 @@ Begin
   WrL(P + 28, RxPkts); WrL(P + 32, TxPkts); WrL(P + 36, Lease);
   { [12] serveur DHCP (IPCONFIG /ALL) ; 0 : adresse fixe }
   WrL(P + 48, DhcpSrv);
+  { [13] DNS secondaire (IP_DNS2), [14] indicateurs : bit 0 interface
+    desactivee (IP_INTERFACE=OFF) }
+  WrL(P + 52, Dns2);
+  WrL(P + 56, IfOff And 1);
   If DrvFn <> 0 Then
   Begin
     S := CardName + ' (' + DrvName + '.DLL), MAC ';
@@ -2457,7 +2600,7 @@ Var
 
 BEGIN
   DrvTried := 0; DrvFn := 0; Ready := 0; Dhcp := 0;
-  MyIp := 0; Mask := 0; Gw := 0; Dns := 0; Lease := 0;
+  MyIp := 0; Mask := 0; Gw := 0; Dns := 0; Lease := 0; Dns2 := 0; IfOff := 0;
   IpId := 1; NextPort := 1100; Errno := 0; ArpNext := 0; RxPkts := 0; TxPkts := 0; RxBytes := 0; TxBytes := 0; AbortGen := 0;
   IsnGen := 0; AccGen := 0; LastGc := 0; LastTmr := 0; InPoll := False;
   For InitK := 0 To MAXS - 1 Do
