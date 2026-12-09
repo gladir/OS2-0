@@ -239,6 +239,8 @@ Const
   IC_CHARS = 168;
   { Loisirs : Test de conduite (VOITURE.PAS) }
   IC_VOITURE = 169;
+  { Loisirs : Flight, simulateur de vol (APPS/FLIGHT.PAS, depot AVIONIX) }
+  IC_FLIGHT = 170;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1679,7 +1681,7 @@ Begin
         Dummy := NewItem(V, IC_FOLDER, OB_GAMES, 'Jeux', '');
         Dummy := NewItem(V, IC_FOLDER, OB_MMFOLDER, 'Multimedia', '');
         If FileExists('C:\ASTROMAN.EXE') Or FileExists('C:\REVES.EXE') Or
-           FileExists('C:\VOITURE.EXE') Then
+           FileExists('C:\VOITURE.EXE') Or FileExists('C:\FLIGHT.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_LEISURE, 'Loisirs', '');
         If FileExists('C:\ASTRO.EXE') Or FileExists('C:\SIMUPLAN.EXE') Or FileExists('C:\CS3DA.EXE') Or
            FileExists('C:\ELEMENTS.EXE') Or FileExists('C:\CHEMDRAW.EXE') Or FileExists('C:\HISTORY.EXE') Or
@@ -1957,6 +1959,10 @@ Begin
           conducteur (VOITURE.PAS) }
         If FileExists('C:\VOITURE.EXE') Then
           Dummy := NewItem(V, IC_VOITURE, OB_GAME, 'Test de conduite', 'C:\VOITURE.EXE');
+        { Flight : simulateur de vol porte de FLIGHT.PAS du depot AVIONIX
+          (fiches C:\FLIGHT\*.FLT, modeles 3D C:\OPENVSP\*.VSP) }
+        If FileExists('C:\FLIGHT.EXE') Then
+          Dummy := NewItem(V, IC_FLIGHT, OB_GAME, 'Flight', 'C:\FLIGHT.EXE');
       End;
     VK_NETTOOLS :
       Begin
@@ -4705,6 +4711,22 @@ Begin
         GDisc(Hps, X + 16, Y + 15, 4, CLR_DARKGRAY);
         GDisc(Hps, X + 16, Y + 15, 2, CLR_RED);
         GBox(Hps, X + 15, Y + 27, X + 17, Y + 29, CLR_RED, DRO_FILL);
+      End;
+    IC_FLIGHT :
+      Begin
+        { Flight : avion blanc vu de dessus, le nez en haut, dans un ciel
+          bleu au-dessus d'une bande de terrain verte ; verriere bleue, feux
+          de position rouge (aile gauche) et vert (aile droite) }
+        FBox(Hps, X + 2, Y + 3, X + 29, Y + 29, CLR_CYAN, CLR_BLACK);
+        GBox(Hps, X + 3, Y + 4, X + 28, Y + 7, CLR_DARKGREEN, DRO_FILL);
+        GBox(Hps, X + 3, Y + 8, X + 28, Y + 8, CLR_GREEN, DRO_FILL);
+        FBox(Hps, X + 5, Y + 17, X + 26, Y + 20, CLR_WHITE, CLR_DARKGRAY);
+        FBox(Hps, X + 11, Y + 8, X + 20, Y + 10, CLR_WHITE, CLR_DARKGRAY);
+        FBox(Hps, X + 14, Y + 7, X + 17, Y + 26, CLR_WHITE, CLR_DARKGRAY);
+        GBox(Hps, X + 15, Y + 27, X + 16, Y + 27, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 15, Y + 21, X + 16, Y + 24, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 5, Y + 18, X + 6, Y + 19, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 25, Y + 18, X + 26, Y + 19, CLR_GREEN, DRO_FILL);
       End;
     IC_GAMESTAT :
       Begin

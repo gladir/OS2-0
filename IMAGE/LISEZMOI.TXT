@@ -25,7 +25,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE, ARRAYP.EXE,
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
-              FRACTAL.EXE, VOITURE.EXE,
+              FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
               SIMUPLAN.EXE,
               CS3DA.EXE (et HUMAN.C3D, PHYSIO.CFG), ELEMENTS.EXE, CHEMDRAW.EXE,
@@ -155,6 +155,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC MAITMOTS.PAS                        -> MAITMOTS.EXE (Maitre des mots)
   OS2PC CHARS.PAS                           -> CHARS.EXE (Bataille de chars)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
+  OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -1497,6 +1498,36 @@ dessins et les sons sont imaginaires et fabriques par le programme.
     ecrit la cadence sur COM1, /TEST fait 13 essais sur COM1
     (acceleration, vitesse de pointe, rapports, credit, collisions,
     police, essence, rendu, conduite par l'ordinateur).
+
+Flight (FLIGHT.EXE ; source APPS\FLIGHT.PAS)
+--------------------------------------------
+Simulateur de vol FLIGHT.PAS du depot AVIONIX porte sur Presentation
+Manager, avec les menus et l'apparence d'OS/2 ; dossier Loisirs du bureau
+(icone d'un avion blanc dans le ciel). Tout le simulateur de la version
+DOS est garde : fiches d'avions, physique, pilote automatique, meteo,
+monde, moteur 3D, modeles OpenVSP, instruments, carte, langues.
+  - 222 avions : fiches .FLT dans C:\FLIGHT (ALBATROS, BLERIO11 et
+    HURRICAN sont raccourcis en 8.3), dessines d'apres leur modele .VSP
+    de C:\OPENVSP (OpenVSP, dossier Technologie) ;
+  - ecran d'accueil : le menu principal de la version DOS (avion,
+    aeroport, depart, heure, vent, meteo, detail, stabilisateur) ;
+  - menus d'OS/2 : Vol, Avion, Commandes, Options, Affichage, Aide ;
+    boites Choix de l'avion (liste, apercu 3D qui tourne, fiche
+    technique), Pause (Echap), Commandes (F1), Fiche technique, A propos ;
+  - vues : cockpit, exterieure, tour de controle, carte (V, M, [ et ],
+    Tab : aeroport de destination) ; pilote automatique (A) et decollage
+    automatique (menu Vol ou boite Pause) ;
+  - le vol avance a la minuterie de PM (une image toutes les 40 ms,
+    physique en sous-pas de 25 ms) et se fige quand un menu ou une boite
+    est ouvert ; dessin dans une image en memoire recopiee par
+    GpiDrawBits (seulement les bandes modifiees) ; vue 3D de 432 points
+    de haut pour que la fenetre tienne dans un ecran de 640 x 480 ;
+  - alarme de decrochage (880 Hz) jouee par MDM.DLL ;
+  - les options -maxscreen, -maxcolors, -gpu et -nogpu (Free Pascal et
+    Windows) sont retirees ;
+  - FLIGHT [/NOSOUND] ; FLIGHT /? (aide) ; FLIGHT /TEST fait 16 essais
+    sur COM1 (fiches, modeles 3D, roulage, decollage automatique, dessin
+    des quatre vues, tableau de bord, accueil, nuit et orage).
 
 Science (dossier Science du bureau)
 -----------------------------------
