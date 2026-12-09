@@ -3424,8 +3424,9 @@ Begin
     Else
     Begin
       P := 0;
-      For K := 1 To N + 1 Do
-        If S[K] = ' ' Then P := K;
+      For K := 2 To N + 1 Do
+        If (S[K] = ' ') And (K < Length(S)) Then
+          If (S[K + 1] <> '$') And Not ((S[K - 1] In ['0'..'9']) And (S[K + 1] In ['0'..'9'])) Then P := K;
       If P <= 1 Then P := N + 1;
       WrapL[NWrap] := Copy(S, 1, P - 1); Inc(NWrap);
       Delete(S, 1, P);
@@ -3474,7 +3475,7 @@ Var K, C, Tc, Yy, Cur_, R : LongInt; S, S2 : String;
     If Hi Then Rect(X + 6, Yy - 1, X + 189, Yy + 15, C_HILITE);
     FbText(X + 10, Yy, L, C_TEXT, 1);
     FbText(X + 186 - Length(T) * 8, Yy, T, C_TEXT, 1);
-    Yy := Yy + 17;
+    Yy := Yy + 16;
   End;
 Begin
   Rect(X + 4, Y + 4, X + 199, Y + 253, C_SHADOW);
@@ -3570,22 +3571,22 @@ Begin
   { proprietaire }
   If IsProp(I) Then
   Begin
-    Yy := Y + 206;
-    Rect(X + 6, Yy - 2, X + 189, Yy + 35, C_LGRAY);
+    Yy := Y + 211;
+    Rect(X + 6, Yy - 1, X + 189, Yy + 32, C_LGRAY);
     If Owner[I] >= 0 Then
     Begin
-      DrawPawn(X + 10, Yy + 2, PPawn[Owner[I]], PPawn[Owner[I]], 1);
+      DrawPawn(X + 10, Yy + 1, PPawn[Owner[I]], PPawn[Owner[I]], 1);
       FbText(X + 30, Yy, FitText(PName[Owner[I]], 19), C_TEXT, 1);
       If Mort[I] <> 0 Then S2 := 'HYPOTH'#144'QU'#144'E'
       Else If (SqKind[I] = SK_UTIL) Then S2 := 'Loyer : ' + IStr(RentOf(I, 1)) + ' x d'#130's'
       Else S2 := 'Loyer : ' + MStr(RentOf(I, 7));
       If Mort[I] <> 0 Then R := C_RED Else R := C_TEXT;
-      FbText(X + 30, Yy + 17, S2, R, 1);
+      FbText(X + 30, Yy + 16, S2, R, 1);
     End
     Else
     Begin
       FbText(X + 12, Yy, ' ' + #133 + ' vendre', C_TEXT, 1);
-      FbText(X + 12, Yy + 17, ' Prix : ' + MStr(SqPrice[I]), C_TEXT, 1);
+      FbText(X + 12, Yy + 16, ' Prix : ' + MStr(SqPrice[I]), C_TEXT, 1);
     End;
   End;
 End;
@@ -3717,12 +3718,13 @@ End;
 { ==================================================================== }
 
 Const
-  NBtn = 6;
-  BtnX : Array[0..5] Of LongInt = (2, 104, 2, 104, 2, 104);
-  BtnY : Array[0..5] Of LongInt = (283, 283, 309, 309, 335, 335);
-  BtnCap : Array[0..5] Of String[16] = ('Lancer les d'#130's', 'Fin du tour', 'Construire', 'Hypoth'#138'ques',
-    #144'changer', 'Journal');
-  RowH = 42; RowY0 = 20;
+  NBtn = 5;
+  BtnX : Array[0..4] Of LongInt = (2, 2, 104, 2, 104);
+  BtnY : Array[0..4] Of LongInt = (269, 295, 295, 321, 321);
+  BtnW : Array[0..4] Of LongInt = (199, 97, 97, 97, 97);
+  BtnCap : Array[0..4] Of String[16] = ('Lancer les d'#130's', 'Fin du tour', 'Construire', 'Hypoth'#138'ques',
+    #144'changer');
+  RowH = 38; RowY0 = 20;
 
 Function HumanTurn : Boolean;
 Begin
@@ -3734,31 +3736,30 @@ Begin
   Case B Of
     0 : BtnOn := HumanTurn And (Phase = PH_START);
     1 : BtnOn := HumanTurn And (Phase = PH_END);
-    2, 3, 4 : BtnOn := HumanTurn And ((Phase = PH_START) Or (Phase = PH_END));
   Else
-    BtnOn := True;
+    BtnOn := HumanTurn And ((Phase = PH_START) Or (Phase = PH_END));
   End;
 End;
 
 Procedure PanelButton(B : LongInt);
-Var X, Y, C : LongInt;
+Var X, Y, C, W : LongInt;
 Begin
-  X := BtnX[B]; Y := BtnY[B];
-  Rect(X, Y, X + 97, Y + 22, C_BTN);
+  X := BtnX[B]; Y := BtnY[B]; W := BtnW[B];
+  Rect(X, Y, X + W, Y + 22, C_BTN);
   If BtnHot = B Then
   Begin
-    Bevel(X, Y, X + 97, Y + 22, C_BTND, C_BTNL);
-    Box(X - 1, Y - 1, X + 98, Y + 23, C_BLACK);
+    Bevel(X, Y, X + W, Y + 22, C_BTND, C_BTNL);
+    Box(X - 1, Y - 1, X + W + 1, Y + 23, C_BLACK);
   End
   Else
   Begin
-    Bevel(X, Y, X + 97, Y + 22, C_BTNL, C_BLACK);
-    Bevel(X + 1, Y + 1, X + 96, Y + 21, C_BTN, C_BTND);
+    Bevel(X, Y, X + W, Y + 22, C_BTNL, C_BLACK);
+    Bevel(X + 1, Y + 1, X + W - 1, Y + 21, C_BTN, C_BTND);
   End;
   If BtnOn(B) Then C := C_BLACK Else C := C_BTND;
   If (B = 0) And BtnOn(0) And (PJail[Cur] <> 0) Then
-    FbCenter(X + 49, Y + 4, 'Tenter double', C)
-  Else FbCenter(X + 49, Y + 4, BtnCap[B], C);
+    FbCenter(X + W Div 2 + 1, Y + 4, 'Tenter un double', C)
+  Else FbCenter(X + W Div 2 + 1, Y + 4, BtnCap[B], C);
 End;
 
 Procedure RenderPanel;
@@ -3786,17 +3787,17 @@ Begin
     Rect(2, Y + 1, PW - 3, Y + RowH - 2, C);
     Bevel(2, Y + 1, PW - 3, Y + RowH - 2, C_WHITE, C_DGRAY);
     If (K = Cur) And (Phase <> PH_OVER) And (PBroke[K] = 0) Then Box(1, Y, PW - 2, Y + RowH - 1, C_BLACK);
-    DrawPawn(4, Y + 7, PPawn[K], PPawn[K], 2);
+    DrawPawn(4, Y + 5, PPawn[K], PPawn[K], 2);
     If PBroke[K] <> 0 Then
     Begin
-      FbText(36, Y + 3, FitText(PName[K], 13), C_DGRAY, 1);
-      SmText(36, Y + 24, 'FAILLITE - ' + IStr(PRank[K]) + 'E PLACE', C_DRED, 1);
+      FbText(36, Y + 2, FitText(PName[K], 13), C_DGRAY, 1);
+      SmText(36, Y + 22, 'FAILLITE - ' + IStr(PRank[K]) + 'E PLACE', C_DRED, 1);
       Continue;
     End;
-    FbText(36, Y + 3, FitText(PName[K], 12), C_BLACK, 1);
+    FbText(36, Y + 2, FitText(PName[K], 12), C_BLACK, 1);
     S := MStr(PCash[K]);
     If PCash[K] < 100 Then C := C_RED Else C := C_DGREEN;
-    FbText(PW - 6 - Length(S) * 8, Y + 3, S, C, 1);
+    FbText(PW - 6 - Length(S) * 8, Y + 2, S, C, 1);
     { carte des proprietes (dans l'ordre du plateau) }
     X := 36; N := 0;
     For I := 0 To 39 Do
@@ -3807,18 +3808,18 @@ Begin
         Else Q := C_DGRAY;
         If Owner[I] = K Then
         Begin
-          Rect(X, Y + 21, X + 4, Y + 28, Q);
+          Rect(X, Y + 19, X + 4, Y + 25, Q);
           If Mort[I] <> 0 Then
           Begin
-            Pix(X + 1, Y + 23, C_WHITE); Pix(X + 3, Y + 23, C_WHITE); Pix(X + 2, Y + 25, C_WHITE);
-            Pix(X + 1, Y + 27, C_WHITE); Pix(X + 3, Y + 27, C_WHITE);
+            Pix(X + 1, Y + 20, C_WHITE); Pix(X + 3, Y + 20, C_WHITE); Pix(X + 2, Y + 22, C_WHITE);
+            Pix(X + 1, Y + 24, C_WHITE); Pix(X + 3, Y + 24, C_WHITE);
           End;
-          If Bld[I] = 5 Then Rect(X + 1, Y + 29, X + 3, Y + 30, C_HOTEL)
-          Else If Bld[I] > 0 Then Rect(X + 1, Y + 29, X + 3, Y + 30, C_HOUSE);
+          If Bld[I] = 5 Then Rect(X, Y + 26, X + 4, Y + 27, C_HOTEL)
+          Else If Bld[I] > 0 Then Rect(X + 1, Y + 26, X + 3, Y + 27, C_HOUSE);
         End
         Else
         Begin
-          Box(X, Y + 21, X + 4, Y + 28, C_MID);
+          Box(X, Y + 19, X + 4, Y + 25, C_MID);
         End;
         X := X + 6; Inc(N);
       End;
@@ -3830,32 +3831,32 @@ Begin
     Else
       S := 'ORDINATEUR DIFFICILE';
     End;
-    SmText(36, Y + 33, S, C_DGRAY, 1);
+    SmText(36, Y + 30, S, C_DGRAY, 1);
     X := PW - 6;
     If PJail[K] <> 0 Then
     Begin
       X := X - SmWidth('PRISON');
-      SmText(X, Y + 33, 'PRISON', C_RED, 1);
+      SmText(X, Y + 30, 'PRISON', C_RED, 1);
       X := X - 4;
     End;
     If JailCards(K) > 0 Then
     Begin
-      Rect(X - 9, Y + 31, X - 1, Y + 38, C_BLACK);
-      Rect(X - 8, Y + 32, X - 2, Y + 37, C_ORANGE);
-      SmText(X - 6, Y + 33, 'S', C_WHITE, 1);
+      Rect(X - 9, Y + 28, X - 1, Y + 35, C_BLACK);
+      Rect(X - 8, Y + 29, X - 2, Y + 34, C_ORANGE);
+      SmText(X - 6, Y + 30, 'S', C_WHITE, 1);
     End;
   End;
   { actions }
-  Y := RowY0 + MaxP * RowH + 2;
-  Rect(0, Y, PW - 1, Y + 1, C_DGRAY);
+  Y := RowY0 + MaxP * RowH;
+  Rect(0, Y, PW - 1, Y, C_DGRAY);
   If (Phase = PH_OVER) Then S := 'Partie termin'#130'e'
   Else If Phase = PH_NONE Then S := ''
   Else If HumanTurn Then S := #133' vous, ' + PName[Cur]
   Else S := 'Au tour de ' + PName[Cur];
-  FbText(4, Y + 3, FitText(S, 25), C_BLACK, 1);
+  FbText(4, Y + 2, FitText(S, 25), C_BLACK, 1);
   For K := 0 To NBtn - 1 Do PanelButton(K);
   { case choisie ou survolee }
-  Y := 361;
+  Y := 349;
   Rect(2, Y, PW - 3, PH - 2, C_WHITE);
   Bevel(2, Y, PW - 3, PH - 2, C_DGRAY, C_WHITE);
   I := HoverCell;
@@ -3868,8 +3869,8 @@ Begin
     If IsProp(I) Then
     Begin
       S := 'Prix ' + MStr(SqPrice[I]);
-      If SqKind[I] = SK_LOT Then S := S + ', maison ' + MStr(HouseCost(I));
-      FbText(12, Y + 18, FitText(S, 23), C_SHADOW, 1);
+      If SqKind[I] = SK_LOT Then S := S + ' (m. ' + MStr(HouseCost(I)) + ')';
+      FbText(12, Y + 20, FitText(S, 23), C_SHADOW, 1);
       If Owner[I] < 0 Then S := #133' vendre'
       Else
       Begin
@@ -3878,9 +3879,9 @@ Begin
         Else If Bld[I] = 5 Then S := S + ', h'#147'tel'
         Else If Bld[I] > 0 Then S := S + ', ' + IStr(Bld[I]) + ' m.';
       End;
-      FbText(12, Y + 32, FitText(S, 23), C_SHADOW, 1);
+      FbText(12, Y + 37, FitText(S, 23), C_SHADOW, 1);
     End
-    Else If SqKind[I] = SK_TAX Then FbText(12, Y + 18, 'Payez ' + MStr(SqPrice[I]), C_SHADOW, 1);
+    Else If SqKind[I] = SK_TAX Then FbText(12, Y + 20, 'Payez ' + MStr(SqPrice[I]), C_SHADOW, 1);
   End;
 End;
 
@@ -3889,7 +3890,7 @@ Var K : LongInt;
 Begin
   BtnAt := -1;
   For K := 0 To NBtn - 1 Do
-    If (X >= BtnX[K]) And (X <= BtnX[K] + 97) And (Y >= BtnY[K]) And (Y <= BtnY[K] + 22) Then BtnAt := K;
+    If (X >= BtnX[K]) And (X <= BtnX[K] + BtnW[K]) And (Y >= BtnY[K]) And (Y <= BtnY[K] + 22) Then BtnAt := K;
 End;
 
 { ==================================================================== }
@@ -4145,7 +4146,11 @@ Begin
     Off := Off + Length(S) + 1;
   End;
   WrW(LongInt(@DtB), Off); WrW(LongInt(@DtB) + 2, 0); WrW(LongInt(@DtB) + 4, 850); WrW(LongInt(@DtB) + 6, 14);
-  WrW(LongInt(@DtB) + 8, 1); WrW(LongInt(@DtB) + 10, $FFFF); WrW(LongInt(@DtB) + 12, 0);
+  { focus initial : le bouton par defaut, s'il y en a un }
+  L := $FFFF;
+  For K := DN - 1 DownTo 1 Do
+    If (DCls[K] = WCC_BUTTON) And ((DSt[K] And BS_DEFAULT) <> 0) Then L := K;
+  WrW(LongInt(@DtB) + 8, 1); WrW(LongInt(@DtB) + 10, L); WrW(LongInt(@DtB) + 12, 0);
 End;
 
 { outils pour les controles de la boite ouverte }
@@ -4240,8 +4245,8 @@ Procedure ManageInfo;
 Var Ix, Sq, W : LongInt; S : String;
 Begin
   Ix := DLSel(ID_MLIST);
-  SetTxt(ID_MCASH, 'Argent : ' + MStr(PCash[DlgP]) + '    Banque : ' + IStr(HouseBank) + ' maisons, ' +
-         IStr(HotelBank) + ' h'#147'tels');
+  SetTxt(ID_MCASH, 'Argent : ' + MStr(PCash[DlgP]) + '. Banque : ' + IStr(HouseBank) + ' maisons, ' +
+         IStr(HotelBank) + ' h'#147'tels.');
   If (Ix < 0) Or (Ix >= LstN) Then
   Begin
     SetTxt(ID_MINFO, 'Choisissez une propri'#130't'#130' dans la liste.');
@@ -4420,6 +4425,7 @@ Begin
               TrB := TrPart[0];
               TradeFillB;
               SetTxt(ID_TCA, '0'); SetTxt(ID_TCB, '0');
+              SetTxt(ID_TSTAT, 'Cochez ce que vous donnez et ce que vous demandez, puis Proposer.');
             End;
           DK_JAIL :
             Begin
@@ -4669,13 +4675,13 @@ Begin
   If Mode = 0 Then DlgNew('Constructions - ' + PName[P], 470, 312)
   Else DlgNew('Hypoth'#138'ques et ventes - ' + PName[P], 470, 312);
   DText('Vos propri'#130't'#130's :', 8, 6, 280, 16, 98);
-  DList(8, 24, 290, 228, ID_MLIST);
+  DList(8, 24, 290, 212, ID_MLIST);
   DText('', 306, 24, 156, 132, ID_MINFO);
   DButton('~Construire', 306, 162, 156, ID_MBUILD, False);
   DButton('~Vendre un b'#131'timent', 306, 192, 156, ID_MSELL, False);
   DButton('~Hypoth'#130'quer', 306, 222, 156, ID_MMORT, False);
   DButton('~Lever l''hypoth'#138'que', 306, 252, 156, ID_MLIFT, False);
-  DText('', 8, 260, 290, 16, ID_MCASH);
+  DText('', 8, 240, 290, 34, ID_MCASH);
   DButton('Fermer', 186, 282, 100, DID_OK, True);
   DlgKind := DK_MANAGE;
   Dummy := DlgRun;
@@ -4885,24 +4891,23 @@ End;
 Function NewGameDlg : Boolean;
 Var K, R : LongInt;
 Begin
-  DlgNew('Nouvelle partie d''Immopolis', 456, 330);
-  DText('Joueur', 8, 8, 60, 16, 90);
-  DText('Type', 40, 8, 100, 16, 91);
-  DText('Nom', 212, 8, 100, 16, 92);
+  DlgNew('Nouvelle partie d''Immopolis', 520, 330);
+  DText('Type de joueur', 36, 8, 160, 16, 91);
+  DText('Nom', 208, 8, 100, 16, 92);
   DText('Pion', 344, 8, 100, 16, 93);
   For K := 0 To MaxP - 1 Do
   Begin
-    DText(IStr(K + 1) + '.', 12, 32 + K * 30, 20, 16, 80 + K);
-    DCombo(40, 28 + K * 30, 164, ID_TYPE + K);
-    DEntry('', 212, 29 + K * 30, 124, ID_NAME + K, 16);
-    DCombo(344, 28 + K * 30, 104, ID_PAWN + K);
+    DText(IStr(K + 1) + '.', 10, 32 + K * 30, 20, 16, 80 + K);
+    DCombo(34, 28 + K * 30, 164, ID_TYPE + K);
+    DEntry('', 208, 29 + K * 30, 128, ID_NAME + K, 16);
+    DCombo(344, 28 + K * 30, 168, ID_PAWN + K);
   End;
-  DText('Limite :', 8, 216, 70, 16, 94);
-  DCombo(80, 212, 160, ID_LIMIT);
+  DText('Limite :', 10, 216, 70, 16, 94);
+  DCombo(84, 212, 160, ID_LIMIT);
   DText('Chaque joueur re'#135'oit 1 500 $. Avec une limite, le joueur le plus riche gagne quand elle est atteinte.',
-        8, 244, 440, 40, 95);
-  DButton('~Commencer', 120, 294, 100, DID_OK, True);
-  DButton('Annuler', 236, 294, 100, DID_CANCEL, False);
+        10, 244, 500, 40, 95);
+  DButton('~Commencer', 148, 294, 100, DID_OK, True);
+  DButton('Annuler', 272, 294, 100, DID_CANCEL, False);
   DlgKind := DK_NEW;
   R := DlgRun;
   NewGameDlg := R = DID_OK;
@@ -5386,7 +5391,7 @@ End;
 Procedure ShowRules;
 Begin
   ViewClr;
-  ViewAdd('IMMOPOLIS - R'#138'GLES DU JEU');
+  ViewAdd('R'#138'gles du jeu d''Immopolis');
   ViewAdd('');
   ViewAdd('But : rester le dernier joueur solvable, ou '#136'tre le plus riche quand la limite choisie (temps ou tours) est atteinte.');
   ViewAdd('');
@@ -5420,7 +5425,7 @@ End;
 Procedure ShowKeys;
 Begin
   ViewClr;
-  ViewAdd('COMMANDES');
+  ViewAdd('Commandes d''Immopolis');
   ViewAdd('');
   ViewAdd('Espace : lancer les d'#130's, ou continuer apr'#138's une carte.');
   ViewAdd('Entr'#130'e : terminer le tour.');
@@ -5445,7 +5450,7 @@ Begin
   ViewClr;
   For D := 0 To 1 Do
   Begin
-    ViewAdd('CARTES ' + UpStr(DeckName(D)) + ' (16)');
+    ViewAdd('Cartes ' + DeckName(D) + ' (16)');
     ViewAdd('');
     For K := 0 To 15 Do ViewAdd(IStr(K + 1) + '. ' + CardText(D, K, 0) + ' ' + CardText(D, K, 1));
     ViewAdd('');
@@ -5679,7 +5684,7 @@ Begin
         If PJail[Cur] <> 0 Then S := PName[Cur] + ' (en prison) : Espace pour tenter un double.'
         Else S := PName[Cur] + ' : lancez les d'#130's (Espace).';
       PH_CARD : S := PName[Cur] + ' : Espace pour appliquer la carte.';
-      PH_END : S := PName[Cur] + ' : construire (C), hypoth'#138'ques (H), '#130'changer (E) ou fin du tour (Entr'#130'e).';
+      PH_END : S := 'Fin du tour : Entr'#130'e.  C : construire, H : hypoth'#130'quer, E : '#130'changer.';
     Else
       S := PName[Cur] + ' joue...';
     End;
@@ -5940,7 +5945,7 @@ Begin
     Refresh;
     If Not BtnOn(B) Then
     Begin
-      If B = 5 Then Command(CM_JOURNAL) Else Dummy := MyTurn(False);
+      Dummy := MyTurn(False);
       Exit;
     End;
     PlaySnd(SN_CLICK);
@@ -5950,7 +5955,6 @@ Begin
       2 : Command(CM_BUILD);
       3 : Command(CM_MORT);
       4 : Command(CM_TRADE);
-      5 : Command(CM_JOURNAL);
     End;
   End;
 End;

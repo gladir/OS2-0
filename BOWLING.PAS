@@ -3743,6 +3743,7 @@ Begin
   Res[0] := 0; Res[1] := 0;
   Rc := DosExecPgm(LongInt(@FailBuf), 64, 4, LongInt(@ArgBuf), 0, LongInt(@Res), Z2(P));
   If Rc <> 0 Then Dummy := Ask('Statistiques de jeu (GAMESTAT.EXE) introuvable.', GameName, MB_OK Or MB_WARNING);
+  WasActive := 0;
 End;
 
 Procedure PadStatus;
@@ -4305,8 +4306,11 @@ Begin
   End;
   If WasActive = 0 Then
   Begin
+    { retour dans la fenetre (apres une autre application) : le clavier
+      revient a l'allee }
     WasActive := 1;
     LastMs := NowMs;
+    Dummy := WinSetFocus(HWND_DESKTOP, Client);
     Redraw;
     Exit;
   End;
