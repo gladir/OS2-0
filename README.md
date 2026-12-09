@@ -666,6 +666,7 @@ Comme OS/2 Warp 3, le bureau a un dossier <b>Jeux</b> avec cinquante-huit jeux d
 <img width="640" height="480" alt="OS2-Zero : Les bulles du marsien, la soucoupe atterrit sur l'immeuble au début du niveau" src="IMAGE/MARSIEN_SOUCOUPE.png" />
 <img width="640" height="480" alt="OS2-Zero : Les bulles du marsien, niveau 5 (le toit-terrasse), la soucoupe aspire un prisonnier" src="IMAGE/MARSIEN_NIVEAU.png" />
 <img width="640" height="480" alt="OS2-Zero : Les bulles du marsien, menu Options" src="IMAGE/MARSIEN_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : dossier Jeux avec Maître des mots" src="IMAGE/MAITMOTS0.png" />
 <img width="640" height="480" alt="OS2-Zero : Maître des mots, partie en cours, une lettre glissée sur la grille" src="IMAGE/MAITMOTS1.png" />
 <img width="640" height="480" alt="OS2-Zero : Maître des mots, le Maître propose un coup" src="IMAGE/MAITMOTS2.png" />
 <img width="640" height="480" alt="OS2-Zero : Maître des mots, choix de la lettre du joker" src="IMAGE/MAITMOTS3.png" />
@@ -2999,6 +3000,7 @@ Le dossier <b>Outils réseau</b> contient la <b>Messagerie Telegram</b> (TELEGRA
 
 Essais dans QEMU (carte e1000, caméra USB émulée) : la clé d'autorisation est créée avec un vrai centre de données de Telegram (DC2, par HTTPS à travers un mandataire), l'heure du serveur est lue et la boîte du numéro de téléphone s'ouvre ; un api_id inventé est refusé par Telegram (API_ID_INVALID) ; les photos JPEG et les vidéos MP4 produites par le programme ont été vérifiées par des décodeurs indépendants ; le calcul SRP donne le même résultat qu'une mise en œuvre de référence. La connexion à un compte réel demande l'api_id de l'utilisateur.
 
+<img width="640" height="480" alt="OS2-Zero : dossier Outils réseau avec la Messagerie Telegram et TCP/IP" src="IMAGE/TELEGRAM0.png" />
 <img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, fenêtre principale" src="IMAGE/TELEGRAM1.png" />
 <img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, Paramètres de connexion" src="IMAGE/TELEGRAM2.png" />
 <img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, connexion : numéro de téléphone" src="IMAGE/TELEGRAM3.png" />
