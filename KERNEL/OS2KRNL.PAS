@@ -21372,7 +21372,14 @@ Begin
         IsDosFile := False;
     End;
   End
-  Else IsDosFile := Ext = '.COM';
+  Else If Ext = '.COM' Then IsDosFile := True
+  Else
+    { .EXE sans en-tete MZ : comme MS-DOS, une image .COM renommee (jeux
+      des annees 1980, ex. un PCMAN.EXE de 1982) ; un module OS/2 nu (LX,
+      LE, NE, PE sans talon) n'en est pas un }
+    IsDosFile := (Got >= 2) And Not
+      (((B[0] = $4C) And ((B[1] = $58) Or (B[1] = $45))) Or
+       ((B[1] = $45) And ((B[0] = $4E) Or (B[0] = $50))));
   If H <> INVALID_HANDLE Then CloseHandle(H);
 End;
 
