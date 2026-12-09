@@ -23,7 +23,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               LIGHTS.EXE, LUNAR.EXE, BOSTON.EXE, CANNONBA.EXE, BINGO.EXE,
               CRAPS.EXE, ROULETTE.EXE, XIANGQI.EXE, TTT3D.EXE, PATIENCE.EXE,
               PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE, ARRAYP.EXE,
-              MARSIEN.EXE,
+              MARSIEN.EXE, MAITMOTS.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE,
               ASTRO.EXE,
@@ -36,7 +36,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               WORDIUM.EXE, MONSTER.GAT, LETTRE.PDF, EXCELSIO.EXE, BUDGET.XLC,
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
-              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE,
+              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TCPCFG.EXE,
               VIRTUAL.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
               CLOCHE.WAV,
@@ -151,6 +151,8 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC LODERUNN.PAS                        -> LODERUNN.EXE (Coureur de filons)
   OS2PC ARRAYP.PAS                          -> ARRAYP.EXE (Casse-tete de fleches)
   OS2PC MARSIEN.PAS                         -> MARSIEN.EXE (Les bulles du marsien)
+  OS2PC MAITMOTS.PAS                        -> MAITMOTS.EXE (Maitre des mots)
+  OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
   OS2PC APPS\REVES.PAS                      -> REVES.EXE (Onirologie)
@@ -1835,6 +1837,17 @@ traditionnels, composant Jeux de l'installation) :
   ennemis sont a bord. Cinq niveaux originaux, ennemis faches apres une
   minute, demonstration. Realisation originale d'OS2-Zero. /SEED:n,
   /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
+  Maitre des mots (MAITMOTS.EXE) : jeu de mots croises contre
+  l'ordinateur, dans le genre de Word Master. Grille de 15 x 15 cases
+  avec cases bonus (LD, LT, MD, MT), sac de 102 lettres (2 jokers),
+  chevalet de 7 lettres en bas de la fenetre. Glisser les lettres sur la
+  grille (ou les taper au clavier), puis Jouer. Chaque proposition
+  refusee coute un essai (3 par tour) ; le Maitre (F8) montre le
+  meilleur coup 3 fois par partie. Echanger (F6), Passer (F7).
+  Dictionnaire de 311 494 mots (an-array-of-french-words, licence MIT)
+  ecrit dans le source par TOOLS/MKDICO.PY. Ordinateur facile, moyen ou
+  difficile. Trophees dans GAMERS.DLL. /SEED:n, /NOSOUND, /AUTO
+  (demonstration), /TEST (COM1).
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
@@ -2256,6 +2269,42 @@ Suivant (Alt+Gauche, Alt+Droite), Haut, Accueil, Actualiser (F5),
 historique (Ctrl+H), signets dans OS2.INI (Ctrl+D, Ctrl+B), recherche
 dans la page, copie et enregistrement, aide (F1).
   OS2PC APPS\GOPHERCL.PAS                   -> GOPHERCL.EXE
+
+Messagerie Telegram (TELEGRAM.EXE, dossier Outils reseau)
+---------------------------------------------------------
+Client Telegram pour un vrai compte (source APPS\TELEGRAM.PAS, un seul
+fichier), aux menus et boites grises d'OS/2. Le programme parle
+directement aux serveurs de Telegram avec le protocole MTProto 2.0
+(cle d'autorisation Diffie-Hellman, AES-256 IGE, SHA-1/256/512, RSA),
+par TCP ou HTTPS (TLS32.DLL), avec un mandataire HTTP facultatif.
+Telegram n'accepte que les programmes enregistres : creez votre propre
+application sur https://my.telegram.org (API development tools) et
+entrez api_id et api_hash dans Options, Parametres de connexion (gardes
+dans OS2.INI). Fichier, Connexion : numero de telephone, code recu, mot
+de passe de la validation en deux etapes (SRP) au besoin ; session
+chiffree dans C:\TELEGRAM\SESSION.DAT. Conversations, messages,
+photos recues, envoi d'images. Camera USB (CAMERA.DLL) : photo JPEG,
+message video de 10 s au plus (H.264 dans du MP4) et message video
+rond (240 x 240). Pas d'appels video en direct. Journal du protocole
+dans Options. Schema TL de Telegram ecrit dans le source par
+TOOLS/MKTL.PY. TELEGRAM /TEST [mandataire] : essais sur COM1.
+  OS2PC APPS\TELEGRAM.PAS                   -> TELEGRAM.EXE
+
+Configuration TCP/IP (TCPCFG.EXE, dossier Outils reseau)
+--------------------------------------------------------
+Dans le dossier Outils reseau, l'icone TCP/IP ouvre le carnet
+Configuration TCP/IP (comme celui d'OS/2 Warp 4). Pages : Reseau
+(interface lan0, activer, DHCP ou adresse fixe avec masque), Routage
+(passerelle, table des routes), Noms d'hotes (nom, domaine, DNS
+principal et secondaire, fichier HOSTS), General (pilote : automatique,
+E1000, PCNET, ENA, XENNET, NONE), Demarrage (Serveur Web, SSH et Bureau
+a distance lances par RUN=) et Etat. Appliquer ecrit les lignes SET IP_...
+de CONFIG.SYS et met la configuration en service sans redemarrer ; le
+pilote et les serveurs changent au prochain demarrage. Demarre du
+CD-ROM, OS2-Zero garde les reglages pour la session seulement.
+TCPIP32.DLL lit aussi IP_DNS2, IP_DOMAIN, HOSTNAME, IP_INTERFACE=OFF et
+le fichier HOSTS (%ETC%\HOSTS, C:\HOSTS, D:\HOSTS) avant le DNS ; PING
+127.0.0.1 repond. TCPCFG /PAGE:n ; TCPCFG /TEST : essais sur COM1.
 
 Serveur Web (WEBSRV.EXE, dossier Outils reseau)
 -----------------------------------------------

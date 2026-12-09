@@ -250,6 +250,10 @@ REM Client Gopher (Outils reseau) : Gopher RFC 1436, menus, textes, recherches, 
 ECHO == Client Gopher (OS2PC : APPS\GOPHERCL.PAS, Gopher RFC 1436, signets)
 ..\BUILD\OS2PC -Q ..\APPS\GOPHERCL.PAS ..\BUILD\CD\GOPHERCL.EXE
 IF NOT EXIST ..\BUILD\CD\GOPHERCL.EXE GOTO ERREUR
+REM Messagerie Telegram (Outils reseau) : MTProto 2.0 en Pascal, vrai compte, photos et videos de la camera USB
+ECHO == Messagerie Telegram (OS2PC : APPS\TELEGRAM.PAS, MTProto 2.0, camera)
+..\BUILD\OS2PC -Q ..\APPS\TELEGRAM.PAS ..\BUILD\CD\TELEGRAM.EXE
+IF NOT EXIST ..\BUILD\CD\TELEGRAM.EXE GOTO ERREUR
 REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=dossier'), ADODB, PDO btrieve:)
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE

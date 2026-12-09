@@ -230,6 +230,9 @@ Const
   IC_CAMERA = 161;
   { Jeux : Globule blanc (GLOBULE.PAS) et Statistiques de jeu (GAMESTAT.PAS) }
   IC_GLOBULE = 162; IC_GAMESTAT = 163;
+  { Outils reseau : Messagerie Telegram (APPS/TELEGRAM.PAS) et
+    Configuration TCP/IP (TCPCFG.PAS) ; Jeux : Maitre des mots (MAITMOTS.PAS) }
+  IC_TELEGRAM = 164; IC_TCPCFG = 165; IC_MAITMOTS = 166;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1555,7 +1558,7 @@ Begin
   GameGenre := 0;
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D ') > 0 Then GameGenre := 2
-  Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP ') > 0 Then GameGenre := 3
+  Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS ') > 0 Then GameGenre := 3
   Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO ') > 0 Then GameGenre := 5;
@@ -1684,7 +1687,8 @@ Begin
         If FileExists('C:\FTPCLI.EXE') Or FileExists('C:\SSHCLI.EXE') Or FileExists('C:\MSTSC.EXE') Or
            FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Or FileExists('C:\RDPSRV.EXE') Or
            FileExists('C:\SSHSRV.EXE') Or FileExists('C:\IRCCLI.EXE') Or
-           FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Then
+           FileExists('C:\NNTPCLI.EXE') Or FileExists('C:\GOPHERCL.EXE') Or
+           FileExists('C:\TELEGRAM.EXE') Or FileExists('C:\TCPCFG.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_NETTOOLS, 'Outils r'#130'seau', '');
         { Outils IA : Python 3, Sumy et l'Agent conversationnel }
         If FileExists('C:\PYTHON3.EXE') Or FileExists('C:\SUMY.EXE') Or FileExists('C:\AGENTIA.EXE') Then
@@ -1846,6 +1850,10 @@ Begin
         If FileExists('C:\SOCCER.EXE') Then Dummy := NewItem(V, IC_SOCCER, OB_GAME, 'Soccer', 'C:\SOCCER.EXE');
         If FileExists('C:\747.EXE') Then Dummy := NewItem(V, IC_LOTO747, OB_GAME, '7/47', 'C:\747.EXE');
         If FileExists('C:\ANAGRAM.EXE') Then Dummy := NewItem(V, IC_ANAGRAM, OB_GAME, 'Anagramme', 'C:\ANAGRAM.EXE');
+        { Maitre des mots : mots croises contre l'ordinateur, essais limites
+          (MAITMOTS.PAS) }
+        If FileExists('C:\MAITMOTS.EXE') Then
+          Dummy := NewItem(V, IC_MAITMOTS, OB_GAME, 'Ma'#140'tre des mots', 'C:\MAITMOTS.EXE');
         If FileExists('C:\1942.EXE') Then Dummy := NewItem(V, IC_AVIA1942, OB_GAME, 'Aviation de 1942', 'C:\1942.EXE');
         If FileExists('C:\KENO.EXE') Then Dummy := NewItem(V, IC_KENO, OB_GAME, 'Keno', 'C:\KENO.EXE');
         If FileExists('C:\LODERUNN.EXE') Then
@@ -1962,6 +1970,14 @@ Begin
           signets, APPS/GOPHERCL.PAS) }
         If FileExists('C:\GOPHERCL.EXE') Then
           Dummy := NewItem(V, IC_GOPHERCL, OB_GAME, 'Client Gopher', 'C:\GOPHERCL.EXE');
+        { Messagerie Telegram (MTProto 2.0 avec un vrai compte : conversations,
+          photos, messages video de la camera USB, APPS/TELEGRAM.PAS) }
+        If FileExists('C:\TELEGRAM.EXE') Then
+          Dummy := NewItem(V, IC_TELEGRAM, OB_GAME, 'Messagerie Telegram', 'C:\TELEGRAM.EXE');
+        { Configuration TCP/IP (carnet a la Warp 4 : adresse fixe ou DHCP,
+          routage, DNS, HOSTS, pilote, serveurs au demarrage, TCPCFG.PAS) }
+        If FileExists('C:\TCPCFG.EXE') Then
+          Dummy := NewItem(V, IC_TCPCFG, OB_GAME, 'TCP/IP', 'C:\TCPCFG.EXE');
         { Outlink : courriel (POP3, IMAP, SMTP), calendrier et contacts ; le
           meme programme que l'objet du dossier Productivite (OUTLINK.PAS) }
         If OutlinkPath <> '' Then Dummy := NewItem(V, IC_OUTLINK, OB_GAME, 'Outlink', OutlinkPath);
@@ -4576,6 +4592,61 @@ Begin
         GLn(Hps, X + 21, Y + 16, X + 29, Y + 16, CLR_DARKGREEN); GLn(Hps, X + 25, Y + 12, X + 25, Y + 20, CLR_DARKGREEN);
         GLn(Hps, X + 22, Y + 13, X + 28, Y + 19, CLR_DARKGREEN); GLn(Hps, X + 22, Y + 19, X + 28, Y + 13, CLR_DARKGREEN);
         GDisc(Hps, X + 25, Y + 16, 2, CLR_GREEN);
+      End;
+    IC_TELEGRAM :
+      Begin
+        { Messagerie Telegram : bulle de conversation cyan et avion de
+          papier blanc qui s'envole en haut a droite, trace pointillee }
+        FBox(Hps, X + 1, Y + 8, X + 20, Y + 24, CLR_CYAN, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 8, X + 2, Y + 3, CLR_BLACK);
+        GLn(Hps, X + 2, Y + 3, X + 9, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 8, X + 8, Y + 8, CLR_CYAN);
+        GLn(Hps, X + 4, Y + 13, X + 12, Y + 13, CLR_DARKBLUE);
+        GLn(Hps, X + 4, Y + 17, X + 10, Y + 17, CLR_DARKBLUE);
+        For K := 0 To 10 Do
+          GLn(Hps, X + 30, Y + 29, X + 10 + K, Y + 22 - (K * 9) Div 10, CLR_WHITE);
+        For K := 6 To 10 Do
+          GLn(Hps, X + 30, Y + 29, X + 10 + K, Y + 22 - (K * 9) Div 10, CLR_PALEGRAY);
+        GLn(Hps, X + 30, Y + 29, X + 10, Y + 22, CLR_DARKBLUE);
+        GLn(Hps, X + 30, Y + 29, X + 20, Y + 13, CLR_DARKBLUE);
+        GLn(Hps, X + 10, Y + 22, X + 20, Y + 13, CLR_DARKBLUE);
+        GLn(Hps, X + 30, Y + 29, X + 16, Y + 18, CLR_DARKBLUE);
+        For K := 0 To 2 Do GDisc(Hps, X + 21 + K * 3, Y + 6 + K * 2, 0, CLR_DARKGRAY);
+      End;
+    IC_TCPCFG :
+      Begin
+        { carnet blanc a spirale avec onglet cyan, reseau bleu : trois
+          ordinateurs relies a un concentrateur, paquet rouge sur un lien }
+        FBox(Hps, X + 5, Y + 2, X + 27, Y + 29, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 27, Y + 20, X + 30, Y + 25, CLR_CYAN, DRO_FILL);
+        For K := 0 To 5 Do
+          GLn(Hps, X + 2, Y + 5 + K * 4, X + 7, Y + 5 + K * 4, CLR_DARKGRAY);
+        GLn(Hps, X + 11, Y + 23, X + 16, Y + 15, CLR_DARKBLUE);
+        GLn(Hps, X + 22, Y + 23, X + 16, Y + 15, CLR_DARKBLUE);
+        GLn(Hps, X + 16, Y + 15, X + 16, Y + 8, CLR_DARKBLUE);
+        FBox(Hps, X + 8, Y + 22, X + 14, Y + 27, CLR_CYAN, CLR_BLACK);
+        FBox(Hps, X + 19, Y + 22, X + 25, Y + 27, CLR_CYAN, CLR_BLACK);
+        FBox(Hps, X + 13, Y + 4, X + 19, Y + 9, CLR_CYAN, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 15, 2, CLR_BLUE);
+        GDisc(Hps, X + 19, Y + 19, 1, CLR_RED);
+      End;
+    IC_MAITMOTS :
+      Begin
+        { Maitre des mots : coin de grille (cases MT rouge, MD rose, LT
+          bleue), mot MOT en lettres jaunes, chevalet de bois en bas }
+        FBox(Hps, X + 1, Y + 11, X + 30, Y + 30, CLR_WHITE, CLR_BLACK);
+        For K := 1 To 4 Do GLn(Hps, X + 1 + K * 6, Y + 12, X + 1 + K * 6, Y + 29, CLR_PALEGRAY);
+        For K := 1 To 2 Do GLn(Hps, X + 2, Y + 11 + K * 6, X + 29, Y + 11 + K * 6, CLR_PALEGRAY);
+        GBox(Hps, X + 2, Y + 25, X + 6, Y + 29, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 20, Y + 25, X + 24, Y + 29, CLR_PINK, DRO_FILL);
+        GBox(Hps, X + 26, Y + 12, X + 29, Y + 16, CLR_BLUE, DRO_FILL);
+        For K := 0 To 2 Do FBox(Hps, X + 4 + K * 8, Y + 17, X + 10 + K * 8, Y + 24, CLR_YELLOW, CLR_BROWN);
+        GLn(Hps, X + 5, Y + 18, X + 5, Y + 23, CLR_BLACK); GLn(Hps, X + 9, Y + 18, X + 9, Y + 23, CLR_BLACK);
+        GLn(Hps, X + 5, Y + 23, X + 7, Y + 21, CLR_BLACK); GLn(Hps, X + 7, Y + 21, X + 9, Y + 23, CLR_BLACK);
+        FBox(Hps, X + 14, Y + 18, X + 16, Y + 23, CLR_YELLOW, CLR_BLACK);
+        GLn(Hps, X + 21, Y + 23, X + 25, Y + 23, CLR_BLACK); GLn(Hps, X + 23, Y + 23, X + 23, Y + 18, CLR_BLACK);
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 4, CLR_BROWN, DRO_FILL);
+        For K := 0 To 4 Do FBox(Hps, X + 2 + K * 6, Y + 4, X + 6 + K * 6, Y + 9, CLR_YELLOW, CLR_BROWN);
       End;
     IC_GAMESTAT :
       Begin
