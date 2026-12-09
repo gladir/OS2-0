@@ -565,7 +565,7 @@ Var
   NLeft, NCheeseGot, NCat, Level : LongInt;
   { acteurs : 0 la souris, 1..NCat les chats }
   AX, AY, ADX, ADY, AProg, ALen, AFace, AStep, AWait, ACaught, AKind, OldPX, OldPY : Array[0..MaxCat] Of LongInt;
-  DistOk, Want, CurD, DogT, DogLen, Chain, PopT, PopX, PopY, ReadyAuto, AutoDoorT, TitleT : LongInt;
+  AutoIdle, AutoLeft, DistOk, Want, CurD, DogT, DogLen, Chain, PopT, PopX, PopY, ReadyAuto, AutoDoorT, TitleT : LongInt;
   PopS : String;
   { partie }
   State, StT, Score, Best, Lives, LivesLost, Paused, Speed, CatLevel, AutoAll, SoundOn, TestMode, Seed, Tick : LongInt;
@@ -1272,10 +1272,11 @@ Begin
 End;
 
 { recherche en largeur : Bfs (distance) et FirstD (premiere direction
-  prise depuis une source) ; Avoid : ne pas entrer dans les cases a moins
-  de trois pas d'un chat (DistC) }
+  prise depuis une source) ; Avoid : n'entrer que dans les cases ou la
+  souris arrive nettement avant le chat le plus proche (DistC, AvML pas
+  par case pour la souris, AvCL pour les chats) }
 Var
-  BfsHead, BfsTail : LongInt;
+  BfsHead, BfsTail, AvML, AvCL : LongInt;
 
 Procedure BfsInit;
 Var C : LongInt;
@@ -1308,7 +1309,7 @@ Begin
       Begin
         N := C + DirY[D] * MW + DirX[D];
         If Bfs[N] <= Bfs[C] + 1 Then Continue;
-        If (Avoid <> 0) And (DistC[N] <= 2) Then Continue;
+        If (Avoid <> 0) And ((Bfs[C] + 1) * AvML + 10 >= DistC[N] * AvCL) Then Continue;
         Bfs[N] := Bfs[C] + 1;
         If FirstD[C] < 0 Then FirstD[N] := D Else FirstD[N] := FirstD[C];
         BfsQ[BfsTail] := N;
@@ -1332,7 +1333,7 @@ Var K : LongInt;
 Begin
   BfsInit;
   For K := 1 To NCat Do
-    If ACaught[K] = 0 Then BfsAdd(CellOf(K));
+    If (ACaught[K] = 0) Or (DogT <= 0) Then BfsAdd(CellOf(K));
   BfsGo(0);
   Move(Bfs, DistC, SizeOf(DistC));
 End;
@@ -1634,7 +1635,7 @@ Begin
   If (State = S_PLAY) Or (State = S_READY) Or (State = S_DEAD) Or (State = S_WON) Then
     If (Score > 0) Or (GameMs > 5000) Then Report(2);
   Score := 0; Lives := 3; LivesLost := 0; Paused := 0; GameMs := 0; Medal := 0; Reported := 0;
-  NextLife := 10000; AutoDoorT := 0;
+  NextLife := 10000; AutoDoorT := 0; AutoIdle := 0; AutoLeft := -1;
   Level := N;
   GmId := -1;
   If (FnGmStart <> 0) And (AutoAll = 0) And (TestMode = 0) Then GmId := DllCall(FnGmStart, Z(GameName), 0, 0, 0);
@@ -1860,12 +1861,114 @@ End;
 { Demonstration : l'ordinateur dirige la souris                         }
 { ==================================================================== }
 
+{ culs-de-sac (portes comprises) : on retire tour a tour les cases qui
+  n'ont qu'une sortie ; DeadD est ensuite le nombre de pas jusqu'a la
+  sortie (0 pour une case d'une boucle) }
+Var
+  DeadD, DegA : Array[0..NCell - 1] Of LongInt;
+
+Procedure CalcDead;
+Var C, D, N, It, NC, K : LongInt;
+Begin
+  For C := 0 To NCell - 1 Do
+  Begin
+    DeadD[C] := 0; DegA[C] := 0;
+    If Tile[C] = T_FLOOR Then
+      For D := 0 To 3 Do
+        If Not Blocked(C Mod MW, C Div MW, D) Then Inc(DegA[C]);
+  End;
+  It := 0;
+  Repeat
+    Inc(It);
+    NC := 0;
+    For C := 0 To NCell - 1 Do
+      If (Tile[C] = T_FLOOR) And (DeadD[C] = 0) And (DegA[C] <= 1) Then
+      Begin
+        BfsQ[NC] := C;
+        Inc(NC);
+      End;
+    For K := 0 To NC - 1 Do
+    Begin
+      C := BfsQ[K];
+      DeadD[C] := It;
+      For D := 0 To 3 Do
+        If Not Blocked(C Mod MW, C Div MW, D) Then
+        Begin
+          N := C + DirY[D] * MW + DirX[D];
+          If DeadD[N] = 0 Then Dec(DegA[N]);
+        End;
+    End;
+  Until (NC = 0) Or (It > 80);
+  { distance a la sortie du cul-de-sac (la case de boucle la plus proche) }
+  BfsInit;
+  For C := 0 To NCell - 1 Do
+    If (Tile[C] = T_FLOOR) And (DeadD[C] = 0) Then BfsAdd(C);
+  BfsGo(0);
+  For C := 0 To NCell - 1 Do
+    If Tile[C] = T_FLOOR Then DeadD[C] := MinI(Bfs[C], 12);
+End;
+
+{ place sure autour de la souris : nombre de cases qu'elle atteint bien
+  avant les chats (recherche en largeur avec Avoid) }
+Function SafeRoom(P : LongInt) : LongInt;
+Var C, N : LongInt;
+Begin
+  CatDist;
+  BfsInit; BfsAdd(P); BfsGo(1);
+  N := 0;
+  For C := 0 To NCell - 1 Do
+    If Bfs[C] < 9999 Then Inc(N);
+  SafeRoom := N;
+End;
+
+{ une miette, un fromage ou un os atteignable depuis P (portes comprises) }
+Function FoodReach(P : LongInt) : Boolean;
+Var C : LongInt;
+Begin
+  FoodReach := True;
+  BfsInit; BfsAdd(P); BfsGo(0);
+  For C := 0 To NCell - 1 Do
+    If (Item[C] <> I_NONE) And (Bfs[C] < 9999) Then Exit;
+  FoodReach := False;
+End;
+
+{ essai d'une bascule (Opt 0..2 : une couleur, 3 : la porte la plus
+  proche), annulee ensuite ; rend la place sure obtenue }
+Function TryDoors(P, Opt : LongInt) : LongInt;
+Var I, R : LongInt;
+Begin
+  If Opt = 3 Then
+  Begin
+    I := NearestDoor;
+    If I < 0 Then
+    Begin
+      TryDoors := -1;
+      Exit;
+    End;
+    DoorH[I] := 1 - DoorH[I];
+    R := SafeRoom(P);
+    DoorH[I] := 1 - DoorH[I];
+  End
+  Else
+  Begin
+    For I := 0 To NDoor - 1 Do
+      If DoorC[I] = Opt Then DoorH[I] := 1 - DoorH[I];
+    R := SafeRoom(P);
+    For I := 0 To NDoor - 1 Do
+      If DoorC[I] = Opt Then DoorH[I] := 1 - DoorH[I];
+  End;
+  TryDoors := R;
+End;
+
 Procedure AutoThink;
-Var P, C, K, D, Bd, Bv, V, Tgt, TD, I, Old, Near, X, Y : LongInt; Moving : Boolean;
+Var P, C, K, D, Bd, Bv, V, Tgt, TD, Old, Near, X, Y, R0, R, BestO, BestR : LongInt; Moving : Boolean;
 Begin
   Moving := (ADX[0] <> 0) Or (ADY[0] <> 0);
   If Moving And (AProg[0] + 1 < ALen[0]) And (AProg[0] <> ALen[0] Div 2) Then Exit;
   If Moving Then P := (AY[0] + ADY[0]) * MW + AX[0] + ADX[0] Else P := AY[0] * MW + AX[0];
+  If DogT > 0 Then AvML := DogStepLen Else AvML := MouseLen;
+  AvCL := LevCatLen[Level Mod NLev];
+  If CatLevel = 0 Then Inc(AvCL, 2) Else If CatLevel = 2 Then Dec(AvCL);
   CatDist;
   Near := DistC[P];
   { en chemin : un chat arrive sur la case visee, demi-tour }
@@ -1876,27 +1979,57 @@ Begin
   End;
   If Moving And (AProg[0] + 1 < ALen[0]) Then Exit;
   X := P Mod MW; Y := P Div MW;
-  { une porte a portee entre la souris et un chat proche }
-  If AutoDoorT > 0 Then Dec(AutoDoorT);
-  If (DogT <= 0) And (Near <= 5) And (AutoDoorT = 0) Then
+  { les portes : si un chat approche, la bascule qui laisse le plus de
+    place sure a la souris (une couleur, ou la porte la plus proche) }
+  If AutoDoorT > 0 Then Dec(AutoDoorT, ALen[0]);
+  If (DogT <= 0) And (Near <= 7) And (AutoDoorT <= 0) Then
   Begin
-    I := NearestDoor;
-    If I >= 0 Then
+    R0 := SafeRoom(P);
+    BestO := -1; BestR := R0;
+    For K := 0 To 3 Do
     Begin
-      Old := Near;
-      DoorH[I] := 1 - DoorH[I];
-      CatDist;
-      V := DistC[P];
-      DoorH[I] := 1 - DoorH[I];
-      If V >= Old + 3 Then
+      R := TryDoors(P, K);
+      If R > BestR Then
       Begin
-        ToggleDoor(I);
-        PlaySnd(SN_DOOR);
-        AutoDoorT := 30;
+        BestR := R; BestO := K;
       End;
-      CatDist;
-      Near := DistC[P];
     End;
+    If (BestO >= 0) And (BestR >= R0 + 6) And ((BestR >= R0 * 3 Div 2) Or (R0 < 25)) Then
+    Begin
+      If BestO = 3 Then ToggleDoor(NearestDoor) Else
+        For K := 0 To NDoor - 1 Do
+          If DoorC[K] = BestO Then ToggleDoor(K);
+      PlaySnd(SN_DOOR);
+      AutoDoorT := 40;
+    End;
+    CatDist;
+    Near := DistC[P];
+  End;
+  { plus rien a manger de ce cote : rouvrir un passage }
+  If NLeft <> AutoLeft Then
+  Begin
+    AutoLeft := NLeft; AutoIdle := 0;
+  End
+  Else Inc(AutoIdle, ALen[0]);
+  If (AutoIdle > 300) And (DogT <= 0) Then
+  Begin
+    AutoIdle := 0;
+    If Not FoodReach(P) Then
+      For K := 0 To 2 Do
+      Begin
+        For C := 0 To NDoor - 1 Do
+          If DoorC[C] = K Then DoorH[C] := 1 - DoorH[C];
+        V := Ord(FoodReach(P));
+        For C := 0 To NDoor - 1 Do
+          If DoorC[C] = K Then DoorH[C] := 1 - DoorH[C];
+        If V <> 0 Then
+        Begin
+          ToggleColor(K);
+          Break;
+        End;
+      End;
+    CatDist;
+    Near := DistC[P];
   End;
   Tgt := -1; TD := -1;
   If DogT > 30 Then
@@ -1913,25 +2046,37 @@ Begin
           Bv := Bfs[C]; Tgt := C;
         End;
       End;
-    If Tgt >= 0 Then TD := FirstD[Tgt];
+    If (Tgt >= 0) And (Bv * DogStepLen < DogT) Then TD := FirstD[Tgt];
   End;
   If TD < 0 Then
   Begin
-    { souris : l'objet le plus proche par un chemin loin des chats ; l'os d'abord si un chat approche }
+    { souris : l'objet le plus proche par un chemin sur, avec une marge a
+      l'arrivee (pour ressortir d'un cul-de-sac) ; l'os d'abord si un chat
+      approche ; sans objet sur, la case la plus sure }
+    CalcDead;
     BfsInit; BfsAdd(P); BfsGo(1);
-    Bv := 9999;
+    Bv := 9999; Bd := -1; Old := -999999;
     For C := 0 To NCell - 1 Do
-      If (Item[C] <> I_NONE) And (Bfs[C] > 0) And (Bfs[C] < 9999) Then
+      If (Bfs[C] > 0) And (Bfs[C] < 9999) Then
       Begin
-        V := Bfs[C];
-        If (Item[C] = I_BONE) And (Near <= 6) Then V := V Div 3
-        Else If (Item[C] = I_BONE) And (DogT > 0) Then V := V + 40;
-        If V < Bv Then
+        V := MinI(DistC[C], 40) * AvCL - Bfs[C] * AvML;
+        If V - DeadD[C] * 3 * AvML > Old Then
         Begin
-          Bv := V; Tgt := C;
+          Old := V - DeadD[C] * 3 * AvML; Bd := C;
+        End;
+        If (Item[C] <> I_NONE) And ((V >= (4 + 2 * DeadD[C]) * AvML) Or (Item[C] = I_BONE)) Then
+        Begin
+          V := Bfs[C];
+          If (Item[C] = I_BONE) And (Near <= 7) Then V := V Div 3
+          Else If (Item[C] = I_BONE) And (DogT > 0) Then V := V + 40;
+          If V < Bv Then
+          Begin
+            Bv := V; Tgt := C;
+          End;
         End;
       End;
-    If Tgt >= 0 Then TD := FirstD[Tgt];
+    If Tgt >= 0 Then TD := FirstD[Tgt]
+    Else If Bd >= 0 Then TD := FirstD[Bd];
   End;
   If TD < 0 Then
   Begin
@@ -2049,7 +2194,7 @@ Begin
   SetPal(C_CHE, $FAD23C); SetPal(C_CHED, $BE8C14); SetPal(C_CHEH, $AA7814);
   SetPal(C_BONE, $F0EBD7); SetPal(C_BONED, $786E5A); SetPal(C_EYE, $96E63C);
   For K := 0 To 15 Do SetPal(C_CAT + K, CatPal[K]);
-  SetPal(C_SCF, $4C64E0); SetPal(C_SCS, $2C3CA8); SetPal(C_SCC, $B4C8FF); SetPal(C_SCW, $F0F0FF);
+  SetPal(C_SCF, $7890FF); SetPal(C_SCS, $4458D0); SetPal(C_SCC, $B4C8FF); SetPal(C_SCW, $F0F0FF);
   SetPal(C_DOOR, $E03C30); SetPal(C_DOOR + 1, $F0D030); SetPal(C_DOOR + 2, $40C040);
   SetPal(C_DOORD, $701810); SetPal(C_DOORD + 1, $806810); SetPal(C_DOORD + 2, $186018);
   SetPal(C_DOORL, $FF9080); SetPal(C_DOORL + 1, $FFF4A0); SetPal(C_DOORL + 2, $A0F0A0);
@@ -2214,7 +2359,7 @@ Begin
   FbText(PX0 + 6, 44, 'RECORD', C_DIM, 1);
   LcdBox(61, Pad7(Best), C_LCDT);
   FbText(PX0 + 6, 86, 'NIVEAU', C_DIM, 1);
-  FbText(PX0 + PW - 8 - 40, 86, IStr(Level + 1) + '/' + IStr(NLev), C_TEXT, 1);
+  FbText(PX0 + PW - 6 - Length(IStr(Level + 1) + '/' + IStr(NLev)) * 8, 86, IStr(Level + 1) + '/' + IStr(NLev), C_TEXT, 1);
   FbText(PX0 + 6, 102, LevName[Level], C_TEXT, 1);
   FbText(PX0 + 6, 124, 'VIES', C_DIM, 1);
   MapBase;
@@ -3211,7 +3356,16 @@ Begin
   AutoAll := 0;
   NewGame(N);
   State := S_PLAY; StT := 0;
-  For K := 1 To NCat Do AWait[K] := 30000;
+  For K := 1 To NCat Do
+  Begin
+    AWait[K] := 30000; ACaught[K] := 1;
+  End;
+End;
+
+{ un chat d'essai entre en jeu }
+Procedure Wake(K : LongInt);
+Begin
+  AWait[K] := 0; ACaught[K] := 0;
 End;
 
 Procedure Steps(N : LongInt);
@@ -3300,7 +3454,7 @@ Begin
   { 3. deplacements et regles }
   TestStart(0);
   S0 := Score;
-  Walk(0, 40);
+  Walk(0, 300);
   If (AX[0] <> 26) Or (AY[0] <> 1) Then Bad('la souris s''arrete en ' + IStr(AX[0]) + ',' + IStr(AY[0]));
   If Score - S0 < 250 Then Bad('miettes : ' + IStr(Score - S0) + ' points');
   TestStart(0);
@@ -3313,15 +3467,15 @@ Begin
   If DogT <= 0 Then Bad('l''os ne change pas la souris en chien');
   PlaceActor(0, 1, 17); Want := -1; CurD := -1;
   For K := 1 To NCat Do PlaceActor(K, 2 + K * 3, 17);
-  AWait[1] := 0; ACaught[1] := 0;
+  Wake(1);
   PlaceActor(1, AX[0], AY[0]);
   S0 := Score; GameStep;
   If (ACaught[1] = 0) Or (Score - S0 < 200) Then Bad('le chien n''attrape pas le chat (' + IStr(Score - S0) + ')');
-  AWait[2] := 0; PlaceActor(2, AX[0], AY[0]);
+  Wake(2); PlaceActor(2, AX[0], AY[0]);
   S0 := Score; GameStep;
   If Score - S0 < 400 Then Bad('deuxieme chat : ' + IStr(Score - S0));
   DogT := 0; Chain := 0;
-  AWait[3] := 0; ACaught[3] := 0; PlaceActor(3, AX[0], AY[0]);
+  Wake(3); PlaceActor(3, AX[0], AY[0]);
   N := Lives;
   GameStep;
   If State <> S_DEAD Then Bad('le chat n''attrape pas la souris');
@@ -3332,20 +3486,20 @@ Begin
   { 4. passage en sens contraire : un chat et la souris qui se croisent se touchent }
   TestStart(0);
   PlaceActor(0, 5, 1); StartMove(0, 0, MouseLen); CurD := 0;
-  AWait[1] := 0; PlaceActor(1, 7, 1); AFace[1] := 1; StartMove(1, 1, 9);
+  Wake(1); PlaceActor(1, 7, 1); AFace[1] := 1; StartMove(1, 1, 9);
   For K := 1 To 10 Do
     If State = S_PLAY Then GameStep;
   If State <> S_DEAD Then Bad('la souris et le chat se croisent sans se toucher');
   { fin de partie }
   TestStart(0);
-  Lives := 1; AWait[1] := 0; PlaceActor(1, AX[0], AY[0]);
+  Lives := 1; Wake(1); PlaceActor(1, AX[0], AY[0]);
   GameStep; Steps(80);
   If State <> S_OVER Then Bad('pas de fin de partie sans vie (etat ' + IStr(State) + ')');
   Verdict('collisions en se croisant, fin de partie');
   { 5. les chats poursuivent la souris, une porte les arrete }
   CatLevel := 2;
   TestStart(9);
-  AWait[1] := 0; N := 0;
+  Wake(1); N := 0;
   For K := 1 To 1500 Do
   Begin
     GameStep;
@@ -3361,7 +3515,7 @@ Begin
   { une porte (fictive) couchee en (1,11) ferme la colonne 1 : le chat qui
     poursuit la souris ne passe jamais de (1,11) a (1,12) }
   PlaceActor(0, 1, 13); Want := -1; CurD := -1;
-  AWait[1] := 0; PlaceActor(1, 1, 10); AFace[1] := 2;
+  Wake(1); PlaceActor(1, 1, 10); AFace[1] := 2;
   DoorAt[11 * MW + 1] := 1; DoorH[0] := 1;
   X := CellOf(1);
   For K := 1 To 400 Do
@@ -3420,8 +3574,15 @@ Begin
     K := 0;
     While (K < 12000) And (State <> S_OVER) And (State <> S_END) Do
     Begin
+      C := State;
       GameStep;
       Inc(K);
+      If (C = S_PLAY) And (State = S_DEAD) Then
+      Begin
+        S := '  DBG mort pas ' + IStr(K) + ' souris ' + IStr(AX[0]) + ',' + IStr(AY[0]) + ' d' + IStr(ADX[0]) + IStr(ADY[0]) + ' p' + IStr(AProg[0]) + ' want ' + IStr(Want) + ' chien ' + IStr(DogT);
+        For X := 1 To NCat Do S := S + ' | ' + IStr(AX[X]) + ',' + IStr(AY[X]) + ' d' + IStr(ADX[X]) + IStr(ADY[X]) + ' p' + IStr(AProg[X]) + ' w' + IStr(AWait[X]);
+        Log(S);
+      End;
     End;
     Inc(Games);
     Tot := Tot + Score;

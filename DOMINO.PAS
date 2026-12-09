@@ -1077,7 +1077,7 @@ End;
 Procedure Face(X, Y, C, V : LongInt; Rot : Boolean);
 Begin
   FX := X; FY := Y; FC := C; FRot := Rot;
-  FO[0] := (C + 2) Div 4; FO[1] := (C - 1) Div 2; FO[2] := C - 1 - FO[0];
+  FO[0] := C Div 4; FO[1] := (C - 1) Div 2; FO[2] := C - 1 - FO[0];
   Case V Of
     1 : FP(1, 1);
     2 : Begin FP(0, 0); FP(2, 2); End;
@@ -1683,6 +1683,19 @@ End;
 { Deroulement                                                           }
 { ==================================================================== }
 
+{ les bouts en clair : "au 6 ou au 4", ou "au 6" s'ils sont egaux }
+Function EndsTxt : String;
+Begin
+  If LeftEnd = RightEnd Then EndsTxt := 'au ' + IStr(LeftEnd)
+  Else EndsTxt := 'au ' + IStr(LeftEnd) + ' ou au ' + IStr(RightEnd);
+End;
+
+Function NiTxt : String;
+Begin
+  If LeftEnd = RightEnd Then NiTxt := 'pas au ' + IStr(LeftEnd)
+  Else NiTxt := 'ni au ' + IStr(LeftEnd) + ' ni au ' + IStr(RightEnd);
+End;
+
 Procedure HumanMsg;
 Var S : String;
 Begin
@@ -1699,13 +1712,15 @@ Begin
   End;
   If CanPlay(SH) Then
   Begin
-    If G.NewT >= 0 Then S := 'Le domino pioch' + #130 + ' va. ' Else S := 'Votre tour. ';
-    Msg := S + 'Cliquez un domino qui va au ' + IStr(LeftEnd) + ' ou au ' + IStr(RightEnd) + ' (fl' + #138 +
-           'ches et Entr' + #130 + 'e).';
+    If G.NewT >= 0 Then
+      Msg := 'Le domino pioch' + #130 + ' va : posez-le (' + EndsTxt + ').'
+    Else
+      Msg := 'Votre tour. Cliquez un domino qui va ' + EndsTxt + ' (fl' + #138 +
+             'ches et Entr' + #130 + 'e).';
   End
   Else If (Variant = 0) And (G.BN > 0) Then
-    Msg := 'Aucun domino ne va au ' + IStr(LeftEnd) + ' ni au ' + IStr(RightEnd) + ' : piochez (P ou bouton Piocher).'
-  Else Msg := 'Aucun domino ne va au ' + IStr(LeftEnd) + ' ni au ' + IStr(RightEnd) + ' : passez (P ou bouton Passer).';
+    Msg := 'Aucun domino ne va ' + NiTxt + ' : piochez (P ou bouton Piocher).'
+  Else Msg := 'Aucun domino ne va ' + NiTxt + ' : passez (P ou bouton Passer).';
 End;
 
 Procedure PushUndo;
@@ -2013,7 +2028,7 @@ Procedure ChooseMsg;
 Var S : String;
 Begin
   If ChE = 0 Then S := 'gauche' Else S := 'droite';
-  Msg := 'Ce domino va aux deux bouts : cliquez la place voulue (fl' + #138 + 'ches, Entr' + #130 + 'e ; bout ' + S + ').';
+  Msg := 'Ce domino va aux deux bouts : cliquez la place voulue (fl' + #138 + 'ches, Entr' + #130 + 'e).';
 End;
 
 { le joueur choisit son domino I }
@@ -2029,8 +2044,7 @@ Begin
     Sel := -1;
     PlaySnd(SN_BAD);
     If (G.N = 0) And (G.OpenId >= 0) Then Msg := 'Il faut commencer par le domino le plus fort (le plus gros double).'
-    Else Msg := 'Le ' + IStr(TA[Id]) + '-' + IStr(TB[Id]) + ' ne va ni au ' + IStr(LeftEnd) + ' ni au ' +
-                IStr(RightEnd) + '.';
+    Else Msg := 'Le ' + IStr(TA[Id]) + '-' + IStr(TB[Id]) + ' ne va ' + NiTxt + '.';
     Touch;
     Exit;
   End;
@@ -2101,8 +2115,8 @@ Begin
   Sel := -1; LastC := -1;
   If Cur >= G.HN[SH] Then Cur := G.HN[SH] - 1;
   State := S_HUMAN;
-  HumanMsg;
-  Msg := 'Coup annul' + #130 + '. ' + Msg;
+  Msg := 'Coup annul' + #130 + ' : rejouez (un domino qui va ' + EndsTxt + ').';
+  If Not CanPlay(SH) Or (G.N = 0) Then HumanMsg;
   Touch;
 End;
 
@@ -2193,7 +2207,7 @@ Begin
     201..204 :
       Begin
         NextTarget := TargetVal[Id - CM_T0];
-        If (State = S_OVER) Or ((RoundNo <= 1) And (G.N = 0) And (PtsH + PtsC = 0)) Then Target := NextTarget
+        If (State = S_OVER) Or ((RoundNo <= 1) And (PtsH + PtsC = 0)) Then Target := NextTarget
         Else If NextTarget <> Target Then
           Msg := 'Partie en ' + IStr(NextTarget) + ' points : ' + #133 + ' partir de la prochaine partie.';
       End;
