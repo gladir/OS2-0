@@ -216,7 +216,7 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
 
 ## 10. L'architecture en bref (détails : application Architecture)
 
-`APPS/ARCHITEC.PAS` (dossier Système OS2-Zero) contient **23 schémas** de
+`APPS/ARCHITEC.PAS` (dossier Système OS2-Zero) contient **24 schémas** de
 l'architecture, relevés dans le code ; c'est la référence d'ensemble. Les
 serveurs Web, SSH et Bureau à distance ont leurs propres schémas de protocole
 (menu Aide -> Architecture de WEBSRV, SSHSRV, RDPSRV). Points à connaître :
