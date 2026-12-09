@@ -372,7 +372,9 @@ Var
   LLen : LongInt;
   { recherches en largeur (demonstration, yeux) }
   BQ : Array[0..NCell] Of LongInt;
-  GD, HD, FDir : Array[0..NCell - 1] Of LongInt;
+  GD, HD, FDir, Par : Array[0..NCell - 1] Of LongInt;
+  SimP : Array[0..63] Of LongInt;
+  SimOn, SimI, SimLen, SimEn, SimS : LongInt;
   { GAMERS.DLL }
   GmMod, FnGmStart, FnGmEnd, FnGmAward, FnGmBest, FnGmPlayer, GmId : LongInt;
   { GAMEPAD.DLL }
@@ -1301,6 +1303,50 @@ End;
 
 { ----- glouton ----- }
 
+{ direction de la case A vers la case voisine B }
+Function DirBetween(A, B : LongInt) : LongInt;
+Begin
+  If B Div MW = A Div MW - 1 Then DirBetween := 2
+  Else If B Div MW = A Div MW + 1 Then DirBetween := 4
+  Else If B Mod MW = WrapC(A Mod MW + 1) Then DirBetween := 1
+  Else DirBetween := 3;
+End;
+
+{ simulation (demonstration) : le glouton suit le chemin SimP, puis
+  s'eloigne des poursuivants dangereux (sans faire demi-tour) }
+Procedure SimSteer(C, R : LongInt);
+Var D, G, N, Nc, Nr, Dx, Dy, V, Bv, Bd : LongInt;
+Begin
+  If (SimI < SimLen) And (SimP[SimI] = R * MW + C) Then
+  Begin
+    If SimI + 1 < SimLen Then HWant := DirBetween(SimP[SimI], SimP[SimI + 1]);
+    Inc(SimI);
+    If SimI < SimLen Then Exit;
+  End;
+  If (SimI < SimLen) Or ((SimI = 0) And (R * MW + C = SimS)) Then Exit;
+  Bv := -1; Bd := HDir;
+  For D := 1 To 4 Do
+    If (D <> Opp(HDir)) And Passable(C + DirX[D], R + DirY[D], 0) Then
+    Begin
+      Nc := C + DirX[D]; Nr := R + DirY[D];
+      V := 1000000;
+      For G := 0 To 3 Do
+        If (GMode[G] = G_ACTIVE) And ((GFright[G] = 0) Or (FrightT < 20)) Then
+        Begin
+          Dx := AbsI(Nc - GX[G] Div TU);
+          If Dx > MW Div 2 Then Dx := MW - Dx;
+          Dy := Nr - GY[G] Div TU;
+          N := Dx * Dx + Dy * Dy;
+          If N < V Then V := N;
+        End;
+      If V > Bv Then
+      Begin
+        Bv := V; Bd := D;
+      End;
+    End;
+  HWant := Bd;
+End;
+
 Procedure StepHero;
 Var Sp, Dist, M, C, R : LongInt;
 Begin
@@ -1318,6 +1364,7 @@ Begin
     If AtCenter(HX, HY) Then
     Begin
       C := HX Div TU; R := HY Div TU;
+      If SimOn <> 0 Then SimSteer(C, R);
       { virage memorise : pris des qu'il est possible }
       If (HWant <> 0) And Passable(C + DirX[HWant], R + DirY[HWant], 0) Then HDir := HWant;
       If (HDir = 0) Or Not Passable(C + DirX[HDir], R + DirY[HDir], 0) Then
@@ -1564,12 +1611,6 @@ Begin
   Dec(Lives);
   CandyT := 0;
   If AutoAll <> 0 Then Inc(AiDeaths);
-  If (TestMode <> 0) And (AutoAll <> 0) Then
-    Log('DIAG mort : glouton ' + IStr(HX) + ',' + IStr(HY) + ' dir ' + IStr(HDir) + ' veut ' + IStr(HWant) + ' stop ' + IStr(HStop) +
-        ' peur ' + IStr(FrightT) + ' | ' + IStr(GX[0]) + ',' + IStr(GY[0]) + ' d' + IStr(GDir[0]) + ' m' + IStr(GMode[0]) + 'f' + IStr(GFright[0]) +
-        ' | ' + IStr(GX[1]) + ',' + IStr(GY[1]) + ' d' + IStr(GDir[1]) + ' m' + IStr(GMode[1]) + 'f' + IStr(GFright[1]) +
-        ' | ' + IStr(GX[2]) + ',' + IStr(GY[2]) + ' d' + IStr(GDir[2]) + ' m' + IStr(GMode[2]) + 'f' + IStr(GFright[2]) +
-        ' | ' + IStr(GX[3]) + ',' + IStr(GY[3]) + ' d' + IStr(GDir[3]) + ' m' + IStr(GMode[3]) + 'f' + IStr(GFright[3]));
   SetMsg('Attrap' + #130 + ' !');
   PlaySnd(SN_DIE);
   PadRumble(50000, 50000, 25);
@@ -1826,16 +1867,6 @@ Begin
         Begin
           GD[T] := 0; BQ[Tail] := T; Inc(Tail);
         End;
-        { la case suivante dans le sens du poursuivant (il ne recule pas) }
-        C := T Mod MW; R := T Div MW;
-        If Passable(C + DirX[GDir[G]], R + DirY[GDir[G]], 1) Then
-        Begin
-          T := (R + DirY[GDir[G]]) * MW + WrapC(C + DirX[GDir[G]]);
-          If GD[T] > 1 Then
-          Begin
-            GD[T] := 1; BQ[Tail] := T; Inc(Tail);
-          End;
-        End;
       End;
     End;
   While Head < Tail Do
@@ -1857,17 +1888,18 @@ Begin
 End;
 
 { evaluation d'une direction D depuis la case S : nombre de cases sures
-  atteignables (Reach) et distance de la cible la plus proche (TDist) }
+  atteignables (Reach), distance de la cible la plus proche (TDist) et
+  chemin jusqu'a elle (SimP) }
 Procedure AiEval(S, D, EnOk : LongInt; Var Reach, TDist : LongInt);
-Var K, G, Head, Tail, T, C, R, E, N, Nd, N1 : LongInt;
+Var K, G, Head, Tail, T, C, R, E, N, Nd, N1, TT, L : LongInt;
 Begin
-  Reach := 0; TDist := 9999;
+  Reach := 0; TDist := 9999; TT := -1; SimLen := 0;
   C := S Mod MW; R := S Div MW;
   If Not Passable(C + DirX[D], R + DirY[D], 0) Then Exit;
   N1 := (R + DirY[D]) * MW + WrapC(C + DirX[D]);
   If GD[N1] <= 3 Then Exit;
   For K := 0 To NCell - 1 Do HD[K] := -1;
-  HD[S] := 0; HD[N1] := 1;
+  HD[S] := 0; HD[N1] := 1; Par[N1] := S;
   Head := 0; Tail := 0;
   BQ[Tail] := N1; Inc(Tail);
   While Head < Tail Do
@@ -1877,13 +1909,17 @@ Begin
     If TDist = 9999 Then
     Begin
       If (Dot[T] = 1) Or ((Dot[T] = 2) And (EnOk <> 0)) Or ((CandyT > HD[T] * 5 + 10) And (T = CandyR * MW + CandyC)) Then
-        TDist := HD[T];
+      Begin
+        TDist := HD[T]; TT := T;
+      End;
       If (HD[T] <= 10) And (FrightT > HD[T] * 9 + 25) Then
         For G := 0 To 3 Do
           If (GMode[G] = G_ACTIVE) And (GFright[G] <> 0) And ((GY[G] Div TU) * MW + WrapC(GX[G] Div TU) = T) Then
-            TDist := MaxI(0, HD[T] - 6);
+          Begin
+            TDist := MaxI(0, HD[T] - 6); TT := T;
+          End;
     End;
-    If (Reach >= 40) And (TDist < 9999) Then Exit;
+    If (Reach >= 40) And (TDist < 9999) Then Break;
     C := T Mod MW; R := T Div MW;
     For E := 1 To 4 Do
       If Passable(C + DirX[E], R + DirY[E], 0) Then
@@ -1892,15 +1928,104 @@ Begin
         Nd := HD[T] + 1;
         If (HD[N] < 0) And (GD[N] > Nd + 2) Then
         Begin
-          HD[N] := Nd;
+          HD[N] := Nd; Par[N] := T;
           BQ[Tail] := N; Inc(Tail);
         End;
       End;
   End;
+  { chemin S -> cible (au plus 64 cases) ; sans cible : tout droit }
+  If TT < 0 Then TT := N1;
+  L := HD[TT];
+  If L > 64 Then L := 64;
+  SimLen := L;
+  T := TT;
+  While HD[T] > 64 Do T := Par[T];
+  K := HD[T] - 1;
+  While (K >= 0) And (T <> S) Do
+  Begin
+    SimP[K] := T;
+    T := Par[T];
+    Dec(K);
+  End;
+End;
+
+{ simulation de 60 pas : le glouton suit le chemin SimP apres avoir pris
+  la direction D ; les poursuivants suivent leurs regles. Faux si le
+  glouton est attrape. Tout l'etat est remis en place. }
+Function SimSafe(D : LongInt) : Boolean;
+Var SX_, SY_, SDir, SWant, SFace, SStop, SSlow, SAnim, SMoved, SFr, SMT, SMI, SCh, SLT, SNE, SEL, SSeed, SCombo : LongInt;
+    SGX, SGY, SGDir, SGMode, SGFr, SGRev : Array[0..3] Of LongInt;
+    K, G, Dx, Dy, Dead, T : LongInt;
+Begin
+  SX_ := HX; SY_ := HY; SDir := HDir; SWant := HWant; SFace := HFace; SStop := HStop; SSlow := HSlow; SAnim := HAnim;
+  SMoved := Moved; SFr := FrightT; SMT := ModeT; SMI := ModeIdx; SCh := Chase; SLT := LifeT; SNE := NoEatT;
+  SEL := EatenLife; SSeed := Seed; SCombo := Combo;
+  For G := 0 To 3 Do
+  Begin
+    SGX[G] := GX[G]; SGY[G] := GY[G]; SGDir[G] := GDir[G]; SGMode[G] := GMode[G]; SGFr[G] := GFright[G];
+    SGRev[G] := GRev[G];
+  End;
+  SimOn := 1; SimI := 0; SimEn := 0;
+  HWant := D;
+  Dead := 0;
+  For K := 1 To 60 Do
+  Begin
+    T := (HY Div TU) * MW + WrapC(HX Div TU);
+    If Dot[T] = 1 Then HSlow := 1;
+    If (Dot[T] = 2) And (SimEn = 0) Then
+    Begin
+      SimEn := 1;
+      If FrightSteps > 0 Then
+      Begin
+        FrightT := FrightSteps;
+        For G := 0 To 3 Do
+        Begin
+          If GMode[G] = G_ACTIVE Then GRev[G] := 1;
+          If (GMode[G] <> G_EYES) And (GMode[G] <> G_ENTER) Then GFright[G] := 1;
+        End;
+      End;
+    End;
+    StepHero;
+    For G := 0 To 3 Do
+      If GMode[G] = G_ACTIVE Then
+      Begin
+        Dx := AbsI(HX - GX[G]);
+        If Dx > MW * TU Div 2 Then Dx := MW * TU - Dx;
+        Dy := AbsI(HY - GY[G]);
+        If (Dx < 160) And (Dy < 160) Then
+        Begin
+          If (GFright[G] <> 0) And (FrightT > 8) Then GMode[G] := G_EYES Else Dead := 1;
+        End;
+      End;
+    If Dead <> 0 Then Break;
+    UpdateModes;
+    ReleaseGhosts;
+    For G := 0 To 3 Do StepGhost(G);
+    For G := 0 To 3 Do
+      If GMode[G] = G_ACTIVE Then
+      Begin
+        Dx := AbsI(HX - GX[G]);
+        If Dx > MW * TU Div 2 Then Dx := MW * TU - Dx;
+        Dy := AbsI(HY - GY[G]);
+        If (Dx < 160) And (Dy < 160) And Not ((GFright[G] <> 0) And (FrightT > 8)) Then Dead := 1;
+      End;
+    If Dead <> 0 Then Break;
+  End;
+  SimOn := 0;
+  HX := SX_; HY := SY_; HDir := SDir; HWant := SWant; HFace := SFace; HStop := SStop; HSlow := SSlow; HAnim := SAnim;
+  Moved := SMoved; FrightT := SFr; ModeT := SMT; ModeIdx := SMI; Chase := SCh; LifeT := SLT; NoEatT := SNE;
+  EatenLife := SEL; Seed := SSeed; Combo := SCombo;
+  For G := 0 To 3 Do
+  Begin
+    GX[G] := SGX[G]; GY[G] := SGY[G]; GDir[G] := SGDir[G]; GMode[G] := SGMode[G]; GFright[G] := SGFr[G];
+    GRev[G] := SGRev[G];
+  End;
+  SimSafe := Dead = 0;
 End;
 
 Procedure AiPilot;
-Var H, S, D, Back_, EnOk, Rch, Td, V, BestV, BestD, C, R, N, Bv : LongInt;
+Var H, S, D, Back_, EnOk, Rch, Td, BestD, C, R, N, Bv, K, J, Tmp : LongInt;
+    Vd, Od : Array[0..3] Of LongInt;
 Begin
   DangerMap;
   H := (HY Div TU) * MW + WrapC(HX Div TU);
@@ -1910,45 +2035,60 @@ Begin
   Begin
     S := AheadCell(HX, HY, HDir);
     Back_ := Opp(HDir);
-    { un poursuivant arrive en face : demi-tour, si c'est mieux derriere }
-    If (GD[S] <= 2) And (GD[AheadCell(HX, HY, Back_)] > GD[S] + 1) Then
-    Begin
-      HWant := Back_;
-      AiLast := -1;
-      Exit;
-    End;
   End;
-  { une decision par case (celle dont le glouton va atteindre le centre) }
-  If (S = AiLast) And (HStop = 0) Then Exit;
-  AiLast := S;
+  { une decision par case (celle dont le glouton va atteindre le centre),
+    revue si un poursuivant s'approche }
+  If (S = AiLast) And (HStop = 0) And (GD[S] > 3) Then Exit;
+  AiLast := S; SimS := S;
   EnOk := Ord((GD[S] <= 7) Or (NDots <= NPower));
-  BestV := 2000000000; BestD := 0;
   For D := 1 To 4 Do
   Begin
     AiEval(S, D, EnOk, Rch, Td);
-    If Rch >= 30 Then V := Td * 4 Else V := 100000 - Rch * 4;
-    If (D = Back_) And (Back_ <> 0) Then V := V + 12;
-    If D = HDir Then V := V - 1;
-    If (Rch > 0) And (V < BestV) Then
-    Begin
-      BestV := V; BestD := D;
-    End;
+    If Rch = 0 Then Vd[D - 1] := 999999
+    Else If Rch >= 30 Then Vd[D - 1] := Td * 4
+    Else Vd[D - 1] := 100000 - Rch * 4;
+    If (D = Back_) And (Back_ <> 0) Then Vd[D - 1] := Vd[D - 1] + 12;
+    If D = HDir Then Vd[D - 1] := Vd[D - 1] - 1;
+    Od[D - 1] := D;
   End;
-  If BestD = 0 Then
-  Begin
-    { aucune direction sure : s'eloigner le plus possible }
-    C := S Mod MW; R := S Div MW; Bv := -1; BestD := HWant;
-    For D := 1 To 4 Do
-      If Passable(C + DirX[D], R + DirY[D], 0) Then
+  For K := 0 To 2 Do
+    For J := K + 1 To 3 Do
+      If Vd[J] < Vd[K] Then
       Begin
-        N := (R + DirY[D]) * MW + WrapC(C + DirX[D]);
-        If GD[N] > Bv Then
-        Begin
-          Bv := GD[N]; BestD := D;
-        End;
+        Tmp := Vd[J]; Vd[J] := Vd[K]; Vd[K] := Tmp;
+        Tmp := Od[J]; Od[J] := Od[K]; Od[K] := Tmp;
       End;
-    AiLast := -1;
-  End;
+  { la meilleure direction dont la simulation ne finit pas mal }
+  For K := 0 To 3 Do
+    If Vd[K] < 999999 Then
+    Begin
+      AiEval(S, Od[K], EnOk, Rch, Td);
+      If SimSafe(Od[K]) Then
+      Begin
+        HWant := Od[K];
+        Exit;
+      End;
+    End;
+  { rien de sur : tout droit dans une direction qui tient, sinon
+    s'eloigner le plus possible }
+  C := S Mod MW; R := S Div MW; Bv := -1; BestD := HWant;
+  For D := 1 To 4 Do
+    If Passable(C + DirX[D], R + DirY[D], 0) Then
+    Begin
+      N := (R + DirY[D]) * MW + WrapC(C + DirX[D]);
+      SimLen := 0;
+      If SimSafe(D) Then
+      Begin
+        HWant := D;
+        AiLast := -1;
+        Exit;
+      End;
+      If GD[N] > Bv Then
+      Begin
+        Bv := GD[N]; BestD := D;
+      End;
+    End;
+  AiLast := -1;
   HWant := BestD;
 End;
 
@@ -2790,15 +2930,15 @@ Begin
        'poursuivants bleus et vuln' + #130 + 'rables pendant un moment : mangez-les ! ');
   LAdd('Le premier rapporte 200 points, puis 400, 800 et 1 600 avec la m' + #136 + 'me pastille. Ils ' +
        'clignotent quand l''effet va finir, et cet effet raccourcit avec les niveaux. Les yeux d''un ' +
-       'poursuivant mang' + #130 + ' rentrent ' + #133 + ' la maison centrale.' + #13#10#13#10);
+       'poursuivant mang' + #130 + ' rentrent ' + #133 + ' la maison.' + #13#10#13#10);
   LAdd('Toucher un poursuivant qui n''est pas bleu co' + #150 + 'te une vie. Vous en avez trois, et une de ' +
        'plus ' + #133 + ' 10 000 points. Les poursuivants alternent dispersion (chacun vers son coin) et ' +
        'poursuite ; ils vont deux fois moins vite dans les tunnels de c' + #147 + 't' + #130 + '. ');
   LAdd('Bougon acc' + #130 + 'l' + #138 + 're quand il reste peu de pastilles.' + #13#10#13#10 +
-       'Deux fois par niveau, un bonbon appara' + #140 + 't sous la maison pour une dizaine de secondes : ' +
+       'Deux fois par niveau, un bonbon appara' + #140 + 't sous la maison une dizaine de secondes : ' +
        'sucette, r' + #130 + 'glisse, caramel, bonbon ' + #133 + ' la menthe, guimauve, jujube, berlingot, ');
   LAdd('drag' + #130 + 'e, de 100 ' + #133 + ' 5 000 points selon le niveau. Quatre labyrinthes se ' +
-       'succ' + #138 + 'dent, et chaque niveau est un peu plus rapide.' + #13#10#13#10 +
+       'succ' + #138 + 'dent, et chaque niveau est un peu plus rapide. ' +
        'Troph' + #130 + 'es (GAMERS.DLL) : or ' + #133 + ' 7 niveaux r' + #130 + 'ussis, argent ' + #133 + ' 4, ');
   LAdd('bronze ' + #133 + ' 2 ; un rang de moins en Facile.');
   Dummy := LMsgBox('Croque-Bonbons - R' + #138 + 'gles', MB_OK Or MB_INFORMATION);
@@ -3377,6 +3517,21 @@ Begin
   GhostTarget(0, Tx, Ty); Ok_ := Ok_ And Ord((Tx = 5) And (Ty = 5));
   Verdict(Ok_ <> 0, 'dispersion : chacun vers son coin ; Bougon presse (15 pastilles) poursuit toujours');
   NDots := 100;
+  { simulation du pilote automatique : vers un poursuivant qui arrive en
+    face, le glouton est attrape ; dans l'autre sens, non }
+  LoadMaze(0); ResetActors; GhostsAway; State := S_PLAY; Chase := 1; FrightT := 0;
+  PlaceHero(9, 9, 1);
+  For G := 1 To 3 Do
+  Begin
+    GMode[G] := G_HOUSE; GX[G] := DoorC * TU + 128; GY[G] := HouseY;
+  End;
+  LifeT := -100000;
+  GX[0] := 11 * TU + 128; GY[0] := 9 * TU + 128; GDir[0] := 3;
+  SimS := 9 * MW + 9;
+  SimLen := 0; Ok_ := Ord(Not SimSafe(1));
+  SimLen := 0;
+  Verdict((Ok_ <> 0) And SimSafe(3) And (HX = 9 * TU + 128) And (GX[0] = 11 * TU + 128),
+          'simulation (demonstration) : foncer sur Bougon finit mal, s''en eloigner non ; etat remis en place');
   { ----- dispersion et poursuite ----- }
   ResetActors; GhostsAway; State := S_PLAY;
   St := 0;
@@ -3664,7 +3819,7 @@ BEGIN
   Dummy := DosGetDateTime(LongInt(@Dt));
   Seed := Dt[0] * 3600 + Dt[1] * 60 + Dt[2] + Dt[3] * 7919;
   Msg := ''; LastMsg := '-'; PlayerNm := '';
-  Client := 0; Frame := 0; Frm := 0; Invuln := 0; DotSnd := 0; PopG := -1;
+  Client := 0; Frame := 0; Frm := 0; Invuln := 0; DotSnd := 0; PopG := -1; SimOn := 0; AiLast := -1;
   SoundOn := 1; SndCur := 0; SndEnd := 0; TestMode := 0; Modal := 0; Paused := 0; AutoAll := 0;
   MenuUp := 0; MenuStale := 0; WasActive := 1; CW := CWant; CH := CHWant; Speed := 1; Best := 0; Diff := 1;
   MdmFn := 0; FontH := 0; State := S_TITLE; StT := 0; GmId := -1; GmMod := 0; FnGmStart := 0; FnGmEnd := 0;
