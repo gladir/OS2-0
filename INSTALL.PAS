@@ -1117,7 +1117,11 @@ Begin
           (U = 'CHARS.EXE') Or
           (U = 'ASTROMAN.EXE') Or (U = 'REVES.EXE') Or (U = 'CROSSGEN.EXE') Or (U = 'GSODOKU.EXE') Or (U = 'MAKEMAZE.EXE') Or (U = 'FRACTAL.EXE') Or
           { Test de conduite (simulateur de conduite, dossier Loisirs) }
-          (U = 'VOITURE.EXE') Then
+          (U = 'VOITURE.EXE') Or
+          { Flight (simulateur de vol du depot AVIONIX, dossier Loisirs) et
+            ses fiches d'avions .FLT (C:\FLIGHT) ; les modeles 3D sont les
+            .VSP de C:\OPENVSP }
+          (U = 'FLIGHT.EXE') Or (Copy(U, Length(U) - 3, 4) = '.FLT') Then
     Wanted := OptGames <> 0
   Else If (U = 'DIGAUDIO.EXE') Or (U = 'GLTEST.EXE') Or (U = 'MDM.DLL') Or (U = 'SBAUDIO.DLL') Or (U = 'ICHAUDIO.DLL') Or
           (U = 'ESAUDIO.DLL') Or (Pos('.WAV', U) > 0) Or (U = 'NOTATOR.EXE') Or (U = 'NOTATOR.TXT') Or

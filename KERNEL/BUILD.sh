@@ -613,6 +613,16 @@ echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
 "$W/os2pc" -Q "$ROOT/APPS/VIEW.PAS" "$W/cd/VIEW.EXE" > "$W/VIEW.log" 2>&1 || { cat "$W/VIEW.log"; exit 1; }
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/CMDREF.IPF" "$W/cd/CMDREF.INF" || exit 1
 "$W/ipfc" /Q "$ROOT/IMAGE/VIEW/VIEW.IPF" "$W/cd/VIEW.INF" || exit 1
+# Dossier Loisirs : Flight (APPS/FLIGHT.PAS), simulateur de vol de FLIGHT.PAS
+# du depot AVIONIX porte sur Presentation Manager : vue 3D (cockpit, exterieure,
+# tour de controle, carte), instruments, physique des fiches .FLT, pilote et
+# decollage automatiques, meteo ; barre de menus d'OS/2, boites de dialogue
+# (choix de l'avion avec apercu 3D, pause, aide), dessin dans une image en
+# memoire (GpiDrawBits). Les 222 fiches IMAGE/FLIGHT (.FLT) vont dans C:\FLIGHT ;
+# les modeles 3D sont les .VSP de C:\OPENVSP. FLIGHT /TEST : essais sur COM1
+echo "== Flight (OS2PC : APPS/FLIGHT.PAS, FLIGHT.PAS du depot AVIONIX)"
+"$W/os2pc" -Q "$ROOT/APPS/FLIGHT.PAS" "$W/cd/FLIGHT.EXE" > "$W/FLIGHT.log" 2>&1 || { cat "$W/FLIGHT.log"; exit 1; }
+Exemples FLIGHT "$ROOT"/IMAGE/FLIGHT/*.FLT
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
