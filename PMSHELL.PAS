@@ -249,6 +249,8 @@ Const
     (MOUSETRP.PAS) et Immopolis (MONOPOLY.PAS) }
   IC_PCMAN = 173; IC_DOMINO = 174; IC_BOWLING = 175; IC_MASTERMD = 176;
   IC_MOUSETRP = 177; IC_IMMOPOL = 178;
+  { Jeux : Histoire de petite ferme (FERME.PAS), ferme en 3D }
+  IC_FERME = 179;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1575,7 +1577,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
@@ -1904,6 +1906,10 @@ Begin
         { Immopolis : jeu de proprietes immobilieres, 2 a 6 joueurs
           (MONOPOLY.PAS, 7iles) }
         If FileExists('C:\MONOPOLY.EXE') Then Dummy := NewItem(V, IC_IMMOPOL, OB_GAME, 'Immopolis', 'C:\MONOPOLY.EXE');
+        { Histoire de petite ferme : ferme en 3D (defricher, cultiver,
+          recolter, vendre au kiosque, usines, banque, chaloupe) (FERME.PAS) }
+        If FileExists('C:\FERME.EXE') Then
+          Dummy := NewItem(V, IC_FERME, OB_GAME, 'Histoire de petite ferme', 'C:\FERME.EXE');
         { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
         If FileExists(GameStatPath) Then
           Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
@@ -4762,6 +4768,28 @@ Begin
         GBox(Hps, X + 17, Y + 10, X + 22, Y + 17, CLR_RED, DRO_FILL);
         GBox(Hps, X + 18, Y + 13, X + 19, Y + 14, CLR_WHITE, DRO_FILL);
         GBox(Hps, X + 20, Y + 13, X + 21, Y + 14, CLR_WHITE, DRO_FILL);
+      End;
+    IC_FERME :
+      Begin
+        { Histoire de petite ferme : ciel bleu, grange rouge au toit gris,
+          champ brun en sillons sur l'herbe verte, grosse tomate rouge
+          avec sa collerette verte au premier plan }
+        GBox(Hps, X + 1, Y + 15, X + 30, Y + 30, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 15, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 3, Y + 3, X + 17, Y + 11, CLR_BROWN, DRO_FILL);
+        For K := 0 To 3 Do GLn(Hps, X + 3, Y + 4 + K * 2, X + 17, Y + 4 + K * 2, CLR_DARKRED);
+        GBox(Hps, X + 18, Y + 13, X + 28, Y + 22, CLR_RED, DRO_FILL);
+        For K := 0 To 5 Do GLn(Hps, X + 17 + K, Y + 22 + K, X + 29 - K, Y + 22 + K, CLR_DARKGRAY);
+        GBox(Hps, X + 21, Y + 13, X + 25, Y + 18, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 21, Y + 13, X + 25, Y + 18, CLR_RED);
+        GLn(Hps, X + 21, Y + 18, X + 25, Y + 13, CLR_RED);
+        GDisc(Hps, X + 7, Y + 25, 3, CLR_YELLOW);
+        GDisc(Hps, X + 23, Y + 7, 6, CLR_DARKRED);
+        GDisc(Hps, X + 23, Y + 7, 5, CLR_RED);
+        GBox(Hps, X + 20, Y + 8, X + 21, Y + 9, CLR_WHITE, DRO_FILL);
+        GLn(Hps, X + 20, Y + 12, X + 26, Y + 12, CLR_DARKGREEN);
+        GLn(Hps, X + 23, Y + 10, X + 23, Y + 14, CLR_DARKGREEN);
+        GLn(Hps, X + 21, Y + 13, X + 25, Y + 11, CLR_DARKGREEN);
       End;
     IC_GLOBULE :
       Begin
