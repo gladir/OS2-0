@@ -2371,12 +2371,12 @@ Begin
   MouPush := True;
 End;
 
-Procedure IrqMouse; Interrupt;
-Var B, N, Dx, Dy, Dz : LongInt;
+{ un octet de la souris PS/2 (interruption 12, ou octet reste dans le
+  8042 apres un appel du BIOS) }
+Procedure MouByteIn(B : LongInt);
+Var N, Dx, Dy, Dz : LongInt;
 Begin
-  If (Port[$64] And $21) = $21 Then
   Begin
-    B := Port[$60];
     { premier octet : bit 3 toujours a 1 (resynchronisation) }
     If (MouIdx = 0) And ((B And 8) = 0) Then
     Else
@@ -2419,6 +2419,11 @@ Begin
       End;
     End;
   End;
+End;
+
+Procedure IrqMouse; Interrupt;
+Begin
+  If (Port[$64] And $21) = $21 Then MouByteIn(Port[$60]);
   Port[$A0] := $20;
   Port[$20] := $20;
 End;
@@ -11123,6 +11128,32 @@ Var
   VmNo, VmW, VmH, VmBpp, VmPitch, VmLfb, VmModel : Array[0..VbeMax - 1] Of LongInt;
   VmRPos, VmRSize, VmGPos, VmGSize, VmBPos, VmBSize : Array[0..VbeMax - 1] Of LongInt;
 
+{ BIOSCALL.ASM reinitialise les 8259 avant et apres l'appel (le BIOS
+  attend la base 08h) : une touche ou un mouvement de la souris arrive
+  pendant l'appel perd son front (registre IRR remis a zero) ; le 8042
+  garde l'octet et ne redemande plus d'interruption : clavier et souris
+  bloques (ex. Alt+Echap vers une session DOS graphique, dont le mode est
+  remis par le BIOS pendant que les touches sont relachees). Les octets
+  restes dans le 8042 sont donc traites ici, interruptions masquees. }
+Procedure BiosDrain8042;
+Var K, St : LongInt;
+Begin
+  asm
+    pushfd
+    cli
+  end;
+  For K := 1 To 16 Do
+  Begin
+    St := Port[$64];
+    If (St And 1) = 0 Then Break;
+    If (St And $20) <> 0 Then MouByteIn(Port[$60])
+    Else KbdScanIn(Port[$60]);
+  End;
+  asm
+    popfd
+  end;
+End;
+
 { INT N du BIOS avec les registres du bloc 0000:7E00 }
 Procedure BiosInt(N : LongInt);
 Var I : LongInt;
@@ -11137,6 +11168,7 @@ Begin
     mov eax,7000h
     call eax
   end;
+  BiosDrain8042;
 End;
 
 Procedure BiosRegs(RAx, RBx, RCx, RDx, RSi, RDi, REs : LongInt);

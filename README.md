@@ -4078,6 +4078,8 @@ Comme OS/2 2.0, OS/2-0 exécute les programmes <b>MS-DOS</b> (fichiers <b>.COM</
 
 Limites : une seule session DOS à la fois ; les modes graphiques s'affichent en plein écran seulement (pas dans une fenêtre) ; la disquette est en lecture seule ; pas de carte son émulée pour la machine (le haut-parleur seulement) ; pas de modes VESA pour les programmes DOS ; la zone haute (HMA) n'est pas disponible ; seuls des clients DPMI 16 bits (Borland Pascal) ont été essayés.
 
+<b>.EXE sans en-tête MZ et clavier après une bascule.</b> Comme MS-DOS, la machine charge comme un .COM un fichier .EXE qui ne commence pas par <b>MZ</b> : des jeux des années 1980 sont des images .COM renommées en .EXE (un module OS/2 nu, LX, LE, NE ou PE, n'en est pas un ; <b>DosQueryAppType</b> rend alors « programme DOS »). Les jeux CGA de cette époque (mode 4, 320 x 200 en 4 couleurs, palette par le port 3D9h, haut-parleur par les ports 42h, 43h et 61h, cadence par INT 1Ah) fonctionnent dans la session plein écran. Le noyau vide en outre le contrôleur 8042 après chaque appel du BIOS en mode réel : KERNEL/BIOSCALL.ASM réinitialise les 8259 autour de l'appel, et une touche relâchée pendant ce temps (Alt+Échap vers une session DOS graphique, dont le mode est remis par le BIOS) perdait son interruption, ce qui bloquait le clavier et la souris.
+
 <h3>Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)</h3>
 
 Pour exécuter les vrais programmes d'OS/2 (pas seulement ceux compilés par OS2PC), le noyau charge aussi les deux formats d'exécutables d'IBM :

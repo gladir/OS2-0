@@ -3452,6 +3452,14 @@ rendu au retour). Disquette A: (FAT12) en lecture. Turbo Pascal 7
 s'installe depuis ses disquettes (A:, INSTALL ; dans QEMU : -fda
 Disk01.img, puis change floppy0 Disk02.img...) ; TURBO, TPC, BGIDEMO
 et TPX (DPMI) fonctionnent. TESTVDM verifie la machine.
+Comme MS-DOS, un fichier .EXE qui ne commence pas par MZ est charge
+comme un .COM (jeux des annees 1980 : images .COM renommees en .EXE) ;
+un module OS/2 nu (LX, LE, NE, PE) n'en est pas un. Les jeux CGA de
+cette epoque (mode 4, palette par le port 3D9h, haut-parleur, cadence
+par INT 1Ah) fonctionnent en plein ecran. Apres chaque appel du BIOS en
+mode reel, le noyau vide le controleur 8042 : une touche relachee
+pendant l'appel (Alt+Echap vers une session DOS graphique) ne bloque
+plus le clavier ni la souris.
 
 Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)
 ------------------------------------------------------

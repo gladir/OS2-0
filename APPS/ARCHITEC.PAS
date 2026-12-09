@@ -559,7 +559,7 @@ Begin
   ArCmd('N|324|166|5');
   ArCmd('L|350|166|X|INT 10h, 13h, 15h... (bloc 7E00h)');
   ArCmd('N|324|197|6');
-  ArCmd('L|350|197|X|PIC 20h/28h, masques, retour 32 b');
+  ArCmd('L|350|197|X|PIC 20h/28h, 8042 vid'#130', retour 32 b');
   ArCmd('B|318|242|308|156|P|Vid'#130'o : KrnVideo et VIOCALLS');
   ArCmd('+|0 version VBE, 1 nombre de modes|2 info d''un mode (52 o), 5 info VBE|3 mode VESA + LFB (' +
     '4F02h, +4000h)|4 mode BIOS (INT 10h, AH = 0)|6 '#130'tat VGA du mode texte (5120 o)|modes >= 64' +
@@ -824,7 +824,7 @@ End;
 Procedure Vue15;
 Begin
   ArCmd('H|Application DOS : machine virtuelle 8086 (VDM) dans le noyau');
-  ArCmd('B|6|22|300|82|B|Lancement|IsDosFile : .COM, .EXE sans PE ni NE|LoadDosProgram -> t'#131'che Dos' +
+  ArCmd('B|6|22|300|82|B|Lancement|IsDosFile : .COM, .EXE sans MZ/PE/NE|LoadDosProgram -> t'#131'che Dos' +
     'Main|VmLoad, VmRun (1er Mo de la session)|une seule session DOS '#133' la fois');
   ArCmd('B|6|112|300|127|R|Moniteur V86 (EFLAGS 20202h, IOPL 0)');
   ArCmd('+|INT, IRET, PUSHF, POPF, CLI, STI,|  HLT, IN, OUT -> #GP -> V86Trap|VmGp d'#130'code l''instruc' +
