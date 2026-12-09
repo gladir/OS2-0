@@ -1525,9 +1525,11 @@ monde, moteur 3D, modeles OpenVSP, instruments, carte, langues.
   - alarme de decrochage (880 Hz) jouee par MDM.DLL ;
   - les options -maxscreen, -maxcolors, -gpu et -nogpu (Free Pascal et
     Windows) sont retirees ;
-  - FLIGHT [/NOSOUND] ; FLIGHT /? (aide) ; FLIGHT /TEST fait 16 essais
+  - FLIGHT [/NOSOUND] ; FLIGHT /? (aide) ; FLIGHT /TEST fait 21 essais
     sur COM1 (fiches, modeles 3D, roulage, decollage automatique, dessin
-    des quatre vues, tableau de bord, accueil, nuit et orage).
+    des quatre vues, tableau de bord, accueil, manette, nuit et orage) ;
+  - manette de jeu USB (GAMEPAD.DLL ; menu Options -> Manette de jeu et
+    Vibrations de la manette) : voir "Jeux a la manette".
 
 Science (dossier Science du bureau)
 -----------------------------------
@@ -2180,6 +2182,18 @@ diriger ; gachette droite ou A : accelerer ; gachette gauche ou B :
 freiner ; RB ou Y : monter un rapport ; LB ou X : descendre ; stick
 droit vers le haut : klaxon ; Menu : pause ; Affichage : nouvel essai.
 La manette vibre au choc ; debranchee pendant l'essai, pause.
+
+Flight (dossier Loisirs, menu Options -> Manette de jeu et Vibrations
+de la manette) : stick gauche : manche (pousser : piquer, tirer :
+cabrer ; profondeur au neutre quand on le lache) ; stick droit : gauche
+et droite pour le palonnier, haut et bas pour rentrer et sortir les
+volets ; LB / RB : palonnier ; gachettes : gaz (droite plus, gauche
+moins ; vitesse du pilote automatique s'il est engage) ; A : freins ;
+B : pilote automatique ; X : train ; Y : vue suivante ; Affichage :
+carte ; Menu : pause ; croix : comme les fleches. Ecran d'accueil :
+croix ou stick pour choisir, A valide, Menu decolle. La manette vibre a
+l'ecrasement, au toucher des roues et pendant le decrochage ;
+debranchee en vol, pause.
 
 GAMEPAD.DLL : une manette debranchee puis rebranchee (meme sur un
 autre port) reprend son numero au lieu d'en prendre un nouveau.
