@@ -23,7 +23,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               LIGHTS.EXE, LUNAR.EXE, BOSTON.EXE, CANNONBA.EXE, BINGO.EXE,
               CRAPS.EXE, ROULETTE.EXE, XIANGQI.EXE, TTT3D.EXE, PATIENCE.EXE,
               PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE, ARRAYP.EXE,
-              MARSIEN.EXE, MAITMOTS.EXE,
+              MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE,
               ASTRO.EXE,
@@ -153,6 +153,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC ARRAYP.PAS                          -> ARRAYP.EXE (Casse-tete de fleches)
   OS2PC MARSIEN.PAS                         -> MARSIEN.EXE (Les bulles du marsien)
   OS2PC MAITMOTS.PAS                        -> MAITMOTS.EXE (Maitre des mots)
+  OS2PC CHARS.PAS                           -> CHARS.EXE (Bataille de chars)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
   OS2PC GETSRC.PAS                          -> GETSRC.EXE (Telecharger le code source)
   OS2PC APPS\ASTROMAN.PAS                   -> ASTROMAN.EXE (Astromancie)
@@ -1879,6 +1880,15 @@ traditionnels, composant Jeux de l'installation) :
   (an-array-of-french-words, licence MIT) ecrit dans le source par
   TOOLS/MKDICO.PY. Trophees dans GAMERS.DLL. /SEED:n, /NOSOUND, /AUTO
   (demonstration), /TEST (COM1).
+  Bataille de chars (CHARS.EXE) : realisation originale dans le genre
+  des jeux de chars en labyrinthe. Proteger le quartier general (bunker
+  au drapeau) et detruire les 20 chars ennemis de chaque niveau (4 a
+  l'ecran au plus) ; 24 niveaux, briques cassees quart par quart, acier,
+  eau, buissons, glace ; ennemis leger, rapide, a tir rapide et blinde ;
+  bonus etoile, bouclier, rempart, bombe, sablier et char. Duel en ligne
+  par le Serveur de jeux (Partie, Jouer en ligne : QG adverse ou 5 coups
+  au but). Fleches, Espace, P, Entree, F2 ; manette USB ; trois niveaux,
+  demonstration. /SEED:n, /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Checkers, Yahtzee, Bataille navale,
@@ -2054,6 +2064,11 @@ Les bulles du marsien : le stick gauche ou la croix font courir le
 marsien, A ou la croix haut sautent, B ou X soufflent une bulle ; A
 rejoue apres la fin de la partie. La manette vibre quand un ennemi est
 pris ou aspire dans la soucoupe et quand le marsien perd une vie.
+
+Bataille de chars : la croix ou le stick gauche font rouler le char, A
+ou la gachette droite tirent, Menu met en pause, Affichage commence une
+nouvelle partie. La manette vibre quand le char ou le quartier general
+est touche, et un peu pour un ennemi detruit ou un bonus.
 
 GAMEPAD.DLL : une manette debranchee puis rebranchee (meme sur un
 autre port) reprend son numero au lieu d'en prendre un nouveau.
