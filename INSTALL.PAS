@@ -1110,8 +1110,11 @@ Begin
           { Globule blanc, Statistiques de jeu et GAMERS.DLL (statistiques et
             trophees du joueur, banderole du dossier Jeux) }
           (U = 'GLOBULE.EXE') Or (U = 'GAMESTAT.EXE') Or (U = 'GAMERS.DLL') Or
-          { Maitre des mots (mots croises contre l'ordinateur) }
+          { Maitre des mots (grille de mots croises a completer lettre par
+            lettre) }
           (U = 'MAITMOTS.EXE') Or
+          { Bataille de chars (chars vus de dessus, manette, jeu en ligne) }
+          (U = 'CHARS.EXE') Or
           (U = 'ASTROMAN.EXE') Or (U = 'REVES.EXE') Or (U = 'CROSSGEN.EXE') Or (U = 'GSODOKU.EXE') Or (U = 'MAKEMAZE.EXE') Or (U = 'FRACTAL.EXE') Then
     Wanted := OptGames <> 0
   Else If (U = 'DIGAUDIO.EXE') Or (U = 'GLTEST.EXE') Or (U = 'MDM.DLL') Or (U = 'SBAUDIO.DLL') Or (U = 'ICHAUDIO.DLL') Or
