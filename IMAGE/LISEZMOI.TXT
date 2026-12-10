@@ -2004,6 +2004,12 @@ traditionnels, composant Jeux de l'installation) :
   ennemis sont a bord. Cinq niveaux originaux, ennemis faches apres une
   minute, demonstration. Realisation originale d'OS2-Zero. /SEED:n,
   /NIVEAU:n, /AUTO, /NOSOUND, /TEST.
+  Musique : ambiance originale, lente et mysterieuse (science-fiction,
+  ovnis) : arpeges de piano electrique en re mineur, melodie sifflee
+  avec vibrato, nappe grave, cloche, vent et echo stereo ; 24 mesures
+  (environ 55 s) en boucle, melangees aux bruitages dans un flux de
+  MDM.DLL (MDMSTREAM). Options -> Musique (case a cocher, independante
+  de Son) ; /NOMUSIC : sans musique ; /NOSOUND coupe les deux.
   Maitre des mots (MAITMOTS.EXE) : grille de mots croises a completer
   lettre par lettre, dans le genre de Master Word. La grille couvre tout
   le plateau de 15 x 15 cases (une trentaine de mots) et elle est

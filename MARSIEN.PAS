@@ -43,9 +43,28 @@ Program MARSIEN;
   Le Presentation Manager n'envoie pas le relachement des touches : une
   fleche reste enfoncee tant que la repetition du clavier arrive.
   Parametres : /SEED:n ; /NIVEAU:n ; /AUTO (demonstration) ; /NOSOUND ;
+  /NOMUSIC (sans la musique) ;
   /TEST (niveaux, sauts et plates-formes, bulle et capture, soucoupe et
   bonus, contact, les 5 niveaux joues par l'ordinateur ; resultats sur le
   port serie COM1).
+
+  Musique (Options -> Musique, coche ; /NOMUSIC) : une musique d'ambiance
+  originale, lente et mysterieuse dans le genre des series de science-
+  fiction et d'enquetes sur les ovnis : arpeges de piano electrique en
+  re mineur (Re m, Si b, Sol m, La sus4 -> La, Mi b), nappe grave qui
+  respire, melodie sifflee (sinus avec vibrato et glissando), cloche aux
+  partiels inharmoniques au debut des phrases, vent qui enfle dans
+  l'introduction et la coda, et un echo stereo a la croche pointee (la
+  tonalite, les accords et la melodie sont propres au jeu). 24 mesures,
+  environ 55 s, jouees en boucle. Le son est un flux de MDM.DLL
+  (MDMSTREAM, MDMFEED) fabrique a 11 025 Hz et joue a 44 100 Hz, 16 bits,
+  stereo : a chaque tic de la minuterie, le jeu ecrit 0,22 s d'avance
+  dans un anneau de 8192 echantillons, en melangeant la musique et le
+  bruitage en cours (MDM ne joue qu'un son a la fois). Le flux s'arrete
+  quand une autre fenetre est active (les autres programmes retrouvent
+  la carte son) et reprend au retour ; sans MDMSTREAM, les bruitages
+  sont joues comme avant par MDMPLAY, sans musique. Son et Musique se
+  cochent separement ; /NOSOUND coupe les deux.
 
   Manette de jeu (menu Manette) : GAMEPAD.DLL est chargee au demarrage
   par DosLoadModule et ses fonctions sont cherchees par nom
@@ -85,7 +104,7 @@ Const
   VK_F2 = $21; VK_PAUSE = $0D;
   CLR_WHITE = -2; CLR_BLACK = -1; CLR_DARKGRAY = 8; CLR_PALEGRAY = 15;
   CM_NEW = 101; CM_PAUSE = 102; CM_QUIT = 103;
-  CM_SPD0 = 201; CM_SPD1 = 202; CM_SPD2 = 203; CM_SOUND = 204; CM_DEMO = 205;
+  CM_SPD0 = 201; CM_SPD1 = 202; CM_SPD2 = 203; CM_SOUND = 204; CM_DEMO = 205; CM_MUSIC = 206;
   CM_RULES = 301; CM_ABOUT = 302; CM_KEYS = 303;
   { menu Manette }
   CM_PADUSE = 401; CM_PADVIB = 402;
@@ -117,6 +136,38 @@ Const
   C_GOLD = 33; C_GOLD2 = 34; C_BAR = 35; C_BAR2 = 36; C_TEXT = 37; C_YEL = 38; C_DIM = 39; C_MOON = 40;
   C_ANGRY = 41; C_ANGRY2 = 42; C_SHADOW = 43; C_HATCH = 44; C_GREEN3 = 45;
   SndRate = 11025;
+  { flux : sons fabriques a 11 025 Hz, joues a 44 100 Hz, 16 bits, stereo }
+  OutRate = 44100;
+  RingS = 8192;                   { anneau : 8192 echantillons (0,74 s) }
+  RingBytes = RingS * 16;         { 4 trames de 4 octets par echantillon }
+  { musique : une croche = 3150 echantillons (105 a la noire) }
+  MStep = 3150;
+  NBar = 24;
+  DlyLen = 4725;                  { echo a la croche pointee }
+  { accords des 24 mesures : fondamentale (MIDI, octave des arpeges) et
+    sorte (0 mineur, 1 majeur, 2 quarte suspendue) }
+  BarRoot : Array[0..NBar - 1] Of LongInt = (
+    62, 62, 58, 57,                                    { introduction }
+    62, 62, 58, 58, 55, 55, 57, 57, 62, 62, 58, 55, 63, 63, 57, 57,
+    55, 63, 57, 57);                                   { coda }
+  BarKind : Array[0..NBar - 1] Of LongInt = (
+    0, 0, 1, 2,
+    0, 0, 1, 1, 0, 0, 2, 1, 0, 0, 1, 0, 1, 1, 2, 1,
+    0, 1, 2, 1);
+  { ordre des notes de l'arpege : 0 fondamentale, 1 tierce, 2 quinte,
+    3 neuvieme, 4 octave }
+  ArpOrd : Array[0..7] Of LongInt = (0, 2, 1, 2, 3, 2, 1, 4);
+  { melodie sifflee des 16 mesures du theme (croches) : note MIDI,
+    0 = tenue, -1 = silence }
+  LeadT : Array[0..127] Of LongInt = (
+    69, 0, 0, 0, 0, 0, 74, 0,      0, 0, 0, 72, 0, 69, 0, 0,
+    70, 0, 0, 0, 0, 0, 0, 0,       0, 0, 0, 0, 69, 0, 65, 0,
+    67, 0, 0, 0, 0, 0, 70, 0,      0, 0, 69, 0, 67, 0, 65, 0,
+    64, 0, 0, 0, 0, 0, 0, 0,       0, 0, 0, 0, -1, -1, -1, -1,
+    74, 0, 0, 0, 0, 0, 77, 0,      0, 0, 76, 0, 74, 0, 0, 0,
+    72, 0, 0, 0, 70, 0, 0, 0,      69, 0, 0, 0, 67, 0, 0, 0,
+    70, 0, 0, 0, 0, 0, 0, 0,       0, 0, 0, 0, 67, 0, 0, 0,
+    73, 0, 0, 0, 0, 0, 0, 0,       0, 0, 0, 0, 0, 0, -1, -1);
   NLev = 5;
   LevName : Array[0..4] Of String[24] = (
     'Le hall d''entr'#130'e',
@@ -419,6 +470,7 @@ Var
   SndBuf : Array[0..29999] Of Byte;
   SndOfs, SndLen, SndPri : Array[0..15] Of LongInt;
   NSndBuf, SndPrio, SndCur, SndEnd, MdmFn : LongInt;
+  MusicOn, FnStream, FnFeed, FnStop : LongInt;
   NameZ, NameZ2, TxtBuf : Array[0..1023] Of Byte;
   MenuT : Array[0..2047] Of Byte;
   MenuLen : LongInt;
@@ -458,6 +510,7 @@ Function WinQueryActiveWindow(HD : LongInt) : LongInt; External 'PMWIN';
 Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
 Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
 Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQuerySysInfo(I0, I1, PBuf, Cb : LongInt) : LongInt; External 'DOSCALLS';
 Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Procedure WrB(A, V : LongInt);
@@ -670,10 +723,14 @@ Begin
   RumbleT := T; RumbleBig := Big;
 End;
 
+{ avant une boite de message : son ecrit d'avance (plus bas) }
+Procedure SndAhead; Forward;
+
 Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
 Begin
   Modal := 1;
   PadQuiet;
+  SndAhead;
   Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
   Modal := 0;
 End;
@@ -726,6 +783,7 @@ Function LMsgBox(Cap : String; Fl : LongInt) : LongInt;
 Begin
   Modal := 1;
   PadQuiet;
+  SndAhead;
   LMsgBox := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LBuf), Z2(Cap), 0, Fl Or MB_MOVEABLE);
   Modal := 0;
 End;
@@ -859,6 +917,10 @@ Begin
   MdmFn := 0; H := 0;
   If DosLoadModule(LongInt(@Fail), 64, Z('MDM'), LongInt(@H)) <> 0 Then Exit;
   If DosQueryProcAddr(H, 0, Z('MDMPLAY'), LongInt(@MdmFn)) <> 0 Then MdmFn := 0;
+  If DosQueryProcAddr(H, 0, Z('MDMSTREAM'), LongInt(@FnStream)) <> 0 Then FnStream := 0;
+  If DosQueryProcAddr(H, 0, Z('MDMFEED'), LongInt(@FnFeed)) <> 0 Then FnFeed := 0;
+  If DosQueryProcAddr(H, 0, Z('MDMSTOP'), LongInt(@FnStop)) <> 0 Then FnStop := 0;
+  If FnFeed = 0 Then FnStream := 0;
 End;
 
 { appel MDM : debut }
@@ -938,10 +1000,375 @@ Begin
   SndNow := ((T[0] * 60 + T[1]) * 60 + T[2]) * 1000 + T[3] * 10;
 End;
 
+{ ==================================================================== }
+{ Flux de MDM.DLL : musique + bruitage melanges a chaque tic            }
+{ ==================================================================== }
+
+Var
+  StreamOn, Fed, SndT0, StrRetry, LastL, LastR : LongInt;
+  SRing : Array[0..RingBytes - 1] Of Byte;
+  { bruitage en cours dans le flux }
+  FxPos, FxEnd, FxPri : LongInt;
+  { musique }
+  SinT : Array[0..1023] Of LongInt;
+  PInc : Array[0..127] Of LongInt;
+  Dly : Array[0..8191] Of LongInt;
+  MSmp, MStepN, DlyPos : LongInt;
+  LPh, LPh2, LInc, LTgt, LEnv, LOn, LVib : LongInt;
+  APh, AInc, AEnv : Array[0..1] Of LongInt;
+  AVoice : LongInt;
+  P1, P2, P3, PI1, PI3, PTg1, PTg3, PLfo : LongInt;
+  BPh, BPh2, BInc, BEnv : LongInt;
+  WSeed, WLp, WLp2 : LongInt;
+
+{ appel d'une fonction de MDM.DLL par son adresse (cinq parametres au
+  plus ; ceux en trop sont ignores) }
+Function DllCall5(F, A1, A2, A3, A4, A5 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      push esi
+      push edi
+      mov ebx,esp
+      mov eax,A5
+      push eax
+      mov eax,A4
+      push eax
+      mov eax,A3
+      push eax
+      mov eax,A2
+      push eax
+      mov eax,A1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop edi
+      pop esi
+      pop ebx
+      mov R,eax
+    end;
+  DllCall5 := R;
+End;
+
+{ compteur de millisecondes du systeme (QSV_MS_COUNT) }
+Function NowMs : LongInt;
+Var T : LongInt;
+Begin
+  T := 0;
+  Dummy := DosQuerySysInfo(14, 14, LongInt(@T), 4);
+  NowMs := T;
+End;
+
+{ tables : sinus (amplitude 1024 sur 1024 pas) et pas de phase de chaque
+  note MIDI (phase sur 26 bits : 1024 pas de 65536) }
+Procedure MusInit;
+Var K : LongInt; F : Real;
+Begin
+  For K := 0 To 1023 Do SinT[K] := Round(Sin(K * 6.2831853 / 1024.0) * 1024.0);
+  For K := 0 To 127 Do
+  Begin
+    F := 440.0 * Exp((K - 69) / 12.0 * 0.69314718);
+    If F > 4000.0 Then F := 4000.0;
+    PInc[K] := Round(F * 67108864.0 / SndRate);
+  End;
+  For K := 0 To 8191 Do Dly[K] := 0;
+  MSmp := 0; MStepN := 0; DlyPos := 0;
+  LPh := 0; LPh2 := 0; LInc := 0; LTgt := 0; LEnv := 0; LOn := 0; LVib := 0;
+  For K := 0 To 1 Do
+  Begin
+    APh[K] := 0; AInc[K] := 0; AEnv[K] := 0;
+  End;
+  AVoice := 0;
+  P1 := 0; P2 := 0; P3 := 0; PI1 := PInc[38]; PI3 := PInc[45]; PTg1 := PI1; PTg3 := PI3; PLfo := 0;
+  BPh := 0; BPh2 := 0; BInc := 0; BEnv := 0;
+  WSeed := 777; WLp := 0; WLp2 := 0;
+End;
+
+{ debut d'une croche : arpege, melodie, nappe, cloche }
+Procedure MusStep;
+Var Bar, St, Rt, Third, Off, N, Ld : LongInt;
+Begin
+  Bar := (MStepN Div 8) Mod NBar;
+  St := MStepN Mod 8;
+  Rt := BarRoot[Bar];
+  Case BarKind[Bar] Of
+    1 : Third := 4;
+    2 : Third := 5;
+  Else
+    Third := 3;
+  End;
+  Case ArpOrd[St] Of
+    1 : Off := Third;
+    2 : Off := 7;
+    3 : Off := 14;
+    4 : Off := 12;
+  Else
+    Off := 0;
+  End;
+  { arpege : deux voix qui se relaient (la note precedente s'eteint seule) }
+  AVoice := 1 - AVoice;
+  APh[AVoice] := 0;
+  AInc[AVoice] := PInc[Rt + Off];
+  AEnv[AVoice] := 65536;
+  { nappe : fondamentale et quinte deux octaves plus bas, glissees }
+  If St = 0 Then
+  Begin
+    PTg1 := PInc[Rt - 24];
+    PTg3 := PInc[Rt - 17];
+    { cloche au debut des phrases du theme et de la coda }
+    If (Bar = 4) Or (Bar = 8) Or (Bar = 12) Or (Bar = 16) Or (Bar = 20) Then
+    Begin
+      BInc := PInc[Rt + 19];
+      BPh := 0; BPh2 := 0; BEnv := 65536;
+    End;
+  End;
+  { melodie (mesures 5 a 20) }
+  Ld := -1;
+  If (Bar >= 4) And (Bar < 20) Then Ld := LeadT[(Bar - 4) * 8 + St];
+  If Ld > 0 Then
+  Begin
+    N := PInc[Ld];
+    If LOn = 0 Then LInc := N;   { attaque apres un silence : sans glissando }
+    LTgt := N; LOn := 1; LVib := 0;
+  End
+  Else If Ld < 0 Then LOn := 0;
+  Inc(MStepN);
+  If MStepN >= NBar * 8 Then MStepN := 0;
+End;
+
+{ un echantillon de musique (environ -48 a 48) ; E : echo rendu (pour la
+  stereo) }
+Function MusSample(Var E : LongInt) : LongInt;
+Var V, D, Bar, Pos, W, Lead, Arp, Pad, Bell, Wind, K, Vi : LongInt;
+Begin
+  If MSmp = 0 Then MusStep;
+  Inc(MSmp);
+  If MSmp >= MStep Then MSmp := 0;
+  { melodie sifflee : sinus + un peu d'harmonique 2, vibrato qui vient
+    apres l'attaque, glissando vers la note visee }
+  LInc := LInc + (LTgt - LInc) Div 256;
+  If LOn <> 0 Then
+  Begin
+    If LEnv < 4096 Then LEnv := LEnv + 4;
+    If LVib < 1024 Then Inc(LVib);
+  End
+  Else If LEnv > 0 Then
+  Begin
+    LEnv := LEnv - 3;
+    If LEnv < 0 Then LEnv := 0;
+  End;
+  Lead := 0;
+  If LEnv > 0 Then
+  Begin
+    { vibrato a 5,5 Hz (pas 511 / 2^20 par echantillon) }
+    Vi := SinT[(MStepN * MStep + MSmp) * 511 Div 1024 And 1023];
+    D := (LInc Div 1024) * Vi Div 1000 * 8 * LVib Div 1024;
+    LPh := (LPh + LInc + D) And $3FFFFFF;
+    LPh2 := (LPh2 + 2 * (LInc + D)) And $3FFFFFF;
+    Lead := (SinT[LPh Shr 16] + SinT[LPh2 Shr 16] Div 6) * LEnv Div 4096;
+  End;
+  { arpeges de piano electrique : fondamentale + harmoniques 2 et 3,
+    extinction exponentielle }
+  Arp := 0;
+  For K := 0 To 1 Do
+    If AEnv[K] > 64 Then
+    Begin
+      APh[K] := (APh[K] + AInc[K]) And $3FFFFFF;
+      V := SinT[APh[K] Shr 16] + SinT[(APh[K] * 2 And $3FFFFFF) Shr 16] Div 4 +
+           SinT[(APh[K] * 3 And $3FFFFFF) Shr 16] Div 10;
+      Arp := Arp + V * (AEnv[K] Shr 6) Div 1024;
+      AEnv[K] := AEnv[K] - AEnv[K] Shr 11;
+    End;
+  { nappe grave : deux sinus legerement desaccordes + la quinte, qui
+    respire lentement (0,3 Hz) }
+  PI1 := PI1 + (PTg1 - PI1) Div 512;
+  PI3 := PI3 + (PTg3 - PI3) Div 512;
+  P1 := (P1 + PI1) And $3FFFFFF;
+  P2 := (P2 + PI1 + PI1 Div 300) And $3FFFFFF;
+  P3 := (P3 + PI3) And $3FFFFFF;
+  PLfo := (PLfo + 1) And $FFFFF;
+  W := 640 + SinT[(PLfo * 28 Div 1024) And 1023] * 3 Div 8;
+  Pad := (SinT[P1 Shr 16] + SinT[P2 Shr 16] + SinT[P3 Shr 16] Div 2) * W Div 2048;
+  { cloche : partiels 1 et 2,76 }
+  Bell := 0;
+  If BEnv > 64 Then
+  Begin
+    BPh := (BPh + BInc) And $3FFFFFF;
+    BPh2 := (BPh2 + BInc * 276 Div 100) And $3FFFFFF;
+    Bell := (SinT[BPh Shr 16] + SinT[BPh2 Shr 16] Div 2) * (BEnv Shr 6) Div 1024;
+    BEnv := BEnv - BEnv Shr 13;
+  End;
+  { vent : bruit filtre qui enfle (mesures 1 a 2 et 21 a 24) }
+  Wind := 0;
+  Bar := ((MStepN + NBar * 8 - 1) Mod (NBar * 8)) Div 8;
+  Pos := -1;
+  If Bar < 2 Then Pos := Bar * MStep * 8 + ((MStepN + NBar * 8 - 1) Mod 8) * MStep + MSmp
+  Else If Bar >= 20 Then Pos := (Bar - 20) * MStep * 8 + ((MStepN + NBar * 8 - 1) Mod 8) * MStep + MSmp;
+  If Pos >= 0 Then
+  Begin
+    WSeed := (WSeed * 1103515245 + 12345) And $7FFFFFFF;
+    V := ((WSeed Shr 16) And 2047) - 1024;
+    WLp := WLp + (V - WLp) Div 12;
+    WLp2 := WLp2 + (WLp - WLp2) Div 12;
+    { enveloppe en cloche sur 2 mesures (introduction) ou 4 (coda) }
+    If Bar < 2 Then K := MStep * 16 Else K := MStep * 32;
+    W := SinT[(Pos * 512 Div K) And 1023];
+    Wind := WLp2 * 12 * W Div 1024;
+  End;
+  { echo stereo a la croche pointee sur la melodie et les arpeges }
+  D := Dly[(DlyPos + 8192 - DlyLen) And 8191];
+  Dly[DlyPos] := Lead + Arp + D Div 2;
+  DlyPos := (DlyPos + 1) And 8191;
+  E := D * 5 Div 1024;
+  MusSample := (Lead * 15 + Arp * 9 + Pad * 7 + Bell * 7 + Wind * 6) Div 1024;
+End;
+
+{ fabrique N echantillons a la position Fed de l'anneau }
+Procedure Synth(N : LongInt);
+Var K, M, E, L, R, Ph, P, A, B : LongInt;
+Begin
+  For K := 0 To N - 1 Do
+  Begin
+    M := 0; E := 0;
+    If MusicOn <> 0 Then M := MusSample(E);
+    If FxPos < FxEnd Then
+    Begin
+      M := M + (SndBuf[FxPos] - 128);
+      Inc(FxPos);
+    End;
+    { echo a gauche un peu moins fort qu'a droite }
+    L := M + E * 3 Div 4;
+    R := M + E;
+    If L > 127 Then L := 127;
+    If L < -127 Then L := -127;
+    If R > 127 Then R := 127;
+    If R < -127 Then R := -127;
+    L := L * 200; R := R * 200;
+    P := LongInt(@SRing) + ((Fed + K) Mod RingS) * 16;
+    For Ph := 1 To 4 Do
+    Begin
+      A := LastL + (L - LastL) * Ph Div 4;
+      B := LastR + (R - LastR) * Ph Div 4;
+      WrW(P, A And $FFFF); WrW(P + 2, B And $FFFF);
+      P := P + 4;
+    End;
+    LastL := L; LastR := R;
+  End;
+End;
+
+Procedure SndStop;
+Begin
+  If (StreamOn <> 0) And (FnStop <> 0) Then Dummy := DllCall5(FnStop, 0, 0, 0, 0, 0);
+  StreamOn := 0;
+End;
+
+Procedure SndStart;
+Begin
+  StreamOn := 0; Fed := 0;
+  If ((SoundOn = 0) And (MusicOn = 0)) Or (TestMode <> 0) Or (FnStream = 0) Then Exit;
+  FillChar(SRing, RingBytes, 0); LastL := 0; LastR := 0;
+  { un peu de son d'avance avant de lancer le flux }
+  Synth(2400);
+  Fed := 2400;
+  SndT0 := NowMs;
+  If DllCall5(FnStream, LongInt(@SRing), RingBytes, OutRate, 16, 2) = 0 Then
+  Begin
+    StreamOn := 1;
+    Dummy := DllCall5(FnFeed, Fed * 16, 0, 0, 0, 0);
+  End;
+End;
+
+{ a chaque tic : ecrire le son 0,22 s en avance (sur l'horloge, sans
+  jamais recouvrir ce qui n'a pas ete joue), comme le Test de conduite.
+  Want : le jeu veut du son maintenant (fenetre active, menu ou boite). }
+Procedure SndPump(Want : Boolean);
+Var Played, Target, N, Lim : LongInt;
+Begin
+  If FnStream = 0 Then Exit;
+  If (Not Want) Or ((SoundOn = 0) And (MusicOn = 0)) Or (TestMode <> 0) Then
+  Begin
+    SndStop;
+    Exit;
+  End;
+  If StreamOn = 0 Then
+  Begin
+    { flux arrete (autre fenetre, ou un autre programme a pris la carte) :
+      on le relance, au plus une fois par seconde }
+    If (StrRetry = 0) Or (NowMs - StrRetry > 1000) Or (NowMs < StrRetry) Then
+    Begin
+      StrRetry := NowMs;
+      SndStart;
+    End;
+    Exit;
+  End;
+  Played := DllCall5(FnFeed, Fed * 16, 0, 0, 0, 0);
+  If Played < 0 Then
+  Begin
+    StreamOn := 0;
+    Exit;
+  End;
+  Played := Played Div 16;
+  Target := (NowMs - SndT0) * (SndRate Div 25) Div 40 + 2400;
+  If Target < Played + 2400 Then
+  Begin
+    Target := Played + 2400;
+    SndT0 := NowMs - (Target - 2400) * 40 Div (SndRate Div 25);
+  End;
+  Lim := Played + RingS - 256;
+  If Target > Lim Then
+  Begin
+    Target := Lim;
+    SndT0 := NowMs - (Target - 2400) * 40 Div (SndRate Div 25);
+  End;
+  N := Target - Fed;
+  If N > 4000 Then N := 4000;
+  If N > 0 Then
+  Begin
+    Synth(N);
+    Fed := Fed + N;
+    Dummy := DllCall5(FnFeed, Fed * 16, 0, 0, 0, 0);
+  End;
+End;
+
+{ avant d'ouvrir une boite de message : son ecrit presque un anneau
+  d'avance (0,7 s), le temps que la boite se dessine sans que les tics
+  arrivent ; les bruitages n'en ont pas besoin pendant la boite }
+Procedure SndAhead;
+Var Played, N : LongInt;
+Begin
+  If StreamOn = 0 Then Exit;
+  Played := DllCall5(FnFeed, Fed * 16, 0, 0, 0, 0);
+  If Played < 0 Then
+  Begin
+    StreamOn := 0;
+    Exit;
+  End;
+  N := Played Div 16 + RingS - 512 - Fed;
+  If N > 0 Then
+  Begin
+    Synth(N);
+    Fed := Fed + N;
+    Dummy := DllCall5(FnFeed, Fed * 16, 0, 0, 0, 0);
+  End;
+End;
+
 Procedure PlaySnd(N : LongInt);
 Var T : LongInt;
 Begin
-  If (SoundOn = 0) Or (TestMode <> 0) Or (SndLen[N] = 0) Or (MdmFn = 0) Then Exit;
+  If (SoundOn = 0) Or (TestMode <> 0) Or (SndLen[N] = 0) Then Exit;
+  If FnStream <> 0 Then
+  Begin
+    { dans le flux : un bruitage moins important n'interrompt pas l'autre }
+    If (FxPos < FxEnd) And (SndPri[N] < FxPri) Then Exit;
+    FxPri := SndPri[N];
+    FxPos := SndOfs[N]; FxEnd := FxPos + SndLen[N];
+    Exit;
+  End;
+  If MdmFn = 0 Then Exit;
   T := SndNow;
   If (SndPri[N] < SndCur) And (T < SndEnd) And (T >= SndEnd - 60000) Then Exit;
   SndCur := SndPri[N];
@@ -2284,7 +2711,7 @@ Procedure SetMarks;
 Var K : LongInt;
 Begin
   SetMark(CM_SPD0, Speed = 0); SetMark(CM_SPD1, Speed = 1); SetMark(CM_SPD2, Speed = 2);
-  SetMark(CM_SOUND, SoundOn <> 0); SetMark(CM_DEMO, AutoAll <> 0); SetMark(CM_PAUSE, Paused <> 0);
+  SetMark(CM_SOUND, SoundOn <> 0); SetMark(CM_MUSIC, MusicOn <> 0); SetMark(CM_DEMO, AutoAll <> 0); SetMark(CM_PAUSE, Paused <> 0);
   SetMark(CM_PADUSE, PadUse <> 0); SetMark(CM_PADVIB, PadVib <> 0);
   For K := 0 To 3 Do SetMark(CM_PAD1 + K, PadIdx = K);
 End;
@@ -2415,7 +2842,9 @@ Begin
   LAdd('Manette de jeu (menu Manette) :' + Chr(13) + Chr(10));
   LAdd('Stick gauche ou croix : courir' + Chr(13) + Chr(10));
   LAdd('A ou croix haut : sauter ; B ou X : souffler une bulle' + Chr(13) + Chr(10));
-  LAdd('Menu (Start) : pause ; Affichage (View) : nouvelle partie');
+  LAdd('Menu (Start) : pause ; Affichage (View) : nouvelle partie' + Chr(13) + Chr(10) + Chr(13) + Chr(10));
+  LAdd('Options -> Son : bruitages' + Chr(13) + Chr(10));
+  LAdd('Options -> Musique : musique d''ambiance');
   Dummy := LMsgBox('Les bulles du marsien - Commandes', MB_OK Or MB_INFORMATION);
 End;
 
@@ -2440,6 +2869,7 @@ Begin
     CM_SPD1 : Speed := 1;
     CM_SPD2 : Speed := 2;
     CM_SOUND : SoundOn := 1 - SoundOn;
+    CM_MUSIC : MusicOn := 1 - MusicOn;
     CM_DEMO :
       Begin
         AutoAll := 1 - AutoAll;
@@ -2771,6 +3201,8 @@ Begin
         { manette lue seulement quand le jeu tourne (ni menu, ni boite, ni autre fenetre active) }
         If (Modal = 0) And (MenuUp = 0) And (Client <> 0) And (WinQueryActiveWindow(HWND_DESKTOP) = Frame) Then PadPoll
         Else PadQuiet;
+        { musique et bruitages : tant que le jeu, un de ses menus ou une de ses boites est devant }
+        SndPump((Modal <> 0) Or (MenuUp <> 0) Or (WinQueryActiveWindow(HWND_DESKTOP) = Frame));
         TimerTick;
       End;
     WM_BUTTON1DOWN :
@@ -2896,9 +3328,10 @@ Begin
 End;
 
 Procedure RunTests;
-Var N, K, C, R, Tot, Ne, Np, S0, Lv, Won, Cnt, Top, MaxSt, St : LongInt; S : String;
+Var N, K, C, R, Tot, Ne, Np, S0, Lv, Won, Cnt, Top, MaxSt, St, V, E, Mx, Mx2, Mx3, Nz, Sil, Run : LongInt;
+  S : String;
 Begin
-  TOk := 0; TBad := 0;
+  TOk := 0; TBad := 0; Mx2 := 0;
   Log('MARSIEN /TEST : Les bulles du marsien');
   InitPal;
   Seed := 1234; Speed := 1; AutoAll := 0; GodMode := 0; Lives := 3; Score := 0; NextLife := 30000;
@@ -3059,7 +3492,47 @@ Begin
   Else S := S + ' ' + IStr(K - MaxSt);
   Verdict(5, 'les 5 niveaux finis en ' + IStr(K) + ' pas (' + S + ' ), score ' + IStr(Score));
   AutoAll := 0; GodMode := 0;
-  Log('MARSIEN /TEST : ' + IStr(TOk) + '/5');
+  { 6 : musique : une boucle entiere de 24 mesures, niveaux, silences,
+    retour au debut ; melange avec un bruitage dans l'anneau }
+  MakeSounds;
+  MusInit;
+  MusicOn := 1;
+  Mx := 0; Nz := 0; Sil := 0; Run := 0;
+  For K := 0 To NBar * 8 * MStep - 1 Do
+  Begin
+    V := MusSample(E);
+    If Abs(V) > Mx Then Mx := Abs(V);
+    If Abs(E) > Mx2 Then Mx2 := Abs(E);
+    If V <> 0 Then
+    Begin
+      Inc(Nz);
+      Run := 0;
+    End
+    Else
+    Begin
+      Inc(Run);
+      If Run > Sil Then Sil := Run;
+    End;
+  End;
+  If (Mx < 20) Or (Mx > 120) Then Bad('niveau de la musique ' + IStr(Mx));
+  If Nz < NBar * 8 * MStep * 9 Div 10 Then Bad('musique trop souvent muette (' + IStr(Nz) + ')');
+  If Sil > SndRate Div 10 Then Bad('silence de ' + IStr(Sil) + ' echantillons');
+  If (MStepN <> 0) Or (MSmp <> 0) Then Bad('la boucle ne revient pas au debut (' + IStr(MStepN) + ')');
+  { bruitage dans le flux : rien n'est joue (TestMode), mais l'anneau se remplit sans debordement }
+  FxPos := SndOfs[SN_DIE]; FxEnd := FxPos + SndLen[SN_DIE]; Fed := 0; LastL := 0; LastR := 0;
+  Synth(4000);
+  If FxPos <> SndOfs[SN_DIE] + 4000 Then Bad('bruitage non melange');
+  Mx3 := 0;
+  For K := 0 To 4000 * 8 - 1 Do
+  Begin
+    V := RdB(LongInt(@SRing) + K * 2) Or (RdB(LongInt(@SRing) + K * 2 + 1) Shl 8);
+    If V > 32767 Then V := V - 65536;
+    If Abs(V) > Mx3 Then Mx3 := Abs(V);
+  End;
+  If (Mx3 = 0) Or (Mx3 > 127 * 200) Then Bad('anneau : crete ' + IStr(Mx3));
+  Verdict(6, 'musique : crete ' + IStr(Mx) + ', echo ' + IStr(Mx2) + ', plus long silence ' + IStr(Sil) +
+          ' ech., anneau ' + IStr(Mx3));
+  Log('MARSIEN /TEST : ' + IStr(TOk) + '/6');
 End;
 
 { ==================================================================== }
@@ -3135,6 +3608,7 @@ Begin
   MItem(MIS_TEXT, 0, CM_SPD2, 'Jeu ~rapide');
   MSep;
   MItem(MIS_TEXT, 0, CM_SOUND, '~Son');
+  MItem(MIS_TEXT, 0, CM_MUSIC, '~Musique');
   MItem(MIS_TEXT, 0, CM_DEMO, 'D' + Chr(130) + 'm~onstration');
   MenuClose;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 400, '~Manette');
@@ -3186,6 +3660,8 @@ BEGIN
   SoundOn := 1; SndCur := 0; SndEnd := 0; TestMode := 0; Modal := 0; Paused := 0; AutoAll := 0; GodMode := 0;
   MenuUp := 0; MenuStale := 0; WasActive := 1; CW := CWant; CH := CHWant; Speed := 1; Best := 0;
   MdmFn := 0; FontH := 0; Lv0 := 0; JumpReq := 0; FireReq := 0;
+  MusicOn := 1; FnStream := 0; FnFeed := 0; FnStop := 0; StreamOn := 0; StrRetry := 0;
+  FxPos := 0; FxEnd := 0; FxPri := 0; Fed := 0;
   For K := 0 To 1 Do KeyT[K] := 0;
   For K := 0 To NCell - 1 Do PrevMark[K] := 0;
   For K := 1 To ParamCount Do
@@ -3200,7 +3676,12 @@ BEGIN
       If (Lv0 < 0) Or (Lv0 >= NLev) Then Lv0 := 0;
     End;
     If S = '/AUTO' Then AutoAll := 1;
-    If S = '/NOSOUND' Then SoundOn := 0;
+    If S = '/NOSOUND' Then
+    Begin
+      SoundOn := 0;
+      MusicOn := 0;
+    End;
+    If S = '/NOMUSIC' Then MusicOn := 0;
     If S = '/TEST' Then TestMode := 1;
   End;
   PadOk := 0; GpMod := 0; PadUse := 0; PadVib := 1; PadIdx := 0; PadConn := 0; PadPrev := 0; PadPend := 0;
@@ -3227,6 +3708,7 @@ BEGIN
   End;
   MakeSounds;
   MdmInit;
+  MusInit;
   Hab := WinInitialize(0);
   Hmq := WinCreateMsgQueue(Hab, 64);
   LoadFont;
@@ -3257,5 +3739,6 @@ BEGIN
     PadQuiet;
     Dummy := GpCall(FnClose, 0, 0, 0);
   End;
+  SndStop;
   Dummy := WinDestroyWindow(Frame);
 END.
