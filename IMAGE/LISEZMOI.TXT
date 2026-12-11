@@ -25,7 +25,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE, ARRAYP.EXE,
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
-              MONOPOLY.EXE, FERME.EXE,
+              MONOPOLY.EXE, FERME.EXE, ZOO.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
@@ -163,6 +163,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC MOUSETRP.PAS                        -> MOUSETRP.EXE (Trappe de souris)
   OS2PC MONOPOLY.PAS                        -> MONOPOLY.EXE (Immopolis)
   OS2PC FERME.PAS                           -> FERME.EXE (Histoire de petite ferme)
+  OS2PC ZOO.PAS                             -> ZOO.EXE (Mon Zoo)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
@@ -2096,6 +2097,22 @@ traditionnels, composant Jeux de l'installation) :
   lac avec chaloupe et peche, 22 objectifs ; gagne a 25 000 $.
   Sauvegarde dans FERME.SAV (F5, F9) ; manette USB.
   /SEED:n, /AUTO, /NOSOUND, /TEST.
+  Mon Zoo (ZOO.EXE) : jeu original de gestion de zoo en vue isometrique
+  3D. Carte de 128 x 128 cases, 4 orientations, 3 zooms ; la fenetre se
+  redimensionne et, agrandie, montre une plus grande partie du zoo.
+  Enclos (11 terrains, 6 clotures avec portes), plantes, rochers, abris,
+  jouets, toilettes, kiosques, restaurant, bancs, poubelles... 42 especes
+  modelisees en 3D (tigre de Siberie, panthere nebuleuse, fourmilier
+  geant, hyene tachetee, cachalot, baleines a bosse et boreale, calmar
+  geant, pieuvre, elephant de mer, requin-tigre, thon rouge,
+  Parasaurolophus, Apatosaurus, Allosaurus, Spinosaurus, Iguanodon,
+  plesiosaure, mammouth laineux, licorne, monstre du loch Ness...).
+  Visiteurs et personnel en dessin anime (gardiens, entretien, guides,
+  soigneurs marins), argent, bilan, note, recherche, naissances,
+  evasions, tunnel sous-marin, baignade avec les dauphins, modes
+  visiteur (V) et gardien (G). 4 cartes avec scenarios ou mode libre.
+  Sauvegarde dans ZOO.SAV (4 emplacements, F2, F3) ; manette USB.
+  /SEED:n, /MAP:n, /LIBRE, /AUTO, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,
