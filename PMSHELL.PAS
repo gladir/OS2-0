@@ -256,6 +256,9 @@ Const
   { Jeux : Les Smilings (SMILINGS.PAS, 7iles), sauvetage de petits
     personnages souriants }
   IC_SMILING = 181;
+  { Jeux : Imperium (IMPERIUM.PAS), strategie 4X au tour par tour sur
+    une carte hexagonale }
+  IC_IMPERIUM = 182;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1582,7 +1585,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
@@ -1922,6 +1925,9 @@ Begin
           8 competences, 25 niveaux (SMILINGS.PAS, 7iles) }
         If FileExists('C:\SMILINGS.EXE') Then
           Dummy := NewItem(V, IC_SMILING, OB_GAME, 'Les Smilings', 'C:\SMILINGS.EXE');
+        { Imperium : strategie 4X au tour par tour (IMPERIUM.PAS) }
+        If FileExists('C:\IMPERIUM.EXE') Then
+          Dummy := NewItem(V, IC_IMPERIUM, OB_GAME, 'Imperium', 'C:\IMPERIUM.EXE');
         { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
         If FileExists(GameStatPath) Then
           Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
@@ -4802,6 +4808,30 @@ Begin
         GLn(Hps, X + 20, Y + 12, X + 26, Y + 12, CLR_DARKGREEN);
         GLn(Hps, X + 23, Y + 10, X + 23, Y + 14, CLR_DARKGREEN);
         GLn(Hps, X + 21, Y + 13, X + 25, Y + 11, CLR_DARKGREEN);
+      End;
+    IC_IMPERIUM :
+      Begin
+        { Imperium : ocean bleu, continent vert aux collines brunes,
+          ville fortifiee (remparts gris, deux tours, toits rouges),
+          drapeau jaune sur la tour, couronne de laurier doree en haut }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BLUE, DRO_FILL);
+        GDisc(Hps, X + 15, Y + 12, 11, CLR_GREEN);
+        GDisc(Hps, X + 8, Y + 17, 5, CLR_GREEN);
+        GDisc(Hps, X + 23, Y + 8, 5, CLR_DARKGREEN);
+        GDisc(Hps, X + 6, Y + 7, 3, CLR_BROWN);
+        GBox(Hps, X + 9, Y + 6, X + 22, Y + 13, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 8, Y + 6, X + 11, Y + 17, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 20, Y + 6, X + 23, Y + 17, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 13, Y + 13, X + 18, Y + 15, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 14, Y + 6, X + 16, Y + 9, CLR_BROWN, DRO_FILL);
+        GLn(Hps, X + 22, Y + 17, X + 22, Y + 22, CLR_BLACK);
+        GBox(Hps, X + 23, Y + 19, X + 26, Y + 22, CLR_YELLOW, DRO_FILL);
+        For K := 0 To 4 Do
+        Begin
+          GBox(Hps, X + 7 + K * 2, Y + 24 + K Div 2, X + 8 + K * 2, Y + 25 + K Div 2, CLR_YELLOW, DRO_FILL);
+          GBox(Hps, X + 23 - K * 2, Y + 24 + K Div 2, X + 24 - K * 2, Y + 25 + K Div 2, CLR_YELLOW, DRO_FILL);
+        End;
+        GBox(Hps, X + 15, Y + 28, X + 16, Y + 29, CLR_YELLOW, DRO_FILL);
       End;
     IC_SMILING :
       Begin

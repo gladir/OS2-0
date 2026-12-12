@@ -25,7 +25,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE, ARRAYP.EXE,
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
-              MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE,
+              MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
@@ -165,6 +165,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC FERME.PAS                           -> FERME.EXE (Histoire de petite ferme)
   OS2PC ZOO.PAS                             -> ZOO.EXE (Mon Zoo)
   OS2PC SMILINGS.PAS                        -> SMILINGS.EXE (Les Smilings)
+  OS2PC IMPERIUM.PAS                        -> IMPERIUM.EXE (Imperium)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
@@ -2126,6 +2127,20 @@ traditionnels, composant Jeux de l'installation) :
   enregistree, rejouee par la demonstration. Progression dans
   SMILINGS.INI ; manette USB.
   /LEVEL:n, /SEED:n, /AUTO, /NOSOUND, /TEST.
+  Imperium (IMPERIUM.EXE) : jeu original de strategie 4X au tour par
+  tour, de 4000 av. J.-C. a 2050, sur une carte hexagonale generee
+  (6 tailles, 7 types de monde). Villes, 74 technologies sur huit eres,
+  ouvriers, combat, promotions ; unites et navires dessines en detail
+  (cavaliers, catapultes, canons, chars, de la trireme au porte-avions),
+  galerie des unites (F6) et scenes de combat. Diplomatie avec quinze
+  dirigeants caricatures et animes (guerre, paix, amitie, alliance,
+  echanges), cites-Etats, 37 merveilles, politiques et ideologies,
+  religion, personnages illustres, routes commerciales, Congres mondial,
+  barbares ; victoires par domination, science, culture, diplomatie ou
+  score. Le conseiller Sophos explique les coups. IA rapide (A* a tas,
+  budget de temps par tour). Sauvegarde dans IMPERIUM.SAV (4 emplacements,
+  F2, F3).
+  /SEED:n, /AUTO, /TAILLE:n, /AVANCE:n, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,
