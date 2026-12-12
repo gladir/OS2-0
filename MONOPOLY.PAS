@@ -162,6 +162,7 @@ Const
 
   { commandes des menus }
   CM_NEW = 101; CM_OPEN = 102; CM_SAVE = 103; CM_STATS = 104; CM_QUIT = 105; CM_JOURNAL = 106;
+  CM_ONLINE = 107; CM_CHAT = 108;
   CM_ROLL = 151; CM_END = 152; CM_BUILD = 153; CM_MORT = 154; CM_TRADE = 155; CM_GIVEUP = 156;
   CM_SPD0 = 201; CM_SPD1 = 202; CM_SPD2 = 203; CM_SOUND = 211; CM_DEMO = 212; CM_ANIM = 213;
   CM_LIM0 = 221; { CM_LIM0 + 0..6 }
@@ -744,6 +745,126 @@ Begin
 End;
 
 { ==================================================================== }
+{ Jeu en ligne : GAMENET.DLL (couche basse : paquets)                   }
+{ ==================================================================== }
+
+Const
+  NET_DENIED = $83; NET_BYE = $8F; NET_START = $94; NET_PEERLEFT = $93; NET_DATA = $A0; NET_CHAT = $A3;
+  NetGameId = 'IMMOPOLI';
+  NetMaxPl = 6;
+  { demandes de l'hote a un joueur distant (paquet 'A') }
+  AK_BUY = 1; AK_BID = 2; AK_RAISE = 3; AK_TRADE = 4; AK_JAIL = 5;
+  { actions d'un joueur distant (paquet 'a') }
+  AC_ROLL = 1; AC_END = 2; AC_CARD = 3; AC_GIVEUP = 4;
+  { reponse quand le joueur interroge est parti }
+  NA_GONE = -999;
+  { operations de gestion (paquets 'm' et 'R') }
+  OP_BUILD = 1; OP_SELL = 2; OP_MORT = 3; OP_LIFT = 4;
+
+Type
+  TNetB = Array[0..1023] Of Byte;
+
+Var
+  NetMod, NfLobby, NfSend, NfNext, NfInfo, NfResult, NfClose, NfPeer, NfChat, NfPoll : LongInt;
+  { NetOn : partie en ligne ; NetHost : ce poste fait autorite ; NetMe : ma
+    place dans le salon ; NetHS : place de l'hote }
+  NetH, NetOn, NetHost, NetMe, NetHS, NetIn, NetStarted, NetResSent, NetSawStart, NetStopped : LongInt;
+  NetBusy, NetLostMsg, NetCfgN : LongInt;
+  PNet, PLeft : Array[0..MaxP - 1] Of LongInt;   { place de chaque joueur (-1 : ordinateur ou local) }
+  NetNm : Array[0..MaxP - 1] Of String[16];      { noms des places du salon }
+  NetCfgSl : Array[0..MaxP - 1] Of LongInt;
+  NetOB, NetLast, NetRB : TNetB;                 { paquet a envoyer, dernier etat envoye, paquet lu }
+  NetOL, NetLastL, NetLastMs, NetRL, NetRP : LongInt;
+  NetRBad : Boolean;
+  NetOpN : LongInt;                              { operations de gestion d'un joueur distant }
+  NetOpK, NetOpS : Array[0..63] Of LongInt;
+  NetSeq, NetWSeq, NetWP, NetGot, NetAns : LongInt;
+  NetChatTxt : String;
+
+{ --- ecriture d'un paquet dans NetOB --- }
+Procedure NOInit(C : Char);
+Begin
+  NetOB[0] := Ord(C);
+  NetOL := 1;
+End;
+
+Procedure NOB(V : LongInt);
+Begin
+  If NetOL < 1023 Then
+  Begin
+    NetOB[NetOL] := V And 255;
+    Inc(NetOL);
+  End;
+End;
+
+Procedure NO32(V : LongInt);
+Begin
+  NOB(V); NOB(V Shr 8); NOB(V Shr 16); NOB(V Shr 24);
+End;
+
+Procedure NOStr(S : String);
+Var K : LongInt;
+Begin
+  NOB(Length(S));
+  For K := 1 To Length(S) Do NOB(Ord(S[K]));
+End;
+
+{ --- lecture du paquet recu (NetRB, NetRL octets) --- }
+Procedure NRInit(N : LongInt);
+Begin
+  NetRL := N; NetRP := 1; NetRBad := False;
+End;
+
+Function NRB : LongInt;
+Begin
+  If NetRP >= NetRL Then
+  Begin
+    NetRBad := True;
+    NRB := 0;
+    Exit;
+  End;
+  NRB := NetRB[NetRP];
+  Inc(NetRP);
+End;
+
+Function NR32 : LongInt;
+Var A, B, C, D : LongInt;
+Begin
+  A := NRB; B := NRB; C := NRB; D := NRB;
+  NR32 := A Or (B Shl 8) Or (C Shl 16) Or (D Shl 24);
+End;
+
+Function NRStr : String;
+Var N, K : LongInt; S : String;
+Begin
+  S := '';
+  N := NRB;
+  For K := 1 To N Do S := S + Chr(NRB);
+  NRStr := S;
+End;
+
+{ envoi du paquet NetOB a une place (255 : tous les autres) }
+Procedure NetSend(Dst : LongInt);
+Begin
+  If (NetH = 0) Or (NfSend = 0) Or (NetOL <= 0) Then Exit;
+  Dummy := DllCall(NfSend, NetH, Dst, LongInt(@NetOB), NetOL);
+End;
+
+{ l'hote diffuse une ligne du journal et un son ; un poste invite ne les
+  produit pas lui-meme (il les recoit de l'hote) }
+Procedure NetLogOut(S : String);
+Begin
+  NOInit('L'); NOStr(S);
+  NetSend(255);
+End;
+
+Procedure NetSndOut(N : LongInt);
+Begin
+  NOInit('S'); NOB(N);
+  NetSend(255);
+End;
+
+{ ==================================================================== }
 { GAMERS.DLL : statistiques du joueur                                   }
 { ==================================================================== }
 
@@ -927,6 +1048,16 @@ End;
 Procedure PlaySnd(N : LongInt);
 Var T : LongInt;
 Begin
+  { en ligne : l'hote fait entendre ses sons aux autres postes ; un invite
+    ne joue que ceux de l'hote (et ses clics) }
+  If (NetOn <> 0) And (TestMode = 0) Then
+  Begin
+    If NetHost <> 0 Then
+    Begin
+      If (NetIn = 0) And (N <> SN_CLICK) Then NetSndOut(N);
+    End
+    Else If (NetIn = 0) And (N <> SN_CLICK) Then Exit;
+  End;
   If (SoundOn = 0) Or (TestMode <> 0) Or (AutoAll <> 0) Or (SndLen[N] = 0) Or (MdmFn = 0) Then Exit;
   T := NowMs;
   If (SndPri[N] < SndCur) And (T < SndEnd) And (T >= SndEnd - 60000) Then Exit;
@@ -953,6 +1084,30 @@ Function HumanTradeAnswer(Q : LongInt) : Boolean; Forward;
 Function IsHuman(P : LongInt) : Boolean;
 Begin
   IsHuman := (PType[P] = PT_HUMAN) And (TestMode = 0) And (AutoAll = 0);
+End;
+
+{ en ligne : joueur humain d'un autre poste (ses decisions arrivent par
+  le reseau) }
+Function IsRemote(P : LongInt) : Boolean;
+Begin
+  IsRemote := (NetOn <> 0) And (P >= 0) And (P < MaxP) And (PNet[P] >= 0) And (PNet[P] <> NetMe);
+End;
+
+{ en ligne : le joueur de ce poste (-1 : aucun) }
+Function LocalP : LongInt;
+Var K, R : LongInt;
+Begin
+  R := -1;
+  If NetOn <> 0 Then
+    For K := 0 To NP - 1 Do
+      If PNet[K] = NetMe Then R := K;
+  LocalP := R;
+End;
+
+{ en ligne, sur un poste invite : les regles sont appliquees par l'hote }
+Function NetGuest : Boolean;
+Begin
+  NetGuest := (NetOn <> 0) And (NetHost = 0);
 End;
 
 Function IsProp(Sq : LongInt) : Boolean;
@@ -984,6 +1139,15 @@ End;
 Procedure AddLog(S : String);
 Var K : LongInt;
 Begin
+  { en ligne : le journal est celui de l'hote, diffuse ligne par ligne }
+  If NetOn <> 0 Then
+  Begin
+    If NetHost <> 0 Then
+    Begin
+      If NetIn = 0 Then NetLogOut(S);
+    End
+    Else If NetIn = 0 Then Exit;
+  End;
   If NLog >= 300 Then
   Begin
     For K := 0 To 248 Do LogT[K] := LogT[K + 50];
@@ -1245,6 +1409,60 @@ Begin
   Mort[Sq] := 0;
   PCash[P] := PCash[P] - UnmortCost(Sq);
   NeedDraw := 1;
+End;
+
+{ une operation de gestion (boite Constructions / Hypotheques, ou recue
+  d'un joueur distant) : verifiee, appliquee, notee au journal. Sur un
+  poste invite, elle est aussi retenue (NetOp*) pour etre envoyee a
+  l'hote, qui la refait sur la partie de reference. }
+Function ManageOp(P, Op, Sq : LongInt) : Boolean;
+Var Ok : Boolean;
+Begin
+  ManageOp := False;
+  If (P < 0) Or (P >= NP) Or (Sq < 0) Or (Sq > 39) Then Exit;
+  Ok := False;
+  Case Op Of
+    OP_BUILD :
+      If CanBuild(P, Sq) Then
+      Begin
+        DoBuild(P, Sq);
+        If Bld[Sq] = 5 Then AddLog(PName[P] + ' construit un h'#147'tel : ' + SqName[Sq] + '.')
+        Else AddLog(PName[P] + ' construit une maison : ' + SqName[Sq] + '.');
+        PlaySnd(SN_BUILD);
+        Ok := True;
+      End;
+    OP_SELL :
+      If CanSell(P, Sq) Then
+      Begin
+        DoSell(P, Sq);
+        AddLog(PName[P] + ' vend un b'#131'timent : ' + SqName[Sq] + '.');
+        PlaySnd(SN_CASH);
+        Ok := True;
+      End;
+    OP_MORT :
+      If CanMortgage(P, Sq) Then
+      Begin
+        DoMortgage(P, Sq);
+        AddLog(PName[P] + ' hypoth'#138'que ' + SqName[Sq] + ' (+' + MStr(MortVal(Sq)) + ').');
+        PlaySnd(SN_CASH);
+        Ok := True;
+      End;
+    OP_LIFT :
+      If CanUnmort(P, Sq) Then
+      Begin
+        DoUnmort(P, Sq);
+        AddLog(PName[P] + ' l'#138've l''hypoth'#138'que de ' + SqName[Sq] + '.');
+        PlaySnd(SN_PAY);
+        Ok := True;
+      End;
+  End;
+  If Ok And NetGuest And (NetOpN < 64) Then
+  Begin
+    NetOpK[NetOpN] := Op; NetOpS[NetOpN] := Sq;
+    Inc(NetOpN);
+  End;
+  If Ok Then PanelDirty := 1;
+  ManageOp := Ok;
 End;
 
 { ==================================================================== }
@@ -2461,7 +2679,7 @@ Begin
   For K := 0 To MaxP - 1 Do
   Begin
     PCash[K] := 1500; PPos[K] := 0; PDisp[K] := 0; PJail[K] := 0; PJailT[K] := 0; PCardH[K] := 0; PCardC[K] := 0;
-    PBroke[K] := 0; PDbl[K] := 0; PRank[K] := 0; PLastTrade[K] := -10; PRefuse[K] := -1;
+    PBroke[K] := 0; PDbl[K] := 0; PRank[K] := 0; PLastTrade[K] := -10; PRefuse[K] := -1; PLeft[K] := 0;
     If K >= NP Then PBroke[K] := 1;
   End;
   For K := 0 To 39 Do
@@ -3702,7 +3920,8 @@ Begin
     Rect(86, 168, 326, 240, C_BLACK);
     Rect(87, 169, 325, 239, C_NAVY);
     Box(90, 172, 322, 236, C_GOLD);
-    FbCenter(206, 178, 'PARTIE TERMIN'#144'E', C_GOLD);
+    If NetStopped <> 0 Then FbCenter(206, 178, 'PARTIE INTERROMPUE', C_GOLD)
+    Else FbCenter(206, 178, 'PARTIE TERMIN'#144'E', C_GOLD);
     If (Winner >= 0) And (Winner < NP) Then
     Begin
       S := 'Gagnant : ' + PName[Winner];
@@ -3730,7 +3949,8 @@ Const
 
 Function HumanTurn : Boolean;
 Begin
-  HumanTurn := (Phase <> PH_NONE) And (Phase <> PH_OVER) And (Cur < NP) And IsHuman(Cur) And (PBroke[Cur] = 0);
+  HumanTurn := (Phase <> PH_NONE) And (Phase <> PH_OVER) And (Cur < NP) And IsHuman(Cur) And (PBroke[Cur] = 0) And
+               Not IsRemote(Cur);
 End;
 
 Function BtnOn(B : LongInt) : Boolean;
@@ -3833,6 +4053,11 @@ Begin
     Else
       S := 'ORDINATEUR DIFFICILE';
     End;
+    If (NetOn <> 0) And (PNet[K] >= 0) Then
+    Begin
+      If PNet[K] = NetMe Then S := 'VOUS - EN LIGNE' Else S := 'EN LIGNE';
+    End
+    Else If PLeft[K] <> 0 Then S := 'PARTI - ORDINATEUR';
     SmText(36, Y + 30, S, C_DGRAY, 1);
     X := PW - 6;
     If PJail[K] <> 0 Then
@@ -3853,6 +4078,7 @@ Begin
   Rect(0, Y, PW - 1, Y, C_DGRAY);
   If (Phase = PH_OVER) Then S := 'Partie termin'#130'e'
   Else If Phase = PH_NONE Then S := ''
+  Else If HumanTurn And (NetOn <> 0) Then S := 'A vous de jouer !'
   Else If HumanTurn Then S := 'Votre tour, ' + PName[Cur]
   Else S := 'Au tour de ' + PName[Cur];
   FbText(4, Y + 2, FitText(S, 25), C_BLACK, 1);
@@ -4003,6 +4229,7 @@ Function WinQueryWindowPos(H, P : LongInt) : LongInt; External 'PMWIN';
 
 Const
   DK_NEW = 1; DK_BUY = 2; DK_AUCT = 3; DK_MANAGE = 4; DK_TRADE = 5; DK_JAIL = 6; DK_DEBT = 7; DK_VIEW = 8;
+  DK_CHAT = 9;
   MaxDI = 64;
   { identificateurs des controles }
   ID_TYPE = 200; ID_NAME = 210; ID_PAWN = 220; ID_LIMIT = 230;
@@ -4014,6 +4241,7 @@ Const
   ID_JPAY = 700; ID_JCARD = 701;
   ID_DMANAGE = 800; ID_DBROKE = 801;
   ID_VLIST = 900;
+  ID_CHAT = 950;
 
 Var
   DtB : Array[0..16383] Of Byte;
@@ -4410,6 +4638,13 @@ Begin
               End;
               For K := 0 To 6 Do DLIns(ID_LIMIT, LimName[K]);
               DLPick(ID_LIMIT, NgLimit);
+              { en ligne : les places des joueurs du salon sont fixees }
+              If NetOn <> 0 Then
+                For K := 0 To NetCfgN - 1 Do
+                Begin
+                  Enable(ID_TYPE + K, False);
+                  Enable(ID_NAME + K, False);
+                End;
             End;
           DK_BUY :
             Begin
@@ -4439,6 +4674,12 @@ Begin
             Begin
               For K := 0 To NView - 1 Do DLIns(ID_VLIST, ViewL[K]);
             End;
+          DK_CHAT :
+            Begin
+              Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgHw, ID_CHAT));
+              DlgProc := 1;
+              Exit;
+            End;
         End;
         DlgProc := 0;
         Exit;
@@ -4456,12 +4697,7 @@ Begin
                 K := DLSel(ID_MLIST);
                 If (K >= 0) And (K < LstN) Then
                 Begin
-                  If CanBuild(DlgP, LstSq[K]) Then
-                  Begin
-                    DoBuild(DlgP, LstSq[K]);
-                    PlaySnd(SN_BUILD);
-                    ManageRefresh;
-                  End;
+                  If ManageOp(DlgP, OP_BUILD, LstSq[K]) Then ManageRefresh;
                 End;
               End;
             End;
@@ -4505,6 +4741,12 @@ Begin
                 If NgType[K] >= 0 Then Inc(V);
               End;
               NgLimit := MaxI(0, DLSel(ID_LIMIT));
+              If NetOn <> 0 Then
+                For K := 0 To NetCfgN - 1 Do
+                Begin
+                  If NgType[K] < 0 Then Inc(V);
+                  NgType[K] := PT_HUMAN; NgName[K] := NetNm[NetCfgSl[K]];
+                End;
               If V < 2 Then
               Begin
                 Dummy := DMsg('Il faut au moins deux joueurs.', 'Nouvelle partie', MB_OK Or MB_WARNING);
@@ -4555,40 +4797,17 @@ Begin
               Begin
                 V := LstSq[K];
                 Case Id Of
-                  ID_MBUILD :
-                    If CanBuild(DlgP, V) Then
-                    Begin
-                      DoBuild(DlgP, V);
-                      If Bld[V] = 5 Then AddLog(PName[DlgP] + ' construit un h'#147'tel : ' + SqName[V] + '.')
-                      Else AddLog(PName[DlgP] + ' construit une maison : ' + SqName[V] + '.');
-                      PlaySnd(SN_BUILD);
-                    End;
-                  ID_MSELL :
-                    If CanSell(DlgP, V) Then
-                    Begin
-                      DoSell(DlgP, V);
-                      AddLog(PName[DlgP] + ' vend un b'#131'timent : ' + SqName[V] + '.');
-                      PlaySnd(SN_CASH);
-                    End;
-                  ID_MMORT :
-                    If CanMortgage(DlgP, V) Then
-                    Begin
-                      DoMortgage(DlgP, V);
-                      AddLog(PName[DlgP] + ' hypoth'#138'que ' + SqName[V] + ' (+' + MStr(MortVal(V)) + ').');
-                      PlaySnd(SN_CASH);
-                    End;
-                  ID_MLIFT :
-                    If CanUnmort(DlgP, V) Then
-                    Begin
-                      DoUnmort(DlgP, V);
-                      AddLog(PName[DlgP] + ' l'#138've l''hypoth'#138'que de ' + SqName[V] + '.');
-                      PlaySnd(SN_PAY);
-                    End;
+                  ID_MBUILD : Dummy := Ord(ManageOp(DlgP, OP_BUILD, V));
+                  ID_MSELL : Dummy := Ord(ManageOp(DlgP, OP_SELL, V));
+                  ID_MMORT : Dummy := Ord(ManageOp(DlgP, OP_MORT, V));
+                  ID_MLIFT : Dummy := Ord(ManageOp(DlgP, OP_LIFT, V));
                 End;
                 ManageRefresh;
               End;
               Exit;
             End;
+          DK_CHAT :
+            If Id = DID_OK Then NetChatTxt := GetTxt(ID_CHAT);
           DK_TRADE :
             Begin
               If Id = ID_TTA Then
@@ -4691,10 +4910,20 @@ Begin
   NeedDraw := 1; PanelDirty := 1;
 End;
 
+{ demande de l'hote a un joueur distant (plus bas, Jeu en ligne) }
+Function NetAsk(P, Kind, A, B, C : LongInt) : LongInt; Forward;
+
 Function HumanBuy(P, Sq : LongInt) : Boolean;
 Var R, Sv : LongInt; S : String;
 Begin
   HumanBuy := False;
+  If IsRemote(P) Then
+  Begin
+    R := NetAsk(P, AK_BUY, Sq, 0, 0);
+    If R = NA_GONE Then HumanBuy := AiWantBuy(P, Sq)
+    Else HumanBuy := (R = 1) And (PCash[P] >= SqPrice[Sq]);
+    Exit;
+  End;
   Sv := SelCell;
   SelCell := Sq;
   Refresh;
@@ -4736,6 +4965,17 @@ Begin
     AddLog(PName[P] + ' n''a pas assez d''argent pour ench'#130'rir.');
     Exit;
   End;
+  If IsRemote(P) Then
+  Begin
+    R := NetAsk(P, AK_BID, Sq, Bid, Lead);
+    If R = NA_GONE Then
+    Begin
+      R := MaxI(10, Bid + 10);
+      If AiMaxBid(P, Sq) >= R Then HumanBid := R;
+    End
+    Else HumanBid := R;
+    Exit;
+  End;
   Sv := SelCell;
   SelCell := Sq;
   Refresh;
@@ -4760,8 +5000,24 @@ Begin
 End;
 
 Procedure HumanRaise(P, Amt, Cred : LongInt);
-Var R : LongInt; S, W : String;
+Var R, K : LongInt; S, W : String;
 Begin
+  If IsRemote(P) Then
+  Begin
+    { le joueur distant vend ou hypotheque chez lui (operations renvoyees
+      avec la reponse) ; 0 : il declare faillite }
+    For K := 1 To 3 Do
+    Begin
+      R := NetAsk(P, AK_RAISE, Amt, Cred, 0);
+      If R = NA_GONE Then
+      Begin
+        AiRaise(P, Amt);
+        Exit;
+      End;
+      If (R = 0) Or (PCash[P] >= Amt) Then Exit;
+    End;
+    Exit;
+  End;
   If Cred >= 0 Then W := PName[Cred] Else W := 'la banque';
   Repeat
     DlgP := P; DlgAmt := Amt; DlgCred := Cred;
@@ -4786,9 +5042,16 @@ Begin
 End;
 
 Function HumanTradeAnswer(Q : LongInt) : Boolean;
+Var R : LongInt;
 Begin
   HumanTradeAnswer := False;
   If PBroke[Q] <> 0 Then Exit;
+  If IsRemote(Q) Then
+  Begin
+    R := NetAsk(Q, AK_TRADE, 0, 0, 0);
+    If R = NA_GONE Then HumanTradeAnswer := AiTradeAccept(Q) Else HumanTradeAnswer := R = 1;
+    Exit;
+  End;
   Refresh;
   HumanTradeAnswer := Ask(PName[Q] + ', ' + PName[TrA] + ' vous propose un '#130'change : ' + TradeText +
                           ' Acceptez-vous ?', #144'change propos'#130, MB_YESNO Or MB_QUERY) = MBID_YES;
@@ -4798,6 +5061,15 @@ End;
 Function JailDlg(P : LongInt) : LongInt;
 Var R : LongInt; S : String;
 Begin
+  If IsRemote(P) Then
+  Begin
+    R := NetAsk(P, AK_JAIL, 0, 0, 0);
+    If R = NA_GONE Then R := AiJailChoice(P);
+    If (R = 2) And (JailCards(P) = 0) Then R := 0;
+    If (R < 0) Or (R > 2) Then R := 0;
+    JailDlg := R;
+    Exit;
+  End;
   DlgP := P;
   DlgNew('Prison - ' + PName[P], 330, 154);
   AtRight(330);
@@ -4893,7 +5165,8 @@ End;
 Function NewGameDlg : Boolean;
 Var K, R : LongInt;
 Begin
-  DlgNew('Nouvelle partie d''Immopolis', 520, 330);
+  If NetOn <> 0 Then DlgNew('Partie en ligne d''Immopolis - places et pions', 520, 330)
+  Else DlgNew('Nouvelle partie d''Immopolis', 520, 330);
   DText('Type de joueur', 36, 8, 160, 16, 91);
   DText('Nom', 208, 8, 100, 16, 92);
   DText('Pion', 344, 8, 100, 16, 93);
@@ -4906,8 +5179,12 @@ Begin
   End;
   DText('Limite :', 10, 216, 70, 16, 94);
   DCombo(84, 212, 160, ID_LIMIT);
-  DText('Chaque joueur re'#135'oit 1 500 $. Avec une limite, le joueur le plus riche gagne quand elle est atteinte.',
-        10, 244, 500, 40, 95);
+  If NetOn <> 0 Then
+    DText('Les joueurs du salon ont les premi'#138'res places ; l''ordinateur peut tenir les places libres. ' +
+          'Chacun re'#135'oit 1 500 $.', 10, 244, 500, 40, 95)
+  Else
+    DText('Chaque joueur re'#135'oit 1 500 $. Avec une limite, le joueur le plus riche gagne quand elle est atteinte.',
+          10, 244, 500, 40, 95);
   DButton('~Commencer', 148, 294, 100, DID_OK, True);
   DButton('Annuler', 272, 294, 100, DID_CANCEL, False);
   DlgKind := DK_NEW;
@@ -4945,6 +5222,11 @@ End;
 Function BestHuman : LongInt;
 Var K, B : LongInt;
 Begin
+  If NetOn <> 0 Then
+  Begin
+    BestHuman := LocalP;
+    Exit;
+  End;
   B := -1;
   For K := 0 To NP - 1 Do
     If PType[K] = PT_HUMAN Then
@@ -5009,6 +5291,17 @@ Begin
       End;
   For K := 0 To N - 1 Do PRank[Ord_[K]] := K + 1;
   Won := (Winner >= 0) And (PType[Winner] = PT_HUMAN);
+  { en ligne : resultat de ce poste au Serveur de jeux (classement) }
+  If NetOn <> 0 Then
+  Begin
+    Q := LocalP;
+    Won := (Winner >= 0) And (Winner = Q);
+    If (NetResSent = 0) And (NetH <> 0) And (Q >= 0) And (NfResult <> 0) Then
+    Begin
+      NetResSent := 1;
+      Dummy := DllCall(NfResult, NetH, MaxI(0, NetWorth(Q)), Ord(Won), 0);
+    End;
+  End;
   PlaySnd(SN_WIN);
   If (GmId >= 0) And (Reported = 0) Then
   Begin
@@ -5298,6 +5591,701 @@ Begin
   Redraw;
 End;
 
+{ ==================================================================== }
+{ Jeu en ligne : la partie de reference est chez l'hote                 }
+{ ==================================================================== }
+
+{ Partie -> Jouer en ligne... ouvre la boite de GAMENET.DLL (jeu
+  "IMMOPOLI", salon de 2 a 6 joueurs). Le premier joueur du salon est
+  l'hote : quand tout le monde est la, il clique Commencer (ou la partie
+  part d'elle-meme quand le salon est plein), puis choisit dans la boite
+  Nouvelle partie qui tient les places libres (l'ordinateur ou personne),
+  les pions et la limite. Le poste de l'hote fait autorite : il tire les
+  des, applique les regles et diffuse l'etat ; les autres postes
+  affichent l'etat recu et envoient les actions de leur joueur.
+
+  Paquets de jeu (GnSend ; premier octet = sorte) :
+    hote -> tous      'T' etat complet : temps de jeu, joueurs, tour,
+                          phase, des, banque, cartes, 40 cases (proprietaire,
+                          batiments, hypotheque), argent, positions, prison,
+                          places des joueurs (GnInfo) et noms
+                      'L' ligne du journal ; 'S' son
+    hote -> un poste  'A' demande : numero, sorte (achat, enchere, dette,
+                          echange propose, prison), joueur, 3 parametres
+                          (+ l'echange) ; 'I' message a afficher
+    poste -> hote     'R' reponse : numero, valeur, operations de gestion
+                          faites pendant la demande (construire, vendre,
+                          hypothequer, lever)
+                      'a' action : lancer, fin du tour, carte lue, abandon
+                      'm' operations de gestion (Constructions, Hypotheques)
+                      't' echange propose (partenaire, argent, cartes,
+                          proprietes en deux champs de 40 bits)
+  Une action n'est acceptee que du joueur dont c'est le tour, dans la
+  bonne phase ; les operations sont reverifiees par l'hote (CanBuild...).
+  Pendant une demande, l'hote attend la reponse dans une boucle de
+  messages (la fenetre reste vivante). Un joueur qui part est remplace
+  par l'ordinateur (normal) ; si l'hote part, la partie s'arrete sur les
+  autres postes. A la fin, chaque poste envoie son resultat (fortune,
+  gagne ou perdu) au Serveur de jeux et ses statistiques a GAMERS.DLL. }
+
+Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
+
+Var
+  NetLostTxt : String;
+
+{ etat complet (paquet 'T') ; le temps de jeu (octets 1 a 4) n'entre pas
+  dans la comparaison avec le dernier etat envoye }
+Procedure NetEncState;
+Var K : LongInt;
+Begin
+  NOInit('T');
+  NO32(GameMs);
+  NOB(NP); NOB(Cur); NOB(Phase); NOB(Dice1 + Dice2 * 16); NOB(Winner + 1); NO32(Rounds);
+  NOB(HouseBank); NOB(HotelBank); NOB(HzHeld + CfHeld * 2 + LimitHit * 4 + RentMode * 8);
+  NOB(CardDeck); NOB(CardNo); NOB(Limit); NOB(NetHS); NOB(LastRoll); NOB(MoveLeft);
+  For K := 0 To 39 Do
+  Begin
+    NOB(Owner[K] + 1); NOB(Bld[K] + Mort[K] * 8);
+  End;
+  For K := 0 To NP - 1 Do
+  Begin
+    NO32(PCash[K]); NOB(PPos[K]); NOB(PDisp[K]); NOB(PJail[K] + PJailT[K] * 2);
+    NOB(PCardH[K] + PCardC[K] * 4 + PBroke[K] * 16); NOB(PRank[K]); NOB(PType[K]); NOB(PPawn[K]);
+    NOB(PNet[K] + 1); NOB(PLeft[K]); NOB(PDbl[K]); NOStr(PName[K]);
+  End;
+End;
+
+{ applique l'etat recu (NetRB, NetRL octets) ; False s'il est invalide
+  (l'en-tete est verifie avant de toucher a la partie) }
+Function NetDecState : Boolean;
+Var K, N, V, Gm, C, Ph, Dc, W, Rd : LongInt;
+Begin
+  NetDecState := False;
+  NRInit(NetRL);
+  If (NetRL < 1) Or (NetRB[0] <> Ord('T')) Then Exit;
+  Gm := NR32; N := NRB; C := NRB; Ph := NRB; Dc := NRB; W := NRB - 1; Rd := NR32;
+  If NetRBad Or (N < 2) Or (N > MaxP) Or (C >= N) Or (Ph > PH_OVER) Or (W >= N) Then Exit;
+  If ((Dc And 15) < 1) Or ((Dc And 15) > 6) Or ((Dc Shr 4) < 1) Or ((Dc Shr 4) > 6) Then Exit;
+  If NetRL < 23 + 80 + N * 14 Then Exit;
+  If Ph <> Phase Then PhT := 0;
+  GameMs := Gm; NP := N; Cur := C; Phase := Ph; Dice1 := Dc And 15; Dice2 := Dc Shr 4; Winner := W; Rounds := Rd;
+  HouseBank := NRB; HotelBank := NRB;
+  V := NRB;
+  HzHeld := V And 1; CfHeld := (V Shr 1) And 1; LimitHit := (V Shr 2) And 1; RentMode := (V Shr 3) And 3;
+  CardDeck := NRB And 1; CardNo := NRB And 15;
+  V := NRB;
+  If V <= 6 Then Limit := V;
+  V := NRB;
+  LastRoll := NRB; MoveLeft := NRB;
+  For K := 0 To 39 Do
+  Begin
+    V := NRB - 1;
+    If V >= N Then V := -1;
+    Owner[K] := V;
+    V := NRB;
+    Bld[K] := V And 7; Mort[K] := (V Shr 3) And 1;
+  End;
+  For K := 0 To N - 1 Do
+  Begin
+    PCash[K] := NR32; PPos[K] := NRB Mod 40; PDisp[K] := NRB Mod 40;
+    V := NRB;
+    PJail[K] := V And 1; PJailT[K] := V Shr 1;
+    V := NRB;
+    PCardH[K] := V And 3; PCardC[K] := (V Shr 2) And 3; PBroke[K] := (V Shr 4) And 1;
+    PRank[K] := NRB;
+    PType[K] := NRB;
+    If PType[K] > PT_HARD Then PType[K] := PT_NORMAL;
+    PPawn[K] := NRB Mod 6;
+    PNet[K] := NRB - 1;
+    If PNet[K] >= MaxP Then PNet[K] := -1;
+    PLeft[K] := NRB And 1; PDbl[K] := NRB;
+    PName[K] := Copy(NRStr, 1, 16);
+  End;
+  For K := N To MaxP - 1 Do
+  Begin
+    PBroke[K] := 1; PNet[K] := -1; PLeft[K] := 0;
+  End;
+  NeedDraw := 1; PanelDirty := 1;
+  NetDecState := Not NetRBad;
+End;
+
+{ echange : joueurs, argent, cartes, proprietes (2 x 40 bits) }
+Procedure NOTrade;
+Var K, J, V : LongInt;
+Begin
+  NOB(TrA); NOB(TrB); NO32(TrCashA); NO32(TrCashB); NOB(TrCardA); NOB(TrCardB);
+  For K := 0 To 4 Do
+  Begin
+    V := 0;
+    For J := 0 To 7 Do If TrGive[K * 8 + J] <> 0 Then V := V Or (1 Shl J);
+    NOB(V);
+  End;
+  For K := 0 To 4 Do
+  Begin
+    V := 0;
+    For J := 0 To 7 Do If TrGet[K * 8 + J] <> 0 Then V := V Or (1 Shl J);
+    NOB(V);
+  End;
+End;
+
+Procedure NRTrade;
+Var K, J, V : LongInt;
+Begin
+  TrA := NRB; TrB := NRB; TrCashA := NR32; TrCashB := NR32; TrCardA := NRB And 1; TrCardB := NRB And 1;
+  For K := 0 To 4 Do
+  Begin
+    V := NRB;
+    For J := 0 To 7 Do TrGive[K * 8 + J] := (V Shr J) And 1;
+  End;
+  For K := 0 To 4 Do
+  Begin
+    V := NRB;
+    For J := 0 To 7 Do TrGet[K * 8 + J] := (V Shr J) And 1;
+  End;
+End;
+
+{ l'hote diffuse l'etat : s'il a change (au plus un envoi toutes les
+  120 ms), toutes les 3 s sinon, ou tout de suite (Force) }
+Procedure NetSendState(Force : Boolean);
+Var K, T, Same : LongInt;
+Begin
+  If (NetOn = 0) Or (NetHost = 0) Or (NetH = 0) Or (NP < 2) Then Exit;
+  NetEncState;
+  T := NowMs - NetLastMs;
+  If T < 0 Then T := 100000;
+  If Not Force Then
+  Begin
+    If T < 120 Then Exit;
+    Same := Ord(NetOL = NetLastL);
+    If Same <> 0 Then
+      For K := 5 To NetOL - 1 Do
+        If NetOB[K] <> NetLast[K] Then Same := 0;
+    If (Same <> 0) And (T < 3000) Then Exit;
+  End;
+  NetSend(255);
+  Move(NetOB, NetLast, NetOL);
+  NetLastL := NetOL; NetLastMs := NowMs;
+End;
+
+Function NetPlayerOf(Sl : LongInt) : LongInt;
+Var K, R : LongInt;
+Begin
+  R := -1;
+  If Sl >= 0 Then
+    For K := 0 To NP - 1 Do
+      If PNet[K] = Sl Then R := K;
+  NetPlayerOf := R;
+End;
+
+Function NetSlotName(Sl : LongInt) : String;
+Var P : LongInt;
+Begin
+  P := NetPlayerOf(Sl);
+  If P >= 0 Then NetSlotName := PName[P]
+  Else If (Sl >= 0) And (Sl < MaxP) And (NetNm[Sl] <> '') Then NetSlotName := NetNm[Sl]
+  Else NetSlotName := 'Joueur ' + IStr(Sl + 1);
+End;
+
+Procedure NetTitle;
+Var S : String;
+Begin
+  If Frame = 0 Then Exit;
+  S := 'Immopolis';
+  If NetOn <> 0 Then
+  Begin
+    S := S + ' - en ligne : ' + NetSlotName(NetMe);
+    If NetHost <> 0 Then S := S + ' (h'#147'te)';
+  End;
+  Dummy := WinSetWindowText(Frame, Z2(S));
+End;
+
+{ demande a un joueur distant (achat, enchere, dette, echange, prison) :
+  l'etat part d'abord, puis la demande ; on attend la reponse sans
+  bloquer la fenetre. NA_GONE si le joueur part (l'ordinateur decide). }
+Function NetAsk(P, Kind, A, B, C : LongInt) : LongInt;
+Var Sv, Dst : LongInt; Q : Array[0..7] Of LongInt;
+Begin
+  NetAsk := NA_GONE;
+  If Not IsRemote(P) Or (NetH = 0) Or (NetWSeq <> 0) Then Exit;
+  Dst := PNet[P];
+  NetSendState(True);
+  Inc(NetSeq);
+  If NetSeq > 250 Then NetSeq := 1;
+  NOInit('A'); NOB(NetSeq); NOB(Kind); NOB(P); NO32(A); NO32(B); NO32(C);
+  If Kind = AK_TRADE Then NOTrade;
+  NetSend(Dst);
+  NetWSeq := NetSeq; NetWP := P; NetGot := 0; NetAns := 0;
+  Sv := Modal;
+  Modal := 1;
+  Msg := 'En attente de ' + PName[P] + ' (en ligne)...';
+  NeedDraw := 1; PanelDirty := 1;
+  Refresh;
+  While (NetGot = 0) And (NetOn <> 0) And (NetH <> 0) And (PNet[P] = Dst) Do
+  Begin
+    If WinGetMsg(Hab, LongInt(@Q), 0, 0, 0) = 0 Then
+    Begin
+      Dummy := WinPostMsg(Client, WM_QUIT, 0, 0);
+      Break;
+    End;
+    Dummy := WinDispatchMsg(Hab, LongInt(@Q));
+  End;
+  Modal := Sv;
+  NetWSeq := 0;
+  If NetGot <> 0 Then NetAsk := NetAns;
+  Msg := '';
+  NeedDraw := 1; PanelDirty := 1;
+  LastMs := NowMs;
+End;
+
+{ GAMENET.DLL n'est chargee qu'au premier "Jouer en ligne" }
+Procedure NetLoad;
+Var Fail : Array[0..63] Of Byte;
+Begin
+  NetMod := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z('GAMENET'), LongInt(@NetMod)) <> 0 Then
+  Begin
+    NetMod := 0;
+    Exit;
+  End;
+  NfLobby := ProcOf(NetMod, 'GNLOBBY'); NfSend := ProcOf(NetMod, 'GNSEND'); NfNext := ProcOf(NetMod, 'GNNEXT');
+  NfInfo := ProcOf(NetMod, 'GNINFO'); NfResult := ProcOf(NetMod, 'GNRESULT'); NfClose := ProcOf(NetMod, 'GNCLOSE');
+  NfPeer := ProcOf(NetMod, 'GNPEERNAME'); NfChat := ProcOf(NetMod, 'GNCHAT'); NfPoll := ProcOf(NetMod, 'GNPOLL');
+  If (NfLobby = 0) Or (NfSend = 0) Or (NfNext = 0) Or (NfInfo = 0) Or (NfClose = 0) Then NetMod := 0;
+End;
+
+{ l'hote se retrouve seul (depart volontaire, connexion perdue) : les
+  joueurs distants deviennent des joueurs de l'ordinateur }
+Procedure NetDropRemotes;
+Var K : LongInt;
+Begin
+  For K := 0 To NP - 1 Do
+    If IsRemote(K) Then
+    Begin
+      PNet[K] := -1; PLeft[K] := 1;
+      If PType[K] = PT_HUMAN Then PType[K] := PT_NORMAL;
+    End;
+End;
+
+{ quitter la partie en ligne (connexion fermee) ; l'hote garde sa partie,
+  un invite voit la sienne arretee }
+Procedure NetLeave;
+Var K : LongInt;
+Begin
+  If NetOn = 0 Then Exit;
+  If NetHost <> 0 Then NetDropRemotes
+  Else If (Phase <> PH_OVER) And (Phase <> PH_NONE) Then
+  Begin
+    Phase := PH_OVER; Winner := -1; OverDone := 1; NetStopped := 1;
+  End;
+  If (NetH <> 0) And (NfClose <> 0) Then Dummy := DllCall(NfClose, NetH, 0, 0, 0);
+  NetH := 0; NetOn := 0; NetHost := 0; NetWSeq := 0; NetBusy := 0;
+  For K := 0 To MaxP - 1 Do PNet[K] := -1;
+  NetTitle;
+  NeedDraw := 1; PanelDirty := 1;
+End;
+
+{ connexion perdue ou hote parti : message montre des que possible }
+Procedure NetLost(Why : String);
+Var Host : Boolean;
+Begin
+  Host := NetHost <> 0;
+  NetLeave;
+  If Host And (Phase <> PH_OVER) And (Phase <> PH_NONE) Then
+    AddLog('Partie hors ligne : l''ordinateur remplace les joueurs distants.');
+  Msg := Why;
+  NetLostTxt := Why;
+  NetLostMsg := 1;
+End;
+
+Procedure NetPeerLeft(Sl : LongInt);
+Var P : LongInt; Nm : String;
+Begin
+  Nm := NetSlotName(Sl);
+  If NetHost <> 0 Then
+  Begin
+    P := NetPlayerOf(Sl);
+    If (Sl >= 0) And (Sl < MaxP) Then NetNm[Sl] := '';
+    If P < 0 Then Exit;
+    PNet[P] := -1; PLeft[P] := 1;
+    If PType[P] = PT_HUMAN Then PType[P] := PT_NORMAL;
+    If (Phase <> PH_OVER) And (Phase <> PH_NONE) Then
+      AddLog(PName[P] + ' a quitt'#130' la partie : l''ordinateur joue '#133' sa place.');
+    NeedDraw := 1; PanelDirty := 1;
+  End
+  Else If Sl = NetHS Then
+  Begin
+    If Phase = PH_OVER Then NetLeave
+    Else NetLost('L''h'#147'te (' + Nm + ') a quitt'#130' la partie en ligne : elle s''arr'#136'te.');
+  End;
+End;
+
+{ message court a afficher sur un poste }
+Procedure NetInfo(Sl : LongInt; S : String);
+Begin
+  NOInit('I'); NOStr(S);
+  NetSend(Sl);
+End;
+
+{ action du joueur de ce poste : directe hors ligne et chez l'hote,
+  envoyee a l'hote depuis un poste invite }
+Procedure NetReq(Kd : LongInt);
+Begin
+  If NetGuest Then
+  Begin
+    NOInit('a'); NOB(Kd);
+    NetSend(NetHS);
+    Exit;
+  End;
+  Case Kd Of
+    AC_ROLL : RollReq := 1;
+    AC_END : EndReq := 1;
+    AC_CARD : CardAck := 1;
+  End;
+End;
+
+{ operations de gestion faites sur un poste invite (NetOp*) : a l'hote }
+Procedure NetOpsOut;
+Var K : LongInt;
+Begin
+  NOB(NetOpN);
+  For K := 0 To NetOpN - 1 Do
+  Begin
+    NOB(NetOpK[K]); NOB(NetOpS[K]);
+  End;
+End;
+
+Procedure NetOpsIn(P : LongInt);
+Var K, N, Op, Sq : LongInt;
+Begin
+  N := NRB;
+  For K := 1 To N Do
+  Begin
+    Op := NRB; Sq := NRB;
+    If Not NetRBad Then Dummy := Ord(ManageOp(P, Op, Sq));
+  End;
+End;
+
+{ chez l'hote : paquet d'un poste (place Sl). Wait : l'hote attend une
+  reponse ; seules la reponse et les actions simples sont traitees. }
+Procedure NetHostData(Sl : LongInt; Wait : Boolean);
+Var P, Kd, Sq, V : LongInt; Ok : Boolean;
+Begin
+  P := NetPlayerOf(Sl);
+  If (P < 0) Or (NetRL < 1) Then Exit;
+  NRInit(NetRL);
+  Case Chr(NetRB[0]) Of
+    'R' :
+      Begin
+        Sq := NRB; V := NR32;
+        If NetRBad Or (NetWSeq = 0) Or (Sq <> NetWSeq) Or (P <> NetWP) Then Exit;
+        NetOpsIn(P);
+        NetAns := V; NetGot := 1;
+      End;
+    'a' :
+      Begin
+        Kd := NRB;
+        If NetRBad Or (P <> Cur) Or (PBroke[P] <> 0) Or (Phase = PH_OVER) Or (Phase = PH_NONE) Then Exit;
+        Case Kd Of
+          AC_ROLL : If Phase = PH_START Then RollReq := 1;
+          AC_END : If Phase = PH_END Then EndReq := 1;
+          AC_CARD : If Phase = PH_CARD Then CardAck := 1;
+          AC_GIVEUP :
+            If Not Wait And ((Phase = PH_START) Or (Phase = PH_END)) Then
+            Begin
+              AddLog(PName[P] + ' abandonne.');
+              GoBankrupt(P, -1);
+              If Phase <> PH_OVER Then
+              Begin
+                Phase := PH_END; PhT := 0; EndReq := 1;
+              End;
+            End;
+        End;
+      End;
+    'm' :
+      If Not Wait And (P = Cur) And ((Phase = PH_START) Or (Phase = PH_END)) Then NetOpsIn(P);
+    't' :
+      If Not Wait And (P = Cur) And ((Phase = PH_START) Or (Phase = PH_END)) Then
+      Begin
+        NRTrade;
+        TrA := P;
+        If NetRBad Or (TrB < 0) Or (TrB >= NP) Or (TrB = P) Then Exit;
+        If PBroke[TrB] <> 0 Then Exit;
+        If TradeCheck <> '' Then
+        Begin
+          NetInfo(Sl, #144'change impossible : ' + TradeCheck);
+          Exit;
+        End;
+        If IsHuman(TrB) Then Ok := HumanTradeAnswer(TrB) Else Ok := AiTradeAccept(TrB);
+        If Ok Then
+        Begin
+          TradeExecute;
+          NetInfo(Sl, PName[TrB] + ' accepte l'''#130'change.');
+        End
+        Else
+        Begin
+          AddLog(PName[TrB] + ' refuse un '#130'change propos'#130' par ' + PName[TrA] + '.');
+          NetInfo(Sl, PName[TrB] + ' refuse l'''#130'change.');
+        End;
+      End;
+  End;
+  NeedDraw := 1; PanelDirty := 1;
+End;
+
+{ sur un poste invite : paquet de l'hote }
+Procedure NetGuestData(Sl : LongInt);
+Var Sq, Kd, P, A, B, C, V : LongInt; S : String;
+Begin
+  If (Sl <> NetHS) Or (NetRL < 1) Then Exit;
+  NRInit(NetRL);
+  Case Chr(NetRB[0]) Of
+    'T' :
+      If NetDecState And (NetStarted = 0) Then
+      Begin
+        NetStarted := 1; Started := 1; OverDone := 0; NetResSent := 0; NetStopped := 0;
+        SelCell := -1; HoverCell := -1; ShowCard := 0;
+        GmStartGame;
+        NetTitle;
+      End;
+    'L' :
+      Begin
+        S := NRStr;
+        NetIn := 1;
+        AddLog(S);
+        NetIn := 0;
+      End;
+    'S' :
+      Begin
+        V := NRB;
+        If V <= SN_OVER Then
+        Begin
+          NetIn := 1;
+          PlaySnd(V);
+          NetIn := 0;
+        End;
+      End;
+    'I' :
+      Begin
+        S := NRStr;
+        Refresh;
+        Dummy := Ask(S, 'Immopolis en ligne', MB_OK Or MB_INFORMATION);
+      End;
+    'A' :
+      Begin
+        Sq := NRB; Kd := NRB; P := NRB; A := NR32; B := NR32; C := NR32;
+        If Kd = AK_TRADE Then NRTrade;
+        If NetRBad Or (P >= NP) Or (PNet[P] <> NetMe) Then Exit;
+        NetOpN := 0; V := 0;
+        Refresh;
+        Case Kd Of
+          AK_BUY : If (A >= 0) And (A <= 39) Then V := Ord(HumanBuy(P, A));
+          AK_BID : If (A >= 0) And (A <= 39) Then V := HumanBid(P, A, B, C);
+          AK_RAISE :
+            Begin
+              HumanRaise(P, A, B);
+              V := Ord(PCash[P] >= A);
+            End;
+          AK_TRADE : If (TrA >= 0) And (TrA < NP) Then V := Ord(HumanTradeAnswer(P));
+          AK_JAIL : V := JailDlg(P);
+        End;
+        NOInit('R'); NOB(Sq); NO32(V); NetOpsOut;
+        NetSend(NetHS);
+        NetOpN := 0;
+        NeedDraw := 1; PanelDirty := 1;
+      End;
+  End;
+End;
+
+{ trames recues (a chaque tic, jamais d'attente) }
+Procedure NetPoll;
+Var T, K, N, Fr, J : LongInt; Inf : Array[0..1] Of LongInt; Wait : Boolean; S : String;
+Begin
+  If (NetOn = 0) Or (NetH = 0) Then Exit;
+  Wait := NetWSeq <> 0;
+  If Not Wait And ((Modal <> 0) Or (NetBusy <> 0)) Then
+  Begin
+    { une boite est ouverte : on repond seulement au serveur (ping) }
+    If NfPoll <> 0 Then Dummy := DllCall(NfPoll, NetH, 0, 0, 0);
+    Exit;
+  End;
+  If Not Wait Then NetBusy := 1;
+  For K := 1 To 24 Do
+  Begin
+    If (NetOn = 0) Or (NetH = 0) Then Break;
+    If Wait And (NetGot <> 0) Then Break;
+    Inf[0] := 0; Inf[1] := -1;
+    T := DllCall(NfNext, NetH, LongInt(@NetRB), 1024, LongInt(@Inf));
+    If T = 0 Then Break;
+    If (T < 0) Or (T = NET_BYE) Or (T = NET_DENIED) Then
+    Begin
+      If NetHost <> 0 Then
+        NetLost('Connexion au serveur de jeux perdue : la partie continue sur ce poste, l''ordinateur remplace les ' +
+                'joueurs distants.')
+      Else NetLost('Connexion au serveur de jeux perdue : la partie en ligne s''arr'#136'te.');
+      Break;
+    End;
+    N := Inf[0]; Fr := Inf[1];
+    If N > 1024 Then N := 1024;
+    If N < 0 Then N := 0;
+    NetRL := N;
+    If T = NET_START Then NetSawStart := 1
+    Else If (T = NET_DATA) And (N >= 1) Then
+    Begin
+      If NetHost <> 0 Then NetHostData(Fr, Wait) Else NetGuestData(Fr);
+    End
+    Else If (T = NET_CHAT) And (N >= 1) Then
+    Begin
+      S := '';
+      For J := 1 To NetRB[0] Do
+        If J < N Then S := S + Chr(NetRB[J]);
+      NetIn := 1;
+      AddLog('[' + NetSlotName(Fr) + '] ' + S);
+      NetIn := 0;
+      PlaySnd(SN_CLICK);
+    End
+    Else If (T = NET_PEERLEFT) And (N >= 1) And (NetSawStart <> 0) Then NetPeerLeft(NetRB[0]);
+  End;
+  If Not Wait Then NetBusy := 0;
+End;
+
+{ l'hote : les joueurs du salon prennent les premieres places ; la boite
+  Nouvelle partie donne les places libres a l'ordinateur }
+Procedure NetHostSetup;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To MaxP - 1 Do
+    If NetNm[K] <> '' Then
+    Begin
+      NetCfgSl[N] := K;
+      Inc(N);
+    End;
+  NetCfgN := N;
+  For K := 0 To MaxP - 1 Do
+  Begin
+    NgPawn[K] := K;
+    If K < N Then
+    Begin
+      NgType[K] := PT_HUMAN; NgName[K] := NetNm[NetCfgSl[K]];
+    End
+    Else
+    Begin
+      NgType[K] := -1; NgName[K] := AiNames[K];
+    End;
+  End;
+  If N < 2 Then NgType[N] := PT_NORMAL;
+  NgLimit := 0;
+  Msg := 'Choisissez qui tient les places libres, puis Commencer.';
+  Refresh;
+  If Not NewGameDlg Then
+  Begin
+    { boite annulee : les joueurs du salon seuls }
+    For K := 0 To MaxP - 1 Do
+    Begin
+      NgPawn[K] := K;
+      If K < N Then
+      Begin
+        NgType[K] := PT_HUMAN; NgName[K] := NetNm[NetCfgSl[K]];
+      End
+      Else NgType[K] := -1;
+    End;
+    If N < 2 Then NgType[N] := PT_NORMAL;
+  End;
+  For K := 0 To MaxP - 1 Do
+  Begin
+    PNet[K] := -1; PLeft[K] := 0;
+  End;
+  StartGame;
+  For K := 0 To N - 1 Do PNet[K] := NetCfgSl[K];
+  SetMarks;
+  NetSendState(True);
+  NeedDraw := 1; PanelDirty := 1;
+End;
+
+{ Partie -> Jouer en ligne... }
+Procedure NetStart;
+Var H, K, Sv : LongInt; Inf : Array[0..8] Of LongInt; B : Array[0..63] Of Byte;
+Begin
+  If NetOn <> 0 Then Exit;
+  If NetMod = 0 Then NetLoad;
+  If NetMod = 0 Then
+  Begin
+    Dummy := Ask('Le jeu en ligne demande GAMENET.DLL et le r'#130'seau TCP/IP (composant R'#130'seau de ' +
+                 'l''installation).', 'Jouer en ligne', MB_OK Or MB_INFORMATION);
+    Exit;
+  End;
+  If GameRunning And (AutoAll = 0) Then
+    If Ask('Abandonner la partie en cours pour jouer en ligne ?', 'Immopolis', MB_YESNO Or MB_QUERY) <> MBID_YES Then
+      Exit;
+  Sv := Modal;
+  Modal := 1;
+  H := DllCall(NfLobby, Frame, Z(NetGameId), Z2('Immopolis'), NetMaxPl);
+  Modal := Sv;
+  If Client <> 0 Then Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  LastMs := NowMs;
+  If H <= 0 Then
+  Begin
+    Msg := 'Partie en ligne annul'#130'e.';
+    Exit;
+  End;
+  If GameRunning Then Report(2);
+  AutoAll := 0;
+  FillChar(Inf, SizeOf(Inf), 0);
+  Dummy := DllCall(NfInfo, H, LongInt(@Inf), 0, 0);
+  NetH := H; NetOn := 1;
+  NetMe := Inf[2]; NetHS := Inf[7];
+  If (NetMe < 0) Or (NetMe >= MaxP) Then NetMe := 0;
+  If (NetHS < 0) Or (NetHS >= MaxP) Then NetHS := 0;
+  NetHost := Ord(NetMe = NetHS);
+  NetStarted := 0; NetResSent := 0; NetSawStart := 0; NetStopped := 0; NetWSeq := 0; NetSeq := 0; NetBusy := 0;
+  NetLastL := 0; NetLastMs := 0; NetOpN := 0; NetLostMsg := 0;
+  For K := 0 To MaxP - 1 Do
+  Begin
+    NetNm[K] := '';
+    FillChar(B, SizeOf(B), 0);
+    If (NfPeer <> 0) And (K < Inf[4]) Then
+      If DllCall(NfPeer, H, K, LongInt(@B), 40) > 0 Then NetNm[K] := Copy(GetZ(LongInt(@B)), 1, 16);
+    PNet[K] := -1; PLeft[K] := 0;
+  End;
+  If NetNm[NetMe] = '' Then NetNm[NetMe] := 'Joueur';
+  NetTitle;
+  If NetHost <> 0 Then NetHostSetup
+  Else
+  Begin
+    { invite : l'etat de l'hote arrive quand il a choisi les places }
+    NP := 0; Phase := PH_NONE; Started := 0; NLog := 0; Cur := 0; Winner := -1; OverDone := 1;
+    SelCell := -1; HoverCell := -1;
+    For K := 0 To MaxP - 1 Do PBroke[K] := 1;
+    For K := 0 To 39 Do
+    Begin
+      Owner[K] := -1; Bld[K] := 0; Mort[K] := 0;
+    End;
+    NetIn := 1;
+    AddLog('En ligne : vous ' + #136'tes ' + NetNm[NetMe] + '. L''h'#147'te est ' + NetSlotName(NetHS) + '.');
+    NetIn := 0;
+  End;
+  NeedDraw := 1; PanelDirty := 1;
+  Redraw;
+End;
+
+{ Partie -> Message aux joueurs... }
+Procedure NetChatDlg;
+Begin
+  If (NetOn = 0) Or (NetH = 0) Or (NfChat = 0) Then
+  Begin
+    Msg := 'Les messages servent en ligne (Partie -> Jouer en ligne).';
+    Exit;
+  End;
+  NetChatTxt := '';
+  DlgNew('Message aux joueurs', 380, 100);
+  DText('Votre message, envoy'#130' '#133' tout le salon :', 10, 8, 360, 16, 98);
+  DEntry('', 10, 30, 360, ID_CHAT, 60);
+  DButton('~Envoyer', 80, 64, 100, DID_OK, True);
+  DButton('Annuler', 200, 64, 100, DID_CANCEL, False);
+  DlgKind := DK_CHAT;
+  If (DlgRun = DID_OK) And (NetChatTxt <> '') And (NetOn <> 0) And (NetH <> 0) Then
+    Dummy := DllCall(NfChat, NetH, Z(NetChatTxt), 0, 0);
+End;
+
 { ---------- actions du joueur humain ---------- }
 
 Function MyTurn(Quiet : Boolean) : Boolean;
@@ -5314,10 +6302,10 @@ Procedure CmRoll;
 Begin
   If HumanTurn And (Phase = PH_CARD) Then
   Begin
-    CardAck := 1;
+    NetReq(AC_CARD);
     Exit;
   End;
-  If HumanTurn And (Phase = PH_START) Then RollReq := 1
+  If HumanTurn And (Phase = PH_START) Then NetReq(AC_ROLL)
   Else If HumanTurn And (Phase = PH_END) Then Msg := 'Vous avez d'#130'j'#133' lanc'#130' : terminez le tour (Entr'#130'e).'
   Else Dummy := MyTurn(False);
 End;
@@ -5326,10 +6314,10 @@ Procedure CmEnd;
 Begin
   If HumanTurn And (Phase = PH_CARD) Then
   Begin
-    CardAck := 1;
+    NetReq(AC_CARD);
     Exit;
   End;
-  If HumanTurn And (Phase = PH_END) Then EndReq := 1
+  If HumanTurn And (Phase = PH_END) Then NetReq(AC_END)
   Else If HumanTurn And (Phase = PH_START) Then Msg := 'Lancez d''abord les d'#130's (Espace).'
   Else Dummy := MyTurn(False);
 End;
@@ -5346,7 +6334,15 @@ Begin
     Msg := 'Vous ne poss'#130'dez encore aucune propri'#130't'#130'.';
     Exit;
   End;
+  NetOpN := 0;
   ManageDlg(Cur, Mode);
+  { poste invite : les operations faites sur la copie partent a l'hote }
+  If NetGuest And (NetOpN > 0) Then
+  Begin
+    NOInit('m'); NetOpsOut;
+    NetSend(NetHS);
+    NetOpN := 0;
+  End;
   Refresh;
 End;
 
@@ -5360,7 +6356,22 @@ Begin
     Exit;
   End;
   S := TradeText;
-  If IsHuman(TrB) Then Ok := HumanTradeAnswer(TrB)
+  If NetGuest Then
+  Begin
+    { poste invite : la proposition part a l'hote, qui la fait juger }
+    NOInit('t'); NOTrade;
+    NetSend(NetHS);
+    Msg := 'Proposition d'''#130'change envoy'#130'e '#133' ' + PName[TrB] + '...';
+    NeedDraw := 1;
+    Exit;
+  End;
+  If IsRemote(TrB) Then
+  Begin
+    Ok := HumanTradeAnswer(TrB);
+    If Ok Then Dummy := Ask(PName[TrB] + ' accepte l'''#130'change.', #144'change', MB_OK Or MB_INFORMATION)
+    Else Dummy := Ask(PName[TrB] + ' refuse l'''#130'change.', #144'change', MB_OK Or MB_INFORMATION);
+  End
+  Else If IsHuman(TrB) Then Ok := HumanTradeAnswer(TrB)
   Else
   Begin
     Ok := AiTradeAccept(TrB);
@@ -5379,6 +6390,11 @@ Begin
   If Not MyTurn(False) Then Exit;
   If Ask(PName[Cur] + ', abandonner la partie ? Vos propri'#130't'#130's iront aux ench'#138'res.', 'Abandonner',
          MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
+  If NetGuest Then
+  Begin
+    NetReq(AC_GIVEUP);
+    Exit;
+  End;
   AddLog(PName[Cur] + ' abandonne.');
   GoBankrupt(Cur, -1);
   If Phase <> PH_OVER Then
@@ -5547,6 +6563,8 @@ Begin
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 100, '~Partie');
   MenuOpen;
   MItem(MIS_TEXT, 0, CM_NEW, '~Nouvelle partie...' + #9 + 'F2');
+  MItem(MIS_TEXT, 0, CM_ONLINE, 'Jouer en ~ligne...');
+  MItem(MIS_TEXT, 0, CM_CHAT, '~Message aux joueurs...' + #9 + 'M');
   MItem(MIS_TEXT, 0, CM_OPEN, '~Ouvrir' + #9 + 'F3');
   MItem(MIS_TEXT, 0, CM_SAVE, '~Enregistrer' + #9 + 'F4');
   MSep;
@@ -5612,8 +6630,30 @@ End;
 
 Procedure Command(Id : LongInt);
 Begin
+  { en ligne : ce qui toucherait a la partie de reference est refuse }
+  If NetOn <> 0 Then
+  Begin
+    If (Id = CM_OPEN) Or (Id = CM_SAVE) Or (Id = CM_DEMO) Or (NetGuest And (Id >= CM_LIM0) And (Id <= CM_LIM0 + 6))
+    Then
+    Begin
+      If NetGuest And (Id >= CM_LIM0) Then Msg := 'La limite de la partie en ligne est choisie par l''h'#147'te.'
+      Else Msg := 'Indisponible pendant une partie en ligne.';
+      SetMarks;
+      Refresh;
+      Exit;
+    End;
+    If (Id = CM_NEW) Or (Id = CM_ONLINE) Then
+    Begin
+      If Ask('Quitter la partie en ligne ?', 'Immopolis en ligne', MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
+      If GameRunning Then Report(2);
+      NetLeave;
+      Phase := PH_NONE; Started := 0;
+    End;
+  End;
   Case Id Of
     CM_NEW : AskNewGame;
+    CM_ONLINE : NetStart;
+    CM_CHAT : NetChatDlg;
     CM_OPEN : CmOpen;
     CM_SAVE : CmSave;
     CM_JOURNAL : ShowJournal;
@@ -5673,7 +6713,11 @@ Function StatusFor : String;
 Var S : String;
 Begin
   S := '';
-  If Phase = PH_OVER Then
+  If (NetOn <> 0) And (NetHost = 0) And (NetStarted = 0) Then
+    S := 'En ligne : ' + NetSlotName(NetHS) + ' (h'#147'te) pr'#130'pare la partie...'
+  Else If (Phase = PH_OVER) And (NetStopped <> 0) Then
+    S := 'Partie en ligne arr'#136't'#130'e. Partie -> Nouvelle partie (F2) ou Jouer en ligne.'
+  Else If Phase = PH_OVER Then
   Begin
     If AutoAll <> 0 Then S := 'D'#130'monstration termin'#130'e : une nouvelle commence bient'#147't.'
     Else S := 'Partie termin'#130'e. Partie -> Nouvelle partie (F2) pour rejouer.';
@@ -5690,7 +6734,9 @@ Begin
     Else
       S := PName[Cur] + ' joue...';
     End;
+    If NetOn <> 0 Then S := 'A vous : ' + S;
   End
+  Else If (Phase <> PH_NONE) And IsRemote(Cur) Then S := PName[Cur] + ' (en ligne) joue...'
   Else If Phase <> PH_NONE Then S := PName[Cur] + ' (ordinateur) joue...';
   StatusFor := S;
 End;
@@ -5706,7 +6752,10 @@ Begin
     If MenuStale > 5 Then MenuUp := 0;
   End
   Else MenuStale := 0;
-  If (MenuUp <> 0) Or ((Cap <> 0) And (Cap <> Client)) Or (WinQueryActiveWindow(HWND_DESKTOP) <> Frame) Then
+  { hors ligne, la partie attend quand la fenetre n'est pas active ; en
+    ligne, les autres joueurs n'attendent pas }
+  If (MenuUp <> 0) Or ((Cap <> 0) And (Cap <> Client)) Or
+     ((NetOn = 0) And (WinQueryActiveWindow(HWND_DESKTOP) <> Frame)) Then
   Begin
     WasActive := 0;
     LastMs := NowMs;
@@ -5732,6 +6781,36 @@ Begin
       BtnHot := -1;
       PanelDirty := 1;
     End;
+  End;
+  If NetLostMsg <> 0 Then
+  Begin
+    NetLostMsg := 0;
+    Msg := NetLostTxt;
+    Refresh;
+    Dummy := Ask(NetLostTxt, 'Immopolis en ligne', MB_OK Or MB_INFORMATION);
+    LastMs := NowMs;
+    Exit;
+  End;
+  { poste invite : l'etat vient de l'hote ; ici, seulement les des qui
+    roulent, la fin de partie et la barre d'etat }
+  If NetGuest Then
+  Begin
+    PhT := PhT + Dt;
+    If (Phase = PH_ROLL) And ((PhT Div 70) <> RollT) Then
+    Begin
+      RollT := PhT Div 70;
+      AnimD1 := Rnd(6) + 1; AnimD2 := Rnd(6) + 1;
+      NeedDraw := 1;
+    End;
+    If (Phase = PH_OVER) And (OverDone = 0) And (NetStarted <> 0) Then
+    Begin
+      Refresh;
+      GameEnded;
+      LastMs := NowMs;
+    End;
+    Msg := StatusFor;
+    If (NeedDraw <> 0) Or (PanelDirty <> 0) Or (StatusText <> LastMsg) Then Refresh;
+    Exit;
   End;
   If (Phase <> PH_OVER) And (Phase <> PH_NONE) Then GameMs := GameMs + Dt;
   PhT := PhT + Dt;
@@ -5834,6 +6913,7 @@ Begin
       Begin
         If OverDone = 0 Then
         Begin
+          NetSendState(True);
           Refresh;
           GameEnded;
           LastMs := NowMs;
@@ -5844,6 +6924,7 @@ Begin
   End;
   If (Phase <> PH_OVER) And (Phase <> PH_NONE) Then
     If LimitReached And (Phase = PH_START) And (LimKind[Limit] = 1) Then EndByLimit;
+  If (NetOn <> 0) And (NetHost <> 0) Then NetSendState(False);
   Msg := StatusFor;
   If (NeedDraw <> 0) Or (PanelDirty <> 0) Or (StatusText <> LastMsg) Then Refresh;
 End;
@@ -5888,7 +6969,7 @@ Begin
       VK_ENTER, VK_NEWLINE : Begin Command(CM_END); Exit; End;
       VK_ESC :
         Begin
-          If HumanTurn And (Phase = PH_CARD) Then CardAck := 1
+          If HumanTurn And (Phase = PH_CARD) Then NetReq(AC_CARD)
           Else
           Begin
             SelCell := -1;
@@ -5910,6 +6991,7 @@ Begin
       'h', 'H' : Command(CM_MORT);
       'e', 'E' : Command(CM_TRADE);
       'j', 'J' : Command(CM_JOURNAL);
+      'm', 'M' : Command(CM_CHAT);
     Else
       KeyChar := False;
     End;
@@ -5927,7 +7009,7 @@ Begin
   Begin
     If HumanTurn And (Phase = PH_CARD) Then
     Begin
-      CardAck := 1;
+      NetReq(AC_CARD);
       Exit;
     End;
     C := CellAt(Bx, By);
@@ -5985,7 +7067,12 @@ Begin
         CW := Rc[2]; CH := Rc[3];
       End;
     WM_PAINT : PaintAll(H);
-    WM_TIMER : If Lo16(Mp1) = 1 Then TimerTick;
+    WM_TIMER :
+      If Lo16(Mp1) = 1 Then
+      Begin
+        NetPoll;
+        TimerTick;
+      End;
     WM_BUTTON1DOWN :
       Begin
         Dummy := WinSetFocus(HWND_DESKTOP, H);
@@ -6011,6 +7098,7 @@ Begin
     WM_CLOSE :
       Begin
         If GameRunning Then Report(2);
+        NetLeave;
         Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
       End;
   Else
@@ -6137,6 +7225,20 @@ Begin
   For K := 0 To 39 Do S := S + (Owner[K] + 2) * (K + 1) + Bld[K] * 37 * K + Mort[K] * 41;
   For K := 0 To 15 Do S := S + HzDeck[K] * K + CfDeck[K] * K * 3;
   StateSum := S;
+End;
+
+{ somme de ce que transporte l'etat en ligne (paquet 'T') }
+Function NetSumT : LongInt;
+Var K, S : LongInt;
+Begin
+  S := NP * 7 + Cur * 13 + Phase * 3 + Dice1 * 5 + Dice2 * 11 + (Winner + 1) * 17 + Rounds * 19 + HouseBank * 23 +
+       HotelBank * 29 + Limit * 31 + CardDeck + CardNo * 37 + HzHeld * 41 + CfHeld * 43 + LastRoll;
+  For K := 0 To NP - 1 Do
+    S := S + (PCash[K] + PPos[K] * 3 + PDisp[K] * 5 + PJail[K] * 7 + PJailT[K] * 11 + PCardH[K] * 13 + PCardC[K] * 17 +
+         PBroke[K] * 19 + PRank[K] * 23 + PType[K] * 29 + PPawn[K] * 31 + PNet[K] * 37 + PLeft[K] * 41 +
+         PDbl[K] * 43 + Length(PName[K])) * (K + 1);
+  For K := 0 To 39 Do S := S + (Owner[K] + 2) * (K + 1) + Bld[K] * 37 * K + Mort[K] * 41;
+  NetSumT := S;
 End;
 
 Procedure RunTests;
@@ -6428,6 +7530,96 @@ Begin
   R := AutoGame(3, 0, Why);
   TLog := 0;
   Verdict(R >= 0, 'partie au journal terminee en ' + IStr(R + 1) + ' tours');
+  { --- jeu en ligne : paquets de l'hote et des postes invites --- }
+  NetOn := 1; NetHost := 1; NetMe := 0; NetHS := 0; NetH := 0;
+  TSetup(4);
+  For K := 1 To 150 Do SimStep;
+  PNet[0] := 0; PNet[1] := 3; PNet[2] := -1; PNet[3] := 5; PLeft[2] := 1;
+  PName[1] := 'Joueuse distante';
+  NetEncState;
+  Sum := NetSumT;
+  N := NetOL;
+  Move(NetOB, NetRB, NetOL);
+  NetRL := NetOL;
+  TSetup(2);
+  PCash[0] := 9999; Owner[1] := 1; Bld[3] := 2;
+  Ok := NetDecState;
+  Verdict(Ok And (NetSumT = Sum) And (PName[1] = 'Joueuse distante') And (PNet[3] = 5) And (PLeft[2] = 1),
+          'en ligne : etat code (' + IStr(N) + ' octets) puis applique, partie identique');
+  TSetup(6);
+  For K := 0 To 5 Do PName[K] := 'ABCDEFGHIJKLMNOP';
+  NetEncState;
+  Verdict(NetOL <= 1023, 'en ligne : etat a 6 joueurs en une trame (' + IStr(NetOL) + ' octets sur 1023)');
+  Move(NetOB, NetRB, NetOL);
+  NetRL := 20;
+  Ok := Not NetDecState;
+  NetRL := NetOL; NetRB[6] := 9;
+  Verdict(Ok And Not NetDecState, 'en ligne : etat tronque ou invalide refuse');
+  { echange }
+  TSetup(3);
+  TradeClear;
+  TrA := 2; TrB := 1; TrCashA := 1234; TrCashB := 70000; TrCardA := 1; TrCardB := 0;
+  TrGive[1] := 1; TrGive[39] := 1; TrGet[5] := 1; TrGet[24] := 1;
+  NOInit('t'); NOTrade;
+  Move(NetOB, NetRB, NetOL);
+  TradeClear; TrA := 0; TrB := 0;
+  NRInit(NetOL); NRTrade;
+  Verdict((TrA = 2) And (TrB = 1) And (TrCashA = 1234) And (TrCashB = 70000) And (TrCardA = 1) And (TrCardB = 0) And
+          (TrGive[1] = 1) And (TrGive[39] = 1) And (TrGet[5] = 1) And (TrGet[24] = 1) And (TrGive[3] = 0) And
+          (TrGet[6] = 0) And Not NetRBad, 'en ligne : echange code puis decode');
+  { operations d'un joueur distant chez l'hote }
+  TSetup(3);
+  PNet[0] := 0; PNet[1] := 3; PNet[2] := 4;
+  Give(1, 1); Give(1, 3); Give(1, 5);
+  Cur := 1; Phase := PH_END; PCash[1] := 2000;
+  NOInit('m'); NOB(4); NOB(OP_BUILD); NOB(1); NOB(OP_BUILD); NOB(1); NOB(OP_BUILD); NOB(3); NOB(OP_BUILD); NOB(1);
+  Move(NetOB, NetRB, NetOL); NetRL := NetOL;
+  NetHostData(3, False);
+  Verdict((Bld[1] = 2) And (Bld[3] = 1) And (PCash[1] = 2000 - 3 * 50),
+          'en ligne : constructions recues reverifiees (construction egale)');
+  NOInit('m'); NOB(1); NOB(OP_BUILD); NOB(3);
+  Move(NetOB, NetRB, NetOL); NetRL := NetOL;
+  NetHostData(4, False);
+  Phase := PH_START; RollReq := 0;
+  NOInit('a'); NOB(AC_ROLL);
+  Move(NetOB, NetRB, NetOL); NetRL := NetOL;
+  NetHostData(4, False);
+  Ok := (RollReq = 0) And (Bld[3] = 1);
+  NetHostData(3, False);
+  Verdict(Ok And (RollReq = 1), 'en ligne : seul le joueur dont c''est le tour peut agir');
+  NetWSeq := 7; NetWP := 1; NetGot := 0; NetAns := 0;
+  NOInit('R'); NOB(6); NO32(1); NOB(0);
+  Move(NetOB, NetRB, NetOL); NetRL := NetOL;
+  NetHostData(3, True);
+  Ok := NetGot = 0;
+  NOInit('R'); NOB(7); NO32(1); NOB(1); NOB(OP_MORT); NOB(5);
+  Move(NetOB, NetRB, NetOL); NetRL := NetOL;
+  NetHostData(3, True);
+  Verdict(Ok And (NetGot = 1) And (NetAns = 1) And (Mort[5] = 1) And (PCash[1] = 1850 + 100),
+          'en ligne : reponse a une demande (avec hypotheque) acceptee, mauvais numero ignore');
+  NetWSeq := 0;
+  { poste invite : etat et journal recus de l'hote }
+  TSetup(4);
+  For K := 1 To 80 Do SimStep;
+  PNet[0] := 0; PNet[1] := 3; PNet[2] := -1; PNet[3] := -1;
+  NetEncState;
+  Sum := NetSumT;
+  Move(NetOB, NetRB, NetOL); NetRL := NetOL;
+  TSetup(2);
+  NetHost := 0; NetMe := 3; NetHS := 0; NetStarted := 0; NLog := 0;
+  NetGuestData(0);
+  Ok := (NetStarted = 1) And (NetSumT = Sum) And (LocalP = 1) And Not IsRemote(1) And IsRemote(0);
+  NOInit('L'); NOStr('Ligne du journal de l''h'#147'te');
+  Move(NetOB, NetRB, NetOL); NetRL := NetOL;
+  NetGuestData(0);
+  NetGuestData(2);
+  Verdict(Ok And (NLog = 1) And (LogT[0] = 'Ligne du journal de l''h'#147'te'),
+          'en ligne : poste invite, etat et journal de l''hote appliques');
+  NetOn := 0; NetHost := 0; NetMe := 0; NetStarted := 0;
+  For K := 0 To MaxP - 1 Do
+  Begin
+    PNet[K] := -1; PLeft[K] := 0;
+  End;
   Log('IMMOPOLIS /TEST : ' + IStr(TOk) + ' bons, ' + IStr(TBad) + ' echecs.');
   S := ''; G := 0;
 End;
@@ -6477,7 +7669,13 @@ BEGIN
   For K := 0 To MaxP - 1 Do
   Begin
     PBroke[K] := 1; PCash[K] := 0; PPos[K] := 0; PDisp[K] := 0; PName[K] := ''; PJail[K] := 0;
+    PNet[K] := -1; PLeft[K] := 0; NetNm[K] := '';
   End;
+  NetMod := 0; NetH := 0; NetOn := 0; NetHost := 0; NetMe := 0; NetHS := 0; NetIn := 0; NetStarted := 0;
+  NetResSent := 0; NetSawStart := 0; NetStopped := 0; NetBusy := 0; NetLostMsg := 0; NetCfgN := 0; NetOpN := 0;
+  NetSeq := 0; NetWSeq := 0; NetWP := 0; NetGot := 0; NetAns := 0; NetLastL := 0; NetLastMs := 0;
+  NfLobby := 0; NfSend := 0; NfNext := 0; NfInfo := 0; NfResult := 0; NfClose := 0; NfPeer := 0; NfChat := 0;
+  NfPoll := 0;
   For K := 1 To ParamCount Do
   Begin
     S := ParamStr(K);

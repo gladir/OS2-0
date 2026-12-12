@@ -4,7 +4,7 @@
   @abstract(Target: OS2PC -COS2)
   @description: GAMENET.DLL de OS2-Zero : API cliente du Serveur de jeux
                 (GAMESRV, protocole GNP/1) pour les jeux qui se jouent en
-                ligne a deux (ou jusqu'a quatre) : connexion avec un compte
+                ligne a deux (ou jusqu'a six) : connexion avec un compte
                 (mot de passe ou clef d'acces) ou en invite, salons,
                 paquets de jeu relayes en temps reel, resultats,
                 classement et envoi des statistiques de GAMERS.DLL.
@@ -108,6 +108,7 @@ Const
   RxCap = 4096;
   EvCap = 16384;
   MaxFrame = 1024;
+  MaxSl = 6;                 { places d'un salon (6 : Immopolis) }
   DefPort = 7700;
   PwIterMax = 1000000;
   { etats }
@@ -149,8 +150,8 @@ Type
     SrvName, Motd : String[80];
     Sess, Guest, ErrSeq : LongInt;
     RoomId, Slot, NPl, MaxPl, HostSlot, Seed, RoomSt : LongInt;
-    Present : Array[0..3] Of LongInt;
-    Names : Array[0..3] Of String[32];
+    Present : Array[0..MaxSl - 1] Of LongInt;
+    Names : Array[0..MaxSl - 1] Of String[32];
     Rx : Array[0..RxCap - 1] Of Byte;
     RxLen : LongInt;
     Ev : Array[0..EvCap - 1] Of Byte;
@@ -665,12 +666,12 @@ Begin
       rJoined :
         Begin
           RoomId := R16(R); Slot := RB(R); MaxPl := RB(R); HostSlot := RB(R);
-          If MaxPl > 4 Then MaxPl := 4;
-          For K := 0 To 3 Do
+          If MaxPl > MaxSl Then MaxPl := MaxSl;
+          For K := 0 To MaxSl - 1 Do
           Begin
             Present[K] := 0; Names[K] := '';
           End;
-          If (Slot >= 0) And (Slot < 4) Then
+          If (Slot >= 0) And (Slot < MaxSl) Then
           Begin
             Present[Slot] := 1; Names[Slot] := User;
           End;
@@ -680,7 +681,7 @@ Begin
       rRoomState :
         Begin
           V := R16(R); RoomSt := RB(R); K := RB(R); HostSlot := RB(R);
-          If K > 4 Then K := 4;
+          If K > MaxSl Then K := MaxSl;
           MaxPl := K; NPl := 0;
           For K := 0 To MaxPl - 1 Do
           Begin
@@ -691,7 +692,7 @@ Begin
       rPeerLeft :
         Begin
           K := RB(R);
-          If (K >= 0) And (K < 4) Then
+          If (K >= 0) And (K < MaxSl) Then
           Begin
             If Present[K] <> 0 Then Dec(NPl);
             Present[K] := 0;
@@ -700,7 +701,7 @@ Begin
       rStart :
         Begin
           Seed := R32(R); Slot := RB(R); NPl := RB(R); K := RB(R);
-          If K > 4 Then K := 4;
+          If K > MaxSl Then K := MaxSl;
           MaxPl := K;
           For K := 0 To MaxPl - 1 Do
           Begin
@@ -1138,7 +1139,7 @@ Function GnQuick(H, MaxP : LongInt) : LongInt;
 Begin
   GnQuick := -1;
   If Not Valid(H) Then Exit;
-  If (MaxP < 2) Or (MaxP > 4) Then MaxP := 2;
+  If (MaxP < 2) Or (MaxP > MaxSl) Then MaxP := 2;
   OInit(mQuick); OStr(Hs[H - 1].Game); OB_(MaxP);
   If OSend(H - 1) Then GnQuick := 0;
 End;
@@ -1147,7 +1148,7 @@ Function GnCreate(H, PName, MaxP : LongInt) : LongInt;
 Begin
   GnCreate := -1;
   If Not Valid(H) Then Exit;
-  If (MaxP < 2) Or (MaxP > 4) Then MaxP := 2;
+  If (MaxP < 2) Or (MaxP > MaxSl) Then MaxP := 2;
   OInit(mCreate); OStr(Hs[H - 1].Game); OStr(Copy(GetZ(PName), 1, 24)); OB_(MaxP);
   If OSend(H - 1) Then GnCreate := 0;
 End;
@@ -1349,7 +1350,7 @@ End;
 Function GnPeerName(H, Sl, PBuf, Cb : LongInt) : LongInt;
 Begin
   GnPeerName := -1;
-  If Not Valid(H) Or (Sl < 0) Or (Sl > 3) Then Exit;
+  If Not Valid(H) Or (Sl < 0) Or (Sl >= MaxSl) Then Exit;
   GnPeerName := PutZ(Hs[H - 1].Names[Sl], PBuf, Cb);
 End;
 
@@ -1405,7 +1406,7 @@ Const
   cSilver = 15;
   idHost = 301; idPort = 302; idUser = 303; idPass = 304; idKeyF = 305; idStats = 306; idRoom = 307;
   idStatus = 308; idQuick = 311; idNew = 312; idJoin = 313; idCancel = 314;
-  LbW = 440; LbH_ = 340;
+  LbW = 440; LbH_ = 356;
 
 Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateStdWindow(HPar, Style, PFl, PCls, PTitle, CStyle, Hmod, Id, PClient : LongInt) : LongInt;
@@ -1756,8 +1757,23 @@ Begin
       End;
     gsRoom :
       Begin
-        S := 'Salon n'#248' ' + IStr(Inf[1]) + ' : ' + IStr(Inf[3]) + ' joueur(s) sur ' + IStr(Inf[4]) + '. ';
-        If Inf[3] < Inf[4] Then S := S + 'En attente d''un adversaire...' Else S := S + 'D'#130'part...';
+        S := 'Salon n'#248' ' + IStr(Inf[1]) + ' : ' + IStr(Inf[3]) + ' joueur(s) sur ' + IStr(Inf[4]);
+        { noms des joueurs presents dans le salon }
+        E[0] := 0;
+        With Hs[LbConn - 1] Do
+          For K := 0 To MaxPl - 1 Do
+            If (K < MaxSl) And (Present[K] <> 0) And (Length(S) < 150) Then
+            Begin
+              If E[0] = 0 Then S := S + ' (' Else S := S + ', ';
+              S := S + Copy(Names[K], 1, 16);
+              If K = HostSlot Then S := S + ' [h'#147'te]';
+              E[0] := 1;
+            End;
+        If E[0] <> 0 Then S := S + ')';
+        S := S + '. ';
+        If Inf[3] >= Inf[4] Then S := S + 'D'#130'part...'
+        Else If Inf[4] > 2 Then S := S + 'En attente d''autres joueurs...'
+        Else S := S + 'En attente d''un adversaire...';
         If (Inf[2] = Inf[7]) And (Inf[3] >= 2) And (Inf[3] < Inf[4]) Then S := S + ' (Commencer : partir sans attendre)';
         Status(S);
         RoomButton(True, (Inf[2] = Inf[7]) And (Inf[3] >= 2));
@@ -1832,7 +1848,7 @@ Begin
   LbGame := Copy(UpStr(Trim(GetZ(PGame))), 1, 16);
   LbTitle := Copy(Trim(GetZ(PTitle)), 1, 50);
   If LbTitle = '' Then LbTitle := LbGame;
-  If (MaxPl < 2) Or (MaxPl > 4) Then MaxPl := 2;
+  If (MaxPl < 2) Or (MaxPl > MaxSl) Then MaxPl := 2;
   LbMax := MaxPl; LbOwner := HOwner;
   LbConn := 0; LbRes := 0; LbMode := 0; NLbCtl := 0;
   LbDone := False; LbSent := False; LbStatsDone := False; LbInRoom := False;
@@ -1855,7 +1871,8 @@ Begin
     LbFr := 0;
     Exit;
   End;
-  Lbl('Partie en ligne : ' + LbTitle + ' (' + IStr(LbMax) + ' joueurs)', 12, 8, 416);
+  If LbMax > 2 Then Lbl('Partie en ligne : ' + LbTitle + ' (2 '#133' ' + IStr(LbMax) + ' joueurs)', 12, 8, 416)
+  Else Lbl('Partie en ligne : ' + LbTitle + ' (' + IStr(LbMax) + ' joueurs)', 12, 8, 416);
   Lbl('Serveur :', 12, 38, 116); Dummy := Entry(idHost, Hst, 130, 38, 200, 0);
   Lbl('Port :', 340, 38, 44); Dummy := Entry(idPort, Prt, 384, 38, 46, 0);
   Lbl('Joueur :', 12, 66, 116); Dummy := Entry(idUser, Usr, 130, 66, 200, 0);
@@ -1869,11 +1886,11 @@ Begin
   Lbl('Salon n'#248' :', 12, 216, 116); Dummy := Entry(idRoom, '', 130, 216, 60, 0);
   Lbl('(pour le bouton Rejoindre)', 200, 216, 228);
   Dummy := Ctl(WC_STATIC, 'Choisissez une partie rapide, un nouveau salon ou un salon '#133' rejoindre.',
-               SS_TEXT Or DT_WORDBREAK, 12, 248, 416, 44, idStatus);
-  Dummy := Ctl(WC_BUTTON, 'Partie rapide', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, 12, 302, 116, 28, idQuick);
-  Dummy := Ctl(WC_BUTTON, 'Nouveau salon', BS_PUSHBUTTON Or WS_TABSTOP, 136, 302, 116, 28, idNew);
-  Dummy := Ctl(WC_BUTTON, 'Rejoindre', BS_PUSHBUTTON Or WS_TABSTOP, 260, 302, 84, 28, idJoin);
-  Dummy := Ctl(WC_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, 352, 302, 76, 28, idCancel);
+               SS_TEXT Or DT_WORDBREAK, 12, 248, 416, 60, idStatus);
+  Dummy := Ctl(WC_BUTTON, 'Partie rapide', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, 12, 318, 116, 28, idQuick);
+  Dummy := Ctl(WC_BUTTON, 'Nouveau salon', BS_PUSHBUTTON Or WS_TABSTOP, 136, 318, 116, 28, idNew);
+  Dummy := Ctl(WC_BUTTON, 'Rejoindre', BS_PUSHBUTTON Or WS_TABSTOP, 260, 318, 84, 28, idJoin);
+  Dummy := Ctl(WC_BUTTON, 'Annuler', BS_PUSHBUTTON Or WS_TABSTOP, 352, 318, 76, 28, idCancel);
   Rc[0] := 0; Rc[1] := 0; Rc[2] := LbW; Rc[3] := LbH_;
   Dummy := WinCalcFrameRect(LbFr, LongInt(@Rc), 0);
   CX := WinQuerySysValue(HWND_DESKTOP, SV_CXSCREEN); CY := WinQuerySysValue(HWND_DESKTOP, SV_CYSCREEN);

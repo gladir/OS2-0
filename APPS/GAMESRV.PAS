@@ -120,7 +120,7 @@ Const
   DefPort = 7700;
   MaxConn = 32;
   MaxRooms = 32;
-  MaxPl = 4;
+  MaxPl = 6;                 { places d'un salon (2 a 6 : Immopolis) }
   MaxUsers = 64;
   MaxIpTrack = 32;
   MaxFrame = 1024;
@@ -3820,7 +3820,7 @@ Begin
     nkServer : KindHelp := 'Protocole GNP/1 sur TCP ' + IStr(SrvPort) + ', relais en temps r'#130'el.';
     nkConn : KindHelp := 'Joueurs connect'#130's au serveur (et ceux qui s''authentifient).';
     nkUsers : KindHelp := 'Comptes : mot de passe (jamais transmis) ou clef d''acc'#138's.';
-    nkRooms : KindHelp := 'Salons de 2 '#133' 4 joueurs ; la partie commence quand il est plein.';
+    nkRooms : KindHelp := 'Salons de 2 '#133' 6 joueurs ; la partie commence quand il est plein.';
     nkGames : KindHelp := 'Ce que le serveur relaie pour chaque jeu (API GAMENET.DLL).';
     nkMatches : KindHelp := 'Parties jou'#130'es sur ce serveur (MATCHES.TXT).';
     nkStats : KindHelp := 'Cumul des statistiques envoy'#130'es par les postes (GAMERS.DLL).';
@@ -4268,12 +4268,12 @@ End;
 { jeux connus : ce que le serveur relaie (les donnees elles-memes restent
   propres a chaque jeu ; le serveur ne les lit pas) }
 Const
-  NKnown = 10;
+  NKnown = 11;
   KnownId : Array[0..NKnown - 1] Of String[10] =
-    ('BLOX', 'CHARS', 'BATTLE', 'CHESS', 'CHECKERS', 'POWER4', 'BILLARD', 'SOCCER', 'TTT', 'BACKGAM');
+    ('BLOX', 'CHARS', 'BATTLE', 'CHESS', 'CHECKERS', 'POWER4', 'BILLARD', 'SOCCER', 'TTT', 'BACKGAM', 'IMMOPOLI');
   KnownNm : Array[0..NKnown - 1] Of String[20] =
     ('Blox', 'Bataille de chars', 'Bataille navale', 'Echecs', 'Dames', 'Puissance 4', 'Billard', 'Soccer',
-     'Tic-Tac-Toe', 'Backgammon');
+     'Tic-Tac-Toe', 'Backgammon', 'Immopolis');
   KnownHow : Array[0..NKnown - 1] Of String[90] =
     ('temps r'#130'el : m'#136'me suite de pi'#138'ces (graine commune), lignes envoy'#130'es, puits',
      'temps r'#130'el : position, direction et tirs des chars, briques d'#130'truites, pointage',
@@ -4284,7 +4284,8 @@ Const
      'tour '#133' tour : angle et force du coup, puis position des billes',
      'temps r'#130'el : joueurs, ballon et buts',
      'tour '#133' tour : case jou'#130'e',
-     'tour '#133' tour : d'#130's (graine commune) et pions d'#130'plac'#130's');
+     'tour '#133' tour : d'#130's (graine commune) et pions d'#130'plac'#130's',
+     'de 2 '#133' 6 : l''h'#147'te tire les d'#130's, applique les r'#138'gles et diffuse l'''#130'tat ; choix des autres');
 
 Function GameTitle(G : String) : String;
 Var K : LongInt;
@@ -5013,7 +5014,7 @@ Const
     'Du jeu vers le serveur :',
     ' 01 HELLO  GNP1, version, joueur, jeu, poste, nonce (16)',
     ' 02 AUTH   preuve (32 octets) ; 05 PING ; 0F BYE',
-    ' 10 LIST   salons d''un jeu ; 11 CREATE jeu, nom, places',
+    ' 10 LIST   salons d''un jeu ; 11 CREATE jeu, nom, places (2 '#133' 6)',
     ' 12 JOIN   n'#248' du salon ; 13 QUICK jeu, places ; 14 LEAVE',
     ' 15 GO     pr'#136't (l''h'#147'te peut lancer la partie)',
     ' 20 DATA   destinataire (255 : tous) + donn'#130'es du jeu',

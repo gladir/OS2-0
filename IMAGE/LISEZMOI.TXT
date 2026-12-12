@@ -2088,6 +2088,17 @@ traditionnels, composant Jeux de l'installation) :
   francophones inventes (de la Ruelle des Potiers a la Terrasse du
   Chateau), cartes Hasard et Coffre commun. Sauvegarde dans
   C:\IMMOPOLI.SAV (F4, F3). /SEED:n, /AUTO, /NOSOUND, /TEST.
+  Immopolis en ligne (Partie -> Jouer en ligne..., GAMENET.DLL et
+  Serveur de jeux) : salon de 2 a 6 joueurs humains ; l'hote lance la
+  partie (Commencer) et donne les places libres a l'ordinateur ou a
+  personne. Le poste de l'hote fait autorite : il tire les des,
+  applique les regles et envoie l'etat du plateau, le journal et les
+  sons ; les autres postes envoient leurs actions (des, fin du tour,
+  constructions, hypotheques, echanges), reverifiees par l'hote. Achat,
+  encheres, prison, dette et reponse a un echange s'ouvrent sur le poste
+  du joueur concerne. Partie -> Message aux joueurs (M). Un joueur qui
+  part est remplace par l'ordinateur ; si l'hote part, la partie
+  s'arrete. /TEST : 57 essais.
   Histoire de petite ferme (FERME.EXE) : jeu de ferme original en 3D,
   facon dessin anime (rendu logiciel, tampon de profondeur, ombrage de
   Gouraud, contours noirs), monde de 96 x 96 cases, camera qui tourne
@@ -2841,7 +2852,7 @@ Serveur de jeux (GAMESRV.EXE et GAMENET.DLL, dossier Outils reseau)
 -------------------------------------------------------------------
 Service de jeu pour les postes OS2-Zero (sources APPS\GAMESRV.PAS et
 DLL\GAMENET.PAS) : comptes des joueurs, salons, relais en temps reel des
-paquets des jeux a deux (ou jusqu'a quatre) joueurs a distance, et
+paquets des jeux a deux (ou jusqu'a six) joueurs a distance, et
 statistiques et trophees cumules de plusieurs postes (exportes de
 GAMERS.DLL). Protocole GNP/1 sur TCP 7700 : trame = type (1 octet),
 longueur (2 octets), donnees (1024 octets au plus).
@@ -2881,6 +2892,9 @@ Jeux en ligne (Partie -> Jouer en ligne...) : Blox, Bataille de chars
 temps reel), Tic-Tac-Toe (TTT) et Backgammon (BACKGAM). Chaque jeu
 verifie ce qui arrive de l'adversaire ; le resultat va au serveur ; un
 adversaire qui quitte perd par forfait.
+Immopolis (IMMOPOLI) se joue aussi en ligne, de 2 a 6 joueurs par salon
+(onze jeux connus du serveur) ; l'hote tient la partie et un joueur qui
+quitte y est remplace par l'ordinateur.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 
