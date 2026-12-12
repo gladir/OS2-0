@@ -150,6 +150,25 @@
     /ECRAN:n    1 merveilles, 2 annonce de la merveille /SCENE:b, 3
                 progression vers la victoire, 4 et 5 fin de partie gagnee
                 ou perdue (type de victoire /SCENE:k)
+    /PADTEST    partie pilotee par une manette simulee (fonder une ville,
+                ecran de ville, production, technologies, deplacement,
+                roue des ordres, fin du tour...), resultats sur COM1
+    /PADKEYS    manette simulee au clavier (essais et captures sous QEMU) :
+                8 2 4 6 croix, 5 A, 0 B, 1 X, 3 Y, 7 LB, 9 RB, / Affichage,
+                * Menu, . stick droit enfonce (ville suivante)
+
+  La manette de jeu (Partie 25 ter)
+    GAMEPAD.DLL (manettes Xbox One/Series, Xbox 360, HID) est lue a la
+    minuterie. Sur la carte : curseur de case (stick gauche ou croix) avec
+    defilement automatique, stick droit pour faire defiler, A choisir /
+    aller, B annuler, X action principale de l'unite, Y roue des ordres,
+    LB/RB unite precedente/suivante, LT/RT zoom, Menu fin du tour,
+    Affichage ecrans de l'empire. Dans les boites, un focus (cadre jaune)
+    passe d'une zone cliquable a l'autre : ces zones sont celles que la
+    souris consulte deja (table des boutons), A clique, B ferme, LB/RB
+    changent de page. Legende des boutons en bas de l'ecran, page Manette
+    dans l'aide, vibrations (combats, guerre, merveilles, prise de ville),
+    reglages dans Options (enregistres dans IMPERIUM.CFG).
 }
 
 Program Imperium;
@@ -172,7 +191,7 @@ Const
   MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000; MIA_DISABLED = $4000;
   MM_SETITEMATTR = $0192;
   MB_OK = 0; MB_YESNO = 4; MB_QUERY = $10; MB_WARNING = $20; MB_INFORMATION = $30; MB_MOVEABLE = $4000;
-  MBID_YES = 6;
+  MBID_YES = 6; MBID_NO = 7; MBID_OK = 1;
   KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
   VK_BACKSPACE = 5; VK_TAB = 6; VK_BACKTAB = 7; VK_NEWLINE = 8; VK_ESC = $0F; VK_SPACE = $10;
   VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_END = $13; VK_HOME = $14;
@@ -208,6 +227,7 @@ Var
   LLen : LongInt;
   FailBuf : Array[0..127] Of Byte;
   Seed, TestMode, AutoAll, SoundOn, Modal, MenuUp, MenuStale, WasActive : LongInt;
+  AskFl : LongInt;                    { boutons de la boite de message ouverte (manette) }
   SinT : Array[0..1023] Of LongInt;
   Pal : Array[0..255] Of LongInt;
 
@@ -464,6 +484,7 @@ Function WinReleasePS(Hps : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryCapture(HD : LongInt) : LongInt; External 'PMWIN';
 Function WinSetCapture(HD, H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryActiveWindow(HD : LongInt) : LongInt; External 'PMWIN';
+Function WinDismissDlg(H, R : LongInt) : LongInt; External 'PMWIN';
 Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
 Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
 Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
@@ -537,7 +558,7 @@ Procedure PadQuiet; Forward;
 
 Function LMsgBox(Cap : String; Fl : LongInt) : LongInt;
 Begin
-  Modal := 1;
+  Modal := 1; AskFl := Fl;
   PadQuiet;
   LMsgBox := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LBuf), Z2(Cap), 0, Fl Or MB_MOVEABLE);
   Modal := 0;
@@ -545,7 +566,7 @@ End;
 
 Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
 Begin
-  Modal := 1;
+  Modal := 1; AskFl := Fl;
   PadQuiet;
   Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
   Modal := 0;
@@ -602,6 +623,10 @@ Var
   GpMod, FnOpen, FnClose, FnCount, FnPoll, FnInfo, FnRumble : LongInt;
   PadOk, PadUse, PadVib, PadIdx, PadConn, PadPrev, RumbleT : LongInt;
   GpSt : Array[0..15] Of LongInt;
+  { manette : reglages et etat de l'interface (voir Partie 25 ter) }
+  PadSens, PadMode, PadSim, PadKeys, PadBarH, RumbleN, PtOn : LongInt;
+  SimSt : Array[0..15] Of LongInt;      { manette simulee (/PADTEST, /PADKEYS) }
+  SimHold : Array[0..15] Of LongInt;    { touche -> bouton simule : duree restante }
 
 Procedure GmLoad;
 Var B : Array[0..63] Of Byte;
@@ -652,15 +677,38 @@ End;
 
 Procedure PadQuiet;
 Begin
-  If (PadOk <> 0) And (RumbleT > 0) And (FnRumble <> 0) Then Dummy := DllCall(FnRumble, PadIdx, 0, 0, 0);
+  If (PadOk <> 0) And (PadSim = 0) And (RumbleT > 0) And (FnRumble <> 0) Then Dummy := DllCall(FnRumble, PadIdx, 0, 0, 0);
   RumbleT := 0;
 End;
 
+{ vibration (0..255 par moteur) pendant T tops de la minuterie ; RumbleN
+  compte les demandes (essais /PADTEST) }
 Procedure PadRumble(L, R, T : LongInt);
 Begin
-  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or (AutoAll <> 0) Or (FnRumble = 0) Then Exit;
-  Dummy := DllCall(FnRumble, PadIdx, L, R, 0);
+  If (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or (AutoAll <> 0) Or (TestMode <> 0) Then Exit;
+  Inc(RumbleN);
+  If (PadSim = 0) And (PadOk <> 0) And (FnRumble <> 0) Then Dummy := DllCall(FnRumble, PadIdx, L, R, 0);
   RumbleT := T;
+End;
+
+{ etat de la manette (vraie ou simulee) dans GpSt (TGpState de 64 octets :
+  0 branchee, 1 boutons, 2..5 sticks LX LY RX RY (-32768..32767, haut
+  positif), 6..7 gachettes LT RT (0..255), 10 chapeau) ; rend 1 si une
+  manette est branchee }
+Function PadRead : LongInt;
+Var R, K : LongInt;
+Begin
+  PadRead := 0;
+  For K := 0 To 15 Do GpSt[K] := 0;
+  If PadSim <> 0 Then
+  Begin
+    For K := 0 To 15 Do GpSt[K] := SimSt[K];
+    If SimSt[0] <> 0 Then PadRead := 1;
+    Exit;
+  End;
+  If (PadOk = 0) Or (FnPoll = 0) Then Exit;
+  R := DllCall(FnPoll, PadIdx, LongInt(@GpSt), 0, 0);
+  If (R = 0) And (GpSt[0] = 1) Then PadRead := 1;
 End;
 
 { ---- sons (MDM.DLL) : synthetises au demarrage ---- }
@@ -8878,6 +8926,7 @@ Begin
   If (A = HumanP) Or (B = HumanP) Then
   Begin
     EvWar := 1;
+    PadRumble(235, 235, 30);
     If B = HumanP Then Note(HumanP, PlName(A) + ' vous d'#130'clare la guerre !')
     Else Note(HumanP, 'Vous '#136'tes en guerre contre ' + PlName(B) + '.');
   End
@@ -11851,6 +11900,13 @@ Begin
     FX_GUN : PlaySnd(SN_GUN);
     FX_CANNON, FX_CITYFIRE, FX_TORPEDO : PlaySnd(SN_CANNON);
     FX_DEATH : PlaySnd(SN_DEATH);
+  End;
+  { vibrations de la manette }
+  Case Kind Of
+    FX_MELEE : PadRumble(120, 80, 7);
+    FX_RANGED, FX_GUN : PadRumble(50, 100, 5);
+    FX_CANNON, FX_CITYFIRE, FX_TORPEDO : PadRumble(180, 160, 10);
+    FX_DEATH : PadRumble(210, 70, 12);
   End;
 End;
 
@@ -15095,6 +15151,8 @@ Const
   CM_GREAT = 307; CM_TRADE = 308; CM_WONDERS = 309; CM_VICT = 310; CM_CITYSCR = 311;
   CM_SOUND = 401; CM_ADVON = 402; CM_EDGE = 403; CM_FASTAI = 404; CM_PAD = 405;
   CM_BATTLE = 406; CM_MUSIC = 407;
+  CM_PADVIB = 408; CM_PADS0 = 409; CM_PADS1 = 410; CM_PADS2 = 411;  { vitesse du curseur de la manette }
+  CM_PADHELP = 507;
   CM_RULES = 501; CM_KEYS = 502; CM_TIP = 503; CM_ABOUT = 504; CM_UNITS = 505; CM_LEADERS = 506;
   { actions des unites }
   CU_FOUND = 601; CU_FORT = 602; CU_SLEEP = 603; CU_SKIP = 604; CU_HEAL = 605; CU_EXPLORE = 606;
@@ -15585,7 +15643,7 @@ Begin
     S := Fit(StatusS, (CW - 16) Div 8);
     W := Length(S) * 8 + 8;
     K := (CW - W) Div 2;
-    Y := CH - PNH - 26;
+    Y := CH - PNH - 26 - PadBarH;
     If Y < TopH + 110 Then Y := TopH + 110;
     RectT(K, Y, K + W, Y + 17, DarkT);
     RectT(K, Y, K + W, Y + 17, DarkT);
@@ -15743,10 +15801,10 @@ Begin
   K := SelU;
   If Not MyUnit(K) Then Exit;
   Ty := U^[K].Typ;
-  X0 := 0; Y0 := CH - PNH;
-  Rect(X0, Y0, X0 + PNW - 1, CH - 1, C_GRAY);
-  Bevel(X0, Y0, X0 + PNW - 1, CH - 1, C_WHITE, C_DGRAY);
-  Bevel(X0 + 1, Y0 + 1, X0 + PNW - 2, CH - 2, C_LGRAY, C_GRAY);
+  X0 := 0; Y0 := CH - PNH - PadBarH;
+  Rect(X0, Y0, X0 + PNW - 1, Y0 + PNH - 1, C_GRAY);
+  Bevel(X0, Y0, X0 + PNW - 1, Y0 + PNH - 1, C_WHITE, C_DGRAY);
+  Bevel(X0 + 1, Y0 + 1, X0 + PNW - 2, Y0 + PNH - 2, C_LGRAY, C_GRAY);
   { portrait : ciel, sol, la troupe en grand }
   Rect(X0 + 5, Y0 + 5, X0 + 80, Y0 + 37, Col(R_BLUE, 6));
   Rect(X0 + 5, Y0 + 22, X0 + 80, Y0 + 30, Col(R_BLUE, 7));
@@ -15821,11 +15879,11 @@ Procedure DrawMiniMap;
 Var X, Y, Vx, Vw, Vy, Vh, A, Mx, Bx, Bw, Lbl, C : LongInt; S : String;
 Begin
   If MiniDirty Or (MiniB = Nil) Then RenderMini;
-  MiniX := CW - MiniW - 6; MiniY := CH - MiniH - 6;
+  MiniX := CW - MiniW - 6; MiniY := CH - MiniH - 6 - PadBarH;
   If MiniOn <> 0 Then
   Begin
-    Rect(MiniX - 4, MiniY - 4, CW - 1, CH - 1, C_GRAY);
-    Bevel(MiniX - 4, MiniY - 4, CW - 1, CH - 1, C_WHITE, C_DGRAY);
+    Rect(MiniX - 4, MiniY - 4, CW - 1, CH - 1 - PadBarH, C_GRAY);
+    Bevel(MiniX - 4, MiniY - 4, CW - 1, CH - 1 - PadBarH, C_WHITE, C_DGRAY);
     Bevel(MiniX - 1, MiniY - 1, MiniX + MiniW, MiniY + MiniH, C_DGRAY, C_WHITE);
     For Y := 0 To MiniH - 1 Do
     Begin
@@ -15848,7 +15906,7 @@ Begin
   { bouton du tour }
   Bw := MaxI(MiniW + 8, 186);
   Bx := CW - Bw - 2;
-  If MiniOn <> 0 Then Y := MiniY - 32 Else Y := CH - 30;
+  If MiniOn <> 0 Then Y := MiniY - 32 Else Y := CH - 30 - PadBarH;
   Lbl := 0;
   If RoundP >= 0 Then S := 'Tour des autres...'
   Else If GameOver <> 0 Then Begin S := 'Partie termin'#130'e'; Lbl := 4; End
@@ -20502,7 +20560,7 @@ Begin
   If DlgK = DK_HELP Then
   Begin
     DBtn(10, DlgH - 32, 130, DlgH - 10, '< Pr'#130'c'#130'dente', B_PREV, DlgPage > 0);
-    DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, DlgPage < 8);
+    DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, DlgPage < 9);
   End;
   DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
 End;
@@ -20941,23 +20999,27 @@ End;
 Procedure SaveCfg;
 Var B : Array[0..31] Of LongInt;
 Begin
-  If (TestMode <> 0) Then Exit;
+  If (TestMode <> 0) Or (PtOn <> 0) Or (PadKeys <> 0) Then Exit;
   B[0] := $43504D49; B[1] := SoundOn; B[2] := AdvOn; B[3] := AdvMask; B[4] := EdgeOn; B[5] := FastAI;
   B[6] := MiniOn; B[7] := Zoom;
   B[8] := 2 + BattleOn; B[9] := 2 + MusicOn;
-  If WriteWhole('IMPERIUM.CFG', PBA(@B), 40) Then ;
+  B[10] := 2 + PadUse; B[11] := 2 + PadVib; B[12] := 16 + PadSens;
+  If WriteWhole('IMPERIUM.CFG', PBA(@B), 52) Then ;
 End;
 
 Procedure LoadCfg;
 Var B : Array[0..31] Of LongInt;
 Begin
-  B[0] := 0; B[8] := 0; B[9] := 0;
-  If ReadWhole('IMPERIUM.CFG', PBA(@B), 40) < 32 Then Exit;
+  B[0] := 0; B[8] := 0; B[9] := 0; B[10] := 0; B[11] := 0; B[12] := 0;
+  If ReadWhole('IMPERIUM.CFG', PBA(@B), 52) < 32 Then Exit;
   If B[0] <> $43504D49 Then Exit;
   SoundOn := B[1] And 1; AdvOn := B[2] And 1; AdvMask := B[3]; EdgeOn := B[4] And 1; FastAI := B[5] And 1;
   MiniOn := B[6] And 1; Zoom := Clamp(B[7], 0, NZOOM - 1);
   If (B[8] And 2) <> 0 Then BattleOn := B[8] And 1;
   If (B[9] And 2) <> 0 Then MusicOn := B[9] And 1;
+  If (B[10] And 2) <> 0 Then PadUse := B[10] And 1;
+  If (B[11] And 2) <> 0 Then PadVib := B[11] And 1;
+  If (B[12] And 16) <> 0 Then PadSens := Clamp(B[12] And 3, 0, 2);
 End;
 
 { ==================================================================== }
@@ -20976,7 +21038,7 @@ Var Sx, Sy : LongInt;
 Begin
   If I < 0 Then Exit;
   TileScreen(I, Sx, Sy);
-  If (Sx < 60) Or (Sx > CW - 60) Or (Sy < MapTop + 50) Or (Sy > MapBot - PNH - 10) Then CenterOn(I);
+  If (Sx < 60) Or (Sx > CW - 60) Or (Sy < MapTop + 50) Or (Sy > MapBot - PNH - 10 - PadBarH) Then CenterOn(I);
 End;
 
 Procedure SelectNext;
@@ -21048,7 +21110,11 @@ Begin
     If LastDmgA > 0 Then FloatText(A, '-' + IStr(LastDmgA), C_YELLOW);
     BgDirty := True; MiniDirty := True;
     EvCombat := 1;
-    If CapturePend >= 0 Then OpenDlg(DK_CAPTURE)
+    If CapturePend >= 0 Then
+    Begin
+      OpenDlg(DK_CAPTURE);
+      PadRumble(255, 220, 30);
+    End
     Else If (BtlN > 0) And (DlgK = DK_NONE) Then BtlNext;
   End;
   PvU := -2;
@@ -21366,7 +21432,9 @@ Begin
   Begin
     If NewSel[0] = 0 Then Cv := Rnd(NCIV) Else Cv := NewSel[0] - 1;
     HumanCiv := Cv;
-    NewGame(NewSel[1], NewSel[2], NewSel[5] + 1, NewSel[3], NewSel[4], Cv, Seed + NowMs);
+    { /PADTEST : partie reproductible }
+    If PtOn <> 0 Then NewGame(NewSel[1], NewSel[2], NewSel[5] + 1, NewSel[3], NewSel[4], Cv, Seed)
+    Else NewGame(NewSel[1], NewSel[2], NewSel[5] + 1, NewSel[3], NewSel[4], Cv, Seed + NowMs);
     TitleMode := 0;
   End
   Else
@@ -22104,6 +22172,7 @@ Begin
   WonT0 := Tick;
   OpenDlg(DK_WONNEW);
   PlaySnd(SN_BUILD);
+  If WonNewP = HumanP Then PadRumble(150, 110, 25) Else PadRumble(60, 40, 10);
 End;
 
 Procedure DrawWonderNew;
@@ -23842,6 +23911,930 @@ Begin
     19 : Begin OpenDlg(DK_UNITS); DlgArg := SceneArg Mod 2; DlgPage := SceneArg Div 2; End;
   End;
 End;
+{ ==================================================================== }
+{ Partie 25 ter : manette de jeu (curseur, focus, menus, legende)       }
+{ ==================================================================== }
+{ La manette (GAMEPAD.DLL : Xbox One/Series, Xbox 360, HID) pilote tout le
+  jeu, comme sur une console :
+  - Sur la carte, un curseur de case (hexagone jaune clignotant) se
+    deplace avec le stick gauche ou la croix, case par case, avec la
+    repetition des directions tenues ; la carte defile d'elle-meme quand
+    le curseur approche d'un bord. Le curseur rejoint l'unite choisie.
+    Le stick droit fait defiler la carte. A agit sur la case du curseur
+    exactement comme un clic de souris (MapClickT) : choisir une unite,
+    ouvrir une ville, envoyer l'unite choisie (le chemin est affiche
+    d'avance par l'apercu habituel, HoverT = case du curseur). B annule,
+    X lance l'action principale de l'unite (PadPrimary), Y ouvre la roue
+    des ordres (DK_PADACT), Menu finit le tour (DK_PADASK s'il reste des
+    unites a jouer), Affichage ouvre les ecrans de l'empire (DK_PADSCR).
+  - Dans les boites de dialogue, toutes dessinees dans l'image, chaque
+    zone cliquable est deja inscrite dans la table des boutons (BtAdd)
+    que consulte la souris. Ces zones sont les "points focalisables" :
+    PadFocFix retrouve apres chaque image le point qui a le focus (meme
+    identifiant, sinon le plus proche), PadFocMove choisit le voisin
+    dans la direction demandee, et A appelle DlgClickB avec l'identifiant
+    du point : exactement le chemin d'un clic de souris. Au bord, une
+    direction pousse les boutons de defilement (B_LEFT, B_RIGHT, B_UP,
+    B_DOWN) ; LB/RB pressent les boutons de page (B_PREV/B_NEXT,
+    B3_PGPREV/B3_PGNEXT). Le point focalise sert aussi de position de la
+    souris (MsX, MsY) : les descriptions au survol suivent le focus.
+  - Une legende des boutons (PadBarH = 12 lignes) occupe le bas de
+    l'ecran quand une manette est branchee ; le panneau de l'unite et la
+    minicarte remontent d'autant. }
+
+Const
+  DK_PADACT = 34; DK_PADSCR = 35; DK_PADASK = 36;
+  PA_OPENCITY = 9001; PA_NEXTCITY = 9002; PA_PADHELP = 9003; PA_CENTER = 9004; PA_SCREENS = 9005;
+  GB_LS = $100; GB_RS = $200;
+  PT_LT = $10000; PT_RT = $20000;    { gachettes vues comme des boutons }
+  PG_A = 0; PG_B = 1; PG_X = 2; PG_Y = 3; PG_LB = 4; PG_RB = 5; PG_LT = 6; PG_RT = 7; PG_MENU = 8;
+  PG_VIEW = 9; PG_DPAD = 10; PG_LSTK = 11; PG_RSTK = 12;
+  NPADSCR = 18;
+  PadScrId : Array[0..NPADSCR - 1] Of LongInt = (
+    CM_TECH, CM_CITIES, CM_CIVS, CM_POLICY, CM_RELIG, CM_GREAT, CM_TRADE, CM_CONGRESS, CM_WONDERS,
+    CM_VICT, CM_UNITS, CM_LEADERS, CM_SAVE, CM_LOAD, CM_RULES, PA_PADHELP, CM_TIP, CM_PADVIB);
+  PadScrS : Array[0..NPADSCR - 1] Of String[24] = (
+    'Technologies', 'Villes', 'Empire et relations', 'Politiques sociales', 'Religions du monde',
+    'Personnages illustres', 'Routes commerciales', 'Congr'#138's mondial', 'Merveilles du monde',
+    'Vers la victoire', 'Galerie des unit'#130's', 'Galerie des dirigeants', 'Enregistrer...', 'Charger...',
+    'R'#138'gles du jeu', 'Aide de la manette', 'Conseil du moment', 'Vibrations');
+  { action principale (X) : ordre de preference }
+  NPADPREF = 12;
+  PadPrefT : Array[0..NPADPREF - 1] Of LongInt = (
+    CU_GP1, CU_SPREAD, CU_PURGE, CU_DIG, CU_ROUTE, CU_IMP + I_FISH, CU_ROAD, CU_PROMO, CU_FORT, CU_SLEEP,
+    CU_WAKE, CU_SKIP);
+
+Var
+  PadFocId, PadFocX, PadFocY, PadFocDlg, PadFocOn, PadFocK : LongInt;
+  PadCur, PadColX, PadLastSel, PadCityK, PadRealX, PadRealY, PadAskN : LongInt;
+  PadRadCx, PadRadCy : LongInt;
+  { roue des ordres }
+  PadAN, PadAKind, PadACity : LongInt;
+  PadAId : Array[0..11] Of LongInt;
+  PadAS : Array[0..11] Of String[16];
+  PadAOn : Array[0..11] Of Boolean;
+  PadATitle : String;
+
+Procedure Command(Cm : LongInt); Forward;
+
+Function PadActive : Boolean;
+Begin
+  PadActive := (PadUse <> 0) And (PadConn <> 0);
+End;
+
+Function NoTilde(S : String) : String;
+Var K : LongInt; T : String;
+Begin
+  T := '';
+  For K := 1 To Length(S) Do
+    If S[K] <> '~' Then T := T + S[K];
+  NoTilde := T;
+End;
+
+{ ---- points focalisables (table des boutons de l'image) ---- }
+
+Function PadFocusable(K : LongInt) : Boolean;
+Var B : LongInt;
+Begin
+  B := BtId[K];
+  PadFocusable := (B <> 0) And (B <> B_CLOSE) And (B <> CM_ADVOK + 100) And (B <> CM_MINI) And
+    (BtX2[K] > BtX1[K]) And (BtY2[K] > BtY1[K]);
+End;
+
+Function PadHas(Id : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  PadHas := False;
+  For K := 0 To BtN - 1 Do
+    If BtId[K] = Id Then
+    Begin
+      PadHas := True;
+      Exit;
+    End;
+End;
+
+Function PadFocCount : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To BtN - 1 Do
+    If PadFocusable(K) Then Inc(N);
+  PadFocCount := N;
+End;
+
+{ point focalise par defaut a l'ouverture d'une boite }
+Function PadDefault : LongInt;
+Var K, Best, Want : LongInt;
+Begin
+  Want := -1;
+  Case DlgK Of
+    DK_NEW : Want := B_OK;
+    DK_PADASK : Want := B_YES;
+    DK_TECH : If HumanP >= 0 Then If Pl[HumanP].CurTech >= 0 Then Want := B_LIST + Pl[HumanP].CurTech;
+  End;
+  If Want >= 0 Then
+    For K := 0 To BtN - 1 Do
+      If (BtId[K] = Want) And PadFocusable(K) Then
+      Begin
+        PadDefault := K;
+        Exit;
+      End;
+  If (DlgK = DK_TECH) And (HumanP >= 0) Then
+    For K := 0 To BtN - 1 Do
+      If PadFocusable(K) And (BtId[K] >= B_LIST) And (BtId[K] < B_LIST + NTECH) Then
+        If TechAvail(HumanP, BtId[K] - B_LIST) Then
+        Begin
+          PadDefault := K;
+          Exit;
+        End;
+  If DlgK = DK_CITY Then
+    For K := 0 To BtN - 1 Do
+      If PadFocusable(K) And (BtId[K] >= B_LIST) And (BtId[K] < B_LIST + 160) Then
+      Begin
+        PadDefault := K;
+        Exit;
+      End;
+  Best := -1;
+  For K := 0 To BtN - 1 Do
+    If PadFocusable(K) Then
+    Begin
+      If (BtId[K] <> B_OK) And (BtId[K] <> B_CANCEL) Then
+      Begin
+        PadDefault := K;
+        Exit;
+      End;
+      If Best < 0 Then Best := K;
+    End;
+  PadDefault := Best;
+End;
+
+{ apres chaque image : le point qui garde le focus (meme identifiant, sinon
+  le plus proche de la derniere position) }
+Procedure PadFocFix;
+Var K, Best, D, Bd, Cx, Cy : LongInt;
+Begin
+  PadFocOn := 0; PadFocK := -1;
+  If Not PadActive Or (DlgK = DK_NONE) Then
+  Begin
+    PadFocDlg := DK_NONE;
+    Exit;
+  End;
+  Best := -1;
+  If PadFocDlg = DlgK Then
+  Begin
+    Bd := MaxLongInt;
+    For K := 0 To BtN - 1 Do
+      If PadFocusable(K) Then
+      Begin
+        Cx := (BtX1[K] + BtX2[K]) Div 2; Cy := (BtY1[K] + BtY2[K]) Div 2;
+        D := AbsI(Cx - PadFocX) + AbsI(Cy - PadFocY);
+        If BtId[K] = PadFocId Then D := D - 100000;
+        If D < Bd Then
+        Begin
+          Bd := D; Best := K;
+        End;
+      End;
+  End
+  Else Best := PadDefault;
+  If Best < 0 Then Exit;
+  PadFocDlg := DlgK; PadFocId := BtId[Best]; PadFocK := Best;
+  PadFocX := (BtX1[Best] + BtX2[Best]) Div 2; PadFocY := (BtY1[Best] + BtY2[Best]) Div 2;
+  PadFocOn := 1;
+  { la souris virtuelle suit le focus : descriptions au survol }
+  If PadMode <> 0 Then
+  Begin
+    MsX := PadFocX; MsY := PadFocY; MsIn := 1;
+  End;
+End;
+
+{ deplace le focus vers le point le plus proche dans la direction (Dx, Dy) }
+Function PadFocMove(Dx, Dy : LongInt) : Boolean;
+Var K, Best, Cx, Cy, X, Y, P, Q, Sc, Bs : LongInt;
+Begin
+  PadFocMove := False;
+  Cx := PadFocX; Cy := PadFocY;
+  Best := -1; Bs := MaxLongInt;
+  For K := 0 To BtN - 1 Do
+  Begin
+    If Not PadFocusable(K) Then Continue;
+    X := (BtX1[K] + BtX2[K]) Div 2 - Cx; Y := (BtY1[K] + BtY2[K]) Div 2 - Cy;
+    If Dx <> 0 Then
+    Begin
+      P := X * Dx; Q := AbsI(Y);
+      If (BtY1[K] <= Cy) And (BtY2[K] >= Cy) Then Q := 0;
+    End
+    Else
+    Begin
+      P := Y * Dy; Q := AbsI(X);
+      If (BtX1[K] <= Cx) And (BtX2[K] >= Cx) Then Q := 0;
+    End;
+    If P <= 3 Then Continue;
+    Sc := P + Q * 2;
+    If Sc < Bs Then
+    Begin
+      Bs := Sc; Best := K;
+    End;
+  End;
+  If Best < 0 Then Exit;
+  PadFocId := BtId[Best]; PadFocK := Best;
+  PadFocX := (BtX1[Best] + BtX2[Best]) Div 2; PadFocY := (BtY1[Best] + BtY2[Best]) Div 2;
+  PadFocMove := True;
+End;
+
+{ cadre clignotant autour du point focalise }
+Procedure DrawPadFocus;
+Var X1, Y1, X2, Y2, C, K, M : LongInt;
+Begin
+  If (PadFocOn = 0) Or (PadFocK < 0) Or (PadFocK >= BtN) Then Exit;
+  NoClip;
+  K := PadFocK;
+  { ligne d'une liste (16 points) : cadre colle a la ligne, pour ne pas
+    masquer les lignes voisines }
+  If BtY2[K] - BtY1[K] < 20 Then M := 0 Else M := 3;
+  X1 := MaxI(0, BtX1[K] - 3); Y1 := MaxI(0, BtY1[K] - M);
+  X2 := MinI(CW - 1, BtX2[K] + 3); Y2 := MinI(CH - 1, BtY2[K] + M);
+  If (Tick Div 6) Mod 2 = 0 Then C := C_YELLOW Else C := Col(R_ORANGE, 6);
+  Frame2(X1 - 1, Y1 - 1, X2 + 1, Y2 + 1, C_BLACK);
+  Frame2(X1, Y1, X2, Y2, C);
+  Frame2(X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, C);
+  If M = 0 Then Exit;
+  { petits coins pleins : un viseur bien visible }
+  Rect(X1 - 1, Y1 - 1, X1 + 4, Y1 + 4, C); Rect(X2 - 4, Y1 - 1, X2 + 1, Y1 + 4, C);
+  Rect(X1 - 1, Y2 - 4, X1 + 4, Y2 + 1, C); Rect(X2 - 4, Y2 - 4, X2 + 1, Y2 + 1, C);
+End;
+
+{ ---- legende des boutons ---- }
+
+{ glyphe d'un bouton de la manette (12 points de haut) }
+Procedure PadGlyph(X, Y, Kind : LongInt);
+Var C, Tc : LongInt; S : String;
+Begin
+  Case Kind Of
+    PG_A, PG_B, PG_X, PG_Y :
+      Begin
+        Tc := C_WHITE;
+        Case Kind Of
+          PG_A : Begin C := Col(R_GREEN, 4); S := 'A'; End;
+          PG_B : Begin C := Col(R_RED, 4); S := 'B'; End;
+          PG_X : Begin C := Col(R_BLUE, 5); S := 'X'; End;
+        Else Begin C := Col(R_GOLD, 6); S := 'Y'; Tc := C_BLACK; End;
+        End;
+        Disc(X + 6, Y + 6, 6, C_BLACK);
+        Disc(X + 6, Y + 6, 5, C);
+        Text8(X + 3, Y + 2, S, Tc);
+      End;
+    PG_LB, PG_RB, PG_LT, PG_RT :
+      Begin
+        Case Kind Of
+          PG_LB : S := 'LB';
+          PG_RB : S := 'RB';
+          PG_LT : S := 'LT';
+        Else S := 'RT';
+        End;
+        Rect(X, Y + 1, X + 16, Y + 11, C_LGRAY);
+        Frame2(X, Y + 1, X + 16, Y + 11, C_BLACK);
+        Text8(X + 2, Y + 2, S, C_BLACK);
+      End;
+    PG_MENU :
+      Begin
+        Disc(X + 6, Y + 6, 6, C_BLACK); Disc(X + 6, Y + 6, 5, C_LGRAY);
+        Rect(X + 3, Y + 3, X + 9, Y + 3, C_BLACK); Rect(X + 3, Y + 6, X + 9, Y + 6, C_BLACK);
+        Rect(X + 3, Y + 9, X + 9, Y + 9, C_BLACK);
+      End;
+    PG_VIEW :
+      Begin
+        Disc(X + 6, Y + 6, 6, C_BLACK); Disc(X + 6, Y + 6, 5, C_LGRAY);
+        Frame2(X + 2, Y + 3, X + 7, Y + 7, C_BLACK); Frame2(X + 5, Y + 5, X + 10, Y + 9, C_BLACK);
+      End;
+    PG_DPAD :
+      Begin
+        Rect(X + 4, Y, X + 8, Y + 12, C_BLACK); Rect(X, Y + 4, X + 12, Y + 8, C_BLACK);
+        Rect(X + 5, Y + 1, X + 7, Y + 11, C_LGRAY); Rect(X + 1, Y + 5, X + 11, Y + 7, C_LGRAY);
+      End;
+  Else
+    Begin
+      { sticks : L ou R dans un anneau }
+      Disc(X + 6, Y + 6, 6, C_BLACK); Disc(X + 6, Y + 6, 5, C_DGRAY); Disc(X + 6, Y + 6, 3, C_GRAY);
+      If Kind = PG_LSTK Then Text8(X + 3, Y + 2, 'L', C_WHITE) Else Text8(X + 3, Y + 2, 'R', C_WHITE);
+    End;
+  End;
+End;
+
+Function PadGlyphW(Kind : LongInt) : LongInt;
+Begin
+  If (Kind >= PG_LB) And (Kind <= PG_RT) Then PadGlyphW := 17 Else PadGlyphW := 13;
+End;
+
+{ un glyphe et son texte ; rend la position suivante (rien si la place manque) }
+Function PadKey(X, Y, Kind : LongInt; S : String) : LongInt;
+Var W : LongInt;
+Begin
+  W := PadGlyphW(Kind) + 3 + Length(S) * 7;
+  If X + W > CW - 4 Then
+  Begin
+    PadKey := X;
+    Exit;
+  End;
+  PadGlyph(X, Y, Kind);
+  Text8(X + PadGlyphW(Kind) + 3, Y + 2, S, C_WHITE);
+  PadKey := X + W + 9;
+End;
+
+Function PadKey2(X, Y, K1, K2 : LongInt; S : String) : LongInt;
+Var W : LongInt;
+Begin
+  W := PadGlyphW(K1) + 2 + PadGlyphW(K2) + 3 + Length(S) * 7;
+  If X + W > CW - 4 Then
+  Begin
+    PadKey2 := X;
+    Exit;
+  End;
+  PadGlyph(X, Y, K1);
+  PadGlyph(X + PadGlyphW(K1) + 2, Y, K2);
+  Text8(X + PadGlyphW(K1) + 2 + PadGlyphW(K2) + 3, Y + 2, S, C_WHITE);
+  PadKey2 := X + W + 9;
+End;
+
+{ action principale d'une unite (bouton X) : 0 si aucune }
+Function PadPrimary(K : LongInt) : LongInt;
+Var J, Ty, D, W : LongInt;
+Begin
+  PadPrimary := 0;
+  If Not MyUnit(K) Then Exit;
+  Ty := U^[K].Typ;
+  If (UFlags[Ty] And UF_FOUND) <> 0 Then
+  Begin
+    PadPrimary := CU_FOUND;
+    Exit;
+  End;
+  If Ty = U_WORKER Then
+  Begin
+    D := BestImp(U^[K].Pos, HumanP);
+    If (D > 0) And (D < NIMP) Then
+      If ImpOk(U^[K].Pos, HumanP, D) Then
+      Begin
+        PadPrimary := CU_IMP + D;
+        Exit;
+      End;
+  End;
+  BuildActions(K);
+  For W := 0 To NPADPREF - 1 Do
+    For J := 0 To ActN - 1 Do
+      If (ActId[J] = PadPrefT[W]) And ActOn[J] Then
+      Begin
+        PadPrimary := ActId[J];
+        Exit;
+      End;
+  For J := 0 To ActN - 1 Do
+    If ActOn[J] Then
+    Begin
+      PadPrimary := ActId[J];
+      Exit;
+    End;
+End;
+
+Function PadPrimaryName(K : LongInt) : String;
+Var Cm, J : LongInt; S : String;
+Begin
+  Cm := PadPrimary(K);
+  S := 'Action';
+  If Cm = CU_FOUND Then S := 'Fonder'
+  Else If (Cm > CU_IMP) And (Cm < CU_IMP + NIMP) Then S := Fit(ImpName[Cm - CU_IMP], 10)
+  Else If Cm <> 0 Then
+  Begin
+    BuildActions(K);
+    For J := 0 To ActN - 1 Do
+      If ActId[J] = Cm Then S := NoTilde(ActS[J]);
+  End;
+  PadPrimaryName := S;
+End;
+
+Procedure DrawPadLegend;
+Var X, Y : LongInt;
+Begin
+  If Not PadActive Or (PadBarH = 0) Then Exit;
+  NoClip;
+  Y := CH - PadBarH;
+  RectT(0, Y, CW - 1, CH - 1, DarkT);
+  RectT(0, Y, CW - 1, CH - 1, DarkT);
+  Rect(0, Y, CW - 1, Y, C_BLACK);
+  X := 4;
+  If DlgK <> DK_NONE Then
+  Begin
+    If DlgK = DK_PADACT Then X := PadKey(X, Y, PG_LSTK, 'Viser')
+    Else X := PadKey(X, Y, PG_DPAD, 'Choisir');
+    X := PadKey(X, Y, PG_A, 'Valider');
+    If (DlgK <> DK_CAPTURE) And Not ((DlgK = DK_NEW) And Not GameReady) Then X := PadKey(X, Y, PG_B, 'Fermer');
+    If PadHas(B_PREV) Or PadHas(B_NEXT) Or PadHas(B3_PGPREV) Or PadHas(B3_PGNEXT) Then
+    Begin
+      If DlgK = DK_CITY Then X := PadKey2(X, Y, PG_LB, PG_RB, 'Ville')
+      Else X := PadKey2(X, Y, PG_LB, PG_RB, 'Page');
+    End;
+    If (DlgK = DK_CITY) And (PadFocId >= B_LIST) And (PadFocId < B_LIST + 160) Then X := PadKey(X, Y, PG_X, 'En file');
+    If PadHas(B_UP) Or PadHas(B_DOWN) Or PadHas(B_LEFT) Or PadHas(B_RIGHT) Then X := PadKey(X, Y, PG_RSTK, 'D'#130'filer');
+    If PadHas(B_OK) And (DlgK <> DK_PADSCR) Then X := PadKey(X, Y, PG_MENU, 'OK');
+  End
+  Else If Not GameReady Or (HumanP < 0) Then
+  Begin
+    X := PadKey(X, Y, PG_RSTK, 'D'#130'filer');
+    X := PadKey(X, Y, PG_VIEW, #144'crans');
+  End
+  Else If Not HumanTurn Then
+  Begin
+    X := PadKey(X, Y, PG_LSTK, 'Curseur');
+    X := PadKey(X, Y, PG_RSTK, 'D'#130'filer');
+    X := PadKey(X, Y, PG_VIEW, #144'crans');
+    If GameOver = 0 Then Text8(X, Y + 2, 'Tour des autres civilisations...', C_YELLOW);
+  End
+  Else
+  Begin
+    X := PadKey(X, Y, PG_LSTK, 'Curseur');
+    If MyUnit(SelU) Then
+    Begin
+      X := PadKey(X, Y, PG_A, 'Aller');
+      X := PadKey(X, Y, PG_B, 'Annuler');
+      X := PadKey(X, Y, PG_X, PadPrimaryName(SelU));
+    End
+    Else X := PadKey(X, Y, PG_A, 'Choisir');
+    X := PadKey(X, Y, PG_Y, 'Ordres');
+    X := PadKey2(X, Y, PG_LB, PG_RB, 'Unit'#130's');
+    X := PadKey(X, Y, PG_MENU, 'Tour');
+    X := PadKey(X, Y, PG_VIEW, #144'crans');
+    X := PadKey2(X, Y, PG_LT, PG_RT, 'Zoom');
+  End;
+End;
+
+{ ---- curseur de la carte ---- }
+
+{ abscisse doublee d'une case (colonne d'un hexagone, lignes decalees) }
+Function PadXd(I : LongInt) : LongInt;
+Begin
+  PadXd := 2 * TX(I) + (TY(I) And 1);
+End;
+
+Function PadXDist(I : LongInt) : LongInt;
+Var D : LongInt;
+Begin
+  D := AbsI(PadXd(I) - PadColX);
+  If D > MapW Then D := 2 * MapW - D;
+  PadXDist := D;
+End;
+
+{ voisin de la case du curseur dans la direction (Dx, Dy) de l'ecran : le
+  meilleur produit scalaire avec les six directions de l'hexagone (E, SE,
+  SO, O, NO, NE a 0, 50, 130, 180, 230 et 310 degres) ; en vertical, le
+  curseur garde sa colonne en zigzag (PadColX) }
+Function PadNbDir(I, Dx, Dy : LongInt) : LongInt;
+Var D, J, Best, Bs, Vx, Vy, Sc : LongInt;
+Begin
+  PadNbDir := -1;
+  If (I < 0) Or (I >= MapN) Then Exit;
+  Best := -1; Bs := 0;
+  For D := 0 To 5 Do
+  Begin
+    J := Nb(I, D);
+    If J < 0 Then Continue;
+    Case D Of
+      0 : Begin Vx := 100; Vy := 0; End;
+      1 : Begin Vx := 64; Vy := 77; End;
+      2 : Begin Vx := -64; Vy := 77; End;
+      3 : Begin Vx := -100; Vy := 0; End;
+      4 : Begin Vx := -64; Vy := -77; End;
+    Else Begin Vx := 64; Vy := -77; End;
+    End;
+    Sc := (Vx * Dx + Vy * Dy) * 100;
+    If Sc <= 0 Then Continue;
+    If Dx = 0 Then Sc := Sc - PadXDist(J);
+    If Sc > Bs Then
+    Begin
+      Bs := Sc; Best := J;
+    End;
+  End;
+  PadNbDir := Best;
+End;
+
+Procedure PadCurStep(Dx, Dy : LongInt);
+Var J : LongInt;
+Begin
+  J := PadNbDir(PadCur, Dx, Dy);
+  If J < 0 Then Exit;
+  PadCur := J;
+  If Dx <> 0 Then PadColX := PadXd(J);
+End;
+
+Function PadCurVisible : Boolean;
+Var Sx, Sy : LongInt;
+Begin
+  PadCurVisible := False;
+  If (PadCur < 0) Or (PadCur >= MapN) Then Exit;
+  TileScreen(PadCur, Sx, Sy);
+  PadCurVisible := (Sx >= 0) And (Sx < CW) And (Sy >= MapTop) And (Sy < MapBot - PadBarH);
+End;
+
+{ la carte suit le curseur quand il approche d'un bord }
+Procedure PadCurShow;
+Var Sx, Sy, Bot, Mx : LongInt;
+Begin
+  If (PadCur < 0) Or (PadCur >= MapN) Then Exit;
+  TileScreen(PadCur, Sx, Sy);
+  Mx := ZW[Zoom] + 20;
+  Bot := MapBot - PadBarH - 40 - ZH[Zoom] Div 2;
+  If MyUnit(SelU) Or (MiniOn <> 0) Then Bot := Bot - PNH + 30;
+  Bot := MaxI(Bot, MapTop + 120);
+  If Sx < Mx Then Begin ViewX := ViewX - (Mx - Sx); BgDirty := True; End;
+  If Sx > CW - Mx Then Begin ViewX := ViewX + (Sx - (CW - Mx)); BgDirty := True; End;
+  If Sy < MapTop + 36 + ZH[Zoom] Div 2 Then Begin ViewY := ViewY - (MapTop + 36 + ZH[Zoom] Div 2 - Sy); BgDirty := True; End;
+  If Sy > Bot Then Begin ViewY := ViewY + (Sy - Bot); BgDirty := True; End;
+  If BgDirty Then ClampView;
+End;
+
+{ la souris virtuelle sur le curseur : bulle d'information de la case }
+Procedure PadTipSync;
+Var Sx, Sy : LongInt;
+Begin
+  If (PadCur < 0) Or (PadCur >= MapN) Or (DlgK <> DK_NONE) Then Exit;
+  TileScreen(PadCur, Sx, Sy);
+  MsX := Sx; MsY := Sy; MsIn := 1;
+End;
+
+{ le curseur a change de case : apercu du chemin, bulle }
+Procedure PadCurMoved;
+Begin
+  HoverT := PadCur;
+  UpdatePreview;
+  MsT := NowMs;
+  PadTipSync;
+End;
+
+Procedure PadCurSet(I : LongInt);
+Begin
+  If (I < 0) Or (I >= MapN) Then Exit;
+  PadCur := I; PadColX := PadXd(I);
+  PadCurMoved;
+End;
+
+{ ville suivante (ou precedente) du joueur : le curseur s'y place }
+Procedure PadNextCity(Dir : LongInt);
+Var N, K : LongInt;
+Begin
+  If (HumanP < 0) Or (NC = 0) Then Exit;
+  K := PadCityK;
+  For N := 1 To NC Do
+  Begin
+    K := K + Dir;
+    If K >= NC Then K := 0;
+    If K < 0 Then K := NC - 1;
+    If (C^[K].Alive <> 0) And (C^[K].Own = HumanP) Then
+    Begin
+      PadCityK := K;
+      PadCurSet(C^[K].Pos);
+      CenterOn(C^[K].Pos);
+      Status(C^[K].Name + ' : ' + IStr(C^[K].Pop) + ' habitants (A ou X : ouvrir la ville).');
+      Exit;
+    End;
+  End;
+  Status('Aucune ville.');
+End;
+
+{ hexagone clignotant autour de la case du curseur, fleche au-dessus }
+Procedure DrawPadCursor;
+Var Sx, Sy, W, H, Hw, Hq, C, K, B : LongInt; Px, Py : Array[0..6] Of LongInt;
+Begin
+  If Not PadActive Or (PadCur < 0) Or (PadCur >= MapN) Or (DlgK <> DK_NONE) Or Not GameReady Or (HumanP < 0) Then Exit;
+  TileScreen(PadCur, Sx, Sy);
+  W := ZW[Zoom]; H := ZH[Zoom];
+  If (Sx < -W) Or (Sx > CW + W) Or (Sy < MapTop - H) Or (Sy > MapBot + H) Then Exit;
+  Hw := W Div 2; Hq := H Div 4;
+  Px[0] := Sx; Py[0] := Sy - H Div 2;
+  Px[1] := Sx + Hw; Py[1] := Sy - Hq;
+  Px[2] := Sx + Hw; Py[2] := Sy + Hq;
+  Px[3] := Sx; Py[3] := Sy + H Div 2;
+  Px[4] := Sx - Hw; Py[4] := Sy + Hq;
+  Px[5] := Sx - Hw; Py[5] := Sy - Hq;
+  Px[6] := Px[0]; Py[6] := Py[0];
+  SetClip(0, MapTop, CW - 1, MapBot - 1);
+  If (Tick Div 8) Mod 2 = 0 Then C := C_YELLOW Else C := C_WHITE;
+  For K := 0 To 5 Do ThickLine(Px[K], Py[K], Px[K + 1], Py[K + 1], 4, C_BLACK);
+  For K := 0 To 5 Do ThickLine(Px[K], Py[K], Px[K + 1], Py[K + 1], 2, C);
+  { fleche qui rebondit au-dessus de la case }
+  B := (Tick Div 3) Mod 6;
+  If B > 3 Then B := 6 - B;
+  Tri2(Sx - 8, Py[0] - 17 - B, Sx + 8, Py[0] - 17 - B, Sx, Py[0] - 5 - B, C_BLACK);
+  Tri2(Sx - 5, Py[0] - 15 - B, Sx + 5, Py[0] - 15 - B, Sx, Py[0] - 8 - B, C_YELLOW);
+  NoClip;
+End;
+
+{ ---- roue des ordres (Y) ---- }
+
+Procedure PadAAdd(Id : LongInt; S : String; On : Boolean);
+Begin
+  If PadAN > 11 Then Exit;
+  PadAId[PadAN] := Id; PadAS[PadAN] := NoTilde(S); PadAOn[PadAN] := On;
+  Inc(PadAN);
+End;
+
+Function PadCityAt(I : LongInt) : LongInt;
+Begin
+  PadCityAt := -1;
+  If (I < 0) Or (I >= MapN) Or (HumanP < 0) Then Exit;
+  If (T^[I].Flags And TF_CITY) = 0 Then Exit;
+  If C^[T^[I].City].Own <> HumanP Then Exit;
+  PadCityAt := T^[I].City;
+End;
+
+{ contenu de la roue : ordres de l'unite choisie, sinon de la ville sous
+  le curseur, sinon commandes de la carte }
+Procedure PadActBuild;
+Var J, Cn : LongInt;
+Begin
+  PadAN := 0;
+  If MyUnit(SelU) And HumanTurn Then
+  Begin
+    PadAKind := 0;
+    PadATitle := 'Ordres : ' + UName[U^[SelU].Typ];
+    BuildActions(SelU);
+    For J := 0 To ActN - 1 Do PadAAdd(ActId[J], ActS[J], ActOn[J]);
+    If PadAN < 12 Then PadAAdd(PA_CENTER, 'Centrer', True);
+    Exit;
+  End;
+  Cn := PadCityAt(PadCur);
+  If Cn >= 0 Then
+  Begin
+    PadAKind := 1; PadACity := Cn;
+    PadATitle := 'Ville : ' + C^[Cn].Name;
+    PadAAdd(PA_OPENCITY, 'Ouvrir la ville', True);
+    PadAAdd(PA_NEXTCITY, 'Ville suivante', True);
+    PadAAdd(CM_CITIES, 'Toutes les villes', True);
+    PadAAdd(PA_CENTER, 'Centrer', True);
+    PadAAdd(CM_NEXTU, 'Unit'#130' suivante', NextUnit(-1) >= 0);
+    PadAAdd(CM_YIELD, 'Rendements', True);
+    Exit;
+  End;
+  PadAKind := 2;
+  PadATitle := 'Commandes de la carte';
+  PadAAdd(CM_NEXTU, 'Unit'#130' suivante', HumanTurn And (NextUnit(-1) >= 0));
+  PadAAdd(PA_NEXTCITY, 'Ville suivante', True);
+  PadAAdd(CM_CAPITAL, 'Capitale', True);
+  PadAAdd(CM_ZIN, 'Rapprocher', Zoom < NZOOM - 1);
+  PadAAdd(CM_ZOUT, #144'loigner', Zoom > 0);
+  PadAAdd(CM_GRID, 'Grille', True);
+  PadAAdd(CM_YIELD, 'Rendements', True);
+  PadAAdd(CM_RES, 'Ressources', True);
+  PadAAdd(PA_SCREENS, #144'crans...', True);
+End;
+
+Procedure DrawPadAct;
+Var K, N, Cx, Cy, A, X, Y, S, Ty : LongInt;
+Begin
+  PadActBuild;
+  DlgFrame(PadATitle, 560, 340);
+  Sunken(8, 28, DlgW - 10, DlgH - 10, C_PAPER);
+  Cx := DlgW Div 2; Cy := 28 + (DlgH - 38) Div 2;
+  PadRadCx := DlgX + Cx; PadRadCy := DlgY + Cy;
+  { la roue : deux anneaux et des rayons }
+  Oval(DlgX + Cx, DlgY + Cy, 204, 124, C_LGRAY);
+  Oval(DlgX + Cx, DlgY + Cy, 200, 120, C_PAPER);
+  Oval(DlgX + Cx, DlgY + Cy, 112, 70, C_LGRAY);
+  Oval(DlgX + Cx, DlgY + Cy, 108, 66, C_PAPER);
+  N := MaxI(1, PadAN);
+  For K := 0 To PadAN - 1 Do
+  Begin
+    A := (768 + K * 1024 Div N) And 1023;
+    Line(DlgX + Cx + ICos(A) * 110 Div 16384, DlgY + Cy + ISin(A) * 68 Div 16384,
+         DlgX + Cx + ICos(A) * 200 Div 16384, DlgY + Cy + ISin(A) * 120 Div 16384, C_LGRAY);
+  End;
+  { pointeur vers l'element vise }
+  If (PadFocOn <> 0) And (PadFocDlg = DK_PADACT) And (PadFocId <> B_OK) Then
+  Begin
+    ThickLine(PadRadCx, PadRadCy, PadFocX, PadFocY, 3, C_BLACK);
+    ThickLine(PadRadCx, PadRadCy, PadFocX, PadFocY, 1, C_TITLE);
+  End;
+  { centre : l'unite ou la ville }
+  Disc(DlgX + Cx, DlgY + Cy, 44, C_BLACK);
+  Disc(DlgX + Cx, DlgY + Cy, 42, Col(R_BLUE, 6));
+  Rect(DlgX + Cx - 41, DlgY + Cy + 6, DlgX + Cx + 41, DlgY + Cy + 30, Col(R_GRASS, 4));
+  Disc(DlgX + Cx, DlgY + Cy - 30, 9, C_BLACK);
+  If PadAKind = 0 Then
+  Begin
+    Ty := U^[SelU].Typ;
+    SetClip(DlgX + Cx - 40, DlgY + Cy - 40, DlgX + Cx + 40, DlgY + Cy + 40);
+    S := UnitSprite(UFig[Ty], (Tick Div 4) Mod 4, 2, 0);
+    SprDraw(S, DlgX + Cx, DlgY + Cy + 24, TeamT[U^[SelU].Own]);
+    NoClip;
+  End
+  Else If PadAKind = 1 Then
+  Begin
+    SmallHouse(DlgX + Cx - 22, DlgY + Cy + 10, Col(R_WHITE, 5), Col(R_ROOF, 4));
+    SmallHouse(DlgX + Cx - 4, DlgY + Cy + 4, Col(R_SAND, 6), Col(R_ROOF, 3));
+    SmallHouse(DlgX + Cx + 12, DlgY + Cy + 12, Col(R_WHITE, 6), Col(R_ROOF, 5));
+  End
+  Else
+  Begin
+    Ring(DlgX + Cx, DlgY + Cy, 20, C_YELLOW);
+    Ring(DlgX + Cx, DlgY + Cy, 21, C_BLACK);
+  End;
+  { les ordres en cercle (boutons OS/2) }
+  For K := 0 To PadAN - 1 Do
+  Begin
+    A := (768 + K * 1024 Div N) And 1023;
+    X := Cx + ICos(A) * 196 Div 16384; Y := Cy + ISin(A) * 118 Div 16384;
+    DBtn(X - 58, Y - 11, X + 58, Y + 11, Fit(PadAS[K], 13), PadAId[K], PadAOn[K]);
+  End;
+  DTxC(Cx, Cy + 50, 'Stick : viser   A : choisir', C_DIM);
+  If PadAN = 0 Then DTxC(Cx, Cy - 70, 'Aucun ordre possible.', C_DIM);
+End;
+
+{ la roue : le stick gauche vise directement un ordre }
+Procedure PadAimRadial(X, Y : LongInt);
+Var K, Vx, Vy, L, Sc, Bs, Best : LongInt;
+Begin
+  Best := -1; Bs := 0;
+  X := X Div 64; Y := Y Div 64;
+  For K := 0 To BtN - 1 Do
+  Begin
+    If Not PadFocusable(K) Then Continue;
+    Vx := (BtX1[K] + BtX2[K]) Div 2 - PadRadCx; Vy := (BtY1[K] + BtY2[K]) Div 2 - PadRadCy;
+    L := MaxI(1, ISqrt(Vx * Vx + Vy * Vy));
+    Sc := (Vx * X + Vy * Y) * 100 Div L;
+    If Sc > Bs Then
+    Begin
+      Bs := Sc; Best := K;
+    End;
+  End;
+  If Best < 0 Then Exit;
+  PadFocId := BtId[Best]; PadFocK := Best;
+  PadFocX := (BtX1[Best] + BtX2[Best]) Div 2; PadFocY := (BtY1[Best] + BtY2[Best]) Div 2;
+End;
+
+Procedure PadActClick(B : LongInt);
+Begin
+  DlgK := DK_NONE; BgDirty := True; PvU := -2;
+  Case B Of
+    PA_OPENCITY : OpenCity(PadACity);
+    PA_NEXTCITY : PadNextCity(1);
+    PA_CENTER : If MyUnit(SelU) Then CenterOn(U^[SelU].Pos) Else CenterOn(PadCur);
+    PA_SCREENS : OpenDlg(DK_PADSCR);
+  Else
+    Command(B);
+  End;
+End;
+
+{ ---- ecrans de l'empire (Affichage) ---- }
+
+Procedure DrawPadScr;
+Var K, X, Y : LongInt; S : String;
+Begin
+  DlgFrame(#144'crans de l''empire', 610, 330);
+  DTx(16, 30, 'Choisissez un '#130'cran avec la croix ou le stick, puis A.', C_DIM);
+  For K := 0 To NPADSCR - 1 Do
+  Begin
+    X := 14 + (K Mod 3) * 198; Y := 56 + (K Div 3) * 38;
+    S := PadScrS[K];
+    If PadScrId[K] = CM_PADVIB Then
+    Begin
+      If PadVib <> 0 Then S := S + ' : oui' Else S := S + ' : non';
+    End;
+    DBtn(X, Y, X + 186, Y + 26, S, PadScrId[K], (HumanP >= 0) Or (PadScrId[K] >= CM_RULES) Or
+         (PadScrId[K] = CM_LOAD) Or (PadScrId[K] = CM_VICT) Or (PadScrId[K] = CM_UNITS) Or
+         (PadScrId[K] = CM_LEADERS) Or (PadScrId[K] = CM_PADVIB));
+  End;
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+Procedure PadScrClick(B : LongInt);
+Begin
+  If B = B_OK Then
+  Begin
+    CloseDlg;
+    Exit;
+  End;
+  If B = CM_PADVIB Then
+  Begin
+    Command(CM_PADVIB);
+    Exit;
+  End;
+  DlgK := DK_NONE; BgDirty := True; PvU := -2;
+  If B = PA_PADHELP Then
+  Begin
+    OpenDlg(DK_HELP);
+    DlgPage := 9;
+  End
+  Else Command(B);
+End;
+
+{ ---- fin du tour : il reste des unites a jouer (Menu) ---- }
+
+Procedure DrawPadAsk;
+Begin
+  DlgFrame('Fin du tour', 440, 170);
+  Disc(DlgX + 40, DlgY + 62, 16, C_BLACK);
+  Disc(DlgX + 40, DlgY + 62, 14, C_TITLE);
+  Text(DlgX + 36, DlgY + 54, '?', C_WHITE);
+  If PadAskN > 1 Then DTx(70, 40, IStr(PadAskN) + ' unit'#130's attendent encore des ordres.', C_TEXT)
+  Else DTx(70, 40, 'Une unit'#130' attend encore des ordres.', C_TEXT);
+  DTx(70, 62, 'Finir le tour quand m'#136'me ?', C_TEXT);
+  DBtn(16, DlgH - 40, 150, DlgH - 14, '~Finir le tour', B_YES, True);
+  DBtn(158, DlgH - 40, 296, DlgH - 14, '~Unit'#130' suivante', B_NEXT, True);
+  DBtn(304, DlgH - 40, DlgW - 16, DlgH - 14, 'Annuler', B_CANCEL, True);
+End;
+
+Procedure PadAskClick(B : LongInt);
+Begin
+  If B = B_YES Then
+  Begin
+    DlgK := DK_NONE;
+    EndTurn;
+  End
+  Else If B = B_NEXT Then
+  Begin
+    DlgK := DK_NONE;
+    SelectNext;
+  End;
+End;
+
+{ ---- aide : page de la manette, avec la manette dessinee ---- }
+
+Procedure PadPicture(X, Y : LongInt);
+Begin
+  { gachettes et boutons de tranche }
+  Rect(X + 34, Y + 2, X + 74, Y + 14, C_BLACK); Rect(X + 35, Y + 3, X + 73, Y + 13, C_DGRAY);
+  Rect(X + 166, Y + 2, X + 206, Y + 14, C_BLACK); Rect(X + 167, Y + 3, X + 205, Y + 13, C_DGRAY);
+  Text8(X + 47, Y + 4, 'LB', C_WHITE); Text8(X + 179, Y + 4, 'RB', C_WHITE);
+  { corps : deux poignees et le centre }
+  Oval(X + 62, Y + 62, 52, 46, C_BLACK); Oval(X + 178, Y + 62, 52, 46, C_BLACK);
+  Rect(X + 62, Y + 18, X + 178, Y + 92, C_BLACK);
+  Oval(X + 62, Y + 62, 50, 44, Col(R_GRAY, 3)); Oval(X + 178, Y + 62, 50, 44, Col(R_GRAY, 3));
+  Rect(X + 62, Y + 20, X + 178, Y + 90, Col(R_GRAY, 3));
+  Oval(X + 52, Y + 98, 26, 18, C_BLACK); Oval(X + 188, Y + 98, 26, 18, C_BLACK);
+  Oval(X + 52, Y + 97, 24, 16, Col(R_GRAY, 2)); Oval(X + 188, Y + 97, 24, 16, Col(R_GRAY, 2));
+  Rect(X + 70, Y + 22, X + 170, Y + 24, Col(R_GRAY, 5));
+  { stick gauche, croix }
+  Disc(X + 56, Y + 46, 15, C_BLACK); Disc(X + 56, Y + 46, 13, Col(R_GRAY, 1)); Disc(X + 56, Y + 46, 8, Col(R_GRAY, 0));
+  Rect(X + 92, Y + 64, X + 100, Y + 88, C_BLACK); Rect(X + 84, Y + 72, X + 108, Y + 80, C_BLACK);
+  Rect(X + 93, Y + 65, X + 99, Y + 87, Col(R_GRAY, 1)); Rect(X + 85, Y + 73, X + 107, Y + 79, Col(R_GRAY, 1));
+  { stick droit }
+  Disc(X + 150, Y + 76, 15, C_BLACK); Disc(X + 150, Y + 76, 13, Col(R_GRAY, 1)); Disc(X + 150, Y + 76, 8, Col(R_GRAY, 0));
+  { A B X Y }
+  PadGlyph(X + 178, Y + 54, PG_A); PadGlyph(X + 194, Y + 38, PG_B);
+  PadGlyph(X + 162, Y + 38, PG_X); PadGlyph(X + 178, Y + 22, PG_Y);
+  { Affichage, Menu, bouton central }
+  PadGlyph(X + 96, Y + 36, PG_VIEW); PadGlyph(X + 132, Y + 36, PG_MENU);
+  Disc(X + 120, Y + 30, 8, C_BLACK); Disc(X + 120, Y + 30, 7, Col(R_GREEN, 5)); Disc(X + 120, Y + 30, 3, Col(R_GREEN, 7));
+End;
+
+Procedure DrawPadHelp;
+Var X, Y, K : LongInt;
+Begin
+  DlgFrame('R'#138'gles d''Imperium (10/10) : la manette', 620, 396);
+  Sunken(10, 30, DlgW - 12, DlgH - 42, C_PAPER);
+  PadPicture(DlgX + (DlgW - 240) Div 2, DlgY + 34);
+  { reperes autour de la manette }
+  X := (DlgW - 240) Div 2;
+  DTxR(X - 6, 40, 'LB et LT', C_TITLE);
+  DTxR(X - 6, 70, 'Stick gauche', C_TITLE);
+  DTxR(X - 6, 100, 'Croix', C_TITLE);
+  DTx(X + 246, 40, 'RB et RT', C_TITLE);
+  DTx(X + 246, 70, 'A B X Y', C_TITLE);
+  DTx(X + 246, 100, 'Stick droit', C_TITLE);
+  Line(DlgX + X - 4, DlgY + 48, DlgX + X + 34, DlgY + 42, C_DGRAY);
+  Line(DlgX + X - 4, DlgY + 78, DlgX + X + 42, DlgY + 80, C_DGRAY);
+  Line(DlgX + X - 4, DlgY + 108, DlgX + X + 84, DlgY + 110, C_DGRAY);
+  Line(DlgX + X + 244, DlgY + 48, DlgX + X + 206, DlgY + 42, C_DGRAY);
+  Line(DlgX + X + 244, DlgY + 78, DlgX + X + 207, DlgY + 78, C_DGRAY);
+  Line(DlgX + X + 244, DlgY + 108, DlgX + X + 165, DlgY + 110, C_DGRAY);
+  Y := 150;
+  DTxB(16, Y, 'Sur la carte', C_TITLE);
+  DTxB(318, Y, 'Dans les fen'#136'tres', C_TITLE);
+  Y := Y + 18;
+  DTx(16, Y, 'Stick gauche, croix : le curseur', C_TEXT);
+  DTx(318, Y, 'Croix, stick : choisir un bouton', C_TEXT);
+  DTx(16, Y + 16, 'Stick droit : faire d'#130'filer', C_TEXT);
+  DTx(318, Y + 16, 'A : cliquer        B : fermer', C_TEXT);
+  DTx(16, Y + 32, 'A : choisir, aller, attaquer', C_TEXT);
+  DTx(318, Y + 32, 'LB / RB : page, ville, onglet', C_TEXT);
+  DTx(16, Y + 48, 'B : annuler    X : action (fonder)', C_TEXT);
+  DTx(318, Y + 48, 'Stick droit : faire d'#130'filer', C_TEXT);
+  DTx(16, Y + 64, 'Y : roue des ordres', C_TEXT);
+  DTx(318, Y + 64, 'X : mettre en file (ville)', C_TEXT);
+  DTx(16, Y + 80, 'LB / RB : unit'#130' pr'#130'c'#130'dente, suivante', C_TEXT);
+  DTx(318, Y + 80, 'Menu : bouton OK', C_TEXT);
+  DTx(16, Y + 96, 'LT / RT : '#130'loigner, rapprocher', C_TEXT);
+  DTx(318, Y + 96, 'Roue des ordres : le stick vise', C_TEXT);
+  DTx(16, Y + 112, 'Stick droit enfonc'#130' : ville suivante', C_TEXT);
+  DTx(318, Y + 112, 'Options -> Manette de jeu :', C_TEXT);
+  DTx(16, Y + 128, 'Stick gauche enfonc'#130' : centrer', C_TEXT);
+  DTx(318, Y + 128, 'vibrations, vitesse du curseur.', C_TEXT);
+  DTx(16, Y + 144, 'Menu : fin du tour', C_TEXT);
+  DTx(318, Y + 144, 'Manettes Xbox, XInput, HID (USB).', C_TEXT);
+  DTx(16, Y + 160, 'Affichage : '#130'crans de l''empire', C_TEXT);
+  If PadActive Then K := C_GREEN Else K := C_DIM;
+  If PadActive Then DTx(318, Y + 160, 'Manette branch'#130'e.', K)
+  Else DTx(318, Y + 160, 'Aucune manette branch'#130'e.', K);
+  DBtn(10, DlgH - 32, 130, DlgH - 10, '< Pr'#130'c'#130'dente', B_PREV, True);
+  DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, False);
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
 Procedure DrawDialog;
 Begin
   Case DlgK Of
@@ -23855,7 +24848,9 @@ Begin
     DK_CIVS : DrawCivs;
     DK_CITIES : DrawCities;
     DK_END : DrawEnd;
-    DK_HELP : Begin HelpPage(DlgPage); DrawTextBox('R'#138'gles d''Imperium (' + IStr(DlgPage + 1) + '/9)', 620, 396); End;
+    DK_HELP :
+      If DlgPage = 9 Then DrawPadHelp
+      Else Begin HelpPage(DlgPage); DrawTextBox('R'#138'gles d''Imperium (' + IStr(DlgPage + 1) + '/10)', 620, 396); End;
     DK_ABOUT : Begin AboutText; DrawTextBox(#133' propos d''Imperium', 520, 280); End;
     DK_SOON : DrawTextBox('Bient'#147't', 480, 220);
     DK_UNITS : DrawGallery;
@@ -23864,6 +24859,9 @@ Begin
     DK_WONDERS : DrawWonders;
     DK_WONNEW : DrawWonderNew;
     DK_VICT : DrawVict;
+    DK_PADACT : DrawPadAct;
+    DK_PADSCR : DrawPadScr;
+    DK_PADASK : DrawPadAsk;
   Else DrawDialog3;
   End;
 End;
@@ -24370,10 +25368,11 @@ Begin
   Else DipOpen(Q, SceneArg, 150, D);
 End;
 
-Procedure DlgClick(X, Y : LongInt; Right : Boolean);
-Var B, K, Cn, P : LongInt;
+{ clic sur le bouton B d'une boite (souris : bouton sous le pointeur ;
+  manette : point focalise) }
+Procedure DlgClickB(B : LongInt; Right : Boolean);
+Var K, Cn, P : LongInt;
 Begin
-  B := BtHit(X, Y);
   If Right And (DlgK = DK_CITY) And (B >= B_LIST) And (B < B_LIST + 160) Then
   Begin
     Cn := DlgArg; K := B - B_LIST;
@@ -24399,6 +25398,9 @@ Begin
     CloseDlg;
     Exit;
   End;
+  If DlgK = DK_PADACT Then Begin PadActClick(B); Exit; End;
+  If DlgK = DK_PADSCR Then Begin PadScrClick(B); Exit; End;
+  If DlgK = DK_PADASK Then Begin PadAskClick(B); Exit; End;
   If DlgK >= DK_POLICY Then
   Begin
     DlgClick3(B);
@@ -24598,7 +25600,7 @@ Begin
     DK_HELP :
       If B = B_OK Then CloseDlg
       Else If B = B_PREV Then DlgPage := MaxI(0, DlgPage - 1)
-      Else If B = B_NEXT Then DlgPage := MinI(8, DlgPage + 1);
+      Else If B = B_NEXT Then DlgPage := MinI(9, DlgPage + 1);
     DK_UNITS :
       If B = B_OK Then CloseDlg
       Else If B = B_PREV Then DlgPage := MaxI(0, DlgPage - 1)
@@ -24617,6 +25619,11 @@ Begin
   Else
     If B = B_OK Then CloseDlg;
   End;
+End;
+
+Procedure DlgClick(X, Y : LongInt; Right : Boolean);
+Begin
+  DlgClickB(BtHit(X, Y), Right);
 End;
 
 { ==================================================================== }
@@ -24685,6 +25692,7 @@ Begin
     Target(Scr, ScrW, ScrH, 1);
     Rect(0, 0, ScrW - 1, ScrH - 1, C_DGRAY);
     If DlgK <> DK_NONE Then DrawDialog;
+    PadFocFix; DrawPadFocus; DrawPadLegend;
     Exit;
   End;
   If SightDirty <> 0 Then
@@ -24698,6 +25706,7 @@ Begin
   DrawMapUnits;
   If YieldOn Then DrawYields;
   DrawPreview;
+  DrawPadCursor;
   DrawFx;
   NoClip;
   DrawTopBar;
@@ -24711,6 +25720,8 @@ Begin
     BtN := 0;
     DrawDialog;
   End;
+  PadFocFix; DrawPadFocus;
+  DrawPadLegend;
   Inc(Frames);
 End;
 
@@ -24780,7 +25791,8 @@ Begin
   OverUi := True;
   If Y < MapTop Then Exit;
   If BtHit(X, Y) <> 0 Then Exit;
-  If MyUnit(SelU) And (X < PNW) And (Y >= CH - PNH) Then Exit;
+  If MyUnit(SelU) And (X < PNW) And (Y >= CH - PNH - PadBarH) Then Exit;
+  If (PadBarH > 0) And (Y >= CH - PadBarH) Then Exit;
   If (MiniOn <> 0) And (X >= MiniX - 4) And (Y >= MiniY - 36) Then Exit;
   If (AdvCur >= 0) And (X >= CW - 384) And (Y < TopH + 180) Then Exit;
   OverUi := False;
@@ -24798,6 +25810,9 @@ Procedure MouseMove(Mp1 : LongInt);
 Var X, Y, Ht : LongInt;
 Begin
   X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
+  { la manette garde la main tant que la souris ne bouge pas vraiment }
+  If (PadMode <> 0) And (X = PadRealX) And (Y = PadRealY) Then Exit;
+  PadRealX := X; PadRealY := Y; PadMode := 0;
   If (X <> MsX) Or (Y <> MsY) Then MsT := NowMs;
   MsX := X; MsY := Y; MsIn := 1;
   If DlgK <> DK_NONE Then Exit;
@@ -24825,10 +25840,10 @@ Begin
   End;
 End;
 
-Procedure MapClick(X, Y : LongInt);
-Var I, M, Cc, Cn : LongInt; OwnM, OwnC : Boolean;
+{ clic sur la case I (souris, ou bouton A de la manette sur le curseur) }
+Procedure MapClickT(I : LongInt);
+Var M, Cc, Cn : LongInt; OwnM, OwnC : Boolean;
 Begin
-  I := ScreenTile(X, Y);
   If (I < 0) Or Not GameReady Then Exit;
   If HumanP < 0 Then
   Begin
@@ -24862,13 +25877,17 @@ Begin
   If Cn >= 0 Then Status(C^[Cn].Name + ' (' + PlName(C^[Cn].Own) + '), ' + IStr(C^[Cn].Pop) + ' habitants, force ' + IStr(CityStrength(Cn)));
 End;
 
-Procedure Command(Cm : LongInt); Forward;
+Procedure MapClick(X, Y : LongInt);
+Begin
+  MapClickT(ScreenTile(X, Y));
+End;
 
 Procedure MouseDown(Mp1 : LongInt);
 Var X, Y, B : LongInt;
 Begin
   X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
   MouseMove(Mp1);
+  PadMode := 0;
   If DlgK <> DK_NONE Then
   Begin
     DlgClick(X, Y, False);
@@ -24945,6 +25964,8 @@ Begin
   SetMark(CM_FASTAI, FastAI <> 0); SetMark(CM_GRID, GridOn); SetMark(CM_YIELD, YieldOn); SetMark(CM_RES, ResOn);
   SetMark(CM_AUTO, AutoAll <> 0); SetMark(CM_MINITOG, MiniOn <> 0);
   SetMark(CM_BATTLE, BattleOn <> 0); SetMark(CM_MUSIC, MusicOn <> 0);
+  SetMark(CM_PAD, PadUse <> 0); SetMark(CM_PADVIB, PadVib <> 0);
+  SetMark(CM_PADS0, PadSens = 0); SetMark(CM_PADS1, PadSens = 1); SetMark(CM_PADS2, PadSens = 2);
 End;
 
 Procedure MB(V : LongInt);
@@ -25047,12 +26068,19 @@ Begin
   MItem(MIS_TEXT, 0, CM_FASTAI, 'Tours de l''IA ~rapides');
   MItem(MIS_TEXT, 0, CM_BATTLE, 'Sc'#138'nes de ~combat');
   MItem(MIS_TEXT, 0, CM_MUSIC, '~Musique');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_PAD, 'Ma~nette de jeu');
+  MItem(MIS_TEXT, 0, CM_PADVIB, 'V~ibrations de la manette');
+  MItem(MIS_TEXT, 0, CM_PADS0, 'Curseur de la manette : ~lent');
+  MItem(MIS_TEXT, 0, CM_PADS1, 'Curseur de la manette : n~ormal');
+  MItem(MIS_TEXT, 0, CM_PADS2, 'Curseur de la manette : rapi~de');
   MenuClose;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1006, 'A~ide');
   MenuOpen;
   MItem(MIS_TEXT, 0, CM_RULES, '~R'#138'gles' + #9 + 'F1');
   MItem(MIS_TEXT, 0, CM_KEYS, '~Touches');
   MItem(MIS_TEXT, 0, CM_TIP, '~Conseil du moment');
+  MItem(MIS_TEXT, 0, CM_PADHELP, 'Aide de la ~manette');
   MItem(MIS_TEXT, 0, CM_UNITS, '~Galerie des unit'#130's' + #9 + 'F6');
   MItem(MIS_TEXT, 0, CM_LEADERS, 'Galerie des ~dirigeants' + #9 + 'F7');
   MSep;
@@ -25133,6 +26161,22 @@ Begin
     CM_FASTAI : FastAI := 1 - FastAI;
     CM_BATTLE : Begin BattleOn := 1 - BattleOn; SaveCfg; End;
     CM_MUSIC : Begin MusicOn := 1 - MusicOn; SaveCfg; End;
+    CM_PAD :
+      Begin
+        PadUse := 1 - PadUse;
+        If PadUse = 0 Then Begin PadQuiet; PadConn := 0; PadBarH := 0; End;
+        BgDirty := True; SaveCfg;
+      End;
+    CM_PADVIB :
+      Begin
+        PadVib := 1 - PadVib;
+        If PadVib = 0 Then PadQuiet Else PadRumble(140, 140, 8);
+        SaveCfg;
+      End;
+    CM_PADS0 : Begin PadSens := 0; SaveCfg; End;
+    CM_PADS1 : Begin PadSens := 1; SaveCfg; End;
+    CM_PADS2 : Begin PadSens := 2; SaveCfg; End;
+    CM_PADHELP : Begin OpenDlg(DK_HELP); DlgPage := 9; End;
     CM_RULES : OpenDlg(DK_HELP);
     CM_KEYS : Begin OpenDlg(DK_HELP); DlgPage := 8; End;
     CM_TIP : Begin AdvCur := -1; AdvCheck(True); End;
@@ -25165,11 +26209,25 @@ Begin
 End;
 
 Function KeyChar(Mp1, Mp2 : LongInt) : Boolean;
-Var Fl, Ch, Vk, D : LongInt;
+Var Fl, Ch, Vk, D, K : LongInt;
 Begin
   KeyChar := True;
   Fl := Lo16(Mp1); Ch := Lo16(Mp2) And 255; Vk := Hi16(Mp2);
   D := DirKey(Fl, Vk);
+  { /PADKEYS : chiffres du clavier -> boutons de la manette simulee }
+  If (PadKeys <> 0) And ((Fl And KC_CHAR) <> 0) Then
+  Begin
+    Case Chr(Ch) Of
+      '5' : K := 0; '0' : K := 1; '1' : K := 2; '3' : K := 3; '7' : K := 4; '9' : K := 5;
+      '/' : K := 6; '*' : K := 7; '.' : K := 9; '8' : K := 11; '2' : K := 12; '4' : K := 13; '6' : K := 14;
+    Else K := -1;
+    End;
+    If K >= 0 Then
+    Begin
+      If (Fl And KC_KEYUP) = 0 Then SimHold[K] := 3;
+      Exit;
+    End;
+  End;
   If (Fl And KC_KEYUP) <> 0 Then
   Begin
     KeyChar := False;
@@ -25207,7 +26265,7 @@ Begin
     Else If DlgK = DK_HELP Then
     Begin
       If D = 0 Then DlgPage := MaxI(0, DlgPage - 1);
-      If D = 1 Then DlgPage := MinI(8, DlgPage + 1);
+      If D = 1 Then DlgPage := MinI(9, DlgPage + 1);
     End
     Else If DlgK = DK_POLICY Then
     Begin
@@ -25281,11 +26339,901 @@ Begin
   KeyChar := False;
 End;
 
+{ ---- manette : lecture a la minuterie, sans bloquer ----
+  PadTick est appele a chaque top (30 ms) : lecture de GpPoll (ou de la
+  manette simulee), branchement et debranchement, boutons nouvellement
+  presses (Nw), repetition des directions tenues (premier pas tout de
+  suite, puis apres un delai, puis a la cadence choisie dans Options).
+  Pendant une boite de message de PM (Modal), A repond Oui (ou OK) et B
+  Non. Les essais /PADTEST injectent une suite d'etats dans SimSt avant
+  la lecture : ils passent donc par le meme chemin que GpPoll. }
+
+Var
+  PadRepD, PadRepT, PadRsT : LongInt;
+  PtStep, PtWait, PtRel, PtCnt, PtOk, PtFail, PtA, PtB, PtC, PtD, PtE, PtT0 : LongInt;
+
+{ direction (8 secteurs) de la croix ou du stick gauche : Dx, Dy dans -1..1,
+  Dy > 0 vers le bas ; Fort : stick pousse a fond }
+Procedure PadDir(Var Dx, Dy : LongInt; Var Fort : Boolean);
+Var X, Y, B, Ax, Ay : LongInt;
+Begin
+  Dx := 0; Dy := 0; Fort := False;
+  B := GpSt[1];
+  If (B And GB_LEFT) <> 0 Then Dx := -1;
+  If (B And GB_RIGHT) <> 0 Then Dx := 1;
+  If (B And GB_UP) <> 0 Then Dy := -1;
+  If (B And GB_DOWN) <> 0 Then Dy := 1;
+  If (Dx <> 0) Or (Dy <> 0) Then Exit;
+  X := GpSt[2]; Y := -GpSt[3];
+  Ax := AbsI(X); Ay := AbsI(Y);
+  If MaxI(Ax, Ay) < GP_DZ Then Exit;
+  Fort := MaxI(Ax, Ay) > 28000;
+  { secteurs de 45 degres : tan(22,5) ~ 5/12 }
+  If Ax * 12 > Ay * 5 Then
+  Begin
+    If X > 0 Then Dx := 1 Else Dx := -1;
+  End;
+  If Ay * 12 > Ax * 5 Then
+  Begin
+    If Y > 0 Then Dy := 1 Else Dy := -1;
+  End;
+End;
+
+{ unite precedente ou suivante : d'abord celles qui attendent des ordres,
+  sinon toutes les unites du joueur }
+Procedure PadCycleUnit(Dir : LongInt);
+Var Pass, N, K : LongInt;
+Begin
+  If (HumanP < 0) Or (NU = 0) Then Exit;
+  For Pass := 0 To 1 Do
+  Begin
+    K := SelU;
+    If (K < 0) And (Dir < 0) Then K := NU;
+    For N := 1 To NU Do
+    Begin
+      K := K + Dir;
+      If K >= NU Then K := 0;
+      If K < 0 Then K := NU - 1;
+      If ((Pass = 0) And Waiting(K)) Or ((Pass = 1) And MyUnit(K)) Then
+      Begin
+        SelU := K; PvU := -2; ActU := -1;
+        CenterIfOff(U^[K].Pos);
+        PlaySnd(SN_CLICK);
+        Exit;
+      End;
+    End;
+  End;
+  Status('Aucune unit'#130'.');
+End;
+
+{ Menu : fin du tour, avec confirmation s'il reste des unites a jouer }
+Procedure PadEndTurn;
+Var K, N : LongInt;
+Begin
+  If Not HumanTurn Then Exit;
+  If NeedTech Or (IdleCity >= 0) Then
+  Begin
+    EndTurn;
+    Exit;
+  End;
+  N := 0;
+  For K := 0 To NU - 1 Do
+    If Waiting(K) Then Inc(N);
+  If N > 0 Then
+  Begin
+    PadAskN := N;
+    OpenDlg(DK_PADASK);
+  End
+  Else EndTurn;
+End;
+
+{ boite de message de PM ouverte : A = Oui / OK, B = Non }
+Procedure PadModal(Nw : LongInt);
+Var H, R : LongInt;
+Begin
+  If (Nw And (GB_A Or GB_B Or GB_MENU)) = 0 Then Exit;
+  H := WinQueryActiveWindow(HWND_DESKTOP);
+  If (H = 0) Or (H = Frame) Or (H = Client) Then Exit;
+  If (AskFl And 15) = MB_YESNO Then
+  Begin
+    If (Nw And (GB_A Or GB_MENU)) <> 0 Then R := MBID_YES Else R := MBID_NO;
+  End
+  Else R := MBID_OK;
+  Dummy := WinDismissDlg(H, R);
+End;
+
+{ page precedente ou suivante d'une boite (LB, RB) }
+Procedure PadPage(Dir : LongInt);
+Begin
+  If Dir < 0 Then
+  Begin
+    If PadHas(B_PREV) Then DlgClickB(B_PREV, False)
+    Else If PadHas(B3_PGPREV) Then DlgClickB(B3_PGPREV, False)
+    Else If PadHas(B_LEFT) Then DlgClickB(B_LEFT, False)
+    Else If DlgK = DK_POLICY Then Begin DlgPage := MaxI(0, DlgPage - 1); NbSel := -1; End;
+  End
+  Else
+  Begin
+    If PadHas(B_NEXT) Then DlgClickB(B_NEXT, False)
+    Else If PadHas(B3_PGNEXT) Then DlgClickB(B3_PGNEXT, False)
+    Else If PadHas(B_RIGHT) Then DlgClickB(B_RIGHT, False)
+    Else If DlgK = DK_POLICY Then Begin DlgPage := MinI(NBR, DlgPage + 1); NbSel := -1; End;
+  End;
+End;
+
+Procedure PadDlgInput(Nw, Dx, Dy : LongInt; Step : Boolean);
+Var Sv, Rx, Ry : LongInt;
+Begin
+  If (Nw And GB_B) <> 0 Then
+  Begin
+    { comme Echap : la capture et la premiere partie exigent un choix }
+    If (DlgK <> DK_CAPTURE) And Not ((DlgK = DK_NEW) And Not GameReady) Then CloseDlg;
+    Exit;
+  End;
+  If (Nw And GB_A) <> 0 Then
+  Begin
+    If PadFocOn <> 0 Then DlgClickB(PadFocId, False);
+    Exit;
+  End;
+  If (Nw And GB_X) <> 0 Then
+  Begin
+    If (DlgK = DK_CITY) And (PadFocOn <> 0) And (PadFocId >= B_LIST) And (PadFocId < B_LIST + 160) Then
+      DlgClickB(PadFocId, True);
+    Exit;
+  End;
+  If (Nw And GB_LB) <> 0 Then Begin PadPage(-1); Exit; End;
+  If (Nw And GB_RB) <> 0 Then Begin PadPage(1); Exit; End;
+  If (Nw And GB_MENU) <> 0 Then
+  Begin
+    If PadHas(B_OK) Then DlgClickB(B_OK, False);
+    Exit;
+  End;
+  If (Nw And GB_VIEW) <> 0 Then
+  Begin
+    If DlgK = DK_PADSCR Then CloseDlg;
+    Exit;
+  End;
+  If (Nw And GB_Y) <> 0 Then
+  Begin
+    If DlgK = DK_PADACT Then CloseDlg;
+    Exit;
+  End;
+  { roue des ordres : le stick vise directement }
+  If (DlgK = DK_PADACT) And (MaxI(AbsI(GpSt[2]), AbsI(GpSt[3])) > 16000) Then
+    PadAimRadial(GpSt[2], -GpSt[3])
+  Else If Step And ((Dx <> 0) Or (Dy <> 0)) And (PadFocOn <> 0) Then
+  Begin
+    { quatre directions dans les boites }
+    If (Dx <> 0) And (Dy <> 0) Then
+    Begin
+      If AbsI(GpSt[2]) >= AbsI(GpSt[3]) Then Dy := 0 Else Dx := 0;
+    End;
+    If Not PadFocMove(Dx, Dy) Then
+    Begin
+      { au bord : bouton de defilement de la boite }
+      If Dx < 0 Then Sv := B_LEFT Else If Dx > 0 Then Sv := B_RIGHT Else If Dy < 0 Then Sv := B_UP Else Sv := B_DOWN;
+      If PadHas(Sv) Then DlgClickB(Sv, False);
+    End;
+  End;
+  { stick droit : boutons de defilement, avec repetition }
+  Rx := GpSt[4]; Ry := GpSt[5];
+  If MaxI(AbsI(Rx), AbsI(Ry)) > GP_DZ Then
+  Begin
+    If PadRsT > 0 Then Dec(PadRsT)
+    Else
+    Begin
+      PadRsT := 5;
+      If AbsI(Rx) > AbsI(Ry) Then
+      Begin
+        If Rx > 0 Then Sv := B_RIGHT Else Sv := B_LEFT;
+      End
+      Else If Ry > 0 Then Sv := B_UP Else Sv := B_DOWN;
+      If PadHas(Sv) Then DlgClickB(Sv, False);
+    End;
+  End
+  Else PadRsT := 0;
+End;
+
+Procedure PadMapInput(Nw, Dx, Dy : LongInt; Step : Boolean);
+Var Sp, K, Cn : LongInt;
+Begin
+  { l'unite choisie a change : le curseur la rejoint }
+  If SelU <> PadLastSel Then
+  Begin
+    PadLastSel := SelU;
+    If MyUnit(SelU) Then PadCurSet(U^[SelU].Pos);
+  End;
+  If (PadCur < 0) Or (PadCur >= MapN) Then PadCurSet(ScreenTile(CW Div 2, (MapTop + MapBot) Div 2));
+  { stick droit : defilement de la carte }
+  Sp := 6 + PadSens * 6;
+  If AbsI(GpSt[4]) > GP_DZ Then Begin ViewX := ViewX + GpSt[4] * Sp Div 32767; BgDirty := True; End;
+  If AbsI(GpSt[5]) > GP_DZ Then Begin ViewY := ViewY - GpSt[5] * Sp Div 32767; BgDirty := True; End;
+  If BgDirty Then ClampView;
+  { curseur de case }
+  If Step And ((Dx <> 0) Or (Dy <> 0)) And (HumanP >= 0) Then
+  Begin
+    If Not PadCurVisible Then PadCurSet(ScreenTile(CW Div 2, (MapTop + MapBot) Div 2))
+    Else
+    Begin
+      PadCurStep(Dx, Dy);
+      PadCurShow;
+      PadCurMoved;
+    End;
+  End;
+  If PadMode <> 0 Then PadTipSync;
+  If Nw = 0 Then Exit;
+  If (Nw And PT_LT) <> 0 Then Begin SetZoom(Zoom - 1); PadCurShow; Exit; End;
+  If (Nw And PT_RT) <> 0 Then Begin SetZoom(Zoom + 1); PadCurShow; Exit; End;
+  If (Nw And GB_VIEW) <> 0 Then Begin OpenDlg(DK_PADSCR); Exit; End;
+  If (Nw And GB_LS) <> 0 Then
+  Begin
+    If MyUnit(SelU) Then PadCurSet(U^[SelU].Pos);
+    CenterOn(PadCur);
+    Exit;
+  End;
+  If (Nw And GB_RS) <> 0 Then Begin PadNextCity(1); Exit; End;
+  If (Nw And GB_B) <> 0 Then
+  Begin
+    If AdvCur >= 0 Then Command(CM_ADVOK)
+    Else If MyUnit(SelU) Then
+    Begin
+      SelU := -1; ActU := -1; PvU := -2; PadLastSel := -1;
+      PlaySnd(SN_CLICK);
+    End;
+    Exit;
+  End;
+  If Not HumanTurn Then
+  Begin
+    If (Nw And (GB_A Or GB_X Or GB_Y Or GB_MENU)) <> 0 Then
+    Begin
+      If (GameOver <> 0) And (HumanP >= 0) And (RoundP < 0) Then OpenDlg(DK_END)
+      Else If HumanP >= 0 Then Status('Les autres civilisations jouent leur tour...');
+    End;
+    Exit;
+  End;
+  If (Nw And GB_LB) <> 0 Then PadCycleUnit(-1)
+  Else If (Nw And GB_RB) <> 0 Then PadCycleUnit(1)
+  Else If (Nw And GB_A) <> 0 Then MapClickT(PadCur)
+  Else If (Nw And GB_X) <> 0 Then
+  Begin
+    If MyUnit(SelU) Then
+    Begin
+      K := PadPrimary(SelU);
+      If K <> 0 Then Command(K) Else Status('Aucune action possible pour cette unit'#130'.');
+    End
+    Else
+    Begin
+      Cn := PadCityAt(PadCur);
+      If Cn >= 0 Then OpenCity(Cn) Else Status('Choisissez d''abord une unit'#130' (A, LB ou RB).');
+    End;
+  End
+  Else If (Nw And GB_Y) <> 0 Then OpenDlg(DK_PADACT)
+  Else If (Nw And GB_MENU) <> 0 Then PadEndTurn;
+End;
+
+Procedure PtTick; Forward;
+
+Procedure PadTick;
+Var Cn, B, Nw, Dx, Dy, K, Sv, Rate : LongInt; Fort, Step : Boolean;
+Begin
+  If PtOn <> 0 Then PtTick
+  Else If PadKeys <> 0 Then
+  Begin
+    { touches du clavier -> boutons de la manette simulee }
+    SimSt[1] := 0;
+    For K := 0 To 15 Do
+      If SimHold[K] > 0 Then
+      Begin
+        SimSt[1] := SimSt[1] Or (1 Shl K);
+        Dec(SimHold[K]);
+      End;
+  End;
+  If RumbleT > 0 Then
+  Begin
+    Dec(RumbleT);
+    If RumbleT = 0 Then
+    Begin
+      RumbleT := 1;
+      PadQuiet;
+    End;
+  End;
+  If (PadUse = 0) Or ((PadOk = 0) And (PadSim = 0)) Then
+  Begin
+    If PadConn <> 0 Then BgDirty := True;
+    PadConn := 0; PadBarH := 0;
+    Exit;
+  End;
+  Cn := PadRead;
+  If (Cn = 0) And (PadSim = 0) And (Tick Mod 33 = 0) Then
+  Begin
+    { manette branchee sur un autre emplacement }
+    Sv := PadIdx;
+    For K := 0 To 3 Do
+      If (Cn = 0) And (K <> Sv) Then
+      Begin
+        PadIdx := K;
+        Cn := PadRead;
+      End;
+    If Cn = 0 Then PadIdx := Sv;
+  End;
+  B := GpSt[1] And $FFFF;
+  If GpSt[6] > 100 Then B := B Or PT_LT;
+  If GpSt[7] > 100 Then B := B Or PT_RT;
+  If Cn <> PadConn Then
+  Begin
+    PadConn := Cn; PadPrev := B; PadRepD := -1;
+    If Cn <> 0 Then
+    Begin
+      PadMode := 1; PadLastSel := -2;
+      Status('Manette branch'#130'e : Affichage = '#130'crans, Y = ordres, Menu = fin du tour.');
+    End
+    Else
+    Begin
+      PadMode := 0;
+      PadQuiet;
+      Status('Manette d'#130'branch'#130'e.');
+    End;
+    BgDirty := True;
+  End;
+  If PadConn <> 0 Then PadBarH := 12 Else PadBarH := 0;
+  If Cn = 0 Then Exit;
+  Nw := B And Not PadPrev;
+  PadPrev := B;
+  PadDir(Dx, Dy, Fort);
+  If (Nw <> 0) Or (Dx <> 0) Or (Dy <> 0) Or (AbsI(GpSt[4]) > GP_DZ) Or (AbsI(GpSt[5]) > GP_DZ) Then PadMode := 1;
+  If Modal <> 0 Then
+  Begin
+    PadModal(Nw);
+    Exit;
+  End;
+  If MenuUp <> 0 Then Exit;
+  { repetition de la direction tenue }
+  Step := False;
+  K := (Dy + 1) * 3 + (Dx + 1);
+  If K = 4 Then PadRepD := -1
+  Else If K <> PadRepD Then
+  Begin
+    PadRepD := K; PadRepT := 10 - PadSens * 2;
+    Step := True;
+  End
+  Else
+  Begin
+    Dec(PadRepT);
+    If PadRepT <= 0 Then
+    Begin
+      Step := True;
+      If DlgK <> DK_NONE Then Rate := 5
+      Else
+      Begin
+        Rate := 6 - PadSens * 2;
+        If Fort Then Rate := MaxI(1, Rate Div 2);
+      End;
+      PadRepT := Rate;
+    End;
+  End;
+  If DlgK <> DK_NONE Then PadDlgInput(Nw, Dx, Dy, Step)
+  Else If GameReady Then PadMapInput(Nw, Dx, Dy, Step);
+End;
+
+{ ---- /PADTEST : partie pilotee par une manette simulee ---- }
+
+Procedure PtLog(Ok : Boolean; S : String);
+Begin
+  If Ok Then
+  Begin
+    Inc(PtOk);
+    Log('PADTEST ok    : ' + S);
+  End
+  Else
+  Begin
+    Inc(PtFail);
+    Log('PADTEST ECHEC : ' + S);
+  End;
+End;
+
+Procedure PtPress(B : LongInt);
+Begin
+  SimSt[1] := B; PtRel := 2; PtWait := 6;
+End;
+
+Procedure PtAxis(Ix, V, T : LongInt);
+Begin
+  SimSt[Ix] := V; PtRel := T; PtWait := T + 4;
+End;
+
+Procedure PtGo(N : LongInt);
+Begin
+  PtStep := N; PtCnt := 0;
+End;
+
+{ croix pour aller de la case A a sa voisine B }
+Function PtDirBits(A, B : LongInt) : LongInt;
+Begin
+  Case DirTo(A, B) Of
+    0 : PtDirBits := GB_RIGHT;
+    1 : PtDirBits := GB_RIGHT Or GB_DOWN;
+    2 : PtDirBits := GB_LEFT Or GB_DOWN;
+    3 : PtDirBits := GB_LEFT;
+    4 : PtDirBits := GB_LEFT Or GB_UP;
+    5 : PtDirBits := GB_RIGHT Or GB_UP;
+  Else
+    PtDirBits := 0;
+  End;
+End;
+
+{ un pas du curseur vers la case G (croix) ; Faux si rien a faire }
+Function PtStepTo(G : LongInt) : Boolean;
+Var D, J, Best, Bd : LongInt;
+Begin
+  PtStepTo := False;
+  If (PadCur < 0) Or (PadCur = G) Then Exit;
+  Best := -1; Bd := MaxLongInt;
+  For D := 0 To 5 Do
+  Begin
+    J := Nb(PadCur, D);
+    If (J >= 0) And (HexDist(J, G) < Bd) Then
+    Begin
+      Bd := HexDist(J, G); Best := J;
+    End;
+  End;
+  If Best < 0 Then Exit;
+  PtPress(PtDirBits(PadCur, Best));
+  PtStepTo := True;
+End;
+
+{ case libre a deux pas de P0 pour l'essai de deplacement }
+Function PtTarget(P0 : LongInt) : LongInt;
+Var D, J : LongInt;
+Begin
+  PtTarget := -1;
+  For D := 7 To 18 Do
+  Begin
+    J := RingTile(P0, D);
+    If J < 0 Then Continue;
+    If IsWater(J) Or Impassable(J) Or (T^[J].UM >= 0) Or (T^[J].UC >= 0) Or ((T^[J].Flags And TF_CITY) <> 0) Then Continue;
+    If Not Explored(HumanP, J) Then Continue;
+    PtTarget := J;
+    Exit;
+  End;
+End;
+
+Procedure PtFinish;
+Begin
+  Log('IMPERIUM /PADTEST : ' + IStr(PtOk) + ' reussis, ' + IStr(PtFail) + ' echecs');
+  PtOn := 0; PtStep := 999;
+  Dummy := WinPostMsg(Frame, WM_CLOSE, 0, 0);
+End;
+
+Procedure PtTick;
+Var K, Vx, Vy, L : LongInt;
+Begin
+  If PtRel > 0 Then
+  Begin
+    Dec(PtRel);
+    If PtRel = 0 Then
+      For K := 1 To 7 Do SimSt[K] := 0;
+  End;
+  If PtWait > 0 Then
+  Begin
+    Dec(PtWait);
+    Exit;
+  End;
+  Inc(PtT0);
+  If PtT0 > 6000 Then
+  Begin
+    PtLog(False, 'essai trop long (arret)');
+    PtFinish;
+    Exit;
+  End;
+  Case PtStep Of
+    0 :
+      Begin
+        SimSt[0] := 0;
+        If GameReady And HumanTurn And (DlgK = DK_NONE) And (PtCnt > 20) Then
+        Begin
+          Log('PADTEST : partie prete, tour ' + IStr(Turn) + ', ' + PlName(HumanP) + ', ' + IStr(Pl[HumanP].NUnit) + ' unites');
+          PtLog((PadConn = 0) And (PadBarH = 0), 'pas de manette : pas de legende');
+          SimSt[0] := 1; PtWait := 3;
+          PtGo(1);
+        End
+        Else If PtCnt < 600 Then Inc(PtCnt)
+        Else Begin PtLog(False, 'partie prete'); PtFinish; End;
+      End;
+    1 :
+      Begin
+        PtLog((PadConn = 1) And (PadBarH = 12), 'branchement detecte, legende des boutons affichee');
+        PtGo(2);
+      End;
+    2 :
+      If MyUnit(SelU) And ((UFlags[U^[SelU].Typ] And UF_FOUND) <> 0) Then
+      Begin
+        PtLog(PadCur = U^[SelU].Pos, 'le curseur rejoint le colon choisi');
+        PtGo(3);
+      End
+      Else If PtCnt < 8 Then
+      Begin
+        Inc(PtCnt);
+        PtPress(GB_RB);
+      End
+      Else
+      Begin
+        PtLog(False, 'RB : choisir le colon');
+        PtGo(22);
+      End;
+    3 :
+      Begin
+        PtPress(GB_Y);
+        PtGo(4);
+      End;
+    4 :
+      Begin
+        PtLog((DlgK = DK_PADACT) And (PadFocCount >= 2), 'Y ouvre la roue des ordres (' + IStr(PadFocCount) + ' ordres)');
+        PtA := PadFocId;
+        PtAxis(2, 32000, 6);
+        PtGo(5);
+      End;
+    5 :
+      Begin
+        PtLog(PadFocId <> PtA, 'le stick vise un autre ordre de la roue');
+        PtPress(GB_B);
+        PtGo(6);
+      End;
+    6 :
+      Begin
+        PtLog(DlgK = DK_NONE, 'B referme la roue');
+        PtPress(GB_X);
+        PtGo(7);
+      End;
+    7 :
+      If (Pl[HumanP].NCity > 0) And (DlgK = DK_CITY) Then
+      Begin
+        PtA := DlgArg;
+        PtLog(True, 'X fonde la ville ' + C^[PtA].Name + ' (ecran de ville ouvert)');
+        PtGo(8);
+      End
+      Else
+      Begin
+        PtLog(False, 'X : fonder une ville');
+        PtGo(22);
+      End;
+    8 :
+      Begin
+        PtB := PadFocId;
+        PtLog((PadFocId >= B_LIST) And (PadFocId < B_LIST + 160), 'focus sur la liste de production');
+        PtPress(GB_DOWN);
+        PtGo(9);
+      End;
+    9 :
+      Begin
+        PtLog(PadFocId <> PtB, 'la croix deplace le focus (' + IStr(PtB) + ' -> ' + IStr(PadFocId) + ')');
+        PtPress(GB_UP);
+        PtGo(10);
+      End;
+    10 :
+      Begin
+        PtLog(PadFocId = PtB, 'retour au premier choix');
+        PtPress(GB_A);
+        PtGo(11);
+      End;
+    11 :
+      Begin
+        PtLog(C^[PtA].BuildK <> BK_NONE, 'A choisit la production : ' + BuildName(C^[PtA].BuildK, C^[PtA].BuildI));
+        PtPress(GB_B);
+        PtGo(12);
+      End;
+    12 :
+      Begin
+        PtLog(DlgK = DK_NONE, 'B ferme l''ecran de ville');
+        PtGo(13);
+      End;
+    13 :
+      If PadCur = C^[PtA].Pos Then
+      Begin
+        PtLog(True, 'la croix amene le curseur sur la ville');
+        PtPress(GB_A);
+        PtGo(14);
+      End
+      Else If (PtCnt < 12) And PtStepTo(C^[PtA].Pos) Then Inc(PtCnt)
+      Else
+      Begin
+        PtLog(False, 'curseur jusqu''a la ville');
+        PtGo(15);
+      End;
+    14 :
+      If DlgK = DK_CITY Then
+      Begin
+        PtLog(True, 'A sur la ville ouvre l''ecran de ville');
+        PtPress(GB_B);
+        PtGo(15);
+      End
+      Else If PtCnt < 2 Then
+      Begin
+        Inc(PtCnt);
+        PtPress(GB_A);
+      End
+      Else
+      Begin
+        PtLog(False, 'A sur la ville');
+        PtGo(15);
+      End;
+    15 :
+      Begin
+        PtPress(GB_VIEW);
+        PtGo(16);
+      End;
+    16 :
+      Begin
+        PtLog((DlgK = DK_PADSCR) And (PadFocId = CM_TECH), 'Affichage ouvre les ecrans de l''empire (focus : Technologies)');
+        PtPress(GB_A);
+        PtGo(17);
+      End;
+    17 :
+      Begin
+        PtLog(DlgK = DK_TECH, 'A ouvre l''arbre des technologies');
+        PtB := PadFocId;
+        If (PtB >= B_LIST) And (PtB < B_LIST + NTECH) Then PtLog(True, 'focus sur la technologie ' + TechName[PtB - B_LIST])
+        Else PtLog(False, 'focus sur une technologie');
+        PtPress(GB_DOWN);
+        PtGo(18);
+      End;
+    18 :
+      Begin
+        PtLog(PadFocId <> PtB, 'la croix change de technologie');
+        PtPress(GB_UP);
+        PtGo(19);
+      End;
+    19 :
+      Begin
+        PtPress(GB_A);
+        PtGo(21);
+      End;
+    21 :
+      Begin
+        If Pl[HumanP].CurTech >= 0 Then
+          PtLog(DlgK = DK_NONE, 'A choisit la recherche : ' + TechName[Pl[HumanP].CurTech])
+        Else PtLog(False, 'A choisit la recherche');
+        PtGo(22);
+      End;
+    22 :
+      If MyUnit(SelU) Then
+      Begin
+        PtC := SelU; PtD := U^[SelU].Pos;
+        PtE := PtTarget(PtD);
+        If PtE < 0 Then
+        Begin
+          PtLog(False, 'case libre pour le deplacement');
+          PtGo(25);
+        End
+        Else PtGo(23);
+      End
+      Else If PtCnt < 6 Then
+      Begin
+        Inc(PtCnt);
+        PtPress(GB_RB);
+      End
+      Else
+      Begin
+        PtLog(False, 'RB : choisir une unite');
+        PtGo(30);
+      End;
+    23 :
+      If PadCur = PtE Then
+      Begin
+        PtLog((PvN > 0) And (PvU = PtC), 'chemin affiche jusqu''au curseur (' + IStr(PvN) + ' cases)');
+        PtPress(GB_A); PtWait := 40;
+        PtGo(24);
+      End
+      Else If (PtCnt < 14) And PtStepTo(PtE) Then Inc(PtCnt)
+      Else
+      Begin
+        PtLog(False, 'curseur jusqu''a la case libre');
+        PtGo(25);
+      End;
+    24 :
+      Begin
+        PtLog(MyUnit(PtC) And (U^[PtC].Pos <> PtD), 'A envoie l''unite (' + UName[U^[PtC].Typ] + ') vers le curseur');
+        PtGo(25);
+      End;
+    25 :
+      If MyUnit(SelU) Then
+      Begin
+        PtPress(GB_Y);
+        PtGo(26);
+      End
+      Else If PtCnt < 4 Then
+      Begin
+        Inc(PtCnt);
+        PtPress(GB_RB);
+      End
+      Else
+      Begin
+        PtLog(False, 'RB : choisir une unite pour la roue');
+        PtGo(30);
+      End;
+    26 :
+      Begin
+        L := -1;
+        For K := 0 To BtN - 1 Do
+          If BtId[K] = CU_DISBAND Then L := K;
+        If (DlgK <> DK_PADACT) Or (L < 0) Then
+        Begin
+          PtLog(False, 'roue des ordres : Dissoudre');
+          If DlgK <> DK_NONE Then CloseDlg;
+          PtGo(30);
+        End
+        Else
+        Begin
+          Vx := (BtX1[L] + BtX2[L]) Div 2 - PadRadCx; Vy := (BtY1[L] + BtY2[L]) Div 2 - PadRadCy;
+          L := MaxI(1, ISqrt(Vx * Vx + Vy * Vy));
+          SimSt[2] := Vx * 30000 Div L; SimSt[3] := -Vy * 30000 Div L;
+          PtRel := 6; PtWait := 9;
+          PtGo(27);
+        End;
+      End;
+    27 :
+      Begin
+        PtLog(PadFocId = CU_DISBAND, 'le stick vise Dissoudre dans la roue');
+        PtE := SelU;
+        PtPress(GB_A);
+        PtGo(28);
+      End;
+    28 :
+      { appele pendant la boite de message (boucle modale de PM) }
+      If Modal <> 0 Then
+      Begin
+        PtLog(True, 'boite de message de PM ouverte (Dissoudre ?)');
+        PtPress(GB_B);
+        PtGo(29);
+      End
+      Else If PtCnt < 40 Then Inc(PtCnt)
+      Else
+      Begin
+        PtLog(False, 'boite de message de PM');
+        PtGo(29);
+      End;
+    29 :
+      If Modal = 0 Then
+      Begin
+        PtLog(MyUnit(PtE) And (DlgK = DK_NONE), 'B repond Non : l''unite reste');
+        PtGo(30);
+      End
+      Else If PtCnt < 100 Then Inc(PtCnt)
+      Else
+      Begin
+        PtLog(False, 'B dans la boite de message');
+        PtPress(GB_A);
+        PtGo(30);
+      End;
+    30 :
+      Begin
+        PtA := ViewX; PtB := ViewY;
+        PtAxis(4, 30000, 10);
+        PtGo(31);
+      End;
+    31 :
+      Begin
+        PtLog(ViewX <> PtA, 'le stick droit fait defiler la carte');
+        PtA := Zoom;
+        PtAxis(7, 255, 2);
+        PtGo(32);
+      End;
+    32 :
+      Begin
+        PtLog((Zoom = MinI(PtA + 1, NZOOM - 1)) And ((Zoom <> PtA) Or (PtA = NZOOM - 1)), 'RT rapproche (zoom ' + IStr(Zoom) + ')');
+        PtAxis(6, 255, 2);
+        PtGo(33);
+      End;
+    33 :
+      Begin
+        PtLog(Zoom = MaxI(0, MinI(PtA + 1, NZOOM - 1) - 1), 'LT eloigne (zoom ' + IStr(Zoom) + ')');
+        PtPress(GB_VIEW);
+        PtGo(34);
+      End;
+    34 :
+      If DlgK <> DK_PADSCR Then
+      Begin
+        PtLog(False, 'Affichage : ecrans de l''empire');
+        PtGo(40);
+      End
+      Else If PadFocId = PA_PADHELP Then
+      Begin
+        PtLog(True, 'la croix atteint Aide de la manette (' + IStr(PtCnt) + ' pas)');
+        PtPress(GB_A);
+        PtGo(35);
+      End
+      Else If PtCnt < 10 Then
+      Begin
+        Inc(PtCnt);
+        PtPress(GB_DOWN);
+      End
+      Else
+      Begin
+        PtLog(False, 'la croix jusqu''a Aide de la manette');
+        CloseDlg;
+        PtGo(40);
+      End;
+    35 :
+      Begin
+        PtLog((DlgK = DK_HELP) And (DlgPage = 9), 'A ouvre la page d''aide Manette');
+        PtPress(GB_LB);
+        PtGo(36);
+      End;
+    36 :
+      Begin
+        PtLog((DlgK = DK_HELP) And (DlgPage = 8), 'LB : page precedente de l''aide');
+        PtPress(GB_B);
+        PtGo(37);
+      End;
+    37 :
+      Begin
+        PtLog(DlgK = DK_NONE, 'B ferme l''aide');
+        PtGo(40);
+      End;
+    40 :
+      Begin
+        If DlgK <> DK_NONE Then CloseDlg;
+        PtA := Turn;
+        PtPress(GB_MENU);
+        PtGo(41);
+      End;
+    41 :
+      Begin
+        If DlgK = DK_PADASK Then
+        Begin
+          PtLog(True, 'Menu : confirmation (' + IStr(PadAskN) + ' unites attendent)');
+          PtPress(GB_A);
+        End
+        Else PtLog(RoundP >= 0, 'Menu finit le tour');
+        PtGo(42);
+      End;
+    42 :
+      If (Turn > PtA) And HumanTurn Then
+      Begin
+        PtLog(Turn = PtA + 1, 'tour suivant : tour ' + IStr(Turn));
+        PtGo(43);
+      End
+      Else If PtCnt < 2000 Then Inc(PtCnt)
+      Else
+      Begin
+        PtLog(False, 'fin du tour');
+        PtGo(43);
+      End;
+    43 :
+      Begin
+        SimSt[0] := 0; PtWait := 4;
+        PtGo(44);
+      End;
+    44 :
+      Begin
+        PtLog((PadConn = 0) And (PadBarH = 0), 'debranchement detecte, legende retiree');
+        SimSt[0] := 1; PtWait := 4;
+        PtGo(45);
+      End;
+    45 :
+      Begin
+        PtA := RumbleN; L := -1;
+        For K := MAXCIV + MAXCS - 1 DownTo 0 Do
+          If (K <> HumanP) And (Pl[K].Alive <> 0) And (Rel^[HumanP, K].War = 0) Then L := K;
+        If L >= 0 Then
+        Begin
+          DeclareWar(HumanP, L);
+          PtLog(RumbleN > PtA, 'vibration a la declaration de guerre (' + PlName(L) + ')');
+        End
+        Else PtLog(False, 'vibration : aucun peuple');
+        PtGo(46);
+      End;
+  Else
+    PtFinish;
+  End;
+End;
+
 { ---- minuterie : tours de l'IA par tranches, animations, defilement ---- }
 
 Procedure TimerTick;
 Var K, Cap, Sp, Budget : LongInt; Done : Boolean;
 Begin
+  { manette : lue a chaque top, meme pendant une boite de message }
+  If (Client <> 0) And (Scr <> Nil) Then PadTick;
   If (Modal <> 0) Or (Client = 0) Or (Scr = Nil) Then Exit;
   Inc(Tick);
   Cap := WinQueryCapture(HWND_DESKTOP);
@@ -25352,7 +27300,7 @@ Begin
       If KeyT[3] > 0 Then Begin ViewY := ViewY + Sp; BgDirty := True; End;
       For K := 0 To 3 Do
         If KeyT[K] > 0 Then Dec(KeyT[K]);
-      If (EdgeOn <> 0) And (MsIn <> 0) And (LDown = 0) And (MsSince(MsT) < 4000) And
+      If (EdgeOn <> 0) And (MsIn <> 0) And (LDown = 0) And (MsSince(MsT) < 4000) And (PadMode = 0) And
          (WinQueryActiveWindow(HWND_DESKTOP) = Frame) Then
       Begin
         If MsX < 4 Then Begin ViewX := ViewX - Sp; BgDirty := True; End;
@@ -25978,6 +27926,65 @@ Begin
   Check((UFlags[BarbShipType] And UF_SEA) <> 0, 'navire pirate de l'''#130'poque : ' + UName[BarbShipType]);
 End;
 End;
+{ essais de la manette sans PM : secteurs des sticks, curseur de case,
+  focus des boites, action principale (le chemin complet, avec PM, est
+  essaye par /PADTEST) }
+Procedure TestPad;
+Var I, J, K, Dx, Dy, H0 : LongInt; Fort : Boolean;
+Begin
+  Log('-- manette : directions, curseur de case, focus des boites --');
+  For K := 0 To 15 Do GpSt[K] := 0;
+  GpSt[2] := 32000; PadDir(Dx, Dy, Fort);
+  Check((Dx = 1) And (Dy = 0) And Fort, 'stick a droite : est, pousse a fond');
+  GpSt[2] := 20000; GpSt[3] := 20000; PadDir(Dx, Dy, Fort);
+  Check((Dx = 1) And (Dy = -1) And Not Fort, 'stick en haut a droite : nord-est');
+  GpSt[2] := 4000; GpSt[3] := -5000; PadDir(Dx, Dy, Fort);
+  Check((Dx = 0) And (Dy = 0), 'zone morte du stick');
+  GpSt[2] := 0; GpSt[3] := 0; GpSt[1] := GB_LEFT Or GB_DOWN; PadDir(Dx, Dy, Fort);
+  Check((Dx = -1) And (Dy = 1), 'croix : bas et gauche');
+  GpSt[1] := 0;
+  { curseur de case }
+  NewGame(1, W_PANGAEA, 3, 3, 1, -1, 4242);
+  I := (MapH Div 2) * MapW + MapW Div 2;
+  PadCur := I; PadColX := PadXd(I);
+  PadCurStep(1, 0);
+  Check(PadCur = Nb(I, 0), 'curseur : un pas vers l''est');
+  PadCurStep(-1, 0);
+  Check(PadCur = I, 'curseur : retour vers l''ouest');
+  PadCurStep(1, -1);
+  Check(PadCur = Nb(I, 5), 'curseur : diagonale nord-est');
+  PadCur := I; PadColX := PadXd(I);
+  PadCurStep(0, -1); PadCurStep(0, -1);
+  Check((TY(PadCur) = TY(I) - 2) And (PadXd(PadCur) = PadXd(I)), 'curseur : deux pas vers le nord, meme colonne');
+  PadCurStep(0, 1); PadCurStep(0, 1);
+  Check(PadCur = I, 'curseur : deux pas vers le sud, retour a la case de depart');
+  { focus : grille de 3 x 2 boutons, OK, case de fermeture }
+  BtN := 0; DlgX := 0; DlgY := 0;
+  For K := 0 To 5 Do BtAdd(20 + (K Mod 3) * 100, 40 + (K Div 3) * 40, 100 + (K Mod 3) * 100, 60 + (K Div 3) * 40, B_LIST + K);
+  BtAdd(220, 160, 300, 180, B_OK);
+  BtAdd(5, 5, 20, 20, B_CLOSE);
+  PadFocId := B_LIST; PadFocX := 60; PadFocY := 50;
+  Check(PadFocMove(1, 0) And (PadFocId = B_LIST + 1), 'focus : vers la droite');
+  Check(PadFocMove(0, 1) And (PadFocId = B_LIST + 4), 'focus : vers le bas');
+  Check(PadFocMove(0, 1) And (PadFocId = B_OK), 'focus : jusqu''au bouton OK');
+  Check(Not PadFocMove(0, 1), 'focus : rien plus bas (bouton de defilement)');
+  PadFocId := B_LIST; PadFocX := 60; PadFocY := 50;
+  Check(Not PadFocMove(0, -1) And (PadFocCount = 7), 'focus : la case de fermeture est ignoree');
+  BtN := 0;
+  { action principale (X) du colon }
+  K := -1;
+  For J := 0 To NU - 1 Do
+    If (K < 0) And (U^[J].Alive <> 0) And ((UFlags[U^[J].Typ] And UF_FOUND) <> 0) Then K := J;
+  If K >= 0 Then
+  Begin
+    H0 := HumanP; HumanP := U^[K].Own;
+    Check(PadPrimary(K) = CU_FOUND, 'X : le colon fonde une ville');
+    HumanP := H0;
+  End
+  Else Check(False, 'colon pour l''action principale');
+  PadCur := -1;
+End;
+
 Procedure RunTests;
 Begin
   TestMode := 1;
@@ -25988,6 +27995,7 @@ Begin
   TestRules;
   TestPhase2;
   TestPhase3;
+  TestPad;
   TestAiGame(TestTurns);
   Log('IMPERIUM /TEST : ' + IStr(TestOk) + ' reussis, ' + IStr(TestFail) + ' echecs');
 End;
@@ -26015,6 +28023,13 @@ BEGIN
   NewSel[0] := 0; NewSel[1] := 2; NewSel[2] := W_CONTINENTS; NewSel[3] := 3; NewSel[4] := 1; NewSel[5] := 5;
   TestTurns := 300; TestSeed := 777; GalArg := 0; MoodArg := MO_NEUTRAL; DiploArg := -1; SceneArg := SC_GREET; CsArg := -1; EcranArg := 0;
   For K := 0 To 3 Do KeyT[K] := 0;
+  { manette : reglages par defaut (IMPERIUM.CFG peut les changer) }
+  PadUse := 1; PadVib := 1; PadSens := 1; PadMode := 0; PadSim := 0; PadKeys := 0; PadBarH := 0;
+  PadIdx := 0; PadConn := 0; PadPrev := 0; RumbleT := 0; RumbleN := 0; PtOn := 0; AskFl := 0;
+  PadCur := -1; PadLastSel := -2; PadFocDlg := DK_NONE; PadFocOn := 0; PadFocK := -1; PadCityK := -1;
+  PadRepD := -1; PadRsT := 0; PadRealX := -1; PadRealY := -1;
+  PtStep := 0; PtWait := 0; PtRel := 0; PtCnt := 0; PtOk := 0; PtFail := 0; PtT0 := 0;
+  For K := 0 To 15 Do Begin SimSt[K] := 0; SimHold[K] := 0; GpSt[K] := 0; End;
   For K := 1 To ParamCount Do
   Begin
     S := ParamStr(K);
@@ -26042,6 +28057,8 @@ BEGIN
     If (Length(S) > 6) And (Copy(S, 1, 6) = '/FIGE:') Then Val(Copy(S, 7, 20), BtlFige, E);
     If (Length(S) > 4) And (Copy(S, 1, 4) = '/CS:') Then Val(Copy(S, 5, 20), CsArg, E);
     If (Length(S) > 7) And (Copy(S, 1, 7) = '/ECRAN:') Then Val(Copy(S, 8, 20), EcranArg, E);
+    If S = '/PADTEST' Then PtOn := 1;
+    If S = '/PADKEYS' Then PadKeys := 1;
   End;
   InitSin;
   InitPal;
@@ -26071,6 +28088,17 @@ BEGIN
   LoadFont;
   MakeFont8;
   LoadCfg;
+  If PtOn <> 0 Then
+  Begin
+    { essai de la manette : manette simulee, debranchee au depart }
+    PadSim := 1; PadUse := 1; PadVib := 1; PadSens := 1; SimSt[0] := 0;
+    AdvOn := 0; SoundOn := 0; MusicOn := 0; BattleOn := 0; AutoSaveOn := 0;
+    Seed := TestSeed;
+  End;
+  If PadKeys <> 0 Then
+  Begin
+    PadSim := 1; PadUse := 1; SimSt[0] := 1;
+  End;
   SprFlush; MakeTextures; MakeHexTables; InitRender;
   PalToBmi;
   Resize(CWant, CHWant);
@@ -26081,6 +28109,12 @@ BEGIN
     { /GALERIE:n : la galerie des dirigeants sur le portrait n (essais, captures) }
     OpenDlg(DK_LEADERS);
     GalWho := Clamp(GalArg - 1, 0, NGAL - 1); GalMood := Clamp(MoodArg, 0, NMOOD - 1); GalT0 := 0;
+  End
+  Else If PtOn <> 0 Then
+  Begin
+    Log('IMPERIUM /PADTEST : manette simulee, carte Petite, 4 civilisations, graine ' + IStr(Seed));
+    NewSel[0] := 1; NewSel[1] := 1; NewSel[2] := W_CONTINENTS; NewSel[3] := 3; NewSel[4] := 1; NewSel[5] := 3;
+    StartGame(True);
   End
   Else If AutoArg = 0 Then OpenDlg(DK_NEW)
   Else

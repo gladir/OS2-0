@@ -2145,6 +2145,11 @@ traditionnels, composant Jeux de l'installation) :
   score. Le conseiller Sophos explique les coups. IA rapide (A* a tas,
   budget de temps par tour). Sauvegarde dans IMPERIUM.SAV (4 emplacements,
   F2, F3).
+  Manette de jeu (GAMEPAD.DLL) : curseur de case au stick ou a la croix,
+  A agir, B annuler, X ordre principal, Y roue des ordres, LB/RB unites,
+  Menu fin du tour, Affichage ecrans de l'empire ; focus dans toutes les
+  fenetres, legende des boutons, vibrations (Options, Aide de la manette).
+  /PADTEST : 35 essais avec une manette simulee.
   /SEED:n, /AUTO, /TAILLE:n, /AVANCE:n, /NOSOUND, /TEST.
   Les jeux d'hiver (WINTER.EXE) : competition de sports d'hiver de 1 a
   8 joueurs (25 pays, adversaires tenus par l'ordinateur) en 10
