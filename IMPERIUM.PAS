@@ -1,0 +1,14286 @@
+{ @author: Sylvain Maltais (support@gladir.com)
+  @created: 2026
+  @website(https://www.gladir.com/os2-0)
+  @abstract(Target: OS2PC -COS2)
+  @description: IMPERIUM - jeu original de strategie 4X au tour par tour
+                (explorer, s'etendre, exploiter, exterminer) pour le
+                Presentation Manager d'OS2-Zero.
+}
+
+{ Imperium
+  --------
+
+  Le joueur dirige une civilisation de 4000 av. J.-C. a 2050 : il fonde des
+  villes, les fait grandir, explore une carte hexagonale, recherche les
+  technologies de huit eres, amenage le terrain avec ses ouvriers, leve des
+  armees et affronte les autres civilisations dirigees par l'ordinateur.
+  Imperium est un jeu original de strategie 4X au tour par tour ; ses regles
+  suivent le cahier des regles de l'utilisateur (terrains, rendements,
+  formule de combat, croissance, bonheur, vitesses, difficultes).
+
+  Organisation du source (un seul fichier, en parties numerotees)
+    Partie 1  : constantes de PM, types, outils (chaines, hasard, sinus)
+    Partie 2  : appels systeme, COM1, memoire, GAMERS / GAMEPAD / MDM
+    Partie 3  : palette de 256 couleurs (rampes de 8 teintes) et tables
+    Partie 4  : dessin 2D dans les images en memoire, polices
+    Partie 5  : tables du jeu (terrains, caracteristiques, ressources,
+                amenagements, unites, batiments, technologies,
+                civilisations, cites-Etats, promotions, difficultes)
+    Partie 6  : etat de la partie (joueurs, carte, unites, villes)
+    Partie 7  : la carte hexagonale (voisins, distances, bouclage est-ouest)
+    Partie 8  : generateur de cartes (types de monde, 6 tailles)
+    Partie 9  : brouillard de guerre a trois etats (incremental)
+    Partie 10 : unites, deplacement, zone de controle, A* (tas binaire)
+    Partie 11 : combat rapproche et a distance, promotions
+    Partie 12 : villes (fondation, rendements, croissance, production,
+                achat, frontieres, capture)
+    Partie 13 : economie (or, science, bonheur, ages d'or, eres)
+    Partie 14 : deroulement du tour
+    Partie 15 : intelligence artificielle (cout borne par tour)
+    Partie 16 : deroulement de la partie (manches, victoire)
+    Partie 17 : nouvelle partie, memoire, effets
+    Partie 18 : rendu - textures, geometrie des hexagones, cache de sprites
+    Partie 19 : figurines, chevaux, engins, vehicules, navires
+    Partie 20 : decor (arbres, montagnes, merveilles naturelles),
+                amenagements, ressources, villes
+    Partie 21 : la carte a l'ecran
+    Partie 22 : interface - etat, petites icones, barre du haut
+    Partie 23 : panneau de l'unite, minicarte, apercu du chemin, effets
+    Partie 24 : conseiller, boites de dialogue (nouvelle partie, ville,
+                technologies, galerie des unites...)
+    Partie 25 : enregistrement, ordres, tour du joueur
+    Partie 26 : image complete, souris, clavier, menus, fenetre PM
+    Partie 27 : essais (/TEST) sur COM1
+    Programme principal
+
+  La carte
+    Cases hexagonales a pointe en haut, lignes impaires decalees d'une
+    demi-case, bouclage est-ouest (le monde est un cylindre). Chaque case
+    a un terrain (ocean, cote, lac, prairie, plaine, desert, toundra,
+    neige), un relief (plat, colline, montagne), une caracteristique
+    (foret, jungle, marais, oasis, plaine inondable, glace, atoll,
+    merveille naturelle), des rivieres sur ses aretes, une ressource, un
+    amenagement, une route ou un chemin de fer et un proprietaire.
+
+  Le rendu
+    Vue en perspective cavaliere : les hexagones sont aplatis, les objets
+    se dressent. Trois zooms. Le sol est peint point par point a partir de
+    textures (herbe, sable, neige, banquise, eau animee) avec des
+    transitions douces entre terrains, l'ecume des cotes, les rivieres et
+    les frontieres ; le tout est garde dans une image de fond refaite
+    quand la vue change. Les arbres, montagnes, maisons, amenagements,
+    figurines et navires sont dessines par le programme a chaque zoom et
+    gardes en cache (couleurs de la civilisation par table de
+    correspondance). Les unites sont des escouades de figurines animees
+    (marche, attaque, tir) ; les navires ont coque, mats, voiles et
+    greement, sabords, cheminees et fumee, tourelles, antennes, drapeau et
+    sillage (de la trireme a rames au porte-avions avec ses avions). Les
+    villes changent selon leur taille et leur ere.
+
+  L'interface
+    Tout est dessine dans une image de 256 couleurs envoyee par
+    GpiDrawBits (seules les bandes modifiees sont recopiees). Barre du
+    haut (or, science, culture, bonheur, recherche, annee), panneau de
+    l'unite avec portrait et actions, minicarte, bouton de fin de tour,
+    info-bulle des cases, apercu du chemin avec les tours. Les boites
+    (nouvelle partie, ville, technologies, civilisations, villes,
+    capture, promotion, enregistrement, aide, galerie des unites) sont
+    dessinees dans l'image a la maniere d'OS/2. Le conseiller Sophos, un
+    hibou dessine, donne des conseils selon la situation (Ne plus
+    afficher ; Options -> Assistant ; Aide -> Conseil du moment). Les
+    tours des autres joueurs sont decoupes par la minuterie : le bureau
+    n'est jamais bloque.
+
+  Enregistrement
+    IMPERIUM.SAV, a cote de l'EXE : en-tete IMP1 (4 emplacements : taille
+    et description), puis les parties compressees (RLE). L'emplacement 4
+    recoit l'enregistrement automatique tous les 10 tours. Les reglages
+    vont dans IMPERIUM.CFG. Lecture et ecriture par DosOpen.
+
+  L'intelligence artificielle
+    Cout borne et a peu pres constant par tour : A* avec tas binaire,
+    limite de noeuds et chemins gardes d'un tour a l'autre ; cartes de
+    menace et de distance calculees une fois par tour et par civilisation ;
+    valeur des emplacements de ville mise a jour de facon incrementale ;
+    armees menees par objectifs tenus plusieurs tours ; scores entiers mis
+    en cache ; budget de temps par civilisation (les unites sans urgence
+    finissent au tour suivant).
+
+  Parametres
+    /SEED:n     graine du hasard
+    /TAILLE:n   taille de la carte de /AUTO (0 Minuscule ... 5 Immense)
+    /NOSOUND    sans son
+    /AUTO       partie de demonstration entre IA
+    /JOUEUR     partie dont la civilisation du joueur est menee par l'IA
+    /AVANCE:n   avec /AUTO ou /JOUEUR : joue d'abord n tours d'un coup
+    /TEST       essais des regles et partie IA chronometree (carte
+                standard, 8 civilisations, 16 cites-Etats, 300 tours),
+                resultats sur COM1, puis fin
+    /TEST:n     idem avec n tours
+}
+
+Program Imperium;
+
+{$R-,S-,I-}
+
+{ ==================================================================== }
+{ Partie 1 : constantes de PM, types, outils                            }
+{ ==================================================================== }
+
+Const
+  WM_SIZE = $0007; WM_COMMAND = $0020; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A;
+  WM_INITMENU = $0033; WM_MENUEND = $0035; WM_ERASEBACKGROUND = $004F; WM_MOUSEMOVE = $0070;
+  WM_BUTTON1DOWN = $0071; WM_BUTTON1UP = $0072; WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074;
+  WM_BUTTON2UP = $0075; WM_CHAR = $007A;
+  FCF_TITLEBAR = 1; FCF_SYSMENU = 2; FCF_SIZEBORDER = 8; FCF_MINBUTTON = $10; FCF_MAXBUTTON = $20;
+  FCF_TASKLIST = $800;
+  HWND_DESKTOP = 1; HWND_TOP = 3;
+  SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
+  MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIA_CHECKED = $2000; MIA_DISABLED = $4000;
+  MM_SETITEMATTR = $0192;
+  MB_OK = 0; MB_YESNO = 4; MB_QUERY = $10; MB_WARNING = $20; MB_INFORMATION = $30; MB_MOVEABLE = $4000;
+  MBID_YES = 6;
+  KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
+  VK_BACKSPACE = 5; VK_TAB = 6; VK_BACKTAB = 7; VK_NEWLINE = 8; VK_ESC = $0F; VK_SPACE = $10;
+  VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_END = $13; VK_HOME = $14;
+  VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E;
+  VK_F1 = $20; VK_F2 = $21; VK_F3 = $22; VK_F4 = $23; VK_F5 = $24; VK_F6 = $25;
+  { manette (GAMEPAD.DLL) }
+  GB_A = $1; GB_B = $2; GB_X = $4; GB_Y = $8; GB_LB = $10; GB_RB = $20; GB_VIEW = $40; GB_MENU = $80;
+  GB_UP = $800; GB_DOWN = $1000; GB_LEFT = $2000; GB_RIGHT = $4000;
+  GP_DZ = 9000;
+
+  { fenetre : la vue occupe toute la zone cliente }
+  CWant = 632; CHWant = 410;
+  MaxVW = 1280; MaxVH = 1024;
+  TopH = 20;                     { barre du haut (ressources, tour) }
+
+Type
+  PByte = ^Byte;
+  PLong = ^LongInt;
+  TBA = Array[0..16000000] Of Byte;
+  PBA = ^TBA;
+  TWA = Array[0..8000000] Of Word;
+  PWA = ^TWA;
+  TSA = Array[0..8000000] Of SmallInt;
+  PSA = ^TSA;
+  TLA = Array[0..4000000] Of LongInt;
+  PLA = ^TLA;
+
+Var
+  Hab, Hmq, Frame, Client, Dummy, CW, CH, Hps : LongInt;
+  NameZ, NameZ2 : Array[0..1023] Of Byte;
+  Qmsg : Array[0..7] Of LongInt;
+  LBuf : Array[0..4095] Of Byte;
+  LLen : LongInt;
+  FailBuf : Array[0..127] Of Byte;
+  Seed, TestMode, AutoAll, SoundOn, Modal, MenuUp, MenuStale, WasActive : LongInt;
+  SinT : Array[0..1023] Of LongInt;
+  Pal : Array[0..255] Of LongInt;
+
+Procedure WrB(A, V : LongInt);
+Var Q : PByte;
+Begin
+  Q := Pointer(A);
+  Q^ := V;
+End;
+
+Function RdB(A : LongInt) : LongInt;
+Var Q : PByte;
+Begin
+  Q := Pointer(A);
+  RdB := Q^;
+End;
+
+Procedure WrW(A, V : LongInt);
+Begin
+  WrB(A, V And 255);
+  WrB(A + 1, (V Shr 8) And 255);
+End;
+
+Procedure WrL(A, V : LongInt);
+Var Q : PLong;
+Begin
+  Q := Pointer(A);
+  Q^ := V;
+End;
+
+Function RdL(A : LongInt) : LongInt;
+Var Q : PLong;
+Begin
+  Q := Pointer(A);
+  RdL := Q^;
+End;
+
+Procedure PutZ(A : LongInt; S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do WrB(A + K - 1, Ord(S[K]));
+  WrB(A + Length(S), 0);
+End;
+
+Function GetZ(A : LongInt) : String;
+Var S : String; C : LongInt;
+Begin
+  S := '';
+  While Length(S) < 200 Do
+  Begin
+    C := RdB(A + Length(S));
+    If C = 0 Then Break;
+    S := S + Chr(C);
+  End;
+  GetZ := S;
+End;
+
+Function Z(S : String) : LongInt;
+Begin
+  PutZ(LongInt(@NameZ), S);
+  Z := LongInt(@NameZ);
+End;
+
+Function Z2(S : String) : LongInt;
+Begin
+  PutZ(LongInt(@NameZ2), S);
+  Z2 := LongInt(@NameZ2);
+End;
+
+Function IStr(V : LongInt) : String;
+Var S : String;
+Begin
+  Str(V, S);
+  IStr := S;
+End;
+
+{ nombre avec espaces entre les milliers : 12 500 }
+Function NStr(V : LongInt) : String;
+Var S, R : String; N : LongInt; Neg : Boolean;
+Begin
+  Neg := V < 0;
+  If Neg Then V := -V;
+  S := IStr(V); R := '';
+  N := 0;
+  While Length(S) > 0 Do
+  Begin
+    If (N > 0) And (N Mod 3 = 0) Then R := ' ' + R;
+    R := S[Length(S)] + R;
+    Delete(S, Length(S), 1);
+    Inc(N);
+  End;
+  If Neg Then R := '-' + R;
+  NStr := R;
+End;
+
+{ nombre signe : +3, -2 }
+Function SStr(V : LongInt) : String;
+Begin
+  If V >= 0 Then SStr := '+' + IStr(V) Else SStr := IStr(V);
+End;
+
+Function Lo16(V : LongInt) : LongInt;
+Begin
+  Lo16 := V And $FFFF;
+End;
+
+Function Hi16(V : LongInt) : LongInt;
+Begin
+  Hi16 := (V Shr 16) And $FFFF;
+End;
+
+Function S16(V : LongInt) : LongInt;
+Begin
+  V := V And $FFFF;
+  If V >= 32768 Then V := V - 65536;
+  S16 := V;
+End;
+
+Function MinI(A, B : LongInt) : LongInt;
+Begin
+  If A < B Then MinI := A Else MinI := B;
+End;
+
+Function MaxI(A, B : LongInt) : LongInt;
+Begin
+  If A > B Then MaxI := A Else MaxI := B;
+End;
+
+Function AbsI(A : LongInt) : LongInt;
+Begin
+  If A < 0 Then AbsI := -A Else AbsI := A;
+End;
+
+Function Clamp(V, A, B : LongInt) : LongInt;
+Begin
+  If V < A Then V := A;
+  If V > B Then V := B;
+  Clamp := V;
+End;
+
+{ division entiere arrondie vers le haut (B > 0) }
+Function CeilDiv(A, B : LongInt) : LongInt;
+Begin
+  If B <= 0 Then B := 1;
+  If A <= 0 Then CeilDiv := 0 Else CeilDiv := (A + B - 1) Div B;
+End;
+
+Function Rnd(N : LongInt) : LongInt;
+Begin
+  Seed := (Seed * 1103515245 + 12345) And $7FFFFFFF;
+  If N <= 0 Then Rnd := 0 Else Rnd := (Seed Shr 8) Mod N;
+End;
+
+{ hachage (decor stable, sans changer le hasard du jeu) }
+Function Hash(X, Y, K : LongInt) : LongInt;
+Var H : LongInt;
+Begin
+  H := (X * 73856093) Xor (Y * 19349663) Xor (K * 83492791);
+  H := (H Xor (H Shr 13)) * 1274126177;
+  H := H Xor (H Shr 16);
+  Hash := H And $7FFF;
+End;
+
+Function ISqrt(N : LongInt) : LongInt;
+Var X, Y : LongInt;
+Begin
+  If N <= 0 Then
+  Begin
+    ISqrt := 0;
+    Exit;
+  End;
+  X := N;
+  Y := (X + 1) Div 2;
+  While Y < X Do
+  Begin
+    X := Y;
+    Y := (X + N Div X) Div 2;
+  End;
+  ISqrt := X;
+End;
+
+{ sinus sur 1024 pas par tour, resultat sur 16384 (approximation de
+  Bhaskara) }
+Procedure InitSin;
+Var K, T, Num : LongInt;
+Begin
+  For K := 0 To 511 Do
+  Begin
+    T := K;
+    Num := T * (512 - T);
+    SinT[K] := (Num * 16384) Div ((1310720 - 4 * Num) Div 16);
+    SinT[K + 512] := -SinT[K];
+  End;
+  SinT[0] := 0; SinT[256] := 16384; SinT[512] := 0; SinT[768] := -16384;
+End;
+
+Function ISin(A : LongInt) : LongInt;
+Begin
+  ISin := SinT[A And 1023];
+End;
+
+Function ICos(A : LongInt) : LongInt;
+Begin
+  ICos := SinT[(A + 256) And 1023];
+End;
+
+{ messages de plus de 255 caracteres : texte cumule dans LBuf }
+Procedure LClr;
+Begin
+  LLen := 0;
+  LBuf[0] := 0;
+End;
+
+Procedure LAdd(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+    If LLen < 4094 Then
+    Begin
+      LBuf[LLen] := Ord(S[K]);
+      Inc(LLen);
+    End;
+  LBuf[LLen] := 0;
+End;
+
+{ ==================================================================== }
+{ Partie 2 : appels systeme, COM1, memoire, DLL                         }
+{ ==================================================================== }
+
+Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
+Function WinGetMsg(Hab, P, HF, First, Last : LongInt) : LongInt; External 'PMWIN';
+Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
+Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; External 'PMWIN';
+Function WinCreateStdWindow(HPar, Style, PFl, PCls, PTitle, CStyle, Hmod, Id, PClient : LongInt) : LongInt; External 'PMWIN';
+Function WinDestroyWindow(H : LongInt) : LongInt; External 'PMWIN';
+Function WinDefWindowProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinBeginPaint(H, Hps, P : LongInt) : LongInt; External 'PMWIN';
+Function WinEndPaint(Hps : LongInt) : LongInt; External 'PMWIN';
+Function WinInvalidateRect(H, P, Inc : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryWindowRect(H, P : LongInt) : LongInt; External 'PMWIN';
+Function WinSetWindowPos(H, HB, X, Y, Cx, Cy, Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinMessageBox(HPar, HOwn, PText, PCap, Id, Fl : LongInt) : LongInt; External 'PMWIN';
+Function WinPostMsg(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinSendMsg(H, Msg, Mp1, Mp2 : LongInt) : LongInt; External 'PMWIN';
+Function WinCreateMenu(HPar, P : LongInt) : LongInt; External 'PMWIN';
+Function WinWindowFromID(HPar, Id : LongInt) : LongInt; External 'PMWIN';
+Function WinQuerySysValue(HD, Ix : LongInt) : LongInt; External 'PMWIN';
+Function WinStartTimer(Hab, H, Id, Dt : LongInt) : LongInt; External 'PMWIN';
+Function WinSetFocus(HD, H : LongInt) : LongInt; External 'PMWIN';
+Function WinCalcFrameRect(H, P, FClient : LongInt) : LongInt; External 'PMWIN';
+Function WinGetPS(H : LongInt) : LongInt; External 'PMWIN';
+Function WinReleasePS(Hps : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryCapture(HD : LongInt) : LongInt; External 'PMWIN';
+Function WinSetCapture(HD, H : LongInt) : LongInt; External 'PMWIN';
+Function WinQueryActiveWindow(HD : LongInt) : LongInt; External 'PMWIN';
+Function GpiDrawBits(Hps, PBits, Pbmi, N, P, Rop, Fl : LongInt) : LongInt; External 'PMGPI';
+Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
+Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
+Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
+Function DosAllocMem(PPb, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFreeMem(Pb : LongInt) : LongInt; External 'DOSCALLS';
+Function DosOpen(PName, PHf, PAction, Cb, Attr, Flags, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
+Function DosRead(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosWrite(H, Buf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
+Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
+
+{ millisecondes depuis minuit (au centieme de seconde pres) }
+Function NowMs : LongInt;
+Var T : Array[0..15] Of Byte;
+Begin
+  Dummy := DosGetDateTime(LongInt(@T));
+  NowMs := ((T[0] * 60 + T[1]) * 60 + T[2]) * 1000 + T[3] * 10;
+End;
+
+{ ecart de temps, en tenant compte du passage de minuit }
+Function MsSince(T0 : LongInt) : LongInt;
+Var D : LongInt;
+Begin
+  D := NowMs - T0;
+  If D < 0 Then D := D + 86400000;
+  MsSince := D;
+End;
+
+{ port serie COM1 (/TEST) }
+Procedure Log(S : String);
+Var I, C : LongInt;
+Begin
+  S := S + Chr(13) + Chr(10);
+  For I := 1 To Length(S) Do
+  Begin
+    C := Ord(S[I]);
+    asm
+      mov dx,3FDh
+      mov ecx,100000
+    @w:
+      in al,dx
+      test al,20h
+      jnz @ok
+      dec ecx
+      jnz @w
+    @ok:
+      mov dx,3F8h
+      mov eax,C
+      out dx,al
+    end;
+  End;
+End;
+
+{ memoire : grands blocs (DosAllocMem, hors de la fenetre du programme),
+  remis a zero }
+Function MemGet(N : LongInt) : Pointer;
+Var A : LongInt; P : PBA;
+Begin
+  A := 0;
+  If DosAllocMem(LongInt(@A), N, $13) <> 0 Then A := 0;
+  If A <> 0 Then
+  Begin
+    P := Pointer(A);
+    FillChar(P^[0], N, 0);
+  End;
+  MemGet := Pointer(A);
+End;
+
+Procedure PadQuiet; Forward;
+
+Function LMsgBox(Cap : String; Fl : LongInt) : LongInt;
+Begin
+  Modal := 1;
+  PadQuiet;
+  LMsgBox := WinMessageBox(HWND_DESKTOP, Frame, LongInt(@LBuf), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  Modal := 0;
+End;
+
+Function Ask(Text, Cap : String; Fl : LongInt) : LongInt;
+Begin
+  Modal := 1;
+  PadQuiet;
+  Ask := WinMessageBox(HWND_DESKTOP, Frame, Z(Text), Z2(Cap), 0, Fl Or MB_MOVEABLE);
+  Modal := 0;
+End;
+
+{ appel d'une fonction d'une DLL par son adresse : quatre parametres
+  sont toujours empiles et ESP est remis en place apres l'appel }
+Function DllCall(F, P1, P2, P3, P4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := -1;
+  If F <> 0 Then
+    asm
+      push ebx
+      push esi
+      push edi
+      mov ebx,esp
+      mov eax,P4
+      push eax
+      mov eax,P3
+      push eax
+      mov eax,P2
+      push eax
+      mov eax,P1
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop edi
+      pop esi
+      pop ebx
+      mov R,eax
+    end;
+  DllCall := R;
+End;
+
+Function ProcOf(M : LongInt; S : String) : LongInt;
+Var A : LongInt;
+Begin
+  A := 0;
+  If (M = 0) Or (DosQueryProcAddr(M, 0, Z(S), LongInt(@A)) <> 0) Then A := 0;
+  ProcOf := A;
+End;
+
+{ ---- GAMERS.DLL : statistiques du joueur ---- }
+
+Const
+  GameName = 'Imperium';
+
+Var
+  GmMod, FnGmStart, FnGmEnd, FnGmAward, FnGmBest, FnGmPlayer, GmId, Reported : LongInt;
+  PlayerNm : String;
+  { GAMEPAD.DLL }
+  GpMod, FnOpen, FnClose, FnCount, FnPoll, FnInfo, FnRumble : LongInt;
+  PadOk, PadUse, PadVib, PadIdx, PadConn, PadPrev, RumbleT : LongInt;
+  GpSt : Array[0..15] Of LongInt;
+
+Procedure GmLoad;
+Var B : Array[0..63] Of Byte;
+Begin
+  GmMod := 0; FnGmStart := 0; FnGmEnd := 0; FnGmAward := 0; FnGmBest := 0; FnGmPlayer := 0; GmId := -1;
+  PlayerNm := '';
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('GAMERS'), LongInt(@GmMod)) <> 0 Then
+  Begin
+    GmMod := 0;
+    Exit;
+  End;
+  FnGmStart := ProcOf(GmMod, 'GmGameStart'); FnGmEnd := ProcOf(GmMod, 'GmGameEnd');
+  FnGmAward := ProcOf(GmMod, 'GmAward'); FnGmBest := ProcOf(GmMod, 'GmBestScore');
+  FnGmPlayer := ProcOf(GmMod, 'GmPlayer');
+  If FnGmPlayer <> 0 Then
+  Begin
+    B[0] := 0;
+    Dummy := DllCall(FnGmPlayer, LongInt(@B), 40, 0, 0);
+    PlayerNm := GetZ(LongInt(@B));
+  End;
+End;
+
+Procedure GmAwardS(S : String);
+Begin
+  If (FnGmAward <> 0) And (GmId >= 0) And (TestMode = 0) And (AutoAll = 0) Then
+    Dummy := DllCall(FnGmAward, GmId, Z(S), 0, 0);
+End;
+
+{ ---- manette ---- }
+
+Procedure PadLoad;
+Var R : LongInt;
+Begin
+  PadOk := 0; GpMod := 0;
+  FnOpen := 0; FnClose := 0; FnCount := 0; FnPoll := 0; FnInfo := 0; FnRumble := 0;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('GAMEPAD'), LongInt(@GpMod)) <> 0 Then
+  Begin
+    GpMod := 0;
+    Exit;
+  End;
+  FnOpen := ProcOf(GpMod, 'GpOpen'); FnClose := ProcOf(GpMod, 'GpClose'); FnCount := ProcOf(GpMod, 'GpCount');
+  FnPoll := ProcOf(GpMod, 'GpPoll'); FnInfo := ProcOf(GpMod, 'GpInfo'); FnRumble := ProcOf(GpMod, 'GpRumble');
+  If (FnOpen = 0) Or (FnClose = 0) Or (FnPoll = 0) Then Exit;
+  R := DllCall(FnOpen, 0, 0, 0, 0);
+  If R < 0 Then Exit;
+  PadOk := 1;
+End;
+
+Procedure PadQuiet;
+Begin
+  If (PadOk <> 0) And (RumbleT > 0) And (FnRumble <> 0) Then Dummy := DllCall(FnRumble, PadIdx, 0, 0, 0);
+  RumbleT := 0;
+End;
+
+Procedure PadRumble(L, R, T : LongInt);
+Begin
+  If (PadOk = 0) Or (PadUse = 0) Or (PadVib = 0) Or (PadConn = 0) Or (AutoAll <> 0) Or (FnRumble = 0) Then Exit;
+  Dummy := DllCall(FnRumble, PadIdx, L, R, 0);
+  RumbleT := T;
+End;
+
+{ ---- sons (MDM.DLL) : synthetises au demarrage ---- }
+
+Const
+  SndRate = 11025;
+  SN_CLICK = 0; SN_MOVE = 1; SN_SWORD = 2; SN_ARROW = 3; SN_GUN = 4; SN_CANNON = 5; SN_DEATH = 6;
+  SN_FOUND = 7; SN_TECH = 8; SN_BUILD = 9; SN_ERR = 10; SN_TURN = 11; SN_COIN = 12; SN_GROW = 13;
+  SN_WAR = 14; SN_HORSE = 15; SN_ENGINE = 16; SN_SHIP = 17; SN_ADVICE = 18; SN_START = 19; SN_CAPTURE = 20;
+  SN_PROMO = 21; SN_WORK = 22;
+  NSND = 23;
+
+Var
+  SndBuf : PBA;
+  SndBufSz : LongInt;
+  SndOfs, SndLen, SndPri : Array[0..NSND - 1] Of LongInt;
+  NSndBuf, SndPrio, SndCur, SndEnd, MdmFn : LongInt;
+
+Procedure MdmInit;
+Var H : LongInt;
+Begin
+  MdmFn := 0; H := 0;
+  If DosLoadModule(LongInt(@FailBuf), 64, Z('MDM'), LongInt(@H)) <> 0 Then Exit;
+  MdmFn := ProcOf(H, 'MDMPLAY');
+End;
+
+Function MdmPlay(PData, Bytes, Rate, Bits, Ch : LongInt) : LongInt;
+Var F, R : LongInt;
+Begin
+  F := MdmFn; R := 0;
+  If F <> 0 Then
+    asm
+      push ebx
+      mov ebx,esp
+      mov eax,Ch
+      push eax
+      mov eax,Bits
+      push eax
+      mov eax,Rate
+      push eax
+      mov eax,Bytes
+      push eax
+      mov eax,PData
+      push eax
+      mov eax,F
+      call eax
+      mov esp,ebx
+      pop ebx
+      mov R,eax
+    end;
+  MdmPlay := R;
+End;
+
+Procedure SndStart(N : LongInt);
+Begin
+  If SndLen[N] = 0 Then
+  Begin
+    SndOfs[N] := NSndBuf; SndPri[N] := SndPrio;
+  End;
+End;
+
+{ ton de F1 a F2 Hz ; Tri <> 0 : onde triangulaire (plus douce) }
+Procedure AddToneW(N, F1, F2, Ms, Vol, Tri : LongInt);
+Var K, Len, F, Ph, V, Env : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If (SndBuf = Nil) Or (NSndBuf + Len > SndBufSz) Then Exit;
+  SndStart(N);
+  Ph := 0;
+  For K := 0 To Len - 1 Do
+  Begin
+    F := F1 + (F2 - F1) * K Div Len;
+    Ph := (Ph + F * 65536 Div SndRate) And $FFFF;
+    If K < 40 Then Env := K * 255 Div 40 Else Env := 255 * (Len - K) Div (Len - 40 + 1);
+    If Tri <> 0 Then
+    Begin
+      If Ph < 32768 Then V := -Vol + (Ph * 2 * Vol) Div 32768 Else V := Vol - ((Ph - 32768) * 2 * Vol) Div 32768;
+    End
+    Else
+    Begin
+      If Ph < 32768 Then V := Vol Else V := -Vol;
+      If (Ph < 2048) Or ((Ph >= 32768) And (Ph < 34816)) Then V := V Div 2;
+    End;
+    SndBuf^[NSndBuf + K] := 128 + V * Env Div 255;
+  End;
+  NSndBuf := NSndBuf + Len;
+  SndLen[N] := SndLen[N] + Len;
+End;
+
+Procedure AddTone(N, F1, F2, Ms, Vol : LongInt);
+Begin
+  AddToneW(N, F1, F2, Ms, Vol, 0);
+End;
+
+{ bruit (Hold : nombre d'echantillons gardes, plus grand = plus grave) }
+Procedure AddNoise(N, Ms, Vol, Hold : LongInt);
+Var K, Len, V, Env, R, H : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If (SndBuf = Nil) Or (NSndBuf + Len > SndBufSz) Then Exit;
+  SndStart(N);
+  R := 4321 + N; V := 0; H := 0;
+  For K := 0 To Len - 1 Do
+  Begin
+    If H <= 0 Then
+    Begin
+      R := (R * 1103515245 + 12345) And $7FFFFFFF;
+      V := ((R Shr 16) And 255) - 128;
+      H := Hold;
+    End;
+    Dec(H);
+    If K < 30 Then Env := K * 255 Div 30 Else Env := 255 * (Len - K) Div (Len - 30 + 1);
+    SndBuf^[NSndBuf + K] := 128 + V * Vol Div 128 * Env Div 255;
+  End;
+  NSndBuf := NSndBuf + Len;
+  SndLen[N] := SndLen[N] + Len;
+End;
+
+Procedure AddSilence(N, Ms : LongInt);
+Var K, Len : LongInt;
+Begin
+  Len := SndRate * Ms Div 1000;
+  If (SndBuf = Nil) Or (NSndBuf + Len > SndBufSz) Then Exit;
+  SndStart(N);
+  For K := 0 To Len - 1 Do SndBuf^[NSndBuf + K] := 128;
+  NSndBuf := NSndBuf + Len;
+  SndLen[N] := SndLen[N] + Len;
+End;
+
+Procedure MakeSounds;
+Var K : LongInt;
+Begin
+  SndBufSz := 160000;
+  SndBuf := MemGet(SndBufSz);
+  NSndBuf := 0;
+  For K := 0 To NSND - 1 Do SndLen[K] := 0;
+  SndPrio := 0; AddTone(SN_CLICK, 1200, 1100, 25, 30);
+  SndPrio := 1; AddNoise(SN_MOVE, 40, 30, 3); AddSilence(SN_MOVE, 60); AddNoise(SN_MOVE, 40, 30, 3);
+  SndPrio := 3; AddTone(SN_SWORD, 2400, 1800, 40, 45); AddNoise(SN_SWORD, 60, 60, 1); AddTone(SN_SWORD, 2600, 2000, 50, 40);
+  AddNoise(SN_SWORD, 80, 50, 2);
+  SndPrio := 3; AddNoise(SN_ARROW, 120, 30, 1); AddTone(SN_ARROW, 900, 300, 80, 30);
+  SndPrio := 3; AddNoise(SN_GUN, 30, 110, 1); AddNoise(SN_GUN, 160, 70, 4);
+  SndPrio := 4; AddNoise(SN_CANNON, 60, 120, 3); AddNoise(SN_CANNON, 400, 90, 12);
+  SndPrio := 3; AddToneW(SN_DEATH, 500, 140, 300, 50, 1);
+  SndPrio := 4; AddNoise(SN_FOUND, 80, 60, 3); AddTone(SN_FOUND, 523, 523, 90, 45); AddTone(SN_FOUND, 659, 659, 90, 45);
+  AddTone(SN_FOUND, 784, 784, 200, 50);
+  SndPrio := 5; AddToneW(SN_TECH, 784, 784, 90, 45, 1); AddToneW(SN_TECH, 988, 988, 90, 45, 1);
+  AddToneW(SN_TECH, 1175, 1175, 90, 45, 1); AddToneW(SN_TECH, 1568, 1568, 300, 50, 1);
+  SndPrio := 3; AddNoise(SN_BUILD, 50, 70, 2); AddTone(SN_BUILD, 500, 300, 60, 40); AddNoise(SN_BUILD, 40, 50, 3);
+  SndPrio := 2; AddTone(SN_ERR, 180, 160, 140, 50);
+  SndPrio := 2; AddToneW(SN_TURN, 392, 392, 80, 40, 1); AddToneW(SN_TURN, 523, 523, 140, 40, 1);
+  SndPrio := 3; AddTone(SN_COIN, 1568, 1568, 60, 50); AddTone(SN_COIN, 2093, 2093, 150, 50);
+  SndPrio := 3; AddToneW(SN_GROW, 660, 880, 160, 40, 1);
+  SndPrio := 6; AddNoise(SN_WAR, 100, 80, 8);
+  For K := 1 To 3 Do Begin AddToneW(SN_WAR, 220, 220, 120, 60, 0); AddToneW(SN_WAR, 196, 196, 120, 60, 0); End;
+  SndPrio := 2; AddNoise(SN_HORSE, 30, 50, 6); AddSilence(SN_HORSE, 50); AddNoise(SN_HORSE, 30, 50, 6);
+  AddSilence(SN_HORSE, 50); AddNoise(SN_HORSE, 30, 50, 6);
+  SndPrio := 2; AddNoise(SN_ENGINE, 400, 50, 10);
+  SndPrio := 2; AddNoise(SN_SHIP, 300, 30, 2); AddToneW(SN_SHIP, 160, 140, 300, 30, 1);
+  SndPrio := 4; AddToneW(SN_ADVICE, 880, 880, 70, 35, 1); AddToneW(SN_ADVICE, 1320, 1320, 120, 35, 1);
+  SndPrio := 5; AddTone(SN_START, 392, 392, 120, 50); AddTone(SN_START, 523, 523, 120, 50);
+  AddTone(SN_START, 659, 659, 120, 50); AddTone(SN_START, 784, 784, 300, 55);
+  SndPrio := 6; AddNoise(SN_CAPTURE, 100, 80, 4); AddTone(SN_CAPTURE, 392, 392, 120, 50); AddTone(SN_CAPTURE, 523, 523, 120, 50);
+  AddTone(SN_CAPTURE, 784, 784, 260, 55);
+  SndPrio := 4; AddToneW(SN_PROMO, 1047, 1047, 80, 45, 1); AddToneW(SN_PROMO, 1568, 1568, 200, 45, 1);
+  SndPrio := 1; AddNoise(SN_WORK, 30, 60, 1); AddSilence(SN_WORK, 90); AddNoise(SN_WORK, 30, 60, 1);
+End;
+
+Procedure PlaySnd(N : LongInt);
+Var T : LongInt;
+Begin
+  If (SoundOn = 0) Or (TestMode <> 0) Or (SndBuf = Nil) Or (SndLen[N] = 0) Or (MdmFn = 0) Then Exit;
+  T := NowMs;
+  If (SndPri[N] < SndCur) And (T < SndEnd) And (T >= SndEnd - 60000) Then Exit;
+  SndCur := SndPri[N];
+  SndEnd := T + SndLen[N] * 1000 Div SndRate;
+  Dummy := MdmPlay(LongInt(@SndBuf^[SndOfs[N]]), SndLen[N], SndRate, 8, 1);
+End;
+
+{ en-tete des images de PM (palette de 256 couleurs) }
+Var
+  BmiV : Array[0..16 + 256 * 4 - 1] Of Byte;
+
+Procedure HdrInit(A, W, H : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To 15 Do WrB(A + K, 0);
+  WrL(A, 16); WrL(A + 4, W); WrL(A + 8, H);
+  WrW(A + 12, 1); WrW(A + 14, 8);
+End;
+
+Procedure PalToBmi;
+Var K, A1 : LongInt;
+Begin
+  For K := 0 To 255 Do
+  Begin
+    A1 := LongInt(@BmiV) + 16 + K * 4;
+    WrB(A1, Pal[K] And 255); WrB(A1 + 1, (Pal[K] Shr 8) And 255); WrB(A1 + 2, (Pal[K] Shr 16) And 255);
+  End;
+End;
+
+{ ==================================================================== }
+{ Partie 3 : palette (rampes de 8 teintes : ombre -> couleur -> reflet)  }
+{ ==================================================================== }
+
+Const
+  NSH = 8;
+  RAMP0 = 2;                     { 0 : transparent, 1 : ombre portee }
+  R_BLACK = 0; R_GRAY = 1; R_WHITE = 2; R_GRASS = 3; R_PLAINS = 4; R_SAND = 5; R_TUNDRA = 6; R_DIRT = 7;
+  R_ROCK = 8; R_FOLI = 9; R_JUNGLE = 10; R_COAST = 11; R_OCEAN = 12; R_WOOD = 13; R_SKIN = 14; R_STEEL = 15;
+  R_GOLD = 16; R_RED = 17; R_BLUE = 18; R_PURPLE = 19; R_ORANGE = 20; R_CYAN = 21; R_GREEN = 22; R_ROOF = 23;
+  R_WHEAT = 24; R_PINK = 25; R_TEAM1 = 26; R_TEAM2 = 27;
+  NRAMP = 28;
+  { couleurs de l'interface (apres les rampes : 226 a 255) }
+  C_BLACK = 226; C_WHITE = 227; C_GRAY = 228; C_DGRAY = 229; C_LGRAY = 230; C_TITLE = 231; C_TEXT = 232;
+  C_RED = 233; C_GREEN = 234; C_GOLD = 235; C_DIM = 236; C_PAPER = 237; C_SCI = 238; C_CULT = 239;
+  C_FAITH = 240; C_HAPPY = 241; C_FOOD = 242; C_PROD = 243; C_BAR = 244; C_BAR2 = 245; C_TITLE2 = 246;
+  C_YELLOW = 247; C_CYAN = 248; C_FOAM = 249; C_DEEP = 250; C_INFO = 251; C_BUBBLE = 252; C_CLOUD1 = 253;
+  C_CLOUD2 = 254; C_SEL = 255;
+  RampLo : Array[0..NRAMP - 1] Of LongInt = (
+    $080808, $2E2C2A, $8890A0, $1E3A10, $4A4418, $6A5228, $3A3C30, $2E1C0C,
+    $2A2622, $06200A, $042016, $0C4450, $06143A, $2A1406, $5A3018, $1E242E,
+    $4A3000, $400404, $060C48, $200830, $4A1800, $003838, $042A08, $3A1006,
+    $5A3E08, $4A0828, $400404, $4A3000);
+  RampMid : Array[0..NRAMP - 1] Of LongInt = (
+    $2A2A30, $8A8680, $D8DEE8, $5E9A2E, $A49C48, $D8BC7C, $8A8C70, $8A6038,
+    $7E746A, $1E6A24, $1A7A40, $2A9AA8, $1A4C8A, $7A4A20, $D09868, $6E7C8E,
+    $D8A820, $C42020, $2850C8, $7A30A8, $E07018, $20B0B0, $28A030, $B04A28,
+    $D4A83A, $E0508C, $C42020, $D8A820);
+  RampHi : Array[0..NRAMP - 1] Of LongInt = (
+    $7A7A84, $E0DCD4, $FFFFFF, $B4DC6A, $E2D888, $FFF0C8, $D0D0B8, $D8B080,
+    $CEC6BA, $74B850, $70D07A, $A0E8E8, $6AA0D8, $C8945A, $FFE0C0, $D4DEEA,
+    $FFF4A0, $FF9C8C, $A0BCFF, $D6A8F0, $FFC888, $A0FFF4, $A8F098, $F0A078,
+    $FFE89A, $FFC0DC, $FF9C8C, $FFF4A0);
+  UiRGB : Array[0..29] Of LongInt = (
+    $000000, $FFFFFF, $CCCCCC, $808080, $E6E6E6, $00007C, $101010, $D01818, $1C9A2C, $F6C428,
+    $8C8C8C, $FFFCE8, $3C8CF0, $B060E0, $F0F0C8, $F8E040, $50C040, $D07828, $202830, $384858,
+    $4060B0, $FFF060, $40D0E0, $E8F4FF, $0A2850, $3060C0, $FAFAFA, $3A3E48, $1C1E24, $FFFF80);
+
+Var
+  { tables de couleurs : brouillard (case exploree), ombre, eclairci,
+    selection, refus, et decalage de teinte dans une rampe }
+  FogT, DarkT, LightT, SelT, BadT, GoodT, NightT, WarmT : Array[0..255] Of Byte;
+  ShadeT : Array[0..6, 0..255] Of Byte;
+  TeamT : Array[0..63, 0..255] Of Byte;        { couleurs de chaque joueur }
+
+Function RGB(R, G, B : LongInt) : LongInt;
+Begin
+  RGB := (Clamp(R, 0, 255) Shl 16) Or (Clamp(G, 0, 255) Shl 8) Or Clamp(B, 0, 255);
+End;
+
+Function Mix(C1, C2, N, D : LongInt) : LongInt;
+Var R, G, B : LongInt;
+Begin
+  R := ((C1 Shr 16) And 255) + (((C2 Shr 16) And 255) - ((C1 Shr 16) And 255)) * N Div D;
+  G := ((C1 Shr 8) And 255) + (((C2 Shr 8) And 255) - ((C1 Shr 8) And 255)) * N Div D;
+  B := (C1 And 255) + ((C2 And 255) - (C1 And 255)) * N Div D;
+  Mix := (R Shl 16) Or (G Shl 8) Or B;
+End;
+
+Function Col(R, S : LongInt) : LongInt;
+Begin
+  Col := RAMP0 + R * NSH + S;
+End;
+
+{ couleur la plus proche de C dans la palette (sans les rampes d'equipe) }
+Function Nearest(C : LongInt) : LongInt;
+Var K, D, Bd, B, R, G, Bl, Dr, Dg, Db : LongInt;
+Begin
+  R := (C Shr 16) And 255; G := (C Shr 8) And 255; Bl := C And 255;
+  Bd := MaxLongInt; B := C_BLACK;
+  For K := RAMP0 To 254 Do
+    If (K < Col(R_TEAM1, 0)) Or (K >= C_BLACK) Then
+    Begin
+      Dr := ((Pal[K] Shr 16) And 255) - R; Dg := ((Pal[K] Shr 8) And 255) - G; Db := (Pal[K] And 255) - Bl;
+      D := Dr * Dr * 3 + Dg * Dg * 4 + Db * Db * 2;
+      If D < Bd Then
+      Begin
+        Bd := D; B := K;
+      End;
+    End;
+  Nearest := B;
+End;
+
+{ table : chaque couleur melangee a T (N sur 100), puis la plus proche }
+Procedure TintLut(Var L : Array Of Byte; T, N : LongInt);
+Var K : LongInt;
+Begin
+  L[0] := 0; L[1] := 1;
+  For K := RAMP0 To 255 Do L[K] := Nearest(Mix(Pal[K], T, N, 100));
+End;
+
+Procedure InitPal;
+Var K, R, S, C, J : LongInt;
+Begin
+  For K := 0 To 255 Do Pal[K] := 0;
+  Pal[1] := $202020;
+  For R := 0 To NRAMP - 1 Do
+  Begin
+    Pal[Col(R, 0)] := Mix(RampLo[R], RampMid[R], 0, 4);
+    Pal[Col(R, 1)] := Mix(RampLo[R], RampMid[R], 1, 4);
+    Pal[Col(R, 2)] := Mix(RampLo[R], RampMid[R], 2, 4);
+    Pal[Col(R, 3)] := Mix(RampLo[R], RampMid[R], 3, 4);
+    Pal[Col(R, 4)] := RampMid[R];
+    Pal[Col(R, 5)] := Mix(RampMid[R], RampHi[R], 1, 3);
+    Pal[Col(R, 6)] := Mix(RampMid[R], RampHi[R], 2, 3);
+    Pal[Col(R, 7)] := RampHi[R];
+  End;
+  For K := 0 To 29 Do Pal[C_BLACK + K] := UiRGB[K];
+  For K := 0 To 255 Do
+  Begin
+    DarkT[K] := K; LightT[K] := K;
+    For J := 0 To 6 Do ShadeT[J, K] := K;
+  End;
+  For K := RAMP0 To RAMP0 + NRAMP * NSH - 1 Do
+  Begin
+    S := (K - RAMP0) Mod NSH; C := K - S;
+    DarkT[K] := C + MaxI(0, S - 2);
+    LightT[K] := C + MinI(NSH - 1, S + 1);
+    For J := 0 To 6 Do ShadeT[J, K] := C + Clamp(S + J - 3, 0, NSH - 1);
+  End;
+  For K := C_BLACK To 254 Do DarkT[K] := Nearest(Mix(Pal[K], 0, 40, 100));
+  TintLut(FogT, $283040, 52);
+  TintLut(SelT, $FFF060, 40);
+  TintLut(BadT, $FF2010, 50);
+  TintLut(GoodT, $40FF60, 35);
+  TintLut(NightT, $101840, 45);
+  TintLut(WarmT, $FF9020, 30);
+  { tables d'equipe : identite tant qu'aucun joueur n'est defini }
+  For J := 0 To 63 Do
+    For K := 0 To 255 Do TeamT[J, K] := K;
+End;
+
+{ table de couleurs d'un joueur : rampe 1 (vetements, drapeau) et rampe 2
+  (bordures, ecusson) }
+Procedure SetTeam(J, R1, R2 : LongInt);
+Var K, S : LongInt;
+Begin
+  For K := 0 To 255 Do TeamT[J, K] := K;
+  For S := 0 To NSH - 1 Do
+  Begin
+    TeamT[J, Col(R_TEAM1, S)] := Col(R1, S);
+    TeamT[J, Col(R_TEAM2, S)] := Col(R2, S);
+  End;
+End;
+
+{ ==================================================================== }
+{ Partie 4 : dessin 2D dans les images en memoire                       }
+{ ==================================================================== }
+
+Var
+  SvP : PBA; SvW, SvH, SvF, SvX1, SvY1, SvX2, SvY2 : LongInt;
+  Font : Array[0..4095] Of Byte;
+  Font8 : Array[0..2047] Of Byte;  { petite police 8 x 8 (bandeaux des villes) }
+  FontH : LongInt;
+  TgtP : PBA;
+  TgtW, TgtH, TgtFlip, ClX1, ClY1, ClX2, ClY2 : LongInt;
+
+{ cible : image, largeur, hauteur ; Flip : image de PM (lignes du bas
+  vers le haut) }
+Procedure Target(P : PBA; W, H, Flip : LongInt);
+Begin
+  TgtP := P; TgtW := W; TgtH := H; TgtFlip := Flip;
+  ClX1 := 0; ClY1 := 0; ClX2 := W - 1; ClY2 := H - 1;
+End;
+
+Procedure SetClip(X1, Y1, X2, Y2 : LongInt);
+Begin
+  ClX1 := MaxI(0, X1); ClY1 := MaxI(0, Y1); ClX2 := MinI(TgtW - 1, X2); ClY2 := MinI(TgtH - 1, Y2);
+End;
+
+Procedure NoClip;
+Begin
+  ClX1 := 0; ClY1 := 0; ClX2 := TgtW - 1; ClY2 := TgtH - 1;
+End;
+
+{ garde et retablit la cible (dessin d'un sprite au milieu d'un rendu) }
+Procedure PushTarget;
+Begin
+  SvP := TgtP; SvW := TgtW; SvH := TgtH; SvF := TgtFlip; SvX1 := ClX1; SvY1 := ClY1; SvX2 := ClX2; SvY2 := ClY2;
+End;
+
+Procedure PopTarget;
+Begin
+  TgtP := SvP; TgtW := SvW; TgtH := SvH; TgtFlip := SvF; ClX1 := SvX1; ClY1 := SvY1; ClX2 := SvX2; ClY2 := SvY2;
+End;
+
+Function RowA(Y : LongInt) : LongInt;
+Begin
+  If TgtFlip <> 0 Then RowA := (TgtH - 1 - Y) * TgtW Else RowA := Y * TgtW;
+End;
+
+Procedure Pix(X, Y, C : LongInt);
+Begin
+  If (X >= ClX1) And (X <= ClX2) And (Y >= ClY1) And (Y <= ClY2) Then TgtP^[RowA(Y) + X] := C;
+End;
+
+Function GetPix(X, Y : LongInt) : LongInt;
+Begin
+  If (X >= 0) And (X < TgtW) And (Y >= 0) And (Y < TgtH) Then GetPix := TgtP^[RowA(Y) + X] Else GetPix := -1;
+End;
+
+{ pixel passe par une table de couleurs }
+Procedure PixT(X, Y : LongInt; Var L : Array Of Byte);
+Var A : LongInt;
+Begin
+  If (X >= ClX1) And (X <= ClX2) And (Y >= ClY1) And (Y <= ClY2) Then
+  Begin
+    A := RowA(Y) + X;
+    TgtP^[A] := L[TgtP^[A]];
+  End;
+End;
+
+Procedure Rect(X1, Y1, X2, Y2, C : LongInt);
+Var Y, B : LongInt;
+Begin
+  If X1 < ClX1 Then X1 := ClX1;
+  If Y1 < ClY1 Then Y1 := ClY1;
+  If X2 > ClX2 Then X2 := ClX2;
+  If Y2 > ClY2 Then Y2 := ClY2;
+  If (X2 < X1) Or (Y2 < Y1) Then Exit;
+  For Y := Y1 To Y2 Do
+  Begin
+    B := RowA(Y);
+    FillChar(TgtP^[B + X1], X2 - X1 + 1, C);
+  End;
+End;
+
+{ rectangle passe par une table (assombrir, teinter) }
+Procedure RectT(X1, Y1, X2, Y2 : LongInt; Var L : Array Of Byte);
+Var Y, B, X : LongInt;
+Begin
+  If X1 < ClX1 Then X1 := ClX1;
+  If Y1 < ClY1 Then Y1 := ClY1;
+  If X2 > ClX2 Then X2 := ClX2;
+  If Y2 > ClY2 Then Y2 := ClY2;
+  If (X2 < X1) Or (Y2 < Y1) Then Exit;
+  For Y := Y1 To Y2 Do
+  Begin
+    B := RowA(Y);
+    For X := X1 To X2 Do TgtP^[B + X] := L[TgtP^[B + X]];
+  End;
+End;
+
+Procedure Frame2(X1, Y1, X2, Y2, C : LongInt);
+Begin
+  Rect(X1, Y1, X2, Y1, C); Rect(X1, Y2, X2, Y2, C);
+  Rect(X1, Y1, X1, Y2, C); Rect(X2, Y1, X2, Y2, C);
+End;
+
+{ relief a l'OS/2 : clair en haut a gauche, sombre en bas a droite }
+Procedure Bevel(X1, Y1, X2, Y2, Lt, Dk : LongInt);
+Begin
+  Rect(X1, Y1, X2, Y1, Lt); Rect(X1, Y1, X1, Y2, Lt);
+  Rect(X1, Y2, X2, Y2, Dk); Rect(X2, Y1, X2, Y2, Dk);
+End;
+
+Procedure Line(X1, Y1, X2, Y2, C : LongInt);
+Var N, K : LongInt;
+Begin
+  N := MaxI(AbsI(X2 - X1), AbsI(Y2 - Y1));
+  If N = 0 Then
+  Begin
+    Pix(X1, Y1, C);
+    Exit;
+  End;
+  For K := 0 To N Do Pix(X1 + (X2 - X1) * K Div N, Y1 + (Y2 - Y1) * K Div N, C);
+End;
+
+{ trait epais (W points) }
+Procedure ThickLine(X1, Y1, X2, Y2, W, C : LongInt);
+Var N, K, X, Y, H : LongInt;
+Begin
+  If W <= 1 Then
+  Begin
+    Line(X1, Y1, X2, Y2, C);
+    Exit;
+  End;
+  N := MaxI(AbsI(X2 - X1), AbsI(Y2 - Y1));
+  If N = 0 Then N := 1;
+  H := W Div 2;
+  For K := 0 To N Do
+  Begin
+    X := X1 + (X2 - X1) * K Div N; Y := Y1 + (Y2 - Y1) * K Div N;
+    Rect(X - H, Y - H, X - H + W - 1, Y - H + W - 1, C);
+  End;
+End;
+
+Procedure LineT(X1, Y1, X2, Y2 : LongInt; Var L : Array Of Byte);
+Var N, K : LongInt;
+Begin
+  N := MaxI(AbsI(X2 - X1), AbsI(Y2 - Y1));
+  If N = 0 Then N := 1;
+  For K := 0 To N Do PixT(X1 + (X2 - X1) * K Div N, Y1 + (Y2 - Y1) * K Div N, L);
+End;
+
+Procedure Disc(Cx, Cy, R, C : LongInt);
+Var Dy, W : LongInt;
+Begin
+  If R <= 0 Then
+  Begin
+    Pix(Cx, Cy, C);
+    Exit;
+  End;
+  For Dy := -R To R Do
+  Begin
+    W := ISqrt(R * R + R - Dy * Dy);
+    Rect(Cx - W, Cy + Dy, Cx + W, Cy + Dy, C);
+  End;
+End;
+
+{ ellipse pleine (demi-axes Rx, Ry) }
+Procedure Oval(Cx, Cy, Rx, Ry, C : LongInt);
+Var Dy, W : LongInt;
+Begin
+  If Ry <= 0 Then
+  Begin
+    Rect(Cx - Rx, Cy, Cx + Rx, Cy, C);
+    Exit;
+  End;
+  For Dy := -Ry To Ry Do
+  Begin
+    W := Rx * ISqrt(Ry * Ry * 256 - Dy * Dy * 256 + Ry * 16) Div (Ry * 16);
+    Rect(Cx - W, Cy + Dy, Cx + W, Cy + Dy, C);
+  End;
+End;
+
+Procedure OvalT(Cx, Cy, Rx, Ry : LongInt; Var L : Array Of Byte);
+Var Dy, W : LongInt;
+Begin
+  If Ry <= 0 Then Ry := 1;
+  For Dy := -Ry To Ry Do
+  Begin
+    W := Rx * ISqrt(Ry * Ry * 256 - Dy * Dy * 256) Div (Ry * 16);
+    RectT(Cx - W, Cy + Dy, Cx + W, Cy + Dy, L);
+  End;
+End;
+
+{ ellipse ombree : la lumiere vient d'en haut a gauche ; R : rampe }
+Procedure Ball(Cx, Cy, Rx, Ry, R, Base : LongInt);
+Var Dy, Dx, W, S, D : LongInt;
+Begin
+  If Rx < 1 Then Rx := 1;
+  If Ry < 1 Then Ry := 1;
+  For Dy := -Ry To Ry Do
+  Begin
+    W := Rx * ISqrt(Ry * Ry * 256 - Dy * Dy * 256 + Ry * 16) Div (Ry * 16);
+    For Dx := -W To W Do
+    Begin
+      D := (Dx * 4 Div Rx) + (Dy * 4 Div Ry);
+      S := Clamp(Base - D Div 2, 0, 7);
+      Pix(Cx + Dx, Cy + Dy, Col(R, S));
+    End;
+  End;
+End;
+
+Procedure Ring(Cx, Cy, R, C : LongInt);
+Var K, X, Y, Px, Py : LongInt;
+Begin
+  Px := Cx + R; Py := Cy;
+  For K := 1 To 32 Do
+  Begin
+    X := Cx + R * ICos(K * 32) Div 16384; Y := Cy + R * ISin(K * 32) Div 16384;
+    Line(Px, Py, X, Y, C);
+    Px := X; Py := Y;
+  End;
+End;
+
+{ rectangle aux coins arrondis }
+Procedure RRect(X1, Y1, X2, Y2, R, C : LongInt);
+Var Dy, W, Y : LongInt;
+Begin
+  For Y := Y1 To Y2 Do
+  Begin
+    W := 0;
+    If Y < Y1 + R Then
+    Begin
+      Dy := Y1 + R - Y;
+      W := R - ISqrt(R * R - Dy * Dy);
+    End
+    Else If Y > Y2 - R Then
+    Begin
+      Dy := Y - (Y2 - R);
+      W := R - ISqrt(R * R - Dy * Dy);
+    End;
+    Rect(X1 + W, Y, X2 - W, Y, C);
+  End;
+End;
+
+{ triangle plein (sommets quelconques) }
+Procedure Tri2(X1, Y1, X2, Y2, X3, Y3, C : LongInt);
+Var Y, Xa, Xb, T : LongInt;
+Begin
+  If Y2 < Y1 Then Begin T := Y1; Y1 := Y2; Y2 := T; T := X1; X1 := X2; X2 := T; End;
+  If Y3 < Y1 Then Begin T := Y1; Y1 := Y3; Y3 := T; T := X1; X1 := X3; X3 := T; End;
+  If Y3 < Y2 Then Begin T := Y2; Y2 := Y3; Y3 := T; T := X2; X2 := X3; X3 := T; End;
+  If Y3 = Y1 Then
+  Begin
+    Rect(MinI(X1, MinI(X2, X3)), Y1, MaxI(X1, MaxI(X2, X3)), Y1, C);
+    Exit;
+  End;
+  For Y := Y1 To Y3 Do
+  Begin
+    Xa := X1 + (X3 - X1) * (Y - Y1) Div (Y3 - Y1);
+    If Y < Y2 Then
+    Begin
+      If Y2 = Y1 Then Xb := X2 Else Xb := X1 + (X2 - X1) * (Y - Y1) Div (Y2 - Y1);
+    End
+    Else
+    Begin
+      If Y3 = Y2 Then Xb := X2 Else Xb := X2 + (X3 - X2) * (Y - Y2) Div (Y3 - Y2);
+    End;
+    If Xa > Xb Then Begin T := Xa; Xa := Xb; Xb := T; End;
+    Rect(Xa, Y, Xb, Y, C);
+  End;
+End;
+
+Procedure Quad2(X1, Y1, X2, Y2, X3, Y3, X4, Y4, C : LongInt);
+Begin
+  Tri2(X1, Y1, X2, Y2, X3, Y3, C);
+  Tri2(X1, Y1, X3, Y3, X4, Y4, C);
+End;
+
+{ texte (police 8 x 16 de VIOCALLS) }
+Procedure Text(X, Y : LongInt; S : String; C : LongInt);
+Var I, R, K, B : LongInt;
+Begin
+  If FontH = 0 Then Exit;
+  For I := 1 To Length(S) Do
+    For R := 0 To FontH - 1 Do
+    Begin
+      B := Font[Ord(S[I]) * FontH + R];
+      If B <> 0 Then
+        For K := 0 To 7 Do
+          If (B And ($80 Shr K)) <> 0 Then Pix(X + (I - 1) * 8 + K, Y + R, C);
+    End;
+End;
+
+{ texte gras (double frappe) }
+Procedure TextB(X, Y : LongInt; S : String; C : LongInt);
+Begin
+  Text(X, Y, S, C);
+  Text(X + 1, Y, S, C);
+End;
+
+Procedure TextSh(X, Y : LongInt; S : String; C, Sh : LongInt);
+Begin
+  Text(X + 1, Y + 1, S, Sh);
+  Text(X, Y, S, C);
+End;
+
+{ texte entoure (lisible sur la carte) }
+Procedure TextOut(X, Y : LongInt; S : String; C, O : LongInt);
+Begin
+  Text(X - 1, Y, S, O); Text(X + 1, Y, S, O); Text(X, Y - 1, S, O); Text(X, Y + 1, S, O);
+  Text(X, Y, S, C);
+End;
+
+{ petite police 8 x 8 (tiree de la police 8 x 16 : deux lignes reunies),
+  chasse de 7 points }
+Procedure MakeFont8;
+Var K, R, A, B : LongInt;
+Begin
+  For K := 0 To 255 Do
+    For R := 0 To 7 Do
+    Begin
+      If FontH >= 16 Then
+      Begin
+        A := Font[K * FontH + R * 2]; B := Font[K * FontH + R * 2 + 1];
+        Font8[K * 8 + R] := A Or B;
+      End
+      Else If FontH > 0 Then Font8[K * 8 + R] := Font[K * FontH + (R * FontH) Div 8]
+      Else Font8[K * 8 + R] := 0;
+    End;
+End;
+
+Procedure Text8(X, Y : LongInt; S : String; C : LongInt);
+Var I, R, K, B : LongInt;
+Begin
+  For I := 1 To Length(S) Do
+    For R := 0 To 7 Do
+    Begin
+      B := Font8[Ord(S[I]) * 8 + R];
+      If B <> 0 Then
+        For K := 0 To 6 Do
+          If (B And ($80 Shr K)) <> 0 Then Pix(X + (I - 1) * 7 + K, Y + R, C);
+    End;
+End;
+
+Procedure Text8Out(X, Y : LongInt; S : String; C, O : LongInt);
+Begin
+  Text8(X - 1, Y, S, O); Text8(X + 1, Y, S, O); Text8(X, Y - 1, S, O); Text8(X, Y + 1, S, O);
+  Text8(X, Y, S, C);
+End;
+
+{ petits chiffres 3 x 5 }
+Const
+  Dig35 : Array[0..14] Of LongInt = (
+    $7B6F, $2C97, $73E7, $73CF, $5BC9, $79CF, $79EF, $7249, $7BEF, $7BCF, $0B80, $12A4, $01C0, $05D0, $7FFF);
+
+Procedure Digit(X, Y, D, C : LongInt);
+Var R, K, B : LongInt;
+Begin
+  B := Dig35[D];
+  For R := 0 To 4 Do
+    For K := 0 To 2 Do
+      If (B And (1 Shl (14 - R * 3 - K))) <> 0 Then Pix(X + K, Y + R, C);
+End;
+
+Function DigOf(Ch : Char) : LongInt;
+Begin
+  Case Ch Of
+    '0'..'9' : DigOf := Ord(Ch) - 48;
+    'x' : DigOf := 10;
+    '/' : DigOf := 11;
+    '-' : DigOf := 12;
+    '+' : DigOf := 13;
+  Else
+    DigOf := -1;
+  End;
+End;
+
+Procedure Small(X, Y : LongInt; S : String; C, O : LongInt);
+Var I, D, Dx, Dy : LongInt;
+Begin
+  If O >= 0 Then
+  For Dy := -1 To 1 Do
+    For Dx := -1 To 1 Do
+      If (Dx <> 0) Or (Dy <> 0) Then
+        For I := 1 To Length(S) Do
+        Begin
+          D := DigOf(S[I]);
+          If D >= 0 Then Digit(X + (I - 1) * 4 + Dx, Y + Dy, D, O);
+        End;
+  For I := 1 To Length(S) Do
+  Begin
+    D := DigOf(S[I]);
+    If D >= 0 Then Digit(X + (I - 1) * 4, Y, D, C);
+  End;
+End;
+
+Function Fit(S : String; N : LongInt) : String;
+Begin
+  If N < 1 Then N := 1;
+  If Length(S) > N Then S := Copy(S, 1, MaxI(1, N - 1)) + '.';
+  Fit := S;
+End;
+
+Procedure CText(Cx, Y : LongInt; S : String; C : LongInt);
+Begin
+  Text(Cx - Length(S) * 4, Y, S, C);
+End;
+
+Procedure RText(Xr, Y : LongInt; S : String; C : LongInt);
+Begin
+  Text(Xr - Length(S) * 8, Y, S, C);
+End;
+
+{ texte avec mnemonique (~) souligne }
+Procedure MText(X, Y : LongInt; S : String; C : LongInt);
+Var K, P : LongInt; T : String;
+Begin
+  T := ''; P := -1;
+  For K := 1 To Length(S) Do
+    If S[K] = '~' Then P := Length(T) Else T := T + S[K];
+  Text(X, Y, T, C);
+  If P >= 0 Then Rect(X + P * 8, Y + 14, X + P * 8 + 6, Y + 14, C);
+End;
+
+Function MLen(S : String) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 1 To Length(S) Do
+    If S[K] <> '~' Then Inc(N);
+  MLen := N;
+End;
+
+Procedure PushButton(X1, Y1, X2, Y2 : LongInt; S : String; On, Def : Boolean);
+Var C : LongInt;
+Begin
+  If Def Then Frame2(X1 - 1, Y1 - 1, X2 + 1, Y2 + 1, C_BLACK);
+  Rect(X1, Y1, X2, Y2, C_GRAY);
+  Bevel(X1, Y1, X2, Y2, C_WHITE, C_DGRAY);
+  Bevel(X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, C_LGRAY, C_GRAY);
+  If On Then C := C_TEXT Else C := C_DIM;
+  MText((X1 + X2) Div 2 - MLen(S) * 4, (Y1 + Y2) Div 2 - 7, S, C);
+End;
+
+{ bouton enfonce / releve a l'OS/2 (sans texte) }
+Procedure ButtonFace(X1, Y1, X2, Y2 : LongInt; Down : Boolean);
+Begin
+  Rect(X1, Y1, X2, Y2, C_GRAY);
+  If Down Then
+  Begin
+    Rect(X1, Y1, X2, Y2, C_LGRAY);
+    Bevel(X1, Y1, X2, Y2, C_DGRAY, C_WHITE);
+    Bevel(X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, C_BLACK, C_LGRAY);
+  End
+  Else
+  Begin
+    Bevel(X1, Y1, X2, Y2, C_WHITE, C_BLACK);
+    Bevel(X1 + 1, Y1 + 1, X2 - 1, Y2 - 1, C_LGRAY, C_DGRAY);
+  End;
+End;
+
+{ jauge horizontale }
+Procedure Gauge(X1, Y1, X2, Y2, V, M, C : LongInt);
+Var W : LongInt;
+Begin
+  Rect(X1, Y1, X2, Y2, C_WHITE);
+  Bevel(X1 - 1, Y1 - 1, X2 + 1, Y2 + 1, C_DGRAY, C_WHITE);
+  If M <= 0 Then M := 1;
+  W := (X2 - X1 + 1) * Clamp(V, 0, M) Div M;
+  If W > 0 Then Rect(X1, Y1, X1 + W - 1, Y2, C);
+End;
+
+{ ==================================================================== }
+{ Partie 5 : tables du jeu                                              }
+{ ==================================================================== }
+
+Const
+  MV = 30;                       { un point de deplacement = 30 unites }
+
+  { ---- terrains (rendements de base du cahier) ---- }
+  T_OCEAN = 0; T_COAST = 1; T_LAKE = 2; T_GRASS = 3; T_PLAINS = 4; T_DESERT = 5; T_TUNDRA = 6; T_SNOW = 7;
+  NTER = 8;
+  TerName : Array[0..NTER - 1] Of String[10] = ('Oc'#130'an', 'C'#147'te', 'Lac', 'Prairie', 'Plaine', 'D'#130'sert',
+    'Toundra', 'Neige');
+  TerFood : Array[0..NTER - 1] Of LongInt = (1, 1, 2, 2, 1, 0, 1, 0);
+  TerProd : Array[0..NTER - 1] Of LongInt = (0, 0, 0, 0, 1, 0, 0, 0);
+  TerGold : Array[0..NTER - 1] Of LongInt = (0, 1, 1, 0, 0, 0, 0, 0);
+
+  { relief }
+  E_FLAT = 0; E_HILL = 1; E_MOUNT = 2;
+
+  { ---- caracteristiques ---- }
+  F_NONE = 0; F_FOREST = 1; F_JUNGLE = 2; F_MARSH = 3; F_OASIS = 4; F_FLOOD = 5; F_ICE = 6; F_ATOLL = 7;
+  F_NW = 8;                      { premiere merveille naturelle }
+  NNW = 8;
+  NFEAT = 16;
+  FeatName : Array[0..NFEAT - 1] Of String[24] = ('', 'For'#136't', 'Jungle', 'Marais', 'Oasis',
+    'Plaine inondable', 'Glace', 'Atoll', 'Mont Fuji', 'Kilimandjaro', 'Uluru', 'Grand Canyon',
+    'Grande Barri'#138're', 'Geyser Old Faithful', 'Rocher de Gibraltar', 'Chutes Victoria');
+  { rendements des merveilles naturelles : nourriture, production, or, science, culture, foi, bonheur }
+  NWYield : Array[0..NNW - 1, 0..6] Of LongInt = (
+    (0, 0, 1, 0, 3, 2, 1), (0, 2, 0, 1, 1, 2, 1), (1, 0, 0, 0, 2, 3, 1), (0, 0, 2, 3, 1, 0, 1),
+    (3, 0, 1, 2, 0, 0, 1), (0, 0, 1, 4, 0, 0, 1), (0, 2, 3, 0, 0, 0, 1), (2, 0, 1, 0, 2, 1, 1));
+
+  { ---- ressources ---- }
+  RK_BONUS = 0; RK_STRAT = 1; RK_LUX = 2;
+  R_NONE = 0; RS_WHEAT = 1; RS_FISH = 2; RS_CATTLE = 3; RS_SHEEP = 4; RS_DEER = 5; RS_BANANA = 6; RS_STONE = 7;
+  RS_IRON = 8; RS_HORSE = 9; RS_COAL = 10; RS_OIL = 11; RS_ALU = 12; RS_URAN = 13;
+  RS_GOLD = 14; RS_SILVER = 15; RS_GEMS = 16; RS_SILK = 17; RS_SPICE = 18; RS_WINE = 19; RS_COTTON = 20;
+  RS_IVORY = 21; RS_SUGAR = 22; RS_SALT = 23; RS_MARBLE = 24; RS_COPPER = 25; RS_COCOA = 26; RS_CITRUS = 27;
+  RS_PEARL = 28;
+  NRES = 29;
+  ResName : Array[0..NRES - 1] Of String[12] = ('', 'Bl'#130, 'Poissons', 'B'#130'tail', 'Moutons', 'Cerfs',
+    'Bananes', 'Pierre', 'Fer', 'Chevaux', 'Charbon', 'P'#130'trole', 'Aluminium', 'Uranium', 'Or', 'Argent',
+    'Diamants', 'Soie', #144'pices', 'Vin', 'Coton', 'Ivoire', 'Sucre', 'Sel', 'Marbre', 'Cuivre', 'Cacao',
+    'Agrumes', 'Perles');
+  ResKind : Array[0..NRES - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2);
+  ResFood : Array[0..NRES - 1] Of LongInt = (0, 1, 2, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 1, 0);
+  ResProd : Array[0..NRES - 1] Of LongInt = (0, 0, 0, 1, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  ResGold : Array[0..NRES - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    2, 1, 2, 2, 2, 2, 2, 2, 2, 1, 2, 2, 1, 1, 2);
+  { terrains admis : bits 0 ocean 1 cote 2 lac 3 prairie 4 plaine 5 desert 6 toundra 7 neige
+    8 colline 9 foret 10 jungle 11 marais 12 plaine inondable }
+  ResTerr : Array[0..NRES - 1] Of LongInt = (0, $1010, $0006, $0008, $0118, $0240, $0400, $0038,
+    $0178, $0058, $0118, $0860, $0170, $0F00,
+    $0130, $0160, $0560, $0200, $0600, $0018, $0038, $0018, $1800, $0070, $0138, $0138, $0600, $0418, $0002);
+  { technologie qui revele la ressource (-1 : visible) }
+  ResTech : Array[0..NRES - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, 11, 2, 41, 49, 47, 60,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+
+  { ---- amenagements ---- }
+  I_NONE = 0; I_FARM = 1; I_MINE = 2; I_PASTURE = 3; I_PLANT = 4; I_CAMP = 5; I_QUARRY = 6; I_TPOST = 7;
+  I_OIL = 8; I_LUMBER = 9; I_FORT = 10; I_FISH = 11; I_BARBCAMP = 12; I_RUINS = 13;
+  I_ACADEMY = 14; I_MANUF = 15; I_CUSTOMS = 16; I_CITADEL = 17; I_LANDMARK = 18; I_HOLY = 19;
+  NIMP = 20;
+  ImpName : Array[0..NIMP - 1] Of String[22] = ('', 'Ferme', 'Mine', 'P'#131'turage', 'Plantation', 'Campement',
+    'Carri'#138're', 'Comptoir commercial', 'Puits de p'#130'trole', 'Scierie', 'Fort', 'Bateaux de p'#136'che',
+    'Campement barbare', 'Vestiges anciens', 'Acad'#130'mie', 'Manufacture', 'Douane', 'Citadelle',
+    'Monument historique', 'Lieu saint');
+  ImpFood : Array[0..NIMP - 1] Of LongInt = (0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0);
+  ImpProd : Array[0..NIMP - 1] Of LongInt = (0, 0, 1, 1, 0, 0, 1, 0, 1, 1, 0, 0, 0, 0, 0, 4, 0, 0, 0, 0);
+  ImpGold : Array[0..NIMP - 1] Of LongInt = (0, 0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 3, 0);
+  ImpTech : Array[0..NIMP - 1] Of LongInt = (-1, 0, 4, 2, 6, 8, 10, 8, 49, 15, 23, 5, -1, -1, -1, -1, -1, -1, -1, -1);
+  ImpTurns : Array[0..NIMP - 1] Of LongInt = (0, 6, 6, 5, 6, 5, 6, 5, 7, 6, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  { amenagement qui exploite chaque ressource }
+  ResImp : Array[0..NRES - 1] Of LongInt = (0, I_FARM, I_FISH, I_PASTURE, I_PASTURE, I_CAMP, I_PLANT, I_QUARRY,
+    I_MINE, I_PASTURE, I_MINE, I_OIL, I_MINE, I_MINE, I_MINE, I_MINE, I_MINE, I_PLANT, I_PLANT, I_PLANT, I_PLANT,
+    I_CAMP, I_PLANT, I_MINE, I_QUARRY, I_MINE, I_PLANT, I_PLANT, I_FISH);
+
+  { ---- technologies (8 eres) ---- }
+  TK_AGRI = 0; TK_POTT = 1; TK_ELEV = 2; TK_ARCH = 3; TK_MINE = 4; TK_SAIL = 5; TK_CALE = 6; TK_WRIT = 7;
+  TK_TRAP = 8; TK_WHEL = 9; TK_MASO = 10; TK_BRON = 11; TK_OPTI = 12; TK_HORS = 13; TK_MATH = 14; TK_CONS = 15;
+  TK_PHIL = 16; TK_MONN = 17; TK_IRON = 18; TK_DRAM = 19; TK_THEO = 20; TK_CIVS = 21; TK_EDUC = 22; TK_ENGI = 23;
+  TK_MECA = 24; TK_CHIV = 25; TK_STEE = 26; TK_COMP = 27; TK_GUIL = 28; TK_ASTR = 29; TK_IMPR = 30; TK_POUD = 31;
+  TK_BANQ = 32; TK_ACOU = 33; TK_NAVI = 34; TK_PHYS = 35; TK_METL = 36; TK_ECON = 37; TK_CHIM = 38; TK_ARCE = 39;
+  TK_SCIT = 40; TK_INDU = 41; TK_RIFL = 42; TK_VAPE = 43; TK_CHFE = 44; TK_MILS = 45; TK_FERT = 46; TK_ELEC = 47;
+  TK_DYNA = 48; TK_BIOL = 49; TK_RADI = 50; TK_REFR = 51; TK_REPL = 52; TK_CMBU = 53; TK_AVIA = 54; TK_TELE = 55;
+  TK_PLAS = 56; TK_PENI = 57; TK_ELTR = 58; TK_RADA = 59; TK_ATOM = 60; TK_FISS = 61; TK_FUSE = 62; TK_COMB = 63;
+  TK_ECOL = 64; TK_ORDI = 65; TK_ROBO = 66; TK_SATE = 67; TK_LASE = 68; TK_MOBI = 69; TK_NANO = 70; TK_MOND = 71;
+  TK_PART = 72; TK_FUTU = 73;
+  NTECH = 74;
+  TechName : Array[0..NTECH - 1] Of String[26] = ('Agriculture', 'Poterie', #144'levage', 'Tir '#133' l''arc',
+    'Exploitation mini'#138're', 'Navigation '#133' voile', 'Calendrier', #144'criture', 'Pi'#130'geage', 'Roue',
+    'Ma'#135'onnerie', 'Travail du bronze', 'Optique', #144'quitation', 'Math'#130'matiques', 'Construction',
+    'Philosophie', 'Monnaie', 'Travail du fer', 'Th'#130#131'tre et po'#130'sie', 'Th'#130'ologie',
+    'Administration', #144'ducation', 'Ing'#130'nierie', 'M'#130'canique', 'Chevalerie', 'Acier', 'Boussole',
+    'Guildes', 'Astronomie', 'Imprimerie', 'Poudre '#133' canon', 'Banque', 'Acoustique', 'Navigation',
+    'Physique', 'M'#130'tallurgie', #144'conomie', 'Chimie', 'Arch'#130'ologie', 'Th'#130'orie scientifique',
+    'Industrialisation', 'Rayures', 'Machine '#133' vapeur', 'Chemin de fer', 'Science militaire', 'Engrais',
+    #144'lectricit'#130, 'Dynamite', 'Biologie', 'Radio', 'R'#130'frig'#130'ration', 'Pi'#138'ces interchangeables',
+    'Moteur '#133' combustion', 'Aviation', 'T'#130'l'#130'graphe', 'Plastiques', 'P'#130'nicilline',
+    #144'lectronique', 'Radar', 'Th'#130'orie atomique', 'Fission nucl'#130'aire', 'Fus'#130'es',
+    'Armes combin'#130'es', #144'cologie', 'Informatique', 'Robotique', 'Satellites', 'Lasers',
+    'Tactique mobile', 'Nanotechnologie', 'Mondialisation', 'Physique des particules', 'Technologie future');
+  TechEra : Array[0..NTECH - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1,
+    2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4,
+    5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 6, 6, 6, 6, 6, 7, 7, 7, 7, 7, 7, 7, 7, 7);
+  TPre1 : Array[0..NTECH - 1] Of LongInt = (-1, 0, 0, 0, 0, 1, 1, 1, 2, 2, 4, 4, 5, 9, 9, 10, 7, 11, 11, 7,
+    16, 16, 20, 14, 23, 13, 18, 12, 17, 27, 24, 26, 28, 22, 29, 30, 31, 32, 31, 33, 33, 37, 36, 41, 43, 37, 38, 40, 38,
+    39, 47, 47, 44, 52, 53, 47, 51, 49, 50, 54, 58, 60, 59, 56, 56, 60, 65, 62, 65, 65, 66, 67, 68, 70);
+  TPre2 : Array[0..NTECH - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 3, 9, 6, -1, -1, -1,
+    19, 8, 21, 15, -1, 21, -1, 14, -1, 22, 20, 24, 25, -1, -1, 29, 35, 30, -1, 37, 35, 36, 34, 40, -1, 38, 40, 36, 42,
+    40, -1, 49, 47, 48, -1, -1, 53, 51, 55, 58, 49, 59, -1, 59, 57, 63, 62, 65, 61, 63, 68, 65, 67, 72);
+  TPre3 : Array[0..NTECH - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 71);
+  EraName : Array[0..7] Of String[14] = ('Antiquit'#130, 'Classique', 'Moyen '#131'ge', 'Renaissance',
+    'Industrielle', 'Moderne', 'Atomique', 'Information');
+  { cout de base selon la profondeur dans l'arbre }
+  TechDepthCost : Array[0..15] Of LongInt = (20, 35, 55, 85, 120, 175, 275, 380, 485, 650, 850, 1150, 1500, 1900,
+    2400, 3000);
+
+  { ---- unites ---- }
+  UC_CIVIL = 0; UC_RECON = 1; UC_MELEE = 2; UC_RANGED = 3; UC_MOUNTED = 4; UC_SIEGE = 5; UC_ARMOR = 6;
+  UC_NAVM = 7; UC_NAVR = 8; UC_SPEAR = 9; UC_MRANGED = 10; UC_GUN = 11;
+  UF_FOUND = 1; UF_WORK = 2; UF_SEA = 4; UF_COAST = 8; UF_TWICE = 16; UF_IGNTER = 32; UF_SIGHT = 64;
+  UF_TRADE = 128; UF_RELIG = 256; UF_GREAT = 512; UF_NOMELEE = 1024;
+  { figures (dessins) }
+  FG_SETTLER = 0; FG_WORKER = 1; FG_WORKBOAT = 2; FG_CARAVAN = 3; FG_CARGO = 4; FG_MISSION = 5; FG_INQUIS = 6;
+  FG_ARCHEO = 7; FG_GREAT = 8; FG_SCOUT = 9; FG_WARRIOR = 10; FG_ARCHER = 11; FG_SPEAR = 12; FG_CHARIOT = 13;
+  FG_TRIREME = 14; FG_SWORD = 15; FG_HORSEMAN = 16; FG_CATAPULT = 17; FG_GALLEY = 18; FG_PIKE = 19; FG_XBOW = 20;
+  FG_KNIGHT = 21; FG_MAA = 22; FG_TREBUCHET = 23; FG_GALLEASS = 24; FG_CARAVEL = 25; FG_MUSKET = 26;
+  FG_CANNON = 27; FG_LANCER = 28; FG_FRIGATE = 29; FG_RIFLE = 30; FG_CAVALRY = 31; FG_ARTILLERY = 32;
+  FG_GATLING = 33; FG_IRONCLAD = 34; FG_INFANTRY = 35; FG_MG = 36; FG_LANDSHIP = 37; FG_DESTROYER = 38;
+  FG_BATTLESHIP = 39; FG_TANK = 40; FG_ROCKET = 41; FG_MECH = 42; FG_SUB = 43; FG_MTANK = 44; FG_ROBOT = 45;
+  FG_ELEPHANT = 46; FG_CAMEL = 47; FG_LEGION = 48; FG_HOPLITE = 49; FG_SAMURAI = 50; FG_KESHIK = 51;
+  FG_SHIPLINE = 52; FG_MINUTE = 53; FG_TERCIO = 54; FG_COSSACK = 55; FG_GALLEON = 56; FG_CRUISER = 57;
+  FG_CARRIER = 58; FG_NUKESUB = 59; FG_MISSILE = 60; FG_TRANSPORT = 61;
+  NFIG = 62;
+  U_SETTLER = 0; U_WORKER = 1; U_WORKBOAT = 2; U_CARAVAN = 3; U_CARGO = 4; U_MISSION = 5; U_INQUIS = 6;
+  U_ARCHEO = 7; U_GREAT = 8; U_SCOUT = 9; U_WARRIOR = 10; U_ARCHER = 11; U_SPEAR = 12; U_CHARIOT = 13;
+  U_TRIREME = 14; U_SWORD = 15; U_HORSE = 16; U_CATAPULT = 17; U_GALLEY = 18; U_PIKE = 19; U_XBOW = 20;
+  U_KNIGHT = 21; U_MAA = 22; U_TREBUCHET = 23; U_GALLEASS = 24; U_CARAVEL = 25; U_MUSKET = 26; U_CANNON = 27;
+  U_LANCER = 28; U_FRIGATE = 29; U_RIFLE = 30; U_CAVALRY = 31; U_ARTILLERY = 32; U_GATLING = 33;
+  U_IRONCLAD = 34; U_INFANTRY = 35; U_MG = 36; U_LANDSHIP = 37; U_DESTROYER = 38; U_BATTLESHIP = 39;
+  U_TANK = 40; U_ROCKET = 41; U_MECH = 42; U_SUB = 43; U_MTANK = 44; U_ROBOT = 45;
+  NUT = 72;
+  U_GALLEON = 66; U_CRUISER = 67; U_CARRIER = 68; U_NUKESUB = 69; U_MISSILE = 70; U_TRANSPORT = 71;
+  UName : Array[0..NUT - 1] Of String[26] = ('Colon', 'Ouvrier', 'Bateau de travail', 'Caravane',
+    'Navire cargo', 'Missionnaire', 'Inquisiteur', 'Arch'#130'ologue', 'Personnage illustre', #144'claireur',
+    'Guerrier', 'Archer', 'Lancier', 'Char archer', 'Trir'#138'me', #144'p'#130'iste', 'Cavalier', 'Catapulte',
+    'Gal'#138're', 'Piquier', 'Arbal'#130'trier', 'Chevalier', 'Homme d''armes', 'Tr'#130'buchet',
+    'Gal'#130'asse', 'Caravelle', 'Mousquetaire', 'Canon', 'Lancier '#133' cheval', 'Fr'#130'gate', 'Fusilier',
+    'Cavalerie', 'Artillerie', 'Gatling', 'Cuirass'#130' blind'#130, 'Infanterie', 'Mitrailleuse',
+    'Char d''assaut', 'Destroyer', 'Cuirass'#130, 'Char de combat', 'Artillerie fus'#130'e',
+    'Infanterie m'#130'canis'#130'e', 'Sous-marin', 'Char moderne', 'Robot de combat g'#130'ant',
+    'L'#130'gionnaire', 'Baliste', 'Char de guerre', 'Hoplite', 'Cavalier compagnon', 'Mousquetaire royal',
+    'Lansquenet', 'Panzer', 'Archer long', 'Navire de ligne', 'Cosaque', 'Arbal'#138'te '#133' r'#130'p'#130'tition',
+    'Samoura'#139, #144'l'#130'phant de guerre', 'Keshik', 'Minuteman', 'Chamelier', 'Arc babylonien', 'Tercio',
+    'Conquistador', 'Galion', 'Croiseur', 'Porte-avions', 'Sous-marin nucl'#130'aire', 'Croiseur lance-missiles', 'Transport');
+  UClass : Array[0..NUT - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 9, 10, 7, 2, 4, 5, 8, 9, 3, 4, 2, 5,
+    8, 7, 11, 5, 4, 8, 11, 4, 5, 3, 7, 11, 3, 6, 7, 8, 6, 5, 11, 8, 6, 6,
+    2, 5, 10, 9, 4, 11, 9, 6, 3, 7, 4, 3, 2, 10, 10, 11, 10, 3, 11, 4, 7, 8, 8, 8, 8, 0);
+  UStr : Array[0..NUT - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 8, 5, 11, 6, 10, 14, 12, 7, 10, 16, 13, 20, 21,
+    12, 16, 20, 24, 14, 25, 25, 34, 34, 21, 30, 45, 70, 60, 70, 55, 55, 85, 45, 83, 35, 100, 150,
+    17, 8, 6, 13, 14, 28, 16, 90, 13, 35, 36, 13, 21, 9, 15, 24, 21, 6, 26, 20, 24, 45, 50, 50, 80, 0);
+  URng : Array[0..NUT - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 10, 0, 0, 0, 8, 16, 0, 18, 0, 0,
+    14, 17, 0, 0, 20, 0, 28, 0, 0, 28, 30, 0, 0, 60, 0, 0, 65, 0, 60, 0, 60, 0, 0,
+    0, 10, 10, 0, 0, 0, 0, 0, 18, 0, 0, 14, 0, 11, 16, 0, 17, 9, 0, 0, 0, 50, 60, 85, 100, 0);
+  URange : Array[0..NUT - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 2, 0, 0, 0, 2, 2, 0, 2, 0, 0,
+    2, 2, 0, 0, 2, 0, 2, 0, 0, 3, 1, 0, 0, 1, 0, 0, 3, 0, 3, 0, 3, 0, 0,
+    0, 2, 2, 0, 0, 0, 0, 0, 3, 0, 0, 2, 0, 2, 2, 0, 2, 2, 0, 0, 0, 2, 4, 3, 3, 0);
+  UMove : Array[0..NUT - 1] Of LongInt = (2, 2, 4, 2, 4, 4, 3, 4, 2, 2, 2, 2, 2, 4, 4, 2, 4, 2, 4, 2, 2, 4, 2,
+    2, 3, 4, 2, 2, 4, 5, 2, 4, 2, 2, 4, 2, 2, 5, 6, 5, 5, 3, 3, 5, 5, 5,
+    2, 2, 5, 2, 5, 2, 3, 6, 2, 5, 4, 2, 2, 3, 5, 2, 5, 2, 2, 5, 4, 5, 5, 6, 6, 5);
+  UCost : Array[0..NUT - 1] Of LongInt = (106, 70, 56, 75, 100, 200, 150, 200, 0, 25, 40, 40, 56, 56, 45, 75, 75,
+    75, 75, 90, 120, 120, 120, 120, 100, 120, 150, 185, 185, 185, 225, 225, 250, 225, 250, 320, 350, 350,
+    380, 375, 375, 425, 375, 325, 425, 600,
+    75, 75, 56, 56, 75, 150, 90, 375, 120, 185, 225, 120, 120, 56, 120, 150, 120, 40, 150, 120, 150, 300, 400, 450, 475, 150);
+  UTech : Array[0..NUT - 1] Of LongInt = (-1, -1, 5, 2, 5, -2, -2, 39, -2, -1, -1, 3, 11, 9, 5, 18, 13, 14, 12,
+    21, 24, 25, 26, 23, 27, 29, 31, 38, 36, 34, 42, 45, 48, 41, 43, 52, 52, 53, 53, 58, 63, 62, 69, 51, 68, 70,
+    18, 14, 9, 11, 13, 31, 21, 63, 24, 34, 45, 24, 26, 9, 25, 31, 25, 3, 31, 25, 34, 47, 59, 61, 65, 53);
+  URes : Array[0..NUT - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9, 0, 8, 9, 8, 0, 0, 0, 9, 8, 8,
+    0, 0, 0, 0, 9, 8, 0, 9, 0, 0, 10, 0, 0, 11, 11, 11, 11, 12, 0, 0, 12, 13,
+    8, 8, 0, 0, 9, 0, 0, 11, 0, 8, 9, 0, 8, 0, 9, 0, 9, 0, 0, 9, 0, 10, 11, 13, 12, 0);
+  UUpg : Array[0..NUT - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 15, 20, 19, 21, 25, 22, 21, 23, 24, 26, 33, 28, 26, 27, 29, 66, 30,
+    32, 31, 67, 35, 37, 41, 36, 38, 42, -1, 40, -1, 70, 44, -1, -1, 69, -1, -1, 22, 23, 21, 19, 21, 30, 26,
+    44, 33, 67, 37, 33, 26, 21, 28, 30, 28, 20, 30, 28, 34, 39, -1, -1, -1, -1);
+  UFig : Array[0..NUT - 1] Of LongInt = (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20,
+    21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45,
+    48, 17, 13, 49, 16, 26, 19, 40, 11, 52, 55, 20, 50, 46, 51, 53, 47, 11, 54, 21, 56, 57, 58, 59, 60, 61);
+  UFlags : Array[0..NUT - 1] Of LongInt = (1, 2, 6, 128, 132, 256, 256, 0, 512, 32, 0, 0, 0, 0, 12, 0, 0, 0, 12,
+    0, 0, 0, 0, 0, 4, 4, 0, 0, 0, 4, 0, 0, 0, 0, 4, 0, 0, 0, 4, 4, 0, 0, 0, 4, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 16, 0, 0, 0, 32, 0, 0, 0, 64, 4, 4, 4, 4, 4, 4);
+  { civilisation proprietaire d'une unite exclusive et unite remplacee }
+  UCiv : Array[0..NUT - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    0, 0, 1, 2, 2, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 14, -1, -1, -1, -1, -1, -1);
+  URepl : Array[0..NUT - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    15, 17, 13, 12, 16, 26, 19, 40, 20, 29, 31, 20, 22, 13, 21, 26, 21, 11, 26, 21, -1, -1, -1, -1, -1, -1);
+
+  { ---- batiments et merveilles ---- }
+  BF_WORLD = 1; BF_NAT = 2; BF_COAST = 4; BF_RIVER = 8; BF_CAPITAL = 16; BF_SCIPOP = 32; BF_SEAFOOD = 64;
+  BF_SEAPROD = 128; BF_NOBUILD = 256;
+  B_PALACE = 0; B_MONUMENT = 1; B_GRANARY = 2; B_SHRINE = 3; B_BARRACKS = 4; B_LIBRARY = 5; B_WALLS = 6;
+  B_STABLE = 7; B_LIGHTHOUSE = 8; B_WATERMILL = 9; B_TEMPLE = 10; B_MARKET = 11; B_COLOSSEUM = 12;
+  B_AQUEDUCT = 13; B_WORKSHOP = 14; B_UNIVERSITY = 15; B_CASTLE = 16; B_GARDEN = 17; B_HARBOR = 18;
+  B_BANK = 19; B_OPERA = 20; B_ARMORY = 21; B_SCHOOL = 22; B_HOSPITAL = 23; B_FACTORY = 24; B_ARSENAL = 25;
+  B_MUSEUM = 26; B_STADIUM = 27; B_STOCK = 28; B_RADIO = 29; B_AIRPORT = 30; B_MILBASE = 31; B_SHELTER = 32;
+  B_NUCLEAR = 33; B_SOLAR = 34; B_LAB = 35; B_POLICE = 36; B_SPACEF = 37;
+  B_FIRSTWONDER = 52;
+  NBLD = 67;
+  BName : Array[0..NBLD - 1] Of String[26] = ('Palais', 'Monument', 'Grenier', 'Sanctuaire', 'Caserne',
+    'Biblioth'#138'que', 'Remparts', #144'curie', 'Phare', 'Moulin '#133' eau', 'Temple', 'March'#130, 'Colis'#130'e',
+    'Aqueduc', 'Atelier', 'Universit'#130, 'Ch'#131'teau', 'Jardin', 'Port', 'Banque', 'Op'#130'ra', 'Armurerie',
+    #144'cole publique', 'H'#147'pital', 'Usine', 'Arsenal', 'Mus'#130'e', 'Stade', 'Bourse', 'Tour de radio',
+    'A'#130'roport', 'Base militaire', 'Abri antia'#130'rien', 'Centrale nucl'#130'aire', 'Centrale solaire',
+    'Laboratoire de recherche', 'Commissariat', 'Usine spatiale',
+    'Tombeau royal', 'Salon', 'Krepost', 'Pavillon des lettr'#130's', 'Dojo', 'Fort moghol', 'Camp de yourtes',
+    'Gratte-ciel', 'Bazar', 'Mur d''Ishtar',
+    'Coll'#138'ge national', #144'pop'#130'e h'#130'ro'#139'que', 'Compagnie des Indes', 'Cirque Maxime',
+    'Pyramides', 'Stonehenge', 'Grande Biblioth'#138'que', 'Jardins suspendus', 'Colosse', 'Grand Phare',
+    'Grande Muraille', 'Notre-Dame', 'Machu Picchu', 'Taj Mahal', 'Tour Eiffel', 'Statue de la Libert'#130,
+    'Big Ben', 'Broadway', 'T'#130'lescope Hubble');
+  BCost : Array[0..NBLD - 1] Of LongInt = (0, 40, 60, 40, 75, 75, 75, 100, 75, 75, 100, 100, 100, 100, 120, 160,
+    160, 120, 120, 200, 200, 160, 300, 360, 300, 300, 350, 450, 450, 600, 450, 450, 300, 600, 600, 600, 450, 600,
+    100, 200, 75, 75, 75, 160, 100, 450, 100, 75,
+    125, 125, 200, 150,
+    185, 185, 185, 185, 185, 185, 185, 435, 435, 625, 1250, 1250, 1250, 1250, 2250);
+  BUpk : Array[0..NBLD - 1] Of LongInt = (0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 0, 1, 1, 2, 3, 0, 2, 2, 0, 2, 1, 3, 2,
+    3, 0, 3, 2, 3, 3, 5, 0, 1, 3, 3, 3, 3, 3,
+    0, 2, 1, 1, 1, 0, 1, 3, 0, 1,
+    0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  BTech : Array[0..NBLD - 1] Of LongInt = (-2, -1, 1, 1, 11, 7, 10, 13, 5, 9, 16, 17, 15, 23, 28, 22, 25, 20, 27,
+    32, 33, 26, 40, 49, 41, 44, 39, 51, 47, 50, 59, 55, 55, 61, 64, 65, 58, 66,
+    16, 33, 11, 7, 11, 25, 13, 47, 17, 10,
+    7, 11, 32, 15,
+    10, 6, 7, 14, 11, 12, 15, 20, 28, 32, 41, 47, 37, 50, 67);
+  BFlags : Array[0..NBLD - 1] Of LongInt = (272, 0, 0, 0, 0, 32, 0, 0, 68, 8, 0, 0, 0, 0, 0, 0, 0, 0, 132, 0, 0, 0,
+    32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 32, 0, 0, 0, 0, 0, 0,
+    2, 2, 2, 2,
+    1, 1, 1, 1, 5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+  BPre : Array[0..NBLD - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 5, 6, -1, -1,
+    11, -1, 4, 15, -1, 14, 16, -1, -1, 19, -1, -1, 25, -1, 24, 24, 22, -1, 24,
+    -1, -1, -1, -1, -1, 6, -1, 19, -1, -1,
+    5, 4, 11, 12,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+  BRes : Array[0..NBLD - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    10, 0, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 12,
+    0, 0, 0, 0, 0, 0, 9, 0, 0, 0,
+    0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  BCiv : Array[0..NBLD - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    1, 3, 6, 7, 8, 9, 10, 11, 12, 13,
+    -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+  BRepl : Array[0..NBLD - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    10, 20, 4, 5, 4, 16, 7, 28, 11, 6,
+    -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+  { effets : nourriture, production, or, science, culture, foi, bonheur }
+  BYield : Array[0..NBLD - 1, 0..6] Of LongInt = (
+    (0, 3, 3, 3, 1, 0, 0), (0, 0, 0, 0, 2, 0, 0), (2, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 1, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 1, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (2, 1, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 2, 1), (0, 0, 2, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 3), (0, 0, 0, 0, 0, 0, 0), (0, 2, 0, 0, 0, 0, 0), (0, 0, 0, 2, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 1, 0, 1), (0, 0, 0, 0, 0, 0, 0), (0, 0, 2, 0, 0, 0, 0),
+    (0, 0, 0, 0, 3, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 3, 0, 0, 0), (5, 0, 0, 0, 0, 0, 0),
+    (0, 4, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 5, 0, 0), (0, 0, 0, 0, 0, 0, 4),
+    (0, 0, 3, 0, 0, 0, 0), (0, 0, 0, 0, 3, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 5, 0, 0, 0, 0, 0), (0, 5, 0, 0, 0, 0, 0), (0, 0, 0, 4, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 2), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 2, 2), (0, 0, 0, 0, 5, 0, 0), (0, 0, 0, 0, 1, 0, 0), (0, 0, 2, 1, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 2, 0, 0), (0, 2, 0, 0, 0, 0, 0), (0, 2, 4, 0, 0, 0, 0),
+    (0, 0, 2, 0, 0, 0, 1), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 3, 0, 0, 0), (0, 0, 0, 0, 1, 0, 0), (0, 0, 4, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 5),
+    (0, 2, 0, 0, 2, 0, 0), (0, 0, 0, 0, 1, 5, 0), (0, 0, 0, 3, 1, 0, 0), (6, 0, 0, 0, 1, 0, 0),
+    (0, 0, 3, 0, 1, 0, 0), (1, 0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0, 10),
+    (0, 0, 4, 0, 1, 0, 0), (0, 0, 0, 0, 2, 0, 4), (0, 0, 0, 0, 2, 0, 4), (0, 5, 0, 0, 2, 0, 0),
+    (0, 0, 4, 0, 2, 0, 0), (0, 0, 0, 0, 6, 0, 0), (0, 0, 0, 6, 2, 0, 0));
+  { pourcentages : production, or, science, culture ; defense (dixiemes), points de vie, experience }
+  BPct : Array[0..NBLD - 1, 0..6] Of LongInt = (
+    (0, 0, 0, 0, 25, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 15), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 50, 50, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 25, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (10, 0, 0, 0, 0, 0, 0), (0, 0, 33, 0, 0, 0, 0),
+    (0, 0, 0, 0, 75, 25, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 25, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 15), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
+    (25, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 90, 25, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 25, 0, 0, 0, 0, 0), (0, 0, 0, 33, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 120, 25, 0),
+    (0, 0, 0, 0, 0, 0, 0), (15, 0, 0, 0, 0, 0, 0), (15, 0, 0, 0, 0, 0, 0), (0, 0, 50, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 20, 0, 15), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 25), (0, 0, 0, 0, 75, 25, 0), (0, 0, 0, 0, 0, 0, 0), (0, 33, 0, 0, 0, 0, 0),
+    (0, 25, 0, 0, 0, 0, 0), (0, 0, 0, 0, 60, 100, 0),
+    (0, 0, 50, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 15), (0, 15, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 50, 50, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 25, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 50, 0, 0, 0, 0));
+  BIDX_FOOD = 0; BIDX_PROD = 1; BIDX_GOLD = 2; BIDX_SCI = 3; BIDX_CULT = 4; BIDX_FAITH = 5; BIDX_HAPPY = 6;
+  BPC_PROD = 0; BPC_GOLD = 1; BPC_SCI = 2; BPC_CULT = 3; BPC_DEF = 4; BPC_HP = 5; BPC_XP = 6;
+
+  { ---- civilisations ---- }
+  NCIV = 15;
+  CivName : Array[0..NCIV - 1] Of String[12] = ('Rome', #144'gypte', 'Gr'#138'ce', 'France', 'Allemagne',
+    'Angleterre', 'Russie', 'Chine', 'Japon', 'Inde', 'Mongolie', #144'tats-Unis', 'Arabie', 'Babylone', 'Espagne');
+  CivAdj : Array[0..NCIV - 1] Of String[12] = ('romain', #130'gyptien', 'grec', 'fran'#135'ais', 'allemand',
+    'anglais', 'russe', 'chinois', 'japonais', 'indien', 'mongol', 'am'#130'ricain', 'arabe', 'babylonien',
+    'espagnol');
+  CivLeader : Array[0..NCIV - 1] Of String[20] = ('Auguste', 'Rams'#138's II', 'Alexandre', 'Napol'#130'on',
+    'Bismarck', #144'lisabeth I'#138're', 'Catherine II', 'Wu Zetian', 'Oda Nobunaga', 'Gandhi', 'Gengis Khan',
+    'George Washington', 'Haroun al-Rachid', 'Nabuchodonosor II', 'Isabelle');
+  CivC1 : Array[0..NCIV - 1] Of LongInt = (19, 16, 21, 18, 15, 17, 24, 22, 2, 20, 23, 12, 9, 5, 25);
+  CivC2 : Array[0..NCIV - 1] Of LongInt = (16, 18, 2, 2, 0, 2, 0, 2, 17, 22, 16, 2, 2, 18, 16);
+  CivAbil : Array[0..NCIV - 1] Of String[26] = ('Routes de l''Empire', 'B'#131'tisseurs du Nil',
+    'Ligue hell'#130'nique', 'Rayonnement des arts', 'Discipline prussienne', 'Ma'#140'tresse des mers',
+    'Immensit'#130' russe', 'Art de la guerre', 'Voie du guerrier', 'Multitude', 'Cavaliers des steppes',
+    'Fronti'#138're sans fin', 'Route des caravanes', 'Savoir de Sumer', 'Conqu'#136'te du Nouveau Monde');
+  CivAbilT : Array[0..NCIV - 1] Of String[90] = (
+    '+20% de production des b'#131'timents dans les villes reli'#130'es '#133' la capitale.',
+    '+25% de production pour les merveilles.',
+    'L''influence aupr'#138's des cit'#130's-'#144'tats baisse deux fois moins vite.',
+    '+25% de culture dans les villes jusqu'#133' l'''#138're industrielle.',
+    '-25% d''entretien des unit'#130's ; un campement barbare d'#130'truit peut rallier ses guerriers.',
+    '+1 d'#130'placement et +1 vision pour les navires.',
+    'Ressources strat'#130'giques doubl'#130'es ; +1 production sur ces cases.',
+    '+15% de force pour les unit'#130's terrestres pr'#138's d''une ville amie.',
+    'Les unit'#130's bless'#130'es combattent '#133' pleine force.',
+    'Moiti'#130' moins de m'#130'contentement d'#251' '#133' la population.',
+    '+1 d'#130'placement pour les unit'#130's mont'#130'es.',
+    '+1 vision pour toutes les unit'#130's ; achat de cases moins cher.',
+    '+2 or par route commerciale ; les luxes donnent +1 bonheur.',
+    'Un savant offert avec l'''#130'criture ; +10% de science.',
+    'Or et culture doubl'#130's pour la d'#130'couverte des merveilles naturelles.');
+  { personnalite de l'IA : agressivite, expansion, science, merveilles (0 a 10) }
+  CivAI : Array[0..NCIV - 1, 0..3] Of LongInt = (
+    (7, 7, 5, 6), (4, 5, 5, 10), (6, 5, 6, 5), (6, 6, 5, 7), (8, 6, 6, 4), (6, 7, 6, 5), (6, 8, 5, 5),
+    (7, 6, 7, 5), (9, 5, 4, 4), (2, 6, 7, 7), (10, 6, 3, 3), (5, 9, 6, 5), (5, 7, 6, 6), (4, 5, 10, 6),
+    (7, 8, 4, 5));
+  NCITYN = 12;
+  CityNames : Array[0..NCIV * NCITYN - 1] Of String[18] = (
+    'Rome', 'Antium', 'Cumes', 'N'#130'apolis', 'Ravenne', 'Arretium', 'Mediolanum', 'Arpinum', 'Circei', 'Setia',
+    'Satricum', 'Ostie',
+    'Th'#138'bes', 'Memphis', 'H'#130'liopolis', #144'l'#130'phantine', 'Alexandrie', 'Pi-Rams'#138's', 'Gizeh',
+    'Abydos', 'Akhetaton', 'Edfou', 'Sa'#139's', 'Bubastis',
+    'Ath'#138'nes', 'Sparte', 'Corinthe', 'Argos', 'Cnossos', 'Myc'#138'nes', 'Pharsale', #144'ph'#138'se',
+    'Halicarnasse', 'Rhodes', #144'r'#130'trie', 'Pergame',
+    'Paris', 'Orl'#130'ans', 'Lyon', 'Troyes', 'Tours', 'Marseille', 'Chartres', 'Avignon', 'Rouen', 'Grenoble',
+    'Dijon', 'Amiens',
+    'Berlin', 'Hambourg', 'Munich', 'Cologne', 'Francfort', 'Essen', 'Dortmund', 'Stuttgart', 'D'#129'sseldorf',
+    'Br'#136'me', 'Hanovre', 'Leipzig',
+    'Londres', 'York', 'Nottingham', 'Hastings', 'Canterbury', 'Coventry', 'Warwick', 'Newcastle', 'Oxford',
+    'Liverpool', 'Douvres', 'Brighton',
+    'Moscou', 'Saint-P'#130'tersbourg', 'Novgorod', 'Kazan', 'Smolensk', 'Vladimir', 'Iaroslavl', 'Rostov', 'Tver',
+    'Pskov', 'Toula', 'Samara',
+    'P'#130'kin', 'Shanghai', 'Canton', 'Nankin', 'Xi''an', 'Chengdu', 'Hangzhou', 'Luoyang', 'Kaifeng', 'Wuhan',
+    'Suzhou', 'Harbin',
+    'Kyoto', 'Osaka', 'Tokyo', 'Satsuma', 'Kagoshima', 'Nara', 'Nagoya', 'Sendai', 'Kamakura', 'Hiroshima',
+    'Nagasaki', 'Sapporo',
+    'Delhi', 'Bombay', 'Vijayanagara', 'Pataliputra', 'Varanasi', 'Agra', 'Calcutta', 'Lahore', 'Bangalore',
+    'Hyderabad', 'Madurai', 'Ahmedabad',
+    'Karakorum', 'Beshbalik', 'Turfan', 'Hami', 'Khovd', 'Ulaangom', 'Kharkhorin', 'Uliastai', 'Darkhan',
+    'Erdenet', 'Choibalsan', 'Alta'#139,
+    'Washington', 'New York', 'Boston', 'Philadelphie', 'Atlanta', 'Chicago', 'Seattle', 'San Francisco',
+    'Los Angeles', 'Houston', 'Denver', 'Baltimore',
+    'La Mecque', 'M'#130'dine', 'Damas', 'Bagdad', 'Bassora', 'Mossoul', 'Koufa', 'Alep', 'Djeddah', 'Ta'#137'f',
+    'Sanaa', 'Riyad',
+    'Babylone', 'Akkad', 'Dur-Kurigalzu', 'Nippur', 'Borsippa', 'Sippar', 'Opis', 'Mari', 'Shushan', 'Eshnunna',
+    'Ellasar', 'Erech',
+    'Madrid', 'S'#130'ville', 'Cordoue', 'Tol'#138'de', 'Barcelone', 'Valence', 'Saragosse', 'Grenade',
+    'Salamanque', 'Burgos', 'Bilbao', 'Cadix');
+
+  { ---- cites-Etats ---- }
+  NCSN = 24;
+  CS_MARIT = 0; CS_MILIT = 1; CS_CULT = 2; CS_MERC = 3; CS_RELIG = 4;
+  CSName : Array[0..NCSN - 1] Of String[12] = ('Venise', 'Gen'#138've', 'Zanzibar', 'Tombouctou', 'Samarcande',
+    'Sidon', 'Ur', 'Kaboul', 'Byblos', 'Lhassa', 'Florence', 'Monaco', 'Bruxelles', 'Varsovie', 'Riga', 'Quito',
+    'Cuzco', 'Malacca', 'Bucarest', 'Hano'#139, 'Singapour', 'Belgrade', 'Mombasa', 'Kiev');
+  CSType : Array[0..NCSN - 1] Of LongInt = (3, 2, 0, 3, 3, 0, 4, 1, 2, 4, 2, 0, 3, 1, 0, 4, 1, 3, 1, 2, 0, 1, 0, 4);
+  CSTypeName : Array[0..4] Of String[12] = ('maritime', 'militariste', 'culturelle', 'mercantile', 'religieuse');
+  CSC1 : Array[0..4] Of LongInt = (11, 23, 19, 16, 2);
+  CSC2 : Array[0..4] Of LongInt = (2, 0, 2, 0, 16);
+
+  { ---- promotions ---- }
+  NPROMO = 16;
+  PR_DRILL1 = 0; PR_DRILL2 = 1; PR_DRILL3 = 2; PR_SHOCK1 = 3; PR_SHOCK2 = 4; PR_SHOCK3 = 5; PR_SIEGE = 6;
+  PR_MARCH = 7; PR_MEDIC = 8; PR_COVER = 9; PR_RANGE = 10; PR_MULTI = 11; PR_MOBIL = 12; PR_ACCUR = 13;
+  PR_AMBUSH = 14; PR_HEAL = 15;
+  PromoName : Array[0..NPROMO - 1] Of String[22] = ('Exercice I', 'Exercice II', 'Exercice III',
+    'Escarmouche I', 'Escarmouche II', 'Escarmouche III', 'Si'#138'ge', 'Marche forc'#130'e', 'M'#130'decin',
+    'Couverture', 'Port'#130'e', 'Tir multiple', 'Mobilit'#130, 'Pr'#130'cision', 'Embuscade', 'Soins');
+  PromoText : Array[0..NPROMO - 1] Of String[44] = ('+15% en terrain d'#130'couvert',
+    '+15% en terrain d'#130'couvert', '+15% en terrain d'#130'couvert', '+15% en terrain accident'#130,
+    '+15% en terrain accident'#130, '+15% en terrain accident'#130, '+30% contre les villes',
+    'Gu'#130'rit m'#136'me en se d'#130'pla'#135'ant', 'Soigne les unit'#130's voisines',
+    '+33% de d'#130'fense contre les tirs', '+1 de port'#130'e', 'Deux attaques par tour',
+    '+1 d'#130'placement', '+15% de tir sur terrain d'#130'couvert', '+25% contre les blind'#130's',
+    'Gu'#130'rison rapide');
+  PromoPre : Array[0..NPROMO - 1] Of LongInt = (-1, 0, 1, -1, 3, 4, -1, 1, -1, -1, 13, 10, 4, -1, 2, -1);
+  { classes admises : bit par classe d'unite }
+  PromoCls : Array[0..NPROMO - 1] Of LongInt = ($AF4, $AF4, $AF4, $AF4, $AF4, $AF4, $FFE, $AF4, $AF4, $AF4,
+    $528, $528, $FFE, $528, $AF4, $FFE);
+  XpLevel : Array[0..9] Of LongInt = (10, 30, 60, 100, 150, 210, 280, 360, 450, 550);
+
+  { ---- difficultes et vitesses ---- }
+  NDIFF = 8;
+  DiffName : Array[0..NDIFF - 1] Of String[18] = ('Colon', 'Chef tribal', 'Seigneur de guerre', 'Prince', 'Roi',
+    'Empereur', 'Immortel', 'Divinit'#130);
+  DiffHappy : Array[0..NDIFF - 1] Of LongInt = (15, 12, 11, 9, 9, 9, 9, 9);
+  DiffAICost : Array[0..NDIFF - 1] Of LongInt = (160, 140, 120, 100, 90, 85, 75, 60);
+  DiffPlCost : Array[0..NDIFF - 1] Of LongInt = (60, 75, 90, 100, 100, 100, 100, 100);
+  DiffAIUnits : Array[0..NDIFF - 1] Of LongInt = (0, 0, 0, 0, 1, 2, 3, 4);
+  NSPEED = 4;
+  SpeedName : Array[0..NSPEED - 1] Of String[10] = ('Rapide', 'Standard', #144'pique', 'Marathon');
+  SpeedTurns : Array[0..NSPEED - 1] Of LongInt = (330, 500, 750, 1500);
+  SpeedPct : Array[0..NSPEED - 1] Of LongInt = (67, 100, 150, 300);
+
+  { ---- cartes ---- }
+  NSIZE = 6;
+  SizeName : Array[0..NSIZE - 1] Of String[10] = ('Duel', 'Minuscule', 'Petite', 'Standard', 'Grande', 'Immense');
+  SizeW : Array[0..NSIZE - 1] Of LongInt = (40, 56, 66, 80, 104, 128);
+  SizeH : Array[0..NSIZE - 1] Of LongInt = (24, 36, 42, 52, 64, 80);
+  SizeCiv : Array[0..NSIZE - 1] Of LongInt = (2, 4, 6, 8, 10, 12);
+  SizeCS : Array[0..NSIZE - 1] Of LongInt = (4, 8, 12, 16, 20, 24);
+  NWORLD = 7;
+  W_PANGAEA = 0; W_CONTINENTS = 1; W_ARCHIPEL = 2; W_EARTH = 3; W_ISLANDS = 4; W_LAKES = 5; W_FRACTAL = 6;
+  WorldName : Array[0..NWORLD - 1] Of String[12] = ('Pang'#130'e', 'Continents', 'Archipel', 'Terre',
+    #142'les', 'Lacs', 'Fractal');
+
+  { ---- calendrier : (tours, mois par tour) en vitesse standard ---- }
+  CalTurns : Array[0..6] Of LongInt = (75, 60, 50, 50, 60, 105, 100);
+  CalMonths : Array[0..6] Of LongInt = (480, 300, 240, 60, 24, 12, 9);
+
+{ ==================================================================== }
+{ Partie 6 : etat de la partie                                          }
+{ ==================================================================== }
+{ Les grandes structures sont allouees par MemGet (hors de la fenetre de
+  4 Mo du programme). Indices des joueurs : 0 a MAXCIV-1 les
+  civilisations, MAXCIV a MAXCIV+MAXCS-1 les cites-Etats, BARB les
+  barbares. Une case est reperee par son indice I = Y * MapW + X. }
+
+Const
+  MAXCIV = 12; MAXCS = 24; BARB = 36; MAXPL = 37;
+  MAXU = 3000; MAXC = 600; PATHMAX = 24;
+  MAXW = 128; MAXH = 80; MAXN = MAXW * MAXH;
+  PK_MAJOR = 0; PK_CS = 1; PK_BARB = 2;
+  { drapeaux des cases }
+  TF_CITY = 1; TF_FRESH = 2; TF_COASTAL = 4; TF_START = 8; TF_HILLRIV = 16;
+  { ordres des unites }
+  O_NONE = 0; O_FORT = 1; O_SLEEP = 2; O_GOTO = 3; O_BUILD = 4; O_EXPLORE = 5; O_AUTO = 6; O_SENTRY = 7;
+  O_HEAL = 8;
+  { drapeaux des unites }
+  UFL_EMB = 1; UFL_ATT = 2; UFL_MOVED = 4; UFL_PROMO = 8; UFL_DONE = 16; UFL_ATT2 = 32; UFL_NEW = 64;
+  { roles des unites de l'IA }
+  AR_NONE = 0; AR_DEFEND = 1; AR_ARMY = 2; AR_EXPLORE = 3; AR_SETTLE = 4; AR_WORK = 5; AR_ESCORT = 6;
+  AR_HEAL = 7; AR_PATROL = 8;
+  { drapeaux des villes }
+  CF_CAPITAL = 1; CF_ORIGCAP = 2; CF_PUPPET = 4; CF_RAZE = 8; CF_OCCUP = 16; CF_COAST = 32; CF_CS = 64;
+  { ce qu'une ville construit }
+  BK_NONE = 0; BK_UNIT = 1; BK_BLD = 2; BK_WEALTH = 3; BK_SCIENCE = 4;
+  { relations }
+  RF_OPEN = 1; RF_FRIEND = 2; RF_DENOUNCE = 4; RF_DEFPACT = 8; RF_RESEARCH = 16;
+
+Type
+  TTile = Record
+    Ter, Elev, Feat, Res : Byte;
+    ResQ, Imp, Road, River : Byte;      { River : un bit par arete (0 E, 1 SE, 2 SO, 3 O, 4 NO, 5 NE) }
+    Owner, Pill, WProg, WImp : Byte;    { Owner : joueur + 1 (0 : personne) }
+    Flags, Spare : Byte;
+    City, Work, UM, UC, Area : SmallInt;
+  End;
+  TTileArr = Array[0..MAXN - 1] Of TTile;
+  PTileArr = ^TTileArr;
+
+  TUnit = Record
+    Alive, Typ, Own, HP : Byte;
+    Ord, Fort, Flags, Lvl : Byte;
+    Role, PLen, PPos, Moved : Byte;
+    Pos, OrdT, Promo, Id : LongInt;
+    Mv, Xp, Op, Cargo : SmallInt;
+  End;
+  TUnitArr = Array[0..MAXU - 1] Of TUnit;
+  PUnitArr = ^TUnitArr;
+
+  TCity = Record
+    Alive, Own, OrigOwn, Flags : Byte;
+    Resist, Focus, BuildK, Fired : Byte;
+    Dirty, Rel, Trade, Spare : Byte;
+    Pos : LongInt;
+    Name : String[19];
+    Pop, BuildI, HP, Founded, CultN, NWork, Spec, Str : SmallInt;
+    YF, YP, YG, YS, YC, YFa, Happy, Unhap, AiDanger, AiDef : SmallInt;
+    Food, Prod, Cult : LongInt;
+    Worked : Array[0..1] Of LongInt;
+    QK : Array[0..3] Of Byte;
+    QI : Array[0..3] Of SmallInt;
+    RelP : Array[0..3] Of SmallInt;
+    B : Array[0..NBLD - 1] Of Byte;
+  End;
+  TCityArr = Array[0..MAXC - 1] Of TCity;
+  PCityArr = ^TCityArr;
+
+  TPlayer = Record
+    Alive, Kind, Civ, Human, C1, C2, Era, CSKind : Byte;
+    Ideology, Religion, Pantheon, AiState : Byte;
+    Gold, GoldRate, Sci, Cult, CultRate, Faith, FaithRate, Happy, GAProg, GATurns, GACount, Score : LongInt;
+    PolicyBits, PolicyN, PolicyCost, StartPos, Kills, Losses, AiTimeMs, AiSkipped, LuxHappy : LongInt;
+    CurTech, Capital, NCity, NUnit, NameIdx, AiWarT, AiNextWar, AiSettlers, AiMil, AiWork : SmallInt;
+    GPPts : Array[0..8] Of LongInt;
+    Ally, CSInfl : SmallInt;
+  End;
+
+  TRel = Record
+    Met, War, Flags, Spare : Byte;
+    Turns, Attitude, WarWeary, PeaceT, Memory, Trust : SmallInt;
+  End;
+  TRelArr = Array[0..MAXPL - 1, 0..MAXPL - 1] Of TRel;
+  PRelArr = ^TRelArr;
+
+  { armee de l'IA : un objectif tenu plusieurs tours }
+  TOp = Record
+    Alive, Own, State, Kind : Byte;
+    Target, Rally : LongInt;            { case visee, case de rassemblement }
+    TCity, Size, Age, Want : SmallInt;
+  End;
+
+Const
+  MAXOP = 96;
+  OPS_GATHER = 0; OPS_MARCH = 1; OPS_SIEGE = 2;
+
+Var
+  MapW, MapH, MapN, MapSize, WorldT, Turn, MaxTurn, GameSpeed, Diff, HumanP, NCivs, NCSs, GameOver : LongInt;
+  NextId, BarbOn, GameSeed, Winner, WinKind, StartYearM : LongInt;
+  T : PTileArr;
+  U : PUnitArr;
+  C : PCityArr;
+  NU, NC : LongInt;                       { plus grand indice utilise + 1 }
+  Pl : Array[0..MAXPL - 1] Of TPlayer;
+  Rel : PRelArr;
+  TechHave : PBA;                         { MAXPL * NTECH : 1 si connue }
+  TechProg : PLA;                         { MAXPL * NTECH : science accumulee }
+  ResHave : Array[0..MAXPL - 1, 0..NRES - 1] Of SmallInt;   { ressources reliees }
+  ResUsed : Array[0..MAXPL - 1, 0..NRES - 1] Of SmallInt;   { strategiques mobilisees }
+  Seen : Array[0..MAXCIV - 1] Of PWA;     { bit 15 explore, bits 0-14 nombre de regards }
+  UPath : PWA;                            { MAXU * PATHMAX : chemins gardes }
+  NbT : PLA;                              { MapN * 6 : voisins (-1 : hors carte) }
+  Ops : Array[0..MAXOP - 1] Of TOp;
+  BldOwner : Array[0..NBLD - 1] Of SmallInt;  { merveilles : ville qui l'a, -1 }
+  TechCol, TechRow, TechCost0 : Array[0..NTECH - 1] Of LongInt;
+  TechCols : LongInt;
+  RingDX, RingDY : Array[0..1, 0..36] Of LongInt;
+  { messages (notifications) }
+  NoteS : Array[0..31] Of String[90];
+  NoteT, NoteP : Array[0..31] Of LongInt;
+  NoteN : LongInt;
+  { evenements pour l'assistant et les phases suivantes }
+  EvMet, EvWar, EvBarb, EvCity, EvTech, EvUnhappy, EvGrowth, EvCombat : LongInt;
+  StatCapt, StatFound, StatRazed, StatCityAtt, StatOps : LongInt;
+
+Function TechAt(P, K : LongInt) : LongInt;
+Begin
+  TechAt := TechHave^[P * NTECH + K];
+End;
+
+Function HasTech(P, K : LongInt) : Boolean;
+Begin
+  If K < 0 Then HasTech := K = -1 Else HasTech := TechHave^[P * NTECH + K] <> 0;
+End;
+
+Function IsMajor(P : LongInt) : Boolean;
+Begin
+  IsMajor := (P >= 0) And (P < MAXCIV);
+End;
+
+Function PlName(P : LongInt) : String;
+Begin
+  If P = BARB Then PlName := 'Barbares'
+  Else If (P >= MAXCIV) And (P < BARB) Then PlName := CSName[Pl[P].Civ]
+  Else If (P >= 0) And (P < MAXCIV) Then PlName := CivName[Pl[P].Civ]
+  Else PlName := '?';
+End;
+
+Function PlAdj(P : LongInt) : String;
+Begin
+  If P = BARB Then PlAdj := 'barbare'
+  Else If (P >= MAXCIV) And (P < BARB) Then PlAdj := 'de ' + CSName[Pl[P].Civ]
+  Else PlAdj := CivAdj[Pl[P].Civ];
+End;
+
+Function AtWar(A, B : LongInt) : Boolean;
+Begin
+  If (A = B) Or (A < 0) Or (B < 0) Then AtWar := False
+  Else If (A = BARB) Or (B = BARB) Then AtWar := True
+  Else AtWar := Rel^[A, B].War <> 0;
+End;
+
+{ annee en mois depuis l'an 0 (negatif avant J.-C.) }
+Function YearOf(Tn : LongInt) : LongInt;
+Var K, M, N, Sc : LongInt;
+Begin
+  M := -4000 * 12;
+  Sc := SpeedPct[GameSpeed];
+  K := 0;
+  While (Tn > 0) And (K <= 6) Do
+  Begin
+    N := CalTurns[K] * Sc Div 100;
+    If N < 1 Then N := 1;
+    If Tn <= N Then
+    Begin
+      M := M + Tn * CalMonths[K] * 100 Div Sc;
+      Tn := 0;
+    End
+    Else
+    Begin
+      M := M + CalTurns[K] * CalMonths[K];
+      Tn := Tn - N;
+    End;
+    Inc(K);
+  End;
+  If Tn > 0 Then M := M + Tn * 6;
+  YearOf := M;
+End;
+
+Function YearStr(Tn : LongInt) : String;
+Var M, Y : LongInt;
+Begin
+  M := YearOf(Tn);
+  If M < 0 Then
+  Begin
+    Y := (-M + 11) Div 12;
+    YearStr := IStr(Y) + ' av. J.-C.';
+  End
+  Else
+  Begin
+    Y := M Div 12;
+    If Y = 0 Then Y := 1;
+    YearStr := IStr(Y) + ' apr. J.-C.';
+  End;
+End;
+
+Procedure Note(P : LongInt; S : String);
+Var K : LongInt;
+Begin
+  If (P <> HumanP) And (P >= 0) Then Exit;
+  For K := 31 DownTo 1 Do
+  Begin
+    NoteS[K] := NoteS[K - 1]; NoteT[K] := NoteT[K - 1]; NoteP[K] := NoteP[K - 1];
+  End;
+  NoteS[0] := Copy(S, 1, 90); NoteT[0] := Turn; NoteP[0] := -1;
+  If NoteN < 32 Then Inc(NoteN);
+End;
+
+{ notification rattachee a une case (clic : la vue s'y place) }
+Procedure NoteAt(P, I : LongInt; S : String);
+Begin
+  If (P <> HumanP) And (P >= 0) Then Exit;
+  Note(-1, S);
+  NoteP[0] := I;
+End;
+
+{ ==================================================================== }
+{ Partie 7 : la carte hexagonale                                        }
+{ ==================================================================== }
+{ Hexagones a pointe en haut, lignes impaires decalees d'une demi-case
+  vers la droite. Directions : 0 E, 1 SE, 2 SO, 3 O, 4 NO, 5 NE. La carte
+  boucle d'est en ouest. }
+
+Function TX(I : LongInt) : LongInt;
+Begin
+  TX := I Mod MapW;
+End;
+
+Function TY(I : LongInt) : LongInt;
+Begin
+  TY := I Div MapW;
+End;
+
+{ case (X, Y) avec bouclage horizontal ; -1 hors de la carte en hauteur }
+Function TileAt(X, Y : LongInt) : LongInt;
+Begin
+  If (Y < 0) Or (Y >= MapH) Then
+  Begin
+    TileAt := -1;
+    Exit;
+  End;
+  While X < 0 Do X := X + MapW;
+  While X >= MapW Do X := X - MapW;
+  TileAt := Y * MapW + X;
+End;
+
+Function NbRaw(X, Y, D : LongInt) : LongInt;
+Var Odd : Boolean;
+Begin
+  Odd := (Y And 1) = 1;
+  Case D Of
+    0 : NbRaw := TileAt(X + 1, Y);
+    3 : NbRaw := TileAt(X - 1, Y);
+    1 : If Odd Then NbRaw := TileAt(X + 1, Y + 1) Else NbRaw := TileAt(X, Y + 1);
+    2 : If Odd Then NbRaw := TileAt(X, Y + 1) Else NbRaw := TileAt(X - 1, Y + 1);
+    4 : If Odd Then NbRaw := TileAt(X, Y - 1) Else NbRaw := TileAt(X - 1, Y - 1);
+    5 : If Odd Then NbRaw := TileAt(X + 1, Y - 1) Else NbRaw := TileAt(X, Y - 1);
+  Else
+    NbRaw := -1;
+  End;
+End;
+
+Function Nb(I, D : LongInt) : LongInt;
+Begin
+  Nb := NbT^[I * 6 + D];
+End;
+
+Procedure BuildNb;
+Var I, D : LongInt;
+Begin
+  For I := 0 To MapN - 1 Do
+    For D := 0 To 5 Do NbT^[I * 6 + D] := NbRaw(I Mod MapW, I Div MapW, D);
+End;
+
+{ distance hexagonale (coordonnees cubiques, bouclage horizontal) }
+Function HexDist(A, B : LongInt) : LongInt;
+Var Ax, Ay, Bx, By, Q1, Q2, Dq, Dr, D, Best, K : LongInt;
+Begin
+  Ax := A Mod MapW; Ay := A Div MapW; Bx := B Mod MapW; By := B Div MapW;
+  Q1 := Ax - (Ay - (Ay And 1)) Div 2; Q2 := Bx - (By - (By And 1)) Div 2;
+  Dr := By - Ay;
+  Best := MaxLongInt;
+  For K := -1 To 1 Do
+  Begin
+    Dq := Q2 - Q1 + K * MapW;
+    D := (AbsI(Dq) + AbsI(Dr) + AbsI(Dq + Dr)) Div 2;
+    If D < Best Then Best := D;
+  End;
+  HexDist := Best;
+End;
+
+{ direction de A vers son voisin B (-1 si non voisins) }
+Function DirTo(A, B : LongInt) : LongInt;
+Var D : LongInt;
+Begin
+  DirTo := -1;
+  For D := 0 To 5 Do
+    If Nb(A, D) = B Then
+    Begin
+      DirTo := D;
+      Exit;
+    End;
+End;
+
+{ decalages des 37 cases du rayon 3, par anneaux (selon la parite de la
+  ligne du centre) }
+Procedure BuildRings;
+Var P, N, R, D, K, X, Y, Cx, Cy, S, J : LongInt; Seen2 : Array[0..15, 0..15] Of Byte;
+  Qx, Qy : Array[0..63] Of LongInt; Ok : Boolean;
+
+  Function NbXY(X0, Y0, D0 : LongInt; Var X1, Y1 : LongInt) : Boolean;
+  Var Odd : Boolean;
+  Begin
+    Odd := (Y0 And 1) = 1;
+    X1 := X0; Y1 := Y0;
+    Case D0 Of
+      0 : X1 := X0 + 1;
+      3 : X1 := X0 - 1;
+      1 : Begin Y1 := Y0 + 1; If Odd Then X1 := X0 + 1; End;
+      2 : Begin Y1 := Y0 + 1; If Not Odd Then X1 := X0 - 1; End;
+      4 : Begin Y1 := Y0 - 1; If Not Odd Then X1 := X0 - 1; End;
+      5 : Begin Y1 := Y0 - 1; If Odd Then X1 := X0 + 1; End;
+    End;
+    NbXY := True;
+  End;
+
+Begin
+  For P := 0 To 1 Do
+  Begin
+    For X := 0 To 15 Do
+      For Y := 0 To 15 Do Seen2[X, Y] := 0;
+    Cx := 8; Cy := 8 + P;
+    N := 1; Qx[0] := Cx; Qy[0] := Cy; Seen2[Cx, Cy] := 1;
+    S := 0;
+    For R := 1 To 3 Do
+    Begin
+      J := N;
+      For K := S To J - 1 Do
+        For D := 0 To 5 Do
+        Begin
+          Ok := NbXY(Qx[K], Qy[K], D, X, Y);
+          If Seen2[X, Y] = 0 Then
+          Begin
+            Seen2[X, Y] := 1;
+            Qx[N] := X; Qy[N] := Y;
+            Inc(N);
+          End;
+        End;
+      S := J;
+    End;
+    For K := 0 To 36 Do
+    Begin
+      RingDX[P, K] := Qx[K] - Cx; RingDY[P, K] := Qy[K] - Cy;
+    End;
+  End;
+End;
+
+{ case K (0 a 36) autour du centre I }
+Function RingTile(I, K : LongInt) : LongInt;
+Var X, Y, P : LongInt;
+Begin
+  X := I Mod MapW; Y := I Div MapW; P := Y And 1;
+  RingTile := TileAt(X + RingDX[P, K], Y + RingDY[P, K]);
+End;
+
+Function IsWater(I : LongInt) : Boolean;
+Begin
+  IsWater := T^[I].Ter <= T_LAKE;
+End;
+
+Function IsLand(I : LongInt) : Boolean;
+Begin
+  IsLand := T^[I].Ter > T_LAKE;
+End;
+
+{ case ou une unite terrestre ne peut pas aller }
+Function Impassable(I : LongInt) : Boolean;
+Begin
+  Impassable := (T^[I].Elev = E_MOUNT) Or (T^[I].Feat = F_ICE) Or (T^[I].Feat >= F_NW);
+End;
+
+Function HasRiver(I : LongInt) : Boolean;
+Begin
+  HasRiver := T^[I].River <> 0;
+End;
+
+Function TileOwner(I : LongInt) : LongInt;
+Begin
+  TileOwner := T^[I].Owner - 1;
+End;
+
+{ terrain accidente (defense, promotions) }
+Function Rough(I : LongInt) : Boolean;
+Begin
+  Rough := (T^[I].Elev = E_HILL) Or (T^[I].Feat = F_FOREST) Or (T^[I].Feat = F_JUNGLE) Or (T^[I].Feat = F_MARSH);
+End;
+
+{ eau douce : riviere, lac ou oasis voisins }
+Procedure CalcFresh;
+Var I, D, N : LongInt; F : Boolean;
+Begin
+  For I := 0 To MapN - 1 Do
+  Begin
+    T^[I].Flags := T^[I].Flags And Not (TF_FRESH Or TF_COASTAL);
+    If IsLand(I) Then
+    Begin
+      F := T^[I].River <> 0;
+      For D := 0 To 5 Do
+      Begin
+        N := Nb(I, D);
+        If N >= 0 Then
+        Begin
+          If (T^[N].Ter = T_LAKE) Or (T^[N].Feat = F_OASIS) Then F := True;
+          If IsWater(N) Then T^[I].Flags := T^[I].Flags Or TF_COASTAL;
+        End;
+      End;
+      If F Then T^[I].Flags := T^[I].Flags Or TF_FRESH;
+    End;
+  End;
+End;
+
+{ ==================================================================== }
+{ Partie 8 : generateur de cartes                                       }
+{ ==================================================================== }
+{ Hauteur : bruit de valeurs fractal (entier, periodique d'est en ouest)
+  faconne selon le type de monde ; le seuil est choisi pour obtenir la
+  part de terres voulue. Puis : cotes et lacs, collines et montagnes,
+  climat (latitude, temperature, pluie), rivieres le long des aretes
+  (descente de sommet en sommet), caracteristiques, ressources,
+  merveilles naturelles, departs des civilisations et des cites-Etats. }
+
+Const
+  { carte stylisee de notre planete (40 x 20) }
+  EarthMap : Array[0..19] Of String[40] = (
+    '........................................',
+    '....#######.......####..######..........',
+    '...##########....#.##################...',
+    '..###########....#####################..',
+    '...#########......###################...',
+    '.....######.....######.###########......',
+    '......#####......######.#######.##......',
+    '.......####......########..####.........',
+    '........###......#######...###..#.......',
+    '.........##......######....##...##......',
+    '..........###.....#####.........####....',
+    '..........#####...#####.........###.....',
+    '..........######...####..........#.##...',
+    '...........####....###.........#####....',
+    '...........###.....##..........######...',
+    '...........###.................######...',
+    '...........##....................##.....',
+    '..........##............................',
+    '........................................',
+    '...######################.....#######...');
+
+Var
+  GenH, GenR, GenRain : PLA;            { hauteur, crete, pluie (temporaires) }
+  GenSeed : LongInt;
+
+{ bruit de valeurs : NX cellules sur la largeur (periodique), cellule de
+  CS cases en hauteur ; resultat 0..255 }
+Function VNoise(X, Y, NX, CS, K : LongInt) : LongInt;
+Var Fx, Fy, Ix, Iy, Ux, Uy, A, B, Cc, D, I1, J1, Top, Bot : LongInt;
+Begin
+  Fx := X * NX * 256 Div MapW;
+  Fy := Y * 256 Div CS;
+  Ix := Fx Div 256; Iy := Fy Div 256;
+  Ux := Fx Mod 256; Uy := Fy Mod 256;
+  Ux := Ux * Ux * (768 - 2 * Ux) Div 65536;
+  Uy := Uy * Uy * (768 - 2 * Uy) Div 65536;
+  I1 := (Ix + 1) Mod NX; J1 := Iy + 1;
+  A := Hash(Ix Mod NX, Iy, K + GenSeed) And 255; B := Hash(I1, Iy, K + GenSeed) And 255;
+  Cc := Hash(Ix Mod NX, J1, K + GenSeed) And 255; D := Hash(I1, J1, K + GenSeed) And 255;
+  Top := A + (B - A) * Ux Div 256;
+  Bot := Cc + (D - Cc) * Ux Div 256;
+  VNoise := Top + (Bot - Top) * Uy Div 256;
+End;
+
+{ bruit fractal : Oct octaves a partir de cellules de Base cases }
+Function Fbm(X, Y, Base, Oct, K : LongInt) : LongInt;
+Var S, W, Tw, O, Cs, Nx : LongInt;
+Begin
+  S := 0; W := 256; Tw := 0; Cs := Base;
+  For O := 0 To Oct - 1 Do
+  Begin
+    If Cs < 1 Then Cs := 1;
+    Nx := MaxI(2, MapW Div Cs);
+    S := S + VNoise(X, Y, Nx, Cs, K + O * 101) * W;
+    Tw := Tw + W;
+    W := W Div 2;
+    Cs := Cs Div 2;
+  End;
+  Fbm := S Div Tw;
+End;
+
+{ distance horizontale avec bouclage }
+Function WrapDX(A, B : LongInt) : LongInt;
+Var D : LongInt;
+Begin
+  D := AbsI(A - B);
+  If D > MapW - D Then D := MapW - D;
+  WrapDX := D;
+End;
+
+{ seuil pour obtenir Pct pour mille de cases au-dessus }
+Function Threshold(Pct : LongInt) : LongInt;
+Var Hist : Array[0..1023] Of LongInt; I, V, N, Want : LongInt;
+Begin
+  For I := 0 To 1023 Do Hist[I] := 0;
+  For I := 0 To MapN - 1 Do
+  Begin
+    V := Clamp(GenH^[I], 0, 1023);
+    Inc(Hist[V]);
+  End;
+  Want := MapN * Pct Div 1000;
+  N := 0; V := 1023;
+  While (V > 0) And (N + Hist[V] < Want) Do
+  Begin
+    N := N + Hist[V];
+    Dec(V);
+  End;
+  Threshold := V;
+End;
+
+Procedure GenShape;
+Var X, Y, I, K, NCen, Rx, Ry, Dx, Dy, F, Best, V, Land, Th, Ex, Ey, Fx, Fy, A, B : LongInt;
+  CenX, CenY, CenR : Array[0..39] Of LongInt;
+Begin
+  NCen := 0;
+  Case WorldT Of
+    W_PANGAEA :
+      Begin
+        CenX[0] := MapW Div 2; CenY[0] := MapH Div 2; CenR[0] := MapW * 34 Div 100; NCen := 1;
+        CenX[1] := MapW Div 2 + MapW Div 8 - Rnd(MapW Div 4); CenY[1] := MapH Div 2 + Rnd(5) - 2;
+        CenR[1] := MapW * 22 Div 100; NCen := 2;
+      End;
+    W_CONTINENTS :
+      Begin
+        NCen := 2 + Ord(MapW >= 80);
+        For K := 0 To NCen - 1 Do
+        Begin
+          CenX[K] := (K * MapW Div NCen + Rnd(MapW Div 10) + MapW Div 8) Mod MapW;
+          CenY[K] := MapH Div 2 + Rnd(MapH Div 4) - MapH Div 8;
+          CenR[K] := MapW * 22 Div 100 Div (NCen - 1);
+          If CenR[K] < 8 Then CenR[K] := 8;
+        End;
+        For K := NCen To NCen * 2 - 1 Do
+        Begin
+          CenX[K] := (CenX[K - NCen] + Rnd(9) - 4 + MapW) Mod MapW;
+          CenY[K] := Clamp(CenY[K - NCen] + Rnd(MapH Div 3) - MapH Div 6, 4, MapH - 5);
+          CenR[K] := CenR[K - NCen] * 2 Div 3;
+        End;
+        NCen := NCen * 2;
+      End;
+    W_ARCHIPEL :
+      Begin
+        NCen := 8 + MapW Div 12;
+        For K := 0 To NCen - 1 Do
+        Begin
+          CenX[K] := Rnd(MapW); CenY[K] := 4 + Rnd(MapH - 8); CenR[K] := 4 + Rnd(4) + MapW Div 40;
+        End;
+      End;
+    W_ISLANDS :
+      Begin
+        NCen := MinI(40, 14 + MapW Div 5);
+        For K := 0 To NCen - 1 Do
+        Begin
+          CenX[K] := Rnd(MapW); CenY[K] := 3 + Rnd(MapH - 6); CenR[K] := 2 + Rnd(3) + MapW Div 64;
+        End;
+      End;
+  End;
+  For Y := 0 To MapH - 1 Do
+    For X := 0 To MapW - 1 Do
+    Begin
+      I := Y * MapW + X;
+      V := Fbm(X, Y, MaxI(4, MapW Div 8), 4, 11) * 2;
+      Case WorldT Of
+        W_PANGAEA, W_CONTINENTS, W_ARCHIPEL, W_ISLANDS :
+          Begin
+            Best := -1000;
+            For K := 0 To NCen - 1 Do
+            Begin
+              Dx := WrapDX(X, CenX[K]); Dy := (Y - CenY[K]) * 3 Div 2;
+              Rx := CenR[K];
+              F := 300 - (Dx * Dx + Dy * Dy) * 300 Div (Rx * Rx + 1);
+              If F > Best Then Best := F;
+            End;
+            V := V + Best;
+          End;
+        W_EARTH :
+          Begin
+            Fx := X * 40 * 256 Div MapW; Fy := Y * 20 * 256 Div MapH;
+            Ex := Fx Div 256; Ey := Fy Div 256;
+            A := 0;
+            For Dy := 0 To 1 Do
+              For Dx := 0 To 1 Do
+              Begin
+                If EarthMap[Clamp(Ey + Dy, 0, 19)][((Ex + Dx) Mod 40) + 1] = '#' Then B := 300 Else B := 0;
+                If Dx = 0 Then F := 256 - Fx Mod 256 Else F := Fx Mod 256;
+                If Dy = 0 Then F := F * (256 - Fy Mod 256) Div 256 Else F := F * (Fy Mod 256) Div 256;
+                A := A + B * F Div 256;
+              End;
+            V := V Div 2 + A;
+          End;
+        W_FRACTAL : V := Fbm(X, Y, MaxI(3, MapW Div 14), 5, 13) * 3;
+        W_LAKES : V := Fbm(X, Y, MaxI(3, MapW Div 12), 4, 17) * 3;
+      End;
+      { pas de terres sur les rangees polaires }
+      If (Y = 0) Or (Y = MapH - 1) Then V := V - 400;
+      If (Y = 1) Or (Y = MapH - 2) Then V := V - 120;
+      GenH^[I] := Clamp(V + 200, 0, 1023);
+    End;
+  Case WorldT Of
+    W_PANGAEA : Land := 360;
+    W_CONTINENTS : Land := 360;
+    W_ARCHIPEL : Land := 300;
+    W_EARTH : Land := 320;
+    W_ISLANDS : Land := 230;
+    W_LAKES : Land := 600;
+  Else
+    Land := 380;
+  End;
+  Th := Threshold(Land);
+  For I := 0 To MapN - 1 Do
+  Begin
+    FillChar(T^[I], SizeOf(TTile), 0);
+    T^[I].City := -1; T^[I].Work := -1; T^[I].UM := -1; T^[I].UC := -1;
+    If GenH^[I] > Th Then T^[I].Ter := T_GRASS Else T^[I].Ter := T_OCEAN;
+  End;
+  { les lacs : mer interieure pour le monde des Lacs }
+  If WorldT = W_LAKES Then
+    For Y := 0 To MapH - 1 Do
+      For X := 0 To MapW - 1 Do
+        If (Y <= 1) Or (Y >= MapH - 2) Then T^[Y * MapW + X].Ter := T_OCEAN;
+End;
+
+{ remplissage : identifiant de zone (terres 1.., eaux 1000..) }
+Procedure GenAreas;
+Var I, J, D, N, Q0, Q1, Id, IdW, Cnt : LongInt; Q : PLA; W : Boolean;
+Begin
+  Q := MemGet(MapN * 4);
+  For I := 0 To MapN - 1 Do T^[I].Area := 0;
+  Id := 0; IdW := 1000;
+  For I := 0 To MapN - 1 Do
+    If T^[I].Area = 0 Then
+    Begin
+      W := IsWater(I);
+      If W Then Begin Inc(IdW); T^[I].Area := IdW; End Else Begin Inc(Id); T^[I].Area := Id; End;
+      Q0 := 0; Q1 := 1; Q^[0] := I; Cnt := 1;
+      While Q0 < Q1 Do
+      Begin
+        J := Q^[Q0]; Inc(Q0);
+        For D := 0 To 5 Do
+        Begin
+          N := Nb(J, D);
+          If (N >= 0) And (T^[N].Area = 0) And (IsWater(N) = W) Then
+          Begin
+            T^[N].Area := T^[I].Area;
+            Q^[Q1] := N; Inc(Q1); Inc(Cnt);
+          End;
+        End;
+      End;
+      { petite etendue d'eau fermee : lac }
+      If W And (Cnt <= 14) Then
+        For J := 0 To Q1 - 1 Do T^[Q^[J]].Ter := T_LAKE;
+    End;
+  Dummy := DosFreeMem(LongInt(Q));
+End;
+
+Function AreaSize(A : LongInt) : LongInt;
+Var I, N : LongInt;
+Begin
+  N := 0;
+  For I := 0 To MapN - 1 Do
+    If T^[I].Area = A Then Inc(N);
+  AreaSize := N;
+End;
+
+Procedure GenCoast;
+Var I, D, N : LongInt;
+Begin
+  For I := 0 To MapN - 1 Do
+    If T^[I].Ter = T_OCEAN Then
+      For D := 0 To 5 Do
+      Begin
+        N := Nb(I, D);
+        If (N >= 0) And IsLand(N) Then T^[I].Ter := T_COAST;
+      End;
+End;
+
+Procedure GenRelief;
+Var I, X, Y, V, Th1, Th2, Nl, D, N, Cnt : LongInt;
+Begin
+  For Y := 0 To MapH - 1 Do
+    For X := 0 To MapW - 1 Do
+    Begin
+      I := Y * MapW + X;
+      V := Fbm(X, Y, MaxI(3, MapW Div 16), 3, 23);
+      { cretes : bruit replie }
+      V := 255 - AbsI(V - 128) * 2;
+      If IsLand(I) Then GenR^[I] := V + (GenH^[I] Div 4) Else GenR^[I] := 0;
+    End;
+  { seuils parmi les terres }
+  For I := 0 To MapN - 1 Do
+    If IsLand(I) Then GenH^[I] := Clamp(GenR^[I], 0, 1023) Else GenH^[I] := 0;
+  Nl := 0;
+  For I := 0 To MapN - 1 Do If IsLand(I) Then Inc(Nl);
+  If Nl = 0 Then Exit;
+  Th1 := Threshold(MaxI(1, Nl * 70 Div MapN));
+  Th2 := Threshold(MaxI(1, Nl * 260 Div MapN));
+  For I := 0 To MapN - 1 Do
+    If IsLand(I) Then
+    Begin
+      If GenH^[I] > Th1 Then T^[I].Elev := E_MOUNT
+      Else If (GenH^[I] > Th2) Or (Hash(I, 3, GenSeed) Mod 100 < 4) Then T^[I].Elev := E_HILL;
+    End;
+  { pas de montagne isolee sur une petite ile ni de case cernee }
+  For I := 0 To MapN - 1 Do
+    If T^[I].Elev = E_MOUNT Then
+    Begin
+      Cnt := 0;
+      For D := 0 To 5 Do
+      Begin
+        N := Nb(I, D);
+        If (N >= 0) And IsLand(N) And (T^[N].Elev <> E_MOUNT) Then Inc(Cnt);
+      End;
+      If Cnt <= 1 Then T^[I].Elev := E_HILL;
+    End;
+  { hauteur gardee pour les rivieres }
+  For I := 0 To MapN - 1 Do
+    If IsLand(I) Then GenH^[I] := GenR^[I] + T^[I].Elev * 200 Else GenH^[I] := -500;
+End;
+
+Procedure GenClimate;
+Var I, X, Y, Lat, Tm, Rain, Ter : LongInt;
+Begin
+  For Y := 0 To MapH - 1 Do
+    For X := 0 To MapW - 1 Do
+    Begin
+      I := Y * MapW + X;
+      Lat := AbsI(Y * 2 - (MapH - 1)) * 100 Div MapH;
+      Tm := 100 - Lat + (Fbm(X, Y, MaxI(3, MapW Div 10), 3, 31) - 128) Div 5;
+      Rain := Fbm(X, Y, MaxI(3, MapW Div 12), 3, 37);
+      GenRain^[I] := Rain;
+      If IsLand(I) Then
+      Begin
+        If Tm < 14 Then Ter := T_SNOW
+        Else If Tm < 28 Then Ter := T_TUNDRA
+        Else If (Lat >= 12) And (Lat <= 42) And (Rain < 105) Then Ter := T_DESERT
+        Else If Rain < 128 Then Ter := T_PLAINS
+        Else Ter := T_GRASS;
+        If (Ter = T_GRASS) And (Tm > 80) And (Rain < 150) Then Ter := T_PLAINS;
+        T^[I].Ter := Ter;
+      End
+      Else If (Lat > 88) And (Hash(X, Y, 41) Mod 100 < 70) Then T^[I].Feat := F_ICE
+      Else If (Lat > 80) And (Hash(X, Y, 43) Mod 100 < 25) Then T^[I].Feat := F_ICE;
+      GenR^[I] := Tm;
+    End;
+End;
+
+{ ---- rivieres : un sommet est (case, coin) ; le coin K est entre les
+  aretes K-1 et K-2 (aretes : 0 E ... 5 NE ; l'arete D va du coin D+1 au
+  coin D+2) ---- }
+
+Procedure SetRiver(I, D : LongInt);
+Var N : LongInt;
+Begin
+  N := Nb(I, D);
+  If N < 0 Then Exit;
+  T^[I].River := T^[I].River Or (1 Shl D);
+  T^[N].River := T^[N].River Or (1 Shl ((D + 3) Mod 6));
+End;
+
+Function VertH(I, K : LongInt) : LongInt;
+Var A, B, H : LongInt;
+Begin
+  A := Nb(I, (K + 4) Mod 6); B := Nb(I, (K + 5) Mod 6);
+  H := GenH^[I];
+  If A >= 0 Then H := H + GenH^[A] Else H := H - 500;
+  If B >= 0 Then H := H + GenH^[B] Else H := H - 500;
+  VertH := H;
+End;
+
+Function VertWet(I, K : LongInt) : Boolean;
+Var A, B : LongInt;
+Begin
+  A := Nb(I, (K + 4) Mod 6); B := Nb(I, (K + 5) Mod 6);
+  VertWet := IsWater(I) Or (A < 0) Or (B < 0) Or IsWater(A) Or IsWater(B);
+End;
+
+Procedure GenRivers;
+Var R, NR, Tries, I, K, Steps, Bi, Bk, Bd, Bh, H, A, B, Da, Ci, Ck, Cd, Ni, Nk, J, Len : LongInt;
+  EI, ED : Array[0..63] Of LongInt; Ok : Boolean;
+Begin
+  NR := 0;
+  For I := 0 To MapN - 1 Do If IsLand(I) Then Inc(NR);
+  NR := NR Div 45 + 2;
+  Tries := 0; R := 0;
+  While (R < NR) And (Tries < NR * 20) Do
+  Begin
+    Inc(Tries);
+    I := Rnd(MapN);
+    If Not IsLand(I) Or (T^[I].Elev = E_FLAT) Or (T^[I].Ter = T_SNOW) Or (T^[I].Ter = T_DESERT) And (Rnd(3) > 0) Then Continue;
+    K := Rnd(6);
+    Ci := I; Ck := K;
+    Len := 0; Ok := False;
+    For Steps := 0 To 40 Do
+    Begin
+      If VertWet(Ci, Ck) Then
+      Begin
+        Ok := Len >= 3;
+        Break;
+      End;
+      { trois aretes partent du sommet : deux de la case Ci, une entre ses deux voisins }
+      Bh := VertH(Ci, Ck); Bi := -1; Bk := 0; Bd := 0;
+      { arete Ck-1 de Ci : vers le coin Ck+1 }
+      Cd := (Ck + 5) Mod 6;
+      H := VertH(Ci, (Ck + 1) Mod 6);
+      If H < Bh Then Begin Bh := H; Bi := Ci; Bk := (Ck + 1) Mod 6; Bd := Cd; End;
+      { arete Ck-2 de Ci : vers le coin Ck-1 }
+      Cd := (Ck + 4) Mod 6;
+      H := VertH(Ci, (Ck + 5) Mod 6);
+      If H < Bh Then Begin Bh := H; Bi := Ci; Bk := (Ck + 5) Mod 6; Bd := Cd; End;
+      { arete entre A (dir Ck-2) et B (dir Ck-1) }
+      A := Nb(Ci, (Ck + 4) Mod 6); B := Nb(Ci, (Ck + 5) Mod 6);
+      If (A >= 0) And (B >= 0) Then
+      Begin
+        Da := DirTo(A, B);
+        If Da >= 0 Then
+        Begin
+          { le sommet commun est le coin Da+1 ou Da+2 de A ; l'autre bout est l'autre coin }
+          If (Nb(A, (Da + 1 + 4) Mod 6) = Ci) Or (Nb(A, (Da + 1 + 5) Mod 6) = Ci) Then Nk := (Da + 2) Mod 6
+          Else Nk := (Da + 1) Mod 6;
+          H := VertH(A, Nk);
+          If H < Bh Then Begin Bh := H; Bi := A; Bk := Nk; Bd := Da; End;
+        End;
+      End;
+      If Bi < 0 Then Break;
+      { l'arete choisie : celle de la case de depart vers le nouveau sommet }
+      If Bi = Ci Then
+      Begin
+        EI[Len] := Ci; ED[Len] := Bd;
+      End
+      Else
+      Begin
+        EI[Len] := A; ED[Len] := Bd;
+      End;
+      Inc(Len);
+      If Len > 60 Then Break;
+      Ci := Bi; Ck := Bk;
+    End;
+    If Ok Then
+    Begin
+      For J := 0 To Len - 1 Do SetRiver(EI[J], ED[J]);
+      Inc(R);
+    End;
+  End;
+End;
+
+Procedure GenFeatures;
+Var I, X, Y, Rain, Tm, H : LongInt;
+Begin
+  For I := 0 To MapN - 1 Do
+  Begin
+    If Not IsLand(I) Or (T^[I].Elev = E_MOUNT) Then Continue;
+    X := I Mod MapW; Y := I Div MapW;
+    Rain := GenRain^[I]; Tm := GenR^[I];
+    H := Hash(X, Y, 51 + GenSeed) Mod 100;
+    Case T^[I].Ter Of
+      T_GRASS, T_PLAINS :
+        Begin
+          If (Tm > 78) And (Rain > 140) And (H < 75) Then T^[I].Feat := F_JUNGLE
+          Else If (Rain > 150) And (H < 65) Then T^[I].Feat := F_FOREST
+          Else If (Rain > 128) And (H < 22) Then T^[I].Feat := F_FOREST
+          Else If (T^[I].Ter = T_GRASS) And (T^[I].Elev = E_FLAT) And (Rain > 185) And (H < 30) Then
+            T^[I].Feat := F_MARSH;
+        End;
+      T_TUNDRA : If (Rain > 120) And (H < 45) Then T^[I].Feat := F_FOREST;
+      T_DESERT :
+        Begin
+          If (T^[I].River <> 0) And (T^[I].Elev = E_FLAT) Then T^[I].Feat := F_FLOOD
+          Else If (T^[I].Elev = E_FLAT) And (H < 3) Then T^[I].Feat := F_OASIS;
+        End;
+    End;
+  End;
+  { atolls }
+  For I := 0 To MapN - 1 Do
+    If (T^[I].Ter = T_COAST) And (T^[I].Feat = F_NONE) And (AbsI((I Div MapW) * 2 - MapH) < MapH Div 2) And
+       (Hash(I, 7, GenSeed) Mod 100 < 2) Then T^[I].Feat := F_ATOLL;
+End;
+
+Function ResOk(R, I : LongInt) : Boolean;
+Var M, B : LongInt;
+Begin
+  M := ResTerr[R];
+  B := 1 Shl T^[I].Ter;
+  If T^[I].Elev = E_HILL Then B := B Or $100;
+  Case T^[I].Feat Of
+    F_FOREST : B := $200;
+    F_JUNGLE : B := $400;
+    F_MARSH : B := $800;
+    F_FLOOD : B := $1000;
+    F_OASIS, F_ICE, F_ATOLL : B := 0;
+  End;
+  If T^[I].Feat >= F_NW Then B := 0;
+  If T^[I].Elev = E_MOUNT Then B := 0;
+  ResOk := (M And B) <> 0;
+End;
+
+Procedure GenResources;
+Var I, R, K, N, Pick : LongInt; Cand : Array[0..NRES - 1] Of LongInt;
+Begin
+  For I := 0 To MapN - 1 Do
+  Begin
+    If (T^[I].Feat = F_ICE) Or (T^[I].Elev = E_MOUNT) Then Continue;
+    If T^[I].Ter = T_OCEAN Then Continue;
+    K := Rnd(100);
+    If IsWater(I) Then
+    Begin
+      If K < 11 Then T^[I].Res := RS_FISH
+      Else If (K < 13) And (T^[I].Ter = T_COAST) Then T^[I].Res := RS_PEARL;
+      Continue;
+    End;
+    If K >= 17 Then Continue;
+    N := 0;
+    For R := 1 To NRES - 1 Do
+      If (R <> RS_FISH) And (R <> RS_PEARL) And ResOk(R, I) Then
+      Begin
+        Cand[N] := R; Inc(N);
+        { les ressources de base sont plus frequentes }
+        If (ResKind[R] = RK_BONUS) And (N < NRES) Then Begin Cand[N] := R; Inc(N); End;
+      End;
+    If N = 0 Then Continue;
+    Pick := Cand[Rnd(N)];
+    T^[I].Res := Pick;
+    If ResKind[Pick] = RK_STRAT Then
+    Begin
+      If (Pick = RS_IRON) Or (Pick = RS_HORSE) Then T^[I].ResQ := 2 + Rnd(3)
+      Else T^[I].ResQ := 1 + Rnd(3);
+    End
+    Else T^[I].ResQ := 1;
+  End;
+End;
+
+{ merveilles naturelles }
+Procedure GenWonders;
+Var K, Want, Tries, I, NW, D, N, Ok : LongInt;
+Begin
+  Want := Clamp(MapSize + 3, 2, NNW);
+  NW := 0; Tries := 0;
+  While (NW < Want) And (Tries < 4000) Do
+  Begin
+    Inc(Tries);
+    K := Rnd(NNW);
+    { deja placee ? }
+    Ok := 1;
+    For I := 0 To MapN - 1 Do
+      If T^[I].Feat = F_NW + K Then Ok := 0;
+    If Ok = 0 Then Continue;
+    I := Rnd(MapN);
+    If (T^[I].Flags And TF_START) <> 0 Then Continue;
+    Case K Of
+      0, 1 : If Not IsLand(I) Or (T^[I].Elev = E_FLAT) Then Continue;
+      2, 3, 5 : If Not IsLand(I) Or (T^[I].Elev = E_MOUNT) Then Continue;
+      4 : If T^[I].Ter <> T_COAST Then Continue;
+      6 : If Not IsLand(I) Or ((T^[I].Flags And TF_COASTAL) = 0) Then Continue;
+      7 : If Not IsLand(I) Or (T^[I].River = 0) Then Continue;
+    End;
+    { pas a cote d'une autre merveille }
+    Ok := 1;
+    For D := 0 To 5 Do
+    Begin
+      N := Nb(I, D);
+      If (N >= 0) And (T^[N].Feat >= F_NW) Then Ok := 0;
+    End;
+    If Ok = 0 Then Continue;
+    T^[I].Feat := F_NW + K;
+    T^[I].Res := 0;
+    If K <> 4 Then T^[I].Elev := E_FLAT;
+    Inc(NW);
+  End;
+End;
+
+{ valeur d'un emplacement de ville (rendements du rayon 2) }
+Function SiteValue(I : LongInt) : LongInt;
+Var K, J, V, F, P : LongInt;
+Begin
+  V := 0;
+  If Not IsLand(I) Or Impassable(I) Or (T^[I].Feat = F_MARSH) Then
+  Begin
+    SiteValue := -1000;
+    Exit;
+  End;
+  For K := 0 To 18 Do
+  Begin
+    J := RingTile(I, K);
+    If J < 0 Then Continue;
+    F := TerFood[T^[J].Ter]; P := TerProd[T^[J].Ter];
+    If T^[J].Elev = E_HILL Then Begin F := 0; P := 2; End;
+    If T^[J].Elev = E_MOUNT Then Begin F := 0; P := 0; End;
+    If T^[J].Feat = F_FOREST Then Begin F := 1; P := 1; End;
+    If T^[J].Feat = F_JUNGLE Then Begin F := 1; P := 0; End;
+    If T^[J].Feat = F_FLOOD Then F := F + 2;
+    If T^[J].Feat = F_OASIS Then F := F + 3;
+    If T^[J].Ter = T_OCEAN Then F := 1;
+    If T^[J].Res > 0 Then
+    Begin
+      F := F + ResFood[T^[J].Res]; P := P + ResProd[T^[J].Res];
+      If ResKind[T^[J].Res] = RK_LUX Then V := V + 6;
+      If ResKind[T^[J].Res] = RK_STRAT Then V := V + 3;
+    End;
+    If T^[J].River <> 0 Then V := V + 1;
+    V := V + F * 3 + P * 2;
+    If K = 0 Then V := V + F * 2 + P;
+  End;
+  If (T^[I].Flags And TF_FRESH) <> 0 Then V := V + 10;
+  If (T^[I].Flags And TF_COASTAL) <> 0 Then V := V + 6;
+  If T^[I].Elev = E_HILL Then V := V + 6;
+  If T^[I].Ter = T_DESERT Then V := V - 8;
+  If T^[I].Ter = T_SNOW Then V := V - 25;
+  If T^[I].Ter = T_TUNDRA Then V := V - 8;
+  SiteValue := V;
+End;
+
+Var
+  StartT : Array[0..MAXPL - 1] Of LongInt;
+
+{ choix des departs : candidats echantillonnes, puis le plus eloigne des
+  departs deja choisis (pondere par la valeur) }
+Procedure GenStarts;
+Var NCand, I, K, J, P, Best, Bv, V, Md, D, Tries, Ar, NPick, MinA : LongInt;
+  CandT, CandV : Array[0..799] Of LongInt; ASz : PLA;
+Begin
+  ASz := MemGet(4 * 4200);
+  For I := 0 To MapN - 1 Do
+    If (T^[I].Area > 0) And (T^[I].Area < 4096) Then Inc(ASz^[T^[I].Area]);
+  NCand := 0; Tries := 0;
+  If (WorldT = W_ISLANDS) Or (WorldT = W_ARCHIPEL) Then MinA := 6 Else MinA := 24;
+  While (NCand < 800) And (Tries < 30000) Do
+  Begin
+    Inc(Tries);
+    I := Rnd(MapN);
+    If Not IsLand(I) Or Impassable(I) Then Continue;
+    If (I Div MapW < 3) Or (I Div MapW > MapH - 4) Then Continue;
+    If ASz^[T^[I].Area] < MinA Then Continue;
+    V := SiteValue(I);
+    If V < 40 Then Continue;
+    CandT[NCand] := I; CandV[NCand] := V; Inc(NCand);
+  End;
+  NPick := NCivs + NCSs;
+  For P := 0 To MAXPL - 1 Do StartT[P] := -1;
+  For K := 0 To NPick - 1 Do
+  Begin
+    If K < NCivs Then P := K Else P := MAXCIV + K - NCivs;
+    Best := -1; Bv := -MaxLongInt;
+    For I := 0 To NCand - 1 Do
+    Begin
+      Md := 99;
+      For J := 0 To K - 1 Do
+      Begin
+        If J < NCivs Then D := StartT[J] Else D := StartT[MAXCIV + J - NCivs];
+        If D >= 0 Then
+        Begin
+          D := HexDist(CandT[I], D);
+          If D < Md Then Md := D;
+        End;
+      End;
+      If Md < 4 Then Continue;
+      If K < NCivs Then V := Md * 12 + CandV[I] Div 2 Else V := MinI(Md, 9) * 12 + CandV[I] Div 3;
+      V := V + Rnd(10);
+      If V > Bv Then Begin Bv := V; Best := I; End;
+    End;
+    If Best < 0 Then
+    Begin
+      { carte trop petite : n'importe quelle terre libre }
+      For Tries := 0 To 5000 Do
+      Begin
+        I := Rnd(MapN);
+        If IsLand(I) And Not Impassable(I) And ((T^[I].Flags And TF_START) = 0) Then
+        Begin
+          StartT[P] := I;
+          Break;
+        End;
+      End;
+    End
+    Else StartT[P] := CandT[Best];
+    If StartT[P] >= 0 Then
+    Begin
+      T^[StartT[P]].Flags := T^[StartT[P]].Flags Or TF_START;
+      { le depart n'est pas une montagne, ni marais, ni foret dense au centre }
+      T^[StartT[P]].Feat := F_NONE;
+      If T^[StartT[P]].Elev = E_MOUNT Then T^[StartT[P]].Elev := E_HILL;
+      If T^[StartT[P]].Ter = T_SNOW Then T^[StartT[P]].Ter := T_TUNDRA;
+    End;
+  End;
+  Dummy := DosFreeMem(LongInt(ASz));
+End;
+
+{ vestiges anciens et premiers campements barbares }
+Procedure GenRuins;
+Var N, K, I, P, Ok, Tries : LongInt;
+Begin
+  N := 0;
+  For I := 0 To MapN - 1 Do If IsLand(I) Then Inc(N);
+  N := N Div 55;
+  Tries := 0; K := 0;
+  While (K < N) And (Tries < N * 30) Do
+  Begin
+    Inc(Tries);
+    I := Rnd(MapN);
+    If Not IsLand(I) Or Impassable(I) Or (T^[I].Res > 0) Or (T^[I].Imp <> 0) Then Continue;
+    Ok := 1;
+    For P := 0 To MAXPL - 1 Do
+      If (StartT[P] >= 0) And (HexDist(I, StartT[P]) < 4) Then Ok := 0;
+    If Ok = 0 Then Continue;
+    T^[I].Imp := I_RUINS;
+    Inc(K);
+  End;
+End;
+
+Procedure GenerateMap;
+Var I : LongInt;
+Begin
+  GenSeed := Seed And $FFFF;
+  GenH := MemGet(MapN * 4); GenR := MemGet(MapN * 4); GenRain := MemGet(MapN * 4);
+  BuildNb;
+  GenShape;
+  GenAreas;
+  GenCoast;
+  GenRelief;
+  GenClimate;
+  GenRivers;
+  CalcFresh;
+  GenFeatures;
+  GenResources;
+  GenWonders;
+  GenAreas;
+  CalcFresh;
+  GenStarts;
+  GenRuins;
+  Dummy := DosFreeMem(LongInt(GenH)); Dummy := DosFreeMem(LongInt(GenR)); Dummy := DosFreeMem(LongInt(GenRain));
+End;
+
+{ ==================================================================== }
+{ Partie 9 : brouillard de guerre a trois etats                         }
+{ ==================================================================== }
+{ Pour chaque civilisation et chaque case : bit 15 = exploree, bits 0-14
+  = nombre de regards (unites, villes, cases du territoire). Une unite qui
+  arrive ajoute son regard, celle qui part le retire : rien n'est
+  recalcule pour toute la carte, sauf quand le relief change (foret
+  abattue), par RecalcSight. Ligne de vue : collines, montagnes, forets et
+  jungles cachent ce qui est derriere, sauf depuis une hauteur. }
+
+Var
+  SightDirty : LongInt;                 { 1 : la vue du joueur humain a change }
+
+Procedure Meet(A, B : LongInt); Forward;
+
+Function Visible(P, I : LongInt) : Boolean;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Visible := True
+  Else Visible := (Seen[P]^[I] And $7FFF) <> 0;
+End;
+
+Function Explored(P, I : LongInt) : Boolean;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Explored := True
+  Else Explored := (Seen[P]^[I] And $8000) <> 0;
+End;
+
+Function Blocks(I : LongInt) : Boolean;
+Begin
+  Blocks := (T^[I].Elev >= E_HILL) Or (T^[I].Feat = F_FOREST) Or (T^[I].Feat = F_JUNGLE) Or (T^[I].Feat >= F_NW);
+End;
+
+Function Tall(I : LongInt) : Boolean;
+Begin
+  Tall := (T^[I].Elev >= E_HILL) Or (T^[I].Feat >= F_NW);
+End;
+
+Procedure SeeTile(P, I, Delta : LongInt);
+Var V, U2, Cn : LongInt;
+Begin
+  V := Seen[P]^[I];
+  If Delta > 0 Then
+  Begin
+    If (V And $7FFF) = 0 Then
+    Begin
+      If P = HumanP Then SightDirty := 1;
+      { premier regard : rencontre d'une autre civilisation ? }
+      U2 := T^[I].UM;
+      If U2 < 0 Then U2 := T^[I].UC;
+      If (U2 >= 0) And (U^[U2].Own <> P) Then Meet(P, U^[U2].Own);
+      Cn := T^[I].City;
+      If (Cn >= 0) And ((T^[I].Flags And TF_CITY) <> 0) And (C^[Cn].Own <> P) Then Meet(P, C^[Cn].Own);
+    End;
+    Seen[P]^[I] := (V + 1) Or $8000;
+  End
+  Else
+  Begin
+    If (V And $7FFF) > 0 Then
+    Begin
+      Seen[P]^[I] := V - 1;
+      If ((V - 1) And $7FFF) = 0 Then If P = HumanP Then SightDirty := 1;
+    End;
+  End;
+End;
+
+{ ajoute (Delta = 1) ou retire (-1) le regard de rayon R depuis I }
+Procedure AddSight(P, I, R, Delta : LongInt);
+Var K, J, D, N, Nn, Hi, Ok, Cnt : LongInt; V2 : Array[0..36] Of Byte;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Or (I < 0) Then Exit;
+  If R > 3 Then R := 3;
+  Hi := Ord(T^[I].Elev >= E_HILL);
+  SeeTile(P, I, Delta);
+  If R < 1 Then Exit;
+  Cnt := 7;
+  If R >= 2 Then Cnt := 19;
+  If R >= 3 Then Cnt := 37;
+  For K := 0 To 36 Do V2[K] := 0;
+  For K := 1 To Cnt - 1 Do
+  Begin
+    J := RingTile(I, K);
+    If J < 0 Then Continue;
+    If K <= 6 Then Ok := 1
+    Else
+    Begin
+      Ok := 0;
+      If (Hi <> 0) Or Tall(J) Then Ok := 1
+      Else
+      Begin
+        { une case intermediaire (voisine des deux, deja vue) qui ne cache pas }
+        For D := 0 To 5 Do
+        Begin
+          N := Nb(J, D);
+          If (N >= 0) And (Ok = 0) Then
+            For Nn := 1 To Cnt - 1 Do
+              If (Nn < K) And (V2[Nn] <> 0) And (RingTile(I, Nn) = N) Then
+              Begin
+                If (Nn <= 6) Or Not Blocks(N) Then
+                  If Not Blocks(N) Then Ok := 1;
+              End;
+        End;
+      End;
+    End;
+    If Ok <> 0 Then
+    Begin
+      V2[K] := 1;
+      SeeTile(P, J, Delta);
+    End;
+  End;
+End;
+
+{ ==================================================================== }
+{ Partie 10 : unites, deplacement, zone de controle, A*                 }
+{ ==================================================================== }
+
+Const
+  MC_ALL = 1000;                        { le pas consomme tout le deplacement }
+  WI_ROAD = 30; WI_RAIL = 31; WI_CHOP = 32; WI_REPAIR = 33;
+
+Var
+  FreeHint, UnitCountAll : LongInt;
+  { recherche de chemin : tableaux par case, remis a zero par generation }
+  PGen, PG, PFrom, PRem, PClosed : PLA;
+  PGenCur : LongInt;
+  HeapT, HeapF : PLA;
+  HeapN, PathNodes, PathCalls : LongInt;
+
+Function UnitIsCivil(K : LongInt) : Boolean;
+Begin
+  UnitIsCivil := UClass[U^[K].Typ] = UC_CIVIL;
+End;
+
+Function TypeNaval(Ty : LongInt) : Boolean;
+Begin
+  TypeNaval := (UFlags[Ty] And UF_SEA) <> 0;
+End;
+
+Function UnitNaval(K : LongInt) : Boolean;
+Begin
+  UnitNaval := (UFlags[U^[K].Typ] And UF_SEA) <> 0;
+End;
+
+Function HasPromo(K, P : LongInt) : Boolean;
+Begin
+  HasPromo := (U^[K].Promo And (1 Shl P)) <> 0;
+End;
+
+Function MaxMoves(K : LongInt) : LongInt;
+Var M, Ty, Cv : LongInt;
+Begin
+  Ty := U^[K].Typ;
+  M := UMove[Ty];
+  If HasPromo(K, PR_MOBIL) Then Inc(M);
+  Cv := -1;
+  If IsMajor(U^[K].Own) Then Cv := Pl[U^[K].Own].Civ;
+  If (Cv = 10) And ((UClass[Ty] = UC_MOUNTED) Or (UClass[Ty] = UC_MRANGED)) Then Inc(M);
+  If (Cv = 5) And TypeNaval(Ty) Then Inc(M);
+  If (U^[K].Flags And UFL_EMB) <> 0 Then
+  Begin
+    M := 2;
+    If HasTech(U^[K].Own, TK_NAVI) Then M := 3;
+    If HasTech(U^[K].Own, TK_CMBU) Then M := 4;
+  End;
+  MaxMoves := M * MV;
+End;
+
+Function SightRange(K : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := 2;
+  If (UFlags[U^[K].Typ] And (UF_IGNTER Or UF_SIGHT)) <> 0 Then Inc(R);
+  If UClass[U^[K].Typ] = UC_RECON Then R := 3;
+  If IsMajor(U^[K].Own) And (Pl[U^[K].Own].Civ = 11) Then Inc(R);
+  If (Pl[U^[K].Own].Civ = 5) And IsMajor(U^[K].Own) And UnitNaval(K) Then Inc(R);
+  If (U^[K].Pos >= 0) And (T^[U^[K].Pos].Elev = E_HILL) And Not UnitNaval(K) Then Inc(R);
+  If R > 3 Then R := 3;
+  SightRange := R;
+End;
+
+{ case voisine d'une unite militaire ennemie ou d'une ville ennemie }
+Function InZoc(P, I : LongInt) : Boolean;
+Var D, N, M : LongInt;
+Begin
+  InZoc := False;
+  For D := 0 To 5 Do
+  Begin
+    N := Nb(I, D);
+    If N < 0 Then Continue;
+    M := T^[N].UM;
+    If (M >= 0) And AtWar(P, U^[M].Own) And Not UnitNaval(M) Then
+    Begin
+      InZoc := True;
+      Exit;
+    End;
+    If ((T^[N].Flags And TF_CITY) <> 0) And AtWar(P, C^[T^[N].City].Own) Then
+    Begin
+      InZoc := True;
+      Exit;
+    End;
+  End;
+End;
+
+{ le joueur P peut-il entrer sur le territoire de la case I ? }
+Function MayEnterTerritory(P, I : LongInt) : Boolean;
+Var O : LongInt;
+Begin
+  O := T^[I].Owner - 1;
+  MayEnterTerritory := True;
+  If (O < 0) Or (O = P) Or (P = BARB) Or (O = BARB) Then Exit;
+  If Not IsMajor(O) Or Not IsMajor(P) Then Exit;
+  If AtWar(P, O) Then Exit;
+  If (Rel^[P, O].Flags And RF_OPEN) <> 0 Then Exit;
+  MayEnterTerritory := False;
+End;
+
+{ cout du pas de A vers son voisin B pour une unite du type Ty du joueur
+  P (unites MV) ; -1 : impossible ; MC_ALL : tout le deplacement }
+Function StepCost(Ty, P, A, B : LongInt) : LongInt;
+Var Cst, D, Fl : LongInt; WA, WB : Boolean;
+Begin
+  StepCost := -1;
+  If B < 0 Then Exit;
+  Fl := UFlags[Ty];
+  WA := IsWater(A); WB := IsWater(B);
+  If (Fl And UF_SEA) <> 0 Then
+  Begin
+    { navires : l'eau, ou une ville amie de la cote }
+    If Not WB Then
+    Begin
+      If ((T^[B].Flags And TF_CITY) <> 0) And (C^[T^[B].City].Own = P) Then StepCost := MV;
+      Exit;
+    End;
+    If T^[B].Feat = F_ICE Then Exit;
+    If ((Fl And UF_COAST) <> 0) And (T^[B].Ter = T_OCEAN) Then Exit;
+    If (T^[B].Ter = T_OCEAN) And (P >= 0) And (P < BARB) And Not HasTech(P, TK_ASTR) And (UClass[Ty] = UC_CIVIL) Then Exit;
+    StepCost := MV;
+    Exit;
+  End;
+  { unites terrestres }
+  If Impassable(B) Then Exit;
+  If WB Then
+  Begin
+    { embarquement }
+    If (P < 0) Or (P >= BARB) Then Exit;
+    If Not HasTech(P, TK_OPTI) Then Exit;
+    If (T^[B].Ter = T_OCEAN) And Not HasTech(P, TK_ASTR) Then Exit;
+    If WA Then StepCost := MV Else StepCost := MC_ALL;
+    Exit;
+  End;
+  If WA Then
+  Begin
+    StepCost := MC_ALL;
+    Exit;
+  End;
+  { routes et chemins de fer }
+  If (T^[A].Road >= 1) And (T^[B].Road >= 1) And (T^[A].Pill And 2 = 0) And (T^[B].Pill And 2 = 0) Then
+  Begin
+    If (T^[A].Road = 2) And (T^[B].Road = 2) Then Cst := 3 Else Cst := MV Div 3;
+    { traversee de riviere sur un pont (ingenierie) }
+    D := DirTo(A, B);
+    If (D >= 0) And ((T^[A].River And (1 Shl D)) <> 0) And Not HasTech(P, TK_ENGI) Then Cst := MC_ALL;
+    StepCost := Cst;
+    Exit;
+  End;
+  If (Fl And UF_IGNTER) <> 0 Then Cst := MV
+  Else
+  Begin
+    Cst := MV;
+    If (T^[B].Elev = E_HILL) Or (T^[B].Feat = F_FOREST) Or (T^[B].Feat = F_JUNGLE) Or (T^[B].Feat = F_MARSH) Then
+      Cst := 2 * MV;
+  End;
+  D := DirTo(A, B);
+  If (D >= 0) And ((T^[A].River And (1 Shl D)) <> 0) And ((Fl And UF_IGNTER) = 0) Then Cst := MC_ALL;
+  StepCost := Cst;
+End;
+
+{ ---- creation et suppression ---- }
+
+Function UnitAt(I : LongInt; Civil : Boolean) : LongInt;
+Begin
+  If Civil Then UnitAt := T^[I].UC Else UnitAt := T^[I].UM;
+End;
+
+Procedure PlaceOnTile(K : LongInt);
+Var I : LongInt;
+Begin
+  I := U^[K].Pos;
+  If UnitIsCivil(K) Then T^[I].UC := K Else T^[I].UM := K;
+End;
+
+Procedure LiftFromTile(K : LongInt);
+Var I : LongInt;
+Begin
+  I := U^[K].Pos;
+  If I < 0 Then Exit;
+  If T^[I].UC = K Then T^[I].UC := -1;
+  If T^[I].UM = K Then T^[I].UM := -1;
+End;
+
+Procedure UpdateEmbark(K : LongInt);
+Begin
+  If UnitNaval(K) Then Exit;
+  If IsWater(U^[K].Pos) Then U^[K].Flags := U^[K].Flags Or UFL_EMB
+  Else U^[K].Flags := U^[K].Flags And Not UFL_EMB;
+End;
+
+Function NewUnit(Ty, P, I : LongInt) : LongInt;
+Var K, J : LongInt;
+Begin
+  NewUnit := -1;
+  K := -1;
+  For J := 0 To MAXU - 1 Do
+  Begin
+    If U^[(FreeHint + J) Mod MAXU].Alive = 0 Then
+    Begin
+      K := (FreeHint + J) Mod MAXU;
+      Break;
+    End;
+  End;
+  If K < 0 Then Exit;
+  FreeHint := (K + 1) Mod MAXU;
+  FillChar(U^[K], SizeOf(TUnit), 0);
+  U^[K].Alive := 1; U^[K].Typ := Ty; U^[K].Own := P; U^[K].HP := 100; U^[K].Pos := I;
+  U^[K].Op := -1; U^[K].Cargo := -1; U^[K].OrdT := -1;
+  Inc(NextId); U^[K].Id := NextId;
+  U^[K].Flags := UFL_NEW;
+  If K >= NU Then NU := K + 1;
+  UpdateEmbark(K);
+  U^[K].Mv := MaxMoves(K);
+  PlaceOnTile(K);
+  AddSight(P, I, SightRange(K), 1);
+  If (URes[Ty] > 0) And (P >= 0) Then Inc(ResUsed[P, URes[Ty]]);
+  Inc(Pl[P].NUnit);
+  NewUnit := K;
+End;
+
+Procedure KillUnit(K : LongInt);
+Var P : LongInt;
+Begin
+  If U^[K].Alive = 0 Then Exit;
+  P := U^[K].Own;
+  AddSight(P, U^[K].Pos, SightRange(K), -1);
+  LiftFromTile(K);
+  If (URes[U^[K].Typ] > 0) And (ResUsed[P, URes[U^[K].Typ]] > 0) Then Dec(ResUsed[P, URes[U^[K].Typ]]);
+  U^[K].Alive := 0;
+  Dec(Pl[P].NUnit);
+  If U^[K].Op >= 0 Then
+    If Ops[U^[K].Op].Size > 0 Then Dec(Ops[U^[K].Op].Size);
+End;
+
+{ ---- tas binaire de la recherche de chemin ---- }
+
+Procedure HeapPush(Tl, F : LongInt);
+Var I, P, Tt, Tf : LongInt;
+Begin
+  If HeapN >= MAXN Then Exit;
+  I := HeapN; Inc(HeapN);
+  HeapT^[I] := Tl; HeapF^[I] := F;
+  While I > 0 Do
+  Begin
+    P := (I - 1) Div 2;
+    If HeapF^[P] <= HeapF^[I] Then Break;
+    Tt := HeapT^[P]; Tf := HeapF^[P];
+    HeapT^[P] := HeapT^[I]; HeapF^[P] := HeapF^[I];
+    HeapT^[I] := Tt; HeapF^[I] := Tf;
+    I := P;
+  End;
+End;
+
+Function HeapPop : LongInt;
+Var I, L, R, M, Tt, Tf : LongInt;
+Begin
+  HeapPop := HeapT^[0];
+  Dec(HeapN);
+  If HeapN <= 0 Then Exit;
+  HeapT^[0] := HeapT^[HeapN]; HeapF^[0] := HeapF^[HeapN];
+  I := 0;
+  While True Do
+  Begin
+    L := I * 2 + 1; R := L + 1; M := I;
+    If (L < HeapN) And (HeapF^[L] < HeapF^[M]) Then M := L;
+    If (R < HeapN) And (HeapF^[R] < HeapF^[M]) Then M := R;
+    If M = I Then Break;
+    Tt := HeapT^[M]; Tf := HeapF^[M];
+    HeapT^[M] := HeapT^[I]; HeapF^[M] := HeapF^[I];
+    HeapT^[I] := Tt; HeapF^[I] := Tf;
+    I := M;
+  End;
+End;
+
+Procedure NewSearch;
+Begin
+  Inc(PGenCur);
+  If PGenCur > 2000000000 Then PGenCur := 1;
+  HeapN := 0;
+End;
+
+{ A* pour l'unite K vers la case Goal. Rend le nombre de tours (0 : ce
+  tour-ci) ou -1. Le chemin (les PATHMAX premiers pas) est garde dans
+  UPath. Attack : la case d'arrivee peut porter un ennemi. MaxNodes :
+  limite de noeuds (cout borne). }
+Function FindPath(K, Goal, MaxNodes : LongInt; Attack : Boolean) : LongInt;
+Var Start, P, Ty, Mm, Cur, D, Nn, G, Tn, Rem, Cst, NG, Nodes, Steps, I, M, J, HMul, Civ : LongInt;
+  Zc, ZcN, Hum : Boolean; Buf : Array[0..511] Of LongInt; Nbf : LongInt;
+Begin
+  FindPath := -1;
+  Inc(PathCalls);
+  Start := U^[K].Pos; P := U^[K].Own; Ty := U^[K].Typ;
+  U^[K].PLen := 0; U^[K].PPos := 0;
+  If (Goal < 0) Or (Goal = Start) Then Exit;
+  Mm := MaxMoves(K);
+  If Mm <= 0 Then Exit;
+  Hum := P = HumanP;
+  Civ := Ord(UnitIsCivil(K));
+  HMul := 20;
+  NewSearch;
+  PGen^[Start] := PGenCur; PG^[Start] := Mm - U^[K].Mv; PRem^[Start] := U^[K].Mv; PFrom^[Start] := -1;
+  PClosed^[Start] := 0;
+  HeapPush(Start, PG^[Start] + HexDist(Start, Goal) * HMul);
+  Nodes := 0;
+  While HeapN > 0 Do
+  Begin
+    Cur := HeapPop;
+    If (PGen^[Cur] = PGenCur) And (PClosed^[Cur] = PGenCur) Then Continue;
+    PClosed^[Cur] := PGenCur;
+    If Cur = Goal Then Break;
+    Inc(Nodes);
+    If Nodes > MaxNodes Then Break;
+    G := PG^[Cur]; Rem := PRem^[Cur];
+    Tn := G Div Mm;
+    If Rem <= 0 Then
+    Begin
+      Inc(Tn); Rem := Mm;
+    End;
+    Zc := InZoc(P, Cur);
+    For D := 0 To 5 Do
+    Begin
+      Nn := NbT^[Cur * 6 + D];
+      If Nn < 0 Then Continue;
+      If (PGen^[Nn] = PGenCur) And (PClosed^[Nn] = PGenCur) Then Continue;
+      Cst := StepCost(Ty, P, Cur, Nn);
+      If Cst < 0 Then Continue;
+      { cases inconnues du joueur humain : supposees praticables }
+      If Hum And Not Explored(P, Nn) Then Cst := MV;
+      If Not MayEnterTerritory(P, Nn) Then Continue;
+      { unites et villes etrangeres }
+      M := T^[Nn].UM;
+      If (M >= 0) And (U^[M].Own <> P) Then
+      Begin
+        If Not ((Nn = Goal) And Attack) Then Continue;
+      End;
+      If (Civ = 1) And (T^[Nn].UC >= 0) And (U^[T^[Nn].UC].Own <> P) Then Continue;
+      If (Civ = 1) And (M >= 0) And (U^[M].Own <> P) Then Continue;
+      If ((T^[Nn].Flags And TF_CITY) <> 0) And (C^[T^[Nn].City].Own <> P) Then
+        If Not ((Nn = Goal) And Attack) Then Continue;
+      ZcN := Zc And InZoc(P, Nn) And (Civ = 0);
+      If ZcN Or (Cst >= MC_ALL) Then NG := Tn * Mm + Mm
+      Else NG := Tn * Mm + (Mm - MaxI(0, Rem - Cst));
+      { case occupee par une unite amie : on la contourne si possible }
+      If (M >= 0) And (Nn <> Goal) And (Civ = 0) And (U^[M].Own = P) Then NG := NG + Mm Div 2;
+      If (PGen^[Nn] <> PGenCur) Or (NG < PG^[Nn]) Then
+      Begin
+        PGen^[Nn] := PGenCur; PClosed^[Nn] := 0;
+        PG^[Nn] := NG; PFrom^[Nn] := Cur;
+        If ZcN Or (Cst >= MC_ALL) Then PRem^[Nn] := 0 Else PRem^[Nn] := MaxI(0, Rem - Cst);
+        HeapPush(Nn, NG + HexDist(Nn, Goal) * HMul);
+      End;
+    End;
+  End;
+  PathNodes := PathNodes + Nodes;
+  If (PGen^[Goal] <> PGenCur) Or (PClosed^[Goal] <> PGenCur) Then Exit;
+  { remonte le chemin }
+  Nbf := 0; I := Goal;
+  While (I <> Start) And (I >= 0) And (Nbf < 512) Do
+  Begin
+    Buf[Nbf] := I; Inc(Nbf);
+    I := PFrom^[I];
+  End;
+  Steps := MinI(Nbf, PATHMAX);
+  For J := 0 To Steps - 1 Do UPath^[K * PATHMAX + J] := Buf[Nbf - 1 - J];
+  U^[K].PLen := Steps; U^[K].PPos := 0;
+  FindPath := PG^[Goal] Div Mm;
+End;
+
+Procedure RuinsReward(K : LongInt); Forward;
+Procedure CampCleared(K, I : LongInt); Forward;
+
+{ deplace l'unite K sur sa voisine B (sans combat) ; rend False si le pas
+  est impossible }
+Function StepUnit(K, B : LongInt) : Boolean;
+Var A, P, Cst, Q, R : LongInt; Zc : Boolean;
+Begin
+  StepUnit := False;
+  A := U^[K].Pos; P := U^[K].Own;
+  If (U^[K].Mv <= 0) Or (B < 0) Then Exit;
+  Cst := StepCost(U^[K].Typ, P, A, B);
+  If Cst < 0 Then Exit;
+  If Not MayEnterTerritory(P, B) Then Exit;
+  If UnitIsCivil(K) Then
+  Begin
+    If T^[B].UC >= 0 Then Exit;
+    If (T^[B].UM >= 0) And (U^[T^[B].UM].Own <> P) Then Exit;
+  End
+  Else
+  Begin
+    If T^[B].UM >= 0 Then Exit;
+    { une unite civile ennemie seule est capturee }
+    If (T^[B].UC >= 0) And (U^[T^[B].UC].Own <> P) Then
+    Begin
+      If Not AtWar(P, U^[T^[B].UC].Own) Then Exit;
+    End;
+  End;
+  If ((T^[B].Flags And TF_CITY) <> 0) And (C^[T^[B].City].Own <> P) Then Exit;
+  Zc := (Not UnitIsCivil(K)) And InZoc(P, A) And InZoc(P, B);
+  R := SightRange(K);
+  AddSight(P, A, R, -1);
+  LiftFromTile(K);
+  U^[K].Pos := B;
+  { capture d'un civil ennemi }
+  Q := T^[B].UC;
+  If (Not UnitIsCivil(K)) And (Q >= 0) And (U^[Q].Own <> P) Then
+  Begin
+    If (U^[Q].Typ = U_SETTLER) Or (U^[Q].Typ = U_WORKER) Then
+    Begin
+      Note(U^[Q].Own, 'Votre ' + UName[U^[Q].Typ] + ' a '#130't'#130' captur'#130' !');
+      KillUnit(Q);
+      If P <> BARB Then Q := NewUnit(U_WORKER, P, B)
+      Else Q := -1;
+      If Q >= 0 Then U^[Q].Mv := 0;
+    End
+    Else KillUnit(Q);
+  End;
+  PlaceOnTile(K);
+  UpdateEmbark(K);
+  AddSight(P, B, SightRange(K), 1);
+  If Zc Or (Cst >= MC_ALL) Then U^[K].Mv := 0 Else U^[K].Mv := MaxI(0, U^[K].Mv - Cst);
+  U^[K].Fort := 0;
+  U^[K].Flags := U^[K].Flags Or UFL_MOVED;
+  { l'ouvrier qui part abandonne son chantier }
+  If (U^[K].Ord = O_BUILD) And (U^[K].OrdT <> B) Then U^[K].Ord := O_NONE;
+  If T^[B].Imp = I_RUINS Then RuinsReward(K);
+  If (T^[B].Imp = I_BARBCAMP) And Not UnitIsCivil(K) And (P <> BARB) Then CampCleared(K, B);
+  StepUnit := True;
+End;
+
+{ suit le chemin garde ; rend 0 arrive, 1 en route, -1 bloque }
+Function FollowPath(K : LongInt) : LongInt;
+Var Nx : LongInt;
+Begin
+  FollowPath := 1;
+  While (U^[K].Mv > 0) And (U^[K].PPos < U^[K].PLen) Do
+  Begin
+    Nx := UPath^[K * PATHMAX + U^[K].PPos];
+    If HexDist(U^[K].Pos, Nx) <> 1 Then
+    Begin
+      FollowPath := -1;
+      Exit;
+    End;
+    If Not StepUnit(K, Nx) Then
+    Begin
+      FollowPath := -1;
+      Exit;
+    End;
+    Inc(U^[K].PPos);
+    If U^[K].Alive = 0 Then Exit;
+  End;
+  If U^[K].Pos = U^[K].OrdT Then FollowPath := 0
+  Else If U^[K].PPos >= U^[K].PLen Then FollowPath := 2;
+End;
+
+{ ordre "aller a" : chemin garde, recalcule seulement s'il est bloque ou
+  epuise ; rend True si l'unite est arrivee }
+Function GotoTile(K, Goal, MaxNodes : LongInt) : Boolean;
+Var R, Tries : LongInt;
+Begin
+  GotoTile := False;
+  If U^[K].Pos = Goal Then
+  Begin
+    GotoTile := True;
+    Exit;
+  End;
+  If (U^[K].OrdT <> Goal) Or (U^[K].PPos >= U^[K].PLen) Then
+  Begin
+    U^[K].OrdT := Goal;
+    If FindPath(K, Goal, MaxNodes, False) < 0 Then Exit;
+  End;
+  Tries := 0;
+  While (U^[K].Mv > 0) And (Tries < 3) Do
+  Begin
+    R := FollowPath(K);
+    If R = 0 Then
+    Begin
+      GotoTile := True;
+      Exit;
+    End;
+    If R = 1 Then Exit;
+    Inc(Tries);
+    If FindPath(K, Goal, MaxNodes, False) < 0 Then Exit;
+  End;
+End;
+
+{ ==================================================================== }
+{ Partie 11 : combat rapproche et a distance, promotions                }
+{ ==================================================================== }
+{ Dommages : D = 30 x (Fa / Fd)^1,2 x R, R tire entre 0,8 et 1,2 (cahier).
+  La puissance 1,2 vient d'une table calculee au demarrage (rapport en
+  1/64, jusqu'a 16). Force effective = force de base x (100 + bonus) / 100
+  x (50 + PV / 2) / 100 (unites blessees moins fortes, sauf Japon). Les
+  villes ont 200 PV (plus les remparts) et une force qui depend de leur
+  population, de leurs defenses et de la garnison. }
+
+Const
+  FX_MELEE = 1; FX_RANGED = 2; FX_GUN = 3; FX_CANNON = 4; FX_DEATH = 5; FX_FOUND = 6; FX_CITYFIRE = 7;
+  FX_PLANES = 8; FX_CAPTURE = 9; FX_TORPEDO = 10;
+
+Var
+  PowT : Array[0..1024] Of LongInt;     { (i / 64)^1,2 x 1000 }
+  LastDmgA, LastDmgD : LongInt;         { derniers dommages (essais, affichage) }
+  CombatRand : LongInt;                 { 0 : sans hasard (essais) }
+
+Procedure FxAdd(Kind, A, B, P1 : LongInt); Forward;
+Procedure CaptureCity(Cn, P, K : LongInt); Forward;
+Function CityStrength(Cn : LongInt) : LongInt; Forward;
+
+Procedure InitPow;
+Var I : LongInt; R : Real;
+Begin
+  PowT[0] := 0;
+  For I := 1 To 1024 Do
+  Begin
+    R := I / 64.0;
+    R := Exp(1.2 * Ln(R)) * 1000.0;
+    If R > 2.0E9 Then R := 2.0E9;
+    PowT[I] := Round(R);
+  End;
+End;
+
+{ dommages infliges par une force A a une force D (x100 chacune) }
+Function Damage(Fa, Fd : LongInt) : LongInt;
+Var Ix, V, Rr : LongInt;
+Begin
+  If Fd < 1 Then Fd := 1;
+  Ix := Clamp(Fa * 64 Div Fd, 0, 1024);
+  V := 30 * PowT[Ix];                   { x 1000 }
+  If CombatRand <> 0 Then Rr := 80 + Rnd(41) Else Rr := 100;
+  V := V Div 100 * Rr;
+  Damage := (V + 500) Div 1000;
+End;
+
+Function UnitEra(Ty : LongInt) : LongInt;
+Begin
+  If UTech[Ty] >= 0 Then UnitEra := TechEra[UTech[Ty]] Else UnitEra := 0;
+End;
+
+{ manque de ressource strategique }
+Function ResShort(K : LongInt) : Boolean;
+Var R, P : LongInt;
+Begin
+  R := URes[U^[K].Typ]; P := U^[K].Own;
+  ResShort := (R > 0) And (P < BARB) And (ResUsed[P, R] > ResHave[P, R]);
+End;
+
+Function NearOwnCity(P, I, R : LongInt) : Boolean;
+Var K, J : LongInt;
+Begin
+  NearOwnCity := False;
+  For K := 0 To 18 Do
+  Begin
+    If (R < 2) And (K > 6) Then Break;
+    J := RingTile(I, K);
+    If (J >= 0) And ((T^[J].Flags And TF_CITY) <> 0) And (C^[T^[J].City].Own = P) Then
+    Begin
+      NearOwnCity := True;
+      Exit;
+    End;
+  End;
+End;
+
+{ nombre d'unites amies voisines de la case cible (encerclement) }
+Function Flank(P, I, Except : LongInt) : LongInt;
+Var D, N, M, Cnt : LongInt;
+Begin
+  Cnt := 0;
+  For D := 0 To 5 Do
+  Begin
+    N := Nb(I, D);
+    If N < 0 Then Continue;
+    M := T^[N].UM;
+    If (M >= 0) And (M <> Except) And (U^[M].Own = P) And Not UnitNaval(M) Then Inc(Cnt);
+  End;
+  Flank := Cnt;
+End;
+
+{ force effective (x100) de l'unite K : Att = attaque, Rng = tir,
+  Tgt = case adverse, VsCity / VsCls : nature de l'adversaire }
+Function UnitPower(K : LongInt; Att, Rng : Boolean; Tgt, VsCls : LongInt; VsCity : Boolean) : LongInt;
+Var Ty, B, S, Here, Cls, P, Hp : LongInt; Open : Boolean;
+Begin
+  Ty := U^[K].Typ; P := U^[K].Own; Cls := UClass[Ty];
+  If Rng Then S := URng[Ty] Else S := UStr[Ty];
+  Here := U^[K].Pos;
+  B := 0;
+  { unite embarquee : defense faible }
+  If (Not Att) And ((U^[K].Flags And UFL_EMB) <> 0) Then
+  Begin
+    S := 5 + UnitEra(Ty) * 4;
+    UnitPower := S * 100 * (50 + U^[K].HP Div 2) Div 100;
+    Exit;
+  End;
+  If Att Then Open := Not Rough(Tgt) Else Open := Not Rough(Here);
+  { terrain du defenseur }
+  If Not Att And Not UnitNaval(K) Then
+  Begin
+    If T^[Here].Elev = E_HILL Then B := B + 25;
+    If (T^[Here].Feat = F_FOREST) Or (T^[Here].Feat = F_JUNGLE) Then B := B + 25;
+    If T^[Here].Feat = F_MARSH Then B := B - 15;
+    If T^[Here].Feat = F_FLOOD Then B := B - 10;
+    If U^[K].Fort >= 2 Then B := B + 50 Else If U^[K].Fort = 1 Then B := B + 25;
+    If T^[Here].Imp = I_FORT Then B := B + 50;
+    If Rng And HasPromo(K, PR_COVER) Then B := B + 33;
+  End;
+  { promotions }
+  If Open Then
+  Begin
+    If HasPromo(K, PR_DRILL1) Then B := B + 15;
+    If HasPromo(K, PR_DRILL2) Then B := B + 15;
+    If HasPromo(K, PR_DRILL3) Then B := B + 15;
+    If Att And Rng And HasPromo(K, PR_ACCUR) Then B := B + 15;
+  End
+  Else
+  Begin
+    If HasPromo(K, PR_SHOCK1) Then B := B + 15;
+    If HasPromo(K, PR_SHOCK2) Then B := B + 15;
+    If HasPromo(K, PR_SHOCK3) Then B := B + 15;
+  End;
+  If VsCity And HasPromo(K, PR_SIEGE) Then B := B + 30;
+  If (VsCls = UC_ARMOR) And HasPromo(K, PR_AMBUSH) Then B := B + 25;
+  { classes }
+  If (Cls = UC_SPEAR) And ((VsCls = UC_MOUNTED) Or (VsCls = UC_MRANGED)) Then B := B + 100;
+  If Att And VsCity Then
+  Begin
+    If Cls = UC_SIEGE Then B := B + 200;
+    If (Cls = UC_MOUNTED) Or (Cls = UC_MRANGED) Then B := B - 33;
+    If Cls = UC_NAVR Then B := B + 50;
+  End;
+  { encerclement }
+  If Att And Not Rng Then B := B + 10 * Flank(P, Tgt, K);
+  { capacites }
+  If IsMajor(P) Then
+  Begin
+    If (Pl[P].Civ = 7) And Not UnitNaval(K) And NearOwnCity(P, Here, 2) Then B := B + 15;
+    If Pl[P].Happy <= -10 Then B := B - 33;
+  End;
+  If ResShort(K) Then B := B - 25;
+  If B < -90 Then B := -90;
+  S := S * (100 + B);
+  Hp := U^[K].HP;
+  If IsMajor(P) And (Pl[P].Civ = 8) Then Hp := 100;
+  UnitPower := S * (50 + Hp Div 2) Div 100;
+End;
+
+Procedure GainXp(K, V : LongInt);
+Var L : LongInt;
+Begin
+  If U^[K].Alive = 0 Then Exit;
+  U^[K].Xp := MinI(30000, U^[K].Xp + V);
+  L := MinI(U^[K].Lvl, 9);
+  If U^[K].Xp >= XpLevel[L] Then U^[K].Flags := U^[K].Flags Or UFL_PROMO;
+End;
+
+Function PromoOk(K, P : LongInt) : Boolean;
+Var Cls : LongInt;
+Begin
+  PromoOk := False;
+  If HasPromo(K, P) Then Exit;
+  Cls := UClass[U^[K].Typ];
+  If (PromoCls[P] And (1 Shl Cls)) = 0 Then Exit;
+  If (PromoPre[P] >= 0) And Not HasPromo(K, PromoPre[P]) Then Exit;
+  PromoOk := True;
+End;
+
+Procedure ApplyPromo(K, P : LongInt);
+Var L : LongInt;
+Begin
+  U^[K].Promo := U^[K].Promo Or (1 Shl P);
+  Inc(U^[K].Lvl);
+  L := MinI(U^[K].Lvl, 9);
+  If U^[K].Xp < XpLevel[L] Then U^[K].Flags := U^[K].Flags And Not UFL_PROMO;
+  If P = PR_HEAL Then U^[K].HP := MinI(100, U^[K].HP + 50);
+End;
+
+{ promotion choisie automatiquement (IA) }
+Procedure AutoPromo(K : LongInt);
+Var P, Best, Bv, V : LongInt;
+Begin
+  While (U^[K].Flags And UFL_PROMO) <> 0 Do
+  Begin
+    Best := -1; Bv := -1;
+    For P := 0 To NPROMO - 1 Do
+      If PromoOk(K, P) Then
+      Begin
+        V := 10 + Hash(U^[K].Id, P, 5) Mod 10;
+        If (P = PR_SIEGE) And (UClass[U^[K].Typ] = UC_SIEGE) Then V := V + 20;
+        If (P = PR_RANGE) Or (P = PR_MULTI) Then V := V + 15;
+        If (P = PR_DRILL1) Or (P = PR_DRILL2) Or (P = PR_DRILL3) Then V := V + 8;
+        If V > Bv Then Begin Bv := V; Best := P; End;
+      End;
+    If Best < 0 Then
+    Begin
+      U^[K].Flags := U^[K].Flags And Not UFL_PROMO;
+      Exit;
+    End;
+    ApplyPromo(K, Best);
+  End;
+End;
+
+Function UnitRange(K : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := URange[U^[K].Typ];
+  If (R > 0) And HasPromo(K, PR_RANGE) Then Inc(R);
+  UnitRange := R;
+End;
+
+Function IsRanged(K : LongInt) : Boolean;
+Begin
+  IsRanged := URng[U^[K].Typ] > 0;
+End;
+
+{ ligne de tir : a distance 2 ou plus, une case intermediaire qui cache
+  bloque le tir (sauf depuis une hauteur) }
+Function LineOfFire(A, B : LongInt) : Boolean;
+Var D, N, Dist : LongInt; Ok : Boolean;
+Begin
+  Dist := HexDist(A, B);
+  If Dist <= 1 Then
+  Begin
+    LineOfFire := True;
+    Exit;
+  End;
+  If (T^[A].Elev >= E_HILL) Or Tall(B) Then
+  Begin
+    LineOfFire := True;
+    Exit;
+  End;
+  Ok := False;
+  For D := 0 To 5 Do
+  Begin
+    N := Nb(B, D);
+    If (N >= 0) And (HexDist(A, N) = Dist - 1) And Not Blocks(N) Then Ok := True;
+  End;
+  LineOfFire := Ok;
+End;
+
+Function FxKindOf(K : LongInt) : LongInt;
+Var E, Cls : LongInt;
+Begin
+  E := UnitEra(U^[K].Typ); Cls := UClass[U^[K].Typ];
+  If U^[K].Typ = U_CARRIER Then FxKindOf := FX_PLANES
+  Else If (U^[K].Typ = U_SUB) Or (U^[K].Typ = U_NUKESUB) Then FxKindOf := FX_TORPEDO
+  Else If (Cls = UC_SIEGE) Or (Cls = UC_NAVR) And (E >= 3) Or (Cls = UC_ARMOR) Then FxKindOf := FX_CANNON
+  Else If (E >= 3) And ((Cls = UC_GUN) Or (Cls = UC_RANGED) Or (Cls = UC_MOUNTED) Or (Cls = UC_MELEE)) Then FxKindOf := FX_GUN
+  Else If IsRanged(K) Then FxKindOf := FX_RANGED
+  Else FxKindOf := FX_MELEE;
+End;
+
+{ estimation (sans hasard) pour l'IA et le panneau : dommages infliges
+  et subis par l'attaque de K sur la case B }
+Procedure PredictAttack(K, B : LongInt; Var DmgD, DmgA : LongInt);
+Var Fa, Fd, M, Cn, Old : LongInt; Rng, VsCity : Boolean;
+Begin
+  DmgD := 0; DmgA := 0;
+  Rng := IsRanged(K) And (UStr[U^[K].Typ] < URng[U^[K].Typ] + 100);
+  Rng := IsRanged(K);
+  Cn := -1; M := T^[B].UM;
+  If (T^[B].Flags And TF_CITY) <> 0 Then Cn := T^[B].City;
+  VsCity := Cn >= 0;
+  Old := CombatRand; CombatRand := 0;
+  If VsCity Then
+  Begin
+    Fa := UnitPower(K, True, Rng, B, UC_MELEE, True);
+    Fd := CityStrength(Cn) * 10;
+    DmgD := Damage(Fa, Fd);
+    If Not Rng Then DmgA := Damage(Fd, Fa);
+  End
+  Else If M >= 0 Then
+  Begin
+    Fa := UnitPower(K, True, Rng, B, UClass[U^[M].Typ], False);
+    Fd := UnitPower(M, False, Rng, B, UClass[U^[K].Typ], False);
+    DmgD := Damage(Fa, Fd);
+    If Not Rng Then DmgA := Damage(Fd, Fa);
+  End;
+  CombatRand := Old;
+End;
+
+{ l'unite K peut-elle attaquer la case B ? }
+Function CanAttack(K, B : LongInt) : Boolean;
+Var P, M, Cn, Dist : LongInt;
+Begin
+  CanAttack := False;
+  If (U^[K].Alive = 0) Or (U^[K].Mv <= 0) Or UnitIsCivil(K) Then Exit;
+  If (UStr[U^[K].Typ] = 0) And (URng[U^[K].Typ] = 0) Then Exit;
+  If (U^[K].Flags And UFL_EMB) <> 0 Then Exit;
+  If (U^[K].Flags And UFL_ATT) <> 0 Then
+    If Not ((UFlags[U^[K].Typ] And UF_TWICE) <> 0) And Not HasPromo(K, PR_MULTI) Or ((U^[K].Flags And UFL_ATT2) <> 0) Then Exit;
+  P := U^[K].Own;
+  Dist := HexDist(U^[K].Pos, B);
+  M := T^[B].UM; Cn := -1;
+  If (T^[B].Flags And TF_CITY) <> 0 Then Cn := T^[B].City;
+  If Cn >= 0 Then
+  Begin
+    If Not AtWar(P, C^[Cn].Own) Then Exit;
+  End
+  Else
+  Begin
+    If (M < 0) And (T^[B].UC >= 0) And AtWar(P, U^[T^[B].UC].Own) And (Dist = 1) And Not IsRanged(K) Then
+    Begin
+      CanAttack := True;            { capture d'un civil }
+      Exit;
+    End;
+    If (M < 0) Or Not AtWar(P, U^[M].Own) Then Exit;
+  End;
+  If IsRanged(K) Then
+  Begin
+    If (Dist > UnitRange(K)) Or Not LineOfFire(U^[K].Pos, B) Then Exit;
+  End
+  Else
+  Begin
+    If Dist <> 1 Then Exit;
+    If UnitNaval(K) <> IsWater(B) Then
+      If Not (UnitNaval(K) And (Cn >= 0)) Then Exit;
+    If StepCost(U^[K].Typ, P, U^[K].Pos, B) < 0 Then
+      If Not (UnitNaval(K) And (Cn >= 0)) Then Exit;
+  End;
+  CanAttack := True;
+End;
+
+{ combat : l'unite K attaque la case B. Rend True si l'attaque a eu lieu. }
+Function Attack(K, B : LongInt) : Boolean;
+Var P, M, Cn, Fa, Fd, Da, Dd, A, Q, Fk : LongInt; Rng, Killed : Boolean;
+Begin
+  Attack := False;
+  If Not CanAttack(K, B) Then Exit;
+  Attack := True;
+  P := U^[K].Own; A := U^[K].Pos;
+  Rng := IsRanged(K);
+  M := T^[B].UM; Cn := -1;
+  If (T^[B].Flags And TF_CITY) <> 0 Then Cn := T^[B].City;
+  Fk := FxKindOf(K);
+  EvCombat := 1;
+  { civil seul : capture directe }
+  If (Cn < 0) And (M < 0) Then
+  Begin
+    If StepUnit(K, B) Then ;
+    U^[K].Mv := 0;
+    Exit;
+  End;
+  If (U^[K].Flags And UFL_ATT) <> 0 Then U^[K].Flags := U^[K].Flags Or UFL_ATT2;
+  U^[K].Flags := U^[K].Flags Or UFL_ATT;
+  U^[K].Fort := 0;
+  If Cn >= 0 Then
+  Begin
+    { attaque d'une ville }
+    Inc(StatCityAtt);
+    Fa := UnitPower(K, True, Rng, B, UC_MELEE, True);
+    Fd := CityStrength(Cn) * 10;
+    Dd := Damage(Fa, Fd);
+    If Rng Then Da := 0 Else Da := Damage(Fd, Fa);
+    LastDmgA := Da; LastDmgD := Dd;
+    FxAdd(Fk, A, B, 0);
+    C^[Cn].HP := C^[Cn].HP - Dd;
+    If Rng And (C^[Cn].HP < 1) Then C^[Cn].HP := 1;
+    U^[K].HP := MaxI(0, U^[K].HP - Da);
+    If U^[K].HP <= 0 Then
+    Begin
+      If C^[Cn].HP <= 0 Then C^[Cn].HP := 1;
+      Inc(Pl[P].Losses);
+      FxAdd(FX_DEATH, A, A, U^[K].Typ);
+      KillUnit(K);
+      Exit;
+    End;
+    GainXp(K, 5);
+    If (C^[Cn].HP <= 0) And Not Rng And Not UnitNaval(K) Then
+    Begin
+      C^[Cn].HP := 1;
+      CaptureCity(Cn, P, K);
+    End
+    Else If C^[Cn].HP <= 0 Then C^[Cn].HP := 1;
+    If Rng Or UnitNaval(K) Then U^[K].Mv := 0 Else U^[K].Mv := MaxI(0, U^[K].Mv - MV);
+    If Not Rng Then U^[K].Mv := 0;
+    Exit;
+  End;
+  { unite contre unite }
+  Q := U^[M].Own;
+  Fa := UnitPower(K, True, Rng, B, UClass[U^[M].Typ], False);
+  Fd := UnitPower(M, False, Rng, B, UClass[U^[K].Typ], False);
+  { traversee de riviere }
+  If Not Rng Then
+  Begin
+    A := DirTo(U^[K].Pos, B);
+    If (A >= 0) And ((T^[U^[K].Pos].River And (1 Shl A)) <> 0) Then Fa := Fa * 80 Div 100;
+    A := U^[K].Pos;
+  End;
+  Dd := Damage(Fa, Fd);
+  If Rng Then Da := 0 Else Da := Damage(Fd, Fa);
+  If UStr[U^[M].Typ] = 0 Then Da := 0;
+  LastDmgA := Da; LastDmgD := Dd;
+  FxAdd(Fk, A, B, 0);
+  Killed := False;
+  U^[M].HP := MaxI(0, U^[M].HP - Dd);
+  If U^[M].HP <= 0 Then
+  Begin
+    Killed := True;
+    U^[K].HP := MaxI(1, U^[K].HP - Da);
+  End
+  Else U^[K].HP := MaxI(0, U^[K].HP - Da);
+  U^[M].Fort := 0;
+  If U^[K].HP <= 0 Then
+  Begin
+    Inc(Pl[P].Losses); Inc(Pl[Q].Kills);
+    FxAdd(FX_DEATH, A, A, U^[K].Typ);
+    GainXp(M, 4);
+    KillUnit(K);
+    Exit;
+  End;
+  If Rng Then GainXp(K, 2) Else GainXp(K, 5);
+  If Not Killed Then GainXp(M, 3);
+  If Killed Then
+  Begin
+    Inc(Pl[P].Kills); Inc(Pl[Q].Losses);
+    FxAdd(FX_DEATH, B, B, U^[M].Typ);
+    If Q <> BARB Then Note(Q, 'Votre ' + UName[U^[M].Typ] + ' a '#130't'#130' d'#130'truit par ' + PlName(P) + '.');
+    KillUnit(M);
+    { l'attaquant au corps a corps prend la case }
+    If Not Rng And (U^[K].Mv > 0) And (UnitNaval(K) = IsWater(B)) Then
+    Begin
+      If StepUnit(K, B) Then ;
+    End;
+  End;
+  If Rng Then U^[K].Mv := 0
+  Else U^[K].Mv := 0;
+End;
+
+{ tir d'une ville sur la case B }
+Function CityBombard(Cn, B : LongInt) : Boolean;
+Var M, Fa, Fd, Dd : LongInt;
+Begin
+  CityBombard := False;
+  M := T^[B].UM;
+  If (M < 0) Or (C^[Cn].Fired <> 0) Or Not AtWar(C^[Cn].Own, U^[M].Own) Then Exit;
+  If HexDist(C^[Cn].Pos, B) > 2 Then Exit;
+  Fa := CityStrength(Cn) * 10;
+  Fd := UnitPower(M, False, True, B, UC_SIEGE, False);
+  Dd := Damage(Fa, Fd);
+  FxAdd(FX_CITYFIRE, C^[Cn].Pos, B, 0);
+  C^[Cn].Fired := 1;
+  U^[M].HP := MaxI(0, U^[M].HP - Dd);
+  LastDmgD := Dd;
+  If U^[M].HP <= 0 Then
+  Begin
+    Inc(Pl[U^[M].Own].Losses);
+    FxAdd(FX_DEATH, B, B, U^[M].Typ);
+    Note(U^[M].Own, 'Votre ' + UName[U^[M].Typ] + ' a '#130't'#130' d'#130'truit par les d'#130'fenses de ' + C^[Cn].Name + '.');
+    KillUnit(M);
+  End;
+  CityBombard := True;
+End;
+
+{ ---- modernisation ---- }
+
+{ unite exclusive de la civilisation du joueur P a la place de Ty }
+Function CivUnitOf(P, Ty : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  CivUnitOf := Ty;
+  If Not IsMajor(P) Then Exit;
+  For K := 46 To NUT - 1 Do
+    If (URepl[K] = Ty) And (UCiv[K] = Pl[P].Civ) Then
+    Begin
+      CivUnitOf := K;
+      Exit;
+    End;
+End;
+
+{ unite de base remplacee par une unite exclusive }
+Function BaseUnitOf(Ty : LongInt) : LongInt;
+Begin
+  If URepl[Ty] >= 0 Then BaseUnitOf := URepl[Ty] Else BaseUnitOf := Ty;
+End;
+
+Function UpgradeTarget(K : LongInt) : LongInt;
+Var Ty, P, N, Guard, R : LongInt;
+Begin
+  UpgradeTarget := -1;
+  Ty := U^[K].Typ; P := U^[K].Own;
+  N := UUpg[Ty]; Guard := 0;
+  While (N >= 0) And (Guard < 10) Do
+  Begin
+    Inc(Guard);
+    If HasTech(P, UTech[N]) Then
+    Begin
+      R := CivUnitOf(P, N);
+      UpgradeTarget := R;
+      If (UUpg[N] >= 0) And HasTech(P, UTech[UUpg[N]]) Then N := UUpg[N] Else Exit;
+    End
+    Else Exit;
+  End;
+End;
+
+Function UpgradeCost(K, N : LongInt) : LongInt;
+Begin
+  UpgradeCost := MaxI(10, (UCost[N] - UCost[U^[K].Typ]) * 3 Div 2 + 10);
+End;
+
+{ ==================================================================== }
+{ Partie 12 : villes                                                    }
+{ ==================================================================== }
+{ Une ville exploite jusqu'a 36 cases autour de son centre (rayon 3). La
+  culture etend ses frontieres case par case. Nourriture : 2 par
+  habitant ; le surplus remplit le grenier jusqu'au seuil de croissance.
+  Production : Tours = plafond((Cout - Accumule) / Production). }
+
+Var
+  GrowT : Array[0..63] Of LongInt;      { nourriture pour passer de N a N+1 }
+  CapturePend, CaptureFrom : LongInt;   { ville prise par le joueur humain (choix a faire) }
+
+Procedure InitGrowth;
+Var I : LongInt; R : Real;
+Begin
+  For I := 0 To 63 Do
+  Begin
+    If I <= 1 Then R := 0.0 Else R := Exp(1.8 * Ln(I - 1.0));
+    GrowT[I] := 15 + 6 * MaxI(0, I - 1) + Round(R);
+  End;
+End;
+
+Function SpeedCost(V : LongInt) : LongInt;
+Begin
+  SpeedCost := MaxI(1, V * SpeedPct[GameSpeed] Div 100);
+End;
+
+{ cout ajuste par la vitesse et la difficulte }
+Function PlayerCost(P, V : LongInt) : LongInt;
+Begin
+  V := SpeedCost(V);
+  If P = HumanP Then V := V * DiffPlCost[Diff] Div 100
+  Else If P < BARB Then V := V * DiffAICost[Diff] Div 100;
+  PlayerCost := MaxI(1, V);
+End;
+
+Function FoodNeed(Cn : LongInt) : LongInt;
+Begin
+  FoodNeed := PlayerCost(C^[Cn].Own, GrowT[Clamp(C^[Cn].Pop, 1, 63)]);
+End;
+
+Function CityEra(Cn : LongInt) : LongInt;
+Begin
+  CityEra := Pl[C^[Cn].Own].Era;
+End;
+
+Function NextCityName(P : LongInt) : String;
+Var K, Cv : LongInt; S : String;
+Begin
+  If P >= MAXCIV Then
+  Begin
+    If P < BARB Then NextCityName := CSName[Pl[P].Civ] Else NextCityName := 'Repaire';
+    Exit;
+  End;
+  Cv := Pl[P].Civ;
+  K := Pl[P].NameIdx;
+  Inc(Pl[P].NameIdx);
+  If K < NCITYN Then S := CityNames[Cv * NCITYN + K]
+  Else S := 'Nouvelle ' + CityNames[Cv * NCITYN + (K Mod NCITYN)];
+  NextCityName := Copy(S, 1, 19);
+End;
+
+Function CityAtTile(I : LongInt) : LongInt;
+Begin
+  If (I >= 0) And ((T^[I].Flags And TF_CITY) <> 0) Then CityAtTile := T^[I].City Else CityAtTile := -1;
+End;
+
+{ ---- rendements d'une case pour le joueur P ---- }
+
+Procedure TileYield(I, P : LongInt; Var F, Pr, G, Sc, Cu, Fa : LongInt);
+Var R, Im, Ft, Cn : LongInt; ResVis, GA : Boolean;
+Begin
+  F := TerFood[T^[I].Ter]; Pr := TerProd[T^[I].Ter]; G := TerGold[T^[I].Ter]; Sc := 0; Cu := 0; Fa := 0;
+  Ft := T^[I].Feat;
+  If T^[I].Elev = E_HILL Then Begin F := 0; Pr := 2; End;
+  If T^[I].Elev = E_MOUNT Then Begin F := 0; Pr := 0; G := 0; End;
+  Case Ft Of
+    F_FOREST : Begin F := 1; Pr := 1; End;
+    F_JUNGLE : Begin F := 1; Pr := 0; End;
+    F_MARSH : F := MaxI(0, F - 1);
+    F_OASIS : Begin F := F + 3; G := G + 1; End;
+    F_FLOOD : F := F + 2;
+    F_ICE : Begin F := 0; Pr := 0; G := 0; End;
+    F_ATOLL : Begin F := F + 1; Pr := Pr + 1; End;
+  End;
+  If Ft >= F_NW Then
+  Begin
+    F := NWYield[Ft - F_NW, 0]; Pr := NWYield[Ft - F_NW, 1]; G := NWYield[Ft - F_NW, 2];
+    Sc := NWYield[Ft - F_NW, 3]; Cu := NWYield[Ft - F_NW, 4]; Fa := NWYield[Ft - F_NW, 5];
+    If IsMajor(P) And (Pl[P].Civ = 14) Then Begin G := G * 2; Cu := Cu * 2; End;
+  End;
+  If T^[I].River <> 0 Then G := G + 1;
+  R := T^[I].Res;
+  ResVis := (R > 0) And ((ResTech[R] < 0) Or (P < 0) Or HasTech(P, ResTech[R]));
+  Im := T^[I].Imp;
+  If (T^[I].Pill And 1) <> 0 Then Im := I_NONE;
+  If ResVis Then
+  Begin
+    F := F + ResFood[R]; Pr := Pr + ResProd[R]; G := G + ResGold[R];
+    If (ResKind[R] = RK_STRAT) And IsMajor(P) And (Pl[P].Civ = 6) Then Inc(Pr);
+  End;
+  If (Im > I_NONE) And (Im < I_BARBCAMP) Then
+  Begin
+    F := F + ImpFood[Im]; Pr := Pr + ImpProd[Im]; G := G + ImpGold[Im];
+    If P >= 0 Then
+    Begin
+      If (Im = I_FARM) And HasTech(P, TK_FERT) Then Inc(F);
+      If (Im = I_FARM) And ((T^[I].Flags And TF_FRESH) <> 0) And HasTech(P, TK_CIVS) Then Inc(F);
+      If (Im = I_MINE) And HasTech(P, TK_CHIM) Then Inc(Pr);
+      If (Im = I_TPOST) And HasTech(P, TK_ECON) Then Inc(G);
+      If (Im = I_LUMBER) And HasTech(P, TK_SCIT) Then Inc(Pr);
+    End;
+    { les bonus d'amenagement sur ressource : +1 du type exploite }
+    If ResVis And (ResImp[R] = Im) Then
+    Begin
+      If ResKind[R] = RK_LUX Then Inc(G) Else If ResFood[R] > 0 Then Inc(F) Else Inc(Pr);
+    End;
+  End;
+  { mine sur une colline sans ressource }
+  If (Im = I_MINE) And (T^[I].Elev = E_HILL) And Not ResVis Then Inc(Pr);
+  { centre de ville }
+  If (T^[I].Flags And TF_CITY) <> 0 Then
+  Begin
+    F := MaxI(F, 2); Pr := MaxI(Pr, 1); Inc(G);
+    If T^[I].Elev = E_HILL Then F := MaxI(F, 2);
+  End;
+  { batiments de la ville proprietaire : phare, port }
+  Cn := T^[I].City;
+  If (Cn >= 0) And IsWater(I) Then
+  Begin
+    If C^[Cn].B[B_LIGHTHOUSE] <> 0 Then Inc(F);
+    If C^[Cn].B[B_HARBOR] <> 0 Then Inc(Pr);
+    If (BldOwner[56] = Cn) Then Inc(G);
+  End;
+  GA := (P >= 0) And (P < BARB) And (Pl[P].GATurns > 0);
+  If GA And (G > 0) Then Inc(G);
+End;
+
+{ ---- frontieres ---- }
+
+Procedure SetTileOwner(I, Cn : LongInt);
+Var P, Old, W : LongInt;
+Begin
+  If Cn >= 0 Then P := C^[Cn].Own Else P := -1;
+  Old := T^[I].Owner - 1;
+  If (Old = P) And (T^[I].City = Cn) Then Exit;
+  If (Old >= 0) And (Old < MAXCIV) Then AddSight(Old, I, 1, -1);
+  W := T^[I].Work;
+  If (W >= 0) And (W <> Cn) Then
+  Begin
+    T^[I].Work := -1;
+    C^[W].Dirty := 1;
+  End;
+  T^[I].Owner := P + 1;
+  T^[I].City := Cn;
+  If (P >= 0) And (P < MAXCIV) Then AddSight(P, I, 1, 1);
+End;
+
+{ valeur d'une case pour l'extension des frontieres }
+Function BorderScore(I, P : LongInt) : LongInt;
+Var F, Pr, G, Sc, Cu, Fa, V : LongInt;
+Begin
+  TileYield(I, P, F, Pr, G, Sc, Cu, Fa);
+  V := F * 6 + Pr * 5 + G * 3 + Sc * 4 + Cu * 4;
+  If T^[I].Res > 0 Then
+  Begin
+    If ResKind[T^[I].Res] = RK_LUX Then V := V + 25 Else If ResKind[T^[I].Res] = RK_STRAT Then V := V + 15 Else V := V + 8;
+  End;
+  If T^[I].Feat >= F_NW Then V := V + 30;
+  BorderScore := V;
+End;
+
+{ la prochaine case gagnee par la culture (rayon 3, voisine du territoire) }
+Function NextBorderTile(Cn : LongInt) : LongInt;
+Var K, J, D, N, P, Best, Bv, V, Adj, Dist : LongInt;
+Begin
+  P := C^[Cn].Own;
+  Best := -1; Bv := -MaxLongInt;
+  For K := 7 To 36 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, K);
+    If (J < 0) Or (T^[J].Owner <> 0) Then Continue;
+    Adj := 0;
+    For D := 0 To 5 Do
+    Begin
+      N := Nb(J, D);
+      If (N >= 0) And (T^[N].City = Cn) Then Adj := 1;
+    End;
+    If Adj = 0 Then Continue;
+    If K <= 18 Then Dist := 2 Else Dist := 3;
+    V := BorderScore(J, P) - Dist * 12 + Hash(J, Cn, 9) Mod 5;
+    If V > Bv Then Begin Bv := V; Best := J; End;
+  End;
+  NextBorderTile := Best;
+End;
+
+Function BorderNeed(Cn : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := C^[Cn].CultN;
+  BorderNeed := SpeedCost(15 + 8 * N + N * N Div 3);
+End;
+
+{ achat d'une case contre de l'or }
+Function TileBuyCost(Cn, I : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := 50 + 10 * C^[Cn].CultN + HexDist(C^[Cn].Pos, I) * 10;
+  If IsMajor(C^[Cn].Own) And (Pl[C^[Cn].Own].Civ = 11) Then V := V Div 2;
+  TileBuyCost := SpeedCost(V);
+End;
+
+{ ---- affectation des citoyens ---- }
+
+Procedure AutoAssign(Cn : LongInt);
+Var K, J, N, P, Wf, Wp, Wg, Ws, Pass, F, Pr, G, Sc, Cu, Fa, Best, Bv, V, Surplus, Need : LongInt;
+  Sel : Array[0..36] Of Byte; Score : Array[0..36] Of LongInt; Ok : Array[0..36] Of Byte;
+Begin
+  P := C^[Cn].Own;
+  { libere les cases }
+  For K := 1 To 36 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, K);
+    If (J >= 0) And (T^[J].Work = Cn) Then T^[J].Work := -1;
+  End;
+  C^[Cn].Worked[0] := 1; C^[Cn].Worked[1] := 0;
+  For K := 0 To 36 Do Begin Sel[K] := 0; Ok[K] := 0; End;
+  For K := 1 To 36 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, K);
+    If J < 0 Then Continue;
+    If (T^[J].City <> Cn) Or (T^[J].Work >= 0) Then Continue;
+    If (T^[J].UM >= 0) And AtWar(P, U^[T^[J].UM].Own) Then Continue;
+    Ok[K] := 1;
+  End;
+  Wf := 4; Wp := 3; Wg := 2; Ws := 2;
+  Case C^[Cn].Focus Of
+    1 : Wf := 8;
+    2 : Wp := 7;
+    3 : Wg := 6;
+    4 : Ws := 6;
+  End;
+  If C^[Cn].Pop <= 3 Then Inc(Wf);
+  For Pass := 0 To 1 Do
+  Begin
+    For K := 1 To 36 Do
+    Begin
+      Sel[K] := 0;
+      If Ok[K] = 0 Then Continue;
+      J := RingTile(C^[Cn].Pos, K);
+      TileYield(J, P, F, Pr, G, Sc, Cu, Fa);
+      Score[K] := F * Wf * 10 + Pr * Wp * 10 + G * Wg * 10 + Sc * Ws * 10 + Cu * 8 + Fa * 6 + 36 - K;
+    End;
+    N := 0; Surplus := 0;
+    J := C^[Cn].Pos;
+    TileYield(J, P, F, Pr, G, Sc, Cu, Fa);
+    Surplus := F;
+    While N < C^[Cn].Pop Do
+    Begin
+      Best := -1; Bv := -MaxLongInt;
+      For K := 1 To 36 Do
+        If (Ok[K] <> 0) And (Sel[K] = 0) And (Score[K] > Bv) Then
+        Begin
+          Bv := Score[K]; Best := K;
+        End;
+      If Best < 0 Then Break;
+      Sel[Best] := 1; Inc(N);
+      TileYield(RingTile(C^[Cn].Pos, Best), P, F, Pr, G, Sc, Cu, Fa);
+      Surplus := Surplus + F;
+    End;
+    Need := C^[Cn].Pop * 2;
+    If (Surplus >= Need) Or (Pass = 1) Then Break;
+    Wf := Wf * 3;
+  End;
+  C^[Cn].NWork := 0;
+  For K := 1 To 36 Do
+    If Sel[K] <> 0 Then
+    Begin
+      J := RingTile(C^[Cn].Pos, K);
+      T^[J].Work := Cn;
+      If K < 32 Then C^[Cn].Worked[0] := C^[Cn].Worked[0] Or (1 Shl K)
+      Else C^[Cn].Worked[1] := C^[Cn].Worked[1] Or (1 Shl (K - 32));
+      Inc(C^[Cn].NWork);
+    End;
+  C^[Cn].Spec := MaxI(0, C^[Cn].Pop - C^[Cn].NWork);
+  C^[Cn].Dirty := 0;
+End;
+
+Function TileWorked(Cn, K : LongInt) : Boolean;
+Begin
+  If K < 32 Then TileWorked := (C^[Cn].Worked[0] And (1 Shl K)) <> 0
+  Else TileWorked := (C^[Cn].Worked[1] And (1 Shl (K - 32))) <> 0;
+End;
+
+{ ---- rendements de la ville ---- }
+
+Function CityConnected(Cn : LongInt) : Boolean; Forward;
+
+Procedure CityYields(Cn : LongInt);
+Var K, J, P, F, Pr, G, Sc, Cu, Fa, SF, SP, SG, SS, SC, SFa, B, PP, PG, PS, PCu, Hp, Cv : LongInt;
+Begin
+  P := C^[Cn].Own;
+  SF := 0; SP := 0; SG := 0; SS := 0; SC := 0; SFa := 0; Hp := 0;
+  For K := 0 To 36 Do
+    If (K = 0) Or TileWorked(Cn, K) Then
+    Begin
+      J := RingTile(C^[Cn].Pos, K);
+      If J < 0 Then Continue;
+      TileYield(J, P, F, Pr, G, Sc, Cu, Fa);
+      SF := SF + F; SP := SP + Pr; SG := SG + G; SS := SS + Sc; SC := SC + Cu; SFa := SFa + Fa;
+    End;
+  { specialistes : +2 science chacun }
+  SS := SS + C^[Cn].Spec * 2;
+  { 1 science par habitant }
+  SS := SS + C^[Cn].Pop;
+  PP := 0; PG := 0; PS := 0; PCu := 0;
+  For B := 0 To NBLD - 1 Do
+    If C^[Cn].B[B] <> 0 Then
+    Begin
+      SF := SF + BYield[B, 0]; SP := SP + BYield[B, 1]; SG := SG + BYield[B, 2]; SS := SS + BYield[B, 3];
+      SC := SC + BYield[B, 4]; SFa := SFa + BYield[B, 5]; Hp := Hp + BYield[B, 6];
+      PP := PP + BPct[B, 0]; PG := PG + BPct[B, 1]; PS := PS + BPct[B, 2]; PCu := PCu + BPct[B, 3];
+      If (BFlags[B] And BF_SCIPOP) <> 0 Then SS := SS + C^[Cn].Pop Div 2;
+    End;
+  { ville reliee a la capitale : or }
+  If ((C^[Cn].Flags And CF_CAPITAL) = 0) And CityConnected(Cn) Then SG := SG + MaxI(1, C^[Cn].Pop Div 2);
+  Cv := -1;
+  If IsMajor(P) Then Cv := Pl[P].Civ;
+  If (Cv = 3) And (Pl[P].Era < 4) Then PCu := PCu + 25;
+  If Cv = 13 Then PS := PS + 10;
+  If (P < BARB) And (Pl[P].GATurns > 0) Then PP := PP + 20;
+  C^[Cn].YF := SF - C^[Cn].Pop * 2;
+  C^[Cn].YP := SP * (100 + PP) Div 100;
+  C^[Cn].YG := SG * (100 + PG) Div 100;
+  C^[Cn].YS := SS * (100 + PS) Div 100;
+  C^[Cn].YC := SC * (100 + PCu) Div 100;
+  C^[Cn].YFa := SFa;
+  C^[Cn].Happy := Hp;
+  { marionnette : pas de science ni de culture pleines }
+  If (C^[Cn].Flags And CF_PUPPET) <> 0 Then
+  Begin
+    C^[Cn].YS := C^[Cn].YS * 3 Div 4; C^[Cn].YC := C^[Cn].YC * 3 Div 4;
+  End;
+  If C^[Cn].Resist > 0 Then
+  Begin
+    C^[Cn].YP := 0; C^[Cn].YS := 0; C^[Cn].YG := 0; C^[Cn].YC := 0;
+    If C^[Cn].YF > 0 Then C^[Cn].YF := 0;
+  End;
+End;
+
+{ ---- force et defense ---- }
+
+Function CityStrength(Cn : LongInt) : LongInt;
+Var S, B, M, P : LongInt;
+Begin
+  P := C^[Cn].Own;
+  S := 80 + C^[Cn].Pop * 7 + Pl[P].Era * 25;
+  For B := 0 To NBLD - 1 Do
+    If C^[Cn].B[B] <> 0 Then S := S + BPct[B, BPC_DEF];
+  If T^[C^[Cn].Pos].Elev = E_HILL Then S := S + S Div 4;
+  M := T^[C^[Cn].Pos].UM;
+  If (M >= 0) And (U^[M].Own = P) And Not UnitNaval(M) Then S := S + UStr[U^[M].Typ] * 10 Div 4;
+  If (C^[Cn].Flags And CF_CS) <> 0 Then S := S + 30;
+  CityStrength := S Div 10;
+End;
+
+Function CityMaxHP(Cn : LongInt) : LongInt;
+Var B, H : LongInt;
+Begin
+  H := 200;
+  For B := 0 To NBLD - 1 Do
+    If C^[Cn].B[B] <> 0 Then H := H + BPct[B, BPC_HP];
+  CityMaxHP := H;
+End;
+
+{ ---- fondation ---- }
+
+Function CanFoundAt(P, I : LongInt; Var Why : String) : Boolean;
+Var K, J, O : LongInt;
+Begin
+  CanFoundAt := False; Why := '';
+  If (I < 0) Or Not IsLand(I) Or Impassable(I) Then
+  Begin
+    Why := 'Terrain impropre '#133' une ville.';
+    Exit;
+  End;
+  O := T^[I].Owner - 1;
+  If (O >= 0) And (O <> P) Then
+  Begin
+    Why := 'Cette case appartient '#133' une autre civilisation.';
+    Exit;
+  End;
+  For K := 0 To 36 Do
+  Begin
+    J := RingTile(I, K);
+    If (J >= 0) And ((T^[J].Flags And TF_CITY) <> 0) Then
+    Begin
+      Why := 'Trop pr'#138's d''une autre ville (4 cases au moins entre les centres).';
+      Exit;
+    End;
+  End;
+  CanFoundAt := True;
+End;
+
+Procedure SetCapital(P, Cn : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then
+    Begin
+      C^[K].Flags := C^[K].Flags And Not CF_CAPITAL;
+      C^[K].B[B_PALACE] := 0;
+    End;
+  Pl[P].Capital := Cn;
+  If Cn >= 0 Then
+  Begin
+    C^[Cn].Flags := C^[Cn].Flags Or CF_CAPITAL;
+    C^[Cn].B[B_PALACE] := 1;
+  End;
+End;
+
+Procedure ChooseProduction(Cn : LongInt); Forward;
+
+Function FoundCity(P, I : LongInt) : LongInt;
+Var Cn, K, J : LongInt;
+Begin
+  FoundCity := -1;
+  Cn := -1;
+  For K := 0 To MAXC - 1 Do
+    If C^[K].Alive = 0 Then
+    Begin
+      Cn := K;
+      Break;
+    End;
+  If Cn < 0 Then Exit;
+  FillChar(C^[Cn], SizeOf(TCity), 0);
+  If Cn >= NC Then NC := Cn + 1;
+  C^[Cn].Alive := 1; C^[Cn].Own := P; C^[Cn].OrigOwn := P; C^[Cn].Pos := I;
+  C^[Cn].Name := NextCityName(P);
+  C^[Cn].Pop := 1; C^[Cn].Founded := Turn; C^[Cn].Rel := 255;
+  C^[Cn].BuildK := BK_NONE; C^[Cn].BuildI := -1;
+  If (P >= MAXCIV) And (P < BARB) Then C^[Cn].Flags := C^[Cn].Flags Or CF_CS;
+  T^[I].Flags := T^[I].Flags Or TF_CITY;
+  If T^[I].Feat <> F_FLOOD Then T^[I].Feat := F_NONE;
+  T^[I].Imp := I_NONE;
+  T^[I].Road := MaxI(T^[I].Road, 1);
+  If (T^[I].Flags And TF_COASTAL) <> 0 Then C^[Cn].Flags := C^[Cn].Flags Or CF_COAST;
+  { centre et premier anneau }
+  T^[I].Owner := 0; T^[I].City := -1;
+  SetTileOwner(I, Cn);
+  For K := 1 To 6 Do
+  Begin
+    J := RingTile(I, K);
+    If (J >= 0) And (T^[J].Owner = 0) Then SetTileOwner(J, Cn);
+  End;
+  AddSight(P, I, 2, 1);
+  If Pl[P].NCity = 0 Then
+  Begin
+    SetCapital(P, Cn);
+    C^[Cn].Flags := C^[Cn].Flags Or CF_ORIGCAP;
+  End;
+  Inc(Pl[P].NCity);
+  Inc(StatFound);
+  C^[Cn].HP := CityMaxHP(Cn);
+  AutoAssign(Cn);
+  CityYields(Cn);
+  FxAdd(FX_FOUND, I, I, 0);
+  EvCity := 1;
+  FoundCity := Cn;
+End;
+
+{ ---- ce qu'une ville peut construire ---- }
+
+Function ResFree(P, R : LongInt) : LongInt;
+Begin
+  If R <= 0 Then ResFree := 99 Else ResFree := ResHave[P, R] - ResUsed[P, R];
+End;
+
+Function CanBuildUnit(Cn, Ty : LongInt) : Boolean;
+Var P, Cv, N : LongInt;
+Begin
+  CanBuildUnit := False;
+  P := C^[Cn].Own;
+  If (UTech[Ty] = -2) Or (UFlags[Ty] And UF_GREAT <> 0) Then Exit;
+  If Not HasTech(P, UTech[Ty]) Then Exit;
+  Cv := -1;
+  If IsMajor(P) Then Cv := Pl[P].Civ;
+  If (UCiv[Ty] >= 0) And (UCiv[Ty] <> Cv) Then Exit;
+  { remplacee par une unite exclusive }
+  If CivUnitOf(P, Ty) <> Ty Then Exit;
+  If TypeNaval(Ty) And ((C^[Cn].Flags And CF_COAST) = 0) Then Exit;
+  If (Ty = U_SETTLER) And ((P >= MAXCIV) Or (C^[Cn].Pop < 2)) Then Exit;
+  If (Ty = U_TRIREME) Or (Ty = U_GALLEY) Then
+    If (C^[Cn].Flags And CF_COAST) = 0 Then Exit;
+  If (URes[Ty] > 0) And (ResFree(P, URes[Ty]) < 1) Then Exit;
+  { unite depassee : une meilleure est disponible plus loin dans la
+    lignee (le guerrier sans fer est depasse par le mousquetaire) }
+  N := UUpg[BaseUnitOf(Ty)]; Cv := 0;
+  While (N >= 0) And (Cv < 8) Do
+  Begin
+    If HasTech(P, UTech[N]) And ((URes[N] = 0) Or (ResFree(P, URes[N]) >= 1)) Then Exit;
+    N := UUpg[N]; Inc(Cv);
+  End;
+  CanBuildUnit := True;
+End;
+
+Function CivHasBld(P, B : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  CivHasBld := False;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].B[B] <> 0) Then
+    Begin
+      CivHasBld := True;
+      Exit;
+    End;
+End;
+
+Function CanBuildBld(Cn, B : LongInt) : Boolean;
+Var P, Cv, K, Fl : LongInt;
+Begin
+  CanBuildBld := False;
+  P := C^[Cn].Own;
+  Fl := BFlags[B];
+  If (Fl And BF_NOBUILD) <> 0 Then Exit;
+  If C^[Cn].B[B] <> 0 Then Exit;
+  If Not HasTech(P, BTech[B]) Then Exit;
+  Cv := -1;
+  If IsMajor(P) Then Cv := Pl[P].Civ;
+  If (BCiv[B] >= 0) And (BCiv[B] <> Cv) Then Exit;
+  { remplace par un batiment exclusif }
+  For K := 38 To 47 Do
+    If (BRepl[K] = B) And (BCiv[K] = Cv) Then Exit;
+  If (BRepl[B] >= 0) And (C^[Cn].B[BRepl[B]] <> 0) Then Exit;
+  If (BPre[B] >= 0) And (C^[Cn].B[BPre[B]] = 0) Then
+  Begin
+    { le batiment exclusif compte pour celui qu'il remplace }
+    Fl := 0;
+    For K := 38 To 47 Do
+      If (BRepl[K] = BPre[B]) And (C^[Cn].B[K] <> 0) Then Fl := 1;
+    If Fl = 0 Then Exit;
+    Fl := BFlags[B];
+  End;
+  If ((Fl And BF_COAST) <> 0) And ((C^[Cn].Flags And CF_COAST) = 0) Then Exit;
+  If ((Fl And BF_RIVER) <> 0) And (T^[C^[Cn].Pos].River = 0) Then Exit;
+  If ((Fl And BF_WORLD) <> 0) And (BldOwner[B] >= 0) Then Exit;
+  If ((Fl And (BF_WORLD Or BF_NAT)) <> 0) And (P >= MAXCIV) Then Exit;
+  If ((Fl And BF_NAT) <> 0) And CivHasBld(P, B) Then Exit;
+  If (BRes[B] > 0) And (ResHave[P, BRes[B]] < 1) Then Exit;
+  { une seule centrale par ville }
+  If ((B = B_NUCLEAR) Or (B = B_SOLAR)) And ((C^[Cn].B[B_NUCLEAR] <> 0) Or (C^[Cn].B[B_SOLAR] <> 0)) Then Exit;
+  { merveille deja en chantier ailleurs dans l'empire }
+  If (Fl And (BF_WORLD Or BF_NAT)) <> 0 Then
+    For K := 0 To NC - 1 Do
+      If (K <> Cn) And (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].BuildK = BK_BLD) And (C^[K].BuildI = B) Then Exit;
+  CanBuildBld := True;
+End;
+
+Function BuildCost(Cn, K, I : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := 0;
+  If K = BK_UNIT Then V := UCost[I]
+  Else If K = BK_BLD Then V := BCost[I];
+  BuildCost := PlayerCost(C^[Cn].Own, V);
+End;
+
+Function BuildName(K, I : LongInt) : String;
+Begin
+  Case K Of
+    BK_UNIT : BuildName := UName[I];
+    BK_BLD : BuildName := BName[I];
+    BK_WEALTH : BuildName := 'Richesse';
+    BK_SCIENCE : BuildName := 'Recherche';
+  Else
+    BuildName := '(rien)';
+  End;
+End;
+
+Function BuildTurns(Cn : LongInt) : LongInt;
+Var Cst : LongInt;
+Begin
+  If (C^[Cn].BuildK <> BK_UNIT) And (C^[Cn].BuildK <> BK_BLD) Then
+  Begin
+    BuildTurns := 0;
+    Exit;
+  End;
+  Cst := BuildCost(Cn, C^[Cn].BuildK, C^[Cn].BuildI);
+  If C^[Cn].YP <= 0 Then BuildTurns := 999
+  Else BuildTurns := MaxI(1, CeilDiv(Cst - C^[Cn].Prod, C^[Cn].YP));
+End;
+
+Function BuyCost(Cn : LongInt) : LongInt;
+Var Cst, R : LongInt;
+Begin
+  BuyCost := -1;
+  If (C^[Cn].BuildK <> BK_UNIT) And (C^[Cn].BuildK <> BK_BLD) Then Exit;
+  If (C^[Cn].BuildK = BK_BLD) And ((BFlags[C^[Cn].BuildI] And (BF_WORLD Or BF_NAT)) <> 0) Then Exit;
+  If (C^[Cn].Flags And CF_PUPPET) <> 0 Then Exit;
+  Cst := BuildCost(Cn, C^[Cn].BuildK, C^[Cn].BuildI);
+  R := MaxI(0, Cst - C^[Cn].Prod);
+  If C^[Cn].BuildK = BK_UNIT Then BuyCost := R * 2 + 20 Else BuyCost := R * 2 + R Div 4 + 30;
+End;
+
+Procedure SetBuild(Cn, K, I : LongInt);
+Begin
+  If (C^[Cn].BuildK <> K) Or (C^[Cn].BuildI <> I) Then
+  Begin
+    { la production accumulee est gardee, mais une partie est perdue en changeant de categorie }
+    If (C^[Cn].BuildK <> K) And (C^[Cn].BuildK <> BK_NONE) Then C^[Cn].Prod := C^[Cn].Prod * 3 Div 4;
+  End;
+  C^[Cn].BuildK := K; C^[Cn].BuildI := I;
+End;
+
+{ case libre pres de la ville pour une nouvelle unite }
+Function SpawnTile(I, Ty : LongInt) : LongInt;
+Var K, J : LongInt; Civ : Boolean;
+Begin
+  Civ := UClass[Ty] = UC_CIVIL;
+  SpawnTile := -1;
+  For K := 0 To 18 Do
+  Begin
+    J := RingTile(I, K);
+    If J < 0 Then Continue;
+    If TypeNaval(Ty) <> IsWater(J) Then
+      If Not ((K = 0) And TypeNaval(Ty)) Then Continue;
+    If Not TypeNaval(Ty) And Impassable(J) Then Continue;
+    If Civ And (T^[J].UC >= 0) Then Continue;
+    If Not Civ And (T^[J].UM >= 0) Then Continue;
+    If (K > 0) And ((T^[J].Flags And TF_CITY) <> 0) Then Continue;
+    SpawnTile := J;
+    Exit;
+  End;
+End;
+
+Function UnitXpBonus(Cn, Ty : LongInt) : LongInt;
+Var B, X : LongInt;
+Begin
+  X := 0;
+  If UClass[Ty] = UC_CIVIL Then
+  Begin
+    UnitXpBonus := 0;
+    Exit;
+  End;
+  For B := 0 To NBLD - 1 Do
+    If C^[Cn].B[B] <> 0 Then X := X + BPct[B, BPC_XP];
+  UnitXpBonus := X;
+End;
+
+Function CityMakeUnit(Cn, Ty : LongInt) : LongInt;
+Var J, K : LongInt;
+Begin
+  CityMakeUnit := -1;
+  J := SpawnTile(C^[Cn].Pos, Ty);
+  If J < 0 Then Exit;
+  K := NewUnit(Ty, C^[Cn].Own, J);
+  If K < 0 Then Exit;
+  U^[K].Xp := UnitXpBonus(Cn, Ty);
+  GainXp(K, 0);
+  CityMakeUnit := K;
+End;
+
+{ ---- prise d'une ville ---- }
+
+Procedure Eliminate(P : LongInt); Forward;
+Procedure RecalcResources(P : LongInt); Forward;
+
+Procedure ChangeCityOwner(Cn, P : LongInt);
+Var Old, K, J, Bb : LongInt;
+Begin
+  Old := C^[Cn].Own;
+  AddSight(Old, C^[Cn].Pos, 2, -1);
+  C^[Cn].Own := P;
+  For K := 0 To 36 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, K);
+    If (J >= 0) And (T^[J].City = Cn) Then
+    Begin
+      T^[J].City := -1;
+      T^[J].Owner := Old + 1;
+      SetTileOwner(J, Cn);
+    End;
+  End;
+  AddSight(P, C^[Cn].Pos, 2, 1);
+  Dec(Pl[Old].NCity); Inc(Pl[P].NCity);
+  If (C^[Cn].Flags And CF_CAPITAL) <> 0 Then
+  Begin
+    C^[Cn].Flags := C^[Cn].Flags And Not CF_CAPITAL;
+    C^[Cn].B[B_PALACE] := 0;
+    Pl[Old].Capital := -1;
+    { nouvelle capitale : la plus grande ville restante }
+    Bb := -1;
+    For K := 0 To NC - 1 Do
+      If (C^[K].Alive <> 0) And (C^[K].Own = Old) And (K <> Cn) Then
+        If (Bb < 0) Or (C^[K].Pop > C^[Bb].Pop) Then Bb := K;
+    If Bb >= 0 Then SetCapital(Old, Bb);
+  End;
+  If (P >= MAXCIV) And (P < BARB) Then C^[Cn].Flags := C^[Cn].Flags Or CF_CS
+  Else C^[Cn].Flags := C^[Cn].Flags And Not CF_CS;
+  If Pl[P].NCity = 1 Then SetCapital(P, Cn);
+  C^[Cn].BuildK := BK_NONE; C^[Cn].BuildI := -1; C^[Cn].Prod := 0;
+  For K := 0 To 3 Do C^[Cn].QK[K] := 0;
+  RecalcResources(Old); RecalcResources(P);
+End;
+
+Procedure CaptureCity(Cn, P, K : LongInt);
+Var Old, M, Q, B : LongInt;
+Begin
+  Old := C^[Cn].Own;
+  If P = BARB Then
+  Begin
+    { les barbares pillent la ville sans la garder }
+    Pl[Old].Gold := Pl[Old].Gold Div 2;
+    C^[Cn].Pop := MaxI(1, C^[Cn].Pop - 1);
+    C^[Cn].HP := 50;
+    Note(Old, 'Les barbares ont pill'#130' ' + C^[Cn].Name + ' !');
+    Exit;
+  End;
+  { la garnison et les civils sont perdus ou captures }
+  M := T^[C^[Cn].Pos].UM;
+  If M >= 0 Then KillUnit(M);
+  Q := T^[C^[Cn].Pos].UC;
+  If Q >= 0 Then KillUnit(Q);
+  ChangeCityOwner(Cn, P);
+  Inc(StatCapt);
+  C^[Cn].Pop := MaxI(1, C^[Cn].Pop - MaxI(1, C^[Cn].Pop Div 4));
+  { une partie des batiments est detruite (pas les merveilles) }
+  For B := 1 To NBLD - 1 Do
+    If (C^[Cn].B[B] <> 0) And ((BFlags[B] And (BF_WORLD Or BF_NAT)) = 0) Then
+      If Hash(Cn, B, Turn) Mod 100 < 40 Then C^[Cn].B[B] := 0;
+  For B := 0 To NBLD - 1 Do
+    If ((BFlags[B] And BF_NAT) <> 0) Then C^[Cn].B[B] := 0;
+  C^[Cn].HP := 50;
+  C^[Cn].Resist := MinI(10, C^[Cn].Pop);
+  C^[Cn].Flags := C^[Cn].Flags Or CF_OCCUP;
+  C^[Cn].Food := 0;
+  { l'unite entre dans la ville }
+  If (K >= 0) And (U^[K].Alive <> 0) Then
+  Begin
+    U^[K].Mv := MaxI(U^[K].Mv, 1);
+    If StepUnit(K, C^[Cn].Pos) Then ;
+    U^[K].Mv := 0;
+  End;
+  FxAdd(FX_CAPTURE, C^[Cn].Pos, C^[Cn].Pos, 0);
+  Note(Old, C^[Cn].Name + ' est tomb'#130'e aux mains de ' + PlName(P) + ' !');
+  NoteAt(P, C^[Cn].Pos, 'Vous avez pris ' + C^[Cn].Name + '.');
+  If P = HumanP Then
+  Begin
+    CapturePend := Cn; CaptureFrom := Old;
+  End
+  Else
+  Begin
+    { IA : marionnette pour les petites villes, annexion sinon }
+    If (C^[Cn].Pop <= 4) And ((C^[Cn].Flags And CF_ORIGCAP) = 0) Then C^[Cn].Flags := C^[Cn].Flags Or CF_PUPPET;
+  End;
+  AutoAssign(Cn);
+  CityYields(Cn);
+  If Pl[Old].NCity <= 0 Then Eliminate(Old);
+End;
+
+{ raser (destruction progressive : une population par tour) }
+Procedure RazeCity(Cn : LongInt);
+Begin
+  If ((C^[Cn].Flags And CF_ORIGCAP) <> 0) Or (C^[Cn].OrigOwn >= MAXCIV) Then Exit;
+  C^[Cn].Flags := C^[Cn].Flags Or CF_RAZE;
+End;
+
+Procedure DestroyCity(Cn : LongInt);
+Var K, J, P : LongInt;
+Begin
+  P := C^[Cn].Own;
+  For K := 0 To 36 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, K);
+    If (J >= 0) And (T^[J].City = Cn) Then
+    Begin
+      SetTileOwner(J, -1);
+      T^[J].Owner := 0; T^[J].City := -1;
+    End;
+    If (J >= 0) And (T^[J].Work = Cn) Then T^[J].Work := -1;
+  End;
+  AddSight(P, C^[Cn].Pos, 2, -1);
+  T^[C^[Cn].Pos].Flags := T^[C^[Cn].Pos].Flags And Not TF_CITY;
+  For K := 0 To NBLD - 1 Do
+    If BldOwner[K] = Cn Then BldOwner[K] := -2;
+  C^[Cn].Alive := 0; Inc(StatRazed);
+  Dec(Pl[P].NCity);
+  Note(P, C^[Cn].Name + ' a '#130't'#130' ras'#130'e.');
+  If (C^[Cn].Flags And CF_CAPITAL) <> 0 Then SetCapital(P, -1);
+  RecalcResources(P);
+End;
+
+{ ==================================================================== }
+{ Partie 13 : economie, bonheur, technologies                           }
+{ ==================================================================== }
+
+Var
+  ConnGen : LongInt;
+  ConnMark : PLA;                       { case reliee a la capitale (generation par joueur) }
+  ConnTag : Array[0..MAXPL - 1] Of LongInt;
+
+{ reseau de routes depuis la capitale (une fois par tour et par joueur) }
+Procedure CalcConnections(P : LongInt);
+Var Q : PLA; Q0, Q1, I, D, N, Cap, O : LongInt;
+Begin
+  Inc(ConnGen);
+  ConnTag[P] := ConnGen;
+  Cap := Pl[P].Capital;
+  If (Cap < 0) Or (C^[Cap].Alive = 0) Then Exit;
+  Q := HeapT;                           { tableau de travail partage (hors recherche de chemin) }
+  Q0 := 0; Q1 := 1; Q^[0] := C^[Cap].Pos; ConnMark^[C^[Cap].Pos] := ConnGen;
+  While (Q0 < Q1) And (Q1 < MAXN - 6) Do
+  Begin
+    I := Q^[Q0]; Inc(Q0);
+    For D := 0 To 5 Do
+    Begin
+      N := Nb(I, D);
+      If (N < 0) Or (ConnMark^[N] = ConnGen) Then Continue;
+      If (T^[N].Road = 0) And ((T^[N].Flags And TF_CITY) = 0) Then Continue;
+      O := T^[N].Owner - 1;
+      If (O >= 0) And AtWar(P, O) Then Continue;
+      ConnMark^[N] := ConnGen;
+      Q^[Q1] := N; Inc(Q1);
+    End;
+  End;
+End;
+
+Function CityConnected(Cn : LongInt) : Boolean;
+Var P : LongInt;
+Begin
+  P := C^[Cn].Own;
+  CityConnected := (ConnTag[P] > 0) And (ConnMark^[C^[Cn].Pos] = ConnTag[P]);
+End;
+
+{ ressources reliees : ressource revelee, amenagement adapte (ou centre de ville) }
+Procedure RecalcResources(P : LongInt);
+Var I, R, Q : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXPL) Then Exit;
+  For R := 0 To NRES - 1 Do ResHave[P, R] := 0;
+  For I := 0 To MapN - 1 Do
+  Begin
+    R := T^[I].Res;
+    If (R = 0) Or (T^[I].Owner <> P + 1) Then Continue;
+    If (ResTech[R] >= 0) And Not HasTech(P, ResTech[R]) Then Continue;
+    If ((T^[I].Flags And TF_CITY) = 0) And ((T^[I].Imp <> ResImp[R]) Or ((T^[I].Pill And 1) <> 0)) Then Continue;
+    If ResKind[R] = RK_STRAT Then
+    Begin
+      Q := T^[I].ResQ;
+      If IsMajor(P) And (Pl[P].Civ = 6) Then Q := Q * 2;
+      ResHave[P, R] := ResHave[P, R] + Q;
+    End
+    Else Inc(ResHave[P, R]);
+  End;
+End;
+
+Function TechCost(P, K : LongInt) : LongInt;
+Var V, N : LongInt;
+Begin
+  V := TechCost0[K];
+  N := MaxI(0, Pl[P].NCity - 1);
+  If IsMajor(P) Then V := V * (100 + 5 * MinI(N, 20)) Div 100;
+  TechCost := PlayerCost(P, V);
+End;
+
+Function TechAvail(P, K : LongInt) : Boolean;
+Begin
+  TechAvail := (TechHave^[P * NTECH + K] = 0) And
+    ((TPre1[K] < 0) Or HasTech(P, TPre1[K])) And ((TPre2[K] < 0) Or HasTech(P, TPre2[K])) And
+    ((TPre3[K] < 0) Or HasTech(P, TPre3[K]));
+End;
+
+Procedure ChooseTech(P : LongInt); Forward;
+
+Procedure GrantTech(P, K : LongInt);
+Var E, J : LongInt;
+Begin
+  If TechHave^[P * NTECH + K] <> 0 Then Exit;
+  TechHave^[P * NTECH + K] := 1;
+  E := TechEra[K];
+  If E > Pl[P].Era Then
+  Begin
+    Pl[P].Era := E;
+    If P = HumanP Then Note(P, 'Votre civilisation entre dans l'''#138're ' + EraName[E] + '.');
+  End;
+  If Pl[P].CurTech = K Then Pl[P].CurTech := -1;
+  { ressources revelees }
+  For J := 1 To NRES - 1 Do
+    If ResTech[J] = K Then RecalcResources(P);
+  If P = HumanP Then
+  Begin
+    Note(P, 'D'#130'couverte : ' + TechName[K] + '.');
+    EvTech := K + 1;
+    PlaySnd(SN_TECH);
+  End;
+End;
+
+Function CountTechs(P : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To NTECH - 1 Do
+    If TechHave^[P * NTECH + K] <> 0 Then Inc(N);
+  CountTechs := N;
+End;
+
+Procedure Meet(A, B : LongInt);
+Begin
+  If (A < 0) Or (B < 0) Or (A = B) Or (A = BARB) Or (B = BARB) Then Exit;
+  If Rel^[A, B].Met <> 0 Then Exit;
+  Rel^[A, B].Met := 1; Rel^[B, A].Met := 1;
+  Rel^[A, B].Turns := 0; Rel^[B, A].Turns := 0;
+  If (A = HumanP) Or (B = HumanP) Then
+  Begin
+    If A = HumanP Then A := B;
+    If A >= MAXCIV Then
+    Begin
+      Note(HumanP, 'Vous rencontrez la cit'#130'-'#144'tat ' + CSTypeName[Pl[A].CSKind] + ' de ' + PlName(A) + ' (+15 or).');
+      Inc(Pl[HumanP].Gold, 15);
+    End
+    Else Note(HumanP, 'Vous rencontrez ' + CivLeader[Pl[A].Civ] + ', dirigeant de ' + PlName(A) + '.');
+    EvMet := A + 1;
+  End;
+End;
+
+Procedure Eliminate(P : LongInt);
+Var K : LongInt;
+Begin
+  If Pl[P].Alive = 0 Then Exit;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) Then KillUnit(K);
+  Pl[P].Alive := 0;
+  Note(-1, PlName(P) + ' a '#130't'#130' an'#130'antie !');
+  If P = HumanP Then
+  Begin
+    GameOver := 1; Winner := -1; WinKind := 0;
+  End;
+End;
+
+{ ---- bonheur ---- }
+
+Procedure CalcHappiness(P : LongInt);
+Var H, Un, K, R, Lux, Cv : LongInt;
+Begin
+  If P >= MAXCIV Then
+  Begin
+    Pl[P].Happy := 5;
+    Exit;
+  End;
+  Cv := Pl[P].Civ;
+  If P = HumanP Then H := DiffHappy[Diff] Else H := 12 + MaxI(0, Diff - 3) * 2;
+  Lux := 0;
+  For R := 1 To NRES - 1 Do
+    If (ResKind[R] = RK_LUX) And (ResHave[P, R] > 0) Then Inc(Lux);
+  H := H + Lux * 4;
+  If Cv = 12 Then H := H + Lux;
+  Pl[P].LuxHappy := Lux * 4;
+  Un := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then
+    Begin
+      H := H + C^[K].Happy;
+      If (C^[K].Flags And CF_PUPPET) <> 0 Then Un := Un + 1 + C^[K].Pop * 2 Div 3
+      Else
+      Begin
+        If Cv = 9 Then Un := Un + 2 + C^[K].Pop Div 2 Else Un := Un + 2 + (C^[K].Pop * 3 + 2) Div 4;
+        If (C^[K].Flags And CF_OCCUP) <> 0 Then Un := Un + C^[K].Pop;
+      End;
+    End;
+  { merveilles naturelles du territoire }
+  Pl[P].Happy := H - Un;
+End;
+
+{ ---- or, entretien ---- }
+
+Function UnitUpkeep(P : LongInt) : LongInt;
+Var N, Free, V : LongInt;
+Begin
+  N := 0;
+  For V := 0 To NU - 1 Do
+    If (U^[V].Alive <> 0) And (U^[V].Own = P) And (UClass[U^[V].Typ] <> UC_CIVIL) Then Inc(N);
+  Free := 3 + Pl[P].NCity;
+  N := MaxI(0, N - Free);
+  V := N * (100 + Turn * 100 Div MaxI(1, MaxTurn Div 2)) Div 100;
+  If IsMajor(P) And (Pl[P].Civ = 4) Then V := V * 3 Div 4;
+  UnitUpkeep := V;
+End;
+
+Function BldUpkeep(P : LongInt) : LongInt;
+Var K, B, V : LongInt;
+Begin
+  V := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then
+      For B := 0 To NBLD - 1 Do
+        If C^[K].B[B] <> 0 Then V := V + BUpk[B];
+  BldUpkeep := V;
+End;
+
+{ ---- vestiges anciens et campements barbares ---- }
+
+Procedure RuinsReward(K : LongInt);
+Var P, I, R, Tk, Best, Cn, J, N : LongInt;
+Begin
+  P := U^[K].Own; I := U^[K].Pos;
+  T^[I].Imp := I_NONE;
+  If P >= MAXCIV Then Exit;
+  R := Rnd(6);
+  Case R Of
+    0, 1 :
+      Begin
+        N := 30 + Rnd(50);
+        Inc(Pl[P].Gold, N);
+        NoteAt(P, I, 'Vestiges anciens : vous trouvez ' + IStr(N) + ' pi'#138'ces d''or.');
+      End;
+    2 :
+      Begin
+        Best := -1;
+        For Tk := 0 To NTECH - 1 Do
+          If TechAvail(P, Tk) And ((Best < 0) Or (TechCost0[Tk] < TechCost0[Best])) Then Best := Tk;
+        If Best >= 0 Then
+        Begin
+          NoteAt(P, I, 'Vestiges anciens : des parchemins vous apprennent ' + TechName[Best] + ' !');
+          GrantTech(P, Best);
+        End;
+      End;
+    3 :
+      Begin
+        For J := 0 To 36 Do
+        Begin
+          N := RingTile(I, J);
+          If N >= 0 Then Seen[P]^[N] := Seen[P]^[N] Or $8000;
+        End;
+        SightDirty := 1;
+        NoteAt(P, I, 'Vestiges anciens : une vieille carte r'#130'v'#138'le les environs.');
+      End;
+    4 :
+      Begin
+        Cn := -1;
+        For J := 0 To NC - 1 Do
+          If (C^[J].Alive <> 0) And (C^[J].Own = P) Then
+            If (Cn < 0) Or (HexDist(C^[J].Pos, I) < HexDist(C^[Cn].Pos, I)) Then Cn := J;
+        If Cn >= 0 Then
+        Begin
+          Inc(C^[Cn].Pop); C^[Cn].Dirty := 1;
+          NoteAt(P, I, 'Vestiges anciens : des survivants rejoignent ' + C^[Cn].Name + ' (+1 habitant).');
+        End
+        Else Inc(Pl[P].Gold, 40);
+      End;
+    5 :
+      Begin
+        If UClass[U^[K].Typ] <> UC_CIVIL Then
+        Begin
+          U^[K].Xp := U^[K].Xp + 10;
+          GainXp(K, 0);
+          NoteAt(P, I, 'Vestiges anciens : vos soldats apprennent de vieilles tactiques (+10 exp'#130'rience).');
+        End
+        Else
+        Begin
+          Inc(Pl[P].Gold, 50);
+          NoteAt(P, I, 'Vestiges anciens : 50 pi'#138'ces d''or.');
+        End;
+      End;
+  End;
+End;
+
+Procedure CampCleared(K, I : LongInt);
+Var P, N : LongInt;
+Begin
+  P := U^[K].Own;
+  T^[I].Imp := I_NONE;
+  N := 25 + Rnd(25);
+  Inc(Pl[P].Gold, N);
+  NoteAt(P, I, 'Campement barbare d'#130'truit : ' + IStr(N) + ' or.');
+  { Allemagne : les guerriers du campement peuvent se rallier }
+  If IsMajor(P) And (Pl[P].Civ = 4) And (Rnd(2) = 0) Then
+    If NewUnit(CivUnitOf(P, U_WARRIOR), P, I) >= 0 Then Note(P, 'Des guerriers du campement se rallient '#133' vous.');
+End;
+
+{ score (tableau et victoire au pointage) }
+Procedure CalcScore(P : LongInt);
+Var K, S, B : LongInt;
+Begin
+  S := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then
+    Begin
+      S := S + 10 + C^[K].Pop * 4;
+      For B := B_FIRSTWONDER To NBLD - 1 Do
+        If C^[K].B[B] <> 0 Then S := S + 25;
+    End;
+  S := S + CountTechs(P) * 4;
+  For K := 0 To MapN - 1 Do
+    If T^[K].Owner = P + 1 Then Inc(S);
+  Pl[P].Score := S;
+End;
+
+{ ==================================================================== }
+{ Partie 14 : deroulement du tour                                       }
+{ ==================================================================== }
+
+Var
+  StatTurnMs, StatMaxMs, StatMaxTurn : LongInt;
+
+Procedure CompleteBuild(Cn : LongInt);
+Var K, I, P, Cst, Uk : LongInt;
+Begin
+  P := C^[Cn].Own; K := C^[Cn].BuildK; I := C^[Cn].BuildI;
+  Cst := BuildCost(Cn, K, I);
+  If (K = BK_UNIT) And (C^[Cn].Prod >= Cst) Then
+  Begin
+    If Not CanBuildUnit(Cn, I) And Not ((I = U_SETTLER) And (C^[Cn].Pop >= 2)) Then
+    Begin
+      C^[Cn].BuildK := BK_NONE;
+      Exit;
+    End;
+    Uk := CityMakeUnit(Cn, I);
+    If Uk < 0 Then Exit;
+    C^[Cn].Prod := C^[Cn].Prod - Cst;
+    If I = U_SETTLER Then
+    Begin
+      Dec(C^[Cn].Pop); C^[Cn].Dirty := 1;
+    End;
+    NoteAt(P, C^[Cn].Pos, C^[Cn].Name + ' a form'#130' : ' + UName[I] + '.');
+    C^[Cn].BuildK := BK_NONE;
+  End
+  Else If (K = BK_BLD) And (C^[Cn].Prod >= Cst) Then
+  Begin
+    If Not CanBuildBld(Cn, I) Then
+    Begin
+      If (BFlags[I] And BF_WORLD) <> 0 Then
+      Begin
+        Note(P, 'Une autre civilisation a achev'#130' ' + BName[I] + ' : la production est convertie en or.');
+        Inc(Pl[P].Gold, C^[Cn].Prod Div 2);
+        C^[Cn].Prod := 0;
+      End;
+      C^[Cn].BuildK := BK_NONE;
+      Exit;
+    End;
+    C^[Cn].B[I] := 1;
+    C^[Cn].Prod := C^[Cn].Prod - Cst;
+    If (BFlags[I] And BF_WORLD) <> 0 Then
+    Begin
+      BldOwner[I] := Cn;
+      Note(-1, PlName(P) + ' a achev'#130' ' + BName[I] + ' '#133' ' + C^[Cn].Name + '.');
+    End
+    Else NoteAt(P, C^[Cn].Pos, C^[Cn].Name + ' a construit : ' + BName[I] + '.');
+    If BPct[I, BPC_HP] > 0 Then C^[Cn].HP := C^[Cn].HP + BPct[I, BPC_HP];
+    If (BRes[I] > 0) Then Inc(ResUsed[P, BRes[I]]);
+    C^[Cn].BuildK := BK_NONE;
+    If P = HumanP Then PlaySnd(SN_BUILD);
+  End;
+End;
+
+{ file d'attente : l'element suivant }
+Procedure NextInQueue(Cn : LongInt);
+Var K : LongInt;
+Begin
+  While (C^[Cn].BuildK = BK_NONE) And (C^[Cn].QK[0] <> 0) Do
+  Begin
+    C^[Cn].BuildK := C^[Cn].QK[0]; C^[Cn].BuildI := C^[Cn].QI[0];
+    For K := 0 To 2 Do
+    Begin
+      C^[Cn].QK[K] := C^[Cn].QK[K + 1]; C^[Cn].QI[K] := C^[Cn].QI[K + 1];
+    End;
+    C^[Cn].QK[3] := 0;
+    If (C^[Cn].BuildK = BK_UNIT) And Not CanBuildUnit(Cn, C^[Cn].BuildI) Then C^[Cn].BuildK := BK_NONE;
+    If (C^[Cn].BuildK = BK_BLD) And Not CanBuildBld(Cn, C^[Cn].BuildI) Then C^[Cn].BuildK := BK_NONE;
+  End;
+End;
+
+Procedure CityTurn(Cn : LongInt);
+Var P, F, Need, J, Keep, M, D, N : LongInt;
+Begin
+  P := C^[Cn].Own;
+  C^[Cn].Fired := 0;
+  If (C^[Cn].Flags And CF_RAZE) <> 0 Then
+  Begin
+    Dec(C^[Cn].Pop);
+    If C^[Cn].Pop <= 0 Then
+    Begin
+      DestroyCity(Cn);
+      Exit;
+    End;
+    C^[Cn].Dirty := 1;
+  End;
+  If C^[Cn].Resist > 0 Then
+  Begin
+    Dec(C^[Cn].Resist);
+    If C^[Cn].Resist = 0 Then NoteAt(P, C^[Cn].Pos, C^[Cn].Name + ' ne r'#130'siste plus.');
+  End;
+  If (C^[Cn].Dirty <> 0) Or (Turn Mod 8 = Cn Mod 8) Then AutoAssign(Cn);
+  CityYields(Cn);
+  { croissance }
+  F := C^[Cn].YF;
+  If (F > 0) And (Pl[P].Happy < 0) And (P < MAXCIV) Then
+  Begin
+    If Pl[P].Happy <= -10 Then F := 0 Else F := F Div 4;
+  End;
+  C^[Cn].Food := C^[Cn].Food + F;
+  Need := FoodNeed(Cn);
+  If C^[Cn].Food >= Need Then
+  Begin
+    Keep := 0;
+    If C^[Cn].B[B_AQUEDUCT] <> 0 Then Keep := 40;
+    C^[Cn].Food := (C^[Cn].Food - Need) + Need * Keep Div 100;
+    If C^[Cn].Food > Need Then C^[Cn].Food := 0;
+    Inc(C^[Cn].Pop);
+    C^[Cn].Dirty := 1;
+    If P = HumanP Then
+    Begin
+      NoteAt(P, C^[Cn].Pos, C^[Cn].Name + ' grandit : ' + IStr(C^[Cn].Pop) + ' habitants.');
+      EvGrowth := 1;
+    End;
+  End
+  Else If C^[Cn].Food < 0 Then
+  Begin
+    If C^[Cn].Pop > 1 Then
+    Begin
+      Dec(C^[Cn].Pop);
+      C^[Cn].Dirty := 1;
+      NoteAt(P, C^[Cn].Pos, 'Famine '#133' ' + C^[Cn].Name + ' !');
+    End;
+    C^[Cn].Food := 0;
+  End;
+  { production }
+  If C^[Cn].BuildK = BK_NONE Then NextInQueue(Cn);
+  If C^[Cn].BuildK = BK_NONE Then ChooseProduction(Cn);
+  Case C^[Cn].BuildK Of
+    BK_UNIT, BK_BLD :
+      Begin
+        C^[Cn].Prod := C^[Cn].Prod + C^[Cn].YP;
+        CompleteBuild(Cn);
+        If C^[Cn].BuildK = BK_NONE Then NextInQueue(Cn);
+      End;
+    BK_WEALTH : Inc(Pl[P].Gold, C^[Cn].YP Div 4);
+    BK_SCIENCE : If Pl[P].CurTech >= 0 Then TechProg^[P * NTECH + Pl[P].CurTech] := TechProg^[P * NTECH + Pl[P].CurTech] + C^[Cn].YP Div 4;
+  End;
+  { culture : frontieres }
+  C^[Cn].Cult := C^[Cn].Cult + C^[Cn].YC + 1;
+  If C^[Cn].Cult >= BorderNeed(Cn) Then
+  Begin
+    J := NextBorderTile(Cn);
+    If J >= 0 Then
+    Begin
+      C^[Cn].Cult := C^[Cn].Cult - BorderNeed(Cn);
+      Inc(C^[Cn].CultN);
+      SetTileOwner(J, Cn);
+      C^[Cn].Dirty := 1;
+      If T^[J].Res > 0 Then RecalcResources(P);
+    End;
+  End;
+  { reparation }
+  C^[Cn].HP := MinI(CityMaxHP(Cn), C^[Cn].HP + 12);
+  { la ville tire sur l'ennemi le plus faible a portee }
+  If C^[Cn].Fired = 0 Then
+  Begin
+    M := -1; N := 999;
+    For D := 1 To 18 Do
+    Begin
+      J := RingTile(C^[Cn].Pos, D);
+      If (J >= 0) And (T^[J].UM >= 0) And AtWar(P, U^[T^[J].UM].Own) Then
+        If U^[T^[J].UM].HP < N Then Begin N := U^[T^[J].UM].HP; M := J; End;
+    End;
+    If M >= 0 Then If CityBombard(Cn, M) Then ;
+  End;
+End;
+
+{ guerison et remise des deplacements }
+Procedure UnitsTurn(P : LongInt);
+Var K, I, H, O, D, N, M : LongInt;
+Begin
+  For K := 0 To NU - 1 Do
+  Begin
+    If (U^[K].Alive = 0) Or (U^[K].Own <> P) Then Continue;
+    I := U^[K].Pos;
+    { ouvriers : avancement du chantier }
+    If (U^[K].Ord = O_BUILD) And (U^[K].OrdT = I) Then
+    Begin
+      Inc(T^[I].WProg);
+    End;
+    If (U^[K].HP < 100) And (((U^[K].Flags And (UFL_MOVED Or UFL_ATT)) = 0) Or HasPromo(K, PR_MARCH)) Then
+    Begin
+      O := T^[I].Owner - 1;
+      If (T^[I].Flags And TF_CITY) <> 0 Then H := 25
+      Else If O = P Then H := 20
+      Else If (O >= 0) And AtWar(P, O) Then H := 5
+      Else H := 10;
+      If UnitNaval(K) And (O <> P) Then H := 0;
+      If HasPromo(K, PR_HEAL) Then H := H + 10;
+      For D := 0 To 5 Do
+      Begin
+        N := Nb(I, D);
+        If N < 0 Then Continue;
+        M := T^[N].UM;
+        If (M >= 0) And (U^[M].Own = P) And HasPromo(M, PR_MEDIC) Then H := H + 5;
+      End;
+      U^[K].HP := MinI(100, U^[K].HP + H);
+    End;
+    If (U^[K].Ord = O_FORT) And ((U^[K].Flags And UFL_MOVED) = 0) Then U^[K].Fort := MinI(2, U^[K].Fort + 1);
+    If (U^[K].Ord = O_HEAL) And (U^[K].HP >= 100) Then U^[K].Ord := O_NONE;
+    U^[K].Flags := U^[K].Flags And Not (UFL_MOVED Or UFL_ATT Or UFL_ATT2 Or UFL_DONE Or UFL_NEW);
+    U^[K].Mv := MaxMoves(K);
+  End;
+End;
+
+Function WorkTurns(I, W : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  Case W Of
+    WI_ROAD : N := 3;
+    WI_RAIL : N := 3;
+    WI_CHOP : N := 3;
+    WI_REPAIR : N := 2;
+  Else
+    N := ImpTurns[W];
+    If (T^[I].Feat = F_FOREST) And (W <> I_LUMBER) And (W <> I_CAMP) Then N := N + 3;
+    If (T^[I].Feat = F_JUNGLE) And (W <> I_PLANT) And (W <> I_CAMP) And (W <> I_TPOST) Then N := N + 4;
+    If (T^[I].Feat = F_MARSH) Then N := N + 4;
+  End;
+  WorkTurns := N;
+End;
+
+Procedure RecalcSight(P : LongInt); Forward;
+
+{ chantiers acheves }
+Procedure WorkersFinish(P : LongInt);
+Var K, I, W, O : LongInt;
+Begin
+  For K := 0 To NU - 1 Do
+  Begin
+    If (U^[K].Alive = 0) Or (U^[K].Own <> P) Or (U^[K].Ord <> O_BUILD) Then Continue;
+    I := U^[K].Pos;
+    If U^[K].OrdT <> I Then Continue;
+    W := T^[I].WImp;
+    If T^[I].WProg < WorkTurns(I, W) Then Continue;
+    T^[I].WProg := 0;
+    Case W Of
+      WI_ROAD : T^[I].Road := MaxI(T^[I].Road, 1);
+      WI_RAIL : T^[I].Road := 2;
+      WI_REPAIR : T^[I].Pill := 0;
+      WI_CHOP :
+        Begin
+          T^[I].Feat := F_NONE;
+          { la foret abattue donne de la production a la ville voisine }
+          If (T^[I].City >= 0) Then C^[T^[I].City].Prod := C^[T^[I].City].Prod + 20;
+          RecalcSight(P);
+        End;
+    Else
+      If (T^[I].Feat = F_FOREST) Or (T^[I].Feat = F_JUNGLE) Or (T^[I].Feat = F_MARSH) Then
+        If (W <> I_LUMBER) And (W <> I_CAMP) And Not ((W = I_PLANT) And (T^[I].Feat = F_JUNGLE)) And
+           Not ((W = I_TPOST) And (T^[I].Feat = F_JUNGLE)) And Not ((W = I_MINE) And (T^[I].Res > 0)) Then
+        Begin
+          If T^[I].Feat = F_FOREST Then If T^[I].City >= 0 Then C^[T^[I].City].Prod := C^[T^[I].City].Prod + 20;
+          T^[I].Feat := F_NONE;
+          RecalcSight(P);
+        End;
+      T^[I].Imp := W;
+      T^[I].Pill := T^[I].Pill And Not 1;
+      O := T^[I].Owner - 1;
+      If O >= 0 Then RecalcResources(O);
+    End;
+    If T^[I].City >= 0 Then C^[T^[I].City].Dirty := 1;
+    U^[K].Ord := O_NONE;
+    T^[I].WImp := 0;
+  End;
+End;
+
+Procedure ResearchTurn(P : LongInt);
+Var S, K, Cst, Over : LongInt;
+Begin
+  S := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then S := S + C^[K].YS;
+  If Pl[P].Happy <= -10 Then S := S Div 2;
+  If (Pl[P].Gold <= 0) And (Pl[P].GoldRate < 0) Then S := S + Pl[P].GoldRate;
+  S := MaxI(0, S);
+  Pl[P].Sci := S;
+  If Pl[P].CurTech < 0 Then ChooseTech(P);
+  K := Pl[P].CurTech;
+  If K < 0 Then Exit;
+  TechProg^[P * NTECH + K] := TechProg^[P * NTECH + K] + S;
+  Cst := TechCost(P, K);
+  If TechProg^[P * NTECH + K] >= Cst Then
+  Begin
+    Over := TechProg^[P * NTECH + K] - Cst;
+    GrantTech(P, K);
+    Pl[P].CurTech := -1;
+    ChooseTech(P);
+    If Pl[P].CurTech >= 0 Then TechProg^[P * NTECH + Pl[P].CurTech] := TechProg^[P * NTECH + Pl[P].CurTech] + Over;
+  End;
+End;
+
+Procedure EconomyTurn(P : LongInt);
+Var K, G, Cu, Fa, Up, Th, J : LongInt;
+Begin
+  CalcConnections(P);
+  G := 0; Cu := 0; Fa := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then CityTurn(K);
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then
+    Begin
+      G := G + C^[K].YG; Cu := Cu + C^[K].YC; Fa := Fa + C^[K].YFa;
+    End;
+  Up := BldUpkeep(P) + UnitUpkeep(P);
+  Pl[P].GoldRate := G - Up;
+  Pl[P].Gold := Pl[P].Gold + G - Up;
+  Pl[P].CultRate := Cu; Pl[P].Cult := Pl[P].Cult + Cu;
+  Pl[P].FaithRate := Fa; Pl[P].Faith := Pl[P].Faith + Fa;
+  { faillite : une unite est licenciee }
+  If Pl[P].Gold < 0 Then
+  Begin
+    Pl[P].Gold := 0;
+    For J := 0 To NU - 1 Do
+      If (U^[J].Alive <> 0) And (U^[J].Own = P) And (UClass[U^[J].Typ] <> UC_CIVIL) Then
+      Begin
+        Note(P, 'Tr'#130'sor vide : votre ' + UName[U^[J].Typ] + ' est licenci'#130'.');
+        KillUnit(J);
+        Break;
+      End;
+  End;
+  CalcHappiness(P);
+  If Pl[P].Happy < 0 Then EvUnhappy := 1;
+  { age d'or }
+  If Pl[P].GATurns > 0 Then Dec(Pl[P].GATurns)
+  Else If Pl[P].Happy > 0 Then
+  Begin
+    Pl[P].GAProg := Pl[P].GAProg + Pl[P].Happy;
+    Th := SpeedCost(500 + 250 * Pl[P].GACount);
+    If Pl[P].GAProg >= Th Then
+    Begin
+      Pl[P].GAProg := 0; Inc(Pl[P].GACount);
+      Pl[P].GATurns := 10;
+      Note(P, 'Un '#131'ge d''or commence !');
+    End;
+  End;
+  ResearchTurn(P);
+  WorkersFinish(P);
+  If Turn Mod 10 = 0 Then CalcScore(P);
+End;
+
+{ ==================================================================== }
+{ Partie 15 : intelligence artificielle                                 }
+{ ==================================================================== }
+{ Architecture (cout borne) :
+  - au debut du tour d'une civilisation, trois cartes sont calculees une
+    seule fois : AiThreat (force ennemie a deux cases ou moins de chaque
+    case : un passage sur les unites ennemies x 19 cases), AiDist (distance
+    a la plus proche ville amie, parcours en largeur multi-sources) et la
+    liste des chantiers (cases a amenager autour des villes) ;
+  - les sites de ville sont evalues une fois pour toute la partie (SiteV)
+    et gardes dans une liste triee ; un colon choisit dans cette liste ;
+  - les armees (Ops) ont un objectif tenu sur plusieurs tours : la ville
+    ennemie la plus proche ; les unites se rassemblent, marchent, puis
+    assiegent ; le chemin d'une unite est garde (UPath) et n'est recalcule
+    que s'il est bloque ;
+  - A* avec tas binaire et limite de noeuds (FindPath) ;
+  - les evaluations (production, technologie) sont des scores entiers ;
+  - budget de temps par civilisation (AiBudget ms) : au-dela, les unites
+    restantes se fortifient (compteur AiSkipped).
+  Aucune boucle unites x unites. }
+
+Const
+  AIN_PATH = 600;                       { noeuds A* par recherche ordinaire }
+  AIN_LONG = 2500;                      { colons, armees }
+  MAXSITE = 400;
+  MAXJOB = 900;
+
+Var
+  AiThreat, AiDist, AiOwnStr : PSA;
+  CityNear : PBA;                       { 1 : une ville a 3 cases ou moins }
+  SiteV : PSA;
+  SiteL : Array[0..MAXSITE - 1] Of LongInt;
+  SiteN : LongInt;
+  JobT, JobV : Array[0..MAXJOB - 1] Of LongInt;
+  JobW : Array[0..MAXJOB - 1] Of SmallInt;
+  JobN : LongInt;
+  AiBudget, AiT0, AiP : LongInt;
+  AiOver : Boolean;
+  AiWarWith : Array[0..MAXPL - 1] Of SmallInt;   { cible de guerre principale }
+  StatAiMs : Array[0..MAXPL - 1] Of LongInt;
+  StatSkip : LongInt;
+
+{ ---- guerre et paix ---- }
+
+Procedure DeclareWar(A, B : LongInt);
+Var K : LongInt;
+Begin
+  If (A = B) Or (A < 0) Or (B < 0) Or (A = BARB) Or (B = BARB) Then Exit;
+  If Rel^[A, B].War <> 0 Then Exit;
+  Rel^[A, B].War := 1; Rel^[B, A].War := 1;
+  Rel^[A, B].Turns := 0; Rel^[B, A].Turns := 0;
+  Rel^[A, B].Met := 1; Rel^[B, A].Met := 1;
+  Rel^[B, A].Memory := Rel^[B, A].Memory - 50;
+  If (A = HumanP) Or (B = HumanP) Then
+  Begin
+    EvWar := 1;
+    If B = HumanP Then Note(HumanP, PlName(A) + ' vous d'#130'clare la guerre !')
+    Else Note(HumanP, 'Vous '#136'tes en guerre contre ' + PlName(B) + '.');
+  End
+  Else If (HumanP >= 0) And (Rel^[HumanP, A].Met <> 0) Then
+    Note(HumanP, PlName(A) + ' d'#130'clare la guerre '#133' ' + PlName(B) + '.');
+  { les cites-etats alliees suivent leur allie }
+  For K := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Pl[K].Alive <> 0) And (Pl[K].Ally = B) And (Rel^[K, A].War = 0) Then
+    Begin
+      Rel^[K, A].War := 1; Rel^[A, K].War := 1;
+    End;
+End;
+
+Procedure MakePeace(A, B : LongInt);
+Begin
+  If (A = BARB) Or (B = BARB) Or (A < 0) Or (B < 0) Then Exit;
+  If Rel^[A, B].War = 0 Then Exit;
+  Rel^[A, B].War := 0; Rel^[B, A].War := 0;
+  Rel^[A, B].Turns := 0; Rel^[B, A].Turns := 0;
+  Rel^[A, B].PeaceT := 10; Rel^[B, A].PeaceT := 10;
+  If (A = HumanP) Or (B = HumanP) Then
+  Begin
+    If A = HumanP Then A := B;
+    Note(HumanP, 'Paix sign'#130'e avec ' + PlName(A) + '.');
+  End
+  Else If (HumanP >= 0) And (Rel^[HumanP, A].Met <> 0) Then
+    Note(HumanP, PlName(A) + ' et ' + PlName(B) + ' font la paix.');
+End;
+
+Function MilStrength(P : LongInt) : LongInt;
+Var K, S : LongInt;
+Begin
+  S := 0;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) And (UClass[U^[K].Typ] <> UC_CIVIL) Then
+      S := S + MaxI(UStr[U^[K].Typ], URng[U^[K].Typ]);
+  MilStrength := S;
+End;
+
+{ ---- sites de ville ---- }
+
+Procedure BuildSites;
+Var I, V : LongInt;
+Begin
+  SiteN := 0;
+  For I := 0 To MapN - 1 Do
+  Begin
+    V := SiteValue(I);
+    If (T^[I].Flags And TF_COASTAL) <> 0 Then V := V + 8;
+    If (T^[I].Flags And TF_FRESH) <> 0 Then V := V + 10;
+    If T^[I].Elev = E_HILL Then V := V + 6;
+    SiteV^[I] := V;
+  End;
+  SiteN := 0;
+  For I := 0 To MapN - 1 Do
+    If SiteV^[I] >= 45 Then Inc(SiteN);
+End;
+
+{ ---- cartes du tour ---- }
+
+Procedure AiMaps(P : LongInt);
+Var K, I, J, S, Q, Q0, Q1, D, N : LongInt; Qu : PLA;
+Begin
+  For I := 0 To MapN - 1 Do
+  Begin
+    AiThreat^[I] := 0; AiOwnStr^[I] := 0; AiDist^[I] := 99;
+  End;
+  For K := 0 To NU - 1 Do
+  Begin
+    If (U^[K].Alive = 0) Or (UClass[U^[K].Typ] = UC_CIVIL) Then Continue;
+    Q := U^[K].Own;
+    If Q = P Then
+    Begin
+      AiOwnStr^[U^[K].Pos] := AiOwnStr^[U^[K].Pos] + MaxI(UStr[U^[K].Typ], URng[U^[K].Typ]);
+      Continue;
+    End;
+    If Not AtWar(P, Q) Then Continue;
+    If IsMajor(P) And Not Visible(P, U^[K].Pos) Then Continue;
+    S := MaxI(UStr[U^[K].Typ], URng[U^[K].Typ]) * U^[K].HP Div 100;
+    For J := 0 To 18 Do
+    Begin
+      I := RingTile(U^[K].Pos, J);
+      If I >= 0 Then AiThreat^[I] := MinI(30000, AiThreat^[I] + S);
+    End;
+  End;
+  { cases trop proches d'une ville pour en fonder une autre }
+  FillChar(CityNear^, MapN, 0);
+  For K := 0 To NC - 1 Do
+    If C^[K].Alive <> 0 Then
+      For J := 0 To 36 Do
+      Begin
+        I := RingTile(C^[K].Pos, J);
+        If I >= 0 Then CityNear^[I] := 1;
+      End;
+  { distance aux villes amies }
+  Qu := HeapT;
+  Q0 := 0; Q1 := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then
+    Begin
+      AiDist^[C^[K].Pos] := 0; Qu^[Q1] := C^[K].Pos; Inc(Q1);
+    End;
+  While Q0 < Q1 Do
+  Begin
+    I := Qu^[Q0]; Inc(Q0);
+    If AiDist^[I] >= 20 Then Continue;
+    For D := 0 To 5 Do
+    Begin
+      N := NbT^[I * 6 + D];
+      If (N < 0) Or (AiDist^[N] <= AiDist^[I] + 1) Then Continue;
+      AiDist^[N] := AiDist^[I] + 1;
+      If Q1 < MAXN Then Begin Qu^[Q1] := N; Inc(Q1); End;
+    End;
+  End;
+End;
+
+{ ---- amenagements ---- }
+
+Function BestImp(I, P : LongInt) : LongInt;
+Var R, W : LongInt;
+Begin
+  BestImp := -1;
+  If (T^[I].Flags And TF_CITY) <> 0 Then Exit;
+  If T^[I].Imp = I_BARBCAMP Then Exit;
+  R := T^[I].Res;
+  W := -1;
+  If IsWater(I) Then
+  Begin
+    If (R > 0) And (ResImp[R] = I_FISH) And (T^[I].Imp = I_NONE) And HasTech(P, ImpTech[I_FISH]) Then W := I_FISH;
+    BestImp := W;
+    Exit;
+  End;
+  If Impassable(I) Then Exit;
+  If (R > 0) And ((ResTech[R] < 0) Or HasTech(P, ResTech[R])) And (ResImp[R] > 0) And HasTech(P, ImpTech[ResImp[R]]) Then
+    W := ResImp[R]
+  Else If T^[I].Elev = E_HILL Then
+  Begin
+    If HasTech(P, ImpTech[I_MINE]) Then W := I_MINE;
+  End
+  Else If T^[I].Feat = F_FOREST Then
+  Begin
+    If HasTech(P, ImpTech[I_LUMBER]) Then W := I_LUMBER;
+  End
+  Else If (T^[I].Feat = F_JUNGLE) Or (T^[I].Feat = F_MARSH) Then W := -1
+  Else If (T^[I].Ter = T_GRASS) Or (T^[I].Ter = T_PLAINS) Or (T^[I].Feat = F_FLOOD) Or
+    ((T^[I].Ter = T_DESERT) And ((T^[I].Flags And TF_FRESH) <> 0)) Or (T^[I].Ter = T_TUNDRA) Then
+  Begin
+    If HasTech(P, ImpTech[I_FARM]) Then W := I_FARM;
+    If (T^[I].Ter = T_PLAINS) And ((T^[I].Flags And TF_FRESH) = 0) And (Rnd(3) = 0) And HasTech(P, ImpTech[I_TPOST]) Then W := I_TPOST;
+  End
+  Else If (T^[I].Ter = T_DESERT) And HasTech(P, ImpTech[I_TPOST]) Then W := I_TPOST;
+  If W = T^[I].Imp Then
+  Begin
+    If (T^[I].Pill And 1) <> 0 Then W := WI_REPAIR Else W := -1;
+  End;
+  BestImp := W;
+End;
+
+{ un pas vers B (pour tracer une route entre deux villes) }
+Function StepToward(A, B : LongInt) : LongInt;
+Var D, N, Bd, Bn, Dd : LongInt;
+Begin
+  Bn := -1; Bd := 9999;
+  For D := 0 To 5 Do
+  Begin
+    N := Nb(A, D);
+    If (N < 0) Or Not IsLand(N) Or Impassable(N) Then Continue;
+    Dd := HexDist(N, B) * 10;
+    If T^[N].Road <> 0 Then Dd := Dd - 4;
+    If T^[N].Elev = E_HILL Then Dd := Dd + 2;
+    If Dd < Bd Then Begin Bd := Dd; Bn := N; End;
+  End;
+  StepToward := Bn;
+End;
+
+Procedure AddJob(I, W, V : LongInt);
+Var K : LongInt;
+Begin
+  If JobN >= MAXJOB Then Exit;
+  For K := 0 To JobN - 1 Do
+    If JobT[K] = I Then Exit;
+  JobT[JobN] := I; JobW[JobN] := W; JobV[JobN] := V; Inc(JobN);
+End;
+
+Procedure AiJobs(P : LongInt);
+Var K, J, I, W, V, Cap, A, N, Steps : LongInt;
+Begin
+  JobN := 0;
+  Cap := Pl[P].Capital;
+  For K := 0 To NC - 1 Do
+  Begin
+    If (C^[K].Alive = 0) Or (C^[K].Own <> P) Then Continue;
+    For J := 1 To 18 Do
+    Begin
+      I := RingTile(C^[K].Pos, J);
+      If (I < 0) Or (T^[I].Owner <> P + 1) Or (AiThreat^[I] > 0) Then Continue;
+      If (T^[I].WImp <> 0) And (T^[I].WProg > 0) Then Continue;
+      W := BestImp(I, P);
+      If W < 0 Then Continue;
+      V := 20;
+      If T^[I].Work = K Then V := V + 30;
+      If T^[I].Res > 0 Then V := V + 25;
+      If J <= 6 Then V := V + 5;
+      If W = WI_REPAIR Then V := V + 20;
+      If IsWater(I) Then V := V + 1000;   { reserve aux bateaux de travail }
+      AddJob(I, W, V);
+    End;
+    { route vers la capitale }
+    If (Cap >= 0) And (K <> Cap) And (C^[Cap].Alive <> 0) And Not CityConnected(K) And
+       (T^[C^[K].Pos].Area = T^[C^[Cap].Pos].Area) And (HexDist(C^[K].Pos, C^[Cap].Pos) <= 14) And
+       HasTech(P, TK_WHEL) Then
+    Begin
+      A := C^[K].Pos; Steps := 0;
+      While (A <> C^[Cap].Pos) And (Steps < 16) Do
+      Begin
+        N := StepToward(A, C^[Cap].Pos);
+        If N < 0 Then Break;
+        If (T^[N].Road = 0) And ((T^[N].Flags And TF_CITY) = 0) Then
+        Begin
+          If (T^[N].Owner = 0) Or (T^[N].Owner = P + 1) Then AddJob(N, WI_ROAD, 45);
+          Break;
+        End;
+        A := N; Inc(Steps);
+      End;
+    End;
+  End;
+End;
+
+Procedure AiWorker(K : LongInt);
+Var P, I, J, Best, Bv, V, W, D : LongInt; Boat : Boolean;
+Begin
+  P := U^[K].Own; I := U^[K].Pos;
+  Boat := U^[K].Typ = U_WORKBOAT;
+  { fuite si menace }
+  If (AiThreat^[I] > 0) And (Not Boat) And ((T^[I].Flags And TF_CITY) = 0) Then
+  Begin
+    Best := -1; Bv := 999;
+    For J := 0 To NC - 1 Do
+      If (C^[J].Alive <> 0) And (C^[J].Own = P) And (HexDist(C^[J].Pos, I) < Bv) Then
+      Begin
+        Bv := HexDist(C^[J].Pos, I); Best := C^[J].Pos;
+      End;
+    If Best >= 0 Then If GotoTile(K, Best, AIN_PATH) Then ;
+    U^[K].Ord := O_NONE;
+    Exit;
+  End;
+  If (U^[K].Ord = O_BUILD) And (U^[K].OrdT = I) Then Exit;
+  Best := -1; Bv := -9999;
+  For J := 0 To JobN - 1 Do
+  Begin
+    If JobV[J] < 0 Then Continue;
+    If Boat <> (JobV[J] >= 1000) Then Continue;
+    D := HexDist(I, JobT[J]);
+    V := (JobV[J] Mod 1000) - D * 6;
+    If (Not Boat) And (T^[JobT[J]].Area <> T^[I].Area) Then Continue;
+    If (T^[JobT[J]].UC >= 0) And (T^[JobT[J]].UC <> K) Then Continue;
+    If V > Bv Then Begin Bv := V; Best := J; End;
+  End;
+  If Best < 0 Then
+  Begin
+    U^[K].Ord := O_SLEEP;
+    Exit;
+  End;
+  W := JobW[Best];
+  JobV[Best] := -1;
+  If U^[K].Pos <> JobT[Best] Then
+    If Not GotoTile(K, JobT[Best], AIN_PATH) Then Exit;
+  If U^[K].Pos = JobT[Best] Then
+  Begin
+    If Boat Then
+    Begin
+      T^[U^[K].Pos].Imp := I_FISH;
+      RecalcResources(P);
+      If T^[U^[K].Pos].City >= 0 Then C^[T^[U^[K].Pos].City].Dirty := 1;
+      KillUnit(K);
+      Exit;
+    End;
+    If T^[U^[K].Pos].WImp <> W Then
+    Begin
+      T^[U^[K].Pos].WImp := W; T^[U^[K].Pos].WProg := 0;
+    End;
+    U^[K].Ord := O_BUILD; U^[K].OrdT := U^[K].Pos;
+  End;
+End;
+
+{ ---- choix de la production ---- }
+
+Function BestUnitOf(Cn, Cls1, Cls2 : LongInt) : LongInt;
+Var Ty, Best, Bv, V, S : LongInt;
+Begin
+  Best := -1; Bv := 0;
+  For Ty := 9 To NUT - 1 Do
+  Begin
+    If (UClass[Ty] <> Cls1) And (UClass[Ty] <> Cls2) Then Continue;
+    If Not CanBuildUnit(Cn, Ty) Then Continue;
+    S := MaxI(UStr[Ty], URng[Ty]);
+    V := S * S * 10 Div MaxI(10, UCost[Ty]) + S * 4;
+    If V > Bv Then Begin Bv := V; Best := Ty; End;
+  End;
+  BestUnitOf := Best;
+End;
+
+Function CountOwn(P, Cls : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) And (UClass[U^[K].Typ] = Cls) Then Inc(N);
+  CountOwn := N;
+End;
+
+Function CountType(P, Ty : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) And (U^[K].Typ = Ty) Then Inc(N);
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].BuildK = BK_UNIT) And (C^[K].BuildI = Ty) Then Inc(N);
+  CountType := N;
+End;
+
+Function BldValue(Cn, B : LongInt) : LongInt;
+Var P, V, Wat, J, I, Pers : LongInt;
+Begin
+  P := C^[Cn].Own;
+  V := BYield[B, 0] * 8 + BYield[B, 1] * 7 + BYield[B, 2] * 5 + BYield[B, 3] * 6 + BYield[B, 4] * 4 + BYield[B, 5] * 2;
+  If Pl[P].Happy < 2 Then V := V + BYield[B, 6] * 14 Else V := V + BYield[B, 6] * 4;
+  V := V + BPct[B, BPC_PROD] * C^[Cn].YP Div 6 + BPct[B, BPC_GOLD] * C^[Cn].YG Div 8 +
+    BPct[B, BPC_SCI] * C^[Cn].YS Div 7 + BPct[B, BPC_CULT] * C^[Cn].YC Div 10;
+  If (AiThreat^[C^[Cn].Pos] > 0) Or (AiDist^[C^[Cn].Pos] = 0) And (P >= MAXCIV) Then
+    V := V + BPct[B, BPC_DEF] + BPct[B, BPC_HP] Div 3
+  Else V := V + BPct[B, BPC_DEF] Div 6;
+  If B = B_GRANARY Then V := V + 6 + C^[Cn].Pop;
+  If B = B_AQUEDUCT Then If C^[Cn].Pop >= 8 Then V := V + 20 Else V := V - 10;
+  If (BFlags[B] And BF_SCIPOP) <> 0 Then V := V + C^[Cn].Pop * 2;
+  If (BFlags[B] And (BF_SEAFOOD Or BF_SEAPROD)) <> 0 Then
+  Begin
+    Wat := 0;
+    For J := 1 To 18 Do
+    Begin
+      I := RingTile(C^[Cn].Pos, J);
+      If (I >= 0) And IsWater(I) And (T^[I].City = Cn) Then Inc(Wat);
+    End;
+    V := V + Wat * 2 - 6;
+  End;
+  V := V - BUpk[B] * 5;
+  If IsMajor(P) Then
+  Begin
+    Pers := CivAI[Pl[P].Civ, 2];
+    V := V + BYield[B, 3] * Pers + BPct[B, BPC_SCI] * Pers Div 10;
+  End;
+  If (BFlags[B] And BF_WORLD) <> 0 Then
+  Begin
+    If Not IsMajor(P) Then Pers := 0 Else Pers := CivAI[Pl[P].Civ, 3];
+    V := V * (5 + Pers) Div 10 + Pers * 3 - 15;
+    If C^[Cn].YP < 8 Then V := V - 30;
+  End;
+  BldValue := V * 200 Div MaxI(40, BCost[B]);
+End;
+
+{ meilleur site de ville pres de From : boite de rayon 10 (valeurs de
+  SiteV precalculees), puis verification des 8 meilleurs candidats }
+Function SiteFor(P, From : LongInt; Var Dist : LongInt) : LongInt;
+Var Dx, Dy, X0, Y0, X, Y, I, V, D, J, K, Q, Nc8 : LongInt; Why : String;
+  CT, CV, CD : Array[0..7] Of LongInt;
+Begin
+  SiteFor := -1;
+  Nc8 := 0;
+  X0 := TX(From); Y0 := TY(From);
+  For Dy := -10 To 10 Do
+  Begin
+    Y := Y0 + Dy;
+    If (Y < 2) Or (Y >= MapH - 2) Then Continue;
+    For Dx := -10 To 10 Do
+    Begin
+      X := (X0 + Dx + MapW) Mod MapW;
+      I := Y * MapW + X;
+      If (SiteV^[I] < 45) Or (CityNear^[I] <> 0) Then Continue;
+      If T^[I].Area <> T^[From].Area Then Continue;
+      If (T^[I].Owner <> 0) And (T^[I].Owner <> P + 1) Then Continue;
+      If (T^[I].Flags And TF_CITY) <> 0 Then Continue;
+      D := HexDist(I, From);
+      If IsMajor(P) And Not Explored(P, I) And (D > 3) Then Continue;
+      If AiThreat^[I] > 0 Then Continue;
+      V := SiteV^[I] - D * 4;
+      If AiDist^[I] < 99 Then V := V - AbsI(AiDist^[I] - 4) * 3;
+      { insertion parmi les 8 meilleurs }
+      If (Nc8 < 8) Or (V > CV[Nc8 - 1]) Then
+      Begin
+        If Nc8 < 8 Then Inc(Nc8);
+        J := Nc8 - 1;
+        While (J > 0) And (CV[J - 1] < V) Do
+        Begin
+          CT[J] := CT[J - 1]; CV[J] := CV[J - 1]; CD[J] := CD[J - 1];
+          Dec(J);
+        End;
+        CT[J] := I; CV[J] := V; CD[J] := D;
+      End;
+    End;
+  End;
+  For K := 0 To Nc8 - 1 Do
+  Begin
+    I := CT[K];
+    If (T^[I].UM >= 0) And (U^[T^[I].UM].Own <> P) Then Continue;
+    If Not CanFoundAt(P, I, Why) Then Continue;
+    { deja vise par un autre colon }
+    Q := 0;
+    For J := 0 To NU - 1 Do
+      If (U^[J].Alive <> 0) And (U^[J].Own = P) And (U^[J].Typ = U_SETTLER) And (U^[J].OrdT = I) Then Q := 1;
+    If Q <> 0 Then Continue;
+    SiteFor := I; Dist := CD[K];
+    Exit;
+  End;
+End;
+
+Procedure AiProduction(Cn : LongInt);
+Var P, Ty, B, V, BestK, BestI, Bv, Def, Mil, Want, Pers, Agg, Sets, Wk, Cnt, D, Th, Navy : LongInt;
+  Major : Boolean;
+
+  Procedure Try(K, I, S : LongInt);
+  Begin
+    If S > Bv Then
+    Begin
+      Bv := S; BestK := K; BestI := I;
+    End;
+  End;
+
+Begin
+  P := C^[Cn].Own;
+  Major := IsMajor(P);
+  BestK := BK_WEALTH; BestI := 0; Bv := 5;
+  Def := 0;
+  If T^[C^[Cn].Pos].UM >= 0 Then Def := 1;
+  Th := AiThreat^[C^[Cn].Pos];
+  Pers := 5; Agg := 5; Wk := 5;
+  If Major Then
+  Begin
+    Pers := CivAI[Pl[P].Civ, 1]; Agg := CivAI[Pl[P].Civ, 0];
+  End;
+  Mil := Pl[P].AiMil;
+  { defense }
+  Ty := BestUnitOf(Cn, UC_GUN, UC_SPEAR);
+  If Ty < 0 Then Ty := BestUnitOf(Cn, UC_MELEE, UC_SPEAR);
+  D := BestUnitOf(Cn, UC_RANGED, UC_GUN);
+  If Ty < 0 Then Ty := D;
+  If (Ty >= 0) And (Def = 0) Then Try(BK_UNIT, Ty, 300 + Th);
+  If (D >= 0) And (Th > 0) Then Try(BK_UNIT, D, 150 + Th);
+  { colons }
+  If Major And (Pl[P].Happy >= -3) And (C^[Cn].Pop >= 2) And CanBuildUnit(Cn, U_SETTLER) Then
+  Begin
+    Sets := CountType(P, U_SETTLER);
+    Want := 2 + Pers Div 2 + SizeCiv[0] * 0;
+    If (Pl[P].NCity + Sets < Want + MapN Div (220 * MaxI(1, NCivs))) And (Sets < 2) Then
+    Begin
+      If SiteFor(P, C^[Cn].Pos, D) >= 0 Then Try(BK_UNIT, U_SETTLER, 140 + Pers * 10 - Th - Pl[P].NCity * 6 + C^[Cn].YF * 4);
+    End;
+  End;
+  { ouvriers }
+  Wk := CountType(P, U_WORKER);
+  If (Wk < (Pl[P].NCity * 2 + 1) Div 2 + Ord(Major)) And (Wk < 12) And CanBuildUnit(Cn, U_WORKER) Then
+    Try(BK_UNIT, U_WORKER, 150 - Wk * 20);
+  { bateaux de travail }
+  If CanBuildUnit(Cn, U_WORKBOAT) And (CountType(P, U_WORKBOAT) = 0) Then
+  Begin
+    Cnt := 0;
+    For D := 0 To JobN - 1 Do
+      If (JobV[D] >= 1000) And (T^[JobT[D]].City = Cn) Then Inc(Cnt);
+    If Cnt > 0 Then Try(BK_UNIT, U_WORKBOAT, 70 + Cnt * 20);
+  End;
+  { armee }
+  Want := Pl[P].NCity * (4 + Agg) Div 4 + 1 + Pl[P].Era;
+  If Not Major Then Want := 2 + Pl[P].Era Div 2;
+  If AiWarWith[P] >= 0 Then Want := Want * 2;
+  Cnt := CountOwn(P, UC_MELEE) + CountOwn(P, UC_RANGED) + CountOwn(P, UC_SPEAR) + CountOwn(P, UC_MOUNTED) +
+    CountOwn(P, UC_SIEGE) + CountOwn(P, UC_ARMOR) + CountOwn(P, UC_GUN) + CountOwn(P, UC_RECON);
+  If Cnt < Want Then
+  Begin
+    V := MinI(120, 30 + (Want - Cnt) * 15);
+    If AiWarWith[P] >= 0 Then V := V + 80;
+    If Turn < 12 Then V := V - 40;
+    D := Rnd(6);
+    If (AiWarWith[P] >= 0) And (CountOwn(P, UC_SIEGE) * 3 < CountOwn(P, UC_MELEE) + CountOwn(P, UC_GUN) + CountOwn(P, UC_MOUNTED) + 1) Then D := 4;
+    Case D Of
+      0 : Ty := BestUnitOf(Cn, UC_MELEE, UC_SPEAR);
+      1 : Ty := BestUnitOf(Cn, UC_GUN, UC_MELEE);
+      2 : Ty := BestUnitOf(Cn, UC_RANGED, UC_GUN);
+      3 : Ty := BestUnitOf(Cn, UC_MOUNTED, UC_ARMOR);
+      4 : Ty := BestUnitOf(Cn, UC_SIEGE, UC_ARMOR);
+    Else Ty := BestUnitOf(Cn, UC_MELEE, UC_ARMOR);
+    End;
+    If Ty < 0 Then Ty := BestUnitOf(Cn, UC_MELEE, UC_SPEAR);
+    If Ty < 0 Then Ty := BestUnitOf(Cn, UC_GUN, UC_ARMOR);
+    If Ty >= 0 Then Try(BK_UNIT, Ty, V);
+  End;
+  { explorateur au debut }
+  If Major And (Turn < 40) And (CountOwn(P, UC_RECON) = 0) And (Pl[P].NCity <= 2) Then Try(BK_UNIT, U_SCOUT, 90);
+  { marine }
+  If (C^[Cn].Flags And CF_COAST) <> 0 Then
+  Begin
+    Navy := CountOwn(P, UC_NAVM) + CountOwn(P, UC_NAVR);
+    If Navy < Pl[P].NCity Div 3 + Ord(AiWarWith[P] >= 0) Then
+    Begin
+      Ty := BestUnitOf(Cn, UC_NAVM, UC_NAVR);
+      If Ty >= 0 Then Try(BK_UNIT, Ty, 40 + 30 * Ord(AiWarWith[P] >= 0));
+    End;
+  End;
+  { batiments }
+  For B := 0 To NBLD - 1 Do
+  Begin
+    If Not CanBuildBld(Cn, B) Then Continue;
+    V := BldValue(Cn, B);
+    If Not Major Then V := V Div 2;
+    Try(BK_BLD, B, V);
+  End;
+  If (BestK = BK_WEALTH) And HasTech(P, TK_EDUC) Then BestK := BK_SCIENCE;
+  SetBuild(Cn, BestK, BestI);
+End;
+
+Procedure ChooseProduction(Cn : LongInt);
+Begin
+  If (C^[Cn].Own = HumanP) And (AutoAll = 0) Then
+  Begin
+    NoteAt(HumanP, C^[Cn].Pos, C^[Cn].Name + ' attend vos ordres de production.');
+    EvCity := Cn + 1;
+    Exit;
+  End;
+  AiProduction(Cn);
+End;
+
+{ ---- choix de la technologie ---- }
+
+Procedure ChooseTech(P : LongInt);
+Var K, J, V, Best, Bv, Sci, Agg, Won : LongInt;
+Begin
+  If (P = HumanP) And (AutoAll = 0) Then
+  Begin
+    EvTech := -1;
+    Exit;
+  End;
+  Best := -1; Bv := -1;
+  Sci := 5; Agg := 5; Won := 5;
+  If IsMajor(P) Then
+  Begin
+    Agg := CivAI[Pl[P].Civ, 0]; Sci := CivAI[Pl[P].Civ, 2]; Won := CivAI[Pl[P].Civ, 3];
+  End;
+  For K := 0 To NTECH - 1 Do
+  Begin
+    If Not TechAvail(P, K) Then Continue;
+    V := 100;
+    For J := 0 To NUT - 1 Do
+      If (UTech[J] = K) And (UStr[J] > 0) Then V := V + 10 + Agg * 3;
+    For J := 0 To NBLD - 1 Do
+      If BTech[J] = K Then
+      Begin
+        If (BFlags[J] And BF_WORLD) <> 0 Then V := V + Won * 3 Else V := V + 20;
+        V := V + (BYield[J, 3] + BPct[J, BPC_SCI] Div 10) * Sci * 2;
+        If BYield[J, 6] > 0 Then V := V + 30;
+      End;
+    For J := 1 To NRES - 1 Do
+      If ResTech[J] = K Then V := V + 25;
+    For J := 1 To NIMP - 1 Do
+      If ImpTech[J] = K Then V := V + 30;
+    V := V * 1000 Div MaxI(1, TechCost0[K]) + Rnd(20);
+    If V > Bv Then Begin Bv := V; Best := K; End;
+  End;
+  Pl[P].CurTech := Best;
+End;
+
+{ ---- amelioration des unites ---- }
+
+Procedure UpgradeUnit(K : LongInt);
+Var N, P, Cst, Sr : LongInt;
+Begin
+  N := UpgradeTarget(K);
+  If N < 0 Then Exit;
+  P := U^[K].Own;
+  Cst := UpgradeCost(K, N);
+  If Pl[P].Gold < Cst Then Exit;
+  Dec(Pl[P].Gold, Cst);
+  Sr := SightRange(K);
+  AddSight(P, U^[K].Pos, Sr, -1);
+  LiftFromTile(K);
+  If (URes[U^[K].Typ] > 0) And (ResUsed[P, URes[U^[K].Typ]] > 0) Then Dec(ResUsed[P, URes[U^[K].Typ]]);
+  U^[K].Typ := N;
+  If URes[N] > 0 Then Inc(ResUsed[P, URes[N]]);
+  U^[K].HP := MaxI(10, U^[K].HP * 9 Div 10);
+  U^[K].Mv := 0;
+  PlaceOnTile(K);
+  AddSight(P, U^[K].Pos, SightRange(K), 1);
+End;
+
+{ ---- tactique ---- }
+
+{ meilleure attaque pour l'unite K (voisins, ou portee pour le tir) }
+Function AiAttack(K : LongInt; MinScore : LongInt) : Boolean;
+Var I, J, B, Best, Bv, V, Dd, Da, R, Cnt, M : LongInt;
+Begin
+  AiAttack := False;
+  If (U^[K].Mv <= 0) Or UnitIsCivil(K) Then Exit;
+  I := U^[K].Pos;
+  R := UnitRange(K);
+  If Not IsRanged(K) Then R := 1;
+  If R > 3 Then R := 3;
+  Cnt := 7; If R >= 2 Then Cnt := 19; If R >= 3 Then Cnt := 37;
+  Best := -1; Bv := MinScore;
+  For J := 1 To Cnt - 1 Do
+  Begin
+    B := RingTile(I, J);
+    If B < 0 Then Continue;
+    M := T^[B].UM;
+    If (M < 0) And ((T^[B].Flags And TF_CITY) = 0) And (T^[B].UC < 0) Then Continue;
+    If Not CanAttack(K, B) Then Continue;
+    PredictAttack(K, B, Dd, Da);
+    V := Dd * 2 - Da * 3;
+    If (T^[B].Flags And TF_CITY) <> 0 Then
+    Begin
+      If (C^[T^[B].City].HP - Dd <= 0) And Not IsRanged(K) Then V := V + 300
+      Else V := V + 20;
+      If (Not IsRanged(K)) And (Da >= U^[K].HP) Then V := -999;
+      If (Not IsRanged(K)) And (C^[T^[B].City].HP - Dd > 0) Then
+      Begin
+        If (C^[T^[B].City].HP * 2 > CityMaxHP(T^[B].City)) Or (Da * 3 > U^[K].HP * 2) Then V := V - 150;
+      End;
+    End
+    Else If M >= 0 Then
+    Begin
+      If Dd >= U^[M].HP Then V := V + 80 + UStr[U^[M].Typ];
+      If Da >= U^[K].HP Then V := -999;
+    End
+    Else V := 60;                       { capture d'un civil }
+    If V > Bv Then Begin Bv := V; Best := B; End;
+  End;
+  If Best >= 0 Then
+  Begin
+    If Attack(K, Best) Then AiAttack := True;
+  End;
+End;
+
+{ case inexploree la plus proche (boite de rayon 9) }
+Function ExploreTarget(K : LongInt) : LongInt;
+Var I, X, Y, Dx, Dy, J, D, Best, Bd, P, X0, Y0 : LongInt;
+Begin
+  P := U^[K].Own; I := U^[K].Pos;
+  X0 := TX(I); Y0 := TY(I);
+  Best := -1; Bd := 999;
+  For Dy := -9 To 9 Do
+  Begin
+    Y := Y0 + Dy;
+    If (Y < 1) Or (Y >= MapH - 1) Then Continue;
+    For Dx := -9 To 9 Do
+    Begin
+      X := (X0 + Dx + MapW) Mod MapW;
+      J := Y * MapW + X;
+      If Explored(P, J) Then Continue;
+      If UnitNaval(K) And Not IsWater(J) Then Continue;
+      If (Not UnitNaval(K)) And IsWater(J) Then Continue;
+      D := HexDist(I, J) * 4 + Hash(J, K, 7) Mod 5;
+      If T^[J].Area <> T^[I].Area Then If Not UnitNaval(K) Then D := D + 40;
+      If D < Bd Then Begin Bd := D; Best := J; End;
+    End;
+  End;
+  ExploreTarget := Best;
+End;
+
+Procedure Fortify(K : LongInt);
+Begin
+  U^[K].Ord := O_FORT;
+  U^[K].Flags := U^[K].Flags Or UFL_DONE;
+End;
+
+Procedure AiExplore(K : LongInt);
+Var G, Tr : LongInt;
+Begin
+  For Tr := 0 To 2 Do
+  Begin
+    If U^[K].Mv <= 0 Then Exit;
+    G := U^[K].OrdT;
+    If (G < 0) Or Explored(U^[K].Own, G) Or (U^[K].PPos >= U^[K].PLen) Then
+    Begin
+      G := ExploreTarget(K);
+      If G < 0 Then
+      Begin
+        U^[K].Role := AR_NONE;
+        Exit;
+      End;
+      U^[K].OrdT := -1;
+    End;
+    If GotoTile(K, G, AIN_PATH) Then U^[K].OrdT := -1
+    Else If U^[K].PLen = 0 Then
+    Begin
+      { cible injoignable : on la marque exploree pour ne plus la viser }
+      If IsMajor(U^[K].Own) Then Seen[U^[K].Own]^[G] := Seen[U^[K].Own]^[G] Or $8000;
+      U^[K].OrdT := -1;
+    End;
+  End;
+End;
+
+Procedure AiSettler(K : LongInt);
+Var P, G, D, Esc : LongInt; Why : String;
+Begin
+  P := U^[K].Own;
+  G := U^[K].OrdT;
+  If (G >= 0) And Not CanFoundAt(P, G, Why) Then G := -1;
+  If G < 0 Then
+  Begin
+    G := SiteFor(P, U^[K].Pos, D);
+    U^[K].OrdT := -1;
+    If G < 0 Then
+    Begin
+      { aucun site : fonde sur place si possible }
+      If CanFoundAt(P, U^[K].Pos, Why) And (SiteValue(U^[K].Pos) > 30) Then
+        If FoundCity(P, U^[K].Pos) >= 0 Then KillUnit(K);
+      Exit;
+    End;
+  End;
+  If (Pl[P].NCity = 0) And CanFoundAt(P, U^[K].Pos, Why) Then
+  Begin
+    { premiere ville : sur place (ou a une case) }
+    If FoundCity(P, U^[K].Pos) >= 0 Then KillUnit(K);
+    Exit;
+  End;
+  If U^[K].Pos = G Then
+  Begin
+    If FoundCity(P, G) >= 0 Then KillUnit(K);
+    Exit;
+  End;
+  Esc := 0;
+  If GotoTile(K, G, AIN_LONG) Then
+  Begin
+    If (U^[K].Mv > 0) Or True Then
+      If CanFoundAt(P, U^[K].Pos, Why) Then
+        If FoundCity(P, U^[K].Pos) >= 0 Then KillUnit(K);
+  End
+  Else
+  Begin
+    If U^[K].PLen = 0 Then U^[K].OrdT := -1 Else U^[K].OrdT := G;
+  End;
+  If (U^[K].Alive <> 0) And (U^[K].OrdT < 0) Then U^[K].OrdT := G;
+End;
+
+{ ---- armees ---- }
+
+Function NewOp(P, Target : LongInt) : LongInt;
+Var K, Cn, Bd, J, D : LongInt;
+Begin
+  NewOp := -1;
+  For K := 0 To MAXOP - 1 Do
+    If Ops[K].Alive = 0 Then
+    Begin
+      FillChar(Ops[K], SizeOf(TOp), 0);
+      Ops[K].Alive := 1; Ops[K].Own := P; Ops[K].Target := Target; Ops[K].State := OPS_GATHER;
+      Ops[K].TCity := T^[Target].City;
+      { ralliement : notre ville la plus proche de la cible }
+      Cn := -1; Bd := 999;
+      For J := 0 To NC - 1 Do
+        If (C^[J].Alive <> 0) And (C^[J].Own = P) And (T^[C^[J].Pos].Area = T^[Target].Area) Then
+        Begin
+          D := HexDist(C^[J].Pos, Target);
+          If D < Bd Then Begin Bd := D; Cn := J; End;
+        End;
+      If Cn < 0 Then Begin Ops[K].Alive := 0; Exit; End;
+      Ops[K].Rally := C^[Cn].Pos;
+      Ops[K].Want := 4 + Pl[P].Era Div 2;
+      NewOp := K;
+      Exit;
+    End;
+End;
+
+Procedure AiOps(P : LongInt);
+Var K, J, Cn, Tg, Bd, D, Have, Q, Need : LongInt;
+Begin
+  { fin des armees perimees }
+  Have := -1;
+  For K := 0 To MAXOP - 1 Do
+  Begin
+    If (Ops[K].Alive = 0) Or (Ops[K].Own <> P) Then Continue;
+    Inc(Ops[K].Age);
+    Tg := Ops[K].Target;
+    Cn := T^[Tg].City;
+    If ((T^[Tg].Flags And TF_CITY) = 0) Or (Cn < 0) Or (C^[Cn].Own = P) Or Not AtWar(P, C^[Cn].Own) Or (Ops[K].Age > 70) Or
+       (Ops[K].Size = 0) And (Ops[K].Age > 3) Then
+    Begin
+      Ops[K].Alive := 0;
+      For J := 0 To NU - 1 Do
+        If (U^[J].Alive <> 0) And (U^[J].Op = K) Then
+        Begin
+          U^[J].Op := -1; U^[J].Role := AR_NONE;
+        End;
+      Continue;
+    End;
+    Have := K;
+  End;
+  If (Have >= 0) Or (AiWarWith[P] < 0) Then Exit;
+  { nouvelle armee : la ville ennemie la plus proche }
+  Q := AiWarWith[P];
+  Tg := -1; Bd := 999;
+  For J := 0 To NC - 1 Do
+    If (C^[J].Alive <> 0) And (C^[J].Own = Q) Then
+    Begin
+      If IsMajor(P) And Not Explored(P, C^[J].Pos) Then Continue;
+      { distance par la terre : une de nos villes sur le meme continent }
+      D := 999;
+      For K := 0 To NC - 1 Do
+        If (C^[K].Alive <> 0) And (C^[K].Own = P) And (T^[C^[K].Pos].Area = T^[C^[J].Pos].Area) Then
+          D := MinI(D, HexDist(C^[K].Pos, C^[J].Pos));
+      If D < Bd Then Begin Bd := D; Tg := C^[J].Pos; End;
+    End;
+  If (Tg < 0) Or (Bd > 18) Then Exit;
+  K := NewOp(P, Tg);
+  If K < 0 Then Exit;
+  Inc(StatOps);
+  { recrutement : unites libres hors garnison }
+  Need := Ops[K].Want + 2;
+  For J := 0 To NU - 1 Do
+  Begin
+    If Need <= 0 Then Break;
+    If (U^[J].Alive = 0) Or (U^[J].Own <> P) Or (U^[J].Role = AR_DEFEND) Or (U^[J].Op >= 0) Then Continue;
+    If UnitIsCivil(J) Or UnitNaval(J) Or (UClass[U^[J].Typ] = UC_RECON) Then Continue;
+    U^[J].Op := K; U^[J].Role := AR_ARMY; Inc(Ops[K].Size); Dec(Need);
+  End;
+End;
+
+Procedure AiArmyUnit(K : LongInt);
+Var O, G, D, J, N, M, Near : LongInt;
+Begin
+  O := U^[K].Op;
+  If (O < 0) Or (Ops[O].Alive = 0) Then
+  Begin
+    U^[K].Op := -1; U^[K].Role := AR_NONE;
+    Exit;
+  End;
+  If (U^[K].HP < 40) And (Ops[O].State <> OPS_SIEGE) Then
+  Begin
+    U^[K].Ord := O_HEAL;
+    U^[K].Flags := U^[K].Flags Or UFL_DONE;
+    Exit;
+  End;
+  If AiAttack(K, 10) Then
+  Begin
+    If U^[K].Alive = 0 Then Exit;
+    If U^[K].Mv <= 0 Then Exit;
+  End;
+  Case Ops[O].State Of
+    OPS_GATHER :
+      Begin
+        G := Ops[O].Rally;
+        If HexDist(U^[K].Pos, G) > 2 Then
+        Begin
+          If GotoTile(K, G, AIN_LONG) Then ;
+        End
+        Else Fortify(K);
+        { assez d'unites au ralliement ? }
+        If (U^[K].Alive <> 0) Then
+        Begin
+          Near := 0;
+          For J := 0 To 18 Do
+          Begin
+            N := RingTile(G, J);
+            If N < 0 Then Continue;
+            M := T^[N].UM;
+            If (M >= 0) And (U^[M].Op = O) Then Inc(Near);
+          End;
+          If (Near >= Ops[O].Want) Or (Near >= Ops[O].Size) And (Ops[O].Age > 6) Or (Ops[O].Age > 15) Then
+            Ops[O].State := OPS_MARCH;
+        End;
+      End;
+    OPS_MARCH, OPS_SIEGE :
+      Begin
+        G := Ops[O].Target;
+        D := HexDist(U^[K].Pos, G);
+        If D <= 2 Then Ops[O].State := OPS_SIEGE;
+        If (D > UnitRange(K)) Or ((D > 1) And Not IsRanged(K)) Then
+        Begin
+          { approche : une case libre voisine de la cible }
+          For M := 0 To 1 Do
+            If U^[K].Mv > 0 Then
+            Begin
+              J := FindPath(K, G, AIN_LONG, True);
+              If J < 0 Then Break;
+              If U^[K].PLen > 0 Then Dec(U^[K].PLen);   { ne pas entrer dans la ville }
+              N := FollowPath(K);
+              If (N >= 0) Or (U^[K].Alive = 0) Then Break;
+            End;
+        End;
+        If (U^[K].Alive <> 0) And (U^[K].Mv > 0) Then
+          If Not AiAttack(K, -40) Then Fortify(K);
+      End;
+  End;
+End;
+
+{ ---- garnisons ---- }
+
+Procedure AiGarrison(P : LongInt);
+Var K, J, I, Best, Bd, D : LongInt;
+Begin
+  For K := 0 To NC - 1 Do
+  Begin
+    If (C^[K].Alive = 0) Or (C^[K].Own <> P) Then Continue;
+    I := C^[K].Pos;
+    If (T^[I].UM >= 0) And (U^[T^[I].UM].Own = P) Then
+    Begin
+      J := T^[I].UM;
+      If (U^[J].Op < 0) And Not UnitNaval(J) Then U^[J].Role := AR_DEFEND;
+      Continue;
+    End;
+    { appelle l'unite libre la plus proche }
+    Best := -1; Bd := 8;
+    For J := 0 To NU - 1 Do
+    Begin
+      If (U^[J].Alive = 0) Or (U^[J].Own <> P) Or UnitIsCivil(J) Or UnitNaval(J) Then Continue;
+      If (U^[J].Role = AR_DEFEND) Or (U^[J].Op >= 0) Or (U^[J].Role = AR_EXPLORE) Then Continue;
+      D := HexDist(U^[J].Pos, I);
+      If D < Bd Then Begin Bd := D; Best := J; End;
+    End;
+    If Best >= 0 Then
+    Begin
+      U^[Best].Role := AR_DEFEND; U^[Best].OrdT := I; U^[Best].PLen := 0;
+    End;
+  End;
+End;
+
+Procedure AiDefender(K : LongInt);
+Var I, Cn : LongInt;
+Begin
+  I := U^[K].Pos;
+  If (T^[I].Flags And TF_CITY) <> 0 Then
+  Begin
+    If IsRanged(K) Then If AiAttack(K, 0) Then Exit;
+    If AiAttack(K, 60) Then Exit;
+    If U^[K].Alive <> 0 Then Fortify(K);
+    Exit;
+  End;
+  If (U^[K].OrdT >= 0) And ((T^[U^[K].OrdT].Flags And TF_CITY) <> 0) Then
+  Begin
+    Cn := T^[U^[K].OrdT].City;
+    If (Cn >= 0) And (C^[Cn].Own = U^[K].Own) And ((T^[U^[K].OrdT].UM < 0) Or (T^[U^[K].OrdT].UM = K)) Then
+    Begin
+      If GotoTile(K, U^[K].OrdT, AIN_PATH) Then Fortify(K)
+      Else If U^[K].PLen = 0 Then U^[K].Role := AR_NONE;
+      Exit;
+    End;
+  End;
+  U^[K].Role := AR_NONE;
+End;
+
+Procedure AiFreeUnit(K : LongInt);
+Var P, I, J, Best, Bd, D, B : LongInt;
+Begin
+  P := U^[K].Own; I := U^[K].Pos;
+  If AiAttack(K, 20) Then Exit;
+  If U^[K].Alive = 0 Then Exit;
+  If U^[K].HP < 50 Then
+  Begin
+    U^[K].Ord := O_HEAL; U^[K].Flags := U^[K].Flags Or UFL_DONE;
+    Exit;
+  End;
+  { exploration au debut de la partie }
+  If (UClass[U^[K].Typ] = UC_RECON) Or ((Turn < 30) And IsMajor(P) And (U^[K].Id Mod 3 = 0) And Not UnitNaval(K)) Then
+  Begin
+    U^[K].Role := AR_EXPLORE;
+    AiExplore(K);
+    Exit;
+  End;
+  { menace sur une ville : y aller }
+  Best := -1; Bd := 99;
+  For J := 0 To NC - 1 Do
+    If (C^[J].Alive <> 0) And (C^[J].Own = P) And (AiThreat^[C^[J].Pos] > 0) Then
+    Begin
+      D := HexDist(C^[J].Pos, I);
+      If D < Bd Then Begin Bd := D; Best := C^[J].Pos; End;
+    End;
+  If (Best >= 0) And (Bd > 1) And (Bd < 12) Then
+  Begin
+    B := -1;
+    For J := 1 To 6 Do
+    Begin
+      D := RingTile(Best, J);
+      If (D >= 0) And (T^[D].UM < 0) And Not Impassable(D) And (UnitNaval(K) = IsWater(D)) Then B := D;
+    End;
+    If B >= 0 Then If GotoTile(K, B, AIN_PATH) Then ;
+    Exit;
+  End;
+  { campement barbare proche }
+  If Not UnitNaval(K) And (UStr[U^[K].Typ] >= 8) Then
+    For J := 7 To 36 Do
+    Begin
+      B := RingTile(I, J);
+      If (B >= 0) And (T^[B].Imp = I_BARBCAMP) And (T^[B].UM < 0) Then
+      Begin
+        If GotoTile(K, B, AIN_PATH) Then ;
+        Exit;
+      End;
+    End;
+  Fortify(K);
+End;
+
+Procedure AiNaval(K : LongInt);
+Var P, J, Bd, D, Best : LongInt;
+Begin
+  P := U^[K].Own;
+  If AiAttack(K, 0) Then Exit;
+  If U^[K].Alive = 0 Then Exit;
+  If U^[K].HP < 50 Then
+  Begin
+    Best := -1; Bd := 99;
+    For J := 0 To NC - 1 Do
+      If (C^[J].Alive <> 0) And (C^[J].Own = P) And ((C^[J].Flags And CF_COAST) <> 0) Then
+      Begin
+        D := HexDist(C^[J].Pos, U^[K].Pos);
+        If D < Bd Then Begin Bd := D; Best := C^[J].Pos; End;
+      End;
+    If (Best >= 0) And (Bd > 0) Then If GotoTile(K, Best, AIN_PATH) Then ;
+    Exit;
+  End;
+  If (Turn < 80) And (U^[K].Id Mod 2 = 0) Then
+  Begin
+    AiExplore(K);
+    Exit;
+  End;
+  Fortify(K);
+End;
+
+{ ---- decisions de l'etat ---- }
+
+Procedure AiDiplo(P : LongInt);
+Var Q, Best, Bv, V, MyS, D, Agg, K, J : LongInt;
+Begin
+  If Not IsMajor(P) Then
+  Begin
+    AiWarWith[P] := -1;
+    For Q := 0 To MAXCIV - 1 Do
+      If (Pl[Q].Alive <> 0) And AtWar(P, Q) Then AiWarWith[P] := Q;
+    Exit;
+  End;
+  MyS := Pl[P].AiMil;
+  Agg := CivAI[Pl[P].Civ, 0];
+  { paix : guerre longue ou perdue }
+  For Q := 0 To MAXCIV + MAXCS - 1 Do
+  Begin
+    If (Q = P) Or (Pl[Q].Alive = 0) Or (Rel^[P, Q].War = 0) Then Continue;
+    Inc(Rel^[P, Q].Turns);
+    If Q = HumanP Then Continue;        { la paix avec le joueur passe par la diplomatie (phase 2) }
+    If (Rel^[P, Q].Turns > 25 + Agg * 2) And (Rnd(8) = 0) Or (Rel^[P, Q].Turns > 12) And (MyS * 2 < Pl[Q].AiMil) And (Rnd(4) = 0) Then
+      MakePeace(P, Q);
+  End;
+  AiWarWith[P] := -1;
+  For Q := 0 To MAXCIV + MAXCS - 1 Do
+    If (Q <> P) And (Pl[Q].Alive <> 0) And (Rel^[P, Q].War <> 0) And (Pl[Q].NCity > 0) Then
+      If (AiWarWith[P] < 0) Or (Q < MAXCIV) Then AiWarWith[P] := Q;
+  If AiWarWith[P] >= 0 Then Exit;
+  { declaration : voisin plus faible }
+  If (Turn < 40 + (10 - Agg) * 6) Or (Pl[P].AiNextWar > Turn) Then Exit;
+  Pl[P].AiNextWar := Turn + 5;
+  Best := -1; Bv := 0;
+  For Q := 0 To MAXCIV - 1 Do
+  Begin
+    If (Q = P) Or (Pl[Q].Alive = 0) Or (Rel^[P, Q].Met = 0) Or (Pl[Q].NCity = 0) Then Continue;
+    If Rel^[P, Q].PeaceT > 0 Then Continue;
+    D := 99;
+    For K := 0 To NC - 1 Do
+      If (C^[K].Alive <> 0) And (C^[K].Own = Q) Then D := MinI(D, AiDist^[C^[K].Pos]);
+    If D > 12 Then Continue;
+    V := MyS * 100 Div MaxI(1, Pl[Q].AiMil) - D * 4 + Agg * 8;
+    If Q = HumanP Then V := V + Diff * 3 - 10;
+    If V > Bv Then Begin Bv := V; Best := Q; End;
+  End;
+  If (Best >= 0) And (Bv > 140) And (Rnd(12 - Agg) = 0) Then
+  Begin
+    DeclareWar(P, Best);
+    AiWarWith[P] := Best;
+    Pl[P].AiNextWar := Turn + 30;
+  End;
+  For J := 0 To MAXPL - 1 Do
+    If Rel^[P, J].PeaceT > 0 Then Dec(Rel^[P, J].PeaceT);
+End;
+
+Procedure AiCityGold(P : LongInt);
+Var K, Best, Bv, V, Cst, B : LongInt;
+Begin
+  If Pl[P].Gold < 150 Then Exit;
+  { ameliorations d'unites }
+  If Turn Mod 4 = P Mod 4 Then
+    For K := 0 To NU - 1 Do
+      If (U^[K].Alive <> 0) And (U^[K].Own = P) And (Pl[P].Gold > 200) Then
+        If UpgradeTarget(K) >= 0 Then UpgradeUnit(K);
+  { achat dans la ville la plus menacee ou d'un colon }
+  Best := -1; Bv := 0;
+  For K := 0 To NC - 1 Do
+  Begin
+    If (C^[K].Alive = 0) Or (C^[K].Own <> P) Or (C^[K].BuildK <> BK_UNIT) And (C^[K].BuildK <> BK_BLD) Then Continue;
+    If (C^[K].BuildK = BK_BLD) And ((BFlags[C^[K].BuildI] And BF_WORLD) <> 0) Then Continue;
+    V := AiThreat^[C^[K].Pos] * 2 + 10;
+    If (C^[K].BuildK = BK_UNIT) And (C^[K].BuildI = U_SETTLER) Then V := V + 30;
+    If V > Bv Then Begin Bv := V; Best := K; End;
+  End;
+  { tresor abondant : un batiment ordinaire achete dans une ville qui construit une merveille }
+  If (Best < 0) And (Pl[P].Gold > 500) Then
+    For K := 0 To NC - 1 Do
+      If (Best < 0) And (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].BuildK = BK_BLD) And (C^[K].QK[0] = 0) Then
+      Begin
+        C^[K].QK[0] := BK_BLD; C^[K].QI[0] := C^[K].BuildI;
+        V := C^[K].Prod;
+        C^[K].BuildK := BK_NONE; C^[K].Prod := 0;
+        Bv := -999; Cst := -1;
+        For B := 0 To B_FIRSTWONDER - 1 Do
+          If CanBuildBld(K, B) And (BldValue(K, B) > Bv) Then Begin Bv := BldValue(K, B); Cst := B; End;
+        If Cst >= 0 Then
+        Begin
+          C^[K].BuildK := BK_BLD; C^[K].BuildI := Cst; Best := K;
+          C^[K].Prod := 0;
+        End
+        Else
+        Begin
+          C^[K].BuildK := BK_BLD; C^[K].BuildI := C^[K].QI[0]; C^[K].QK[0] := 0;
+        End;
+        { la production de la merveille est gardee pour plus tard }
+        If Best = K Then Pl[P].Gold := Pl[P].Gold + V Div 2 Else C^[K].Prod := V;
+      End;
+  If Best >= 0 Then
+  Begin
+    Cst := BuyCost(Best);
+    If (Cst > 0) And (Pl[P].Gold - Cst > 60 + Pl[P].NCity * 10) Then
+    Begin
+      Dec(Pl[P].Gold, Cst);
+      C^[Best].Prod := BuildCost(Best, C^[Best].BuildK, C^[Best].BuildI);
+      CompleteBuild(Best);
+    End;
+  End;
+End;
+
+Procedure AiTileBuy(P : LongInt);
+Begin
+End;
+
+{ ---- tour d'une civilisation ---- }
+
+Function AiTimeUp : Boolean;
+Begin
+  If Not AiOver Then
+    If MsSince(AiT0) > AiBudget Then AiOver := True;
+  AiTimeUp := AiOver;
+End;
+
+Procedure AiTurn(P : LongInt);
+Var K, N, Cn : LongInt;
+Begin
+  AiP := P; AiT0 := NowMs; AiOver := False;
+  Pl[P].AiMil := MilStrength(P);
+  AiMaps(P);
+  AiDiplo(P);
+  AiJobs(P);
+  AiGarrison(P);
+  AiOps(P);
+  AiCityGold(P);
+  { production des villes sans ordre }
+  For Cn := 0 To NC - 1 Do
+    If (C^[Cn].Alive <> 0) And (C^[Cn].Own = P) Then
+    Begin
+      If (C^[Cn].BuildK = BK_NONE) Or (C^[Cn].BuildK >= BK_WEALTH) And (Turn Mod 5 = 0) Then AiProduction(Cn);
+    End;
+  If Pl[P].CurTech < 0 Then ChooseTech(P);
+  N := 0;
+  For K := 0 To NU - 1 Do
+  Begin
+    If (U^[K].Alive = 0) Or (U^[K].Own <> P) Then Continue;
+    Inc(N);
+    If (N And 7) = 0 Then If AiTimeUp Then;
+    If AiOver Then
+    Begin
+      Inc(Pl[P].AiSkipped); Inc(StatSkip);
+      Continue;
+    End;
+    If (U^[K].Flags And UFL_PROMO) <> 0 Then AutoPromo(K);
+    If U^[K].Typ = U_SETTLER Then AiSettler(K)
+    Else If (U^[K].Typ = U_WORKER) Or (U^[K].Typ = U_WORKBOAT) Then AiWorker(K)
+    Else If UClass[U^[K].Typ] = UC_CIVIL Then Fortify(K)
+    Else If UnitNaval(K) Then AiNaval(K)
+    Else If U^[K].Role = AR_DEFEND Then AiDefender(K)
+    Else If (U^[K].Role = AR_ARMY) And (U^[K].Op >= 0) Then AiArmyUnit(K)
+    Else If U^[K].Role = AR_EXPLORE Then
+    Begin
+      If AiAttack(K, 40) Then Else If U^[K].Alive <> 0 Then AiExplore(K);
+      If (U^[K].Alive <> 0) And (Turn > 60) And (UClass[U^[K].Typ] <> UC_RECON) Then U^[K].Role := AR_NONE;
+    End
+    Else AiFreeUnit(K);
+  End;
+  N := MsSince(AiT0);
+  Pl[P].AiTimeMs := Pl[P].AiTimeMs + N;
+  StatAiMs[P] := StatAiMs[P] + N;
+End;
+
+{ ---- barbares ---- }
+
+{ type d'unite barbare selon l'epoque la plus avancee des civilisations }
+Function BarbUnitType : LongInt;
+Var E, P : LongInt;
+Begin
+  E := 0;
+  For P := 0 To MAXCIV - 1 Do
+    If (Pl[P].Alive <> 0) And (Pl[P].Era > E) Then E := Pl[P].Era;
+  Case E Of
+    0 : If Rnd(3) = 0 Then BarbUnitType := U_ARCHER Else BarbUnitType := U_WARRIOR;
+    1 : If Rnd(3) = 0 Then BarbUnitType := U_HORSE Else BarbUnitType := U_SPEAR;
+    2 : If Rnd(3) = 0 Then BarbUnitType := U_XBOW Else BarbUnitType := U_SWORD;
+    3 : If Rnd(3) = 0 Then BarbUnitType := U_KNIGHT Else BarbUnitType := U_PIKE;
+    4 : BarbUnitType := U_MUSKET;
+  Else BarbUnitType := U_RIFLE;
+  End;
+End;
+
+Procedure BarbSpawnCamp;
+Var Tr, I, J, P, Ok, Camps, Lim : LongInt;
+Begin
+  Camps := 0;
+  For I := 0 To MapN - 1 Do
+    If T^[I].Imp = I_BARBCAMP Then Inc(Camps);
+  Lim := MapN Div 350 + 2;
+  If Camps >= Lim Then Exit;
+  For Tr := 0 To 40 Do
+  Begin
+    I := Rnd(MapN);
+    If Not IsLand(I) Or Impassable(I) Or (T^[I].Owner <> 0) Or (T^[I].Imp <> I_NONE) Then Continue;
+    If (T^[I].UM >= 0) Or (T^[I].UC >= 0) Or (T^[I].Res > 0) Then Continue;
+    Ok := 1;
+    For P := 0 To MAXCIV - 1 Do
+      If (Pl[P].Alive <> 0) And Visible(P, I) Then Ok := 0;
+    If Ok = 0 Then Continue;
+    For J := 0 To 36 Do
+    Begin
+      P := RingTile(I, J);
+      If (P >= 0) And (((T^[P].Flags And TF_CITY) <> 0) Or (T^[P].Imp = I_BARBCAMP)) Then Ok := 0;
+    End;
+    If Ok = 0 Then Continue;
+    T^[I].Imp := I_BARBCAMP;
+    If NewUnit(BarbUnitType, BARB, I) >= 0 Then ;
+    Exit;
+  End;
+End;
+
+Procedure BarbTurn;
+Var K, I, J, N, Cnt, B, Bd, D, Tg, Bu, Ty : LongInt;
+Begin
+  If BarbOn = 0 Then Exit;
+  If (Turn >= 8) And (Turn Mod 5 = 0) Then BarbSpawnCamp;
+  { les campements forment des unites }
+  Bu := 0;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = BARB) Then Inc(Bu);
+  If (Turn Mod 7 = 3) And (Bu < MapN Div 120 + 6) Then
+    For I := 0 To MapN - 1 Do
+      If (T^[I].Imp = I_BARBCAMP) And (Rnd(2) = 0) Then
+      Begin
+        Ty := BarbUnitType;
+        If T^[I].UM < 0 Then B := I Else B := SpawnTile(I, Ty);
+        If B >= 0 Then If NewUnit(Ty, BARB, B) >= 0 Then ;
+      End;
+  UnitsTurn(BARB);
+  For K := 0 To NU - 1 Do
+  Begin
+    If (U^[K].Alive = 0) Or (U^[K].Own <> BARB) Then Continue;
+    I := U^[K].Pos;
+    { le gardien du campement reste }
+    If (T^[I].Imp = I_BARBCAMP) Then
+    Begin
+      Cnt := 0;
+      For J := 1 To 6 Do
+      Begin
+        N := RingTile(I, J);
+        If (N >= 0) And (T^[N].UM >= 0) And (U^[T^[N].UM].Own = BARB) Then Inc(Cnt);
+      End;
+      If (Cnt = 0) And (U^[K].Id Mod 2 = 0) Then
+      Begin
+        If AiAttack(K, 30) Then;
+        Continue;
+      End;
+    End;
+    If AiAttack(K, -20) Then Continue;
+    If U^[K].Alive = 0 Then Continue;
+    { cible : ville ou unite la plus proche (rayon 3), sinon errance }
+    Tg := -1; Bd := 99;
+    For J := 7 To 36 Do
+    Begin
+      N := RingTile(I, J);
+      If N < 0 Then Continue;
+      If (((T^[N].Flags And TF_CITY) <> 0) Or (T^[N].UM >= 0) Or (T^[N].UC >= 0)) And (T^[N].Owner <> BARB + 1) Then
+      Begin
+        B := T^[N].UM;
+        If (B >= 0) And (U^[B].Own = BARB) Then Continue;
+        D := HexDist(I, N);
+        If D < Bd Then Begin Bd := D; Tg := N; End;
+      End;
+    End;
+    If Tg >= 0 Then
+    Begin
+      If FindPath(K, Tg, 200, True) >= 0 Then
+      Begin
+        If U^[K].PLen > 0 Then Dec(U^[K].PLen);
+        If FollowPath(K) < 0 Then ;
+      End;
+      If U^[K].Alive <> 0 Then If AiAttack(K, -20) Then ;
+    End
+    Else
+    Begin
+      D := Rnd(6);
+      N := Nb(I, D);
+      If N >= 0 Then If StepUnit(K, N) Then ;
+    End;
+  End;
+End;
+
+{ ---- cites-etats ---- }
+
+Procedure CsTurn(P : LongInt);
+Begin
+  AiTurn(P);
+End;
+
+{ ==================================================================== }
+{ Partie 16 : deroulement de la partie (manches, victoire)              }
+{ ==================================================================== }
+{ Une manche : chaque civilisation (dans l'ordre), puis les cites-etats,
+  puis les barbares. Pour le joueur humain (joueur 0) : son economie au
+  debut de sa manche, puis il joue ; "Fin du tour" lance les autres,
+  traites par tranches sous WM_TIMER (RoundStep), avec une banniere. }
+
+Var
+  RoundP : LongInt;                     { prochain joueur a traiter dans la manche, -1 : manche finie }
+  TurnT0 : LongInt;
+
+Procedure CheckElimination;
+Var P, K, Has : LongInt;
+Begin
+  For P := 0 To MAXCIV + MAXCS - 1 Do
+  Begin
+    If (Pl[P].Alive = 0) Or (Pl[P].NCity > 0) Then Continue;
+    Has := 0;
+    For K := 0 To NU - 1 Do
+      If (U^[K].Alive <> 0) And (U^[K].Own = P) And (U^[K].Typ = U_SETTLER) Then Has := 1;
+    If (Has = 0) And (Turn > 2) Then
+    Begin
+      Eliminate(P);
+      If P = HumanP Then
+      Begin
+        GameOver := 1; Winner := -1; WinKind := 0;
+      End;
+    End;
+  End;
+End;
+
+Procedure CheckVictory;
+Var P, K, N, Best, Bv, Own, Caps : LongInt;
+Begin
+  If GameOver <> 0 Then Exit;
+  { domination : une seule civilisation garde sa capitale d'origine }
+  N := 0; Best := -1;
+  For P := 0 To MAXCIV - 1 Do
+    If Pl[P].Alive <> 0 Then
+    Begin
+      Caps := 0;
+      For K := 0 To NC - 1 Do
+        If (C^[K].Alive <> 0) And ((C^[K].Flags And CF_ORIGCAP) <> 0) And (C^[K].Own = P) Then Inc(Caps);
+      If Caps > 0 Then Begin Inc(N); Best := P; End;
+    End;
+  If (N = 1) And (NCivs > 1) Then
+  Begin
+    Own := 0;
+    For K := 0 To NC - 1 Do
+      If (C^[K].Alive <> 0) And ((C^[K].Flags And CF_ORIGCAP) <> 0) Then
+        If C^[K].Own = Best Then Inc(Own);
+    GameOver := 1; Winner := Best; WinKind := 1;
+    Note(-1, PlName(Best) + ' remporte une victoire par domination !');
+    Exit;
+  End;
+  If Turn >= MaxTurn Then
+  Begin
+    Best := -1; Bv := -1;
+    For P := 0 To MAXCIV - 1 Do
+      If Pl[P].Alive <> 0 Then
+      Begin
+        CalcScore(P);
+        If Pl[P].Score > Bv Then Begin Bv := Pl[P].Score; Best := P; End;
+      End;
+    GameOver := 1; Winner := Best; WinKind := 5;
+    Note(-1, 'Fin de la partie : ' + PlName(Best) + ' l''emporte aux points.');
+  End;
+End;
+
+{ tour d'un joueur (economie, unites, IA) }
+Procedure PlayerTurn(P : LongInt);
+Begin
+  If Pl[P].Alive = 0 Then Exit;
+  EconomyTurn(P);
+  If Pl[P].Alive = 0 Then Exit;
+  UnitsTurn(P);
+  If (P <> HumanP) Or (AutoAll <> 0) Then
+  Begin
+    If P < MAXCIV Then AiTurn(P) Else CsTurn(P);
+  End;
+End;
+
+Procedure EndRound;
+Var P : LongInt;
+Begin
+  BarbTurn;
+  CheckElimination;
+  For P := 0 To MAXPL - 1 Do
+    If Pl[P].Alive <> 0 Then Pl[P].NUnit := Pl[P].NUnit;
+  Inc(Turn);
+  CheckVictory;
+End;
+
+{ manche complete sans joueur humain (essais, mode automatique) }
+Procedure FullRound;
+Var P : LongInt;
+Begin
+  For P := 0 To MAXCIV + MAXCS - 1 Do
+    If Pl[P].Alive <> 0 Then PlayerTurn(P);
+  EndRound;
+End;
+
+{ manche du joueur humain : traite les joueurs suivants par tranches ;
+  rend True quand la manche est finie et que le joueur humain peut jouer }
+Function RoundStep(BudgetMs : LongInt) : Boolean;
+Var T0 : LongInt;
+Begin
+  RoundStep := False;
+  T0 := NowMs;
+  While RoundP >= 0 Do
+  Begin
+    If RoundP >= MAXCIV + MAXCS Then
+    Begin
+      EndRound;
+      RoundP := -1;
+      If (GameOver = 0) And (HumanP >= 0) Then PlayerTurn(HumanP);
+      RoundStep := True;
+      Exit;
+    End;
+    If (RoundP <> HumanP) And (Pl[RoundP].Alive <> 0) Then PlayerTurn(RoundP);
+    Inc(RoundP);
+    If MsSince(T0) > BudgetMs Then Exit;
+  End;
+  RoundStep := True;
+End;
+
+{ ==================================================================== }
+{ Partie 17 : nouvelle partie, memoire, effets                          }
+{ ==================================================================== }
+
+Const
+  MAXFX = 48;
+
+Var
+  FxK, FxA, FxB, FxP, FxT : Array[0..MAXFX - 1] Of LongInt;
+  FxN, FxClock : LongInt;
+  GameReady : Boolean;
+  HumanCiv, NewSize, NewWorld, NewCivs, NewDiff, NewSpeed, NewCS : LongInt;
+
+{ file des effets (combats...) visibles par le joueur humain }
+Procedure FxAdd(Kind, A, B, P1 : LongInt);
+Begin
+  If (TestMode <> 0) Or (HumanP < 0) Or (FxN >= MAXFX) Then Exit;
+  If Not Visible(HumanP, A) And Not Visible(HumanP, B) Then Exit;
+  FxK[FxN] := Kind; FxA[FxN] := A; FxB[FxN] := B; FxP[FxN] := P1; FxT[FxN] := 0;
+  Inc(FxN);
+  Case Kind Of
+    FX_MELEE : PlaySnd(SN_SWORD);
+    FX_RANGED : PlaySnd(SN_ARROW);
+    FX_GUN : PlaySnd(SN_GUN);
+    FX_CANNON, FX_CITYFIRE, FX_TORPEDO : PlaySnd(SN_CANNON);
+    FX_DEATH : PlaySnd(SN_DEATH);
+  End;
+End;
+
+{ vue recalculee entierement (relief change, chargement) }
+Procedure RecalcSight(P : LongInt);
+Var I, K : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  For I := 0 To MapN - 1 Do Seen[P]^[I] := Seen[P]^[I] And $8000;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) Then AddSight(P, U^[K].Pos, SightRange(K), 1);
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then AddSight(P, C^[K].Pos, 2, 1);
+  For I := 0 To MapN - 1 Do
+    If T^[I].Owner = P + 1 Then AddSight(P, I, 1, 1);
+  If P = HumanP Then SightDirty := 1;
+End;
+
+{ profondeur de chaque technologie : colonne de l'arbre et cout }
+Procedure InitTechs;
+Var K, D, Col, Pass, N : LongInt; RowN : Array[0..20] Of LongInt;
+Begin
+  For K := 0 To NTECH - 1 Do TechCol[K] := 0;
+  For Pass := 0 To 20 Do
+    For K := 0 To NTECH - 1 Do
+    Begin
+      D := 0;
+      If TPre1[K] >= 0 Then D := MaxI(D, TechCol[TPre1[K]] + 1);
+      If TPre2[K] >= 0 Then D := MaxI(D, TechCol[TPre2[K]] + 1);
+      If TPre3[K] >= 0 Then D := MaxI(D, TechCol[TPre3[K]] + 1);
+      TechCol[K] := D;
+    End;
+  For K := 0 To 20 Do RowN[K] := 0;
+  For K := 0 To NTECH - 1 Do
+  Begin
+    Col := MinI(TechCol[K], 20);
+    TechRow[K] := RowN[Col]; Inc(RowN[Col]);
+    N := MinI(TechCol[K], 15);
+    TechCost0[K] := TechDepthCost[N] * (100 + TechEra[K] * 8) Div 100;
+  End;
+End;
+
+Procedure AllocGame;
+Var P : LongInt;
+Begin
+  If T <> Nil Then Exit;
+  T := MemGet(SizeOf(TTileArr));
+  U := MemGet(SizeOf(TUnitArr));
+  C := MemGet(SizeOf(TCityArr));
+  Rel := MemGet(SizeOf(TRelArr));
+  TechHave := MemGet(MAXPL * NTECH);
+  TechProg := MemGet(MAXPL * NTECH * 4);
+  For P := 0 To MAXCIV - 1 Do Seen[P] := MemGet(MAXN * 2);
+  UPath := MemGet(MAXU * PATHMAX * 2);
+  NbT := MemGet(MAXN * 6 * 4);
+  PGen := MemGet(MAXN * 4); PG := MemGet(MAXN * 4); PFrom := MemGet(MAXN * 4);
+  PRem := MemGet(MAXN * 4); PClosed := MemGet(MAXN * 4);
+  HeapT := MemGet((MAXN + 64) * 4); HeapF := MemGet((MAXN + 64) * 4);
+  ConnMark := MemGet(MAXN * 4);
+  AiThreat := MemGet(MAXN * 2); AiDist := MemGet(MAXN * 2); AiOwnStr := MemGet(MAXN * 2);
+  SiteV := MemGet(MAXN * 2); CityNear := MemGet(MAXN);
+End;
+
+Procedure ClearGame;
+Var P : LongInt;
+Begin
+  FillChar(T^, SizeOf(TTileArr), 0);
+  FillChar(U^, SizeOf(TUnitArr), 0);
+  FillChar(C^, SizeOf(TCityArr), 0);
+  FillChar(Rel^, SizeOf(TRelArr), 0);
+  FillChar(TechHave^, MAXPL * NTECH, 0);
+  FillChar(TechProg^, MAXPL * NTECH * 4, 0);
+  For P := 0 To MAXCIV - 1 Do FillChar(Seen[P]^, MAXN * 2, 0);
+  FillChar(PGen^, MAXN * 4, 0); FillChar(PClosed^, MAXN * 4, 0);
+  FillChar(ConnMark^, MAXN * 4, 0);
+  FillChar(Pl, SizeOf(Pl), 0);
+  FillChar(Ops, SizeOf(Ops), 0);
+  FillChar(ResHave, SizeOf(ResHave), 0);
+  FillChar(ResUsed, SizeOf(ResUsed), 0);
+  FillChar(ConnTag, SizeOf(ConnTag), 0);
+  For P := 0 To NBLD - 1 Do BldOwner[P] := -1;
+  For P := 0 To MAXPL - 1 Do
+  Begin
+    AiWarWith[P] := -1; StatAiMs[P] := 0;
+  End;
+  NU := 0; NC := 0; NextId := 0; FreeHint := 0; ConnGen := 0; PGenCur := 0;
+  StatFound := 0; StatCapt := 0; StatRazed := 0;
+  NoteN := 0; FxN := 0; GameOver := 0; Winner := -1; WinKind := 0; StatSkip := 0;
+  PathNodes := 0; PathCalls := 0;
+  EvMet := 0; EvWar := 0; EvBarb := 0; EvCity := 0; EvTech := 0; EvUnhappy := 0; EvGrowth := 0; EvCombat := 0;
+End;
+
+{ nouvelle partie : taille, monde, civilisations, difficulte, vitesse ;
+  Hum = civilisation du joueur (-1 : aucun joueur humain) }
+Procedure NewGame(Sz, Wt, Nciv, Df, Sp, Hum, Sd : LongInt);
+Var P, K, J, Cv, Cs, I, N, Tk : LongInt; Used : Array[0..31] Of Byte;
+Begin
+  AllocGame;
+  ClearGame;
+  Seed := Sd; GameSeed := Sd;
+  MapW := SizeW[Sz]; MapH := SizeH[Sz]; MapN := MapW * MapH; MapSize := Sz;
+  WorldT := Wt; Diff := Df; GameSpeed := Sp;
+  NCivs := MinI(MAXCIV, MaxI(2, Nciv));
+  NCSs := MinI(MAXCS, SizeCS[Sz]);
+  If NewCS >= 0 Then NCSs := MinI(MAXCS, NewCS);
+  MaxTurn := SpeedTurns[Sp];
+  Turn := 0; BarbOn := 1;
+  BuildRings;
+  InitTechs;
+  GenerateMap;
+  BuildSites;
+  { civilisations }
+  For K := 0 To 31 Do Used[K] := 0;
+  If Hum >= 0 Then HumanP := 0 Else HumanP := -1;
+  For P := 0 To NCivs - 1 Do
+  Begin
+    If (P = 0) And (Hum >= 0) Then Cv := Hum
+    Else
+    Begin
+      Repeat Cv := Rnd(NCIV) Until (Used[Cv] = 0) And ((Hum < 0) Or (Cv <> Hum));
+    End;
+    Used[Cv] := 1;
+    Pl[P].Alive := 1; Pl[P].Kind := PK_MAJOR; Pl[P].Civ := Cv; Pl[P].Human := Ord(P = HumanP);
+    Pl[P].C1 := CivC1[Cv]; Pl[P].C2 := CivC2[Cv];
+    Pl[P].CurTech := -1; Pl[P].Capital := -1; Pl[P].Ally := -1;
+    Pl[P].AiNextWar := 0;
+    Pl[P].StartPos := StartT[P];
+    SetTeam(P, CivC1[Cv], CivC2[Cv]);
+  End;
+  For K := 0 To 31 Do Used[K] := 0;
+  For J := 0 To NCSs - 1 Do
+  Begin
+    P := MAXCIV + J;
+    Repeat Cs := Rnd(NCSN) Until Used[Cs] = 0;
+    Used[Cs] := 1;
+    Pl[P].Alive := 1; Pl[P].Kind := PK_CS; Pl[P].Civ := Cs; Pl[P].CSKind := CSType[Cs];
+    Pl[P].C1 := CSC1[Cs]; Pl[P].C2 := CSC2[Cs];
+    Pl[P].CurTech := -1; Pl[P].Capital := -1; Pl[P].Ally := -1;
+    Pl[P].StartPos := StartT[P];
+    SetTeam(P, CSC1[Cs], CSC2[Cs]);
+  End;
+  Pl[BARB].Alive := 1; Pl[BARB].Kind := PK_BARB; Pl[BARB].Capital := -1; Pl[BARB].Ally := -1;
+  SetTeam(BARB, R_RED, R_BLACK);
+  For P := 0 To MAXPL - 1 Do Rel^[P, P].Met := 1;
+  { unites de depart }
+  For P := 0 To MAXPL - 1 Do
+  Begin
+    If (Pl[P].Alive = 0) Or (P = BARB) Then Continue;
+    I := Pl[P].StartPos;
+    If I < 0 Then
+    Begin
+      Pl[P].Alive := 0;
+      Continue;
+    End;
+    If P < MAXCIV Then
+    Begin
+      If NewUnit(U_SETTLER, P, I) >= 0 Then ;
+      K := SpawnTile(I, U_WARRIOR); If K >= 0 Then If NewUnit(U_WARRIOR, P, K) >= 0 Then ;
+      K := SpawnTile(I, U_WORKER); If K >= 0 Then If NewUnit(U_WORKER, P, K) >= 0 Then ;
+      If P <> HumanP Then
+        For N := 1 To DiffAIUnits[Df] Do
+        Begin
+          If N = 2 Then Tk := U_SETTLER Else Tk := U_WARRIOR;
+          K := SpawnTile(I, Tk); If K >= 0 Then If NewUnit(Tk, P, K) >= 0 Then ;
+        End;
+    End
+    Else
+    Begin
+      K := FoundCity(P, I);
+      J := SpawnTile(I, U_WARRIOR); If J >= 0 Then If NewUnit(U_WARRIOR, P, J) >= 0 Then ;
+    End;
+  End;
+  For P := 0 To MAXPL - 1 Do
+    If Pl[P].Alive <> 0 Then CalcHappiness(P);
+  GameReady := True;
+  SightDirty := 1;
+End;
+
+{ ==================================================================== }
+{ Partie 18 : rendu - textures, geometrie des hexagones, sprites        }
+{ ==================================================================== }
+{ Trois niveaux de zoom : hexagones de 40, 60 et 88 points de large
+  (hauteur 32, 48, 72 ; pas vertical 24, 36, 54 : vue cavaliere, un peu
+  ecrasee). Pour chaque zoom, une table donne pour chaque point de la
+  boite d'un hexagone : s'il lui appartient (centre le plus proche, dans
+  une metrique ou l'hexagone ecrase redevient regulier), l'arete la plus
+  proche et la distance a cette arete. Le sol est peint point par point a
+  partir de textures 64 x 64 raccordables (coordonnees du monde : aucune
+  couture), avec des transitions douces entre terrains (tramage pres des
+  aretes), l'ecume des cotes, le sable des plages, les rivieres et les
+  frontieres le long des aretes.
+  Les sprites (arbres, montagnes, figurines, chevaux, engins, navires,
+  maisons) sont dessines par programme a la premiere demande et gardes
+  dans un cache : 0 = transparent, 1 = ombre portee (assombrit le fond).
+  Les couleurs d'equipe (rampes R_TEAM1/R_TEAM2) sont remplacees a
+  l'affichage par la table TeamT du joueur. }
+
+Const
+  NZOOM = 3;
+  ZW : Array[0..NZOOM - 1] Of LongInt = (40, 60, 88);
+  ZH : Array[0..NZOOM - 1] Of LongInt = (32, 48, 72);
+  ZR : Array[0..NZOOM - 1] Of LongInt = (24, 36, 54);
+  ZS : Array[0..NZOOM - 1] Of LongInt = (2, 3, 4);     { echelle des figurines (quarts) }
+  NTEX = 13;
+  TX_OCEAN = 0; TX_COAST = 1; TX_LAKE = 2; TX_GRASS = 3; TX_PLAINS = 4; TX_DESERT = 5; TX_TUNDRA = 6;
+  TX_SNOW = 7; TX_FLOOD = 8; TX_SAND = 9; TX_MARSH = 10; TX_ROCK = 11; TX_ICE = 12;
+  SPRMEM = 6000000;
+  MAXSPR = 6000;
+  SPRHASH = 4096;
+
+Var
+  Tex : Array[0..NTEX - 1] Of PBA;          { 64 x 64 chacune }
+  HexT : Array[0..NZOOM - 1] Of PBA;        { (W+3) x (H+3) : 0 dehors, 1 + arete (0..5) dedans }
+  HexD : Array[0..NZOOM - 1] Of PBA;        { distance a l'arete la plus proche (points x 2) }
+  HexBW, HexBH : Array[0..NZOOM - 1] Of LongInt;
+  HexSpanL, HexSpanR : Array[0..NZOOM - 1, 0..79] Of SmallInt;
+  { cache des sprites }
+  SprBuf : PBA;
+  SprUsed, SprN : LongInt;
+  SprKey, SprOfs : Array[0..MAXSPR - 1] Of LongInt;
+  SprW, SprH, SprAx, SprAy : Array[0..MAXSPR - 1] Of SmallInt;
+  SprNext : Array[0..MAXSPR - 1] Of SmallInt;
+  SprHead : Array[0..SPRHASH - 1] Of SmallInt;
+  { canevas de dessin des sprites }
+  CanBuf : Array[0..160 * 128 - 1] Of Byte;
+  CanW, CanH : LongInt;
+  { origine et echelle des dessins de figurines }
+  GOx, GOy, GZ, GDir : LongInt;
+
+{ ---- textures ---- }
+
+Function TNoise(X, Y, Cell, K : LongInt) : LongInt;
+Var Fx, Fy, Ix, Iy, Ux, Uy, N, A, B, Cc, D, Top, Bot : LongInt;
+Begin
+  N := 64 Div Cell;
+  Fx := X * 256 Div Cell; Fy := Y * 256 Div Cell;
+  Ix := Fx Div 256; Iy := Fy Div 256;
+  Ux := Fx Mod 256; Uy := Fy Mod 256;
+  Ux := Ux * Ux * (768 - 2 * Ux) Div 65536;
+  Uy := Uy * Uy * (768 - 2 * Uy) Div 65536;
+  A := Hash(Ix Mod N, Iy Mod N, K) And 255; B := Hash((Ix + 1) Mod N, Iy Mod N, K) And 255;
+  Cc := Hash(Ix Mod N, (Iy + 1) Mod N, K) And 255; D := Hash((Ix + 1) Mod N, (Iy + 1) Mod N, K) And 255;
+  Top := A + (B - A) * Ux Div 256;
+  Bot := Cc + (D - Cc) * Ux Div 256;
+  TNoise := Top + (Bot - Top) * Uy Div 256;
+End;
+
+Function TFbm(X, Y, K : LongInt) : LongInt;
+Begin
+  TFbm := (TNoise(X, Y, 32, K) * 4 + TNoise(X, Y, 16, K + 1) * 2 + TNoise(X, Y, 8, K + 2) + TNoise(X, Y, 4, K + 3)) Div 8;
+End;
+
+Procedure MakeTextures;
+Var K, X, Y, N, M, S, R, V, H : LongInt; P : PBA;
+Begin
+  For K := 0 To NTEX - 1 Do
+  Begin
+    If Tex[K] = Nil Then Tex[K] := MemGet(4096);
+    P := Tex[K];
+    For Y := 0 To 63 Do
+      For X := 0 To 63 Do
+      Begin
+        N := TFbm(X, Y, K * 10 + 3);
+        M := Hash(X, Y, K + 77) And 255;
+        H := TNoise(X, Y, 8, K * 7 + 5);
+        Case K Of
+          TX_OCEAN :
+            Begin
+              S := 1 + N Div 90;
+              { vagues : petits traits clairs }
+              If (TNoise((X * 2 + Y) And 63, Y, 4, 91) > 200) And (M > 120) Then S := 4;
+              V := Col(R_OCEAN, Clamp(S, 0, 7));
+            End;
+          TX_COAST :
+            Begin
+              S := 4 + Ord(N > 150) - Ord(N < 70);
+              If (TNoise((X * 2 + Y) And 63, Y, 4, 92) > 215) And (M > 120) Then S := 6;
+              V := Col(R_COAST, Clamp(S, 0, 7));
+            End;
+          TX_LAKE :
+            Begin
+              S := 3 + N Div 100;
+              If (TNoise((X + Y * 2) And 63, X, 4, 93) > 215) Then S := 6;
+              V := Col(R_COAST, Clamp(S, 0, 6));
+            End;
+          TX_GRASS :
+            Begin
+              S := 2 + N Div 64 + Ord(M > 200) - Ord(M < 30);
+              V := Col(R_GRASS, Clamp(S, 1, 6));
+              If (H > 190) And (M > 140) Then V := Col(R_FOLI, 4);
+              If (M > 250) Then V := Col(R_WHEAT, 6);          { fleurs }
+            End;
+          TX_PLAINS :
+            Begin
+              S := 2 + N Div 64 + Ord(M > 210) - Ord(M < 25);
+              V := Col(R_PLAINS, Clamp(S, 1, 6));
+              If (H < 60) And (M > 100) Then V := Col(R_GRASS, 3 + M Mod 2);
+              If (H > 200) And (M > 160) Then V := Col(R_DIRT, 4);
+            End;
+          TX_DESERT :
+            Begin
+              { dunes : bandes ondulees }
+              R := (Y * 3 + TNoise(X, Y, 16, 33) Div 6) Mod 24;
+              S := 3 + N Div 70 + Ord(R < 4) * 2 - Ord(R > 20);
+              V := Col(R_SAND, Clamp(S, 1, 7));
+              If M > 252 Then V := Col(R_ROCK, 4);
+            End;
+          TX_TUNDRA :
+            Begin
+              S := 2 + N Div 64 + Ord(M > 220) - Ord(M < 30);
+              V := Col(R_TUNDRA, Clamp(S, 1, 6));
+              If (H > 190) And (M > 120) Then V := Col(R_GRASS, 2);
+              If (H < 40) And (M > 160) Then V := Col(R_WHITE, 5);
+            End;
+          TX_SNOW :
+            Begin
+              S := 4 + N Div 80 + Ord(M > 230);
+              V := Col(R_WHITE, Clamp(S, 3, 7));
+              If (H > 215) Then V := Col(R_CYAN, 6);
+            End;
+          TX_FLOOD :
+            Begin
+              S := 2 + N Div 70;
+              V := Col(R_GRASS, Clamp(S, 1, 6));
+              If (H > 140) Then V := Col(R_DIRT, 3 + M Mod 2);
+              If (M > 235) Then V := Col(R_GRASS, 6);
+            End;
+          TX_SAND :
+            Begin
+              S := 4 + N Div 90 + Ord(M > 200);
+              V := Col(R_SAND, Clamp(S, 2, 7));
+            End;
+          TX_MARSH :
+            Begin
+              S := 2 + N Div 80;
+              V := Col(R_JUNGLE, Clamp(S, 1, 5));
+              If H > 150 Then V := Col(R_COAST, 3 + M Mod 2);
+              If (M > 200) And (H <= 150) Then V := Col(R_FOLI, 5);
+            End;
+          TX_ICE :
+            Begin
+              { banquise : plaques bleutees, fissures sombres, reflets }
+              S := 5 + N Div 110;
+              V := Col(R_CYAN, Clamp(S, 4, 7));
+              If H > 170 Then V := Col(R_WHITE, 7);
+              R := TNoise(X, Y, 16, 57);
+              If (R > 122) And (R < 132) Then V := Col(R_COAST, 3);
+              If (R > 118) And (R <= 122) Then V := Col(R_CYAN, 3);
+              If M > 248 Then V := Col(R_WHITE, 7);
+            End;
+        Else
+          S := 2 + N Div 60 + Ord(M > 200) - Ord(M < 40);
+          V := Col(R_ROCK, Clamp(S, 0, 7));
+        End;
+        P^[Y * 64 + X] := V;
+      End;
+  End;
+End;
+
+{ ---- geometrie des hexagones ---- }
+
+Procedure MakeHexTables;
+Var Z, W, H, R, BW, BH, X, Y, Dx, Dy, D0, Dn, Best, Bd, K, Own, E, Ndx, Ndy : LongInt;
+  NX, NY : Array[0..5] Of LongInt;
+Begin
+  For Z := 0 To NZOOM - 1 Do
+  Begin
+    W := ZW[Z]; H := ZH[Z]; R := ZR[Z];
+    BW := W + 3; BH := H + 3;
+    HexBW[Z] := BW; HexBH[Z] := BH;
+    If HexT[Z] = Nil Then
+    Begin
+      HexT[Z] := MemGet(BW * BH); HexD[Z] := MemGet(BW * BH);
+    End;
+    { centres voisins : 0 E, 1 SE, 2 SO, 3 O, 4 NO, 5 NE }
+    NX[0] := W; NY[0] := 0; NX[1] := W Div 2; NY[1] := R; NX[2] := -(W Div 2); NY[2] := R;
+    NX[3] := -W; NY[3] := 0; NX[4] := -(W Div 2); NY[4] := -R; NX[5] := W Div 2; NY[5] := -R;
+    For K := 0 To 79 Do Begin HexSpanL[Z, K] := 999; HexSpanR[Z, K] := -999; End;
+    For Y := 0 To BH - 1 Do
+      For X := 0 To BW - 1 Do
+      Begin
+        Dx := X - BW Div 2; Dy := Y - BH Div 2;
+        D0 := Dx * Dx * 4 * R * R + Dy * Dy * 3 * W * W;
+        Own := 1; Best := -1; Bd := MaxLongInt;
+        For K := 0 To 5 Do
+        Begin
+          Ndx := Dx - NX[K]; Ndy := Dy - NY[K];
+          Dn := Ndx * Ndx * 4 * R * R + Ndy * Ndy * 3 * W * W;
+          If (Dn < D0) Or ((Dn = D0) And (K >= 3)) Then Own := 0;
+          If Dn < Bd Then Begin Bd := Dn; Best := K; End;
+        End;
+        If Own <> 0 Then
+        Begin
+          HexT[Z]^[Y * BW + X] := 1 + Best;
+          E := (Bd - D0) Div (4 * R * R * W);   { distance a la bissectrice x 2 }
+          HexD[Z]^[Y * BW + X] := Clamp(E, 0, 255);
+          If Y < 80 Then
+          Begin
+            If X < HexSpanL[Z, Y] Then HexSpanL[Z, Y] := X;
+            If X > HexSpanR[Z, Y] Then HexSpanR[Z, Y] := X;
+          End;
+        End
+        Else
+        Begin
+          HexT[Z]^[Y * BW + X] := 0; HexD[Z]^[Y * BW + X] := 255;
+        End;
+      End;
+  End;
+End;
+
+{ ---- cache des sprites ---- }
+
+Procedure SprFlush;
+Var K : LongInt;
+Begin
+  SprUsed := 0; SprN := 0;
+  For K := 0 To SPRHASH - 1 Do SprHead[K] := -1;
+End;
+
+Function SprFind(Key : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  K := SprHead[(Key Xor (Key Shr 12)) And (SPRHASH - 1)];
+  While K >= 0 Do
+  Begin
+    If SprKey[K] = Key Then
+    Begin
+      SprFind := K;
+      Exit;
+    End;
+    K := SprNext[K];
+  End;
+  SprFind := -1;
+End;
+
+{ prepare le canevas (W x H, transparent) ; l'ancre (Ax, Ay) est le point
+  du sprite pose sur le point d'affichage }
+Procedure CanBegin(W, H : LongInt);
+Begin
+  CanW := MinI(W, 160); CanH := MinI(H, 128);
+  FillChar(CanBuf, CanW * CanH, 0);
+  Target(@CanBuf, CanW, CanH, 0);
+End;
+
+{ range le canevas dans le cache (rogne les bords vides) }
+Function CanStore(Key, Ax, Ay : LongInt) : LongInt;
+Var X1, Y1, X2, Y2, X, Y, K, W, H, H2 : LongInt;
+Begin
+  X1 := CanW; Y1 := CanH; X2 := -1; Y2 := -1;
+  For Y := 0 To CanH - 1 Do
+    For X := 0 To CanW - 1 Do
+      If CanBuf[Y * CanW + X] <> 0 Then
+      Begin
+        If X < X1 Then X1 := X;
+        If X > X2 Then X2 := X;
+        If Y < Y1 Then Y1 := Y;
+        If Y > Y2 Then Y2 := Y;
+      End;
+  If X2 < 0 Then Begin X1 := 0; Y1 := 0; X2 := 0; Y2 := 0; End;
+  W := X2 - X1 + 1; H := Y2 - Y1 + 1;
+  If (SprN >= MAXSPR) Or (SprUsed + W * H > SPRMEM) Then SprFlush;
+  K := SprN; Inc(SprN);
+  SprKey[K] := Key; SprOfs[K] := SprUsed;
+  SprW[K] := W; SprH[K] := H; SprAx[K] := Ax - X1; SprAy[K] := Ay - Y1;
+  For Y := 0 To H - 1 Do Move(CanBuf[(Y1 + Y) * CanW + X1], SprBuf^[SprUsed + Y * W], W);
+  SprUsed := SprUsed + W * H;
+  H2 := (Key Xor (Key Shr 12)) And (SPRHASH - 1);
+  SprNext[K] := SprHead[H2]; SprHead[H2] := K;
+  CanStore := K;
+End;
+
+{ affiche le sprite K en (X, Y) dans la cible, via la table L (equipe) }
+Procedure SprDraw(K, X, Y : LongInt; Var L : Array Of Byte);
+Var Sx, Sy, W, H, X0, Y0, Xa, Xb, Ya, Yb, A, B, V : LongInt;
+Begin
+  If K < 0 Then Exit;
+  W := SprW[K]; H := SprH[K];
+  X0 := X - SprAx[K]; Y0 := Y - SprAy[K];
+  Xa := MaxI(X0, ClX1); Xb := MinI(X0 + W - 1, ClX2);
+  Ya := MaxI(Y0, ClY1); Yb := MinI(Y0 + H - 1, ClY2);
+  If (Xa > Xb) Or (Ya > Yb) Then Exit;
+  For Sy := Ya To Yb Do
+  Begin
+    A := SprOfs[K] + (Sy - Y0) * W - X0;
+    B := RowA(Sy);
+    For Sx := Xa To Xb Do
+    Begin
+      V := SprBuf^[A + Sx];
+      If V > 1 Then TgtP^[B + Sx] := L[V]
+      Else If V = 1 Then TgtP^[B + Sx] := DarkT[TgtP^[B + Sx]];
+    End;
+  End;
+End;
+
+{ meme chose avec une table de plus (brouillard, selection) }
+Procedure SprDraw2(K, X, Y : LongInt; Var L, L2 : Array Of Byte);
+Var Sx, Sy, W, H, X0, Y0, Xa, Xb, Ya, Yb, A, B, V : LongInt;
+Begin
+  If K < 0 Then Exit;
+  W := SprW[K]; H := SprH[K];
+  X0 := X - SprAx[K]; Y0 := Y - SprAy[K];
+  Xa := MaxI(X0, ClX1); Xb := MinI(X0 + W - 1, ClX2);
+  Ya := MaxI(Y0, ClY1); Yb := MinI(Y0 + H - 1, ClY2);
+  If (Xa > Xb) Or (Ya > Yb) Then Exit;
+  For Sy := Ya To Yb Do
+  Begin
+    A := SprOfs[K] + (Sy - Y0) * W - X0;
+    B := RowA(Sy);
+    For Sx := Xa To Xb Do
+    Begin
+      V := SprBuf^[A + Sx];
+      If V > 1 Then TgtP^[B + Sx] := L2[L[V]]
+      Else If V = 1 Then TgtP^[B + Sx] := DarkT[TgtP^[B + Sx]];
+    End;
+  End;
+End;
+
+{ ---- primitives des figurines (coordonnees de dessin : un homme mesure
+  28 unites ; GZ quarts de point par unite ; GDir = 1 vers la droite,
+  -1 vers la gauche) ---- }
+
+Function FX(X : LongInt) : LongInt;
+Begin
+  FX := GOx + GDir * X * GZ Div 4;
+End;
+
+Function FY(Y : LongInt) : LongInt;
+Begin
+  FY := GOy + Y * GZ Div 4;
+End;
+
+Function FS(V : LongInt) : LongInt;
+Begin
+  FS := MaxI(0, V * GZ Div 4);
+End;
+
+Procedure FR(X1, Y1, X2, Y2, C : LongInt);
+Var A, B : LongInt;
+Begin
+  A := FX(X1); B := FX(X2);
+  If A > B Then Begin Rect(B, FY(Y1), A, FY(Y2), C); Exit; End;
+  Rect(A, FY(Y1), B, FY(Y2), C);
+End;
+
+Procedure FD(X, Y, R, C : LongInt);
+Begin
+  Disc(FX(X), FY(Y), FS(R), C);
+End;
+
+Procedure FO(X, Y, Rx, Ry, C : LongInt);
+Begin
+  Oval(FX(X), FY(Y), FS(Rx), FS(Ry), C);
+End;
+
+Procedure FB(X, Y, Rx, Ry, Rmp, Base : LongInt);
+Begin
+  Ball(FX(X), FY(Y), MaxI(1, FS(Rx)), MaxI(1, FS(Ry)), Rmp, Base);
+End;
+
+Procedure FL(X1, Y1, X2, Y2, W, C : LongInt);
+Begin
+  ThickLine(FX(X1), FY(Y1), FX(X2), FY(Y2), MaxI(1, FS(W)), C);
+End;
+
+Procedure FT(X1, Y1, X2, Y2, X3, Y3, C : LongInt);
+Begin
+  Tri2(FX(X1), FY(Y1), FX(X2), FY(Y2), FX(X3), FY(Y3), C);
+End;
+
+Procedure FQ(X1, Y1, X2, Y2, X3, Y3, X4, Y4, C : LongInt);
+Begin
+  Quad2(FX(X1), FY(Y1), FX(X2), FY(Y2), FX(X3), FY(Y3), FX(X4), FY(Y4), C);
+End;
+
+Procedure FP(X, Y, C : LongInt);
+Begin
+  Rect(FX(X), FY(Y), FX(X) + MaxI(0, GZ Div 4 - 1), FY(Y) + MaxI(0, GZ Div 4 - 1), C);
+End;
+
+{ ombre portee au sol }
+Procedure FShadow(X, Y, Rx, Ry : LongInt);
+Begin
+  Oval(FX(X), FY(Y), FS(Rx), MaxI(1, FS(Ry)), 1);
+End;
+
+{ ==================================================================== }
+{ Partie 19 : figurines, chevaux, engins, vehicules                     }
+{ ==================================================================== }
+{ Chaque unite est une escouade de figurines dessinees par programme,
+  avec leur epoque : casques (bandeau, cuir, bronze a cimier, galea,
+  heaume conique, grand heaume, morion, tricorne, shako, kepi, casque
+  plat, casque rond, casque moderne a lunettes, kabuto...), armes (lance,
+  epee, arc, arbalete, pique, mousquet, fusil a baionnette, fusil
+  d'assaut...), boucliers (rond, scutum, en amande, hoplon) et armures.
+  Images d'animation : 0 repos, 1 et 2 marche, 3 et 4 attaque (coup
+  porte, tir avec fumee). Les cavaliers montent des chevaux dessines
+  avec encolure, criniere, queue et quatre jambes au galop. }
+
+Const
+  { casques }
+  HM_HAIR = 0; HM_BAND = 1; HM_LEATHER = 2; HM_BRONZE = 3; HM_GALEA = 4; HM_CONE = 5; HM_GREAT = 6;
+  HM_MORION = 7; HM_TRICORN = 8; HM_SHAKO = 9; HM_KEPI = 10; HM_BRODIE = 11; HM_M1 = 12; HM_MODERN = 13;
+  HM_KABUTO = 14; HM_FUR = 15; HM_HARDHAT = 16; HM_HOOD = 17; HM_FEATHER = 18; HM_WIDE = 19;
+  { armes }
+  WP_NONE = 0; WP_CLUB = 1; WP_SPEAR = 2; WP_SWORD = 3; WP_BOW = 4; WP_XBOW = 5; WP_PIKE = 6; WP_MUSKET = 7;
+  WP_RIFLE = 8; WP_ASSAULT = 9; WP_AXE = 10; WP_LANCE = 11; WP_KATANA = 12; WP_PICK = 13; WP_STAFF = 14;
+  WP_SABER = 15; WP_BOOK = 16; WP_SHOVEL = 17; WP_LONGBOW = 18;
+  { boucliers }
+  SH_NONE = 0; SH_ROUND = 1; SH_SCUTUM = 2; SH_KITE = 3; SH_HOPLON = 4;
+  { armures }
+  AM_NONE = 0; AM_LEATHER = 1; AM_CHAIN = 2; AM_PLATE = 3; AM_CUIRASS = 4; AM_ROBE = 5; AM_COAT = 6;
+  AM_WEBBING = 7; AM_VEST = 8;
+  { jambes }
+  LG_BARE = 0; LG_BROWN = 1; LG_TEAM = 2; LG_KHAKI = 3; LG_OLIVE = 4; LG_GRAY = 5; LG_WHITE = 6; LG_STEEL = 7;
+  { tuniques }
+  TU_TEAM = 0; TU_KHAKI = 1; TU_OLIVE = 2; TU_GRAY = 3; TU_BROWN = 4;
+
+Var
+  MHelm, MWeap, MShield, MArmor, MLegs, MTunic, MSkin, MCape, MPack : LongInt;
+  Gx0, Gy0 : LongInt;
+
+Function T1(S : LongInt) : LongInt; Begin T1 := Col(R_TEAM1, Clamp(S, 0, 7)); End;
+Function T2(S : LongInt) : LongInt; Begin T2 := Col(R_TEAM2, Clamp(S, 0, 7)); End;
+Function SK(S : LongInt) : LongInt; Begin SK := Col(R_SKIN, Clamp(S + MSkin, 0, 7)); End;
+Function STL(S : LongInt) : LongInt; Begin STL := Col(R_STEEL, Clamp(S, 0, 7)); End;
+Function WD(S : LongInt) : LongInt; Begin WD := Col(R_WOOD, Clamp(S, 0, 7)); End;
+Function GD(S : LongInt) : LongInt; Begin GD := Col(R_GOLD, Clamp(S, 0, 7)); End;
+Function GR(S : LongInt) : LongInt; Begin GR := Col(R_GRAY, Clamp(S, 0, 7)); End;
+Function BK(S : LongInt) : LongInt; Begin BK := Col(R_BLACK, Clamp(S, 0, 7)); End;
+
+{ place l'origine des dessins a (X, Y) unites du point d'ancrage }
+Procedure At(X, Y : LongInt);
+Begin
+  GOx := Gx0 + GDir * X * GZ Div 4;
+  GOy := Gy0 + Y * GZ Div 4;
+End;
+
+Function TunicC(S : LongInt) : LongInt;
+Begin
+  Case MTunic Of
+    TU_KHAKI : TunicC := Col(R_PLAINS, Clamp(S, 0, 7));
+    TU_OLIVE : TunicC := Col(R_FOLI, Clamp(S + 1, 0, 7));
+    TU_GRAY : TunicC := Col(R_STEEL, Clamp(S - 1, 0, 7));
+    TU_BROWN : TunicC := WD(S);
+  Else TunicC := T1(S);
+  End;
+End;
+
+Function LegC(S : LongInt) : LongInt;
+Begin
+  Case MLegs Of
+    LG_BARE : LegC := SK(S);
+    LG_BROWN : LegC := WD(S - 1);
+    LG_TEAM : LegC := T2(S - 1);
+    LG_KHAKI : LegC := Col(R_PLAINS, Clamp(S - 1, 0, 7));
+    LG_OLIVE : LegC := Col(R_FOLI, Clamp(S, 0, 7));
+    LG_GRAY : LegC := Col(R_STEEL, Clamp(S - 2, 0, 7));
+    LG_WHITE : LegC := Col(R_WHITE, Clamp(S + 1, 0, 7));
+  Else LegC := STL(S);
+  End;
+End;
+
+{ arme tenue : main en (Hx, Hy), angle donne par le vecteur (Vx, Vy) }
+Procedure DrawWeapon(Hx, Hy, Vx, Vy, F : LongInt);
+Var L, Px, Py : LongInt;
+Begin
+  Case MWeap Of
+    WP_CLUB :
+      Begin
+        FL(Hx - Vx Div 3, Hy - Vy Div 3, Hx + Vx, Hy + Vy, 2, WD(3));
+        FD(Hx + Vx, Hy + Vy, 1, WD(2));
+      End;
+    WP_SPEAR, WP_PIKE, WP_LANCE :
+      Begin
+        If MWeap = WP_PIKE Then L := 3 Else If MWeap = WP_LANCE Then L := 3 Else L := 2;
+        FL(Hx - Vx * L Div 3, Hy - Vy * L Div 3, Hx + Vx * L, Hy + Vy * L, 1, WD(4));
+        Px := Hx + Vx * L; Py := Hy + Vy * L;
+        FT(Px + Vx Div 3, Py + Vy Div 3, Px - Vy Div 6, Py + Vx Div 6, Px + Vy Div 6, Py - Vx Div 6, STL(6));
+        If MWeap = WP_LANCE Then FT(Px - Vx Div 2, Py - Vy Div 2, Px - Vx Div 2 - 3, Py - Vy Div 2 + 2, Px - Vx Div 4, Py - Vy Div 4 + 2, T2(5));
+      End;
+    WP_SWORD, WP_KATANA, WP_SABER :
+      Begin
+        FL(Hx, Hy, Hx + Vx, Hy + Vy, 1, STL(6));
+        FL(Hx + Vx Div 6, Hy + Vy Div 6, Hx + Vx * 5 Div 6, Hy + Vy * 5 Div 6, 1, STL(7));
+        FL(Hx - Vy Div 5, Hy + Vx Div 5, Hx + Vy Div 5, Hy - Vx Div 5, 1, GD(4));
+      End;
+    WP_AXE :
+      Begin
+        FL(Hx - Vx Div 4, Hy - Vy Div 4, Hx + Vx, Hy + Vy, 1, WD(3));
+        FT(Hx + Vx, Hy + Vy, Hx + Vx - Vy Div 3, Hy + Vy + Vx Div 3, Hx + Vx * 2 Div 3 - Vy Div 3, Hy + Vy * 2 Div 3 + Vx Div 3, STL(6));
+      End;
+    WP_BOW, WP_LONGBOW :
+      Begin
+        If MWeap = WP_LONGBOW Then L := 9 Else L := 7;
+        { arc vertical devant la main, corde tiree selon l'image }
+        FL(Hx + 1, Hy - L, Hx + 3, Hy - L Div 2, 1, WD(4));
+        FL(Hx + 3, Hy - L Div 2, Hx + 3, Hy + L Div 2, 1, WD(4));
+        FL(Hx + 3, Hy + L Div 2, Hx + 1, Hy + L, 1, WD(4));
+        If F = 3 Then Px := Hx - 4 Else Px := Hx + 1;
+        FL(Hx + 1, Hy - L, Px, Hy, 1, Col(R_WHITE, 5));
+        FL(Px, Hy, Hx + 1, Hy + L, 1, Col(R_WHITE, 5));
+        If F = 3 Then FL(Px, Hy, Hx + 6, Hy, 1, WD(5));
+      End;
+    WP_XBOW :
+      Begin
+        FL(Hx - 3, Hy, Hx + 6, Hy, 2, WD(3));
+        FL(Hx + 5, Hy - 4, Hx + 5, Hy + 4, 1, STL(5));
+        FL(Hx + 5, Hy - 4, Hx, Hy, 1, Col(R_WHITE, 5));
+        FL(Hx + 5, Hy + 4, Hx, Hy, 1, Col(R_WHITE, 5));
+      End;
+    WP_MUSKET, WP_RIFLE, WP_ASSAULT :
+      Begin
+        If MWeap = WP_ASSAULT Then L := 9 Else L := 13;
+        FL(Hx - Vx * 3 Div 10, Hy - Vy * 3 Div 10, Hx, Hy, 2, WD(3));
+        If MWeap = WP_ASSAULT Then FL(Hx - Vx * 3 Div 10, Hy - Vy * 3 Div 10, Hx, Hy, 2, BK(3));
+        FL(Hx, Hy, Hx + Vx * L Div 12, Hy + Vy * L Div 12, 1, STL(3));
+        If MWeap = WP_RIFLE Then
+          FL(Hx + Vx * L Div 12, Hy + Vy * L Div 12, Hx + Vx * (L + 3) Div 12, Hy + Vy * (L + 3) Div 12, 1, STL(7));
+        If MWeap = WP_ASSAULT Then FR(Hx + 1, Hy, Hx + 2, Hy + 2, BK(2));
+        If F = 4 Then
+        Begin
+          Px := Hx + Vx * (L + 2) Div 12; Py := Hy + Vy * (L + 2) Div 12;
+          FD(Px + 1, Py, 2, Col(R_GOLD, 7));
+          FD(Px + 4, Py - 1, 2, Col(R_WHITE, 5));
+          FD(Px + 7, Py - 2, 3, Col(R_GRAY, 6));
+        End;
+      End;
+    WP_PICK :
+      Begin
+        FL(Hx - Vx Div 4, Hy - Vy Div 4, Hx + Vx, Hy + Vy, 1, WD(4));
+        FL(Hx + Vx - Vy Div 3, Hy + Vy + Vx Div 3, Hx + Vx + Vy Div 3, Hy + Vy - Vx Div 3, 1, STL(5));
+      End;
+    WP_SHOVEL :
+      Begin
+        FL(Hx - Vx Div 4, Hy - Vy Div 4, Hx + Vx, Hy + Vy, 1, WD(4));
+        FD(Hx + Vx, Hy + Vy, 1, STL(5));
+      End;
+    WP_STAFF : FL(Hx, Hy - 12, Hx, Hy + 10, 1, WD(4));
+    WP_BOOK :
+      Begin
+        FR(Hx, Hy - 2, Hx + 3, Hy + 1, Col(R_RED, 3));
+        FR(Hx + 1, Hy - 2, Hx + 3, Hy - 2, Col(R_WHITE, 6));
+      End;
+  End;
+End;
+
+Procedure DrawShield(F : LongInt);
+Var X : LongInt;
+Begin
+  If F >= 3 Then X := 4 Else X := 3;
+  Case MShield Of
+    SH_ROUND :
+      Begin
+        FD(X, -16, 4, T2(3)); FD(X, -16, 3, T2(5)); FD(X, -16, 1, STL(6));
+      End;
+    SH_SCUTUM :
+      Begin
+        FR(X - 1, -22, X + 3, -9, T1(3)); FR(X, -21, X + 3, -10, T1(5));
+        FR(X + 1, -19, X + 2, -12, GD(6));
+      End;
+    SH_KITE :
+      Begin
+        FQ(X - 2, -21, X + 3, -21, X + 3, -14, X - 2, -14, T1(5));
+        FT(X - 2, -14, X + 3, -14, X + 1, -8, T1(4));
+        FR(X, -20, X + 1, -11, T2(6)); FR(X - 2, -18, X + 3, -17, T2(6));
+      End;
+    SH_HOPLON :
+      Begin
+        FD(X, -16, 5, GD(3)); FD(X, -16, 4, GD(5)); FD(X - 1, -17, 2, T1(5));
+      End;
+  End;
+End;
+
+Procedure DrawHelmet;
+Begin
+  Case MHelm Of
+    HM_HAIR : Begin FO(-1, -26, 3, 2, BK(3)); FR(-3, -26, -2, -23, BK(3)); End;
+    HM_BAND : Begin FO(-1, -26, 3, 2, BK(2)); FR(-3, -25, 3, -25, T2(5)); FL(-3, -25, -6, -22, 1, T2(4)); End;
+    HM_LEATHER : Begin FO(0, -26, 4, 2, WD(4)); FR(-4, -25, 3, -25, WD(2)); End;
+    HM_BRONZE :
+      Begin
+        FO(0, -26, 4, 3, GD(4)); FR(-3, -25, -2, -21, GD(3));
+        FO(-1, -30, 4, 1, Col(R_RED, 4)); FL(-4, -30, -5, -26, 1, Col(R_RED, 3));
+      End;
+    HM_GALEA :
+      Begin
+        FO(0, -26, 4, 3, STL(5)); FR(-4, -24, -2, -21, STL(4)); FR(2, -25, 3, -22, STL(4));
+        FR(-1, -32, 1, -28, Col(R_RED, 5));
+      End;
+    HM_CONE :
+      Begin
+        FT(-4, -25, 4, -25, 0, -31, STL(5)); FR(-4, -25, 4, -24, STL(3)); FR(1, -25, 1, -22, STL(4));
+      End;
+    HM_GREAT :
+      Begin
+        FR(-4, -29, 3, -21, STL(5)); FR(-4, -29, 3, -28, STL(6)); FR(0, -25, 3, -25, BK(1));
+        FR(-4, -30, 0, -29, T2(5));
+      End;
+    HM_MORION :
+      Begin
+        FO(0, -27, 3, 2, STL(6)); FO(0, -25, 6, 1, STL(5)); FL(-2, -30, 2, -30, 1, STL(6));
+      End;
+    HM_TRICORN : Begin FO(0, -27, 5, 2, BK(2)); FT(-5, -27, 5, -27, 0, -30, BK(1)); FR(4, -28, 5, -27, GD(5)); End;
+    HM_SHAKO : Begin FR(-3, -32, 3, -26, BK(2)); FR(-3, -27, 3, -26, GD(5)); FD(0, -33, 1, T2(6)); FR(1, -26, 5, -25, BK(1)); End;
+    HM_KEPI : Begin FR(-3, -29, 2, -26, T2(4)); FR(1, -26, 5, -25, BK(2)); End;
+    HM_BRODIE : Begin FO(0, -27, 3, 2, Col(R_FOLI, 3)); FO(0, -26, 6, 1, Col(R_FOLI, 4)); End;
+    HM_M1 : Begin FO(0, -26, 4, 3, Col(R_FOLI, 4)); FR(-4, -25, 4, -24, Col(R_FOLI, 3)); End;
+    HM_MODERN :
+      Begin
+        FO(0, -26, 4, 3, Col(R_FOLI, 2)); FR(-4, -25, 4, -24, Col(R_FOLI, 1));
+        FR(0, -26, 3, -25, Col(R_CYAN, 5));
+      End;
+    HM_KABUTO :
+      Begin
+        FO(0, -26, 4, 3, BK(2)); FR(-5, -24, -2, -21, BK(3));
+        FL(0, -28, -3, -32, 1, GD(6)); FL(0, -28, 3, -32, 1, GD(6));
+      End;
+    HM_FUR : Begin FO(0, -27, 4, 3, WD(5)); FR(-4, -25, 4, -24, WD(3)); End;
+    HM_HARDHAT : Begin FO(0, -26, 4, 3, Col(R_GOLD, 6)); FR(-5, -24, 5, -24, Col(R_GOLD, 5)); End;
+    HM_HOOD : Begin FO(0, -25, 4, 4, WD(3)); FD(1, -24, 2, SK(3)); End;
+    HM_FEATHER : Begin FO(-1, -26, 3, 2, BK(2)); FL(-2, -27, -5, -33, 1, Col(R_WHITE, 6)); FL(-1, -27, -3, -32, 1, Col(R_RED, 5)); End;
+    HM_WIDE : Begin FO(0, -27, 3, 2, WD(3)); FO(0, -25, 6, 1, WD(4)); End;
+  End;
+End;
+
+{ un homme debout (vers la droite si GDir = 1), image F }
+Procedure Man(X, Y, F : LongInt);
+Var Fl, Bl, Ax, Ay, Vx, Vy, Hx, Hy : LongInt;
+Begin
+  At(X, Y);
+  FShadow(0, 0, 5, 1);
+  { jambes }
+  Case F Of
+    1 : Begin Fl := 4; Bl := -3; End;
+    2 : Begin Fl := -2; Bl := 3; End;
+    3, 4 : Begin Fl := 5; Bl := -4; End;
+  Else Begin Fl := 2; Bl := -2; End;
+  End;
+  FL(-1, -11, Bl, -1, 2, LegC(3));
+  FL(1, -11, Fl, -1, 2, LegC(5));
+  If MLegs <> LG_BARE Then
+  Begin
+    FR(Bl - 1, -1, Bl + 2, 0, BK(3)); FR(Fl - 1, -1, Fl + 2, 0, BK(3));
+  End
+  Else
+  Begin
+    FR(Bl - 1, -1, Bl + 2, 0, WD(2)); FR(Fl - 1, -1, Fl + 2, 0, WD(2));
+  End;
+  { cape }
+  If MCape <> 0 Then FQ(-3, -21, -1, -21, -5, -9, -7, -10, T2(3));
+  { sac }
+  If MPack <> 0 Then FR(-6, -21, -3, -13, WD(3));
+  { torse }
+  FQ(-3, -21, 3, -21, 3, -11, -3, -11, TunicC(4));
+  FQ(0, -21, 3, -21, 3, -11, 0, -11, TunicC(5));
+  If MArmor = AM_ROBE Then FQ(-3, -21, 3, -21, 5, -1, -5, -1, TunicC(4));
+  If MArmor = AM_COAT Then FQ(-3, -14, 3, -14, 4, -6, -4, -6, TunicC(3));
+  Case MArmor Of
+    AM_LEATHER : FQ(-3, -20, 3, -20, 3, -13, -3, -13, WD(4));
+    AM_CHAIN : Begin FQ(-3, -21, 3, -21, 3, -9, -3, -9, GR(5)); FR(-2, -19, 2, -19, GR(4)); FR(-2, -15, 2, -15, GR(4)); End;
+    AM_PLATE : Begin FQ(-3, -21, 3, -21, 3, -11, -3, -11, STL(5)); FR(0, -21, 2, -12, STL(7)); FR(-3, -12, 3, -10, STL(4)); End;
+    AM_CUIRASS : Begin FQ(-3, -20, 3, -20, 3, -13, -3, -13, STL(6)); FR(1, -19, 2, -14, STL(7)); End;
+    AM_WEBBING : Begin FL(-3, -21, 3, -12, 1, Col(R_PLAINS, 2)); FR(-3, -13, 3, -12, Col(R_PLAINS, 2)); End;
+    AM_VEST : Begin FQ(-3, -20, 3, -20, 3, -12, -3, -12, Col(R_FOLI, 2)); FR(-2, -17, 2, -16, Col(R_FOLI, 1)); End;
+  End;
+  { col et ceinture aux couleurs du joueur }
+  FR(-3, -12, 3, -11, T2(3));
+  FR(-1, -21, 2, -20, T2(5));
+  DrawShield(F);
+  { tete }
+  FD(0, -24, 3, SK(4));
+  FD(1, -25, 1, SK(5));
+  FP(2, -25, BK(0));
+  DrawHelmet;
+  { bras et arme }
+  Ax := 1; Ay := -19;
+  Case MWeap Of
+    WP_SPEAR, WP_PIKE :
+      Begin
+        If F >= 3 Then Begin Hx := 6; Hy := -16; Vx := 9; Vy := -1; End
+        Else Begin Hx := 4; Hy := -15; Vx := 1; Vy := -9; End;
+        If F = 4 Then Hx := 8;
+      End;
+    WP_SWORD, WP_KATANA, WP_AXE, WP_CLUB, WP_SABER :
+      Begin
+        If F = 3 Then Begin Hx := 1; Hy := -25; Vx := -3; Vy := -6; End
+        Else If F = 4 Then Begin Hx := 6; Hy := -17; Vx := 8; Vy := 1; End
+        Else Begin Hx := 4; Hy := -14; Vx := 3; Vy := -6; End;
+      End;
+    WP_BOW, WP_LONGBOW, WP_XBOW :
+      Begin
+        Hx := 6; Hy := -19; Vx := 0; Vy := 0;
+        FL(Ax, Ay, Hx, Hy, 1, TunicC(3));
+      End;
+    WP_MUSKET, WP_RIFLE, WP_ASSAULT :
+      Begin
+        If F >= 3 Then Begin Hx := 3; Hy := -20; Vx := 12; Vy := 0; End
+        Else Begin Hx := 3; Hy := -13; Vx := 2; Vy := -12; End;
+      End;
+    WP_PICK, WP_SHOVEL :
+      Begin
+        If F = 3 Then Begin Hx := 2; Hy := -22; Vx := -2; Vy := -7; End
+        Else If F = 4 Then Begin Hx := 5; Hy := -12; Vx := 6; Vy := 5; End
+        Else Begin Hx := 3; Hy := -14; Vx := 2; Vy := -8; End;
+      End;
+  Else
+    Hx := 3; Hy := -13; Vx := 0; Vy := -6;
+  End;
+  FL(Ax, Ay, Hx, Hy, 2, TunicC(3));
+  DrawWeapon(Hx, Hy, Vx, Vy, F);
+  FD(Hx, Hy, 1, SK(4));
+End;
+
+{ ---- chevaux ---- }
+
+Procedure Horse(X, Y, F, Coat, Barding : LongInt);
+Var A1, A2, B1, B2, Hc : LongInt;
+Begin
+  At(X, Y);
+  FShadow(0, 0, 11, 2);
+  { jambes : galop selon l'image }
+  Case F Mod 3 Of
+    1 : Begin A1 := 4; A2 := -2; B1 := -3; B2 := 3; End;
+    2 : Begin A1 := -2; A2 := 3; B1 := 4; B2 := -4; End;
+  Else Begin A1 := 1; A2 := -1; B1 := 1; B2 := -1; End;
+  End;
+  Hc := Coat;
+  FL(6, -12, 6 + A2, -1, 2, Col(Hc, 2));
+  FL(-6, -12, -6 + B2, -1, 2, Col(Hc, 2));
+  FL(7, -12, 7 + A1, -1, 2, Col(Hc, 3));
+  FL(-5, -12, -5 + B1, -1, 2, Col(Hc, 3));
+  FR(6 + A1, -1, 8 + A1, 0, BK(1)); FR(-6 + B1, -1, -4 + B1, 0, BK(1));
+  FR(5 + A2, -1, 7 + A2, 0, BK(1)); FR(-7 + B2, -1, -5 + B2, 0, BK(1));
+  { queue }
+  FL(-9, -15, -12, -8 + (F Mod 2), 2, Col(Hc, 1));
+  { corps }
+  FB(0, -14, 9, 4, Hc, 4);
+  { encolure et tete }
+  FQ(5, -16, 9, -17, 12, -25, 8, -24, Col(Hc, 4));
+  FQ(8, -24, 12, -25, 15, -21, 13, -20, Col(Hc, 5));
+  FD(10, -24, 2, Col(Hc, 5));
+  FP(11, -24, BK(0));
+  FT(9, -26, 10, -26, 9, -28, Col(Hc, 3));
+  { criniere }
+  FL(6, -18, 9, -25, 1, Col(Hc, 1));
+  If Barding <> 0 Then
+  Begin
+    FQ(-9, -17, 8, -17, 9, -9, -9, -9, T1(4));
+    FQ(-9, -10, 9, -10, 9, -8, -9, -8, T2(5));
+    FQ(8, -18, 11, -24, 12, -22, 9, -16, T1(5));
+  End
+  Else
+  Begin
+    { selle et tapis aux couleurs du joueur }
+    FQ(-3, -18, 3, -18, 3, -12, -3, -12, T1(4));
+    FR(-3, -12, 3, -12, T2(5));
+  End;
+End;
+
+{ cavalier assis (dessine apres le cheval) }
+Procedure Rider(X, Y, F : LongInt);
+Var Hx, Hy, Vx, Vy : LongInt;
+Begin
+  At(X, Y);
+  FL(0, -18, 2, -11, 2, LegC(4));
+  FR(1, -11, 3, -10, BK(2));
+  FQ(-2, -27, 3, -27, 3, -17, -2, -17, TunicC(4));
+  FQ(0, -27, 3, -27, 3, -17, 0, -17, TunicC(5));
+  Case MArmor Of
+    AM_PLATE : Begin FQ(-2, -27, 3, -27, 3, -17, -2, -17, STL(5)); FR(0, -27, 2, -18, STL(7)); End;
+    AM_CHAIN : FQ(-2, -27, 3, -27, 3, -17, -2, -17, GR(5));
+    AM_CUIRASS : FQ(-2, -26, 3, -26, 3, -20, -2, -20, STL(6));
+  End;
+  If MCape <> 0 Then FQ(-2, -27, -1, -27, -7, -17, -8, -19, T2(3));
+  FR(-2, -18, 3, -17, T2(3));
+  At(X, Y - 6);
+  If MShield <> SH_NONE Then DrawShield(0);
+  FD(0, -24, 3, SK(4)); FD(1, -25, 1, SK(5)); FP(2, -25, BK(0));
+  DrawHelmet;
+  Case MWeap Of
+    WP_LANCE :
+      If F >= 3 Then Begin Hx := 5; Hy := -16; Vx := 10; Vy := 1; End
+      Else Begin Hx := 4; Hy := -16; Vx := 4; Vy := -9; End;
+    WP_SWORD, WP_SABER, WP_KATANA :
+      If F = 3 Then Begin Hx := 1; Hy := -25; Vx := -2; Vy := -7; End
+      Else If F = 4 Then Begin Hx := 6; Hy := -17; Vx := 8; Vy := 2; End
+      Else Begin Hx := 4; Hy := -15; Vx := 4; Vy := -6; End;
+    WP_BOW, WP_LONGBOW : Begin Hx := 6; Hy := -19; Vx := 0; Vy := 0; End;
+    WP_RIFLE, WP_MUSKET :
+      If F >= 3 Then Begin Hx := 3; Hy := -20; Vx := 12; Vy := 0; End
+      Else Begin Hx := 3; Hy := -15; Vx := 4; Vy := -10; End;
+  Else Begin Hx := 4; Hy := -15; Vx := 4; Vy := -6; End;
+  End;
+  FL(1, -19, Hx, Hy, 2, TunicC(3));
+  DrawWeapon(Hx, Hy, Vx, Vy, F);
+  FD(Hx, Hy, 1, SK(4));
+End;
+
+{ ---- engins de siege ---- }
+
+Procedure Wheel(X, Y, R, C : LongInt);
+Var K : LongInt;
+Begin
+  FD(X, Y, R, C);
+  FD(X, Y, MaxI(1, R - 1), WD(5));
+  For K := 0 To 3 Do
+    FL(X, Y, X + R * ICos(K * 128) Div 16384, Y + R * ISin(K * 128) Div 16384, 1, C);
+  FD(X, Y, 1, STL(4));
+End;
+
+Procedure Catapult(X, Y, F : LongInt);
+Begin
+  At(X, Y);
+  FShadow(0, 0, 13, 2);
+  FR(-11, -6, 11, -3, WD(3)); FR(-11, -6, 11, -6, WD(5));
+  Wheel(-8, -3, 3, WD(2)); Wheel(8, -3, 3, WD(2));
+  FT(-3, -6, 3, -6, 0, -16, WD(4));
+  FL(-2, -6, 0, -16, 1, WD(2));
+  If F = 4 Then
+  Begin
+    FL(0, -12, 8, -22, 2, WD(5));
+    FD(9, -23, 2, WD(3));
+  End
+  Else
+  Begin
+    FL(0, -12, -10, -7, 2, WD(5));
+    FD(-11, -8, 2, WD(3)); FD(-11, -9, 1, GR(4));
+  End;
+  FL(-6, -6, 0, -12, 1, Col(R_WHITE, 4));
+End;
+
+Procedure Trebuchet(X, Y, F : LongInt);
+Begin
+  At(X, Y);
+  FShadow(0, 0, 13, 2);
+  FR(-12, -4, 12, -2, WD(3));
+  Wheel(-9, -2, 2, WD(2)); Wheel(9, -2, 2, WD(2));
+  FL(-7, -4, 0, -26, 2, WD(4)); FL(7, -4, 0, -26, 2, WD(3));
+  FL(-4, -14, 4, -14, 1, WD(2));
+  If F = 4 Then
+  Begin
+    FL(4, -32, -6, -21, 2, WD(5));
+    FR(-9, -22, -4, -16, GR(3));
+    FL(4, -32, 10, -36, 1, WD(1));
+    FD(11, -37, 1, GR(4));
+  End
+  Else
+  Begin
+    FL(-12, -10, 8, -32, 2, WD(5));
+    FR(6, -35, 11, -29, GR(3)); FR(7, -34, 10, -30, GR(5));
+    FL(-12, -10, -14, -3, 1, WD(1));
+  End;
+  FD(0, -26, 1, STL(4));
+End;
+
+Procedure Cannon(X, Y, F, Big : LongInt);
+Begin
+  At(X, Y);
+  FShadow(0, 0, 12, 2);
+  FL(-11, -2, 0, -6, 2, WD(3));
+  If Big <> 0 Then
+  Begin
+    FL(-6, -9, 14, -11, 3, STL(3));
+    FL(-6, -10, 14, -12, 1, STL(5));
+    FR(-2, -12, 3, -6, STL(4));
+  End
+  Else
+  Begin
+    FL(-5, -8, 11, -11, 3, GD(3));
+    FL(-5, -9, 11, -12, 1, GD(6));
+    FD(-6, -8, 2, GD(3));
+  End;
+  Wheel(-1, -5, 5, WD(2));
+  If F = 4 Then
+  Begin
+    FD(16, -12, 3, Col(R_GOLD, 7)); FD(19, -13, 3, Col(R_ORANGE, 6));
+    FD(22, -15, 5, Col(R_WHITE, 5)); FD(27, -18, 4, Col(R_GRAY, 6));
+  End;
+End;
+
+Procedure Gatling(X, Y, F : LongInt);
+Begin
+  At(X, Y);
+  FShadow(0, 0, 10, 2);
+  FL(-9, -2, 0, -6, 2, WD(3));
+  FR(-4, -11, 2, -7, STL(3));
+  FL(1, -10, 12, -10, 1, STL(4)); FL(1, -9, 12, -9, 1, STL(6)); FL(1, -8, 12, -8, 1, STL(4));
+  FR(-6, -12, -4, -7, GD(5));
+  Wheel(-1, -4, 4, WD(2));
+  If F = 4 Then Begin FD(14, -9, 2, Col(R_GOLD, 7)); FD(17, -10, 2, Col(R_GRAY, 6)); End;
+End;
+
+Procedure RocketTruck(X, Y, F : LongInt);
+Var K : LongInt;
+Begin
+  At(X, Y);
+  FShadow(0, 0, 15, 2);
+  FR(-14, -8, 10, -3, Col(R_FOLI, 3));
+  FR(6, -13, 13, -3, Col(R_FOLI, 4)); FR(8, -12, 12, -9, Col(R_CYAN, 4));
+  FR(-12, -7, 4, -6, T1(4));
+  For K := 0 To 3 Do Wheel(-11 + K * 7, -2, 2, BK(1));
+  FQ(-13, -9, 3, -16, 4, -13, -12, -7, STL(3));
+  For K := 0 To 3 Do FL(-11 + K * 4, -9 - K * 2, -6 + K * 4, -11 - K * 2, 1, STL(6));
+  If F = 4 Then Begin FD(8, -20, 2, Col(R_WHITE, 6)); FL(-8, -12, 6, -21, 1, Col(R_ORANGE, 6)); FD(-10, -10, 4, Col(R_GRAY, 5)); End;
+End;
+
+{ ---- vehicules blindes ---- }
+
+Procedure Tracks(X1, X2, Y, H : LongInt);
+Var K : LongInt;
+Begin
+  FR(X1, Y - H, X2, Y, BK(2));
+  FR(X1 + 1, Y - H + 1, X2 - 1, Y - 1, BK(3));
+  K := X1 + 2;
+  While K < X2 - 1 Do
+  Begin
+    FD(K, Y - H Div 2, MaxI(1, H Div 2 - 1), GR(3));
+    K := K + 4;
+  End;
+End;
+
+Procedure Landship(X, Y, F : LongInt);
+Begin
+  At(X, Y);
+  FShadow(0, 0, 16, 2);
+  FQ(-15, -3, 14, -3, 17, -12, -12, -14, Col(R_PLAINS, 2));
+  FQ(-15, -3, 14, -3, 16, -6, -14, -6, BK(3));
+  FQ(-12, -14, 14, -14, 17, -12, -13, -12, Col(R_PLAINS, 4));
+  FR(-4, -12, 4, -7, Col(R_PLAINS, 3));
+  FL(2, -9, 9, -9, 2, STL(3));
+  FR(-10, -11, -6, -9, T1(5));
+  FD(-1, -10, 1, BK(1));
+  If F = 4 Then Begin FD(11, -9, 2, Col(R_GOLD, 7)); FD(14, -11, 3, Col(R_GRAY, 6)); End;
+  If F Mod 2 = 1 Then FD(-14, -15, 2, Col(R_GRAY, 4));
+End;
+
+Procedure Tank(X, Y, F, Modern : LongInt);
+Var B : LongInt;
+Begin
+  At(X, Y);
+  FShadow(0, 0, 16, 2);
+  If Modern <> 0 Then B := R_ROCK Else B := R_FOLI;
+  Tracks(-14, 13, 0, 5);
+  If Modern <> 0 Then
+  Begin
+    FQ(-15, -5, 14, -5, 16, -9, -13, -10, Col(B, 4));
+    FQ(-9, -10, 6, -10, 8, -15, -6, -16, Col(B, 5));
+    FL(6, -13, 24, -13, 2, Col(B, 3));
+    FR(14, -14, 17, -12, Col(B, 2));
+    FL(-5, -16, -7, -24, 1, BK(2));
+  End
+  Else
+  Begin
+    FQ(-14, -5, 13, -5, 14, -10, -13, -10, Col(B, 4));
+    FQ(-7, -10, 5, -10, 5, -16, -6, -16, Col(B, 5));
+    FD(-1, -16, 4, Col(B, 5));
+    FL(4, -13, 17, -13, 2, Col(B, 3));
+    FR(-3, -18, 1, -17, BK(2));
+  End;
+  FD(-9, -8, 2, T1(5)); FD(-9, -8, 1, T2(6));
+  If F = 4 Then
+  Begin
+    If Modern <> 0 Then FD(26, -13, 3, Col(R_GOLD, 7)) Else FD(19, -13, 3, Col(R_GOLD, 7));
+    FD(29 - 7 * Ord(Modern = 0), -15, 4, Col(R_GRAY, 6));
+  End;
+  If F Mod 2 = 1 Then FD(-15, -8, 1, Col(R_GRAY, 5));
+End;
+
+Procedure Ifv(X, Y, F : LongInt);
+Begin
+  At(X, Y);
+  FShadow(0, 0, 15, 2);
+  Tracks(-13, 12, 0, 4);
+  FQ(-14, -4, 13, -4, 15, -9, -14, -12, Col(R_FOLI, 4));
+  FR(-4, -15, 4, -11, Col(R_FOLI, 5));
+  FL(3, -13, 14, -13, 1, STL(3));
+  FR(-12, -9, -5, -7, T1(5));
+  If F = 4 Then Begin FD(15, -13, 2, Col(R_GOLD, 7)); FD(18, -14, 2, Col(R_GRAY, 6)); End;
+End;
+
+Procedure Robot(X, Y, F : LongInt);
+Var S : LongInt;
+Begin
+  At(X, Y);
+  FShadow(0, 0, 13, 2);
+  If F Mod 2 = 1 Then S := 3 Else S := -1;
+  FL(-4, -18, -7 - S, -2, 3, STL(3)); FL(4, -18, 6 + S, -2, 3, STL(4));
+  FR(-10 - S, -3, -4 - S, 0, STL(2)); FR(3 + S, -3, 9 + S, 0, STL(2));
+  FQ(-8, -32, 8, -32, 6, -17, -6, -17, STL(5));
+  FQ(-8, -32, 0, -32, 0, -17, -6, -17, STL(4));
+  FR(-5, -30, 5, -26, T1(5));
+  FR(-3, -36, 3, -32, STL(6)); FR(-2, -35, 3, -34, Col(R_RED, 7));
+  FL(8, -29, 18, -27, 3, STL(3)); FL(-8, -29, -11, -20, 2, STL(3));
+  FR(14, -29, 19, -26, STL(2));
+  If F = 4 Then Begin FD(21, -27, 3, Col(R_CYAN, 7)); FD(25, -27, 2, Col(R_WHITE, 7)); End;
+End;
+
+Procedure Chariot(X, Y, F : LongInt);
+Begin
+  Horse(X + 8, Y, F, R_WOOD, 0);
+  At(X, Y);
+  FL(-2, -10, 8, -12, 1, WD(2));
+  FQ(-8, -14, 1, -14, 1, -6, -8, -6, WD(4));
+  FR(-8, -14, 1, -13, T2(5));
+  Wheel(-4, -5, 4, WD(2));
+  Man(X - 4, Y - 6, F);
+End;
+
+Procedure Elephant(X, Y, F : LongInt);
+Var A : LongInt;
+Begin
+  At(X, Y);
+  FShadow(0, 0, 13, 2);
+  If F Mod 2 = 1 Then A := 2 Else A := 0;
+  FR(-9 + A, -10, -6 + A, 0, GR(3)); FR(5 - A, -10, 8 - A, 0, GR(3));
+  FR(-7, -10, -4, 0, GR(4)); FR(7, -10, 10, 0, GR(4));
+  FB(0, -15, 11, 7, R_GRAY, 4);
+  FB(10, -19, 5, 5, R_GRAY, 5);
+  FL(13, -17, 15, -6, 2, GR(4));
+  FL(12, -15, 17, -14, 1, Col(R_WHITE, 7));
+  FO(7, -20, 2, 4, GR(3));
+  FQ(-6, -27, 4, -27, 4, -21, -6, -21, T1(4));
+  FR(-6, -27, 4, -26, T2(5));
+End;
+
+Procedure Camel(X, Y, F : LongInt);
+Var A : LongInt;
+Begin
+  At(X, Y);
+  FShadow(0, 0, 11, 2);
+  If F Mod 2 = 1 Then A := 3 Else A := 0;
+  FL(5, -12, 6 + A, 0, 1, Col(R_SAND, 2)); FL(-5, -12, -6 - A, 0, 1, Col(R_SAND, 2));
+  FL(6, -12, 7 - A, 0, 1, Col(R_SAND, 3)); FL(-4, -12, -4 + A, 0, 1, Col(R_SAND, 3));
+  FB(0, -14, 8, 4, R_SAND, 4);
+  FB(-1, -18, 4, 3, R_SAND, 5);
+  FL(6, -15, 10, -24, 2, Col(R_SAND, 4));
+  FO(12, -24, 3, 1, Col(R_SAND, 4));
+  FQ(-3, -21, 3, -21, 3, -16, -3, -16, T1(4));
+End;
+
+{ ---- navires ----
+  Aussi detailles que les troupes a terre : coque, ligne de flottaison,
+  bordages, mats, voiles carrees ou latines bombees, haubans, sabords
+  avec leurs bouches a feu, rames, cheminees avec fumee, tourelles,
+  superstructures, antennes, pavillon du joueur. Images 0 a 3 : sillage
+  et pavillon animes ; image 4 : tir (eclairs et fumee). }
+
+Procedure Wake(X1, X2, F : LongInt);
+Var K, P : LongInt;
+Begin
+  { sillage a la poupe et vague d'etrave }
+  P := F Mod 4;
+  For K := 0 To 3 Do
+    FO(X1 - 3 - K * 4 - P, 1 + K Mod 2, 3 - K Div 2, 1, Col(R_WHITE, 7 - K));
+  FO(X2 - 1, 1, 3, 1, Col(R_WHITE, 7));
+  FO(X2 - 5 - P, 2, 3, 1, Col(R_WHITE, 6));
+  FR(X1, 1, X2 - 2, 1, Col(R_WHITE, 5));
+  FO((X1 + X2) Div 2 + 3 - P * 2, 2, 2, 1, Col(R_WHITE, 6));
+End;
+
+Procedure Flag(X, Y, F : LongInt);
+Var W : LongInt;
+Begin
+  W := F Mod 2;
+  FL(X, Y, X, Y + 6, 1, GR(2));
+  FQ(X, Y, X - 6, Y + W, X - 6, Y + 3 + W, X, Y + 3, T1(5));
+  FR(X - 6, Y + 1 + W, X, Y + 1 + W, T2(6));
+End;
+
+Procedure WoodHull(X1, X2, Deck, Stern, Bow : LongInt);
+Begin
+  FQ(X1 + 3, 1, X2 - 5, 1, X2, Deck - Bow, X1, Deck - Stern, WD(3));
+  FQ(X1 + 3, 1, X2 - 5, 1, X2 - 3, -2, X1 + 2, -2, WD(1));
+  FQ(X1, Deck - Stern, X1 + 7, Deck - Stern, X1 + 7, Deck, X1, Deck, WD(4));
+  FL(X1 + 1, Deck - Stern + 1, X2 - 1, Deck - Bow + 1, 1, WD(6));
+  FL(X1 + 2, Deck + 3, X2 - 3, Deck + 3, 1, WD(5));
+  FL(X1 + 2, Deck + 6, X2 - 5, Deck + 6, 1, T2(4));
+End;
+
+Procedure Mast(X, Top, Base : LongInt);
+Begin
+  FL(X, Top, X, Base, 1, WD(2));
+End;
+
+Procedure SquareSail(X, Top, W, H, F, Emblem : LongInt);
+Var B : LongInt;
+Begin
+  B := 1 + F Mod 2;
+  FQ(X - W, Top, X + W, Top, X + W + B, Top + H, X - W + B, Top + H, Col(R_WHITE, 5));
+  FQ(X, Top, X + W, Top, X + W + B, Top + H, X + B, Top + H, Col(R_WHITE, 6));
+  FL(X - W, Top, X + W, Top, 1, WD(2));
+  If Emblem = 1 Then
+  Begin
+    FR(X - 1 + B Div 2, Top + 1, X + 1 + B Div 2, Top + H - 1, T1(5));
+    FR(X - W + 1 + B Div 2, Top + H Div 2 - 1, X + W - 1 + B Div 2, Top + H Div 2, T1(5));
+  End
+  Else If Emblem = 2 Then
+  Begin
+    FR(X - W + 1, Top + 1, X + W, Top + 2, T1(5));
+    FR(X - W + 2, Top + H - 2, X + W + B, Top + H - 1, T2(5));
+  End;
+End;
+
+Procedure Lateen(X, Top, H, W, F : LongInt);
+Begin
+  FT(X, Top, X + 1 + F Mod 2, Top + H, X - W, Top + H, Col(R_WHITE, 6));
+  FL(X + 2, Top - 1, X - W - 1, Top + H + 1, 1, WD(2));
+End;
+
+Procedure Rigging(X1, X2, Mx, Top : LongInt);
+Begin
+  FL(Mx, Top, X1, -6, 1, GR(4));
+  FL(Mx, Top, X2, -7, 1, GR(4));
+End;
+
+Procedure Gunports(X1, X2, Y, N, F : LongInt);
+Var K, X : LongInt;
+Begin
+  For K := 0 To N - 1 Do
+  Begin
+    X := X1 + (X2 - X1) * K Div MaxI(1, N - 1);
+    FR(X, Y, X + 1, Y + 1, BK(0));
+    FP(X + 1, Y, STL(2));
+    If F = 4 Then
+    Begin
+      FD(X + 1, Y + 3, 1, Col(R_GOLD, 7));
+      FD(X + 1, Y + 6, 2, Col(R_WHITE, 5));
+    End;
+  End;
+End;
+
+Procedure Oars(X1, X2, Y, N, F : LongInt);
+Var K, X, D : LongInt;
+Begin
+  If F Mod 2 = 0 Then D := 3 Else D := -2;
+  For K := 0 To N - 1 Do
+  Begin
+    X := X1 + (X2 - X1) * K Div MaxI(1, N - 1);
+    FL(X, Y, X + D, Y + 7, 1, WD(5));
+  End;
+End;
+
+Procedure SteelHull(X1, X2, Deck, B : LongInt);
+Begin
+  FQ(X1 + 1, 1, X2 - 7, 1, X2, Deck, X1, Deck, Col(B, 3));
+  FQ(X1 + 1, 1, X2 - 7, 1, X2 - 6, -1, X1 + 1, -1, Col(R_RED, 2));
+  FL(X1, Deck, X2, Deck, 1, Col(B, 6));
+  FL(X1 + 2, Deck + 2, X2 - 4, Deck + 2, 1, Col(B, 4));
+End;
+
+Procedure Funnel(X, W, H, Base, F : LongInt);
+Begin
+  FR(X - W, Base - H, X + W, Base, BK(3));
+  FR(X - W, Base - H, X + W, Base - H + 1, BK(1));
+  FR(X - W, Base - H + 2, X + W, Base - H + 3, T1(5));
+  FD(X - 2 - F Mod 4, Base - H - 2, 2, GR(5));
+  FD(X - 5 - F Mod 4 * 2, Base - H - 4, 3, GR(4));
+  FD(X - 9 - F Mod 4 * 2, Base - H - 5, 3, GR(3));
+End;
+
+Procedure Turret(X, Y, S, B, F : LongInt);
+Begin
+  FO(X, Y, S + 1, S Div 2 + 1, Col(B, 5));
+  FR(X - S, Y - S Div 2, X + S, Y, Col(B, 4));
+  FL(X + S - 1, Y - 1, X + S + 5 + S, Y - 2, 1, Col(B, 2));
+  If S >= 3 Then FL(X + S - 1, Y - 2, X + S + 5 + S, Y - 3, 1, Col(B, 2));
+  If F = 4 Then
+  Begin
+    FD(X + S + 7 + S, Y - 2, 2, Col(R_GOLD, 7));
+    FD(X + S + 11 + S, Y - 4, 3, Col(R_WHITE, 5));
+  End;
+End;
+
+Procedure Plane(X, Y : LongInt);
+Begin
+  FL(X - 3, Y, X + 3, Y, 1, GR(5));
+  FL(X, Y - 2, X, Y + 2, 1, GR(6));
+  FP(X + 3, Y, GR(7));
+End;
+
+Procedure Ship(Fg, F : LongInt);
+Var B : LongInt;
+Begin
+  At(0, 0);
+  B := R_STEEL;
+  Case Fg Of
+    FG_TRIREME :
+      Begin
+        Wake(-18, 20, F);
+        Oars(-12, 12, -1, 7, F);
+        WoodHull(-18, 20, -5, 3, 2);
+        FL(18, -3, 23, -1, 2, GD(4));                 { eperon de bronze }
+        FD(15, -6, 1, Col(R_WHITE, 7)); FP(15, -6, BK(0));
+        Mast(0, -24, -5);
+        SquareSail(0, -22, 7, 12, F, 2);
+        Rigging(-16, 18, 0, -24);
+        FL(-18, -8, -21, -13, 1, WD(4));
+        Flag(0, -30, F);
+      End;
+    FG_GALLEY :
+      Begin
+        Wake(-20, 22, F);
+        Oars(-14, 14, -2, 9, F);
+        Oars(-12, 12, 0, 8, F + 1);
+        WoodHull(-20, 22, -7, 5, 3);
+        FR(-20, -14, -12, -12, WD(4)); FR(-19, -16, -13, -14, T1(4));
+        Mast(1, -30, -7);
+        SquareSail(1, -28, 9, 14, F, 1);
+        Rigging(-18, 20, 1, -30);
+        Flag(1, -36, F);
+      End;
+    FG_GALLEASS :
+      Begin
+        Wake(-22, 24, F);
+        Oars(-14, 14, -1, 8, F);
+        WoodHull(-22, 24, -8, 6, 4);
+        Gunports(16, 21, -9, 2, F);
+        Mast(-12, -26, -10); Mast(2, -32, -8); Mast(14, -26, -10);
+        Lateen(-12, -24, 13, 9, F); Lateen(2, -30, 17, 11, F); Lateen(14, -24, 12, 8, F);
+        Flag(2, -38, F);
+      End;
+    FG_CARAVEL :
+      Begin
+        Wake(-18, 20, F);
+        WoodHull(-18, 20, -7, 6, 3);
+        FR(-18, -15, -11, -13, WD(5));
+        Mast(-9, -26, -9); Mast(4, -34, -7);
+        Lateen(-9, -24, 14, 9, F);
+        SquareSail(4, -31, 7, 10, F, 1);
+        Lateen(4, -21, 12, 6, F);
+        Rigging(-17, 19, 4, -34);
+        Flag(4, -40, F);
+      End;
+    FG_GALLEON :
+      Begin
+        Wake(-22, 24, F);
+        WoodHull(-22, 24, -8, 10, 5);
+        FR(-22, -20, -12, -18, WD(5)); FR(-21, -24, -14, -20, WD(3)); FR(-20, -23, -15, -21, GD(5));
+        FR(16, -15, 22, -13, WD(5));
+        Gunports(-8, 14, -6, 6, F);
+        Mast(-14, -30, -18); Mast(-1, -42, -8); Mast(12, -36, -10);
+        Lateen(-14, -28, 12, 8, F);
+        SquareSail(-1, -40, 9, 9, F, 1); SquareSail(-1, -29, 10, 11, F, 1);
+        SquareSail(12, -34, 7, 8, F, 0); SquareSail(12, -24, 8, 9, F, 0);
+        FL(12, -30, 27, -12, 1, WD(2));
+        Rigging(-21, 25, -1, -42);
+        Flag(-1, -48, F); Flag(-14, -36, F);
+      End;
+    FG_FRIGATE, FG_SHIPLINE :
+      Begin
+        Wake(-24, 26, F);
+        WoodHull(-24, 26, -10, 6, 4);
+        FR(-22, -9, 22, -8, Col(R_WHITE, 6));
+        Gunports(-19, 20, -9, 9, F);
+        If Fg = FG_SHIPLINE Then
+        Begin
+          FR(-22, -14, 22, -13, Col(R_GOLD, 5));
+          Gunports(-19, 20, -14, 9, F);
+        End;
+        Mast(-14, -38, -10); Mast(0, -46, -10); Mast(13, -40, -10);
+        SquareSail(-14, -36, 7, 8, F, 0); SquareSail(-14, -27, 8, 9, F, 0);
+        SquareSail(0, -44, 8, 8, F, 0); SquareSail(0, -35, 9, 9, F, 0); SquareSail(0, -25, 10, 9, F, 0);
+        SquareSail(13, -38, 7, 8, F, 0); SquareSail(13, -29, 8, 9, F, 0);
+        FL(13, -34, 31, -13, 1, WD(2));
+        FT(14, -31, 30, -14, 18, -15, Col(R_WHITE, 6));
+        Rigging(-23, 27, 0, -46);
+        Flag(0, -52, F); Flag(-22, -16, F);
+      End;
+    FG_IRONCLAD :
+      Begin
+        Wake(-20, 22, F);
+        SteelHull(-20, 22, -5, R_ROCK);
+        FQ(-10, -5, 10, -5, 7, -11, -7, -11, Col(R_ROCK, 4));
+        Gunports(-6, 5, -9, 3, F);
+        Funnel(-1, 2, 9, -11, F);
+        Mast(9, -24, -5); FL(5, -20, 13, -20, 1, WD(2));
+        Flag(-17, -14, F);
+      End;
+    FG_DESTROYER :
+      Begin
+        Wake(-24, 26, F);
+        SteelHull(-24, 26, -6, B);
+        FR(-6, -11, 8, -6, Col(B, 5)); FR(4, -15, 8, -11, Col(B, 6));
+        FR(5, -14, 8, -13, Col(R_CYAN, 5));
+        Funnel(-2, 2, 7, -11, F); Funnel(-8, 2, 6, -11, F);
+        Turret(15, -7, 2, B, F); Turret(-17, -7, 2, B, F);
+        Mast(6, -26, -15); FL(3, -22, 9, -22, 1, STL(2));
+        Flag(-22, -14, F);
+      End;
+    FG_CRUISER :
+      Begin
+        Wake(-26, 28, F);
+        SteelHull(-26, 28, -7, B);
+        FR(-10, -12, 10, -7, Col(B, 5)); FR(2, -17, 9, -12, Col(B, 6)); FR(3, -16, 9, -15, Col(R_CYAN, 5));
+        Funnel(-3, 2, 8, -12, F); Funnel(-8, 2, 8, -12, F);
+        Turret(17, -8, 3, B, F); Turret(-19, -8, 3, B, F); Turret(12, -12, 2, B, F);
+        Mast(5, -30, -17); FL(1, -25, 9, -25, 1, STL(2)); FL(5, -30, -24, -9, 1, GR(4));
+        Flag(-24, -15, F);
+      End;
+    FG_BATTLESHIP :
+      Begin
+        Wake(-28, 30, F);
+        SteelHull(-28, 30, -8, B);
+        FQ(-12, -8, 12, -8, 10, -14, -10, -14, Col(B, 5));
+        FR(-2, -26, 6, -14, Col(B, 5)); FR(0, -30, 5, -26, Col(B, 6)); FR(1, -29, 5, -28, Col(R_CYAN, 5));
+        FR(-1, -22, 6, -21, Col(B, 3));
+        Funnel(-6, 3, 8, -14, F);
+        Turret(19, -9, 4, B, F); Turret(12, -14, 3, B, F); Turret(-20, -9, 4, B, F);
+        Mast(3, -38, -30); FL(-1, -35, 7, -35, 1, STL(2)); FL(3, -38, -26, -10, 1, GR(4)); FL(3, -38, 28, -10, 1, GR(4));
+        Flag(-26, -16, F);
+      End;
+    FG_CARRIER :
+      Begin
+        Wake(-30, 30, F);
+        SteelHull(-28, 26, -7, B);
+        FQ(-30, -7, 30, -7, 32, -10, -30, -10, Col(B, 5));
+        FL(-28, -9, 28, -9, 1, Col(R_WHITE, 6));
+        FR(-24, -9, 26, -9, Col(B, 4));
+        FL(-20, -9, -16, -9, 1, Col(R_GOLD, 6)); FL(-6, -9, -2, -9, 1, Col(R_GOLD, 6)); FL(8, -9, 12, -9, 1, Col(R_GOLD, 6));
+        FR(6, -20, 12, -10, Col(B, 5)); FR(7, -24, 11, -20, Col(B, 6)); FR(8, -19, 12, -18, Col(R_CYAN, 5));
+        FL(9, -30, 9, -24, 1, STL(2)); FL(6, -27, 12, -27, 1, STL(2));
+        Plane(-22, -11); Plane(-14, -11); Plane(-6, -11); Plane(18, -11);
+        If F = 4 Then Begin Plane(26, -18); Plane(32, -22); End;
+        Flag(-27, -17, F);
+      End;
+    FG_SUB :
+      Begin
+        Wake(-20, 20, F);
+        FO(0, -1, 20, 3, BK(3)); FO(0, -2, 19, 1, BK(4));
+        FR(-3, -9, 4, -2, BK(4)); FR(-3, -9, 4, -8, BK(5));
+        FL(0, -14, 0, -9, 1, STL(3));
+        FL(9, -4, 13, -5, 1, STL(3));
+        FR(-1, -7, 2, -6, T1(5));
+        If F = 4 Then Begin FL(14, 2, 30, 2, 1, Col(R_WHITE, 7)); FD(30, 2, 1, Col(R_WHITE, 7)); End;
+      End;
+    FG_NUKESUB :
+      Begin
+        Wake(-26, 26, F);
+        FO(0, -1, 26, 4, BK(2)); FO(0, -3, 25, 1, BK(3));
+        FQ(-3, -14, 5, -14, 6, -3, -4, -3, BK(3));
+        FL(-6, -10, 8, -10, 1, BK(4));
+        FL(1, -18, 1, -14, 1, STL(4));
+        FR(-1, -8, 3, -7, T1(5));
+        FT(-26, -2, -22, -8, -22, -2, BK(3));
+        If F = 4 Then Begin FL(2, -16, 6, -30, 2, Col(R_WHITE, 7)); FD(6, -31, 2, Col(R_ORANGE, 7)); FD(1, -12, 4, Col(R_GRAY, 6)); End;
+      End;
+    FG_MISSILE :
+      Begin
+        Wake(-26, 28, F);
+        SteelHull(-26, 28, -7, B);
+        FQ(-10, -7, 10, -7, 8, -18, -7, -18, Col(B, 5));
+        FQ(-4, -18, 6, -18, 4, -25, -2, -25, Col(B, 6));
+        FR(-1, -22, 4, -21, Col(R_CYAN, 4));
+        FL(1, -33, 1, -25, 1, STL(2)); FO(1, -31, 3, 1, STL(5));
+        FR(13, -9, 20, -7, Col(B, 2)); FR(-20, -9, -13, -7, Col(B, 2));
+        Turret(22, -8, 2, B, F);
+        If F = 4 Then Begin FL(16, -10, 18, -26, 2, Col(R_WHITE, 7)); FD(18, -28, 2, Col(R_ORANGE, 7)); FD(16, -11, 4, Col(R_GRAY, 6)); End;
+        Flag(-24, -14, F);
+      End;
+    FG_WORKBOAT :
+      Begin
+        Wake(-10, 12, F);
+        WoodHull(-10, 12, -4, 2, 2);
+        FR(-6, -10, -1, -4, WD(5)); FR(-5, -9, -2, -7, Col(R_CYAN, 5));
+        Mast(4, -16, -4);
+        FL(4, -15, 12, -6, 1, WD(4));
+        FL(12, -6, 15, 1, 1, GR(5)); FL(10, -6, 13, 1, 1, GR(5));
+        FO(14, 1, 3, 1, GR(4));
+        MSkin := 0; MTunic := TU_BROWN; MHelm := HM_WIDE;
+        At(1, -4); FD(0, -6, 1, SK(4)); FR(-1, -5, 1, -2, T1(5));
+      End;
+    FG_CARGO :
+      Begin
+        Wake(-18, 20, F);
+        WoodHull(-18, 20, -7, 5, 3);
+        FR(-6, -11, 0, -7, WD(4)); FR(2, -10, 8, -7, WD(5)); FR(-4, -14, 2, -11, WD(3));
+        FR(-5, -12, -1, -12, T1(5));
+        Mast(-10, -24, -9); Mast(6, -30, -7);
+        SquareSail(-10, -22, 6, 9, F, 2); SquareSail(6, -28, 7, 11, F, 2);
+        Rigging(-17, 19, 6, -30);
+        Flag(6, -36, F);
+      End;
+    FG_TRANSPORT :
+      Begin
+        Wake(-24, 26, F);
+        SteelHull(-24, 26, -7, B);
+        FR(-12, -13, 12, -7, Col(B, 5));
+        FR(-10, -11, 10, -10, BK(2));
+        FR(2, -18, 9, -13, Col(B, 6)); FR(3, -17, 9, -16, Col(R_CYAN, 5));
+        Funnel(-4, 3, 8, -13, F);
+        FR(-20, -9, -14, -7, T1(5)); FR(16, -9, 22, -7, T1(5));
+        Mast(14, -24, -7); Mast(-16, -22, -7);
+        Flag(-22, -14, F);
+      End;
+  End;
+End;
+
+{ ---- escouades ---- }
+
+Const
+  LK_MEN = 0; LK_RIDERS = 1; LK_CHARIOT = 2; LK_ELEPH = 3; LK_CAMEL = 4; LK_CATA = 5; LK_TREB = 6; LK_CANNON = 7;
+  LK_ARTY = 8; LK_GATLING = 9; LK_MG = 10; LK_ROCKET = 11; LK_LANDSHIP = 12; LK_TANK = 13; LK_MTANK = 14;
+  LK_IFV = 15; LK_ROBOT = 16; LK_SHIP = 17; LK_SETTLER = 18; LK_WORKER = 19; LK_CIVIL = 20; LK_CARAVAN = 21;
+  LK_GREAT = 22;
+
+Var
+  LayKind, LayN, LayCoat, LayBard : LongInt;
+
+Procedure SetStyle(Fg : LongInt);
+Begin
+  MHelm := HM_HAIR; MWeap := WP_NONE; MShield := SH_NONE; MArmor := AM_NONE; MLegs := LG_BARE;
+  MTunic := TU_TEAM; MSkin := 0; MCape := 0; MPack := 0;
+  LayKind := LK_MEN; LayN := 3; LayCoat := R_WOOD; LayBard := 0;
+  Case Fg Of
+    FG_SETTLER : Begin LayKind := LK_SETTLER; MHelm := HM_WIDE; MWeap := WP_STAFF; MLegs := LG_BROWN; MPack := 1; End;
+    FG_WORKER : Begin LayKind := LK_WORKER; MHelm := HM_LEATHER; MWeap := WP_PICK; MLegs := LG_BROWN; MTunic := TU_BROWN; End;
+    FG_CARAVAN : Begin LayKind := LK_CARAVAN; MHelm := HM_HOOD; MWeap := WP_STAFF; MArmor := AM_ROBE; MLegs := LG_BROWN; End;
+    FG_MISSION : Begin LayKind := LK_CIVIL; MHelm := HM_HAIR; MWeap := WP_BOOK; MArmor := AM_ROBE; MLegs := LG_BROWN; End;
+    FG_INQUIS : Begin LayKind := LK_CIVIL; MHelm := HM_HOOD; MWeap := WP_BOOK; MArmor := AM_ROBE; MLegs := LG_BROWN; MTunic := TU_BROWN; End;
+    FG_ARCHEO : Begin LayKind := LK_CIVIL; MHelm := HM_WIDE; MWeap := WP_SHOVEL; MLegs := LG_KHAKI; MTunic := TU_KHAKI; MPack := 1; End;
+    FG_GREAT : Begin LayKind := LK_GREAT; MHelm := HM_HAIR; MWeap := WP_STAFF; MArmor := AM_ROBE; MLegs := LG_WHITE; MCape := 1; End;
+    FG_SCOUT : Begin LayN := 2; MHelm := HM_FEATHER; MWeap := WP_BOW; MLegs := LG_BROWN; MTunic := TU_BROWN; MPack := 1; End;
+    FG_WARRIOR : Begin MHelm := HM_BAND; MWeap := WP_CLUB; MShield := SH_NONE; MArmor := AM_LEATHER; MLegs := LG_BARE; End;
+    FG_ARCHER : Begin MHelm := HM_LEATHER; MWeap := WP_BOW; MArmor := AM_LEATHER; MLegs := LG_BARE; End;
+    FG_SPEAR : Begin MHelm := HM_BRONZE; MWeap := WP_SPEAR; MShield := SH_ROUND; MArmor := AM_LEATHER; End;
+    FG_HOPLITE : Begin MHelm := HM_BRONZE; MWeap := WP_SPEAR; MShield := SH_HOPLON; MArmor := AM_CUIRASS; MCape := 1; End;
+    FG_SWORD : Begin MHelm := HM_CONE; MWeap := WP_SWORD; MShield := SH_ROUND; MArmor := AM_CHAIN; MLegs := LG_BROWN; End;
+    FG_LEGION : Begin MHelm := HM_GALEA; MWeap := WP_SWORD; MShield := SH_SCUTUM; MArmor := AM_CUIRASS; End;
+    FG_SAMURAI : Begin MHelm := HM_KABUTO; MWeap := WP_KATANA; MArmor := AM_PLATE; MLegs := LG_TEAM; End;
+    FG_PIKE : Begin MHelm := HM_MORION; MWeap := WP_PIKE; MArmor := AM_CUIRASS; MLegs := LG_TEAM; End;
+    FG_TERCIO : Begin MHelm := HM_MORION; MWeap := WP_MUSKET; MArmor := AM_CUIRASS; MLegs := LG_TEAM; End;
+    FG_XBOW : Begin MHelm := HM_CONE; MWeap := WP_XBOW; MArmor := AM_CHAIN; MLegs := LG_BROWN; End;
+    FG_MAA : Begin MHelm := HM_GREAT; MWeap := WP_AXE; MShield := SH_KITE; MArmor := AM_PLATE; MLegs := LG_STEEL; End;
+    FG_MUSKET : Begin MHelm := HM_TRICORN; MWeap := WP_MUSKET; MArmor := AM_COAT; MLegs := LG_WHITE; End;
+    FG_MINUTE : Begin MHelm := HM_TRICORN; MWeap := WP_MUSKET; MTunic := TU_BROWN; MLegs := LG_BROWN; End;
+    FG_RIFLE : Begin MHelm := HM_SHAKO; MWeap := WP_RIFLE; MArmor := AM_COAT; MLegs := LG_GRAY; End;
+    FG_INFANTRY : Begin MHelm := HM_BRODIE; MWeap := WP_RIFLE; MTunic := TU_KHAKI; MLegs := LG_KHAKI; MArmor := AM_WEBBING; MPack := 1; End;
+    FG_MECH : Begin LayKind := LK_IFV; End;
+    FG_HORSEMAN : Begin LayKind := LK_RIDERS; LayN := 2; MHelm := HM_BRONZE; MWeap := WP_SPEAR; MShield := SH_ROUND; MCape := 1; End;
+    FG_KNIGHT : Begin LayKind := LK_RIDERS; LayN := 2; MHelm := HM_GREAT; MWeap := WP_LANCE; MShield := SH_KITE; MArmor := AM_PLATE; LayBard := 1; LayCoat := R_GRAY; End;
+    FG_LANCER : Begin LayKind := LK_RIDERS; LayN := 2; MHelm := HM_SHAKO; MWeap := WP_LANCE; MArmor := AM_COAT; LayCoat := R_DIRT; End;
+    FG_CAVALRY : Begin LayKind := LK_RIDERS; LayN := 2; MHelm := HM_KEPI; MWeap := WP_SABER; MArmor := AM_COAT; LayCoat := R_BLACK; End;
+    FG_COSSACK : Begin LayKind := LK_RIDERS; LayN := 2; MHelm := HM_FUR; MWeap := WP_SABER; MArmor := AM_COAT; LayCoat := R_DIRT; End;
+    FG_KESHIK : Begin LayKind := LK_RIDERS; LayN := 2; MHelm := HM_FUR; MWeap := WP_BOW; MArmor := AM_LEATHER; LayCoat := R_PLAINS; End;
+    FG_CHARIOT : Begin LayKind := LK_CHARIOT; LayN := 1; MHelm := HM_BAND; MWeap := WP_BOW; End;
+    FG_ELEPHANT : Begin LayKind := LK_ELEPH; MHelm := HM_BAND; MWeap := WP_SPEAR; End;
+    FG_CAMEL : Begin LayKind := LK_CAMEL; MHelm := HM_HOOD; MWeap := WP_BOW; MArmor := AM_ROBE; End;
+    FG_CATAPULT : Begin LayKind := LK_CATA; MHelm := HM_LEATHER; MLegs := LG_BROWN; End;
+    FG_TREBUCHET : Begin LayKind := LK_TREB; MHelm := HM_CONE; MLegs := LG_BROWN; MArmor := AM_LEATHER; End;
+    FG_CANNON : Begin LayKind := LK_CANNON; MHelm := HM_TRICORN; MLegs := LG_WHITE; MArmor := AM_COAT; End;
+    FG_ARTILLERY : Begin LayKind := LK_ARTY; MHelm := HM_BRODIE; MTunic := TU_KHAKI; MLegs := LG_KHAKI; End;
+    FG_GATLING : Begin LayKind := LK_GATLING; MHelm := HM_KEPI; MLegs := LG_GRAY; MArmor := AM_COAT; End;
+    FG_MG : Begin LayKind := LK_MG; MHelm := HM_M1; MTunic := TU_OLIVE; MLegs := LG_OLIVE; End;
+    FG_ROCKET : Begin LayKind := LK_ROCKET; End;
+    FG_LANDSHIP : Begin LayKind := LK_LANDSHIP; End;
+    FG_TANK : Begin LayKind := LK_TANK; End;
+    FG_MTANK : Begin LayKind := LK_MTANK; End;
+    FG_ROBOT : Begin LayKind := LK_ROBOT; End;
+  Else
+    If (Fg = FG_WORKBOAT) Or (Fg = FG_CARGO) Or (Fg = FG_TRIREME) Or (Fg = FG_GALLEY) Or (Fg = FG_GALLEASS) Or
+       (Fg = FG_CARAVEL) Or (Fg = FG_FRIGATE) Or (Fg = FG_IRONCLAD) Or (Fg = FG_DESTROYER) Or (Fg = FG_BATTLESHIP) Or
+       (Fg = FG_SUB) Or (Fg = FG_SHIPLINE) Or (Fg >= FG_GALLEON) Then LayKind := LK_SHIP;
+  End;
+End;
+
+{ figurine du servant d'un engin }
+Procedure Crew(X, Y, F : LongInt);
+Var W : LongInt;
+Begin
+  W := MWeap; MWeap := WP_NONE;
+  If F >= 3 Then Man(X, Y, 1) Else Man(X, Y, 0);
+  MWeap := W;
+End;
+
+{ dessine l'escouade Fg (image F) dans le canevas, ancre au centre bas }
+Procedure DrawSquad(Fg, F : LongInt);
+Var K, F2 : LongInt;
+Begin
+  SetStyle(Fg);
+  At(0, 0);
+  Case LayKind Of
+    LK_MEN :
+      Begin
+        If LayN = 2 Then
+        Begin
+          Man(-6, -2, F); Man(7, 2, (F + Ord(F In [1, 2])) Mod 5);
+        End
+        Else
+        Begin
+          F2 := F;
+          If F In [1, 2] Then F2 := 3 - F;
+          Man(-10, -3, F); Man(10, -3, F2); Man(0, 3, F);
+        End;
+      End;
+    LK_RIDERS :
+      Begin
+        Horse(-7, -2, F, LayCoat, LayBard); Rider(-7, -2, F);
+        If LayCoat = R_WOOD Then K := R_DIRT Else K := LayCoat;
+        Horse(8, 3, F + 1, K, LayBard); Rider(8, 3, F);
+      End;
+    LK_CHARIOT : Chariot(-4, 0, F);
+    LK_ELEPH : Begin Elephant(0, 0, F); At(0, -8); Man(-1, -9, F); End;
+    LK_CAMEL : Begin Camel(-6, -2, F); Rider(-7, 0, F); Camel(8, 3, F + 1); Rider(7, 5, F); End;
+    LK_CATA : Begin Crew(-14, -2, F); Catapult(3, 0, F); End;
+    LK_TREB : Begin Crew(-15, -2, F); Trebuchet(4, 0, F); End;
+    LK_CANNON : Begin Crew(-14, -3, F); Cannon(3, 0, F, 0); Crew(13, 3, F); End;
+    LK_ARTY : Begin Crew(-14, -3, F); Cannon(3, 0, F, 1); End;
+    LK_GATLING : Begin Crew(-12, -2, F); Gatling(4, 1, F); End;
+    LK_MG :
+      Begin
+        At(0, 0);
+        FO(2, -2, 13, 3, Col(R_PLAINS, 3)); FO(2, -4, 11, 2, Col(R_PLAINS, 4));
+        FO(-6, -5, 3, 2, Col(R_PLAINS, 5)); FO(4, -5, 3, 2, Col(R_PLAINS, 5));
+        FL(2, -8, 12, -8, 2, BK(3)); FL(4, -8, 2, -3, 1, BK(2)); FL(4, -8, 7, -3, 1, BK(2));
+        If F = 4 Then Begin FD(14, -8, 2, Col(R_GOLD, 7)); FD(17, -9, 2, Col(R_GRAY, 6)); End;
+        MWeap := WP_NONE;
+        At(-4, -2);
+        FD(0, -8, 3, SK(4)); DrawHelmet; FR(-4, -6, 3, -3, TunicC(4));
+        Man(-13, -3, 0);
+      End;
+    LK_ROCKET : RocketTruck(0, 0, F);
+    LK_LANDSHIP : Landship(0, 0, F);
+    LK_TANK : Tank(0, 0, F, 0);
+    LK_MTANK : Tank(0, 0, F, 1);
+    LK_IFV : Begin Ifv(2, 0, F); MHelm := HM_MODERN; MWeap := WP_ASSAULT; MTunic := TU_OLIVE; MLegs := LG_OLIVE; MArmor := AM_VEST; Man(-14, 2, F); End;
+    LK_ROBOT : Robot(0, 0, F);
+    LK_SHIP : Ship(Fg, F);
+    LK_SETTLER :
+      Begin
+        At(6, -2);
+        FShadow(0, 0, 10, 2);
+        FL(-8, -6, 9, -8, 1, WD(2));
+        FQ(-7, -14, 6, -14, 6, -6, -7, -6, WD(4));
+        FO(-1, -15, 7, 4, Col(R_WHITE, 5)); FO(-1, -16, 6, 3, Col(R_WHITE, 6));
+        FR(-5, -17, 3, -16, T1(5));
+        Wheel(-2, -5, 4, WD(2));
+        Man(-10, 2, F);
+        MHelm := HM_HOOD; MWeap := WP_NONE; MArmor := AM_ROBE; MTunic := TU_TEAM; MPack := 0;
+        Man(10, 4, F);
+      End;
+    LK_WORKER :
+      Begin
+        If F >= 3 Then Man(0, 0, F) Else Man(0, 0, F);
+        MWeap := WP_SHOVEL; Man(-10, -3, (F + 2) Mod 5);
+      End;
+    LK_CIVIL : Man(0, 0, F);
+    LK_CARAVAN :
+      Begin
+        Camel(2, 0, F);
+        FR(-4, -22, 4, -17, WD(4)); FR(-3, -24, 2, -22, T1(5));
+        Man(-12, -1, F);
+      End;
+    LK_GREAT :
+      Begin
+        At(0, 0);
+        Ring(FX(0), FY(-16), FS(14), Col(R_GOLD, 7));
+        Ring(FX(0), FY(-16), FS(13), Col(R_GOLD, 5));
+        Man(0, 0, F);
+      End;
+  End;
+End;
+
+{ sprite d'unite (escouade complete), cree a la premiere demande }
+Function UnitSprite(Fg, F, Z, Flip : LongInt) : LongInt;
+Var Key, K, W, H : LongInt;
+Begin
+  Key := (1 Shl 28) Or (Fg Shl 8) Or (F Shl 4) Or (Z Shl 1) Or Flip;
+  K := SprFind(Key);
+  If K >= 0 Then
+  Begin
+    UnitSprite := K;
+    Exit;
+  End;
+  If Z < NZOOM Then GZ := ZS[Z] Else GZ := 5;   { Z = NZOOM : galerie }
+  W := MinI(160, 80 * GZ Div 4 * 2);
+  H := MinI(128, 66 * GZ Div 4 + 8);
+  PushTarget;
+  CanBegin(W, H);
+  Gx0 := W Div 2; Gy0 := H - 1 - 6 * GZ Div 4;
+  If Flip <> 0 Then GDir := -1 Else GDir := 1;
+  DrawSquad(Fg, F);
+  GDir := 1;
+  UnitSprite := CanStore(Key, Gx0, Gy0);
+  PopTarget;
+End;
+
+{ ==================================================================== }
+{ Partie 20 : decor (arbres, montagnes, merveilles naturelles),         }
+{ amenagements, ressources, villes                                      }
+{ ==================================================================== }
+
+Const
+  DC_TREE = 0; DC_PINE = 1; DC_SNOWPINE = 2; DC_JUNGLE = 3; DC_PALM = 4; DC_MOUNT = 5; DC_SNOWMT = 6; DC_REED = 7;
+  DC_ROCK = 8; DC_BUSH = 9; DC_ICE = 10; DC_NW = 11; DC_IMP = 12; DC_RES = 13; DC_HOUSE = 14; DC_WALL = 15;
+  DC_LAND = 16; DC_CAMP = 17; DC_RUINS = 18; DC_FIRE = 19; DC_FISHB = 20;
+  { styles des maisons }
+  HS_MUD = 0; HS_CLASSIC = 1; HS_MEDIEVAL = 2; HS_RENAIS = 3; HS_INDUS = 4; HS_MODERN = 5;
+
+Procedure Tree(V : LongInt);
+Begin
+  At(0, 0);
+  FShadow(1, 0, 5, 1);
+  FL(0, 0, 0, -6, 2, WD(2));
+  FB(-2, -9, 4, 4, R_FOLI, 3 + V Mod 2);
+  FB(2, -10, 4, 4, R_FOLI, 4);
+  FB(0, -13, 4, 4, R_FOLI, 5);
+  FP(-1, -14, Col(R_GRASS, 7));
+End;
+
+Procedure Pine(Snow : LongInt);
+Begin
+  At(0, 0);
+  FShadow(1, 0, 4, 1);
+  FL(0, 0, 0, -3, 1, WD(2));
+  FT(-5, -3, 5, -3, 0, -9, Col(R_FOLI, 2));
+  FT(-4, -7, 4, -7, 0, -13, Col(R_FOLI, 3));
+  FT(-3, -11, 3, -11, 0, -17, Col(R_FOLI, 4));
+  FT(0, -3, 5, -3, 0, -9, Col(R_FOLI, 1));
+  If Snow <> 0 Then
+  Begin
+    FT(-2, -14, 2, -14, 0, -17, Col(R_WHITE, 7));
+    FL(-4, -7, -1, -8, 1, Col(R_WHITE, 6)); FL(-5, -3, -2, -4, 1, Col(R_WHITE, 6));
+  End;
+End;
+
+Procedure JungleTree(V : LongInt);
+Begin
+  At(0, 0);
+  FShadow(1, 0, 6, 1);
+  FL(0, 0, 1, -9, 2, WD(1));
+  FB(-3, -10, 5, 3, R_JUNGLE, 3);
+  FB(3, -11, 5, 3, R_JUNGLE, 4);
+  FB(0, -14, 5, 3, R_JUNGLE, 5);
+  FL(1, -12, 7, -8, 1, Col(R_GRASS, 5)); FL(-1, -12, -7, -8, 1, Col(R_GRASS, 4));
+  If V Mod 3 = 0 Then FP(2, -13, Col(R_RED, 6));
+End;
+
+Procedure Palm;
+Begin
+  At(0, 0);
+  FShadow(2, 0, 4, 1);
+  FL(0, 0, 2, -6, 1, WD(4)); FL(2, -6, 3, -12, 1, WD(3));
+  FL(3, -12, 9, -9, 1, Col(R_GRASS, 4)); FL(3, -12, -3, -9, 1, Col(R_GRASS, 4));
+  FL(3, -12, 7, -15, 1, Col(R_GRASS, 5)); FL(3, -12, -1, -15, 1, Col(R_GRASS, 5));
+  FL(3, -12, 3, -16, 1, Col(R_GRASS, 6));
+  FD(3, -11, 1, WD(2));
+End;
+
+{ montagne : deux sommets, faces eclairee et ombree, neige }
+Procedure Mountain(V, Snow : LongInt);
+Var H, W, H2 : LongInt;
+Begin
+  At(0, 0);
+  H := 42 + V Mod 3 * 5; W := 26; H2 := 30 + V Mod 2 * 4;
+  FShadow(6, 1, 30, 4);
+  { second sommet en arriere (a gauche) }
+  FT(-30, 2, 6, 2, -13, -H2, Col(R_ROCK, 3));
+  FT(-13, -H2, 6, 2, -4, 2, Col(R_ROCK, 1));
+  FL(-13, -H2, -18, -H2 Div 2, 1, Col(R_ROCK, 5));
+  { troisieme sommet (a droite, plus bas) }
+  FT(10, 2, 34, 2, 24, -H2 + 8, Col(R_ROCK, 2));
+  FT(24, -H2 + 8, 34, 2, 28, 2, Col(R_ROCK, 1));
+  { sommet principal : face eclairee a gauche, face a l'ombre a droite }
+  FT(-W + 6, 2, 5, -H, 5, 2, Col(R_ROCK, 5));
+  FT(5, -H, W + 10, 2, 5, 2, Col(R_ROCK, 3));
+  FT(5, -H, 14, -H Div 2, 5, 2, Col(R_ROCK, 2));
+  { aretes et ravines }
+  FL(5, -H, -1, -H Div 2, 1, Col(R_ROCK, 7));
+  FL(-1, -H Div 2, -8, -6, 1, Col(R_ROCK, 6));
+  FL(5, -H, 14, -H Div 2, 1, Col(R_ROCK, 1));
+  FL(14, -H Div 2, 20, -4, 1, Col(R_ROCK, 1));
+  FL(-10, -8, -4, -18, 1, Col(R_ROCK, 4));
+  FL(9, -14, 12, -24, 1, Col(R_ROCK, 4));
+  FL(-16, -4, -12, -10, 1, Col(R_ROCK, 4));
+  If Snow <> 0 Then
+  Begin
+    FT(-2, -H + 14, 5, -H, 5, -H + 14, Col(R_WHITE, 7));
+    FT(5, -H, 12, -H + 14, 5, -H + 14, Col(R_WHITE, 5));
+    FT(-2, -H + 14, 2, -H + 19, 5, -H + 14, Col(R_WHITE, 6));
+    FT(5, -H + 14, 9, -H + 18, 12, -H + 14, Col(R_WHITE, 4));
+    FT(-18, -H2 + 9, -13, -H2, -8, -H2 + 9, Col(R_WHITE, 6));
+    FT(-13, -H2, -8, -H2 + 9, -11, -H2 + 12, Col(R_WHITE, 4));
+  End;
+  { eboulis et touffes au pied }
+  FO(-12, 0, 8, 2, Col(R_GRASS, 2)); FO(20, 1, 7, 2, Col(R_GRASS, 2));
+  FD(-20, 0, 2, Col(R_ROCK, 4)); FD(26, 1, 2, Col(R_ROCK, 3)); FD(2, 1, 2, Col(R_ROCK, 4));
+End;
+
+Procedure Reed;
+Begin
+  At(0, 0);
+  FL(0, 0, -1, -6, 1, Col(R_GRASS, 4)); FL(1, 0, 2, -7, 1, Col(R_GRASS, 5)); FL(-1, 0, -3, -5, 1, Col(R_GRASS, 3));
+  FR(1, -8, 2, -6, WD(3));
+End;
+
+Procedure RockS;
+Begin
+  At(0, 0);
+  FB(0, -2, 3, 2, R_ROCK, 4); FB(3, -1, 2, 1, R_ROCK, 3);
+End;
+
+Procedure Bush;
+Begin
+  At(0, 0);
+  FB(0, -2, 3, 2, R_FOLI, 4); FB(2, -3, 2, 2, R_FOLI, 5);
+End;
+
+Procedure IceBlock(V : LongInt);
+Begin
+  At(0, 0);
+  FQ(-6, 0, 6, 0, 4, -5 - V Mod 3, -5, -4, Col(R_WHITE, 7));
+  FQ(6, 0, 8, -2, 6, -6 - V Mod 3, 4, -5 - V Mod 3, Col(R_CYAN, 6));
+End;
+
+{ merveilles naturelles (une par numero) }
+Procedure NatWonder(N : LongInt);
+Var K : LongInt;
+Begin
+  At(0, 0);
+  Case N Of
+    0 :
+      Begin  { mont Fuji : cone parfait enneige }
+        FShadow(3, 0, 26, 3);
+        FT(-26, 0, 0, -38, 26, 0, Col(R_ROCK, 4));
+        FT(0, -38, 26, 0, 6, 0, Col(R_ROCK, 2));
+        FT(-11, -22, 0, -38, 11, -22, Col(R_WHITE, 7));
+        FT(0, -38, 11, -22, 3, -22, Col(R_WHITE, 5));
+        For K := 0 To 4 Do FT(-11 + K * 5, -22, -8 + K * 5, -18 + K Mod 2 * 2, -6 + K * 5, -22, Col(R_WHITE, 6));
+        FR(-3, -38, 3, -37, Col(R_ROCK, 3));
+      End;
+    1 :
+      Begin  { Kilimandjaro : sommet plat et neige, pentes vertes }
+        FShadow(3, 0, 26, 3);
+        FQ(-26, 0, -8, -30, 8, -30, 26, 0, Col(R_ROCK, 4));
+        FQ(4, -30, 8, -30, 26, 0, 8, 0, Col(R_ROCK, 2));
+        FQ(-10, -27, -8, -30, 8, -30, 10, -27, Col(R_WHITE, 7));
+        FO(-14, -4, 12, 4, Col(R_FOLI, 3)); FO(12, -3, 10, 3, Col(R_FOLI, 2));
+      End;
+    2 :
+      Begin  { Uluru : rocher rouge arrondi }
+        FShadow(2, 0, 26, 3);
+        FB(0, -9, 24, 10, R_ORANGE, 3);
+        FR(-24, -2, 24, 0, Col(R_ORANGE, 1));
+        For K := 0 To 5 Do FL(-16 + K * 6, -16 + AbsI(K - 2), -15 + K * 6, -4, 1, Col(R_ORANGE, 2));
+      End;
+    3 :
+      Begin  { Grand Canyon : falaises en strates }
+        For K := 0 To 4 Do
+        Begin
+          FQ(-28 + K * 2, -K * 4, 28 - K * 2, -K * 4, 26 - K * 2, -K * 4 - 4, -26 + K * 2, -K * 4 - 4, Col(R_ORANGE, 2 + K Mod 3));
+          FR(-26 + K * 2, -K * 4 - 4, 26 - K * 2, -K * 4 - 4, Col(R_SAND, 5));
+        End;
+        FQ(-4, 0, 4, 0, 2, -20, -2, -20, Col(R_DIRT, 1));
+        FL(0, -2, 1, -18, 1, Col(R_COAST, 5));
+      End;
+    4 :
+      Begin  { Grande Barriere : coraux colores dans l'eau }
+        For K := 0 To 11 Do
+          FB(-24 + (K * 37) Mod 48, -2 - (K * 13) Mod 10, 3, 2, R_PINK + (K Mod 3) * 0, 3 + K Mod 4);
+        For K := 0 To 6 Do FB(-20 + K * 7, -4 + K Mod 2 * 3, 2, 1, R_ORANGE, 5);
+        For K := 0 To 4 Do FB(-16 + K * 8, -8 + K Mod 2 * 2, 2, 1, R_PURPLE, 5);
+      End;
+    5 :
+      Begin  { geyser : panache de vapeur }
+        FO(0, -1, 10, 3, Col(R_COAST, 5)); FO(0, -1, 7, 2, Col(R_CYAN, 6));
+        For K := 0 To 6 Do FD(-1 + K Mod 2 * 2, -6 - K * 5, 3 + K Div 2, Col(R_WHITE, 7 - K Mod 2));
+        FB(-14, -3, 5, 3, R_ROCK, 3); FB(14, -3, 5, 3, R_ROCK, 4);
+      End;
+    6 :
+      Begin  { rocher de Gibraltar }
+        FShadow(2, 0, 24, 3);
+        FQ(-24, 0, -18, -30, -10, -34, 24, 0, Col(R_ROCK, 5));
+        FT(-10, -34, 24, 0, 0, 0, Col(R_ROCK, 3));
+        FO(-12, -20, 5, 3, Col(R_FOLI, 3)); FO(0, -10, 6, 3, Col(R_FOLI, 4));
+      End;
+  Else
+    Begin  { chutes Victoria : falaise, rideau d'eau, brume }
+      FQ(-26, 0, 26, 0, 24, -18, -24, -18, Col(R_ROCK, 3));
+      FR(-24, -20, 24, -18, Col(R_FOLI, 3));
+      FR(-14, -18, 14, 0, Col(R_WHITE, 6));
+      For K := 0 To 6 Do FL(-12 + K * 4, -18, -12 + K * 4, 0, 1, Col(R_COAST, 6));
+      For K := 0 To 4 Do FD(-12 + K * 6, -2, 4, Col(R_WHITE, 7));
+    End;
+  End;
+End;
+
+{ ---- amenagements ---- }
+
+Procedure Furrows(X1, Y1, X2, Y2, C1, C2 : LongInt);
+Var Y : LongInt;
+Begin
+  FQ(X1, Y1, X2, Y1, X2 + 3, Y2, X1 + 3, Y2, C1);
+  Y := Y1 + 1;
+  While Y < Y2 Do
+  Begin
+    FL(X1 + (Y - Y1) * 3 Div MaxI(1, Y2 - Y1), Y, X2 + (Y - Y1) * 3 Div MaxI(1, Y2 - Y1), Y, 1, C2);
+    Y := Y + 2;
+  End;
+End;
+
+Procedure SmallHouse(X, Y, Wall, Roof : LongInt);
+Begin
+  FR(X - 3, Y - 4, X + 2, Y, Wall);
+  FR(X + 2, Y - 4, X + 4, Y - 1, DarkT[Wall]);
+  FT(X - 4, Y - 4, X + 5, Y - 4, X, Y - 8, Roof);
+  FR(X - 1, Y - 2, X, Y, WD(1));
+End;
+
+Procedure Animal(X, Y, Kind : LongInt);
+Var C : LongInt;
+Begin
+  Case Kind Of
+    0 : C := Col(R_WHITE, 6);
+    1 : C := Col(R_WOOD, 3);
+  Else C := Col(R_DIRT, 4);
+  End;
+  FO(X, Y - 2, 3, 1, C);
+  FD(X + 3, Y - 3, 1, C);
+  FL(X - 2, Y - 1, X - 2, Y, 1, BK(2)); FL(X + 2, Y - 1, X + 2, Y, 1, BK(2));
+End;
+
+Procedure Improvement(N, V : LongInt);
+Var K : LongInt;
+Begin
+  At(0, 0);
+  Case N Of
+    I_FARM :
+      Begin
+        Furrows(-18, -4, -2, 4, Col(R_WHEAT, 5), Col(R_WHEAT, 3));
+        Furrows(0, -6, 14, 2, Col(R_GRASS, 5), Col(R_GRASS, 3));
+        Furrows(-8, 5, 8, 11, Col(R_PLAINS, 5), Col(R_DIRT, 4));
+        FL(-19, 4, 16, 4, 1, WD(3));
+        SmallHouse(13, 9, Col(R_WHITE, 5), Col(R_ROOF, 4));
+      End;
+    I_MINE :
+      Begin
+        FB(0, -2, 12, 6, R_DIRT, 3);
+        FQ(-4, -1, 4, -1, 3, -8, -3, -8, BK(0));
+        FL(-5, 0, -4, -9, 1, WD(4)); FL(5, 0, 4, -9, 1, WD(4)); FL(-5, -9, 5, -9, 2, WD(5));
+        FL(-2, 1, -14, 6, 1, STL(4)); FL(2, 1, -10, 7, 1, STL(4));
+        FR(-12, 2, -7, 5, WD(3)); FB(-10, 1, 2, 1, R_ROCK, 3);
+        FB(9, 2, 3, 2, R_ROCK, 4);
+      End;
+    I_PASTURE :
+      Begin
+        For K := 0 To 6 Do FL(-16 + K * 5, 6 - K Mod 2, -16 + K * 5, 2 - K Mod 2, 1, WD(4));
+        FL(-16, 3, 14, 2, 1, WD(5)); FL(-16, 5, 14, 4, 1, WD(5));
+        FL(-16, -8, -16, 4, 1, WD(4)); FL(14, -8, 14, 4, 1, WD(4)); FL(-16, -8, 14, -8, 1, WD(5));
+        Animal(-8, -1, V Mod 3); Animal(4, -3, V Mod 3); Animal(-2, 3, (V + 1) Mod 3);
+      End;
+    I_PLANT :
+      Begin
+        For K := 0 To 4 Do
+        Begin
+          FB(-14 + K * 7, -6, 2, 2, R_FOLI, 4); FB(-11 + K * 7, 0, 2, 2, R_FOLI, 5); FB(-14 + K * 7, 6, 2, 2, R_FOLI, 4);
+        End;
+        SmallHouse(14, 0, Col(R_WHITE, 6), Col(R_WOOD, 3));
+      End;
+    I_CAMP :
+      Begin
+        FT(-8, 2, 2, 2, -3, -8, WD(5)); FT(-3, -8, 2, 2, -1, 2, WD(3));
+        FL(-3, -8, -4, -11, 1, WD(2)); FL(-3, -8, -1, -11, 1, WD(2));
+        FL(6, 2, 6, -6, 1, WD(3)); FL(12, 2, 12, -6, 1, WD(3)); FL(6, -5, 12, -5, 1, WD(3));
+        FR(7, -4, 11, -2, Col(R_DIRT, 5));
+      End;
+    I_QUARRY :
+      Begin
+        FQ(-14, 2, 12, 2, 10, -8, -12, -8, Col(R_ROCK, 5));
+        FQ(-12, -8, 10, -8, 8, -12, -10, -12, Col(R_WHITE, 5));
+        FR(-8, -4, -2, 0, Col(R_WHITE, 6)); FR(0, -5, 6, -1, Col(R_WHITE, 4)); FR(-4, -8, 2, -5, Col(R_WHITE, 7));
+        FR(8, 2, 13, 5, Col(R_WHITE, 5));
+      End;
+    I_TPOST :
+      Begin
+        SmallHouse(-4, 4, WD(4), WD(2));
+        FR(4, -2, 12, 2, WD(5)); FR(4, -4, 12, -3, Col(R_RED, 4));
+        Flag(9, -14, V);
+        FB(-12, 4, 2, 2, R_SAND, 5);
+      End;
+    I_OIL :
+      Begin
+        FL(-5, 4, 0, -16, 1, STL(3)); FL(5, 4, 0, -16, 1, STL(3));
+        FL(-4, 0, 4, 0, 1, STL(3)); FL(-3, -6, 3, -6, 1, STL(3)); FL(-2, -11, 2, -11, 1, STL(3));
+        FL(-4, 0, 3, -6, 1, STL(2)); FL(4, 0, -3, -6, 1, STL(2));
+        FL(8, 3, 14, -4, 2, BK(3)); FD(14, -4, 2, BK(2)); FR(7, 0, 11, 4, Col(R_RED, 3));
+      End;
+    I_LUMBER :
+      Begin
+        FR(-8, -6, 6, 2, WD(4)); FR(6, -6, 9, 1, WD(2)); FT(-9, -6, 10, -6, 0, -12, WD(2));
+        FD(9, -2, 3, STL(5));
+        For K := 0 To 2 Do FL(-16, 4 - K * 2, -8, 4 - K * 2, 2, WD(5 - K Mod 2));
+      End;
+    I_FORT :
+      Begin
+        FQ(-16, 4, 16, 4, 12, -6, -12, -6, Col(R_DIRT, 4));
+        FQ(-12, -6, 12, -6, 10, -9, -10, -9, Col(R_DIRT, 6));
+        For K := 0 To 4 Do FR(-12 + K * 6, -12, -10 + K * 6, -9, Col(R_ROCK, 5));
+        Flag(0, -22, V);
+      End;
+    I_FISH :
+      Begin
+        FQ(-8, 0, 6, 0, 9, -3, -10, -3, WD(3));
+        FL(-1, -3, -1, -12, 1, WD(2)); FT(-1, -12, -1, -5, 5, -5, Col(R_WHITE, 6));
+        FL(6, -2, 14, 2, 1, GR(5)); FL(-8, -2, -14, 2, 1, GR(5));
+        FO(14, 2, 3, 1, GR(4)); FO(-14, 2, 3, 1, GR(4));
+      End;
+    I_BARBCAMP :
+      Begin
+        FT(-14, 2, -2, 2, -8, -10, WD(3)); FT(-8, -10, -2, 2, -5, 2, WD(1));
+        FT(2, 0, 14, 0, 8, -9, Col(R_DIRT, 5)); FT(8, -9, 14, 0, 11, 0, Col(R_DIRT, 3));
+        FL(-1, 4, -1, -16, 1, WD(2));
+        FR(-1, -16, 6, -11, Col(R_RED, 3)); FD(2, -14, 1, Col(R_WHITE, 7));
+        FD(4, 6, 2, Col(R_ORANGE, 6)); FD(4, 5, 1, Col(R_GOLD, 7)); FD(3, 1, 2, Col(R_GRAY, 5));
+      End;
+    I_RUINS :
+      Begin
+        FR(-10, -10, -7, 2, Col(R_WHITE, 5)); FR(-10, -11, -6, -10, Col(R_WHITE, 6));
+        FR(-2, -6, 1, 2, Col(R_WHITE, 4));
+        FR(6, -14, 9, 2, Col(R_WHITE, 5)); FR(5, -15, 10, -14, Col(R_WHITE, 7));
+        FL(-6, 3, 4, 4, 2, Col(R_WHITE, 4)); FB(12, 3, 3, 1, R_ROCK, 4); FB(-14, 3, 2, 1, R_ROCK, 5);
+      End;
+    I_ACADEMY, I_MANUF, I_CUSTOMS, I_CITADEL, I_LANDMARK, I_HOLY :
+      Begin
+        FR(-8, -10, 8, 2, Col(R_WHITE, 5)); FT(-10, -10, 10, -10, 0, -16, Col(R_ROOF, 4));
+        For K := 0 To 3 Do FR(-6 + K * 4, -8, -5 + K * 4, 2, Col(R_WHITE, 7));
+        Flag(0, -24, V);
+      End;
+  End;
+End;
+
+{ ---- icones des ressources (pastille) ---- }
+
+Procedure ResIcon(R : LongInt);
+Begin
+  At(0, 0);
+  FD(0, 0, 6, Col(R_WHITE, 7));
+  FD(0, 0, 5, Col(R_BLACK, 1));
+  Case R Of
+    RS_WHEAT : Begin FL(-2, 3, 0, -3, 1, Col(R_WHEAT, 6)); FL(2, 3, 0, -3, 1, Col(R_WHEAT, 6)); FL(0, 3, 0, -4, 1, Col(R_WHEAT, 7)); End;
+    RS_FISH : Begin FO(0, 0, 3, 1, Col(R_CYAN, 6)); FT(-3, 0, -5, -2, -5, 2, Col(R_CYAN, 5)); End;
+    RS_CATTLE : Begin FO(0, 0, 3, 2, Col(R_WOOD, 4)); FD(3, -1, 1, Col(R_WOOD, 5)); FP(-2, -2, Col(R_WHITE, 7)); End;
+    RS_SHEEP : Begin FO(0, 0, 3, 2, Col(R_WHITE, 7)); FD(3, -1, 1, BK(2)); End;
+    RS_DEER : Begin FO(0, 1, 3, 1, Col(R_DIRT, 5)); FL(2, 0, 3, -4, 1, Col(R_WOOD, 5)); FL(3, -3, 5, -4, 1, Col(R_WOOD, 5)); End;
+    RS_BANANA : Begin FO(0, 0, 3, 1, Col(R_GOLD, 7)); FO(1, -2, 2, 1, Col(R_GOLD, 6)); End;
+    RS_STONE : Begin FB(-1, 1, 3, 2, R_ROCK, 5); FB(2, -1, 2, 2, R_ROCK, 4); End;
+    RS_IRON : Begin FR(-3, -1, 3, 2, STL(4)); FR(-2, -2, 2, -1, STL(6)); End;
+    RS_HORSE : Begin FO(0, 1, 3, 1, Col(R_WOOD, 4)); FL(2, 0, 4, -3, 1, Col(R_WOOD, 4)); FL(-2, 2, -2, 4, 1, Col(R_WOOD, 3)); End;
+    RS_COAL : Begin FB(0, 0, 3, 3, R_BLACK, 3); End;
+    RS_OIL : Begin FD(0, 1, 2, BK(1)); FT(-2, 1, 2, 1, 0, -4, BK(1)); FP(-1, 0, Col(R_WHITE, 5)); End;
+    RS_ALU : Begin FR(-3, -2, 3, 2, Col(R_WHITE, 5)); FR(-3, -2, 3, -2, Col(R_WHITE, 7)); End;
+    RS_URAN : Begin FD(0, 0, 3, Col(R_GREEN, 7)); FD(0, 0, 1, BK(1)); End;
+    RS_GOLD : Begin FB(0, 0, 3, 2, R_GOLD, 5); End;
+    RS_SILVER : Begin FB(0, 0, 3, 2, R_WHITE, 4); End;
+    RS_GEMS : Begin FT(-3, -1, 3, -1, 0, 3, Col(R_CYAN, 6)); FQ(-2, -3, 2, -3, 3, -1, -3, -1, Col(R_CYAN, 7)); End;
+    RS_SILK : Begin FQ(-3, 2, 1, -3, 3, -2, -1, 3, Col(R_PINK, 6)); End;
+    RS_SPICE : Begin FD(-1, 1, 1, Col(R_RED, 5)); FD(1, -1, 1, Col(R_ORANGE, 6)); FD(1, 2, 1, Col(R_GOLD, 5)); End;
+    RS_WINE : Begin FD(-1, 1, 1, Col(R_PURPLE, 4)); FD(1, 1, 1, Col(R_PURPLE, 5)); FD(0, -1, 1, Col(R_PURPLE, 4)); FL(0, -2, 1, -4, 1, Col(R_GRASS, 5)); End;
+    RS_COTTON : Begin FD(-1, 0, 2, Col(R_WHITE, 7)); FD(2, 1, 1, Col(R_WHITE, 6)); End;
+    RS_IVORY : Begin FL(-3, 2, 2, -3, 2, Col(R_WHITE, 7)); End;
+    RS_SUGAR : Begin FL(-1, 3, -1, -3, 1, Col(R_GRASS, 6)); FL(1, 3, 2, -3, 1, Col(R_GRASS, 5)); End;
+    RS_SALT : Begin FT(-3, 2, 3, 2, 0, -3, Col(R_WHITE, 7)); End;
+    RS_MARBLE : Begin FR(-3, -2, 3, 2, Col(R_WHITE, 7)); FL(-2, -1, 2, 1, 1, Col(R_GRAY, 5)); End;
+    RS_COPPER : Begin FB(0, 0, 3, 2, R_ORANGE, 4); End;
+    RS_COCOA : Begin FO(0, 0, 2, 3, Col(R_WOOD, 4)); End;
+    RS_CITRUS : Begin FD(-1, 1, 2, Col(R_ORANGE, 6)); FD(2, -1, 1, Col(R_GOLD, 7)); End;
+    RS_PEARL : Begin FD(0, 0, 2, Col(R_WHITE, 7)); FP(-1, -1, Col(R_PINK, 7)); End;
+  End;
+End;
+
+{ ---- maisons des villes ---- }
+
+Procedure House(Style, V, Big : LongInt);
+Var Wl, Rf, H, W, K : LongInt;
+Begin
+  At(0, 0);
+  W := 4 + V Mod 2; H := 4 + V Mod 3;
+  Case Style Of
+    HS_MUD : Begin Wl := Col(R_SAND, 4 + V Mod 2); Rf := Col(R_WHEAT, 4); End;
+    HS_CLASSIC : Begin Wl := Col(R_WHITE, 5 + V Mod 2); Rf := Col(R_ROOF, 4); End;
+    HS_MEDIEVAL : Begin Wl := Col(R_WHITE, 4 + V Mod 2); Rf := Col(R_ROOF, 2 + V Mod 2); H := H + 1; End;
+    HS_RENAIS : Begin Wl := Col(R_SAND, 6); Rf := Col(R_STEEL, 3); H := H + 2; End;
+    HS_INDUS : Begin Wl := Col(R_ROOF, 3 + V Mod 2); Rf := Col(R_ROCK, 3); H := H + 2; End;
+  Else
+    Begin Wl := Col(R_STEEL, 4 + V Mod 3); Rf := Col(R_STEEL, 2); H := H + 4 + V Mod 4 * 3; End;
+  End;
+  If Big <> 0 Then
+  Begin
+    W := W + 2;
+    If Style >= HS_INDUS Then H := H + 10 + V Mod 3 * 5 Else H := H + 3;
+  End;
+  FShadow(2, 0, W + 2, 1);
+  FR(-W, -H, W - 1, 0, Wl);
+  FQ(W - 1, 0, W + 2, -2, W + 2, -H - 2, W - 1, -H, DarkT[Wl]);
+  If Style >= HS_INDUS Then
+  Begin
+    FQ(-W, -H, W - 1, -H, W + 2, -H - 2, -W + 3, -H - 2, LightT[Wl]);
+    K := -H + 2;
+    While K < -2 Do
+    Begin
+      FR(-W + 1, K, W - 2, K, Col(R_CYAN, 3 + (V + K) Mod 3));
+      K := K + 3;
+    End;
+    If (Style = HS_INDUS) And (Big <> 0) Then
+    Begin
+      FR(W - 3, -H - 10, W - 1, -H, Col(R_ROOF, 2));
+      FD(W - 4, -H - 12, 2, GR(5)); FD(W - 7, -H - 14, 3, GR(4));
+    End;
+  End
+  Else If Style = HS_MUD Then
+  Begin
+    FR(-W, -H - 1, W - 1, -H, Rf);
+    FR(-1, -3, 0, 0, WD(1));
+  End
+  Else
+  Begin
+    FT(-W - 1, -H, W, -H, 0, -H - 5, Rf);
+    FQ(0, -H - 5, W, -H, W + 3, -H - 2, 3, -H - 7, DarkT[Rf]);
+    FR(-1, -3, 0, 0, WD(1));
+    If H > 5 Then FR(-W + 1, -H + 2, -W + 2, -H + 3, Col(R_GOLD, 6));
+  End;
+End;
+
+{ batiment remarquable du centre (palais, temple, chateau, tour) }
+Procedure Landmark(Style, Capital : LongInt);
+Var K : LongInt;
+Begin
+  At(0, 0);
+  FShadow(3, 0, 12, 2);
+  Case Style Of
+    HS_MUD, HS_CLASSIC :
+      Begin  { temple a colonnes }
+        FR(-10, -3, 10, 0, Col(R_WHITE, 4));
+        For K := 0 To 5 Do FR(-9 + K * 3, -12, -8 + K * 3, -3, Col(R_WHITE, 7));
+        FR(-11, -14, 11, -12, Col(R_WHITE, 5));
+        FT(-11, -14, 11, -14, 0, -20, Col(R_WHITE, 6));
+        If Style = HS_MUD Then FT(-11, -14, 11, -14, 0, -20, Col(R_SAND, 6));
+      End;
+    HS_MEDIEVAL :
+      Begin  { donjon }
+        FR(-7, -22, 6, 0, Col(R_ROCK, 5)); FR(6, -22, 8, -1, Col(R_ROCK, 3));
+        For K := 0 To 3 Do FR(-7 + K * 4, -25, -5 + K * 4, -22, Col(R_ROCK, 6));
+        FR(-1, -6, 1, 0, WD(1)); FR(-4, -16, -3, -14, BK(1)); FR(2, -16, 3, -14, BK(1));
+        Flag(0, -33, 0);
+      End;
+    HS_RENAIS :
+      Begin  { coupole }
+        FR(-9, -12, 9, 0, Col(R_SAND, 6)); FR(9, -12, 11, -1, Col(R_SAND, 4));
+        FB(0, -15, 7, 6, R_COAST, 4); FL(0, -24, 0, -20, 1, GD(6));
+        For K := 0 To 3 Do FR(-7 + K * 4, -9, -6 + K * 4, -4, Col(R_WHITE, 7));
+      End;
+  Else
+    Begin  { tour moderne }
+      FR(-5, -40, 4, 0, Col(R_STEEL, 5)); FQ(4, 0, 7, -2, 7, -42, 4, -40, Col(R_STEEL, 3));
+      K := -38;
+      While K < -2 Do Begin FR(-4, K, 3, K, Col(R_CYAN, 5)); K := K + 3; End;
+      FL(0, -48, 0, -40, 1, STL(2));
+    End;
+  End;
+  If Capital <> 0 Then
+  Begin
+    FT(-3, -1, 3, -1, 0, -5, Col(R_GOLD, 7));
+  End;
+End;
+
+Procedure CityWall(Style : LongInt);
+Var K, C : LongInt;
+Begin
+  At(0, 0);
+  If Style >= HS_INDUS Then C := Col(R_ROCK, 4) Else C := Col(R_ROCK, 5);
+  FL(-24, 6, 24, 6, 3, C);
+  FL(-24, 6, -28, -4, 3, C); FL(24, 6, 28, -4, 3, C);
+  For K := 0 To 6 Do FR(-22 + K * 7, 3, -20 + K * 7, 4, Col(R_ROCK, 6));
+  FR(-30, -8, -26, 6, Col(R_ROCK, 6)); FR(26, -8, 30, 6, Col(R_ROCK, 6));
+  FR(-3, 0, 3, 8, Col(R_ROCK, 6)); FR(-1, 3, 1, 8, WD(1));
+End;
+
+Function DecorKey(Kind, V, Z : LongInt) : LongInt;
+Begin
+  DecorKey := (2 Shl 28) Or (Kind Shl 16) Or (V Shl 4) Or Z;
+End;
+
+{ sprite de decor (cree a la premiere demande) }
+Function DecorSprite(Kind, V, Z : LongInt) : LongInt;
+Var Key, K, W, H : LongInt;
+Begin
+  Key := DecorKey(Kind, V, Z);
+  K := SprFind(Key);
+  If K >= 0 Then
+  Begin
+    DecorSprite := K;
+    Exit;
+  End;
+  GZ := ZS[Z]; GDir := 1;
+  { les maisons sont dessinees plus grandes que les figurines }
+  If Kind = DC_HOUSE Then GZ := ZS[Z] * 3 Div 2;
+  W := MinI(160, 72 * GZ Div 4 + 8);
+  H := MinI(128, 62 * GZ Div 4 + 8);
+  PushTarget;
+  CanBegin(W, H);
+  Gx0 := W Div 2; Gy0 := H - 1 - 12 * GZ Div 4;
+  Case Kind Of
+    DC_TREE : Tree(V);
+    DC_PINE : Pine(0);
+    DC_SNOWPINE : Pine(1);
+    DC_JUNGLE : JungleTree(V);
+    DC_PALM : Palm;
+    DC_MOUNT : Mountain(V, 0);
+    DC_SNOWMT : Mountain(V, 1);
+    DC_REED : Reed;
+    DC_ROCK : RockS;
+    DC_BUSH : Bush;
+    DC_ICE : IceBlock(V);
+    DC_NW : NatWonder(V);
+    DC_IMP : Improvement(V Mod 64, V Div 64);
+    DC_RES : ResIcon(V);
+    DC_HOUSE : House(V Mod 8, V Div 16, (V Div 8) Mod 2);
+    DC_LAND : Landmark(V Mod 8, V Div 8);
+    DC_WALL : CityWall(V);
+  End;
+  DecorSprite := CanStore(Key, Gx0, Gy0);
+  PopTarget;
+End;
+
+{ ==================================================================== }
+{ Partie 21 : la carte a l'ecran                                        }
+{ ==================================================================== }
+{ Bg : fond de la carte (sol, decor, villes), recalcule quand la vue
+  change ; Scr : image affichee (copie de Bg + unites, bandeaux, effets,
+  interface), recopiee dans la fenetre par GpiDrawBits. Les deux images
+  ont la taille de la zone client, lignes de bas en haut (format PM). }
+
+Var
+  Scr, Bg : PBA;
+  ScrW, ScrH : LongInt;                 { taille des images (= zone client) }
+  Zoom, ViewX, ViewY : LongInt;         { coin haut-gauche de la vue, en points du monde }
+  BgDirty, GridOn, YieldOn, ResOn : Boolean;
+  CloudTex : PBA;
+  Bayer : Array[0..63] Of Byte;
+  TileTex : Array[0..6] Of LongInt;
+  MapTop, MapBot : LongInt;             { zone de la carte a l'ecran (lignes) }
+  { minicarte }
+  MiniB : PBA;
+  MiniW, MiniH : LongInt;
+  MiniDirty : Boolean;
+
+Procedure InitRender;
+Var X, Y, B, V : LongInt;
+Begin
+  { matrice de tramage de Bayer 8 x 8 }
+  For Y := 0 To 7 Do
+    For X := 0 To 7 Do
+    Begin
+      V := 0;
+      For B := 0 To 2 Do
+        V := V Or ((((X Xor Y) Shr B) And 1) Shl (5 - 2 * B)) Or (((Y Shr B) And 1) Shl (4 - 2 * B));
+      Bayer[Y * 8 + X] := V;
+    End;
+  If CloudTex = Nil Then CloudTex := MemGet(4096);
+  For Y := 0 To 63 Do
+    For X := 0 To 63 Do
+    Begin
+      V := TFbm(X, Y, 501);
+      If V > 150 Then CloudTex^[Y * 64 + X] := C_CLOUD1
+      Else If V > 110 Then CloudTex^[Y * 64 + X] := Col(R_GRAY, 0)
+      Else CloudTex^[Y * 64 + X] := C_CLOUD2;
+      If (Hash(X, Y, 9) And 255) > 250 Then CloudTex^[Y * 64 + X] := Col(R_GRAY, 1);
+    End;
+End;
+
+Function MapPixW : LongInt;
+Begin
+  MapPixW := MapW * ZW[Zoom];
+End;
+
+Function MapPixH : LongInt;
+Begin
+  MapPixH := MapH * ZR[Zoom] + ZH[Zoom] Div 4;
+End;
+
+Procedure ClampView;
+Begin
+  ViewX := ViewX Mod MapPixW;
+  If ViewX < 0 Then ViewX := ViewX + MapPixW;
+  ViewY := Clamp(ViewY, -ZH[Zoom], MaxI(-ZH[Zoom], MapPixH - (MapBot - MapTop) + ZH[Zoom]));
+End;
+
+{ centre de la case I a l'ecran (peut etre hors ecran) ; tient compte du
+  bouclage : la copie la plus proche du centre de la vue }
+Procedure TileScreen(I : LongInt; Var Sx, Sy : LongInt);
+Var X, Y, W, Pw : LongInt;
+Begin
+  X := TX(I); Y := TY(I);
+  W := ZW[Zoom]; Pw := MapPixW;
+  Sx := X * W + (Y And 1) * (W Div 2) + W Div 2 - ViewX;
+  While Sx < -W * 2 Do Sx := Sx + Pw;
+  While Sx > ScrW + W * 2 Do Sx := Sx - Pw;
+  Sy := Y * ZR[Zoom] + ZH[Zoom] Div 2 - ViewY + MapTop;
+End;
+
+{ case sous le point (Px, Py) de l'ecran, -1 si aucune }
+Function ScreenTile(Px, Py : LongInt) : LongInt;
+Var Wx, Wy, R, C, Dr, Dc, Cx, Cy, D, Bd, Best, W, H, Rr, Rc : LongInt;
+Begin
+  ScreenTile := -1;
+  If (Py < MapTop) Or (Py >= MapBot) Then Exit;
+  W := ZW[Zoom]; H := ZH[Zoom]; Rr := ZR[Zoom];
+  Wx := Px + ViewX; Wy := Py - MapTop + ViewY;
+  R := (Wy - H Div 2) Div Rr;
+  If Wy - H Div 2 < 0 Then R := -1;
+  Best := -1; Bd := MaxLongInt;
+  For Dr := -1 To 2 Do
+  Begin
+    Rc := R + Dr;
+    If (Rc < 0) Or (Rc >= MapH) Then Continue;
+    C := (Wx - (Rc And 1) * (W Div 2)) Div W;
+    If Wx - (Rc And 1) * (W Div 2) < 0 Then C := C - 1;
+    For Dc := -1 To 1 Do
+    Begin
+      Cx := (C + Dc) * W + (Rc And 1) * (W Div 2) + W Div 2;
+      Cy := Rc * Rr + H Div 2;
+      D := (Wx - Cx) * (Wx - Cx) * 4 * Rr * Rr + (Wy - Cy) * (Wy - Cy) * 3 * W * W;
+      If D < Bd Then
+      Begin
+        Bd := D;
+        Best := Rc * MapW + (((C + Dc) Mod MapW) + MapW) Mod MapW;
+      End;
+    End;
+  End;
+  ScreenTile := Best;
+End;
+
+Procedure CenterOn(I : LongInt);
+Begin
+  If I < 0 Then Exit;
+  ViewX := TX(I) * ZW[Zoom] + (TY(I) And 1) * (ZW[Zoom] Div 2) + ZW[Zoom] Div 2 - ScrW Div 2;
+  ViewY := TY(I) * ZR[Zoom] + ZH[Zoom] Div 2 - (MapBot - MapTop) Div 2;
+  ClampView;
+  BgDirty := True;
+End;
+
+{ texture de sol d'une case }
+Function GroundTex(I : LongInt) : LongInt;
+Begin
+  Case T^[I].Ter Of
+    T_OCEAN : GroundTex := TX_OCEAN;
+    T_COAST : GroundTex := TX_COAST;
+    T_LAKE : GroundTex := TX_LAKE;
+    T_GRASS : GroundTex := TX_GRASS;
+    T_PLAINS : GroundTex := TX_PLAINS;
+    T_DESERT : GroundTex := TX_DESERT;
+    T_TUNDRA : GroundTex := TX_TUNDRA;
+  Else GroundTex := TX_SNOW;
+  End;
+  If T^[I].Feat = F_FLOOD Then GroundTex := TX_FLOOD;
+  If T^[I].Feat = F_MARSH Then GroundTex := TX_MARSH;
+  If T^[I].Feat = F_ICE Then GroundTex := TX_ICE;
+  If T^[I].Elev = E_MOUNT Then GroundTex := TX_ROCK;
+End;
+
+{ peint le sol d'une case (centre ecran Sx, Sy) }
+Procedure PaintGround(I, Sx, Sy : LongInt);
+Var Z, BW, BH, X, Y, Px, Py, A, Hd, E, D, Tx, N, Own, NOwn, V, Wx, Wy, Rw, Bw2, Bl, Vis, Hill, Hs, Mx, My, K, Rv, OwnC,
+  OwnC2, Ox, Oy, Water, NWater, Exp : LongInt;
+  NbI : Array[0..5] Of LongInt; NbW : Array[0..5] Of Byte; NbO : Array[0..5] Of LongInt;
+  Ht, HdT, Tp : PBA;
+Begin
+  Z := Zoom; BW := HexBW[Z]; BH := HexBH[Z];
+  Ht := HexT[Z]; HdT := HexD[Z];
+  Ox := Sx - BW Div 2; Oy := Sy - BH Div 2;
+  Exp := Ord(Explored(HumanP, I));
+  Vis := Ord(Visible(HumanP, I));
+  Tx := GroundTex(I);
+  Water := Ord(IsWater(I));
+  For D := 0 To 5 Do
+  Begin
+    N := Nb(I, D); NbI[D] := N;
+    If N >= 0 Then
+    Begin
+      TileTex[D] := GroundTex(N); NbW[D] := Ord(IsWater(N)); NbO[D] := T^[N].Owner;
+      If Not Explored(HumanP, N) Then NbO[D] := -1;
+    End
+    Else Begin TileTex[D] := Tx; NbW[D] := Water; NbO[D] := T^[I].Owner; End;
+  End;
+  Own := T^[I].Owner;
+  If Own > 0 Then
+  Begin
+    OwnC := TeamT[Own - 1, Col(R_TEAM1, 5)]; OwnC2 := TeamT[Own - 1, Col(R_TEAM1, 7)];
+  End
+  Else Begin OwnC := 0; OwnC2 := 0; End;
+  Rv := T^[I].River;
+  Rw := 2 + Z * 2;                      { largeur des rivieres (x2) }
+  Bw2 := 3 + Z;                         { bordure }
+  Bl := 6 + Z * 5;                      { largeur des transitions (x2) }
+  Hill := Ord(T^[I].Elev = E_HILL);
+  Hs := Hash(I, 5, 1);
+  For Y := 0 To BH - 1 Do
+  Begin
+    Py := Oy + Y;
+    If (Py < MapTop) Or (Py >= MapBot) Then Continue;
+    A := RowA(Py);
+    For X := 0 To BW - 1 Do
+    Begin
+      Hd := Ht^[Y * BW + X];
+      If Hd = 0 Then Continue;
+      Px := Ox + X;
+      If (Px < 0) Or (Px >= ScrW) Then Continue;
+      Wx := (Px + ViewX) And 63; Wy := (Py + ViewY) And 63;
+      If Exp = 0 Then
+      Begin
+        TgtP^[A + Px] := CloudTex^[((Py + ViewY Div 2) And 63) * 64 + ((Px + ViewX Div 2) And 63)];
+        Continue;
+      End;
+      D := Hd - 1; E := HdT^[Y * BW + X];
+      Tp := Tex[Tx];
+      { transition douce vers la case voisine }
+      If (E < Bl) And (TileTex[D] <> Tx) And (NbW[D] = Water) Then
+        If Bayer[(Py And 7) * 8 + (Px And 7)] * 2 * Bl < (Bl - E) * 64 Then Tp := Tex[TileTex[D]];
+      V := Tp^[Wy * 64 + Wx];
+      { cotes : plage et ecume }
+      If NbW[D] <> Water Then
+      Begin
+        If Water = 0 Then
+        Begin
+          If E < 3 + Z * 2 Then V := Tex[TX_SAND]^[Wy * 64 + Wx];
+        End
+        Else
+        Begin
+          If E < 2 + Z Then V := Col(R_WHITE, 6 + (Wx + Wy) And 1)
+          Else If E < 6 + Z * 3 Then V := LightT[V];
+        End;
+      End;
+      { collines : deux bosses eclairees en haut a gauche }
+      If Hill <> 0 Then
+      Begin
+        Mx := X - BW Div 2 + (Hs And 7) - 3; My := Y - BH Div 2;
+        K := (Mx * Mx + My * My * 2) * 64 Div MaxI(1, BW * BW Div 6);
+        If K < 64 Then
+        Begin
+          If Mx + My < -2 Then V := ShadeT[5 - K Div 32, V]
+          Else If Mx + My > 2 Then V := ShadeT[1 + K Div 32, V];
+        End;
+      End;
+      { rivieres le long des aretes }
+      If ((Rv Shr D) And 1) <> 0 Then
+      Begin
+        If E < Rw Then V := Col(R_COAST, 4 + Ord(E < Rw Div 2) + (Wx Xor Wy) And 1)
+        Else If E < Rw + 2 Then V := DarkT[V];
+      End;
+      { frontieres }
+      If (Own > 0) And (NbO[D] <> Own) And (NbO[D] >= 0) Then
+      Begin
+        If E < 2 Then V := OwnC
+        Else If E < Bw2 * 2 Then
+          If Bayer[(Py And 7) * 8 + (Px And 7)] * Bw2 * 2 < (Bw2 * 2 - E) * 40 Then V := OwnC2;
+      End;
+      If GridOn And (E = 0) Then V := DarkT[V];
+      If Vis = 0 Then V := FogT[V];
+      TgtP^[A + Px] := V;
+    End;
+  End;
+End;
+
+{ positions des arbres dans une case (fractions de la case, x 100) }
+Const
+  TreeX : Array[0..8] Of LongInt = (-28, 4, 30, -14, 18, -32, 0, 26, -6);
+  TreeY : Array[0..8] Of LongInt = (-30, -34, -22, -10, -8, 6, 10, 14, 26);
+  HouseX : Array[0..13] Of LongInt = (-22, 22, -32, 32, 0, -24, 24, -10, 12, -34, 34, -16, 16, 0);
+  HouseY : Array[0..13] Of LongInt = (-24, -24, -10, -10, -14, 4, 4, 0, -2, 14, 14, 20, 20, 26);
+
+Procedure DecorAt(Kind, V, X, Y, Vis : LongInt);
+Var K : LongInt;
+Begin
+  K := DecorSprite(Kind, V, Zoom);
+  If Vis <> 0 Then SprDraw(K, X, Y, TeamT[63]) Else SprDraw(K, X, Y, FogT);
+End;
+
+Procedure DecorAtT(Kind, V, X, Y, Vis, P : LongInt);
+Var K : LongInt;
+Begin
+  K := DecorSprite(Kind, V, Zoom);
+  If Vis <> 0 Then SprDraw(K, X, Y, TeamT[P]) Else SprDraw2(K, X, Y, TeamT[P], FogT);
+End;
+
+Function CityStyle(Cn : LongInt) : LongInt;
+Var E : LongInt;
+Begin
+  E := CityEra(Cn);
+  Case E Of
+    0 : CityStyle := HS_MUD;
+    1 : CityStyle := HS_CLASSIC;
+    2 : CityStyle := HS_MEDIEVAL;
+    3 : CityStyle := HS_RENAIS;
+    4 : CityStyle := HS_INDUS;
+  Else CityStyle := HS_MODERN;
+  End;
+End;
+
+Procedure PaintRoads(I, Sx, Sy, Vis : LongInt);
+Var D, N, X2, Y2, W, Rr, C1, C2 : LongInt;
+Begin
+  If (T^[I].Road = 0) And ((T^[I].Flags And TF_CITY) = 0) Then Exit;
+  W := ZW[Zoom]; Rr := ZR[Zoom];
+  For D := 0 To 5 Do
+  Begin
+    N := Nb(I, D);
+    If (N < 0) Or ((T^[N].Road = 0) And ((T^[N].Flags And TF_CITY) = 0)) Then Continue;
+    If Not Explored(HumanP, N) Then Continue;
+    Case D Of
+      0 : Begin X2 := Sx + W Div 2; Y2 := Sy; End;
+      1 : Begin X2 := Sx + W Div 4; Y2 := Sy + Rr Div 2; End;
+      2 : Begin X2 := Sx - W Div 4; Y2 := Sy + Rr Div 2; End;
+      3 : Begin X2 := Sx - W Div 2; Y2 := Sy; End;
+      4 : Begin X2 := Sx - W Div 4; Y2 := Sy - Rr Div 2; End;
+    Else Begin X2 := Sx + W Div 4; Y2 := Sy - Rr Div 2; End;
+    End;
+    If (T^[I].Road >= 2) And (T^[N].Road >= 2) Then
+    Begin
+      C1 := Col(R_ROCK, 2); C2 := Col(R_STEEL, 6);
+      If Vis = 0 Then Begin C1 := FogT[C1]; C2 := FogT[C2]; End;
+      ThickLine(Sx, Sy, X2, Y2, 2 + Zoom, C1);
+      Line(Sx, Sy - 1, X2, Y2 - 1, C2);
+      Line(Sx, Sy + 1, X2, Y2 + 1, C2);
+    End
+    Else
+    Begin
+      C1 := Col(R_DIRT, 3); C2 := Col(R_DIRT, 5);
+      If Vis = 0 Then Begin C1 := FogT[C1]; C2 := FogT[C2]; End;
+      ThickLine(Sx, Sy, X2, Y2, 2 + Zoom, C1);
+      ThickLine(Sx, Sy, X2, Y2, 1 + Zoom Div 2, C2);
+    End;
+  End;
+End;
+
+{ decor d'une case : arbres, montagnes, amenagement, ville }
+Procedure PaintDecor(I, Sx, Sy : LongInt);
+Var Vis, W, H, K, N, V, Hs, X, Y, Cn, St, P, F : LongInt;
+Begin
+  If Not Explored(HumanP, I) Then Exit;
+  Vis := Ord(Visible(HumanP, I));
+  W := ZW[Zoom]; H := ZH[Zoom];
+  Hs := Hash(I, 11, 3);
+  PaintRoads(I, Sx, Sy, Vis);
+  F := T^[I].Feat;
+  Cn := -1;
+  If (T^[I].Flags And TF_CITY) <> 0 Then Cn := T^[I].City;
+  If F >= F_NW Then
+  Begin
+    DecorAt(DC_NW, F - F_NW, Sx, Sy + H Div 5, Vis);
+    Exit;
+  End;
+  If T^[I].Elev = E_MOUNT Then
+  Begin
+    If (T^[I].Ter = T_SNOW) Or (T^[I].Ter = T_TUNDRA) Or (Hs Mod 3 = 0) Then K := DC_SNOWMT Else K := DC_MOUNT;
+    DecorAt(K, Hs Mod 3, Sx, Sy + H Div 5, Vis);
+    Exit;
+  End;
+  If Cn < 0 Then
+  Begin
+    Case F Of
+      F_FOREST, F_JUNGLE :
+        Begin
+          If F = F_JUNGLE Then K := DC_JUNGLE
+          Else If (T^[I].Ter = T_TUNDRA) Then K := DC_PINE
+          Else If (T^[I].Ter = T_SNOW) Then K := DC_SNOWPINE
+          Else If (Hs And 1) = 0 Then K := DC_TREE Else K := DC_PINE;
+          N := 7 + (Hs Mod 3);
+          If T^[I].Imp <> I_NONE Then N := 4;
+          For V := 0 To N - 1 Do
+          Begin
+            X := Sx + TreeX[V] * W Div 100 + (Hash(I, V, 7) Mod 5) - 2;
+            Y := Sy + TreeY[V] * H Div 100 + (Hash(I, V, 8) Mod 3);
+            If (T^[I].Imp <> I_NONE) And (V Mod 2 = 1) Then Continue;
+            DecorAt(K, (Hs + V) Mod 3, X, Y, Vis);
+          End;
+        End;
+      F_MARSH :
+        For V := 0 To 4 Do DecorAt(DC_REED, 0, Sx + TreeX[V * 2] * W Div 110, Sy + TreeY[V * 2] * H Div 120, Vis);
+      F_OASIS :
+        Begin
+          If Vis <> 0 Then Oval(Sx - W Div 10, Sy, W Div 6, H Div 10, Col(R_COAST, 5))
+          Else Oval(Sx - W Div 10, Sy, W Div 6, H Div 10, FogT[Col(R_COAST, 5)]);
+          DecorAt(DC_PALM, 0, Sx + W Div 6, Sy, Vis);
+          DecorAt(DC_PALM, 0, Sx - W Div 4, Sy - H Div 6, Vis);
+          DecorAt(DC_PALM, 0, Sx + W Div 12, Sy + H Div 5, Vis);
+        End;
+      F_ICE :
+        For V := 0 To 3 Do DecorAt(DC_ICE, V, Sx + TreeX[V * 2 + 1] * W Div 100, Sy + TreeY[V * 2 + 1] * H Div 100, Vis);
+      F_ATOLL :
+        Begin
+          If Vis <> 0 Then Begin Oval(Sx, Sy, W Div 4, H Div 7, Col(R_SAND, 6)); Oval(Sx, Sy, W Div 6, H Div 12, Col(R_COAST, 6)); End;
+          DecorAt(DC_PALM, 0, Sx + W Div 6, Sy, Vis);
+        End;
+    Else
+      If T^[I].Elev = E_HILL Then
+      Begin
+        If (Hs Mod 3) = 0 Then DecorAt(DC_ROCK, 0, Sx + W Div 5, Sy + H Div 6, Vis);
+        If (Hs Mod 4) = 1 Then DecorAt(DC_BUSH, 0, Sx - W Div 5, Sy + H Div 8, Vis);
+      End
+      Else If (T^[I].Ter = T_DESERT) And (Hs Mod 4 = 0) Then DecorAt(DC_ROCK, 0, Sx + W Div 6, Sy - H Div 6, Vis)
+      Else If (T^[I].Ter = T_GRASS) And (Hs Mod 5 = 0) And (T^[I].Imp = I_NONE) Then DecorAt(DC_BUSH, 0, Sx - W Div 5, Sy - H Div 7, Vis)
+      Else If (T^[I].Ter = T_TUNDRA) And (Hs Mod 4 = 0) And (T^[I].Imp = I_NONE) Then DecorAt(DC_PINE, 0, Sx + W Div 5, Sy, Vis);
+    End;
+    If T^[I].Imp <> I_NONE Then
+    Begin
+      P := T^[I].Owner - 1;
+      If P < 0 Then P := 63;
+      If T^[I].Imp = I_BARBCAMP Then P := BARB;
+      DecorAtT(DC_IMP, T^[I].Imp, Sx, Sy + H Div 6, Vis, P);
+      If (T^[I].Pill And 1) <> 0 Then
+      Begin
+        Disc(Sx + W Div 8, Sy - H Div 10, 2 + Zoom, Col(R_GRAY, 3));
+        Disc(Sx + W Div 6, Sy - H Div 5, 3 + Zoom, Col(R_GRAY, 2));
+      End;
+    End;
+    { ressource : visible si connue du joueur }
+    If ResOn And (T^[I].Res > 0) And ((ResTech[T^[I].Res] < 0) Or HasTech(HumanP, ResTech[T^[I].Res])) Then
+      DecorAt(DC_RES, T^[I].Res, Sx - W Div 4, Sy - H Div 6, 1);
+    Exit;
+  End;
+  { ville : maisons selon la taille et l'epoque, monument central, remparts }
+  P := C^[Cn].Own;
+  St := CityStyle(Cn);
+  N := MinI(14, 4 + C^[Cn].Pop Div 2);
+  For V := 0 To 13 Do
+  Begin
+    If V = 4 Then DecorAtT(DC_LAND, St + 8 * Ord((C^[Cn].Flags And CF_CAPITAL) <> 0), Sx, Sy - H Div 7, Vis, P);
+    If V >= N Then Continue;
+    X := Sx + HouseX[V] * W Div 100;
+    Y := Sy + HouseY[V] * H Div 100;
+    K := St + 8 * Ord((V < 3) And (C^[Cn].Pop >= 8)) + 16 * ((Hs + V) Mod 6);
+    DecorAtT(DC_HOUSE, K, X, Y, Vis, P);
+  End;
+  If C^[Cn].B[B_WALLS] <> 0 Then DecorAtT(DC_WALL, St, Sx, Sy + H Div 4, Vis, P);
+End;
+
+{ fond complet de la carte }
+Procedure RenderBg;
+Var R, C, R0, R1, C0, C1, I, Sx, Sy, W, H, Rr, Pass : LongInt;
+Begin
+  Target(Bg, ScrW, ScrH, 1);
+  SetClip(0, MapTop, ScrW - 1, MapBot - 1);
+  Rect(0, MapTop, ScrW - 1, MapBot - 1, C_CLOUD2);
+  W := ZW[Zoom]; H := ZH[Zoom]; Rr := ZR[Zoom];
+  R0 := MaxI(0, (ViewY - H) Div Rr - 1);
+  R1 := MinI(MapH - 1, (ViewY + (MapBot - MapTop) + H) Div Rr + 1);
+  C0 := ViewX Div W - 2;
+  C1 := (ViewX + ScrW) Div W + 2;
+  For Pass := 0 To 1 Do
+    For R := R0 To R1 Do
+      For C := C0 To C1 Do
+      Begin
+        I := R * MapW + ((C Mod MapW) + MapW) Mod MapW;
+        Sx := C * W + (R And 1) * (W Div 2) + W Div 2 - ViewX;
+        Sy := R * Rr + H Div 2 - ViewY + MapTop;
+        If Pass = 0 Then PaintGround(I, Sx, Sy) Else PaintDecor(I, Sx, Sy);
+      End;
+  NoClip;
+  BgDirty := False;
+End;
+
+{ ---- minicarte ---- }
+
+Function MiniColor(I : LongInt) : LongInt;
+Var O : LongInt;
+Begin
+  If Not Explored(HumanP, I) Then
+  Begin
+    MiniColor := C_CLOUD2;
+    Exit;
+  End;
+  O := T^[I].Owner;
+  If (T^[I].Flags And TF_CITY) <> 0 Then MiniColor := C_WHITE
+  Else If (O > 0) And IsLand(I) Then MiniColor := TeamT[O - 1, Col(R_TEAM1, 4 + Ord(T^[I].Elev > 0))]
+  Else
+    Case T^[I].Ter Of
+      T_OCEAN : MiniColor := Col(R_OCEAN, 3);
+      T_COAST, T_LAKE : MiniColor := Col(R_COAST, 4);
+      T_GRASS : MiniColor := Col(R_GRASS, 4 - Ord(T^[I].Feat = F_FOREST) * 2);
+      T_PLAINS : MiniColor := Col(R_PLAINS, 4 - Ord(T^[I].Feat = F_FOREST) * 2);
+      T_DESERT : MiniColor := Col(R_SAND, 5);
+      T_TUNDRA : MiniColor := Col(R_TUNDRA, 4);
+    Else MiniColor := Col(R_WHITE, 6);
+    End;
+  If T^[I].Elev = E_MOUNT Then MiniColor := Col(R_ROCK, 5);
+  If (O > 0) And Not IsLand(I) Then MiniColor := TeamT[O - 1, Col(R_TEAM1, 2)];
+End;
+
+Procedure RenderMini;
+Var X, Y, I, Sx, V : LongInt;
+Begin
+  If MiniB = Nil Then MiniB := MemGet(256 * 160);
+  MiniW := MapW * 2; MiniH := MapH * 2;
+  If MiniW > 200 Then Begin MiniW := MapW + MapW Div 2; MiniH := MapH + MapH Div 2; End;
+  For Y := 0 To MiniH - 1 Do
+    For X := 0 To MiniW - 1 Do
+    Begin
+      I := (Y * MapH Div MiniH) * MapW;
+      Sx := (X * MapW Div MiniW + (Y * MapH Div MiniH And 1) * Ord(Odd(X))) Mod MapW;
+      V := MiniColor(I + Sx);
+      MiniB^[Y * 256 + X] := V;
+    End;
+  MiniDirty := False;
+End;
+
+{ ---- unites et bandeaux (a chaque image) ---- }
+
+Const
+  MAXANIM = 1;
+
+Var
+  AnimK, AnimFrom, AnimTo, AnimT, AnimN : LongInt;   { glissement de l'unite qui se deplace }
+  Tick : LongInt;                                    { compteur d'images (animations) }
+  SelU, SelC, HoverT : LongInt;                      { unite, ville choisies ; case survolee }
+
+{ petit ecusson de l'unite : couleur du joueur et symbole de sa classe }
+Procedure UnitFlag(X, Y, K : LongInt);
+Var P, C1, C2, Cl : LongInt;
+Begin
+  P := U^[K].Own;
+  C1 := TeamT[P, Col(R_TEAM1, 4)]; C2 := TeamT[P, Col(R_TEAM2, 6)];
+  Rect(X, Y, X + 9, Y + 9, C_BLACK);
+  Rect(X + 1, Y + 1, X + 8, Y + 8, C1);
+  Cl := UClass[U^[K].Typ];
+  Case Cl Of
+    UC_CIVIL : Disc(X + 4, Y + 4, 2, C2);
+    UC_MELEE, UC_SPEAR : Begin Line(X + 2, Y + 7, X + 7, Y + 2, C2); Line(X + 2, Y + 2, X + 7, Y + 7, C2); End;
+    UC_RANGED, UC_MRANGED : Begin Line(X + 2, Y + 7, X + 7, Y + 2, C2); Rect(X + 5, Y + 2, X + 7, Y + 2, C2); Rect(X + 7, Y + 2, X + 7, Y + 4, C2); End;
+    UC_MOUNTED : Begin Rect(X + 2, Y + 4, X + 7, Y + 5, C2); Rect(X + 6, Y + 2, X + 7, Y + 4, C2); End;
+    UC_SIEGE : Begin Disc(X + 3, Y + 6, 1, C2); Line(X + 3, Y + 5, X + 7, Y + 2, C2); End;
+    UC_ARMOR : Begin Rect(X + 2, Y + 4, X + 7, Y + 7, C2); Rect(X + 4, Y + 2, X + 8, Y + 3, C2); End;
+    UC_NAVM, UC_NAVR : Begin Rect(X + 2, Y + 6, X + 7, Y + 7, C2); Rect(X + 4, Y + 2, X + 4, Y + 6, C2); End;
+    UC_GUN : Begin Line(X + 2, Y + 7, X + 7, Y + 2, C2); Pix(X + 2, Y + 6, C2); End;
+  Else Rect(X + 3, Y + 3, X + 6, Y + 6, C2);
+  End;
+  If U^[K].HP < 100 Then
+  Begin
+    Rect(X, Y + 10, X + 9, Y + 11, C_BLACK);
+    If U^[K].HP > 60 Then Rect(X, Y + 10, X + U^[K].HP * 9 Div 100, Y + 11, C_GREEN)
+    Else If U^[K].HP > 30 Then Rect(X, Y + 10, X + U^[K].HP * 9 Div 100, Y + 11, C_GOLD)
+    Else Rect(X, Y + 10, X + U^[K].HP * 9 Div 100, Y + 11, C_RED);
+  End;
+  If (U^[K].Flags And UFL_PROMO) <> 0 Then Disc(X + 10, Y, 2, C_YELLOW);
+End;
+
+{ image d'animation d'une unite }
+Function UnitFrame(K : LongInt) : LongInt;
+Var F, Cl : LongInt;
+Begin
+  F := 0;
+  Cl := UClass[U^[K].Typ];
+  If K = AnimK Then F := 1 + (Tick Div 2) Mod 2
+  Else If UnitNaval(K) Then F := (Tick Div 3 + K) Mod 4
+  Else If (U^[K].Ord = O_BUILD) And (U^[K].Typ = U_WORKER) Then F := 3 + (Tick Div 3) Mod 2;
+  If (Cl = UC_ARMOR) And (K <> AnimK) Then F := (Tick Div 4) Mod 2;
+  UnitFrame := F;
+End;
+
+Procedure DrawUnitAt(K, X, Y, F : LongInt; Fogged : Boolean);
+Var S, Flip : LongInt;
+Begin
+  Flip := U^[K].Moved And 1;
+  S := UnitSprite(UFig[U^[K].Typ], F, Zoom, Flip);
+  If K = SelU Then
+  Begin
+    OvalT(X, Y + 1, ZW[Zoom] * 3 Div 10, ZH[Zoom] Div 10 + 1, SelT);
+    If (Tick Div 3) Mod 2 = 0 Then Ring(X, Y, 3 + Zoom, C_YELLOW);
+  End;
+  SprDraw(S, X, Y, TeamT[U^[K].Own]);
+  UnitFlag(X - ZW[Zoom] Div 3 - 4, Y - ZH[Zoom] Div 2, K);
+End;
+
+{ bandeau d'une ville : nom, population, production, defense }
+Procedure CityBanner(Cn, X, Y : LongInt);
+Var P, W, C1, C2, X1, Bt, Need, L : LongInt; S : String;
+Begin
+  P := C^[Cn].Own;
+  S := C^[Cn].Name;
+  L := Length(S) * 7;
+  W := L + 34;
+  X1 := X - W Div 2;
+  C1 := TeamT[P, Col(R_TEAM1, 3)]; C2 := TeamT[P, Col(R_TEAM2, 6)];
+  Rect(X1 - 1, Y - 1, X1 + W, Y + 12, C_BLACK);
+  Rect(X1, Y, X1 + W - 1, Y + 11, C1);
+  Rect(X1, Y, X1 + W - 1, Y, TeamT[P, Col(R_TEAM1, 5)]);
+  { population }
+  Rect(X1, Y, X1 + 13, Y + 11, C2);
+  If C^[Cn].Pop >= 10 Then Text8(X1 + 1, Y + 2, IStr(C^[Cn].Pop), C1) Else Text8(X1 + 4, Y + 2, IStr(C^[Cn].Pop), C1);
+  If (C^[Cn].Flags And CF_CAPITAL) <> 0 Then
+  Begin
+    Pix(X1 + 17, Y + 3, C_YELLOW); Rect(X1 + 16, Y + 4, X1 + 18, Y + 4, C_YELLOW); Pix(X1 + 17, Y + 5, C_YELLOW);
+  End;
+  Text8(X1 + 20, Y + 2, S, C_WHITE);
+  { force de defense }
+  Rect(X1 + W - 13, Y + 1, X1 + W - 2, Y + 10, C_BLACK);
+  Text8(X1 + W - 12 + Ord(CityStrength(Cn) < 10) * 3, Y + 2, IStr(MinI(99, CityStrength(Cn))), C_WHITE);
+  { production (joueur) et points de vie }
+  If (P = HumanP) And (C^[Cn].BuildK In [BK_UNIT, BK_BLD]) Then
+  Begin
+    Need := BuildCost(Cn, C^[Cn].BuildK, C^[Cn].BuildI);
+    Bt := W * MinI(Need, C^[Cn].Prod) Div MaxI(1, Need);
+    Rect(X1, Y + 12, X1 + W - 1, Y + 13, C_BLACK);
+    Rect(X1, Y + 12, X1 + Bt - 1, Y + 13, C_PROD);
+  End;
+  If C^[Cn].HP < CityMaxHP(Cn) Then
+  Begin
+    Rect(X1, Y - 4, X1 + W - 1, Y - 2, C_BLACK);
+    Rect(X1, Y - 4, X1 + (W - 1) * C^[Cn].HP Div CityMaxHP(Cn), Y - 2, C_GREEN);
+  End;
+  If (C^[Cn].Flags And CF_RAZE) <> 0 Then Text8(X1 + W + 2, Y + 2, '!', C_RED);
+  If C^[Cn].Resist > 0 Then Text8(X1 - 8, Y + 2, '*', C_RED);
+End;
+
+Procedure DrawMapUnits;
+Var R, C, R0, R1, C0, C1, I, Sx, Sy, W, H, Rr, K, M, Ax, Ay, Bx, By, F : LongInt; Vis : Boolean;
+Begin
+  W := ZW[Zoom]; H := ZH[Zoom]; Rr := ZR[Zoom];
+  R0 := MaxI(0, (ViewY - H) Div Rr - 1);
+  R1 := MinI(MapH - 1, (ViewY + (MapBot - MapTop) + H) Div Rr + 1);
+  C0 := ViewX Div W - 2;
+  C1 := (ViewX + ScrW) Div W + 2;
+  SetClip(0, MapTop, ScrW - 1, MapBot - 1);
+  For R := R0 To R1 Do
+    For C := C0 To C1 Do
+    Begin
+      I := R * MapW + ((C Mod MapW) + MapW) Mod MapW;
+      If Not Explored(HumanP, I) Then Continue;
+      Vis := Visible(HumanP, I);
+      Sx := C * W + (R And 1) * (W Div 2) + W Div 2 - ViewX;
+      Sy := R * Rr + H Div 2 - ViewY + MapTop;
+      If HoverT = I Then
+      Begin
+        Ring(Sx, Sy, W Div 3, C_WHITE);
+      End;
+      If Not Vis Then Continue;
+      K := T^[I].UC; M := T^[I].UM;
+      If (K >= 0) And (K <> AnimK) Then
+      Begin
+        If M >= 0 Then DrawUnitAt(K, Sx - W Div 5, Sy + H Div 8, UnitFrame(K), False)
+        Else DrawUnitAt(K, Sx, Sy + H Div 5, UnitFrame(K), False);
+      End;
+      If (M >= 0) And (M <> AnimK) Then
+      Begin
+        If ((T^[I].Flags And TF_CITY) <> 0) Then DrawUnitAt(M, Sx + W Div 6, Sy + H * 3 Div 10, UnitFrame(M), False)
+        Else If K >= 0 Then DrawUnitAt(M, Sx + W Div 8, Sy + H Div 4, UnitFrame(M), False)
+        Else DrawUnitAt(M, Sx, Sy + H Div 5, UnitFrame(M), False);
+      End;
+    End;
+  { unite en mouvement : glisse d'une case a l'autre }
+  If (AnimK >= 0) And (U^[AnimK].Alive <> 0) Then
+  Begin
+    TileScreen(AnimFrom, Ax, Ay); TileScreen(AnimTo, Bx, By);
+    If AbsI(Bx - Ax) > W * 2 Then Bx := Ax;
+    F := UnitFrame(AnimK);
+    DrawUnitAt(AnimK, Ax + (Bx - Ax) * AnimT Div MaxI(1, AnimN), Ay + (By - Ay) * AnimT Div MaxI(1, AnimN) + H Div 5, F, False);
+  End;
+  { bandeaux des villes }
+  For R := R0 To R1 Do
+    For C := C0 To C1 Do
+    Begin
+      I := R * MapW + ((C Mod MapW) + MapW) Mod MapW;
+      If ((T^[I].Flags And TF_CITY) = 0) Or Not Explored(HumanP, I) Then Continue;
+      Sx := C * W + (R And 1) * (W Div 2) + W Div 2 - ViewX;
+      Sy := R * Rr + H Div 2 - ViewY + MapTop;
+      CityBanner(T^[I].City, Sx, Sy - H Div 2 - 8);
+    End;
+  NoClip;
+End;
+
+
+{ ==================================================================== }
+{ Partie 22 : interface - etat, petites icones, barre du haut            }
+{ ==================================================================== }
+{ L'ecran : barre des ressources en haut (TopH lignes), la carte dessous.
+  Par-dessus la carte : messages (en haut a gauche), conseiller (en haut a
+  droite), panneau de l'unite choisie (en bas a gauche), minicarte et
+  bouton du tour (en bas a droite), bulle d'information de la case
+  survolee. Les boites de dialogue (nouvelle partie, ville, technologies,
+  enregistrement...) sont dessinees dans l'image elle-meme, a l'OS/2 :
+  cadre gris, barre de titre, boutons en relief. Chaque bouton visible est
+  inscrit dans une table (BtAdd) que le clic de la souris consulte. }
+
+Const
+  DK_NONE = 0; DK_NEW = 1; DK_CITY = 2; DK_TECH = 3; DK_CAPTURE = 4; DK_SAVE = 6; DK_LOAD = 7;
+  DK_ABOUT = 8; DK_HELP = 9; DK_PROMO = 10; DK_CIVS = 11; DK_END = 12; DK_SOON = 13; DK_KEYS = 14;
+  DK_CITIES = 15; DK_TITLE = 16; DK_UNITS = 17;
+  { boutons des boites }
+  B_OK = 1; B_CLOSE = 2; B_CANCEL = 3; B_YES = 4; B_NO = 5; B_PREV = 6; B_NEXT = 7; B_BUY = 8;
+  B_UP = 9; B_DOWN = 10; B_LEFT = 11; B_RIGHT = 12; B_ANNEX = 13; B_PUPPET = 14; B_RAZE = 15;
+  B_QUIT = 16; B_NEWG = 17; B_WATCH = 18; B_FOCUS = 20;      { 20 a 24 : orientation de la ville }
+  B_SEL = 100;          { 100 + n : choix d'une valeur (nouvelle partie) }
+  B_DEC = 140; B_INC = 160;
+  B_LIST = 1000;        { 1000 + n : element d'une liste }
+  B_TILE = 3000;        { 3000 + n : case de la ville (0 a 36) }
+  B_WAR = 3100; B_PEACE = 3200;
+  B_QUEUE = 3300;       { 3300 + n : retirer de la file }
+  { commandes de l'ecran principal (boutons et menus) }
+  CM_NEW = 101; CM_SAVE = 102; CM_LOAD = 103; CM_QUIT = 104; CM_ENDTURN = 105; CM_NEXTU = 106; CM_AUTO = 107;
+  CM_ZIN = 201; CM_ZOUT = 202; CM_GRID = 203; CM_YIELD = 204; CM_RES = 205; CM_CAPITAL = 206; CM_MINI = 207;
+  CM_TECH = 301; CM_CITIES = 302; CM_CIVS = 303; CM_POLICY = 304; CM_RELIG = 305; CM_DIPLO = 306;
+  CM_GREAT = 307; CM_TRADE = 308; CM_WONDERS = 309; CM_VICT = 310; CM_CITYSCR = 311;
+  CM_SOUND = 401; CM_ADVON = 402; CM_EDGE = 403; CM_FASTAI = 404; CM_PAD = 405;
+  CM_RULES = 501; CM_KEYS = 502; CM_TIP = 503; CM_ABOUT = 504; CM_UNITS = 505;
+  { actions des unites }
+  CU_FOUND = 601; CU_FORT = 602; CU_SLEEP = 603; CU_SKIP = 604; CU_HEAL = 605; CU_EXPLORE = 606;
+  CU_AUTO = 607; CU_ROAD = 608; CU_CHOP = 609; CU_REPAIR = 610; CU_UPGRADE = 611; CU_PROMO = 612;
+  CU_DISBAND = 613; CU_WAKE = 614; CU_PILLAGE = 615; CU_RAIL = 616;
+  CU_IMP = 650;         { 650 + amenagement }
+  CM_NOTE = 700;        { 700 + n : message (la vue s'y place) }
+  CM_ADVOK = 750; CM_ADVHIDE = 751;
+  CM_TOPGOLD = 760; CM_TOPSCI = 761;
+  { panneau de l'unite }
+  PNW = 328; PNH = 124;
+  FXDUR = 18;
+  NADV = 22;
+
+Var
+  DlgK, DlgSel, DlgTop, DlgArg, DlgX, DlgY, DlgW, DlgH, DlgPage, DlgHov : LongInt;
+  BtN : LongInt;
+  BtX1, BtY1, BtX2, BtY2, BtId : Array[0..199] Of LongInt;
+  MsX, MsY, MsIn, LDown, LDX, LDY, LMoved, DragVX, DragVY, MiniDrag, MsT : LongInt;
+  KeyT : Array[0..3] Of LongInt;
+  { apercu du chemin de l'unite choisie }
+  PvN, PvGoal, PvU, PvAtt, PvDmgD, PvDmgA : LongInt;
+  PvT, PvTn : Array[0..PATHMAX - 1] Of LongInt;
+  ActU : LongInt;                        { unite qui suit son chemin (anime) }
+  StatusS : String;
+  StatusT : LongInt;
+  { conseiller }
+  AdvOn, AdvMask, AdvShown, AdvCur, AdvForced : LongInt;
+  { textes flottants (dommages) }
+  FtN : LongInt;
+  FtI, FtT, FtC : Array[0..15] Of LongInt;
+  FtS : Array[0..15] Of String[12];
+  { options, divers }
+  EdgeOn, FastAI, MiniOn, BtnHov, LastTurnSeen, Frames : LongInt;
+  NewSel : Array[0..5] Of LongInt;       { civ, taille, monde, difficulte, vitesse, adversaires }
+  SlotInfo : Array[0..3] Of String[63];
+  TechGoal, TechScroll, CityList : LongInt;
+  CityTiles : Array[0..36] Of LongInt;
+  BmiOk : LongInt;
+  PrvB : PBA;
+  PrvOk : LongInt;
+
+{ ---- petites icones des ressources (12 x 12) ---- }
+
+Procedure IcoGold(X, Y : LongInt);
+Begin
+  Disc(X + 6, Y + 6, 5, Col(R_GOLD, 2));
+  Disc(X + 6, Y + 6, 4, Col(R_GOLD, 5));
+  Disc(X + 5, Y + 5, 2, Col(R_GOLD, 7));
+  Rect(X + 6, Y + 3, X + 6, Y + 9, Col(R_GOLD, 2));
+End;
+
+Procedure IcoSci(X, Y : LongInt);
+Begin
+  { fiole }
+  Rect(X + 5, Y + 1, X + 7, Y + 5, Col(R_WHITE, 5));
+  Tri2(X + 1, Y + 11, X + 11, Y + 11, X + 6, Y + 3, Col(R_BLUE, 5));
+  Tri2(X + 3, Y + 11, X + 9, Y + 11, X + 6, Y + 7, Col(R_CYAN, 6));
+  Rect(X + 4, Y + 1, X + 8, Y + 1, Col(R_WHITE, 7));
+End;
+
+Procedure IcoCult(X, Y : LongInt);
+Begin
+  { note de musique / lyre stylisee }
+  Disc(X + 4, Y + 9, 3, Col(R_PURPLE, 5));
+  Rect(X + 6, Y + 1, X + 7, Y + 9, Col(R_PURPLE, 4));
+  Rect(X + 7, Y + 1, X + 10, Y + 3, Col(R_PURPLE, 6));
+End;
+
+Procedure IcoHappy(X, Y, V : LongInt);
+Var C : LongInt;
+Begin
+  If V >= 0 Then C := Col(R_GOLD, 6) Else C := Col(R_RED, 5);
+  Disc(X + 6, Y + 6, 5, C_BLACK);
+  Disc(X + 6, Y + 6, 4, C);
+  Pix(X + 4, Y + 4, C_BLACK); Pix(X + 8, Y + 4, C_BLACK);
+  If V >= 0 Then
+  Begin
+    Pix(X + 3, Y + 7, C_BLACK); Rect(X + 4, Y + 8, X + 8, Y + 8, C_BLACK); Pix(X + 9, Y + 7, C_BLACK);
+  End
+  Else
+  Begin
+    Pix(X + 3, Y + 9, C_BLACK); Rect(X + 4, Y + 8, X + 8, Y + 8, C_BLACK); Pix(X + 9, Y + 9, C_BLACK);
+  End;
+End;
+
+Procedure IcoFood(X, Y : LongInt);
+Begin
+  { epi de ble }
+  Rect(X + 6, Y + 3, X + 6, Y + 11, Col(R_WHEAT, 3));
+  Oval(X + 4, Y + 4, 1, 2, Col(R_WHEAT, 6)); Oval(X + 8, Y + 4, 1, 2, Col(R_WHEAT, 6));
+  Oval(X + 4, Y + 7, 1, 2, Col(R_WHEAT, 5)); Oval(X + 8, Y + 7, 1, 2, Col(R_WHEAT, 5));
+  Oval(X + 6, Y + 2, 1, 2, Col(R_WHEAT, 7));
+End;
+
+Procedure IcoProd(X, Y : LongInt);
+Begin
+  { marteau }
+  ThickLine(X + 2, Y + 11, X + 8, Y + 4, 2, Col(R_WOOD, 4));
+  Quad2(X + 4, Y + 3, X + 9, Y + 0, X + 12, Y + 4, X + 7, Y + 7, Col(R_STEEL, 4));
+  Line(X + 5, Y + 3, X + 9, Y + 1, Col(R_STEEL, 7));
+End;
+
+Procedure IcoStr(X, Y : LongInt);
+Begin
+  { epee }
+  ThickLine(X + 2, Y + 10, X + 10, Y + 2, 2, Col(R_STEEL, 6));
+  Line(X + 2, Y + 7, X + 5, Y + 10, Col(R_GOLD, 4));
+  Line(X + 3, Y + 7, X + 5, Y + 9, Col(R_GOLD, 5));
+End;
+
+Procedure IcoMove(X, Y : LongInt);
+Begin
+  { botte }
+  Rect(X + 4, Y + 1, X + 7, Y + 8, Col(R_WOOD, 3));
+  Rect(X + 4, Y + 8, X + 11, Y + 10, Col(R_WOOD, 3));
+  Rect(X + 5, Y + 2, X + 6, Y + 7, Col(R_WOOD, 5));
+End;
+
+{ ---- texte d'etat (bas de l'ecran) ---- }
+
+Procedure Status(S : String);
+Begin
+  StatusS := S; StatusT := 160;
+End;
+
+{ ---- boutons ---- }
+
+Procedure BtAdd(X1, Y1, X2, Y2, Id : LongInt);
+Begin
+  If BtN > 199 Then Exit;
+  BtX1[BtN] := DlgX + X1; BtY1[BtN] := DlgY + Y1; BtX2[BtN] := DlgX + X2; BtY2[BtN] := DlgY + Y2; BtId[BtN] := Id;
+  Inc(BtN);
+End;
+
+Function BtHit(X, Y : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  BtHit := 0;
+  For K := BtN - 1 DownTo 0 Do
+    If (X >= BtX1[K]) And (X <= BtX2[K]) And (Y >= BtY1[K]) And (Y <= BtY2[K]) Then
+    Begin
+      BtHit := BtId[K];
+      Exit;
+    End;
+End;
+
+Procedure DBtn(X1, Y1, X2, Y2 : LongInt; S : String; Id : LongInt; On : Boolean);
+Begin
+  PushButton(DlgX + X1, DlgY + Y1, DlgX + X2, DlgY + Y2, S, On, Id = B_OK);
+  If On Then BtAdd(X1, Y1, X2, Y2, Id);
+End;
+
+Procedure DTx(X, Y : LongInt; S : String; C : LongInt);
+Begin
+  Text(DlgX + X, DlgY + Y, S, C);
+End;
+
+Procedure DTxB(X, Y : LongInt; S : String; C : LongInt);
+Begin
+  TextB(DlgX + X, DlgY + Y, S, C);
+End;
+
+Procedure DTxR(Xr, Y : LongInt; S : String; C : LongInt);
+Begin
+  RText(DlgX + Xr, DlgY + Y, S, C);
+End;
+
+Procedure DTxC(Xc, Y : LongInt; S : String; C : LongInt);
+Begin
+  CText(DlgX + Xc, Y + DlgY, S, C);
+End;
+
+{ cadre de dialogue centre, a l'OS/2 : ombre, bordure, barre de titre }
+Procedure DlgFrame(Title : String; W, H : LongInt);
+Begin
+  NoClip;
+  BtN := 0;
+  W := MinI(W, CW - 4); H := MinI(H, CH - 4);
+  DlgW := W; DlgH := H;
+  DlgX := MaxI(0, (CW - W) Div 2); DlgY := MaxI(0, (CH - H) Div 2);
+  RectT(DlgX + 6, DlgY + 6, DlgX + W + 5, DlgY + H + 5, DarkT);
+  Rect(DlgX, DlgY, DlgX + W - 1, DlgY + H - 1, C_GRAY);
+  Bevel(DlgX, DlgY, DlgX + W - 1, DlgY + H - 1, C_LGRAY, C_BLACK);
+  Bevel(DlgX + 1, DlgY + 1, DlgX + W - 2, DlgY + H - 2, C_WHITE, C_DGRAY);
+  Rect(DlgX + 4, DlgY + 4, DlgX + W - 5, DlgY + 21, C_TITLE);
+  ButtonFace(DlgX + 5, DlgY + 5, DlgX + 20, DlgY + 20, False);
+  Rect(DlgX + 9, DlgY + 12, DlgX + 16, DlgY + 13, C_TEXT);
+  CText(DlgX + W Div 2, DlgY + 5, Fit(Title, (W - 50) Div 8), C_WHITE);
+  BtAdd(5, 5, 20, 20, B_CLOSE);
+End;
+
+{ cadre creux }
+Procedure Sunken(X1, Y1, X2, Y2, C : LongInt);
+Begin
+  Rect(DlgX + X1, DlgY + Y1, DlgX + X2, DlgY + Y2, C);
+  Bevel(DlgX + X1 - 1, DlgY + Y1 - 1, DlgX + X2 + 1, DlgY + Y2 + 1, C_DGRAY, C_WHITE);
+End;
+
+{ texte coupe en lignes de N caracteres ; rend le nombre de lignes }
+Function Wrap(X, Y, N, MaxL : LongInt; S : String; C : LongInt) : LongInt;
+Var R, L : LongInt;
+Begin
+  L := 0;
+  While (Length(S) > 0) And (L < MaxL) Do
+  Begin
+    While (Length(S) > 0) And (S[1] = ' ') Do Delete(S, 1, 1);
+    R := MinI(Length(S), N);
+    If R < Length(S) Then
+    Begin
+      While (R > 1) And (S[R + 1] <> ' ') And (S[R] <> ' ') Do Dec(R);
+      If R <= 1 Then R := MinI(Length(S), N);
+    End;
+    DTx(X, Y + L * 16, Copy(S, 1, R), C);
+    Delete(S, 1, R);
+    Inc(L);
+  End;
+  Wrap := L;
+End;
+
+{ nombre de lignes que Wrap ecrirait }
+Function WrapN(N, MaxL : LongInt; S : String) : LongInt;
+Var R, L : LongInt;
+Begin
+  L := 0;
+  While (Length(S) > 0) And (L < MaxL) Do
+  Begin
+    While (Length(S) > 0) And (S[1] = ' ') Do Delete(S, 1, 1);
+    If Length(S) = 0 Then Break;
+    R := MinI(Length(S), N);
+    If R < Length(S) Then
+    Begin
+      While (R > 1) And (S[R + 1] <> ' ') And (S[R] <> ' ') Do Dec(R);
+      If R <= 1 Then R := MinI(Length(S), N);
+    End;
+    Delete(S, 1, R);
+    Inc(L);
+  End;
+  WrapN := L;
+End;
+
+{ case a cocher }
+Procedure CheckBox(X, Y : LongInt; S : String; On : Boolean; Id : LongInt);
+Begin
+  Rect(DlgX + X, DlgY + Y + 2, DlgX + X + 11, DlgY + Y + 13, C_WHITE);
+  Bevel(DlgX + X, DlgY + Y + 2, DlgX + X + 11, DlgY + Y + 13, C_DGRAY, C_LGRAY);
+  If On Then
+  Begin
+    Line(DlgX + X + 2, DlgY + Y + 7, DlgX + X + 4, DlgY + Y + 10, C_BLACK);
+    Line(DlgX + X + 4, DlgY + Y + 10, DlgX + X + 9, DlgY + Y + 4, C_BLACK);
+    Line(DlgX + X + 3, DlgY + Y + 7, DlgX + X + 5, DlgY + Y + 10, C_BLACK);
+  End;
+  DTx(X + 16, Y, S, C_TEXT);
+  BtAdd(X, Y, X + 16 + Length(S) * 8, Y + 15, Id);
+End;
+
+{ ---- etat de la partie vu par l'interface ---- }
+
+Function HumanTurn : Boolean;
+Begin
+  HumanTurn := GameReady And (HumanP >= 0) And (RoundP < 0) And (GameOver = 0) And (AutoAll = 0);
+End;
+
+Function MyUnit(K : LongInt) : Boolean;
+Begin
+  MyUnit := (K >= 0) And (K < NU) And (U^[K].Alive <> 0) And (U^[K].Own = HumanP);
+End;
+
+{ unite qui attend des ordres }
+Function Waiting(K : LongInt) : Boolean;
+Begin
+  Waiting := MyUnit(K) And (U^[K].Mv > 0) And (U^[K].Ord = O_NONE) And ((U^[K].Flags And UFL_DONE) = 0) And
+    (U^[K].Role <> AR_WORK) And (U^[K].Role <> AR_EXPLORE);
+End;
+
+Function NextUnit(From : LongInt) : LongInt;
+Var N, K : LongInt;
+Begin
+  NextUnit := -1;
+  If (HumanP < 0) Or (NU = 0) Then Exit;
+  K := From;
+  For N := 1 To NU Do
+  Begin
+    Inc(K);
+    If K >= NU Then K := 0;
+    If Waiting(K) Then
+    Begin
+      NextUnit := K;
+      Exit;
+    End;
+  End;
+End;
+
+{ premiere ville du joueur sans production }
+Function IdleCity : LongInt;
+Var K : LongInt;
+Begin
+  IdleCity := -1;
+  If HumanP < 0 Then Exit;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = HumanP) And (C^[K].BuildK = BK_NONE) And
+       ((C^[K].Flags And CF_PUPPET) = 0) Then
+    Begin
+      IdleCity := K;
+      Exit;
+    End;
+End;
+
+Function NeedTech : Boolean;
+Var K : LongInt;
+Begin
+  NeedTech := False;
+  If (HumanP < 0) Or (Pl[HumanP].CurTech >= 0) Then Exit;
+  For K := 0 To NTECH - 1 Do
+    If TechAvail(HumanP, K) Then
+    Begin
+      NeedTech := True;
+      Exit;
+    End;
+End;
+
+{ technologie disponible la moins chere menant a G (but de recherche) }
+Function TechToward(P, G : LongInt) : LongInt;
+Var Best, Bc, K, Depth : LongInt;
+  Need : Array[0..NTECH - 1] Of Byte;
+
+  Procedure Mark(K : LongInt);
+  Begin
+    If (K < 0) Or HasTech(P, K) Or (Need[K] <> 0) Then Exit;
+    Need[K] := 1;
+    Mark(TPre1[K]); Mark(TPre2[K]); Mark(TPre3[K]);
+  End;
+
+Begin
+  TechToward := -1;
+  If (G < 0) Or HasTech(P, G) Then Exit;
+  For K := 0 To NTECH - 1 Do Need[K] := 0;
+  Mark(G);
+  Best := -1; Bc := MaxLongInt; Depth := 0;
+  For K := 0 To NTECH - 1 Do
+    If (Need[K] <> 0) And TechAvail(P, K) And (TechCost(P, K) < Bc) Then
+    Begin
+      Bc := TechCost(P, K); Best := K;
+    End;
+  TechToward := Best;
+End;
+
+{ ---- barre du haut ---- }
+
+{ science par tour estimee d'apres les villes (comme ResearchTurn) }
+Function SciRate(P : LongInt) : LongInt;
+Var K, S : LongInt;
+Begin
+  S := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then S := S + C^[K].YS;
+  If Pl[P].Happy <= -10 Then S := S Div 2;
+  If (Pl[P].Gold <= 0) And (Pl[P].GoldRate < 0) Then S := S + Pl[P].GoldRate;
+  SciRate := MaxI(0, S);
+End;
+
+Procedure DrawTopBar;
+Var X, P, K, Tn, Cst, Xr, Sr : LongInt; S : String;
+Begin
+  NoClip;
+  Rect(0, 0, ScrW - 1, TopH - 1, C_GRAY);
+  Bevel(0, 0, CW - 1, TopH - 1, C_WHITE, C_DGRAY);
+  If Not GameReady Then Exit;
+  P := HumanP;
+  If P < 0 Then
+  Begin
+    Text(6, 2, 'Partie automatique - tour ' + IStr(Turn) + ' - ' + YearStr(Turn), C_TEXT);
+    Exit;
+  End;
+  X := 4;
+  IcoGold(X, 4); X := X + 14;
+  S := NStr(Pl[P].Gold) + ' (' + SStr(Pl[P].GoldRate) + ')';
+  Text(X, 2, S, C_TEXT); BtAdd(X - 14, 1, X + Length(S) * 8, TopH - 2, CM_TOPGOLD);
+  X := X + Length(S) * 8 + 8;
+  IcoSci(X, 4); X := X + 14;
+  S := SStr(SciRate(P));
+  Text(X, 2, S, C_SCI); X := X + Length(S) * 8 + 8;
+  IcoCult(X, 4); X := X + 14;
+  S := NStr(Pl[P].Cult) + ' (' + SStr(Pl[P].CultRate) + ')';
+  Text(X, 2, S, C_CULT); X := X + Length(S) * 8 + 8;
+  IcoHappy(X, 4, Pl[P].Happy); X := X + 14;
+  S := IStr(Pl[P].Happy);
+  If Pl[P].GATurns > 0 Then S := S + ' (' + #131'ge d''or ' + IStr(Pl[P].GATurns) + ')';
+  If Pl[P].Happy < 0 Then Text(X, 2, S, C_RED) Else Text(X, 2, S, C_TEXT);
+  X := X + Length(S) * 8 + 10;
+  { a droite : annee et tour }
+  S := YearStr(Turn) + '  T' + IStr(Turn);
+  Xr := CW - 6 - Length(S) * 8;
+  Text(Xr, 2, S, C_TEXT);
+  { au milieu : recherche en cours }
+  K := Pl[P].CurTech;
+  If K >= 0 Then
+  Begin
+    Cst := TechCost(P, K);
+    Sr := SciRate(P);
+    If Sr > 0 Then Tn := MaxI(1, CeilDiv(Cst - TechProg^[P * NTECH + K], Sr)) Else Tn := 999;
+    S := TechName[K] + ' (' + IStr(Tn) + ')';
+    S := Fit(S, (Xr - X - 24) Div 8);
+    If Xr - X > 60 Then
+    Begin
+      Gauge(X, 4, X + 6, TopH - 5, TechProg^[P * NTECH + K], Cst, C_SCI);
+      Text(X + 10, 2, S, C_SCI);
+    End;
+  End
+  Else If RoundP < 0 Then
+  Begin
+    S := Fit('Choisir une recherche', (Xr - X - 8) Div 8);
+    If (Tick Div 10) Mod 2 = 0 Then Text(X, 2, S, C_RED) Else Text(X, 2, S, C_TEXT);
+  End;
+  BtAdd(X, 1, Xr - 8, TopH - 2, CM_TOPSCI);
+End;
+
+{ ---- messages (en haut a gauche) ---- }
+
+Procedure DrawNotes;
+Var K, N, Y, W, C : LongInt; S : String;
+Begin
+  If HumanP < 0 Then Exit;
+  N := 0; Y := TopH + 4;
+  For K := 0 To NoteN - 1 Do
+  Begin
+    If NoteT[K] < Turn - 1 Then Break;
+    If N >= 5 Then Break;
+    S := Fit(NoteS[K], (CW - 300) Div 8);
+    If Length(S) < 4 Then Continue;
+    W := Length(S) * 8 + 8;
+    RectT(4, Y, 4 + W, Y + 17, DarkT);
+    RectT(4, Y, 4 + W, Y + 17, DarkT);
+    If NoteT[K] = Turn Then C := C_WHITE Else C := C_LGRAY;
+    Text(8, Y + 1, S, C);
+    If NoteP[K] >= 0 Then BtAdd(4, Y, 4 + W, Y + 17, CM_NOTE + K);
+    Y := Y + 19; Inc(N);
+  End;
+  { texte d'etat : au-dessus du panneau }
+  If (StatusT > 0) And (StatusS <> '') Then
+  Begin
+    S := Fit(StatusS, (CW - 16) Div 8);
+    W := Length(S) * 8 + 8;
+    K := (CW - W) Div 2;
+    Y := CH - PNH - 26;
+    If Y < TopH + 110 Then Y := TopH + 110;
+    RectT(K, Y, K + W, Y + 17, DarkT);
+    RectT(K, Y, K + W, Y + 17, DarkT);
+    Text(K + 4, Y + 1, S, C_YELLOW);
+  End;
+End;
+
+{ ==================================================================== }
+{ Partie 23 : panneau de l'unite, minicarte, effets, image complete     }
+{ ==================================================================== }
+
+{ l'amenagement W est-il possible sur la case I pour le joueur P ? }
+Function ImpOk(I, P, W : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  ImpOk := False;
+  If (I < 0) Or (W <= 0) Or (W > I_FORT) Then Exit;
+  If ((T^[I].Flags And TF_CITY) <> 0) Or IsWater(I) Or Impassable(I) Then Exit;
+  If (T^[I].Imp = W) Or (T^[I].Imp = I_BARBCAMP) Then Exit;
+  If (ImpTech[W] >= 0) And Not HasTech(P, ImpTech[W]) Then Exit;
+  If (T^[I].Owner <> P + 1) And (W <> I_FORT) Then Exit;
+  R := T^[I].Res;
+  If (R > 0) And (ResTech[R] >= 0) And Not HasTech(P, ResTech[R]) Then R := 0;
+  Case W Of
+    I_FARM :
+      ImpOk := (T^[I].Elev = E_FLAT) And ((T^[I].Ter = T_GRASS) Or (T^[I].Ter = T_PLAINS) Or (T^[I].Ter = T_TUNDRA) Or
+        (T^[I].Feat = F_FLOOD) Or ((T^[I].Ter = T_DESERT) And ((T^[I].Flags And TF_FRESH) <> 0))) And
+        (T^[I].Feat <> F_OASIS) And ((R = 0) Or (ResImp[R] = I_FARM));
+    I_MINE : ImpOk := ((T^[I].Elev = E_HILL) And ((R = 0) Or (ResImp[R] = I_MINE))) Or ((R > 0) And (ResImp[R] = I_MINE));
+    I_PASTURE, I_PLANT, I_CAMP, I_QUARRY, I_OIL : ImpOk := (R > 0) And (ResImp[R] = W);
+    I_TPOST : ImpOk := (T^[I].Ter <> T_SNOW) And (T^[I].Feat <> F_OASIS) And ((R = 0) Or (ResKind[R] <> RK_STRAT));
+    I_LUMBER : ImpOk := (T^[I].Feat = F_FOREST) And (R = 0);
+    I_FORT : ImpOk := (T^[I].Owner = 0) Or (T^[I].Owner = P + 1);
+  End;
+End;
+
+{ ---- actions proposees pour l'unite choisie ---- }
+
+Var
+  ActN : LongInt;
+  ActId : Array[0..11] Of LongInt;
+  ActS : Array[0..11] Of String[10];
+  ActOn : Array[0..11] Of Boolean;
+
+Procedure ActAdd(Id : LongInt; S : String; On : Boolean);
+Begin
+  If ActN > 11 Then Exit;
+  ActId[ActN] := Id; ActS[ActN] := S; ActOn[ActN] := On;
+  Inc(ActN);
+End;
+
+Procedure BuildActions(K : LongInt);
+Var I, P, W, N, Ty, Cl : LongInt; Why : String;
+Begin
+  ActN := 0;
+  If Not MyUnit(K) Then Exit;
+  I := U^[K].Pos; P := U^[K].Own; Ty := U^[K].Typ; Cl := UClass[Ty];
+  If (UFlags[Ty] And UF_FOUND) <> 0 Then ActAdd(CU_FOUND, '~Fonder', CanFoundAt(P, I, Why) And (U^[K].Mv > 0));
+  If Ty = U_WORKER Then
+  Begin
+    If T^[I].Road = 0 Then ActAdd(CU_ROAD, '~Route', HasTech(P, TK_WHEL) And Not IsWater(I) And Not Impassable(I))
+    Else If (T^[I].Road = 1) And HasTech(P, TK_CHFE) Then ActAdd(CU_RAIL, 'Rail', True);
+    N := 0;
+    For W := 1 To I_LUMBER Do
+      If (N < 3) And ImpOk(I, P, W) Then
+      Begin
+        ActAdd(CU_IMP + W, Fit(ImpName[W], 9), True);
+        Inc(N);
+      End;
+    If ((T^[I].Feat = F_FOREST) Or (T^[I].Feat = F_JUNGLE) Or (T^[I].Feat = F_MARSH)) And (T^[I].Owner = P + 1) Then
+      ActAdd(CU_CHOP, 'D'#130'fricher', HasTech(P, TK_BRON) Or (T^[I].Feat = F_MARSH) And HasTech(P, TK_MASO));
+    If (T^[I].Pill And 1) <> 0 Then ActAdd(CU_REPAIR, 'R'#130'parer', True);
+    ActAdd(CU_AUTO, '~Auto', True);
+  End
+  Else If Ty = U_WORKBOAT Then
+  Begin
+    If (T^[I].Res > 0) And (ResImp[T^[I].Res] = I_FISH) And (T^[I].Imp = I_NONE) Then
+      ActAdd(CU_IMP + I_FISH, 'P'#136'cheries', True);
+    ActAdd(CU_AUTO, '~Auto', True);
+  End;
+  If Cl <> UC_CIVIL Then
+  Begin
+    If Not UnitNaval(K) Or ((T^[I].Flags And TF_CITY) <> 0) Then ActAdd(CU_FORT, 'Fortifier', True);
+    If U^[K].HP < 100 Then ActAdd(CU_HEAL, '~Soigner', True);
+    If (U^[K].Flags And UFL_PROMO) <> 0 Then ActAdd(CU_PROMO, '~Promotion', True);
+    W := UpgradeTarget(K);
+    If W >= 0 Then ActAdd(CU_UPGRADE, 'Am'#130'liorer', (T^[I].Owner = P + 1) And (Pl[P].Gold >= UpgradeCost(K, W)));
+    If (T^[I].Imp > 0) And (T^[I].Imp < I_BARBCAMP) And (T^[I].Owner > 0) And (T^[I].Owner - 1 <> P) And
+       AtWar(P, T^[I].Owner - 1) And ((T^[I].Pill And 1) = 0) Then ActAdd(CU_PILLAGE, 'Piller', True);
+  End;
+  If (Cl = UC_RECON) Or UnitNaval(K) Or (Cl <> UC_CIVIL) Then ActAdd(CU_EXPLORE, '~Explorer', True);
+  If (U^[K].Ord <> O_NONE) Or (U^[K].Role = AR_WORK) Or (U^[K].Role = AR_EXPLORE) Then ActAdd(CU_WAKE, 'R'#130'veiller', True)
+  Else ActAdd(CU_SLEEP, '~Veille', True);
+  ActAdd(CU_SKIP, 'Passer', True);
+  ActAdd(CU_DISBAND, 'Dissoudre', True);
+End;
+
+{ ---- panneau de l'unite (en bas a gauche) ---- }
+
+Procedure DrawUnitPanel;
+Var K, X0, Y0, S, Ty, J, Bx, By, Mm, V, Ix, Fr : LongInt; Str : String;
+Begin
+  K := SelU;
+  If Not MyUnit(K) Then Exit;
+  Ty := U^[K].Typ;
+  X0 := 0; Y0 := CH - PNH;
+  Rect(X0, Y0, X0 + PNW - 1, CH - 1, C_GRAY);
+  Bevel(X0, Y0, X0 + PNW - 1, CH - 1, C_WHITE, C_DGRAY);
+  Bevel(X0 + 1, Y0 + 1, X0 + PNW - 2, CH - 2, C_LGRAY, C_GRAY);
+  { portrait : ciel, sol, la troupe en grand }
+  Rect(X0 + 5, Y0 + 5, X0 + 80, Y0 + 37, Col(R_BLUE, 6));
+  Rect(X0 + 5, Y0 + 22, X0 + 80, Y0 + 30, Col(R_BLUE, 7));
+  If UnitNaval(K) Then
+  Begin
+    Rect(X0 + 5, Y0 + 38, X0 + 80, Y0 + 68, Col(R_OCEAN, 4));
+    For J := 0 To 5 Do Rect(X0 + 8 + J * 12, Y0 + 46 + (J Mod 3) * 7, X0 + 13 + J * 12, Y0 + 46 + (J Mod 3) * 7, Col(R_OCEAN, 6));
+  End
+  Else
+  Begin
+    Rect(X0 + 5, Y0 + 38, X0 + 80, Y0 + 68, Col(R_GRASS, 4));
+    For J := 0 To 7 Do Pix(X0 + 9 + J * 9, Y0 + 44 + (J * 5) Mod 20, Col(R_GRASS, 6));
+  End;
+  Bevel(X0 + 4, Y0 + 4, X0 + 81, Y0 + 69, C_DGRAY, C_WHITE);
+  SetClip(X0 + 5, Y0 + 5, X0 + 80, Y0 + 68);
+  Fr := 0;
+  If UnitNaval(K) Then Fr := (Tick Div 3) Mod 4;
+  S := UnitSprite(UFig[Ty], Fr, 2, 0);
+  SprDraw(S, X0 + 43, Y0 + 60, TeamT[U^[K].Own]);
+  NoClip;
+  { textes }
+  Ix := X0 + 88;
+  TextB(Ix, Y0 + 4, Fit(UName[Ty], (PNW - 92) Div 8), C_TEXT);
+  Str := '';
+  If UStr[Ty] > 0 Then
+  Begin
+    IcoStr(Ix, Y0 + 23);
+    Str := IStr(UStr[Ty]);
+    If URng[Ty] > 0 Then Str := Str + '  tir ' + IStr(URng[Ty]) + ' (' + IStr(UnitRange(K)) + ')';
+    Text(Ix + 14, Y0 + 21, Str, C_TEXT);
+  End
+  Else Text(Ix, Y0 + 21, 'Unit'#130' civile', C_TEXT);
+  IcoMove(Ix, Y0 + 39);
+  Mm := MaxMoves(K);
+  Str := IStr(CeilDiv(U^[K].Mv, MV)) + '/' + IStr(Mm Div MV);
+  Text(Ix + 14, Y0 + 37, Str, C_TEXT);
+  { sante }
+  V := U^[K].HP;
+  Text(Ix + 64, Y0 + 37, 'PV', C_TEXT);
+  If V > 60 Then J := C_GREEN Else If V > 30 Then J := C_GOLD Else J := C_RED;
+  Gauge(Ix + 84, Y0 + 41, X0 + PNW - 10, Y0 + 48, V, 100, J);
+  { experience, ordres }
+  Str := 'Exp. ' + IStr(U^[K].Xp) + '/' + IStr(XpLevel[MinI(9, U^[K].Lvl)]);
+  If U^[K].Lvl > 0 Then Str := Str + '  niv. ' + IStr(U^[K].Lvl);
+  Case U^[K].Ord Of
+    O_FORT : Str := 'Fortifi'#130 + ' (+' + IStr(U^[K].Fort * 25) + '%)';
+    O_SLEEP : Str := 'En veille';
+    O_GOTO : Str := 'En route';
+    O_HEAL : Str := 'Se soigne';
+    O_BUILD : Str := 'Chantier : ' + IStr(T^[U^[K].Pos].WProg) + '/' + IStr(WorkTurns(U^[K].Pos, T^[U^[K].Pos].WImp));
+  End;
+  If U^[K].Role = AR_WORK Then Str := 'Travail automatique';
+  If U^[K].Role = AR_EXPLORE Then Str := 'Exploration';
+  If (U^[K].Flags And UFL_EMB) <> 0 Then Str := 'Embarqu'#130'e';
+  Text(Ix, Y0 + 53, Fit(Str, (PNW - 92) Div 8), C_DIM);
+  { boutons d'action : deux rangees de quatre }
+  BuildActions(K);
+  For J := 0 To MinI(ActN, 8) - 1 Do
+  Begin
+    Bx := X0 + 4 + (J Mod 4) * 80; By := Y0 + 74 + (J Div 4) * 24;
+    PushButton(Bx, By, Bx + 77, By + 20, ActS[J], ActOn[J], False);
+    If ActOn[J] Then BtAdd(Bx, By, Bx + 77, By + 20, ActId[J]);
+  End;
+End;
+
+{ ---- minicarte et bouton du tour (en bas a droite) ---- }
+
+Var
+  MiniX, MiniY : LongInt;
+
+Procedure DrawMiniMap;
+Var X, Y, Vx, Vw, Vy, Vh, A, Mx, Bx, Bw, Lbl, C : LongInt; S : String;
+Begin
+  If MiniDirty Or (MiniB = Nil) Then RenderMini;
+  MiniX := CW - MiniW - 6; MiniY := CH - MiniH - 6;
+  If MiniOn <> 0 Then
+  Begin
+    Rect(MiniX - 4, MiniY - 4, CW - 1, CH - 1, C_GRAY);
+    Bevel(MiniX - 4, MiniY - 4, CW - 1, CH - 1, C_WHITE, C_DGRAY);
+    Bevel(MiniX - 1, MiniY - 1, MiniX + MiniW, MiniY + MiniH, C_DGRAY, C_WHITE);
+    For Y := 0 To MiniH - 1 Do
+    Begin
+      A := RowA(MiniY + Y);
+      Move(MiniB^[Y * 256], TgtP^[A + MiniX], MiniW);
+    End;
+    { cadre de la vue }
+    Vx := ViewX * MiniW Div MaxI(1, MapPixW);
+    Vw := MaxI(4, ScrW * MiniW Div MaxI(1, MapPixW));
+    Vy := MaxI(0, ViewY) * MiniH Div MaxI(1, MapPixH);
+    Vh := MaxI(4, (MapBot - MapTop) * MiniH Div MaxI(1, MapPixH));
+    SetClip(MiniX, MiniY, MiniX + MiniW - 1, MiniY + MiniH - 1);
+    For Mx := 0 To 1 Do
+    Begin
+      Frame2(MiniX + Vx - Mx * MiniW, MiniY + Vy, MiniX + Vx + Vw - Mx * MiniW, MiniY + MinI(MiniH - 1, Vy + Vh), C_WHITE);
+    End;
+    NoClip;
+    BtAdd(MiniX - DlgX, MiniY - DlgY, MiniX + MiniW - 1 - DlgX, MiniY + MiniH - 1 - DlgY, CM_MINI);
+  End;
+  { bouton du tour }
+  Bw := MaxI(MiniW + 8, 186);
+  Bx := CW - Bw - 2;
+  If MiniOn <> 0 Then Y := MiniY - 32 Else Y := CH - 30;
+  Lbl := 0;
+  If RoundP >= 0 Then S := 'Tour des autres...'
+  Else If GameOver <> 0 Then S := 'Partie termin'#130'e'
+  Else If NeedTech Then Begin S := 'Choisir une recherche'; Lbl := 1; End
+  Else If IdleCity >= 0 Then Begin S := 'Choisir une production'; Lbl := 1; End
+  Else If NextUnit(SelU) >= 0 Then Begin S := 'Unit'#130' suivante'; Lbl := 2; End
+  Else Begin S := 'Tour suivant'; Lbl := 3; End;
+  If (AutoAll <> 0) Then S := 'Mode automatique';
+  ButtonFace(Bx, Y, Bx + Bw - 1, Y + 25, False);
+  If Lbl = 3 Then
+  Begin
+    Rect(Bx + 3, Y + 3, Bx + Bw - 4, Y + 22, C_TITLE);
+    If (Tick Div 12) Mod 2 = 0 Then C := C_WHITE Else C := C_YELLOW;
+  End
+  Else If Lbl = 1 Then C := C_RED
+  Else C := C_TEXT;
+  If RoundP >= 0 Then
+  Begin
+    Rect(Bx + 3, Y + 18, Bx + 3 + (Bw - 7) * MinI(RoundP, MAXCIV + MAXCS) Div (MAXCIV + MAXCS), Y + 22, C_SCI);
+    C := C_DIM;
+  End;
+  CText(Bx + Bw Div 2, Y + 4, Fit(S, (Bw - 8) Div 8), C);
+  If (Lbl > 0) And (AutoAll = 0) Then BtAdd(Bx - DlgX, Y - DlgY, Bx + Bw - 1 - DlgX, Y + 25 - DlgY, CM_ENDTURN);
+End;
+
+{ ---- apercu du chemin et bulle de la case survolee ---- }
+
+Procedure UpdatePreview;
+Var K, G, Sv, J, Mm, Pl0, Pp0, Tn : LongInt; Save : Array[0..PATHMAX - 1] Of LongInt;
+Begin
+  K := SelU; G := HoverT;
+  If (K = PvU) And (G = PvGoal) Then Exit;
+  PvU := K; PvGoal := G; PvN := 0; PvAtt := 0;
+  If Not MyUnit(K) Or (G < 0) Or (G = U^[K].Pos) Or Not HumanTurn Then Exit;
+  If CanAttack(K, G) Then
+  Begin
+    PvAtt := 1;
+    PredictAttack(K, G, PvDmgD, PvDmgA);
+    If IsRanged(K) Then Exit;
+  End;
+  If U^[K].Mv <= 0 Then Mm := 0;
+  { le chemin garde de l'unite est preserve }
+  For J := 0 To PATHMAX - 1 Do Save[J] := UPath^[K * PATHMAX + J];
+  Pl0 := U^[K].PLen; Pp0 := U^[K].PPos;
+  Sv := U^[K].Mv;
+  If U^[K].Mv <= 0 Then U^[K].Mv := MaxMoves(K);
+  Tn := FindPath(K, G, AIN_LONG, PvAtt <> 0);
+  If Tn >= 0 Then
+  Begin
+    Mm := MaxI(1, MaxMoves(K));
+    PvN := U^[K].PLen;
+    For J := 0 To PvN - 1 Do
+    Begin
+      PvT[J] := UPath^[K * PATHMAX + J];
+      PvTn[J] := MaxI(0, PG^[PvT[J]] - 1) Div Mm;
+      If Sv <= 0 Then Inc(PvTn[J]);
+    End;
+  End;
+  U^[K].Mv := Sv;
+  For J := 0 To PATHMAX - 1 Do UPath^[K * PATHMAX + J] := Save[J];
+  U^[K].PLen := Pl0; U^[K].PPos := Pp0;
+End;
+
+Procedure DrawPreview;
+Var J, Sx, Sy, Px, Py, C, Last : LongInt;
+Begin
+  If (PvN = 0) Or Not MyUnit(SelU) Or (PvU <> SelU) Then Exit;
+  SetClip(0, MapTop, CW - 1, MapBot - 1);
+  TileScreen(U^[SelU].Pos, Px, Py);
+  Last := -1;
+  For J := 0 To PvN - 1 Do
+  Begin
+    TileScreen(PvT[J], Sx, Sy);
+    If PvTn[J] = 0 Then C := C_WHITE Else If PvTn[J] = 1 Then C := C_YELLOW Else C := C_GOLD;
+    If AbsI(Sx - Px) < ZW[Zoom] * 2 Then
+    Begin
+      ThickLine(Px, Py, Sx, Sy, 2, C_BLACK);
+      Line(Px, Py, Sx, Sy, C);
+    End;
+    Disc(Sx, Sy, 2 + Zoom, C_BLACK); Disc(Sx, Sy, 1 + Zoom, C);
+    If (PvTn[J] <> Last) And ((J = PvN - 1) Or (PvTn[J + 1] <> PvTn[J])) And (PvTn[J] > 0) Then
+    Begin
+      Disc(Sx, Sy, 7, C_BLACK); Disc(Sx, Sy, 6, C);
+      Small(Sx - 1 - Ord(PvTn[J] >= 10) * 2, Sy - 2, IStr(PvTn[J]), C_BLACK, -1);
+      Last := PvTn[J];
+    End;
+    Px := Sx; Py := Sy;
+  End;
+  NoClip;
+End;
+
+{ bulle d'information : terrain, rendements, unites ; estimation du combat }
+Procedure DrawTileTip;
+Var I, X, Y, W, H, N, F, Pr, G, Sc, Cu, Fa, K, P, Bx : LongInt; L : Array[0..7] Of String[60]; S : String;
+Begin
+  I := HoverT;
+  If (I < 0) Or (LDown <> 0) Or (DlgK <> DK_NONE) Or (MsY < MapTop) Then Exit;
+  If Not Explored(HumanP, I) Then Exit;
+  If MsSince(MsT) < 350 Then Exit;
+  N := 0;
+  S := TerName[T^[I].Ter];
+  If T^[I].Elev = E_HILL Then S := S + ', colline';
+  If T^[I].Elev = E_MOUNT Then S := 'Montagne';
+  If T^[I].Feat > 0 Then S := S + ', ' + FeatName[T^[I].Feat];
+  If HasRiver(I) Then S := S + ', rivi'#138're';
+  L[N] := S; Inc(N);
+  If (T^[I].Flags And TF_CITY) <> 0 Then
+  Begin
+    K := T^[I].City;
+    L[N] := C^[K].Name + ' (' + PlName(C^[K].Own) + '), force ' + IStr(CityStrength(K)); Inc(N);
+  End
+  Else If T^[I].Owner > 0 Then
+  Begin
+    L[N] := 'Territoire : ' + PlName(T^[I].Owner - 1); Inc(N);
+  End;
+  If (T^[I].Res > 0) And ((ResTech[T^[I].Res] < 0) Or HasTech(HumanP, ResTech[T^[I].Res])) Then
+  Begin
+    L[N] := 'Ressource : ' + ResName[T^[I].Res]; Inc(N);
+  End;
+  If (T^[I].Imp > 0) Then
+  Begin
+    S := ImpName[T^[I].Imp];
+    If (T^[I].Pill And 1) <> 0 Then S := S + ' (pill'#130')';
+    If T^[I].Road = 1 Then S := S + ', route';
+    If T^[I].Road = 2 Then S := S + ', voie ferr'#130'e';
+    L[N] := S; Inc(N);
+  End
+  Else If T^[I].Road > 0 Then
+  Begin
+    If T^[I].Road = 1 Then L[N] := 'Route' Else L[N] := 'Voie ferr'#130'e';
+    Inc(N);
+  End;
+  If Visible(HumanP, I) Then
+  Begin
+    K := T^[I].UM;
+    If (K >= 0) Then
+    Begin
+      L[N] := UName[U^[K].Typ] + ' (' + PlAdj(U^[K].Own) + ') ' + IStr(U^[K].HP) + '%'; Inc(N);
+    End;
+    K := T^[I].UC;
+    If (K >= 0) And (N < 7) Then
+    Begin
+      L[N] := UName[U^[K].Typ] + ' (' + PlAdj(U^[K].Own) + ')'; Inc(N);
+    End;
+  End;
+  If (PvAtt <> 0) And (PvGoal = I) And (N < 7) Then
+  Begin
+    L[N] := 'Attaque : -' + IStr(PvDmgD) + ' / vous : -' + IStr(PvDmgA); Inc(N);
+  End;
+  TileYield(I, MaxI(0, HumanP), F, Pr, G, Sc, Cu, Fa);
+  W := 0;
+  For K := 0 To N - 1 Do W := MaxI(W, Length(L[K]) * 8);
+  W := MaxI(W, 150) + 10;
+  H := N * 16 + 22;
+  X := MsX + 18; Y := MsY + 18;
+  If X + W > CW - 2 Then X := MsX - W - 6;
+  If Y + H > CH - 2 Then Y := MsY - H - 6;
+  X := MaxI(0, X); Y := MaxI(TopH, Y);
+  RectT(X + 3, Y + 3, X + W + 3, Y + H + 3, DarkT);
+  Rect(X, Y, X + W, Y + H, C_PAPER);
+  Frame2(X, Y, X + W, Y + H, C_BLACK);
+  For K := 0 To N - 1 Do
+    If (K = N - 1) And (PvAtt <> 0) And (PvGoal = I) Then Text(X + 5, Y + 3 + K * 16, L[K], C_RED)
+    Else Text(X + 5, Y + 3 + K * 16, L[K], C_TEXT);
+  { rendements en icones }
+  Bx := X + 5; Y := Y + 4 + N * 16;
+  IcoFood(Bx, Y); Text(Bx + 13, Y - 2, IStr(F), C_TEXT); Bx := Bx + 30;
+  IcoProd(Bx, Y); Text(Bx + 13, Y - 2, IStr(Pr), C_TEXT); Bx := Bx + 30;
+  IcoGold(Bx, Y); Text(Bx + 13, Y - 2, IStr(G), C_TEXT); Bx := Bx + 30;
+  If Sc > 0 Then Begin IcoSci(Bx, Y); Text(Bx + 13, Y - 2, IStr(Sc), C_TEXT); Bx := Bx + 30; End;
+  If Cu > 0 Then Begin IcoCult(Bx, Y); Text(Bx + 13, Y - 2, IStr(Cu), C_TEXT); End;
+End;
+
+{ ---- effets (combats, fondations) ---- }
+
+Procedure FloatText(I : LongInt; S : String; C : LongInt);
+Begin
+  If FtN > 15 Then Exit;
+  FtI[FtN] := I; FtS[FtN] := S; FtC[FtN] := C; FtT[FtN] := 0;
+  Inc(FtN);
+End;
+
+Procedure FxStep;
+Var K, J : LongInt;
+Begin
+  K := 0;
+  While K < FxN Do
+  Begin
+    Inc(FxT[K]);
+    If FxT[K] > FXDUR Then
+    Begin
+      For J := K To FxN - 2 Do
+      Begin
+        FxK[J] := FxK[J + 1]; FxA[J] := FxA[J + 1]; FxB[J] := FxB[J + 1]; FxP[J] := FxP[J + 1]; FxT[J] := FxT[J + 1];
+      End;
+      Dec(FxN);
+    End
+    Else Inc(K);
+  End;
+  K := 0;
+  While K < FtN Do
+  Begin
+    Inc(FtT[K]);
+    If FtT[K] > 30 Then
+    Begin
+      For J := K To FtN - 2 Do
+      Begin
+        FtI[J] := FtI[J + 1]; FtS[J] := FtS[J + 1]; FtC[J] := FtC[J + 1]; FtT[J] := FtT[J + 1];
+      End;
+      Dec(FtN);
+    End
+    Else Inc(K);
+  End;
+End;
+
+Procedure Burst(X, Y, R, T : LongInt);
+Var K, A, Rr : LongInt;
+Begin
+  Disc(X, Y, R, Col(R_ORANGE, 6));
+  Disc(X, Y, R * 2 Div 3, Col(R_GOLD, 7));
+  Disc(X, Y, R Div 3, C_WHITE);
+  For K := 0 To 7 Do
+  Begin
+    A := K * 128 + T * 16;
+    Rr := R + 3 + (K And 1) * 3;
+    Line(X + ICos(A) * R Div 1024, Y + ISin(A) * R Div 1024, X + ICos(A) * Rr Div 1024, Y + ISin(A) * Rr Div 1024, Col(R_GOLD, 6));
+  End;
+End;
+
+Procedure Smoke(X, Y, R, T : LongInt);
+Begin
+  Disc(X - R Div 2, Y - T Div 2, R, Col(R_GRAY, 4));
+  Disc(X + R Div 2, Y - T Div 2 - 2, R * 3 Div 4, Col(R_GRAY, 5));
+  Disc(X, Y - T - R Div 2, R * 2 Div 3, Col(R_GRAY, 6));
+End;
+
+Procedure DrawFx;
+Var K, T0, Ax, Ay, Bx, By, X, Y, H, J, R, Sx, Sy : LongInt;
+Begin
+  If (FxN = 0) And (FtN = 0) Then Exit;
+  SetClip(0, MapTop, CW - 1, MapBot - 1);
+  For K := 0 To FxN - 1 Do
+  Begin
+    T0 := FxT[K];
+    TileScreen(FxA[K], Ax, Ay); TileScreen(FxB[K], Bx, By);
+    If AbsI(Bx - Ax) > ZW[Zoom] * 6 Then Bx := Ax;
+    Ay := Ay + ZH[Zoom] Div 8; By := By + ZH[Zoom] Div 8;
+    Case FxK[K] Of
+      FX_MELEE :
+        Begin
+          { choc : etincelles autour du defenseur, puis poussiere }
+          X := (Ax + Bx) Div 2 + (Bx - Ax) Div 4; Y := (Ay + By) Div 2 - 4;
+          If T0 < 10 Then
+          Begin
+            For J := 0 To 5 Do
+            Begin
+              R := (Hash(J, T0, FxB[K]) Mod 12) - 6;
+              Line(X + R, Y - 8 + J * 2, X - R, Y + 2 + J, Col(R_GOLD, 7));
+            End;
+            Burst(X, Y, 3 + T0 Div 2, T0);
+          End
+          Else Smoke(X, Y + 4, 4 + (T0 - 10) Div 2, T0 - 10);
+        End;
+      FX_RANGED :
+        Begin
+          { volee de fleches en arc }
+          If T0 < 12 Then
+            For J := 0 To 2 Do
+            Begin
+              X := Ax + (Bx - Ax) * T0 Div 12 + (J - 1) * 4;
+              H := (T0 * (12 - T0)) Div 2;
+              Y := Ay + (By - Ay) * T0 Div 12 - H - 8 + J * 2;
+              Line(X, Y, X - (Bx - Ax) Div 14 - 2, Y + 2 - (T0 - 6) Div 2, C_BLACK);
+              Pix(X, Y, C_WHITE);
+            End
+          Else Smoke(Bx, By, 3, T0 - 12);
+        End;
+      FX_GUN :
+        Begin
+          If T0 < 6 Then Burst(Ax + (Bx - Ax) Div 5, Ay - 6, 3, T0);
+          Smoke(Ax + (Bx - Ax) Div 5, Ay - 4, 3 + T0 Div 3, T0 Div 2);
+          If (T0 > 3) And (T0 < 12) Then
+            For J := 0 To 3 Do Pix(Bx + (Hash(J, T0, 3) Mod 15) - 7, By - (Hash(J, T0, 4) Mod 12), C_WHITE);
+        End;
+      FX_CANNON, FX_CITYFIRE, FX_TORPEDO :
+        Begin
+          { boulet ou obus : arc, puis explosion et fumee }
+          If T0 < 10 Then
+          Begin
+            X := Ax + (Bx - Ax) * T0 Div 10;
+            H := (T0 * (10 - T0)) * 2 Div 3;
+            If FxK[K] = FX_TORPEDO Then H := 0;
+            Y := Ay + (By - Ay) * T0 Div 10 - H - 6;
+            Disc(X, Y, 2, C_BLACK);
+            If T0 < 3 Then Burst(Ax, Ay - 6, 4, T0);
+            Smoke(Ax, Ay - 6, 3 + T0 Div 2, T0);
+          End
+          Else If T0 < 15 Then Burst(Bx, By - 4, 4 + (T0 - 10) * 2, T0)
+          Else Smoke(Bx, By, 6, T0 - 15);
+        End;
+      FX_DEATH :
+        Begin
+          Smoke(Ax, Ay, 5 + T0 Div 3, T0);
+          If T0 < 8 Then Burst(Ax, Ay - 4, 3, T0);
+        End;
+      FX_FOUND, FX_CAPTURE :
+        Begin
+          { etincelles dorees qui montent }
+          For J := 0 To 9 Do
+          Begin
+            R := ZW[Zoom] Div 3 + T0;
+            X := Ax + ICos(J * 102 + T0 * 20) * R Div 1024;
+            Y := Ay - T0 * 2 + ISin(J * 102 + T0 * 20) * R Div 3072;
+            Disc(X, Y, 1, Col(R_GOLD, 7 - (J And 1)));
+          End;
+          If FxK[K] = FX_CAPTURE Then Ring(Ax, Ay - 6, 4 + T0, C_WHITE);
+        End;
+      FX_PLANES :
+        Begin
+          X := Ax + (Bx - Ax) * T0 Div FXDUR; Y := Ay + (By - Ay) * T0 Div FXDUR - 20;
+          Tri2(X - 6, Y, X + 6, Y, X, Y - 3, C_DGRAY); Rect(X - 2, Y - 6, X + 1, Y + 4, C_DGRAY);
+        End;
+    End;
+  End;
+  { textes flottants }
+  For K := 0 To FtN - 1 Do
+  Begin
+    TileScreen(FtI[K], Sx, Sy);
+    Sy := Sy - ZH[Zoom] Div 2 - FtT[K];
+    TextOut(Sx - Length(FtS[K]) * 4, Sy, FtS[K], FtC[K], C_BLACK);
+  End;
+  NoClip;
+End;
+
+{ ==================================================================== }
+{ Partie 24 : conseiller, boites de dialogue                            }
+{ ==================================================================== }
+{ Le conseiller est un hibou savant (Sophos) dessine par le programme :
+  il apparait en haut a droite avec une bulle quand une situation merite
+  un conseil (premier colon, recherche a choisir, ville sans production,
+  barbares, guerre, mecontentement...). Chaque conseil n'est donne qu'une
+  fois par partie ; "Ne plus afficher" le retire pour de bon (fichier
+  IMPERIUM.CFG) ; Options -> Assistant le coupe ; Aide -> Conseil du
+  moment le rappelle. }
+
+Const
+  AdvText : Array[0..NADV - 1] Of String[250] = (
+    'Bienvenue dans Imperium ! Votre colon peut fonder la capitale : choisissez-le, puis appuyez sur B ou sur le bouton Fonder. Une case pr'#138's d''une rivi'#138're, de la mer ou sur une colline est un bon choix.',
+    'Vos savants attendent une direction. Ouvrez l''arbre des technologies (touche T) et choisissez une recherche ; une technologie lointaine peut servir de but : le chemin sera suivi tout seul.',
+    'Une ville n''a rien '#133' produire. Ouvrez-la (double-clic) et choisissez une unit'#130' ou un b'#131'timent. Clic droit dans la liste : ajouter '#133' la file d''attente.',
+    'Vos ouvriers am'#130'nagent les cases : fermes pour la nourriture, mines sur les collines, routes entre les villes. Le bouton Auto les laisse travailler seuls.',
+    'Les '#130'claireurs d'#130'couvrent la carte : ruines anciennes, merveilles naturelles et voisins. Le bouton Explorer les fait avancer tout seuls.',
+    'Une seule ville ne fait pas un empire ! Construisez un colon (la ville doit avoir deux habitants) et fondez une deuxi'#138'me ville '#133' quelques cases de la premi'#138're.',
+    'Des barbares r'#147'dent pr'#138's de vos terres ! Gardez une unit'#130' dans chaque ville et d'#130'truisez leurs campements : ils rapportent de l''or.',
+    'Vous avez rencontr'#130' une autre civilisation. Le menu Civilisation, Empire et relations, montre les puissances connues et permet de faire la guerre ou la paix.',
+    'La guerre est d'#130'clar'#130'e ! Fortifiez vos unit'#130's sur les collines et dans les villes. Survolez un ennemi avec une unit'#130' choisie : l''estimation du combat s''affiche.',
+    'Votre peuple est m'#130'content et grandit moins vite. Construisez des temples et des ar'#138'nes, et am'#130'nagez des ressources de luxe pour retrouver le bonheur.',
+    'Votre tr'#130'sor diminue. Les unit'#130's et les b'#131'timents co'#150'tent de l''entretien : construisez des march'#130's et des postes de traite, et reliez vos villes par des routes.',
+    'Une unit'#130' a gagn'#130' assez d''exp'#130'rience pour une promotion. Choisissez-la avec le bouton Promotion : bonus selon le terrain, contre les villes, soins...',
+    'Pour prendre une ville, affaiblissez d''abord sa d'#130'fense avec des archers, des catapultes ou des canons, puis entrez-y avec une unit'#130' de m'#136'l'#130'e.',
+    'Une de vos villes ne grandit plus. Dans l'''#130'cran de la ville, faites travailler des cases riches en nourriture, ou construisez un grenier.',
+    'Les merveilles du monde ne se b'#131'tissent qu''une fois sur toute la Terre : la premi'#138're civilisation qui en ach'#138've une l''emporte. Elles donnent des bonus puissants.',
+    'Une nouvelle '#138're commence ! De nouvelles unit'#130's apparaissent : am'#130'liorez les anciennes (bouton Am'#130'liorer, sur votre territoire, contre de l''or).',
+    'Un '#131'ge d''or commence ! Pendant quelques tours, la production augmente. Le bonheur en exc'#130'dent remplit d'#130'j'#133' la jauge du prochain.',
+    'Une ville bless'#130'e se soigne un peu chaque tour. Des remparts et un ch'#131'teau renforcent sa d'#130'fense, et elle bombarde seule les ennemis proches.',
+    'Les cit'#130's-'#144'tats sont de petits peuples ind'#130'pendants. Leur amiti'#130', leurs qu'#136'tes et leurs alliances viendront dans une prochaine version.',
+    'Pensez '#133' enregistrer votre partie (F2). Une sauvegarde automatique est faite tous les dix tours dans le dernier emplacement.',
+    'Vos villes c'#147'ti'#138'res peuvent construire des navires : tri'#138'res d''abord, puis caravelles, fr'#130'gates et cuirass'#130's. Ils explorent, gardent les c'#147'tes et bombardent.',
+    'Raccourcis : Entr'#130'e pour le tour suivant, N pour l''unit'#130' suivante, + et - pour le zoom, clic droit (ou clic gauche) pour d'#130'placer ou attaquer, T pour les technologies.');
+
+Function AdvCond(N : LongInt) : Boolean;
+Var P, K, Cn : LongInt; B : Boolean;
+Begin
+  AdvCond := False;
+  P := HumanP;
+  If P < 0 Then Exit;
+  B := False;
+  Case N Of
+    0 : B := (Pl[P].NCity = 0) And (Turn < 10);
+    1 : B := NeedTech And (Pl[P].NCity > 0);
+    2 : B := IdleCity >= 0;
+    3 :
+      For K := 0 To NU - 1 Do
+        If Waiting(K) And (U^[K].Typ = U_WORKER) And (Pl[P].NCity > 0) Then B := True;
+    4 :
+      For K := 0 To NU - 1 Do
+        If Waiting(K) And (UClass[U^[K].Typ] = UC_RECON) Then B := True;
+    5 :
+      If (Pl[P].NCity = 1) And (Turn >= 20) Then
+      Begin
+        B := True;
+        For K := 0 To NU - 1 Do
+          If MyUnit(K) And (U^[K].Typ = U_SETTLER) Then B := False;
+        For K := 0 To NC - 1 Do
+          If (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].BuildK = BK_UNIT) And (C^[K].BuildI = U_SETTLER) Then B := False;
+      End;
+    6 : B := EvBarb <> 0;
+    7 : B := EvMet <> 0;
+    8 : B := EvWar <> 0;
+    9 : B := Pl[P].Happy < 0;
+    10 : B := (Pl[P].GoldRate < 0) And (Turn > 5);
+    11 :
+      For K := 0 To NU - 1 Do
+        If MyUnit(K) And ((U^[K].Flags And UFL_PROMO) <> 0) Then B := True;
+    12 :
+      For K := 0 To MAXCIV - 1 Do
+        If (K <> P) And (Pl[K].Alive <> 0) And AtWar(P, K) Then
+          For Cn := 0 To NC - 1 Do
+            If (C^[Cn].Alive <> 0) And (C^[Cn].Own = K) And Explored(P, C^[Cn].Pos) Then B := True;
+    13 :
+      For K := 0 To NC - 1 Do
+        If (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].YF <= 0) And (C^[K].Pop >= 2) Then B := True;
+    14 :
+      For K := B_FIRSTWONDER To NBLD - 1 Do
+        If (BTech[K] >= 0) And HasTech(P, BTech[K]) And (BldOwner[K] < 0) Then B := True;
+    15 : B := Pl[P].Era >= 1;
+    16 : B := Pl[P].GATurns > 0;
+    17 :
+      For K := 0 To NC - 1 Do
+        If (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].HP < CityMaxHP(K)) Then B := True;
+    18 :
+      For K := MAXCIV To MAXCIV + MAXCS - 1 Do
+        If (Pl[K].Alive <> 0) And (Rel^[P, K].Met <> 0) Then B := True;
+    19 : B := Turn >= 20;
+    20 :
+      If Turn > 30 Then
+      Begin
+        For K := 0 To NC - 1 Do
+          If (C^[K].Alive <> 0) And (C^[K].Own = P) And ((C^[K].Flags And CF_COAST) <> 0) Then B := True;
+        For K := 0 To NU - 1 Do
+          If MyUnit(K) And UnitNaval(K) Then B := False;
+      End;
+    21 : B := True;
+  End;
+  AdvCond := B;
+End;
+
+{ choisit le conseil a montrer (Force : meme deja vu ou masque) }
+Procedure AdvCheck(Force : Boolean);
+Var N : LongInt;
+Begin
+  If (HumanP < 0) Or (AutoAll <> 0) Then Exit;
+  If Not Force And ((AdvOn = 0) Or (AdvCur >= 0)) Then Exit;
+  For N := 0 To NADV - 1 Do
+  Begin
+    If (N = 21) And Not Force Then Continue;
+    If Not Force And (((AdvMask Shr N) And 1) <> 0) Then Continue;
+    If Not Force And (((AdvShown Shr N) And 1) <> 0) Then Continue;
+    If AdvCond(N) Then
+    Begin
+      AdvCur := N; AdvForced := Ord(Force);
+      AdvShown := AdvShown Or (1 Shl N);
+      PlaySnd(SN_ADVICE);
+      Exit;
+    End;
+  End;
+End;
+
+{ le hibou savant (X, Y : haut-gauche, environ 72 x 92) }
+Procedure DrawOwl(X, Y : LongInt);
+Var Cx, Blink, K : LongInt;
+Begin
+  Cx := X + 36;
+  { branche }
+  ThickLine(X, Y + 88, X + 72, Y + 84, 4, Col(R_WOOD, 3));
+  Line(X, Y + 86, X + 72, Y + 82, Col(R_WOOD, 5));
+  Oval(X + 64, Y + 80, 5, 2, Col(R_FOLI, 4));
+  { corps }
+  Oval(Cx, Y + 60, 24, 26, Col(R_WOOD, 2));
+  Oval(Cx, Y + 60, 22, 24, Col(R_WOOD, 4));
+  Oval(Cx, Y + 64, 15, 18, Col(R_SAND, 5));
+  For K := 0 To 5 Do
+  Begin
+    Line(Cx - 8 + (K Mod 3) * 8, Y + 56 + (K Div 3) * 9, Cx - 5 + (K Mod 3) * 8, Y + 59 + (K Div 3) * 9, Col(R_WOOD, 3));
+    Line(Cx - 2 + (K Mod 3) * 8, Y + 56 + (K Div 3) * 9, Cx - 5 + (K Mod 3) * 8, Y + 59 + (K Div 3) * 9, Col(R_WOOD, 3));
+  End;
+  { ailes : la droite tient un rouleau }
+  Oval(Cx - 22, Y + 62, 7, 17, Col(R_WOOD, 2));
+  Oval(Cx - 21, Y + 61, 5, 15, Col(R_WOOD, 3));
+  Oval(Cx + 24, Y + 54, 7, 13, Col(R_WOOD, 2));
+  Rect(Cx + 18, Y + 40, Cx + 36, Y + 46, Col(R_WHITE, 6));
+  Oval(Cx + 18, Y + 43, 2, 4, Col(R_WHITE, 4)); Oval(Cx + 36, Y + 43, 2, 4, Col(R_WHITE, 4));
+  Line(Cx + 21, Y + 42, Cx + 33, Y + 42, Col(R_GRAY, 3)); Line(Cx + 21, Y + 44, Cx + 31, Y + 44, Col(R_GRAY, 3));
+  { pattes }
+  Rect(Cx - 9, Y + 84, Cx - 4, Y + 86, Col(R_ORANGE, 5)); Rect(Cx + 4, Y + 84, Cx + 9, Y + 86, Col(R_ORANGE, 5));
+  { tete : aigrettes, disque facial, lunettes, bec }
+  Tri2(Cx - 24, Y + 8, Cx - 12, Y + 18, Cx - 22, Y + 24, Col(R_WOOD, 3));
+  Tri2(Cx + 24, Y + 8, Cx + 12, Y + 18, Cx + 22, Y + 24, Col(R_WOOD, 3));
+  Oval(Cx, Y + 28, 23, 19, Col(R_WOOD, 2));
+  Oval(Cx, Y + 28, 21, 17, Col(R_WOOD, 4));
+  Oval(Cx - 9, Y + 28, 10, 10, Col(R_SAND, 6));
+  Oval(Cx + 9, Y + 28, 10, 10, Col(R_SAND, 6));
+  Blink := Ord((Tick Mod 110) < 4);
+  If Blink = 0 Then
+  Begin
+    Disc(Cx - 9, Y + 28, 6, C_WHITE); Disc(Cx + 9, Y + 28, 6, C_WHITE);
+    Disc(Cx - 8, Y + 29, 3, C_BLACK); Disc(Cx + 10, Y + 29, 3, C_BLACK);
+    Pix(Cx - 9, Y + 27, C_WHITE); Pix(Cx + 9, Y + 27, C_WHITE);
+  End
+  Else
+  Begin
+    Rect(Cx - 14, Y + 28, Cx - 4, Y + 29, C_BLACK); Rect(Cx + 4, Y + 28, Cx + 14, Y + 29, C_BLACK);
+  End;
+  Ring(Cx - 9, Y + 28, 8, Col(R_GOLD, 3)); Ring(Cx + 9, Y + 28, 8, Col(R_GOLD, 3));
+  Rect(Cx - 1, Y + 27, Cx + 1, Y + 27, Col(R_GOLD, 3));
+  Tri2(Cx - 4, Y + 34, Cx + 4, Y + 34, Cx, Y + 42, Col(R_ORANGE, 5));
+  Line(Cx - 3, Y + 34, Cx + 3, Y + 34, Col(R_ORANGE, 7));
+  { toque de savant }
+  Quad2(Cx - 18, Y + 9, Cx, Y + 3, Cx + 18, Y + 9, Cx, Y + 15, C_BLACK);
+  Rect(Cx - 9, Y + 10, Cx + 9, Y + 14, Col(R_BLACK, 2));
+  Line(Cx, Y + 9, Cx + 14, Y + 13, Col(R_GOLD, 6));
+  Rect(Cx + 13, Y + 13, Cx + 15, Y + 19, Col(R_GOLD, 6));
+End;
+
+Procedure DrawAdvisor;
+Var X, Y, W, H, L, Bx : LongInt;
+Begin
+  If (AdvCur < 0) Or (HumanP < 0) Or (DlgK <> DK_NONE) Then Exit;
+  W := 296;
+  X := CW - W - 84; Y := TopH + 6;
+  If X < 4 Then X := 4;
+  DlgX := 0; DlgY := 0;
+  L := WrapN((W - 16) Div 8, 8, AdvText[AdvCur]);
+  H := 22 + L * 16 + 32;
+  Rect(X, Y, X + W, Y + H, C_PAPER);
+  Frame2(X, Y, X + W, Y + H, C_BLACK);
+  Tri2(X + W, Y + 30, X + W + 14, Y + 40, X + W, Y + 48, C_PAPER);
+  Line(X + W, Y + 30, X + W + 14, Y + 40, C_BLACK); Line(X + W + 14, Y + 40, X + W, Y + 48, C_BLACK);
+  TextB(X + 8, Y + 4, 'Sophos, votre conseiller', C_TITLE);
+  L := Wrap(X + 8, Y + 22, (W - 16) Div 8, 8, AdvText[AdvCur], C_TEXT);
+  Bx := Y + H - 26;
+  BtAdd(X, Y, X + W, Y + H, CM_ADVOK + 100);
+  PushButton(X + 8, Bx, X + 100, Bx + 20, 'Compris', True, True);
+  BtAdd(X + 8, Bx, X + 100, Bx + 20, CM_ADVOK);
+  If AdvForced = 0 Then
+  Begin
+    PushButton(X + 110, Bx, X + W - 8, Bx + 20, 'Ne plus afficher', True, False);
+    BtAdd(X + 110, Bx, X + W - 8, Bx + 20, CM_ADVHIDE);
+  End;
+  DrawOwl(CW - 80, Y + 4);
+End;
+
+{ ---- nouvelle partie ---- }
+
+Function NewMaxOpp : LongInt;
+Begin
+  NewMaxOpp := MinI(NCIV - 1, SizeCiv[NewSel[1]] + 2) - 1;
+End;
+
+Procedure DrawNewGame;
+Var K, Y, Cv, X2 : LongInt; S : String; Lbl : Array[0..5] Of String[20];
+Begin
+  DlgFrame('Nouvelle partie d''Imperium', 520, 380);
+  Lbl[0] := 'Civilisation'; Lbl[1] := 'Taille de la carte'; Lbl[2] := 'Type de monde';
+  Lbl[3] := 'Difficult'#130; Lbl[4] := 'Vitesse'; Lbl[5] := 'Adversaires';
+  NewSel[5] := Clamp(NewSel[5], 1, NewMaxOpp);
+  For K := 0 To 5 Do
+  Begin
+    Y := 32 + K * 30;
+    DTx(12, Y + 3, Lbl[K], C_TEXT);
+    Case K Of
+      0 : If NewSel[0] = 0 Then S := 'Au hasard' Else S := CivName[NewSel[0] - 1] + ' (' + CivLeader[NewSel[0] - 1] + ')';
+      1 : S := SizeName[NewSel[1]] + ' (' + IStr(SizeW[NewSel[1]]) + ' x ' + IStr(SizeH[NewSel[1]]) + ')';
+      2 : S := WorldName[NewSel[2]];
+      3 : S := DiffName[NewSel[3]];
+      4 : S := SpeedName[NewSel[4]] + ' (' + IStr(SpeedTurns[NewSel[4]]) + ' tours)';
+    Else S := IStr(NewSel[5]) + ' civilisation(s), ' + IStr(SizeCS[NewSel[1]]) + ' cit'#130's-'#144'tats';
+    End;
+    DBtn(168, Y, 192, Y + 21, '<', B_DEC + K, True);
+    Sunken(198, Y + 1, 478, Y + 20, C_WHITE);
+    DTx(204, Y + 3, Fit(S, 34), C_TEXT);
+    DBtn(484, Y, 508, Y + 21, '>', B_INC + K, True);
+  End;
+  { la civilisation choisie : banniere et capacite }
+  Y := 218;
+  Sunken(12, Y, 508, Y + 92, C_PAPER);
+  If NewSel[0] > 0 Then
+  Begin
+    Cv := NewSel[0] - 1;
+    SetTeam(63 - 1, CivC1[Cv], CivC2[Cv]);
+    { petite banniere aux couleurs de la civilisation }
+    Rect(DlgX + 22, DlgY + Y + 10, DlgX + 24, DlgY + Y + 84, Col(R_WOOD, 3));
+    Rect(DlgX + 25, DlgY + Y + 12, DlgX + 70, DlgY + Y + 46, TeamT[62, Col(R_TEAM1, 4)]);
+    Rect(DlgX + 25, DlgY + Y + 26, DlgX + 70, DlgY + Y + 32, TeamT[62, Col(R_TEAM2, 6)]);
+    Disc(DlgX + 47, DlgY + Y + 29, 7, TeamT[62, Col(R_TEAM2, 6)]);
+    Disc(DlgX + 47, DlgY + Y + 29, 4, TeamT[62, Col(R_TEAM1, 4)]);
+    X2 := 84;
+    DTxB(X2, Y + 6, CivName[Cv] + ' - ' + CivLeader[Cv], C_TITLE);
+    DTx(X2, Y + 26, CivAbil[Cv], C_TEXT);
+    K := Wrap(X2, Y + 44, (500 - X2) Div 8, 3, CivAbilT[Cv], C_TEXT);
+  End
+  Else
+  Begin
+    DTxB(24, Y + 6, 'Civilisation tir'#130'e au sort', C_TITLE);
+    K := Wrap(24, Y + 28, 58, 4, 'Quinze peuples de l''histoire, chacun avec sa capacit'#130' propre, ses couleurs, ses noms de villes et sa personnalit'#130' (agressivit'#130', expansion, science, merveilles).', C_DIM);
+  End;
+  DTx(12, DlgH - 54, 'Imperium : jeu original de strat'#130'gie 4X au tour par tour.', C_DIM);
+  DBtn(DlgW - 230, DlgH - 32, DlgW - 122, DlgH - 10, '~Commencer', B_OK, True);
+  DBtn(DlgW - 114, DlgH - 32, DlgW - 12, DlgH - 10, 'Annuler', B_CANCEL, True);
+End;
+
+{ ---- ecran de la ville ---- }
+
+Var
+  ChN : LongInt;
+  ChK, ChI : Array[0..159] Of LongInt;
+
+Procedure BuildChoices(Cn : LongInt);
+Var Ty, B : LongInt;
+Begin
+  ChN := 0;
+  For Ty := 0 To NUT - 1 Do
+    If CanBuildUnit(Cn, Ty) And (ChN < 150) Then
+    Begin
+      ChK[ChN] := BK_UNIT; ChI[ChN] := Ty; Inc(ChN);
+    End;
+  For B := 0 To NBLD - 1 Do
+    If CanBuildBld(Cn, B) And (ChN < 156) Then
+    Begin
+      ChK[ChN] := BK_BLD; ChI[ChN] := B; Inc(ChN);
+    End;
+  ChK[ChN] := BK_WEALTH; ChI[ChN] := 0; Inc(ChN);
+  ChK[ChN] := BK_SCIENCE; ChI[ChN] := 0; Inc(ChN);
+End;
+
+Function TerColor(I : LongInt) : LongInt;
+Var C : LongInt;
+Begin
+  Case T^[I].Ter Of
+    T_OCEAN : C := Col(R_OCEAN, 3);
+    T_COAST, T_LAKE : C := Col(R_COAST, 4);
+    T_GRASS : C := Col(R_GRASS, 4);
+    T_PLAINS : C := Col(R_PLAINS, 4);
+    T_DESERT : C := Col(R_SAND, 5);
+    T_TUNDRA : C := Col(R_TUNDRA, 4);
+  Else C := Col(R_WHITE, 6);
+  End;
+  If T^[I].Feat = F_FOREST Then C := Col(R_FOLI, 3);
+  If T^[I].Feat = F_JUNGLE Then C := Col(R_JUNGLE, 3);
+  If T^[I].Feat = F_MARSH Then C := Col(R_JUNGLE, 4);
+  If T^[I].Elev = E_HILL Then C := ShadeT[2, C];
+  If T^[I].Elev = E_MOUNT Then C := Col(R_ROCK, 4);
+  If T^[I].Feat = F_ICE Then C := Col(R_CYAN, 6);
+  TerColor := C;
+End;
+
+Procedure SmallHex(Cx, Cy, R, C : LongInt);
+Var W : LongInt;
+Begin
+  W := R * 866 Div 1000;
+  Tri2(Cx - W, Cy - R Div 2, Cx + W, Cy - R Div 2, Cx, Cy - R, C);
+  Rect(Cx - W, Cy - R Div 2, Cx + W, Cy + R Div 2, C);
+  Tri2(Cx - W, Cy + R Div 2, Cx + W, Cy + R Div 2, Cx, Cy + R, C);
+End;
+
+{ position relative (points) de la case J par rapport a la case I }
+Procedure RelPos(I, J, Hw, Rs : LongInt; Var Dx, Dy : LongInt);
+Var X1, X2, Y1, Y2 : LongInt;
+Begin
+  X1 := TX(I) * 2 + (TY(I) And 1); X2 := TX(J) * 2 + (TY(J) And 1);
+  Y1 := TY(I); Y2 := TY(J);
+  Dx := X2 - X1;
+  If Dx > MapW Then Dx := Dx - MapW * 2;
+  If Dx < -MapW Then Dx := Dx + MapW * 2;
+  Dx := Dx * Hw Div 2; Dy := (Y2 - Y1) * Rs;
+End;
+
+Procedure ToggleWork(Cn, K : LongInt);
+Var J : LongInt;
+Begin
+  J := RingTile(C^[Cn].Pos, K);
+  If (J < 0) Or (K = 0) Or (T^[J].City <> Cn) Then Exit;
+  If TileWorked(Cn, K) Then
+  Begin
+    If K < 32 Then C^[Cn].Worked[0] := C^[Cn].Worked[0] And Not (1 Shl K)
+    Else C^[Cn].Worked[1] := C^[Cn].Worked[1] And Not (1 Shl (K - 32));
+    T^[J].Work := -1;
+    Dec(C^[Cn].NWork); Inc(C^[Cn].Spec);
+  End
+  Else If (C^[Cn].Spec > 0) And (T^[J].Work < 0) Then
+  Begin
+    If K < 32 Then C^[Cn].Worked[0] := C^[Cn].Worked[0] Or (1 Shl K)
+    Else C^[Cn].Worked[1] := C^[Cn].Worked[1] Or (1 Shl (K - 32));
+    T^[J].Work := Cn;
+    Inc(C^[Cn].NWork); Dec(C^[Cn].Spec);
+  End
+  Else Status('Tous les habitants travaillent : lib'#130'rez d''abord une case.');
+  CityYields(Cn);
+  PlaySnd(SN_CLICK);
+End;
+
+Procedure DrawCity;
+Var Cn, K, J, Dx, Dy, Cx, Cy, X, Y, F, Pr, G, Sc, Cu, Fa, N, Need, Tn, Nr, Rows, Cst, Lx, Bc, Col2 : LongInt;
+  S : String;
+Const
+  FocusName : Array[0..4] Of String[12] = (#144'quilibre', 'Nourriture', 'Production', 'Or', 'Science');
+Begin
+  Cn := DlgArg;
+  If (Cn < 0) Or (C^[Cn].Alive = 0) Then
+  Begin
+    DlgK := DK_NONE;
+    Exit;
+  End;
+  S := C^[Cn].Name + ' - ' + IStr(C^[Cn].Pop) + ' habitant';
+  If C^[Cn].Pop > 1 Then S := S + 's';
+  If (C^[Cn].Flags And CF_CAPITAL) <> 0 Then S := S + ' (capitale)';
+  If (C^[Cn].Flags And CF_PUPPET) <> 0 Then S := S + ' (marionnette)';
+  DlgFrame(S, 624, 404);
+  { carte des cases de la ville }
+  Sunken(8, 28, 207, 177, Col(R_OCEAN, 2));
+  Cx := DlgX + 108; Cy := DlgY + 102;
+  SetClip(DlgX + 8, DlgY + 28, DlgX + 207, DlgY + 177);
+  For K := 0 To 36 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, K);
+    CityTiles[K] := J;
+    If J < 0 Then Continue;
+    RelPos(C^[Cn].Pos, J, 26, 20, Dx, Dy);
+    X := Cx + Dx; Y := Cy + Dy;
+    If Not Explored(HumanP, J) Then
+    Begin
+      SmallHex(X, Y, 14, C_CLOUD2);
+      Continue;
+    End;
+    Bc := TerColor(J);
+    If T^[J].City <> Cn Then Bc := FogT[Bc];
+    SmallHex(X, Y, 15, C_BLACK);
+    SmallHex(X, Y, 14, Bc);
+    If K = 0 Then
+    Begin
+      Rect(X - 6, Y - 5, X + 6, Y + 3, Col(R_ROOF, 4)); Tri2(X - 8, Y - 5, X + 8, Y - 5, X, Y - 11, Col(R_ROOF, 2));
+    End
+    Else If TileWorked(Cn, K) Then
+    Begin
+      { habitant au travail }
+      Disc(X, Y - 6, 3, Col(R_SKIN, 5)); Rect(X - 3, Y - 3, X + 3, Y + 2, TeamT[C^[Cn].Own, Col(R_TEAM1, 4)]);
+    End;
+    TileYield(J, C^[Cn].Own, F, Pr, G, Sc, Cu, Fa);
+    For N := 0 To MinI(F, 4) - 1 Do Rect(X - 9 + N * 3, Y + 5, X - 8 + N * 3, Y + 6, Col(R_GREEN, 6));
+    For N := 0 To MinI(Pr, 4) - 1 Do Rect(X - 9 + N * 3, Y + 8, X - 8 + N * 3, Y + 9, Col(R_ORANGE, 6));
+    For N := 0 To MinI(G, 4) - 1 Do Rect(X + 2 + N * 3, Y + 5, X + 3 + N * 3, Y + 6, Col(R_GOLD, 7));
+    If (T^[J].Res > 0) And ((ResTech[T^[J].Res] < 0) Or HasTech(HumanP, ResTech[T^[J].Res])) Then
+      Disc(X + 7, Y - 5, 2, Col(R_PINK, 6));
+    If (K > 0) And (T^[J].City = Cn) Then BtAdd(X - 10 - DlgX, Y - 10 - DlgY, X + 10 - DlgX, Y + 10 - DlgY, B_TILE + K);
+  End;
+  NoClip;
+  { rendements }
+  Y := 184;
+  CityYields(Cn);
+  IcoFood(DlgX + 10, DlgY + Y + 2);
+  Need := FoodNeed(Cn);
+  S := 'Nourriture ' + SStr(C^[Cn].YF);
+  If C^[Cn].YF > 0 Then S := S + ' (' + IStr(CeilDiv(Need - C^[Cn].Food, C^[Cn].YF)) + ' t.)'
+  Else If C^[Cn].YF < 0 Then S := S + ' (famine)';
+  DTx(26, Y, S, C_TEXT);
+  Gauge(DlgX + 26, DlgY + Y + 16, DlgX + 200, DlgY + Y + 19, C^[Cn].Food, Need, C_FOOD);
+  Y := Y + 22;
+  IcoProd(DlgX + 10, DlgY + Y + 2); DTx(26, Y, 'Production ' + IStr(C^[Cn].YP), C_TEXT); Y := Y + 17;
+  IcoGold(DlgX + 10, DlgY + Y + 2); DTx(26, Y, 'Or ' + SStr(C^[Cn].YG), C_TEXT);
+  IcoSci(DlgX + 106, DlgY + Y + 2); DTx(122, Y, 'Sc. ' + IStr(C^[Cn].YS), C_TEXT); Y := Y + 17;
+  IcoCult(DlgX + 10, DlgY + Y + 2); DTx(26, Y, 'Culture ' + IStr(C^[Cn].YC), C_TEXT);
+  IcoStr(DlgX + 106, DlgY + Y + 2); DTx(122, Y, 'D'#130'f. ' + IStr(CityStrength(Cn)), C_TEXT); Y := Y + 17;
+  DTx(10, Y, 'Sp'#130'c. ' + IStr(C^[Cn].Spec) + '  PV ' + IStr(C^[Cn].HP) + '/' + IStr(CityMaxHP(Cn)), C_DIM);
+  Y := Y + 18;
+  DBtn(8, Y, 207, Y + 20, 'Orientation : ' + FocusName[C^[Cn].Focus Mod 5], B_FOCUS, (C^[Cn].Flags And CF_PUPPET) = 0);
+  { batiments }
+  Y := Y + 26;
+  Sunken(8, Y, 207, DlgH - 10, C_PAPER);
+  N := 0;
+  For K := 0 To NBLD - 1 Do
+    If C^[Cn].B[K] <> 0 Then
+    Begin
+      Lx := 11 + (N Mod 2) * 99; J := Y + 3 + (N Div 2) * 10;
+      If J + 8 > DlgH - 12 Then Break;
+      If K >= B_FIRSTWONDER Then Col2 := C_CULT Else Col2 := C_TEXT;
+      Text8(DlgX + Lx, DlgY + J, Fit(BName[K], 13), Col2);
+      Inc(N);
+    End;
+  If N = 0 Then Text8(DlgX + 12, DlgY + Y + 4, 'Aucun b'#131'timent', C_DIM);
+  { production en cours }
+  X := 216;
+  Sunken(X, 28, DlgW - 10, 92, C_PAPER);
+  If C^[Cn].BuildK = BK_NONE Then
+  Begin
+    DTxB(X + 6, 32, 'Rien en production', C_RED);
+    DTx(X + 6, 52, 'Choisissez dans la liste ci-dessous.', C_DIM);
+  End
+  Else
+  Begin
+    S := BuildName(C^[Cn].BuildK, C^[Cn].BuildI);
+    DTxB(X + 6, 32, Fit(S, 30), C_TITLE);
+    If C^[Cn].BuildK In [BK_UNIT, BK_BLD] Then
+    Begin
+      Cst := BuildCost(Cn, C^[Cn].BuildK, C^[Cn].BuildI);
+      Gauge(DlgX + X + 6, DlgY + 52, DlgX + X + 250, DlgY + 59, C^[Cn].Prod, Cst, C_PROD);
+      DTx(X + 6, 64, IStr(C^[Cn].Prod) + '/' + IStr(Cst) + ' - ' + IStr(BuildTurns(Cn)) + ' tour(s)', C_TEXT);
+      Cst := BuyCost(Cn);
+      If Cst > 0 Then
+        DBtn(DlgW - 150, 34, DlgW - 16, 56, 'Acheter ' + IStr(Cst), B_BUY, Pl[HumanP].Gold >= Cst);
+    End
+    Else DTx(X + 6, 52, 'La production est convertie.', C_DIM);
+  End;
+  { file d'attente }
+  S := '';
+  For K := 0 To 3 Do
+    If C^[Cn].QK[K] <> 0 Then
+    Begin
+      Lx := X + 6 + K * 96;
+      Text8(DlgX + Lx, DlgY + 80, Fit(IStr(K + 1) + '.' + BuildName(C^[Cn].QK[K], C^[Cn].QI[K]), 13), C_DIM);
+      BtAdd(Lx, 78, Lx + 92, 89, B_QUEUE + K);
+    End;
+  { liste des choix }
+  BuildChoices(Cn);
+  Rows := (DlgH - 36 - 100) Div 16;
+  DlgTop := Clamp(DlgTop, 0, MaxI(0, ChN - Rows));
+  Sunken(X, 100, DlgW - 30, 100 + Rows * 16, C_WHITE);
+  For Nr := 0 To Rows - 1 Do
+  Begin
+    K := DlgTop + Nr;
+    If K >= ChN Then Break;
+    Y := 100 + Nr * 16;
+    If (ChK[K] = C^[Cn].BuildK) And (ChI[K] = C^[Cn].BuildI) Then
+      Rect(DlgX + X, DlgY + Y, DlgX + DlgW - 30, DlgY + Y + 15, C_SEL);
+    S := BuildName(ChK[K], ChI[K]);
+    If ChK[K] = BK_UNIT Then
+    Begin
+      Col2 := C_TEXT;
+      If UStr[ChI[K]] > 0 Then S := S + ' (' + IStr(UStr[ChI[K]]) + ')';
+    End
+    Else If (ChK[K] = BK_BLD) And (ChI[K] >= B_FIRSTWONDER) Then Col2 := C_CULT
+    Else If ChK[K] = BK_BLD Then Col2 := C_TITLE
+    Else Col2 := C_DIM;
+    DTx(X + 4, Y, Fit(S, 30), Col2);
+    If ChK[K] In [BK_UNIT, BK_BLD] Then
+    Begin
+      Cst := BuildCost(Cn, ChK[K], ChI[K]);
+      If C^[Cn].YP > 0 Then Tn := MaxI(1, CeilDiv(Cst, C^[Cn].YP)) Else Tn := 999;
+      DTxR(DlgW - 34, Y, IStr(Cst) + ' ' + IStr(Tn) + 't', C_DIM);
+    End;
+    BtAdd(X, Y, DlgW - 30, Y + 15, B_LIST + K);
+  End;
+  DBtn(DlgW - 27, 100, DlgW - 10, 120, #24, B_UP, DlgTop > 0);
+  DBtn(DlgW - 27, 100 + Rows * 16 - 20, DlgW - 10, 100 + Rows * 16, #25, B_DOWN, DlgTop + Rows < ChN);
+  { boutons du bas }
+  DBtn(X, DlgH - 32, X + 120, DlgH - 10, '< Pr'#130'c'#130'dente', B_PREV, True);
+  DBtn(X + 126, DlgH - 32, X + 246, DlgH - 10, 'Suivante >', B_NEXT, True);
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+{ ville suivante / precedente du joueur }
+Function CityStep(Cn, D : LongInt) : LongInt;
+Var N, K : LongInt;
+Begin
+  CityStep := Cn;
+  K := Cn;
+  For N := 1 To NC Do
+  Begin
+    K := K + D;
+    If K >= NC Then K := 0;
+    If K < 0 Then K := NC - 1;
+    If (C^[K].Alive <> 0) And (C^[K].Own = HumanP) Then
+    Begin
+      CityStep := K;
+      Exit;
+    End;
+  End;
+End;
+
+Procedure BuyNow(Cn : LongInt);
+Var Cst : LongInt;
+Begin
+  Cst := BuyCost(Cn);
+  If (Cst <= 0) Or (Pl[HumanP].Gold < Cst) Then
+  Begin
+    PlaySnd(SN_ERR);
+    Exit;
+  End;
+  Dec(Pl[HumanP].Gold, Cst);
+  C^[Cn].Prod := BuildCost(Cn, C^[Cn].BuildK, C^[Cn].BuildI);
+  CompleteBuild(Cn);
+  NextInQueue(Cn);
+  PlaySnd(SN_COIN);
+  BgDirty := True;
+End;
+
+{ ---- arbre des technologies ---- }
+
+Const
+  TBW = 122; TBH = 26; TCP = 140; TRP = 31;
+
+Var
+  TechMaxCol : LongInt;
+
+Function TechUnlocks(K : LongInt) : String;
+Var S : String; J : LongInt;
+Begin
+  S := '';
+  For J := 0 To NUT - 1 Do
+    If (UTech[J] = K) And (UCiv[J] < 0) And (Length(S) < 200) Then S := S + UName[J] + ', ';
+  For J := 0 To NBLD - 1 Do
+    If (BTech[J] = K) And (BCiv[J] < 0) And (Length(S) < 200) Then S := S + BName[J] + ', ';
+  For J := 1 To NIMP - 1 Do
+    If (ImpTech[J] = K) And (Length(S) < 200) Then S := S + ImpName[J] + ', ';
+  For J := 1 To NRES - 1 Do
+    If (ResTech[J] = K) And (Length(S) < 200) Then S := S + ResName[J] + ' (ressource), ';
+  If K = TK_WHEL Then S := S + 'routes, ';
+  If K = TK_CHFE Then S := S + 'voies ferr'#130'es, ';
+  If Length(S) > 2 Then S := Copy(S, 1, Length(S) - 2) Else S := 'Progr'#138's de la science.';
+  TechUnlocks := S;
+End;
+
+Procedure TechBoxPos(K : LongInt; Var X, Y : LongInt);
+Begin
+  X := 10 + (TechCol[K] - TechScroll) * TCP;
+  Y := 48 + TechRow[K] * TRP;
+End;
+
+Procedure DrawTech;
+Var K, X, Y, X2, Y2, Pp, P, Bc, Tc, Cst, Hv, J, Cols, MaxRow, E, Le, Sr : LongInt; S : String;
+Begin
+  P := HumanP;
+  If P >= 0 Then Sr := SciRate(P) Else Sr := 0;
+  DlgFrame('Technologies', 624, 404);
+  TechMaxCol := 0; MaxRow := 0;
+  For K := 0 To NTECH - 1 Do
+  Begin
+    TechMaxCol := MaxI(TechMaxCol, TechCol[K]); MaxRow := MaxI(MaxRow, TechRow[K]);
+  End;
+  Cols := (DlgW - 20) Div TCP;
+  TechScroll := Clamp(TechScroll, 0, MaxI(0, TechMaxCol + 1 - Cols));
+  Sunken(6, 26, DlgW - 8, DlgH - 76, C_PAPER);
+  SetClip(DlgX + 6, DlgY + 26, DlgX + DlgW - 8, DlgY + DlgH - 76);
+  { eres en tete des colonnes }
+  Le := -1;
+  For J := TechScroll To TechMaxCol Do
+  Begin
+    E := 99;
+    For K := 0 To NTECH - 1 Do
+      If TechCol[K] = J Then E := MinI(E, TechEra[K]);
+    If (E <> Le) And (E < 8) Then
+    Begin
+      X := 10 + (J - TechScroll) * TCP;
+      Rect(DlgX + X - 4, DlgY + 27, DlgX + X - 4, DlgY + DlgH - 77, C_LGRAY);
+      DTx(X, 29, EraName[E], C_TITLE);
+      Le := E;
+    End;
+  End;
+  { liens vers les prealables }
+  For K := 0 To NTECH - 1 Do
+  Begin
+    TechBoxPos(K, X, Y);
+    For J := 0 To 2 Do
+    Begin
+      If J = 0 Then Pp := TPre1[K] Else If J = 1 Then Pp := TPre2[K] Else Pp := TPre3[K];
+      If Pp < 0 Then Continue;
+      TechBoxPos(Pp, X2, Y2);
+      If HasTech(P, Pp) Then Tc := C_BLACK Else Tc := C_DGRAY;
+      Line(DlgX + X2 + TBW, DlgY + Y2 + TBH Div 2, DlgX + X - 8, DlgY + Y + TBH Div 2, Tc);
+      Rect(DlgX + X - 8, DlgY + Y + TBH Div 2, DlgX + X, DlgY + Y + TBH Div 2, Tc);
+    End;
+  End;
+  { cases }
+  Hv := -1;
+  For K := 0 To NTECH - 1 Do
+  Begin
+    TechBoxPos(K, X, Y);
+    If (X + TBW < 0) Or (X > DlgW) Then Continue;
+    If HasTech(P, K) Then Begin Bc := Col(R_GREEN, 5); Tc := C_BLACK; End
+    Else If K = Pl[P].CurTech Then Begin Bc := C_TITLE; Tc := C_WHITE; End
+    Else If TechAvail(P, K) Then Begin Bc := C_WHITE; Tc := C_TEXT; End
+    Else Begin Bc := C_LGRAY; Tc := C_DIM; End;
+    Rect(DlgX + X, DlgY + Y, DlgX + X + TBW, DlgY + Y + TBH, Bc);
+    Frame2(DlgX + X, DlgY + Y, DlgX + X + TBW, DlgY + Y + TBH, C_BLACK);
+    If K = TechGoal Then Frame2(DlgX + X - 2, DlgY + Y - 2, DlgX + X + TBW + 2, DlgY + Y + TBH + 2, C_RED);
+    Text8(DlgX + X + 4, DlgY + Y + 3, Fit(TechName[K], 16), Tc);
+    If Not HasTech(P, K) Then
+    Begin
+      Cst := TechCost(P, K);
+      If Sr > 0 Then J := MaxI(1, CeilDiv(Cst - TechProg^[P * NTECH + K], Sr)) Else J := 999;
+      Text8(DlgX + X + 4, DlgY + Y + 14, IStr(Cst) + ' (' + IStr(J) + ' t.)', Tc);
+      If TechProg^[P * NTECH + K] > 0 Then
+        Rect(DlgX + X + 1, DlgY + Y + TBH - 2, DlgX + X + 1 + (TBW - 2) * MinI(Cst, TechProg^[P * NTECH + K]) Div MaxI(1, Cst), DlgY + Y + TBH - 1, C_SCI);
+    End
+    Else Text8(DlgX + X + 4, DlgY + Y + 14, 'connue', Tc);
+    If (MsX >= DlgX + X) And (MsX <= DlgX + X + TBW) And (MsY >= DlgY + Y) And (MsY <= DlgY + Y + TBH) Then Hv := K;
+    If (Y + TBH < DlgH - 76) Then BtAdd(X, Y, X + TBW, Y + TBH, B_LIST + K);
+  End;
+  NoClip;
+  { description }
+  If Hv < 0 Then Hv := Pl[P].CurTech;
+  If Hv < 0 Then Hv := TechGoal;
+  If Hv >= 0 Then
+  Begin
+    DTxB(10, DlgH - 70, TechName[Hv] + ' (' + EraName[TechEra[Hv]] + ')', C_TITLE);
+    J := Wrap(10, DlgH - 54, (DlgW - 240) Div 8, 2, 'D'#130'bloque : ' + TechUnlocks(Hv), C_TEXT);
+  End
+  Else DTx(10, DlgH - 70, 'Cliquez sur une technologie : recherche, ou but '#133' atteindre.', C_DIM);
+  DBtn(DlgW - 226, DlgH - 32, DlgW - 196, DlgH - 10, '<', B_LEFT, TechScroll > 0);
+  DBtn(DlgW - 190, DlgH - 32, DlgW - 160, DlgH - 10, '>', B_RIGHT, TechScroll + Cols <= TechMaxCol);
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+Procedure PickTech(K : LongInt);
+Var P, N : LongInt;
+Begin
+  P := HumanP;
+  If HasTech(P, K) Then Exit;
+  If TechAvail(P, K) Then
+  Begin
+    Pl[P].CurTech := K;
+    If TechGoal = K Then TechGoal := -1;
+  End
+  Else
+  Begin
+    TechGoal := K;
+    N := TechToward(P, K);
+    If N >= 0 Then Pl[P].CurTech := N;
+  End;
+  EvTech := 0;
+  PlaySnd(SN_CLICK);
+End;
+
+{ ---- petites boites ---- }
+
+Procedure DrawCapture;
+Var Cn, Y : LongInt; Orig : Boolean;
+Begin
+  Cn := CapturePend;
+  If (Cn < 0) Or (C^[Cn].Alive = 0) Then
+  Begin
+    DlgK := DK_NONE; CapturePend := -1;
+    Exit;
+  End;
+  Orig := (C^[Cn].Flags And CF_ORIGCAP) <> 0;
+  DlgFrame('Ville conquise', 440, 200);
+  DTxB(14, 32, 'Vous avez pris ' + C^[Cn].Name + ' !', C_TITLE);
+  Y := Wrap(14, 54, 52, 4, 'Annexer : la ville est '#133' vous mais r'#130'siste et m'#130'contente un temps. Marionnette : elle garde ses choix, moins de m'#130'contentement. Raser : elle dispara'#140't peu '#133' peu (pas une capitale).', C_TEXT);
+  DBtn(14, DlgH - 34, 144, DlgH - 10, '~Annexer', B_ANNEX, True);
+  DBtn(152, DlgH - 34, 288, DlgH - 10, '~Marionnette', B_PUPPET, True);
+  DBtn(296, DlgH - 34, 426, DlgH - 10, '~Raser', B_RAZE, Not Orig);
+End;
+
+Procedure DrawPromo;
+Var K, N, Y : LongInt;
+Begin
+  DlgFrame('Promotion', 420, 360);
+  If Not MyUnit(SelU) Then
+  Begin
+    DlgK := DK_NONE;
+    Exit;
+  End;
+  DTx(12, 30, 'Choisissez une promotion pour : ' + Fit(UName[U^[SelU].Typ], 18), C_TEXT);
+  N := 0;
+  For K := 0 To NPROMO - 1 Do
+    If PromoOk(SelU, K) Then
+    Begin
+      Y := 54 + N * 34;
+      If Y > DlgH - 70 Then Break;
+      DBtn(12, Y, 160, Y + 26, PromoName[K], B_LIST + K, True);
+      DTx(168, Y + 5, Fit(PromoText[K], 30), C_DIM);
+      Inc(N);
+    End;
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Plus tard', B_OK, True);
+End;
+
+Procedure DrawSlots(Save : Boolean);
+Var K, Y : LongInt; S : String;
+Begin
+  If Save Then DlgFrame('Enregistrer la partie', 480, 250) Else DlgFrame('Charger une partie', 480, 250);
+  DTx(12, 30, 'Fichier IMPERIUM.SAV - choisissez un emplacement :', C_TEXT);
+  For K := 0 To 3 Do
+  Begin
+    Y := 54 + K * 34;
+    S := IStr(K + 1) + '. ' + SlotInfo[K];
+    If K = 3 Then S := S + ' [auto]';
+    DBtn(12, Y, DlgW - 12, Y + 26, Fit(S, 54), B_LIST + K, Save Or (Copy(SlotInfo[K], 1, 1) <> '('));
+  End;
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Annuler', B_CANCEL, True);
+End;
+
+Procedure DrawCivs;
+Var P, Y, N, K : LongInt; S : String;
+Begin
+  DlgFrame('Empire et relations', 580, 380);
+  P := HumanP;
+  CalcScore(P);
+  DTxB(12, 30, PlName(P) + ' - ' + CivLeader[Pl[P].Civ] + ' - ' + EraName[Pl[P].Era], C_TITLE);
+  DTx(12, 48, 'Villes ' + IStr(Pl[P].NCity) + '   Score ' + IStr(Pl[P].Score) + '   Technologies ' + IStr(CountTechs(P)) +
+    '   Or ' + IStr(Pl[P].Gold), C_TEXT);
+  Sunken(10, 70, DlgW - 12, DlgH - 42, C_WHITE);
+  N := 0;
+  For K := 0 To MAXCIV + MAXCS - 1 Do
+  Begin
+    If (K = P) Or (Pl[K].Alive = 0) Or (Rel^[P, K].Met = 0) Then Continue;
+    Y := 74 + N * 22;
+    If Y > DlgH - 64 Then Break;
+    CalcScore(K);
+    If K < MAXCIV Then S := PlName(K) + ' (' + CivLeader[Pl[K].Civ] + ')'
+    Else S := PlName(K) + ' (cit'#130'-'#144'tat ' + CSTypeName[Pl[K].CSKind] + ')';
+    Rect(DlgX + 14, DlgY + Y + 3, DlgX + 24, DlgY + Y + 13, TeamT[K, Col(R_TEAM1, 4)]);
+    DTx(30, Y, Fit(S, 32), C_TEXT);
+    If K < MAXCIV Then DTx(300, Y, IStr(Pl[K].Score), C_DIM);
+    If AtWar(P, K) Then
+    Begin
+      DTx(350, Y, 'Guerre', C_RED);
+      DBtn(440, Y, DlgW - 18, Y + 19, 'Paix', B_PEACE + K, (K < MAXCIV) And (Rel^[P, K].Turns >= 10));
+    End
+    Else
+    Begin
+      DTx(350, Y, 'Paix', C_GREEN);
+      DBtn(440, Y, DlgW - 18, Y + 19, 'Guerre', B_WAR + K, True);
+    End;
+    Inc(N);
+  End;
+  If N = 0 Then DTx(16, 76, 'Aucune autre puissance rencontr'#130'e.', C_DIM);
+  DTx(12, DlgH - 30, Fit('Diplomatie compl'#138'te : bient'#147't.', 34), C_DIM);
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+Procedure DrawCities;
+Var K, Y, N : LongInt; S : String;
+Begin
+  DlgFrame('Villes', 560, 380);
+  Sunken(10, 30, DlgW - 12, DlgH - 42, C_WHITE);
+  DTx(14, 32, 'Ville', C_TITLE); DTx(200, 32, 'Pop.', C_TITLE); DTx(250, 32, 'Production', C_TITLE);
+  N := 0;
+  For K := 0 To NC - 1 Do
+  Begin
+    If (C^[K].Alive = 0) Or (C^[K].Own <> HumanP) Then Continue;
+    Y := 52 + N * 18;
+    If Y > DlgH - 60 Then Break;
+    DTx(14, Y, Fit(C^[K].Name, 22), C_TEXT);
+    DTx(200, Y, IStr(C^[K].Pop), C_TEXT);
+    S := BuildName(C^[K].BuildK, C^[K].BuildI);
+    If C^[K].BuildK In [BK_UNIT, BK_BLD] Then S := S + ' (' + IStr(BuildTurns(K)) + ')';
+    If C^[K].BuildK = BK_NONE Then DTx(250, Y, '(rien)', C_RED) Else DTx(250, Y, Fit(S, 36), C_DIM);
+    BtAdd(10, Y, DlgW - 12, Y + 17, B_LIST + K);
+    Inc(N);
+  End;
+  If N = 0 Then DTx(16, 54, 'Aucune ville.', C_DIM);
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+Procedure DrawEnd;
+Var S : String; K : LongInt;
+Begin
+  DlgFrame('Fin de la partie', 460, 230);
+  If (Winner = HumanP) And (HumanP >= 0) Then
+  Begin
+    DTxB(16, 34, 'Victoire !', C_GREEN);
+    If WinKind = 1 Then S := 'Vous dominez le monde : votre empire est le seul '#133' garder sa capitale.'
+    Else S := 'Votre civilisation l''emporte aux points '#133' la fin des temps.';
+  End
+  Else If Winner >= 0 Then
+  Begin
+    DTxB(16, 34, 'D'#130'faite', C_RED);
+    S := PlName(Winner) + ' remporte la partie.';
+  End
+  Else
+  Begin
+    DTxB(16, 34, 'D'#130'faite', C_RED);
+    S := 'Votre civilisation a disparu de l''histoire.';
+  End;
+  K := Wrap(16, 58, 52, 3, S, C_TEXT);
+  If HumanP >= 0 Then
+  Begin
+    CalcScore(HumanP);
+    DTx(16, 116, 'Score : ' + IStr(Pl[HumanP].Score) + '   Tour : ' + IStr(Turn), C_TEXT);
+  End;
+  DBtn(16, DlgH - 34, 176, DlgH - 10, '~Nouvelle partie', B_NEWG, True);
+  DBtn(184, DlgH - 34, 314, DlgH - 10, 'Regarder', B_WATCH, True);
+  DBtn(322, DlgH - 34, DlgW - 14, DlgH - 10, '~Quitter', B_QUIT, True);
+End;
+
+{ boite de texte (aide, touches, a propos, bientot) : LBuf, lignes separees par #10 }
+Procedure DrawTextBox(Title : String; W, H : LongInt);
+Var K, Y, L : LongInt; S : String;
+Begin
+  DlgFrame(Title, W, H);
+  Sunken(10, 30, DlgW - 12, DlgH - 42, C_PAPER);
+  Y := 34; S := '';
+  For K := 0 To LLen - 1 Do
+  Begin
+    If LBuf[K] = 10 Then
+    Begin
+      If Y < DlgH - 58 Then L := Wrap(16, Y, (DlgW - 36) Div 8, 6, S, C_TEXT) Else L := 1;
+      If S = '' Then L := 1;
+      Y := Y + L * 16;
+      S := '';
+    End
+    Else If LBuf[K] <> 13 Then S := S + Chr(LBuf[K]);
+  End;
+  If S <> '' Then L := Wrap(16, Y, (DlgW - 36) Div 8, 6, S, C_TEXT);
+  If DlgK = DK_HELP Then
+  Begin
+    DBtn(10, DlgH - 32, 130, DlgH - 10, '< Pr'#130'c'#130'dente', B_PREV, DlgPage > 0);
+    DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, DlgPage < 3);
+  End;
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+{ ---- galerie des unites (Aide) : chaque escouade en grand, animee ---- }
+
+Var
+  GalL : Array[0..NUT - 1] Of LongInt;
+  GalN : LongInt;
+
+{ liste des types de la page : DlgArg = 0 troupes terrestres et civils,
+  1 navires ; tri par ere puis par cout }
+Procedure GalBuild;
+Var Ty, I, J, A, B : LongInt;
+Begin
+  GalN := 0;
+  For Ty := 0 To NUT - 1 Do
+    If (UTech[Ty] <> -2) And (TypeNaval(Ty) = (DlgArg = 1)) Then
+    Begin
+      GalL[GalN] := Ty; Inc(GalN);
+    End;
+  For I := 1 To GalN - 1 Do
+  Begin
+    J := I; A := GalL[I];
+    While J > 0 Do
+    Begin
+      B := GalL[J - 1];
+      If (UnitEra(B) * 1000 + UCost[B]) <= (UnitEra(A) * 1000 + UCost[A]) Then Break;
+      GalL[J] := B; Dec(J);
+    End;
+    GalL[J] := A;
+  End;
+End;
+
+Procedure DrawGallery;
+Var K, N, Ty, Cx, Cy, X0, Y0, J, Fr, S, Pages, Cw2 : LongInt; Str : String;
+Begin
+  DlgFrame('Galerie des unit'#130's', 628, 412);
+  GalBuild;
+  Pages := (GalN + 11) Div 12;
+  If DlgPage >= Pages Then DlgPage := Pages - 1;
+  If DlgPage < 0 Then DlgPage := 0;
+  Cw2 := (DlgW - 20) Div 4;
+  For N := 0 To 11 Do
+  Begin
+    K := DlgPage * 12 + N;
+    If K >= GalN Then Break;
+    Ty := GalL[K];
+    Cx := 10 + (N Mod 4) * Cw2; Cy := 28 + (N Div 4) * 112;
+    X0 := DlgX + Cx; Y0 := DlgY + Cy;
+    { ciel et sol (ou mer) }
+    Rect(X0, Y0, X0 + Cw2 - 5, Y0 + 40, Col(R_BLUE, 6));
+    Rect(X0, Y0 + 18, X0 + Cw2 - 5, Y0 + 30, Col(R_BLUE, 7));
+    If TypeNaval(Ty) Then
+    Begin
+      Rect(X0, Y0 + 41, X0 + Cw2 - 5, Y0 + 76, Col(R_OCEAN, 4));
+      For J := 0 To 9 Do
+        Rect(X0 + 4 + J * 14, Y0 + 48 + (J Mod 3) * 9, X0 + 10 + J * 14, Y0 + 48 + (J Mod 3) * 9, Col(R_OCEAN, 6));
+    End
+    Else
+    Begin
+      Rect(X0, Y0 + 41, X0 + Cw2 - 5, Y0 + 76, Col(R_GRASS, 4));
+      For J := 0 To 11 Do Pix(X0 + 5 + J * 12, Y0 + 46 + (J * 7) Mod 26, Col(R_GRASS, 6));
+    End;
+    Bevel(X0 - 1, Y0 - 1, X0 + Cw2 - 4, Y0 + 77, C_DGRAY, C_WHITE);
+    { l'escouade : marche, puis attaque (ou tir) de temps en temps }
+    Fr := ((Tick Div 4) + N * 3) Mod 8;
+    If Fr >= 6 Then Fr := 4 Else Fr := Fr Mod 4;
+    If TypeNaval(Ty) Then Fr := ((Tick Div 3) + N) Mod 4;
+    If (TypeNaval(Ty)) And (((Tick Div 20) + N) Mod 5 = 0) And (UStr[Ty] > 0) Then Fr := 4;
+    SetClip(X0, Y0, X0 + Cw2 - 5, Y0 + 76);
+    S := UnitSprite(UFig[Ty], Fr, NZOOM, 0);
+    SprDraw(S, X0 + (Cw2 - 5) Div 2, Y0 + 72, TeamT[MaxI(0, HumanP)]);
+    NoClip;
+    { nom et caracteristiques }
+    TextB(X0, Y0 + 79, Fit(UName[Ty], (Cw2 - 4) Div 8), C_TEXT);
+    If UStr[Ty] > 0 Then
+    Begin
+      IcoStr(X0, Y0 + 96);
+      Str := IStr(UStr[Ty]);
+      If URng[Ty] > 0 Then Str := Str + '/' + IStr(URng[Ty]);
+      Text(X0 + 13, Y0 + 95, Str, C_TEXT);
+    End
+    Else Text(X0, Y0 + 95, 'civil', C_TEXT);
+    IcoMove(X0 + 64, Y0 + 96);
+    Text(X0 + 77, Y0 + 95, IStr(UMove[Ty]), C_TEXT);
+    Text(X0 + 94, Y0 + 95, Copy(EraName[UnitEra(Ty)], 1, 6), C_DGRAY);
+  End;
+  DBtn(10, DlgH - 32, 130, DlgH - 10, '< Pr'#130'c'#130'dente', B_PREV, DlgPage > 0);
+  DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, DlgPage < Pages - 1);
+  If DlgArg = 0 Then
+    DBtn(266, DlgH - 32, 386, DlgH - 10, 'Navires', B_SEL, True)
+  Else
+    DBtn(266, DlgH - 32, 386, DlgH - 10, 'Troupes', B_SEL, True);
+  DTx(396, DlgH - 27, IStr(DlgPage + 1) + '/' + IStr(Pages), C_TEXT);
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+{ ==================================================================== }
+{ Partie 25 : enregistrement, ordres, tour du joueur, minuterie          }
+{ ==================================================================== }
+{ IMPERIUM.SAV : en-tete "IMP1", quatre emplacements (taille et
+  description de 60 caracteres), puis les donnees des emplacements les
+  unes apres les autres, compressees par plages (RLE). Le fichier est a
+  cote de l'executable ; si ce dossier est en lecture seule (CD), C:\.
+  Un emplacement contient les variables de la partie et les tableaux
+  utiles (cases, unites, villes, joueurs, relations, technologies, vue de
+  chaque civilisation, chemins, armees de l'IA, messages). }
+
+Const
+  SAVHDR = 260;
+  SAVMAX = 3000000;
+  FILEMAX = 8000000;
+
+Var
+  SavRaw, SavZ, SavFile : PBA;
+  SavPos, SavLen : LongInt;
+  SavOk : Boolean;
+  SavDir : String;
+  TitleMode, WaitT, AutoSaveOn : LongInt;
+
+Procedure SetSavDir;
+Var S : String; K : LongInt;
+Begin
+  S := ParamStr(0);
+  K := Length(S);
+  While (K > 0) And (S[K] <> '\') And (S[K] <> ':') Do Dec(K);
+  If K > 0 Then SavDir := Copy(S, 1, K) Else SavDir := 'C:\';
+End;
+
+{ lecture d'un fichier entier ; rend la taille ou -1 }
+Function ReadWhole(Name : String; Buf : PBA; Max : LongInt) : LongInt;
+Var H, Act, R, N : LongInt;
+Begin
+  ReadWhole := -1;
+  H := 0; Act := 0;
+  If DosOpen(Z(SavDir + Name), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0) <> 0 Then
+  Begin
+    H := 0;
+    If DosOpen(Z('C:\' + Name), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0) <> 0 Then Exit;
+  End;
+  N := 0;
+  Repeat
+    Act := 0;
+    R := DosRead(H, LongInt(Buf) + N, MinI(65536, Max - N), LongInt(@Act));
+    If (R <> 0) Then Break;
+    N := N + Act;
+  Until (Act = 0) Or (N >= Max);
+  Dummy := DosClose(H);
+  ReadWhole := N;
+End;
+
+Function WriteWhole(Name : String; Buf : PBA; N : LongInt) : Boolean;
+Var H, Act, R, W : LongInt;
+Begin
+  WriteWhole := False;
+  H := 0; Act := 0;
+  If DosOpen(Z(SavDir + Name), LongInt(@H), LongInt(@Act), 0, 0, $12, $41, 0) <> 0 Then
+  Begin
+    H := 0;
+    If DosOpen(Z('C:\' + Name), LongInt(@H), LongInt(@Act), 0, 0, $12, $41, 0) <> 0 Then Exit;
+  End;
+  W := 0;
+  While W < N Do
+  Begin
+    Act := 0;
+    R := DosWrite(H, LongInt(Buf) + W, MinI(65536, N - W), LongInt(@Act));
+    If (R <> 0) Or (Act <= 0) Then Break;
+    W := W + Act;
+  End;
+  Dummy := DosClose(H);
+  WriteWhole := W = N;
+End;
+
+{ ---- serialisation ---- }
+
+Procedure SvBlock(A, N : LongInt; W : Boolean);
+Var P : PBA;
+Begin
+  If Not SavOk Then Exit;
+  If SavPos + N > SAVMAX Then
+  Begin
+    SavOk := False;
+    Exit;
+  End;
+  P := Pointer(A);
+  If W Then Move(P^, SavRaw^[SavPos], N) Else Move(SavRaw^[SavPos], P^, N);
+  SavPos := SavPos + N;
+End;
+
+Procedure SvL(Var V : LongInt; W : Boolean);
+Begin
+  SvBlock(LongInt(@V), 4, W);
+End;
+
+Procedure GameIO(W : Boolean);
+Var P, Mn : LongInt;
+Begin
+  SvL(MapW, W); SvL(MapH, W); SvL(MapN, W); SvL(MapSize, W); SvL(WorldT, W); SvL(Turn, W); SvL(MaxTurn, W);
+  SvL(GameSpeed, W); SvL(Diff, W); SvL(HumanP, W); SvL(NCivs, W); SvL(NCSs, W); SvL(GameOver, W); SvL(NextId, W);
+  SvL(BarbOn, W); SvL(GameSeed, W); SvL(Winner, W); SvL(WinKind, W); SvL(StartYearM, W); SvL(NU, W); SvL(NC, W);
+  SvL(Seed, W); SvL(CapturePend, W); SvL(CaptureFrom, W); SvL(TechGoal, W); SvL(AdvShown, W); SvL(HumanCiv, W);
+  SvL(NoteN, W); SvL(FreeHint, W);
+  If Not W Then
+  Begin
+    If (MapW < 16) Or (MapW > MAXW) Or (MapH < 8) Or (MapH > MAXH) Or (MapN <> MapW * MapH) Or (NU < 0) Or (NU > MAXU) Or
+       (NC < 0) Or (NC > MAXC) Then
+    Begin
+      SavOk := False;
+      Exit;
+    End;
+  End;
+  Mn := MapN;
+  SvBlock(LongInt(T), Mn * SizeOf(TTile), W);
+  SvBlock(LongInt(U), NU * SizeOf(TUnit), W);
+  SvBlock(LongInt(C), NC * SizeOf(TCity), W);
+  SvBlock(LongInt(@Pl), SizeOf(Pl), W);
+  SvBlock(LongInt(Rel), SizeOf(TRelArr), W);
+  SvBlock(LongInt(TechHave), MAXPL * NTECH, W);
+  SvBlock(LongInt(TechProg), MAXPL * NTECH * 4, W);
+  SvBlock(LongInt(@ResHave), SizeOf(ResHave), W);
+  SvBlock(LongInt(@ResUsed), SizeOf(ResUsed), W);
+  For P := 0 To MAXCIV - 1 Do SvBlock(LongInt(Seen[P]), Mn * 2, W);
+  SvBlock(LongInt(UPath), NU * PATHMAX * 2, W);
+  SvBlock(LongInt(@Ops), SizeOf(Ops), W);
+  SvBlock(LongInt(@BldOwner), SizeOf(BldOwner), W);
+  SvBlock(LongInt(@NoteS), SizeOf(NoteS), W);
+  SvBlock(LongInt(@NoteT), SizeOf(NoteT), W);
+  SvBlock(LongInt(@NoteP), SizeOf(NoteP), W);
+  SvBlock(LongInt(@AiWarWith), SizeOf(AiWarWith), W);
+End;
+
+{ compression par plages : $E5, longueur, octet }
+Function Pack(Src : PBA; N : LongInt; Dst : PBA) : LongInt;
+Var I, J, R, B : LongInt;
+Begin
+  I := 0; J := 0;
+  While I < N Do
+  Begin
+    B := Src^[I];
+    R := 1;
+    While (I + R < N) And (R < 255) And (Src^[I + R] = B) Do Inc(R);
+    If (R >= 4) Or (B = $E5) Then
+    Begin
+      Dst^[J] := $E5; Dst^[J + 1] := R; Dst^[J + 2] := B;
+      J := J + 3; I := I + R;
+    End
+    Else
+    Begin
+      Dst^[J] := B; Inc(J); Inc(I);
+    End;
+  End;
+  Pack := J;
+End;
+
+Function Unpack(Src : PBA; N : LongInt; Dst : PBA; Max : LongInt) : LongInt;
+Var I, J, R, K : LongInt;
+Begin
+  I := 0; J := 0;
+  While (I < N) And (J < Max) Do
+  Begin
+    If Src^[I] = $E5 Then
+    Begin
+      R := Src^[I + 1];
+      For K := 1 To R Do
+        If J < Max Then
+        Begin
+          Dst^[J] := Src^[I + 2]; Inc(J);
+        End;
+      I := I + 3;
+    End
+    Else
+    Begin
+      Dst^[J] := Src^[I]; Inc(J); Inc(I);
+    End;
+  End;
+  Unpack := J;
+End;
+
+Procedure SavAlloc;
+Begin
+  If SavRaw = Nil Then SavRaw := MemGet(SAVMAX);
+  If SavZ = Nil Then SavZ := MemGet(SAVMAX + SAVMAX Div 64 + 16);
+  If SavFile = Nil Then SavFile := MemGet(FILEMAX);
+End;
+
+Procedure ReadSlots;
+Var N, K, J, L : LongInt;
+Begin
+  For K := 0 To 3 Do SlotInfo[K] := '(vide)';
+  SavAlloc;
+  If (SavRaw = Nil) Or (SavFile = Nil) Then Exit;
+  N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
+  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('1')) Then Exit;
+  For K := 0 To 3 Do
+  Begin
+    L := SavFile^[4 + K * 64 + 4];
+    If (RdL(LongInt(SavFile) + 4 + K * 64) > 0) And (L > 0) And (L <= 59) Then
+    Begin
+      SlotInfo[K] := '';
+      For J := 1 To L Do SlotInfo[K] := SlotInfo[K] + Chr(SavFile^[4 + K * 64 + 4 + J]);
+    End;
+  End;
+End;
+
+Function SaveSlot(Slot : LongInt) : Boolean;
+Var N, K, Sz, Off, Ns, Zn : LongInt; S : String;
+  Szs : Array[0..3] Of LongInt; Offs : Array[0..3] Of LongInt; Hdr : Array[0..SAVHDR - 1] Of Byte;
+Begin
+  SaveSlot := False;
+  SavAlloc;
+  If (SavRaw = Nil) Or (SavZ = Nil) Or (SavFile = Nil) Then Exit;
+  SavPos := 0; SavOk := True;
+  GameIO(True);
+  If Not SavOk Then Exit;
+  Zn := Pack(SavRaw, SavPos, SavZ);
+  { fichier existant : les autres emplacements sont gardes }
+  N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
+  For K := 0 To SAVHDR - 1 Do Hdr[K] := 0;
+  For K := 0 To 3 Do Begin Szs[K] := 0; Offs[K] := 0; End;
+  If (N >= SAVHDR) And (SavFile^[0] = Ord('I')) And (SavFile^[3] = Ord('1')) Then
+  Begin
+    Move(SavFile^[0], Hdr[0], SAVHDR);
+    Off := SAVHDR;
+    For K := 0 To 3 Do
+    Begin
+      Szs[K] := RdL(LongInt(@Hdr) + 4 + K * 64);
+      Offs[K] := Off; Off := Off + Szs[K];
+    End;
+    If Off > N Then For K := 0 To 3 Do Szs[K] := 0;
+  End;
+  Hdr[0] := Ord('I'); Hdr[1] := Ord('M'); Hdr[2] := Ord('P'); Hdr[3] := Ord('1');
+  S := Fit(PlName(MaxI(0, HumanP)) + ' - tour ' + IStr(Turn) + ' - ' + YearStr(Turn) + ' - ' + SizeName[MapSize], 59);
+  For K := 0 To 63 Do Hdr[4 + Slot * 64 + 4 + (K Mod 60)] := 0;
+  WrL(LongInt(@Hdr) + 4 + Slot * 64, Zn);
+  Hdr[4 + Slot * 64 + 4] := Length(S);
+  For K := 1 To Length(S) Do Hdr[4 + Slot * 64 + 4 + K] := Ord(S[K]);
+  { nouveau fichier : en-tete, puis les quatre emplacements dans l'ordre }
+  If SavRaw = Nil Then Exit;
+  Ns := SAVHDR;
+  For K := 0 To 3 Do
+    If K = Slot Then Ns := Ns + Zn Else Ns := Ns + Szs[K];
+  If Ns > FILEMAX Then Exit;
+  { on compose dans SavRaw (deja serialise : plus utile) }
+  Move(Hdr[0], SavRaw^[0], SAVHDR);
+  Off := SAVHDR;
+  For K := 0 To 3 Do
+  Begin
+    If K = Slot Then
+    Begin
+      If Off + Zn > SAVMAX Then Exit;
+      Move(SavZ^[0], SavRaw^[Off], Zn); Off := Off + Zn;
+    End
+    Else If Szs[K] > 0 Then
+    Begin
+      If Off + Szs[K] > SAVMAX Then Exit;
+      Move(SavFile^[Offs[K]], SavRaw^[Off], Szs[K]); Off := Off + Szs[K];
+      WrL(LongInt(SavRaw) + 4 + K * 64, Szs[K]);
+    End
+    Else WrL(LongInt(SavRaw) + 4 + K * 64, 0);
+  End;
+  SaveSlot := WriteWhole('IMPERIUM.SAV', SavRaw, Off);
+End;
+
+Procedure AfterLoad;
+Var P : LongInt;
+Begin
+  BuildNb;
+  BuildRings;
+  InitTechs;
+  BuildSites;
+  For P := 0 To MAXPL - 1 Do
+    If Pl[P].Alive <> 0 Then
+    Begin
+      If P = BARB Then SetTeam(P, R_RED, R_BLACK) Else SetTeam(P, Pl[P].C1, Pl[P].C2);
+    End;
+  For P := 0 To MAXCIV - 1 Do
+    If Pl[P].Alive <> 0 Then CalcConnections(P);
+  GameReady := True;
+  RoundP := -1;
+  SightDirty := 1;
+End;
+
+Function LoadSlot(Slot : LongInt) : Boolean;
+Var N, K, Off, Sz, Got : LongInt;
+Begin
+  LoadSlot := False;
+  SavAlloc;
+  If (SavRaw = Nil) Or (SavFile = Nil) Then Exit;
+  N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
+  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('1')) Then Exit;
+  Off := SAVHDR;
+  For K := 0 To Slot - 1 Do Off := Off + RdL(LongInt(SavFile) + 4 + K * 64);
+  Sz := RdL(LongInt(SavFile) + 4 + Slot * 64);
+  If (Sz <= 0) Or (Off + Sz > N) Then Exit;
+  Got := Unpack(PBA(LongInt(SavFile) + Off), Sz, SavRaw, SAVMAX);
+  AllocGame;
+  ClearGame;
+  SavPos := 0; SavOk := True;
+  GameIO(False);
+  If Not SavOk Or (SavPos > Got) Then
+  Begin
+    GameReady := False;
+    Exit;
+  End;
+  AfterLoad;
+  LoadSlot := True;
+End;
+
+{ ---- options (IMPERIUM.CFG) ---- }
+
+Procedure SaveCfg;
+Var B : Array[0..31] Of LongInt;
+Begin
+  If (TestMode <> 0) Then Exit;
+  B[0] := $43504D49; B[1] := SoundOn; B[2] := AdvOn; B[3] := AdvMask; B[4] := EdgeOn; B[5] := FastAI;
+  B[6] := MiniOn; B[7] := Zoom;
+  If WriteWhole('IMPERIUM.CFG', PBA(@B), 32) Then ;
+End;
+
+Procedure LoadCfg;
+Var B : Array[0..31] Of LongInt;
+Begin
+  B[0] := 0;
+  If ReadWhole('IMPERIUM.CFG', PBA(@B), 32) < 32 Then Exit;
+  If B[0] <> $43504D49 Then Exit;
+  SoundOn := B[1] And 1; AdvOn := B[2] And 1; AdvMask := B[3]; EdgeOn := B[4] And 1; FastAI := B[5] And 1;
+  MiniOn := B[6] And 1; Zoom := Clamp(B[7], 0, NZOOM - 1);
+End;
+
+{ ==================================================================== }
+{ ordres des unites et du joueur                                        }
+{ ==================================================================== }
+
+Procedure PrepAi;
+Begin
+  AiP := HumanP; AiT0 := NowMs; AiOver := False;
+  AiMaps(HumanP);
+  AiJobs(HumanP);
+End;
+
+Procedure CenterIfOff(I : LongInt);
+Var Sx, Sy : LongInt;
+Begin
+  If I < 0 Then Exit;
+  TileScreen(I, Sx, Sy);
+  If (Sx < 60) Or (Sx > CW - 60) Or (Sy < MapTop + 50) Or (Sy > MapBot - PNH - 10) Then CenterOn(I);
+End;
+
+Procedure SelectNext;
+Begin
+  SelU := NextUnit(SelU);
+  PvU := -2;
+  If SelU >= 0 Then CenterIfOff(U^[SelU].Pos);
+End;
+
+Procedure OpenDlg(K : LongInt);
+Begin
+  DlgK := K; DlgTop := 0; DlgSel := 0; DlgPage := 0;
+  LDown := 0; MiniDrag := 0;
+  If (K = DK_SAVE) Or (K = DK_LOAD) Then ReadSlots;
+  PlaySnd(SN_CLICK);
+End;
+
+Procedure CloseDlg;
+Begin
+  If DlgK = DK_CAPTURE Then
+  Begin
+    { choix par defaut : annexion }
+    CapturePend := -1;
+  End;
+  DlgK := DK_NONE;
+  PvU := -2;
+  BgDirty := True;
+  If HumanTurn And Not MyUnit(SelU) Then SelectNext;
+End;
+
+Procedure OpenCity(Cn : LongInt);
+Begin
+  If (Cn < 0) Or (C^[Cn].Alive = 0) Or (C^[Cn].Own <> HumanP) Then Exit;
+  OpenDlg(DK_CITY);
+  DlgArg := Cn;
+End;
+
+Procedure StartWork(K, W : LongInt);
+Var I : LongInt;
+Begin
+  I := U^[K].Pos;
+  If T^[I].WImp <> W Then
+  Begin
+    T^[I].WImp := W; T^[I].WProg := 0;
+  End;
+  U^[K].Ord := O_BUILD; U^[K].OrdT := I; U^[K].Role := AR_NONE;
+  U^[K].Mv := 0;
+  PlaySnd(SN_WORK);
+End;
+
+Function EnemyAt(B, P : LongInt) : Boolean;
+Var M : LongInt;
+Begin
+  EnemyAt := False;
+  If B < 0 Then Exit;
+  M := T^[B].UM;
+  If (M >= 0) And (U^[M].Own <> P) And AtWar(P, U^[M].Own) Then EnemyAt := True;
+  If ((T^[B].Flags And TF_CITY) <> 0) And (C^[T^[B].City].Own <> P) And AtWar(P, C^[T^[B].City].Own) Then EnemyAt := True;
+End;
+
+Procedure DoAttack(K, B : LongInt);
+Var A : LongInt;
+Begin
+  A := U^[K].Pos;
+  LastDmgD := 0; LastDmgA := 0;
+  If Attack(K, B) Then
+  Begin
+    If LastDmgD > 0 Then FloatText(B, '-' + IStr(LastDmgD), C_RED);
+    If LastDmgA > 0 Then FloatText(A, '-' + IStr(LastDmgA), C_YELLOW);
+    BgDirty := True; MiniDirty := True;
+    EvCombat := 1;
+    If CapturePend >= 0 Then OpenDlg(DK_CAPTURE);
+  End;
+  PvU := -2;
+  If Not MyUnit(K) Or (U^[K].Mv <= 0) Then SelectNext;
+End;
+
+Procedure OrderTo(K, B : LongInt);
+Var Tn : LongInt;
+Begin
+  If Not MyUnit(K) Or (B < 0) Or Not HumanTurn Then Exit;
+  If B = U^[K].Pos Then Exit;
+  If CanAttack(K, B) Then
+  Begin
+    DoAttack(K, B);
+    Exit;
+  End;
+  If U^[K].Mv <= 0 Then
+  Begin
+    { ordre pour les tours suivants }
+    U^[K].Ord := O_GOTO; U^[K].OrdT := B; U^[K].Role := AR_NONE; U^[K].PLen := 0; U^[K].PPos := 0;
+    SelectNext;
+    Exit;
+  End;
+  Tn := FindPath(K, B, AIN_LONG, EnemyAt(B, U^[K].Own));
+  If Tn < 0 Then
+  Begin
+    Status('Impossible d''aller jusque-l'#133'.');
+    PlaySnd(SN_ERR);
+    Exit;
+  End;
+  U^[K].Ord := O_GOTO; U^[K].OrdT := B; U^[K].Role := AR_NONE;
+  ActU := K;
+  PvU := -2;
+End;
+
+{ un pas de l'unite qui suit son chemin (appele a chaque image) }
+Procedure StepActU;
+Var K, Nx, A, Sa, Sb, Dy : LongInt; Ok : Boolean;
+Begin
+  K := ActU;
+  If Not MyUnit(K) Or (U^[K].Ord <> O_GOTO) Then
+  Begin
+    ActU := -1;
+    Exit;
+  End;
+  If U^[K].Pos = U^[K].OrdT Then
+  Begin
+    U^[K].Ord := O_NONE; ActU := -1;
+    If U^[K].Mv <= 0 Then SelectNext;
+    Exit;
+  End;
+  If U^[K].Mv <= 0 Then
+  Begin
+    ActU := -1;
+    SelectNext;
+    Exit;
+  End;
+  If U^[K].PPos >= U^[K].PLen Then
+    If FindPath(K, U^[K].OrdT, AIN_LONG, EnemyAt(U^[K].OrdT, U^[K].Own)) < 0 Then
+    Begin
+      U^[K].Ord := O_NONE; ActU := -1;
+      Exit;
+    End;
+  Nx := UPath^[K * PATHMAX + U^[K].PPos];
+  If (Nx = U^[K].OrdT) And EnemyAt(Nx, U^[K].Own) Then
+  Begin
+    U^[K].Ord := O_NONE; ActU := -1;
+    If CanAttack(K, Nx) Then DoAttack(K, Nx);
+    Exit;
+  End;
+  A := U^[K].Pos;
+  TileScreen(A, Sa, Dy); TileScreen(Nx, Sb, Dy);
+  Ok := StepUnit(K, Nx);
+  If Not Ok Then
+  Begin
+    { chemin bloque : un nouvel essai }
+    If FindPath(K, U^[K].OrdT, AIN_LONG, EnemyAt(U^[K].OrdT, U^[K].Own)) >= 0 Then
+    Begin
+      Nx := UPath^[K * PATHMAX];
+      TileScreen(Nx, Sb, Dy);
+      Ok := StepUnit(K, Nx);
+    End;
+    If Not Ok Then
+    Begin
+      U^[K].Ord := O_NONE; ActU := -1;
+      Status('Le chemin est bloqu'#130'.');
+      Exit;
+    End;
+    U^[K].PPos := 1;
+  End
+  Else Inc(U^[K].PPos);
+  If U^[K].Alive = 0 Then
+  Begin
+    ActU := -1;
+    Exit;
+  End;
+  If Sb < Sa Then U^[K].Moved := 1 Else If Sb > Sa Then U^[K].Moved := 0;
+  AnimK := K; AnimFrom := A; AnimTo := Nx; AnimT := 0; AnimN := 3 + Zoom;
+  If UClass[U^[K].Typ] = UC_MOUNTED Then PlaySnd(SN_HORSE)
+  Else If UClass[U^[K].Typ] = UC_ARMOR Then PlaySnd(SN_ENGINE)
+  Else If UnitNaval(K) Then PlaySnd(SN_SHIP)
+  Else PlaySnd(SN_MOVE);
+  CenterIfOff(Nx);
+  If U^[K].Pos = U^[K].OrdT Then U^[K].Ord := O_NONE;
+End;
+
+Procedure UnitCmd(Cm : LongInt);
+Var K, I, P, Cn, W : LongInt; Why : String;
+Begin
+  K := SelU;
+  If Not MyUnit(K) Or Not HumanTurn Then Exit;
+  I := U^[K].Pos; P := HumanP;
+  ActU := -1;
+  Case Cm Of
+    CU_FOUND :
+      If CanFoundAt(P, I, Why) And (U^[K].Mv > 0) Then
+      Begin
+        Cn := FoundCity(P, I);
+        KillUnit(K);
+        SelU := -1;
+        PlaySnd(SN_FOUND);
+        BgDirty := True; MiniDirty := True;
+        If Cn >= 0 Then OpenCity(Cn);
+        Exit;
+      End
+      Else
+      Begin
+        Status(Why); PlaySnd(SN_ERR);
+        Exit;
+      End;
+    CU_FORT : Begin Fortify(K); U^[K].Role := AR_NONE; End;
+    CU_SLEEP : Begin U^[K].Ord := O_SLEEP; U^[K].Role := AR_NONE; End;
+    CU_SKIP : U^[K].Flags := U^[K].Flags Or UFL_DONE;
+    CU_HEAL : Begin U^[K].Ord := O_HEAL; U^[K].Role := AR_NONE; End;
+    CU_WAKE :
+      Begin
+        U^[K].Ord := O_NONE; U^[K].Role := AR_NONE; U^[K].Flags := U^[K].Flags And Not UFL_DONE;
+        PlaySnd(SN_CLICK);
+        Exit;
+      End;
+    CU_EXPLORE :
+      Begin
+        U^[K].Role := AR_EXPLORE; U^[K].Ord := O_NONE; U^[K].OrdT := -1; U^[K].PLen := 0;
+        PrepAi; AiExplore(K);
+      End;
+    CU_AUTO :
+      Begin
+        U^[K].Role := AR_WORK; U^[K].Ord := O_NONE;
+        PrepAi; If U^[K].Alive <> 0 Then AiWorker(K);
+        If (U^[K].Alive <> 0) And (U^[K].Ord = O_SLEEP) Then U^[K].Ord := O_NONE;
+      End;
+    CU_ROAD : StartWork(K, WI_ROAD);
+    CU_RAIL : StartWork(K, WI_RAIL);
+    CU_CHOP : StartWork(K, WI_CHOP);
+    CU_REPAIR : StartWork(K, WI_REPAIR);
+    CU_UPGRADE :
+      Begin
+        UpgradeUnit(K);
+        PlaySnd(SN_COIN);
+        Exit;
+      End;
+    CU_PROMO :
+      Begin
+        OpenDlg(DK_PROMO);
+        Exit;
+      End;
+    CU_PILLAGE :
+      Begin
+        T^[I].Pill := T^[I].Pill Or 1;
+        Inc(Pl[P].Gold, 20);
+        U^[K].Mv := MaxI(0, U^[K].Mv - MV);
+        If T^[I].City >= 0 Then C^[T^[I].City].Dirty := 1;
+        If T^[I].Owner > 0 Then RecalcResources(T^[I].Owner - 1);
+        BgDirty := True;
+        Status('Am'#130'nagement pill'#130' : +20 or.');
+        PlaySnd(SN_COIN);
+        If U^[K].Mv > 0 Then Exit;
+      End;
+    CU_DISBAND :
+      Begin
+        If Ask('Dissoudre cette unit'#130' (' + UName[U^[K].Typ] + ') ?', 'Imperium', MB_YESNO Or MB_QUERY) <> MBID_YES Then Exit;
+        KillUnit(K);
+        SelU := -1;
+      End;
+  Else
+    If (Cm > CU_IMP) And (Cm < CU_IMP + NIMP) Then
+    Begin
+      W := Cm - CU_IMP;
+      If (W = I_FISH) And (U^[K].Typ = U_WORKBOAT) Then
+      Begin
+        T^[I].Imp := I_FISH;
+        RecalcResources(P);
+        If T^[I].City >= 0 Then C^[T^[I].City].Dirty := 1;
+        KillUnit(K);
+        SelU := -1;
+        BgDirty := True;
+        PlaySnd(SN_WORK);
+      End
+      Else StartWork(K, W);
+    End;
+  End;
+  PvU := -2;
+  If Not MyUnit(SelU) Or Not Waiting(SelU) Then SelectNext;
+End;
+
+{ ---- debut et fin du tour du joueur ---- }
+
+Procedure AutoSave;
+Begin
+  If (HumanP < 0) Or (TestMode <> 0) Or (AutoSaveOn = 0) Then Exit;
+  If SaveSlot(3) Then Status('Sauvegarde automatique (emplacement 4).');
+End;
+
+Procedure HumanTurnStart;
+Var K, N, D, M, J : LongInt; Need : Boolean;
+Begin
+  RoundP := -1;
+  If (HumanP < 0) Or (GameOver <> 0) Then
+  Begin
+    If GameOver <> 0 Then OpenDlg(DK_END);
+    Exit;
+  End;
+  { unites automatiques et ordres en cours }
+  Need := False;
+  For K := 0 To NU - 1 Do
+    If MyUnit(K) And ((U^[K].Role = AR_WORK) Or (U^[K].Role = AR_EXPLORE)) Then Need := True;
+  If Need Then
+  Begin
+    PrepAi;
+    For K := 0 To NU - 1 Do
+      If MyUnit(K) Then
+      Begin
+        If U^[K].Role = AR_WORK Then
+        Begin
+          AiWorker(K);
+          If MyUnit(K) And (U^[K].Ord = O_SLEEP) Then U^[K].Ord := O_NONE;
+        End
+        Else If U^[K].Role = AR_EXPLORE Then
+        Begin
+          AiExplore(K);
+          If MyUnit(K) And (U^[K].Role <> AR_EXPLORE) Then Note(HumanP, 'Exploration termin'#130'e.');
+        End;
+      End;
+  End;
+  For K := 0 To NU - 1 Do
+    If MyUnit(K) And (U^[K].Ord = O_GOTO) Then
+      If GotoTile(K, U^[K].OrdT, AIN_LONG) Then U^[K].Ord := O_NONE
+      Else If U^[K].PLen = 0 Then U^[K].Ord := O_NONE;
+  { reveil des unites en veille quand un ennemi approche }
+  For K := 0 To NU - 1 Do
+    If MyUnit(K) And ((U^[K].Ord = O_SLEEP) Or (U^[K].Ord = O_FORT) And (UClass[U^[K].Typ] = UC_CIVIL)) Then
+      For D := 0 To 18 Do
+      Begin
+        J := RingTile(U^[K].Pos, D);
+        If J < 0 Then Continue;
+        M := T^[J].UM;
+        If (M >= 0) And (U^[M].Own <> HumanP) And AtWar(HumanP, U^[M].Own) And Visible(HumanP, J) Then
+        Begin
+          U^[K].Ord := O_NONE;
+          Break;
+        End;
+      End;
+  { recherche : le but choisi d'avance }
+  If (Pl[HumanP].CurTech < 0) And (TechGoal >= 0) Then
+  Begin
+    N := TechToward(HumanP, TechGoal);
+    If N >= 0 Then Pl[HumanP].CurTech := N Else TechGoal := -1;
+  End;
+  SelU := -1;
+  SelectNext;
+  BgDirty := True; MiniDirty := True; PvU := -2;
+  If (Turn > 0) And (Turn Mod 10 = 0) Then AutoSave;
+  If CapturePend >= 0 Then OpenDlg(DK_CAPTURE)
+  Else If NeedTech And (Pl[HumanP].NCity > 0) Then OpenDlg(DK_TECH);
+  AdvCur := -1;
+  AdvCheck(False);
+  EvMet := 0; EvWar := 0; EvBarb := 0;
+  PlaySnd(SN_TURN);
+End;
+
+Procedure EndTurn;
+Var K : LongInt;
+Begin
+  If Not HumanTurn Then Exit;
+  If NeedTech Then
+  Begin
+    OpenDlg(DK_TECH);
+    Exit;
+  End;
+  K := IdleCity;
+  If K >= 0 Then
+  Begin
+    OpenCity(K);
+    CenterOn(C^[K].Pos);
+    Exit;
+  End;
+  SelU := -1; ActU := -1; AnimK := -1; PvU := -2; AdvCur := -1; HoverT := -1;
+  RoundP := 0;
+  PlaySnd(SN_CLICK);
+End;
+
+{ nouvelle partie selon la boite (ou titre : partie de demonstration) }
+Procedure StartGame(Human : Boolean);
+Var Cv, K : LongInt;
+Begin
+  NewCS := -1;
+  If Human Then
+  Begin
+    If NewSel[0] = 0 Then Cv := Rnd(NCIV) Else Cv := NewSel[0] - 1;
+    HumanCiv := Cv;
+    NewGame(NewSel[1], NewSel[2], NewSel[5] + 1, NewSel[3], NewSel[4], Cv, Seed + NowMs);
+    TitleMode := 0;
+  End
+  Else
+  Begin
+    NewGame(1, W_CONTINENTS, 4, 3, 0, -1, Seed);
+    TitleMode := 1;
+  End;
+  SelU := -1; ActU := -1; AnimK := -1; FxN := 0; FtN := 0; PvU := -2; HoverT := -1;
+  CapturePend := -1; TechGoal := -1; AdvShown := 0; AdvCur := -1; TechScroll := 0;
+  BgDirty := True; MiniDirty := True;
+  If HumanP >= 0 Then
+  Begin
+    CenterOn(Pl[HumanP].StartPos);
+    RoundP := -1;
+    PlayerTurn(HumanP);
+    HumanTurnStart;
+    If (GmId < 0) And (FnGmStart <> 0) And (TestMode = 0) Then GmId := DllCall(FnGmStart, Z(GameName), 0, 0, 0);
+    Reported := 0;
+  End
+  Else
+  Begin
+    K := MAXCIV;
+    CenterOn(Pl[0].StartPos);
+    RoundP := 0;
+  End;
+End;
+
+{ ---- textes d'aide ---- }
+
+Procedure HelpPage(N : LongInt);
+Begin
+  LClr;
+  Case N Of
+    0 :
+      Begin
+        LAdd('Imperium est un jeu original de strat'#130'gie 4X au tour par tour : explorer, s'''#130'tendre, ');
+        LAdd('exploiter et conqu'#130'rir. Vous guidez une civilisation de l''Antiquit'#130' '#133' l'''#138're de l''information.'#10#10);
+        LAdd('Fondez des villes avec les colons. Chaque ville exploite les cases autour d''elle (rayon 3) : ');
+        LAdd('nourriture pour grandir, production pour construire, or, science et culture. La culture ');
+        LAdd('agrandit le territoire case par case.'#10#10);
+        LAdd('Les ouvriers am'#130'nagent les cases (fermes, mines, p'#131'turages, plantations, routes). Les ressources ');
+        LAdd('de luxe am'#130'nag'#130'es donnent du bonheur ; les ressources strat'#130'giques (fer, chevaux...) permettent ');
+        LAdd('certaines unit'#130's.');
+      End;
+    1 :
+      Begin
+        LAdd('Les unit'#130's se d'#130'placent sur une grille d''hexagones. For'#136'ts, jungles, collines et rivi'#138'res ');
+        LAdd('co'#150'tent plus de mouvement. Une unit'#130' militaire qui entre pr'#138's d''un ennemi s''arr'#136'te (zone de ');
+        LAdd('contr'#147'le). Une seule unit'#130' militaire et une seule unit'#130' civile par case.'#10#10);
+        LAdd('Combat : les dommages d'#130'pendent du rapport des forces (terrain, fortification, flanc, ');
+        LAdd('promotions, sant'#130'). Les unit'#130's '#133' distance tirent sans riposte. Une ville se d'#130'fend seule, ');
+        LAdd('bombarde les ennemis proches et tombe quand une unit'#130' de m'#136'l'#130'e y entre '#133' z'#130'ro point de vie.'#10#10);
+        LAdd('L''exp'#130'rience donne des promotions. Les unit'#130's p'#130'rim'#130'es s''am'#130'liorent contre de l''or.');
+      End;
+    2 :
+      Begin
+        LAdd('La science d'#130'bloque 74 technologies en huit '#138'res. Le bonheur de l''empire baisse avec le ');
+        LAdd('nombre de villes et d''habitants : temples, ar'#138'nes et luxes le rel'#138'vent. Un bonheur n'#130'gatif ');
+        LAdd('ralentit la croissance ; un exc'#130'dent m'#138'ne aux '#131'ges d''or.'#10#10);
+        LAdd('L''or paie l''entretien des b'#131'timents et des unit'#130's, et permet d''acheter une production. ');
+        LAdd('Des barbares surgissent des campements dans les terres inexplor'#130'es. Les cit'#130's-'#144'tats sont ');
+        LAdd('des peuples ind'#130'pendants.'#10#10);
+        LAdd('Victoire : par domination (garder la seule capitale d''origine) ou aux points '#133' la fin. ');
+        LAdd('Diplomatie, politiques, religion, grands personnages, commerce et autres victoires : bient'#147't.');
+      End;
+  Else
+    Begin
+      LAdd('Souris : clic sur une unit'#130' pour la choisir, clic ou clic droit sur une case pour y aller ');
+      LAdd('ou attaquer, double-clic sur une ville pour l''ouvrir, glisser pour d'#130'placer la carte.'#10#10);
+      LAdd('Entr'#130'e : tour suivant     N : unit'#130' suivante     Fl'#138'ches : d'#130'filer'#10);
+      LAdd('B : fonder une ville     F : fortifier     S : veille     Espace : passer'#10);
+      LAdd('R : route     I : am'#130'nagement     A : ouvrier automatique     E : explorer'#10);
+      LAdd('U : am'#130'liorer     H : soigner     C : centrer     Suppr : dissoudre'#10);
+      LAdd('+ et - : zoom     G : grille     Y : rendements     T : technologies'#10);
+      LAdd('F1 : aide     F2 : enregistrer     F3 : charger     F4 : empire     F5 : villes');
+    End;
+  End;
+End;
+
+Procedure AboutText;
+Begin
+  LClr;
+  LAdd('Imperium'#10'Jeu original de strat'#130'gie 4X au tour par tour pour OS2-Zero.'#10#10);
+  LAdd('Carte hexagonale g'#130'n'#130'r'#130'e (sept types de mondes), quinze civilisations, cit'#130's-'#144'tats, ');
+  LAdd('barbares, 72 unit'#130's dessin'#130'es en escouades de figurines, navires gr'#130'ement'#130's, villes qui ');
+  LAdd('changent avec les '#138'res, intelligence artificielle.'#10#10);
+  LAdd('Sylvain Maltais (support@gladir.com)'#10'https://www.gladir.com/os2-0');
+End;
+
+Procedure SoonText(S : String);
+Begin
+  LClr;
+  LAdd(S + ' : cette partie du jeu arrive dans une prochaine version d''Imperium.'#10#10);
+  LAdd('Les donn'#130'es sont d'#130'j'#133' pr'#130'vues dans la partie (politiques, religion, grands personnages, ');
+  LAdd('routes commerciales, influence aupr'#138's des cit'#130's-'#144'tats).');
+End;
+
+{ ---- dessin de la boite ouverte ---- }
+
+Procedure DrawDialog;
+Begin
+  Case DlgK Of
+    DK_NEW : DrawNewGame;
+    DK_CITY : DrawCity;
+    DK_TECH : DrawTech;
+    DK_CAPTURE : DrawCapture;
+    DK_PROMO : DrawPromo;
+    DK_SAVE : DrawSlots(True);
+    DK_LOAD : DrawSlots(False);
+    DK_CIVS : DrawCivs;
+    DK_CITIES : DrawCities;
+    DK_END : DrawEnd;
+    DK_HELP : Begin HelpPage(DlgPage); DrawTextBox('R'#138'gles d''Imperium (' + IStr(DlgPage + 1) + '/4)', 600, 360); End;
+    DK_ABOUT : Begin AboutText; DrawTextBox(#133' propos d''Imperium', 520, 280); End;
+    DK_SOON : DrawTextBox('Bient'#147't', 480, 220);
+    DK_UNITS : DrawGallery;
+  End;
+End;
+
+Procedure DlgClick(X, Y : LongInt; Right : Boolean);
+Var B, K, Cn, P : LongInt;
+Begin
+  B := BtHit(X, Y);
+  If Right And (DlgK = DK_CITY) And (B >= B_LIST) And (B < B_LIST + 160) Then
+  Begin
+    Cn := DlgArg; K := B - B_LIST;
+    For P := 0 To 3 Do
+      If C^[Cn].QK[P] = 0 Then
+      Begin
+        C^[Cn].QK[P] := ChK[K]; C^[Cn].QI[P] := ChI[K];
+        If C^[Cn].BuildK = BK_NONE Then NextInQueue(Cn);
+        PlaySnd(SN_CLICK);
+        Exit;
+      End;
+    Exit;
+  End;
+  If Right Then
+  Begin
+    If DlgK <> DK_NEW Then CloseDlg;
+    Exit;
+  End;
+  If B = 0 Then Exit;
+  If (B = B_CLOSE) Or (B = B_CANCEL) Then
+  Begin
+    If (DlgK = DK_CAPTURE) Then Exit;
+    CloseDlg;
+    Exit;
+  End;
+  Case DlgK Of
+    DK_NEW :
+      If B = B_OK Then
+      Begin
+        DlgK := DK_NONE;
+        StartGame(True);
+      End
+      Else If (B >= B_DEC) And (B < B_DEC + 6) Then
+      Begin
+        K := B - B_DEC;
+        Case K Of
+          0 : NewSel[0] := (NewSel[0] + NCIV) Mod (NCIV + 1);
+          1 : NewSel[1] := (NewSel[1] + NSIZE - 1) Mod NSIZE;
+          2 : NewSel[2] := (NewSel[2] + NWORLD - 1) Mod NWORLD;
+          3 : NewSel[3] := (NewSel[3] + NDIFF - 1) Mod NDIFF;
+          4 : NewSel[4] := (NewSel[4] + NSPEED - 1) Mod NSPEED;
+          5 : NewSel[5] := MaxI(1, NewSel[5] - 1);
+        End;
+        If K = 1 Then NewSel[5] := SizeCiv[NewSel[1]] - 1;
+        PlaySnd(SN_CLICK);
+      End
+      Else If (B >= B_INC) And (B < B_INC + 6) Then
+      Begin
+        K := B - B_INC;
+        Case K Of
+          0 : NewSel[0] := (NewSel[0] + 1) Mod (NCIV + 1);
+          1 : NewSel[1] := (NewSel[1] + 1) Mod NSIZE;
+          2 : NewSel[2] := (NewSel[2] + 1) Mod NWORLD;
+          3 : NewSel[3] := (NewSel[3] + 1) Mod NDIFF;
+          4 : NewSel[4] := (NewSel[4] + 1) Mod NSPEED;
+          5 : NewSel[5] := MinI(NewMaxOpp, NewSel[5] + 1);
+        End;
+        If K = 1 Then NewSel[5] := SizeCiv[NewSel[1]] - 1;
+        PlaySnd(SN_CLICK);
+      End;
+    DK_CITY :
+      Begin
+        Cn := DlgArg;
+        If B = B_OK Then CloseDlg
+        Else If B = B_PREV Then Begin DlgArg := CityStep(Cn, -1); DlgTop := 0; CenterOn(C^[DlgArg].Pos); End
+        Else If B = B_NEXT Then Begin DlgArg := CityStep(Cn, 1); DlgTop := 0; CenterOn(C^[DlgArg].Pos); End
+        Else If B = B_BUY Then BuyNow(Cn)
+        Else If B = B_UP Then DlgTop := MaxI(0, DlgTop - 4)
+        Else If B = B_DOWN Then DlgTop := DlgTop + 4
+        Else If B = B_FOCUS Then
+        Begin
+          C^[Cn].Focus := (C^[Cn].Focus + 1) Mod 5;
+          AutoAssign(Cn); CityYields(Cn);
+          PlaySnd(SN_CLICK);
+        End
+        Else If (B >= B_QUEUE) And (B < B_QUEUE + 4) Then
+        Begin
+          For P := B - B_QUEUE To 2 Do
+          Begin
+            C^[Cn].QK[P] := C^[Cn].QK[P + 1]; C^[Cn].QI[P] := C^[Cn].QI[P + 1];
+          End;
+          C^[Cn].QK[3] := 0;
+        End
+        Else If (B >= B_TILE) And (B <= B_TILE + 36) Then ToggleWork(Cn, B - B_TILE)
+        Else If (B >= B_LIST) And (B < B_LIST + 160) Then
+        Begin
+          K := B - B_LIST;
+          If (C^[Cn].Flags And CF_PUPPET) <> 0 Then
+          Begin
+            Status('Une marionnette choisit seule sa production.');
+            Exit;
+          End;
+          SetBuild(Cn, ChK[K], ChI[K]);
+          EvCity := 0;
+          PlaySnd(SN_CLICK);
+        End;
+      End;
+    DK_TECH :
+      If B = B_OK Then CloseDlg
+      Else If B = B_LEFT Then Dec(TechScroll)
+      Else If B = B_RIGHT Then Inc(TechScroll)
+      Else If (B >= B_LIST) And (B < B_LIST + NTECH) Then
+      Begin
+        PickTech(B - B_LIST);
+        If Not NeedTech Then CloseDlg;
+      End;
+    DK_CAPTURE :
+      Begin
+        Cn := CapturePend;
+        If (Cn >= 0) And (C^[Cn].Alive <> 0) Then
+        Begin
+          If B = B_ANNEX Then C^[Cn].Flags := C^[Cn].Flags And Not CF_PUPPET
+          Else If B = B_PUPPET Then C^[Cn].Flags := C^[Cn].Flags Or CF_PUPPET
+          Else If B = B_RAZE Then C^[Cn].Flags := C^[Cn].Flags Or CF_RAZE;
+          CalcHappiness(HumanP);
+        End;
+        CapturePend := -1;
+        DlgK := DK_NONE;
+        BgDirty := True;
+      End;
+    DK_PROMO :
+      If B = B_OK Then CloseDlg
+      Else If (B >= B_LIST) And (B < B_LIST + NPROMO) And MyUnit(SelU) Then
+      Begin
+        ApplyPromo(SelU, B - B_LIST);
+        PlaySnd(SN_PROMO);
+        CloseDlg;
+      End;
+    DK_SAVE, DK_LOAD :
+      If (B >= B_LIST) And (B < B_LIST + 4) Then
+      Begin
+        K := B - B_LIST;
+        If DlgK = DK_SAVE Then
+        Begin
+          CloseDlg;
+          If SaveSlot(K) Then
+          Begin
+            Status('Partie enregistr'#130'e (emplacement ' + IStr(K + 1) + ').'); PlaySnd(SN_BUILD);
+          End
+          Else Begin Status('Impossible d''enregistrer IMPERIUM.SAV.'); PlaySnd(SN_ERR); End;
+        End
+        Else
+        Begin
+          CloseDlg;
+          If LoadSlot(K) Then
+          Begin
+            SelU := -1; ActU := -1; AnimK := -1; FxN := 0; FtN := 0; PvU := -2; TitleMode := 0; AdvCur := -1;
+            If HumanP >= 0 Then
+            Begin
+              CenterOn(Pl[HumanP].StartPos);
+              For P := 0 To NC - 1 Do
+                If (C^[P].Alive <> 0) And (C^[P].Own = HumanP) And ((C^[P].Flags And CF_CAPITAL) <> 0) Then CenterOn(C^[P].Pos);
+              SelectNext;
+            End
+            Else RoundP := 0;
+            BgDirty := True; MiniDirty := True;
+            Status('Partie charg'#130'e (emplacement ' + IStr(K + 1) + ').');
+            PlaySnd(SN_BUILD);
+          End
+          Else
+          Begin
+            Status('Impossible de lire cet emplacement.');
+            PlaySnd(SN_ERR);
+            If Not GameReady Then StartGame(False);
+          End;
+        End;
+      End;
+    DK_CIVS :
+      If B = B_OK Then CloseDlg
+      Else If (B >= B_WAR) And (B < B_WAR + MAXPL) Then
+      Begin
+        K := B - B_WAR;
+        If Ask('D'#130'clarer la guerre '#133' ' + PlName(K) + ' ?', 'Imperium', MB_YESNO Or MB_QUERY) = MBID_YES Then
+        Begin
+          DeclareWar(HumanP, K);
+          PlaySnd(SN_WAR);
+        End;
+      End
+      Else If (B >= B_PEACE) And (B < B_PEACE + MAXPL) Then
+      Begin
+        K := B - B_PEACE;
+        { l'IA accepte si la guerre lui coute ou si elle est plus faible }
+        If (MilStrength(K) * 10 < MilStrength(HumanP) * 12) Or (Rel^[K, HumanP].Turns > 25) Then
+        Begin
+          MakePeace(HumanP, K);
+          Note(HumanP, PlName(K) + ' accepte la paix.');
+          Status(PlName(K) + ' accepte la paix.');
+        End
+        Else Status(PlName(K) + ' refuse la paix pour le moment.');
+      End;
+    DK_CITIES :
+      If B = B_OK Then CloseDlg
+      Else If (B >= B_LIST) And (B < B_LIST + MAXC) Then
+      Begin
+        K := B - B_LIST;
+        CenterOn(C^[K].Pos);
+        OpenCity(K);
+      End;
+    DK_END :
+      If B = B_NEWG Then Begin DlgK := DK_NEW; End
+      Else If B = B_WATCH Then
+      Begin
+        CloseDlg;
+        If HumanP >= 0 Then GameOver := 0;
+        HumanP := -1; RoundP := 0;
+        BgDirty := True; MiniDirty := True;
+      End
+      Else If B = B_QUIT Then Dummy := WinPostMsg(Frame, WM_CLOSE, 0, 0);
+    DK_HELP :
+      If B = B_OK Then CloseDlg
+      Else If B = B_PREV Then DlgPage := MaxI(0, DlgPage - 1)
+      Else If B = B_NEXT Then DlgPage := MinI(3, DlgPage + 1);
+    DK_UNITS :
+      If B = B_OK Then CloseDlg
+      Else If B = B_PREV Then DlgPage := MaxI(0, DlgPage - 1)
+      Else If B = B_NEXT Then Inc(DlgPage)
+      Else If B = B_SEL Then Begin DlgArg := 1 - DlgArg; DlgPage := 0; End;
+  Else
+    If B = B_OK Then CloseDlg;
+  End;
+End;
+
+{ ==================================================================== }
+{ Partie 26 : image complete, souris, clavier, menus, fenetre PM         }
+{ ==================================================================== }
+
+Const
+  CM_MINITOG = 208;
+
+Var
+  MenuT : Array[0..4095] Of Byte;
+  MenuLen, MDepth : LongInt;
+  MStk, MCnt : Array[0..7] Of LongInt;
+
+Procedure Resize(W, H : LongInt);
+Begin
+  CW := Clamp(W, 160, MaxVW); CH := Clamp(H, 160, MaxVH);
+  ScrW := (CW + 3) And Not 3; ScrH := CH;
+  HdrInit(LongInt(@BmiV), ScrW, ScrH);
+  MapTop := TopH; MapBot := ScrH;
+  If GameReady Then ClampView;
+  BgDirty := True; PrvOk := 0;
+End;
+
+Procedure SetZoom(Z : LongInt);
+Var I : LongInt;
+Begin
+  Z := Clamp(Z, 0, NZOOM - 1);
+  If Z = Zoom Then Exit;
+  I := ScreenTile(CW Div 2, (MapTop + MapBot) Div 2);
+  Zoom := Z;
+  If I >= 0 Then CenterOn(I) Else ClampView;
+  BgDirty := True; PvU := -2;
+End;
+
+{ rendements sur la carte (touche Y) }
+Procedure DrawYields;
+Var R, C2, R0, R1, C0, C1, I, Sx, Sy, W, H, Rr, F, Pr, G, Sc, Cu, Fa, N : LongInt;
+Begin
+  W := ZW[Zoom]; H := ZH[Zoom]; Rr := ZR[Zoom];
+  R0 := MaxI(0, (ViewY - H) Div Rr - 1);
+  R1 := MinI(MapH - 1, (ViewY + (MapBot - MapTop) + H) Div Rr + 1);
+  C0 := ViewX Div W - 1; C1 := (ViewX + ScrW) Div W + 1;
+  SetClip(0, MapTop, CW - 1, MapBot - 1);
+  For R := R0 To R1 Do
+    For C2 := C0 To C1 Do
+    Begin
+      I := R * MapW + ((C2 Mod MapW) + MapW) Mod MapW;
+      If Not Explored(HumanP, I) Then Continue;
+      Sx := C2 * W + (R And 1) * (W Div 2) + W Div 2 - ViewX;
+      Sy := R * Rr + H Div 2 - ViewY + MapTop;
+      TileYield(I, MaxI(0, HumanP), F, Pr, G, Sc, Cu, Fa);
+      For N := 0 To MinI(F, 5) - 1 Do Begin Rect(Sx - 10 + N * 4, Sy + 6, Sx - 8 + N * 4, Sy + 8, C_BLACK); Rect(Sx - 10 + N * 4, Sy + 6, Sx - 9 + N * 4, Sy + 7, Col(R_GREEN, 6)); End;
+      For N := 0 To MinI(Pr, 5) - 1 Do Begin Rect(Sx - 10 + N * 4, Sy + 10, Sx - 8 + N * 4, Sy + 12, C_BLACK); Rect(Sx - 10 + N * 4, Sy + 10, Sx - 9 + N * 4, Sy + 11, Col(R_ORANGE, 6)); End;
+      For N := 0 To MinI(G, 5) - 1 Do Begin Rect(Sx - 10 + N * 4, Sy + 14, Sx - 8 + N * 4, Sy + 16, C_BLACK); Rect(Sx - 10 + N * 4, Sy + 14, Sx - 9 + N * 4, Sy + 15, Col(R_GOLD, 7)); End;
+    End;
+  NoClip;
+End;
+
+Procedure RenderAll;
+Begin
+  BtN := 0; DlgX := 0; DlgY := 0;
+  If (Scr = Nil) Or (Bg = Nil) Then Exit;
+  If Not GameReady Then
+  Begin
+    Target(Scr, ScrW, ScrH, 1);
+    Rect(0, 0, ScrW - 1, ScrH - 1, C_DGRAY);
+    If DlgK <> DK_NONE Then DrawDialog;
+    Exit;
+  End;
+  If SightDirty <> 0 Then
+  Begin
+    BgDirty := True; MiniDirty := True; SightDirty := 0;
+  End;
+  If BgDirty Then RenderBg;
+  Move(Bg^[0], Scr^[0], ScrW * ScrH);
+  Target(Scr, ScrW, ScrH, 1);
+  NoClip;
+  DrawMapUnits;
+  If YieldOn Then DrawYields;
+  DrawPreview;
+  DrawFx;
+  NoClip;
+  DrawTopBar;
+  DrawNotes;
+  DrawUnitPanel;
+  DrawMiniMap;
+  DrawAdvisor;
+  DrawTileTip;
+  If DlgK <> DK_NONE Then
+  Begin
+    BtN := 0;
+    DrawDialog;
+  End;
+  Inc(Frames);
+End;
+
+{ copie dans la fenetre : seules les bandes qui ont change }
+Procedure Blit(H : LongInt);
+Var P : Array[0..7] Of LongInt;
+Begin
+  P[0] := 0; P[1] := 0; P[2] := CW; P[3] := CH;
+  P[4] := 0; P[5] := 0; P[6] := CW; P[7] := CH;
+  Dummy := GpiDrawBits(H, LongInt(Scr), LongInt(@BmiV), 4, LongInt(@P), $CC, 0);
+  If PrvB <> Nil Then Move(Scr^[0], PrvB^[0], ScrW * ScrH);
+  PrvOk := 1;
+End;
+
+Procedure BlitDiff(H : LongInt);
+Var P : Array[0..7] Of LongInt; W4, Y0, Y1, R, O, Xa, Xb, Bx1, Bx2 : LongInt; Sl, Pl2 : PLA;
+Begin
+  If (PrvB = Nil) Or (PrvOk = 0) Then
+  Begin
+    Blit(H);
+    Exit;
+  End;
+  Sl := PLA(Scr); Pl2 := PLA(PrvB);
+  W4 := ScrW Div 4;
+  Y0 := 0;
+  While Y0 < CH Do
+  Begin
+    Y1 := MinI(CH, Y0 + 16);
+    Bx1 := W4; Bx2 := -1;
+    For R := Y0 To Y1 - 1 Do
+    Begin
+      O := R * W4;
+      Xa := 0;
+      While (Xa < W4) And (Sl^[O + Xa] = Pl2^[O + Xa]) Do Inc(Xa);
+      If Xa < W4 Then
+      Begin
+        Xb := W4 - 1;
+        While Sl^[O + Xb] = Pl2^[O + Xb] Do Dec(Xb);
+        If Xa < Bx1 Then Bx1 := Xa;
+        If Xb > Bx2 Then Bx2 := Xb;
+        Move(Sl^[O + Xa], Pl2^[O + Xa], (Xb - Xa + 1) * 4);
+      End;
+    End;
+    If Bx2 >= 0 Then
+    Begin
+      P[0] := Bx1 * 4; P[1] := Y0; P[2] := MinI(CW, Bx2 * 4 + 4); P[3] := Y1;
+      P[4] := P[0]; P[5] := Y0; P[6] := P[2]; P[7] := Y1;
+      If P[2] > P[0] Then Dummy := GpiDrawBits(H, LongInt(Scr), LongInt(@BmiV), 4, LongInt(@P), $CC, 0);
+    End;
+    Y0 := Y1;
+  End;
+End;
+
+Procedure PaintAll(H : LongInt);
+Begin
+  Hps := WinBeginPaint(H, 0, 0);
+  RenderAll;
+  Blit(Hps);
+  Dummy := WinEndPaint(Hps);
+  PrvOk := 0;
+End;
+
+{ ---- souris ---- }
+
+Function OverUi(X, Y : LongInt) : Boolean;
+Begin
+  OverUi := True;
+  If Y < MapTop Then Exit;
+  If BtHit(X, Y) <> 0 Then Exit;
+  If MyUnit(SelU) And (X < PNW) And (Y >= CH - PNH) Then Exit;
+  If (MiniOn <> 0) And (X >= MiniX - 4) And (Y >= MiniY - 36) Then Exit;
+  If (AdvCur >= 0) And (X >= CW - 384) And (Y < TopH + 180) Then Exit;
+  OverUi := False;
+End;
+
+Procedure MiniGo(X, Y : LongInt);
+Var Tx, Ty : LongInt;
+Begin
+  Tx := Clamp((X - MiniX) * MapW Div MaxI(1, MiniW), 0, MapW - 1);
+  Ty := Clamp((Y - MiniY) * MapH Div MaxI(1, MiniH), 0, MapH - 1);
+  CenterOn(Ty * MapW + Tx);
+End;
+
+Procedure MouseMove(Mp1 : LongInt);
+Var X, Y, Ht : LongInt;
+Begin
+  X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
+  If (X <> MsX) Or (Y <> MsY) Then MsT := NowMs;
+  MsX := X; MsY := Y; MsIn := 1;
+  If DlgK <> DK_NONE Then Exit;
+  If MiniDrag <> 0 Then
+  Begin
+    MiniGo(X, Y);
+    Exit;
+  End;
+  If LDown <> 0 Then
+  Begin
+    If (AbsI(X - LDX) + AbsI(Y - LDY)) > 5 Then LMoved := 1;
+    If LMoved <> 0 Then
+    Begin
+      ViewX := DragVX - (X - LDX); ViewY := DragVY - (Y - LDY);
+      ClampView;
+      BgDirty := True;
+    End;
+    Exit;
+  End;
+  If GameReady And Not OverUi(X, Y) Then Ht := ScreenTile(X, Y) Else Ht := -1;
+  If Ht <> HoverT Then
+  Begin
+    HoverT := Ht;
+    UpdatePreview;
+  End;
+End;
+
+Procedure MapClick(X, Y : LongInt);
+Var I, M, Cc, Cn : LongInt; OwnM, OwnC : Boolean;
+Begin
+  I := ScreenTile(X, Y);
+  If (I < 0) Or Not GameReady Then Exit;
+  If HumanP < 0 Then
+  Begin
+    CenterOn(I);
+    Exit;
+  End;
+  M := T^[I].UM; Cc := T^[I].UC;
+  OwnM := MyUnit(M); OwnC := MyUnit(Cc);
+  Cn := -1;
+  If ((T^[I].Flags And TF_CITY) <> 0) Then Cn := T^[I].City;
+  If (Cn >= 0) And (C^[Cn].Own = HumanP) Then
+    If (Not OwnM And Not OwnC) Or (MyUnit(SelU) And (U^[SelU].Pos = I)) Then
+    Begin
+      OpenCity(Cn);
+      Exit;
+    End;
+  If OwnM Or OwnC Then
+  Begin
+    If OwnM And OwnC And (SelU = M) Then SelU := Cc
+    Else If OwnM Then SelU := M
+    Else SelU := Cc;
+    PvU := -2; ActU := -1;
+    PlaySnd(SN_CLICK);
+    Exit;
+  End;
+  If MyUnit(SelU) And HumanTurn Then
+  Begin
+    OrderTo(SelU, I);
+    Exit;
+  End;
+  If Cn >= 0 Then Status(C^[Cn].Name + ' (' + PlName(C^[Cn].Own) + '), ' + IStr(C^[Cn].Pop) + ' habitants, force ' + IStr(CityStrength(Cn)));
+End;
+
+Procedure Command(Cm : LongInt); Forward;
+
+Procedure MouseDown(Mp1 : LongInt);
+Var X, Y, B : LongInt;
+Begin
+  X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
+  MouseMove(Mp1);
+  If DlgK <> DK_NONE Then
+  Begin
+    DlgClick(X, Y, False);
+    Exit;
+  End;
+  B := BtHit(X, Y);
+  If B = CM_MINI Then
+  Begin
+    MiniDrag := 1;
+    MiniGo(X, Y);
+    Exit;
+  End;
+  If B <> 0 Then
+  Begin
+    Command(B);
+    Exit;
+  End;
+  If Y >= MapTop Then
+  Begin
+    LDown := 1; LDX := X; LDY := Y; LMoved := 0; DragVX := ViewX; DragVY := ViewY;
+  End;
+End;
+
+Procedure MouseUp(Mp1 : LongInt);
+Var X, Y : LongInt;
+Begin
+  X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
+  MiniDrag := 0;
+  If LDown <> 0 Then
+  Begin
+    LDown := 0;
+    If LMoved = 0 Then MapClick(X, Y);
+  End;
+End;
+
+Procedure MouseRight(Mp1 : LongInt);
+Var X, Y, I : LongInt;
+Begin
+  X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
+  If DlgK <> DK_NONE Then
+  Begin
+    DlgClick(X, Y, True);
+    Exit;
+  End;
+  If OverUi(X, Y) Then Exit;
+  I := ScreenTile(X, Y);
+  If MyUnit(SelU) And (I >= 0) Then OrderTo(SelU, I);
+End;
+
+Procedure MouseDbl(Mp1 : LongInt);
+Var X, Y, I : LongInt;
+Begin
+  X := S16(Lo16(Mp1)); Y := CH - 1 - S16(Hi16(Mp1));
+  If (DlgK <> DK_NONE) Or OverUi(X, Y) Or Not GameReady Then Exit;
+  I := ScreenTile(X, Y);
+  If (I >= 0) And ((T^[I].Flags And TF_CITY) <> 0) Then OpenCity(T^[I].City);
+End;
+
+{ ---- menus ---- }
+
+Procedure SetMark(Id : LongInt; On : Boolean);
+Var M : LongInt;
+Begin
+  If Frame = 0 Then Exit;
+  M := WinWindowFromID(Frame, $8005);
+  If M = 0 Then Exit;
+  If On Then Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16))
+  Else Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED);
+End;
+
+Procedure SetMarks;
+Begin
+  SetMark(CM_SOUND, SoundOn <> 0); SetMark(CM_ADVON, AdvOn <> 0); SetMark(CM_EDGE, EdgeOn <> 0);
+  SetMark(CM_FASTAI, FastAI <> 0); SetMark(CM_GRID, GridOn); SetMark(CM_YIELD, YieldOn); SetMark(CM_RES, ResOn);
+  SetMark(CM_AUTO, AutoAll <> 0); SetMark(CM_MINITOG, MiniOn <> 0);
+End;
+
+Procedure MB(V : LongInt);
+Begin
+  MenuT[MenuLen] := V And 255;
+  Inc(MenuLen);
+End;
+
+Procedure MWd(V : LongInt);
+Begin
+  MB(V And 255); MB((V Shr 8) And 255);
+End;
+
+Procedure MenuOpen;
+Begin
+  MStk[MDepth] := MenuLen; MCnt[MDepth] := 0;
+  Inc(MDepth);
+  MWd(0); MWd(0); MWd(0);
+End;
+
+Procedure MenuClose;
+Var H : LongInt;
+Begin
+  Dec(MDepth);
+  H := MStk[MDepth];
+  WrW(LongInt(@MenuT) + H, MenuLen - H);
+  WrW(LongInt(@MenuT) + H + 4, MCnt[MDepth]);
+End;
+
+Procedure MItem(Style_, Attr, Id : LongInt; S : String);
+Var K : LongInt;
+Begin
+  If MDepth > 0 Then Inc(MCnt[MDepth - 1]);
+  MWd(Style_); MWd(Attr); MWd(Id);
+  If (Style_ And MIS_SEPARATOR) = 0 Then
+  Begin
+    For K := 1 To Length(S) Do MB(Ord(S[K]));
+    MB(0);
+  End;
+End;
+
+Procedure MSep;
+Begin
+  MItem(MIS_SEPARATOR, 0, 0, '');
+End;
+
+Procedure BuildMenu;
+Var Dis : LongInt;
+Begin
+  MenuLen := 0; MDepth := 0;
+  MenuOpen;
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1001, '~Fichier');
+  MenuOpen;
+  MItem(MIS_TEXT, 0, CM_NEW, '~Nouvelle partie...');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_SAVE, '~Enregistrer...' + #9 + 'F2');
+  MItem(MIS_TEXT, 0, CM_LOAD, '~Charger...' + #9 + 'F3');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_QUIT, '~Quitter');
+  MenuClose;
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1002, '~Partie');
+  MenuOpen;
+  MItem(MIS_TEXT, 0, CM_ENDTURN, '~Tour suivant' + #9 + 'Entr'#130'e');
+  MItem(MIS_TEXT, 0, CM_NEXTU, '~Unit'#130' suivante' + #9 + 'N');
+  MItem(MIS_TEXT, 0, CM_CITYSCR, '~Ville choisie...');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_AUTO, 'Mode ~automatique (l''IA joue)');
+  MenuClose;
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1003, 'A~ffichage');
+  MenuOpen;
+  MItem(MIS_TEXT, 0, CM_ZIN, '~Rapprocher' + #9 + '+');
+  MItem(MIS_TEXT, 0, CM_ZOUT, '~'#144'loigner' + #9 + '-');
+  MItem(MIS_TEXT, 0, CM_CAPITAL, '~Capitale' + #9 + 'D'#130'but');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_GRID, '~Grille' + #9 + 'G');
+  MItem(MIS_TEXT, 0, CM_YIELD, 'Re~ndements' + #9 + 'Y');
+  MItem(MIS_TEXT, 0, CM_RES, 'Ressou~rces');
+  MItem(MIS_TEXT, 0, CM_MINITOG, '~Minicarte');
+  MenuClose;
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1004, '~Civilisation');
+  MenuOpen;
+  MItem(MIS_TEXT, 0, CM_TECH, '~Technologies...' + #9 + 'T');
+  MItem(MIS_TEXT, 0, CM_CITIES, '~Villes...' + #9 + 'F5');
+  MItem(MIS_TEXT, 0, CM_CIVS, '~Empire et relations...' + #9 + 'F4');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_DIPLO, '~Diplomatie (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_POLICY, '~Politiques sociales (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_RELIG, '~Religion (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_GREAT, '~Grands personnages (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_TRADE, 'Routes ~commerciales (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_WONDERS, '~Merveilles (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_VICT, 'Vict~oires (bient'#147't)');
+  MenuClose;
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1005, '~Options');
+  MenuOpen;
+  MItem(MIS_TEXT, 0, CM_SOUND, '~Sons');
+  MItem(MIS_TEXT, 0, CM_ADVON, '~Assistant');
+  MItem(MIS_TEXT, 0, CM_EDGE, 'D'#130'filement par les ~bords');
+  MItem(MIS_TEXT, 0, CM_FASTAI, 'Tours de l''IA ~rapides');
+  MenuClose;
+  MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1006, 'A~ide');
+  MenuOpen;
+  MItem(MIS_TEXT, 0, CM_RULES, '~R'#138'gles' + #9 + 'F1');
+  MItem(MIS_TEXT, 0, CM_KEYS, '~Touches');
+  MItem(MIS_TEXT, 0, CM_TIP, '~Conseil du moment');
+  MItem(MIS_TEXT, 0, CM_UNITS, '~Galerie des unit'#130's' + #9 + 'F6');
+  MSep;
+  MItem(MIS_TEXT, 0, CM_ABOUT, #133' ~propos d''Imperium');
+  MenuClose;
+  MenuClose;
+  Dis := 0;
+End;
+
+Procedure Soon(S : String);
+Begin
+  SoonText(S);
+  OpenDlg(DK_SOON);
+End;
+
+Procedure Command(Cm : LongInt);
+Var K : LongInt;
+Begin
+  If (Cm >= CU_FOUND) And (Cm < CM_NOTE) Then
+  Begin
+    UnitCmd(Cm);
+    Exit;
+  End;
+  If (Cm >= CM_NOTE) And (Cm < CM_NOTE + 32) Then
+  Begin
+    K := Cm - CM_NOTE;
+    If NoteP[K] >= 0 Then CenterOn(NoteP[K]);
+    Exit;
+  End;
+  Case Cm Of
+    CM_NEW : OpenDlg(DK_NEW);
+    CM_SAVE :
+      If HumanP >= 0 Then OpenDlg(DK_SAVE) Else Status('Aucune partie '#133' enregistrer : commencez une partie.');
+    CM_LOAD : OpenDlg(DK_LOAD);
+    CM_QUIT : Dummy := WinPostMsg(Frame, WM_CLOSE, 0, 0);
+    CM_ENDTURN :
+      If DlgK = DK_NONE Then
+      Begin
+        If NeedTech Or (IdleCity >= 0) Then EndTurn
+        Else If NextUnit(SelU) >= 0 Then SelectNext
+        Else EndTurn;
+      End;
+    CM_NEXTU : SelectNext;
+    CM_CITYSCR :
+      If MyUnit(SelU) And ((T^[U^[SelU].Pos].Flags And TF_CITY) <> 0) Then OpenCity(T^[U^[SelU].Pos].City)
+      Else If (HumanP >= 0) And (Pl[HumanP].Capital >= 0) Then OpenCity(Pl[HumanP].Capital);
+    CM_AUTO :
+      If HumanP >= 0 Then
+      Begin
+        AutoAll := 1 - AutoAll;
+        If (AutoAll <> 0) And (RoundP < 0) Then RoundP := 0;
+        SelU := -1;
+      End;
+    CM_ZIN : SetZoom(Zoom + 1);
+    CM_ZOUT : SetZoom(Zoom - 1);
+    CM_CAPITAL :
+      If (HumanP >= 0) And (Pl[HumanP].Capital >= 0) Then CenterOn(C^[Pl[HumanP].Capital].Pos);
+    CM_GRID : Begin GridOn := Not GridOn; BgDirty := True; End;
+    CM_YIELD : YieldOn := Not YieldOn;
+    CM_RES : Begin ResOn := Not ResOn; BgDirty := True; End;
+    CM_MINITOG : MiniOn := 1 - MiniOn;
+    CM_TECH : If HumanP >= 0 Then OpenDlg(DK_TECH);
+    CM_TOPSCI : If HumanP >= 0 Then OpenDlg(DK_TECH);
+    CM_CITIES : If HumanP >= 0 Then OpenDlg(DK_CITIES);
+    CM_CIVS, CM_TOPGOLD : If HumanP >= 0 Then OpenDlg(DK_CIVS);
+    CM_DIPLO : Soon('La diplomatie avec les dirigeants');
+    CM_POLICY : Soon('Les politiques sociales et les id'#130'ologies');
+    CM_RELIG : Soon('La religion (panth'#130'ons, croyances)');
+    CM_GREAT : Soon('Les grands personnages');
+    CM_TRADE : Soon('Les routes commerciales');
+    CM_WONDERS : Soon('La liste des merveilles');
+    CM_VICT : Soon('Les victoires scientifique, culturelle et diplomatique');
+    CM_SOUND : SoundOn := 1 - SoundOn;
+    CM_ADVON : Begin AdvOn := 1 - AdvOn; If AdvOn = 0 Then AdvCur := -1; End;
+    CM_EDGE : EdgeOn := 1 - EdgeOn;
+    CM_FASTAI : FastAI := 1 - FastAI;
+    CM_RULES : OpenDlg(DK_HELP);
+    CM_KEYS : Begin OpenDlg(DK_HELP); DlgPage := 3; End;
+    CM_TIP : Begin AdvCur := -1; AdvCheck(True); End;
+    CM_ABOUT : OpenDlg(DK_ABOUT);
+    CM_UNITS : Begin OpenDlg(DK_UNITS); DlgArg := 0; End;
+    CM_ADVOK : AdvCur := -1;
+    CM_ADVHIDE :
+      Begin
+        If AdvCur >= 0 Then AdvMask := AdvMask Or (1 Shl AdvCur);
+        AdvCur := -1;
+        SaveCfg;
+      End;
+  End;
+  SetMarks;
+End;
+
+{ ---- clavier ---- }
+
+Function DirKey(Fl, Vk : LongInt) : LongInt;
+Begin
+  DirKey := -1;
+  If (Fl And KC_VIRTUALKEY) = 0 Then Exit;
+  Case Vk Of
+    VK_LEFT : DirKey := 0;
+    VK_RIGHT : DirKey := 1;
+    VK_UP : DirKey := 2;
+    VK_DOWN : DirKey := 3;
+  End;
+End;
+
+Function KeyChar(Mp1, Mp2 : LongInt) : Boolean;
+Var Fl, Ch, Vk, D : LongInt;
+Begin
+  KeyChar := True;
+  Fl := Lo16(Mp1); Ch := Lo16(Mp2) And 255; Vk := Hi16(Mp2);
+  D := DirKey(Fl, Vk);
+  If (Fl And KC_KEYUP) <> 0 Then
+  Begin
+    KeyChar := False;
+    If D >= 0 Then KeyT[D] := 0;
+    Exit;
+  End;
+  If (Fl And (KC_CTRL Or KC_ALT)) <> 0 Then
+  Begin
+    KeyChar := False;
+    Exit;
+  End;
+  If DlgK <> DK_NONE Then
+  Begin
+    If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then
+    Begin
+      If (DlgK <> DK_CAPTURE) And Not ((DlgK = DK_NEW) And Not GameReady) Then CloseDlg;
+    End
+    Else If ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
+    Begin
+      If DlgK = DK_NEW Then Begin DlgK := DK_NONE; StartGame(True); End
+      Else If DlgK <> DK_CAPTURE Then CloseDlg;
+    End
+    Else If DlgK = DK_TECH Then
+    Begin
+      If D = 0 Then Dec(TechScroll);
+      If D = 1 Then Inc(TechScroll);
+    End
+    Else If DlgK = DK_CITY Then
+    Begin
+      If D = 2 Then DlgTop := MaxI(0, DlgTop - 1);
+      If D = 3 Then Inc(DlgTop);
+      If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_PAGEUP) Then DlgArg := CityStep(DlgArg, -1);
+      If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_PAGEDOWN) Then DlgArg := CityStep(DlgArg, 1);
+    End
+    Else If DlgK = DK_HELP Then
+    Begin
+      If D = 0 Then DlgPage := MaxI(0, DlgPage - 1);
+      If D = 1 Then DlgPage := MinI(3, DlgPage + 1);
+    End;
+    Exit;
+  End;
+  If (Fl And KC_VIRTUALKEY) <> 0 Then
+  Begin
+    Case Vk Of
+      VK_F1 : Begin Command(CM_RULES); Exit; End;
+      VK_F2 : Begin Command(CM_SAVE); Exit; End;
+      VK_F3 : Begin Command(CM_LOAD); Exit; End;
+      VK_F4 : Begin Command(CM_CIVS); Exit; End;
+      VK_F5 : Begin Command(CM_CITIES); Exit; End;
+      VK_F6 : Begin Command(CM_UNITS); Exit; End;
+      VK_ESC : Begin SelU := -1; ActU := -1; PvU := -2; AdvCur := -1; Exit; End;
+      VK_ENTER, VK_NEWLINE : Begin EndTurn; Exit; End;
+      VK_DELETE : Begin Command(CU_DISBAND); Exit; End;
+      VK_HOME : Begin Command(CM_CAPITAL); Exit; End;
+      VK_SPACE : Begin Command(CU_SKIP); Exit; End;
+    End;
+  End;
+  If D >= 0 Then
+  Begin
+    KeyT[D] := 8;
+    Exit;
+  End;
+  If (Fl And KC_CHAR) <> 0 Then
+  Begin
+    Case UpCase(Chr(Ch)) Of
+      ' ' : Command(CU_SKIP);
+      'N' : Command(CM_NEXTU);
+      'B' : Command(CU_FOUND);
+      'F' : Command(CU_FORT);
+      'S' : Command(CU_SLEEP);
+      'H' : Command(CU_HEAL);
+      'E' : Command(CU_EXPLORE);
+      'A' : Command(CU_AUTO);
+      'R' : Command(CU_ROAD);
+      'U' : Command(CU_UPGRADE);
+      'P' : Command(CU_PROMO);
+      'I' :
+        If MyUnit(SelU) Then
+        Begin
+          D := BestImp(U^[SelU].Pos, HumanP);
+          If (D > 0) And (D < NIMP) And (ImpOk(U^[SelU].Pos, HumanP, D) Or (D = I_FISH)) Then Command(CU_IMP + D)
+          Else Status('Aucun am'#130'nagement utile ici.');
+        End;
+      'C' : If MyUnit(SelU) Then CenterOn(U^[SelU].Pos);
+      'T' : Command(CM_TECH);
+      'G' : Command(CM_GRID);
+      'Y' : Command(CM_YIELD);
+      'M' : Command(CM_MINITOG);
+      '+', '=' : SetZoom(Zoom + 1);
+      '-', '_' : SetZoom(Zoom - 1);
+    Else
+      KeyChar := False;
+    End;
+    Exit;
+  End;
+  KeyChar := False;
+End;
+
+{ ---- minuterie : tours de l'IA par tranches, animations, defilement ---- }
+
+Procedure TimerTick;
+Var K, Cap, Sp, Budget : LongInt; Done : Boolean;
+Begin
+  If (Modal <> 0) Or (Client = 0) Or (Scr = Nil) Then Exit;
+  Inc(Tick);
+  Cap := WinQueryCapture(HWND_DESKTOP);
+  If (MenuUp <> 0) And (Cap = 0) Then
+  Begin
+    Inc(MenuStale);
+    If MenuStale > 5 Then MenuUp := 0;
+  End
+  Else MenuStale := 0;
+  If (MenuUp <> 0) Or ((Cap <> 0) And (Cap <> Client)) Then Exit;
+  If GameReady Then
+  Begin
+    { manche des autres joueurs, par tranches de quelques dizaines de ms }
+    If RoundP >= 0 Then
+    Begin
+      If (DlgK = DK_NONE) Or (HumanP < 0) Or (DlgK = DK_SOON) Then
+      Begin
+        If FastAI <> 0 Then Budget := 120 Else Budget := 40;
+        If (HumanP < 0) And (DlgK <> DK_NONE) Then Budget := 15;
+        Done := RoundStep(Budget);
+        If Done Then
+        Begin
+          MiniDirty := True; BgDirty := True;
+          If (HumanP >= 0) And (AutoAll = 0) Then HumanTurnStart
+          Else
+          Begin
+            RoundP := -1;
+            If GameOver <> 0 Then
+            Begin
+              If (HumanP >= 0) Then OpenDlg(DK_END);
+            End
+            Else WaitT := 10;
+          End;
+        End;
+      End;
+    End
+    Else If ((HumanP < 0) Or (AutoAll <> 0)) And (GameOver = 0) Then
+    Begin
+      { partie de l'IA seule : une manche apres une courte pause }
+      If WaitT > 0 Then Dec(WaitT) Else RoundP := 0;
+    End;
+    { glissement d'une unite, puis pas suivant }
+    If AnimK >= 0 Then
+    Begin
+      Inc(AnimT);
+      If AnimT >= AnimN Then AnimK := -1;
+    End
+    Else If ActU >= 0 Then StepActU;
+    FxStep;
+    If StatusT > 0 Then Dec(StatusT);
+    { defilement : fleches, bords de la fenetre }
+    If DlgK = DK_NONE Then
+    Begin
+      Sp := 10 + ZW[Zoom] Div 4;
+      If KeyT[0] > 0 Then Begin ViewX := ViewX - Sp; BgDirty := True; End;
+      If KeyT[1] > 0 Then Begin ViewX := ViewX + Sp; BgDirty := True; End;
+      If KeyT[2] > 0 Then Begin ViewY := ViewY - Sp; BgDirty := True; End;
+      If KeyT[3] > 0 Then Begin ViewY := ViewY + Sp; BgDirty := True; End;
+      For K := 0 To 3 Do
+        If KeyT[K] > 0 Then Dec(KeyT[K]);
+      If (EdgeOn <> 0) And (MsIn <> 0) And (LDown = 0) And (MsSince(MsT) < 4000) And
+         (WinQueryActiveWindow(HWND_DESKTOP) = Frame) Then
+      Begin
+        If MsX < 4 Then Begin ViewX := ViewX - Sp; BgDirty := True; End;
+        If MsX >= CW - 4 Then Begin ViewX := ViewX + Sp; BgDirty := True; End;
+        If (MsY >= TopH) And (MsY < TopH + 4) Then Begin ViewY := ViewY - Sp; BgDirty := True; End;
+        If MsY >= CH - 4 Then Begin ViewY := ViewY + Sp; BgDirty := True; End;
+      End;
+      If BgDirty Then ClampView;
+    End;
+    { la ville ou la technologie demandee par le tour }
+    If (AdvCur >= 0) And (AdvForced = 0) And (Tick Mod 25 = 0) Then
+      If Not AdvCond(AdvCur) Then AdvCur := -1;
+    If HumanTurn And (DlgK = DK_NONE) And (AdvCur < 0) And (Tick Mod 50 = 0) Then AdvCheck(False);
+    { fin de partie signalee aux GAMERS }
+    If (GameOver <> 0) And (Reported = 0) And (GmId >= 0) And (FnGmEnd <> 0) And (HumanP >= 0) Then
+    Begin
+      CalcScore(HumanP);
+      Dummy := DllCall(FnGmEnd, GmId, Pl[HumanP].Score, Ord(Winner = HumanP) + 1, Turn);
+      Reported := 1;
+    End;
+  End;
+  RenderAll;
+  Hps := WinGetPS(Client);
+  If Hps = 0 Then Exit;
+  BlitDiff(Hps);
+  Dummy := WinReleasePS(Hps);
+  If (Tick And 31) = 0 Then SetMarks;
+End;
+
+Function MainProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
+Var Rc : Array[0..3] Of LongInt;
+Begin
+  MainProc := 0;
+  Case Msg_ Of
+    WM_SIZE :
+      Begin
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Resize(Rc[2] - Rc[0], Rc[3] - Rc[1]);
+      End;
+    WM_PAINT : PaintAll(H);
+    WM_ERASEBACKGROUND : MainProc := 0;
+    WM_TIMER : If Lo16(Mp1) = 1 Then TimerTick;
+    WM_MOUSEMOVE :
+      Begin
+        MouseMove(Mp1);
+        MainProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+      End;
+    WM_BUTTON1DOWN :
+      Begin
+        Dummy := WinSetFocus(HWND_DESKTOP, H);
+        Dummy := WinSetCapture(HWND_DESKTOP, H);
+        MouseDown(Mp1);
+        MainProc := 1;
+      End;
+    WM_BUTTON1UP :
+      Begin
+        Dummy := WinSetCapture(HWND_DESKTOP, 0);
+        MouseUp(Mp1);
+        MainProc := 1;
+      End;
+    WM_BUTTON1DBLCLK :
+      Begin
+        MouseDbl(Mp1);
+        MainProc := 1;
+      End;
+    WM_BUTTON2DOWN :
+      Begin
+        Dummy := WinSetFocus(HWND_DESKTOP, H);
+        MouseRight(Mp1);
+        MainProc := 1;
+      End;
+    WM_BUTTON2UP : MainProc := 1;
+    WM_COMMAND : Command(Lo16(Mp1));
+    WM_INITMENU : MenuUp := 1;
+    WM_MENUEND : MenuUp := 0;
+    WM_CHAR :
+      If Not KeyChar(Mp1, Mp2) Then MainProc := WinDefWindowProc(H, Msg_, Mp1, Mp2) Else MainProc := 1;
+    WM_CLOSE :
+      Begin
+        SaveCfg;
+        Dummy := WinPostMsg(H, WM_QUIT, 0, 0);
+      End;
+  Else
+    MainProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+  End;
+End;
+
+Procedure LoadFont;
+Var P, K : LongInt; Inf : Array[0..15] Of Byte;
+Begin
+  FontH := 0;
+  For K := 0 To 15 Do Inf[K] := 0;
+  WrW(LongInt(@Inf), 14); WrW(LongInt(@Inf) + 2, 1);
+  If VioGetFont(LongInt(@Inf), 0) <> 0 Then Exit;
+  P := RdL(LongInt(@Inf) + 8);
+  K := Inf[6] Or (Inf[7] Shl 8);
+  If (P = 0) Or (K < 8) Or (K > 16) Then Exit;
+  FontH := K;
+  For K := 0 To 256 * FontH - 1 Do Font[K] := RdB(P + K);
+End;
+{ ==================================================================== }
+{ Partie 27 : essais automatiques (/TEST)                               }
+{ ==================================================================== }
+{ Les essais des regles, puis une partie entre IA seulement (carte
+  standard, 8 civilisations, 16 cites-etats) : temps par tranche de 50
+  tours, tour le plus long, nombre de villes et d'unites. Tout est ecrit
+  sur COM1. }
+
+Var
+  TestFail, TestOk, Q2, TestTurns : LongInt;
+
+Procedure Check(B : Boolean; S : String);
+Begin
+  If B Then
+  Begin
+    Inc(TestOk);
+    Log('  ok   ' + S);
+  End
+  Else
+  Begin
+    Inc(TestFail);
+    Log('  ECHEC ' + S);
+  End;
+End;
+
+Function CountLand : LongInt;
+Var I, N : LongInt;
+Begin
+  N := 0;
+  For I := 0 To MapN - 1 Do If IsLand(I) Then Inc(N);
+  CountLand := N;
+End;
+
+Procedure TestMaps;
+Var Sz, W, I, Land, Riv, Res, Nw, St, P, Mt : LongInt;
+Begin
+  Log('-- generateur de cartes --');
+  For Sz := 0 To NSIZE - 1 Do
+    For W := 0 To NWORLD - 1 Do
+    Begin
+      If (Sz <> 3) And (W <> 1) Then Continue;
+      NewCS := -1;
+      NewGame(Sz, W, SizeCiv[Sz], 3, 1, -1, 1000 + Sz * 7 + W);
+      Land := CountLand; Riv := 0; Res := 0; Nw := 0; Mt := 0;
+      For I := 0 To MapN - 1 Do
+      Begin
+        If T^[I].River <> 0 Then Inc(Riv);
+        If T^[I].Res > 0 Then Inc(Res);
+        If T^[I].Feat >= F_NW Then Inc(Nw);
+        If T^[I].Elev = E_MOUNT Then Inc(Mt);
+      End;
+      St := 0;
+      For P := 0 To MAXPL - 1 Do If (Pl[P].Alive <> 0) And (P <> BARB) Then Inc(St);
+      Log('  ' + SizeName[Sz] + ' / ' + WorldName[W] + ' ' + IStr(MapW) + 'x' + IStr(MapH) + ' terres ' +
+        IStr(Land * 100 Div MapN) + '% montagnes ' + IStr(Mt) + ' rivieres ' + IStr(Riv) + ' ressources ' + IStr(Res) +
+        ' merveilles ' + IStr(Nw) + ' joueurs ' + IStr(St) + '/' + IStr(NCivs + NCSs));
+      Check((Land > MapN Div 8) And (Land < MapN * 3 Div 4), 'proportion de terres');
+      Check(St = NCivs + NCSs, 'tous les joueurs ont un depart');
+    End;
+End;
+
+Procedure TestRules;
+Var I, J, K, K2, Cn, D, Da, Dd, N, P, Tn : LongInt; Why : String;
+Begin
+  Log('-- regles --');
+  NewCS := 0;
+  NewGame(1, W_PANGAEA, 2, 3, 1, -1, 4242);
+  { voisinage et distances avec bouclage }
+  I := 5 * MapW + 0;
+  J := Nb(I, 3);
+  Check(TX(J) = MapW - 1, 'bouclage est-ouest');
+  Check(HexDist(I, J) = 1, 'distance de voisin = 1');
+  K := 0;
+  For D := 0 To 5 Do If HexDist(I, Nb(I, D)) = 1 Then Inc(K);
+  Check(K = 6, 'six voisins a distance 1');
+  Check(HexDist(RingTile(I, 36), I) = 3, 'anneau 3');
+  { combat : 30 x (Fa/Fd)^1,2 }
+  CombatRand := 0;
+  Dd := Damage(140, 80); Da := Damage(80, 140);
+  Log('  dommages force 14 contre 8 : ' + IStr(Dd) + ' et ' + IStr(Da));
+  Check((Dd >= 55) And (Dd <= 60) And (Da >= 14) And (Da <= 18), 'formule des dommages');
+  Check(Damage(100, 100) = 30, 'forces egales : 30');
+  { fondation, croissance, production }
+  P := 0;
+  K := -1;
+  For J := 0 To NU - 1 Do If (U^[J].Alive <> 0) And (U^[J].Own = P) And (U^[J].Typ = U_SETTLER) Then K := J;
+  Check(K >= 0, 'colon de depart');
+  I := U^[K].Pos;
+  Check(CanFoundAt(P, I, Why), 'fondation possible au depart');
+  Cn := FoundCity(P, I);
+  KillUnit(K);
+  Check((Cn >= 0) And (Pl[P].NCity = 1) And (Pl[P].Capital = Cn), 'ville fondee, capitale');
+  Check(T^[I].Owner = P + 1, 'case centrale possedee');
+  N := 0;
+  For J := 0 To 6 Do If T^[RingTile(I, J)].Owner = P + 1 Then Inc(N);
+  Check(N = 7, 'territoire initial (7 cases)');
+  Check(Not CanFoundAt(P, RingTile(I, 8), Why), 'pas de ville a 2 cases');
+  SetBuild(Cn, BK_UNIT, U_WARRIOR);
+  K2 := Pl[P].NUnit;
+  For Tn := 1 To 30 Do
+  Begin
+    EconomyTurn(P); UnitsTurn(P);
+  End;
+  Log('  apres 30 tours : population ' + IStr(C^[Cn].Pop) + ', unites ' + IStr(Pl[P].NUnit) + ', or ' + IStr(Pl[P].Gold) +
+    ', science ' + IStr(Pl[P].Sci));
+  Check(C^[Cn].Pop >= 2, 'croissance de la ville');
+  Check(Pl[P].NUnit > K2, 'unite produite');
+  { technologies }
+  GrantTech(P, TK_BRON);
+  Check(HasTech(P, TK_BRON), 'technologie accordee');
+  Check(Not TechAvail(P, TK_IRON) Or HasTech(P, TK_BRON), 'prerequis');
+  { chemin et combat }
+  K := -1;
+  For J := 0 To NU - 1 Do If (U^[J].Alive <> 0) And (U^[J].Own = P) And (U^[J].Typ = U_WARRIOR) Then K := J;
+  Check(K >= 0, 'guerrier');
+  If K >= 0 Then
+  Begin
+    N := -1;
+    For J := 0 To 36 Do
+    Begin
+      D := RingTile(U^[K].Pos, J);
+      If (D >= 0) And (HexDist(D, U^[K].Pos) = 3) And IsLand(D) And Not Impassable(D) And (T^[D].UM < 0) Then N := D;
+    End;
+    If N >= 0 Then
+    Begin
+      D := FindPath(K, N, 2000, False);
+      Log('  chemin a 3 cases : ' + IStr(D) + ' tour(s), ' + IStr(U^[K].PLen) + ' pas');
+      Check((D >= 0) And (U^[K].PLen >= 3), 'A* trouve un chemin');
+    End;
+  End;
+  { capture d'une ville }
+  Q2 := 1;
+  K2 := -1;
+  For J := 0 To NU - 1 Do If (U^[J].Alive <> 0) And (U^[J].Own = Q2) And (U^[J].Typ = U_SETTLER) Then K2 := J;
+  If K2 >= 0 Then
+  Begin
+    Cn := FoundCity(Q2, U^[K2].Pos);
+    KillUnit(K2);
+    DeclareWar(P, Q2);
+    Check(AtWar(P, Q2) And AtWar(Q2, P), 'declaration de guerre');
+    C^[Cn].HP := 0;
+    K := NewUnit(U_SWORD, P, SpawnTile(C^[Cn].Pos, U_SWORD));
+    CaptureCity(Cn, P, K);
+    Check((C^[Cn].Alive = 0) Or (C^[Cn].Own = P), 'ville capturee (ou rasee)');
+    CheckElimination;
+    Check(Pl[Q2].Alive = 0, 'civilisation sans ville eliminee');
+  End;
+  CombatRand := 1;
+End;
+
+Procedure TestAiGame(Turns : LongInt);
+Var Tn, T0, T1, Dt, SliceMs, SliceMax, MaxMs, MaxT, P, K, Nc2, Nu2, Alive, Cs, Tech, Pop, Wars, J : LongInt;
+Begin
+  Log('-- partie IA : carte standard, 8 civilisations, 16 cites-etats --');
+  NewCS := 16;
+  NewGame(3, W_CONTINENTS, 8, 3, 1, -1, 777);
+  MaxTurn := Turns + 10;
+  AiBudget := 400;
+  Log('  carte ' + IStr(MapW) + 'x' + IStr(MapH) + ', joueurs ' + IStr(NCivs) + ' + ' + IStr(NCSs));
+  SliceMs := 0; SliceMax := 0; MaxMs := 0; MaxT := 0;
+  T0 := NowMs;
+  For Tn := 1 To Turns Do
+  Begin
+    T1 := NowMs;
+    FullRound;
+    Dt := MsSince(T1);
+    SliceMs := SliceMs + Dt;
+    If Dt > SliceMax Then SliceMax := Dt;
+    If Dt > MaxMs Then Begin MaxMs := Dt; MaxT := Turn; End;
+
+
+    If Tn Mod 50 = 0 Then
+    Begin
+      Nc2 := 0; Nu2 := 0; Alive := 0; Cs := 0; Pop := 0; Wars := 0;
+      For K := 0 To NC - 1 Do If C^[K].Alive <> 0 Then Begin Inc(Nc2); Pop := Pop + C^[K].Pop; End;
+      For K := 0 To NU - 1 Do If U^[K].Alive <> 0 Then Inc(Nu2);
+      For P := 0 To MAXCIV - 1 Do If Pl[P].Alive <> 0 Then Inc(Alive);
+      For P := MAXCIV To MAXCIV + MAXCS - 1 Do If Pl[P].Alive <> 0 Then Inc(Cs);
+      For P := 0 To MAXCIV - 1 Do For J := P + 1 To MAXCIV - 1 Do If (Pl[P].Alive <> 0) And (Pl[J].Alive <> 0) And (Rel^[P, J].War <> 0) Then Inc(Wars);
+      Tech := 0;
+      For P := 0 To MAXCIV - 1 Do If Pl[P].Alive <> 0 Then Tech := MaxI(Tech, CountTechs(P));
+      Log('  tours ' + IStr(Tn - 49) + '-' + IStr(Tn) + ' : ' + IStr(SliceMs) + ' ms (moy. ' + IStr(SliceMs Div 50) +
+        ' ms/tour, max ' + IStr(SliceMax) + ') ' + YearStr(Turn) + ' villes ' + IStr(Nc2) + ' pop ' + IStr(Pop) +
+        ' unites ' + IStr(Nu2) + ' civs ' + IStr(Alive) + ' CE ' + IStr(Cs) + ' guerres ' + IStr(Wars) + ' techs max ' + IStr(Tech) + ' fondees ' + IStr(StatFound) + ' prises ' + IStr(StatCapt) + ' rasees ' + IStr(StatRazed) + ' armees ' + IStr(StatOps) + ' assauts ' + IStr(StatCityAtt));
+      SliceMs := 0; SliceMax := 0;
+    End;
+  End;
+  Dt := MsSince(T0);
+  Log('  total ' + IStr(Turns) + ' tours : ' + IStr(Dt) + ' ms ; tour le plus long : ' + IStr(MaxMs) + ' ms (tour ' + IStr(MaxT) + ')');
+  Log('  A* : ' + IStr(PathCalls) + ' recherches, ' + IStr(PathNodes) + ' noeuds ; unites sautees (budget) : ' + IStr(StatSkip));
+  For P := 0 To MAXCIV - 1 Do
+    If P < NCivs Then
+    Begin
+      If Pl[P].Alive <> 0 Then CalcScore(P);
+      Log('  ' + CivName[Pl[P].Civ] + ' : ' + IStr(Pl[P].NCity) + ' villes, ' + IStr(Pl[P].NUnit) + ' unites, ' +
+        IStr(CountTechs(P)) + ' techs, ' + EraName[Pl[P].Era] + ', or ' + IStr(Pl[P].Gold) + ', score ' + IStr(Pl[P].Score) +
+        ', IA ' + IStr(StatAiMs[P]) + ' ms, victoires ' + IStr(Pl[P].Kills) + ', pertes ' + IStr(Pl[P].Losses) +
+        Copy(' (eliminee)', 1, 11 * Ord(Pl[P].Alive = 0)));
+    End;
+  If Winner >= 0 Then Log('  vainqueur : ' + PlName(Winner) + ' (type ' + IStr(WinKind) + ')');
+  Check(Turn >= Turns, 'partie menee a son terme');
+End;
+
+Procedure RunTests;
+Begin
+  TestMode := 1;
+  TestOk := 0; TestFail := 0;
+  Log('IMPERIUM /TEST');
+  InitPow; InitGrowth;
+  TestMaps;
+  TestRules;
+  TestAiGame(TestTurns);
+  Log('IMPERIUM /TEST : ' + IStr(TestOk) + ' reussis, ' + IStr(TestFail) + ' echecs');
+End;
+
+{ ==================================================================== }
+{ Programme principal                                                   }
+{ ==================================================================== }
+
+Var
+  Flg, ScW, ScH, FrW, FrH, M, K, E, X, Y, AutoArg, AdvArg, SizeArg : LongInt;
+  DTim : Array[0..15] Of Byte;
+  Rc : Array[0..3] Of LongInt;
+  S : String;
+
+BEGIN
+  Dummy := DosGetDateTime(LongInt(@DTim));
+  Seed := DTim[0] * 3600 + DTim[1] * 60 + DTim[2] + DTim[3] * 7919;
+  Client := 0; Frame := 0; Scr := Nil; Bg := Nil; PrvB := Nil; PrvOk := 0;
+  SoundOn := 1; TestMode := 0; Modal := 0; AutoAll := 0; MenuUp := 0; MenuStale := 0; WasActive := 1;
+  CW := CWant; CH := CHWant; FontH := 0; GmId := -1; Reported := 1; AutoArg := 0; AdvArg := 0; SizeArg := 2;
+  DlgK := DK_NONE; SelU := -1; SelC := -1; ActU := -1; AnimK := -1; HoverT := -1; PvU := -2; RoundP := -1;
+  AdvOn := 1; AdvMask := 0; AdvCur := -1; EdgeOn := 0; FastAI := 0; MiniOn := 1; Zoom := 1; TechGoal := -1;
+  GridOn := False; YieldOn := False; ResOn := True; CapturePend := -1; AutoSaveOn := 1;
+  NewSel[0] := 0; NewSel[1] := 2; NewSel[2] := W_CONTINENTS; NewSel[3] := 3; NewSel[4] := 1; NewSel[5] := 5;
+  TestTurns := 300;
+  For K := 0 To 3 Do KeyT[K] := 0;
+  For K := 1 To ParamCount Do
+  Begin
+    S := ParamStr(K);
+    For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Val(Copy(S, 7, 20), Seed, E);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/TEST:') Then
+    Begin
+      Val(Copy(S, 7, 20), TestTurns, E);
+      TestMode := 1;
+    End;
+    If S = '/TEST' Then TestMode := 1;
+    If S = '/AUTO' Then AutoArg := 1;
+    If S = '/JOUEUR' Then AutoArg := 2;
+    If (Length(S) > 8) And (Copy(S, 1, 8) = '/AVANCE:') Then Val(Copy(S, 9, 20), AdvArg, E);
+    If (Length(S) > 8) And (Copy(S, 1, 8) = '/TAILLE:') Then Val(Copy(S, 9, 20), SizeArg, E);
+    If S = '/NOSOUND' Then SoundOn := 0;
+  End;
+  InitSin;
+  InitPal;
+  InitPow; InitGrowth;
+  If TestMode <> 0 Then
+  Begin
+    SoundOn := 0;
+    RunTests;
+    Halt(0);
+  End;
+  SetSavDir;
+  GmLoad;
+  PadLoad;
+  MakeSounds;
+  MdmInit;
+  Scr := MemGet(MaxVW * MaxVH);
+  Bg := MemGet(MaxVW * MaxVH);
+  PrvB := MemGet(MaxVW * MaxVH);
+  SprBuf := MemGet(SPRMEM);
+  Hab := WinInitialize(0);
+  Hmq := WinCreateMsgQueue(Hab, 64);
+  If (Scr = Nil) Or (Bg = Nil) Or (SprBuf = Nil) Then
+  Begin
+    Dummy := Ask('M'#130'moire insuffisante pour Imperium.', 'Imperium', MB_OK Or MB_WARNING);
+    Halt(1);
+  End;
+  LoadFont;
+  MakeFont8;
+  LoadCfg;
+  SprFlush; MakeTextures; MakeHexTables; InitRender;
+  PalToBmi;
+  Resize(CWant, CHWant);
+  StartGame(False);
+  If AutoArg = 0 Then OpenDlg(DK_NEW)
+  Else
+  Begin
+    { partie de l'IA seule ; /AVANCE:n joue d'abord n tours d'un coup }
+    SizeArg := Clamp(SizeArg, 0, NSIZE - 1);
+    { /JOUEUR : partie avec une civilisation humaine jouee par l'IA
+      (mode automatique) : brouillard, combats animes, ecrans du joueur }
+    If AutoArg = 2 Then
+    Begin
+      NewGame(SizeArg, W_CONTINENTS, SizeCiv[SizeArg], 3, 1, Seed Mod NCIV, Seed);
+      AutoAll := 1;
+    End
+    Else NewGame(SizeArg, W_CONTINENTS, SizeCiv[SizeArg], 3, 1, -1, Seed);
+    TitleMode := 0;
+    For K := 1 To AdvArg Do
+      If GameOver = 0 Then FullRound;
+    RoundP := 0;
+    For K := NC - 1 DownTo 0 Do
+      If (C^[K].Alive <> 0) And (C^[K].Pop >= 3) And ((HumanP < 0) Or (C^[K].Own = HumanP)) Then CenterOn(C^[K].Pos);
+    BgDirty := True; MiniDirty := True;
+  End;
+  Dummy := WinRegisterClass(Hab, Z('IMPERIUM'), LongInt(@MainProc), 0, 0);
+  Flg := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_SIZEBORDER Or FCF_TASKLIST;
+  Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Flg), Z('IMPERIUM'), Z2('Imperium'), 0, 0, 0, LongInt(@Client));
+  BuildMenu;
+  M := WinCreateMenu(Frame, LongInt(@MenuT));
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := CWant; Rc[3] := CHWant;
+  Dummy := WinCalcFrameRect(Frame, LongInt(@Rc), 0);
+  FrW := Rc[2] - Rc[0]; FrH := Rc[3] - Rc[1];
+  ScW := WinQuerySysValue(HWND_DESKTOP, 20); ScH := WinQuerySysValue(HWND_DESKTOP, 21);
+  X := (ScW - FrW) Div 2; Y := (ScH - FrH) Div 2;
+  If X < 0 Then X := 0;
+  If Y < 0 Then Y := ScH - FrH;
+  SetMarks;
+  Dummy := WinSetWindowPos(Frame, HWND_TOP, X, Y, FrW, FrH, SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or
+                           SWP_ACTIVATE);
+  PlaySnd(SN_START);
+  Dummy := WinStartTimer(Hab, Client, 1, 30);
+  Dummy := WinSetFocus(HWND_DESKTOP, Client);
+  While WinGetMsg(Hab, LongInt(@Qmsg), 0, 0, 0) <> 0 Do Dummy := WinDispatchMsg(Hab, LongInt(@Qmsg));
+  PadQuiet;
+  Dummy := WinDestroyWindow(Frame);
+END.
