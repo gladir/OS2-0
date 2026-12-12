@@ -91,8 +91,34 @@
     tours des autres joueurs sont decoupes par la minuterie : le bureau
     n'est jamais bloque.
 
+  Les dirigeants et la diplomatie
+    Chaque dirigeant est un grand portrait de dessin anime (224 x 256)
+    dessine par le programme : decor propre a sa civilisation, visage,
+    coiffure, costume, et six humeurs (heureux, neutre, mefiant, furieux,
+    moqueur, triste). Le portrait respire, cligne des yeux, regarde de
+    cote, remue les levres quand il parle (avec un babil sonore) et
+    tremble de colere ; son decor s'anime (bougies, petales, lanternes).
+    Il parle dans une bulle, le texte s'ecrivant peu a peu. Scenes :
+    premiere rencontre, declaration de guerre (par lui ou par le joueur),
+    offre de paix, amitie, alliance defensive, denonciation, tribut,
+    echanges, plaintes (villes trop proches, troupes a la frontiere,
+    promesses), defaite. L'ecran d'echange a deux colonnes (or, or par
+    tour, luxes, libre passage, ambassade, alliance, pacte de recherche,
+    paix, villes) ; l'IA juge l'accord selon son opinion du joueur (raisons
+    affichees), sa peur et sa personnalite, et propose elle-meme des
+    accords. Les cites-Etats ont un emissaire dessine, une influence qui
+    decroit, des quetes, des bonus d'ami et d'allie.
+
+  Merveilles et victoires
+    37 merveilles du monde, de l'Antiquite a l'ere de l'information, chacune
+    avec une petite scene dessinee (liste a vignettes, annonce animee
+    quand une merveille est achevee). Cinq victoires : domination, science
+    (programme spatial et quatre pieces du vaisseau), culture, diplomatie
+    (Congres mondial) et score en 2050 ; ecran de progression (F9) et
+    ecran de fin avec le portrait du vainqueur.
+
   Enregistrement
-    IMPERIUM.SAV, a cote de l'EXE : en-tete IMP1 (4 emplacements : taille
+    IMPERIUM.SAV, a cote de l'EXE : en-tete IMP2 (4 emplacements : taille
     et description), puis les parties compressees (RLE). L'emplacement 4
     recoit l'enregistrement automatique tous les 10 tours. Les reglages
     vont dans IMPERIUM.CFG. Lecture et ecriture par DosOpen.
@@ -117,6 +143,13 @@
                 standard, 8 civilisations, 16 cites-Etats, 300 tours),
                 resultats sur COM1, puis fin
     /TEST:n     idem avec n tours
+    /GALERIE:n  galerie des dirigeants sur le portrait n (/HUMEUR:m)
+    /DIPLO:c    essai de diplomatie avec le dirigeant de la civilisation c,
+                scene /SCENE:s (100 : ecran d'echange), apres /AVANCE:n
+    /CS:t       visite d'une cite-Etat du type t
+    /ECRAN:n    1 merveilles, 2 annonce de la merveille /SCENE:b, 3
+                progression vers la victoire, 4 et 5 fin de partie gagnee
+                ou perdue (type de victoire /SCENE:k)
 }
 
 Program Imperium;
@@ -144,7 +177,7 @@ Const
   VK_BACKSPACE = 5; VK_TAB = 6; VK_BACKTAB = 7; VK_NEWLINE = 8; VK_ESC = $0F; VK_SPACE = $10;
   VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_END = $13; VK_HOME = $14;
   VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E;
-  VK_F1 = $20; VK_F2 = $21; VK_F3 = $22; VK_F4 = $23; VK_F5 = $24; VK_F6 = $25;
+  VK_F1 = $20; VK_F2 = $21; VK_F3 = $22; VK_F4 = $23; VK_F5 = $24; VK_F6 = $25; VK_F7 = $26; VK_F8 = $27; VK_F9 = $28;
   { manette (GAMEPAD.DLL) }
   GB_A = $1; GB_B = $2; GB_X = $4; GB_Y = $8; GB_LB = $10; GB_RB = $20; GB_VIEW = $40; GB_MENU = $80;
   GB_UP = $800; GB_DOWN = $1000; GB_LEFT = $2000; GB_RIGHT = $4000;
@@ -637,8 +670,8 @@ Const
   SN_CLICK = 0; SN_MOVE = 1; SN_SWORD = 2; SN_ARROW = 3; SN_GUN = 4; SN_CANNON = 5; SN_DEATH = 6;
   SN_FOUND = 7; SN_TECH = 8; SN_BUILD = 9; SN_ERR = 10; SN_TURN = 11; SN_COIN = 12; SN_GROW = 13;
   SN_WAR = 14; SN_HORSE = 15; SN_ENGINE = 16; SN_SHIP = 17; SN_ADVICE = 18; SN_START = 19; SN_CAPTURE = 20;
-  SN_PROMO = 21; SN_WORK = 22;
-  NSND = 23;
+  SN_PROMO = 21; SN_WORK = 22; SN_VOICEM = 23; SN_VOICEF = 24; SN_GRUMBLE = 25;
+  NSND = 26;
 
 Var
   SndBuf : PBA;
@@ -760,7 +793,7 @@ End;
 Procedure MakeSounds;
 Var K : LongInt;
 Begin
-  SndBufSz := 160000;
+  SndBufSz := 200000;
   SndBuf := MemGet(SndBufSz);
   NSndBuf := 0;
   For K := 0 To NSND - 1 Do SndLen[K] := 0;
@@ -794,6 +827,20 @@ Begin
   AddTone(SN_CAPTURE, 784, 784, 260, 55);
   SndPrio := 4; AddToneW(SN_PROMO, 1047, 1047, 80, 45, 1); AddToneW(SN_PROMO, 1568, 1568, 200, 45, 1);
   SndPrio := 1; AddNoise(SN_WORK, 30, 60, 1); AddSilence(SN_WORK, 90); AddNoise(SN_WORK, 30, 60, 1);
+  { voix des dirigeants : un babil de syllabes (grave, aigue, grondante) }
+  SndPrio := 4;
+  For K := 0 To 6 Do
+  Begin
+    AddToneW(SN_VOICEM, 150 + (K * 37) Mod 60, 130 + (K * 53) Mod 70, 70 + (K Mod 3) * 20, 40, 1);
+    AddSilence(SN_VOICEM, 25 + (K Mod 2) * 30);
+    AddToneW(SN_VOICEF, 300 + (K * 41) Mod 110, 280 + (K * 59) Mod 120, 60 + (K Mod 3) * 20, 36, 1);
+    AddSilence(SN_VOICEF, 25 + (K Mod 2) * 30);
+  End;
+  For K := 0 To 4 Do
+  Begin
+    AddTone(SN_GRUMBLE, 110 + (K * 29) Mod 40, 90, 90, 45);
+    AddNoise(SN_GRUMBLE, 30, 30, 6);
+  End;
 End;
 
 Procedure PlaySnd(N : LongInt);
@@ -1372,7 +1419,13 @@ End;
 Function Fit(S : String; N : LongInt) : String;
 Begin
   If N < 1 Then N := 1;
-  If Length(S) > N Then S := Copy(S, 1, MaxI(1, N - 1)) + '.';
+  If Length(S) > N Then
+  Begin
+    S := Copy(S, 1, MaxI(1, N - 1));
+    { pas d'espace ni de virgule avant le point de coupure }
+    While (Length(S) > 1) And ((S[Length(S)] = ' ') Or (S[Length(S)] = ',')) Do S := Copy(S, 1, Length(S) - 1);
+    S := S + '.';
+  End;
   Fit := S;
 End;
 
@@ -1657,8 +1710,9 @@ Const
   B_BANK = 19; B_OPERA = 20; B_ARMORY = 21; B_SCHOOL = 22; B_HOSPITAL = 23; B_FACTORY = 24; B_ARSENAL = 25;
   B_MUSEUM = 26; B_STADIUM = 27; B_STOCK = 28; B_RADIO = 29; B_AIRPORT = 30; B_MILBASE = 31; B_SHELTER = 32;
   B_NUCLEAR = 33; B_SOLAR = 34; B_LAB = 35; B_POLICE = 36; B_SPACEF = 37;
-  B_FIRSTWONDER = 52;
-  NBLD = 67;
+  B_FIRSTWONDER = 52; B_LASTWONDER = 88;
+  B_APOLLO = 89; B_SHIP1 = 90; NSHIP = 4;
+  NBLD = 94;
   BName : Array[0..NBLD - 1] Of String[26] = ('Palais', 'Monument', 'Grenier', 'Sanctuaire', 'Caserne',
     'Biblioth'#138'que', 'Remparts', #144'curie', 'Phare', 'Moulin '#133' eau', 'Temple', 'March'#130, 'Colis'#130'e',
     'Aqueduc', 'Atelier', 'Universit'#130, 'Ch'#131'teau', 'Jardin', 'Port', 'Banque', 'Op'#130'ra', 'Armurerie',
@@ -1670,47 +1724,56 @@ Const
     'Coll'#138'ge national', #144'pop'#130'e h'#130'ro'#139'que', 'Compagnie des Indes', 'Cirque Maxime',
     'Pyramides', 'Stonehenge', 'Grande Biblioth'#138'que', 'Jardins suspendus', 'Colosse', 'Grand Phare',
     'Grande Muraille', 'Notre-Dame', 'Machu Picchu', 'Taj Mahal', 'Tour Eiffel', 'Statue de la Libert'#130,
-    'Big Ben', 'Broadway', 'T'#130'lescope Hubble');
+    'Big Ben', 'Broadway', 'T'#130'lescope Hubble',
+    'Temple d''Art'#130'mis', 'Mausol'#130'e', 'Statue de Zeus', 'Oracle', 'Arm'#130'e de terre cuite', 'Sainte-Sophie', 'Chich'#130'n Itz'#131, 'Angkor Vat', 'Alhambra', 'Observatoire royal', 'Th'#130#131'tre du Globe', 'Kremlin', 'Cit'#130' interdite', 'Galerie des Offices', 'Porte de Brandebourg', 'Neuschwanstein', 'Christ R'#130'dempteur', 'Op'#130'ra de Sydney', 'Pentagone', 'R'#130'seau mondial', 'Station spatiale', 'Grand collisionneur', 'Programme spatial', 'Fus'#130'e porteuse', 'Propulseurs', 'Module d''habitat', 'Caisson de survie');
   BCost : Array[0..NBLD - 1] Of LongInt = (0, 40, 60, 40, 75, 75, 75, 100, 75, 75, 100, 100, 100, 100, 120, 160,
     160, 120, 120, 200, 200, 160, 300, 360, 300, 300, 350, 450, 450, 600, 450, 450, 300, 600, 600, 600, 450, 600,
     100, 200, 75, 75, 75, 160, 100, 450, 100, 75,
     125, 125, 200, 150,
-    185, 185, 185, 185, 185, 185, 185, 435, 435, 625, 1250, 1250, 1250, 1250, 2250);
+    185, 185, 185, 185, 185, 185, 185, 435, 435, 625, 1250, 1250, 1250, 1250, 2250,
+    185, 185, 185, 210, 220, 435, 435, 435, 435, 500, 625, 625, 625, 625, 1000, 1000, 1250, 1500, 1500, 1800, 2000, 2250, 1500, 1200, 1200, 1200, 1200);
   BUpk : Array[0..NBLD - 1] Of LongInt = (0, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 0, 1, 1, 2, 3, 0, 2, 2, 0, 2, 1, 3, 2,
     3, 0, 3, 2, 3, 3, 5, 0, 1, 3, 3, 3, 3, 3,
     0, 2, 1, 1, 1, 0, 1, 3, 0, 1,
     0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   BTech : Array[0..NBLD - 1] Of LongInt = (-2, -1, 1, 1, 11, 7, 10, 13, 5, 9, 16, 17, 15, 23, 28, 22, 25, 20, 27,
     32, 33, 26, 40, 49, 41, 44, 39, 51, 47, 50, 59, 55, 55, 61, 64, 65, 58, 66,
     16, 33, 11, 7, 11, 25, 13, 47, 17, 10,
     7, 11, 32, 15,
-    10, 6, 7, 14, 11, 12, 15, 20, 28, 32, 41, 47, 37, 50, 67);
+    10, 6, 7, 14, 11, 12, 15, 20, 28, 32, 41, 47, 37, 50, 67,
+    3, 10, 11, 16, 15, 20, 21, 22, 25, 29, 30, 31, 32, 33, 45, 44, 50, 56, 63, 65, 67, 72, 67, 66, 68, 70, 69);
   BFlags : Array[0..NBLD - 1] Of LongInt = (272, 0, 0, 0, 0, 32, 0, 0, 68, 8, 0, 0, 0, 0, 0, 0, 0, 0, 132, 0, 0, 0,
     32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 32, 0, 0, 0, 0, 0, 0,
     2, 2, 2, 2,
-    1, 1, 1, 1, 5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+    1, 1, 1, 1, 5, 5, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 18, 18, 18, 18, 18);
   BPre : Array[0..NBLD - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 5, 6, -1, -1,
     11, -1, 4, 15, -1, 14, 16, -1, -1, 19, -1, -1, 25, -1, 24, 24, 22, -1, 24,
     -1, -1, -1, -1, -1, 6, -1, 19, -1, -1,
     5, 4, 11, 12,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 37, 37, 37, 37, 37);
   BRes : Array[0..NBLD - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     10, 0, 0, 0, 0, 0, 0, 0, 0, 13, 0, 0, 0, 12,
     0, 0, 0, 0, 0, 0, 9, 0, 0, 0,
     0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   BCiv : Array[0..NBLD - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     1, 3, 6, 7, 8, 9, 10, 11, 12, 13,
     -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
   BRepl : Array[0..NBLD - 1] Of LongInt = (-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     10, 20, 4, 5, 4, 16, 7, 28, 11, 6,
     -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1);
   { effets : nourriture, production, or, science, culture, foi, bonheur }
   BYield : Array[0..NBLD - 1, 0..6] Of LongInt = (
     (0, 3, 3, 3, 1, 0, 0), (0, 0, 0, 0, 2, 0, 0), (2, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 1, 0),
@@ -1730,7 +1793,8 @@ Const
     (0, 2, 0, 0, 2, 0, 0), (0, 0, 0, 0, 1, 5, 0), (0, 0, 0, 3, 1, 0, 0), (6, 0, 0, 0, 1, 0, 0),
     (0, 0, 3, 0, 1, 0, 0), (1, 0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0, 10),
     (0, 0, 4, 0, 1, 0, 0), (0, 0, 0, 0, 2, 0, 4), (0, 0, 0, 0, 2, 0, 4), (0, 5, 0, 0, 2, 0, 0),
-    (0, 0, 4, 0, 2, 0, 0), (0, 0, 0, 0, 6, 0, 0), (0, 0, 0, 6, 2, 0, 0));
+    (0, 0, 4, 0, 2, 0, 0), (0, 0, 0, 0, 6, 0, 0), (0, 0, 0, 6, 2, 0, 0),
+    (2, 0, 0, 0, 1, 1, 1), (0, 0, 2, 0, 2, 1, 0), (0, 1, 0, 0, 1, 0, 1), (0, 0, 0, 2, 3, 0, 0), (0, 2, 0, 0, 1, 0, 0), (0, 0, 0, 0, 2, 4, 2), (0, 0, 0, 0, 2, 0, 3), (3, 0, 0, 1, 1, 0, 0), (0, 0, 0, 0, 1, 0, 2), (0, 0, 0, 4, 1, 0, 0), (0, 0, 0, 0, 3, 0, 2), (0, 0, 0, 0, 1, 0, 0), (0, 0, 5, 0, 1, 0, 2), (0, 0, 0, 0, 5, 0, 0), (0, 2, 0, 0, 1, 0, 0), (0, 0, 4, 0, 2, 0, 2), (0, 0, 0, 0, 5, 0, 2), (0, 0, 0, 0, 6, 0, 1), (0, 0, 0, 0, 1, 0, 0), (0, 0, 4, 4, 2, 0, 0), (0, 4, 0, 5, 2, 0, 0), (0, 0, 0, 8, 2, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0));
   { pourcentages : production, or, science, culture ; defense (dixiemes), points de vie, experience }
   BPct : Array[0..NBLD - 1, 0..6] Of LongInt = (
     (0, 0, 0, 0, 25, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
@@ -1750,7 +1814,8 @@ Const
     (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
     (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 50, 50, 0), (0, 0, 0, 0, 0, 0, 0),
     (0, 25, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0),
-    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 50, 0, 0, 0, 0));
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 50, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 10, 0, 15), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 20, 25, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 25, 0, 15), (0, 0, 15, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 50, 50, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 15, 0, 0, 0), (0, 0, 0, 0, 0, 0, 25), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 30, 0, 30), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 25, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0));
   BIDX_FOOD = 0; BIDX_PROD = 1; BIDX_GOLD = 2; BIDX_SCI = 3; BIDX_CULT = 4; BIDX_FAITH = 5; BIDX_HAPPY = 6;
   BPC_PROD = 0; BPC_GOLD = 1; BPC_SCI = 2; BPC_CULT = 3; BPC_DEF = 4; BPC_HP = 5; BPC_XP = 6;
 
@@ -1780,7 +1845,7 @@ Const
     'Ressources strat'#130'giques doubl'#130'es ; +1 production sur ces cases.',
     '+15% de force pour les unit'#130's terrestres pr'#138's d''une ville amie.',
     'Les unit'#130's bless'#130'es combattent '#133' pleine force.',
-    'Moiti'#130' moins de m'#130'contentement d'#251' '#133' la population.',
+    'Moiti'#130' moins de m'#130'contentement d'#150' '#133' la population.',
     '+1 d'#130'placement pour les unit'#130's mont'#130'es.',
     '+1 vision pour toutes les unit'#130's ; achat de cases moins cher.',
     '+2 or par route commerciale ; les luxes donnent +1 bonheur.',
@@ -1962,11 +2027,19 @@ Type
     CurTech, Capital, NCity, NUnit, NameIdx, AiWarT, AiNextWar, AiSettlers, AiMil, AiWork : SmallInt;
     GPPts : Array[0..8] Of LongInt;
     Ally, CSInfl : SmallInt;
+    QuestK, QuestArg, QuestT, QuestN : SmallInt;     { quete d'une cite-Etat }
   End;
 
   TRel = Record
-    Met, War, Flags, Spare : Byte;
+    Met, War, Flags, Emb : Byte;                      { Emb : ambassade de P chez Q }
     Turns, Attitude, WarWeary, PeaceT, Memory, Trust : SmallInt;
+    { accords (P vers Q) : libre passage de P chez Q, alliance, pacte de
+      recherche, amitie, denonciation de Q par P, or par tour et luxe donnes
+      par P a Q, delai avant une nouvelle proposition }
+    OpenT, DefT, ResT, FriendT, DenT, GptAmt, GptT, LuxR, LuxT, AskT : SmallInt;
+    { villes de Q fondees pres de P, troupes de Q chez P, reputation de
+      belliciste de Q, promesses de Q a P, influence (cites-Etats) }
+    Near, Troops, Warmon, Promise, PromT, Infl : SmallInt;
   End;
   TRelArr = Array[0..MAXPL - 1, 0..MAXPL - 1] Of TRel;
   PRelArr = ^TRelArr;
@@ -1976,6 +2049,8 @@ Type
     Alive, Own, State, Kind : Byte;
     Target, Rally : LongInt;            { case visee, case de rassemblement }
     TCity, Size, Age, Want : SmallInt;
+    Front, Slow : SmallInt;             { distance de la queue de l'armee a la cible }
+    Fails : SmallInt;                   { recherches de chemin sans issue }
   End;
 
 Const
@@ -2009,7 +2084,7 @@ Var
   NoteN : LongInt;
   { evenements pour l'assistant et les phases suivantes }
   EvMet, EvWar, EvBarb, EvCity, EvTech, EvUnhappy, EvGrowth, EvCombat : LongInt;
-  StatCapt, StatFound, StatRazed, StatCityAtt, StatOps : LongInt;
+  StatCapt, StatFound, StatRazed, StatCityAtt, StatOps, StatSiege, StatMelC, StatElim, StatTrim : LongInt;
 
 Function TechAt(P, K : LongInt) : LongInt;
 Begin
@@ -3497,8 +3572,13 @@ Begin
       ZcN := Zc And InZoc(P, Nn) And (Civ = 0);
       If ZcN Or (Cst >= MC_ALL) Then NG := Tn * Mm + Mm
       Else NG := Tn * Mm + (Mm - MaxI(0, Rem - Cst));
-      { case occupee par une unite amie : on la contourne si possible }
-      If (M >= 0) And (Nn <> Goal) And (Civ = 0) And (U^[M].Own = P) Then NG := NG + Mm Div 2;
+      { case occupee par une unite amie : on la contourne si possible ; au
+        premier pas, elle bloque (on ne peut pas s'y arreter) }
+      If (M >= 0) And (Nn <> Goal) And (Civ = 0) And (U^[M].Own = P) Then
+      Begin
+        If Cur = Start Then Continue;
+        NG := NG + Mm Div 2;
+      End;
       If (PGen^[Nn] <> PGenCur) Or (NG < PG^[Nn]) Then
       Begin
         PGen^[Nn] := PGenCur; PClosed^[Nn] := 0;
@@ -3580,7 +3660,7 @@ Begin
   { l'ouvrier qui part abandonne son chantier }
   If (U^[K].Ord = O_BUILD) And (U^[K].OrdT <> B) Then U^[K].Ord := O_NONE;
   If T^[B].Imp = I_RUINS Then RuinsReward(K);
-  If (T^[B].Imp = I_BARBCAMP) And Not UnitIsCivil(K) And (P <> BARB) Then CampCleared(K, B);
+  If (T^[B].Imp = I_BARBCAMP) And Not UnitIsCivil(K) And (P <> BARB) Then Begin CsCampCleared(P, B); CampCleared(K, B); End;
   StepUnit := True;
 End;
 
@@ -3920,7 +4000,7 @@ Begin
   If VsCity Then
   Begin
     Fa := UnitPower(K, True, Rng, B, UC_MELEE, True);
-    Fd := CityStrength(Cn) * 10;
+    Fd := CityStrength(Cn) * 100;
     DmgD := Damage(Fa, Fd);
     If Not Rng Then DmgA := Damage(Fd, Fa);
   End
@@ -4003,8 +4083,9 @@ Begin
   Begin
     { attaque d'une ville }
     Inc(StatCityAtt);
+    If Not Rng Then Inc(StatMelC);
     Fa := UnitPower(K, True, Rng, B, UC_MELEE, True);
-    Fd := CityStrength(Cn) * 10;
+    Fd := CityStrength(Cn) * 100;
     Dd := Damage(Fa, Fd);
     If Rng Then Da := 0 Else Da := Damage(Fd, Fa);
     LastDmgA := Da; LastDmgD := Dd;
@@ -4090,7 +4171,7 @@ Begin
   M := T^[B].UM;
   If (M < 0) Or (C^[Cn].Fired <> 0) Or Not AtWar(C^[Cn].Own, U^[M].Own) Then Exit;
   If HexDist(C^[Cn].Pos, B) > 2 Then Exit;
-  Fa := CityStrength(Cn) * 10;
+  Fa := CityStrength(Cn) * 100;
   Fd := UnitPower(M, False, True, B, UC_SIEGE, False);
   Dd := Damage(Fa, Fd);
   FxAdd(FX_CITYFIRE, C^[Cn].Pos, B, 0);
@@ -4514,7 +4595,7 @@ Begin
     If C^[Cn].B[B] <> 0 Then S := S + BPct[B, BPC_DEF];
   If T^[C^[Cn].Pos].Elev = E_HILL Then S := S + S Div 4;
   M := T^[C^[Cn].Pos].UM;
-  If (M >= 0) And (U^[M].Own = P) And Not UnitNaval(M) Then S := S + UStr[U^[M].Typ] * 10 Div 4;
+  If (M >= 0) And (U^[M].Own = P) And Not UnitNaval(M) Then S := S + UStr[U^[M].Typ] * 10 Div 6;
   If (C^[Cn].Flags And CF_CS) <> 0 Then S := S + 30;
   CityStrength := S Div 10;
 End;
@@ -4621,6 +4702,7 @@ Begin
   CityYields(Cn);
   FxAdd(FX_FOUND, I, I, 0);
   EvCity := 1;
+  DipFounded(P, I);
   FoundCity := Cn;
 End;
 
@@ -4680,6 +4762,9 @@ Begin
   If (Fl And BF_NOBUILD) <> 0 Then Exit;
   If C^[Cn].B[B] <> 0 Then Exit;
   If Not HasTech(P, BTech[B]) Then Exit;
+  { programme spatial et pieces du vaisseau : dans la capitale seulement }
+  If ((Fl And BF_CAPITAL) <> 0) And (Pl[P].Capital <> Cn) Then Exit;
+  If (B >= B_SHIP1) And (B < B_SHIP1 + NSHIP) And Not CivHasBld(P, B_APOLLO) Then Exit;
   Cv := -1;
   If IsMajor(P) Then Cv := Pl[P].Civ;
   If (BCiv[B] >= 0) And (BCiv[B] <> Cv) Then Exit;
@@ -4818,6 +4903,14 @@ End;
 { ---- prise d'une ville ---- }
 
 Procedure Eliminate(P : LongInt); Forward;
+Procedure WonderQueue(B, P : LongInt); Forward;
+Procedure DipPush0(P, Sc, Arg : LongInt); Forward;
+Procedure DipFounded(P, I : LongInt); Forward;
+Procedure DipCaptured(Old, P : LongInt); Forward;
+Procedure DipEliminated(P : LongInt); Forward;
+Procedure DealRes(P : LongInt); Forward;
+Procedure CsCampCleared(P, I : LongInt); Forward;
+Procedure CsWonderBuilt(P : LongInt); Forward;
 Procedure RecalcResources(P : LongInt); Forward;
 
 Procedure ChangeCityOwner(Cn, P : LongInt);
@@ -4878,6 +4971,7 @@ Begin
   If Q >= 0 Then KillUnit(Q);
   ChangeCityOwner(Cn, P);
   Inc(StatCapt);
+  DipCaptured(Old, P);
   C^[Cn].Pop := MaxI(1, C^[Cn].Pop - MaxI(1, C^[Cn].Pop Div 4));
   { une partie des batiments est detruite (pas les merveilles) }
   For B := 1 To NBLD - 1 Do
@@ -5007,6 +5101,7 @@ Begin
     End
     Else Inc(ResHave[P, R]);
   End;
+  DealRes(P);
 End;
 
 Function TechCost(P, K : LongInt) : LongInt;
@@ -5073,7 +5168,11 @@ Begin
       Note(HumanP, 'Vous rencontrez la cit'#130'-'#144'tat ' + CSTypeName[Pl[A].CSKind] + ' de ' + PlName(A) + ' (+15 or).');
       Inc(Pl[HumanP].Gold, 15);
     End
-    Else Note(HumanP, 'Vous rencontrez ' + CivLeader[Pl[A].Civ] + ', dirigeant de ' + PlName(A) + '.');
+    Else
+    Begin
+      Note(HumanP, 'Vous rencontrez ' + CivLeader[Pl[A].Civ] + ', dirigeant de ' + PlName(A) + '.');
+      DipPush0(A, SC_MEET, 0);
+    End;
     EvMet := A + 1;
   End;
 End;
@@ -5085,7 +5184,9 @@ Begin
   For K := 0 To NU - 1 Do
     If (U^[K].Alive <> 0) And (U^[K].Own = P) Then KillUnit(K);
   Pl[P].Alive := 0;
+  Inc(StatElim);
   Note(-1, PlName(P) + ' a '#130't'#130' an'#130'antie !');
+  DipEliminated(P);
   If P = HumanP Then
   Begin
     GameOver := 1; Winner := -1; WinKind := 0;
@@ -5109,6 +5210,13 @@ Begin
     If (ResKind[R] = RK_LUX) And (ResHave[P, R] > 0) Then Inc(Lux);
   H := H + Lux * 4;
   If Cv = 12 Then H := H + Lux;
+  { cites-Etats mercantiles amies et alliees }
+  For K := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Pl[K].Alive <> 0) And (Pl[K].CSKind = CS_MERC) Then
+    Begin
+      If Pl[K].Ally = P Then H := H + 4
+      Else If Rel^[K, P].Infl >= 30 Then H := H + 2;
+    End;
   Pl[P].LuxHappy := Lux * 4;
   Un := 0;
   For K := 0 To NC - 1 Do
@@ -5241,7 +5349,7 @@ Begin
     If (C^[K].Alive <> 0) And (C^[K].Own = P) Then
     Begin
       S := S + 10 + C^[K].Pop * 4;
-      For B := B_FIRSTWONDER To NBLD - 1 Do
+      For B := B_FIRSTWONDER To B_LASTWONDER Do
         If C^[K].B[B] <> 0 Then S := S + 25;
     End;
   S := S + CountTechs(P) * 4;
@@ -5298,6 +5406,8 @@ Begin
     Begin
       BldOwner[I] := Cn;
       Note(-1, PlName(P) + ' a achev'#130' ' + BName[I] + ' '#133' ' + C^[Cn].Name + '.');
+      CsWonderBuilt(P);
+      WonderQueue(I, P);
     End
     Else NoteAt(P, C^[Cn].Pos, C^[Cn].Name + ' a construit : ' + BName[I] + '.');
     If BPct[I, BPC_HP] > 0 Then C^[Cn].HP := C^[Cn].HP + BPct[I, BPC_HP];
@@ -5405,8 +5515,14 @@ Begin
       If T^[J].Res > 0 Then RecalcResources(P);
     End;
   End;
-  { reparation }
-  C^[Cn].HP := MinI(CityMaxHP(Cn), C^[Cn].HP + 12);
+  { reparation : lente quand l'ennemi campe au pied des murs }
+  N := 12;
+  For D := 1 To 6 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, D);
+    If (J >= 0) And (T^[J].UM >= 0) And AtWar(P, U^[T^[J].UM].Own) Then N := 3;
+  End;
+  C^[Cn].HP := MinI(CityMaxHP(Cn), C^[Cn].HP + N);
   { la ville tire sur l'ennemi le plus faible a portee }
   If C^[Cn].Fired = 0 Then
   Begin
@@ -5637,6 +5753,1092 @@ Var
   StatAiMs : Array[0..MAXPL - 1] Of LongInt;
   StatSkip : LongInt;
 
+{ ---- diplomatie : opinions, accords, propositions ---- }
+{ Chaque grande civilisation se fait une opinion de chacune des autres
+  (Opinion) : guerre, denonciations, amitie, alliance defensive, ennemi
+  commun, troupes a la frontiere, villes fondees trop pres, reputation de
+  belliciste, accords honores, jalousie des merveilles, souvenirs (dons,
+  promesses tenues ou rompues). L'opinion donne l'attitude affichee
+  (Amical, Cordial, Neutre, Mefiant, Hostile) et l'humeur du portrait.
+  Les accords (TDeal) sont des listes d'objets donnes par l'un ou l'autre
+  camp : or, or par tour (30 tours), ressource de luxe (30 tours), libre
+  passage (30 tours), ambassade, alliance defensive, pacte de recherche,
+  paix, ville. L'IA evalue un accord en or : ce qu'elle recoit doit
+  couvrir ce qu'elle donne, avec une marge qui depend de son opinion et
+  de la menace (puissance militaire comparee). Les propositions de l'IA
+  au joueur (paix, amitie, alliance, tribut, echange, plaintes) passent
+  par une file de scenes (DipQ) ouvertes au debut du tour du joueur.
+  Entre IA, la reponse est calculee directement. }
+
+{ textes de la diplomatie (originaux) }
+Const
+  SL_WARDECL = 0; SL_WARRECV = 1; SL_PEACEOFF = 2; SL_PEACEYES = 3; SL_PEACENO = 4; SL_FRIEND = 5;
+  SL_DEFPACT = 6; SL_DENOUNCE = 7; SL_DENRECV = 8; SL_DEMAND = 9; SL_DEMANDYES = 10; SL_DEMANDNO = 11;
+  SL_TRADE = 12; SL_SETTLE = 13; SL_TROOPS = 14; SL_PROMISEOK = 15; SL_PROMISENO = 16; SL_HGREET0 = 17;
+  SL_HGREET1 = 18; SL_HGREET2 = 19; SL_HGREET3 = 20; SL_HGREETW = 21; SL_DEALYES = 22; SL_DEALNO = 23;
+  SL_DEALNEAR = 24; SL_FRIENDYES = 25; SL_FRIENDNO = 26; SL_REFUSED = 27; SL_BYE = 28; SL_DECLFRIEND = 29;
+  SL_MOCKWEAK = 30; CL_GREET = 0; CL_FRIEND = 1; CL_ALLY = 2; CL_THANKS = 3; CL_WAR = 4;
+  { premieres rencontres, un texte par dirigeant }
+  DipMeetT : Array[0..14] Of String[160] = (
+    'Salut, '#130'tranger. Je suis Auguste, premier citoyen de Rome. Toutes les routes m'#138'nent chez nous : veillez '#133' ne pas les barrer.',
+    'Inclinez-vous devant Rams'#138's, fils du Soleil ! Mes pierres dureront mille ans, et mon nom bien davantage.',
+    'Je suis Alexandre. Le monde est vaste et je n''en ai vu qu''un coin. Montrez-moi le v'#147'tre... avant que je vienne le visiter.',
+    'Napol'#130'on, empereur des Fran'#135'ais. Vous tombez bien : j''adore les rencontres, surtout quand je choisis le terrain.',
+    'Bismarck. Les beaux discours ne servent '#133' rien ; le fer et la patience, si. Parlons franchement, voulez-vous ?',
+    'Je suis '#144'lisabeth, reine par la gr'#131'ce et par l''esprit. Mes navires ont vu vos c'#147'tes ; elles nous ont paru... charmantes.',
+    'Catherine de toutes les Russies vous souhaite la bienvenue. Notre hiver est long, et notre m'#130'moire aussi.',
+    'Vous '#136'tes devant Wu Zetian, imp'#130'ratrice de l''Empire du Milieu. On m''a sous-estim'#130'e une fois. Une seule.',
+    'Oda Nobunaga. Je n''aime ni les flatteries ni les lenteurs. Dites ce que vous voulez, et faites vite.',
+    'Bienvenue, ami. Je suis Gandhi. Cette terre a de quoi nourrir tout le monde ; apprenons '#133' la partager.',
+    'Gengis Khan ! Les steppes n''ont pas de fronti'#138'res, et mes cavaliers non plus. Vous voil'#133' pr'#130'venu.',
+    'George Washington, pour vous servir. Notre jeune nation aime la libert'#130', le commerce honn'#136'te et les bons voisins.',
+    'La paix soit sur vous ! Je suis Haroun al-Rachid. '#183' Bagdad, savants et marchands sont toujours les bienvenus.',
+    'Nabuchodonosor, roi de Babylone, b'#131'tisseur de la porte bleue. Admirez mes jardins... mais de loin.',
+    'Isabelle, reine de Castille et de Le'#162'n. Nous cherchons des terres nouvelles ; j''esp'#138're que les v'#147'tres ne sont pas '#133' prendre.');
+
+  { derniers mots du dirigeant vaincu }
+  DipDefeatT : Array[0..14] Of String[120] = (
+    'Rome n''est plus... Mais m'#136'me les ruines finissent par raconter des histoires.',
+    'Mes statues tomberont dans le sable. Le Soleil, lui, se l'#138'vera encore demain.',
+    'J''ai voulu le monde entier, et il ne me reste rien. Quelle '#130'trange le'#135'on.',
+    'Une d'#130'faite ? Non ! Un exil temporaire... Enfin, je l''esp'#138're.',
+    'Le fer a parl'#130', et ce n'''#130'tait pas le mien. Bien jou'#130'.',
+    'Une reine ne pleure pas. Elle range sa couronne... avec dignit'#130'.',
+    'M'#136'me l''hiver n''a pas pu vous arr'#136'ter. La Russie s''en souviendra.',
+    'Vous m''avez vaincue. '#144'crivez-le bien grand dans vos annales : ce fut difficile.',
+    'Le cerisier perd ses fleurs. Le vent emporte tout.',
+    'Vous avez gagn'#130' par la force. J''esp'#138're que vous trouverez quand m'#136'me la paix.',
+    'Mes cavaliers sont dispers'#130's... Les steppes pleureront longtemps.',
+    'La libert'#130' ne meurt pas avec une nation. Souvenez-vous-en.',
+    'Les mille et une nuits s''ach'#138'vent. Que la derni'#138're soit cl'#130'mente.',
+    'Babylone tombe... Les jardins ne fleuriront plus pour moi.',
+    'La Castille s''incline. Mais l''histoire n''a pas dit son dernier mot.');
+
+  { repliques : SL_xxx * 5 + personnalite }
+  DipLineT : Array[0..154] Of String[120] = (
+    'Assez parl'#130' ! Mes arm'#130'es marchent sur vos villes. Pr'#130'parez vos d'#130'fenses, si vous en avez.',
+    'Vous menacez tout ce que j''ai construit. Je n''ai plus le choix : c''est la guerre !',
+    'Les affaires sont les affaires : vos terres valent plus que votre amiti'#130'. C''est la guerre !',
+    'Mes calculs sont formels : votre chute est la solution la plus '#130'l'#130'gante. Guerre.',
+    'J''ai tout fait pour '#130'viter cela, mais vous ne me laissez aucune autre voie. C''est la guerre.',
+    'Enfin ! J''attendais ce moment depuis longtemps. Vous allez le regretter am'#138'rement.',
+    'Barbares ! Vous ne toucherez pas '#133' mes merveilles. Mon peuple se d'#130'fendra !',
+    'Vous d'#130'chirez tous nos contrats ? Cela va vous co'#150'ter tr'#138's, tr'#138's cher.',
+    'Quelle d'#130'cision irrationnelle. Les cons'#130'quences seront... instructives.',
+    'Vous trahissez la confiance du monde entier. Tous jugeront votre geste.',
+    'Cette guerre commence '#133' m''ennuyer. Signons la paix... pour l''instant.',
+    'Assez de ruines. Reconstruisons, chacun chez soi. Voulez-vous la paix ?',
+    'La guerre ruine le commerce. Faisons la paix, et reparlons affaires.',
+    'Prolonger ce conflit n''a plus aucun sens. Je vous propose la paix.',
+    'Tendons-nous la main. Nos peuples ont assez souffert.',
+    'Soit. Rangez vos '#130'p'#130'es, je range les miennes. Pour cette fois.',
+    'Enfin la paix ! Mes ouvriers vont pouvoir retourner aux chantiers.',
+    'March'#130' conclu : la paix. Les caravanes peuvent repartir.',
+    'Accord logique. La paix est sign'#130'e.',
+    'Merci. Que cette paix dure longtemps.',
+    'La paix ? Maintenant que je gagne ? Revenez quand vous aurez de quoi payer.',
+    'Pas encore. Vous avez trop d'#130'truit pour que je l''oublie si vite.',
+    'Une paix gratuite ? Je ne fais jamais d''affaires '#133' perte.',
+    'Les conditions ne sont pas r'#130'unies. Refus'#130'.',
+    'Je voudrais la paix, mais mon peuple exige davantage.',
+    'Vous '#136'tes un adversaire que je respecte. Je pr'#130'f'#138're vous avoir '#133' mes c'#147't'#130's. Amis ?',
+    'Construisons ensemble un monde plus beau. Proclamons notre amiti'#130' !',
+    'Nos marchands s''entendent si bien... pourquoi pas nos peuples ? Amis ?',
+    'Les donn'#130'es montrent que nous gagnons tous deux '#133' coop'#130'rer. Soyons amis.',
+    'Je vous tends la main, sinc'#138'rement. Soyons amis devant le monde entier !',
+    'Qui vous attaque m''attaque. Signons une alliance d'#130'fensive, et gare aux imprudents !',
+    'Prot'#130'geons nos cit'#130's l''une l''autre. Une alliance d'#130'fensive, qu''en dites-vous ?',
+    'Une alliance d'#130'fensive est le meilleur des contrats d''assurance. Signons !',
+    'Une d'#130'fense commune r'#130'duit nos risques de moiti'#130'. Alliance ?',
+    'Unis, personne n''osera nous menacer. Je propose une alliance d'#130'fensive.',
+    'Je vous d'#130'nonce devant le monde entier ! Votre heure viendra.',
+    'Votre conduite est indigne. Que tous sachent qui vous '#136'tes vraiment !',
+    'J''avertis tous mes partenaires : on ne peut pas vous faire confiance.',
+    'J''ai observ'#130' vos actes. Mon verdict : vous '#136'tes une menace.',
+    'C''est avec tristesse que je vous d'#130'nonce. Vous m''y avez oblig'#130'.',
+    'Vous me d'#130'noncez ? Moi ? Je ne l''oublierai pas.',
+    'Des paroles bien am'#138'res... Elles vous retomberont dessus.',
+    'Mauvaise publicit'#130' pour vous, pas pour moi.',
+    'Accusation sans fondement. Not'#130'e tout de m'#136'me.',
+    'Je regrette que vous en arriviez l'#133'.',
+    'Mes arm'#130'es sont plus nombreuses que vos pi'#138'ces d''or. Donnez-moi % pi'#138'ces et je vous laisse tranquille.',
+    'Mes chantiers manquent d''or. % pi'#138'ces, et nous resterons bons voisins.',
+    'Petite taxe de bon voisinage : % pi'#138'ces d''or. C''est une affaire, croyez-moi.',
+    'Statistiquement, il vous est plus s'#150'r de me verser % pi'#138'ces d''or.',
+    'Je d'#130'teste demander, mais mon peuple a besoin de % pi'#138'ces d''or.',
+    'Sage d'#130'cision. Vous vivrez encore un peu.',
+    'Merci. Votre g'#130'n'#130'rosit'#130' sera grav'#130'e... quelque part.',
+    'Un plaisir de faire affaire avec vous.',
+    'Choix optimal. Merci.',
+    'Merci, vraiment. Je ne l''oublierai pas.',
+    'Vous refusez ? Tr'#138's bien. Souvenez-vous de ce jour.',
+    'Avare ! Mon peuple ne vous le pardonnera pas.',
+    'Mauvaise affaire pour vous. Tr'#138's mauvaise.',
+    'Refus enregistr'#130'. J''en tirerai les conclusions.',
+    'Dommage. J''esp'#130'rais mieux de vous.',
+    'J''ai une offre pour vous. Acceptez vite, ma patience a des limites.',
+    'J''ai une proposition qui profitera '#133' nos deux peuples. Jetez-y un coup d''oeil.',
+    'Une affaire en or vous attend ! Regardez plut'#147't.',
+    'J''ai pr'#130'par'#130' un '#130'change '#130'quitable. Voyez vous-m'#136'me.',
+    'Un petit '#130'change entre amis ? Voici ce que je propose.',
+    'Vous fondez vos villes sous mon nez ! Encore une et je viens les visiter... avec mes soldats.',
+    'Vos colons s''installent sur MES terres de chantier. Ce n''est pas tr'#138's poli.',
+    'Vous empi'#130'tez sur mes march'#130's avec ces nouvelles villes. Je n''aime pas '#135'a.',
+    'Vos villes poussent bien pr'#138's des miennes. Co'#139'ncidence ? Je n''y crois pas.',
+    'Vos nouvelles villes sont tr'#138's proches de mon peuple. Cela m''inqui'#138'te.',
+    'Beaucoup de vos soldats tra'#140'nent pr'#138's de ma fronti'#138're. Une simple promenade, j''imagine ?',
+    'Pourquoi tant de soldats pr'#138's de mes villes ? Mes ouvriers ont peur.',
+    'Vos troupes '#133' ma fronti'#138're font fuir les caravanes. Retirez-les.',
+    'Je compte beaucoup de vos soldats pr'#138's de chez moi. Trop.',
+    'Vos arm'#130'es pr'#138's de ma fronti'#138're inqui'#138'tent mon peuple. Que se passe-t-il ?',
+    'Hmm. Je vous crois... pour l''instant. Ne me d'#130'cevez pas.',
+    'Merci. J''ai toujours pr'#130'f'#130'r'#130' les voisins attentionn'#130's.',
+    'Parfait. Une promesse est un contrat, ne l''oubliez pas.',
+    'Promesse enregistr'#130'e.',
+    'Merci. Votre parole me suffit.',
+    'Vraiment ? Alors nous verrons qui fait la loi ici.',
+    'Quelle arrogance ! Je m''en souviendrai.',
+    'Mauvaise r'#130'ponse. Le prix de nos '#130'changes vient d''augmenter.',
+    'R'#130'ponse hostile. Je mets '#133' jour mon jugement.',
+    'C''est triste. Je pensais que nous '#130'tions de bons voisins.',
+    'Ah, mon ami ! Que puis-je pour vous ?',
+    'Quel plaisir de vous voir ! Que voulez-vous b'#131'tir avec nous aujourd''hui ?',
+    'Mon meilleur partenaire ! Une affaire '#133' me proposer ?',
+    'Ravi de vous voir. Que puis-je faire pour vous ?',
+    'Bienvenue, ami. Je vous '#130'coute avec plaisir.',
+    'Oui ? Parlez.',
+    'Je vous '#130'coute. Mais faites vite, mes chantiers m''attendent.',
+    'Bonjour ! Le temps, c''est de l''or : que voulez-vous ?',
+    'Je vous '#130'coute.',
+    'Soyez le bienvenu. Que puis-je pour vous ?',
+    'Encore vous. Soyez bref.',
+    'Hmm. Que voulez-vous encore ?',
+    'Vous ? Je compte mes pi'#138'ces avant de vous parler.',
+    'Votre visite n'''#130'tait pas pr'#130'vue. Que voulez-vous ?',
+    'Je reste prudent avec vous. Que voulez-vous ?',
+    'Vous osez vous montrer ici ?! Parlez avant que je change d''avis.',
+    'Vous ! Apr'#138's tout ce que vous avez fait ?',
+    'Je ne fais pas affaire avec les gens de votre esp'#138'ce. Parlez vite.',
+    'Votre pr'#130'sence est ind'#130'sirable. Que voulez-vous ?',
+    'Je vous '#130'coute, mais ma patience a des limites.',
+    'Venez-vous implorer la paix ? Je vous '#130'coute... en riant.',
+    'Vous d'#130'truisez mes chantiers et vous venez parler ?',
+    'La guerre co'#150'te cher, n''est-ce pas ? Que proposez-vous ?',
+    'Nous sommes en guerre. Parlez quand m'#136'me.',
+    'M'#136'me en guerre, je reste pr'#136't '#133' parler.',
+    'March'#130' conclu. Ne vous habituez pas '#133' ma g'#130'n'#130'rosit'#130'.',
+    'Excellent ! Ce march'#130' profitera '#133' nos deux peuples.',
+    'March'#130' conclu ! Un plaisir de faire affaire avec vous.',
+    #144'change accept'#130'. Les termes sont '#130'quitables.',
+    'Avec plaisir. Que cet '#130'change renforce notre amiti'#130'.',
+    'Vous plaisantez ? Revenez avec une vraie offre.',
+    'Non. Ce march'#130' ne profiterait qu'''#133' vous.',
+    'Ha ! Je ne suis pas n'#130' d''hier. Refus'#130'.',
+    'Offre d'#130's'#130'quilibr'#130'e. Refus'#130'e.',
+    'Je suis d'#130'sol'#130', je ne peux pas accepter cela.',
+    'Presque... Ajoutez un petit quelque chose, et c''est d''accord.',
+    'Il manque peu de chose. Un geste de plus ?',
+    'On y est presque ! Encore un petit effort.',
+    #144'cart faible. Ajustez l''offre.',
+    'C''est presque juste. Un petit geste encore ?',
+    'Amis ! Malheur '#133' ceux qui nous d'#130'fient.',
+    'Amis ! Que nos peuples prosp'#138'rent ensemble.',
+    'Amis ! Et associ'#130's, j''esp'#138're.',
+    'Amiti'#130' confirm'#130'e. Excellente d'#130'cision.',
+    'Amis ! Le monde entier le saura.',
+    'Votre amiti'#130' ? Gagnez d''abord mon respect.',
+    'Il est trop t'#147't pour parler d''amiti'#130'.',
+    'L''amiti'#130', '#135'a se m'#130'rite. Plus tard, peut-'#136'tre.',
+    'Donn'#130'es insuffisantes pour une amiti'#130'.',
+    'Pas encore... Apprenons d''abord '#133' nous conna'#140'tre.',
+    'Pff. Vous le regretterez.',
+    'Dommage. Vraiment dommage.',
+    'Une autre fois, alors. Peut-'#136'tre.',
+    'Refus not'#130'.',
+    'Je comprends. La porte reste ouverte.',
+    'Allez. Et ne perdez pas mon temps.',
+    'Au revoir. Mes chantiers m''appellent.',
+    'Au revoir ! Revenez avec de bonnes affaires.',
+    'Fin de l''entretien.',
+    'Au revoir, et que la paix vous accompagne.',
+    'Je ne frappe pas un ami dans le dos. Pas aujourd''hui.',
+    'Nos accords me lient. Je ne peux pas faire cela.',
+    'Rompre un contrat ? Mauvais pour les affaires.',
+    'Incoh'#130'rent avec nos accords. Non.',
+    'Jamais je ne trahirai un ami.',
+    'Votre arm'#130'e me fait doucement rire. Revenez quand vous aurez grandi.',
+    'Vos cit'#130's sont bien modestes. Les miennes sont plus belles.',
+    'Votre tr'#130'sor fait piti'#130'. Je vous offrirais bien un pr'#136't... '#133' int'#130'r'#136't.',
+    'Votre retard est... consid'#130'rable.',
+    'Je ne me moque pas. Enfin, si, un peu.');
+
+  CsLineT : Array[0..24] Of String[100] = (
+    'Salut, capitaine ! Notre port est ouvert '#133' tous les navires amis.',
+    'Notre garnison vous salue. Nous respectons les puissants.',
+    'Bienvenue ! Nos artistes cherchent un m'#130'c'#138'ne g'#130'n'#130'reux.',
+    'Bonjour, noble client ! Tout s''ach'#138'te ici, m'#136'me notre amiti'#130'.',
+    'Que la paix soit avec vous. Nos temples prient pour les justes.',
+    'Ami ! Nos p'#136'cheurs livrent du poisson frais '#133' vos cit'#130's.',
+    'Ami ! Nos soldats s''entra'#140'nent aussi pour vous.',
+    'Ami ! Nos po'#138'tes chantent d'#130'j'#133' votre nom.',
+    'Ami ! Nos marchands vous font les meilleurs prix.',
+    'Ami ! Nos pr'#136'tres prient pour votre peuple.',
+    'Alli'#130' ! Notre flotte et nos greniers sont '#133' votre service.',
+    'Alli'#130' ! Nos r'#130'giments marcheront avec les v'#147'tres.',
+    'Alli'#130' ! Notre culture rayonne d'#130'sormais sous votre banni'#138're.',
+    'Alli'#130' ! Nos caravanes vous apportent leurs plus beaux produits.',
+    'Alli'#130' ! Notre foi soutient votre peuple.',
+    'Merci ! Ce don remplira les cales de nos navires.',
+    'Merci ! Nos soldats auront de nouvelles armes.',
+    'Merci ! Nous allons b'#131'tir un th'#130#131'tre en votre honneur.',
+    'Merci ! Voil'#133' un bel investissement.',
+    'Merci ! Votre g'#130'n'#130'rosit'#130' sera b'#130'nie.',
+    'Vous attaquez une petite cit'#130' ? Le monde jugera votre l'#131'chet'#130' !',
+    'Vous voulez la guerre ? Nos remparts vous attendent.',
+    'La guerre contre des artistes... Quelle honte.',
+    'La guerre ? Tr'#138's mauvaise affaire, vous verrez.',
+    'Que le ciel vous pardonne cette guerre.');
+
+Procedure MakePeace(A, B : LongInt); Forward;
+Procedure CsRound; Forward;
+Procedure AiCsGifts(P : LongInt); Forward;
+Procedure CsUpdateAlly(Cs : LongInt); Forward;
+
+Const
+  PE_CONQ = 0; PE_BUILD = 1; PE_MERCH = 2; PE_SCI = 3; PE_DIPLO = 4;
+  CivPers : Array[0..NCIV - 1] Of LongInt = (1, 1, 4, 0, 0, 2, 1, 3, 0, 4, 0, 4, 2, 3, 2);
+  PersName : Array[0..4] Of String[12] = ('conqu'#130'rant', 'b'#131'tisseur', 'marchand', 'savant', 'diplomate');
+  { objets d'un accord }
+  DI_GOLD = 0; DI_GPT = 1; DI_LUX = 2; DI_OPEN = 3; DI_EMB = 4; DI_DEF = 5; DI_RES = 6; DI_PEACE = 7;
+  DI_CITY = 8; DI_FRIEND = 9;
+  MAXDI = 10;
+  DEALT = 30;              { duree des accords (tours) }
+  RESCOST = 100;           { prix du pacte de recherche (or, chacun) }
+  { scenes de la diplomatie }
+  SC_GREET = 0; SC_MEET = 1; SC_WARDECL = 2; SC_WARRECV = 3; SC_PEACEOFF = 4; SC_FRIEND = 5; SC_DEFPACT = 6;
+  SC_DENOUNCE = 7; SC_DEMAND = 8; SC_TRADE = 9; SC_SETTLE = 10; SC_TROOPS = 11; SC_DEFEAT = 12; SC_REPLY = 13;
+  SC_CS = 14;
+  MAXDQ = 8;
+
+Type
+  TDeal = Record
+    N : LongInt;
+    Sd, Kd, Vl : Array[0..MAXDI - 1] Of LongInt;   { Sd : 0 donne par A, 1 donne par B }
+  End;
+
+Var
+  DipPow : Array[0..MAXPL - 1] Of LongInt;          { puissance militaire (une passe par manche) }
+  OpRec, OpN : LongInt;
+  OpTx : Array[0..11] Of String[40];
+  OpV : Array[0..11] Of LongInt;
+  DqN : LongInt;
+  DqP, DqSc, DqArg : Array[0..MAXDQ - 1] Of LongInt;
+  DqDeal : Array[0..MAXDQ - 1] Of TDeal;
+  StatDeals, StatFriends, StatDenounce, StatPacts, StatDipWar : LongInt;
+
+Function Pers(P : LongInt) : LongInt;
+Begin
+  If (P >= 0) And (P < MAXCIV) Then Pers := CivPers[Pl[P].Civ] Else Pers := PE_DIPLO;
+End;
+
+Function Agg(P : LongInt) : LongInt;
+Begin
+  If (P >= 0) And (P < MAXCIV) Then Agg := CivAI[Pl[P].Civ, 0] Else Agg := 3;
+End;
+
+Function DipLine(Sl, P : LongInt) : String;
+Begin
+  DipLine := DipLineT[Sl * 5 + Pers(P)];
+End;
+
+{ remplace % par un nombre }
+Function Subst(S : String; V : LongInt) : String;
+Var K : LongInt;
+Begin
+  K := Pos('%', S);
+  If K > 0 Then S := Copy(S, 1, K - 1) + IStr(V) + Copy(S, K + 1, 255);
+  Subst := S;
+End;
+
+Procedure OpAdd(S : String; V : LongInt);
+Begin
+  If (OpRec = 0) Or (V = 0) Or (OpN > 11) Then Exit;
+  OpTx[OpN] := S; OpV[OpN] := V;
+  Inc(OpN);
+End;
+
+Function CountWorldWonders(P : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := B_FIRSTWONDER To B_LASTWONDER Do
+    If (BldOwner[K] >= 0) And (BldOwner[K] < MAXC) Then
+      If (C^[BldOwner[K]].Alive <> 0) And (C^[BldOwner[K]].Own = P) Then Inc(N);
+  CountWorldWonders := N;
+End;
+
+{ opinion de P sur Q (environ -100 a +100) ; OpRec <> 0 : garde les raisons }
+Function Opinion(P, Q : LongInt) : LongInt;
+Var V, K, W, R : LongInt;
+Begin
+  OpN := 0;
+  V := 0;
+  If (P < 0) Or (Q < 0) Or (P = Q) Then Begin Opinion := 0; Exit; End;
+  W := 5 - Agg(P);
+  OpAdd('Temp'#130'rament (' + PersName[Pers(P)] + ')', W);
+  V := V + W;
+  If (Q = HumanP) And (Diff > 3) Then
+  Begin
+    W := -(Diff - 3) * 3;
+    OpAdd('M'#130'fiance envers vous', W);
+    V := V + W;
+  End;
+  If Rel^[P, Q].War <> 0 Then
+  Begin
+    OpAdd('Nous sommes en guerre', -40);
+    V := V - 40;
+  End;
+  If Rel^[Q, P].DenT > 0 Then Begin OpAdd('Vous nous avez d'#130'nonc'#130's', -30); V := V - 30; End;
+  If Rel^[P, Q].DenT > 0 Then Begin OpAdd('Nous vous avons d'#130'nonc'#130's', -15); V := V - 15; End;
+  If Rel^[P, Q].FriendT > 0 Then Begin OpAdd('D'#130'claration d''amiti'#130, 30); V := V + 30; End;
+  If Rel^[P, Q].DefT > 0 Then Begin OpAdd('Alliance d'#130'fensive', 15); V := V + 15; End;
+  If Rel^[P, Q].ResT > 0 Then Begin OpAdd('Pacte de recherche', 8); V := V + 8; End;
+  If (Rel^[P, Q].OpenT > 0) Or (Rel^[Q, P].OpenT > 0) Then Begin OpAdd('Libre passage', 4); V := V + 4; End;
+  If (Rel^[P, Q].Emb <> 0) And (Rel^[Q, P].Emb <> 0) Then Begin OpAdd('Ambassades', 3); V := V + 3; End;
+  { ennemi commun ; guerre contre un ami }
+  W := 0; R := 0;
+  For K := 0 To MAXCIV - 1 Do
+    If (K <> P) And (K <> Q) And (Pl[K].Alive <> 0) Then
+    Begin
+      If (Rel^[P, K].War <> 0) And (Rel^[Q, K].War <> 0) Then W := 15;
+      If (Rel^[P, K].FriendT > 0) And (Rel^[Q, K].War <> 0) Then R := -15;
+    End;
+  If W <> 0 Then Begin OpAdd('Ennemi commun', W); V := V + W; End;
+  If R <> 0 Then Begin OpAdd('En guerre contre nos amis', R); V := V + R; End;
+  If (Rel^[P, Q].Troops >= 4) And (Rel^[P, Q].War = 0) Then
+  Begin
+    W := -MinI(20, Rel^[P, Q].Troops * 2);
+    OpAdd('Troupes '#133' notre fronti'#138're', W);
+    V := V + W;
+  End;
+  If Rel^[P, Q].Near > 0 Then
+  Begin
+    W := -MinI(24, Rel^[P, Q].Near * 6);
+    OpAdd('Villes fond'#130'es pr'#138's de nous', W);
+    V := V + W;
+  End;
+  If Rel^[P, Q].Warmon > 0 Then
+  Begin
+    W := -MinI(30, Rel^[P, Q].Warmon Div 4);
+    OpAdd('Belliciste', W);
+    V := V + W;
+  End;
+  If Rel^[P, Q].Trust <> 0 Then
+  Begin
+    W := Clamp(Rel^[P, Q].Trust Div 2, -30, 20);
+    If W > 0 Then OpAdd('Accords honor'#130's', W) Else OpAdd('Promesses rompues', W);
+    V := V + W;
+  End;
+  If Rel^[P, Q].Memory <> 0 Then
+  Begin
+    W := Clamp(Rel^[P, Q].Memory Div 2, -40, 25);
+    If W > 0 Then OpAdd('Bons souvenirs (dons, aide)', W) Else OpAdd('Mauvais souvenirs', W);
+    V := V + W;
+  End;
+  If (CivAI[Pl[P].Civ, 3] >= 7) Then
+    If CountWorldWonders(Q) > CountWorldWonders(P) + 1 Then
+    Begin
+      OpAdd('Jalousie : vos merveilles', -8);
+      V := V - 8;
+    End;
+  If (Agg(P) >= 7) And (DipPow[P] > DipPow[Q] * 2) And (DipPow[P] > 20) Then
+  Begin
+    OpAdd('Vous m'#130'prise (vous '#136'tes faible)', -6);
+    V := V - 6;
+  End;
+  Opinion := Clamp(V, -100, 100);
+End;
+
+Function AttName(O : LongInt) : String;
+Begin
+  If O >= 40 Then AttName := 'Amical'
+  Else If O >= 15 Then AttName := 'Cordial'
+  Else If O > -15 Then AttName := 'Neutre'
+  Else If O > -40 Then AttName := 'M'#130'fiant'
+  Else AttName := 'Hostile';
+End;
+
+Function AttColor(O : LongInt) : LongInt;
+Begin
+  If O >= 15 Then AttColor := C_GREEN
+  Else If O > -15 Then AttColor := C_TEXT
+  Else AttColor := C_RED;
+End;
+
+{ ---- puissance et voisinage (une passe par manche) ---- }
+
+Procedure DipCensus;
+Var K, P, O : LongInt;
+Begin
+  For P := 0 To MAXPL - 1 Do DipPow[P] := 0;
+  If Turn Mod 5 = 0 Then
+    For P := 0 To MAXCIV - 1 Do
+      For O := 0 To MAXCIV - 1 Do Rel^[P, O].Troops := 0;
+  For K := 0 To NU - 1 Do
+  Begin
+    If (U^[K].Alive = 0) Or (UClass[U^[K].Typ] = UC_CIVIL) Then Continue;
+    P := U^[K].Own;
+    DipPow[P] := DipPow[P] + MaxI(UStr[U^[K].Typ], URng[U^[K].Typ]);
+    If (Turn Mod 5 = 0) And (P < MAXCIV) Then
+    Begin
+      O := T^[U^[K].Pos].Owner - 1;
+      If (O >= 0) And (O < MAXCIV) And (O <> P) Then Inc(Rel^[O, P].Troops);
+    End;
+  End;
+End;
+
+{ ---- accords ---- }
+
+Procedure DealClr(Var D : TDeal);
+Begin
+  D.N := 0;
+End;
+
+Procedure DealAdd(Var D : TDeal; Sd, Kd, Vl : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To D.N - 1 Do
+    If (D.Kd[K] = Kd) And ((D.Sd[K] = Sd) Or (Kd In [DI_DEF, DI_RES, DI_PEACE, DI_FRIEND])) Then
+    Begin
+      If Kd In [DI_GOLD, DI_GPT] Then D.Vl[K] := D.Vl[K] + Vl
+      Else If Kd In [DI_LUX, DI_CITY] Then
+      Begin
+        If D.Vl[K] = Vl Then Exit;
+        Continue;
+      End;
+      Exit;
+    End;
+  If D.N >= MAXDI Then Exit;
+  D.Sd[D.N] := Sd; D.Kd[D.N] := Kd; D.Vl[D.N] := Vl;
+  Inc(D.N);
+End;
+
+{ or deja promis par le cote Sd dans l'accord }
+Function DealGoldOf(Var D : TDeal; Sd : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To D.N - 1 Do
+    If (D.Kd[K] = DI_GOLD) And (D.Sd[K] = Sd) Then N := N + D.Vl[K];
+  DealGoldOf := N;
+End;
+
+Procedure DealDel(Var D : TDeal; I : LongInt);
+Var K : LongInt;
+Begin
+  If (I < 0) Or (I >= D.N) Then Exit;
+  For K := I To D.N - 2 Do
+  Begin
+    D.Sd[K] := D.Sd[K + 1]; D.Kd[K] := D.Kd[K + 1]; D.Vl[K] := D.Vl[K + 1];
+  End;
+  Dec(D.N);
+End;
+
+Function DealHas(Var D : TDeal; Kd : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  DealHas := False;
+  For K := 0 To D.N - 1 Do
+    If D.Kd[K] = Kd Then DealHas := True;
+End;
+
+Function LuxName(R : LongInt) : String;
+Begin
+  LuxName := ResName[R];
+End;
+
+{ nom d'un objet de l'accord }
+Function ItemName(Kd, Vl : LongInt) : String;
+Begin
+  Case Kd Of
+    DI_GOLD : ItemName := IStr(Vl) + ' pi'#138'ces d''or';
+    DI_GPT : ItemName := IStr(Vl) + ' or par tour (' + IStr(DEALT) + ' t.)';
+    DI_LUX : ItemName := LuxName(Vl) + ' (' + IStr(DEALT) + ' tours)';
+    DI_OPEN : ItemName := 'Libre passage (' + IStr(DEALT) + ' t.)';
+    DI_EMB : ItemName := 'Ambassade';
+    DI_DEF : ItemName := 'Alliance d'#130'fensive';
+    DI_RES : ItemName := 'Pacte de recherche';
+    DI_PEACE : ItemName := 'Trait'#130' de paix';
+    DI_CITY : If (Vl >= 0) And (Vl < MAXC) Then ItemName := 'Ville : ' + C^[Vl].Name Else ItemName := 'Ville';
+    DI_FRIEND : ItemName := 'D'#130'claration d''amiti'#130;
+  Else ItemName := '?';
+  End;
+End;
+
+{ valeur de la paix pour P en guerre contre Q (positive : P la veut) }
+Function PeaceWant(P, Q : LongInt) : LongInt;
+Var V, A, B : LongInt;
+Begin
+  A := MaxI(1, DipPow[P]); B := MaxI(1, DipPow[Q]);
+  V := (B * 100 Div A - 100) * 2;
+  V := V + Rel^[P, Q].Turns * 4 - Agg(P) * 10 - 20;
+  If Pl[P].Happy < 0 Then V := V - Pl[P].Happy * 3;
+  If Pl[P].NCity <= 2 Then V := V + 60;
+  If Rel^[P, Q].Turns < 8 Then V := V - 80;
+  PeaceWant := V;
+End;
+
+Function CityValue(Cn : LongInt) : LongInt;
+Var V, B : LongInt;
+Begin
+  V := 150 + C^[Cn].Pop * 70;
+  For B := 0 To NBLD - 1 Do
+    If C^[Cn].B[B] <> 0 Then V := V + 25;
+  CityValue := V;
+End;
+
+{ valeur d'un objet pour P (positive : P y gagne) ; Giver : celui qui le
+  donne ; Other : l'autre camp ; -99999 : refus absolu }
+Function ItemValue(P, Other, Giver, Kd, Vl : LongInt) : LongInt;
+Var V, O, R : LongInt; Recv : Boolean;
+Begin
+  Recv := Giver <> P;
+  O := Opinion(P, Other);
+  V := 0;
+  Case Kd Of
+    DI_GOLD : If Recv Then V := Vl Else V := -Vl;
+    DI_GPT : If Recv Then V := Vl * DEALT * 3 Div 4 Else V := -Vl * DEALT;
+    DI_LUX :
+      Begin
+        R := Vl;
+        If Recv Then
+        Begin
+          If ResHave[P, R] = 0 Then V := 110 Else V := 15;
+        End
+        Else
+        Begin
+          If ResHave[P, R] <= 1 Then V := -160 Else V := -35;
+        End;
+      End;
+    DI_OPEN :
+      If Recv Then V := 25
+      Else
+      Begin
+        V := -30;
+        If O < 0 Then V := V - 80;
+        If DipPow[Other] > DipPow[P] Then V := V - 40;
+      End;
+    DI_EMB : If Recv Then V := 15 Else If O < -20 Then V := -99999 Else V := -5;
+    DI_DEF :
+      Begin
+        If (O < 30) Or (Rel^[P, Other].War <> 0) Then V := -99999 Else V := 20;
+        For R := 0 To MAXCIV - 1 Do
+          If (R <> P) And (Pl[R].Alive <> 0) And (Rel^[Other, R].War <> 0) And (Rel^[P, R].War = 0) Then V := -99999;
+      End;
+    DI_RES :
+      Begin
+        If (O < 10) Or (Pl[P].Gold < RESCOST) Or (Rel^[P, Other].ResT > 0) Then V := -99999
+        Else If Pers(P) = PE_SCI Then V := 60 Else V := 15;
+      End;
+    DI_PEACE : V := PeaceWant(P, Other);
+    DI_CITY :
+      If (Vl < 0) Or (Vl >= MAXC) Or (C^[Vl].Alive = 0) Then V := -99999
+      Else If Recv Then V := CityValue(Vl)
+      Else If (C^[Vl].Flags And CF_CAPITAL) <> 0 Then V := -99999
+      Else V := -CityValue(Vl) * 2;
+    DI_FRIEND : If O < 30 Then V := -99999 Else V := 20;
+  End;
+  ItemValue := V;
+End;
+
+{ l'IA P accepte-t-elle l'accord D entre A et B (P est A ou B) ? Gap :
+  or qu'il manque a l'autre camp }
+Function AiDealOk(P : LongInt; Var D : TDeal; A, B : LongInt; Var Gap : LongInt) : Boolean;
+Var K, Gv, Gain, Loss, V, M, O, Other : LongInt;
+Begin
+  If P = A Then Other := B Else Other := A;
+  Gain := 0; Loss := 0;
+  For K := 0 To D.N - 1 Do
+  Begin
+    If D.Sd[K] = 0 Then Gv := A Else Gv := B;
+    V := ItemValue(P, Other, Gv, D.Kd[K], D.Vl[K]);
+    If V <= -99999 Then
+    Begin
+      Gap := 99999;
+      AiDealOk := False;
+      Exit;
+    End;
+    If V >= 0 Then Gain := Gain + V Else Loss := Loss - V;
+  End;
+  O := Opinion(P, Other);
+  M := Clamp(120 - O Div 2, 80, 200);
+  If (DipPow[Other] > DipPow[P] * 2) And (Pers(P) <> PE_CONQ) Then M := M - 15;
+  If Other = HumanP Then M := M + Diff * 3;
+  Gap := Loss * M Div 100 - Gain;
+  If (D.N = 0) Or ((Gain = 0) And (Loss = 0)) Then Gap := 1;
+  AiDealOk := Gap <= 0;
+End;
+
+Procedure SetRelFlag(P, Q, F : LongInt; On : Boolean);
+Begin
+  If On Then Rel^[P, Q].Flags := Rel^[P, Q].Flags Or F Else Rel^[P, Q].Flags := Rel^[P, Q].Flags And Not F;
+End;
+
+Procedure DipNote(A, B : LongInt; S : String);
+Begin
+  If HumanP < 0 Then Exit;
+  If (A = HumanP) Or (B = HumanP) Or ((Rel^[HumanP, A].Met <> 0) And (Rel^[HumanP, B].Met <> 0)) Then Note(HumanP, S);
+End;
+
+Procedure SetFriends(A, B : LongInt);
+Begin
+  Rel^[A, B].FriendT := 60; Rel^[B, A].FriendT := 60;
+  SetRelFlag(A, B, RF_FRIEND, True); SetRelFlag(B, A, RF_FRIEND, True);
+  Inc(StatFriends);
+  DipNote(A, B, PlName(A) + ' et ' + PlName(B) + ' proclament leur amiti'#130'.');
+End;
+
+Procedure SetDefPact(A, B : LongInt);
+Begin
+  Rel^[A, B].DefT := 40; Rel^[B, A].DefT := 40;
+  SetRelFlag(A, B, RF_DEFPACT, True); SetRelFlag(B, A, RF_DEFPACT, True);
+  Inc(StatPacts);
+  DipNote(A, B, PlName(A) + ' et ' + PlName(B) + ' signent une alliance d'#130'fensive.');
+End;
+
+Procedure Denounce(A, B : LongInt);
+Var K : LongInt;
+Begin
+  Rel^[A, B].DenT := 50;
+  SetRelFlag(A, B, RF_DENOUNCE, True);
+  Rel^[A, B].FriendT := 0; Rel^[B, A].FriendT := 0;
+  SetRelFlag(A, B, RF_FRIEND, False); SetRelFlag(B, A, RF_FRIEND, False);
+  Rel^[B, A].Memory := Rel^[B, A].Memory - 10;
+  { les amis de A se mefient de B }
+  For K := 0 To MAXCIV - 1 Do
+    If (K <> A) And (K <> B) And (Rel^[K, A].FriendT > 0) Then Rel^[K, B].Memory := Rel^[K, B].Memory - 8;
+  Inc(StatDenounce);
+  DipNote(A, B, PlName(A) + ' d'#130'nonce ' + PlName(B) + ' devant le monde entier.');
+End;
+
+{ fin des accords entre A et B (guerre) }
+Procedure BreakDeals(A, B : LongInt);
+Var K, P, Q : LongInt;
+Begin
+  For K := 0 To 1 Do
+  Begin
+    If K = 0 Then Begin P := A; Q := B; End Else Begin P := B; Q := A; End;
+    If (Rel^[P, Q].DefT > 0) Or (Rel^[P, Q].FriendT > 0) Or (Rel^[P, Q].ResT > 0) Then
+      If K = 0 Then Rel^[Q, P].Trust := Rel^[Q, P].Trust - 30;
+    Rel^[P, Q].OpenT := 0; Rel^[P, Q].DefT := 0; Rel^[P, Q].ResT := 0; Rel^[P, Q].FriendT := 0;
+    Rel^[P, Q].GptT := 0; Rel^[P, Q].GptAmt := 0;
+    If Rel^[P, Q].LuxT > 0 Then Begin Rel^[P, Q].LuxT := 0; RecalcResources(P); RecalcResources(Q); End;
+    Rel^[P, Q].Flags := Rel^[P, Q].Flags And Not (RF_OPEN Or RF_FRIEND Or RF_DEFPACT Or RF_RESEARCH);
+  End;
+End;
+
+{ applique un accord entre A et B }
+Procedure DealApply(A, B : LongInt; Var D : TDeal);
+Var K, G, R, V : LongInt;
+Begin
+  For K := 0 To D.N - 1 Do
+  Begin
+    If D.Sd[K] = 0 Then Begin G := A; R := B; End Else Begin G := B; R := A; End;
+    V := D.Vl[K];
+    Case D.Kd[K] Of
+      DI_GOLD :
+        Begin
+          V := MinI(V, MaxI(0, Pl[G].Gold));
+          Pl[G].Gold := Pl[G].Gold - V; Pl[R].Gold := Pl[R].Gold + V;
+        End;
+      DI_GPT : Begin Rel^[G, R].GptAmt := V; Rel^[G, R].GptT := DEALT; End;
+      DI_LUX :
+        Begin
+          Rel^[G, R].LuxR := V; Rel^[G, R].LuxT := DEALT;
+          RecalcResources(G); RecalcResources(R);
+        End;
+      DI_OPEN : Begin Rel^[R, G].OpenT := DEALT; SetRelFlag(R, G, RF_OPEN, True); End;
+      DI_EMB : Rel^[R, G].Emb := 1;
+      DI_DEF : SetDefPact(A, B);
+      DI_RES :
+        Begin
+          Pl[A].Gold := Pl[A].Gold - RESCOST; Pl[B].Gold := Pl[B].Gold - RESCOST;
+          Rel^[A, B].ResT := 25; Rel^[B, A].ResT := 25;
+          SetRelFlag(A, B, RF_RESEARCH, True); SetRelFlag(B, A, RF_RESEARCH, True);
+        End;
+      DI_PEACE : MakePeace(A, B);
+      DI_CITY :
+        If (V >= 0) And (V < MAXC) And (C^[V].Alive <> 0) And (C^[V].Own = G) Then
+        Begin
+          If T^[C^[V].Pos].UM >= 0 Then KillUnit(T^[C^[V].Pos].UM);
+          If T^[C^[V].Pos].UC >= 0 Then KillUnit(T^[C^[V].Pos].UC);
+          ChangeCityOwner(V, R);
+          AutoAssign(V); CityYields(V);
+          DipNote(G, R, C^[V].Name + ' passe de ' + PlName(G) + ' '#133' ' + PlName(R) + '.');
+        End;
+      DI_FRIEND : SetFriends(A, B);
+    End;
+  End;
+  Rel^[A, B].Trust := MinI(40, Rel^[A, B].Trust + 4); Rel^[B, A].Trust := MinI(40, Rel^[B, A].Trust + 4);
+  Rel^[A, B].Turns := Rel^[A, B].Turns;
+  Inc(StatDeals);
+End;
+
+{ ressources de luxe echangees (appele a la fin de RecalcResources) }
+Procedure DealRes(P : LongInt);
+Var Q, R : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  For Q := 0 To MAXCIV - 1 Do
+  Begin
+    If Q = P Then Continue;
+    If (Rel^[P, Q].LuxT > 0) And (Rel^[P, Q].LuxR > 0) Then
+      ResHave[P, Rel^[P, Q].LuxR] := MaxI(0, ResHave[P, Rel^[P, Q].LuxR] - 1);
+    If (Rel^[Q, P].LuxT > 0) And (Rel^[Q, P].LuxR > 0) Then
+      Inc(ResHave[P, Rel^[Q, P].LuxR]);
+  End;
+  { luxes des cites-Etats alliees }
+  For Q := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Pl[Q].Alive <> 0) And (Pl[Q].Ally = P) Then
+      For R := 1 To NRES - 1 Do
+        If (ResKind[R] = RK_LUX) And (ResHave[Q, R] > 0) Then Inc(ResHave[P, R]);
+End;
+
+{ ---- file des scenes pour le joueur humain ---- }
+
+Function HumanLive : Boolean;
+Begin
+  HumanLive := (HumanP >= 0) And (AutoAll = 0) And (TestMode = 0);
+End;
+
+Procedure DipAutoAnswer(P, Sc, Arg : LongInt; Var D : TDeal); Forward;
+
+Procedure DipPush(P, Sc, Arg : LongInt; Var D : TDeal);
+Var K : LongInt;
+Begin
+  If HumanP < 0 Then Exit;
+  If Not HumanLive Then
+  Begin
+    DipAutoAnswer(P, Sc, Arg, D);
+    Exit;
+  End;
+  For K := 0 To DqN - 1 Do
+    If (DqP[K] = P) And (DqSc[K] = Sc) Then Exit;
+  If DqN >= MAXDQ Then Exit;
+  DqP[DqN] := P; DqSc[DqN] := Sc; DqArg[DqN] := Arg; DqDeal[DqN] := D;
+  Inc(DqN);
+End;
+
+Var
+  DNone : TDeal;
+
+Procedure DipPush0(P, Sc, Arg : LongInt);
+Begin
+  DNone.N := 0;
+  DipPush(P, Sc, Arg, DNone);
+End;
+
+{ un pas de diplomatie de l'IA : reponse de la civilisation du joueur
+  quand elle est jouee par l'IA (mode automatique) }
+Procedure DipAutoAnswer(P, Sc, Arg : LongInt; Var D : TDeal);
+Var H, Gap : LongInt;
+Begin
+  H := HumanP;
+  Case Sc Of
+    SC_PEACEOFF, SC_TRADE : If AiDealOk(H, D, H, P, Gap) Then DealApply(H, P, D);
+    SC_FRIEND : If Opinion(H, P) >= 20 Then SetFriends(P, H);
+    SC_DEFPACT : If Opinion(H, P) >= 35 Then SetDefPact(P, H);
+    SC_DEMAND :
+      If (DipPow[P] > DipPow[H] * 2) And (Pl[H].Gold >= Arg) Then
+      Begin
+        Pl[H].Gold := Pl[H].Gold - Arg; Pl[P].Gold := Pl[P].Gold + Arg;
+        Rel^[P, H].Memory := Rel^[P, H].Memory + 5;
+      End
+      Else Rel^[P, H].Memory := Rel^[P, H].Memory - 8;
+    SC_SETTLE, SC_TROOPS : Rel^[P, H].Memory := Rel^[P, H].Memory + 2;
+  End;
+End;
+
+{ ---- evenements ---- }
+
+{ P fonde une ville en I : les voisins s'en souviennent }
+Procedure DipFounded(P, I : LongInt);
+Var K, Q : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  For K := 0 To NC - 1 Do
+  Begin
+    If C^[K].Alive = 0 Then Continue;
+    Q := C^[K].Own;
+    If (Q = P) Or (Q >= MAXCIV) Or (Pl[Q].Alive = 0) Then Continue;
+    If HexDist(C^[K].Pos, I) > 5 Then Continue;
+    If Rel^[Q, P].Near >= 6 Then Continue;
+    Inc(Rel^[Q, P].Near);
+    { promesse rompue ? }
+    If ((Rel^[Q, P].Promise And 1) <> 0) And (Rel^[Q, P].PromT > 0) Then
+    Begin
+      Rel^[Q, P].Trust := Rel^[Q, P].Trust - 25;
+      Rel^[Q, P].Promise := Rel^[Q, P].Promise And Not 1;
+      DipNote(Q, P, PlName(Q) + ' vous accuse d''avoir rompu votre promesse.');
+    End;
+  End;
+End;
+
+{ guerre declaree par A a B : reputation, alliances defensives }
+Procedure DipWarDeclared(A, B : LongInt);
+Var K : LongInt;
+Begin
+  If (B >= MAXCIV) And (B < BARB) And (A < MAXCIV) Then
+  Begin
+    Rel^[B, A].Infl := -60;
+    If Pl[B].Ally = A Then CsUpdateAlly(B);
+  End;
+  If (A >= MAXCIV) Or (B >= MAXCIV) Then Exit;
+  BreakDeals(A, B);
+  Inc(StatDipWar);
+  For K := 0 To MAXCIV - 1 Do
+  Begin
+    If (K = A) Or (K = B) Or (Pl[K].Alive = 0) Then Continue;
+    If Rel^[K, A].Met <> 0 Then Rel^[K, A].Warmon := MinI(200, Rel^[K, A].Warmon + 15 + 10 * Ord(B >= MAXCIV));
+    If Rel^[K, B].FriendT > 0 Then Rel^[K, A].Memory := Rel^[K, A].Memory - 15;
+  End;
+End;
+
+{ ville Cn prise par P a Old }
+Procedure DipCaptured(Old, P : LongInt);
+Var K : LongInt;
+Begin
+  If (P >= MAXCIV) Or (Old < 0) Then Exit;
+  Rel^[Old, P].Memory := Rel^[Old, P].Memory - 25;
+  For K := 0 To MAXCIV - 1 Do
+    If (K <> P) And (K <> Old) And (Pl[K].Alive <> 0) And (Rel^[K, P].Met <> 0) Then
+      Rel^[K, P].Warmon := MinI(200, Rel^[K, P].Warmon + 8);
+End;
+
+{ ---- tour de diplomatie (fin de manche) : delais, or par tour, oubli ---- }
+
+Procedure DipRound;
+Var P, Q, Sc, V : LongInt; Recalc : Array[0..MAXCIV - 1] Of Byte;
+Begin
+  DipCensus;
+  For P := 0 To MAXCIV - 1 Do Recalc[P] := 0;
+  For P := 0 To MAXCIV - 1 Do
+  Begin
+    If Pl[P].Alive = 0 Then Continue;
+    For Q := 0 To MAXCIV - 1 Do
+    Begin
+      If (Q = P) Or (Rel^[P, Q].Met = 0) Then Continue;
+      If Rel^[P, Q].OpenT > 0 Then
+      Begin
+        Dec(Rel^[P, Q].OpenT);
+        If Rel^[P, Q].OpenT = 0 Then SetRelFlag(P, Q, RF_OPEN, False);
+      End;
+      If Rel^[P, Q].DefT > 0 Then
+      Begin
+        Dec(Rel^[P, Q].DefT);
+        If Rel^[P, Q].DefT = 0 Then SetRelFlag(P, Q, RF_DEFPACT, False);
+      End;
+      If Rel^[P, Q].FriendT > 0 Then
+      Begin
+        Dec(Rel^[P, Q].FriendT);
+        If Rel^[P, Q].FriendT = 0 Then SetRelFlag(P, Q, RF_FRIEND, False);
+      End;
+      If Rel^[P, Q].DenT > 0 Then
+      Begin
+        Dec(Rel^[P, Q].DenT);
+        If Rel^[P, Q].DenT = 0 Then SetRelFlag(P, Q, RF_DENOUNCE, False);
+      End;
+      If Rel^[P, Q].ResT > 0 Then
+      Begin
+        Dec(Rel^[P, Q].ResT);
+        If Rel^[P, Q].ResT = 0 Then
+        Begin
+          SetRelFlag(P, Q, RF_RESEARCH, False);
+          { fin du pacte : bond de la recherche }
+          Sc := Pl[P].CurTech;
+          If Sc >= 0 Then TechProg^[P * NTECH + Sc] := TechProg^[P * NTECH + Sc] + MaxI(20, Pl[P].Sci * 8);
+          If P = HumanP Then Note(P, 'Le pacte de recherche avec ' + PlName(Q) + ' porte ses fruits.');
+        End;
+      End;
+      If Rel^[P, Q].GptT > 0 Then
+      Begin
+        Dec(Rel^[P, Q].GptT);
+        V := MinI(Rel^[P, Q].GptAmt, MaxI(0, Pl[P].Gold));
+        Pl[P].Gold := Pl[P].Gold - V; Pl[Q].Gold := Pl[Q].Gold + V;
+        If V < Rel^[P, Q].GptAmt Then
+        Begin
+          Rel^[P, Q].GptT := 0;
+          Rel^[Q, P].Trust := Rel^[Q, P].Trust - 15;
+        End;
+      End;
+      If Rel^[P, Q].LuxT > 0 Then
+      Begin
+        Dec(Rel^[P, Q].LuxT);
+        If Rel^[P, Q].LuxT = 0 Then Begin Recalc[P] := 1; Recalc[Q] := 1; End;
+      End;
+      If Rel^[P, Q].AskT > 0 Then Dec(Rel^[P, Q].AskT);
+      If Rel^[P, Q].PromT > 0 Then
+      Begin
+        Dec(Rel^[P, Q].PromT);
+        If Rel^[P, Q].PromT = 0 Then Rel^[P, Q].Promise := 0;
+      End;
+      { promesse de retirer les troupes }
+      If ((Rel^[P, Q].Promise And 2) <> 0) And (Rel^[P, Q].PromT = 10) And (Rel^[P, Q].Troops >= 4) Then
+      Begin
+        Rel^[P, Q].Trust := Rel^[P, Q].Trust - 20;
+        Rel^[P, Q].Promise := Rel^[P, Q].Promise And Not 2;
+      End;
+      { oubli lent }
+      If (Turn + P + Q) Mod 4 = 0 Then
+      Begin
+        If Rel^[P, Q].Memory > 0 Then Dec(Rel^[P, Q].Memory) Else If Rel^[P, Q].Memory < 0 Then Inc(Rel^[P, Q].Memory);
+        If Rel^[P, Q].Warmon > 0 Then Dec(Rel^[P, Q].Warmon);
+      End;
+      If (Turn + P * 3 + Q) Mod 25 = 0 Then
+        If Rel^[P, Q].Near > 0 Then Dec(Rel^[P, Q].Near);
+      Rel^[P, Q].Memory := Clamp(Rel^[P, Q].Memory, -120, 60);
+      Rel^[P, Q].Trust := Clamp(Rel^[P, Q].Trust, -60, 40);
+    End;
+  End;
+  For P := 0 To MAXCIV - 1 Do
+    If Recalc[P] <> 0 Then RecalcResources(P);
+  CsRound;
+End;
+
+{ ---- l'IA fait de la diplomatie ---- }
+
+{ ressource de luxe que P a en double et que Q n'a pas (0 : aucune) }
+Function SpareLux(P, Q : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  SpareLux := 0;
+  For R := 1 To NRES - 1 Do
+    If (ResKind[R] = RK_LUX) And (ResHave[P, R] >= 2) And (ResHave[Q, R] = 0) Then
+    Begin
+      SpareLux := R;
+      Exit;
+    End;
+End;
+
+Procedure AiDiplomacy(P : LongInt);
+Var Q, O, Oq, Gap, R1, R2, Amt : LongInt; D : TDeal;
+Begin
+  If (P >= MAXCIV) Or (Pl[P].Alive = 0) Then Exit;
+  AiCsGifts(P);
+  For Q := 0 To MAXCIV - 1 Do
+  Begin
+    If (Q = P) Or (Pl[Q].Alive = 0) Or (Rel^[P, Q].Met = 0) Then Continue;
+    If (Turn + Q) Mod 3 <> P Mod 3 Then Continue;
+    If Rel^[P, Q].AskT > 0 Then Continue;
+    O := Opinion(P, Q);
+    { ambassades entre IA }
+    If (Q <> HumanP) And (O >= -10) And (Rel^[P, Q].Emb = 0) Then
+    Begin
+      Rel^[P, Q].Emb := 1; Rel^[Q, P].Emb := 1;
+    End;
+    If Rel^[P, Q].War <> 0 Then
+    Begin
+      { proposition de paix au joueur }
+      If (Q = HumanP) And (Rel^[P, Q].Turns >= 10) And (PeaceWant(P, Q) > 0) Then
+      Begin
+        DealClr(D);
+        DealAdd(D, 1, DI_PEACE, 0);
+        If (PeaceWant(P, Q) > 150) And (Pl[P].Gold > 100) Then DealAdd(D, 1, DI_GOLD, MinI(200, Pl[P].Gold Div 3));
+        DipPush(P, SC_PEACEOFF, 0, D);
+        Rel^[P, Q].AskT := 12;
+      End;
+      Continue;
+    End;
+    { amitie }
+    If (O >= 35) And (Rel^[P, Q].FriendT = 0) And (Rel^[P, Q].DenT = 0) Then
+    Begin
+      Rel^[P, Q].AskT := 20;
+      If Q = HumanP Then DipPush0(P, SC_FRIEND, 0)
+      Else If Opinion(Q, P) >= 30 Then SetFriends(P, Q);
+      Continue;
+    End;
+    { alliance defensive }
+    If (O >= 50) And (Rel^[P, Q].FriendT > 0) And (Rel^[P, Q].DefT = 0) Then
+    Begin
+      Rel^[P, Q].AskT := 20;
+      If Q = HumanP Then DipPush0(P, SC_DEFPACT, 0)
+      Else If Opinion(Q, P) >= 45 Then SetDefPact(P, Q);
+      Continue;
+    End;
+    { denonciation }
+    If (O <= -40) And (Rel^[P, Q].DenT = 0) And (Rnd(3) = 0) Then
+    Begin
+      Denounce(P, Q);
+      Rel^[P, Q].AskT := 15;
+      If Q = HumanP Then DipPush0(P, SC_DENOUNCE, 0);
+      Continue;
+    End;
+    { libre passage entre IA }
+    If (Q <> HumanP) And (O >= 10) And (Rel^[P, Q].OpenT = 0) And (Opinion(Q, P) >= 10) Then
+    Begin
+      Rel^[P, Q].OpenT := DEALT; Rel^[Q, P].OpenT := DEALT;
+      SetRelFlag(P, Q, RF_OPEN, True); SetRelFlag(Q, P, RF_OPEN, True);
+      Rel^[P, Q].AskT := 5;
+      Continue;
+    End;
+    { echange de luxe }
+    R1 := SpareLux(P, Q); R2 := SpareLux(Q, P);
+    If (O >= 0) And (R2 > 0) And (Rel^[Q, P].LuxT = 0) Then
+    Begin
+      DealClr(D);
+      If Q = HumanP Then
+      Begin
+        { accord : A = joueur, B = IA }
+        DealAdd(D, 0, DI_LUX, R2);
+        If R1 > 0 Then DealAdd(D, 1, DI_LUX, R1)
+        Else If Pl[P].Gold >= 120 Then DealAdd(D, 1, DI_GOLD, 100)
+        Else DealAdd(D, 1, DI_GPT, 3);
+        Rel^[P, Q].AskT := 15;
+        DipPush(P, SC_TRADE, 0, D);
+      End
+      Else
+      Begin
+        DealAdd(D, 1, DI_LUX, R2);
+        If R1 > 0 Then DealAdd(D, 0, DI_LUX, R1) Else DealAdd(D, 0, DI_GOLD, MinI(Pl[P].Gold, 90));
+        Rel^[P, Q].AskT := 10;
+        If AiDealOk(Q, D, P, Q, Gap) And AiDealOk(P, D, P, Q, Gap) Then DealApply(P, Q, D);
+      End;
+      Continue;
+    End;
+    If Q <> HumanP Then Continue;
+    { plaintes au joueur }
+    If (Rel^[P, Q].Near >= 2) And ((Rel^[P, Q].Promise And 1) = 0) And (Rnd(3) = 0) Then
+    Begin
+      Rel^[P, Q].AskT := 25;
+      DipPush0(P, SC_SETTLE, 0);
+      Continue;
+    End;
+    If (Rel^[P, Q].Troops >= 4) And ((Rel^[P, Q].Promise And 2) = 0) Then
+    Begin
+      Rel^[P, Q].AskT := 20;
+      DipPush0(P, SC_TROOPS, 0);
+      Continue;
+    End;
+    { tribut }
+    If (Agg(P) >= 6) And (DipPow[P] > DipPow[Q] * 2) And (DipPow[P] > 30) And (O < 10) And (Pl[Q].Gold >= 60) And
+      (Rnd(4) = 0) Then
+    Begin
+      Amt := Clamp(Pl[Q].Gold Div 2 Div 10 * 10, 50, 400);
+      Rel^[P, Q].AskT := 30;
+      DipPush0(P, SC_DEMAND, Amt);
+      Continue;
+    End;
+  End;
+End;
+
+{ un grand dirigeant vaincu adresse ses derniers mots au joueur }
+Procedure DipEliminated(P : LongInt);
+Begin
+  If (HumanP < 0) Or (P >= MAXCIV) Or (P = HumanP) Then Exit;
+  If Rel^[HumanP, P].Met = 0 Then Exit;
+  DipPush0(P, SC_DEFEAT, 0);
+End;
+
 { ---- guerre et paix ---- }
 
 Procedure DeclareWar(A, B : LongInt);
@@ -5648,6 +6850,8 @@ Begin
   Rel^[A, B].Turns := 0; Rel^[B, A].Turns := 0;
   Rel^[A, B].Met := 1; Rel^[B, A].Met := 1;
   Rel^[B, A].Memory := Rel^[B, A].Memory - 50;
+  DipWarDeclared(A, B);
+  If (B = HumanP) And (A < MAXCIV) Then DipPush0(A, SC_WARDECL, 0);
   If (A = HumanP) Or (B = HumanP) Then
   Begin
     EvWar := 1;
@@ -5662,6 +6866,14 @@ Begin
     Begin
       Rel^[K, A].War := 1; Rel^[A, K].War := 1;
     End;
+  { les allies defensifs de B entrent en guerre contre A }
+  If B < MAXCIV Then
+    For K := 0 To MAXCIV - 1 Do
+      If (K <> A) And (K <> B) And (Pl[K].Alive <> 0) And (Rel^[K, B].DefT > 0) And (Rel^[K, A].War = 0) Then
+      Begin
+        DipNote(K, A, PlName(K) + ' honore son alliance avec ' + PlName(B) + ' et entre en guerre.');
+        DeclareWar(K, A);
+      End;
 End;
 
 Procedure MakePeace(A, B : LongInt);
@@ -5953,6 +7165,263 @@ Begin
   BestUnitOf := Best;
 End;
 
+{ ---- cites-Etats : influence, amis et allies, quetes, bonus ---- }
+{ Chaque grande civilisation a une influence aupres de chaque cite-Etat
+  (Rel^[cite, civ].Infl). Elle baisse d'un point par tour (deux fois moins
+  vite pour la Grece) et remonte vers zero quand elle est negative. Un don
+  d'or ou une quete accomplie l'augmente. A 30 la civilisation est amie, a
+  60 et en tete elle devient l'alliee (une seule a la fois) : la cite la
+  suit a la guerre, lui donne ses ressources de luxe et son vote au
+  congres mondial. Bonus selon le type : maritime (nourriture dans la
+  capitale), militariste (unite offerte de temps en temps), culturelle
+  (culture), mercantile (bonheur et luxe), religieuse (foi). La guerre
+  fait tomber l'influence a -60. Quetes (une a la fois par cite, 40 tours) :
+  don d'or, campement barbare a detruire, route vers la capitale,
+  merveille du monde ; la premiere civilisation qui la remplit gagne 40
+  points d'influence. }
+
+Const
+  QK_NONE = 0; QK_GOLD = 1; QK_CAMP = 2; QK_ROAD = 3; QK_WONDER = 4;
+  CS_FRIEND = 30; CS_ALLY = 60;
+  CsBonusT : Array[0..4] Of String[60] = (
+    'Ami : +2 nourriture ; alli'#130' : +4, +1/ville',
+    'Ami : unit'#130' offerte / 20 tours (alli'#130' 12)',
+    'Ami : +2 culture ; alli'#130' : +5 culture',
+    'Ami : +2 bonheur ; alli'#130' : +4 et ses luxes',
+    'Ami : +1 foi/tour ; alli'#130' : +3 foi/tour');
+
+Var
+  StatCsGift, StatCsQuest, StatCsAlly : LongInt;
+
+Function CsInf(Cs, Q : LongInt) : LongInt;
+Begin
+  CsInf := Rel^[Cs, Q].Infl;
+End;
+
+Function CsCity(Cs : LongInt) : LongInt;
+Var K, R : LongInt;
+Begin
+  R := Pl[Cs].Capital;
+  CsCity := R;
+  If (R >= 0) And (C^[R].Alive <> 0) And (C^[R].Own = Cs) Then Exit;
+  CsCity := -1;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = Cs) Then Begin CsCity := K; Exit; End;
+End;
+
+{ allie : la plus forte influence d'au moins 60 (l'ancien allie garde la
+  place en cas d'egalite) }
+Procedure CsUpdateAlly(Cs : LongInt);
+Var Q, Best, Bv, Old : LongInt;
+Begin
+  Old := Pl[Cs].Ally;
+  Best := -1; Bv := CS_ALLY - 1;
+  If (Old >= 0) And (Old < MAXCIV) And (Pl[Old].Alive <> 0) And (Rel^[Cs, Old].Infl >= CS_ALLY) Then
+  Begin
+    Best := Old; Bv := Rel^[Cs, Old].Infl;
+  End;
+  For Q := 0 To MAXCIV - 1 Do
+    If (Pl[Q].Alive <> 0) And (Rel^[Cs, Q].War = 0) And (Rel^[Cs, Q].Infl > Bv) Then
+    Begin
+      Best := Q; Bv := Rel^[Cs, Q].Infl;
+    End;
+  If Best = Old Then Exit;
+  Pl[Cs].Ally := Best;
+  If Best >= 0 Then Inc(StatCsAlly);
+  If (Old >= 0) And (Old < MAXCIV) Then RecalcResources(Old);
+  If Best >= 0 Then
+  Begin
+    RecalcResources(Best);
+    If Best = HumanP Then Note(HumanP, PlName(Cs) + ' devient votre alli'#130'e !')
+    Else If (HumanP >= 0) And (Rel^[HumanP, Cs].Met <> 0) Then
+      Note(HumanP, PlName(Cs) + ' s''allie '#133' ' + PlName(Best) + '.');
+  End;
+  If (Old = HumanP) And (Old >= 0) Then Note(HumanP, PlName(Cs) + ' n''est plus votre alli'#130'e.');
+End;
+
+Procedure CsAddInf(Cs, Q, V : LongInt);
+Begin
+  Rel^[Cs, Q].Infl := Clamp(Rel^[Cs, Q].Infl + V, -100, 200);
+  CsUpdateAlly(Cs);
+End;
+
+{ don d'or de Q a la cite Cs ; rend l'influence gagnee }
+Function CsGift(Q, Cs, G : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  CsGift := 0;
+  G := MinI(G, Pl[Q].Gold);
+  If (G <= 0) Or (Rel^[Cs, Q].War <> 0) Then Exit;
+  Pl[Q].Gold := Pl[Q].Gold - G;
+  Pl[Cs].Gold := Pl[Cs].Gold + G Div 2;
+  V := G * 12 Div (80 + Pl[Q].Era * 20);
+  If (Pl[Cs].QuestK = QK_GOLD) And (G >= Pl[Cs].QuestArg) Then
+  Begin
+    V := V + 40;
+    Pl[Cs].QuestK := QK_NONE;
+    Inc(StatCsQuest);
+    If Q = HumanP Then Note(Q, 'Qu'#136'te accomplie pour ' + PlName(Cs) + ' (+40 d''influence).');
+  End;
+  Inc(StatCsGift);
+  CsAddInf(Cs, Q, V);
+  CsGift := V;
+End;
+
+Procedure CsQuestDone(Cs, Q : LongInt);
+Begin
+  Pl[Cs].QuestK := QK_NONE;
+  Inc(StatCsQuest);
+  CsAddInf(Cs, Q, 40);
+  If Q = HumanP Then Note(Q, 'Qu'#136'te accomplie pour ' + PlName(Cs) + ' (+40 d''influence).')
+  Else If (HumanP >= 0) And (Rel^[HumanP, Cs].Met <> 0) Then
+    Note(HumanP, PlName(Q) + ' a rempli la qu'#136'te de ' + PlName(Cs) + '.');
+End;
+
+{ un campement barbare detruit par P en I }
+Procedure CsCampCleared(P, I : LongInt);
+Var K : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  For K := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Pl[K].Alive <> 0) And (Pl[K].QuestK = QK_CAMP) And (Pl[K].QuestArg = I) Then CsQuestDone(K, P);
+End;
+
+{ une merveille du monde achevee par P }
+Procedure CsWonderBuilt(P : LongInt);
+Var K : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  For K := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Pl[K].Alive <> 0) And (Pl[K].QuestK = QK_WONDER) And (Rel^[K, P].Met <> 0) And (Rel^[K, P].War = 0) Then
+      CsQuestDone(K, P);
+End;
+
+Function QuestText(Cs : LongInt) : String;
+Begin
+  Case Pl[Cs].QuestK Of
+    QK_GOLD : QuestText := 'Offrez-nous ' + IStr(Pl[Cs].QuestArg) + ' pi'#138'ces d''or en une fois.';
+    QK_CAMP : QuestText := 'D'#130'truisez le campement barbare pr'#138's de notre cit'#130'.';
+    QK_ROAD : QuestText := 'Reliez notre cit'#130' '#133' votre capitale par une route.';
+    QK_WONDER : QuestText := 'B'#131'tissez une merveille du monde.';
+  Else QuestText := 'Aucune pour l''instant.';
+  End;
+End;
+
+Procedure CsNewQuest(Cs : LongInt);
+Var K, I, Cn, D, Bd : LongInt;
+Begin
+  Cn := CsCity(Cs);
+  If Cn < 0 Then Exit;
+  K := Rnd(4) + 1;
+  If K = QK_CAMP Then
+  Begin
+    Pl[Cs].QuestArg := -1; Bd := 9;
+    For I := 0 To MapN - 1 Do
+      If T^[I].Imp = I_BARBCAMP Then
+      Begin
+        D := HexDist(I, C^[Cn].Pos);
+        If D < Bd Then Begin Bd := D; Pl[Cs].QuestArg := I; End;
+      End;
+    If Pl[Cs].QuestArg < 0 Then K := QK_GOLD;
+  End;
+  If K = QK_GOLD Then Pl[Cs].QuestArg := 100 + 50 * Rnd(3) + 50 * Turn Div 100;
+  Pl[Cs].QuestK := K;
+  Pl[Cs].QuestT := 40;
+End;
+
+{ tour des cites-Etats (fin de manche) }
+Procedure CsRound;
+Var Cs, Q, Cn, Ty, V, St, Cap, U0, J : LongInt;
+Begin
+  For Cs := MAXCIV To MAXCIV + MAXCS - 1 Do
+  Begin
+    If Pl[Cs].Alive = 0 Then Continue;
+    Ty := Pl[Cs].CSKind;
+    Cn := CsCity(Cs);
+    For Q := 0 To MAXCIV - 1 Do
+    Begin
+      If (Pl[Q].Alive = 0) Or (Rel^[Cs, Q].Met = 0) Then Continue;
+      V := Rel^[Cs, Q].Infl;
+      If Rel^[Cs, Q].War <> 0 Then V := MinI(V, -60)
+      Else If V > 0 Then
+      Begin
+        If (Pl[Q].Civ <> 2) Or (Turn Mod 2 = 0) Then Dec(V);
+      End
+      Else If V < 0 Then Inc(V);
+      Rel^[Cs, Q].Infl := V;
+      If V < CS_FRIEND Then Continue;
+      If Pl[Cs].Ally = Q Then St := 2 Else St := 1;
+      Cap := Pl[Q].Capital;
+      Case Ty Of
+        CS_MARIT :
+          If (Cap >= 0) And (C^[Cap].Alive <> 0) Then
+          Begin
+            If St = 2 Then C^[Cap].Food := C^[Cap].Food + 4 Else C^[Cap].Food := C^[Cap].Food + 2;
+            If St = 2 Then
+              For J := 0 To NC - 1 Do
+                If (C^[J].Alive <> 0) And (C^[J].Own = Q) And (J <> Cap) Then Inc(C^[J].Food);
+          End;
+        CS_MILIT :
+          If (Cap >= 0) And (C^[Cap].Alive <> 0) And ((Turn + Cs) Mod (20 - 8 * (St - 1)) = 0) Then
+          Begin
+            U0 := BestUnitOf(Cap, UC_MELEE, UC_GUN);
+            If U0 < 0 Then U0 := BestUnitOf(Cap, UC_SPEAR, UC_RANGED);
+            If U0 >= 0 Then
+            Begin
+              J := SpawnTile(C^[Cap].Pos, U0);
+              If J >= 0 Then
+                If NewUnit(U0, Q, J) >= 0 Then
+                  If Q = HumanP Then NoteAt(Q, J, PlName(Cs) + ' vous offre une unit'#130' : ' + UName[U0] + '.');
+            End;
+          End;
+        CS_CULT : If St = 2 Then Pl[Q].Cult := Pl[Q].Cult + 5 Else Pl[Q].Cult := Pl[Q].Cult + 2;
+        CS_RELIG : If St = 2 Then Pl[Q].Faith := Pl[Q].Faith + 3 Else Pl[Q].Faith := Pl[Q].Faith + 1;
+      End;
+    End;
+    { quetes }
+    If Pl[Cs].QuestK <> QK_NONE Then
+    Begin
+      Dec(Pl[Cs].QuestT);
+      If Pl[Cs].QuestT <= 0 Then Pl[Cs].QuestK := QK_NONE
+      Else If (Pl[Cs].QuestK = QK_CAMP) And ((Pl[Cs].QuestArg < 0) Or (T^[Pl[Cs].QuestArg].Imp <> I_BARBCAMP)) Then
+        Pl[Cs].QuestK := QK_NONE
+      Else If (Pl[Cs].QuestK = QK_ROAD) And (Cn >= 0) And ((Turn + Cs) Mod 5 = 0) Then
+        For Q := 0 To MAXCIV - 1 Do
+          If (Pl[Q].Alive <> 0) And (Rel^[Cs, Q].Met <> 0) And (Rel^[Cs, Q].War = 0) And (Pl[Q].Capital >= 0) And
+            (Pl[Cs].QuestK = QK_ROAD) Then
+          Begin
+            CalcConnections(Q);
+            If ConnMark^[C^[Cn].Pos] = ConnTag[Q] Then CsQuestDone(Cs, Q);
+          End;
+    End
+    Else If (Turn >= 12) And (Rnd(10) = 0) Then CsNewQuest(Cs);
+    If (Turn + Cs) Mod 4 = 0 Then CsUpdateAlly(Cs);
+  End;
+End;
+
+{ l'IA offre de l'or aux cites-Etats }
+Procedure AiCsGifts(P : LongInt);
+Var Cs, Best, Bv, V, G : LongInt;
+Begin
+  If (P >= MAXCIV) Or ((Turn + P) Mod 8 <> 0) Then Exit;
+  G := 0;
+  If Pl[P].Gold > 600 Then G := 300 Else If Pl[P].Gold > 320 Then G := 150;
+  If (Pers(P) = PE_MERCH) Or (Pers(P) = PE_DIPLO) Or (Pl[P].Civ = 2) Then
+    If Pl[P].Gold > 220 Then G := MaxI(G, 120);
+  If G = 0 Then Exit;
+  Best := -1; Bv := 0;
+  For Cs := MAXCIV To MAXCIV + MAXCS - 1 Do
+  Begin
+    If (Pl[Cs].Alive = 0) Or (Rel^[Cs, P].Met = 0) Or (Rel^[Cs, P].War <> 0) Then Continue;
+    V := 50 + Rel^[Cs, P].Infl;
+    If Pl[Cs].Ally = P Then V := V + 20
+    Else If (Pl[Cs].Ally >= 0) And (Rel^[Cs, Pl[Cs].Ally].Infl > Rel^[Cs, P].Infl + 80) Then V := V - 60;
+    If Pl[Cs].QuestK = QK_GOLD Then If G >= Pl[Cs].QuestArg Then V := V + 40;
+    If V > Bv Then Begin Bv := V; Best := Cs; End;
+  End;
+  If Best >= 0 Then V := CsGift(P, Best, G);
+End;
+
 Function CountOwn(P, Cls : LongInt) : LongInt;
 Var K, N : LongInt;
 Begin
@@ -5977,6 +7446,15 @@ Function BldValue(Cn, B : LongInt) : LongInt;
 Var P, V, Wat, J, I, Pers : LongInt;
 Begin
   P := C^[Cn].Own;
+  { course a l'espace : usine spatiale de la capitale, programme, pieces }
+  If ((B >= B_APOLLO) And (B < B_SHIP1 + NSHIP)) Or (B = B_SPACEF) And (Cn = Pl[P].Capital) Then
+  Begin
+    V := 60;
+    If IsMajor(P) Then V := V + CivAI[Pl[P].Civ, 2] * 6;
+    If B > B_APOLLO Then V := V + 20;
+    BldValue := V;
+    Exit;
+  End;
   V := BYield[B, 0] * 8 + BYield[B, 1] * 7 + BYield[B, 2] * 5 + BYield[B, 3] * 6 + BYield[B, 4] * 4 + BYield[B, 5] * 2;
   If Pl[P].Happy < 2 Then V := V + BYield[B, 6] * 14 Else V := V + BYield[B, 6] * 4;
   V := V + BPct[B, BPC_PROD] * C^[Cn].YP Div 6 + BPct[B, BPC_GOLD] * C^[Cn].YG Div 8 +
@@ -6067,6 +7545,43 @@ Begin
   End;
 End;
 
+{ taille d'armee voulue par l'IA (unites militaires terrestres) : bornee
+  par le nombre de villes, plus grande en guerre }
+Function AiArmyCap(P : LongInt) : LongInt;
+Var W, Agg : LongInt;
+Begin
+  Agg := 5;
+  If IsMajor(P) Then Agg := CivAI[Pl[P].Civ, 0];
+  W := 2 + Pl[P].NCity * (3 + Agg Div 3) Div 2 + Pl[P].Era Div 2;
+  If Not IsMajor(P) Then W := 2 + Pl[P].Era Div 2;
+  If AiWarWith[P] >= 0 Then W := W * 2;
+  AiArmyCap := W;
+End;
+
+{ en paix, l'IA licencie ses unites perimees en surnombre (une par tour) }
+Procedure AiTrim(P : LongInt);
+Var K, N, Best, Bv, V : LongInt;
+Begin
+  If AiWarWith[P] >= 0 Then Exit;
+  N := 0; Best := -1; Bv := 0;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) And Not UnitIsCivil(K) And Not UnitNaval(K) And
+       (UClass[U^[K].Typ] <> UC_CIVIL) Then
+    Begin
+      Inc(N);
+      If U^[K].Op >= 0 Then Continue;
+      V := (Pl[P].Era - UnitEra(U^[K].Typ)) * 10 + (100 - U^[K].HP) Div 10;
+      If UpgradeTarget(K) >= 0 Then V := V + 5;
+      If (T^[U^[K].Pos].Flags And TF_CITY) <> 0 Then V := V - 15;
+      If V > Bv Then Begin Bv := V; Best := K; End;
+    End;
+  If (N > AiArmyCap(P) + 4) And (Best >= 0) And (Bv >= 10) Then
+  Begin
+    Inc(StatTrim);
+    KillUnit(Best);
+  End;
+End;
+
 Procedure AiProduction(Cn : LongInt);
 Var P, Ty, B, V, BestK, BestI, Bv, Def, Mil, Want, Pers, Agg, Sets, Wk, Cnt, D, Th, Navy : LongInt;
   Major : Boolean;
@@ -6122,9 +7637,7 @@ Begin
     If Cnt > 0 Then Try(BK_UNIT, U_WORKBOAT, 70 + Cnt * 20);
   End;
   { armee }
-  Want := Pl[P].NCity * (4 + Agg) Div 4 + 1 + Pl[P].Era;
-  If Not Major Then Want := 2 + Pl[P].Era Div 2;
-  If AiWarWith[P] >= 0 Then Want := Want * 2;
+  Want := AiArmyCap(P);
   Cnt := CountOwn(P, UC_MELEE) + CountOwn(P, UC_RANGED) + CountOwn(P, UC_SPEAR) + CountOwn(P, UC_MOUNTED) +
     CountOwn(P, UC_SIEGE) + CountOwn(P, UC_ARMOR) + CountOwn(P, UC_GUN) + CountOwn(P, UC_RECON);
   If Cnt < Want Then
@@ -6269,16 +7782,24 @@ Begin
     If (T^[B].Flags And TF_CITY) <> 0 Then
     Begin
       If (C^[T^[B].City].HP - Dd <= 0) And Not IsRanged(K) Then V := V + 300
+      Else If (C^[T^[B].City].HP <= Dd * 2) And Not IsRanged(K) Then V := V + 90
       Else V := V + 20;
       If (Not IsRanged(K)) And (Da >= U^[K].HP) Then V := -999;
       If (Not IsRanged(K)) And (C^[T^[B].City].HP - Dd > 0) Then
       Begin
-        If (C^[T^[B].City].HP * 2 > CityMaxHP(T^[B].City)) Or (Da * 3 > U^[K].HP * 2) Then V := V - 150;
+        If C^[T^[B].City].HP * 2 > CityMaxHP(T^[B].City) Then
+        Begin
+          If Da * 3 > U^[K].HP * 2 Then V := V - 150 Else V := V - 45;
+        End
+        Else If Da * 2 > U^[K].HP Then V := V - 40
+        Else V := V + 30;               { ville entamee : l'assaut use la garnison }
       End;
     End
     Else If M >= 0 Then
     Begin
       If Dd >= U^[M].HP Then V := V + 80 + UStr[U^[M].Typ];
+      If (MinScore < 0) And (T^[B].City >= 0) And (C^[T^[B].City].Pos <> B) Then
+        If HexDist(C^[T^[B].City].Pos, B) = 1 Then V := V + 25;   { garde au pied des murs }
       If Da >= U^[K].HP Then V := -999;
     End
     Else V := 60;                       { capture d'un civil }
@@ -6432,7 +7953,7 @@ Begin
     Tg := Ops[K].Target;
     Cn := T^[Tg].City;
     If ((T^[Tg].Flags And TF_CITY) = 0) Or (Cn < 0) Or (C^[Cn].Own = P) Or Not AtWar(P, C^[Cn].Own) Or (Ops[K].Age > 70) Or
-       (Ops[K].Size = 0) And (Ops[K].Age > 3) Then
+       (Ops[K].Size = 0) And (Ops[K].Age > 3) Or (Ops[K].Fails > Ops[K].Size * 3 + 6) Then
     Begin
       Ops[K].Alive := 0;
       For J := 0 To NU - 1 Do
@@ -6443,6 +7964,22 @@ Begin
       Continue;
     End;
     Have := K;
+    { cohesion : distance a la cible du membre le plus en arriere }
+    D := 0;
+    For J := 0 To NU - 1 Do
+      If (U^[J].Alive <> 0) And (U^[J].Op = K) And (U^[J].HP >= 40) Then D := MaxI(D, HexDist(U^[J].Pos, Tg));
+    Ops[K].Slow := D;
+    { renforts : unites libres proches du ralliement }
+    If (Ops[K].Size < Ops[K].Want) And (Ops[K].Age Mod 5 = 0) Then
+      For J := 0 To NU - 1 Do
+      Begin
+        If Ops[K].Size >= Ops[K].Want + 2 Then Break;
+        If (U^[J].Alive = 0) Or (U^[J].Own <> P) Or (U^[J].Op >= 0) Then Continue;
+        If (U^[J].Role = AR_DEFEND) And ((T^[U^[J].Pos].Flags And TF_CITY) <> 0) Then Continue;
+        If UnitIsCivil(J) Or UnitNaval(J) Or (UClass[U^[J].Typ] = UC_RECON) Then Continue;
+        If HexDist(U^[J].Pos, Ops[K].Rally) > 12 Then Continue;
+        U^[J].Op := K; U^[J].Role := AR_ARMY; Inc(Ops[K].Size);
+      End;
   End;
   If (Have >= 0) Or (AiWarWith[P] < 0) Then Exit;
   { nouvelle armee : la ville ennemie la plus proche }
@@ -6457,21 +7994,76 @@ Begin
       For K := 0 To NC - 1 Do
         If (C^[K].Alive <> 0) And (C^[K].Own = P) And (T^[C^[K].Pos].Area = T^[C^[J].Pos].Area) Then
           D := MinI(D, HexDist(C^[K].Pos, C^[J].Pos));
+      If D > 18 Then Continue;
+      { la plus proche, et de preference la plus faible }
+      D := D * 3 + CityStrength(J) Div 3;
+      If C^[J].HP * 2 < CityMaxHP(J) Then D := D - 10;
       If D < Bd Then Begin Bd := D; Tg := C^[J].Pos; End;
     End;
-  If (Tg < 0) Or (Bd > 18) Then Exit;
+  If Tg < 0 Then Exit;
   K := NewOp(P, Tg);
   If K < 0 Then Exit;
-  Inc(StatOps);
-  { recrutement : unites libres hors garnison }
+  { recrutement : unites libres hors garnison (un defenseur qui n'est pas
+    dans une ville compte comme libre) }
   Need := Ops[K].Want + 2;
   For J := 0 To NU - 1 Do
   Begin
     If Need <= 0 Then Break;
-    If (U^[J].Alive = 0) Or (U^[J].Own <> P) Or (U^[J].Role = AR_DEFEND) Or (U^[J].Op >= 0) Then Continue;
+    If (U^[J].Alive = 0) Or (U^[J].Own <> P) Or (U^[J].Op >= 0) Then Continue;
+    If (U^[J].Role = AR_DEFEND) And ((T^[U^[J].Pos].Flags And TF_CITY) <> 0) Then Continue;
     If UnitIsCivil(J) Or UnitNaval(J) Or (UClass[U^[J].Typ] = UC_RECON) Then Continue;
     U^[J].Op := K; U^[J].Role := AR_ARMY; Inc(Ops[K].Size); Dec(Need);
   End;
+  { trop peu de troupes : pas d'armee pour l'instant }
+  If Ops[K].Size < 2 Then
+  Begin
+    For J := 0 To NU - 1 Do
+      If (U^[J].Alive <> 0) And (U^[J].Op = K) Then Begin U^[J].Op := -1; U^[J].Role := AR_NONE; End;
+    Ops[K].Alive := 0;
+    Exit;
+  End;
+  Inc(StatOps);
+End;
+
+{ case de siege pour l'unite K autour de la ville en G : libre, praticable,
+  la plus proche de l'unite ; -1 si aucune }
+Var
+  SgRes : Array[0..63] Of LongInt;      { cases de siege retenues ce tour (par joueur) }
+  SgN, SgStamp : LongInt;
+
+Function SiegeTile(K, G : LongInt) : LongInt;
+Var J, N, Lim, Best, Bd, D, R : LongInt; Taken : Boolean;
+Begin
+  { reservations : remises a zero a chaque tour de chaque joueur }
+  If SgStamp <> Turn * 64 + U^[K].Own Then
+  Begin
+    SgStamp := Turn * 64 + U^[K].Own; SgN := 0;
+  End;
+  Lim := 7;
+  If IsRanged(K) And (UnitRange(K) >= 2) Then Lim := 19;
+  Best := -1; Bd := 9999;
+  For J := 1 To Lim - 1 Do
+  Begin
+    N := RingTile(G, J);
+    If (N < 0) Or (N = U^[K].Pos) And False Then Continue;
+    If IsWater(N) <> UnitNaval(K) Then Continue;
+    If Impassable(N) Then Continue;
+    If (T^[N].Flags And TF_CITY) <> 0 Then Continue;
+    If (T^[N].UM >= 0) And (T^[N].UM <> K) Then Continue;
+    If Not MayEnterTerritory(U^[K].Own, N) Then Continue;
+    Taken := False;
+    For R := 0 To SgN - 1 Do
+      If SgRes[R] = N Then Taken := True;
+    If Taken Then Continue;
+    D := HexDist(U^[K].Pos, N) * 4;
+    If T^[N].Elev = E_HILL Then D := D - 3;
+    If (T^[N].Feat = F_FOREST) Or (T^[N].Feat = F_JUNGLE) Then D := D - 2;
+    If IsRanged(K) And (HexDist(N, G) = 1) Then D := D + 12;
+    If N = U^[K].OrdT Then D := D - 6;           { garder la meme case : pas de nouveau chemin }
+    If D < Bd Then Begin Bd := D; Best := N; End;
+  End;
+  If (Best >= 0) And (SgN < 64) Then Begin SgRes[SgN] := Best; Inc(SgN); End;
+  SiegeTile := Best;
 End;
 
 Procedure AiArmyUnit(K : LongInt);
@@ -6501,6 +8093,7 @@ Begin
         If HexDist(U^[K].Pos, G) > 2 Then
         Begin
           If GotoTile(K, G, AIN_LONG) Then ;
+          If (U^[K].Alive <> 0) And (U^[K].PLen = 0) And (U^[K].Pos <> G) Then Inc(Ops[O].Fails);
         End
         Else Fortify(K);
         { assez d'unites au ralliement ? }
@@ -6522,22 +8115,51 @@ Begin
       Begin
         G := Ops[O].Target;
         D := HexDist(U^[K].Pos, G);
-        If D <= 2 Then Ops[O].State := OPS_SIEGE;
+        If (D <= 2) And (Ops[O].State <> OPS_SIEGE) Then Begin Ops[O].State := OPS_SIEGE; Inc(StatSiege); End;
+        { en marche, la tete attend la queue (pas plus de 3 cases d'avance)
+          avant d'entrer dans la zone de tir de la ville }
+        If (Ops[O].State = OPS_MARCH) And (D <= 5) And (D < Ops[O].Slow - 3) Then
+        Begin
+          If Not AiAttack(K, 10) Then If U^[K].Alive <> 0 Then Fortify(K);
+          Exit;
+        End;
         If (D > UnitRange(K)) Or ((D > 1) And Not IsRanged(K)) Then
         Begin
-          { approche : une case libre voisine de la cible }
-          For M := 0 To 1 Do
-            If U^[K].Mv > 0 Then
+          { approche : une case de siege libre autour de la cible (anneau 1
+            pour le corps a corps, anneaux 1-2 pour le tir), la plus proche }
+          N := SiegeTile(K, G);
+          If D <= 6 Then J := AIN_PATH Else J := AIN_LONG;
+          If (N >= 0) And GotoTile(K, N, J) Then ;
+          { pas de chemin vers la case de siege : chemin d'attaque vers la
+            ville (seulement de loin ; de pres, l'unite attend son tour) }
+          If (U^[K].Alive <> 0) And (U^[K].Mv > 0) And (U^[K].Pos <> N) And ((N < 0) Or (U^[K].PLen = 0)) And (D > 4) Then
+          Begin
+            For M := 0 To 0 Do
+              If U^[K].Mv > 0 Then
+              Begin
+                J := FindPath(K, G, AIN_LONG, True);
+                If J < 0 Then Begin Inc(Ops[O].Fails); Break; End;
+                If U^[K].PLen > 0 Then Dec(U^[K].PLen);   { ne pas entrer dans la ville }
+                N := FollowPath(K);
+                If (N >= 0) Or (U^[K].Alive = 0) Then Break;
+              End;
+          End;
+          { toujours bloquee : un pas qui rapproche de la cible }
+          If (U^[K].Alive <> 0) And (U^[K].Mv > 0) And (HexDist(U^[K].Pos, G) >= D) Then
+            For M := 0 To 5 Do
             Begin
-              J := FindPath(K, G, AIN_LONG, True);
-              If J < 0 Then Break;
-              If U^[K].PLen > 0 Then Dec(U^[K].PLen);   { ne pas entrer dans la ville }
-              N := FollowPath(K);
-              If (N >= 0) Or (U^[K].Alive = 0) Then Break;
+              N := Nb(U^[K].Pos, M);
+              If (N >= 0) And (HexDist(N, G) < D) And (U^[K].Mv > 0) Then
+                If StepUnit(K, N) Then Break;
             End;
         End;
+        { au siege, une unite en bonne sante accepte un combat couteux pour
+          degager les abords de la ville }
         If (U^[K].Alive <> 0) And (U^[K].Mv > 0) Then
-          If Not AiAttack(K, -40) Then Fortify(K);
+        Begin
+          If (Ops[O].State = OPS_SIEGE) And (U^[K].HP >= 70) Then J := -90 Else J := -40;
+          If Not AiAttack(K, J) Then Fortify(K);
+        End;
       End;
   End;
 End;
@@ -6676,6 +8298,37 @@ End;
 
 { ---- decisions de l'etat ---- }
 
+{ distance (en cases, par la terre) entre les villes de P et celles de Q
+  sur un meme continent ; 99 si aucune }
+Function LandReach(P, Q : LongInt) : LongInt;
+Var K, J, D : LongInt;
+Begin
+  D := 99;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = Q) And (AiDist^[C^[K].Pos] < D) Then
+      For J := 0 To NC - 1 Do
+        If (C^[J].Alive <> 0) And (C^[J].Own = P) And (T^[C^[J].Pos].Area = T^[C^[K].Pos].Area) Then
+        Begin
+          D := MinI(D, AiDist^[C^[K].Pos]);
+          Break;
+        End;
+  LandReach := D;
+End;
+
+{ une armee de P assiege-t-elle une ville de Q deja bien entamee ? }
+Function SiegeGoing(P, Q : LongInt) : Boolean;
+Var K, Cn : LongInt;
+Begin
+  SiegeGoing := False;
+  For K := 0 To MAXOP - 1 Do
+    If (Ops[K].Alive <> 0) And (Ops[K].Own = P) And (Ops[K].State <> OPS_GATHER) And (Ops[K].Size >= 2) Then
+    Begin
+      Cn := T^[Ops[K].Target].City;
+      If (Cn >= 0) And (C^[Cn].Own = Q) Then
+        If (Ops[K].State = OPS_MARCH) Or (C^[Cn].HP * 3 < CityMaxHP(Cn) * 2) Then SiegeGoing := True;
+    End;
+End;
+
 Procedure AiDiplo(P : LongInt);
 Var Q, Best, Bv, V, MyS, D, Agg, K, J : LongInt;
 Begin
@@ -6688,13 +8341,16 @@ Begin
   End;
   MyS := Pl[P].AiMil;
   Agg := CivAI[Pl[P].Civ, 0];
+  AiDiplomacy(P);
   { paix : guerre longue ou perdue }
   For Q := 0 To MAXCIV + MAXCS - 1 Do
   Begin
     If (Q = P) Or (Pl[Q].Alive = 0) Or (Rel^[P, Q].War = 0) Then Continue;
     Inc(Rel^[P, Q].Turns);
-    If Q = HumanP Then Continue;        { la paix avec le joueur passe par la diplomatie (phase 2) }
-    If (Rel^[P, Q].Turns > 25 + Agg * 2) And (Rnd(8) = 0) Or (Rel^[P, Q].Turns > 12) And (MyS * 2 < Pl[Q].AiMil) And (Rnd(4) = 0) Then
+    If Q = HumanP Then Continue;        { la paix avec le joueur passe par l'ecran de diplomatie }
+    { pas de paix quand un siege va aboutir }
+    If SiegeGoing(P, Q) And (Rel^[P, Q].Turns < 60) Then Continue;
+    If (Rel^[P, Q].Turns > 35 + Agg * 2) And (Rnd(10) = 0) Or (Rel^[P, Q].Turns > 12) And (MyS * 2 < Pl[Q].AiMil) And (Rnd(4) = 0) Then
       MakePeace(P, Q);
   End;
   AiWarWith[P] := -1;
@@ -6710,15 +8366,28 @@ Begin
   Begin
     If (Q = P) Or (Pl[Q].Alive = 0) Or (Rel^[P, Q].Met = 0) Or (Pl[Q].NCity = 0) Then Continue;
     If Rel^[P, Q].PeaceT > 0 Then Continue;
-    D := 99;
-    For K := 0 To NC - 1 Do
-      If (C^[K].Alive <> 0) And (C^[K].Own = Q) Then D := MinI(D, AiDist^[C^[K].Pos]);
+    If (Rel^[P, Q].FriendT > 0) Or (Rel^[P, Q].DefT > 0) Then Continue;
+    D := LandReach(P, Q);
     If D > 12 Then Continue;
-    V := MyS * 100 Div MaxI(1, Pl[Q].AiMil) - D * 4 + Agg * 8;
+    V := MyS * 100 Div MaxI(1, Pl[Q].AiMil) - D * 4 + Agg * 8 - Opinion(P, Q) Div 2;
+    For K := 0 To MAXCIV - 1 Do
+      If (K <> P) And (K <> Q) And (Rel^[Q, K].DefT > 0) Then V := V - 25;
     If Q = HumanP Then V := V + Diff * 3 - 10;
     If V > Bv Then Begin Bv := V; Best := Q; End;
   End;
-  If (Best >= 0) And (Bv > 140) And (Rnd(12 - Agg) = 0) Then
+  { cite-Etat voisine et faible : proie des conquerants }
+  If (Best < 0) Or (Bv <= 125) Then
+    For Q := MAXCIV To MAXCIV + MAXCS - 1 Do
+    Begin
+      If (Pl[Q].Alive = 0) Or (Rel^[P, Q].Met = 0) Or (Pl[Q].NCity = 0) Or (Agg < 6) Then Continue;
+      If (Rel^[P, Q].PeaceT > 0) Or (Rel^[Q, P].Infl >= CS_FRIEND) Then Continue;
+      D := LandReach(P, Q);
+      If D > 8 Then Continue;
+      V := MyS * 100 Div MaxI(1, Pl[Q].AiMil * 2) - D * 6 + Agg * 8 - 40;
+      If (Pl[Q].Ally >= 0) And (Pl[Q].Ally <> P) Then V := V - 40;
+      If V > Bv Then Begin Bv := V; Best := Q; End;
+    End;
+  If (Best >= 0) And (Bv > 125) And (Rnd(12 - Agg) = 0) Then
   Begin
     DeclareWar(P, Best);
     AiWarWith[P] := Best;
@@ -6806,6 +8475,7 @@ Begin
   AiGarrison(P);
   AiOps(P);
   AiCityGold(P);
+  AiTrim(P);
   { production des villes sans ordre }
   For Cn := 0 To NC - 1 Do
     If (C^[Cn].Alive <> 0) And (C^[Cn].Own = P) Then
@@ -7001,10 +8671,153 @@ Begin
   End;
 End;
 
+{ ---- victoires ----
+  Cinq facons de gagner : domination (seule civilisation a garder sa
+  capitale d'origine), science (programme spatial puis les quatre pieces
+  du vaisseau dans la capitale), culture (culture accumulee superieure au
+  seuil, un quart de plus que celle de la suivante, et au moins cinq
+  merveilles du monde), diplomatie (Congres mondial, ouvert des qu'une
+  civilisation connait la Mondialisation : un vote tous les 10 tours ; une
+  voix par civilisation, plus une par cite-Etat alliee ; les amis declares
+  et les allies d'un candidat mieux place lui donnent leurs voix ; il faut
+  la majorite absolue) et score (le plus haut score en 2050). }
+
+Const
+  WK_ELIM = 0; WK_DOM = 1; WK_SCI = 2; WK_CULT = 3; WK_DIPLO = 4; WK_SCORE = 5;
+  WinName : Array[0..5] Of String[24] = ('', 'Domination', 'Science', 'Culture', 'Diplomatie', 'Score');
+
+Var
+  VoteV : Array[0..MAXCIV - 1] Of SmallInt;  { voix du dernier vote }
+  VoteNeed, VoteTop, VoteTurn, VoteCount, WinTurn : LongInt;
+
+Function ShipParts(P : LongInt) : LongInt;
+Var K, N, Cn : LongInt;
+Begin
+  N := 0;
+  Cn := Pl[P].Capital;
+  If (Cn >= 0) And (C^[Cn].Alive <> 0) And (C^[Cn].Own = P) Then
+    For K := 0 To NSHIP - 1 Do
+      If C^[Cn].B[B_SHIP1 + K] <> 0 Then Inc(N);
+  ShipParts := N;
+End;
+
+Function CultNeed : LongInt;
+Begin
+  CultNeed := 6000 + NCivs * 250;
+End;
+
+{ culture de la deuxieme civilisation (pour la victoire culturelle de P) }
+Function CultSecond(P : LongInt) : LongInt;
+Var Q, B : LongInt;
+Begin
+  B := 0;
+  For Q := 0 To MAXCIV - 1 Do
+    If (Q <> P) And (Pl[Q].Alive <> 0) And (Pl[Q].Cult > B) Then B := Pl[Q].Cult;
+  CultSecond := B;
+End;
+
+Function CongressOpen : Boolean;
+Var P : LongInt;
+Begin
+  CongressOpen := False;
+  For P := 0 To MAXCIV - 1 Do
+    If (Pl[P].Alive <> 0) And HasTech(P, TK_MOND) Then CongressOpen := True;
+End;
+
+{ delegues d'une civilisation : une voix + une par cite-Etat alliee }
+Function Delegates(P : LongInt) : LongInt;
+Var Q, N : LongInt;
+Begin
+  N := 1;
+  For Q := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Pl[Q].Alive <> 0) And (Pl[Q].Ally = P) Then Inc(N);
+  Delegates := N;
+End;
+
+{ vote du Congres mondial ; rend le vainqueur ou -1 }
+Function CongressVote : LongInt;
+Var P, Q, Top, Tot, B : LongInt;
+  Base : Array[0..MAXCIV - 1] Of LongInt;
+Begin
+  CongressVote := -1;
+  Top := -1; Tot := 0;
+  For P := 0 To MAXCIV - 1 Do
+  Begin
+    Base[P] := 0; VoteV[P] := 0;
+    If Pl[P].Alive = 0 Then Continue;
+    Base[P] := Delegates(P);
+    Tot := Tot + Base[P];
+    If (Top < 0) Or (Base[P] > Base[Top]) Then Top := P;
+  End;
+  For Q := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Pl[Q].Alive <> 0) And (Pl[Q].Ally < 0) Then Inc(Tot);   { cite sans allie : abstention }
+  If Top < 0 Then Exit;
+  For P := 0 To MAXCIV - 1 Do
+  Begin
+    If Base[P] = 0 Then Continue;
+    B := P;
+    { un ami ou un allie mieux place recoit nos voix (l'humain vote pour lui) }
+    If (P <> Top) And ((P <> HumanP) Or (AutoAll <> 0)) And (Base[Top] > Base[P]) Then
+      If (Rel^[P, Top].FriendT > 0) Or (Rel^[P, Top].DefT > 0) Or (Opinion(P, Top) >= 40) Then B := Top;
+    VoteV[B] := VoteV[B] + Base[P];
+  End;
+  VoteNeed := Tot Div 2 + 1;
+  VoteTop := Top; VoteTurn := Turn; Inc(VoteCount);
+  If VoteV[Top] >= VoteNeed Then CongressVote := Top;
+End;
+
+{ voix necessaires (estimation avant le premier vote) }
+Function VoteNeedNow : LongInt;
+Var Q, T2 : LongInt;
+Begin
+  If VoteNeed > 0 Then Begin VoteNeedNow := VoteNeed; Exit; End;
+  T2 := 0;
+  For Q := 0 To MAXCIV + MAXCS - 1 Do
+    If Pl[Q].Alive <> 0 Then Inc(T2);
+  VoteNeedNow := T2 Div 2 + 1;
+End;
+
+Procedure Win(P, Kind : LongInt);
+Begin
+  GameOver := 1; Winner := P; WinKind := Kind; WinTurn := Turn;
+  Case Kind Of
+    WK_SCI : Note(-1, PlName(P) + ' lance son vaisseau spatial : victoire scientifique !');
+    WK_CULT : Note(-1, 'La culture de ' + PlName(P) + ' rayonne sur le monde : victoire culturelle !');
+    WK_DIPLO : Note(-1, PlName(P) + ' est '#130'lu(e) '#133' la t'#136'te du Congr'#138's mondial : victoire diplomatique !');
+  End;
+End;
+
 Procedure CheckVictory;
 Var P, K, N, Best, Bv, Own, Caps : LongInt;
 Begin
   If GameOver <> 0 Then Exit;
+  { science, culture }
+  For P := 0 To MAXCIV - 1 Do
+  Begin
+    If Pl[P].Alive = 0 Then Continue;
+    If ShipParts(P) >= NSHIP Then
+    Begin
+      Win(P, WK_SCI);
+      Exit;
+    End;
+    If (Pl[P].Cult >= CultNeed) And (Pl[P].Cult * 4 >= CultSecond(P) * 5) And (CountWorldWonders(P) >= 5) Then
+    Begin
+      Win(P, WK_CULT);
+      Exit;
+    End;
+  End;
+  { diplomatie : vote tous les 10 tours }
+  If (Turn Mod 10 = 0) And CongressOpen Then
+  Begin
+    P := CongressVote;
+    If (HumanP >= 0) And (Pl[HumanP].Alive <> 0) And (P < 0) Then
+      Note(HumanP, 'Congr'#138's mondial : ' + PlName(VoteTop) + ' obtient ' + IStr(VoteV[VoteTop]) + ' voix sur ' + IStr(VoteNeed) + ' n'#130'cessaires.');
+    If P >= 0 Then
+    Begin
+      Win(P, WK_DIPLO);
+      Exit;
+    End;
+  End;
   { domination : une seule civilisation garde sa capitale d'origine }
   N := 0; Best := -1;
   For P := 0 To MAXCIV - 1 Do
@@ -7012,16 +8825,16 @@ Begin
     Begin
       Caps := 0;
       For K := 0 To NC - 1 Do
-        If (C^[K].Alive <> 0) And ((C^[K].Flags And CF_ORIGCAP) <> 0) And (C^[K].Own = P) Then Inc(Caps);
+        If (C^[K].Alive <> 0) And ((C^[K].Flags And CF_ORIGCAP) <> 0) And (C^[K].OrigOwn < MAXCIV) And (C^[K].Own = P) Then Inc(Caps);
       If Caps > 0 Then Begin Inc(N); Best := P; End;
     End;
   If (N = 1) And (NCivs > 1) Then
   Begin
     Own := 0;
     For K := 0 To NC - 1 Do
-      If (C^[K].Alive <> 0) And ((C^[K].Flags And CF_ORIGCAP) <> 0) Then
+      If (C^[K].Alive <> 0) And ((C^[K].Flags And CF_ORIGCAP) <> 0) And (C^[K].OrigOwn < MAXCIV) Then
         If C^[K].Own = Best Then Inc(Own);
-    GameOver := 1; Winner := Best; WinKind := 1;
+    Win(Best, WK_DOM);
     Note(-1, PlName(Best) + ' remporte une victoire par domination !');
     Exit;
   End;
@@ -7034,7 +8847,7 @@ Begin
         CalcScore(P);
         If Pl[P].Score > Bv Then Begin Bv := Pl[P].Score; Best := P; End;
       End;
-    GameOver := 1; Winner := Best; WinKind := 5;
+    Win(Best, WK_SCORE);
     Note(-1, 'Fin de la partie : ' + PlName(Best) + ' l''emporte aux points.');
   End;
 End;
@@ -7057,6 +8870,7 @@ Var P : LongInt;
 Begin
   BarbTurn;
   CheckElimination;
+  DipRound;
   For P := 0 To MAXPL - 1 Do
     If Pl[P].Alive <> 0 Then Pl[P].NUnit := Pl[P].NUnit;
   Inc(Turn);
@@ -7185,6 +8999,13 @@ Begin
   SiteV := MemGet(MAXN * 2); CityNear := MemGet(MAXN);
 End;
 
+{ merveilles : dessin et annonces (voir la partie de l'interface) }
+Var
+  WbX, WbY, WSc : LongInt;
+  WonSel, WonNew, WonNewP, WonNewC, WonT0 : LongInt;
+  WonQ : Array[0..7] Of LongInt;         { annonces en attente : merveille + 1000 x joueur }
+  WonQN, DlgT0End : LongInt;
+
 Procedure ClearGame;
 Var P : LongInt;
 Begin
@@ -7209,9 +9030,12 @@ Begin
   End;
   NU := 0; NC := 0; NextId := 0; FreeHint := 0; ConnGen := 0; PGenCur := 0;
   StatFound := 0; StatCapt := 0; StatRazed := 0;
+  StatOps := 0; StatSiege := 0; StatMelC := 0; StatElim := 0; StatTrim := 0; StatCityAtt := 0;
   NoteN := 0; FxN := 0; GameOver := 0; Winner := -1; WinKind := 0; StatSkip := 0;
   PathNodes := 0; PathCalls := 0;
   EvMet := 0; EvWar := 0; EvBarb := 0; EvCity := 0; EvTech := 0; EvUnhappy := 0; EvGrowth := 0; EvCombat := 0;
+  DqN := 0;
+  VoteCount := 0; VoteTurn := 0; VoteNeed := 0; VoteTop := -1; WinTurn := 0; WonQN := 0;
 End;
 
 { nouvelle partie : taille, monde, civilisations, difficulte, vitesse ;
@@ -10106,7 +11930,7 @@ End;
 Const
   DK_NONE = 0; DK_NEW = 1; DK_CITY = 2; DK_TECH = 3; DK_CAPTURE = 4; DK_SAVE = 6; DK_LOAD = 7;
   DK_ABOUT = 8; DK_HELP = 9; DK_PROMO = 10; DK_CIVS = 11; DK_END = 12; DK_SOON = 13; DK_KEYS = 14;
-  DK_CITIES = 15; DK_TITLE = 16; DK_UNITS = 17;
+  DK_CITIES = 15; DK_TITLE = 16; DK_UNITS = 17; DK_LEADERS = 18; DK_DIPLO = 19;
   { boutons des boites }
   B_OK = 1; B_CLOSE = 2; B_CANCEL = 3; B_YES = 4; B_NO = 5; B_PREV = 6; B_NEXT = 7; B_BUY = 8;
   B_UP = 9; B_DOWN = 10; B_LEFT = 11; B_RIGHT = 12; B_ANNEX = 13; B_PUPPET = 14; B_RAZE = 15;
@@ -10117,13 +11941,14 @@ Const
   B_TILE = 3000;        { 3000 + n : case de la ville (0 a 36) }
   B_WAR = 3100; B_PEACE = 3200;
   B_QUEUE = 3300;       { 3300 + n : retirer de la file }
+  B_TALK = 3400;        { 3400 + n : parler au joueur n }
   { commandes de l'ecran principal (boutons et menus) }
   CM_NEW = 101; CM_SAVE = 102; CM_LOAD = 103; CM_QUIT = 104; CM_ENDTURN = 105; CM_NEXTU = 106; CM_AUTO = 107;
   CM_ZIN = 201; CM_ZOUT = 202; CM_GRID = 203; CM_YIELD = 204; CM_RES = 205; CM_CAPITAL = 206; CM_MINI = 207;
   CM_TECH = 301; CM_CITIES = 302; CM_CIVS = 303; CM_POLICY = 304; CM_RELIG = 305; CM_DIPLO = 306;
   CM_GREAT = 307; CM_TRADE = 308; CM_WONDERS = 309; CM_VICT = 310; CM_CITYSCR = 311;
   CM_SOUND = 401; CM_ADVON = 402; CM_EDGE = 403; CM_FASTAI = 404; CM_PAD = 405;
-  CM_RULES = 501; CM_KEYS = 502; CM_TIP = 503; CM_ABOUT = 504; CM_UNITS = 505;
+  CM_RULES = 501; CM_KEYS = 502; CM_TIP = 503; CM_ABOUT = 504; CM_UNITS = 505; CM_LEADERS = 506;
   { actions des unites }
   CU_FOUND = 601; CU_FORT = 602; CU_SLEEP = 603; CU_SKIP = 604; CU_HEAL = 605; CU_EXPLORE = 606;
   CU_AUTO = 607; CU_ROAD = 608; CU_CHOP = 609; CU_REPAIR = 610; CU_UPGRADE = 611; CU_PROMO = 612;
@@ -11144,7 +12969,7 @@ Const
     'Une nouvelle '#138're commence ! De nouvelles unit'#130's apparaissent : am'#130'liorez les anciennes (bouton Am'#130'liorer, sur votre territoire, contre de l''or).',
     'Un '#131'ge d''or commence ! Pendant quelques tours, la production augmente. Le bonheur en exc'#130'dent remplit d'#130'j'#133' la jauge du prochain.',
     'Une ville bless'#130'e se soigne un peu chaque tour. Des remparts et un ch'#131'teau renforcent sa d'#130'fense, et elle bombarde seule les ennemis proches.',
-    'Les cit'#130's-'#144'tats sont de petits peuples ind'#130'pendants. Leur amiti'#130', leurs qu'#136'tes et leurs alliances viendront dans une prochaine version.',
+    'Les cit'#130's-'#144'tats sont de petits peuples ind'#130'pendants. Offrez-leur de l''or et remplissez leurs qu'#136'tes : amies, puis alli'#130'es, elles vous donnent bonus et voix au Congr'#138's.',
     'Pensez '#133' enregistrer votre partie (F2). Une sauvegarde automatique est faite tous les dix tours dans le dernier emplacement.',
     'Vos villes c'#147'ti'#138'res peuvent construire des navires : tri'#138'res d''abord, puis caravelles, fr'#130'gates et cuirass'#130's. Ils explorent, gardent les c'#147'tes et bombardent.',
     'Raccourcis : Entr'#130'e pour le tour suivant, N pour l''unit'#130' suivante, + et - pour le zoom, clic droit (ou clic gauche) pour d'#130'placer ou attaquer, T pour les technologies.');
@@ -11192,7 +13017,7 @@ Begin
       For K := 0 To NC - 1 Do
         If (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].YF <= 0) And (C^[K].Pop >= 2) Then B := True;
     14 :
-      For K := B_FIRSTWONDER To NBLD - 1 Do
+      For K := B_FIRSTWONDER To B_LASTWONDER Do
         If (BTech[K] >= 0) And HasTech(P, BTech[K]) And (BldOwner[K] < 0) Then B := True;
     15 : B := Pl[P].Era >= 1;
     16 : B := Pl[P].GATurns > 0;
@@ -11320,6 +13145,2663 @@ Begin
   End;
   DrawOwl(CW - 80, Y + 4);
 End;
+
+{ ==================================================================== }
+{ Partie 24 bis : portraits des dirigeants (dessin anime)               }
+{ ==================================================================== }
+{ Chaque dirigeant est une caricature originale dessinee par le
+  programme, au style des dessins animes : grosse tete, traits exageres,
+  contour noir de deux points autour de chaque piece, couleurs vives et
+  ombres en aplats (deux ou trois teintes, sans degrade). Le portrait
+  fait 224 x 256 points ; il est fait de trois couches :
+  - le decor du palais (opaque), propre a chaque civilisation ;
+  - le personnage (costume, cou, tete, nez, cheveux, coiffe, barbe),
+    transparent autour, pose sur le decor avec un leger mouvement de
+    respiration (ou un tremblement de colere) ;
+  - les traits animes, redessines a chaque image : yeux (clignement,
+    regard qui se deplace, paupieres selon l'humeur), sourcils, bouche
+    (forme selon l'humeur, et quatre formes qui alternent pendant que le
+    dirigeant parle), moustache qui suit la bouche, lunettes, et les
+    effets de dessin anime : rougeur et fumee de la colere, larmes de la
+    defaite, etincelles de la joie.
+  Le decor et le personnage sont dessines une seule fois dans deux
+  images en memoire (cache par dirigeant) : l'animation ne coute que la
+  recopie et les traits du visage.
+  Humeurs : content, neutre, mefiant, furieux, moqueur, abattu. }
+
+Const
+  PORW = 224; PORH = 256;
+  MO_HAPPY = 0; MO_NEUTRAL = 1; MO_WARY = 2; MO_ANGRY = 3; MO_MOCK = 4; MO_SAD = 5;
+  NMOOD = 6;
+  NPOR = 22;              { 15 dirigeants, 5 emissaires, 2 tampons }
+  MoodName : Array[0..NMOOD - 1] Of String[10] = ('Content', 'Neutre', 'M'#130'fiant', 'Furieux', 'Moqueur', 'Abattu');
+  { moustaches }
+  MU_NONE = 0; MU_WALRUS = 1; MU_THIN = 2; MU_DROOP = 3; MU_FULL = 4; MU_CURL = 5; MU_GRAY = 6;
+
+Var
+  PorBg, PorCh : Array[0..NPOR - 1] Of PBA;
+  PorKey : Array[0..NPOR - 1] Of LongInt;
+  PX, PY : Array[0..39] Of LongInt;
+  PN, OL : LongInt;
+  { parametres du visage courant }
+  FcX, FcY, FcRx, FcRy, FcJaw, FcEyeDx, FcEyeY, FcEyeRx, FcEyeRy, FcIris, FcBrowR, FcBrowS, FcBrowW : LongInt;
+  FcMouthY, FcMouthW, FcSkinR, FcSkinS, FcMust, FcMustR, FcMustS, FcFem, FcGlass, FcKohl, FcLip : LongInt;
+  FcCheekY, FcNoseY, FcPhase, FcBeard, FcBrowY : LongInt;
+  PorWho : LongInt;
+  PorClipH : LongInt;        { hauteur visible du portrait (ecran d'echange) }
+
+{ ---- primitives a contour noir ---- }
+
+Function CR(R, S : LongInt) : LongInt;
+Begin
+  CR := Col(R, Clamp(S, 0, 7));
+End;
+
+Procedure PtClr;
+Begin
+  PN := 0;
+End;
+
+Procedure Pt(X, Y : LongInt);
+Begin
+  If PN < 40 Then
+  Begin
+    PX[PN] := X; PY[PN] := Y;
+    Inc(PN);
+  End;
+End;
+
+{ polygone plein (points PX, PY) par balayage }
+Procedure PolyFill(Cl : LongInt);
+Var Y, Y0, Y1, K, J, N, Tm : LongInt; Xs : Array[0..39] Of LongInt;
+Begin
+  If PN < 3 Then Exit;
+  Y0 := PY[0]; Y1 := PY[0];
+  For K := 1 To PN - 1 Do
+  Begin
+    If PY[K] < Y0 Then Y0 := PY[K];
+    If PY[K] > Y1 Then Y1 := PY[K];
+  End;
+  Y0 := MaxI(Y0, ClY1); Y1 := MinI(Y1, ClY2);
+  For Y := Y0 To Y1 Do
+  Begin
+    N := 0;
+    For K := 0 To PN - 1 Do
+    Begin
+      J := K + 1;
+      If J >= PN Then J := 0;
+      If ((PY[K] <= Y) And (PY[J] > Y)) Or ((PY[J] <= Y) And (PY[K] > Y)) Then
+        If N < 40 Then
+        Begin
+          Xs[N] := PX[K] + (Y - PY[K]) * (PX[J] - PX[K]) Div (PY[J] - PY[K]);
+          Inc(N);
+        End;
+    End;
+    For K := 1 To N - 1 Do
+    Begin
+      Tm := Xs[K]; J := K - 1;
+      While J >= 0 Do
+      Begin
+        If Xs[J] <= Tm Then Break;
+        Xs[J + 1] := Xs[J];
+        Dec(J);
+      End;
+      Xs[J + 1] := Tm;
+    End;
+    K := 0;
+    While K + 1 < N Do
+    Begin
+      Rect(Xs[K], Y, Xs[K + 1], Y, Cl);
+      K := K + 2;
+    End;
+  End;
+End;
+
+{ polygone a contour noir (epaisseur OL) }
+Procedure OPoly(Cl : LongInt);
+Var K, J : LongInt;
+Begin
+  If OL > 0 Then
+    For K := 0 To PN - 1 Do
+    Begin
+      J := K + 1;
+      If J >= PN Then J := 0;
+      ThickLine(PX[K], PY[K], PX[J], PY[J], OL * 2 + 1, C_BLACK);
+    End;
+  PolyFill(Cl);
+End;
+
+Procedure OOval(Cx, Cy, Rx, Ry, Cl : LongInt);
+Begin
+  If OL > 0 Then Oval(Cx, Cy, Rx + OL, Ry + OL, C_BLACK);
+  Oval(Cx, Cy, Rx, Ry, Cl);
+End;
+
+{ ombre en aplats : lumiere en haut a gauche }
+Procedure CelFill(Cx, Cy, Rx, Ry, R, Base : LongInt);
+Var Dy, Dx, W, V, S : LongInt;
+Begin
+  If Rx < 1 Then Rx := 1;
+  If Ry < 1 Then Ry := 1;
+  For Dy := -Ry To Ry Do
+  Begin
+    W := Rx * ISqrt(Ry * Ry * 256 - Dy * Dy * 256 + Ry * 16) Div (Ry * 16);
+    For Dx := -W To W Do
+    Begin
+      V := Dx * 256 Div Rx + Dy * 256 Div Ry;
+      S := Base;
+      If V > 110 Then Dec(S);
+      If V > 250 Then Dec(S);
+      If V < -230 Then Inc(S);
+      Pix(Cx + Dx, Cy + Dy, CR(R, S));
+    End;
+  End;
+End;
+
+Procedure OCel(Cx, Cy, Rx, Ry, R, Base : LongInt);
+Begin
+  If OL > 0 Then Oval(Cx, Cy, Rx + OL, Ry + OL, C_BLACK);
+  CelFill(Cx, Cy, Rx, Ry, R, Base);
+End;
+
+Procedure ORect(X1, Y1, X2, Y2, Cl : LongInt);
+Begin
+  If OL > 0 Then Rect(X1 - OL, Y1 - OL, X2 + OL, Y2 + OL, C_BLACK);
+  Rect(X1, Y1, X2, Y2, Cl);
+End;
+
+{ rectangle ombre : bande claire a gauche, sombre a droite }
+Procedure CelRect(X1, Y1, X2, Y2, R, Base : LongInt);
+Var W : LongInt;
+Begin
+  If OL > 0 Then Rect(X1 - OL, Y1 - OL, X2 + OL, Y2 + OL, C_BLACK);
+  W := X2 - X1 + 1;
+  Rect(X1, Y1, X2, Y2, CR(R, Base));
+  Rect(X1, Y1, X1 + W Div 6, Y2, CR(R, Base + 1));
+  Rect(X2 - W Div 4, Y1, X2, Y2, CR(R, Base - 1));
+End;
+
+Procedure OLine(X1, Y1, X2, Y2, W, Cl : LongInt);
+Begin
+  If OL > 0 Then ThickLine(X1, Y1, X2, Y2, W + OL * 2, C_BLACK);
+  ThickLine(X1, Y1, X2, Y2, W, Cl);
+End;
+
+Procedure OTri(X1, Y1, X2, Y2, X3, Y3, Cl : LongInt);
+Begin
+  PtClr; Pt(X1, Y1); Pt(X2, Y2); Pt(X3, Y3);
+  OPoly(Cl);
+End;
+
+Procedure OQuad(X1, Y1, X2, Y2, X3, Y3, X4, Y4, Cl : LongInt);
+Begin
+  PtClr; Pt(X1, Y1); Pt(X2, Y2); Pt(X3, Y3); Pt(X4, Y4);
+  OPoly(Cl);
+End;
+
+{ ovale tramee (transparence a 50 %) }
+Procedure DOval(Cx, Cy, Rx, Ry, Cl : LongInt);
+Var Dy, W, X : LongInt;
+Begin
+  If Ry < 1 Then Ry := 1;
+  For Dy := -Ry To Ry Do
+  Begin
+    W := Rx * ISqrt(Ry * Ry * 256 - Dy * Dy * 256) Div (Ry * 16);
+    For X := Cx - W To Cx + W Do
+      If ((X + Cy + Dy) And 1) = 0 Then Pix(X, Cy + Dy, Cl);
+  End;
+End;
+
+{ degrade vertical tramee d'une rampe (teintes S1 -> S2) }
+Procedure VGrad(X1, Y1, X2, Y2, R, S1, S2 : LongInt);
+Var Y, X, H, V, S, F, A : LongInt;
+Begin
+  H := MaxI(1, Y2 - Y1);
+  For Y := Y1 To Y2 Do
+  Begin
+    V := S1 * 64 + (S2 - S1) * 64 * (Y - Y1) Div H;
+    S := V Div 64; F := V - S * 64;
+    If (Y < ClY1) Or (Y > ClY2) Then Continue;
+    A := RowA(Y);
+    For X := MaxI(X1, ClX1) To MinI(X2, ClX2) Do
+      If Bayer[(Y And 7) * 8 + (X And 7)] < F Then TgtP^[A + X] := CR(R, S + 1) Else TgtP^[A + X] := CR(R, S);
+  End;
+End;
+
+{ feuille (laurier, olivier) : losange oriente (angle sur 1024) }
+Procedure Leaf(X, Y, L, Wd, Ang, Cl : LongInt);
+Var Cx, Sy, Px, Py : LongInt;
+Begin
+  Cx := ICos(Ang); Sy := ISin(Ang);
+  Px := -Sy; Py := Cx;
+  PtClr;
+  Pt(X - Cx * L Div 32768, Y - Sy * L Div 32768);
+  Pt(X + Px * Wd Div 16384, Y + Py * Wd Div 16384);
+  Pt(X + Cx * L Div 32768, Y + Sy * L Div 32768);
+  Pt(X - Px * Wd Div 16384, Y - Py * Wd Div 16384);
+  OPoly(Cl);
+End;
+
+{ bouclette de cheveux }
+Procedure Curl(X, Y, R, Rmp, S : LongInt);
+Begin
+  OCel(X, Y, R, R, Rmp, S);
+  Pix(X - R Div 3, Y - R Div 3, CR(Rmp, S + 2));
+  Pix(X - R Div 3 + 1, Y - R Div 3, CR(Rmp, S + 2));
+End;
+
+{ joyau a facettes }
+Procedure Jewel(X, Y, R, Rmp : LongInt);
+Begin
+  OL := 1;
+  OCel(X, Y, R, R, Rmp, 5);
+  Pix(X - R Div 2, Y - R Div 2, C_WHITE);
+  OL := 2;
+End;
+
+{ ---- la tete ---- }
+
+Function EllIn(Dx, Dy, Rx, Ry : LongInt) : Boolean;
+Begin
+  If (Rx < 1) Or (Ry < 1) Then EllIn := False
+  Else EllIn := Dx * Dx * 256 Div (Rx * Rx) + Dy * Dy * 256 Div (Ry * Ry) <= 256;
+End;
+
+{ forme de la tete : crane + machoire (FcJaw : 0 ovale, 1 carree,
+  2 ronde et joufflue, 3 longue, 4 large, 5 fine) ; G : marge }
+Function HeadIn(Dx, Dy, G : LongInt) : Boolean;
+Var Rx, Ry, Jy, Jrx, Jry, W : LongInt;
+Begin
+  Rx := FcRx + G; Ry := FcRy + G;
+  HeadIn := True;
+  If EllIn(Dx, Dy, Rx, Ry) Then Exit;
+  Case FcJaw Of
+    1 :
+      Begin
+        { machoire carree : rectangle aux coins arrondis }
+        Jy := FcRy * 55 Div 100;
+        W := FcRx * 86 Div 100 + G;
+        If (Dy >= 0) And (Dy <= FcRy + 8 + G) And (AbsI(Dx) <= W) Then
+        Begin
+          If Dy > FcRy + 8 - 16 Then
+          Begin
+            If EllIn(AbsI(Dx) - (W - 16), Dy - (FcRy + 8 - 16), 16 + G Div 2, 16 + G) Or (AbsI(Dx) <= W - 16) Then Exit;
+          End
+          Else Exit;
+        End;
+        HeadIn := False;
+        Exit;
+      End;
+    2 : Begin Jy := FcRy * 25 Div 100; Jrx := FcRx * 98 Div 100; Jry := FcRy * 82 Div 100; End;
+    3 : Begin Jy := FcRy * 48 Div 100; Jrx := FcRx * 70 Div 100; Jry := FcRy * 76 Div 100; End;
+    4 : Begin Jy := FcRy * 30 Div 100; Jrx := FcRx * 104 Div 100; Jry := FcRy * 72 Div 100; End;
+    5 : Begin Jy := FcRy * 42 Div 100; Jrx := FcRx * 64 Div 100; Jry := FcRy * 70 Div 100; End;
+  Else
+    Begin Jy := FcRy * 36 Div 100; Jrx := FcRx * 80 Div 100; Jry := FcRy * 72 Div 100; End;
+  End;
+  HeadIn := EllIn(Dx, Dy - Jy, Jrx + G, Jry + G);
+End;
+
+{ tete complete : cou, oreilles, visage ombre, joues ; Nose : forme du
+  nez (0 bouton, 1 boule, 2 droit et long, 3 busque, 4 large) ; Ear :
+  taille des oreilles (0 : cachees) }
+Procedure CartoonHead(Nose, Ear : LongInt);
+Var X, Y, Dx, Dy, V, S, Sk, B, Y0, Y1 : LongInt;
+Begin
+  Sk := FcSkinR; B := FcSkinS;
+  OL := 2;
+  { cou }
+  PtClr;
+  Pt(FcX - FcRx * 40 Div 100, FcY + FcRy * 60 Div 100); Pt(FcX + FcRx * 40 Div 100, FcY + FcRy * 60 Div 100);
+  Pt(FcX + FcRx * 46 Div 100, FcY + FcRy + 44); Pt(FcX - FcRx * 46 Div 100, FcY + FcRy + 44);
+  OPoly(CR(Sk, B - 1));
+  Rect(FcX - FcRx * 40 Div 100, FcY + FcRy + 6, FcX + FcRx * 40 Div 100, FcY + FcRy + 12, CR(Sk, B - 2));
+  { oreilles }
+  If Ear > 0 Then
+  Begin
+    OCel(FcX - FcRx + 3, FcY + 8, Ear * 2 Div 3, Ear, Sk, B);
+    OCel(FcX + FcRx - 3, FcY + 8, Ear * 2 Div 3, Ear, Sk, B - 1);
+    Oval(FcX - FcRx + 3, FcY + 9, Ear Div 3, Ear * 2 Div 3, CR(Sk, B - 2));
+    Oval(FcX + FcRx - 3, FcY + 9, Ear Div 3, Ear * 2 Div 3, CR(Sk, B - 3));
+  End;
+  { visage : contour puis aplats }
+  Y0 := FcY - FcRy - 3; Y1 := FcY + FcRy * 2;
+  For Y := Y0 To Y1 Do
+  Begin
+    Dy := Y - FcY;
+    For X := FcX - FcRx - 12 To FcX + FcRx + 12 Do
+    Begin
+      Dx := X - FcX;
+      If HeadIn(Dx, Dy, 0) Then
+      Begin
+        V := Dx * 256 Div FcRx + Dy * 200 Div FcRy;
+        S := B;
+        If V > 120 Then Dec(S);
+        If V > 300 Then Dec(S);
+        If V < -250 Then Inc(S);
+        If Dy > FcRy * 105 Div 100 Then Dec(S);
+        Pix(X, Y, CR(Sk, S));
+      End
+      Else If HeadIn(Dx, Dy, 2) Then Pix(X, Y, C_BLACK);
+    End;
+  End;
+  { joues roses }
+  DOval(FcX - FcEyeDx - 6, (FcY + FcCheekY), 11, 6, CR(R_PINK, 6));
+  DOval(FcX + FcEyeDx + 6, (FcY + FcCheekY), 11, 6, CR(R_PINK, 5));
+  { nez }
+  OL := 2;
+  Case Nose Of
+    0 : OCel(FcX + 1, (FcY + FcNoseY), 7, 6, Sk, B);
+    1 :
+      Begin
+        OCel(FcX + 1, (FcY + FcNoseY) + 1, 11, 9, Sk, B);
+        Disc(FcX - 4, (FcY + FcNoseY) + 5, 1, CR(Sk, B - 3)); Disc(FcX + 6, (FcY + FcNoseY) + 5, 1, CR(Sk, B - 3));
+      End;
+    2 :
+      Begin
+        ThickLine(FcX - 1, (FcY + FcNoseY) - 18, FcX + 5, (FcY + FcNoseY) - 2, 3, CR(Sk, B - 2));
+        OCel(FcX + 3, (FcY + FcNoseY) + 1, 8, 7, Sk, B);
+        Oval(FcX - 4, (FcY + FcNoseY) + 4, 3, 2, CR(Sk, B - 1));
+      End;
+    3 :
+      Begin
+        ThickLine(FcX - 2, (FcY + FcNoseY) - 18, FcX + 6, (FcY + FcNoseY) - 4, 3, CR(Sk, B - 2));
+        OCel(FcX + 4, (FcY + FcNoseY), 9, 8, Sk, B);
+        Oval(FcX + 4, (FcY + FcNoseY) + 7, 6, 2, CR(Sk, B - 2));
+      End;
+  Else
+    Begin
+      OCel(FcX, (FcY + FcNoseY) + 1, 13, 8, Sk, B);
+      Disc(FcX - 5, (FcY + FcNoseY) + 4, 2, CR(Sk, B - 3)); Disc(FcX + 5, (FcY + FcNoseY) + 4, 2, CR(Sk, B - 3));
+    End;
+  End;
+  Pix(FcX - 2, (FcY + FcNoseY) - 2, CR(Sk, 7)); Pix(FcX - 1, (FcY + FcNoseY) - 2, CR(Sk, 7));
+End;
+
+{ ---- traits animes (dans l'image affichee, Ox / Oy : coin du portrait) ---- }
+
+Var
+  AnOx, AnOy : LongInt;
+
+{ un oeil : centre (Ex, Ey), demi-axes, paupiere du haut (Top : part
+  cachee en 1/16, Slope : inclinaison, positive = coin interieur plus
+  bas), paupiere du bas (Bot), regard (Gx, Gy), Side : -1 oeil gauche }
+Procedure Eye(Ex, Ey, Rx, Ry, Top, Slope, Bot, Gx, Gy, Side : LongInt);
+Var X, Y, Dx, Dy, W, Lt, Lb, Ir, Pu, Cl, Sk, Ix, Iy, Kh : LongInt;
+Begin
+  Sk := CR(FcSkinR, FcSkinS);
+  Ir := Rx * 60 Div 100; Pu := Rx * 32 Div 100;
+  Ix := Ex + Gx; Iy := Ey + Gy;
+  Oval(Ex, Ey, Rx + 2, Ry + 2, C_BLACK);
+  For Dy := -Ry To Ry Do
+  Begin
+    W := Rx * ISqrt(Ry * Ry * 256 - Dy * Dy * 256 + Ry * 16) Div (Ry * 16);
+    Y := Ey + Dy;
+    For Dx := -W To W Do
+    Begin
+      X := Ex + Dx;
+      { paupieres : limite haute et basse a cette colonne }
+      Lt := Ey - Ry + (2 * Ry * Top) Div 16 - Slope * Dx * Side Div MaxI(1, Rx);
+      Lb := Ey + Ry - (2 * Ry * Bot) Div 16;
+      If (Y < Lt) Or (Y > Lb) Then Cl := Sk
+      Else If (X - Ix) * (X - Ix) + (Y - Iy) * (Y - Iy) <= Pu * Pu Then Cl := C_BLACK
+      Else If (X - Ix) * (X - Ix) + (Y - Iy) * (Y - Iy) <= Ir * Ir Then
+      Begin
+        If Y < Iy - Ir Div 3 Then Cl := CR(FcIris, 3) Else Cl := CR(FcIris, 4);
+      End
+      Else If Dx * 3 > W * 2 Then Cl := CR(R_WHITE, 5)
+      Else Cl := CR(R_WHITE, 7);
+      Pix(X, Y, Cl);
+    End;
+  End;
+  { reflet }
+  Rect(Ix - Pu, Iy - Pu, Ix - Pu + 1, Iy - Pu + 1, C_WHITE);
+  { traits des paupieres }
+  For Dx := -Rx To Rx Do
+  Begin
+    W := Ry * ISqrt(Rx * Rx * 256 - Dx * Dx * 256) Div (Rx * 16);
+    Lt := Ey - Ry + (2 * Ry * Top) Div 16 - Slope * Dx * Side Div MaxI(1, Rx);
+    If Lt < Ey - W Then Lt := Ey - W;
+    If Lt <= Ey + W Then
+    Begin
+      Kh := 2;
+      If (Top > 1) Or (FcKohl <> 0) Then Kh := 3;
+      Rect(Ex + Dx, Lt - Kh + 1, Ex + Dx, Lt, C_BLACK);
+    End;
+    Lb := Ey + Ry - (2 * Ry * Bot) Div 16;
+    If (Bot > 0) And (Lb >= Ey - W) And (Lb <= Ey + W) Then Rect(Ex + Dx, Lb, Ex + Dx, Lb + 1, C_BLACK);
+  End;
+  { cils (dames) et khol }
+  If FcFem <> 0 Then
+  Begin
+    Lt := Ey - Ry + (2 * Ry * Top) Div 16;
+    ThickLine(Ex - Side * Rx, Lt + Ry Div 2, Ex - Side * (Rx + 5), Lt + Ry Div 2 - 5, 2, C_BLACK);
+    ThickLine(Ex - Side * (Rx - 3), Lt + 2, Ex - Side * (Rx + 2), Lt - 4, 2, C_BLACK);
+  End;
+  If FcKohl <> 0 Then
+    ThickLine(Ex - Side * Rx, Ey, Ex - Side * (Rx + 9), Ey - 3, 3, C_BLACK);
+End;
+
+{ oeil ferme (clignement) ou rieur (Happy : arc vers le haut) }
+Procedure EyeShut(Ex, Ey, Rx, Ry, Happy : LongInt);
+Var Dx, Dy, Px, Py : LongInt;
+Begin
+  If Happy = 0 Then
+  Begin
+    Oval(Ex, Ey, Rx + 1, Ry + 1, CR(FcSkinR, FcSkinS));
+    Px := Ex - Rx; Py := Ey;
+    For Dx := -Rx To Rx Do
+    Begin
+      Dy := Ry * ISqrt(Rx * Rx * 256 - Dx * Dx * 256) Div (Rx * 16) Div 3;
+      ThickLine(Px, Py, Ex + Dx, Ey + Dy, 3, C_BLACK);
+      Px := Ex + Dx; Py := Ey + Dy;
+    End;
+    If FcFem <> 0 Then
+    Begin
+      ThickLine(Ex - Rx + 3, Ey + 3, Ex - Rx, Ey + 7, 2, C_BLACK);
+      ThickLine(Ex + Rx - 3, Ey + 3, Ex + Rx, Ey + 7, 2, C_BLACK);
+    End;
+  End
+  Else
+  Begin
+    Oval(Ex, Ey, Rx + 1, Ry + 1, CR(FcSkinR, FcSkinS));
+    Px := Ex - Rx; Py := Ey + 3;
+    For Dx := -Rx To Rx Do
+    Begin
+      Dy := Ry * ISqrt(Rx * Rx * 256 - Dx * Dx * 256) Div (Rx * 16) * 2 Div 3;
+      ThickLine(Px, Py, Ex + Dx, Ey + 3 - Dy, 3, C_BLACK);
+      Px := Ex + Dx; Py := Ey + 3 - Dy;
+    End;
+  End;
+End;
+
+{ sourcil : Inner / Outer = decalage vertical des bouts, Arch = bosse }
+Procedure Brow(Cx, Cy, Side, Inner, Outer, Arch : LongInt);
+Var X1, Y1, X2, Y2, Xm, Ym, W, Cl : LongInt;
+Begin
+  W := FcBrowW;
+  X1 := Cx + Side * (FcEyeRx + 4); Y1 := Cy + Outer;          { bout exterieur }
+  X2 := Cx - Side * (FcEyeRx - 2); Y2 := Cy + Inner;          { bout interieur }
+  Xm := (X1 + X2) Div 2; Ym := (Y1 + Y2) Div 2 - Arch;
+  Cl := CR(FcBrowR, FcBrowS);
+  ThickLine(X1, Y1, Xm, Ym, W + 2, C_BLACK); ThickLine(Xm, Ym, X2, Y2, W + 3, C_BLACK);
+  ThickLine(X1, Y1, Xm, Ym, W - 1, Cl); ThickLine(Xm, Ym, X2, Y2, W, Cl);
+  If W >= 7 Then
+  Begin
+    { sourcils broussailleux }
+    ThickLine(X2, Y2 - 2, X2 - Side * 3, Y2 - 6, 2, Cl);
+    ThickLine(Xm, Ym - 2, Xm + Side * 2, Ym - 6, 2, Cl);
+    ThickLine(X1, Y1 - 1, X1 + Side * 4, Y1 - 4, 2, Cl);
+  End;
+End;
+
+{ bouche : coins releves de CuL / CuR (negatif : tombants), ouverture H,
+  dents (Teeth : 0 aucune, 1 en haut, 2 serrees en haut et en bas) }
+Procedure Mouth(Mx, My, Hw, CuL, CuR, H, Teeth : LongInt);
+Var X, Tp, Bt, Cu, T2, Y, Cl, Tt, PxL, PyL, Lc : LongInt;
+Begin
+  If Hw < 2 Then Hw := 2;
+  Tt := MaxI(2, H Div 3);
+  Lc := C_BLACK;
+  If FcLip <> 0 Then Lc := CR(R_RED, 3);
+  If H <= 1 Then
+  Begin
+    { bouche fermee : un trait courbe }
+    PxL := Mx - Hw; PyL := My - CuL;
+    For X := -Hw To Hw Do
+    Begin
+      If X < 0 Then Cu := CuL Else Cu := CuR;
+      T2 := X * X * 256 Div (Hw * Hw);
+      Tp := My - Cu * T2 Div 256;
+      ThickLine(PxL, PyL, Mx + X, Tp, 3, C_BLACK);
+      PxL := Mx + X; PyL := Tp;
+    End;
+    If FcLip <> 0 Then
+    Begin
+      Oval(Mx, My + 3, Hw * 2 Div 3, 2, CR(R_RED, 4));
+      Rect(Mx - Hw Div 3, My - 3, Mx + Hw Div 3, My - 2, CR(R_RED, 4));
+    End;
+    { fossettes }
+    Pix(Mx - Hw - 2, My - CuL - 1, C_BLACK); Pix(Mx + Hw + 2, My - CuR - 1, C_BLACK);
+    Exit;
+  End;
+  For X := -Hw To Hw Do
+  Begin
+    If X < 0 Then Cu := CuL Else Cu := CuR;
+    T2 := X * X * 256 Div (Hw * Hw);
+    Tp := My - Cu * T2 Div 256;
+    Bt := Tp + H * (256 - T2) Div 256;
+    For Y := Tp To Bt Do
+    Begin
+      If (Teeth > 0) And (Y < Tp + Tt) Then Cl := CR(R_WHITE, 7)
+      Else If (Teeth = 2) And (Y > Bt - Tt) Then Cl := CR(R_WHITE, 6)
+      Else If (Y > Bt - H Div 3) And (AbsI(X) * 10 < Hw * 6) Then Cl := CR(R_PINK, 4)
+      Else Cl := CR(R_RED, 0);
+      Pix(Mx + X, Y, Cl);
+    End;
+    Rect(Mx + X, Tp - 2, Mx + X, Tp, Lc);
+    Rect(Mx + X, Bt, Mx + X, Bt + 2, Lc);
+    If FcLip <> 0 Then Pix(Mx + X, Bt + 3, CR(R_RED, 5));
+  End;
+  Rect(Mx - Hw - 2, My - CuL - 2, Mx - Hw, My - CuL + 1, Lc);
+  Rect(Mx + Hw, My - CuR - 2, Mx + Hw + 2, My - CuR + 1, Lc);
+  If Teeth = 2 Then Rect(Mx - Hw + 3, (My + My + H) Div 2, Mx + Hw - 3, (My + My + H) Div 2, CR(R_GRAY, 4));
+End;
+
+{ moustache, qui se souleve quand la bouche s'ouvre }
+Procedure Mustache(Mx, My, Kind, Lift : LongInt);
+Var Cl, Cd, K : LongInt;
+Begin
+  If Kind = MU_NONE Then Exit;
+  Cl := CR(FcMustR, FcMustS); Cd := CR(FcMustR, FcMustS - 2);
+  My := My - Lift;
+  OL := 2;
+  Case Kind Of
+    MU_WALRUS :
+      Begin
+        { grosse moustache en brosse qui cache la levre }
+        OCel(Mx - 13, My - 4, 16, 9, FcMustR, FcMustS);
+        OCel(Mx + 13, My - 4, 16, 9, FcMustR, FcMustS - 1);
+        OTri(Mx - 28, My - 4, Mx - 34, My + 10, Mx - 18, My + 2, Cl);
+        OTri(Mx + 28, My - 4, Mx + 34, My + 10, Mx + 18, My + 2, Cd);
+        Rect(Mx - 24, My - 4, Mx + 24, My + 1, Cl);
+        For K := 0 To 9 Do
+          Line(Mx - 25 + K * 5, My - 8, Mx - 27 + K * 5, My + 4, CR(FcMustR, FcMustS + 1));
+      End;
+    MU_THIN :
+      Begin
+        OLine(Mx - 4, My - 6, Mx - 18, My - 1, 3, Cl);
+        OLine(Mx + 4, My - 6, Mx + 18, My - 1, 3, Cl);
+      End;
+    MU_DROOP :
+      Begin
+        { longue moustache tombante (Gengis Khan) }
+        OLine(Mx - 3, My - 7, Mx - 16, My - 2, 4, Cl);
+        OLine(Mx + 3, My - 7, Mx + 16, My - 2, 4, Cl);
+        OLine(Mx - 16, My - 2, Mx - 20, My + 22 + Lift, 3, Cl);
+        OLine(Mx + 16, My - 2, Mx + 20, My + 22 + Lift, 3, Cl);
+      End;
+    MU_FULL :
+      Begin
+        OCel(Mx - 9, My - 5, 12, 6, FcMustR, FcMustS);
+        OCel(Mx + 9, My - 5, 12, 6, FcMustR, FcMustS - 1);
+      End;
+    MU_CURL :
+      Begin
+        OLine(Mx - 3, My - 6, Mx - 16, My - 3, 4, Cl);
+        OLine(Mx + 3, My - 6, Mx + 16, My - 3, 4, Cl);
+        OLine(Mx - 16, My - 3, Mx - 21, My - 9, 3, Cl);
+        OLine(Mx + 16, My - 3, Mx + 21, My - 9, 3, Cl);
+      End;
+    MU_GRAY :
+      Begin
+        OCel(Mx - 8, My - 5, 10, 5, FcMustR, FcMustS);
+        OCel(Mx + 8, My - 5, 10, 5, FcMustR, FcMustS - 1);
+        OLine(Mx - 14, My - 3, Mx - 17, My + 4, 2, Cl);
+        OLine(Mx + 14, My - 3, Mx + 17, My + 4, 2, Cl);
+      End;
+  End;
+End;
+
+{ etincelle (joie) }
+Procedure Sparkle(X, Y, R, Cl : LongInt);
+Begin
+  ThickLine(X - R, Y, X + R, Y, 2, Cl);
+  ThickLine(X, Y - R, X, Y + R, 2, Cl);
+  Line(X - R Div 2, Y - R Div 2, X + R Div 2, Y + R Div 2, Cl);
+  Line(X - R Div 2, Y + R Div 2, X + R Div 2, Y - R Div 2, Cl);
+End;
+
+{ les traits animes du visage ; Talk : le dirigeant parle ; Dy : decalage
+  vertical (respiration) ; Dx : tremblement }
+Procedure FaceAnim(Mood, Talk, Ddx, Ddy : LongInt);
+Var Ex1, Ex2, Ey, Gx, Gy, Top, Slope, Bot, Blink, Ph, Mx, My, Hw, CuL, CuR, H, Th, K, Bi, Bo, Ba, Sh, Fr,
+  By, Rx, Ry, Bl2, Bi2, Bo2, Ba2, Lift : LongInt;
+Begin
+  Ex1 := AnOx + FcX - FcEyeDx + Ddx; Ex2 := AnOx + FcX + FcEyeDx + Ddx;
+  Ey := AnOy + FcY + FcEyeY + Ddy;
+  Rx := FcEyeRx; Ry := FcEyeRy;
+  Ph := Tick + FcPhase;
+  K := Ph Mod 331;
+  Blink := Ord((Ph Mod 113) < 3) Or Ord((K = 40) Or (K = 41) Or (K = 46) Or (K = 47));
+  Fr := (Tick Div 3) Mod 4;
+  { regard : vers le joueur, coups d'oeil de cote de temps en temps }
+  Gx := 0; Gy := 1;
+  K := (Ph Div 70) Mod 6;
+  If K = 2 Then Gx := -Rx Div 3;
+  If K = 4 Then Gx := Rx Div 3;
+  Top := 3; Slope := 0; Bot := 0;
+  Bi := 0; Bo := 0; Ba := 3;
+  Bi2 := 0; Bo2 := 0; Ba2 := 3;
+  Case Mood Of
+    MO_HAPPY : Begin Top := 2; Bot := 3; Bi := -3; Bo := -1; Ba := 5; Bi2 := -3; Bo2 := -1; Ba2 := 5; End;
+    MO_WARY :
+      Begin
+        Top := 6; Bot := 3; Slope := 1; Gx := Rx * 2 Div 5; If K >= 3 Then Gx := -Rx * 2 Div 5;
+        Bi := 3; Bo := 2; Ba := 1; Bi2 := -4; Bo2 := -2; Ba2 := 4;
+      End;
+    MO_ANGRY : Begin Top := 5; Slope := 5; Bot := 1; Gy := 0; Gx := 0; Bi := 8; Bo := -5; Ba := 0; Bi2 := 8; Bo2 := -5; Ba2 := 0; End;
+    MO_MOCK : Begin Top := 5; Bot := 2; Gx := Rx Div 4; Gy := -1; Bi := -7; Bo := -4; Ba := 6; Bi2 := 3; Bo2 := 2; Ba2 := 1; End;
+    MO_SAD : Begin Top := 5; Slope := -4; Bot := 0; Gy := 3; Bi := -6; Bo := 4; Ba := 1; Bi2 := -6; Bo2 := 4; Ba2 := 1; End;
+  End;
+  { les sourcils suivent la parole }
+  Sh := 0;
+  If (Talk <> 0) And (Fr = 2) Then Sh := -2;
+  If (Mood = MO_HAPPY) And (Talk = 0) And (((Ph Div 90) Mod 3) = 1) Then
+  Begin
+    EyeShut(Ex1, Ey, Rx, Ry, 1); EyeShut(Ex2, Ey, Rx, Ry, 1);
+  End
+  Else If Blink <> 0 Then
+  Begin
+    EyeShut(Ex1, Ey, Rx, Ry, 0); EyeShut(Ex2, Ey, Rx, Ry, 0);
+  End
+  Else
+  Begin
+    Eye(Ex1, Ey, Rx, Ry, Top, Slope, Bot, Gx, Gy, -1);
+    If Mood = MO_MOCK Then Eye(Ex2, Ey, Rx, Ry, 8, 0, 3, Gx, Gy, 1)
+    Else Eye(Ex2, Ey, Rx, Ry, Top, Slope, Bot, Gx, Gy, 1);
+  End;
+  By := Ey - Ry - 9 + FcBrowY;
+  Brow(Ex1, By + Sh, -1, Bi, Bo, Ba);
+  Brow(Ex2, By + Sh, 1, Bi2, Bo2, Ba2);
+  { lunettes rondes }
+  If FcGlass <> 0 Then
+  Begin
+    Ring(Ex1, Ey, Rx + 5, C_BLACK); Ring(Ex1, Ey, Rx + 6, C_BLACK);
+    Ring(Ex2, Ey, Rx + 5, C_BLACK); Ring(Ex2, Ey, Rx + 6, C_BLACK);
+    ThickLine(Ex1 + Rx + 5, Ey - 2, Ex2 - Rx - 5, Ey - 2, 2, C_BLACK);
+    ThickLine(Ex1 - Rx - 6, Ey - 2, Ex1 - Rx - 16, Ey - 4, 2, C_BLACK);
+    ThickLine(Ex2 + Rx + 6, Ey - 2, Ex2 + Rx + 16, Ey - 4, 2, C_BLACK);
+    Pix(Ex1 - Rx + 1, Ey - Ry + 2, C_WHITE); Pix(Ex2 - Rx + 1, Ey - Ry + 2, C_WHITE);
+  End;
+  { bouche }
+  Mx := AnOx + FcX + Ddx; My := AnOy + FcY + FcMouthY + Ddy;
+  Hw := FcMouthW Div 2;
+  CuL := 0; CuR := 0; H := 0; Th := 1;
+  Case Mood Of
+    MO_HAPPY : Begin CuL := 7; CuR := 7; H := 9; End;
+    MO_NEUTRAL : Begin CuL := 1; CuR := 1; H := 0; End;
+    MO_WARY : Begin CuL := -2; CuR := 1; H := 0; Hw := Hw * 2 Div 3; Mx := Mx + 3; End;
+    MO_ANGRY : Begin CuL := -6; CuR := -6; H := 10; Th := 2; End;
+    MO_MOCK : Begin CuL := -1; CuR := 8; H := 0; Mx := Mx + 4; End;
+    MO_SAD : Begin CuL := -6; CuR := -6; H := 0; Hw := Hw * 3 Div 4; End;
+  End;
+  If Talk <> 0 Then
+  Begin
+    { quatre formes qui alternent pendant la parole }
+    Case Fr Of
+      0 : H := MaxI(H Div 2, 3);
+      1 : H := MaxI(H, 11);
+      2 : Begin H := 7; Hw := Hw * 3 Div 4; End;
+      3 : H := MaxI(H, 15);
+    End;
+    If Mood = MO_ANGRY Then Begin H := H + 3; Hw := Hw + 3; End;
+    If (Th = 1) And (H < 6) Then Th := 1;
+  End;
+  Lift := H Div 4;
+  Mouth(Mx, My, Hw, CuL, CuR, H, Th);
+  Mustache(Mx, My, FcMust, Lift);
+  { effets }
+  Case Mood Of
+    MO_ANGRY :
+      Begin
+        OvalT(Ex1 - 4, Ey + Ry + 10, 13, 7, BadT); OvalT(Ex2 + 4, Ey + Ry + 10, 13, 7, BadT);
+        { veine de colere sur le front }
+        K := AnOx + FcX + FcRx Div 2 + Ddx; Bl2 := AnOy + FcY - FcRy * 6 Div 10 + Ddy;
+        ThickLine(K - 6, Bl2 - 2, K - 1, Bl2 - 2, 3, CR(R_RED, 4)); ThickLine(K + 1, Bl2 - 2, K + 6, Bl2 - 2, 3, CR(R_RED, 4));
+        ThickLine(K - 6, Bl2 + 3, K - 1, Bl2 + 3, 3, CR(R_RED, 4)); ThickLine(K + 1, Bl2 + 3, K + 6, Bl2 + 3, 3, CR(R_RED, 4));
+        { fumee qui sort des oreilles }
+        For K := 0 To 2 Do
+        Begin
+          Bl2 := (Tick * 2 + K * 11) Mod 34;
+          OL := 1;
+          OOval(AnOx + FcX - FcRx - 8 - Bl2 Div 3 + Ddx, AnOy + FcY - Bl2 + Ddy, 4 + Bl2 Div 6, 3 + Bl2 Div 8, CR(R_WHITE, 6 - Bl2 Div 12));
+          OOval(AnOx + FcX + FcRx + 8 + Bl2 Div 3 + Ddx, AnOy + FcY - Bl2 + Ddy, 4 + Bl2 Div 6, 3 + Bl2 Div 8, CR(R_WHITE, 6 - Bl2 Div 12));
+          OL := 2;
+        End;
+      End;
+    MO_HAPPY :
+      Begin
+        K := (Tick Div 4) Mod 12;
+        If K < 4 Then Sparkle(AnOx + FcX + FcRx + 12, AnOy + FcY - FcRy + 6, 2 + K * 2, CR(R_GOLD, 7));
+        If (K >= 6) And (K < 10) Then Sparkle(AnOx + FcX - FcRx - 10, AnOy + FcY - FcRy + 20, 2 + (K - 6) * 2, CR(R_GOLD, 7));
+      End;
+    MO_SAD :
+      Begin
+        { larmes qui coulent }
+        K := (Tick * 2) Mod 40;
+        OL := 1;
+        OOval(Ex1 + 2, Ey + Ry + 2 + K, 3, 4, CR(R_CYAN, 6));
+        OOval(Ex2 - 2, Ey + Ry + 2 + (K + 20) Mod 40, 3, 4, CR(R_CYAN, 6));
+        OL := 2;
+      End;
+    MO_WARY :
+      Begin
+        { goutte de sueur }
+        K := (Tick Div 2) Mod 30;
+        If K < 20 Then
+        Begin
+          OL := 1;
+          OOval(AnOx + FcX + FcRx - 4 + Ddx, AnOy + FcY - FcRy Div 2 + K Div 2 + Ddy, 3, 5, CR(R_CYAN, 6));
+          OL := 2;
+        End;
+      End;
+    MO_MOCK :
+      Begin
+        If ((Tick Div 6) Mod 4) < 2 Then
+        Begin
+          Text8(AnOx + FcX + FcRx + 4, AnOy + FcY + FcMouthY - 14, 'h', C_BLACK);
+          Text8(AnOx + FcX + FcRx + 10, AnOy + FcY + FcMouthY - 20, 'h', C_BLACK);
+        End;
+      End;
+  End;
+End;
+
+{ ---- decors et costumes : pieces communes ---- }
+
+{ colonne cannelee avec chapiteau et base }
+Procedure Column(X, Y1, Y2, W, R, S : LongInt);
+Var K : LongInt;
+Begin
+  OL := 2;
+  CelRect(X - W Div 2, Y1 + 10, X + W Div 2, Y2 - 8, R, S);
+  K := X - W Div 2 + 4;
+  While K < X + W Div 2 - 2 Do
+  Begin
+    Rect(K, Y1 + 12, K, Y2 - 10, CR(R, S - 2));
+    K := K + 5;
+  End;
+  CelRect(X - W Div 2 - 6, Y1, X + W Div 2 + 6, Y1 + 9, R, S + 1);
+  OCel(X - W Div 2 - 4, Y1 + 9, 4, 4, R, S);
+  OCel(X + W Div 2 + 4, Y1 + 9, 4, 4, R, S - 1);
+  CelRect(X - W Div 2 - 5, Y2 - 8, X + W Div 2 + 5, Y2, R, S);
+End;
+
+{ rideau a plis verticaux }
+Procedure Drape(X1, Y1, X2, Y2, R, S, Folds : LongInt);
+Var X, V, W : LongInt;
+Begin
+  W := MaxI(1, X2 - X1);
+  For X := X1 To X2 Do
+  Begin
+    V := ISin((X - X1) * 1024 * Folds Div W) * 2 Div 16384;
+    Rect(X, Y1, X, Y2, CR(R, S + V));
+    If V <= -2 Then Rect(X, Y1, X, Y2, CR(R, S - 3));
+  End;
+  Frame2(X1, Y1, X2, Y2, C_BLACK);
+End;
+
+{ draperie en feston en haut du decor }
+Procedure Swag(X1, X2, Y, Depth, R, S : LongInt);
+Var X, B, W, V : LongInt;
+Begin
+  W := MaxI(1, X2 - X1);
+  For X := X1 To X2 Do
+  Begin
+    B := Y + Depth * ISin((X - X1) * 512 Div W) Div 16384;
+    V := ISin((X - X1) * 1024 * 3 Div W) * 2 Div 16384;
+    Rect(X, 0, X, B, CR(R, S + V));
+    Rect(X, B - 4, X, B - 2, CR(R, S - 2));
+    Rect(X, B + 1, X, B + 2, C_BLACK);
+  End;
+End;
+
+{ bandes : recolore FromC en ToC une bande sur deux (Period points) }
+Procedure Stripes(X1, Y1, X2, Y2, FromC, ToC, Period : LongInt);
+Var X, Y : LongInt;
+Begin
+  For Y := Y1 To Y2 Do
+    If ((Y Div MaxI(1, Period Div 2)) And 1) = 0 Then
+      For X := X1 To X2 Do
+        If GetPix(X, Y) = FromC Then Pix(X, Y, ToC);
+End;
+
+{ recolore une teinte dans un rectangle (motifs) }
+Procedure Recolor(X1, Y1, X2, Y2, FromC, ToC : LongInt);
+Var X, Y : LongInt;
+Begin
+  For Y := Y1 To Y2 Do
+    For X := X1 To X2 Do
+      If GetPix(X, Y) = FromC Then Pix(X, Y, ToC);
+End;
+
+{ epaules et buste ; W : demi-largeur aux epaules }
+Procedure Shoulders(R, S, W : LongInt);
+Begin
+  OL := 2;
+  PtClr;
+  Pt(112 - 34, FcY + FcRy + 24); Pt(112 + 34, FcY + FcRy + 24);
+  Pt(112 + W, FcY + FcRy + 52); Pt(112 + W + 12, 262); Pt(112 - W - 12, 262); Pt(112 - W, FcY + FcRy + 52);
+  OPoly(CR(R, S));
+  PtClr;
+  Pt(112 + 40, FcY + FcRy + 30); Pt(112 + W, FcY + FcRy + 52); Pt(112 + W + 12, 262); Pt(112 + 60, 262);
+  PolyFill(CR(R, S - 1));
+  PtClr;
+  Pt(112 - W + 6, FcY + FcRy + 54); Pt(112 - 50, FcY + FcRy + 40); Pt(112 - 60, 262); Pt(112 - W - 4, 262);
+  PolyFill(CR(R, S + 1));
+End;
+
+{ couronne a fleurons : centre X, base Y, demi-largeur W, hauteur H }
+Procedure Crown(X, Y, W, H, R, Jw : LongInt);
+Var K, N, Px : LongInt;
+Begin
+  OL := 2;
+  N := 5;
+  For K := 0 To N - 1 Do
+  Begin
+    Px := X - W + K * 2 * W Div (N - 1);
+    OTri(Px - 6, Y - 6, Px + 6, Y - 6, Px, Y - H, CR(R_GOLD, 6 - (K Mod 2)));
+    OCel(Px, Y - H, 3, 3, R_GOLD, 7);
+  End;
+  CelRect(X - W - 4, Y - 8, X + W + 4, Y, R_GOLD, 6);
+  For K := 0 To 2 Do Jewel(X - W + 6 + K * (W - 6), Y - 4, 3, Jw);
+End;
+
+{ fenetre a petits carreaux, avec ciel }
+Procedure SkyWindow(X1, Y1, X2, Y2, Sky : LongInt);
+Var K : LongInt;
+Begin
+  OL := 3;
+  ORect(X1, Y1, X2, Y2, CR(R_WOOD, 3));
+  VGrad(X1 + 4, Y1 + 4, X2 - 4, Y2 - 4, Sky, 5, 7);
+End;
+
+Procedure WindowBars(X1, Y1, X2, Y2 : LongInt);
+Var K : LongInt;
+Begin
+  Rect((X1 + X2) Div 2 - 1, Y1 + 4, (X1 + X2) Div 2 + 1, Y2 - 4, CR(R_WOOD, 3));
+  K := Y1 + (Y2 - Y1) Div 3;
+  Rect(X1 + 4, K - 1, X2 - 4, K + 1, CR(R_WOOD, 3));
+  K := Y1 + (Y2 - Y1) * 2 Div 3;
+  Rect(X1 + 4, K - 1, X2 - 4, K + 1, CR(R_WOOD, 3));
+End;
+
+{ bouton dore }
+Procedure Button(X, Y : LongInt);
+Begin
+  OL := 1;
+  OCel(X, Y, 3, 3, R_GOLD, 6);
+  OL := 2;
+End;
+
+{ epaulette a franges }
+Procedure Epaulette(X, Y, Side : LongInt);
+Var K : LongInt;
+Begin
+  OL := 2;
+  OCel(X, Y, 20, 8, R_GOLD, 6);
+  For K := 0 To 8 Do
+    OLine(X - 18 + K * 4, Y + 6, X - 19 + K * 4 + Side, Y + 18, 2, CR(R_GOLD, 5 + (K And 1)));
+  OCel(X, Y - 1, 12, 5, R_GOLD, 7);
+End;
+
+{ chevelure bouclee le long d'un arc d'ellipse (angles sur 1024) }
+Procedure CurlArc(Cx, Cy, Rx, Ry, A1, A2, N, R, Rmp, S : LongInt);
+Var K, A : LongInt;
+Begin
+  OL := 2;
+  For K := 0 To N - 1 Do
+  Begin
+    A := A1 + (A2 - A1) * K Div MaxI(1, N - 1);
+    Curl(Cx + Rx * ICos(A) Div 16384, Cy + Ry * ISin(A) Div 16384, R + (K Mod 2), Rmp, S - (K Mod 2));
+  End;
+End;
+
+{ calotte de cheveux sur le crane (de l'angle A1 a A2, sens horaire
+  ecran : 512 a gauche, 768 en haut, 0 a droite) }
+Procedure HairCap(Rmp, S, Low : LongInt);
+Begin
+  OL := 2;
+  PtClr;
+  Pt(FcX - FcRx - 3, FcY + Low);
+  Pt(FcX - FcRx - 2, FcY - FcRy Div 3);
+  Pt(FcX - FcRx * 3 Div 4, FcY - FcRy * 4 Div 5);
+  Pt(FcX - FcRx Div 3, FcY - FcRy - 6);
+  Pt(FcX + FcRx Div 3, FcY - FcRy - 6);
+  Pt(FcX + FcRx * 3 Div 4, FcY - FcRy * 4 Div 5);
+  Pt(FcX + FcRx + 2, FcY - FcRy Div 3);
+  Pt(FcX + FcRx + 3, FcY + Low);
+  Pt(FcX + FcRx - 6, FcY + Low);
+  Pt(FcX + FcRx - 9, FcY - FcRy * 6 Div 10);
+  Pt(FcX + FcRx Div 3, FcY - FcRy * 8 Div 10);
+  Pt(FcX - FcRx Div 3, FcY - FcRy * 8 Div 10);
+  Pt(FcX - FcRx + 9, FcY - FcRy * 6 Div 10);
+  Pt(FcX - FcRx + 6, FcY + Low);
+  OPoly(CR(Rmp, S));
+End;
+
+{ etoiles et lune (ciel de nuit) }
+Procedure Stars(X1, Y1, X2, Y2, N, Sd : LongInt);
+Var K, X, Y : LongInt;
+Begin
+  For K := 0 To N - 1 Do
+  Begin
+    X := X1 + Hash(K, Sd, 1) Mod MaxI(1, X2 - X1);
+    Y := Y1 + Hash(K, Sd, 2) Mod MaxI(1, Y2 - Y1);
+    Pix(X, Y, CR(R_WHITE, 7));
+    If K Mod 5 = 0 Then
+    Begin
+      Pix(X - 1, Y, CR(R_WHITE, 5)); Pix(X + 1, Y, CR(R_WHITE, 5));
+      Pix(X, Y - 1, CR(R_WHITE, 5)); Pix(X, Y + 1, CR(R_WHITE, 5));
+    End;
+  End;
+End;
+
+{ coupole a bulbe (Russie, Arabie) }
+Procedure Onion(X, Y, W, H, R, S : LongInt);
+Begin
+  OL := 2;
+  PtClr;
+  Pt(X - W Div 2, Y); Pt(X - W * 6 Div 10, Y - H Div 3); Pt(X - W Div 3, Y - H * 3 Div 4);
+  Pt(X, Y - H); Pt(X + W Div 3, Y - H * 3 Div 4); Pt(X + W * 6 Div 10, Y - H Div 3); Pt(X + W Div 2, Y);
+  OPoly(CR(R, S));
+  OLine(X, Y - H, X, Y - H - 6, 1, CR(R_GOLD, 6));
+  Rect(X - 3, Y - H - 4, X + 3, Y - H - 4, CR(R_GOLD, 6));
+End;
+
+{ lion ou aurochs stylise de briques emaillees (Babylone) }
+Procedure GlazeBeast(X, Y, Dir, Lion : LongInt);
+Var D : LongInt;
+Begin
+  OL := 1;
+  D := Dir;
+  OCel(X, Y, 18, 8, R_GOLD, 6);
+  OCel(X + D * 18, Y - 6, 7, 6, R_GOLD, 6);
+  OLine(X - D * 14, Y + 6, X - D * 14, Y + 16, 3, CR(R_GOLD, 5));
+  OLine(X - D * 5, Y + 6, X - D * 6, Y + 16, 3, CR(R_GOLD, 5));
+  OLine(X + D * 6, Y + 6, X + D * 7, Y + 16, 3, CR(R_GOLD, 5));
+  OLine(X + D * 14, Y + 6, X + D * 15, Y + 16, 3, CR(R_GOLD, 5));
+  OLine(X - D * 18, Y - 2, X - D * 26, Y - 10, 2, CR(R_GOLD, 5));
+  If Lion <> 0 Then OCel(X + D * 15, Y - 6, 7, 8, R_ORANGE, 4)
+  Else
+  Begin
+    OLine(X + D * 20, Y - 11, X + D * 26, Y - 18, 2, CR(R_WHITE, 6));
+  End;
+  Pix(X + D * 21, Y - 7, C_BLACK);
+  OL := 2;
+End;
+
+{ rosette blanche (frise) }
+Procedure Rosette(X, Y : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To 7 Do Disc(X + 4 * ICos(K * 128) Div 16384, Y + 4 * ISin(K * 128) Div 16384, 1, CR(R_WHITE, 7));
+  Disc(X, Y, 2, CR(R_GOLD, 6));
+End;
+
+{ rose des Tudor }
+Procedure TudorRose(X, Y : LongInt);
+Var K : LongInt;
+Begin
+  OL := 1;
+  For K := 0 To 4 Do OCel(X + 6 * ICos(K * 205) Div 16384, Y + 6 * ISin(K * 205) Div 16384, 4, 4, R_RED, 4);
+  For K := 0 To 4 Do OCel(X + 3 * ICos(K * 205 + 100) Div 16384, Y + 3 * ISin(K * 205 + 100) Div 16384, 3, 3, R_WHITE, 6);
+  Disc(X, Y, 2, CR(R_GOLD, 7));
+  OL := 2;
+End;
+
+{ ---- les quinze dirigeants : decor (Bg) ---- }
+
+Procedure BgRome;
+Var K : LongInt;
+Begin
+  VGrad(0, 0, PORW - 1, PORH - 1, R_RED, 3, 1);
+  OL := 1;
+  For K := 0 To 1 Do
+  Begin
+    Frame2(44 + K * 92, 60, 88 + K * 92, 190, CR(R_GOLD, 5));
+    Frame2(47 + K * 92, 63, 85 + K * 92, 187, C_BLACK);
+  End;
+  Rect(0, 200, PORW - 1, PORH - 1, CR(R_BLACK, 2));
+  Rect(0, 198, PORW - 1, 200, CR(R_GOLD, 5));
+  Column(16, 20, 255, 22, R_WHITE, 6);
+  Column(208, 20, 255, 22, R_WHITE, 5);
+  { enseigne a l'aigle (aquila) }
+  OL := 2;
+  OLine(46, 70, 46, 255, 4, CR(R_WOOD, 4));
+  OCel(46, 118, 14, 14, R_GOLD, 5);
+  OCel(46, 118, 9, 9, R_GOLD, 6);
+  For K := 0 To 7 Do Leaf(46 + 12 * ICos(K * 128) Div 16384, 118 + 12 * ISin(K * 128) Div 16384, 7, 2, K * 128 + 256, CR(R_GOLD, 7));
+  OTri(46, 58, 18, 40, 38, 66, CR(R_GOLD, 6));
+  OTri(46, 58, 74, 40, 54, 66, CR(R_GOLD, 5));
+  OCel(46, 60, 7, 9, R_GOLD, 6);
+  OCel(46, 50, 5, 5, R_GOLD, 7);
+  OTri(49, 50, 55, 52, 49, 53, CR(R_ORANGE, 5));
+  ORect(30, 80, 62, 92, CR(R_RED, 4));
+  Text8(33, 82, 'SPQR', CR(R_GOLD, 7));
+  Swag(0, PORW - 1, 6, 26, R_PURPLE, 4);
+End;
+
+Procedure BgEgypt;
+Var K, X, Y : LongInt;
+Begin
+  VGrad(0, 0, PORW - 1, 120, R_BLUE, 7, 5);
+  Rect(0, 120, PORW - 1, PORH - 1, CR(R_SAND, 5));
+  { soleil }
+  OL := 2;
+  For K := 0 To 11 Do ThickLine(48, 40, 48 + 34 * ICos(K * 85) Div 16384, 40 + 34 * ISin(K * 85) Div 16384, 3, CR(R_GOLD, 6));
+  OCel(48, 40, 20, 20, R_GOLD, 7);
+  { pyramide au loin }
+  OTri(130, 120, 214, 120, 172, 66, CR(R_SAND, 6));
+  OTri(172, 66, 214, 120, 186, 120, CR(R_SAND, 4));
+  { murs a hieroglyphes }
+  OL := 2;
+  ORect(0, 110, 34, PORH - 1, CR(R_SAND, 5));
+  ORect(190, 110, PORW - 1, PORH - 1, CR(R_SAND, 4));
+  For Y := 0 To 8 Do
+    For X := 0 To 1 Do
+    Begin
+      K := Hash(X, Y, 77) Mod 5;
+      Case K Of
+        0 : Disc(10 + X * 12 + 186 * (Y Mod 2), 120 + Y * 15, 3, CR(R_OCEAN, 3));
+        1 : Rect(6 + X * 12 + 186 * (Y Mod 2), 117 + Y * 15, 14 + X * 12 + 186 * (Y Mod 2), 120 + Y * 15, CR(R_RED, 3));
+        2 : Begin Line(10 + X * 12 + 186 * (Y Mod 2), 114 + Y * 15, 10 + X * 12 + 186 * (Y Mod 2), 124 + Y * 15, C_BLACK); Disc(10 + X * 12 + 186 * (Y Mod 2), 114 + Y * 15, 2, C_BLACK); End;
+        3 : Tri2(6 + X * 12 + 186 * (Y Mod 2), 124 + Y * 15, 14 + X * 12 + 186 * (Y Mod 2), 124 + Y * 15, 10 + X * 12 + 186 * (Y Mod 2), 116 + Y * 15, CR(R_CYAN, 3));
+      Else
+        Begin Oval(10 + X * 12 + 186 * (Y Mod 2), 120 + Y * 15, 4, 2, CR(R_GREEN, 3)); Pix(13 + X * 12 + 186 * (Y Mod 2), 119 + Y * 15, C_BLACK); End;
+      End;
+    End;
+  { colonnes papyriformes }
+  Column(24, 60, 255, 18, R_SAND, 6);
+  Column(200, 60, 255, 18, R_SAND, 5);
+  Rect(15, 140, 33, 148, CR(R_GREEN, 3)); Rect(191, 140, 209, 148, CR(R_GREEN, 3));
+  Rect(15, 150, 33, 154, CR(R_RED, 3)); Rect(191, 150, 209, 154, CR(R_RED, 3));
+  OTri(4, 60, 44, 60, 24, 40, CR(R_GREEN, 4));
+  OTri(180, 60, 220, 60, 200, 40, CR(R_GREEN, 4));
+End;
+
+Procedure BgGreece;
+Var K : LongInt;
+Begin
+  VGrad(0, 0, PORW - 1, 150, R_BLUE, 7, 5);
+  VGrad(0, 150, PORW - 1, 190, R_OCEAN, 4, 3);
+  Rect(0, 190, PORW - 1, PORH - 1, CR(R_SAND, 6));
+  OL := 2;
+  { temple sur le promontoire }
+  OQuad(0, 150, 70, 150, 90, 176, 0, 176, CR(R_ROCK, 5));
+  For K := 0 To 4 Do Column(8 + K * 13, 92, 150, 7, R_WHITE, 6);
+  OTri(-4, 92, 72, 92, 34, 70, CR(R_WHITE, 6));
+  OTri(8, 89, 60, 89, 34, 76, CR(R_BLUE, 4));
+  { rameau d'olivier }
+  OLine(150, 0, 224, 40, 3, CR(R_WOOD, 3));
+  For K := 0 To 7 Do
+  Begin
+    Leaf(160 + K * 8, 4 + K * 4, 9, 3, 900 - K * 30, CR(R_FOLI, 5 - (K Mod 2)));
+    Leaf(158 + K * 8, 14 + K * 4, 9, 3, 200 + K * 20, CR(R_FOLI, 4));
+    If K Mod 3 = 1 Then OCel(164 + K * 8, 18 + K * 4, 3, 4, R_PURPLE, 3);
+  End;
+  { nuages }
+  OL := 0;
+  Oval(150, 70, 30, 9, CR(R_WHITE, 7)); Oval(172, 64, 20, 9, CR(R_WHITE, 7)); Oval(185, 72, 20, 7, CR(R_WHITE, 6));
+  OL := 2;
+End;
+
+Procedure BgFrance;
+Var K, X, Y : LongInt;
+Begin
+  VGrad(0, 0, PORW - 1, PORH - 1, R_BLUE, 3, 2);
+  { abeilles imperiales }
+  For Y := 0 To 7 Do
+    For X := 0 To 7 Do
+      If ((X + Y) And 1) = 0 Then
+      Begin
+        Oval(8 + X * 28, 12 + Y * 32, 3, 2, CR(R_GOLD, 6));
+        Pix(6 + X * 28, 10 + Y * 32, CR(R_GOLD, 7)); Pix(10 + X * 28, 10 + Y * 32, CR(R_GOLD, 7));
+      End;
+  OL := 2;
+  { boiseries dorees }
+  Frame2(20, 20, 203, 236, CR(R_GOLD, 6)); Frame2(22, 22, 201, 234, CR(R_GOLD, 4));
+  { medaillon : N dans une couronne de laurier }
+  OCel(112, 48, 40, 34, R_GOLD, 5);
+  OCel(112, 48, 32, 27, R_BLUE, 3);
+  For K := 0 To 13 Do
+    Leaf(112 + 36 * ICos(K * 73 + 300) Div 16384, 48 + 31 * ISin(K * 73 + 300) Div 16384, 7, 3, K * 73 + 556, CR(R_GOLD, 7));
+  ThickLine(98, 66, 98, 30, 5, CR(R_GOLD, 7)); ThickLine(126, 66, 126, 30, 5, CR(R_GOLD, 7));
+  ThickLine(98, 30, 126, 66, 5, CR(R_GOLD, 7));
+  { rideau rouge }
+  Drape(0, 0, 30, PORH - 1, R_RED, 4, 4);
+  Drape(194, 0, PORW - 1, PORH - 1, R_RED, 3, 4);
+  OCel(30, 150, 6, 10, R_GOLD, 6); OCel(194, 150, 6, 10, R_GOLD, 6);
+End;
+
+Procedure BgGermany;
+Var K : LongInt;
+Begin
+  Rect(0, 0, PORW - 1, PORH - 1, CR(R_WOOD, 2));
+  For K := 0 To 7 Do
+  Begin
+    Rect(K * 28, 0, K * 28 + 2, PORH - 1, CR(R_WOOD, 1));
+    Frame2(K * 28 + 6, 20, K * 28 + 22, 110, CR(R_WOOD, 3));
+    Frame2(K * 28 + 6, 130, K * 28 + 22, 240, CR(R_WOOD, 3));
+  End;
+  { fenetre grise }
+  SkyWindow(140, 16, 214, 120, R_GRAY);
+  OL := 0;
+  Oval(170, 60, 22, 7, CR(R_GRAY, 7)); Oval(190, 80, 18, 6, CR(R_GRAY, 7));
+  WindowBars(140, 16, 214, 120);
+  { ecu a l'aigle }
+  OL := 2;
+  PtClr; Pt(14, 24); Pt(76, 24); Pt(76, 80); Pt(45, 104); Pt(14, 80); OPoly(CR(R_GOLD, 6));
+  OCel(45, 58, 9, 12, R_BLACK, 2);
+  OCel(45, 42, 6, 6, R_BLACK, 2);
+  OTri(45, 50, 18, 34, 22, 64, CR(R_BLACK, 2));
+  OTri(45, 50, 72, 34, 68, 64, CR(R_BLACK, 2));
+  OTri(38, 66, 52, 66, 45, 84, CR(R_BLACK, 2));
+  OTri(50, 41, 57, 43, 50, 45, CR(R_RED, 4));
+  { bibliotheque }
+  For K := 0 To 5 Do Rect(4 + K * 6, 150 + (K Mod 2) * 4, 8 + K * 6, 190, CR(R_RED + (K Mod 3), 3));
+  Rect(0, 190, 44, 194, CR(R_WOOD, 4));
+End;
+
+Procedure BgEngland;
+Var X, Y : LongInt;
+Begin
+  VGrad(0, 0, PORW - 1, PORH - 1, R_RED, 2, 1);
+  For Y := 0 To 5 Do
+    For X := 0 To 5 Do
+      If ((X + Y) And 1) = 0 Then TudorRose(14 + X * 40, 18 + Y * 42);
+  { dossier du trone dore }
+  OL := 3;
+  PtClr; Pt(36, 255); Pt(36, 60); Pt(70, 30); Pt(112, 14); Pt(154, 30); Pt(188, 60); Pt(188, 255);
+  OPoly(CR(R_GOLD, 5));
+  PtClr; Pt(52, 255); Pt(52, 70); Pt(80, 46); Pt(112, 34); Pt(144, 46); Pt(172, 70); Pt(172, 255);
+  OPoly(CR(R_RED, 3));
+  OCel(112, 24, 8, 8, R_GOLD, 6);
+  OCel(40, 58, 7, 7, R_GOLD, 6); OCel(184, 58, 7, 7, R_GOLD, 6);
+  OL := 2;
+End;
+
+Procedure BgRussia;
+Var K : LongInt;
+Begin
+  VGrad(0, 0, PORW - 1, PORH - 1, R_CYAN, 4, 2);
+  OL := 3;
+  { fenetre sur la place enneigee }
+  ORect(132, 10, 216, 150, CR(R_GOLD, 5));
+  VGrad(136, 14, 212, 146, R_BLUE, 5, 7);
+  Rect(136, 120, 212, 146, CR(R_WHITE, 7));
+  OL := 2;
+  ORect(146, 92, 202, 122, CR(R_RED, 3));
+  Onion(156, 92, 18, 30, R_GREEN, 4);
+  Onion(192, 92, 18, 30, R_BLUE, 4);
+  Onion(174, 82, 24, 42, R_RED, 4);
+  Stripes(150, 50, 200, 92, CR(R_RED, 4), CR(R_WHITE, 6), 6);
+  For K := 0 To 4 Do Rect(150 + K * 11, 104, 154 + K * 11, 112, C_BLACK);
+  Rect(172, 14, 176, 146, CR(R_GOLD, 5)); Rect(136, 78, 212, 81, CR(R_GOLD, 5));
+  { cadres rococo }
+  OL := 2;
+  OCel(40, 60, 26, 34, R_GOLD, 5);
+  OCel(40, 60, 20, 28, R_CYAN, 2);
+  For K := 0 To 5 Do Leaf(40 + 24 * ICos(K * 170) Div 16384, 60 + 32 * ISin(K * 170) Div 16384, 6, 3, K * 170, CR(R_GOLD, 7));
+  { applique a bougies }
+  OLine(20, 170, 20, 200, 3, CR(R_GOLD, 5));
+  OLine(10, 180, 30, 180, 3, CR(R_GOLD, 5));
+  ORect(8, 168, 12, 180, CR(R_WHITE, 7)); ORect(28, 168, 32, 180, CR(R_WHITE, 7));
+End;
+
+Procedure BgChina;
+Var K, X, Y : LongInt;
+Begin
+  Rect(0, 0, PORW - 1, PORH - 1, CR(R_RED, 1));
+  { ecran dore au dragon }
+  OL := 3;
+  ORect(30, 14, 194, 200, CR(R_GOLD, 5));
+  VGrad(34, 18, 190, 196, R_GOLD, 6, 4);
+  OL := 2;
+  X := 40; Y := 120;
+  For K := 0 To 15 Do
+  Begin
+    OCel(44 + K * 9, 110 + 30 * ISin(K * 110) Div 16384, 9, 9, R_RED, 4);
+    Pix(42 + K * 9, 106 + 30 * ISin(K * 110) Div 16384, CR(R_GOLD, 7));
+  End;
+  OCel(186, 110 + 30 * ISin(16 * 110) Div 16384, 13, 11, R_RED, 5);
+  OTri(190, 96, 204, 82, 196, 100, CR(R_GOLD, 7));
+  Disc(190, 106 + 30 * ISin(16 * 110) Div 16384, 2, C_BLACK);
+  For K := 0 To 6 Do OCel(60 + K * 20, 50 + (K Mod 2) * 10, 7, 4, R_WHITE, 6);
+  { piliers laques }
+  CelRect(4, 0, 26, PORH - 1, R_RED, 4);
+  CelRect(198, 0, 220, PORH - 1, R_RED, 4);
+  Rect(4, 40, 26, 46, CR(R_GOLD, 6)); Rect(198, 40, 220, 46, CR(R_GOLD, 6));
+  Rect(4, 200, 26, 206, CR(R_GOLD, 6)); Rect(198, 200, 220, 206, CR(R_GOLD, 6));
+  { lanternes }
+  For K := 0 To 1 Do
+  Begin
+    X := 44 + K * 136;
+    OLine(X, 0, X, 20, 1, CR(R_GOLD, 5));
+    OCel(X, 34, 13, 15, R_RED, 5);
+    Rect(X - 7, 19, X + 7, 21, CR(R_GOLD, 6)); Rect(X - 7, 47, X + 7, 49, CR(R_GOLD, 6));
+    Line(X - 6, 22, X - 6, 46, CR(R_RED, 3)); Line(X + 6, 22, X + 6, 46, CR(R_RED, 3));
+    OLine(X, 50, X, 62, 2, CR(R_GOLD, 6));
+  End;
+End;
+
+Procedure BgJapan;
+Var K, X, Y : LongInt;
+Begin
+  Rect(0, 0, PORW - 1, PORH - 1, CR(R_WHITE, 6));
+  { paravent dore : pin et montagne }
+  OL := 2;
+  ORect(48, 0, 176, 200, CR(R_GOLD, 6));
+  OTri(60, 150, 170, 150, 122, 60, CR(R_BLUE, 4));
+  OTri(108, 76, 136, 76, 122, 60, CR(R_WHITE, 7));
+  OLine(70, 200, 90, 120, 5, CR(R_WOOD, 2));
+  OLine(84, 140, 120, 130, 3, CR(R_WOOD, 2));
+  OCel(126, 128, 20, 8, R_FOLI, 3); OCel(92, 116, 18, 7, R_FOLI, 4);
+  { cloisons de papier }
+  For K := 0 To 1 Do
+  Begin
+    X := K * 176;
+    Rect(X, 0, X + 47, PORH - 1, CR(R_WHITE, 7));
+    Frame2(X, 0, X + 47, PORH - 1, CR(R_WOOD, 2));
+    Rect(X + 23, 0, X + 24, PORH - 1, CR(R_WOOD, 2));
+    For Y := 0 To 7 Do Rect(X, Y * 32, X + 47, Y * 32 + 1, CR(R_WOOD, 2));
+  End;
+  { branche de cerisier }
+  OLine(0, 30, 60, 50, 3, CR(R_WOOD, 2));
+  OLine(30, 40, 50, 20, 2, CR(R_WOOD, 2));
+  OL := 1;
+  For K := 0 To 9 Do OCel(6 + K * 6 + (K Mod 3) * 2, 30 + (K * 7) Mod 22, 3, 3, R_PINK, 6);
+  OL := 2;
+  { banniere au mon a cinq lobes }
+  ORect(182, 70, 220, 200, CR(R_WHITE, 6));
+  OCel(201, 110, 14, 14, R_BLACK, 2);
+  For K := 0 To 4 Do OCel(201 + 6 * ICos(K * 205 - 256) Div 16384, 110 + 6 * ISin(K * 205 - 256) Div 16384, 4, 4, R_WHITE, 6);
+End;
+
+Procedure BgIndia;
+Var K : LongInt;
+Begin
+  VGrad(0, 0, PORW - 1, PORH - 1, R_SAND, 6, 4);
+  OL := 3;
+  { arc polylobe ouvert sur le ciel }
+  PtClr;
+  Pt(40, 200); Pt(40, 90); Pt(54, 66); Pt(70, 52); Pt(90, 42); Pt(112, 30); Pt(134, 42); Pt(154, 52); Pt(170, 66);
+  Pt(184, 90); Pt(184, 200);
+  OPoly(CR(R_BLUE, 6));
+  OL := 2;
+  VGrad(44, 40, 180, 200, R_ORANGE, 6, 4);
+  For K := 0 To 4 Do OCel(54 + K * 29, 60 - ((K * (4 - K)) * 6), 8, 6, R_SAND, 6);
+  { soleil couchant }
+  OCel(150, 150, 16, 16, R_GOLD, 7);
+  Rect(40, 170, 184, 200, CR(R_GREEN, 3));
+  { guirlande de soucis }
+  For K := 0 To 12 Do OCel(20 + K * 15, 10 + (K * (12 - K)) Div 2, 5, 5, R_ORANGE, 5 + (K Mod 2));
+  { rouet (charkha) }
+  OL := 2;
+  Ring(36, 216, 26, C_BLACK); Ring(36, 216, 25, CR(R_WOOD, 4)); Ring(36, 216, 24, C_BLACK);
+  For K := 0 To 7 Do Line(36, 216, 36 + 24 * ICos(K * 128) Div 16384, 216 + 24 * ISin(K * 128) Div 16384, CR(R_WOOD, 3));
+  OCel(36, 216, 4, 4, R_WOOD, 5);
+  ORect(4, 240, 90, 248, CR(R_WOOD, 4));
+  Line(36, 192, 100, 230, CR(R_WHITE, 7));
+End;
+
+Procedure BgMongol;
+Var K, X : LongInt;
+Begin
+  Rect(0, 0, PORW - 1, PORH - 1, CR(R_RED, 2));
+  { treillis de la yourte }
+  For K := -10 To 20 Do
+  Begin
+    Line(K * 16, 120, K * 16 + 136, 256, CR(R_WOOD, 4));
+    Line(K * 16, 256, K * 16 + 136, 120, CR(R_WOOD, 4));
+  End;
+  { perches du toit }
+  For K := 0 To 10 Do ThickLine(112, -40, K * 24 - 10, 120, 3, CR(R_ORANGE, 4));
+  Rect(0, 116, PORW - 1, 122, CR(R_ORANGE, 3));
+  { tapis }
+  Rect(0, 230, PORW - 1, PORH - 1, CR(R_BLUE, 3));
+  For K := 0 To 13 Do Tri2(K * 16, 255, K * 16 + 16, 255, K * 16 + 8, 238, CR(R_GOLD, 5));
+  { etendard a queues de cheval (tug) }
+  OL := 2;
+  OLine(198, 20, 198, 255, 3, CR(R_WOOD, 3));
+  OTri(192, 22, 204, 22, 198, 8, CR(R_GOLD, 6));
+  For K := 0 To 8 Do
+  Begin
+    X := 190 + K * 2;
+    OLine(X, 26, X - 6 + K, 80 + (K Mod 3) * 6, 2, CR(R_WHITE, 6 - (K Mod 2)));
+  End;
+End;
+
+Procedure BgUSA;
+Var K, Y : LongInt;
+Begin
+  Rect(0, 0, PORW - 1, PORH - 1, CR(R_SAND, 5));
+  Rect(0, 190, PORW - 1, PORH - 1, CR(R_WOOD, 3));
+  Rect(0, 188, PORW - 1, 190, CR(R_WOOD, 5));
+  OL := 3;
+  { drapeau a treize bandes et treize etoiles en cercle }
+  ORect(132, 20, 214, 92, CR(R_WHITE, 7));
+  For K := 0 To 6 Do Rect(132, 20 + K * 11, 214, 25 + K * 11, CR(R_RED, 4));
+  Rect(132, 20, 168, 56, CR(R_BLUE, 3));
+  For K := 0 To 12 Do Pix(150 + 12 * ICos(K * 79) Div 16384, 38 + 12 * ISin(K * 79) Div 16384, C_WHITE);
+  For K := 0 To 12 Do Pix(151 + 12 * ICos(K * 79) Div 16384, 38 + 12 * ISin(K * 79) Div 16384, C_WHITE);
+  OLine(130, 20, 130, 190, 3, CR(R_GOLD, 5));
+  OCel(130, 16, 4, 4, R_GOLD, 6);
+  { cadre et pupitre }
+  OL := 3;
+  ORect(10, 30, 70, 110, CR(R_GOLD, 5));
+  VGrad(16, 36, 64, 104, R_FOLI, 4, 2);
+  OL := 2;
+  OCel(40, 70, 10, 13, R_SKIN, 5);
+  Rect(30, 84, 50, 104, CR(R_BLACK, 2));
+  { plume et encrier }
+  ORect(176, 176, 196, 192, CR(R_BLACK, 2));
+  OLine(186, 176, 210, 130, 2, CR(R_WHITE, 7));
+  For Y := 0 To 6 Do Line(190 + Y * 3, 168 - Y * 6, 196 + Y * 3, 166 - Y * 6, CR(R_WHITE, 6));
+End;
+
+Procedure BgArabia;
+Var K, X, Y : LongInt;
+Begin
+  { mosaique }
+  For Y := 0 To 31 Do
+    For X := 0 To 27 Do
+    Begin
+      K := ((X + Y) Mod 4);
+      If K = 0 Then Rect(X * 8, Y * 8, X * 8 + 7, Y * 8 + 7, CR(R_COAST, 4))
+      Else If K = 2 Then Rect(X * 8, Y * 8, X * 8 + 7, Y * 8 + 7, CR(R_OCEAN, 3))
+      Else Rect(X * 8, Y * 8, X * 8 + 7, Y * 8 + 7, CR(R_WHITE, 6));
+      Pix(X * 8 + 3, Y * 8 + 3, CR(R_GOLD, 6));
+    End;
+  { arc outrepasse sur la nuit }
+  OL := 4;
+  PtClr;
+  Pt(36, 256); Pt(36, 96); Pt(30, 70); Pt(44, 40); Pt(76, 18); Pt(112, 12); Pt(148, 18); Pt(180, 40); Pt(194, 70);
+  Pt(188, 96); Pt(188, 256);
+  OPoly(CR(R_OCEAN, 1));
+  OL := 2;
+  VGrad(40, 16, 184, 256, R_OCEAN, 1, 3);
+  Stars(42, 20, 182, 150, 40, 9);
+  { croissant de lune }
+  OCel(150, 50, 14, 14, R_GOLD, 7);
+  Oval(156, 46, 12, 12, CR(R_OCEAN, 1));
+  { minaret }
+  ORect(54, 90, 66, 200, CR(R_SAND, 4));
+  ORect(50, 110, 70, 114, CR(R_SAND, 5));
+  Onion(60, 90, 14, 18, R_SAND, 5);
+  Rect(40, 200, 184, 256, CR(R_SAND, 3));
+  { lampe de cuivre }
+  OLine(176, 0, 176, 26, 1, CR(R_GOLD, 4));
+  OCel(176, 36, 12, 10, R_GOLD, 5);
+  OTri(168, 42, 184, 42, 176, 54, CR(R_GOLD, 4));
+End;
+
+Procedure BgBabylon;
+Var X, Y, K : LongInt;
+Begin
+  { briques emaillees bleues }
+  Rect(0, 0, PORW - 1, PORH - 1, CR(R_OCEAN, 4));
+  For Y := 0 To 31 Do
+  Begin
+    Rect(0, Y * 8, PORW - 1, Y * 8, CR(R_OCEAN, 2));
+    For X := 0 To 14 Do Rect(X * 16 + (Y And 1) * 8, Y * 8, X * 16 + (Y And 1) * 8, Y * 8 + 7, CR(R_OCEAN, 2));
+  End;
+  For K := 0 To 6 Do Pix(Hash(K, 3, 4) Mod PORW, Hash(K, 3, 5) Mod PORH, CR(R_COAST, 6));
+  { frises de rosettes }
+  Rect(0, 4, PORW - 1, 18, CR(R_OCEAN, 2));
+  Rect(0, 236, PORW - 1, 250, CR(R_OCEAN, 2));
+  For K := 0 To 13 Do Begin Rosette(8 + K * 16, 11); Rosette(8 + K * 16, 243); End;
+  { lions et aurochs }
+  GlazeBeast(34, 60, 1, 1);
+  GlazeBeast(190, 60, -1, 0);
+  GlazeBeast(30, 140, 1, 0);
+  GlazeBeast(194, 140, -1, 1);
+End;
+
+Procedure BgSpain;
+Var X, Y, K : LongInt;
+Begin
+  { pierre du chateau }
+  Rect(0, 0, PORW - 1, PORH - 1, CR(R_ROCK, 4));
+  For Y := 0 To 15 Do
+  Begin
+    Rect(0, Y * 16, PORW - 1, Y * 16, CR(R_ROCK, 2));
+    For X := 0 To 7 Do Rect(X * 32 + (Y And 1) * 16, Y * 16, X * 32 + (Y And 1) * 16, Y * 16 + 15, CR(R_ROCK, 2));
+  End;
+  { vitrail }
+  OL := 3;
+  PtClr; Pt(80, 120); Pt(80, 50); Pt(96, 26); Pt(112, 18); Pt(128, 26); Pt(144, 50); Pt(144, 120);
+  OPoly(CR(R_BLUE, 4));
+  For K := 0 To 11 Do
+    Rect(84 + (K Mod 4) * 15, 52 + (K Div 4) * 22, 96 + (K Mod 4) * 15, 70 + (K Div 4) * 22, CR(R_RED + (K Mod 4), 5));
+  OL := 2;
+  { bannieres : Castille (chateau d'or sur gueules) et Leon (lion pourpre) }
+  ORect(10, 0, 56, 150, CR(R_RED, 4));
+  OTri(10, 150, 56, 150, 33, 170, CR(R_RED, 4));
+  ORect(22, 50, 44, 80, CR(R_GOLD, 6));
+  ORect(18, 42, 26, 56, CR(R_GOLD, 6)); ORect(30, 40, 36, 56, CR(R_GOLD, 6)); ORect(40, 42, 48, 56, CR(R_GOLD, 6));
+  Rect(31, 66, 35, 80, C_BLACK);
+  ORect(168, 0, 214, 150, CR(R_WHITE, 6));
+  OTri(168, 150, 214, 150, 191, 170, CR(R_WHITE, 6));
+  OCel(191, 64, 12, 9, R_PURPLE, 4);
+  OCel(200, 52, 6, 7, R_PURPLE, 4);
+  OLine(184, 70, 182, 84, 3, CR(R_PURPLE, 4)); OLine(198, 70, 200, 84, 3, CR(R_PURPLE, 4));
+  OLine(180, 60, 172, 48, 2, CR(R_PURPLE, 4));
+End;
+
+{ ---- parametres du visage de chaque dirigeant ---- }
+
+Procedure FaceDefault;
+Begin
+  FcX := 112; FcY := 114; FcRx := 52; FcRy := 58; FcJaw := 0;
+  FcEyeDx := 21; FcEyeY := -6; FcEyeRx := 12; FcEyeRy := 14; FcIris := R_WOOD;
+  FcBrowR := R_BLACK; FcBrowS := 3; FcBrowW := 5; FcBrowY := 0;
+  FcMouthY := 32; FcMouthW := 30; FcSkinR := R_SKIN; FcSkinS := 5;
+  FcMust := MU_NONE; FcMustR := R_BLACK; FcMustS := 3; FcFem := 0; FcGlass := 0; FcKohl := 0; FcLip := 0;
+  FcCheekY := 16; FcNoseY := 12; FcPhase := 0; FcBeard := 0;
+End;
+
+{ Who : 0..14 dirigeants (ordre des civilisations), 100 + n : emissaire
+  de la cite-Etat n }
+Procedure FaceParams(Who : LongInt);
+Var H, Ty : LongInt;
+Begin
+  FaceDefault;
+  FcPhase := Who * 37;
+  Case Who Of
+    0 : { Auguste }
+      Begin
+        FcRx := 50; FcRy := 58; FcJaw := 5; FcSkinS := 5; FcBrowR := R_WOOD; FcBrowS := 2; FcIris := R_WOOD;
+        FcMouthW := 26;
+      End;
+    1 : { Ramses II }
+      Begin
+        FcRx := 50; FcRy := 60; FcJaw := 3; FcSkinR := R_DIRT; FcSkinS := 5; FcKohl := 1; FcIris := R_BLACK;
+        FcBrowR := R_BLACK; FcBrowS := 1; FcBrowW := 4; FcMouthY := 34; FcMouthW := 28; FcNoseY := 14;
+      End;
+    2 : { Alexandre }
+      Begin
+        FcRx := 50; FcRy := 56; FcJaw := 5; FcSkinS := 6; FcIris := R_BLUE; FcBrowR := R_GOLD; FcBrowS := 3;
+        FcMouthW := 28;
+      End;
+    3 : { Napoleon }
+      Begin
+        FcRx := 54; FcRy := 56; FcJaw := 2; FcSkinS := 6; FcIris := R_STEEL; FcBrowR := R_BLACK; FcBrowS := 3;
+        FcBrowW := 6; FcMouthW := 26; FcY := 118;
+      End;
+    4 : { Bismarck }
+      Begin
+        FcRx := 58; FcRy := 58; FcJaw := 4; FcSkinS := 5; FcIris := R_BLUE; FcEyeRx := 10; FcEyeRy := 11;
+        FcBrowR := R_GRAY; FcBrowS := 6; FcBrowW := 8; FcBrowY := 3; FcMust := MU_WALRUS; FcMustR := R_GRAY;
+        FcMustS := 6; FcMouthY := 36; FcMouthW := 32; FcNoseY := 14; FcY := 118;
+      End;
+    5 : { Elisabeth Ire }
+      Begin
+        FcRx := 46; FcRy := 56; FcJaw := 5; FcSkinS := 6; FcFem := 1; FcLip := 1; FcIris := R_WOOD;
+        FcBrowR := R_ORANGE; FcBrowS := 3; FcBrowW := 3; FcBrowY := -3; FcMouthW := 20; FcEyeDx := 19;
+        FcEyeRx := 11; FcY := 112;
+      End;
+    6 : { Catherine II }
+      Begin
+        FcRx := 52; FcRy := 54; FcJaw := 2; FcSkinS := 6; FcFem := 1; FcLip := 1; FcIris := R_BLUE;
+        FcBrowR := R_WOOD; FcBrowS := 3; FcBrowW := 4; FcMouthW := 22; FcY := 120;
+      End;
+    7 : { Wu Zetian }
+      Begin
+        FcRx := 48; FcRy := 56; FcJaw := 5; FcSkinS := 6; FcFem := 1; FcLip := 1; FcIris := R_WOOD;
+        FcEyeRy := 11; FcEyeRx := 12; FcBrowR := R_BLACK; FcBrowS := 2; FcBrowW := 3; FcMouthW := 20; FcY := 122;
+      End;
+    8 : { Oda Nobunaga }
+      Begin
+        FcRx := 48; FcRy := 60; FcJaw := 3; FcSkinS := 6; FcIris := R_BLACK; FcEyeRy := 12;
+        FcBrowR := R_BLACK; FcBrowS := 1; FcBrowW := 6; FcMust := MU_THIN; FcMustR := R_BLACK; FcMustS := 2;
+        FcMouthW := 26; FcMouthY := 34; FcY := 122;
+      End;
+    9 : { Gandhi }
+      Begin
+        FcRx := 50; FcRy := 60; FcJaw := 5; FcSkinR := R_WOOD; FcSkinS := 5; FcIris := R_BLACK; FcGlass := 1;
+        FcEyeRx := 10; FcEyeRy := 11; FcBrowR := R_GRAY; FcBrowS := 5; FcBrowW := 3; FcMust := MU_GRAY;
+        FcMustR := R_GRAY; FcMustS := 6; FcMouthY := 36; FcMouthW := 26; FcNoseY := 14;
+      End;
+    10 : { Gengis Khan }
+      Begin
+        FcRx := 56; FcRy := 56; FcJaw := 4; FcSkinR := R_SKIN; FcSkinS := 4; FcIris := R_WOOD; FcEyeRy := 9;
+        FcEyeRx := 12; FcBrowR := R_BLACK; FcBrowS := 1; FcBrowW := 7; FcMust := MU_DROOP; FcMustR := R_BLACK;
+        FcMustS := 2; FcMouthY := 34; FcMouthW := 26; FcY := 124;
+      End;
+    11 : { Washington }
+      Begin
+        FcRx := 48; FcRy := 60; FcJaw := 3; FcSkinS := 6; FcIris := R_STEEL; FcBrowR := R_GRAY; FcBrowS := 4;
+        FcBrowW := 5; FcMouthY := 36; FcMouthW := 26; FcNoseY := 14;
+      End;
+    12 : { Haroun al-Rachid }
+      Begin
+        FcRx := 50; FcRy := 56; FcJaw := 0; FcSkinR := R_DIRT; FcSkinS := 6; FcIris := R_WOOD;
+        FcBrowR := R_BLACK; FcBrowS := 1; FcBrowW := 6; FcMust := MU_FULL; FcMustR := R_BLACK; FcMustS := 2;
+        FcBeard := 1; FcMouthY := 32; FcMouthW := 24; FcY := 122;
+      End;
+    13 : { Nabuchodonosor II }
+      Begin
+        FcRx := 50; FcRy := 56; FcJaw := 1; FcSkinR := R_DIRT; FcSkinS := 6; FcKohl := 1; FcIris := R_BLACK;
+        FcBrowR := R_BLACK; FcBrowS := 1; FcBrowW := 6; FcMust := MU_CURL; FcMustR := R_BLACK; FcMustS := 2;
+        FcBeard := 1; FcMouthY := 30; FcMouthW := 24; FcY := 120;
+      End;
+    14 : { Isabelle Ire }
+      Begin
+        FcRx := 50; FcRy := 54; FcJaw := 2; FcSkinS := 6; FcFem := 1; FcLip := 1; FcIris := R_BLUE;
+        FcBrowR := R_ORANGE; FcBrowS := 4; FcBrowW := 3; FcMouthW := 20; FcY := 122;
+      End;
+  Else
+    Begin
+      { emissaire : visage tire de son numero }
+      H := Hash(Who, 41, 7);
+      Ty := CSType[(Who - 100) Mod NCSN];
+      FcRx := 48 + H Mod 7; FcRy := 52 + (H Div 7) Mod 6; FcJaw := (H Div 50) Mod 6;
+      FcY := 124;
+      Case (H Div 300) Mod 4 Of
+        0 : Begin FcSkinR := R_SKIN; FcSkinS := 6; End;
+        1 : Begin FcSkinR := R_SKIN; FcSkinS := 4; End;
+        2 : Begin FcSkinR := R_DIRT; FcSkinS := 5; End;
+      Else Begin FcSkinR := R_WOOD; FcSkinS := 5; End;
+      End;
+      FcIris := R_WOOD + ((H Div 7) Mod 2) * (R_BLUE - R_WOOD);
+      FcBrowR := R_BLACK; FcBrowS := 2 + (H Div 11) Mod 3; FcBrowW := 4 + (H Div 13) Mod 3;
+      FcMustR := FcBrowR; FcMustS := FcBrowS;
+      Case Ty Of
+        CS_MARIT : FcMust := MU_FULL;
+        CS_MILIT : FcMust := MU_CURL;
+        CS_CULT : FcMust := MU_THIN;
+        CS_MERC : FcMust := MU_NONE;
+      Else FcMust := MU_NONE;
+      End;
+      If (Ty = CS_RELIG) Or (Ty = CS_MERC) Then
+        If (H Div 17) Mod 2 = 0 Then Begin FcFem := 1; FcLip := 1; FcMust := MU_NONE; FcBrowW := 3; End;
+    End;
+  End;
+End;
+
+{ menton (bas de la tete, ordonnee absolue) }
+Function ChinY : LongInt;
+Var Dy : LongInt;
+Begin
+  Dy := FcRy * 2;
+  While (Dy > 0) And Not HeadIn(0, Dy, 0) Do Dec(Dy);
+  ChinY := FcY + Dy;
+End;
+
+{ barbe : Top = haut de la barbe sous la bouche (relatif a FcY), elle
+  remonte sur les joues ; Extra : longueur sous le menton ; Square : barbe
+  carree (Babylone) }
+Var BrTop, BrCh, BrEx, BrSq : LongInt;
+
+Function InBeard(Dx, Dy, G : LongInt) : Boolean;
+Var B : Boolean;
+Begin
+  InBeard := False;
+  If Dy <= BrTop - AbsI(Dx) * 30 Div FcRx - G Then Exit;
+  B := HeadIn(Dx, Dy, G + 2);
+  If Not B Then
+  Begin
+    If BrSq <> 0 Then
+      B := (AbsI(Dx) <= FcRx * 66 Div 100 + G) And (Dy >= 0) And (Dy <= BrCh + BrEx + G)
+    Else
+      B := EllIn(Dx, Dy - BrCh, FcRx * 62 Div 100 + G, BrEx + G);
+  End;
+  InBeard := B;
+End;
+
+Procedure Beard(Rmp, S, Top, Extra, Square : LongInt);
+Var X, Y, Dx, Dy, V, Sh : LongInt;
+Begin
+  BrTop := Top; BrCh := ChinY - FcY; BrEx := Extra; BrSq := Square;
+  For Y := FcY + Top - 40 To FcY + BrCh + Extra + 4 Do
+  Begin
+    Dy := Y - FcY;
+    For X := FcX - FcRx - 8 To FcX + FcRx + 8 Do
+    Begin
+      Dx := X - FcX;
+      If InBeard(Dx, Dy, 0) Then
+      Begin
+        If EllIn(Dx, Dy - FcMouthY - 3, FcMouthW Div 2 + 7, 12) Then
+          Pix(X, Y, CR(FcSkinR, FcSkinS - 1))
+        Else
+        Begin
+          V := Dx * 256 Div FcRx + (Dy - BrCh) * 160 Div MaxI(1, BrEx + 20);
+          Sh := S;
+          If V > 110 Then Dec(Sh);
+          If V < -200 Then Inc(Sh);
+          If Hash(X Div 2, Y, 3) Mod 6 = 0 Then Dec(Sh);
+          Pix(X, Y, CR(Rmp, Sh));
+        End;
+      End
+      Else If InBeard(Dx, Dy, 2) Then Pix(X, Y, C_BLACK);
+    End;
+  End;
+End;
+
+{ demi-dome (casque, calotte) ombre, coupe a l'ordonnee Cut }
+Procedure Dome(Cx, Cy, Rx, Ry, Cut, R, S : LongInt);
+Begin
+  SetClip(0, 0, PORW - 1, Cut);
+  OCel(Cx, Cy, Rx, Ry, R, S);
+  NoClip;
+  Rect(Cx - Rx - 2, Cut - 1, Cx + Rx + 2, Cut, C_BLACK);
+End;
+
+{ col en anneaux concentriques (Egypte) autour du cou }
+Procedure Usekh(Cy, W, H : LongInt);
+Var K, Cl : LongInt;
+Begin
+  SetClip(0, Cy, PORW - 1, PORH - 1);
+  Oval(FcX, Cy, W + 3, H + 3, C_BLACK);
+  For K := 0 To 5 Do
+  Begin
+    Case K Mod 3 Of
+      0 : Cl := CR(R_GOLD, 6);
+      1 : Cl := CR(R_COAST, 5);
+    Else Cl := CR(R_RED, 4);
+    End;
+    Oval(FcX, Cy, W - K * 8, H - K * 6, Cl);
+  End;
+  For K := 0 To 30 Do
+    Disc(FcX + (W - 2) * ICos(K * 17) Div 16384, Cy + (H - 2) * ISin(K * 17) Div 16384, 2, CR(R_COAST, 6));
+  { le cou reprend sa place }
+  Oval(FcX, Cy, FcRx * 46 Div 100 + 2, 10, C_BLACK);
+  Oval(FcX, Cy, FcRx * 46 Div 100, 8, CR(FcSkinR, FcSkinS - 1));
+  NoClip;
+End;
+
+{ ---- les personnages ---- }
+
+{ 0 : Auguste -- couronne de laurier, toge a bande pourpre }
+Procedure ChRome;
+Var K, A, Hl : LongInt;
+Begin
+  CartoonHead(2, 10);
+  Shoulders(R_WHITE, 6, 70);
+  { tunique rouge sous la toge }
+  OTri(FcX - 24, FcY + FcRy + 24, FcX + 24, FcY + FcRy + 24, FcX, FcY + FcRy + 52, CR(R_RED, 4));
+  { pan de toge en diagonale, bordure pourpre }
+  OQuad(FcX - 76, FcY + FcRy + 52, FcX - 50, FcY + FcRy + 32, FcX + 62, 262, FcX + 20, 262, CR(R_WHITE, 7));
+  OLine(FcX - 64, FcY + FcRy + 40, FcX + 44, 262, 9, CR(R_PURPLE, 4));
+  For K := 0 To 3 Do Line(FcX - 40 + K * 22, FcY + FcRy + 60 + K * 8, FcX - 20 + K * 24, 255, CR(R_WHITE, 4));
+  { fibule d'or }
+  OL := 2;
+  OCel(FcX - 56, FcY + FcRy + 44, 9, 9, R_GOLD, 6);
+  Jewel(FcX - 56, FcY + FcRy + 44, 4, R_RED);
+  { cheveux courts a meches en virgule }
+  HairCap(R_WOOD, 3, -8);
+  Hl := FcY - FcRy * 7 Div 10;
+  For K := 0 To 6 Do
+  Begin
+    OTri(FcX - 38 + K * 12, Hl - 8, FcX - 26 + K * 12, Hl - 8, FcX - 36 + K * 12 + (K Mod 2) * 4, Hl + 8, CR(R_WOOD, 3 + (K Mod 2)));
+  End;
+  { laurier d'or }
+  For K := 0 To 8 Do
+  Begin
+    A := 600 + K * 20;
+    Leaf(FcX + (FcRx + 4) * ICos(A) Div 16384, FcY - 14 + (FcRy - 2) * ISin(A) Div 16384, 16, 5, A + 256 - 40, CR(R_GOLD, 6 - (K Mod 2)));
+    A := 1000 - K * 20;
+    Leaf(FcX + (FcRx + 4) * ICos(A) Div 16384, FcY - 14 + (FcRy - 2) * ISin(A) Div 16384, 16, 5, A + 256 + 40, CR(R_GOLD, 5 + (K Mod 2)));
+  End;
+  OCel(FcX, FcY - FcRy - 10, 5, 5, R_GOLD, 7);
+End;
+
+{ 1 : Ramses II -- nemes raye bleu et or, cobra, barbe postiche, col }
+Procedure ChEgypt;
+Var K, Hb, Cy : LongInt;
+Begin
+  { pans du nemes derriere les epaules }
+  OL := 2;
+  PtClr;
+  Pt(FcX - FcRx - 8, FcY - FcRy * 5 Div 10); Pt(FcX + FcRx + 8, FcY - FcRy * 5 Div 10);
+  Pt(FcX + FcRx + 22, FcY + FcRy + 52); Pt(FcX + FcRx - 2, FcY + FcRy + 56);
+  Pt(FcX - FcRx + 2, FcY + FcRy + 56); Pt(FcX - FcRx - 22, FcY + FcRy + 52);
+  OPoly(CR(R_GOLD, 6));
+  Stripes(0, FcY - FcRy, PORW - 1, FcY + FcRy + 60, CR(R_GOLD, 6), CR(R_BLUE, 4), 10);
+  { torse nu, epaules }
+  Shoulders(R_DIRT, 5, 72);
+  CartoonHead(3, 0);
+  Cy := FcY + FcRy + 20;
+  Usekh(Cy, 84, 54);
+  { barbe postiche tressee }
+  Hb := ChinY;
+  OQuad(FcX - 9, Hb - 4, FcX + 9, Hb - 4, FcX + 7, Hb + 32, FcX - 7, Hb + 32, CR(R_BLUE, 4));
+  For K := 0 To 5 Do Rect(FcX - 8, Hb + K * 6, FcX + 8, Hb + K * 6 + 2, CR(R_GOLD, 6));
+  OCel(FcX, Hb + 33, 8, 4, R_GOLD, 6);
+  { calotte du nemes, bandeau d'or }
+  PtClr;
+  Pt(FcX - FcRx - 8, FcY - FcRy * 4 Div 10); Pt(FcX - FcRx - 4, FcY - FcRy * 8 Div 10);
+  Pt(FcX - FcRx Div 2, FcY - FcRy - 10); Pt(FcX + FcRx Div 2, FcY - FcRy - 10);
+  Pt(FcX + FcRx + 4, FcY - FcRy * 8 Div 10); Pt(FcX + FcRx + 8, FcY - FcRy * 4 Div 10);
+  Pt(FcX + FcRx - 4, FcY - FcRy * 3 Div 10); Pt(FcX + FcRx - 12, FcY - FcRy * 6 Div 10);
+  Pt(FcX - FcRx + 12, FcY - FcRy * 6 Div 10); Pt(FcX - FcRx + 4, FcY - FcRy * 3 Div 10);
+  OPoly(CR(R_GOLD, 6));
+  Stripes(FcX - FcRx - 10, FcY - FcRy - 12, FcX + FcRx + 10, FcY - FcRy * 3 Div 10, CR(R_GOLD, 6), CR(R_BLUE, 4), 10);
+  OQuad(FcX - FcRx + 10, FcY - FcRy * 6 Div 10 - 4, FcX + FcRx - 10, FcY - FcRy * 6 Div 10 - 4,
+    FcX + FcRx - 12, FcY - FcRy * 6 Div 10 + 2, FcX - FcRx + 12, FcY - FcRy * 6 Div 10 + 2, CR(R_GOLD, 7));
+  { cobra (uraeus) }
+  OCel(FcX, FcY - FcRy * 6 Div 10 - 14, 7, 12, R_GOLD, 6);
+  OCel(FcX, FcY - FcRy * 6 Div 10 - 24, 5, 5, R_GOLD, 7);
+  Pix(FcX - 2, FcY - FcRy * 6 Div 10 - 25, CR(R_RED, 4)); Pix(FcX + 2, FcY - FcRy * 6 Div 10 - 25, CR(R_RED, 4));
+  Jewel(FcX, FcY - FcRy * 6 Div 10 - 12, 3, R_RED);
+End;
+
+{ 2 : Alexandre -- boucles d'or, casque corinthien releve, cimier rouge }
+Procedure ChGreece;
+Var K, X, Hy, Ty : LongInt;
+Begin
+  { boucles derriere la tete }
+  CurlArc(FcX, FcY - 2, FcRx + 6, FcRy + 2, 330, 1206, 16, 9, R_GOLD, 5);
+  CartoonHead(2, 10);
+  { cuirasse de bronze }
+  Shoulders(R_GOLD, 4, 72);
+  Line(FcX, FcY + FcRy + 40, FcX, 255, CR(R_GOLD, 2));
+  For K := 0 To 1 Do
+  Begin
+    X := FcX - 26 + K * 52;
+    OL := 0;
+    Oval(X, FcY + FcRy + 66, 22, 3, CR(R_GOLD, 2));
+  End;
+  Ring(FcX - 26, FcY + FcRy + 82, 3, CR(R_GOLD, 2)); Ring(FcX + 26, FcY + FcRy + 82, 3, CR(R_GOLD, 2));
+  { manteau bleu sur les epaules }
+  OL := 2;
+  OQuad(FcX - 84, FcY + FcRy + 60, FcX - 52, FcY + FcRy + 34, FcX - 30, FcY + FcRy + 44, FcX - 70, 262, CR(R_BLUE, 4));
+  OQuad(FcX + 84, FcY + FcRy + 60, FcX + 52, FcY + FcRy + 34, FcX + 30, FcY + FcRy + 44, FcX + 70, 262, CR(R_BLUE, 3));
+  OCel(FcX - 46, FcY + FcRy + 44, 8, 8, R_GOLD, 6);
+  { meches sur le front }
+  For K := 0 To 4 Do Curl(FcX - 30 + K * 15, FcY - FcRy * 7 Div 10, 9, R_GOLD, 5 + (K Mod 2));
+  { casque releve sur le crane }
+  Hy := FcY - FcRy * 6 Div 10 - 6;
+  Dome(FcX, Hy, FcRx + 2, 34, Hy, R_GOLD, 5);
+  OQuad(FcX - FcRx - 4, Hy - 4, FcX + FcRx + 4, Hy - 4, FcX + FcRx - 6, Hy + 4, FcX - FcRx + 6, Hy + 4, CR(R_GOLD, 6));
+  { porte-cimier et crin rouge }
+  OTri(FcX - 6, Hy - 32, FcX + 6, Hy - 32, FcX, Hy - 44, CR(R_GOLD, 6));
+  PtClr;
+  For K := 0 To 10 Do Pt(FcX - 56 + K * 11, Hy - 40 - 30 * ISin(K * 51) Div 16384);
+  Pt(FcX + 58, Hy - 18); Pt(FcX + 40, Hy - 30); Pt(FcX - 40, Hy - 30); Pt(FcX - 60, Hy - 16);
+  OPoly(CR(R_RED, 4));
+  For K := 0 To 18 Do
+  Begin
+    X := FcX - 50 + K * 6;
+    Ty := Hy - 40 - 28 * ISin((X - FcX + 56) * 512 Div 112) Div 16384;
+    Line(X, Ty + 4, X - 3, Hy - 32, CR(R_RED, 2 + (K Mod 3)));
+  End;
+End;
+
+{ 3 : Napoleon -- bicorne, meche, col brode, epaulettes }
+Procedure ChFrance;
+Var K, Hy, Cy : LongInt;
+Begin
+  CartoonHead(2, 9);
+  Shoulders(R_BLUE, 2, 74);
+  Cy := FcY + FcRy + 24;
+  { revers blancs }
+  OTri(FcX - 34, Cy, FcX - 4, Cy, FcX - 8, 255, CR(R_WHITE, 6));
+  OTri(FcX + 34, Cy, FcX + 4, Cy, FcX + 8, 255, CR(R_WHITE, 5));
+  Rect(FcX - 6, Cy, FcX + 6, 255, CR(R_WHITE, 7));
+  For K := 0 To 4 Do Begin Button(FcX - 26, Cy + 24 + K * 18); Button(FcX + 26, Cy + 24 + K * 18); End;
+  { col rouge brode d'or }
+  OQuad(FcX - 36, Cy - 14, FcX + 36, Cy - 14, FcX + 38, Cy + 6, FcX - 38, Cy + 6, CR(R_RED, 4));
+  For K := 0 To 6 Do Leaf(FcX - 30 + K * 10, Cy - 4, 8, 2, 128 * (K Mod 2) + 64, CR(R_GOLD, 6));
+  Epaulette(FcX - 66, Cy + 18, -1);
+  Epaulette(FcX + 66, Cy + 18, 1);
+  { Legion d'honneur }
+  ORect(FcX - 56, Cy + 40, FcX - 46, Cy + 52, CR(R_RED, 4));
+  OL := 1;
+  For K := 0 To 4 Do OTri(FcX - 51, Cy + 62, FcX - 51 + 9 * ICos(K * 205 - 256) Div 16384, Cy + 62 + 9 * ISin(K * 205 - 256) Div 16384,
+    FcX - 51 + 9 * ICos(K * 205 - 216) Div 16384, Cy + 62 + 9 * ISin(K * 205 - 216) Div 16384, CR(R_WHITE, 7));
+  OL := 2;
+  { cheveux bruns et la meche }
+  HairCap(R_WOOD, 2, 0);
+  PtClr;
+  Pt(FcX - 18, FcY - FcRy * 8 Div 10); Pt(FcX + 6, FcY - FcRy * 8 Div 10); Pt(FcX - 4, FcY - FcRy * 5 Div 10 + 2);
+  Pt(FcX - 14, FcY - FcRy * 4 Div 10 + 2); Pt(FcX - 10, FcY - FcRy * 6 Div 10);
+  OPoly(CR(R_WOOD, 2));
+  { bicorne porte en bataille }
+  Hy := FcY - FcRy * 6 Div 10;
+  PtClr;
+  Pt(FcX - FcRx - 40, Hy + 2); Pt(FcX - FcRx - 10, Hy - 18); Pt(FcX - 30, Hy - 40); Pt(FcX, Hy - 46);
+  Pt(FcX + 30, Hy - 40); Pt(FcX + FcRx + 10, Hy - 18); Pt(FcX + FcRx + 40, Hy + 2);
+  Pt(FcX + 30, Hy - 10); Pt(FcX, Hy - 12); Pt(FcX - 30, Hy - 10);
+  OPoly(CR(R_BLACK, 3));
+  Line(FcX - FcRx - 30, Hy - 4, FcX - 30, Hy - 30, CR(R_BLACK, 6));
+  Line(FcX - 30, Hy - 30, FcX + 10, Hy - 36, CR(R_BLACK, 6));
+  { cocarde }
+  OL := 2;
+  OCel(FcX - FcRx + 2, Hy - 22, 11, 11, R_BLUE, 4);
+  Oval(FcX - FcRx + 2, Hy - 22, 7, 7, CR(R_WHITE, 7));
+  Oval(FcX - FcRx + 2, Hy - 22, 3, 3, CR(R_RED, 4));
+End;
+
+{ 4 : Bismarck -- casque a pointe, grosse moustache, croix de fer }
+Procedure ChGermany;
+Var K, Hy, Cy : LongInt;
+Begin
+  CartoonHead(1, 10);
+  Shoulders(R_STEEL, 3, 78);
+  Cy := FcY + FcRy + 24;
+  { col montant jaune et boutons }
+  OQuad(FcX - 34, Cy - 12, FcX + 34, Cy - 12, FcX + 36, Cy + 6, FcX - 36, Cy + 6, CR(R_GOLD, 5));
+  For K := 0 To 4 Do Button(FcX, Cy + 22 + K * 16);
+  Rect(FcX - 1, Cy + 8, FcX + 1, 255, CR(R_STEEL, 1));
+  Epaulette(FcX - 68, Cy + 20, -1);
+  Epaulette(FcX + 68, Cy + 20, 1);
+  { croix de fer }
+  OL := 2;
+  OQuad(FcX + 30, Cy + 36, FcX + 42, Cy + 36, FcX + 39, Cy + 48, FcX + 33, Cy + 48, CR(R_BLACK, 2));
+  OQuad(FcX + 30, Cy + 66, FcX + 42, Cy + 66, FcX + 39, Cy + 54, FcX + 33, Cy + 54, CR(R_BLACK, 2));
+  OQuad(FcX + 21, Cy + 45, FcX + 21, Cy + 57, FcX + 33, Cy + 54, FcX + 33, Cy + 48, CR(R_BLACK, 2));
+  OQuad(FcX + 51, Cy + 45, FcX + 51, Cy + 57, FcX + 39, Cy + 54, FcX + 39, Cy + 48, CR(R_BLACK, 2));
+  Rect(FcX + 33, Cy + 48, FcX + 39, Cy + 54, CR(R_BLACK, 2));
+  Frame2(FcX + 24, Cy + 38, FcX + 48, Cy + 64, CR(R_WHITE, 5));
+  { favoris gris }
+  OCel(FcX - FcRx + 4, FcY + 12, 8, 16, R_GRAY, 5);
+  OCel(FcX + FcRx - 4, FcY + 12, 8, 16, R_GRAY, 4);
+  { casque a pointe }
+  Hy := FcY - FcRy * 5 Div 10;
+  Dome(FcX, Hy + 6, FcRx + 4, 50, Hy, R_BLACK, 3);
+  OL := 0;
+  Oval(FcX - 20, Hy - 30, 10, 6, CR(R_BLACK, 6));
+  OL := 2;
+  OQuad(FcX - FcRx - 10, Hy - 2, FcX + FcRx + 10, Hy - 2, FcX + FcRx - 4, Hy + 8, FcX - FcRx + 4, Hy + 8, CR(R_BLACK, 2));
+  Rect(FcX - FcRx - 2, Hy - 3, FcX + FcRx + 2, Hy - 1, CR(R_GOLD, 6));
+  { plaque a l'aigle }
+  OCel(FcX, Hy - 18, 15, 13, R_GOLD, 6);
+  OTri(FcX, Hy - 22, FcX - 13, Hy - 30, FcX - 9, Hy - 14, CR(R_GOLD, 7));
+  OTri(FcX, Hy - 22, FcX + 13, Hy - 30, FcX + 9, Hy - 14, CR(R_GOLD, 7));
+  Disc(FcX, Hy - 18, 3, CR(R_GOLD, 3));
+  { pointe }
+  OCel(FcX, Hy - 46, 9, 5, R_GOLD, 5);
+  OTri(FcX - 6, Hy - 48, FcX + 6, Hy - 48, FcX, Hy - 78, CR(R_GOLD, 6));
+  OCel(FcX, Hy - 78, 3, 3, R_GOLD, 7);
+End;
+
+{ 5 : Elisabeth Ire -- fraise en eventail, cheveux roux, perles }
+Procedure ChEngland;
+Var K, A, Cy, X, Y : LongInt;
+Begin
+  { fraise de dentelle en eventail derriere la tete }
+  Cy := FcY + FcRy + 18;
+  OL := 2;
+  OCel(FcX, Cy, 96, 92, R_WHITE, 7);
+  For K := 0 To 20 Do
+  Begin
+    A := 512 + K * 512 Div 20;
+    Line(FcX + 30 * ICos(A) Div 16384, Cy + 30 * ISin(A) Div 16384, FcX + 94 * ICos(A) Div 16384, Cy + 90 * ISin(A) Div 16384, CR(R_WHITE, 4));
+    Disc(FcX + 92 * ICos(A + 12) Div 16384, Cy + 88 * ISin(A + 12) Div 16384, 2, CR(R_WHITE, 5));
+  End;
+  Shoulders(R_RED, 3, 62);
+  { corsage brode : losanges d'or et perles }
+  For Y := 0 To 4 Do
+    For X := -3 To 3 Do
+    Begin
+      Line(FcX + X * 22 - 11, Cy + 30 + Y * 18, FcX + X * 22, Cy + 21 + Y * 18, CR(R_GOLD, 6));
+      Line(FcX + X * 22 + 11, Cy + 30 + Y * 18, FcX + X * 22, Cy + 21 + Y * 18, CR(R_GOLD, 6));
+      Disc(FcX + X * 22, Cy + 21 + Y * 18, 2, CR(R_WHITE, 7));
+    End;
+  OTri(FcX - 22, Cy + 14, FcX + 22, Cy + 14, FcX, 262, CR(R_GOLD, 5));
+  For K := 0 To 5 Do Jewel(FcX, Cy + 26 + K * 14, 3, R_RED);
+  CartoonHead(2, 0);
+  { collier de perles }
+  For K := 0 To 14 Do
+  Begin
+    A := 64 + K * 384 Div 14;
+    Disc(FcX + 34 * ICos(A) Div 16384, Cy + 8 + 24 * ISin(A) Div 16384, 3, C_BLACK);
+    Disc(FcX + 34 * ICos(A) Div 16384, Cy + 8 + 24 * ISin(A) Div 16384, 2, CR(R_WHITE, 7));
+  End;
+  OCel(FcX, Cy + 34, 6, 8, R_RED, 4);
+  { cheveux roux boucles }
+  HairCap(R_ORANGE, 4, -16);
+  CurlArc(FcX, FcY - 10, FcRx + 2, FcRy - 2, 560, 976, 12, 10, R_ORANGE, 4);
+  For K := 0 To 5 Do Curl(FcX - 30 + K * 12, FcY - FcRy * 7 Div 10 - 2, 8, R_ORANGE, 5);
+  { perles dans les cheveux }
+  For K := 0 To 8 Do Disc(FcX - 40 + K * 10, FcY - FcRy * 8 Div 10 - 6 + AbsI(K - 4) * 3, 2, CR(R_WHITE, 7));
+  { petite couronne }
+  Crown(FcX, FcY - FcRy - 6, 22, 22, R_GOLD, R_BLUE);
+End;
+
+{ 6 : Catherine II -- cheveux poudres, couronne imperiale, hermine }
+Procedure ChRussia;
+Var K, Cy, Hy : LongInt;
+Begin
+  CartoonHead(0, 0);
+  Shoulders(R_WHITE, 6, 78);
+  Cy := FcY + FcRy + 24;
+  { taches d'hermine }
+  For K := 0 To 15 Do
+  Begin
+    If (K Mod 8) < 4 Then
+      Rect(FcX - 82 + (K Mod 4) * 12 + (K Div 8) * 6, Cy + 28 + (K Div 4) * 18, FcX - 80 + (K Mod 4) * 12 + (K Div 8) * 6, Cy + 34 + (K Div 4) * 18, CR(R_BLACK, 1))
+    Else
+      Rect(FcX + 46 + (K Mod 4) * 12, Cy + 28 + (K Div 4) * 18, FcX + 48 + (K Mod 4) * 12, Cy + 34 + (K Div 4) * 18, CR(R_BLACK, 1));
+  End;
+  { robe d'or }
+  OQuad(FcX - 36, Cy - 4, FcX + 36, Cy - 4, FcX + 30, 262, FcX - 30, 262, CR(R_GOLD, 6));
+  For K := 0 To 6 Do Line(FcX - 30, Cy + 10 + K * 14, FcX + 30, Cy + 10 + K * 14, CR(R_GOLD, 4));
+  { decollete }
+  OQuad(FcX - 30, Cy - 6, FcX + 30, Cy - 6, FcX + 16, Cy + 14, FcX - 16, Cy + 14, CR(FcSkinR, FcSkinS - 1));
+  { grand cordon bleu en echarpe }
+  OQuad(FcX - 70, Cy + 8, FcX - 50, Cy, FcX + 64, 256, FcX + 40, 262, CR(R_BLUE, 5));
+  { plaque etoilee }
+  OL := 1;
+  For K := 0 To 7 Do OTri(FcX + 40, Cy + 50, FcX + 40 + 14 * ICos(K * 128) Div 16384, Cy + 50 + 14 * ISin(K * 128) Div 16384,
+    FcX + 40 + 6 * ICos(K * 128 + 64) Div 16384, Cy + 50 + 6 * ISin(K * 128 + 64) Div 16384, CR(R_WHITE, 6));
+  OL := 2;
+  OCel(FcX + 40, Cy + 50, 5, 5, R_BLUE, 5);
+  { cheveux poudres, rouleaux sur les cotes }
+  HairCap(R_WHITE, 5, 6);
+  OCel(FcX, FcY - FcRy - 6, FcRx - 8, 22, R_WHITE, 5);
+  For K := 0 To 2 Do
+  Begin
+    Curl(FcX - FcRx - 4, FcY - 18 + K * 14, 9, R_WHITE, 5);
+    Curl(FcX + FcRx + 4, FcY - 18 + K * 14, 9, R_WHITE, 4);
+  End;
+  For K := 0 To 5 Do Curl(FcX - 32 + K * 13, FcY - FcRy * 7 Div 10 - 2, 7, R_WHITE, 6);
+  { couronne imperiale : deux demi-spheres, perles et croix }
+  Hy := FcY - FcRy - 12;
+  OCel(FcX - 13, Hy - 10, 13, 18, R_GOLD, 5);
+  OCel(FcX + 13, Hy - 10, 13, 18, R_GOLD, 4);
+  For K := 0 To 4 Do Begin Disc(FcX - 13, Hy - 24 + K * 7, 2, CR(R_WHITE, 7)); Disc(FcX + 13, Hy - 24 + K * 7, 2, CR(R_WHITE, 7)); End;
+  OQuad(FcX - 28, Hy + 2, FcX + 28, Hy + 2, FcX + 26, Hy + 10, FcX - 26, Hy + 10, CR(R_GOLD, 6));
+  For K := 0 To 4 Do Jewel(FcX - 20 + K * 10, Hy + 6, 2, R_RED + (K Mod 2));
+  OLine(FcX, Hy - 30, FcX, Hy - 44, 3, CR(R_GOLD, 6));
+  OLine(FcX - 6, Hy - 38, FcX + 6, Hy - 38, 3, CR(R_GOLD, 6));
+  Jewel(FcX, Hy - 28, 4, R_RED);
+End;
+
+{ 7 : Wu Zetian -- chignons, couronne au phenix, pampilles }
+Procedure ChChina;
+Var K, X, Cy, Hy : LongInt;
+Begin
+  { chignons noirs }
+  OL := 2;
+  OCel(FcX - 30, FcY - FcRy - 18, 24, 22, R_BLACK, 3);
+  OCel(FcX + 30, FcY - FcRy - 18, 24, 22, R_BLACK, 2);
+  CartoonHead(0, 0);
+  Shoulders(R_RED, 4, 72);
+  Cy := FcY + FcRy + 24;
+  { col croise : blanc dessous, bande d'or }
+  OQuad(FcX - 30, Cy - 6, FcX - 18, Cy - 6, FcX + 30, Cy + 50, FcX + 14, Cy + 56, CR(R_WHITE, 7));
+  OQuad(FcX - 40, Cy - 2, FcX - 26, Cy - 8, FcX + 38, Cy + 52, FcX + 24, Cy + 62, CR(R_GOLD, 6));
+  OQuad(FcX + 30, Cy - 6, FcX + 42, Cy - 2, FcX + 6, Cy + 30, FcX - 2, Cy + 22, CR(R_GOLD, 6));
+  { nuages brodes }
+  For K := 0 To 3 Do
+  Begin
+    X := FcX - 70 + (K Mod 2) * 120 + (K Div 2) * 14;
+    Ring(X, Cy + 40 + (K Div 2) * 34, 6, CR(R_GOLD, 6)); Ring(X + 9, Cy + 42 + (K Div 2) * 34, 4, CR(R_GOLD, 6));
+    Ring(X - 8, Cy + 43 + (K Div 2) * 34, 4, CR(R_GOLD, 6));
+  End;
+  { cheveux noirs lisses }
+  HairCap(R_BLACK, 3, -4);
+  OL := 0;
+  Line(FcX - 30, FcY - FcRy + 4, FcX - 44, FcY - 20, CR(R_BLACK, 6));
+  Line(FcX + 22, FcY - FcRy + 2, FcX + 40, FcY - 24, CR(R_BLACK, 6));
+  OL := 2;
+  { fleur rouge sur le front }
+  For K := 0 To 4 Do Disc(FcX + 3 * ICos(K * 205) Div 16384, FcY - FcRy * 6 Div 10 + 1 + 3 * ISin(K * 205) Div 16384, 2, CR(R_RED, 4));
+  { couronne d'or au phenix }
+  Hy := FcY - FcRy * 7 Div 10 - 4;
+  OQuad(FcX - FcRx + 6, Hy, FcX + FcRx - 6, Hy, FcX + FcRx - 14, Hy - 14, FcX - FcRx + 14, Hy - 14, CR(R_GOLD, 6));
+  For K := 0 To 4 Do Jewel(FcX - 28 + K * 14, Hy - 7, 3, R_GREEN + (K Mod 2) * (R_RED - R_GREEN));
+  OCel(FcX, Hy - 26, 10, 12, R_GOLD, 6);
+  OTri(FcX - 6, Hy - 30, FcX - 40, Hy - 52, FcX - 30, Hy - 20, CR(R_GOLD, 7));
+  OTri(FcX + 6, Hy - 30, FcX + 40, Hy - 52, FcX + 30, Hy - 20, CR(R_GOLD, 5));
+  OTri(FcX - 4, Hy - 36, FcX + 4, Hy - 36, FcX, Hy - 58, CR(R_RED, 4));
+  Jewel(FcX, Hy - 26, 4, R_RED);
+  { epingles et pampilles }
+  For K := 0 To 1 Do
+  Begin
+    X := FcX - 50 + K * 100;
+    OLine(X, Hy - 6, X - (1 - 2 * K) * 10, Hy - 20, 2, CR(R_GOLD, 6));
+    Line(X, Hy, X, Hy + 40, CR(R_GOLD, 5));
+    Disc(X, Hy + 14, 2, CR(R_RED, 5)); Disc(X, Hy + 26, 2, CR(R_GOLD, 7)); Disc(X, Hy + 38, 3, CR(R_RED, 4));
+    Line(X - 6, Hy + 2, X - 6, Hy + 30, CR(R_GOLD, 5)); Disc(X - 6, Hy + 31, 2, CR(R_GOLD, 7));
+    Line(X + 6, Hy + 2, X + 6, Hy + 30, CR(R_GOLD, 5)); Disc(X + 6, Hy + 31, 2, CR(R_GOLD, 7));
+  End;
+End;
+
+{ 8 : Oda Nobunaga -- casque au croissant d'or, armure laquee }
+Procedure ChJapan;
+Var K, J, Hy, Cy, X, A : LongInt;
+Begin
+  Hy := FcY - FcRy * 5 Div 10;
+  { couvre-nuque en lames, de chaque cote }
+  OL := 2;
+  For K := 0 To 3 Do
+  Begin
+    OQuad(FcX - FcRx - 4 - K * 7, Hy + K * 13, FcX - FcRx + 14, Hy + K * 13, FcX - FcRx + 12, Hy + K * 13 + 12, FcX - FcRx - 12 - K * 7, Hy + K * 13 + 14, CR(R_BLACK, 3));
+    OQuad(FcX + FcRx + 4 + K * 7, Hy + K * 13, FcX + FcRx - 14, Hy + K * 13, FcX + FcRx - 12, Hy + K * 13 + 12, FcX + FcRx + 12 + K * 7, Hy + K * 13 + 14, CR(R_BLACK, 2));
+    Rect(FcX - FcRx - 10 - K * 7, Hy + K * 13 + 10, FcX - FcRx + 10, Hy + K * 13 + 11, CR(R_RED, 4));
+    Rect(FcX + FcRx - 10, Hy + K * 13 + 10, FcX + FcRx + 10 + K * 7, Hy + K * 13 + 11, CR(R_RED, 4));
+  End;
+  CartoonHead(2, 0);
+  { barbiche }
+  OTri(FcX - 6, ChinY - 6, FcX + 6, ChinY - 6, FcX + 1, ChinY + 12, CR(R_BLACK, 2));
+  { armure : lames rouges lacees }
+  Shoulders(R_RED, 3, 74);
+  Cy := FcY + FcRy + 26;
+  For J := 0 To 6 Do
+  Begin
+    Rect(FcX - 90, Cy + 6 + J * 12, FcX + 90, Cy + 7 + J * 12, C_BLACK);
+    For K := -6 To 6 Do Rect(FcX + K * 14, Cy + 8 + J * 12, FcX + K * 14 + 1, Cy + 16 + J * 12, CR(R_WHITE, 5));
+  End;
+  { grandes epaulieres }
+  For K := 0 To 1 Do
+  Begin
+    X := FcX - 72 + K * 144;
+    OQuad(X - 22, Cy + 6, X + 22, Cy + 6, X + 26 - K * 8, 262, X - 26 + K * 8 + 8, 262, CR(R_BLACK, 3));
+    For J := 0 To 4 Do Rect(X - 22, Cy + 18 + J * 14, X + 22, Cy + 19 + J * 14, CR(R_GOLD, 5));
+  End;
+  { gorgerin }
+  OQuad(FcX - 30, Cy - 10, FcX + 30, Cy - 10, FcX + 34, Cy + 8, FcX - 34, Cy + 8, CR(R_BLACK, 3));
+  { mon a cinq lobes }
+  OCel(FcX, Cy + 40, 12, 12, R_GOLD, 6);
+  For K := 0 To 4 Do OCel(FcX + 6 * ICos(K * 205 - 256) Div 16384, Cy + 40 + 6 * ISin(K * 205 - 256) Div 16384, 3, 3, R_BLACK, 2);
+  { bol du casque }
+  Dome(FcX, Hy + 4, FcRx + 6, 52, Hy, R_BLACK, 3);
+  For K := -3 To 3 Do Line(FcX + K * 12, Hy - 44 + AbsI(K) * 4, FcX + K * 15, Hy - 2, CR(R_BLACK, 5));
+  OQuad(FcX - FcRx - 12, Hy, FcX + FcRx + 12, Hy, FcX + FcRx, Hy + 8, FcX - FcRx, Hy + 8, CR(R_BLACK, 2));
+  { ailerons rabattus }
+  OQuad(FcX - FcRx - 4, Hy - 6, FcX - FcRx - 24, Hy - 22, FcX - FcRx - 26, Hy + 4, FcX - FcRx - 4, Hy + 14, CR(R_RED, 4));
+  OQuad(FcX + FcRx + 4, Hy - 6, FcX + FcRx + 24, Hy - 22, FcX + FcRx + 26, Hy + 4, FcX + FcRx + 4, Hy + 14, CR(R_RED, 3));
+  { croissant d'or }
+  For K := 0 To 15 Do
+  Begin
+    A := 560 + K * 26;
+    X := 10 - AbsI(K - 8);
+    If X < 2 Then X := 2;
+    OLine(FcX + 54 * ICos(A) Div 16384, Hy - 22 + 40 * ISin(A) Div 16384,
+      FcX + 54 * ICos(A + 26) Div 16384, Hy - 22 + 40 * ISin(A + 26) Div 16384, X, CR(R_GOLD, 6));
+  End;
+  For K := 0 To 15 Do
+  Begin
+    A := 560 + K * 26;
+    X := 10 - AbsI(K - 8);
+    If X < 2 Then X := 2;
+    ThickLine(FcX + 54 * ICos(A) Div 16384, Hy - 22 + 40 * ISin(A) Div 16384,
+      FcX + 54 * ICos(A + 26) Div 16384, Hy - 22 + 40 * ISin(A + 26) Div 16384, X, CR(R_GOLD, 6));
+    Pix(FcX + 50 * ICos(A) Div 16384, Hy - 22 + 37 * ISin(A) Div 16384, CR(R_GOLD, 7));
+  End;
+  OCel(FcX, Hy - 10, 8, 8, R_GOLD, 6);
+End;
+
+{ 9 : Gandhi -- crane chauve, grandes oreilles, chale blanc, lunettes }
+Procedure ChIndia;
+Var K, Cy : LongInt;
+Begin
+  CartoonHead(2, 16);
+  Shoulders(R_WHITE, 6, 64);
+  Cy := FcY + FcRy + 24;
+  { chale drape sur l'epaule }
+  OQuad(FcX - 72, Cy + 30, FcX - 40, Cy + 4, FcX + 70, 262, FcX + 20, 262, CR(R_WHITE, 7));
+  For K := 0 To 4 Do Line(FcX - 50 + K * 16, Cy + 24 + K * 6, FcX - 20 + K * 22, 255, CR(R_WHITE, 4));
+  Line(FcX - 30, Cy, FcX - 10, Cy + 40, CR(R_WHITE, 4));
+  { couronne de cheveux gris tres courts }
+  For K := 0 To 9 Do
+  Begin
+    Pix(FcX - FcRx + 4 + (K Mod 3), FcY - 14 + K * 2, CR(R_GRAY, 6));
+    Pix(FcX + FcRx - 6 - (K Mod 3), FcY - 14 + K * 2, CR(R_GRAY, 6));
+  End;
+  OL := 0;
+  { reflet sur le crane }
+  Oval(FcX - 16, FcY - FcRy + 16, 12, 6, CR(R_WOOD, 7));
+  Oval(FcX - 22, FcY - FcRy + 15, 3, 2, CR(R_WHITE, 7));
+  OL := 2;
+  { rides du front }
+  Line(FcX - 18, FcY - FcRy * 6 Div 10, FcX + 18, FcY - FcRy * 6 Div 10, CR(R_WOOD, 3));
+  Line(FcX - 14, FcY - FcRy * 7 Div 10, FcX + 14, FcY - FcRy * 7 Div 10, CR(R_WOOD, 3));
+End;
+
+{ 10 : Gengis Khan -- bonnet de fourrure, tresses, manteau borde d'or }
+Procedure ChMongol;
+Var K, Hy, Cy, X : LongInt;
+Begin
+  { tresses derriere les oreilles }
+  OL := 2;
+  For K := 0 To 1 Do
+  Begin
+    X := FcX - FcRx + 2 + K * (FcRx * 2 - 4);
+    OLine(X, FcY + 4, X - (1 - 2 * K) * 6, FcY + FcRy + 40, 7, CR(R_BLACK, 2));
+    For Hy := 0 To 5 Do Line(X - 3, FcY + 10 + Hy * 10, X + 3, FcY + 14 + Hy * 10, CR(R_BLACK, 5));
+  End;
+  CartoonHead(4, 10);
+  Shoulders(R_BLUE, 3, 80);
+  Cy := FcY + FcRy + 24;
+  { col de fourrure }
+  For K := 0 To 10 Do Curl(FcX - 50 + K * 10, Cy - 2 + AbsI(K - 5) * 2, 9, R_WOOD, 4 + (K Mod 2));
+  { bordure d'or croisee }
+  OQuad(FcX - 20, Cy + 8, FcX - 8, Cy + 6, FcX + 32, 262, FcX + 16, 262, CR(R_GOLD, 6));
+  For K := 0 To 4 Do Disc(FcX - 8 + K * 9, Cy + 30 + K * 18, 2, CR(R_RED, 4));
+  { petite barbe }
+  OTri(FcX - 8, ChinY - 6, FcX + 8, ChinY - 6, FcX, ChinY + 16, CR(R_BLACK, 2));
+  { bonnet : bord de fourrure et sommet rouge }
+  Hy := FcY - FcRy * 6 Div 10;
+  OTri(FcX - FcRx + 6, Hy - 4, FcX + FcRx - 6, Hy - 4, FcX + 4, Hy - 72, CR(R_RED, 4));
+  OTri(FcX + 4, Hy - 72, FcX + FcRx - 6, Hy - 4, FcX + 20, Hy - 4, CR(R_RED, 3));
+  For K := 0 To 4 Do Line(FcX - 20 + K * 10, Hy - 6, FcX + 4, Hy - 66, CR(R_GOLD, 5));
+  OCel(FcX + 4, Hy - 72, 6, 6, R_GOLD, 6);
+  OLine(FcX + 4, Hy - 78, FcX + 30, Hy - 100, 2, CR(R_WHITE, 6));
+  OCel(FcX, Hy + 2, FcRx + 10, 14, R_WOOD, 4);
+  For K := 0 To 16 Do Curl(FcX - FcRx - 4 + K * (FcRx * 2 + 8) Div 16, Hy + 6 - (K Mod 2) * 6, 6, R_WOOD, 4 + (K Mod 2));
+  { rabats d'oreilles }
+  OCel(FcX - FcRx - 4, Hy + 22, 10, 18, R_WOOD, 4);
+  OCel(FcX + FcRx + 4, Hy + 22, 10, 18, R_WOOD, 3);
+End;
+
+{ 11 : Washington -- perruque poudree a rouleaux, habit bleu et chamois }
+Procedure ChUSA;
+Var K, Cy : LongInt;
+Begin
+  { catogan : noeud noir derriere }
+  OL := 2;
+  OTri(FcX + FcRx - 4, FcY + 30, FcX + FcRx + 26, FcY + 18, FcX + FcRx + 22, FcY + 46, CR(R_BLACK, 2));
+  OTri(FcX + FcRx - 4, FcY + 30, FcX + FcRx + 20, FcY + 52, FcX + FcRx + 2, FcY + 58, CR(R_BLACK, 2));
+  CartoonHead(3, 0);
+  Shoulders(R_BLUE, 2, 74);
+  Cy := FcY + FcRy + 24;
+  { revers chamois }
+  OQuad(FcX - 38, Cy - 4, FcX - 14, Cy - 4, FcX - 8, 262, FcX - 30, 262, CR(R_SAND, 6));
+  OQuad(FcX + 38, Cy - 4, FcX + 14, Cy - 4, FcX + 8, 262, FcX + 30, 262, CR(R_SAND, 5));
+  { jabot de dentelle }
+  For K := 0 To 4 Do OCel(FcX, Cy + 2 + K * 10, 13 - K, 6, R_WHITE, 7);
+  For K := 0 To 4 Do Begin Button(FcX - 22, Cy + 30 + K * 16); Button(FcX + 22, Cy + 30 + K * 16); End;
+  Epaulette(FcX - 66, Cy + 18, -1);
+  Epaulette(FcX + 66, Cy + 18, 1);
+  { perruque poudree }
+  HairCap(R_WHITE, 6, -2);
+  For K := 0 To 4 Do Line(FcX - 30 + K * 15, FcY - FcRy - 2, FcX - 40 + K * 20, FcY - FcRy * 6 Div 10, CR(R_WHITE, 4));
+  OL := 2;
+  For K := 0 To 1 Do
+  Begin
+    OCel(FcX - FcRx - 6, FcY - 6 + K * 18, 12, 9, R_WHITE, 6);
+    OCel(FcX + FcRx + 6, FcY - 6 + K * 18, 12, 9, R_WHITE, 5);
+    Ring(FcX - FcRx - 6, FcY - 6 + K * 18, 4, CR(R_WHITE, 3));
+    Ring(FcX + FcRx + 6, FcY - 6 + K * 18, 4, CR(R_WHITE, 3));
+  End;
+End;
+
+{ 12 : Haroun al-Rachid -- turban a joyau et aigrette, barbe noire }
+Procedure ChArabia;
+Var K, Hy, Cy : LongInt;
+Begin
+  CartoonHead(3, 9);
+  Shoulders(R_GREEN, 3, 76);
+  Cy := FcY + FcRy + 24;
+  { bordure brodee d'or du manteau }
+  OQuad(FcX - 40, Cy - 4, FcX - 26, Cy - 4, FcX - 16, 262, FcX - 32, 262, CR(R_GOLD, 6));
+  OQuad(FcX + 40, Cy - 4, FcX + 26, Cy - 4, FcX + 16, 262, FcX + 32, 262, CR(R_GOLD, 5));
+  For K := 0 To 6 Do Begin Disc(FcX - 28 + K, Cy + 10 + K * 16, 2, CR(R_RED, 4)); Disc(FcX + 28 - K, Cy + 10 + K * 16, 2, CR(R_RED, 4)); End;
+  Rect(FcX - 22, Cy, FcX + 22, 255, CR(R_WHITE, 6));
+  Beard(R_BLACK, 2, 14, 30, 0);
+  { turban blanc enroule }
+  Hy := FcY - FcRy * 6 Div 10;
+  OCel(FcX, Hy - 18, FcRx + 14, 34, R_WHITE, 6);
+  For K := 0 To 4 Do
+  Begin
+    OL := 0;
+    Line(FcX - FcRx - 8 + K * 6, Hy - 4 - K * 8, FcX + FcRx + 4, Hy - 30 - K * 4, CR(R_WHITE, 4));
+  End;
+  OL := 2;
+  OQuad(FcX - FcRx - 12, Hy - 6, FcX + FcRx + 12, Hy - 6, FcX + FcRx + 8, Hy + 6, FcX - FcRx - 8, Hy + 6, CR(R_GOLD, 6));
+  OCel(FcX, Hy - 52, 10, 10, R_WHITE, 6);
+  { joyau et aigrette }
+  OCel(FcX, Hy - 18, 11, 13, R_GOLD, 6);
+  Jewel(FcX, Hy - 18, 7, R_RED);
+  For K := 0 To 4 Do OLine(FcX + 2, Hy - 30, FcX + 10 + K * 5, Hy - 70 + K * 4, 2, CR(R_WHITE, 7 - (K Mod 2)));
+End;
+
+{ 13 : Nabuchodonosor II -- haute tiare, barbe carree bouclee }
+Procedure ChBabylon;
+Var K, J, Hy, Cy, Cb, X, Y : LongInt;
+Begin
+  { longue chevelure bouclee derriere la nuque }
+  OL := 2;
+  OCel(FcX - FcRx + 4, FcY + FcRy - 2, 18, 30, R_BLACK, 2);
+  OCel(FcX + FcRx - 4, FcY + FcRy - 2, 18, 30, R_BLACK, 2);
+  CartoonHead(3, 8);
+  Shoulders(R_RED, 3, 74);
+  Cy := FcY + FcRy + 24;
+  { chale frange bleu a bordure d'or }
+  OQuad(FcX - 80, Cy + 40, FcX - 48, Cy + 6, FcX + 72, 252, FcX + 20, 262, CR(R_BLUE, 3));
+  OLine(FcX - 62, Cy + 22, FcX + 48, 258, 4, CR(R_GOLD, 6));
+  For K := 0 To 12 Do Line(FcX - 80 + K * 8, Cy + 40 + K * 12, FcX - 84 + K * 8, Cy + 50 + K * 12, CR(R_GOLD, 5));
+  { collier }
+  For K := 0 To 8 Do Disc(FcX - 32 + K * 8, Cy + 12 - AbsI(K - 4) * 2, 3, CR(R_GOLD, 6));
+  { barbe carree a rangs de boucles }
+  Beard(R_BLACK, 2, 12, 46, 1);
+  Cb := ChinY;
+  For J := 0 To 4 Do
+    For K := 0 To 5 Do
+    Begin
+      X := FcX - 26 + K * 10 + (J Mod 2) * 5; Y := Cb - 2 + J * 10;
+      Ring(X, Y, 3, CR(R_BLACK, 5));
+      Pix(X - 1, Y - 2, CR(R_BLACK, 7)); Pix(X, Y - 2, CR(R_BLACK, 7));
+    End;
+  { cheveux sous la tiare }
+  HairCap(R_BLACK, 2, 4);
+  { haute tiare (polos) a bandes de lapis et rosettes }
+  Hy := FcY - FcRy * 6 Div 10;
+  OQuad(FcX - FcRx + 4, Hy, FcX + FcRx - 4, Hy, FcX + FcRx - 12, Hy - 74, FcX - FcRx + 12, Hy - 74, CR(R_GOLD, 5));
+  Rect(FcX - FcRx + 6, Hy - 16, FcX + FcRx - 6, Hy - 8, CR(R_OCEAN, 4));
+  Rect(FcX - FcRx + 12, Hy - 52, FcX + FcRx - 12, Hy - 46, CR(R_OCEAN, 4));
+  For K := 0 To 3 Do Rosette(FcX - 27 + K * 18, Hy - 30);
+  OTri(FcX - 14, Hy - 74, FcX + 14, Hy - 74, FcX, Hy - 92, CR(R_GOLD, 6));
+  Rect(FcX - FcRx + 4, Hy - 2, FcX + FcRx - 4, Hy, CR(R_GOLD, 7));
+End;
+
+{ 14 : Isabelle Ire -- voile, couronne, robe de velours, croix }
+Procedure ChSpain;
+Var K, Cy, Hy : LongInt;
+Begin
+  { voile blanc derriere la tete }
+  OL := 2;
+  PtClr;
+  Pt(FcX - FcRx - 14, FcY - FcRy * 6 Div 10); Pt(FcX, FcY - FcRy - 16); Pt(FcX + FcRx + 14, FcY - FcRy * 6 Div 10);
+  Pt(FcX + FcRx + 26, FcY + FcRy + 40); Pt(FcX - FcRx - 26, FcY + FcRy + 40);
+  OPoly(CR(R_WHITE, 6));
+  Line(FcX - FcRx - 6, FcY, FcX - FcRx - 16, FcY + FcRy + 36, CR(R_WHITE, 4));
+  Line(FcX + FcRx + 6, FcY, FcX + FcRx + 16, FcY + FcRy + 36, CR(R_WHITE, 4));
+  CartoonHead(2, 0);
+  Shoulders(R_RED, 2, 70);
+  Cy := FcY + FcRy + 24;
+  { encolure carree brodee d'or }
+  ORect(FcX - 40, Cy + 2, FcX + 40, Cy + 10, CR(R_GOLD, 6));
+  For K := 0 To 7 Do Disc(FcX - 35 + K * 10, Cy + 6, 2, CR(R_WHITE, 7));
+  For K := 0 To 5 Do
+  Begin
+    Line(FcX - 70 + K * 28, Cy + 20, FcX - 56 + K * 28, 255, CR(R_GOLD, 4));
+    Line(FcX - 56 + K * 28, Cy + 20, FcX - 70 + K * 28, 255, CR(R_GOLD, 4));
+  End;
+  { croix d'or }
+  Line(FcX, Cy + 10, FcX, Cy + 30, CR(R_GOLD, 5));
+  OLine(FcX, Cy + 30, FcX, Cy + 58, 5, CR(R_GOLD, 6));
+  OLine(FcX - 10, Cy + 40, FcX + 10, Cy + 40, 5, CR(R_GOLD, 6));
+  Jewel(FcX, Cy + 40, 3, R_RED);
+  { cheveux blond roux, raie au milieu }
+  HairCap(R_ORANGE, 5, 2);
+  OL := 0;
+  Line(FcX, FcY - FcRy - 4, FcX, FcY - FcRy * 8 Div 10, CR(R_ORANGE, 2));
+  For K := 0 To 3 Do
+  Begin
+    Line(FcX - 6 - K * 8, FcY - FcRy * 8 Div 10 + K * 3, FcX - 14 - K * 8, FcY - FcRy * 4 Div 10 + K * 6, CR(R_ORANGE, 3));
+    Line(FcX + 6 + K * 8, FcY - FcRy * 8 Div 10 + K * 3, FcX + 14 + K * 8, FcY - FcRy * 4 Div 10 + K * 6, CR(R_ORANGE, 3));
+  End;
+  OL := 2;
+  { couronne }
+  Hy := FcY - FcRy - 2;
+  Crown(FcX, Hy + 6, 30, 26, R_GOLD, R_GREEN);
+End;
+
+{ emissaires des cites-Etats (selon le type) }
+Procedure ChEnvoy(Who : LongInt);
+Var K, Hy, Cy, Ty, Tc, Tc2, X : LongInt;
+Begin
+  Ty := CSType[(Who - 100) Mod NCSN];
+  Case Hash(Who, 3, 3) Mod 4 Of
+    0 : Begin Tc := R_PURPLE; Tc2 := R_RED; End;
+    1 : Begin Tc := R_GREEN; Tc2 := R_BLUE; End;
+    2 : Begin Tc := R_CYAN; Tc2 := R_PURPLE; End;
+  Else Begin Tc := R_ORANGE; Tc2 := R_GREEN; End;
+  End;
+  If Ty = CS_RELIG Then
+  Begin
+    If Hash(Who, 4, 4) Mod 2 = 0 Then Begin Tc := R_WOOD; Tc2 := R_WOOD; End Else Begin Tc := R_WHITE; Tc2 := R_GOLD; End;
+  End;
+  Hy := FcY - FcRy * 6 Div 10;
+  CartoonHead(Hash(Who, 5, 9) Mod 5, 9 * Ord(Ty <> CS_RELIG));
+  Case Ty Of
+    CS_MARIT :
+      Begin
+        Shoulders(R_BLUE, 2, 72);
+        Cy := FcY + FcRy + 24;
+        OTri(FcX - 30, Cy - 2, FcX + 30, Cy - 2, FcX, Cy + 40, CR(R_WHITE, 7));
+        For K := 0 To 3 Do Begin Button(FcX - 22, Cy + 26 + K * 18); Button(FcX + 22, Cy + 26 + K * 18); End;
+        Beard(FcBrowR, FcBrowS, 20, 12, 0);
+        HairCap(FcBrowR, FcBrowS, -4);
+        { tricorne }
+        OTri(FcX - FcRx - 20, Hy + 2, FcX + FcRx + 20, Hy + 2, FcX, Hy - 40, CR(R_BLUE, 2));
+        Line(FcX - FcRx - 16, Hy, FcX + FcRx + 16, Hy, CR(R_GOLD, 6));
+        Line(FcX - FcRx - 16, Hy + 1, FcX + FcRx + 16, Hy + 1, CR(R_GOLD, 6));
+        OCel(FcX, Hy - 14, 7, 7, R_GOLD, 6);
+      End;
+    CS_MILIT :
+      Begin
+        Shoulders(R_RED, 3, 76);
+        Cy := FcY + FcRy + 24;
+        For K := 0 To 4 Do OLine(FcX - 20, Cy + 20 + K * 14, FcX + 20, Cy + 20 + K * 14, 2, CR(R_GOLD, 6));
+        Epaulette(FcX - 66, Cy + 18, -1);
+        Epaulette(FcX + 66, Cy + 18, 1);
+        HairCap(FcBrowR, FcBrowS, -6);
+        { casque a plumet }
+        Dome(FcX, Hy + 4, FcRx + 4, 46, Hy, R_STEEL, 5);
+        OQuad(FcX - FcRx - 8, Hy - 2, FcX + FcRx + 8, Hy - 2, FcX + FcRx, Hy + 6, FcX - FcRx, Hy + 6, CR(R_GOLD, 6));
+        For K := 0 To 6 Do OLine(FcX, Hy - 40, FcX - 30 + K * 10, Hy - 70 - (3 - AbsI(K - 3)) * 6, 4, CR(Tc, 4 + (K Mod 2)));
+      End;
+    CS_CULT :
+      Begin
+        Shoulders(R_WHITE, 5, 70);
+        Cy := FcY + FcRy + 24;
+        { foulard }
+        OQuad(FcX - 30, Cy - 6, FcX + 30, Cy - 6, FcX + 20, Cy + 10, FcX - 20, Cy + 10, CR(Tc, 4));
+        OQuad(FcX + 6, Cy + 6, FcX + 22, Cy + 6, FcX + 30, Cy + 60, FcX + 14, Cy + 62, CR(Tc, 3));
+        For K := 0 To 5 Do Disc(FcX - 50 + K * 8, Cy + 40 + (K Mod 3) * 10, 3, CR(R_RED + K Mod 5, 5));
+        HairCap(FcBrowR, FcBrowS, 6);
+        For K := 0 To 4 Do Curl(FcX - FcRx - 2, FcY - 18 + K * 10, 6, FcBrowR, FcBrowS);
+        { beret }
+        OCel(FcX - 8, Hy - 14, FcRx + 8, 18, Tc2, 4);
+        OLine(FcX - 8, Hy - 32, FcX - 6, Hy - 40, 2, CR(Tc2, 4));
+      End;
+    CS_MERC :
+      Begin
+        Shoulders(Tc, 4, 78);
+        Cy := FcY + FcRy + 24;
+        OQuad(FcX - 34, Cy - 4, FcX - 20, Cy - 4, FcX - 12, 262, FcX - 26, 262, CR(R_GOLD, 6));
+        OQuad(FcX + 34, Cy - 4, FcX + 20, Cy - 4, FcX + 12, 262, FcX + 26, 262, CR(R_GOLD, 6));
+        { chaine d'or et medaille }
+        For K := 0 To 10 Do Disc(FcX + 30 * ICos(64 + K * 38) Div 16384, Cy + 4 + 30 * ISin(64 + K * 38) Div 16384, 2, CR(R_GOLD, 6));
+        OCel(FcX, Cy + 36, 9, 9, R_GOLD, 6);
+        Text8(FcX - 3, Cy + 29, '$', CR(R_GOLD, 3));
+        If FcFem <> 0 Then
+        Begin
+          HairCap(FcBrowR, FcBrowS, 20);
+          For K := 0 To 5 Do Curl(FcX - FcRx - 2 + (K Mod 2) * (FcRx * 2 + 4), FcY + (K Div 2) * 12, 8, FcBrowR, FcBrowS);
+        End;
+        { fez a gland }
+        OQuad(FcX - 30, Hy + 2, FcX + 30, Hy + 2, FcX + 22, Hy - 34, FcX - 22, Hy - 34, CR(R_RED, 4));
+        OLine(FcX, Hy - 34, FcX + 26, Hy - 20, 2, CR(R_BLACK, 2));
+        OCel(FcX + 26, Hy - 14, 3, 7, R_BLACK, 3);
+      End;
+  Else
+    Begin
+      { religieux : capuche }
+      Shoulders(Tc, 3, 70);
+      Cy := FcY + FcRy + 24;
+      OLine(FcX, Cy + 10, FcX, Cy + 46, 4, CR(R_GOLD, 6));
+      OLine(FcX - 10, Cy + 22, FcX + 10, Cy + 22, 4, CR(R_GOLD, 6));
+      OL := 2;
+      PtClr;
+      Pt(FcX - FcRx - 14, FcY + FcRy + 20); Pt(FcX - FcRx - 12, FcY - FcRy Div 2); Pt(FcX - FcRx Div 2, FcY - FcRy - 16);
+      Pt(FcX + FcRx Div 2, FcY - FcRy - 16); Pt(FcX + FcRx + 12, FcY - FcRy Div 2); Pt(FcX + FcRx + 14, FcY + FcRy + 20);
+      Pt(FcX + FcRx - 2, FcY + FcRy + 20); Pt(FcX + FcRx - 4, FcY - FcRy Div 2); Pt(FcX, FcY - FcRy * 8 Div 10);
+      Pt(FcX - FcRx + 4, FcY - FcRy Div 2); Pt(FcX - FcRx + 2, FcY + FcRy + 20);
+      OPoly(CR(Tc, 5));
+      Line(FcX - FcRx - 4, FcY - FcRy Div 2 + 4, FcX - FcRx - 6, FcY + FcRy + 16, CR(Tc, 3));
+      Line(FcX + FcRx + 4, FcY - FcRy Div 2 + 4, FcX + FcRx + 6, FcY + FcRy + 16, CR(Tc, 3));
+      X := 0;
+    End;
+  End;
+End;
+
+{ ---- decors des emissaires ---- }
+Procedure BgEnvoy(Who : LongInt);
+Var K, Ty, Tc : LongInt;
+Begin
+  Ty := CSType[(Who - 100) Mod NCSN];
+  Tc := CSC1[Ty];
+  Case Ty Of
+    CS_MARIT :
+      Begin
+        VGrad(0, 0, PORW - 1, 150, R_BLUE, 7, 5);
+        VGrad(0, 150, PORW - 1, PORH - 1, R_OCEAN, 4, 2);
+        OL := 2;
+        { voilier au loin, phare }
+        OQuad(150, 150, 210, 150, 200, 162, 160, 162, CR(R_WOOD, 3));
+        OTri(178, 148, 178, 100, 206, 146, CR(R_WHITE, 7));
+        OTri(176, 148, 176, 110, 154, 146, CR(R_WHITE, 6));
+        ORect(20, 70, 36, 160, CR(R_WHITE, 6));
+        Rect(20, 96, 36, 106, CR(R_RED, 4)); Rect(20, 128, 36, 138, CR(R_RED, 4));
+        OCel(28, 66, 10, 8, R_GOLD, 7);
+        For K := 0 To 9 Do Line(K * 24, 170 + (K Mod 3) * 20, K * 24 + 12, 170 + (K Mod 3) * 20, CR(R_OCEAN, 5));
+      End;
+    CS_MILIT :
+      Begin
+        Rect(0, 0, PORW - 1, PORH - 1, CR(R_ROCK, 3));
+        For K := 0 To 15 Do Rect(0, K * 16, PORW - 1, K * 16, CR(R_ROCK, 1));
+        OL := 2;
+        ORect(70, 20, 154, 100, CR(Tc, 4));
+        OCel(112, 60, 24, 28, R_STEEL, 5);
+        OLine(20, 30, 90, 170, 4, CR(R_STEEL, 6)); OLine(204, 30, 134, 170, 4, CR(R_STEEL, 6));
+        OLine(30, 60, 50, 44, 4, CR(R_GOLD, 5)); OLine(194, 60, 174, 44, 4, CR(R_GOLD, 5));
+      End;
+    CS_CULT :
+      Begin
+        Rect(0, 0, PORW - 1, PORH - 1, CR(R_PLAINS, 6));
+        OL := 3;
+        ORect(10, 20, 70, 90, CR(R_GOLD, 5));
+        VGrad(14, 24, 66, 86, R_BLUE, 6, 4);
+        OCel(40, 70, 18, 8, R_GRASS, 4);
+        ORect(160, 30, 214, 110, CR(R_GOLD, 5));
+        VGrad(164, 34, 210, 106, R_ORANGE, 6, 3);
+        OL := 2;
+        OCel(187, 70, 10, 13, R_SKIN, 5);
+        { chevalet }
+        OLine(20, 250, 40, 140, 3, CR(R_WOOD, 4)); OLine(70, 250, 46, 140, 3, CR(R_WOOD, 4));
+        ORect(16, 150, 74, 196, CR(R_WHITE, 7));
+        For K := 0 To 4 Do Disc(26 + K * 10, 172, 4, CR(R_RED + K, 5));
+      End;
+    CS_MERC :
+      Begin
+        Rect(0, 0, PORW - 1, PORH - 1, CR(R_ORANGE, 2));
+        For K := 0 To 6 Do Rect(K * 32, 0, K * 32 + 14, PORH - 1, CR(R_ORANGE, 3));
+        OL := 2;
+        { balance et pieces }
+        OLine(40, 60, 40, 200, 3, CR(R_GOLD, 5));
+        OLine(10, 70, 70, 70, 3, CR(R_GOLD, 5));
+        OTri(4, 110, 28, 110, 16, 70, CR(R_GOLD, 6)); OTri(52, 110, 76, 110, 64, 70, CR(R_GOLD, 6));
+        For K := 0 To 7 Do OCel(170 + (K Mod 3) * 14, 230 - K * 6, 9, 4, R_GOLD, 6 - (K Mod 2));
+        For K := 0 To 4 Do ORect(150 + K * 12, 40 + (K Mod 2) * 10, 158 + K * 12, 110, CR(R_RED + (K Mod 3), 4));
+      End;
+  Else
+    Begin
+      Rect(0, 0, PORW - 1, PORH - 1, CR(R_ROCK, 2));
+      OL := 3;
+      PtClr; Pt(80, 140); Pt(80, 60); Pt(112, 24); Pt(144, 60); Pt(144, 140);
+      OPoly(CR(R_GOLD, 6));
+      For K := 0 To 5 Do Rect(86 + (K Mod 3) * 18, 64 + (K Div 3) * 36, 100 + (K Mod 3) * 18, 94 + (K Div 3) * 36, CR(R_BLUE + K Mod 3, 5));
+      OL := 2;
+      For K := 0 To 1 Do
+      Begin
+        ORect(20 + K * 170, 150, 32 + K * 170, 230, CR(R_WHITE, 7));
+        OCel(26 + K * 170, 144, 3, 6, R_GOLD, 7);
+      End;
+    End;
+  End;
+End;
+
+{ ---- cache des portraits ---- }
+
+Const
+  NPSLOT = 6;
+Var
+  PsWho : Array[0..NPSLOT - 1] Of LongInt;
+  PsAge : Array[0..NPSLOT - 1] Of LongInt;
+  PsBg, PsCh : Array[0..NPSLOT - 1] Of PBA;
+  PsClock : LongInt;
+  PsInit : LongInt;
+
+{ le decor d'un dirigeant }
+Procedure DrawPorBg(Who : LongInt);
+Begin
+  OL := 2;
+  Case Who Of
+    0 : BgRome;
+    1 : BgEgypt;
+    2 : BgGreece;
+    3 : BgFrance;
+    4 : BgGermany;
+    5 : BgEngland;
+    6 : BgRussia;
+    7 : BgChina;
+    8 : BgJapan;
+    9 : BgIndia;
+    10 : BgMongol;
+    11 : BgUSA;
+    12 : BgArabia;
+    13 : BgBabylon;
+    14 : BgSpain;
+  Else BgEnvoy(Who);
+  End;
+  { vignette : bords assombris }
+  RectT(0, 0, PORW - 1, 3, DarkT); RectT(0, PORH - 4, PORW - 1, PORH - 1, DarkT);
+  RectT(0, 4, 3, PORH - 5, DarkT); RectT(PORW - 4, 4, PORW - 1, PORH - 5, DarkT);
+End;
+
+Procedure DrawPorCh(Who : LongInt);
+Begin
+  OL := 2;
+  Case Who Of
+    0 : ChRome;
+    1 : ChEgypt;
+    2 : ChGreece;
+    3 : ChFrance;
+    4 : ChGermany;
+    5 : ChEngland;
+    6 : ChRussia;
+    7 : ChChina;
+    8 : ChJapan;
+    9 : ChIndia;
+    10 : ChMongol;
+    11 : ChUSA;
+    12 : ChArabia;
+    13 : ChBabylon;
+    14 : ChSpain;
+  Else ChEnvoy(Who);
+  End;
+End;
+
+{ rend la case du cache qui contient ce portrait (le dessine au besoin) }
+Function PorSlot(Who : LongInt) : LongInt;
+Var K, B : LongInt;
+Begin
+  If PsInit = 0 Then
+  Begin
+    For K := 0 To NPSLOT - 1 Do Begin PsWho[K] := -1; PsAge[K] := 0; PsBg[K] := Nil; PsCh[K] := Nil; End;
+    PsInit := 1;
+  End;
+  Inc(PsClock);
+  For K := 0 To NPSLOT - 1 Do
+    If PsWho[K] = Who Then
+    Begin
+      PsAge[K] := PsClock;
+      PorSlot := K;
+      Exit;
+    End;
+  B := 0;
+  For K := 1 To NPSLOT - 1 Do
+    If PsAge[K] < PsAge[B] Then B := K;
+  If PsBg[B] = Nil Then PsBg[B] := MemGet(PORW * PORH);
+  If PsCh[B] = Nil Then PsCh[B] := MemGet(PORW * PORH);
+  PsWho[B] := Who; PsAge[B] := PsClock;
+  PorSlot := B;
+  If (PsBg[B] = Nil) Or (PsCh[B] = Nil) Then Exit;
+  PushTarget;
+  FaceParams(Who);
+  Target(PsBg[B], PORW, PORH, 0);
+  Rect(0, 0, PORW - 1, PORH - 1, CR(R_GRAY, 3));
+  DrawPorBg(Who);
+  Target(PsCh[B], PORW, PORH, 0);
+  FillChar(PsCh[B]^[0], PORW * PORH, 0);
+  DrawPorCh(Who);
+  PopTarget;
+End;
+
+{ petites animations du decor (flammes, petales, etoiles) }
+Var PfX, PfY : LongInt;
+
+Procedure Flame(Fx, Fy : LongInt);
+Var F : LongInt;
+Begin
+  F := (Tick + Fx * 3) Mod 6;
+  OL := 1;
+  OOval(PfX + Fx, PfY + Fy - 4 - F Div 3, 3, 5 + (F Mod 3), CR(R_ORANGE, 6));
+  Oval(PfX + Fx, PfY + Fy - 3, 1, 3, CR(R_GOLD, 7));
+  OL := 2;
+End;
+
+Procedure PorBgAnim(Who, X, Y : LongInt);
+Var K, F, Px, Py : LongInt;
+Begin
+  PfX := X; PfY := Y;
+  Case Who Of
+    6 : Begin Flame(10, 166); Flame(30, 166); End;
+    8 :
+      For K := 0 To 3 Do
+      Begin
+        F := (Tick + K * 37) Mod 150;
+        Px := X + 10 + (K * 53 + F) Mod 200 + 6 * ISin(F * 20) Div 16384;
+        Py := Y + 30 + F * 3 Div 2;
+        If Py < Y + PORH - 4 Then
+        Begin
+          Disc(Px, Py, 2, CR(R_PINK, 6)); Pix(Px + 1, Py - 1, CR(R_WHITE, 7));
+        End;
+      End;
+    12 :
+      Begin
+        Flame(176, 56);
+        For K := 0 To 5 Do
+          If ((Tick Div 8 + K * 3) Mod 7) = 0 Then
+            Sparkle(X + 42 + Hash(K, 9, 1) Mod 140, Y + 20 + Hash(K, 9, 2) Mod 130, 2, CR(R_WHITE, 7));
+      End;
+    1 :
+      Begin
+        F := (Tick Div 4) Mod 16;
+        If F < 5 Then Sparkle(X + 60, Y + 30, F + 2, CR(R_WHITE, 7));
+      End;
+    7 :
+      Begin
+        F := 2 * ISin(Tick * 12) Div 16384;
+        Line(X + 44 + F, Y + 62, X + 44 + F, Y + 70, CR(R_RED, 5));
+        Line(X + 180 - F, Y + 62, X + 180 - F, Y + 70, CR(R_RED, 5));
+      End;
+    14 :
+      Begin
+        F := (Tick Div 6) Mod 12;
+        If F < 6 Then RectT(X + 84, Y + 52, X + 140, Y + 118, LightT);
+      End;
+  End;
+  If Who >= 100 Then
+    If CSType[(Who - 100) Mod NCSN] = CS_RELIG Then Begin Flame(26, 150); Flame(196, 150); End;
+End;
+
+{ dessine le portrait anime en (X, Y) dans la cible courante ; Talk : le
+  dirigeant parle ; Shake : tremblement (colere) }
+Procedure DrawPortrait(X, Y, Who, Mood, Talk : LongInt);
+Var Sl, R, A, Sy, Br, Dx, J, V, Xa, Xb : LongInt; Sp, Cp : PBA;
+Begin
+  Sl := PorSlot(Who);
+  Sp := PsBg[Sl]; Cp := PsCh[Sl];
+  If (Sp = Nil) Or (Cp = Nil) Then Exit;
+  FaceParams(Who);
+  PushTarget;
+  If (PorClipH <= 0) Or (PorClipH > PORH) Then PorClipH := PORH;
+  SetClip(X, Y, X + PORW - 1, Y + PorClipH - 1);
+  Xa := MaxI(X, ClX1); Xb := MinI(X + PORW - 1, ClX2);
+  If Xb < Xa Then Begin PopTarget; Exit; End;
+  { respiration ; tremblement de colere }
+  Case (Tick Div 10) Mod 4 Of
+    0 : Br := 0;
+    1, 3 : Br := 1;
+  Else Br := 2;
+  End;
+  Dx := 0;
+  If (Mood = MO_ANGRY) And (Talk <> 0) Then Dx := ((Tick Div 2) Mod 3) - 1;
+  For R := 0 To PORH - 1 Do
+  Begin
+    Sy := Y + R;
+    If (Sy < ClY1) Or (Sy > ClY2) Then Continue;
+    A := RowA(Sy);
+    Move(Sp^[R * PORW + Xa - X], TgtP^[A + Xa], Xb - Xa + 1);
+  End;
+  PorBgAnim(Who, X, Y);
+  For R := 0 To PORH - 1 - Br Do
+  Begin
+    Sy := Y + R + Br;
+    If (Sy < ClY1) Or (Sy > ClY2) Then Continue;
+    A := RowA(Sy);
+    For J := 0 To PORW - 1 Do
+    Begin
+      V := Cp^[R * PORW + J];
+      If V <> 0 Then
+        If (X + J + Dx >= Xa) And (X + J + Dx <= Xb) Then TgtP^[A + X + J + Dx] := V;
+    End;
+  End;
+  AnOx := X; AnOy := Y;
+  OL := 2;
+  FaceAnim(Mood, Talk, Dx, Br);
+  PopTarget;
+End;
+
 
 { ---- nouvelle partie ---- }
 
@@ -11860,42 +16342,549 @@ Begin
 End;
 
 Procedure DrawCivs;
-Var P, Y, N, K : LongInt; S : String;
+Var P, Y, N, K, R, O, Tot : LongInt; S : String;
 Begin
-  DlgFrame('Empire et relations', 580, 380);
+  DlgFrame('Empire et relations', 620, 400);
   P := HumanP;
   CalcScore(P);
-  DTxB(12, 30, PlName(P) + ' - ' + CivLeader[Pl[P].Civ] + ' - ' + EraName[Pl[P].Era], C_TITLE);
+  DTxB(12, 30, Fit(PlName(P) + ' - ' + CivLeader[Pl[P].Civ] + ' - ' + EraName[Pl[P].Era], 72), C_TITLE);
   DTx(12, 48, 'Villes ' + IStr(Pl[P].NCity) + '   Score ' + IStr(Pl[P].Score) + '   Technologies ' + IStr(CountTechs(P)) +
     '   Or ' + IStr(Pl[P].Gold), C_TEXT);
   Sunken(10, 70, DlgW - 12, DlgH - 42, C_WHITE);
-  N := 0;
+  DTx(32, 71, 'Civilisation', C_TITLE); DTx(300, 71, 'Statut', C_TITLE); DTx(420, 71, 'Attitude', C_TITLE);
+  N := 0; Tot := 0;
   For K := 0 To MAXCIV + MAXCS - 1 Do
   Begin
     If (K = P) Or (Pl[K].Alive = 0) Or (Rel^[P, K].Met = 0) Then Continue;
-    Y := 74 + N * 22;
-    If Y > DlgH - 64 Then Break;
-    CalcScore(K);
+    Inc(Tot);
+    If Tot <= DlgPage * 12 Then Continue;
+    If N >= 12 Then Continue;
+    Y := 90 + N * 21;
     If K < MAXCIV Then S := PlName(K) + ' (' + CivLeader[Pl[K].Civ] + ')'
-    Else S := PlName(K) + ' (cit'#130'-'#144'tat ' + CSTypeName[Pl[K].CSKind] + ')';
+    Else S := PlName(K) + ' (' + CSTypeName[Pl[K].CSKind] + ')';
     Rect(DlgX + 14, DlgY + Y + 3, DlgX + 24, DlgY + Y + 13, TeamT[K, Col(R_TEAM1, 4)]);
-    DTx(30, Y, Fit(S, 32), C_TEXT);
-    If K < MAXCIV Then DTx(300, Y, IStr(Pl[K].Score), C_DIM);
-    If AtWar(P, K) Then
+    DTx(30, Y, Fit(S, 33), C_TEXT);
+    If AtWar(P, K) Then DTx(300, Y, 'Guerre', C_RED)
+    Else If (K < MAXCIV) And (Rel^[K, P].DefT > 0) Then DTx(300, Y, 'Alliance', C_GREEN)
+    Else If (K < MAXCIV) And (Rel^[K, P].FriendT > 0) Then DTx(300, Y, 'Amis', C_GREEN)
+    Else If (K >= MAXCIV) And (Pl[K].Ally = P) Then DTx(300, Y, 'Alli'#130'e', C_GREEN)
+    Else DTx(300, Y, 'Paix', C_TEXT);
+    If K < MAXCIV Then
     Begin
-      DTx(350, Y, 'Guerre', C_RED);
-      DBtn(440, Y, DlgW - 18, Y + 19, 'Paix', B_PEACE + K, (K < MAXCIV) And (Rel^[P, K].Turns >= 10));
+      O := Opinion(K, P);
+      DTx(420, Y, AttName(O), AttColor(O));
+      DBtn(DlgW - 104, Y, DlgW - 18, Y + 19, 'Parler', B_TALK + K, True);
     End
     Else
     Begin
-      DTx(350, Y, 'Paix', C_GREEN);
-      DBtn(440, Y, DlgW - 18, Y + 19, 'Guerre', B_WAR + K, True);
+      R := Rel^[K, P].Infl;
+      If R >= 30 Then DTx(420, Y, 'Influence ' + IStr(R), C_GREEN)
+      Else If R < 0 Then DTx(420, Y, 'Influence ' + IStr(R), C_RED)
+      Else DTx(420, Y, 'Influence ' + IStr(R), C_TEXT);
+      DBtn(DlgW - 104, Y, DlgW - 18, Y + 19, 'Visiter', B_TALK + K, True);
     End;
     Inc(N);
   End;
-  If N = 0 Then DTx(16, 76, 'Aucune autre puissance rencontr'#130'e.', C_DIM);
-  DTx(12, DlgH - 30, Fit('Diplomatie compl'#138'te : bient'#147't.', 34), C_DIM);
+  If Tot = 0 Then DTx(16, 92, 'Aucune autre puissance rencontr'#130'e.', C_DIM);
+  If Tot > 12 Then
+  Begin
+    DBtn(12, DlgH - 32, 100, DlgH - 10, '< ~Pr'#130'c.', B_PREV, DlgPage > 0);
+    DBtn(106, DlgH - 32, 194, DlgH - 10, '~Suiv. >', B_NEXT, (DlgPage + 1) * 12 < Tot);
+  End;
   DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+{ ---- bulle de parole et galerie des dirigeants ---- }
+
+Var
+  GalWho, GalMood, GalT0, GalLine, GalArg, MoodArg, DiploArg, SceneArg, CsArg, EcranArg : LongInt;
+
+{ texte coupe en lignes (coordonnees absolues), au plus Chars caracteres
+  affiches (texte qui apparait peu a peu) ; rend le nombre de lignes }
+Function WrapAbs(X, Y, N, MaxL, Chars : LongInt; S : String; C : LongInt) : LongInt;
+Var R, L, Shown : LongInt; Ln : String;
+Begin
+  L := 0; Shown := 0;
+  While (Length(S) > 0) And (L < MaxL) Do
+  Begin
+    While (Length(S) > 0) And (S[1] = ' ') Do Begin Delete(S, 1, 1); Inc(Shown); End;
+    R := MinI(Length(S), N);
+    If R < Length(S) Then
+    Begin
+      While (R > 1) And (S[R + 1] <> ' ') And (S[R] <> ' ') Do Dec(R);
+      If R <= 1 Then R := MinI(Length(S), N);
+    End;
+    Ln := Copy(S, 1, R);
+    If Shown + R > Chars Then Ln := Copy(Ln, 1, MaxI(0, Chars - Shown));
+    If Length(Ln) > 0 Then Text(X, Y + L * 16, Ln, C);
+    Shown := Shown + R;
+    Delete(S, 1, R);
+    Inc(L);
+  End;
+  WrapAbs := L;
+End;
+
+{ bulle blanche a contour noir, pointe vers la gauche (le portrait) }
+Procedure Bubble(X1, Y1, X2, Y2, Ty : LongInt);
+Var K : LongInt;
+Begin
+  RRect(X1 - 2, Y1 - 2, X2 + 2, Y2 + 2, 12, C_BLACK);
+  RRect(X1, Y1, X2, Y2, 10, C_WHITE);
+  If Ty < 0 Then Exit;
+  For K := 0 To 13 Do
+  Begin
+    Rect(X1 - 16 + K, Ty - 1 + K Div 2, X1 + 2, Ty - 1 + K Div 2, C_BLACK);
+    Rect(X1 - 14 + K, Ty + 1 + K Div 2, X1 + 2, Ty + 1 + K Div 2, C_WHITE);
+  End;
+  Line(X1 - 16, Ty - 1, X1 + 1, Ty + 12, C_BLACK);
+  Line(X1 - 16, Ty - 2, X1 + 1, Ty - 2, C_BLACK);
+End;
+
+{ cadre dore autour d'un portrait (coordonnees absolues) }
+Procedure PorFrame(X, Y : LongInt);
+Begin
+  Rect(X - 5, Y - 5, X + PORW + 4, Y + PORH + 4, Col(R_GOLD, 3));
+  Bevel(X - 5, Y - 5, X + PORW + 4, Y + PORH + 4, Col(R_GOLD, 7), Col(R_GOLD, 1));
+  Bevel(X - 4, Y - 4, X + PORW + 3, Y + PORH + 3, Col(R_GOLD, 6), Col(R_GOLD, 2));
+  Bevel(X - 1, Y - 1, X + PORW, Y + PORH, C_BLACK, C_BLACK);
+End;
+
+{ numero de portrait -> emissaire d'un type de cite-Etat (galerie) }
+Function GalPortrait(G : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  If G < NCIV Then GalPortrait := G
+  Else
+  Begin
+    GalPortrait := 100;
+    For K := 0 To NCSN - 1 Do
+      If CSType[K] = G - NCIV Then
+      Begin
+        GalPortrait := 100 + K;
+        Exit;
+      End;
+  End;
+End;
+
+Const
+  NGAL = 20;     { 15 dirigeants et 5 emissaires }
+  GalSay : Array[0..NMOOD - 1] Of String[90] = (
+    'Quelle joie de vous voir ! Nos deux peuples sont faits pour s''entendre.',
+    'Nous vous saluons. Que voulez-vous de nous aujourd''hui ?',
+    'Hmm... Vos soldats sont bien nombreux pr'#138's de ma fronti'#138're.',
+    'Assez ! Vous paierez cher cette insolence. Aux armes !',
+    'Vous ? Me menacer ? Ha ! Mes cuisiniers me font plus peur.',
+    'Tout est perdu... Le monde se souviendra de nous.');
+
+Procedure DrawLeaderGallery;
+Var Px, Py, K, Who, Ch, Tk : LongInt; S : String;
+Begin
+  DlgFrame('Galerie des dirigeants', 616, 346);
+  Px := DlgX + 14; Py := DlgY + 34;
+  Who := GalPortrait(GalWho);
+  Tk := Tick - GalT0;
+  Ch := Tk * 2;
+  PorFrame(Px, Py);
+  DrawPortrait(Px, Py, Who, GalMood, Ord(Ch < Length(GalSay[GalMood]) + 4));
+  { plaque du nom }
+  If GalWho < NCIV Then S := CivLeader[GalWho] Else S := 'Envoy'#130' de ' + CSName[Who - 100];
+  DTxB(252, 32, S, C_TITLE);
+  If GalWho < NCIV Then S := 'Dirigeant : ' + CivName[GalWho]
+  Else S := 'Cit'#130'-'#144'tat ' + CSTypeName[GalWho - NCIV];
+  DTx(252, 50, S, C_TEXT);
+  DTx(252, 68, 'Humeur : ' + MoodName[GalMood], C_DIM);
+  Bubble(DlgX + 262, DlgY + 90, DlgX + DlgW - 16, DlgY + 166, DlgY + 112);
+  K := WrapAbs(DlgX + 274, DlgY + 98, 40, 4, Ch, GalSay[GalMood], C_BLACK);
+  { humeurs }
+  For K := 0 To NMOOD - 1 Do
+    DBtn(256 + (K Mod 3) * 116, 182 + (K Div 3) * 26, 366 + (K Mod 3) * 116, 204 + (K Div 3) * 26, MoodName[K],
+      B_SEL + K, K <> GalMood);
+  DBtn(256, 244, 366, 266, '~Parler', B_YES, True);
+  DBtn(256, 304, 340, 326, '< ~Pr'#130'c.', B_PREV, True);
+  DBtn(348, 304, 432, 326, '~Suiv. >', B_NEXT, True);
+  DTx(380, 248, IStr(GalWho + 1) + ' / ' + IStr(NGAL), C_DIM);
+  DBtn(DlgW - 110, DlgH - 42, DlgW - 14, DlgH - 20, 'Fermer', B_OK, True);
+End;
+
+Procedure GalClick(B : LongInt);
+Begin
+  If (B >= B_SEL) And (B < B_SEL + NMOOD) Then Begin GalMood := B - B_SEL; GalT0 := Tick; End;
+  If B = B_YES Then GalT0 := Tick;
+  If B = B_PREV Then Begin GalWho := (GalWho + NGAL - 1) Mod NGAL; GalT0 := Tick; End;
+  If B = B_NEXT Then Begin GalWho := (GalWho + 1) Mod NGAL; GalT0 := Tick; End;
+End;
+
+{ ---- ecran de diplomatie : portrait anime, paroles, accords ---- }
+
+Var
+  DipWho, DipSc, DipArg, DipMood, DipT0, DipMode, DipOp, DipPorW : LongInt;
+  DipText : String;
+  DipDl : TDeal;
+  DrN : LongInt;
+  DrTx : Array[0..11] Of String[40];
+  DrV : Array[0..11] Of LongInt;
+
+Function DipWhoPortrait(P : LongInt) : LongInt;
+Begin
+  If P < MAXCIV Then DipWhoPortrait := Pl[P].Civ Else DipWhoPortrait := 100 + Pl[P].Civ;
+End;
+
+Function Female(P : LongInt) : Boolean;
+Begin
+  Female := (P < MAXCIV) And (Pl[P].Civ In [5, 6, 7, 14]);
+End;
+
+Procedure DipVoice;
+Begin
+  If DipMood = MO_ANGRY Then PlaySnd(SN_GRUMBLE)
+  Else If Female(DipWho) Then PlaySnd(SN_VOICEF)
+  Else PlaySnd(SN_VOICEM);
+End;
+
+Procedure DipSay(S : String; Mood : LongInt);
+Begin
+  DipText := S; DipMood := Mood; DipT0 := Tick;
+  DipVoice;
+End;
+
+{ opinion de l'IA sur le joueur et ses raisons (affichees) }
+Procedure DipRefresh;
+Var K : LongInt;
+Begin
+  If (DipWho < 0) Or (HumanP < 0) Or (DipWho >= MAXCIV) Then Begin DrN := 0; DipOp := 0; Exit; End;
+  OpRec := 1;
+  DipOp := Opinion(DipWho, HumanP);
+  OpRec := 0;
+  DrN := OpN;
+  For K := 0 To OpN - 1 Do Begin DrTx[K] := OpTx[K]; DrV[K] := OpV[K]; End;
+End;
+
+Function MoodOf(O : LongInt) : LongInt;
+Begin
+  If O >= 30 Then MoodOf := MO_HAPPY
+  Else If O > -15 Then MoodOf := MO_NEUTRAL
+  Else If O > -40 Then MoodOf := MO_WARY
+  Else MoodOf := MO_ANGRY;
+End;
+
+{ phrase d'accueil quand le joueur vient parler }
+Procedure DipGreet;
+Var H : LongInt;
+Begin
+  H := HumanP;
+  DipSc := SC_GREET;
+  If Rel^[DipWho, H].War <> 0 Then
+  Begin
+    If DipPow[DipWho] > DipPow[H] Then DipSay(DipLine(SL_HGREETW, DipWho), MO_MOCK)
+    Else DipSay(DipLine(SL_HGREETW, DipWho), MO_WARY);
+  End
+  Else If (Agg(DipWho) >= 7) And (DipOp < 15) And (DipPow[DipWho] > DipPow[H] * 2) And (DipPow[DipWho] > 20) Then
+    DipSay(DipLine(SL_MOCKWEAK, DipWho), MO_MOCK)
+  Else If DipOp >= 30 Then DipSay(DipLine(SL_HGREET0, DipWho), MO_HAPPY)
+  Else If DipOp > -15 Then DipSay(DipLine(SL_HGREET1, DipWho), MO_NEUTRAL)
+  Else If DipOp > -40 Then DipSay(DipLine(SL_HGREET2, DipWho), MO_WARY)
+  Else DipSay(DipLine(SL_HGREET3, DipWho), MO_ANGRY);
+End;
+
+Procedure DipReply(S : String; Mood : LongInt);
+Begin
+  DipRefresh;
+  DipSc := SC_REPLY; DipMode := 0;
+  DipSay(S, Mood);
+End;
+
+{ ouvre une scene de diplomatie avec le joueur P }
+Procedure DipOpen(P, Sc, Arg : LongInt; Var D : TDeal);
+Var Cv : LongInt;
+Begin
+  If (P < 0) Or (HumanP < 0) Then Exit;
+  DipWho := P; DipSc := Sc; DipArg := Arg; DipDl := D; DipMode := 0;
+  DipPorW := DipWhoPortrait(P);
+  OpenDlg(DK_DIPLO);
+  DipRefresh;
+  Cv := Pl[P].Civ;
+  Case Sc Of
+    SC_GREET : DipGreet;
+    SC_MEET :
+      If Pers(P) = PE_CONQ Then DipSay(DipMeetT[Cv], MO_MOCK) Else DipSay(DipMeetT[Cv], MO_HAPPY);
+    SC_WARDECL :
+      If (Pers(P) = PE_CONQ) And (DipPow[P] > DipPow[HumanP]) Then DipSay(DipLine(SL_WARDECL, P), MO_MOCK)
+      Else DipSay(DipLine(SL_WARDECL, P), MO_ANGRY);
+    SC_WARRECV : DipSay(DipLine(SL_WARRECV, P), MO_ANGRY);
+    SC_PEACEOFF : DipSay(DipLine(SL_PEACEOFF, P), MO_NEUTRAL);
+    SC_FRIEND : DipSay(DipLine(SL_FRIEND, P), MO_HAPPY);
+    SC_DEFPACT : DipSay(DipLine(SL_DEFPACT, P), MO_HAPPY);
+    SC_DENOUNCE : DipSay(DipLine(SL_DENOUNCE, P), MO_ANGRY);
+    SC_DEMAND : DipSay(Subst(DipLine(SL_DEMAND, P), Arg), MO_MOCK);
+    SC_TRADE : DipSay(DipLine(SL_TRADE, P), MO_HAPPY);
+    SC_SETTLE : DipSay(DipLine(SL_SETTLE, P), MO_WARY);
+    SC_TROOPS : DipSay(DipLine(SL_TROOPS, P), MO_WARY);
+    SC_DEFEAT : DipSay(DipDefeatT[Cv], MO_SAD);
+  End;
+End;
+
+Procedure DipTalk(P : LongInt);
+Begin
+  DNone.N := 0;
+  DipOpen(P, SC_GREET, 0, DNone);
+End;
+
+{ scene suivante de la file }
+Procedure DipNextQueued;
+Var K, P, Sc, Arg : LongInt; D : TDeal;
+Begin
+  If DqN <= 0 Then Exit;
+  P := DqP[0]; Sc := DqSc[0]; Arg := DqArg[0]; D := DqDeal[0];
+  For K := 0 To DqN - 2 Do
+  Begin
+    DqP[K] := DqP[K + 1]; DqSc[K] := DqSc[K + 1]; DqArg[K] := DqArg[K + 1]; DqDeal[K] := DqDeal[K + 1];
+  End;
+  Dec(DqN);
+  { une proposition devenue sans objet est oubliee }
+  If (Sc <> SC_DEFEAT) And (Pl[P].Alive = 0) Then Exit;
+  If (Sc = SC_PEACEOFF) And (Rel^[P, HumanP].War = 0) Then Exit;
+  If (Sc In [SC_FRIEND, SC_DEFPACT, SC_TRADE, SC_DEMAND]) And (Rel^[P, HumanP].War <> 0) Then Exit;
+  DipOpen(P, Sc, Arg, D);
+End;
+
+{ ---- dessin ---- }
+
+Procedure PorFrameH(X, Y, H : LongInt);
+Begin
+  Rect(X - 5, Y - 5, X + PORW + 4, Y + H + 4, Col(R_GOLD, 3));
+  Bevel(X - 5, Y - 5, X + PORW + 4, Y + H + 4, Col(R_GOLD, 7), Col(R_GOLD, 1));
+  Bevel(X - 4, Y - 4, X + PORW + 3, Y + H + 3, Col(R_GOLD, 6), Col(R_GOLD, 2));
+  Bevel(X - 1, Y - 1, X + PORW, Y + H, C_BLACK, C_BLACK);
+End;
+
+Function DipChars : LongInt;
+Begin
+  DipChars := (Tick - DipT0) * 3 Div 2;
+End;
+
+Function DipTalking : LongInt;
+Begin
+  DipTalking := Ord(DipChars < Length(DipText) + 6);
+End;
+
+Function SignStr(V : LongInt) : String;
+Begin
+  If V > 0 Then SignStr := '+' + IStr(V) Else SignStr := IStr(V);
+End;
+
+Function StatusText(P : LongInt) : String;
+Var H : LongInt;
+Begin
+  H := HumanP;
+  If Rel^[P, H].War <> 0 Then StatusText := 'En guerre depuis ' + IStr(Rel^[P, H].Turns) + ' tours'
+  Else If Rel^[P, H].DefT > 0 Then StatusText := 'Alliance d'#130'fensive (' + IStr(Rel^[P, H].DefT) + ' t.)'
+  Else If Rel^[P, H].FriendT > 0 Then StatusText := 'Amis (' + IStr(Rel^[P, H].FriendT) + ' tours)'
+  Else If Rel^[P, H].DenT > 0 Then StatusText := 'Vous a d'#130'nonc'#130
+  Else If Rel^[H, P].DenT > 0 Then StatusText := 'D'#130'nonc'#130' par vous'
+  Else StatusText := 'En paix';
+End;
+
+Function PowerText(P : LongInt) : String;
+Var A, B : LongInt;
+Begin
+  A := MaxI(1, DipPow[P]); B := MaxI(1, DipPow[HumanP]);
+  If A * 10 > B * 20 Then PowerText := 'Arm'#130'e bien plus forte'
+  Else If A * 10 > B * 12 Then PowerText := 'Arm'#130'e plus forte'
+  Else If A * 12 >= B * 10 Then PowerText := 'Arm'#130'e comparable '#133' la v'#147'tre'
+  Else If A * 20 >= B * 10 Then PowerText := 'Arm'#130'e plus faible'
+  Else PowerText := 'Arm'#130'e bien plus faible';
+End;
+
+{ liste des objets d'un camp (Sd) dans un cadre ; rend le nombre }
+Function DealList(X, Y, Sd, MaxN, W : LongInt; Click : Boolean) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To DipDl.N - 1 Do
+    If (DipDl.Sd[K] = Sd) Or ((Sd = 2) And (DipDl.Kd[K] In [DI_PEACE, DI_DEF, DI_RES, DI_FRIEND])) Then
+    Begin
+      If (Sd <> 2) And (DipDl.Kd[K] In [DI_PEACE, DI_DEF, DI_RES, DI_FRIEND]) Then Continue;
+      If N >= MaxN Then Break;
+      DTx(X, Y + N * 17, Fit(ItemName(DipDl.Kd[K], DipDl.Vl[K]), W), C_TEXT);
+      If Click Then BtAdd(X - 2, Y + N * 17, X + W * 8, Y + N * 17 + 16, 4100 + K);
+      Inc(N);
+    End;
+  DealList := N;
+End;
+
+Procedure DrawDiploTalk;
+Var Px, Py, P, H, Y, K, N, By : LongInt; S : String; HasDeal : Boolean;
+Begin
+  P := DipWho; H := HumanP;
+  Px := DlgX + 12; Py := DlgY + 30;
+  PorFrameH(Px, Py, PORH);
+  PorClipH := PORH;
+  DrawPortrait(Px, Py, DipPorW, DipMood, DipTalking);
+  { plaque du nom }
+  DTxB(8, 294, Fit(CivLeader[Pl[P].Civ], 29), C_TITLE);
+  DTx(8, 311, Fit(PlName(P) + ' - ' + PersName[Pers(P)], 29), C_TEXT);
+  DTx(8, 328, 'Attitude : ', C_TEXT);
+  DTx(96, 328, AttName(DipOp) + ' (' + SignStr(DipOp) + ')', AttColor(DipOp));
+  If Rel^[P, H].War <> 0 Then DTx(8, 345, Fit(StatusText(P), 29), C_RED) Else DTx(8, 345, Fit(StatusText(P), 29), C_TEXT);
+  DTx(8, 362, Fit(PowerText(P), 29), C_DIM);
+  DTx(8, 379, Fit('Or : ' + IStr(Pl[P].Gold) + '   Villes : ' + IStr(Pl[P].NCity), 29), C_DIM);
+  { bulle }
+  HasDeal := (DipSc In [SC_PEACEOFF, SC_TRADE]) And (DipDl.N > 0);
+  If HasDeal Then By := 110 Else By := 126;
+  Bubble(DlgX + 264, DlgY + 30, DlgX + DlgW - 12, DlgY + By, DlgY + 58);
+  K := WrapAbs(DlgX + 276, DlgY + 37, 40, (By - 40) Div 16, DipChars, DipText, C_BLACK);
+  Y := By + 10;
+  If HasDeal Then
+  Begin
+    Sunken(264, Y, DlgW - 12, Y + 84, C_WHITE);
+    DTx(268, Y + 1, 'Il vous donne :', C_GREEN);
+    N := DealList(276, Y + 17, 1, 2, 20, False);
+    N := N + DealList(276, Y + 17 + N * 17, 2, 2 - N, 20, False);
+    DTx(446, Y + 1, 'Il demande :', C_RED);
+    N := DealList(454, Y + 17, 0, 3, 19, False);
+    Y := Y + 92;
+  End;
+  { reponses }
+  Case DipSc Of
+    SC_GREET :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~'#144'changer...', 4001, True);
+        If Rel^[P, H].War <> 0 Then DBtn(264, Y + 25, DlgW - 12, Y + 46, 'Proposer la ~paix...', 4003, True)
+        Else DBtn(264, Y + 25, DlgW - 12, Y + 46, 'D'#130'clarer la ~guerre', 4002, True);
+        DBtn(264, Y + 50, DlgW - 12, Y + 71, 'D'#130'claration d''~amiti'#130, 4004,
+          (Rel^[P, H].War = 0) And (Rel^[P, H].FriendT = 0));
+        DBtn(264, Y + 75, DlgW - 12, Y + 96, 'Alliance ~d'#130'fensive', 4005,
+          (Rel^[P, H].FriendT > 0) And (Rel^[P, H].DefT = 0));
+        DBtn(264, Y + 100, DlgW - 12, Y + 121, 'D'#130'~noncer', 4006, (Rel^[P, H].War = 0) And (Rel^[H, P].DenT = 0));
+        DBtn(264, Y + 125, DlgW - 12, Y + 146, 'Au ~revoir', 4007, True);
+      End;
+    SC_REPLY :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~Autre chose...', 4020, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, 'Au ~revoir', 4007, True);
+      End;
+    SC_MEET :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~Salutations ! Parlons un peu.', 4020, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, 'Au ~revoir', 4007, True);
+      End;
+    SC_WARDECL :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~Nous verrons bien !', 4007, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, 'Proposer la ~paix...', 4003, True);
+      End;
+    SC_WARRECV, SC_DEFEAT : DBtn(264, Y, DlgW - 12, Y + 21, '~Adieu', 4007, True);
+    SC_PEACEOFF, SC_TRADE :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~Accepter', 4010, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, '~Refuser', 4011, True);
+        DBtn(264, Y + 50, DlgW - 12, Y + 71, '~N'#130'gocier...', 4012, True);
+      End;
+    SC_FRIEND :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~Avec plaisir, soyons amis !', 4013, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, '~Non merci', 4011, True);
+      End;
+    SC_DEFPACT :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~Signons cette alliance !', 4014, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, '~Pas maintenant', 4011, True);
+      End;
+    SC_DENOUNCE :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~Comme vous voudrez.', 4007, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, '~Le d'#130'noncer '#133' mon tour', 4006, Rel^[H, P].DenT = 0);
+      End;
+    SC_DEMAND :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~Payer ' + IStr(DipArg) + ' pi'#138'ces d''or', 4015, Pl[H].Gold >= DipArg);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, '~Jamais !', 4016, True);
+      End;
+    SC_SETTLE :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, '~D'#130'sol'#130's, nous ferons attention.', 4017, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, 'Nous nous ~installons o'#151' nous voulons.', 4018, True);
+      End;
+    SC_TROOPS :
+      Begin
+        DBtn(264, Y, DlgW - 12, Y + 21, 'Nous allons les ~retirer.', 4017, True);
+        DBtn(264, Y + 25, DlgW - 12, Y + 46, 'Elles ~resteront l'#133'.', 4018, True);
+      End;
+  End;
+  { ce que l'IA pense du joueur }
+  If (DipSc <> SC_DEFEAT) And (DipSc <> SC_GREET) Or (Y + 150 < 288) Then
+  Begin
+    Sunken(264, 292, DlgW - 12, DlgH - 10, C_WHITE);
+    DTx(268, 293, Fit('Ce que pense ' + CivLeader[Pl[P].Civ] + ' de vous :', 42), C_TITLE);
+    N := 0;
+    For K := 0 To DrN - 1 Do
+    Begin
+      If N >= 5 Then Break;
+      If AbsI(DrV[K]) < 3 Then Continue;
+      DTx(272, 310 + N * 16, Fit(DrTx[K], 36), C_TEXT);
+      If DrV[K] > 0 Then DTxR(DlgW - 18, 310 + N * 16, SignStr(DrV[K]), C_GREEN)
+      Else DTxR(DlgW - 18, 310 + N * 16, SignStr(DrV[K]), C_RED);
+      Inc(N);
+    End;
+    If N = 0 Then DTx(272, 310, 'Rien de particulier.', C_DIM);
+  End;
+End;
+
+Procedure DrawDiploTrade;
+Var Px, Py, P, H, K, X, G, N : LongInt; S : String;
+Begin
+  P := DipWho; H := HumanP;
+  Px := DlgX + 12; Py := DlgY + 30;
+  PorFrameH(Px, Py, 176);
+  PorClipH := 176;
+  DrawPortrait(Px, Py, DipPorW, DipMood, DipTalking);
+  PorClipH := PORH;
+  Bubble(DlgX + 8, DlgY + 218, DlgX + 240, DlgY + DlgH - 10, -1);
+  K := WrapAbs(DlgX + 18, DlgY + 226, 27, 10, DipChars, DipText, C_BLACK);
+  { colonnes }
+  For G := 0 To 1 Do
+  Begin
+    X := 250 + G * 186;
+    If G = 0 Then DTxB(X, 28, 'Vous donnez', C_RED) Else DTxB(X, 28, 'Vous recevez', C_GREEN);
+    Sunken(X, 46, X + 176, 166, C_WHITE);
+    N := DealList(X + 4, 48, G, 7, 21, True);
+    If N = 0 Then DTx(X + 4, 48, '(rien)', C_DIM);
+    DBtn(X, 172, X + 85, 192, 'Or +10', 4200 + G * 20, Pl[H * (1 - G) + P * G].Gold >= 10);
+    DBtn(X + 91, 172, X + 176, 192, 'Or +50', 4201 + G * 20, Pl[H * (1 - G) + P * G].Gold >= 50);
+    DBtn(X, 196, X + 85, 216, 'Or/t +2', 4202 + G * 20, True);
+    DBtn(X + 91, 196, X + 176, 216, 'Luxe', 4203 + G * 20, True);
+    DBtn(X, 220, X + 85, 240, 'Passage', 4204 + G * 20, Rel^[P, H].War = 0);
+    DBtn(X + 91, 220, X + 176, 240, 'Ambassade', 4205 + G * 20, Rel^[P, H].War = 0);
+    DBtn(X, 244, X + 176, 264, 'Ville...', 4206 + G * 20, True);
+  End;
+  DTx(250, 272, 'Accords communs :', C_TITLE);
+  DBtn(250, 290, 336, 310, 'Paix', 4240, Rel^[P, H].War <> 0);
+  DBtn(342, 290, 428, 310, 'Alliance', 4241, Rel^[P, H].War = 0);
+  DBtn(436, 290, 522, 310, 'Recherche', 4242, Rel^[P, H].War = 0);
+  DBtn(528, 290, 612, 310, 'Amiti'#130, 4243, (Rel^[P, H].War = 0) And (Rel^[P, H].FriendT = 0));
+  N := DealList(254, 316, 2, 2, 40, True);
+  DTx(250, 346, Fit('Votre or : ' + IStr(Pl[H].Gold) + ' (' + SignStr(Pl[H].GoldRate) + '/t)   Le sien : ' +
+    IStr(Pl[P].Gold), 46), C_DIM);
+  DBtn(250, DlgH - 32, 330, DlgH - 10, '~Proposer', 4300, DipDl.N > 0);
+  DBtn(336, DlgH - 32, 484, DlgH - 10, '~Que voulez-vous ?', 4301, True);
+  DBtn(490, DlgH - 32, 552, DlgH - 10, '~Effacer', 4302, DipDl.N > 0);
+  DBtn(558, DlgH - 32, DlgW - 12, DlgH - 10, 'Retour', 4303, True);
+End;
+
+Procedure DrawCsScene; Forward;
+
+Procedure DrawDiplo;
+Var S : String;
+Begin
+  If DipWho >= MAXCIV Then
+  Begin
+    DrawCsScene;
+    Exit;
+  End;
+  S := CivLeader[Pl[DipWho].Civ] + ' - ' + PlName(DipWho);
+  If DipMode = 1 Then S := S + ' : '#130'change';
+  DlgFrame(S, 624, 404);
+  If DipMode = 1 Then DrawDiploTrade Else DrawDiploTalk;
 End;
 
 Procedure DrawCities;
@@ -11920,37 +16909,6 @@ Begin
   End;
   If N = 0 Then DTx(16, 54, 'Aucune ville.', C_DIM);
   DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
-End;
-
-Procedure DrawEnd;
-Var S : String; K : LongInt;
-Begin
-  DlgFrame('Fin de la partie', 460, 230);
-  If (Winner = HumanP) And (HumanP >= 0) Then
-  Begin
-    DTxB(16, 34, 'Victoire !', C_GREEN);
-    If WinKind = 1 Then S := 'Vous dominez le monde : votre empire est le seul '#133' garder sa capitale.'
-    Else S := 'Votre civilisation l''emporte aux points '#133' la fin des temps.';
-  End
-  Else If Winner >= 0 Then
-  Begin
-    DTxB(16, 34, 'D'#130'faite', C_RED);
-    S := PlName(Winner) + ' remporte la partie.';
-  End
-  Else
-  Begin
-    DTxB(16, 34, 'D'#130'faite', C_RED);
-    S := 'Votre civilisation a disparu de l''histoire.';
-  End;
-  K := Wrap(16, 58, 52, 3, S, C_TEXT);
-  If HumanP >= 0 Then
-  Begin
-    CalcScore(HumanP);
-    DTx(16, 116, 'Score : ' + IStr(Pl[HumanP].Score) + '   Tour : ' + IStr(Turn), C_TEXT);
-  End;
-  DBtn(16, DlgH - 34, 176, DlgH - 10, '~Nouvelle partie', B_NEWG, True);
-  DBtn(184, DlgH - 34, 314, DlgH - 10, 'Regarder', B_WATCH, True);
-  DBtn(322, DlgH - 34, DlgW - 14, DlgH - 10, '~Quitter', B_QUIT, True);
 End;
 
 { boite de texte (aide, touches, a propos, bientot) : LBuf, lignes separees par #10 }
@@ -12077,7 +17035,7 @@ End;
 { ==================================================================== }
 { Partie 25 : enregistrement, ordres, tour du joueur, minuterie          }
 { ==================================================================== }
-{ IMPERIUM.SAV : en-tete "IMP1", quatre emplacements (taille et
+{ IMPERIUM.SAV : en-tete "IMP2", quatre emplacements (taille et
   description de 60 caracteres), puis les donnees des emplacements les
   unes apres les autres, compressees par plages (RLE). Le fichier est a
   cote de l'executable ; si ce dossier est en lecture seule (CD), C:\.
@@ -12269,7 +17227,7 @@ Begin
   SavAlloc;
   If (SavRaw = Nil) Or (SavFile = Nil) Then Exit;
   N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
-  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('1')) Then Exit;
+  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('2')) Then Exit;
   For K := 0 To 3 Do
   Begin
     L := SavFile^[4 + K * 64 + 4];
@@ -12296,7 +17254,7 @@ Begin
   N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
   For K := 0 To SAVHDR - 1 Do Hdr[K] := 0;
   For K := 0 To 3 Do Begin Szs[K] := 0; Offs[K] := 0; End;
-  If (N >= SAVHDR) And (SavFile^[0] = Ord('I')) And (SavFile^[3] = Ord('1')) Then
+  If (N >= SAVHDR) And (SavFile^[0] = Ord('I')) And (SavFile^[3] = Ord('2')) Then
   Begin
     Move(SavFile^[0], Hdr[0], SAVHDR);
     Off := SAVHDR;
@@ -12307,7 +17265,7 @@ Begin
     End;
     If Off > N Then For K := 0 To 3 Do Szs[K] := 0;
   End;
-  Hdr[0] := Ord('I'); Hdr[1] := Ord('M'); Hdr[2] := Ord('P'); Hdr[3] := Ord('1');
+  Hdr[0] := Ord('I'); Hdr[1] := Ord('M'); Hdr[2] := Ord('P'); Hdr[3] := Ord('2');
   S := Fit(PlName(MaxI(0, HumanP)) + ' - tour ' + IStr(Turn) + ' - ' + YearStr(Turn) + ' - ' + SizeName[MapSize], 59);
   For K := 0 To 63 Do Hdr[4 + Slot * 64 + 4 + (K Mod 60)] := 0;
   WrL(LongInt(@Hdr) + 4 + Slot * 64, Zn);
@@ -12343,6 +17301,7 @@ End;
 Procedure AfterLoad;
 Var P : LongInt;
 Begin
+  DqN := 0;
   BuildNb;
   BuildRings;
   InitTechs;
@@ -12366,7 +17325,7 @@ Begin
   SavAlloc;
   If (SavRaw = Nil) Or (SavFile = Nil) Then Exit;
   N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
-  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('1')) Then Exit;
+  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('2')) Then Exit;
   Off := SAVHDR;
   For K := 0 To Slot - 1 Do Off := Off + RdL(LongInt(SavFile) + 4 + K * 64);
   Sz := RdL(LongInt(SavFile) + 4 + Slot * 64);
@@ -12867,8 +17826,9 @@ Begin
         LAdd('L''or paie l''entretien des b'#131'timents et des unit'#130's, et permet d''acheter une production. ');
         LAdd('Des barbares surgissent des campements dans les terres inexplor'#130'es. Les cit'#130's-'#144'tats sont ');
         LAdd('des peuples ind'#130'pendants.'#10#10);
-        LAdd('Victoire : par domination (garder la seule capitale d''origine) ou aux points '#133' la fin. ');
-        LAdd('Diplomatie, politiques, religion, grands personnages, commerce et autres victoires : bient'#147't.');
+        LAdd('Diplomatie (menu Civilisation) : parlez aux dirigeants, '#130'changez or, luxes, libre passage, ');
+        LAdd('pactes et villes ; offrez de l''or aux cit'#130's-'#144'tats. Victoires : domination, science (vaisseau ');
+        LAdd('spatial), culture, diplomatie (Congr'#138's mondial) ou score en 2050 (F9 : progression, F8 : merveilles).');
       End;
   Else
     Begin
@@ -12879,7 +17839,8 @@ Begin
       LAdd('R : route     I : am'#130'nagement     A : ouvrier automatique     E : explorer'#10);
       LAdd('U : am'#130'liorer     H : soigner     C : centrer     Suppr : dissoudre'#10);
       LAdd('+ et - : zoom     G : grille     Y : rendements     T : technologies'#10);
-      LAdd('F1 : aide     F2 : enregistrer     F3 : charger     F4 : empire     F5 : villes');
+      LAdd('F1 : aide     F2 : enregistrer     F3 : charger     F4 : empire     F5 : villes'#10);
+      LAdd('F6 : unit'#130's     F7 : dirigeants     F8 : merveilles     F9 : victoires');
     End;
   End;
 End;
@@ -12890,7 +17851,8 @@ Begin
   LAdd('Imperium'#10'Jeu original de strat'#130'gie 4X au tour par tour pour OS2-Zero.'#10#10);
   LAdd('Carte hexagonale g'#130'n'#130'r'#130'e (sept types de mondes), quinze civilisations, cit'#130's-'#144'tats, ');
   LAdd('barbares, 72 unit'#130's dessin'#130'es en escouades de figurines, navires gr'#130'ement'#130's, villes qui ');
-  LAdd('changent avec les '#138'res, intelligence artificielle.'#10#10);
+  LAdd('changent avec les '#138'res, intelligence artificielle, diplomatie avec des dirigeants anim'#130's qui ');
+  LAdd('parlent, 37 merveilles du monde dessin'#130'es et cinq victoires.'#10#10);
   LAdd('Sylvain Maltais (support@gladir.com)'#10'https://www.gladir.com/os2-0');
 End;
 
@@ -12899,10 +17861,828 @@ Begin
   LClr;
   LAdd(S + ' : cette partie du jeu arrive dans une prochaine version d''Imperium.'#10#10);
   LAdd('Les donn'#130'es sont d'#130'j'#133' pr'#130'vues dans la partie (politiques, religion, grands personnages, ');
-  LAdd('routes commerciales, influence aupr'#138's des cit'#130's-'#144'tats).');
+  LAdd('routes commerciales).');
 End;
 
 { ---- dessin de la boite ouverte ---- }
+
+{ ---- merveilles du monde : images dessinees, liste, annonce ----
+  Chaque merveille a une petite scene dessinee en unites de 64 x 48 (WbX,
+  WbY : coin, WSc : echelle 1 a 3) : ciel, sol, puis le monument (formes
+  pleines, contour noir aux grandes echelles). }
+
+Const
+  DK_WONDERS = 20; DK_WONNEW = 21; DK_VICT = 22;
+  WPAGE = 12;
+  NWOND = B_LASTWONDER - B_FIRSTWONDER + 1;
+
+
+Function WX(X : LongInt) : LongInt;
+Begin
+  WX := WbX + X * WSc;
+End;
+
+Function WY(Y : LongInt) : LongInt;
+Begin
+  WY := WbY + Y * WSc;
+End;
+
+{ rectangle plein en unites (bornes incluses) }
+Procedure WR(X1, Y1, X2, Y2, Cl : LongInt);
+Begin
+  Rect(WX(X1), WY(Y1), WX(X2 + 1) - 1, WY(Y2 + 1) - 1, Cl);
+End;
+
+Procedure WOR(X1, Y1, X2, Y2, Cl : LongInt);
+Begin
+  If WSc >= 2 Then Rect(WX(X1) - 1, WY(Y1) - 1, WX(X2 + 1), WY(Y2 + 1), C_BLACK);
+  WR(X1, Y1, X2, Y2, Cl);
+End;
+
+Procedure WT(X1, Y1, X2, Y2, X3, Y3, Cl : LongInt);
+Begin
+  Tri2(WX(X1), WY(Y1), WX(X2), WY(Y2), WX(X3), WY(Y3), Cl);
+End;
+
+Procedure WOT(X1, Y1, X2, Y2, X3, Y3, Cl : LongInt);
+Begin
+  If WSc >= 2 Then
+  Begin
+    OL := 1; OTri(WX(X1), WY(Y1), WX(X2), WY(Y2), WX(X3), WY(Y3), Cl); OL := 0;
+  End
+  Else WT(X1, Y1, X2, Y2, X3, Y3, Cl);
+End;
+
+Procedure WL(X1, Y1, X2, Y2, Cl : LongInt);
+Begin
+  ThickLine(WX(X1), WY(Y1), WX(X2), WY(Y2), WSc, Cl);
+End;
+
+Procedure WO(Cx, Cy, Rx, Ry, Cl : LongInt);
+Begin
+  If WSc >= 2 Then Oval(WX(Cx), WY(Cy), Rx * WSc + 1, Ry * WSc + 1, C_BLACK);
+  Oval(WX(Cx), WY(Cy), Rx * WSc, Ry * WSc, Cl);
+End;
+
+{ demi-ovale (coupole) : haut d'une ellipse }
+Procedure WDome(Cx, Cy, Rx, Ry, Cl : LongInt);
+Var Dy, W, R2 : LongInt;
+Begin
+  Rx := Rx * WSc; Ry := MaxI(1, Ry * WSc);
+  Cx := WX(Cx); Cy := WY(Cy);
+  For Dy := -Ry To 0 Do
+  Begin
+    W := Rx * ISqrt(Ry * Ry * 256 - Dy * Dy * 256) Div (Ry * 16);
+    If WSc >= 2 Then Rect(Cx - W - 1, Cy + Dy - 1, Cx + W + 1, Cy + Dy, C_BLACK);
+  End;
+  For Dy := -Ry To 0 Do
+  Begin
+    W := Rx * ISqrt(Ry * Ry * 256 - Dy * Dy * 256) Div (Ry * 16);
+    R2 := W Div 3;
+    Rect(Cx - W, Cy + Dy, Cx + W, Cy + Dy, Cl);
+    If W > 2 Then Rect(Cx - W + 1, Cy + Dy, Cx - W + R2 Div 2 + 1, Cy + Dy, CR(R_WHITE, 7));
+  End;
+End;
+
+Procedure WCol(X, Y1, Y2, Cl : LongInt);
+Begin
+  WOR(X, Y1, X + 1, Y2, Cl);
+End;
+
+{ fond : ciel (jour, soir ou espace) et sol }
+Procedure WSky(Kind, GroundR : LongInt);
+Begin
+  Case Kind Of
+    0 : VGrad(WX(0), WY(0), WX(64) - 1, WY(36), R_CYAN, 4, 7);
+    1 : VGrad(WX(0), WY(0), WX(64) - 1, WY(36), R_ORANGE, 3, 7);
+    2 : Begin
+          Rect(WX(0), WY(0), WX(64) - 1, WY(48) - 1, CR(R_BLACK, 1));
+          Stars(WX(0), WY(0), WX(64) - 1, WY(48) - 1, 18 * WSc, 77);
+        End;
+  End;
+  If GroundR >= 0 Then VGrad(WX(0), WY(36), WX(64) - 1, WY(48) - 1, GroundR, 5, 3);
+End;
+
+Procedure WSun(X, Y : LongInt);
+Begin
+  Disc(WX(X), WY(Y), 3 * WSc, CR(R_GOLD, 7));
+  Disc(WX(X), WY(Y), 2 * WSc, C_YELLOW);
+End;
+
+Procedure WCloud(X, Y : LongInt);
+Begin
+  Oval(WX(X), WY(Y), 5 * WSc, 2 * WSc, CR(R_WHITE, 7));
+  Oval(WX(X + 3), WY(Y - 1), 3 * WSc, 2 * WSc, CR(R_WHITE, 7));
+End;
+
+Procedure WWater(Y : LongInt);
+Var K : LongInt;
+Begin
+  VGrad(WX(0), WY(Y), WX(64) - 1, WY(48) - 1, R_OCEAN, 5, 3);
+  For K := 0 To 6 Do
+    WL(K * 10 + 2, Y + 3 + (K Mod 3) * 3, K * 10 + 6, Y + 3 + (K Mod 3) * 3, CR(R_COAST, 7));
+End;
+
+{ temple a colonnes et fronton }
+Procedure WTemple(X1, X2, Y1, Y2, NCol, Cl : LongInt);
+Var K, W : LongInt;
+Begin
+  WOR(X1 - 2, Y2, X2 + 2, Y2 + 2, CR(R_WHITE, 5));
+  WOR(X1 - 1, Y1, X2 + 1, Y1 + 2, Cl);
+  W := (X2 - X1) Div MaxI(1, NCol - 1);
+  For K := 0 To NCol - 1 Do WCol(X1 + K * W - 1, Y1 + 3, Y2 - 1, CR(R_WHITE, 6));
+  WOT(X1 - 3, Y1, X2 + 3, Y1, (X1 + X2) Div 2, Y1 - 6, Cl);
+End;
+
+{ personnage-statue stylise (tete, corps, bras) }
+Procedure WStatue(Cx, Y, H, Rm, Arm : LongInt);
+Begin
+  WOR(Cx - 4, Y + H - 4, Cx + 4, Y + H, CR(R_ROCK, 4));                    { socle }
+  WOT(Cx - 4, Y + H - 4, Cx + 4, Y + H - 4, Cx, Y + 6, CR(Rm, 4));         { toge }
+  WO(Cx, Y + 4, 2, 2, CR(Rm, 5));                                          { tete }
+  Case Arm Of
+    0 : Begin WL(Cx + 2, Y + 9, Cx + 5, Y, CR(Rm, 5)); WO(Cx + 5, Y - 1, 1, 2, C_YELLOW); End;  { flambeau }
+    1 : Begin WL(Cx - 2, Y + 9, Cx - 9, Y + 8, CR(Rm, 5)); WL(Cx + 2, Y + 9, Cx + 9, Y + 8, CR(Rm, 5)); End;
+    2 : WL(Cx + 2, Y + 10, Cx + 6, Y + 14, CR(Rm, 5));
+  End;
+End;
+
+Procedure WMinaret(X, Y1, Y2, Cl : LongInt);
+Begin
+  WOR(X, Y1, X + 1, Y2, Cl);
+  WOT(X - 1, Y1, X + 2, Y1, X, Y1 - 4, Cl);
+End;
+
+Procedure WPagodaRoof(Cx, Y, W, Cl : LongInt);
+Begin
+  WOT(Cx - W - 2, Y + 3, Cx + W + 2, Y + 3, Cx, Y - 2, Cl);
+  WL(Cx - W - 3, Y + 3, Cx - W - 1, Y + 1, Cl);
+  WL(Cx + W + 3, Y + 3, Cx + W + 1, Y + 1, Cl);
+End;
+
+Procedure WOnion(Cx, Y, R, Cl : LongInt);
+Begin
+  WO(Cx, Y, R, R, Cl);
+  WOT(Cx - R + 1, Y - R + 1, Cx + R - 1, Y - R + 1, Cx, Y - R - 3, Cl);
+End;
+
+Procedure WonderPic(X, Y, B, Sc : LongInt);
+Var K, J, Ws : LongInt;
+Begin
+  WbX := X; WbY := Y; WSc := Sc;
+  SetClip(X, Y, X + 64 * Sc - 1, Y + 48 * Sc - 1);
+  OL := 0;
+  Case B Of
+    52 : Begin { pyramides }
+           WSky(1, R_SAND); WSun(50, 9);
+           WOT(4, 40, 30, 40, 17, 18, CR(R_SAND, 6)); WT(17, 18, 30, 40, 20, 40, CR(R_SAND, 4));
+           WOT(24, 40, 60, 40, 42, 12, CR(R_SAND, 6)); WT(42, 12, 60, 40, 47, 40, CR(R_SAND, 4));
+           For K := 1 To 5 Do WL(42 - K * 3, 12 + K * 5, 42 + K * 3, 12 + K * 5, CR(R_SAND, 3));
+         End;
+    53 : Begin { cercle de pierres }
+           WSky(0, R_GRASS); WCloud(14, 8);
+           For K := 0 To 4 Do
+           Begin
+             J := 6 + K * 12;
+             WOR(J, 24 + Abs(2 - K), J + 2, 39, CR(R_ROCK, 5)); WOR(J + 6, 24 + Abs(2 - K), J + 8, 39, CR(R_ROCK, 4));
+             WOR(J - 1, 21 + Abs(2 - K), J + 9, 23 + Abs(2 - K), CR(R_ROCK, 6));
+           End;
+         End;
+    54, 80 : Begin { bibliotheque, galerie : grand edifice a colonnes }
+           WSky(0, R_PLAINS); WCloud(48, 7);
+           If B = 54 Then WTemple(10, 54, 18, 38, 7, CR(R_WHITE, 6))
+           Else
+           Begin
+             WOR(4, 16, 60, 38, CR(R_SAND, 6));
+             For K := 0 To 8 Do WOR(6 + K * 6, 22, 8 + K * 6, 37, CR(R_WHITE, 6));
+             WOR(2, 13, 62, 16, CR(R_ROOF, 4));
+           End;
+           If B = 54 Then For K := 0 To 2 Do WOR(26 + K * 5, 30, 28 + K * 5, 37, CR(R_WHEAT, 6));
+         End;
+    55 : Begin { jardins suspendus }
+           WSky(1, R_SAND); WSun(52, 8);
+           For K := 0 To 3 Do
+           Begin
+             WOR(8 + K * 6, 38 - K * 7, 56 - K * 6, 41 - K * 7, CR(R_SAND, 5 - K Mod 2));
+             For J := 0 To 5 - K Do WO(11 + K * 6 + J * 8, 37 - K * 7, 3, 2, CR(R_FOLI, 4 + J Mod 2));
+           End;
+           WL(32, 10, 32, 38, CR(R_CYAN, 6));
+         End;
+    56 : Begin { colosse sur le port }
+           WSky(0, -1); WWater(36); WSun(10, 8);
+           WOR(4, 36, 20, 40, CR(R_ROCK, 4)); WOR(44, 36, 60, 40, CR(R_ROCK, 4));
+           WL(18, 36, 28, 22, CR(R_ORANGE, 4)); WL(46, 36, 36, 22, CR(R_ORANGE, 4));
+           WOT(26, 24, 38, 24, 32, 10, CR(R_ORANGE, 5));
+           WO(32, 8, 3, 3, CR(R_ORANGE, 5));
+           WL(36, 14, 44, 4, CR(R_ORANGE, 5)); WO(44, 3, 1, 2, C_YELLOW);
+         End;
+    57 : Begin { grand phare }
+           WSky(1, -1); WWater(36);
+           WOR(18, 30, 46, 40, CR(R_WHITE, 5));
+           WOR(23, 16, 41, 30, CR(R_WHITE, 6));
+           WOR(27, 6, 37, 16, CR(R_WHITE, 7));
+           WO(32, 4, 3, 3, C_YELLOW);
+           If (Tick Div 8) Mod 2 = 0 Then Begin WL(35, 4, 62, 0, CR(R_GOLD, 7)); WL(29, 4, 2, 0, CR(R_GOLD, 7)); End;
+         End;
+    58 : Begin { grande muraille }
+           WSky(0, R_GRASS); WCloud(46, 6);
+           WOT(0, 40, 26, 40, 12, 18, CR(R_GRASS, 3)); WOT(22, 40, 64, 40, 44, 14, CR(R_GRASS, 4));
+           For K := 0 To 15 Do
+           Begin
+             J := 30 - Abs(K * 4 - 26) Div 2 - (K Mod 3);
+             WOR(K * 4, J, K * 4 + 3, J + 5, CR(R_ROCK, 5));
+             If K Mod 2 = 0 Then WR(K * 4, J - 2, K * 4 + 1, J - 1, CR(R_ROCK, 5));
+           End;
+           WOR(28, 18, 34, 26, CR(R_ROCK, 4)); WOT(27, 18, 35, 18, 31, 14, CR(R_ROOF, 3));
+         End;
+    59 : Begin { cathedrale gothique }
+           WSky(0, R_ROCK); WCloud(10, 6);
+           WOR(12, 14, 22, 40, CR(R_ROCK, 5)); WOR(42, 14, 52, 40, CR(R_ROCK, 5));
+           WOR(22, 22, 42, 40, CR(R_ROCK, 6));
+           WOT(21, 22, 43, 22, 32, 12, CR(R_ROCK, 6));
+           WO(32, 27, 4, 4, CR(R_BLUE, 5)); WO(32, 27, 2, 2, CR(R_RED, 5));
+           WOT(28, 40, 36, 40, 32, 32, CR(R_WOOD, 2));
+           For K := 0 To 1 Do Begin WOR(14 + K * 30, 18, 15 + K * 30, 24, CR(R_BLUE, 3)); WOR(19 + K * 30, 18, 20 + K * 30, 24, CR(R_BLUE, 3)); End;
+         End;
+    60 : Begin { cite des montagnes }
+           WSky(0, R_GRASS); WCloud(50, 10);
+           WOT(-4, 44, 40, 44, 20, 6, CR(R_ROCK, 4)); WOT(20, 44, 68, 44, 46, 14, CR(R_ROCK, 5));
+           For K := 0 To 4 Do WOR(14 + K * 2, 30 + K * 2, 52 - K * 2, 31 + K * 2, CR(R_GRASS, 4 + K Mod 2));
+           For K := 0 To 3 Do WOR(20 + K * 7, 25, 24 + K * 7, 29, CR(R_ROCK, 6));
+         End;
+    61, 72 : Begin { coupole et minarets }
+           If B = 61 Then WSky(1, R_GREEN) Else WSky(0, R_SAND);
+           If B = 61 Then Begin K := CR(R_WHITE, 7); J := CR(R_WHITE, 5); End Else Begin K := CR(R_PINK, 5); J := CR(R_RED, 4); End;
+           WOR(16, 26, 48, 40, J);
+           WDome(32, 26, 11, 13, K);
+           WMinaret(6, 14, 40, K); WMinaret(56, 14, 40, K);
+           If B = 72 Then Begin WMinaret(12, 20, 40, K); WMinaret(50, 20, 40, K); End;
+           WOR(28, 30, 36, 40, CR(R_WOOD, 2));
+           If B = 61 Then WWater(42);
+         End;
+    62 : Begin { tour de fer }
+           WSky(1, R_GRASS);
+           WL(14, 42, 30, 6, CR(R_STEEL, 3)); WL(50, 42, 34, 6, CR(R_STEEL, 3));
+           WL(20, 42, 31, 8, CR(R_STEEL, 4)); WL(44, 42, 33, 8, CR(R_STEEL, 4));
+           WOR(19, 28, 45, 29, CR(R_STEEL, 4)); WOR(25, 18, 39, 19, CR(R_STEEL, 4));
+           For K := 0 To 5 Do WL(16 + K * 2, 40 - K * 6, 48 - K * 2, 40 - K * 6, CR(R_STEEL, 2));
+           WL(32, 6, 32, 0, CR(R_STEEL, 5));
+         End;
+    63, 83 : Begin { statue au flambeau, statue aux bras ouverts }
+           If B = 63 Then Begin WSky(0, -1); WWater(38); WOR(22, 34, 42, 40, CR(R_ROCK, 5)); WStatue(32, 6, 28, R_GREEN, 0); End
+           Else Begin WSky(1, -1); WOT(-6, 48, 70, 48, 32, 28, CR(R_JUNGLE, 3)); WStatue(32, 8, 24, R_WHITE, 1); End;
+         End;
+    64 : Begin { tour de l'horloge }
+           WSky(0, R_ROCK); WCloud(50, 8);
+           WOR(26, 12, 38, 42, CR(R_SAND, 5));
+           WO(32, 18, 4, 4, CR(R_WHITE, 7));
+           WL(32, 18, 32, 15, C_BLACK); WL(32, 18, 34, 19, C_BLACK);
+           WOT(25, 12, 39, 12, 32, 2, CR(R_STEEL, 3));
+           For K := 0 To 3 Do WOR(28, 26 + K * 4, 36, 27 + K * 4, CR(R_SAND, 3));
+           WOR(4, 30, 26, 42, CR(R_SAND, 4)); WOR(38, 30, 60, 42, CR(R_SAND, 4));
+         End;
+    65, 77 : Begin { theatre }
+           WSky(1, R_DIRT);
+           If B = 65 Then
+           Begin
+             WOR(8, 14, 56, 42, CR(R_PURPLE, 3));
+             WOR(10, 16, 54, 24, CR(R_RED, 5));
+             For K := 0 To 10 Do If ((K + Tick Div 6) Mod 2) = 0 Then WR(11 + K * 4, 15, 12 + K * 4, 15, C_YELLOW) Else WR(11 + K * 4, 25, 12 + K * 4, 25, C_YELLOW);
+             For K := 0 To 2 Do WOR(16 + K * 12, 30, 24 + K * 12, 42, CR(R_GOLD, 5));
+           End
+           Else
+           Begin
+             WO(32, 30, 26, 12, CR(R_WOOD, 4)); WO(32, 30, 18, 8, CR(R_DIRT, 3));
+             WOR(6, 18, 58, 30, CR(R_WHITE, 6));
+             For K := 0 To 8 Do WOR(8 + K * 6, 18, 8 + K * 6, 30, CR(R_WOOD, 2));
+             WOT(4, 18, 60, 18, 32, 10, CR(R_WHEAT, 4));
+           End;
+         End;
+    66, 87 : Begin { satellite, station spatiale }
+           WSky(2, -1);
+           WO(10, 44, 16, 10, CR(R_OCEAN, 5)); WO(6, 42, 6, 3, CR(R_GREEN, 4));
+           If B = 66 Then
+           Begin
+             WOR(26, 18, 40, 26, CR(R_STEEL, 6));
+             WOR(10, 20, 24, 24, CR(R_BLUE, 4)); WOR(42, 20, 56, 24, CR(R_BLUE, 4));
+             WO(33, 16, 4, 2, CR(R_STEEL, 3));
+           End
+           Else
+           Begin
+             WOR(20, 20, 46, 24, CR(R_STEEL, 6)); WOR(30, 14, 34, 32, CR(R_STEEL, 5));
+             For K := 0 To 1 Do Begin WOR(8 + K * 40, 10, 16 + K * 40, 34, CR(R_BLUE, 4)); WL(16 + K * 32, 22, 20 + K * 26, 22, CR(R_STEEL, 4)); End;
+           End;
+           If (Tick Div 10) Mod 2 = 0 Then Pix(WX(33), WY(13), C_RED);
+         End;
+    67 : Begin WSky(0, R_PLAINS); WCloud(12, 8); WTemple(8, 56, 16, 38, 9, CR(R_WHITE, 6)); WOR(30, 24, 34, 37, CR(R_GOLD, 5)); End;
+    68 : Begin { mausolee : colonnes et toit en gradins }
+           WSky(1, R_SAND);
+           WOR(14, 30, 50, 40, CR(R_WHITE, 5));
+           For K := 0 To 5 Do WCol(16 + K * 6, 18, 29, CR(R_WHITE, 7));
+           For K := 0 To 3 Do WOR(14 + K * 4, 14 - K * 2, 50 - K * 4, 17 - K * 2, CR(R_SAND, 6 - K Mod 2));
+           WOR(30, 2, 34, 7, CR(R_GOLD, 5));
+         End;
+    69 : Begin { statue assise }
+           WSky(0, R_PLAINS);
+           WTemple(10, 54, 10, 40, 2, CR(R_WHITE, 6));
+           WOR(24, 30, 40, 38, CR(R_GOLD, 4)); WOT(26, 30, 38, 30, 32, 14, CR(R_GOLD, 6)); WO(32, 13, 3, 3, CR(R_GOLD, 6));
+           WL(38, 22, 42, 30, CR(R_GOLD, 6));
+         End;
+    70 : Begin { oracle : temple sur la falaise, fumees }
+           WSky(1, -1);
+           WOT(-4, 48, 50, 48, 18, 22, CR(R_ROCK, 4)); WOR(0, 40, 64, 47, CR(R_ROCK, 3));
+           WTemple(8, 28, 14, 24, 4, CR(R_WHITE, 6));
+           For K := 0 To 2 Do WO(38 + K * 6, 16 - K * 4 - (Tick Div 9) Mod 3, 3 + K, 2, CR(R_WHITE, 5));
+         End;
+    71 : Begin { armee de terre cuite }
+           WSky(0, R_DIRT);
+           For J := 0 To 2 Do
+             For K := 0 To 6 Do
+             Begin
+               Ws := 6 + K * 8 + J * 2;
+               WOR(Ws, 22 + J * 7, Ws + 3, 27 + J * 7, CR(R_ORANGE, 3 + J));
+               WO(Ws + 1, 20 + J * 7, 1, 1, CR(R_ORANGE, 4 + J));
+             End;
+         End;
+    73 : Begin { pyramide a degres }
+           WSky(0, R_JUNGLE);
+           For K := 0 To 4 Do WOR(8 + K * 5, 38 - K * 5, 56 - K * 5, 42 - K * 5, CR(R_ROCK, 4 + K Mod 2));
+           WOR(29, 10, 35, 41, CR(R_ROCK, 6));
+           WOR(27, 8, 37, 14, CR(R_ROCK, 5)); WOR(30, 10, 34, 14, C_BLACK);
+           WO(8, 30, 5, 6, CR(R_JUNGLE, 4)); WO(58, 30, 5, 6, CR(R_JUNGLE, 4));
+         End;
+    74 : Begin { temple aux tours en bouton de lotus }
+           WSky(1, -1); WWater(38);
+           WOR(8, 28, 56, 38, CR(R_SAND, 4));
+           For K := 0 To 4 Do
+           Begin
+             J := 12 + K * 10; Ws := 14 + Abs(2 - K) * 4;
+             WO(J, Ws + 6, 3, 8, CR(R_SAND, 5)); WOT(J - 2, Ws, J + 2, Ws, J, Ws - 6, CR(R_SAND, 5));
+           End;
+         End;
+    75 : Begin { palais aux arcades }
+           WSky(1, R_SAND);
+           WOR(4, 18, 60, 40, CR(R_ORANGE, 4));
+           For K := 0 To 6 Do Begin WOR(7 + K * 8, 28, 11 + K * 8, 40, CR(R_DIRT, 2)); WO(9 + K * 8, 28, 2, 2, CR(R_DIRT, 2)); End;
+           WOR(26, 8, 38, 18, CR(R_ORANGE, 5));
+           For K := 0 To 6 Do WR(5 + K * 8, 16, 7 + K * 8, 17, CR(R_ORANGE, 5));
+         End;
+    76 : Begin { observatoire }
+           WSky(2, R_GRASS);
+           WOR(18, 26, 46, 40, CR(R_WHITE, 5));
+           WDome(32, 26, 12, 12, CR(R_STEEL, 5));
+           WL(32, 20, 46, 8, CR(R_STEEL, 3)); WOR(30, 18, 34, 20, C_BLACK);
+           WO(52, 8, 2, 2, CR(R_WHITE, 7));
+         End;
+    78 : Begin { forteresse aux bulbes }
+           WSky(0, R_TUNDRA); WCloud(54, 6);
+           WOR(2, 28, 62, 40, CR(R_RED, 3));
+           For K := 0 To 9 Do WR(3 + K * 6, 26, 5 + K * 6, 27, CR(R_RED, 3));
+           WOR(26, 18, 38, 28, CR(R_WHITE, 6)); WOnion(32, 14, 5, CR(R_GOLD, 6));
+           WOR(12, 20, 18, 28, CR(R_RED, 4)); WOnion(15, 17, 3, CR(R_GREEN, 5));
+           WOR(46, 20, 52, 28, CR(R_RED, 4)); WOnion(49, 17, 3, CR(R_BLUE, 5));
+         End;
+    79 : Begin { cite interdite }
+           WSky(1, R_ROCK);
+           WOR(10, 32, 54, 40, CR(R_RED, 4));
+           WPagodaRoof(32, 28, 24, CR(R_GOLD, 5));
+           WOR(16, 20, 48, 28, CR(R_RED, 5));
+           WPagodaRoof(32, 16, 18, CR(R_GOLD, 6));
+           For K := 0 To 4 Do WR(18 + K * 7, 34, 20 + K * 7, 40, CR(R_RED, 2));
+         End;
+    81 : Begin { porte monumentale }
+           WSky(0, R_ROCK);
+           WOR(6, 16, 58, 20, CR(R_SAND, 6));
+           For K := 0 To 5 Do WOR(8 + K * 9, 21, 12 + K * 9, 40, CR(R_SAND, 5));
+           WOR(26, 10, 38, 15, CR(R_STEEL, 3)); WO(32, 8, 3, 2, CR(R_STEEL, 3));
+         End;
+    82 : Begin { chateau sur la colline }
+           WSky(0, -1); WOT(-8, 48, 72, 48, 32, 22, CR(R_FOLI, 4));
+           WOR(20, 16, 44, 34, CR(R_WHITE, 7));
+           For K := 0 To 2 Do
+           Begin
+             J := 18 + K * 12;
+             WOR(J, 8 + (K Mod 2) * 4, J + 4, 26, CR(R_WHITE, 6));
+             WOT(J - 1, 8 + (K Mod 2) * 4, J + 5, 8 + (K Mod 2) * 4, J + 2, 1 + (K Mod 2) * 4, CR(R_BLUE, 4));
+           End;
+           For K := 0 To 3 Do WR(23 + K * 5, 20, 24 + K * 5, 22, CR(R_BLUE, 2));
+         End;
+    84 : Begin { opera aux coques }
+           WSky(1, -1); WWater(36);
+           WOR(6, 32, 58, 36, CR(R_SAND, 5));
+           WOT(10, 32, 26, 32, 22, 12, CR(R_WHITE, 7)); WOT(22, 32, 40, 32, 36, 8, CR(R_WHITE, 7));
+           WOT(36, 32, 54, 32, 50, 14, CR(R_WHITE, 6));
+         End;
+    85 : Begin { pentagone vu d'en haut }
+           WSky(0, R_GRASS);
+           PtClr;
+           For K := 0 To 4 Do Pt(WX(32) + ICos(K * 205 - 256) * 20 * WSc Div 16384, WY(26) + ISin(K * 205 - 256) * 16 * WSc Div 16384);
+           If WSc >= 2 Then OL := 1;
+           OPoly(CR(R_ROCK, 6)); OL := 0;
+           PtClr;
+           For K := 0 To 4 Do Pt(WX(32) + ICos(K * 205 - 256) * 9 * WSc Div 16384, WY(26) + ISin(K * 205 - 256) * 7 * WSc Div 16384);
+           PolyFill(CR(R_GRASS, 4));
+         End;
+    86 : Begin { reseau mondial : globe et liaisons }
+           WSky(2, -1);
+           WO(32, 24, 16, 16, CR(R_OCEAN, 5));
+           WO(26, 18, 6, 5, CR(R_GREEN, 4)); WO(38, 30, 5, 6, CR(R_GREEN, 4));
+           For K := 0 To 5 Do
+             WL(32 + ICos(K * 170 + Tick * 4) * 18 Div 16384, 24 + ISin(K * 170 + Tick * 4) * 18 Div 16384,
+                32 + ICos(K * 170 + 400 + Tick * 4) * 18 Div 16384, 24 + ISin(K * 170 + 400 + Tick * 4) * 18 Div 16384, C_CYAN);
+         End;
+    88 : Begin { grand collisionneur : anneau et faisceaux }
+           WSky(0, R_GRASS);
+           WO(32, 36, 26, 8, CR(R_STEEL, 5)); WO(32, 36, 22, 5, CR(R_GRASS, 4));
+           K := (Tick * 16) Mod 1024;
+           Disc(WX(32) + ICos(K) * 24 * WSc Div 16384, WY(36) + ISin(K) * 6 * WSc Div 16384, WSc + 1, C_YELLOW);
+           Disc(WX(32) - ICos(K) * 24 * WSc Div 16384, WY(36) - ISin(K) * 6 * WSc Div 16384, WSc + 1, C_CYAN);
+           WOR(44, 14, 58, 30, CR(R_WHITE, 6)); WOR(46, 18, 56, 20, CR(R_BLUE, 4));
+         End;
+  Else
+    Begin
+      WSky(0, R_GRASS);
+      WTemple(16, 48, 18, 38, 5, CR(R_WHITE, 6));
+    End;
+  End;
+  NoClip;
+  If Sc >= 2 Then Frame2(X - 1, Y - 1, X + 64 * Sc, Y + 48 * Sc, C_BLACK);
+End;
+
+{ texte des effets d'un batiment, d'apres ses tables }
+Function BldEffects(B : LongInt) : String;
+Var S : String;
+  Procedure Add(V : LongInt; N : String; Pc : Boolean);
+  Begin
+    If V = 0 Then Exit;
+    If S <> '' Then S := S + ', ';
+    S := S + '+' + IStr(V);
+    If Pc Then S := S + ' %';
+    S := S + ' ' + N;
+  End;
+Begin
+  S := '';
+  Add(BYield[B, 0], 'nourriture', False); Add(BYield[B, 1], 'production', False);
+  Add(BYield[B, 2], 'or', False); Add(BYield[B, 3], 'science', False);
+  Add(BYield[B, 4], 'culture', False); Add(BYield[B, 5], 'foi', False);
+  Add(BYield[B, 6], 'bonheur', False);
+  Add(BPct[B, BPC_PROD], 'production', True); Add(BPct[B, BPC_GOLD], 'or', True);
+  Add(BPct[B, BPC_SCI], 'science', True); Add(BPct[B, BPC_CULT], 'culture', True);
+  If BPct[B, BPC_DEF] > 0 Then Add(BPct[B, BPC_DEF] Div 10, 'd'#130'fense', False);
+  Add(BPct[B, BPC_HP], 'PV de la ville', False); Add(BPct[B, BPC_XP], 'exp'#130'rience', True);
+  If B = 56 Then S := S + ', +1 or par case d''eau';
+  If S = '' Then S := 'aucun effet direct';
+  BldEffects := S;
+End;
+
+{ etat d'une merveille vu par le joueur P }
+Function WonderState(B, P : LongInt; Var Cl : LongInt) : String;
+Var Cn, K : LongInt;
+Begin
+  Cn := BldOwner[B];
+  If Cn >= 0 Then
+  Begin
+    If C^[Cn].Own = P Then Cl := C_GREEN Else Cl := C_RED;
+    If (P >= 0) And (C^[Cn].Own <> P) And (Rel^[P, C^[Cn].Own].Met = 0) Then WonderState := 'Achev'#130'e (civilisation inconnue)'
+    Else WonderState := C^[Cn].Name + ' (' + PlName(C^[Cn].Own) + ')';
+    Exit;
+  End;
+  If Cn = -2 Then
+  Begin
+    Cl := C_DIM; WonderState := 'D'#130'truite'; Exit;
+  End;
+  If P >= 0 Then
+    For K := 0 To NC - 1 Do
+      If (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].BuildK = BK_BLD) And (C^[K].BuildI = B) Then
+      Begin
+        Cl := C_GOLD; WonderState := 'En chantier : ' + C^[K].Name; Exit;
+      End;
+  If (P >= 0) And HasTech(P, BTech[B]) Then Begin Cl := C_TEXT; WonderState := 'Disponible'; End
+  Else Begin Cl := C_DIM; WonderState := 'Requiert : ' + TechName[BTech[B]]; End;
+End;
+
+Procedure DrawWonders;
+Var K, B, X, Y, Cl, P, N, Mine, Done : LongInt; S : String;
+Begin
+  DlgFrame('Merveilles du monde', 620, 404);
+  P := HumanP;
+  Mine := 0; Done := 0;
+  For B := B_FIRSTWONDER To B_LASTWONDER Do
+    If BldOwner[B] >= 0 Then
+    Begin
+      Inc(Done);
+      If C^[BldOwner[B]].Own = P Then Inc(Mine);
+    End;
+  DTx(14, 30, IStr(Done) + ' merveilles achev'#130'es sur ' + IStr(NWOND) + ', dont ' + IStr(Mine) + ' '#133' vous.', C_TEXT);
+  DTx(DlgW - 110, 30, 'Page ' + IStr(DlgPage + 1) + ' / ' + IStr((NWOND + WPAGE - 1) Div WPAGE), C_DIM);
+  { vignettes : 4 colonnes x 3 rangees }
+  For K := 0 To WPAGE - 1 Do
+  Begin
+    B := B_FIRSTWONDER + DlgPage * WPAGE + K;
+    If B > B_LASTWONDER Then Break;
+    X := 12 + (K Mod 4) * 150; Y := 46 + (K Div 4) * 81;
+    If B = WonSel Then Rect(DlgX + X - 2, DlgY + Y - 2, DlgX + X + 145, DlgY + Y + 78, C_GOLD);
+    Sunken(X, Y, X + 143, Y + 76, C_PAPER);
+    WonderPic(DlgX + X + 4, DlgY + Y + 4, B, 1);
+    DTx(X + 72, Y + 4, Fit(EraName[TechEra[BTech[B]]], 9), C_DIM);
+    S := WonderState(B, P, Cl);
+    If (BldOwner[B] >= 0) And (P >= 0) And (C^[BldOwner[B]].Own <> P) And (Rel^[P, C^[BldOwner[B]].Own].Met = 0) Then DTx(X + 72, Y + 22, 'Inconnue', Cl)
+    Else If BldOwner[B] >= 0 Then DTx(X + 72, Y + 22, Fit(PlName(C^[BldOwner[B]].Own), 9), Cl)
+    Else If Cl = C_GOLD Then DTx(X + 72, Y + 22, 'Chantier', Cl)
+    Else If Cl = C_TEXT Then DTx(X + 72, Y + 22, 'Libre', Cl)
+    Else DTx(X + 72, Y + 22, Fit(TechName[BTech[B]], 9), Cl);
+    DTx(X + 4, Y + 56, Fit(BName[B], 17), C_TITLE);
+    BtAdd(X, Y, X + 143, Y + 76, B_LIST + B);
+  End;
+  { detail de la merveille choisie }
+  B := WonSel;
+  If (B < B_FIRSTWONDER) Or (B > B_LASTWONDER) Then B := B_FIRSTWONDER;
+  Y := 292;
+  Sunken(10, Y, DlgW - 12, DlgH - 38, C_PAPER);
+  WonderPic(DlgX + 16, DlgY + Y + 6, B, 1);
+  DTxB(88, Y + 4, BName[B], C_TITLE);
+  DTx(88, Y + 20, EraName[TechEra[BTech[B]]] + ' ; ' + TechName[BTech[B]] + ' ; co'#150't ' + IStr(BCost[B]), C_DIM);
+  S := WonderState(B, P, Cl);
+  DTx(88, Y + 36, Fit(S, 62), Cl);
+  DTx(88, Y + 52, Fit('Effets : ' + BldEffects(B) + '.', 64), C_TEXT);
+  DBtn(10, DlgH - 32, 130, DlgH - 10, '< Pr'#130'c'#130'dente', B_PREV, DlgPage > 0);
+  DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, (DlgPage + 1) * WPAGE < NWOND);
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+Procedure WondersClick(B : LongInt);
+Begin
+  If (B = B_PREV) And (DlgPage > 0) Then Dec(DlgPage);
+  If (B = B_NEXT) And ((DlgPage + 1) * WPAGE < NWOND) Then Inc(DlgPage);
+  If (B >= B_LIST + B_FIRSTWONDER) And (B <= B_LIST + B_LASTWONDER) Then Begin WonSel := B - B_LIST; PlaySnd(SN_CLICK); End;
+End;
+
+{ annonce d'une merveille achevee (file d'attente, montree au joueur) }
+Procedure WonderQueue(B, P : LongInt);
+Begin
+  If (HumanP < 0) Or (TestMode <> 0) Then Exit;
+  If (P <> HumanP) And (Rel^[HumanP, P].Met = 0) Then Exit;
+  If WonQN < 8 Then Begin WonQ[WonQN] := B + 1000 * P; Inc(WonQN); End;
+End;
+
+Procedure WonderNext;
+Var K : LongInt;
+Begin
+  If WonQN <= 0 Then Exit;
+  WonNew := WonQ[0] Mod 1000; WonNewP := WonQ[0] Div 1000;
+  For K := 1 To WonQN - 1 Do WonQ[K - 1] := WonQ[K];
+  Dec(WonQN);
+  WonNewC := BldOwner[WonNew];
+  WonT0 := Tick;
+  OpenDlg(DK_WONNEW);
+  PlaySnd(SN_BUILD);
+End;
+
+Procedure DrawWonderNew;
+Var K, X, Y, R : LongInt; S : String;
+Begin
+  DlgFrame('Merveille du monde', 470, 330);
+  X := DlgX + (DlgW - 192) Div 2; Y := DlgY + 32;
+  { rayons dores autour de l'image }
+  For K := 0 To 11 Do
+  Begin
+    R := (K * 85 + (Tick - WonT0) * 3) Mod 1024;
+    ThickLine(X + 96, Y + 72, X + 96 + ICos(R) * 150 Div 16384, Y + 72 + ISin(R) * 95 Div 16384, 3, CR(R_GOLD, 6));
+  End;
+  Rect(X - 4, Y - 4, X + 195, Y + 147, CR(R_GOLD, 5));
+  WonderPic(X, Y, WonNew, 3);
+  If (Tick - WonT0) Mod 20 < 10 Then Sparkle(X + 180, Y + 10, 6, C_WHITE) Else Sparkle(X + 12, Y + 130, 5, C_WHITE);
+  CText(DlgX + DlgW Div 2, DlgY + 186, BName[WonNew], C_TITLE);
+  If WonNewP = HumanP Then S := 'Votre peuple a achev'#130' cette merveille'
+  Else S := PlName(WonNewP) + ' a achev'#130' cette merveille';
+  If (WonNewC >= 0) And (WonNewC < NC) Then S := S + ' '#133' ' + C^[WonNewC].Name;
+  S := S + ' (' + EraName[TechEra[BTech[WonNew]]] + ').';
+  K := Wrap(16, 208, 54, 2, S, C_TEXT);
+  K := Wrap(16, 244, 54, 2, 'Effets : ' + BldEffects(WonNew) + '.', C_DIM);
+  If WonNewP = HumanP Then S := '~Magnifique !' Else S := '~Dommage...';
+  DBtn(DlgW Div 2 - 60, DlgH - 32, DlgW Div 2 + 60, DlgH - 10, S, B_OK, True);
+End;
+
+{ ---- progression vers la victoire ---- }
+
+{ embleme d'un type de victoire (32 x 32 a l'echelle 1) }
+Procedure VictEmblem(X, Y, Kind, Sc : LongInt);
+Var K, Cx, Cy : LongInt;
+Begin
+  Cx := X + 16 * Sc; Cy := Y + 16 * Sc;
+  Disc(Cx, Cy, 15 * Sc + 1, C_BLACK);
+  Case Kind Of
+    WK_DOM :
+      Begin
+        Disc(Cx, Cy, 15 * Sc, CR(R_RED, 4));
+        ThickLine(Cx - 9 * Sc, Cy + 9 * Sc, Cx + 9 * Sc, Cy - 9 * Sc, 2 * Sc, CR(R_STEEL, 6));
+        ThickLine(Cx + 9 * Sc, Cy + 9 * Sc, Cx - 9 * Sc, Cy - 9 * Sc, 2 * Sc, CR(R_STEEL, 6));
+        Rect(Cx - 3 * Sc, Cy - 3 * Sc, Cx + 3 * Sc, Cy + 3 * Sc, CR(R_GOLD, 6));
+      End;
+    WK_SCI :
+      Begin
+        Disc(Cx, Cy, 15 * Sc, CR(R_BLUE, 2));
+        Stars(Cx - 12 * Sc, Cy - 12 * Sc, Cx + 12 * Sc, Cy + 12 * Sc, 6 * Sc, 5);
+        Oval(Cx, Cy - 2 * Sc, 3 * Sc, 9 * Sc, CR(R_WHITE, 7));
+        Tri2(Cx - 6 * Sc, Cy + 8 * Sc, Cx - 2 * Sc, Cy + 2 * Sc, Cx - 2 * Sc, Cy + 8 * Sc, CR(R_RED, 5));
+        Tri2(Cx + 6 * Sc, Cy + 8 * Sc, Cx + 2 * Sc, Cy + 2 * Sc, Cx + 2 * Sc, Cy + 8 * Sc, CR(R_RED, 5));
+        Disc(Cx, Cy - 4 * Sc, Sc + 1, CR(R_CYAN, 6));
+        Oval(Cx, Cy + 10 * Sc, 2 * Sc, 3 * Sc, CR(R_ORANGE, 7));
+      End;
+    WK_CULT :
+      Begin
+        Disc(Cx, Cy, 15 * Sc, CR(R_PURPLE, 4));
+        Oval(Cx - 4 * Sc, Cy, 6 * Sc, 7 * Sc, CR(R_WHITE, 7));
+        Oval(Cx + 5 * Sc, Cy + 2 * Sc, 6 * Sc, 7 * Sc, CR(R_GOLD, 6));
+        Disc(Cx - 6 * Sc, Cy - 2 * Sc, Sc, C_BLACK); Disc(Cx - 2 * Sc, Cy - 2 * Sc, Sc, C_BLACK);
+        Disc(Cx + 3 * Sc, Cy, Sc, C_BLACK); Disc(Cx + 7 * Sc, Cy, Sc, C_BLACK);
+        ThickLine(Cx - 6 * Sc, Cy + 3 * Sc, Cx - 2 * Sc, Cy + 3 * Sc, Sc, C_BLACK);
+        ThickLine(Cx + 3 * Sc, Cy + 6 * Sc, Cx + 7 * Sc, Cy + 6 * Sc, Sc, C_BLACK);
+      End;
+    WK_DIPLO :
+      Begin
+        Disc(Cx, Cy, 15 * Sc, CR(R_CYAN, 5));
+        Ring(Cx, Cy, 9 * Sc, CR(R_WHITE, 7)); Ring(Cx, Cy, 5 * Sc, CR(R_WHITE, 7));
+        Line(Cx - 9 * Sc, Cy, Cx + 9 * Sc, Cy, CR(R_WHITE, 7)); Line(Cx, Cy - 9 * Sc, Cx, Cy + 9 * Sc, CR(R_WHITE, 7));
+        For K := 0 To 6 Do
+        Begin
+          Disc(Cx + ICos(256 + K * 85) * 12 * Sc Div 16384, Cy + ISin(256 + K * 85) * 12 * Sc Div 16384, Sc + 1, CR(R_GREEN, 6));
+          Disc(Cx - ICos(256 + K * 85) * 12 * Sc Div 16384, Cy + ISin(256 + K * 85) * 12 * Sc Div 16384, Sc + 1, CR(R_GREEN, 6));
+        End;
+      End;
+  Else
+    Begin
+      Disc(Cx, Cy, 15 * Sc, CR(R_GOLD, 5));
+      PtClr;
+      For K := 0 To 9 Do
+        If K Mod 2 = 0 Then Pt(Cx + ICos(K * 102 - 256) * 12 * Sc Div 16384, Cy + ISin(K * 102 - 256) * 12 * Sc Div 16384)
+        Else Pt(Cx + ICos(K * 102 - 256) * 5 * Sc Div 16384, Cy + ISin(K * 102 - 256) * 5 * Sc Div 16384);
+      PolyFill(CR(R_WHITE, 7));
+    End;
+  End;
+End;
+
+Procedure VBar(X, Y, W, V, Mx, Cl : LongInt);
+Var F : LongInt;
+Begin
+  Rect(DlgX + X, DlgY + Y, DlgX + X + W, DlgY + Y + 7, C_BLACK);
+  Rect(DlgX + X + 1, DlgY + Y + 1, DlgX + X + W - 1, DlgY + Y + 6, C_LGRAY);
+  F := Clamp(V * (W - 2) Div MaxI(1, Mx), 0, W - 2);
+  If F > 0 Then Rect(DlgX + X + 1, DlgY + Y + 1, DlgX + X + F, DlgY + Y + 6, Cl);
+End;
+
+Procedure DrawVict;
+Var P, K, Y, N, Caps, CapT, X, Tl : LongInt; Known : Boolean; S : String;
+  Ord2 : Array[0..MAXCIV - 1] Of LongInt;
+Begin
+  DlgFrame('Progression vers la victoire', 620, 404);
+  CapT := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And ((C^[K].Flags And CF_ORIGCAP) <> 0) And (C^[K].OrigOwn < MAXCIV) Then Inc(CapT);
+  { en-tetes : les cinq victoires }
+  For K := 1 To 5 Do
+  Begin
+    X := 150 + (K - 1) * 92;
+    VictEmblem(DlgX + X + 26, DlgY + 28, K, 1);
+    CText(DlgX + X + 42, DlgY + 64, WinName[K], C_TITLE);
+  End;
+  { ordre : le joueur d'abord, puis les autres civilisations }
+  N := 0;
+  If (HumanP >= 0) And (HumanP < MAXCIV) Then Begin Ord2[0] := HumanP; N := 1; End;
+  For P := 0 To MAXCIV - 1 Do
+    If (P <> HumanP) And (P < NCivs) Then Begin Ord2[N] := P; Inc(N); End;
+  Sunken(10, 80, DlgW - 12, 80 + 8 + N * 30, C_PAPER);
+  For K := 0 To N - 1 Do
+  Begin
+    P := Ord2[K];
+    Y := 86 + K * 30;
+    Known := (P = HumanP) Or (HumanP < 0) Or (Rel^[HumanP, P].Met <> 0);
+    If Not Known Then
+    Begin
+      DTx(16, Y + 6, 'Civilisation inconnue', C_DIM);
+      Continue;
+    End;
+    If Pl[P].Alive = 0 Then
+    Begin
+      DTx(16, Y + 6, Fit(PlName(P), 16), C_DIM); DTx(150, Y + 6, 'an'#130'antie', C_DIM);
+      Continue;
+    End;
+    If P = HumanP Then Tl := C_TITLE Else Tl := C_TEXT;
+    DTxB(16, Y, Fit(PlName(P), 16), Tl);
+    DTx(16, Y + 14, Fit(CivLeader[Pl[P].Civ], 16), C_DIM);
+    Caps := 0;
+    For X := 0 To NC - 1 Do
+      If (C^[X].Alive <> 0) And ((C^[X].Flags And CF_ORIGCAP) <> 0) And (C^[X].OrigOwn < MAXCIV) And (C^[X].Own = P) Then Inc(Caps);
+    { domination }
+    VBar(150, Y + 2, 84, Caps, MaxI(1, CapT), CR(R_RED, 5));
+    DTx(150, Y + 12, IStr(Caps) + '/' + IStr(CapT) + ' capit.', C_DIM);
+    { science }
+    VBar(242, Y + 2, 84, ShipParts(P) + Ord(CivHasBld(P, B_APOLLO)), NSHIP + 1, CR(R_BLUE, 5));
+    If CivHasBld(P, B_APOLLO) Then S := IStr(ShipParts(P)) + '/' + IStr(NSHIP) + ' pi'#138'ces'
+    Else S := IStr(CountTechs(P)) + ' techs';
+    DTx(242, Y + 12, S, C_DIM);
+    { culture }
+    VBar(334, Y + 2, 84, Pl[P].Cult, CultNeed, CR(R_PURPLE, 5));
+    DTx(334, Y + 12, IStr(Pl[P].Cult * 100 Div CultNeed) + '% ' + IStr(CountWorldWonders(P)) + 'm', C_DIM);
+    { diplomatie }
+    VBar(426, Y + 2, 84, Delegates(P), VoteNeedNow, CR(R_CYAN, 5));
+    DTx(426, Y + 12, IStr(Delegates(P)) + '/' + IStr(VoteNeedNow) + ' voix', C_DIM);
+    { score }
+    CalcScore(P);
+    VBar(518, Y + 2, 84, Pl[P].Score, 1500, CR(R_GOLD, 5));
+    DTx(518, Y + 12, IStr(Pl[P].Score) + ' pts', C_DIM);
+  End;
+  Y := 96 + N * 30;
+  If CongressOpen Then
+  Begin
+    S := 'Congr'#138's mondial : prochain vote au tour ' + IStr((Turn Div 10 + 1) * 10);
+    If VoteCount > 0 Then S := S + ' ; dernier vote : ' + PlName(VoteTop) + ', ' + IStr(VoteV[VoteTop]) + ' voix sur ' + IStr(VoteNeed);
+  End
+  Else S := 'Congr'#138's mondial : il s''ouvrira quand une civilisation conna'#140'tra la Mondialisation.';
+  K := Wrap(14, Y, 74, 2, S, C_TEXT);
+  K := Wrap(14, Y + 34, 74, 3, 'Science : programme spatial puis 4 pi'#138'ces du vaisseau dans la capitale. Culture : ' + IStr(CultNeed) +
+    ' points, un quart de plus que la suivante et 5 merveilles. Score : le plus haut en 2050 (encore ' + IStr(MaxI(0, MaxTurn - Turn)) + ' tours).', C_DIM);
+  DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+{ ---- ecran de fin de partie : le dirigeant du vainqueur, l'embleme de la
+  victoire, le bilan ---- }
+
+Function EndQuote(Mine : Boolean) : String;
+Begin
+  If Winner < 0 Then EndQuote := 'Notre peuple n''est plus... Puisse l''histoire se souvenir de nous.'
+  Else If Mine Then
+    Case WinKind Of
+      WK_DOM : EndQuote := 'Toutes les capitales du monde ont pli'#130' devant nous. Notre empire est sans rival !';
+      WK_SCI : EndQuote := 'Notre vaisseau file vers les '#130'toiles. Le savoir de notre peuple a vaincu la nuit !';
+      WK_CULT : EndQuote := 'Le monde entier lit nos livres, chante nos airs et admire nos merveilles !';
+      WK_DIPLO : EndQuote := 'Les nations m''ont choisi pour les guider. La paix portera notre nom !';
+    Else EndQuote := 'L''histoire retiendra que notre civilisation fut la plus grande de toutes !';
+    End
+  Else
+    Case WinKind Of
+      WK_DOM : EndQuote := 'Votre capitale est '#133' moi, comme toutes les autres. Inclinez-vous !';
+      WK_SCI : EndQuote := 'Pendant que vous regardiez vos champs, mon peuple a conquis les '#130'toiles !';
+      WK_CULT : EndQuote := 'Vos enfants chantent mes chansons. Ma culture a gagn'#130' sans un seul soldat.';
+      WK_DIPLO : EndQuote := 'Le monde m''a '#130'lu. Vous auriez d'#150' vous faire plus d''amis...';
+    Else EndQuote := 'Les livres d''histoire parleront de moi. De vous ? Une note en bas de page.';
+    End;
+End;
+
+Procedure DrawEnd;
+Var S : String; K, Px, Py, Who, Mood, P, Nc2, Ch : LongInt; Mine : Boolean;
+Begin
+  DlgFrame('Fin de la partie', 610, 404);
+  Mine := (Winner = HumanP) And (HumanP >= 0);
+  P := Winner;
+  If P < 0 Then P := HumanP;
+  If P < 0 Then P := 0;
+  Who := Pl[P].Civ;
+  If Winner < 0 Then Mood := MO_SAD Else If Mine Then Mood := MO_HAPPY Else Mood := MO_MOCK;
+  Px := DlgX + 16; Py := DlgY + 36;
+  PorClipH := PORH;
+  PorFrame(Px, Py);
+  If DlgSel = 0 Then Begin DlgT0End := Tick; DlgSel := 1; End;
+  Ch := (Tick - DlgT0End) * 2;
+  DrawPortrait(Px, Py, Who, Mood, Ord(Ch < 90));
+  { titre et embleme }
+  If Mine Then DTxB(256, 34, 'Victoire !', C_GREEN) Else DTxB(256, 34, 'D'#130'faite', C_RED);
+  If (Winner >= 0) And (WinKind >= 1) And (WinKind <= 5) Then
+  Begin
+    VictEmblem(DlgX + DlgW - 84, DlgY + 30, WinKind, 2);
+    DTx(256, 52, 'Victoire : ' + WinName[WinKind], C_TITLE);
+  End;
+  If Mine Then
+  Begin
+    If WinKind = WK_DOM Then S := 'Vous dominez le monde : votre empire est le seul '#133' garder sa capitale.'
+    Else If WinKind = WK_SCI Then S := 'Votre vaisseau spatial a quitt'#130' la Terre : victoire scientifique.'
+    Else If WinKind = WK_CULT Then S := 'Votre culture rayonne sur tous les peuples : victoire culturelle.'
+    Else If WinKind = WK_DIPLO Then S := 'Le Congr'#138's mondial vous a '#130'lu '#133' sa t'#136'te : victoire diplomatique.'
+    Else S := 'Votre civilisation l''emporte aux points '#133' la fin des temps.';
+  End
+  Else If Winner >= 0 Then S := PlName(Winner) + ' (' + CivLeader[Pl[Winner].Civ] + ') remporte la partie.'
+  Else S := 'Votre civilisation a disparu de l''histoire.';
+  K := Wrap(256, 72, 34, 3, S, C_TEXT);
+  { paroles du dirigeant }
+  Bubble(DlgX + 256, DlgY + 124, DlgX + DlgW - 16, DlgY + 200, DlgY + 150);
+  K := WrapAbs(DlgX + 268, DlgY + 132, 38, 4, Ch, EndQuote(Mine), C_BLACK);
+  { bilan du joueur }
+  If HumanP >= 0 Then
+  Begin
+    CalcScore(HumanP);
+    Nc2 := 0;
+    For K := 0 To NC - 1 Do If (C^[K].Alive <> 0) And (C^[K].Own = HumanP) Then Inc(Nc2);
+    Sunken(256, 212, DlgW - 14, 292, C_PAPER);
+    DTx(264, 218, 'Votre bilan (' + PlName(HumanP) + ')', C_TITLE);
+    DTx(264, 236, 'Score : ' + IStr(Pl[HumanP].Score) + '    Tour : ' + IStr(Turn) + ' (' + YearStr(Turn) + ')', C_TEXT);
+    DTx(264, 254, 'Villes : ' + IStr(Nc2) + '    Merveilles : ' + IStr(CountWorldWonders(HumanP)), C_TEXT);
+    DTx(264, 272, 'Technologies : ' + IStr(CountTechs(HumanP)) + '    Culture : ' + IStr(Pl[HumanP].Cult), C_TEXT);
+  End;
+  DBtn(256, 306, DlgW - 14, 330, '~Progression des civilisations...', B_SEL, True);
+  DBtn(16, DlgH - 34, 196, DlgH - 10, '~Nouvelle partie', B_NEWG, True);
+  DBtn(204, DlgH - 34, 380, DlgH - 10, 'Regarder', B_WATCH, True);
+  DBtn(388, DlgH - 34, DlgW - 14, DlgH - 10, '~Quitter', B_QUIT, True);
+End;
 
 Procedure DrawDialog;
 Begin
@@ -12921,7 +18701,513 @@ Begin
     DK_ABOUT : Begin AboutText; DrawTextBox(#133' propos d''Imperium', 520, 280); End;
     DK_SOON : DrawTextBox('Bient'#147't', 480, 220);
     DK_UNITS : DrawGallery;
+    DK_LEADERS : DrawLeaderGallery;
+    DK_DIPLO : DrawDiplo;
+    DK_WONDERS : DrawWonders;
+    DK_WONNEW : DrawWonderNew;
+    DK_VICT : DrawVict;
   End;
+End;
+
+{ ---- clics de l'ecran de diplomatie ---- }
+
+Procedure CsClick(B : LongInt); Forward;
+
+{ premiere ressource de luxe que G peut donner (absente de l'accord) }
+Function NextLux(G, R, Sd : LongInt) : LongInt;
+Var K, J : LongInt; Used : Boolean;
+Begin
+  NextLux := 0;
+  For K := 1 To NRES - 1 Do
+  Begin
+    If (ResKind[K] <> RK_LUX) Or (ResHave[G, K] <= 0) Then Continue;
+    Used := False;
+    For J := 0 To DipDl.N - 1 Do
+      If (DipDl.Kd[J] = DI_LUX) And (DipDl.Vl[J] = K) And (DipDl.Sd[J] = Sd) Then Used := True;
+    If Rel^[G, R].LuxT > 0 Then
+      If Rel^[G, R].LuxR = K Then Used := True;
+    If Not Used Then
+    Begin
+      NextLux := K;
+      If ResHave[R, K] = 0 Then Exit;
+    End;
+  End;
+End;
+
+Function NextCity(G, Sd : LongInt) : LongInt;
+Var K, J : LongInt; Used : Boolean;
+Begin
+  NextCity := -1;
+  For K := 0 To NC - 1 Do
+  Begin
+    If (C^[K].Alive = 0) Or (C^[K].Own <> G) Or ((C^[K].Flags And CF_CAPITAL) <> 0) Then Continue;
+    Used := False;
+    For J := 0 To DipDl.N - 1 Do
+      If (DipDl.Kd[J] = DI_CITY) And (DipDl.Vl[J] = K) Then Used := True;
+    If Not Used Then
+    Begin
+      NextCity := K;
+      Exit;
+    End;
+  End;
+End;
+
+Procedure DipEnterTrade(Peace : Boolean);
+Begin
+  DipMode := 1;
+  DealClr(DipDl);
+  If Peace Or (Rel^[DipWho, HumanP].War <> 0) Then DealAdd(DipDl, 0, DI_PEACE, 0);
+  DipSay('Voyons ce que vous proposez.', MoodOf(DipOp));
+End;
+
+{ l'IA propose ses conditions (completer l'accord) }
+Procedure DipBalance;
+Var Gap, H, P, V, R : LongInt;
+Begin
+  H := HumanP; P := DipWho;
+  If DipDl.N = 0 Then
+  Begin
+    { rien sur la table : l'IA demande ce qui l'interesse }
+    R := NextLux(H, P, 0);
+    If (R > 0) And (ResHave[P, R] = 0) Then DealAdd(DipDl, 0, DI_LUX, R)
+    Else If Pl[H].Gold >= 50 Then DealAdd(DipDl, 0, DI_GOLD, 50)
+    Else Begin DipSay(DipLine(SL_REFUSED, P), MO_NEUTRAL); Exit; End;
+  End;
+  If AiDealOk(P, DipDl, H, P, Gap) Then
+  Begin
+    DipSay('Cet accord me convient tel quel.', MO_HAPPY);
+    Exit;
+  End;
+  If Gap >= 99999 Then
+  Begin
+    DipSay('Certaines de ces conditions sont hors de question.', MO_WARY);
+    Exit;
+  End;
+  V := (Gap + 9) Div 10 * 10;
+  If Pl[H].Gold >= V + DealGoldOf(DipDl, 0) Then DealAdd(DipDl, 0, DI_GOLD, V)
+  Else
+  Begin
+    V := Gap * 4 Div 3 Div DEALT + 1;
+    If V <= MaxI(3, Pl[H].GoldRate) Then DealAdd(DipDl, 0, DI_GPT, V)
+    Else
+    Begin
+      R := NextLux(H, P, 0);
+      If R > 0 Then DealAdd(DipDl, 0, DI_LUX, R)
+      Else
+      Begin
+        DipSay('Vous n''avez rien qui m''int'#130'resse assez.', MO_WARY);
+        Exit;
+      End;
+    End;
+  End;
+  If AiDealOk(P, DipDl, H, P, Gap) Then DipSay('Voici mes conditions. Qu''en dites-vous ?', MO_NEUTRAL)
+  Else DipSay('C''est un d'#130'but... mais il en faudra davantage.', MO_WARY);
+End;
+
+Procedure DipPropose;
+Var Gap, H, P : LongInt; Peace : Boolean;
+Begin
+  H := HumanP; P := DipWho;
+  Peace := DealHas(DipDl, DI_PEACE);
+  If AiDealOk(P, DipDl, H, P, Gap) Then
+  Begin
+    DealApply(H, P, DipDl);
+    DealClr(DipDl);
+    PlaySnd(SN_COIN);
+    If Peace Then DipReply(DipLine(SL_PEACEYES, P), MO_HAPPY)
+    Else DipReply(DipLine(SL_DEALYES, P), MO_HAPPY);
+    Exit;
+  End;
+  If Peace And (Gap > 80) Then DipSay(DipLine(SL_PEACENO, P), MO_MOCK)
+  Else If (Gap < 99999) And (Gap <= 60) Then DipSay(DipLine(SL_DEALNEAR, P), MO_WARY)
+  Else If DipOp < -15 Then DipSay(DipLine(SL_DEALNO, P), MO_ANGRY)
+  Else DipSay(DipLine(SL_DEALNO, P), MO_WARY);
+End;
+
+Procedure DiploClick(B : LongInt);
+Var H, P, G, K, V, Gap : LongInt;
+Begin
+  H := HumanP; P := DipWho;
+  If P >= MAXCIV Then Begin CsClick(B); Exit; End;
+  Case B Of
+    4001 : DipEnterTrade(False);
+    4002 :
+      Begin
+        If Ask('D'#130'clarer la guerre '#133' ' + PlName(P) + ' ?', 'Diplomatie', MB_YESNO Or MB_QUERY) = MBID_YES Then
+        Begin
+          If (Rel^[P, H].FriendT > 0) Or (Rel^[P, H].DefT > 0) Then
+            For K := 0 To MAXCIV - 1 Do
+              If (K <> H) And (Rel^[K, H].Met <> 0) Then Rel^[K, H].Trust := Rel^[K, H].Trust - 20;
+          DeclareWar(H, P);
+          PlaySnd(SN_WAR);
+          DipReply(DipLine(SL_WARRECV, P), MO_ANGRY);
+          DipSc := SC_WARRECV;
+        End;
+      End;
+    4003 : DipEnterTrade(True);
+    4004 :
+      If Opinion(P, H) >= 30 Then
+      Begin
+        SetFriends(P, H);
+        DipReply(DipLine(SL_FRIENDYES, P), MO_HAPPY);
+      End
+      Else DipReply(DipLine(SL_FRIENDNO, P), MO_WARY);
+    4005 :
+      Begin
+        DealClr(DipDl); DealAdd(DipDl, 0, DI_DEF, 0);
+        If AiDealOk(P, DipDl, H, P, Gap) Or (Gap < 99999) Then
+        Begin
+          SetDefPact(H, P);
+          DipReply(DipLine(SL_DEALYES, P), MO_HAPPY);
+        End
+        Else DipReply(DipLine(SL_REFUSED, P), MO_WARY);
+        DealClr(DipDl);
+      End;
+    4006 :
+      If Ask('D'#130'noncer ' + PlName(P) + ' devant le monde entier ?', 'Diplomatie', MB_YESNO Or MB_QUERY) = MBID_YES Then
+      Begin
+        Denounce(H, P);
+        DipReply(DipLine(SL_DENRECV, P), MO_ANGRY);
+      End;
+    4007 : CloseDlg;
+    4010 :
+      Begin
+        DealApply(H, P, DipDl);
+        PlaySnd(SN_COIN);
+        If DealHas(DipDl, DI_PEACE) Then DipReply(DipLine(SL_PEACEYES, P), MO_HAPPY)
+        Else DipReply(DipLine(SL_DEALYES, P), MO_HAPPY);
+        DealClr(DipDl);
+      End;
+    4011 :
+      Begin
+        Rel^[P, H].Memory := Rel^[P, H].Memory - 3;
+        DealClr(DipDl);
+        DipReply(DipLine(SL_REFUSED, P), MO_WARY);
+      End;
+    4012 :
+      Begin
+        DipMode := 1;
+        DipSay('N'#130'gocions. Modifiez l''offre, puis proposez-la-moi.', MO_NEUTRAL);
+      End;
+    4013 :
+      Begin
+        SetFriends(P, H);
+        DipReply(DipLine(SL_FRIENDYES, P), MO_HAPPY);
+      End;
+    4014 :
+      Begin
+        SetDefPact(P, H);
+        DipReply(DipLine(SL_DEALYES, P), MO_HAPPY);
+      End;
+    4015 :
+      Begin
+        V := MinI(DipArg, Pl[H].Gold);
+        Pl[H].Gold := Pl[H].Gold - V; Pl[P].Gold := Pl[P].Gold + V;
+        Rel^[P, H].Memory := Rel^[P, H].Memory + 5;
+        PlaySnd(SN_COIN);
+        DipReply(DipLine(SL_DEMANDYES, P), MO_MOCK);
+      End;
+    4016 :
+      Begin
+        Rel^[P, H].Memory := Rel^[P, H].Memory - 8;
+        DipReply(DipLine(SL_DEMANDNO, P), MO_ANGRY);
+        If (Agg(P) >= 7) And (Rnd(2) = 0) Then
+        Begin
+          DeclareWar(P, H);
+          DipSc := SC_WARDECL;
+          DipSay(DipLine(SL_WARDECL, P), MO_ANGRY);
+          DqN := 0;
+        End;
+      End;
+    4017 :
+      Begin
+        If DipSc = SC_SETTLE Then Begin Rel^[P, H].Promise := Rel^[P, H].Promise Or 1; Rel^[P, H].PromT := 30; End
+        Else Begin Rel^[P, H].Promise := Rel^[P, H].Promise Or 2; Rel^[P, H].PromT := 20; End;
+        Rel^[P, H].Memory := Rel^[P, H].Memory + 3;
+        DipReply(DipLine(SL_PROMISEOK, P), MO_NEUTRAL);
+      End;
+    4018 :
+      Begin
+        Rel^[P, H].Memory := Rel^[P, H].Memory - 10;
+        DipReply(DipLine(SL_PROMISENO, P), MO_ANGRY);
+      End;
+    4020 : Begin DipRefresh; DipGreet; End;
+    4300 : DipPropose;
+    4301 : DipBalance;
+    4302 : Begin DealClr(DipDl); DipSay('Reprenons depuis le d'#130'but.', MoodOf(DipOp)); End;
+    4303 : Begin DipMode := 0; DipRefresh; DipGreet; End;
+  Else
+    If (B >= 4100) And (B < 4100 + MAXDI) Then DealDel(DipDl, B - 4100)
+    Else If (B >= 4200) And (B < 4240) Then
+    Begin
+      G := (B - 4200) Div 20; K := (B - 4200) Mod 20;
+      If G = 0 Then V := H Else V := P;
+      Case K Of
+        0 : DealAdd(DipDl, G, DI_GOLD, MinI(10, Pl[V].Gold));
+        1 : DealAdd(DipDl, G, DI_GOLD, MinI(50, Pl[V].Gold));
+        2 : DealAdd(DipDl, G, DI_GPT, 2);
+        3 :
+          Begin
+            If G = 0 Then K := NextLux(H, P, 0) Else K := NextLux(P, H, 1);
+            If K > 0 Then DealAdd(DipDl, G, DI_LUX, K) Else PlaySnd(SN_ERR);
+          End;
+        4 : DealAdd(DipDl, G, DI_OPEN, 0);
+        5 : DealAdd(DipDl, G, DI_EMB, 0);
+        6 :
+          Begin
+            K := NextCity(V, G);
+            If K >= 0 Then DealAdd(DipDl, G, DI_CITY, K) Else PlaySnd(SN_ERR);
+          End;
+      End;
+      { pas plus d'or que le tresor }
+      For K := 0 To DipDl.N - 1 Do
+        If DipDl.Kd[K] = DI_GOLD Then
+        Begin
+          If DipDl.Sd[K] = 0 Then V := H Else V := P;
+          DipDl.Vl[K] := MinI(DipDl.Vl[K], MaxI(0, Pl[V].Gold));
+        End;
+    End
+    Else If (B >= 4240) And (B <= 4243) Then
+      Case B Of
+        4240 : DealAdd(DipDl, 0, DI_PEACE, 0);
+        4241 : DealAdd(DipDl, 0, DI_DEF, 0);
+        4242 : DealAdd(DipDl, 0, DI_RES, 0);
+        4243 : DealAdd(DipDl, 0, DI_FRIEND, 0);
+      End;
+  End;
+End;
+
+{ ---- visite d'une cite-Etat : l'emissaire ---- }
+
+Function CsLine(Cl, Cs : LongInt) : String;
+Begin
+  CsLine := CsLineT[Cl * 5 + Pl[Cs].CSKind];
+End;
+
+Function CsMood(Cs : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := Rel^[Cs, HumanP].Infl;
+  If Rel^[Cs, HumanP].War <> 0 Then CsMood := MO_ANGRY
+  Else If V >= CS_FRIEND Then CsMood := MO_HAPPY
+  Else If V >= 0 Then CsMood := MO_NEUTRAL
+  Else CsMood := MO_WARY;
+End;
+
+Procedure CsGreet;
+Var Cs : LongInt;
+Begin
+  Cs := DipWho;
+  If Rel^[Cs, HumanP].War <> 0 Then DipSay(CsLine(CL_WAR, Cs), MO_ANGRY)
+  Else If Pl[Cs].Ally = HumanP Then DipSay(CsLine(CL_ALLY, Cs), MO_HAPPY)
+  Else If Rel^[Cs, HumanP].Infl >= CS_FRIEND Then DipSay(CsLine(CL_FRIEND, Cs), MO_HAPPY)
+  Else DipSay(CsLine(CL_GREET, Cs), CsMood(Cs));
+End;
+
+Procedure CsVisit(Cs : LongInt);
+Begin
+  If (Cs < MAXCIV) Or (HumanP < 0) Then Exit;
+  DipWho := Cs; DipSc := SC_CS; DipMode := 0; DipArg := 0;
+  DipPorW := DipWhoPortrait(Cs);
+  OpenDlg(DK_DIPLO);
+  CsGreet;
+End;
+
+Procedure DrawCsScene;
+Var Px, Py, Cs, H, Y, X, V, K, N, Al, Q : LongInt; S : String;
+Begin
+  Cs := DipWho; H := HumanP;
+  DlgFrame('Cit'#130'-'#144'tat de ' + PlName(Cs) + ' (' + CSTypeName[Pl[Cs].CSKind] + ')', 624, 404);
+  Px := DlgX + 12; Py := DlgY + 30;
+  PorFrameH(Px, Py, PORH);
+  PorClipH := PORH;
+  DrawPortrait(Px, Py, DipPorW, DipMood, DipTalking);
+  DTxB(8, 294, Fit('Envoy'#130' de ' + PlName(Cs), 29), C_TITLE);
+  DTx(8, 311, Fit('Cit'#130'-'#144'tat ' + CSTypeName[Pl[Cs].CSKind], 29), C_TEXT);
+  Al := Pl[Cs].Ally;
+  If Al >= 0 Then S := PlName(Al) Else S := 'personne';
+  If Al = H Then DTx(8, 328, Fit('Alli'#130'e de : vous', 29), C_GREEN) Else DTx(8, 328, Fit('Alli'#130'e de : ' + S, 29), C_TEXT);
+  If Rel^[Cs, H].War <> 0 Then DTx(8, 345, 'En guerre contre vous', C_RED)
+  Else DTx(8, 345, 'En paix avec vous', C_TEXT);
+  DTx(8, 362, Fit('Villes : ' + IStr(Pl[Cs].NCity) + '   Or : ' + IStr(Pl[Cs].Gold), 29), C_DIM);
+  { bulle }
+  Bubble(DlgX + 264, DlgY + 30, DlgX + DlgW - 12, DlgY + 110, DlgY + 58);
+  K := WrapAbs(DlgX + 276, DlgY + 37, 40, 4, DipChars, DipText, C_BLACK);
+  { influence }
+  Sunken(264, 120, DlgW - 12, 240, C_WHITE);
+  V := Rel^[Cs, H].Infl;
+  If Al = H Then S := 'Alli'#130 Else If V >= CS_FRIEND Then S := 'Ami' Else If V < 0 Then S := 'Hostile' Else S := 'Neutre';
+  DTx(268, 122, 'Votre influence : ' + IStr(V) + '  (' + S + ')', C_TEXT);
+  { jauge de -60 a 120 : reperes ami (30) et allie (60) }
+  X := DlgX + 272;
+  Rect(X, DlgY + 142, X + 324, DlgY + 152, C_LGRAY);
+  Bevel(X - 1, DlgY + 141, X + 325, DlgY + 153, C_DGRAY, C_WHITE);
+  K := (Clamp(V, -60, 120) + 60) * 324 Div 180;
+  If V >= 0 Then Rect(X + 108, DlgY + 143, X + K, DlgY + 151, C_GREEN)
+  Else Rect(X + K, DlgY + 143, X + 108, DlgY + 151, C_RED);
+  Rect(X + 108, DlgY + 140, X + 108, DlgY + 154, C_BLACK);
+  Rect(X + 162, DlgY + 138, X + 162, DlgY + 156, C_TITLE);
+  Rect(X + 216, DlgY + 138, X + 216, DlgY + 156, C_GOLD);
+  Text8(X + 150, DlgY + 156, 'ami', C_TITLE);
+  Text8(X + 202, DlgY + 156, 'alli'#130, C_GOLD);
+  DTx(268, 172, Fit(CsBonusT[Pl[Cs].CSKind], 42), C_DIM);
+  DTx(268, 190, 'Qu'#136'te :', C_TITLE);
+  K := WrapAbs(DlgX + 332, DlgY + 190, 34, 2, 255, QuestText(Cs), C_TEXT);
+  If Pl[Cs].QuestK <> QK_NONE Then
+  Begin
+    If Pl[Cs].QuestT > 1 Then DTx(268, 222, 'Il reste ' + IStr(Pl[Cs].QuestT) + ' tours.', C_DIM)
+    Else DTx(268, 222, 'Dernier tour pour la qu'#136'te.', C_DIM);
+  End;
+  { autres influences }
+  N := 0;
+  S := '';
+  For Q := 0 To MAXCIV - 1 Do
+    If (Q <> H) And (Pl[Q].Alive <> 0) And (Rel^[H, Q].Met <> 0) And (Rel^[Cs, Q].Infl >= 10) And (N < 3) Then
+    Begin
+      If S <> '' Then S := S + ', ';
+      S := S + PlName(Q) + ' ' + IStr(Rel^[Cs, Q].Infl);
+      Inc(N);
+    End;
+  If S = '' Then S := 'aucune';
+  DTx(264, 246, Fit('Autres influences : ' + S, 43), C_DIM);
+  { actions }
+  Y := 268;
+  DBtn(264, Y, 378, Y + 21, 'Offrir 100 or', 4500, (Pl[H].Gold >= 100) And (Rel^[Cs, H].War = 0));
+  DBtn(384, Y, 498, Y + 21, 'Offrir 250 or', 4501, (Pl[H].Gold >= 250) And (Rel^[Cs, H].War = 0));
+  DBtn(504, Y, DlgW - 12, Y + 21, 'Offrir 500 or', 4502, (Pl[H].Gold >= 500) And (Rel^[Cs, H].War = 0));
+  If Rel^[Cs, H].War <> 0 Then
+    DBtn(264, Y + 28, DlgW - 12, Y + 49, 'Proposer la ~paix', 4503, Rel^[Cs, H].Turns >= 8)
+  Else DBtn(264, Y + 28, DlgW - 12, Y + 49, 'D'#130'clarer la ~guerre', 4503, Al <> H);
+  DTx(264, Y + 60, Fit('Votre or : ' + IStr(Pl[H].Gold), 40), C_DIM);
+  DBtn(DlgW - 120, DlgH - 32, DlgW - 12, DlgH - 10, 'Au ~revoir', 4007, True);
+End;
+
+Procedure CsClick(B : LongInt);
+Var Cs, H, V : LongInt;
+Begin
+  Cs := DipWho; H := HumanP;
+  Case B Of
+    4500, 4501, 4502 :
+      Begin
+        Case B Of
+          4500 : V := CsGift(H, Cs, 100);
+          4501 : V := CsGift(H, Cs, 250);
+        Else V := CsGift(H, Cs, 500);
+        End;
+        PlaySnd(SN_COIN);
+        DipSay(CsLine(CL_THANKS, Cs) + ' (+' + IStr(V) + ' d''influence)', MO_HAPPY);
+      End;
+    4503 :
+      If Rel^[Cs, H].War <> 0 Then
+      Begin
+        MakePeace(H, Cs);
+        Rel^[Cs, H].Infl := -20;
+        DipSay('Soit. La paix, mais nous n''oublierons pas.', MO_WARY);
+      End
+      Else If Ask('D'#130'clarer la guerre '#133' ' + PlName(Cs) + ' ?', 'Cit'#130'-'#144'tat', MB_YESNO Or MB_QUERY) = MBID_YES Then
+      Begin
+        DeclareWar(H, Cs);
+        PlaySnd(SN_WAR);
+        DipSay(CsLine(CL_WAR, Cs), MO_ANGRY);
+      End;
+    4007 : CloseDlg;
+  End;
+End;
+
+{ /DIPLO:n [/SCENE:s] : partie jouee par l'IA pendant /AVANCE:n tours, puis
+  scene de diplomatie avec le dirigeant n (essais et captures) ; /SCENE:100 :
+  ecran d'echange ; /CS:t : visite d'une cite-Etat du type t }
+Procedure DiploTestStart;
+Var K, Q, H : LongInt; D : TDeal;
+Begin
+  SizeArg := Clamp(SizeArg, 0, NSIZE - 1);
+  K := (Clamp(DiploArg, 0, NCIV - 1) + 1) Mod NCIV;
+  NewGame(SizeArg, W_CONTINENTS, SizeCiv[SizeArg], 3, 1, K, Seed);
+  AutoAll := 1;
+  For K := 1 To AdvArg Do
+    If GameOver = 0 Then FullRound;
+  AutoAll := 0; RoundP := -1; TitleMode := 0;
+  H := HumanP;
+  DipCensus;
+  For K := NC - 1 DownTo 0 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = H) Then CenterOn(C^[K].Pos);
+  BgDirty := True; MiniDirty := True;
+  If CsArg >= 0 Then
+  Begin
+    For Q := MAXCIV To MAXCIV + MAXCS - 1 Do
+      If (Pl[Q].Alive <> 0) And (Pl[Q].CSKind = CsArg Mod 5) Then
+      Begin
+        Meet(H, Q);
+        If Pl[Q].QuestK = QK_NONE Then CsNewQuest(Q);
+        DqN := 0;
+        CsVisit(Q);
+        Exit;
+      End;
+    Exit;
+  End;
+  Q := -1;
+  For K := 0 To MAXCIV - 1 Do
+    If (K <> H) And (Pl[K].Alive <> 0) And (Pl[K].Civ = DiploArg) Then Q := K;
+  If Q < 0 Then
+    For K := 0 To MAXCIV - 1 Do
+      If (Q < 0) And (K <> H) And (Pl[K].Alive <> 0) Then Q := K;
+  If Q < 0 Then Exit;
+  Pl[Q].Civ := Clamp(DiploArg, 0, NCIV - 1);
+  Meet(H, Q);
+  { /ECRAN:n : ecrans des merveilles et des victoires (essais, captures) }
+  If EcranArg > 0 Then
+  Begin
+    DqN := 0; WonQN := 0;
+    Case EcranArg Of
+      1 : Begin
+            OpenDlg(DK_WONDERS); WonSel := B_FIRSTWONDER;
+            For K := B_LASTWONDER DownTo B_FIRSTWONDER Do
+              If BldOwner[K] >= 0 Then WonSel := K;
+            DlgPage := (WonSel - B_FIRSTWONDER) Div WPAGE;
+          End;
+      2 : Begin
+            K := Clamp(SceneArg, B_FIRSTWONDER, B_LASTWONDER);
+            If (BldOwner[K] < 0) And (Pl[Q].Capital >= 0) Then
+            Begin
+              BldOwner[K] := Pl[Q].Capital; C^[Pl[Q].Capital].B[K] := 1;
+            End;
+            If BldOwner[K] >= 0 Then
+            Begin
+              WonderQueue(K, C^[BldOwner[K]].Own);
+              WonderNext;
+            End;
+          End;
+      3 : OpenDlg(DK_VICT);
+      4 : Begin Win(H, Clamp(SceneArg, 1, 5)); OpenDlg(DK_END); End;
+      5 : Begin Win(Q, Clamp(SceneArg, 1, 5)); OpenDlg(DK_END); End;
+    End;
+    Exit;
+  End;
+  DealClr(D);
+  If (SceneArg = SC_WARDECL) Or (SceneArg = SC_PEACEOFF) Then
+  Begin
+    DeclareWar(Q, H);
+    Rel^[Q, H].Turns := 12; Rel^[H, Q].Turns := 12;
+    DealAdd(D, 1, DI_PEACE, 0);
+    If SceneArg = SC_PEACEOFF Then DealAdd(D, 1, DI_GOLD, 80);
+  End;
+  If SceneArg = SC_TRADE Then
+  Begin
+    K := SpareLux(H, Q);
+    If K > 0 Then DealAdd(D, 0, DI_LUX, K) Else DealAdd(D, 0, DI_OPEN, 0);
+    DealAdd(D, 1, DI_GOLD, 120); DealAdd(D, 1, DI_EMB, 0);
+  End;
+  DqN := 0;
+  DipCensus;
+  If SceneArg = 100 Then
+  Begin
+    DipTalk(Q);
+    DipEnterTrade(False);
+    DealAdd(DipDl, 0, DI_GOLD, MinI(100, Pl[H].Gold)); DealAdd(DipDl, 0, DI_OPEN, 0);
+    DealAdd(DipDl, 1, DI_EMB, 0); DealAdd(DipDl, 1, DI_GPT, 3);
+    DipBalance;
+  End
+  Else DipOpen(Q, SceneArg, 150, D);
 End;
 
 Procedure DlgClick(X, Y : LongInt; Right : Boolean);
@@ -13097,6 +19383,13 @@ Begin
       End;
     DK_CIVS :
       If B = B_OK Then CloseDlg
+      Else If B = B_PREV Then DlgPage := MaxI(0, DlgPage - 1)
+      Else If B = B_NEXT Then Inc(DlgPage)
+      Else If (B >= B_TALK) And (B < B_TALK + MAXPL) Then
+      Begin
+        K := B - B_TALK;
+        If K < MAXCIV Then DipTalk(K) Else CsVisit(K);
+      End
       Else If (B >= B_WAR) And (B < B_WAR + MAXPL) Then
       Begin
         K := B - B_WAR;
@@ -13128,6 +19421,7 @@ Begin
       End;
     DK_END :
       If B = B_NEWG Then Begin DlgK := DK_NEW; End
+      Else If B = B_SEL Then OpenDlg(DK_VICT)
       Else If B = B_WATCH Then
       Begin
         CloseDlg;
@@ -13145,6 +19439,16 @@ Begin
       Else If B = B_PREV Then DlgPage := MaxI(0, DlgPage - 1)
       Else If B = B_NEXT Then Inc(DlgPage)
       Else If B = B_SEL Then Begin DlgArg := 1 - DlgArg; DlgPage := 0; End;
+    DK_LEADERS :
+      If B = B_OK Then CloseDlg Else GalClick(B);
+    DK_DIPLO : DiploClick(B);
+    DK_WONDERS :
+      If B = B_OK Then CloseDlg Else WondersClick(B);
+    DK_VICT :
+      If B = B_OK Then
+      Begin
+        If GameOver <> 0 Then OpenDlg(DK_END) Else CloseDlg;
+      End;
   Else
     If B = B_OK Then CloseDlg;
   End;
@@ -13560,13 +19864,13 @@ Begin
   MItem(MIS_TEXT, 0, CM_CITIES, '~Villes...' + #9 + 'F5');
   MItem(MIS_TEXT, 0, CM_CIVS, '~Empire et relations...' + #9 + 'F4');
   MSep;
-  MItem(MIS_TEXT, 0, CM_DIPLO, '~Diplomatie (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_DIPLO, '~Diplomatie et cit'#130's-'#144'tats...');
   MItem(MIS_TEXT, 0, CM_POLICY, '~Politiques sociales (bient'#147't)');
   MItem(MIS_TEXT, 0, CM_RELIG, '~Religion (bient'#147't)');
   MItem(MIS_TEXT, 0, CM_GREAT, '~Grands personnages (bient'#147't)');
   MItem(MIS_TEXT, 0, CM_TRADE, 'Routes ~commerciales (bient'#147't)');
-  MItem(MIS_TEXT, 0, CM_WONDERS, '~Merveilles (bient'#147't)');
-  MItem(MIS_TEXT, 0, CM_VICT, 'Vict~oires (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_WONDERS, '~Merveilles du monde...' + #9 + 'F8');
+  MItem(MIS_TEXT, 0, CM_VICT, '~Progression vers la victoire...' + #9 + 'F9');
   MenuClose;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1005, '~Options');
   MenuOpen;
@@ -13581,6 +19885,7 @@ Begin
   MItem(MIS_TEXT, 0, CM_KEYS, '~Touches');
   MItem(MIS_TEXT, 0, CM_TIP, '~Conseil du moment');
   MItem(MIS_TEXT, 0, CM_UNITS, '~Galerie des unit'#130's' + #9 + 'F6');
+  MItem(MIS_TEXT, 0, CM_LEADERS, 'Galerie des ~dirigeants' + #9 + 'F7');
   MSep;
   MItem(MIS_TEXT, 0, CM_ABOUT, #133' ~propos d''Imperium');
   MenuClose;
@@ -13644,13 +19949,13 @@ Begin
     CM_TOPSCI : If HumanP >= 0 Then OpenDlg(DK_TECH);
     CM_CITIES : If HumanP >= 0 Then OpenDlg(DK_CITIES);
     CM_CIVS, CM_TOPGOLD : If HumanP >= 0 Then OpenDlg(DK_CIVS);
-    CM_DIPLO : Soon('La diplomatie avec les dirigeants');
+    CM_DIPLO : OpenDlg(DK_CIVS);
     CM_POLICY : Soon('Les politiques sociales et les id'#130'ologies');
     CM_RELIG : Soon('La religion (panth'#130'ons, croyances)');
     CM_GREAT : Soon('Les grands personnages');
     CM_TRADE : Soon('Les routes commerciales');
-    CM_WONDERS : Soon('La liste des merveilles');
-    CM_VICT : Soon('Les victoires scientifique, culturelle et diplomatique');
+    CM_WONDERS : Begin OpenDlg(DK_WONDERS); If (WonSel < B_FIRSTWONDER) Or (WonSel > B_LASTWONDER) Then WonSel := B_FIRSTWONDER; End;
+    CM_VICT : OpenDlg(DK_VICT);
     CM_SOUND : SoundOn := 1 - SoundOn;
     CM_ADVON : Begin AdvOn := 1 - AdvOn; If AdvOn = 0 Then AdvCur := -1; End;
     CM_EDGE : EdgeOn := 1 - EdgeOn;
@@ -13660,6 +19965,7 @@ Begin
     CM_TIP : Begin AdvCur := -1; AdvCheck(True); End;
     CM_ABOUT : OpenDlg(DK_ABOUT);
     CM_UNITS : Begin OpenDlg(DK_UNITS); DlgArg := 0; End;
+    CM_LEADERS : Begin OpenDlg(DK_LEADERS); GalWho := 0; GalMood := MO_NEUTRAL; GalT0 := Tick; End;
     CM_ADVOK : AdvCur := -1;
     CM_ADVHIDE :
       Begin
@@ -13741,6 +20047,9 @@ Begin
       VK_F4 : Begin Command(CM_CIVS); Exit; End;
       VK_F5 : Begin Command(CM_CITIES); Exit; End;
       VK_F6 : Begin Command(CM_UNITS); Exit; End;
+      VK_F7 : Begin Command(CM_LEADERS); Exit; End;
+      VK_F8 : Begin Command(CM_WONDERS); Exit; End;
+      VK_F9 : Begin Command(CM_VICT); Exit; End;
       VK_ESC : Begin SelU := -1; ActU := -1; PvU := -2; AdvCur := -1; Exit; End;
       VK_ENTER, VK_NEWLINE : Begin EndTurn; Exit; End;
       VK_DELETE : Begin Command(CU_DISBAND); Exit; End;
@@ -13830,6 +20139,8 @@ Begin
         End;
       End;
     End
+    Else If HumanTurn And (DlgK = DK_NONE) And (WonQN > 0) Then WonderNext
+    Else If HumanTurn And (DlgK = DK_NONE) And (DqN > 0) Then DipNextQueued
     Else If ((HumanP < 0) Or (AutoAll <> 0)) And (GameOver = 0) Then
     Begin
       { partie de l'IA seule : une manche apres une courte pause }
@@ -14105,6 +20416,118 @@ Begin
   CombatRand := 1;
 End;
 
+{ essais de la phase 2 : accords, opinion, cites-Etats, merveilles,
+  victoires, combat contre une ville }
+Procedure TestPhase2;
+Var P, Q, R, Cs, K, Cn, Cn2, Gap, V0, O1, O2, B, I, Dd, Da, Dd2, G0 : LongInt; D : TDeal;
+Begin
+  Log('-- phase 2 : diplomatie, cites-Etats, merveilles, victoires, sieges --');
+  NewCS := 4;
+  NewGame(1, W_PANGAEA, 3, 3, 1, -1, 999);
+  For K := 1 To 3 Do FullRound;
+  P := 0; Q := 1; R := 2;
+  Meet(P, Q); Meet(P, R); Meet(Q, R);
+  DipCensus;
+  { accords }
+  DealClr(D);
+  Pl[Q].Gold := 200;
+  DealAdd(D, 1, DI_GOLD, 100);
+  Check(Not AiDealOk(Q, D, P, Q, Gap), 'accord refuse : 100 or demandes sans contrepartie (ecart ' + IStr(Gap) + ')');
+  DealClr(D);
+  Pl[P].Gold := 500;
+  DealAdd(D, 0, DI_GOLD, 300); DealAdd(D, 1, DI_OPEN, 0);
+  Check(AiDealOk(Q, D, P, Q, Gap), 'accord accepte : 300 or contre le libre passage (ecart ' + IStr(Gap) + ')');
+  G0 := Pl[Q].Gold;
+  DealApply(P, Q, D);
+  Check((Pl[P].Gold = 200) And (Pl[Q].Gold = G0 + 300), 'accord applique (or transfere)');
+  { opinion et denonciation }
+  O1 := Opinion(Q, P);
+  Denounce(P, Q);
+  O2 := Opinion(Q, P);
+  Log('  opinion de ' + PlName(Q) + ' : ' + IStr(O1) + ' puis ' + IStr(O2) + ' apres la denonciation');
+  Check(O2 < O1, 'la denonciation fait baisser l''opinion');
+  { cites-Etats : don, alliance, declin, quete }
+  Cs := -1;
+  For K := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Cs < 0) And (Pl[K].Alive <> 0) And (Pl[K].NCity > 0) Then Cs := K;
+  Check(Cs >= 0, 'cite-Etat presente');
+  If Cs >= 0 Then
+  Begin
+    Meet(P, Cs);
+    Pl[P].Gold := 3000;
+    V0 := Rel^[Cs, P].Infl;
+    K := CsGift(P, Cs, 250);
+    Check(Rel^[Cs, P].Infl > V0, 'don d''or : influence ' + IStr(V0) + ' -> ' + IStr(Rel^[Cs, P].Infl));
+    For K := 1 To 6 Do If Rel^[Cs, P].Infl < CS_ALLY + 20 Then I := CsGift(P, Cs, 250);
+    Check(Pl[Cs].Ally = P, 'alliance avec la cite-Etat (influence ' + IStr(Rel^[Cs, P].Infl) + ')');
+    V0 := Rel^[Cs, P].Infl;
+    For K := 1 To 5 Do CsRound;
+    Check(Rel^[Cs, P].Infl < V0, 'l''influence decroit avec le temps (' + IStr(V0) + ' -> ' + IStr(Rel^[Cs, P].Infl) + ')');
+    Pl[Cs].QuestK := QK_NONE;
+    CsNewQuest(Cs);
+    Check(Pl[Cs].QuestK <> QK_NONE, 'quete de la cite-Etat : ' + IStr(Pl[Cs].QuestK));
+  End;
+  { merveilles : exclusivite }
+  Cn := Pl[P].Capital; Cn2 := Pl[Q].Capital;
+  Check((Cn >= 0) And (Cn2 >= 0), 'capitales');
+  If (Cn >= 0) And (Cn2 >= 0) Then
+  Begin
+    B := B_FIRSTWONDER;
+    GrantTech(P, BTech[B]); GrantTech(Q, BTech[B]);
+    Check(CanBuildBld(Cn, B) And CanBuildBld(Cn2, B), 'merveille disponible pour deux civilisations');
+    C^[Cn].BuildK := BK_BLD; C^[Cn].BuildI := B; C^[Cn].Prod := BuildCost(Cn, BK_BLD, B);
+    CompleteBuild(Cn);
+    Check(BldOwner[B] = Cn, 'merveille achevee : ' + BName[B]);
+    Check(Not CanBuildBld(Cn2, B), 'merveille du monde exclusive');
+    Check(CountWorldWonders(P) = 1, 'compte des merveilles');
+    { victoire scientifique }
+    GameOver := 0; Winner := -1;
+    C^[Cn].B[B_APOLLO] := 1;
+    For K := 0 To NSHIP - 1 Do C^[Cn].B[B_SHIP1 + K] := 1;
+    CheckVictory;
+    Check((GameOver = 1) And (Winner = P) And (WinKind = WK_SCI), 'victoire scientifique (4 pieces dans la capitale)');
+    For K := 0 To NSHIP - 1 Do C^[Cn].B[B_SHIP1 + K] := 0;
+    { victoire culturelle }
+    GameOver := 0; Winner := -1;
+    For K := 0 To MAXCIV - 1 Do Pl[K].Cult := 100;
+    Pl[Q].Cult := CultNeed + 10;
+    CheckVictory;
+    Check(GameOver = 0, 'pas de victoire culturelle sans 5 merveilles');
+    For K := B_FIRSTWONDER + 1 To B_FIRSTWONDER + 5 Do Begin BldOwner[K] := Cn2; C^[Cn2].B[K] := 1; End;
+    CheckVictory;
+    Check((GameOver = 1) And (Winner = Q) And (WinKind = WK_CULT), 'victoire culturelle');
+    Pl[Q].Cult := 100;
+    { victoire diplomatique }
+    GameOver := 0; Winner := -1;
+    GrantTech(P, TK_MOND);
+    For K := MAXCIV To MAXCIV + MAXCS - 1 Do If Pl[K].Alive <> 0 Then Pl[K].Ally := P;
+    Turn := (Turn Div 10 + 1) * 10;
+    CheckVictory;
+    Log('  Congres : ' + IStr(VoteV[P]) + ' voix pour ' + PlName(P) + ', ' + IStr(VoteNeed) + ' necessaires');
+    Check((GameOver = 1) And (Winner = P) And (WinKind = WK_DIPLO), 'victoire diplomatique (Congres mondial)');
+    For K := MAXCIV To MAXCIV + MAXCS - 1 Do Pl[K].Ally := -1;
+    GameOver := 0; Winner := -1;
+    { combat contre une ville : un guerrier n'entame qu'a peine les murs,
+      une catapulte fait bien plus de degats }
+    DeclareWar(P, Q);
+    I := SpawnTile(C^[Cn2].Pos, U_WARRIOR);
+    If (I >= 0) And (HexDist(I, C^[Cn2].Pos) > 1) Then I := -1;
+    If I >= 0 Then
+    Begin
+      K := NewUnit(U_WARRIOR, P, I);
+      PredictAttack(K, C^[Cn2].Pos, Dd, Da);
+      KillUnit(K);
+      K := NewUnit(U_CATAPULT, P, I);
+      PredictAttack(K, C^[Cn2].Pos, Dd2, Da);
+      KillUnit(K);
+      Log('  ville de force ' + IStr(CityStrength(Cn2)) + ' (' + IStr(C^[Cn2].HP) + ' PV) : guerrier ' + IStr(Dd) + ', catapulte ' + IStr(Dd2));
+      Check((Dd < 40) And (Dd2 > Dd * 2), 'il faut des engins de siege contre une ville');
+    End;
+    Check(AiArmyCap(P) <= 4 + Pl[P].NCity * 3 + Pl[P].Era, 'armee de l''IA bornee par le nombre de villes');
+  End;
+  GameOver := 0; Winner := -1;
+End;
+
 Procedure TestAiGame(Turns : LongInt);
 Var Tn, T0, T1, Dt, SliceMs, SliceMax, MaxMs, MaxT, P, K, Nc2, Nu2, Alive, Cs, Tech, Pop, Wars, J : LongInt;
 Begin
@@ -14138,7 +20561,8 @@ Begin
       For P := 0 To MAXCIV - 1 Do If Pl[P].Alive <> 0 Then Tech := MaxI(Tech, CountTechs(P));
       Log('  tours ' + IStr(Tn - 49) + '-' + IStr(Tn) + ' : ' + IStr(SliceMs) + ' ms (moy. ' + IStr(SliceMs Div 50) +
         ' ms/tour, max ' + IStr(SliceMax) + ') ' + YearStr(Turn) + ' villes ' + IStr(Nc2) + ' pop ' + IStr(Pop) +
-        ' unites ' + IStr(Nu2) + ' civs ' + IStr(Alive) + ' CE ' + IStr(Cs) + ' guerres ' + IStr(Wars) + ' techs max ' + IStr(Tech) + ' fondees ' + IStr(StatFound) + ' prises ' + IStr(StatCapt) + ' rasees ' + IStr(StatRazed) + ' armees ' + IStr(StatOps) + ' assauts ' + IStr(StatCityAtt));
+        ' unites ' + IStr(Nu2) + ' civs ' + IStr(Alive) + ' CE ' + IStr(Cs) + ' guerres ' + IStr(Wars) + ' techs max ' + IStr(Tech));
+      Log('      fondees ' + IStr(StatFound) + ' prises ' + IStr(StatCapt) + ' rasees ' + IStr(StatRazed) + ' armees ' + IStr(StatOps) + ' sieges ' + IStr(StatSiege) + ' assauts ' + IStr(StatCityAtt) + ' (c.a.c. ' + IStr(StatMelC) + ') elim ' + IStr(StatElim) + ' licencies ' + IStr(StatTrim));
       SliceMs := 0; SliceMax := 0;
     End;
   End;
@@ -14150,11 +20574,13 @@ Begin
     Begin
       If Pl[P].Alive <> 0 Then CalcScore(P);
       Log('  ' + CivName[Pl[P].Civ] + ' : ' + IStr(Pl[P].NCity) + ' villes, ' + IStr(Pl[P].NUnit) + ' unites, ' +
-        IStr(CountTechs(P)) + ' techs, ' + EraName[Pl[P].Era] + ', or ' + IStr(Pl[P].Gold) + ', score ' + IStr(Pl[P].Score) +
+        IStr(CountTechs(P)) + ' techs, ' + EraName[Pl[P].Era] + ', or ' + IStr(Pl[P].Gold) + ', score ' + IStr(Pl[P].Score));
+      Log('      culture ' + IStr(Pl[P].Cult) + ', merv. ' + IStr(CountWorldWonders(P)) + ', vaisseau ' + IStr(ShipParts(P) + Ord(CivHasBld(P, B_APOLLO)) * 10) + ', voix ' + IStr(Delegates(P)) +
         ', IA ' + IStr(StatAiMs[P]) + ' ms, victoires ' + IStr(Pl[P].Kills) + ', pertes ' + IStr(Pl[P].Losses) +
         Copy(' (eliminee)', 1, 11 * Ord(Pl[P].Alive = 0)));
     End;
-  If Winner >= 0 Then Log('  vainqueur : ' + PlName(Winner) + ' (type ' + IStr(WinKind) + ')');
+  If Winner >= 0 Then Log('  vainqueur : ' + PlName(Winner) + ' (' + WinName[WinKind] + ', tour ' + IStr(WinTurn) + ')');
+  Log('  votes du Congres : ' + IStr(VoteCount) + ' ; seuil de culture ' + IStr(CultNeed));
   Check(Turn >= Turns, 'partie menee a son terme');
 End;
 
@@ -14166,6 +20592,7 @@ Begin
   InitPow; InitGrowth;
   TestMaps;
   TestRules;
+  TestPhase2;
   TestAiGame(TestTurns);
   Log('IMPERIUM /TEST : ' + IStr(TestOk) + ' reussis, ' + IStr(TestFail) + ' echecs');
 End;
@@ -14190,7 +20617,7 @@ BEGIN
   AdvOn := 1; AdvMask := 0; AdvCur := -1; EdgeOn := 0; FastAI := 0; MiniOn := 1; Zoom := 1; TechGoal := -1;
   GridOn := False; YieldOn := False; ResOn := True; CapturePend := -1; AutoSaveOn := 1;
   NewSel[0] := 0; NewSel[1] := 2; NewSel[2] := W_CONTINENTS; NewSel[3] := 3; NewSel[4] := 1; NewSel[5] := 5;
-  TestTurns := 300;
+  TestTurns := 300; GalArg := 0; MoodArg := MO_NEUTRAL; DiploArg := -1; SceneArg := SC_GREET; CsArg := -1; EcranArg := 0;
   For K := 0 To 3 Do KeyT[K] := 0;
   For K := 1 To ParamCount Do
   Begin
@@ -14208,6 +20635,12 @@ BEGIN
     If (Length(S) > 8) And (Copy(S, 1, 8) = '/AVANCE:') Then Val(Copy(S, 9, 20), AdvArg, E);
     If (Length(S) > 8) And (Copy(S, 1, 8) = '/TAILLE:') Then Val(Copy(S, 9, 20), SizeArg, E);
     If S = '/NOSOUND' Then SoundOn := 0;
+    If (Length(S) > 9) And (Copy(S, 1, 9) = '/GALERIE:') Then Val(Copy(S, 10, 20), GalArg, E);
+    If (Length(S) > 8) And (Copy(S, 1, 8) = '/HUMEUR:') Then Val(Copy(S, 9, 20), MoodArg, E);
+    If (Length(S) > 7) And (Copy(S, 1, 7) = '/DIPLO:') Then Val(Copy(S, 8, 20), DiploArg, E);
+    If (Length(S) > 7) And (Copy(S, 1, 7) = '/SCENE:') Then Val(Copy(S, 8, 20), SceneArg, E);
+    If (Length(S) > 4) And (Copy(S, 1, 4) = '/CS:') Then Val(Copy(S, 5, 20), CsArg, E);
+    If (Length(S) > 7) And (Copy(S, 1, 7) = '/ECRAN:') Then Val(Copy(S, 8, 20), EcranArg, E);
   End;
   InitSin;
   InitPal;
@@ -14241,7 +20674,14 @@ BEGIN
   PalToBmi;
   Resize(CWant, CHWant);
   StartGame(False);
-  If AutoArg = 0 Then OpenDlg(DK_NEW)
+  If (DiploArg >= 0) Or (CsArg >= 0) Or (EcranArg > 0) Then DiploTestStart
+  Else If GalArg > 0 Then
+  Begin
+    { /GALERIE:n : la galerie des dirigeants sur le portrait n (essais, captures) }
+    OpenDlg(DK_LEADERS);
+    GalWho := Clamp(GalArg - 1, 0, NGAL - 1); GalMood := Clamp(MoodArg, 0, NMOOD - 1); GalT0 := 0;
+  End
+  Else If AutoArg = 0 Then OpenDlg(DK_NEW)
   Else
   Begin
     { partie de l'IA seule ; /AVANCE:n joue d'abord n tours d'un coup }
