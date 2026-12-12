@@ -25,7 +25,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               PLOMBIER.EXE, SOCCER.EXE, 747.EXE, ANAGRAM.EXE, 1942.EXE, KENO.EXE, LODERUNN.EXE, ARRAYP.EXE,
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
-              MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE,
+              MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE, WINTER.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
@@ -166,6 +166,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC ZOO.PAS                             -> ZOO.EXE (Mon Zoo)
   OS2PC SMILINGS.PAS                        -> SMILINGS.EXE (Les Smilings)
   OS2PC IMPERIUM.PAS                        -> IMPERIUM.EXE (Imperium)
+  OS2PC WINTER.PAS                          -> WINTER.EXE (Les jeux d'hiver)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
@@ -2141,6 +2142,15 @@ traditionnels, composant Jeux de l'installation) :
   budget de temps par tour). Sauvegarde dans IMPERIUM.SAV (4 emplacements,
   F2, F3).
   /SEED:n, /AUTO, /TAILLE:n, /AVANCE:n, /NOSOUND, /TEST.
+  Les jeux d'hiver (WINTER.EXE) : competition de sports d'hiver de 1 a
+  8 joueurs (25 pays, adversaires tenus par l'ordinateur) en 10
+  epreuves : patinage de vitesse 500 m et 1500 m, saut a ski au grand
+  tremplin, biathlon (deux stands de tir, loupe, vue du tireur),
+  bobsleigh a deux, luge, patinage artistique, ski acrobatique, slalom
+  geant, combine nordique. Ceremonies d'ouverture et de cloture, notes
+  des juges, podiums avec hymne, tableau des medailles (F5), records du
+  monde (F6) enregistres dans WINTER.INI.
+  /SEED:n, /EVENT:n, /AUTO, /NOSOUND, /TEST.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,

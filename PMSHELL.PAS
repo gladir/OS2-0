@@ -259,6 +259,9 @@ Const
   { Jeux : Imperium (IMPERIUM.PAS), strategie 4X au tour par tour sur
     une carte hexagonale }
   IC_IMPERIUM = 182;
+  { Jeux : Les jeux d'hiver (WINTER.PAS), sports d'hiver en plusieurs
+    epreuves }
+  IC_WINTER = 183;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1585,7 +1588,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
@@ -1928,6 +1931,9 @@ Begin
         { Imperium : strategie 4X au tour par tour (IMPERIUM.PAS) }
         If FileExists('C:\IMPERIUM.EXE') Then
           Dummy := NewItem(V, IC_IMPERIUM, OB_GAME, 'Imperium', 'C:\IMPERIUM.EXE');
+        { Les jeux d'hiver : sports d'hiver en plusieurs epreuves (WINTER.PAS) }
+        If FileExists('C:\WINTER.EXE') Then
+          Dummy := NewItem(V, IC_WINTER, OB_GAME, 'Les jeux d'#39'hiver', 'C:\WINTER.EXE');
         { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
         If FileExists(GameStatPath) Then
           Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
@@ -4808,6 +4814,42 @@ Begin
         GLn(Hps, X + 20, Y + 12, X + 26, Y + 12, CLR_DARKGREEN);
         GLn(Hps, X + 23, Y + 10, X + 23, Y + 14, CLR_DARKGREEN);
         GLn(Hps, X + 21, Y + 13, X + 25, Y + 11, CLR_DARKGREEN);
+      End;
+    IC_WINTER :
+      Begin
+        { Les jeux d'hiver : ciel bleu, flocon blanc, pente de tremplin
+          enneigee, sapins, sauteur a ski en vol (combinaison bleue,
+          bonnet rouge, skis rouges paralleles) }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_CYAN, DRO_FILL);
+        For K := 0 To 29 Do
+          GLn(Hps, X + 1 + K, Y + 1, X + 1 + K, Y + 15 - K Div 2, CLR_WHITE);
+        GLn(Hps, X + 1, Y + 16, X + 30, Y + 1, CLR_PALEGRAY);
+        { flocon }
+        GLn(Hps, X + 3, Y + 26, X + 9, Y + 26, CLR_WHITE);
+        GLn(Hps, X + 6, Y + 23, X + 6, Y + 29, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 24, X + 8, Y + 28, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 28, X + 8, Y + 24, CLR_WHITE);
+        { sapins sur la pente }
+        For K := 0 To 5 Do
+        Begin
+          GLn(Hps, X + 22 - K Div 2, Y + 4 + K, X + 22 + K Div 2, Y + 4 + K, CLR_DARKGREEN);
+          GLn(Hps, X + 27 - K Div 2, Y + 2 + K, X + 27 + K Div 2, Y + 2 + K, CLR_DARKGREEN);
+        End;
+        For K := 0 To 4 Do
+          GLn(Hps, X + 4 + K, Y + 3, X + 4 + K, Y + 3 + K * 2, CLR_DARKGREEN);
+        For K := 0 To 4 Do
+          GLn(Hps, X + 12 - K, Y + 3, X + 12 - K, Y + 3 + K * 2, CLR_DARKGREEN);
+        { skis paralleles }
+        GLn(Hps, X + 8, Y + 17, X + 23, Y + 23, CLR_RED);
+        GLn(Hps, X + 8, Y + 18, X + 23, Y + 24, CLR_RED);
+        { corps penche au-dessus des skis }
+        GLn(Hps, X + 14, Y + 21, X + 21, Y + 27, CLR_DARKBLUE);
+        GLn(Hps, X + 15, Y + 21, X + 22, Y + 27, CLR_DARKBLUE);
+        GLn(Hps, X + 14, Y + 22, X + 21, Y + 28, CLR_DARKBLUE);
+        { bras le long du corps }
+        GLn(Hps, X + 19, Y + 25, X + 13, Y + 24, CLR_BLUE);
+        { tete et bonnet }
+        GDisc(Hps, X + 23, Y + 28, 1, CLR_RED);
       End;
     IC_IMPERIUM :
       Begin
