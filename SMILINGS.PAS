@@ -88,6 +88,17 @@
   evacuation), les compteurs (SORTIS, SAUVES, OBJECTIF, TEMPS) et la
   minicarte. Les deux images vont a l'ecran par GpiDrawBits.
 
+  Les icones des boutons (IconPose, 38 x 52 points dessines sans
+  agrandissement) montrent d'abord l'outil ou l'effet de la competence
+  sur la moitie de l'image : paroi de briques et fleche vers le haut
+  (grimpeur), grand parachute (parachutiste), grosse bombe a la meche
+  allumee (bombe), panneau STOP et fleches de demi-tour (bloqueur),
+  escalier de briques (constructeur), tunnel et fleche horizontale
+  (tunnelier), grosse pioche et fleche en diagonale (mineur), pelle,
+  trou et fleche vers le bas (creuseur) ; un petit Smiling s'en sert a
+  cote. Les formes de l'outil recoivent un contour noir (IOutline). Le
+  bouton survole est nomme, avec ce qu'il fait, dans la barre d'etat.
+
   Commandes
   ---------
   Souris : clic sur un Smiling (le reticule devient un cadre), bords de
@@ -132,6 +143,16 @@ Const
   NSK = 8;
   SkName : Array[0..7] Of String[14] = (
     'Grimpeur', 'Parachutiste', 'Bombe', 'Bloqueur', 'Constructeur', 'Tunnelier', 'Mineur', 'Creuseur');
+  { ce que fait chaque competence (barre d'etat, bouton survole) }
+  SkDesc : Array[0..7] Of String[44] = (
+    'escalade les parois verticales',
+    'ouvre un parachute dans les chutes',
+    'explose apr'#138's 5 s et creuse un crat'#138're',
+    'bras '#130'cart'#130's, fait faire demi-tour',
+    'pose un escalier de 12 marches',
+    'creuse un tunnel droit devant lui',
+    'creuse '#133' la pioche en diagonale',
+    'creuse un trou droit vers le bas');
 
   { matieres du terrain (rampes de 12 teintes dans la palette) }
   M_DIRT = 0; M_ROCK = 1; M_BRICK = 2; M_STEEL = 3; M_WOOD = 4; M_CRYST = 5; M_MOSS = 6; M_BUILT = 7;
@@ -2794,10 +2815,12 @@ Const
   CWant = 632; CHWant = 402;
   VX = 4; VY = 4; VW = 624; VH = 256;
   PX = 4; PY = 264; PW = 624; PH = 112;
-  IW = 24; IH = 24;
-  { panneau : 13 boutons puis la minicarte }
-  NBTN = 13; BTX = 2; BTW = 34; BTS = 35; BTY = 22; BTH = 86;
-  MMX = 462; MMY = 22; MMW = 160; MMH = 86;
+  { icone d'un bouton : dessinee point pour point (sans agrandissement) }
+  IW = 38; IH = 52;
+  { panneau : 13 boutons de largeurs differentes (debit 28, competences
+    42, pause / rapide / tous 30 points), puis la minicarte }
+  NBTN = 13; BTX = 2; BTY = 22; BTH = 86;
+  MMX = 500; MMY = 22; MMW = 122; MMH = 86;
   B_RMIN = 0; B_RPLUS = 1; B_SK = 2; B_PAUSE = 10; B_FAST = 11; B_NUKE = 12;
   { modes de l'ecran }
   GM_TITLE = 0; GM_BRIEF = 1; GM_PLAY = 2; GM_RESULT = 3;
@@ -2822,7 +2845,7 @@ Var
   Tg, TgW, TgH, TgOX, TgOY, ClipY : LongInt;
   Mode, ScrX, Frm, Sel, Turbo, Paused, MouIn, MouX, MouY, Hover, HoverN, MapDirty : LongInt;
   NukeArm, CurLv, MaxLv, Won, TitleT, ResT, ResOk, ResPct : LongInt;
-  BtnDown, PanelDirty : LongInt;
+  BtnDown, PanelDirty, HovBtn : LongInt;
   Best : Array[1..NLEV] Of LongInt;
   PtX, PtY, PtVX, PtVY, PtC, PtT, PtK : Array[0..MaxPt - 1] Of LongInt;
   NPt : LongInt;
@@ -3604,41 +3627,353 @@ Begin
   End;
 End;
 
-{ icone d'une competence (pose dans l'image Ib, puis agrandie x 2) }
+{ ---- icones des boutons ----
+  Chaque icone (IW x IH = 38 x 52 points, sans agrandissement) montre
+  d'abord l'OUTIL ou l'EFFET de la competence, sur la moitie de l'image
+  environ (mur et fleche, parachute, bombe allumee, panneau stop,
+  escalier de briques, tunnel et fleche, grosse pioche et fleche en
+  diagonale, pelle et trou), puis un petit Smiling qui s'en sert. Les
+  formes de l'outil recoivent un contour noir (IOutline) avant qu'on
+  pose le Smiling, qui a deja le sien. }
+
+{ disque plein }
+Procedure IDisc(Cx, Cy, R, C : LongInt);
+Var X, Y : LongInt;
+Begin
+  For Y := -R To R Do
+    For X := -R To R Do
+      If X * X + Y * Y <= R * R + R Then TPix(Cx + X, Cy + Y, C);
+End;
+
+{ trait epais (disques de rayon R le long du segment) }
+Procedure IStroke(X1, Y1, X2, Y2, R, C : LongInt);
+Var N, K : LongInt;
+Begin
+  N := MaxI(AbsI(X2 - X1), AbsI(Y2 - Y1));
+  If N = 0 Then N := 1;
+  For K := 0 To N Do IDisc(X1 + (X2 - X1) * K Div N, Y1 + (Y2 - Y1) * K Div N, R, C);
+End;
+
+{ triangle plein }
+Procedure ITri(X1, Y1, X2, Y2, X3, Y3, C : LongInt);
+Var X, Y, D1, D2, D3, A0, A1, B0, B1 : LongInt;
+Begin
+  A0 := MinI(X1, MinI(X2, X3)); A1 := MaxI(X1, MaxI(X2, X3));
+  B0 := MinI(Y1, MinI(Y2, Y3)); B1 := MaxI(Y1, MaxI(Y2, Y3));
+  For Y := B0 To B1 Do
+    For X := A0 To A1 Do
+    Begin
+      D1 := (X2 - X1) * (Y - Y1) - (Y2 - Y1) * (X - X1);
+      D2 := (X3 - X2) * (Y - Y2) - (Y3 - Y2) * (X - X2);
+      D3 := (X1 - X3) * (Y - Y3) - (Y1 - Y3) * (X - X3);
+      If ((D1 >= 0) And (D2 >= 0) And (D3 >= 0)) Or ((D1 <= 0) And (D2 <= 0) And (D3 <= 0)) Then TPix(X, Y, C);
+    End;
+End;
+
+{ contour : tout point vide voisin (4 directions) d'un point colore qui
+  n'est pas deja sombre devient C (dans l'image de l'icone Ib) }
+Function ILit(X, Y, C : LongInt) : Boolean;
+Var V : LongInt;
+Begin
+  ILit := False;
+  If (X < 0) Or (Y < 0) Or (X >= IW) Or (Y >= IH) Then Exit;
+  V := Ib[Y * IW + X];
+  ILit := (V <> 0) And (V <> 255) And (V <> C) And (V <> S_OUT);
+End;
+
+Procedure IOutline(C : LongInt);
+Var X, Y : LongInt;
+Begin
+  { marquage provisoire (255) puis couleur }
+  For Y := 0 To IH - 1 Do
+    For X := 0 To IW - 1 Do
+      If Ib[Y * IW + X] = 0 Then
+        If ILit(X - 1, Y, C) Or ILit(X + 1, Y, C) Or ILit(X, Y - 1, C) Or ILit(X, Y + 1, C) Then
+          Ib[Y * IW + X] := 255;
+  For Y := 0 To IW * IH - 1 Do
+    If Ib[Y] = 255 Then Ib[Y] := C;
+End;
+
+{ terre granuleuse (couleurs fixes, quel que soit le theme du niveau) }
+Procedure IDirt(X1, Y1, X2, Y2 : LongInt);
+Var X, Y, H : LongInt;
+Begin
+  For Y := Y1 To Y2 Do
+    For X := X1 To X2 Do
+    Begin
+      H := Hash(X, Y, 91) Mod 9;
+      If Y = Y1 Then TPix(X, Y, MatCol(M_MOSS, 7))
+      Else If Y = Y1 + 1 Then TPix(X, Y, MatCol(M_MOSS, 4))
+      Else If H = 0 Then TPix(X, Y, MatCol(M_WOOD, 8))
+      Else If H < 3 Then TPix(X, Y, MatCol(M_WOOD, 2))
+      Else TPix(X, Y, MatCol(M_WOOD, 4));
+    End;
+End;
+
+{ fleche pleine : trait de demi-largeur R de (X1, Y1) a la base de la
+  pointe, pointe triangulaire de longueur L et de demi-largeur Hw qui
+  finit en (X2, Y2) }
+Procedure IArrow(X1, Y1, X2, Y2, R, L, Hw, C : LongInt);
+Var Dx, Dy, N, Bx, By, Px, Py : LongInt;
+Begin
+  Dx := X2 - X1; Dy := Y2 - Y1;
+  N := ISqrt(Dx * Dx + Dy * Dy);
+  If N = 0 Then Exit;
+  Bx := X2 - Dx * L Div N; By := Y2 - Dy * L Div N;
+  Px := -Dy * Hw Div N; Py := Dx * Hw Div N;
+  IStroke(X1, Y1, Bx, By, R, C);
+  ITri(Bx + Px, By + Py, Bx - Px, By - Py, X2, Y2, C);
+End;
+
+{ un Smiling debout, pieds en (X, Y), bras leves (mains en Hx1 / Hx2, Hy) }
+Procedure IStand(X, Y, D, Face, Hx1, Hx2, Hy : LongInt);
+Var Cy : LongInt;
+Begin
+  Cy := Y - 8;
+  SLeg(X - 2, Cy + 4, X - 2, Y - 1); SLeg(X + 2, Cy + 4, X + 2, Y - 1);
+  SShoe(X - 2, Y, 0); SShoe(X + 2, Y, 0);
+  SBody(X, Cy, 5, D, Face, False);
+  SArm(X - 4, Cy + 1, Hx1, Hy);
+  SArm(X + 4, Cy + 1, Hx2, Hy);
+End;
+
+{ icone d'un bouton dans l'image Ib : K = 0..7 competences, 8 debit -,
+  9 debit +, 10 pause, 11 rapide, 12 tous ; A : image de l'animation }
 Procedure IconPose(K, A : LongInt);
+Var X, Y, J, L, C, R : LongInt;
 Begin
   FillChar(Ib, SizeOf(Ib), 0);
   SetTarget(2, 0, 0);
   Case K Of
-    SK_CLIMB : DrawSmil(12, 20, 1, ST_CLIMB, A, 0, 0, 0);
-    SK_FLOAT : DrawSmil(12, 23, 1, ST_FLOAT, A, 8, 0, 0);
-    SK_BOMB : DrawSmil(12, 22, 0, ST_OHNO, A, 0, 0, 0);
-    SK_BLOCK : DrawSmil(12, 21, 1, ST_BLOCK, A, 0, 0, 0);
-    SK_BUILD : DrawSmil(10, 20, 1, ST_BUILD, A, A, 0, 0);
-    SK_BASH : DrawSmil(10, 20, 1, ST_BASH, A, A, 0, 0);
-    SK_MINE : DrawSmil(10, 20, 1, ST_MINE, A, A Div 2, 0, 0);
-    SK_DIG : DrawSmil(12, 20, 1, ST_DIG, A, A, 0, 0);
+    SK_CLIMB :
+      Begin
+        { paroi de briques a droite, sol, grande fleche verte vers le haut }
+        TRect(21, 0, 37, 51, MatCol(M_BRICK, 5));
+        For Y := 0 To 51 Do
+          For X := 21 To 37 Do
+            If Y Mod 6 = 5 Then TPix(X, Y, MatCol(M_BRICK, 2))
+            Else If (X - 21 + (Y Div 6) Mod 2 * 4) Mod 8 = 7 Then TPix(X, Y, MatCol(M_BRICK, 2))
+            Else If Y Mod 6 = 0 Then TPix(X, Y, MatCol(M_BRICK, 8));
+        TRect(21, 0, 22, 51, MatCol(M_BRICK, 9));
+        IDirt(0, 47, 20, 51);
+        IArrow(6, 43, 6, 2, 2, 11, 6, C_GREEN);
+        TLine(5, 14, 5, 42, C_GREENL); TLine(2, 12, 6, 4, C_GREENL);
+        IOutline(C_TEXT);
+        TRect(21, 0, 21, 51, MatCol(M_BRICK, 10));
+        DrawSmil(18, 34, 1, ST_CLIMB, A, 0, 0, 0);
+      End;
+    SK_FLOAT :
+      Begin
+        { grand parachute rouge et blanc, suspentes, Smiling suspendu }
+        For Y := -14 To 0 Do
+          For X := -18 To 18 Do
+            If X * X * 196 + Y * Y * 324 <= 324 * 196 Then
+            Begin
+              If ((X + 18) * 5 Div 37) Mod 2 = 0 Then C := S_CHUTE Else C := S_CHUTE2;
+              If (Y <= -12 + AbsI(X) Div 3) And (C = S_CHUTE2) And (X < 0) Then C := C_WHITE;
+              If Y >= -1 Then C := C_DKRED;
+              TPix(19 + X, 17 + Y, C);
+            End;
+        IOutline(C_TEXT);
+        L := 0;
+        If (A Div 8) Mod 2 = 1 Then L := 1;
+        TLine(2, 18, 16 + L, 36, C_DGRAY); TLine(11, 18, 16 + L, 36, C_DGRAY);
+        TLine(27, 18, 22 + L, 36, C_DGRAY); TLine(36, 18, 22 + L, 36, C_DGRAY);
+        IStand(19 + L, 50, 1, 0, 16 + L, 22 + L, 37);
+      End;
+    SK_BOMB :
+      Begin
+        { grosse bombe noire, meche allumee, etincelle ; Smiling inquiet }
+        IDisc(14, 33, 12, C_BLACK);
+        IDisc(10, 28, 4, C_DGRAY);
+        IDisc(9, 27, 2, C_GRAY);
+        TPix(8, 26, C_WHITE); TPix(9, 26, C_WHITE);
+        TRect(10, 18, 18, 22, C_DGRAY);
+        TRect(10, 18, 18, 18, C_GRAY);
+        IStroke(14, 17, 16, 12, 0, MatCol(M_BUILT, 8));
+        IStroke(16, 12, 20, 9, 0, MatCol(M_BUILT, 8));
+        IStroke(20, 9, 24, 8, 0, MatCol(M_BUILT, 8));
+        IStroke(15, 17, 17, 12, 0, MatCol(M_BUILT, 4));
+        IDisc(27, 7, 2, C_YEL);
+        IOutline(C_TEXT);
+        { etincelle : rayons qui changent avec l'animation }
+        L := 4 + (A Div 2) Mod 3;
+        For J := 0 To 7 Do
+        Begin
+          Case J Of
+            0 : Begin X := 0; Y := -1; End;
+            1 : Begin X := 1; Y := -1; End;
+            2 : Begin X := 1; Y := 0; End;
+            3 : Begin X := 1; Y := 1; End;
+            4 : Begin X := 0; Y := 1; End;
+            5 : Begin X := -1; Y := 1; End;
+            6 : Begin X := -1; Y := 0; End;
+          Else
+            Begin X := -1; Y := -1; End;
+          End;
+          If J Mod 2 = 0 Then R := L Else R := L - 2;
+          If (J + A Div 2) Mod 2 = 0 Then C := C_RED Else C := C_ORANGE;
+          TLine(27 + X * 3, 7 + Y * 3, 27 + X * (R + 2), 7 + Y * (R + 2), C);
+        End;
+        IDisc(27, 7, 1, C_WHITE);
+        TText(10, 26, '5', C_YEL);
+        IStand(31, 50, 0, 3, 27, 35, 37);
+      End;
+    SK_BLOCK :
+      Begin
+        { panneau STOP rouge, fleches de demi-tour, Smiling bras ecartes }
+        For Y := -11 To 11 Do
+          For X := -11 To 11 Do
+            If AbsI(X) + AbsI(Y) <= 16 Then
+            Begin
+              If AbsI(X) + AbsI(Y) >= 14 Then C := C_WHITE
+              Else If (AbsI(X) >= 10) Or (AbsI(Y) >= 10) Then C := C_WHITE
+              Else C := C_RED;
+              TPix(19 + X, 12 + Y, C);
+            End;
+        TRect(18, 24, 20, 36, S_IRON2);
+        TLine(18, 24, 18, 36, S_IRON);
+        IArrow(8, 44, 0, 44, 1, 5, 5, C_GREEN);
+        IArrow(30, 44, 37, 44, 1, 5, 5, C_GREEN);
+        IOutline(C_TEXT);
+        TSmall(12, 10, 'STOP', C_WHITE);
+        DrawSmil(19, 50, 1, ST_BLOCK, A, 0, 0, 0);
+      End;
+    SK_BUILD :
+      Begin
+        { escalier de briques qui monte vers la droite }
+        IDirt(0, 47, 37, 51);
+        For J := 0 To 4 Do
+        Begin
+          Y := 42 - J * 5;
+          TRect(13 + J * 5, Y, 37, Y + 4, MatCol(M_BRICK, 5));
+          TRect(13 + J * 5, Y, 37, Y, MatCol(M_BRICK, 9));
+          TRect(13 + J * 5, Y + 4, 37, Y + 4, MatCol(M_BRICK, 2));
+          TRect(13 + J * 5, Y, 13 + J * 5, Y + 4, MatCol(M_BRICK, 8));
+          X := 13 + J * 5 + 4 + (J Mod 2) * 3;
+          While X < 37 Do
+          Begin
+            TRect(X, Y + 1, X, Y + 3, MatCol(M_BRICK, 2));
+            X := X + 7;
+          End;
+        End;
+        IOutline(C_TEXT);
+        DrawSmil(6, 46, 1, ST_BUILD, A, (A Div 3) And 3, 0, 0);
+      End;
+    SK_BASH :
+      Begin
+        { bloc de terre perce d'un tunnel horizontal, fleche vers la droite }
+        IDirt(0, 47, 15, 51);
+        IDirt(16, 10, 37, 51);
+        TPix(16, 10, 0); TPix(17, 10, 0); TPix(16, 11, 0);
+        For Y := 29 To 46 Do
+          For X := 16 To 37 Do
+            If (X <= 31) Or ((X - 31) * (X - 31) * 4 + (Y - 37) * (Y - 37) <= 81 * 1) Then
+              TPix(X, Y, C_MAPBG);
+        IOutline(C_TEXT);
+        IArrow(22, 37, 35, 37, 1, 6, 6, C_YEL);
+        For J := 0 To 3 Do
+          TPix(18 + Hash(J, A Div 3, 7) Mod 5, 30 + Hash(J, A Div 3, 9) Mod 14, MatCol(M_WOOD, 7));
+        DrawSmil(12, 46, 1, ST_BASH, A, A Div 2, 0, 0);
+      End;
+    SK_MINE :
+      Begin
+        { grosse pioche, fleche en diagonale vers le bas }
+        IDirt(0, 48, 37, 51);
+        IStroke(10, 38, 24, 10, 1, S_HANDLE);
+        IStroke(24, 9, 15, 4, 1, S_IRON);
+        IStroke(15, 4, 11, 6, 0, S_IRON);
+        IStroke(24, 9, 34, 14, 1, S_IRON);
+        IStroke(34, 14, 36, 19, 0, S_IRON);
+        TLine(24, 8, 15, 3, C_WHITE); TLine(25, 8, 34, 13, C_WHITE);
+        TRect(22, 8, 26, 12, S_IRON2);
+        IArrow(19, 25, 34, 44, 1, 8, 6, C_GREEN);
+        IOutline(C_TEXT);
+        L := (A Div 4) And 1;
+        SLeg(7, 43, 5, 46); SShoe(5, 47, 1);
+        SBody(8, 39, 5, 1, 5, False);
+        SLeg(9, 43, 10, 46); SShoe(10, 47, 1);
+        SArm(10, 41, 12, 35 + L);
+        SArm(6, 41, 11, 38);
+      End;
+    SK_DIG :
+      Begin
+        { terre, trou vertical avec fleche vers le bas, grande pelle }
+        IDirt(0, 28, 37, 51);
+        TRect(6, 28, 19, 51, C_MAPBG);
+        TRect(5, 28, 5, 51, MatCol(M_WOOD, 1)); TRect(20, 28, 20, 51, MatCol(M_WOOD, 7));
+        { pelle plantee a droite }
+        TRect(30, 5, 31, 26, S_HANDLE);
+        TRect(27, 3, 34, 5, S_HANDLE);
+        For Y := 24 To 39 Do
+        Begin
+          L := 5;
+          If Y > 34 Then L := 5 - (Y - 34);
+          TRect(30 - L, Y, 31 + L, Y, S_IRON);
+        End;
+        TRect(25, 24, 26, 33, C_WHITE);
+        TRect(25, 24, 36, 24, S_IRON2);
+        IOutline(C_TEXT);
+        IArrow(12, 37, 12, 50, 2, 6, 6, C_YEL);
+        DrawSmil(12, 34, 1, ST_DIG, A, A Div 2, 0, 0);
+      End;
+    8, 9 :
+      Begin
+        { debit : trappe en bois, signe - ou + }
+        TRect(4, 4, 21, 9, MatCol(M_WOOD, 5));
+        TRect(4, 4, 21, 4, MatCol(M_WOOD, 9));
+        TRect(4, 9, 21, 9, MatCol(M_WOOD, 2));
+        TLine(12, 5, 12, 8, MatCol(M_WOOD, 2));
+        TRect(4, 24, 21, 28, C_SEL);
+        If K = 9 Then TRect(10, 18, 15, 34, C_SEL);
+        IOutline(C_TEXT);
+        DrawSmil(13, 18, 1, ST_FALL, A, 0, 0, 0);
+        TRect(4, 24, 21, 28, C_SEL);
+        If K = 9 Then TRect(10, 18, 15, 34, C_SEL);
+        TRect(5, 25, 20, 25, C_BLUEL);
+        If K = 9 Then TRect(11, 19, 11, 33, C_BLUEL);
+      End;
+    10 :
+      Begin
+        TRect(5, 12, 10, 38, C_SEL); TRect(16, 12, 21, 38, C_SEL);
+        IOutline(C_TEXT);
+        TRect(6, 13, 6, 37, C_BLUEL); TRect(17, 13, 17, 37, C_BLUEL);
+      End;
+    11 :
+      Begin
+        ITri(3, 12, 3, 38, 14, 25, C_SEL);
+        ITri(13, 12, 13, 38, 24, 25, C_SEL);
+        IOutline(C_TEXT);
+        TLine(4, 14, 4, 36, C_BLUEL); TLine(14, 14, 14, 36, C_BLUEL);
+      End;
+    12 :
+      Begin
+        { evacuation generale : champignon de l'explosion }
+        For Y := -7 To 7 Do
+          For X := -11 To 11 Do
+            If X * X * 49 + Y * Y * 121 <= 49 * 121 Then
+            Begin
+              If X + Y * 2 < -8 Then C := C_YEL Else If X + Y * 2 < 4 Then C := C_ORANGE Else C := C_RED;
+              TPix(13 + X, 14 + Y, C);
+            End;
+        TRect(10, 20, 16, 35, C_ORANGE);
+        TRect(10, 20, 11, 35, C_YEL);
+        TRect(15, 20, 16, 35, C_RED);
+        For Y := -4 To 4 Do
+          For X := -12 To 12 Do
+            If X * X * 16 + Y * Y * 144 <= 16 * 144 Then
+            Begin
+              If Y < 0 Then C := C_ORANGE Else C := C_DKRED;
+              TPix(13 + X, 38 + Y, C);
+            End;
+        IOutline(C_TEXT);
+        For J := 0 To 4 Do
+          TPix(3 + Hash(J, A Div 2, 3) Mod 21, 2 + Hash(J, A Div 2, 5) Mod 5, C_YEL);
+      End;
   End;
-  If K = SK_CLIMB Then
-  Begin
-    TRect(16, 2, 20, 23, MatCol(M_ROCK, 5));
-    TRect(16, 2, 16, 23, MatCol(M_ROCK, 8));
-  End;
-  If K = SK_BOMB Then
-  Begin
-    TRect(5, 0, 18, 1, 0);
-    TText(9, -2, '5', C_WHITE);
-  End;
-  If K = SK_BUILD Then
-  Begin
-    TRect(12, 21, 23, 22, MatCol(M_BUILT, 8));
-    TRect(16, 19, 23, 20, MatCol(M_BUILT, 6));
-  End;
-  If K = SK_BASH Then TRect(20, 6, 23, 21, MatCol(M_DIRT, 4));
-  If K = SK_MINE Then TRect(17, 18, 23, 23, MatCol(M_DIRT, 4));
-  If K = SK_DIG Then TRect(4, 21, 20, 23, MatCol(M_DIRT, 4));
 End;
 
+{ recopie de l'icone (1 point pour 1 point) dans la cible courante }
 Procedure IconBlit(X, Y : LongInt);
 Var I, J, C : LongInt;
 Begin
@@ -3646,7 +3981,7 @@ Begin
     For I := 0 To IW - 1 Do
     Begin
       C := Ib[J * IW + I];
-      If C <> 0 Then TRect(X + I * 2, Y + J * 2, X + I * 2 + 1, Y + J * 2 + 1, C);
+      If C <> 0 Then TPix(X + I, Y + J, C);
     End;
 End;
 
@@ -4021,19 +4356,44 @@ Begin
   TText(X + Length(Lb) * 4 + 4, 2, V, C);
 End;
 
-Procedure DrawButton(B : LongInt);
-Var X, Y, K, N, C : LongInt; Pressed, Sel_ : Boolean; S : String;
+{ position et largeur des boutons du panneau }
+Function BtnX(B : LongInt) : LongInt;
 Begin
-  X := BTX + B * BTS; Y := BTY;
+  If B < B_SK Then BtnX := BTX + B * 29
+  Else If B < B_PAUSE Then BtnX := BTX + 58 + (B - B_SK) * 43
+  Else BtnX := BTX + 58 + 8 * 43 + (B - B_PAUSE) * 31;
+End;
+
+Function BtnW(B : LongInt) : LongInt;
+Begin
+  If B < B_SK Then BtnW := 28
+  Else If B < B_PAUSE Then BtnW := 42
+  Else BtnW := 30;
+End;
+
+{ bouton sous le point (X, Y) du panneau, -1 sinon }
+Function BtnAt(X, Y : LongInt) : LongInt;
+Var B : LongInt;
+Begin
+  BtnAt := -1;
+  If (Y < BTY) Or (Y >= BTY + BTH) Then Exit;
+  For B := 0 To NBTN - 1 Do
+    If (X >= BtnX(B)) And (X < BtnX(B) + BtnW(B)) Then BtnAt := B;
+End;
+
+Procedure DrawButton(B : LongInt);
+Var X, Y, N, C, W : LongInt; Pressed, Sel_ : Boolean; S : String;
+Begin
+  X := BtnX(B); Y := BTY; W := BtnW(B);
   Sel_ := (B >= B_SK) And (B < B_SK + 8) And (B - B_SK = Sel);
   Pressed := Sel_ Or ((B = B_PAUSE) And (Paused <> 0)) Or ((B = B_FAST) And (Turbo <> 0)) Or
              ((B = B_NUKE) And (Nuking <> 0)) Or (BtnDown = B);
-  If Sel_ Then TRect(X, Y, X + BTW - 1, Y + BTH - 1, C_LGRAY) Else TRect(X, Y, X + BTW - 1, Y + BTH - 1, C_GRAY);
-  TBevel(X, Y, X + BTW - 1, Y + BTH - 1, Not Pressed);
-  TBevel(X + 1, Y + 1, X + BTW - 2, Y + BTH - 2, Not Pressed);
+  If Sel_ Then TRect(X, Y, X + W - 1, Y + BTH - 1, C_LGRAY) Else TRect(X, Y, X + W - 1, Y + BTH - 1, C_GRAY);
+  TBevel(X, Y, X + W - 1, Y + BTH - 1, Not Pressed);
+  TBevel(X + 1, Y + 1, X + W - 2, Y + BTH - 2, Not Pressed);
   { afficheur du nombre }
-  TRect(X + 4, Y + 4, X + BTW - 5, Y + 21, C_MAPBG);
-  TBevel(X + 3, Y + 3, X + BTW - 4, Y + 22, False);
+  TRect(X + 4, Y + 4, X + W - 5, Y + 21, C_MAPBG);
+  TBevel(X + 3, Y + 3, X + W - 4, Y + 22, False);
   S := '';
   C := C_GREENL;
   Case B Of
@@ -4047,49 +4407,40 @@ Begin
       If N = 0 Then C := C_DIM;
     End;
   End;
-  If S <> '' Then TText(X + BTW Div 2 - Length(S) * 4, Y + 5, S, C);
-  { dessin du bouton }
+  If S <> '' Then TText(X + W Div 2 - Length(S) * 4, Y + 5, S, C);
+  { dessin du bouton : l'outil ou l'effet, puis un petit Smiling }
   Case B Of
     B_RMIN, B_RPLUS :
       Begin
-        TRect(X + 9, Y + 50, X + 24, Y + 53, C_TEXT);
-        If B = B_RPLUS Then TRect(X + 15, Y + 44, X + 18, Y + 59, C_TEXT);
-        TSmall(X + 5, Y + 72, 'DEBIT', C_TEXT);
+        IconPose(8 + B, Frm * Ord(BtnDown = B) + 6);
+        SetTarget(1, 0, 0);
+        IconBlit(X + 1, Y + 25);
+        TSmall(X + 5, Y + 74, 'DEBIT', C_TEXT);
       End;
-    B_PAUSE :
+    B_PAUSE, B_FAST, B_NUKE :
       Begin
-        TRect(X + 10, Y + 38, X + 14, Y + 62, C_TITLE); TRect(X + 20, Y + 38, X + 24, Y + 62, C_TITLE);
-        TSmall(X + 5, Y + 72, 'PAUSE', C_TEXT);
-      End;
-    B_FAST :
-      Begin
-        For K := 0 To 8 Do
-        Begin
-          TLine(X + 7 + K, Y + 42 + K, X + 7 + K, Y + 58 - K, C_TITLE);
-          TLine(X + 17 + K, Y + 42 + K, X + 17 + K, Y + 58 - K, C_TITLE);
+        IconPose(B, Frm + 6);
+        SetTarget(1, 0, 0);
+        IconBlit(X + 2, Y + 25);
+        Case B Of
+          B_PAUSE : TSmall(X + 5, Y + 74, 'PAUSE', C_TEXT);
+          B_FAST : TSmall(X + 3, Y + 74, 'RAPIDE', C_TEXT);
+        Else
+          TSmall(X + 7, Y + 74, 'TOUS', C_RED);
         End;
-        TSmall(X + 3, Y + 72, 'RAPIDE', C_TEXT);
-      End;
-    B_NUKE :
-      Begin
-        For K := 0 To 6 Do TLine(X + 17 - K - 4, Y + 36 + K, X + 17 + K + 4, Y + 36 + K, C_FLAME + 1 + Ord(K > 3));
-        TRect(X + 15, Y + 43, X + 19, Y + 58, C_FLAME + 2);
-        TRect(X + 8, Y + 58, X + 26, Y + 62, C_FLAME + 3);
-        TPix(X + 13, Y + 39, C_FLAME);
-        TSmall(X + 7, Y + 72, 'TOUS', C_RED);
       End;
   Else
     Begin
       IconPose(B - B_SK, Frm * Ord(Sel_) + 6);
       SetTarget(1, 0, 0);
-      IconBlit(X + 1, Y + 26);
-      TSmall(X + 13, Y + 76, 'F' + IStr(B - B_SK + 1), C_DGRAY);
+      IconBlit(X + 2, Y + 23);
+      TSmall(X + 17, Y + 77, 'F' + IStr(B - B_SK + 1), C_DGRAY);
     End;
   End;
   If Sel_ Then
   Begin
-    TRect(X - 1, Y - 1, X + BTW, Y - 1, C_YEL); TRect(X - 1, Y + BTH, X + BTW, Y + BTH, C_YEL);
-    TRect(X - 1, Y - 1, X - 1, Y + BTH, C_YEL); TRect(X + BTW, Y - 1, X + BTW, Y + BTH, C_YEL);
+    TRect(X - 1, Y - 1, X + W, Y - 1, C_YEL); TRect(X - 1, Y + BTH, X + W, Y + BTH, C_YEL);
+    TRect(X - 1, Y - 1, X - 1, Y + BTH, C_YEL); TRect(X + W, Y - 1, X + W, Y + BTH, C_YEL);
   End;
 End;
 
@@ -4109,7 +4460,7 @@ Begin
       TBevel(X, 22, X + 72, 107, True);
       IconPose(B, Frm + B * 3);
       SetTarget(1, 0, 0);
-      IconBlit(X + 12, 26);
+      IconBlit(X + 17, 24);
       S := SkName[B];
       TSmall(X + 36 - Length(S) * 2, 78, S, C_TEXT);
       TSmall(X + 30, 90, 'F' + IStr(B + 1), C_DGRAY);
@@ -5168,6 +5519,14 @@ Begin
         S := S + StateName(Hover);
         If HoverN > 1 Then S := S + ' (' + IStr(HoverN) + ' sous le curseur)';
       End
+      Else If (HovBtn >= B_SK) And (HovBtn < B_SK + NSK) Then
+        S := S + 'F' + IStr(HovBtn - B_SK + 1) + ' ' + SkName[HovBtn - B_SK] + ' : ' + SkDesc[HovBtn - B_SK] +
+             ' (' + IStr(Stock[HovBtn - B_SK]) + ')'
+      Else If HovBtn = B_RMIN Then S := S + 'D'#130'bit - : moins de sorties (minimum du niveau : ' + IStr(LvRate) + ')'
+      Else If HovBtn = B_RPLUS Then S := S + 'D'#130'bit + : sorties plus rapproch'#130'es (d'#130'bit ' + IStr(Rate) + ')'
+      Else If HovBtn = B_PAUSE Then S := S + 'Pause (P) : arr'#136'te ou reprend la partie'
+      Else If HovBtn = B_FAST Then S := S + 'Rapide (F) : le temps passe 4 fois plus vite'
+      Else If HovBtn = B_NUKE Then S := S + 'Tous (Ctrl+N) : '#130'vacuation g'#130'n'#130'rale, tous explosent (2 clics)'
       Else S := S + SkName[Sel] + ' (' + IStr(Stock[Sel]) + ') - niveau ' + IStr(CurLv) + ' : ' + LvName;
     End;
   End;
@@ -5236,6 +5595,10 @@ Begin
   Dummy := WinMapWindowPoints(HWND_DESKTOP, Client, LongInt(@P), 1);
   X := P[0] - VX; Y := CH - 1 - P[1] - VY;
   Inside := Active And (X >= 0) And (X < VW) And (Y >= 0) And (Y < VH);
+  { bouton du panneau survole (nomme dans la barre d'etat) }
+  HovBtn := -1;
+  If Active And (Mode <> GM_TITLE) And (P[0] >= PX) And (P[0] < PX + PW) Then
+    If (CH - 1 - P[1] >= PY) And (CH - 1 - P[1] < PY + PH) Then HovBtn := BtnAt(P[0] - PX, CH - 1 - P[1] - PY);
   If AutoAll <> 0 Then
   Begin
     ShowPtr(True);
@@ -5509,17 +5872,20 @@ End;
 Procedure ShowSkills;
 Begin
   LClr;
-  LAdd('1 Grimpeur : escalade les parois verticales (pour toujours).'#13#10);
-  LAdd('2 Parachutiste : ouvre un parachute dans les longues chutes (pour toujours).'#13#10);
-  LAdd('3 Bombe : explose apr'#138's 5 secondes et creuse un crat'#138're (sauf dans l''acier).'#13#10);
-  LAdd('4 Bloqueur : bras '#130'cart'#130's, fait faire demi-tour aux autres.'#13#10);
-  LAdd('5 Constructeur : pose un escalier de 12 marches.'#13#10);
-  LAdd('6 Tunnelier : creuse droit devant lui.'#13#10);
-  LAdd('7 Mineur : creuse en diagonale vers le bas.'#13#10);
-  LAdd('8 Creuseur : creuse droit vers le bas.'#13#10#13#10);
-  LAdd('Sur le panneau : les deux boutons D'#130'BIT r'#138'glent la cadence des sorties, puis Pause, ');
-  LAdd('Rapide (vitesse x 4) et Tous (l'''#130'vacuation g'#130'n'#130'rale : deux clics). La minicarte, '#133' droite, ');
-  LAdd('montre le niveau entier : un clic y d'#130'place la vue.');
+  LAdd('Chaque bouton montre l''outil de la comp'#130'tence ; le chiffre est le nombre restant.'#13#10#13#10);
+  LAdd('1 Grimpeur (mur, fl'#138'che vers le haut) : escalade les murs.'#13#10);
+  LAdd('2 Parachutiste (parachute) : survit aux longues chutes.'#13#10);
+  LAdd('3 Bombe (bombe allum'#130'e) : explose en 5 s, fait un crat'#138're.'#13#10);
+  LAdd('4 Bloqueur (STOP) : bras '#130'cart'#130's, fait faire demi-tour.'#13#10);
+  LAdd('5 Constructeur (escalier de briques) : pose 12 marches.'#13#10);
+  LAdd('6 Tunnelier (tunnel, fl'#138'che) : creuse '#133' l''horizontale.'#13#10);
+  LAdd('7 Mineur (pioche, fl'#138'che oblique) : creuse en diagonale.'#13#10);
+  LAdd('8 Creuseur (pelle et trou) : creuse droit vers le bas.'#13#10);
+  LAdd('Grimpeur et parachutiste sont acquis pour toujours ; l''acier r'#130'siste '#133' la bombe et ');
+  LAdd('aux trois creuseurs.'#13#10#13#10);
+  LAdd('Panneau : D'#144'BIT - et + (cadence des sorties), Pause, Rapide (vitesse x 4), Tous ');
+  LAdd('('#130'vacuation g'#130'n'#130'rale, deux clics). Un clic sur la minicarte d'#130'place la vue. ');
+  LAdd('Le bouton survol'#130' est nomm'#130' dans la barre d'''#130'tat.');
   Dummy := LMsgBox('Comp'#130'tences', MB_OK Or MB_INFORMATION);
 End;
 
@@ -5715,9 +6081,8 @@ Begin
     ClampScroll;
     Exit;
   End;
-  If (Y < BTY) Or (Y >= BTY + BTH) Or (X < BTX) Then Exit;
-  B := (X - BTX) Div BTS;
-  If (B < 0) Or (B >= NBTN) Or ((X - BTX) Mod BTS >= BTW) Then Exit;
+  B := BtnAt(X, Y);
+  If B < 0 Then Exit;
   If Mode = GM_TITLE Then Exit;
   Case B Of
     B_RMIN : Begin ChangeRate(-1); BtnDown := B; RepT := 0; End;
@@ -6200,7 +6565,7 @@ BEGIN
   MenuUp := 0; MenuStale := 0; WasActive := 1; CW := CWant; CH := CHWant;
   MdmFn := 0; FontH := 0; GmId := -1; GmMod := 0; FnGmStart := 0; FnGmEnd := 0; FnGmAward := 0; Reported := 1;
   PadOk := 0; GpMod := 0; PadUse := 1; PadVib := 1; PadConn := 0; PadPrev := 0; RumbleT := 0; PadRep := 0; PadCur := 0;
-  PtrHid := 0; EdgeOn := 1; MsgT := 0; Msg := ''; StatS := '-'; NPt := 0; BtnDown := -1; KeyScroll := 0;
+  PtrHid := 0; EdgeOn := 1; MsgT := 0; Msg := ''; StatS := '-'; NPt := 0; BtnDown := -1; HovBtn := -1; KeyScroll := 0;
   Mode := GM_TITLE; Sel := SK_BUILD; Paused := 0; Turbo := 0; MouIn := 0; ScrX := 0; TitleT := 0;
   CurLv := 1; MaxLv := 1; StartLv := 0; LastPanelMs := 0;
   For K := 1 To NLEV Do Best[K] := -1;

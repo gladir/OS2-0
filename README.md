@@ -941,18 +941,20 @@ Un jeu de sauvetage repris de <code>SMILINGS.PAS</code> du dépôt 7iles (Turbo 
 	<li><b>Panneau</b> : débit de sortie − et +, les huit compétences avec leur nombre et une icône animée, Pause, Accéléré, évacuation générale (deux fois N, ou Ctrl+N) ; compteurs Sortis, Sauvés, Objectif et Temps ; minicarte.</li>
 	<li><b>Menus d'OS/2</b> : Partie (Nouvelle partie, Choisir un niveau F9, Recommencer R, Pause P, Démonstration, Quitter), Niveau (Accéléré F, Débit plus rapide et plus lent, Évacuation générale, Niveau suivant), Options (Sons, Défilement par les bords, Manette, Vibrations, État de la manette), Aide (Règles H, Compétences, Touches et manette, À propos).</li>
 	<li>Commandes : souris, clavier (F1 à F8 ou 1 à 8 pour les compétences, flèches, Entrée, Échap), manette (GAMEPAD.DLL). Sons produits par le programme et joués par MDM.DLL ; résultats et trophées à GAMERS.DLL ; niveaux ouverts, records et options dans <code>SMILINGS.INI</code>, à côté du programme. Paramètres : <code>/LEVEL:n</code>, <code>/SEED:n</code>, <code>/AUTO</code>, <code>/NOSOUND</code>, <code>/TEST</code> (29 essais des règles et les 25 solutions, sur COM1).</li>
+	<li><b>Boutons des compétences</b> : chaque bouton montre d'abord l'outil ou l'effet de la compétence, sur la moitié de l'image, avec un petit Smiling qui s'en sert : mur de briques et flèche vers le haut (grimpeur), grand parachute, grosse bombe à la mèche allumée, panneau STOP et flèches (bloqueur), escalier de briques (constructeur), tunnel horizontal avec flèche (tunnelier), grosse pioche et flèche en diagonale (mineur), pelle et trou avec flèche vers le bas (creuseur). Le bouton survolé est nommé, avec ce qu'il fait, dans la barre d'état ; Aide → Compétences décrit chaque icône.</li>
 </ul>
 
-<img width="640" height="480" alt="OS2-Zero : Les Smilings, écran titre et choix du niveau" src="IMAGE/SMIL1.png" />
-<img width="640" height="480" alt="OS2-Zero : Les Smilings, niveau 1, le tunnel du tunnelier" src="IMAGE/SMIL2.png" />
-<img width="640" height="480" alt="OS2-Zero : Les Smilings, fin de niveau, tous sauvés" src="IMAGE/SMIL3.png" />
-<img width="640" height="480" alt="OS2-Zero : Les Smilings, menu Partie" src="IMAGE/SMIL4.png" />
+<img width="640" height="480" alt="OS2-Zero : Les Smilings, écran titre, choix du niveau et les huit boutons de compétences" src="IMAGE/SMIL1.png" />
+<img width="640" height="480" alt="OS2-Zero : Les Smilings, niveau 1, le premier mur" src="IMAGE/SMIL2.png" />
+<img width="640" height="480" alt="OS2-Zero : Les Smilings, niveau 16, une bombe et un escalier" src="IMAGE/SMIL3.png" />
+<img width="640" height="480" alt="OS2-Zero : Les Smilings, menu Aide" src="IMAGE/SMIL4.png" />
 <img width="640" height="480" alt="OS2-Zero : Les Smilings, niveau 17, la cathédrale de cristal" src="IMAGE/SMIL5.png" />
 <img width="640" height="480" alt="OS2-Zero : Les Smilings, niveau 19, le labyrinthe" src="IMAGE/SMIL6.png" />
 <img width="640" height="480" alt="OS2-Zero : Les Smilings, niveau 12, les deux rivières de lave" src="IMAGE/SMIL7.png" />
 <img width="640" height="480" alt="OS2-Zero : Les Smilings, menu Niveau au niveau 25" src="IMAGE/SMIL8.png" />
-<img width="640" height="480" alt="OS2-Zero : Les Smilings, 17 niveaux ouverts" src="IMAGE/SMIL9.png" />
-<img width="640" height="480" alt="OS2-Zero : Les Smilings, règles du jeu" src="IMAGE/SMIL10.png" />
+<img width="640" height="480" alt="OS2-Zero : Les Smilings, le bouton survolé nommé dans la barre d'état" src="IMAGE/SMIL9.png" />
+<img width="640" height="480" alt="OS2-Zero : Les Smilings, aide des compétences" src="IMAGE/SMIL10.png" />
+<img width="640" height="480" alt="OS2-Zero : Les Smilings, niveau 24, parachutistes et constructeurs" src="IMAGE/SMIL11.png" />
 
 <h3>Imperium (IMPERIUM.EXE)</h3>
 

@@ -2127,6 +2127,10 @@ traditionnels, composant Jeux de l'installation) :
   accelere, evacuation generale (Ctrl+N). Chaque niveau a une solution
   enregistree, rejouee par la demonstration. Progression dans
   SMILINGS.INI ; manette USB.
+  Boutons des competences : l'outil ou l'effet occupe la moitie de
+  l'image (mur et fleche, parachute, bombe allumee, panneau STOP,
+  escalier de briques, tunnel, pioche, pelle et trou) ; le bouton survole
+  est decrit dans la barre d'etat.
   /LEVEL:n, /SEED:n, /AUTO, /NOSOUND, /TEST.
   Imperium (IMPERIUM.EXE) : jeu original de strategie 4X au tour par
   tour, de 4000 av. J.-C. a 2050, sur une carte hexagonale generee
