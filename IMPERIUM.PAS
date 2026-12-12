@@ -671,7 +671,7 @@ Const
   SN_FOUND = 7; SN_TECH = 8; SN_BUILD = 9; SN_ERR = 10; SN_TURN = 11; SN_COIN = 12; SN_GROW = 13;
   SN_WAR = 14; SN_HORSE = 15; SN_ENGINE = 16; SN_SHIP = 17; SN_ADVICE = 18; SN_START = 19; SN_CAPTURE = 20;
   SN_PROMO = 21; SN_WORK = 22; SN_VOICEM = 23; SN_VOICEF = 24; SN_GRUMBLE = 25;
-  NSND = 26;
+  NSND = 36;
 
 Var
   SndBuf : PBA;
@@ -790,10 +790,75 @@ Begin
   SndLen[N] := SndLen[N] + Len;
 End;
 
+{ ---- sons de la phase 3 et petites musiques d'epoque ----
+  Mel ecrit une melodie : chaque note est une lettre (a = do3, m = do4,
+  y = do5 ; un demi-ton par lettre) suivie d'une duree (1 a 9 fois Tp ms) ;
+  '.' est un silence. Les six airs (antiquite, moyen age, renaissance,
+  ere industrielle, ere moderne, ere de l'information) sont des
+  compositions originales tres courtes, jouees au debut de la partie, au
+  changement d'ere et de temps en temps au debut d'un tour. }
+Const
+  SN_RELIG = 26; SN_GP = 27; SN_POLICY = 28; SN_VOTE = 29; SN_MUS0 = 30;
+  NSND3 = 36;
+  MelFreq : Array[0..11] Of LongInt = (131, 139, 147, 156, 165, 175, 185, 196, 208, 220, 233, 247);
+
+Procedure Mel(N : LongInt; S : String; Tp, Vol, Tri : LongInt);
+Var K, Nt, F, D : LongInt;
+Begin
+  K := 1;
+  While K < Length(S) Do
+  Begin
+    D := (Ord(S[K + 1]) - 48) * Tp;
+    If S[K] = '.' Then AddSilence(N, D)
+    Else
+    Begin
+      Nt := Ord(S[K]) - 97;
+      F := MelFreq[Nt Mod 12];
+      If Nt >= 12 Then F := F * 2;
+      If Nt >= 24 Then F := F * 2;
+      AddToneW(N, F, F, D - 12, Vol, Tri);
+      AddSilence(N, 12);
+    End;
+    K := K + 2;
+  End;
+End;
+
+Procedure Phase3Sounds;
+Begin
+  SndPrio := 5; Mel(SN_RELIG, 'm3q3t3y6', 90, 32, 1); Mel(SN_RELIG, 't3q3m6', 110, 28, 1);
+  SndPrio := 5; Mel(SN_GP, 'm1m1m1t4q1t6', 90, 40, 0);
+  SndPrio := 4; Mel(SN_POLICY, 'q2t2v2y4', 80, 32, 1);
+  SndPrio := 4; AddNoise(SN_VOTE, 40, 90, 4); AddSilence(SN_VOTE, 120); AddNoise(SN_VOTE, 40, 90, 4);
+  SndPrio := 6;
+  { antiquite : lyre pentatonique }
+  Mel(SN_MUS0, 'm2o2q2t4q2o2m4.2q2t2v4t2q2o2m6', 110, 30, 1);
+  { moyen age : mode de re }
+  Mel(SN_MUS0 + 1, 'o2r2t2r2q2o2m2o6.2o2t2v2t2r2q2o6', 120, 30, 1);
+  { renaissance : arpeges }
+  Mel(SN_MUS0 + 2, 'm1q1t1y1t1q1m1q1o1r1v1r1o1r1m4.1t2s2q2o2m6', 100, 30, 1);
+  { ere industrielle : marche }
+  Mel(SN_MUS0 + 3, 'm2m1m1q2t2t1t1q2m2t2y4.2v2t2q2o2m6', 110, 28, 0);
+  { ere moderne : cuivres }
+  Mel(SN_MUS0 + 4, 't2t1v1t2q2r2t4.2y2w2v2t2q2t6', 100, 30, 0);
+  { ere de l'information : boucle electronique }
+  Mel(SN_MUS0 + 5, 'm1t1y1t1m1t1y1t1o1v1z1v1o1v1z1v1q1y1x1y1q6', 70, 26, 0);
+End;
+
+{ air de l'ere E }
+Function MusFor(E : LongInt) : LongInt;
+Begin
+  If E <= 1 Then MusFor := SN_MUS0
+  Else If E <= 2 Then MusFor := SN_MUS0 + 1
+  Else If E <= 3 Then MusFor := SN_MUS0 + 2
+  Else If E <= 4 Then MusFor := SN_MUS0 + 3
+  Else If E <= 5 Then MusFor := SN_MUS0 + 4
+  Else MusFor := SN_MUS0 + 5;
+End;
+
 Procedure MakeSounds;
 Var K : LongInt;
 Begin
-  SndBufSz := 200000;
+  SndBufSz := 600000;
   SndBuf := MemGet(SndBufSz);
   NSndBuf := 0;
   For K := 0 To NSND - 1 Do SndLen[K] := 0;
@@ -841,6 +906,7 @@ Begin
     AddTone(SN_GRUMBLE, 110 + (K * 29) Mod 40, 90, 90, 45);
     AddNoise(SN_GRUMBLE, 30, 30, 6);
   End;
+  Phase3Sounds;
 End;
 
 Procedure PlaySnd(N : LongInt);
@@ -1951,6 +2017,303 @@ Const
   CalMonths : Array[0..6] Of LongInt = (480, 300, 240, 60, 24, 12, 9);
 
 { ==================================================================== }
+{ Partie 5 bis : tables de la culture, de la religion, des personnages  }
+{ illustres, du commerce et du Congres mondial                          }
+{ ==================================================================== }
+{ Les effets des politiques, des principes d'ideologie et des croyances
+  sont decrits par des couples (effet, valeur) : la somme des effets
+  adoptes par un joueur est gardee dans P3[P].Eff (RecalcEff) et lue par
+  les calculs du jeu (rendements des villes, bonheur, combat, entretien,
+  tourisme...). Les effets immediats (ouvrier offert, age d'or,
+  personnage illustre, technologie) ont un code a partir de 100. }
+
+Const
+  EF_CULT = 0; EF_CULTCAP = 1; EF_PROD = 2; EF_GOLD = 3; EF_SCI = 4; EF_FAITH = 5; EF_FOOD = 6; EF_FOODCAP = 7;
+  EF_HAPPY = 8; EF_HAPPYC = 9; EF_PPROD = 10; EF_PGOLD = 11; EF_PSCI = 12; EF_PCULT = 13; EF_PFAITH = 14;
+  EF_PFOOD = 15; EF_PWOND = 16; EF_PUNIT = 17; EF_PBLD = 18; EF_UPKEEP = 19; EF_XP = 20; EF_COMBAT = 21;
+  EF_GA = 22; EF_TOUR = 23; EF_GP = 24; EF_TRADE = 25; EF_BORDER = 26; EF_POLC = 27; EF_CSINF = 28;
+  EF_UNHAP = 29; EF_SPEC = 30; EF_BUY = 31; EF_DEFC = 32; EF_WORK = 33; EF_PSET = 34; EF_GWORK = 35;
+  EF_KILL = 36; EF_ROUTES = 37; EF_NAVAL = 38; EF_CAPSCI = 39; EF_GARR = 40; EF_GOLDKILL = 41; EF_TOURW = 42;
+  EF_RELSP = 43; EF_CSHAP = 44; EF_COASTP = 45; EF_HAPLUX = 46; EF_UPGR = 47; EF_BARBC = 48;
+  NEFF = 49;
+  EI_FREEPOL = 100; EI_WORKER = 101; EI_GA = 102; EI_GP = 103; EI_TECH = 104;
+
+  { ---- politiques sociales : 9 branches de 7 (ouverture, 5 politiques,
+    achevement) ---- }
+  NBR = 9; NPB = 7; NPOL = 63;
+  BR_TRAD = 0; BR_LIB = 1; BR_HON = 2; BR_PIETY = 3; BR_PATRON = 4; BR_AESTH = 5; BR_COMM = 6; BR_EXPLO = 7;
+  BR_RATIO = 8;
+  BrName : Array[0..NBR - 1] Of String[12] = ('Tradition', 'Libert'#130, 'Honneur', 'Pi'#130't'#130, 'M'#130'c'#130'nat',
+    'Esth'#130'tique', 'Commerce', 'Exploration', 'Rationalisme');
+  BrEra : Array[0..NBR - 1] Of LongInt = (0, 0, 0, 1, 2, 2, 2, 3, 3);
+  BrText : Array[0..NBR - 1] Of String[70] = (
+    'Petit empire, grande capitale : culture et croissance.',
+    'Expansion rapide : colons, ouvriers, production des villes.',
+    'La gloire des armes : combat, exp'#130'rience, butin des victoires.',
+    'La foi au coeur de l'''#144'tat : foi, bonheur, temples.',
+    'Amiti'#130' des cit'#130's-'#144'tats : influence et alliances.',
+    'Les arts et le tourisme : chefs-d''oeuvre, culture, '#131'ges d''or.',
+    'L''or et les routes commerciales : march'#130's, achats, luxes.',
+    'La mer et les terres lointaines : navires, colonies, tr'#130'sors.',
+    'La science avant tout : savants, universit'#130's, d'#130'couvertes.');
+  PolName : Array[0..NPOL - 1] Of String[24] = (
+    'Tradition', 'Aristocratie', 'Lois anciennes', 'Oligarchie', 'Monarchie', #144'lite fonci'#138're', 'Tradition accomplie',
+    'Libert'#130, 'Collectivisme', 'Citoyennet'#130, 'R'#130'publique', 'Repr'#130'sentation', 'M'#130'ritocratie', 'Libert'#130' accomplie',
+    'Honneur', 'Code du guerrier', 'Discipline', 'Caste militaire', 'Arm'#130'e de m'#130'tier', 'Tradition militaire',
+    'Honneur accompli',
+    'Pi'#130't'#130, 'Religion organis'#130'e', 'Mandat du ciel', 'Th'#130'ocratie', 'R'#130'forme', 'Libert'#130' de culte', 'Pi'#130't'#130' accomplie',
+    'M'#130'c'#130'nat', 'Philanthropie', 'Salons lettr'#130's', #144'changes savants', 'Influence culturelle', 'H'#130'g'#130'monie marchande',
+    'M'#130'c'#130'nat accompli',
+    'Esth'#130'tique', 'Fraternit'#130' des arts', 'Centres culturels', 'Beaux-arts', 'Age florissant', 'Age d''or des arts',
+    'Esth'#130'tique accomplie',
+    'Commerce', 'Guildes marchandes', 'Mercantilisme', 'Protectionnisme', 'Entrepreneurs', 'Marine marchande',
+    'Commerce accompli',
+    'Exploration', 'Exp'#130'ditions maritimes', 'Colonies', 'Grande navigation', 'Tr'#130'sors enfouis', 'Cartographie',
+    'Exploration accomplie',
+    'Rationalisme', 'La'#139'cit'#130, 'Humanisme', 'Libre pens'#130'e', 'R'#130'volution scientifique', 'Souverainet'#130' du savoir',
+    'Rationalisme accompli');
+  PolText : Array[0..NPOL - 1] Of String[64] = (
+    '+3 culture dans la capitale ; fronti'#138'res +25 % plus rapides',
+    '+15 % de production pour les merveilles ; +2 bonheur',
+    '+1 culture par ville ; +1 bonheur',
+    'Garnisons : -20 % d''entretien ; villes +25 % en d'#130'fense',
+    '+1 or par ville ; +2 bonheur',
+    '+2 nourriture dans la capitale ; +10 % de croissance',
+    '+15 % de croissance ; +1 nourriture par ville',
+    '+1 culture par ville ; colons +15 % plus vite',
+    'Colons +35 % plus vite ; +1 nourriture par ville',
+    'Un ouvrier offert ; ouvriers +25 % plus rapides',
+    '+1 production par ville ; b'#131'timents +5 %',
+    'Politiques -15 % moins ch'#138'res ; '#131'ge d''or de 5 tours',
+    '+1 bonheur par ville ; -5 % de m'#130'contentement',
+    'Un personnage illustre offert ; +10 % de points',
+    'Culture pour chaque ennemi tu'#130' ; +33 % contre les barbares',
+    'Unit'#130's militaires +15 % plus vite ; +5 % au combat',
+    '+10 % de force au combat ; +10 % d''exp'#130'rience',
+    'Unit'#130' en garnison : +1 bonheur et +1 culture',
+    'Am'#130'lioration des unit'#130's -33 % ; entretien -15 %',
+    'Exp'#130'rience +50 %',
+    'Or pour chaque ennemi tu'#130' ; +5 % au combat',
+    '+1 foi par ville ; +10 % de foi',
+    '+1 foi par ville ; +1 bonheur',
+    '+25 % de foi ; +2 bonheur',
+    '+1 or par ville ; +5 % d''or',
+    '+1 culture par ville ; pression religieuse +25 %',
+    '+10 % de culture ; +1 foi par ville',
+    '+20 % de foi ; un proph'#138'te illustre offert',
+    'Influence aupr'#138's des cit'#130's-'#144'tats +25 %',
+    'Dons aux cit'#130's-'#144'tats +25 % d''influence',
+    '+3 culture dans la capitale ; influence +10 %',
+    '+1 science par ville ; influence +10 %',
+    'Influence +15 % ; +1 bonheur',
+    '+1 bonheur par cit'#130'-'#144'tat alli'#130'e',
+    '+10 % de points de personnages ; influence +10 %',
+    '+15 % de points de personnages ; +5 % de culture',
+    '+1 culture par chef-d''oeuvre',
+    '+3 culture dans la capitale ; +10 % de culture',
+    '+10 % de tourisme ; +1 bonheur',
+    '+1 tourisme par merveille du monde',
+    'Ages d''or +50 % plus longs',
+    'Un '#130'crivain illustre offert ; +15 % de tourisme',
+    '+10 % d''or',
+    '+2 or par route commerciale',
+    'Achats -25 % moins chers',
+    '+1 bonheur par ressource de luxe',
+    '+10 % de points de personnages ; +10 % d''or',
+    '+1 route commerciale ; +1 or par route',
+    '+1 or par route ; +15 % d''or',
+    'Navires : +1 d'#130'placement et +1 vision',
+    '+1 production dans les villes c'#147'ti'#138'res',
+    'Colons +15 % plus vite ; +1 culture par ville',
+    '+1 route commerciale',
+    '+10 % de tourisme ; +1 or par ville',
+    '+10 % de points de personnages',
+    '+15 % de tourisme ; +1 route commerciale',
+    '+10 % de science',
+    '+2 science par sp'#130'cialiste',
+    '+2 bonheur ; +5 % de science',
+    '+1 science par ville ; +5 % de science',
+    '+25 % de science dans la capitale',
+    '+10 % de science',
+    'Une technologie offerte ; +5 % de science');
+  PolE1 : Array[0..NPOL - 1] Of LongInt = (
+    EF_CULTCAP, EF_PWOND, EF_CULT, EF_UPKEEP, EF_GOLD, EF_FOODCAP, EF_PFOOD,
+    EF_CULT, EF_PSET, EI_WORKER, EF_PROD, EF_POLC, EF_HAPPYC, EI_GP,
+    EF_KILL, EF_PUNIT, EF_COMBAT, EF_GARR, EF_UPGR, EF_XP, EF_GOLDKILL,
+    EF_FAITH, EF_FAITH, EF_PFAITH, EF_GOLD, EF_CULT, EF_PCULT, EF_PFAITH,
+    EF_CSINF, EF_CSINF, EF_CULTCAP, EF_SCI, EF_CSINF, EF_CSHAP, EF_GP,
+    EF_GP, EF_GWORK, EF_CULTCAP, EF_TOUR, EF_TOURW, EF_GA, EI_GP,
+    EF_PGOLD, EF_TRADE, EF_BUY, EF_HAPLUX, EF_GP, EF_ROUTES, EF_TRADE,
+    EF_NAVAL, EF_COASTP, EF_PSET, EF_ROUTES, EF_TOUR, EF_GP, EF_TOUR,
+    EF_PSCI, EF_SPEC, EF_HAPPY, EF_SCI, EF_CAPSCI, EF_PSCI, EI_TECH);
+  PolV1 : Array[0..NPOL - 1] Of LongInt = (
+    3, 15, 1, 20, 1, 2, 15,
+    1, 35, 1, 1, 15, 1, 9,
+    50, 15, 10, 1, 33, 50, 100,
+    1, 1, 25, 1, 1, 10, 20,
+    25, 25, 3, 1, 15, 1, 10,
+    15, 1, 3, 10, 1, 50, 4,
+    10, 2, 25, 1, 10, 1, 1,
+    1, 1, 15, 1, 10, 10, 15,
+    10, 2, 2, 1, 25, 10, 1);
+  PolE2 : Array[0..NPOL - 1] Of LongInt = (
+    EF_BORDER, EF_HAPPY, EF_HAPPY, EF_DEFC, EF_HAPPY, EF_PFOOD, EF_FOOD,
+    EF_PSET, EF_FOOD, EF_WORK, EF_PBLD, EI_GA, EF_UNHAP, EF_GP,
+    EF_BARBC, EF_COMBAT, EF_XP, -1, EF_UPKEEP, -1, EF_COMBAT,
+    EF_PFAITH, EF_HAPPY, EF_HAPPY, EF_PGOLD, EF_RELSP, EF_FAITH, EI_GP,
+    -1, -1, EF_CSINF, EF_CSINF, EF_HAPPY, -1, EF_CSINF,
+    EF_PCULT, -1, EF_PCULT, EF_HAPPY, -1, -1, EF_TOUR,
+    -1, -1, -1, -1, EF_PGOLD, EF_TRADE, EF_PGOLD,
+    -1, -1, EF_CULT, -1, EF_GOLD, -1, EF_ROUTES,
+    -1, -1, EF_PSCI, EF_PSCI, -1, -1, EF_PSCI);
+  PolV2 : Array[0..NPOL - 1] Of LongInt = (
+    25, 2, 1, 25, 2, 10, 1,
+    15, 1, 25, 5, 5, 5, 10,
+    33, 5, 10, 0, 15, 0, 5,
+    10, 1, 2, 5, 25, 1, 8,
+    0, 0, 10, 10, 1, 0, 10,
+    5, 0, 10, 1, 0, 0, 15,
+    0, 0, 0, 0, 10, 1, 15,
+    0, 0, 1, 0, 1, 0, 1,
+    0, 0, 5, 5, 0, 0, 5);
+
+  { ---- ideologies (ere industrielle) : 12 principes chacune, 5 de
+    niveau 1, 4 de niveau 2, 3 de niveau 3 ---- }
+  NIDEO = 3; NTEN = 12;
+  IdeoName : Array[0..NIDEO - 1] Of String[12] = ('D'#130'mocratie', 'Ordre', 'Autocratie');
+  IdeoText : Array[0..NIDEO - 1] Of String[70] = (
+    'Le peuple souverain : tourisme, science, commerce et cr'#130'ativit'#130'.',
+    'L'''#144'tat b'#131'tisseur : production, croissance et grands projets.',
+    'La nation en armes : combat, industrie de guerre et grandeur.');
+  TenLvl : Array[0..NTEN - 1] Of LongInt = (1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3);
+  TenName : Array[0..NIDEO * NTEN - 1] Of String[26] = (
+    'Cr'#130'ativit'#130, 'Ing'#130'nieurs civils', #144'conomie de march'#130, 'Avant-garde', 'Volontaires',
+    'Banlieues', 'Libre entreprise', 'M'#130'dias', 'Arsenal de la d'#130'mocratie',
+    'Culture de masse', 'Soci'#130't'#130' du savoir', 'Concert des nations',
+    'H'#130'ros du peuple', 'Planification', 'Fraternit'#130' ouvri'#138're', 'Jeunesse pionni'#138're', 'R'#130'alisme socialiste',
+    #144'lectrification', 'Collectivisation', 'Universit'#130's du peuple', 'Patriotisme',
+    'Plan quinquennal', 'Conqu'#136'te spatiale', 'R'#130'volution culturelle',
+    #144'lite militaire', 'Industrie lourde', 'Culte du chef', 'Mobilisation', 'Police d'''#144'tat',
+    'Guerre '#130'clair', 'Industrie de guerre', 'Futurisme', 'Gloire nationale',
+    'Guerre totale', 'Empire', 'Grandeur nationale');
+  TenText : Array[0..NIDEO * NTEN - 1] Of String[60] = (
+    '+15 % de tourisme ; +5 % de culture', 'B'#131'timents +15 % plus vite', '+10 % d''or ; +2 bonheur',
+    '+25 % de points de personnages', 'Unit'#130's +10 % plus vite ; +5 % au combat',
+    '+1 nourriture et +1 bonheur par ville', 'Achats -25 % ; +2 or par route', '+25 % de tourisme',
+    'Unit'#130's +15 % plus vite ; influence +20 %',
+    '+34 % de tourisme', '+15 % de science', 'Influence +30 % ; +3 bonheur',
+    '+15 % de points de personnages ; +5 % de production', '+10 % de production', '+1 bonheur par ville',
+    '+10 % de science', '+15 % de culture',
+    '+2 science par ville', '+25 % de croissance', '+2 science par sp'#130'cialiste ; +5 % de science',
+    'Villes +50 % en d'#130'fense ; +5 % au combat',
+    '+20 % de production', 'Merveilles et projets +33 %', '+34 % de tourisme ; +2 bonheur',
+    'Exp'#130'rience +50 %', 'Unit'#130's +25 % plus vite', '+1 bonheur par ville ; villes +25 % en d'#130'fense',
+    'Entretien des unit'#130's -33 %', '-15 % de m'#130'contentement',
+    '+10 % de force au combat', '+10 % de production ; unit'#130's +10 % plus vite', '+25 % de tourisme',
+    'Or et culture pour chaque ennemi tu'#130,
+    '+15 % au combat ; unit'#130's +15 % plus vite', 'Influence +30 % ; +10 % d''or', '+34 % de tourisme ; +10 % de production');
+  TenE1 : Array[0..NIDEO * NTEN - 1] Of LongInt = (
+    EF_TOUR, EF_PBLD, EF_PGOLD, EF_GP, EF_PUNIT, EF_FOOD, EF_BUY, EF_TOUR, EF_PUNIT, EF_TOUR, EF_PSCI, EF_CSINF,
+    EF_GP, EF_PPROD, EF_HAPPYC, EF_PSCI, EF_PCULT, EF_SCI, EF_PFOOD, EF_SPEC, EF_DEFC, EF_PPROD, EF_PWOND, EF_TOUR,
+    EF_XP, EF_PUNIT, EF_HAPPYC, EF_UPKEEP, EF_UNHAP, EF_COMBAT, EF_PPROD, EF_TOUR, EF_GOLDKILL, EF_COMBAT, EF_CSINF, EF_TOUR);
+  TenV1 : Array[0..NIDEO * NTEN - 1] Of LongInt = (
+    15, 15, 10, 25, 10, 1, 25, 25, 15, 34, 15, 30,
+    15, 10, 1, 10, 15, 2, 25, 2, 50, 20, 33, 34,
+    50, 25, 1, 33, 15, 10, 10, 25, 100, 15, 30, 34);
+  TenE2 : Array[0..NIDEO * NTEN - 1] Of LongInt = (
+    EF_PCULT, -1, EF_HAPPY, -1, EF_COMBAT, EF_HAPPYC, EF_TRADE, -1, EF_CSINF, -1, -1, EF_HAPPY,
+    EF_PPROD, -1, -1, -1, -1, -1, -1, EF_PSCI, EF_COMBAT, -1, -1, EF_HAPPY,
+    -1, -1, EF_DEFC, -1, -1, -1, EF_PUNIT, -1, EF_KILL, EF_PUNIT, EF_PGOLD, EF_PPROD);
+  TenV2 : Array[0..NIDEO * NTEN - 1] Of LongInt = (
+    5, 0, 2, 0, 5, 1, 2, 0, 20, 0, 0, 3,
+    5, 0, 0, 0, 0, 0, 0, 5, 5, 0, 0, 2,
+    0, 0, 25, 0, 0, 0, 10, 0, 100, 15, 10, 10);
+
+  { ---- religion : noms, croyances ---- }
+  NRELN = 12; NRELMAX = 8;
+  RelName : Array[0..NRELN - 1] Of String[16] = ('Christianisme', 'Islam', 'Bouddhisme', 'Hindouisme', 'Juda'#139'sme',
+    'Tao'#139'sme', 'Confucianisme', 'Shinto'#139'sme', 'Zoroastrisme', 'Tengrisme', 'Sikhisme', 'Ja'#139'nisme');
+  { religion preferee de chaque civilisation (ordre des civilisations) }
+  CivRel : Array[0..NCIV - 1] Of LongInt = (0, 8, 0, 0, 0, 0, 0, 5, 7, 3, 9, 0, 1, 8, 0);
+  { croyances : 0..13 pantheon, 14..19 fondateur, 20..27 fidele, 28..32 renforcement }
+  BL_PANTH = 0; BL_FOUND = 1; BL_FOLLOW = 2; BL_ENH = 3;
+  NBEL = 33;
+  BelKind : Array[0..NBEL - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3);
+  BelName : Array[0..NBEL - 1] Of String[24] = (
+    'D'#130'esse des moissons', 'Dieu de la forge', 'Esprit de la for'#136't', 'D'#130'sert sacr'#130, 'Dieu des mers',
+    'Rites de fertilit'#130, 'D'#130'esse de l''amour', 'Dieu de la guerre', 'Tradition orale', 'Oracle des pierres',
+    'Feux sacr'#130's', 'Danse de l''aurore', 'Messager des dieux', 'B'#131'tisseurs divins',
+    'D'#140'me', 'P'#138'lerinage', 'Fraternit'#130' universelle', 'Savoir sacr'#130, #144'vang'#130'lisme', 'Rayonnement',
+    'Pri'#138're commune', 'Charit'#130, #144'coles monastiques', 'Art sacr'#130, 'Paix int'#130'rieure', 'March'#130's sacr'#130's',
+    'Guildes pieuses', 'Cath'#130'drales',
+    'Ferveur missionnaire', 'D'#130'fense de la foi', 'Saintes reliques', 'H'#130'ritage spirituel', 'Unit'#130' des croyants');
+  BelText : Array[0..NBEL - 1] Of String[60] = (
+    '+1 nourriture par ville', '+1 production par ville de 3 habitants ou plus',
+    '+1 foi par for'#136't ou jungle travaill'#130'e', '+1 foi par d'#130'sert travaill'#130, '+1 nourriture par bateau de p'#136'che',
+    '+10 % de croissance', '+1 bonheur par ville de 6 habitants ou plus', 'Foi pour chaque ennemi tu'#130,
+    '+1 culture par plantation', '+1 culture par carri'#138're ou mine', '+1 culture par ville',
+    '+1 foi par toundra travaill'#130'e', '+1 science par ville', '+15 % de production pour les merveilles',
+    '+1 or pour 4 habitants fid'#138'les', '+2 foi par ville '#130'trang'#138're fid'#138'le', '+1 bonheur pour 3 villes fid'#138'les',
+    '+1 science pour 2 villes fid'#138'les', 'Pression religieuse +30 %', '+1 culture par ville fid'#138'le',
+    '+2 foi dans la ville', '+1 nourriture dans la ville', '+2 science dans la ville', '+2 culture dans la ville',
+    '+1 bonheur par ville', '+2 or dans la ville', '+1 production dans la ville',
+    '+1 culture et +1 bonheur si la ville a un temple',
+    'Missionnaires : +1 conversion et +50 % de pression', 'Pression '#130'trang'#138're -50 % dans vos villes',
+    'Ville sainte : +5 foi et +3 culture', 'Proph'#138'tes 30 % moins chers', '+10 % de production dans les villes fid'#138'les');
+
+  { ---- personnages illustres ---- }
+  NGP = 9;
+  GP_SCI = 0; GP_ENG = 1; GP_MERC = 2; GP_ART = 3; GP_WRIT = 4; GP_MUS = 5; GP_GEN = 6; GP_ADM = 7; GP_PROPH = 8;
+  GPName : Array[0..NGP - 1] Of String[20] = ('Savant illustre', 'Ing'#130'nieur illustre', 'Marchand illustre',
+    'Artiste illustre', #144'crivain illustre', 'Musicien illustre', 'G'#130'n'#130'ral illustre', 'Amiral illustre',
+    'Proph'#138'te illustre');
+  GPShort : Array[0..NGP - 1] Of String[10] = ('Savant', 'Ing'#130'nieur', 'Marchand', 'Artiste', #144'crivain', 'Musicien',
+    'G'#130'n'#130'ral', 'Amiral', 'Proph'#138'te');
+  GPWho : Array[0..NGP * 8 - 1] Of String[22] = (
+    'Archim'#138'de', 'Hypatie', 'Al-Khwarizmi', 'Copernic', 'Galil'#130'e', 'Isaac Newton', 'Marie Curie', 'Albert Einstein',
+    'Imhotep', 'Vitruve', 'Al-Jazari', 'Brunelleschi', 'L'#130'onard de Vinci', 'James Watt', 'Gustave Eiffel', 'Nikola Tesla',
+    'Cr'#130'sus', 'Marco Polo', 'Jacques Coeur', 'Jakob Fugger', 'C'#147'me de M'#130'dicis', 'Ibn Battuta', 'Adam Smith', 'Andrew Carnegie',
+    'Phidias', 'Gu Kaizhi', 'Giotto', 'Michel-Ange', 'Rembrandt', 'Hokusai', 'Claude Monet', 'Frida Kahlo',
+    'Hom'#138're', 'Virgile', 'Murasaki Shikibu', 'Dante', 'Shakespeare', 'Cervant'#138's', 'Victor Hugo', 'L'#130'on Tolsto'#139,
+    'Hildegarde de Bingen', 'Palestrina', 'Jean-S'#130'bastien Bach', 'Mozart', 'Beethoven', 'Fr'#130'd'#130'ric Chopin', 'Verdi', 'Tcha'#139'kovski',
+    'Sun Tzu', 'Hannibal', 'Jules C'#130'sar', 'Saladin', 'Jeanne d''Arc', 'Gustave Adolphe', 'Wellington', 'Joukov',
+    'Th'#130'mistocle', 'Zheng He', 'Yi Sun-sin', 'Francis Drake', 'Michiel de Ruyter', 'Horatio Nelson', 'Farragut', 'Togo Heihachiro',
+    'Augustin d''Hippone', 'Bodhidharma', 'Adi Shankara', 'Rumi', 'Ma'#139'monide', 'Fran'#135'ois d''Assise', 'Thomas d''Aquin', 'Kukai');
+  GPAct1 : Array[0..NGP - 1] Of String[14] = ('Acad'#130'mie', 'Manufacture', 'Douane', 'Chef-d''oeuvre', #144'crit',
+    'Composition', 'Citadelle', 'R'#130'parer', 'Religion');
+  GPAct2 : Array[0..NGP - 1] Of String[14] = ('D'#130'couverte', 'Acc'#130'l'#130'rer', 'Mission', 'Age d''or', 'Trait'#130,
+    'Tourn'#130'e', '', '', 'Propager');
+  GPText : Array[0..NGP - 1] Of String[90] = (
+    'Acad'#130'mie (+3 science sur la case) ou d'#130'couverte (science de plusieurs tours).',
+    'Manufacture (+4 production sur la case) ou acc'#130'l'#130'rer la production de la ville.',
+    'Douane (+4 or sur la case) ou mission commerciale (or, influence aupr'#138's d''une cit'#130'-'#144'tat).',
+    'Chef-d''oeuvre dans un mus'#130'e, un temple ou le palais (culture et tourisme), ou '#131'ge d''or.',
+    'Oeuvre litt'#130'raire dans une biblioth'#138'que, une universit'#130' ou le palais, ou trait'#130' politique (culture).',
+    'Oeuvre musicale dans un op'#130'ra ou une tour de radio, ou tourn'#130'e de concerts (tourisme).',
+    'Unit'#130's terrestres voisines : +15 % au combat. Citadelle : forteresse sur la case.',
+    'Navires voisins : +15 % au combat. Peut r'#130'parer toute la flotte.',
+    'Fonde ou renforce une religion, propage la foi dans une ville, ou b'#131'tit un lieu saint.');
+
+  { ---- commerce ---- }
+  TR_GOLD = 0; TR_FOOD = 1; TR_PROD = 2;
+
+  { ---- Congres mondial : resolutions ---- }
+  NCGR = 8;
+  CG_ARTS = 0; CG_SCIENCE = 1; CG_GAMES = 2; CG_HERIT = 3; CG_CURRENCY = 4; CG_EMBARGO = 5; CG_BANLUX = 6;
+  CG_NONPROLIF = 7;
+  CgName : Array[0..NCGR - 1] Of String[32] = ('Programme des arts', 'Programme scientifique', 'Jeux mondiaux',
+    'Patrimoine mondial', 'Monnaie mondiale', 'Embargo commercial', 'Interdiction d''un luxe', 'D'#130'sarmement');
+  CgText : Array[0..NCGR - 1] Of String[90] = (
+    'Toutes les civilisations : +10 % de culture ; l''h'#147'te gagne +10 % de tourisme.',
+    'Toutes les civilisations : +10 % de science.',
+    'Grande f'#136'te du sport : +2 bonheur partout, +15 % de tourisme pour l''h'#147'te.',
+    'Les merveilles du monde donnent +1 tourisme de plus.',
+    'Toutes les routes commerciales rapportent +2 or.',
+    'Aucune route commerciale avec la civilisation vis'#130'e.',
+    'Une ressource de luxe ne donne plus de bonheur.',
+    'Entretien des unit'#130's +25 % pour tous.');
+{ ==================================================================== }
 { Partie 6 : etat de la partie                                          }
 { ==================================================================== }
 { Les grandes structures sont allouees par MemGet (hors de la fenetre de
@@ -2005,6 +2368,7 @@ Type
     Alive, Own, OrigOwn, Flags : Byte;
     Resist, Focus, BuildK, Fired : Byte;
     Dirty, Rel, Trade, Spare : Byte;
+    GwA, GwW, GwM, Spare3 : Byte;        { oeuvres : art, ecrits, musique }
     Pos : LongInt;
     Name : String[19];
     Pop, BuildI, HP, Founded, CultN, NWork, Spec, Str : SmallInt;
@@ -2013,7 +2377,7 @@ Type
     Worked : Array[0..1] Of LongInt;
     QK : Array[0..3] Of Byte;
     QI : Array[0..3] Of SmallInt;
-    RelP : Array[0..3] Of SmallInt;
+    RelP : Array[0..NRELMAX - 1] Of SmallInt;
     B : Array[0..NBLD - 1] Of Byte;
   End;
   TCityArr = Array[0..MAXC - 1] Of TCity;
@@ -2086,6 +2450,109 @@ Var
   EvMet, EvWar, EvBarb, EvCity, EvTech, EvUnhappy, EvGrowth, EvCombat : LongInt;
   StatCapt, StatFound, StatRazed, StatCityAtt, StatOps, StatSiege, StatMelC, StatElim, StatTrim : LongInt;
 
+{ ---- etat de la phase 3 : culture, religion, personnages illustres,
+  commerce, Congres mondial ---- }
+Const
+  MAXTR = 320; TRPATH = 40;
+  TF_DIG = 32;                          { site archeologique (apres l'Archeologie) }
+
+Type
+  TPl3 = Record
+    PolB : Array[0..NBR - 1] Of Byte;     { bit 0 ouverture, bits 1 a 5 politiques, bit 6 achevement }
+    Ideo, Pantheon, FoundRel, AiBr : SmallInt;
+    TenB, CultPool, NPol, ProphN, Tour, GPGen, GPAdm, GWCount, Spies, SpyT : LongInt;
+    GPBorn : Array[0..NGP - 1] Of SmallInt;
+    TourAcc : Array[0..MAXCIV - 1] Of LongInt;
+    Eff : Array[0..NEFF - 1] Of SmallInt;
+  End;
+  TRelig = Record
+    Alive, Founder, Name, Enh : Byte;
+    Holy, NCit, NFol, Spare : SmallInt;
+    Bel : Array[0..3] Of SmallInt;        { 0 fondateur, 1 fidele, 2 fidele (renforcement), 3 renforcement }
+  End;
+  TTrade = Record
+    Alive, Own, Sea, Kind : Byte;
+    FromC, ToC, Left, Len : SmallInt;
+    G1, G2, Sci, Res : SmallInt;          { or (origine), or (destination), science, nourriture ou production }
+    Path : Array[0..TRPATH - 1] Of SmallInt;
+  End;
+
+Var
+  Pl3 : Array[0..MAXPL - 1] Of TPl3;
+  Relg : Array[0..NRELMAX - 1] Of TRelig;
+  Trd : Array[0..MAXTR - 1] Of TTrade;
+  NTrd, NRelg, PantN, DigDone : LongInt;
+  { Congres mondial : fonde, hote, prochaine session, resolutions adoptees
+    (bits), cible de l'embargo, luxe interdit, sessions, proposition en
+    attente du vote du joueur }
+  CgOn, CgHost, CgNext, CgRes, CgEmb, CgLux, CgSess, CgProp, CgArg, CgPend, CgFounder : LongInt;
+  StatGP, StatRoutes, StatRelig, StatPol, StatGW, StatPill, StatConv : LongInt;
+  StatBounty, StatRaid, StatBShip : LongInt;
+{ effet E (politiques et principes) du joueur P }
+Function PE(P, E : LongInt) : LongInt;
+Begin
+  If (P >= 0) And (P < MAXCIV) Then PE := Pl3[P].Eff[E] Else PE := 0;
+End;
+
+{ politique n (0 a NPOL-1) adoptee par P }
+Function PolHas(P, N : LongInt) : Boolean;
+Begin
+  PolHas := False;
+  If (P < 0) Or (P >= MAXCIV) Or (N < 0) Or (N >= NPOL) Then Exit;
+  PolHas := ((Pl3[P].PolB[N Div NPB] Shr (N Mod NPB)) And 1) <> 0;
+End;
+
+{ resolution du Congres en vigueur }
+Function CgHas(R : LongInt) : Boolean;
+Begin
+  CgHas := ((CgRes Shr R) And 1) <> 0;
+End;
+
+{ religion majoritaire de la ville (-1 : aucune) }
+Function CityRel(Cn : LongInt) : LongInt;
+Begin
+  If (Cn < 0) Or (C^[Cn].Rel >= NRELMAX) Then CityRel := -1 Else CityRel := C^[Cn].Rel;
+End;
+
+{ croyance K de la religion majoritaire de la ville ? }
+Function CityBel(Cn, B : LongInt) : Boolean;
+Var R, K : LongInt;
+Begin
+  CityBel := False;
+  R := CityRel(Cn);
+  If R < 0 Then Exit;
+  For K := 0 To 3 Do
+    If Relg[R].Bel[K] = B Then CityBel := True;
+End;
+
+{ croyance fondatrice B de la religion fondee par P }
+Function FounderBel(P, B : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  FounderBel := False;
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  R := Pl3[P].FoundRel;
+  If (R < 0) Or (R >= NRELMAX) Then Exit;
+  FounderBel := (Relg[R].Bel[0] = B) Or (Relg[R].Bel[3] = B);
+End;
+
+Function HasPanth(P, B : LongInt) : Boolean;
+Begin
+  HasPanth := (P >= 0) And (P < MAXCIV) And (Pl3[P].Pantheon = B);
+End;
+{ ---- phase 3 : declarations anticipees (definies dans la partie 13 bis
+  et dans la partie 15 bis) ---- }
+Procedure Phase3Tile(I, P : LongInt; Var F, Pr, G, Sc, Cu, Fa : LongInt); Forward;
+Procedure Phase3City(Cn : LongInt; Var SF, SP, SG, SS, SC, SFa, Hp, PP, PG, PS, PCu : LongInt); Forward;
+Function Phase3Power(K : LongInt; Att : Boolean; Tgt : LongInt) : LongInt; Forward;
+Procedure OnKill(P, Ty, Q : LongInt); Forward;
+Function ProdPct(Cn : LongInt) : LongInt; Forward;
+Procedure Phase3Happy(P : LongInt; Var H, Un : LongInt); Forward;
+Procedure Phase3Economy(P : LongInt); Forward;
+Procedure Phase3Round; Forward;
+Function TradeFree(P : LongInt) : LongInt; Forward;
+Function DigLeft : LongInt; Forward;
+Procedure AiPhase3(P : LongInt); Forward;
 Function TechAt(P, K : LongInt) : LongInt;
 Begin
   TechAt := TechHave^[P * NTECH + K];
@@ -3271,6 +3738,7 @@ Begin
   If IsMajor(U^[K].Own) Then Cv := Pl[U^[K].Own].Civ;
   If (Cv = 10) And ((UClass[Ty] = UC_MOUNTED) Or (UClass[Ty] = UC_MRANGED)) Then Inc(M);
   If (Cv = 5) And TypeNaval(Ty) Then Inc(M);
+  If TypeNaval(Ty) And (U^[K].Own < MAXCIV) And (PE(U^[K].Own, EF_NAVAL) > 0) Then Inc(M);
   If (U^[K].Flags And UFL_EMB) <> 0 Then
   Begin
     M := 2;
@@ -3873,6 +4341,7 @@ Begin
     If Pl[P].Happy <= -10 Then B := B - 33;
   End;
   If ResShort(K) Then B := B - 25;
+  B := B + Phase3Power(K, Att, Tgt);
   If B < -90 Then B := -90;
   S := S * (100 + B);
   Hp := U^[K].HP;
@@ -3884,6 +4353,12 @@ Procedure GainXp(K, V : LongInt);
 Var L : LongInt;
 Begin
   If U^[K].Alive = 0 Then Exit;
+  If (V > 0) And (U^[K].Own < MAXCIV) Then
+  Begin
+    V := V * (100 + PE(U^[K].Own, EF_XP)) Div 100;
+    If UnitNaval(K) Then Pl3[U^[K].Own].GPAdm := Pl3[U^[K].Own].GPAdm + V
+    Else Pl3[U^[K].Own].GPGen := Pl3[U^[K].Own].GPGen + V;
+  End;
   U^[K].Xp := MinI(30000, U^[K].Xp + V);
   L := MinI(U^[K].Lvl, 9);
   If U^[K].Xp >= XpLevel[L] Then U^[K].Flags := U^[K].Flags Or UFL_PROMO;
@@ -4057,12 +4532,12 @@ Begin
 End;
 
 { combat : l'unite K attaque la case B. Rend True si l'attaque a eu lieu. }
-Function Attack(K, B : LongInt) : Boolean;
+Function Attack0(K, B : LongInt) : Boolean;
 Var P, M, Cn, Fa, Fd, Da, Dd, A, Q, Fk : LongInt; Rng, Killed : Boolean;
 Begin
-  Attack := False;
+  Attack0 := False;
   If Not CanAttack(K, B) Then Exit;
-  Attack := True;
+  Attack0 := True;
   P := U^[K].Own; A := U^[K].Pos;
   Rng := IsRanged(K);
   M := T^[B].UM; Cn := -1;
@@ -4142,6 +4617,7 @@ Begin
     Inc(Pl[P].Losses); Inc(Pl[Q].Kills);
     FxAdd(FX_DEATH, A, A, U^[K].Typ);
     GainXp(M, 4);
+    OnKill(Q, U^[K].Typ, P);
     KillUnit(K);
     Exit;
   End;
@@ -4152,6 +4628,7 @@ Begin
     Inc(Pl[P].Kills); Inc(Pl[Q].Losses);
     FxAdd(FX_DEATH, B, B, U^[M].Typ);
     If Q <> BARB Then Note(Q, 'Votre ' + UName[U^[M].Typ] + ' a '#130't'#130' d'#130'truit par ' + PlName(P) + '.');
+    OnKill(P, U^[M].Typ, Q);
     KillUnit(M);
     { l'attaquant au corps a corps prend la case }
     If Not Rng And (U^[K].Mv > 0) And (UnitNaval(K) = IsWater(B)) Then
@@ -4161,6 +4638,102 @@ Begin
   End;
   If Rng Then U^[K].Mv := 0
   Else U^[K].Mv := 0;
+End;
+
+{ ---- scenes de combat : releve des combats du joueur ----
+  Attack0 fait le combat ; Attack l'entoure et, si l'option Scenes de
+  combat est active et que le joueur humain est en cause sur une case
+  qu'il voit, note les deux camps (type, proprietaire, points de vie avant
+  et apres), le terrain et l'issue dans une petite file. L'interface
+  montre ensuite la scene (boite DK_BATTLE). }
+
+Type
+  TBattle = Record
+    AT, AO, AH0, AH1, DT, DO, DH0, DH1, Cn, CH0, CH1, CMax, Ter, Rng, Res, Sea, Era, Dmg1, Dmg2 : LongInt;
+  End;
+
+Const
+  BTQ = 4;
+  BT_GRASS = 0; BT_PLAINS = 1; BT_DESERT = 2; BT_SNOW = 3; BT_SEA = 4; BT_HILL = 5; BT_FOREST = 6;
+
+Var
+  BattleOn, BtlN, BtlT0, BtlKeep, BtlSnd, MusicOn, MusEra, BtlFige : LongInt;
+  BtlQ : Array[0..BTQ - 1] Of TBattle;
+  BtlCur : TBattle;
+
+Function BtlTerrain(B : LongInt) : LongInt;
+Begin
+  If IsWater(B) Then BtlTerrain := BT_SEA
+  Else If T^[B].Elev >= E_HILL Then BtlTerrain := BT_HILL
+  Else If (T^[B].Feat = F_FOREST) Or (T^[B].Feat = F_JUNGLE) Then BtlTerrain := BT_FOREST
+  Else
+    Case T^[B].Ter Of
+      T_PLAINS : BtlTerrain := BT_PLAINS;
+      T_DESERT : BtlTerrain := BT_DESERT;
+      T_TUNDRA, T_SNOW : BtlTerrain := BT_SNOW;
+    Else BtlTerrain := BT_GRASS;
+    End;
+End;
+
+Function Attack(K, B : LongInt) : Boolean;
+Var Rec : Boolean; M, Ty, Ok : LongInt; Bt : TBattle;
+Begin
+  Rec := (BattleOn <> 0) And (HumanP >= 0) And (AutoAll = 0) And (TestMode = 0) And (BtlN < BTQ);
+  If Rec Then Rec := CanAttack(K, B);
+  M := -1;
+  If Rec Then
+  Begin
+    M := T^[B].UM;
+    FillChar(Bt, SizeOf(Bt), 0);
+    Bt.Cn := -1;
+    If (T^[B].Flags And TF_CITY) <> 0 Then Bt.Cn := T^[B].City;
+    If (Bt.Cn < 0) And (M < 0) Then Rec := False;
+  End;
+  If Rec Then
+  Begin
+    If Bt.Cn >= 0 Then Bt.DO := C^[Bt.Cn].Own Else Bt.DO := U^[M].Own;
+    Rec := ((U^[K].Own = HumanP) Or (Bt.DO = HumanP)) And Visible(HumanP, B);
+  End;
+  If Rec Then
+  Begin
+    Bt.AT := U^[K].Typ; Bt.AO := U^[K].Own; Bt.AH0 := U^[K].HP;
+    If Bt.Cn >= 0 Then
+    Begin
+      Bt.DT := -1; Bt.CH0 := C^[Bt.Cn].HP;
+      Bt.Era := Pl[Bt.DO].Era;
+    End
+    Else
+    Begin
+      Bt.DT := U^[M].Typ; Bt.DH0 := U^[M].HP;
+    End;
+    Bt.Ter := BtlTerrain(B);
+    Bt.Rng := Ord(IsRanged(K));
+    Bt.Sea := Ord(UnitNaval(K));
+  End;
+  LastDmgA := 0; LastDmgD := 0;
+  Attack := Attack0(K, B);
+  If Not Rec Then Exit;
+  Ty := Bt.AT;
+  If (U^[K].Alive <> 0) And (U^[K].Typ = Ty) Then Bt.AH1 := U^[K].HP Else Bt.AH1 := 0;
+  Bt.Dmg1 := LastDmgA; Bt.Dmg2 := LastDmgD;
+  If Bt.Cn >= 0 Then
+  Begin
+    Bt.CH1 := C^[Bt.Cn].HP;
+    If C^[Bt.Cn].Own <> Bt.DO Then Bt.Res := 3
+    Else If Bt.AH1 = 0 Then Bt.Res := 2
+    Else Bt.Res := 0;
+  End
+  Else
+  Begin
+    Ok := 0;
+    If (U^[M].Alive <> 0) And (U^[M].Typ = Bt.DT) And (U^[M].Own = Bt.DO) Then Ok := 1;
+    If Ok <> 0 Then Bt.DH1 := U^[M].HP Else Bt.DH1 := 0;
+    If Bt.DH1 = 0 Then Bt.Res := 1
+    Else If Bt.AH1 = 0 Then Bt.Res := 2
+    Else Bt.Res := 0;
+  End;
+  BtlQ[BtlN] := Bt;
+  Inc(BtlN);
 End;
 
 { tir d'une ville sur la case B }
@@ -4231,7 +4804,7 @@ End;
 
 Function UpgradeCost(K, N : LongInt) : LongInt;
 Begin
-  UpgradeCost := MaxI(10, (UCost[N] - UCost[U^[K].Typ]) * 3 Div 2 + 10);
+  UpgradeCost := MaxI(10, (UCost[N] - UCost[U^[K].Typ]) * 3 Div 2 + 10) * (100 - MinI(50, PE(U^[K].Own, EF_UPGR))) Div 100;
 End;
 
 { ==================================================================== }
@@ -4368,6 +4941,7 @@ Begin
     If C^[Cn].B[B_HARBOR] <> 0 Then Inc(Pr);
     If (BldOwner[56] = Cn) Then Inc(G);
   End;
+  Phase3Tile(I, P, F, Pr, G, Sc, Cu, Fa);
   GA := (P >= 0) And (P < BARB) And (Pl[P].GATurns > 0);
   If GA And (G > 0) Then Inc(G);
 End;
@@ -4434,7 +5008,7 @@ Function BorderNeed(Cn : LongInt) : LongInt;
 Var N : LongInt;
 Begin
   N := C^[Cn].CultN;
-  BorderNeed := SpeedCost(15 + 8 * N + N * N Div 3);
+  BorderNeed := SpeedCost(15 + 8 * N + N * N Div 3) * (100 - MinI(50, PE(C^[Cn].Own, EF_BORDER))) Div 100;
 End;
 
 { achat d'une case contre de l'or }
@@ -4565,6 +5139,7 @@ Begin
   If (Cv = 3) And (Pl[P].Era < 4) Then PCu := PCu + 25;
   If Cv = 13 Then PS := PS + 10;
   If (P < BARB) And (Pl[P].GATurns > 0) Then PP := PP + 20;
+  Phase3City(Cn, SF, SP, SG, SS, SC, SFa, Hp, PP, PG, PS, PCu);
   C^[Cn].YF := SF - C^[Cn].Pop * 2;
   C^[Cn].YP := SP * (100 + PP) Div 100;
   C^[Cn].YG := SG * (100 + PG) Div 100;
@@ -4597,6 +5172,7 @@ Begin
   M := T^[C^[Cn].Pos].UM;
   If (M >= 0) And (U^[M].Own = P) And Not UnitNaval(M) Then S := S + UStr[U^[M].Typ] * 10 Div 6;
   If (C^[Cn].Flags And CF_CS) <> 0 Then S := S + 30;
+  If (P >= 0) And (P < MAXCIV) Then S := S * (100 + PE(P, EF_DEFC)) Div 100;
   CityStrength := S Div 10;
 End;
 
@@ -4725,6 +5301,8 @@ Begin
   If (UCiv[Ty] >= 0) And (UCiv[Ty] <> Cv) Then Exit;
   { remplacee par une unite exclusive }
   If CivUnitOf(P, Ty) <> Ty Then Exit;
+  If ((Ty = U_CARAVAN) Or (Ty = U_CARGO)) And (TradeFree(P) <= 0) Then Exit;
+  If (Ty = U_ARCHEO) And (DigLeft <= 0) Then Exit;
   If TypeNaval(Ty) And ((C^[Cn].Flags And CF_COAST) = 0) Then Exit;
   If (Ty = U_SETTLER) And ((P >= MAXCIV) Or (C^[Cn].Pop < 2)) Then Exit;
   If (Ty = U_TRIREME) Or (Ty = U_GALLEY) Then
@@ -4839,7 +5417,8 @@ Begin
   If (C^[Cn].Flags And CF_PUPPET) <> 0 Then Exit;
   Cst := BuildCost(Cn, C^[Cn].BuildK, C^[Cn].BuildI);
   R := MaxI(0, Cst - C^[Cn].Prod);
-  If C^[Cn].BuildK = BK_UNIT Then BuyCost := R * 2 + 20 Else BuyCost := R * 2 + R Div 4 + 30;
+  If C^[Cn].BuildK = BK_UNIT Then R := R * 2 + 20 Else R := R * 2 + R Div 4 + 30;
+  BuyCost := R * (100 - MinI(50, PE(C^[Cn].Own, EF_BUY))) Div 100;
 End;
 
 Procedure SetBuild(Cn, K, I : LongInt);
@@ -5230,7 +5809,7 @@ Begin
         If (C^[K].Flags And CF_OCCUP) <> 0 Then Un := Un + C^[K].Pop;
       End;
     End;
-  { merveilles naturelles du territoire }
+  Phase3Happy(P, H, Un);
   Pl[P].Happy := H - Un;
 End;
 
@@ -5246,6 +5825,8 @@ Begin
   N := MaxI(0, N - Free);
   V := N * (100 + Turn * 100 Div MaxI(1, MaxTurn Div 2)) Div 100;
   If IsMajor(P) And (Pl[P].Civ = 4) Then V := V * 3 Div 4;
+  V := V * (100 - MinI(60, PE(P, EF_UPKEEP))) Div 100;
+  If CgHas(CG_NONPROLIF) Then V := V * 5 Div 4;
   UnitUpkeep := V;
 End;
 
@@ -5359,6 +5940,1446 @@ Begin
 End;
 
 { ==================================================================== }
+{ Partie 13 bis : politiques sociales, ideologies, tourisme, religion,  }
+{ personnages illustres, oeuvres, archeologie, routes commerciales      }
+{ ==================================================================== }
+{ Les politiques et les principes d'ideologie s'achetent avec la culture
+  accumulee (CultPool, distincte de la culture de toute la partie, Cult).
+  Leurs effets sont additionnes dans Pl3[P].Eff par RecalcEff ; les calculs
+  du jeu les lisent par PE(P, effet). La religion suit le modele de la
+  pression : chaque ville garde une pression par religion (RelP) que les
+  villes voisines, les routes commerciales et les missionnaires augmentent ;
+  la religion majoritaire donne ses croyances de fidele. Les personnages
+  illustres naissent des points des batiments, des specialistes et des
+  merveilles ; leurs oeuvres occupent les emplacements des batiments et
+  donnent culture et tourisme. Le tourisme cumule d'une civilisation sur
+  une autre, compare a la culture de toute la partie de celle-ci, donne
+  l'influence culturelle (victoire culturelle : influente partout). }
+
+Var
+  TrGen, TrFrom, TrQ, TrDst : PLA;      { parcours en largeur des routes }
+  TrGenCur : LongInt;
+  IdeoUnh : Array[0..MAXCIV - 1] Of LongInt;   { mecontentement du a la pression ideologique }
+  NwOwn, LmOwn : Array[0..MAXCIV - 1] Of LongInt;  { merveilles naturelles, monuments historiques }
+  { evenements pour le joueur humain (boites de dialogue) }
+  Ev3K, Ev3A : Array[0..15] Of LongInt;
+  Ev3N, PanthAsked, PolAsked, IdeoAsked : LongInt;
+  { destinations d'une route commerciale }
+  TdN : LongInt;
+  TdC, TdG, TdS, TdR, TdL : Array[0..23] Of LongInt;
+  TdPath : Array[0..TRPATH - 1] Of SmallInt;
+  TdPLen : LongInt;
+
+Const
+  EV_PANTH = 1; EV_GP = 2; EV_VOTE = 3; EV_IDEO = 4; EV_POLICY = 5; EV_RELFOUND = 6; EV_CGFOUND = 7;
+
+Procedure Ev3Add(K, A : LongInt);
+Var J : LongInt;
+Begin
+  If (HumanP < 0) Or (AutoAll <> 0) Or (TestMode <> 0) Then Exit;
+  For J := 0 To Ev3N - 1 Do
+    If (Ev3K[J] = K) And (Ev3A[J] = A) Then Exit;
+  If Ev3N > 15 Then Exit;
+  Ev3K[Ev3N] := K; Ev3A[Ev3N] := A;
+  Inc(Ev3N);
+End;
+
+{ ---- effets ---- }
+
+Procedure AddEff(P, E, V : LongInt);
+Begin
+  If (E >= 0) And (E < NEFF) Then Pl3[P].Eff[E] := Pl3[P].Eff[E] + V;
+End;
+
+Procedure RecalcEff(P : LongInt);
+Var N, K : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  FillChar(Pl3[P].Eff, SizeOf(Pl3[P].Eff), 0);
+  For N := 0 To NPOL - 1 Do
+    If PolHas(P, N) Then
+    Begin
+      AddEff(P, PolE1[N], PolV1[N]); AddEff(P, PolE2[N], PolV2[N]);
+    End;
+  If (Pl3[P].Ideo >= 0) And (Pl3[P].Ideo < NIDEO) Then
+    For K := 0 To NTEN - 1 Do
+      If ((Pl3[P].TenB Shr K) And 1) <> 0 Then
+      Begin
+        N := Pl3[P].Ideo * NTEN + K;
+        AddEff(P, TenE1[N], TenV1[N]); AddEff(P, TenE2[N], TenV2[N]);
+      End;
+  { croyances de la religion fondee }
+  If FounderBel(P, 18) Then AddEff(P, EF_RELSP, 30);
+  If FounderBel(P, 28) Then AddEff(P, EF_RELSP, 50);
+  If HasPanth(P, 13) Then AddEff(P, EF_PWOND, 15);
+End;
+
+{ ---- politiques sociales ---- }
+
+Function PolicyCostOf(P : LongInt) : LongInt;
+Var N, V : LongInt;
+Begin
+  N := Pl3[P].NPol;
+  V := 25 + 12 * N + 4 * N * N;
+  V := V * (100 + 8 * MaxI(0, Pl[P].NCity - 1)) Div 100;
+  V := V * (100 - MinI(50, PE(P, EF_POLC))) Div 100;
+  PolicyCostOf := SpeedCost(V);
+End;
+
+Procedure SetPolBit(P, N : LongInt);
+Begin
+  Pl3[P].PolB[N Div NPB] := Pl3[P].PolB[N Div NPB] Or (1 Shl (N Mod NPB));
+End;
+
+Function PolAvail(P, N : LongInt) : Boolean;
+Var B, K : LongInt;
+Begin
+  PolAvail := False;
+  If (P < 0) Or (P >= MAXCIV) Or (N < 0) Or (N >= NPOL) Then Exit;
+  If PolHas(P, N) Then Exit;
+  B := N Div NPB; K := N Mod NPB;
+  If Pl[P].Era < BrEra[B] Then Exit;
+  If K = 6 Then Exit;
+  If K = 0 Then
+  Begin
+    If (B = BR_PIETY) And PolHas(P, BR_RATIO * NPB) Then Exit;
+    If (B = BR_RATIO) And PolHas(P, BR_PIETY * NPB) Then Exit;
+    PolAvail := True;
+    Exit;
+  End;
+  If Not PolHas(P, B * NPB) Then Exit;
+  If (K = 3) And Not PolHas(P, B * NPB + 1) Then Exit;
+  If (K = 4) And Not PolHas(P, B * NPB + 2) Then Exit;
+  If (K = 5) And Not (PolHas(P, B * NPB + 3) And PolHas(P, B * NPB + 4)) Then Exit;
+  PolAvail := True;
+End;
+
+Function BranchCount(P, B : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To NPB - 1 Do
+    If PolHas(P, B * NPB + K) Then Inc(N);
+  BranchCount := N;
+End;
+
+Procedure SpawnGreat(P, Ty, Cn : LongInt); Forward;
+
+{ effet immediat d'une politique ou d'un principe }
+Procedure PolInstant(P, E, V : LongInt);
+Var Cn, Tk, Best : LongInt;
+Begin
+  Cn := Pl[P].Capital;
+  If (Cn < 0) Or (C^[Cn].Alive = 0) Then Exit;
+  Case E Of
+    EI_WORKER : If CityMakeUnit(Cn, U_WORKER) >= 0 Then ;
+    EI_GA :
+      Begin
+        Pl[P].GATurns := Pl[P].GATurns + V * (100 + PE(P, EF_GA)) Div 100;
+        Note(P, 'Un '#131'ge d''or commence !');
+      End;
+    EI_GP :
+      Begin
+        If V >= NGP Then V := GP_SCI + Rnd(3);
+        SpawnGreat(P, V, Cn);
+      End;
+    EI_TECH :
+      Begin
+        Best := -1;
+        For Tk := 0 To NTECH - 1 Do
+          If TechAvail(P, Tk) And ((Best < 0) Or (TechCost0[Tk] < TechCost0[Best])) Then Best := Tk;
+        If Best >= 0 Then
+        Begin
+          Note(P, 'R'#130'volution scientifique : vous d'#130'couvrez ' + TechName[Best] + '.');
+          GrantTech(P, Best);
+        End;
+      End;
+    EI_FREEPOL : Pl3[P].CultPool := Pl3[P].CultPool + PolicyCostOf(P);
+  End;
+End;
+
+{ adopte la politique N (la culture a deja ete verifiee) }
+Procedure AdoptPolicy(P, N : LongInt; Pay : Boolean);
+Var B, K, F : LongInt;
+Begin
+  If Pay Then Pl3[P].CultPool := MaxI(0, Pl3[P].CultPool - PolicyCostOf(P));
+  SetPolBit(P, N);
+  Inc(Pl3[P].NPol);
+  Inc(StatPol);
+  PolInstant(P, PolE1[N], PolV1[N]);
+  PolInstant(P, PolE2[N], PolV2[N]);
+  { achevement de la branche }
+  B := N Div NPB;
+  F := 1;
+  For K := 0 To 5 Do
+    If Not PolHas(P, B * NPB + K) Then F := 0;
+  If (F <> 0) And Not PolHas(P, B * NPB + 6) Then
+  Begin
+    SetPolBit(P, B * NPB + 6);
+    PolInstant(P, PolE1[B * NPB + 6], PolV1[B * NPB + 6]);
+    PolInstant(P, PolE2[B * NPB + 6], PolV2[B * NPB + 6]);
+    Note(P, 'Branche ' + BrName[B] + ' achev'#130'e : ' + PolText[B * NPB + 6] + '.');
+  End;
+  RecalcEff(P);
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then C^[K].Dirty := 1;
+End;
+
+{ ---- ideologies ---- }
+
+Function IdeoReady(P : LongInt) : Boolean;
+Begin
+  IdeoReady := (P >= 0) And (P < MAXCIV) And (Pl[P].Era >= 4) And (Pl3[P].Ideo < 0);
+End;
+
+Function TenCount(P, L : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To NTEN - 1 Do
+    If (TenLvl[K] = L) And (((Pl3[P].TenB Shr K) And 1) <> 0) Then Inc(N);
+  TenCount := N;
+End;
+
+Function TenAvail(P, K : LongInt) : Boolean;
+Var L : LongInt;
+Begin
+  TenAvail := False;
+  If (P < 0) Or (P >= MAXCIV) Or (Pl3[P].Ideo < 0) Then Exit;
+  If ((Pl3[P].TenB Shr K) And 1) <> 0 Then Exit;
+  L := TenLvl[K];
+  If L > 1 Then
+    If TenCount(P, L - 1) <= TenCount(P, L) Then Exit;
+  TenAvail := True;
+End;
+
+Procedure ChooseIdeo(P, I : LongInt);
+Begin
+  Pl3[P].Ideo := I; Pl3[P].TenB := 0;
+  Pl[P].Ideology := I + 1;
+  Note(-1, PlName(P) + ' adopte l''id'#130'ologie : ' + IdeoName[I] + '.');
+  RecalcEff(P);
+End;
+
+Procedure AdoptTenet(P, K : LongInt; Pay : Boolean);
+Begin
+  If Pay Then Pl3[P].CultPool := MaxI(0, Pl3[P].CultPool - PolicyCostOf(P));
+  Pl3[P].TenB := Pl3[P].TenB Or (1 Shl K);
+  Inc(Pl3[P].NPol);
+  RecalcEff(P);
+End;
+
+{ ---- oeuvres d'art ---- }
+
+Function GwSlots(Cn, Cl : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := 0;
+  Case Cl Of
+    0 :
+      Begin
+        N := C^[Cn].B[B_PALACE] + 2 * C^[Cn].B[B_MUSEUM] + C^[Cn].B[B_TEMPLE];
+        If C^[Cn].B[80] <> 0 Then N := N + 3;
+        N := N + C^[Cn].B[59] + C^[Cn].B[72];
+      End;
+    1 :
+      Begin
+        N := C^[Cn].B[B_LIBRARY] + C^[Cn].B[B_UNIVERSITY] + C^[Cn].B[48] + C^[Cn].B[49];
+        N := N + 2 * C^[Cn].B[54] + 2 * C^[Cn].B[77];
+      End;
+    2 : N := C^[Cn].B[B_OPERA] + C^[Cn].B[B_RADIO] + 2 * C^[Cn].B[65] + C^[Cn].B[84];
+  End;
+  GwSlots := N;
+End;
+
+Function GwHave(Cn, Cl : LongInt) : LongInt;
+Begin
+  Case Cl Of
+    0 : GwHave := C^[Cn].GwA;
+    1 : GwHave := C^[Cn].GwW;
+  Else
+    GwHave := C^[Cn].GwM;
+  End;
+End;
+
+Function CityGW(Cn : LongInt) : LongInt;
+Begin
+  CityGW := C^[Cn].GwA + C^[Cn].GwW + C^[Cn].GwM;
+End;
+
+{ ville de P ou placer une oeuvre de la classe Cl (-1 : aucune place) }
+Function GwCity(P, Cl : LongInt) : LongInt;
+Var K, Best : LongInt;
+Begin
+  Best := -1;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) And (GwHave(K, Cl) < GwSlots(K, Cl)) Then
+      If (Best < 0) Or (K = Pl[P].Capital) Then Best := K;
+  GwCity := Best;
+End;
+
+Function PlaceGW(P, Cl : LongInt) : Boolean;
+Var Cn : LongInt;
+Begin
+  PlaceGW := False;
+  Cn := GwCity(P, Cl);
+  If Cn < 0 Then Exit;
+  Case Cl Of
+    0 : Inc(C^[Cn].GwA);
+    1 : Inc(C^[Cn].GwW);
+  Else
+    Inc(C^[Cn].GwM);
+  End;
+  Inc(Pl3[P].GWCount); Inc(StatGW);
+  C^[Cn].Dirty := 1;
+  PlaceGW := True;
+End;
+
+Function GwTotal(P : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = P) Then N := N + CityGW(K);
+  GwTotal := N;
+End;
+
+{ ---- rendements de la phase 3 ---- }
+
+Procedure Phase3Tile(I, P : LongInt; Var F, Pr, G, Sc, Cu, Fa : LongInt);
+Var Im : LongInt;
+Begin
+  Im := T^[I].Imp;
+  If (T^[I].Pill And 1) <> 0 Then Im := I_NONE;
+  Case Im Of
+    I_ACADEMY : Begin Sc := Sc + 3; If (P >= 0) And HasTech(P, TK_ORDI) Then Sc := Sc + 2; End;
+    I_MANUF : Pr := Pr + 4;
+    I_CUSTOMS : G := G + 4;
+    I_LANDMARK : Cu := Cu + 3;
+    I_HOLY : Fa := Fa + 3;
+    I_CITADEL : Pr := Pr + 1;
+  End;
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  If Pl3[P].Pantheon < 0 Then Exit;
+  Case Pl3[P].Pantheon Of
+    2 : If (T^[I].Feat = F_FOREST) Or (T^[I].Feat = F_JUNGLE) Then Inc(Fa);
+    3 : If (T^[I].Ter = T_DESERT) And (T^[I].Elev = 0) Then Inc(Fa);
+    4 : If Im = I_FISH Then Inc(F);
+    8 : If Im = I_PLANT Then Inc(Cu);
+    9 : If (Im = I_QUARRY) Or (Im = I_MINE) Then Inc(Cu);
+    11 : If T^[I].Ter = T_TUNDRA Then Inc(Fa);
+  End;
+End;
+
+Procedure Phase3City(Cn : LongInt; Var SF, SP, SG, SS, SC, SFa, Hp, PP, PG, PS, PCu : LongInt);
+Var P, R, K, B, M, Fa2 : LongInt; Cap : Boolean;
+Begin
+  P := C^[Cn].Own;
+  Cap := (C^[Cn].Flags And CF_CAPITAL) <> 0;
+  { croyances de fidele de la religion majoritaire }
+  R := CityRel(Cn);
+  If R >= 0 Then
+    For K := 1 To 3 Do
+    Begin
+      B := Relg[R].Bel[K];
+      Case B Of
+        20 : SFa := SFa + 2;
+        21 : SF := SF + 1;
+        22 : SS := SS + 2;
+        23 : SC := SC + 2;
+        24 : Hp := Hp + 1;
+        25 : SG := SG + 2;
+        26 : SP := SP + 1;
+        27 : If C^[Cn].B[B_TEMPLE] <> 0 Then Begin SC := SC + 1; Hp := Hp + 1; End;
+        32 : PP := PP + 10;
+      End;
+    End;
+  If (R >= 0) And (Relg[R].Holy = Cn) And (Relg[R].Bel[3] = 30) Then
+  Begin
+    SFa := SFa + 5; SC := SC + 3;
+  End;
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  { foi de base : palais, sanctuaire, temple }
+  If Cap Then Inc(SFa);
+  SFa := SFa + C^[Cn].B[B_SHRINE] + C^[Cn].B[B_TEMPLE];
+  SC := SC + PE(P, EF_CULT); SP := SP + PE(P, EF_PROD); SG := SG + PE(P, EF_GOLD);
+  SS := SS + PE(P, EF_SCI); SFa := SFa + PE(P, EF_FAITH); SF := SF + PE(P, EF_FOOD);
+  If Cap Then
+  Begin
+    SC := SC + PE(P, EF_CULTCAP); SF := SF + PE(P, EF_FOODCAP); PS := PS + PE(P, EF_CAPSCI);
+  End;
+  PP := PP + PE(P, EF_PPROD); PG := PG + PE(P, EF_PGOLD); PS := PS + PE(P, EF_PSCI); PCu := PCu + PE(P, EF_PCULT);
+  SS := SS + C^[Cn].Spec * PE(P, EF_SPEC);
+  If (C^[Cn].Flags And CF_COAST) <> 0 Then SP := SP + PE(P, EF_COASTP);
+  Hp := Hp + PE(P, EF_HAPPYC);
+  M := T^[C^[Cn].Pos].UM;
+  If (M >= 0) And (U^[M].Own = P) Then
+  Begin
+    Hp := Hp + PE(P, EF_GARR); SC := SC + PE(P, EF_GARR);
+  End;
+  Case Pl3[P].Pantheon Of
+    0 : Inc(SF);
+    1 : If C^[Cn].Pop >= 3 Then Inc(SP);
+    6 : If C^[Cn].Pop >= 6 Then Inc(Hp);
+    10 : Inc(SC);
+    12 : Inc(SS);
+  End;
+  { croyances fondatrices : dans la capitale }
+  R := Pl3[P].FoundRel;
+  If Cap And (R >= 0) And (R < NRELMAX) Then
+  Begin
+    If FounderBel(P, 14) Then SG := SG + Relg[R].NFol Div 4;
+    If FounderBel(P, 15) Then SFa := SFa + 2 * Relg[R].Spare;
+    If FounderBel(P, 17) Then SS := SS + Relg[R].NCit Div 2;
+    If FounderBel(P, 19) Then SC := SC + Relg[R].NCit;
+  End;
+  { oeuvres : culture }
+  SC := SC + CityGW(Cn) * (2 + PE(P, EF_GWORK));
+  If CgHas(CG_ARTS) Then PCu := PCu + 10;
+  If CgHas(CG_SCIENCE) Then PS := PS + 10;
+  Fa2 := PE(P, EF_PFAITH);
+  If Fa2 <> 0 Then SFa := SFa * (100 + Fa2) Div 100;
+End;
+
+{ bonus de production selon ce qui est construit }
+Function ProdPct(Cn : LongInt) : LongInt;
+Var P, V, I : LongInt;
+Begin
+  ProdPct := 0;
+  P := C^[Cn].Own;
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  I := C^[Cn].BuildI;
+  V := 0;
+  If C^[Cn].BuildK = BK_UNIT Then
+  Begin
+    If UClass[I] <> UC_CIVIL Then V := PE(P, EF_PUNIT);
+    If I = U_SETTLER Then V := V + PE(P, EF_PSET);
+  End
+  Else If C^[Cn].BuildK = BK_BLD Then
+  Begin
+    If (BFlags[I] And (BF_WORLD Or BF_NAT)) <> 0 Then V := PE(P, EF_PWOND)
+    Else V := PE(P, EF_PBLD);
+  End;
+  ProdPct := V;
+End;
+
+Function AlliedCS(P : LongInt) : LongInt;
+Var Q, N : LongInt;
+Begin
+  N := 0;
+  For Q := MAXCIV To MAXCIV + MAXCS - 1 Do
+    If (Pl[Q].Alive <> 0) And (Pl[Q].Ally = P) Then Inc(N);
+  AlliedCS := N;
+End;
+
+Procedure Phase3Happy(P : LongInt; Var H, Un : LongInt);
+Var R : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  H := H + PE(P, EF_HAPPY);
+  H := H + (Pl[P].LuxHappy Div 4) * PE(P, EF_HAPLUX);
+  If CgHas(CG_BANLUX) And (CgLux > 0) And (CgLux < NRES) Then
+    If ResHave[P, CgLux] > 0 Then H := H - 4;
+  If CgHas(CG_GAMES) Then H := H + 2;
+  H := H + PE(P, EF_CSHAP) * AlliedCS(P);
+  R := Pl3[P].FoundRel;
+  If (R >= 0) And (R < NRELMAX) And FounderBel(P, 16) Then H := H + Relg[R].NCit Div 3;
+  Un := Un * (100 - MinI(50, PE(P, EF_UNHAP))) Div 100;
+  Un := Un + IdeoUnh[P];
+End;
+
+{ ---- combat ---- }
+
+Function Phase3Power(K : LongInt; Att : Boolean; Tgt : LongInt) : LongInt;
+Var P, B, J, D, W, Q : LongInt; Nav : Boolean;
+Begin
+  P := U^[K].Own; B := 0;
+  If (P >= 0) And (P < MAXCIV) Then
+  Begin
+    B := PE(P, EF_COMBAT);
+    If (Tgt >= 0) And (T^[Tgt].UM >= 0) Then
+    Begin
+      Q := U^[T^[Tgt].UM].Own;
+      If Q = BARB Then B := B + PE(P, EF_BARBC);
+    End;
+    { personnage illustre (general ou amiral) a 2 cases ou moins }
+    Nav := UnitNaval(K);
+    For D := 0 To 18 Do
+    Begin
+      J := RingTile(U^[K].Pos, D);
+      If J < 0 Then Continue;
+      W := T^[J].UC;
+      If (W >= 0) And (U^[W].Own = P) And (U^[W].Typ = U_GREAT) Then
+        If ((U^[W].Cargo = GP_GEN) And Not Nav) Or ((U^[W].Cargo = GP_ADM) And Nav) Then
+        Begin
+          B := B + 15;
+          Break;
+        End;
+    End;
+  End;
+  If Not Att And (T^[U^[K].Pos].Imp = I_CITADEL) Then B := B + 100;
+  Phase3Power := B;
+End;
+
+Procedure OnKill(P, Ty, Q : LongInt);
+Var V : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  V := UStr[Ty];
+  If PE(P, EF_KILL) > 0 Then Pl3[P].CultPool := Pl3[P].CultPool + V * PE(P, EF_KILL) Div 100;
+  If PE(P, EF_GOLDKILL) > 0 Then Pl[P].Gold := Pl[P].Gold + V * PE(P, EF_GOLDKILL) Div 100;
+  If Pl3[P].Pantheon = 7 Then Pl[P].Faith := Pl[P].Faith + V Div 2;
+  { prime pour un barbare abattu }
+  If Q = BARB Then
+  Begin
+    V := 8 + 4 * Pl[P].Era + PE(P, EF_BARBC) Div 10;
+    Pl[P].Gold := Pl[P].Gold + V;
+    Inc(StatBounty);
+    If P = HumanP Then Note(P, 'Prime : +' + IStr(V) + ' or pour un barbare abattu.');
+  End;
+End;
+
+{ ---- religion ---- }
+
+Function MaxRelig : LongInt;
+Begin
+  MaxRelig := MinI(NRELMAX, NCivs Div 2 + 1);
+End;
+
+Function PantCost : LongInt;
+Begin
+  PantCost := SpeedCost(15 + 6 * PantN);
+End;
+
+Function ProphCost(P : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := SpeedCost(130 + 110 * Pl3[P].ProphN);
+  If FounderBel(P, 31) Then V := V * 7 Div 10;
+  ProphCost := V;
+End;
+
+Function BelTaken(B : LongInt) : Boolean;
+Var P, R, K : LongInt;
+Begin
+  BelTaken := True;
+  If BelKind[B] = BL_PANTH Then
+  Begin
+    For P := 0 To MAXCIV - 1 Do
+      If (Pl[P].Alive <> 0) And (Pl3[P].Pantheon = B) Then Exit;
+  End
+  Else
+    For R := 0 To NRELMAX - 1 Do
+      If Relg[R].Alive <> 0 Then
+        For K := 0 To 3 Do
+          If Relg[R].Bel[K] = B Then Exit;
+  BelTaken := False;
+End;
+
+Function RelNameTaken(N : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  RelNameTaken := False;
+  For R := 0 To NRELMAX - 1 Do
+    If (Relg[R].Alive <> 0) And (Relg[R].Name = N) Then RelNameTaken := True;
+End;
+
+Procedure AdoptPantheon(P, B : LongInt);
+Begin
+  Pl[P].Faith := MaxI(0, Pl[P].Faith - PantCost);
+  Pl3[P].Pantheon := B; Pl[P].Pantheon := B + 1;
+  Inc(PantN);
+  Note(-1, PlName(P) + ' adopte un panth'#130'on : ' + BelName[B] + '.');
+  RecalcEff(P);
+End;
+
+{ fonde une religion (nom N, croyance fondatrice Bf, croyance de fidele Bo)
+  dans la ville Cn ; rend l'indice de la religion ou -1 }
+Function FoundRelig(P, Cn, N, Bf, Bo : LongInt) : LongInt;
+Var R, K : LongInt;
+Begin
+  FoundRelig := -1;
+  If (Pl3[P].FoundRel >= 0) Or (NRelg >= MaxRelig) Then Exit;
+  R := -1;
+  For K := 0 To NRELMAX - 1 Do
+    If (R < 0) And (Relg[K].Alive = 0) Then R := K;
+  If R < 0 Then Exit;
+  FillChar(Relg[R], SizeOf(TRelig), 0);
+  Relg[R].Alive := 1; Relg[R].Founder := P; Relg[R].Name := N; Relg[R].Holy := Cn;
+  Relg[R].Bel[0] := Bf; Relg[R].Bel[1] := Bo; Relg[R].Bel[2] := -1; Relg[R].Bel[3] := -1;
+  Pl3[P].FoundRel := R; Pl[P].Religion := R + 1;
+  Inc(NRelg); Inc(StatRelig);
+  For K := 0 To NRELMAX - 1 Do C^[Cn].RelP[K] := 0;
+  C^[Cn].RelP[R] := 3000;
+  C^[Cn].Rel := R;
+  Relg[R].NCit := 1; Relg[R].NFol := C^[Cn].Pop;
+  Note(-1, PlName(P) + ' fonde ' + RelName[N] + ' '#133' ' + C^[Cn].Name + '.');
+  RecalcEff(P);
+  FoundRelig := R;
+End;
+
+Procedure EnhanceRelig(P, Bo, Be : LongInt);
+Var R : LongInt;
+Begin
+  R := Pl3[P].FoundRel;
+  If (R < 0) Or (Relg[R].Enh <> 0) Then Exit;
+  Relg[R].Enh := 1; Relg[R].Bel[2] := Bo; Relg[R].Bel[3] := Be;
+  Note(-1, PlName(P) + ' renforce ' + RelName[Relg[R].Name] + ' : ' + BelName[Be] + '.');
+  RecalcEff(P);
+End;
+
+{ premiere croyance libre du genre Kd (preference de l'IA : decalage Sh) }
+Function FreeBelief(Kd, Sh : LongInt) : LongInt;
+Var B, K, N : LongInt;
+Begin
+  FreeBelief := -1;
+  N := 0;
+  For B := 0 To NBEL - 1 Do
+    If BelKind[B] = Kd Then Inc(N);
+  If N = 0 Then Exit;
+  For K := 0 To NBEL - 1 Do
+  Begin
+    B := (K + Sh) Mod NBEL;
+    If (BelKind[B] = Kd) And Not BelTaken(B) Then
+    Begin
+      FreeBelief := B;
+      Exit;
+    End;
+  End;
+End;
+
+{ ajoute une pression de la religion R dans la ville Cn }
+Procedure AddPressure(Cn, R, V : LongInt);
+Begin
+  If (R < 0) Or (R >= NRELMAX) Then Exit;
+  C^[Cn].RelP[R] := MinI(30000, C^[Cn].RelP[R] + V);
+End;
+
+{ religion majoritaire de la ville d'apres les pressions }
+Procedure CityMajority(Cn : LongInt);
+Var R, B, Bv, Tot : LongInt;
+Begin
+  B := -1; Bv := 0; Tot := 0;
+  For R := 0 To NRELMAX - 1 Do
+  Begin
+    If Relg[R].Alive = 0 Then Begin C^[Cn].RelP[R] := 0; Continue; End;
+    Tot := Tot + C^[Cn].RelP[R];
+    If C^[Cn].RelP[R] > Bv Then Begin Bv := C^[Cn].RelP[R]; B := R; End;
+  End;
+  If (B >= 0) And (Bv >= 300) And (Bv * 2 > Tot) Then
+  Begin
+    If C^[Cn].Rel <> B Then
+    Begin
+      C^[Cn].Dirty := 1;
+      If (C^[Cn].Own = HumanP) And (C^[Cn].Rel < NRELMAX) Then
+        NoteAt(HumanP, C^[Cn].Pos, C^[Cn].Name + ' se convertit : ' + RelName[Relg[B].Name] + '.');
+      Inc(StatConv);
+    End;
+    C^[Cn].Rel := B;
+  End
+  Else If (Bv < 150) Then C^[Cn].Rel := 255;
+End;
+
+{ propagation : une fois par manche }
+Procedure RelRound;
+Var A, B, R, S, D, Q, K : LongInt;
+Begin
+  If NRelg = 0 Then Exit;
+  For A := 0 To NC - 1 Do
+  Begin
+    If C^[A].Alive = 0 Then Continue;
+    R := CityRel(A);
+    If R < 0 Then Continue;
+    S := 6 + C^[A].Pop Div 3;
+    If Relg[R].Holy = A Then S := S + 12;
+    Q := Relg[R].Founder;
+    S := S * (100 + PE(Q, EF_RELSP)) Div 100;
+    For B := 0 To NC - 1 Do
+    Begin
+      If (B = A) Or (C^[B].Alive = 0) Then Continue;
+      D := HexDist(C^[A].Pos, C^[B].Pos);
+      If D > 10 Then Continue;
+      K := S;
+      If (C^[B].Own <> Q) And FounderBel(C^[B].Own, 29) And (Relg[R].Founder <> C^[B].Own) Then K := K Div 2;
+      AddPressure(B, R, K);
+    End;
+  End;
+  { routes commerciales : la religion voyage avec les marchands }
+  For A := 0 To NTrd - 1 Do
+    If Trd[A].Alive <> 0 Then
+    Begin
+      R := CityRel(Trd[A].FromC);
+      If R >= 0 Then AddPressure(Trd[A].ToC, R, 8);
+      R := CityRel(Trd[A].ToC);
+      If R >= 0 Then AddPressure(Trd[A].FromC, R, 8);
+    End;
+  { usure et majorites }
+  For R := 0 To NRELMAX - 1 Do
+  Begin
+    Relg[R].NCit := 0; Relg[R].NFol := 0; Relg[R].Spare := 0;
+  End;
+  For A := 0 To NC - 1 Do
+  Begin
+    If C^[A].Alive = 0 Then Continue;
+    For R := 0 To NRELMAX - 1 Do
+      If C^[A].RelP[R] > 0 Then C^[A].RelP[R] := C^[A].RelP[R] * 99 Div 100;
+    CityMajority(A);
+    R := CityRel(A);
+    If R >= 0 Then
+    Begin
+      Inc(Relg[R].NCit); Relg[R].NFol := Relg[R].NFol + C^[A].Pop;
+      If C^[A].Own <> Relg[R].Founder Then Inc(Relg[R].Spare);
+    End;
+  End;
+End;
+
+{ missionnaire, prophete : propagation dans la ville Cn }
+Procedure SpreadAt(K, Cn : LongInt);
+Var R, V, J, P : LongInt;
+Begin
+  P := U^[K].Own;
+  R := U^[K].Cargo;
+  If (R < 0) Or (R >= NRELMAX) Or (Relg[R].Alive = 0) Then Exit;
+  If U^[K].Typ = U_GREAT Then
+  Begin
+    V := 2500;
+    For J := 0 To NRELMAX - 1 Do
+      If J <> R Then C^[Cn].RelP[J] := C^[Cn].RelP[J] Div 2;
+  End
+  Else
+  Begin
+    V := 900;
+    If FounderBel(Relg[R].Founder, 28) Then V := V * 3 Div 2;
+  End;
+  AddPressure(Cn, R, V);
+  CityMajority(Cn);
+  NoteAt(P, C^[Cn].Pos, RelName[Relg[R].Name] + ' se r'#130'pand '#133' ' + C^[Cn].Name + '.');
+  If U^[K].Typ = U_MISSION Then
+  Begin
+    If U^[K].Lvl > 1 Then
+    Begin
+      Dec(U^[K].Lvl); U^[K].Mv := 0;
+    End
+    Else KillUnit(K);
+  End
+  Else KillUnit(K);
+End;
+
+{ inquisiteur : chasse les autres religions de la ville }
+Procedure PurgeAt(K, Cn : LongInt);
+Var R, J : LongInt;
+Begin
+  R := U^[K].Cargo;
+  For J := 0 To NRELMAX - 1 Do
+    If J <> R Then C^[Cn].RelP[J] := 0;
+  If (R >= 0) And (R < NRELMAX) Then AddPressure(Cn, R, 400);
+  CityMajority(Cn);
+  KillUnit(K);
+End;
+
+{ religion que propage le joueur P }
+Function PlayerRel(P : LongInt) : LongInt;
+Var Cn : LongInt;
+Begin
+  PlayerRel := -1;
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  If Pl3[P].FoundRel >= 0 Then Begin PlayerRel := Pl3[P].FoundRel; Exit; End;
+  Cn := Pl[P].Capital;
+  If (Cn >= 0) And (C^[Cn].Alive <> 0) Then PlayerRel := CityRel(Cn);
+End;
+
+Function FaithUnitCost(P, Ty : LongInt) : LongInt;
+Begin
+  Case Ty Of
+    U_MISSION : FaithUnitCost := SpeedCost(140 + 10 * Pl[P].Era);
+    U_INQUIS : FaithUnitCost := SpeedCost(120 + 10 * Pl[P].Era);
+  Else
+    FaithUnitCost := ProphCost(P) + SpeedCost(100);
+  End;
+End;
+
+{ achat avec la foi dans la ville Cn ; rend l'unite ou -1 }
+Function FaithBuy(Cn, Ty : LongInt) : LongInt;
+Var P, K, R, Cst : LongInt;
+Begin
+  FaithBuy := -1;
+  P := C^[Cn].Own;
+  R := PlayerRel(P);
+  If (R < 0) Or (CityRel(Cn) <> R) Then Exit;
+  Cst := FaithUnitCost(P, Ty);
+  If Pl[P].Faith < Cst Then Exit;
+  K := CityMakeUnit(Cn, Ty);
+  If K < 0 Then Exit;
+  Pl[P].Faith := Pl[P].Faith - Cst;
+  U^[K].Cargo := R;
+  If Ty = U_MISSION Then
+  Begin
+    U^[K].Lvl := 2;
+    If FounderBel(Relg[R].Founder, 28) Then U^[K].Lvl := 3;
+  End;
+  If Ty = U_GREAT Then
+  Begin
+    U^[K].Cargo := GP_PROPH;
+    Inc(Pl3[P].ProphN);
+  End;
+  FaithBuy := K;
+End;
+
+{ ---- personnages illustres ---- }
+
+Function GPCost(P, Ty : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  Case Ty Of
+    GP_SCI, GP_ENG, GP_MERC : N := Pl3[P].GPBorn[0] + Pl3[P].GPBorn[1] + Pl3[P].GPBorn[2];
+    GP_ART, GP_WRIT, GP_MUS : N := Pl3[P].GPBorn[3] + Pl3[P].GPBorn[4] + Pl3[P].GPBorn[5];
+  Else
+    N := Pl3[P].GPBorn[Ty];
+  End;
+  If (Ty = GP_GEN) Or (Ty = GP_ADM) Then GPCost := 120 + 120 * N
+  Else GPCost := SpeedCost(100 + 100 * N + 25 * N * N);
+End;
+
+{ nom du personnage illustre de l'unite K }
+Function GPNameOf(K : LongInt) : String;
+Var Ty : LongInt;
+Begin
+  Ty := U^[K].Cargo;
+  If (Ty < 0) Or (Ty >= NGP) Then Ty := 0;
+  GPNameOf := GPWho[Ty * 8 + (U^[K].Lvl And 7)];
+End;
+
+{ nom affiche d'une unite (les personnages illustres ont un nom propre) }
+Function UnitTitle(K : LongInt) : String;
+Begin
+  If U^[K].Typ = U_GREAT Then UnitTitle := GPNameOf(K) + ' (' + GPShort[MaxI(0, MinI(NGP - 1, U^[K].Cargo))] + ')'
+  Else UnitTitle := UName[U^[K].Typ];
+End;
+
+Var GpLastK : LongInt;
+
+Procedure SpawnGreat(P, Ty, Cn : LongInt);
+Var J, K, N : LongInt;
+Begin
+  If (Cn < 0) Or (C^[Cn].Alive = 0) Then Exit;
+  J := SpawnTile(C^[Cn].Pos, U_GREAT);
+  If J < 0 Then J := C^[Cn].Pos;
+  K := NewUnit(U_GREAT, P, J);
+  If K < 0 Then Exit;
+  U^[K].Cargo := Ty;
+  N := Pl3[P].GPBorn[Ty];
+  U^[K].Lvl := (N + P * 3) And 7;
+  Inc(Pl3[P].GPBorn[Ty]);
+  If Ty = GP_PROPH Then Inc(Pl3[P].ProphN);
+  Inc(StatGP);
+  GpLastK := K;
+  NoteAt(P, J, 'Un personnage illustre est n'#130' : ' + GPNameOf(K) + ', ' + GPName[Ty] + '.');
+  If P = HumanP Then Ev3Add(EV_GP, K);
+End;
+
+{ points de personnages d'une ville, par type }
+Var GpV : Array[0..NGP - 1] Of LongInt;
+
+Procedure CityGPPts(Cn : LongInt);
+Var K, B, Best : LongInt;
+Begin
+  For K := 0 To NGP - 1 Do GpV[K] := 0;
+  GpV[GP_SCI] := C^[Cn].B[B_LIBRARY] + 2 * C^[Cn].B[B_UNIVERSITY] + 3 * C^[Cn].B[B_LAB] + C^[Cn].B[B_SCHOOL] + 3 * C^[Cn].B[48];
+  GpV[GP_ENG] := 2 * C^[Cn].B[B_WORKSHOP] + 2 * C^[Cn].B[B_FACTORY];
+  GpV[GP_MERC] := C^[Cn].B[B_MARKET] + 2 * C^[Cn].B[B_BANK] + 2 * C^[Cn].B[B_STOCK];
+  GpV[GP_ART] := C^[Cn].B[B_TEMPLE] + 3 * C^[Cn].B[B_MUSEUM];
+  GpV[GP_WRIT] := C^[Cn].B[B_MONUMENT] + C^[Cn].B[B_UNIVERSITY] + 3 * C^[Cn].B[49];
+  GpV[GP_MUS] := 2 * C^[Cn].B[B_OPERA] + 2 * C^[Cn].B[B_RADIO] + C^[Cn].B[B_STADIUM];
+  For B := B_FIRSTWONDER To B_LASTWONDER Do
+    If C^[Cn].B[B] <> 0 Then GpV[B Mod 6] := GpV[B Mod 6] + 2;
+  If C^[Cn].Spec > 0 Then
+  Begin
+    Best := GP_SCI;
+    For K := 0 To 5 Do
+      If GpV[K] > GpV[Best] Then Best := K;
+    GpV[Best] := GpV[Best] + C^[Cn].Spec * 3;
+  End;
+End;
+
+Procedure GPTurn(P : LongInt);
+Var Cn, Ty, Pct, BestC, Bv : LongInt;
+  S : Array[0..NGP - 1] Of LongInt;
+  BC : Array[0..NGP - 1] Of LongInt;
+Begin
+  For Ty := 0 To NGP - 1 Do Begin S[Ty] := 0; BC[Ty] := -1; End;
+  Bv := -1; BestC := -1;
+  For Cn := 0 To NC - 1 Do
+    If (C^[Cn].Alive <> 0) And (C^[Cn].Own = P) Then
+    Begin
+      CityGPPts(Cn);
+      For Ty := 0 To 5 Do
+        If GpV[Ty] > 0 Then
+        Begin
+          S[Ty] := S[Ty] + GpV[Ty];
+          BC[Ty] := Cn;
+        End;
+    End;
+  Pct := 100 + PE(P, EF_GP);
+  If IsMajor(P) And (Pl[P].GATurns > 0) Then Pct := Pct + 15;
+  For Ty := 0 To 5 Do
+    Pl[P].GPPts[Ty] := Pl[P].GPPts[Ty] + S[Ty] * Pct Div 100;
+  Pl[P].GPPts[GP_GEN] := Pl3[P].GPGen;
+  Pl[P].GPPts[GP_ADM] := Pl3[P].GPAdm;
+  For Ty := 0 To GP_ADM Do
+    If Pl[P].GPPts[Ty] >= GPCost(P, Ty) Then
+    Begin
+      Cn := BC[Ty];
+      If Cn < 0 Then Cn := Pl[P].Capital;
+      If Ty = GP_GEN Then Begin Pl3[P].GPGen := Pl3[P].GPGen - GPCost(P, Ty); Pl[P].GPPts[Ty] := Pl3[P].GPGen; End
+      Else If Ty = GP_ADM Then Begin Pl3[P].GPAdm := Pl3[P].GPAdm - GPCost(P, Ty); Pl[P].GPPts[Ty] := Pl3[P].GPAdm; End
+      Else Pl[P].GPPts[Ty] := Pl[P].GPPts[Ty] - GPCost(P, Ty);
+      SpawnGreat(P, Ty, Cn);
+      Break;
+    End;
+End;
+
+{ ---- archeologie ---- }
+
+Var DigCnt : LongInt;
+
+Function DigLeft : LongInt;
+Begin
+  DigLeft := DigCnt;
+End;
+
+Procedure PlaceDigs;
+Var N, Tries, I : LongInt;
+Begin
+  DigDone := 1;
+  N := 3 * NCivs + 6; Tries := 0;
+  While (N > 0) And (Tries < 4000) Do
+  Begin
+    Inc(Tries);
+    I := Rnd(MapN);
+    If Not IsLand(I) Or Impassable(I) Then Continue;
+    If (T^[I].Flags And (TF_CITY Or TF_DIG)) <> 0 Then Continue;
+    If (T^[I].Imp <> I_NONE) Or (T^[I].Feat >= F_NW) Then Continue;
+    T^[I].Flags := T^[I].Flags Or TF_DIG;
+    Inc(DigCnt);
+    Dec(N);
+  End;
+  Note(-1, 'L''arch'#130'ologie r'#130'v'#138'le des sites antiques sur la carte.');
+End;
+
+{ fouille par l'archeologue K : objet dans un musee, ou monument historique }
+Procedure DigAt(K : LongInt);
+Var I, P, O : LongInt;
+Begin
+  I := U^[K].Pos; P := U^[K].Own;
+  If (T^[I].Flags And TF_DIG) = 0 Then Exit;
+  T^[I].Flags := T^[I].Flags And Not TF_DIG;
+  If DigCnt > 0 Then Dec(DigCnt);
+  O := T^[I].Owner - 1;
+  If PlaceGW(P, 0) Then NoteAt(P, I, 'Fouilles : un objet antique rejoint vos collections.')
+  Else If (O = P) And ((T^[I].Flags And TF_CITY) = 0) Then
+  Begin
+    T^[I].Imp := I_LANDMARK; T^[I].Pill := 0;
+    Inc(LmOwn[P]);
+    NoteAt(P, I, 'Fouilles : un monument historique est restaur'#130'.');
+  End
+  Else
+  Begin
+    Pl3[P].CultPool := Pl3[P].CultPool + 200;
+    Pl[P].Cult := Pl[P].Cult + 200;
+    NoteAt(P, I, 'Fouilles : les d'#130'couvertes enrichissent votre culture.');
+  End;
+  KillUnit(K);
+End;
+
+{ ---- routes commerciales ---- }
+
+Function TradeSlots(P : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := 0;
+  If HasTech(P, TK_ELEV) Then Inc(N);
+  If HasTech(P, TK_MONN) Then Inc(N);
+  If HasTech(P, TK_COMP) Then Inc(N);
+  If HasTech(P, TK_BANQ) Then Inc(N);
+  If HasTech(P, TK_CHFE) Then Inc(N);
+  If HasTech(P, TK_CMBU) Then Inc(N);
+  If HasTech(P, TK_PENI) Then Inc(N);
+  TradeSlots := N + PE(P, EF_ROUTES);
+End;
+
+Function TradeUsed(P : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To NTrd - 1 Do
+    If (Trd[K].Alive <> 0) And (Trd[K].Own = P) Then Inc(N);
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) And ((U^[K].Typ = U_CARAVAN) Or (U^[K].Typ = U_CARGO)) Then Inc(N);
+  TradeUsed := N;
+End;
+
+Function TradeFree(P : LongInt) : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then TradeFree := 0
+  Else TradeFree := TradeSlots(P) - TradeUsed(P);
+End;
+
+Procedure TrAlloc;
+Begin
+  If TrGen <> Nil Then Exit;
+  TrGen := MemGet(MAXN * 4); TrFrom := MemGet(MAXN * 4); TrQ := MemGet(MAXN * 4); TrDst := MemGet(MAXN * 4);
+  FillChar(TrGen^, MAXN * 4, 0);
+  TrGenCur := 0;
+End;
+
+{ parcours en largeur depuis la case A (Sea : par la mer), portee Rg }
+Procedure TrBfs(A : LongInt; Sea : Boolean; Rg : LongInt);
+Var H, Tl, I, D, N : LongInt; Ok : Boolean;
+Begin
+  TrAlloc;
+  Inc(TrGenCur);
+  If TrGenCur > 2000000000 Then Begin FillChar(TrGen^, MAXN * 4, 0); TrGenCur := 1; End;
+  H := 0; Tl := 0;
+  TrQ^[Tl] := A; Inc(Tl);
+  TrGen^[A] := TrGenCur; TrFrom^[A] := -1; TrDst^[A] := 0;
+  While H < Tl Do
+  Begin
+    I := TrQ^[H]; Inc(H);
+    If TrDst^[I] >= Rg Then Continue;
+    { on ne traverse pas une ville (on peut y arriver) }
+    If (I <> A) And ((T^[I].Flags And TF_CITY) <> 0) Then Continue;
+    For D := 0 To 5 Do
+    Begin
+      N := Nb(I, D);
+      If N < 0 Then Continue;
+      If TrGen^[N] = TrGenCur Then Continue;
+      If (T^[N].Flags And TF_CITY) <> 0 Then Ok := True
+      Else If Sea Then Ok := IsWater(N)
+      Else Ok := IsLand(N) And Not Impassable(N);
+      If Not Ok Then Continue;
+      TrGen^[N] := TrGenCur; TrFrom^[N] := I; TrDst^[N] := TrDst^[I] + 1;
+      TrQ^[Tl] := N; Inc(Tl);
+    End;
+  End;
+End;
+
+Function TrReached(I : LongInt) : Boolean;
+Begin
+  TrReached := (TrGen <> Nil) And (TrGen^[I] = TrGenCur);
+End;
+
+{ chemin (apres TrBfs) jusqu'a la case B, dans TdPath }
+Procedure TrPathTo(B : LongInt);
+Var N, I, K, Tt : LongInt;
+Begin
+  N := 0; I := B;
+  While (I >= 0) And (N < TRPATH) Do
+  Begin
+    TdPath[N] := I; Inc(N);
+    I := TrFrom^[I];
+  End;
+  For K := 0 To N Div 2 - 1 Do
+  Begin
+    Tt := TdPath[K]; TdPath[K] := TdPath[N - 1 - K]; TdPath[N - 1 - K] := Tt;
+  End;
+  TdPLen := N;
+End;
+
+Function TradeBlocked(P, Q : LongInt) : Boolean;
+Begin
+  TradeBlocked := AtWar(P, Q) Or (Q = BARB);
+  If CgHas(CG_EMBARGO) And ((P = CgEmb) Or (Q = CgEmb)) And (P <> Q) Then TradeBlocked := True;
+End;
+
+{ rendement d'une route de la ville A vers la ville B }
+Procedure TradeYield(A, B : LongInt; Sea : Boolean; Var G1, G2, Sci, Res : LongInt);
+Var P, Q, Cv : LongInt;
+Begin
+  P := C^[A].Own; Q := C^[B].Own;
+  G1 := 0; G2 := 0; Sci := 0; Res := 0;
+  If P = Q Then
+  Begin
+    Res := 3 + C^[A].Pop Div 4;
+    If Sea Then Res := Res + 1;
+    Exit;
+  End;
+  G1 := 2 + C^[B].Pop Div 3 + PE(P, EF_TRADE);
+  If Sea Then G1 := G1 + 2;
+  If CgHas(CG_CURRENCY) Then G1 := G1 + 2;
+  Cv := -1;
+  If IsMajor(P) Then Cv := Pl[P].Civ;
+  If Cv = 12 Then G1 := G1 + 2;
+  If C^[B].B[B_MARKET] <> 0 Then Inc(G1);
+  If C^[A].B[B_HARBOR] <> 0 Then Inc(G1);
+  If Q < MAXCIV Then
+  Begin
+    G2 := 1 + C^[A].Pop Div 4;
+    Sci := MaxI(0, (CountTechs(Q) - CountTechs(P)) Div 3);
+  End
+  Else G1 := G1 + 1;
+End;
+
+{ destinations possibles pour la route de l'unite K (dans la ville Cn) }
+Procedure TradeDests(K, Cn : LongInt);
+Var Sea : Boolean; B, Rg, P, G1, G2, Sci, Res, J, D, Mx, T2 : LongInt;
+Begin
+  TdN := 0;
+  P := U^[K].Own;
+  Sea := U^[K].Typ = U_CARGO;
+  If Sea Then Rg := 20 Else Rg := 10;
+  If HasTech(P, TK_CMBU) Then Rg := Rg + 5;
+  TrBfs(C^[Cn].Pos, Sea, Rg);
+  For B := 0 To NC - 1 Do
+  Begin
+    If (B = Cn) Or (C^[B].Alive = 0) Then Continue;
+    If TdN >= 24 Then Break;
+    If HexDist(C^[Cn].Pos, C^[B].Pos) > Rg Then Continue;
+    If Not TrReached(C^[B].Pos) Then Continue;
+    If TradeBlocked(P, C^[B].Own) Then Continue;
+    If (C^[B].Own <> P) And (C^[B].Own < MAXCIV) And (Rel^[P, C^[B].Own].Met = 0) Then Continue;
+    { deja une route entre ces deux villes }
+    D := 0;
+    For J := 0 To NTrd - 1 Do
+      If (Trd[J].Alive <> 0) And (Trd[J].FromC = Cn) And (Trd[J].ToC = B) Then D := 1;
+    If D <> 0 Then Continue;
+    TradeYield(Cn, B, Sea, G1, G2, Sci, Res);
+    TdC[TdN] := B; TdG[TdN] := G1; TdS[TdN] := Sci; TdR[TdN] := Res; TdL[TdN] := TrDst^[C^[B].Pos];
+    Inc(TdN);
+  End;
+  { tri : meilleur rendement d'abord }
+  For B := 0 To TdN - 2 Do
+  Begin
+    Mx := B;
+    For J := B + 1 To TdN - 1 Do
+      If TdG[J] * 2 + TdS[J] * 3 + TdR[J] * 2 > TdG[Mx] * 2 + TdS[Mx] * 3 + TdR[Mx] * 2 Then Mx := J;
+    If Mx <> B Then
+    Begin
+      T2 := TdC[B]; TdC[B] := TdC[Mx]; TdC[Mx] := T2;
+      T2 := TdG[B]; TdG[B] := TdG[Mx]; TdG[Mx] := T2;
+      T2 := TdS[B]; TdS[B] := TdS[Mx]; TdS[Mx] := T2;
+      T2 := TdR[B]; TdR[B] := TdR[Mx]; TdR[Mx] := T2;
+      T2 := TdL[B]; TdL[B] := TdL[Mx]; TdL[Mx] := T2;
+    End;
+  End;
+End;
+
+{ etablit la route de l'unite K (dans la ville Cn) vers la ville B ;
+  Kd : TR_GOLD, TR_FOOD ou TR_PROD (routes interieures) }
+Function OpenRoute(K, Cn, B, Kd : LongInt) : Boolean;
+Var R, J, G1, G2, Sci, Res : LongInt; Sea : Boolean;
+Begin
+  OpenRoute := False;
+  R := -1;
+  For J := 0 To MAXTR - 1 Do
+    If (R < 0) And (Trd[J].Alive = 0) Then R := J;
+  If R < 0 Then Exit;
+  Sea := U^[K].Typ = U_CARGO;
+  TrBfs(C^[Cn].Pos, Sea, 25);
+  If Not TrReached(C^[B].Pos) Then Exit;
+  TrPathTo(C^[B].Pos);
+  TradeYield(Cn, B, Sea, G1, G2, Sci, Res);
+  FillChar(Trd[R], SizeOf(TTrade), 0);
+  Trd[R].Alive := 1; Trd[R].Own := U^[K].Own; Trd[R].FromC := Cn; Trd[R].ToC := B;
+  If Sea Then Trd[R].Sea := 1;
+  Trd[R].Kind := Kd;
+  Trd[R].Left := SpeedCost(30);
+  Trd[R].G1 := G1; Trd[R].G2 := G2; Trd[R].Sci := Sci; Trd[R].Res := Res;
+  Trd[R].Len := TdPLen;
+  For J := 0 To TdPLen - 1 Do Trd[R].Path[J] := TdPath[J];
+  If R >= NTrd Then NTrd := R + 1;
+  Inc(StatRoutes);
+  NoteAt(U^[K].Own, C^[Cn].Pos, 'Route commerciale : ' + C^[Cn].Name + ' -> ' + C^[B].Name + '.');
+  KillUnit(K);
+  OpenRoute := True;
+End;
+
+{ revenus, expiration et pillage des routes du joueur P }
+Procedure TradeTurn(P : LongInt);
+Var R, J, I, M, Q, B, G, Tk : LongInt;
+Begin
+  For R := 0 To NTrd - 1 Do
+  Begin
+    If (Trd[R].Alive = 0) Or (Trd[R].Own <> P) Then Continue;
+    If (C^[Trd[R].FromC].Alive = 0) Or (C^[Trd[R].ToC].Alive = 0) Or (C^[Trd[R].FromC].Own <> P) Then
+    Begin
+      Trd[R].Alive := 0;
+      Continue;
+    End;
+    B := Trd[R].ToC; Q := C^[B].Own;
+    { pillage : une unite ennemie sur le chemin }
+    For J := 0 To Trd[R].Len - 1 Do
+    Begin
+      I := Trd[R].Path[J];
+      M := T^[I].UM;
+      If (M >= 0) And (U^[M].Own <> P) And ((U^[M].Own = BARB) Or AtWar(P, U^[M].Own)) Then
+      Begin
+        Trd[R].Alive := 0;
+        Inc(StatPill);
+        G := 40 + 10 * Pl[P].Era;
+        If U^[M].Own < BARB Then Inc(Pl[U^[M].Own].Gold, G);
+        NoteAt(P, I, 'Votre route commerciale ' + C^[Trd[R].FromC].Name + ' -> ' + C^[B].Name + ' a '#130't'#130' pill'#130'e !');
+        If U^[M].Own < MAXCIV Then NoteAt(U^[M].Own, I, 'Vous pillez une route commerciale : ' + IStr(G) + ' or.');
+        Break;
+      End;
+    End;
+    If Trd[R].Alive = 0 Then Continue;
+    If TradeBlocked(P, Q) And (Q <> P) Then
+    Begin
+      Trd[R].Alive := 0;
+      Continue;
+    End;
+    If Q = P Then
+    Begin
+      If Trd[R].Kind = TR_PROD Then C^[B].Prod := C^[B].Prod + Trd[R].Res
+      Else C^[B].Food := C^[B].Food + Trd[R].Res;
+    End
+    Else
+    Begin
+      Pl[P].Gold := Pl[P].Gold + Trd[R].G1;
+      If Q < MAXCIV Then Pl[Q].Gold := Pl[Q].Gold + Trd[R].G2;
+      Tk := Pl[P].CurTech;
+      If (Trd[R].Sci > 0) And (Tk >= 0) Then TechProg^[P * NTECH + Tk] := TechProg^[P * NTECH + Tk] + Trd[R].Sci;
+    End;
+    Dec(Trd[R].Left);
+    If Trd[R].Left <= 0 Then
+    Begin
+      Trd[R].Alive := 0;
+      If P = HumanP Then NoteAt(P, C^[Trd[R].FromC].Pos, 'La route ' + C^[Trd[R].FromC].Name + ' -> ' + C^[B].Name + ' est arriv'#130'e '#133' son terme.');
+    End;
+  End;
+  While (NTrd > 0) And (Trd[NTrd - 1].Alive = 0) Do Dec(NTrd);
+End;
+
+Function RouteBetween(P, Q : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  RouteBetween := False;
+  For R := 0 To NTrd - 1 Do
+    If (Trd[R].Alive <> 0) Then
+      If ((Trd[R].Own = P) And (C^[Trd[R].ToC].Own = Q)) Or ((Trd[R].Own = Q) And (C^[Trd[R].ToC].Own = P)) Then
+      Begin
+        RouteBetween := True;
+        Exit;
+      End;
+End;
+
+{ ---- tourisme et influence culturelle ---- }
+
+Function TourismOf(P : LongInt) : LongInt;
+Var V, Pct, W : LongInt;
+Begin
+  W := CountWorldWonders(P);
+  V := 3 * GwTotal(P) + W * (1 + PE(P, EF_TOURW)) + 2 * NwOwn[P] + 3 * LmOwn[P];
+  If CgHas(CG_HERIT) Then V := V + W;
+  If Pl[P].Era >= 5 Then V := V + Pl[P].CultRate * 3 Div 4
+  Else If Pl[P].Era >= 3 Then V := V + Pl[P].CultRate Div 2;
+  Pct := 100 + PE(P, EF_TOUR);
+  If HasTech(P, TK_RADI) Then Pct := Pct + 25;
+  If HasTech(P, TK_ORDI) Then Pct := Pct + 50;
+  If P = CgHost Then
+  Begin
+    If CgHas(CG_ARTS) Then Pct := Pct + 10;
+    If CgHas(CG_GAMES) Then Pct := Pct + 15;
+  End;
+  If IsMajor(P) And (Pl[P].GATurns > 0) Then Pct := Pct + 25;
+  TourismOf := V * Pct Div 100;
+End;
+
+{ influence de P sur Q, en pour cent }
+Function InflPct(P, Q : LongInt) : LongInt;
+Var A, B : LongInt;
+Begin
+  A := Pl3[P].TourAcc[Q];
+  B := MaxI(1, Pl[Q].Cult);
+  If A > 20000000 Then InflPct := A Div (B Div 100 + 1)
+  Else InflPct := A * 100 Div B;
+End;
+
+Function InflName(V : LongInt) : String;
+Begin
+  If V < 10 Then InflName := 'Inconnue'
+  Else If V < 30 Then InflName := 'Exotique'
+  Else If V < 60 Then InflName := 'Famili'#138're'
+  Else If V < 100 Then InflName := 'Populaire'
+  Else If V < 200 Then InflName := 'Influente'
+  Else InflName := 'Dominante';
+End;
+
+{ influent sur toutes les autres civilisations vivantes ? }
+Function CultDominant(P : LongInt) : Boolean;
+Var Q, N : LongInt;
+Begin
+  CultDominant := False;
+  N := 0;
+  For Q := 0 To MAXCIV - 1 Do
+    If (Q <> P) And (Pl[Q].Alive <> 0) Then
+    Begin
+      If InflPct(P, Q) < 100 Then Exit;
+      Inc(N);
+    End;
+  CultDominant := N >= 1;
+End;
+
+Function InflCount(P : LongInt) : LongInt;
+Var Q, N : LongInt;
+Begin
+  N := 0;
+  For Q := 0 To MAXCIV - 1 Do
+    If (Q <> P) And (Pl[Q].Alive <> 0) And (InflPct(P, Q) >= 100) Then Inc(N);
+  InflCount := N;
+End;
+
+Procedure TourTurn(P : LongInt);
+Var Q, V, M : LongInt;
+Begin
+  V := TourismOf(P);
+  Pl3[P].Tour := V;
+  If V <= 0 Then Exit;
+  For Q := 0 To MAXCIV - 1 Do
+  Begin
+    If (Q = P) Or (Pl[Q].Alive = 0) Then Continue;
+    M := 100;
+    { sans contact, le tourisme ne voyage qu'avec la radio }
+    If Rel^[P, Q].Met = 0 Then
+    Begin
+      If Not HasTech(P, TK_RADI) Then Continue;
+      M := 50;
+    End;
+    If (Rel^[P, Q].OpenT > 0) Or (Rel^[Q, P].OpenT > 0) Then M := M + 25;
+    If RouteBetween(P, Q) Then M := M + 25;
+    If (PlayerRel(P) >= 0) And (PlayerRel(P) = PlayerRel(Q)) Then M := M + 25;
+    If (Pl3[P].Ideo >= 0) And (Pl3[Q].Ideo >= 0) And (Pl3[P].Ideo <> Pl3[Q].Ideo) Then M := M - 20;
+    If Pl3[P].TourAcc[Q] < 1900000000 Then Pl3[P].TourAcc[Q] := Pl3[P].TourAcc[Q] + V * M Div 100;
+  End;
+End;
+
+{ pression ideologique (une fois par manche) }
+Procedure IdeoRound;
+Var P, Q, N : LongInt;
+Begin
+  For P := 0 To MAXCIV - 1 Do
+  Begin
+    IdeoUnh[P] := 0;
+    If (Pl[P].Alive = 0) Or (Pl3[P].Ideo < 0) Then Continue;
+    N := 0;
+    For Q := 0 To MAXCIV - 1 Do
+      If (Q <> P) And (Pl[Q].Alive <> 0) And (Pl3[Q].Ideo >= 0) And (Pl3[Q].Ideo <> Pl3[P].Ideo) Then
+        If InflPct(Q, P) >= 60 Then N := N + 3;
+    IdeoUnh[P] := MinI(12, N);
+  End;
+End;
+
+{ merveilles naturelles et monuments du territoire (une fois par manche) }
+Procedure LandRound;
+Var I, O : LongInt;
+Begin
+  FillChar(NwOwn, SizeOf(NwOwn), 0);
+  FillChar(LmOwn, SizeOf(LmOwn), 0);
+  DigCnt := 0;
+  For I := 0 To MapN - 1 Do
+  Begin
+    If (T^[I].Flags And TF_DIG) <> 0 Then Inc(DigCnt);
+    O := T^[I].Owner - 1;
+    If (O < 0) Or (O >= MAXCIV) Then Continue;
+    If T^[I].Feat >= F_NW Then Inc(NwOwn[O]);
+    If (T^[I].Imp = I_LANDMARK) And ((T^[I].Pill And 1) = 0) Then Inc(LmOwn[O]);
+  End;
+End;
+
+{ ---- tour d'un joueur (appele par EconomyTurn) ---- }
+
+Procedure Phase3Economy(P : LongInt);
+Var Cst : LongInt;
+Begin
+  If (P < 0) Or (P >= MAXCIV) Then Exit;
+  Pl3[P].CultPool := Pl3[P].CultPool + Pl[P].CultRate;
+  GPTurn(P);
+  TradeTurn(P);
+  TourTurn(P);
+  If (P <> HumanP) Or (AutoAll <> 0) Then AiPhase3(P)
+  Else
+  Begin
+    { le joueur humain : avis et boites de dialogue }
+    Cst := PolicyCostOf(P);
+    If Pl3[P].CultPool >= Cst Then
+    Begin
+      If PolAsked = 0 Then
+      Begin
+        Note(P, 'Assez de culture pour une nouvelle politique sociale (menu Civilisation).');
+        Ev3Add(EV_POLICY, 0);
+        PolAsked := 1;
+      End;
+    End
+    Else PolAsked := 0;
+    { musique d'epoque : au changement d'ere et tous les 40 tours }
+    If (MusicOn <> 0) And (Pl[P].Era <> MusEra) Then
+    Begin
+      MusEra := Pl[P].Era;
+      PlaySnd(MusFor(MusEra));
+    End
+    Else If (MusicOn <> 0) And (Turn Mod 40 = 0) Then PlaySnd(MusFor(Pl[P].Era));
+    If IdeoReady(P) And (IdeoAsked = 0) Then
+    Begin
+      IdeoAsked := 1;
+      Ev3Add(EV_IDEO, 0);
+    End;
+    { redemande si le cout a monte entre-temps (pantheon d'une autre civilisation) }
+    If (Pl3[P].Pantheon < 0) And (Pl[P].Faith < PantCost) Then PanthAsked := 0;
+    If (Pl3[P].Pantheon < 0) And (Pl[P].Faith >= PantCost) And (PanthAsked = 0) And (FreeBelief(BL_PANTH, 0) >= 0) Then
+    Begin
+      PanthAsked := 1;
+      Ev3Add(EV_PANTH, 0);
+    End;
+  End;
+  { prophete : il nait de la foi }
+  If (Pl3[P].Pantheon >= 0) And (Pl[P].Faith >= ProphCost(P)) And (Pl3[P].ProphN < 2) Then
+    If ((Pl3[P].FoundRel < 0) And (NRelg < MaxRelig)) Or ((Pl3[P].FoundRel >= 0) And (Relg[Pl3[P].FoundRel].Enh = 0)) Then
+    Begin
+      Pl[P].Faith := Pl[P].Faith - ProphCost(P);
+      SpawnGreat(P, GP_PROPH, Pl[P].Capital);
+    End;
+End;
+
+{ ---- manche (appelee par EndRound) ---- }
+
+Procedure CgRound; Forward;
+
+Procedure Phase3Round;
+Var P : LongInt;
+Begin
+  If DigDone = 0 Then
+    For P := 0 To MAXCIV - 1 Do
+      If (DigDone = 0) And (Pl[P].Alive <> 0) And HasTech(P, TK_ARCE) Then PlaceDigs;
+  LandRound;
+  RelRound;
+  IdeoRound;
+  CgRound;
+End;
+
+{ etat initial (nouvelle partie) }
+Procedure Phase3Init;
+Var P, K : LongInt;
+Begin
+  FillChar(Pl3, SizeOf(Pl3), 0);
+  For P := 0 To MAXPL - 1 Do
+  Begin
+    Pl3[P].Ideo := -1; Pl3[P].Pantheon := -1; Pl3[P].FoundRel := -1; Pl3[P].AiBr := -1;
+  End;
+  FillChar(Relg, SizeOf(Relg), 0);
+  FillChar(Trd, SizeOf(Trd), 0);
+  For K := 0 To NRELMAX - 1 Do Relg[K].Holy := -1;
+  NTrd := 0; NRelg := 0; PantN := 0; DigDone := 0; DigCnt := 0;
+  CgOn := 0; CgHost := -1; CgNext := 0; CgRes := 0; CgEmb := -1; CgLux := 0; CgSess := 0; CgProp := 0;
+  CgArg := 0; CgPend := 0; CgFounder := -1;
+  StatGP := 0; StatRoutes := 0; StatRelig := 0; StatPol := 0; StatGW := 0; StatPill := 0; StatConv := 0;
+  StatBounty := 0; StatRaid := 0; StatBShip := 0;
+  Ev3N := 0; PanthAsked := 0; PolAsked := 0; IdeoAsked := 0;
+  BtlN := 0; MusEra := -1;
+  FillChar(IdeoUnh, SizeOf(IdeoUnh), 0);
+  FillChar(NwOwn, SizeOf(NwOwn), 0);
+  FillChar(LmOwn, SizeOf(LmOwn), 0);
+End;
+{ ==================================================================== }
 { Partie 14 : deroulement du tour                                       }
 { ==================================================================== }
 
@@ -5462,6 +7483,7 @@ Begin
   Begin
     If Pl[P].Happy <= -10 Then F := 0 Else F := F Div 4;
   End;
+  If (F > 0) And (P < MAXCIV) Then F := F * (100 + PE(P, EF_PFOOD) + 10 * Ord(Pl3[P].Pantheon = 5)) Div 100;
   C^[Cn].Food := C^[Cn].Food + F;
   Need := FoodNeed(Cn);
   If C^[Cn].Food >= Need Then
@@ -5494,7 +7516,7 @@ Begin
   Case C^[Cn].BuildK Of
     BK_UNIT, BK_BLD :
       Begin
-        C^[Cn].Prod := C^[Cn].Prod + C^[Cn].YP;
+        C^[Cn].Prod := C^[Cn].Prod + C^[Cn].YP * (100 + ProdPct(Cn)) Div 100;
         CompleteBuild(Cn);
         If C^[Cn].BuildK = BK_NONE Then NextInQueue(Cn);
       End;
@@ -5702,10 +7724,11 @@ Begin
     If Pl[P].GAProg >= Th Then
     Begin
       Pl[P].GAProg := 0; Inc(Pl[P].GACount);
-      Pl[P].GATurns := 10;
+      Pl[P].GATurns := 10 * (100 + PE(P, EF_GA)) Div 100;
       Note(P, 'Un '#131'ge d''or commence !');
     End;
   End;
+  Phase3Economy(P);
   ResearchTurn(P);
   WorkersFinish(P);
   If Turn Mod 10 = 0 Then CalcScore(P);
@@ -5792,7 +7815,7 @@ Const
     'Bienvenue, ami. Je suis Gandhi. Cette terre a de quoi nourrir tout le monde ; apprenons '#133' la partager.',
     'Gengis Khan ! Les steppes n''ont pas de fronti'#138'res, et mes cavaliers non plus. Vous voil'#133' pr'#130'venu.',
     'George Washington, pour vous servir. Notre jeune nation aime la libert'#130', le commerce honn'#136'te et les bons voisins.',
-    'La paix soit sur vous ! Je suis Haroun al-Rachid. '#183' Bagdad, savants et marchands sont toujours les bienvenus.',
+    'La paix soit sur vous ! Je suis Haroun al-Rachid. A Bagdad, savants et marchands sont toujours les bienvenus.',
     'Nabuchodonosor, roi de Babylone, b'#131'tisseur de la porte bleue. Admirez mes jardins... mais de loin.',
     'Isabelle, reine de Castille et de Le'#162'n. Nous cherchons des terres nouvelles ; j''esp'#138're que les v'#147'tres ne sont pas '#133' prendre.');
 
@@ -7241,6 +9264,7 @@ End;
 
 Procedure CsAddInf(Cs, Q, V : LongInt);
 Begin
+  If (V > 0) And (Q >= 0) And (Q < MAXCIV) Then V := V * (100 + PE(Q, EF_CSINF)) Div 100;
   Rel^[Cs, Q].Infl := Clamp(Rel^[Cs, Q].Infl + V, -100, 200);
   CsUpdateAlly(Cs);
 End;
@@ -7449,9 +9473,9 @@ Begin
   { course a l'espace : usine spatiale de la capitale, programme, pieces }
   If ((B >= B_APOLLO) And (B < B_SHIP1 + NSHIP)) Or (B = B_SPACEF) And (Cn = Pl[P].Capital) Then
   Begin
-    V := 60;
-    If IsMajor(P) Then V := V + CivAI[Pl[P].Civ, 2] * 6;
-    If B > B_APOLLO Then V := V + 20;
+    V := 150;
+    If IsMajor(P) Then V := V + CivAI[Pl[P].Civ, 2] * 15;
+    If B > B_APOLLO Then V := V + 80;
     BldValue := V;
     Exit;
   End;
@@ -7671,6 +9695,13 @@ Begin
       If Ty >= 0 Then Try(BK_UNIT, Ty, 40 + 30 * Ord(AiWarWith[P] >= 0));
     End;
   End;
+  { routes commerciales, archeologues }
+  If Major And (Th = 0) Then
+  Begin
+    If CanBuildUnit(Cn, U_CARAVAN) Then Try(BK_UNIT, U_CARAVAN, 70 + C^[Cn].Pop * 3);
+    If CanBuildUnit(Cn, U_CARGO) Then Try(BK_UNIT, U_CARGO, 65 + C^[Cn].Pop * 3);
+    If CanBuildUnit(Cn, U_ARCHEO) And (CountType(P, U_ARCHEO) < MinI(2, DigLeft)) Then Try(BK_UNIT, U_ARCHEO, 75);
+  End;
   { batiments }
   For B := 0 To NBLD - 1 Do
   Begin
@@ -7727,6 +9758,9 @@ Begin
       If ResTech[J] = K Then V := V + 25;
     For J := 1 To NIMP - 1 Do
       If ImpTech[J] = K Then V := V + 30;
+    { course a l'espace en fin de partie }
+    If (Pl[P].Era >= 6) And ((K = TK_ROBO) Or (K = TK_SATE) Or (K = TK_LASE) Or (K = TK_MOBI) Or (K = TK_NANO)) Then
+      V := V + 150 + Sci * 40;
     V := V * 1000 Div MaxI(1, TechCost0[K]) + Rnd(20);
     If V > Bv Then Begin Bv := V; Best := K; End;
   End;
@@ -8464,6 +10498,817 @@ Begin
   AiTimeUp := AiOver;
 End;
 
+{ ==================================================================== }
+{ Partie 15 bis : actions des personnages illustres, IA de la culture,  }
+{ de la religion et du commerce, Congres mondial                        }
+{ ==================================================================== }
+
+Var
+  RelFoundK : LongInt;                  { prophete qui attend le choix des croyances du joueur }
+  GpMsg : String;                       { compte rendu de la derniere action }
+
+{ amenagement d'un personnage illustre sur sa case }
+Function GpImprove(K, Imp : LongInt) : Boolean;
+Var I, P, J, D : LongInt;
+Begin
+  GpImprove := False;
+  I := U^[K].Pos; P := U^[K].Own;
+  If (T^[I].Owner - 1 <> P) Or Not IsLand(I) Or Impassable(I) Then
+  Begin
+    GpMsg := 'Il faut une case de votre territoire, hors des villes.';
+    Exit;
+  End;
+  If (T^[I].Flags And TF_CITY) <> 0 Then
+  Begin
+    GpMsg := 'Impossible dans une ville : placez-vous sur une case voisine.';
+    Exit;
+  End;
+  If (T^[I].Imp >= I_BARBCAMP) Then
+  Begin
+    GpMsg := 'Cette case porte d'#130'j'#133' un am'#130'nagement illustre.';
+    Exit;
+  End;
+  If (T^[I].Feat = F_FOREST) Or (T^[I].Feat = F_JUNGLE) Or (T^[I].Feat = F_MARSH) Then T^[I].Feat := F_NONE;
+  T^[I].Imp := Imp; T^[I].Pill := 0; T^[I].WImp := 0; T^[I].WProg := 0;
+  If Imp = I_CITADEL Then
+    For D := 1 To 6 Do
+    Begin
+      J := RingTile(I, D);
+      If (J >= 0) And (T^[J].Owner = 0) And (T^[I].City >= 0) Then SetTileOwner(J, T^[I].City);
+    End;
+  If T^[I].City >= 0 Then C^[T^[I].City].Dirty := 1;
+  RecalcResources(P);
+  GpMsg := ImpName[Imp] + ' construite.';
+  GpImprove := True;
+End;
+
+{ ville du joueur P sur la case I ou voisine (-1 : aucune) }
+Function CityNearTile(P, I : LongInt) : LongInt;
+Var D, J, Cn : LongInt;
+Begin
+  CityNearTile := -1;
+  For D := 0 To 6 Do
+  Begin
+    J := RingTile(I, D);
+    If J < 0 Then Continue;
+    If (T^[J].Flags And TF_CITY) <> 0 Then
+    Begin
+      Cn := T^[J].City;
+      If (Cn >= 0) And ((P < 0) Or (C^[Cn].Own = P)) Then
+      Begin
+        CityNearTile := Cn;
+        Exit;
+      End;
+    End;
+  End;
+End;
+
+Procedure AiFoundRelig(P, Cn : LongInt);
+Var N, K, Bf, Bo : LongInt;
+Begin
+  N := -1;
+  If IsMajor(P) Then N := CivRel[Pl[P].Civ];
+  If (N < 0) Or RelNameTaken(N) Then
+    For K := 0 To NRELN - 1 Do
+      If (N < 0) Or RelNameTaken(N) Then N := (K + P) Mod NRELN;
+  Bf := FreeBelief(BL_FOUND, P * 2);
+  Bo := FreeBelief(BL_FOLLOW, P * 3);
+  If FoundRelig(P, Cn, N, Bf, Bo) >= 0 Then ;
+End;
+
+{ action A (1 ou 2) du personnage illustre K ; rend True si l'action a eu lieu }
+Function GPAction(K, A : LongInt) : Boolean;
+Var P, I, Ty, Cn, V, Q, R, Tk, J : LongInt; Ok : Boolean;
+Begin
+  Ok := False; GPAction := False;
+  GpMsg := '';
+  P := U^[K].Own; I := U^[K].Pos; Ty := U^[K].Cargo;
+  Case Ty Of
+    GP_SCI :
+      If A = 1 Then Ok := GpImprove(K, I_ACADEMY)
+      Else
+      Begin
+        Tk := Pl[P].CurTech;
+        If Tk < 0 Then Begin GpMsg := 'Choisissez d''abord une recherche.'; Exit; End;
+        V := MaxI(SpeedCost(150), Pl[P].Sci * 8);
+        TechProg^[P * NTECH + Tk] := TechProg^[P * NTECH + Tk] + V;
+        GpMsg := 'D'#130'couverte : +' + IStr(V) + ' points de recherche.';
+        Ok := True;
+      End;
+    GP_ENG :
+      If A = 1 Then Ok := GpImprove(K, I_MANUF)
+      Else
+      Begin
+        Cn := CityNearTile(P, I);
+        If Cn < 0 Then Begin GpMsg := 'Il faut '#136'tre dans une de vos villes ou '#133' c'#147't'#130'.'; Exit; End;
+        V := SpeedCost(200 + 60 * Pl[P].Era);
+        C^[Cn].Prod := C^[Cn].Prod + V;
+        GpMsg := C^[Cn].Name + ' : +' + IStr(V) + ' production.';
+        Ok := True;
+      End;
+    GP_MERC :
+      If A = 1 Then Ok := GpImprove(K, I_CUSTOMS)
+      Else
+      Begin
+        V := 150 + 60 * Pl[P].Era;
+        Pl[P].Gold := Pl[P].Gold + V;
+        Q := T^[I].Owner - 1;
+        If (Q >= MAXCIV) And (Q < BARB) Then CsAddInf(Q, P, 40);
+        GpMsg := 'Mission commerciale : +' + IStr(V) + ' or.';
+        Ok := True;
+      End;
+    GP_ART, GP_WRIT, GP_MUS :
+      If A = 1 Then
+      Begin
+        If PlaceGW(P, Ty - GP_ART) Then
+        Begin
+          GpMsg := 'Un chef-d''oeuvre rejoint vos collections (+2 culture, +2 tourisme).';
+          Ok := True;
+        End
+        Else GpMsg := 'Aucun emplacement libre pour cette oeuvre (mus'#130'e, biblioth'#138'que, op'#130'ra...).';
+      End
+      Else
+      Begin
+        If Ty = GP_ART Then
+        Begin
+          V := 8 * (100 + PE(P, EF_GA)) Div 100;
+          Pl[P].GATurns := Pl[P].GATurns + V;
+          GpMsg := 'Un '#131'ge d''or de ' + IStr(V) + ' tours commence.';
+        End
+        Else If Ty = GP_WRIT Then
+        Begin
+          V := MaxI(SpeedCost(120), Pl[P].CultRate * 8);
+          Pl3[P].CultPool := Pl3[P].CultPool + V;
+          GpMsg := 'Trait'#130' politique : +' + IStr(V) + ' culture.';
+        End
+        Else
+        Begin
+          V := Pl3[P].Tour * 10 + 300;
+          For Q := 0 To MAXCIV - 1 Do
+            If (Q <> P) And (Pl[Q].Alive <> 0) And (Rel^[P, Q].Met <> 0) Then
+              Pl3[P].TourAcc[Q] := Pl3[P].TourAcc[Q] + V;
+          GpMsg := 'Tourn'#130'e de concerts : +' + IStr(V) + ' tourisme aupr'#138's de chaque civilisation.';
+        End;
+        Ok := True;
+      End;
+    GP_GEN :
+      If A = 1 Then Ok := GpImprove(K, I_CITADEL)
+      Else Begin GpMsg := 'Le g'#130'n'#130'ral inspire les troupes voisines.'; Exit; End;
+    GP_ADM :
+      If A = 1 Then
+      Begin
+        For J := 0 To NU - 1 Do
+          If (U^[J].Alive <> 0) And (U^[J].Own = P) And UnitNaval(J) Then U^[J].HP := 100;
+        GpMsg := 'Toute la flotte est r'#130'par'#130'e.';
+        Ok := True;
+      End
+      Else Exit;
+    GP_PROPH :
+      Begin
+        R := Pl3[P].FoundRel;
+        If A = 1 Then
+        Begin
+          If (R < 0) And (NRelg < MaxRelig) Then
+          Begin
+            Cn := CityNearTile(P, I);
+            If (Cn < 0) Or (C^[Cn].Pos <> I) Then
+            Begin
+              GpMsg := 'Le proph'#138'te doit se tenir dans une de vos villes.';
+              Exit;
+            End;
+            If (P = HumanP) And (AutoAll = 0) And (TestMode = 0) Then
+            Begin
+              RelFoundK := K;
+              Ev3Add(EV_RELFOUND, K);
+              Exit;
+            End;
+            AiFoundRelig(P, Cn);
+            GpMsg := 'Une religion est fond'#130'e.';
+            Ok := True;
+          End
+          Else If (R >= 0) And (Relg[R].Enh = 0) Then
+          Begin
+            If (P = HumanP) And (AutoAll = 0) And (TestMode = 0) Then
+            Begin
+              RelFoundK := K;
+              Ev3Add(EV_RELFOUND, K);
+              Exit;
+            End;
+            EnhanceRelig(P, FreeBelief(BL_FOLLOW, P * 5 + 1), FreeBelief(BL_ENH, P));
+            GpMsg := 'La religion est renforc'#130'e.';
+            Ok := True;
+          End
+          Else Ok := GpImprove(K, I_HOLY);
+        End
+        Else
+        Begin
+          Cn := CityNearTile(-1, I);
+          If R < 0 Then R := PlayerRel(P);
+          If (Cn < 0) Or (R < 0) Then
+          Begin
+            GpMsg := 'Il faut une religion et une ville '#133' c'#147't'#130'.';
+            Exit;
+          End;
+          U^[K].Cargo := R;
+          SpreadAt(K, Cn);
+          GpMsg := 'La foi se r'#130'pand.';
+          Ok := True;
+        End;
+      End;
+  End;
+  If Ok And (U^[K].Alive <> 0) Then KillUnit(K);
+  GPAction := Ok;
+End;
+
+{ ---- IA des unites de la phase 3 ---- }
+
+{ case libre a cote de la ville Cn (pour un civil etranger) }
+Function NextToCity(K, Cn : LongInt) : LongInt;
+Var D, J, B, Bd : LongInt;
+Begin
+  If C^[Cn].Own = U^[K].Own Then Begin NextToCity := C^[Cn].Pos; Exit; End;
+  B := -1; Bd := 999;
+  For D := 1 To 6 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, D);
+    If (J < 0) Or Not IsLand(J) Or Impassable(J) Then Continue;
+    If (T^[J].UC >= 0) And (T^[J].UC <> K) Then Continue;
+    If (T^[J].UM >= 0) And (U^[T^[J].UM].Own <> U^[K].Own) Then Continue;
+    If HexDist(U^[K].Pos, J) < Bd Then Begin Bd := HexDist(U^[K].Pos, J); B := J; End;
+  End;
+  NextToCity := B;
+End;
+
+Procedure AiTrader(K : LongInt);
+Var P, Cn, B, Kd, Tg, J : LongInt;
+Begin
+  P := U^[K].Own;
+  Inc(U^[K].Xp);
+  Cn := -1;
+  If (T^[U^[K].Pos].Flags And TF_CITY) <> 0 Then Cn := T^[U^[K].Pos].City;
+  If (Cn >= 0) And (C^[Cn].Own = P) Then
+  Begin
+    TradeDests(K, Cn);
+    If TdN > 0 Then
+    Begin
+      B := TdC[0];
+      Kd := TR_GOLD;
+      If C^[B].Own = P Then
+      Begin
+        If C^[B].Pop < 8 Then Kd := TR_FOOD Else Kd := TR_PROD;
+      End;
+      If OpenRoute(K, Cn, B, Kd) Then Exit;
+    End;
+  End;
+  If U^[K].Xp > 12 Then
+  Begin
+    KillUnit(K);
+    Exit;
+  End;
+  { une autre ville du joueur }
+  Tg := -1;
+  For J := 0 To NC - 1 Do
+    If (C^[J].Alive <> 0) And (C^[J].Own = P) And (J <> Cn) Then
+      If ((U^[K].Typ = U_CARAVAN) And (T^[C^[J].Pos].Area = T^[U^[K].Pos].Area)) Or ((U^[K].Typ = U_CARGO) And ((C^[J].Flags And CF_COAST) <> 0)) Then
+        If (Tg < 0) Or ((J + U^[K].Id) Mod 5 = 0) Then Tg := J;
+  If Tg >= 0 Then
+  Begin
+    If GotoTile(K, C^[Tg].Pos, 1500) Then ;
+  End
+  Else Fortify(K);
+End;
+
+Procedure AiMissionary(K : LongInt);
+Var P, R, J, Best, Bd, D, Tg : LongInt;
+Begin
+  P := U^[K].Own; R := U^[K].Cargo;
+  If (R < 0) Or (R >= NRELMAX) Or (Relg[R].Alive = 0) Then Begin KillUnit(K); Exit; End;
+  Best := -1; Bd := 999;
+  For J := 0 To NC - 1 Do
+  Begin
+    If (C^[J].Alive = 0) Or (CityRel(J) = R) Then Continue;
+    If AtWar(P, C^[J].Own) Or (T^[C^[J].Pos].Area <> T^[U^[K].Pos].Area) Then Continue;
+    D := HexDist(U^[K].Pos, C^[J].Pos);
+    If C^[J].Own <> P Then D := D + 4;
+    If (D < Bd) And (D < 18) Then Begin Bd := D; Best := J; End;
+  End;
+  If Best < 0 Then
+  Begin
+    Fortify(K);
+    Exit;
+  End;
+  If HexDist(U^[K].Pos, C^[Best].Pos) <= 1 Then
+  Begin
+    SpreadAt(K, Best);
+    Exit;
+  End;
+  Tg := NextToCity(K, Best);
+  If Tg < 0 Then Begin Fortify(K); Exit; End;
+  If GotoTile(K, Tg, 1500) Then ;
+  If (U^[K].Alive <> 0) And (HexDist(U^[K].Pos, C^[Best].Pos) <= 1) And (U^[K].Mv > 0) Then SpreadAt(K, Best);
+End;
+
+Procedure AiInquisitor(K : LongInt);
+Var P, R, J, Best : LongInt;
+Begin
+  P := U^[K].Own; R := U^[K].Cargo;
+  Best := -1;
+  For J := 0 To NC - 1 Do
+    If (C^[J].Alive <> 0) And (C^[J].Own = P) And (C^[J].Rel < NRELMAX) And (C^[J].Rel <> R) And (T^[C^[J].Pos].Area = T^[U^[K].Pos].Area) Then
+      If (Best < 0) Or (HexDist(U^[K].Pos, C^[J].Pos) < HexDist(U^[K].Pos, C^[Best].Pos)) Then Best := J;
+  If Best < 0 Then Begin Fortify(K); Exit; End;
+  If U^[K].Pos = C^[Best].Pos Then Begin PurgeAt(K, Best); Exit; End;
+  If GotoTile(K, C^[Best].Pos, 1500) Then ;
+  If (U^[K].Alive <> 0) And (U^[K].Pos = C^[Best].Pos) Then PurgeAt(K, Best);
+End;
+
+Procedure AiArcheo(K : LongInt);
+Var P, I, Best, Bd, D, O : LongInt;
+Begin
+  P := U^[K].Own;
+  If (T^[U^[K].Pos].Flags And TF_DIG) <> 0 Then Begin DigAt(K); Exit; End;
+  Best := -1; Bd := 999;
+  If DigLeft > 0 Then
+    For I := 0 To MapN - 1 Do
+      If (T^[I].Flags And TF_DIG) <> 0 Then
+      Begin
+        O := T^[I].Owner - 1;
+        If (O >= 0) And (O <> P) Then Continue;
+        If T^[I].Area <> T^[U^[K].Pos].Area Then Continue;
+        D := HexDist(U^[K].Pos, I);
+        If D < Bd Then Begin Bd := D; Best := I; End;
+      End;
+  If Best < 0 Then Begin KillUnit(K); Exit; End;
+  If GotoTile(K, Best, 2500) Then ;
+  If (U^[K].Alive <> 0) And (U^[K].Pos = Best) Then DigAt(K);
+End;
+
+{ case pour un amenagement illustre pres de la capitale }
+Function GpSite(P : LongInt) : LongInt;
+Var Cn, D, J, Best, Bv, V : LongInt;
+Begin
+  GpSite := -1;
+  Cn := Pl[P].Capital;
+  If (Cn < 0) Or (C^[Cn].Alive = 0) Then Exit;
+  Best := -1; Bv := -999;
+  For D := 1 To 18 Do
+  Begin
+    J := RingTile(C^[Cn].Pos, D);
+    If (J < 0) Or (T^[J].Owner - 1 <> P) Or Not IsLand(J) Or Impassable(J) Then Continue;
+    If ((T^[J].Flags And TF_CITY) <> 0) Or (T^[J].Imp >= I_BARBCAMP) Then Continue;
+    If (T^[J].UC >= 0) And (U^[T^[J].UC].Typ <> U_GREAT) Then Continue;
+    V := 10 - D;
+    If T^[J].Res > 0 Then V := V - 8;
+    If T^[J].Imp <> I_NONE Then V := V - 3;
+    If V > Bv Then Begin Bv := V; Best := J; End;
+  End;
+  GpSite := Best;
+End;
+
+Procedure AiGreat(K : LongInt);
+Var P, Ty, Tg, A, J, Best, Bd, Cn, R : LongInt;
+Begin
+  P := U^[K].Own; Ty := U^[K].Cargo;
+  Inc(U^[K].Xp);
+  A := 0;
+  Case Ty Of
+    GP_SCI : If Pl[P].Era >= 4 Then A := 2 Else A := 1;
+    GP_ENG :
+      Begin
+        A := 1;
+        Cn := Pl[P].Capital;
+        If (Cn >= 0) And (C^[Cn].BuildK = BK_BLD) And ((BFlags[C^[Cn].BuildI] And BF_WORLD) <> 0) Then
+        Begin
+          If HexDist(U^[K].Pos, C^[Cn].Pos) <= 1 Then
+          Begin
+            If GPAction(K, 2) Then Exit;
+          End
+          Else
+          Begin
+            If GotoTile(K, C^[Cn].Pos, 1500) Then ;
+            Exit;
+          End;
+        End;
+      End;
+    GP_MERC : If Pl[P].Era >= 5 Then A := 2 Else A := 1;
+    GP_ART, GP_WRIT, GP_MUS :
+      Begin
+        If GwCity(P, Ty - GP_ART) >= 0 Then A := 1 Else If U^[K].Xp > 4 Then A := 2;
+        If A = 0 Then Begin Fortify(K); Exit; End;
+        If GPAction(K, A) Then Exit;
+        If A = 1 Then If GPAction(K, 2) Then Exit;
+        Fortify(K);
+        Exit;
+      End;
+    GP_GEN, GP_ADM :
+      Begin
+        Best := -1; Bd := 999;
+        For J := 0 To NU - 1 Do
+          If (U^[J].Alive <> 0) And (U^[J].Own = P) And (UClass[U^[J].Typ] <> UC_CIVIL) And Not UnitNaval(J) And (T^[U^[J].Pos].Area = T^[U^[K].Pos].Area) Then
+            If (HexDist(U^[K].Pos, U^[J].Pos) < Bd) And (U^[J].Role = AR_ARMY) Then
+            Begin
+              Bd := HexDist(U^[K].Pos, U^[J].Pos); Best := J;
+            End;
+        If (Ty = GP_ADM) And (U^[K].Xp Mod 20 = 19) Then If GPAction(K, 1) Then Exit;
+        If (Best >= 0) And (Bd > 1) And (Ty = GP_GEN) And ((Turn + K) Mod 2 = 0) Then
+        Begin
+          If GotoTile(K, U^[Best].Pos, 1200) Then ;
+        End
+        Else Fortify(K);
+        Exit;
+      End;
+    GP_PROPH :
+      Begin
+        R := Pl3[P].FoundRel;
+        If ((R < 0) And (NRelg < MaxRelig)) Then
+        Begin
+          Cn := CityNearTile(P, U^[K].Pos);
+          If (Cn >= 0) And (C^[Cn].Pos = U^[K].Pos) Then
+          Begin
+            If GPAction(K, 1) Then Exit;
+          End;
+          Cn := Pl[P].Capital;
+          If Cn >= 0 Then If GotoTile(K, C^[Cn].Pos, 1500) Then ;
+          If (U^[K].Alive <> 0) And (Cn >= 0) And (U^[K].Pos = C^[Cn].Pos) Then If GPAction(K, 1) Then ;
+          Exit;
+        End;
+        If (R >= 0) And (Relg[R].Enh = 0) Then
+        Begin
+          If GPAction(K, 1) Then Exit;
+        End;
+        { propagation dans la ville la plus proche sans notre foi }
+        R := PlayerRel(P);
+        If R >= 0 Then
+        Begin
+          U^[K].Cargo := GP_PROPH;
+          Best := -1; Bd := 999;
+          For J := 0 To NC - 1 Do
+            If (C^[J].Alive <> 0) And (CityRel(J) <> R) And Not AtWar(P, C^[J].Own) And (T^[C^[J].Pos].Area = T^[U^[K].Pos].Area) Then
+              If HexDist(U^[K].Pos, C^[J].Pos) < Bd Then Begin Bd := HexDist(U^[K].Pos, C^[J].Pos); Best := J; End;
+          If (Best >= 0) And (Bd <= 1) Then
+          Begin
+            If GPAction(K, 2) Then Exit;
+          End;
+          If (Best >= 0) And (Bd < 15) Then
+          Begin
+            Tg := NextToCity(K, Best);
+            If Tg >= 0 Then If GotoTile(K, Tg, 1500) Then ;
+            If (U^[K].Alive <> 0) And (HexDist(U^[K].Pos, C^[Best].Pos) <= 1) Then If GPAction(K, 2) Then ;
+            Exit;
+          End;
+        End;
+        A := 1;
+      End;
+  End;
+  If A = 2 Then
+  Begin
+    If GPAction(K, 2) Then Exit;
+    A := 1;
+  End;
+  { amenagement : aller sur la case choisie }
+  Tg := GpSite(P);
+  If Tg < 0 Then
+  Begin
+    If GPAction(K, 2) Then Exit;
+    If U^[K].Xp > 30 Then KillUnit(K) Else Fortify(K);
+    Exit;
+  End;
+  If U^[K].Pos <> Tg Then If GotoTile(K, Tg, 1500) Then ;
+  If (U^[K].Alive <> 0) And (U^[K].Pos = Tg) Then
+    If GPAction(K, 1) Then Exit;
+End;
+
+Procedure AiSpecial(K : LongInt);
+Begin
+  Case U^[K].Typ Of
+    U_CARAVAN, U_CARGO : AiTrader(K);
+    U_MISSION : AiMissionary(K);
+    U_INQUIS : AiInquisitor(K);
+    U_ARCHEO : AiArcheo(K);
+    U_GREAT : AiGreat(K);
+  End;
+End;
+
+{ ---- politiques : choix de l'IA ---- }
+
+Function BrWant(P, B : LongInt) : LongInt;
+Var Ag, Ex, Sc, Wo, V : LongInt;
+Begin
+  Ag := CivAI[Pl[P].Civ, 0]; Ex := CivAI[Pl[P].Civ, 1]; Sc := CivAI[Pl[P].Civ, 2]; Wo := CivAI[Pl[P].Civ, 3];
+  V := 5;
+  Case B Of
+    BR_TRAD : V := 12 - Ex + Wo Div 2;
+    BR_LIB : V := Ex + 2;
+    BR_HON : V := Ag;
+    BR_PIETY : Begin V := 3 + (10 - Sc) Div 3; If Pl3[P].FoundRel >= 0 Then V := V + 4; End;
+    BR_PATRON : V := 4 + (10 - Ag) Div 3;
+    BR_AESTH : V := Wo + 2;
+    BR_COMM : V := 6;
+    BR_EXPLO : V := 4;
+    BR_RATIO : V := Sc + 2;
+  End;
+  BrWant := V;
+End;
+
+Function AiBestPolicy(P : LongInt) : LongInt;
+Var N, B, V, Best, Bv, K : LongInt;
+Begin
+  Best := -1; Bv := -1000;
+  For N := 0 To NPOL - 1 Do
+  Begin
+    If Not PolAvail(P, N) Then Continue;
+    B := N Div NPB;
+    V := BrWant(P, B) * 10 + BranchCount(P, B) * 7 + (7 - N Mod NPB);
+    If (N Mod NPB = 0) And (BranchCount(P, B) = 0) Then V := V - 15;
+    If V > Bv Then Begin Bv := V; Best := N; End;
+  End;
+  If Pl3[P].Ideo >= 0 Then
+    For K := 0 To NTEN - 1 Do
+      If TenAvail(P, K) Then
+      Begin
+        V := 95 + (3 - TenLvl[K]) * 6 + (K * 7 + P) Mod 5;
+        If V > Bv Then Begin Bv := V; Best := 1000 + K; End;
+      End;
+  AiBestPolicy := Best;
+End;
+
+Function AiIdeoPick(P : LongInt) : LongInt;
+Var Ag, Sc, Wo : LongInt;
+Begin
+  Ag := CivAI[Pl[P].Civ, 0]; Sc := CivAI[Pl[P].Civ, 2]; Wo := CivAI[Pl[P].Civ, 3];
+  If Ag >= 8 Then AiIdeoPick := 2
+  Else If (Sc >= 7) Or (Wo >= 7) Then AiIdeoPick := 0
+  Else AiIdeoPick := 1;
+End;
+
+Function CountType3(P, Ty : LongInt) : LongInt;
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) And (U^[K].Typ = Ty) Then Inc(N);
+  CountType3 := N;
+End;
+
+Procedure AiPhase3(P : LongInt);
+Var N, Tries, B, R, Cn, Best, K : LongInt;
+Begin
+  If Not IsMajor(P) Then Exit;
+  If IdeoReady(P) Then ChooseIdeo(P, AiIdeoPick(P));
+  Tries := 0;
+  While (Pl3[P].CultPool >= PolicyCostOf(P)) And (Tries < 2) Do
+  Begin
+    Inc(Tries);
+    N := AiBestPolicy(P);
+    If N < 0 Then Break;
+    If N >= 1000 Then AdoptTenet(P, N - 1000, True) Else AdoptPolicy(P, N, True);
+  End;
+  { pantheon }
+  If (Pl3[P].Pantheon < 0) And (Pl[P].Faith >= PantCost) Then
+  Begin
+    B := FreeBelief(BL_PANTH, Pl[P].Civ * 3 + P);
+    If B >= 0 Then AdoptPantheon(P, B);
+  End;
+  { achats avec la foi (une manche sur trois) }
+  R := PlayerRel(P);
+  If (R >= 0) And (Turn Mod 3 = P Mod 3) Then
+  Begin
+    { inquisiteur si une de nos villes a change de foi }
+    If Pl3[P].FoundRel = R Then
+      For K := 0 To NC - 1 Do
+        If (C^[K].Alive <> 0) And (C^[K].Own = P) And (C^[K].Rel < NRELMAX) And (C^[K].Rel <> R) Then
+          If (CountType3(P, U_INQUIS) = 0) And (Pl[P].Faith >= FaithUnitCost(P, U_INQUIS)) Then
+          Begin
+            Cn := Pl[P].Capital;
+            If (Cn >= 0) And (CityRel(Cn) = R) Then If FaithBuy(Cn, U_INQUIS) >= 0 Then ;
+            Break;
+          End;
+    If (Pl[P].Faith >= FaithUnitCost(P, U_MISSION)) And (CountType3(P, U_MISSION) < 2 + Ord(Pl3[P].FoundRel >= 0)) Then
+    Begin
+      Best := -1;
+      For K := 0 To NC - 1 Do
+        If (C^[K].Alive <> 0) And (C^[K].Own = P) And (CityRel(K) = R) Then
+          If (Best < 0) Or (C^[K].Pop > C^[Best].Pop) Then Best := K;
+      If Best >= 0 Then If FaithBuy(Best, U_MISSION) >= 0 Then ;
+    End;
+  End;
+  { la foi sans religion possible : un age d'or }
+  If (R < 0) And (NRelg >= MaxRelig) And (Pl[P].Faith > SpeedCost(600)) Then
+  Begin
+    Pl[P].Faith := Pl[P].Faith - SpeedCost(600);
+    Pl[P].GATurns := Pl[P].GATurns + 5;
+  End;
+End;
+
+{ ---- Congres mondial ---- }
+
+Function CgDelegates(P : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := 1 + AlliedCS(P);
+  If CgOn <> 0 Then
+  Begin
+    If P = CgHost Then N := N + 2;
+    If Pl[P].Era >= 5 Then Inc(N);
+    If Pl[P].Era >= 7 Then Inc(N);
+    If CountWorldWonders(P) >= 6 Then Inc(N);
+  End;
+  CgDelegates := N;
+End;
+
+{ interet de la resolution R (argument Ar) pour P : positif = favorable }
+Function CgValue(P, R, Ar : LongInt) : LongInt;
+Var V, Sc, Q, M, N : LongInt;
+Begin
+  Sc := CivAI[Pl[P].Civ, 2];
+  V := 0;
+  Case R Of
+    CG_ARTS : Begin V := 2 + GwTotal(P) Div 2; If P = CgHost Then V := V + 3; End;
+    CG_SCIENCE : V := Sc - 3;
+    CG_GAMES : Begin V := 2; If Pl[P].Happy < 0 Then V := V + 4; If P = CgHost Then V := V + 3; End;
+    CG_HERIT : V := CountWorldWonders(P) - 2;
+    CG_CURRENCY : Begin V := -1; For Q := 0 To NTrd - 1 Do If (Trd[Q].Alive <> 0) And (Trd[Q].Own = P) Then Inc(V); End;
+    CG_EMBARGO :
+      If Ar = P Then V := -20
+      Else If (Ar >= 0) And (Ar < MAXCIV) Then
+      Begin
+        If AtWar(P, Ar) Then V := 8
+        Else If Opinion(P, Ar) < -20 Then V := 4
+        Else V := -3;
+        If RouteBetween(P, Ar) Then V := V - 4;
+      End;
+    CG_BANLUX :
+      If (Ar > 0) And (Ar < NRES) Then
+      Begin
+        If ResHave[P, Ar] > 0 Then V := -8 Else V := 3;
+      End;
+    CG_NONPROLIF :
+      Begin
+        M := 0; N := 0;
+        For Q := 0 To MAXCIV - 1 Do
+          If Pl[Q].Alive <> 0 Then Begin M := M + Pl[Q].AiMil; Inc(N); End;
+        If Pl[P].AiMil * MaxI(1, N) < M Then V := 5 Else V := -5;
+        If CivAI[Pl[P].Civ, 0] >= 8 Then V := V - 4;
+      End;
+  End;
+  CgValue := V;
+End;
+
+{ proposition de P : R + 1 (adopter) ou -(R + 1) (abroger) ; argument dans CgArg }
+Function CgPropose(P : LongInt) : LongInt;
+Var R, V, Bv, Best, Ar, BestA, Q, L : LongInt;
+Begin
+  Best := 0; Bv := 1; BestA := 0;
+  For R := 0 To NCGR - 1 Do
+  Begin
+    Ar := 0;
+    If CgHas(R) Then
+    Begin
+      If R = CG_EMBARGO Then Ar := CgEmb;
+      If R = CG_BANLUX Then Ar := CgLux;
+      V := -CgValue(P, R, Ar);
+      If V > Bv Then Begin Bv := V; Best := -(R + 1); BestA := Ar; End;
+      Continue;
+    End;
+    If R = CG_EMBARGO Then
+    Begin
+      Ar := -1; V := -999;
+      For Q := 0 To MAXCIV - 1 Do
+        If (Q <> P) And (Pl[Q].Alive <> 0) And (CgValue(P, R, Q) > V) Then Begin V := CgValue(P, R, Q); Ar := Q; End;
+      If Ar < 0 Then Continue;
+    End
+    Else If R = CG_BANLUX Then
+    Begin
+      Ar := 0;
+      For L := 1 To NRES - 1 Do
+        If (ResKind[L] = RK_LUX) And (ResHave[P, L] = 0) And (Ar = 0) Then
+          For Q := 0 To MAXCIV - 1 Do
+            If (Q <> P) And (Pl[Q].Alive <> 0) And (ResHave[Q, L] > 0) Then Ar := L;
+      If Ar = 0 Then Continue;
+      V := CgValue(P, R, Ar);
+    End
+    Else V := CgValue(P, R, 0);
+    If V > Bv Then Begin Bv := V; Best := R + 1; BestA := Ar; End;
+  End;
+  CgArg := BestA;
+  CgPropose := Best;
+End;
+
+Function CgPropText(Pr, Ar : LongInt) : String;
+Var S : String; R : LongInt;
+Begin
+  R := AbsI(Pr) - 1;
+  If (R < 0) Or (R >= NCGR) Then Begin CgPropText := '(aucune)'; Exit; End;
+  S := CgName[R];
+  If (R = CG_EMBARGO) And (Ar >= 0) And (Ar < MAXPL) Then S := S + ' contre ' + PlName(Ar);
+  If (R = CG_BANLUX) And (Ar > 0) And (Ar < NRES) Then S := S + ' : ' + ResName[Ar];
+  If Pr < 0 Then S := 'Abroger : ' + S;
+  CgPropText := S;
+End;
+
+Var CgYes, CgNo, CgLast : LongInt;
+
+{ vote de la session : HV = vote du joueur humain (1 oui, -1 non, 0 abstention) }
+Procedure CgSession(HV : LongInt);
+Var P, D, V, R, Ar, Best : LongInt;
+Begin
+  CgPend := 0;
+  R := AbsI(CgProp) - 1; Ar := CgArg;
+  CgYes := 0; CgNo := 0;
+  If (R >= 0) And (R < NCGR) Then
+  Begin
+    For P := 0 To MAXCIV - 1 Do
+    Begin
+      If Pl[P].Alive = 0 Then Continue;
+      D := CgDelegates(P);
+      If (P = HumanP) And (AutoAll = 0) And (TestMode = 0) Then V := HV
+      Else
+      Begin
+        V := CgValue(P, R, Ar);
+        If CgProp < 0 Then V := -V;
+        If (CgHost >= 0) And (CgHost <> P) Then V := V + Opinion(P, CgHost) Div 25;
+        If V > 1 Then V := 1 Else If V < -1 Then V := -1 Else V := 0;
+      End;
+      If V > 0 Then CgYes := CgYes + D Else If V < 0 Then CgNo := CgNo + D;
+    End;
+    CgLast := CgProp;
+    If CgYes > CgNo Then
+    Begin
+      If CgProp > 0 Then
+      Begin
+        CgRes := CgRes Or (1 Shl R);
+        If R = CG_EMBARGO Then CgEmb := Ar;
+        If R = CG_BANLUX Then CgLux := Ar;
+      End
+      Else CgRes := CgRes And Not (1 Shl R);
+      Note(-1, 'Congr'#138's mondial : adopt'#130'e (' + IStr(CgYes) + ' contre ' + IStr(CgNo) + ') - ' + CgPropText(CgProp, Ar) + '.');
+    End
+    Else Note(-1, 'Congr'#138's mondial : rejet'#130'e (' + IStr(CgYes) + ' contre ' + IStr(CgNo) + ') - ' + CgPropText(CgProp, Ar) + '.');
+  End;
+  Inc(CgSess);
+  { nouvel hote : la civilisation qui a le plus de delegues }
+  Best := CgHost;
+  For P := 0 To MAXCIV - 1 Do
+    If (Pl[P].Alive <> 0) And ((Best < 0) Or (Pl[Best].Alive = 0) Or (CgDelegates(P) > CgDelegates(Best) + 1)) Then Best := P;
+  CgHost := Best;
+  CgNext := Turn + SpeedCost(25);
+  For P := 0 To MAXCIV - 1 Do
+    If Pl[P].Alive <> 0 Then CalcHappiness(P);
+End;
+
+Procedure CgRound;
+Var P, Q, N, M : LongInt;
+Begin
+  If CgPend <> 0 Then Exit;
+  If CgOn = 0 Then
+  Begin
+    For P := 0 To MAXCIV - 1 Do
+    Begin
+      If (Pl[P].Alive = 0) Or (Pl[P].Era < 3) Then Continue;
+      N := 0; M := 0;
+      For Q := 0 To MAXCIV - 1 Do
+        If (Q <> P) And (Pl[Q].Alive <> 0) Then
+        Begin
+          Inc(M);
+          If Rel^[P, Q].Met <> 0 Then Inc(N);
+        End;
+      If (N * 2 >= M) Or (Pl[P].Era >= 4) Then
+      Begin
+        CgOn := 1; CgHost := P; CgFounder := P;
+        CgNext := Turn + SpeedCost(15);
+        Note(-1, 'Le Congr'#138's mondial est fond'#130' ; ' + PlName(P) + ' en est l''h'#147'te.');
+        If HumanP >= 0 Then Ev3Add(EV_CGFOUND, 0);
+        Exit;
+      End;
+    End;
+    Exit;
+  End;
+  If Turn < CgNext Then Exit;
+  If (CgHost < 0) Or (Pl[CgHost].Alive = 0) Then
+  Begin
+    For P := MAXCIV - 1 DownTo 0 Do
+      If Pl[P].Alive <> 0 Then CgHost := P;
+  End;
+  CgProp := CgPropose(CgHost);
+  If CgProp = 0 Then
+  Begin
+    { l'hote n'a rien a proposer : une autre civilisation propose }
+    For P := 0 To MAXCIV - 1 Do
+      If (CgProp = 0) And (Pl[P].Alive <> 0) And (P <> CgHost) Then CgProp := CgPropose(P);
+  End;
+  If CgProp = 0 Then
+  Begin
+    CgNext := Turn + SpeedCost(25);
+    Exit;
+  End;
+  If (HumanP >= 0) And (Pl[HumanP].Alive <> 0) And (AutoAll = 0) And (TestMode = 0) Then
+  Begin
+    CgPend := 1;
+    Ev3Add(EV_VOTE, 0);
+    Exit;
+  End;
+  CgSession(0);
+End;
 Procedure AiTurn(P : LongInt);
 Var K, N, Cn : LongInt;
 Begin
@@ -8497,6 +11342,7 @@ Begin
     If (U^[K].Flags And UFL_PROMO) <> 0 Then AutoPromo(K);
     If U^[K].Typ = U_SETTLER Then AiSettler(K)
     Else If (U^[K].Typ = U_WORKER) Or (U^[K].Typ = U_WORKBOAT) Then AiWorker(K)
+    Else If (U^[K].Typ >= U_CARAVAN) And (U^[K].Typ <= U_GREAT) Then AiSpecial(K)
     Else If UClass[U^[K].Typ] = UC_CIVIL Then Fortify(K)
     Else If UnitNaval(K) Then AiNaval(K)
     Else If U^[K].Role = AR_DEFEND Then AiDefender(K)
@@ -8516,6 +11362,62 @@ End;
 { ---- barbares ---- }
 
 { type d'unite barbare selon l'epoque la plus avancee des civilisations }
+{ ---- barbares actifs (phase 3) ----
+  BarbEra : ere la plus avancee des civilisations (les campements et les
+  troupes suivent les epoques). BarbShipType : navire pirate de l'ere.
+  BarbCoast : case d'eau de mer voisine d'un campement cotier. BarbRaid :
+  un barbare sur une case amenagee d'une civilisation la pille et vole un
+  peu d'or. }
+Function BarbEra : LongInt;
+Var E, P : LongInt;
+Begin
+  E := 0;
+  For P := 0 To MAXCIV - 1 Do
+    If (Pl[P].Alive <> 0) And (Pl[P].Era > E) Then E := Pl[P].Era;
+  BarbEra := E;
+End;
+
+Function BarbShipType : LongInt;
+Var E : LongInt;
+Begin
+  E := BarbEra;
+  If E <= 1 Then BarbShipType := U_TRIREME
+  Else If E = 2 Then BarbShipType := U_GALLEY
+  Else If E = 3 Then BarbShipType := U_GALLEASS
+  Else If E = 4 Then BarbShipType := U_FRIGATE
+  Else BarbShipType := U_IRONCLAD;
+End;
+
+Function BarbCoast(I : LongInt) : LongInt;
+Var D, N : LongInt;
+Begin
+  BarbCoast := -1;
+  For D := 0 To 5 Do
+  Begin
+    N := Nb(I, D);
+    If (N >= 0) And (T^[N].Ter = T_COAST) And (T^[N].UM < 0) And (T^[N].UC < 0) Then
+    Begin
+      BarbCoast := N;
+      Exit;
+    End;
+  End;
+End;
+
+Procedure BarbRaid(K : LongInt);
+Var I, O, V : LongInt;
+Begin
+  I := U^[K].Pos;
+  If (T^[I].Imp <= I_NONE) Or (T^[I].Imp = I_BARBCAMP) Or (T^[I].Imp = I_RUINS) Then Exit;
+  If (T^[I].Owner = 0) Or ((T^[I].Pill And 1) <> 0) Or ((T^[I].Flags And TF_CITY) <> 0) Then Exit;
+  O := T^[I].Owner - 1;
+  If (O < 0) Or (O >= BARB) Then Exit;
+  T^[I].Pill := T^[I].Pill Or 1;
+  V := MinI(Pl[O].Gold, 5 + 3 * BarbEra);
+  Pl[O].Gold := Pl[O].Gold - V;
+  Inc(StatRaid);
+  If O = HumanP Then NoteAt(O, I, 'Des barbares pillent un am'#130'nagement (-' + IStr(V) + ' or).');
+End;
+
 Function BarbUnitType : LongInt;
 Var E, P : LongInt;
 Begin
@@ -8527,8 +11429,9 @@ Begin
     1 : If Rnd(3) = 0 Then BarbUnitType := U_HORSE Else BarbUnitType := U_SPEAR;
     2 : If Rnd(3) = 0 Then BarbUnitType := U_XBOW Else BarbUnitType := U_SWORD;
     3 : If Rnd(3) = 0 Then BarbUnitType := U_KNIGHT Else BarbUnitType := U_PIKE;
-    4 : BarbUnitType := U_MUSKET;
-  Else BarbUnitType := U_RIFLE;
+    4 : If Rnd(3) = 0 Then BarbUnitType := U_LANCER Else BarbUnitType := U_MUSKET;
+    5 : If Rnd(3) = 0 Then BarbUnitType := U_CAVALRY Else BarbUnitType := U_RIFLE;
+  Else If Rnd(3) = 0 Then BarbUnitType := U_MG Else BarbUnitType := U_INFANTRY;
   End;
 End;
 
@@ -8577,6 +11480,13 @@ Begin
         Ty := BarbUnitType;
         If T^[I].UM < 0 Then B := I Else B := SpawnTile(I, Ty);
         If B >= 0 Then If NewUnit(Ty, BARB, B) >= 0 Then ;
+        { campement cotier : navire pirate de temps en temps }
+        If (BarbEra >= 1) And (Rnd(3) = 0) Then
+        Begin
+          B := BarbCoast(I);
+          If B >= 0 Then
+            If NewUnit(BarbShipType, BARB, B) >= 0 Then Inc(StatBShip);
+        End;
       End;
   UnitsTurn(BARB);
   For K := 0 To NU - 1 Do
@@ -8600,6 +11510,8 @@ Begin
     End;
     If AiAttack(K, -20) Then Continue;
     If U^[K].Alive = 0 Then Continue;
+    { raid : pille l'amenagement sur lequel il se trouve }
+    If Not UnitNaval(K) Then BarbRaid(K);
     { cible : ville ou unite la plus proche (rayon 3), sinon errance }
     Tg := -1; Bd := 99;
     For J := 7 To 36 Do
@@ -8627,7 +11539,8 @@ Begin
     Begin
       D := Rnd(6);
       N := Nb(I, D);
-      If N >= 0 Then If StepUnit(K, N) Then ;
+      { les navires pirates restent sur l'eau, les troupes a terre }
+      If (N >= 0) And (IsWater(N) = UnitNaval(K)) Then If StepUnit(K, N) Then ;
     End;
   End;
 End;
@@ -8731,7 +11644,8 @@ Begin
   N := 1;
   For Q := MAXCIV To MAXCIV + MAXCS - 1 Do
     If (Pl[Q].Alive <> 0) And (Pl[Q].Ally = P) Then Inc(N);
-  Delegates := N;
+  If N < 0 Then N := 0;
+  Delegates := CgDelegates(P);
 End;
 
 { vote du Congres mondial ; rend le vainqueur ou -1 }
@@ -8800,7 +11714,7 @@ Begin
       Win(P, WK_SCI);
       Exit;
     End;
-    If (Pl[P].Cult >= CultNeed) And (Pl[P].Cult * 4 >= CultSecond(P) * 5) And (CountWorldWonders(P) >= 5) Then
+    If (Turn > 100) And CultDominant(P) Then
     Begin
       Win(P, WK_CULT);
       Exit;
@@ -8871,6 +11785,7 @@ Begin
   BarbTurn;
   CheckElimination;
   DipRound;
+  Phase3Round;
   For P := 0 To MAXPL - 1 Do
     If Pl[P].Alive <> 0 Then Pl[P].NUnit := Pl[P].NUnit;
   Inc(Turn);
@@ -9036,6 +11951,7 @@ Begin
   EvMet := 0; EvWar := 0; EvBarb := 0; EvCity := 0; EvTech := 0; EvUnhappy := 0; EvGrowth := 0; EvCombat := 0;
   DqN := 0;
   VoteCount := 0; VoteTurn := 0; VoteNeed := 0; VoteTop := -1; WinTurn := 0; WonQN := 0;
+  Phase3Init;
 End;
 
 { nouvelle partie : taille, monde, civilisations, difficulte, vitesse ;
@@ -9170,7 +12086,7 @@ Var
   SprNext : Array[0..MAXSPR - 1] Of SmallInt;
   SprHead : Array[0..SPRHASH - 1] Of SmallInt;
   { canevas de dessin des sprites }
-  CanBuf : Array[0..160 * 128 - 1] Of Byte;
+  CanBuf : Array[0..256 * 192 - 1] Of Byte;
   CanW, CanH : LongInt;
   { origine et echelle des dessins de figurines }
   GOx, GOy, GZ, GDir : LongInt;
@@ -9385,7 +12301,7 @@ End;
   du sprite pose sur le point d'affichage }
 Procedure CanBegin(W, H : LongInt);
 Begin
-  CanW := MinI(W, 160); CanH := MinI(H, 128);
+  CanW := MinI(W, 256); CanH := MinI(H, 192);
   FillChar(CanBuf, CanW * CanH, 0);
   Target(@CanBuf, CanW, CanH, 0);
 End;
@@ -10719,9 +13635,17 @@ Begin
     UnitSprite := K;
     Exit;
   End;
-  If Z < NZOOM Then GZ := ZS[Z] Else GZ := 5;   { Z = NZOOM : galerie }
-  W := MinI(160, 80 * GZ Div 4 * 2);
-  H := MinI(128, 66 * GZ Div 4 + 8);
+  { Z = NZOOM : echelle 5/4 ; NZOOM + 1 : echelle 2 (galerie, scenes de combat) }
+  If Z < NZOOM Then GZ := ZS[Z] Else If Z = NZOOM Then GZ := 5 Else GZ := 8;
+  If GZ <= 5 Then
+  Begin
+    W := MinI(160, 80 * GZ Div 4 * 2);
+    H := MinI(128, 66 * GZ Div 4 + 8);
+  End
+  Else
+  Begin
+    W := 256; H := 192;
+  End;
   PushTarget;
   CanBegin(W, H);
   Gx0 := W Div 2; Gy0 := H - 1 - 6 * GZ Div 4;
@@ -10967,6 +13891,124 @@ Begin
   FL(X - 2, Y - 1, X - 2, Y, 1, BK(2)); FL(X + 2, Y - 1, X + 2, Y, 1, BK(2));
 End;
 
+{ ---- amenagements de la phase 3 : chacun son dessin ----
+  Academie (observatoire a coupole et lunette), manufacture (ateliers a
+  toit en dents de scie, cheminee qui fume), douane (entrepot, caisses,
+  tonneaux, enseigne doree), citadelle (fort en etoile a tours crenelees),
+  lieu de memoire (arc de triomphe et obelisque), lieu saint (temple a
+  degres, coupole doree, flamme) et site de fouilles (N = 20 : fosse,
+  piquets, cordeau, pelle et tessons). }
+Procedure Improve3(N, V : LongInt);
+Var K : LongInt;
+Begin
+  Case N Of
+    I_ACADEMY :
+      Begin
+        FShadow(0, 4, 16, 3);
+        FR(-15, 1, 15, 4, Col(R_WHITE, 4));
+        FR(-13, -8, 13, 1, Col(R_WHITE, 6));
+        FR(5, -8, 13, 1, Col(R_WHITE, 4));
+        For K := 0 To 4 Do FR(-11 + K * 5, -7, -10 + K * 5, 0, Col(R_GRAY, 4));
+        FR(-14, -10, 14, -8, Col(R_WHITE, 7));
+        FD(0, -11, 7, Col(R_STEEL, 5));
+        FD(-1, -12, 5, Col(R_STEEL, 6));
+        FR(-8, -11, 8, -9, Col(R_WHITE, 7));
+        FL(1, -14, 9, -20, 2, Col(R_STEEL, 2));
+        FD(9, -20, 1, Col(R_CYAN, 6));
+        FL(-1, -16, -1, -18, 1, Col(R_STEEL, 3));
+        Flag(-12, -18, V);
+      End;
+    I_MANUF :
+      Begin
+        FShadow(0, 4, 17, 3);
+        FR(-16, -6, 8, 4, Col(R_ROOF, 3));
+        FR(-16, -6, 8, -5, Col(R_ROOF, 5));
+        For K := 0 To 3 Do
+        Begin
+          FT(-16 + K * 6, -6, -10 + K * 6, -6, -10 + K * 6, -12, Col(R_ROCK, 3));
+          FL(-10 + K * 6, -12, -10 + K * 6, -6, 1, Col(R_CYAN, 5));
+        End;
+        For K := 0 To 3 Do FR(-14 + K * 6, -2, -12 + K * 6, 1, Col(R_GOLD, 6));
+        FR(-4, 0, 0, 4, WD(2));
+        FR(9, -20, 13, 4, Col(R_ROOF, 2));
+        FR(9, -20, 13, -19, Col(R_ROCK, 2));
+        FD(12, -23, 3, Col(R_GRAY, 4));
+        FD(15, -27, 4, Col(R_GRAY, 5));
+        FD(19, -32, 4, Col(R_GRAY, 6));
+        FR(-20, 2, -17, 4, STL(4)); FD(-18, 4, 1, BK(1));
+      End;
+    I_CUSTOMS :
+      Begin
+        FShadow(0, 4, 17, 3);
+        FR(-15, -7, 3, 4, WD(4));
+        For K := 0 To 5 Do FL(-14 + K * 3, -6, -14 + K * 3, 3, 1, WD(3));
+        FT(-17, -7, 5, -7, -6, -15, Col(R_ROOF, 4));
+        FR(-9, -3, -3, 4, WD(1));
+        FD(-6, -11, 3, GD(6)); FD(-6, -11, 1, GD(3));
+        FR(6, -2, 11, 3, WD(5)); FL(6, -2, 11, 3, 1, WD(3)); FL(11, -2, 6, 3, 1, WD(3));
+        FR(11, 0, 16, 4, WD(4)); FR(8, -7, 13, -2, WD(3));
+        FO(17, 2, 2, 3, WD(2)); FL(15, 1, 19, 1, 1, STL(3));
+        FL(-18, 4, -18, -12, 1, WD(2)); FR(-18, -12, -14, -9, Col(R_TEAM1, 4));
+      End;
+    I_CITADEL :
+      Begin
+        FShadow(0, 5, 18, 3);
+        FQ(-18, 4, 18, 4, 14, -4, -14, -4, Col(R_ROCK, 3));
+        FT(-18, 4, -22, 0, -14, -4, Col(R_ROCK, 2)); FT(18, 4, 22, 0, 14, -4, Col(R_ROCK, 2));
+        FR(-12, -12, 12, -2, Col(R_ROCK, 5));
+        FR(-12, -12, 12, -11, Col(R_ROCK, 6));
+        For K := 0 To 5 Do FR(-12 + K * 4, -14, -10 + K * 4, -12, Col(R_ROCK, 6));
+        FR(-16, -16, -10, -2, Col(R_ROCK, 4)); FR(10, -16, 16, -2, Col(R_ROCK, 4));
+        FR(-17, -18, -15, -16, Col(R_ROCK, 6)); FR(-13, -18, -11, -16, Col(R_ROCK, 6));
+        FR(11, -18, 13, -16, Col(R_ROCK, 6)); FR(15, -18, 17, -16, Col(R_ROCK, 6));
+        FR(-3, -7, 3, -2, BK(1)); FD(0, -7, 3, BK(1));
+        FR(-14, -12, -13, -9, BK(2)); FR(13, -12, 14, -9, BK(2));
+        Flag(0, -26, V);
+      End;
+    I_LANDMARK :
+      Begin
+        FShadow(0, 4, 16, 3);
+        FR(-14, 1, 10, 4, Col(R_WHITE, 4));
+        FR(-12, -14, -6, 1, Col(R_WHITE, 6)); FR(2, -14, 8, 1, Col(R_WHITE, 6));
+        FR(-6, -14, 2, -8, Col(R_WHITE, 6));
+        FD(-2, -7, 4, BK(2)); FR(-6, -7, 2, 1, BK(2));
+        FR(-14, -18, 10, -14, Col(R_WHITE, 7));
+        FR(-14, -19, 10, -18, GD(5));
+        FL(-10, -11, -8, -11, 1, Col(R_GRAY, 5)); FL(4, -11, 6, -11, 1, Col(R_GRAY, 5));
+        FD(-2, -21, 2, Col(R_STEEL, 4));
+        FQ(13, 4, 18, 4, 17, -16, 14, -16, Col(R_SAND, 6));
+        FT(14, -16, 17, -16, 15, -20, GD(6));
+      End;
+    I_HOLY :
+      Begin
+        FShadow(0, 5, 17, 3);
+        FR(-16, 1, 16, 4, Col(R_WHITE, 3));
+        FR(-13, -2, 13, 1, Col(R_WHITE, 4));
+        FR(-10, -13, 10, -2, Col(R_WHITE, 6));
+        For K := 0 To 4 Do FR(-9 + K * 4, -12, -8 + K * 4, -2, Col(R_WHITE, 7));
+        FR(-11, -15, 11, -13, Col(R_WHITE, 7));
+        FD(0, -16, 6, GD(5)); FD(-1, -17, 4, GD(7));
+        FR(-7, -16, 7, -14, Col(R_WHITE, 7));
+        FL(0, -22, 0, -27, 1, GD(6));
+        FD(0, -29, 2, Col(R_ORANGE, 6)); FD(0, -30, 1, Col(R_GOLD, 7));
+        FR(-2, -8, 1, -2, WD(1));
+      End;
+    20 :
+      Begin
+        { site de fouilles }
+        FO(0, 1, 14, 6, Col(R_DIRT, 3));
+        FO(0, 1, 11, 4, Col(R_DIRT, 1));
+        FR(-6, 0, -2, 2, Col(R_DIRT, 5)); FR(2, -1, 7, 1, Col(R_DIRT, 4));
+        FO(-3, 1, 2, 1, Col(R_WHITE, 7)); FO(4, 2, 2, 1, Col(R_ORANGE, 4));
+        FL(-15, 3, -15, -6, 1, WD(4)); FL(15, 3, 15, -6, 1, WD(4));
+        FL(0, -5, 0, -12, 1, WD(4));
+        FL(-15, -5, 0, -11, 1, Col(R_WHITE, 6)); FL(0, -11, 15, -5, 1, Col(R_WHITE, 6));
+        FL(10, 3, 16, -10, 1, WD(3)); FQ(8, 3, 12, 3, 11, 7, 7, 6, STL(5));
+        FR(-14, 4, -9, 7, WD(5)); FL(-14, 4, -9, 4, 1, WD(6));
+      End;
+  End;
+End;
+
 Procedure Improvement(N, V : LongInt);
 Var K : LongInt;
 Begin
@@ -11059,6 +14101,23 @@ Begin
         FL(-1, 4, -1, -16, 1, WD(2));
         FR(-1, -16, 6, -11, Col(R_RED, 3)); FD(2, -14, 1, Col(R_WHITE, 7));
         FD(4, 6, 2, Col(R_ORANGE, 6)); FD(4, 5, 1, Col(R_GOLD, 7)); FD(3, 1, 2, Col(R_GRAY, 5));
+        If V >= 1 Then
+        Begin
+          { palissade de pieux }
+          For K := 0 To 8 Do
+          Begin
+            FL(-18 + K * 4, 8, -18 + K * 4, 2, 1, WD(3 + K Mod 2));
+            FT(-19 + K * 4, 2, -17 + K * 4, 2, -18 + K * 4, 0, WD(5));
+          End;
+          FL(-18, 5, 15, 5, 1, WD(2));
+        End;
+        If V >= 2 Then
+        Begin
+          { tour de guet et petit canon }
+          FR(14, -14, 20, 6, WD(3)); FR(13, -16, 21, -14, WD(5));
+          FL(13, -16, 17, -22, 1, WD(2)); FL(21, -16, 17, -22, 1, WD(2));
+          FL(-20, 4, -12, 1, 2, BK(3)); FD(-17, 5, 2, WD(2));
+        End;
       End;
     I_RUINS :
       Begin
@@ -11067,12 +14126,7 @@ Begin
         FR(6, -14, 9, 2, Col(R_WHITE, 5)); FR(5, -15, 10, -14, Col(R_WHITE, 7));
         FL(-6, 3, 4, 4, 2, Col(R_WHITE, 4)); FB(12, 3, 3, 1, R_ROCK, 4); FB(-14, 3, 2, 1, R_ROCK, 5);
       End;
-    I_ACADEMY, I_MANUF, I_CUSTOMS, I_CITADEL, I_LANDMARK, I_HOLY :
-      Begin
-        FR(-8, -10, 8, 2, Col(R_WHITE, 5)); FT(-10, -10, 10, -10, 0, -16, Col(R_ROOF, 4));
-        For K := 0 To 3 Do FR(-6 + K * 4, -8, -5 + K * 4, 2, Col(R_WHITE, 7));
-        Flag(0, -24, V);
-      End;
+    I_ACADEMY, I_MANUF, I_CUSTOMS, I_CITADEL, I_LANDMARK, I_HOLY, 20 : Improve3(N, V);
   End;
 End;
 
@@ -11652,14 +14706,22 @@ Begin
     Begin
       P := T^[I].Owner - 1;
       If P < 0 Then P := 63;
-      If T^[I].Imp = I_BARBCAMP Then P := BARB;
-      DecorAtT(DC_IMP, T^[I].Imp, Sx, Sy + H Div 6, Vis, P);
+      If T^[I].Imp = I_BARBCAMP Then
+      Begin
+        { le campement change avec les epoques : tentes, palissade, fortin }
+        P := BARB;
+        DecorAtT(DC_IMP, I_BARBCAMP + 64 * MinI(2, BarbEra Div 2), Sx, Sy + H Div 6, Vis, P);
+      End
+      Else DecorAtT(DC_IMP, T^[I].Imp, Sx, Sy + H Div 6, Vis, P);
       If (T^[I].Pill And 1) <> 0 Then
       Begin
         Disc(Sx + W Div 8, Sy - H Div 10, 2 + Zoom, Col(R_GRAY, 3));
         Disc(Sx + W Div 6, Sy - H Div 5, 3 + Zoom, Col(R_GRAY, 2));
       End;
     End;
+    { site de fouilles (apres l'Archeologie) }
+    If ((T^[I].Flags And TF_DIG) <> 0) And (HumanP >= 0) Then
+      If HasTech(HumanP, TK_ARCE) Then DecorAtT(DC_IMP, 20, Sx + W Div 8, Sy + H Div 5, Vis, 63);
     { ressource : visible si connue du joueur }
     If ResOn And (T^[I].Res > 0) And ((ResTech[T^[I].Res] < 0) Or HasTech(HumanP, ResTech[T^[I].Res])) Then
       DecorAt(DC_RES, T^[I].Res, Sx - W Div 4, Sy - H Div 6, 1);
@@ -11858,6 +14920,89 @@ Begin
   If C^[Cn].Resist > 0 Then Text8(X1 - 8, Y + 2, '*', C_RED);
 End;
 
+{ ---- routes commerciales sur la carte ----
+  Pointilles de la couleur du proprietaire entre les cases du trajet
+  (routes du joueur, et routes des autres sur les cases visibles), et un
+  petit convoi qui avance le long du trajet : chameau et chariot sur terre,
+  voilier ou cargo sur mer. }
+Procedure Convoy(X, Y, Sea, P, Dir : LongInt);
+Var C1, C2, S : LongInt;
+Begin
+  C1 := TeamT[P, Col(R_TEAM1, 4)]; C2 := TeamT[P, Col(R_TEAM2, 6)];
+  S := 1 + Ord(Zoom >= 3);
+  If Sea <> 0 Then
+  Begin
+    Quad2(X - 6 * S, Y - 1, X + 6 * S, Y - 1, X + 4 * S, Y + 2 * S, X - 4 * S, Y + 2 * S, Col(R_WOOD, 3));
+    Line(X, Y - 1, X, Y - 9 * S, Col(R_WOOD, 2));
+    Tri2(X + Dir, Y - 8 * S, X + Dir, Y - 2, X + Dir * 6 * S, Y - 2, Col(R_WHITE, 7));
+    Rect(X - 1, Y - 10 * S, X + 2, Y - 9 * S, C1);
+    Line(X - 7 * S, Y + 2 * S + 1, X + 7 * S, Y + 2 * S + 1, Col(R_OCEAN, 6));
+  End
+  Else
+  Begin
+    { chameau }
+    Oval(X - Dir * 4 * S, Y - 3 * S, 3 * S, 2 * S, Col(R_SAND, 4));
+    Disc(X - Dir * 4 * S, Y - 5 * S, S + 1, Col(R_SAND, 5));
+    Line(X - Dir * 7 * S, Y - 4 * S, X - Dir * 8 * S, Y - 7 * S, Col(R_SAND, 3));
+    Line(X - Dir * 6 * S, Y - 2 * S, X - Dir * 6 * S, Y, Col(R_SAND, 2));
+    Line(X - Dir * 2 * S, Y - 2 * S, X - Dir * 2 * S, Y, Col(R_SAND, 2));
+    { chariot bache }
+    Rect(X, Y - 5 * S, X + Dir * 6 * S, Y - 2 * S, Col(R_WOOD, 4));
+    Oval(X + Dir * 3 * S, Y - 5 * S, 3 * S, 2 * S, Col(R_WHITE, 6));
+    Rect(X + Dir * S, Y - 4 * S, X + Dir * 2 * S, Y - 3 * S, C1);
+    Disc(X + Dir * S, Y - S, S, Col(R_WOOD, 1)); Disc(X + Dir * 5 * S, Y - S, S, Col(R_WOOD, 1));
+    Pix(X + Dir * 4 * S, Y - 6 * S, C2);
+  End;
+End;
+
+Procedure DrawRoutes3;
+Var R, J, A, B, Ax, Ay, Bx, By, K, N, D, Ph, C1, W, Mx, My, Fr, Dir : LongInt; Mine : Boolean;
+Begin
+  If (HumanP < 0) Or (NTrd <= 0) Then Exit;
+  W := ZW[Zoom];
+  For R := 0 To NTrd - 1 Do
+  Begin
+    If (Trd[R].Alive = 0) Or (Trd[R].Len < 2) Then Continue;
+    Mine := Trd[R].Own = HumanP;
+    C1 := TeamT[Trd[R].Own, Col(R_TEAM2, 6)];
+    For J := 0 To Trd[R].Len - 2 Do
+    Begin
+      A := Trd[R].Path[J]; B := Trd[R].Path[J + 1];
+      If (A < 0) Or (B < 0) Then Continue;
+      If Mine Then
+      Begin
+        If Not Explored(HumanP, A) Then Continue;
+      End
+      Else If Not Visible(HumanP, A) Then Continue;
+      TileScreen(A, Ax, Ay); TileScreen(B, Bx, By);
+      If AbsI(Bx - Ax) > W * 2 Then Continue;
+      If (Ax < -W) Or (Ax > ScrW + W) Or (Ay < MapTop - W) Or (Ay > MapBot + W) Then Continue;
+      N := MaxI(1, MaxI(AbsI(Bx - Ax), AbsI(By - Ay)) Div 7);
+      For K := 0 To N - 1 Do
+      Begin
+        { pointilles cernes de noir : visibles sur tous les terrains }
+        Mx := Ax + (Bx - Ax) * K Div N; My := Ay + (By - Ay) * K Div N;
+        Rect(Mx - 1, My - 1, Mx + 2, My + 2, C_BLACK);
+        Rect(Mx, My, Mx + 1, My + 1, C1);
+      End;
+    End;
+    { le convoi }
+    D := (Trd[R].Len - 1) * 8;
+    Ph := (Tick + R * 13) Mod (D * 2);
+    If Ph >= D Then Begin Ph := D * 2 - 1 - Ph; Fr := -1; End Else Fr := 1;
+    J := Ph Div 8;
+    A := Trd[R].Path[J]; B := Trd[R].Path[MinI(Trd[R].Len - 1, J + 1)];
+    If (A < 0) Or (B < 0) Then Continue;
+    If Not Visible(HumanP, A) Then Continue;
+    TileScreen(A, Ax, Ay); TileScreen(B, Bx, By);
+    If AbsI(Bx - Ax) > W * 2 Then Bx := Ax;
+    Mx := Ax + (Bx - Ax) * (Ph Mod 8) Div 8; My := Ay + (By - Ay) * (Ph Mod 8) Div 8;
+    If (Mx < -20) Or (Mx > ScrW + 20) Then Continue;
+    If (Bx - Ax) * Fr >= 0 Then Dir := 1 Else Dir := -1;
+    Convoy(Mx, My + 2, Ord(IsWater(A)), Trd[R].Own, Dir);
+  End;
+End;
+
 Procedure DrawMapUnits;
 Var R, C, R0, R1, C0, C1, I, Sx, Sy, W, H, Rr, K, M, Ax, Ay, Bx, By, F : LongInt; Vis : Boolean;
 Begin
@@ -11901,6 +15046,7 @@ Begin
     F := UnitFrame(AnimK);
     DrawUnitAt(AnimK, Ax + (Bx - Ax) * AnimT Div MaxI(1, AnimN), Ay + (By - Ay) * AnimT Div MaxI(1, AnimN) + H Div 5, F, False);
   End;
+  DrawRoutes3;
   { bandeaux des villes }
   For R := R0 To R1 Do
     For C := C0 To C1 Do
@@ -11948,11 +15094,14 @@ Const
   CM_TECH = 301; CM_CITIES = 302; CM_CIVS = 303; CM_POLICY = 304; CM_RELIG = 305; CM_DIPLO = 306;
   CM_GREAT = 307; CM_TRADE = 308; CM_WONDERS = 309; CM_VICT = 310; CM_CITYSCR = 311;
   CM_SOUND = 401; CM_ADVON = 402; CM_EDGE = 403; CM_FASTAI = 404; CM_PAD = 405;
+  CM_BATTLE = 406; CM_MUSIC = 407;
   CM_RULES = 501; CM_KEYS = 502; CM_TIP = 503; CM_ABOUT = 504; CM_UNITS = 505; CM_LEADERS = 506;
   { actions des unites }
   CU_FOUND = 601; CU_FORT = 602; CU_SLEEP = 603; CU_SKIP = 604; CU_HEAL = 605; CU_EXPLORE = 606;
   CU_AUTO = 607; CU_ROAD = 608; CU_CHOP = 609; CU_REPAIR = 610; CU_UPGRADE = 611; CU_PROMO = 612;
   CU_DISBAND = 613; CU_WAKE = 614; CU_PILLAGE = 615; CU_RAIL = 616;
+  CU_GP1 = 617; CU_GP2 = 618; CU_SPREAD = 619; CU_PURGE = 620; CU_DIG = 621; CU_ROUTE = 622;
+  CM_CONGRESS = 312;
   CU_IMP = 650;         { 650 + amenagement }
   CM_NOTE = 700;        { 700 + n : message (la vue s'y place) }
   CM_ADVOK = 750; CM_ADVHIDE = 751;
@@ -11960,7 +15109,7 @@ Const
   { panneau de l'unite }
   PNW = 328; PNH = 124;
   FXDUR = 18;
-  NADV = 22;
+  NADV = 31;
 
 Var
   DlgK, DlgSel, DlgTop, DlgArg, DlgX, DlgY, DlgW, DlgH, DlgPage, DlgHov : LongInt;
@@ -12015,6 +15164,24 @@ Begin
   Disc(X + 4, Y + 9, 3, Col(R_PURPLE, 5));
   Rect(X + 6, Y + 1, X + 7, Y + 9, Col(R_PURPLE, 4));
   Rect(X + 7, Y + 1, X + 10, Y + 3, Col(R_PURPLE, 6));
+End;
+
+{ icones de la barre du haut : foi (flamme sur une coupe) et tourisme
+  (valise) }
+Procedure IcoFaith(X, Y : LongInt);
+Begin
+  Tri2(X + 2, Y + 7, X + 9, Y + 7, X + 5, Y - 1, Col(R_ORANGE, 6));
+  Disc(X + 5, Y + 5, 2, Col(R_GOLD, 7));
+  Rect(X + 1, Y + 8, X + 10, Y + 9, Col(R_GOLD, 4));
+  Rect(X + 4, Y + 10, X + 7, Y + 10, Col(R_GOLD, 3));
+End;
+
+Procedure IcoTour(X, Y : LongInt);
+Begin
+  Rect(X + 1, Y + 3, X + 10, Y + 10, Col(R_WOOD, 4));
+  Rect(X + 1, Y + 3, X + 10, Y + 3, Col(R_WOOD, 6));
+  Rect(X + 4, Y + 1, X + 7, Y + 2, Col(R_WOOD, 2));
+  Rect(X + 1, Y + 6, X + 10, Y + 6, Col(R_GOLD, 6));
 End;
 
 Procedure IcoHappy(X, Y, V : LongInt);
@@ -12331,13 +15498,25 @@ Begin
   S := SStr(SciRate(P));
   Text(X, 2, S, C_SCI); X := X + Length(S) * 8 + 8;
   IcoCult(X, 4); X := X + 14;
-  S := NStr(Pl[P].Cult) + ' (' + SStr(Pl[P].CultRate) + ')';
-  Text(X, 2, S, C_CULT); X := X + Length(S) * 8 + 8;
+  S := SStr(Pl[P].CultRate);
+  Text(X, 2, S, C_CULT); BtAdd(X - 14, 1, X + Length(S) * 8, TopH - 2, CM_POLICY);
+  X := X + Length(S) * 8 + 8;
   IcoHappy(X, 4, Pl[P].Happy); X := X + 14;
   S := IStr(Pl[P].Happy);
   If Pl[P].GATurns > 0 Then S := S + ' (' + #131'ge d''or ' + IStr(Pl[P].GATurns) + ')';
   If Pl[P].Happy < 0 Then Text(X, 2, S, C_RED) Else Text(X, 2, S, C_TEXT);
-  X := X + Length(S) * 8 + 10;
+  X := X + Length(S) * 8 + 8;
+  IcoFaith(X, 4); X := X + 13;
+  S := NStr(Pl[P].Faith);
+  Text(X, 2, S, C_FAITH); BtAdd(X - 13, 1, X + Length(S) * 8, TopH - 2, CM_RELIG);
+  X := X + Length(S) * 8 + 8;
+  If Pl3[P].Tour > 0 Then
+  Begin
+    IcoTour(X, 4); X := X + 13;
+    S := NStr(Pl3[P].Tour);
+    Text(X, 2, S, C_TEXT); BtAdd(X - 13, 1, X + Length(S) * 8, TopH - 2, CM_VICT);
+    X := X + Length(S) * 8 + 8;
+  End;
   { a droite : annee et tour }
   S := YearStr(Turn) + '  T' + IStr(Turn);
   Xr := CW - 6 - Length(S) * 8;
@@ -12368,7 +15547,7 @@ End;
 { ---- messages (en haut a gauche) ---- }
 
 Procedure DrawNotes;
-Var K, N, Y, W, C : LongInt; S : String;
+Var K, N, Y, W, C, L, J, H2 : LongInt; S, S2 : String;
 Begin
   If HumanP < 0 Then Exit;
   N := 0; Y := TopH + 4;
@@ -12376,15 +15555,29 @@ Begin
   Begin
     If NoteT[K] < Turn - 1 Then Break;
     If N >= 5 Then Break;
-    S := Fit(NoteS[K], (CW - 300) Div 8);
+    { message long : coupe sur deux lignes a un espace }
+    S := NoteS[K];
     If Length(S) < 4 Then Continue;
-    W := Length(S) * 8 + 8;
-    RectT(4, Y, 4 + W, Y + 17, DarkT);
-    RectT(4, Y, 4 + W, Y + 17, DarkT);
+    L := (CW - 300) Div 8;
+    S2 := '';
+    If Length(S) > L Then
+    Begin
+      J := L;
+      While (J > L Div 2) And (S[J] <> ' ') Do Dec(J);
+      If J <= L Div 2 Then J := L;
+      S2 := Fit(Copy(S, J + 1, 255), L);
+      S := Copy(S, 1, J);
+    End;
+    W := MaxI(Length(S), Length(S2)) * 8 + 8;
+    H2 := 17 + Ord(S2 <> '') * 16;
+    RectT(4, Y, 4 + W, Y + H2, DarkT);
+    RectT(4, Y, 4 + W, Y + H2, DarkT);
     If NoteT[K] = Turn Then C := C_WHITE Else C := C_LGRAY;
     Text(8, Y + 1, S, C);
-    If NoteP[K] >= 0 Then BtAdd(4, Y, 4 + W, Y + 17, CM_NOTE + K);
-    Y := Y + 19; Inc(N);
+    If S2 <> '' Then Text(8, Y + 17, S2, C);
+    If NoteP[K] >= 0 Then BtAdd(4, Y, 4 + W, Y + H2, CM_NOTE + K);
+    Y := Y + H2 + 2; Inc(N);
+    If S2 <> '' Then Inc(N);
   End;
   { texte d'etat : au-dessus du panneau }
   If (StatusT > 0) And (StatusS <> '') Then
@@ -12444,12 +15637,64 @@ Begin
   Inc(ActN);
 End;
 
+{ actions des unites de la phase 3 (personnages illustres, foi, archeologie,
+  commerce) : en tete de liste pour rester visibles dans le panneau }
+Procedure BuildActions3(K : LongInt);
+Var I, P, Ty, G, R, Cn : LongInt; Ok : Boolean;
+Begin
+  I := U^[K].Pos; P := U^[K].Own; Ty := U^[K].Typ;
+  Ok := U^[K].Mv > 0;
+  Case Ty Of
+    U_GREAT :
+      Begin
+        G := MaxI(0, MinI(NGP - 1, U^[K].Cargo));
+        Case G Of
+          GP_SCI : Begin ActAdd(CU_GP1, 'Acad'#130'mie', Ok); ActAdd(CU_GP2, 'D'#130'couvrir', Ok); End;
+          GP_ENG : Begin ActAdd(CU_GP1, 'Manufact.', Ok); ActAdd(CU_GP2, 'Acc'#130'l'#130'rer', Ok); End;
+          GP_MERC : Begin ActAdd(CU_GP1, 'Douane', Ok); ActAdd(CU_GP2, 'Mission', Ok); End;
+          GP_ART, GP_WRIT, GP_MUS :
+            Begin
+              ActAdd(CU_GP1, 'Oeuvre', Ok);
+              If G = GP_ART Then ActAdd(CU_GP2, 'Age d''or', Ok)
+              Else If G = GP_WRIT Then ActAdd(CU_GP2, 'Trait'#130, Ok)
+              Else ActAdd(CU_GP2, 'Tourn'#130'e', Ok);
+            End;
+          GP_GEN : ActAdd(CU_GP1, 'Citadelle', Ok);
+          GP_ADM : ActAdd(CU_GP1, 'R'#130'parer', Ok);
+        Else
+          Begin
+            R := Pl3[P].FoundRel;
+            If (R < 0) And (NRelg < MaxRelig) Then ActAdd(CU_GP1, 'Religion', Ok And ((T^[I].Flags And TF_CITY) <> 0))
+            Else If (R >= 0) And (Relg[R].Enh = 0) Then ActAdd(CU_GP1, 'Renforcer', Ok)
+            Else ActAdd(CU_GP1, 'Lieu saint', Ok);
+            ActAdd(CU_GP2, 'Propager', Ok And (CityNearTile(-1, I) >= 0) And (PlayerRel(P) >= 0));
+          End;
+        End;
+      End;
+    U_MISSION :
+      ActAdd(CU_SPREAD, 'Propager', Ok And (CityNearTile(-1, I) >= 0));
+    U_INQUIS :
+      Begin
+        Cn := -1;
+        If (T^[I].Flags And TF_CITY) <> 0 Then Cn := T^[I].City;
+        If Cn >= 0 Then
+          If C^[Cn].Own <> P Then Cn := -1;
+        ActAdd(CU_PURGE, 'Purifier', Ok And (Cn >= 0));
+      End;
+    U_ARCHEO :
+      ActAdd(CU_DIG, 'Fouiller', Ok And ((T^[I].Flags And TF_DIG) <> 0));
+    U_CARAVAN, U_CARGO :
+      ActAdd(CU_ROUTE, 'Commerce', Ok And ((T^[I].Flags And TF_CITY) <> 0));
+  End;
+End;
+
 Procedure BuildActions(K : LongInt);
 Var I, P, W, N, Ty, Cl : LongInt; Why : String;
 Begin
   ActN := 0;
   If Not MyUnit(K) Then Exit;
   I := U^[K].Pos; P := U^[K].Own; Ty := U^[K].Typ; Cl := UClass[Ty];
+  BuildActions3(K);
   If (UFlags[Ty] And UF_FOUND) <> 0 Then ActAdd(CU_FOUND, '~Fonder', CanFoundAt(P, I, Why) And (U^[K].Mv > 0));
   If Ty = U_WORKER Then
   Begin
@@ -12606,7 +15851,7 @@ Begin
   If MiniOn <> 0 Then Y := MiniY - 32 Else Y := CH - 30;
   Lbl := 0;
   If RoundP >= 0 Then S := 'Tour des autres...'
-  Else If GameOver <> 0 Then S := 'Partie termin'#130'e'
+  Else If GameOver <> 0 Then Begin S := 'Partie termin'#130'e'; Lbl := 4; End
   Else If NeedTech Then Begin S := 'Choisir une recherche'; Lbl := 1; End
   Else If IdleCity >= 0 Then Begin S := 'Choisir une production'; Lbl := 1; End
   Else If NextUnit(SelU) >= 0 Then Begin S := 'Unit'#130' suivante'; Lbl := 2; End
@@ -12626,7 +15871,7 @@ Begin
     C := C_DIM;
   End;
   CText(Bx + Bw Div 2, Y + 4, Fit(S, (Bw - 8) Div 8), C);
-  If (Lbl > 0) And (AutoAll = 0) Then BtAdd(Bx - DlgX, Y - DlgY, Bx + Bw - 1 - DlgX, Y + 25 - DlgY, CM_ENDTURN);
+  If (Lbl > 0) And ((AutoAll = 0) Or (Lbl = 4)) Then BtAdd(Bx - DlgX, Y - DlgY, Bx + Bw - 1 - DlgX, Y + 25 - DlgY, CM_ENDTURN);
 End;
 
 { ---- apercu du chemin et bulle de la case survolee ---- }
@@ -12972,7 +16217,16 @@ Const
     'Les cit'#130's-'#144'tats sont de petits peuples ind'#130'pendants. Offrez-leur de l''or et remplissez leurs qu'#136'tes : amies, puis alli'#130'es, elles vous donnent bonus et voix au Congr'#138's.',
     'Pensez '#133' enregistrer votre partie (F2). Une sauvegarde automatique est faite tous les dix tours dans le dernier emplacement.',
     'Vos villes c'#147'ti'#138'res peuvent construire des navires : tri'#138'res d''abord, puis caravelles, fr'#130'gates et cuirass'#130's. Ils explorent, gardent les c'#147'tes et bombardent.',
-    'Raccourcis : Entr'#130'e pour le tour suivant, N pour l''unit'#130' suivante, + et - pour le zoom, clic droit (ou clic gauche) pour d'#130'placer ou attaquer, T pour les technologies.');
+    'Raccourcis : Entr'#130'e pour le tour suivant, N pour l''unit'#130' suivante, + et - pour le zoom, clic droit (ou clic gauche) pour d'#130'placer ou attaquer, T pour les technologies.',
+    'Votre culture suffit pour une politique sociale. Ouvrez le carnet des politiques (touche O) : Tradition pour un petit empire solide, Libert'#130' pour s'''#130'tendre vite.',
+    'Votre foi suffit pour un panth'#130'on : choisissez une croyance (menu Civilisation, Religions du monde). Chaque croyance n''appartient qu'''#133' une seule civilisation.',
+    'Un personnage illustre attend vos ordres. Choisissez-le : ses actions (acad'#130'mie, manufacture, oeuvre, d'#130'couverte...) sont dans le panneau de l''unit'#130'.',
+    'Vous pouvez ouvrir une route commerciale. Formez une caravane dans une ville, puis donnez-lui l''ordre Commerce : l'''#130'cran montre le gain de chaque destination.',
+    'Une religion '#130'trang'#138're gagne vos villes. Achetez un inquisiteur avec la foi pour la chasser, ou des missionnaires pour r'#130'pandre la v'#147'tre.',
+    'Votre civilisation entre dans l'''#138're industrielle : choisissez une id'#130'ologie dans le carnet des politiques (onglet Id'#130'ologie). Ce choix est d'#130'finitif.',
+    'Le Congr'#138's mondial est fond'#130'. Ses r'#130'solutions s''appliquent '#133' tous ; vos cit'#130's-'#144'tats alli'#130'es votent avec vous (touche X).',
+    'L''Arch'#130'ologie r'#130'v'#138'le des sites de fouilles sur la carte. Formez des arch'#130'ologues : chaque fouille donne un objet d''art ou un lieu de m'#130'moire.',
+    'Le tourisme compte d'#130'sormais : oeuvres, merveilles et lieux de m'#130'moire rendent votre culture influente chez les autres (F9 : progression vers la victoire).');
 
 Function AdvCond(N : LongInt) : Boolean;
 Var P, K, Cn : LongInt; B : Boolean;
@@ -13037,18 +16291,35 @@ Begin
           If MyUnit(K) And UnitNaval(K) Then B := False;
       End;
     21 : B := True;
+    22 : B := (Pl3[P].CultPool >= PolicyCostOf(P)) And (Pl[P].NCity > 0);
+    23 : B := (Pl3[P].Pantheon < 0) And (Pl[P].Faith >= PantCost) And (FreeBelief(BL_PANTH, 0) >= 0);
+    24 :
+      For K := 0 To NU - 1 Do
+        If Waiting(K) And (U^[K].Typ = U_GREAT) Then B := True;
+    25 : B := (Turn > 40) And HasTech(P, UTech[U_CARAVAN]) And (TradeFree(P) > 0) And (CountType(P, U_CARAVAN) + CountType(P, U_CARGO) = 0);
+    26 :
+      If PlayerRel(P) >= 0 Then
+        For Cn := 0 To NC - 1 Do
+          If (C^[Cn].Alive <> 0) And (C^[Cn].Own = P) And (CityRel(Cn) >= 0) And (CityRel(Cn) <> PlayerRel(P)) Then B := True;
+    27 : B := IdeoReady(P) And (Pl3[P].Ideo < 0);
+    28 : B := CgOn <> 0;
+    29 : B := (DigLeft > 0) And HasTech(P, TK_ARCE);
+    30 : B := (Pl[P].Era >= 4) And (Pl3[P].Tour > 0);
   End;
   AdvCond := B;
 End;
 
 { choisit le conseil a montrer (Force : meme deja vu ou masque) }
 Procedure AdvCheck(Force : Boolean);
-Var N : LongInt;
+Var N, J : LongInt;
 Begin
   If (HumanP < 0) Or (AutoAll <> 0) Then Exit;
   If Not Force And ((AdvOn = 0) Or (AdvCur >= 0)) Then Exit;
-  For N := 0 To NADV - 1 Do
+  For J := 0 To NADV - 1 Do
   Begin
+    { le conseil 21 (raccourcis) vient en dernier }
+    If J >= 21 Then N := J + 1 Else N := J;
+    If J = NADV - 1 Then N := 21;
     If (N = 21) And Not Force Then Continue;
     If Not Force And (((AdvMask Shr N) And 1) <> 0) Then Continue;
     If Not Force And (((AdvShown Shr N) And 1) <> 0) Then Continue;
@@ -14593,6 +17864,47 @@ End;
 
 { Who : 0..14 dirigeants (ordre des civilisations), 100 + n : emissaire
   de la cite-Etat n }
+{ ---- portraits des personnages illustres (Who = 200 + 8 x type + n) :
+  meme dessin anime que les dirigeants ; la tenue suit le metier et
+  l'epoque (n : 0 antiquite ... 7 epoque contemporaine) ---- }
+
+Function GpFemale(Ix : LongInt) : Boolean;
+Begin
+  GpFemale := (Ix = 1) Or (Ix = 6) Or (Ix = 31) Or (Ix = 34) Or (Ix = 40) Or (Ix = 52);
+End;
+
+Procedure GpFaceParams(Who : LongInt);
+Var H, Ix, L : LongInt;
+Begin
+  Ix := (Who - 200) Mod 72; L := Ix Mod 8;
+  H := Hash(Who, 29, 13);
+  FcRx := 47 + H Mod 8; FcRy := 53 + (H Div 8) Mod 7; FcJaw := (H Div 56) Mod 6; FcY := 120;
+  Case (H Div 400) Mod 5 Of
+    0, 1 : Begin FcSkinR := R_SKIN; FcSkinS := 6; End;
+    2 : Begin FcSkinR := R_SKIN; FcSkinS := 4; End;
+    3 : Begin FcSkinR := R_DIRT; FcSkinS := 5; End;
+  Else Begin FcSkinR := R_WOOD; FcSkinS := 5; End;
+  End;
+  FcIris := R_WOOD;
+  If (H Div 9) Mod 3 = 0 Then FcIris := R_BLUE;
+  If L >= 5 Then FcBrowR := R_GRAY Else FcBrowR := R_BLACK;
+  If (H Div 5) Mod 4 = 1 Then FcBrowR := R_WOOD;
+  FcBrowS := 2 + (H Div 11) Mod 3; FcBrowW := 4 + (H Div 13) Mod 3;
+  FcMustR := FcBrowR; FcMustS := FcBrowS;
+  Case (H Div 17) Mod 5 Of
+    0 : FcMust := MU_FULL;
+    1 : FcMust := MU_THIN;
+    2 : FcMust := MU_WALRUS;
+  Else FcMust := MU_NONE;
+  End;
+  If (L <= 2) And ((H Div 23) Mod 2 = 0) Then FcBeard := 1;
+  If (Ix Div 8 = GP_SCI) And (L >= 3) Then FcGlass := Ord((H Div 3) Mod 2 = 0);
+  If GpFemale(Ix) Then
+  Begin
+    FcFem := 1; FcLip := 1; FcMust := MU_NONE; FcBeard := 0; FcBrowW := 3; FcMouthW := 20; FcRx := 46;
+  End;
+End;
+
 Procedure FaceParams(Who : LongInt);
 Var H, Ty : LongInt;
 Begin
@@ -14681,6 +17993,7 @@ Begin
         FcRx := 50; FcRy := 54; FcJaw := 2; FcSkinS := 6; FcFem := 1; FcLip := 1; FcIris := R_BLUE;
         FcBrowR := R_ORANGE; FcBrowS := 4; FcBrowW := 3; FcMouthW := 20; FcY := 122;
       End;
+  Else If Who >= 200 Then GpFaceParams(Who)
   Else
     Begin
       { emissaire : visage tire de son numero }
@@ -15611,6 +18924,262 @@ Var
   PsInit : LongInt;
 
 { le decor d'un dirigeant }
+Procedure BgGreat(Who : LongInt);
+Var K, Ty, X, Y : LongInt;
+Begin
+  Ty := ((Who - 200) Mod 72) Div 8;
+  OL := 2;
+  Case Ty Of
+    GP_SCI :
+      Begin
+        VGrad(0, 0, PORW - 1, PORH - 1, R_BLUE, 1, 3);
+        For K := 0 To 40 Do Pix(Hash(Who, K, 1) Mod PORW, Hash(Who, K, 2) Mod 150, CR(R_WHITE, 5 + K Mod 3));
+        { lunette astronomique et globe }
+        OQuad(150, 40, 214, 10, 220, 22, 156, 52, CR(R_GOLD, 5));
+        OLine(176, 46, 160, 120, 3, CR(R_WOOD, 3)); OLine(186, 42, 206, 120, 3, CR(R_WOOD, 3));
+        OCel(36, 190, 28, 28, R_CYAN, 4);
+        OLine(8, 190, 64, 190, 2, CR(R_GOLD, 6)); OLine(36, 162, 36, 218, 2, CR(R_GOLD, 6));
+      End;
+    GP_ENG :
+      Begin
+        Rect(0, 0, PORW - 1, PORH - 1, CR(R_BLUE, 4));
+        For K := 0 To 14 Do
+        Begin
+          Line(K * 16, 0, K * 16, PORH - 1, CR(R_BLUE, 5));
+          Line(0, K * 18, PORW - 1, K * 18, CR(R_BLUE, 5));
+        End;
+        { engrenages du plan }
+        For K := 0 To 1 Do
+        Begin
+          X := 30 + K * 160; Y := 60 + K * 30;
+          OCel(X, Y, 24, 24, R_STEEL, 6);
+          OCel(X, Y, 9, 9, R_BLUE, 4);
+        End;
+        OLine(10, 150, 60, 110, 2, CR(R_WHITE, 7)); OLine(60, 110, 110, 150, 2, CR(R_WHITE, 7));
+      End;
+    GP_MERC :
+      Begin
+        VGrad(0, 0, PORW - 1, 120, R_ORANGE, 7, 5);
+        Rect(0, 120, PORW - 1, PORH - 1, CR(R_SAND, 5));
+        { etals et sacs d'or }
+        ORect(6, 70, 70, 150, CR(R_WOOD, 4));
+        OTri(0, 74, 76, 74, 38, 40, CR(R_RED, 4));
+        ORect(156, 80, 218, 150, CR(R_WOOD, 4));
+        OTri(150, 84, 224, 84, 187, 48, CR(R_GREEN, 4));
+        For K := 0 To 4 Do OCel(20 + K * 12, 160 + (K Mod 2) * 6, 7, 6, R_GOLD, 6);
+      End;
+    GP_ART :
+      Begin
+        Rect(0, 0, PORW - 1, PORH - 1, CR(R_RED, 2));
+        { tableaux encadres, chevalet }
+        ORect(8, 30, 70, 100, CR(R_GOLD, 5));
+        VGrad(13, 35, 65, 95, R_BLUE, 6, 4);
+        OCel(39, 80, 20, 8, R_GRASS, 4);
+        ORect(160, 24, 216, 90, CR(R_GOLD, 5));
+        VGrad(165, 29, 211, 85, R_ORANGE, 6, 3);
+        OCel(188, 50, 9, 9, R_GOLD, 7);
+        OLine(170, 120, 150, 250, 3, CR(R_WOOD, 3)); OLine(200, 120, 220, 250, 3, CR(R_WOOD, 3));
+      End;
+    GP_WRIT :
+      Begin
+        Rect(0, 0, PORW - 1, PORH - 1, CR(R_WOOD, 2));
+        { rayonnages de livres }
+        For Y := 0 To 4 Do
+        Begin
+          Rect(0, 20 + Y * 48, PORW - 1, 24 + Y * 48, CR(R_WOOD, 4));
+          For X := 0 To 27 Do
+            Rect(X * 8 + 1, 24 + Y * 48 - 30 - Hash(Who, X, Y) Mod 8, X * 8 + 6, 20 + Y * 48, CR(R_RED + (X + Y) Mod 4, 3 + X Mod 3));
+        End;
+      End;
+    GP_MUS :
+      Begin
+        Rect(0, 0, PORW - 1, PORH - 1, CR(R_RED, 3));
+        For K := 0 To 6 Do Rect(K * 34, 0, K * 34 + 6, PORH - 1, CR(R_RED, 2));
+        Rect(0, 0, PORW - 1, 18, CR(R_GOLD, 5));
+        { notes de musique }
+        For K := 0 To 3 Do
+        Begin
+          X := 20 + K * 52; Y := 60 + (K Mod 2) * 30;
+          OCel(X, Y, 7, 5, R_GOLD, 6);
+          OLine(X + 6, Y, X + 6, Y - 28, 2, CR(R_GOLD, 6));
+          OLine(X + 6, Y - 28, X + 16, Y - 22, 2, CR(R_GOLD, 6));
+        End;
+      End;
+    GP_GEN :
+      Begin
+        VGrad(0, 0, PORW - 1, 140, R_ORANGE, 6, 3);
+        Rect(0, 140, PORW - 1, PORH - 1, CR(R_GRASS, 3));
+        { etendards et fumee }
+        For K := 0 To 2 Do
+        Begin
+          X := 20 + K * 90;
+          OLine(X, 160, X, 70, 2, CR(R_WOOD, 3));
+          OQuad(X, 72, X + 34, 78, X + 30, 96, X, 92, CR(R_RED + K, 4));
+        End;
+        For K := 0 To 5 Do OCel(30 + K * 34, 150 - (K Mod 2) * 10, 18, 10, R_GRAY, 5);
+      End;
+    GP_ADM :
+      Begin
+        VGrad(0, 0, PORW - 1, 140, R_BLUE, 7, 5);
+        VGrad(0, 140, PORW - 1, PORH - 1, R_OCEAN, 4, 2);
+        { voiliers }
+        For K := 0 To 1 Do
+        Begin
+          X := 20 + K * 140;
+          OQuad(X, 140, X + 50, 140, X + 42, 152, X + 8, 152, CR(R_WOOD, 3));
+          OTri(X + 24, 138, X + 24, 86, X + 48, 134, CR(R_WHITE, 7));
+          OTri(X + 22, 138, X + 22, 96, X + 4, 134, CR(R_WHITE, 6));
+        End;
+      End;
+  Else
+    Begin
+      { temple et rayons }
+      VGrad(0, 0, PORW - 1, PORH - 1, R_GOLD, 7, 4);
+      For K := 0 To 11 Do Line(112, 0, K * 20, PORH - 1, CR(R_GOLD, 7));
+      For K := 0 To 3 Do ORect(10 + K * 58, 60, 26 + K * 58, 240, CR(R_WHITE, 6));
+      OTri(0, 62, 224, 62, 112, 20, CR(R_WHITE, 5));
+    End;
+  End;
+  RectT(0, 0, PORW - 1, 3, DarkT); RectT(0, PORH - 4, PORW - 1, PORH - 1, DarkT);
+End;
+
+Procedure ChGreat(Who : LongInt);
+Var Ix, Ty, L, Hy, Cy, K, Rb, Fem : LongInt;
+Begin
+  Ix := (Who - 200) Mod 72; Ty := Ix Div 8; L := Ix Mod 8;
+  Fem := Ord(GpFemale(Ix));
+  Hy := FcY - FcRy * 6 Div 10;
+  Cy := FcY + FcRy + 24;
+  CartoonHead(Hash(Who, 5, 9) Mod 5, 9);
+  Case Ty Of
+    GP_SCI : Rb := R_PURPLE;
+    GP_ENG : Rb := R_STEEL;
+    GP_MERC : Rb := R_GREEN;
+    GP_ART : Rb := R_ORANGE;
+    GP_WRIT : Rb := R_WOOD;
+    GP_MUS : Rb := R_BLACK;
+    GP_GEN : Rb := R_RED;
+    GP_ADM : Rb := R_BLUE;
+  Else Rb := R_WHITE;
+  End;
+  If L <= 2 Then
+  Begin
+    { toge ou robe antique : drape en diagonale }
+    Shoulders(Rb, 4, 70);
+    OLine(FcX - 50, Cy + 6, FcX + 40, Cy + 70, 8, CR(R_WHITE, 6));
+  End
+  Else If L <= 5 Then
+  Begin
+    { pourpoint et collerette }
+    Shoulders(Rb, 3, 74);
+    For K := 0 To 6 Do OCel(FcX - 30 + K * 10, Cy - 2, 7, 5, R_WHITE, 7);
+    For K := 0 To 3 Do Button(FcX, Cy + 24 + K * 18);
+  End
+  Else
+  Begin
+    { habit moderne : veste, chemise, cravate }
+    Shoulders(Rb, 2, 74);
+    OTri(FcX - 22, Cy - 4, FcX + 22, Cy - 4, FcX, Cy + 44, CR(R_WHITE, 7));
+    OQuad(FcX - 4, Cy + 2, FcX + 4, Cy + 2, FcX + 7, Cy + 40, FcX - 7, Cy + 40, CR(R_RED, 3));
+  End;
+  { coiffure }
+  If Fem <> 0 Then
+  Begin
+    HairCap(FcBrowR, FcBrowS, 30);
+    For K := 0 To 3 Do Curl(FcX - FcRx - 4 + (K Mod 2) * (FcRx * 2 + 8), FcY + 20 + (K Div 2) * 22, 11, FcBrowR, FcBrowS);
+  End
+  Else If (L < 6) Or (Hash(Who, 7, 7) Mod 3 > 0) Then HairCap(FcBrowR, FcBrowS, -2 - 4 * (L Mod 3));
+  If FcBeard <> 0 Then Beard(FcBrowR, FcBrowS, 20, 14 + L, 0);
+  { attribut du metier }
+  Case Ty Of
+    GP_SCI :
+      Begin
+        { parchemin roule a la main et medaille }
+        OCel(FcX + 60, Cy + 60, 10, 30, R_WHEAT, 6);
+        OCel(FcX - 40, Cy + 40, 9, 9, R_GOLD, 6);
+      End;
+    GP_ENG :
+      Begin
+        If L >= 6 Then Dome(FcX, Hy + 6, FcRx + 6, 40, Hy, R_GOLD, 6)
+        Else OCel(FcX + 54, Cy + 50, 14, 14, R_STEEL, 6);
+        OLine(FcX - 66, Cy + 70, FcX - 30, Cy + 30, 3, CR(R_STEEL, 6));
+      End;
+    GP_MERC :
+      Begin
+        { chapeau de feutre et chaine d'or }
+        OCel(FcX, Hy - 2, FcRx + 22, 10, R_BLACK + Ord(L > 4) * R_WOOD, 3);
+        Dome(FcX, Hy - 4, FcRx - 4, 26, Hy - 4, R_BLACK + Ord(L > 4) * R_WOOD, 2);
+        For K := 0 To 8 Do OCel(FcX - 32 + K * 8, Cy + 14 + AbsI(K - 4) * -2 + 8, 4, 4, R_GOLD, 6);
+      End;
+    GP_ART :
+      Begin
+        { beret et palette }
+        OCel(FcX - 6, Hy - 4, FcRx + 6, 16, R_RED, 3);
+        OCel(FcX + 56, Cy + 58, 26, 18, R_WOOD, 5);
+        OCel(FcX + 46, Cy + 52, 5, 4, R_BLUE, 5); OCel(FcX + 60, Cy + 50, 5, 4, R_RED, 5); OCel(FcX + 70, Cy + 60, 5, 4, R_GOLD, 6);
+      End;
+    GP_WRIT :
+      Begin
+        { couronne de laurier (anciens) ou plume }
+        If L <= 3 Then
+          For K := 0 To 5 Do
+          Begin
+            Leaf(FcX - FcRx + K * 6, Hy + 6 - K * 2, 14, 5, 30, CR(R_GREEN, 4));
+            Leaf(FcX + FcRx - K * 6, Hy + 6 - K * 2, 14, 5, 150, CR(R_GREEN, 4));
+          End;
+        OLine(FcX + 50, Cy + 80, FcX + 76, Cy + 10, 2, CR(R_WHITE, 7));
+        OTri(FcX + 70, Cy + 14, FcX + 84, Cy - 4, FcX + 78, Cy + 22, CR(R_WHITE, 6));
+      End;
+    GP_MUS :
+      Begin
+        { noeud papillon ou jabot, baguette }
+        OTri(FcX - 14, Cy + 4, FcX, Cy + 10, FcX - 14, Cy + 16, CR(R_WHITE, 7));
+        OTri(FcX + 14, Cy + 4, FcX, Cy + 10, FcX + 14, Cy + 16, CR(R_WHITE, 7));
+        OLine(FcX + 40, Cy + 70, FcX + 90, Cy + 20, 2, CR(R_WHITE, 7));
+      End;
+    GP_GEN :
+      Begin
+        Epaulette(FcX - 66, Cy + 18, -1); Epaulette(FcX + 66, Cy + 18, 1);
+        If L <= 2 Then
+        Begin
+          Dome(FcX, Hy + 4, FcRx + 4, 44, Hy, R_GOLD, 5);
+          For K := 0 To 6 Do OLine(FcX, Hy - 38, FcX - 30 + K * 10, Hy - 64 - (3 - AbsI(K - 3)) * 5, 4, CR(R_RED, 4));
+        End
+        Else If L <= 5 Then
+        Begin
+          If Fem <> 0 Then Dome(FcX, Hy + 6, FcRx + 4, 42, Hy, R_STEEL, 6)
+          Else OTri(FcX - FcRx - 26, Hy + 4, FcX + FcRx + 26, Hy + 4, FcX, Hy - 30, CR(R_BLACK, 2));
+        End
+        Else
+        Begin
+          OCel(FcX, Hy - 2, FcRx + 10, 9, R_GREEN, 2);
+          Dome(FcX, Hy - 2, FcRx, 24, Hy - 2, R_GREEN, 3);
+          OCel(FcX, Hy - 12, 6, 5, R_GOLD, 6);
+        End;
+        For K := 0 To 2 Do OCel(FcX - 40 + K * 10, Cy + 40, 4, 4, R_GOLD + Ord(K = 1), 6);
+      End;
+    GP_ADM :
+      Begin
+        Epaulette(FcX - 66, Cy + 18, -1); Epaulette(FcX + 66, Cy + 18, 1);
+        If L <= 5 Then OTri(FcX - FcRx - 28, Hy + 4, FcX + FcRx + 28, Hy + 4, FcX, Hy - 34, CR(R_BLUE, 1))
+        Else
+        Begin
+          OCel(FcX, Hy - 2, FcRx + 10, 9, R_BLUE, 1);
+          Dome(FcX, Hy - 2, FcRx, 24, Hy - 2, R_WHITE, 7);
+        End;
+        OLine(FcX - FcRx - 20, Hy + 2, FcX + FcRx + 20, Hy + 2, 2, CR(R_GOLD, 6));
+        For K := 0 To 4 Do OLine(FcX - 24, Cy + 30 + K * 12, FcX + 24, Cy + 30 + K * 12, 2, CR(R_GOLD, 6));
+      End;
+  Else
+    Begin
+      { capuche et aureole }
+      OCel(FcX, Hy - 20, FcRx + 18, 12, R_GOLD, 7);
+      OCel(FcX, Hy - 20, FcRx + 10, 7, R_GOLD, 5);
+      Shoulders(R_WOOD, 3, 72);
+      Sparkle(FcX - 70, Hy - 10, 8, CR(R_GOLD, 7)); Sparkle(FcX + 72, Hy, 6, CR(R_GOLD, 7));
+    End;
+  End;
+End;
 Procedure DrawPorBg(Who : LongInt);
 Begin
   OL := 2;
@@ -15630,7 +19199,7 @@ Begin
     12 : BgArabia;
     13 : BgBabylon;
     14 : BgSpain;
-  Else BgEnvoy(Who);
+  Else If Who >= 200 Then BgGreat(Who) Else BgEnvoy(Who);
   End;
   { vignette : bords assombris }
   RectT(0, 0, PORW - 1, 3, DarkT); RectT(0, PORH - 4, PORW - 1, PORH - 1, DarkT);
@@ -15656,7 +19225,7 @@ Begin
     12 : ChArabia;
     13 : ChBabylon;
     14 : ChSpain;
-  Else ChEnvoy(Who);
+  Else If Who >= 200 Then ChGreat(Who) Else ChEnvoy(Who);
   End;
 End;
 
@@ -16933,7 +20502,7 @@ Begin
   If DlgK = DK_HELP Then
   Begin
     DBtn(10, DlgH - 32, 130, DlgH - 10, '< Pr'#130'c'#130'dente', B_PREV, DlgPage > 0);
-    DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, DlgPage < 3);
+    DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, DlgPage < 8);
   End;
   DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
 End;
@@ -16969,58 +20538,62 @@ Begin
 End;
 
 Procedure DrawGallery;
-Var K, N, Ty, Cx, Cy, X0, Y0, J, Fr, S, Pages, Cw2 : LongInt; Str : String;
+Var K, N, Ty, Cx, Cy, X0, Y0, J, Fr, S, Pages, Cw2, Ch2 : LongInt; Str : String;
 Begin
   DlgFrame('Galerie des unit'#130's', 628, 412);
   GalBuild;
-  Pages := (GalN + 11) Div 12;
+  { six unites par page, dessinees a l'echelle 2 (GZ = 8) }
+  Pages := (GalN + 5) Div 6;
   If DlgPage >= Pages Then DlgPage := Pages - 1;
   If DlgPage < 0 Then DlgPage := 0;
-  Cw2 := (DlgW - 20) Div 4;
-  For N := 0 To 11 Do
+  Cw2 := (DlgW - 20) Div 3; Ch2 := 168;
+  For N := 0 To 5 Do
   Begin
-    K := DlgPage * 12 + N;
+    K := DlgPage * 6 + N;
     If K >= GalN Then Break;
     Ty := GalL[K];
-    Cx := 10 + (N Mod 4) * Cw2; Cy := 28 + (N Div 4) * 112;
+    Cx := 10 + (N Mod 3) * Cw2; Cy := 28 + (N Div 3) * Ch2;
     X0 := DlgX + Cx; Y0 := DlgY + Cy;
-    { ciel et sol (ou mer) }
-    Rect(X0, Y0, X0 + Cw2 - 5, Y0 + 40, Col(R_BLUE, 6));
-    Rect(X0, Y0 + 18, X0 + Cw2 - 5, Y0 + 30, Col(R_BLUE, 7));
+    { ciel, horizon, sol ou mer }
+    Rect(X0, Y0, X0 + Cw2 - 5, Y0 + 70, Col(R_BLUE, 6));
+    Rect(X0, Y0 + 30, X0 + Cw2 - 5, Y0 + 52, Col(R_BLUE, 7));
+    Disc(X0 + 24 + N * 23, Y0 + 14, 5, Col(R_WHITE, 7)); Disc(X0 + 33 + N * 23, Y0 + 12, 7, Col(R_WHITE, 7));
     If TypeNaval(Ty) Then
     Begin
-      Rect(X0, Y0 + 41, X0 + Cw2 - 5, Y0 + 76, Col(R_OCEAN, 4));
-      For J := 0 To 9 Do
-        Rect(X0 + 4 + J * 14, Y0 + 48 + (J Mod 3) * 9, X0 + 10 + J * 14, Y0 + 48 + (J Mod 3) * 9, Col(R_OCEAN, 6));
+      Rect(X0, Y0 + 71, X0 + Cw2 - 5, Y0 + 128, Col(R_OCEAN, 4));
+      Rect(X0, Y0 + 71, X0 + Cw2 - 5, Y0 + 74, Col(R_OCEAN, 5));
+      For J := 0 To 13 Do
+        Rect(X0 + 4 + (J * 29) Mod (Cw2 - 16), Y0 + 80 + (J Mod 5) * 12, X0 + 12 + (J * 29) Mod (Cw2 - 16), Y0 + 80 + (J Mod 5) * 12, Col(R_OCEAN, 6));
     End
     Else
     Begin
-      Rect(X0, Y0 + 41, X0 + Cw2 - 5, Y0 + 76, Col(R_GRASS, 4));
-      For J := 0 To 11 Do Pix(X0 + 5 + J * 12, Y0 + 46 + (J * 7) Mod 26, Col(R_GRASS, 6));
+      Rect(X0, Y0 + 66, X0 + Cw2 - 5, Y0 + 72, Col(R_GRASS, 2));
+      Rect(X0, Y0 + 71, X0 + Cw2 - 5, Y0 + 128, Col(R_GRASS, 4));
+      For J := 0 To 19 Do Pix(X0 + 5 + (J * 37) Mod (Cw2 - 12), Y0 + 78 + (J * 11) Mod 48, Col(R_GRASS, 6));
     End;
-    Bevel(X0 - 1, Y0 - 1, X0 + Cw2 - 4, Y0 + 77, C_DGRAY, C_WHITE);
+    Bevel(X0 - 1, Y0 - 1, X0 + Cw2 - 4, Y0 + 129, C_DGRAY, C_WHITE);
     { l'escouade : marche, puis attaque (ou tir) de temps en temps }
     Fr := ((Tick Div 4) + N * 3) Mod 8;
     If Fr >= 6 Then Fr := 4 Else Fr := Fr Mod 4;
     If TypeNaval(Ty) Then Fr := ((Tick Div 3) + N) Mod 4;
     If (TypeNaval(Ty)) And (((Tick Div 20) + N) Mod 5 = 0) And (UStr[Ty] > 0) Then Fr := 4;
-    SetClip(X0, Y0, X0 + Cw2 - 5, Y0 + 76);
-    S := UnitSprite(UFig[Ty], Fr, NZOOM, 0);
-    SprDraw(S, X0 + (Cw2 - 5) Div 2, Y0 + 72, TeamT[MaxI(0, HumanP)]);
+    SetClip(X0, Y0, X0 + Cw2 - 5, Y0 + 128);
+    S := UnitSprite(UFig[Ty], Fr, NZOOM + 1, 0);
+    SprDraw(S, X0 + (Cw2 - 5) Div 2, Y0 + 121, TeamT[MaxI(0, HumanP)]);
     NoClip;
     { nom et caracteristiques }
-    TextB(X0, Y0 + 79, Fit(UName[Ty], (Cw2 - 4) Div 8), C_TEXT);
+    TextB(X0, Y0 + 131, Fit(UName[Ty], (Cw2 - 4) Div 8), C_TEXT);
     If UStr[Ty] > 0 Then
     Begin
-      IcoStr(X0, Y0 + 96);
+      IcoStr(X0, Y0 + 149);
       Str := IStr(UStr[Ty]);
       If URng[Ty] > 0 Then Str := Str + '/' + IStr(URng[Ty]);
-      Text(X0 + 13, Y0 + 95, Str, C_TEXT);
+      Text(X0 + 13, Y0 + 147, Str, C_TEXT);
     End
-    Else Text(X0, Y0 + 95, 'civil', C_TEXT);
-    IcoMove(X0 + 64, Y0 + 96);
-    Text(X0 + 77, Y0 + 95, IStr(UMove[Ty]), C_TEXT);
-    Text(X0 + 94, Y0 + 95, Copy(EraName[UnitEra(Ty)], 1, 6), C_DGRAY);
+    Else Text(X0, Y0 + 147, 'civil', C_TEXT);
+    IcoMove(X0 + 64, Y0 + 149);
+    Text(X0 + 77, Y0 + 147, IStr(UMove[Ty]), C_TEXT);
+    Text(X0 + 98, Y0 + 147, Fit(EraName[UnitEra(Ty)], (Cw2 - 104) Div 8), C_DGRAY);
   End;
   DBtn(10, DlgH - 32, 130, DlgH - 10, '< Pr'#130'c'#130'dente', B_PREV, DlgPage > 0);
   DBtn(136, DlgH - 32, 256, DlgH - 10, 'Suivante >', B_NEXT, DlgPage < Pages - 1);
@@ -17129,6 +20702,21 @@ Begin
   SvBlock(LongInt(@V), 4, W);
 End;
 
+{ donnees de la phase 3 : politiques, religions, routes, Congres mondial }
+Procedure Phase3IO(W : Boolean);
+Begin
+  SvBlock(LongInt(@Pl3), SizeOf(Pl3), W);
+  SvBlock(LongInt(@Relg), SizeOf(Relg), W);
+  SvL(NTrd, W); SvL(NRelg, W); SvL(PantN, W); SvL(DigDone, W); SvL(DigCnt, W);
+  If (NTrd < 0) Or (NTrd > MAXTR) Then NTrd := 0;
+  SvBlock(LongInt(@Trd), NTrd * SizeOf(TTrade), W);
+  SvL(CgOn, W); SvL(CgHost, W); SvL(CgNext, W); SvL(CgRes, W); SvL(CgEmb, W); SvL(CgLux, W); SvL(CgSess, W);
+  SvL(CgProp, W); SvL(CgArg, W); SvL(CgPend, W); SvL(CgFounder, W); SvL(CgLast, W); SvL(CgYes, W); SvL(CgNo, W);
+  SvL(StatGP, W); SvL(StatRoutes, W); SvL(StatRelig, W); SvL(StatPol, W); SvL(StatGW, W); SvL(StatPill, W); SvL(StatConv, W);
+  SvL(VoteCount, W); SvL(VoteNeed, W); SvL(VoteTop, W); SvL(VoteTurn, W); SvL(WinTurn, W);
+  SvBlock(LongInt(@VoteV), SizeOf(VoteV), W);
+End;
+
 Procedure GameIO(W : Boolean);
 Var P, Mn : LongInt;
 Begin
@@ -17164,6 +20752,7 @@ Begin
   SvBlock(LongInt(@NoteT), SizeOf(NoteT), W);
   SvBlock(LongInt(@NoteP), SizeOf(NoteP), W);
   SvBlock(LongInt(@AiWarWith), SizeOf(AiWarWith), W);
+  Phase3IO(W);
 End;
 
 { compression par plages : $E5, longueur, octet }
@@ -17227,7 +20816,7 @@ Begin
   SavAlloc;
   If (SavRaw = Nil) Or (SavFile = Nil) Then Exit;
   N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
-  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('2')) Then Exit;
+  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('3')) Then Exit;
   For K := 0 To 3 Do
   Begin
     L := SavFile^[4 + K * 64 + 4];
@@ -17254,7 +20843,7 @@ Begin
   N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
   For K := 0 To SAVHDR - 1 Do Hdr[K] := 0;
   For K := 0 To 3 Do Begin Szs[K] := 0; Offs[K] := 0; End;
-  If (N >= SAVHDR) And (SavFile^[0] = Ord('I')) And (SavFile^[3] = Ord('2')) Then
+  If (N >= SAVHDR) And (SavFile^[0] = Ord('I')) And (SavFile^[3] = Ord('3')) Then
   Begin
     Move(SavFile^[0], Hdr[0], SAVHDR);
     Off := SAVHDR;
@@ -17265,7 +20854,7 @@ Begin
     End;
     If Off > N Then For K := 0 To 3 Do Szs[K] := 0;
   End;
-  Hdr[0] := Ord('I'); Hdr[1] := Ord('M'); Hdr[2] := Ord('P'); Hdr[3] := Ord('2');
+  Hdr[0] := Ord('I'); Hdr[1] := Ord('M'); Hdr[2] := Ord('P'); Hdr[3] := Ord('3');
   S := Fit(PlName(MaxI(0, HumanP)) + ' - tour ' + IStr(Turn) + ' - ' + YearStr(Turn) + ' - ' + SizeName[MapSize], 59);
   For K := 0 To 63 Do Hdr[4 + Slot * 64 + 4 + (K Mod 60)] := 0;
   WrL(LongInt(@Hdr) + 4 + Slot * 64, Zn);
@@ -17313,6 +20902,9 @@ Begin
     End;
   For P := 0 To MAXCIV - 1 Do
     If Pl[P].Alive <> 0 Then CalcConnections(P);
+  For P := 0 To MAXCIV - 1 Do RecalcEff(P);
+  LandRound; IdeoRound;
+  Ev3N := 0;
   GameReady := True;
   RoundP := -1;
   SightDirty := 1;
@@ -17325,7 +20917,7 @@ Begin
   SavAlloc;
   If (SavRaw = Nil) Or (SavFile = Nil) Then Exit;
   N := ReadWhole('IMPERIUM.SAV', SavFile, FILEMAX);
-  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('2')) Then Exit;
+  If (N < SAVHDR) Or (SavFile^[0] <> Ord('I')) Or (SavFile^[3] <> Ord('3')) Then Exit;
   Off := SAVHDR;
   For K := 0 To Slot - 1 Do Off := Off + RdL(LongInt(SavFile) + 4 + K * 64);
   Sz := RdL(LongInt(SavFile) + 4 + Slot * 64);
@@ -17352,17 +20944,20 @@ Begin
   If (TestMode <> 0) Then Exit;
   B[0] := $43504D49; B[1] := SoundOn; B[2] := AdvOn; B[3] := AdvMask; B[4] := EdgeOn; B[5] := FastAI;
   B[6] := MiniOn; B[7] := Zoom;
-  If WriteWhole('IMPERIUM.CFG', PBA(@B), 32) Then ;
+  B[8] := 2 + BattleOn; B[9] := 2 + MusicOn;
+  If WriteWhole('IMPERIUM.CFG', PBA(@B), 40) Then ;
 End;
 
 Procedure LoadCfg;
 Var B : Array[0..31] Of LongInt;
 Begin
-  B[0] := 0;
-  If ReadWhole('IMPERIUM.CFG', PBA(@B), 32) < 32 Then Exit;
+  B[0] := 0; B[8] := 0; B[9] := 0;
+  If ReadWhole('IMPERIUM.CFG', PBA(@B), 40) < 32 Then Exit;
   If B[0] <> $43504D49 Then Exit;
   SoundOn := B[1] And 1; AdvOn := B[2] And 1; AdvMask := B[3]; EdgeOn := B[4] And 1; FastAI := B[5] And 1;
   MiniOn := B[6] And 1; Zoom := Clamp(B[7], 0, NZOOM - 1);
+  If (B[8] And 2) <> 0 Then BattleOn := B[8] And 1;
+  If (B[9] And 2) <> 0 Then MusicOn := B[9] And 1;
 End;
 
 { ==================================================================== }
@@ -17453,7 +21048,8 @@ Begin
     If LastDmgA > 0 Then FloatText(A, '-' + IStr(LastDmgA), C_YELLOW);
     BgDirty := True; MiniDirty := True;
     EvCombat := 1;
-    If CapturePend >= 0 Then OpenDlg(DK_CAPTURE);
+    If CapturePend >= 0 Then OpenDlg(DK_CAPTURE)
+    Else If (BtlN > 0) And (DlgK = DK_NONE) Then BtlNext;
   End;
   PvU := -2;
   If Not MyUnit(K) Or (U^[K].Mv <= 0) Then SelectNext;
@@ -17559,6 +21155,8 @@ Begin
   If U^[K].Pos = U^[K].OrdT Then U^[K].Ord := O_NONE;
 End;
 
+Procedure UnitCmd3(K, Cm : LongInt); Forward;
+
 Procedure UnitCmd(Cm : LongInt);
 Var K, I, P, Cn, W : LongInt; Why : String;
 Begin
@@ -17566,6 +21164,11 @@ Begin
   If Not MyUnit(K) Or Not HumanTurn Then Exit;
   I := U^[K].Pos; P := HumanP;
   ActU := -1;
+  If (Cm >= CU_GP1) And (Cm <= CU_ROUTE) Then
+  Begin
+    UnitCmd3(K, Cm);
+    Exit;
+  End;
   Case Cm Of
     CU_FOUND :
       If CanFoundAt(P, I, Why) And (U^[K].Mv > 0) Then
@@ -17830,6 +21433,68 @@ Begin
         LAdd('pactes et villes ; offrez de l''or aux cit'#130's-'#144'tats. Victoires : domination, science (vaisseau ');
         LAdd('spatial), culture, diplomatie (Congr'#138's mondial) ou score en 2050 (F9 : progression, F8 : merveilles).');
       End;
+    3 :
+      Begin
+        LAdd('Politiques sociales (touche O). La culture de chaque tour remplit une r'#130'serve ; quand elle ');
+        LAdd('atteint le co'#150't affich'#130', adoptez une politique dans le carnet.'#10);
+        LAdd('Neuf branches : Tradition, Libert'#130', Honneur, Pi'#130't'#130', M'#130'c'#130'nat, Esth'#130'tique, Commerce, ');
+        LAdd('Exploration et Rationalisme, chacune ouverte avec une '#138're.'#10);
+        LAdd('Une branche compte sept politiques : l''ouverture, cinq politiques au choix, puis ');
+        LAdd('l''ach'#138'vement, offert quand les six autres sont prises.'#10);
+        LAdd('Chaque politique de plus co'#150'te davantage, et un grand empire paie plus cher.'#10#10);
+        LAdd('Id'#130'ologies. Avec l'''#138're industrielle, choisissez une id'#130'ologie : D'#130'mocratie, Ordre ou ');
+        LAdd('Autocratie. Elle a douze principes en trois niveaux, pay'#130's avec la culture.'#10);
+        LAdd('Un niveau demande plus de principes du niveau d''en dessous.'#10);
+        LAdd('Une id'#130'ologie '#130'trang'#138're plus influente que la v'#147'tre m'#130'contente votre peuple.');
+      End;
+    4 :
+      Begin
+        LAdd('Religion (touche L). Sanctuaires, temples et lieux saints donnent de la foi.'#10);
+        LAdd('Assez de foi : un panth'#130'on, c''est-'#133'-dire une croyance pour tout l''empire.'#10);
+        LAdd('Ensuite nait un proph'#138'te illustre : dans une de vos villes, il fonde une religion (nom, ');
+        LAdd('embl'#138'me, croyance fondatrice, croyance de fid'#138'le). Un second proph'#138'te la renforce.'#10#10);
+        LAdd('La religion se r'#130'pand seule depuis les villes voisines, la ville sainte et les routes ');
+        LAdd('commerciales. Missionnaires et proph'#138'tes la propagent, les inquisiteurs chassent les ');
+        LAdd('autres religions d''une de vos villes.'#10);
+        LAdd('Une ville suit la religion de la majorit'#130' de ses habitants et en re'#135'oit les croyances de fid'#138'le.'#10#10);
+        LAdd('La foi ach'#138'te missionnaires, inquisiteurs et proph'#138'tes (menu Religions du monde).');
+      End;
+    5 :
+      Begin
+        LAdd('Personnages illustres (touche J). Sp'#130'cialistes, merveilles et politiques donnent des points ; ');
+        LAdd('neuf sortes de personnages naissent quand la jauge est pleine.'#10#10);
+        LAdd('Savant : acad'#130'mie ou d'#130'couverte. Ing'#130'nieur : manufacture ou production acc'#130'l'#130'r'#130'e. ');
+        LAdd('Marchand : douane ou mission commerciale.'#10);
+        LAdd('Artiste, '#130'crivain, musicien : une oeuvre dans un mus'#130'e, une biblioth'#138'que, un op'#130'ra, un temple ');
+        LAdd('ou le palais (culture et tourisme), ou un '#131'ge d''or, un trait'#130', une tourn'#130'e.'#10);
+        LAdd('G'#130'n'#130'ral et amiral : n'#130's des combats, ils donnent +15 % aux unit'#130's voisines.'#10);
+        LAdd('Proph'#138'te : fonde ou renforce une religion, la propage ou b'#131'tit un lieu saint.'#10#10);
+        LAdd('Les actions apparaissent dans le panneau de l''unit'#130' et dans l''annonce de naissance.');
+      End;
+    6 :
+      Begin
+        LAdd('Routes commerciales (touche K). Une caravane, ou un cargo dans un port, part d''une de vos ');
+        LAdd('villes avec l''ordre Commerce.'#10'Vers l'''#130'tranger : or et science ; vers vos villes : ');
+        LAdd('nourriture ou production. Une route dure 30 tours et son trajet est trac'#130' sur la carte.'#10);
+        LAdd('Une route qui passe pr'#138's d''ennemis ou de barbares peut '#136'tre pill'#130'e.'#10#10);
+        LAdd('Arch'#130'ologie : des sites de fouilles apparaissent ; l''arch'#130'ologue en tire un objet d''art ');
+        LAdd('ou restaure un lieu de m'#130'moire.'#10#10);
+        LAdd('Tourisme : oeuvres, merveilles, lieux de m'#130'moire et culture le produisent. Votre ');
+        LAdd('influence sur une civilisation monte quand votre tourisme cumul'#130' d'#130'passe sa culture.'#10);
+        LAdd('Libre passage, routes, religion commune et radio l''augmentent. Victoire culturelle : ');
+        LAdd(#136'tre dominant aupr'#138's de toutes les autres civilisations.');
+      End;
+    7 :
+      Begin
+        LAdd('Congr'#138's mondial (touche X). Fond'#130' d'#138's la Renaissance, il vote des r'#130'solutions : ');
+        LAdd('programmes des arts ou de la science, jeux mondiaux, embargo, interdiction d''un luxe...'#10);
+        LAdd('Les d'#130'l'#130'gu'#130's viennent de chaque civilisation, des cit'#130's-'#144'tats alli'#130'es, de l''h'#147'te et ');
+        LAdd('des merveilles. Avec la Mondialisation, le vote des Nations unies donne la victoire diplomatique.'#10#10);
+        LAdd('Barbares. Leurs campements et leurs troupes suivent les '#138'res. Ils pillent les cases ');
+        LAdd('am'#130'nag'#130'es et volent de l''or ; les campements c'#147'tiers lancent des navires pirates.'#10);
+        LAdd('Chaque barbare abattu rapporte une prime ; d'#130'truire un campement aussi.'#10#10);
+        LAdd('Options : sc'#138'nes de combat (vignette anim'#130'e de vos combats) et musique d'''#130'poque.');
+      End;
   Else
     Begin
       LAdd('Souris : clic sur une unit'#130' pour la choisir, clic ou clic droit sur une case pour y aller ');
@@ -17839,6 +21504,7 @@ Begin
       LAdd('R : route     I : am'#130'nagement     A : ouvrier automatique     E : explorer'#10);
       LAdd('U : am'#130'liorer     H : soigner     C : centrer     Suppr : dissoudre'#10);
       LAdd('+ et - : zoom     G : grille     Y : rendements     T : technologies'#10);
+      LAdd('O : politiques     L : religions     J : personnages     K : commerce     X : Congr'#138's'#10);
       LAdd('F1 : aide     F2 : enregistrer     F3 : charger     F4 : empire     F5 : villes'#10);
       LAdd('F6 : unit'#130's     F7 : dirigeants     F8 : merveilles     F9 : victoires');
     End;
@@ -17873,6 +21539,8 @@ End;
 
 Const
   DK_WONDERS = 20; DK_WONNEW = 21; DK_VICT = 22;
+  DK_POLICY = 23; DK_RELIG = 24; DK_PANTH = 25; DK_RELFOUND = 26; DK_GREAT = 27; DK_GPNEW = 28;
+  DK_TRADE = 29; DK_VOTE = 30; DK_IDEO = 31; DK_BATTLE = 32; DK_CONGRESS = 33;
   WPAGE = 12;
   NWOND = B_LASTWONDER - B_FIRSTWONDER + 1;
 
@@ -18532,7 +22200,7 @@ Begin
 End;
 
 Procedure DrawVict;
-Var P, K, Y, N, Caps, CapT, X, Tl : LongInt; Known : Boolean; S : String;
+Var P, K, Y, N, Caps, CapT, X, Tl, Kc : LongInt; Known : Boolean; S : String;
   Ord2 : Array[0..MAXCIV - 1] Of LongInt;
 Begin
   DlgFrame('Progression vers la victoire', 620, 404);
@@ -18582,8 +22250,11 @@ Begin
     Else S := IStr(CountTechs(P)) + ' techs';
     DTx(242, Y + 12, S, C_DIM);
     { culture }
-    VBar(334, Y + 2, 84, Pl[P].Cult, CultNeed, CR(R_PURPLE, 5));
-    DTx(334, Y + 12, IStr(Pl[P].Cult * 100 Div CultNeed) + '% ' + IStr(CountWorldWonders(P)) + 'm', C_DIM);
+    Kc := 0;
+    For X := 0 To MAXCIV - 1 Do
+      If (X <> P) And (Pl[X].Alive <> 0) Then Inc(Kc);
+    VBar(334, Y + 2, 84, InflCount(P), MaxI(1, Kc), CR(R_PURPLE, 5));
+    DTx(334, Y + 12, 'infl. ' + IStr(InflCount(P)) + '/' + IStr(Kc), C_DIM);
     { diplomatie }
     VBar(426, Y + 2, 84, Delegates(P), VoteNeedNow, CR(R_CYAN, 5));
     DTx(426, Y + 12, IStr(Delegates(P)) + '/' + IStr(VoteNeedNow) + ' voix', C_DIM);
@@ -18595,13 +22266,14 @@ Begin
   Y := 96 + N * 30;
   If CongressOpen Then
   Begin
-    S := 'Congr'#138's mondial : prochain vote au tour ' + IStr((Turn Div 10 + 1) * 10);
+    S := 'Nations unies : prochain vote au tour ' + IStr((Turn Div 10 + 1) * 10);
     If VoteCount > 0 Then S := S + ' ; dernier vote : ' + PlName(VoteTop) + ', ' + IStr(VoteV[VoteTop]) + ' voix sur ' + IStr(VoteNeed);
   End
-  Else S := 'Congr'#138's mondial : il s''ouvrira quand une civilisation conna'#140'tra la Mondialisation.';
+  Else If CgOn <> 0 Then S := 'Congr'#138's mondial (h'#147'te : ' + PlName(CgHost) + ') ; le vote des Nations unies viendra avec la Mondialisation.'
+  Else S := 'Congr'#138's mondial : il sera fond'#130' '#133' la Renaissance ; les Nations unies voteront avec la Mondialisation.';
   K := Wrap(14, Y, 74, 2, S, C_TEXT);
-  K := Wrap(14, Y + 34, 74, 3, 'Science : programme spatial puis 4 pi'#138'ces du vaisseau dans la capitale. Culture : ' + IStr(CultNeed) +
-    ' points, un quart de plus que la suivante et 5 merveilles. Score : le plus haut en 2050 (encore ' + IStr(MaxI(0, MaxTurn - Turn)) + ' tours).', C_DIM);
+  K := Wrap(14, Y + 34, 74, 3, 'Science : programme spatial puis 4 pi'#138'ces du vaisseau dans la capitale. Culture : '#136'tre ' +
+    'dominant (tourisme) aupr'#138's de toutes les autres civilisations. Score : le plus haut en 2050 (encore ' + IStr(MaxI(0, MaxTurn - Turn)) + ' tours).', C_DIM);
   DBtn(DlgW - 110, DlgH - 32, DlgW - 12, DlgH - 10, 'Fermer', B_OK, True);
 End;
 
@@ -18684,6 +22356,1492 @@ Begin
   DBtn(388, DlgH - 34, DlgW - 14, DlgH - 10, '~Quitter', B_QUIT, True);
 End;
 
+{ ==================================================================== }
+{ Partie 25 bis : ecrans de la phase 3 (carnet des politiques, religions }
+{ du monde, personnages illustres, routes commerciales, Congres mondial) }
+{ ==================================================================== }
+{ Les ecrans a plusieurs pages sont des carnets a l'OS/2 : page blanche,
+  reliure a spirale a gauche, onglets a droite, fleches de page et
+  "Page n sur m" en bas. Les boutons ont les numeros B3_*. }
+
+Const
+  B3_TAB = 7000; B3_ITEM = 7100; B3_ACT = 7400; B3_PGPREV = 7490; B3_PGNEXT = 7491;
+
+Var
+  NbTab : Array[0..11] Of String[14];
+  RfName, RfBf, RfBo : LongInt;           { choix de la fondation d'une religion }
+  NbSel : LongInt;                        { politique ou principe choisi }
+
+{ ---- carnet ---- }
+
+{ singulier ou pluriel selon N }
+Function Plur(N : LongInt; S1, S2 : String) : String;
+Begin
+  If (N = 1) Or (N = -1) Then Plur := S1 Else Plur := S2;
+End;
+
+{ ---- scene de combat (boite DK_BATTLE) ----
+  Vignette de 300 x 160 : ciel, horizon et sol selon le terrain de la case
+  attaquee (prairie, plaine, desert, neige, colline, foret, mer), les deux
+  escouades dessinees a l'echelle 2 (navires a l'echelle 5/4), l'assaillant
+  a gauche, le defenseur (ou les remparts et les maisons de la ville) a
+  droite. Deroulement selon le temps T (images de la minuterie) :
+  approche (T < 14), melee ou tir (14 a 34 : etincelles, poussiere,
+  fumee, projectiles), puis issue (le vaincu palit et disparait dans la
+  fumee) ; les barres de vie descendent pendant la melee. }
+
+Procedure BtlCloud(X, Y, R : LongInt);
+Begin
+  Disc(X, Y, R, Col(R_WHITE, 7)); Disc(X + R, Y + 2, R - 1, Col(R_WHITE, 7));
+  Disc(X - R, Y + 2, R - 2, Col(R_WHITE, 6)); Rect(X - R * 2 + 2, Y + 2, X + R * 2 - 1, Y + R - 1, Col(R_WHITE, 7));
+End;
+
+Procedure BtlBack(X0, Y0, W, H, Ter, T : LongInt);
+Var K, Gc, Gc2, Y, X, S : LongInt;
+Begin
+  If Ter = BT_SNOW Then
+  Begin
+    Rect(X0, Y0, X0 + W - 1, Y0 + 50, Col(R_GRAY, 5));
+    Rect(X0, Y0 + 50, X0 + W - 1, Y0 + 96, Col(R_GRAY, 6));
+  End
+  Else
+  Begin
+    Rect(X0, Y0, X0 + W - 1, Y0 + 34, Col(R_BLUE, 5));
+    Rect(X0, Y0 + 34, X0 + W - 1, Y0 + 66, Col(R_BLUE, 6));
+    Rect(X0, Y0 + 66, X0 + W - 1, Y0 + 96, Col(R_BLUE, 7));
+    If Ter = BT_DESERT Then Disc(X0 + 240, Y0 + 22, 11, Col(R_GOLD, 7)) Else Disc(X0 + 250, Y0 + 20, 8, Col(R_GOLD, 7));
+  End;
+  BtlCloud(X0 + 50 + (T Div 6) Mod 40, Y0 + 18, 7);
+  BtlCloud(X0 + 170 + (T Div 8) Mod 30, Y0 + 32, 5);
+  Case Ter Of
+    BT_SEA :
+      Begin
+        Rect(X0, Y0 + 90, X0 + W - 1, Y0 + H - 1, Col(R_OCEAN, 3));
+        Rect(X0, Y0 + 90, X0 + W - 1, Y0 + 93, Col(R_OCEAN, 5));
+        Rect(X0, Y0 + 120, X0 + W - 1, Y0 + H - 1, Col(R_OCEAN, 2));
+        For K := 0 To 17 Do
+        Begin
+          X := X0 + ((K * 53 + T * (1 + K Mod 3)) Mod (W + 20)) - 10;
+          Y := Y0 + 98 + (K * 7) Mod 56;
+          Rect(X, Y, X + 6 + K Mod 4, Y, Col(R_OCEAN, 6));
+        End;
+        Exit;
+      End;
+    BT_DESERT : Begin Gc := Col(R_SAND, 5); Gc2 := Col(R_SAND, 3); End;
+    BT_PLAINS : Begin Gc := Col(R_PLAINS, 4); Gc2 := Col(R_PLAINS, 2); End;
+    BT_SNOW : Begin Gc := Col(R_WHITE, 6); Gc2 := Col(R_TUNDRA, 4); End;
+    BT_HILL : Begin Gc := Col(R_GRASS, 3); Gc2 := Col(R_GRASS, 2); End;
+  Else
+    Begin Gc := Col(R_GRASS, 4); Gc2 := Col(R_GRASS, 2); End;
+  End;
+  { reliefs lointains }
+  If Ter = BT_SNOW Then
+  Begin
+    Tri2(X0 + 10, Y0 + 96, X0 + 120, Y0 + 96, X0 + 64, Y0 + 44, Col(R_ROCK, 4));
+    Tri2(X0 + 50, Y0 + 62, X0 + 78, Y0 + 62, X0 + 64, Y0 + 44, Col(R_WHITE, 7));
+    Tri2(X0 + 140, Y0 + 96, X0 + 290, Y0 + 96, X0 + 214, Y0 + 52, Col(R_ROCK, 3));
+    Tri2(X0 + 196, Y0 + 66, X0 + 232, Y0 + 66, X0 + 214, Y0 + 52, Col(R_WHITE, 7));
+  End
+  Else If Ter = BT_DESERT Then
+  Begin
+    Oval(X0 + 60, Y0 + 98, 80, 16, Col(R_SAND, 4)); Oval(X0 + 230, Y0 + 100, 90, 18, Col(R_SAND, 6));
+  End
+  Else
+  Begin
+    Oval(X0 + 50, Y0 + 98, 90, 20, Col(R_GRASS, 2)); Oval(X0 + 220, Y0 + 100, 110, 16, Col(R_FOLI, 3));
+  End;
+  Rect(X0, Y0 + 96, X0 + W - 1, Y0 + H - 1, Gc);
+  If Ter = BT_HILL Then
+  Begin
+    Oval(X0 + 70, Y0 + 132, 110, 30, Gc2); Oval(X0 + 70, Y0 + 136, 106, 28, Gc);
+  End;
+  For K := 0 To 30 Do
+  Begin
+    X := X0 + (K * 37) Mod W; Y := Y0 + 100 + (K * 13) Mod 58;
+    Rect(X, Y, X + 2 + K Mod 3, Y, Gc2);
+  End;
+  { arbres en lisiere }
+  If (Ter = BT_FOREST) Or (Ter = BT_GRASS) Or (Ter = BT_HILL) Then
+  Begin
+    If Ter = BT_FOREST Then S := 7 Else S := 3;
+    For K := 0 To S - 1 Do
+      SprDraw(DecorSprite(DC_TREE, K Mod 3, 2), X0 + 20 + K * 300 Div S + (K * 17) Mod 20, Y0 + 98 + (K Mod 2) * 4, TeamT[0]);
+  End;
+End;
+
+Function BtlStyle(E : LongInt) : LongInt;
+Begin
+  Case E Of
+    0 : BtlStyle := HS_MUD;
+    1 : BtlStyle := HS_CLASSIC;
+    2 : BtlStyle := HS_MEDIEVAL;
+    3 : BtlStyle := HS_RENAIS;
+    4 : BtlStyle := HS_INDUS;
+  Else BtlStyle := HS_MODERN;
+  End;
+End;
+
+{ remparts et maisons de la ville assiegee, avec flammes si elle souffre }
+Procedure BtlCity(X, Gy, E, P, Burn, T : LongInt);
+Var K, St, Wc, Wc2 : LongInt;
+Begin
+  St := BtlStyle(E);
+  For K := 0 To 4 Do
+    SprDraw(DecorSprite(DC_HOUSE, St + 8 * Ord(K = 2) + 16 * K, 2), X - 34 + K * 20, Gy - 34 - (K Mod 2) * 6, TeamT[P]);
+  If E >= 4 Then Begin Wc := Col(R_ROCK, 3); Wc2 := Col(R_ROCK, 5); End Else Begin Wc := Col(R_ROCK, 4); Wc2 := Col(R_ROCK, 6); End;
+  Rect(X - 56, Gy - 30, X + 70, Gy, Wc);
+  Rect(X - 56, Gy - 30, X + 70, Gy - 28, Wc2);
+  For K := 0 To 12 Do Rect(X - 56 + K * 10, Gy - 36, X - 51 + K * 10, Gy - 30, Wc);
+  { tours }
+  Rect(X - 64, Gy - 48, X - 44, Gy, Wc2); Rect(X - 64, Gy - 48, X - 44, Gy - 46, Col(R_ROCK, 7));
+  For K := 0 To 2 Do Rect(X - 64 + K * 8, Gy - 54, X - 60 + K * 8, Gy - 48, Wc2);
+  Rect(X - 56, Gy - 38, X - 52, Gy - 30, C_BLACK);
+  Rect(X + 46, Gy - 46, X + 64, Gy, Wc2);
+  For K := 0 To 2 Do Rect(X + 46 + K * 7, Gy - 52, X + 49 + K * 7, Gy - 46, Wc2);
+  { porte }
+  Rect(X - 12, Gy - 18, X + 8, Gy, Col(R_WOOD, 1)); Disc(X - 2, Gy - 18, 10, Col(R_WOOD, 1));
+  Rect(X - 12, Gy - 30, X + 8, Gy - 26, Wc);
+  { banniere }
+  Line(X + 55, Gy - 52, X + 55, Gy - 68, Col(R_WOOD, 2));
+  Rect(X + 56, Gy - 68, X + 66, Gy - 62, TeamT[P, Col(R_TEAM1, 4)]);
+  If Burn <> 0 Then
+  Begin
+    For K := 0 To 3 Do
+    Begin
+      Disc(X - 40 + K * 30, Gy - 34 - (T + K * 3) Mod 6, 4, Col(R_ORANGE, 6));
+      Disc(X - 40 + K * 30, Gy - 37 - (T + K * 3) Mod 6, 2, Col(R_GOLD, 7));
+      Disc(X - 38 + K * 30, Gy - 46 - (T * 2 + K * 5) Mod 18, 5, Col(R_GRAY, 3 + K Mod 3));
+    End;
+  End;
+End;
+
+{ etincelles, poussiere et fumee de la melee autour de (X, Y) }
+Procedure BtlClash(X, Y, T, Guns : LongInt);
+Var K, Px, Py : LongInt;
+Begin
+  For K := 0 To 5 Do
+  Begin
+    Px := X + ((T * 7 + K * 13) Mod 36) - 18;
+    Py := Y - 10 - ((T * 5 + K * 11) Mod 34);
+    If K Mod 2 = 0 Then Disc(Px, Py, 1 + K Mod 3, Col(R_GOLD, 7)) Else Pix(Px, Py, C_WHITE);
+  End;
+  Oval(X - 10, Y - 2, 18 + T Mod 6, 5, Col(R_DIRT, 5));
+  Oval(X + 12, Y - 4, 12 + T Mod 4, 4, Col(R_DIRT, 6));
+  If Guns <> 0 Then
+    For K := 0 To 2 Do Disc(X - 20 + K * 20, Y - 30 - (T * 3 + K * 7) Mod 20, 5 + (T + K) Mod 4, Col(R_GRAY, 5 + K Mod 2));
+End;
+
+Procedure BtlNext;
+Var J : LongInt;
+Begin
+  If BtlN <= 0 Then Exit;
+  BtlCur := BtlQ[0];
+  For J := 0 To BtlN - 2 Do BtlQ[J] := BtlQ[J + 1];
+  Dec(BtlN);
+  OpenDlg(DK_BATTLE);
+  BtlT0 := Tick; BtlSnd := 0;
+End;
+
+Procedure DrawBattle;
+Var X0, Y0, W, H, T, Ax, Dx, Fa, Fd, S, Gy, Za, Zd, Hp, V, Mid, Guns, K, Px, Py : LongInt;
+  ADead, DDead, Naval : Boolean; St : String;
+Begin
+  DlgFrame('Combat', 340, 296);
+  X0 := DlgX + 20; Y0 := DlgY + 30; W := 300; H := 160;
+  T := Tick - BtlT0;
+  If T < 0 Then T := 0;
+  If BtlKeep <> 0 Then T := T Mod 72;
+  If BtlFige > 0 Then T := BtlFige;
+  If (T >= 14) And (BtlSnd = 0) Then
+  Begin
+    BtlSnd := 1;
+    If (BtlCur.Sea <> 0) Or (UnitEra(BtlCur.AT) >= 4) Then PlaySnd(SN_CANNON)
+    Else If UnitEra(BtlCur.AT) >= 3 Then PlaySnd(SN_GUN)
+    Else If BtlCur.Rng <> 0 Then PlaySnd(SN_ARROW)
+    Else If UClass[BtlCur.AT] = UC_MOUNTED Then PlaySnd(SN_HORSE)
+    Else PlaySnd(SN_SWORD);
+  End;
+  Naval := (BtlCur.Ter = BT_SEA) Or (BtlCur.Sea <> 0);
+  If Naval Then Gy := Y0 + 128 Else Gy := Y0 + 136;
+  SetClip(X0, Y0, X0 + W - 1, Y0 + H - 1);
+  If Naval And (BtlCur.Cn < 0) Then BtlBack(X0, Y0, W, H, BT_SEA, T) Else BtlBack(X0, Y0, W, H, BtlCur.Ter, T);
+  ADead := (BtlCur.AH1 = 0) And (T >= 34);
+  DDead := (BtlCur.Cn < 0) And (BtlCur.DH1 = 0) And (T >= 34);
+  Guns := Ord(UnitEra(BtlCur.AT) >= 3);
+  { ville assiegee }
+  If BtlCur.Cn >= 0 Then BtlCity(X0 + 222, Gy, BtlCur.Era, BtlCur.DO, Ord((T >= 18) And (BtlCur.CH1 < BtlCur.CH0)), T);
+  { positions et images }
+  Ax := X0 + 70; Dx := X0 + 228;
+  If (BtlCur.Rng = 0) And (BtlCur.Cn < 0) Then Ax := Ax + MinI(T, 14) * 4
+  Else If BtlCur.Rng = 0 Then Ax := Ax + MinI(T, 14) * 3;
+  If T < 14 Then Fa := (T Div 3) Mod 4
+  Else If T < 34 Then Begin If (T Div 3) Mod 2 = 0 Then Fa := 4 Else Fa := 1; End
+  Else Fa := 0;
+  If (BtlCur.Rng <> 0) And (T >= 14) Then Begin If T < 22 Then Fa := 4 Else Fa := 0; End;
+  If (T >= 14) And (T < 34) And (BtlCur.Rng = 0) Then Begin If (T Div 3) Mod 2 = 1 Then Fd := 4 Else Fd := 2; End Else Fd := 0;
+  If Naval Then
+  Begin
+    Fa := (T Div 3) Mod 4; Fd := (T Div 3 + 2) Mod 4;
+    If (T >= 14) And (T < 30) And ((T Div 4) Mod 2 = 0) Then Fa := 4;
+    If (T >= 18) And (T < 32) And ((T Div 4) Mod 2 = 1) And (BtlCur.Cn < 0) Then Fd := 4;
+  End;
+  If Naval Then Za := NZOOM Else Za := NZOOM + 1;
+  Zd := Za;
+  If (BtlCur.Cn < 0) And TypeNaval(BtlCur.DT) Then Zd := NZOOM;
+  { defenseur (sur terre, une seconde ligne plus petite en arriere) }
+  If (BtlCur.Cn < 0) And Not (DDead And (T >= 46)) Then
+  Begin
+    If Not Naval And Not DDead Then
+    Begin
+      S := UnitSprite(UFig[BtlCur.DT], (Fd + 1) Mod 4, NZOOM, 1);
+      SprDraw2(S, Dx + 40, Gy - 18, TeamT[BtlCur.DO], FogT);
+    End;
+    S := UnitSprite(UFig[BtlCur.DT], Fd, Zd, 1);
+    If DDead Then SprDraw2(S, Dx, Gy + Ord(Naval) * ((T Div 5) Mod 2), TeamT[BtlCur.DO], FogT)
+    Else SprDraw(S, Dx, Gy + Ord(Naval) * ((T Div 5) Mod 2), TeamT[BtlCur.DO]);
+  End;
+  { assaillant (et sa seconde ligne) }
+  If Not (ADead And (T >= 46)) Then
+  Begin
+    If Not Naval And Not ADead Then
+    Begin
+      S := UnitSprite(UFig[BtlCur.AT], (Fa + 2) Mod 4, NZOOM, 0);
+      SprDraw2(S, Ax - 44, Gy - 18, TeamT[BtlCur.AO], FogT);
+    End;
+    S := UnitSprite(UFig[BtlCur.AT], Fa, Za, 0);
+    If ADead Then SprDraw2(S, Ax, Gy + Ord(Naval) * ((T Div 5 + 1) Mod 2), TeamT[BtlCur.AO], FogT)
+    Else SprDraw(S, Ax, Gy + Ord(Naval) * ((T Div 5 + 1) Mod 2), TeamT[BtlCur.AO]);
+  End;
+  { projectiles du tir }
+  If ((BtlCur.Rng <> 0) Or Naval) And (T >= 14) And (T < 30) Then
+  Begin
+    V := (T - 14) * 100 Div 16;
+    Px := Ax + 30 + (Dx - Ax - 50) * V Div 100;
+    Py := Gy - 40 - (V * (100 - V)) Div 60;
+    If Guns <> 0 Then
+    Begin
+      Disc(Px, Py, 2, C_BLACK);
+      If T < 18 Then Begin Disc(Ax + 34, Gy - 30, 6, Col(R_GRAY, 6)); Disc(Ax + 38, Gy - 30, 3, Col(R_GOLD, 7)); End;
+    End
+    Else
+      For K := 0 To 2 Do Line(Px - 6 + K * 5, Py + K * 3, Px + K * 5, Py - 2 + K * 3, Col(R_WOOD, 2));
+  End;
+  { melee : etincelles et poussiere }
+  Mid := (Ax + Dx) Div 2;
+  If BtlCur.Cn >= 0 Then Mid := X0 + 160;
+  If (T >= 14) And (T < 36) And (BtlCur.Rng = 0) And Not Naval Then BtlClash(Mid, Gy, T, Guns);
+  If (T >= 22) And (T < 40) And ((BtlCur.Rng <> 0) Or Naval) Then
+  Begin
+    If BtlCur.Cn >= 0 Then Px := X0 + 200 Else Px := Dx;
+    Disc(Px, Gy - 24, 4 + (T - 22) Div 2, Col(R_ORANGE, 6));
+    Disc(Px, Gy - 24, 2 + (T - 22) Div 4, Col(R_GOLD, 7));
+    Disc(Px - 6, Gy - 36 - (T - 22), 6, Col(R_GRAY, 5));
+  End;
+  { le vaincu disparait dans la fumee }
+  If (T >= 34) And (ADead Or DDead) Then
+  Begin
+    If ADead Then Px := Ax Else Px := Dx;
+    For K := 0 To 3 Do
+      Disc(Px - 12 + K * 8, Gy - 10 - ((T - 34) * (2 + K Mod 2)) Mod 50, 6 + K Mod 3, Col(R_GRAY, 4 + K Mod 3));
+  End;
+  NoClip;
+  Bevel(X0 - 1, Y0 - 1, X0 + W, Y0 + H, C_DGRAY, C_WHITE);
+  { camps et barres de vie }
+  V := Clamp(T - 14, 0, 20);
+  DTxB(20, 196, Fit(UName[BtlCur.AT], 18), C_TEXT);
+  DTx(20, 212, Fit(PlName(BtlCur.AO), 18), C_TEXT);
+  Hp := BtlCur.AH0 + (BtlCur.AH1 - BtlCur.AH0) * V Div 20;
+  VBar(20, 232, 140, Hp, 100, C_GREEN);
+  If BtlCur.Cn >= 0 Then
+  Begin
+    DTxR(320, 196, Fit(C^[BtlCur.Cn].Name, 18), C_TEXT);
+    Hp := BtlCur.CH0 + (BtlCur.CH1 - BtlCur.CH0) * V Div 20;
+    VBar(180, 232, 140, Hp, CityMaxHP(BtlCur.Cn), C_RED);
+  End
+  Else
+  Begin
+    DTxR(320, 196, Fit(UName[BtlCur.DT], 18), C_TEXT);
+    Hp := BtlCur.DH0 + (BtlCur.DH1 - BtlCur.DH0) * V Div 20;
+    VBar(180, 232, 140, Hp, 100, C_GREEN);
+  End;
+  DTxR(320, 212, Fit(PlName(BtlCur.DO), 18), C_TEXT);
+  If T >= 34 Then
+  Begin
+    Case BtlCur.Res Of
+      1 : If BtlCur.AO = HumanP Then St := 'Victoire : l''ennemi est d'#130'truit !' Else St := 'Votre unit'#130' est d'#130'truite.';
+      2 : If BtlCur.AO = HumanP Then St := 'D'#130'faite : votre unit'#130' est d'#130'truite.' Else St := 'Victoire : l''assaillant est repouss'#130' !';
+      3 : If BtlCur.AO = HumanP Then St := 'La ville est prise !' Else St := 'Votre ville est tomb'#130'e !';
+    Else
+      St := 'Les deux camps survivent (-' + IStr(BtlCur.Dmg1) + ' / -' + IStr(BtlCur.Dmg2) + ').';
+    End;
+    DTxC(170, 244, St, C_TITLE);
+  End;
+  DBtn(DlgW - 110, DlgH - 30, DlgW - 14, DlgH - 8, 'Continuer', B_OK, True);
+End;
+
+Procedure NoteBook(Title : String; W, H, NT, Cur : LongInt);
+Var K, Y, X1, Y1, X2, Y2, Tc : LongInt;
+Begin
+  DlgFrame(Title, W, H);
+  X1 := 14; Y1 := 30; X2 := W - 104; Y2 := H - 46;
+  { pages empilees, page courante }
+  Rect(DlgX + X1 + 5, DlgY + Y1 + 5, DlgX + X2 + 5, DlgY + Y2 + 5, C_DGRAY);
+  Rect(DlgX + X1 + 3, DlgY + Y1 + 3, DlgX + X2 + 3, DlgY + Y2 + 3, C_WHITE);
+  Frame2(DlgX + X1 + 3, DlgY + Y1 + 3, DlgX + X2 + 3, DlgY + Y2 + 3, C_DGRAY);
+  Rect(DlgX + X1, DlgY + Y1, DlgX + X2, DlgY + Y2, C_PAPER);
+  Frame2(DlgX + X1, DlgY + Y1, DlgX + X2, DlgY + Y2, C_BLACK);
+  { onglets a droite }
+  For K := 0 To NT - 1 Do
+  Begin
+    Y := Y1 + 6 + K * 26;
+    If K = Cur Then
+    Begin
+      Rect(DlgX + X2 - 1, DlgY + Y, DlgX + W - 14, DlgY + Y + 22, C_PAPER);
+      Line(DlgX + X2, DlgY + Y, DlgX + W - 14, DlgY + Y, C_BLACK);
+      Line(DlgX + X2, DlgY + Y + 22, DlgX + W - 14, DlgY + Y + 22, C_BLACK);
+      Line(DlgX + W - 14, DlgY + Y, DlgX + W - 14, DlgY + Y + 22, C_BLACK);
+      Tc := C_TITLE;
+    End
+    Else
+    Begin
+      Rect(DlgX + X2 + 4, DlgY + Y, DlgX + W - 16, DlgY + Y + 22, C_LGRAY);
+      Bevel(DlgX + X2 + 4, DlgY + Y, DlgX + W - 16, DlgY + Y + 22, C_WHITE, C_DGRAY);
+      Tc := C_TEXT;
+    End;
+    DTx(X2 + 9, Y + 4, Fit(NbTab[K], 10), Tc);
+    BtAdd(X2 + 2, Y, W - 14, Y + 22, B3_TAB + K);
+  End;
+  { reliure a spirale }
+  For Y := Y1 + 10 To Y2 - 6 Do
+    If (Y - Y1 - 10) Mod 16 = 0 Then
+    Begin
+      Rect(DlgX + X1 + 7, DlgY + Y + 1, DlgX + X1 + 10, DlgY + Y + 4, C_DGRAY);
+      Oval(DlgX + X1 + 1, DlgY + Y + 2, 8, 4, C_GRAY);
+      Oval(DlgX + X1 + 1, DlgY + Y + 2, 6, 2, C_LGRAY);
+      Line(DlgX + X1 - 7, DlgY + Y + 3, DlgX + X1 + 8, DlgY + Y + 1, C_BLACK);
+    End;
+  { pages }
+  If NT > 1 Then
+  Begin
+    DTxR(X2 - 66, Y2 - 21, 'Page ' + IStr(Cur + 1) + ' sur ' + IStr(NT), C_DIM);
+    DBtn(X2 - 60, Y2 - 24, X2 - 36, Y2 - 4, '<', B3_PGPREV, Cur > 0);
+    DBtn(X2 - 30, Y2 - 24, X2 - 6, Y2 - 4, '>', B3_PGNEXT, Cur < NT - 1);
+  End;
+End;
+
+{ case a cocher dessinee (sans bouton) }
+Procedure TickBox(X, Y : LongInt; On, Avail : Boolean);
+Var Fc : LongInt;
+Begin
+  If Avail Then Fc := C_WHITE Else Fc := C_LGRAY;
+  Rect(DlgX + X, DlgY + Y, DlgX + X + 12, DlgY + Y + 12, Fc);
+  Bevel(DlgX + X, DlgY + Y, DlgX + X + 12, DlgY + Y + 12, C_DGRAY, C_WHITE);
+  If On Then
+  Begin
+    ThickLine(DlgX + X + 2, DlgY + Y + 6, DlgX + X + 5, DlgY + Y + 10, 2, C_GREEN);
+    ThickLine(DlgX + X + 5, DlgY + Y + 10, DlgX + X + 11, DlgY + Y + 2, 2, C_GREEN);
+  End;
+End;
+
+{ emblemes des branches de politiques (dessin original) }
+Procedure BranchIcon(X, Y, B : LongInt);
+Var K, Cx, Cy : LongInt;
+Begin
+  Cx := DlgX + X + 18; Cy := DlgY + Y + 18;
+  Disc(Cx, Cy, 18, Col(R_GOLD, 3));
+  Disc(Cx, Cy, 16, Col(R_GOLD, 6));
+  Case B Of
+    BR_TRAD :
+      Begin
+        { couronne }
+        Rect(Cx - 10, Cy + 2, Cx + 10, Cy + 7, Col(R_RED, 4));
+        For K := 0 To 2 Do Tri2(Cx - 10 + K * 10, Cy + 2, Cx - 4 + K * 10, Cy + 2, Cx - 7 + K * 10 + 3, Cy - 9, Col(R_RED, 4));
+      End;
+    BR_LIB :
+      Begin
+        { flambeau }
+        Rect(Cx - 2, Cy - 2, Cx + 2, Cy + 11, Col(R_WOOD, 4));
+        Disc(Cx, Cy - 6, 5, Col(R_ORANGE, 6)); Disc(Cx, Cy - 8, 3, Col(R_GOLD, 7));
+      End;
+    BR_HON :
+      Begin
+        { epees croisees }
+        ThickLine(Cx - 9, Cy - 9, Cx + 9, Cy + 9, 2, Col(R_STEEL, 6));
+        ThickLine(Cx + 9, Cy - 9, Cx - 9, Cy + 9, 2, Col(R_STEEL, 6));
+        Rect(Cx - 11, Cy + 7, Cx - 7, Cy + 11, Col(R_WOOD, 3)); Rect(Cx + 7, Cy + 7, Cx + 11, Cy + 11, Col(R_WOOD, 3));
+      End;
+    BR_PIETY :
+      Begin
+        { lampe et flamme }
+        Oval(Cx, Cy + 5, 9, 4, Col(R_WOOD, 4));
+        Disc(Cx, Cy - 3, 4, Col(R_ORANGE, 6)); Disc(Cx, Cy - 6, 2, Col(R_GOLD, 7));
+      End;
+    BR_PATRON :
+      Begin
+        { deux mains : poignee }
+        Oval(Cx - 5, Cy, 7, 5, Col(R_SKIN, 5)); Oval(Cx + 5, Cy, 7, 5, Col(R_SKIN, 4));
+      End;
+    BR_AESTH :
+      Begin
+        { masque de theatre }
+        Disc(Cx, Cy, 9, Col(R_WHITE, 7));
+        Disc(Cx - 4, Cy - 2, 2, C_BLACK); Disc(Cx + 4, Cy - 2, 2, C_BLACK);
+        Line(Cx - 4, Cy + 4, Cx + 4, Cy + 4, C_BLACK); Pix(Cx - 5, Cy + 3, C_BLACK); Pix(Cx + 5, Cy + 3, C_BLACK);
+      End;
+    BR_COMM :
+      Begin
+        { pieces d'or empilees }
+        For K := 0 To 3 Do Oval(Cx, Cy + 7 - K * 4, 8, 3, Col(R_GOLD, 4 + K Mod 2));
+      End;
+    BR_EXPLO :
+      Begin
+        { rose des vents }
+        Tri2(Cx, Cy - 12, Cx - 3, Cy, Cx + 3, Cy, Col(R_RED, 4));
+        Tri2(Cx, Cy + 12, Cx - 3, Cy, Cx + 3, Cy, Col(R_BLUE, 3));
+        Tri2(Cx - 12, Cy, Cx, Cy - 3, Cx, Cy + 3, Col(R_BLUE, 3));
+        Tri2(Cx + 12, Cy, Cx, Cy - 3, Cx, Cy + 3, Col(R_BLUE, 3));
+      End;
+  Else
+    Begin
+      { atome }
+      Disc(Cx, Cy, 3, Col(R_RED, 5));
+      Ring(Cx, Cy, 11, Col(R_BLUE, 3));
+      Oval(Cx, Cy, 11, 4, Col(R_BLUE, 4)); Oval(Cx, Cy, 9, 2, Col(R_GOLD, 6));
+      Disc(Cx, Cy, 3, Col(R_RED, 5));
+    End;
+  End;
+End;
+
+{ ---- carnet des politiques sociales ---- }
+
+Procedure DrawPolicy;
+Var P, B, K, N, Y, Cst, Tc, Lv, Sel : LongInt; Av, Hv : Boolean; S : String;
+Begin
+  P := HumanP;
+  For K := 0 To NBR - 1 Do NbTab[K] := BrName[K];
+  NbTab[NBR] := 'Id'#130'ologie';
+  If DlgPage > NBR Then DlgPage := 0;
+  NoteBook('Politiques sociales', 620, 404, NBR + 1, DlgPage);
+  Cst := PolicyCostOf(P);
+  S := 'Culture : ' + IStr(Pl3[P].CultPool) + ' / ' + IStr(Cst) + ' (+' + IStr(Pl[P].CultRate) + ' par tour)';
+  If Pl3[P].CultPool >= Cst Then Tc := C_GREEN Else Tc := C_DIM;
+  B := DlgPage;
+  Sel := NbSel;
+  If B < NBR Then
+  Begin
+    BranchIcon(30, 36, B);
+    DTxB(74, 36, BrName[B], C_TITLE);
+    DTxR(500, 36, IStr(BranchCount(P, B)) + ' / 7', C_DIM);
+    If Pl[P].Era < BrEra[B] Then DTx(74, 54, 'Disponible '#133' l'''#138're : ' + EraName[BrEra[B]], C_RED)
+    Else K := Wrap(74, 54, 53, 2, BrText[B], C_TEXT);
+    DTx(30, 88, S, Tc);
+    If (Sel < B * NPB) Or (Sel >= B * NPB + NPB) Then Sel := -1;
+    For K := 0 To NPB - 1 Do
+    Begin
+      N := B * NPB + K;
+      Y := 108 + K * 32;
+      Av := PolAvail(P, N);
+      Hv := PolHas(P, N);
+      If N = Sel Then Rect(DlgX + 26, DlgY + Y - 2, DlgX + 512, DlgY + Y + 29, C_SEL);
+      TickBox(30, Y + 2, Hv, Av);
+      If Hv Then Tc := C_GREEN Else If Av Then Tc := C_TEXT Else Tc := C_DIM;
+      If K = 0 Then S := ' (ouverture)' Else If K = 6 Then S := ' (ach'#138'vement)' Else S := '';
+      DTxB(50, Y - 1, PolName[N] + S, Tc);
+      DTx(50, Y + 13, Fit(PolText[N], 58), C_DIM);
+      If K < 6 Then BtAdd(26, Y - 2, 512, Y + 29, B3_ITEM + N);
+    End;
+    DBtn(30, 334, 200, 354, '~Adopter', B3_ACT + 10, (Sel >= 0) And PolAvail(P, Sel) And (Pl3[P].CultPool >= Cst));
+  End
+  Else
+  Begin
+    { ideologie }
+    BranchIcon(30, 36, 9);
+    DTxB(74, 36, 'Id'#130'ologie', C_TITLE);
+    DTx(74, 54, S, Tc);
+    If Pl3[P].Ideo < 0 Then
+    Begin
+      If IdeoReady(P) Then
+      Begin
+        K := Wrap(30, 84, 58, 2, 'Votre civilisation entre dans l'''#138're industrielle : choisissez une id'#130'ologie. Ce choix est d'#130'finitif.', C_TEXT);
+        For K := 0 To NIDEO - 1 Do
+        Begin
+          Y := 126 + K * 64;
+          DBtn(30, Y, 180, Y + 26, IdeoName[K], B3_ACT + K, True);
+          N := Wrap(190, Y, 38, 3, IdeoText[K], C_DIM);
+        End;
+      End
+      Else K := Wrap(30, 84, 58, 4, 'Les id'#130'ologies (D'#130'mocratie, Ordre, Autocratie) s''ouvrent '#133' l'''#138're industrielle. Chacune a douze principes en trois niveaux, pay'#130's avec la culture comme les politiques.', C_TEXT);
+    End
+    Else
+    Begin
+      DTxB(200, 36, IdeoName[Pl3[P].Ideo], C_TEXT);
+      If IdeoUnh[P] > 0 Then DTx(300, 36, 'pression : -' + IStr(IdeoUnh[P]) + ' bonheur', C_RED);
+      If (Sel < 0) Or (Sel >= NTEN) Then Sel := -1;
+      Lv := 0;
+      For K := 0 To NTEN - 1 Do
+      Begin
+        N := Pl3[P].Ideo * NTEN + K;
+        Y := 80 + K * 20 + (TenLvl[K] - 1) * 8;
+        If TenLvl[K] <> Lv Then
+        Begin
+          Lv := TenLvl[K];
+          DTx(26, Y, 'N' + IStr(Lv), C_DIM);
+        End;
+        Av := TenAvail(P, K);
+        Hv := ((Pl3[P].TenB Shr K) And 1) <> 0;
+        If K = Sel Then Rect(DlgX + 50, DlgY + Y - 2, DlgX + 296, DlgY + Y + 17, C_SEL);
+        TickBox(54, Y + 2, Hv, Av);
+        If Hv Then Tc := C_GREEN Else If Av Then Tc := C_TEXT Else Tc := C_DIM;
+        DTx(72, Y, Fit(TenName[N], 28), Tc);
+        BtAdd(50, Y - 2, 296, Y + 17, B3_ITEM + 100 + K);
+      End;
+      { fiche du principe choisi }
+      Sunken(306, 80, 510, 326, C_WHITE);
+      If Sel >= 0 Then
+      Begin
+        N := Pl3[P].Ideo * NTEN + Sel;
+        K := Wrap(312, 86, 24, 2, TenName[N], C_TITLE);
+        DTx(312, 122, 'Niveau ' + IStr(TenLvl[Sel]), C_DIM);
+        K := Wrap(312, 144, 24, 5, TenText[N], C_TEXT);
+        If TenLvl[Sel] > 1 Then
+          K := Wrap(312, 240, 24, 4, 'Il faut plus de principes du niveau ' + IStr(TenLvl[Sel] - 1) + ' que de ce niveau.', C_DIM);
+      End
+      Else K := Wrap(312, 86, 24, 6, 'Choisissez un principe dans la liste pour en lire l''effet.', C_DIM);
+      DBtn(30, 334, 200, 354, '~Adopter', B3_ACT + 11, (Sel >= 0) And TenAvail(P, Sel) And (Pl3[P].CultPool >= Cst));
+    End;
+  End;
+  DBtn(DlgW - 100, DlgH - 34, DlgW - 14, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+Procedure ClickPolicy(B : LongInt);
+Var P, N : LongInt;
+Begin
+  P := HumanP;
+  If (B >= B3_TAB) And (B < B3_TAB + 12) Then Begin DlgPage := B - B3_TAB; NbSel := -1; End
+  Else If B = B3_PGPREV Then Begin DlgPage := MaxI(0, DlgPage - 1); NbSel := -1; End
+  Else If B = B3_PGNEXT Then Begin DlgPage := MinI(NBR, DlgPage + 1); NbSel := -1; End
+  Else If (B >= B3_ACT) And (B < B3_ACT + NIDEO) Then
+  Begin
+    If IdeoReady(P) And (Pl3[P].Ideo < 0) Then ChooseIdeo(P, B - B3_ACT);
+    NbSel := -1;
+    PlaySnd(SN_TECH);
+  End
+  Else If (B >= B3_ITEM) And (B < B3_ITEM + 200) Then
+  Begin
+    N := B - B3_ITEM;
+    If N >= 100 Then NbSel := N - 100 Else NbSel := N;
+    PlaySnd(SN_CLICK);
+  End
+  Else If (B = B3_ACT + 10) Or (B = B3_ACT + 11) Then
+  Begin
+    If Pl3[P].CultPool < PolicyCostOf(P) Then
+    Begin
+      Status('Pas assez de culture : il faut ' + IStr(PolicyCostOf(P)) + ' points.');
+      PlaySnd(SN_ERR);
+      Exit;
+    End;
+    N := NbSel;
+    If N < 0 Then Exit;
+    If B = B3_ACT + 11 Then
+    Begin
+      If TenAvail(P, N) Then AdoptTenet(P, N, True) Else Exit;
+      Status('Principe adopt'#130' : ' + TenName[Pl3[P].Ideo * NTEN + N] + '.');
+    End
+    Else
+    Begin
+      If PolAvail(P, N) Then AdoptPolicy(P, N, True) Else Exit;
+      Status('Politique adopt'#130'e : ' + PolName[N] + '.');
+    End;
+    NbSel := -1;
+    PlaySnd(SN_POLICY);
+    BgDirty := True;
+  End;
+End;
+
+{ ---- religions du monde ---- }
+
+Function RelColor(N : LongInt) : LongInt;
+Begin
+  Case N Mod 12 Of
+    0 : RelColor := R_BLUE;
+    1 : RelColor := R_GREEN;
+    2 : RelColor := R_ORANGE;
+    3 : RelColor := R_RED;
+    4 : RelColor := R_PURPLE;
+    5 : RelColor := R_CYAN;
+    6 : RelColor := R_GOLD;
+    7 : RelColor := R_PINK;
+    8 : RelColor := R_ROOF;
+    9 : RelColor := R_GRASS;
+    10 : RelColor := R_STEEL;
+  Else RelColor := R_WOOD;
+  End;
+End;
+
+{ embleme abstrait et original d'une religion (N : nom 0..11) : disque de
+  couleur propre, et un motif parmi quatre (perles en couronne, rayons,
+  double croissant, etoile de triangles), coeur dore }
+Procedure RelSymbol(Cx, Cy, R, N : LongInt);
+Var K, Np, Rm, A, X, Y, X2, Y2 : LongInt;
+Begin
+  Rm := RelColor(N);
+  Disc(Cx, Cy, R, Col(Rm, 1));
+  Disc(Cx, Cy, R - 2, Col(Rm, 4));
+  Np := 3 + (N * 7) Mod 5;
+  Case N Mod 4 Of
+    0 :
+      For K := 0 To Np - 1 Do
+      Begin
+        A := K * 1024 Div Np + 768;
+        Disc(Cx + ICos(A) * (R - 5) Div 16384, Cy + ISin(A) * (R - 5) Div 16384, MaxI(1, R Div 5), Col(R_WHITE, 7));
+      End;
+    1 :
+      For K := 0 To Np - 1 Do
+      Begin
+        A := K * 1024 Div Np + 768;
+        ThickLine(Cx, Cy, Cx + ICos(A) * (R - 4) Div 16384, Cy + ISin(A) * (R - 4) Div 16384, 2, Col(R_WHITE, 7));
+      End;
+    2 :
+      Begin
+        Disc(Cx - R Div 5, Cy, R * 3 Div 5, Col(R_WHITE, 7));
+        Disc(Cx + R Div 8, Cy - R Div 8, R Div 2, Col(Rm, 4));
+        Disc(Cx + R Div 2, Cy - R Div 3, MaxI(1, R Div 6), Col(R_WHITE, 7));
+      End;
+  Else
+    For K := 0 To Np - 1 Do
+    Begin
+      A := K * 1024 Div Np + 768;
+      X := Cx + ICos(A) * (R - 4) Div 16384; Y := Cy + ISin(A) * (R - 4) Div 16384;
+      X2 := Cx + ICos(A + 512 Div Np) * (R Div 3) Div 16384; Y2 := Cy + ISin(A + 512 Div Np) * (R Div 3) Div 16384;
+      Tri2(Cx, Cy, X, Y, X2, Y2, Col(R_WHITE, 7));
+    End;
+  End;
+  If N Mod 4 <> 2 Then
+  Begin
+    If (N Div 4) Mod 2 = 0 Then Disc(Cx, Cy, MaxI(2, R Div 4), Col(R_GOLD, 6))
+    Else Ring(Cx, Cy, MaxI(2, R Div 3), Col(R_GOLD, 6));
+  End;
+  Ring(Cx, Cy, R, C_BLACK);
+End;
+
+{ ville du joueur ou acheter avec la foi }
+Function FaithCity : LongInt;
+Var R, K, Cn : LongInt;
+Begin
+  FaithCity := -1;
+  R := PlayerRel(HumanP);
+  If R < 0 Then Exit;
+  Cn := SelC;
+  If (Cn >= 0) And (Cn < NC) Then
+    If (C^[Cn].Alive <> 0) And (C^[Cn].Own = HumanP) And (CityRel(Cn) = R) Then
+    Begin
+      FaithCity := Cn;
+      Exit;
+    End;
+  For K := 0 To NC - 1 Do
+    If (C^[K].Alive <> 0) And (C^[K].Own = HumanP) And (CityRel(K) = R) Then
+    Begin
+      FaithCity := K;
+      Exit;
+    End;
+End;
+
+Procedure DrawRelig;
+Var P, R, K, Y, N, Cn, Fc : LongInt; S : String;
+Begin
+  P := HumanP;
+  DlgFrame('Religions du monde', 620, 404);
+  Sunken(12, 30, DlgW - 14, 104, C_PAPER);
+  DTxB(20, 34, 'Foi : ' + IStr(Pl[P].Faith) + ' (+' + IStr(Pl[P].FaithRate) + ' par tour)', C_TEXT);
+  If Pl3[P].Pantheon >= 0 Then S := 'Panth'#130'on : ' + BelName[Pl3[P].Pantheon]
+  Else S := 'Panth'#130'on : aucun (co'#150't ' + IStr(PantCost) + ' foi)';
+  DTx(20, 52, Fit(S, 38), C_TEXT);
+  If Pl3[P].FoundRel >= 0 Then S := 'Religion fond'#130'e : ' + RelName[Relg[Pl3[P].FoundRel].Name]
+  Else If NRelg >= MaxRelig Then S := 'Plus aucune religion '#133' fonder.'
+  Else If Pl3[P].Pantheon < 0 Then S := 'Proph'#138'te : un panth'#130'on d''abord.'
+  Else S := 'Proph'#138'te : ' + IStr(Pl[P].Faith) + ' / ' + IStr(ProphCost(P)) + ' foi';
+  DTx(20, 70, Fit(S, 38), C_DIM);
+  Fc := FaithCity;
+  If Fc >= 0 Then DTx(20, 86, Fit('Achats '#133' ' + C^[Fc].Name, 38), C_DIM)
+  Else DTx(20, 86, 'Achats : une ville de votre religion', C_DIM);
+  DBtn(334, 34, DlgW - 22, 54, 'Choisir un panth'#130'on...', B3_ACT,
+    (Pl3[P].Pantheon < 0) And (Pl[P].Faith >= PantCost) And (FreeBelief(BL_PANTH, 0) >= 0));
+  DBtn(334, 58, 466, 78, 'Missionn. ' + IStr(FaithUnitCost(P, U_MISSION)), B3_ACT + 1, (Fc >= 0) And (Pl[P].Faith >= FaithUnitCost(P, U_MISSION)));
+  DBtn(470, 58, DlgW - 22, 78, 'Inquisit. ' + IStr(FaithUnitCost(P, U_INQUIS)), B3_ACT + 2, (Fc >= 0) And (Pl[P].Faith >= FaithUnitCost(P, U_INQUIS)));
+  DBtn(334, 80, DlgW - 22, 100, 'Proph'#138'te illustre ' + IStr(FaithUnitCost(P, U_GREAT)), B3_ACT + 3, (Fc >= 0) And (Pl[P].Faith >= FaithUnitCost(P, U_GREAT)));
+  { liste des religions }
+  Sunken(12, 112, DlgW - 14, DlgH - 44, C_PAPER);
+  N := 0;
+  For R := 0 To NRELMAX - 1 Do
+  Begin
+    If Relg[R].Alive = 0 Then Continue;
+    Y := 116 + N * 30;
+    RelSymbol(DlgX + 30, DlgY + Y + 13, 13, Relg[R].Name);
+    DTxB(50, Y - 1, Fit(RelName[Relg[R].Name], 16), C_TITLE);
+    Cn := Relg[R].Holy;
+    S := PlName(Relg[R].Founder);
+    If (Cn >= 0) And (Cn < NC) Then
+      If C^[Cn].Alive <> 0 Then S := S + ', ' + C^[Cn].Name;
+    DTx(50, Y + 13, Fit(S, 24), C_DIM);
+    DTx(250, Y - 1, IStr(Relg[R].NCit) + Plur(Relg[R].NCit, ' ville', ' villes') + ', ' + IStr(Relg[R].NFol) + ' fid'#138'les', C_TEXT);
+    If Relg[R].Enh <> 0 Then DTxR(DlgW - 22, Y - 1, 'renforc'#130'e', C_DIM);
+    S := '';
+    For K := 0 To 3 Do
+      If Relg[R].Bel[K] >= 0 Then
+      Begin
+        If S <> '' Then S := S + ', ';
+        S := S + BelName[Relg[R].Bel[K]];
+      End;
+    DTx(250, Y + 13, Fit(S, 44), C_DIM);
+    Inc(N);
+  End;
+  { vos villes par religion majoritaire }
+  If (N > 0) And (N <= 7) Then
+  Begin
+    S := '';
+    For R := -1 To NRELMAX - 1 Do
+    Begin
+      K := 0;
+      For Cn := 0 To NC - 1 Do
+        If (C^[Cn].Alive <> 0) And (C^[Cn].Own = P) And (CityRel(Cn) = R) Then Inc(K);
+      If K = 0 Then Continue;
+      If S <> '' Then S := S + ', ';
+      If R < 0 Then S := S + 'sans religion ' + IStr(K)
+      Else S := S + RelName[Relg[R].Name] + ' ' + IStr(K);
+    End;
+    DTxB(18, DlgH - 66, 'Vos villes :', C_TEXT);
+    K := Wrap(122, DlgH - 66, 60, 1, S, C_TEXT);
+  End;
+  If N = 0 Then K := Wrap(24, 124, 70, 5, 'Aucune religion n''est encore fond'#130'e. La foi des sanctuaires et des temples donne d''abord un panth'#130'on, puis un proph'#138'te illustre qui fonde une religion dans une de vos villes.', C_DIM);
+  DBtn(DlgW - 100, DlgH - 34, DlgW - 14, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+Procedure ClickRelig(B : LongInt);
+Var Fc, K, Ty : LongInt;
+Begin
+  If B = B3_ACT Then
+  Begin
+    OpenDlg(DK_PANTH);
+    RfBf := -1;
+    Exit;
+  End;
+  If (B >= B3_ACT + 1) And (B <= B3_ACT + 3) Then
+  Begin
+    Fc := FaithCity;
+    If Fc < 0 Then Exit;
+    Case B - B3_ACT Of
+      1 : Ty := U_MISSION;
+      2 : Ty := U_INQUIS;
+    Else Ty := U_GREAT;
+    End;
+    K := FaithBuy(Fc, Ty);
+    If K >= 0 Then
+    Begin
+      If Ty = U_GREAT Then
+      Begin
+        U^[K].Lvl := Pl3[HumanP].GPBorn[GP_PROPH] And 7;
+        Inc(Pl3[HumanP].GPBorn[GP_PROPH]);
+      End;
+      Status(UnitTitle(K) + ' rejoint ' + C^[Fc].Name + '.');
+      PlaySnd(SN_BUILD);
+    End
+    Else PlaySnd(SN_ERR);
+  End;
+End;
+
+Procedure DrawPanth;
+Var B, N, Y : LongInt; Tk : Boolean;
+Begin
+  DlgFrame('Choisir un panth'#130'on', 620, 404);
+  DTx(16, 30, 'Une croyance n''appartient qu'''#133' une civilisation. Co'#150't : ' + IStr(PantCost) + ' foi.', C_TEXT);
+  Sunken(12, 50, DlgW - 14, DlgH - 44, C_PAPER);
+  N := 0;
+  For B := 0 To NBEL - 1 Do
+  Begin
+    If BelKind[B] <> BL_PANTH Then Continue;
+    Y := 53 + N * 22;
+    Tk := BelTaken(B);
+    If B = RfBf Then Rect(DlgX + 13, DlgY + Y - 1, DlgX + DlgW - 15, DlgY + Y + 19, C_SEL);
+    If Tk Then DTx(18, Y, Fit(BelName[B], 22), C_DIM) Else DTxB(18, Y, Fit(BelName[B], 22), C_TITLE);
+    DTx(202, Y, Fit(BelText[B], 50), C_DIM);
+    If Not Tk Then BtAdd(13, Y - 1, DlgW - 15, Y + 19, B3_ITEM + B);
+    Inc(N);
+  End;
+  DBtn(DlgW - 230, DlgH - 34, DlgW - 110, DlgH - 10, '~Adopter', B_OK, (RfBf >= 0) And (Pl[HumanP].Faith >= PantCost));
+  DBtn(DlgW - 100, DlgH - 34, DlgW - 14, DlgH - 10, 'Annuler', B_CANCEL, True);
+End;
+
+Procedure ClickPanth(B : LongInt);
+Begin
+  If (B >= B3_ITEM) And (B < B3_ITEM + NBEL) Then
+  Begin
+    RfBf := B - B3_ITEM;
+    PlaySnd(SN_CLICK);
+  End
+  Else If B = B_OK Then
+  Begin
+    If (RfBf >= 0) And (Pl3[HumanP].Pantheon < 0) And (Pl[HumanP].Faith >= PantCost) And Not BelTaken(RfBf) Then
+    Begin
+      AdoptPantheon(HumanP, RfBf);
+      Status('Panth'#130'on adopt'#130' : ' + BelName[RfBf] + '.');
+      PlaySnd(SN_RELIG);
+      BgDirty := True;
+    End;
+    CloseDlg;
+  End;
+End;
+
+{ fondation ou renforcement d'une religion par le prophete DlgArg }
+Procedure DrawRelFound;
+Var K, Y, N, Kd, X, Col0 : LongInt; Enh, Tk : Boolean;
+Begin
+  Enh := Pl3[HumanP].FoundRel >= 0;
+  If Enh Then DlgFrame('Renforcer la religion', 620, 404) Else DlgFrame('Fonder une religion', 620, 404);
+  If Not Enh Then
+  Begin
+    For K := 0 To NRELN - 1 Do
+    Begin
+      X := 14 + (K Mod 6) * 99; Y := 30 + (K Div 6) * 30;
+      Tk := RelNameTaken(K);
+      If K = RfName Then Rect(DlgX + X - 1, DlgY + Y - 1, DlgX + X + 96, DlgY + Y + 27, C_SEL);
+      RelSymbol(DlgX + X + 13, DlgY + Y + 13, 12, K);
+      If Tk Then DTx(X + 28, Y + 5, Fit(RelName[K], 8), C_DIM) Else DTx(X + 28, Y + 5, Fit(RelName[K], 8), C_TEXT);
+      If Not Tk Then BtAdd(X - 1, Y - 1, X + 96, Y + 27, B3_ACT + K);
+    End;
+    Y := 96;
+  End
+  Else
+  Begin
+    DTx(16, 30, Fit(RelName[Relg[Pl3[HumanP].FoundRel].Name] + ' : choisissez une croyance de fid'#138'le et un renforcement.', 74), C_TEXT);
+    Y := 54;
+  End;
+  For X := 0 To 1 Do
+  Begin
+    If Enh Then Kd := BL_FOLLOW + X Else Kd := BL_FOUND + X;
+    Col0 := 12 + X * 300;
+    Case Kd Of
+      BL_FOUND : DTxB(Col0 + 4, Y, 'Croyance fondatrice', C_TITLE);
+      BL_FOLLOW : DTxB(Col0 + 4, Y, 'Croyance de fid'#138'le', C_TITLE);
+    Else DTxB(Col0 + 4, Y, 'Renforcement', C_TITLE);
+    End;
+    Sunken(Col0, Y + 18, Col0 + 294, DlgH - 44, C_PAPER);
+    N := 0;
+    For K := 0 To NBEL - 1 Do
+    Begin
+      If BelKind[K] <> Kd Then Continue;
+      Tk := BelTaken(K);
+      If Enh Then Y := Y + 0;
+      If ((X = 0) And (K = RfBf)) Or ((X = 1) And (K = RfBo)) Then
+        Rect(DlgX + Col0 + 1, DlgY + Y + 20 + N * 29, DlgX + Col0 + 293, DlgY + Y + 47 + N * 29, C_SEL);
+      If Tk Then DTx(Col0 + 4, Y + 20 + N * 29, Fit(BelName[K], 36), C_DIM)
+      Else DTxB(Col0 + 4, Y + 20 + N * 29, Fit(BelName[K], 36), C_TEXT);
+      DTx(Col0 + 4, Y + 33 + N * 29, Fit(BelText[K], 36), C_DIM);
+      If Not Tk Then BtAdd(Col0 + 1, Y + 20 + N * 29, Col0 + 293, Y + 47 + N * 29, B3_ITEM + X * 100 + K);
+      Inc(N);
+    End;
+  End;
+  DBtn(DlgW - 230, DlgH - 34, DlgW - 110, DlgH - 10, '~Confirmer', B_OK, (RfBf >= 0) And (RfBo >= 0) And (Enh Or (RfName >= 0)));
+  DBtn(DlgW - 100, DlgH - 34, DlgW - 14, DlgH - 10, 'Annuler', B_CANCEL, True);
+  If Not Enh And (RfName < 0) Then DTx(16, DlgH - 30, 'Choisissez un nom, puis deux croyances.', C_DIM);
+End;
+
+Procedure ClickRelFound(B : LongInt);
+Var K, Cn, P : LongInt;
+Begin
+  P := HumanP;
+  If (B >= B3_ACT) And (B < B3_ACT + NRELN) Then RfName := B - B3_ACT
+  Else If (B >= B3_ITEM) And (B < B3_ITEM + 100) Then RfBf := B - B3_ITEM
+  Else If (B >= B3_ITEM + 100) And (B < B3_ITEM + 200) Then RfBo := B - B3_ITEM - 100
+  Else If B = B_OK Then
+  Begin
+    K := DlgArg;
+    If (K < 0) Or (K >= NU) Then Begin CloseDlg; Exit; End;
+    If (U^[K].Alive = 0) Or (U^[K].Typ <> U_GREAT) Then Begin CloseDlg; Exit; End;
+    If Pl3[P].FoundRel < 0 Then
+    Begin
+      Cn := CityNearTile(P, U^[K].Pos);
+      If (Cn >= 0) And (RfName >= 0) And (RfBf >= 0) And (RfBo >= 0) Then
+        If FoundRelig(P, Cn, RfName, RfBf, RfBo) >= 0 Then KillUnit(K);
+    End
+    Else If (RfBf >= 0) And (RfBo >= 0) Then
+    Begin
+      EnhanceRelig(P, RfBf, RfBo);
+      KillUnit(K);
+    End;
+    SelU := -1;
+    PlaySnd(SN_RELIG);
+    CloseDlg;
+    BgDirty := True;
+    Exit;
+  End;
+  PlaySnd(SN_CLICK);
+End;
+
+{ ---- personnages illustres ---- }
+
+Procedure DrawGreat;
+Var P, Ty, Y, K, N, Cs, Wh : LongInt;
+Begin
+  P := HumanP;
+  DlgFrame('Personnages illustres', 620, 404);
+  If (DlgSel < 0) Or (DlgSel >= NGP) Then DlgSel := 0;
+  Sunken(12, 30, 362, DlgH - 44, C_PAPER);
+  For Ty := 0 To NGP - 1 Do
+  Begin
+    Y := 34 + Ty * 36;
+    If Ty = DlgSel Then Rect(DlgX + 13, DlgY + Y - 2, DlgX + 361, DlgY + Y + 31, C_SEL);
+    DTxB(18, Y, GPName[Ty], C_TEXT);
+    If Ty = GP_PROPH Then
+    Begin
+      Cs := ProphCost(P);
+      VBar(18, Y + 19, 180, Pl[P].Faith, Cs, Col(R_GOLD, 5));
+      DTx(206, Y + 15, IStr(Pl[P].Faith) + ' / ' + IStr(Cs) + ' foi', C_DIM);
+    End
+    Else
+    Begin
+      Cs := GPCost(P, Ty);
+      VBar(18, Y + 19, 180, Pl[P].GPPts[Ty], Cs, Col(R_PURPLE, 5));
+      DTx(206, Y + 15, IStr(Pl[P].GPPts[Ty]) + ' / ' + IStr(Cs), C_DIM);
+    End;
+    DTxR(356, Y, IStr(Pl3[P].GPBorn[Ty]) + Plur(Pl3[P].GPBorn[Ty], ' n'#130, ' n'#130's'), C_DIM);
+    BtAdd(13, Y - 2, 361, Y + 31, B3_ITEM + Ty);
+  End;
+  Ty := DlgSel;
+  Wh := Ty * 8 + ((Pl3[P].GPBorn[Ty] + P * 3) And 7);
+  DrawPortrait(DlgX + 382, DlgY + 28, 200 + Wh, MO_NEUTRAL, 0);
+  DTxB(382, 288, Fit('Prochain : ' + GPWho[Wh], 28), C_TITLE);
+  K := Wrap(382, 306, 28, 4, GPText[Ty], C_TEXT);
+  N := 0;
+  For K := 0 To NU - 1 Do
+    If (U^[K].Alive <> 0) And (U^[K].Own = P) And (U^[K].Typ = U_GREAT) Then Inc(N);
+  DTx(16, DlgH - 30, 'En vie : ' + IStr(N) + '    Oeuvres : ' + IStr(GwTotal(P)) + '    Sites : ' + IStr(DigLeft), C_TEXT);
+  DBtn(DlgW - 100, DlgH - 34, DlgW - 14, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+{ annonce de la naissance d'un personnage illustre (unite DlgArg) }
+Procedure DrawGPNew;
+Var K, Ty, N : LongInt;
+Begin
+  K := DlgArg;
+  If (K < 0) Or (K >= NU) Then Begin DlgK := DK_NONE; Exit; End;
+  If (U^[K].Alive = 0) Or (U^[K].Typ <> U_GREAT) Then Begin DlgK := DK_NONE; Exit; End;
+  Ty := MaxI(0, MinI(NGP - 1, U^[K].Cargo));
+  DlgFrame('Un personnage illustre est n'#130, 560, 332);
+  DrawPortrait(DlgX + 12, DlgY + 30, 200 + Ty * 8 + (U^[K].Lvl And 7), MO_HAPPY, (Tick Div 4) Mod 2);
+  DTxB(248, 34, GPNameOf(K), C_TITLE);
+  DTx(248, 52, GPName[Ty], C_TEXT);
+  N := CityNearTile(U^[K].Own, U^[K].Pos);
+  If N >= 0 Then DTx(248, 70, Fit('N'#130' '#133' ' + C^[N].Name + ', ' + YearStr(Turn), 37), C_TEXT);
+  N := Wrap(248, 98, 37, 7, GPText[Ty], C_TEXT);
+  DBtn(248, DlgH - 66, 398, DlgH - 42, GPAct1[Ty], B3_ACT + 1, True);
+  If GPAct2[Ty] <> '' Then DBtn(404, DlgH - 66, DlgW - 14, DlgH - 42, GPAct2[Ty], B3_ACT + 2, True);
+  DBtn(DlgW - 120, DlgH - 34, DlgW - 14, DlgH - 10, 'Plus tard', B_OK, True);
+End;
+
+Procedure ClickGPNew(B : LongInt);
+Var K : LongInt;
+Begin
+  K := DlgArg;
+  If (B = B3_ACT + 1) Or (B = B3_ACT + 2) Then
+  Begin
+    If (K < 0) Or (K >= NU) Then Begin CloseDlg; Exit; End;
+    If U^[K].Alive = 0 Then Begin CloseDlg; Exit; End;
+    If GPAction(K, B - B3_ACT) Then
+    Begin
+      Status(GpMsg);
+      PlaySnd(SN_TECH);
+      SelU := -1;
+      If DlgK = DK_GPNEW Then CloseDlg;
+    End
+    Else
+    Begin
+      If DlgK = DK_GPNEW Then CloseDlg;
+      If GpMsg <> '' Then Status(GpMsg);
+      If U^[K].Alive <> 0 Then
+      Begin
+        SelU := K;
+        CenterOn(U^[K].Pos);
+      End;
+    End;
+    BgDirty := True;
+  End;
+End;
+
+{ ---- routes commerciales ---- }
+
+Procedure DrawTrade;
+Var P, K, Y, N, Cn, R, Q, M : LongInt; S : String; Car : Boolean;
+Begin
+  P := HumanP;
+  DlgFrame('Routes commerciales', 620, 404);
+  K := SelU;
+  Car := False;
+  If MyUnit(K) Then
+    Car := ((U^[K].Typ = U_CARAVAN) Or (U^[K].Typ = U_CARGO)) And ((T^[U^[K].Pos].Flags And TF_CITY) <> 0);
+  DTx(16, 30, 'Routes et caravanes : ' + IStr(TradeUsed(P)) + ' sur ' + IStr(TradeSlots(P)) + '  ('#144'levage, Monnaie, Boussole, Banque...)', C_TEXT);
+  Sunken(12, 50, DlgW - 14, 204, C_PAPER);
+  If Car Then
+  Begin
+    Cn := T^[U^[K].Pos].City;
+    TradeDests(K, Cn);
+    DTxB(18, 54, Fit(UName[U^[K].Typ] + ' '#133' ' + C^[Cn].Name + ' : choisissez une destination', 72), C_TITLE);
+    For N := 0 To MinI(TdN, 7) - 1 Do
+    Begin
+      Y := 74 + N * 18;
+      R := TdC[N]; Q := C^[R].Own;
+      DTx(18, Y, Fit(C^[R].Name, 14), C_TEXT);
+      DTx(136, Y, Fit(PlName(Q), 12), C_DIM);
+      DTx(232, Y, IStr(TdL[N]) + ' c.', C_DIM);
+      If Q = P Then
+      Begin
+        DTx(276, Y, '+' + IStr(TdR[N]) + ' nourr./prod.', C_TEXT);
+        DBtn(404, Y, 500, Y + 16, 'Nourriture', B3_ITEM + N, True);
+        DBtn(504, Y, DlgW - 20, Y + 16, 'Production', B3_ITEM + 100 + N, True);
+      End
+      Else
+      Begin
+        S := '+' + IStr(TdG[N]) + ' or';
+        If TdS[N] > 0 Then S := S + ', +' + IStr(TdS[N]) + ' sci.';
+        DTx(276, Y, S, C_TEXT);
+        DBtn(404, Y, DlgW - 20, Y + 16, #144'tablir la route', B3_ITEM + N, True);
+      End;
+    End;
+    If TdN = 0 Then DTx(18, 80, 'Aucune ville accessible (port'#130'e, guerre ou embargo).', C_DIM);
+  End
+  Else
+  Begin
+    N := Wrap(18, 56, 72, 4, 'Formez une caravane (ou un cargo dans une ville c'#147'ti'#138're), placez-la dans une de vos villes et donnez l''ordre Commerce.', C_DIM);
+    N := Wrap(18, 56 + N * 16 + 6, 72, 5, 'Une route vers une autre civilisation rapporte or et science, une route int'#130'rieure de la nourriture ou de la production ; elle dure 30 tours. Ennemis et barbares pillent les routes qui passent pr'#138's d''eux.', C_DIM);
+  End;
+  { routes en cours }
+  DTxB(16, 212, 'Routes en cours', C_TITLE);
+  Sunken(12, 230, DlgW - 14, DlgH - 44, C_PAPER);
+  N := 0; M := 0;
+  For R := 0 To NTrd - 1 Do
+  Begin
+    If (Trd[R].Alive = 0) Or (Trd[R].Own <> P) Then Continue;
+    Inc(M);
+    If N >= 7 Then Continue;
+    Y := 234 + N * 17;
+    DTx(18, Y, Fit(C^[Trd[R].FromC].Name + ' -> ' + C^[Trd[R].ToC].Name, 30), C_TEXT);
+    If C^[Trd[R].ToC].Own = P Then
+    Begin
+      If Trd[R].Kind = TR_PROD Then S := '+' + IStr(Trd[R].Res) + ' production' Else S := '+' + IStr(Trd[R].Res) + ' nourriture';
+    End
+    Else
+    Begin
+      S := '+' + IStr(Trd[R].G1) + ' or';
+      If Trd[R].Sci > 0 Then S := S + ', +' + IStr(Trd[R].Sci) + ' science';
+    End;
+    If Trd[R].Sea <> 0 Then S := S + ' (mer)';
+    DTx(270, Y, S, C_DIM);
+    DTxR(DlgW - 22, Y, IStr(Trd[R].Left) + ' tours', C_DIM);
+    Inc(N);
+  End;
+  If M = 0 Then DTx(18, 236, 'Aucune route pour le moment.', C_DIM)
+  Else If M > N Then DTx(18, DlgH - 30, 'et ' + IStr(M - N) + ' autres routes', C_DIM);
+  DBtn(DlgW - 100, DlgH - 34, DlgW - 14, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+Procedure ClickTrade(B : LongInt);
+Var K, Cn, N, Kd : LongInt;
+Begin
+  K := SelU;
+  If Not MyUnit(K) Then Exit;
+  If (T^[U^[K].Pos].Flags And TF_CITY) = 0 Then Exit;
+  If (B < B3_ITEM) Or (B >= B3_ITEM + 200) Then Exit;
+  Cn := T^[U^[K].Pos].City;
+  N := B - B3_ITEM; Kd := TR_FOOD;
+  If N >= 100 Then Begin N := N - 100; Kd := TR_PROD; End;
+  TradeDests(K, Cn);
+  If N >= TdN Then Exit;
+  If C^[TdC[N]].Own <> HumanP Then Kd := TR_GOLD;
+  If OpenRoute(K, Cn, TdC[N], Kd) Then
+  Begin
+    Status('Route ouverte : ' + C^[Cn].Name + ' -> ' + C^[TdC[N]].Name + '.');
+    SelU := -1;
+    PlaySnd(SN_COIN);
+    CloseDlg;
+    BgDirty := True;
+  End;
+End;
+
+{ ---- Congres mondial ---- }
+
+Procedure DrawVote;
+Var N, R : LongInt;
+Begin
+  DlgFrame('Congr'#138's mondial : session', 540, 330);
+  DTx(16, 32, 'H'#147'te : ' + PlName(CgHost) + '   Session ' + IStr(CgSess + 1), C_TEXT);
+  Sunken(12, 54, DlgW - 14, 200, C_PAPER);
+  DTxB(20, 60, 'Proposition :', C_TITLE);
+  N := Wrap(20, 78, 62, 2, CgPropText(CgProp, CgArg), C_TEXT);
+  R := AbsI(CgProp) - 1;
+  If (R >= 0) And (R < NCGR) Then N := Wrap(20, 116, 62, 4, CgText[R], C_DIM);
+  N := Wrap(16, 208, 64, 3, 'Vos d'#130'l'#130'gu'#130's : ' + IStr(CgDelegates(HumanP)) + '. Les cit'#130's-'#144'tats alli'#130'es votent avec vous ; la majorit'#130' des voix exprim'#130'es l''emporte.', C_TEXT);
+  DBtn(16, DlgH - 40, 176, DlgH - 14, '~Pour', B3_ACT + 1, True);
+  DBtn(184, DlgH - 40, 344, DlgH - 14, '~Contre', B3_ACT + 2, True);
+  DBtn(352, DlgH - 40, DlgW - 14, DlgH - 14, 'Ab~stention', B3_ACT + 3, True);
+End;
+
+Procedure ClickVote(B : LongInt);
+Var V : LongInt;
+Begin
+  If (B < B3_ACT + 1) Or (B > B3_ACT + 3) Then Exit;
+  Case B - B3_ACT Of
+    1 : V := 1;
+    2 : V := -1;
+  Else V := 0;
+  End;
+  If CgPend <> 0 Then CgSession(V);
+  CloseDlg;
+  Status('Congr'#138's : ' + IStr(CgYes) + ' voix pour, ' + IStr(CgNo) + ' contre.');
+End;
+
+Procedure DrawCongress;
+Var P, K, Y, N : LongInt; S : String;
+Begin
+  DlgFrame('Congr'#138's mondial', 600, 404);
+  If CgOn = 0 Then
+    K := Wrap(16, 34, 70, 6, 'Le Congr'#138's mondial n''existe pas encore. Il sera fond'#130' quand une civilisation atteindra la Renaissance en connaissant la moiti'#130' des autres (ou d'#136's l'''#138're industrielle). Ses sessions votent des r'#130'solutions qui s''appliquent '#133' tous.', C_TEXT)
+  Else
+  Begin
+    DTx(16, 32, 'H'#147'te : ' + PlName(CgHost) + '   Sessions : ' + IStr(CgSess) + '   Prochaine : tour ' + IStr(CgNext), C_TEXT);
+    DTxB(16, 52, 'R'#130'solutions en vigueur', C_TITLE);
+    Sunken(12, 70, DlgW - 14, 200, C_PAPER);
+    N := 0;
+    For K := 0 To NCGR - 1 Do
+      If CgHas(K) And (N < 7) Then
+      Begin
+        Y := 74 + N * 18;
+        If K = CG_EMBARGO Then S := CgPropText(K + 1, CgEmb) Else If K = CG_BANLUX Then S := CgPropText(K + 1, CgLux) Else S := CgName[K];
+        DTx(18, Y, Fit(S, 70), C_TEXT);
+        Inc(N);
+      End;
+    If N = 0 Then DTx(18, 76, 'Aucune.', C_DIM);
+    If CgLast <> 0 Then DTx(16, 206, Fit('Dernier vote : ' + CgPropText(CgLast, CgArg) + ' (' + IStr(CgYes) + ' pour, ' + IStr(CgNo) + ' contre)', 72), C_DIM);
+  End;
+  DTxB(16, 228, 'D'#130'l'#130'gu'#130's', C_TITLE);
+  Sunken(12, 246, DlgW - 14, DlgH - 44, C_PAPER);
+  N := 0;
+  For P := 0 To NCivs - 1 Do
+  Begin
+    If Pl[P].Alive = 0 Then Continue;
+    If (HumanP >= 0) And (P <> HumanP) And (Rel^[HumanP, P].Met = 0) Then Continue;
+    If N >= 12 Then Break;
+    Y := 250 + (N Div 2) * 18;
+    DTx(18 + (N Mod 2) * 290, Y, Fit(PlName(P), 18) + ' : ' + IStr(CgDelegates(P)), C_TEXT);
+    Inc(N);
+  End;
+  DTx(16, DlgH - 30, Fit('Victoire diplomatique : ' + IStr(VoteNeedNow) + ' voix (Nations unies)', 58), C_DIM);
+  DBtn(DlgW - 100, DlgH - 34, DlgW - 14, DlgH - 10, 'Fermer', B_OK, True);
+End;
+
+{ ---- aiguillage ---- }
+
+Procedure DrawDialog3;
+Begin
+  Case DlgK Of
+    DK_POLICY : DrawPolicy;
+    DK_RELIG : DrawRelig;
+    DK_PANTH : DrawPanth;
+    DK_RELFOUND : DrawRelFound;
+    DK_GREAT : DrawGreat;
+    DK_GPNEW : DrawGPNew;
+    DK_TRADE : DrawTrade;
+    DK_VOTE : DrawVote;
+    DK_CONGRESS : DrawCongress;
+    DK_BATTLE : DrawBattle;
+  End;
+End;
+
+Procedure DlgClick3(B : LongInt);
+Begin
+  If (B = B_OK) And (DlgK <> DK_RELFOUND) And (DlgK <> DK_PANTH) Then
+  Begin
+    CloseDlg;
+    Exit;
+  End;
+  Case DlgK Of
+    DK_POLICY : ClickPolicy(B);
+    DK_RELIG : ClickRelig(B);
+    DK_PANTH : ClickPanth(B);
+    DK_RELFOUND : ClickRelFound(B);
+    DK_GREAT : If (B >= B3_ITEM) And (B < B3_ITEM + NGP) Then DlgSel := B - B3_ITEM;
+    DK_GPNEW : ClickGPNew(B);
+    DK_TRADE : ClickTrade(B);
+    DK_VOTE : ClickVote(B);
+  End;
+End;
+
+{ premiere branche ou une politique peut etre adoptee }
+Function PolPage(P : LongInt) : LongInt;
+Var B, K : LongInt;
+Begin
+  PolPage := 0;
+  For B := 0 To NBR - 1 Do
+    For K := 0 To NPB - 2 Do
+      If PolAvail(P, B * NPB + K) Then
+      Begin
+        PolPage := B;
+        Exit;
+      End;
+End;
+
+{ evenements de la phase 3 : une boite a la fois, pendant le tour du joueur }
+Procedure Ev3Next;
+Var K, A, J : LongInt;
+Begin
+  If Ev3N <= 0 Then Exit;
+  K := Ev3K[0]; A := Ev3A[0];
+  For J := 0 To Ev3N - 2 Do
+  Begin
+    Ev3K[J] := Ev3K[J + 1];
+    Ev3A[J] := Ev3A[J + 1];
+  End;
+  Dec(Ev3N);
+  Case K Of
+    EV_PANTH :
+      If (Pl3[HumanP].Pantheon < 0) And (Pl[HumanP].Faith >= PantCost) Then
+      Begin
+        OpenDlg(DK_PANTH);
+        RfBf := -1;
+      End
+      Else PanthAsked := 0;
+    EV_GP :
+      If (A >= 0) And (A < NU) Then
+        If (U^[A].Alive <> 0) And (U^[A].Own = HumanP) And (U^[A].Typ = U_GREAT) Then
+        Begin
+          OpenDlg(DK_GPNEW);
+          DlgArg := A;
+          PlaySnd(SN_GP);
+        End;
+    EV_VOTE : If CgPend <> 0 Then Begin OpenDlg(DK_VOTE); PlaySnd(SN_VOTE); End;
+    EV_IDEO :
+      If IdeoReady(HumanP) And (Pl3[HumanP].Ideo < 0) Then
+      Begin
+        OpenDlg(DK_POLICY);
+        DlgPage := NBR; NbSel := -1;
+      End;
+    EV_POLICY :
+      If Pl3[HumanP].CultPool >= PolicyCostOf(HumanP) Then
+      Begin
+        OpenDlg(DK_POLICY);
+        DlgPage := PolPage(HumanP); NbSel := -1;
+      End;
+    EV_CGFOUND : OpenDlg(DK_CONGRESS);
+    EV_RELFOUND :
+      If (A >= 0) And (A < NU) Then
+        If (U^[A].Alive <> 0) And (U^[A].Own = HumanP) Then
+        Begin
+          OpenDlg(DK_RELFOUND);
+          DlgArg := A;
+          RfName := -1; RfBf := -1; RfBo := -1;
+          If Pl3[HumanP].FoundRel < 0 Then
+          Begin
+            RfName := CivRel[Pl[HumanP].Civ Mod NCIV];
+            If RelNameTaken(RfName) Then RfName := -1;
+          End;
+        End;
+  End;
+End;
+
+{ ordres des unites de la phase 3 }
+Procedure UnitCmd3(K, Cm : LongInt);
+Var I, P, Cn : LongInt;
+Begin
+  I := U^[K].Pos; P := U^[K].Own;
+  Case Cm Of
+    CU_GP1, CU_GP2 :
+      If GPAction(K, Cm - CU_GP1 + 1) Then
+      Begin
+        Status(GpMsg); PlaySnd(SN_TECH); SelU := -1;
+      End
+      Else If GpMsg <> '' Then Begin Status(GpMsg); PlaySnd(SN_ERR); End;
+    CU_SPREAD :
+      Begin
+        Cn := CityNearTile(-1, I);
+        If (Cn >= 0) And (U^[K].Mv > 0) Then
+        Begin
+          SpreadAt(K, Cn);
+          Status('La foi se r'#130'pand '#133' ' + C^[Cn].Name + '.');
+          If U^[K].Alive = 0 Then SelU := -1;
+          PlaySnd(SN_TECH);
+        End
+        Else Begin Status('Placez l''unit'#130' dans une ville ou '#133' c'#147't'#130'.'); PlaySnd(SN_ERR); End;
+      End;
+    CU_PURGE :
+      If (T^[I].Flags And TF_CITY) <> 0 Then
+        If C^[T^[I].City].Own = P Then
+        Begin
+          PurgeAt(K, T^[I].City);
+          Status('Les religions '#130'trang'#138'res quittent ' + C^[T^[I].City].Name + '.');
+          SelU := -1; PlaySnd(SN_TECH);
+        End;
+    CU_DIG :
+      If (T^[I].Flags And TF_DIG) <> 0 Then
+      Begin
+        DigAt(K);
+        Status('Fouilles termin'#130'es.');
+        SelU := -1; PlaySnd(SN_BUILD);
+      End;
+    CU_ROUTE : OpenDlg(DK_TRADE);
+  End;
+  BgDirty := True; MiniDirty := True;
+End;
+
+{ deux cases voisines libres pres de la case I (Sea : sur l'eau) pour une
+  scene de combat d'essai }
+Function BtlSpot(I, Sea : LongInt; Var B : LongInt) : LongInt;
+Var J, D, K, N : LongInt;
+Begin
+  BtlSpot := -1; B := -1;
+  For K := 7 To 60 Do
+  Begin
+    J := RingTile(I, K);
+    If J < 0 Then Continue;
+    If (IsWater(J) <> (Sea <> 0)) Or (T^[J].UM >= 0) Or (T^[J].UC >= 0) Or ((T^[J].Flags And TF_CITY) <> 0) Then Continue;
+    If (Sea = 0) And (T^[J].Elev = E_MOUNT) Then Continue;
+    For D := 0 To 5 Do
+    Begin
+      N := Nb(J, D);
+      If N < 0 Then Continue;
+      If (IsWater(N) <> (Sea <> 0)) Or (T^[N].UM >= 0) Or (T^[N].UC >= 0) Or ((T^[N].Flags And TF_CITY) <> 0) Then Continue;
+      If (Sea = 0) And (T^[N].Elev = E_MOUNT) Then Continue;
+      BtlSpot := J; B := N;
+      Exit;
+    End;
+  End;
+End;
+
+{ /ECRAN:n de la phase 3 (essais et captures) : 6 politiques, 7 ideologie,
+  8 religions, 9 personnages illustres (/SCENE:type), 10 naissance d'un
+  personnage illustre (/SCENE:type), 11 routes commerciales (avec une
+  caravane), 12 Congres, 13 vote du Congres, 14 fondation d'une religion,
+  15 pantheon }
+Procedure EcranTest3(H : LongInt);
+Var K, Cn, J, Q3 : LongInt;
+Begin
+  Cn := Pl[H].Capital;
+  Ev3N := 0;
+  { captures : pas de conseiller par-dessus les ecrans d'essai }
+  AdvOn := 0; AdvCur := -1;
+  Case EcranArg Of
+    6 : Begin OpenDlg(DK_POLICY); DlgPage := PolPage(H); NbSel := -1; End;
+    7 :
+      Begin
+        If (Pl3[H].Ideo < 0) And (Pl[H].Era < 4) Then
+          For K := 0 To NTECH - 1 Do
+            If (TechEra[K] <= 4) And Not HasTech(H, K) Then GrantTech(H, K);
+        OpenDlg(DK_POLICY); DlgPage := NBR; NbSel := -1;
+        If Pl3[H].Ideo >= 0 Then
+          For K := 0 To NTEN - 1 Do
+            If (NbSel < 0) And TenAvail(H, K) Then NbSel := K;
+      End;
+    8 : OpenDlg(DK_RELIG);
+    9 : Begin OpenDlg(DK_GREAT); DlgSel := Clamp(SceneArg, 0, NGP - 1); End;
+    10 :
+      If Cn >= 0 Then
+      Begin
+        SpawnGreat(H, Clamp(SceneArg, 0, NGP - 1), Cn);
+        Ev3Next;
+      End;
+    11 :
+      If Cn >= 0 Then
+      Begin
+        { une place libre pour la caravane d'essai }
+        For K := NU - 1 DownTo 0 Do
+          If (TradeFree(H) <= 0) And (U^[K].Alive <> 0) And (U^[K].Own = H) And ((U^[K].Typ = U_CARAVAN) Or (U^[K].Typ = U_CARGO)) Then KillUnit(K);
+        K := CityMakeUnit(Cn, U_CARAVAN);
+        If K >= 0 Then
+        Begin
+          U^[K].Pos := C^[Cn].Pos;
+          SelU := K;
+        End;
+        OpenDlg(DK_TRADE);
+      End;
+    12 : OpenDlg(DK_CONGRESS);
+    13 :
+      Begin
+        If CgOn = 0 Then
+        Begin
+          CgOn := 1; CgHost := H; CgFounder := H; CgNext := Turn;
+        End;
+        CgProp := 0;
+        For J := 0 To MAXCIV - 1 Do
+          If (CgProp = 0) And (Pl[J].Alive <> 0) Then CgProp := CgPropose(J);
+        If CgProp = 0 Then Begin CgProp := CG_ARTS + 1; CgArg := 0; End;
+        CgPend := 1;
+        OpenDlg(DK_VOTE);
+      End;
+    14 :
+      If Cn >= 0 Then
+      Begin
+        K := NewUnit(U_GREAT, H, C^[Cn].Pos);
+        If K >= 0 Then
+        Begin
+          U^[K].Cargo := GP_PROPH; U^[K].Lvl := 2;
+          OpenDlg(DK_RELFOUND); DlgArg := K;
+          RfName := -1; RfBf := -1; RfBo := -1;
+          If Pl3[H].FoundRel < 0 Then
+          Begin
+            RfName := CivRel[Pl[H].Civ Mod NCIV];
+            If RelNameTaken(RfName) Then RfName := -1;
+          End;
+        End;
+      End;
+    15 :
+      Begin
+        If Pl[H].Faith < PantCost Then Pl[H].Faith := PantCost;
+        OpenDlg(DK_PANTH); RfBf := -1;
+      End;
+    16, 17, 18 :
+      If Cn >= 0 Then
+      Begin
+        { scene de combat : 16 sur terre, 17 sur mer, 18 assaut d'une ville
+          (/SCENE:a+100*d : types de l'assaillant et du defenseur) }
+        BtlKeep := 1; BattleOn := 1; BtlN := 0;
+        If EcranArg = 18 Then
+        Begin
+          J := -1;
+          For K := 1 To 6 Do
+            If (J < 0) And (RingTile(C^[Cn].Pos, K) >= 0) Then
+              If IsLand(RingTile(C^[Cn].Pos, K)) And (T^[RingTile(C^[Cn].Pos, K)].Elev <> E_MOUNT) Then J := RingTile(C^[Cn].Pos, K);
+          If J >= 0 Then
+          Begin
+            If T^[J].UM >= 0 Then KillUnit(T^[J].UM);
+            If T^[J].UC >= 0 Then KillUnit(T^[J].UC);
+          End;
+          If J >= 0 Then
+          Begin
+            K := NewUnit(Clamp(SceneArg Mod 100, 0, NUT - 1), BARB, J);
+            If K >= 0 Then
+            Begin
+              U^[K].Mv := MaxMoves(K);
+              If Attack(K, C^[Cn].Pos) Then ;
+            End;
+          End;
+        End
+        Else
+        Begin
+          J := BtlSpot(C^[Cn].Pos, Ord(EcranArg = 17), Cn);
+          If J >= 0 Then
+          Begin
+            K := NewUnit(Clamp(SceneArg Mod 100, 0, NUT - 1), H, J);
+            Q3 := NewUnit(Clamp(SceneArg Div 100, 0, NUT - 1), BARB, Cn);
+            If (K >= 0) And (Q3 >= 0) Then
+            Begin
+              U^[K].Mv := MaxMoves(K);
+              CenterOn(J);
+              If Attack(K, Cn) Then ;
+            End;
+          End;
+        End;
+        BtlNext;
+      End;
+    19 : Begin OpenDlg(DK_UNITS); DlgArg := SceneArg Mod 2; DlgPage := SceneArg Div 2; End;
+  End;
+End;
 Procedure DrawDialog;
 Begin
   Case DlgK Of
@@ -18697,7 +23855,7 @@ Begin
     DK_CIVS : DrawCivs;
     DK_CITIES : DrawCities;
     DK_END : DrawEnd;
-    DK_HELP : Begin HelpPage(DlgPage); DrawTextBox('R'#138'gles d''Imperium (' + IStr(DlgPage + 1) + '/4)', 600, 360); End;
+    DK_HELP : Begin HelpPage(DlgPage); DrawTextBox('R'#138'gles d''Imperium (' + IStr(DlgPage + 1) + '/9)', 620, 396); End;
     DK_ABOUT : Begin AboutText; DrawTextBox(#133' propos d''Imperium', 520, 280); End;
     DK_SOON : DrawTextBox('Bient'#147't', 480, 220);
     DK_UNITS : DrawGallery;
@@ -18706,6 +23864,7 @@ Begin
     DK_WONDERS : DrawWonders;
     DK_WONNEW : DrawWonderNew;
     DK_VICT : DrawVict;
+  Else DrawDialog3;
   End;
 End;
 
@@ -19180,6 +24339,7 @@ Begin
       3 : OpenDlg(DK_VICT);
       4 : Begin Win(H, Clamp(SceneArg, 1, 5)); OpenDlg(DK_END); End;
       5 : Begin Win(Q, Clamp(SceneArg, 1, 5)); OpenDlg(DK_END); End;
+    Else EcranTest3(H);
     End;
     Exit;
   End;
@@ -19237,6 +24397,11 @@ Begin
   Begin
     If (DlgK = DK_CAPTURE) Then Exit;
     CloseDlg;
+    Exit;
+  End;
+  If DlgK >= DK_POLICY Then
+  Begin
+    DlgClick3(B);
     Exit;
   End;
   Case DlgK Of
@@ -19433,7 +24598,7 @@ Begin
     DK_HELP :
       If B = B_OK Then CloseDlg
       Else If B = B_PREV Then DlgPage := MaxI(0, DlgPage - 1)
-      Else If B = B_NEXT Then DlgPage := MinI(3, DlgPage + 1);
+      Else If B = B_NEXT Then DlgPage := MinI(8, DlgPage + 1);
     DK_UNITS :
       If B = B_OK Then CloseDlg
       Else If B = B_PREV Then DlgPage := MaxI(0, DlgPage - 1)
@@ -19779,6 +24944,7 @@ Begin
   SetMark(CM_SOUND, SoundOn <> 0); SetMark(CM_ADVON, AdvOn <> 0); SetMark(CM_EDGE, EdgeOn <> 0);
   SetMark(CM_FASTAI, FastAI <> 0); SetMark(CM_GRID, GridOn); SetMark(CM_YIELD, YieldOn); SetMark(CM_RES, ResOn);
   SetMark(CM_AUTO, AutoAll <> 0); SetMark(CM_MINITOG, MiniOn <> 0);
+  SetMark(CM_BATTLE, BattleOn <> 0); SetMark(CM_MUSIC, MusicOn <> 0);
 End;
 
 Procedure MB(V : LongInt);
@@ -19865,10 +25031,11 @@ Begin
   MItem(MIS_TEXT, 0, CM_CIVS, '~Empire et relations...' + #9 + 'F4');
   MSep;
   MItem(MIS_TEXT, 0, CM_DIPLO, '~Diplomatie et cit'#130's-'#144'tats...');
-  MItem(MIS_TEXT, 0, CM_POLICY, '~Politiques sociales (bient'#147't)');
-  MItem(MIS_TEXT, 0, CM_RELIG, '~Religion (bient'#147't)');
-  MItem(MIS_TEXT, 0, CM_GREAT, '~Grands personnages (bient'#147't)');
-  MItem(MIS_TEXT, 0, CM_TRADE, 'Routes ~commerciales (bient'#147't)');
+  MItem(MIS_TEXT, 0, CM_POLICY, '~Politiques sociales...' + #9 + 'O');
+  MItem(MIS_TEXT, 0, CM_RELIG, '~Religions du monde...' + #9 + 'L');
+  MItem(MIS_TEXT, 0, CM_GREAT, 'Personnages ~illustres...' + #9 + 'J');
+  MItem(MIS_TEXT, 0, CM_TRADE, 'Routes ~commerciales...' + #9 + 'K');
+  MItem(MIS_TEXT, 0, CM_CONGRESS, 'Congr'#138's ~mondial...' + #9 + 'X');
   MItem(MIS_TEXT, 0, CM_WONDERS, '~Merveilles du monde...' + #9 + 'F8');
   MItem(MIS_TEXT, 0, CM_VICT, '~Progression vers la victoire...' + #9 + 'F9');
   MenuClose;
@@ -19878,6 +25045,8 @@ Begin
   MItem(MIS_TEXT, 0, CM_ADVON, '~Assistant');
   MItem(MIS_TEXT, 0, CM_EDGE, 'D'#130'filement par les ~bords');
   MItem(MIS_TEXT, 0, CM_FASTAI, 'Tours de l''IA ~rapides');
+  MItem(MIS_TEXT, 0, CM_BATTLE, 'Sc'#138'nes de ~combat');
+  MItem(MIS_TEXT, 0, CM_MUSIC, '~Musique');
   MenuClose;
   MItem(MIS_TEXT Or MIS_SUBMENU, 0, 1006, 'A~ide');
   MenuOpen;
@@ -19922,7 +25091,8 @@ Begin
     CM_ENDTURN :
       If DlgK = DK_NONE Then
       Begin
-        If NeedTech Or (IdleCity >= 0) Then EndTurn
+        If (GameOver <> 0) And (RoundP < 0) Then OpenDlg(DK_END)
+        Else If NeedTech Or (IdleCity >= 0) Then EndTurn
         Else If NextUnit(SelU) >= 0 Then SelectNext
         Else EndTurn;
       End;
@@ -19950,18 +25120,21 @@ Begin
     CM_CITIES : If HumanP >= 0 Then OpenDlg(DK_CITIES);
     CM_CIVS, CM_TOPGOLD : If HumanP >= 0 Then OpenDlg(DK_CIVS);
     CM_DIPLO : OpenDlg(DK_CIVS);
-    CM_POLICY : Soon('Les politiques sociales et les id'#130'ologies');
-    CM_RELIG : Soon('La religion (panth'#130'ons, croyances)');
-    CM_GREAT : Soon('Les grands personnages');
-    CM_TRADE : Soon('Les routes commerciales');
+    CM_POLICY : If HumanP >= 0 Then Begin OpenDlg(DK_POLICY); DlgPage := PolPage(HumanP); NbSel := -1; End;
+    CM_RELIG : If HumanP >= 0 Then OpenDlg(DK_RELIG);
+    CM_GREAT : If HumanP >= 0 Then OpenDlg(DK_GREAT);
+    CM_TRADE : If HumanP >= 0 Then OpenDlg(DK_TRADE);
+    CM_CONGRESS : If HumanP >= 0 Then OpenDlg(DK_CONGRESS);
     CM_WONDERS : Begin OpenDlg(DK_WONDERS); If (WonSel < B_FIRSTWONDER) Or (WonSel > B_LASTWONDER) Then WonSel := B_FIRSTWONDER; End;
     CM_VICT : OpenDlg(DK_VICT);
     CM_SOUND : SoundOn := 1 - SoundOn;
     CM_ADVON : Begin AdvOn := 1 - AdvOn; If AdvOn = 0 Then AdvCur := -1; End;
     CM_EDGE : EdgeOn := 1 - EdgeOn;
     CM_FASTAI : FastAI := 1 - FastAI;
+    CM_BATTLE : Begin BattleOn := 1 - BattleOn; SaveCfg; End;
+    CM_MUSIC : Begin MusicOn := 1 - MusicOn; SaveCfg; End;
     CM_RULES : OpenDlg(DK_HELP);
-    CM_KEYS : Begin OpenDlg(DK_HELP); DlgPage := 3; End;
+    CM_KEYS : Begin OpenDlg(DK_HELP); DlgPage := 8; End;
     CM_TIP : Begin AdvCur := -1; AdvCheck(True); End;
     CM_ABOUT : OpenDlg(DK_ABOUT);
     CM_UNITS : Begin OpenDlg(DK_UNITS); DlgArg := 0; End;
@@ -20034,7 +25207,12 @@ Begin
     Else If DlgK = DK_HELP Then
     Begin
       If D = 0 Then DlgPage := MaxI(0, DlgPage - 1);
-      If D = 1 Then DlgPage := MinI(3, DlgPage + 1);
+      If D = 1 Then DlgPage := MinI(8, DlgPage + 1);
+    End
+    Else If DlgK = DK_POLICY Then
+    Begin
+      If D = 0 Then Begin DlgPage := MaxI(0, DlgPage - 1); NbSel := -1; End;
+      If D = 1 Then Begin DlgPage := MinI(NBR, DlgPage + 1); NbSel := -1; End;
     End;
     Exit;
   End;
@@ -20085,6 +25263,11 @@ Begin
         End;
       'C' : If MyUnit(SelU) Then CenterOn(U^[SelU].Pos);
       'T' : Command(CM_TECH);
+      'O' : Command(CM_POLICY);
+      'L' : Command(CM_RELIG);
+      'J' : Command(CM_GREAT);
+      'K' : Command(CM_TRADE);
+      'X' : Command(CM_CONGRESS);
       'G' : Command(CM_GRID);
       'Y' : Command(CM_YIELD);
       'M' : Command(CM_MINITOG);
@@ -20141,6 +25324,9 @@ Begin
     End
     Else If HumanTurn And (DlgK = DK_NONE) And (WonQN > 0) Then WonderNext
     Else If HumanTurn And (DlgK = DK_NONE) And (DqN > 0) Then DipNextQueued
+    Else If HumanTurn And (DlgK = DK_NONE) And (BtlN > 0) Then BtlNext
+    Else If HumanTurn And (DlgK = DK_NONE) And (Ev3N > 0) Then Ev3Next
+    Else If HumanTurn And (DlgK = DK_NONE) And (CgPend <> 0) Then OpenDlg(DK_VOTE)
     Else If ((HumanP < 0) Or (AutoAll <> 0)) And (GameOver = 0) Then
     Begin
       { partie de l'IA seule : une manche apres une courte pause }
@@ -20155,6 +25341,7 @@ Begin
     Else If ActU >= 0 Then StepActU;
     FxStep;
     If StatusT > 0 Then Dec(StatusT);
+    If (DlgK = DK_BATTLE) And (BtlKeep = 0) And (Tick - BtlT0 > 170) Then CloseDlg;
     { defilement : fleches, bords de la fenetre }
     If DlgK = DK_NONE Then
     Begin
@@ -20489,13 +25676,16 @@ Begin
     For K := 0 To NSHIP - 1 Do C^[Cn].B[B_SHIP1 + K] := 0;
     { victoire culturelle }
     GameOver := 0; Winner := -1;
-    For K := 0 To MAXCIV - 1 Do Pl[K].Cult := 100;
-    Pl[Q].Cult := CultNeed + 10;
+    V0 := Turn;
+    Turn := MaxI(Turn, 101);
+    For K := 0 To MAXCIV - 1 Do Begin Pl[K].Cult := 1000; Pl3[Q].TourAcc[K] := 0; End;
     CheckVictory;
-    Check(GameOver = 0, 'pas de victoire culturelle sans 5 merveilles');
-    For K := B_FIRSTWONDER + 1 To B_FIRSTWONDER + 5 Do Begin BldOwner[K] := Cn2; C^[Cn2].B[K] := 1; End;
+    Check(GameOver = 0, 'pas de victoire culturelle sans influence');
+    For K := 0 To MAXCIV - 1 Do Pl3[Q].TourAcc[K] := 1200;
     CheckVictory;
-    Check((GameOver = 1) And (Winner = Q) And (WinKind = WK_CULT), 'victoire culturelle');
+    Check((GameOver = 1) And (Winner = Q) And (WinKind = WK_CULT), 'victoire culturelle (influente sur toutes les civilisations)');
+    For K := 0 To MAXCIV - 1 Do Pl3[Q].TourAcc[K] := 0;
+    Turn := V0;
     Pl[Q].Cult := 100;
     { victoire diplomatique }
     GameOver := 0; Winner := -1;
@@ -20528,12 +25718,32 @@ Begin
   GameOver := 0; Winner := -1;
 End;
 
+Var TestSeed : LongInt;
+
+{ statistiques de la phase 3 (journal de la partie IA) }
+Procedure LogPhase3;
+Var P, Tm, Tp, Im, Ip, N : LongInt;
+Begin
+  Tm := 0; Tp := -1; Im := 0; Ip := -1;
+  For P := 0 To MAXCIV - 1 Do
+    If Pl[P].Alive <> 0 Then
+    Begin
+      If Pl3[P].Tour > Tm Then Begin Tm := Pl3[P].Tour; Tp := P; End;
+      N := InflCount(P);
+      If N > Im Then Begin Im := N; Ip := P; End;
+    End;
+  Log('      politiques ' + IStr(StatPol) + ' religions ' + IStr(NRelg) + ' pantheons ' + IStr(PantN) + ' conversions ' + IStr(StatConv) +
+    ' illustres ' + IStr(StatGP) + ' oeuvres ' + IStr(StatGW) + ' routes ' + IStr(StatRoutes) + ' (pillees ' + IStr(StatPill) + ')' +
+    ' congres ' + IStr(CgSess) + ' res. ' + IStr(CgRes) + ' tourisme max ' + IStr(Tm) + ' influent sur ' + IStr(Im) +
+    ' ; barbares : primes ' + IStr(StatBounty) + ' raids ' + IStr(StatRaid) + ' navires ' + IStr(StatBShip));
+End;
+
 Procedure TestAiGame(Turns : LongInt);
 Var Tn, T0, T1, Dt, SliceMs, SliceMax, MaxMs, MaxT, P, K, Nc2, Nu2, Alive, Cs, Tech, Pop, Wars, J : LongInt;
 Begin
   Log('-- partie IA : carte standard, 8 civilisations, 16 cites-etats --');
   NewCS := 16;
-  NewGame(3, W_CONTINENTS, 8, 3, 1, -1, 777);
+  NewGame(3, W_CONTINENTS, 8, 3, 1, -1, TestSeed);
   MaxTurn := Turns + 10;
   AiBudget := 400;
   Log('  carte ' + IStr(MapW) + 'x' + IStr(MapH) + ', joueurs ' + IStr(NCivs) + ' + ' + IStr(NCSs));
@@ -20563,6 +25773,7 @@ Begin
         ' ms/tour, max ' + IStr(SliceMax) + ') ' + YearStr(Turn) + ' villes ' + IStr(Nc2) + ' pop ' + IStr(Pop) +
         ' unites ' + IStr(Nu2) + ' civs ' + IStr(Alive) + ' CE ' + IStr(Cs) + ' guerres ' + IStr(Wars) + ' techs max ' + IStr(Tech));
       Log('      fondees ' + IStr(StatFound) + ' prises ' + IStr(StatCapt) + ' rasees ' + IStr(StatRazed) + ' armees ' + IStr(StatOps) + ' sieges ' + IStr(StatSiege) + ' assauts ' + IStr(StatCityAtt) + ' (c.a.c. ' + IStr(StatMelC) + ') elim ' + IStr(StatElim) + ' licencies ' + IStr(StatTrim));
+      LogPhase3;
       SliceMs := 0; SliceMax := 0;
     End;
   End;
@@ -20584,6 +25795,189 @@ Begin
   Check(Turn >= Turns, 'partie menee a son terme');
 End;
 
+{ ---- essais de la phase 3 ---- }
+Procedure TestPhase3;
+Var P, Q, Cn, Cn2, Cn3, K, I, V, V0, N, R, Ku, B, G0, F0, Tr : LongInt; S : String; Ok : Boolean;
+Begin
+  Log('-- phase 3 : politiques, religion, personnages illustres, commerce, Congres --');
+  NewCS := 4;
+  NewGame(1, W_PANGAEA, 3, 3, 1, -1, 4242);
+  For K := 1 To 4 Do FullRound;
+  P := 0; Q := 1;
+  Meet(P, Q); Meet(P, 2); Meet(Q, 2);
+  Cn := Pl[P].Capital; Cn2 := Pl[Q].Capital;
+  Check((Cn >= 0) And (Cn2 >= 0), 'capitales des deux civilisations');
+  If (Cn < 0) Or (Cn2 < 0) Then Exit;
+  { politiques sociales }
+  V0 := PolicyCostOf(P);
+  Check(PolAvail(P, BR_TRAD * NPB) And Not PolAvail(P, BR_TRAD * NPB + 1), 'ouverture de la branche avant ses politiques');
+  Check(Not PolAvail(P, BR_RATIO * NPB), 'Rationalisme verrouill'#130' avant la Renaissance');
+  Pl3[P].CultPool := 100000;
+  CityYields(Cn); V := C^[Cn].YC;
+  AdoptPolicy(P, BR_TRAD * NPB, True);
+  CityYields(Cn);
+  Check(C^[Cn].YC >= V + 3, 'Tradition : +3 culture dans la capitale (' + IStr(V) + ' -> ' + IStr(C^[Cn].YC) + ')');
+  Check(PolicyCostOf(P) > V0, 'co'#150't croissant des politiques (' + IStr(V0) + ' -> ' + IStr(PolicyCostOf(P)) + ')');
+  For K := 1 To 5 Do AdoptPolicy(P, BR_TRAD * NPB + K, True);
+  Check(PolHas(P, BR_TRAD * NPB + 6), 'branche achev'#130'e automatiquement');
+  { ideologie }
+  V0 := Pl[P].Era;
+  Pl[P].Era := 4;
+  Check(IdeoReady(P), 'id'#130'ologie '#133' l'''#138're industrielle');
+  ChooseIdeo(P, 2);
+  Check(TenAvail(P, 0) And Not TenAvail(P, 5), 'principe de niveau 2 verrouill'#130);
+  AdoptTenet(P, 0, True); AdoptTenet(P, 1, True);
+  Check(TenAvail(P, 5), 'niveau 2 ouvert par deux principes de niveau 1');
+  Check(PE(P, EF_XP) >= 50, 'principe appliqu'#130' (exp'#130'rience +' + IStr(PE(P, EF_XP)) + ' %)');
+  Pl[P].Era := V0;
+  { religion }
+  Pl[P].Faith := 1000;
+  K := FreeBelief(BL_PANTH, 0);
+  AdoptPantheon(P, K);
+  Check((Pl3[P].Pantheon = K) And BelTaken(K), 'panth'#130'on adopt'#130' et r'#130'serv'#130' : ' + BelName[K]);
+  R := FoundRelig(P, Cn, 0, 14, 20);
+  Check((R >= 0) And (CityRel(Cn) = R), 'religion fond'#130'e, ville sainte convertie');
+  Cn3 := -1;
+  For I := 0 To MapN - 1 Do
+    If (Cn3 < 0) And (HexDist(C^[Cn].Pos, I) >= 5) And (HexDist(C^[Cn].Pos, I) <= 7) And CanFoundAt(P, I, S) Then
+      Cn3 := FoundCity(P, I);
+  Check(Cn3 >= 0, 'deuxi'#138'me ville fond'#130'e');
+  If Cn3 >= 0 Then
+  Begin
+    For K := 1 To 40 Do RelRound;
+    Check(CityRel(Cn3) = R, 'propagation par la pression (' + IStr(C^[Cn3].RelP[R]) + ')');
+  End;
+  Pl[P].Faith := 5000;
+  Ku := FaithBuy(Cn, U_MISSION);
+  Check((Ku >= 0) And (U^[Ku].Cargo = R), 'missionnaire achet'#130' avec la foi');
+  If Ku >= 0 Then
+  Begin
+    For K := 0 To NRELMAX - 1 Do C^[Cn2].RelP[K] := 0;
+    SpreadAt(Ku, Cn2);
+    Check(CityRel(Cn2) = R, 'missionnaire : ' + C^[Cn2].Name + ' convertie');
+  End;
+  RelRound;
+  Check(Relg[R].NCit >= 2, 'villes fid'#138'les : ' + IStr(Relg[R].NCit));
+  { personnages illustres }
+  SpawnGreat(P, GP_ENG, Cn);
+  Ku := GpLastK;
+  Check((U^[Ku].Typ = U_GREAT) And (U^[Ku].Cargo = GP_ENG), 'ing'#130'nieur illustre : ' + GPNameOf(Ku));
+  V0 := C^[Cn].Prod;
+  Ok := GPAction(Ku, 2);
+  Check(Ok And (C^[Cn].Prod > V0), 'acc'#130'l'#130'ration de la production (' + IStr(V0) + ' -> ' + IStr(C^[Cn].Prod) + ')');
+  C^[Cn].B[B_MUSEUM] := 1;
+  SpawnGreat(P, GP_ART, Cn);
+  Ku := GpLastK;
+  V0 := GwTotal(P);
+  Ok := GPAction(Ku, 1);
+  Check(Ok And (GwTotal(P) = V0 + 1), 'chef-d''oeuvre plac'#130' (' + IStr(GwSlots(Cn, 0)) + ' emplacements d''art)');
+  Pl[P].GPPts[GP_SCI] := GPCost(P, GP_SCI);
+  N := StatGP;
+  GPTurn(P);
+  Check(StatGP = N + 1, 'naissance par les points de personnages');
+  SpawnGreat(P, GP_SCI, Cn);
+  Ku := GpLastK;
+  I := GpSite(P);
+  If I >= 0 Then
+  Begin
+    LiftFromTile(Ku); U^[Ku].Pos := I; PlaceOnTile(Ku);
+    Ok := GPAction(Ku, 1);
+    TileYield(I, P, V, V0, N, G0, F0, Tr);
+    Check(Ok And (T^[I].Imp = I_ACADEMY) And (G0 >= 3), 'acad'#130'mie : ' + IStr(G0) + ' science sur la case');
+  End;
+  { routes commerciales }
+  GrantTech(P, TK_ELEV);
+  Check(TradeFree(P) >= 1, 'emplacement de route commerciale');
+  Ku := CityMakeUnit(Cn, U_CARAVAN);
+  Check(Ku >= 0, 'caravane form'#130'e');
+  If Ku >= 0 Then
+  Begin
+    LiftFromTile(Ku); U^[Ku].Pos := C^[Cn].Pos; PlaceOnTile(Ku);
+    TradeDests(Ku, Cn);
+    If TdN > 0 Then S := C^[TdC[0]].Name + ', ' + IStr(TdG[0]) + ' or, ' + IStr(TdR[0]) + ' nourriture' Else S := '';
+    Check(TdN > 0, 'destinations : ' + IStr(TdN) + ' (' + S + ')');
+    If TdN > 0 Then
+    Begin
+      B := TdC[0];
+      Ok := OpenRoute(Ku, Cn, B, TR_FOOD);
+      Tr := -1;
+      For K := 0 To NTrd - 1 Do If (Trd[K].Alive <> 0) And (Trd[K].FromC = Cn) Then Tr := K;
+      Check(Ok And (Tr >= 0), 'route '#130'tablie (' + IStr(Trd[MaxI(0, Tr)].Len) + ' cases)');
+      G0 := Pl[P].Gold; F0 := C^[B].Food;
+      TradeTurn(P);
+      Check((Pl[P].Gold > G0) Or (C^[B].Food > F0), 'revenu de la route');
+      If (Tr >= 0) And (Trd[Tr].Len > 2) Then
+      Begin
+        I := Trd[Tr].Path[1];
+        If T^[I].UM < 0 Then
+        Begin
+          K := NewUnit(U_WARRIOR, BARB, I);
+          TradeTurn(P);
+          Check(Trd[Tr].Alive = 0, 'route pill'#130'e par les barbares');
+          If K >= 0 Then KillUnit(K);
+        End;
+      End;
+    End;
+  End;
+  { tourisme et influence }
+  Pl[Q].Cult := 1000;
+  Pl3[P].TourAcc[Q] := 2500;
+  Check(InflPct(P, Q) = 250, 'influence culturelle : ' + InflName(InflPct(P, Q)));
+  { combat : general illustre }
+  SpawnGreat(P, GP_GEN, Cn);
+  Ku := GpLastK;
+  K := NewUnit(U_WARRIOR, P, U^[Ku].Pos);
+  If K >= 0 Then
+  Begin
+    Check(Phase3Power(K, True, -1) >= 15, 'g'#130'n'#130'ral illustre : +' + IStr(Phase3Power(K, True, -1)) + ' % au combat');
+    KillUnit(K);
+  End;
+  { Congres mondial }
+  For K := 0 To 2 Do Pl[K].Era := MaxI(Pl[K].Era, 3);
+  CgRound;
+  Check(CgOn <> 0, 'Congr'#138's mondial fond'#130' (h'#147'te : ' + PlName(CgHost) + ')');
+  CgNext := Turn;
+  CgRound;
+  Check(CgSess = 1, 'session : ' + CgPropText(CgLast, CgArg) + ' (' + IStr(CgYes) + ' pour, ' + IStr(CgNo) + ' contre)');
+  Check(CgDelegates(CgHost) >= 3, 'd'#130'l'#130'gu'#130's de l''h'#147'te : ' + IStr(CgDelegates(CgHost)));
+  { barbares actifs : prime, pillage d'un amenagement, navire pirate }
+  G0 := Pl[P].Gold; N := StatBounty;
+  OnKill(P, U_WARRIOR, BARB);
+  Check((Pl[P].Gold > G0) And (StatBounty = N + 1), 'prime pour un barbare abattu (+' + IStr(Pl[P].Gold - G0) + ' or)');
+  Ok := False;
+  For I := 0 To MapN - 1 Do
+    If Not Ok And (T^[I].Owner = P + 1) And (T^[I].Imp > I_NONE) And (T^[I].Imp <> I_BARBCAMP) And (T^[I].Imp <> I_RUINS) And
+      ((T^[I].Flags And TF_CITY) = 0) And (T^[I].UM < 0) And (T^[I].UC < 0) Then
+    Begin
+      T^[I].Pill := 0;
+      K := NewUnit(U_WARRIOR, BARB, I);
+      If K >= 0 Then
+      Begin
+        Ok := True;
+        Pl[P].Gold := 100; N := StatRaid;
+        BarbRaid(K);
+        Check(((T^[I].Pill And 1) <> 0) And (Pl[P].Gold < 100) And (StatRaid = N + 1), 'raid barbare : am'#130'nagement pill'#130', ' + IStr(100 - Pl[P].Gold) + ' or vol'#130's');
+        KillUnit(K);
+      End;
+    End;
+  If Not Ok Then Log('  (pas d''am'#130'nagement libre pour le raid barbare)');
+  { enregistrement puis relecture en memoire (Phase3IO dans GameIO) }
+  SavAlloc;
+  If SavRaw <> Nil Then
+  Begin
+    V0 := Pl3[P].Pantheon; N := NTrd; V := CgSess; R := NRelg; B := Pl3[P].Tour; K := Relg[0].NCit;
+    SavPos := 0; SavOk := True;
+    GameIO(True);
+    Ok := SavOk;
+    Pl3[P].Pantheon := -1; NTrd := 0; CgSess := 0; NRelg := 0; Pl3[P].Tour := -5; Relg[0].NCit := -7;
+    SavPos := 0;
+    GameIO(False);
+    Check(Ok And SavOk And (Pl3[P].Pantheon = V0) And (NTrd = N) And (CgSess = V) And (NRelg = R) And (Pl3[P].Tour = B) And (Relg[0].NCit = K),
+      'enregistrement et relecture de la phase 3 (' + IStr(SavPos) + ' octets)');
+  End;
+  Check((UFlags[BarbShipType] And UF_SEA) <> 0, 'navire pirate de l'''#130'poque : ' + UName[BarbShipType]);
+End;
+End;
 Procedure RunTests;
 Begin
   TestMode := 1;
@@ -20593,6 +25987,7 @@ Begin
   TestMaps;
   TestRules;
   TestPhase2;
+  TestPhase3;
   TestAiGame(TestTurns);
   Log('IMPERIUM /TEST : ' + IStr(TestOk) + ' reussis, ' + IStr(TestFail) + ' echecs');
 End;
@@ -20611,19 +26006,24 @@ BEGIN
   Dummy := DosGetDateTime(LongInt(@DTim));
   Seed := DTim[0] * 3600 + DTim[1] * 60 + DTim[2] + DTim[3] * 7919;
   Client := 0; Frame := 0; Scr := Nil; Bg := Nil; PrvB := Nil; PrvOk := 0;
+  BattleOn := 1; MusicOn := 1; BtlKeep := 0; BtlN := 0; BtlFige := 0;
   SoundOn := 1; TestMode := 0; Modal := 0; AutoAll := 0; MenuUp := 0; MenuStale := 0; WasActive := 1;
   CW := CWant; CH := CHWant; FontH := 0; GmId := -1; Reported := 1; AutoArg := 0; AdvArg := 0; SizeArg := 2;
   DlgK := DK_NONE; SelU := -1; SelC := -1; ActU := -1; AnimK := -1; HoverT := -1; PvU := -2; RoundP := -1;
   AdvOn := 1; AdvMask := 0; AdvCur := -1; EdgeOn := 0; FastAI := 0; MiniOn := 1; Zoom := 1; TechGoal := -1;
   GridOn := False; YieldOn := False; ResOn := True; CapturePend := -1; AutoSaveOn := 1;
   NewSel[0] := 0; NewSel[1] := 2; NewSel[2] := W_CONTINENTS; NewSel[3] := 3; NewSel[4] := 1; NewSel[5] := 5;
-  TestTurns := 300; GalArg := 0; MoodArg := MO_NEUTRAL; DiploArg := -1; SceneArg := SC_GREET; CsArg := -1; EcranArg := 0;
+  TestTurns := 300; TestSeed := 777; GalArg := 0; MoodArg := MO_NEUTRAL; DiploArg := -1; SceneArg := SC_GREET; CsArg := -1; EcranArg := 0;
   For K := 0 To 3 Do KeyT[K] := 0;
   For K := 1 To ParamCount Do
   Begin
     S := ParamStr(K);
     For E := 1 To Length(S) Do S[E] := UpCase(S[E]);
-    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Val(Copy(S, 7, 20), Seed, E);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then
+    Begin
+      Val(Copy(S, 7, 20), Seed, E);
+      TestSeed := Seed;
+    End;
     If (Length(S) > 6) And (Copy(S, 1, 6) = '/TEST:') Then
     Begin
       Val(Copy(S, 7, 20), TestTurns, E);
@@ -20639,6 +26039,7 @@ BEGIN
     If (Length(S) > 8) And (Copy(S, 1, 8) = '/HUMEUR:') Then Val(Copy(S, 9, 20), MoodArg, E);
     If (Length(S) > 7) And (Copy(S, 1, 7) = '/DIPLO:') Then Val(Copy(S, 8, 20), DiploArg, E);
     If (Length(S) > 7) And (Copy(S, 1, 7) = '/SCENE:') Then Val(Copy(S, 8, 20), SceneArg, E);
+    If (Length(S) > 6) And (Copy(S, 1, 6) = '/FIGE:') Then Val(Copy(S, 7, 20), BtlFige, E);
     If (Length(S) > 4) And (Copy(S, 1, 4) = '/CS:') Then Val(Copy(S, 5, 20), CsArg, E);
     If (Length(S) > 7) And (Copy(S, 1, 7) = '/ECRAN:') Then Val(Copy(S, 8, 20), EcranArg, E);
   End;
