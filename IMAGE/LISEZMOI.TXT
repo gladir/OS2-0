@@ -26,7 +26,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
               MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE, WINTER.EXE,
-              VIVEO.EXE,
+              VIVEO.EXE, LORENZO.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
@@ -169,6 +169,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC IMPERIUM.PAS                        -> IMPERIUM.EXE (Imperium)
   OS2PC WINTER.PAS                          -> WINTER.EXE (Les jeux d'hiver)
   OS2PC VIVEO.PAS                           -> VIVEO.EXE (Viveo)
+  OS2PC LORENZO.PAS                         -> LORENZO.EXE (Lorenzo)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
@@ -2222,6 +2223,26 @@ traditionnels, composant Jeux de l'installation) :
   cerisiers, sans vieillir. Piscine, toboggan, bac a sable. Chiens et
   chats a l'animalerie (race, robe, nom, fiche, promenade, caresses,
   vieillissement). /TEST3 : essais de la phase 3 seuls.
+  Viveo, creation des personnages (F5) : corps et visage (sexe, age,
+  peau, 12 couleurs d'yeux, 8 formes de visage, details, visages
+  proposes), cheveux (8 couleurs, balayage, 15 coupes de femme et 6
+  d'homme, maquillage), personnalite (25 points sur cinq axes, roue des
+  signes, aspiration, biographie de 60 caracteres), vetements ; apercu
+  en pied qui tourne ; jusqu'a 8 membres par famille.
+  Lorenzo (LORENZO.EXE) : jeu de plateformes a defilement horizontal.
+  Lorenzo, le plombier du Plombier, traverse 8 mondes de 4 niveaux
+  originaux (soleil, orage avec pluie et eclairs, egouts, sous la mer,
+  nuit, automne, neige, chateaux sur la lave) pour reprendre au Grand
+  Caiman les pieces de la Grande Pompe. Course avec elan, saut plus
+  haut en tenant la touche, ennemis ecrases, boules de crocodile qu'on
+  pousse, blocs a surprise, tuyaux gris et salles secretes, mat et
+  chateau. Champignon dore, cle a molette (lancer des cles), etoile,
+  champignon de vie ; cles de plombier (1000 points, 5 cles = une vie) ;
+  le champignon empoisonne (violet a pois verts) coute une vie. Rats,
+  crocodiles, Taupiots, Mecanos... Demonstration qui finit le jeu
+  (D, ou LORENZO /DEMO /TOUT), manette par GAMEPAD.DLL (menu Manette),
+  meilleurs scores dans LORENZO.INI. /SEED:n, /NOSOUND, /DEMO, /TOUT,
+  /VITE:n, /NIVEAU:m-n, /COL:n, /ECRAN:n, /NOINI, /TEST (44 essais).
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,

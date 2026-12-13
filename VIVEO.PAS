@@ -1661,6 +1661,16 @@ Begin
 End;
 
 { champ de saisie (Foc : curseur clignotant) }
+{ curseur de saisie : il clignote selon l'horloge (environ deux fois par
+  seconde), et non selon le nombre de tops de la minuterie, qui peuvent
+  durer 300 ms a l'ecran de creation ; il reste allume pendant la frappe }
+Var KeyMs : LongInt;
+
+Function CaretOn : Boolean;
+Begin
+  CaretOn := (MsSince(KeyMs) < 700) Or (((NowMs Div 450) And 1) = 0);
+End;
+
 Procedure EditField(X1, Y1, X2 : LongInt; S : String; Foc, Blink : Boolean);
 Begin
   Rect(X1, Y1, X2, Y1 + 17, C_WHITE);
@@ -21900,7 +21910,7 @@ Begin
     BtAdd(X0 + 8, Y, X0 + 150, Y + 21, CR_STEP0 + K);
   End;
   Text8(X0 + 8, Y0 + 130, 'Nom de famille :', C_TEXT);
-  EditField(X0 + 9, Y0 + 142, X0 + 150, CrFamName, CrFocus = 2, (Blink And 16) <> 0);
+  EditField(X0 + 9, Y0 + 142, X0 + 150, CrFamName, CrFocus = 2, CaretOn);
   BtAdd(X0 + 9, Y0 + 142, X0 + 150, Y0 + 159, CR_FFAM);
   Text8(X0 + 8, Y0 + 168, 'Membres (' + IStr(CrN) + '/8) :', C_TEXT);
   For K := 0 To 7 Do
@@ -21933,7 +21943,7 @@ Begin
   SunkenA(X0 + 160, Y0 + 26, X0 + 328, Y0 + 162, -1);
   DrawPortrait(Lk, X0 + 178, Y0 + 28, 132, 75);
   Text8(X0 + 160, Y0 + 172, 'Pr'#130'nom :', C_TEXT);
-  EditField(X0 + 220, Y0 + 167, X0 + 328, CrP[I].First, CrFocus = 1, (Blink And 16) <> 0);
+  EditField(X0 + 220, Y0 + 167, X0 + 328, CrP[I].First, CrFocus = 1, CaretOn);
   BtAdd(X0 + 220, Y0 + 167, X0 + 328, Y0 + 184, CR_FFIRST);
   SunkenA(X0 + 160, Y0 + 192, X0 + 328, Y0 + 380, Col(R_GLASS, 7));
   If CrStep = 2 Then
@@ -22094,9 +22104,24 @@ Begin
         Rect(X + 6, Y0 + 318, X + 280, Y0 + 372, C_WHITE);
         Bevel(X + 5, Y0 + 317, X + 281, Y0 + 373, C_DGRAY, C_WHITE);
         S := CrBio[I];
-        If (CrFocus = 3) And ((Blink And 16) <> 0) Then S := S + '_';
-        Dummy := WrapAt(X + 9, Y0 + 321, 38, 4, S, C_TEXT, 12);
-        BtAdd(X + 6, Y0 + 318, X + 280, Y0 + 372, CR_FBIO);
+        If CrFocus = 3 Then
+        Begin
+          { champ actif : cadre de selection, curseur et place restante }
+          Frame2(X + 6, Y0 + 318, X + 280, Y0 + 372, C_SEL);
+          Frame2(X + 7, Y0 + 319, X + 279, Y0 + 371, C_SEL);
+          Text8(X + 230, Y0 + 306, IStr(Length(S)) + '/60', C_DIM);
+          If CaretOn Then S := S + '_';
+          Dummy := WrapAt(X + 9, Y0 + 321, 33, 4, S, C_TEXT, 12);
+        End
+        Else If S = '' Then
+        Begin
+          { champ vide : une invite montre qu'on peut y ecrire }
+          Text8(X + 10, Y0 + 324, 'Cliquez ici pour '#130'crire quelques', C_DIM);
+          Text8(X + 10, Y0 + 336, 'mots sur ce Viv'#130'o (60 caract'#138'res).', C_DIM);
+        End
+        Else Dummy := WrapAt(X + 9, Y0 + 321, 33, 4, S, C_TEXT, 12);
+        { le titre aussi donne la main au champ }
+        BtAdd(X + 6, Y0 + 304, X + 280, Y0 + 372, CR_FBIO);
       End;
     3 :
       Begin
@@ -22718,7 +22743,7 @@ Begin
   X0 := MaxI(0, (CW - 360) Div 2); Y0 := MaxI(0, (CH - 130) Div 2);
   WinFrame(X0, Y0, X0 + 359, Y0 + 129, 'Enregistrer sous');
   Text(X0 + 16, Y0 + 36, 'Nom du fichier (8 lettres) :', C_TEXT);
-  EditField(X0 + 16, Y0 + 58, X0 + 200, SaveName, True, (Blink And 16) <> 0);
+  EditField(X0 + 16, Y0 + 58, X0 + 200, SaveName, True, CaretOn);
   Text(X0 + 206, Y0 + 58, '.SAV', C_TEXT);
   PBtn(X0 + 80, Y0 + 96, X0 + 170, Y0 + 116, 'OK', BT_OK, True);
   PBtn(X0 + 190, Y0 + 96, X0 + 280, Y0 + 116, 'Annuler', BT_CANCEL, True);
@@ -22737,12 +22762,12 @@ Begin
   Text(X0 + 124, Y0 + 30, PName(P), C_TEXT);
   Text8(X0 + 124, Y0 + 50, AgeOf(P) + ' (jour ' + IStr(Per[P].AgeD) + '/' + IStr(AgeDays[Per[P].Stage]) + ')   ' +
     SignName[Per[P].Sign Mod NSIGN], C_DKBLUE);
-  Text8(X0 + 124, Y0 + 62, 'Aspiration : ' + AspName[Per[P].Asp Mod NASP] + ' - ' + AspDesc[Per[P].Asp Mod NASP], C_DIM);
+  Text8(X0 + 124, Y0 + 62, Fit('Aspiration : ' + AspName[Per[P].Asp Mod NASP] + ' - ' + AspDesc[Per[P].Asp Mod NASP], 59), C_DIM);
   Text8(X0 + 124, Y0 + 74, 'Emploi : ' + Fit(JobTitle(P), 50), C_DIM);
   If Per[P].Fam >= 0 Then Text8(X0 + 124, Y0 + 86, 'Famille : ' + Fam[Per[P].Fam].Name, C_DIM);
   If (Per[P].Spouse >= 0) And (Per[P].Spouse < MAXP) Then Text8(X0 + 124, Y0 + 98, 'Conjoint : ' + PName(Per[P].Spouse), C_DIM);
   Text8(X0 + 124, Y0 + 110, 'Humeur : ' + MoodName[MoodLevel(Mood(P))], NeedCol(Mood(P)));
-  If PerBio[P] <> '' Then Dummy := WrapAt(X0 + 124, Y0 + 122, 60, 2, PerBio[P], C_TEXT, 10);
+  If PerBio[P] <> '' Then Dummy := WrapAt(X0 + 124, Y0 + 122, 54, 2, PerBio[P], C_TEXT, 10);
   Text8(X0 + 14, Y0 + 148, 'Personnalit'#130, C_DKBLUE);
   For K := 0 To NPERS - 1 Do
   Begin
@@ -22961,7 +22986,7 @@ Begin
   Dummy := WrapAt(X0 + 486, Y0 + 164, 13, 3, CoatText(C1, C2, Pt), C_TEXT, 12);
   Text8(X0 + 486, Y0 + 206, 'Prix : ' + VStr(PetPrice(PnSp)), C_DKBLUE);
   Text(X0 + 16, Y0 + 262, 'Nom :', C_TEXT);
-  EditField(X0 + 70, Y0 + 260, X0 + 220, PnName, True, (Blink And 16) <> 0);
+  EditField(X0 + 70, Y0 + 260, X0 + 220, PnName, True, CaretOn);
   Dummy := WrapAt(X0 + 240, Y0 + 256, 42, 4,
     'Il arrivera par l''all'#130'e, et vivra '#133' la maison : gamelle, niche ou panier, liti'#138're pour le chat. ' +
     'Trois animaux au plus par famille.', C_DIM, 12);
@@ -25024,6 +25049,8 @@ Begin
   Begin
     If Right Then Exit;
     Id := BtHit(X, Y);
+    { un clic hors des boutons quitte le champ de saisie }
+    If Id < 0 Then CrFocus := 0;
     If Id >= 0 Then
       If CrClick(Id, X, Y) Then
       Begin
@@ -25320,6 +25347,7 @@ Begin
   Fl := Lo16(Mp1); Ch := Lo16(Mp2) And 255; Vk := Hi16(Mp2);
   If (Fl And KC_KEYUP) <> 0 Then Begin KeyChar := False; Exit; End;
   If (Fl And KC_VIRTUALKEY) = 0 Then Vk := 0;
+  KeyMs := NowMs;
   If (Fl And KC_CHAR) = 0 Then Ch := 0;
   If (Fl And KC_CTRL) <> 0 Then
   Begin
