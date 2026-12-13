@@ -201,6 +201,8 @@ Var
   DrX, DrY, DrT : Array[0..15] Of LongInt;
   { Smilings }
   SX, SY, SD, SS, SA, SF, SW, SN, SClimb, SFloat, SBomb, SL : Array[1..MaxSm] Of LongInt;
+  { ordre en attente de chaque Smiling (competence + 1, 0 : aucun) }
+  SP : Array[1..MaxSm] Of LongInt;
   { partie }
   Stock : Array[0..7] Of LongInt;
   Step, Released, Saved, Lost, Rate, RelT, TimeLeft, Nuking, NukeIdx, EndT, Finished : LongInt;
@@ -1951,7 +1953,7 @@ End;
 
 Procedure Kill(I, St : LongInt);
 Begin
-  SS[I] := St; SW[I] := 0; SA[I] := 0; SBomb[I] := 0;
+  SS[I] := St; SW[I] := 0; SA[I] := 0; SBomb[I] := 0; SP[I] := 0;
   Case St Of
     ST_DROWN : Inc(EvDrown);
     ST_BURN : Inc(EvBurn);
@@ -1963,7 +1965,7 @@ Procedure Explode(I : LongInt);
 Begin
   Crater(SX[I], SY[I] - 6, 14);
   Sparks(SX[I], SY[I] - 6, 40, 0);
-  SS[I] := ST_DEAD; SBomb[I] := 0;
+  SS[I] := ST_DEAD; SBomb[I] := 0; SP[I] := 0;
   Inc(Lost);
   Inc(EvPop);
 End;
@@ -2360,8 +2362,58 @@ Begin
     If (AbsI(SX[I] - ExX[J]) <= 3) And (SY[I] >= ExY[J] - 6) And (SY[I] <= ExY[J] + 2) Then
     Begin
       SS[I] := ST_EXIT; SW[I] := 0; SA[I] := 0; SBomb[I] := 0; SX[I] := ExX[J];
+      { un ordre encore en attente est rendu au stock }
+      If SP[I] > 0 Then
+      Begin
+        Inc(Stock[SP[I] - 1]); SP[I] := 0;
+      End;
       Exit;
     End;
+End;
+
+{ ---- ordres en attente ----
+  Le joueur peut donner un travail en avance, sans viser le moment exact :
+  - un Tunnelier donne loin de tout mur attend d'arriver devant un mur
+    (plus haut qu'une marche) et commence alors a creuser ;
+  - un travail (bloqueur, constructeur, tunnelier, mineur, creuseur)
+    donne a un Smiling qui tombe, plane, grimpe ou monte a l'echelle
+    commence des qu'il marche de nouveau.
+  La competence est retiree du stock au clic ; elle est rendue si le
+  Smiling sort par la porte sans l'avoir employee, ou si un autre travail
+  la remplace. Un chiffre jaune encadre au-dessus de sa tete rappelle
+  l'ordre (numero de la competence, comme les touches 1 a 8). Les
+  solutions de la demonstration n'emploient pas les ordres en attente. }
+
+{ terrain devant le Smiling, a R points au plus, entre la hauteur de sa
+  tete et Lo points au-dessus de ses pieds }
+Function WallNear(I, R, Lo : LongInt) : Boolean;
+Var C, Y : LongInt;
+Begin
+  WallNear := False;
+  For C := 1 To R Do
+    For Y := SY[I] - 10 To SY[I] - Lo Do
+      If Solid(SX[I] + SD[I] * C, Y) Then
+      Begin
+        WallNear := True;
+        Exit;
+      End;
+End;
+
+{ l'ordre en attente peut-il commencer maintenant ? }
+Procedure StartQueued(I : LongInt);
+Var K : LongInt;
+Begin
+  K := SP[I] - 1;
+  If (K = SK_BASH) And Not WallNear(I, 3, STEPUP + 1) Then Exit;
+  SP[I] := 0;
+  Case K Of
+    SK_BLOCK : SS[I] := ST_BLOCK;
+    SK_BUILD : SS[I] := ST_BUILD;
+    SK_BASH : SS[I] := ST_BASH;
+    SK_MINE : SS[I] := ST_MINE;
+    SK_DIG : SS[I] := ST_DIG;
+  End;
+  SW[I] := 0; SN[I] := 0; SA[I] := 0;
 End;
 
 Procedure UpdateSm(I : LongInt);
@@ -2386,6 +2438,7 @@ Begin
       End;
     End;
   End;
+  If (SP[I] > 0) And (SS[I] = ST_WALK) Then StartQueued(I);
   Case SS[I] Of
     ST_WALK : DoWalk(I);
     ST_FALL : DoFall(I);
@@ -2459,6 +2512,11 @@ Begin
   If (K < 0) Or (K >= NSK) Then Exit;
   If (Stock[K] <= 0) Or Not CanAssign(I, K) Then Exit;
   Dec(Stock[K]);
+  { un travail donne tout de suite remplace l'ordre en attente }
+  If (K >= SK_BLOCK) And (SP[I] > 0) Then
+  Begin
+    Inc(Stock[SP[I] - 1]); SP[I] := 0;
+  End;
   Case K Of
     SK_CLIMB : SClimb[I] := 1;
     SK_FLOAT : SFloat[I] := 1;
@@ -2475,6 +2533,28 @@ Begin
   End;
   Inc(EvSkill);
   Assign := True;
+End;
+
+{ ce travail doit-il attendre (voir les ordres en attente) ? }
+Function CanQueue(I, K : LongInt) : Boolean;
+Var S : LongInt;
+Begin
+  CanQueue := False;
+  If (I < 1) Or (I > Released) Or (K < SK_BLOCK) Or (K > SK_DIG) Then Exit;
+  If (Stock[K] <= 0) Or (SP[I] = K + 1) Then Exit;
+  S := SS[I];
+  If (S = ST_FALL) Or (S = ST_FLOAT) Or (S = ST_CLIMB) Or (S = ST_HOIST) Or (S = ST_LADDER) Then
+    CanQueue := True
+  Else If (K = SK_BASH) And Grounded(I) And (S <> ST_BASH) And Not WallNear(I, 14, 2) Then
+    CanQueue := True;
+End;
+
+Procedure Queue(I, K : LongInt);
+Begin
+  If SP[I] > 0 Then Inc(Stock[SP[I] - 1]);
+  Dec(Stock[K]);
+  SP[I] := K + 1;
+  Inc(EvSkill);
 End;
 
 { evacuation generale }
@@ -2510,7 +2590,7 @@ Begin
       I := Released;
       SX[I] := EntX[(I - 1) Mod NEnt]; SY[I] := EntY[(I - 1) Mod NEnt]; SD[I] := EntD[(I - 1) Mod NEnt];
       SS[I] := ST_FALL; SF[I] := 0; SA[I] := 0; SW[I] := 0; SN[I] := 0;
-      SClimb[I] := 0; SFloat[I] := 0; SBomb[I] := 0; SL[I] := 0;
+      SClimb[I] := 0; SFloat[I] := 0; SBomb[I] := 0; SL[I] := 0; SP[I] := 0;
       RelT := RelInterval(Rate);
     End;
   End;
@@ -3625,6 +3705,15 @@ Begin
     N := SBomb[I] Div 25 + 1;
     TTextSh(SX[I] - 3, SY[I] - 32, IStr(N), C_WHITE);
   End;
+  { ordre en attente : numero de la competence, jaune et encadre }
+  If (SP[I] > 0) And (S < ST_OHNO) Then
+  Begin
+    N := SY[I] - 32;
+    If SBomb[I] > 0 Then N := N - 18;
+    TLine(SX[I] - 6, N + 1, SX[I] + 6, N + 1, C_YEL); TLine(SX[I] - 6, N + 16, SX[I] + 6, N + 16, C_YEL);
+    TLine(SX[I] - 6, N + 1, SX[I] - 6, N + 16, C_YEL); TLine(SX[I] + 6, N + 1, SX[I] + 6, N + 16, C_YEL);
+    TTextSh(SX[I] - 3, N, IStr(SP[I]), C_YEL);
+  End;
 End;
 
 { ---- icones des boutons ----
@@ -4182,11 +4271,13 @@ Begin
   Bd := 9999; BOk := 0;
   For I := 1 To Released Do
     If Alive(I) And (SS[I] <> ST_EXIT) And (SS[I] < ST_OHNO) Then
-      If (AbsI(SX[I] - Wx) <= 7) And (Wy >= SY[I] - 17) And (Wy <= SY[I] + 3) Then
+      { zone de clic un peu plus large que le Smiling (il marche pendant
+        qu'on vise) }
+      If (AbsI(SX[I] - Wx) <= 9) And (Wy >= SY[I] - 20) And (Wy <= SY[I] + 5) Then
       Begin
         Inc(HoverN);
         D := AbsI(SX[I] - Wx) + AbsI(SY[I] - 7 - Wy);
-        If CanAssign(I, Sel) And (Stock[Sel] > 0) Then Ok := 1 Else Ok := 0;
+        If (CanAssign(I, Sel) Or CanQueue(I, Sel)) And (Stock[Sel] > 0) Then Ok := 1 Else Ok := 0;
         If (Ok > BOk) Or ((Ok = BOk) And (D < Bd)) Then
         Begin
           Bd := D; Hover := I; BOk := Ok;
@@ -4203,7 +4294,7 @@ Begin
   Begin
     I := Hover;
     C := C_WHITE;
-    If Not (CanAssign(I, Sel) And (Stock[Sel] > 0)) Then C := C_YEL;
+    If Not ((CanAssign(I, Sel) Or CanQueue(I, Sel)) And (Stock[Sel] > 0)) Then C := C_YEL;
     { cadre autour du Smiling }
     TLine(SX[I] - 8, SY[I] - 18, SX[I] - 5, SY[I] - 18, C); TLine(SX[I] - 8, SY[I] - 18, SX[I] - 8, SY[I] - 15, C);
     TLine(SX[I] + 5, SY[I] - 18, SX[I] + 8, SY[I] - 18, C); TLine(SX[I] + 8, SY[I] - 18, SX[I] + 8, SY[I] - 15, C);
@@ -5351,7 +5442,17 @@ Begin
   If Mode = GM_TITLE Then Exit;
   FindHover;
   If Hover = 0 Then Exit;
-  If (Stock[Sel] > 0) And CanAssign(Hover, Sel) Then
+  If (Stock[Sel] > 0) And CanQueue(Hover, Sel) Then
+  Begin
+    Queue(Hover, Sel);
+    PanelDirty := 1;
+    PadRumble(8000, 8000, 2);
+    If Sel = SK_BASH Then
+      SetMsg('Tunnelier en attente : il creusera au prochain mur.')
+    Else
+      SetMsg(SkName[Sel] + ' en attente : il commencera en reprenant pied.');
+  End
+  Else If (Stock[Sel] > 0) And CanAssign(Hover, Sel) Then
   Begin
     If Assign(Hover, Sel) Then
     Begin
@@ -5487,6 +5588,7 @@ Begin
   Else If SClimb[I] <> 0 Then S := S + ', grimpeur'
   Else If SFloat[I] <> 0 Then S := S + ', parachute';
   If SBomb[I] > 0 Then S := S + ', bombe dans ' + IStr(SBomb[I] Div 25 + 1) + ' s';
+  If SP[I] > 0 Then S := S + ', en attente : ' + SkName[SP[I] - 1];
   StateName := S;
 End;
 
@@ -5859,6 +5961,10 @@ Begin
   LAdd('chute dans le vide. Conduisez-en assez jusqu'''#133' la sortie avant la fin du temps.'#13#10#13#10);
   LAdd('Choisissez une comp'#130'tence dans le panneau, puis cliquez sur un Smiling ; chaque niveau ');
   LAdd('en donne un nombre limit'#130'.'#13#10#13#10);
+  LAdd('Inutile de viser le moment exact : un Tunnelier donn'#130' loin d''un mur attend le prochain ');
+  LAdd('mur, et un travail donn'#130' '#133' un Smiling qui tombe ou grimpe commence quand il reprend ');
+  LAdd('pied (chiffre jaune au-dessus de sa t'#136'te). Une comp'#130'tence non employ'#130'e est rendue');
+  LAdd(' '#133' la sortie.'#13#10#13#10);
   LAdd('Une chute de plus de 80 points tue, sauf en parachute. Un seul travail '#133' la fois, mais ');
   LAdd('grimpeur et parachutiste s''ajoutent. Le constructeur pose 12 marches ; le bloqueur ne repart ');
   LAdd('que si le sol dispara'#140't ; la bombe compte 5 secondes. L''acier r'#130'siste '#133' tout, les ');
@@ -6305,6 +6411,7 @@ Begin
   I := Released;
   SX[I] := X; SY[I] := Y; SD[I] := D; SS[I] := ST_WALK;
   SF[I] := 0; SA[I] := 0; SW[I] := 0; SN[I] := 0; SClimb[I] := 0; SFloat[I] := 0; SBomb[I] := 0; SL[I] := 0;
+  SP[I] := 0;
   LvTotal := Released;
   TAdd := I;
 End;
@@ -6417,6 +6524,40 @@ Begin
   B := Assign(I, SK_BASH);
   Run(400);
   Verdict(SX[I] > 340, 'fl'#138'ches vers la droite : tunnel vers la droite');
+  { 6b ordres en attente : tunnelier donne loin du mur, travail en chute }
+  TLevel(800);
+  TBlock(300, 150, 340, 199, M_DIRT, 0);
+  I := TAdd(150, 199, 1);
+  N := Stock[SK_BASH];
+  Verdict(CanQueue(I, SK_BASH), 'tunnelier loin du mur : ordre en attente');
+  Queue(I, SK_BASH);
+  Run(40);
+  Verdict((SS[I] = ST_WALK) And (SP[I] = SK_BASH + 1) And (Stock[SK_BASH] = N - 1),
+          'ordre en attente : il marche encore (x = ' + IStr(SX[I]) + ')');
+  K := 0;
+  While (SX[I] < 345) And (K < 1500) Do
+  Begin
+    SimStep;
+    Inc(K);
+  End;
+  Verdict((SX[I] >= 345) And (SP[I] = 0), 'ordre en attente : mur de terre perc'#130' en arrivant (' + IStr(K) + ' pas)');
+  TLevel(800);
+  TBlock(300, 150, 340, 199, M_DIRT, 0);
+  I := TAdd(294, 199, 1);
+  Verdict(Not CanQueue(I, SK_BASH) And CanAssign(I, SK_BASH), 'tunnelier pr'#138's du mur : tout de suite');
+  TLevel(800);
+  I := TAdd(150, 199, 1);
+  N := Stock[SK_BASH];
+  Queue(I, SK_BASH);
+  B := Assign(I, SK_DIG);
+  Verdict(B And (SP[I] = 0) And (Stock[SK_BASH] = N) And (SS[I] = ST_DIG), 'travail imm'#130'diat : ordre en attente rendu');
+  TLevel(800);
+  I := TAdd(400, 150, 1);
+  SS[I] := ST_FALL;
+  Verdict(Not CanAssign(I, SK_DIG) And CanQueue(I, SK_DIG), 'creuseur donn'#130' en chute : en attente');
+  Queue(I, SK_DIG);
+  Run(120);
+  Verdict((SY[I] > 205) And (SP[I] = 0), 'creuseur en attente : creuse en reprenant pied (y = ' + IStr(SY[I]) + ')');
   { 7 mineur et creuseur contre l'acier }
   TLevel(800);
   TBlock(-10, 220, 810, 230, M_STEEL, 0);

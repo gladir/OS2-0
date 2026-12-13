@@ -2141,6 +2141,11 @@ traditionnels, composant Jeux de l'installation) :
   accelere, evacuation generale (Ctrl+N). Chaque niveau a une solution
   enregistree, rejouee par la demonstration. Progression dans
   SMILINGS.INI ; manette USB.
+  Ordres en attente : un Tunnelier donne loin d'un mur creuse en
+  arrivant au prochain mur ; un travail donne a un Smiling qui tombe,
+  plane, grimpe ou monte a l'echelle commence quand il reprend pied
+  (chiffre jaune au-dessus de sa tete) ; competence rendue a la sortie
+  si elle n'a pas servi. /TEST : 65 essais.
   Boutons des competences : l'outil ou l'effet occupe la moitie de
   l'image (mur et fleche, parachute, bombe allumee, panneau STOP,
   escalier de briques, tunnel, pioche, pelle et trou) ; le bouton survole
