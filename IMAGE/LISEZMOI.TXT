@@ -2206,7 +2206,15 @@ traditionnels, composant Jeux de l'installation) :
   Heredite), adoption ; arbre genealogique sur trois generations et
   souvenirs ; autobus scolaire, devoirs, bulletin, emploi a temps
   partiel des ados ; promotions, uniformes, titres au feminin,
-  retraite ; deces de vieillesse avec tombe. /TEST : 87 essais.
+  retraite ; deces de vieillesse avec tombe.
+  Viveo, le quartier vit : telephone (pizza, menage, jardinier,
+  reparateur, gardienne, pompiers, police) ; incendie, panne, fuite
+  d'eau, cambriolage, maladie, visite, soucoupe, satellite ; option
+  Morts accidentelles (non par defaut), Faucheuse et fantomes ; etages
+  et escaliers (Affichage, touches Origine et Fin) ; sorties en ville
+  (cafe, parc, chapelle, hopital, musee, ecole) en taxi, autobus ligne
+  7 ou metro ; huissier si les factures restent impayees.
+  /TEST : 149 essais ; /TEST2B, /EVENEMENTS.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,
