@@ -268,6 +268,9 @@ Const
   { Jeux : Lorenzo (LORENZO.PAS), plateformes a defilement horizontal,
     8 mondes de 4 niveaux }
   IC_LORENZO = 185;
+  { Jeux : ZeroSpace (SPACE.PAS), combat de vaisseaux dans une arene sans
+    friction, seul contre des robots ou en ligne }
+  IC_SPACE = 186;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1594,7 +1597,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO SPACE ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
@@ -1948,6 +1951,10 @@ Begin
           niveaux, demonstration et manette (LORENZO.PAS) }
         If FileExists('C:\LORENZO.EXE') Then
           Dummy := NewItem(V, IC_LORENZO, OB_GAME, 'Lorenzo', 'C:\LORENZO.EXE');
+        { ZeroSpace : combat de vaisseaux sans friction, Etoile OS2-Zero de
+          la mort, robots et jeu en ligne (SPACE.PAS) }
+        If FileExists('C:\SPACE.EXE') Then
+          Dummy := NewItem(V, IC_SPACE, OB_GAME, 'ZeroSpace', 'C:\SPACE.EXE');
         { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
         If FileExists(GameStatPath) Then
           Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
@@ -4864,6 +4871,34 @@ Begin
         GLn(Hps, X + 19, Y + 25, X + 13, Y + 24, CLR_BLUE);
         { tete et bonnet }
         GDisc(Hps, X + 23, Y + 28, 1, CLR_RED);
+      End;
+    IC_SPACE :
+      Begin
+        { ZeroSpace : espace bleu nuit etoile, Etoile OS2-Zero de la mort
+          (sphere grise, tranchee, parabole verte) en haut a droite, et le
+          Falcon bleu (fleche en A, flamme orange) qui tire deux lasers }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BLACK, 0);
+        GLn(Hps, X + 4, Y + 26, X + 4, Y + 26, CLR_WHITE);
+        GLn(Hps, X + 9, Y + 18, X + 9, Y + 18, CLR_WHITE);
+        GLn(Hps, X + 27, Y + 6, X + 27, Y + 6, CLR_WHITE);
+        GLn(Hps, X + 4, Y + 5, X + 4, Y + 5, CLR_WHITE);
+        GLn(Hps, X + 15, Y + 28, X + 15, Y + 28, CLR_WHITE);
+        { l'Etoile }
+        GDisc(Hps, X + 23, Y + 23, 6, CLR_PALEGRAY);
+        GLn(Hps, X + 17, Y + 23, X + 29, Y + 23, CLR_DARKGRAY);
+        GDisc(Hps, X + 21, Y + 26, 1, CLR_GREEN);
+        GLn(Hps, X + 26, Y + 19, X + 28, Y + 21, CLR_DARKGRAY);
+        { lasers }
+        GLn(Hps, X + 10, Y + 18, X + 10, Y + 22, CLR_YELLOW);
+        GLn(Hps, X + 14, Y + 18, X + 14, Y + 22, CLR_YELLOW);
+        { le Falcon }
+        For K := 0 To 9 Do
+          GLn(Hps, X + 12 - K Div 2, Y + 15 - K, X + 12 + K Div 2, Y + 15 - K, CLR_BLUE);
+        GLn(Hps, X + 12, Y + 15, X + 7, Y + 5, CLR_CYAN);
+        GLn(Hps, X + 12, Y + 12, X + 12, Y + 9, CLR_DARKBLUE);
+        GLn(Hps, X + 11, Y + 4, X + 13, Y + 4, CLR_RED);
+        GLn(Hps, X + 12, Y + 3, X + 12, Y + 2, CLR_YELLOW);
       End;
     IC_LORENZO :
       Begin

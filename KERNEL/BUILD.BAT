@@ -34,7 +34,8 @@ REM CRAPS.PAS, ROULETTE.PAS, XIANGQI.PAS, TTT3D.PAS, PATIENCE.PAS, PLOMBIER.PAS,
 REM 1942.PAS (Aviation de 1942, produit 1942.EXE), KENO.PAS (Keno), LODERUNN.PAS (Coureur de filons)
 REM ARRAYP.PAS (Casse-tete de fleches)
 REM MARSIEN.PAS (Les bulles du marsien)
-REM et LORENZO.PAS (Lorenzo, plateformes a defilement horizontal, 8 mondes de 4 niveaux)
+REM LORENZO.PAS (Lorenzo, plateformes a defilement horizontal, 8 mondes de 4 niveaux)
+REM et SPACE.PAS (ZeroSpace, combat de vaisseaux seul ou en ligne, produit SPACE.EXE)
 REM du dossier Jeux,
 REM DIGAUDIO.PAS, Audio numerique, MP3PLAY.PAS, Lecteur MP3 (tout en un fichier,
 REM exemple IMAGE\MUSIQUE\*.MP3), et NOTATOR.PAS, Notator for OS2-Zero (porte

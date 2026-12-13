@@ -45,7 +45,9 @@
 #     la soucoupe atterrit sur l'immeuble et aspire les ennemis emprisonnes),
 #     LORENZO.PAS (Lorenzo : plateformes a defilement horizontal, 8 mondes de 4
 #     niveaux originaux, orages, crocodiles, rats, clefs de plombier ; demonstration
-#     qui finit le jeu, manette par GAMEPAD.DLL), et
+#     qui finit le jeu, manette par GAMEPAD.DLL), SPACE.PAS (ZeroSpace : combat de
+#     vaisseaux sans friction, 8 vaisseaux, 7 modes, Etoile OS2-Zero de la mort,
+#     robots, jeu en ligne par le Serveur de jeux ; produit SPACE.EXE), et
 #     DIGAUDIO.PAS (Audio numerique, dossier Multimedia), MP3PLAY.PAS
 #     (Lecteur MP3 : decodeur, liste de lecture et egaliseur dans le meme
 #     fichier, dossier Multimedia ; son exemple IMAGE/MUSIQUE/*.MP3 est
