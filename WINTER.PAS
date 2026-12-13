@@ -3,7 +3,7 @@
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2)
   @description: WINTER - Les jeux d'hiver, competition de sports d'hiver
-  pour Presentation Manager (1 a 8 joueurs, 10 epreuves, ceremonies,
+  pour Presentation Manager (1 a 8 joueurs, 12 epreuves, ceremonies,
   podiums, medailles et records).
 }
 
@@ -64,6 +64,19 @@
                                  penalite de 5 s par porte manquee.
   10 Combine nordique            un saut puis une course de fond (depart
                                  decale selon les points du saut).
+  11 Curling                     match de deux equipes (4 manches de 4
+                                 pierres) vu de dessus : visee au balai du
+                                 capitaine (Haut/Bas), effet (Gauche/
+                                 Droite), jauge de poids (Espace, Espace
+                                 pour lacher), balayage (Espace martele) ;
+                                 courbe en fin de course, chocs entre
+                                 pierres, pointage reglementaire, marteau.
+  12 Snowboard, half-pipe        deux manches de six figures dans le
+                                 half-pipe vu dans l'axe : pomper (Bas),
+                                 rotations (Gauche/Droite), salto arriere
+                                 (Haut), saisie (Espace) ; chute si la
+                                 reception est mal orientee ; notes de
+                                 huit juges, la meilleure manche compte.
 
   Commandes : fleches, Espace, Entree, Echap ; souris dans les ecrans ;
   manette (GAMEPAD.DLL) ; deuxieme joueur au clavier au patinage de
@@ -2456,8 +2469,8 @@ Const
   SN_GUN = 0; SN_SHOT = 1; SN_HIT = 2; SN_MISS = 3; SN_CHEER = 4; SN_APPL = 5; SN_FALL = 6; SN_SWISH = 7;
   SN_SKATE = 8; SN_BEEP = 9; SN_BEEP2 = 10; SN_WIND = 11; SN_LAND = 12; SN_RUMBLE = 13; SN_CLICK = 14;
   SN_RELOAD = 15; SN_WIN = 16; SN_LOSE = 17; SN_RECORD = 18; SN_BELL = 19; SN_GATE = 20; SN_OOH = 21;
-  SN_THUMP = 22; SN_DENY = 23;
-  NSND = 24;
+  SN_THUMP = 22; SN_DENY = 23; SN_CLACK = 24; SN_SWEEP = 25;
+  NSND = 26;
   MUSMAX = 520000;
   MU_NONE = 0; MU_TITLE = 1; MU_CEREM = 2; MU_HYMN = 3; MU_SKATE = 4; MU_CLOSE = 5; MU_MEDAL = 6;
 
@@ -2628,6 +2641,8 @@ Begin
   SndPrio := 5; AddTone(SN_OOH, 440, 330, 600, 30); AddNoise(SN_OOH, 400, 30, 3, 0);
   SndPrio := 3; AddNoise(SN_THUMP, 70, 110, 6, 0); AddTone(SN_THUMP, 90, 50, 80, 50);
   SndPrio := 2; AddTone(SN_DENY, 200, 180, 120, 45);
+  SndPrio := 6; AddNoise(SN_CLACK, 18, 127, 1, 0); AddTone(SN_CLACK, 2300, 1900, 40, 50); AddNoise(SN_CLACK, 60, 50, 1, 0);
+  SndPrio := 1; AddNoise(SN_SWEEP, 90, 40, 1, 0); AddSilence(SN_SWEEP, 20); AddNoise(SN_SWEEP, 70, 30, 1, 0);
 End;
 
 Var
@@ -2962,24 +2977,27 @@ End;
 { ==================================================================== }
 
 Const
-  NEV = 10;
+  NEV = 12;
   E_SP500 = 0; E_SP1500 = 1; E_JUMP = 2; E_BIATH = 3; E_BOB = 4; E_LUGE = 5; E_FIG = 6; E_AER = 7; E_GS = 8;
-  E_NC = 9;
+  E_NC = 9; E_CURL = 10; E_SNOW = 11;
   EvName : Array[0..NEV - 1] Of String[28] = (
     'Patinage de vitesse 500 m', 'Patinage de vitesse 1500 m', 'Saut '#133' ski, grand tremplin', 'Biathlon',
     'Bobsleigh '#133' deux', 'Luge simple', 'Patinage artistique', 'Ski acrobatique, sauts', 'Slalom g'#130'ant',
-    'Combin'#130' nordique');
+    'Combin'#130' nordique', 'Curling', 'Snowboard, half-pipe');
   EvShort : Array[0..NEV - 1] Of String[14] = (
     'Vitesse 500 m', 'Vitesse 1500 m', 'Saut '#133' ski', 'Biathlon', 'Bobsleigh', 'Luge', 'Artistique',
-    'Acrobatique', 'Slalom g'#130'ant', 'Combin'#130);
+    'Acrobatique', 'Slalom g'#130'ant', 'Combin'#130, 'Curling', 'Half-pipe');
   { 1 : le plus petit gagne (temps) ; 0 : le plus grand (points) }
-  EvLow : Array[0..NEV - 1] Of LongInt = (1, 1, 0, 1, 1, 1, 0, 0, 1, 1);
-  { records du monde de depart (centiemes de seconde, ou points x 10) }
-  RecDef : Array[0..NEV - 1] Of LongInt = (3790, 11000, 1460, 18500, 6150, 5360, 108, 2950, 7050, 15200);
+  EvLow : Array[0..NEV - 1] Of LongInt = (1, 1, 0, 1, 1, 1, 0, 0, 1, 1, 0, 0);
+  { records du monde de depart (centiemes de seconde, ou points x 10 ; curling : la plus large
+    victoire, 10000 x points de partie + 100 x (50 + ecart) + points marques) }
+  RecDef : Array[0..NEV - 1] Of LongInt = (3790, 11000, 1460, 18500, 6150, 5360, 108, 2950, 7050, 15200, 25808, 930);
   RecDefN : Array[0..NEV - 1] Of String[12] = (
-    'Visser', 'Kimura', 'Solberg', 'Steiner', 'Brandt', 'Weber', 'Korhonen', 'Gagnon', 'Imboden', 'Berg');
-  RecDefC : Array[0..NEV - 1] Of LongInt = (14, 11, 8, 5, 4, 4, 10, 1, 6, 8);
-  RecDefD : Array[0..NEV - 1] Of LongInt = (20220212, 20180219, 20220214, 20180218, 20220215, 20180210, 20220217, 20140214, 20180222, 20220216);
+    'Visser', 'Kimura', 'Solberg', 'Steiner', 'Brandt', 'Weber', 'Korhonen', 'Gagnon', 'Imboden', 'Berg', 'Lindqvist',
+    'Takeda');
+  RecDefC : Array[0..NEV - 1] Of LongInt = (14, 11, 8, 5, 4, 4, 10, 1, 6, 8, 9, 11);
+  RecDefD : Array[0..NEV - 1] Of LongInt = (20220212, 20180219, 20220214, 20180218, 20220215, 20180210, 20220217, 20140214, 20180222, 20220216,
+    20220219, 20180213);
   MAXC = 16;
   M_ALL = 0; M_SOME = 1; M_ONE = 2; M_TRAIN = 3;
 
@@ -3026,8 +3044,17 @@ End;
 
 { resultat lisible }
 Function ValStr(E, V : LongInt) : String;
+Var A, B : LongInt;
 Begin
-  If EvLow[E] <> 0 Then ValStr := TimeStr(V)
+  If E = E_CURL Then
+  Begin
+    { curling : points de partie, ecart et points marques }
+    A := V Mod 100; B := A - ((V Div 100) Mod 100 - 50);
+    If V Div 10000 >= 2 Then ValStr := 'Victoire ' + IStr(A) + '-' + IStr(B)
+    Else If V Div 10000 = 1 Then ValStr := 'Nul ' + IStr(A) + '-' + IStr(B)
+    Else ValStr := 'D'#130'faite ' + IStr(A) + '-' + IStr(B);
+  End
+  Else If EvLow[E] <> 0 Then ValStr := TimeStr(V)
   Else If E = E_FIG Then ValStr := Dec1(V) + ' / 12,0'
   Else ValStr := Dec1(V) + ' pts';
 End;
@@ -3314,7 +3341,7 @@ End;
 
 { ---- pictogrammes des epreuves (silhouette blanche sur fond bleu) ---- }
 Procedure Picto(E, X, Y, S : LongInt);
-Var C, Cx, Cy : LongInt;
+Var C, Cx, Cy, K : LongInt;
 Begin
   VGrad(X, Y, X + S - 1, Y + S - 1, Rmp(H_BLUE, 3), Rmp(H_BLUE, 5));
   RectO(X, Y, X + S - 1, Y + S - 1, C_OUT);
@@ -3379,6 +3406,27 @@ Begin
         ThickLine(Cx - S Div 3, Cy + S Div 8, Cx + S Div 4, Cy + S Div 3, 2, C);
         VL(Cx + S Div 3, Cy - S Div 3, Cy + S Div 6, Rmp(H_RED, 6));
         RectF(Cx + S Div 3 - 5, Cy - S Div 3, Cx + S Div 3, Cy - S Div 3 + 4, Rmp(H_RED, 6));
+      End;
+    E_CURL :
+      Begin
+        { pierre (corps et poignee) et balai }
+        Ellipse(Cx - S Div 10, Cy + S Div 5, S Div 4 + 1, S Div 8 + 1, C);
+        RectF(Cx - S Div 10 - S Div 4, Cy + S Div 7, Cx - S Div 10 + S Div 4, Cy + S Div 5, C);
+        Ellipse(Cx - S Div 10, Cy + S Div 7, S Div 4, S Div 9 + 1, Rmp(H_BLUE, 4));
+        ThickLine(Cx - S Div 10, Cy + S Div 9, Cx + S Div 10, Cy + S Div 30, 2, C);
+        ThickLine(Cx + S Div 3, Cy - S Div 3, Cx + S Div 8, Cy + S Div 4, 2, C);
+        RectF(Cx + S Div 12, Cy + S Div 4, Cx + S Div 4, Cy + S Div 4 + 3, C);
+      End;
+    E_SNOW :
+      Begin
+        { planchiste en l'air au-dessus du rebord }
+        Disc(Cx + S Div 12, Cy - S Div 3, S Div 12 + 1, C);
+        ThickLine(Cx + S Div 14, Cy - S Div 4, Cx, Cy + S Div 12, S Div 10 + 1, C);
+        ThickLine(Cx - S Div 3, Cy - S Div 5, Cx + S Div 3, Cy - S Div 8, 2, C);
+        ThickLine(Cx, Cy + S Div 12, Cx - S Div 8, Cy + S Div 5, 2, C);
+        ThickLine(Cx, Cy + S Div 12, Cx + S Div 8, Cy + S Div 6, 2, C);
+        ThickLine(Cx - S Div 4, Cy + S Div 4, Cx + S Div 4, Cy + S Div 6, 3, C);
+        For K := 0 To S Div 3 Do PSet(X + 2 + K, Y + S - 3 - K * K * 3 Div (S + 1), C);
       End;
   End;
 End;
@@ -8064,6 +8112,1961 @@ Begin
 End;
 
 { ==================================================================== }
+{ Epreuve 11 : curling                                                  }
+{ ==================================================================== }
+
+{ Un match entre deux equipes (deux pays) : 4 manches de 4 pierres par
+  equipe (8 lancers par manche), et jusqu'a 3 manches supplementaires
+  en cas d'egalite. Le joueur dirige son equipe contre une equipe de
+  l'ordinateur, ou contre un autre joueur (a tour de role au clavier).
+
+  Vue de dessus, piste couchee : la pierre part de la gauche (appui a
+  0 m) vers la maison de droite ; 56 points par metre, une camera suit
+  la pierre ; carte de toute la piste en haut a gauche, tableau des
+  manches en haut a droite. Mesures reglementaires (en m depuis
+  l'appui) : ligne du T 3,66 et 38,41 ; lignes de cochon 10,06 et 32,01 ;
+  lignes de fond 1,83 et 40,24 ; maison de 1,83 m de rayon (cercles
+  bleu, blanc, rouge et bouton blanc), piste de 4,75 m de large, pierre
+  de granit de 0,145 m de rayon.
+
+  Lancer : Haut / Bas deplacent le balai du capitaine (la visee, a la
+  ligne du T d'en face), Gauche / Droite choisissent l'effet
+  (antihoraire / horaire). Espace : le lanceur glisse depuis l'appui et
+  la jauge de poids P monte (0 a 100) ; Espace a nouveau : la pierre est
+  lachee (au-dela de P = 100, la ligne de cochon est franchie : pierre
+  retiree). Le poids vise un point d'arret a 30 + 0,2 P metres :
+  v0 = racine(2 a (arret - point de lacher)).
+  Physique (pas de 0,02 s de jeu, 4 pas par image) : frottement
+  a = 0,6 m/s2 le long de la vitesse ; courbe perpendiculaire
+  0,1 x effet / (v + 0,8) m/s2, donc surtout en fin de course (environ
+  1,2 m sur un placement, quelques dizaines de cm sur une sortie) ;
+  effet horaire : la pierre tourne vers la droite de sa course.
+  Balayage (Espace a marteler, intensite S de 0 a 1) : a x (1 - 0,12 S)
+  et courbe x (1 - 0,4 S) : la pierre va plus loin et plus droit.
+  Chocs elastiques entre pierres de meme masse (restitution 0,92, la
+  pierre frappee perd son effet) ; une pierre qui touche une ligne de
+  cote ou depasse entierement la ligne de fond est sortie ; la pierre
+  lancee qui ne franchit pas entierement la ligne de cochon d'en face
+  (sans avoir touche de pierre) est retiree.
+  Pointage : seule l'equipe dont la pierre est la plus proche du bouton
+  marque, un point par pierre de la maison plus proche que la meilleure
+  pierre adverse ; le marteau (dernier lancer) va a l'equipe qui n'a
+  pas marque (il reste a son detenteur apres une manche blanche).
+  Resultat (classement) : points de partie (victoire 2, nul 1, defaite
+  0), puis ecart, puis points marques :
+  V = 10000 pp + 100 (50 + ecart) + points.
+  Ordinateur : il essaie une douzaine de coups (placements au bouton et
+  sur les cotes, gardes centrales ou de coin, sorties des pierres
+  adverses), simule chacun avec la vraie physique (visee exacte, puis
+  un peu a cote selon son niveau) et garde le meilleur ; son execution
+  a une erreur de visee et de poids qui depend de son niveau, et il
+  balaie quand sa pierre risque de s'arreter trop court. }
+
+Const
+  CU_NS = 8;                       { pierres par manche }
+  CU_PX = 56;                      { points par metre }
+  CU_CY = 158;                     { ligne centrale a l'ecran }
+  CU_I1 = 25; CU_I2 = 290;         { glace a l'ecran (y) }
+  CU_TW = 128;                     { largeur de la tuile de glace }
+
+Var
+  CuX, CuY, CuVx, CuVy, CuW, CuA : Array[0..CU_NS - 1] Of Real;
+  CuIn, CuTm, CuHit : Array[0..CU_NS - 1] Of LongInt;      { CuIn : 0 a lancer, 1 en jeu, 2 sortie }
+  CbX, CbY, CbVx, CbVy, CbW : Array[0..CU_NS - 1] Of Real;
+  CbIn, CbHit, CbTm : Array[0..CU_NS - 1] Of LongInt;
+  CuSc0, CuSc1 : Array[0..7] Of LongInt;                   { points de chaque manche }
+  CuC, CuCtry, CuSk, CuHue : Array[0..1] Of LongInt;
+  CuN, CuEnd, CuHam, CuSpin, CuWt, CuClack, CuHog, CuEndTm, CuEndPts, CuFast, CuPlanS, CuPlanT, CuSwpT : LongInt;
+  CuAim, CuSwp, CuCam, CuSlX, CuThrX, CuThrV, CuPlanW, CuPlanA, CuPlanX, CuPlanY : Real;
+  CuCandW, CuCandA, CuCandX, CuCandY : Array[0..23] Of Real;
+  CuCandS, CuCandT : Array[0..23] Of LongInt;
+  CuNCand : LongInt;
+  CuTile : Array[0..CU_TW * (CU_I2 - CU_I1 + 1) - 1] Of Byte;
+  CuTileOk : LongInt;
+
+Function CuR(V : Real) : LongInt;
+Begin
+  If V >= 0 Then CuR := Trunc(V + 0.5) Else CuR := -Trunc(0.5 - V);
+End;
+
+Function CuRnd : Real;               { approximativement normale (0, 1) }
+Begin
+  CuRnd := (VRnd(1000) + VRnd(1000) + VRnd(1000) - 1500) / 500;
+End;
+
+{ equipe qui lance la pierre K de la manche (le marteau lance en dernier) }
+Function CuTeamOf(K : LongInt) : LongInt;
+Begin
+  If (K And 1) = 0 Then CuTeamOf := 1 - CuHam Else CuTeamOf := CuHam;
+End;
+
+Function CuHumT(T : LongInt) : Boolean;
+Begin
+  CuHumT := (Demo = 0) And (CuC[T] >= 0) And (CuC[T] < NComp) And (CmHum[CuC[T]] <> 0);
+End;
+
+{ point de lacher pendant la glissade (poids 0..100) }
+Function CuRelX(W : Real) : Real;
+Begin
+  CuRelX := 0.9 + 0.087 * W;
+End;
+
+{ met en jeu la pierre K : lachee en Xr, poids W, balai en Aim (y a la ligne du T d'en face) }
+Procedure CuLaunch(K : LongInt; Xr, W, Aim : Real; Spin : LongInt);
+Var D, V, Dx, L : Real;
+Begin
+  D := 30 + 0.2 * W - Xr;
+  If D < 1 Then D := 1;
+  V := Sqrt(1.2 * D);
+  Dx := 38.41 - Xr;
+  L := Sqrt(Dx * Dx + Aim * Aim);
+  CuX[K] := Xr; CuY[K] := 0; CuVx[K] := V * Dx / L; CuVy[K] := V * Aim / L;
+  CuW[K] := Spin; CuIn[K] := 1; CuHit[K] := 0; CuTm[K] := CuTeamOf(K); CuA[K] := 0;
+End;
+
+{ un pas de la physique (Dt s) ; S : balayage de la pierre Kd ; rend True si une pierre bouge }
+Function CuPhys(Dt, S : Real; Kd : LongInt) : Boolean;
+Var I, J : LongInt; V, Nv, Ux, Uy, L, A, Dx, Dy, D, Nx, Ny, Rel, Jm, Sw : Real; Mv : Boolean;
+Begin
+  Mv := False;
+  For I := 0 To CU_NS - 1 Do
+  Begin
+    If CuIn[I] <> 1 Then Continue;
+    If (CuVx[I] = 0) And (CuVy[I] = 0) Then Continue;
+    V := Sqrt(CuVx[I] * CuVx[I] + CuVy[I] * CuVy[I]);
+    If I = Kd Then Sw := S Else Sw := 0;
+    A := 0.6 * (1 - 0.12 * Sw);
+    Nv := V - A * Dt;
+    If Nv <= 0.004 Then
+    Begin
+      CuVx[I] := 0; CuVy[I] := 0;
+      Continue;
+    End;
+    Ux := CuVx[I] / V; Uy := CuVy[I] / V;
+    { courbe : vers la droite de la course pour un effet horaire (W > 0) }
+    L := 0.1 * CuW[I] * (1 - 0.4 * Sw) / (V + 0.8) * Dt;
+    CuVx[I] := Ux * Nv + Uy * L; CuVy[I] := Uy * Nv - Ux * L;
+    CuX[I] := CuX[I] + CuVx[I] * Dt; CuY[I] := CuY[I] + CuVy[I] * Dt;
+    CuA[I] := CuA[I] - CuW[I] * Dt * 2.2;
+    Mv := True;
+  End;
+  { chocs entre pierres }
+  For I := 0 To CU_NS - 2 Do
+  Begin
+    If CuIn[I] <> 1 Then Continue;
+    For J := I + 1 To CU_NS - 1 Do
+    Begin
+      If CuIn[J] <> 1 Then Continue;
+      If (CuVx[I] = 0) And (CuVy[I] = 0) And (CuVx[J] = 0) And (CuVy[J] = 0) Then Continue;
+      Dx := CuX[J] - CuX[I]; Dy := CuY[J] - CuY[I];
+      If (Dx >= 0.29) Or (Dx <= -0.29) Or (Dy >= 0.29) Or (Dy <= -0.29) Then Continue;
+      D := Dx * Dx + Dy * Dy;
+      If D >= 0.0841 Then Continue;
+      D := Sqrt(D);
+      If D < 0.0001 Then D := 0.0001;
+      Nx := Dx / D; Ny := Dy / D;
+      Rel := (CuVx[I] - CuVx[J]) * Nx + (CuVy[I] - CuVy[J]) * Ny;
+      If Rel > 0 Then
+      Begin
+        Jm := 0.96 * Rel;                    { (1 + e) / 2 x vitesse relative, e = 0,92 }
+        CuVx[I] := CuVx[I] - Jm * Nx; CuVy[I] := CuVy[I] - Jm * Ny;
+        CuVx[J] := CuVx[J] + Jm * Nx; CuVy[J] := CuVy[J] + Jm * Ny;
+        CuW[J] := 0;
+        CuHit[I] := 1; CuHit[J] := 1;
+        Inc(CuClack);
+        Mv := True;
+      End;
+      D := (0.29 - D) / 2 + 0.0005;
+      CuX[I] := CuX[I] - Nx * D; CuY[I] := CuY[I] - Ny * D;
+      CuX[J] := CuX[J] + Nx * D; CuY[J] := CuY[J] + Ny * D;
+    End;
+  End;
+  { pierres sorties : ligne de cote touchee, ligne de fond depassee }
+  For I := 0 To CU_NS - 1 Do
+    If CuIn[I] = 1 Then
+      If (CuY[I] + 0.145 >= 2.375) Or (CuY[I] - 0.145 <= -2.375) Or (CuX[I] - 0.145 > 40.24) Then
+      Begin
+        CuIn[I] := 2; CuVx[I] := 0; CuVy[I] := 0;
+      End;
+  CuPhys := Mv;
+End;
+
+{ la pierre lancee K s'est arretee : retiree si elle n'a pas franchi la ligne de cochon }
+Procedure CuSettle(K : LongInt);
+Begin
+  CuHog := 0;
+  If (K >= 0) And (K < CU_NS) And (CuIn[K] = 1) And (CuHit[K] = 0) And (CuX[K] - 0.145 <= 32.01) Then
+  Begin
+    CuIn[K] := 2; CuHog := 1;
+  End;
+End;
+
+{ toute la course de la pierre K, sans affichage : avant 31 m, aucune
+  pierre ne peut etre touchee (grands pas) }
+Procedure CuRunAll(K : LongInt; S : Real);
+Var N : LongInt;
+Begin
+  N := 0;
+  While (CuIn[K] = 1) And (CuX[K] < 31.0) And ((CuVx[K] <> 0) Or (CuVy[K] <> 0)) And (N < 400) Do
+  Begin
+    Dummy := Ord(CuPhys(0.08, S, K));
+    Inc(N);
+  End;
+  N := 0;
+  While CuPhys(0.02, S, K) And (N < 4000) Do Inc(N);
+  CuSettle(K);
+End;
+
+Function CuDist(I : LongInt) : Real;
+Var Dx : Real;
+Begin
+  Dx := CuX[I] - 38.41;
+  CuDist := Sqrt(Dx * Dx + CuY[I] * CuY[I]);
+End;
+
+{ pointage : equipe qui marque (-1 : manche blanche) et nombre de points }
+Procedure CuCount(Var Tm, Pts : LongInt);
+Var I : LongInt; B0, B1, D, Bo : Real;
+Begin
+  B0 := 99; B1 := 99;
+  For I := 0 To CU_NS - 1 Do
+    If CuIn[I] = 1 Then
+    Begin
+      D := CuDist(I);
+      If D <= 1.975 Then
+      Begin
+        If (CuTm[I] = 0) And (D < B0) Then B0 := D;
+        If (CuTm[I] = 1) And (D < B1) Then B1 := D;
+      End;
+    End;
+  Pts := 0; Tm := -1;
+  If (B0 > 90) And (B1 > 90) Then Exit;
+  If B0 < B1 Then
+  Begin
+    Tm := 0; Bo := B1;
+  End
+  Else
+  Begin
+    Tm := 1; Bo := B0;
+  End;
+  For I := 0 To CU_NS - 1 Do
+    If (CuIn[I] = 1) And (CuTm[I] = Tm) Then
+    Begin
+      D := CuDist(I);
+      If (D <= 1.975) And (D < Bo) Then Inc(Pts);
+    End;
+End;
+
+{ la pierre I compte-t-elle (pour l'affichage du pointage) ? }
+Function CuCounts(I, Tm : LongInt) : Boolean;
+Var J : LongInt; D, Bo : Real;
+Begin
+  CuCounts := False;
+  If (Tm < 0) Or (CuIn[I] <> 1) Or (CuTm[I] <> Tm) Then Exit;
+  D := CuDist(I);
+  If D > 1.975 Then Exit;
+  Bo := 99;
+  For J := 0 To CU_NS - 1 Do
+    If (CuIn[J] = 1) And (CuTm[J] <> Tm) And (CuDist(J) <= 1.975) And (CuDist(J) < Bo) Then Bo := CuDist(J);
+  CuCounts := D < Bo;
+End;
+
+Procedure CuSave;
+Var I : LongInt;
+Begin
+  For I := 0 To CU_NS - 1 Do
+  Begin
+    CbX[I] := CuX[I]; CbY[I] := CuY[I]; CbVx[I] := CuVx[I]; CbVy[I] := CuVy[I]; CbW[I] := CuW[I];
+    CbIn[I] := CuIn[I]; CbHit[I] := CuHit[I]; CbTm[I] := CuTm[I];
+  End;
+End;
+
+Procedure CuRestore;
+Var I : LongInt;
+Begin
+  For I := 0 To CU_NS - 1 Do
+  Begin
+    CuX[I] := CbX[I]; CuY[I] := CbY[I]; CuVx[I] := CbVx[I]; CuVy[I] := CbVy[I]; CuW[I] := CbW[I];
+    CuIn[I] := CbIn[I]; CuHit[I] := CbHit[I]; CuTm[I] := CbTm[I];
+  End;
+End;
+
+{ valeur de la position pour l'equipe Tm apres la pierre K }
+Function CuEval(Tm, K : LongInt) : Real;
+Var T, P, I, Own, Opp, Gd : LongInt; E, D : Real;
+Begin
+  CuCount(T, P);
+  If T = Tm Then E := P Else If T >= 0 Then E := -P Else E := 0;
+  If K < CU_NS - 1 Then
+  Begin
+    Own := 0; Opp := 0; Gd := 0;
+    For I := 0 To CU_NS - 1 Do
+      If CuIn[I] = 1 Then
+      Begin
+        D := CuDist(I);
+        If D <= 1.975 Then
+        Begin
+          If CuTm[I] = Tm Then Inc(Own) Else Inc(Opp);
+        End
+        Else If (CuX[I] < 36.6) And (CuY[I] < 1.3) And (CuY[I] > -1.3) And (CuTm[I] = Tm) Then Inc(Gd);
+      End;
+    E := E * 0.8 + 0.25 * (Own - Opp);
+    If K < 5 Then E := E + 0.15 * Gd;
+  End;
+  CuEval := E;
+End;
+
+{ deviation laterale d'une pierre seule visee droit (poids W, effet Spin) a l'abscisse Xt }
+Function CuDrift(Xr, W : Real; Spin : LongInt; Xt : Real) : Real;
+Var X, Y, Vx, Vy, V, Nv, L, Ux, Uy, D : Real; N : LongInt;
+Begin
+  D := 30 + 0.2 * W - Xr;
+  If D < 1 Then D := 1;
+  V := Sqrt(1.2 * D);
+  X := Xr; Y := 0; Vx := V; Vy := 0; N := 0;
+  While (X < Xt) And (N < 3000) Do
+  Begin
+    V := Sqrt(Vx * Vx + Vy * Vy);
+    Nv := V - 0.6 * 0.04;
+    If Nv <= 0.004 Then Break;
+    Ux := Vx / V; Uy := Vy / V;
+    L := 0.1 * Spin / (V + 0.8) * 0.04;
+    Vx := Ux * Nv + Uy * L; Vy := Uy * Nv - Ux * L;
+    X := X + Vx * 0.04; Y := Y + Vy * 0.04;
+    Inc(N);
+  End;
+  CuDrift := Y;
+End;
+
+{ coup candidat : Kind 0 placement, 1 garde, 2 sortie de la pierre en (Tx, Ty) }
+Procedure CuAddCand(Tx, Ty : Real; Spin, Kind : LongInt);
+Var W, Xr, Dr : Real;
+Begin
+  If CuNCand > 23 Then Exit;
+  If Kind = 2 Then W := 90 Else W := (Tx - 30) / 0.2;
+  If W < 1 Then W := 1;
+  If W > 99 Then W := 99;
+  Xr := CuRelX(W);
+  If Kind = 2 Then Dr := CuDrift(Xr, W, Spin, Tx - 0.2) Else Dr := CuDrift(Xr, W, Spin, 99);
+  CuCandW[CuNCand] := W;
+  CuCandA[CuNCand] := (Ty - Dr) * (38.41 - Xr) / (Tx - Xr);
+  CuCandS[CuNCand] := Spin; CuCandT[CuNCand] := Kind;
+  CuCandX[CuNCand] := Tx; CuCandY[CuNCand] := Ty;
+  Inc(CuNCand);
+End;
+
+{ l'ordinateur choisit le coup de la pierre K (CuPlan*) }
+Procedure CuPlan(K : LongInt);
+Var Tm, Sk, I, J, C, Ns, Best, Second, Nt : LongInt; E, Be, Se, Sa, Off : Real;
+    Td : Array[0..7] Of Real; Ti : Array[0..7] Of LongInt;
+Begin
+  Tm := CuTeamOf(K);
+  Sk := CuSk[Tm];
+  Sa := 0.03 + (100 - Sk) * 0.0045;
+  CuNCand := 0;
+  CuAddCand(38.41, 0, 1, 0); CuAddCand(38.41, 0, -1, 0);
+  CuAddCand(38.1, 0.55, -1, 0); CuAddCand(38.1, -0.55, 1, 0);
+  CuAddCand(38.9, 0.2, -1, 0);
+  If K < 6 Then
+  Begin
+    CuAddCand(35.0, 0, 1, 1); CuAddCand(35.3, 0.75, -1, 1); CuAddCand(35.3, -0.75, 1, 1);
+  End;
+  { sorties : les pierres adverses les plus proches du bouton }
+  Nt := 0;
+  For I := 0 To CU_NS - 1 Do
+    If (CuIn[I] = 1) And (CuTm[I] <> Tm) And (CuX[I] > 33.0) And (Nt < 8) Then
+    Begin
+      Td[Nt] := CuDist(I); Ti[Nt] := I;
+      Inc(Nt);
+    End;
+  For I := 0 To Nt - 2 Do
+    For J := 0 To Nt - 2 - I Do
+      If Td[J + 1] < Td[J] Then
+      Begin
+        E := Td[J]; Td[J] := Td[J + 1]; Td[J + 1] := E;
+        C := Ti[J]; Ti[J] := Ti[J + 1]; Ti[J + 1] := C;
+      End;
+  For I := 0 To MinI(3, Nt - 1) Do
+  Begin
+    If CuY[Ti[I]] > 0 Then C := -1 Else C := 1;
+    CuAddCand(CuX[Ti[I]], CuY[Ti[I]], C, 2);
+  End;
+  { essais : visee exacte, puis a cote (selon le niveau) }
+  If Headless <> 0 Then Ns := 1 Else Ns := 2;
+  CuSave;
+  Best := 0; Second := 0; Be := -99; Se := -99;
+  For C := 0 To CuNCand - 1 Do
+  Begin
+    E := 0;
+    For J := 0 To Ns - 1 Do
+    Begin
+      If J = 0 Then Off := 0 Else If (C And 1) = 0 Then Off := Sa Else Off := -Sa;
+      CuRestore;
+      CuLaunch(K, CuRelX(CuCandW[C]), CuCandW[C], CuCandA[C] + Off, CuCandS[C]);
+      CuRunAll(K, 0);
+      E := E + CuEval(Tm, K);
+    End;
+    E := E / Ns + VRnd(100) / 2000;
+    If E > Be Then
+    Begin
+      Second := Best; Se := Be;
+      Best := C; Be := E;
+    End
+    Else If E > Se Then
+    Begin
+      Second := C; Se := E;
+    End;
+  End;
+  CuRestore;
+  C := Best;
+  If (CuNCand > 1) And (VRnd(200) < 100 - Sk) Then C := Second;
+  CuPlanW := CuCandW[C] + CuRnd * (0.6 + (100 - Sk) * 0.08);
+  If CuPlanW < 0 Then CuPlanW := 0;
+  If CuPlanW > 99.5 Then CuPlanW := 99.5;
+  CuPlanA := CuCandA[C] + CuRnd * Sa;
+  CuPlanS := CuCandS[C]; CuPlanT := CuCandT[C];
+  CuPlanX := CuCandX[C]; CuPlanY := CuCandY[C];
+  If Se = Be Then;
+End;
+
+{ nouvelle manche }
+Procedure CuNewEnd;
+Var I : LongInt;
+Begin
+  For I := 0 To CU_NS - 1 Do
+  Begin
+    CuIn[I] := 0; CuHit[I] := 0; CuVx[I] := 0; CuVy[I] := 0; CuW[I] := 0; CuX[I] := 0; CuY[I] := 0; CuA[I] := 0;
+    CuTm[I] := CuTeamOf(I);
+  End;
+  CuN := 0;
+End;
+
+Procedure CuTeam(T, C, Opp : LongInt);
+Begin
+  CuC[T] := C;
+  If (C >= 0) And (C < NComp) Then
+  Begin
+    CuCtry[T] := CmCtry[C];
+    If CmHum[C] <> 0 Then CuSk[T] := 80 Else CuSk[T] := CmSkill[C];
+  End
+  Else
+  Begin
+    { equipe d'entrainement (pas d'adversaire inscrit) }
+    CuCtry[T] := (Opp + 7) Mod NCTRY;
+    Case Diff Of
+      0 : CuSk[T] := 50;
+      1 : CuSk[T] := 66;
+    Else
+      CuSk[T] := 82;
+    End;
+  End;
+End;
+
+Function CuName(T : LongInt) : String;
+Begin
+  If (CuC[T] >= 0) And (CuC[T] < NComp) Then CuName := CmName[CuC[T]] Else CuName := CAth[CuCtry[T] * 3 + 1];
+End;
+
+Procedure CuInit;
+Var I : LongInt;
+Begin
+  CuTeam(0, CurC, 0);
+  If (CurC2 >= 0) And (CurC2 <> CurC) Then CuTeam(1, CurC2, CuCtry[0]) Else CuTeam(1, -1, CuCtry[0]);
+  { poignees : couleur de la tenue du pays (jaune ou rouge si les deux se ressemblent) }
+  CuHue[0] := CSuit1[CuCtry[0]]; CuHue[1] := CSuit1[CuCtry[1]];
+  If (CuHue[0] = H_SILVER) Or (CuHue[0] = H_GRAY) Then CuHue[0] := H_RED;
+  If (CuHue[1] = H_SILVER) Or (CuHue[1] = H_GRAY) Or (CuHue[1] = CuHue[0]) Or
+     ((CuHue[0] = H_NAVY) And (CuHue[1] = H_BLUE)) Or ((CuHue[0] = H_BLUE) And (CuHue[1] = H_NAVY)) Then
+  Begin
+    If CuHue[0] = H_YEL Then CuHue[1] := H_RED Else CuHue[1] := H_YEL;
+  End;
+  For I := 0 To 7 Do
+  Begin
+    CuSc0[I] := 0; CuSc1[I] := 0;
+  End;
+  CuEnd := 0;
+  CuHam := VRnd(2);
+  CuNewEnd;
+  CuAim := 0; CuSpin := 1; CuWt := 0; CuSwp := 0; CuCam := 30.9; CuSlX := 0.9; CuThrX := 0; CuThrV := 0;
+  CuClack := 0; CuHog := 0; CuFast := 0; CuSwpT := 0; CuEndTm := -1; CuEndPts := 0;
+  EvPhase := 0; EvPhT := 0;
+  EvVal2 := 0; EvOk2 := 0;
+End;
+
+Function CuTot(T : LongInt) : LongInt;
+Var K, S : LongInt;
+Begin
+  S := 0;
+  For K := 0 To 7 Do
+    If T = 0 Then S := S + CuSc0[K] Else S := S + CuSc1[K];
+  CuTot := S;
+End;
+
+{ resultat de l'equipe T (pour le classement) }
+Function CuResult(T : LongInt) : LongInt;
+Var A, B, Pp : LongInt;
+Begin
+  A := CuTot(T); B := CuTot(1 - T);
+  If A > B Then Pp := 2 Else If A = B Then Pp := 1 Else Pp := 0;
+  CuResult := Pp * 10000 + Clamp(50 + A - B, 1, 99) * 100 + MinI(99, A);
+End;
+
+{ fin de la pierre en cours : suivante, ou pointage de la manche }
+Procedure CuNextStone;
+Begin
+  Inc(CuN);
+  CuAim := 0; CuWt := 0; CuSwp := 0; CuFast := 0;
+  If CuN >= CU_NS Then
+  Begin
+    CuCount(CuEndTm, CuEndPts);
+    If CuEndTm = 0 Then CuSc0[CuEnd] := CuEndPts Else If CuEndTm = 1 Then CuSc1[CuEnd] := CuEndPts;
+    EvPhase := 4; EvPhT := 0;
+    If Headless = 0 Then
+    Begin
+      If CuEndTm < 0 Then SetBig('MANCHE BLANCHE', C_YEL, 60)
+      Else SetBig(CCode[CuCtry[CuEndTm]] + ' +' + IStr(CuEndPts), C_GREEN, 60);
+      If CuEndTm >= 0 Then PlaySnd(SN_APPL) Else PlaySnd(SN_OOH);
+    End;
+  End
+  Else
+  Begin
+    EvPhase := 0; EvPhT := 0;
+  End;
+End;
+
+{ manche suivante, ou fin du match }
+Procedure CuNextEnd;
+Begin
+  If CuEndTm >= 0 Then CuHam := 1 - CuEndTm;
+  Inc(CuEnd);
+  If (CuEnd >= 4) And ((CuTot(0) <> CuTot(1)) Or (CuEnd >= 7)) Then
+  Begin
+    EvPhase := 5; EvPhT := 0;
+    If Headless = 0 Then
+    Begin
+      If CuTot(0) = CuTot(1) Then SetBig('MATCH NUL', C_YEL, 90)
+      Else If CuTot(0) > CuTot(1) Then SetBig('VICTOIRE ' + CCode[CuCtry[0]], C_GREEN, 90)
+      Else SetBig('VICTOIRE ' + CCode[CuCtry[1]], C_GREEN, 90);
+      PlaySnd(SN_CHEER);
+    End;
+    Exit;
+  End;
+  If (CuEnd >= 4) And (Headless = 0) Then SetMsg('Manche suppl'#130'mentaire !');
+  CuNewEnd;
+  EvPhase := 0; EvPhT := 0;
+End;
+
+Procedure CuFinish;
+Begin
+  EvVal := CuResult(0); EvValX := CuCtry[1] + 1; EvValY := CuTot(1); EvOk := 1;
+  EvVal2 := CuResult(1); EvOk2 := 1;
+  EvDone := 1;
+End;
+
+Procedure CuStep;
+Var K, T, Sub, N : LongInt; Hum : Boolean; Pred : Real;
+Begin
+  Inc(EvPhT);
+  K := CuN;
+  T := CuTeamOf(K);
+  Hum := CuHumT(T);
+  Case EvPhase Of
+    0 :
+      Begin
+        { visee }
+        If Headless <> 0 Then
+        Begin
+          CuPlan(K);
+          CuLaunch(K, CuRelX(CuPlanW), CuPlanW, CuPlanA, CuPlanS);
+          CuRunAll(K, 0);
+          CuNextStone;
+          Exit;
+        End;
+        If EvPhT = 1 Then
+        Begin
+          CuCam := 30.9;
+          If Hum Then
+          Begin
+            CuAim := 0;
+            If (CuC[0] >= 0) And (CuC[1] >= 0) And CuHumT(0) And CuHumT(1) Then
+              SetMsg('Joueur ' + IStr(CuC[T] + 1) + ' (' + CCode[CuCtry[T]] + ') : '#133' vous !')
+            Else SetMsg('Haut/Bas : viser   Gauche/Droite : effet   Espace : lancer');
+          End
+          Else CuPlan(K);
+        End;
+        If Hum Then
+        Begin
+          If IU > 0 Then CuAim := CuAim + 0.05 * IU;
+          If ID > 0 Then CuAim := CuAim - 0.05 * ID;
+          If CuAim > 2.2 Then CuAim := 2.2;
+          If CuAim < -2.2 Then CuAim := -2.2;
+          If IL > 0 Then CuSpin := -1;
+          If IR > 0 Then CuSpin := 1;
+          If (IF_ > 0) And (EvPhT > 3) Then
+          Begin
+            EvPhase := 1; EvPhT := 0; CuWt := 0; CuSlX := CuRelX(0); CuCam := -0.9;
+            PlaySnd(SN_SWISH);
+          End;
+        End
+        Else
+        Begin
+          { le capitaine deplace son balai, le lanceur choisit l'effet }
+          CuSpin := CuPlanS;
+          If CuAim < CuPlanA - 0.04 Then CuAim := CuAim + 0.04
+          Else If CuAim > CuPlanA + 0.04 Then CuAim := CuAim - 0.04
+          Else CuAim := CuPlanA;
+          If EvPhT > 34 - 20 * Ord(AutoAll <> 0) Then
+          Begin
+            CuAim := CuPlanA;
+            EvPhase := 1; EvPhT := 0; CuWt := 0; CuSlX := CuRelX(0); CuCam := -0.9;
+            PlaySnd(SN_SWISH);
+          End;
+        End;
+      End;
+    1 :
+      Begin
+        { glissade : la jauge de poids monte ; Espace (ou l'ordinateur) lache la pierre }
+        CuWt := CuWt + 11;
+        If AutoAll <> 0 Then CuWt := CuWt + 11;
+        CuSlX := CuRelX(MinI(1000, CuWt) / 10);
+        If ((Hum And (IF_ > 0)) Or ((Not Hum) And (CuWt >= CuPlanW * 10))) And (CuWt <= 1000) Then
+        Begin
+          If Not Hum Then CuWt := CuR(CuPlanW * 10);
+          CuLaunch(K, CuRelX(CuWt / 10), CuWt / 10, CuAim, CuSpin);
+          CuThrX := CuX[K] - 0.35; CuThrV := CuVx[K] * 0.55;
+          EvPhase := 2; EvPhT := 0; CuSwp := 0; CuClack := 0; CuSwpT := 0;
+          PlaySnd(SN_RUMBLE);
+        End
+        Else If CuWt > 1000 Then
+        Begin
+          { la ligne de cochon est franchie avec la pierre en main }
+          CuIn[K] := 2; CuTm[K] := T; CuHog := 1;
+          SetMsg('Pierre l'#131'ch'#130'e trop tard (ligne de cochon) : retir'#130'e');
+          PlaySnd(SN_DENY);
+          EvPhase := 3; EvPhT := 0;
+        End;
+      End;
+    2 :
+      Begin
+        { glissement, balayage, chocs }
+        If Hum Then
+        Begin
+          If IF_ > 0 Then
+          Begin
+            CuSwp := CuSwp + 0.22 * IF_;
+            CuSwpT := 8;
+            If (Frm And 3) = 0 Then PlaySnd(SN_SWEEP);
+          End;
+          If IE > 0 Then CuFast := 1;
+        End
+        Else If (CuPlanT <> 2) And (CuIn[K] = 1) And (CuVx[K] > 0) Then
+        Begin
+          { l'ordinateur balaie si la pierre s'arretera trop court }
+          Pred := CuX[K] + (CuVx[K] * CuVx[K] + CuVy[K] * CuVy[K]) / 1.2;
+          If Pred < CuPlanX - 0.12 Then
+          Begin
+            CuSwp := CuSwp + 0.10 + CuSk[T] / 700;
+            CuSwpT := 8;
+            If (Frm And 7) = 0 Then PlaySnd(SN_SWEEP);
+          End;
+        End;
+        If CuSwp > 1 Then CuSwp := 1;
+        Sub := 4;
+        If (CuFast <> 0) Or (AutoAll <> 0) Then Sub := 10
+        Else If (Not Hum) And (Not CuHumT(1 - T)) Then Sub := 6;
+        N := 0;
+        For K := 1 To Sub Do
+          If CuPhys(0.02, CuSwp, CuN) Then Inc(N);
+        K := CuN;
+        CuSwp := CuSwp - 0.035;
+        If CuSwp < 0 Then CuSwp := 0;
+        If CuSwpT > 0 Then Dec(CuSwpT);
+        If CuClack > 0 Then
+        Begin
+          PlaySnd(SN_CLACK);
+          CuClack := 0;
+        End;
+        { le lanceur finit sa glissade }
+        CuThrX := CuThrX + CuThrV * 0.08;
+        CuThrV := CuThrV - 0.3;
+        If CuThrV < 0 Then CuThrV := 0;
+        { camera : suit la pierre lancee }
+        If CuIn[K] = 1 Then
+        Begin
+          Pred := CuX[K] - 4.2;
+          If Pred > 30.9 Then Pred := 30.9;
+          If Pred < -0.9 Then Pred := -0.9;
+          If Pred > CuCam Then CuCam := CuCam + (Pred - CuCam) * 0.35;
+        End
+        Else If CuCam < 30.9 Then CuCam := CuCam + (30.9 - CuCam) * 0.2;
+        If (N = 0) And (EvPhT > 2) Then
+        Begin
+          CuSettle(K);
+          If CuHog <> 0 Then
+          Begin
+            SetMsg('La pierre n''a pas franchi la ligne de cochon : retir'#130'e');
+            PlaySnd(SN_DENY);
+          End
+          Else If CuIn[K] = 2 Then SetMsg('Pierre sortie du jeu');
+          EvPhase := 3; EvPhT := 0;
+        End;
+        If EvPhT > 3000 Then
+        Begin
+          For K := 0 To CU_NS - 1 Do
+          Begin
+            CuVx[K] := 0; CuVy[K] := 0;
+          End;
+        End;
+      End;
+    3 :
+      Begin
+        { court arret apres la pierre }
+        CuSwp := 0;
+        If CuCam < 30.9 Then CuCam := CuCam + (30.9 - CuCam) * 0.2;
+        If (EvPhT > 22) Or ((AutoAll <> 0) And (EvPhT > 8)) Then CuNextStone;
+      End;
+    4 :
+      Begin
+        { pointage de la manche }
+        CuCam := 30.9;
+        If Headless <> 0 Then CuNextEnd
+        Else If (EvPhT > 95) Or ((AutoAll <> 0) And (EvPhT > 40)) Or ((EvPhT > 20) And Hum And ((IF_ > 0) Or (IE > 0))) Then
+          CuNextEnd;
+      End;
+    5 :
+      If (Headless <> 0) Or (EvPhT > 80) Then CuFinish;
+  End;
+End;
+
+{ ---- dessin ---- }
+
+Function CuSX(X : Real) : LongInt;
+Begin
+  CuSX := CuR((X - CuCam) * CU_PX);
+End;
+
+Function CuSY(Y : Real) : LongInt;
+Begin
+  CuSY := CU_CY - CuR(Y * CU_PX);
+End;
+
+{ tuile de glace : glace claire, grains (le "pebble"), bords plus bleus }
+Procedure CuMakeTile;
+Var X, Y, C, H, E : LongInt;
+Begin
+  For Y := 0 To CU_I2 - CU_I1 Do
+  Begin
+    E := MinI(Y, CU_I2 - CU_I1 - Y);
+    For X := 0 To CU_TW - 1 Do
+    Begin
+      C := P_ICE + 14;
+      If E < 10 Then C := P_ICE + 12 + E Div 5;
+      H := Hash(X, Y, 911) And 63;
+      If H < 3 Then C := P_ICE + 15
+      Else If H = 3 Then C := P_ICE + 12
+      Else If (H = 4) And (C > P_ICE + 12) Then C := C - 1;
+      If Bayer[(Y And 3) * 4 + (X And 3)] < 2 Then C := MaxI(P_ICE + 11, C - Ord(Hash(X Div 8, Y Div 6, 912) And 1 = 0));
+      CuTile[Y * CU_TW + X] := C;
+    End;
+  End;
+  CuTileOk := 1;
+End;
+
+{ maison : cercles peints sous la glace }
+Procedure CuHouse(Xw : Real);
+Var Cx, K, Px, Py, R, C : LongInt;
+Begin
+  Cx := CuSX(Xw);
+  If (Cx < -110) Or (Cx > SCRW + 110) Then Exit;
+  R := CuR(1.83 * CU_PX);
+  Disc(Cx, CU_CY, R, Rmp(H_BLUE, 5));
+  Circle(Cx, CU_CY, R, Rmp(H_BLUE, 4));
+  Disc(Cx, CU_CY, CuR(1.22 * CU_PX), P_ICE + 15);
+  Disc(Cx, CU_CY, CuR(0.61 * CU_PX), Rmp(H_RED, 5));
+  Circle(Cx, CU_CY, CuR(0.61 * CU_PX), Rmp(H_RED, 4));
+  Disc(Cx, CU_CY, CuR(0.15 * CU_PX), P_ICE + 15);
+  { grains de glace par-dessus la peinture }
+  For K := 0 To 599 Do
+  Begin
+    Px := Hash(K, 1, 931) Mod (R * 2 + 1) - R; Py := Hash(K, 2, 931) Mod (R * 2 + 1) - R;
+    If Px * Px + Py * Py < R * R Then
+    Begin
+      C := PGet(Cx + Px, CU_CY + Py);
+      If (K And 3) = 0 Then PSet(Cx + Px, CU_CY + Py, DarkT[C]) Else PSet(Cx + Px, CU_CY + Py, LiteT[C]);
+    End;
+  End;
+End;
+
+{ pierre de granit vue de dessus : poignee aux couleurs de l'equipe }
+Procedure CuStone(Sx, Sy, T : LongInt; A : Real; Hi : Boolean);
+Var Ca, Sa, Hx, Hy, H, K : LongInt;
+Begin
+  EllDark(Sx + 2, Sy + 3, 9, 8);
+  Disc(Sx, Sy, 9, C_OUT);
+  Disc(Sx, Sy, 8, Rmp(H_GRAY, 3));
+  Disc(Sx - 1, Sy - 1, 7, Rmp(H_GRAY, 5));
+  Circle(Sx, Sy, 6, Rmp(H_GRAY, 3));
+  Disc(Sx - 1, Sy - 1, 5, Rmp(H_GRAY, 6));
+  For K := 0 To 9 Do PSet(Sx - 5 + Hash(K, T, 3) Mod 10, Sy - 5 + Hash(K, T, 4) Mod 10, Rmp(H_GRAY, 2 + (K And 1) * 5));
+  { poignee : tourne avec la pierre }
+  H := CuHue[T];
+  Ca := CuR(Cos(A) * 6); Sa := CuR(Sin(A) * 6);
+  Hx := Sx + Ca; Hy := Sy - Sa;
+  ThickLine(Sx - Ca Div 3, Sy + Sa Div 3, Hx, Hy, 3, C_OUT);
+  ThickLine(Sx - Ca Div 3, Sy + Sa Div 3, Hx, Hy, 2, Rmp(H, 5));
+  LineC(Sx - Ca Div 3, Sy + Sa Div 3 - 1, Hx, Hy - 1, Rmp(H, 7));
+  Disc(Sx, Sy, 2, Rmp(H, 4));
+  If Hi Then Circle(Sx, Sy, 12, C_WHITE);
+End;
+
+{ un joueur vu de dessus : epaules, tete, bras vers (Bx, By), balai }
+Procedure CuPlayer(X, Y, T, Bx, By, Pose : LongInt);
+Var C1, C2, Hx, Hy : LongInt;
+Begin
+  If (T < 0) Or (T > 1) Then T := 0;
+  C1 := CSuit1[CuCtry[T]]; C2 := CSuit2[CuCtry[T]];
+  EllDark(X + 3, Y + 4, 13, 9);
+  { manche du balai et brosse }
+  ThickLine(X, Y, Bx, By, 2, C_OUT);
+  LineC(X, Y, Bx, By, Rmp(H_BROWN, 5));
+  RectF(Bx - 3, By - 7, Bx + 3, By + 7, C_OUT);
+  RectF(Bx - 2, By - 6, Bx + 2, By + 6, Rmp(C2, 4));
+  VL(Bx - 2, By - 6, By + 6, Rmp(C2, 6));
+  If Pose = 1 Then
+  Begin
+    { lanceur en glissade : jambe d'appui en arriere }
+    Capsule(X - 22, Y + 5, X - 8, Y + 3, 3, C_OUT);
+    Capsule(X - 22, Y + 5, X - 8, Y + 3, 2, Rmp(H_NAVY, 3));
+  End;
+  { corps (epaules) }
+  Ellipse(X, Y, 8, 11, C_OUT);
+  Ellipse(X, Y, 7, 10, Rmp(C1, 5));
+  Ellipse(X - 1, Y - 2, 4, 6, Rmp(C1, 6));
+  HL(X - 2, X + 2, Y, Rmp(C2, 5)); HL(X - 2, X + 2, Y + 1, Rmp(C2, 5));
+  { bras vers le balai }
+  Hx := (X + Bx) Div 2; Hy := (Y + By) Div 2;
+  ThickLine(X, Y - 6, Hx, Hy, 2, Rmp(C1, 4));
+  ThickLine(X, Y + 6, Hx, Hy, 2, Rmp(C1, 3));
+  Disc(Hx, Hy, 2, Rmp(H_SKIN, 4));
+  { tete (bonnet) }
+  Disc(X + 2, Y, 5, C_OUT);
+  Disc(X + 2, Y, 4, Rmp(C2, 5));
+  Disc(X + 1, Y - 1, 2, Rmp(C2, 7));
+End;
+
+{ lanceur glissant derriere la pierre (X, Y : la pierre) }
+Procedure CuThrower(X, Y, T : LongInt; Hold : Boolean);
+Var C1, C2 : LongInt;
+Begin
+  C1 := CSuit1[CuCtry[T]]; C2 := CSuit2[CuCtry[T]];
+  EllDark(X - 20, Y + 5, 22, 8);
+  { jambe tendue en arriere, pied qui glisse }
+  Capsule(X - 44, Y + 7, X - 24, Y + 4, 4, C_OUT);
+  Capsule(X - 44, Y + 7, X - 24, Y + 4, 3, Rmp(H_NAVY, 3));
+  Capsule(X - 30, Y - 6, X - 22, Y - 5, 4, C_OUT);
+  Capsule(X - 30, Y - 6, X - 22, Y - 5, 3, Rmp(H_NAVY, 4));
+  { balai tenu de cote pour l'equilibre }
+  ThickLine(X - 22, Y + 8, X - 12, Y + 24, 2, C_OUT);
+  LineC(X - 22, Y + 8, X - 12, Y + 24, Rmp(H_BROWN, 5));
+  RectF(X - 16, Y + 21, X - 6, Y + 27, C_OUT); RectF(X - 15, Y + 22, X - 7, Y + 26, Rmp(C2, 4));
+  { corps penche vers la pierre }
+  Ellipse(X - 21, Y, 12, 9, C_OUT);
+  Ellipse(X - 21, Y, 11, 8, Rmp(C1, 5));
+  Ellipse(X - 23, Y - 2, 6, 4, Rmp(C1, 6));
+  HL(X - 29, X - 13, Y + 1, Rmp(C2, 5));
+  { bras tendu vers la poignee }
+  If Hold Then
+  Begin
+    ThickLine(X - 14, Y - 3, X - 3, Y, 2, C_OUT);
+    LineC(X - 14, Y - 3, X - 3, Y, Rmp(C1, 4));
+    Disc(X - 3, Y, 2, Rmp(H_SKIN, 4));
+  End
+  Else
+  Begin
+    ThickLine(X - 14, Y - 3, X - 6, Y - 8, 2, C_OUT);
+    LineC(X - 14, Y - 3, X - 6, Y - 8, Rmp(C1, 4));
+  End;
+  Disc(X - 10, Y, 5, C_OUT);
+  Disc(X - 10, Y, 4, Rmp(C2, 5));
+  Disc(X - 11, Y - 1, 2, Rmp(C2, 7));
+End;
+
+{ carte de toute la piste (en haut a gauche) }
+Procedure CuMap;
+Var X1, Y1, K, X, Y : LongInt;
+Begin
+  X1 := 6; Y1 := 2;
+  RectF(X1 - 2, Y1 - 1, X1 + 202, Y1 + 18, C_OUT);
+  RectF(X1, Y1, X1 + 200, Y1 + 16, P_ICE + 14);
+  For K := 0 To 1 Do
+  Begin
+    If K = 0 Then X := X1 + CuR((3.66 + 0.6) * 4.6) Else X := X1 + CuR((38.41 + 0.6) * 4.6);
+    Ellipse(X, Y1 + 8, 8, 6, Rmp(H_BLUE, 5));
+    Ellipse(X, Y1 + 8, 5, 4, P_ICE + 15);
+    Ellipse(X, Y1 + 8, 3, 2, Rmp(H_RED, 5));
+  End;
+  VL(X1 + CuR(10.66 * 4.6), Y1, Y1 + 16, Rmp(H_RED, 4));
+  VL(X1 + CuR(32.61 * 4.6), Y1, Y1 + 16, Rmp(H_RED, 4));
+  For K := 0 To CU_NS - 1 Do
+    If CuIn[K] = 1 Then
+    Begin
+      X := X1 + CuR((CuX[K] + 0.6) * 4.6); Y := Y1 + 8 - CuR(CuY[K] * 3.3);
+      RectF(X - 1, Y - 1, X + 1, Y + 1, C_OUT);
+      PSet(X, Y, Rmp(CuHue[CuTm[K]], 6));
+    End;
+  X := X1 + CuR((CuCam + 0.6) * 4.6);
+  RectO(MaxI(X1, X), Y1, MinI(X1 + 200, X + CuR(SCRW / CU_PX * 4.6)), Y1 + 16, C_YEL);
+End;
+
+{ tableau des manches (en haut a droite) }
+Procedure CuBoard;
+Var X1, T, K, X, Y, N, V : LongInt;
+Begin
+  N := MaxI(4, CuEnd + 1);
+  If EvPhase = 5 Then N := MaxI(4, CuEnd);
+  If N > 7 Then N := 7;
+  X1 := SCRW - 64 - N * 16 - 6;
+  RectF(X1 - 2, 1, SCRW - 4, 22, C_OUT);
+  RectF(X1 - 1, 2, SCRW - 5, 21, Rmp(H_NAVY, 2));
+  For T := 0 To 1 Do
+  Begin
+    Y := 3 + T * 10;
+    DrawFlag(CuCtry[T], X1 + 1, Y, 12, 8, 0, 0);
+    TSmall(X1 + 15, Y, CCode[CuCtry[T]], C_WHITE);
+    If CuHam = T Then Disc(X1 + 39, Y + 4, 2, Rmp(H_YEL, 6));
+    For K := 0 To N - 1 Do
+    Begin
+      X := X1 + 46 + K * 16;
+      If T = 0 Then V := CuSc0[K] Else V := CuSc1[K];
+      If K < CuEnd Then TSmall(X, Y, IStr(V), Rmp(H_YEL, 6))
+      Else If (K = CuEnd) And (EvPhase = 4) Then TSmall(X, Y, IStr(V), Rmp(H_YEL, 6))
+      Else TSmall(X, Y, '-', Rmp(H_NAVY, 5));
+    End;
+    TSmall(SCRW - 20, Y, IStr(CuTot(T)), C_WHITE);
+  End;
+  VL(SCRW - 24, 2, 21, Rmp(H_NAVY, 4));
+End;
+
+Procedure CuPanel;
+Var T, K, X, Y, Z1, Z2, Z3, P, N : LongInt; S : String;
+Begin
+  T := CuTeamOf(MinI(CuN, CU_NS - 1));
+  StdPanel(CurE, CuC[T], (CuC[T] >= 0));
+  If CuC[T] < 0 Then
+  Begin
+    PanelUp(266, PNY + 4, 432, SCRH - 5);
+    DrawFlag(CuCtry[T], 272, PNY + 10, 36, 24, 0, 0);
+    TBold(272, PNY + 38, CCode[CuCtry[T]], C_TEXT);
+    TSmall(272, PNY + 58, CuName(T), C_TEXT);
+    TSmall(272, PNY + 68, 'ordinateur', C_DGRAY);
+  End;
+  PanelUp(436, PNY + 4, SCRW - 5, SCRH - 5);
+  { jauge de poids avec ses zones : garde, maison, sortie }
+  TSmall(442, PNY + 7, 'POIDS', C_TEXT);
+  X := 486; Y := PNY + 6;
+  PanelIn(X, Y, X + 134, Y + 10, C_LCD);
+  Z1 := X + 2 + 130 * 11 Div 100; Z2 := X + 2 + 130 * 36 Div 100; Z3 := X + 2 + 130 * 54 Div 100;
+  RectF(Z1, Y + 7, Z2 - 1, Y + 8, Rmp(H_YEL, 5));
+  RectF(Z2, Y + 7, Z3 - 1, Y + 8, Rmp(H_GREEN, 5));
+  RectF(Z3 + 30, Y + 7, X + 132, Y + 8, Rmp(H_RED, 5));
+  P := MinI(1000, CuWt) * 130 Div 1000;
+  If (EvPhase >= 1) And (P > 0) Then RectF(X + 2, Y + 2, X + 2 + P, Y + 5, C_LCDON);
+  TSmall(X + 10, Y + 12, 'garde', C_DGRAY);
+  TSmall(X + 52, Y + 12, 'maison', C_DGRAY);
+  TSmall(X + 98, Y + 12, 'sortie', C_DGRAY);
+  { effet }
+  If CuSpin > 0 Then S := 'horaire' Else S := 'antihoraire';
+  TSmall(442, PNY + 34, 'EFFET : ' + S, C_TEXT);
+  X := 612; Y := PNY + 37;
+  Circle(X, Y, 5, C_TITLE);
+  If CuSpin > 0 Then TriF(X + 3, Y - 7, X + 8, Y - 4, X + 3, Y - 2, C_TITLE)
+  Else TriF(X - 3, Y - 7, X - 8, Y - 4, X - 3, Y - 2, C_TITLE);
+  { balayage }
+  TSmall(442, PNY + 48, 'BALAYAGE', C_TEXT);
+  Gauge(510, PNY + 47, 110, CuR(CuSwp * 100), 100, Rmp(H_CYAN, 5));
+  { pierres qui restent a lancer }
+  For T := 0 To 1 Do
+  Begin
+    Y := PNY + 64 + T * 0;
+    X := 442 + T * 92;
+    TSmall(X, Y, CCode[CuCtry[T]], C_TEXT);
+    N := 0;
+    For K := 0 To CU_NS - 1 Do
+      If (CuTeamOf(K) = T) And (K >= CuN) Then
+      Begin
+        If (K = CuN) And (EvPhase >= 1) And (EvPhase < 4) Then Continue;
+        Disc(X + 30 + N * 12, Y + 4, 4, C_OUT);
+        Disc(X + 30 + N * 12, Y + 4, 3, Rmp(H_GRAY, 5));
+        HL(X + 28 + N * 12, X + 32 + N * 12, Y + 4, Rmp(CuHue[T], 5));
+        Inc(N);
+      End;
+  End;
+End;
+
+Procedure CuDraw;
+Var X, Y, K, Ofs, Row, N, Tx, Sx, Sy, Sx2, T, Ph : LongInt; Cnt : Boolean;
+Begin
+  ClipAll;
+  If CuTileOk = 0 Then CuMakeTile;
+  If EvBgK <> 30 Then
+  Begin
+    InitPalette;
+    ApplyPal;
+    EvBgK := 30;
+  End;
+  { gradins sombres en haut, bandes publicitaires en bas }
+  VGrad(0, 0, SCRW - 1, CU_I1 - 1, Rmp(H_NAVY, 1), Rmp(H_NAVY, 3));
+  RectF(0, CU_I2 + 1, SCRW - 1, PNY - 1, Rmp(H_NAVY, 2));
+  { glace : tuile qui defile avec la camera }
+  Ofs := CuR(CuCam * CU_PX);
+  For Y := CU_I1 To CU_I2 Do
+  Begin
+    Row := (Y - CU_I1) * CU_TW;
+    X := 0;
+    While X < SCRW Do
+    Begin
+      Tx := (X + Ofs) And (CU_TW - 1);
+      N := MinI(CU_TW - Tx, SCRW - X);
+      Move(CuTile[Row + Tx], Fb[(SCRH - 1 - Y) * SCRW + X], N);
+      X := X + N;
+    End;
+  End;
+  SetClip(0, CU_I1, SCRW - 1, CU_I2);
+  { bouts de la piste }
+  Sx := CuSX(-0.6);
+  If Sx > 0 Then RectF(0, CU_I1, Sx - 1, CU_I2, Rmp(H_NAVY, 1));
+  Sx := CuSX(42.67);
+  If Sx < SCRW Then RectF(Sx + 1, CU_I1, SCRW - 1, CU_I2, Rmp(H_NAVY, 1));
+  { maisons, lignes }
+  CuHouse(3.66); CuHouse(38.41);
+  HL(CuSX(1.83), CuSX(40.24), CU_CY, Rmp(H_NAVY, 3));
+  VL(CuSX(3.66), CU_I1, CU_I2, Rmp(H_NAVY, 3));
+  VL(CuSX(38.41), CU_I1, CU_I2, Rmp(H_NAVY, 3));
+  VL(CuSX(1.83), CU_I1, CU_I2, Rmp(H_NAVY, 2));
+  VL(CuSX(40.24), CU_I1, CU_I2, Rmp(H_NAVY, 2));
+  For K := -1 To 1 Do
+  Begin
+    VL(CuSX(10.06) + K, CU_I1, CU_I2, Rmp(H_RED, 4));
+    VL(CuSX(32.01) + K, CU_I1, CU_I2, Rmp(H_RED, 4));
+  End;
+  { appuis (blocs de caoutchouc) }
+  For K := 0 To 1 Do
+  Begin
+    If K = 0 Then Sx := CuSX(0) Else Sx := CuSX(42.07);
+    RectF(Sx - 3, CU_CY - 14, Sx + 3, CU_CY - 5, C_OUT); RectF(Sx - 3, CU_CY + 5, Sx + 3, CU_CY + 14, C_OUT);
+    RectF(Sx - 2, CU_CY - 13, Sx + 2, CU_CY - 6, Rmp(H_GRAY, 2)); RectF(Sx - 2, CU_CY + 6, Sx + 2, CU_CY + 13, Rmp(H_GRAY, 2));
+  End;
+  { bandes de cote (bois bleu) }
+  ClipAll;
+  RectF(0, CU_I1 - 4, SCRW - 1, CU_I1 - 1, Rmp(H_BLUE, 3)); HL(0, SCRW - 1, CU_I1 - 4, Rmp(H_BLUE, 6));
+  RectF(0, CU_I2 + 1, SCRW - 1, CU_I2 + 4, Rmp(H_BLUE, 3)); HL(0, SCRW - 1, CU_I2 + 4, Rmp(H_BLUE, 1));
+  { panneaux publicitaires qui defilent avec la piste }
+  For K := -1 To 8 Do
+  Begin
+    Sx := CuSX(K * 6.0 - 0.5);
+    If (Sx > -130) And (Sx < SCRW) Then AdBoard(Sx, CU_I2 + 7, Sx + 118, PNY - 3, K + 3);
+  End;
+  SetClip(0, CU_I1, SCRW - 1, CU_I2);
+  { pierres en jeu }
+  If EvPhase = 4 Then T := CuEndTm Else T := -2;
+  For K := 0 To CU_NS - 1 Do
+    If CuIn[K] = 1 Then
+    Begin
+      Cnt := (T >= 0) And CuCounts(K, T);
+      CuStone(CuSX(CuX[K]), CuSY(CuY[K]), CuTm[K], CuA[K], Cnt);
+    End;
+  { capitaine et balai (visee) }
+  If EvPhase <= 1 Then
+  Begin
+    Sx := CuSX(38.41); Sy := CuSY(CuAim);
+    CuPlayer(CuSX(39.45), Sy - 14, CuTeamOf(CuN), Sx, Sy, 0);
+    If EvPhase = 0 Then
+    Begin
+      { ligne de visee depuis l'appui }
+      For K := 0 To 40 Do
+      Begin
+        X := CuSX(38.41 - K * 0.25);
+        Y := CuSY(CuAim * (1 - K * 0.25 / (38.41 - 0.9)));
+        If (K And 1) = 0 Then PSet(X, Y, Rmp(H_YEL, 4));
+      End;
+    End;
+  End;
+  { lanceur et pierre en main }
+  If EvPhase = 1 Then
+  Begin
+    Sx := CuSX(CuSlX); Sy := CU_CY;
+    CuThrower(Sx, Sy, CuTeamOf(CuN), True);
+    CuStone(Sx, Sy, CuTeamOf(CuN), 0, False);
+  End
+  Else If (EvPhase = 0) And (CuCam < 2) Then
+  Begin
+    CuThrower(CuSX(0.9), CU_CY, CuTeamOf(CuN), True);
+    CuStone(CuSX(0.9), CU_CY, CuTeamOf(CuN), 0, False);
+  End
+  Else If (EvPhase = 2) And (CuSX(CuThrX) > -40) Then CuThrower(CuSX(CuThrX + 0.4), CU_CY, CuTeamOf(CuN), False);
+  { balayeurs autour de la pierre lancee }
+  If (EvPhase = 2) And (CuIn[CuN] = 1) And ((CuVx[CuN] <> 0) Or (CuVy[CuN] <> 0)) Then
+  Begin
+    Sx := CuSX(CuX[CuN]); Sy := CuSY(CuY[CuN]);
+    T := CuTeamOf(CuN);
+    If CuSwpT > 0 Then Ph := ISin(Frm * 160) * 7 Div 1024 Else Ph := 0;
+    CuPlayer(Sx + 30, Sy - 30, T, Sx + 22 + Ph, Sy - 6, 0);
+    CuPlayer(Sx + 34, Sy + 30, T, Sx + 26 - Ph, Sy + 6, 0);
+  End;
+  ClipAll;
+  CuMap;
+  CuBoard;
+  If (EvPhase = 4) And (CuEndTm >= 0) Then
+  Begin
+    TTextCS(CuSX(38.41), CU_I1 + 6, CCode[CuCtry[CuEndTm]] + ' marque ' + IStr(CuEndPts), C_YEL);
+  End;
+  CuPanel;
+  If (EvPhase = 0) And CuHumT(CuTeamOf(CuN)) And ((Frm Div 12) Mod 2 = 0) Then
+    TTextCS(SCRW Div 2 - 60, CU_I2 - 22, 'ESPACE : lancer', C_YEL);
+  If (EvPhase = 1) And CuHumT(CuTeamOf(CuN)) Then TTextCS(SCRW Div 2, CU_I2 - 22, 'ESPACE : l'#131'cher la pierre !', C_YEL);
+  If (EvPhase = 2) And CuHumT(CuTeamOf(CuN)) And (EvPhT < 90) Then TTextCS(SCRW Div 2, CU_I2 - 22, 'ESPACE (martel'#130') : balayer', C_YEL);
+  Sx2 := 0;
+  DrawBig;
+  DrawMsg;
+End;
+
+{ ==================================================================== }
+{ Epreuve 12 : snowboard, half-pipe                                     }
+{ ==================================================================== }
+
+{ Vue en perspective dans l'axe du half-pipe (on regarde la piste qui
+  descend), le planchiste traverse la piste de gauche a droite et passe
+  au-dessus des rebords : il est vu de cote, en travers de sa planche
+  (fixations, jambes flechies, bras ecartes, casque et lunettes, tenue
+  aux couleurs du pays). Projection : point (x, h, d) -> X = 316 +
+  30 x f, Y = 76 + (236 - 30 h) f, f = 1 / (1 + d / 10) ; le coureur est
+  a d = 3 m, la camera le suit le long de la piste (9 m/s) : reperes
+  bleus tous les 15 m, drapeaux, spectateurs, sillons et traces dans
+  la neige.
+  Profil (en m) : fond plat de 6 m, courbes de 5 m de rayon (quart de
+  cercle), 0,4 m de paroi verticale : rebord a 5,4 m de haut, a 8 m de
+  l'axe. Sur la neige, le coureur avance selon l'abscisse curviligne S
+  (vitesse V) : V' = -g sin(a) - (0,15 + 0,0015 V2) ; la pente de la
+  piste aide un peu dans le fond (0,8 m/s2 sous 11 m/s). Bas en
+  descendant une paroi : pomper (+1,5 m/s dans le bas de la courbe,
+  +1,2 m/s plus haut ; un appui trop tot, en haut de la paroi, pompe a
+  mi-paroi ; une fois par paroi). Au rebord, la vitesse devient
+  verticale : saut (hauteur v2 / 2g), petite derive vers l'interieur,
+  reception sur la courbe (la vitesse est projetee sur la pente).
+  Figures en l'air : Gauche / Droite = demi-tour de rotation (180
+  degres en 9 pas), Haut = salto arriere (20 pas), Espace = saisie de
+  la planche (12 pas). Reception : rotation sur un multiple de 180
+  degres (a 20 degres pres), salto fini (a 54 degres pres), saisie
+  lachee ; sinon chute. Les noms des figures sont composes (rotation
+  360, 540, 720, cote dos ou cote face ; salto arriere, double ; vrille ;
+  saisie).
+  Six figures par manche (la manche s'arrete aussi apres 300 pas sans
+  sortir du tube), deux manches, la meilleure compte. Note de
+  base N = 0,42 S (au-dela de S = 180 : 75,6 + 0,2 (S - 180), 99 au
+  plus) x (1 - 0,12 x chutes), S = somme des
+  figures reussies (7 x difficulte + 5 x hauteur en m, difficulte =
+  1 + 0,45 par demi-tour + 1,6 par salto + 0,4 saisie, moitie pour une
+  figure repetee) ; huit juges notent sur 100 autour de N (la plus
+  haute et la plus basse ecartees) ; la manche vaut la moyenne des six.
+  Ordinateur : il pompe au bon endroit selon son niveau et choisit ses
+  figures d'apres le temps de vol (marge selon le niveau, parfois une
+  rotation de trop) et, s'il est bon, evite de repeter une figure. }
+
+Const
+  SB_LIP = 11.254;                 { abscisse curviligne du rebord }
+  SB_NHIT = 6;
+  SB_DR = 3;                       { profondeur du coureur (m) }
+  SB_NP = 33;                      { points du profil dessine }
+  SB_NSEC = 110;                   { tranches de la piste dessinee }
+  SB_HY = 76;                      { horizon (ligne de l'ecran) }
+
+Var
+  SbS, SbV, SbAx, SbAh, SbAvx, SbAvh, SbZ, SbPeak : Real;
+  SbAir, SbFall, SbHits, SbRun, SbPumped, SbFace, SbEndT, SbAirT, SbAiH, SbAiF, SbAiG, SbAiPump, SbSpray, SbSnowT, SbPumpArm : LongInt;
+  SbSpinT, SbSpinA, SbFlipT, SbFlipA, SbGrab, SbGrabTot, SbLastSg, SbShow, SbNote, SbBestV, SbBoardOff : LongInt;
+  SbPts : Array[0..1] Of LongInt;
+  SbHn, SbHf, SbHg, SbHh, SbHok, SbHd : Array[0..SB_NHIT - 1] Of LongInt;
+  SbBestN : String;
+  SbTrS, SbTrZ : Array[0..159] Of Real;
+  SbTrOk : Array[0..159] Of LongInt;
+  SbTrN, SbTrP : LongInt;
+  SbPx, SbPh : Array[0..SB_NP - 1] Of Real;
+  SbPc : Array[0..SB_NP - 1] Of LongInt;
+
+{ profil du half-pipe : position (X, H) et pente Th (rad) a l'abscisse S }
+Procedure SbProf(S : Real; Var X, H, Th : Real);
+Var A, Sg : Real;
+Begin
+  If S < 0 Then Sg := -1 Else Sg := 1;
+  A := Abs(S);
+  If A <= 3 Then
+  Begin
+    X := S; H := 0; Th := 0;
+  End
+  Else If A <= 3 + 7.854 Then
+  Begin
+    Th := (A - 3) / 5;
+    X := Sg * (3 + 5 * Sin(Th)); H := 5 * (1 - Cos(Th));
+  End
+  Else
+  Begin
+    Th := 1.5708;
+    X := Sg * 8; H := 5 + (A - 10.854);
+  End;
+End;
+
+{ hauteur de la neige a l'abscisse horizontale X (plate-forme au-dela du rebord) }
+Function SbHAt(X : Real) : Real;
+Var A : Real;
+Begin
+  A := Abs(X);
+  If A <= 3 Then SbHAt := 0
+  Else If A < 8 Then SbHAt := 5 - Sqrt(25 - (A - 3) * (A - 3))
+  Else SbHAt := 5.4;
+End;
+
+Function SbAsin(U : Real) : Real;
+Begin
+  If U >= 0.9999 Then SbAsin := 1.5708
+  Else If U <= -0.9999 Then SbAsin := -1.5708
+  Else SbAsin := ArcTan(U / Sqrt(1 - U * U));
+End;
+
+{ nom de la figure (demi-tours, saltos, saisie, sens) }
+Function SbTrickName(H, F, G, Dir : LongInt) : String;
+Var S : String;
+Begin
+  S := '';
+  If F = 1 Then S := 'Salto arri'#138're' Else If F >= 2 Then S := 'Double salto arri'#138're';
+  If H > 0 Then
+  Begin
+    If S = '' Then S := 'Rotation ' + IStr(H * 180) Else S := S + ' vrill'#130' ' + IStr(H * 180);
+    If Dir < 0 Then S := S + ' c'#147't'#130' dos' Else S := S + ' c'#147't'#130' face';
+  End;
+  If G <> 0 Then
+  Begin
+    If S = '' Then S := 'Saisie de la planche'
+    Else If (F > 0) And (H = 0) Then S := S + ' saisi'
+    Else S := S + ' saisie';
+  End;
+  If S = '' Then S := 'Saut droit';
+  SbTrickName := S;
+End;
+
+{ difficulte d'une figure (x 100) }
+Function SbDD(H, F, G : LongInt) : LongInt;
+Begin
+  SbDD := 100 + H * 45 + F * 160 + G * 40;
+End;
+
+{ note de base de la manche (x 10, sur 1000) }
+Function SbBase : LongInt;
+Var K, J, Falls, Rep : LongInt; S, B : Real;
+Begin
+  S := 0; Falls := 0;
+  For K := 0 To SbHits - 1 Do
+  Begin
+    If SbHok[K] = 0 Then
+    Begin
+      Inc(Falls);
+      Continue;
+    End;
+    Rep := 0;
+    For J := 0 To K - 1 Do
+      If (SbHok[J] <> 0) And (SbHn[J] = SbHn[K]) And (SbHf[J] = SbHf[K]) And (SbHg[J] = SbHg[K]) Then Rep := 1;
+    B := 7 * SbDD(SbHn[K], SbHf[K], SbHg[K]) / 100 + 5 * SbHh[K] / 10;
+    If Rep <> 0 Then B := B / 2;
+    S := S + B;
+  End;
+  If S > 180 Then B := 75.6 + 0.2 * (S - 180) Else B := 0.42 * S;
+  If B > 99 Then B := 99;
+  B := B * (1 - 0.12 * Falls);
+  If B < 3 Then B := 3;
+  SbBase := Trunc(B * 10);
+End;
+
+{ huit juges : notes sur 100 (x 10) autour de Base, la plus haute et la plus basse ecartees ;
+  rend la moyenne des six autres (x 10) }
+Function SbJudges(Base, Spread : LongInt) : LongInt;
+Var K, Hi, Lo, S : LongInt;
+Begin
+  For K := 0 To JgN - 1 Do
+  Begin
+    JgNote[K] := Base + VRnd(Spread * 2 + 1) - Spread;
+    JgNote[K] := (JgNote[K] + 2) Div 5 * 5;
+    JgNote[K] := Clamp(JgNote[K], 0, 1000);
+    JgOut[K] := 0;
+  End;
+  Hi := 0; Lo := 0;
+  For K := 1 To JgN - 1 Do
+  Begin
+    If JgNote[K] > JgNote[Hi] Then Hi := K;
+    If JgNote[K] < JgNote[Lo] Then Lo := K;
+  End;
+  If Hi = Lo Then Lo := (Hi + 1) Mod JgN;
+  JgOut[Hi] := 1; JgOut[Lo] := 1;
+  S := 0;
+  For K := 0 To JgN - 1 Do
+    If JgOut[K] = 0 Then S := S + JgNote[K];
+  SbJudges := (S + 3) Div 6;
+End;
+
+{ resume de la derniere manche pour le journal de /TEST : hauteur, demi-tours, salto, saisie }
+Function SbDiag : String;
+Var K : LongInt; S : String;
+Begin
+  S := '';
+  For K := 0 To SbHits - 1 Do
+  Begin
+    S := S + Dec1(SbHh[K]) + 'm ' + IStr(SbHn[K] * 180);
+    If SbHf[K] <> 0 Then S := S + 'S';
+    If SbHg[K] <> 0 Then S := S + 'G';
+    If SbHok[K] = 0 Then S := S + 'X';
+    If K < SbHits - 1 Then S := S + ', ';
+  End;
+  SbDiag := S;
+End;
+
+Procedure SbNewRun;
+Begin
+  SbS := -SB_LIP; SbV := 0; SbAir := 0; SbFall := 0; SbHits := 0; SbPumped := 1; SbFace := 0; SbEndT := 0; SbSnowT := 0; SbPumpArm := 0;
+  SbAx := 0; SbAh := 0; SbAvx := 0; SbAvh := 0; SbPeak := 0; SbAirT := 0;
+  SbSpinT := 0; SbSpinA := 0; SbFlipT := 0; SbFlipA := 0; SbGrab := 0; SbGrabTot := 0; SbLastSg := -1;
+  SbShow := 0; SbNote := 0; SbSpray := 0; SbTrN := 0; SbTrP := 0; SbBestN := ''; SbBestV := 0;
+  EvPhase := 0; EvPhT := 0;
+  JudgesPick(-1);
+  If (CurC >= 0) And (CurC < NComp) Then JudgesPick(CmCtry[CurC]);
+End;
+
+Procedure SbInit;
+Begin
+  SbRun := 0; SbPts[0] := 0; SbPts[1] := 0; SbZ := 0;
+  SbNewRun;
+  If (Demo = 0) And (Headless = 0) Then SetMsg('Espace : s'''#130'lancer dans le half-pipe');
+End;
+
+{ fin d'une figure (reception reussie ou chute) }
+Procedure SbLand(Ok : Boolean);
+Var H, F, G, K : LongInt;
+Begin
+  H := AbsI((SbSpinA + 90 * Sgn(SbSpinA)) Div 180);
+  F := (SbFlipA + 180) Div 360;
+  If SbGrabTot >= 6 Then G := 1 Else G := 0;
+  If SbHits < SB_NHIT Then
+  Begin
+    K := SbHits;
+    SbHn[K] := H; SbHf[K] := F; SbHg[K] := G; SbHh[K] := Trunc(SbPeak * 10); SbHok[K] := Ord(Ok);
+    SbHd[K] := Sgn(SbSpinT);
+    Inc(SbHits);
+    If Ok And ((SbBestN = '') Or (SbDD(H, F, G) * 10 + SbHh[K] > SbBestV)) Then
+    Begin
+      SbBestN := SbTrickName(H, F, G, SbHd[K]);
+      SbBestV := SbDD(H, F, G) * 10 + SbHh[K];
+    End;
+    If Headless = 0 Then
+    Begin
+      If Ok Then SetMsg(SbTrickName(H, F, G, SbHd[K]) + '  (' + Dec1(SbHh[K]) + ' m)')
+      Else SetMsg(SbTrickName(H, F, G, SbHd[K]) + ' : chute !');
+    End;
+  End;
+  { la planche est-elle a l'envers (rotation impaire) ? }
+  If Ok And ((H And 1) <> 0) Then SbFace := 2 - SbFace;
+  SbSpinT := 0; SbSpinA := 0; SbFlipT := 0; SbFlipA := 0; SbGrab := 0; SbGrabTot := 0;
+End;
+
+Procedure SbStep;
+Var Sk, Sub, K, J : LongInt; X, H, Th, Sg, Acc, Fr, Hs, A : Real; Ok : Boolean;
+Begin
+  Inc(EvPhT);
+  If EvAi Then Sk := AiSkill Else Sk := 0;
+  Case EvPhase Of
+    0 :
+      Begin
+        If EvAi And (EvPhT > 20 - 12 * Ord(AutoAll <> 0)) Then IF_ := 1;
+        If (IF_ > 0) And (EvPhT > 3) Then
+        Begin
+          EvPhase := 1; EvPhT := 0; SbV := 5.5; SbPumped := 0;
+          PlaySnd(SN_SWISH);
+          SbAiPump := 0;
+        End;
+      End;
+    1, 2 :
+      Begin
+        SbZ := SbZ + 0.36;
+        If SbAir = 0 Then
+        Begin
+          { ---- sur la neige ---- }
+          { plus assez de vitesse pour sortir du tube : fin de la manche }
+          Inc(SbSnowT);
+          If (EvPhase = 1) And (SbFall = 0) And (SbSnowT > 300) Then
+          Begin
+            EvPhase := 2; EvPhT := 0;
+            If Headless = 0 Then SetMsg('Plus assez de vitesse : fin de la manche');
+          End;
+          If EvAi And (SbFall = 0) And (EvPhase = 1) Then
+          Begin
+            { l'ordinateur pompe dans le bas de la courbe }
+            If (SbPumped = 0) And (SbS * SbV < 0) Then
+            Begin
+              If SbAiPump = 0 Then SbAiPump := 15 + VRnd(20) * (100 - Sk) Div 50 + VRnd(10);
+              If Abs(SbS) < 3 + SbAiPump / 10 Then ID := 1;
+            End;
+          End;
+          { trop tot (haut de la paroi) : le pompage est arme et se fait a mi-paroi }
+          If (ID > 0) And (SbPumped = 0) And (SbS * SbV < 0) And (Abs(SbS) >= 8) And (Abs(SbS) < 10.85) And (SbFall = 0) And (EvPhase = 1) Then
+            SbPumpArm := 1;
+          If (SbPumpArm <> 0) And (Abs(SbS) < 8) Then
+          Begin
+            SbPumpArm := 0;
+            ID := 1;
+          End;
+          If (ID > 0) And (SbPumped = 0) And (SbS * SbV < 0) And (Abs(SbS) > 3) And (Abs(SbS) < 8) And (SbFall = 0) And (EvPhase = 1) Then
+          Begin
+            If Abs(SbS) < 5.5 Then A := 1.5 Else A := 1.2;
+            If SbS > 0 Then SbV := SbV - A Else SbV := SbV + A;
+            SbPumped := 1; SbSpray := 6;
+            If (Headless = 0) And (Not EvAi) Then PlaySnd(SN_SWISH);
+          End;
+          For Sub := 1 To 2 Do
+          Begin
+            SbProf(SbS, X, H, Th);
+            If SbS < 0 Then Sg := -1 Else Sg := 1;
+            Acc := -9.81 * Sin(Th) * Sg;
+            Fr := 0.15 + 0.0015 * SbV * SbV;
+            If SbFall > 0 Then Fr := 2.5;
+            If EvPhase = 2 Then Fr := 3.0;
+            If Abs(SbV) > 14.2 Then Fr := Fr + 2;
+            If SbV > 0 Then Acc := Acc - Fr Else If SbV < 0 Then Acc := Acc + Fr;
+            If (Abs(SbS) <= 3) And (Abs(SbV) < 11) And (SbFall = 0) And (EvPhase = 1) Then
+            Begin
+              If SbV >= 0 Then Acc := Acc + 0.8 Else Acc := Acc - 0.8;
+            End;
+            SbV := SbV + Acc * 0.02;
+            If (EvPhase = 2) And (Abs(SbS) <= 3) And (Abs(SbV) < 0.3) Then SbV := 0;
+            SbS := SbS + SbV * 0.02;
+            If SbS * SbV > 0 Then SbPumped := 0;
+            If SbS * SbV > 0 Then SbAiPump := 0;
+            If SbS * SbV > 0 Then SbPumpArm := 0;
+            { envol au rebord }
+            If (Abs(SbS) >= SB_LIP) And (SbS * SbV > 0) Then
+            Begin
+              If (EvPhase = 2) Or (SbFall > 0) Then
+              Begin
+                SbS := Sg * (SB_LIP - 0.01); SbV := -SbV * 0.3;
+              End
+              Else
+              Begin
+                SbAir := 1; SbAirT := 0; SbSnowT := 0;
+                SbAx := Sg * 8; SbAh := 5.4; SbAvh := Abs(SbV); SbAvx := -Sg * 0.15; SbPeak := 0;
+                SbLastSg := CuR(Sg);
+                SbSpinT := 0; SbSpinA := 0; SbFlipT := 0; SbFlipA := 0; SbGrab := 0; SbGrabTot := 0;
+                If EvAi Then
+                Begin
+                  { plan de l'ordinateur d'apres le temps de vol }
+                  K := Trunc(2 * SbAvh / 9.81 / 0.04) - 3 - (100 - Sk) Div 20;
+                  SbAiF := 0;
+                  If (Sk > 70) And (K >= 24) And (VRnd(100) < Sk - 40) Then SbAiF := 1;
+                  SbAiH := MinI(K Div 9, 1 + Sk Div 22);
+                  If SbAiH < 0 Then SbAiH := 0;
+                  If VRnd(250) < 100 - Sk Then Inc(SbAiH);
+                  If (SbAiF = 1) And (SbAiH > 2) Then SbAiH := 2;
+                  SbAiG := Ord((Sk > 35) And (VRnd(100) < 50 + Sk Div 3) And (K > 16));
+                  { un bon athlete evite de refaire la meme figure }
+                  For J := 0 To SbHits - 1 Do
+                    If (SbHok[J] <> 0) And (SbHn[J] = SbAiH) And (SbHf[J] = SbAiF) And (SbHg[J] = SbAiG) And (VRnd(100) < Sk) Then
+                    Begin
+                      If (SbAiG = 0) And (K > 16) Then SbAiG := 1
+                      Else If SbAiH > 1 Then Dec(SbAiH)
+                      Else SbAiG := 1 - SbAiG;
+                    End;
+                End;
+                Break;
+              End;
+            End;
+          End;
+          If SbFall > 0 Then
+          Begin
+            Dec(SbFall);
+            If (SbFall = 0) And (EvPhase = 1) Then
+            Begin
+              { il se releve et repart }
+              If Abs(SbV) < 7 Then
+              Begin
+                If SbS > 0 Then SbV := -9 Else SbV := 9;
+              End;
+              If SbHits >= SB_NHIT Then
+              Begin
+                EvPhase := 2; EvPhT := 0;
+              End;
+            End;
+          End;
+          { traces dans la neige }
+          SbTrS[SbTrP] := SbS; SbTrZ[SbTrP] := SbZ; SbTrOk[SbTrP] := Ord(SbFall = 0);
+          SbTrP := (SbTrP + 1) Mod 160;
+          If SbTrN < 160 Then Inc(SbTrN);
+        End
+        Else
+        Begin
+          { ---- en l'air ---- }
+          Inc(SbAirT);
+          If EvAi Then
+          Begin
+            If SbAirT = 1 Then
+            Begin
+              If (SbHits And 1) = 0 Then IR := SbAiH Else IL := SbAiH;
+            End;
+            If (SbAirT = 2) And (SbAiF > 0) Then IU := SbAiF;
+            If (SbAirT = 3) And (SbAiG > 0) Then IF_ := 1;
+          End;
+          If (IL > 0) And (SbSpinT <= 0) Then SbSpinT := SbSpinT - 180 * IL;
+          If (IR > 0) And (SbSpinT >= 0) Then SbSpinT := SbSpinT + 180 * IR;
+          If IU > 0 Then SbFlipT := SbFlipT + 360 * IU;
+          If (IF_ > 0) And (SbGrab = 0) Then SbGrab := 12;
+          If SbSpinA < SbSpinT Then SbSpinA := MinI(SbSpinT, SbSpinA + 20)
+          Else If SbSpinA > SbSpinT Then SbSpinA := MaxI(SbSpinT, SbSpinA - 20);
+          If SbFlipA < SbFlipT Then SbFlipA := MinI(SbFlipT, SbFlipA + 18);
+          If SbGrab > 0 Then
+          Begin
+            Dec(SbGrab);
+            Inc(SbGrabTot);
+          End;
+          SbAvh := SbAvh - 9.81 * 0.04;
+          SbAh := SbAh + SbAvh * 0.04; SbAx := SbAx + SbAvx * 0.04;
+          If SbAh - 5.4 > SbPeak Then SbPeak := SbAh - 5.4;
+          If SbAvh < 0 Then
+          Begin
+            Hs := SbHAt(SbAx);
+            If ((Abs(SbAx) < 8) And (SbAh <= Hs)) Or ((Abs(SbAx) >= 8) And (SbAh <= 5.4)) Then
+            Begin
+              { reception : bien orientee ? }
+              K := ((SbSpinA Mod 180) + 180) Mod 180;
+              Ok := ((K <= 20) Or (K >= 160)) And (((SbFlipA Mod 360) <= 54) Or ((SbFlipA Mod 360) >= 306)) And (SbGrab = 0);
+              If Abs(SbAx) >= 8 Then Ok := False;
+              If Abs(SbAx) >= 8 Then SbAx := SbLastSg * 7.9;
+              Th := SbAsin((Abs(SbAx) - 3) / 5);
+              If Th < 0 Then Th := 0;
+              If SbAx < 0 Then Sg := -1 Else Sg := 1;
+              SbS := Sg * (3 + 5 * Th);
+              SbV := SbAvx * Cos(Th) + SbAvh * Sg * Sin(Th);
+              SbAir := 0; SbPumped := 0; SbAiPump := 0;
+              If Ok Then
+              Begin
+                PlaySnd(SN_LAND);
+                SbSpray := 8;
+              End
+              Else
+              Begin
+                SbFall := 45; SbV := SbV * 0.5;
+                PlaySnd(SN_FALL);
+                If Headless = 0 Then SetBig('CHUTE', C_RED, 40);
+              End;
+              SbLand(Ok);
+              If Ok And (SbHits >= SB_NHIT) Then
+              Begin
+                EvPhase := 2; EvPhT := 0;
+              End;
+            End;
+          End;
+        End;
+        If SbSpray > 0 Then Dec(SbSpray);
+        If (EvPhase = 1) And (EvPhT > 2500) Then
+        Begin
+          EvPhase := 2; EvPhT := 0;
+        End;
+        If (EvPhase = 2) And (SbAir = 0) And (SbFall = 0) And ((EvPhT > 60) Or (Headless <> 0) And (EvPhT > 2)) Then
+        Begin
+          EvPhase := 3; EvPhT := 0; SbShow := 0; SbNote := 0;
+          SbPts[SbRun] := SbJudges(SbBase, 25);
+          If SbHits = 0 Then SbPts[SbRun] := 0;
+          PlaySnd(SN_CHEER);
+        End;
+      End;
+    3 :
+      Begin
+        If Headless <> 0 Then EvPhT := 300;
+        If (EvPhT Mod 8 = 0) And (SbShow < JgN) Then
+        Begin
+          Inc(SbShow);
+          PlaySnd(SN_BEEP);
+        End;
+        If (SbShow >= JgN) And (SbNote = 0) And (EvPhT > JgN * 8 + 6) Then
+        Begin
+          SbNote := 1;
+          PlaySnd(SN_BEEP2);
+        End;
+        If EvPhT > JgN * 8 + 60 - 30 * Ord(AutoAll <> 0) Then
+        Begin
+          If SbRun = 0 Then
+          Begin
+            SbRun := 1;
+            SbNewRun;
+            If (Headless = 0) And (Demo = 0) Then SetMsg('Deuxi'#138'me manche : Espace');
+          End
+          Else
+          Begin
+            EvVal := MaxI(SbPts[0], SbPts[1]); EvValX := SbPts[0]; EvValY := SbPts[1]; EvOk := Ord(EvVal > 0);
+            EvDone := 1;
+          End;
+        End;
+      End;
+  End;
+End;
+
+{ ---- dessin ---- }
+
+Procedure SbP(X, H, D : Real; Var Sx, Sy : LongInt);
+Var F : Real;
+Begin
+  If D < -9 Then D := -9;
+  F := 1 / (1 + D / 10);
+  Sx := 316 + CuR(X * 30 * F);
+  Sy := SB_HY + CuR((236 - H * 30) * F);
+End;
+
+{ profil dessine : plate-forme, rebord, paroi, courbe, fond (gauche -> droite) }
+Procedure SbMakeProfile;
+Var K, N, J : LongInt; Th, Dx, Dh, L, B : Real;
+Begin
+  N := 0;
+  SbPx[N] := -26; SbPh[N] := 5.4; Inc(N);
+  SbPx[N] := -12; SbPh[N] := 5.4; Inc(N);
+  SbPx[N] := -8; SbPh[N] := 5.4; Inc(N);
+  For K := 0 To 12 Do
+  Begin
+    Th := 1.5708 * (12 - K) / 12;
+    SbPx[N] := -(3 + 5 * Sin(Th)); SbPh[N] := 5 * (1 - Cos(Th)); Inc(N);
+  End;
+  SbPx[N] := 0; SbPh[N] := 0; Inc(N);
+  For K := 0 To 12 Do
+  Begin
+    Th := 1.5708 * K / 12;
+    SbPx[N] := 3 + 5 * Sin(Th); SbPh[N] := 5 * (1 - Cos(Th)); Inc(N);
+  End;
+  SbPx[N] := 8; SbPh[N] := 5.4; Inc(N);
+  SbPx[N] := 12; SbPh[N] := 5.4; Inc(N);
+  SbPx[N] := 26; SbPh[N] := 5.4; Inc(N);
+  { eclairage de chaque segment (soleil en haut a droite) }
+  For J := 0 To N - 2 Do
+  Begin
+    Dx := SbPx[J + 1] - SbPx[J]; Dh := SbPh[J + 1] - SbPh[J];
+    L := Sqrt(Dx * Dx + Dh * Dh);
+    If L < 0.001 Then L := 0.001;
+    B := (-Dh / L) * 0.55 + (Dx / L) * 0.83;
+    SbPc[J] := P_SNOW + 7 + Clamp(CuR((B + 0.6) / 1.45 * 8), 0, 8);
+  End;
+  For J := N - 1 To SB_NP - 1 Do SbPc[J] := P_SNOW + 14;
+End;
+
+Procedure SbMakeBg;
+Var K, J, X1, Y1, X2, Y2, X3, Y3, X4, Y4, C, Sg, I, X, Y : LongInt; D0, D1, D, F, Xx : Real;
+Begin
+  SkyDay(0);
+  ClipAll;
+  VGrad(0, 0, SCRW - 1, SB_HY + 6, P_SKY, P_SKY + 31);
+  Cloud(120, 24, 90, 31); Cloud(480, 36, 110, 32);
+  Mountains(0, SCRW - 1, SB_HY + 2, 50, 133, 0, 1);
+  RectF(0, SB_HY, SCRW - 1, PNY - 1, P_SNOW + 13);
+  SbMakeProfile;
+  { la piste, des tranches lointaines aux plus proches }
+  For K := SB_NSEC - 1 DownTo 0 Do
+  Begin
+    D1 := (K + 1) / SB_NSEC; D1 := -2.2 + 170 * D1 * D1;
+    D0 := K / SB_NSEC; D0 := -2.2 + 170 * D0 * D0;
+    For J := 0 To SB_NP - 2 Do
+    Begin
+      SbP(SbPx[J], SbPh[J], D1, X1, Y1); SbP(SbPx[J + 1], SbPh[J + 1], D1, X2, Y2);
+      SbP(SbPx[J + 1], SbPh[J + 1], D0, X3, Y3); SbP(SbPx[J], SbPh[J], D0, X4, Y4);
+      C := SbPc[J];
+      If D0 > 70 Then C := FogT[C] Else If (D0 > 40) And ((K And 1) = 0) Then C := FogT[C];
+      QuadF(X1, Y1, X2, Y2, X3, Y3, X4, Y4, C);
+    End;
+  End;
+  { sillons de damage le long de la piste }
+  For J := 1 To SB_NP - 2 Do
+  Begin
+    If Abs(SbPx[J]) > 12.5 Then Continue;
+    SbP(SbPx[J], SbPh[J], -2.2, X1, Y1); SbP(SbPx[J], SbPh[J], 160, X2, Y2);
+    C := MaxI(P_SNOW + 6, SbPc[J] - 1);
+    LineC(X1, Y1, X2, Y2, C);
+  End;
+  { rebords : arete nette }
+  For Sg := -1 To 1 Do
+  Begin
+    If Sg = 0 Then Continue;
+    SbP(Sg * 8, 5.4, -2.2, X1, Y1); SbP(Sg * 8, 5.4, 160, X2, Y2);
+    LineC(X1, Y1, X2, Y2, P_SNOW + 15);
+    SbP(Sg * 8, 5.0, -2.2, X1, Y1); SbP(Sg * 8, 5.0, 160, X2, Y2);
+    LineC(X1, Y1, X2, Y2, P_SNOW + 9);
+  End;
+  { grain de la neige }
+  For K := 0 To 9999 Do
+  Begin
+    X := Hash(K, 1, 717) Mod SCRW; Y := SB_HY + 2 + Hash(K, 2, 717) Mod (PNY - SB_HY - 2);
+    C := PGet(X, Y);
+    If (C >= P_SNOW + 2) And (C <= P_SNOW + 14) Then
+    Begin
+      If (K And 1) = 0 Then PSet(X, Y, C + 1) Else PSet(X, Y, C - 1);
+    End;
+  End;
+  { filets de securite et spectateurs sur les plates-formes }
+  For Sg := -1 To 1 Do
+  Begin
+    If Sg = 0 Then Continue;
+    SbP(Sg * 10, 6.3, -2.2, X1, Y1); SbP(Sg * 10, 6.3, 160, X2, Y2);
+    LineC(X1, Y1, X2, Y2, Rmp(H_ORANGE, 5));
+    SbP(Sg * 10, 5.4, -2.2, X3, Y3); SbP(Sg * 10, 5.4, 160, X4, Y4);
+    LineC(X3, Y3, X4, Y4, Rmp(H_ORANGE, 3));
+    For K := 60 DownTo 0 Do
+    Begin
+      D := 3 + K * 1.6;
+      For I := 0 To 5 Do
+      Begin
+        Xx := Sg * (11.2 + I * 0.75 + (Hash(K, I, 5) Mod 30) / 100);
+        F := 1 / (1 + D / 10);
+        SbP(Xx, 5.4, D, X, Y);
+        C := Hash(K, I + Sg * 7, 77);
+        J := MaxI(1, CuR(0.22 * 30 * F));
+        RectF(X - J, Y - CuR(1.4 * 30 * F), X + J, Y, P_CROWD + (C And 7));
+        Disc(X, Y - CuR(1.6 * 30 * F), MaxI(1, CuR(0.13 * 30 * F)), Rmp(H_SKIN, 4 + ((C Shr 4) And 1)));
+        If (C And 48) = 0 Then RectF(X - J, Y - CuR(1.75 * 30 * F), X + J, Y - CuR(1.6 * 30 * F), P_CROWD + ((C Shr 6) And 7));
+      End;
+    End;
+  End;
+  FbToBg;
+End;
+
+{ planche vue de cote (dans sa longueur) sous les pieds, a la hauteur By }
+Procedure SbBoardSide(Cx, By, Hl : LongInt);
+Var C1, C2 : LongInt;
+Begin
+  C1 := Rmp(QS2, 4); C2 := Rmp(QS1, 6);
+  ThickLine(Cx - Hl, By, Cx + Hl, By, SR(2) + 1, C_OUT);
+  ThickLine(Cx - Hl - SL(3), By - SL(3), Cx - Hl, By, SR(2) + 1, C_OUT);
+  ThickLine(Cx + Hl, By, Cx + Hl + SL(3), By - SL(3), SR(2) + 1, C_OUT);
+  ThickLine(Cx - Hl, By, Cx + Hl, By, SR(2), C1);
+  LineC(Cx - Hl - SL(3), By - SL(3), Cx - Hl, By, C1);
+  LineC(Cx + Hl, By, Cx + Hl + SL(3), By - SL(3), C1);
+  HL(Cx - Hl + 2, Cx + Hl - 2, By - 1, C2);
+  HL(Cx - Hl + 2, Cx + Hl - 2, By + SR(2), Rmp(H_GRAY, 5));
+End;
+
+{ le planchiste debout, hanches en (Hx, Hy) ; View : 0 face, 1 et 3 profil, 2 dos ;
+  Pose : 0 glisse, 1 en l'air, 2 saisie, 3 chute }
+Procedure SbRider(Hx, Hy, View, Pose : LongInt);
+Var Ay, By, K, Hl : LongInt;
+Begin
+  PoseReset;
+  SuitOf(CurC);
+  QX := Hx; QY := Hy; QSc := 300; QHelm := 1; QGog := 1; QHelmH := QS2; QSki := 0;
+  Hl := SL(21);
+  If (View = 0) Or (View = 2) Then
+  Begin
+    QBack := Ord(View = 2);
+    QTorso := 40;
+    QThigh[0] := 110; QThigh[1] := 110; QShin[0] := -40; QShin[1] := -40;
+    QUarm[0] := 300; QUarm[1] := 300; QFarm[0] := 250; QFarm[1] := 250;
+    If Pose = 1 Then
+    Begin
+      QThigh[0] := 150; QThigh[1] := 150; QShin[0] := -90; QShin[1] := -90;
+      QUarm[0] := 330; QUarm[1] := 330; QFarm[0] := 330; QFarm[1] := 330;
+    End
+    Else If Pose = 2 Then
+    Begin
+      QTorso := 120;
+      QThigh[0] := 190; QThigh[1] := 190; QShin[0] := -150; QShin[1] := -150;
+      QUarm[0] := 90; QFarm[0] := -30; QUarm[1] := 420; QFarm[1] := 440;
+    End
+    Else If Pose = 3 Then
+    Begin
+      QUarm[0] := 400; QUarm[1] := 160; QFarm[0] := 470; QFarm[1] := 100;
+    End;
+    Ay := Hy + SL(10) * ICos(QThigh[0]) Div 1024 + SL(10) * ICos(QShin[0]) Div 1024;
+    By := Ay + SL(3);
+    SbBoardOff := By - Hy;
+    SbBoardSide(Hx, By, Hl);
+    DrawFront;
+    { fixations : sangles sur les chaussures }
+    For K := 0 To 1 Do
+    Begin
+      RectF(FrAx[K] - SR(3), FrAy[K] + SL(1), FrAx[K] + SR(3), FrAy[K] + SL(2), C_OUT);
+      HL(FrAx[K] - SR(3) + 1, FrAx[K] + SR(3) - 1, FrAy[K] + SL(1), Rmp(QS1, 6));
+      RectF(FrAx[K] - SR(3), FrAy[K] + SL(2), FrAx[K] - SR(3) + 1, By - 1, C_OUT);
+    End;
+  End
+  Else
+  Begin
+    { de profil : la planche est vue par le bout }
+    If View = 1 Then QDir := 1 Else QDir := -1;
+    QTorso := 60;
+    QThigh[0] := 90; QThigh[1] := 70; QShin[0] := -80; QShin[1] := -70;
+    QUarm[0] := 220; QFarm[0] := 260; QUarm[1] := -200; QFarm[1] := -240;
+    If Pose = 2 Then
+    Begin
+      QTorso := 160; QThigh[0] := 230; QThigh[1] := 220; QShin[0] := -150; QShin[1] := -140;
+      QUarm[0] := 60; QFarm[0] := 0;
+    End;
+    Joints;
+    By := MaxI(JAy[0], JAy[1]) + SL(3);
+    SbBoardOff := By - Hy;
+    Ellipse(Hx + QDir * SL(1), By, SL(6), SR(2) + 1, C_OUT);
+    Ellipse(Hx + QDir * SL(1), By, SL(6) - 1, SR(2), Rmp(QS2, 4));
+    HL(Hx + QDir * SL(1) - SL(6) + 2, Hx + QDir * SL(1) + SL(6) - 2, By - 1, Rmp(QS1, 6));
+    DrawSide;
+  End;
+End;
+
+{ recopie tournee du gros plan (Scr, 101 x 101, centre 50, 50) au centre (Cx, Cy) }
+Procedure SbBoxPut(Cx, Cy, A : LongInt);
+Var X, Y, Sx, Sy, Cs, Sn, Dx, Dy, C : LongInt;
+Begin
+  Cs := ICos(A); Sn := ISin(A);
+  For Y := MaxI(Cy - 50, ClY1) To MinI(Cy + 50, ClY2) Do
+    For X := MaxI(Cx - 50, ClX1) To MinI(Cx + 50, ClX2) Do
+    Begin
+      Dx := X - Cx; Dy := Y - Cy;
+      Sx := 50 + (Dx * Cs + Dy * Sn) Div 1024;
+      Sy := 50 + (-Dx * Sn + Dy * Cs) Div 1024;
+      If (Sx >= 0) And (Sx <= 100) And (Sy >= 0) And (Sy <= 100) Then
+      Begin
+        C := Scr[Sy * 101 + Sx];
+        If C <> C_KEY Then Fb[(SCRH - 1 - Y) * SCRW + X] := C;
+      End;
+    End;
+End;
+
+Procedure SbPanel;
+Var Spd : LongInt;
+Begin
+  StdPanel(CurE, CurC, True);
+  PanelUp(436, PNY + 4, SCRW - 5, SCRH - 5);
+  If (SbRun > 0) Or (EvPhase = 3) And (SbNote <> 0) Then LcdBox(442, PNY + 5, 86, 'MANCHE 1', Dec1(SbPts[0]))
+  Else LcdBox(442, PNY + 5, 86, 'MANCHE 1', '---');
+  If (SbRun = 1) And (EvPhase = 3) And (SbNote <> 0) Then LcdBox(534, PNY + 5, 88, 'MANCHE 2', Dec1(SbPts[1]))
+  Else LcdBox(534, PNY + 5, 88, 'MANCHE 2', '---');
+  If SbAir <> 0 Then Spd := CuR(Sqrt(SbAvh * SbAvh + SbAvx * SbAvx) * 3.6) Else Spd := CuR(Abs(SbV) * 3.6);
+  TSmall(442, PNY + 42, 'Figures : ' + IStr(SbHits) + ' / ' + IStr(SB_NHIT) + '   ' + IStr(Spd) + ' km/h', C_TEXT);
+  If (SbAir <> 0) And (SbAh > 5.4) Then TSmall(442, PNY + 54, 'Hauteur : ' + Dec1(CuR((SbAh - 5.4) * 10)) + ' m', C_TEXT)
+  Else If SbHits > 0 Then TSmall(442, PNY + 54, 'Derni'#138're : ' + Dec1(SbHh[SbHits - 1]) + ' m', C_TEXT);
+  TSmall(442, PNY + 66, 'Manche ' + IStr(SbRun + 1) + ' sur 2', C_DGRAY);
+End;
+
+Procedure SbDraw;
+Var K, J, X, Y, X2, Y2, A, Sx, Sy, Hh, View, Pose, Zm, Sg, I, C, W : LongInt; X0, H0, Th, D, D2, F, Xs, Hs : Real;
+Begin
+  ClipAll;
+  If EvBgK <> 31 Then
+  Begin
+    SbMakeBg;
+    EvBgK := 31;
+  End;
+  { 1. le planchiste dessine debout dans un cadre (couleur cle), puis capture }
+  If SbAir <> 0 Then
+  Begin
+    If SbGrab > 0 Then Pose := 2 Else Pose := 1;
+  End
+  Else If SbFall > 0 Then Pose := 3
+  Else Pose := 0;
+  View := ((((SbFace * 90 + SbSpinA) Mod 360) + 360 + 45) Mod 360) Div 90;
+  RectF(0, 0, 100, 100, C_KEY);
+  SetClip(0, 0, 100, 100);
+  SbRider(50, 50, View, Pose);
+  ClipAll;
+  KeyBoxGrab(0, 0, 100, 100);
+  { 2. la scene }
+  BgToFb;
+  SetClip(0, 0, SCRW - 1, PNY - 1);
+  { reperes bleus en travers de la piste et drapeaux (tous les 15 m) }
+  Zm := Trunc(SbZ / 15);
+  For K := Zm + 7 DownTo Zm Do
+  Begin
+    D := K * 15 - SbZ + SB_DR;
+    If (D < -1.5) Or (D > 110) Then Continue;
+    For J := 2 To SB_NP - 4 Do
+    Begin
+      SbP(SbPx[J], SbPh[J], D, X, Y); SbP(SbPx[J + 1], SbPh[J + 1], D, X2, Y2);
+      LineC(X, Y, X2, Y2, Rmp(H_BLUE, 5));
+      If D < 12 Then LineC(X, Y + 1, X2, Y2 + 1, Rmp(H_BLUE, 4));
+    End;
+    F := 1 / (1 + D / 10);
+    For Sg := -1 To 1 Do
+    Begin
+      If Sg = 0 Then Continue;
+      SbP(Sg * 9, 5.4, D, X, Y);
+      Hh := CuR(2.2 * 30 * F);
+      VL(X, Y - Hh, Y, Rmp(H_GRAY, 2));
+      W := MaxI(3, CuR(1.0 * 30 * F));
+      If Sg < 0 Then DrawFlag((K * 7) Mod NCTRY, X - W, Y - Hh, W, MaxI(2, W * 2 Div 3), 0, 0)
+      Else DrawFlag((K * 7) Mod NCTRY, X + 1, Y - Hh, W, MaxI(2, W * 2 Div 3), 0, 0);
+    End;
+  End;
+  { traces de la planche dans la neige }
+  For I := 1 To SbTrN - 2 Do
+  Begin
+    J := (SbTrP - I + 160) Mod 160;
+    K := (J + 159) Mod 160;
+    If (SbTrOk[J] = 0) Or (SbTrOk[K] = 0) Then Continue;
+    D := SbTrZ[J] - SbZ + SB_DR; D2 := SbTrZ[K] - SbZ + SB_DR;
+    If (D < -1.8) Or (D2 < -1.8) Then Continue;
+    SbProf(SbTrS[J], X0, H0, Th); SbP(X0, H0, D, X, Y);
+    SbProf(SbTrS[K], X0, H0, Th); SbP(X0, H0, D2, X2, Y2);
+    If Abs(X - X2) > 40 Then Continue;
+    LineC(X, Y, X2, Y2, P_SNOW + 8);
+    If D < 3 Then LineC(X, Y - 1, X2, Y2 - 1, P_SNOW + 10);
+  End;
+  { ombre et position du planchiste }
+  If SbAir <> 0 Then
+  Begin
+    Xs := SbAx; Hs := SbAh;
+    If Abs(SbAx) < 8 Then H0 := SbHAt(SbAx) Else H0 := 5.4;
+    SbP(SbAx, H0, SB_DR, X, Y);
+    Shadow(X, Y, 9, 2);
+    { angle : presque celui de la paroi, plus le salto }
+    A := -SbLastSg * 205 - SbLastSg * (SbFlipA * 1024 Div 360);
+  End
+  Else
+  Begin
+    SbProf(SbS, Xs, Hs, Th);
+    If SbS < 0 Then Sg := -1 Else Sg := 1;
+    A := -Sg * CuR(Th * 1024 / 6.28318);
+    If SbFall > 0 Then A := A + Sg * 256;
+    If EvPhase = 0 Then
+    Begin
+      { avant le depart : debout sur la plate-forme, au bord du rebord }
+      Xs := -8.6; Hs := 5.4; A := 0;
+    End;
+    SbP(Xs, Hs, SB_DR, X, Y);
+    Shadow(X + 2, Y + 1, 12, 3);
+  End;
+  SbP(Xs, Hs, SB_DR, Sx, Sy);
+  { la planche est a SbBoardOff points sous les hanches dans le cadre }
+  Hh := SbBoardOff;
+  X := Sx + Hh * ISin(A And 1023) Div 1024;
+  Y := Sy - Hh * ICos(A And 1023) Div 1024;
+  SbBoxPut(X, Y, A And 1023);
+  { neige projetee }
+  If SbSpray > 0 Then
+    For K := 0 To 24 Do
+    Begin
+      C := Hash(K, Frm, 5);
+      PSet(Sx - 14 + C Mod 28, Sy - (C Shr 8) Mod (10 + SbSpray), C_WHITE);
+    End;
+  ClipAll;
+  If EvPhase = 3 Then
+  Begin
+    If SbNote <> 0 Then
+    Begin
+      If SbRun = 0 Then JudgesDraw(16, 8, SbShow, Dec1(SbPts[0]), 'Meilleure figure : ' + SbBestN)
+      Else JudgesDraw(16, 8, SbShow, Dec1(SbPts[1]), 'Manche 1 : ' + Dec1(SbPts[0]) + '   Meilleure figure : ' + SbBestN);
+    End
+    Else JudgesDraw(16, 8, SbShow, '', '');
+  End;
+  If (EvPhase = 0) And (Not EvAi) And ((Frm Div 12) Mod 2 = 0) Then TTextCS(SCRW Div 2, 100, 'ESPACE : partir', C_YEL);
+  SbPanel;
+  DrawBig;
+  DrawMsg;
+End;
+
+{ ==================================================================== }
 { Aiguillage des epreuves                                               }
 { ==================================================================== }
 
@@ -8078,6 +10081,7 @@ Begin
     E_FIG : FsBuild;
     E_AER : AeBuild;
     E_GS : GsBuild;
+    E_CURL, E_SNOW : ;
   End;
 End;
 
@@ -8095,6 +10099,8 @@ Begin
     E_FIG : FsInit;
     E_AER : AeInit;
     E_GS : GsInit;
+    E_CURL : CuInit;
+    E_SNOW : SbInit;
   End;
 End;
 
@@ -8121,6 +10127,8 @@ Begin
     E_FIG : FsStep;
     E_AER : AeStep;
     E_GS : GsStep;
+    E_CURL : CuStep;
+    E_SNOW : SbStep;
   End;
 End;
 
@@ -8134,6 +10142,8 @@ Begin
     E_FIG : FsDraw;
     E_AER : AeDraw;
     E_GS : GsDraw;
+    E_CURL : CuDraw;
+    E_SNOW : SbDraw;
   End;
 End;
 
@@ -8153,6 +10163,29 @@ Begin
     Inc(N);
   End;
   If EvDone = 0 Then EvOk := 0;
+  Headless := 0;
+  Demo := D;
+End;
+
+{ curling : match entre deux equipes de l'ordinateur, sans affichage }
+Procedure EvSimPair(A, B : LongInt);
+Var N, D : LongInt;
+Begin
+  D := Demo;
+  Demo := 1;
+  Headless := 1;
+  EvInit(A, B);
+  N := 0;
+  While (EvDone = 0) And (N < 30000) Do
+  Begin
+    NoInput;
+    EvStep;
+    Inc(N);
+  End;
+  If EvDone = 0 Then
+  Begin
+    EvOk := 0; EvOk2 := 0;
+  End;
   Headless := 0;
   Demo := D;
 End;
@@ -8228,6 +10261,22 @@ Begin
         2 : S := 'Bas en descente).';
         3 : S := 'Chaque point de retard au saut co'#251'te 4 secondes au d'#130'part.';
         4 : S := 'Le classement se fait au temps final.';
+      End;
+    E_CURL :
+      Case K Of
+        0 : S := 'Haut / Bas : viser (balai du capitaine) ; Gauche / Droite : effet.';
+        1 : S := 'Espace : '#130'lan, puis Espace pour l'#131'cher la pierre (jauge de poids).';
+        2 : S := 'L'#131'chez avant la ligne de cochon ; la pierre doit franchir l''autre.';
+        3 : S := 'En glissade, martelez Espace pour balayer (plus loin, plus droit).';
+        4 : S := '4 manches de 4 pierres : marquent les pierres plus pr'#138's du bouton.';
+      End;
+    E_SNOW :
+      Case K Of
+        0 : S := 'Espace : partir. Bas en descendant une paroi : pomper (vitesse).';
+        1 : S := 'En l''air : Gauche / Droite rotation (180'#248' par appui), Haut salto';
+        2 : S := 'arri'#138're, Espace saisie de la planche.';
+        3 : S := 'Figure finie et planche bien orient'#130'e '#133' la r'#130'ception, sinon chute !';
+        4 : S := 'Deux manches de six figures, huit juges ; la meilleure manche compte.';
       End;
   End;
   EvHelp := S;
@@ -8844,6 +10893,9 @@ Begin
       If (E = E_JUMP) Or (E = E_NC) Then TSmall(330, Y + 4, Dec1(ResX[E * MAXC + C]) + ' m', C_DGRAY);
       If E = E_BIATH Then TSmall(330, Y + 4, IStr(ResX[E * MAXC + C]) + ' p'#130'n.', C_DGRAY);
       If E = E_FIG Then TSmall(330, Y + 4, Dec1(ResX[E * MAXC + C]) + ' + ' + Dec1(ResY[E * MAXC + C]), C_DGRAY);
+      If (E = E_CURL) And (ResX[E * MAXC + C] > 0) And (ResX[E * MAXC + C] <= NCTRY) Then
+        TSmall(330, Y + 4, 'contre ' + CCode[ResX[E * MAXC + C] - 1], C_DGRAY);
+      If E = E_SNOW Then TSmall(330, Y + 4, Dec1(ResX[E * MAXC + C]) + ' / ' + Dec1(ResY[E * MAXC + C]), C_DGRAY);
     End
     Else TText(440, Y, 'non class'#130, C_RED);
   End;
@@ -9031,15 +11083,15 @@ Begin
   PanelIn(28, 66, SCRW - 29, 338, C_WHITE);
   For K := 0 To NEV - 1 Do
   Begin
-    Y := 70 + K * 26;
-    If (K And 1) = 0 Then RectF(30, Y - 2, SCRW - 31, Y + 23, C_LGRAY);
-    Picto(K, 34, Y, 20);
-    TText(60, Y + 2, EvName[K], C_TEXT);
+    Y := 69 + K * 22;
+    If (K And 1) = 0 Then RectF(30, Y - 1, SCRW - 31, Y + 20, C_LGRAY);
+    Picto(K, 34, Y, 19);
+    TText(60, Y + 1, EvName[K], C_TEXT);
     DrawFlag(RecCtry[K], 282, Y + 3, 20, 14, 0, 0);
-    TText(308, Y, RecName[K], C_TEXT);
-    TSmall(308, Y + 15, CCode[RecCtry[K]] + '  ' + DateStr(RecDate[K]), C_DGRAY);
-    TTextR(SCRW - 40, Y + 2, ValStr(K, RecVal[K]), C_TITLE);
-    If (RecNew[K] <> 0) And ((Frm Div 8) Mod 2 = 0) Then TSmall(440, Y + 15, 'NOUVEAU !', C_RED);
+    TText(308, Y - 2, RecName[K], C_TEXT);
+    TSmall(308, Y + 12, CCode[RecCtry[K]] + '  ' + DateStr(RecDate[K]), C_DGRAY);
+    TTextR(SCRW - 40, Y + 1, ValStr(K, RecVal[K]), C_TITLE);
+    If (RecNew[K] <> 0) And ((Frm Div 8) Mod 2 = 0) Then TSmall(440, Y + 12, 'NOUVEAU !', C_RED);
   End;
   Button(36, 346, 236, 372, 'Effacer les records (E)', False, False);
   Button(SCRW - 150, 346, SCRW - 36, 372, 'OK', True, False);
@@ -9290,7 +11342,12 @@ Begin
   LAdd('Bas r'#130'ception ou pirouette.'#13#10);
   LAdd('Ski acrobatique : en l''air, Gauche salto, Droite vrille, Haut '#130'cart, Bas group'#130' ; '#136'tre droit '#133' la r'#130'ception.'#13#10);
   LAdd('Slalom g'#130'ant : Gauche/Droite tourner, Bas recherche de vitesse, Haut freiner ; passer entre les piquets.'#13#10);
-  LAdd('Combin'#130' nordique : un saut puis une course de fond, d'#130'part d'#130'cal'#130' selon les points.');
+  LAdd('Combin'#130' nordique : un saut puis une course de fond, d'#130'part d'#130'cal'#130' selon les points.'#13#10);
+  LAdd('Curling : match de 4 manches de 4 pierres. Haut/Bas viser (balai du capitaine), Gauche/Droite effet, ');
+  LAdd('Espace '#130'lan puis Espace l'#131'cher selon la jauge de poids, Espace martel'#130' pour balayer. Seule l'''#130'quipe ');
+  LAdd('la plus proche du bouton marque.'#13#10);
+  LAdd('Snowboard, half-pipe : Bas pour pomper ; en l''air Gauche/Droite rotation, Haut salto arri'#138're, ');
+  LAdd('Espace saisie ; r'#130'ception bien orient'#130'e. Six figures, notes de huit juges.');
   Dummy := LMsgBox('Les '#130'preuves', MB_OK Or MB_INFORMATION);
 End;
 
@@ -9324,7 +11381,7 @@ Procedure ShowAbout;
 Begin
   LClr;
   LAdd('Les jeux d''hiver'#13#10'pour OS2-Zero'#13#10#13#10);
-  LAdd('10 '#130'preuves, de 1 '#224' 8 joueurs, 25 pays, c'#130'r'#130'monies, podiums, m'#130'dailles et records.'#13#10#13#10);
+  LAdd('12 '#130'preuves, de 1 '#224' 8 joueurs, 25 pays, c'#130'r'#130'monies, podiums, m'#130'dailles et records.'#13#10#13#10);
   LAdd('Tout est dessin'#130' et synth'#130'tis'#130' par le programme (Pascal, OS2PC).'#13#10);
   LAdd('Records : ' + IniPath);
   Dummy := LMsgBox('A propos des Jeux d''hiver', MB_OK Or MB_INFORMATION);
@@ -9357,7 +11414,7 @@ End;
 { ==================================================================== }
 
 Const
-  RF_MODE = 0; RF_NPL = 1; RF_NCPU = 2; RF_PL = 3; RF_EV = 11; RF_START = 21; RF_CANCEL = 22; NRF = 23;
+  RF_MODE = 0; RF_NPL = 1; RF_NCPU = 2; RF_PL = 3; RF_EV = 11; RF_START = 23; RF_CANCEL = 24; NRF = 25;
 
 Procedure GoTitleScreen; Forward;
 Procedure StartCompetition; Forward;
@@ -9538,7 +11595,7 @@ Begin
     TText(390, Y, EvName[K], C);
   End;
   X := 352;
-  Y := 268;
+  Y := 318;
   TSmall(X, Y, IStr(EvCountSel) + ' '#130'preuve(s), ' + IStr(NHum + NCpu) + ' concurrents', C_DGRAY);
   Button(372, 340, 482, 366, 'Commencer', RegF = RF_START, False);
   Button(500, 340, 610, 366, 'Annuler', RegF = RF_CANCEL, False);
@@ -9779,9 +11836,10 @@ Begin
   Hn := 0;
   For K := 0 To NComp - 1 Do
     If CmHum[K] <> 0 Then Inc(Hn);
-  If (CurE = E_SP500) Or (CurE = E_SP1500) Then
+  If (CurE = E_SP500) Or (CurE = E_SP1500) Or (CurE = E_CURL) Then
   Begin
-    { patinage : courses par paires (joueur contre joueur, sinon contre l'ordinateur) }
+    { patinage : courses par paires (joueur contre joueur, sinon contre l'ordinateur) ;
+      curling : matchs entre deux equipes, de la meme facon }
     K := 0;
     While K < NComp Do
     Begin
@@ -9823,7 +11881,7 @@ Begin
   Begin
     { demonstration : le premier concurrent joue sous nos yeux }
     AttA[0] := 0; AttB[0] := -1;
-    If ((CurE = E_SP500) Or (CurE = E_SP1500)) And (NComp > 1) Then AttB[0] := 1;
+    If ((CurE = E_SP500) Or (CurE = E_SP1500) Or (CurE = E_CURL)) And (NComp > 1) Then AttB[0] := 1;
     AttN := 1;
   End;
   For K := 0 To NComp - 1 Do ResDone[CurE * MAXC + K] := 0;
@@ -9831,8 +11889,40 @@ End;
 
 { resultats des athletes de l'ordinateur qui ne jouent pas sous nos yeux }
 Procedure SimulateCpu;
-Var K, A : LongInt; Shown : Boolean;
+Var K, A, P : LongInt; Shown : Boolean;
 Begin
+  If CurE = E_CURL Then
+  Begin
+    { curling : matchs entre les equipes de l'ordinateur qui n'ont pas joue sous nos yeux }
+    P := -1;
+    For K := 0 To NComp - 1 Do
+    Begin
+      If CmHum[K] <> 0 Then Continue;
+      Shown := False;
+      For A := 0 To AttN - 1 Do
+        If (AttA[A] = K) Or (AttB[A] = K) Then Shown := True;
+      If Shown Then Continue;
+      If P < 0 Then
+      Begin
+        P := K;
+        Continue;
+      End;
+      EvSimPair(P, K);
+      Res[CurE * MAXC + P] := EvVal; ResX[CurE * MAXC + P] := CmCtry[K] + 1; ResY[CurE * MAXC + P] := EvValY;
+      ResOk[CurE * MAXC + P] := EvOk; ResDone[CurE * MAXC + P] := 1;
+      Res[CurE * MAXC + K] := EvVal2; ResX[CurE * MAXC + K] := CmCtry[P] + 1; ResY[CurE * MAXC + K] := 0;
+      ResOk[CurE * MAXC + K] := EvOk2; ResDone[CurE * MAXC + K] := 1;
+      P := -1;
+    End;
+    If P >= 0 Then
+    Begin
+      { nombre impair : match contre une equipe d'entrainement }
+      EvSim(P);
+      Res[CurE * MAXC + P] := EvVal; ResX[CurE * MAXC + P] := EvValX; ResY[CurE * MAXC + P] := EvValY;
+      ResOk[CurE * MAXC + P] := EvOk; ResDone[CurE * MAXC + P] := 1;
+    End;
+    Exit;
+  End;
   For K := 0 To NComp - 1 Do
   Begin
     If CmHum[K] <> 0 Then Continue;
@@ -9965,6 +12055,9 @@ Begin
   { patinage : le second patineur de la paire }
   If ((CurE = E_SP500) Or (CurE = E_SP1500)) And (CurC2 >= 0) And (CurC2 <> CurC) Then
     If StoreResult(CurC2, EvVal2, 0, 0, EvOk2) <> 0 Then ResRec := 1;
+  { curling : l'equipe adverse du match }
+  If (CurE = E_CURL) And (CurC2 >= 0) And (CurC2 <> CurC) And (CurC >= 0) And (CurC < NComp) Then
+    If StoreResult(CurC2, EvVal2, CmCtry[CurC] + 1, 0, EvOk2) <> 0 Then ResRec := 1;
   ResRank := ProvRank(CurC);
   InResult := 1; ResT := 0;
   If ResRec <> 0 Then PlaySnd(SN_RECORD)
@@ -10664,7 +12757,7 @@ End;
 
 { un essai des resultats de l'ordinateur pour l'epreuve E }
 Procedure TestEvent(E : LongInt);
-Var K, NOk, Best, Worst, Steps, T0 : LongInt; S : String;
+Var K, NOk, Best, Worst, Steps, T0, Wn, Ws, Ln, Ls : LongInt; S : String;
 Begin
   CurE := E;
   VSeed := Seed + E * 7919;
@@ -10692,6 +12785,7 @@ Begin
       E_AER : S := S + '  (' + Dec1(EvValX) + ' + ' + Dec1(EvValY) + ')';
       E_GS : S := S + '  (' + IStr(EvValX) + ' porte(s) manquee(s))';
       E_NC : S := S + '  (saut ' + Dec1(EvValX) + ' pts)';
+      E_SNOW : S := S + '  (' + Dec1(EvValX) + ' / ' + Dec1(EvValY) + ' ; ' + SbDiag + ')';
     End;
     Log('    niveau ' + IStr(CmSkill[K]) + ' : ' + S + '   [' + IStr(Steps) + ' pas]');
   End;
@@ -10701,7 +12795,25 @@ Begin
   If NRank > 0 Then
   Begin
     Best := Rank[0]; Worst := Rank[NRank - 1];
-    Verdict(CmSkill[Best] >= 72, 'le vainqueur est un bon athlete (niveau ' + IStr(CmSkill[Best]) + ')');
+    If E = E_CURL Then
+    Begin
+      { curling : un match contre une equipe d'entrainement (niveau 66) est
+        plus incertain ; on compare le niveau moyen des gagnants et des perdants }
+      Wn := 0; Ws := 0; Ln := 0; Ls := 0;
+      For K := 0 To NComp - 1 Do
+        If Res[E * MAXC + K] Div 10000 = 2 Then
+        Begin
+          Inc(Wn); Ws := Ws + CmSkill[K];
+        End
+        Else If Res[E * MAXC + K] Div 10000 = 0 Then
+        Begin
+          Inc(Ln); Ls := Ls + CmSkill[K];
+        End;
+      Verdict((Wn > 0) And ((Ln = 0) Or (Ws * Ln > Ls * Wn)),
+        'niveau moyen des vainqueurs ' + IStr(Ws Div MaxI(1, Wn)) + ' (' + IStr(Wn) + '), des battus ' + IStr(Ls Div MaxI(1, Ln)) + ' (' + IStr(Ln) + ')');
+    End
+    Else
+      Verdict(CmSkill[Best] >= 72, 'le vainqueur est un bon athlete (niveau ' + IStr(CmSkill[Best]) + ')');
     If (ResOk[E * MAXC + Best] <> 0) Then
       Log('    record du monde ' + ValStr(E, RecVal[E]) + ' / meilleur de l''essai ' + ValStr(E, Res[E * MAXC + Best]));
   End;
@@ -10799,8 +12911,184 @@ Begin
   Headless := 0; Demo := 0;
 End;
 
+{ curling : pose une pierre arretee }
+Procedure CuPut(I, Tm : LongInt; X, Y : Real);
+Begin
+  CuIn[I] := 1; CuTm[I] := Tm; CuX[I] := X; CuY[I] := Y; CuVx[I] := 0; CuVy[I] := 0; CuW[I] := 0; CuHit[I] := 0;
+End;
+
+Procedure CuClear;
+Var I : LongInt;
+Begin
+  For I := 0 To CU_NS - 1 Do
+  Begin
+    CuIn[I] := 0; CuVx[I] := 0; CuVy[I] := 0; CuHit[I] := 0; CuW[I] := 0;
+  End;
+End;
+
+{ curling et snowboard : regles particulieres }
+{ nombre a deux decimales, avec son signe }
+Function SDec2(V : LongInt) : String;
+Begin
+  If V < 0 Then SDec2 := '-' + Dec2(-V) Else SDec2 := Dec2(V);
+End;
+
+Procedure TestWinter2;
+Var K, T, P, N, H0 : LongInt; Y1, Y2, X1, X2, V0 : Real; Ok : Boolean; S : String;
+Begin
+  Log('');
+  Log('Curling et snowboard');
+  TestField;
+  CurE := E_CURL; EvBuild(CurE);
+  Demo := 1; Headless := 1;
+  EvInit(0, 1);
+  { pointage }
+  CuClear;
+  CuPut(0, 0, 38.61, 0); CuPut(1, 0, 38.41, 0.5); CuPut(2, 1, 38.01, 0.05);
+  CuCount(T, P);
+  Verdict((T = 0) And (P = 1), 'curling : pierre la plus proche, une seule devant l''adverse -> 1 point (' + IStr(T) + ', ' + IStr(P) + ')');
+  CuClear;
+  CuPut(0, 0, 38.51, 0); CuPut(1, 0, 38.41, -0.3); CuPut(2, 0, 37.3, 0.4); CuPut(3, 1, 36.9, -0.4);
+  CuPut(4, 1, 34.5, 0);
+  CuCount(T, P);
+  Verdict((T = 0) And (P = 3), 'curling : trois pierres devant la meilleure adverse -> 3 points (' + IStr(P) + ')');
+  CuClear;
+  CuPut(0, 1, 38.71, 0.1); CuPut(1, 0, 40.0, 2.0); CuPut(2, 0, 35.0, 0);
+  CuCount(T, P);
+  Verdict((T = 1) And (P = 1), 'curling : pierres hors de la maison ignorees -> l''autre equipe marque 1');
+  CuClear;
+  CuPut(0, 0, 35.0, 0.3); CuPut(1, 1, 34.6, -0.5);
+  CuCount(T, P);
+  Verdict((T < 0) And (P = 0), 'curling : aucune pierre dans la maison -> manche blanche');
+  CuClear;
+  CuPut(0, 0, 38.41 + 1.95, 0);
+  CuCount(T, P);
+  Verdict((T = 0) And (P = 1), 'curling : pierre qui mord le cercle exterieur (1,95 m) -> compte');
+  { marteau : a l'equipe qui n'a pas marque, garde sur une manche blanche }
+  CuHam := 0; CuEnd := 0; CuEndTm := 0; CuEndPts := 2; CuNextEnd;
+  K := CuHam;
+  CuEndTm := -1; CuNextEnd;
+  Verdict((K = 1) And (CuHam = 1), 'curling : marteau a l''equipe qui n''a pas marque, garde apres une manche blanche');
+  { choc de deux pierres : la lancee s'arrete presque, la frappee part }
+  CuClear;
+  CuPut(0, 0, 36.0, 0); CuPut(1, 1, 36.5, 0);
+  CuVx[0] := 2.0;
+  N := 0;
+  While (CuHit[1] = 0) And (N < 200) Do
+  Begin
+    Dummy := Ord(CuPhys(0.02, 0, -1));
+    Inc(N);
+  End;
+  Verdict((CuVx[1] > 1.75) And (CuVx[0] < 0.2) And (CuVx[0] + CuVx[1] > 1.85) And (CuVx[0] + CuVx[1] < 1.99),
+    'curling : choc de face -> lancee ' + Dec2(CuR(CuVx[0] * 100)) + ' m/s, frappee ' + Dec2(CuR(CuVx[1] * 100)) + ' m/s');
+  N := 0;
+  While CuPhys(0.02, 0, -1) And (N < 5000) Do Inc(N);
+  Verdict((CuX[1] > 38.6) And (CuX[0] < 36.9), 'curling : la pierre frappee glisse a ' + Dec2(CuR(CuX[1] * 100)) + ' m');
+  { courbe selon l'effet }
+  CuClear; CuHam := 0;
+  CuLaunch(0, CuRelX(40), 40, 0, 1); CuRunAll(0, 0); Y1 := CuY[0]; X1 := CuX[0];
+  CuClear;
+  CuLaunch(0, CuRelX(40), 40, 0, -1); CuRunAll(0, 0); Y2 := CuY[0];
+  Verdict((Y1 < -0.5) And (Y1 > -2.0) And (Abs(Y1 + Y2) < 0.02),
+    'curling : effet horaire -> ' + SDec2(CuR(Y1 * 100)) + ' m, antihoraire -> +' + SDec2(CuR(Y2 * 100)) + ' m');
+  Verdict((X1 > 37.5) And (X1 < 38.5), 'curling : poids 40 -> arret a ' + Dec2(CuR(X1 * 100)) + ' m (vise 38,00)');
+  CuClear;
+  CuLaunch(0, CuRelX(40), 40, 0, 1); CuRunAll(0, 1); X2 := CuX[0];
+  Verdict((X2 > X1 + 1.5) And (Abs(CuY[0]) < Abs(Y1)), 'curling : balayage -> ' + Dec2(CuR(X2 * 100)) + ' m, courbe ' + SDec2(CuR(CuY[0] * 100)) + ' m');
+  CuClear;
+  CuLaunch(0, CuRelX(3), 3, 0, 1); CuRunAll(0, 0);
+  Verdict((CuIn[0] = 2) And (CuHog = 1), 'curling : pierre trop courte (ligne de cochon) -> retiree');
+  { resultat }
+  CuSc0[0] := 3; CuSc1[0] := 0; CuSc0[1] := 0; CuSc1[1] := 1; CuSc0[2] := 2; CuSc1[2] := 0; CuSc0[3] := 0; CuSc1[3] := 2;
+  For K := 4 To 7 Do
+  Begin
+    CuSc0[K] := 0; CuSc1[K] := 0;
+  End;
+  S := ValStr(E_CURL, CuResult(0)) + ' / ' + ValStr(E_CURL, CuResult(1));
+  Verdict((S = 'Victoire 5-3 / D'#130'faite 3-5') And (CuResult(0) > CuResult(1)), 'curling : resultat ' + S);
+  { snowboard }
+  CurE := E_SNOW; EvBuild(CurE);
+  EvInit(0, -1);
+  S := SbTrickName(2, 0, 1, -1);
+  Verdict(S = 'Rotation 360 c'#147't'#130' dos saisie', 'snowboard : nom de figure "' + S + '"');
+  For K := 0 To 2 Do
+  Begin
+    SbNewRun;
+    EvPhase := 1; SbAir := 1; SbLastSg := 1; SbAx := 7.9; SbAh := 5.41; SbAvh := -1; SbAvx := -0.15; SbPeak := 3.5; SbAirT := 10;
+    SbFlipA := 0; SbFlipT := 0; SbGrab := 0; SbGrabTot := 0;
+    Case K Of
+      0 : Begin SbSpinT := 360; SbSpinA := 360; End;
+      1 : Begin SbSpinT := 270; SbSpinA := 270; End;
+    Else
+      Begin SbSpinT := 0; SbSpinA := 0; SbFlipT := 360; SbFlipA := 180; SbAvh := -0.5; End;
+    End;
+    N := 0;
+    While (SbAir <> 0) And (N < 80) Do
+    Begin
+      NoInput;
+      SbFlipT := SbFlipA;
+      EvStep;
+      Inc(N);
+    End;
+    Case K Of
+      0 : Verdict((SbHits = 1) And (SbHok[0] = 1) And (SbFall = 0) And (SbHn[0] = 2), 'snowboard : rotation 360 finie -> reception (' + IStr(N) + ' pas)');
+      1 : Verdict((SbHits = 1) And (SbHok[0] = 0) And (SbFall > 0), 'snowboard : planche de travers (270 degres) -> chute');
+    Else
+      Verdict((SbHits = 1) And (SbHok[0] = 0) And (SbFall > 0), 'snowboard : salto inacheve -> chute');
+    End;
+  End;
+  { un joueur qui pompe : au bas de chaque paroi, a mi-paroi, ou en appuyant sans cesse }
+  CmHum[0] := 1; Demo := 0;
+  For K := 0 To 2 Do
+  Begin
+    EvInit(0, -1);
+    N := 0;
+    While (EvPhase < 2) And (N < 4000) Do
+    Begin
+      NoInput;
+      If (EvPhase = 0) And (EvPhT = 5) Then IF_ := 1;
+      If (SbAir = 0) And (SbS * SbV < 0) Then
+        Case K Of
+          0 : If Abs(SbS) < 5.0 Then ID := 1;
+          1 : If Abs(SbS) < 7.5 Then ID := 1;
+        Else ID := 1;
+        End;
+      EvStep;
+      Inc(N);
+    End;
+    Case K Of
+      0 : S := 'au bas de la paroi';
+      1 : S := 'a mi-paroi';
+    Else S := 'sans cesse';
+    End;
+    Log('    pompage ' + S + ' : ' + SbDiag + '  [' + IStr(N) + ' pas]');
+    If K = 0 Then X1 := SbPeak;
+    Verdict((SbHits = SB_NHIT) And (SbHh[SB_NHIT - 1] >= 20), 'snowboard : pompage ' + S + ' -> ' + IStr(SbHits) + ' figures, derniere a ' + Dec1(SbHh[MaxI(0, SbHits - 1)]) + ' m');
+  End;
+  Demo := 1;
+  { notes des juges }
+  SbNewRun;
+  SbHits := 6;
+  For K := 0 To 5 Do
+  Begin
+    SbHn[K] := 2 + K Mod 3; SbHf[K] := Ord(K = 4); SbHg[K] := K And 1; SbHh[K] := 30 + K * 2; SbHok[K] := 1;
+  End;
+  H0 := SbBase;
+  P := SbJudges(H0, 25);
+  N := 0;
+  For K := 0 To 7 Do N := N + JgOut[K];
+  Verdict((JgN = 8) And (N = 2) And (P >= H0 - 25) And (P <= H0 + 25) And (H0 > 500) And (H0 < 950),
+    'snowboard : 8 juges, 2 notes ecartees ; base ' + Dec1(H0) + ' -> ' + Dec1(P) + ' pts');
+  SbHok[2] := 0; SbHok[3] := 0;
+  K := SbBase;
+  Verdict(K < H0 - 100, 'snowboard : deux chutes -> base ' + Dec1(K) + ' (au lieu de ' + Dec1(H0) + ')');
+  Headless := 0; Demo := 0;
+  If V0 = 0 Then;
+  If Ok Then;
+End;
+
 Procedure RunTests;
-Var E, K, Sv, C, D : LongInt; Ok : Boolean; SvN : String;
+Var E, K, Sv, C, D, Sv2, Sv3 : LongInt; Ok : Boolean; SvN : String;
 Begin
   TOk := 0; TBad := 0;
   Log('');
@@ -10809,6 +13097,7 @@ Begin
   TestField;
   For E := 0 To NEV - 1 Do TestEvent(E);
   TestRules;
+  TestWinter2;
   { podium et medailles : resultats de toutes les epreuves }
   Log('');
   Log('Classement et medailles');
@@ -10850,6 +13139,15 @@ Begin
   Verdict(Ok And (RecVal[E_GS] = 6543) And (RecName[E_GS] = 'Essai') And (RecCtry[E_GS] = 7) And (RecDate[E_GS] = 20261212),
     'record ecrit puis relu : ' + ValStr(E_GS, RecVal[E_GS]) + ' ' + RecName[E_GS] + ' ' + CCode[RecCtry[E_GS]] + ' ' + DateStr(RecDate[E_GS]));
   RecVal[E_GS] := Sv; RecName[E_GS] := SvN; RecCtry[E_GS] := C; RecDate[E_GS] := D;
+  { records des epreuves 11 et 12 (cles R11 et R12) }
+  Sv2 := RecVal[E_CURL]; Sv3 := RecVal[E_SNOW];
+  RecVal[E_CURL] := 25810; RecVal[E_SNOW] := 962;
+  SaveIni;
+  ResetRecords;
+  Ok := LoadIni;
+  Verdict(Ok And (RecVal[E_CURL] = 25810) And (RecVal[E_SNOW] = 962),
+    'records R11 et R12 relus : ' + ValStr(E_CURL, RecVal[E_CURL]) + ' ; ' + ValStr(E_SNOW, RecVal[E_SNOW]));
+  RecVal[E_CURL] := Sv2; RecVal[E_SNOW] := Sv3;
   SaveIni;
   Log('');
   Log('LES JEUX D''HIVER /TEST : ' + IStr(TOk + TBad) + ' essais, ' + IStr(TOk) + ' OK, ' + IStr(TBad) + ' ECHEC');
@@ -10889,7 +13187,7 @@ BEGIN
   PadOk := 0; GpMod := 0; PadUse := 1; PadVib := 1; PadConn := 0; PadPrev := 0; RumbleT := 0;
   Mode := GM_TITLE; Paused := 0; TSel := 0; BgKind := 0; StartEv := -1; Diff := 1; InComp := 0; ShowRet := 0;
   NHum := 1; NCpu := 7; CmpMode := M_ALL; Demo := 0; MsgT := 0; BigT := 0; NeedDraw := 1; FpsT := 0; FpsN := 0; Fps := 0;
-  SprTop := 0; Headless := 0; SkTileOk := 0; EvBgK := 0; GsTileOk := 0; BoMapOk := 0; JpOk := 0;
+  SprTop := 0; Headless := 0; SkTileOk := 0; EvBgK := 0; GsTileOk := 0; BoMapOk := 0; JpOk := 0; CuTileOk := 0;
   For K := 0 To 7 Do
   Begin
     PlName[K] := 'Joueur ' + IStr(K + 1);

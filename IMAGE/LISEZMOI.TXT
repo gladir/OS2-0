@@ -2165,14 +2165,24 @@ traditionnels, composant Jeux de l'installation) :
   /PADTEST : 35 essais avec une manette simulee.
   /SEED:n, /AUTO, /TAILLE:n, /AVANCE:n, /NOSOUND, /TEST.
   Les jeux d'hiver (WINTER.EXE) : competition de sports d'hiver de 1 a
-  8 joueurs (25 pays, adversaires tenus par l'ordinateur) en 10
+  8 joueurs (25 pays, adversaires tenus par l'ordinateur) en 12
   epreuves : patinage de vitesse 500 m et 1500 m, saut a ski au grand
   tremplin, biathlon (deux stands de tir, loupe, vue du tireur),
   bobsleigh a deux, luge, patinage artistique, ski acrobatique, slalom
-  geant, combine nordique. Ceremonies d'ouverture et de cloture, notes
-  des juges, podiums avec hymne, tableau des medailles (F5), records du
-  monde (F6) enregistres dans WINTER.INI.
+  geant, combine nordique, curling, snowboard (half-pipe). Ceremonies
+  d'ouverture et de cloture, notes des juges, podiums avec hymne,
+  tableau des medailles (F5), records du monde (F6) enregistres dans
+  WINTER.INI.
   /SEED:n, /EVENT:n, /AUTO, /NOSOUND, /TEST.
+  Curling : match de 4 manches de 4 pierres vu de dessus (visee au
+  balai du capitaine Haut/Bas, effet Gauche/Droite, jauge de poids,
+  lacher avant la ligne de cochon, balayage en martelant Espace),
+  courbe en fin de course, chocs entre pierres, pointage reglementaire
+  et marteau. Snowboard, half-pipe : deux manches de six figures
+  (pomper avec Bas, rotations Gauche/Droite, salto arriere Haut,
+  saisie Espace), chute si la reception est mal orientee, notes de
+  huit juges. /EVENT:11 et /EVENT:12 ; records R11 et R12 dans
+  WINTER.INI ; /TEST : 62 essais.
   Viveo (VIVEO.EXE) : simulateur de vie original. Creation de Viveos
   et de familles (sexe, age, peau, 8 formes de visage, 12 couleurs
   d'yeux, 20 coupes de cheveux, maquillage, personnalite en 5 axes et
