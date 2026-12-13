@@ -2188,6 +2188,15 @@ traditionnels, composant Jeux de l'installation) :
   Pascal (champs de distance, trois lumieres, anticrenelage), par
   petites tranches et gardes en cache. Partie dans VIVEO.SAV, reglages
   dans VIVEO.INI. /SEED:n, /VIE, /AUTO, /NOSOUND, /ECRAN:n, /TEST.
+  Viveo, cycle de la vie : quatre desirs et trois craintes par Viveo,
+  jauge d'aspiration (Platine, Or, Vert, Rouge) ; bebe, bambin, enfant,
+  ado, adulte, aine, anniversaires (option Vieillissement) ; flirt,
+  mariage sous une arche, emmenagement, divorce, jalousie ; grossesse
+  de trois jours, naissance, heredite des yeux et des cheveux (fenetre
+  Heredite), adoption ; arbre genealogique sur trois generations et
+  souvenirs ; autobus scolaire, devoirs, bulletin, emploi a temps
+  partiel des ados ; promotions, uniformes, titres au feminin,
+  retraite ; deces de vieillesse avec tombe. /TEST : 87 essais.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,

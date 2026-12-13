@@ -37,9 +37,12 @@
     Partie 8  : le terrain : murs, pieces, beaute, acces, A*
     Partie 9  : le quartier livre avec le jeu (familles et maisons)
     Partie 10 : horloge, besoins, humeur, competences
+    Partie 10b: aspirations : desirs, craintes, jauge, crise
     Partie 11 : les acteurs du terrain, la file d'actions, l'execution
     Partie 12 : intelligence artificielle (cycle de decision en six etapes)
     Partie 13 : travail, covoiturage, ecole, factures, facteur
+    Partie 13c: cycle de la vie, amour, grossesse, genetique, ecole,
+                carte chance, retraite, deces
     Partie 14 : dessin des objets
     Partie 15 : dessin des Viveos (squelette, poses, visages, portraits)
     Partie 16 : dessin de la maison, du terrain et du quartier
@@ -90,6 +93,29 @@
     objets sont reserves (deux Viveos ne prennent pas la meme toilette).
     Aide -> Pensees du Viveo montre les actions classees et la decision.
 
+  Le cycle de la vie (phase 2a)
+    Chaque Viveo a quatre desirs et trois craintes tires de 40 desirs et
+    18 craintes selon son aspiration, son age, sa personnalite et ses
+    souvenirs ; un desir realise rapporte des points et remplit la jauge
+    d'aspiration (Platine, Or, Vert, Rouge) ; douze heures au plus bas
+    menent a une crise (abattement, puis on se reprend). Les ages : bebe
+    3 jours, bambin 4, enfant 8, ado 15, adulte 29, aine 11 a 31 ; seule
+    la famille jouee vieillit (option Vieillissement) ; l'anniversaire se
+    fete avec un gateau (Souffler les bougies) ou a 20 h. Le bebe vit dans
+    son berceau (nourrir, changer, bercer), le bambin apprend a marcher, a
+    parler et le pot. Amour : attirance, amoureux, fiances (bague), maries
+    sous l'arche, ancien conjoint, jalousie ; jamais entre parents proches
+    ni avec un enfant. Grossesse de trois jours (carillon, ventre arrondi),
+    naissance (jumeaux rares), genetique a deux alleles (yeux, cheveux,
+    boucles ; dominance, trois chances sur quatre pour Bb x Bb), fenetre
+    Heredite ; adoption au telephone. Arbre sur trois generations (liens
+    deduits), souvenirs. Ecole : autobus jaune de 7 h a 7 h 30, retour
+    vers 15 h, devoirs, bulletin le vendredi (A+ : bourse), travailleur
+    social apres deux jours de negligence. Travail : uniformes, carte
+    chance, retrogradation, renvoi, retraite et pension. Deces de
+    vieillesse : fondu, deuil, tombe ou urne. Sauvegarde VIV2 (les
+    parties VIV1 se relisent).
+
   Parametres
     /SEED:n    graine du hasard
     /NOSOUND   sans son
@@ -100,7 +126,11 @@
                2 construction, 3 creation, 4 quartier, 5 vue de dessus,
                6 finances, 7 pensees, 8 budget, 9 competences, 10 fiche,
                11 a 13 etapes de la creation, 14 relations, 15 arbre,
-               16 photo d'une famille de quatre : homme, femme, enfant, aine)
+               16 photo d'une famille de quatre : homme, femme, enfant, aine ;
+               phase 2a : 17 aspiration, 18 mariage, 19 berceau, 20
+               anniversaire, 21 arbre de Lea, 22 souvenirs, 23 autobus,
+               24 bulletin, 25 uniformes, 26 tombe, 27 heredite, 28 nuit,
+               29 essayer d'avoir un bebe)
 }
 
 Program Viveo;
@@ -2508,6 +2538,20 @@ Const
     'Directeur informatique', 'Pr'#130'sident d''entreprise technologique',
     #144'colier', #144'colier', #144'colier', 'Coll'#130'gien', 'Coll'#130'gien', 'Lyc'#130'en', 'Lyc'#130'en', 'Lyc'#130'en',
     'Lyc'#130'en', 'Lyc'#130'en');
+  { titres au feminin (meme ordre que CarTitle) }
+  CarTitleF : Array[0..NCAR * 10 - 1] Of String[38] = (
+    'Commis de bureau', 'Assistante administrative', 'Agente commerciale', 'Charg'#130'e de client'#138'le', 'Cheffe de rayon', 'Directrice des ventes', 'Directrice r'#130'gionale', 'Vice-pr'#130'sidente', 'Pr'#130'sidente-directrice g'#130'n'#130'rale', 'Magnate de la finance',
+    'Guetteuse', 'Pickpocket', 'Receleuse', 'Cambrioleuse', 'Faussaire', 'Escroc', 'Contrebandi'#138're', 'Cheffe de bande', 'Marraine du quartier', 'Cerveau du crime',
+    'Plongeuse', 'Commis de cuisine', 'Cuisini'#138're de cantine', 'Pizzaiola', 'Cuisini'#138're', 'Cheffe de partie', 'Sous-cheffe', 'Cheffe cuisini'#138're', 'Cheffe '#130'toil'#130'e', 'Grande cheffe internationale',
+    'Agente de s'#130'curit'#130, 'Cadette de police', 'Patrouilleuse', 'Agente de police', 'Sergente', 'Enqu'#136'teuse', 'Lieutenante', 'Capitaine', 'Commandante', 'Cheffe de la police',
+    'Aide-soignante', 'Ambulanci'#138're', 'Infirmi'#138're', 'Interne', 'M'#130'decin r'#130'sidente', 'M'#130'decin g'#130'n'#130'raliste', 'Sp'#130'cialiste', 'Chirurgienne', 'Cheffe de service', 'Directrice de l''h'#147'pital',
+    'Recrue', 'Soldate', 'Caporale', 'Sergente-cheffe', 'Adjudante', 'Lieutenante', 'Capitaine', 'Colonelle', 'G'#130'n'#130'rale', 'Cheffe d'''#130'tat-major',
+    'B'#130'n'#130'vole de campagne', 'Attach'#130'e parlementaire', 'Conseill'#138're municipale', 'Maire adjointe', 'Maire', 'D'#130'put'#130'e', 'S'#130'natrice', 'Ministre', 'Premi'#138're ministre', 'Cheffe d'''#144'tat',
+    'Aide de laboratoire', 'Technicienne de laboratoire', 'Assistante de recherche', 'Chercheuse', 'Biochimiste', 'Physicienne', 'Cheffe de projet', 'Directrice de recherche', 'Laur'#130'ate d''un grand prix', 'G'#130'nie de la science',
+    'Ramasseuse de balles', 'Joueuse amateur', 'Rempla'#135'ante', 'Joueuse titulaire', 'Joueuse vedette', 'Capitaine d'''#130'quipe', 'Joueuse internationale', 'Championne', 'Entra'#140'neuse-vedette', 'L'#130'gende du sport',
+    'Promeneuse de chiens', 'Laveuse de voitures', 'Vendeuse de journaux', 'Vendeuse de rue', 'Musicienne de rue', 'Animatrice de soir'#130'es', 'Disc-jockey', 'Artiste branch'#130'e', 'Gourou du bien-'#136'tre', 'Renti'#138're oisive',
+    'Technicienne informatique', 'Technicienne de soutien', 'Programmeuse junior', 'Programmeuse', 'Analyste-programmeuse', 'Programmeuse senior', 'Architecte logicielle', 'Cheffe technique', 'Directrice informatique', 'Pr'#130'sidente d''entreprise technologique',
+    #144'coli'#138're', #144'coli'#138're', #144'coli'#138're', 'Coll'#130'gienne', 'Coll'#130'gienne', 'Lyc'#130'enne', 'Lyc'#130'enne', 'Lyc'#130'enne', 'Lyc'#130'enne', 'Lyc'#130'enne');
   { salaire de base par echelon (Informatique, V$ par jour) et facteur }
   SalBase : Array[0..9] Of LongInt = (120, 180, 250, 350, 450, 600, 800, 1000, 1500, 2500);
   CarFactor : Array[0..NCAR - 1] Of LongInt = (100, 95, 85, 95, 110, 90, 100, 105, 100, 70, 100, 0);
@@ -2548,85 +2592,98 @@ Const
   IX_PAINT = 22; IX_STARS = 23; IX_WORKOUT = 24; IX_SPEECH = 25; IX_TRASH = 26; IX_CLEAN = 27; IX_REPAIR = 28;
   IX_BILLS = 29; IX_WORK = 30; IX_ADMIRE = 31; IX_PIZZA = 32; IX_PHONE = 33; IX_NEWS = 34; IX_SCHOOL = 35;
   IX_SELLART = 36; IX_GOTO = 37; IX_EATPIZ = 38; IX_IDLE = 39;
-  IX_GREET = 40; IX_TALK = 41; IX_COMPL = 42; IX_JOKE = 43; IX_GIFT = 44; IX_KISS = 45; IX_COMFORT = 46;
-  IX_INSULT = 47; IX_ARGUE = 48; IX_FIGHT = 49; IX_BETRAY = 50;
-  NIX = 51;
-  IX_SOC0 = 40;
-  IxName : Array[0..NIX - 1] Of String[30] = ('', 'S''asseoir', 'Faire une sieste', 'Dormir',
-    'Prendre une collation', 'Pr'#130'parer un repas', 'Manger', 'Utiliser les toilettes', 'Prendre une douche',
-    'Prendre un bain', 'Se laver les mains', 'Faire la vaisselle', 'Regarder la t'#130'l'#130'vision',
-    'Jouer '#133' l''ordinateur', 'Chercher un emploi', 'Danser', 'Lire pour le plaisir', #144'tudier la cuisine',
-    #144'tudier la m'#130'canique', #144'tudier le nettoyage', 'Jouer aux '#130'checs', 'Jouer du piano',
-    'Peindre une toile', 'Observer les '#130'toiles', 'S''entra'#140'ner', 'S''exercer au discours',
-    'Vider la poubelle', 'Nettoyer', 'R'#130'parer', 'Payer les factures', 'Aller au travail', 'Admirer',
-    'Commander une pizza', 'Bavarder au t'#130'l'#130'phone', 'Lire les offres d''emploi', 'Aller '#133' l'''#130'cole',
-    'Vendre la toile', 'Aller ici', 'Manger une part de pizza', 'Fl'#131'ner',
-    'Saluer', 'Discuter', 'Complimenter', 'Raconter une blague', 'Offrir un cadeau', 'Embrasser', 'R'#130'conforter',
-    'Insulter', 'Se disputer', 'Se battre', 'Trahir');
+  { phase 2a : actions sur un objet (devoirs, gateau, lit double, arche,
+    telephone, tombe) }
+  IX_HOMEW = 40; IX_CAKE = 41; IX_TRYBABY = 42; IX_WEDDING = 43; IX_INVITE = 44; IX_ADOPT = 45; IX_MOURN = 46;
+  IX_GREET = 47; IX_TALK = 48; IX_COMPL = 49; IX_JOKE = 50; IX_GIFT = 51; IX_KISS = 52; IX_COMFORT = 53;
+  IX_INSULT = 54; IX_ARGUE = 55; IX_FIGHT = 56; IX_BETRAY = 57;
+  { phase 2a : amour, soins des bebes et des bambins, visiteurs }
+  IX_FLIRT = 58; IX_HOLD = 59; IX_PROPOSE = 60; IX_MOVEIN = 61; IX_BREAKUP = 62; IX_DIVORCE = 63;
+  IX_FEED = 64; IX_CHANGE = 65; IX_ROCK = 66; IX_TWALK = 67; IX_TTALK = 68; IX_TPOTTY = 69; IX_GOODBYE = 70;
+  NIX = 71;
+  IX_SOC0 = 47;
+  IX_SHIFT1 = 7;                { decalage des anciens numeros sociaux (fichiers VIV1) }
+  IxName : Array[0..NIX - 1] Of String[30] = ('', 'S''asseoir', 'Faire une sieste', 'Dormir', 'Prendre une collation', 'Pr'#130'parer un repas',
+    'Manger', 'Utiliser les toilettes', 'Prendre une douche', 'Prendre un bain', 'Se laver les mains', 'Faire la vaisselle',
+    'Regarder la t'#130'l'#130'vision', 'Jouer '#133' l''ordinateur', 'Chercher un emploi', 'Danser', 'Lire pour le plaisir', #144'tudier la cuisine',
+    #144'tudier la m'#130'canique', #144'tudier le nettoyage', 'Jouer aux '#130'checs', 'Jouer du piano', 'Peindre une toile', 'Observer les '#130'toiles',
+    'S''entra'#140'ner', 'S''exercer au discours', 'Vider la poubelle', 'Nettoyer', 'R'#130'parer', 'Payer les factures',
+    'Aller au travail', 'Admirer', 'Commander une pizza', 'Bavarder au t'#130'l'#130'phone', 'Lire les offres d''emploi', 'Aller '#133' l'''#130'cole',
+    'Vendre la toile', 'Aller ici', 'Manger une part de pizza', 'Fl'#131'ner', 'Faire ses devoirs', 'Souffler les bougies',
+    'Essayer d''avoir un b'#130'b'#130, 'Se marier', 'Inviter un ami', 'Adopter un enfant', 'Se recueillir', 'Saluer',
+    'Discuter', 'Complimenter', 'Raconter une blague', 'Offrir un cadeau', 'Embrasser', 'R'#130'conforter',
+    'Insulter', 'Se disputer', 'Se battre', 'Trahir', 'Flirter', 'Tenir la main',
+    'Demander en mariage', 'Proposer d''emm'#130'nager', 'Rompre', 'Divorcer', 'Donner le biberon', 'Changer la couche',
+    'Bercer', 'Apprendre '#133' marcher', 'Apprendre '#133' parler', 'Apprendre le pot', 'Dire au revoir');
   { besoin principal et gain (dixiemes de point par minute virtuelle) }
-  IxNeed1 : Array[0..NIX - 1] Of LongInt = (-1, N_CONFORT, N_ENERGIE, N_ENERGIE, N_FAIM, -1, N_FAIM, N_VESSIE,
-    N_HYGIENE, N_HYGIENE, N_HYGIENE, -1, N_DIVERT, N_DIVERT, -1, N_DIVERT, N_DIVERT, -1, -1, -1, N_DIVERT, N_DIVERT,
-    N_DIVERT, N_DIVERT, -1, -1, -1, -1, -1, -1, -1, N_DIVERT, -1, N_SOCIAL, -1, -1, -1, -1, N_FAIM, -1,
+  IxNeed1 : Array[0..NIX - 1] Of LongInt = (-1, N_CONFORT, N_ENERGIE, N_ENERGIE, N_FAIM, -1, N_FAIM, N_VESSIE, N_HYGIENE, N_HYGIENE, N_HYGIENE, -1, N_DIVERT, N_DIVERT, -1, N_DIVERT, N_DIVERT, -1, -1, -1,
+    N_DIVERT, N_DIVERT, N_DIVERT, N_DIVERT, -1, -1, -1, -1, -1, -1, -1, N_DIVERT, -1, N_SOCIAL, -1, -1, -1, -1, N_FAIM, -1,
+    -1, -1, N_SOCIAL, N_SOCIAL, N_SOCIAL, -1, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL,
     N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL);
-  IxRate1 : Array[0..NIX - 1] Of LongInt = (0, 40, 17, 33, 30, 0, 40, 200, 120, 100, 50, 0, 50, 45, 0, 40, 25, 0, 0,
-    0, 30, 35, 20, 35, 0, 0, 0, 0, 0, 0, 0, 10, 0, 30, 0, 0, 0, 0, 40, 0,
-    20, 30, 40, 40, 50, 60, 40, 10, 10, 10, 0);
-  IxNeed2 : Array[0..NIX - 1] Of LongInt = (-1, -1, N_CONFORT, N_CONFORT, -1, -1, -1, N_CONFORT, -1, N_CONFORT, -1,
-    -1, N_CONFORT, -1, -1, N_SOCIAL, -1, -1, -1, -1, N_SOCIAL, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, N_ENVIR, -1,
-    N_DIVERT, -1, -1, -1, -1, -1, -1,
-    -1, N_DIVERT, -1, N_DIVERT, -1, -1, -1, -1, -1, -1, -1);
-  IxRate2 : Array[0..NIX - 1] Of LongInt = (0, 0, 20, 30, 0, 0, 0, 10, 0, 30, 0, 0, 15, 0, 0, 10, 0, 0, 0, 0, 15,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 10, 0, 0, 0, 0, 0, 0,
-    0, 20, 0, 30, 0, 0, 0, 0, 0, 0, 0);
-  IxSkill : Array[0..NIX - 1] Of LongInt = (-1, -1, -1, -1, -1, SK_CUISINE, -1, -1, -1, -1, -1, SK_NETTOY, -1, -1,
-    -1, SK_PHYSIQUE, -1, SK_CUISINE, SK_MECA, SK_NETTOY, SK_LOGIQUE, SK_CREATIV, SK_CREATIV, SK_LOGIQUE, SK_PHYSIQUE,
-    SK_CHARISME, -1, SK_NETTOY, SK_MECA, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, SK_CHARISME, SK_CHARISME, SK_CHARISME, -1, -1, -1, -1, -1, -1, -1);
+  IxRate1 : Array[0..NIX - 1] Of LongInt = (0, 40, 17, 33, 30, 0, 40, 200, 120, 100, 50, 0, 50, 45, 0, 40, 25, 0, 0, 0,
+    30, 35, 20, 35, 0, 0, 0, 0, 0, 0, 0, 10, 0, 30, 0, 0, 0, 0, 40, 0,
+    0, 0, 30, 20, 10, 0, 5, 20, 30, 40, 40, 50, 60, 40, 10, 10, 10, 0, 30, 40,
+    50, 30, 0, 0, 20, 10, 30, 20, 30, 20, 10);
+  IxNeed2 : Array[0..NIX - 1] Of LongInt = (-1, -1, N_CONFORT, N_CONFORT, -1, -1, -1, N_CONFORT, -1, N_CONFORT, -1, -1, N_CONFORT, -1, -1, N_SOCIAL, -1, -1, -1, -1,
+    N_SOCIAL, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, N_ENVIR, -1, N_DIVERT, -1, -1, -1, -1, -1, -1,
+    -1, -1, N_DIVERT, N_DIVERT, -1, -1, -1, -1, N_DIVERT, -1, N_DIVERT, -1, -1, -1, -1, -1, -1, -1, N_DIVERT, N_CONFORT,
+    -1, -1, -1, -1, -1, -1, N_DIVERT, N_DIVERT, -1, -1, -1);
+  IxRate2 : Array[0..NIX - 1] Of LongInt = (0, 0, 20, 30, 0, 0, 0, 10, 0, 30, 0, 0, 15, 0, 0, 10, 0, 0, 0, 0,
+    15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 10, 0, 0, 0, 0, 0, 0,
+    0, 0, 30, 20, 0, 0, 0, 0, 20, 0, 30, 0, 0, 0, 0, 0, 0, 0, 20, 10,
+    0, 0, 0, 0, 0, 0, 10, 10, 0, 0, 0);
+  IxSkill : Array[0..NIX - 1] Of LongInt = (-1, -1, -1, -1, -1, SK_CUISINE, -1, -1, -1, -1, -1, SK_NETTOY, -1, -1, -1, SK_PHYSIQUE, -1, SK_CUISINE, SK_MECA, SK_NETTOY,
+    SK_LOGIQUE, SK_CREATIV, SK_CREATIV, SK_LOGIQUE, SK_PHYSIQUE, SK_CHARISME, -1, SK_NETTOY, SK_MECA, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    SK_LOGIQUE, -1, -1, -1, -1, -1, -1, -1, SK_CHARISME, SK_CHARISME, SK_CHARISME, -1, -1, -1, -1, -1, -1, -1, SK_CHARISME, -1,
+    SK_CHARISME, -1, -1, -1, -1, -1, -1, -1, SK_CHARISME, -1, -1);
   { duree normale (minutes virtuelles) }
-  IxDur : Array[0..NIX - 1] Of LongInt = (0, 40, 120, 480, 6, 25, 18, 5, 10, 18, 3, 6, 60, 60, 20, 30, 40, 60, 60,
-    60, 60, 50, 90, 60, 45, 40, 3, 12, 30, 2, 0, 5, 3, 25, 10, 0, 2, 0, 12, 10,
-    1, 15, 2, 3, 2, 2, 4, 2, 6, 4, 2);
+  IxDur : Array[0..NIX - 1] Of LongInt = (0, 40, 120, 480, 6, 25, 18, 5, 10, 18, 3, 6, 60, 60, 20, 30, 40, 60, 60, 60,
+    60, 50, 90, 60, 45, 40, 3, 12, 30, 2, 0, 5, 3, 25, 10, 0, 2, 0, 12, 10,
+    45, 3, 30, 30, 5, 5, 20, 1, 15, 2, 3, 2, 2, 4, 2, 6, 4, 2, 3, 4,
+    3, 2, 3, 3, 10, 6, 12, 20, 20, 20, 1);
   { animation }
   AN_STAND = 0; AN_WALK = 1; AN_SIT = 2; AN_LIE = 3; AN_EAT = 4; AN_SHOWER = 5; AN_TOILET = 6; AN_WATCH = 7;
   AN_TALK = 8; AN_DANCE = 9; AN_COOK = 10; AN_READ = 11; AN_PIANO = 12; AN_PAINT = 13; AN_LIFT = 14;
   AN_CLEAN = 15; AN_REPAIR = 16; AN_JOY = 17; AN_ANGRY = 18; AN_WAVE = 19; AN_KISS = 20; AN_PHONE = 21;
   AN_TELESC = 22; AN_TYPE = 23; AN_BATH = 24; AN_WASH = 25; AN_MIRROR = 26; AN_FIGHT = 27; AN_FAINT = 28;
   AN_GIFT = 29; AN_LAUGH = 30; AN_SAD = 31; AN_FRIDGE = 32; AN_CHESS = 33; AN_EATST = 34;
-  IxAnim : Array[0..NIX - 1] Of LongInt = (AN_STAND, AN_SIT, AN_LIE, AN_LIE, AN_FRIDGE, AN_COOK, AN_EAT, AN_TOILET,
-    AN_SHOWER, AN_BATH, AN_WASH, AN_WASH, AN_WATCH, AN_TYPE, AN_TYPE, AN_DANCE, AN_READ, AN_READ, AN_READ, AN_READ,
-    AN_CHESS, AN_PIANO, AN_PAINT, AN_TELESC, AN_LIFT, AN_MIRROR, AN_CLEAN, AN_CLEAN, AN_REPAIR, AN_READ, AN_WALK,
-    AN_STAND, AN_PHONE, AN_PHONE, AN_READ, AN_WALK, AN_JOY, AN_WALK, AN_EATST, AN_STAND,
-    AN_WAVE, AN_TALK, AN_TALK, AN_LAUGH, AN_GIFT, AN_KISS, AN_TALK, AN_ANGRY, AN_ANGRY, AN_FIGHT, AN_TALK);
+  IxAnim : Array[0..NIX - 1] Of LongInt = (AN_STAND, AN_SIT, AN_LIE, AN_LIE, AN_FRIDGE, AN_COOK, AN_EAT, AN_TOILET, AN_SHOWER, AN_BATH, AN_WASH, AN_WASH, AN_WATCH, AN_TYPE, AN_TYPE, AN_DANCE, AN_READ, AN_READ, AN_READ, AN_READ,
+    AN_CHESS, AN_PIANO, AN_PAINT, AN_TELESC, AN_LIFT, AN_MIRROR, AN_CLEAN, AN_CLEAN, AN_REPAIR, AN_READ, AN_WALK, AN_STAND, AN_PHONE, AN_PHONE, AN_READ, AN_WALK, AN_JOY, AN_WALK, AN_EATST, AN_STAND,
+    AN_READ, AN_JOY, AN_LIE, AN_STAND, AN_PHONE, AN_PHONE, AN_SAD, AN_WAVE, AN_TALK, AN_TALK, AN_LAUGH, AN_GIFT, AN_KISS, AN_TALK, AN_ANGRY, AN_ANGRY, AN_FIGHT, AN_TALK, AN_LAUGH, AN_KISS,
+    AN_GIFT, AN_TALK, AN_ANGRY, AN_ANGRY, AN_GIFT, AN_CLEAN, AN_GIFT, AN_GIFT, AN_TALK, AN_TALK, AN_WAVE);
   { effet sur la relation quotidienne (interactions sociales) }
-  IxRel : Array[0..NIX - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    1, 2, 3, 3, 5, 8, 5, -5, -8, -20, -30);
+  IxRel : Array[0..NIX - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 5, 8, 5, -5, -8, -20, -30, 4, 5,
+    10, 3, -25, -40, 3, 2, 4, 3, 3, 2, 1);
   { gout de chaque personnalite : poids des axes (soigneux, extraverti,
     actif, joueur, gentil) ; un poids positif aime le cote haut }
-  IxPers : Array[0..NIX - 1, 0..4] Of LongInt = (
-    (0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (0, 0, -2, 0, 0), (0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (1, 0, 1, 0, 0),
+  IxPers : Array[0..NIX - 1, 0..4] Of LongInt = ((0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (0, 0, -2, 0, 0), (0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (1, 0, 1, 0, 0),
     (0, 0, 0, 0, 0), (0, 0, 0, 0, 0), (2, 0, 0, 0, 0), (1, 0, -1, 0, 0), (2, 0, 0, 0, 0), (3, 0, 1, 0, 0),
     (0, 0, -2, 1, 0), (0, -1, -1, 2, 0), (0, 0, 1, -1, 0), (0, 2, 2, 2, 0), (1, -1, -1, -2, 0), (1, 0, 0, -2, 0),
     (0, 0, 0, -2, 0), (2, 0, 0, -1, 0), (0, 0, 0, -3, 0), (0, 0, 0, 1, 0), (0, -1, 0, 1, 0), (0, -1, 0, -2, 0),
     (0, 0, 3, 0, 0), (0, 2, 0, -1, 0), (3, 0, 1, 0, 0), (3, 0, 1, 0, 0), (1, 0, 1, -1, 0), (2, 0, 0, -1, 0),
     (0, 0, 0, 0, 0), (1, 0, -1, 0, 0), (0, 0, -2, 1, 0), (0, 3, 0, 0, 1), (0, 0, 0, -1, 0), (0, 0, 0, 0, 0),
-    (0, 0, 0, 0, 0), (0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (0, 0, -1, 0, 0),
-    (0, 2, 0, 0, 1), (0, 3, 0, 0, 1), (0, 1, 0, 0, 2), (0, 1, 0, 3, 0), (0, 0, 0, 0, 2), (0, 1, 0, 1, 1),
-    (0, 0, 0, 0, 3), (0, 0, 0, 0, -3), (0, 0, 0, 0, -3), (0, 0, 1, 0, -4), (0, 0, 0, 0, -4));
+    (0, 0, 0, 0, 0), (0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (0, 0, -1, 0, 0), (1, 0, 0, -1, 0), (0, 1, 0, 1, 0),
+    (0, 1, 0, 1, 1), (0, 1, 0, 0, 1), (0, 3, 0, 0, 1), (0, 0, 0, 0, 2), (0, -1, 0, -1, 1), (0, 2, 0, 0, 1),
+    (0, 3, 0, 0, 1), (0, 1, 0, 0, 2), (0, 1, 0, 3, 0), (0, 0, 0, 0, 2), (0, 1, 0, 1, 1), (0, 0, 0, 0, 3),
+    (0, 0, 0, 0, -3), (0, 0, 0, 0, -3), (0, 0, 1, 0, -4), (0, 0, 0, 0, -4), (0, 2, 0, 2, 0), (0, 1, 0, 0, 2),
+    (0, 1, 0, 0, 1), (0, 1, 0, 0, 1), (0, 0, 0, 0, -2), (0, 0, 0, 0, -3), (1, 0, 0, 0, 2), (2, 0, 0, -1, 1),
+    (0, 0, 0, 0, 3), (0, 0, 1, 0, 2), (0, 2, 0, 0, 1), (1, 0, 0, 0, 1), (0, 0, 0, 0, 0));
   { gout de chaque aspiration (famille, fortune, connaissance, popularite,
     amour, grandir) }
-  IxAsp : Array[0..NIX - 1, 0..5] Of LongInt = (
-    (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0),
-    (2, 0, 1, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0),
-    (0, 0, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0), (0, 0, -1, 0, 0, 1), (0, 0, 0, 0, 0, 2), (0, 4, 0, 0, 0, 0),
-    (0, 0, 0, 2, 1, 1), (0, 0, 2, 0, 0, 1), (1, 1, 3, 0, 0, 0), (0, 1, 3, 0, 0, 0), (0, 1, 3, 0, 0, 0),
-    (0, 0, 3, 0, 0, 1), (0, 0, 2, 1, 0, 1), (0, 2, 2, 0, 0, 1), (0, 0, 3, 0, 0, 1), (0, 1, 1, 1, 1, 0),
-    (0, 1, 0, 3, 0, 0), (0, 0, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0), (0, 1, 1, 0, 0, 0), (0, 1, 0, 0, 0, 0),
-    (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 3, 1, 0), (0, 4, 0, 0, 0, 0),
-    (0, 0, 0, 0, 0, 0), (0, 4, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0),
-    (1, 0, 0, 2, 0, 0), (2, 0, 0, 2, 1, 1), (1, 0, 0, 2, 2, 0), (1, 0, 0, 3, 1, 2), (1, 0, 0, 2, 2, 0),
-    (1, 0, 0, 0, 4, 0), (3, 0, 0, 1, 1, 0), (-2, 0, 0, -2, -2, 0), (-2, 0, 0, -2, -2, 0), (-3, 0, 0, -3, -3, 0),
-    (-3, 0, 0, -3, -3, 0));
+  IxAsp : Array[0..NIX - 1, 0..5] Of LongInt = ((0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (2, 0, 1, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0),
+    (0, 0, -1, 0, 0, 1), (0, 0, 0, 0, 0, 2), (0, 4, 0, 0, 0, 0), (0, 0, 0, 2, 1, 1), (0, 0, 2, 0, 0, 1), (1, 1, 3, 0, 0, 0),
+    (0, 1, 3, 0, 0, 0), (0, 1, 3, 0, 0, 0), (0, 0, 3, 0, 0, 1), (0, 0, 2, 1, 0, 1), (0, 2, 2, 0, 0, 1), (0, 0, 3, 0, 0, 1),
+    (0, 1, 1, 1, 1, 0), (0, 1, 0, 3, 0, 0), (0, 0, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0), (0, 1, 1, 0, 0, 0), (0, 1, 0, 0, 0, 0),
+    (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 3, 1, 0), (0, 4, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0),
+    (0, 4, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 2, 0, 0, 3), (1, 0, 0, 1, 0, 2),
+    (4, 0, 0, 0, 3, 0), (3, 0, 0, 1, 4, 0), (0, 0, 0, 3, 1, 1), (4, 0, 0, 0, 0, 0), (1, 0, 0, 0, 1, 0), (1, 0, 0, 2, 0, 0),
+    (2, 0, 0, 2, 1, 1), (1, 0, 0, 2, 2, 0), (1, 0, 0, 3, 1, 2), (1, 0, 0, 2, 2, 0), (1, 0, 0, 0, 4, 0), (3, 0, 0, 1, 1, 0),
+    (-2, 0, 0, -2, -2, 0), (-2, 0, 0, -2, -2, 0), (-3, 0, 0, -3, -3, 0), (-3, 0, 0, -3, -3, 0), (0, 0, 0, 2, 4, 0), (2, 0, 0, 0, 4, 0),
+    (4, 0, 0, 0, 4, 0), (3, 0, 0, 0, 3, 0), (-3, 0, 0, -1, -3, 0), (-4, 0, 0, -1, -3, 0), (4, 0, 0, 0, 0, 0), (3, 0, 0, 0, 0, 0),
+    (4, 0, 0, 0, 1, 0), (4, 0, 1, 0, 0, 0), (4, 0, 1, 0, 0, 0), (3, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0));
 
   { ---- objets ---- }
   OB_NONE = 0; OB_CHAIR = 1; OB_ARMCH = 2; OB_SOFA = 3; OB_BED1 = 4; OB_BED2 = 5; OB_CRIB = 6; OB_TABLE = 7;
@@ -2636,79 +2693,68 @@ Const
   OB_PLANT = 30; OB_PAINTING = 31; OB_RUG = 32; OB_LAMP = 33; OB_WLAMP = 34; OB_TREE = 35; OB_FLOWERS = 36;
   OB_TRASH = 37; OB_MAILBOX = 38; OB_BENCH = 39; OB_DRESSER = 40; OB_CLOCK = 41; OB_AQUA = 42; OB_HEDGE = 43;
   OB_PINE = 44; OB_PLATE = 45; OB_PUDDLE = 46; OB_NEWS = 47; OB_PIZZA = 48; OB_GRAVE = 49;
-  NOBJ = 50;
-  ObName : Array[0..NOBJ - 1] Of String[26] = ('', 'Chaise en pin', 'Fauteuil club', 'Canap'#130' Confort',
-    'Lit simple', 'Lit double', 'Berceau', 'Table de cuisine', 'Comptoir', 'Bureau d'''#130'colier', 'Table basse',
-    'Table de nuit', 'R'#130'frig'#130'rateur', 'Cuisini'#138're', 'Toilette', 'Douche', 'Baignoire', 'Lavabo',
-    #144'vier de cuisine', 'T'#130'l'#130'vision', 'Ordinateur', 'Cha'#140'ne st'#130'r'#130'o', 'T'#130'l'#130'phone',
-    'Biblioth'#138'que', #144'chiquier', 'Piano droit', 'Chevalet', 'T'#130'lescope', 'Appareil d''exercice',
-    'Miroir sur pied', 'Plante verte', 'Tableau', 'Tapis '#133' motifs', 'Lampe sur pied', 'Applique murale',
-    #144'rable', 'Massif de fleurs', 'Poubelle', 'Bo'#140'te aux lettres', 'Banc de jardin', 'Commode',
-    'Horloge murale', 'Aquarium', 'Haie', 'Sapin', 'Assiette sale', 'Flaque d''eau', 'Journal',
-    'Bo'#140'te de pizza', 'Pierre tombale');
-  ObPrice : Array[0..NOBJ - 1] Of LongInt = (0, 80, 250, 400, 300, 700, 200, 200, 140, 180, 120, 60, 600, 500, 250,
-    400, 800, 150, 250, 450, 1200, 300, 50, 300, 250, 1500, 350, 600, 450, 120, 60, 200, 150, 120, 80, 250, 80, 50,
-    0, 150, 250, 90, 400, 40, 200, 0, 0, 0, 0, 0);
-  ObCat : Array[0..NOBJ - 1] Of LongInt = (CT_NONE, CT_SEAT, CT_SEAT, CT_SEAT, CT_BED, CT_BED, CT_BED, CT_SURF,
-    CT_SURF, CT_SURF, CT_SURF, CT_SURF, CT_APPL, CT_APPL, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_ELEC,
-    CT_ELEC, CT_ELEC, CT_ELEC, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_DECO, CT_DECO,
-    CT_DECO, CT_LIGHT, CT_LIGHT, CT_OUT, CT_OUT, CT_MISC, CT_NONE, CT_OUT, CT_SURF, CT_DECO, CT_DECO, CT_OUT, CT_OUT,
-    CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE);
-  ObRoom : Array[0..NOBJ - 1] Of LongInt = (0, RM_CUIS + RM_SALON, RM_SALON + RM_BUREAU, RM_SALON, RM_CHAM,
-    RM_CHAM, RM_CHAM, RM_CUIS, RM_CUIS, RM_BUREAU + RM_CHAM, RM_SALON, RM_CHAM, RM_CUIS, RM_CUIS, RM_SDB, RM_SDB,
-    RM_SDB, RM_SDB, RM_CUIS, RM_SALON, RM_BUREAU, RM_SALON, RM_SALON + RM_BUREAU, RM_BUREAU + RM_SALON, RM_BUREAU,
-    RM_SALON, RM_BUREAU, RM_EXT + RM_BUREAU, RM_DIV + RM_CHAM, RM_SDB + RM_CHAM, RM_DIV + RM_SALON, RM_DIV + RM_SALON,
-    RM_SALON + RM_CHAM, RM_DIV + RM_SALON, RM_DIV, RM_EXT, RM_EXT, RM_CUIS + RM_DIV, 0, RM_EXT, RM_CHAM,
-    RM_CUIS + RM_SALON, RM_SALON, RM_EXT, RM_EXT, 0, 0, 0, 0, 0);
-  ObW : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2,
-    2, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
-  ObH : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
-  ObBeauty : Array[0..NOBJ - 1] Of LongInt = (0, 0, 1, 1, 0, 2, 1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0, 0, 0,
-    1, 1, 3, 1, 1, 0, 1, 2, 3, 2, 1, 1, 3, 2, -1, 0, 1, 1, 1, 3, 1, 2, -3, -3, -1, -1, 0);
+  OB_CAKE = 50; OB_ARCH = 51; OB_URN = 52;
+  NOBJ = 53;
+  ObName : Array[0..NOBJ - 1] Of String[26] = ('', 'Chaise en pin', 'Fauteuil club', 'Canap'#130' Confort', 'Lit simple',
+    'Lit double', 'Berceau', 'Table de cuisine', 'Comptoir', 'Bureau d'''#130'colier',
+    'Table basse', 'Table de nuit', 'R'#130'frig'#130'rateur', 'Cuisini'#138're', 'Toilette',
+    'Douche', 'Baignoire', 'Lavabo', #144'vier de cuisine', 'T'#130'l'#130'vision',
+    'Ordinateur', 'Cha'#140'ne st'#130'r'#130'o', 'T'#130'l'#130'phone', 'Biblioth'#138'que', #144'chiquier',
+    'Piano droit', 'Chevalet', 'T'#130'lescope', 'Appareil d''exercice', 'Miroir sur pied',
+    'Plante verte', 'Tableau', 'Tapis '#133' motifs', 'Lampe sur pied', 'Applique murale',
+    #144'rable', 'Massif de fleurs', 'Poubelle', 'Bo'#140'te aux lettres', 'Banc de jardin',
+    'Commode', 'Horloge murale', 'Aquarium', 'Haie', 'Sapin',
+    'Assiette sale', 'Flaque d''eau', 'Journal', 'Bo'#140'te de pizza', 'Pierre tombale',
+    'G'#131'teau d''anniversaire', 'Arche de mariage', 'Urne fun'#130'raire');
+  ObPrice : Array[0..NOBJ - 1] Of LongInt = (0, 80, 250, 400, 300, 700, 200, 200, 140, 180, 120, 60, 600, 500, 250, 400, 800, 150, 250, 450,
+    1200, 300, 50, 300, 250, 1500, 350, 600, 450, 120, 60, 200, 150, 120, 80, 250, 80, 50, 0, 150,
+    250, 90, 400, 40, 200, 0, 0, 0, 0, 0, 60, 350, 0);
+  ObCat : Array[0..NOBJ - 1] Of LongInt = (CT_NONE, CT_SEAT, CT_SEAT, CT_SEAT, CT_BED, CT_BED, CT_BED, CT_SURF, CT_SURF, CT_SURF, CT_SURF, CT_SURF, CT_APPL, CT_APPL, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_ELEC,
+    CT_ELEC, CT_ELEC, CT_ELEC, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_DECO, CT_DECO, CT_DECO, CT_LIGHT, CT_LIGHT, CT_OUT, CT_OUT, CT_MISC, CT_NONE, CT_OUT,
+    CT_SURF, CT_DECO, CT_DECO, CT_OUT, CT_OUT, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_MISC, CT_OUT, CT_NONE);
+  ObRoom : Array[0..NOBJ - 1] Of LongInt = (0, RM_CUIS + RM_SALON, RM_SALON + RM_BUREAU, RM_SALON, RM_CHAM, RM_CHAM, RM_CHAM, RM_CUIS, RM_CUIS, RM_BUREAU + RM_CHAM, RM_SALON, RM_CHAM, RM_CUIS, RM_CUIS, RM_SDB, RM_SDB, RM_SDB, RM_SDB, RM_CUIS, RM_SALON,
+    RM_BUREAU, RM_SALON, RM_SALON + RM_BUREAU, RM_BUREAU + RM_SALON, RM_BUREAU, RM_SALON, RM_BUREAU, RM_EXT + RM_BUREAU, RM_DIV + RM_CHAM, RM_SDB + RM_CHAM, RM_DIV + RM_SALON, RM_DIV + RM_SALON, RM_SALON + RM_CHAM, RM_DIV + RM_SALON, RM_DIV, RM_EXT, RM_EXT, RM_CUIS + RM_DIV, 0, RM_EXT,
+    RM_CHAM, RM_CUIS + RM_SALON, RM_SALON, RM_EXT, RM_EXT, 0, 0, 0, 0, 0, RM_CUIS + RM_DIV, RM_EXT, 0);
+  ObW : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1,
+    1, 1, 1, 1, 2, 2, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+  ObH : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+  ObBeauty : Array[0..NOBJ - 1] Of LongInt = (0, 0, 1, 1, 0, 2, 1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1, 0, 0, 0,
+    0, 0, 0, 1, 1, 3, 1, 1, 0, 1, 2, 3, 2, 1, 1, 3, 2, -1, 0, 1,
+    1, 1, 3, 1, 2, -3, -3, -1, -1, 0, 1, 3, 0);
   { qualite (sur 100) : multiplie les gains des besoins }
-  ObQual : Array[0..NOBJ - 1] Of LongInt = (0, 60, 85, 100, 80, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
-    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
-    100, 70, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100);
-  ObFlags : Array[0..NOBJ - 1] Of LongInt = (0,
-    OF_SEAT + OF_IN, OF_SEAT + OF_IN, OF_SEAT + OF_IN + OF_TWO, OF_BED + OF_IN, OF_BED + OF_IN + OF_TWO, 0,
-    OF_SURF, OF_SURF, OF_SURF, OF_SURF, OF_SURF,
-    OF_BREAK, OF_BREAK + OF_DIRTY, OF_IN + OF_DIRTY + OF_BREAK, OF_IN + OF_DIRTY + OF_BREAK, OF_IN + OF_DIRTY,
-    OF_DIRTY, OF_DIRTY + OF_SURF,
-    OF_BREAK, OF_IN + OF_BREAK, OF_BREAK, 0,
-    0, OF_IN + OF_TWO, OF_IN, 0, OF_OUT, OF_IN, 0,
-    0, OF_WALL, OF_FLAT, OF_LIGHT, OF_WALL + OF_LIGHT, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_OUT,
-    OF_OUT + OF_OUTONLY + OF_NOSELL, OF_SEAT + OF_IN + OF_TWO + OF_OUT, OF_SURF, OF_WALL, 0,
-    OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY,
-    OF_DYN + OF_ONTOP, OF_DYN + OF_FLAT, OF_DYN + OF_FLAT + OF_OUT, OF_DYN + OF_ONTOP, OF_DYN + OF_OUT);
+  ObQual : Array[0..NOBJ - 1] Of LongInt = (0, 60, 85, 100, 80, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 70,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100);
+  ObFlags : Array[0..NOBJ - 1] Of LongInt = (0, OF_SEAT + OF_IN, OF_SEAT + OF_IN, OF_SEAT + OF_IN + OF_TWO, OF_BED + OF_IN, OF_BED + OF_IN + OF_TWO, OF_BED + OF_IN, OF_SURF, OF_SURF, OF_SURF, OF_SURF, OF_SURF, OF_BREAK, OF_BREAK + OF_DIRTY, OF_IN + OF_DIRTY + OF_BREAK, OF_IN + OF_DIRTY + OF_BREAK, OF_IN + OF_DIRTY, OF_DIRTY, OF_DIRTY + OF_SURF, OF_BREAK,
+    OF_IN + OF_BREAK, OF_BREAK, 0, 0, OF_IN + OF_TWO, OF_IN, 0, OF_OUT, OF_IN, 0, 0, OF_WALL, OF_FLAT, OF_LIGHT, OF_WALL + OF_LIGHT, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_OUT, OF_OUT + OF_OUTONLY + OF_NOSELL, OF_SEAT + OF_IN + OF_TWO + OF_OUT,
+    OF_SURF, OF_WALL, 0, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_DYN + OF_ONTOP, OF_DYN + OF_FLAT, OF_DYN + OF_FLAT + OF_OUT, OF_DYN + OF_ONTOP, OF_DYN + OF_OUT, OF_ONTOP, OF_OUT, OF_IN);
   { interactions offertes par l'objet }
-  ObIx1 : Array[0..NOBJ - 1] Of LongInt = (0, IX_SIT, IX_SIT, IX_SIT, IX_SLEEP, IX_SLEEP, 0, 0, 0, 0, 0, 0, IX_SNACK,
-    IX_COOK, IX_TOILET, IX_SHOWER, IX_BATH, IX_WASHH, IX_DISHES, IX_TV, IX_PLAYPC, IX_DANCE, IX_PHONE, IX_READ, IX_CHESS,
-    IX_PIANO, IX_PAINT, IX_STARS, IX_WORKOUT, IX_SPEECH, IX_ADMIRE, IX_ADMIRE, 0, 0, 0, IX_ADMIRE, IX_ADMIRE, IX_TRASH,
-    IX_BILLS, IX_SIT, 0, 0, IX_ADMIRE, 0, 0, IX_DISHES, IX_CLEAN, IX_NEWS, IX_EATPIZ, 0);
-  ObIx2 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, IX_NAP, IX_NAP, IX_NAP, 0, 0, 0, 0, 0, 0, IX_COOK, 0, IX_CLEAN,
-    IX_CLEAN, IX_CLEAN, IX_CLEAN, IX_CLEAN, IX_REPAIR, IX_JOBPC, IX_REPAIR, IX_PIZZA, IX_STCOOK, 0, 0, IX_SELLART, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  ObIx3 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, IX_REPAIR, IX_REPAIR, IX_REPAIR,
-    IX_REPAIR, 0, 0, 0, 0, IX_REPAIR, 0, 0, IX_STMECA, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0);
-  ObIx4 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    IX_STCLEAN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  ObDesc : Array[0..NOBJ - 1] Of String[48] = ('', 'Confort +3/min. Pour manger '#133' table.',
-    'Confort +4/min. Cuir patin'#130'.', 'Confort +5/min, sieste. Deux places.', #144'nergie +8 par demi-heure.',
-    #144'nergie +10 par demi-heure. Deux places.', 'Pour les b'#130'b'#130's (phase 3).', 'Quatre couverts.',
-    'Plan de travail en stratifi'#130'.', 'Petit bureau en pin.', 'Ch'#136'ne massif.', 'Avec tiroir.',
-    'Collations, repas. Nourriture.', 'Repas chauds. Attention au feu !', 'Vessie +20/min.', 'Hygi'#138'ne +12/min.',
-    'Hygi'#138'ne +10/min, confort.', 'Se laver les mains.', 'Faire la vaisselle.', 'Divertissement +5/min.',
-    'Jeux, recherche d''emploi.', 'Danser : divertissement, physique.', 'Pizza, bavarder avec les amis.',
-    'Lire, '#130'tudier cuisine, m'#130'canique...', 'Logique, divertissement (2 joueurs).', 'Cr'#130'ativit'#130', divertissement.',
-    'Cr'#130'ativit'#130' ; les toiles se vendent.', 'Logique ; les nuits claires.', 'Physique (fatigant).',
-    'Charisme : s''exercer au discours.', 'Beaut'#130' +2.', 'Beaut'#130' +3, '#133' admirer.', 'Beaut'#130' +2.',
-    #144'claire la pi'#138'ce la nuit.', #144'claire la pi'#138'ce (mur).', 'Beaut'#130' +3, '#133' l''ext'#130'rieur.',
-    'Beaut'#130' +2, '#133' l''ext'#130'rieur.', 'Ramasse les d'#130'chets.', 'Courrier et factures.',
-    'Assise d''ext'#130'rieur, deux places.', 'Rangement en ch'#136'ne.', 'Donne l''heure. Beaut'#130' +1.',
-    'Poissons tropicaux. Beaut'#130' +3.', 'Petite haie taill'#130'e.', 'Beaut'#130' +2, '#133' l''ext'#130'rieur.',
-    '', '', '', '', '');
+  ObIx1 : Array[0..NOBJ - 1] Of LongInt = (0, IX_SIT, IX_SIT, IX_SIT, IX_SLEEP, IX_SLEEP, IX_NAP, 0, 0, IX_HOMEW, 0, 0, IX_SNACK, IX_COOK, IX_TOILET, IX_SHOWER, IX_BATH, IX_WASHH, IX_DISHES, IX_TV,
+    IX_PLAYPC, IX_DANCE, IX_PHONE, IX_READ, IX_CHESS, IX_PIANO, IX_PAINT, IX_STARS, IX_WORKOUT, IX_SPEECH, IX_ADMIRE, IX_ADMIRE, 0, 0, 0, IX_ADMIRE, IX_ADMIRE, IX_TRASH, IX_BILLS, IX_SIT,
+    0, 0, IX_ADMIRE, 0, 0, IX_DISHES, IX_CLEAN, IX_NEWS, IX_EATPIZ, IX_MOURN, IX_CAKE, IX_WEDDING, IX_MOURN);
+  ObIx2 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, IX_NAP, IX_NAP, IX_NAP, 0, 0, 0, 0, 0, 0, IX_COOK, 0, IX_CLEAN, IX_CLEAN, IX_CLEAN, IX_CLEAN, IX_CLEAN, IX_REPAIR,
+    IX_JOBPC, IX_REPAIR, IX_PIZZA, IX_STCOOK, 0, 0, IX_SELLART, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  ObIx3 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 0, IX_TRYBABY, 0, 0, 0, 0, 0, 0, IX_REPAIR, IX_REPAIR, IX_REPAIR, IX_REPAIR, 0, 0, 0, 0,
+    IX_REPAIR, 0, IX_INVITE, IX_STMECA, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  ObIx4 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    IX_HOMEW, 0, IX_ADOPT, IX_STCLEAN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  ObDesc : Array[0..NOBJ - 1] Of String[48] = ('', 'Confort +3/min. Pour manger '#133' table.', 'Confort +4/min. Cuir patin'#130'.', 'Confort +5/min, sieste. Deux places.', #144'nergie +8 par demi-heure.',
+    #144'nergie +10 par demi-heure. Deux places.', 'Pour les b'#130'b'#130's et les bambins.', 'Quatre couverts.', 'Plan de travail en stratifi'#130'.', 'Petit bureau en pin.',
+    'Ch'#136'ne massif.', 'Avec tiroir.', 'Collations, repas. Nourriture.', 'Repas chauds. Attention au feu !', 'Vessie +20/min.',
+    'Hygi'#138'ne +12/min.', 'Hygi'#138'ne +10/min, confort.', 'Se laver les mains.', 'Faire la vaisselle.', 'Divertissement +5/min.',
+    'Jeux, recherche d''emploi.', 'Danser : divertissement, physique.', 'Pizza, bavarder avec les amis.', 'Lire, '#130'tudier cuisine, m'#130'canique...', 'Logique, divertissement (2 joueurs).',
+    'Cr'#130'ativit'#130', divertissement.', 'Cr'#130'ativit'#130' ; les toiles se vendent.', 'Logique ; les nuits claires.', 'Physique (fatigant).', 'Charisme : s''exercer au discours.',
+    'Beaut'#130' +2.', 'Beaut'#130' +3, '#133' admirer.', 'Beaut'#130' +2.', #144'claire la pi'#138'ce la nuit.', #144'claire la pi'#138'ce (mur).',
+    'Beaut'#130' +3, '#133' l''ext'#130'rieur.', 'Beaut'#130' +2, '#133' l''ext'#130'rieur.', 'Ramasse les d'#130'chets.', 'Courrier et factures.', 'Assise d''ext'#130'rieur, deux places.',
+    'Rangement en ch'#136'ne.', 'Donne l''heure. Beaut'#130' +1.', 'Poissons tropicaux. Beaut'#130' +3.', 'Petite haie taill'#130'e.', 'Beaut'#130' +2, '#133' l''ext'#130'rieur.',
+    '', '', '', '', 'Se recueillir.',
+    'Souffler les bougies : grandir.', 'Pour c'#130'l'#130'brer un mariage.', 'Se recueillir.');
 
   { ---- sols ---- }
   NFLOOR = 13;
@@ -2768,9 +2814,17 @@ Const
   { souvenirs }
   ME_FRIEND = 1; ME_KISS = 2; ME_WED = 3; ME_BIRTH = 4; ME_PROMO = 5; ME_BDAY = 6; ME_FIRED = 7; ME_BURGLAR = 8;
   ME_FIRE = 9; ME_DIVORCE = 10; ME_DEATH = 11; ME_JOB = 12; ME_SKILL = 13; ME_MOVE = 14; ME_ENEMY = 15;
-  MemName : Array[0..15] Of String[24] = ('', 'Premier ami', 'Premier baiser', 'Mariage', 'Naissance', 'Promotion',
+  ME_ENGAGE = 16; ME_ADOPT = 17; ME_APLUS = 18; ME_RETIRE = 19; ME_BREAK = 20; ME_CRISIS = 21; ME_GRAND = 22;
+  ME_WALK = 23; ME_SOCIAL = 24; ME_BABYB = 25;
+  NMEMK = 26;
+  MemName : Array[0..NMEMK - 1] Of String[24] = ('', 'Premier ami', 'Premier baiser', 'Mariage', 'Naissance', 'Promotion',
     'Anniversaire', 'Renvoi', 'Cambriolage', 'Incendie', 'Divorce', 'D'#130'c'#138's d''un proche', 'Premier emploi',
-    'Comp'#130'tence au maximum', 'Emm'#130'nagement', 'Premier ennemi');
+    'Comp'#130'tence au maximum', 'Emm'#130'nagement', 'Premier ennemi', 'Fian'#135'ailles', 'Adoption',
+    'Bulletin A+', 'Retraite', 'Rupture', 'Crise d''aspiration', 'Petit-enfant', 'Premiers pas',
+    'Enfant emmen'#130, 'Naissance d''un enfant');
+  { effet du souvenir (+1 heureux, -1 triste) }
+  MemGood : Array[0..NMEMK - 1] Of LongInt = (0, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, 1, 1, 1, -1, 1, 1, 1, 1, -1,
+    -1, 1, 1, -1, 1);
 
 Type
   TObj = Record
@@ -2816,6 +2870,16 @@ Type
     Funds, Bills, Earned : LongInt;
     Name : String[23];
   End;
+  { phase 2a : ce qui s'ajoute a chaque Viveo (garde a part pour que les
+    parties enregistrees en VIV1 restent lisibles : bloc a la fin du
+    fichier VIV2) }
+  TPx = Record
+    Life, Preg, Adopt, Walk, Talk, Potty, Homew, NegLv : Byte;
+    Mourn, Crisis, Cause, PtJob, BDay, Hl, Twin, Fx : Byte;
+    EyeA, EyeB, HairA, HairB, CurlA, CurlB, Bulletin, Spare1 : Byte;
+    PregBy, PregD, Born, Died, NegMin, LowMin, HwDays, SchDays, Absent, CrisT, PtDays, DieMin : SmallInt;
+    Pension, LastPt, UniTm, Spare3 : SmallInt;
+  End;
 
 Var
   Lot : Array[0..NLOT - 1] Of TLot;
@@ -2828,6 +2892,8 @@ Var
   Day, Minute, SubStep, Speed, SpeedSave, NextId : LongInt;
   CurLot, CurFam : LongInt;           { terrain et famille en mode Vie (-1 : aucun) }
   NextBillDay : LongInt;
+  PX : Array[0..MAXP - 1] Of TPx;
+  AgingOn : LongInt;                  { option Vieillissement : oui / non }
 
 { ---- outils sur les Viveos ---- }
 
@@ -2952,11 +3018,193 @@ Begin
     If Per[P].MemK[J] = K Then HasMemory := True;
 End;
 
+{ ---- phase 2a : parente (liens deduits de Mother / Father) ---- }
+
+Function PValid(P : LongInt) : Boolean;
+Begin
+  PValid := (P >= 0) And (P < MAXP);
+  If (P >= 0) And (P < MAXP) Then PValid := Per[P].Used <> 0;
+End;
+
+{ A est-il un parent (biologique ou adoptif) de B ? }
+Function IsParentOf(A, B : LongInt) : Boolean;
+Begin
+  IsParentOf := False;
+  If Not PValid(A) Or Not PValid(B) Then Exit;
+  IsParentOf := (Per[B].Mother = A) Or (Per[B].Father = A);
+End;
+
+{ nombre de parents communs (0 : aucun, 1 : demi, 2 : freres et soeurs) }
+Function SharedParents(A, B : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  N := 0;
+  If PValid(A) And PValid(B) And (A <> B) Then
+  Begin
+    If (Per[A].Mother >= 0) And ((Per[A].Mother = Per[B].Mother) Or (Per[A].Mother = Per[B].Father)) Then Inc(N);
+    If (Per[A].Father >= 0) And ((Per[A].Father = Per[B].Father) Or (Per[A].Father = Per[B].Mother)) Then Inc(N);
+  End;
+  SharedParents := N;
+End;
+
+Function IsGrandOf(A, B : LongInt) : Boolean;
+Begin
+  IsGrandOf := False;
+  If Not PValid(B) Then Exit;
+  If IsParentOf(A, Per[B].Mother) Or IsParentOf(A, Per[B].Father) Then IsGrandOf := True;
+End;
+
+{ A est-il oncle ou tante de B (frere ou soeur d'un parent de B) ? }
+Function IsUncleOf(A, B : LongInt) : Boolean;
+Begin
+  IsUncleOf := False;
+  If Not PValid(B) Then Exit;
+  If (Per[B].Mother >= 0) And (SharedParents(A, Per[B].Mother) > 0) Then IsUncleOf := True;
+  If (Per[B].Father >= 0) And (SharedParents(A, Per[B].Father) > 0) Then IsUncleOf := True;
+End;
+
+Function IsCousin(A, B : LongInt) : Boolean;
+Begin
+  IsCousin := False;
+  If Not PValid(A) Or Not PValid(B) Then Exit;
+  If (Per[A].Mother >= 0) And IsUncleOf(Per[A].Mother, B) Then IsCousin := True;
+  If (Per[A].Father >= 0) And IsUncleOf(Per[A].Father, B) Then IsCousin := True;
+End;
+
+{ parents proches : aucune interaction romantique (regle 18) }
+Function KinClose(A, B : LongInt) : Boolean;
+Begin
+  KinClose := (A = B) Or IsParentOf(A, B) Or IsParentOf(B, A) Or (SharedParents(A, B) > 0) Or IsGrandOf(A, B) Or
+    IsGrandOf(B, A) Or IsUncleOf(A, B) Or IsUncleOf(B, A) Or IsCousin(A, B);
+End;
+
+{ lien de B vu par F (arbre genealogique, au survol) }
+Function RelLabel(F, B : LongInt) : String;
+Var Fm : Boolean;
+Begin
+  RelLabel := '';
+  If Not PValid(F) Or Not PValid(B) Then Exit;
+  Fm := Per[B].Sex = 0;
+  If F = B Then RelLabel := 'Soi-m'#136'me'
+  Else If Per[F].Spouse = B Then Begin If Fm Then RelLabel := 'Conjointe' Else RelLabel := 'Conjoint'; End
+  Else If IsParentOf(B, F) Then Begin If Fm Then RelLabel := 'M'#138're' Else RelLabel := 'P'#138're'; End
+  Else If IsParentOf(F, B) Then Begin If Fm Then RelLabel := 'Fille' Else RelLabel := 'Fils'; End
+  Else If SharedParents(F, B) = 2 Then Begin If Fm Then RelLabel := 'Soeur' Else RelLabel := 'Fr'#138're'; End
+  Else If SharedParents(F, B) = 1 Then Begin If Fm Then RelLabel := 'Demi-soeur' Else RelLabel := 'Demi-fr'#138're'; End
+  Else If IsGrandOf(B, F) Then Begin If Fm Then RelLabel := 'Grand-m'#138're' Else RelLabel := 'Grand-p'#138're'; End
+  Else If IsGrandOf(F, B) Then Begin If Fm Then RelLabel := 'Petite-fille' Else RelLabel := 'Petit-fils'; End
+  Else If IsUncleOf(B, F) Then Begin If Fm Then RelLabel := 'Tante' Else RelLabel := 'Oncle'; End
+  Else If IsUncleOf(F, B) Then Begin If Fm Then RelLabel := 'Ni'#138'ce' Else RelLabel := 'Neveu'; End
+  Else If IsCousin(F, B) Then Begin If Fm Then RelLabel := 'Cousine' Else RelLabel := 'Cousin'; End
+  Else If (Per[F].Spouse >= 0) And IsParentOf(B, Per[F].Spouse) Then
+  Begin
+    If Fm Then RelLabel := 'Belle-m'#138're' Else RelLabel := 'Beau-p'#138're';
+  End
+  Else If LoveOf(F, B) = LV_EX Then RelLabel := 'Ancien conjoint';
+End;
+
+{ duree de l'age en cours (l'aine : duree tiree a la naissance) }
+Function AgeLen(P : LongInt) : LongInt;
+Begin
+  If Per[P].Stage = AG_AINE Then AgeLen := Clamp(PX[P].Life, 11, 31) Else AgeLen := AgeDays[Per[P].Stage];
+End;
+
+{ ---- genetique (regle 17) : deux alleles par trait, dominance simplifiee ---- }
+Const
+  { rang de dominance des 12 couleurs d'yeux (le plus grand l'emporte) }
+  EyeDom : Array[0..11] Of LongInt = (11, 8, 7, 2, 4, 12, 10, 9, 6, 5, 1, 3);
+  { couleurs de cheveux : noirs > bruns > chatains > auburn > blonds > roux }
+  HairDom : Array[0..7] Of LongInt = (7, 6, 3, 2, 1, 0, 5, 4);
+
+Function EyeOfAlleles(A, B : LongInt) : LongInt;
+Begin
+  A := A Mod 12; B := B Mod 12;
+  If EyeDom[A] >= EyeDom[B] Then EyeOfAlleles := A Else EyeOfAlleles := B;
+End;
+
+Function HairOfAlleles(A, B : LongInt) : LongInt;
+Begin
+  A := A Mod 8; B := B Mod 8;
+  If HairDom[A] >= HairDom[B] Then HairOfAlleles := A Else HairOfAlleles := B;
+End;
+
+Function IsCurlyStyle(Hs : LongInt) : Boolean;
+Begin
+  IsCurlyStyle := (Hs = 4) Or (Hs = 12) Or (Hs = 7);
+End;
+
+{ genotype plausible d'apres l'apparence (Viveos du quartier, VIV1) }
+Procedure InitGenes(P : LongInt);
+Var E, H, K, B, T : LongInt;
+Begin
+  E := (Per[P].Eyes And 15) Mod 12;
+  PX[P].EyeA := E;
+  { second allele : une couleur qui ne domine pas la premiere }
+  B := E;
+  For K := 0 To 11 Do
+  Begin
+    T := Hash(P, Per[P].Id, 40 + K) Mod 12;
+    If EyeDom[T] <= EyeDom[E] Then Begin B := T; Break; End;
+  End;
+  PX[P].EyeB := B;
+  H := Per[P].Hair Mod 8;
+  If (H = 4) Or (H = 5) Then H := 1 + Hash(P, Per[P].Id, 60) Mod 2 * 5;   { aine : bruns ou chatains }
+  PX[P].HairA := H;
+  B := H;
+  For K := 0 To 7 Do
+  Begin
+    T := Hash(P, Per[P].Id, 70 + K) Mod 8;
+    If (T <> 4) And (T <> 5) And (HairDom[T] <= HairDom[H]) Then Begin B := T; Break; End;
+  End;
+  PX[P].HairB := B;
+  If IsCurlyStyle(Per[P].HairS) Then
+  Begin
+    PX[P].CurlA := 1; PX[P].CurlB := Hash(P, Per[P].Id, 80) And 1;
+  End
+  Else Begin PX[P].CurlA := 0; PX[P].CurlB := 0; End;
+End;
+
+{ valeurs de depart de la phase 2a pour un Viveo (nouveau, ou lu en VIV1) }
+Procedure InitPx(P : LongInt);
+Begin
+  FillChar(PX[P], SizeOf(TPx), 0);
+  PX[P].Life := 11 + Hash(P, Per[P].Id, 21) Mod 21;
+  PX[P].Born := -1; PX[P].Died := -1; PX[P].PregBy := -1;
+  If Per[P].Stage >= AG_ENFANT Then Begin PX[P].Walk := 100; PX[P].Talk := 100; PX[P].Potty := 100; End;
+  PX[P].Bulletin := 255;
+  InitGenes(P);
+End;
+
 { salaire journalier }
 Function Salary(C, L : LongInt) : LongInt;
 Begin
   If (C < 0) Or (C >= NCAR) Or (C = CA_ECOLE) Then Salary := 0
   Else Salary := SalBase[Clamp(L, 0, 9)] * CarFactor[C] Div 100;
+End;
+
+{ titre d'un poste, au feminin pour une femme (Sx = 0) }
+Function CarTitleOf(C, L, Sx : LongInt) : String;
+Begin
+  If (C < 0) Or (C >= NCAR) Then Begin CarTitleOf := ''; Exit; End;
+  L := Clamp(L, 0, 9);
+  If Sx = 0 Then CarTitleOf := CarTitleF[C * 10 + L] Else CarTitleOf := CarTitle[C * 10 + L];
+End;
+
+{ l'age d'une personne, accorde (Adolescente, A'#140'n'#130'e) }
+Function AgeOf(P : LongInt) : String;
+Begin
+  AgeOf := AgeName[Per[P].Stage];
+  If Per[P].Sex = 0 Then
+    Case Per[P].Stage Of
+      AG_ADO : AgeOf := 'Adolescente';
+      AG_AINE : AgeOf := 'A'#140'n'#130'e';
+    End;
+End;
+
+{ accord au feminin : 'e' pour une femme }
+Function FemE(P : LongInt) : String;
+Begin
+  If Per[P].Sex = 0 Then FemE := 'e' Else FemE := '';
 End;
 
 Function JobTitle(P : LongInt) : String;
@@ -2965,9 +3213,13 @@ Begin
   C := Per[P].Career;
   If C >= NCAR Then
   Begin
-    If Per[P].Stage = AG_AINE Then JobTitle := 'Retrait'#130 Else JobTitle := 'Sans emploi';
+    If Per[P].Stage = AG_AINE Then
+    Begin
+      If Per[P].Sex = 0 Then JobTitle := 'Retrait'#130'e' Else JobTitle := 'Retrait'#130;
+    End
+    Else JobTitle := 'Sans emploi';
   End
-  Else JobTitle := CarTitle[C * 10 + Clamp(Per[P].Level, 0, 9)];
+  Else JobTitle := CarTitleOf(C, Per[P].Level, Per[P].Sex);
 End;
 
 { experience pour passer au niveau suivant }
@@ -3612,6 +3864,7 @@ Begin
     For K := 0 To 3 Do Wants[K] := 0;
     For K := 0 To 2 Do Fears[K] := 0;
   End;
+  InitPx(P);
   NewPerson := P;
 End;
 
@@ -3866,6 +4119,21 @@ Begin
   SetJob(C, CA_ECOLE, 1); SetSkills(C, 0, 0, 0, 1, 1, 2, 0);
   Marry(A, B); SetRel(A, B, 55, 78); SetRel(A, C, 50, 70); SetRel(B, C, 60, 80);
   Per[A].Face := 2; Per[B].Face := 0; Per[C].Face := 1;
+  { ages de depart fixes (la partie de demonstration ne change pas d'une graine a l'autre) }
+  Per[A].AgeD := 8; Per[B].AgeD := 5; Per[C].AgeD := 3;
+  { les parents de Martin, decedes : l'arbre de Lea montre trois generations }
+  D := NewPerson('G'#130'rard', 'Lavoie', 1, AG_AINE, 0, 4, 0, 3, 11, 1, 11, 0, 4, A_FAMILLE);
+  E := NewPerson('Monique', 'Lavoie', 0, AG_AINE, 0, 5, 2, 0, 3, 0, 10, 2, 7, A_FAMILLE);
+  If (D >= 0) And (E >= 0) Then
+  Begin
+    Marry(D, E);
+    Per[D].Alive := 0; Per[E].Alive := 0; PX[D].Died := -3; PX[E].Died := -1; PX[D].Cause := DC_OLD; PX[E].Cause := DC_OLD;
+    Per[E].Spouse := -1;
+    Per[A].Mother := E; Per[A].Father := D;
+    PX[D].EyeA := 3; PX[D].EyeB := 3; PX[E].EyeA := 0; PX[E].EyeB := 3;
+    PX[A].EyeA := 3; PX[A].EyeB := 3;
+    SetRel(A, D, 40, 70); SetRel(A, E, 45, 75);
+  End;
   { famille Tremblay-Nguyen }
   F := NewFam('Tremblay-Nguyen', 1, 12300);
   D := NewPerson('Julien', 'Tremblay', 1, AG_ADULTE, 1, 0, 0, 0, 0, 0, 1, 0, 0, A_POPULAR);
@@ -3916,6 +4184,7 @@ Const
   IC_PIZZA = 25; IC_WRENCH = 26; IC_BRAIN = 27; IC_CHEF = 28; IC_DUMBBELL = 29; IC_PALETTE = 30; IC_SPARK = 31;
   IC_MAIL = 32; IC_PHONE = 33; IC_MUSIC = 34; IC_CLOUD = 35; IC_ANGRY = 36; IC_LAUGH = 37; IC_SCHOOL = 38;
   IC_SLEEP = 39; IC_GIFT = 40; IC_CHESS = 41; IC_SCOPE = 42; IC_MIRROR = 43; IC_TRASH = 44; IC_PLATE = 45;
+  IC_RING = 46; IC_BABY = 47; IC_CAKE = 48; IC_FIRE = 49; IC_BUS = 50; IC_GRAVE = 51; IC_BOTTLE = 52; IC_COAT = 53;
   NeedIcon : Array[0..NNEED - 1] Of LongInt = (IC_FOOD, IC_SEAT, IC_WC, IC_BED, IC_SHOWER, IC_FUN, IC_SOCIAL, IC_ENVIR);
   SkillIcon : Array[0..NSKILL - 1] Of LongInt = (IC_CHEF, IC_WRENCH, IC_SOCIAL, IC_DUMBBELL, IC_BRAIN, IC_PALETTE,
     IC_SPARK);
@@ -4025,6 +4294,9 @@ End;
 
 Procedure GainSkill(A, P, S, N : LongInt); Forward;
 
+Procedure AspHour(P : LongInt); Forward;
+Procedure CrisisMinute(A : LongInt); Forward;
+
 Procedure MajBesoins(A : LongInt);
 Var P, K, D, M, Tg, Ix, R : LongInt; Sleeping : Boolean;
 Begin
@@ -4043,6 +4315,8 @@ Begin
       N_DIVERT : D := D * (10 + Per[P].Pers[P_JOUEUR] - 5) Div 10;
       N_ENERGIE : D := D * (12 + Per[P].Pers[P_ACTIF] - 5) Div 12;
     End;
+    If (PX[P].Preg <> 0) And ((K = N_FAIM) Or (K = N_VESSIE)) Then D := D * 3 Div 2;
+    If (PX[P].Preg <> 0) And (K = N_ENERGIE) Then D := D * 4 Div 3;
     If Sleeping And ((K = N_FAIM) Or (K = N_VESSIE)) Then D := D Div 2;
     If Sleeping And ((K = N_ENERGIE) Or (K = N_SOCIAL) Or (K = N_DIVERT)) Then D := 0;
     { assis : le confort ne baisse pas }
@@ -4070,12 +4344,9 @@ Begin
     If Per[P].Need[N_ENVIR] < Tg Then Per[P].Need[N_ENVIR] := MinI(Tg, Per[P].Need[N_ENVIR] + 33)
     Else Per[P].Need[N_ENVIR] := MaxI(Tg, Per[P].Need[N_ENVIR] - 33);
   End;
-  { la jauge d'aspiration suit lentement l'humeur (phase 2 : desirs) }
-  If Minute Mod 10 = 0 Then
-  Begin
-    D := Mood(P);
-    If Per[P].AspMeter < D Then Inc(Per[P].AspMeter) Else If Per[P].AspMeter > D Then Dec(Per[P].AspMeter);
-  End;
+  { la jauge d'aspiration suit l'humeur, desirs a seuil, crise (Partie 10b) }
+  If M = 0 Then AspHour(P);
+  If PX[P].Crisis <> 0 Then CrisisMinute(A);
 End;
 
 { ==================================================================== }
@@ -4094,20 +4365,27 @@ Const
   { places dans les objets (wu locales) : x, y, hauteur, direction
     regardee (0 +x, 1 +y, 2 -x, 3 -y), couche (1 le long de y tete en -y,
     2 le long de x tete en -x) }
-  UseX : Array[0..NOBJ - 1] Of LongInt = (8, 8, 8, 8, 8, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 16, 8, 8, 8, 8, 8, 8, 8,
-    5, 16, 8, 8, 16, 8, 8, 8, 16, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8);
-  UseY : Array[0..NOBJ - 1] Of LongInt = (8, 9, 9, 9, 19, 19, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 12, 8, 8, 8,
-    8, 12, 8, 8, 8, 8, 8, 8, 16, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8);
-  UseZ : Array[0..NOBJ - 1] Of LongInt = (0, 7, 7, 7, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 4, 0, 0, 0, 7, 0, 0, 0,
-    7, 6, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  UseD : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 1, 1, 1,
-    0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
-  UseLie : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  Use2X : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 24, 0, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-  Use2D : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+  UseX : Array[0..NOBJ - 1] Of LongInt = (8, 8, 8, 8, 8, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 16, 8, 8, 8,
+    8, 8, 8, 8, 5, 16, 8, 8, 16, 8, 8, 8, 16, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8);
+  UseY : Array[0..NOBJ - 1] Of LongInt = (8, 9, 9, 9, 19, 19, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+    12, 8, 8, 8, 8, 12, 8, 8, 8, 8, 8, 8, 16, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8);
+  UseZ : Array[0..NOBJ - 1] Of LongInt = (0, 7, 7, 7, 10, 10, 7, 0, 0, 0, 0, 0, 0, 0, 6, 0, 4, 0, 0, 0,
+    7, 0, 0, 0, 7, 6, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  UseD : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    3, 1, 1, 1, 0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+  UseLie : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  Use2X : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 24, 0, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  Use2D : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 
 Var
   WorkCarFor, CarSt, CarX, CarWait, CarKind, CarStopX, CarRet : LongInt;
@@ -4436,6 +4714,403 @@ Begin
   Act[A].Bub := Kd; Act[A].BubI1 := I1; Act[A].BubI2 := I2; Act[A].BubT := Tm; Act[A].BubGood := Good;
 End;
 
+{ ==================================================================== }
+{ Partie 10b : aspirations, desirs et craintes (phase 2a)              }
+{ ==================================================================== }
+{ Chaque Viveo (a partir de l'enfance) a quatre desirs et trois craintes
+  actifs, tires d'une table de 40 desirs et 18 craintes selon l'age,
+  l'aspiration (poids fort), la personnalite et les souvenirs (un
+  premier baiser donne envie de se marier, un renvoi fait craindre de
+  perdre son emploi...). Les evenements du jeu appellent AspEvent : un
+  desir realise rapporte ses points d'aspiration et fait monter la jauge,
+  une crainte realisee en retire ; le desir (ou la crainte) est aussitot
+  remplace, et chaque matin un desir et une crainte se renouvellent. La
+  jauge (0..100) suit aussi lentement l'humeur ; ses niveaux : Platine,
+  Or, Vert, Rouge et, tout en bas, Crise. Une jauge au plus bas pendant
+  douze heures declenche une crise d'aspiration : le Viveo erre, abattu,
+  pendant quatre heures (sans violence), puis se reprend. }
+
+Const
+  EV_WED = 1; EV_BABY = 2; EV_FRIEND = 3; EV_SKILL = 4; EV_LOVE = 5; EV_KISS = 6; EV_ENGAGE = 7; EV_PROMO = 8;
+  EV_JOB = 9; EV_SKMAX = 10; EV_STARS = 11; EV_READ = 12; EV_CHESS = 13; EV_MONEY = 14; EV_BUY = 15; EV_SELLART = 16;
+  EV_BESTFR = 17; EV_FRIENDS3 = 18; EV_INVITE = 19; EV_TALK = 20; EV_JOKE = 21; EV_GIFT = 22; EV_FLIRT = 23;
+  EV_HOLD = 24; EV_TWALK = 25; EV_FEED = 26; EV_KIDBDAY = 27; EV_GRANDKID = 28; EV_APLUS = 29; EV_HOMEW = 30;
+  EV_BDAY = 31; EV_PLAYPC = 32; EV_PIANO = 33; EV_WORKOUT = 34; EV_BILLS = 35; EV_MEAL = 36; EV_MOVEIN = 37;
+  EV_ADOPT = 38; EV_PAINT = 39;
+  EV_DIVORCE = 50; EV_FIRED = 51; EV_FIRE = 52; EV_BREAKUP = 53; EV_REFUSED = 54; EV_ENEMY = 55; EV_LOSEFIGHT = 56;
+  EV_DEATH = 57; EV_FAINT = 58; EV_ACCIDENT = 59; EV_BADGRADE = 60; EV_DEMOTE = 61; EV_BROKE = 62;
+  EV_BILLSLATE = 63; EV_JEALOUS = 64; EV_MISSED = 65; EV_BURGLAR = 66; EV_SOCWORK = 67;
+  { ages : bit de l'age (2 enfant, 3 ado, 4 adulte, 5 aine) }
+  AGC = 4; AGT = 8; AGA = 16; AGO = 32; AGALL = 60;
+  { aspirations : bit de l'aspiration (famille 1, fortune 2, savoir 4,
+    popularite 8, amour 16, grandir 32) }
+  NWANT = 41; NFEAR = 19;
+  WantName : Array[0..NWANT - 1] Of String[30] = ('', 'Se marier', 'Avoir un enfant', 'Se faire un ami',
+    'Apprendre '#133' cuisiner', 'Tomber amoureux', 'Embrasser quelqu''un', 'Se fiancer', 'Obtenir une promotion',
+    'Trouver un emploi', 'Gagner une comp'#130'tence', 'Ma'#140'triser une comp'#130'tence', 'Observer les '#130'toiles',
+    'Lire un livre', 'Jouer aux '#130'checs', 'Avoir 20 000 V$', 'Acheter un objet neuf', 'Vendre une toile',
+    'Devenir meilleurs amis', 'Avoir trois amis', 'Inviter quelqu''un', 'Discuter avec un ami',
+    'Raconter une blague', 'Offrir un cadeau', 'Flirter', 'Tenir la main', 'Apprendre '#133' marcher '#133' un bambin',
+    'Donner le biberon', 'F'#136'ter l''anniversaire d''un enfant', 'Avoir un petit-enfant', 'Obtenir A+ au bulletin',
+    'Faire ses devoirs', 'Grandir', 'Jouer '#133' l''ordinateur', 'Jouer du piano', 'Faire de l''exercice',
+    'Payer les factures', 'Pr'#130'parer un bon repas', 'Emm'#130'nager avec l'''#136'tre aim'#130, 'Adopter un enfant',
+    'Peindre une toile');
+  WantPts : Array[0..NWANT - 1] Of LongInt = (0, 5000, 8000, 1000, 500, 2000, 1500, 3000, 2500, 1500, 1000, 6000, 500,
+    300, 400, 3000, 600, 800, 2500, 3000, 700, 300, 300, 600, 500, 600, 1500, 800, 2000, 6000, 2000, 500, 1500, 300,
+    400, 400, 300, 500, 3000, 6000, 400);
+  WantIcon : Array[0..NWANT - 1] Of LongInt = (0, IC_RING, IC_BABY, IC_SOCIAL, IC_CHEF, IC_HEART, IC_HEART, IC_RING,
+    IC_STAR, IC_CAR, IC_BRAIN, IC_STAR, IC_SCOPE, IC_BOOK, IC_CHESS, IC_MONEY, IC_HOUSE, IC_PALETTE, IC_STAR, IC_SOCIAL,
+    IC_PHONE, IC_SOCIAL, IC_LAUGH, IC_GIFT, IC_HEART, IC_HEART, IC_BABY, IC_BOTTLE, IC_CAKE, IC_BABY, IC_SCHOOL, IC_BOOK,
+    IC_CAKE, IC_TV, IC_MUSIC, IC_DUMBBELL, IC_MAIL, IC_FOOD, IC_HOUSE, IC_BABY, IC_PALETTE);
+  WantAge : Array[0..NWANT - 1] Of LongInt = (0, AGA + AGO, AGA, AGALL, AGT + AGA + AGO, AGT + AGA + AGO,
+    AGT + AGA + AGO, AGA + AGO, AGA, AGA, AGALL, AGT + AGA + AGO, AGALL, AGALL, AGALL, AGA + AGO, AGT + AGA + AGO,
+    AGT + AGA + AGO, AGALL, AGT + AGA + AGO, AGT + AGA + AGO, AGALL, AGALL, AGT + AGA + AGO, AGT + AGA + AGO,
+    AGT + AGA + AGO, AGT + AGA + AGO, AGT + AGA + AGO, AGA + AGO, AGA + AGO, AGC + AGT, AGC + AGT, AGC + AGT, AGC + AGT,
+    AGALL, AGT + AGA, AGA + AGO, AGT + AGA + AGO, AGA + AGO, AGA + AGO, AGALL);
+  WantAsp : Array[0..NWANT - 1] Of LongInt = (0, 17, 1, 63, 1, 16, 24, 17, 2, 2, 4, 4, 4, 36, 4, 2, 2, 2, 8, 8, 8, 8,
+    40, 24, 16, 16, 1, 1, 1, 1, 32, 32, 32, 32, 4, 24, 2, 1, 16, 1, 36);
+  WantEv : Array[0..NWANT - 1] Of LongInt = (0, EV_WED, EV_BABY, EV_FRIEND, EV_SKILL, EV_LOVE, EV_KISS, EV_ENGAGE,
+    EV_PROMO, EV_JOB, EV_SKILL, EV_SKMAX, EV_STARS, EV_READ, EV_CHESS, EV_MONEY, EV_BUY, EV_SELLART, EV_BESTFR,
+    EV_FRIENDS3, EV_INVITE, EV_TALK, EV_JOKE, EV_GIFT, EV_FLIRT, EV_HOLD, EV_TWALK, EV_FEED, EV_KIDBDAY, EV_GRANDKID,
+    EV_APLUS, EV_HOMEW, EV_BDAY, EV_PLAYPC, EV_PIANO, EV_WORKOUT, EV_BILLS, EV_MEAL, EV_MOVEIN, EV_ADOPT, EV_PAINT);
+  FearName : Array[0..NFEAR - 1] Of String[30] = ('', 'Divorcer', 'Perdre son emploi', 'Subir un incendie', 'Rompre',
+    'Essuyer un refus', 'Se faire un ennemi', 'Perdre une bagarre', 'Perdre un proche', 'S'''#130'vanouir de fatigue',
+    'Avoir un petit accident', 'Avoir un mauvais bulletin', #144'tre r'#130'trograd'#130, 'Une panne d''appareil',
+    'Des factures en retard', 'Voir l'''#136'tre aim'#130' flirter', 'Rater le covoiturage', 'Subir un cambriolage',
+    'Qu''on emm'#138'ne un enfant');
+  FearPts : Array[0..NFEAR - 1] Of LongInt = (0, 5000, 3000, 2000, 3000, 800, 1000, 1500, 4000, 1000, 800, 2000, 2500,
+    500, 1500, 2500, 800, 2000, 6000);
+  FearIcon : Array[0..NFEAR - 1] Of LongInt = (0, IC_RING, IC_CAR, IC_FIRE, IC_HEART, IC_ANGRY, IC_ANGRY, IC_SKULL,
+    IC_GRAVE, IC_SLEEP, IC_WC, IC_SCHOOL, IC_STAR, IC_WRENCH, IC_MAIL, IC_HEART, IC_CAR, IC_HOUSE, IC_BABY);
+  FearAge : Array[0..NFEAR - 1] Of LongInt = (0, AGA + AGO, AGA, AGALL, AGT + AGA + AGO, AGALL, AGALL, AGT + AGA,
+    AGALL, AGT + AGA + AGO, AGALL, AGC + AGT, AGA, AGA + AGO, AGA + AGO, AGT + AGA + AGO, AGC + AGT + AGA, AGA + AGO,
+    AGA + AGO);
+  FearEv : Array[0..NFEAR - 1] Of LongInt = (0, EV_DIVORCE, EV_FIRED, EV_FIRE, EV_BREAKUP, EV_REFUSED, EV_ENEMY,
+    EV_LOSEFIGHT, EV_DEATH, EV_FAINT, EV_ACCIDENT, EV_BADGRADE, EV_DEMOTE, EV_BROKE, EV_BILLSLATE, EV_JEALOUS,
+    EV_MISSED, EV_BURGLAR, EV_SOCWORK);
+  AspLvName : Array[0..4] Of String[8] = ('Crise', 'Rouge', 'Vert', 'Or', 'Platine');
+
+Function AspLevel(P : LongInt) : LongInt;
+Var M : LongInt;
+Begin
+  M := Per[P].AspMeter;
+  If PX[P].Crisis <> 0 Then AspLevel := 0
+  Else If M >= 85 Then AspLevel := 4 Else If M >= 65 Then AspLevel := 3 Else If M >= 40 Then AspLevel := 2
+  Else If M >= 12 Then AspLevel := 1 Else AspLevel := 0;
+End;
+
+{ le Viveo a-t-il un enfant (vivant) ? un enfant adulte ? }
+Function HasChild(P, MinSt : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  HasChild := False;
+  For K := 0 To MAXP - 1 Do
+    If IsParentOf(P, K) And (Per[K].Alive <> 0) And (Per[K].Stage >= MinSt) Then HasChild := True;
+End;
+
+{ un Viveo de cet age est-il dans la famille ? }
+Function FamHasStage(F, St : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  FamHasStage := False;
+  For K := 0 To MAXP - 1 Do
+    If (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (Per[K].Fam = F) And (Per[K].Stage = St) Then FamHasStage := True;
+End;
+
+Function InLove(P : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  InLove := False;
+  For K := 0 To MAXP - 1 Do
+    If (K <> P) And (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (LoveOf(P, K) >= LV_LOVE) And (LoveOf(P, K) <= LV_MARRIED) Then
+      InLove := True;
+End;
+
+Function LoveOutside(P : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  LoveOutside := False;
+  For K := 0 To MAXP - 1 Do
+    If (K <> P) And (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (Per[K].Fam <> Per[P].Fam) And
+       (LoveOf(P, K) >= LV_LOVE) And (LoveOf(P, K) <= LV_MARRIED) Then LoveOutside := True;
+End;
+
+{ ce desir a-t-il un sens pour ce Viveo maintenant ? }
+Function WantOk(P, W : LongInt) : Boolean;
+Var St, K : LongInt;
+Begin
+  WantOk := False;
+  St := Per[P].Stage;
+  If (W <= 0) Or (W >= NWANT) Or (St < AG_ENFANT) Then Exit;
+  If (WantAge[W] And (1 Shl St)) = 0 Then Exit;
+  For K := 0 To 3 Do If Per[P].Wants[K] = W Then Exit;
+  Case WantEv[W] Of
+    EV_WED : If (Per[P].Spouse >= 0) Then Exit;
+    EV_ENGAGE : If (Per[P].Spouse >= 0) Or Not InLove(P) Then Exit;
+    EV_BABY : If (St <> AG_ADULTE) Or (Per[P].Spouse < 0) And Not InLove(P) Then Exit;
+    EV_PROMO : If (Per[P].Career >= CA_ECOLE) Then Exit;
+    EV_JOB : If (Per[P].Career < CA_ECOLE) Then Exit;
+    EV_LOVE : If InLove(P) Then Exit;
+    EV_FLIRT, EV_HOLD, EV_KISS : If (St >= AG_ADULTE) And (Per[P].Spouse < 0) And Not InLove(P) And (W <> 6) Then Exit;
+    EV_TWALK : If (Per[P].Fam < 0) Or Not FamHasStage(Per[P].Fam, AG_BAMBIN) Then Exit;
+    EV_FEED : If (Per[P].Fam < 0) Or Not FamHasStage(Per[P].Fam, AG_BEBE) Then Exit;
+    EV_KIDBDAY : If Not HasChild(P, AG_BEBE) Then Exit;
+    EV_GRANDKID : If Not HasChild(P, AG_ADULTE) Then Exit;
+    EV_MONEY : If (Per[P].Fam < 0) Or (Fam[Per[P].Fam].Funds >= 20000) Then Exit;
+    EV_MOVEIN : If Not LoveOutside(P) Then Exit;
+    EV_SKILL : If (W = 4) And (Per[P].Skill[SK_CUISINE] >= 10) Then Exit;
+    EV_APLUS : If PX[P].Bulletin = 5 Then Exit;
+  End;
+  WantOk := True;
+End;
+
+Function FearOk(P, W : LongInt) : Boolean;
+Var St, K : LongInt;
+Begin
+  FearOk := False;
+  St := Per[P].Stage;
+  If (W <= 0) Or (W >= NFEAR) Or (St < AG_ENFANT) Then Exit;
+  If (FearAge[W] And (1 Shl St)) = 0 Then Exit;
+  For K := 0 To 2 Do If Per[P].Fears[K] = W Then Exit;
+  Case FearEv[W] Of
+    EV_DIVORCE : If Per[P].Spouse < 0 Then Exit;
+    EV_FIRED, EV_DEMOTE : If Per[P].Career >= CA_ECOLE Then Exit;
+    EV_MISSED : If Per[P].Career >= NCAR Then Exit;
+    EV_BREAKUP, EV_JEALOUS : If Not InLove(P) Then Exit;
+    EV_SOCWORK : If Not HasChild(P, AG_BEBE) Then Exit;
+  End;
+  FearOk := True;
+End;
+
+{ poids d'un desir : aspiration, personnalite, souvenirs }
+Function WantWeight(P, W : LongInt) : LongInt;
+Var G, E : LongInt;
+Begin
+  G := 3;
+  If (WantAsp[W] And (1 Shl (Per[P].Asp Mod NASP))) <> 0 Then G := G + 9;
+  E := WantEv[W];
+  If (E = EV_FRIEND) Or (E = EV_BESTFR) Or (E = EV_FRIENDS3) Or (E = EV_INVITE) Or (E = EV_TALK) Then
+    G := G + (Per[P].Pers[P_EXTRA] - 5) Div 2;
+  If (E = EV_JOKE) Or (E = EV_PLAYPC) Then G := G + (Per[P].Pers[P_JOUEUR] - 5) Div 2;
+  If (E = EV_READ) Or (E = EV_CHESS) Or (E = EV_SKILL) Then G := G + (5 - Per[P].Pers[P_JOUEUR]) Div 2;
+  If E = EV_WORKOUT Then G := G + (Per[P].Pers[P_ACTIF] - 5) Div 2;
+  If (E = EV_GIFT) Or (E = EV_FEED) Then G := G + (Per[P].Pers[P_GENTIL] - 5) Div 2;
+  If (E = EV_BILLS) Or (E = EV_MEAL) Then G := G + (Per[P].Pers[P_SOIGNEUX] - 5) Div 2;
+  { souvenirs }
+  If ((E = EV_WED) Or (E = EV_ENGAGE)) And HasMemory(P, ME_KISS) Then G := G + 6;
+  If (E = EV_BABY) And HasMemory(P, ME_WED) Then G := G + 5;
+  If (E = EV_PROMO) And HasMemory(P, ME_PROMO) Then G := G + 2;
+  If (E = EV_JOB) And HasMemory(P, ME_FIRED) Then G := G + 6;
+  If G < 1 Then G := 1;
+  WantWeight := G;
+End;
+
+Function FearWeight(P, W : LongInt) : LongInt;
+Var G, E : LongInt;
+Begin
+  G := 4;
+  E := FearEv[W];
+  If (E = EV_FIRE) And HasMemory(P, ME_FIRE) Then G := G + 10;
+  If (E = EV_FIRED) And HasMemory(P, ME_FIRED) Then G := G + 10;
+  If (E = EV_DIVORCE) And HasMemory(P, ME_DIVORCE) Then G := G + 8;
+  If (E = EV_DEATH) And HasMemory(P, ME_DEATH) Then G := G + 8;
+  If (E = EV_ENEMY) And HasMemory(P, ME_ENEMY) Then G := G + 6;
+  If (E = EV_BREAKUP) And HasMemory(P, ME_BREAK) Then G := G + 8;
+  If (E = EV_BURGLAR) And HasMemory(P, ME_BURGLAR) Then G := G + 10;
+  If (E = EV_REFUSED) Then G := G + (5 - Per[P].Pers[P_EXTRA]);
+  If (E = EV_BILLSLATE) Then G := G + (Per[P].Pers[P_SOIGNEUX] - 5) Div 2;
+  If (E = EV_DIVORCE) Or (E = EV_JEALOUS) Then If (Per[P].Asp Mod NASP = A_AMOUR) Or (Per[P].Asp Mod NASP = A_FAMILLE) Then G := G + 5;
+  If (E = EV_FIRED) Or (E = EV_DEMOTE) Then If Per[P].Asp Mod NASP = A_FORTUNE Then G := G + 5;
+  If G < 1 Then G := 1;
+  FearWeight := G;
+End;
+
+Procedure PickWant(P, Slot : LongInt);
+Var W, S, R : LongInt;
+Begin
+  Per[P].Wants[Slot] := 0;
+  S := 0;
+  For W := 1 To NWANT - 1 Do If WantOk(P, W) Then S := S + WantWeight(P, W);
+  If S <= 0 Then Exit;
+  R := Rnd(S);
+  For W := 1 To NWANT - 1 Do
+    If WantOk(P, W) Then
+    Begin
+      R := R - WantWeight(P, W);
+      If R < 0 Then Begin Per[P].Wants[Slot] := W; Exit; End;
+    End;
+End;
+
+Procedure PickFear(P, Slot : LongInt);
+Var W, S, R : LongInt;
+Begin
+  Per[P].Fears[Slot] := 0;
+  S := 0;
+  For W := 1 To NFEAR - 1 Do If FearOk(P, W) Then S := S + FearWeight(P, W);
+  If S <= 0 Then Exit;
+  R := Rnd(S);
+  For W := 1 To NFEAR - 1 Do
+    If FearOk(P, W) Then
+    Begin
+      R := R - FearWeight(P, W);
+      If R < 0 Then Begin Per[P].Fears[Slot] := W; Exit; End;
+    End;
+End;
+
+{ tout renouveler (nouvel age, nouveau Viveo) ou seulement les cases vides
+  et celles qui n'ont plus de sens }
+Procedure RefreshAsp(P : LongInt; Full : Boolean);
+Var K, W : LongInt;
+Begin
+  If (P < 0) Or (Per[P].Used = 0) Then Exit;
+  If Per[P].Stage < AG_ENFANT Then
+  Begin
+    For K := 0 To 3 Do Per[P].Wants[K] := 0;
+    For K := 0 To 2 Do Per[P].Fears[K] := 0;
+    Exit;
+  End;
+  For K := 0 To 3 Do
+  Begin
+    W := Per[P].Wants[K];
+    If Full Or (W = 0) Or (W >= NWANT) Then PickWant(P, K)
+    Else
+    Begin
+      Per[P].Wants[K] := 0;
+      If WantOk(P, W) Then Per[P].Wants[K] := W Else PickWant(P, K);
+    End;
+  End;
+  For K := 0 To 2 Do
+  Begin
+    W := Per[P].Fears[K];
+    If Full Or (W = 0) Or (W >= NFEAR) Then PickFear(P, K)
+    Else
+    Begin
+      Per[P].Fears[K] := 0;
+      If FearOk(P, W) Then Per[P].Fears[K] := W Else PickFear(P, K);
+    End;
+  End;
+End;
+
+Procedure AspMeterAdd(P, D : LongInt);
+Begin
+  Per[P].AspMeter := Clamp(Per[P].AspMeter + D, 0, 100);
+  If Per[P].AspMeter > 12 Then PX[P].LowMin := 0;
+End;
+
+{ un evenement est arrive a P : desirs et craintes ; Arg : precision
+  (competence pour EV_SKILL) }
+Procedure AspEvent(P, Ev, Arg : LongInt);
+Var K, W, A, Pts : LongInt; Hit : Boolean;
+Begin
+  If (P < 0) Or (P >= MAXP) Then Exit;
+  If (Per[P].Used = 0) Or (Per[P].Alive = 0) Or (Per[P].Stage < AG_ENFANT) Then Exit;
+  A := ActOf(P);
+  For K := 0 To 3 Do
+  Begin
+    W := Per[P].Wants[K];
+    If (W <= 0) Or (W >= NWANT) Then Continue;
+    Hit := WantEv[W] = Ev;
+    If Hit And (Ev = EV_SKILL) And (W = 4) And (Arg <> SK_CUISINE) Then Hit := False;
+    If Hit Then
+    Begin
+      Pts := WantPts[W];
+      Per[P].AspPts := Per[P].AspPts + Pts;
+      AspMeterAdd(P, MaxI(3, Pts Div 250));
+      If A >= 0 Then
+      Begin
+        FloatText(A, '+' + NStr(Pts) + ' asp.', C_GREEN);
+        Bubble(A, 2, WantIcon[W], IC_STAR, 90, 1);
+      End;
+      If (CurFam >= 0) And (Per[P].Fam = CurFam) Then
+        PostNote('D'#130'sir r'#130'alis'#130' : ' + Per[P].First + ' - ' + WantName[W] + ' (+' + NStr(Pts) + ').', C_GREEN);
+      PlaySnd(SN_HAPPY);
+      If PX[P].Crisis <> 0 Then Begin PX[P].Crisis := 0; PX[P].CrisT := 0; End;
+      Per[P].Wants[K] := 0;
+      PickWant(P, K);
+      Exit;
+    End;
+  End;
+  For K := 0 To 2 Do
+  Begin
+    W := Per[P].Fears[K];
+    If (W <= 0) Or (W >= NFEAR) Then Continue;
+    If FearEv[W] = Ev Then
+    Begin
+      Pts := FearPts[W];
+      Per[P].AspPts := MaxI(0, Per[P].AspPts - Pts);
+      AspMeterAdd(P, -MaxI(3, Pts Div 250));
+      If A >= 0 Then
+      Begin
+        FloatText(A, '-' + NStr(Pts) + ' asp.', C_RED);
+        Bubble(A, 1, FearIcon[W], IC_ANGRY, 90, 0);
+      End;
+      If (CurFam >= 0) And (Per[P].Fam = CurFam) Then
+        PostNote('Crainte r'#130'alis'#130'e : ' + Per[P].First + ' - ' + FearName[W] + ' (-' + NStr(Pts) + ').', C_RED);
+      Per[P].Fears[K] := 0;
+      PickFear(P, K);
+      Exit;
+    End;
+  End;
+End;
+
+{ tous les Viveos d'une famille (achat, factures...) }
+Procedure AspEventFam(F, Ev : LongInt);
+Var K : LongInt;
+Begin
+  If F < 0 Then Exit;
+  For K := 0 To MAXP - 1 Do
+    If (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (Per[K].Fam = F) Then AspEvent(K, Ev, -1);
+End;
+
+{ chaque heure : la jauge suit l'humeur, desirs de seuil, crise }
+Procedure AspHour(P : LongInt);
+Var M, T, A, K, N : LongInt;
+Begin
+  If (Per[P].Stage < AG_ENFANT) Or (Per[P].Alive = 0) Then Exit;
+  M := Mood(P);
+  T := Clamp(M - 20, 5, 75);
+  If Per[P].AspMeter < T Then AspMeterAdd(P, 1) Else If Per[P].AspMeter > T + 2 Then AspMeterAdd(P, -1);
+  { desirs a seuil : argent, nombre d'amis }
+  If (Per[P].Fam >= 0) And (Fam[Per[P].Fam].Funds >= 20000) Then AspEvent(P, EV_MONEY, -1);
+  N := 0;
+  For K := 0 To MAXP - 1 Do
+    If (K <> P) And (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (RelL[P, K] >= 50) Then Inc(N);
+  If N >= 3 Then AspEvent(P, EV_FRIENDS3, -1);
+  { crise d'aspiration }
+  A := ActOf(P);
+  If PX[P].Crisis = 0 Then
+  Begin
+    If Per[P].AspMeter <= 8 Then PX[P].LowMin := MinI(30000, PX[P].LowMin + 60) Else PX[P].LowMin := 0;
+    If PX[P].LowMin >= 12 * 60 Then
+    Begin
+      PX[P].Crisis := 1; PX[P].CrisT := 240; PX[P].LowMin := 0;
+      AddMemory(P, ME_CRISIS, -1);
+      If (CurFam >= 0) And (Per[P].Fam = CurFam) Then
+        PostNote(Per[P].First + ' traverse une crise d''aspiration : plus rien n''a de sens...', C_RED);
+      If A >= 0 Then Bubble(A, 1, IC_CLOUD, IC_QUEST, 150, 0);
+    End;
+  End;
+End;
+
+{ chaque minute pendant une crise : abattement visible, puis on se reprend }
+Procedure CrisisMinute(A : LongInt);
+Var P : LongInt;
+Begin
+  P := Act[A].P;
+  If (P < 0) Or (PX[P].Crisis = 0) Then Exit;
+  Dec(PX[P].CrisT);
+  If PX[P].CrisT <= 0 Then
+  Begin
+    PX[P].Crisis := 0; PX[P].CrisT := 0;
+    Per[P].AspMeter := 35;
+    RefreshAsp(P, True);
+    PostNote(Per[P].First + ' se reprend en main : de nouveaux d'#130'sirs l''attendent.', C_GREEN);
+    Bubble(A, 2, IC_SUN, IC_STAR, 90, 1);
+    Exit;
+  End;
+  If (Act[A].BubT <= 0) And (Rnd(6) = 0) Then Bubble(A, 1, IC_CLOUD, 0, 70, 0);
+End;
+
 { glissement vers une place (s'asseoir, se coucher, entrer) }
 Procedure SlideSet(A, X, Y, Z : LongInt);
 Begin
@@ -4624,17 +5299,26 @@ End;
 Function AgeOk(K, St : LongInt) : Boolean;
 Begin
   AgeOk := True;
-  If St <= AG_BAMBIN Then
+  If St = AG_BEBE Then Begin AgeOk := False; Exit; End;
+  If St = AG_BAMBIN Then
   Begin
-    AgeOk := False;
+    AgeOk := (K = IX_NAP) Or (K = IX_SLEEP) Or (K = IX_TV) Or (K = IX_IDLE) Or (K = IX_GOTO) Or (K = IX_TOILET) Or
+             (K = IX_GREET) Or (K = IX_TALK) Or (K = IX_JOKE) Or (K = IX_CAKE) Or (K = IX_GOODBYE) Or (K = IX_ADMIRE);
     Exit;
   End;
+  { reserve aux adultes ; les ados : flirter, tenir la main, s'occuper des petits }
+  If (St < AG_ADULTE) And ((K = IX_TRYBABY) Or (K = IX_WEDDING) Or (K = IX_PROPOSE) Or (K = IX_MOVEIN) Or
+     (K = IX_DIVORCE) Or (K = IX_ADOPT) Or (K = IX_KISS)) Then AgeOk := False;
+  If (St = AG_AINE) And (K = IX_TRYBABY) Then AgeOk := False;
+  If (St < AG_ADO) And ((K = IX_FLIRT) Or (K = IX_HOLD) Or (K = IX_BREAKUP) Or (K = IX_FEED) Or (K = IX_CHANGE) Or
+     (K = IX_ROCK) Or (K = IX_TWALK) Or (K = IX_TTALK) Or (K = IX_TPOTTY)) Then AgeOk := False;
+  If (K = IX_HOMEW) And (St <> AG_ENFANT) And (St <> AG_ADO) Then AgeOk := False;
   If St = AG_ENFANT Then
     If (K = IX_COOK) Or (K = IX_REPAIR) Or (K = IX_JOBPC) Or (K = IX_NEWS) Or (K = IX_KISS) Or (K = IX_BILLS) Or
        (K = IX_STCOOK) Or (K = IX_STMECA) Or (K = IX_PIZZA) Or (K = IX_WORK) Or (K = IX_FIGHT) Or (K = IX_BETRAY) Then
       AgeOk := False;
   If St = AG_ADO Then
-    If (K = IX_JOBPC) Or (K = IX_NEWS) Or (K = IX_WORK) Then AgeOk := False;
+    If K = IX_WORK Then AgeOk := False;
 End;
 
 { l'interaction entre-t-elle dans l'objet (s'asseoir, se coucher) ? }
@@ -4644,7 +5328,7 @@ Begin
   If (K = IX_REPAIR) Or (K = IX_CLEAN) Or (K = IX_ADMIRE) Then Exit;
   Case T Of
     OB_CHAIR, OB_ARMCH, OB_SOFA, OB_BENCH, OB_BED1, OB_BED2, OB_TOILET, OB_SHOWER, OB_BATH, OB_PC, OB_CHESS,
-    OB_PIANO : EntersObj := True;
+    OB_PIANO, OB_CRIB : EntersObj := True;
   End;
 End;
 
@@ -4688,6 +5372,26 @@ Begin
 End;
 
 Procedure StartWork(A : LongInt); Forward;
+Function IsViv(A : LongInt) : Boolean; Forward;
+Function IsBaby(P : LongInt) : Boolean; Forward;
+Function RomOk(A, B, K : LongInt) : Boolean; Forward;
+Function LoverOf(P : LongInt) : LongInt; Forward;
+Procedure Jealousy(A, Pa, Pb : LongInt); Forward;
+Procedure Wedding(Pa, Pb : LongInt); Forward;
+Procedure MoveInto(P, F : LongInt); Forward;
+Function NewFamFor(P : LongInt) : LongInt; Forward;
+Procedure ActorGone(P : LongInt); Forward;
+Procedure VisitLeave(A : LongInt); Forward;
+Function InviteGuest(P : LongInt) : LongInt; Forward;
+Procedure TryBabyDone(A : LongInt); Forward;
+Procedure AgeUp(P : LongInt; Cake : Boolean); Forward;
+Procedure Adopt(St : LongInt); Forward;
+Procedure LifeNewDay; Forward;
+Function WorkStartMin(C : LongInt) : LongInt; Forward;
+Function WorkCallMin(C : LongInt) : LongInt; Forward;
+Procedure Bulletin(P : LongInt); Forward;
+Procedure SocialWorkerTakes(P : LongInt); Forward;
+Function PtTitle(P : LongInt) : String; Forward;
 Procedure SocialStart(A : LongInt); Forward;
 Procedure SocialMinute(A : LongInt); Forward;
 Procedure SocialEnd(A : LongInt); Forward;
@@ -4701,6 +5405,25 @@ Begin
   If (K = IX_WORK) Or (K = IX_SCHOOL) Then Begin StartWork(A); Exit; End;
   If ATile(A) < 0 Then Begin Fail(A, 0); Exit; End;
   If (P >= 0) And Not AgeOk(K, Per[P].Stage) Then Begin Fail(A, IC_QUEST); Exit; End;
+  If ((K = IX_TRYBABY) Or (K = IX_WEDDING)) And (Tg < 0) Then
+  Begin
+    B := -1;
+    J := LoverOf(P);
+    If J >= 0 Then B := ActOf(J);
+    If (B >= 0) And ((Act[B].Away <> 0) Or (B = A)) Then B := -1;
+    If (K = IX_WEDDING) And (B >= 0) Then If LoveOf(P, J) <> LV_ENGAGED Then B := -1;
+    If (K = IX_TRYBABY) And (B >= 0) Then If Per[J].Stage < AG_ADULTE Then B := -1;
+    If B < 0 Then
+    Begin
+      If K = IX_WEDDING Then PostNote(Per[P].First + ' doit d''abord se fiancer, et l''autre doit '#136'tre l'#133'.', C_RED)
+      Else PostNote(Per[P].First + ' : l'''#136'tre aim'#130' doit '#136'tre sur le terrain.', C_RED);
+      Fail(A, IC_HEART);
+      Exit;
+    End;
+    Act[A].Partner := B;
+  End;
+  If (K = IX_HOMEW) And (P >= 0) And (PX[P].Homew = 0) Then Begin FloatText(A, 'Pas de devoirs', C_TEXT); Fail(A, 0); Exit; End;
+  If (K = IX_CAKE) And (P >= 0) And (Per[P].Stage >= AG_AINE) Then Begin Fail(A, IC_CAKE); Exit; End;
   Case K Of
     IX_GOTO :
       Begin
@@ -4780,6 +5503,47 @@ Begin
   Act[A].St := 1; Act[A].T := 0;
 End;
 
+{ actions a deux (bebe, mariage) : l'autre rejoint l'initiateur }
+Procedure PartnerJoin(A, K, O : LongInt);
+Var B, J, G, Tl : LongInt;
+Begin
+  If ((K <> IX_TRYBABY) And (K <> IX_WEDDING)) Or (Act[A].QT[0] >= 0) Then Exit;
+  B := Act[A].Partner;
+  If (B < 0) Or (B >= MAXACT) Or Not IsViv(B) Then Exit;
+  If (Act[B].NQ > 0) And (Act[B].QK[0] = K) Then Exit;
+  If Act[B].NQ > 0 Then Act[B].Cancel := 1;
+  If K = IX_TRYBABY Then QFront(B, IX_TRYBABY, O, A, 1)
+  Else
+  Begin
+    Tl := ATile(A);
+    QFront(B, IX_GOTO, -1, Tl, 1);
+    { les invites s'approchent de l'arche }
+    For J := 0 To MAXACT - 1 Do
+      If IsViv(J) And (J <> A) And (J <> B) And (Act[J].Away = 0) And (Act[J].NQ = 0) And (Per[Act[J].P].Stage > AG_BEBE) Then
+      Begin
+        G := FrontTile(CurLot, O, 0);
+        If G >= 0 Then Dummy := LongInt(QPush(J, IX_GOTO, -1, G, 1));
+      End;
+    PostNote('C'#130'r'#130'monie de mariage sous l''arche !', C_PINK);
+  End;
+End;
+
+{ l'initiateur attend que l'autre soit pret }
+Function PartnerWait(A : LongInt) : Boolean;
+Var B, K : LongInt;
+Begin
+  PartnerWait := False;
+  K := Act[A].QK[0];
+  If ((K <> IX_TRYBABY) And (K <> IX_WEDDING)) Or (Act[A].QT[0] >= 0) Then Exit;
+  If Act[A].T >= Act[A].Dur * 4 Then Exit;
+  B := Act[A].Partner;
+  If (B < 0) Or (B >= MAXACT) Or Not IsViv(B) Or (Act[B].Away <> 0) Then Exit;
+  If K = IX_TRYBABY Then
+    PartnerWait := (Act[B].NQ > 0) And (Act[B].QK[0] = IX_TRYBABY) And (Act[B].St < 3)
+  Else
+    PartnerWait := (AbsI(Act[B].X - Act[A].X) + AbsI(Act[B].Y - Act[A].Y) > 3 * QT) And (Act[B].NQ > 0);
+End;
+
 { approche : etape 2 }
 Procedure ApproachStep(A : LongInt);
 Var K, O, T, X, Y, Z, D : LongInt;
@@ -4811,6 +5575,7 @@ Begin
     FaceObj(A, O);
   Act[A].St := 3; Act[A].T := 0;
   Act[A].Dur := IxDur[EffK(A)];
+  PartnerJoin(A, K, O);
   If (K = IX_COOK) And (Act[A].Ok = 0) Then Act[A].Dur := 2;
   If (K = IX_DISHES) And (Act[A].Ok = 0) Then Act[A].Dur := 1;
   If (K = IX_EATPIZ) And (Act[A].Ok = 0) Then Act[A].Dur := 1;
@@ -5124,6 +5889,49 @@ Begin
         PlaySnd(SN_COIN);
       End
       Else Bubble(A, 1, IC_PALETTE, IC_QUEST, 60, 0);
+    IX_HOMEW :
+      If P >= 0 Then
+      Begin
+        PX[P].Homew := 0; Inc(PX[P].HwDays);
+        Per[P].Perf := Clamp(Per[P].Perf + 10, -100, 100);
+        FloatText(A, 'Devoirs faits', C_GREEN);
+        AspEvent(P, EV_HOMEW, -1);
+      End;
+    IX_CAKE :
+      Begin
+        Release(A);
+        DelObj(O);
+        AgeUp(P, True);
+      End;
+    IX_TRYBABY :
+      If Act[A].QT[0] < 0 Then
+      Begin
+        TryBabyDone(A);
+        J := Act[A].Partner;
+        If (J >= 0) And (J < MAXACT) And (Act[J].NQ > 0) And (Act[J].QK[0] = IX_TRYBABY) Then Act[J].Cancel := 1;
+      End;
+    IX_WEDDING :
+      Begin
+        J := Act[A].Partner;
+        If (J >= 0) And (J < MAXACT) And IsViv(J) And (AbsI(Act[J].X - Act[A].X) + AbsI(Act[J].Y - Act[A].Y) <= 4 * QT) Then
+        Begin
+          FaceTo(J, Act[A].X, Act[A].Y);
+          Act[J].Anim := AN_KISS; Act[A].Anim := AN_KISS;
+          Wedding(P, Act[J].P);
+        End
+        Else PostNote('Le mariage est remis : l''autre n''est pas venu sous l''arche.', C_RED);
+      End;
+    IX_INVITE :
+      If InviteGuest(P) < 0 Then PostNote('Personne n''est libre pour venir.', C_TEXT);
+    IX_ADOPT :
+      If (TestMode <> 0) Or (AutoMode <> 0) Then Adopt(AG_BEBE) Else Begin PendDlg := 3; PendP := P; End;
+    IX_MOURN :
+      If P >= 0 Then
+      Begin
+        If PX[P].Mourn > 0 Then Dec(PX[P].Mourn);
+        NeedAdd(P, N_SOCIAL, 1500);
+        Bubble(A, 1, IC_GRAVE, IC_HEART, 90, 1);
+      End;
     IX_NEWS, IX_JOBPC :
       Begin
         JobOfferA := A;
@@ -5190,9 +5998,10 @@ Begin
       Exit;
     End;
   End;
-  If Act[A].Kind <> AK_FAM Then Exit;
+  If Not IsViv(A) Then Exit;
   If Act[A].Away <> 0 Then Exit;
   P := Act[A].P;
+  If (P >= 0) And (Per[P].Stage = AG_BEBE) Then Exit;
   If Act[A].Anim = AN_FAINT Then
   Begin
     If (MinuteTicked <> 0) Then
@@ -5257,6 +6066,7 @@ Begin
           If (Act[A].Dur > 0) And (Act[A].T >= Act[A].Dur) Then
           Begin
             If (K = IX_SLEEP) And (P >= 0) And (Per[P].Need[N_ENERGIE] < 9500) Then
+            Else If PartnerWait(A) Then
             Else If (K = IX_TV) And (P >= 0) And (Per[P].Need[N_DIVERT] < 9000) And (Act[A].T < Act[A].Dur * 2) Then
             Else Begin Act[A].St := 4; Act[A].T2 := 0; End;
           End;
@@ -5305,12 +6115,16 @@ Begin
     IX_COMPL : S := S + 5;
     IX_GIFT : S := S + 25;
     IX_COMFORT : S := S + 10 - Mood(Pb) Div 4;
-    IX_KISS :
-      Begin
-        If (RelD[Pb, Pa] < 55) Or (RelL[Pb, Pa] < 35) Or Kin(Pa, Pb) Or (Per[Pa].Stage < AG_ADO) Or
-           (Per[Pb].Stage < AG_ADO) Or ((Per[Pa].Stage = AG_ADO) <> (Per[Pb].Stage = AG_ADO)) Then S := 0
-        Else S := S + 10;
-      End;
+    IX_KISS : If Not RomOk(Pa, Pb, K) Or (RelD[Pb, Pa] < 55) Or (RelL[Pb, Pa] < 35) Then S := 0 Else S := S + 10;
+    IX_FLIRT : If Not RomOk(Pa, Pb, K) Or (RelD[Pb, Pa] < 15) Then S := 0 Else S := S + 5;
+    IX_HOLD : If Not RomOk(Pa, Pb, K) Or (RelD[Pb, Pa] < 40) Or (LoveOf(Pa, Pb) < LV_CRUSH) Then S := 0 Else S := S + 15;
+    IX_PROPOSE :
+      If Not RomOk(Pa, Pb, K) Or (LoveOf(Pa, Pb) <> LV_LOVE) Or (RelL[Pb, Pa] < 55) Or (Per[Pb].Spouse >= 0) Or
+         (Per[Pa].Spouse >= 0) Then S := 0
+      Else S := S + 10 + (RelL[Pb, Pa] - 55);
+    IX_MOVEIN : If (Per[Pb].Fam = Per[Pa].Fam) Or (LoveOf(Pa, Pb) < LV_LOVE) Or (RelD[Pb, Pa] < 45) Then S := 0 Else S := S + 20;
+    IX_BREAKUP, IX_DIVORCE, IX_FEED, IX_CHANGE, IX_ROCK, IX_GOODBYE : S := 100;
+    IX_TWALK, IX_TTALK, IX_TPOTTY : S := 80 + (Mood(Pb) - 50) Div 2;
   End;
   If Negative(K) Then S := 100;
   AcceptChance := Clamp(S, 0, 100);
@@ -5341,14 +6155,21 @@ Begin
     Fail(A, IC_SLEEP);
     Exit;
   End;
-  If (K = IX_GIFT) And (Fam[CurFam].Funds < 50) Then Begin Fail(A, IC_MONEY); Exit; End;
+  If ((K = IX_GIFT) Or (K = IX_PROPOSE)) And (Fam[CurFam].Funds < 50) Then Begin Fail(A, IC_MONEY); Exit; End;
   If K = IX_GIFT Then
   Begin
     Fam[CurFam].Funds := Fam[CurFam].Funds - 50;
     Act[A].Hold := HO_GIFT;
   End;
+  If K = IX_PROPOSE Then
+  Begin
+    { la bague }
+    Fam[CurFam].Funds := Fam[CurFam].Funds - MinI(Fam[CurFam].Funds, 250);
+    Act[A].Hold := HO_GIFT;
+    FloatText(A, '-250 V$ (bague)', C_RED);
+  End;
   Act[Tg].Engaged := A + 1;
-  Act[Tg].Anim := AN_STAND;
+  If Per[Pb].Stage <> AG_BEBE Then Act[Tg].Anim := AN_STAND;
   FaceTo(A, Act[Tg].X, Act[Tg].Y);
   FaceTo(Tg, Act[A].X, Act[A].Y);
   Meet(Pa, Pb);
@@ -5391,6 +6212,16 @@ Begin
     IX_KISS : Begin Act[Tg].Anim := AN_KISS; Bubble(A, 2, IC_HEART, IC_HEART, 50, 1); End;
     IX_GIFT : Begin Act[Tg].Anim := AN_JOY; Bubble(Tg, 3, IC_GIFT, IC_HEART, 50, 1); Act[A].Hold := HO_NONE; End;
     IX_COMFORT : Begin Act[Tg].Anim := AN_SAD; Bubble(A, 3, IC_HEART, IC_SUN, 45, 1); End;
+    IX_FLIRT : Begin Act[Tg].Anim := AN_LAUGH; Bubble(A, 3, IC_HEART, IC_STAR, 45, 1); End;
+    IX_HOLD : Begin Act[Tg].Anim := AN_KISS; Act[A].Anim := AN_KISS; Bubble(Tg, 2, IC_HEART, 0, 45, 1); End;
+    IX_PROPOSE : Begin Act[Tg].Anim := AN_JOY; Bubble(A, 3, IC_RING, IC_HEART, 50, 1); End;
+    IX_MOVEIN : Begin Act[Tg].Anim := AN_TALK; Bubble(A, 3, IC_HOUSE, IC_HEART, 50, 1); End;
+    IX_BREAKUP, IX_DIVORCE : Begin Act[Tg].Anim := AN_SAD; Bubble(A, 3, IC_HEART, IC_ANGRY, 50, 0); End;
+    IX_FEED : Bubble(Tg, 2, IC_BOTTLE, 0, 45, 1);
+    IX_CHANGE : Bubble(Tg, 2, IC_BABY, IC_SPARK, 45, 1);
+    IX_ROCK : Bubble(Tg, 2, IC_SLEEP, IC_HEART, 45, 1);
+    IX_TWALK, IX_TTALK, IX_TPOTTY : Begin Act[Tg].Anim := AN_JOY; Bubble(A, 3, IC_BABY, IC_STAR, 45, 1); End;
+    IX_GOODBYE : Begin Act[Tg].Anim := AN_WAVE; Act[A].Anim := AN_WAVE; End;
   Else
     Begin
       Act[Tg].Anim := AN_TALK;
@@ -5400,6 +6231,7 @@ Begin
         If Act[A].T Mod 2 = 0 Then PlaySnd(VoiceSnd(Pa)) Else PlaySnd(VoiceSnd(Pb));
     End;
   End;
+  If Per[Pb].Stage = AG_BEBE Then Act[Tg].Anim := AN_LIE;
 End;
 
 Procedure RelAdd(Pa, Pb, D : LongInt);
@@ -5414,11 +6246,137 @@ Begin
   Begin
     If Not HasMemory(Pa, ME_FRIEND) Then AddMemory(Pa, ME_FRIEND, Pb);
     PostNote(Per[Pa].First + ' et ' + Per[Pb].First + ' sont maintenant amis.', C_GREEN);
+    AspEvent(Pa, EV_FRIEND, -1);
   End;
+  If (Old < 90) And (RelD[Pa, Pb] >= 90) And (RelL[Pa, Pb] >= 70) Then AspEvent(Pa, EV_BESTFR, -1);
   If (Old > -50) And (RelD[Pa, Pb] <= -50) Then
   Begin
     AddMemory(Pa, ME_ENEMY, Pb);
     PostNote(Per[Pa].First + ' consid'#138're ' + Per[Pb].First + ' comme un ennemi.', C_RED);
+    AspEvent(Pa, EV_ENEMY, -1);
+  End;
+End;
+
+{ effets des nouvelles interactions (amour, petits, visite) }
+Procedure SocialLove(A, Tg, K : LongInt);
+Var Pa, Pb, V : LongInt;
+Begin
+  Pa := Act[A].P; Pb := Act[Tg].P;
+  Case K Of
+    IX_TALK : AspEvent(Pa, EV_TALK, -1);
+    IX_JOKE : AspEvent(Pa, EV_JOKE, -1);
+    IX_GIFT : AspEvent(Pa, EV_GIFT, -1);
+    IX_KISS : Begin AspEvent(Pa, EV_KISS, -1); Jealousy(A, Pa, Pb); End;
+    IX_FLIRT :
+      Begin
+        If (LoveOf(Pa, Pb) = LV_NONE) And (RelD[Pa, Pb] >= 25) And (Rnd(3) = 0) Then SetLove(Pa, Pb, LV_CRUSH);
+        AspEvent(Pa, EV_FLIRT, -1);
+        Jealousy(A, Pa, Pb);
+      End;
+    IX_HOLD :
+      Begin
+        If (LoveOf(Pa, Pb) < LV_LOVE) And (RelD[Pa, Pb] >= 55) Then
+        Begin
+          SetLove(Pa, Pb, LV_LOVE);
+          If (Per[Pa].Sex = 0) And (Per[Pb].Sex = 0) Then PostNote(Per[Pa].First + ' et ' + Per[Pb].First + ' sont amoureuses.', C_PINK)
+          Else PostNote(Per[Pa].First + ' et ' + Per[Pb].First + ' sont amoureux.', C_PINK);
+          AspEvent(Pa, EV_LOVE, -1); AspEvent(Pb, EV_LOVE, -1);
+        End;
+        AspEvent(Pa, EV_HOLD, -1);
+        Jealousy(A, Pa, Pb);
+      End;
+    IX_PROPOSE :
+      Begin
+        SetLove(Pa, Pb, LV_ENGAGED);
+        AddMemory(Pa, ME_ENGAGE, Pb); AddMemory(Pb, ME_ENGAGE, Pa);
+        PostNote(Per[Pb].First + ' a dit oui ! ' + Per[Pa].First + ' et ' + Per[Pb].First + ' sont fianc'#130's.', C_PINK);
+        PlaySnd(SN_CHIME);
+        AspEvent(Pa, EV_ENGAGE, -1); AspEvent(Pb, EV_ENGAGE, -1);
+        Bubble(Tg, 2, IC_RING, IC_HEART, 120, 1);
+      End;
+    IX_MOVEIN :
+      If Per[Pb].Fam <> Per[Pa].Fam Then
+      Begin
+        If FamCount(Per[Pa].Fam) >= MAXACT - 4 Then PostNote('La maison est pleine.', C_RED)
+        Else
+        Begin
+          PostNote(Per[Pb].First + ' emm'#130'nage chez ' + Per[Pa].First + ' !', C_PINK);
+          MoveInto(Pb, Per[Pa].Fam);
+          AspEvent(Pa, EV_MOVEIN, -1); AspEvent(Pb, EV_MOVEIN, -1);
+        End;
+      End;
+    IX_FEED : Begin NeedAdd(Pb, N_FAIM, 6000); AspEvent(Pa, EV_FEED, -1); End;
+    IX_CHANGE : Begin NeedAdd(Pb, N_HYGIENE, 7000); Per[Pb].Need[N_VESSIE] := 10000; End;
+    IX_ROCK : Begin NeedAdd(Pb, N_SOCIAL, 4000); NeedAdd(Pb, N_CONFORT, 3000); NeedAdd(Pb, N_ENERGIE, 1500); End;
+    IX_TWALK, IX_TTALK, IX_TPOTTY :
+      Begin
+        V := 25 + Per[Pa].Skill[SK_CHARISME] * 2 + Rnd(10);
+        If K = IX_TWALK Then
+        Begin
+          If PX[Pb].Walk < 100 Then
+          Begin
+            PX[Pb].Walk := MinI(100, PX[Pb].Walk + V);
+            If PX[Pb].Walk >= 100 Then Begin PostNote(Per[Pb].First + ' sait maintenant marcher !', C_GREEN); AddMemory(Pb, ME_WALK, 0); End;
+          End;
+          AspEvent(Pa, EV_TWALK, -1);
+          ActSpeed(Tg);
+        End
+        Else If K = IX_TTALK Then
+        Begin
+          If PX[Pb].Talk < 100 Then
+          Begin
+            PX[Pb].Talk := MinI(100, PX[Pb].Talk + V);
+            If PX[Pb].Talk >= 100 Then Begin PostNote(Per[Pb].First + ' sait maintenant parler !', C_GREEN); AddMemory(Pb, ME_WALK, 1); End;
+          End;
+        End
+        Else If PX[Pb].Potty < 100 Then
+        Begin
+          PX[Pb].Potty := MinI(100, PX[Pb].Potty + V);
+          If PX[Pb].Potty >= 100 Then Begin PostNote(Per[Pb].First + ' est propre : plus de couches !', C_GREEN); AddMemory(Pb, ME_WALK, 2); End;
+        End;
+        FloatText(Tg, IStr(MaxI(PX[Pb].Walk, 0)) + '%', C_GREEN);
+        If K = IX_TTALK Then FloatText(Tg, IStr(PX[Pb].Talk) + '%', C_GREEN);
+        If K = IX_TPOTTY Then FloatText(Tg, IStr(PX[Pb].Potty) + '%', C_GREEN);
+      End;
+    IX_GOODBYE : If Act[Tg].Kind = AK_VISIT Then VisitLeave(Tg);
+  End;
+End;
+
+{ rompre, divorcer }
+Procedure SocialBreak(A, Tg, K : LongInt);
+Var Pa, Pb, F : LongInt;
+Begin
+  Pa := Act[A].P; Pb := Act[Tg].P;
+  RelAdd(Pa, Pb, IxRel[K] Div 2); RelAdd(Pb, Pa, IxRel[K]);
+  AddMemory(Pa, ME_BREAK, Pb); AddMemory(Pb, ME_BREAK, Pa);
+  Act[Tg].Anim := AN_SAD;
+  Bubble(Tg, 1, IC_HEART, IC_CLOUD, 120, 0);
+  If K = IX_DIVORCE Then
+  Begin
+    SetLove(Pa, Pb, LV_EX);
+    If Per[Pa].Spouse = Pb Then Per[Pa].Spouse := -1;
+    If Per[Pb].Spouse = Pa Then Per[Pb].Spouse := -1;
+    AddMemory(Pa, ME_DIVORCE, Pb); AddMemory(Pb, ME_DIVORCE, Pa);
+    AspEvent(Pa, EV_DIVORCE, -1); AspEvent(Pb, EV_DIVORCE, -1);
+    PostNote(Per[Pa].First + ' et ' + Per[Pb].First + ' divorcent. ' + Per[Pb].First + ' quitte la maison.', C_RED);
+    { l'ex-conjoint s'en va avec la moitie de l'argent }
+    If Per[Pb].Fam = CurFam Then
+    Begin
+      F := NewFamFor(Pb);
+      If F >= 0 Then
+      Begin
+        Fam[F].Funds := Fam[CurFam].Funds Div 2;
+        Fam[CurFam].Funds := Fam[CurFam].Funds - Fam[F].Funds;
+        Per[Pb].Fam := F;
+        ActorGone(Pb);
+      End;
+    End;
+  End
+  Else
+  Begin
+    SetLove(Pa, Pb, LV_NONE);
+    AspEvent(Pa, EV_BREAKUP, -1); AspEvent(Pb, EV_BREAKUP, -1);
+    PostNote(Per[Pa].First + ' rompt avec ' + Per[Pb].First + '.', C_RED);
   End;
 End;
 
@@ -5431,10 +6389,14 @@ Begin
   Pa := Act[A].P; Pb := Act[Tg].P;
   If Act[Tg].Engaged = A + 1 Then Act[Tg].Engaged := 0;
   Act[Tg].Anim := AN_STAND;
+  If (Pb >= 0) And (Pb < MAXP) Then If Per[Pb].Stage = AG_BEBE Then Act[Tg].Anim := AN_LIE;
   If (Pa < 0) Or (Pb < 0) Then Exit;
   If Act[A].Cancel <> 0 Then Exit;
   If Act[A].Ok = 0 Then
   Begin
+    If (K = IX_FLIRT) Or (K = IX_HOLD) Or (K = IX_KISS) Or (K = IX_PROPOSE) Or (K = IX_MOVEIN) Or (K = IX_TALK) Then
+      AspEvent(Pa, EV_REFUSED, -1);
+    If K = IX_PROPOSE Then PostNote(Per[Pb].First + ' a dit non '#133' la demande en mariage de ' + Per[Pa].First + '.', C_RED);
     RelAdd(Pa, Pb, -6); RelAdd(Pb, Pa, -3);
     NeedAdd(Pa, N_SOCIAL, -600);
     Bubble(A, 3, IC_ANGRY, 0, 70, 0);
@@ -5455,21 +6417,25 @@ Begin
         NeedAdd(Pb, N_HYGIENE, -3000); NeedAdd(Pb, N_CONFORT, -3000);
         Act[A].Anim := AN_JOY; Act[Tg].Anim := AN_SAD;
         FloatText(Tg, 'Vaincu', C_RED);
+        AspEvent(Pb, EV_LOSEFIGHT, -1);
       End
       Else
       Begin
         NeedAdd(Pa, N_HYGIENE, -3000); NeedAdd(Pa, N_CONFORT, -3000);
         FloatText(A, 'Vaincu', C_RED);
+        AspEvent(Pa, EV_LOSEFIGHT, -1);
       End;
     End;
     Bubble(Tg, 3, IC_ANGRY, IC_SKULL, 80, 0);
     Exit;
   End;
+  If (K = IX_BREAKUP) Or (K = IX_DIVORCE) Then Begin SocialBreak(A, Tg, K); Exit; End;
   RelAdd(Pa, Pb, D); RelAdd(Pb, Pa, D);
+  SocialLove(A, Tg, K);
   If K = IX_GIFT Then RelAdd(Pb, Pa, 4);
   If K = IX_KISS Then
   Begin
-    If LoveOf(Pa, Pb) < LV_LOVE Then SetLove(Pa, Pb, LV_LOVE);
+    If LoveOf(Pa, Pb) < LV_LOVE Then Begin SetLove(Pa, Pb, LV_LOVE); AspEvent(Pa, EV_LOVE, -1); AspEvent(Pb, EV_LOVE, -1); End;
     If (RelF[Pa, Pb] And 16) = 0 Then
     Begin
       RelF[Pa, Pb] := RelF[Pa, Pb] Or 16; RelF[Pb, Pa] := RelF[Pb, Pa] Or 16;
@@ -5479,7 +6445,7 @@ Begin
     End;
   End;
   If (K = IX_COMPL) Or (K = IX_JOKE) Then
-    If (RelD[Pa, Pb] >= 40) And (LoveOf(Pa, Pb) = LV_NONE) And Not Kin(Pa, Pb) And (Rnd(8) = 0) And
+    If (RelD[Pa, Pb] >= 40) And (LoveOf(Pa, Pb) = LV_NONE) And Not KinClose(Pa, Pb) And (Rnd(8) = 0) And
        (Per[Pa].Stage >= AG_ADO) And (Per[Pb].Stage >= AG_ADO) Then SetLove(Pa, Pb, LV_CRUSH);
   Case K Of
     IX_KISS : Bubble(A, 2, IC_HEART, 0, 70, 1);
@@ -5654,6 +6620,7 @@ Begin
         Act[A].Away := 1; Act[A].Visible := 0;
         Act[A].AwayEnd := Day * 1440 + (CarStart[C] + CarHours[C]) * 60;
         Act[A].AwayKind := C;
+        If PtGo[A] <> 0 Then Begin Act[A].AwayEnd := Day * 1440 + 19 * 60; Act[A].AwayKind := 20; End;
         LastWork[A] := Day;
         { humeur du depart : elle compte pour la performance }
         Act[A].Partner := Mood(P);
@@ -5662,7 +6629,8 @@ Begin
         QPop(A);
         While Act[A].NQ > 0 Do QPop(A);
         Act[A].NWp := 0; Act[A].IWp := 0;
-        If C = CA_ECOLE Then PostNote(Per[P].First + ' part '#133' l'''#130'cole.', C_TEXT)
+        If PtGo[A] <> 0 Then PostNote(Per[P].First + ' part '#133' son emploi '#133' temps partiel (' + PtTitle(P) + ').', C_TEXT)
+        Else If C = CA_ECOLE Then PostNote(Per[P].First + ' part '#133' l'''#130'cole.', C_TEXT)
         Else PostNote(Per[P].First + ' part au travail (' + JobTitle(P) + ').', C_TEXT);
       End;
   End;
@@ -5681,17 +6649,29 @@ Begin
   Act[A].Away := 0; Act[A].Visible := 1;
   Act[A].NQ := 0; Act[A].St := 0;
   M := Act[A].Partner;
+  UniTm[A] := 45;
+  If Act[A].AwayKind = 20 Then
+  Begin
+    { emploi a temps partiel de l'ado }
+    PtGo[A] := 0;
+    S := PtPay[PX[P].PtJob Mod 4];
+    Fam[CurFam].Funds := Fam[CurFam].Funds + S; Fam[CurFam].Earned := Fam[CurFam].Earned + S;
+    Inc(PX[P].PtDays);
+    FloatText(A, '+' + NStr(S) + ' V$', C_MONEY);
+    PostNote(Per[P].First + ' rentre de son emploi '#133' temps partiel : +' + VStr(S) + '.', C_TEXT);
+    PlaySnd(SN_COIN);
+    Exit;
+  End;
   If (C < 0) Or (C >= NCAR) Then Exit;
   L := Per[P].Level;
   Inc(Per[P].JobDays);
   If C = CA_ECOLE Then
   Begin
     Per[P].Perf := Clamp(Per[P].Perf + (M - 45) Div 3 + 3, -100, 100);
-    If (Per[P].Perf >= 60) And (Per[P].Grade < 5) Then Begin Inc(Per[P].Grade); Per[P].Perf := 10;
-      PostNote('Bon bulletin pour ' + Per[P].First + ' !', C_GREEN); End;
-    If (Per[P].Perf <= -60) And (Per[P].Grade > 0) Then Begin Dec(Per[P].Grade); Per[P].Perf := -10;
-      PostNote('Les notes de ' + Per[P].First + ' baissent.', C_RED); End;
-    PostNote(Per[P].First + ' rentre de l'''#130'cole.', C_TEXT);
+    Inc(PX[P].SchDays);
+    PX[P].Homew := 1;
+    PostNote(Per[P].First + ' rentre de l'''#130'cole (devoirs '#133' faire).', C_TEXT);
+    If Day Mod 7 = 4 Then Bulletin(P);
     Exit;
   End;
   S := Salary(C, L);
@@ -5712,16 +6692,33 @@ Begin
     Fam[CurFam].Funds := Fam[CurFam].Funds + Salary(C, L + 1);
     PostNote('Promotion ! ' + Per[P].First + ' devient ' + JobTitle(P) + ' (' + VStr(Salary(C, L + 1)) + ' par jour).', C_GREEN);
     If Not HasMemory(P, ME_PROMO) Then AddMemory(P, ME_PROMO, L + 1);
+    AspEvent(P, EV_PROMO, -1);
     PlaySnd(SN_PROMO);
     Bubble(A, 2, IC_STAR, IC_MONEY, 120, 1);
   End
   Else If (Per[P].Perf <= -80) And (L > 0) Then
   Begin
     Per[P].Level := L - 1; Per[P].Perf := -20;
-    PostNote(Per[P].First + ' est r'#130'trograd'#130' : ' + JobTitle(P) + '.', C_RED);
+    PostNote(Per[P].First + ' est r'#130'trograd'#130 + FemE(P) + ' : ' + JobTitle(P) + '.', C_RED);
+    AspEvent(P, EV_DEMOTE, -1);
+  End
+  Else If (Per[P].Perf <= -90) And (L = 0) Then
+  Begin
+    PostNote(Per[P].First + ' est renvoy'#130 + FemE(P) + ' : son travail laissait trop '#133' d'#130'sirer.', C_RED);
+    AddMemory(P, ME_FIRED, C); AspEvent(P, EV_FIRED, -1);
+    Per[P].Career := 255; Per[P].Level := 0; Per[P].Missed := 0;
   End
   Else
+  Begin
     PostNote(Per[P].First + ' rentre du travail : +' + VStr(S) + '.', C_TEXT);
+    { carte chance (une journee sur huit environ) }
+    If (Rnd(8) = 0) And (ChP < 0) Then
+    Begin
+      ChP := P; ChK := Rnd(NCHANCE); ChA := A;
+      If (TestMode <> 0) Or (AutoMode <> 0) Then ChanceResult(Rnd(2))
+      Else If PendDlg = 0 Then PendDlg := 4;
+    End;
+  End;
 End;
 
 { le vehicule est reparti sans le Viveo }
@@ -5733,15 +6730,18 @@ Begin
   Inc(Per[P].Missed);
   Per[P].Perf := Clamp(Per[P].Perf - 20, -100, 100);
   LastWork[A] := Day;
+  AspEvent(P, EV_MISSED, -1);
   If Per[P].Career = CA_ECOLE Then
   Begin
+    Inc(PX[P].Absent);
     PostNote(Per[P].First + ' a manqu'#130' le bus scolaire !', C_RED);
     Exit;
   End;
   If Per[P].Missed >= 3 Then
   Begin
-    PostNote(Per[P].First + ' est renvoy'#130' pour absences r'#130'p'#130't'#130'es.', C_RED);
+    PostNote(Per[P].First + ' est renvoy'#130 + FemE(P) + ' pour absences r'#130'p'#130't'#130'es.', C_RED);
     AddMemory(P, ME_FIRED, Per[P].Career);
+    AspEvent(P, EV_FIRED, -1);
     Per[P].Career := 255; Per[P].Level := 0; Per[P].Missed := 0;
   End
   Else PostNote(Per[P].First + ' a manqu'#130' le covoiturage (absence ' + IStr(Per[P].Missed) + '/3).', C_RED);
@@ -5767,11 +6767,30 @@ Begin
         End;
       Continue;
     End;
+    { emploi a temps partiel de l'ado : 16 h - 19 h en semaine }
+    If (Per[P].Stage = AG_ADO) And (PX[P].PtJob <> 0) And (Day Mod 7 < 5) And (PX[P].LastPt <> Day) Then
+    Begin
+      If (Minute = 15 * 60 + 40) And (VehOf(A) < 0) Then
+      Begin
+        PX[P].LastPt := Day; PtGo[A] := 1;
+        CallVeh(A, VK_CAR, 1);
+        PostNote('La voiture de l''emploi de ' + Per[P].First + ' arrive.', C_TEXT);
+        PlaySnd(SN_HORN);
+        QFront(A, IX_WORK, -1, -1, 1);
+        Continue;
+      End;
+    End;
+    If (PtGo[A] <> 0) And (VehOf(A) >= 0) Then
+    Begin
+      V := VehOf(A);
+      If (VSt[V] = 2) And (Minute >= 16 * 60) Then Begin VSt[V] := 3; PtGo[A] := 0; PostNote(Per[P].First + ' a manqu'#130' son emploi.', C_RED); End;
+      Continue;
+    End;
     If (C >= NCAR) Or (LastWork[A] = Day) Then Continue;
     Bit := 1 Shl (Day Mod 7);
     If (CarDays[C] And Bit) = 0 Then Continue;
-    St := CarStart[C] * 60;
-    If (Minute = St - 60) And (VehOf(A) < 0) Then
+    St := WorkStartMin(C);
+    If (Minute = WorkCallMin(C)) And (VehOf(A) < 0) Then
     Begin
       If C = CA_ECOLE Then CallVeh(A, VK_BUS, 1) Else CallVeh(A, VK_CAR, 1);
       If C = CA_ECOLE Then PostNote('Le bus scolaire de ' + Per[P].First + ' arrive.', C_TEXT)
@@ -5890,7 +6909,8 @@ Begin
           Act[A].Anim := AN_STAND;
           Inc(Act[A].T);
           If Act[A].T < 30 Then Exit;
-          If Act[A].Kind = AK_MAIL Then
+          If Act[A].Kind = AK_SOCW Then SocialWorkerTakes(Act[A].Partner)
+          Else If Act[A].Kind = AK_MAIL Then
           Begin
             For K := 0 To Lot[CurLot].NObj - 1 Do
               If Lot[CurLot].Obj[K].T = OB_MAILBOX Then Begin Lot[CurLot].Obj[K].Spare := 1; ObjDirty(K); End;
@@ -5976,26 +6996,8 @@ Begin
     Inc(Fam[CurFam].BillDays);
     If Fam[CurFam].BillDays = 6 Then PostNote('Avertissement : des factures restent impay'#130'es depuis 6 jours !', C_RED);
   End;
-  For A := 0 To MAXACT - 1 Do
-  Begin
-    If (Act[A].Used = 0) Or (Act[A].Kind <> AK_FAM) Then Continue;
-    P := Act[A].P;
-    Inc(Per[P].AgeD);
-    If (Per[P].AgeD > AgeDays[Per[P].Stage]) And (Per[P].Stage < AG_AINE) Then
-    Begin
-      Per[P].Stage := Per[P].Stage + 1; Per[P].AgeD := 1;
-      AddMemory(P, ME_BDAY, Per[P].Stage);
-      PostNote('Joyeux anniversaire ! ' + Per[P].First + ' devient ' + AgeName[Per[P].Stage] + '.', C_GREEN);
-      PlaySnd(SN_HAPPY);
-      { l'ado devenu adulte quitte l'ecole }
-      If (Per[P].Stage = AG_ADULTE) And (Per[P].Career = CA_ECOLE) Then Per[P].Career := 255;
-      If (Per[P].Stage = AG_AINE) And (Per[P].Career < NCAR) Then
-      Begin
-        PostNote(Per[P].First + ' prend sa retraite.', C_TEXT);
-        Per[P].Career := 255;
-      End;
-    End;
-  End;
+  { age, anniversaires, grossesse, deuil, pension (Partie 13c) }
+  LifeNewDay;
   { la relation du jour tend vers la relation de longue duree }
   For A := 0 To MAXP - 1 Do
     If (Per[A].Used <> 0) And (Per[A].Fam = CurFam) Then
@@ -6009,6 +7011,900 @@ Begin
   For K := 0 To Lot[CurLot].NObj - 1 Do
     If Lot[CurLot].Obj[K].T = OB_TRASH Then
       Lot[CurLot].Obj[K].V := MinI(10, Lot[CurLot].Obj[K].V + 2);
+End;
+
+{ ==================================================================== }
+{ Partie 13c : cycle de la vie, amour, famille, ecole (phase 2a)       }
+{ ==================================================================== }
+{ Seule la famille jouee vieillit (option Vieillissement). Le jour ou un
+  Viveo atteint la fin de son age, c'est son anniversaire : un gateau
+  (mode Achat, divers) permet de "souffler les bougies" (etincelles, tout
+  le monde applaudit) ; sans gateau, il change d'age a 20 h. Un gateau
+  fait aussi vieillir quelqu'un d'autre a volonte. L'aine vit de 11 a 31
+  jours (tire a la naissance) puis s'eteint paisiblement : fondu au noir,
+  message, souvenir et deuil des proches, tombe sur le terrain (urne s'il
+  n'y a pas de place dehors) ; l'arbre garde le defunt (portrait gris).
+  Les causes de deces sont numerotees (DC_*) : la phase 2b y ajoutera les
+  autres causes et la Faucheuse.
+  Bebe : couche dans un berceau (ajoute s'il n'y en a pas) ; les adultes
+  et les ados lui donnent le biberon, le changent et le bercent (ils le
+  font seuls s'il pleure). Bambin : apprend a marcher, a parler et le
+  pot avec un adulte. Amour : attirance, amoureux, fiance, marie, ancien
+  conjoint ; flirter, tenir la main, embrasser, demander en mariage
+  (bague), se marier sous l'arche (les invites applaudissent), emmenager
+  ensemble (le Viveo d'une autre famille arrive avec son argent), rompre,
+  divorcer ; jalousie des temoins. Jamais entre parents proches ni avec
+  des enfants ; les ados entre eux : flirter et tenir la main seulement.
+  "Essayer d'avoir un bebe" (lit double, nuage de coeurs, carillon si
+  c'est reussi) : trois jours de grossesse (ventre arrondi les jours 2 et
+  3, faim et fatigue plus fortes) puis naissance a la maison (fondu,
+  prenom au hasard, jumeaux rares, fenetre Heredite). Genetique : yeux et
+  cheveux a deux alleles (dominance), boucles dominantes, peau melangee,
+  visage d'un des parents, traits fins melanges, personnalite moyenne a
+  plus ou moins 2 ; jamais les competences ni la carriere. Adoption par
+  telephone. Ecole : autobus scolaire jaune a 7 h 30 (retour 15 h),
+  devoirs, bulletin le vendredi (A+ a F), bourse si A+, emploi a temps
+  partiel de l'ado (16 h - 19 h), travailleur social si un enfant est
+  neglige deux jours (avertissement au bout d'un jour). Travail : carte
+  chance (deux choix), renvoi, retraite et pension, uniformes. }
+
+Const
+  DC_NONE = 0; DC_OLD = 1;           { phase 2b : feu, noyade, faim, electrocution... }
+  AK_SOCW = 4;                       { travailleur social }
+  UN_COAT = 32; UN_POLICE = 33; UN_CHEF = 34; UN_ARMY = 35; UN_SUIT = 36; UN_SPORT = 37; UN_DARK = 38;
+  NBABY = 16;
+  BabyM : Array[0..NBABY - 1] Of String[12] = ('Thomas', 'Hugo', 'Louis', 'Arthur', 'Jules', 'Adam', 'Victor',
+    'Rapha'#130'l', 'No'#130, 'Simon', 'F'#130'lix', 'Th'#130'o', 'Liam', 'Elliot', 'Basile', 'Charles');
+  BabyF : Array[0..NBABY - 1] Of String[12] = ('Alice', 'Rose', 'Lina', 'Zo'#130, 'In'#130's', 'Clara', 'Jade',
+    'Manon', 'Ad'#138'le', 'Margot', 'Lou', 'Nora', 'Romy', 'Elsa', 'Iris', 'Agathe');
+  GradeName : Array[0..5] Of String[2] = ('F', 'D', 'C', 'B', 'A', 'A+');
+  PtName : Array[0..3] Of String[28] = ('', 'Commis d'''#130'picerie', 'Serveur au casse-cro'#150'te', 'Aide-moniteur au parc');
+  PtNameF : Array[0..3] Of String[28] = ('', 'Commis d'''#130'picerie', 'Serveuse au casse-cro'#150'te', 'Aide-monitrice au parc');
+  PtPay : Array[0..3] Of LongInt = (0, 40, 45, 50);
+  NCHANCE = 6;
+  ChTxt : Array[0..NCHANCE - 1] Of String[90] = (
+    'Votre patron vous propose un dossier difficile '#133' finir pour demain.',
+    'Un client important vous invite '#133' un souper d''affaires ce soir.',
+    'Une machine tombe en panne devant tout le monde.',
+    'Un coll'#138'gue vous demande de couvrir une erreur qu''il a faite.',
+    'On cherche un volontaire pour une formation le samedi.',
+    'Un concours interne r'#130'compense la meilleure id'#130'e de la semaine.');
+  ChOpt0 : Array[0..NCHANCE - 1] Of String[28] = ('Accepter le dossier', 'Y aller', 'R'#130'parer soi-m'#136'me',
+    'Le couvrir', 'Se porter volontaire', 'Proposer une id'#130'e');
+  ChOpt1 : Array[0..NCHANCE - 1] Of String[28] = ('Refuser poliment', 'D'#130'cliner', 'Appeler le technicien',
+    'Refuser', 'Laisser passer', 'Ne rien proposer');
+  ChSk : Array[0..NCHANCE - 1] Of LongInt = (SK_LOGIQUE, SK_CHARISME, SK_MECA, SK_CHARISME, SK_LOGIQUE, SK_CREATIV);
+  MemIcon : Array[0..NMEMK - 1] Of LongInt = (IC_STAR, IC_SOCIAL, IC_HEART, IC_RING, IC_BABY, IC_STAR, IC_CAKE,
+    IC_CAR, IC_HOUSE, IC_FIRE, IC_RING, IC_GRAVE, IC_CAR, IC_BRAIN, IC_HOUSE, IC_ANGRY, IC_RING, IC_BABY,
+    IC_SCHOOL, IC_SUN, IC_HEART, IC_CLOUD, IC_BABY, IC_BABY, IC_SOCIAL, IC_BABY);
+
+Var
+  PendDlg, PendP, PendQ, PendR : LongInt;      { fenetre a ouvrir des que possible }
+  FadeT : LongInt;                              { fondu au noir (pas restants) }
+  AgeFx, PtGo, VisLeave, UniTm : Array[0..MAXACT - 1] Of LongInt;
+  HerP, HerM, HerF : LongInt;                   { derniere naissance (fenetre Heredite) }
+  ChP, ChK, ChA : LongInt;                      { carte chance en attente }
+  BulSch, BulAbs, BulHw, BulPerf : LongInt;     { dernier bulletin (fenetre) }
+
+Function IsViv(A : LongInt) : Boolean;
+Begin
+  IsViv := (Act[A].Used <> 0) And ((Act[A].Kind = AK_FAM) Or (Act[A].Kind = AK_VISIT)) And (Act[A].P >= 0);
+End;
+
+Function VisitorCount : LongInt;
+Var A, N : LongInt;
+Begin
+  N := 0;
+  For A := 0 To MAXACT - 1 Do If (Act[A].Used <> 0) And (Act[A].Kind = AK_VISIT) Then Inc(N);
+  VisitorCount := N;
+End;
+
+Function IsBaby(P : LongInt) : Boolean;
+Begin
+  IsBaby := (P >= 0) And (P < MAXP) And (Per[P].Stage = AG_BEBE);
+End;
+
+{ interactions romantiques permises entre A et B (regle 18) }
+Function RomOk(A, B, K : LongInt) : Boolean;
+Var Sa, Sb : LongInt;
+Begin
+  RomOk := False;
+  If (A < 0) Or (B < 0) Or (A = B) Then Exit;
+  If KinClose(A, B) Then Exit;
+  Sa := Per[A].Stage; Sb := Per[B].Stage;
+  If (Sa < AG_ADO) Or (Sb < AG_ADO) Then Exit;
+  If (Sa = AG_ADO) <> (Sb = AG_ADO) Then Exit;
+  If (Sa = AG_ADO) And (K <> IX_FLIRT) And (K <> IX_HOLD) And (K <> IX_BREAKUP) Then Exit;
+  RomOk := True;
+End;
+
+Function LoverOf(P : LongInt) : LongInt;     { conjoint, fiance ou amoureux (le plus engage) }
+Var K, B, Lv : LongInt;
+Begin
+  B := -1; Lv := 0;
+  If (Per[P].Spouse >= 0) And (Per[Per[P].Spouse].Alive <> 0) Then Begin LoverOf := Per[P].Spouse; Exit; End;
+  For K := 0 To MAXP - 1 Do
+    If (K <> P) And (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (LoveOf(P, K) >= LV_LOVE) And
+       (LoveOf(P, K) <= LV_MARRIED) And (LoveOf(P, K) > Lv) Then Begin Lv := LoveOf(P, K); B := K; End;
+  LoverOf := B;
+End;
+
+{ une case libre au sol : dedans (Inside) ou dehors, loin de la rue }
+Function FreeFloorTile(Inside : Boolean; Near : LongInt) : LongInt;
+Var K, X, Y, B, Bd, D : LongInt;
+Begin
+  B := -1; Bd := 999999;
+  For K := 0 To LW * LH - 1 Do
+  Begin
+    X := K Mod LW; Y := K Div LW;
+    If (X < 1) Or (Y < 1) Or (X >= LW - 1) Or (Y >= LH - 3) Then Continue;
+    If Not Walkable(X, Y) Then Continue;
+    If (RoomOf[K] <> 0) <> Inside Then Continue;
+    { garder le passage : les quatre voisines doivent rester praticables }
+    If Not Walkable(X - 1, Y) Or Not Walkable(X + 1, Y) Or Not Walkable(X, Y - 1) Or Not Walkable(X, Y + 1) Then Continue;
+    If Near >= 0 Then D := AbsI(X - Near Mod LW) + AbsI(Y - Near Div LW) Else D := Hash(X, Y, 5) Mod 50;
+    If D < Bd Then Begin Bd := D; B := K; End;
+  End;
+  FreeFloorTile := B;
+End;
+
+{ berceau du terrain (on en ajoute un s'il manque) ; libre de preference }
+Function EnsureCrib(P : LongInt) : LongInt;
+Var K, I, B : LongInt;
+Begin
+  B := -1;
+  For K := 0 To Lot[CurLot].NObj - 1 Do
+    If Lot[CurLot].Obj[K].T = OB_CRIB Then
+    Begin
+      If B < 0 Then B := K;
+      If Lot[CurLot].Obj[K].Res = 0 Then Begin B := K; Break; End;
+    End;
+  If (B >= 0) And (Lot[CurLot].Obj[B].Res = 0) Then Begin EnsureCrib := B; Exit; End;
+  I := FreeFloorTile(True, -1);
+  If I >= 0 Then
+  Begin
+    B := AddObj(OB_CRIB, I Mod LW, I Div LW, 0);
+    If (B >= 0) And (TestMode = 0) Then PostNote('Un berceau a '#130't'#130' install'#130' pour ' + Per[P].First + '.', C_TEXT);
+  End;
+  EnsureCrib := B;
+End;
+
+{ le bebe est couche dans son berceau }
+Procedure PutInCrib(A : LongInt);
+Var O, X, Y, Z, D : LongInt;
+Begin
+  If (A < 0) Or (Act[A].P < 0) Then Exit;
+  While Act[A].NQ > 0 Do Begin Release(A); QPop(A); End;
+  O := EnsureCrib(Act[A].P);
+  If O < 0 Then Begin Act[A].Anim := AN_LIE; Exit; End;
+  If Not Reserve(O, A) Then Begin Act[A].Anim := AN_LIE; Exit; End;
+  SpotW(O, 0, X, Y, Z, D);
+  Act[A].X := X; Act[A].Y := Y; Act[A].Z := Z; Act[A].Dir := D;
+  Act[A].Anim := AN_LIE; Act[A].Speed := 0;
+End;
+
+Procedure ActSpeed(A : LongInt);
+Var P : LongInt;
+Begin
+  P := Act[A].P;
+  If P < 0 Then Exit;
+  Case Per[P].Stage Of
+    AG_BEBE : Act[A].Speed := 0;
+    AG_BAMBIN : If PX[P].Walk >= 100 Then Act[A].Speed := 5 Else Act[A].Speed := 3;
+    AG_ENFANT : Act[A].Speed := 7;
+    AG_AINE : Act[A].Speed := 6;
+  Else
+    Act[A].Speed := 8;
+  End;
+End;
+
+{ ---- uniformes (depart et retour du travail) ---- }
+Function UniOf(C : LongInt) : LongInt;
+Begin
+  Case C Of
+    CA_MEDECINE, CA_SCIENCES : UniOf := UN_COAT;
+    CA_ORDRE : UniOf := UN_POLICE;
+    CA_CUISINE : UniOf := UN_CHEF;
+    CA_MILITAIRE : UniOf := UN_ARMY;
+    CA_AFFAIRES, CA_POLITIQUE : UniOf := UN_SUIT;
+    CA_SPORT : UniOf := UN_SPORT;
+    CA_CRIME : UniOf := UN_DARK;
+  Else
+    UniOf := -1;
+  End;
+End;
+
+{ ---- genetique ---- }
+Function NearSignOf(P : LongInt) : LongInt;
+Var S, K, D, B, Bd : LongInt;
+Begin
+  B := 0; Bd := 999999;
+  For S := 0 To NSIGN - 1 Do
+  Begin
+    D := 0;
+    For K := 0 To NPERS - 1 Do D := D + Sqr(Per[P].Pers[K] - SignPers[S, K]);
+    If D < Bd Then Begin Bd := D; B := S; End;
+  End;
+  NearSignOf := B;
+End;
+
+{ un enfant de Mo et Fa (l'un des deux peut manquer : -1) }
+Function MakeChild(Mo, Fa, St : LongInt) : LongInt;
+Var P, Sx, K, A1, A2, H1, H2, C1, C2, Sk, Hs, Pa, Pb, V : LongInt; Nm, La : String;
+Begin
+  MakeChild := -1;
+  Sx := Rnd(2);
+  If Sx = 0 Then Nm := BabyF[Rnd(NBABY)] Else Nm := BabyM[Rnd(NBABY)];
+  La := 'Viv'#130'o';
+  If (Fa >= 0) And (Per[Fa].Used <> 0) Then La := Per[Fa].Last Else If (Mo >= 0) And (Per[Mo].Used <> 0) Then La := Per[Mo].Last;
+  Pa := Mo; Pb := Fa;
+  If Pa < 0 Then Pa := Pb;
+  If Pb < 0 Then Pb := Pa;
+  If Pa < 0 Then Exit;
+  { un allele de chaque parent }
+  If Rnd(2) = 0 Then A1 := PX[Pa].EyeA Else A1 := PX[Pa].EyeB;
+  If Rnd(2) = 0 Then A2 := PX[Pb].EyeA Else A2 := PX[Pb].EyeB;
+  If Rnd(2) = 0 Then H1 := PX[Pa].HairA Else H1 := PX[Pa].HairB;
+  If Rnd(2) = 0 Then H2 := PX[Pb].HairA Else H2 := PX[Pb].HairB;
+  If Rnd(2) = 0 Then C1 := PX[Pa].CurlA Else C1 := PX[Pa].CurlB;
+  If Rnd(2) = 0 Then C2 := PX[Pb].CurlA Else C2 := PX[Pb].CurlB;
+  { peau : melange des deux }
+  Sk := (Per[Pa].Skin + Per[Pb].Skin + Rnd(2)) Div 2;
+  { coiffure de depart : celle du parent du meme sexe, boucles selon les genes }
+  If Per[Pa].Sex = Sx Then Hs := Per[Pa].HairS Else Hs := Per[Pb].HairS;
+  If (C1 Or C2) <> 0 Then Begin If Not IsCurlyStyle(Hs) Then Hs := 4; End
+  Else If IsCurlyStyle(Hs) Then Begin If Sx = 0 Then Hs := 1 Else Hs := 0; End;
+  P := NewPerson(Nm, La, Sx, St, Sk, HairOfAlleles(H1, H2), Hs, EyeOfAlleles(A1, A2), Rnd(NCLOTH), 0, Rnd(NCLOTH), 0,
+    0, Rnd(NASP));
+  If P < 0 Then Exit;
+  Per[P].Mother := Mo; Per[P].Father := Fa;
+  If Rnd(2) = 0 Then Per[P].Face := Per[Pa].Face Else Per[P].Face := Per[Pb].Face;
+  Per[P].Feat := (Per[Pa].Feat And $07) Or (Per[Pb].Feat And $18) Or (Rnd(8) Shl 5);
+  If Rnd(2) = 0 Then Per[P].Feat := (Per[Pb].Feat And $07) Or (Per[Pa].Feat And $18) Or (Per[Pa].Feat And $E0);
+  Per[P].GEye := Per[P].Eyes * 9; Per[P].GHair := Per[P].Hair * 9; Per[P].GSkin := Sk * 9; Per[P].GFace := Per[P].Face * 9;
+  For K := 0 To NPERS - 1 Do
+  Begin
+    V := (Per[Pa].Pers[K] + Per[Pb].Pers[K] + 1) Div 2 + Rnd(5) - 2;
+    Per[P].Pers[K] := Clamp(V, 0, 10);
+  End;
+  Per[P].Sign := NearSignOf(P);
+  For K := 0 To NSKILL - 1 Do Begin Per[P].Skill[K] := 0; Per[P].SkXp[K] := 0; End;
+  Per[P].AgeD := 1;
+  PX[P].EyeA := A1; PX[P].EyeB := A2; PX[P].HairA := H1; PX[P].HairB := H2; PX[P].CurlA := C1; PX[P].CurlB := C2;
+  PX[P].Born := Day;
+  If St <= AG_BAMBIN Then Begin PX[P].Walk := 0; PX[P].Talk := 0; PX[P].Potty := 0; End;
+  If St >= AG_ENFANT Then Per[P].Career := CA_ECOLE;
+  For K := 0 To NNEED - 1 Do Per[P].Need[K] := 8000;
+  MakeChild := P;
+End;
+
+{ ---- acteurs qui arrivent en cours de partie ---- }
+Function ActorFor(P, Kd : LongInt) : LongInt;
+Var A, I : LongInt;
+Begin
+  ActorFor := -1;
+  For A := 0 To MAXACT - 4 Do
+    If Act[A].Used = 0 Then
+    Begin
+      FillChar(Act[A], SizeOf(TActor), 0);
+      Act[A].Used := 1; Act[A].Kind := Kd; Act[A].P := P; Act[A].Visible := 1;
+      Act[A].UseO := -1; Act[A].Partner := -1;
+      ActSpeed(A);
+      I := FreeFloorTile(True, -1);
+      If I < 0 Then I := (LH - 1) * LW + CurbX;
+      TileC(I, Act[A].X, Act[A].Y);
+      LastWork[A] := -1; AgeFx[A] := 0; PtGo[A] := 0; VisLeave[A] := 0; UniTm[A] := 0;
+      ActorFor := A;
+      Exit;
+    End;
+End;
+
+{ fait entrer P dans la famille F (emmenager, mariage, adoption) ; son
+  argent suit s'il quitte sa propre famille }
+Procedure MoveInto(P, F : LongInt);
+Var Old, A, M : LongInt;
+Begin
+  Old := Per[P].Fam;
+  If (Old = F) Or (F < 0) Then Exit;
+  If (Old >= 0) And (Fam[Old].Used <> 0) Then
+  Begin
+    If FamCount(Old) <= 1 Then
+    Begin
+      M := Fam[Old].Funds;
+      Fam[Old].Funds := 0;
+      If Fam[Old].Lot >= 0 Then Begin Lot[Fam[Old].Lot].Fam := -1; Fam[Old].Lot := -1; End;
+      Fam[Old].Used := 0;
+    End
+    Else
+    Begin
+      M := Fam[Old].Funds Div 2;
+      Fam[Old].Funds := Fam[Old].Funds - M;
+    End;
+    Fam[F].Funds := Fam[F].Funds + M;
+    If (M > 0) And (F = CurFam) Then PostNote(Per[P].First + ' apporte ' + VStr(M) + ' '#133' la famille.', C_MONEY);
+  End;
+  Per[P].Fam := F;
+  If F = CurFam Then
+  Begin
+    A := ActOf(P);
+    If A >= 0 Then Begin Act[A].Kind := AK_FAM; VisLeave[A] := 0; End
+    Else Begin A := ActorFor(P, AK_FAM); If (A >= 0) And IsBaby(P) Then PutInCrib(A); End;
+  End;
+  AddMemory(P, ME_MOVE, F);
+  BgFull := True;
+End;
+
+{ la famille qui recoit un Viveo qui s'en va (divorce) : sans maison }
+Function NewFamFor(P : LongInt) : LongInt;
+Var F : LongInt;
+Begin
+  NewFamFor := -1;
+  For F := 0 To MAXFAM - 1 Do
+    If Fam[F].Used = 0 Then
+    Begin
+      FillChar(Fam[F], SizeOf(TFam), 0);
+      Fam[F].Used := 1; Fam[F].Lot := -1; Fam[F].Name := Copy(Per[P].Last, 1, 23);
+      NewFamFor := F;
+      Exit;
+    End;
+End;
+
+{ un Viveo quitte le terrain (divorce, travailleur social, visite finie) }
+Procedure ActorGone(P : LongInt);
+Var A : LongInt;
+Begin
+  A := ActOf(P);
+  If A < 0 Then Exit;
+  While Act[A].NQ > 0 Do Begin Release(A); QPop(A); End;
+  Release(A);
+  Act[A].Used := 0;
+  If SelA = A Then
+  Begin
+    SelA := 0;
+    While (SelA < MAXACT - 1) And ((Act[SelA].Used = 0) Or (Act[SelA].Kind <> AK_FAM)) Do Inc(SelA);
+  End;
+End;
+
+{ le visiteur s'en va : jusqu'a la rue puis hors de l'ecran }
+Procedure VisitLeave(A : LongInt);
+Begin
+  If (A < 0) Or (Act[A].Kind <> AK_VISIT) Then Exit;
+  While Act[A].NQ > 0 Do Begin Release(A); QPop(A); End;
+  Dummy := LongInt(QPush(A, IX_GOTO, -1, (LH - 1) * LW + CurbX, 1));
+  VisLeave[A] := 1;
+  If Act[A].P >= 0 Then
+    If Per[Act[A].P].Sex = 0 Then PostNote(Per[Act[A].P].First + ' rentre chez elle.', C_TEXT)
+    Else PostNote(Per[Act[A].P].First + ' rentre chez lui.', C_TEXT);
+End;
+
+{ invite (telephone) : un ami ou l'etre aime d'une autre famille arrive }
+Function InviteGuest(P : LongInt) : LongInt;
+Var K, B, Bs, S, A : LongInt;
+Begin
+  InviteGuest := -1;
+  B := -1; Bs := -999;
+  For K := 0 To MAXP - 1 Do
+    If (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (Per[K].Fam <> CurFam) And (Per[K].Stage >= AG_ENFANT) And
+       (ActOf(K) < 0) And Knows(P, K) Then
+    Begin
+      S := RelD[P, K] + LoveOf(P, K) * 30 + Rnd(20);
+      If (Per[P].Stage <= AG_ADO) <> (Per[K].Stage <= AG_ADO) Then S := S - 80;
+      If S > Bs Then Begin Bs := S; B := K; End;
+    End;
+  If B < 0 Then
+    For K := 0 To MAXP - 1 Do
+      If (B < 0) And (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (Per[K].Fam <> CurFam) And (ActOf(K) < 0) And
+         (Per[K].Stage >= AG_ADO) Then B := K;
+  If B < 0 Then Exit;
+  A := ActorFor(B, AK_VISIT);
+  If A < 0 Then Exit;
+  Act[A].X := CurbX * QT + QT Div 2; Act[A].Y := (LH - 1) * QT + QT Div 2;
+  Act[A].AwayEnd := MinAbs + 300;
+  Act[A].Idle := 20;
+  Meet(P, B);
+  PostNote(Per[B].First + ' ' + Per[B].Last + ' arrive en visite.', C_TEXT);
+  PlaySnd(SN_DOOR);
+  AspEvent(P, EV_INVITE, -1);
+  InviteGuest := A;
+End;
+
+{ ---- amour : jalousie des temoins ---- }
+Procedure Jealousy(A, Pa, Pb : LongInt);
+Var C, Pc : LongInt;
+Begin
+  For C := 0 To MAXACT - 1 Do
+  Begin
+    If (C = A) Or Not IsViv(C) Or (Act[C].Away <> 0) Then Continue;
+    Pc := Act[C].P;
+    If (Pc = Pb) Or (Pc = Pa) Then Continue;
+    If (LoveOf(Pc, Pa) < LV_LOVE) Or (LoveOf(Pc, Pa) > LV_MARRIED) Then Continue;
+    If AbsI(Act[C].X - Act[A].X) + AbsI(Act[C].Y - Act[A].Y) > 8 * QT Then Continue;
+    RelAdd(Pc, Pa, -20); RelAdd(Pc, Pb, -15);
+    Act[C].Anim := AN_ANGRY;
+    Bubble(C, 1, IC_HEART, IC_ANGRY, 120, 0);
+    If Per[Pc].Sex = 0 Then PostNote(Per[Pc].First + ' est jalouse : ' + Per[Pa].First + ' et ' + Per[Pb].First + ' !', C_RED)
+    Else PostNote(Per[Pc].First + ' est jaloux : ' + Per[Pa].First + ' et ' + Per[Pb].First + ' !', C_RED);
+    AspEvent(Pc, EV_JEALOUS, -1);
+  End;
+End;
+
+Procedure Wedding(Pa, Pb : LongInt);
+Var K, F : LongInt;
+Begin
+  SetLove(Pa, Pb, LV_MARRIED);
+  Per[Pa].Spouse := Pb; Per[Pb].Spouse := Pa;
+  AddMemory(Pa, ME_WED, Pb); AddMemory(Pb, ME_WED, Pa);
+  F := Per[Pa].Fam;
+  If (F = CurFam) And (Per[Pb].Fam <> F) Then MoveInto(Pb, F)
+  Else If (Per[Pb].Fam = CurFam) And (Per[Pa].Fam <> CurFam) Then MoveInto(Pa, CurFam);
+  PostNote(Per[Pa].First + ' et ' + Per[Pb].First + ' se sont mari'#130's ! F'#130'licitations !', C_PINK);
+  PlaySnd(SN_CHIME);
+  AspEvent(Pa, EV_WED, -1); AspEvent(Pb, EV_WED, -1);
+  { les invites applaudissent }
+  For K := 0 To MAXACT - 1 Do
+    If IsViv(K) And (Act[K].Away = 0) And (Act[K].P <> Pa) And (Act[K].P <> Pb) Then
+    Begin
+      Act[K].Anim := AN_JOY; Act[K].AnimT := 0;
+      Bubble(K, 2, IC_RING, IC_HEART, 120, 1);
+      RelAdd(Act[K].P, Pa, 3); RelAdd(Act[K].P, Pb, 3);
+    End;
+End;
+
+{ ---- grossesse, naissance, adoption ---- }
+Procedure BabyArrives(P : LongInt; Adopted : Boolean);
+Var A : LongInt;
+Begin
+  Per[P].Fam := CurFam;
+  A := ActorFor(P, AK_FAM);
+  If A >= 0 Then
+  Begin
+    If Per[P].Stage = AG_BEBE Then PutInCrib(A);
+    AgeFx[A] := 60;
+  End;
+  If Adopted Then PX[P].Adopt := 1;
+  RefreshAsp(P, True);
+  BgFull := True;
+End;
+
+Procedure GiveBirth(Mo : LongInt);
+Var Fa, B, B2, K, G : LongInt; S : String;
+Begin
+  Fa := PX[Mo].PregBy;
+  If (Fa >= 0) And (Per[Fa].Used = 0) Then Fa := -1;
+  PX[Mo].Preg := 0; PX[Mo].PregD := 0; PX[Mo].PregBy := -1;
+  FadeT := 40;
+  B := MakeChild(Mo, Fa, AG_BEBE);
+  If B < 0 Then Begin PostNote('Le quartier est complet : la naissance n''a pas pu avoir lieu.', C_RED); Exit; End;
+  BabyArrives(B, False);
+  B2 := -1;
+  If (Rnd(100) < 6) And (FamCount(CurFam) < MAXACT - 4) Then
+  Begin
+    B2 := MakeChild(Mo, Fa, AG_BEBE);
+    If B2 >= 0 Then Begin BabyArrives(B2, False); PX[B].Twin := 1; PX[B2].Twin := 1; End;
+  End;
+  If Per[B].Sex = 0 Then S := 'C''est une fille ! Bienvenue '#133' ' + Per[B].First
+  Else S := 'C''est un gar'#135'on ! Bienvenue '#133' ' + Per[B].First;
+  If B2 >= 0 Then S := 'Des jumeaux ! Bienvenue '#133' ' + Per[B].First + ' et ' + Per[B2].First;
+  PostNote(S + ' ' + Per[B].Last + '.', C_PINK);
+  PlaySnd(SN_CHIME);
+  AddMemory(Mo, ME_BIRTH, B); AspEvent(Mo, EV_BABY, -1);
+  If Fa >= 0 Then Begin AddMemory(Fa, ME_BIRTH, B); AspEvent(Fa, EV_BABY, -1); End;
+  { grands-parents }
+  For K := 0 To MAXP - 1 Do
+    If (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (IsParentOf(K, Mo) Or ((Fa >= 0) And IsParentOf(K, Fa))) Then
+    Begin
+      AddMemory(K, ME_GRAND, B); AspEvent(K, EV_GRANDKID, -1);
+    End;
+  HerP := B; HerM := Mo; HerF := Fa;
+  If (TestMode = 0) And (AutoMode = 0) Then Begin PendDlg := 1; PendP := B; End;
+  G := ActOf(Mo);
+  If G >= 0 Then Begin While Act[G].NQ > 0 Do Begin Release(G); QPop(G); End; Act[G].Anim := AN_JOY; Act[G].Z := 0; End;
+End;
+
+Procedure Adopt(St : LongInt);
+Var P, Pa, Pb, K, A : LongInt;
+Begin
+  If FamCount(CurFam) >= MAXACT - 4 Then Begin PostNote('La maison est pleine : adoption impossible.', C_RED); Exit; End;
+  { parents adoptifs : un adulte de la famille (et son conjoint) }
+  Pa := -1;
+  For K := 0 To MAXP - 1 Do
+    If (Pa < 0) And (Per[K].Used <> 0) And (Per[K].Alive <> 0) And (Per[K].Fam = CurFam) And (Per[K].Stage >= AG_ADULTE) Then Pa := K;
+  If Pa < 0 Then Exit;
+  Pb := Per[Pa].Spouse;
+  P := NewPerson('', '', Rnd(2), St, Rnd(NSKIN), Rnd(4), 0, Rnd(NEYES), Rnd(NCLOTH), 0, Rnd(NCLOTH), 0, Rnd(NSIGN), Rnd(NASP));
+  If P < 0 Then Exit;
+  If Per[P].Sex = 0 Then Per[P].First := BabyF[Rnd(NBABY)] Else Per[P].First := BabyM[Rnd(NBABY)];
+  If Per[P].Sex = 0 Then Per[P].HairS := 1 Else Per[P].HairS := 0;
+  Per[P].Last := Per[Pa].Last;
+  If Per[Pa].Sex = 0 Then Begin Per[P].Mother := Pa; Per[P].Father := Pb; End
+  Else Begin Per[P].Father := Pa; Per[P].Mother := Pb; End;
+  If (Pb >= 0) And (Per[Pb].Sex = Per[Pa].Sex) Then Begin Per[P].Mother := Pa; Per[P].Father := Pb; End;
+  Per[P].AgeD := 1;
+  If St <= AG_BAMBIN Then Begin PX[P].Walk := 0; PX[P].Talk := 0; PX[P].Potty := 0; End;
+  If St = AG_BAMBIN Then PX[P].Walk := 100;
+  If St >= AG_ENFANT Then Per[P].Career := CA_ECOLE;
+  PX[P].Born := Day;
+  BabyArrives(P, True);
+  A := ActOf(P);
+  If (A >= 0) And (St > AG_BEBE) Then Begin Act[A].X := CurbX * QT + QT Div 2; Act[A].Y := (LH - 1) * QT + QT Div 2; End;
+  AddMemory(Pa, ME_ADOPT, P); AspEvent(Pa, EV_ADOPT, -1);
+  If Pb >= 0 Then Begin AddMemory(Pb, ME_ADOPT, P); AspEvent(Pb, EV_ADOPT, -1); End;
+  PostNote('Le service d''adoption confie ' + Per[P].First + ' (' + AgeOf(P) + ') '#133' la famille ' + Fam[CurFam].Name + '.', C_PINK);
+  PlaySnd(SN_CHIME);
+End;
+
+{ essai reussi ? (A : l'acteur qui a lance l'action) }
+Procedure TryBabyDone(A : LongInt);
+Var Pa, Pb, B, Mo, Fa : LongInt;
+Begin
+  Pa := Act[A].P;
+  B := Act[A].Partner;
+  If (B < 0) Or (B >= MAXACT) Or Not IsViv(B) Then Exit;
+  Pb := Act[B].P;
+  RelAdd(Pa, Pb, 6); RelAdd(Pb, Pa, 6);
+  NeedAdd(Pa, N_DIVERT, 3000); NeedAdd(Pb, N_DIVERT, 3000);
+  NeedAdd(Pa, N_SOCIAL, 3000); NeedAdd(Pb, N_SOCIAL, 3000);
+  If Per[Pa].Sex = Per[Pb].Sex Then
+  Begin
+    PostNote(Per[Pa].First + ' et ' + Per[Pb].First + ' : pour agrandir la famille, pensez '#133' l''adoption (t'#130'l'#130'phone).', C_TEXT);
+    Exit;
+  End;
+  If Per[Pa].Sex = 0 Then Begin Mo := Pa; Fa := Pb; End Else Begin Mo := Pb; Fa := Pa; End;
+  If (Per[Mo].Stage <> AG_ADULTE) Or (Per[Fa].Stage < AG_ADULTE) Or (PX[Mo].Preg <> 0) Or (Per[Mo].Fam <> CurFam) Or
+     (FamCount(CurFam) >= MAXACT - 4) Then Exit;
+  If Rnd(100) < 55 Then
+  Begin
+    PX[Mo].Preg := 1; PX[Mo].PregD := 0; PX[Mo].PregBy := Fa;
+    PlaySnd(SN_CHIME);
+    PostNote('Carillon ! ' + Per[Mo].First + ' attend un b'#130'b'#130'.', C_PINK);
+    Bubble(A, 2, IC_BABY, IC_HEART, 150, 1);
+  End;
+End;
+
+{ ---- anniversaire ---- }
+Procedure AgeUp(P : LongInt; Cake : Boolean);
+Var A, K, Pn : LongInt;
+Begin
+  If (Per[P].Stage >= AG_AINE) Or (Per[P].Alive = 0) Then Exit;
+  Per[P].Stage := Per[P].Stage + 1; Per[P].AgeD := 1;
+  PX[P].BDay := 0;
+  AddMemory(P, ME_BDAY, Per[P].Stage);
+  PostNote('Joyeux anniversaire ! ' + Per[P].First + ' devient ' + AgeOf(P) + '.', C_GREEN);
+  PlaySnd(SN_HAPPY);
+  Case Per[P].Stage Of
+    AG_BAMBIN : Begin PX[P].Walk := MinI(PX[P].Walk, 99); End;
+    AG_ENFANT :
+      Begin
+        PX[P].Walk := 100; PX[P].Talk := 100; PX[P].Potty := 100;
+        Per[P].Career := CA_ECOLE; Per[P].Level := 0; Per[P].Grade := 2; Per[P].Perf := 0;
+      End;
+    AG_ADO : Per[P].Level := 3;
+    AG_ADULTE :
+      Begin
+        If Per[P].Career = CA_ECOLE Then Per[P].Career := 255;
+        PX[P].PtJob := 0;
+      End;
+    AG_AINE :
+      If Per[P].Career < NCAR Then
+      Begin
+        Pn := Salary(Per[P].Career, Per[P].Level) Div 2;
+        PX[P].Pension := MinI(30000, Pn);
+        PostNote(Per[P].First + ' prend sa retraite : pension de ' + VStr(Pn) + ' par jour.', C_TEXT);
+        AddMemory(P, ME_RETIRE, Per[P].Career);
+        Per[P].Career := 255;
+      End;
+  End;
+  RefreshAsp(P, True);
+  AspEvent(P, EV_BDAY, -1);
+  For K := 0 To MAXP - 1 Do
+    If IsParentOf(K, P) And (Per[K].Alive <> 0) Then AspEvent(K, EV_KIDBDAY, -1);
+  A := ActOf(P);
+  If A >= 0 Then
+  Begin
+    AgeFx[A] := 80;
+    ActSpeed(A);
+    If Per[P].Stage = AG_BAMBIN Then
+    Begin
+      { il quitte le berceau }
+      Release(A); Act[A].Z := 0;
+      K := FreeFloorTile(True, ATile(A));
+      If K >= 0 Then TileC(K, Act[A].X, Act[A].Y);
+    End;
+    Act[A].Anim := AN_JOY; Act[A].AnimT := 0;
+    Bubble(A, 2, IC_CAKE, IC_STAR, 120, 1);
+    If Cake Then
+      For K := 0 To MAXACT - 1 Do
+        If IsViv(K) And (K <> A) And (Act[K].Away = 0) And (Act[K].Engaged = 0) And (Act[K].NQ = 0) Then
+        Begin
+          Act[K].Anim := AN_JOY; Act[K].AnimT := 0; FaceTo(K, Act[A].X, Act[A].Y);
+          Bubble(K, 3, IC_CAKE, 0, 80, 1);
+        End;
+  End;
+  BgFull := True;
+End;
+
+{ ---- deces (vieillesse ; autres causes en phase 2b) ---- }
+Procedure KillViveo(P, Cause : LongInt);
+Var K, I, O, S, A : LongInt; Out : Boolean;
+Begin
+  If (P < 0) Or (Per[P].Alive = 0) Then Exit;
+  A := ActOf(P);
+  Per[P].Alive := 0;
+  PX[P].Died := Day; PX[P].Cause := Cause;
+  FadeT := 50;
+  S := Per[P].Spouse;
+  If (S >= 0) And (Per[S].Spouse = P) Then Per[S].Spouse := -1;   { le defunt garde le lien (arbre) }
+  If Per[P].Sex = 0 Then PostNote(Per[P].First + ' ' + Per[P].Last + ' s''est '#130'teinte paisiblement, '#133' un grand '#131'ge.', C_TEXT)
+  Else PostNote(Per[P].First + ' ' + Per[P].Last + ' s''est '#130'teint paisiblement, '#133' un grand '#131'ge.', C_TEXT);
+  { souvenirs et deuil des proches }
+  For K := 0 To MAXP - 1 Do
+    If (K <> P) And (Per[K].Used <> 0) And (Per[K].Alive <> 0) Then
+      If KinClose(K, P) Or (S = K) Or (RelL[K, P] >= 40) Then
+      Begin
+        AddMemory(K, ME_DEATH, P);
+        AspEvent(K, EV_DEATH, -1);
+        If KinClose(K, P) Or (S = K) Then PX[K].Mourn := 3 Else PX[K].Mourn := 1;
+        I := ActOf(K);
+        If I >= 0 Then Begin Act[I].Anim := AN_SAD; Bubble(I, 1, IC_GRAVE, IC_CLOUD, 160, 0); End;
+      End;
+  { tombe dehors (urne dedans s'il n'y a pas de place) }
+  If (A >= 0) And (CurLot >= 0) Then
+  Begin
+    I := FreeFloorTile(False, -1);
+    Out := I >= 0;
+    If Not Out Then I := FreeFloorTile(True, -1);
+    If I >= 0 Then
+    Begin
+      If Out Then O := AddObj(OB_GRAVE, I Mod LW, I Div LW, 0) Else O := AddObj(OB_URN, I Mod LW, I Div LW, 0);
+      If O >= 0 Then Lot[CurLot].Obj[O].V := P + 1;
+    End;
+    ActorGone(P);
+  End;
+  BgFull := True;
+End;
+
+{ ---- ecole ---- }
+Function WorkStartMin(C : LongInt) : LongInt;
+Begin
+  If C = CA_ECOLE Then WorkStartMin := 7 * 60 + 30 Else WorkStartMin := CarStart[C] * 60;
+End;
+
+Function WorkCallMin(C : LongInt) : LongInt;
+Begin
+  If C = CA_ECOLE Then WorkCallMin := 7 * 60 Else WorkCallMin := CarStart[C] * 60 - 60;
+End;
+
+{ bulletin de la semaine (le vendredi au retour) }
+Procedure Bulletin(P : LongInt);
+Var G : LongInt;
+Begin
+  G := Clamp((Per[P].Perf + 100) * 6 Div 201, 0, 5);
+  If PX[P].Absent > 0 Then G := G - PX[P].Absent;
+  If PX[P].HwDays >= 5 Then Inc(G) Else If PX[P].HwDays <= 1 Then Dec(G);
+  If Mood(P) < 30 Then Dec(G);
+  G := Clamp(G, 0, 5);
+  Per[P].Grade := G; PX[P].Bulletin := G;
+  BulSch := PX[P].SchDays; BulAbs := PX[P].Absent; BulHw := PX[P].HwDays; BulPerf := Per[P].Perf;
+  PX[P].HwDays := 0; PX[P].SchDays := 0; PX[P].Absent := 0;
+  PostNote('Bulletin de ' + Per[P].First + ' : ' + GradeName[G] + '.', C_TEXT);
+  If G = 5 Then
+  Begin
+    Fam[CurFam].Funds := Fam[CurFam].Funds + 100;
+    PostNote('A+ ! ' + Per[P].First + ' re'#135'oit une bourse d''excellence de 100 V$.', C_GREEN);
+    AddMemory(P, ME_APLUS, -1); AspEvent(P, EV_APLUS, -1);
+  End;
+  If G >= 3 Then NeedAdd(P, N_DIVERT, 2000);    { argent de poche }
+  If G <= 1 Then AspEvent(P, EV_BADGRADE, -1);
+  If (TestMode = 0) And (AutoMode = 0) And (PendDlg = 0) Then Begin PendDlg := 2; PendP := P; End;
+End;
+
+{ ---- carte chance ---- }
+Procedure ChanceResult(Opt : LongInt);
+Var P, K, Ok, V : LongInt;
+Begin
+  P := ChP; K := ChK;
+  ChP := -1;
+  If (P < 0) Or (Per[P].Used = 0) Then Exit;
+  If Opt = 1 Then
+  Begin
+    PostNote('Carte chance : ' + Per[P].First + ' joue la prudence. Rien ne change.', C_TEXT);
+    Exit;
+  End;
+  Ok := Ord(Rnd(10) < 4 + Per[P].Skill[ChSk[K]] Div 2);
+  If Ok <> 0 Then
+  Begin
+    Case K Mod 3 Of
+      0 : Begin V := Salary(Per[P].Career, Per[P].Level); Fam[CurFam].Funds := Fam[CurFam].Funds + V;
+            PostNote('Carte chance r'#130'ussie : prime de ' + VStr(V) + ' pour ' + Per[P].First + ' !', C_GREEN); End;
+      1 : Begin Per[P].Skill[ChSk[K]] := MinI(10, Per[P].Skill[ChSk[K]] + 1);
+            PostNote('Carte chance r'#130'ussie : ' + Per[P].First + ' gagne un point de ' + SkillName[ChSk[K]] + '.', C_GREEN); End;
+    Else
+      Begin Per[P].Perf := Clamp(Per[P].Perf + 40, -100, 100);
+        PostNote('Carte chance r'#130'ussie : le patron de ' + Per[P].First + ' est ravi.', C_GREEN); End;
+    End;
+    PlaySnd(SN_PROMO);
+  End
+  Else
+  Begin
+    V := MinI(Fam[CurFam].Funds, 100 + Rnd(200));
+    Fam[CurFam].Funds := Fam[CurFam].Funds - V;
+    Per[P].Perf := Clamp(Per[P].Perf - 20, -100, 100);
+    PostNote('Carte chance rat'#130'e : ' + Per[P].First + ' perd ' + VStr(V) + '.', C_RED);
+    PlaySnd(SN_ERR);
+  End;
+End;
+
+{ ---- negligence : avertissement puis travailleur social ---- }
+Procedure SendSocialWorker(P : LongInt);
+Var A : LongInt;
+Begin
+  A := SpawnNpc(AK_SOCW);
+  If A < 0 Then Exit;
+  Act[A].Partner := P;
+  AddWp(A, CurbX * QT + QT Div 2, CURBY);
+  AddWp(A, CurbX * QT + QT Div 2, (LH - 2) * QT);
+  PostNote('Le travailleur social arrive pour ' + Per[P].First + '.', C_RED);
+  PlaySnd(SN_DOOR);
+End;
+
+Procedure SocialWorkerTakes(P : LongInt);
+Var K : LongInt;
+Begin
+  If (P < 0) Or (Per[P].Used = 0) Or (Per[P].Fam <> CurFam) Then Exit;
+  PostNote('Le travailleur social emm'#138'ne ' + Per[P].First + ' : l''enfant '#130'tait n'#130'glig'#130'.', C_RED);
+  For K := 0 To MAXP - 1 Do
+    If (Per[K].Used <> 0) And (Per[K].Fam = CurFam) And (K <> P) Then AspEvent(K, EV_SOCWORK, -1);
+  ActorGone(P);
+  Per[P].Fam := -1;
+  PX[P].NegMin := 0; PX[P].NegLv := 0;
+  PlaySnd(SN_ERR);
+End;
+
+{ ---- chaque jour (minuit), pour la famille jouee ---- }
+Procedure LifeNewDay;
+Var A, P, K : LongInt;
+Begin
+  For A := 0 To MAXACT - 1 Do
+  Begin
+    If (Act[A].Used = 0) Or (Act[A].Kind <> AK_FAM) Then Continue;
+    P := Act[A].P;
+    If P < 0 Then Continue;
+    If AgingOn <> 0 Then
+    Begin
+      Inc(Per[P].AgeD);
+      If Per[P].AgeD > AgeLen(P) Then
+      Begin
+        If Per[P].Stage < AG_AINE Then
+        Begin
+          If PX[P].BDay = 0 Then
+          Begin
+            PX[P].BDay := 1;
+            PostNote('C''est l''anniversaire de ' + Per[P].First + ' aujourd''hui : un g'#131'teau ?', C_PINK);
+          End;
+        End
+        Else If PX[P].DieMin = 0 Then PX[P].DieMin := 9 * 60 + Rnd(10 * 60);
+      End;
+    End;
+    { grossesse }
+    If PX[P].Preg <> 0 Then
+    Begin
+      Inc(PX[P].PregD);
+      If PX[P].PregD = 1 Then PostNote('Le ventre de ' + Per[P].First + ' s''arrondit.', C_PINK);
+    End;
+    { devoirs oublies, deuil, retraite }
+    If PX[P].Homew <> 0 Then
+    Begin
+      PX[P].Homew := 0;
+      Per[P].Perf := Clamp(Per[P].Perf - 12, -100, 100);
+    End;
+    If PX[P].Mourn > 0 Then Dec(PX[P].Mourn);
+    If (PX[P].Pension > 0) And (Per[P].Career >= NCAR) Then
+    Begin
+      Fam[CurFam].Funds := Fam[CurFam].Funds + PX[P].Pension;
+      Fam[CurFam].Earned := Fam[CurFam].Earned + PX[P].Pension;
+    End;
+    { un desir et une crainte se renouvellent chaque matin }
+    If Per[P].Stage >= AG_ENFANT Then
+    Begin
+      K := Rnd(4);
+      If Per[P].Wants[K] <> 0 Then PickWant(P, K);
+      K := Rnd(3);
+      If Per[P].Fears[K] <> 0 Then PickFear(P, K);
+      RefreshAsp(P, False);
+    End;
+  End;
+End;
+
+{ ---- chaque minute (famille jouee et visiteurs) ---- }
+Procedure LifeMinute;
+Var A, P, K, M, I, Low : LongInt;
+Begin
+  M := Minute;
+  If FadeT > 0 Then Dec(FadeT);
+  For A := 0 To MAXACT - 1 Do
+  Begin
+    If Not IsViv(A) Then Continue;
+    P := Act[A].P;
+    If AgeFx[A] > 0 Then AgeFx[A] := MaxI(0, AgeFx[A] - 4);
+    If UniTm[A] > 0 Then Dec(UniTm[A]);
+    { visiteur : l'heure de partir ; arrive au bord de la rue : il s'en va }
+    If Act[A].Kind = AK_VISIT Then
+    Begin
+      If (VisLeave[A] = 0) And (MinAbs >= Act[A].AwayEnd) Then VisitLeave(A);
+      If (VisLeave[A] <> 0) And (Act[A].NQ = 0) Then
+      Begin
+        Act[A].Kind := AK_DELIV; Act[A].St := 1; Act[A].NWp := 0; Act[A].IWp := 0;
+        AddWp(A, Act[A].X, CURBY); AddWp(A, (LW + 5) * QT, CURBY);
+        VisLeave[A] := 0;
+      End;
+      Continue;
+    End;
+    { bebe : reste au berceau, pleure si un besoin est bas, dort seul }
+    If Per[P].Stage = AG_BEBE Then
+    Begin
+      If (Act[A].Engaged = 0) Then Act[A].Anim := AN_LIE;
+      If Per[P].Need[N_VESSIE] < 500 Then
+      Begin
+        Per[P].Need[N_VESSIE] := 10000; NeedAdd(P, N_HYGIENE, -2500);
+      End;
+      If Per[P].Need[N_ENERGIE] < 4000 Then NeedAdd(P, N_ENERGIE, 120);
+      If Per[P].Need[N_FAIM] < 300 Then Per[P].Need[N_FAIM] := 300;
+      If (Act[A].BubT <= 0) And (Rnd(12) = 0) Then
+      Begin
+        If Per[P].Need[N_FAIM] < 3500 Then Bubble(A, 1, IC_BOTTLE, IC_ANGRY, 60, 0)
+        Else If Per[P].Need[N_HYGIENE] < 3500 Then Bubble(A, 1, IC_BABY, IC_ANGRY, 60, 0)
+        Else If Per[P].Need[N_SOCIAL] < 3500 Then Bubble(A, 1, IC_HEART, IC_QUEST, 60, 0)
+        Else If Per[P].Need[N_ENERGIE] < 4500 Then Bubble(A, 2, IC_SLEEP, 0, 50, 1);
+      End;
+    End;
+    { bambin sans le pot : couche }
+    If (Per[P].Stage = AG_BAMBIN) And (PX[P].Potty < 100) And (Per[P].Need[N_VESSIE] < 800) Then
+    Begin
+      Per[P].Need[N_VESSIE] := 10000; NeedAdd(P, N_HYGIENE, -2500);
+    End;
+    { deces de vieillesse a l'heure tiree }
+    If (PX[P].DieMin > 0) And (M = PX[P].DieMin) And (Per[P].Stage = AG_AINE) And (Act[A].Away = 0) Then
+    Begin
+      KillViveo(P, DC_OLD);
+      Continue;
+    End;
+    { anniversaire sans gateau : a 20 h }
+    If (PX[P].BDay <> 0) And (M = 20 * 60) And (Act[A].Away = 0) Then AgeUp(P, False);
+    { naissance : le troisieme jour de grossesse, a 10 h }
+    If (PX[P].Preg <> 0) And (PX[P].PregD >= 3) And (M >= 10 * 60) And (Act[A].Away = 0) Then GiveBirth(P);
+    { deuil : moments de tristesse }
+    If (PX[P].Mourn > 0) And (Act[A].BubT <= 0) And (Rnd(240) = 0) Then
+    Begin
+      Bubble(A, 1, IC_GRAVE, IC_CLOUD, 90, 0);
+      NeedAdd(P, N_DIVERT, -300);
+    End;
+    { souvenirs dans les bulles }
+    If (Per[P].NMem > 0) And (Act[A].BubT <= 0) And (Rnd(900) = 0) And (Per[P].Stage >= AG_ENFANT) Then
+    Begin
+      I := Per[P].MemK[Rnd(Per[P].NMem)] Mod NMEMK;
+      If MemGood[I] > 0 Then Bubble(A, 1, MemIcon[I], IC_HEART, 70, 1) Else Bubble(A, 1, MemIcon[I], IC_CLOUD, 70, 0);
+    End;
+    { negligence d'un enfant (verifiee chaque heure) }
+    If (M Mod 60 = 30) And (Per[P].Stage <= AG_ADO) And (Act[A].Kind = AK_FAM) Then
+    Begin
+      Low := 0;
+      For K := 0 To NNEED - 2 Do If Per[P].Need[K] < 800 Then Inc(Low);
+      If (Low >= 2) Or (Mood(P) < 12) Then PX[P].NegMin := MinI(30000, PX[P].NegMin + 60)
+      Else PX[P].NegMin := MaxI(0, PX[P].NegMin - 20);
+      If (PX[P].NegMin >= 24 * 60) And (PX[P].NegLv = 0) Then
+      Begin
+        PX[P].NegLv := 1;
+        PostNote('Avertissement des services sociaux : ' + Per[P].First + ' est n'#130'glig'#130'(e) !', C_RED);
+        PlaySnd(SN_ERR);
+      End;
+      If (PX[P].NegMin >= 48 * 60) And (PX[P].NegLv = 1) Then
+      Begin
+        PX[P].NegLv := 2;
+        SendSocialWorker(P);
+      End;
+      If (PX[P].NegMin = 0) And (PX[P].NegLv = 1) Then PX[P].NegLv := 0;
+    End;
+  End;
 End;
 
 { ==================================================================== }
@@ -6063,7 +7959,7 @@ Begin
   C := Per[P].Career;
   If (C < NCAR) And (LastWork[A] <> Day) And ((CarDays[C] And (1 Shl (Day Mod 7))) <> 0) Then
   Begin
-    St := CarStart[C] * 60 - 60;
+    St := WorkCallMin(C);
     If St >= Minute Then SitWork := St - Minute;
   End;
   SitNight := 0;
@@ -6105,6 +8001,14 @@ Begin
       If K = 0 Then Continue;
       If Not AgeOk(K, Per[P].Stage) Then Continue;
       If (K = IX_REPAIR) <> (Lot[CurLot].Obj[O].St <> 0) Then Continue;
+      If (T = OB_CRIB) <> (Per[P].Stage <= AG_BAMBIN) Then If (K = IX_NAP) Or (K = IX_SLEEP) Then Continue;
+      If Per[P].Stage = AG_BAMBIN Then If (K = IX_TOILET) And (PX[P].Potty < 100) Then Continue;
+      If (K = IX_TRYBABY) Or (K = IX_WEDDING) Or (K = IX_ADOPT) Or (K = IX_CAKE) And (PX[P].BDay = 0) Then Continue;
+      If (K = IX_HOMEW) And (PX[P].Homew = 0) Then Continue;
+      If (K = IX_MOURN) And (PX[P].Mourn = 0) Then Continue;
+      If (K = IX_INVITE) And ((NeedV(P, N_SOCIAL) > 45) Or (Act[A].Kind <> AK_FAM) Or (VisitorCount >= 2) Or (Minute > 20 * 60) Or (Minute < 9 * 60)) Then Continue;
+      If Act[A].Kind = AK_VISIT Then
+        If (K = IX_BILLS) Or (K = IX_PIZZA) Or (K = IX_JOBPC) Or (K = IX_NEWS) Or (K = IX_SELLART) Or (K = IX_INVITE) Then Continue;
       Case K Of
         IX_CLEAN : If (T <> OB_PUDDLE) And (Lot[CurLot].Obj[O].Dirt < 40) Then Continue;
         IX_TRASH : If Lot[CurLot].Obj[O].V < 6 Then Continue;
@@ -6112,7 +8016,9 @@ Begin
         IX_SELLART : If Lot[CurLot].Obj[O].V < 100 Then Continue;
         IX_PAINT : If Lot[CurLot].Obj[O].V >= 100 Then Continue;
         IX_DISHES : If (T <> OB_PLATE) Then Continue;
-        IX_JOBPC, IX_NEWS : If (Per[P].Career < NCAR) Or (Per[P].Stage <> AG_ADULTE) Then Continue;
+        IX_JOBPC, IX_NEWS :
+          If Per[P].Stage = AG_ADO Then Begin If PX[P].PtJob <> 0 Then Continue; End
+          Else If (Per[P].Career < NCAR) Or (Per[P].Stage <> AG_ADULTE) Then Continue;
         IX_PIZZA : If (NeedV(P, N_FAIM) > 45) Or (Fam[CurFam].Funds < 300) Or (PizzaAt > 0) Then Continue;
         IX_COOK : If T = OB_STOVE Then Continue;
         IX_STARS : If NightLevel < 4 Then Continue;
@@ -6140,6 +8046,24 @@ Begin
       { la case de B est occupee (siege) : distance a vol d'oiseau }
       G := (AbsI(Act[B].X - Act[A].X) + AbsI(Act[B].Y - Act[A].Y)) * 10 Div QT;
     End;
+    { les petits : soins et apprentissages ; le bambin babille }
+    If (Per[Pb].Stage <= AG_BAMBIN) Or (Per[P].Stage = AG_BAMBIN) Then
+    Begin
+      If Per[P].Stage >= AG_ADO Then
+      Begin
+        If NeedV(Pb, N_FAIM) < 55 Then AddCand(IX_FEED, -1, B, G);
+        If (NeedV(Pb, N_HYGIENE) < 55) And ((Per[Pb].Stage = AG_BEBE) Or (PX[Pb].Potty < 100)) Then AddCand(IX_CHANGE, -1, B, G);
+        If (Per[Pb].Stage = AG_BEBE) And ((NeedV(Pb, N_SOCIAL) < 55) Or (NeedV(Pb, N_ENERGIE) < 45)) Then AddCand(IX_ROCK, -1, B, G);
+        If Per[Pb].Stage = AG_BAMBIN Then
+        Begin
+          If PX[Pb].Walk < 100 Then AddCand(IX_TWALK, -1, B, G)
+          Else If PX[Pb].Talk < 100 Then AddCand(IX_TTALK, -1, B, G)
+          Else If PX[Pb].Potty < 100 Then AddCand(IX_TPOTTY, -1, B, G);
+        End;
+      End;
+      If (Per[Pb].Stage = AG_BAMBIN) Or ((Per[P].Stage = AG_BAMBIN) And (Per[Pb].Stage > AG_BEBE)) Then AddCand(IX_TALK, -1, B, G);
+      Continue;
+    End;
     If Not Knows(P, Pb) Then AddCand(IX_GREET, -1, B, G)
     Else
     Begin
@@ -6147,7 +8071,10 @@ Begin
       If Per[P].Pers[P_JOUEUR] >= 4 Then AddCand(IX_JOKE, -1, B, G);
       If RelD[P, Pb] >= 10 Then AddCand(IX_COMPL, -1, B, G);
       If (Mood(Pb) < 35) And (RelD[P, Pb] >= 0) Then AddCand(IX_COMFORT, -1, B, G);
-      If (LoveOf(P, Pb) >= LV_LOVE) And AgeOk(IX_KISS, Per[P].Stage) Then AddCand(IX_KISS, -1, B, G);
+      If (LoveOf(P, Pb) >= LV_LOVE) And (LoveOf(P, Pb) <= LV_MARRIED) And AgeOk(IX_KISS, Per[P].Stage) And RomOk(P, Pb, IX_KISS) Then AddCand(IX_KISS, -1, B, G);
+      If (LoveOf(P, Pb) <= LV_CRUSH) And (RelD[P, Pb] >= 30) And AgeOk(IX_FLIRT, Per[P].Stage) And RomOk(P, Pb, IX_FLIRT) And
+         (LoverOf(P) < 0) Then AddCand(IX_FLIRT, -1, B, G);
+      If (LoveOf(P, Pb) >= LV_CRUSH) And (LoveOf(P, Pb) <= LV_MARRIED) And AgeOk(IX_HOLD, Per[P].Stage) And RomOk(P, Pb, IX_HOLD) Then AddCand(IX_HOLD, -1, B, G);
       If (RelD[P, Pb] < -30) And (Per[P].Pers[P_GENTIL] <= 4) Then AddCand(IX_ARGUE, -1, B, G);
     End;
   End;
@@ -6202,6 +8129,15 @@ Begin
       IX_JOBPC, IX_NEWS : U := U + 30;
       IX_SELLART : U := U + 25;
       IX_IDLE : U := 3;
+      IX_HOMEW : U := U + 22 + Per[P].Pers[P_SOIGNEUX] * 2;
+      IX_CAKE : U := U + 40;
+      IX_MOURN : U := U + 12;
+      IX_INVITE : U := U + 10;
+      IX_FEED : U := U + 15 + (100 - NeedV(Act[CT[J]].P, N_FAIM)) Div 2 + Per[P].Pers[P_GENTIL];
+      IX_CHANGE : U := U + 12 + (100 - NeedV(Act[CT[J]].P, N_HYGIENE)) Div 2 + Per[P].Pers[P_SOIGNEUX];
+      IX_ROCK : U := U + 8 + (100 - NeedV(Act[CT[J]].P, N_SOCIAL)) Div 3 + Per[P].Pers[P_GENTIL];
+      IX_TWALK, IX_TTALK, IX_TPOTTY : U := U + 10 + Per[P].Pers[P_GENTIL];
+      IX_FLIRT, IX_HOLD : U := U + 4;
     End;
     { I : interet (personnalite, aspiration) }
     I := 0;
@@ -6304,9 +8240,12 @@ Begin
   For J := 1 To MAXACT Do
   Begin
     A := (AiRR + J) Mod MAXACT;
-    If (Act[A].Used = 0) Or (Act[A].Kind <> AK_FAM) Or (Act[A].Away <> 0) Or (Act[A].NQ > 0) Then Continue;
+    If Not IsViv(A) Or (Act[A].Away <> 0) Or (Act[A].NQ > 0) Then Continue;
+    If Per[Act[A].P].Stage = AG_BEBE Then Continue;
     If (Act[A].Engaged <> 0) Or (Act[A].Anim = AN_FAINT) Or (Act[A].IWp < Act[A].NWp) Then Continue;
     If Act[A].Idle < 12 Then Continue;
+    { le visiteur qui s'en va ne choisit plus rien (sinon il ne part jamais) }
+    If (Act[A].Kind = AK_VISIT) And (VisLeave[A] <> 0) Then Continue;
     AiRR := A;
     AnalyseSituation(A);
     RechercheActions(A);
@@ -6354,14 +8293,15 @@ Begin
   If MinuteTicked <> 0 Then
   Begin
     For A := 0 To MAXACT - 1 Do
-      If (Act[A].Used <> 0) And (Act[A].Kind = AK_FAM) Then
+      If IsViv(A) Then
       Begin
         MajBesoins(A);
-        AccidentCheck(A);
+        If Per[Act[A].P].Stage >= AG_BAMBIN Then AccidentCheck(A);
         CriticalCheck(A);
       End;
     WorkMinute;
     DailyEvents;
+    LifeMinute;
   End;
   For A := 0 To MAXACT - 1 Do
   Begin
@@ -6369,7 +8309,7 @@ Begin
     If Act[A].BubT > 0 Then Dec(Act[A].BubT);
     If Act[A].FlT > 0 Then Dec(Act[A].FlT);
     Inc(Act[A].AnimT);
-    If Act[A].Kind <> AK_FAM Then Begin NpcStep(A); Continue; End;
+    If Not IsViv(A) Then Begin NpcStep(A); Continue; End;
     If Act[A].Away <> 0 Then Continue;
     If Act[A].IWp < Act[A].NWp Then
     Begin
@@ -6390,7 +8330,7 @@ Begin
   If F >= 0 Then Fam[F].Played := 1;
   FillChar(Act, SizeOf(Act), 0);
   For K := 0 To NVEH - 1 Do VSt[K] := 0;
-  For K := 0 To MAXACT - 1 Do LastWork[K] := -1;
+  For K := 0 To MAXACT - 1 Do Begin LastWork[K] := -1; AgeFx[K] := 0; PtGo[K] := 0; VisLeave[K] := 0; UniTm[K] := 0; End;
   For K := 0 To Lot[L].NObj - 1 Do Begin Lot[L].Obj[K].Res := 0; Lot[L].Obj[K].Res2 := 0; End;
   BuildOcc(L);
   FindRooms(L);
@@ -6419,16 +8359,25 @@ Begin
         C := Per[P].Career;
         If (C < NCAR) And ((CarDays[C] And (1 Shl (Day Mod 7))) <> 0) Then
         Begin
-          S := CarStart[C] * 60; E := S + CarHours[C] * 60;
+          S := WorkStartMin(C); E := (CarStart[C] + CarHours[C]) * 60;
           If (Minute >= S) And (Minute < E) Then
           Begin
             Act[A].Away := 1; Act[A].Visible := 0; Act[A].AwayEnd := Day * 1440 + E; Act[A].AwayKind := C;
             Act[A].Partner := 60; LastWork[A] := Day;
           End
-          Else If Minute >= S - 60 Then LastWork[A] := Day;
+          Else If Minute >= WorkCallMin(C) Then LastWork[A] := Day;
         End;
+        ActSpeed(A);
+        If (Per[P].Stage = AG_BEBE) And (Act[A].Away = 0) Then PutInCrib(A);
         Inc(A);
       End;
+  { desirs et craintes de depart }
+  For A := 0 To MAXACT - 1 Do
+    If (Act[A].Used <> 0) And (Act[A].P >= 0) Then
+    Begin
+      P := Act[A].P;
+      If (Per[P].Wants[0] Or Per[P].Wants[1] Or Per[P].Wants[2] Or Per[P].Wants[3]) = 0 Then RefreshAsp(P, True);
+    End;
   SelA := 0;
   While (SelA < MAXACT - 1) And ((Act[SelA].Used = 0) Or (Act[SelA].Away <> 0)) Do Inc(SelA);
   If Act[SelA].Used = 0 Then SelA := 0;
@@ -6482,7 +8431,7 @@ Begin
 End;
 
 Procedure DrawObjT(T, R, V, Sp, St : LongInt);
-Var K, C, Rp, Z, X : LongInt;
+Var K, C, Rp, Z, X, I : LongInt;
 Begin
   Case T Of
     OB_CHAIR :
@@ -6839,6 +8788,44 @@ Begin
       Begin
         OBoxS(4, 6, 0, 12, 9, 14, R_GRAY, 4);
         OBoxS(3, 5, 0, 13, 13, 1, R_GRAY, 3);
+        OBall(8, 7, 14, 4, R_GRAY, 4);
+        OLine(8, 5, 8, 8, 5, 13, 1, Col(R_GRAY, 1));
+        OLine(6, 5, 11, 10, 5, 11, 1, Col(R_GRAY, 1));
+        OBall(6, 11, 2, 1, R_RED, 5);
+        OBall(10, 11, 2, 1, R_GOLD, 6);
+      End;
+    OB_CAKE :
+      Begin
+        { gateau a deux etages sur son plateau, bougies allumees }
+        ODisc(8, 8, 6, V, Col(R_WHITE, 7));
+        OCyl(8, 8, 5, V, V + 4, R_PINK, 6);
+        OCyl(8, 8, 3, V + 4, V + 7, R_WHITE, 7);
+        For I := 0 To 3 Do
+        Begin
+          OLine(6 + (I And 1) * 4, 7 + (I Shr 1) * 2, V + 7, 6 + (I And 1) * 4, 7 + (I Shr 1) * 2, V + 10, 1, Col(R_BLUE, 6));
+          OBall(6 + (I And 1) * 4, 7 + (I Shr 1) * 2, V + 11, 1, R_GOLD, 7);
+        End;
+      End;
+    OB_ARCH :
+      Begin
+        { arche de mariage : deux montants blancs, arc fleuri }
+        OBoxS(1, 7, 0, 3, 9, 30, R_WHITE, 6);
+        OBoxS(13, 7, 0, 15, 9, 30, R_WHITE, 6);
+        OBoxS(1, 7, 30, 15, 9, 33, R_WHITE, 7);
+        For I := 0 To 6 Do
+          If (I And 1) = 0 Then OBall(2 + I * 2, 8, 34, 2, R_PINK, 6)
+          Else OBall(2 + I * 2, 8, 34, 2, R_FOLI, 4);
+        OBall(2, 8, 20, 2, R_PINK, 6); OBall(14, 8, 20, 2, R_PINK, 6);
+        OBall(2, 8, 10, 2, R_FOLI, 4); OBall(14, 8, 10, 2, R_FOLI, 4);
+      End;
+    OB_URN :
+      Begin
+        { urne sur un socle }
+        OBoxS(4, 4, 0, 12, 12, 8, R_WOODD, 3);
+        OCyl(8, 8, 3, 8, 11, R_GOLD, 5);
+        OBall(8, 8, 14, 4, R_GOLD, 6);
+        OCyl(8, 8, 2, 16, 19, R_GOLD, 5);
+        OBall(8, 8, 20, 2, R_GOLD, 7);
       End;
   End;
 End;
@@ -7367,10 +9354,11 @@ End;
 Type
   TLook = Record
     Sex, Stage, Skin, Hair, HairS, Eyes, Face, Top, TopS, Bot, BotS, Acc, Uni, Feat : LongInt;
+    Preg : LongInt;      { 1, 2 : ventre arrondi (2e et 3e jour de la grossesse) }
   End;
 
 Const
-  AC_NONE = 0; AC_CAP = 1; AC_GLASS = 2; AC_BEARD = 3; AC_HAT = 4;
+  AC_NONE = 0; AC_CAP = 1; AC_GLASS = 2; AC_BEARD = 3; AC_HAT = 4; AC_TOQUE = 5;
 
 Procedure LookOf(P : LongInt; Var Lk : TLook);
 Begin
@@ -7378,6 +9366,10 @@ Begin
   Lk.HairS := Per[P].HairS; Lk.Eyes := Per[P].Eyes; Lk.Face := Per[P].Face; Lk.Top := Per[P].Top;
   Lk.TopS := Per[P].TopS; Lk.Bot := Per[P].Bot; Lk.BotS := Per[P].BotS; Lk.Acc := Per[P].Spare; Lk.Uni := -1;
   Lk.Feat := Per[P].Feat;
+  Lk.Preg := 0;
+  If (PX[P].Preg <> 0) And (PX[P].PregD >= 1) Then Lk.Preg := MinI(2, PX[P].PregD);
+  { le bebe n'a qu'un duvet (cheveux ras) }
+  If Per[P].Stage = AG_BEBE Then Lk.HairS := 5;
   If Per[P].Stage = AG_AINE Then
     If (Lk.Hair < 4) Or (Lk.Hair > 5) Then Lk.Hair := 4;
 End;
@@ -7596,6 +9588,55 @@ Begin
         Line(X - 2, Y - 1, X - 2, Y + 4, Col(R_STEEL, 2)); Line(X + 2, Y - 1, X + 2, Y + 4, Col(R_STEEL, 2));
       End;
     IC_PLATE : Begin Oval(X, Y, 7, 4, Col(R_WHITE, 7)); Oval(X, Y, 4, 2, Col(R_WHITE, 5)); Pix(X + 2, Y, Col(R_ORANGE, 4)); End;
+    IC_RING :
+      Begin
+        Ring(X, Y + 2, 5, Col(R_GOLD, 6)); Ring(X, Y + 2, 4, Col(R_GOLD, 4));
+        Tri2(X - 3, Y - 4, X + 3, Y - 4, X, Y - 1, Col(R_CYAN, 7)); Rect(X - 3, Y - 6, X + 3, Y - 4, Col(R_CYAN, 6));
+        Pix(X - 1, Y - 5, Col(R_WHITE, 7));
+      End;
+    IC_BABY :
+      Begin
+        Disc(X, Y - 2, 5, Col(R_SKIN1, 6)); Pix(X - 2, Y - 3, C_BLACK); Pix(X + 2, Y - 3, C_BLACK);
+        Line(X - 1, Y, X + 1, Y, Col(R_RED, 4)); Rect(X - 5, Y + 3, X + 5, Y + 7, Col(R_PINK, 6));
+        Pix(X, Y - 7, Col(R_WOOD, 4)); Pix(X + 1, Y - 8, Col(R_WOOD, 4));
+      End;
+    IC_CAKE :
+      Begin
+        Rect(X - 6, Y, X + 6, Y + 6, Col(R_PINK, 6)); Rect(X - 6, Y, X + 6, Y + 1, Col(R_WHITE, 7));
+        Rect(X - 7, Y + 6, X + 7, Y + 7, Col(R_WHITE, 6));
+        For K := 0 To 2 Do
+        Begin
+          Line(X - 4 + K * 4, Y - 4, X - 4 + K * 4, Y - 1, Col(R_CYAN, 6)); Pix(X - 4 + K * 4, Y - 5, Col(R_ORANGE, 7));
+        End;
+      End;
+    IC_FIRE :
+      Begin
+        Oval(X, Y + 2, 5, 5, Col(R_RED, 5)); Tri2(X - 5, Y + 1, X + 5, Y + 1, X + 1, Y - 8, Col(R_RED, 5));
+        Oval(X, Y + 3, 3, 3, Col(R_ORANGE, 6)); Tri2(X - 3, Y + 2, X + 3, Y + 2, X - 1, Y - 4, Col(R_ORANGE, 6));
+        Oval(X, Y + 4, 1, 2, Col(R_GOLD, 7));
+      End;
+    IC_BUS :
+      Begin
+        Rect(X - 7, Y - 4, X + 7, Y + 4, Col(R_GOLD, 6)); Rect(X - 6, Y - 3, X + 3, Y - 1, Col(R_GLASS, 6));
+        Line(X - 7, Y + 1, X + 7, Y + 1, C_BLACK); Rect(X + 4, Y - 3, X + 6, Y + 3, Col(R_GOLD, 5));
+        Disc(X - 4, Y + 5, 2, C_BLACK); Disc(X + 4, Y + 5, 2, C_BLACK); Pix(X + 7, Y - 4, Col(R_RED, 7));
+      End;
+    IC_GRAVE :
+      Begin
+        Oval(X, Y - 3, 4, 3, Col(R_GRAY, 5)); Rect(X - 4, Y - 3, X + 4, Y + 5, Col(R_GRAY, 5));
+        Line(X, Y - 3, X, Y + 2, Col(R_GRAY, 2)); Line(X - 2, Y - 1, X + 2, Y - 1, Col(R_GRAY, 2));
+        Rect(X - 7, Y + 5, X + 7, Y + 6, Col(R_GRASS, 4));
+      End;
+    IC_BOTTLE :
+      Begin
+        Rect(X - 3, Y - 2, X + 3, Y + 6, Col(R_WHITE, 7)); Rect(X - 3, Y + 1, X + 3, Y + 6, Col(R_BEIGE, 7));
+        Rect(X - 2, Y - 4, X + 2, Y - 2, Col(R_CYAN, 6)); Oval(X, Y - 6, 1, 2, Col(R_ORANGE, 5));
+      End;
+    IC_COAT :
+      Begin
+        Rect(X - 5, Y - 4, X + 5, Y + 6, Col(R_WHITE, 7)); Tri2(X - 2, Y - 5, X + 2, Y - 5, X, Y, Col(R_BLUE, 4));
+        Line(X, Y, X, Y + 6, Col(R_GRAY, 4)); Rect(X - 8, Y - 3, X - 5, Y + 4, Col(R_WHITE, 6)); Rect(X + 5, Y - 3, X + 8, Y + 4, Col(R_WHITE, 6));
+      End;
   Else
     Disc(X, Y, 3, C_GRAY);
   End;
@@ -7634,6 +9675,16 @@ Begin
     IX_KISS, IX_COMFORT : IxIcon := IC_HEART;
     IX_JOKE : IxIcon := IC_LAUGH;
     IX_INSULT, IX_ARGUE, IX_FIGHT, IX_BETRAY : IxIcon := IC_ANGRY;
+    IX_HOMEW : IxIcon := IC_SCHOOL;
+    IX_CAKE : IxIcon := IC_CAKE;
+    IX_TRYBABY, IX_FLIRT, IX_HOLD : IxIcon := IC_HEART;
+    IX_WEDDING, IX_PROPOSE : IxIcon := IC_RING;
+    IX_INVITE : IxIcon := IC_PHONE;
+    IX_ADOPT, IX_CHANGE, IX_ROCK, IX_TWALK, IX_TTALK, IX_TPOTTY : IxIcon := IC_BABY;
+    IX_FEED : IxIcon := IC_BOTTLE;
+    IX_MOURN : IxIcon := IC_GRAVE;
+    IX_MOVEIN : IxIcon := IC_HOUSE;
+    IX_BREAKUP, IX_DIVORCE : IxIcon := IC_ANGRY;
   Else
     IxIcon := IC_SOCIAL;
   End;
@@ -7777,6 +9828,14 @@ Begin
   Sk := SkinR[Lk.Skin Mod NSKIN];
   Tc := ClothR[Lk.Top Mod NCLOTH]; Bc := ClothR[Lk.Bot Mod NCLOTH];
   If Lk.Uni >= 0 Then Begin Tc := Lk.Uni; Bc := Lk.Uni; End;
+  Case Lk.Uni Of
+    UN_COAT, UN_CHEF : Begin Tc := R_WHITE; Bc := R_GRAY; End;
+    UN_POLICE : Begin Tc := R_BLUE; Bc := R_BLUE; End;
+    UN_ARMY : Begin Tc := R_SAGE; Bc := R_SAGE; End;
+    UN_SUIT : Begin Tc := R_GRAY; Bc := R_GRAY; End;
+    UN_SPORT : Begin Tc := R_RED; Bc := R_WHITE; End;
+    UN_DARK : Begin Tc := R_BLACK; Bc := R_BLACK; End;
+  End;
   Dress := Lk.TopS = 2;
   Shoe := Col(R_BLACK, 2);
   { proportions : la tete est plus grosse chez les enfants }
@@ -8004,12 +10063,12 @@ Const
   PK_ELL = 1; PK_CONE = 2; PK_RING = 3;
   CL_NONE = 0; CL_PLANE = 1; CL_OR = 2; CL_AND = 3; CL_HAIR = 4; CL_BEARD = 5;
   M_SKIN = 1; M_LIP = 2; M_EYE = 3; M_HAIR = 4; M_TOP = 5; M_BOT = 6; M_SHOE = 7; M_SOLE = 8; M_WHITE = 9;
-  M_TIE = 10; M_BELT = 11; M_FRAME = 12; M_HAT = 13; M_BEARD = 14; M_GOLD = 15;
-  NMAT = 16;
+  M_TIE = 10; M_BELT = 11; M_FRAME = 12; M_HAT = 13; M_BEARD = 14; M_GOLD = 15; M_BLANKET = 16;
+  NMAT = 17;
   { roles des pieces (pour les textures) }
   RO_NONE = 0; RO_TORSO = 1; RO_NECK = 2; RO_ARM = 3; RO_LEG = 4; RO_HAND = 5; RO_HEAD = 6; RO_LIDU = 7;
   RO_LIDL = 8; RO_EYE = 9; RO_HAIRT = 10; RO_HAIRL = 11; RO_CURL = 12; RO_MUST = 13; RO_SKIRT = 14;
-  RO_EAR = 15; RO_SLEEVE = 16; RO_COLLAR = 17; RO_SHOE = 18; RO_BRAID = 19; RO_LIP = 20; RO_BEARD = 21;
+  RO_EAR = 15; RO_SLEEVE = 16; RO_COLLAR = 17; RO_SHOE = 18; RO_BRAID = 19; RO_LIP = 20; RO_BEARD = 21; RO_HAT = 22;
   { poses }
   PS_STAND = 0; PS_WALK = 1; PS_SIT = 2; PS_SITF = 3; PS_ARMSF = 4; PS_UP = 5; PS_WAVE = 6; PS_LIE = 7;
 
@@ -8034,7 +10093,7 @@ Var
   { reperes du modele }
   HdX, HdY, HdZ, HdS, HlN : LongInt;
   HlT : Array[0..16] Of LongInt;           { ligne des cheveux (hu) selon l'azimut }
-  RExpo, MEyeK, LipW, LipUp, LipArc, LipLo, RPxHu, NoseW, EyeY, MBlink, MLiner, MShadow, HairSt, HairPx, BeardSt, MSmile, MFem, MKid, MOld, MDet, MSkinI, MHairI, MTopS, MBotS, MJeans : LongInt;
+  RExpo, MEyeK, LipW, LipUp, LipArc, LipLo, RPxHu, NoseW, EyeY, MBlink, MLiner, MShadow, HairSt, HairPx, BeardSt, MSmile, MFem, MKid, MOld, MDet, MSkinI, MHairI, MTopS, MBotS, MJeans, MHl, MUni, MBab, MLowF, MEyeX : LongInt;
   NeckY, HemY, WaistY, ChestY, ShY, PelY, HipW, RAoR, RBgTop, RBgBot : LongInt;
   LidU : Array[0..1] Of LongInt;
   EyeC : Array[0..11] Of LongInt;           { 3..5 iris, 6..8 collerette, 9 = couleur de l'oeil gauche }
@@ -8144,7 +10203,7 @@ End;
 Procedure RInit;
 Var K, R : LongInt;
 Begin
-  MEyeK := 1024; RExpo := 1024;
+  MEyeK := 1024; MEyeX := 1000; RExpo := 1024;
   RBf := MemGet(RMAXW * RMAXH);
   RMt := MemGet(RMAXW * RMAXH);
   RCl := MemGet(RMAXW * RMAXH * 4);
@@ -8278,6 +10337,7 @@ Function HairLine(X, Y, Z : LongInt) : LongInt;
 Var A, K, F, Yl, Hx, Hy, Hz : LongInt;
 Begin
   Hx := ((X - HdX) * 1000) Div HdS; Hy := ((Y - HdY) * 1000) Div HdS; Hz := ((Z - HdZ) * 1000) Div HdS;
+  If (Hy < 0) And (MLowF > 0) And (MLowF <> 1000) Then Hy := (Hy * 1000) Div MLowF;
   A := RAtan(Hx, Hz);
   If A > 512 Then A := 1024 - A;
   K := A Div 32; F := A And 31;
@@ -8308,6 +10368,7 @@ Function BeardLine(X, Y, Z : LongInt) : LongInt;
 Var Hx, Hy, Hz : LongInt;
 Begin
   Hx := ((X - HdX) * 1000) Div HdS; Hy := ((Y - HdY) * 1000) Div HdS; Hz := ((Z - HdZ) * 1000) Div HdS;
+  If (Hy < 0) And (MLowF > 0) And (MLowF <> 1000) Then Hy := (Hy * 1000) Div MLowF;
   BeardLine := ((Hy - BeardYc(Hx, Hz)) * HdS) Div 1000;
 End;
 
@@ -8594,10 +10655,11 @@ Begin
   T := (Lx * 1024) Div W;
   Tc := Clamp(T, -1024, 1024);
   U := 1024 - (Tc * Tc) Div 1024;
-  Yb := -3 + (Tc * 5) Div 1024;
-  Au := 17 + MFem * 2 + MKid * 3;
+  { bebe et bambin : yeux ronds, ouverts, sans pente vers le coin interne }
+  If MBab > 0 Then Yb := -3 + (Tc * (5 - MBab * 3)) Div 1024 Else Yb := -3 + (Tc * 5) Div 1024;
+  Au := 17 + MFem * 2 + MKid * 3 + MBab * 7;
   If (MOld <> 0) And (Tc > 0) Then Au := Au - (Tc * 6) Div 1024;
-  Al := 22 + MKid * 2;
+  Al := 22 + MKid * 2 + MBab * 3;
   Fu := (U * (1536 - U Div 2)) Div 1024;
   Yu := Yb + (Au * Fu) Div 1024;
   Yl := Yb - (Al * U) Div 1024;
@@ -8624,7 +10686,7 @@ Begin
     TMix((C Shr 16) And 255, (C Shr 8) And 255, C And 255, Clamp(A, 0, 190));
   End;
   { le pli de la paupiere : trait fin plus fonce, la peau claire au-dessus }
-  If (T > -1000) And (T < 1100) Then
+  If (T > -1000) And (T < 1100) And (MBab < 2) Then
   Begin
     D := Ly - Cr;
     If AbsI(D) < 4 Then TMul(1024 - (4 - AbsI(D)) * 36)
@@ -8633,6 +10695,7 @@ Begin
   { cils : trait fonce qui s'epaissit vers le coin externe }
   If MFem <> 0 Then Lw := 6 + (MaxI(0, T) * 6) Div 1024 Else Lw := 4 + (MaxI(0, T) * 3) Div 1024;
   If MKid <> 0 Then Lw := Lw - 1;
+  If MBab = 2 Then Lw := Lw - 1;
   If MLiner <> 0 Then Lw := Lw + 2;
   Lw := MaxI(Lw, (RPxHu * 3) Div 4);
   D := Ly - Yu;
@@ -8759,13 +10822,14 @@ Begin
   TxAo := 1024; TxHair := 0; TxGlow := 0;
   If MapPr >= 0 Then Ro := PRo[MapPr] Else Ro := RO_NONE;
   Hx := ((X - HdX) * 1000) Div HdS; Hy := ((Y - HdY) * 1000) Div HdS; Hz := ((Z - HdZ) * 1000) Div HdS;
+  If (Hy < 0) And (MLowF > 0) And (MLowF <> 1000) Then Hy := (Hy * 1000) Div MLowF;
   If X > HdX Then Side := 1 Else Side := -1;
   { le torse : haut ou bas selon la ligne de l'ourlet, encolure, ceinture }
   If ((Mt = M_TOP) Or (Mt = M_BOT)) And (Ro = RO_TORSO) Then
   Begin
     If (MBotS = 3) Or (Y >= HemY - (X * X) Div 6000 + 10) Then Mt := M_TOP Else Mt := M_BOT;
     TMat(Mt);
-    If (Mt = M_BOT) And (MTopS <> 0) And (MBotS = 0) And (Y > HemY - 110) And (Y < HemY + 20) Then
+    If (Mt = M_BOT) And (MTopS <> 0) And (MTopS <> 5) And (MBotS = 0) And (Y > HemY - 110) And (Y < HemY + 20) Then
     Begin
       { ceinture de cuir et boucle }
       Mt := M_BELT; TMat(Mt);
@@ -8824,16 +10888,18 @@ Begin
                 N1 := RNz(((AbsI(Hx) * 4 + Hy * 3) * 256) Div 40, Hy * 2, 9);
                 A := ((W - D) * 256) Div W;
                 If RPxHu > 18 Then A := (A * (190 + N1 Div 3)) Div 256 Else A := (A * (90 + N1)) Div 256;
-                TMix(MtR[M_BEARD], MtG[M_BEARD], MtB[M_BEARD], MinI(240, A + 40));
+                { bebe : sourcils a peine marques ; bambin : legers }
+                If MBab > 0 Then A := (A * (3 - MBab)) Div 5 - 20 * MBab;
+                If A > 0 Then TMix(MtR[M_BEARD], MtG[M_BEARD], MtB[M_BEARD], MinI(240, A + 40 - MBab * 20));
               End;
             End;
             { arcades : leger ombrage sous le sourcil }
-            If (AbsI(AbsI(Hx) - 125) < 90) And (Hy > -10) And (Hy < 70) And (Hz > 200) Then TMul(970);
+            If (AbsI(AbsI(Hx) - 125) < 90) And (Hy > -10) And (Hy < 70) And (Hz > 200) And (MBab = 0) Then TMul(970);
             { joues : rose leger (femmes, enfants) }
             If (MFem <> 0) Or (MKid <> 0) Then
             Begin
               D := ((AbsI(Hx) - 175) * (AbsI(Hx) - 175) + (Hy + 170) * (Hy + 170)) Div 100;
-              If D < 144 Then TMix(232, 120, 120, ((144 - D) * 40) Div 144);
+              If D < 144 Then TMix(232, 120, 120, ((144 - D) * (40 + MBab * 12)) Div 144);
             End;
             { sillons nez-bouche, rides des aines }
             If MKid = 0 Then
@@ -8883,6 +10949,19 @@ Begin
             { commissures }
             D := FSq((AbsI(Hx) - 112) * (AbsI(Hx) - 112) + (Hy + 322 - MSmile) * (Hy + 322 - MSmile));
             If D < 16 Then TMul(1024 - ((16 - D) * 18));
+            { duvet du bebe : un voile fin de la couleur des cheveux au-dessus
+              de la ligne, qui se fond dans la peau }
+            If (MBab = 2) And (Ro = RO_HEAD) And (Hy > 60) Then
+            Begin
+              D := (HairLine(X, Y, Z) * 1000) Div HdS;
+              If D < 30 Then
+              Begin
+                N2 := RNz(X * 40, Y * 40, Z * 40);
+                A := Clamp((30 - D) * 3, 0, 120);
+                A := (A * (N2 + 96)) Div 300;
+                TMix(MtR[M_HAIR], MtG[M_HAIR], MtB[M_HAIR], A);
+              End;
+            End;
             { ombre des cheveux sur le front }
             If (HairSt <> 5) And (HairSt >= 0) And (Hy > 120) And (Hz > 0) Then
             Begin
@@ -8977,7 +11056,7 @@ Begin
             D := (Ex * CRx + Ey * CRy + W * CRz) Div 16384;
             Ey := (Ex * CUx + Ey * CUy + W * CUz) Div 16384;
             Ex := D; Ez := Q;
-            If MKid <> 0 Then Ir := 470 Else Ir := 430;
+            If MKid <> 0 Then Ir := 470 + MBab * 25 Else Ir := 430;
             If (Ez > 0) And (Rr < Ir) Then
             Begin
               { iris : fibres radiales, anneau limbal fonce, collerette chaude,
@@ -9044,6 +11123,7 @@ Begin
           N2 := RNz(X * 26, Y * 26 + N1 * 3, Z * 26);
           A := AbsI(N1 - 128) * 2;
           TMul(520 + (256 - A) * 2 + N2 Div 2);
+          If (MHl <> 0) And (N1 > 165) Then TMix(232, 200, 140, MinI(190, (N1 - 165) * 4));
           TPert(Nx, Ny, Nz, (N2 - 128) * 3, (N1 - 128) * 3, 0);
           TxTx := (N1 - 128) * 4; TxTy := -1024; TxTz := (N2 - 128) * 4;
           TxStr := N2;
@@ -9061,6 +11141,13 @@ Begin
           N2 := RNz(A * 90, (Hy * 256) Div 40, 2);
           TMul(600 + (N1 * 5 + N2 * 3) Div 4);
           TxStr := (N1 + N2) Div 2;
+          If MHl <> 0 Then
+          Begin
+            { balayage : meches plus claires, fines, qui suivent les cheveux
+              et s'eclaircissent vers les pointes }
+            K := RNz(A * 60, (Hy * 256) Div 900, 9);
+            If K > 150 Then TMix(236, 206, 150, MinI(210, (K - 150) * 3 + MaxI(0, (300 - Hy) Div 6)));
+          End;
           { raie : sillon le long de la raie }
           If (HsPartT[HairSt] <> 2) And (HsFrT[HairSt] = 0) Then
             If (Hy > 330) And (AbsI(Hx - HairPx) < 18) And (Hz > -150) Then TMix(MtR[M_SKIN], MtG[M_SKIN], MtB[M_SKIN], 120);
@@ -9068,7 +11155,9 @@ Begin
           Begin
             { rases : peau visible entre les poils }
             N2 := RNz(X * 60, Y * 60, Z * 60);
-            TMix(MtR[M_SKIN], MtG[M_SKIN], MtB[M_SKIN], 120 + N2 Div 3);
+            { duvet du bebe : encore plus fin, la peau domine }
+            If (MBab = 2) And (Ro = RO_HAIRT) Then TMix(MtR[M_SKIN], MtG[M_SKIN], MtB[M_SKIN], 165 + N2 Div 4)
+            Else TMix(MtR[M_SKIN], MtG[M_SKIN], MtB[M_SKIN], 120 + N2 Div 3);
             TxHair := 0; TxSp := 10;
           End;
           If HairSt = 9 Then
@@ -9095,11 +11184,25 @@ Begin
         End;
         TxHs := TxSp;
       End;
-    M_TOP, M_BOT, M_WHITE :
+    M_TOP, M_BOT, M_WHITE, M_BLANKET :
       Begin
         N1 := RNz(X * 3, Y, Z * 3);
         N2 := RNz(X * 30, Y * 30, Z * 30);
         TMul(990 + (N2 - 128) Div 5);
+        If Mt = M_BLANKET Then
+        Begin
+          { courtepointe : carres piques, un carre sur deux plus clair, gros plis }
+          K := ((X + 4000) Div 160 + (Y + 4000) Div 160) And 1;
+          If K = 0 Then TMul(1080) Else TMul(930);
+          If ((X + 4000) Mod 160 < 10) Or ((Y + 4000) Mod 160 < 10) Then TMul(820);
+          TPert(Nx, Ny, Nz, (N1 - 128) * 4, (ISin((Y * 2 + N1 * 3) And 1023) * 200) Div 16384, 0);
+        End;
+        If (MUni = UN_POLICE) And (Mt = M_TOP) And (Ro = RO_TORSO) And (Z > 0) Then
+        Begin
+          { insigne dore sur la poitrine, epaulettes }
+          D := (X + 230) * (X + 230) + (Y - (NeckY - 420)) * (Y - (NeckY - 420));
+          If D < 70 * 70 Then Begin TMat(M_GOLD); If D > 55 * 55 Then TMul(760); End;
+        End;
         { plis doux du tissu }
         TPert(Nx, Ny, Nz, (N1 - 128) * 2, 0, 0);
         If (Mt = M_BOT) And (MJeans <> 0) Then
@@ -9188,6 +11291,19 @@ Begin
               End;
               If (AbsI(Lx) < 30) And ((Ly > 1080) And (Ly < 1140) Or (Ly > 1330) And (Ly < 1390)) Then
                 Begin TxR := 30; TxG := 30; TxB := 34; TxSp := 180; End;
+            End;
+          End;
+          If (MTopS = 5) And (Z > 0) Then
+          Begin
+            { grenouillere : encolure ronde a cotes, trois pressions blanches }
+            Yc := 110 - (Lx * Lx) Div 500;
+            If Ly < Yc Then TMul(1060) Else If Ly < Yc + 40 Then TMul(900);
+            K := Ly - 260;
+            If (K > 0) And (K < 900) Then
+            Begin
+              K := K Mod 300;
+              D := Lx * Lx + (K - 40) * (K - 40);
+              If D < 26 * 26 Then Begin TxR := 246; TxG := 244; TxB := 238; TxSp := 120; If D > 18 * 18 Then TMul(820); End;
             End;
           End;
           If (MTopS = 4) And (Z > 0) Then
@@ -9569,6 +11685,7 @@ Const
   SkinRGB : Array[0..3] Of LongInt = ($ECC4A8, $D6A078, $AE7650, $6E462E);
   LipRGB : Array[0..3] Of LongInt = ($C87272, $BC6A60, $96564A, $6E3A34);
   HairRGB : Array[0..7] Of LongInt = ($1E1C22, $3E2A1C, $C8A060, $A04A22, $8E8C8A, $DEDCD6, $684630, $6A281C);
+  BabyRGB : Array[0..5] Of LongInt = ($F2B6C6, $AED0F0, $F2E4A0, $F2F0E8, $B8D6F6, $F6C4D2);
   ClothRGB : Array[0..12] Of LongInt = ($B02428, $2E58A8, $2E8A48, $6A3A98, $E07AA0, $20A0A8, $E07828, $E8C040,
     $E8E8E4, $2A2A30, $6A4428, $8A8C90, $8A8A5A);
 
@@ -9576,7 +11693,7 @@ Var
   { articulations : 0/1 epaules, 2/3 coudes, 4/5 poignets, 6/7 hanches, 8/9 genoux, 10/11 chevilles }
   JX, JY, JZ : Array[0..11] Of LongInt;
   FdX, FdZ : Array[0..1] Of LongInt;      { direction des pieds (1024) }
-  Hu, MLowF, MRx, MSc : LongInt;
+  Hu, MRx, MSc : LongInt;
 
 Procedure SetMat(M, C, Sp, Sh, Wr : LongInt);
 Begin
@@ -9644,15 +11761,24 @@ Const
   LnT : Array[0..7] Of LongInt = (-28, -50, -26, 18, -12, -4, -16, -36);
 
 Procedure RHeadModel(Var Lk : TLook);
-Var S, K, I, Fc, F1, F2, F3, Sm, Ly, Ey, Er, Nz, Nw, Up, Mw, T, Hs, Hat, Jw, Cn, Ln, Ro : LongInt;
+Var S, K, I, Fc, F1, F2, F3, Sm, Ly, Ey, Er, Nz, Nw, Up, Mw, T, Hs, Hat, Jw, Cn, Ln, Ro, CrY, CrZ, CrX, CrYr, CrZr : LongInt;
 Begin
   F1 := Lk.Feat And 7; F2 := (Lk.Feat Shr 3) And 3; F3 := (Lk.Feat Shr 5) And 7;
   Sm := MSmile;
   Hs := HairSt; Hat := Lk.Acc;
+  If (Lk.Uni = UN_POLICE) Or (Lk.Uni = UN_ARMY) Then Hat := AC_CAP;
+  If Lk.Uni = UN_CHEF Then Hat := AC_TOQUE;
   { crane, front, milieu du visage, pommettes }
-  I := AddH(0, 115, -60, 330 + MKid * 20, 390 + MKid * 12, 420 + MKid * 15, 110, M_SKIN, RO_HEAD);
+  CrY := 115; CrZ := -60; CrX := 330 + MKid * 20; CrYr := 390 + MKid * 12; CrZr := 420 + MKid * 15;
+  If MBab > 0 Then
+  Begin
+    { bebe : le crane domine (grand, rond, front haut et bombe) }
+    CrY := 140 + MBab * 30; CrZ := -70 - MBab * 20; CrX := 360 + MBab * 15; CrYr := 410 + MBab * 25; CrZr := 440 + MBab * 25;
+  End;
+  I := AddH(0, CrY, CrZ, CrX, CrYr, CrZr, 110, M_SKIN, RO_HEAD);
   Fc := Lk.Face Mod NFACES;
-  I := AddH(0, 200, 110, (275 * FwT[Fc]) Div 1000, 215, 262, 90, M_SKIN, RO_HEAD);
+  If MBab > 0 Then I := AddH(0, 230 + MBab * 15, 110, 300, 250 + MBab * 25, 275, 90, M_SKIN, RO_HEAD)
+  Else I := AddH(0, 200, 110, (275 * FwT[Fc]) Div 1000, 215, 262, 90, M_SKIN, RO_HEAD);
   I := AddH(0, -130, 150, 278 + F1 * 3, 250, 268, 100, M_SKIN, RO_HEAD);
   If MDet > 0 Then
   Begin
@@ -9663,9 +11789,18 @@ Begin
     (front, pommettes, machoire, menton) et de longueur du bas du visage }
   K := 1000; If MFem <> 0 Then K := 930;
   Jw := (JwT[Fc] * K) Div 1000; Cn := (ChT[Fc] * K) Div 1000; Ln := LnT[Fc];
-  I := AddH(0, -300 - Ln Div 2, 116, (240 * Jw) Div 1000, 214 + Ln Div 2, 268, 100, M_SKIN, RO_HEAD);
-  I := AddH(0, -428 - Ln, 280, (100 * Cn) Div 1000, 78, 106, 85, M_SKIN, RO_HEAD);
-  If (Fc = 2) Or (Fc = 3) Or (Fc = 7) Then
+  If MBab > 0 Then
+  Begin
+    { bebe : bas du visage rond et plein, petit menton fuyant }
+    I := AddH(0, -225, 105, 285 + MBab * 18, 215, 280, 120, M_SKIN, RO_HEAD);
+    I := AddH(0, -372 + MBab * 12, 238, 84, 66, 90, 85, M_SKIN, RO_HEAD);
+  End
+  Else
+  Begin
+    I := AddH(0, -300 - Ln Div 2, 116, (240 * Jw) Div 1000, 214 + Ln Div 2, 268, 100, M_SKIN, RO_HEAD);
+    I := AddH(0, -428 - Ln, 280, (100 * Cn) Div 1000, 78, 106, 85, M_SKIN, RO_HEAD);
+  End;
+  If ((Fc = 2) Or (Fc = 3) Or (Fc = 7)) And (MBab = 0) Then
   Begin
     { angles de la machoire marques }
     I := AddH(-(226 * Jw) Div 1000, -318 - Ln, 12, 52, 72, 84, 90, M_SKIN, RO_HEAD);
@@ -9674,6 +11809,13 @@ Begin
   { joues pleines (femmes, enfants ; un peu chez les hommes) }
   If (MFem <> 0) Or (MKid <> 0) Then K := 100 Else K := 84;
   If MOld <> 0 Then K := K - 12;
+  If MBab > 0 Then
+  Begin
+    { joues rondes et pleines du bebe }
+    K := 110 + MBab * 10;
+    I := AddH(-172, -160, 205, K, (K * 9) Div 10, K, 110, M_SKIN, RO_HEAD);
+    I := AddH(172, -160, 205, K, (K * 9) Div 10, K, 110, M_SKIN, RO_HEAD);
+  End;
   I := AddH(-140, -160, 228, K, (K * 9) Div 10, K, 90, M_SKIN, RO_HEAD);
   I := AddH(140, -160, 228, K, (K * 9) Div 10, K, 90, M_SKIN, RO_HEAD);
   If Fc = 1 Then
@@ -9684,8 +11826,11 @@ Begin
   { arcades sourcilieres }
   If MFem <> 0 Then K := 34 Else K := 50;
   If MKid <> 0 Then K := 30;
-  I := AddHC(-198, 70, 316, K, 0, 92, 370, K + 4, 70, M_SKIN, RO_HEAD);
-  I := AddHC(198, 70, 316, K, 0, 92, 370, K + 4, 70, M_SKIN, RO_HEAD);
+  If MBab = 0 Then
+  Begin
+    I := AddHC(-198, 70, 316, K, 0, 92, 370, K + 4, 70, M_SKIN, RO_HEAD);
+    I := AddHC(198, 70, 316, K, 0, 92, 370, K + 4, 70, M_SKIN, RO_HEAD);
+  End;
   { oreilles et pavillon }
   For S := -1 To 1 Do
     If S <> 0 Then
@@ -9707,7 +11852,8 @@ Begin
     For S := -1 To 1 Do
       If S <> 0 Then
       Begin
-        I := AddH(S * 128, Ey + 30, 360, (76 * MEyeK) Div 1024, (36 * MEyeK) Div 1024, 22, 34, M_SKIN, RO_HEAD);
+        If MBab > 0 Then I := AddH(S * 128, Ey + 18, 360, (78 * MEyeK) Div 1024, (30 * MEyeK) Div 1024, 18, 30, M_SKIN, RO_HEAD)
+        Else I := AddH(S * 128, Ey + 30, 360, (76 * MEyeK) Div 1024, (36 * MEyeK) Div 1024, 22, 34, M_SKIN, RO_HEAD);
         PSb[I] := 1;
       End;
   For S := -1 To 1 Do
@@ -9716,23 +11862,24 @@ Begin
       I := AddH(S * 128, Ey, 316, Er, Er, Er, 16, M_EYE, RO_EYE);
       If S < 0 Then K := 0 Else K := 1;
       LidU[K] := I;
-      If MDet > 0 Then
+      If (MDet > 0) And (MBab = 0) Then
       Begin
         { paupiere fixe au-dessus du pli (plus lourde chez l'aine) }
-        I := AddH(S * 126, Ey + ((46 - MOld * 8) * MEyeK) Div 1024, 322 + (Er - 62) Div 2, (64 * MEyeK) Div 1024, 24, 54, 22, M_SKIN, RO_HEAD);
+        I := AddH(S * 126, Ey + ((46 - MOld * 8 + MBab * 6) * MEyeK) Div 1024, 322 + (Er - 62) Div 2, (64 * MEyeK) Div 1024, 24, 54, 22, M_SKIN, RO_HEAD);
       End;
     End;
   { nez }
   Nz := 1000 + (F3 - 3) * 25;
   If MFem <> 0 Then Nz := (Nz * 88) Div 100;
-  If MKid <> 0 Then Nz := (Nz * 80) Div 100;
+  If MKid <> 0 Then Nz := (Nz * (80 - MBab * 12)) Div 100;
   { largeur du nez : celui des femmes est plus etroit (ailes, arete, bout),
     plus encore chez les fillettes ; le bout est un peu retrousse }
   Nw := 1000 + (F2 - 1) * 40;
   If MFem <> 0 Then Nw := (Nw * 78) Div 100;
-  If MKid <> 0 Then Nw := (Nw * 88) Div 100;
-  Up := MFem * 8 + MKid * 10;
-  I := AddHC(0, 48, 376, (28 * Nw) Div 1000, 0, -158 + Up, 452 + (Nz - 1000) Div 10, (40 * Nw) Div 1000, 60, M_SKIN, RO_HEAD);
+  If MKid <> 0 Then Nw := (Nw * (88 - MBab * 6)) Div 100;
+  Up := MFem * 8 + MKid * 10 + MBab * 10;
+  { petit nez retrousse du bebe : arete basse et courte }
+  I := AddHC(0, 48 - MBab * 45, 376 - MBab * 14, (28 * Nw) Div 1000, 0, -158 + Up, 452 + (Nz - 1000) Div 10, (40 * Nw) Div 1000, 60, M_SKIN, RO_HEAD);
   I := AddH(0, -176 + Up, 458 + (Nz - 1000) Div 10 - Up, (50 * Nw) Div 1000, (46 * Nz) Div 1000, (50 * Nz) Div 1000, 40, M_SKIN, RO_HEAD);
   I := AddH(-(56 * Nw) Div 1000, -203 + Up Div 2, 416, (40 * Nw) Div 1000, (35 * Nz) Div 1000, 38, 34, M_SKIN, RO_HEAD);
   I := AddH((56 * Nw) Div 1000, -203 + Up Div 2, 416, (40 * Nw) Div 1000, (35 * Nz) Div 1000, 38, 34, M_SKIN, RO_HEAD);
@@ -9742,14 +11889,15 @@ Begin
     et la ligne de fermeture sont peints : LipAt) ; la bouche de la femme est
     moins large, ses levres plus pleines ; celle de l'homme plus large, plus
     mince }
-  If MKid <> 0 Then Begin Mw := 96 - MFem * 6; LipUp := 22; LipLo := 28 + MFem * 2; LipArc := 6; End
+  If MBab > 0 Then Begin Mw := 86 - MBab * 9; LipUp := 20; LipLo := 27; LipArc := 7; End
+  Else If MKid <> 0 Then Begin Mw := 96 - MFem * 6; LipUp := 22; LipLo := 28 + MFem * 2; LipArc := 6; End
   Else If MFem <> 0 Then Begin Mw := 106; LipUp := 32; LipLo := 42; LipArc := 9; End
   Else Begin Mw := 122; LipUp := 22; LipLo := 30; LipArc := 6; End;
   LipUp := LipUp + (F1 - 3); LipLo := LipLo + (F1 - 3) * 2;
   LipArc := LipArc + ((Lk.Feat Shr 2) And 3) - 1;
   LipW := Mw;
   { maxillaire : pente douce du nez a la levre (pas de marche) }
-  I := AddH(0, -268, 360, Mw + 10, 70, 66, 60, M_SKIN, RO_HEAD);
+  I := AddH(0, -268, 360 - MBab * 14, Mw + 10, 70, 66, 60, M_SKIN, RO_HEAD);
   I := AddH(0, -318 + LipUp Div 3, 418, Mw - 12, LipUp Div 2 + 2, 30, 24, M_SKIN, RO_LIP);
   I := AddH(0, -320 - LipLo Div 2, 412, Mw - 18, LipLo Div 2 + 6, 30 + LipLo Div 6, 24, M_SKIN, RO_LIP);
   I := AddH(0, -318, 448, Mw - 8, 4, 30, 8, M_SKIN, RO_LIP);
@@ -9785,18 +11933,22 @@ Begin
     allonges a la verticale font des meches et des pointes irregulieres }
   If MBald <> 0 Then Hs := 0;
   T := HsTT[Hs];
-  If (HsXT[Hs] <> 5) And (MBald = 0) Then
+  If (HsXT[Hs] <> 5) And (MBald = 0) And (MBab < 2) Then
   Begin
-    I := AddH(0, 125, -58, 351 + T, 404 + T, 440 + T, 10, M_HAIR, RO_HAIRT);
+    If MBab > 0 Then I := AddH(0, CrY + 10, CrZ + 2, CrX + 21 + T, CrYr + 14 + T, CrZr + 20 + T, 10, M_HAIR, RO_HAIRT)
+    Else I := AddH(0, 125, -58, 351 + T, 404 + T, 440 + T, 10, M_HAIR, RO_HAIRT);
     PCl[I] := CL_HAIR;
-    If HsXT[Hs] <> 6 Then PDisp(I, HR(5), 70);
+    { relief des meches sur le dessus (pas de calotte lisse en casque) }
+    If HsXT[Hs] <> 6 Then PDisp(I, HR(9), 48);
   End;
-  If MBald = 0 Then
+  If (MBald = 0) And (MBab < 2) Then
   Begin
     { volume du dessus }
     If (MFem <> 0) And (HsXT[Hs] <> 5) And (HsXT[Hs] <> 6) Then
     Begin
-      I := AddH(0, 330, -20, 312, 178 + T Div 3, 380, 30, M_HAIR, RO_HAIRT); PCl[I] := CL_HAIR; PDisp(I, HR(6), 50);
+      I := AddH(0, 330, -20, 312, 178 + T Div 3, 380, 30, M_HAIR, RO_HAIRT); PCl[I] := CL_HAIR;
+      { coiffures attachees : dessus lisse, tire vers l'attache }
+      If (HsXT[Hs] >= 1) And (HsXT[Hs] <= 3) Then PDisp(I, HR(5), 40) Else PDisp(I, HR(10), 40);
     End
     Else If (HsXT[Hs] = 0) And (HsLenT[Hs] = 0) Then
     Begin
@@ -9882,8 +12034,10 @@ Begin
     Case HsXT[Hs] Of
       1 :
         Begin
-          I := AddH(0, 590, -230, 178, 150, 168, 60, M_HAIR, RO_CURL);
-          PDisp(I, HR(10), 60);
+          { chignon haut : une boule ronde et lisse posee en haut et en
+            arriere du crane (pas de pointe dans la silhouette) }
+          I := AddH(0, 520, -215, 172, 140, 165, 70, M_HAIR, RO_CURL);
+          PDisp(I, HR(4), 30);
           { meches qui s'echappent }
           For S := -1 To 1 Do
             If S <> 0 Then
@@ -9894,14 +12048,20 @@ Begin
         End;
       2 :
         Begin
-          I := AddH(0, -100, -420, 205, 140, 150, 50, M_HAIR, RO_CURL);
+          { chignon bas, large : il depasse de chaque cote de la nuque,
+            sous les oreilles (visible de face), avec une barrette }
+          I := AddH(0, -220, -340, 385, 180, 190, 50, M_HAIR, RO_CURL);
           PDisp(I, HR(9), 60);
+          I := AddH(0, -60, -380, 230, 28, 40, 10, M_TIE, RO_NONE);
         End;
       3 :
         Begin
-          I := AddH(0, 500, -330, 92, 84, 84, 40, M_HAIR, RO_HAIRT);
-          I := AddHC(0, 520, -420, 104, 0, -380, -640, 62, 60, M_HAIR, RO_HAIRL);
-          PDisp(I, HR(8), 40);
+          { queue de cheval haute : le chouchou depasse au sommet du crane,
+            la queue retombe derriere la nuque et part un peu de cote }
+          I := AddH(0, 470, -350, 100, 90, 92, 50, M_HAIR, RO_HAIRT);
+          I := AddH(0, 495, -400, 88, 58, 84, 10, M_TIE, RO_NONE);
+          I := AddHC(0, 500, -450, 104, 190, -420, -610, 62, 60, M_HAIR, RO_HAIRL);
+          PDisp(I, HR(5), 40);
         End;
       4 :
         For S := -1 To 1 Do
@@ -9914,7 +12074,8 @@ Begin
             End;
       5 :
         Begin
-          If MFem <> 0 Then I := AddH(0, 175, -50, 470, 520, 520, 10, M_HAIR, RO_CURL)
+          If MBab > 0 Then I := AddH(0, CrY + 25, CrZ + 10, CrX + 50, CrYr + 40, CrZr + 45, 10, M_HAIR, RO_CURL)
+          Else If MFem <> 0 Then I := AddH(0, 175, -50, 470, 520, 520, 10, M_HAIR, RO_CURL)
           Else I := AddH(0, 160, -50, 400, 460, 470, 10, M_HAIR, RO_CURL);
           PCl[I] := CL_HAIR;
           PDisp(I, HR(32), 22);
@@ -9937,6 +12098,14 @@ Begin
     I := AddH(0, 300, -40, 346, 46, 406, 0, M_TIE, RO_NONE);
     HClip(I, 0, -1024, 0, 0, 262, 0);
   End;
+  If Hat = AC_TOQUE Then
+  Begin
+    { toque de cuisinier : bandeau droit, puis le haut bouffant et plisse }
+    I := AddH(0, 440, -40, 360, 230, 410, 0, M_HAT, RO_NONE);
+    HClip(I, 0, -1024, 0, 0, 300, 0);
+    I := AddH(0, 800, -40, 420, 230, 460, 70, M_HAT, RO_HAT);
+    PDisp(I, HR(14), 40);
+  End;
   If (Hat = AC_GLASS) And (MDet > 0) Then
   Begin
     For S := -1 To 1 Do
@@ -9951,7 +12120,17 @@ End;
 
 { fraction verticale (millieme de la hauteur du menton) et largeur (unites de l'adulte) }
 Function FV(V : LongInt) : LongInt; Begin FV := (V * MSc) Div 1000; End;
-Function FC(V : LongInt) : LongInt; Begin FC := (V * MSc * 6) Div 1000; End;
+Function FC(V : LongInt) : LongInt;
+Var B : LongInt;
+Begin
+  { bebe et bambin : jambes courtes, tronc long (les hanches descendent) }
+  If MBab > 0 Then
+  Begin
+    B := 600 - MBab * 65;
+    If V <= 600 Then V := (V * B) Div 600 Else V := B + ((V - 600) * (1000 - B)) Div 400;
+  End;
+  FC := (V * MSc * 6) Div 1000;
+End;
 Function FW(V : LongInt) : LongInt; Begin FW := (V * MRx) Div 1000; End;
 
 Procedure JSet(J, X, Y, Z : LongInt);
@@ -10032,31 +12211,53 @@ Begin
   If Lk.Hair Mod 8 = 2 Then SetMat(M_BEARD, MixRGB(Hc, $402010, 90), 50, 32, 40);
   If Lk.Uni >= 0 Then
   Begin
-    If Lk.Uni = R_BLUE Then Tc := $2E4A90 Else Tc := $B02428;
-    Bc := Tc;
+    Case Lk.Uni Of
+      UN_COAT : Begin Tc := $E8E8E2; Bc := $3A4254; End;      { blouse blanche }
+      UN_POLICE : Begin Tc := $36558E; Bc := $1C2848; End;    { uniforme bleu }
+      UN_CHEF : Begin Tc := $F0F0EA; Bc := $3A3A3E; End;      { veste blanche }
+      UN_ARMY : Begin Tc := $5E6A3A; Bc := $4E5830; End;      { kaki }
+      UN_SUIT : Begin Tc := $2A2E3C; Bc := $2A2E3C; End;      { complet sombre }
+      UN_SPORT : Begin Tc := $C42A2A; Bc := $EEEEEA; End;     { maillot et short }
+      UN_DARK : Begin Tc := $1E1E22; Bc := $222226; End;      { tout en noir }
+      R_BLUE : Begin Tc := $2E4A90; Bc := Tc; End;
+    Else
+      Begin Tc := $B02428; Bc := Tc; End;
+    End;
   End
   Else
   Begin
     Tc := ClothRGB[Lk.Top Mod 13]; Bc := ClothRGB[Lk.Bot Mod 13];
   End;
   If MTopS = 4 Then Tc := MixRGB(Tc, $9A8A78, 110);
+  If MBab > 0 Then
+  Begin
+    { grenouillere ou pyjama uni, couleur pastel }
+    Tc := BabyRGB[Lk.Top Mod 6]; Bc := Tc;
+  End;
   SetMat(M_TOP, Tc, 20, 8, 120);
   If MTopS = 3 Then SetMat(M_TOP, Tc, 34, 16, 100);
   SetMat(M_BOT, Bc, 18, 8, 120);
-  MJeans := Ord((Lk.Bot Mod 13 = 1) And (MBotS = 0) And (Lk.Uni < 0));
+  MJeans := Ord((Lk.Bot Mod 13 = 1) And (MBotS = 0) And (Lk.Uni < 0) And (MBab = 0));
   If MJeans <> 0 Then SetMat(M_BOT, $3A5A8E, 16, 8, 120);
   If MTopS = 2 Then SetMat(M_BOT, Tc, 20, 8, 120);
-  If MKid <> 0 Then SetMat(M_SHOE, $D8D8DC, 60, 16, 40)
+  If MBab = 2 Then SetMat(M_SHOE, Tc, 20, 8, 120)
+  Else If MKid <> 0 Then SetMat(M_SHOE, $D8D8DC, 60, 16, 40)
   Else If MTopS = 3 Then SetMat(M_SHOE, $1A1A1E, 200, 64, 20)
   Else If (MFem <> 0) And ((MBotS = 2) Or (MTopS = 2)) Then SetMat(M_SHOE, MixRGB(Tc, $201010, 120), 170, 64, 20)
   Else SetMat(M_SHOE, $4A2E1C, 150, 32, 20);
-  If MKid <> 0 Then SetMat(M_SOLE, $3A70C8, 20, 8, 40) Else SetMat(M_SOLE, $2A2420, 20, 8, 40);
+  If MBab = 2 Then SetMat(M_SOLE, MixRGB(Tc, $FFFFFF, 120), 20, 8, 120)
+  Else If MKid <> 0 Then SetMat(M_SOLE, $3A70C8, 20, 8, 40) Else SetMat(M_SOLE, $2A2420, 20, 8, 40);
   SetMat(M_WHITE, $EEEEEA, 20, 8, 120);
   If (Lk.Top Mod 13 = 0) Or (Lk.Top Mod 13 = 4) Then SetMat(M_TIE, $2A3A70, 60, 16, 80) Else SetMat(M_TIE, $A01C24, 60, 16, 80);
   SetMat(M_BELT, $3A2414, 140, 32, 40);
   SetMat(M_FRAME, $1C1A1C, 220, 64, 0);
   SetMat(M_HAT, Tc, 20, 8, 100);
   If Lk.Acc = AC_HAT Then SetMat(M_HAT, $8A6A3E, 20, 8, 100);
+  If Lk.Uni = UN_POLICE Then SetMat(M_HAT, $1C2848, 40, 16, 100);
+  If Lk.Uni = UN_CHEF Then SetMat(M_HAT, $F6F6F2, 20, 8, 120);
+  If Lk.Uni = UN_COAT Then SetMat(M_TIE, $6A7A9A, 60, 16, 80);
+  { couverture (pose couchee) : courtepointe bleue, rose pour les petits }
+  If Lk.Stage <= AG_BAMBIN Then SetMat(M_BLANKET, $D89AB0, 16, 8, 140) Else SetMat(M_BLANKET, $5274B4, 16, 8, 140);
   SetMat(M_GOLD, $E0B048, 220, 32, 0);
 End;
 
@@ -10070,12 +12271,35 @@ Begin
   MFem := Ord(Lk.Sex = 0); MKid := Ord(Lk.Stage <= AG_ENFANT); MOld := Ord(Lk.Stage = AG_AINE);
   If Lk.Stage < AG_ADO Then MFem := Ord((Lk.Sex = 0) And False);
   MSkinI := Lk.Skin And 3; MHairI := Lk.Hair Mod 8;
-  HairSt := Lk.HairS Mod NHAIRS; Hs := HairSt;
+  If (Lk.Hair And 8) <> 0 Then MHl := 1 Else MHl := 0;
+  MUni := Lk.Uni;
+  { bebe (2) et bambin (1) : crane rond et grand, traits groupes en bas }
+  MBab := 0;
+  If Lk.Stage = AG_BEBE Then MBab := 2 Else If Lk.Stage = AG_BAMBIN Then MBab := 1;
+  If MEyeX > 0 Then MEyeK := (MEyeK * 1000) Div MEyeX;
+  MEyeX := 1000 + MBab * 140; MEyeK := (MEyeK * MEyeX) Div 1000;
+  HairSt := Lk.HairS Mod NHAIRS;
+  { le bebe n'a qu'un duvet ; le bambin garde des cheveux courts }
+  If MBab = 2 Then HairSt := 5;
+  If (MBab = 1) And ((HsLenT[HairSt] > 1) Or ((HsXT[HairSt] >= 1) And (HsXT[HairSt] <= 4)) Or (HsXT[HairSt] = 6)) Then
+    If Lk.Sex = 0 Then HairSt := 8 Else HairSt := 0;
+  Hs := HairSt;
   MTopS := Lk.TopS Mod 4; MBotS := Lk.BotS Mod 3;
   If MTopS = 2 Then MBotS := 3;                 { robe }
   If (MOld <> 0) And (MTopS = 0) Then MTopS := 4;  { cardigan }
   If (MOld <> 0) And (MBotS = 1) Then MBotS := 0;  { jamais de short pour les aines }
   If (MOld <> 0) And (Lk.Sex = 0) And (MBotS = 0) And (MTopS <> 3) Then MBotS := 2;
+  { bebe : grenouillere unie (pieds compris) ; bambin : pyjama uni }
+  If MBab > 0 Then Begin MTopS := 5; MBotS := 0; End;
+  { uniformes de travail : la coupe du haut et du bas }
+  Case MUni Of
+    UN_COAT, UN_POLICE, UN_ARMY, UN_CHEF : Begin MTopS := 1; MBotS := 0; End;
+    UN_SUIT : Begin MTopS := 3; MBotS := 0; End;
+    UN_SPORT : Begin MTopS := 0; MBotS := 1; End;
+    UN_DARK : Begin MTopS := 0; MBotS := 0; End;
+  End;
+  { couche sous la couverture : pas de jupe evasee qui la traverserait }
+  If (Pose = PS_LIE) And (MBotS >= 2) Then MBotS := 0;
   BeardSt := -1;
   If (Lk.Sex = 1) And (Lk.Stage >= AG_ADULTE) Then
   Begin
@@ -10088,8 +12312,8 @@ Begin
   MBald := 0;
   { proportions }
   Case Lk.Stage Of
-    AG_BEBE : Begin Ht := 2700; Hh := 770; MRx := 1350; End;
-    AG_BAMBIN : Begin Ht := 3500; Hh := 850; MRx := 1260; End;
+    AG_BEBE : Begin Ht := 2650; Hh := 700; MRx := 1180; End;
+    AG_BAMBIN : Begin Ht := 3450; Hh := 760; MRx := 1150; End;
     AG_ENFANT : Begin Ht := 4900; Hh := 910; MRx := 1100; End;
     AG_ADO : Begin Ht := 6350; Hh := 960; MRx := 960; End;
     AG_AINE : Begin Ht := 6800; Hh := 990; MRx := 1000; End;
@@ -10102,6 +12326,7 @@ Begin
   MRx := (MRx * MSc) Div 1000;
   HdS := Hh;
   If MKid <> 0 Then MLowF := 880 Else MLowF := 1000;
+  If MBab = 2 Then MLowF := 780 Else If MBab = 1 Then MLowF := 830;
   If (Md0 >= 60) Then MSmile := 16 Else If Md0 < 35 Then MSmile := -12 Else MSmile := 4;
   { maquillage des yeux (bits 5..7 de Eyes) : 1 brun, 2 bleu, 3 vert,
     4 violet, 5 charbonneux (avec trait), 6 eye-liner seul, 7 orange }
@@ -10121,10 +12346,18 @@ Begin
   End;
   If Lk.Stage = AG_ADO Then Begin ChR := (ChR * 94) Div 100; WaR := (WaR * 94) Div 100; DelR := (DelR * 92) Div 100; End;
   If MOld <> 0 Then Begin WaR := WaR + 60; WaRz := WaRz + 50; Shx := Shx - 20; End;
+  If MBab > 0 Then
+  Begin
+    { epaules etroites et arrondies, ventre rond, membres potelees }
+    Shx := Shx - 60 - MBab * 60; DelR := DelR - 10 * MBab; ChR := ChR - 30 * MBab; WaR := WaR + 20 * MBab; WaRz := WaRz + 15 * MBab;
+    UpR := UpR + 10 * MBab; ElR := ElR + 12 * MBab; FaR := FaR + 8 * MBab; ThR := ThR + 20 * MBab; KnR := KnR + 10 * MBab;
+    NbR := NbR + 30 * MBab;
+  End;
   Stoop := 0; If MOld <> 0 Then Stoop := FW(120);
   { reperes verticaux }
   NeckY := FC(944); ShY := FC(925); ChestY := FC(850); WaistY := FC(742); PelY := FC(655);
   Lu := FC(203); Lf := FC(170); Lt := FC(272); Ls := FC(272);
+  If MBab > 0 Then Begin Lt := FC(600) - FC(325); Ls := FC(325) - FC(55); End;
   Px := 0; Tilt := 0; Lift := 0;
   { ---- squelette selon la pose ---- }
   For S := 0 To 1 Do
@@ -10172,8 +12405,8 @@ Begin
   End;
   For J := 0 To 11 Do JY[J] := JY[J] + Lift;
   { epaules (contre-inclinaison) }
-  JSet(0, -FW(Shx), ShY - FV(30) + Tilt Div 2, -FW(40) + Stoop Div 2);
-  JSet(1, FW(Shx), ShY - FV(30) - Tilt Div 2, -FW(40) + Stoop Div 2);
+  JSet(0, -FW(Shx), ShY - FV(30 + MBab * 90) + Tilt Div 2, -FW(40) + Stoop Div 2);
+  JSet(1, FW(Shx), ShY - FV(30 + MBab * 90) - Tilt Div 2, -FW(40) + Stoop Div 2);
   For S := 0 To 1 Do
   Begin
     Sv := S * 2 - 1;
@@ -10223,6 +12456,8 @@ Begin
   For J := 0 To 5 Do JY[J] := JY[J] + Lift;
   { la tete }
   HdX := Px Div 3; HdY := Ch + (Hh * 500) Div 1000 + Lift; HdZ := FW(30) + Stoop;
+  { pas de cou visible chez le bebe : la tete repose sur les epaules }
+  If MBab > 0 Then HdY := HdY - (Hh * (200 + MBab * 75)) Div 1000;
   If MOld <> 0 Then HdY := HdY - FV(20);
   HipW := FW(PeR);
   { ourlet du haut (rentre ou non) }
@@ -10235,6 +12470,8 @@ Begin
   Else If HsXT[Hs] = 6 Then SetHl(340, 338, 330, 315, 290, 250, 180, 60, -20, 50, 20, -100, -200, -260, -300, -320, -330)
   Else SetHl(330, 328, 322, 305, 275, 235, 160, 10, -50, 40, 10, -110, -210, -270, -310, -330, -335);
   If (HsLenT[Hs] = 1) And (MFem <> 0) Then SetHl(352, 346, 330, 306, 284, 266, 232, 150, 60, 40, -40, -160, -260, -320, -350, -360, -360);
+  { front haut du bebe et du bambin : la ligne des cheveux remonte }
+  If MBab > 0 Then For K := 0 To 16 Do HlT[K] := HlT[K] + (MBab * 70 * (16 - K)) Div 16 + MBab * 25;
   If HsPartT[Hs] = 1 Then HairPx := -130 Else HairPx := 0;
   If MDet = 0 Then RAoR := FW(90) Else RAoR := FW(70);
   RMats(Lk);
@@ -10242,7 +12479,16 @@ Begin
   I := AddE(Px, PelY, -FW(10), FW(PeR), FV(330), FW(PeRz), 0, M_TOP, RO_TORSO);
   I := AddE(Px Div 2, WaistY - FV(40), FW(20), FW(WaR), FV(480), FW(WaRz), FW(260), M_TOP, RO_TORSO);
   I := AddE(0, ChestY - FV(40), Stoop Div 3, FW(ChR), FV(ChRy - 40), FW(ChRz), FW(260), M_TOP, RO_TORSO);
+  If (Lk.Preg > 0) And (Lk.Stage >= AG_ADO) Then
+  Begin
+    { grossesse : ventre arrondi sous la poitrine, plus marque le 3e jour }
+    I := AddE(Px Div 2, WaistY - FV(20), FW(150 + Lk.Preg * 95), FW(WaR - 60 + Lk.Preg * 30), FV(230 + Lk.Preg * 40),
+      FW(230 + Lk.Preg * 75), FW(160), M_TOP, RO_TORSO);
+  End;
   If MOld <> 0 Then I := AddE(0, WaistY - FV(80), FW(110), FW(WaR - 80), FV(260), FW(260), FW(200), M_TOP, RO_TORSO);
+  If MBab > 0 Then
+    { tronc du petit : une seule forme douce du bassin aux aisselles, ventre rond }
+    I := AddE(Px Div 2, (PelY + ChestY) Div 2, FW(10), FW(WaR + 30), (ChestY - PelY) Div 2 + FV(200), FW(WaRz + 20), FW(200), M_TOP, RO_TORSO);
   If MFem <> 0 Then
   Begin
     { femme : poitrine discrete sous le vetement, une forme douce ;
@@ -10260,8 +12506,8 @@ Begin
     If S <> 0 Then
     Begin
       I := AddE(S * FW(250), ChestY + FV(170), -FW(200) + Stoop, FW(240), FV(260), FW(190), FW(160), M_TOP, RO_TORSO);
-      { trapeze : du cou a l'epaule, pente douce }
-      I := AddC(S * FW(NbR - 60), NeckY + FV(70), -FW(80) + Stoop Div 2, FW(130), S * FW(Shx - 60), ShY - FV(60), -FW(50) + Stoop Div 2,
+      { trapeze : du cou a l'epaule, pente douce (pas chez le petit) }
+      If MBab = 0 Then I := AddC(S * FW(NbR - 60), NeckY + FV(70), -FW(80) + Stoop Div 2, FW(130), S * FW(Shx - 60), ShY - FV(60), -FW(50) + Stoop Div 2,
         FW(120), FW(170), M_TOP, RO_TORSO);
       { fessiers }
       I := AddE(Px + S * FW(200), PelY - FV(20), -FW(170), FW(230), FV(220), FW(210), FW(180), M_TOP, RO_TORSO);
@@ -10273,7 +12519,7 @@ Begin
     Sv := S * 2 - 1;
     { deltoide (sous la manche) }
     I := AddE(JX[S] + Sv * FW(24), JY[S] - FV(150), JZ[S], FW(DelR), FV(DelR + 60), FW(DelR + 10), FW(230), M_TOP, RO_SLEEVE);
-    If (MTopS = 1) Or (MTopS = 3) Or (MTopS = 4) Then Sleeve := 1 Else Sleeve := 0;
+    If (MTopS = 1) Or (MTopS = 3) Or (MTopS = 4) Or (MTopS = 5) Then Sleeve := 1 Else Sleeve := 0;
     If Sleeve <> 0 Then
     Begin
       I := AddC(JX[S], JY[S] - FV(100), JZ[S], FW(UpR + 14), JX[2 + S], JY[2 + S], JZ[2 + S], FW(ElR + 26), FW(150), M_TOP, RO_ARM);
@@ -10375,6 +12621,22 @@ Begin
     PCl[I] := CL_OR;
   End;
   If MTopS = 2 Then HemY := WaistY;
+  If Pose = PS_LIE Then
+  Begin
+    { couche sur le dos : la couverture couvre des pieds a la poitrine
+      (une nappe aplatie, coupee droite sous les aisselles ; le devant du
+      corps est vers le haut), le drap blanc replie par-dessus }
+    I := AddE(0, FC(370), FW(240), FW(1000), FC(590), FW(390), 0, M_BLANKET, RO_NONE);
+    PClip(I, 0, 1024, 0, 0, FC(800), 0);
+    If (Lk.Preg > 0) And (Lk.Stage >= AG_ADO) Then
+    Begin
+      { femme enceinte : le ventre fait une bosse ronde sous la couverture }
+      I := AddE(Px Div 2, WaistY - FV(170), FW(380), FW(WaR + 60 + Lk.Preg * 40), FV(320 + Lk.Preg * 60),
+        FW(380 + Lk.Preg * 190), FW(240), M_BLANKET, RO_NONE);
+      PClip(I, 0, 1024, 0, 0, FC(800), 0);
+    End;
+    I := AddC(-FW(660), FC(795), FW(380), FW(55), FW(660), FC(795), FW(380), FW(55), FW(30), M_WHITE, RO_NONE);
+  End;
   RHeadModel(Lk);
 End;
 
@@ -10402,12 +12664,12 @@ Begin
   If S >= 56 Then MDet := 2 Else MDet := 1;
   { en petit, les yeux sont un peu agrandis (au moins un point net pour
     l'iris) : 1800 / S hu par point }
-  MEyeK := Clamp(1024 + ((1800 Div MaxI(1, S) - 14) * 1024) Div 36, 1024, 1460);
+  MEyeK := Clamp(1024 + ((1800 Div MaxI(1, S) - 14) * 1024) Div 36, 1024, 1460); MEyeX := 1000;
   RModel(Lk, PS_STAND, 0);
   RSetup(S, S, 1);
   RBgTop := $A8CCEC; RBgBot := $E4EEF6;
-  U := (1800 * HdS * 16) Div (1000 * S);
-  RCam(-20, 10, HdX, HdY - (HdS * 300) Div 1000, HdZ, S Div 2, S Div 2, U);
+  U := ((1800 + MBab * 160) * HdS * 16) Div (1000 * S);
+  RCam(-20, 10, HdX, HdY - (HdS * (300 - MBab * 120)) Div 1000, HdZ, S Div 2, S Div 2, U);
 End;
 
 Procedure RPortrait(Var Lk : TLook; S, Md : LongInt);
@@ -10422,7 +12684,7 @@ Var W, Top, Yaw : LongInt;
 Begin
   Md0 := Md;
   If Ht >= 120 Then MDet := 1 Else MDet := 0;
-  MEyeK := Clamp(1024 + ((7500 Div MaxI(1, Ht) - 14) * 1024) Div 36, 1024, 1460);
+  MEyeK := Clamp(1024 + ((7500 Div MaxI(1, Ht) - 14) * 1024) Div 36, 1024, 1460); MEyeX := 1000;
   RModel(Lk, PS_STAND, 0);
   W := (Ht * 52) Div 100 + 16;
   RSetup(W, Ht + 6, 0);
@@ -10446,11 +12708,30 @@ Begin
   Md0 := 60;
   MDet := 0;
   If HtPx >= 56 Then MDet := 1;
-  MEyeK := 1024;
+  MEyeK := 1024; MEyeX := 1000;
   RModel(Lk, Pose, Fr);
   Top := HdY + (HdS * 560) Div 1000;
   U := (7000 * 16) Div HtPx;
+  If Pose = PS_LIE Then
+  Begin
+    { couche sur le dos : la camera de la maison est calculee comme pour un
+      Viveo debout (repere du monde), puis ses trois axes sont exprimes dans
+      le repere du modele couche : y(modele) = -z(monde) (la tete vers
+      l'oreiller, a l'oppose de la direction), z(modele) = y(monde) (le
+      devant du corps vers le haut) }
+    W := (Top * 16 * 100) Div (U * 100) + 4;
+    H := (Top * 16 * 62) Div (U * 100) + 6;
+    RSetup(W, H, 0);
+    SpAx := W Div 2; SpAy := H Div 2;
+    RCam(Dir * 128, 85, 0, (Top * 48) Div 100, -FW(200), SpAx, SpAy, U);
+    Ay := CRy; CRy := -CRz; CRz := Ay;
+    Ay := CUy; CUy := -CUz; CUz := Ay;
+    Ay := CVy; CVy := -CVz; CVz := Ay;
+    RExpo := 1000;
+    Exit;
+  End;
   H := (Top * 16 * 90) Div (U * 100) + 10;
+  If MUni = UN_CHEF Then H := H + (HdS * 16 * 460) Div (1000 * U);
   W := (Top * 16 * 62) Div (U * 100) + 6;
   If (Pose = PS_UP) Or (Pose = PS_WAVE) Then H := H + (FV(300) * 16) Div U;
   If (Pose = PS_SIT) Or (Pose = PS_SITF) Then
@@ -10509,6 +12790,7 @@ Begin
   B := ((((Lk.Top And 15) * 4 + (Lk.TopS And 3)) * 16 + (Lk.Bot And 15)) * 4 + (Lk.BotS And 3)) * 64 + ((Lk.Uni + 1) And 63);
   B := B * 256 + (Lk.Feat And 255);
   C := (((Kind And 3) * 1024 + (S And 1023)) * 8 + (Turn And 7)) * 64 + Mc;
+  C := C + (Lk.Preg And 3) * 4194304;
 End;
 
 { cherche une image deja rendue (-1 : absente) ; les sprites sont numerotes
@@ -10816,13 +13098,57 @@ Begin
   ZBoxW(X - L Div 2 + 14, Y - Wd - 2, 0, X - L Div 2 + 30, Y + Wd + 2, 12, TX_SOLID, TX_SOLID);
   ZBoxW(X + L Div 2 - 30, Y - Wd - 2, 0, X + L Div 2 - 14, Y + Wd + 2, 12, TX_SOLID, TX_SOLID);
   TexRamp := Cr; TexCol := Col(Cr, 5);
-  ZBoxW(X - L Div 2, Y - Wd, 8, X + L Div 2, Y + Wd, Hb, TX_SOLID, TX_SOLID);
+  If VKind[V] = VK_BUS Then TexCol := Col(R_GOLD, 4);
+  If VKind[V] = VK_BUS Then ZBoxW(X - L Div 2, Y - Wd, 8, X + L Div 2 - 36, Y + Wd, Hb, TX_SOLID, TX_SOLID)
+  Else ZBoxW(X - L Div 2, Y - Wd, 8, X + L Div 2, Y + Wd, Hb, TX_SOLID, TX_SOLID);
   If VKind[V] = VK_BUS Then
   Begin
+    { autobus scolaire jaune : la caisse s'arrete devant le capot ; le
+      capot (plus bas) porte la calandre chromee ; bandes noires sur les
+      flancs ; gyrophares rouges aux quatre coins du toit (ils clignotent
+      a l'arret) ; retroviseurs sur des bras de chaque cote du capot }
+    TexRamp := R_GOLD; TexCol := Col(R_GOLD, 4);
+    ZBoxW(X + L Div 2 - 36, Y - Wd + 2, 8, X + L Div 2, Y + Wd - 2, 34, TX_SOLID, TX_SOLID);
+    { calandre chromee et pare-chocs }
+    TexRamp := R_STEEL; TexCol := Col(R_STEEL, 7);
+    ZBoxW(X + L Div 2, Y - Wd + 6, 14, X + L Div 2 + 2, Y + Wd - 6, 32, TX_SOLID, TX_SOLID);
+    TexRamp := R_STEEL; TexCol := Col(R_STEEL, 4);
+    For Hb := 0 To 3 Do
+      ZBoxW(X + L Div 2 + 2, Y - Wd + 8, 16 + Hb * 4, X + L Div 2 + 3, Y + Wd - 8, 17 + Hb * 4, TX_SOLID, TX_SOLID);
+    TexRamp := R_BLACK; TexCol := Col(R_BLACK, 2);
+    ZBoxW(X + L Div 2 + 2, Y - Wd - 1, 6, X + L Div 2 + 6, Y + Wd + 1, 12, TX_SOLID, TX_SOLID);
+    ZBoxW(X - L Div 2 - 4, Y - Wd - 1, 6, X - L Div 2, Y + Wd + 1, 12, TX_SOLID, TX_SOLID);
+    { phares }
+    TexRamp := R_WHITE; TexCol := Col(R_WHITE, 7);
+    ZBoxW(X + L Div 2 + 1, Y - Wd + 3, 24, X + L Div 2 + 3, Y - Wd + 8, 29, TX_SOLID, TX_SOLID);
+    ZBoxW(X + L Div 2 + 1, Y + Wd - 8, 24, X + L Div 2 + 3, Y + Wd - 3, 29, TX_SOLID, TX_SOLID);
+    { pare-brise et fenetres des deux cotes }
     TexRamp := R_GLASS; TexCol := Col(R_GLASS, 5);
-    ZBoxW(X - L Div 2 + 8, Y + Wd, 36, X + L Div 2 - 8, Y + Wd + 1, 56, TX_SOLID, TX_SOLID);
+    ZBoxW(X + L Div 2 - 37, Y - Wd + 3, 38, X + L Div 2 - 36, Y + Wd - 3, 60, TX_SOLID, TX_SOLID);
+    For Hb := 0 To 5 Do
+    Begin
+      ZBoxW(X - L Div 2 + 10 + Hb * 25, Y + Wd, 38, X - L Div 2 + 30 + Hb * 25, Y + Wd + 1, 56, TX_SOLID, TX_SOLID);
+      ZBoxW(X - L Div 2 + 10 + Hb * 25, Y - Wd - 1, 38, X - L Div 2 + 30 + Hb * 25, Y - Wd, 56, TX_SOLID, TX_SOLID);
+    End;
+    { bandes noires }
+    TexRamp := R_BLACK; TexCol := Col(R_BLACK, 2);
+    ZBoxW(X - L Div 2, Y + Wd, 26, X + L Div 2 - 36, Y + Wd + 1, 29, TX_SOLID, TX_SOLID);
+    ZBoxW(X - L Div 2, Y + Wd, 32, X + L Div 2 - 36, Y + Wd + 1, 34, TX_SOLID, TX_SOLID);
+    ZBoxW(X - L Div 2, Y - Wd - 1, 26, X + L Div 2 - 36, Y - Wd, 29, TX_SOLID, TX_SOLID);
+    ZBoxW(X - L Div 2, Y - Wd - 1, 32, X + L Div 2 - 36, Y - Wd, 34, TX_SOLID, TX_SOLID);
+    { gyrophares rouges }
+    If ((VSt[V] = 2) Or (VSt[V] = 5)) And (((VT[V] Div 6) And 1) = 0) Then Begin TexRamp := R_RED; TexCol := Col(R_RED, 5); End
+    Else Begin TexRamp := R_RED; TexCol := Col(R_RED, 2); End;
+    ZBoxW(X + L Div 2 - 46, Y - Wd + 2, 64, X + L Div 2 - 38, Y - Wd + 8, 69, TX_SOLID, TX_SOLID);
+    ZBoxW(X + L Div 2 - 46, Y + Wd - 8, 64, X + L Div 2 - 38, Y + Wd - 2, 69, TX_SOLID, TX_SOLID);
+    ZBoxW(X - L Div 2 + 2, Y - Wd + 2, 64, X - L Div 2 + 10, Y - Wd + 8, 69, TX_SOLID, TX_SOLID);
+    ZBoxW(X - L Div 2 + 2, Y + Wd - 8, 64, X - L Div 2 + 10, Y + Wd - 2, 69, TX_SOLID, TX_SOLID);
+    { retroviseurs }
     TexRamp := R_BLACK; TexCol := Col(R_BLACK, 3);
-    ZBoxW(X - L Div 2 + 8, Y + Wd, 26, X + L Div 2 - 8, Y + Wd + 1, 30, TX_SOLID, TX_SOLID);
+    ZBoxW(X + L Div 2 - 30, Y + Wd, 46, X + L Div 2 - 28, Y + Wd + 10, 48, TX_SOLID, TX_SOLID);
+    ZBoxW(X + L Div 2 - 30, Y + Wd + 8, 38, X + L Div 2 - 26, Y + Wd + 12, 52, TX_SOLID, TX_SOLID);
+    ZBoxW(X + L Div 2 - 30, Y - Wd - 10, 46, X + L Div 2 - 28, Y - Wd, 48, TX_SOLID, TX_SOLID);
+    ZBoxW(X + L Div 2 - 30, Y - Wd - 12, 38, X + L Div 2 - 26, Y - Wd - 8, 52, TX_SOLID, TX_SOLID);
   End
   Else
   Begin
@@ -10854,14 +13180,16 @@ Const
   MD_TITLE = 0; MD_QUARTIER = 1; MD_VIE = 2; MD_ACHAT = 3; MD_CONSTR = 4; MD_CREATE = 5;
   DK_NONE = 0; DK_MENU = 1; DK_TEXT = 2; DK_FINANCE = 3; DK_PENSEES = 4; DK_JOBS = 5; DK_BUDGET = 6; DK_LOT = 7;
   DK_SOUV = 8; DK_TREE = 9; DK_ASK = 10; DK_SAVEAS = 11; DK_FICHE = 12; DK_PHOTO = 13;
-  TB_BESOINS = 0; TB_PERSO = 1; TB_COMP = 2; TB_REL = 3; TB_CARR = 4;
-  TabName : Array[0..4] Of String[14] = ('Besoins', 'Caract'#138're', 'Comp'#130't.', 'Relations', 'Carri'#138're');
+  DK_HERED = 14; DK_BULL = 15; DK_CHANCE = 16;
+  TB_BESOINS = 0; TB_PERSO = 1; TB_COMP = 2; TB_REL = 3; TB_CARR = 4; TB_ASPIR = 5; NTAB = 6;
+  TabName : Array[0..NTAB - 1] Of String[14] = ('Besoins', 'Caract.', 'Comp.', 'Relat.', 'Carri'#138're', 'Aspiration');
   { boutons }
   BT_MODEVIE = 1; BT_MODEACH = 2; BT_MODECON = 3; BT_MODEQUA = 4; BT_SPEED0 = 10; BT_TAB0 = 20; BT_FAM0 = 30;
-  BT_QUEUE0 = 40; BT_MENU0 = 60; BT_OK = 100; BT_CANCEL = 101; BT_YES = 102; BT_NO = 103; BT_CLOSE = 104;
+  BT_QUEUE0 = 50; BT_MENU0 = 60; BT_OK = 100; BT_CANCEL = 101; BT_YES = 102; BT_NO = 103; BT_CLOSE = 104;
   BT_JOB0 = 110; BT_RELUP = 120; BT_RELDN = 121; BT_FICHE = 122; BT_PENS = 123; BT_PLAY = 130; BT_MOVE = 131;
   BT_NEWFAM = 132; BT_LOT0 = 140; BT_FAMQ0 = 150; BT_CAT0 = 170; BT_ITEM0 = 200; BT_TOOL0 = 260; BT_PAPER0 = 280;
   BT_ROT = 300; BT_SELL = 301; BT_PREV = 302; BT_NEXT = 303; BT_TITLE0 = 310; BT_CR0 = 320; BT_BUDOK = 400;
+  BT_CH0 = 470; BT_CH1 = 471; BT_TREE0 = 480;
   BT_TXTUP = 401; BT_TXTDN = 402; BT_ROOM0 = 410; BT_PLAN = 420; BT_AUTO0 = 430; BT_QFIN = 460;
   MAXBT = 320;
 
@@ -10872,7 +13200,7 @@ Var
   BtX1, BtY1, BtX2, BtY2, BtId : Array[0..MAXBT - 1] Of LongInt;
   { menu des interactions }
   MenuN, MenuSel, MenuX, MenuY, MenuObj, MenuTgt, MenuTileX, MenuTileY : LongInt;
-  MenuK : Array[0..11] Of LongInt;
+  MenuK : Array[0..15] Of LongInt;
   MenuTitle : String[40];
   { boite de texte }
   TxtTitle : String[40];
@@ -10962,13 +13290,16 @@ Begin
     AN_WAVE : Ps := PS_WAVE;
     AN_COOK, AN_CLEAN, AN_WASH, AN_REPAIR, AN_PAINT, AN_FRIDGE, AN_EATST, AN_READ, AN_GIFT, AN_MIRROR, AN_LIFT : Ps := PS_ARMSF;
     AN_STAND, AN_TALK, AN_PHONE, AN_ANGRY, AN_SAD, AN_KISS, AN_TELESC : Ps := PS_STAND;
+    AN_LIE : Ps := PS_LIE;
   Else
     Exit;
   End;
-  If Hold <> 0 Then Ps := PS_ARMSF;
+  If (Hold <> 0) And (Ps <> PS_LIE) Then Ps := PS_ARMSF;
   Vd := ViewDir(Dir);
   Ht := (Sc * 5 * 34) Div 1024;
   If (Ht < 20) Or (Ht > 88) Then Exit;
+  { le bebe au berceau est dessine un peu plus grand, pour qu'on le voie }
+  If (Lk.Stage = AG_BEBE) And (Ps = PS_LIE) Then Ht := (Ht * 3) Div 2;
   E := RCacheGet(Lk, 2, Ht, Vd, Ps * 4 + Fr);
   If E < 0 Then Exit;
   RBlitZ(E, X, Y, D);
@@ -11019,6 +13350,11 @@ Begin
     Begin
       LookOf(Act[A].P, Lk);
       Md := Mood(Act[A].P);
+      { uniforme de travail : en partant (file : travail) et au retour }
+      If (Act[A].Kind = AK_FAM) And (Per[Act[A].P].Stage >= AG_ADULTE) And
+         (((Act[A].NQ > 0) And (Act[A].QK[0] = IX_WORK)) Or (UniTm[A] > 0)) Then
+        Lk.Uni := UniOf(Per[Act[A].P].Career);
+      If Act[A].Kind = AK_SOCW Then Lk.Uni := UN_SUIT;
     End
     Else
     Begin
@@ -11036,7 +13372,7 @@ End;
 
 { bulles, fleche du Viveo choisi, textes flottants (au-dessus de tout) }
 Procedure DrawOverheads;
-Var A, Px, Py, Hd, Y : LongInt;
+Var A, Px, Py, Hd, Y, K, T, X, C : LongInt;
 Begin
   For A := 0 To MAXACT - 1 Do
   Begin
@@ -11058,6 +13394,35 @@ Begin
       Y := Hd - 30 - (60 - Act[A].FlT) Div 2;
       Text8Out(Px - Length(Act[A].FlTxt) * 7 Div 2, Y, Act[A].FlTxt, Act[A].FlC, C_BLACK);
     End;
+    { essayer d'avoir un bebe : nuage rose et coeurs au-dessus du lit }
+    If (Act[A].Anim = AN_LIE) And (Act[A].NQ > 0) And (Act[A].QK[0] = IX_TRYBABY) And
+       ((Act[A].Partner < 0) Or (Act[A].Partner > A)) Then
+    Begin
+      Y := Py - 22;
+      For K := 0 To 6 Do
+        Disc(Px - 24 + K * 8, Y + ((K * 5) Mod 3) * 3 - 3 + (ISin((Frames * 12 + K * 140) And 1023) * 2) Div 16384, 9, C_OUT);
+      For K := 0 To 6 Do
+        Disc(Px - 24 + K * 8, Y + ((K * 5) Mod 3) * 3 - 3 + (ISin((Frames * 12 + K * 140) And 1023) * 2) Div 16384, 8, Col(R_PINK, 6));
+      For K := 0 To 3 Do
+        DrawIcon(IC_HEART, Px - 18 + K * 12, Y - 6 - ((Frames Div 3 + K * 7) Mod 18));
+    End;
+    { anniversaire : etincelles qui tournent et montent autour du Viveo }
+    If AgeFx[A] > 0 Then
+      For K := 0 To 9 Do
+      Begin
+        T := (Frames * 18 + K * 102) And 1023;
+        Y := Py - 4 - ((80 - AgeFx[A]) * 3 + K * 7) Mod 60;
+        X := Px + (ICos(T) * 14) Div 16384;
+        If (K And 1) = 0 Then C := C_YELLOW Else C := C_WHITE;
+        Pix(X, Y, C); Pix(X - 1, Y, C); Pix(X + 1, Y, C); Pix(X, Y - 1, C); Pix(X, Y + 1, C);
+      End;
+  End;
+  { fondu au noir (naissance, deces) }
+  If FadeT > 0 Then
+  Begin
+    RectT(0, 0, VW - 1, VH - 1, DarkT);
+    If FadeT > 15 Then RectT(0, 0, VW - 1, VH - 1, DarkT);
+    If FadeT > 30 Then RectT(0, 0, VW - 1, VH - 1, DarkT);
   End;
 End;
 
@@ -11201,9 +13566,12 @@ Begin
   L := Per[P].Level;
   If C = CA_ECOLE Then
   Begin
-    Text(X + 4, Y + 2, JobTitle(P) + ' - ' + AgeName[Per[P].Stage], C_TEXT);
-    Text8(X + 4, Y + 22, 'Bus scolaire : ' + I2(CarStart[C] - 1) + ':00   Retour : ' + I2(CarStart[C] + CarHours[C]) + ':00', C_TEXT);
-    Text8(X + 4, Y + 36, 'Bulletin : ' + Copy('FEDCBA', Per[P].Grade + 1, 1), C_DKBLUE);
+    Text(X + 4, Y + 2, JobTitle(P) + ' - ' + AgeOf(P), C_TEXT);
+    Text8(X + 4, Y + 22, 'Autobus : 07:00 - 07:30   Retour : ' + I2(CarStart[C] + CarHours[C]) + ':00', C_TEXT);
+    Text8(X + 4, Y + 36, 'Bulletin : ' + GradeName[Per[P].Grade Mod 6] + '   Devoirs : ' + IStr(PX[P].HwDays) + '/5', C_DKBLUE);
+    If PX[P].Homew <> 0 Then Text8(X + 220, Y + 36, 'Devoirs '#133' faire !', C_RED);
+    If PX[P].PtJob <> 0 Then Text8(X + 4, Y + 68, 'Emploi 16-19 h : ' + PtTitle(P) + ' (' +
+      VStr(PtPay[PX[P].PtJob Mod 4]) + ')', C_DKBLUE);
     Text8(X + 4, Y + 54, 'Performance', C_TEXT);
     Gauge(X + 90, Y + 54, X + 340, Y + 60, Per[P].Perf + 100, 200, C_BARG);
     Exit;
@@ -11221,7 +13589,7 @@ Begin
     Text8(X + 4, Y + 62, 'Promotion : ' + SkillName[CarSk1[C]] + ' ' + IStr(Per[P].Skill[CarSk1[C]]) + '/' + IStr(ReqSk1[L]) +
       ', ' + SkillName[CarSk2[C]] + ' ' + IStr(Per[P].Skill[CarSk2[C]]) + '/' + IStr(ReqSk2[L]) + ', amis ' +
       IStr(FamFriends(Per[P].Fam)) + '/' + IStr(ReqFr[L]), C_DIM);
-    Text8(X + 4, Y + 74, 'Poste suivant : ' + Fit(CarTitle[C * 10 + L + 1], 26) + ' (' + VStr(Salary(C, L + 1)) + ')', C_DIM);
+    Text8(X + 4, Y + 74, 'Poste suivant : ' + Fit(CarTitleOf(C, L + 1, Per[P].Sex), 26) + ' (' + VStr(Salary(C, L + 1)) + ')', C_DIM);
   End;
 End;
 
@@ -11267,10 +13635,13 @@ Begin
       Inc(N);
     End;
   { carnet }
-  For K := 0 To 4 Do
+  X := 113;
+  For K := 0 To NTAB - 1 Do
   Begin
-    NoteTab(114 + K * 71, Y0 + 2, 114 + K * 71 + 70, Y0 + 19, TabName[K], K = Tab);
-    BtAdd(114 + K * 71, Y0 + 2, 114 + K * 71 + 70, Y0 + 19, BT_TAB0 + K);
+    F := MLen(TabName[K]) * 8 + 2;
+    NoteTab(X, Y0 + 2, X + F - 1, Y0 + 19, TabName[K], K = Tab);
+    BtAdd(X, Y0 + 2, X + F - 1, Y0 + 19, BT_TAB0 + K);
+    X := X + F;
   End;
   Rect(112, Y0 + 20, 470, CH - 4, C_GRAY);
   Bevel(112, Y0 + 20, 470, CH - 4, C_WHITE, C_DGRAY);
@@ -11290,6 +13661,7 @@ Begin
       TB_COMP : TabComp(118, Y0 + 22, P);
       TB_REL : TabRel(114, Y0 + 22, P);
       TB_CARR : TabCarr(116, Y0 + 22, P);
+      TB_ASPIR : TabAspir(118, Y0 + 22, P);
     End;
   { horloge, vitesse, argent }
   X := 476;
@@ -11311,7 +13683,13 @@ Begin
   End;
   SunkenA(X, Y0 + 66, CW - 6, Y0 + 86, C_WHITE);
   If CurFam >= 0 Then RText(CW - 12, Y0 + 68, NStr(Fam[CurFam].Funds) + ' V$', C_MONEY);
-  If CurFam >= 0 Then Text8(X + 4, Y0 + 72, Fit('Fam. ' + Fam[CurFam].Name, 10), C_DIM);
+  { le nom raccourci laisse la place au montant (10 000 V$ et plus) }
+  If CurFam >= 0 Then
+  Begin
+    K := MinI(10, MaxI(4, (CW - 12 - 8 * Length(NStr(Fam[CurFam].Funds) + ' V$') - X - 10) Div 7));
+    If K >= 10 Then Text8(X + 4, Y0 + 72, Fit('Fam. ' + Fam[CurFam].Name, 10), C_DIM)
+    Else Text8(X + 4, Y0 + 72, Fit(Fam[CurFam].Name, K), C_DIM);
+  End;
   If P >= 0 Then Text8(X + 2, Y0 + 92, MoodName[MoodLevel(Mood(P))], NeedCol(Mood(P)));
   Text8(X + 84, Y0 + 92, 'Jour ' + IStr(Day + 1), C_DIM);
 End;
@@ -11326,7 +13704,7 @@ End;
 
 Procedure MenuAdd(K : LongInt);
 Begin
-  If MenuN < 12 Then Begin MenuK[MenuN] := K; Inc(MenuN); End;
+  If MenuN < 16 Then Begin MenuK[MenuN] := K; Inc(MenuN); End;
 End;
 
 Function MenuLabel(K : LongInt) : String;
@@ -11335,6 +13713,9 @@ Begin
     -1 : MenuLabel := 'S'#130'lectionner';
     -2 : MenuLabel := 'Vendre';
     -3 : MenuLabel := 'Voir la fiche';
+    -10 : MenuLabel := 'Adopter un b'#130'b'#130;
+    -11 : MenuLabel := 'Adopter un bambin';
+    -12 : MenuLabel := 'Adopter un enfant';
   Else
     MenuLabel := IxName[K];
   End;
@@ -11363,7 +13744,7 @@ Begin
       Text(X1 + 26, Y + 1, MenuLabel(MenuK[K]), C_WHITE);
     End
     Else Text(X1 + 26, Y + 1, MenuLabel(MenuK[K]), C_TEXT);
-    If MenuK[K] >= 0 Then DrawIcon(IxIcon(MenuK[K]), X1 + 13, Y + 9);
+    If MenuK[K] >= 0 Then DrawIcon(IxIcon(MenuK[K]), X1 + 13, Y + 9) Else If MenuK[K] <= -10 Then DrawIcon(IC_BABY, X1 + 13, Y + 9);
     BtAdd(X1, Y, X2, Y + 17, BT_MENU0 + K);
   End;
 End;
@@ -12185,9 +14566,32 @@ Begin
   PlaySnd(SN_COIN);
 End;
 
+{ nombre d'objets utilisables qu'on ne peut plus atteindre depuis la rue
+  (un meuble pose ne doit pas enfermer la cuisine : sinon les Viveos y
+  restent coinces et manquent leur covoiturage) }
+Function UnreachCount : LongInt;
+Var O, T, N, K, Bad : LongInt; Ok : Boolean;
+    Tl : Array[0..7] Of LongInt;
+Begin
+  Bad := 0;
+  BuildOcc(CurLot); FindCurb;
+  DistFrom(CurLot, (LH - 1) * LW + CurbX);
+  For O := 0 To Lot[CurLot].NObj - 1 Do
+  Begin
+    T := Lot[CurLot].Obj[O].T;
+    If (T = 0) Or (ObIx1[T] = 0) Then Continue;
+    If (ObFlags[T] And OF_WALL) <> 0 Then Continue;
+    N := AccessTiles(O, Tl);
+    Ok := False;
+    For K := 0 To N - 1 Do If DistM[Tl[K]] < 999999 Then Ok := True;
+    If Not Ok Then Inc(Bad);
+  End;
+  UnreachCount := Bad;
+End;
+
 { clic dans la vue en mode Achat }
 Procedure AchatClick(Mx, My : LongInt; Right : Boolean);
-Var Tx, Ty, O, T, Id, Cx, Cy : LongInt;
+Var Tx, Ty, O, T, Id, Cx, Cy, N0, Ox, Oy, Or0 : LongInt;
 Begin
   If Right Then
   Begin
@@ -12205,8 +14609,20 @@ Begin
     End;
     If PickO >= 0 Then
     Begin
-      Lot[CurLot].Obj[PickO].T := PickT; Lot[CurLot].Obj[PickO].X := Tx; Lot[CurLot].Obj[PickO].Y := Ty;
+      { l'objet deplace est hors du terrain pendant qu'on le tient : on compare avec lui a son ancienne place }
+      Ox := Lot[CurLot].Obj[PickO].X; Oy := Lot[CurLot].Obj[PickO].Y; Or0 := Lot[CurLot].Obj[PickO].R;
+      Lot[CurLot].Obj[PickO].T := PickT;
+      N0 := UnreachCount;
+      Lot[CurLot].Obj[PickO].X := Tx; Lot[CurLot].Obj[PickO].Y := Ty;
       Lot[CurLot].Obj[PickO].R := BuyR;
+      If UnreachCount > N0 Then
+      Begin
+        Lot[CurLot].Obj[PickO].X := Ox; Lot[CurLot].Obj[PickO].Y := Oy; Lot[CurLot].Obj[PickO].R := Or0;
+        Lot[CurLot].Obj[PickO].T := 0;
+        BuildOcc(CurLot);
+        PostNote('Impossible : l''objet bloquerait le passage.', C_RED);
+        PlaySnd(SN_ERR); Exit;
+      End;
       BuildOcc(CurLot);
       ObjDirty(PickO);
       PickO := -1;
@@ -12219,8 +14635,15 @@ Begin
       PostNote('Fonds insuffisants pour ' + ObName[T] + '.', C_RED);
       PlaySnd(SN_ERR); Exit;
     End;
+    N0 := UnreachCount;
     O := AddObj(T, Tx, Ty, BuyR);
     If O < 0 Then Begin PostNote('Le terrain est plein.', C_RED); PlaySnd(SN_ERR); Exit; End;
+    If UnreachCount > N0 Then
+    Begin
+      DelObj(O);
+      PostNote('Impossible : l''objet bloquerait le passage.', C_RED);
+      PlaySnd(SN_ERR); Exit;
+    End;
     If (ObFlags[T] And OF_ONTOP) <> 0 Then Lot[CurLot].Obj[O].V := 0;
     Charge(ObPrice[T]);
     Inc(StatBought);
@@ -12365,7 +14788,7 @@ Const
   CR_MORE = 1068; CR_HC0 = 1070; CR_HS0 = 1080; CR_BOX0 = 1100; CR_SIGN0 = 1160; CR_ASP0 = 1175;
   CR_RESET = 1182; CR_TS0 = 1185; CR_TC0 = 1190; CR_BS0 = 1205; CR_BC0 = 1210; CR_RAND = 1230;
   CR_OK = 1231; CR_CANCEL = 1232; CR_FFIRST = 1233; CR_FFAM = 1234; CR_FBIO = 1235; CR_TURN = 1236;
-  CR_EYEB0 = 1240; CR_HET = 1252; CR_MK0 = 1253;
+  CR_EYEB0 = 1240; CR_HET = 1252; CR_MK0 = 1253; CR_BAL = 1261;
   { coiffures proposees au hasard : femmes (du volume, jamais rase), hommes }
   HairF : Array[0..7] Of LongInt = (1, 7, 8, 2, 13, 9, 14, 16);
   HairM : Array[0..4] Of LongInt = (0, 6, 18, 19, 5);
@@ -12657,7 +15080,7 @@ Procedure CrLook(Var Pp : TPerson; Var Lk : TLook);
 Begin
   Lk.Sex := Pp.Sex; Lk.Stage := Pp.Stage; Lk.Skin := Pp.Skin; Lk.Hair := Pp.Hair; Lk.HairS := Pp.HairS;
   Lk.Eyes := Pp.Eyes; Lk.Face := Pp.Face; Lk.Top := Pp.Top; Lk.TopS := Pp.TopS; Lk.Bot := Pp.Bot;
-  Lk.BotS := Pp.BotS; Lk.Acc := Pp.Spare; Lk.Uni := -1; Lk.Feat := Pp.Feat;
+  Lk.BotS := Pp.BotS; Lk.Acc := Pp.Spare; Lk.Uni := -1; Lk.Feat := Pp.Feat; Lk.Preg := 0;
 End;
 
 { visage propose n (variete de portraits) }
@@ -12808,9 +15231,13 @@ Begin
     1 :
       Begin
         Text8(X + 6, Y0 + 32, 'Couleur des cheveux', C_DKBLUE);
+        { balayage : meches plus claires dans la couleur choisie (bit 3) }
+        CheckMark(X + 170, Y0 + 29, (CrP[I].Hair And 8) <> 0);
+        Text8(X + 186, Y0 + 32, 'Balayage', C_TEXT);
+        BtAdd(X + 168, Y0 + 27, X + 186 + 8 * 7, Y0 + 42, CR_BAL);
         For K := 0 To NHAIRC - 1 Do
         Begin
-          Swatch(X + 10 + K * 34, Y0 + 46, 24, Col(HairR[K], 4), CrP[I].Hair = K, CR_HC0 + K);
+          Swatch(X + 10 + K * 34, Y0 + 46, 24, Col(HairR[K], 4), (CrP[I].Hair And 7) = K, CR_HC0 + K);
           { noms en quinconce (deux rangees) pour qu'ils tiennent en entier }
           Text8(X + 22 + K * 34 - Length(HairCName[K]) * 7 Div 2, Y0 + 72 + (K And 1) * 10, HairCName[K], C_DIM);
         End;
@@ -12930,7 +15357,7 @@ Begin
   If (St <= AG_ENFANT) Then CrP[I].Asp := A_GRANDIR
   Else If CrP[I].Asp = A_GRANDIR Then CrP[I].Asp := A_FAMILLE;
   If (St = AG_AINE) And (CrP[I].Hair <> 5) Then CrP[I].Hair := 4;
-  If (St < AG_AINE) And ((CrP[I].Hair = 4) Or (CrP[I].Hair = 5)) Then CrP[I].Hair := 1;
+  If (St < AG_AINE) And (((CrP[I].Hair And 7) = 4) Or ((CrP[I].Hair And 7) = 5)) Then CrP[I].Hair := 1;
 End;
 
 { un clic dans l'ecran de creation ; rend vrai si l'ecran se ferme }
@@ -12971,7 +15398,11 @@ Begin
   End
   Else If (Id >= CR_PRE0) And (Id < CR_PRE0 + 8) Then CrPreset(Id - CR_PRE0, CrP[I])
   Else If Id = CR_MORE Then CrSeed := CrSeed + 17
-  Else If (Id >= CR_HC0) And (Id < CR_HC0 + NHAIRC) Then CrP[I].Hair := Id - CR_HC0
+  Else If (Id >= CR_HC0) And (Id < CR_HC0 + NHAIRC) Then CrP[I].Hair := (CrP[I].Hair And 8) Or (Id - CR_HC0)
+  Else If Id = CR_BAL Then
+  Begin
+    If CrP[I].Stage = AG_AINE Then CrP[I].Hair := CrP[I].Hair And 7 Else CrP[I].Hair := CrP[I].Hair Xor 8;
+  End
   Else If (Id >= CR_HS0) And (Id < CR_HS0 + NHAIRS) Then CrP[I].HairS := Id - CR_HS0
   Else If (Id >= CR_BOX0) And (Id < CR_BOX0 + 50) Then
   Begin
@@ -13131,7 +15562,7 @@ Begin
       If (Per[P].Career < NCAR) And (Per[P].Career <> CA_ECOLE) Then
       Begin
         Sal := Salary(Per[P].Career, Per[P].Level);
-        Text8(X0 + 22, Y, Fit(Per[P].First + ' - ' + CarTitle[Per[P].Career * 10 + Per[P].Level Mod 10], 42), C_TEXT);
+        Text8(X0 + 22, Y, Fit(Per[P].First + ' - ' + CarTitleOf(Per[P].Career, Per[P].Level Mod 10, Per[P].Sex), 42), C_TEXT);
         Text8(X0 + 330, Y, '+' + NStr(Sal) + ' V$', C_GREEN);
         Tot := Tot + Sal;
       End
@@ -13299,11 +15730,12 @@ Procedure ShowSouvenirs(P : LongInt);
 Var J, O : LongInt; S : String;
 Begin
   If (P < 0) Then Exit;
+  If TestMode = 0 Then Begin DlgP := P; SouvTop := 0; DlgK := DK_SOUV; Exit; End;
   TxtClr('Souvenirs de ' + Per[P].First);
   If Per[P].NMem = 0 Then TxtAdd('Aucun souvenir pour l''instant.');
   For J := Per[P].NMem - 1 DownTo 0 Do
   Begin
-    S := 'Jour ' + IStr(Per[P].MemD[J] + 1) + ' (' + DayName[Per[P].MemD[J] Mod 7] + ') : ' + MemName[Per[P].MemK[J] Mod 16];
+    S := 'Jour ' + IStr(Per[P].MemD[J] + 1) + ' (' + DayName[Per[P].MemD[J] Mod 7] + ') : ' + MemName[Per[P].MemK[J] Mod NMEMK];
     O := Per[P].MemO[J];
     If (O >= 0) And (O < MAXP) And (Per[O].Used <> 0) Then
       Case Per[P].MemK[J] Of
@@ -13429,8 +15861,27 @@ Begin
   End;
 End;
 
+{ emploi a temps partiel de l'ado (ordinateur ou journal) : 16 h - 19 h
+  les jours de semaine, paye a son retour }
+Function PtTitle(P : LongInt) : String;
+Begin
+  If Per[P].Sex = 0 Then PtTitle := PtNameF[PX[P].PtJob Mod 4] Else PtTitle := PtName[PX[P].PtJob Mod 4];
+End;
+
+Procedure GivePtJob(P : LongInt);
+Var S : String;
+Begin
+  If (P < 0) Or (Per[P].Stage <> AG_ADO) Or (PX[P].PtJob <> 0) Then Exit;
+  PX[P].PtJob := 1 + Rnd(3);
+  PX[P].LastPt := Day;
+  If Per[P].Sex = 0 Then S := ' est engag'#130'e '#133' temps partiel : ' Else S := ' est engag'#130' '#133' temps partiel : ';
+  PostNote(Per[P].First + S + PtTitle(P) + ' (16 h - 19 h, +' + VStr(PtPay[PX[P].PtJob Mod 4]) + ').', C_GREEN);
+  If Not HasMemory(P, ME_JOB) Then AddMemory(P, ME_JOB, -1);
+  PlaySnd(SN_PROMO);
+End;
+
 Procedure AcceptJob(K : LongInt);
-Var P, C : LongInt;
+Var P, C : LongInt; S : String;
 Begin
   P := JobP;
   If (P < 0) Or (K < 0) Or (K > 2) Then Exit;
@@ -13438,7 +15889,8 @@ Begin
   SetJob(P, C, 0);
   Per[P].Missed := 0; Per[P].JobDays := 0;
   If Not HasMemory(P, ME_JOB) Then AddMemory(P, ME_JOB, -1);
-  PostNote(Per[P].First + ' est engag'#130' : ' + CarTitle[C * 10] + ' (' + CarName[C] + ').', C_GREEN);
+  If Per[P].Sex = 0 Then S := ' est engag'#130'e : ' Else S := ' est engag'#130' : ';
+  PostNote(Per[P].First + S + CarTitleOf(C, 0, Per[P].Sex) + ' (' + CarName[C] + ').', C_GREEN);
   PlaySnd(SN_PROMO);
 End;
 
@@ -13454,7 +15906,8 @@ Begin
     Y := Y0 + 54 + K * 66;
     RaisedA(X0 + 14, Y, X0 + 465, Y + 60, C_PAPER);
     DrawIcon(IC_MONEY, X0 + 32, Y + 18);
-    Text(X0 + 48, Y + 4, CarTitle[C * 10] + ' - ' + CarName[C], C_TEXT);
+    If JobP >= 0 Then Text(X0 + 48, Y + 4, CarTitleOf(C, 0, Per[JobP].Sex) + ' - ' + CarName[C], C_TEXT)
+    Else Text(X0 + 48, Y + 4, CarTitle[C * 10] + ' - ' + CarName[C], C_TEXT);
     S := 'Salaire : ' + VStr(Salary(C, 0)) + ' par jour   Horaire : ' + I2(CarStart[C]) + ':00 - ' + I2((CarStart[C] + CarHours[C]) Mod 24) + ':00';
     Text8(X0 + 48, Y + 24, S, C_DIM);
     S := 'Comp'#130'tences utiles : ' + SkillName[CarSk1[C]] + ', ' + SkillName[CarSk2[C]];
@@ -13504,7 +15957,7 @@ Begin
   PortraitOf(P, X0 + 14, Y0 + 30, 100);
   Frame2(X0 + 13, Y0 + 29, X0 + 114, Y0 + 130, C_DGRAY);
   Text(X0 + 124, Y0 + 30, PName(P), C_TEXT);
-  Text8(X0 + 124, Y0 + 50, AgeName[Per[P].Stage] + ' (jour ' + IStr(Per[P].AgeD) + '/' + IStr(AgeDays[Per[P].Stage]) + ')   ' +
+  Text8(X0 + 124, Y0 + 50, AgeOf(P) + ' (jour ' + IStr(Per[P].AgeD) + '/' + IStr(AgeDays[Per[P].Stage]) + ')   ' +
     SignName[Per[P].Sign Mod NSIGN], C_DKBLUE);
   Text8(X0 + 124, Y0 + 62, 'Aspiration : ' + AspName[Per[P].Asp Mod NASP] + ' - ' + AspDesc[Per[P].Asp Mod NASP], C_DIM);
   Text8(X0 + 124, Y0 + 74, 'Emploi : ' + Fit(JobTitle(P), 50), C_DIM);
@@ -13542,7 +15995,8 @@ Begin
     PortraitOf(P, X + 4, Y + 4, 40);
     Text8(X + 48, Y + 8, Fit(Per[P].First, 8), C_TEXT);
     Text8(X + 48, Y + 20, Fit(Per[P].Last, 8), C_DIM);
-    If Per[P].Alive = 0 Then Text8(X + 48, Y + 32, '(d'#130'c'#130'd'#130')', C_DIM);
+    If (Per[P].Alive = 0) And (Per[P].Sex = 0) Then Text8(X + 48, Y + 32, '(d'#130'c'#130'd'#130'e)', C_DIM)
+    Else If Per[P].Alive = 0 Then Text8(X + 48, Y + 32, '(d'#130'c'#130'd'#130')', C_DIM);
   End
   Else Text8(X + 30, Y + 22, 'inconnu', C_DIM);
   Text8(X + 4, Y + 50, Lbl, C_DKBLUE);
@@ -13594,38 +16048,369 @@ Begin
   PBtn(X0 + 250, Y0 + 300, X0 + 350, Y0 + 320, 'OK', BT_CLOSE, True);
 End;
 
+{ ---- arbre genealogique : trois generations au moins, liens deduits au
+  survol, clic sur une case pour recentrer l'arbre (defilement de
+  generation en generation), defunts en gris ---- }
+Const
+  NTRB = 16;
+Var
+  TrN : LongInt;
+  TrP, TrX, TrY : Array[0..NTRB - 1] Of LongInt;
+
+Procedure TreeCell(P, X, Y : LongInt; Lbl : String);
+Begin
+  RaisedA(X, Y, X + 96, Y + 54, C_PAPER);
+  If (P >= 0) And (P < MAXP) And (Per[P].Used <> 0) Then
+  Begin
+    PortraitOf(P, X + 3, Y + 3, 34);
+    Frame2(X + 2, Y + 2, X + 38, Y + 38, C_DGRAY);
+    If Per[P].Alive = 0 Then Begin RectT(X + 3, Y + 3, X + 37, Y + 37, GrayT); RectT(X + 3, Y + 3, X + 37, Y + 37, GrayT); End;
+    Text8(X + 41, Y + 5, Fit(Per[P].First, 7), C_TEXT);
+    Text8(X + 41, Y + 16, Fit(Per[P].Last, 7), C_DIM);
+    If (Per[P].Alive = 0) And (Per[P].Sex = 0) Then Text8(X + 41, Y + 27, 'd'#130'c'#130'd'#130'e', C_DIM)
+    Else If Per[P].Alive = 0 Then Text8(X + 41, Y + 27, 'd'#130'c'#130'd'#130, C_DIM)
+    Else If (PX[P].Adopt <> 0) And (Per[P].Sex = 0) Then Text8(X + 41, Y + 27, 'adopt'#130'e', C_DKBLUE)
+    Else If PX[P].Adopt <> 0 Then Text8(X + 41, Y + 27, 'adopt'#130, C_DKBLUE)
+    Else Text8(X + 41, Y + 27, Fit(AgeOf(P), 7), C_DKBLUE);
+    If TrN < NTRB Then Begin TrP[TrN] := P; TrX[TrN] := X; TrY[TrN] := Y; Inc(TrN); End;
+  End
+  Else Text8(X + 24, Y + 20, 'inconnu', C_DIM);
+  Text8(X + 3, Y + 43, Lbl, C_DKBLUE);
+End;
+
+Function SpouseOf(P : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  SpouseOf := Per[P].Spouse;
+  If Per[P].Spouse >= 0 Then Exit;
+  For K := 0 To MAXP - 1 Do
+    If (Per[K].Used <> 0) And (Per[K].Spouse = P) Then SpouseOf := K;
+End;
+
+Function ParentLbl(P : LongInt) : String;
+Begin
+  If (P >= 0) And (P < MAXP) Then If Per[P].Sex = 0 Then Begin ParentLbl := 'M'#138're'; Exit; End;
+  ParentLbl := 'P'#138're';
+End;
+
 Procedure DrawTree;
-Var X0, Y0, P, K, N, Cx : LongInt;
+Var X0, Y0, P, K, N, Cx, Mo, Fa, Sp, X, Hv : LongInt; S : String;
 Begin
   P := DlgP;
-  If P < 0 Then Begin DlgK := DK_NONE; Exit; End;
-  X0 := MaxI(0, (CW - 560) Div 2); Y0 := MaxI(0, (CH - 380) Div 2);
-  WinFrame(X0, Y0, X0 + 559, Y0 + 379, 'Arbre familial - ' + PName(P));
-  Cx := X0 + 280;
-  TreeBox(Per[P].Mother, Cx - 130, Y0 + 34, 'M'#138're');
-  TreeBox(Per[P].Father, Cx + 20, Y0 + 34, 'P'#138're');
-  Line(Cx - 75, Y0 + 96, Cx - 75, Y0 + 112, C_DGRAY); Line(Cx + 75, Y0 + 96, Cx + 75, Y0 + 112, C_DGRAY);
-  Line(Cx - 75, Y0 + 112, Cx + 75, Y0 + 112, C_DGRAY); Line(Cx, Y0 + 112, Cx, Y0 + 130, C_DGRAY);
-  TreeBox(P, Cx - 55, Y0 + 130, AgeName[Per[P].Stage]);
-  If Per[P].Spouse >= 0 Then
+  If (P < 0) Or (Per[P].Used = 0) Then Begin DlgK := DK_NONE; Exit; End;
+  X0 := MaxI(0, (CW - 600) Div 2); Y0 := MaxI(0, (CH - 400) Div 2);
+  WinFrame(X0, Y0, X0 + 599, Y0 + 399, 'Arbre g'#130'n'#130'alogique - ' + PName(P));
+  SunkenA(X0 + 8, Y0 + 26, X0 + 591, Y0 + 344, C_WHITE);
+  TrN := 0;
+  Cx := X0 + 300;
+  Mo := Per[P].Mother; Fa := Per[P].Father;
+  { grands-parents }
+  Text8(X0 + 14, Y0 + 30, 'Grands-parents', C_DIM);
+  If Mo >= 0 Then
   Begin
-    Line(Cx + 56, Y0 + 161, Cx + 100, Y0 + 161, C_RED);
-    If Per[Per[P].Spouse].Sex = 0 Then TreeBox(Per[P].Spouse, Cx + 100, Y0 + 130, 'Conjointe')
-    Else TreeBox(Per[P].Spouse, Cx + 100, Y0 + 130, 'Conjoint');
+    TreeCell(Per[Mo].Mother, X0 + 20, Y0 + 40, 'Grand-m'#138're');
+    TreeCell(Per[Mo].Father, X0 + 124, Y0 + 40, 'Grand-p'#138're');
+    Line(X0 + 120, Y0 + 95, X0 + 120, Y0 + 112, C_DGRAY);
+  End;
+  If Fa >= 0 Then
+  Begin
+    TreeCell(Per[Fa].Mother, X0 + 376, Y0 + 40, 'Grand-m'#138're');
+    TreeCell(Per[Fa].Father, X0 + 480, Y0 + 40, 'Grand-p'#138're');
+    Line(X0 + 476, Y0 + 95, X0 + 476, Y0 + 112, C_DGRAY);
+  End;
+  { parents }
+  TreeCell(Mo, X0 + 72, Y0 + 112, ParentLbl(Mo));
+  TreeCell(Fa, X0 + 428, Y0 + 112, ParentLbl(Fa));
+  Line(X0 + 169, Y0 + 139, X0 + 428, Y0 + 139, C_RED);
+  Line(Cx, Y0 + 139, Cx, Y0 + 184, C_DGRAY);
+  { freres et soeurs, le Viveo, son conjoint }
+  TreeCell(P, Cx - 48, Y0 + 184, 'Soi-m'#136'me');
+  Frame2(Cx - 49, Y0 + 183, Cx + 49, Y0 + 239, C_YELLOW);
+  Sp := SpouseOf(P);
+  If Sp >= 0 Then
+  Begin
+    Line(Cx + 49, Y0 + 211, Cx + 80, Y0 + 211, C_RED);
+    TreeCell(Sp, Cx + 80, Y0 + 184, Fit(RelLabel(P, Sp), 12));
   End;
   N := 0;
   For K := 0 To MAXP - 1 Do
-    If (Per[K].Used <> 0) And ((Per[K].Mother = P) Or (Per[K].Father = P)) And (N < 4) Then
+    If (K <> P) And (Per[K].Used <> 0) And (N < 2) And
+       (((Mo >= 0) And (Per[K].Mother = Mo)) Or ((Fa >= 0) And (Per[K].Father = Fa))) Then
     Begin
-      Line(Cx, Y0 + 193, Cx, Y0 + 210, C_DGRAY);
-      Line(Cx, Y0 + 210, X0 + 30 + N * 128 + 55, Y0 + 210, C_DGRAY);
-      Line(X0 + 30 + N * 128 + 55, Y0 + 210, X0 + 30 + N * 128 + 55, Y0 + 226, C_DGRAY);
-      TreeBox(K, X0 + 30 + N * 128, Y0 + 226, 'Enfant');
+      X := Cx - 156 - N * 104;
+      Line(X + 48, Y0 + 184, X + 48, Y0 + 170, C_DGRAY); Line(X + 48, Y0 + 170, Cx, Y0 + 170, C_DGRAY);
+      TreeCell(K, X, Y0 + 184, Fit(RelLabel(P, K), 12));
       Inc(N);
     End;
-  If N = 0 Then Text8(Cx - 60, Y0 + 230, 'Pas d''enfant.', C_DIM);
-  Text8(X0 + 14, Y0 + 318, 'Les g'#130'n'#130'rations suivantes h'#130'riteront des traits (phase 2).', C_DIM);
-  PBtn(X0 + 230, Y0 + 346, X0 + 330, Y0 + 368, 'OK', BT_CLOSE, True);
+  { enfants }
+  N := 0;
+  For K := 0 To MAXP - 1 Do
+    If (Per[K].Used <> 0) And IsParentOf(P, K) And (N < 5) Then
+    Begin
+      X := X0 + 32 + N * 108;
+      Line(Cx, Y0 + 240, Cx, Y0 + 262, C_DGRAY); Line(Cx, Y0 + 262, X + 48, Y0 + 262, C_DGRAY);
+      Line(X + 48, Y0 + 262, X + 48, Y0 + 274, C_DGRAY);
+      TreeCell(K, X, Y0 + 274, Fit(RelLabel(P, K), 12));
+      Inc(N);
+    End;
+  If N = 0 Then Text8(Cx - 40, Y0 + 290, 'Pas d''enfant.', C_DIM);
+  { survol : lien deduit }
+  Hv := -1;
+  For K := 0 To TrN - 1 Do
+    If (MouseX >= TrX[K]) And (MouseX <= TrX[K] + 96) And (MouseY >= TrY[K]) And (MouseY <= TrY[K] + 54) Then Hv := TrP[K];
+  If Hv >= 0 Then
+  Begin
+    S := PName(Hv) + ' : ' + RelLabel(P, Hv) + ' de ' + Per[P].First;
+    If (Per[Hv].Alive = 0) And (Per[Hv].Sex = 0) Then S := S + ' (d'#130'c'#130'd'#130'e)'
+    Else If Per[Hv].Alive = 0 Then S := S + ' (d'#130'c'#130'd'#130')';
+    Text(X0 + 14, Y0 + 350, Fit(S, 70), C_TEXT);
+  End
+  Else Text8(X0 + 14, Y0 + 354, 'Survolez une case pour voir le lien ; cliquez pour recentrer l''arbre.', C_DIM);
+  ArrowButton(X0 + 14, Y0 + 372, X0 + 44, Y0 + 392, 2, (Mo >= 0) Or (Fa >= 0)); BtAdd(X0 + 14, Y0 + 372, X0 + 44, Y0 + 392, BT_TXTUP);
+  ArrowButton(X0 + 48, Y0 + 372, X0 + 78, Y0 + 392, 3, N > 0); BtAdd(X0 + 48, Y0 + 372, X0 + 78, Y0 + 392, BT_TXTDN);
+  For K := 0 To TrN - 1 Do BtAdd(TrX[K], TrY[K], TrX[K] + 96, TrY[K] + 54, BT_TREE0 + K);
+  PBtn(X0 + 250, Y0 + 372, X0 + 350, Y0 + 392, 'OK', BT_CLOSE, True);
+End;
+
+{ ---- souvenirs : liste chronologique avec pictogrammes ---- }
+Var
+  SouvTop : LongInt;
+
+Procedure DrawSouv;
+Var X0, Y0, P, J, K, O, Y, N, I : LongInt; S : String;
+Begin
+  P := DlgP;
+  If (P < 0) Or (Per[P].Used = 0) Then Begin DlgK := DK_NONE; Exit; End;
+  X0 := MaxI(0, (CW - 520) Div 2); Y0 := MaxI(0, (CH - 380) Div 2);
+  WinFrame(X0, Y0, X0 + 519, Y0 + 379, 'Souvenirs de ' + PName(P));
+  PortraitOf(P, X0 + 12, Y0 + 30, 48);
+  Text(X0 + 70, Y0 + 32, PName(P), C_TEXT);
+  Text8(X0 + 70, Y0 + 52, AgeOf(P) + ' - ' + IStr(Per[P].NMem) + ' souvenir(s)', C_DIM);
+  SunkenA(X0 + 10, Y0 + 84, X0 + 490, Y0 + 340, C_WHITE);
+  N := Per[P].NMem;
+  SouvTop := Clamp(SouvTop, 0, MaxI(0, N - 9));
+  If N = 0 Then Text8(X0 + 20, Y0 + 96, 'Aucun souvenir pour l''instant.', C_DIM);
+  For K := 0 To 8 Do
+  Begin
+    J := N - 1 - (SouvTop + K);
+    If J < 0 Then Break;
+    Y := Y0 + 88 + K * 28;
+    I := Per[P].MemK[J] Mod NMEMK;
+    If MemGood[I] > 0 Then Rect(X0 + 14, Y, X0 + 40, Y + 25, Col(R_GREEN, 6)) Else Rect(X0 + 14, Y, X0 + 40, Y + 25, Col(R_RED, 6));
+    DrawIcon(MemIcon[I], X0 + 27, Y + 12);
+    Text8(X0 + 48, Y + 2, 'Jour ' + IStr(Per[P].MemD[J] + 1) + ' (' + DayName[Per[P].MemD[J] Mod 7] + ')', C_DIM);
+    S := MemName[I];
+    O := Per[P].MemO[J];
+    If (O >= 0) And (O < MAXP) Then
+      If Per[O].Used <> 0 Then
+        Case I Of
+          ME_SKILL, ME_PROMO, ME_JOB, ME_BDAY, ME_FIRED, ME_RETIRE, ME_MOVE, ME_WALK, ME_APLUS : ;
+        Else
+          S := S + ' (' + PName(O) + ')';
+        End;
+    If (I = ME_SKILL) And (O >= 0) Then S := S + ' (' + SkillName[O Mod NSKILL] + ')';
+    If I = ME_BDAY Then S := S + ' (' + AgeName[O Mod NAGE] + ')';
+    Text(X0 + 48, Y + 10, Fit(S, 46), C_TEXT);
+    If MemGood[I] > 0 Then RText(X0 + 484, Y + 6, '+', C_GREEN) Else RText(X0 + 484, Y + 6, '-', C_RED);
+  End;
+  ArrowButton(X0 + 494, Y0 + 84, X0 + 510, Y0 + 210, 2, SouvTop > 0); BtAdd(X0 + 494, Y0 + 84, X0 + 510, Y0 + 210, BT_TXTUP);
+  ArrowButton(X0 + 494, Y0 + 214, X0 + 510, Y0 + 340, 3, SouvTop + 9 < N); BtAdd(X0 + 494, Y0 + 214, X0 + 510, Y0 + 340, BT_TXTDN);
+  PBtn(X0 + 210, Y0 + 350, X0 + 310, Y0 + 370, 'OK', BT_CLOSE, True);
+End;
+
+{ ---- heredite : tableau 2 x 2 des alleles des yeux ---- }
+Procedure DrawHered;
+Var X0, Y0, B, M, F, I, J, Am, Af, E, X, Y : LongInt;
+Begin
+  B := HerP; M := HerM; F := HerF;
+  If (B < 0) Or (Per[B].Used = 0) Then Begin DlgK := DK_NONE; Exit; End;
+  If M < 0 Then M := F;
+  If F < 0 Then F := M;
+  X0 := MaxI(0, (CW - 560) Div 2); Y0 := MaxI(0, (CH - 360) Div 2);
+  WinFrame(X0, Y0, X0 + 559, Y0 + 359, 'H'#130'r'#130'dit'#130' - ' + PName(B));
+  If M >= 0 Then Begin PortraitOf(M, X0 + 16, Y0 + 34, 64); CText(X0 + 48, Y0 + 100, Fit(Per[M].First, 10), C_TEXT); End;
+  If F >= 0 Then Begin PortraitOf(F, X0 + 96, Y0 + 34, 64); CText(X0 + 128, Y0 + 100, Fit(Per[F].First, 10), C_TEXT); End;
+  PortraitOf(B, X0 + 48, Y0 + 150, 80);
+  CText(X0 + 88, Y0 + 234, Fit(Per[B].First, 12), C_TEXT);
+  Line(X0 + 88, Y0 + 116, X0 + 88, Y0 + 148, C_DGRAY);
+  Text8(X0 + 16, Y0 + 256, 'Yeux : ' + EyeName[Per[B].Eyes Mod NEYES], C_TEXT);
+  Text8(X0 + 16, Y0 + 268, 'Cheveux : ' + HairCName[Per[B].Hair Mod 8], C_TEXT);
+  Text8(X0 + 16, Y0 + 280, 'Peau : ' + SkinName[Per[B].Skin Mod NSKIN], C_TEXT);
+  Text8(X0 + 16, Y0 + 292, 'Visage : ' + FaceName[Per[B].Face Mod NFACES], C_TEXT);
+  If (PX[B].CurlA Or PX[B].CurlB) <> 0 Then Text8(X0 + 16, Y0 + 304, 'Cheveux boucl'#130's (dominant)', C_TEXT)
+  Else Text8(X0 + 16, Y0 + 304, 'Cheveux lisses', C_TEXT);
+  { tableau : lignes = alleles de la mere, colonnes = alleles du pere }
+  X := X0 + 220; Y := Y0 + 34;
+  Text8(X, Y, 'Couleur des yeux : un all'#138'le de chaque parent', C_DKBLUE);
+  Text8(X + 110, Y + 16, 'P'#138're', C_DIM);
+  For J := 0 To 1 Do
+  Begin
+    If J = 0 Then Af := PX[F].EyeA Else Af := PX[F].EyeB;
+    Rect(X + 70 + J * 130, Y + 28, X + 196 + J * 130, Y + 46, C_LGRAY);
+    Rect(X + 74 + J * 130, Y + 31, X + 86 + J * 130, Y + 43, EyeCol(Af));
+    Text8(X + 90 + J * 130, Y + 33, Fit(EyeName[Af Mod NEYES], 13), C_TEXT);
+  End;
+  Text8(X, Y + 50, 'M'#138're', C_DIM);
+  For I := 0 To 1 Do
+  Begin
+    If I = 0 Then Am := PX[M].EyeA Else Am := PX[M].EyeB;
+    Rect(X, Y + 60 + I * 70, X + 66, Y + 124 + I * 70, C_LGRAY);
+    Rect(X + 4, Y + 64 + I * 70, X + 16, Y + 76 + I * 70, EyeCol(Am));
+    Text8(X + 4, Y + 82 + I * 70, Fit(EyeName[Am Mod NEYES], 8), C_TEXT);
+    For J := 0 To 1 Do
+    Begin
+      If J = 0 Then Af := PX[F].EyeA Else Af := PX[F].EyeB;
+      E := EyeOfAlleles(Am, Af);
+      If ((Am = PX[B].EyeA) And (Af = PX[B].EyeB)) Or ((Am = PX[B].EyeB) And (Af = PX[B].EyeA)) Then
+        Rect(X + 70 + J * 130, Y + 60 + I * 70, X + 196 + J * 130, Y + 124 + I * 70, C_YELLOW)
+      Else Rect(X + 70 + J * 130, Y + 60 + I * 70, X + 196 + J * 130, Y + 124 + I * 70, C_PAPER);
+      Frame2(X + 70 + J * 130, Y + 60 + I * 70, X + 196 + J * 130, Y + 124 + I * 70, C_DGRAY);
+      Disc(X + 100 + J * 130, Y + 84 + I * 70, 13, C_WHITE);
+      Disc(X + 100 + J * 130, Y + 84 + I * 70, 9, EyeCol(E));
+      Disc(X + 100 + J * 130, Y + 84 + I * 70, 4, C_BLACK);
+      Text8(X + 118 + J * 130, Y + 70 + I * 70, Fit(EyeName[Am Mod NEYES], 9), C_DIM);
+      Text8(X + 118 + J * 130, Y + 80 + I * 70, '+ ' + Fit(EyeName[Af Mod NEYES], 8), C_DIM);
+      Text8(X + 76 + J * 130, Y + 110 + I * 70, '= ' + EyeName[E], C_TEXT);
+    End;
+  End;
+  Dummy := WrapAt(X, Y + 206, 40, 4, 'Chaque case a une chance sur quatre. La couleur dominante l''emporte : deux parents '
+    + 'aux yeux bruns porteurs du bleu ont 3 chances sur 4 d''avoir un enfant aux yeux bruns. La case jaune est celle du b'#130'b'#130'.', C_TEXT, 12);
+  PBtn(X0 + 230, Y0 + 328, X0 + 330, Y0 + 350, 'OK', BT_CLOSE, True);
+End;
+
+{ ---- bulletin scolaire ---- }
+Procedure DrawBulletinDlg;
+Var X0, Y0, P, G : LongInt; S : String;
+Begin
+  P := PendP;
+  If (P < 0) Or (Per[P].Used = 0) Then Begin DlgK := DK_NONE; Exit; End;
+  G := Per[P].Grade Mod 6;
+  X0 := MaxI(0, (CW - 420) Div 2); Y0 := MaxI(0, (CH - 320) Div 2);
+  WinFrame(X0, Y0, X0 + 419, Y0 + 319, 'Bulletin scolaire');
+  Rect(X0 + 10, Y0 + 28, X0 + 409, Y0 + 280, Col(R_BEIGE, 7));
+  Frame2(X0 + 14, Y0 + 32, X0 + 405, Y0 + 276, Col(R_WOODD, 4));
+  Text(X0 + 24, Y0 + 38, #144'cole du quartier - semaine ' + IStr(Day Div 7 + 1), C_TEXT);
+  PortraitOf(P, X0 + 24, Y0 + 62, 64);
+  Text(X0 + 100, Y0 + 64, PName(P), C_TEXT);
+  Text8(X0 + 100, Y0 + 84, JobTitle(P) + ' - ' + AgeOf(P), C_DIM);
+  { la note }
+  Disc(X0 + 350, Y0 + 90, 28, C_WHITE); Ring(X0 + 350, Y0 + 90, 28, Col(R_RED, 4));
+  If G >= 4 Then S := GradeName[G] Else S := GradeName[G];
+  CText(X0 + 350, Y0 + 82, S, Col(R_RED, 3));
+  Text8(X0 + 24, Y0 + 140, 'Pr'#130'sence : ' + IStr(BulSch) + ' jour(s), absences : ' + IStr(BulAbs), C_TEXT);
+  Text8(X0 + 24, Y0 + 154, 'Devoirs faits : ' + IStr(BulHw) + ' sur 5', C_TEXT);
+  Text8(X0 + 24, Y0 + 168, 'Humeur en classe : ' + MoodName[MoodLevel(Mood(P))], C_TEXT);
+  Text8(X0 + 24, Y0 + 182, 'Performance', C_TEXT);
+  Gauge(X0 + 110, Y0 + 182, X0 + 390, Y0 + 188, BulPerf + 100, 200, NeedCol((BulPerf + 100) Div 2));
+  Case G Of
+    5 : S := 'Excellent ! Bourse d''excellence : 100 V$ vers'#130's '#133' la famille.';
+    4 : S := 'Tr'#138's bon travail. Continuez ainsi.';
+    3 : S := 'Bon travail. Un peu plus de devoirs pour viser le A.';
+    2 : S := 'Passable. Les devoirs et une bonne humeur aideraient.';
+    1 : S := 'Insuffisant : devoirs oubli'#130's ou absences.';
+  Else
+    S := #144'chec : il faut faire ses devoirs et aller '#133' l'''#130'cole.';
+  End;
+  Dummy := WrapAt(X0 + 24, Y0 + 204, 46, 3, S, C_DKBLUE, 14);
+  If G >= 3 Then Text8(X0 + 24, Y0 + 252, 'Argent de poche de la semaine accord'#130' par les parents.', C_GREEN);
+  PBtn(X0 + 160, Y0 + 288, X0 + 260, Y0 + 310, 'OK', BT_CLOSE, True);
+End;
+
+{ ---- carte chance ---- }
+Procedure DrawChance;
+Var X0, Y0, P : LongInt;
+Begin
+  P := ChP;
+  If (P < 0) Or (Per[P].Used = 0) Then Begin DlgK := DK_NONE; Exit; End;
+  X0 := MaxI(0, (CW - 440) Div 2); Y0 := MaxI(0, (CH - 260) Div 2);
+  WinFrame(X0, Y0, X0 + 439, Y0 + 259, 'Carte chance - ' + PName(P));
+  Rect(X0 + 14, Y0 + 30, X0 + 425, Y0 + 210, Col(R_GOLD, 6));
+  Frame2(X0 + 18, Y0 + 34, X0 + 421, Y0 + 206, Col(R_ORANGE, 3));
+  DrawIcon(IC_STAR, X0 + 40, Y0 + 56); DrawIcon(IC_QUEST, X0 + 400, Y0 + 56);
+  PortraitOf(P, X0 + 30, Y0 + 76, 56);
+  Text(X0 + 100, Y0 + 44, Fit(JobTitle(P), 36), C_TEXT);
+  Dummy := WrapAt(X0 + 100, Y0 + 76, 38, 5, ChTxt[ChK Mod NCHANCE], C_TEXT, 16);
+  Text8(X0 + 100, Y0 + 170, 'Comp'#130'tence utile : ' + SkillName[ChSk[ChK Mod NCHANCE]] + ' (' +
+    IStr(Per[P].Skill[ChSk[ChK Mod NCHANCE]]) + '/10)', C_DKBLUE);
+  PBtn(X0 + 30, Y0 + 222, X0 + 210, Y0 + 246, ChOpt0[ChK Mod NCHANCE], BT_CH0, True);
+  PBtn(X0 + 230, Y0 + 222, X0 + 410, Y0 + 246, ChOpt1[ChK Mod NCHANCE], BT_CH1, True);
+End;
+
+{ fenetre en attente (naissance, bulletin, adoption, carte chance) }
+Procedure OpenPending;
+Begin
+  If (DlgK <> DK_NONE) Or (PendDlg = 0) Or (Mode <> MD_VIE) Then Exit;
+  Case PendDlg Of
+    1 : DlgK := DK_HERED;
+    2 : DlgK := DK_BULL;
+    3 :
+      Begin
+        MenuN := 0; MenuObj := -1; MenuTgt := -1;
+        MenuAdd(-10); MenuAdd(-11); MenuAdd(-12);
+        OpenMenu(CW Div 2 - 80, CH Div 3, 'Service d''adoption');
+      End;
+    4 : DlgK := DK_CHANCE;
+  End;
+  If PendDlg <> 2 Then PendP := PendP;
+  PendDlg := 0;
+  If (DlgK <> DK_NONE) And (Speed > 0) Then Begin SpeedSave := Speed; Speed := 0; End;
+End;
+
+{ ---- onglet Aspiration : quatre desirs, trois craintes, jauge ---- }
+Procedure TabAspir(X, Y, P : LongInt);
+Var K, W, Bx, Lv, Hv, Hk, H, C, Yy : LongInt; S : String;
+Begin
+  Hv := -1; Hk := 0;
+  If Per[P].Stage < AG_ENFANT Then
+  Begin
+    Text8(X + 4, Y + 30, 'Les b'#130'b'#130's et les bambins n''ont pas encore d''aspiration.', C_DIM);
+    Exit;
+  End;
+  Text8(X + 2, Y + 1, 'D'#130'sirs', C_GREEN);
+  For K := 0 To 3 Do
+  Begin
+    W := Per[P].Wants[K];
+    Bx := X + 2 + K * 40;
+    SunkenA(Bx, Y + 11, Bx + 36, Y + 47, Col(R_GREEN, 7));
+    If (W > 0) And (W < NWANT) Then
+    Begin
+      DrawIcon(WantIcon[W], Bx + 18, Y + 29);
+      Text8(Bx + 1, Y + 50, '+' + IStr(WantPts[W]), C_GREEN);
+      If (MouseX >= Bx) And (MouseX <= Bx + 36) And (MouseY >= Y + 11) And (MouseY <= Y + 47) Then Begin Hv := W; Hk := 1; End;
+    End;
+  End;
+  Text8(X + 170, Y + 1, 'Craintes', C_RED);
+  For K := 0 To 2 Do
+  Begin
+    W := Per[P].Fears[K];
+    Bx := X + 170 + K * 40;
+    SunkenA(Bx, Y + 11, Bx + 36, Y + 47, Col(R_RED, 7));
+    If (W > 0) And (W < NFEAR) Then
+    Begin
+      DrawIcon(FearIcon[W], Bx + 18, Y + 29);
+      Text8(Bx + 1, Y + 50, '-' + IStr(FearPts[W]), C_RED);
+      If (MouseX >= Bx) And (MouseX <= Bx + 36) And (MouseY >= Y + 11) And (MouseY <= Y + 47) Then Begin Hv := W; Hk := 2; End;
+    End;
+  End;
+  { jauge : Crise, Rouge, Vert, Or, Platine (de bas en haut) }
+  Bx := X + 300; Lv := AspLevel(P);
+  SunkenA(Bx, Y + 2, Bx + 18, Y + 80, C_BLACK);
+  For K := 0 To 4 Do
+  Begin
+    Case K Of 0 : C := Col(R_RED, 2); 1 : C := Col(R_RED, 5); 2 : C := Col(R_GREEN, 5); 3 : C := Col(R_GOLD, 6); Else C := Col(R_STEEL, 7); End;
+    Yy := Y + 64 - K * 15;
+    If K <= Lv Then Rect(Bx + 2, Yy, Bx + 16, Yy + 13, C) Else Rect(Bx + 2, Yy, Bx + 16, Yy + 13, C_DGRAY);
+  End;
+  H := Y + 78 - (Per[P].AspMeter * 76) Div 100;
+  Line(Bx - 4, H, Bx - 1, H, C_TEXT); Line(Bx + 19, H, Bx + 22, H, C_TEXT);
+  Text8(Bx + 24, Y + 4, AspLvName[Lv], C_TEXT);
+  Text8(Bx + 24, Y + 18, IStr(Per[P].AspMeter) + '%', C_DIM);
+  Text8(X + 2, Y + 62, 'Points : ' + NStr(Per[P].AspPts), C_DKBLUE);
+  If Hk = 1 Then S := 'D'#130'sir : ' + WantName[Hv]
+  Else If Hk = 2 Then S := 'Crainte : ' + FearName[Hv]
+  Else If PX[P].Crisis <> 0 Then S := 'Crise d''aspiration !'
+  Else S := AspName[Per[P].Asp Mod NASP];
+  Text8(X + 2, Y + 73, Fit(S, 42), C_TEXT);
 End;
 
 { ---- menus d'interactions (mode Vie) ---- }
@@ -13654,7 +16439,9 @@ Begin
     If (K = IX_SELLART) And (Lot[CurLot].Obj[O].V < 100) Then Continue;
     If (K = IX_CLEAN) And (T <> OB_PUDDLE) And (Lot[CurLot].Obj[O].Dirt < 20) Then Continue;
     If (K = IX_TRASH) And (Lot[CurLot].Obj[O].V < 3) Then Continue;
-    If ((K = IX_JOBPC) Or (K = IX_NEWS)) And (P >= 0) And (Per[P].Stage <> AG_ADULTE) Then Continue;
+    If ((K = IX_JOBPC) Or (K = IX_NEWS)) And (P >= 0) And (Per[P].Stage <> AG_ADULTE) And (Per[P].Stage <> AG_ADO) Then Continue;
+    If (T = OB_CRIB) And (P >= 0) And (Per[P].Stage > AG_BAMBIN) Then Continue;
+    If (K = IX_HOMEW) And (P >= 0) And (PX[P].Homew = 0) Then Continue;
     MenuAdd(K);
   End;
   If MenuN = 0 Then
@@ -13662,7 +16449,9 @@ Begin
     If (ObFlags[T] And OF_NOSELL) = 0 Then PostNote(ObName[T] + ' : ' + ObDesc[T], C_TEXT);
     Exit;
   End;
-  OpenMenu(Mx, My, ObName[T]);
+  If ((T = OB_GRAVE) Or (T = OB_URN)) And (Lot[CurLot].Obj[O].V >= 1) And (Lot[CurLot].Obj[O].V <= MAXP) Then
+    OpenMenu(Mx, My, 'Repose en paix : ' + PName(Lot[CurLot].Obj[O].V - 1))
+  Else OpenMenu(Mx, My, ObName[T]);
 End;
 
 Procedure MenuForActor(B, Mx, My : LongInt);
@@ -13671,7 +16460,7 @@ Begin
   MenuN := 0; MenuObj := -1; MenuTgt := B;
   Pb := Act[B].P;
   If Pb < 0 Then Exit;
-  If (B = SelA) Or (Act[B].Kind <> AK_FAM) Or (SelA < 0) Or (Act[SelA].P < 0) Then
+  If (B = SelA) Or ((Act[B].Kind <> AK_FAM) And (Act[B].Kind <> AK_VISIT)) Or (SelA < 0) Or (Act[SelA].P < 0) Then
   Begin
     If B <> SelA Then MenuAdd(-1);
     MenuAdd(-3);
@@ -13679,17 +16468,48 @@ Begin
     Exit;
   End;
   P := Act[SelA].P;
-  MenuAdd(-1);
-  If Not Knows(P, Pb) Then MenuAdd(IX_GREET)
+  If Act[B].Kind = AK_FAM Then MenuAdd(-1);
+  If Per[P].Stage <= AG_BAMBIN Then
+  Begin
+    If Per[P].Stage = AG_BAMBIN Then MenuAdd(IX_TALK);
+  End
+  Else If Per[Pb].Stage = AG_BEBE Then
+  Begin
+    If Per[P].Stage >= AG_ADO Then Begin MenuAdd(IX_FEED); MenuAdd(IX_CHANGE); MenuAdd(IX_ROCK); End;
+  End
+  Else If Per[Pb].Stage = AG_BAMBIN Then
+  Begin
+    MenuAdd(IX_TALK);
+    If Per[P].Stage >= AG_ADO Then
+    Begin
+      MenuAdd(IX_FEED);
+      If PX[Pb].Potty < 100 Then MenuAdd(IX_CHANGE);
+      If PX[Pb].Walk < 100 Then MenuAdd(IX_TWALK);
+      If PX[Pb].Talk < 100 Then MenuAdd(IX_TTALK);
+      If PX[Pb].Potty < 100 Then MenuAdd(IX_TPOTTY);
+    End;
+  End
+  Else If Not Knows(P, Pb) Then MenuAdd(IX_GREET)
   Else
   Begin
     MenuAdd(IX_TALK); MenuAdd(IX_JOKE); MenuAdd(IX_COMPL);
     If Mood(Pb) < 50 Then MenuAdd(IX_COMFORT);
     If (RelD[P, Pb] >= 40) Then MenuAdd(IX_GIFT);
-    If AgeOk(IX_KISS, Per[P].Stage) And AgeOk(IX_KISS, Per[Pb].Stage) And (LoveOf(P, Pb) >= LV_CRUSH) Then MenuAdd(IX_KISS);
+    If RomOk(P, Pb, IX_FLIRT) And AgeOk(IX_FLIRT, Per[P].Stage) And (LoveOf(P, Pb) < LV_MARRIED) Then MenuAdd(IX_FLIRT);
+    If RomOk(P, Pb, IX_HOLD) And AgeOk(IX_HOLD, Per[P].Stage) And (LoveOf(P, Pb) >= LV_CRUSH) And (LoveOf(P, Pb) <= LV_MARRIED) Then MenuAdd(IX_HOLD);
+    If RomOk(P, Pb, IX_KISS) And AgeOk(IX_KISS, Per[P].Stage) And (LoveOf(P, Pb) >= LV_CRUSH) And (LoveOf(P, Pb) <= LV_MARRIED) Then MenuAdd(IX_KISS);
+    If RomOk(P, Pb, IX_PROPOSE) And AgeOk(IX_PROPOSE, Per[P].Stage) And (LoveOf(P, Pb) = LV_LOVE) Then MenuAdd(IX_PROPOSE);
+    If AgeOk(IX_WEDDING, Per[P].Stage) And (LoveOf(P, Pb) = LV_ENGAGED) Then MenuAdd(IX_WEDDING);
+    If AgeOk(IX_TRYBABY, Per[P].Stage) And AgeOk(IX_TRYBABY, Per[Pb].Stage) And (LoveOf(P, Pb) >= LV_LOVE) And
+       (LoveOf(P, Pb) <= LV_MARRIED) And Not KinClose(P, Pb) Then MenuAdd(IX_TRYBABY);
+    If AgeOk(IX_MOVEIN, Per[P].Stage) And (Per[Pb].Fam <> Per[P].Fam) And (LoveOf(P, Pb) >= LV_LOVE) And
+       (LoveOf(P, Pb) <= LV_MARRIED) And (Per[Pb].Stage >= AG_ADULTE) Then MenuAdd(IX_MOVEIN);
+    If (LoveOf(P, Pb) = LV_MARRIED) And AgeOk(IX_DIVORCE, Per[P].Stage) Then MenuAdd(IX_DIVORCE)
+    Else If (LoveOf(P, Pb) >= LV_CRUSH) And (LoveOf(P, Pb) <= LV_ENGAGED) And AgeOk(IX_BREAKUP, Per[P].Stage) Then MenuAdd(IX_BREAKUP);
     MenuAdd(IX_ARGUE);
     If RelD[P, Pb] < -20 Then MenuAdd(IX_INSULT);
     If (RelD[P, Pb] < -40) And (Per[P].Stage >= AG_ADO) Then MenuAdd(IX_FIGHT);
+    If Act[B].Kind = AK_VISIT Then MenuAdd(IX_GOODBYE);
   End;
   MenuAdd(-3);
   OpenMenu(Mx, My, PName(Pb));
@@ -13697,7 +16517,7 @@ End;
 
 { choix dans le menu : met l'action dans la file du Viveo choisi }
 Procedure MenuPick(K : LongInt);
-Var Kk : LongInt;
+Var Kk, Kt : LongInt;
 Begin
   DlgK := DK_NONE;
   If (K < 0) Or (K >= MenuN) Then Exit;
@@ -13711,6 +16531,21 @@ Begin
   Begin
     If MenuTgt >= 0 Then Begin DlgP := Act[MenuTgt].P; DlgK := DK_FICHE; End;
     Exit;
+  End;
+  If Kk <= -10 Then Begin Adopt(AG_BEBE - 10 - Kk); Exit; End;
+  { mariage et bebe choisis sur la personne : l'arche ou le lit double }
+  If ((Kk = IX_WEDDING) Or (Kk = IX_TRYBABY)) And (MenuObj < 0) Then
+  Begin
+    MenuObj := -1;
+    For Kt := 0 To Lot[CurLot].NObj - 1 Do
+      If (MenuObj < 0) And (((Kk = IX_WEDDING) And (Lot[CurLot].Obj[Kt].T = OB_ARCH)) Or
+         ((Kk = IX_TRYBABY) And (Lot[CurLot].Obj[Kt].T = OB_BED2))) Then MenuObj := Kt;
+    If MenuObj < 0 Then
+    Begin
+      If Kk = IX_WEDDING Then PostNote('Il faut une arche de mariage (mode Achat, Ext'#130'rieur).', C_RED)
+      Else PostNote('Il faut un lit double.', C_RED);
+      Exit;
+    End;
   End;
   If (SelA < 0) Or (Act[SelA].Used = 0) Then Exit;
   If Act[SelA].Away <> 0 Then Begin PostNote(PName(Act[SelA].P) + ' n''est pas l'#133'.', C_RED); Exit; End;
@@ -13797,6 +16632,9 @@ Begin
   Else LotLabel := 'Terrain vide';
 End;
 
+Var
+  QFamTop : LongInt;
+
 Procedure DrawQuartier;
 Var Y, L, Sx, Sy, K, F, X0, Y0, X, N : LongInt; S : String;
 Begin
@@ -13838,7 +16676,7 @@ Begin
     Text(54, Y0 + 6, Fit(Lot[L].Name, 29), C_TEXT);
     Text8(54, Y0 + 24, Lot[L].Adresse, C_DIM);
     If Lot[L].Kind = LK_COMMU Then Text8(54, Y0 + 36, 'Terrain communautaire', C_DKBLUE)
-    Else If Lot[L].Fam >= 0 Then Text8(54, Y0 + 36, 'Habit'#130' par la famille ' + Fam[Lot[L].Fam].Name, C_DKBLUE)
+    Else If Lot[L].Fam >= 0 Then Text8(54, Y0 + 36, Fit('Habit'#130' par la famille ' + Fam[Lot[L].Fam].Name, 33), C_DKBLUE)
     Else Text8(54, Y0 + 36, #133' vendre', C_GREEN);
     Text8(54, Y0 + 48, 'Valeur : ' + VStr(LotValue(L)), C_TEXT);
     Text8(54, Y0 + 60, 'Terrain seul : ' + VStr(Lot[L].Price), C_DIM);
@@ -13856,33 +16694,42 @@ Begin
   End;
   { familles }
   SunkenA(296, Y0 + 4, CW - 6, Y0 + 82, C_WHITE);
-  X := 300; N := 0;
+  { toutes les familles : on fait defiler la liste si elle deborde }
+  N := 0;
+  For F := 0 To MAXFAM - 1 Do If Fam[F].Used <> 0 Then Inc(N);
+  Sx := MaxI(1, (CW - 6 - 300 - 20) Div 58);
+  QFamTop := Clamp(QFamTop, 0, MaxI(0, N - Sx));
+  X := 300; Sy := 0;
   For F := 0 To MAXFAM - 1 Do
   Begin
     If Fam[F].Used = 0 Then Continue;
-    If X + 64 > CW - 8 Then Break;
-    If F = SelFam Then Rect(X - 2, Y0 + 6, X + 62, Y0 + 80, C_SEL);
+    Inc(Sy);
+    If Sy <= QFamTop Then Continue;
+    If Sy > QFamTop + Sx Then Break;
+    If F = SelFam Then Rect(X - 2, Y0 + 6, X + 55, Y0 + 80, C_SEL);
     K := 0;
     For Y := 0 To MAXP - 1 Do
       If (Per[Y].Used <> 0) And (Per[Y].Fam = F) And (Per[Y].Alive <> 0) And (K < 2) Then
       Begin
-        PortraitOf(Y, X + K * 30, Y0 + 10, 30);
+        PortraitOf(Y, X + K * 27, Y0 + 10, 26);
         Inc(K);
       End;
     If F = SelFam Then
     Begin
-      Text8(X, Y0 + 44, Fit(Fam[F].Name, 8), C_WHITE);
+      Text8(X, Y0 + 44, Fit(Fam[F].Name, 7), C_WHITE);
       Text8(X, Y0 + 56, NStr(Fam[F].Funds), C_WHITE);
     End
     Else
     Begin
-      Text8(X, Y0 + 44, Fit(Fam[F].Name, 8), C_TEXT);
+      Text8(X, Y0 + 44, Fit(Fam[F].Name, 7), C_TEXT);
       Text8(X, Y0 + 56, NStr(Fam[F].Funds), C_MONEY);
     End;
-    If Fam[F].Lot < 0 Then Text8(X, Y0 + 68, 'sans toit', C_RED);
-    BtAdd(X - 2, Y0 + 6, X + 62, Y0 + 80, BT_FAMQ0 + F);
-    X := X + 66;
+    If Fam[F].Lot < 0 Then Text8(X, Y0 + 68, #133' loger', C_RED);
+    BtAdd(X - 2, Y0 + 6, X + 55, Y0 + 80, BT_FAMQ0 + F);
+    X := X + 58;
   End;
+  ArrowButton(CW - 22, Y0 + 6, CW - 8, Y0 + 42, 2, QFamTop > 0); BtAdd(CW - 22, Y0 + 6, CW - 8, Y0 + 42, BT_FAMQ0 + MAXFAM);
+  ArrowButton(CW - 22, Y0 + 44, CW - 8, Y0 + 80, 3, QFamTop + Sx < N); BtAdd(CW - 22, Y0 + 44, CW - 8, Y0 + 80, BT_FAMQ0 + MAXFAM + 1);
   PBtn(296, Y0 + 86, 440, Y0 + 106, '~Nouvelle famille', BT_NEWFAM, True);
   PBtn(446, Y0 + 86, 540, Y0 + 106, '~Budget', BT_BUDOK + 50, SelFam >= 0);
   PBtn(546, Y0 + 86, CW - 6, Y0 + 106, '~Finances', BT_QFIN, SelFam >= 0);
@@ -13921,12 +16768,14 @@ End;
 Const
   SAVEMAX = 262144;
   SAVETAG = $31564956;               { 'VIV1' }
+  SAVETAG2 = $32564956;              { 'VIV2' : phase 2a }
 
 Var
   SavDir : String;
   SaveBuf : PBA;
   SvPos, SvMax : LongInt;
   SvOk, SvDry : Boolean;
+  SvVer : LongInt;
   SaveFile : String[12];
 
 Function SVal(S : String) : LongInt;
@@ -14012,7 +16861,8 @@ Begin
     Else If N = 4 Then
     Begin
       Move(SaveBuf^[SvPos + 4], L, 4);
-      If (SvPos = 0) And (L <> SAVETAG) Then SvOk := False;
+      If (SvPos = 0) And (L <> SAVETAG) And (L <> SAVETAG2) Then SvOk := False;
+      If SvPos = 0 Then Begin If L = SAVETAG2 Then SvVer := 2 Else SvVer := 1; End;
     End;
   End;
   SvPos := SvPos + N + 4;
@@ -14023,9 +16873,13 @@ Var Tg : LongInt;
 Begin
   SvOk := True;
   SvPos := 0;
-  Tg := SAVETAG;
+  Tg := SAVETAG2;
   SvBlock(LongInt(@Tg), 4, W);
-  If (Not SvDry) And (Tg <> SAVETAG) Then SvOk := False;
+  If W Then SvVer := 2
+  Else If Not SvDry Then
+  Begin
+    If Tg = SAVETAG2 Then SvVer := 2 Else If Tg = SAVETAG Then SvVer := 1 Else SvOk := False;
+  End;
   SvBlock(LongInt(@Lot), SizeOf(Lot), W);
   SvBlock(LongInt(@Per), SizeOf(Per), W);
   SvBlock(LongInt(@Fam), SizeOf(Fam), W);
@@ -14045,6 +16899,29 @@ Begin
   SvBlock(LongInt(@VCol), SizeOf(VCol), W);
   SvBlock(LongInt(@LastWork), SizeOf(LastWork), W); SvBlock(LongInt(@BusUp), SizeOf(BusUp), W);
   SvBlock(LongInt(@CurbX), 4, W);
+  { phase 2a (VIV2) : cycle de la vie, famille, ecole }
+  If SvVer >= 2 Then
+  Begin
+    SvBlock(LongInt(@PX), SizeOf(PX), W);
+    SvBlock(LongInt(@AgingOn), 4, W);
+    SvBlock(LongInt(@PtGo), SizeOf(PtGo), W);
+    SvBlock(LongInt(@VisLeave), SizeOf(VisLeave), W);
+    SvBlock(LongInt(@UniTm), SizeOf(UniTm), W);
+  End;
+End;
+
+{ partie VIV1 (phase 1) : valeurs de depart de la phase 2a, nouveaux
+  numeros des interactions sociales dans les files }
+Procedure SvUpgrade;
+Var P, A, K : LongInt;
+Begin
+  For P := 0 To MAXP - 1 Do If Per[P].Used <> 0 Then InitPx(P);
+  For A := 0 To MAXACT - 1 Do
+  Begin
+    For K := 0 To 7 Do If Act[A].QK[K] >= 40 Then Act[A].QK[K] := Act[A].QK[K] + IX_SHIFT1;
+    For K := 0 To 9 Do If Act[A].DecK[K] >= 40 Then Act[A].DecK[K] := Act[A].DecK[K] + IX_SHIFT1;
+    AgeFx[A] := 0; PtGo[A] := 0; VisLeave[A] := 0; UniTm[A] := 0;
+  End;
 End;
 
 Function SaveGame(Name : String) : Boolean;
@@ -14073,6 +16950,7 @@ Begin
   If Not SvOk Then Exit;
   SvAll(False);
   If Not SvOk Then Exit;
+  If SvVer < 2 Then SvUpgrade;
   BgFull := True; QReady := 0;
   If CurLot >= 0 Then Begin FindRooms(CurLot); BuildOcc(CurLot); FindCurb; End;
   LoadGame := True;
@@ -14083,7 +16961,8 @@ Procedure SaveCfg;
 Var S : String; B : Array[0..511] Of Byte; N, K : LongInt;
 Begin
   S := 'Son=' + IStr(SoundOn) + #13#10 + 'Musique=' + IStr(MusicOn) + #13#10 + 'Autonomie=' + IStr(AutoLevel) + #13#10 +
-    'Murs=' + IStr(WallMode) + #13#10 + 'Zoom=' + IStr(ZoomLv) + #13#10 + 'Vitesse=' + IStr(SpeedSave) + #13#10;
+    'Murs=' + IStr(WallMode) + #13#10 + 'Zoom=' + IStr(ZoomLv) + #13#10 + 'Vitesse=' + IStr(SpeedSave) + #13#10 +
+    'Vieillissement=' + IStr(AgingOn) + #13#10;
   N := Length(S);
   For K := 1 To N Do B[K - 1] := Ord(S[K]);
   Dummy := LongInt(WriteWhole('VIVEO.INI', @B, N));
@@ -14108,7 +16987,8 @@ Begin
         Else If Key = 'Autonomie' Then AutoLevel := Clamp(V, 0, 2)
         Else If Key = 'Murs' Then WallMode := Clamp(V, 0, 2)
         Else If Key = 'Zoom' Then ZoomLv := Clamp(V, 0, 1)
-        Else If Key = 'Vitesse' Then SpeedSave := Clamp(V, 1, 10);
+        Else If Key = 'Vitesse' Then SpeedSave := Clamp(V, 1, 10)
+        Else If Key = 'Vieillissement' Then AgingOn := Clamp(V, 0, 1);
       End;
       Lin := '';
     End
@@ -14133,7 +17013,7 @@ Const
   CM_ZIN = 2030; CM_ZOUT = 2031; CM_ROTL = 2032; CM_ROTR = 2033; CM_WBAS = 2034; CM_WCOUPE = 2035;
   CM_WHAUT = 2036; CM_PLAN = 2037;
   CM_SP0 = 2040; CM_SP1 = 2041; CM_SP3 = 2042; CM_SP10 = 2043; CM_AUT0 = 2044; CM_AUT1 = 2045; CM_AUT2 = 2046;
-  CM_SOUND = 2047; CM_MUSIC = 2048; CM_PAD = 2049; CM_STATS = 2050;
+  CM_SOUND = 2047; CM_MUSIC = 2048; CM_PAD = 2049; CM_STATS = 2050; CM_AGING = 2051;
   CM_GUIDE = 2060; CM_RULES = 2061; CM_KEYS = 2062; CM_PENS = 2063; CM_ABOUT = 2064;
 
 Var
@@ -14411,8 +17291,13 @@ Begin
   End;
   Target(Scr, ScrW, ScrH, 1); NoClip;
   BtDlg0 := BtN;
+  OpenPending;
   Case DlgK Of
     DK_MENU : DrawMenu;
+    DK_SOUV : DrawSouv;
+    DK_HERED : DrawHered;
+    DK_BULL : DrawBulletinDlg;
+    DK_CHANCE : DrawChance;
     DK_TEXT : DrawTextDlg;
     DK_FINANCE : DrawFinance;
     DK_PENSEES : DrawPensees;
@@ -14428,11 +17313,47 @@ End;
 
 { ---- boutons ---- }
 Procedure DlgButton(Id : LongInt);
+Var K, Kk : LongInt;
 Begin
   PlaySnd(SN_CLICK);
+  Kk := -1;
   Case DlgK Of
     DK_MENU :
-      If (Id >= BT_MENU0) And (Id < BT_MENU0 + 12) Then MenuPick(Id - BT_MENU0) Else DlgK := DK_NONE;
+      If (Id >= BT_MENU0) And (Id < BT_MENU0 + 16) Then MenuPick(Id - BT_MENU0) Else DlgK := DK_NONE;
+    DK_TREE :
+      If (Id = BT_TXTUP) And (DlgP >= 0) Then
+      Begin
+        If Per[DlgP].Mother >= 0 Then DlgP := Per[DlgP].Mother Else If Per[DlgP].Father >= 0 Then DlgP := Per[DlgP].Father;
+      End
+      Else If (Id = BT_TXTDN) And (DlgP >= 0) Then
+      Begin
+        For K := MAXP - 1 DownTo 0 Do If IsParentOf(DlgP, K) Then Kk := K;
+        If Kk >= 0 Then DlgP := Kk;
+      End
+      Else If (Id >= BT_TREE0) And (Id < BT_TREE0 + NTRB) Then
+      Begin
+        If Id - BT_TREE0 < TrN Then DlgP := TrP[Id - BT_TREE0];
+      End
+      Else If Id = BT_CLOSE Then DlgK := DK_NONE;
+    DK_SOUV :
+      Begin
+        If Id = BT_TXTUP Then SouvTop := MaxI(0, SouvTop - 3)
+        Else If Id = BT_TXTDN Then SouvTop := SouvTop + 3
+        Else If Id = BT_CLOSE Then DlgK := DK_FICHE;
+      End;
+    DK_CHANCE :
+      If (Id = BT_CH0) Or (Id = BT_CH1) Then
+      Begin
+        ChanceResult(Id - BT_CH0);
+        DlgK := DK_NONE;
+        If (Speed = 0) And (SpeedSave > 0) Then Speed := SpeedSave;
+      End;
+    DK_HERED, DK_BULL :
+      If (Id = BT_CLOSE) Or (Id = BT_OK) Then
+      Begin
+        DlgK := DK_NONE;
+        If (Speed = 0) And (SpeedSave > 0) Then Speed := SpeedSave;
+      End;
     DK_TEXT :
       Begin
         If Id = BT_TXTUP Then TxtTop := MaxI(0, TxtTop - 6)
@@ -14478,7 +17399,7 @@ Begin
     Case Id - BT_SPEED0 Of 0 : Speed := 0; 1 : Speed := 1; 2 : Speed := 3; Else Speed := 10; End;
     If Speed > 0 Then SpeedSave := Speed;
   End
-  Else If (Id >= BT_TAB0) And (Id < BT_TAB0 + 5) Then Tab := Id - BT_TAB0
+  Else If (Id >= BT_TAB0) And (Id < BT_TAB0 + NTAB) Then Tab := Id - BT_TAB0
   Else If (Id >= BT_FAM0) And (Id < BT_FAM0 + MAXACT) Then
   Begin
     K := Id - BT_FAM0;
@@ -14528,6 +17449,8 @@ Begin
       End;
   End
   Else If Id = BT_NEWFAM Then SetMode(MD_CREATE)
+  Else If Id = BT_FAMQ0 + MAXFAM Then QFamTop := MaxI(0, QFamTop - 1)
+  Else If Id = BT_FAMQ0 + MAXFAM + 1 Then Inc(QFamTop)
   Else If (Id >= BT_FAMQ0) And (Id < BT_FAMQ0 + MAXFAM) Then
   Begin
     SelFam := Id - BT_FAMQ0;
@@ -14665,7 +17588,7 @@ Begin
   M := WinWindowFromID(Frame, $8005);
   If M = 0 Then Exit;
   If On Then Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED Or (MIA_CHECKED Shl 16))
-  Else Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED Shl 16);
+  Else Dummy := WinSendMsg(M, MM_SETITEMATTR, Id Or $10000, MIA_CHECKED);   { masque = coche, valeur = 0 }
 End;
 
 Procedure SetMarks;
@@ -14677,6 +17600,7 @@ Begin
   SetMark(CM_SP0, Speed = 0); SetMark(CM_SP1, Speed = 1); SetMark(CM_SP3, Speed = 3); SetMark(CM_SP10, Speed = 10);
   SetMark(CM_AUT0, AutoLevel = 0); SetMark(CM_AUT1, AutoLevel = 1); SetMark(CM_AUT2, AutoLevel = 2);
   SetMark(CM_SOUND, SoundOn <> 0); SetMark(CM_MUSIC, MusicOn <> 0); SetMark(CM_PAD, PadUse <> 0);
+  SetMark(CM_AGING, AgingOn <> 0);
 END;
 
 Procedure MB(V : LongInt);
@@ -14785,6 +17709,7 @@ Begin
   MSep;
   MItem(MIS_TEXT, 0, CM_SOUND, '~Son');
   MItem(MIS_TEXT, 0, CM_MUSIC, '~Musique');
+  MItem(MIS_TEXT, 0, CM_AGING, '~Vieillissement');
   MItem(MIS_TEXT, 0, CM_PAD, 'M~anette');
   MSep;
   MItem(MIS_TEXT, 0, CM_STATS, 'M~esures...');
@@ -14857,6 +17782,13 @@ Begin
     CM_AUT2 : AutoLevel := 2;
     CM_SOUND : SoundOn := 1 - SoundOn;
     CM_MUSIC : MusicOn := 1 - MusicOn;
+    CM_AGING :
+      Begin
+        AgingOn := 1 - AgingOn;
+        If AgingOn <> 0 Then PostNote('Vieillissement : oui (la famille jou'#130'e vieillit).', C_TEXT)
+        Else PostNote('Vieillissement : non (les Viv'#130'os ne vieillissent plus).', C_TEXT);
+        SaveCfg;
+      End;
     CM_PAD : Begin PadUse := 1 - PadUse; If (PadUse <> 0) And (PadOk = 0) Then PadLoad; End;
     CM_STATS : ShowStats;
     CM_GUIDE : HelpGuide;
@@ -15015,7 +17947,8 @@ Begin
     Begin
       K := Act[JobOfferA].P;
       JobOfferA := -1;
-      If Per[K].Career >= NCAR Then
+      If Per[K].Stage = AG_ADO Then GivePtJob(K)
+      Else If Per[K].Career >= NCAR Then
       Begin
         MakeJobOffers(K);
         If AutoMode <> 0 Then AcceptJob(0) Else DlgK := DK_JOBS;
@@ -15184,6 +18117,423 @@ Begin
   For K := 0 To NNEED - 1 Do Per[P].Need[K] := V;
 End;
 
+{ mises en scene de la phase 2a pour les captures (/ECRAN:17 a 29) : le
+  jeu est place dans une situation precise (vraie partie, vraies regles),
+  puis mis en pause }
+Procedure PutAt(A, X, Y, Ox, Oy : LongInt);
+Begin
+  If A < 0 Then Exit;
+  TileC(Y * LW + X, Act[A].X, Act[A].Y);
+  Act[A].X := Act[A].X + Ox; Act[A].Y := Act[A].Y + Oy; Act[A].Z := 0;
+  Act[A].NWp := 0; Act[A].IWp := 0; Act[A].NQ := 0;
+End;
+
+Procedure EcranVie(N : LongInt);
+Var P, Pw, Pl, A, B, C, K, O, I, X, Y, Pa, Pb : LongInt;
+Begin
+  Case N Of
+    17 : Begin PlayLot(0); For K := 1 To 30 * SUBMIN Do SimStep; SelA := 0; Tab := TB_ASPIR; Speed := 0; End;
+    18 :
+      Begin
+        { mariage d'Olivier Gagnon et de Nathalie Bouchard sous l'arche, chez Olivier }
+        PlayLot(2);
+        Pa := Act[0].P; Pb := -1;
+        For K := 0 To MAXP - 1 Do If (Per[K].Used <> 0) And (Per[K].First = 'Nathalie') Then Pb := K;
+        If Pb < 0 Then Exit;
+        Meet(Pa, Pb); SetLove(Pa, Pb, LV_ENGAGED); RelAdd(Pa, Pb, 60); RelAdd(Pb, Pa, 60);
+        I := FreeFloorTile(False, -1);
+        If I < 0 Then Exit;
+        X := I Mod LW; Y := I Div LW;
+        O := AddObj(OB_ARCH, X, Y, 0);
+        A := 0; B := ActorFor(Pb, AK_VISIT);
+        PutAt(A, X, Y, -QT Div 4, QT Div 2); PutAt(B, X, Y, QT Div 4, QT Div 2);
+        FaceTo(A, Act[B].X, Act[B].Y); FaceTo(B, Act[A].X, Act[A].Y);
+        C := -1;
+        For K := 0 To MAXP - 1 Do If (Per[K].Used <> 0) And (Per[K].First = 'Samuel') Then C := ActorFor(K, AK_VISIT);
+        If C >= 0 Then Begin PutAt(C, X, MinI(LH - 2, Y + 2), -QT Div 3, 0); FaceTo(C, Act[A].X, Act[A].Y); End;
+        For K := 0 To MAXP - 1 Do If (Per[K].Used <> 0) And (Per[K].First = 'Linh') Then C := ActorFor(K, AK_VISIT);
+        If C >= 0 Then Begin PutAt(C, X, MinI(LH - 2, Y + 2), QT Div 3, 0); FaceTo(C, Act[A].X, Act[A].Y); End;
+        Wedding(Pa, Pb);
+        Act[A].Anim := AN_KISS; Act[B].Anim := AN_KISS;
+        For K := 0 To MAXACT - 1 Do If Act[K].Used <> 0 Then Act[K].Engaged := 1;
+        SetZoom(1); CenterOnW(Act[A].X, Act[A].Y);
+        Speed := 0;
+      End;
+    19 :
+      Begin
+        { un bebe dans son berceau, sa mere a cote }
+        PlayLot(0);
+        P := Act[0].P; Pw := Act[1].P;
+        B := MakeChild(Pw, P, AG_BEBE);
+        If B < 0 Then Exit;
+        Per[B].First := 'Alice'; Per[B].Sex := 0;
+        O := FindObj(OB_SOFA);
+        If O >= 0 Then
+        Begin
+          I := FreeFloorTile(True, Lot[CurLot].Obj[O].Y * LW + Lot[CurLot].Obj[O].X);
+          If I >= 0 Then K := AddObj(OB_CRIB, I Mod LW, I Div LW, 0);
+        End;
+        BabyArrives(B, False);
+        A := ActOf(B);
+        If A >= 0 Then
+        Begin
+          I := (Act[A].Y Div QT) * LW + Act[A].X Div QT;
+          I := FreeFloorTile(True, I);
+          If I >= 0 Then Begin PutAt(1, I Mod LW, I Div LW, 0, 0); FaceTo(1, Act[A].X, Act[A].Y); Act[1].Anim := AN_TALK; Act[1].Engaged := 1; End;
+          SelA := A; SetZoom(1); CenterOnW(Act[A].X, Act[A].Y);
+        End;
+        Speed := 0;
+      End;
+    20 :
+      Begin
+        { anniversaire de Lea : gateau sur la table, la famille applaudit }
+        Minute := 18 * 60 + 30;
+        PlayLot(0);
+        For K := 0 To MAXACT - 1 Do
+          If (Act[K].Used <> 0) And (Act[K].Kind = AK_FAM) Then Begin Act[K].Away := 0; Act[K].Visible := 1; End;
+        For K := 0 To NVEH - 1 Do VSt[K] := 0;
+        Pl := Act[2].P;
+        O := FindObj(OB_TABLE);
+        If O >= 0 Then
+        Begin
+          X := Lot[CurLot].Obj[O].X; Y := Lot[CurLot].Obj[O].Y;
+          K := AddObj(OB_CAKE, X, Y, 0);
+          PutAt(2, X, MinI(LH - 1, Y + 1), 0, 0);
+          PutAt(0, X, MinI(LH - 1, Y + 1), -(QT * 3) Div 4, QT Div 2);
+          PutAt(1, X, MinI(LH - 1, Y + 1), (QT * 3) Div 4, QT Div 2);
+          FaceTo(2, Act[2].X, Act[2].Y - QT);
+          FaceTo(0, Act[2].X, Act[2].Y); FaceTo(1, Act[2].X, Act[2].Y);
+          SetZoom(1); CenterOnW(Act[2].X, Act[2].Y);
+        End;
+        PX[Pl].BDay := 1;
+        AgeUp(Pl, True);
+        SelA := 2;
+        Speed := 0;
+      End;
+    21 : Begin PlayLot(0); DlgP := Act[2].P; DlgK := DK_TREE; Speed := 0; End;
+    22 :
+      Begin
+        PlayLot(0);
+        P := Act[0].P; Pw := Act[1].P;
+        Day := 6;
+        AddMemory(P, ME_PROMO, 3);
+        Day := 9; AddMemory(P, ME_BIRTH, Act[2].P);
+        Day := 14; AddMemory(P, ME_CRISIS, -1);
+        Day := 18; AddMemory(P, ME_PROMO, 4);
+        Day := 23; AddMemory(P, ME_DEATH, Per[P].Father);
+        ShowSouvenirs(P);
+        Speed := 0;
+      End;
+    23 :
+      Begin
+        { l'autobus scolaire jaune s'arrete devant la maison (07:00 a 07:30) }
+        Minute := 6 * 60 + 45;
+        PlayLot(0);
+        K := 0;
+        While (K < 120 * SUBMIN) And Not ((VSt[0] = 2) And (VKind[0] = VK_BUS) Or (VSt[1] = 2) And (VKind[1] = VK_BUS) Or
+              (VSt[2] = 2) And (VKind[2] = VK_BUS)) Do Begin SimStep; Inc(K); End;
+        For I := 0 To NVEH - 1 Do
+          If (VSt[I] <> 0) And (VKind[I] = VK_BUS) Then Begin SetZoom(1); CenterOnW(VX[I], STREETY - QT * 3); End;
+        SelA := 2; Tab := TB_CARR;
+        Speed := 0;
+      End;
+    24 :
+      Begin
+        PlayLot(0);
+        Pl := Act[2].P;
+        Per[Pl].Perf := 70; PX[Pl].HwDays := 5; PX[Pl].SchDays := 5; PX[Pl].Absent := 0;
+        Bulletin(Pl);
+        SelA := 2;
+      End;
+    25 :
+      Begin
+        { uniformes : Julien (cuisine, toque) et Linh (sciences, blouse) rentrent du travail }
+        PlayLot(1);
+        For K := 0 To MAXACT - 1 Do If (Act[K].Used <> 0) And (Act[K].Kind = AK_FAM) Then UniTm[K] := 45;
+        I := FreeFloorTile(False, (LH - 1) * LW + CurbX);
+        If I >= 0 Then
+        Begin
+          PutAt(0, I Mod LW, I Div LW, -QT Div 4, 0); PutAt(1, I Mod LW, I Div LW, QT Div 4, 0);
+          FaceTo(0, Act[1].X, Act[1].Y + QT); FaceTo(1, Act[0].X, Act[0].Y + QT);
+          Act[0].Anim := AN_WAVE; Act[0].Engaged := 1; Act[1].Engaged := 1;
+          SetZoom(1); CenterOnW(Act[0].X, Act[0].Y);
+        End;
+        SelA := 0; Tab := TB_CARR;
+        Speed := 0;
+      End;
+    26 :
+      Begin
+        { Mai Nguyen s'eteint : tombe au jardin, la famille se recueille }
+        PlayLot(1);
+        P := -1;
+        For K := 0 To MAXACT - 1 Do If (Act[K].Used <> 0) And (Act[K].P >= 0) And (Per[Act[K].P].Stage = AG_AINE) Then P := Act[K].P;
+        If P >= 0 Then KillViveo(P, DC_OLD);
+        FadeT := 0;
+        O := FindObj(OB_GRAVE);
+        If O < 0 Then O := FindObj(OB_URN);
+        If O >= 0 Then
+        Begin
+          { la tombe pres de l'allee, bien en vue de la rue }
+          I := FreeFloorTile(False, (LH - 6) * LW + MinI(LW - 3, CurbX + 3));
+          If I >= 0 Then
+          Begin
+            Lot[CurLot].Obj[O].X := I Mod LW; Lot[CurLot].Obj[O].Y := I Div LW;
+            BuildOcc(CurLot); BgFull := True;
+          End;
+          X := Lot[CurLot].Obj[O].X; Y := Lot[CurLot].Obj[O].Y;
+          PutAt(0, X, MinI(LH - 1, Y + 1), -QT Div 4, 0); PutAt(1, X, MinI(LH - 1, Y + 1), QT Div 4, 0);
+          FaceTo(0, Act[0].X, Act[0].Y - QT); FaceTo(1, Act[1].X, Act[1].Y - QT);
+          Act[0].Anim := AN_SAD; Act[1].Anim := AN_SAD; Act[0].Engaged := 1; Act[1].Engaged := 1;
+          SetZoom(1); CenterOnW(Act[0].X, Act[0].Y);
+        End;
+        Speed := 0;
+      End;
+    27 :
+      Begin
+        { naissance : la fenetre Heredite }
+        PlayLot(0);
+        P := Act[0].P; Pw := Act[1].P;
+        PX[P].EyeA := 0; PX[P].EyeB := 3; PX[Pw].EyeA := 2; PX[Pw].EyeB := 3;
+        PX[Pw].Preg := 1; PX[Pw].PregD := 3; PX[Pw].PregBy := P;
+        GiveBirth(Pw);
+        FadeT := 0;
+      End;
+    28 :
+      Begin
+        { la nuit : Sophie enceinte (3e jour), on dort sous la couverture }
+        PlayLot(0);
+        Pw := Act[1].P;
+        PX[Pw].Preg := 1; PX[Pw].PregD := 2; PX[Pw].PregBy := Act[0].P;
+        Minute := 21 * 60 + 30;
+        For K := 0 To MAXACT - 1 Do If Act[K].Used <> 0 Then Per[Act[K].P].Need[N_ENERGIE] := 900;
+        { Martin veille encore : on voit la bosse du ventre de Sophie sous la couverture }
+        Per[Act[0].P].Need[N_ENERGIE] := 9000;
+        K := 0;
+        While (K < 150 * SUBMIN) And Not ((Act[1].Anim = AN_LIE) And (Act[2].Anim = AN_LIE)) Do Begin SimStep; Inc(K); End;
+        SelA := 1;
+        SetZoom(1); CenterOnW(Act[1].X, Act[1].Y);
+        Speed := 0;
+      End;
+    29 :
+      Begin
+        { essayer d'avoir un bebe : nuage de coeurs au-dessus du lit double }
+        PlayLot(0);
+        O := FindObj(OB_BED2);
+        If O < 0 Then Exit;
+        Minute := 21 * 60;
+        QFront(0, IX_TRYBABY, O, -1, 0);
+        K := 0;
+        While (K < 120 * SUBMIN) And Not ((Act[0].Anim = AN_LIE) And (Act[1].Anim = AN_LIE)) Do Begin SimStep; Inc(K); End;
+        SetZoom(1); CenterOnW(Act[0].X, Act[0].Y);
+        SelA := 0;
+        Speed := 0;
+      End;
+  End;
+End;
+
+{ essais de la phase 2a : cycle de la vie, famille, ecole, sauvegarde }
+Procedure RunLifeTests;
+Var A, P, Pw, Pl, Pg, Pa, Pb, B, K, N, V, V2, O, Bl, Ok2 : LongInt; Ok : Boolean; S : String; Lk : TLook;
+Begin
+  NewNeighborhood;
+  EnterLot(0, 0);
+  A := 0; P := Act[0].P; Pw := Act[1].P; Pl := Act[2].P;
+  Pg := Per[P].Father;
+  { desirs et craintes }
+  Check('aspirations : ' + IStr(NWANT - 1) + ' desirs et ' + IStr(NFEAR - 1) + ' craintes', (NWANT - 1 >= 30) And (NFEAR - 1 >= 15));
+  RefreshAsp(P, True);
+  N := 0;
+  For K := 0 To 3 Do If (Per[P].Wants[K] > 0) And (Per[P].Wants[K] < NWANT) Then Inc(N);
+  For K := 0 To 2 Do If (Per[P].Fears[K] > 0) And (Per[P].Fears[K] < NFEAR) Then Inc(N);
+  Ok := (Per[P].Wants[0] <> Per[P].Wants[1]) And (Per[P].Wants[0] <> Per[P].Wants[2]) And (Per[P].Wants[1] <> Per[P].Wants[3]);
+  Check('aspirations : Martin a 4 desirs et 3 craintes (' + WantName[Per[P].Wants[0]] + ', ' + FearName[Per[P].Fears[0]] + ')', (N = 7) And Ok);
+  V := Per[P].AspPts; K := Per[P].Wants[0];
+  AspEvent(P, WantEv[K], SK_CUISINE);   { la precision ne sert qu'au desir << progresser en cuisine >> }
+  Check('aspirations : desir realise, points ' + IStr(V) + ' -> ' + IStr(Per[P].AspPts) + ', remplace', (Per[P].AspPts > V) And (Per[P].Wants[0] > 0));
+  V := Per[P].AspMeter; K := Per[P].Fears[0];
+  AspEvent(P, FearEv[K], -1);
+  Check('aspirations : crainte realisee, jauge ' + IStr(V) + ' -> ' + IStr(Per[P].AspMeter), Per[P].AspMeter < V);
+  Per[P].AspMeter := 90; V := AspLevel(P);
+  Per[P].AspMeter := 70; V2 := AspLevel(P);
+  Per[P].AspMeter := 50; N := AspLevel(P);
+  Per[P].AspMeter := 20; B := AspLevel(P);
+  Check('jauge : Platine, Or, Vert, Rouge (' + AspLvName[V] + ', ' + AspLvName[V2] + ', ' + AspLvName[N] + ', ' + AspLvName[B] + ')',
+    (V = 4) And (V2 = 3) And (N = 2) And (B = 1));
+  { crise : douze heures sous 8 avec une humeur au plus bas }
+  SetNeeds(P, 500); Per[P].AspMeter := 5; PX[P].LowMin := 0;
+  For K := 1 To 13 Do AspHour(P);
+  Check('crise d''aspiration apres 12 h au plus bas (' + AspLvName[AspLevel(P)] + ', souvenir)', (PX[P].Crisis <> 0) And (AspLevel(P) = 0) And HasMemory(P, ME_CRISIS));
+  PX[P].CrisT := 1; CrisisMinute(A);
+  Check('crise : on se reprend en main (jauge ' + IStr(Per[P].AspMeter) + ')', (PX[P].Crisis = 0) And (Per[P].AspMeter >= 30));
+  SetNeeds(P, 8000);
+  { vieillissement }
+  AgingOn := 0; V := Per[Pl].AgeD;
+  LifeNewDay;
+  Check('vieillissement non : l''age de Lea ne bouge pas', Per[Pl].AgeD = V);
+  AgingOn := 1;
+  Per[Pl].AgeD := AgeLen(Pl);
+  LifeNewDay;
+  Check('vieillissement : anniversaire annonce (gateau)', PX[Pl].BDay <> 0);
+  O := AddObj(OB_CAKE, 1, 1, 0);
+  AgeUp(Pl, True);
+  Check('anniversaire : Lea devient ' + AgeName[Per[Pl].Stage] + ' (souvenir, etincelles)', (Per[Pl].Stage = AG_ADO) And (PX[Pl].BDay = 0) And
+    HasMemory(Pl, ME_BDAY) And (AgeFx[2] > 0));
+  If O >= 0 Then Lot[CurLot].Obj[O].T := 0;
+  Check('durees : bebe 3, bambin 4, enfant 8, ado 15, adulte 29 jours', (AgeDays[AG_BEBE] = 3) And (AgeDays[AG_BAMBIN] = 4) And
+    (AgeDays[AG_ENFANT] = 8) And (AgeDays[AG_ADO] = 15) And (AgeDays[AG_ADULTE] = 29));
+  { arbre : liens deduits }
+  Check('arbre : Gerard est le grand-pere de Lea (' + RelLabel(Pl, Pg) + ')', (Pg >= 0) And (RelLabel(Pl, Pg) = 'Grand-p'#138're'));
+  Check('arbre : Martin est le pere de Lea, Sophie la conjointe de Martin', (RelLabel(Pl, P) = 'P'#138're') And (RelLabel(P, Pw) = 'Conjointe'));
+  Check('arbre : trois generations, les defunts gardes', (Pg >= 0) And (Per[Pg].Alive = 0) And (Per[Pg].Used <> 0));
+  { amour et interdits }
+  Pa := NewPerson('Paul', 'Essai', 1, AG_ADULTE, 1, 0, 0, 1, 2, 0, 1, 0, 3, A_FAMILLE);
+  Pb := NewPerson('Julie', 'Essai', 0, AG_ADULTE, 2, 1, 1, 0, 3, 1, 2, 0, 4, A_FAMILLE);
+  Per[Pa].Fam := CurFam; Per[Pb].Fam := 1;
+  Check('amour : permis entre adultes sans lien, interdit en famille ou avec un enfant',
+    RomOk(Pa, Pb, IX_KISS) And Not RomOk(P, Pl, IX_FLIRT) And Not RomOk(Pg, Pl, IX_FLIRT) And Not RomOk(Pa, Pl, IX_FLIRT));
+  SetLove(Pa, Pb, LV_ENGAGED);
+  Wedding(Pa, Pb);
+  Check('mariage : epoux lies, souvenir, Julie emmenage', (LoveOf(Pa, Pb) = LV_MARRIED) And (Per[Pa].Spouse = Pb) And (Per[Pb].Spouse = Pa) And
+    HasMemory(Pb, ME_WED) And (Per[Pb].Fam = CurFam));
+  { grossesse et naissance }
+  N := FamCount(CurFam);
+  Act[1].Partner := 0;
+  Ok := False;
+  For K := 1 To 40 Do
+    If Not Ok Then
+    Begin
+      TryBabyDone(1);
+      Ok := PX[Pw].Preg <> 0;
+    End;
+  Check('grossesse : carillon, Sophie attend un bebe de Martin', Ok And (PX[Pw].PregBy = P));
+  LifeNewDay; LifeNewDay;
+  LookOf(Pw, Lk);
+  Check('grossesse : ventre arrondi au 3e jour (' + IStr(Lk.Preg) + ')', (PX[Pw].PregD = 2) And (Lk.Preg = 2));
+  LifeNewDay;
+  Act[1].Away := 0; Minute := 10 * 60;
+  LifeMinute;
+  B := -1;
+  For K := 0 To MAXP - 1 Do If (B < 0) And (Per[K].Used <> 0) And (Per[K].Mother = Pw) And (Per[K].Stage = AG_BEBE) Then B := K;
+  Check('naissance : un bebe chez les Lavoie (' + IStr(FamCount(CurFam) - N) + ' de plus)', (B >= 0) And (PX[Pw].Preg = 0) And (FamCount(CurFam) > N));
+  If B >= 0 Then
+  Begin
+    V := ActOf(B);
+    Check('naissance : ' + Per[B].First + ' couche dans le berceau, souvenirs des parents', (V >= 0) And (Act[V].Anim = AN_LIE) And
+      HasMemory(Pw, ME_BIRTH) And HasMemory(P, ME_BIRTH) And (FindObj(OB_CRIB) >= 0));
+    Check('naissance : fenetre Heredite preparee (' + Per[B].First + ')', (HerP = B) And (HerM = Pw) And (HerF = P));
+    AgeUp(B, False);
+    Check('bebe -> bambin : il quitte le berceau', (Per[B].Stage = AG_BAMBIN) And ((V < 0) Or (Act[V].Anim <> AN_LIE) Or (Act[V].Z = 0)));
+    AgeUp(B, False);
+    Check('bambin -> enfant : il va a l''ecole', (Per[B].Stage = AG_ENFANT) And (Per[B].Career = CA_ECOLE));
+  End;
+  { genetique : Bb x Bb, trois chances sur quatre pour la couleur dominante }
+  PX[P].EyeA := 0; PX[P].EyeB := 3; PX[Pw].EyeA := 0; PX[Pw].EyeB := 3;
+  PX[P].HairA := 1; PX[P].HairB := 2; PX[Pw].HairA := 2; PX[Pw].HairB := 2;
+  N := 0; V := 0; V2 := 0;
+  For K := 1 To 400 Do
+  Begin
+    O := MakeChild(Pw, P, AG_BEBE);
+    If O >= 0 Then
+    Begin
+      Inc(N);
+      If Per[O].Eyes = 3 Then Inc(V);
+      If Per[O].Hair = 2 Then Inc(V2);
+      Per[O].Used := 0;
+    End;
+  End;
+  If N = 0 Then N := 1;
+  Check('genetique : yeux recessifs ' + IStr(V) + '/' + IStr(N) + ' (' + IStr(V * 100 Div N) + ' %, attendu 25 %)', (N >= 300) And
+    (V * 100 Div N >= 18) And (V * 100 Div N <= 32));
+  Check('genetique : cheveux blonds recessifs ' + IStr(V2 * 100 Div N) + ' % (attendu 50 %)', (V2 * 100 Div N >= 40) And (V2 * 100 Div N <= 60));
+  Check('genetique : dominance (brun sur bleu, noir sur blond)', (EyeOfAlleles(0, 3) = 0) And (EyeOfAlleles(3, 3) = 3) And (HairOfAlleles(0, 2) = 0));
+  { adoption }
+  N := FamCount(CurFam);
+  Adopt(AG_BAMBIN);
+  Check('adoption : un bambin arrive par le service d''adoption', FamCount(CurFam) = N + 1);
+  { ecole : autobus et bulletin }
+  Check('ecole : autobus scolaire devant la maison de 07:00 a 07:30', (WorkStartMin(CA_ECOLE) = 7 * 60 + 30) And (WorkCallMin(CA_ECOLE) = 7 * 60));
+  Per[Pl].Career := CA_ECOLE; Per[Pl].Perf := 100; PX[Pl].HwDays := 5; PX[Pl].Absent := 0; PX[Pl].SchDays := 5;
+  SetNeeds(Pl, 9000);
+  V := Fam[CurFam].Funds;
+  Bulletin(Pl);
+  Check('bulletin : ' + GradeName[Per[Pl].Grade] + ', bourse de 100 V$', (Per[Pl].Grade = 5) And (Fam[CurFam].Funds = V + 100) And HasMemory(Pl, ME_APLUS));
+  Per[Pl].Perf := -100; PX[Pl].HwDays := 0; PX[Pl].Absent := 2;
+  Bulletin(Pl);
+  Check('bulletin : absences et devoirs oublies -> ' + GradeName[Per[Pl].Grade], Per[Pl].Grade = 0);
+  { emploi a temps partiel de l'ado (recherche a l'ordinateur ou au journal) }
+  PX[Pl].PtJob := 0;
+  GivePtJob(Pl);
+  Check('ado : Lea trouve un emploi a temps partiel (' + PtTitle(Pl) + ', ' + IStr(PtPay[PX[Pl].PtJob Mod 4]) + ' V$)',
+    (PX[Pl].PtJob >= 1) And (PX[Pl].PtJob <= 3) And (PtTitle(Pl) = PtNameF[PX[Pl].PtJob]));
+  PX[Pl].PtJob := 0;
+  { negligence : avertissement au bout d'un jour, travailleur social au bout de deux }
+  V := ActOf(Pl);
+  If V >= 0 Then Act[V].Away := 0;
+  SetNeeds(Pl, 500);
+  PX[Pl].NegMin := 23 * 60; PX[Pl].NegLv := 0;
+  Minute := 10 * 60 + 30;
+  LifeMinute;
+  Ok := PX[Pl].NegLv = 1;
+  PX[Pl].NegMin := 47 * 60;
+  LifeMinute;
+  N := 0;
+  For K := 0 To MAXACT - 1 Do If (Act[K].Used <> 0) And (Act[K].Kind = AK_SOCW) And (Act[K].Partner = Pl) Then Inc(N);
+  Check('negligence : avertissement apres un jour, travailleur social apres deux', (V >= 0) And Ok And (PX[Pl].NegLv = 2) And (N = 1));
+  For K := 0 To MAXACT - 1 Do If (Act[K].Used <> 0) And (Act[K].Kind = AK_SOCW) Then Act[K].Used := 0;
+  PX[Pl].NegMin := 0; PX[Pl].NegLv := 0;
+  SetNeeds(Pl, 9000);
+  { carriere : retrogradation, renvoi, retraite }
+  Per[Pa].Career := CA_ORDRE; Per[Pa].Level := 2; Per[Pa].Perf := -100;
+  B := ActorFor(Pa, AK_FAM);
+  If B >= 0 Then
+  Begin
+    Act[B].Away := 1; Act[B].Partner := 10; Act[B].AwayKind := CA_ORDRE;
+    WorkReturn(B);
+    Check('carriere : retrogradation (' + JobTitle(Pa) + ')', Per[Pa].Level = 1);
+    Per[Pa].Level := 0; Per[Pa].Perf := -100; Act[B].Away := 1;
+    WorkReturn(B);
+    Check('carriere : renvoi au premier echelon', Per[Pa].Career = 255);
+    Per[Pa].Career := CA_ORDRE; Per[Pa].Level := 4; Lk.Uni := UniOf(CA_ORDRE);
+    Check('carriere : uniforme bleu des forces de l''ordre, toque de la cuisine, blouse de la medecine',
+      (UniOf(CA_ORDRE) = UN_POLICE) And (UniOf(CA_CUISINE) = UN_CHEF) And (UniOf(CA_MEDECINE) = UN_COAT));
+    Per[Pa].AgeD := AgeLen(Pa);
+    Per[Pa].Stage := AG_ADULTE;
+    AgeUp(Pa, False);
+    Check('retraite : pension de ' + IStr(PX[Pa].Pension) + ' V$ par jour', (Per[Pa].Stage = AG_AINE) And (PX[Pa].Pension = Salary(CA_ORDRE, 4) Div 2) And
+      (Per[Pa].Career = 255));
+    { deces de vieillesse }
+    PX[Pa].DieMin := 15 * 60; Minute := 15 * 60; Act[B].Away := 0;
+    LifeMinute;
+    O := -1;
+    For K := 0 To Lot[CurLot].NObj - 1 Do
+      If ((Lot[CurLot].Obj[K].T = OB_GRAVE) Or (Lot[CurLot].Obj[K].T = OB_URN)) And (Lot[CurLot].Obj[K].V = Pa + 1) Then O := K;
+    Check('deces de vieillesse : Paul s''eteint, tombe ou urne a son nom', (Per[Pa].Alive = 0) And (PX[Pa].Cause = DC_OLD) And (O >= 0) And (ActOf(Pa) < 0));
+    Check('deces : Julie en deuil, souvenir ; le defunt reste dans l''arbre', (PX[Pb].Mourn > 0) And HasMemory(Pb, ME_DEATH) And
+      (Per[Pa].Spouse = Pb) And (Per[Pb].Spouse = -1) And (Per[Pa].Used <> 0));
+  End;
+  { sauvegarde : nouveau format, puis ancien }
+  V := PX[Pw].EyeA; V2 := PX[Pl].Bulletin; Bl := FamCount(CurFam);
+  AgingOn := 0;
+  Ok := SaveGame('VIVEOTST.SAV');
+  N := SvPos;
+  PX[Pw].EyeA := 9; PX[Pl].Bulletin := 4; AgingOn := 1;
+  Ok := Ok And LoadGame('VIVEOTST.SAV');
+  Check('sauvegarde VIV2 : genes, bulletin, option relus (' + IStr(N) + ' octets)', Ok And (SvVer = 2) And (PX[Pw].EyeA = V) And
+    (PX[Pl].Bulletin = V2) And (AgingOn = 0) And (FamCount(CurFam) = Bl));
+  AgingOn := 1;
+  { fichier de la phase 1 : etiquette VIV1, sans les blocs de la phase 2a }
+  Ok := SaveGame('VIVEOTST.SAV');
+  K := SvPos - SizeOf(PX) - 4 - SizeOf(PtGo) - SizeOf(VisLeave) - SizeOf(UniTm) - 5 * 4;
+  SaveBuf^[4] := $56; SaveBuf^[5] := $49; SaveBuf^[6] := $56; SaveBuf^[7] := $31;   { apres la longueur du bloc }
+  Ok2 := Ord(WriteWhole('VIVEOV1.SAV', SaveBuf, K));
+  PX[Pw].EyeA := 9;
+  Ok := (Ok2 <> 0) And LoadGame('VIVEOV1.SAV');
+  Check('relecture d''une partie VIV1 (' + IStr(K) + ' octets, ecrit ' + IStr(Ok2) + ', version ' + IStr(SvVer) + ', yeux ' +
+    IStr(PX[Pw].EyeA) + ') : genes deduits de l''apparence', Ok And (SvVer = 1) And (PX[Pw].EyeA <> 9) And
+    (Per[Pl].Used <> 0) And (AgingOn = 1));
+  AgingOn := 1;
+End;
+
 Procedure RunTests;
 Var A, P, B, Pb, O, K, J, V, V2, G, L, T, Bad, Tx, F, Ms, N, Faint, Sum : LongInt; Ok : Boolean; S : String; Lk : TLook;
     Path : Array[0..63] Of SmallInt;
@@ -15254,6 +18604,7 @@ Begin
   K := Per[Pb].Stage;
   Per[Pb].AgeD := AgeDays[K];
   NewDay;
+  If PX[Pb].BDay <> 0 Then AgeUp(Pb, True);
   Check('age : ' + Per[Pb].First + ' grandit a son anniversaire (' + AgeName[Per[Pb].Stage] + ')', Per[Pb].Stage = K + 1);
   { factures }
   V := Fam[CurFam].Bills;
@@ -15324,6 +18675,40 @@ Begin
   Fam[0].Funds := 1; Lot[0].NObj := 0; Day := 99;
   Ok := LoadGame('VIVEOTST.SAV');
   Check('relecture : fonds, objets et jour retrouves', Ok And (Fam[0].Funds = V) And (Lot[0].NObj = V2) And (Day <> 99));
+  { phase 2a : cycle de la vie, famille, ecole }
+  RunLifeTests;
+  { visite : l'invite repart a l'heure dite (il ne se remet pas a jouer) }
+  NewNeighborhood;
+  EnterLot(0, 0);
+  AutoLevel := 2;
+  Minute := 14 * 60;
+  V := InviteGuest(Act[1].P);
+  If V >= 0 Then Act[V].AwayEnd := MinAbs + 30;
+  For K := 1 To 240 * SUBMIN Do
+  Begin
+    SimStep;
+    If DlgK <> 0 Then DlgK := 0;
+    If JobOfferA >= 0 Then JobOfferA := -1;
+  End;
+  Check('visite : l''invite repart a l''heure dite (' + ClockStr + ')', (V >= 0) And ((Act[V].Used = 0) Or (Act[V].Kind <> AK_VISIT)));
+  { les Bouchard emmenagent au 41 : Nathalie prend son covoiturage de 08:00 }
+  NewNeighborhood;
+  Ok := MoveIn(3, 3);
+  EnterLot(3, 3);
+  AutoLevel := 2;
+  Minute := 7 * 60 + 40;
+  B := -1;
+  For K := 0 To MAXACT - 1 Do If (Act[K].Used <> 0) And (Act[K].P >= 0) Then If Per[Act[K].P].Stage = AG_ADULTE Then B := K;
+  For K := 1 To 90 * SUBMIN Do
+  Begin
+    SimStep;
+    If DlgK <> 0 Then DlgK := 0;
+    If JobOfferA >= 0 Then JobOfferA := -1;
+  End;
+  S := '?';
+  If B >= 0 Then S := IxName[MaxI(0, Act[B].QK[0])] + ', ' + IStr(Act[B].NQ);
+  Check('41, rue des Erables : Nathalie part au travail (' + ClockStr + ', ' + S + ')', Ok And (B >= 0) And (Act[B].Away <> 0) And
+    (Per[Act[B].P].Missed = 0));
   { deux jours de vie simulee }
   NewNeighborhood;
   EnterLot(0, 0);
@@ -15371,6 +18756,30 @@ Begin
       End;
       Check('rendu : ' + S + ' (' + IStr(RW) + 'x' + IStr(RH) + ', ' + IStr(N) + ' points du Viveo, ' + IStr(Ms) + ' ms)', N > (RW * RH) Div 10);
     End;
+    { phase 2a : couche sous la couverture, uniforme et toque, grossesse, bebe }
+    For K := 0 To 3 Do
+    Begin
+      LookOf(Act[0].P, Lk);
+      Case K Of
+        0 : RSprite(Lk, PS_LIE, 0, 1, 64);
+        1 : Begin Lk.Uni := UN_CHEF; RSprite(Lk, PS_STAND, 0, 1, 64); End;
+        2 : Begin LookOf(Act[1].P, Lk); Lk.Preg := 2; RSprite(Lk, PS_STAND, 0, 2, 64); End;
+      Else
+        Begin Lk.Stage := AG_BEBE; RSprite(Lk, PS_LIE, 0, 1, 64); End;
+      End;
+      N := 0; V := 0;
+      For J := 0 To RW * RH - 1 Do
+      Begin
+        If RMt^[J] <> 0 Then Inc(N);
+        If (RMt^[J] = M_BLANKET) Or (RMt^[J] = M_HAT) Then Inc(V);
+      End;
+      Case K Of
+        0 : S := 'couche sous la couverture'; 1 : S := 'cuisinier en toque'; 2 : S := 'femme enceinte';
+      Else S := 'bebe dans son berceau';
+      End;
+      Check('rendu : ' + S + ' (' + IStr(RW) + 'x' + IStr(RH) + ', ' + IStr(N) + ' points, ' + IStr(V) + ' couverture/toque)',
+        (N > (RW * RH) Div 20) And (RW * RH <= SPSLOT) And ((K = 2) Or (V > 20)));
+    End;
   End;
   Log('VIVEO /TEST : ' + IStr(TstN) + ' essais, ' + IStr(TstOk) + ' OK, ' + IStr(TstN - TstOk) + ' ECHEC');
 End;
@@ -15387,6 +18796,7 @@ Var
 BEGIN
   Seed := NowMs And $7FFFFFF;
   SoundOn := 1; MusicOn := 1; TestMode := 0; AutoMode := 0; AutoDays := 0; EcranArg := 0; VieArg := 0;
+  AgingOn := 1; ChP := -1; PendDlg := 0; HerP := -1; HerM := -1; HerF := -1; FadeT := 0;
   For K := 1 To ParamCount Do
   Begin
     S := ParamStr(K);
@@ -15486,6 +18896,7 @@ BEGIN
         CrSel := 0; DlgK := DK_PHOTO;
       End;
   End;
+  If (EcranArg >= 17) And (EcranArg <= 29) Then EcranVie(EcranArg);
   Dummy := WinRegisterClass(Hab, Z('VIVEO'), LongInt(@MainProc), 0, 0);
   Flg := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_SIZEBORDER Or FCF_TASKLIST;
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Flg), Z('VIVEO'), Z2('Viv'#130'o'), 0, 0, 0, LongInt(@Client));
