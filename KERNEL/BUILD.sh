@@ -47,7 +47,10 @@
 #     niveaux originaux, orages, crocodiles, rats, clefs de plombier ; demonstration
 #     qui finit le jeu, manette par GAMEPAD.DLL), SPACE.PAS (ZeroSpace : combat de
 #     vaisseaux sans friction, 8 vaisseaux, 7 modes, Etoile OS2-Zero de la mort,
-#     robots, jeu en ligne par le Serveur de jeux ; produit SPACE.EXE), et
+#     robots, jeu en ligne par le Serveur de jeux ; produit SPACE.EXE), APOCAL.PAS
+#     (L'Apocalypse des Smilings : jeu de tir a la premiere personne par lancer
+#     de rayons, le pere Noel bleu et ses fusils a peinture contre les Smilings,
+#     27 niveaux en 3 episodes, manette ; produit APOCAL.EXE), et
 #     DIGAUDIO.PAS (Audio numerique, dossier Multimedia), MP3PLAY.PAS
 #     (Lecteur MP3 : decodeur, liste de lecture et egaliseur dans le meme
 #     fichier, dossier Multimedia ; son exemple IMAGE/MUSIQUE/*.MP3 est

@@ -271,6 +271,9 @@ Const
   { Jeux : ZeroSpace (SPACE.PAS), combat de vaisseaux dans une arene sans
     friction, seul contre des robots ou en ligne }
   IC_SPACE = 186;
+  { Jeux : L'Apocalypse des Smilings (APOCAL.PAS), jeu de tir a la premiere
+    personne a la peinture : le pere Noel bleu contre les Smilings }
+  IC_APOCAL = 187;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1597,7 +1600,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO SPACE ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO SPACE APOCAL ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
@@ -1955,6 +1958,10 @@ Begin
           la mort, robots et jeu en ligne (SPACE.PAS) }
         If FileExists('C:\SPACE.EXE') Then
           Dummy := NewItem(V, IC_SPACE, OB_GAME, 'ZeroSpace', 'C:\SPACE.EXE');
+        { L'Apocalypse des Smilings : tir a la premiere personne a la
+          peinture, 27 niveaux, manette (APOCAL.PAS) }
+        If FileExists('C:\APOCAL.EXE') Then
+          Dummy := NewItem(V, IC_APOCAL, OB_GAME, 'L''Apocalypse des Smilings', 'C:\APOCAL.EXE');
         { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
         If FileExists(GameStatPath) Then
           Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
@@ -4899,6 +4906,43 @@ Begin
         GLn(Hps, X + 12, Y + 12, X + 12, Y + 9, CLR_DARKBLUE);
         GLn(Hps, X + 11, Y + 4, X + 13, Y + 4, CLR_RED);
         GLn(Hps, X + 12, Y + 3, X + 12, Y + 2, CLR_YELLOW);
+      End;
+    IC_APOCAL :
+      Begin
+        { L'Apocalypse des Smilings : mur sarcelle d'usine et sol gris, un
+          Smiling jaune tache de peinture rose et verte, le bonnet bleu du
+          pere Noel en haut a droite, et le fusil a peinture (jouet rouge
+          a embout cyan et reservoir de billes) tenu par une moufle blanche }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_DARKCYAN, DRO_FILL);
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 8, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_BLACK, 0);
+        { le Smiling }
+        GDisc(Hps, X + 12, Y + 18, 8, CLR_YELLOW);
+        GLn(Hps, X + 9, Y + 21, X + 9, Y + 22, CLR_BLACK);
+        GLn(Hps, X + 15, Y + 21, X + 15, Y + 22, CLR_BLACK);
+        GLn(Hps, X + 7, Y + 16, X + 8, Y + 15, CLR_BLACK);
+        GLn(Hps, X + 8, Y + 14, X + 16, Y + 14, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 15, X + 17, Y + 16, CLR_BLACK);
+        GLn(Hps, X + 10, Y + 13, X + 14, Y + 13, CLR_RED);
+        GLn(Hps, X + 8, Y + 9, X + 7, Y + 6, CLR_YELLOW);
+        GLn(Hps, X + 16, Y + 9, X + 17, Y + 6, CLR_YELLOW);
+        { taches de peinture }
+        GDisc(Hps, X + 16, Y + 23, 2, CLR_PINK);
+        GDisc(Hps, X + 7, Y + 19, 1, CLR_GREEN);
+        GLn(Hps, X + 19, Y + 17, X + 19, Y + 17, CLR_PINK);
+        GLn(Hps, X + 21, Y + 15, X + 21, Y + 15, CLR_GREEN);
+        { bonnet bleu }
+        For K := 0 To 3 Do
+          GLn(Hps, X + 22 + K, Y + 24 + K, X + 29 - K, Y + 24 + K, CLR_BLUE);
+        GLn(Hps, X + 21, Y + 23, X + 29, Y + 23, CLR_WHITE);
+        GDisc(Hps, X + 25, Y + 28, 1, CLR_WHITE);
+        { fusil a peinture }
+        GBox(Hps, X + 21, Y + 4, X + 25, Y + 12, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 22, Y + 13, X + 24, Y + 15, CLR_CYAN, DRO_FILL);
+        GDisc(Hps, X + 27, Y + 11, 2, CLR_PALEGRAY);
+        GLn(Hps, X + 27, Y + 11, X + 27, Y + 11, CLR_PINK);
+        GLn(Hps, X + 21, Y + 8, X + 25, Y + 8, CLR_YELLOW);
+        GBox(Hps, X + 19, Y + 2, X + 27, Y + 4, CLR_WHITE, DRO_FILL);
       End;
     IC_LORENZO :
       Begin

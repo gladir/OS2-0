@@ -26,7 +26,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
               MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE, WINTER.EXE,
-              VIVEO.EXE, LORENZO.EXE, SPACE.EXE,
+              VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
@@ -171,6 +171,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC VIVEO.PAS                           -> VIVEO.EXE (Viveo)
   OS2PC LORENZO.PAS                         -> LORENZO.EXE (Lorenzo)
   OS2PC SPACE.PAS                           -> SPACE.EXE (ZeroSpace)
+  OS2PC APOCAL.PAS                          -> APOCAL.EXE (L'Apocalypse des Smilings)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
@@ -2263,6 +2264,22 @@ traditionnels, composant Jeux de l'installation) :
   jeux, 2 a 6 joueurs). Manette par GAMEPAD.DLL ; scores dans SPACE.INI.
   /SEED:n, /NOSOUND, /DEMO, /MODE:n, /ROBOTS:n, /VAISSEAU:n, /ECRAN:n,
   /NOINI, /PERF, /TEST (61 essais).
+  L'Apocalypse des Smilings (APOCAL.EXE) : "Quand le sourire devient une
+  menace..." Jeu de tir a la premiere personne par lancer de rayons. Le
+  pere Noel bleu, arme de jouets a peinture, affronte les Smilings dans
+  27 niveaux en 3 episodes (L'usine du bonheur, L'invasion chromatique,
+  Le royaume des sourires ; un niveau secret par episode), jusqu'au Roi
+  des Smilings et a sa machine a sourires. Pas de sang : la peinture
+  reste sur les murs, les sols et les Smilings, dont le visage passe de
+  heureux a inquiet, apeure, puis en pleurs. 7 armes a peinture, couleurs
+  de peinture (touche C), cles et portes, interrupteurs, murs secrets,
+  ascenseurs, objets (sante, armure, munitions, bonus), modes Campagne,
+  Survie, Contre-la-montre
+  et Nettoyage integral, 5 difficultes, sauvegardes (F2, F3, F5, F9),
+  musique de Noel. Clavier QWERTY ou AZERTY, souris, manette par
+  GAMEPAD.DLL. Scores dans APOCAL.INI. /SEED:n, /NOSOUND, /NIVEAU:e-n,
+  /DIFF:n, /MODE:n, /ECRAN:n, /DIEU, /ARMES, /VUE:n, /POS:x,y,a, /NOINI,
+  /PERF, /TEST (139 essais).
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,
