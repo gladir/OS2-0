@@ -262,6 +262,9 @@ Const
   { Jeux : Les jeux d'hiver (WINTER.PAS), sports d'hiver en plusieurs
     epreuves }
   IC_WINTER = 183;
+  { Jeux : Viveo (VIVEO.PAS), simulateur de vie : une famille, sa maison,
+    ses besoins, ses relations et sa carriere }
+  IC_VIVEO = 184;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1588,7 +1591,7 @@ Begin
   If Pos(B, ' KLONDIKE FREECELL POKER BACCARAT BADUGI BARBU BATAILLE BLACKJAK GOLF BOSTON PATIENCE ') > 0 Then GameGenre := 1
   Else If Pos(B, ' ECHECS OTHELLO CHECKERS BACKGAM BATTLE POWER4 TTT L25 XIANGQI TTT3D DOMINO MONOPOLY ') > 0 Then GameGenre := 2
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
-  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER ') > 0 Then
+  Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO ') > 0 Then
     GameGenre := 4
   Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
@@ -1934,6 +1937,10 @@ Begin
         { Les jeux d'hiver : sports d'hiver en plusieurs epreuves (WINTER.PAS) }
         If FileExists('C:\WINTER.EXE') Then
           Dummy := NewItem(V, IC_WINTER, OB_GAME, 'Les jeux d'#39'hiver', 'C:\WINTER.EXE');
+        { Viveo : simulateur de vie (famille, maison, besoins, relations,
+          carriere) (VIVEO.PAS) }
+        If FileExists('C:\VIVEO.EXE') Then
+          Dummy := NewItem(V, IC_VIVEO, OB_GAME, 'Viv'#130'o', 'C:\VIVEO.EXE');
         { statistiques de jeu (GAMERS.DLL) : graphiques et comparaisons }
         If FileExists(GameStatPath) Then
           Dummy := NewItem(V, IC_GAMESTAT, OB_GAME, 'Statistiques de jeu', GameStatPath);
@@ -4850,6 +4857,46 @@ Begin
         GLn(Hps, X + 19, Y + 25, X + 13, Y + 24, CLR_BLUE);
         { tete et bonnet }
         GDisc(Hps, X + 23, Y + 28, 1, CLR_RED);
+      End;
+    IC_VIVEO :
+      Begin
+        { Viveo : ciel bleu, pelouse verte, maison (murs jaunes, toit rouge,
+          porte brune, fenetre bleue), et devant elle un couple de Viveos
+          (lui en bleu, elle en rose) surmonte d'un petit coeur rouge }
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 30, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 1, Y + 1, X + 30, Y + 8, CLR_GREEN, DRO_FILL);
+        { maison }
+        GBox(Hps, X + 3, Y + 8, X + 16, Y + 18, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 3, Y + 8, X + 16, Y + 18, CLR_BROWN, 0);
+        For K := 0 To 8 Do
+          GLn(Hps, X + 1 + K, Y + 19 + K, X + 18 - K, Y + 19 + K, CLR_RED);
+        GLn(Hps, X + 1, Y + 19, X + 9, Y + 27, CLR_DARKRED);
+        GLn(Hps, X + 18, Y + 19, X + 10, Y + 27, CLR_DARKRED);
+        GBox(Hps, X + 6, Y + 8, X + 9, Y + 14, CLR_BROWN, DRO_FILL);
+        GBox(Hps, X + 11, Y + 12, X + 14, Y + 15, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 11, Y + 12, X + 14, Y + 15, CLR_WHITE, 0);
+        { lui : jambes, corps bleu, tete }
+        GLn(Hps, X + 20, Y + 3, X + 20, Y + 8, CLR_DARKBLUE);
+        GLn(Hps, X + 22, Y + 3, X + 22, Y + 8, CLR_DARKBLUE);
+        GBox(Hps, X + 19, Y + 9, X + 23, Y + 15, CLR_BLUE, DRO_FILL);
+        GDisc(Hps, X + 21, Y + 18, 2, CLR_BROWN);
+        GLn(Hps, X + 19, Y + 20, X + 23, Y + 20, CLR_BLACK);
+        { elle : robe rose evasee, tete, cheveux longs }
+        For K := 0 To 6 Do
+          GLn(Hps, X + 26 - K Div 2, Y + 4 + K, X + 28 + K Div 2 - 3, Y + 4 + K, CLR_PINK);
+        GLn(Hps, X + 25, Y + 11, X + 25, Y + 15, CLR_PINK);
+        GLn(Hps, X + 26, Y + 11, X + 26, Y + 15, CLR_DARKPINK);
+        GLn(Hps, X + 25, Y + 3, X + 25, Y + 4, CLR_BROWN);
+        GLn(Hps, X + 27, Y + 3, X + 27, Y + 4, CLR_BROWN);
+        GDisc(Hps, X + 26, Y + 18, 2, CLR_YELLOW);
+        GLn(Hps, X + 24, Y + 15, X + 24, Y + 19, CLR_BROWN);
+        GLn(Hps, X + 28, Y + 15, X + 28, Y + 19, CLR_BROWN);
+        { coeur au-dessus du couple }
+        GDisc(Hps, X + 22, Y + 25, 1, CLR_RED);
+        GDisc(Hps, X + 25, Y + 25, 1, CLR_RED);
+        GLn(Hps, X + 21, Y + 24, X + 26, Y + 24, CLR_RED);
+        GLn(Hps, X + 22, Y + 23, X + 25, Y + 23, CLR_RED);
+        GLn(Hps, X + 23, Y + 22, X + 24, Y + 22, CLR_RED);
       End;
     IC_IMPERIUM :
       Begin

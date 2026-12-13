@@ -26,6 +26,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
               MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE, WINTER.EXE,
+              VIVEO.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
@@ -167,6 +168,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC SMILINGS.PAS                        -> SMILINGS.EXE (Les Smilings)
   OS2PC IMPERIUM.PAS                        -> IMPERIUM.EXE (Imperium)
   OS2PC WINTER.PAS                          -> WINTER.EXE (Les jeux d'hiver)
+  OS2PC VIVEO.PAS                           -> VIVEO.EXE (Viveo)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
@@ -2088,6 +2090,17 @@ traditionnels, composant Jeux de l'installation) :
   francophones inventes (de la Ruelle des Potiers a la Terrasse du
   Chateau), cartes Hasard et Coffre commun. Sauvegarde dans
   C:\IMMOPOLI.SAV (F4, F3). /SEED:n, /AUTO, /NOSOUND, /TEST.
+  Immopolis en ligne (Partie -> Jouer en ligne..., GAMENET.DLL et
+  Serveur de jeux) : salon de 2 a 6 joueurs humains ; l'hote lance la
+  partie (Commencer) et donne les places libres a l'ordinateur ou a
+  personne. Le poste de l'hote fait autorite : il tire les des,
+  applique les regles et envoie l'etat du plateau, le journal et les
+  sons ; les autres postes envoient leurs actions (des, fin du tour,
+  constructions, hypotheques, echanges), reverifiees par l'hote. Achat,
+  encheres, prison, dette et reponse a un echange s'ouvrent sur le poste
+  du joueur concerne. Partie -> Message aux joueurs (M). Un joueur qui
+  part est remplace par l'ordinateur ; si l'hote part, la partie
+  s'arrete. /TEST : 57 essais.
   Histoire de petite ferme (FERME.EXE) : jeu de ferme original en 3D,
   facon dessin anime (rendu logiciel, tampon de profondeur, ombrage de
   Gouraud, contours noirs), monde de 96 x 96 cases, camera qui tourne
@@ -2127,6 +2140,10 @@ traditionnels, composant Jeux de l'installation) :
   accelere, evacuation generale (Ctrl+N). Chaque niveau a une solution
   enregistree, rejouee par la demonstration. Progression dans
   SMILINGS.INI ; manette USB.
+  Boutons des competences : l'outil ou l'effet occupe la moitie de
+  l'image (mur et fleche, parachute, bombe allumee, panneau STOP,
+  escalier de briques, tunnel, pioche, pelle et trou) ; le bouton survole
+  est decrit dans la barre d'etat.
   /LEVEL:n, /SEED:n, /AUTO, /NOSOUND, /TEST.
   Imperium (IMPERIUM.EXE) : jeu original de strategie 4X au tour par
   tour, de 4000 av. J.-C. a 2050, sur une carte hexagonale generee
@@ -2141,16 +2158,70 @@ traditionnels, composant Jeux de l'installation) :
   score. Le conseiller Sophos explique les coups. IA rapide (A* a tas,
   budget de temps par tour). Sauvegarde dans IMPERIUM.SAV (4 emplacements,
   F2, F3).
+  Manette de jeu (GAMEPAD.DLL) : curseur de case au stick ou a la croix,
+  A agir, B annuler, X ordre principal, Y roue des ordres, LB/RB unites,
+  Menu fin du tour, Affichage ecrans de l'empire ; focus dans toutes les
+  fenetres, legende des boutons, vibrations (Options, Aide de la manette).
+  /PADTEST : 35 essais avec une manette simulee.
   /SEED:n, /AUTO, /TAILLE:n, /AVANCE:n, /NOSOUND, /TEST.
   Les jeux d'hiver (WINTER.EXE) : competition de sports d'hiver de 1 a
-  8 joueurs (25 pays, adversaires tenus par l'ordinateur) en 10
+  8 joueurs (25 pays, adversaires tenus par l'ordinateur) en 12
   epreuves : patinage de vitesse 500 m et 1500 m, saut a ski au grand
   tremplin, biathlon (deux stands de tir, loupe, vue du tireur),
   bobsleigh a deux, luge, patinage artistique, ski acrobatique, slalom
-  geant, combine nordique. Ceremonies d'ouverture et de cloture, notes
-  des juges, podiums avec hymne, tableau des medailles (F5), records du
-  monde (F6) enregistres dans WINTER.INI.
+  geant, combine nordique, curling, snowboard (half-pipe). Ceremonies
+  d'ouverture et de cloture, notes des juges, podiums avec hymne,
+  tableau des medailles (F5), records du monde (F6) enregistres dans
+  WINTER.INI.
   /SEED:n, /EVENT:n, /AUTO, /NOSOUND, /TEST.
+  Curling : match de 4 manches de 4 pierres vu de dessus (visee au
+  balai du capitaine Haut/Bas, effet Gauche/Droite, jauge de poids,
+  lacher avant la ligne de cochon, balayage en martelant Espace),
+  courbe en fin de course, chocs entre pierres, pointage reglementaire
+  et marteau. Snowboard, half-pipe : deux manches de six figures
+  (pomper avec Bas, rotations Gauche/Droite, salto arriere Haut,
+  saisie Espace), chute si la reception est mal orientee, notes de
+  huit juges. /EVENT:11 et /EVENT:12 ; records R11 et R12 dans
+  WINTER.INI ; /TEST : 62 essais.
+  Viveo (VIVEO.EXE) : simulateur de vie original. Creation de Viveos
+  et de familles (sexe, age, peau, 8 formes de visage, 12 couleurs
+  d'yeux, 20 coupes de cheveux, maquillage, personnalite en 5 axes et
+  25 points, signe, aspiration, vetements) ; quartier des Erables (8
+  terrains, familles installees, maison et terrains a vendre, budget
+  de depart de 20 000 Vivors, V$) ; modes Quartier (F1), Vie (F2),
+  Achat (F3, 50 objets) et Construction (F4 : murs, portes, fenetres,
+  sols, papiers peints, vue de dessus). Huit besoins et humeur, 7
+  competences, relations, 11 carrieres (covoiturage), ecole, factures.
+  Chaque Viveo choisit ses actions (P = U + I + A - D - R) et trouve son
+  chemin par A* ; Aide -> Pensees du Viveo montre la decision. Les
+  personnages sont calcules en relief par un petit moteur de rendu en
+  Pascal (champs de distance, trois lumieres, anticrenelage), par
+  petites tranches et gardes en cache. Partie dans VIVEO.SAV, reglages
+  dans VIVEO.INI. /SEED:n, /VIE, /AUTO, /NOSOUND, /ECRAN:n, /TEST.
+  Viveo, cycle de la vie : quatre desirs et trois craintes par Viveo,
+  jauge d'aspiration (Platine, Or, Vert, Rouge) ; bebe, bambin, enfant,
+  ado, adulte, aine, anniversaires (option Vieillissement) ; flirt,
+  mariage sous une arche, emmenagement, divorce, jalousie ; grossesse
+  de trois jours, naissance, heredite des yeux et des cheveux (fenetre
+  Heredite), adoption ; arbre genealogique sur trois generations et
+  souvenirs ; autobus scolaire, devoirs, bulletin, emploi a temps
+  partiel des ados ; promotions, uniformes, titres au feminin,
+  retraite ; deces de vieillesse avec tombe.
+  Viveo, le quartier vit : telephone (pizza, menage, jardinier,
+  reparateur, gardienne, pompiers, police) ; incendie, panne, fuite
+  d'eau, cambriolage, maladie, visite, soucoupe, satellite ; option
+  Morts accidentelles (non par defaut), Faucheuse et fantomes ; etages
+  et escaliers (Affichage, touches Origine et Fin) ; sorties en ville
+  (cafe, parc, chapelle, hopital, musee, ecole) en taxi, autobus ligne
+  7 ou metro ; huissier si les factures restent impayees.
+  /TEST : 183 essais ; /TEST2B, /EVENEMENTS.
+  Viveo, saisons et fetes : annee de 24 jours (6 par saison), neige
+  en hiver, calendrier mural ; Halloween (costumes, citrouilles),
+  Noel (sapin, cadeaux, cheminee, Pere Noel), repas de groupe et
+  fete notee. Agence de voyages : camping, ile, village des
+  cerisiers, sans vieillir. Piscine, toboggan, bac a sable. Chiens et
+  chats a l'animalerie (race, robe, nom, fiche, promenade, caresses,
+  vieillissement). /TEST3 : essais de la phase 3 seuls.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,
@@ -2832,7 +2903,7 @@ Serveur de jeux (GAMESRV.EXE et GAMENET.DLL, dossier Outils reseau)
 -------------------------------------------------------------------
 Service de jeu pour les postes OS2-Zero (sources APPS\GAMESRV.PAS et
 DLL\GAMENET.PAS) : comptes des joueurs, salons, relais en temps reel des
-paquets des jeux a deux (ou jusqu'a quatre) joueurs a distance, et
+paquets des jeux a deux (ou jusqu'a six) joueurs a distance, et
 statistiques et trophees cumules de plusieurs postes (exportes de
 GAMERS.DLL). Protocole GNP/1 sur TCP 7700 : trame = type (1 octet),
 longueur (2 octets), donnees (1024 octets au plus).
@@ -2872,6 +2943,9 @@ Jeux en ligne (Partie -> Jouer en ligne...) : Blox, Bataille de chars
 temps reel), Tic-Tac-Toe (TTT) et Backgammon (BACKGAM). Chaque jeu
 verifie ce qui arrive de l'adversaire ; le resultat va au serveur ; un
 adversaire qui quitte perd par forfait.
+Immopolis (IMMOPOLI) se joue aussi en ligne, de 2 a 6 joueurs par salon
+(onze jeux connus du serveur) ; l'hote tient la partie et un joueur qui
+quitte y est remplace par l'ordinateur.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 
