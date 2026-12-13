@@ -2222,6 +2222,12 @@ traditionnels, composant Jeux de l'installation) :
   cerisiers, sans vieillir. Piscine, toboggan, bac a sable. Chiens et
   chats a l'animalerie (race, robe, nom, fiche, promenade, caresses,
   vieillissement). /TEST3 : essais de la phase 3 seuls.
+  Viveo, creation des personnages (F5) : corps et visage (sexe, age,
+  peau, 12 couleurs d'yeux, 8 formes de visage, details, visages
+  proposes), cheveux (8 couleurs, balayage, 15 coupes de femme et 6
+  d'homme, maquillage), personnalite (25 points sur cinq axes, roue des
+  signes, aspiration, biographie de 60 caracteres), vetements ; apercu
+  en pied qui tourne ; jusqu'a 8 membres par famille.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,

@@ -1084,6 +1084,28 @@ Un simulateur de vie original pour Presentation Manager, avec les menus et l'app
 <img width="640" height="480" alt="OS2-Zero : Vivéo, Martin est au travail : horloge et argent toujours affichés" src="IMAGE/VIVEO17.png" />
 <img width="640" height="480" alt="OS2-Zero : Vivéo, l'icône de Vivéo dans le dossier Jeux" src="IMAGE/VIVEO18.png" />
 
+<h4>Vivéo : créer ses personnages</h4>
+
+La création est le cœur de Vivéo : on peut y passer autant de temps qu'on veut avant de jouer. On l'ouvre par l'écran titre (« Créer une famille »), par Mode → Création de Vivéo (F5) ou par le bouton « Nouvelle famille » du quartier. L'écran a trois colonnes : à gauche les étapes, le nom de famille et les membres ; au milieu le grand portrait, le prénom et l'aperçu en pied (flèches : on tourne le personnage sous huit angles) ; à droite les réglages de l'étape. Chaque changement se voit aussitôt sur le portrait, sur l'aperçu et sur la vignette du membre ; les images sont calculées par le moteur de rendu en relief du jeu, par petites tranches, pendant que l'écran reste utilisable.
+
+<ul>
+	<li><b>La famille</b> : nom de famille (proposé au hasard, modifiable), jusqu'à 8 membres (« + Adulte », « + Enfant », « Retirer ce membre ») ; il faut au moins un adulte. Le cadre jaune montre le membre qu'on règle ; son résumé (âge, signe, aspiration, personnalité complète ou non) est sous les vignettes. « Au hasard » tire un nouveau personnage complet.</li>
+	<li><b>1. Corps et visage</b> : sexe ; âge (enfant, ado, adulte, aîné, chacun avec ses proportions) ; quatre teintes de peau ; 12 couleurs d'yeux, et les yeux de deux couleurs ; 8 formes de visage (ovale, rond, carré, rectangulaire, cœur, diamant, triangle inversé, poire), choisies par flèches ; un détail : casquette, lunettes, chapeau, ou barbe pour un homme (la barbe est grisée pour une femme ou un enfant). Huit visages proposés montrent le membre avec d'autres traits ; un clic en applique un, « Autres visages » en propose huit nouveaux.</li>
+	<li><b>2. Cheveux</b> : 8 couleurs (noirs, bruns, blonds, roux, gris, blancs, châtains, auburn) et le balayage (mèches plus claires) ; coupes en vignettes nommées, calculées avec le visage du membre : 15 coupes pour les femmes et les filles (longs, frange, dégradé, ondulés, boucles, carré, carré long, carré flou, garçonne, effilée, queue, chignon, chignon bas, tresses, frisés), 6 pour les hommes et les garçons (courts, raie côté, en brosse, mi-longs, frisés, rasés) ; maquillage des yeux (naturel, bleu, vert, violet, charbon, trait, corail).</li>
+	<li><b>3. Personnalité</b> : cinq axes de dix cases (négligent – soigneux, timide – extraverti, paresseux – actif, sérieux – joueur, grincheux – gentil) où l'on répartit exactement 25 points ; un clic sur la roue des 12 signes pose le profil du signe, qu'on peut ensuite retoucher. La personnalité guide les choix du Vivéo en jeu (cuisiner, ranger, bavarder, faire du sport...). Aspiration de vie : famille, fortune, connaissance, popularité, amour, ou « grandir » pour les enfants ; elle décide de ses désirs et de ses craintes. <b>Biographie</b> : un clic dans le cadre blanc (une invite le rappelle quand il est vide) donne la main au champ, entouré de bleu, avec le curseur et le compte des caractères (60 au plus) ; la biographie se relit ensuite dans la fiche du Vivéo.</li>
+	<li><b>4. Vêtements</b> : le haut (t-shirt, chemise, robe, veston) et le bas (pantalon, short, jupe), chacun en 13 couleurs ; « Tenues de la famille » montre tous les membres ensemble pour accorder les couleurs.</li>
+	<li><b>Valider</b> vérifie la famille (prénoms, 25 points pour chacun, un adulte au moins), lui donne 20 000 V$ avec l'écran du budget de départ, puis le quartier propose une maison ou un terrain où emménager. Vivéo → Photo de famille montre ensuite tout le monde ensemble.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Vivéo, création : Vincent, corps et visage, barbe, visages proposés" src="IMAGE/VIVEO60.png" />
+<img width="640" height="480" alt="OS2-Zero : Vivéo, création : les coupes des hommes et les huit couleurs de cheveux" src="IMAGE/VIVEO61.png" />
+<img width="640" height="480" alt="OS2-Zero : Vivéo, création : les quinze coupes des femmes, balayage et maquillage" src="IMAGE/VIVEO62.png" />
+<img width="640" height="480" alt="OS2-Zero : Vivéo, création : yeux verts, visage ovale, aperçu tourné" src="IMAGE/VIVEO63.png" />
+<img width="640" height="480" alt="OS2-Zero : Vivéo, création : Louis, un enfant à lunettes" src="IMAGE/VIVEO64.png" />
+<img width="640" height="480" alt="OS2-Zero : Vivéo, création : personnalité, roue des signes, aspiration et biographie" src="IMAGE/VIVEO65.png" />
+<img width="640" height="480" alt="OS2-Zero : Vivéo, création : vêtements et tenues de la famille" src="IMAGE/VIVEO66.png" />
+<img width="640" height="480" alt="OS2-Zero : Vivéo, la fiche d'Ariane avec sa biographie" src="IMAGE/VIVEO67.png" />
+
 <h4>Vivéo : le cycle de la vie et la famille</h4>
 
 <ul>
