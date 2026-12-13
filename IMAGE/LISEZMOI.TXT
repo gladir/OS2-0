@@ -2214,7 +2214,14 @@ traditionnels, composant Jeux de l'installation) :
   et escaliers (Affichage, touches Origine et Fin) ; sorties en ville
   (cafe, parc, chapelle, hopital, musee, ecole) en taxi, autobus ligne
   7 ou metro ; huissier si les factures restent impayees.
-  /TEST : 149 essais ; /TEST2B, /EVENEMENTS.
+  /TEST : 183 essais ; /TEST2B, /EVENEMENTS.
+  Viveo, saisons et fetes : annee de 24 jours (6 par saison), neige
+  en hiver, calendrier mural ; Halloween (costumes, citrouilles),
+  Noel (sapin, cadeaux, cheminee, Pere Noel), repas de groupe et
+  fete notee. Agence de voyages : camping, ile, village des
+  cerisiers, sans vieillir. Piscine, toboggan, bac a sable. Chiens et
+  chats a l'animalerie (race, robe, nom, fiche, promenade, caresses,
+  vieillissement). /TEST3 : essais de la phase 3 seuls.
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,

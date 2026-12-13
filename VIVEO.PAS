@@ -185,7 +185,15 @@
                33 cambriolage et police, 34 fantome, 35 soucoupe, 36
                satellite, 37 huissier, 38 cafe, 39 autobus de la ligne 7,
                40 Faucheuse, 41 quartier, 42 hopital, 43 musee, 44 outil
-               Escalier, 45 personnages de service en rang)
+               Escalier, 45 personnages de service en rang ;
+               phase 3 : 46 animalerie, 47 fiche du chien, 48 chien et
+               chat au jardin, 49 costumes et Pere Noel en rang, 50 Noel,
+               51 Halloween, 52 a 54 automne, hiver et printemps au
+               jardin, 55 quartier sous la neige, 56 destinations, 57
+               camping le soir, 58 hotel de l'ile, 59 village des
+               cerisiers, 60 piscine et jeux de jardin, 61 calendrier, 62
+               fete en cours, 63 note de la fete, 64 outil Piscine)
+    /TEST3     seulement les essais de la phase 3
 }
 
 Program Viveo;
@@ -1785,6 +1793,7 @@ Var
   IdOn, CurId : LongInt;
   ZLift : LongInt;               { hauteur ajoutee a tout le dessin (etage, q) }
   UnLift : LongInt;              { hauteur du plan vise par la souris (q) }
+  SeasonK : LongInt;             { saison du terrain dessine (phase 3) : 0 automne, 1 hiver, 2 printemps, 3 ete }
 
 { rotation de la camera (points en q) }
 Procedure RotQ(X, Y : LongInt; Var Rx, Ry : LongInt);
@@ -1849,6 +1858,30 @@ Begin
         If (H And 15) = 0 Then S := 2;
         If (H And 31) = 5 Then S := 5;
         TexAt := Col(R_GRASS, S);
+        { saisons (phase 3) : 1 hiver (neige), 0 automne (feuilles
+          rousses), 2 printemps (fleurettes) }
+        Case SeasonK Of
+          1 :
+            If (H And 15) = 3 Then TexAt := Col(R_WHITE, 5)
+            Else If (H And 63) = 9 Then TexAt := Col(R_GRAY, 6)
+            Else TexAt := Col(R_WHITE, 6 + ((H Shr 4) And 1));
+          0 :
+            Begin
+              TexAt := Col(R_GRASS, S - 1);
+              A := Hash(U Div 3, V Div 3, 53);
+              If (A And 15) = 0 Then TexAt := Col(R_ORANGE, 4)
+              Else If (A And 31) = 7 Then TexAt := Col(R_GOLD, 5)
+              Else If (A And 63) = 21 Then TexAt := Col(R_RED, 4)
+              Else If (A And 31) = 11 Then TexAt := Col(R_WOOD, 4);
+            End;
+          2 :
+            Begin
+              A := Hash(U Div 3, V Div 3, 59);
+              If (A And 63) = 0 Then TexAt := Col(R_WHITE, 7)
+              Else If (A And 127) = 33 Then TexAt := Col(R_GOLD, 7)
+              Else If (A And 127) = 77 Then TexAt := Col(R_PINK, 6);
+            End;
+        End;
       End;
     TX_PARQUET :
       Begin
@@ -1966,11 +1999,18 @@ Begin
         If (V Mod 12) < 2 Then TexAt := Col(TexRamp, 2)
         Else If (A Mod 16) = 0 Then TexAt := Col(TexRamp, 3)
         Else TexAt := Col(TexRamp, 4 + (Hash(A Div 16, R, 43) And 1));
+        { neige sur le toit (hiver) : on devine encore les rangs }
+        If SeasonK = 1 Then
+          If (V Mod 12) < 1 Then TexAt := Col(R_GRAY, 6)
+          Else TexAt := Col(R_WHITE, 6 + (Hash(U Div 3, V Div 3, 61) And 1));
       End;
     TX_HEDGE :
       Begin
         H := Hash(U Div 4, V Div 4, 47);
         TexAt := Col(R_FOLI, 3 + (H Mod 3));
+        If (SeasonK = 1) And ((H Mod 3) <> 0) Then TexAt := Col(R_WHITE, 5 + (H And 1))
+        Else If (SeasonK = 0) And ((H And 7) = 1) Then TexAt := Col(R_ORANGE, 4)
+        Else If (SeasonK = 2) And ((H And 15) = 2) Then TexAt := Col(R_WHITE, 7);
       End;
     TX_DITHER : If ((U Div 4 + V Div 4) And 1) = 0 Then TexAt := Col(TexRamp, 4) Else TexAt := Col(TexRamp, 6);
   Else
@@ -2628,10 +2668,11 @@ Const
 
   { ---- categories du catalogue ---- }
   CT_SEAT = 0; CT_BED = 1; CT_SURF = 2; CT_APPL = 3; CT_PLUMB = 4; CT_ELEC = 5; CT_HOBBY = 6; CT_DECO = 7;
-  CT_LIGHT = 8; CT_OUT = 9; CT_MISC = 10; CT_NONE = 11;
-  NCAT = 11;
+  CT_LIGHT = 8; CT_OUT = 9; CT_MISC = 10; CT_FETE = 11; CT_NONE = 12;
+  NCAT = 12;
   CatName : Array[0..NCAT - 1] Of String[18] = ('Assises', 'Lits', 'Surfaces', #144'lectrom'#130'nager', 'Plomberie',
-    #144'lectronique', 'Loisirs et savoir', 'D'#130'coration', #144'clairage', 'Ext'#130'rieur', 'Divers');
+    #144'lectronique', 'Loisirs et savoir', 'D'#130'coration', #144'clairage', 'Ext'#130'rieur', 'Divers et animaux',
+    'F'#136'tes');
   { pieces (catalogue par piece) }
   RM_CUIS = 1; RM_SDB = 2; RM_CHAM = 4; RM_SALON = 8; RM_BUREAU = 16; RM_EXT = 32; RM_DIV = 64;
   NROOMK = 7;
@@ -2661,8 +2702,16 @@ Const
   { phase 2b : actions sur un objet (feu, piscine, terrains communautaires) }
   IX_EXTING = 71; IX_SWIM = 72; IX_MEDIT = 73; IX_HEAL = 74; IX_EXHIB = 75; IX_SWING = 76; IX_PICNIC = 77;
   IX_EATOUT = 78; IX_CALL = 79; IX_LEARN = 80; IX_GOHOME = 81;
+  { phase 3 : fetes, cheminee, jeux de jardin, vacances, animaux }
+  IX_OPENGIFT = 82; IX_XSTORY = 83; IX_COSTUME = 84; IX_UNCOST = 85; IX_TRICK = 86; IX_FEAST = 87; IX_FEASTEAT = 88;
+  IX_TOAST = 89; IX_FIREON = 90; IX_FIREOFF = 91; IX_WARM = 92; IX_CALVIEW = 93; IX_SLIDE = 94; IX_SAND = 95;
+  IX_DIVE = 96; IX_FILLBOWL = 97; IX_FILLHOLE = 98; IX_GHOSTST = 99; IX_MARSH = 100; IX_HIKE = 101; IX_SUNBATHE = 102;
+  IX_HAMMOCK = 103; IX_BUYSOUV = 104; IX_VACATION = 105; IX_BUFFET = 106; IX_TEA = 107; IX_LISTEN = 108;
+  IX_PWALK = 109; IX_PPLAY = 110; IX_PPET = 111; IX_PWASH = 112;
+  IX_P3 = 82;                   { premiere action de la phase 3 }
+  IX_PET0 = 109;                { premiere action sur un animal }
   IX_OBJ2 = 71;                 { premiere action d'objet apres les actions sociales }
-  NIX = 82;
+  NIX = 113;
   IX_SOC0 = 47;
   IX_SHIFT1 = 7;                { decalage des anciens numeros sociaux (fichiers VIV1) }
   IxName : Array[0..NIX - 1] Of String[30] = ('', 'S''asseoir', 'Faire une sieste', 'Dormir', 'Prendre une collation', 'Pr'#130'parer un repas',
@@ -2678,39 +2727,46 @@ Const
     'Demander en mariage', 'Proposer d''emm'#130'nager', 'Rompre', 'Divorcer', 'Donner le biberon', 'Changer la couche',
     'Bercer', 'Apprendre '#133' marcher', 'Apprendre '#133' parler', 'Apprendre le pot', 'Dire au revoir',
     #144'teindre le feu', 'Nager', 'Se recueillir en silence', 'Se faire soigner', 'Regarder l''exposition',
-    'Jouer sur la balan'#135'oire', 'Pique-niquer', 'Manger au caf'#130, 'Appeler...', 'Suivre la le'#135'on', 'Rentrer '#133' la maison');
+    'Jouer sur la balan'#135'oire', 'Pique-niquer', 'Manger au caf'#130, 'Appeler...', 'Suivre la le'#135'on', 'Rentrer '#133' la maison',
+    'Ouvrir les cadeaux', 'Lire une histoire aux enfants', 'Se d'#130'guiser', 'Retirer le costume', 'Sonner chez les voisins', 'Pr'#130'parer un repas de f'#136'te', 'Manger le repas de f'#136'te', 'Porter un toast', 'Allumer le feu', #144'teindre le feu', 'Se r'#130'chauffer au coin du feu', 'Consulter le calendrier', 'Glisser sur le toboggan', 'Jouer dans le sable', 'Plonger', 'Remplir la gamelle', 'Reboucher le trou', 'Histoire de fant'#147'mes', 'Griller des guimauves', 'Partir en randonn'#130'e', 'Bronzer', 'Se balancer dans le hamac', 'Acheter un souvenir (60 V$)', 'Partir en vacances...', 'Manger au buffet', 'Boire le th'#130, #144'couter l''histoire', 'Promener le chien', 'Jouer avec l''animal', 'Caresser', 'Laver l''animal');
   { besoin principal et gain (dixiemes de point par minute virtuelle) }
   IxNeed1 : Array[0..NIX - 1] Of LongInt = (-1, N_CONFORT, N_ENERGIE, N_ENERGIE, N_FAIM, -1, N_FAIM, N_VESSIE, N_HYGIENE, N_HYGIENE, N_HYGIENE, -1, N_DIVERT, N_DIVERT, -1, N_DIVERT, N_DIVERT, -1, -1, -1,
     N_DIVERT, N_DIVERT, N_DIVERT, N_DIVERT, -1, -1, -1, -1, -1, -1, -1, N_DIVERT, -1, N_SOCIAL, -1, -1, -1, -1, N_FAIM, -1,
     -1, -1, N_SOCIAL, N_SOCIAL, N_SOCIAL, -1, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL,
     N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL,
-    -1, N_DIVERT, N_CONFORT, N_ENERGIE, N_DIVERT, N_DIVERT, N_FAIM, N_FAIM, -1, N_DIVERT, -1);
+    -1, N_DIVERT, N_CONFORT, N_ENERGIE, N_DIVERT, N_DIVERT, N_FAIM, N_FAIM, -1, N_DIVERT, -1,
+    N_DIVERT, N_SOCIAL, N_DIVERT, -1, N_DIVERT, -1, N_FAIM, N_SOCIAL, -1, -1, N_CONFORT, -1, N_DIVERT, N_DIVERT, N_DIVERT, -1, -1, N_SOCIAL, N_FAIM, N_DIVERT, N_CONFORT, N_CONFORT, -1, -1, N_FAIM, N_DIVERT, N_DIVERT, N_DIVERT, N_DIVERT, N_SOCIAL, -1);
   IxRate1 : Array[0..NIX - 1] Of LongInt = (0, 40, 17, 33, 30, 0, 40, 200, 120, 100, 50, 0, 50, 45, 0, 40, 25, 0, 0, 0,
     30, 35, 20, 35, 0, 0, 0, 0, 0, 0, 0, 10, 0, 30, 0, 0, 0, 0, 40, 0,
     0, 0, 30, 20, 10, 0, 5, 20, 30, 40, 40, 50, 60, 40, 10, 10, 10, 0, 30, 40,
     50, 30, 0, 0, 20, 10, 30, 20, 30, 20, 10,
-    0, 40, 25, 20, 35, 60, 40, 50, 0, 15, 0);
+    0, 40, 25, 20, 35, 60, 40, 50, 0, 15, 0,
+    60, 30, 40, 0, 50, 0, 50, 60, 0, 0, 40, 0, 60, 45, 60, 0, 0, 40, 25, 30, 40, 40, 0, 0, 50, 25, 35, 30, 60, 40, 0);
   IxNeed2 : Array[0..NIX - 1] Of LongInt = (-1, -1, N_CONFORT, N_CONFORT, -1, -1, -1, N_CONFORT, -1, N_CONFORT, -1, -1, N_CONFORT, -1, -1, N_SOCIAL, -1, -1, -1, -1,
     N_SOCIAL, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, N_ENVIR, -1, N_DIVERT, -1, -1, -1, -1, -1, -1,
     -1, -1, N_DIVERT, N_DIVERT, -1, -1, -1, -1, N_DIVERT, -1, N_DIVERT, -1, -1, -1, -1, -1, -1, -1, N_DIVERT, N_CONFORT,
     -1, -1, -1, -1, -1, -1, N_DIVERT, N_DIVERT, -1, -1, -1,
-    -1, N_HYGIENE, N_DIVERT, N_CONFORT, -1, N_SOCIAL, N_SOCIAL, N_SOCIAL, -1, -1, -1);
+    -1, N_HYGIENE, N_DIVERT, N_CONFORT, -1, N_SOCIAL, N_SOCIAL, N_SOCIAL, -1, -1, -1,
+    N_SOCIAL, N_DIVERT, -1, -1, N_SOCIAL, -1, N_SOCIAL, N_DIVERT, -1, -1, N_DIVERT, -1, -1, -1, N_HYGIENE, -1, -1, N_DIVERT, N_DIVERT, -1, N_DIVERT, N_ENERGIE, -1, -1, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_SOCIAL, N_DIVERT, -1);
   IxRate2 : Array[0..NIX - 1] Of LongInt = (0, 0, 20, 30, 0, 0, 0, 10, 0, 30, 0, 0, 15, 0, 0, 10, 0, 0, 0, 0,
     15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30, 0, 10, 0, 0, 0, 0, 0, 0,
     0, 0, 30, 20, 0, 0, 0, 0, 20, 0, 30, 0, 0, 0, 0, 0, 0, 0, 20, 10,
     0, 0, 0, 0, 0, 0, 10, 10, 0, 0, 0,
-    0, 10, 15, 20, 0, 15, 20, 15, 0, 0, 0);
+    0, 10, 15, 20, 0, 15, 20, 15, 0, 0, 0,
+    20, 20, 0, 0, 40, 0, 20, 30, 0, 0, 15, 0, 0, 0, 20, 0, 0, 40, 30, 0, 20, 15, 0, 0, 15, 25, 30, 20, 20, 20, 0);
   IxSkill : Array[0..NIX - 1] Of LongInt = (-1, -1, -1, -1, -1, SK_CUISINE, -1, -1, -1, -1, -1, SK_NETTOY, -1, -1, -1, SK_PHYSIQUE, -1, SK_CUISINE, SK_MECA, SK_NETTOY,
     SK_LOGIQUE, SK_CREATIV, SK_CREATIV, SK_LOGIQUE, SK_PHYSIQUE, SK_CHARISME, -1, SK_NETTOY, SK_MECA, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     SK_LOGIQUE, -1, -1, -1, -1, -1, -1, -1, SK_CHARISME, SK_CHARISME, SK_CHARISME, -1, -1, -1, -1, -1, -1, -1, SK_CHARISME, -1,
     SK_CHARISME, -1, -1, -1, -1, -1, -1, -1, SK_CHARISME, -1, -1,
-    -1, SK_PHYSIQUE, -1, -1, SK_LOGIQUE, SK_PHYSIQUE, -1, -1, -1, SK_LOGIQUE, -1);
+    -1, SK_PHYSIQUE, -1, -1, SK_LOGIQUE, SK_PHYSIQUE, -1, -1, -1, SK_LOGIQUE, -1,
+    -1, SK_CREATIV, -1, -1, -1, SK_CUISINE, -1, SK_CHARISME, -1, -1, -1, -1, SK_PHYSIQUE, SK_CREATIV, SK_PHYSIQUE, -1, -1, SK_CHARISME, SK_CUISINE, SK_PHYSIQUE, -1, -1, -1, -1, -1, -1, -1, SK_PHYSIQUE, -1, -1, SK_NETTOY);
   { duree normale (minutes virtuelles) }
   IxDur : Array[0..NIX - 1] Of LongInt = (0, 40, 120, 480, 6, 25, 18, 5, 10, 18, 3, 6, 60, 60, 20, 30, 40, 60, 60, 60,
     60, 50, 90, 60, 45, 40, 3, 12, 30, 2, 0, 5, 3, 25, 10, 0, 2, 0, 12, 10,
     45, 3, 30, 30, 5, 5, 20, 1, 15, 2, 3, 2, 2, 4, 2, 6, 4, 2, 3, 4,
     3, 2, 3, 3, 10, 6, 12, 20, 20, 20, 1,
-    8, 45, 30, 60, 30, 30, 25, 20, 2, 40, 1);
+    8, 45, 30, 60, 30, 30, 25, 20, 2, 40, 1,
+    6, 30, 4, 3, 90, 40, 20, 3, 3, 2, 30, 1, 25, 30, 3, 2, 6, 30, 20, 90, 60, 60, 4, 1, 20, 20, 30, 60, 12, 5, 10);
   { animation }
   AN_STAND = 0; AN_WALK = 1; AN_SIT = 2; AN_LIE = 3; AN_EAT = 4; AN_SHOWER = 5; AN_TOILET = 6; AN_WATCH = 7;
   AN_TALK = 8; AN_DANCE = 9; AN_COOK = 10; AN_READ = 11; AN_PIANO = 12; AN_PAINT = 13; AN_LIFT = 14;
@@ -2721,13 +2777,15 @@ Const
     AN_CHESS, AN_PIANO, AN_PAINT, AN_TELESC, AN_LIFT, AN_MIRROR, AN_CLEAN, AN_CLEAN, AN_REPAIR, AN_READ, AN_WALK, AN_STAND, AN_PHONE, AN_PHONE, AN_READ, AN_WALK, AN_JOY, AN_WALK, AN_EATST, AN_STAND,
     AN_READ, AN_JOY, AN_LIE, AN_STAND, AN_PHONE, AN_PHONE, AN_SAD, AN_WAVE, AN_TALK, AN_TALK, AN_LAUGH, AN_GIFT, AN_KISS, AN_TALK, AN_ANGRY, AN_ANGRY, AN_FIGHT, AN_TALK, AN_LAUGH, AN_KISS,
     AN_GIFT, AN_TALK, AN_ANGRY, AN_ANGRY, AN_GIFT, AN_CLEAN, AN_GIFT, AN_GIFT, AN_TALK, AN_TALK, AN_WAVE,
-    AN_CLEAN, AN_BATH, AN_SIT, AN_LIE, AN_STAND, AN_DANCE, AN_EATST, AN_EATST, AN_PHONE, AN_READ, AN_WALK);
+    AN_CLEAN, AN_BATH, AN_SIT, AN_LIE, AN_STAND, AN_DANCE, AN_EATST, AN_EATST, AN_PHONE, AN_READ, AN_WALK,
+    AN_GIFT, AN_READ, AN_MIRROR, AN_MIRROR, AN_WALK, AN_COOK, AN_EAT, AN_JOY, AN_CLEAN, AN_CLEAN, AN_STAND, AN_READ, AN_JOY, AN_CLEAN, AN_JOY, AN_CLEAN, AN_CLEAN, AN_TALK, AN_COOK, AN_WALK, AN_LIE, AN_LIE, AN_GIFT, AN_READ, AN_EATST, AN_EATST, AN_WATCH, AN_WALK, AN_JOY, AN_CLEAN, AN_WASH);
   { effet sur la relation quotidienne (interactions sociales) }
   IxRel : Array[0..NIX - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 3, 5, 8, 5, -5, -8, -20, -30, 4, 5,
     10, 3, -25, -40, 3, 2, 4, 3, 3, 2, 1,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   { gout de chaque personnalite : poids des axes (soigneux, extraverti,
     actif, joueur, gentil) ; un poids positif aime le cote haut }
   IxPers : Array[0..NIX - 1, 0..4] Of LongInt = ((0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (0, 0, -2, 0, 0), (0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (1, 0, 1, 0, 0),
@@ -2743,7 +2801,8 @@ Const
     (0, 1, 0, 0, 1), (0, 1, 0, 0, 1), (0, 0, 0, 0, -2), (0, 0, 0, 0, -3), (1, 0, 0, 0, 2), (2, 0, 0, -1, 1),
     (0, 0, 0, 0, 3), (0, 0, 1, 0, 2), (0, 2, 0, 0, 1), (1, 0, 0, 0, 1), (0, 0, 0, 0, 0),
     (0, 0, 1, 0, 1), (0, 0, 2, 1, 0), (1, -1, -1, -2, 1), (0, 0, 0, 0, 0), (1, -1, 0, -1, 0), (0, 1, 2, 3, 0),
-    (0, 2, 0, 1, 1), (0, 2, 0, 0, 0), (0, 0, 0, 0, 0), (1, 0, 0, -2, 0), (0, 0, 0, 0, 0));
+    (0, 2, 0, 1, 1), (0, 2, 0, 0, 0), (0, 0, 0, 0, 0), (1, 0, 0, -2, 0), (0, 0, 0, 0, 0),
+    (0, 1, 0, 2, 0), (0, 1, 0, 0, 2), (0, 1, 0, 3, 0), (0, 0, 0, 0, 0), (0, 2, 1, 3, 0), (1, 1, 0, 0, 1), (0, 0, 0, 0, 0), (0, 3, 0, 1, 1), (0, 0, 0, 0, 0), (0, 0, 0, 0, 0), (0, 0, -1, 0, 0), (1, 0, 0, -1, 0), (0, 1, 2, 3, 0), (0, 0, 0, 2, 0), (0, 1, 3, 2, 0), (1, 0, 0, 0, 1), (2, 0, 1, 0, 0), (0, 2, 0, 2, 0), (0, 1, 0, 1, 0), (0, 0, 3, 0, 0), (0, 0, -2, 0, 0), (0, 0, -2, 0, 0), (0, 0, 0, 1, 0), (0, 0, 0, 0, 0), (0, 1, 0, 0, 0), (1, 1, -1, -1, 1), (0, 0, 0, 1, 0), (0, 1, 2, 1, 1), (0, 1, 1, 3, 1), (0, 0, 0, 0, 3), (2, 0, 0, 0, 1));
   { gout de chaque aspiration (famille, fortune, connaissance, popularite,
     amour, grandir) }
   IxAsp : Array[0..NIX - 1, 0..5] Of LongInt = ((0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (2, 0, 1, 0, 0, 0),
@@ -2759,7 +2818,8 @@ Const
     (4, 0, 0, 0, 4, 0), (3, 0, 0, 0, 3, 0), (-3, 0, 0, -1, -3, 0), (-4, 0, 0, -1, -3, 0), (4, 0, 0, 0, 0, 0), (3, 0, 0, 0, 0, 0),
     (4, 0, 0, 0, 1, 0), (4, 0, 1, 0, 0, 0), (4, 0, 1, 0, 0, 0), (3, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0),
     (1, 0, 0, 0, 0, 0), (0, 0, 0, 1, 0, 2), (2, 0, 1, 0, 1, 0), (0, 0, 0, 0, 0, 0), (0, 0, 3, 0, 0, 1), (0, 0, 0, 0, 0, 3),
-    (2, 0, 0, 1, 1, 1), (0, 1, 0, 2, 1, 0), (0, 0, 0, 0, 0, 0), (0, 0, 2, 0, 0, 3), (0, 0, 0, 0, 0, 0));
+    (2, 0, 0, 1, 1, 1), (0, 1, 0, 2, 1, 0), (0, 0, 0, 0, 0, 0), (0, 0, 2, 0, 0, 3), (0, 0, 0, 0, 0, 0),
+    (2, 1, 0, 0, 0, 2), (4, 0, 1, 0, 0, 0), (0, 0, 0, 1, 0, 2), (0, 0, 0, 0, 0, 0), (0, 0, 0, 1, 0, 4), (3, 0, 1, 0, 0, 0), (2, 0, 0, 1, 0, 0), (2, 0, 0, 2, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (1, 0, 0, 0, 1, 0), (0, 0, 1, 0, 0, 0), (0, 0, 0, 0, 0, 3), (0, 0, 1, 0, 0, 3), (0, 0, 0, 1, 0, 1), (1, 0, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0), (0, 0, 0, 2, 0, 1), (1, 0, 0, 0, 0, 2), (0, 0, 1, 0, 0, 1), (0, 0, 0, 0, 1, 0), (0, 0, 0, 0, 1, 0), (0, 1, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0), (0, 0, 0, 1, 0, 0), (0, 0, 1, 1, 0, 0), (0, 0, 1, 0, 0, 3), (2, 0, 0, 0, 0, 1), (2, 0, 0, 0, 0, 2), (2, 0, 0, 0, 1, 1), (1, 0, 0, 0, 0, 0));
 
   { ---- objets ---- }
   OB_NONE = 0; OB_CHAIR = 1; OB_ARMCH = 2; OB_SOFA = 3; OB_BED1 = 4; OB_BED2 = 5; OB_CRIB = 6; OB_TABLE = 7;
@@ -2774,7 +2834,14 @@ Const
   OB_STAIRS = 53; OB_FIRE = 54; OB_SMOKE = 55; OB_ALARM = 56; OB_POOL = 57; OB_LADDER = 58; OB_ASH = 59;
   OB_SOUVENIR = 60; OB_SATDEB = 61; OB_PEW = 62; OB_ALTAR = 63; OB_HOSPBED = 64; OB_EXHIB = 65; OB_SCULPT = 66;
   OB_BOARD = 67; OB_SWING = 68; OB_PICNIC = 69; OB_CAFECTR = 70; OB_METRO = 71; OB_BUSSTOP = 72;
-  NOBJ = 73;
+  { phase 3 : fetes, saisons, jeux de jardin, animaux, vacances }
+  OB_XTREE = 73; OB_GIFTS = 74; OB_STOCKING = 75; OB_WREATH = 76; OB_COOKIES = 77; OB_PUMPKIN = 78; OB_BATS = 79;
+  OB_WEB = 80; OB_COSTUME = 81; OB_FIREPL = 82; OB_CALENDAR = 83; OB_FEAST = 84; OB_SLIDE = 85; OB_SANDBOX = 86;
+  OB_DIVE = 87; OB_DOGHOUSE = 88; OB_BOWL = 89; OB_LITTER = 90; OB_PETBED = 91; OB_HOLE = 92; OB_TENT = 93;
+  OB_CAMPFIRE = 94; OB_TRAIL = 95; OB_DECKCH = 96; OB_HAMMOCK = 97; OB_PALM = 98; OB_BAMBOO = 99; OB_CHERRY = 100;
+  OB_LANTERN = 101; OB_SOUVSHOP = 102; OB_TOTEM = 103; OB_SHELL = 104; OB_PLANTERN = 105; OB_TRAVEL = 106;
+  OB_BUFFET = 107; OB_TAXI = 108; OB_ZEN = 109; OB_TEA = 110; OB_TORII = 111;
+  NOBJ = 112;
   ObName : Array[0..NOBJ - 1] Of String[26] = ('', 'Chaise en pin', 'Fauteuil club', 'Canap'#130' Confort', 'Lit simple',
     'Lit double', 'Berceau', 'Table de cuisine', 'Comptoir', 'Bureau d'''#130'colier',
     'Table basse', 'Table de nuit', 'R'#130'frig'#130'rateur', 'Cuisini'#138're', 'Toilette',
@@ -2789,59 +2856,72 @@ Const
     'Escalier droit', 'Feu', 'D'#130'tecteur de fum'#130'e', 'Alarme antivol', 'Piscine', #144'chelle de piscine',
     'D'#130'bris calcin'#130's', 'Souvenir de l''espace', 'Morceau de satellite', 'Banc d'''#130'glise', 'Autel fleuri',
     'Lit d''h'#147'pital', 'Vitrine d''exposition', 'Sculpture moderne', 'Tableau noir', 'Balan'#135'oire',
-    'Table de pique-nique', 'Comptoir du caf'#130, 'Entr'#130'e de m'#130'tro', 'Abribus');
+    'Table de pique-nique', 'Comptoir du caf'#130, 'Entr'#130'e de m'#130'tro', 'Abribus',
+    'Sapin de No'#137'l', 'Cadeaux emball'#130's', 'Bas de No'#137'l', 'Couronne de No'#137'l', 'Assiette de biscuits', 'Citrouille sculpt'#130'e', 'Chauves-souris', 'Toile d''araign'#130'e', 'Malle '#133' costumes', 'Chemin'#130'e', 'Calendrier mural', 'Repas de f'#136'te', 'Toboggan', 'Bac '#133' sable', 'Plongeoir', 'Niche', 'Gamelle', 'Bac '#133' liti'#138're', 'Panier pour animal', 'Trou dans le jardin', 'Tente', 'Feu de camp', 'Sentier de randonn'#130'e', 'Chaise longue', 'Hamac', 'Palmier', 'Bambous', 'Cerisier en fleurs', 'Lanterne de pierre', 'Boutique de souvenirs', 'Totem de camping', 'Coquillage g'#130'ant', 'Lanterne de papier', 'Agence de voyages', 'Buffet de l''h'#147'tel', 'Station de taxi', 'Jardin zen', 'Salon de th'#130, 'Portique rouge');
   ObPrice : Array[0..NOBJ - 1] Of LongInt = (0, 80, 250, 400, 300, 700, 200, 200, 140, 180, 120, 60, 600, 500, 250, 400, 800, 150, 250, 450,
     1200, 300, 50, 300, 250, 1500, 350, 600, 450, 120, 60, 200, 150, 120, 80, 250, 80, 50, 0, 150,
     250, 90, 400, 40, 200, 0, 0, 0, 0, 0, 60, 350, 0,
-    900, 0, 50, 250, 2500, 120, 0, 400, 150, 300, 600, 900, 500, 800, 200, 350, 300, 700, 0, 0);
+    900, 0, 50, 250, 2500, 120, 0, 400, 150, 300, 600, 900, 500, 800, 200, 350, 300, 700, 0, 0,
+    300, 120, 40, 60, 20, 40, 30, 15, 250, 900, 25, 0, 300, 150, 350, 250, 30, 80, 90, 0, 0, 0, 0, 180, 220, 260, 120, 300, 160, 0, 80, 80, 80, 150, 0, 0, 0, 0, 0);
   ObCat : Array[0..NOBJ - 1] Of LongInt = (CT_NONE, CT_SEAT, CT_SEAT, CT_SEAT, CT_BED, CT_BED, CT_BED, CT_SURF, CT_SURF, CT_SURF, CT_SURF, CT_SURF, CT_APPL, CT_APPL, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_PLUMB, CT_ELEC,
     CT_ELEC, CT_ELEC, CT_ELEC, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_HOBBY, CT_DECO, CT_DECO, CT_DECO, CT_LIGHT, CT_LIGHT, CT_OUT, CT_OUT, CT_MISC, CT_NONE, CT_OUT,
     CT_SURF, CT_DECO, CT_DECO, CT_OUT, CT_OUT, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_MISC, CT_OUT, CT_NONE,
-    CT_NONE, CT_NONE, CT_MISC, CT_MISC, CT_OUT, CT_OUT, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_OUT, CT_OUT, CT_NONE, CT_NONE, CT_NONE);
+    CT_NONE, CT_NONE, CT_MISC, CT_MISC, CT_OUT, CT_OUT, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_OUT, CT_OUT, CT_NONE, CT_NONE, CT_NONE,
+    CT_FETE, CT_FETE, CT_FETE, CT_FETE, CT_FETE, CT_FETE, CT_FETE, CT_FETE, CT_FETE, CT_DECO, CT_DECO, CT_NONE, CT_OUT, CT_OUT, CT_OUT, CT_MISC, CT_MISC, CT_MISC, CT_MISC, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_OUT, CT_OUT, CT_OUT, CT_OUT, CT_OUT, CT_OUT, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_MISC, CT_NONE, CT_NONE, CT_NONE, CT_NONE, CT_NONE);
   ObRoom : Array[0..NOBJ - 1] Of LongInt = (0, RM_CUIS + RM_SALON, RM_SALON + RM_BUREAU, RM_SALON, RM_CHAM, RM_CHAM, RM_CHAM, RM_CUIS, RM_CUIS, RM_BUREAU + RM_CHAM, RM_SALON, RM_CHAM, RM_CUIS, RM_CUIS, RM_SDB, RM_SDB, RM_SDB, RM_SDB, RM_CUIS, RM_SALON,
     RM_BUREAU, RM_SALON, RM_SALON + RM_BUREAU, RM_BUREAU + RM_SALON, RM_BUREAU, RM_SALON, RM_BUREAU, RM_EXT + RM_BUREAU, RM_DIV + RM_CHAM, RM_SDB + RM_CHAM, RM_DIV + RM_SALON, RM_DIV + RM_SALON, RM_SALON + RM_CHAM, RM_DIV + RM_SALON, RM_DIV, RM_EXT, RM_EXT, RM_CUIS + RM_DIV, 0, RM_EXT,
     RM_CHAM, RM_CUIS + RM_SALON, RM_SALON, RM_EXT, RM_EXT, 0, 0, 0, 0, 0, RM_CUIS + RM_DIV, RM_EXT, 0,
-    0, 0, RM_CUIS + RM_DIV, RM_DIV, RM_EXT, RM_EXT, 0, 0, 0, 0, 0, 0, 0, 0, 0, RM_EXT, RM_EXT, 0, 0, 0);
+    0, 0, RM_CUIS + RM_DIV, RM_DIV, RM_EXT, RM_EXT, 0, 0, 0, 0, 0, 0, 0, 0, 0, RM_EXT, RM_EXT, 0, 0, 0,
+    RM_SALON, RM_SALON, RM_SALON, RM_SALON + RM_EXT, RM_CUIS + RM_SALON, RM_SALON + RM_EXT, RM_SALON + RM_DIV, RM_SALON + RM_DIV, RM_CHAM + RM_DIV, RM_SALON, RM_CUIS + RM_BUREAU, 0, RM_EXT, RM_EXT, RM_EXT, RM_EXT + RM_DIV, RM_CUIS + RM_DIV, RM_SDB + RM_DIV, RM_SALON + RM_CHAM + RM_DIV, 0, 0, 0, 0, RM_EXT, RM_EXT, RM_EXT, RM_EXT, RM_EXT, RM_EXT, 0, RM_SALON, RM_SALON, RM_SALON, RM_SALON + RM_BUREAU + RM_DIV, 0, 0, 0, 0, 0);
   ObW : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 2, 1, 2, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1,
     1, 1, 1, 1, 2, 2, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 2,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 3, 1, 1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2);
+    1, 1, 1, 1, 3, 1, 1, 1, 1, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 2, 2, 2, 2);
   ObH : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    3, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1);
+    3, 1, 1, 1, 3, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1);
   ObBeauty : Array[0..NOBJ - 1] Of LongInt = (0, 0, 1, 1, 0, 2, 1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 1, 0, 0, 0,
     0, 0, 0, 1, 1, 3, 1, 1, 0, 1, 2, 3, 2, 1, 1, 3, 2, -1, 0, 1,
     1, 1, 3, 1, 2, -3, -3, -1, -1, 0, 1, 3, 0,
-    1, -5, 0, 0, 3, 0, -4, 3, -1, 1, 2, 0, 3, 4, 0, 2, 1, 1, 0, 0);
+    1, -5, 0, 0, 3, 0, -4, 3, -1, 1, 2, 0, 3, 4, 0, 2, 1, 1, 0, 0,
+    4, 2, 2, 2, 1, 2, 1, 0, 1, 3, 1, 3, 1, 1, 1, 0, 0, -1, 1, -3, 1, 1, 0, 1, 2, 3, 2, 4, 2, 1, 3, 3, 3, 1, 1, 0, 3, 2, 3);
   { qualite (sur 100) : multiplie les gains des besoins }
   ObQual : Array[0..NOBJ - 1] Of LongInt = (0, 60, 85, 100, 80, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
     100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 70,
     100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
-    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100);
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100,
+    100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 80, 100, 100, 90, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100);
   ObFlags : Array[0..NOBJ - 1] Of LongInt = (0, OF_SEAT + OF_IN, OF_SEAT + OF_IN, OF_SEAT + OF_IN + OF_TWO, OF_BED + OF_IN, OF_BED + OF_IN + OF_TWO, OF_BED + OF_IN, OF_SURF, OF_SURF, OF_SURF, OF_SURF, OF_SURF, OF_BREAK, OF_BREAK + OF_DIRTY, OF_IN + OF_DIRTY + OF_BREAK, OF_IN + OF_DIRTY + OF_BREAK, OF_IN + OF_DIRTY, OF_DIRTY, OF_DIRTY + OF_SURF, OF_BREAK,
     OF_IN + OF_BREAK, OF_BREAK, 0, 0, OF_IN + OF_TWO, OF_IN, 0, OF_OUT, OF_IN, 0, 0, OF_WALL, OF_FLAT, OF_LIGHT, OF_WALL + OF_LIGHT, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_OUT, OF_OUT + OF_OUTONLY + OF_NOSELL, OF_SEAT + OF_IN + OF_TWO + OF_OUT,
     OF_SURF, OF_WALL, 0, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_DYN + OF_ONTOP, OF_DYN + OF_FLAT, OF_DYN + OF_FLAT + OF_OUT, OF_DYN + OF_ONTOP, OF_DYN + OF_OUT, OF_ONTOP, OF_OUT, OF_IN,
     0, OF_DYN, OF_WALL, OF_WALL, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, 0, 0, OF_OUT, OF_SEAT + OF_TWO, 0, OF_BED,
-    0, 0, 0, OF_OUT, OF_OUT + OF_TWO, OF_TWO, OF_OUT, OF_OUT);
+    0, 0, 0, OF_OUT, OF_OUT + OF_TWO, OF_TWO, OF_OUT, OF_OUT,
+    OF_LIGHT, 0, OF_WALL, OF_WALL, OF_ONTOP, OF_LIGHT, OF_WALL, OF_WALL, OF_IN, OF_IN, OF_WALL, OF_DYN + OF_ONTOP, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_OUT, 0, OF_IN + OF_DIRTY, OF_IN, OF_DYN + OF_FLAT + OF_OUT, OF_BED + OF_OUT + OF_TWO, OF_OUT, OF_OUT, OF_OUT, OF_OUT, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_OUT + OF_OUTONLY, OF_OUT + OF_LIGHT, OF_OUT, 0, 0, OF_LIGHT, 0, OF_TWO, OF_OUT, OF_OUT, OF_TWO, OF_OUT);
   { interactions offertes par l'objet }
   ObIx1 : Array[0..NOBJ - 1] Of LongInt = (0, IX_SIT, IX_SIT, IX_SIT, IX_SLEEP, IX_SLEEP, IX_NAP, 0, 0, IX_HOMEW, 0, 0, IX_SNACK, IX_COOK, IX_TOILET, IX_SHOWER, IX_BATH, IX_WASHH, IX_DISHES, IX_TV,
     IX_PLAYPC, IX_DANCE, IX_PHONE, IX_READ, IX_CHESS, IX_PIANO, IX_PAINT, IX_STARS, IX_WORKOUT, IX_SPEECH, IX_ADMIRE, IX_ADMIRE, 0, 0, 0, IX_ADMIRE, IX_ADMIRE, IX_TRASH, IX_BILLS, IX_SIT,
     0, 0, IX_ADMIRE, 0, 0, IX_DISHES, IX_CLEAN, IX_NEWS, IX_EATPIZ, IX_MOURN, IX_CAKE, IX_WEDDING, IX_MOURN,
     0, IX_EXTING, 0, 0, IX_SWIM, 0, IX_CLEAN, IX_ADMIRE, IX_ADMIRE, IX_MEDIT, IX_WEDDING, IX_HEAL, IX_EXHIB, IX_EXHIB,
-    IX_LEARN, IX_SWING, IX_PICNIC, IX_EATOUT, IX_GOHOME, IX_GOHOME);
+    IX_LEARN, IX_SWING, IX_PICNIC, IX_EATOUT, IX_GOHOME, IX_GOHOME,
+    IX_OPENGIFT, IX_OPENGIFT, 0, 0, 0, IX_ADMIRE, 0, 0, IX_COSTUME, IX_FIREON, IX_CALVIEW, IX_FEASTEAT, IX_SLIDE, IX_SAND, IX_DIVE, 0, IX_FILLBOWL, IX_CLEAN, 0, IX_FILLHOLE, IX_SLEEP, IX_GHOSTST, IX_HIKE, IX_SUNBATHE, IX_HAMMOCK, IX_ADMIRE, IX_ADMIRE, IX_ADMIRE, IX_ADMIRE, IX_BUYSOUV, IX_ADMIRE, IX_ADMIRE, IX_ADMIRE, IX_VACATION, IX_BUFFET, IX_GOHOME, IX_ADMIRE, IX_TEA, IX_ADMIRE);
   ObIx2 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, IX_NAP, IX_NAP, IX_NAP, 0, 0, 0, 0, 0, 0, IX_COOK, 0, IX_CLEAN, IX_CLEAN, IX_CLEAN, IX_CLEAN, IX_CLEAN, IX_REPAIR,
     IX_JOBPC, IX_REPAIR, IX_PIZZA, IX_STCOOK, 0, 0, IX_SELLART, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, IX_SIT, IX_MEDIT, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    0, 0, 0, 0, 0, 0, 0, 0, 0, IX_SIT, IX_MEDIT, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    IX_XSTORY, 0, 0, 0, 0, 0, 0, 0, IX_UNCOST, IX_FIREOFF, 0, IX_TOAST, 0, 0, 0, 0, 0, 0, 0, 0, IX_NAP, IX_MARSH, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   ObIx3 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 0, IX_TRYBABY, 0, 0, 0, 0, 0, 0, IX_REPAIR, IX_REPAIR, IX_REPAIR, IX_REPAIR, 0, 0, 0, 0,
     IX_REPAIR, 0, IX_INVITE, IX_STMECA, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, IX_TRICK, IX_WARM, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   ObIx4 : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     IX_HOMEW, 0, IX_ADOPT, IX_STCLEAN, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   ObDesc : Array[0..NOBJ - 1] Of String[48] = ('', 'Confort +3/min. Pour manger '#133' table.', 'Confort +4/min. Cuir patin'#130'.', 'Confort +5/min, sieste. Deux places.', #144'nergie +8 par demi-heure.',
     #144'nergie +10 par demi-heure. Deux places.', 'Pour les b'#130'b'#130's et les bambins.', 'Quatre couverts.', 'Plan de travail en stratifi'#130'.', 'Petit bureau en pin.',
     'Ch'#136'ne massif.', 'Avec tiroir.', 'Collations, repas. Nourriture.', 'Repas chauds. Attention au feu !', 'Vessie +20/min.',
@@ -2859,20 +2939,21 @@ Const
     'Se recueillir, s''asseoir.', 'Pour se marier, se recueillir.', 'Se faire soigner (150 V$).',
     'Logique ou cr'#130'ativit'#130' +.', 'Logique ou cr'#130'ativit'#130' +.', 'Le'#135'on : logique.',
     'Pour les enfants : divertissement.', 'Faim et social, en plein air.', 'Manger un repas (25 V$).',
-    'Rentrer '#133' la maison.', 'Rentrer '#133' la maison.');
+    'Rentrer '#133' la maison.', 'Rentrer '#133' la maison.',
+    'Guirlandes ; cadeaux, histoires.', 'Trois cadeaux '#133' ouvrir.', 'Beaut'#130' +2 (au mur).', 'Beaut'#130' +2 (au mur).', 'Pour le P'#138're No'#137'l...', 'Allum'#130'e le soir. Beaut'#130' +2.', 'D'#130'coration d''Halloween.', 'D'#130'coration d''Halloween.', 'Se d'#130'guiser ; aller sonner.', 'Feu : confort, environnement.', 'Le mois, la saison, les f'#136'tes.', '', 'Enfants : divertissement.', 'Enfants : divertissement.', 'Au bord de la piscine.', 'Le chien y dort.', 'Remplir : l''animal mange.', 'Pour le chat ; '#133' nettoyer.', 'L''animal y dort.', '', 'Dormir sous la tente.', 'Histoires et guimauves.', 'Partir en randonn'#130'e.', 'Bronzer : confort.', 'Se reposer au soleil.', 'Beaut'#130' +3, '#133' l''ext'#130'rieur.', 'Beaut'#130' +2, '#133' l''ext'#130'rieur.', 'Beaut'#130' +4 au printemps.', 'Beaut'#130' +2 ; '#130'claire.', 'Acheter un souvenir.', 'Souvenir de vacances.', 'Souvenir de vacances.', 'Souvenir de vacances.', 'Partir en vacances.', 'Manger (compris).', 'Rentrer '#133' la maison.', 'Contempler.', 'Boire le th'#130'.', 'Admirer.');
 
   { ---- sols ---- }
-  NFLOOR = 13;
-  FL_GRASS = 0; FL_PAVE = 10; FL_CONCRETE = 11;
+  NFLOOR = 14;
+  FL_GRASS = 0; FL_PAVE = 10; FL_CONCRETE = 11; FL_SAND = 13;
   FlName : Array[0..NFLOOR - 1] Of String[20] = ('Herbe', 'Parquet clair', 'Parquet fonc'#130, 'Carrelage blanc',
     'Carrelage bleu', 'Damier', 'Moquette bordeaux', 'Moquette bleue', 'Moquette beige', 'Lino vert',
-    'Dalles de pierre', 'B'#130'ton', 'Terre cuite');
+    'Dalles de pierre', 'B'#130'ton', 'Terre cuite', 'Sable');
   FlTex : Array[0..NFLOOR - 1] Of LongInt = (TX_GRASS, TX_PARQUET, TX_PARQUET, TX_TILES, TX_TILES, TX_CHECK,
-    TX_CARPET, TX_CARPET, TX_CARPET, TX_LINO, TX_STONE, TX_CONCRETE, TX_LINO);
+    TX_CARPET, TX_CARPET, TX_CARPET, TX_LINO, TX_STONE, TX_CONCRETE, TX_LINO, TX_SAND);
   FlRamp : Array[0..NFLOOR - 1] Of LongInt = (R_GRASS, R_WOOD, R_WOODD, R_WHITE, R_GLASS, R_WHITE, R_RED, R_BLUE,
-    R_BEIGE, R_SAGE, R_GRAY, R_GRAY, R_BRICK);
-  FlPrice : Array[0..NFLOOR - 1] Of LongInt = (0, 12, 15, 10, 10, 12, 8, 8, 8, 5, 6, 3, 9);
-  FlBeauty : Array[0..NFLOOR - 1] Of LongInt = (0, 2, 2, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1);
+    R_BEIGE, R_SAGE, R_GRAY, R_GRAY, R_BRICK, R_SAND);
+  FlPrice : Array[0..NFLOOR - 1] Of LongInt = (0, 12, 15, 10, 10, 12, 8, 8, 8, 5, 6, 3, 9, 4);
+  FlBeauty : Array[0..NFLOOR - 1] Of LongInt = (0, 2, 2, 1, 1, 1, 1, 1, 1, 0, 1, 0, 1, 1);
 
   { ---- revetements de murs ---- }
   NWALLP = 13;
@@ -2901,6 +2982,13 @@ Begin
   IsSoc := (K >= IX_SOC0) And (K < IX_OBJ2);
 End;
 
+{ phase 3 : action qui vise un autre acteur sans etre sociale (un animal,
+  ou le Viveo qui lit une histoire) }
+Function IsAIx(K : LongInt) : Boolean;
+Begin
+  IsAIx := (K = IX_LISTEN) Or (K >= IX_PET0);
+End;
+
 { ==================================================================== }
 { Partie 7 : etat du quartier                                           }
 { ==================================================================== }
@@ -2918,7 +3006,9 @@ End;
 Const
   LW = 20; LH = 20; NTL = 400; EW = 21; EN = 441;
   MAXOBJ = 140;
-  NLOT = 12;                  { 8 terrains de la phase 1 + 4 terrains communautaires (phase 2b) }
+  NLOT = 15;                  { 8 terrains de la phase 1 + 4 terrains communautaires (phase 2b) + 3 de vacances (phase 3) }
+  NLOTQ = 12;                 { terrains du quartier (ceux de vacances sont ailleurs) }
+  NLOT3 = 12;                 { terrains d'une partie VIV3 }
   MAXP = 48;
   MAXFAM = 12;
   NMEM = 12;
@@ -2929,18 +3019,20 @@ Const
   ME_ENGAGE = 16; ME_ADOPT = 17; ME_APLUS = 18; ME_RETIRE = 19; ME_BREAK = 20; ME_CRISIS = 21; ME_GRAND = 22;
   ME_WALK = 23; ME_SOCIAL = 24; ME_BABYB = 25;
   ME_ALIEN = 26; ME_ILL = 27; ME_GHOST = 28; ME_SEIZE = 29; ME_OUTING = 30; ME_BONUS = 31;
-  NMEMK = 32;
+  ME_HOLIDAY = 32; ME_VACATION = 33; ME_PET = 34; ME_PARTY = 35; ME_SANTA = 36;
+  NMEMK = 37;
   MemName : Array[0..NMEMK - 1] Of String[24] = ('', 'Premier ami', 'Premier baiser', 'Mariage', 'Naissance', 'Promotion',
     'Anniversaire', 'Renvoi', 'Cambriolage', 'Incendie', 'Divorce', 'D'#130'c'#138's d''un proche', 'Premier emploi',
     'Comp'#130'tence au maximum', 'Emm'#130'nagement', 'Premier ennemi', 'Fian'#135'ailles', 'Adoption',
     'Bulletin A+', 'Retraite', 'Rupture', 'Crise d''aspiration', 'Petit-enfant', 'Premiers pas',
     'Enfant emmen'#130, 'Naissance d''un enfant',
     'Enl'#130'vement spatial', 'Maladie', 'Rencontre d''un fant'#147'me', 'Visite de l''huissier', 'Sortie en ville',
-    'Prime au travail');
+    'Prime au travail', 'F'#136'te en famille', 'Vacances', 'Nouvel animal', 'Une f'#136'te r'#130'ussie',
+    'Le P'#138're No'#137'l');
   { effet du souvenir (+1 heureux, -1 triste) }
   MemGood : Array[0..NMEMK - 1] Of LongInt = (0, 1, 1, 1, 1, 1, 1, -1, -1, -1, -1, -1, 1, 1, 1, -1, 1, 1, 1, 1, -1,
     -1, 1, 1, -1, 1,
-    1, -1, -1, -1, 1, 1);
+    1, -1, -1, -1, 1, 1, 1, 1, 1, 1, 1);
 
 Type
   TObj = Record
@@ -3527,7 +3619,8 @@ Begin
         If TileOk(X, Y) Then
         Begin
           If (F And OF_ONTOP) <> 0 Then TopT[Y * LW + X] := K + 1
-          Else If (F And (OF_FLAT Or OF_WALL)) = 0 Then OccT[Y * LW + X] := K + 1;
+          { la cheminee s'adosse au mur mais occupe le sol }
+          Else If ((F And (OF_FLAT Or OF_WALL)) = 0) Or (T = OB_FIREPL) Then OccT[Y * LW + X] := K + 1;
         End;
   End;
   { l'escalier (objet du rez-de-chaussee) }
@@ -3857,6 +3950,8 @@ Begin
   T := Lot[L].Obj[O].T; R := Lot[L].Obj[O].R;
   X := Lot[L].Obj[O].X; Y := Lot[L].Obj[O].Y;
   ObjDims(T, R, W, H);
+  { le plongeoir est tourne vers la piscine : on y monte par l'arriere }
+  If T = OB_DIVE Then R := (R + 2) And 3;
   Case R Of
     0 : Begin X := X + MinI(N, W - 1); Y := Y + H; End;
     1 : Begin X := X - 1; Y := Y + MinI(N, H - 1); End;
@@ -3923,9 +4018,9 @@ End;
 Const
   { position des terrains dans le quartier (cases du quartier) ; les
     terrains de la rangee du bas sont tournes d'un demi-tour }
-  LotNX : Array[0..NLOT - 1] Of LongInt = (2, 24, 46, 68, 68, 46, 24, 2, 90, 112, 112, 90);
-  LotNY : Array[0..NLOT - 1] Of LongInt = (2, 2, 2, 2, 30, 30, 30, 30, 2, 2, 30, 30);
-  LotNR : Array[0..NLOT - 1] Of LongInt = (0, 0, 0, 0, 2, 2, 2, 2, 0, 0, 2, 2);
+  LotNX : Array[0..NLOT - 1] Of LongInt = (2, 24, 46, 68, 68, 46, 24, 2, 90, 112, 112, 90, 300, 330, 360);
+  LotNY : Array[0..NLOT - 1] Of LongInt = (2, 2, 2, 2, 30, 30, 30, 30, 2, 2, 30, 30, 300, 300, 300);
+  LotNR : Array[0..NLOT - 1] Of LongInt = (0, 0, 0, 0, 2, 2, 2, 2, 0, 0, 2, 2, 0, 0, 0);
   NBW = 134; NBH = 52;             { taille du quartier (cases) }
   { couleurs de vetements, cheveux, peaux, yeux }
   NCLOTH = 13;
@@ -4478,6 +4573,124 @@ Begin
   Dummy := BObj(OB_BUSSTOP, 14, 18, 0); Dummy := BObj(OB_TRASH, 8, 16, 0);
 End;
 
+{ ---- phase 3 : les terrains de vacances (hors du quartier, on y va en
+  taxi). Spare1 : climat impose (1 toujours l'ete, 2 le printemps des
+  cerisiers ; 0 : la saison du calendrier) ---- }
+{ camping du Lac-aux-Huards : tentes, feu de camp, sentier, bloc
+  sanitaire et cuisine, boutique du camping, station de taxi }
+Procedure BuildCamping;
+Var K : LongInt;
+Begin
+  LotReset(12, LK_COMMU, 'Camping du Lac-aux-Huards', 'Route du Lac-aux-Huards', 0);
+  BFloor(9, 10, 10, 19, FL_PAVE); BFloor(3, 6, 16, 7, 12); BFloor(8, 8, 11, 9, 12);
+  { bloc sanitaire et cuisine }
+  BFloor(2, 11, 6, 14, 3);
+  BRect(2, 11, 6, 14);
+  BWX(5, 15, WT_DOOR); BWX(3, 15, WT_WINDOW); BWY(7, 12, WT_WINDOW);
+  BPaint(2, 11, 6, 14, 8);
+  BExterior(2);
+  Dummy := BObj(OB_TOILET, 2, 11, 0); Dummy := BObj(OB_SHOWER, 3, 11, 0); Dummy := BObj(OB_SINK, 4, 11, 0);
+  Dummy := BObj(OB_FRIDGE, 6, 11, 1); Dummy := BObj(OB_STOVE, 6, 12, 1); Dummy := BObj(OB_COUNTER, 6, 13, 1);
+  Dummy := BObj(OB_TABLE, 3, 13, 0); Dummy := BObj(OB_CHAIR, 3, 14, 2); Dummy := BObj(OB_CHAIR, 4, 14, 2);
+  Dummy := BObj(OB_WLAMP, 4, 11, 0);
+  { les tentes, le feu de camp et ses bancs }
+  Dummy := BObj(OB_TENT, 2, 2, 0); Dummy := BObj(OB_TENT, 6, 2, 0);
+  Dummy := BObj(OB_TENT, 12, 2, 0); Dummy := BObj(OB_TENT, 16, 3, 0);
+  Dummy := BObj(OB_CAMPFIRE, 9, 7, 0);
+  Dummy := BObj(OB_BENCH, 8, 5, 2); Dummy := BObj(OB_BENCH, 8, 9, 0);
+  Dummy := BObj(OB_PICNIC, 13, 9, 0); Dummy := BObj(OB_TRAIL, 18, 9, 0);
+  Dummy := BObj(OB_SOUVSHOP, 13, 13, 0); Dummy := BObj(OB_TAXI, 12, 17, 0);
+  Dummy := BObj(OB_LAMP, 11, 11, 0); Dummy := BObj(OB_TRASH, 11, 14, 0);
+  { la foret }
+  For K := 0 To 9 Do Dummy := BObj(OB_PINE, K * 2 + (K And 1), 0, 0);
+  For K := 0 To 4 Do
+  Begin
+    Dummy := BObj(OB_PINE, 0, 4 + K * 3, 0);
+    Dummy := BObj(OB_PINE, 19, 5 + K * 3, 0);
+  End;
+  Dummy := BObj(OB_TREE, 5, 8, 0); Dummy := BObj(OB_TREE, 16, 7, 0); Dummy := BObj(OB_TREE, 17, 14, 0);
+  Dummy := BObj(OB_PINE, 1, 17, 0); Dummy := BObj(OB_PINE, 7, 17, 0); Dummy := BObj(OB_TREE, 15, 11, 0);
+  Dummy := BObj(OB_FLOWERS, 8, 12, 0); Dummy := BObj(OB_FLOWERS, 11, 16, 0);
+End;
+
+{ hotel de l'Ile aux Palmes : chambres, salle de bain, buffet, piscine
+  avec echelle et plongeoir, chaises longues, hamac, palmiers, plage }
+Procedure BuildIsland;
+Var K : LongInt;
+Begin
+  LotReset(13, LK_COMMU, 'H'#147'tel de l'''#140'le aux Palmes', 'Plage des Palmes', 0);
+  Lot[13].Spare1 := 1;
+  BFloor(0, 0, LW - 1, LH - 1, FL_SAND);
+  BFloor(2, 2, 11, 8, 10); BFloor(2, 2, 9, 5, 8); BFloor(10, 2, 11, 5, 3);
+  BFloor(12, 2, 18, 7, FL_PAVE); BFloor(6, 9, 10, 10, FL_PAVE); BFloor(9, 11, 10, 19, FL_PAVE);
+  BRect(2, 2, 11, 8);
+  BHWall(2, 11, 6); BVWall(6, 2, 5); BVWall(10, 2, 5);
+  BWX(4, 6, WT_DOOR); BWX(8, 6, WT_DOOR); BWX(10, 6, WT_DOOR);
+  BWX(6, 9, WT_DOOR); BWX(3, 9, WT_WINDOW); BWX(9, 9, WT_WINDOW);
+  BWX(3, 2, WT_WINDOW); BWX(8, 2, WT_WINDOW); BWY(12, 4, WT_WINDOW); BWY(12, 7, WT_WINDOW); BWY(2, 7, WT_WINDOW);
+  BPaint(2, 2, 11, 8, 1); BPaint(10, 2, 11, 5, 8); BPaint(2, 6, 11, 8, 4);
+  BExterior(10);
+  { chambres }
+  Dummy := BObj(OB_BED2, 2, 2, 0); Dummy := BObj(OB_NIGHT, 4, 2, 0); Dummy := BObj(OB_LAMP, 5, 2, 0);
+  Dummy := BObj(OB_PAINTING, 4, 2, 0);
+  Dummy := BObj(OB_BED2, 6, 2, 0); Dummy := BObj(OB_NIGHT, 8, 2, 0); Dummy := BObj(OB_BED1, 9, 2, 0);
+  Dummy := BObj(OB_PLANT, 9, 5, 0);
+  Dummy := BObj(OB_TOILET, 10, 2, 0); Dummy := BObj(OB_SHOWER, 11, 2, 0); Dummy := BObj(OB_SINK, 11, 4, 1);
+  { hall et restaurant }
+  Dummy := BObj(OB_BUFFET, 2, 6, 0); Dummy := BObj(OB_TABLE, 7, 7, 0);
+  Dummy := BObj(OB_CHAIR, 7, 8, 2); Dummy := BObj(OB_CHAIR, 8, 8, 2);
+  Dummy := BObj(OB_COUNTER, 11, 7, 1); Dummy := BObj(OB_PHONE, 11, 6, 1); Dummy := BObj(OB_PLANT, 2, 8, 0);
+  Dummy := BObj(OB_FRIDGE, 11, 8, 1); Dummy := BObj(OB_AQUA, 3, 8, 2);
+  { la piscine }
+  Dummy := BObj(OB_POOL, 13, 3, 0); Dummy := BObj(OB_LADDER, 16, 4, 1); Dummy := BObj(OB_DIVE, 14, 6, 2);
+  Dummy := BObj(OB_DECKCH, 17, 2, 0); Dummy := BObj(OB_DECKCH, 18, 2, 0); Dummy := BObj(OB_DECKCH, 12, 6, 0);
+  Dummy := BObj(OB_HAMMOCK, 13, 10, 0); Dummy := BObj(OB_HAMMOCK, 15, 15, 0);
+  For K := 0 To 5 Do Dummy := BObj(OB_PALM, 12 + (K Mod 3) * 3, 9 + (K Div 3) * 4, 0);
+  Dummy := BObj(OB_PALM, 1, 11, 0); Dummy := BObj(OB_PALM, 4, 13, 0); Dummy := BObj(OB_PALM, 1, 16, 0);
+  Dummy := BObj(OB_PALM, 18, 17, 0); Dummy := BObj(OB_PALM, 0, 1, 0); Dummy := BObj(OB_PALM, 19, 9, 0);
+  Dummy := BObj(OB_DECKCH, 5, 15, 0); Dummy := BObj(OB_DECKCH, 7, 15, 0);
+  Dummy := BObj(OB_SOUVSHOP, 2, 18, 0); Dummy := BObj(OB_TAXI, 12, 18, 0);
+  Dummy := BObj(OB_FLOWERS, 7, 11, 0); Dummy := BObj(OB_FLOWERS, 11, 11, 0); Dummy := BObj(OB_TRASH, 11, 13, 0);
+End;
+
+{ village des Cerisiers (Orient) : auberge a tatamis, futons, salle d'eau,
+  salon de the, jardin zen, portique rouge, cerisiers, bambous,
+  lanternes, boutique de souvenirs }
+Procedure BuildOrient;
+Var K : LongInt;
+Begin
+  LotReset(14, LK_COMMU, 'Village des Cerisiers', 'Col des Cerisiers', 0);
+  Lot[14].Spare1 := 2;
+  BFloor(3, 2, 10, 8, 8); BFloor(7, 2, 8, 4, 3); BFloor(9, 6, 10, 8, 12);
+  BFloor(9, 9, 10, 19, FL_PAVE); BFloor(6, 9, 8, 9, FL_PAVE); BFloor(11, 11, 15, 12, FL_PAVE);
+  BRect(3, 2, 10, 8);
+  BHWall(3, 10, 5); BVWall(7, 2, 4); BVWall(9, 2, 4);
+  BWX(5, 5, WT_ARCH); BWX(8, 5, WT_DOOR); BWX(10, 5, WT_ARCH);
+  BWX(6, 9, WT_DOOR); BWX(4, 9, WT_WINDOW); BWX(9, 9, WT_WINDOW); BWY(3, 3, WT_WINDOW); BWY(11, 3, WT_WINDOW);
+  BWY(11, 7, WT_WINDOW); BWX(5, 2, WT_WINDOW);
+  BPaint(3, 2, 10, 8, 6); BPaint(7, 2, 8, 4, 8);
+  BExterior(12);
+  { chambres a futons (lits bas), salle d'eau, salon de the, cuisine }
+  Dummy := BObj(OB_BED1, 3, 2, 0); Dummy := BObj(OB_BED1, 5, 2, 0); Dummy := BObj(OB_LAMP, 6, 4, 0);
+  Dummy := BObj(OB_PLANTERN, 4, 2, 0);
+  Dummy := BObj(OB_TOILET, 7, 2, 0); Dummy := BObj(OB_SHOWER, 7, 4, 3); Dummy := BObj(OB_SINK, 8, 2, 0);
+  Dummy := BObj(OB_BED1, 10, 2, 0);
+  Dummy := BObj(OB_TEA, 4, 7, 0); Dummy := BObj(OB_PLANT, 3, 6, 0); Dummy := BObj(OB_PAINTING, 4, 6, 0);
+  Dummy := BObj(OB_FRIDGE, 10, 6, 1); Dummy := BObj(OB_STOVE, 10, 7, 1); Dummy := BObj(OB_KSINK, 10, 8, 1);
+  Dummy := BObj(OB_TABLE, 7, 7, 0); Dummy := BObj(OB_CHAIR, 7, 6, 0); Dummy := BObj(OB_CHAIR, 8, 8, 2);
+  { le jardin }
+  Dummy := BObj(OB_TORII, 9, 13, 0); Dummy := BObj(OB_ZEN, 14, 7, 0);
+  Dummy := BObj(OB_LANTERN, 12, 10, 0); Dummy := BObj(OB_LANTERN, 16, 10, 0);
+  Dummy := BObj(OB_PLANTERN, 8, 11, 0); Dummy := BObj(OB_PLANTERN, 11, 15, 0);
+  Dummy := BObj(OB_CHERRY, 13, 2, 0); Dummy := BObj(OB_CHERRY, 16, 3, 0); Dummy := BObj(OB_CHERRY, 18, 6, 0);
+  Dummy := BObj(OB_CHERRY, 2, 11, 0); Dummy := BObj(OB_CHERRY, 5, 14, 0); Dummy := BObj(OB_CHERRY, 17, 13, 0);
+  Dummy := BObj(OB_CHERRY, 12, 5, 0);
+  For K := 0 To 4 Do Begin Dummy := BObj(OB_BAMBOO, 0, 2 + K * 3, 0); Dummy := BObj(OB_BAMBOO, 19, 9 + K * 2, 0); End;
+  Dummy := BObj(OB_BAMBOO, 1, 0, 0); Dummy := BObj(OB_BAMBOO, 18, 0, 0);
+  Dummy := BObj(OB_BENCH, 13, 13, 2); Dummy := BObj(OB_FLOWERS, 12, 8, 0); Dummy := BObj(OB_FLOWERS, 7, 11, 0);
+  Dummy := BObj(OB_SOUVSHOP, 2, 17, 0); Dummy := BObj(OB_TAXI, 12, 17, 0);
+End;
+
 { le quartier de depart }
 Procedure NewHood0;
 Var F, A, B, C, D, E, G, H, I : LongInt;
@@ -4486,11 +4699,13 @@ Begin
   FillChar(Fam, SizeOf(Fam), 0);
   FillChar(RelD, SizeOf(RelD), 0); FillChar(RelL, SizeOf(RelL), 0); FillChar(RelF, SizeOf(RelF), 0);
   FillChar(Up, SizeOf(Up), 0); CurLv := 0; ViewLv := 0;
+  FillChar(Pet, SizeOf(Pet), 0); FillChar(P3, SizeOf(P3), 0); FillChar(CostOf, SizeOf(CostOf), 0);
   NextId := 1; Day := 0; Minute := 7 * 60 + 30; SubStep := 0; NextBillDay := 2;
   BuildLavoie; BuildTremblay; BuildGagnon; BuildForSale;
   BuildEmpty(4, '8, rue des '#144'rables', 3000); BuildEmpty(5, '16, rue des '#144'rables', 4500);
   BuildPark; BuildCafe;
   BuildChapel; BuildHospital; BuildMuseum; BuildSchool;
+  BuildCamping; BuildIsland; BuildOrient;
   { famille Lavoie }
   F := NewFam('Lavoie', 0, 8500);
   A := NewPerson('Martin', 'Lavoie', 1, AG_ADULTE, 0, 1, 0, 3, 1, 1, 11, 0, 9, A_FORTUNE);
@@ -4757,31 +4972,38 @@ Const
   UseX : Array[0..NOBJ - 1] Of LongInt = (8, 8, 8, 8, 8, 9, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 16, 8, 8, 8,
     8, 8, 8, 8, 5, 16, 8, 8, 16, 8, 8, 8, 16, 8, 8, 8, 8, 8, 8, 8,
     8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-    8, 8, 8, 8, 24, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8);
+    8, 8, 8, 8, 24, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 16, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 9, 8, 8, 8, 16, 8, 8, 8, 8, 16, 8, 8, 8, 8, 16, 16, 16, 16, 16);
   UseY : Array[0..NOBJ - 1] Of LongInt = (8, 9, 9, 9, 19, 19, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
     12, 8, 8, 8, 8, 12, 8, 8, 8, 8, 8, 8, 16, 8, 8, 8, 8, 8, 8, 8,
     8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8,
-    8, 8, 8, 8, 24, 8, 8, 8, 8, 9, 8, 19, 8, 8, 8, 8, 8, 8, 8, 8);
-  UseZ : Array[0..NOBJ - 1] Of LongInt = (0, 7, 7, 7, 10, 10, 7, 0, 0, 0, 0, 0, 0, 0, 6, 0, 4, 0, 0, 0,
+    8, 8, 8, 8, 24, 8, 8, 8, 8, 9, 8, 19, 8, 8, 8, 8, 8, 8, 8, 8,
+    8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 19, 8, 8, 19, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 16, 8, 8);
+  UseZ : Array[0..NOBJ - 1] Of LongInt = (0, 7, 7, 7, 10, 10, 10, 0, 0, 0, 0, 0, 0, 0, 6, 0, 4, 0, 0, 0,
     7, 0, 0, 0, 7, 6, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0);
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 5, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   UseD : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     3, 1, 1, 1, 0, 3, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
   UseLie : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0);
+    0, 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
   Use2X : Array[0..NOBJ - 1] Of LongInt = (0, 0, 0, 24, 0, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
     0, 0, 0, 0, 27, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24,
     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 24, 24, 0, 0);
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 24, 24, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 23, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 0, 0, 24, 0);
   Use2D : Array[0..NOBJ - 1] Of LongInt = (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1);
 
 Var
   WorkCarFor, CarSt, CarX, CarWait, CarKind, CarStopX, CarRet : LongInt;
@@ -4953,7 +5175,7 @@ Begin
       For K := 0 To W - 1 Do Begin AddT(X + K, Y - 1); AddT(X + K, Y + H); End;
   End
   Else If (T = OB_TRASH) Or (T = OB_PLANT) Or (T = OB_PUDDLE) Or (T = OB_NEWS) Or (T = OB_FLOWERS) Or (T = OB_TREE) Or
-          (T = OB_PINE) Or (T = OB_PLATE) Or (T = OB_PIZZA) Then
+          (T = OB_PINE) Or (T = OB_PLATE) Or (T = OB_PIZZA) Or (T = OB_XTREE) Then
   Begin
     For K := 0 To 3 Do AddT(X + DX8[K], Y + DY8[K]);
     If (T = OB_PUDDLE) Or (T = OB_NEWS) Then AddT(X, Y);
@@ -5716,13 +5938,21 @@ Begin
   Begin
     AgeOk := (K = IX_NAP) Or (K = IX_SLEEP) Or (K = IX_TV) Or (K = IX_IDLE) Or (K = IX_GOTO) Or (K = IX_TOILET) Or
              (K = IX_GREET) Or (K = IX_TALK) Or (K = IX_JOKE) Or (K = IX_CAKE) Or (K = IX_GOODBYE) Or (K = IX_ADMIRE) Or
-             (K = IX_SWING) Or (K = IX_GOHOME);
+             (K = IX_SWING) Or (K = IX_GOHOME) Or (K = IX_SLIDE) Or (K = IX_SAND) Or (K = IX_LISTEN) Or (K = IX_OPENGIFT) Or
+             (K = IX_FEASTEAT) Or (K = IX_PPET) Or (K = IX_PPLAY) Or (K = IX_WARM) Or (K = IX_MARSH);
     Exit;
   End;
   { phase 2b : balancoire (enfants), extincteur et appels (ados, adultes) }
   If (K = IX_SWING) And (St > AG_ENFANT) Then Begin AgeOk := False; Exit; End;
   If ((K = IX_EXTING) Or (K = IX_CALL)) And (St < AG_ADO) Then Begin AgeOk := False; Exit; End;
-  End;
+  { phase 3 : jeux de jardin (petits), histoires, cheminee, repas de groupe, animaux }
+  If ((K = IX_SLIDE) Or (K = IX_SAND)) And (St > AG_ENFANT) Then Begin AgeOk := False; Exit; End;
+  If ((K = IX_XSTORY) Or (K = IX_FEAST) Or (K = IX_FIREON) Or (K = IX_FIREOFF) Or (K = IX_VACATION) Or (K = IX_PWASH))
+     And (St < AG_ADO) Then Begin AgeOk := False; Exit; End;
+  If (K = IX_LISTEN) And (St > AG_ENFANT) Then Begin AgeOk := False; Exit; End;
+  If (K = IX_TRICK) And (St > AG_ADO) Then Begin AgeOk := False; Exit; End;
+  If ((K = IX_PWALK) Or (K = IX_FILLBOWL) Or (K = IX_FILLHOLE) Or (K = IX_DIVE) Or (K = IX_HIKE) Or (K = IX_BUYSOUV)) And
+     (St < AG_ENFANT) Then Begin AgeOk := False; Exit; End;
   { reserve aux adultes ; les ados : flirter, tenir la main, s'occuper des petits }
   If (St < AG_ADULTE) And ((K = IX_TRYBABY) Or (K = IX_WEDDING) Or (K = IX_PROPOSE) Or (K = IX_MOVEIN) Or
      (K = IX_DIVORCE) Or (K = IX_ADOPT) Or (K = IX_KISS)) Then AgeOk := False;
@@ -5745,7 +5975,7 @@ Begin
   If (K = IX_REPAIR) Or (K = IX_CLEAN) Or (K = IX_ADMIRE) Then Exit;
   Case T Of
     OB_CHAIR, OB_ARMCH, OB_SOFA, OB_BENCH, OB_BED1, OB_BED2, OB_TOILET, OB_SHOWER, OB_BATH, OB_PC, OB_CHESS,
-    OB_PIANO, OB_CRIB, OB_PEW, OB_HOSPBED, OB_POOL : EntersObj := True;
+    OB_PIANO, OB_CRIB, OB_PEW, OB_HOSPBED, OB_POOL, OB_TENT, OB_DECKCH, OB_HAMMOCK : EntersObj := True;
   End;
 End;
 
@@ -5821,6 +6051,18 @@ Procedure TripStep(A : LongInt); Forward;
 Procedure SvcStep(A : LongInt); Forward;
 Procedure TripCtrl; Forward;
 Procedure TripArrive; Forward;
+{ phase 3 (Partie 13e) }
+Procedure Use3Minute(A, K, O : LongInt); Forward;
+Function Use3Done(A, K, O : LongInt) : Boolean; Forward;
+Procedure AIxStart(A : LongInt); Forward;
+Procedure ExcStep(A : LongInt); Forward;
+Procedure P3NewDay; Forward;
+Procedure P3Minute; Forward;
+Procedure PetStep(A : LongInt); Forward;
+Procedure SantaStep(A : LongInt); Forward;
+Procedure TrickStep(A : LongInt); Forward;
+Procedure StartParty; Forward;
+Procedure StartVacation(Dest, Days : LongInt); Forward;
 
 { ---- l'escalier (phase 2b) ----
   Une action peut viser l'autre niveau : objet QO + 1000 (niveau 0) ou
@@ -5838,7 +6080,7 @@ Begin
   Else If O >= 2000 Then TargetLv := 1
   Else If O >= 1000 Then TargetLv := 0
   Else If (K = IX_GOTO) And (Tg >= 1000) Then TargetLv := Tg Div 1000 - 1
-  Else If IsSoc(K) And (Tg >= 0) And (Tg < MAXACT) Then
+  Else If (IsSoc(K) Or IsAIx(K)) And (Tg >= 0) And (Tg < MAXACT) Then
   Begin
     If (Act[Tg].Used <> 0) And (Act[Tg].Away = 0) Then TargetLv := ALv[Tg];
   End;
@@ -5958,7 +6200,7 @@ Begin
         Exit;
       End;
   End;
-  If IsSoc(K) Then
+  If IsSoc(K) Or IsAIx(K) Then
   Begin
     If (Tg < 0) Or (Tg >= MAXACT) Or (Act[Tg].Used = 0) Or (Act[Tg].Away <> 0) Or (ATile(Tg) < 0) Then
     Begin
@@ -6000,6 +6242,38 @@ Begin
     J := NearestObj(A, OB_PLATE, True);
     If J < 0 Then Begin Fail(A, IC_PLATE); Exit; End;
     O := J; Act[A].QO[0] := J; T := OB_PLATE;
+  End;
+  { ouvrir les cadeaux depuis le sapin : on va a la pile de cadeaux la plus proche }
+  If (K = IX_OPENGIFT) And (T = OB_XTREE) Then
+  Begin
+    J := NearestObj(A, OB_GIFTS, True);
+    If J < 0 Then Begin FloatText(A, 'Pas de cadeaux sous le sapin', C_RED); Fail(A, IC_GIFT); Exit; End;
+    O := J; Act[A].QO[0] := J; T := OB_GIFTS;
+  End;
+  { repas de groupe : on s'assoit a la table du grand plat (QT garde le plat) }
+  If (K = IX_FEASTEAT) And (T = OB_FEAST) Then
+  Begin
+    Act[A].QT[0] := O;
+    J := TableChair(A);
+    If J >= 0 Then Begin O := J; Act[A].QO[0] := J; T := Lot[CurLot].Obj[J].T; End;
+  End;
+  { le toast se porte debout pres de la table, sans prendre de place a table }
+  If (K = IX_TOAST) And (T = OB_FEAST) Then
+  Begin
+    G := ObjTile(CurLot, O, 0);
+    If AbsI(Act[A].X - (G Mod LW) * QT - QT Div 2) + AbsI(Act[A].Y - (G Div LW) * QT - QT Div 2) > 3 * QT Then
+    Begin
+      B := -1; Bd := 999999;
+      For J := 0 To LW * LH - 1 Do
+        If (AbsI(J Mod LW - G Mod LW) <= 2) And (AbsI(J Div LW - G Div LW) <= 2) And Walkable(J Mod LW, J Div LW) And
+           (DistM[J] < Bd) Then Begin Bd := DistM[J]; B := J; End;
+      If (B < 0) Or Not PathTo(A, B) Then Begin Fail(A, IC_QUEST); Exit; End;
+      Act[A].St := 1; Act[A].T := 0;
+      Exit;
+    End;
+    FaceObj(A, O);
+    Act[A].St := 3; Act[A].T := 0; Act[A].Dur := IxDur[K];
+    Exit;
   End;
   If (Lot[CurLot].Obj[O].St <> 0) And (K <> IX_REPAIR) Then
   Begin
@@ -6067,6 +6341,7 @@ Begin
     Act[A].St := 3; Act[A].T := 0; Act[A].Dur := 2 + Rnd(4);
     Exit;
   End;
+  If IsAIx(K) Then Begin AIxStart(A); Exit; End;
   If IsSoc(K) Then Begin SocialStart(A); Exit; End;
   T := Lot[CurLot].Obj[O].T;
   If EntersObj(T, EffK(A)) Then
@@ -6567,13 +6842,15 @@ Begin
     WorkStep(A);
     Exit;
   End;
+  { excursions de la phase 3 (promenade du chien, Halloween, randonnee) }
+  If (Act[A].St >= 10) And ((K = IX_PWALK) Or (K = IX_TRICK) Or (K = IX_HIKE)) Then Begin ExcStep(A); Exit; End;
   Case Act[A].St Of
     0 : PlanStep(A);
     1 :
       Begin
         If Act[A].Cancel <> 0 Then Begin Act[A].St := 4; Act[A].T2 := 0; Exit; End;
         If WalkStep(A) Then Begin Act[A].St := 2; Act[A].T2 := 0; Act[A].Anim := AN_STAND; End
-        Else If IsSoc(K) Then
+        Else If IsSoc(K) Or IsAIx(K) Then
         Begin
           { la cible s'est eloignee : on replanifie }
           Inc(Act[A].T);
@@ -7318,7 +7595,8 @@ Begin
       Continue;
     End;
     { emploi a temps partiel de l'ado : 16 h - 19 h en semaine }
-    If (Per[P].Stage = AG_ADO) And (PX[P].PtJob <> 0) And (Day Mod 7 < 5) And (PX[P].LastPt <> Day) Then
+    If (Per[P].Stage = AG_ADO) And (PX[P].PtJob <> 0) And (Day Mod 7 < 5) And (PX[P].LastPt <> Day) And
+       (Day Mod 24 <> 7) Then
     Begin
       If (Minute = 15 * 60 + 40) And (VehOf(A) < 0) Then
       Begin
@@ -7337,6 +7615,8 @@ Begin
       Continue;
     End;
     If (C >= NCAR) Or (LastWork[A] = Day) Then Continue;
+    { jour de Noel (DOY_XMAS = 7, l'annee fait 24 jours) : ni ecole ni travail }
+    If Day Mod 24 = 7 Then Continue;
     Bit := 1 Shl (Day Mod 7);
     If (CarDays[C] And Bit) = 0 Then Continue;
     St := WorkStartMin(C);
@@ -7430,6 +7710,105 @@ Begin
   End;
 End;
 
+{ ==================================================================== }
+{ Partie 10 ter : etat de la phase 3 (saisons, fetes, vacances, animaux) }
+{ ==================================================================== }
+{ Le calendrier : une annee de jeu dure 24 jours, 6 par saison et 2 par
+  mois. Elle commence en septembre (jour 0 = automne). Fetes : Halloween
+  le 4e jour (31 octobre), veille de Noel le 7e, Noel le 8e. Les animaux
+  (chiens et chats) sont des enregistrements a part (Pet), avec un
+  acteur AK_PET sur le terrain de leur famille (Act.P = -100 - numero). }
+Const
+  AK_SANTA = 15; AK_PET = 16; AK_TRICK = 17;
+  SE_AUT = 0; SE_WIN = 1; SE_SPR = 2; SE_SUM = 3;
+  YEARD = 24;
+  DOY_HALLO = 3; DOY_XEVE = 6; DOY_XMAS = 7;
+  SeasonName : Array[0..3] Of String[10] = ('Automne', 'Hiver', 'Printemps', #144't'#130);
+  MonthName : Array[0..11] Of String[10] = ('septembre', 'octobre', 'novembre', 'd'#130'cembre', 'janvier',
+    'f'#130'vrier', 'mars', 'avril', 'mai', 'juin', 'juillet', 'ao'#150't');
+  MAXPET = 12; NPNEED = 6;
+  PN_FAIM = 0; PN_ENERGIE = 1; PN_HYGIENE = 2; PN_SOCIAL = 3; PN_VESSIE = 4; PN_SANTE = 5;
+  PNeedName : Array[0..NPNEED - 1] Of String[10] = ('Faim', #144'nergie', 'Hygi'#138'ne', 'Social', 'Vessie', 'Sant'#130);
+  NDOGB = 8; NCATB = 6;
+  DogName : Array[0..NDOGB - 1] Of String[16] = ('Labrador', 'Berger allemand', 'Caniche', 'Teckel', 'Beagle', 'Husky',
+    'Bouledogue', 'Colley');
+  CatName_ : Array[0..NCATB - 1] Of String[16] = ('Europ'#130'en', 'Siamois', 'Persan', 'Maine coon', 'Chartreux', 'Bengal');
+  PetStageName : Array[0..1, 0..2] Of String[8] = (('Chiot', 'Adulte', 'Vieux'), ('Chaton', 'Adulte', 'Vieux'));
+  { costumes d'Halloween }
+  CO_NONE = 0; NCOST = 5;
+  CostName : Array[0..NCOST - 1] Of String[12] = ('', 'sorci'#138're', 'dragon', 'chevalier', 'princesse');
+  { excursions (absent du terrain : AwayKind) }
+  AW_TRICK = 41; AW_PWALK = 42; AW_HIKE = 43;
+  NSOUV = 6;
+
+Type
+  TPet = Record
+    Used, Species, Breed, Stage, Coat1, Coat2, Pat, EyeC, Temper, Sex : Byte;
+    Fam, AgeD, Seed, WalkA, Lv, Sp1 : SmallInt;
+    Need : Array[0..NPNEED - 1] Of SmallInt;
+    Rel : Array[0..MAXP - 1] Of SmallInt;
+    Name : String[15];
+    Spare : Array[0..7] Of Byte;
+  End;
+  TP3 = Record
+    PartyOn, PartyEnd, PartySum, PartyN, PartyScore : LongInt;
+    SantaY, TrickY, XDay, PartyFam : LongInt;
+    VacOn, VacLot, VacEnd, VacFam, VacDays : LongInt;
+    NSouv : LongInt;
+    Souv : Array[0..NSOUV - 1] Of LongInt;
+    LastSeason, PetNext, FeastDay : LongInt;
+    Sp : Array[0..13] Of LongInt;
+  End;
+
+Var
+  Pet : Array[0..MAXPET - 1] Of TPet;
+  P3 : TP3;
+  CostOf : Array[0..MAXP - 1] Of Byte;
+
+{ animal d'un acteur (-1 si ce n'est pas un animal) }
+Function PetOf(A : LongInt) : LongInt;
+Begin
+  PetOf := -1;
+  If (A < 0) Or (A >= MAXACT) Then Exit;
+  If (Act[A].Used <> 0) And (Act[A].Kind = AK_PET) And (Act[A].P <= -100) And (Act[A].P > -100 - MAXPET) Then
+    PetOf := -100 - Act[A].P;
+End;
+
+Function PetActor(I : LongInt) : LongInt;
+Var A : LongInt;
+Begin
+  PetActor := -1;
+  For A := 0 To MAXACT - 1 Do
+    If (Act[A].Used <> 0) And (Act[A].Kind = AK_PET) And (Act[A].P = -100 - I) Then PetActor := A;
+End;
+
+Function PetBreedName(I : LongInt) : String;
+Begin
+  If Pet[I].Species = 0 Then PetBreedName := DogName[Pet[I].Breed Mod NDOGB] Else PetBreedName := CatName_[Pet[I].Breed Mod NCATB];
+End;
+
+Procedure PetNeedAdd(I, N, D : LongInt);
+Begin
+  Pet[I].Need[N] := Clamp(Pet[I].Need[N] + D, 0, 10000);
+End;
+
+{ annee, jour de l'annee, saison et mois du jour D }
+Function DoYOf(D : LongInt) : LongInt;
+Begin
+  DoYOf := D Mod YEARD;
+End;
+
+Function SeasonOf(D : LongInt) : LongInt;
+Begin
+  SeasonOf := (D Mod YEARD) Div 6;
+End;
+
+Function MonthOf(D : LongInt) : LongInt;
+Begin
+  MonthOf := (D Mod YEARD) Div 2;
+End;
+
+
 { personnages non joueurs : facteur et livreur }
 Function SpawnNpc(Kd : LongInt) : LongInt;
 Var A : LongInt;
@@ -7450,6 +7829,9 @@ End;
 Procedure NpcStep(A : LongInt);
 Var K, M : LongInt;
 Begin
+  If Act[A].Kind = AK_PET Then Begin PetStep(A); Exit; End;
+  If Act[A].Kind = AK_SANTA Then Begin SantaStep(A); Exit; End;
+  If Act[A].Kind = AK_TRICK Then Begin TrickStep(A); Exit; End;
   If Act[A].Kind >= AK_MAID Then Begin SvcStep(A); Exit; End;
   If WpStep(A) Then
   Begin
@@ -7541,7 +7923,8 @@ Procedure NewDay;
 Var P, A, B, K : LongInt;
 Begin
   Inc(Day);
-  { factures tous les trois jours }
+  { factures tous les trois jours (pas pendant les vacances) }
+  If P3.VacOn <> 0 Then BillDay0 := Day;
   If Day - BillDay0 >= 3 Then
   Begin
     BillDay0 := Day;
@@ -7568,6 +7951,8 @@ Begin
   For K := 0 To Lot[CurLot].NObj - 1 Do
     If Lot[CurLot].Obj[K].T = OB_TRASH Then
       Lot[CurLot].Obj[K].V := MinI(10, Lot[CurLot].Obj[K].V + 2);
+  { saisons, fetes, animaux (phase 3) }
+  P3NewDay;
 End;
 
 { ==================================================================== }
@@ -7635,7 +8020,7 @@ Const
   MemIcon : Array[0..NMEMK - 1] Of LongInt = (IC_STAR, IC_SOCIAL, IC_HEART, IC_RING, IC_BABY, IC_STAR, IC_CAKE,
     IC_CAR, IC_HOUSE, IC_FIRE, IC_RING, IC_GRAVE, IC_CAR, IC_BRAIN, IC_HOUSE, IC_ANGRY, IC_RING, IC_BABY,
     IC_SCHOOL, IC_SUN, IC_HEART, IC_CLOUD, IC_BABY, IC_BABY, IC_SOCIAL, IC_BABY,
-    IC_STAR, IC_CLOUD, IC_CLOUD, IC_MAIL, IC_BUS, IC_MONEY);
+    IC_STAR, IC_CLOUD, IC_CLOUD, IC_MAIL, IC_BUS, IC_MONEY, IC_GIFT, IC_SUN, IC_DOG, IC_MUSIC, IC_GIFT);
 
 Var
   PendDlg, PendP, PendQ, PendR : LongInt;      { fenetre a ouvrir des que possible }
@@ -8347,6 +8732,8 @@ End;
 Procedure LifeNewDay;
 Var A, P, K : LongInt;
 Begin
+  { en vacances, personne ne vieillit (phase 3) }
+  If P3.VacOn <> 0 Then Exit;
   For A := 0 To MAXACT - 1 Do
   Begin
     If (Act[A].Used = 0) Or (Act[A].Kind <> AK_FAM) Then Continue;
@@ -8518,13 +8905,14 @@ End;
 
 Const
   SV_PIZZA = 0; SV_MAID = 1; SV_GARDEN = 2; SV_REPAIR = 3; SV_NANNY = 4; SV_FIRE = 5; SV_POLICE = 6;
-  NSVC = 7;
+  SV_PARTY = 7; SV_VACATION = 8; SV_PETSHOP = 9;
+  NSVC = 10;
   SvcName : Array[0..NSVC - 1] Of String[32] = ('Livraison de pizza (40 V$)', 'M'#130'nage chaque jour (60 V$)',
     'Jardinier chaque jour (40 V$)', 'R'#130'parateur (80 V$)', 'Gardienne (50 V$ par jour)', 'Pompiers (urgence)',
-    'Police (urgence)');
+    'Police (urgence)', 'Organiser une f'#136'te (100 V$)', 'Agence de voyages...', 'Animalerie : adopter...');
   SvcStop : Array[0..NSVC - 1] Of String[32] = ('', 'Arr'#136'ter le m'#130'nage', 'Arr'#136'ter le jardinier', '',
-    'Arr'#136'ter la gardienne', '', '');
-  SvcPrice : Array[0..NSVC - 1] Of LongInt = (40, 60, 40, 80, 50, 0, 0);
+    'Arr'#136'ter la gardienne', '', '', '', '', '');
+  SvcPrice : Array[0..NSVC - 1] Of LongInt = (40, 60, 40, 80, 50, 0, 0, 100, 0, 0);
   { couleur du fantome selon la cause du deces }
   DeathRamp : Array[0..8] Of LongInt = (R_WHITE, R_WHITE, R_GOLD, R_RED, R_BLUE, R_CYAN, R_GREEN, R_PURPLE, R_ORANGE);
   DeathName : Array[0..8] Of String[16] = ('', 'Vieillesse', 'Faim', 'Incendie', 'Noyade', #144'lectrocution',
@@ -9016,6 +9404,9 @@ Begin
   F := CurFam;
   If (F < 0) Or Not OnHome Then Exit;
   Case S Of
+    SV_PARTY : StartParty;
+    SV_VACATION : Begin PendDlg := 10; PendP := -1; End;
+    SV_PETSHOP : Begin PendDlg := 11; PendP := -1; End;
     SV_PIZZA :
       If PizzaAt > 0 Then PostNote('Une pizza est d'#130'j'#133' en route.', C_TEXT)
       Else If Pays(40) Then
@@ -9685,6 +10076,7 @@ End;
 Procedure Use2bMinute(A, K, O : LongInt);
 Var P, T : LongInt;
 Begin
+  If K >= IX_P3 Then Begin Use3Minute(A, K, O); Exit; End;
   P := Act[A].P;
   If P < 0 Then Exit;
   T := 0;
@@ -9728,6 +10120,7 @@ Function Use2bDone(A, K, O : LongInt) : Boolean;
 Var P, T, R : LongInt;
 Begin
   Use2bDone := False;
+  If K >= IX_P3 Then Begin Use2bDone := Use3Done(A, K, O); Exit; End;
   P := Act[A].P;
   If P < 0 Then Exit;
   T := 0;
@@ -9791,6 +10184,1378 @@ Begin
         Bubble(A, 2, IC_SUN, IC_HEART, 80, 1);
       End;
   End;
+End;
+
+
+{ ==================================================================== }
+{ Partie 13e : saisons, fetes, vacances, animaux (phase 3)              }
+{ ==================================================================== }
+{ Saisons : SeasonK (0 automne, 1 hiver, 2 printemps, 3 ete) change la
+  texture de l'herbe (feuilles rousses, neige, fleurs), des toits et des
+  haies, l'aspect des arbres et des fenetres (givre). Le climat d'un
+  terrain de vacances peut l'imposer (l'ile : toujours l'ete ; le
+  village d'Orient : le printemps des cerisiers). Fetes : le Pere Noel
+  passe la nuit de Noel (vers 1 h) s'il y a un sapin et une assiette de
+  biscuits : il laisse des cadeaux et mange les biscuits ; a l'Halloween,
+  des enfants du quartier deguises sonnent a la porte vers 18 h 30 et
+  ceux de la famille peuvent aller sonner chez les voisins (malle a
+  costumes). Repas de groupe (refrigerateur), toast, fete organisee par
+  telephone (invites, note a la fin), cheminee (confort, risque
+  d'incendie). Excursions : promener le chien, sonner chez les voisins,
+  randonnee : le Viveo sort du terrain un moment (Away, AW_*) puis
+  revient. Vacances : le taxi emmene la famille sur un terrain de
+  vacances pour quelques jours, sans vieillir ; retour en taxi. Animaux :
+  besoins (0..10000), comportements autonomes, actions des Viveos. }
+
+Function ClimateOf(L : LongInt) : LongInt;
+Begin
+  ClimateOf := -1;
+  If (L >= 0) And (L < NLOT) Then
+    Case Lot[L].Spare1 Of
+      1 : ClimateOf := SE_SUM;
+      2 : ClimateOf := SE_SPR;
+    End;
+End;
+
+Function SeasonHere : LongInt;
+Var S : LongInt;
+Begin
+  S := ClimateOf(CurLot);
+  If S < 0 Then S := SeasonOf(Day);
+  SeasonHere := S;
+End;
+
+{ met la saison du terrain courant a jour (le fond est redessine) }
+Procedure SeasonUpdate;
+Var S : LongInt;
+Begin
+  S := SeasonHere;
+  If S <> SeasonK Then
+  Begin
+    SeasonK := S;
+    BgFull := True;
+  End;
+End;
+
+Function NearTile(I, Rad : LongInt; Outside : Boolean) : LongInt;
+Var K, X, Y, J, B, Bd, D : LongInt;
+Begin
+  B := -1; Bd := 999999;
+  NearTile := -1;
+  If I < 0 Then Exit;
+  For K := 0 To LW * LH - 1 Do
+  Begin
+    X := K Mod LW; Y := K Div LW;
+    If (X < 1) Or (Y < 1) Or (X >= LW - 1) Or (Y >= LH - 1) Then Continue;
+    If Not Walkable(X, Y) Then Continue;
+    If Outside And (RoomOf[K] <> 0) Then Continue;
+    D := AbsI(X - I Mod LW) + AbsI(Y - I Div LW);
+    If (D > Rad) Or (D = 0) Then Continue;
+    J := D * 10 + Hash(X, Y, Minute) Mod 7;
+    If J < Bd Then Begin Bd := J; B := K; End;
+  End;
+  NearTile := B;
+End;
+
+{ case libre en face d'un objet (ou a cote) }
+Function ObjFront(O : LongInt) : LongInt;
+Var G, I : LongInt;
+Begin
+  G := FrontTile(CurLot, O, 0);
+  If (G >= 0) And Not Walkable(G Mod LW, G Div LW) Then G := -1;
+  If G < 0 Then
+  Begin
+    I := Lot[CurLot].Obj[O].Y * LW + Lot[CurLot].Obj[O].X;
+    G := NearTile(I, 3, False);
+  End;
+  ObjFront := G;
+End;
+
+{ ---- le Pere Noel ---- }
+Procedure SantaSpawn;
+Var A : LongInt;
+Begin
+  A := SpawnNpc(AK_SANTA);
+  If A < 0 Then Exit;
+  Act[A].Speed := 6; Act[A].St := 0; Act[A].T := 0; ALv[A] := 0; ClSt[A] := 0;
+  Act[A].X := -4 * QT; Act[A].Y := CURBY;
+  AddWp(A, CurbX * QT + QT Div 2, CURBY);
+  AddWp(A, CurbX * QT + QT Div 2, (LH - 1) * QT + QT Div 2);
+  P3.SantaY := Day Div YEARD + 1;
+End;
+
+{ un Viveo eveille voit le Pere Noel }
+Procedure SantaSeen(A : LongInt);
+Var K, P : LongInt;
+Begin
+  For K := 0 To MAXACT - 1 Do
+  Begin
+    If Not IsViv(K) Or (Act[K].Away <> 0) Or (ALv[K] <> 0) Then Continue;
+    If (Act[K].NQ > 0) And ((Act[K].QK[0] = IX_SLEEP) Or (Act[K].QK[0] = IX_NAP)) And (Act[K].St >= 3) Then Continue;
+    If AbsI(Act[K].X - Act[A].X) + AbsI(Act[K].Y - Act[A].Y) > 5 * QT Then Continue;
+    P := Act[K].P;
+    If HasMemory(P, ME_SANTA) Then Continue;
+    AddMemory(P, ME_SANTA, -1);
+    NeedAdd(P, N_DIVERT, 3000);
+    Bubble(K, 1, IC_GIFT, IC_HEART, 120, 1);
+    PostNote(Per[P].First + ' a vu le P'#138're No'#137'l !', C_PINK);
+  End;
+End;
+
+Procedure SantaStep(A : LongInt);
+Var O, G, I : LongInt;
+Begin
+  If Act[A].IWp < Act[A].NWp Then
+  Begin
+    If WpStep(A) Then Begin Act[A].NWp := 0; Act[A].IWp := 0; Act[A].Anim := AN_STAND; End
+    Else Exit;
+    If Act[A].St = 9 Then Begin Act[A].Used := 0; Exit; End;
+  End;
+  Case Act[A].St Of
+    0 :
+      Begin
+        O := FindT(OB_XTREE);
+        If O < 0 Then Begin Act[A].St := 8; Exit; End;
+        Act[A].Ok := O;
+        G := ObjFront(O);
+        If (G < 0) Or Not PathTo(A, G) Then Begin Act[A].St := 8; Exit; End;
+        Act[A].St := 1;
+        FloatText(A, 'Ho ho ho !', C_RED);
+        PlaySnd(SN_CHIME);
+      End;
+    1 : If WalkStep(A) Then Begin Act[A].St := 2; Act[A].T := 0; Act[A].Anim := AN_GIFT; End;
+    2 :
+      If MinuteTicked <> 0 Then
+      Begin
+        Inc(Act[A].T);
+        O := Act[A].Ok;
+        If (O >= 0) And (O < Lot[CurLot].NObj) Then FaceTo(A, Lot[CurLot].Obj[O].X * QT + QT Div 2, Lot[CurLot].Obj[O].Y * QT + QT Div 2);
+        Act[A].Anim := AN_GIFT; Act[A].Hold := HO_GIFT;
+        SantaSeen(A);
+        If Act[A].T >= 4 Then
+        Begin
+          Act[A].Hold := HO_NONE;
+          { les cadeaux : sous le sapin (une pile de plus ou des cadeaux en plus) }
+          I := FindT(OB_GIFTS);
+          If I >= 0 Then Lot[CurLot].Obj[I].V := MinI(9, Lot[CurLot].Obj[I].V + 3)
+          Else
+          Begin
+            G := NearTile(Lot[CurLot].Obj[O].Y * LW + Lot[CurLot].Obj[O].X, 2, False);
+            If G >= 0 Then
+            Begin
+              I := AddObj(OB_GIFTS, G Mod LW, G Div LW, 0);
+              If I >= 0 Then Lot[CurLot].Obj[I].V := 3;
+            End;
+          End;
+          If I >= 0 Then ObjDirty(I);
+          { puis les biscuits }
+          O := FindT(OB_COOKIES);
+          Act[A].Ok := O;
+          G := -1;
+          If O >= 0 Then G := ObjFront(O);
+          If (G >= 0) And PathTo(A, G) Then Act[A].St := 3 Else Act[A].St := 8;
+        End;
+      End;
+    3 : If WalkStep(A) Then Begin Act[A].St := 4; Act[A].T := 0; End;
+    4 :
+      Begin
+        Act[A].Anim := AN_EATST;
+        If MinuteTicked <> 0 Then
+        Begin
+          Inc(Act[A].T);
+          SantaSeen(A);
+          If Act[A].T >= 3 Then
+          Begin
+            O := Act[A].Ok;
+            If (O >= 0) And (O < Lot[CurLot].NObj) And (Lot[CurLot].Obj[O].T = OB_COOKIES) Then DelObj(O);
+            PostNote('Le P'#138're No'#137'l est pass'#130' : il a laiss'#130' des cadeaux sous le sapin et mang'#130' les biscuits.', C_PINK);
+            FloatText(A, 'Joyeux No'#137'l !', C_RED);
+            Act[A].St := 8;
+          End;
+        End;
+      End;
+    8 :
+      Begin
+        G := (LH - 1) * LW + CurbX;
+        If (ATile(A) >= 0) And (ATile(A) <> G) And PathTo(A, G) Then Act[A].St := 10 Else Act[A].St := 11;
+      End;
+    10 : If WalkStep(A) Then Act[A].St := 11;
+    11 :
+      Begin
+        Act[A].NWp := 0; Act[A].IWp := 0;
+        AddWp(A, CurbX * QT + QT Div 2, CURBY);
+        AddWp(A, (LW + 6) * QT, CURBY);
+        Act[A].St := 9;
+      End;
+  End;
+End;
+
+{ ---- Halloween : les enfants du quartier sonnent a la porte ---- }
+Procedure TrickSpawn;
+Var K, B, A, N, S : LongInt;
+Begin
+  N := 0;
+  S := Hash(Day, 3, 11) Mod MAXP;
+  For K := 0 To MAXP - 1 Do
+  Begin
+    If N >= 3 Then Break;
+    B := (K + S) Mod MAXP;
+    If (Per[B].Used = 0) Or (Per[B].Alive = 0) Or (Per[B].Fam = CurFam) Or (Per[B].Stage < AG_ENFANT) Or
+       (Per[B].Stage > AG_ADO) Or (ActOf(B) >= 0) Then Continue;
+    A := SpawnNpc(AK_TRICK);
+    If A < 0 Then Break;
+    Act[A].P := B; Act[A].Speed := 7; Act[A].St := 0; ALv[A] := 0;
+    CostOf[B] := 1 + (B + Day) Mod 4;
+    Act[A].X := -4 * QT - N * 50; Act[A].Y := CURBY + N * 12;
+    AddWp(A, CurbX * QT + QT Div 2 + N * 20 - 20, CURBY);
+    AddWp(A, CurbX * QT + QT Div 2 + N * 20 - 20, (LH - 1) * QT + QT Div 2);
+    Inc(N);
+  End;
+  P3.TrickY := Day Div YEARD + 1;
+  If N > 0 Then PostNote('Des enfants d'#130'guis'#130's arrivent : des bonbons ou un sort !', C_ORANGE);
+End;
+
+Procedure TrickStep(A : LongInt);
+Var H : LongInt;
+Begin
+  If Act[A].IWp < Act[A].NWp Then
+  Begin
+    If WpStep(A) Then Begin Act[A].NWp := 0; Act[A].IWp := 0; Act[A].Anim := AN_STAND; End Else Exit;
+    If Act[A].St = 2 Then
+    Begin
+      If (Act[A].P >= 0) And (Act[A].P < MAXP) Then CostOf[Act[A].P] := 0;
+      Act[A].Used := 0;
+      Exit;
+    End;
+  End;
+  Case Act[A].St Of
+    0 :
+      Begin
+        Act[A].Anim := AN_WAVE;
+        If MinuteTicked = 0 Then Exit;
+        Inc(Act[A].T);
+        If Act[A].T = 1 Then
+        Begin
+          FloatText(A, 'Des bonbons ou un sort !', C_ORANGE);
+          PlaySnd(SN_CHIME);
+        End;
+        If Act[A].T >= 6 Then
+        Begin
+          H := FamHere(AG_ENFANT);
+          If H >= 0 Then
+          Begin
+            NeedAdd(Act[H].P, N_SOCIAL, 600); NeedAdd(Act[H].P, N_DIVERT, 600);
+            Bubble(H, 1, IC_GIFT, IC_LAUGH, 80, 1);
+            If CurFam >= 0 Then Fam[CurFam].Funds := MaxI(0, Fam[CurFam].Funds - 3);
+            Bubble(A, 1, IC_GIFT, IC_HEART, 80, 1);
+          End
+          Else Bubble(A, 1, IC_HOUSE, IC_QUEST, 80, 0);
+          Act[A].St := 2;
+          Act[A].NWp := 0; Act[A].IWp := 0;
+          AddWp(A, Act[A].X, CURBY);
+          AddWp(A, (LW + 6) * QT, CURBY);
+        End;
+      End;
+  End;
+End;
+
+{ ---- animaux de compagnie ---- }
+{ nouvel animal de la famille F (-1 : plus de place) }
+Function PetNew(F, Sp, Br, C1, C2, Pt, Ey : LongInt; Nm : String) : LongInt;
+Var I, K, N : LongInt;
+Begin
+  PetNew := -1;
+  N := 0;
+  For I := 0 To MAXPET - 1 Do If (Pet[I].Used <> 0) And (Pet[I].Fam = F) Then Inc(N);
+  If N >= 3 Then Exit;
+  For I := 0 To MAXPET - 1 Do
+    If Pet[I].Used = 0 Then
+    Begin
+      FillChar(Pet[I], SizeOf(TPet), 0);
+      Pet[I].Used := 1; Pet[I].Species := Sp And 1; Pet[I].Breed := Br; Pet[I].Coat1 := C1; Pet[I].Coat2 := C2;
+      Pet[I].Pat := Pt; Pet[I].EyeC := Ey; Pet[I].Fam := F; Pet[I].Stage := 0; Pet[I].AgeD := 0;
+      Pet[I].Seed := Rnd(256); Pet[I].WalkA := -1; Pet[I].Temper := Rnd(3); Pet[I].Sex := Rnd(2);
+      Pet[I].Name := Nm;
+      For K := 0 To NPNEED - 1 Do Pet[I].Need[K] := 7500;
+      Pet[I].Need[PN_SANTE] := 10000;
+      For K := 0 To MAXP - 1 Do
+        If (Per[K].Used <> 0) And (Per[K].Fam = F) Then Pet[I].Rel[K] := 20;
+      PetNew := I;
+      Exit;
+    End;
+End;
+
+{ l'acteur d'un animal sur le terrain courant }
+Function PetSpawn(I : LongInt; AtCurb : Boolean) : LongInt;
+Var A, G, N, K : LongInt;
+Begin
+  PetSpawn := -1;
+  N := 0;
+  For K := 0 To MAXACT - 1 Do If Act[K].Used = 0 Then Inc(N);
+  If N <= 2 Then Exit;
+  A := SpawnNpc(AK_PET);
+  If A < 0 Then Exit;
+  Act[A].P := -100 - I; ALv[A] := 0; ClSt[A] := 0;
+  If Pet[I].Species = 0 Then Act[A].Speed := 7 Else Act[A].Speed := 6;
+  If Pet[I].Stage = 0 Then Act[A].Speed := Act[A].Speed - 1;
+  If Pet[I].Stage = 2 Then Act[A].Speed := Act[A].Speed - 2;
+  Pet[I].WalkA := -1;
+  If AtCurb Then
+  Begin
+    Act[A].X := -3 * QT; Act[A].Y := CURBY;
+    AddWp(A, CurbX * QT + QT Div 2, CURBY);
+    AddWp(A, CurbX * QT + QT Div 2, (LH - 2) * QT + QT Div 2);
+  End
+  Else
+  Begin
+    G := FreeFloorTile(True, -1);
+    If G < 0 Then G := FreeFloorTile(False, -1);
+    If G < 0 Then G := (LH - 1) * LW + CurbX;
+    TileC(G, Act[A].X, Act[A].Y);
+  End;
+  Act[A].Dir := Rnd(4) * 256; Act[A].St := 0; Act[A].Wait := 10 + Rnd(30);
+  PetSpawn := A;
+End;
+
+Procedure PetsEnter;
+Var I : LongInt;
+Begin
+  If (CurFam < 0) Or (CurLot < 0) Or (Fam[CurFam].Lot <> CurLot) Then Exit;
+  For I := 0 To MAXPET - 1 Do
+    If (Pet[I].Used <> 0) And (Pet[I].Fam = CurFam) Then Dummy := PetSpawn(I, False);
+End;
+
+{ un Viveo s'occupe-t-il de cet animal ? (acteur du Viveo, ou -1) }
+Function PetCarer(A : LongInt) : LongInt;
+Var H : LongInt;
+Begin
+  PetCarer := -1;
+  For H := 0 To MAXACT - 1 Do
+    If IsViv(H) And (Act[H].Away = 0) And (Act[H].NQ > 0) And IsAIx(Act[H].QK[0]) And (Act[H].QT[0] = A) And
+       (Act[H].St >= 1) Then
+      If (Act[H].St >= 2) Or (AbsI(Act[H].X - Act[A].X) + AbsI(Act[H].Y - Act[A].Y) < 3 * QT) Then PetCarer := H;
+End;
+
+{ commencer un comportement : aller a la case G puis faire Ok pendant Du minutes }
+Procedure PetGo(A, G, Ok, Du : LongInt);
+Begin
+  Act[A].Ok := Ok; Act[A].Dur := Du; Act[A].T := 0;
+  If (G < 0) Or (G = ATile(A)) Then Begin Act[A].St := 2; Act[A].PLen := 0; Exit; End;
+  If Not PathTo(A, G) Then Begin Act[A].St := 2; Exit; End;
+  Act[A].St := 1;
+End;
+
+{ un Viveo de la famille qui mange (pour mendier) }
+Function EaterHere(A : LongInt) : LongInt;
+Var H, K : LongInt;
+Begin
+  EaterHere := -1;
+  For H := 0 To MAXACT - 1 Do
+  Begin
+    If Not IsViv(H) Or (Act[H].Away <> 0) Or (ALv[H] <> 0) Or (Act[H].NQ = 0) Or (Act[H].St <> 3) Then Continue;
+    K := Act[H].QK[0];
+    If ((K = IX_COOK) And (Act[H].Ok >= 2)) Or ((K = IX_EATPIZ) And (Act[H].Ok >= 1)) Or (K = IX_FEASTEAT) Or
+       (K = IX_SNACK) Or (K = IX_BUFFET) Then EaterHere := H;
+  End;
+End;
+
+{ objet le plus proche de type T (le plus proche de l'animal) }
+Function PetObj(A, T : LongInt) : LongInt;
+Var K, B, Bd, D : LongInt;
+Begin
+  B := -1; Bd := 999999;
+  For K := 0 To Lot[CurLot].NObj - 1 Do
+    If Lot[CurLot].Obj[K].T = T Then
+    Begin
+      D := AbsI(Lot[CurLot].Obj[K].X * QT - Act[A].X) + AbsI(Lot[CurLot].Obj[K].Y * QT - Act[A].Y);
+      If D < Bd Then Begin Bd := D; B := K; End;
+    End;
+  PetObj := B;
+End;
+
+Procedure PetDecide(A, I : LongInt);
+Var O, G, H, Ti, K, Night, N : LongInt; Dog : Boolean;
+Begin
+  Dog := Pet[I].Species = 0;
+  Ti := ATile(A);
+  If Ti < 0 Then Ti := (LH - 1) * LW + CurbX;
+  Night := Ord((Minute >= 22 * 60) Or (Minute < 6 * 60));
+  { vessie }
+  If Pet[I].Need[PN_VESSIE] < 2500 Then
+  Begin
+    O := -1;
+    If Not Dog Then O := PetObj(A, OB_LITTER);
+    If O >= 0 Then Begin PetGo(A, ObjFront(O), 4, 3); Exit; End;
+    G := NearTile(Ti, 12, True);
+    If G >= 0 Then Begin PetGo(A, G, 3, 2); Exit; End;
+  End;
+  { faim : la gamelle, sinon mendier }
+  If Pet[I].Need[PN_FAIM] < 4000 Then
+  Begin
+    For K := 0 To Lot[CurLot].NObj - 1 Do
+      If (Lot[CurLot].Obj[K].T = OB_BOWL) And (Lot[CurLot].Obj[K].V > 0) Then
+      Begin
+        Act[A].Partner := K;
+        PetGo(A, ObjFront(K), 1, 6);
+        Exit;
+      End;
+    H := EaterHere(A);
+    If H >= 0 Then
+    Begin
+      G := NearTile(ATile(H), 1, False);
+      Act[A].Partner := H;
+      PetGo(A, G, 8, 8);
+      Exit;
+    End;
+    If (Act[A].BubT <= 0) And (Rnd(4) = 0) Then Bubble(A, 1, IC_FOOD, IC_QUEST, 60, 0);
+  End;
+  { sommeil : panier, niche, sinon par terre }
+  If (Pet[I].Need[PN_ENERGIE] < 2500) Or ((Night <> 0) And (Pet[I].Need[PN_ENERGIE] < 8500)) Then
+  Begin
+    O := PetObj(A, OB_PETBED);
+    If (O < 0) And Dog Then O := PetObj(A, OB_DOGHOUSE);
+    Act[A].Partner := O;
+    If O >= 0 Then PetGo(A, ObjFront(O), 2, 90) Else PetGo(A, -1, 2, 60);
+    Exit;
+  End;
+  { compagnie }
+  If (Pet[I].Need[PN_SOCIAL] < 4000) Or (Rnd(6) = 0) Then
+  Begin
+    H := FamHere(AG_BAMBIN);
+    If (H >= 0) And (ATile(H) >= 0) And (ALv[H] = 0) Then
+    Begin
+      G := NearTile(ATile(H), 1, False);
+      If G >= 0 Then Begin Act[A].Partner := H; PetGo(A, G, 5, 6); Exit; End;
+    End;
+  End;
+  { betises : le chien creuse dehors, le chat griffe un meuble }
+  If OnHome And (Rnd(14) = 0) Then
+  Begin
+    If Dog Then
+    Begin
+      N := 0;
+      For K := 0 To Lot[CurLot].NObj - 1 Do If Lot[CurLot].Obj[K].T = OB_HOLE Then Inc(N);
+      G := NearTile(Ti, 10, True);
+      If (N < 3) And (G >= 0) And (Lot[CurLot].Flo[G] = FL_GRASS) Then Begin PetGo(A, G, 6, 8); Exit; End;
+    End
+    Else
+    Begin
+      O := PetObj(A, OB_SOFA);
+      If O < 0 Then O := PetObj(A, OB_ARMCH);
+      If O >= 0 Then Begin Act[A].Partner := O; PetGo(A, ObjFront(O), 7, 5); Exit; End;
+    End;
+  End;
+  { promenade dans le terrain, ou s'asseoir }
+  If Rnd(5) < 3 Then
+  Begin
+    G := NearTile(Ti, 7, False);
+    PetGo(A, G, 9, 2 + Rnd(4));
+  End
+  Else PetGo(A, -1, 10, 5 + Rnd(10));
+End;
+
+{ la fin d'un comportement }
+Procedure PetDone(A, I : LongInt);
+Var O, G, P : LongInt;
+Begin
+  O := Act[A].Partner;
+  Case Act[A].Ok Of
+    1 :
+      If (O >= 0) And (O < Lot[CurLot].NObj) And (Lot[CurLot].Obj[O].T = OB_BOWL) Then
+      Begin
+        Lot[CurLot].Obj[O].V := MaxI(0, Lot[CurLot].Obj[O].V - 1);
+        ObjDirty(O);
+      End;
+    3 : Pet[I].Need[PN_VESSIE] := 10000;
+    4 :
+      Begin
+        Pet[I].Need[PN_VESSIE] := 10000;
+        O := PetObj(A, OB_LITTER);
+        If O >= 0 Then Begin Lot[CurLot].Obj[O].Dirt := MinI(100, Lot[CurLot].Obj[O].Dirt + 15); ObjDirty(O); End;
+      End;
+    6 :
+      Begin
+        G := ATile(A);
+        If (G >= 0) And (OccT[G] = 0) Then
+        Begin
+          Dummy := AddObj(OB_HOLE, G Mod LW, G Div LW, 0);
+          PetNeedAdd(I, PN_HYGIENE, -2500);
+          PostNote(Pet[I].Name + ' a creus'#130' un trou dans le jardin !', C_ORANGE);
+        End;
+      End;
+    7 :
+      If (O >= 0) And (O < Lot[CurLot].NObj) And (Lot[CurLot].Obj[O].T <> 0) Then
+      Begin
+        Lot[CurLot].Obj[O].Wear := MinI(250, Lot[CurLot].Obj[O].Wear + 25);
+        Lot[CurLot].Obj[O].Dirt := MinI(100, Lot[CurLot].Obj[O].Dirt + 10);
+        ObjDirty(O);
+        PostNote(Pet[I].Name + ' fait ses griffes sur : ' + ObName[Lot[CurLot].Obj[O].T] + '.', C_ORANGE);
+      End;
+    5 :
+      If (O >= 0) And (O < MAXACT) And IsViv(O) Then
+      Begin
+        P := Act[O].P;
+        Pet[I].Rel[P] := Clamp(Pet[I].Rel[P] + 2, -100, 100);
+      End;
+  End;
+  Act[A].St := 0; Act[A].Ok := 0; Act[A].Wait := 6 + Rnd(20); Act[A].Partner := -1;
+  Act[A].Anim := AN_STAND;
+End;
+
+{ suivre le Viveo qui promene le chien }
+Procedure PetFollow(A, I : LongInt);
+Var H, Dx, Dy, Tx, Ty, D, S : LongInt;
+Begin
+  H := Pet[I].WalkA;
+  If (H < 0) Or (H >= MAXACT) Or Not IsViv(H) Or (Act[H].NQ = 0) Or (Act[H].QK[0] <> IX_PWALK) Then
+  Begin
+    Pet[I].WalkA := -1; Act[A].Visible := 1; Act[A].Away := 0; Act[A].St := 0;
+    If ATile(A) < 0 Then
+    Begin
+      If H >= 0 Then Begin Act[A].X := Act[H].X; Act[A].Y := Act[H].Y; End;
+    End;
+    Exit;
+  End;
+  Act[A].Visible := Act[H].Visible; Act[A].Away := Act[H].Away;
+  If Act[H].Away <> 0 Then Exit;
+  Tx := Act[H].X - (ICos(Act[H].Dir And 1023) * 34) Div 16384 + (ISin(Act[H].Dir And 1023) * 14) Div 16384;
+  Ty := Act[H].Y - (ISin(Act[H].Dir And 1023) * 34) Div 16384 - (ICos(Act[H].Dir And 1023) * 14) Div 16384;
+  Dx := Tx - Act[A].X; Dy := Ty - Act[A].Y;
+  D := ISqrt(Dx * Dx + Dy * Dy);
+  S := Act[A].Speed + 2;
+  If D > S Then
+  Begin
+    Act[A].X := Act[A].X + (Dx * S) Div D; Act[A].Y := Act[A].Y + (Dy * S) Div D;
+    Act[A].Dir := Angle(Dx, Dy); Act[A].Anim := AN_WALK;
+  End
+  Else
+  Begin
+    Act[A].X := Tx; Act[A].Y := Ty;
+    If Act[H].Anim = AN_WALK Then Act[A].Anim := AN_WALK Else Act[A].Anim := AN_STAND;
+    If Act[H].Anim <> AN_WALK Then Act[A].Dir := Act[H].Dir;
+  End;
+End;
+
+Procedure PetStep(A : LongInt);
+Var I, H, O, X, Y : LongInt;
+Begin
+  I := PetOf(A);
+  If (I < 0) Or (Pet[I].Used = 0) Then Begin Act[A].Used := 0; Exit; End;
+  If Pet[I].WalkA >= 0 Then Begin PetFollow(A, I); Exit; End;
+  If Act[A].IWp < Act[A].NWp Then
+  Begin
+    If WpStep(A) Then Begin Act[A].NWp := 0; Act[A].IWp := 0; Act[A].Anim := AN_STAND; End;
+    Exit;
+  End;
+  { un Viveo s'en occupe : l'animal attend, le regarde, reagit }
+  H := PetCarer(A);
+  If H >= 0 Then
+  Begin
+    Act[A].PLen := 0;
+    If Act[A].St <> 0 Then Begin Act[A].St := 0; Act[A].Ok := 0; End;
+    FaceTo(A, Act[H].X, Act[H].Y);
+    Act[A].Anim := AN_STAND;
+    If Act[H].St = 3 Then
+      Case Act[H].QK[0] Of
+        IX_PPLAY : If ((Act[A].AnimT Div 12) And 1) = 0 Then Act[A].Anim := AN_JOY Else Act[A].Anim := AN_STAND;
+        IX_PPET : Act[A].Anim := AN_SIT;
+        IX_PWASH : Act[A].Anim := AN_STAND;
+      End;
+    Exit;
+  End;
+  Case Act[A].St Of
+    0 :
+      Begin
+        Act[A].Anim := AN_STAND;
+        If MinuteTicked <> 0 Then Dec(Act[A].Wait);
+        If Act[A].Wait <= 0 Then PetDecide(A, I);
+      End;
+    1 :
+      If WalkStep(A) Then Begin Act[A].St := 2; Act[A].T := 0; End;
+    2 :
+      Begin
+        O := Act[A].Partner;
+        Case Act[A].Ok Of
+          1 : Act[A].Anim := AN_EAT;
+          2 :
+            Begin
+              Act[A].Anim := AN_LIE;
+              { couche dans le panier (ou devant la niche) }
+              If (Act[A].T = 0) And (O >= 0) And (O < Lot[CurLot].NObj) And (Lot[CurLot].Obj[O].T = OB_PETBED) Then
+              Begin
+                X := Lot[CurLot].Obj[O].X * QT + QT Div 2; Y := Lot[CurLot].Obj[O].Y * QT + QT Div 2;
+                Act[A].X := Act[A].X + (X - Act[A].X) Div 4; Act[A].Y := Act[A].Y + (Y - Act[A].Y) Div 4;
+              End;
+            End;
+          3, 4 : Act[A].Anim := AN_SIT;
+          5, 10 : Act[A].Anim := AN_SIT;
+          6, 7 : Act[A].Anim := AN_CLEAN;
+          8 : Act[A].Anim := AN_WAVE;
+          9 : Act[A].Anim := AN_STAND;
+        End;
+        If (Act[A].Ok = 8) Or (Act[A].Ok = 5) Then
+          If (O >= 0) And (O < MAXACT) And (Act[O].Used <> 0) Then FaceTo(A, Act[O].X, Act[O].Y);
+        If (Act[A].Ok = 1) Or (Act[A].Ok = 7) Then
+          If (O >= 0) And (O < Lot[CurLot].NObj) Then FaceTo(A, Lot[CurLot].Obj[O].X * QT + QT Div 2, Lot[CurLot].Obj[O].Y * QT + QT Div 2);
+        If MinuteTicked = 0 Then Exit;
+        Inc(Act[A].T);
+        Case Act[A].Ok Of
+          1 : PetNeedAdd(I, PN_FAIM, 1300);
+          2 :
+            Begin
+              PetNeedAdd(I, PN_ENERGIE, 45);
+              If (Act[A].T Mod 20 = 0) And (Act[A].BubT <= 0) Then Bubble(A, 2, IC_SLEEP, 0, 40, 1);
+              If (Act[A].T >= Act[A].Dur) And (Pet[I].Need[PN_ENERGIE] < 9500) And (Act[A].T < 600) Then Act[A].T := Act[A].Dur - 1;
+            End;
+          5 :
+            Begin
+              PetNeedAdd(I, PN_SOCIAL, 180);
+              If (O >= 0) And (O < MAXACT) And IsViv(O) Then NeedAdd(Act[O].P, N_SOCIAL, 40);
+              If (Act[A].T = 2) And (Act[A].BubT <= 0) Then Bubble(A, 1, IC_HEART, 0, 60, 1);
+            End;
+          6 : If Act[A].T Mod 3 = 0 Then PetNeedAdd(I, PN_HYGIENE, -200);
+          8 :
+            Begin
+              If (Act[A].T = 1) Then Bubble(A, 1, IC_FOOD, IC_HEART, 70, 1);
+              If Rnd(4) = 0 Then PetNeedAdd(I, PN_FAIM, 250);
+              If (O < 0) Or (O >= MAXACT) Or (EaterHere(A) <> O) Then Act[A].T := Act[A].Dur;
+            End;
+        End;
+        If Act[A].T >= Act[A].Dur Then PetDone(A, I);
+      End;
+  End;
+End;
+
+{ chaque minute : les besoins des animaux presents }
+Procedure PetMinute;
+Var A, I, K, G : LongInt;
+Begin
+  For A := 0 To MAXACT - 1 Do
+  Begin
+    I := PetOf(A);
+    If I < 0 Then Continue;
+    If Act[A].Away <> 0 Then Continue;
+    PetNeedAdd(I, PN_FAIM, -7 - Pet[I].Species);
+    If Not ((Act[A].St = 2) And (Act[A].Ok = 2)) Then PetNeedAdd(I, PN_ENERGIE, -5 - (2 - Pet[I].Stage) * Ord(Pet[I].Stage = 0));
+    PetNeedAdd(I, PN_HYGIENE, -3 + Pet[I].Species);
+    PetNeedAdd(I, PN_SOCIAL, -6 + Pet[I].Species * 2);
+    PetNeedAdd(I, PN_VESSIE, -9);
+    If (Pet[I].Need[PN_FAIM] < 1000) Or (Pet[I].Need[PN_HYGIENE] < 1000) Then PetNeedAdd(I, PN_SANTE, -8)
+    Else If (Pet[I].Need[PN_FAIM] > 3000) And (Pet[I].Need[PN_HYGIENE] > 3000) Then PetNeedAdd(I, PN_SANTE, 4);
+    If (Pet[I].Need[PN_SANTE] < 2500) And (Minute Mod 120 = 0) Then
+      PostNote(Pet[I].Name + ' ne va pas bien : nourrissez-le et lavez-le.', C_RED);
+    { accident : pas eu le temps de sortir }
+    If (Pet[I].Need[PN_VESSIE] < 200) And OnHome Then
+    Begin
+      Pet[I].Need[PN_VESSIE] := 10000;
+      G := ATile(A);
+      If (G >= 0) And (RoomOf[G] <> 0) And (OccT[G] = 0) Then
+      Begin
+        Dummy := AddObj(OB_PUDDLE, G Mod LW, G Div LW, 0);
+        PostNote(Pet[I].Name + ' a fait un petit accident dans la maison.', C_ORANGE);
+      End;
+    End;
+    If (Pet[I].Need[PN_FAIM] < 1500) And (Act[A].BubT <= 0) And (Rnd(30) = 0) Then Bubble(A, 1, IC_FOOD, IC_ANGRY, 60, 0);
+  End;
+End;
+
+{ un jour de plus : l'age des animaux de la famille }
+Procedure PetNewDay;
+Var I, S : LongInt;
+Begin
+  If (CurFam < 0) Or (P3.VacOn <> 0) Or (AgingOn = 0) Then Exit;
+  For I := 0 To MAXPET - 1 Do
+  Begin
+    If (Pet[I].Used = 0) Or (Pet[I].Fam <> CurFam) Then Continue;
+    Inc(Pet[I].AgeD);
+    S := Pet[I].Stage;
+    If Pet[I].AgeD >= 14 Then Pet[I].Stage := 2 Else If Pet[I].AgeD >= 3 Then Pet[I].Stage := 1;
+    If Pet[I].Stage <> S Then
+    Begin
+      If Pet[I].Stage = 1 Then PostNote(Pet[I].Name + ' est maintenant adulte.', C_GREEN)
+      Else PostNote(Pet[I].Name + ' prend de l''age : il aime de plus en plus les longues siestes.', C_TEXT);
+    End;
+  End;
+End;
+
+{ ---- excursions : promener le chien, sonner chez les voisins, randonnee ---- }
+Procedure ExcStep(A : LongInt);
+Var K, G, X, I : LongInt;
+Begin
+  K := Act[A].QK[0];
+  Case Act[A].St Of
+    10 :
+      Begin
+        Release(A);
+        Act[A].Z := 0;
+        If K = IX_HIKE Then
+        Begin
+          { vers le bord du terrain (le haut), au bout du sentier }
+          G := -1;
+          For X := 0 To LW - 1 Do
+            If (G < 0) And Walkable((ATile(A) Mod LW + X) Mod LW, 0) Then G := (ATile(A) Mod LW + X) Mod LW;
+          If G < 0 Then G := ATile(A) Else Act[A].SZ1 := G;
+        End
+        Else G := (LH - 1) * LW + CurbX;
+        If (G < 0) Or (ATile(A) = G) Or Not PathTo(A, G) Then Act[A].PLen := 0;
+        Act[A].St := 11;
+      End;
+    11 :
+      If WalkStep(A) Then
+      Begin
+        Act[A].NWp := 0; Act[A].IWp := 0;
+        If K = IX_HIKE Then AddWp(A, Act[A].X, -3 * QT)
+        Else
+        Begin
+          AddWp(A, CurbX * QT + QT Div 2, CURBY);
+          AddWp(A, -4 * QT, CURBY);
+        End;
+        Act[A].St := 12;
+      End;
+    12 :
+      Begin
+        Act[A].Away := 1; Act[A].Visible := 0;
+        Case K Of
+          IX_TRICK : Begin Act[A].AwayKind := AW_TRICK; Act[A].AwayEnd := MinAbs + 75; End;
+          IX_PWALK : Begin Act[A].AwayKind := AW_PWALK; Act[A].AwayEnd := MinAbs + 40; End;
+        Else
+          Begin Act[A].AwayKind := AW_HIKE; Act[A].AwayEnd := MinAbs + 90; End;
+        End;
+        Act[A].St := 13;
+      End;
+    14 :
+      Begin
+        { de retour : les effets }
+        I := Act[A].P;
+        Case K Of
+          IX_TRICK :
+            Begin
+              NeedAdd(I, N_DIVERT, 4000); NeedAdd(I, N_SOCIAL, 2500); NeedAdd(I, N_FAIM, 800);
+              AddMemory(I, ME_HOLIDAY, -1);
+              FloatText(A, 'Plein de bonbons !', C_ORANGE);
+              Bubble(A, 1, IC_GIFT, IC_LAUGH, 90, 1);
+            End;
+          IX_PWALK :
+            Begin
+              NeedAdd(I, N_DIVERT, 2000); NeedAdd(I, N_SOCIAL, 800); NeedAdd(I, N_ENERGIE, -600);
+              GainSkill(A, I, SK_PHYSIQUE, 20);
+              For X := 0 To MAXPET - 1 Do
+                If (Pet[X].Used <> 0) And (Pet[X].WalkA = A) Then
+                Begin
+                  Pet[X].Need[PN_VESSIE] := 10000; PetNeedAdd(X, PN_SOCIAL, 4000); PetNeedAdd(X, PN_ENERGIE, -1500);
+                  PetNeedAdd(X, PN_HYGIENE, -800);
+                  Pet[X].Rel[I] := Clamp(Pet[X].Rel[I] + 8, -100, 100);
+                  Pet[X].WalkA := -1;
+                End;
+              FloatText(A, 'Belle promenade', C_GREEN);
+            End;
+          IX_HIKE :
+            Begin
+              NeedAdd(I, N_DIVERT, 3500); NeedAdd(I, N_ENERGIE, -1500); NeedAdd(I, N_ENVIR, 3000);
+              GainSkill(A, I, SK_PHYSIQUE, 40);
+              FloatText(A, 'Superbe randonn'#130'e', C_GREEN);
+            End;
+        End;
+        Finish(A);
+      End;
+  End;
+End;
+
+{ retours d'excursion (chaque minute) }
+Procedure ExcMinute;
+Var A, K, X, I : LongInt;
+Begin
+  For A := 0 To MAXACT - 1 Do
+  Begin
+    If Not IsViv(A) Or (Act[A].Away = 0) Or (Act[A].AwayKind < AW_TRICK) Or (Act[A].AwayKind > AW_HIKE) Then Continue;
+    If MinAbs < Act[A].AwayEnd Then Continue;
+    K := Act[A].AwayKind;
+    Act[A].Away := 0; Act[A].Visible := 1; Act[A].AwayKind := 0; ALv[A] := 0;
+    Act[A].NWp := 0; Act[A].IWp := 0;
+    If K = AW_HIKE Then
+    Begin
+      X := Act[A].SZ1;
+      If (X < 0) Or (X >= LW) Then X := LW Div 2;
+      Act[A].X := X * QT + QT Div 2; Act[A].Y := -3 * QT;
+      AddWp(A, X * QT + QT Div 2, QT Div 2);
+    End
+    Else
+    Begin
+      Act[A].X := -4 * QT; Act[A].Y := CURBY;
+      AddWp(A, CurbX * QT + QT Div 2, CURBY);
+      AddWp(A, CurbX * QT + QT Div 2, (LH - 1) * QT + QT Div 2);
+      For I := 0 To MAXPET - 1 Do
+        If (Pet[I].Used <> 0) And (Pet[I].WalkA = A) Then
+        Begin
+          X := PetActor(I);
+          If X >= 0 Then Begin Act[X].Away := 0; Act[X].Visible := 1; Act[X].X := Act[A].X - 30; Act[X].Y := CURBY; End;
+        End;
+    End;
+    Act[A].St := 14;
+  End;
+End;
+
+{ ---- les actions des Viveos sur les animaux et sur un autre Viveo (ecouter) ---- }
+Procedure AIxStart(A : LongInt);
+Var Tg, K, I, D : LongInt;
+Begin
+  K := Act[A].QK[0]; Tg := Act[A].QT[0];
+  If (Tg < 0) Or (Tg >= MAXACT) Or (Act[Tg].Used = 0) Or (Act[Tg].Away <> 0) Then Begin Fail(A, IC_DOG); Exit; End;
+  D := ISqrt(Sqr(Act[Tg].X - Act[A].X) + Sqr(Act[Tg].Y - Act[A].Y));
+  If D > 130 Then
+  Begin
+    Inc(Act[A].Wait);
+    If Act[A].Wait > 4 Then Begin Act[A].Wait := 0; Fail(A, IC_DOG); Exit; End;
+    Act[A].St := 0;
+    Exit;
+  End;
+  Act[A].Wait := 0;
+  FaceTo(A, Act[Tg].X, Act[Tg].Y);
+  Act[A].Partner := Tg; Act[A].T := 0; Act[A].Dur := IxDur[K];
+  If K = IX_LISTEN Then Begin Act[A].St := 3; Exit; End;
+  I := PetOf(Tg);
+  If I < 0 Then Begin Fail(A, IC_DOG); Exit; End;
+  If K = IX_PWALK Then
+  Begin
+    If Pet[I].Species <> 0 Then Begin FloatText(A, 'Un chat ne se prom'#138'ne pas en laisse', C_TEXT); Fail(A, 0); Exit; End;
+    Pet[I].WalkA := A;
+    Act[A].St := 10;
+    FloatText(A, 'On va se promener !', C_GREEN);
+    Exit;
+  End;
+  If K = IX_PWASH Then FloatText(A, 'Au bain, ' + Pet[I].Name + ' !', C_TEXT);
+  Act[A].St := 3;
+End;
+
+{ ---- la cheminee : confort, environnement, risque d'incendie ---- }
+Procedure FirepMinute;
+Var O, A, R, G, K, T, X, Y, W, H, Ox, Oy : LongInt;
+Begin
+  For O := 0 To Lot[CurLot].NObj - 1 Do
+  Begin
+    If (Lot[CurLot].Obj[O].T <> OB_FIREPL) Or (Lot[CurLot].Obj[O].V = 0) Then Continue;
+    G := FrontTile(CurLot, O, 0);
+    R := 0;
+    If (G >= 0) And (G < NTL) Then R := RoomOf[G];
+    For A := 0 To MAXACT - 1 Do
+      If IsViv(A) And (Act[A].Away = 0) And (ALv[A] = 0) And (ATile(A) >= 0) Then
+        If (R <> 0) And (RoomOf[ATile(A)] = R) Then
+        Begin
+          NeedAdd(Act[A].P, N_CONFORT, 5); NeedAdd(Act[A].P, N_ENVIR, 8);
+        End;
+    Inc(Lot[CurLot].Obj[O].Spare);
+    If Lot[CurLot].Obj[O].Spare >= 240 Then
+    Begin
+      Lot[CurLot].Obj[O].V := 0; Lot[CurLot].Obj[O].Spare := 0; ObjDirty(O);
+      PostNote('Le feu de la chemin'#130'e s''est '#130'teint doucement.', C_TEXT);
+      Continue;
+    End;
+    { un objet inflammable trop pres du foyer : une etincelle peut suffire }
+    If (Minute Mod 20 = 0) Or (ForceEv <> 0) Then
+    Begin
+      X := Lot[CurLot].Obj[O].X; Y := Lot[CurLot].Obj[O].Y;
+      For K := 0 To Lot[CurLot].NObj - 1 Do
+      Begin
+        T := Lot[CurLot].Obj[K].T;
+        If (T = 0) Or (K = O) Then Continue;
+        If Not ((ObCat[T] = CT_SEAT) Or (ObCat[T] = CT_BED) Or (T = OB_RUG) Or (T = OB_PLANT) Or (T = OB_BOOKS) Or
+           (T = OB_XTREE) Or (T = OB_GIFTS) Or (T = OB_EASEL) Or (T = OB_PETBED)) Then Continue;
+        ObjDims(T, Lot[CurLot].Obj[K].R, W, H);
+        Ox := Lot[CurLot].Obj[K].X; Oy := Lot[CurLot].Obj[K].Y;
+        If (G >= 0) And (Ox <= G Mod LW) And (Ox + W - 1 >= G Mod LW) And (Oy <= G Div LW) And (Oy + H - 1 >= G Div LW) Then
+          If (ForceEv <> 0) Or (Rnd(6) = 0) Then
+          Begin
+            PostNote('Une braise de la chemin'#130'e saute sur : ' + ObName[T] + ' !', C_RED);
+            StartFire(K);
+            Break;
+          End;
+      End;
+    End;
+  End;
+End;
+
+{ ---- la fete organisee ---- }
+Procedure StartParty;
+Var K, B, I, N, S, G : LongInt;
+Begin
+  If (CurFam < 0) Or Not OnHome Then Exit;
+  If P3.PartyOn <> 0 Then Begin PostNote('Une f'#136'te est d'#130'j'#133' en cours.', C_TEXT); Exit; End;
+  If (Minute < 10 * 60) Or (Minute > 21 * 60) Then Begin PostNote('Les invit'#130's viennent entre 10 h et 21 h.', C_RED); Exit; End;
+  If Not Pays(100) Then Exit;
+  P3.PartyOn := 1; P3.PartyEnd := MinAbs + 240; P3.PartySum := 0; P3.PartyN := 0; P3.PartyScore := 0;
+  P3.PartyFam := CurFam;
+  N := 0;
+  S := Hash(Day, Minute, 13) Mod MAXP;
+  For K := 0 To MAXP - 1 Do
+  Begin
+    If N >= 4 Then Break;
+    B := (K + S) Mod MAXP;
+    If (Per[B].Used = 0) Or (Per[B].Alive = 0) Or (Per[B].Fam = CurFam) Or (Per[B].Stage < AG_ENFANT) Or
+       (ActOf(B) >= 0) Then Continue;
+    I := ActorFor(B, AK_VISIT);
+    If I < 0 Then Break;
+    Act[I].X := -4 * QT - N * 40; Act[I].Y := CURBY;
+    Act[I].NWp := 0; Act[I].IWp := 0;
+    AddWp(I, CurbX * QT + QT Div 2, CURBY);
+    G := FreeFloorTile(True, (LH - 3) * LW + CurbX);
+    If G >= 0 Then AddWp(I, (G Mod LW) * QT + QT Div 2, (G Div LW) * QT + QT Div 2)
+    Else AddWp(I, CurbX * QT + QT Div 2, (LH - 1) * QT + QT Div 2);
+    Act[I].AwayEnd := P3.PartyEnd; Act[I].Idle := 5 + N * 4;
+    ALv[I] := 0; ClSt[I] := 0;
+    Inc(N);
+  End;
+  PostNote('C''est la f'#136'te ! ' + IStr(N) + ' invit'#130's arrivent (100 V$ de buffet et de musique).', C_PINK);
+  PlaySnd(SN_DANCE);
+End;
+
+Procedure PartyMinute;
+Var A, S, N, B, O, M, St : LongInt;
+Begin
+  If P3.PartyOn = 0 Then Exit;
+  If (CurFam <> P3.PartyFam) Or Not OnHome Then Begin P3.PartyOn := 0; Exit; End;
+  If Minute Mod 10 = 0 Then
+  Begin
+    S := 0; N := 0;
+    For A := 0 To MAXACT - 1 Do
+      If IsViv(A) And (Act[A].Away = 0) And (Per[Act[A].P].Stage >= AG_ENFANT) Then
+      Begin
+        S := S + Mood(Act[A].P); Inc(N);
+        If (Act[A].NQ > 0) And ((Act[A].QK[0] = IX_DANCE) Or IsSoc(Act[A].QK[0]) Or (Act[A].QK[0] = IX_FEASTEAT) Or
+           (Act[A].QK[0] = IX_TOAST)) Then S := S + 15;
+      End;
+    If N > 0 Then Begin P3.PartySum := P3.PartySum + S Div N; Inc(P3.PartyN); End;
+  End;
+  If MinAbs < P3.PartyEnd Then Exit;
+  { fin : la note (0..100), puis les etoiles }
+  M := 40;
+  If P3.PartyN > 0 Then M := P3.PartySum Div P3.PartyN;
+  B := 0;
+  For O := 0 To Lot[CurLot].NObj - 1 Do
+    Case Lot[CurLot].Obj[O].T Of
+      OB_STEREO, OB_FEAST, OB_BUFFET, OB_CAKE : B := B + 6;
+      OB_XTREE, OB_PUMPKIN, OB_WREATH, OB_LANTERN : B := B + 3;
+      OB_FIREPL : If Lot[CurLot].Obj[O].V <> 0 Then B := B + 5;
+    End;
+  M := Clamp(M + MinI(B, 20), 0, 100);
+  P3.PartyScore := M;
+  P3.PartyOn := 0;
+  St := Clamp((M + 10) Div 20, 1, 5);
+  For A := 0 To MAXACT - 1 Do
+    If IsViv(A) And (Act[A].Kind = AK_VISIT) Then Act[A].AwayEnd := MinAbs;
+  If St >= 4 Then FamEvent(ME_PARTY, EV_INVITE, -1);
+  PendDlg := 12; PendP := St; PendQ := M;
+  PostNote('La f'#136'te est finie : note ' + IStr(St) + '/5.', C_PINK);
+End;
+
+{ ---- les vacances ---- }
+Procedure StartTrip(Dest, Mode : LongInt); Forward;
+
+Function VacPrice(L : LongInt) : LongInt;
+Begin
+  Case L Of
+    12 : VacPrice := 40;
+    13 : VacPrice := 90;
+  Else
+    VacPrice := 70;
+  End;
+End;
+
+Procedure StartVacation(Dest, Days : LongInt);
+Var A, N, C : LongInt;
+Begin
+  If (CurFam < 0) Or Not OnHome Then Begin PostNote('On part en vacances de la maison.', C_RED); Exit; End;
+  If (P3.VacOn <> 0) Or (Ev.TripSt <> 0) Then Begin PostNote('Un d'#130'part est d'#130'j'#133' en cours.', C_RED); Exit; End;
+  N := 0;
+  For A := 0 To MAXACT - 1 Do
+    If IsViv(A) And (Act[A].Kind = AK_FAM) And (Act[A].Away = 0) And (Per[Act[A].P].Stage >= AG_BAMBIN) Then Inc(N);
+  If N = 0 Then Begin PostNote('Personne n''est l'#133' pour partir.', C_RED); Exit; End;
+  C := VacPrice(Dest) * N * Days;
+  If Not Pays(C) Then Exit;
+  { le taxi est compris dans le forfait }
+  Fam[CurFam].Funds := Fam[CurFam].Funds + TrPrice[TR_CAR];
+  StartTrip(Dest, TR_CAR);
+  If Ev.TripSt = 0 Then
+  Begin
+    Fam[CurFam].Funds := Fam[CurFam].Funds + C - TrPrice[TR_CAR];
+    Exit;
+  End;
+  P3.VacOn := 1; P3.VacLot := Dest; P3.VacDays := Days; P3.VacEnd := -1; P3.VacFam := CurFam; P3.NSouv := 0;
+  PostNote('Vacances r'#130'serv'#130'es : ' + Lot[Dest].Name + ', ' + IStr(Days) + ' jours (' + VStr(C) + ').', C_GREEN);
+End;
+
+{ a l'arrivee d'un trajet (TripArrive) }
+Procedure VacArrive(Dest : LongInt; Home : Boolean);
+Var K, G, O, A : LongInt;
+Begin
+  If P3.VacOn = 0 Then Exit;
+  If Not Home And (Dest = P3.VacLot) Then
+  Begin
+    P3.VacEnd := Day + P3.VacDays;
+    PostNote('Bienvenue en vacances : ' + Lot[Dest].Name + ' ! Retour en taxi dans ' + IStr(P3.VacDays) +
+      ' jours (personne ne vieillit pendant les vacances).', C_GREEN);
+    Exit;
+  End;
+  If Home Then
+  Begin
+    P3.VacOn := 0;
+    For A := 0 To MAXACT - 1 Do
+      If IsViv(A) And (Act[A].Kind = AK_FAM) Then
+      Begin
+        AddMemory(Act[A].P, ME_VACATION, P3.VacLot);
+        NeedAdd(Act[A].P, N_DIVERT, 2000);
+      End;
+    { les souvenirs rapportes : pres de l'entree }
+    For K := 0 To P3.NSouv - 1 Do
+    Begin
+      G := FreeFloorTile(True, (LH - 4) * LW + CurbX);
+      If G < 0 Then G := FreeFloorTile(False, (LH - 4) * LW + CurbX);
+      If G >= 0 Then O := AddObj(P3.Souv[K], G Mod LW, G Div LW, 0);
+    End;
+    If P3.NSouv > 0 Then PostNote('Les souvenirs de vacances sont d'#130'ball'#130's dans la maison.', C_GREEN);
+    P3.NSouv := 0;
+  End;
+End;
+
+Procedure VacMinute;
+Begin
+  If (P3.VacOn = 0) Or (CurFam < 0) Or (CurLot <> P3.VacLot) Or (P3.VacEnd < 0) Then Exit;
+  If (Day >= P3.VacEnd) And (Minute >= 10 * 60) And (Ev.TripSt = 0) Then
+  Begin
+    PostNote('Fin des vacances : le taxi ram'#138'ne la famille '#133' la maison.', C_TEXT);
+    StartTrip(Fam[CurFam].Lot, TR_CAR);
+  End;
+End;
+
+{ ---- les actions de la phase 3 : chaque minute ---- }
+Procedure Use3Minute(A, K, O : LongInt);
+Var P, T, B, N, I : LongInt;
+Begin
+  P := Act[A].P;
+  If P < 0 Then Exit;
+  T := 0;
+  If (O >= 0) And (O < Lot[CurLot].NObj) And Not IsAIx(K) Then T := Lot[CurLot].Obj[O].T;
+  Case K Of
+    IX_XSTORY :
+      If Act[A].T = 0 Then
+      Begin
+        { les enfants presents viennent ecouter }
+        N := 0;
+        For B := 0 To MAXACT - 1 Do
+          If IsViv(B) And (B <> A) And (Act[B].Away = 0) And (ALv[B] = ALv[A]) And (Per[Act[B].P].Stage >= AG_BAMBIN) And
+             (Per[Act[B].P].Stage <= AG_ENFANT) And ((Act[B].NQ = 0) Or (Act[B].QA[0] <> 0)) Then
+          Begin
+            If (Act[B].NQ > 0) And (Act[B].QK[0] = IX_LISTEN) Then Continue;
+            If Act[B].NQ > 0 Then Act[B].Cancel := 1;
+            QFront(B, IX_LISTEN, -1, A, 1);
+            Inc(N);
+          End;
+        If N = 0 Then FloatText(A, 'Il n''y a pas d''enfant pour '#130'couter', C_TEXT);
+      End
+      Else NeedAdd(P, N_SOCIAL, 30);
+    IX_LISTEN :
+      Begin
+        B := Act[A].Partner;
+        If (B < 0) Or (B >= MAXACT) Or Not IsViv(B) Or (Act[B].NQ = 0) Or (Act[B].QK[0] <> IX_XSTORY) Then
+          Act[A].Cancel := 1
+        Else
+        Begin
+          FaceTo(A, Act[B].X, Act[B].Y);
+          If (Act[A].T Mod 10 = 5) And (Act[A].BubT <= 0) Then Bubble(A, 2, IC_BOOK, IC_STAR, 50, 1);
+          If Act[A].T >= Act[A].Dur - 1 Then
+            If Act[B].St = 3 Then Act[A].T := Act[A].Dur - 2;
+        End;
+      End;
+    IX_PPLAY, IX_PPET, IX_PWASH :
+      Begin
+        B := Act[A].Partner;
+        I := PetOf(B);
+        If I < 0 Then Begin Act[A].Cancel := 1; Exit; End;
+        FaceTo(A, Act[B].X, Act[B].Y);
+        Case K Of
+          IX_PPLAY : Begin PetNeedAdd(I, PN_SOCIAL, 250); PetNeedAdd(I, PN_ENERGIE, -60); End;
+          IX_PPET : PetNeedAdd(I, PN_SOCIAL, 350);
+          IX_PWASH : Begin PetNeedAdd(I, PN_HYGIENE, 1100); PetNeedAdd(I, PN_SANTE, 60); NeedAdd(P, N_HYGIENE, -60); End;
+        End;
+        If Act[A].T Mod 3 = 0 Then Pet[I].Rel[P] := Clamp(Pet[I].Rel[P] + 1, -100, 100);
+        If (K = IX_PPET) And (Act[A].T = 1) Then Bubble(B, 1, IC_HEART, 0, 60, 1);
+        If (K = IX_PPLAY) And (Act[A].T Mod 4 = 0) Then Act[A].Anim := AN_JOY;
+      End;
+    IX_FEASTEAT :
+      Begin
+        N := 0;
+        For B := 0 To MAXACT - 1 Do
+          If (B <> A) And IsViv(B) And (Act[B].NQ > 0) And (Act[B].QK[0] = IX_FEASTEAT) And (Act[B].St = 3) Then Inc(N);
+        If N > 0 Then NeedAdd(P, N_SOCIAL, 40 + N * 15);
+      End;
+    IX_WARM :
+      If (T = OB_FIREPL) And (Lot[CurLot].Obj[O].V = 0) Then NeedAdd(P, N_CONFORT, -30);
+    IX_SAND, IX_SLIDE : If Per[P].Stage <= AG_ENFANT Then NeedAdd(P, N_DIVERT, 20);
+    IX_HAMMOCK, IX_SUNBATHE :
+      If (SeasonHere = SE_WIN) And (IX_SUNBATHE = K) Then NeedAdd(P, N_CONFORT, -40);
+    IX_GHOSTST :
+      Begin
+        If Act[A].T = 1 Then
+          For B := 0 To MAXACT - 1 Do
+            If IsViv(B) And (B <> A) And (Act[B].Away = 0) And (Act[B].NQ = 0) And
+               (AbsI(Act[B].X - Act[A].X) + AbsI(Act[B].Y - Act[A].Y) < 6 * QT) Then
+            Begin
+              FaceTo(B, Act[A].X, Act[A].Y);
+              NeedAdd(Act[B].P, N_DIVERT, 1200); NeedAdd(Act[B].P, N_SOCIAL, 800);
+              If Per[Act[B].P].Stage <= AG_ENFANT Then Bubble(B, 1, IC_SKULL, IC_LAUGH, 80, 1)
+              Else Bubble(B, 1, IC_SKULL, IC_STAR, 80, 1);
+            End;
+        If (Act[A].T Mod 6 = 0) And (Act[A].BubT <= 0) Then Bubble(A, 3, IC_SKULL, IC_CLOUD, 50, 1);
+      End;
+  End;
+End;
+
+{ fin d'une action de la phase 3 ; vrai si l'action continue }
+Function Use3Done(A, K, O : LongInt) : Boolean;
+Var P, T, I, B, G, N, J : LongInt;
+Begin
+  Use3Done := False;
+  P := Act[A].P;
+  If P < 0 Then Exit;
+  T := 0;
+  If (O >= 0) And (O < Lot[CurLot].NObj) And Not IsAIx(K) Then T := Lot[CurLot].Obj[O].T;
+  Case K Of
+    IX_OPENGIFT :
+      If T = OB_GIFTS Then
+      Begin
+        If (DoYOf(Day) < DOY_XMAS) And (DoYOf(Day) >= DOY_XEVE - 1) And (ForceEv = 0) Then
+        Begin
+          FloatText(A, 'Pas avant No'#137'l !', C_RED);
+          Exit;
+        End;
+        I := Rnd(6);
+        Case I Of
+          0 : FloatText(A, 'Un pull tricot'#130' !', C_PINK);
+          1 : FloatText(A, 'Un jeu de soci'#130't'#130' !', C_PINK);
+          2 : FloatText(A, 'Un livre illustr'#130' !', C_PINK);
+          3 : FloatText(A, 'Des patins '#133' glace !', C_PINK);
+          4 : FloatText(A, 'Une bo'#140'te de chocolats !', C_PINK);
+        Else
+          FloatText(A, 'Un petit train '#130'lectrique !', C_PINK);
+        End;
+        NeedAdd(P, N_DIVERT, 3500); NeedAdd(P, N_SOCIAL, 1000);
+        If Not HasMemory(P, ME_HOLIDAY) Then AddMemory(P, ME_HOLIDAY, -1);
+        AspEvent(P, EV_GIFT, -1);
+        PlaySnd(SN_HAPPY);
+        Lot[CurLot].Obj[O].V := Lot[CurLot].Obj[O].V - 1;
+        ObjDirty(O);
+        If Lot[CurLot].Obj[O].V <= 0 Then Begin Release(A); DelObj(O); End;
+      End;
+    IX_XSTORY :
+      Begin
+        NeedAdd(P, N_DIVERT, 800); NeedAdd(P, N_SOCIAL, 1200);
+        GainSkill(A, P, SK_CHARISME, 15);
+        For B := 0 To MAXACT - 1 Do
+          If IsViv(B) And (Act[B].NQ > 0) And (Act[B].QK[0] = IX_LISTEN) And (Act[B].QT[0] = A) Then
+          Begin
+            AddMemory(Act[B].P, ME_HOLIDAY, Per[P].Id);
+            RelD[Act[B].P, P] := Clamp(RelD[Act[B].P, P] + 4, -100, 100);
+          End;
+      End;
+    IX_LISTEN :
+      Begin
+        NeedAdd(P, N_SOCIAL, 1500); NeedAdd(P, N_DIVERT, 1500);
+        GainSkill(A, P, SK_LOGIQUE, 8);
+      End;
+    IX_COSTUME :
+      Begin
+        CostOf[P] := 1 + (CostOf[P] Mod 4);
+        FloatText(A, 'D'#130'guis'#130 + FemE(P) + ' en ' + CostName[CostOf[P]], C_ORANGE);
+        NeedAdd(P, N_DIVERT, 600);
+      End;
+    IX_UNCOST : CostOf[P] := 0;
+    IX_TRICK :
+      Begin
+        If (DoYOf(Day) <> DOY_HALLO) Or (Minute < 17 * 60) Then
+        Begin
+          If ForceEv = 0 Then Begin FloatText(A, 'Seulement le soir de l''Halloween', C_TEXT); Exit; End;
+        End;
+        If CostOf[P] = 0 Then CostOf[P] := 1 + (P Mod 4);
+        Act[A].St := 10;
+        Use3Done := True;
+      End;
+    IX_HIKE : Begin Act[A].St := 10; Use3Done := True; End;
+    IX_FEAST :
+      Begin
+        Release(A);
+        I := FreeTopNear(Act[A].X Div QT, Act[A].Y Div QT);
+        If I < 0 Then Begin PostNote('Il faut une table libre pour le repas de groupe.', C_RED); Exit; End;
+        J := AddObj(OB_FEAST, I Mod LW, I Div LW, 0);
+        If J < 0 Then Exit;
+        Lot[CurLot].Obj[J].V := 8;
+        P3.FeastDay := Day;
+        GainSkill(A, P, SK_CUISINE, 40);
+        N := 0;
+        For B := 0 To MAXACT - 1 Do
+          If IsViv(B) And (Act[B].Away = 0) And (Per[Act[B].P].Stage >= AG_BAMBIN) Then
+          Begin
+            If (Act[B].NQ > 0) And ((Act[B].QK[0] = IX_SLEEP) Or (Act[B].QK[0] = IX_WORK) Or (Act[B].QK[0] = IX_SCHOOL)) Then Continue;
+            If (B <> A) And (Act[B].NQ > 0) Then Act[B].Cancel := 1;
+            If QPush(B, IX_FEASTEAT, J, -1, 1) Then Inc(N);
+          End;
+        PostNote('Le repas de groupe est servi : tout le monde '#133' table !', C_GREEN);
+        PlaySnd(SN_CHIME);
+      End;
+    IX_FEASTEAT :
+      Begin
+        J := Act[A].QT[0];
+        If (J >= 0) And (J < Lot[CurLot].NObj) And (Lot[CurLot].Obj[J].T = OB_FEAST) Then
+        Begin
+          Lot[CurLot].Obj[J].V := Lot[CurLot].Obj[J].V - 1;
+          If Lot[CurLot].Obj[J].V <= 0 Then
+          Begin
+            G := Lot[CurLot].Obj[J].Y * LW + Lot[CurLot].Obj[J].X;
+            DelObj(J);
+            Dummy := AddObj(OB_PLATE, G Mod LW, G Div LW, 0);
+          End
+          Else ObjDirty(J);
+        End;
+        AspEvent(P, EV_MEAL, -1);
+        If (DoYOf(Day) = DOY_XMAS) Or (DoYOf(Day) = DOY_XEVE) Then
+          If Not HasMemory(P, ME_HOLIDAY) Then AddMemory(P, ME_HOLIDAY, -1);
+        PlaySnd(SN_EAT);
+      End;
+    IX_TOAST :
+      Begin
+        N := 0;
+        For B := 0 To MAXACT - 1 Do
+          If IsViv(B) And (Act[B].Away = 0) And (Act[B].NQ > 0) And (Act[B].QK[0] = IX_FEASTEAT) Then
+          Begin
+            NeedAdd(Act[B].P, N_SOCIAL, 900); NeedAdd(Act[B].P, N_DIVERT, 600);
+            Bubble(B, 1, IC_CUP, IC_HEART, 80, 1);
+            Inc(N);
+          End;
+        NeedAdd(P, N_SOCIAL, 900 + N * 100);
+        FloatText(A, 'Sant'#130' '#133' tous !', C_GOLD);
+        GainSkill(A, P, SK_CHARISME, 10 + N * 5);
+        PlaySnd(SN_HAPPY);
+      End;
+    IX_FIREON :
+      If T = OB_FIREPL Then
+      Begin
+        Lot[CurLot].Obj[O].V := 1; Lot[CurLot].Obj[O].Spare := 0; ObjDirty(O);
+        FloatText(A, 'Un bon feu', C_ORANGE);
+      End;
+    IX_FIREOFF :
+      If T = OB_FIREPL Then Begin Lot[CurLot].Obj[O].V := 0; ObjDirty(O); End;
+    IX_CALVIEW : Begin PendDlg := 13; PendP := P; End;
+    IX_VACATION : Begin PendDlg := 10; PendP := P; End;
+    IX_DIVE :
+      Begin
+        { du plongeoir a la piscine la plus proche }
+        DistFrom(CurLot, ATile(A));
+        J := NearestObj(A, OB_POOL, False);
+        NeedAdd(P, N_DIVERT, 800);
+        If J >= 0 Then
+        Begin
+          FloatText(A, 'Plouf !', C_CYAN);
+          PlaySnd(SN_WATER);
+          Release(A);
+          Act[A].QK[0] := IX_SWIM; Act[A].QO[0] := J; Act[A].St := 0; Act[A].Ok := 0;
+          Use3Done := True;
+        End;
+      End;
+    IX_FILLBOWL :
+      If T = OB_BOWL Then
+      Begin
+        If Pays(5) Then Begin Lot[CurLot].Obj[O].V := 4; ObjDirty(O); FloatText(A, 'Gamelle remplie', C_GREEN); End;
+      End;
+    IX_FILLHOLE : If T = OB_HOLE Then Begin Release(A); DelObj(O); GainSkill(A, P, SK_MECA, 5); End;
+    IX_MARSH :
+      Begin
+        If Rnd(5) = 0 Then FloatText(A, 'Guimauve un peu br'#150'l'#130'e', C_ORANGE) Else FloatText(A, 'Guimauve dor'#130'e', C_GOLD);
+        AddMemory(P, ME_VACATION, CurLot);
+      End;
+    IX_GHOSTST : AddMemory(P, ME_VACATION, CurLot);
+    IX_BUYSOUV :
+      Begin
+        If CurLot = 12 Then I := OB_TOTEM Else If CurLot = 13 Then I := OB_SHELL Else I := OB_PLANTERN;
+        If P3.NSouv >= NSOUV Then Begin PostNote('Les valises sont pleines de souvenirs !', C_TEXT); Exit; End;
+        If Pays(ObPrice[I]) Then
+        Begin
+          P3.Souv[P3.NSouv] := I; Inc(P3.NSouv);
+          FloatText(A, '-' + NStr(ObPrice[I]) + ' V$', C_RED);
+          PostNote('Souvenir achet'#130' : ' + ObName[I] + ' (il sera install'#130' '#133' la maison au retour).', C_GREEN);
+        End;
+      End;
+    IX_SUNBATHE, IX_HAMMOCK : If P3.VacOn <> 0 Then AddMemory(P, ME_VACATION, CurLot);
+    IX_PPLAY, IX_PPET, IX_PWASH :
+      Begin
+        I := PetOf(Act[A].Partner);
+        If I >= 0 Then
+        Begin
+          If K = IX_PWASH Then FloatText(A, Pet[I].Name + ' est tout propre', C_GREEN)
+          Else Bubble(Act[A].Partner, 1, IC_HEART, IC_BALL, 60, 1);
+          AspEvent(P, EV_TALK, -1);
+        End;
+      End;
+  End;
+End;
+
+{ une action de la phase 3 peut-elle etre choisie seule (autonomie) ? }
+Function P3AutoOk(A, K, O, T : LongInt) : Boolean;
+Var P : LongInt;
+Begin
+  P3AutoOk := True;
+  P := Act[A].P;
+  Case K Of
+    IX_VACATION, IX_BUYSOUV, IX_COSTUME, IX_UNCOST, IX_FIREOFF, IX_CALVIEW, IX_TOAST, IX_XSTORY, IX_FEAST : P3AutoOk := False;
+    IX_TRICK : P3AutoOk := (DoYOf(Day) = DOY_HALLO) And (Minute >= 17 * 60) And (Minute < 20 * 60) And (Act[A].Kind = AK_FAM);
+    IX_OPENGIFT : P3AutoOk := (DoYOf(Day) >= DOY_XMAS) Or (DoYOf(Day) < DOY_XEVE - 1);
+    IX_FIREON : P3AutoOk := ((SeasonHere = SE_WIN) Or (Minute >= 18 * 60)) And (Lot[CurLot].Obj[O].V = 0);
+    IX_WARM : P3AutoOk := Lot[CurLot].Obj[O].V <> 0;
+    IX_FILLBOWL : P3AutoOk := (Lot[CurLot].Obj[O].V = 0) And (Act[A].Kind = AK_FAM);
+    IX_HIKE : P3AutoOk := (Minute >= 8 * 60) And (Minute < 17 * 60) And (Rnd(3) = 0);
+    IX_DIVE : P3AutoOk := Rnd(2) = 0;
+  End;
+End;
+
+{ ---- chaque minute (Partie 12 bis) ---- }
+Procedure P3Minute;
+Var Y, D : LongInt;
+Begin
+  If CurLot < 0 Then Exit;
+  PetMinute;
+  ExcMinute;
+  FirepMinute;
+  PartyMinute;
+  VacMinute;
+  If Not OnHome Then Exit;
+  Y := Day Div YEARD + 1; D := DoYOf(Day);
+  { Noel : le Pere Noel passe vers 1 h s'il y a un sapin et des biscuits }
+  If (D = DOY_XMAS) And (Minute = 60) And (P3.SantaY <> Y) Then
+  Begin
+    If (FindT(OB_XTREE) >= 0) And (FindT(OB_COOKIES) >= 0) Then SantaSpawn;
+  End;
+  { Halloween : les enfants du quartier sonnent a la porte }
+  If (D = DOY_HALLO) And (Minute = 18 * 60 + 30) And (P3.TrickY <> Y) Then TrickSpawn;
+End;
+
+{ ---- chaque jour (fin de NewDay) ---- }
+Procedure P3NewDay;
+Var D, S, P : LongInt;
+Begin
+  D := DoYOf(Day);
+  S := SeasonOf(Day);
+  SeasonUpdate;
+  If (D Mod 6 = 0) Then
+    Case S Of
+      SE_AUT : PostNote('L''automne commence : les feuilles rousses tombent.', C_ORANGE);
+      SE_WIN : PostNote('L''hiver commence : la neige couvre le quartier.', C_BLUE);
+      SE_SPR : PostNote('Le printemps commence : les fleurs reviennent.', C_GREEN);
+    Else
+      PostNote('L'''#130't'#130' commence : il fait beau et chaud.', C_GOLD);
+    End;
+  If D = DOY_HALLO Then PostNote('C''est l''Halloween ! Costumes, citrouilles... les enfants sonnent chez les voisins ce soir.', C_ORANGE);
+  If D = DOY_XEVE Then PostNote('Veille de No'#137'l : un sapin et une assiette de biscuits, et le P'#138're No'#137'l passera cette nuit.', C_RED);
+  If D = DOY_XMAS Then PostNote('Joyeux No'#137'l ! On peut ouvrir les cadeaux sous le sapin.', C_RED);
+  If D <> DOY_HALLO Then
+    For P := 0 To MAXP - 1 Do CostOf[P] := 0;
+  PetNewDay;
 End;
 
 { ---- le ramassage des cendres (nettoyer) ---- }
@@ -10161,6 +11926,7 @@ Begin
       If (K <> IX_ADMIRE) And (FreeSlot(O, A) < 0) Then Continue;
       If (K = IX_CALL) Or (K = IX_GOHOME) Then Continue;
       If (K = IX_EXTING) And (Per[P].Stage < AG_ADO) Then Continue;
+      If (K >= IX_P3) And Not P3AutoOk(A, K, O, T) Then Continue;
       G := BestAccess(A, O);
       If G < 0 Then Continue;
       AddCand(K, O + Base, -1, DistM[G] + Extra);
@@ -10240,6 +12006,18 @@ Begin
       If (RelD[P, Pb] < -30) And (Per[P].Pers[P_GENTIL] <= 4) Then AddCand(IX_ARGUE, -1, B, G);
     End;
   End;
+  { phase 3 : les animaux de la famille (caresser, jouer, laver) }
+  If (Act[A].Kind = AK_FAM) And (Per[P].Stage >= AG_BAMBIN) Then
+    For B := 0 To MAXACT - 1 Do
+    Begin
+      J := PetOf(B);
+      If (J < 0) Or (Act[B].Away <> 0) Or (ATile(B) < 0) Or (ALv[A] <> 0) Then Continue;
+      G := DistM[ATile(B)];
+      If G >= 999999 Then Continue;
+      If (Pet[J].Need[PN_SOCIAL] < 6000) Or (Rnd(3) = 0) Then AddCand(IX_PPET, -1, B, G);
+      If Per[P].Stage <= AG_ADO Then AddCand(IX_PPLAY, -1, B, G);
+      If (Pet[J].Need[PN_HYGIENE] < 3500) And (Per[P].Stage >= AG_ADO) Then AddCand(IX_PWASH, -1, B, G);
+    End;
   AddCand(IX_IDLE, -1, -1, 0);
 End;
 
@@ -10475,6 +12253,7 @@ Begin
     DailyEvents;
     LifeMinute;
     EventMinute;
+    P3Minute;
   End;
   For A := 0 To MAXACT - 1 Do
   Begin
@@ -10571,9 +12350,12 @@ Begin
       If (Per[P].Wants[0] Or Per[P].Wants[1] Or Per[P].Wants[2] Or Per[P].Wants[3]) = 0 Then RefreshAsp(P, True);
     End;
   SelA := 0;
-  While (SelA < MAXACT - 1) And ((Act[SelA].Used = 0) Or (Act[SelA].Away <> 0)) Do Inc(SelA);
+  While (SelA < MAXACT - 1) And ((Act[SelA].Used = 0) Or (Act[SelA].Away <> 0) Or (Act[SelA].Kind <> AK_FAM)) Do Inc(SelA);
   If Act[SelA].Used = 0 Then SelA := 0;
   EvReset;
+  { phase 3 : les animaux de la maison, la saison du terrain }
+  PetsEnter;
+  SeasonUpdate;
   BgFull := True;
 End;
 
@@ -10640,6 +12422,8 @@ Begin
   If N = 0 Then Begin PostNote('Personne n''est l'#133' pour partir.', C_RED); Exit; End;
   If Mode = TR_CAR Then C := TrPrice[TR_CAR] Else C := TrPrice[Mode] * N;
   If (B > 0) And OnHome Then C := C + 50;
+  { en vacances, le taxi du retour est compris dans le prix du sejour }
+  If (Mode = TR_CAR) And (P3.VacOn <> 0) And (CurLot = P3.VacLot) And (Dest = Fam[CurFam].Lot) Then C := 0;
   If Not Pays(C) Then Exit;
   If (B > 0) And OnHome Then PostNote('La gardienne garde le b'#130'b'#130' pendant la sortie (50 V$).', C_TEXT);
   Ev.TripSt := 1; Ev.TripDest := Dest; Ev.TripMode := Mode; Ev.TripT := 0; Ev.TripVeh := -1;
@@ -10779,7 +12563,20 @@ Begin
       AspEvent(Ps[K], EV_OUTING, -1);
     End;
     PostNote('Arriv'#130'e : ' + Lot[Dest].Name + '. Pour rentrer : menu Viv'#130'o.', C_TEXT);
+    { phase 3 : seuls les voyageurs sont sur le terrain (ceux qui sont au
+      travail ou restes a la maison n'y apparaissent pas) }
+    For A := 0 To MAXACT - 1 Do
+      If (Act[A].Used <> 0) And (Act[A].Kind = AK_FAM) And (Act[A].P >= 0) Then
+      Begin
+        I := 0;
+        For K := 0 To N - 1 Do If Ps[K] = Act[A].P Then I := 1;
+        If I = 0 Then Act[A].Used := 0;
+      End;
   End;
+  { le panneau montre un voyageur present }
+  A := ActOf(Ps[0]);
+  If (A >= 0) And (Act[A].Used <> 0) Then SelA := A;
+  VacArrive(Dest, Home);
   CenterOnW(CurbX * QT, (LH - 4) * QT);
   PlaySnd(SN_DOOR);
 End;
@@ -10878,8 +12675,46 @@ Begin
   End;
 End;
 
+{ ---- phase 3 : polygone local quelconque (toiles de tente, toits en
+  pente, glissiere), couleur selon l'orientation, donnees des cadeaux ---- }
+Procedure OPoly(N, X1, Y1, Z1, X2, Y2, Z2, X3, Y3, Z3, X4, Y4, Z4, C : LongInt);
+Var Ax, Ay, Sb : LongInt;
+Begin
+  Sb := ZBias; ZBias := ZBias + 2;
+  TexId := TX_SOLID; TexCol := C; ShAdj := 0;
+  LocR(X1, Y1, Ax, Ay); RVX[0] := Ax; RVY[0] := Ay; RVZ[0] := Z1 * 4;
+  LocR(X2, Y2, Ax, Ay); RVX[1] := Ax; RVY[1] := Ay; RVZ[1] := Z2 * 4;
+  LocR(X3, Y3, Ax, Ay); RVX[2] := Ax; RVY[2] := Ay; RVZ[2] := Z3 * 4;
+  LocR(X4, Y4, Ax, Ay); RVX[3] := Ax; RVY[3] := Ay; RVZ[3] := Z4 * 4;
+  If N = 3 Then NV := 3 Else NV := 4;
+  ZPolyR;
+  ZBias := Sb;
+End;
+
+{ teinte d'une pente dont la normale horizontale locale est Ld }
+Function SlopeC(Rp, S, Ld : LongInt) : LongInt;
+Begin
+  Case (Ld + ObR + CamRot) And 3 Of
+    0 : SlopeC := Col(Rp, S - 2);
+    1 : SlopeC := Col(Rp, S);
+    2 : SlopeC := Col(Rp, S + 1);
+  Else SlopeC := Col(Rp, S - 1);
+  End;
+End;
+
+Const
+  { cadeaux : x1, y1, z1, x2, y2, z2, rampe du papier, rampe du ruban }
+  GiftB : Array[0..5, 0..7] Of Byte = (
+    (1, 2, 0, 7, 8, 6, R_RED, R_GOLD), (9, 2, 0, 14, 7, 5, R_GREEN, R_RED),
+    (3, 9, 0, 9, 14, 4, R_BLUE, R_WHITE), (10, 9, 0, 14, 14, 7, R_PURPLE, R_GOLD),
+    (2, 3, 6, 6, 7, 9, R_GOLD, R_RED), (4, 10, 4, 8, 13, 7, R_PINK, R_WHITE));
+
+Var
+  ObjV0 : LongInt;               { V reel d'un objet pose sur un meuble (parts du repas) }
+
+
 Procedure DrawObjT(T, R, V, Sp, St : LongInt);
-Var K, C, Rp, Z, X, I : LongInt;
+Var K, C, Rp, Z, X, I, N, A, Y, S, J : LongInt;
 Begin
   Case T Of
     OB_CHAIR :
@@ -10918,12 +12753,18 @@ Begin
       End;
     OB_CRIB :
       Begin
-        OBoxS(2, 2, 6, 14, 14, 8, R_WHITE, 6);
-        For K := 0 To 4 Do
+        { matelas haut, barreaux fins sous le matelas et une seule lisse basse
+          juste au-dessus : le bebe couche se voit en entier ; montants aux coins }
+        OBoxS(2, 2, 2, 14, 14, 3, R_WOOD, 4);
+        OBoxS(2, 2, 8, 14, 14, 11, R_WHITE, 6);
+        For K := 1 To 3 Do
         Begin
-          OBoxS(2 + K * 3, 13, 2, 3 + K * 3, 14, 15, R_WOOD, 5);
-          OBoxS(2 + K * 3, 2, 2, 3 + K * 3, 3, 15, R_WOOD, 5);
+          OBoxS(2 + K * 3, 13, 3, 3 + K * 3, 14, 8, R_WOOD, 5);
+          OBoxS(2 + K * 3, 2, 3, 3 + K * 3, 3, 8, R_WOOD, 5);
         End;
+        OBoxS(3, 2, 11, 13, 3, 12, R_WOOD, 6);
+        OBoxS(2, 2, 0, 3, 3, 13, R_WOOD, 4); OBoxS(13, 2, 0, 14, 3, 13, R_WOOD, 4);
+        OBoxS(2, 13, 0, 3, 14, 12, R_WOOD, 4); OBoxS(13, 13, 0, 14, 14, 12, R_WOOD, 4);
       End;
     OB_TABLE :
       Begin
@@ -11158,9 +12999,37 @@ Begin
       End;
     OB_TREE :
       Begin
+        { erable selon la saison (phase 3) : vert, roux, nu et enneige,
+          ou en fleurs }
         OCyl(8, 8, 2, 0, 22, R_WOODD, 4);
-        OBall(8, 8, 34, 11, R_FOLI, 4);
-        OBall(4, 10, 28, 8, R_FOLI, 3); OBall(12, 6, 30, 8, R_FOLI, 4); OBall(9, 9, 42, 8, R_FOLI, 5);
+        Case SeasonK Of
+          SE_AUT :
+            Begin
+              OBall(8, 8, 34, 11, R_ORANGE, 4);
+              OBall(4, 10, 28, 8, R_GOLD, 4); OBall(12, 6, 30, 8, R_RED, 4); OBall(9, 9, 42, 8, R_ORANGE, 5);
+              ODisc(3, 13, 2, 0, Col(R_ORANGE, 4)); ODisc(14, 4, 2, 0, Col(R_GOLD, 5));
+            End;
+          SE_WIN :
+            Begin
+              OLine(8, 8, 18, 2, 6, 32, 2, Col(R_WOODD, 3)); OLine(8, 8, 20, 14, 10, 34, 2, Col(R_WOODD, 4));
+              OLine(8, 8, 21, 8, 9, 44, 2, Col(R_WOODD, 3)); OLine(8, 8, 17, 13, 3, 28, 1, Col(R_WOODD, 4));
+              OLine(2, 6, 32, 0, 3, 38, 1, Col(R_WOODD, 4)); OLine(14, 10, 34, 16, 13, 40, 1, Col(R_WOODD, 3));
+              OLine(8, 9, 44, 5, 11, 48, 1, Col(R_WOODD, 4)); OLine(5, 7, 26, 3, 11, 34, 1, Col(R_WOODD, 3));
+              OBall(2, 6, 33, 1, R_WHITE, 7); OBall(14, 10, 35, 1, R_WHITE, 7); OBall(8, 9, 45, 1, R_WHITE, 7);
+              OBall(13, 3, 29, 1, R_WHITE, 6); OBall(3, 11, 35, 1, R_WHITE, 6);
+            End;
+        Else
+          Begin
+            OBall(8, 8, 34, 11, R_FOLI, 4 + Ord(SeasonK = SE_SPR));
+            OBall(4, 10, 28, 8, R_FOLI, 3 + Ord(SeasonK = SE_SPR)); OBall(12, 6, 30, 8, R_FOLI, 4 + Ord(SeasonK = SE_SPR));
+            OBall(9, 9, 42, 8, R_FOLI, 5 + Ord(SeasonK = SE_SPR));
+            If SeasonK = SE_SPR Then
+            Begin
+              OBall(4, 12, 34, 2, R_WHITE, 7); OBall(13, 9, 37, 2, R_PINK, 7); OBall(9, 11, 48, 2, R_WHITE, 7);
+              OBall(14, 4, 34, 2, R_PINK, 6); OBall(2, 7, 31, 2, R_PINK, 7);
+            End;
+          End;
+        End;
       End;
     OB_PINE :
       Begin
@@ -11169,15 +13038,35 @@ Begin
         OBall(8, 8, 22, 7, R_FOLI, 3);
         OBall(8, 8, 31, 5, R_FOLI, 3);
         OBall(8, 8, 38, 3, R_FOLI, 4);
+        If SeasonK = SE_WIN Then
+        Begin
+          { neige sur les branches }
+          OBall(8, 8, 17, 4, R_WHITE, 6); OBall(8, 8, 27, 3, R_WHITE, 6);
+          OBall(8, 8, 35, 2, R_WHITE, 7); OBall(8, 8, 41, 1, R_WHITE, 7);
+          For K := 0 To 3 Do
+            OBall(8 + (6 * ICos(K * 256 + 128)) Div 16384, 8 + (6 * ISin(K * 256 + 128)) Div 16384, 15, 2, R_WHITE, 6);
+        End;
       End;
     OB_FLOWERS :
       Begin
         OBoxS(1, 3, 0, 15, 13, 2, R_WOODD, 2);
-        For K := 0 To 5 Do
+        If SeasonK = SE_WIN Then
         Begin
-          OBall(3 + (K Mod 3) * 5, 5 + (K Div 3) * 5, 4, 2, R_FOLI, 4);
-          OBall(3 + (K Mod 3) * 5, 6 + (K Div 3) * 5, 6, 1, ClothR[(K * 5 + 4) Mod 8], 6);
-        End;
+          { massif sous la neige }
+          OBoxS(1, 3, 2, 15, 13, 3, R_WHITE, 6);
+          OBall(5, 7, 3, 2, R_WHITE, 7); OBall(11, 9, 3, 2, R_WHITE, 6);
+        End
+        Else
+          For K := 0 To 5 Do
+          Begin
+            OBall(3 + (K Mod 3) * 5, 5 + (K Div 3) * 5, 4, 2, R_FOLI, 4 - Ord(SeasonK = SE_AUT));
+            If SeasonK = SE_AUT Then
+            Begin
+              If (K And 1) = 0 Then OBall(3 + (K Mod 3) * 5, 6 + (K Div 3) * 5, 6, 1, R_ORANGE, 5)
+              Else OBall(3 + (K Mod 3) * 5, 6 + (K Div 3) * 5, 6, 1, R_GOLD, 5);
+            End
+            Else OBall(3 + (K Mod 3) * 5, 6 + (K Div 3) * 5, 6, 1, ClothR[(K * 5 + 4) Mod 8], 6);
+          End;
       End;
     OB_TRASH :
       Begin
@@ -11479,6 +13368,557 @@ Begin
         OBoxS(26, 13, 30, 32, 15, 38, R_WHITE, 7);
         OLine(27, 15, 37, 31, 15, 37, 1, Col(R_RED, 4)); OLine(31, 15, 37, 28, 15, 31, 1, Col(R_RED, 4));
       End;
+    { ---- phase 3 : fetes ---- }
+    OB_XTREE :
+      Begin
+        { sapin de Noel : pied rouge, etages de branches, boules, guirlande
+          doree en spirale, etoile (les lumieres clignotent par-dessus) }
+        OBoxS(5, 5, 0, 11, 11, 3, R_RED, 4);
+        OCyl(8, 8, 1, 3, 8, R_WOODD, 3);
+        For K := 0 To 5 Do OBall(8, 8, 10 + K * 5, 7 - K, R_FOLI, 2 + (K And 1));
+        X := 8 + 6; Y := 8; Z := 8;
+        For K := 1 To 24 Do
+        Begin
+          A := K * 128; S := 8 + (K * 6) Div 5; I := 7 - (S - 8) Div 5;
+          N := 8 + (I * ICos(A)) Div 16384; J := 8 + (I * ISin(A)) Div 16384;
+          OLine(X, Y, Z, N, J, S, 1, Col(R_GOLD, 6 + (K And 1)));
+          X := N; Y := J; Z := S;
+        End;
+        For K := 0 To 11 Do
+        Begin
+          I := K Mod 6; A := K * 341 + I * 90;
+          X := 6 - I;
+          OBall(8 + (X * ICos(A)) Div 16384, 8 + (X * ISin(A)) Div 16384, 9 + I * 5, 1, ClothR[(K * 3) Mod 8], 6);
+        End;
+        OLine(8, 8, 36, 8, 8, 42, 1, Col(R_GOLD, 6)); OLine(6, 8, 39, 10, 8, 39, 1, Col(R_GOLD, 6));
+        OBall(8, 8, 39, 1, R_GOLD, 7);
+      End;
+    OB_GIFTS :
+      Begin
+        { cadeaux emballes (V : nombre de paquets) }
+        N := V; If N <= 0 Then N := 3; If N > 6 Then N := 6;
+        For K := 0 To N - 1 Do
+        Begin
+          OBoxS(GiftB[K, 0], GiftB[K, 1], GiftB[K, 2], GiftB[K, 3], GiftB[K, 4], GiftB[K, 5], GiftB[K, 6], 5);
+          X := (GiftB[K, 0] + GiftB[K, 3]) Div 2; Y := (GiftB[K, 1] + GiftB[K, 4]) Div 2;
+          Z := GiftB[K, 5]; C := Col(GiftB[K, 7], 6);
+          OTop(X, GiftB[K, 1], X + 1, GiftB[K, 4], Z, C); OTop(GiftB[K, 0], Y, GiftB[K, 3], Y + 1, Z, C);
+          OPanY(X, X + 1, GiftB[K, 2], Z, GiftB[K, 4], 1, C); OPanX(Y, Y + 1, GiftB[K, 2], Z, GiftB[K, 3], 0, C);
+          OPanY(X, X + 1, GiftB[K, 2], Z, GiftB[K, 1], 3, C); OPanX(Y, Y + 1, GiftB[K, 2], Z, GiftB[K, 0], 2, C);
+          OBall(X, Y, Z + 1, 1, GiftB[K, 7], 6);
+        End;
+      End;
+    OB_STOCKING :
+      For K := 0 To 1 Do
+      Begin
+        { deux bas de Noel accroches au mur }
+        X := 2 + K * 7; If K = 0 Then Rp := R_RED Else Rp := R_GREEN;
+        OBoxS(X + 1, 0, 26, X + 2, 1, 28, R_GOLD, 6);
+        OBoxS(X, 0, 15, X + 4, 2, 22, Rp, 5);
+        OBoxS(X, 0, 12, X + 6, 2, 15, Rp, 4);
+        OBoxS(X, 0, 22, X + 4, 2, 26, R_WHITE, 7);
+        OPanY(X, X + 4, 18, 19, 2, 1, Col(R_WHITE, 6));
+      End;
+    OB_WREATH :
+      Begin
+        { couronne de sapin, baies rouges et noeud }
+        For K := 0 To 13 Do
+        Begin
+          A := K * 73;
+          OBall(8 + (5 * ICos(A)) Div 16384, 1, 24 + (5 * ISin(A)) Div 16384, 2, R_FOLI, 2 + (K Mod 3));
+        End;
+        For K := 0 To 5 Do
+        Begin
+          A := K * 171 + 40;
+          OBall(8 + (5 * ICos(A)) Div 16384, 2, 24 + (5 * ISin(A)) Div 16384, 1, R_RED, 6);
+        End;
+        OLine(8, 2, 19, 6, 2, 15, 1, Col(R_RED, 4)); OLine(8, 2, 19, 10, 2, 15, 1, Col(R_RED, 4));
+        OLine(8, 2, 19, 5, 2, 21, 2, Col(R_RED, 5)); OLine(8, 2, 19, 11, 2, 21, 2, Col(R_RED, 5));
+        OBall(8, 2, 19, 1, R_RED, 5);
+      End;
+    OB_COOKIES :
+      Begin
+        { assiette de biscuits et verre de lait pour le Pere Noel }
+        ODisc(7, 8, 3, V, Col(R_WHITE, 7));
+        For K := 0 To 4 Do OCyl(5 + (K Mod 3) * 2, 7 + (K Div 3) * 2, 1, V, V + 1, R_GOLD, 3 + (K And 1));
+        OCyl(12, 5, 1, V, V + 5, R_WHITE, 7);
+      End;
+    OB_PUMPKIN :
+      Begin
+        { citrouille sculptee : cotes, queue, visage (eclaire la nuit) }
+        OBall(5, 8, 4, 4, R_ORANGE, 3); OBall(11, 8, 4, 4, R_ORANGE, 3);
+        OBall(8, 8, 5, 5, R_ORANGE, 4);
+        OCyl(8, 8, 1, 9, 12, R_GREEN, 3);
+        If FaceVis(1) Then
+        Begin
+          C := Col(R_GOLD, 6);
+          OPanY(5, 7, 6, 8, 13, 1, C); OPanY(9, 11, 6, 8, 13, 1, C);
+          OPanY(7, 9, 4, 5, 13, 1, C);
+          OPanY(5, 11, 2, 3, 13, 1, C); OPanY(6, 7, 3, 4, 13, 1, C); OPanY(9, 10, 3, 4, 13, 1, C);
+        End;
+      End;
+    OB_BATS :
+      For K := 0 To 2 Do
+      Begin
+        { trois chauves-souris de carton noir au mur }
+        X := 3 + K * 5; Z := 27 + (K And 1) * 5;
+        C := Col(R_BLACK, 2);
+        OBall(X, 1, Z, 1, R_BLACK, 2);
+        OLine(X, 1, Z, X - 3, 1, Z + 2, 1, C); OLine(X, 1, Z, X + 3, 1, Z + 2, 1, C);
+        OLine(X - 3, 1, Z + 2, X - 2, 1, Z, 1, C); OLine(X + 3, 1, Z + 2, X + 2, 1, Z, 1, C);
+        OLine(X - 1, 1, Z + 1, X - 1, 1, Z + 2, 1, C); OLine(X + 1, 1, Z + 1, X + 1, 1, Z + 2, 1, C);
+      End;
+    OB_WEB :
+      Begin
+        { toile d'araignee : rayons, trois tours, l'araignee }
+        C := Col(R_WHITE, 6);
+        For K := 0 To 7 Do
+        Begin
+          A := K * 128;
+          OLine(8, 1, 26, 8 + (7 * ICos(A)) Div 16384, 1, 26 + (7 * ISin(A)) Div 16384, 1, C);
+        End;
+        For I := 1 To 3 Do
+          For K := 0 To 7 Do
+          Begin
+            A := K * 128;
+            OLine(8 + (I * 2 * ICos(A)) Div 16384, 1, 26 + (I * 2 * ISin(A)) Div 16384,
+                  8 + (I * 2 * ICos(A + 128)) Div 16384, 1, 26 + (I * 2 * ISin(A + 128)) Div 16384, 1, C);
+          End;
+        OBall(10, 2, 23, 1, R_BLACK, 2);
+      End;
+    OB_COSTUME :
+      Begin
+        { malle a costumes : coffre de bois cercle de laiton, chapeau de
+          sorciere pose dessus, cape rouge qui depasse }
+        OBoxT(2, 4, 0, 14, 13, 8, TX_WOODG, R_WOODD);
+        OBoxS(2, 4, 8, 14, 13, 10, R_WOODD, 3);
+        OBoxS(3, 3, 0, 4, 14, 10, R_GOLD, 4); OBoxS(12, 3, 0, 13, 14, 10, R_GOLD, 4);
+        OBoxS(7, 13, 5, 9, 14, 7, R_GOLD, 6);
+        OBoxS(9, 6, 10, 12, 12, 11, R_RED, 4);
+        OPanY(9, 11, 4, 10, 14, 1, Col(R_RED, 4));
+        ODisc(6, 8, 3, 10, Col(R_PURPLE, 2));
+        OCyl(6, 8, 2, 10, 13, R_PURPLE, 3); OCyl(6, 8, 1, 13, 17, R_PURPLE, 3);
+      End;
+    OB_FIREPL :
+      Begin
+        { cheminee de brique : foyer, manteau de bois, atre de pierre ;
+          les flammes (V <> 0 : allumee) sont animees par-dessus }
+        OBoxT(2, 0, 0, 30, 7, 25, TX_BRICK, R_BRICK);
+        OBoxT(6, 0, 27, 26, 5, 40, TX_BRICK, R_BRICK);
+        OBoxT(0, 0, 25, 32, 9, 27, TX_WOODG, R_WOODD);
+        OBoxT(3, 7, 0, 29, 12, 1, TX_STONE, R_GRAY);
+        If FaceVis(1) Then
+        Begin
+          OPanY(9, 23, 1, 15, 7, 1, Col(R_BLACK, 1));
+          OPanY(8, 24, 15, 17, 7, 1, Col(R_GRAY, 3));
+        End;
+        OLine(11, 8, 2, 21, 8, 2, 2, Col(R_WOODD, 3)); OLine(12, 9, 3, 20, 8, 4, 2, Col(R_WOODD, 4));
+        If V > 0 Then Begin OBall(14, 8, 2, 2, R_ORANGE, 6); OBall(18, 8, 2, 2, R_RED, 5); End;
+        OLine(28, 10, 1, 28, 10, 13, 1, Col(R_BLACK, 3)); OBall(28, 10, 13, 1, R_GOLD, 5);
+      End;
+    OB_CALENDAR :
+      Begin
+        { calendrier mural : image de la saison, grille des jours }
+        OBoxS(7, 0, 29, 9, 1, 30, R_STEEL, 5);
+        OBoxS(4, 0, 15, 12, 1, 29, R_WHITE, 7);
+        If FaceVis(1) Then
+        Begin
+          Case SeasonK Of
+            SE_AUT : Rp := R_ORANGE;
+            SE_WIN : Rp := R_CYAN;
+            SE_SPR : Rp := R_PINK;
+          Else Rp := R_GOLD;
+          End;
+          OPanY(5, 11, 23, 28, 1, 1, Col(Rp, 5));
+          Case SeasonK Of
+            SE_AUT : Begin OPanY(6, 8, 24, 26, 1, 1, Col(R_RED, 5)); OPanY(9, 10, 25, 27, 1, 1, Col(R_GOLD, 6)); End;
+            SE_WIN : Begin OPanY(5, 11, 23, 25, 1, 1, Col(R_WHITE, 7)); OPanY(7, 9, 25, 27, 1, 1, Col(R_FOLI, 3)); End;
+            SE_SPR : Begin OPanY(6, 7, 24, 26, 1, 1, Col(R_WHITE, 7)); OPanY(9, 10, 25, 27, 1, 1, Col(R_FOLI, 5)); End;
+          Else Begin OPanY(5, 11, 23, 24, 1, 1, Col(R_SAND, 6)); OPanY(8, 10, 26, 28, 1, 1, Col(R_GOLD, 7)); End;
+          End;
+          For I := 0 To 2 Do
+            For K := 0 To 2 Do
+            Begin
+              If (I * 3 + K) = (Day Mod 9) Then C := Col(R_RED, 5) Else C := Col(R_GRAY, 4);
+              OPanY(5 + K * 2, 6 + K * 2, 20 - I * 2, 21 - I * 2, 1, 1, C);
+            End;
+        End;
+      End;
+    OB_FEAST :
+      Begin
+        { repas de fete sur la table : dinde doree, legumes ; il diminue
+          a mesure qu'on se sert }
+        If ObjV0 > 0 Then N := ObjV0 Else N := 8;
+        ODisc(8, 8, 6, V, Col(R_WHITE, 7));
+        If N >= 3 Then
+        Begin
+          S := 3 + Ord(N >= 6);
+          OBall(8, 8, V + S - 1, S, R_WOOD, 6);
+          OBall(5, 11, V + 2, 2, R_WOOD, 5); OBall(11, 11, V + 2, 2, R_WOOD, 5);
+          OBall(4, 13, V + 2, 1, R_WHITE, 7); OBall(12, 13, V + 2, 1, R_WHITE, 7);
+        End
+        Else OBall(8, 8, V + 1, 2, R_WOOD, 3);
+        OBall(3, 4, V + 1, 1, R_FOLI, 4); OBall(4, 3, V + 1, 1, R_FOLI, 5);
+        OBall(13, 4, V + 1, 1, R_RED, 5); OBall(12, 3, V + 1, 1, R_RED, 6);
+        If N >= 5 Then OBall(13, 8, V + 1, 1, R_ORANGE, 6);
+      End;
+    { ---- jeux d'enfants, piscine ---- }
+    OB_SLIDE :
+      Begin
+        { toboggan : echelle a l'arriere, plateforme, glissiere jaune }
+        OBoxS(3, 28, 0, 4, 30, 24, R_STEEL, 5); OBoxS(12, 28, 0, 13, 30, 24, R_STEEL, 5);
+        For I := 1 To 5 Do OBoxS(4, 29, I * 4, 12, 30, I * 4 + 1, R_STEEL, 6);
+        OBoxS(3, 22, 0, 4, 23, 22, R_STEEL, 4); OBoxS(12, 22, 0, 13, 23, 22, R_STEEL, 4);
+        OBoxS(3, 22, 22, 13, 30, 23, R_RED, 5);
+        OLine(3, 22, 23, 3, 22, 29, 1, Col(R_RED, 4)); OLine(13, 22, 23, 13, 22, 29, 1, Col(R_RED, 4));
+        OLine(3, 22, 29, 3, 28, 29, 1, Col(R_RED, 5)); OLine(13, 22, 29, 13, 28, 29, 1, Col(R_RED, 5));
+        OPoly(4, 4, 22, 22, 12, 22, 22, 12, 6, 4, 4, 6, 4, Col(R_GOLD, 6));
+        OPoly(4, 4, 6, 4, 12, 6, 4, 12, 1, 2, 4, 1, 2, Col(R_GOLD, 5));
+        OLine(4, 22, 24, 4, 6, 6, 1, Col(R_GOLD, 4)); OLine(12, 22, 24, 12, 6, 6, 1, Col(R_GOLD, 4));
+      End;
+    OB_SANDBOX :
+      Begin
+        { bac a sable : cadre de bois, chateau, seau et pelle }
+        OBoxT(1, 1, 0, 15, 2, 3, TX_WOODG, R_WOOD); OBoxT(1, 14, 0, 15, 15, 3, TX_WOODG, R_WOOD);
+        OBoxT(1, 2, 0, 2, 14, 3, TX_WOODG, R_WOOD); OBoxT(14, 2, 0, 15, 14, 3, TX_WOODG, R_WOOD);
+        OBoxT(2, 2, 0, 14, 14, 2, TX_SAND, R_SAND);
+        OBoxS(8, 8, 2, 12, 12, 5, R_SAND, 6);
+        OBoxS(8, 8, 5, 9, 9, 7, R_SAND, 6); OBoxS(11, 11, 5, 12, 12, 7, R_SAND, 6);
+        OBoxS(11, 8, 5, 12, 9, 7, R_SAND, 5); OBoxS(8, 11, 5, 9, 12, 7, R_SAND, 5);
+        OCyl(5, 5, 1, 2, 5, R_RED, 5);
+        OLine(4, 11, 3, 7, 9, 4, 1, Col(R_BLUE, 5));
+      End;
+    OB_DIVE :
+      Begin
+        { plongeoir : socle de beton, planche blanche antiderapante }
+        OBoxT(3, 0, 0, 13, 7, 5, TX_CONCRETE, R_GRAY);
+        OBoxS(5, 1, 5, 11, 4, 6, R_STEEL, 5);
+        OBoxS(5, 1, 6, 11, 16, 7, R_WHITE, 7);
+        OTop(6, 6, 10, 16, 7, Col(R_BLUE, 5));
+      End;
+    { ---- animaux ---- }
+    OB_DOGHOUSE :
+      Begin
+        { niche : planches, porte arrondie, toit de bardeaux a deux pentes }
+        OBoxT(2, 3, 0, 14, 14, 10, TX_SIDING, R_WOOD);
+        If FaceVis(1) Then
+        Begin
+          OPanY(6, 10, 0, 6, 14, 1, Col(R_BLACK, 1));
+          OPanY(7, 9, 6, 7, 14, 1, Col(R_BLACK, 1));
+        End;
+        OPoly(3, 2, 14, 10, 14, 14, 10, 8, 14, 16, 0, 0, 0, Col(R_WOOD, 5));
+        OPoly(3, 2, 3, 10, 14, 3, 10, 8, 3, 16, 0, 0, 0, Col(R_WOOD, 4));
+        If FaceVis(1) Then OPanY(6, 10, 10, 11, 14, 1, Col(R_GOLD, 6));
+        If SeasonK = SE_WIN Then Rp := R_WHITE Else Rp := R_ROOF;
+        OPoly(4, 1, 2, 9, 8, 2, 17, 8, 15, 17, 1, 15, 9, SlopeC(Rp, 5, 2));
+        OPoly(4, 15, 2, 9, 8, 2, 17, 8, 15, 17, 15, 15, 9, SlopeC(Rp, 5, 0));
+        If SeasonK <> SE_WIN Then
+          For I := 1 To 3 Do
+          Begin
+            OLine(1 + (I * 7) Div 4, 2, 9 + (I * 8) Div 4, 1 + (I * 7) Div 4, 15, 9 + (I * 8) Div 4, 1, Col(R_ROOF, 2));
+            OLine(15 - (I * 7) Div 4, 2, 9 + (I * 8) Div 4, 15 - (I * 7) Div 4, 15, 9 + (I * 8) Div 4, 1, Col(R_ROOF, 2));
+          End;
+        OLine(8, 2, 17, 8, 15, 17, 1, Col(Rp, 3));
+      End;
+    OB_BOWL :
+      Begin
+        { gamelle de croquettes (V : portions) et bol d'eau }
+        OCyl(5, 9, 3, 0, 2, R_RED, 5);
+        If V > 0 Then
+        Begin
+          ODisc(5, 9, 2, 2, Col(R_WOOD, 3));
+          OBall(4, 9, 2, 1, R_WOOD, 4); OBall(6, 8, 2, 1, R_WOOD, 5);
+        End
+        Else ODisc(5, 9, 2, 2, Col(R_RED, 2));
+        OCyl(11, 7, 3, 0, 2, R_STEEL, 6);
+        ODisc(11, 7, 2, 2, Col(R_WATER, 6));
+      End;
+    OB_LITTER :
+      Begin
+        { bac a litiere et sa pelle }
+        OBoxS(2, 3, 0, 14, 14, 4, R_BLUE, 4);
+        OTop(3, 4, 13, 13, 4, Col(R_SAND, 6));
+        OBoxS(2, 3, 4, 14, 4, 7, R_BLUE, 5);
+        OLine(13, 13, 1, 15, 15, 1, 1, Col(R_GRAY, 5));
+      End;
+    OB_PETBED :
+      Begin
+        { panier rond rembourre }
+        OCyl(8, 8, 7, 0, 4, R_PURPLE, 4);
+        ODisc(8, 8, 5, 4, Col(R_BEIGE, 5));
+        ODisc(8, 8, 4, 4, Col(R_BEIGE, 6));
+      End;
+    OB_HOLE :
+      Begin
+        { trou creuse par le chien, monticule de terre }
+        ODisc(8, 8, 5, 0, Col(R_WOODD, 2));
+        ODisc(8, 8, 3, 0, Col(R_BLACK, 2));
+        OBall(13, 12, 1, 2, R_WOODD, 4); OBall(11, 14, 1, 2, R_WOODD, 3);
+      End;
+    { ---- vacances ---- }
+    OB_TENT :
+      Begin
+        { tente canadienne orange : faitiere selon y, entree a l'avant }
+        OTop(2, 3, 30, 29, 0, Col(R_GREEN, 2));
+        OPoly(4, 3, 4, 0, 16, 4, 20, 16, 28, 20, 3, 28, 0, SlopeC(R_ORANGE, 5, 2));
+        OPoly(4, 29, 4, 0, 16, 4, 20, 16, 28, 20, 29, 28, 0, SlopeC(R_ORANGE, 5, 0));
+        OPoly(3, 3, 4, 0, 29, 4, 0, 16, 4, 20, 0, 0, 0, Col(R_ORANGE, 3));
+        OPoly(3, 3, 28, 0, 29, 28, 0, 16, 28, 20, 0, 0, 0, Col(R_ORANGE, 4));
+        OPoly(3, 10, 28, 0, 22, 28, 0, 16, 28, 14, 0, 0, 0, Col(R_BLACK, 2));
+        OPoly(3, 10, 28, 0, 13, 28, 0, 15, 28, 10, 0, 0, 0, Col(R_ORANGE, 6));
+        OLine(16, 2, 0, 16, 4, 21, 1, Col(R_WOODD, 3)); OLine(16, 30, 0, 16, 28, 21, 1, Col(R_WOODD, 3));
+        OLine(16, 28, 20, 16, 32, 0, 1, Col(R_GRAY, 6)); OLine(16, 4, 20, 16, 0, 0, 1, Col(R_GRAY, 6));
+        OLine(3, 16, 0, 0, 16, 0, 1, Col(R_GRAY, 5)); OLine(29, 16, 0, 32, 16, 0, 1, Col(R_GRAY, 5));
+      End;
+    OB_CAMPFIRE :
+      Begin
+        { feu de camp : cercle de pierres, buches croisees (flammes animees) }
+        For K := 0 To 9 Do
+        Begin
+          A := K * 102;
+          OBall(8 + (6 * ICos(A)) Div 16384, 8 + (6 * ISin(A)) Div 16384, 1, 2, R_GRAY, 3 + (K And 1));
+        End;
+        ODisc(8, 8, 4, 0, Col(R_BLACK, 1));
+        OLine(5, 6, 1, 11, 10, 3, 2, Col(R_WOODD, 3)); OLine(11, 6, 1, 5, 10, 3, 2, Col(R_WOODD, 4));
+        OLine(8, 4, 1, 8, 12, 3, 2, Col(R_WOODD, 2));
+        OBall(8, 8, 1, 2, R_ORANGE, 5);
+      End;
+    OB_TRAIL :
+      Begin
+        { depart du sentier : poteau et fleche de bois, pierre }
+        OBoxS(2, 2, 0, 6, 5, 2, R_GRAY, 4);
+        OBoxT(7, 7, 0, 9, 9, 24, TX_WOODG, R_WOODD);
+        OBoxS(3, 7, 17, 14, 9, 22, R_WOOD, 5);
+        OPoly(3, 14, 8, 16, 14, 8, 23, 16, 8, 19, 0, 0, 0, Col(R_WOOD, 5));
+        If FaceVis(1) Then OPanY(4, 12, 19, 20, 9, 1, Col(R_WHITE, 6));
+        OBall(4, 12, 2, 2, R_FOLI, 4); OBall(12, 4, 2, 2, R_FOLI, 3);
+      End;
+    OB_DECKCH :
+      Begin
+        { chaise longue : cadre blanc, toile rayee, dossier incline (y bas) }
+        Legs4(3, 4, 13, 30, 4, 1, R_WHITE, 6);
+        OBoxS(3, 12, 4, 13, 30, 5, R_WHITE, 7);
+        OBoxS(4, 12, 5, 12, 30, 6, R_BLUE, 5);
+        For I := 0 To 1 Do OTop(5 + I * 4, 12, 7 + I * 4, 30, 6, Col(R_WHITE, 7));
+        OPoly(4, 3, 12, 5, 13, 12, 5, 13, 4, 16, 3, 4, 16, Col(R_WHITE, 6));
+        OPoly(4, 4, 12, 6, 12, 12, 6, 12, 5, 16, 4, 5, 16, Col(R_BLUE, 5));
+      End;
+    OB_HAMMOCK :
+      Begin
+        { hamac tendu entre deux poteaux }
+        OBoxT(1, 7, 0, 3, 9, 20, TX_WOODG, R_WOODD); OBoxT(29, 7, 0, 31, 9, 20, TX_WOODG, R_WOODD);
+        For I := 0 To 7 Do
+        Begin
+          X := 4 + I * 3;
+          Z := 8 + ((I - 4) * (I - 4)) Div 4; S := 8 + ((I - 3) * (I - 3)) Div 4;
+          If (I And 1) = 0 Then Rp := R_RED Else Rp := R_GOLD;
+          OPoly(4, X, 5, Z, X + 3, 5, S, X + 3, 11, S, X, 11, Z, Col(Rp, 5));
+        End;
+        OLine(3, 6, 18, 4, 5, 12, 1, Col(R_GRAY, 5)); OLine(3, 10, 18, 4, 11, 12, 1, Col(R_GRAY, 5));
+        OLine(29, 6, 18, 28, 5, 12, 1, Col(R_GRAY, 5)); OLine(29, 10, 18, 28, 11, 12, 1, Col(R_GRAY, 5));
+      End;
+    OB_PALM :
+      Begin
+        { palmier : stipe annele un peu penche, palmes, noix de coco }
+        For I := 0 To 7 Do OCyl(8 + I Div 3, 8, 2 - I Div 5, I * 4, I * 4 + 4, R_WOOD, 4 + (I And 1));
+        For K := 0 To 7 Do
+        Begin
+          A := K * 128 + 30;
+          X := 10 + (5 * ICos(A)) Div 16384; Y := 8 + (5 * ISin(A)) Div 16384;
+          OLine(10, 8, 32, X, Y, 35, 2, Col(R_FOLI, 4 + (K And 1)));
+          OLine(X, Y, 35, 10 + (11 * ICos(A + 20)) Div 16384, 8 + (11 * ISin(A + 20)) Div 16384, 27, 2, Col(R_FOLI, 3 + (K And 1)));
+        End;
+        OBall(9, 8, 30, 1, R_WOODD, 3); OBall(11, 9, 30, 1, R_WOODD, 3); OBall(10, 7, 30, 1, R_WOODD, 4);
+      End;
+    OB_BAMBOO :
+      For K := 0 To 5 Do
+      Begin
+        { bosquet de bambous : tiges a noeuds, feuillage en touffes }
+        X := 3 + (K * 5) Mod 11; Y := 3 + (K * 7) Mod 10; Z := 28 + (K * 13) Mod 12;
+        For I := 0 To Z Div 8 - 1 Do
+        Begin
+          OCyl(X, Y, 1, I * 8, I * 8 + 7, R_GREEN, 5 + (K And 1));
+          OCyl(X, Y, 1, I * 8 + 7, I * 8 + 8, R_GREEN, 2);
+        End;
+        OBall(X + 1, Y, Z, 3, R_FOLI, 5); OBall(X - 1, Y + 1, Z - 5, 2, R_FOLI, 4);
+      End;
+    OB_CHERRY :
+      Begin
+        { cerisier : fleurs roses au printemps, vert l'ete, roux l'automne,
+          branches nues l'hiver }
+        OCyl(8, 8, 2, 0, 16, R_WOODD, 3);
+        OLine(8, 8, 14, 3, 6, 24, 2, Col(R_WOODD, 3)); OLine(8, 8, 15, 13, 10, 23, 2, Col(R_WOODD, 4));
+        OLine(8, 8, 16, 9, 6, 29, 1, Col(R_WOODD, 3));
+        Case SeasonK Of
+          SE_SPR : Rp := R_PINK;
+          SE_SUM : Rp := R_FOLI;
+          SE_AUT : Rp := R_ORANGE;
+        Else Rp := -1;
+        End;
+        If Rp >= 0 Then
+        Begin
+          OBall(3, 6, 25, 6, Rp, 5); OBall(13, 10, 24, 6, Rp, 5); OBall(6, 11, 22, 5, Rp, 4);
+          OBall(8, 7, 30, 7, Rp, 6);
+          If SeasonK = SE_SPR Then
+          Begin
+            OBall(5, 4, 33, 2, R_WHITE, 7); OBall(12, 11, 29, 2, R_WHITE, 7);
+            ODisc(13, 3, 1, 0, Col(R_PINK, 7)); ODisc(3, 13, 1, 0, Col(R_PINK, 7)); ODisc(14, 14, 1, 0, Col(R_PINK, 6));
+          End
+          Else If SeasonK = SE_AUT Then Begin OBall(10, 5, 27, 4, R_RED, 5); ODisc(13, 13, 2, 0, Col(R_ORANGE, 5)); End;
+        End
+        Else
+        Begin
+          OLine(3, 6, 24, 1, 4, 28, 1, Col(R_WOODD, 4)); OLine(13, 10, 23, 15, 13, 27, 1, Col(R_WOODD, 4));
+          OBall(3, 6, 25, 1, R_WHITE, 7); OBall(13, 10, 24, 1, R_WHITE, 7); OBall(9, 6, 29, 1, R_WHITE, 7);
+        End;
+      End;
+    OB_LANTERN :
+      Begin
+        { lanterne de pierre : socle, fut, chambre de lumiere, toit pyramidal }
+        OBoxT(5, 5, 0, 11, 11, 2, TX_STONE, R_GRAY);
+        OCyl(8, 8, 1, 2, 10, R_GRAY, 4);
+        OBoxS(5, 5, 10, 11, 11, 12, R_GRAY, 5);
+        OBoxS(6, 6, 12, 10, 10, 17, R_GRAY, 4);
+        If FaceVis(1) Then OPanY(7, 9, 13, 16, 10, 1, Col(R_GOLD, 6));
+        If FaceVis(0) Then OPanX(7, 9, 13, 16, 10, 0, Col(R_GOLD, 6));
+        OPoly(3, 4, 12, 17, 12, 12, 17, 8, 8, 21, 0, 0, 0, SlopeC(R_GRAY, 5, 1));
+        OPoly(3, 12, 4, 17, 12, 12, 17, 8, 8, 21, 0, 0, 0, SlopeC(R_GRAY, 5, 0));
+        OPoly(3, 4, 4, 17, 12, 4, 17, 8, 8, 21, 0, 0, 0, SlopeC(R_GRAY, 5, 3));
+        OPoly(3, 4, 4, 17, 4, 12, 17, 8, 8, 21, 0, 0, 0, SlopeC(R_GRAY, 5, 2));
+        OBall(8, 8, 22, 1, R_GRAY, 5);
+      End;
+    OB_SOUVSHOP :
+      Begin
+        { boutique de souvenirs : comptoir, cartes postales, auvent raye }
+        OBoxT(1, 1, 0, 31, 3, 28, TX_WOODG, R_WOODD);
+        OBoxT(1, 8, 0, 31, 14, 12, TX_WOODG, R_WOOD);
+        If FaceVis(1) Then
+          For K := 0 To 5 Do OPanY(3 + K * 5, 6 + K * 5, 15, 20, 3, 1, Col(ClothR[(K * 3) Mod 8], 6));
+        For K := 0 To 6 Do OBall(4 + K * 4, 11, 13, 1, ClothR[K], 6);
+        OBoxS(1, 14, 0, 2, 15, 24, R_WOODD, 3); OBoxS(30, 14, 0, 31, 15, 24, R_WOODD, 3);
+        For I := 0 To 7 Do
+        Begin
+          If (I And 1) = 0 Then Rp := R_RED Else Rp := R_WHITE;
+          OPoly(4, I * 4, 1, 30, I * 4 + 4, 1, 30, I * 4 + 4, 16, 24, I * 4, 16, 24, Col(Rp, 6));
+        End;
+      End;
+    OB_TOTEM :
+      Begin
+        { totem sculpte rapporte du camping }
+        OBoxT(5, 5, 0, 11, 11, 8, TX_WOODG, R_WOOD);
+        OBoxS(5, 5, 8, 11, 11, 16, R_RED, 4);
+        OBoxT(5, 5, 16, 11, 11, 24, TX_WOODG, R_WOOD);
+        OBoxS(2, 7, 20, 14, 9, 22, R_BLUE, 5);
+        If FaceVis(1) Then
+          For K := 0 To 2 Do
+          Begin
+            OPanY(6, 7, 4 + K * 8, 6 + K * 8, 11, 1, Col(R_BLACK, 2));
+            OPanY(9, 10, 4 + K * 8, 6 + K * 8, 11, 1, Col(R_BLACK, 2));
+            OPanY(7, 9, 2 + K * 8, 3 + K * 8, 11, 1, Col(R_WHITE, 7));
+          End;
+        OBall(8, 8, 25, 2, R_GOLD, 6);
+      End;
+    OB_SHELL :
+      Begin
+        { coquillage geant sur son socle }
+        OBoxS(4, 5, 0, 12, 11, 3, R_WOODD, 3);
+        For K := 0 To 5 Do
+        Begin
+          A := 64 + K * 64;
+          OPoly(3, 8, 8, 4, 8 + (7 * ICos(A)) Div 16384, 8, 4 + (7 * ISin(A)) Div 16384,
+                8 + (7 * ICos(A + 64)) Div 16384, 8, 4 + (7 * ISin(A + 64)) Div 16384, 0, 0, 0, Col(R_PINK, 5 + (K And 1)));
+        End;
+        OBall(8, 8, 4, 1, R_PINK, 4);
+      End;
+    OB_PLANTERN :
+      Begin
+        { lanterne de papier rouge a une potence (s'allume la nuit) }
+        OBoxS(5, 5, 0, 11, 11, 2, R_GRAY, 4);
+        OBoxS(7, 7, 2, 9, 9, 26, R_WOODD, 3);
+        OBoxS(7, 7, 26, 14, 9, 27, R_WOODD, 3);
+        OLine(13, 8, 26, 13, 8, 23, 1, Col(R_BLACK, 3));
+        OBall(13, 8, 19, 4, R_RED, 5);
+        OBoxS(12, 7, 22, 14, 9, 23, R_GOLD, 5); OBoxS(12, 7, 15, 14, 9, 16, R_GOLD, 5);
+      End;
+    OB_TRAVEL :
+      Begin
+        { agence de voyages : comptoir, globe, depliants, affiche de plage }
+        OBoxS(2, 1, 0, 14, 2, 28, R_WHITE, 6);
+        If FaceVis(1) Then
+        Begin
+          OPanY(3, 13, 14, 27, 2, 1, Col(R_CYAN, 6));
+          OPanY(3, 13, 14, 18, 2, 1, Col(R_SAND, 6));
+          OPanY(9, 10, 17, 24, 2, 1, Col(R_WOOD, 4)); OPanY(7, 12, 23, 25, 2, 1, Col(R_FOLI, 4));
+          OPanY(4, 6, 23, 25, 2, 1, Col(R_GOLD, 7));
+        End;
+        OBoxS(1, 5, 0, 15, 14, 11, R_BLUE, 4);
+        OBoxS(0, 4, 11, 16, 15, 12, R_WHITE, 7);
+        OCyl(5, 9, 1, 12, 14, R_GOLD, 5);
+        OBall(5, 9, 17, 3, R_WATER, 5); OBall(4, 10, 18, 1, R_GREEN, 4); OBall(6, 8, 16, 1, R_GREEN, 5);
+        OBoxS(9, 7, 12, 13, 11, 13, R_GOLD, 6); OBoxS(10, 8, 13, 14, 12, 14, R_PINK, 6);
+      End;
+    OB_BUFFET :
+      Begin
+        { buffet de l'hotel : nappe, chauffe-plats, fruits }
+        OBoxS(0, 3, 0, 32, 14, 12, R_WHITE, 7);
+        For K := 0 To 3 Do
+        Begin
+          OBoxS(2 + K * 7, 5, 12, 7 + K * 7, 12, 14, R_STEEL, 6);
+          Case K Of 0 : Rp := R_GOLD; 1 : Rp := R_RED; 2 : Rp := R_FOLI; Else Rp := R_ORANGE; End;
+          OTop(3 + K * 7, 6, 6 + K * 7, 11, 14, Col(Rp, 5));
+        End;
+        OBall(30, 7, 13, 1, R_ORANGE, 5); OBall(30, 10, 13, 1, R_RED, 5); OBall(30, 8, 15, 1, R_GOLD, 6);
+      End;
+    OB_TAXI :
+      Begin
+        { station de taxi : panneau jaune a damier, banc d'attente }
+        OBoxS(2, 2, 0, 30, 14, 1, R_GRAY, 5);
+        OLine(4, 8, 1, 4, 8, 30, 1, Col(R_STEEL, 5));
+        OBoxS(1, 7, 28, 9, 9, 34, R_GOLD, 6);
+        If FaceVis(1) Then
+          For K := 0 To 3 Do
+          Begin
+            OPanY(2 + K * 2, 3 + K * 2, 28, 29, 9, 1, Col(R_BLACK, 2));
+            OPanY(2 + K * 2, 3 + K * 2, 31, 33, 9, 1, Col(R_BLACK, 2 + (K And 1) * 4));
+          End;
+        Legs4(13, 7, 27, 10, 6, 1, R_STEEL, 4);
+        OBoxT(12, 6, 6, 28, 11, 7, TX_WOODG, R_WOOD);
+        OBoxT(12, 5, 7, 28, 6, 13, TX_WOODG, R_WOOD);
+      End;
+    OB_ZEN :
+      Begin
+        { jardin zen : gravier ratisse, pierres, mousse }
+        OBoxT(0, 0, 0, 32, 1, 2, TX_WOODG, R_WOODD); OBoxT(0, 31, 0, 32, 32, 2, TX_WOODG, R_WOODD);
+        OBoxT(0, 1, 0, 1, 31, 2, TX_WOODG, R_WOODD); OBoxT(31, 1, 0, 32, 31, 2, TX_WOODG, R_WOODD);
+        OTop(1, 1, 31, 31, 1, Col(R_WHITE, 5));
+        For I := 0 To 9 Do OTop(2, 3 + I * 3, 30, 4 + I * 3, 1, Col(R_GRAY, 6));
+        ODisc(10, 12, 6, 1, Col(R_WHITE, 5)); ODisc(10, 12, 5, 1, Col(R_GRAY, 6)); ODisc(10, 12, 4, 1, Col(R_WHITE, 5));
+        ODisc(22, 21, 5, 1, Col(R_FOLI, 4));
+        OBall(10, 12, 2, 3, R_GRAY, 3); OBall(22, 21, 2, 3, R_GRAY, 4); OBall(20, 9, 1, 2, R_GRAY, 3);
+      End;
+    OB_TEA :
+      Begin
+        { salon de the : tatami, table basse, theiere de fonte, coussins }
+        OBoxS(1, 1, 0, 31, 15, 1, R_SAND, 5);
+        OTop(1, 1, 31, 2, 1, Col(R_BLACK, 3)); OTop(1, 14, 31, 15, 1, Col(R_BLACK, 3));
+        Legs4(9, 4, 23, 12, 5, 1, R_WOODD, 3);
+        OBoxT(8, 3, 5, 24, 13, 6, TX_WOODG, R_WOODD);
+        OBall(16, 8, 8, 2, R_BLACK, 3); OLine(18, 8, 8, 20, 8, 10, 1, Col(R_BLACK, 3));
+        OLine(14, 8, 10, 18, 8, 10, 1, Col(R_BLACK, 4));
+        OCyl(12, 7, 1, 6, 7, R_WHITE, 7); OCyl(20, 10, 1, 6, 7, R_WHITE, 7);
+        OBoxS(3, 6, 1, 7, 10, 2, R_RED, 4); OBoxS(25, 6, 1, 29, 10, 2, R_RED, 4);
+      End;
+    OB_TORII :
+      Begin
+        { portique rouge : deux piliers, traverses, linteau noir releve }
+        OCyl(5, 8, 2, 0, 34, R_RED, 5); OCyl(27, 8, 2, 0, 34, R_RED, 5);
+        OCyl(5, 8, 2, 0, 3, R_BLACK, 3); OCyl(27, 8, 2, 0, 3, R_BLACK, 3);
+        OBoxS(1, 7, 27, 31, 9, 29, R_RED, 5);
+        OBoxS(15, 7, 29, 17, 9, 34, R_RED, 4);
+        OBoxS(0, 6, 34, 32, 10, 36, R_RED, 5);
+        OBoxS(-1, 5, 36, 33, 11, 38, R_BLACK, 3);
+        OBoxS(-2, 5, 37, 0, 11, 39, R_BLACK, 3); OBoxS(32, 5, 37, 34, 11, 39, R_BLACK, 3);
+      End;
   End;
 End;
 
@@ -11504,7 +13944,9 @@ Begin
     If (I >= 0) And (I < NTL) And (OccT[I] <> 0) Then Zs := SurfZ(Lot[L].Obj[OccT[I] - 1].T);
     V := Zs;
   End;
+  ObjV0 := Lot[L].Obj[O].V;
   DrawObjT(T, Lot[L].Obj[O].R, V, Lot[L].Obj[O].Spare, Lot[L].Obj[O].St);
+  ObjV0 := 0;
   ZBits := 0;
 End;
 
@@ -11532,6 +13974,7 @@ Var
   QBg : PBA;                 { canevas du quartier }
   QZ : PWA;
   QW, QH, QOX, QOY, QReady, QHover : LongInt;
+  QSeason : LongInt;             { saison du canevas du quartier (phase 3) }
 
 { hauteur de plus pour un etage (q) : canevas et rectangles sales }
 Function UpHt : LongInt;
@@ -11609,6 +14052,19 @@ Begin
           { vitre et croisillons }
           Th := 1;
           Seg(8, QT - 8, 56, MinI(Z2, 120), TX_SOLID, R_GLASS, Col(R_GLASS, 5));
+          If SeasonK = 1 Then
+          Begin
+            { givre aux coins de la vitre (hiver) }
+            Th := 2;
+            Seg(8, QT - 8, 56, 60, TX_SOLID, R_WHITE, Col(R_WHITE, 7));
+            Seg(8, 16, 60, 68, TX_SOLID, R_WHITE, Col(R_WHITE, 6)); Seg(8, 12, 68, 76, TX_SOLID, R_WHITE, Col(R_WHITE, 6));
+            Seg(QT - 14, QT - 8, 60, 66, TX_SOLID, R_WHITE, Col(R_WHITE, 6));
+            If Z2 >= 120 Then
+            Begin
+              Seg(8, 14, 114, 120, TX_SOLID, R_WHITE, Col(R_WHITE, 6));
+              Seg(QT - 18, QT - 8, 116, 120, TX_SOLID, R_WHITE, Col(R_WHITE, 7)); Seg(QT - 12, QT - 8, 108, 116, TX_SOLID, R_WHITE, Col(R_WHITE, 6));
+            End;
+          End;
           Th := 2;
           Seg(30, 34, 56, MinI(Z2, 120), TX_SOLID, R_WHITE, Col(R_WHITE, 7));
           If Z2 > 88 Then Seg(8, QT - 8, 86, 90, TX_SOLID, R_WHITE, Col(R_WHITE, 7));
@@ -11663,13 +14119,15 @@ End;
 
 { sol de la marge et de la rue (en dehors du terrain) }
 Procedure DrawStreet;
-Var X, K : LongInt;
+Var X, K, Mt, Mr : LongInt;
 Begin
   ZBits := 0;
-  { herbe autour }
-  GroundQuad(-MARG * QT, -MARG * QT, 0, (LH + MARG) * QT, TX_GRASS, R_GRASS);
-  GroundQuad(LW * QT, -MARG * QT, (LW + MARG) * QT, (LH + MARG) * QT, TX_GRASS, R_GRASS);
-  GroundQuad(0, -MARG * QT, LW * QT, 0, TX_GRASS, R_GRASS);
+  { herbe autour ; la mer autour de l'ile aux Palmes (terrain 13) }
+  Mt := TX_GRASS; Mr := R_GRASS;
+  If CurLot = 13 Then Begin Mt := TX_WATER; Mr := R_WATER; End;
+  GroundQuad(-MARG * QT, -MARG * QT, 0, (LH + MARG) * QT, Mt, Mr);
+  GroundQuad(LW * QT, -MARG * QT, (LW + MARG) * QT, (LH + MARG) * QT, Mt, Mr);
+  GroundQuad(0, -MARG * QT, LW * QT, 0, Mt, Mr);
   { trottoir, bordure, chaussee, ligne }
   GroundQuad(0, LH * QT, LW * QT, LH * QT + 48, TX_CONCRETE, R_GRAY);
   TexRamp := R_GRAY; TexCol := Col(R_GRAY, 5);
@@ -11921,12 +14379,13 @@ End;
 
 { rendu de tout le quartier (une fois) }
 Procedure RenderQuartier;
-Var L, X, Y, I, F, Nx, Ny, T, W, H, K, Pa, Pb, Ia, Ib, SvSc, SvRot, Ex, Ey, Lv : LongInt;
+Var L, X, Y, I, F, Nx, Ny, T, W, H, K, Pa, Pb, Ia, Ib, SvSc, SvRot, Ex, Ey, Lv, SvSeason : LongInt;
 Begin
   If QBg = Nil Then Exit;
   Lv := CurLv;
   SwLevel(0);
   SvSc := Sc; SvRot := CamRot;
+  SvSeason := SeasonK; SeasonK := SeasonOf(Day); QSeason := SeasonK;
   Sc := 72; CamRot := 0; RotC := 0;
   QW := MinI(MaxVW, ((NBW + NBH) * QT * Sc) Div 1024 + 24);
   QH := MinI(MaxVH, ((NBW + NBH) * QT * Sc) Div 2048 + 60);
@@ -11951,7 +14410,7 @@ Begin
     ZBoxW(K * 2 * QT + 8, 25 * QT - 4, 0, K * 2 * QT + 56, 25 * QT + 4, 0, TX_SOLID, TX_SOLID);
   End;
   GroundQuad(80 * QT, 40 * QT, 88 * QT, 50 * QT, TX_WATER, R_WATER);
-  For L := 0 To NLOT - 1 Do
+  For L := 0 To NLOTQ - 1 Do
   Begin
     FindRooms(L);
     BuildOcc(L);
@@ -12032,13 +14491,14 @@ Begin
     If (Y >= 21) And (Y <= 29) Then Continue;
     If (X >= 80) And (Y >= 39) Then Continue;
     I := -1;
-    For L := 0 To NLOT - 1 Do
+    For L := 0 To NLOTQ - 1 Do
       If (X >= LotNX[L]) And (X < LotNX[L] + LW) And (Y >= LotNY[L]) And (Y < LotNY[L] + LH) Then I := L;
     If I >= 0 Then Continue;
     ObjSet(X, Y, 0, 1, 1);
     If (K And 1) = 0 Then DrawObjT(OB_TREE, 0, 0, 0, 0) Else DrawObjT(OB_PINE, 0, 0, 0, 0);
   End;
   Sc := SvSc; CamRot := SvRot; QReady := 1;
+  SeasonK := SvSeason;
   { on redonne l'ecran comme cible (sinon le titre s'ecrirait dans le
     canevas du quartier) }
   Target(Scr, ScrW, ScrH, 1); NoClip;
@@ -12070,6 +14530,8 @@ Const
   AC_NONE = 0; AC_CAP = 1; AC_GLASS = 2; AC_BEARD = 3; AC_HAT = 4; AC_TOQUE = 5;
   { uniformes des personnages de service (phase 2b) }
   UN_FIRE = 39; UN_MAID = 40; UN_GARDEN = 41; UN_REPAIR = 42; UN_BAILIFF = 43; UN_ROBE = 44;
+  { phase 3 : Pere Noel, costumes d'Halloween, animal de compagnie (modele a part) }
+  UN_SANTA = 45; UN_WITCH = 46; UN_DRAGON = 47; UN_KNIGHT = 48; UN_PRINCESS = 49; UN_PET = 60;
 
 Procedure LookOf(P : LongInt; Var Lk : TLook);
 Begin
@@ -12396,6 +14858,24 @@ Begin
     IX_MOURN : IxIcon := IC_GRAVE;
     IX_MOVEIN : IxIcon := IC_HOUSE;
     IX_BREAKUP, IX_DIVORCE : IxIcon := IC_ANGRY;
+    { phase 3 }
+    IX_OPENGIFT, IX_BUYSOUV : IxIcon := IC_GIFT;
+    IX_XSTORY, IX_LISTEN, IX_CALVIEW : IxIcon := IC_BOOK;
+    IX_COSTUME, IX_UNCOST : IxIcon := IC_MIRROR;
+    IX_TRICK : IxIcon := IC_HOUSE;
+    IX_FEAST : IxIcon := IC_CHEF;
+    IX_FEASTEAT, IX_MARSH, IX_BUFFET : IxIcon := IC_FOOD;
+    IX_TOAST, IX_TEA : IxIcon := IC_CUP;
+    IX_FIREON, IX_FIREOFF, IX_WARM : IxIcon := IC_FIRE;
+    IX_SLIDE, IX_SAND, IX_PPLAY : IxIcon := IC_BALL;
+    IX_DIVE, IX_PWASH : IxIcon := IC_SHOWER;
+    IX_FILLBOWL, IX_PWALK : IxIcon := IC_DOG;
+    IX_FILLHOLE : IxIcon := IC_WRENCH;
+    IX_GHOSTST : IxIcon := IC_SKULL;
+    IX_HIKE, IX_SUNBATHE : IxIcon := IC_SUN;
+    IX_HAMMOCK : IxIcon := IC_BED;
+    IX_VACATION : IxIcon := IC_BUS;
+    IX_PPET : IxIcon := IC_HEART;
   Else
     IxIcon := IC_SOCIAL;
   End;
@@ -12552,8 +15032,13 @@ Begin
     UN_REPAIR : Begin Tc := R_STEEL; Bc := R_STEEL; End;
     UN_BAILIFF : Begin Tc := R_GRAY; Bc := R_GRAY; End;
     UN_ROBE : Begin Tc := R_BLACK; Bc := R_BLACK; End;
+    UN_SANTA : Begin Tc := R_RED; Bc := R_RED; End;
+    UN_WITCH : Begin Tc := R_PURPLE; Bc := R_BLACK; End;
+    UN_DRAGON : Begin Tc := R_GREEN; Bc := R_GREEN; End;
+    UN_KNIGHT : Begin Tc := R_STEEL; Bc := R_STEEL; End;
+    UN_PRINCESS : Begin Tc := R_PINK; Bc := R_PINK; End;
   End;
-  Dress := (Lk.TopS = 2) Or (Lk.Uni = UN_MAID) Or (Lk.Uni = UN_ROBE);
+  Dress := (Lk.TopS = 2) Or (Lk.Uni = UN_MAID) Or (Lk.Uni = UN_ROBE) Or (Lk.Uni = UN_WITCH) Or (Lk.Uni = UN_PRINCESS);
   Shoe := Col(R_BLACK, 2);
   { proportions : la tete est plus grosse chez les enfants }
   H := PP(30);
@@ -12781,7 +15266,8 @@ Const
   CL_NONE = 0; CL_PLANE = 1; CL_OR = 2; CL_AND = 3; CL_HAIR = 4; CL_BEARD = 5;
   M_SKIN = 1; M_LIP = 2; M_EYE = 3; M_HAIR = 4; M_TOP = 5; M_BOT = 6; M_SHOE = 7; M_SOLE = 8; M_WHITE = 9;
   M_TIE = 10; M_BELT = 11; M_FRAME = 12; M_HAT = 13; M_BEARD = 14; M_GOLD = 15; M_BLANKET = 16;
-  NMAT = 17;
+  M_FUR = 17; M_FUR2 = 18; M_NOSE = 19; M_PEYE = 20; M_PINK = 21;     { animaux (phase 3) }
+  NMAT = 22;
   { roles des pieces (pour les textures) }
   RO_NONE = 0; RO_TORSO = 1; RO_NECK = 2; RO_ARM = 3; RO_LEG = 4; RO_HAND = 5; RO_HEAD = 6; RO_LIDU = 7;
   RO_LIDL = 8; RO_EYE = 9; RO_HAIRT = 10; RO_HAIRL = 11; RO_CURL = 12; RO_MUST = 13; RO_SKIRT = 14;
@@ -13532,6 +16018,280 @@ Begin
   End;
 End;
 
+{ ---- pelage et yeux des animaux de compagnie (phase 3) ----
+  Le modele (RPetModel, plus loin) range ici ses reperes : le tronc (milieu,
+  axe vers l'avant, vers le haut, rayon, demi-longueur), la tete (centre,
+  tangage, unite), les yeux et la truffe, et la region de chaque piece
+  (tronc, cou, poitrail, patte, coussinet, tete, museau, oreille, queue,
+  bout de la queue). La robe est peinte d'apres ces reperes : deux couleurs
+  et un motif (uni, bicolore, tachete, tigre, a pointes, selle, tricolore,
+  masque), puis le poil (meches allongees dans le sens du poil, reflets
+  anisotropes comme les cheveux, boucles du caniche). }
+Const
+  QR_BODY = 0; QR_LEG = 1; QR_HEAD = 2; QR_EAR = 3; QR_TAIL = 4; QR_MUZ = 5; QR_PAW = 6; QR_CHEST = 7;
+  QR_INEAR = 8; QR_TIP = 9; QR_NECK = 10;
+  QT_UNI = 0; QT_BI = 1; QT_SPOT = 2; QT_TABBY = 3; QT_POINT = 4; QT_SADDLE = 5; QT_TRI = 6; QT_MASK = 7;
+  FurRGB : Array[0..9] Of LongInt = ($1E1C1E, $3A261A, $5E3A24, $B4642C, $D4A458, $E8D8B4, $F2F0EA, $84868A,
+    $7C8A98, $BC8C58);
+  PEyeRGB : Array[0..3] Of LongInt = ($5A3418, $C48C26, $7CA244, $5C9CDC);
+
+Var
+  QpCat, QpBr, QpPat, QpC1, QpC2, QpSeed, QpAge, QpFur, QpEyeC, QpPose : LongInt;
+  QpMx, QpMy, QpMz, QpAy, QpAz, QpTr, QpTl : LongInt;        { tronc }
+  QpHx, QpHy, QpHz, QpHc, QpHs, QpHk : LongInt;              { tete : centre, cos/sin du tangage, unite (pour mille) }
+  QpEx, QpEy, QpEz, QpEr : LongInt;                          { oeil (X > 0), dans le repere de la tete }
+  QpNy, QpNz, QpLip : LongInt;                               { truffe et ligne de la levre (repere de la tete) }
+  QpTop, QpLen, QpHt : LongInt;
+  QpRg : Array[0..NPRM - 1] Of Byte;
+
+{ point du monde -> repere de la tete (unites du modele avant echelle) }
+Procedure QpLocal(X, Y, Z : LongInt; Var Lx, Ly, Lz : LongInt);
+Var Dy, Dz : LongInt;
+Begin
+  Dy := Y - QpHy; Dz := Z - QpHz;
+  Lx := ((X - QpHx) * 1000) Div MaxI(1, QpHk);
+  Ly := (((Dy * QpHc + Dz * QpHs) Div 1024) * 1000) Div MaxI(1, QpHk);
+  Lz := (((-Dy * QpHs + Dz * QpHc) Div 1024) * 1000) Div MaxI(1, QpHk);
+End;
+
+{ masque du blanc (0..256) des robes bicolores : museau et liste, poitrail,
+  ventre, bas des pattes, bout de la queue }
+Function QpWhite(Rg, Uf, Af, Lx, Ly, Lz, Y, N : LongInt) : LongInt;
+Var W : LongInt;
+Begin
+  W := 0;
+  Case Rg Of
+    QR_MUZ : W := 256;
+    QR_PAW, QR_TIP : W := 256;
+    QR_HEAD :
+      Begin
+        If QpCat <> 0 Then
+        Begin
+          { chat : bas du visage et menton }
+          If Ly < -40 + (N - 128) Div 3 Then W := 256;
+        End
+        Else If (AbsI(Lx) < 45 + (Ly + 200) Div 8) And (Lz > 120) Then W := 256;   { liste }
+      End;
+    QR_CHEST : W := 256;
+    QR_NECK : If (Uf < 150 + (N - 128) * 2) Then W := 256;
+    QR_LEG : If Y < (QpTr * 9) Div 10 + (N - 128) * 2 Then W := 256;
+    QR_BODY :
+      Begin
+        If Uf < -420 + (N - 128) * 3 Then W := 256;
+        If (Af > 560 + (N - 128) * 2) And (Uf < 320) Then W := 256;
+      End;
+  End;
+  QpWhite := W;
+End;
+
+Procedure QpCoat(X, Y, Z, Mt, Rg : LongInt; Var Nx, Ny, Nz : LongInt);
+Var C1, C2, C, Uf, Af, Dy, Dz, Lx, Ly, Lz, N1, N2, N3, W, A, Ph, D, Sx : LongInt;
+Begin
+  C1 := FurRGB[QpC1]; C2 := FurRGB[QpC2];
+  If Mt = M_FUR2 Then C1 := C2;
+  Dy := Y - QpMy; Dz := Z - QpMz;
+  Uf := (((Dy * QpAz - Dz * QpAy) Div 1024) * 1024) Div MaxI(1, QpTr);
+  Af := (((Dy * QpAy + Dz * QpAz) Div 1024) * 1024) Div MaxI(1, QpTl);
+  QpLocal(X, Y, Z, Lx, Ly, Lz);
+  N1 := RNz(X * 2 + QpSeed * 73, Y * 2, Z * 2);
+  C := C1;
+  Case QpPat Of
+    QT_UNI :
+      If (Rg = QR_BODY) And (Uf < -500) Then C := Mix(C1, $FFF6E8, MinI(60, (-500 - Uf) Div 6), 256);
+    QT_BI :
+      Begin
+        W := QpWhite(Rg, Uf, Af, Lx, Ly, Lz, Y, N1);
+        If W > 0 Then C := Mix(C1, C2, W, 256);
+      End;
+    QT_SPOT :
+      Begin
+        N2 := RNz(X * 4 + QpSeed * 51, Y * 4, Z * 4);
+        If QpCat <> 0 Then
+        Begin
+          { rosettes : un bord sombre, un coeur roux }
+          If N2 > 176 Then C := Mix(C1, C2, 110, 256)
+          Else If N2 > 156 Then C := Mix(C1, C2, MinI(256, (N2 - 156) * 26), 256);
+          If (Rg = QR_BODY) And (Uf < -450) Then C := Mix(C, $F4ECDC, 120, 256);
+        End
+        Else
+        Begin
+          W := QpWhite(Rg, Uf, Af, Lx, Ly, Lz, Y, N1);
+          If (Rg = QR_BODY) Or (Rg = QR_NECK) Or (Rg = QR_HEAD) Or (Rg = QR_EAR) Then
+          Begin
+            If N2 > 160 Then C := Mix(C1, C2, MinI(256, (N2 - 160) * 20), 256);
+          End;
+          If (W > 0) And (QpC2 = 6) Then C := Mix(C, $F2F0EA, W Div 2, 256);
+        End;
+      End;
+    QT_TABBY :
+      Begin
+        N2 := RNz(X * 3 + QpSeed * 37, Y * 3, Z * 3);
+        Ph := 0;
+        Case Rg Of
+          QR_BODY, QR_NECK, QR_CHEST : Ph := (((Dy * QpAy + Dz * QpAz) Div 1024) * 1024) Div MaxI(1, QpTr Div 3) + (N2 - 128) * 4;
+          QR_LEG, QR_PAW : Ph := (Y * 1024) Div MaxI(1, QpTr Div 3) + (N2 - 128) * 2;
+          QR_TAIL, QR_TIP : Ph := ((Y + Z) * 1024) Div MaxI(1, QpTr Div 3);
+          QR_HEAD : If Ly > 60 Then Ph := Lx * 9 + (N2 - 128) * 3 Else Ph := 300;
+        Else
+          Ph := 300;
+        End;
+        A := ISin(Ph And 1023);
+        If A > 6000 Then C := Mix(C1, C2, MinI(220, (A - 6000) Div 40), 256);
+        If ((Rg = QR_BODY) And (Uf < -500)) Or (Rg = QR_MUZ) Then C := Mix(C, $EEE2CC, 110, 256);
+      End;
+    QT_POINT :
+      Begin
+        A := 0;
+        Case Rg Of
+          QR_EAR, QR_MUZ, QR_TIP, QR_PAW : A := 240;
+          QR_TAIL : A := 200;
+          QR_LEG : A := Clamp(((QpTr * 2 - Y) * 256) Div MaxI(1, QpTr * 2), 0, 230);
+          QR_HEAD : If Lz > 80 Then A := Clamp((Lz - 80) * 2 - MaxI(0, Ly - 80) * 2, 0, 230);
+          QR_BODY : A := 40;
+        End;
+        C := Mix(C1, C2, A, 256);
+      End;
+    QT_SADDLE :
+      Begin
+        { C1 : selle sombre ; C2 : feu (pattes, joues, poitrail) }
+        A := 0;
+        Case Rg Of
+          QR_BODY : If (Uf > -250 + (N1 - 128) * 3) And (Af < 760) Then A := 256;
+          QR_NECK : If Uf > 0 Then A := 256;
+          QR_TAIL, QR_TIP, QR_EAR : A := 256;
+          QR_HEAD :
+            If (Ly > 40) And Not ((AbsI(AbsI(Lx) - 110) < 40) And (AbsI(Ly - 150) < 30)) Then A := 256
+            Else If (QpBr = 1) And (Lz > 150) Then A := 256;
+          QR_MUZ : If QpBr = 1 Then A := 256;
+        End;
+        C := Mix(C2, C1, A, 256);
+      End;
+    QT_TRI :
+      Begin
+        If QpCat <> 0 Then
+        Begin
+          { chat tricolore : fond blanc, plaques rousses et noires }
+          N2 := RNz(X * 2 + QpSeed * 91, Y * 2, Z * 2 + 300);
+          N3 := RNz(X * 2 + 999, Y * 2 + QpSeed * 13, Z * 2);
+          C := C2;
+          If (Rg <> QR_MUZ) And (Rg <> QR_PAW) And Not ((Rg = QR_BODY) And (Uf < -350)) Then
+          Begin
+            If N2 > 140 Then C := Mix(C2, C1, MinI(256, (N2 - 140) * 16), 256);
+            If N3 > 150 Then C := Mix(C, $221E20, MinI(256, (N3 - 150) * 16), 256);
+          End;
+        End
+        Else
+        Begin
+          W := QpWhite(Rg, Uf, Af, Lx, Ly, Lz, Y, N1);
+          If (Rg = QR_BODY) And (Uf > -150 + (N1 - 128) * 2) And (Af < 650) And (Af > -900) Then C := $201C1C;
+          If W > 0 Then C := Mix(C, C2, W, 256);
+        End;
+      End;
+    QT_MASK :
+      Begin
+        { masque : dessus de la couleur 1, dessous, pattes et visage blancs }
+        A := 256;
+        Case Rg Of
+          QR_BODY : If Uf < -100 + (N1 - 128) * 3 Then A := 0;
+          QR_NECK, QR_CHEST : If (Uf < 250) Or (Rg = QR_CHEST) Then A := 0;
+          QR_LEG, QR_PAW, QR_MUZ, QR_INEAR : A := 0;
+          QR_TAIL : If Y < QpMy Then A := 60;
+          QR_TIP : A := 0;
+          QR_HEAD :
+            Begin
+              { lunettes autour des yeux, joues et menton blancs }
+              D := (AbsI(Lx) - QpEx) * (AbsI(Lx) - QpEx) + (Ly - QpEy) * (Ly - QpEy);
+              If (D < 150 * 150) Or (Ly < -20) Then A := 0;
+              If (AbsI(Lx) < 30) And (Ly > 0) And (Lz > 150) Then A := 256;
+            End;
+        End;
+        C := Mix(C2, C1, A, 256);
+      End;
+  End;
+  If Rg = QR_INEAR Then
+  Begin
+    If QpCat <> 0 Then C := $D8A098 Else C := Mix(C, $E8D0C0, 120, 256);
+  End;
+  TxR := (C Shr 16) And 255; TxG := (C Shr 8) And 255; TxB := C And 255;
+  { vieil animal : museau et sourcils grisonnants }
+  If (QpAge = 2) And ((Rg = QR_MUZ) Or ((Rg = QR_HEAD) And (Lz > 150))) Then TMix(200, 198, 192, 100 + (N1 - 128) Div 2);
+  { contour des yeux et ligne des levres }
+  If (Rg = QR_HEAD) Or (Rg = QR_MUZ) Then
+  Begin
+    D := ISqrt((AbsI(Lx) - QpEx) * (AbsI(Lx) - QpEx) + (Ly - QpEy) * (Ly - QpEy) + (Lz - QpEz) * (Lz - QpEz));
+    If (D > QpEr - 6) And (D < QpEr + 22) Then TMix(34, 26, 24, 190 - AbsI(D - QpEr - 8) * 8);
+    If QpCat = 0 Then
+    Begin
+      If (AbsI(Ly - QpLip) < 12) And (Lz > 120) And (AbsI(Lx) > 20) Then TMix(30, 22, 22, 200 - AbsI(Ly - QpLip) * 14);
+    End
+    Else
+    Begin
+      If (AbsI(Lx) < 7) And (Ly < QpNy - 20) And (Ly > QpLip) And (Lz > 200) Then TMix(60, 40, 40, 170);
+      If (AbsI(Ly - QpLip - AbsI(Lx) Div 3) < 8) And (AbsI(Lx) < 60) And (Lz > 180) Then TMix(60, 40, 40, 150);
+    End;
+  End;
+  { le poil : meches dans le sens du poil }
+  Sx := 1; If X < 0 Then Sx := -1;
+  Case Rg Of
+    QR_LEG, QR_PAW : Begin TxTx := 0; TxTy := -1024; TxTz := 0; N2 := RNz(X * 14, Y * 3, Z * 14); End;
+    QR_EAR : Begin TxTx := 0; TxTy := -1024; TxTz := 0; N2 := RNz(X * 14, Y * 4, Z * 14); End;
+    QR_HEAD, QR_MUZ : Begin TxTx := Sx * 200; TxTy := (QpHs * 400) Div 1024; TxTz := -(QpHc * 900) Div 1024; N2 := RNz(X * 16, Y * 14, Z * 4); End;
+    QR_TAIL, QR_TIP : Begin TxTx := 0; TxTy := -700; TxTz := -700; N2 := RNz(X * 14, Y * 5, Z * 5); End;
+  Else
+    Begin TxTx := Sx * 150; TxTy := -350; TxTz := -QpAz; N2 := RNz(X * 14, Y * 10, Z * 3); End;
+  End;
+  If QpFur = 3 Then
+  Begin
+    { boucles du caniche }
+    N3 := RNz(X * 8 + RNz(Y * 5, Z * 5, X * 5) * 5, Y * 8, Z * 8);
+    A := AbsI(N3 - 128) * 2;
+    TMul(600 + (256 - A) * 2);
+    TPert(Nx, Ny, Nz, (N3 - 128) * 3, (N2 - 128) * 3, 0);
+    TxTx := (N3 - 128) * 4; TxTy := -1024; TxTz := (N2 - 128) * 4;
+    TxStr := N3;
+  End
+  Else
+  Begin
+    N3 := RNz(X * 40, Y * 40, Z * 40);
+    If (QpFur = 2) Or (QpFur = 4) Then TMul(640 + (N2 * 5 + N3) Div 4) Else TMul(760 + (N2 * 3 + N3) Div 4);
+    TxStr := N2;
+  End;
+  If (QpC1 = 0) And (Mt = M_FUR) Then MHairI := 0 Else MHairI := 1;
+End;
+
+{ oeil : pupille ronde (chien) ou fente verticale (chat), iris, reflet }
+Procedure QpEye(X, Y, Z : LongInt);
+Var Lx, Ly, Lz, Dx, Dy, Dz, Ax, Az, D, Q, G, N, Sx : LongInt;
+Begin
+  QpLocal(X, Y, Z, Lx, Ly, Lz);
+  Sx := 1; If Lx < 0 Then Sx := -1;
+  Dx := AbsI(Lx) - QpEx; Dy := Ly - QpEy; Dz := Lz - QpEz;
+  If QpCat <> 0 Then Begin Ax := 300; Az := 954; End Else Begin Ax := 380; Az := 925; End;
+  D := ((Dx * Ax + Dz * Az) Div 1024 * 1024) Div MaxI(1, QpEr);
+  Q := AbsI((((Dx * Az - Dz * Ax) Div 1024) * 1024) Div MaxI(1, QpEr));
+  N := RNz(Lx * 40, Ly * 40, Lz * 40);
+  TxSp := 250; TxSh := 64;
+  If QpCat <> 0 Then
+  Begin
+    If (D > 560) And (Q < 140 + (1024 - D) Div 8) Then Begin TxR := 14; TxG := 12; TxB := 12; End
+    Else If D > 260 Then
+    Begin
+      TMul(820 + N * 2);
+      If D < 380 Then TMul(700);
+    End
+    Else Begin TxR := 60; TxG := 50; TxB := 40; End;
+  End
+  Else
+  Begin
+    If D > 880 Then Begin TxR := 12; TxG := 10; TxB := 10; End
+    Else If D > 560 Then TMul(760 + N * 2)
+    Else Begin TxR := 40; TxG := 28; TxB := 22; End;
+  End;
+  { reflet de la fenetre (en haut, du cote de la lumiere) }
+  G := ((-(Sx * Dx) * 350 + Dy * 560 + Dz * 750) Div 1024 * 1024) Div MaxI(1, QpEr);
+  If G > 900 Then Begin TxR := 250; TxG := 250; TxB := 250; TxGlow := 1; End;
+End;
+
 Procedure RTex(X, Y, Z : LongInt; Var Nx, Ny, Nz : LongInt; Var Mt : LongInt);
 Var Ro, Hx, Hy, Hz, K, A, D, N1, N2, Ex, Ey, Ez, Rr, Ir, E, Side, Q, W, L, Ly, Yc, Lx, Tl : LongInt;
 Begin
@@ -13901,6 +16661,21 @@ Begin
         End;
         TxHs := TxSp;
       End;
+    M_FUR, M_FUR2 :
+      Begin
+        TxHair := 1;
+        If MapPr >= 0 Then QpCoat(X, Y, Z, Mt, QpRg[MapPr], Nx, Ny, Nz) Else QpCoat(X, Y, Z, Mt, QR_BODY, Nx, Ny, Nz);
+        TxHs := TxSp;
+      End;
+    M_NOSE :
+      Begin
+        { truffe : grain fin, narines }
+        N1 := RNz(X * 24, Y * 24, Z * 24);
+        TMul(860 + (N1 - 128));
+        QpLocal(X, Y, Z, Lx, Ly, Tl);
+        If (AbsI(AbsI(Lx) - 40) < 22) And (Ly < QpNy) And (Tl > QpNz - 10) Then TMul(420);
+      End;
+    M_PEYE : QpEye(X, Y, Z);
     M_TOP, M_BOT, M_WHITE, M_BLANKET :
       Begin
         N1 := RNz(X * 3, Y, Z * 3);
@@ -14203,7 +16978,7 @@ Begin
   Begin
     H := (RAoR * K) Div 3;
     D := Map(X + (Nx * H) Div 1024, Y + (Ny * H) Div 1024, Z + (Nz * H) Div 1024);
-    If D < H Then Oc := Oc + ((H - D) * 1024 * (4 - K)) Div (H * 6);
+    If (H > 0) And (D < H) Then Oc := Oc + ((H - D) * 1024 * (4 - K)) Div (H * 6);
   End;
   Ao := 1024 - (Oc * 14) Div 10;
   If Ao < 180 Then Ao := 180;
@@ -14488,6 +17263,7 @@ Begin
   If Lk.Uni = UN_FIRE Then Hat := AC_HAT;
   If (Lk.Uni = UN_GARDEN) Or (Lk.Uni = UN_REPAIR) Then Hat := AC_CAP;
   If Lk.Uni = UN_ROBE Then Hat := AC_NONE;
+  If (Lk.Uni >= UN_SANTA) And (Lk.Uni <= UN_PRINCESS) Then Hat := AC_NONE;
   { crane, front, milieu du visage, pommettes }
   CrY := 115; CrZ := -60; CrX := 330 + MKid * 20; CrYr := 390 + MKid * 12; CrZr := 420 + MKid * 15;
   If MBab > 0 Then
@@ -14826,6 +17602,53 @@ Begin
     I := AddH(0, 800, -40, 420, 230, 460, 70, M_HAT, RO_HAT);
     PDisp(I, HR(14), 40);
   End;
+  { phase 3 : bonnet du Pere Noel, chapeau de sorciere, capuchon de dragon,
+    casque de chevalier, diademe de princesse }
+  Case Lk.Uni Of
+    UN_SANTA :
+      Begin
+        I := AddHC(0, 360, -40, 372, 250, 860, -430, 64, 60, M_HAT, RO_NONE);
+        HClip(I, 0, -1024, 0, 0, 340, 0);
+        I := AddH(0, 345, -40, 430, 78, 478, 30, M_WHITE, RO_NONE);
+        I := AddH(262, 852, -452, 100, 100, 100, 20, M_WHITE, RO_NONE);
+      End;
+    UN_WITCH :
+      Begin
+        { bord assez etroit : vu d'en haut (camera de la maison), un bord
+          large cacherait tout le visage }
+        I := AddH(0, 392, -40, 455, 18, 485, 0, M_HAT, RO_NONE);
+        I := AddHC(0, 392, -40, 385, 70, 1270, -170, 22, 30, M_HAT, RO_NONE);
+        HClip(I, 0, -1024, 0, 0, 392, 0);
+        I := AddH(0, 432, -40, 382, 42, 432, 0, M_TIE, RO_NONE);
+      End;
+    UN_DRAGON :
+      Begin
+        I := AddH(0, 150, -60, 520, 570, 560, 20, M_HAT, RO_NONE);
+        HClip(I, 0, 0, 1024, 0, 0, 270);
+        For S := -1 To 1 Do
+          If S <> 0 Then
+          Begin
+            I := AddHC(S * 230, 560, 40, 62, S * 340, 830, -150, 16, 30, M_WHITE, RO_NONE);
+            I := AddH(S * 170, 620, 160, 78, 62, 70, 10, M_WHITE, RO_NONE);
+            I := AddH(S * 170, 626, 214, 32, 32, 24, 0, M_FRAME, RO_NONE);
+          End;
+        For K := 0 To 3 Do I := AddHC(0, 700 - K * 130, -210 - K * 150, 72, 0, 820 - K * 150, -340 - K * 170, 8, 20, M_TIE, RO_NONE);
+      End;
+    UN_KNIGHT :
+      Begin
+        I := AddH(0, 180, -20, 505, 565, 535, 20, M_HAT, RO_NONE);
+        HClip(I, 0, 0, 1024, 0, 0, 290);
+        I := AddHC(0, 300, 455, 34, 0, 40, 500, 26, 10, M_HAT, RO_NONE);
+        I := AddHC(0, 640, -60, 56, 0, 840, -400, 44, 30, M_TIE, RO_NONE);
+      End;
+    UN_PRINCESS :
+      Begin
+        I := AddH(0, 432, -30, 404, 46, 456, 0, M_GOLD, RO_NONE);
+        HClip(I, 0, 1024, 0, 0, 458, 0); HClip(I, 0, -1024, 0, 0, 410, 0);
+        For S := -1 To 1 Do I := AddHC(S * 140, 445, 392 - AbsI(S) * 70, 34, S * 150, 600 - AbsI(S) * 50, 372 - AbsI(S) * 70, 7, 10, M_GOLD, RO_NONE);
+        I := AddH(0, 500, 412, 30, 30, 22, 0, M_TIE, RO_NONE);
+      End;
+  End;
   If (Hat = AC_GLASS) And (MDet > 0) Then
   Begin
     For S := -1 To 1 Do
@@ -14951,6 +17774,11 @@ Begin
       UN_BAILIFF : Begin Tc := $5C5E66; Bc := $4C4E56; End;   { complet gris }
       UN_ROBE : Begin Tc := $16141C; Bc := $16141C; End;      { grande robe sombre }
       R_BLUE : Begin Tc := $2E4A90; Bc := Tc; End;
+      UN_SANTA : Begin Tc := $B41E1E; Bc := $B41E1E; End;    { manteau rouge }
+      UN_WITCH : Begin Tc := $2C2434; Bc := $2C2434; End;    { robe noire }
+      UN_DRAGON : Begin Tc := $3C8C3C; Bc := $3C8C3C; End;   { combinaison verte }
+      UN_KNIGHT : Begin Tc := $A4AAB2; Bc := $8E949C; End;   { armure }
+      UN_PRINCESS : Begin Tc := $EC8CBC; Bc := $EC8CBC; End; { robe rose }
     Else
       Begin Tc := $B02428; Bc := Tc; End;
     End;
@@ -14995,6 +17823,18 @@ Begin
   { couverture (pose couchee) : courtepointe bleue, rose pour les petits }
   If Lk.Stage <= AG_BAMBIN Then SetMat(M_BLANKET, $D89AB0, 16, 8, 140) Else SetMat(M_BLANKET, $5274B4, 16, 8, 140);
   SetMat(M_GOLD, $E0B048, 220, 32, 0);
+  { phase 3 : Pere Noel et costumes d'Halloween }
+  Case Lk.Uni Of
+    UN_SANTA : Begin SetMat(M_HAT, $B41E1E, 20, 8, 100); SetMat(M_SHOE, $16141A, 200, 64, 20); SetMat(M_WHITE, $F4F2EE, 10, 8, 160); End;
+    UN_WITCH : Begin SetMat(M_HAT, $1C1822, 30, 8, 100); SetMat(M_TIE, $7A3AA8, 60, 16, 80); End;
+    UN_DRAGON : Begin SetMat(M_HAT, $3C8C3C, 20, 8, 120); SetMat(M_TIE, $F0A830, 40, 16, 100); SetMat(M_FRAME, $101010, 200, 64, 0); End;
+    UN_KNIGHT :
+      Begin
+        SetMat(M_TOP, $A4AAB2, 210, 48, 60); SetMat(M_BOT, $8E949C, 190, 48, 60); SetMat(M_HAT, $B4BAC2, 230, 64, 40);
+        SetMat(M_TIE, $B4202A, 40, 16, 100);
+      End;
+    UN_PRINCESS : SetMat(M_TIE, $D02050, 200, 64, 0);
+  End;
 End;
 
 { le modele complet : Pose, Fr (image de la marche) }
@@ -15037,6 +17877,8 @@ Begin
     UN_BAILIFF : Begin MTopS := 3; MBotS := 0; End;
     UN_MAID : Begin MTopS := 2; MBotS := 3; End;
     UN_ROBE : Begin MTopS := 2; MBotS := 3; HairSt := 1; Hs := 1; End;
+    UN_SANTA, UN_DRAGON, UN_KNIGHT : Begin MTopS := 1; MBotS := 0; End;
+    UN_WITCH, UN_PRINCESS : Begin MTopS := 2; MBotS := 3; End;
   End;
   { couche sous la couverture : pas de jupe evasee qui la traverserait }
   If (Pose = PS_LIE) And (MBotS >= 2) Then MBotS := 0;
@@ -15197,7 +18039,8 @@ Begin
   { la tete }
   HdX := Px Div 3; HdY := Ch + (Hh * 500) Div 1000 + Lift; HdZ := FW(30) + Stoop;
   { pas de cou visible chez le bebe : la tete repose sur les epaules }
-  If MBab > 0 Then HdY := HdY - (Hh * (200 + MBab * 75)) Div 1000;
+  If MBab = 2 Then HdY := HdY - (Hh * 350) Div 1000
+  Else If MBab = 1 Then HdY := HdY - (Hh * 370) Div 1000;
   If MOld <> 0 Then HdY := HdY - FV(20);
   HipW := FW(PeR);
   { ourlet du haut (rentre ou non) }
@@ -15330,6 +18173,7 @@ Begin
   If (MBotS = 2) Or (MBotS = 3) Then
   Begin
     If MOld <> 0 Then Hem := FC(230) + Lift Else Hem := FC(355) + Lift;
+    If (MUni = UN_WITCH) Or (MUni = UN_PRINCESS) Then Hem := FC(75) + Lift;
     If Pose = PS_SIT Then Hem := FC(600) + Lift - FV(20);
     HemR := FW(PeR + 140);
     If (Pose = PS_SIT) Or (Pose = PS_SITF) Then
@@ -15347,6 +18191,31 @@ Begin
     End;
     If MBotS = 3 Then HemY := WaistY;
   End;
+  { ---- costumes (phase 3) ---- }
+  If MUni = UN_SANTA Then
+  Begin
+    { bordure de fourrure blanche aux hanches et aux poignets }
+    I := AddE(Px, PelY - FV(110), -FW(10), FW(PeR + 70), FV(70), FW(PeRz + 80), FW(30), M_WHITE, RO_NONE);
+    For S := 0 To 1 Do
+      I := AddC(JX[2 + S] + ((JX[4 + S] - JX[2 + S]) * 72) Div 100, JY[2 + S] + ((JY[4 + S] - JY[2 + S]) * 72) Div 100,
+        JZ[2 + S] + ((JZ[4 + S] - JZ[2 + S]) * 72) Div 100, FW(WrR + 62), JX[2 + S] + ((JX[4 + S] - JX[2 + S]) * 86) Div 100,
+        JY[2 + S] + ((JY[4 + S] - JY[2 + S]) * 86) Div 100, JZ[2 + S] + ((JZ[4 + S] - JZ[2 + S]) * 86) Div 100, FW(WrR + 58), FW(20),
+        M_WHITE, RO_NONE);
+    I := AddC(0, NeckY - FV(60), FW(ChRz) - FW(60), FW(70), 0, PelY - FV(90), FW(WaRz) - FW(20), FW(70), FW(30), M_WHITE, RO_NONE);
+  End;
+  If MUni = UN_DRAGON Then
+  Begin
+    { queue, ventre jaune, piquants du dos }
+    I := AddC(Px, PelY - FV(60), -FW(320), FW(210), Px, FC(230) + Lift, -FW(950), FW(130), FW(120), M_TOP, RO_NONE);
+    I := AddC(Px, FC(230) + Lift, -FW(950), FW(130), Px + FW(140), FC(50) + Lift, -FW(1550), FW(40), FW(60), M_TOP, RO_NONE);
+    I := AddE(0, WaistY + FV(40), FW(WaRz) - FW(10), FW(WaR - 140), FV(420), FW(70), FW(60), M_TIE, RO_NONE);
+    For K := 0 To 3 Do
+      I := AddC(0, ChestY + FV(140) - K * FV(230), -FW(ChRz) - FW(40) + K * FW(30), FW(90), 0, ChestY + FV(200) - K * FV(230),
+        -FW(ChRz) - FW(240) + K * FW(30), FW(8), FW(30), M_TIE, RO_NONE);
+  End;
+  If MUni = UN_KNIGHT Then
+    { tabard rouge sur l'armure }
+    I := AddE(0, ChestY - FV(160), FW(ChRz) - FW(30), FW(300), FV(520), FW(60), FW(40), M_TIE, RO_NONE);
   { ---- cou, col ---- }
   I := AddC(HX(0), HY(-360), HZ(-50), HR(NeR), 0, NeckY + FV(10), -FW(70) + Stoop Div 2, FW(NbR), FW(80),
     M_SKIN, RO_NECK);
@@ -15472,6 +18341,8 @@ Begin
   End;
   H := (Top * 16 * 90) Div (U * 100) + 10;
   If MUni = UN_CHEF Then H := H + (HdS * 16 * 460) Div (1000 * U);
+  If (MUni = UN_SANTA) Or (MUni = UN_DRAGON) Or (MUni = UN_KNIGHT) Then H := H + (HdS * 16 * 420) Div (1000 * U);
+  If MUni = UN_WITCH Then H := H + (HdS * 16 * 780) Div (1000 * U);
   W := (Top * 16 * 62) Div (U * 100) + 6;
   If (Pose = PS_UP) Or (Pose = PS_WAVE) Then H := H + (FV(300) * 16) Div U;
   If (Pose = PS_SIT) Or (Pose = PS_SITF) Then
@@ -15493,6 +18364,558 @@ Procedure RSprite(Var Lk : TLook; Pose, Fr, Dir, HtPx : LongInt);
 Begin
   RSpritePrep(Lk, Pose, Fr, Dir, HtPx);
   RRunAll;
+End;
+
+{ ---- le modele d'un animal de compagnie (phase 3) ----
+  Meme moteur que les Viveo (surfaces implicites lissees, Partie 13b).
+  Le chien ou le chat est construit en unites du monde (7000 = un adulte
+  debout) d'apres sa race : tronc (croupe, ventre, poitrail, garrot,
+  epaules, cuisses), cou, crane, arcades, joues, museau, babines, machoire,
+  truffe, yeux, oreilles (tombantes, dressees, demi-dressees ou de chauve-
+  souris ; pavillon clair), pattes avant (bras, avant-bras, paturon, pied)
+  et arriere (cuisse, jambe, jarret, pied) placees par une petite cinematique
+  inverse a deux segments, queue en chaine de cones (loutre, panache,
+  enroulee, courte, fouet, pompon, longue fournie ; longue et fine ou
+  fournie chez le chat), collerette des races a poil long, moustaches du
+  chat en gros plan. Le petit a la tete plus grosse et le museau plus court.
+  Poses : debout, marche (4 images, pattes en diagonale), assis, couche,
+  creuse ou gratte (une patte levee), mange (tete dans la gamelle), fait le
+  beau, invite au jeu (avant-train baisse, queue qui remue). }
+Const
+  PP_STAND = 0; PP_WALK = 1; PP_SIT = 2; PP_LIE = 3; PP_DIG = 4; PP_EAT = 5; PP_BEG = 6; PP_PLAY = 7;
+  { chiens (pour mille du labrador) : taille, pattes, corps, poitrine, museau, tete ; oreilles (0 tombantes,
+    1 dressees, 2 demi-dressees, 3 de chauve-souris), longueur des oreilles ; queue (0 loutre, 1 panache
+    basse, 2 enroulee, 3 courte, 4 fouet dresse, 5 pompon, 6 longue fournie) ; poil (0 ras, 1 mi-long,
+    2 long, 3 frise, 4 dense) }
+  DgSz : Array[0..NDOGB - 1] Of LongInt = (1000, 1060, 800, 640, 720, 1000, 720, 1000);
+  DgLeg : Array[0..NDOGB - 1] Of LongInt = (1000, 1060, 1150, 430, 900, 1050, 640, 1060);
+  DgLen : Array[0..NDOGB - 1] Of LongInt = (1000, 1060, 860, 1350, 950, 1000, 880, 1040);
+  DgGir : Array[0..NDOGB - 1] Of LongInt = (1060, 980, 820, 950, 980, 1000, 1320, 940);
+  DgMuz : Array[0..NDOGB - 1] Of LongInt = (1000, 1150, 1100, 1150, 950, 980, 320, 1300);
+  DgHead : Array[0..NDOGB - 1] Of LongInt = (1050, 1000, 880, 950, 1000, 1000, 1250, 900);
+  DgEar : Array[0..NDOGB - 1] Of LongInt = (0, 1, 0, 0, 0, 1, 3, 2);
+  DgEarL : Array[0..NDOGB - 1] Of LongInt = (1000, 1050, 1200, 1350, 1400, 850, 650, 900);
+  DgTail : Array[0..NDOGB - 1] Of LongInt = (0, 1, 5, 4, 4, 2, 3, 6);
+  DgFur : Array[0..NDOGB - 1] Of LongInt = (0, 1, 3, 0, 0, 4, 0, 2);
+  { chats : taille, pattes, corps, tete, avancee du museau, oreilles ; queue (7 fine, 8 fournie, 9 tres fournie) ; poil }
+  CtSz : Array[0..NCATB - 1] Of LongInt = (1000, 950, 1000, 1300, 1080, 1050);
+  CtLeg : Array[0..NCATB - 1] Of LongInt = (1000, 1100, 850, 1050, 950, 1080);
+  CtLen : Array[0..NCATB - 1] Of LongInt = (1000, 1080, 920, 1120, 980, 1060);
+  CtHead : Array[0..NCATB - 1] Of LongInt = (1000, 900, 1130, 1050, 1080, 960);
+  CtMuz : Array[0..NCATB - 1] Of LongInt = (1000, 1250, 780, 1060, 960, 1060);
+  CtEarL : Array[0..NCATB - 1] Of LongInt = (1000, 1300, 650, 1180, 950, 1000);
+  CtTail : Array[0..NCATB - 1] Of LongInt = (7, 7, 8, 9, 8, 7);
+  CtFur : Array[0..NCATB - 1] Of LongInt = (0, 0, 2, 2, 4, 0);
+  { queues : 5 points (x, haut, arriere, rayon) dans le repere du tronc, unites du labrador }
+  QTail : Array[0..9, 0..19] Of SmallInt = (
+    (0, 0, 0, 120, 0, -180, 330, 100, 1, -300, 640, 76, 1, -290, 950, 42, 1, -280, 960, 40),
+    (0, 0, 0, 130, 0, -380, 250, 140, 1, -700, 380, 126, 1, -760, 560, 72, 1, -750, 580, 66),
+    (0, 0, 0, 125, 0, 330, 60, 140, 1, 560, -160, 130, 1, 500, -430, 86, 1, 480, -450, 80),
+    (0, 0, 0, 105, 0, -50, 160, 86, 0, -60, 205, 62, 0, -60, 215, 42, 0, -60, 220, 40),
+    (0, 0, 0, 92, 0, 280, 240, 72, 1, 600, 380, 50, 1, 840, 400, 26, 1, 850, 400, 24),
+    (0, 0, 0, 82, 0, 250, 150, 62, 1, 430, 230, 50, 1, 500, 250, 40, 1, 505, 252, 38),
+    (0, 0, 0, 135, 0, -420, 230, 140, 1, -820, 320, 130, 1, -900, 520, 82, 1, -880, 560, 76),
+    (0, 0, 0, 120, 0, -420, 780, 110, 1, -300, 1650, 100, 1, 420, 2150, 92, 1, 1050, 2120, 78),
+    (0, 0, 0, 190, 0, -420, 780, 180, 1, -300, 1650, 165, 1, 420, 2150, 150, 1, 1000, 2100, 120),
+    (0, 0, 0, 230, 0, -420, 800, 230, 1, -280, 1700, 215, 1, 460, 2200, 195, 1, 1080, 2150, 150));
+  { robes de l'animalerie : 4 par race (couleur 1, couleur 2, motif, yeux) }
+  DgCoat : Array[0..NDOGB * 4 - 1, 0..3] Of Byte = (
+    (4, 5, 0, 0), (0, 0, 0, 0), (2, 2, 0, 1), (5, 5, 0, 0),
+    (0, 9, 5, 0), (0, 0, 0, 0), (1, 9, 5, 0), (6, 6, 0, 0),
+    (6, 6, 0, 0), (0, 0, 0, 0), (5, 5, 0, 0), (7, 7, 0, 0),
+    (3, 3, 0, 0), (0, 9, 5, 0), (2, 9, 5, 1), (9, 9, 0, 0),
+    (9, 6, 6, 0), (9, 6, 1, 0), (3, 6, 6, 0), (1, 6, 6, 0),
+    (7, 6, 7, 3), (0, 6, 7, 3), (3, 6, 7, 1), (6, 6, 0, 3),
+    (9, 6, 1, 0), (6, 9, 2, 0), (1, 6, 1, 0), (5, 5, 0, 0),
+    (4, 6, 1, 0), (0, 6, 1, 0), (7, 0, 2, 3), (9, 6, 1, 0));
+  CtCoat : Array[0..NCATB * 4 - 1, 0..3] Of Byte = (
+    (7, 0, 3, 2), (3, 2, 3, 1), (0, 6, 1, 2), (3, 6, 6, 1),
+    (5, 1, 4, 3), (5, 8, 4, 3), (5, 2, 4, 3), (6, 7, 4, 3),
+    (6, 6, 0, 3), (7, 7, 0, 1), (5, 5, 0, 1), (0, 0, 0, 1),
+    (9, 1, 3, 1), (3, 2, 3, 1), (0, 6, 1, 2), (7, 0, 3, 2),
+    (8, 8, 0, 1), (7, 7, 0, 1), (8, 8, 0, 2), (7, 7, 0, 2),
+    (4, 1, 2, 2), (5, 7, 2, 3), (9, 0, 2, 1), (4, 0, 2, 2));
+  CoatName : Array[0..9] Of String[12] = ('noir', 'brun', 'chocolat', 'roux', 'dor'#130, 'cr'#138'me', 'blanc', 'gris',
+    'bleu-gris', 'fauve');
+  PatName : Array[0..7] Of String[12] = ('uni', 'bicolore', 'tachet'#130, 'tigr'#130, #133' pointes', 'selle', 'tricolore',
+    'masque');
+
+Var
+  QpSz, QpLegF, QpLenF, QpGir, QpHF, QpMuz, QpEarT, QpEarL, QpTailT : LongInt;
+
+Function QS(V : LongInt) : LongInt; Begin QS := (V * QpSz) Div 1000; End;
+Function QHu(V : LongInt) : LongInt; Begin QHu := (V * QpHk) Div 1000; End;
+
+{ repere de la tete -> monde }
+Procedure QpHead(X, Y, Z : LongInt; Var Ox, Oy, Oz : LongInt);
+Var Ly, Lz : LongInt;
+Begin
+  Ly := QHu(Y); Lz := QHu(Z);
+  Ox := QpHx + QHu(X);
+  Oy := QpHy + (Ly * QpHc - Lz * QpHs) Div 1024;
+  Oz := QpHz + (Ly * QpHs + Lz * QpHc) Div 1024;
+End;
+
+{ deplacement dans le repere du tronc : U vers le dos, A vers l'avant }
+Procedure QOff(Y0, Z0, U, A : LongInt; Var Y, Z : LongInt);
+Begin
+  Y := Y0 + (QpAz * U + QpAy * A) Div 1024;
+  Z := Z0 + (-QpAy * U + QpAz * A) Div 1024;
+End;
+
+Function QE(X, Y, Z, Rx, Ry, Rz, K, Mt, Rg : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  I := AddE(X, Y, Z, Rx, Ry, Rz, K, Mt, RO_NONE);
+  QpRg[I] := Rg; QE := I;
+End;
+
+Function QC(Ax, Ay, Az, Ra, Bx, By, Bz, Rb, K, Mt, Rg : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  I := AddC(Ax, Ay, Az, Ra, Bx, By, Bz, Rb, K, Mt, RO_NONE);
+  QpRg[I] := Rg; QC := I;
+End;
+
+Function QHE(X, Y, Z, Rx, Ry, Rz, K, Mt, Rg : LongInt) : LongInt;
+Var Ox, Oy, Oz : LongInt;
+Begin
+  QpHead(X, Y, Z, Ox, Oy, Oz);
+  QHE := QE(Ox, Oy, Oz, QHu(Rx), QHu(Ry), QHu(Rz), QHu(K), Mt, Rg);
+End;
+
+Function QHC(Ax, Ay, Az, Ra, Bx, By, Bz, Rb, K, Mt, Rg : LongInt) : LongInt;
+Var X1, Y1, Z1, X2, Y2, Z2 : LongInt;
+Begin
+  QpHead(Ax, Ay, Az, X1, Y1, Z1); QpHead(Bx, By, Bz, X2, Y2, Z2);
+  QHC := QC(X1, Y1, Z1, QHu(Ra), X2, Y2, Z2, QHu(Rb), QHu(K), Mt, Rg);
+End;
+
+{ plan de coupe dans le repere de la tete (on garde N.(P - P0) < 0) }
+Procedure QHClip(I, Nx, Ny, Nz, Px, Py, Pz : LongInt);
+Var X, Y, Z : LongInt;
+Begin
+  QpHead(Px, Py, Pz, X, Y, Z);
+  PClip(I, Nx, (Ny * QpHc - Nz * QpHs) Div 1024, (Ny * QpHs + Nz * QpHc) Div 1024, X, Y, Z);
+End;
+
+{ poil long, frise ou dense : surface ebouriffee }
+Procedure QFur(I, K : LongInt);
+Begin
+  Case QpFur Of
+    1 : If K >= 2 Then PDisp(I, QS(8), 40);
+    2 : If K >= 1 Then PDisp(I, QS(24), 36);
+    3 : PDisp(I, QS(28), 70);
+    4 : If K >= 1 Then PDisp(I, QS(12), 40);
+  End;
+End;
+
+{ membre a deux segments de A a F (longueurs L1, L2) ; Bs = 1 : articulation
+  vers l'arriere (coude), -1 vers l'avant (grasset) }
+Procedure QLimb(Ax, Ay, Az, Fx, Fy, Fz, L1, L2, Bs, Ra, Rm, Rb : LongInt);
+Var Dx, Dy, Dz, D, M, H, L, I, Kx, Ky, Kz : LongInt;
+Begin
+  Dx := Fx - Ax; Dy := Fy - Ay; Dz := Fz - Az;
+  D := MaxI(1, ISqrt(Dx * Dx + Dy * Dy + Dz * Dz));
+  If D >= L1 + L2 Then Begin M := (D * L1) Div (L1 + L2); H := 0; End
+  Else
+  Begin
+    M := (L1 * L1 - L2 * L2 + D * D) Div (2 * D);
+    H := ISqrt(MaxI(0, L1 * L1 - M * M));
+  End;
+  L := MaxI(1, ISqrt(Dy * Dy + Dz * Dz));
+  Kx := Ax + (Dx * M) Div D;
+  Ky := Ay + (Dy * M) Div D - (Dz * H * Bs) Div L;
+  Kz := Az + (Dz * M) Div D + (Dy * H * Bs) Div L;
+  If Ky < Rm Then Ky := Rm;
+  I := QC(Ax, Ay, Az, Ra, Kx, Ky, Kz, Rm, (Rm * 3) Div 4, M_FUR, QR_LEG);
+  QFur(I, 1);
+  I := QC(Kx, Ky, Kz, Rm, Fx, Fy, Fz, Rb, Rb Div 2, M_FUR, QR_LEG);
+  QFur(I, 0);
+End;
+
+Procedure RPetModel(Var Lk : TLook; Pose, Fr : LongInt);
+Var I, S, Sv, Br, Ph, A, B, Cpy, Cpz, Rpy, Rpz, Rc, Rr, Eh, Zs, Zh, Ln, Xf, Xr, Uy, Uz,
+    Sjy, Sjz, Hjy, Hjz, Fx, Fy, Fz, Wy, Wz, L1, L2, L3, Hf0, Hr0, Nby, Nbz, Hd, Tx, Ty, Tz, Wag,
+    Mz, Mw, Ml, El, Ec, Ex, Tip, K, T, Ra, Rm, Rb, X1, Y1, Z1, X2, Y2, Z2, R1, R2, Tb, Nk : LongInt;
+    Ftx, Fty, Ftz : Array[0..3] Of LongInt;
+    Px, Py, Pz, Pr : Array[0..4] Of LongInt;
+Begin
+  NPr := 0;
+  QpCat := Lk.Sex And 1; Br := Lk.Hair; QpPose := Pose;
+  QpAge := Lk.Stage; If QpAge > 2 Then QpAge := 1;
+  QpC1 := Lk.Top Mod 10; QpC2 := Lk.Bot Mod 10; QpPat := Lk.Eyes And 7; QpEyeC := (Lk.Eyes Shr 3) And 3;
+  QpSeed := Lk.Feat And 255;
+  If QpCat = 0 Then
+  Begin
+    Br := Br Mod NDOGB;
+    QpSz := DgSz[Br]; QpLegF := DgLeg[Br]; QpLenF := DgLen[Br]; QpGir := DgGir[Br]; QpMuz := DgMuz[Br];
+    QpHF := DgHead[Br]; QpEarT := DgEar[Br]; QpEarL := DgEarL[Br]; QpTailT := DgTail[Br]; QpFur := DgFur[Br];
+  End
+  Else
+  Begin
+    Br := Br Mod NCATB;
+    QpSz := (CtSz[Br] * 440) Div 1000; QpLegF := CtLeg[Br]; QpLenF := (CtLen[Br] * 1100) Div 1000; QpGir := 900;
+    QpMuz := CtMuz[Br]; QpHF := (CtHead[Br] * 1380) Div 1000; QpEarT := 1; QpEarL := CtEarL[Br];
+    QpTailT := CtTail[Br]; QpFur := CtFur[Br];
+  End;
+  QpBr := Br;
+  { le petit : plus menu, tete plus grosse, museau plus court }
+  If QpAge = 0 Then
+  Begin
+    QpSz := (QpSz * 56) Div 100; QpHF := (QpHF * 128) Div 100; QpLegF := (QpLegF * 92) Div 100;
+    QpMuz := (QpMuz * 72) Div 100; QpEarL := (QpEarL * 110) Div 100; QpGir := (QpGir * 106) Div 100;
+  End;
+  QpHk := (QpSz * QpHF) Div 1000;
+  { matieres }
+  SetMat(M_FUR, FurRGB[QpC1], 70, 16, 170);
+  SetMat(M_FUR2, FurRGB[QpC2], 70, 16, 170);
+  If (QpCat <> 0) And ((QpC1 = 3) Or (QpC1 = 5) Or (QpC1 = 6) Or (QpC1 = 9) Or ((QpPat = QT_POINT) And (QpC2 <> 1))) Then
+    SetMat(M_NOSE, $C47C76, 120, 32, 60)
+  Else SetMat(M_NOSE, $221C1C, 210, 48, 40);
+  SetMat(M_PEYE, PEyeRGB[QpEyeC], 250, 64, 0);
+  SetMat(M_PINK, $D8A098, 40, 16, 120);
+  SetMat(M_WHITE, $ECEAE4, 20, 8, 120);
+  SetMat(M_SKIN, $C89080, 30, 16, 200);
+  MFem := 0; MKid := 0; MOld := 0; MBab := 0; MLowF := 1000; MUni := UN_PET; MTopS := 0; MBotS := 0; HemY := -100000;
+  MShadow := 0; MLiner := 0; BeardSt := -1; MHl := 0; MSkinI := 0; MHairI := 1; HairSt := 0; MSmile := 0;
+  { rayon de l'occlusion ambiante propre a l'animal (sans lui, celui du
+    dernier Viveo rendu, ou zero si aucun ne l'a ete) }
+  RAoR := MaxI(8, QS(90));
+  { ---- proportions ---- }
+  Eh := (QS(1180) * QpLegF) Div 1000;              { dessous du poitrail }
+  Rc := (QS(500) * QpGir) Div 1000;                { rayon du poitrail }
+  Rr := (QS(420) * QpGir) Div 1000;                { rayon de la croupe }
+  Zs := (QS(980) * QpLenF) Div 1000; Zh := -Zs;
+  Xf := (QS(190) * QpGir) Div 1000; Xr := (QS(210) * QpGir) Div 1000;
+  Cpy := Eh + Rc; Cpz := Zs - QS(150);
+  Rpy := Cpy + QS(20); Rpz := Zh + QS(130);
+  If QpAge = 2 Then Cpy := Cpy - QS(30);
+  Ln := Cpz - Rpz;
+  Hf0 := Eh + (Rc * 70) Div 100; Hr0 := Rpy - (Rr * 10) Div 100;
+  For S := 0 To 1 Do
+  Begin
+    Sv := S * 2 - 1;
+    Ftx[S] := Sv * Xf; Fty[S] := 0; Ftz[S] := Zs + QS(60);
+    Ftx[2 + S] := Sv * Xr; Fty[2 + S] := 0; Ftz[2 + S] := Zh - QS(80);
+  End;
+  { tete : position par rapport au poitrail, tangage (256 = quart de tour, museau vers le bas) }
+  Hd := 60; Ty := QS(640); Tz := QS(430);
+  If QpCat <> 0 Then Begin Ty := QS(560); Tz := QS(330); Hd := 30; End;
+  Wag := 0;
+  Case Pose Of
+    PP_WALK :
+      Begin
+        Ph := (Fr And 3) * 256;
+        For S := 0 To 3 Do
+        Begin
+          If (S = 0) Or (S = 3) Then A := Ph Else A := (Ph + 512) And 1023;
+          Ftz[S] := Ftz[S] + (ISin(A) * ((QS(250) * QpLegF) Div 1000)) Div 16384;
+          B := ICos(A);
+          If B > 0 Then Fty[S] := (B * ((QS(140) * QpLegF) Div 1000)) Div 16384;
+        End;
+        Cpy := Cpy + (AbsI(ISin(Ph)) * QS(20)) Div 16384;
+        Wag := (ISin(Ph) * QS(150)) Div 16384;
+      End;
+    PP_SIT, PP_BEG :
+      Begin
+        Rpy := Rr - QS(30); Rpz := Zh + QS(520);
+        If Pose = PP_BEG Then Begin Cpy := Rpy + (Ln * 96) Div 100; Cpz := Rpz + (Ln * 26) Div 100; Hd := -20; End
+        Else Begin Cpy := Rpy + (Ln * 74) Div 100; Cpz := Rpz + (Ln * 66) Div 100; Hd := 30; End;
+        For S := 0 To 1 Do
+        Begin
+          Sv := S * 2 - 1;
+          Ftz[S] := Cpz + QS(160); Fty[S] := 0;
+          If Pose = PP_BEG Then Begin Fty[S] := Cpy - (Rc * 3) Div 2; Ftz[S] := Cpz + QS(330); Ftx[S] := (Sv * Xf * 3) Div 4; End;
+          Ftx[2 + S] := Sv * (Xr + QS(70)); Fty[2 + S] := 0; Ftz[2 + S] := Rpz + QS(560);
+        End;
+      End;
+    PP_LIE, PP_PLAY :
+      Begin
+        Cpy := Rc - QS(20); Cpz := Zs - QS(100);
+        If Pose = PP_LIE Then Begin Rpy := Rr - QS(40); Rpz := Zh + QS(170); End;
+        For S := 0 To 1 Do
+        Begin
+          Sv := S * 2 - 1;
+          Ftx[S] := Sv * Xf; Fty[S] := QS(45); Ftz[S] := Cpz + QS(760);
+          If Pose = PP_LIE Then Begin Ftx[2 + S] := Sv * (Xr + QS(170)); Fty[2 + S] := QS(45); Ftz[2 + S] := Rpz + QS(380); End;
+        End;
+        If Pose = PP_PLAY Then Begin Hd := -10; Wag := (ISin((Fr And 3) * 256) * QS(220)) Div 16384; End Else Hd := 40;
+        Ty := (Ty * 80) Div 100;
+      End;
+    PP_EAT, PP_DIG :
+      Begin
+        If Pose = PP_EAT Then Hd := 215 Else Hd := 150;
+        If Pose = PP_DIG Then
+        Begin
+          S := Fr And 1;
+          Fty[S] := QS(220); Ftz[S] := Ftz[S] - QS(150);
+          Cpy := Cpy - QS(50);
+        End;
+      End;
+  End;
+  { reperes du tronc (pour la robe) }
+  A := MaxI(1, ISqrt((Cpy - Rpy) * (Cpy - Rpy) + (Cpz - Rpz) * (Cpz - Rpz)));
+  QpAy := ((Cpy - Rpy) * 1024) Div A; QpAz := ((Cpz - Rpz) * 1024) Div A;
+  Uy := QpAz; Uz := -QpAy;
+  QpMx := 0; QpMy := (Cpy + Rpy) Div 2; QpMz := (Cpz + Rpz) Div 2; QpTr := (Rc + Rr) Div 2; QpTl := MaxI(1, A Div 2 + Rc);
+  { ---- tronc ---- }
+  I := QC(0, Rpy, Rpz, Rr, 0, Cpy, Cpz, Rc, QS(150), M_FUR, QR_BODY); QFur(I, 2);
+  QOff(Cpy, Cpz, -(Rc * 30) Div 100, (Rc * 18) Div 100, Y1, Z1);
+  I := QE(0, Y1, Z1, (Rc * 80) Div 100, (Rc * 76) Div 100, (Rc * 86) Div 100, QS(190), M_FUR, QR_CHEST); QFur(I, 2);
+  QOff(Cpy, Cpz, (Rc * 58) Div 100, -(Rc * 30) Div 100, Y1, Z1);
+  I := QE(0, Y1, Z1, (Rc * 52) Div 100, (Rc * 44) Div 100, (Rc * 72) Div 100, QS(200), M_FUR, QR_BODY); QFur(I, 2);
+  QOff(Rpy, Rpz, (Rr * 32) Div 100, 0, Y1, Z1);
+  I := QE(0, Y1, Z1, (Rr * 84) Div 100, (Rr * 74) Div 100, (Rr * 86) Div 100, QS(180), M_FUR, QR_BODY); QFur(I, 2);
+  For S := 0 To 1 Do
+  Begin
+    Sv := S * 2 - 1;
+    { epaule }
+    QOff(Cpy, Cpz, (Rc * 2) Div 100, (Rc * 8) Div 100, Y1, Z1);
+    I := QE(Sv * ((Rc * 52) Div 100), Y1, Z1, (Rc * 36) Div 100, (Rc * 62) Div 100, (Rc * 50) Div 100, QS(150), M_FUR, QR_BODY);
+    QFur(I, 2);
+    { cuisse (couchee le long du flanc quand l'animal est assis ou couche) }
+    QOff(Rpy, Rpz, -(Rr * 18) Div 100, (Rr * 6) Div 100, Y1, Z1);
+    If (Pose = PP_SIT) Or (Pose = PP_BEG) Or (Pose = PP_LIE) Then
+      I := QE(Sv * ((Rr * 64) Div 100), MaxI(Y1, (Rr * 60) Div 100), Z1 + (Rr * 40) Div 100, (Rr * 44) Div 100,
+        (Rr * 66) Div 100, (Rr * 96) Div 100, QS(150), M_FUR, QR_BODY)
+    Else
+      I := QE(Sv * ((Rr * 60) Div 100), Y1, Z1, (Rr * 44) Div 100, (Rr * 82) Div 100, (Rr * 72) Div 100, QS(150), M_FUR, QR_BODY);
+    QFur(I, 2);
+  End;
+  { ---- pattes ---- }
+  L1 := (Hf0 * 33) Div 100; L2 := (Hf0 * 50) Div 100; L3 := (Hf0 * 19) Div 100;
+  Ra := (QS(160) * QpGir) Div 1000; Rm := QS(115); Rb := QS(82);
+  If QpCat <> 0 Then Begin Rm := (Rm * 80) Div 100; Rb := (Rb * 80) Div 100; End;
+  For S := 0 To 1 Do
+  Begin
+    Sv := S * 2 - 1;
+    QOff(Cpy, Cpz, -(Rc * 30) Div 100, (Rc * 20) Div 100, Sjy, Sjz);
+    Fx := Ftx[S]; Fy := Fty[S]; Fz := Ftz[S];
+    If (Pose = PP_LIE) Or (Pose = PP_PLAY) Then Begin Wy := Fy + QS(20); Wz := Fz - L3; End
+    Else If Pose = PP_BEG Then Begin Wy := Fy + (L3 * 80) Div 100; Wz := Fz - (L3 * 40) Div 100; End
+    Else If (Pose = PP_DIG) And (Fy > 0) Then Begin Wy := Fy + (L3 * 60) Div 100; Wz := Fz - (L3 * 70) Div 100; End
+    Else Begin Wy := Fy + (L3 * 94) Div 100; Wz := Fz - (L3 * 22) Div 100; End;
+    QLimb(Sv * Xf, Sjy, Sjz, Fx, Wy, Wz, L1, L2, 1, Ra, Rm, Rb);
+    I := QC(Fx, Wy, Wz, Rb, Fx, Fy + QS(45), Fz + QS(25), (Rb * 90) Div 100, Rb Div 2, M_FUR, QR_LEG); QFur(I, 0);
+    If QpCat = 0 Then I := QE(Fx, Fy + QS(50), Fz + QS(45), QS(98), QS(58), QS(125), QS(40), M_FUR, QR_PAW)
+    Else I := QE(Fx, Fy + QS(48), Fz + QS(30), QS(80), QS(52), QS(95), QS(36), M_FUR, QR_PAW);
+  End;
+  L1 := (Hr0 * 38) Div 100; L2 := (Hr0 * 42) Div 100; L3 := (Hr0 * 30) Div 100;
+  { cuisse plus epaisse (muscles de la hanche), jarret fin }
+  Ra := (QS(235) * QpGir) Div 1000; Rm := QS(140); Rb := QS(82);
+  If QpCat <> 0 Then Begin Rm := (Rm * 80) Div 100; Rb := (Rb * 80) Div 100; End;
+  For S := 0 To 1 Do
+  Begin
+    Sv := S * 2 - 1;
+    QOff(Rpy, Rpz, -(Rr * 12) Div 100, -(Rr * 6) Div 100, Hjy, Hjz);
+    Fx := Ftx[2 + S]; Fy := Fty[2 + S]; Fz := Ftz[2 + S];
+    If (Pose = PP_SIT) Or (Pose = PP_BEG) Or (Pose = PP_LIE) Then Begin Wy := Fy + QS(40); Wz := Fz - L3; End
+    Else Begin Wy := Fy + (L3 * 94) Div 100; Wz := Fz - (L3 * 32) Div 100; End;
+    QLimb(Sv * Xr, Hjy, Hjz, Fx, Wy, Wz, L1, L2, -1, Ra, Rm, Rb);
+    I := QC(Fx, Wy, Wz, Rb, Fx, Fy + QS(45), Fz + QS(20), (Rb * 88) Div 100, Rb Div 2, M_FUR, QR_LEG); QFur(I, 0);
+    If QpCat = 0 Then I := QE(Fx, Fy + QS(50), Fz + QS(40), QS(95), QS(56), QS(120), QS(40), M_FUR, QR_PAW)
+    Else I := QE(Fx, Fy + QS(46), Fz + QS(28), QS(78), QS(50), QS(92), QS(36), M_FUR, QR_PAW);
+  End;
+  { ---- cou et tete ---- }
+  QOff(Cpy, Cpz, (Rc * 52) Div 100, (Rc * 44) Div 100, Nby, Nbz);
+  QpHx := 0; QpHy := Cpy + Ty; QpHz := Cpz + Tz;
+  If Pose = PP_EAT Then
+  Begin
+    QpHy := QS(140) + (QHu(430) * QpMuz) Div 1000 + QHu(230);
+    If QpCat <> 0 Then QpHy := QS(140) + QHu(330);
+    QpHz := Cpz + QS(560);
+  End
+  Else If Pose = PP_DIG Then Begin QpHy := Cpy + QS(120); QpHz := Cpz + QS(600); End;
+  If QpAge = 2 Then QpHy := QpHy - QS(40);
+  QpHc := ICos(Hd And 1023) Div 16; QpHs := ISin(Hd And 1023) Div 16;
+  QpHead(0, -40, -170, X1, Y1, Z1);
+  I := QC(0, Nby, Nbz, (Rc * 60) Div 100, X1, Y1, Z1, QHu(190), QS(170), M_FUR, QR_NECK); QFur(I, 2);
+  If (QpFur = 2) Or (QpFur = 4) Then
+  Begin
+    { collerette des races a poil long }
+    I := QE(0, (Nby + Y1) Div 2 - QS(60), (Nbz + Z1) Div 2 + QS(40), (Rc * 84) Div 100, (Rc * 92) Div 100, (Rc * 72) Div 100,
+      QS(180), M_FUR, QR_CHEST);
+    QFur(I, 2);
+  End;
+  If QpCat = 0 Then
+  Begin
+    { chien }
+    If Br = 6 Then I := QHE(0, 0, 0, 290, 235, 250, 110, M_FUR, QR_HEAD) Else I := QHE(0, 0, 0, 250, 235, 285, 110, M_FUR, QR_HEAD);
+    I := QHE(0, 120, -150, 150, 120, 150, 120, M_FUR, QR_HEAD);
+    { arcades sourcilieres : au-dessus des yeux (pas devant) }
+    For S := -1 To 1 Do If S <> 0 Then I := QHE(S * 100, 128, 165, 80, 48, 70, 60, M_FUR, QR_HEAD);
+    I := QHE(0, -90, 70, 230, 160, 200, 120, M_FUR, QR_HEAD);
+    Ml := (430 * QpMuz) Div 1000; If Br = 6 Then Mw := 1380 Else Mw := 1000;
+    I := QHC(0, -50, 195, (170 * Mw) Div 1000, 0, -95, 200 + Ml, (125 * Mw) Div 1000, 100, M_FUR, QR_MUZ);
+    I := QHC(0, -190, 140, 100, 0, -185, 140 + Ml, 76, 60, M_FUR, QR_MUZ);
+    For S := -1 To 1 Do
+      If S <> 0 Then I := QHC(S * 80, -150, 210, 72, S * ((70 * Mw) Div 1000), -165, 175 + Ml, 54, 50, M_FUR, QR_MUZ);
+    { truffe au bout du museau (elle depasse un peu), yeux a fleur de tete }
+    I := QHE(0, -62, 300 + Ml, (84 * Mw) Div 1000, 60, 50, 20, M_NOSE, QR_MUZ);
+    QpNy := -62; QpNz := 300 + Ml; QpLip := -168;
+    QpEx := 136; QpEy := 72; QpEz := 206; QpEr := 40;
+    If Br = 2 Then
+    Begin
+      { toupet du caniche }
+      I := QHE(0, 215, -20, 225, 170, 235, 90, M_FUR, QR_HEAD);
+    End;
+  End
+  Else
+  Begin
+    { chat }
+    Mz := QpMuz;
+    I := QHE(0, 0, 0, 250, 228, 240, 110, M_FUR, QR_HEAD);
+    K := 100; If Br = 2 Then K := 116;
+    For S := -1 To 1 Do
+      If S <> 0 Then
+      Begin
+        I := QHE(S * 104, -85, 100, (150 * K) Div 100, (125 * K) Div 100, (140 * K) Div 100, 90, M_FUR, QR_HEAD);
+        I := QHE(S * 52, -104, (200 * Mz) Div 1000 + 30, 72, 58, 66, 50, M_FUR, QR_MUZ);
+      End;
+    I := QHE(0, -160, (170 * Mz) Div 1000 + 20, 64, 46, 58, 50, M_FUR, QR_MUZ);
+    I := QHC(0, 70, 185, 72, 0, -30, (230 * Mz) Div 1000 + 40, 52, 60, M_FUR, QR_HEAD);
+    I := QHE(0, -40, (250 * Mz) Div 1000 + 62, 36, 26, 26, 10, M_NOSE, QR_MUZ);
+    QpNy := -40; QpNz := (250 * Mz) Div 1000 + 62; QpLip := -126;
+    QpEx := 116; QpEy := 36; QpEz := 188; QpEr := 52;
+    If MDet >= 2 Then
+      For S := -1 To 1 Do
+        If S <> 0 Then
+          For K := 0 To 2 Do
+            I := QHC(S * 70, -96 - K * 14, (200 * Mz) Div 1000 + 62, 7, S * 360, -80 - K * 55, (200 * Mz) Div 1000 + 120, 4, 0,
+              M_WHITE, QR_PAW);
+  End;
+  { yeux }
+  For S := -1 To 1 Do
+    If S <> 0 Then I := QHE(S * QpEx, QpEy, QpEz, QpEr, QpEr, QpEr, 0, M_PEYE, QR_HEAD);
+  { oreilles }
+  El := QpEarL;
+  For S := -1 To 1 Do
+    If S <> 0 Then
+      Case QpEarT Of
+        0 :
+          Begin
+            Tip := 170 - (420 * El) Div 1000;
+            I := QHC(S * 215, 170, -40, 140, S * 262, Tip, -10 + Wag Div 8, 112, 30, M_FUR, QR_EAR);
+            QHClip(I, S * 1024, 0, 0, S * 280, 0, 0); QHClip(I, -S * 1024, 0, 0, S * 212, 0, 0);
+            If QpFur = 3 Then PDisp(I, QS(26), 70);
+          End;
+        1 :
+          Begin
+            If QpCat <> 0 Then Begin Ec := 125; Tip := 170 + (300 * El) Div 1000; Ex := 150; End
+            Else Begin Ec := 150; Tip := 200 + (400 * El) Div 1000; Ex := 150; End;
+            I := QHC(S * Ex, 185, -60, Ec, S * (Ex + 65), Tip, -85, 16, 0, M_FUR, QR_EAR);
+            QHClip(I, 0, 0, 1024, 0, 0, -28); QHClip(I, 0, 0, -1024, 0, 0, -105);
+            I := QHC(S * (Ex + 2), 215, -55, (Ec * 66) Div 100, S * (Ex + 60), Tip - 45, -80, 10, 0, M_FUR, QR_INEAR);
+            QHClip(I, 0, 0, 1024, 0, 0, -22); QHClip(I, 0, 0, -1024, 0, 0, -34);
+            If (QpCat <> 0) And (Br = 3) Then I := QHC(S * (Ex + 65), Tip, -85, 14, S * (Ex + 70), Tip + 110, -85, 3, 0, M_FUR, QR_EAR);
+          End;
+        2 :
+          Begin
+            I := QHC(S * 150, 200, -60, 140, S * 190, 440, -75, 70, 0, M_FUR, QR_EAR);
+            QHClip(I, 0, 0, 1024, 0, 0, -28); QHClip(I, 0, 0, -1024, 0, 0, -105);
+            I := QHC(S * 190, 440, -75, 66, S * 200, 395, 40, 34, 20, M_FUR, QR_EAR);
+          End;
+      Else
+        Begin
+          I := QHC(S * 175, 190, -40, 160, S * 265, 190 + (300 * El) Div 1000, -50, 95, 0, M_FUR, QR_EAR);
+          QHClip(I, 0, 0, 1024, 0, 0, -15); QHClip(I, 0, 0, -1024, 0, 0, -85);
+          I := QHC(S * 177, 200, -35, 110, S * 255, 180 + (300 * El) Div 1000, -45, 60, 0, M_FUR, QR_INEAR);
+          QHClip(I, 0, 0, 1024, 0, 0, -9); QHClip(I, 0, 0, -1024, 0, 0, -20);
+        End;
+      End;
+  { ---- queue ---- }
+  T := QpTailT Mod 10;
+  QOff(Rpy, Rpz, (Rr * 45) Div 100, -(Rr * 82) Div 100, Y1, Z1);
+  Tb := ISqrt(QTail[T, 17] * QTail[T, 17] + QTail[T, 18] * QTail[T, 18]);
+  For K := 0 To 4 Do
+  Begin
+    Pr[K] := QS(QTail[T, K * 4 + 3]);
+    If (Pose = PP_SIT) Or (Pose = PP_BEG) Or (Pose = PP_LIE) Then
+    Begin
+      { assis ou couche : la queue repose au sol et s'enroule sur le cote }
+      Case K Of
+        0 : Begin Px[K] := 0; Py[K] := Y1; Pz[K] := Z1; End;
+        1 : Begin Px[K] := QS(Tb Div 12); Pz[K] := Z1 - QS((Tb * 30) Div 100); End;
+        2 : Begin Px[K] := QS(Tb Div 4); Pz[K] := Z1 - QS((Tb * 42) Div 100); End;
+        3 : Begin Px[K] := QS(Tb Div 2); Pz[K] := Z1 - QS((Tb * 30) Div 100); End;
+      Else
+        Begin Px[K] := QS((Tb * 62) Div 100); Pz[K] := Z1 - QS((Tb * 6) Div 100); End;
+      End;
+      If K > 0 Then Py[K] := Pr[K];
+    End
+    Else
+    Begin
+      QOff(Y1, Z1, QS(QTail[T, K * 4 + 1]), -QS(QTail[T, K * 4 + 2]), Py[K], Pz[K]);
+      Px[K] := QTail[T, K * 4] * Wag;
+    End;
+  End;
+  For K := 0 To 3 Do
+  Begin
+    If K = 3 Then Nk := QR_TIP Else Nk := QR_TAIL;
+    I := QC(Px[K], Py[K], Pz[K], Pr[K], Px[K + 1], Py[K + 1], Pz[K + 1], Pr[K + 1], Pr[K + 1] Div 2, M_FUR, Nk);
+    If K = 0 Then PKb[I] := QS(120);
+    If T >= 8 Then PDisp(I, QS(18), 40) Else If (T = 1) Or (T = 6) Or (T = 2) Then QFur(I, 1) Else QFur(I, 2);
+  End;
+  If T = 5 Then I := QE(Px[4], Py[4], Pz[4], QS(165), QS(165), QS(165), QS(60), M_FUR, QR_TIP);
+  { etendue (pour la prise de vue) }
+  QpTop := 0; QpLen := 0;
+  For I := 0 To NPr - 1 Do
+  Begin
+    QpTop := MaxI(QpTop, PY2[I]);
+    QpLen := MaxI(QpLen, MaxI(AbsI(PZ1[I]), MaxI(AbsI(PZ2[I]), MaxI(AbsI(PX1[I]), AbsI(PX2[I])))));
+  End;
+  QpHt := QpTop;
+  { reperes de la tete pour le moteur (textures des Viveo) }
+  HdX := QpHx; HdY := QpHy; HdZ := QpHz; HdS := MaxI(1, QHu(500));
+End;
+
+{ prise de vue d'un animal : Kind 2 sprite de la maison (Md = pose * 4 +
+  image), sinon portrait de trois quarts en pied (animalerie, fiche) }
+Procedure RPetPrep(Var Lk : TLook; Kind, S, Turn, Md : LongInt);
+Var U, W, H, Up, Dn, Ext : LongInt;
+Begin
+  Md0 := 60; MEyeK := 1024; MEyeX := 1000;
+  If Kind = 2 Then
+  Begin
+    If S >= 56 Then MDet := 1 Else MDet := 0;
+    RPetModel(Lk, (Md Shr 2) And 7, Md And 3);
+    { les animaux sont un peu agrandis dans la maison, pour qu'on les voie }
+    U := (7000 * 16 * 100) Div (MaxI(8, S) * 150);
+    Ext := QpLen;
+    Up := (QpTop * 870 + Ext * 500) Div 1000 + QS(60); Dn := (Ext * 500) Div 1000 + QS(60);
+    Repeat
+      W := (2 * Ext * 16) Div U + 6; H := ((Up + Dn) * 16) Div U + 6;
+      If W * H > 6600 Then U := U + U Div 8;
+    Until W * H <= 6600;
+    RSetup(W, H, 0);
+    SpAx := W Div 2; SpAy := (Up * 16) Div U + 3;
+    RCam(Turn * 128, 85, 0, 0, 0, SpAx, SpAy, U);
+    RExpo := 1000;
+  End
+  Else
+  Begin
+    MDet := 2;
+    RPetModel(Lk, PP_STAND, 0);
+    RSetup(S, S, 1);
+    RBgTop := $B8D4EC; RBgBot := $E8EEF2;
+    Ext := MaxI((QpLen * 19) Div 10, (QpTop * 12) Div 10);
+    U := (Ext * 16 * 108) Div (100 * MaxI(8, S));
+    RCam(-190, 60, 0, (QpTop * 45) Div 100, 0, S Div 2, (S * 52) Div 100, U);
+  End;
+End;
+
+{ apparence d'un animal (cle du cache et modele) }
+Procedure PetLookRaw(Sp, Br, C1, C2, Pt, Ey, St, Sd : LongInt; Var Lk : TLook);
+Begin
+  FillChar(Lk, SizeOf(Lk), 0);
+  Lk.Uni := UN_PET; Lk.Sex := Sp And 1; Lk.Stage := St; Lk.Hair := Br; Lk.Top := C1; Lk.Bot := C2;
+  Lk.Eyes := (Pt And 7) + (Ey And 3) * 8; Lk.Feat := Sd And 255;
+End;
+
+Procedure PetLookOf(I : LongInt; Var Lk : TLook);
+Begin
+  PetLookRaw(Pet[I].Species, Pet[I].Breed, Pet[I].Coat1, Pet[I].Coat2, Pet[I].Pat, Pet[I].EyeC, Pet[I].Stage, Pet[I].Seed, Lk);
 End;
 
 { ---- cache des images ---- }
@@ -15583,6 +19006,7 @@ End;
 
 Procedure RPrep(Var Lk : TLook; Kind, S, Turn, Md : LongInt);
 Begin
+  If Lk.Uni = UN_PET Then RPetPrep(Lk, Kind, S, Turn, Md) Else
   Case Kind Of
     0 : RPortraitPrep(Lk, S, Md);
     1 : RBodyPrep(Lk, S, Turn, Md);
@@ -16051,6 +19475,8 @@ Const
   DK_NONE = 0; DK_MENU = 1; DK_TEXT = 2; DK_FINANCE = 3; DK_PENSEES = 4; DK_JOBS = 5; DK_BUDGET = 6; DK_LOT = 7;
   DK_SOUV = 8; DK_TREE = 9; DK_ASK = 10; DK_SAVEAS = 11; DK_FICHE = 12; DK_PHOTO = 13;
   DK_HERED = 14; DK_BULL = 15; DK_CHANCE = 16;
+  { phase 3 : destination des vacances, animalerie, fiche d'un animal, note de la fete, calendrier }
+  DK_DEST = 17; DK_PETNEW = 18; DK_PETSHEET = 19; DK_PARTY = 20; DK_CALEND = 21;
   TB_BESOINS = 0; TB_PERSO = 1; TB_COMP = 2; TB_REL = 3; TB_CARR = 4; TB_ASPIR = 5; NTAB = 6;
   TabName : Array[0..NTAB - 1] Of String[14] = ('Besoins', 'Caract.', 'Comp.', 'Relat.', 'Carri'#138're', 'Aspiration');
   { boutons }
@@ -16066,6 +19492,9 @@ Const
 Var
   Scr : PBA;
   ScrW, ScrH, Mode, DlgK, Tab, Frames, Blink, MouseX, MouseY, MouseDn : LongInt;
+  { phase 3 : boites de dialogue }
+  DlgPet, DestSel, DestDays, DestFilt, PnSp, PnBreed, PnCoat, PnEdit, PartySt, PartyM : LongInt;
+  PnName : String[15];
   BtN : LongInt;
   BtX1, BtY1, BtX2, BtY2, BtId : Array[0..MAXBT - 1] Of LongInt;
   { menu des interactions }
@@ -16199,6 +19628,42 @@ Begin
   If (P >= 0) And (P < MAXP) Then DeathRampOf := DeathRamp[Clamp(PX[P].Cause, 0, 8)];
 End;
 
+{ un animal dans la maison : sprite de la pose, ou silhouette en attendant }
+Procedure DrawPet2D(I, X, Y, D, Dir : LongInt);
+Var U, Dx, Dy, C, L, H : LongInt;
+Begin
+  U := MaxI(8, (Sc * 5 * 34) Div 1024);
+  If Pet[I].Species = 0 Then Begin L := (U * 22) Div 100; H := (U * 30) Div 100; End
+  Else Begin L := (U * 13) Div 100; H := (U * 17) Div 100; End;
+  If Pet[I].Stage = 0 Then Begin L := (L * 6) Div 10; H := (H * 6) Div 10; End;
+  DirScr(Dir, Dx, Dy);
+  C := RLutGet(FurRGB[Pet[I].Coat1 Mod 10]);
+  ZOval(X, Y - (H * 55) Div 100, MaxI(2, (L * (64 + AbsI(Dx))) Div 128), MaxI(2, H Div 4), D, C);
+  ZOval(X + (Dx * L) Div 80, Y - (H * 85) Div 100 + (Dy * L) Div 160, MaxI(2, H Div 5), MaxI(2, H Div 5), D + 2, C);
+End;
+
+Procedure DrawPetActor(A, I, X, Y, D : LongInt);
+Var Lk : TLook; Ps, Fr, Ht, E : LongInt;
+Begin
+  PetLookOf(I, Lk);
+  Fr := 0;
+  Case Act[A].Anim Of
+    AN_WALK : Begin Ps := PP_WALK; Fr := ((Act[A].AnimT * 40) Shr 8) And 3; End;
+    AN_SIT : Ps := PP_SIT;
+    AN_LIE : Ps := PP_LIE;
+    AN_EAT : Ps := PP_EAT;
+    AN_CLEAN : Begin If Pet[I].Species = 0 Then Ps := PP_DIG Else Ps := PP_BEG; Fr := (Act[A].AnimT Div 8) And 1; End;
+    AN_WAVE : Ps := PP_BEG;
+    AN_JOY : Begin Ps := PP_PLAY; Fr := (Act[A].AnimT Div 6) And 3; End;
+  Else
+    Ps := PP_STAND;
+  End;
+  Ht := (Sc * 5 * 34) Div 1024;
+  E := -1;
+  If (Ht >= 20) And (Ht <= 88) And (RBf <> Nil) And (SpPool <> Nil) Then E := RCacheGet(Lk, 2, Ht, ViewDir(Act[A].Dir), Ps * 4 + Fr);
+  If E >= 0 Then RBlitZ(E, X, Y, D) Else DrawPet2D(I, X, Y, D, Act[A].Dir);
+End;
+
 Procedure DrawActors;
 Var Ord : Array[0..MAXACT - 1] Of LongInt;
     Dp : Array[0..MAXACT - 1] Of LongInt;
@@ -16228,9 +19693,22 @@ Begin
     ProjW(Act[A].X, Act[A].Y, Act[A].Z);
     ZLift := 0;
     Px := PSx; Py := PSy;
+    { animal de compagnie (phase 3) }
+    If Act[A].Kind = AK_PET Then
+    Begin
+      J := PetOf(A);
+      If J >= 0 Then DrawPetActor(A, J, Px, Py, PD + 8 + ZBias);
+      ZBias := 0;
+      AX1[A] := Px - 12 - TOffX; AX2[A] := Px + 12 - TOffX;
+      AY1[A] := Py - (Sc * 5 * 14) Div 1024 - TOffY; AY2[A] := Py + 3 - TOffY;
+      Continue;
+    End;
     If Act[A].P >= 0 Then
     Begin
       LookOf(Act[A].P, Lk);
+      { costume d'Halloween }
+      If ((Act[A].Kind = AK_FAM) Or (Act[A].Kind = AK_VISIT) Or (Act[A].Kind = AK_TRICK)) And (CostOf[Act[A].P] > 0) And
+         (CostOf[Act[A].P] < NCOST) Then Lk.Uni := UN_WITCH + CostOf[Act[A].P] - 1;
       Md := Mood(Act[A].P);
       { uniforme de travail : en partant (file : travail) et au retour }
       If (Act[A].Kind = AK_FAM) And (Per[Act[A].P].Stage >= AG_ADULTE) And
@@ -16262,6 +19740,11 @@ Begin
         AK_BURGLAR : Begin Lk.Uni := UN_DARK; Lk.Acc := AC_CAP; Lk.Hair := 0; Md := 40; End;
         AK_BAILIFF : Begin Lk.Uni := UN_BAILIFF; Lk.Acc := AC_GLASS; Lk.Hair := 4; End;
         AK_REAPER : Begin Lk.Uni := UN_ROBE; Lk.Acc := AC_NONE; Lk.Skin := 0; Lk.Hair := 0; Md := 50; End;
+        AK_SANTA :
+          Begin
+            Lk.Stage := AG_AINE; Lk.Skin := 0; Lk.Hair := 5; Lk.HairS := 0; Lk.Acc := AC_BEARD; Lk.Uni := UN_SANTA;
+            Lk.Feat := 32; Lk.Face := 1; Lk.Eyes := 1; Md := 85;
+          End;
       End;
     End;
     If Not DrawSprite(Lk, Px, Py, PD + 8 + ZBias, Act[A].Dir, Act[A].Anim, Act[A].AnimT, Act[A].Hold, Md) Then
@@ -16414,6 +19897,7 @@ Begin
     Hd := Py - (Sc * 5 * 34) Div 1024;
     If (Act[A].P >= 0) And (Per[Act[A].P].Stage <= AG_ENFANT) Then Hd := Py - (Sc * 5 * 24) Div 1024;
     If Act[A].Anim = AN_LIE Then Hd := Py - 14;
+    If Act[A].Kind = AK_PET Then Hd := Py - (Sc * 5 * 15) Div 1024;
     If (A = SelA) And (Act[A].Kind = AK_FAM) Then SelMark(Px, Hd - 2, Frames);
     If Act[A].BubT > 0 Then
     Begin
@@ -16497,6 +19981,130 @@ Begin
 End;
 
 { dessin de la vue d'un terrain (Vie, Achat, Construction) }
+{ ---- animations de la phase 3, dessinees sur la scene avant les
+  Viveos (testees contre la profondeur du canevas) : lumieres du sapin
+  qui clignotent, flammes de la cheminee allumee et du feu de camp,
+  citrouilles et lanternes eclairees la nuit, reflets de la piscine,
+  flocons qui tombent l'hiver ---- }
+Procedure ObjPt(O, Lx, Ly, Lz : LongInt);
+Var T, X, Y : LongInt;
+Begin
+  T := Lot[CurLot].Obj[O].T;
+  ObjSet(Lot[CurLot].Obj[O].X, Lot[CurLot].Obj[O].Y, Lot[CurLot].Obj[O].R, ObW[T], ObH[T]);
+  LocW(Lx, Ly, X, Y);
+  ProjW(X, Y, Lz * 4);
+End;
+
+{ flammes a la base (X, Y) du canevas, hauteur U (points), phase Ph }
+Procedure Flames3(X, Y, D, U, Ph : LongInt);
+Var K, H, W, Xc : LongInt;
+Begin
+  W := MaxI(2, U Div 5);
+  For K := 0 To 4 Do
+  Begin
+    Xc := X + ((K * 2 - 4) * W) Div 3;
+    H := U Div 2 + ((ISin((Frames * 40 + K * 190 + Ph) And 1023) + 16384) * U) Div (16384 * 4);
+    If (K = 0) Or (K = 4) Then H := (H * 3) Div 5;
+    ZTri(Xc - W, Y, Xc + W, Y, Xc + (ISin((Frames * 25 + K * 90 + Ph) And 1023) * W) Div 32768, Y - H, D, C_RED);
+    ZTri(Xc - (W * 2) Div 3, Y, Xc + (W * 2) Div 3, Y, Xc, Y - (H * 3) Div 4, D + 1, C_ORANGE);
+    ZTri(Xc - W Div 3, Y, Xc + W Div 3, Y, Xc, Y - H Div 3, D + 2, C_YELLOW);
+  End;
+End;
+
+Procedure DrawAnim3;
+Var O, T, K, I, A, R, Z, C, U, Night, Sb, Sz, Xc, Yc : LongInt;
+Begin
+  If CurLot < 0 Then Exit;
+  If CurLv > ViewLv Then Exit;
+  Night := NightLevel;
+  ZLift := CurLv * FLOORQ; Sb := ZBias; ZBias := CurLv * UPB;
+  ZTest := 1; ZWrite := 0;
+  U := MaxI(6, (Sc * 5 * 34) Div 1024);
+  For O := 0 To Lot[CurLot].NObj - 1 Do
+  Begin
+    T := Lot[CurLot].Obj[O].T;
+    Case T Of
+      OB_XTREE :
+        For K := 0 To 23 Do
+        Begin
+          I := K Mod 6; A := K * 181 + I * 77;
+          R := 7 - I;
+          ObjPt(O, 8 + (R * ICos(A)) Div 16384, 8 + (R * ISin(A)) Div 16384, 9 + I * 5 + (K Mod 3) - 1);
+          If ((Frames Div 12 + K * 7) Mod 3) = 0 Then Continue;
+          Case (K + Frames Div 24) Mod 4 Of
+            0 : C := C_YELLOW; 1 : C := C_RED; 2 : C := C_CYAN;
+          Else C := C_PINK;
+          End;
+          ZDisc(PSx, PSy, MaxI(0, Sc Div 300), PD + ZBias + 34, C);
+        End;
+      OB_FIREPL :
+        If Lot[CurLot].Obj[O].V <> 0 Then
+        Begin
+          ObjPt(O, 16, 9, 2);
+          Flames3(PSx, PSy, PD + ZBias + 10, (U * 2) Div 5, O * 97);
+        End;
+      OB_CAMPFIRE :
+        Begin
+          ObjPt(O, 8, 8, 2);
+          Flames3(PSx, PSy, PD + ZBias + 40, U Div 2, O * 97);
+          If Night > 0 Then
+            For K := 0 To 2 Do
+            Begin
+              Z := (Frames * 3 + K * 37) Mod 100;
+              ObjPt(O, 8 + (ISin((Frames * 11 + K * 300) And 1023) * 2) Div 16384, 8, 14 + Z Div 4);
+              If Z < 70 Then ZDisc(PSx, PSy, 0, PD + ZBias + 40, C_ORANGE);
+            End;
+        End;
+      OB_PUMPKIN :
+        If Night >= 2 Then
+        Begin
+          ObjPt(O, 8, 14, 5);
+          If FaceVis(1) Then
+          Begin
+            C := C_YELLOW; If ((Frames Div 6 + O) Mod 7) = 0 Then C := C_ORANGE;
+            ObjPt(O, 6, 14, 7); ZDisc(PSx, PSy, MaxI(1, Sc Div 220), PD + ZBias + 6, C);
+            ObjPt(O, 10, 14, 7); ZDisc(PSx, PSy, MaxI(1, Sc Div 220), PD + ZBias + 6, C);
+            ObjPt(O, 8, 14, 3);
+            ZSpan(PSy, PSx - MaxI(2, Sc Div 90), PSx + MaxI(2, Sc Div 90), PD + ZBias + 6, C);
+          End;
+        End;
+      OB_PLANTERN, OB_LANTERN :
+        If Night >= 2 Then
+        Begin
+          If T = OB_PLANTERN Then Begin ObjPt(O, 13, 8, 19); Sz := MaxI(2, Sc Div 80); C := C_ORANGE; End
+          Else Begin ObjPt(O, 8, 10, 15); Sz := MaxI(1, Sc Div 160); C := C_YELLOW; End;
+          ZDisc(PSx, PSy, Sz, PD + ZBias + 30, C);
+          ZDisc(PSx, PSy, Sz Div 2, PD + ZBias + 31, C_YELLOW);
+        End;
+      OB_POOL :
+        For K := 0 To 13 Do
+        Begin
+          I := (K * 37 + Frames Div 3) Mod 40;
+          ObjPt(O, 4 + I, 5 + (K * 13) Mod 38, 0);
+          If ((Frames Div 5 + K) And 3) = 0 Then Continue;
+          ZSpan(PSy, PSx - MaxI(1, Sc Div 128), PSx + MaxI(1, Sc Div 128), PD + ZBias + 8, Col(R_WATER, 7));
+        End;
+    End;
+  End;
+  ZLift := 0; ZBias := Sb;
+  { flocons : seulement dehors (bit ZF_IN du canevas), en hiver }
+  If (SeasonK = SE_WIN) And (Mode = MD_VIE) Then
+  Begin
+    ZTest := 0;
+    For K := 0 To 89 Do
+    Begin
+      Xc := (Hash(K, 5, 71) Mod MaxI(1, VW)) + (ISin((Frames * 8 + K * 97) And 1023) * 3) Div 16384;
+      Yc := (Hash(K, 9, 73) + Frames * (1 + K Mod 3)) Mod MaxI(1, VH);
+      If (Xc < 0) Or (Xc >= VW) Then Continue;
+      I := (Yc + ViewY) * ZW + Xc + ViewX;
+      If (Yc + ViewY < 0) Or (Yc + ViewY >= ZH) Or (Xc + ViewX < 0) Or (Xc + ViewX >= ZW) Then Continue;
+      If (ZB^[I] And ZF_IN) <> 0 Then Continue;
+      ZSpan(Yc + ViewY, Xc + ViewX, Xc + ViewX + (K And 1), 0, C_WHITE);
+    End;
+    ZTest := 1;
+  End;
+End;
+
 Procedure DrawHouseView;
 Var V, Night : LongInt;
 Begin
@@ -16511,6 +20119,7 @@ Begin
   If Night >= 4 Then Move(NightO[Night], LutCur, 256);
   For V := 0 To NVEH - 1 Do If VSt[V] <> 0 Then DrawVehicle(V);
   Move(IdentT, LutCur, 256);
+  DrawAnim3;
   DrawActors;
   NoClip;
 End;
@@ -16683,6 +20292,10 @@ Begin
   Begin
     { absent : un message a la place des besoins }
     If Act[A].AwayKind = CA_ECOLE Then CText(291, Y0 + 50, Per[P].First + ' est '#133' l'''#130'cole.', C_TEXT)
+    Else If Act[A].AwayKind = AW_TRICK Then CText(291, Y0 + 50, Per[P].First + ' sonne chez les voisins (Halloween).', C_TEXT)
+    Else If Act[A].AwayKind = AW_PWALK Then CText(291, Y0 + 50, Per[P].First + ' prom'#138'ne le chien.', C_TEXT)
+    Else If Act[A].AwayKind = AW_HIKE Then CText(291, Y0 + 50, Per[P].First + ' est en randonn'#130'e.', C_TEXT)
+    Else If Act[A].AwayKind = 30 Then CText(291, Y0 + 50, Per[P].First + ' a disparu...', C_TEXT)
     Else CText(291, Y0 + 50, Per[P].First + ' est au travail.', C_TEXT);
     CText(291, Y0 + 70, 'Retour vers ' + I2((Act[A].AwayEnd Mod 1440) Div 60) + ':' + I2(Act[A].AwayEnd Mod 60) + '.', C_DIM);
   End
@@ -16745,10 +20358,11 @@ Begin
     -1 : MenuLabel := 'S'#130'lectionner';
     -2 : MenuLabel := 'Vendre';
     -3 : MenuLabel := 'Voir la fiche';
+    -4 : MenuLabel := 'Fiche de l''animal';
     -10 : MenuLabel := 'Adopter un b'#130'b'#130;
     -11 : MenuLabel := 'Adopter un bambin';
     -12 : MenuLabel := 'Adopter un enfant';
-    -26..-20 : MenuLabel := SvcLabel(-20 - K);
+    -29..-20 : MenuLabel := SvcLabel(-20 - K);
     -35..-30 : MenuLabel := Lot[DestLot[-30 - K]].Name;
     -42..-40 : MenuLabel := TrName[-40 - K];
   Else
@@ -16808,13 +20422,15 @@ End;
 
 Const
   TL_WALL = 0; TL_ROOM = 1; TL_DOOR = 2; TL_WINDOW = 3; TL_ARCH = 4; TL_FENCE = 5; TL_FLOOR = 6; TL_PAPER = 7;
-  TL_DEMO = 8; TL_STAIRS = 9;
-  NTOOL = 10;
+  TL_DEMO = 8; TL_STAIRS = 9; TL_POOL = 10;
+  NTOOL = 11;
+  POOLT : Array[0..2] Of LongInt = (OB_POOL, OB_LADDER, OB_DIVE);
+  POOLN : Array[0..2] Of String[12] = ('bassin', #130'chelle', 'plongeoir');
   STAIRPRICE = 900;
   ToolName : Array[0..NTOOL - 1] Of String[16] = ('Mur', 'Pi'#138'ce', 'Porte', 'Fen'#136'tre', 'Arche', 'Cl'#147'ture',
-    'Sol', 'Rev'#136'tement', 'D'#130'molir', 'Escalier');
+    'Sol', 'Rev'#136'tement', 'D'#130'molir', 'Escalier', 'Piscine');
   ToolIcon : Array[0..NTOOL - 1] Of LongInt = (IC_HOUSE, IC_ENVIR, IC_HOUSE, IC_HOUSE, IC_HOUSE, IC_FLOWER, IC_PALETTE,
-    IC_PALETTE, IC_WRENCH, IC_HOUSE);
+    IC_PALETTE, IC_WRENCH, IC_HOUSE, IC_SHOWER);
   THW = 44; THH = 40;
 
 Var
@@ -16947,7 +20563,7 @@ Begin
         If TopT[I] <> 0 Then Exit;
         If (OccT[I] <> 0) And ((ObFlags[Lot[CurLot].Obj[OccT[I] - 1].T] And OF_SURF) = 0) Then Exit;
       End
-      Else If ((F And (OF_FLAT Or OF_WALL)) = 0) And (OccT[I] <> 0) Then Exit;
+      Else If (((F And (OF_FLAT Or OF_WALL)) = 0) Or (T = OB_FIREPL)) And (OccT[I] <> 0) Then Exit;
       If ((F And OF_OUTONLY) <> 0) And (RoomOf[I] <> 0) Then Exit;
       { pas a cheval sur un mur }
       If (Xx > X) And WBlock(GetWY(CurLot, Xx, Yy)) Then Exit;
@@ -16959,12 +20575,13 @@ Begin
   { objet mural : un mur derriere }
   If (F And OF_WALL) <> 0 Then
   Begin
+    { un mur derriere toute la largeur (cheminee de deux cases) }
     Case R And 3 Of
-      0 : If GetWX(CurLot, X, Y) <> WT_WALL Then Exit;
-      1 : If GetWY(CurLot, X + W, Y) <> WT_WALL Then Exit;
-      2 : If GetWX(CurLot, X, Y + H) <> WT_WALL Then Exit;
+      0 : For Xx := X To X + W - 1 Do If GetWX(CurLot, Xx, Y) <> WT_WALL Then Exit;
+      1 : For Yy := Y To Y + H - 1 Do If GetWY(CurLot, X + W, Yy) <> WT_WALL Then Exit;
+      2 : For Xx := X To X + W - 1 Do If GetWX(CurLot, Xx, Y + H) <> WT_WALL Then Exit;
     Else
-      If GetWY(CurLot, X, Y) <> WT_WALL Then Exit;
+      For Yy := Y To Y + H - 1 Do If GetWY(CurLot, X, Yy) <> WT_WALL Then Exit;
     End;
     For O := 0 To Lot[CurLot].NObj - 1 Do
       If (Lot[CurLot].Obj[O].T <> 0) And ((ObFlags[Lot[CurLot].Obj[O].T] And OF_WALL) <> 0) And
@@ -16976,6 +20593,7 @@ Begin
   If (ObIx1[T] <> 0) And ((F And OF_FLAT) = 0) And ((ObFlags[T] And OF_BED) = 0) Then
   Begin
     Bx := X; By := Y;
+    If T = OB_DIVE Then R := R + 2;
     Case R And 3 Of
       0 : Begin By := Y + H; If Not EdgeFree(CurLot, X, Y + H - 1, 1) Then Exit; End;
       1 : Begin Bx := X - 1; If Not EdgeFree(CurLot, X, Y, 2) Then Exit; End;
@@ -17233,14 +20851,15 @@ Begin
   { fonction / piece }
   ButtonFace(50, Y0 + 4, 110, Y0 + 20, CatMode = 0); Text8(54, Y0 + 9, 'Fonction', C_TEXT); BtAdd(50, Y0 + 4, 110, Y0 + 20, BT_ROOM0 + 100);
   ButtonFace(112, Y0 + 4, 162, Y0 + 20, CatMode = 1); Text8(118, Y0 + 9, 'Pi'#138'ce', C_TEXT); BtAdd(112, Y0 + 4, 162, Y0 + 20, BT_ROOM0 + 101);
-  If CatMode = 0 Then N := NCAT - 1 Else N := NROOMK;
+  { phase 3 : douze categories (Divers et animaux, Fetes) sur six rangees }
+  If CatMode = 0 Then N := NCAT Else N := NROOMK;
   For K := 0 To N - 1 Do
   Begin
-    X := 50 + (K Mod 2) * 57; Y := Y0 + 23 + (K Div 2) * 15;
+    X := 50 + (K Mod 2) * 57; Y := Y0 + 22 + (K Div 2) * 14;
     If CatMode = 0 Then S := CatName[K] Else S := RoomKName[K];
-    If K = CatSel Then Rect(X, Y, X + 55, Y + 13, C_SEL) Else Rect(X, Y, X + 55, Y + 13, C_LGRAY);
-    If K = CatSel Then Text8(X + 2, Y + 3, Fit(S, 7), C_WHITE) Else Text8(X + 2, Y + 3, Fit(S, 7), C_TEXT);
-    BtAdd(X, Y, X + 55, Y + 13, BT_CAT0 + K);
+    If K = CatSel Then Rect(X, Y, X + 55, Y + 12, C_SEL) Else Rect(X, Y, X + 55, Y + 12, C_LGRAY);
+    If K = CatSel Then Text8(X + 2, Y + 2, Fit(S, 7), C_WHITE) Else Text8(X + 2, Y + 2, Fit(S, 7), C_TEXT);
+    BtAdd(X, Y, X + 55, Y + 12, BT_CAT0 + K);
   End;
   { vignettes }
   BuildCatList;
@@ -17319,6 +20938,15 @@ Begin
           Rect(X + 13 + N * 4, Y + 16 - N * 3, X + 17 + N * 4, Y + 17 - N * 3, Col(R_WOOD, 5));
           Rect(X + 13 + N * 4, Y + 17 - N * 3, X + 17 + N * 4, Y + 17, Col(R_WOOD, 3));
         End;
+      TL_POOL :
+        Begin
+          { bassin bleu, margelle, echelle }
+          Rect(X + 11, Y + 6, X + 36, Y + 17, Col(R_GRAY, 5));
+          Rect(X + 13, Y + 8, X + 34, Y + 15, Col(R_WATER, 5));
+          Line(X + 15, Y + 11, X + 22, Y + 11, Col(R_WATER, 7)); Line(X + 24, Y + 13, X + 31, Y + 13, Col(R_WATER, 7));
+          Line(X + 30, Y + 3, X + 30, Y + 9, Col(R_STEEL, 6)); Line(X + 33, Y + 3, X + 33, Y + 9, Col(R_STEEL, 6));
+          Line(X + 30, Y + 5, X + 33, Y + 5, Col(R_STEEL, 6)); Line(X + 30, Y + 7, X + 33, Y + 7, Col(R_STEEL, 6));
+        End;
     End;
     Y := Y + 4;
     Text8(X + 24 - Length(ToolName[K]) * 7 Div 2, Y + 16, Fit(ToolName[K], 6), C_TEXT);
@@ -17356,6 +20984,8 @@ Begin
       TL_ARCH : S := 'Cliquez sur un mur pour l''ouvrir en arche (' + NStr(WtPrice[WT_ARCH]) + ' V$).';
       TL_FENCE : S := 'Glissez pour poser une cl'#147'ture (' + NStr(WtPrice[WT_FENCE]) + ' V$ la case).';
       TL_DEMO : S := 'Glissez sur des murs pour les d'#130'molir (la moiti'#130' du prix est rendue).';
+      TL_POOL : S := 'Piscine : ' + POOLN[ToolSub Mod 3] + ' (' + NStr(ObPrice[POOLT[ToolSub Mod 3]]) + ' V$). ' +
+        'Outil : bassin, '#130'chelle, plongeoir ; clic droit ou R : tourner. Sans '#130'chelle, on ne sort pas de l''eau !';
       TL_STAIRS : S := 'Escalier droit (' + NStr(STAIRPRICE) + ' V$), au rez-de-chauss'#130'e : cliquez sur la case du haut. ' +
         'Orientation : ' + IStr(ToolSub * 90) + #248' (cliquez de nouveau sur l''outil pour tourner).';
     Else
@@ -17699,6 +21329,7 @@ Begin
       PlaySnd(SN_ERR); Exit;
     End;
     If (ObFlags[T] And OF_ONTOP) <> 0 Then Lot[CurLot].Obj[O].V := 0;
+    If T = OB_GIFTS Then Lot[CurLot].Obj[O].V := 3;
     Charge(ObPrice[T]);
     Inc(StatBought);
     PlaySnd(SN_BUY);
@@ -17796,6 +21427,29 @@ Begin
   End;
 End;
 
+{ phase 3 : outil Piscine de la Construction (K : 0 bassin, 1 echelle,
+  2 plongeoir), objet pose sur la case (X, Y) ; vrai si c'est fait }
+Function PlacePool(K, X, Y, R : LongInt) : Boolean;
+Var Tp, C : LongInt;
+Begin
+  PlacePool := False;
+  Tp := POOLT[K];
+  If (CurLot < 0) Or (CurLv <> 0) Or Not CanPlace(Tp, X, Y, R) Then
+  Begin
+    PostNote('Impossible de placer le ' + POOLN[K] + ' ici (dehors, sur un sol libre).', C_RED);
+    PlaySnd(SN_ERR); Exit;
+  End;
+  If Not Afford(ObPrice[Tp]) Then Begin PostNote('Fonds insuffisants.', C_RED); PlaySnd(SN_ERR); Exit; End;
+  C := AddObj(Tp, X, Y, R);
+  If C < 0 Then Begin PostNote('Le terrain est plein.', C_RED); PlaySnd(SN_ERR); Exit; End;
+  Charge(ObPrice[Tp]);
+  Inc(StatBuilt);
+  PlaySnd(SN_BUILD);
+  If Tp = OB_POOL Then PostNote('Piscine creus'#130'e. N''oubliez pas l'''#130'chelle (outil Piscine, deuxi'#138'me clic).', C_GREEN)
+  Else PostNote(ObName[Tp] + ' install'#130'.', C_GREEN);
+  PlacePool := True;
+End;
+
 Procedure ConstrDown(Mx, My : LongInt);
 Var Ex, Ey, C, Tp : LongInt; Hz : Boolean;
 Begin
@@ -17827,6 +21481,11 @@ Begin
       Begin
         If Not MouseTile(Mx, My, Ex, Ey) Then Exit;
         PlaceStairs(Ex, Ey, ToolSub, True);
+      End;
+    TL_POOL :
+      Begin
+        If Not MouseTile(Mx, My, Ex, Ey) Then Exit;
+        Dummy := Ord(PlacePool(ToolSub Mod 3, Ex, Ey, BuyR));
       End;
     TL_PAPER :
       Begin
@@ -19167,6 +22826,401 @@ Begin
   PBtn(X0 + 250, Y0 + 300, X0 + 350, Y0 + 320, 'OK', BT_CLOSE, True);
 End;
 
+{ ---- phase 3 : boites de dialogue (animalerie, fiche d'un animal, agence
+  de voyages, note de la fete, calendrier) ---- }
+Const
+  BT_PSP0 = 600; BT_PBR0 = 602; BT_PCO0 = 612; BT_DZ0 = 620; BT_DDN = 624; BT_DUP = 625; BT_DF0 = 626;
+  DestName : Array[0..2] Of String[30] = ('Camping du Lac-aux-Huards', 'H'#147'tel de l'''#140'le aux Palmes',
+    'Village des Cerisiers');
+  DestZone : Array[0..2] Of String[24] = ('For'#136't et camping', 'Plage et h'#147'tel', 'Montagne et cerisiers');
+  DestDesc : Array[0..2] Of String[200] = (
+    'Tentes au bord du lac, feu de camp, guimauves et histoires de fant'#147'mes, sentier de randonn'#130'e dans la for'#136't.',
+    'Piscine, chaises longues et hamacs sous les palmiers, buffet au bord de l''eau, chambres avec vue sur la mer.',
+    'Au pied de la montagne : bambous, cerisiers en fleurs, lanternes, jardin de pierres, salon de th'#130' et futons.');
+  { ce que chaque destination propose : 1 hebergement, 2 restaurants, 4 boutiques, 8 activites }
+  DestHas : Array[0..2] Of LongInt = (1 + 4 + 8, 1 + 2 + 4 + 8, 1 + 2 + 4 + 8);
+  FiltName : Array[0..3] Of String[14] = ('H'#130'bergement', 'Restaurants', 'Boutiques', 'Activit'#130's');
+  TemperName : Array[0..2] Of String[10] = ('calme', 'joueur', 'curieux');
+
+{ etoile pleine ou vide (note des besoins de l'animal, de la fete) }
+Procedure StarAt(Cx, Cy, R : LongInt; Full : Boolean);
+Var K, A, Ox, Oy, Ix, Iy, Nx, Ny, C, Ri : LongInt;
+Begin
+  If Full Then C := C_GOLD Else C := C_LGRAY;
+  Ri := (R * 42) Div 100;
+  For K := 0 To 4 Do
+  Begin
+    A := (768 + K * 205) And 1023;
+    Ox := Cx + (ICos(A) * R) Div 16384; Oy := Cy + (ISin(A) * R) Div 16384;
+    Ix := Cx + (ICos((A + 102) And 1023) * Ri) Div 16384; Iy := Cy + (ISin((A + 102) And 1023) * Ri) Div 16384;
+    Nx := Cx + (ICos((A + 205) And 1023) * R) Div 16384; Ny := Cy + (ISin((A + 205) And 1023) * R) Div 16384;
+    Tri2(Cx, Cy, Ox, Oy, Ix, Iy, C);
+    Tri2(Cx, Cy, Ix, Iy, Nx, Ny, C);
+  End;
+  If Full Then Disc(Cx, Cy, Ri, C_YELLOW);
+End;
+
+Procedure Stars5(X, Y, N : LongInt);
+Var K : LongInt;
+Begin
+  For K := 0 To 4 Do StarAt(X + 7 + K * 15, Y + 7, 7, K < N);
+End;
+
+{ bouton bascule a l'OS/2 (enfonce s'il est choisi) }
+Procedure TogBtn(X1, Y1, X2, Y2 : LongInt; S : String; Down : Boolean; Id : LongInt);
+Begin
+  ButtonFace(X1, Y1, X2, Y2, Down);
+  If Down Then MText((X1 + X2) Div 2 - MLen(S) * 4 + 1, (Y1 + Y2) Div 2 - 6, S, C_TEXT)
+  Else MText((X1 + X2) Div 2 - MLen(S) * 4, (Y1 + Y2) Div 2 - 7, S, C_TEXT);
+  BtAdd(X1, Y1, X2, Y2, Id);
+End;
+
+{ case a cocher a l'OS/2 }
+Procedure CheckBox(X, Y : LongInt; S : String; On : Boolean; Id : LongInt);
+Begin
+  Rect(X, Y, X + 11, Y + 11, C_WHITE);
+  Bevel(X, Y, X + 11, Y + 11, C_DGRAY, C_WHITE);
+  If On Then
+  Begin
+    Line(X + 2, Y + 6, X + 4, Y + 9, C_TEXT); Line(X + 4, Y + 9, X + 9, Y + 2, C_TEXT);
+    Line(X + 3, Y + 6, X + 5, Y + 9, C_TEXT); Line(X + 5, Y + 9, X + 10, Y + 2, C_TEXT);
+  End;
+  Text8(X + 16, Y + 2, S, C_TEXT);
+  BtAdd(X, Y, X + 16 + Length(S) * 7, Y + 12, Id);
+End;
+
+{ robe proposee K de la race (C1, C2, motif, yeux) }
+Procedure PnCoatOf(Sp, Br, K : LongInt; Var C1, C2, Pt, Ey : LongInt);
+Begin
+  K := K And 3;
+  If Sp = 0 Then
+  Begin
+    Br := Br Mod NDOGB;
+    C1 := DgCoat[Br * 4 + K, 0]; C2 := DgCoat[Br * 4 + K, 1]; Pt := DgCoat[Br * 4 + K, 2]; Ey := DgCoat[Br * 4 + K, 3];
+  End
+  Else
+  Begin
+    Br := Br Mod NCATB;
+    C1 := CtCoat[Br * 4 + K, 0]; C2 := CtCoat[Br * 4 + K, 1]; Pt := CtCoat[Br * 4 + K, 2]; Ey := CtCoat[Br * 4 + K, 3];
+  End;
+End;
+
+Function CoatText(C1, C2, Pt : LongInt) : String;
+Begin
+  If (C1 = C2) Or (Pt = QT_UNI) Then CoatText := CoatName[C1 Mod 10] + ', ' + PatName[Pt And 7]
+  Else CoatText := CoatName[C1 Mod 10] + ' et ' + CoatName[C2 Mod 10] + ', ' + PatName[Pt And 7];
+End;
+
+Function PetPrice(Sp : LongInt) : LongInt;
+Begin
+  If Sp = 0 Then PetPrice := 150 Else PetPrice := 120;
+End;
+
+{ l'animalerie : espece, race (vignettes), robe, nom }
+Procedure DrawPetNew;
+Var X0, Y0, K, N, X, Y, C1, C2, Pt, Ey : LongInt; Lk : TLook; S : String;
+Begin
+  X0 := MaxI(0, (CW - 600) Div 2); Y0 := MaxI(0, (CH - 410) Div 2);
+  WinFrame(X0, Y0, X0 + 599, Y0 + 409, 'Animalerie - adopter un compagnon');
+  TogBtn(X0 + 14, Y0 + 30, X0 + 104, Y0 + 50, '~Chien', PnSp = 0, BT_PSP0);
+  TogBtn(X0 + 110, Y0 + 30, X0 + 200, Y0 + 50, 'C~hat', PnSp = 1, BT_PSP0 + 1);
+  Text8(X0 + 214, Y0 + 36, 'Choisissez une race :', C_DKBLUE);
+  If PnSp = 0 Then N := NDOGB Else N := NCATB;
+  If PnBreed >= N Then PnBreed := 0;
+  SunkenA(X0 + 12, Y0 + 58, X0 + 305, Y0 + 246, C_PAPER);
+  For K := 0 To N - 1 Do
+  Begin
+    X := X0 + 18 + (K Mod 4) * 72; Y := Y0 + 64 + (K Div 4) * 90;
+    PnCoatOf(PnSp, K, 0, C1, C2, Pt, Ey);
+    If K = PnBreed Then PnCoatOf(PnSp, K, PnCoat, C1, C2, Pt, Ey);
+    PetLookRaw(PnSp, K, C1, C2, Pt, Ey, 1, 77, Lk);
+    DrawPortrait(Lk, X, Y, 64, 60);
+    If K = PnBreed Then Begin Frame2(X - 2, Y - 2, X + 65, Y + 65, C_SEL); Frame2(X - 3, Y - 3, X + 66, Y + 66, C_SEL); End;
+    If PnSp = 0 Then S := DogName[K] Else S := CatName_[K];
+    Text8(X + 32 - (MinI(Length(S), 10) * 7) Div 2, Y + 68, Fit(S, 10), C_TEXT);
+    BtAdd(X, Y, X + 64, Y + 80, BT_PBR0 + K);
+  End;
+  { apercu de la race choisie, robe }
+  PnCoatOf(PnSp, PnBreed, PnCoat, C1, C2, Pt, Ey);
+  PetLookRaw(PnSp, PnBreed, C1, C2, Pt, Ey, 1, 77, Lk);
+  DrawPortrait(Lk, X0 + 318, Y0 + 58, 160, 60);
+  If PnSp = 0 Then S := DogName[PnBreed] Else S := CatName_[PnBreed];
+  Text(X0 + 486, Y0 + 60, Fit(S, 13), C_TEXT);
+  Text8(X0 + 486, Y0 + 80, 'Robe :', C_DKBLUE);
+  For K := 0 To 3 Do
+  Begin
+    PnCoatOf(PnSp, PnBreed, K, C1, C2, Pt, Ey);
+    X := X0 + 486 + (K Mod 2) * 50; Y := Y0 + 96 + (K Div 2) * 32;
+    ButtonFace(X, Y, X + 44, Y + 26, K = PnCoat);
+    Rect(X + 6, Y + 6, X + 21, Y + 20, RLutGet(FurRGB[C1]));
+    Rect(X + 23, Y + 6, X + 38, Y + 20, RLutGet(FurRGB[C2]));
+    Frame2(X + 5, Y + 5, X + 39, Y + 21, C_DGRAY);
+    BtAdd(X, Y, X + 44, Y + 26, BT_PCO0 + K);
+  End;
+  PnCoatOf(PnSp, PnBreed, PnCoat, C1, C2, Pt, Ey);
+  Dummy := WrapAt(X0 + 486, Y0 + 164, 13, 3, CoatText(C1, C2, Pt), C_TEXT, 12);
+  Text8(X0 + 486, Y0 + 206, 'Prix : ' + VStr(PetPrice(PnSp)), C_DKBLUE);
+  Text(X0 + 16, Y0 + 262, 'Nom :', C_TEXT);
+  EditField(X0 + 70, Y0 + 260, X0 + 220, PnName, True, (Blink And 16) <> 0);
+  Dummy := WrapAt(X0 + 240, Y0 + 256, 42, 4,
+    'Il arrivera par l''all'#130'e, et vivra '#133' la maison : gamelle, niche ou panier, liti'#138're pour le chat. ' +
+    'Trois animaux au plus par famille.', C_DIM, 12);
+  If CurFam >= 0 Then Text8(X0 + 16, Y0 + 300, 'Fonds de la famille : ' + VStr(Fam[CurFam].Funds), C_DIM);
+  Text8(X0 + 16, Y0 + 316, 'Besoins : faim, '#130'nergie, hygi'#138'ne, social, vessie, sant'#130'.', C_DIM);
+  Text8(X0 + 16, Y0 + 330, 'Les '#131'ges : chiot ou chaton, adulte, puis vieux.', C_DIM);
+  PBtn(X0 + 380, Y0 + 372, X0 + 480, Y0 + 396, '~Adopter', BT_OK, True);
+  PBtn(X0 + 488, Y0 + 372, X0 + 586, Y0 + 396, 'Annuler', BT_CANCEL, True);
+End;
+
+Procedure PetAdopt;
+Var C1, C2, Pt, Ey, I, A, P, Pr : LongInt; S : String;
+Begin
+  If Not OnHome Then Begin PostNote('On adopte un animal pour la maison de la famille.', C_RED); DlgK := DK_NONE; Exit; End;
+  PnCoatOf(PnSp, PnBreed, PnCoat, C1, C2, Pt, Ey);
+  If PnName = '' Then If PnSp = 0 Then PnName := 'Rex' Else PnName := 'Minou';
+  Pr := PetPrice(PnSp);
+  If Not Pays(Pr) Then Exit;
+  I := PetNew(CurFam, PnSp, PnBreed, C1, C2, Pt, Ey, PnName);
+  If I < 0 Then
+  Begin
+    Fam[CurFam].Funds := Fam[CurFam].Funds + Pr;
+    PostNote('Trois animaux au plus par famille.', C_RED);
+    DlgK := DK_NONE;
+    Exit;
+  End;
+  A := PetSpawn(I, True);
+  For P := 0 To MAXP - 1 Do
+    If (Per[P].Used <> 0) And (Per[P].Alive <> 0) And (Per[P].Fam = CurFam) Then AddMemory(P, ME_PET, -1);
+  If PnSp = 0 Then S := 'Le chiot ' Else S := 'Le chaton ';
+  PostNote(S + PnName + ' (' + PetBreedName(I) + ') arrive chez les ' + Fam[CurFam].Name + ' !', C_GREEN);
+  PlaySnd(SN_PROMO);
+  DlgK := DK_NONE;
+End;
+
+{ fiche d'un animal : besoins en etoiles, relation avec chaque membre }
+Procedure DrawPetSheet;
+Var X0, Y0, I, K, P, Y, N, V, W : LongInt; Lk : TLook; S : String;
+Begin
+  I := DlgPet;
+  If (I < 0) Or (I >= MAXPET) Or (Pet[I].Used = 0) Then Begin DlgK := DK_NONE; Exit; End;
+  X0 := MaxI(0, (CW - 540) Div 2); Y0 := MaxI(0, (CH - 370) Div 2);
+  WinFrame(X0, Y0, X0 + 539, Y0 + 369, 'Fiche de l''animal - ' + Pet[I].Name);
+  PetLookOf(I, Lk);
+  DrawPortrait(Lk, X0 + 14, Y0 + 30, 120, 60);
+  Text(X0 + 146, Y0 + 30, Pet[I].Name, C_TEXT);
+  If Pet[I].Species = 0 Then S := 'Chien' Else S := 'Chat';
+  Text8(X0 + 146, Y0 + 52, S + ' - ' + PetBreedName(I), C_DKBLUE);
+  If Pet[I].Sex = 0 Then S := 'femelle' Else S := 'm'#131'le';
+  Text8(X0 + 146, Y0 + 66, S + ', ' + PetStageName[Pet[I].Species And 1, Pet[I].Stage Mod 3] + ', ' + IStr(Pet[I].AgeD) + ' jour(s)', C_DIM);
+  Text8(X0 + 146, Y0 + 80, 'Robe : ' + CoatText(Pet[I].Coat1, Pet[I].Coat2, Pet[I].Pat), C_DIM);
+  Text8(X0 + 146, Y0 + 94, 'Caract'#138're : ' + TemperName[Pet[I].Temper Mod 3], C_DIM);
+  If Pet[I].Species = 0 Then S := 'Ne parle pas, ne travaille pas : il se prom'#138'ne, joue, mange et dort.'
+  Else S := 'Ne parle pas, ne travaille pas : il joue, mange, dort et fait ses griffes.';
+  Dummy := WrapAt(X0 + 146, Y0 + 110, 46, 2, S, C_DIM, 12);
+  { besoins }
+  SunkenA(X0 + 12, Y0 + 158, X0 + 262, Y0 + 330, C_PAPER);
+  Text8(X0 + 20, Y0 + 162, 'Besoins', C_DKBLUE);
+  For K := 0 To NPNEED - 1 Do
+  Begin
+    Y := Y0 + 180 + K * 24;
+    V := Pet[I].Need[K];
+    N := Clamp((V + 1000) Div 2000, 0, 5);
+    Text8(X0 + 22, Y + 4, PNeedName[K], C_TEXT);
+    Stars5(X0 + 110, Y, N);
+  End;
+  { relations avec les membres de la famille }
+  SunkenA(X0 + 272, Y0 + 158, X0 + 526, Y0 + 330, C_PAPER);
+  Text8(X0 + 280, Y0 + 162, 'Relations', C_DKBLUE);
+  N := 0;
+  For P := 0 To MAXP - 1 Do
+    If (Per[P].Used <> 0) And (Per[P].Alive <> 0) And (Per[P].Fam = Pet[I].Fam) And (N < 7) Then
+    Begin
+      Y := Y0 + 180 + N * 21;
+      Text8(X0 + 282, Y + 2, Fit(Per[P].First, 10), C_TEXT);
+      V := Clamp(Pet[I].Rel[P], -100, 100);
+      Rect(X0 + 362, Y + 2, X0 + 482, Y + 11, C_WHITE);
+      Frame2(X0 + 361, Y + 1, X0 + 483, Y + 12, C_DGRAY);
+      W := (V * 60) Div 100;
+      If W >= 0 Then Rect(X0 + 422, Y + 3, X0 + 422 + W, Y + 10, C_GREEN) Else Rect(X0 + 422 + W, Y + 3, X0 + 422, Y + 10, C_RED);
+      Rect(X0 + 422, Y + 2, X0 + 422, Y + 11, C_DGRAY);
+      Text8(X0 + 488, Y + 2, IStr(V), C_DIM);
+      Inc(N);
+    End;
+  PBtn(X0 + 430, Y0 + 338, X0 + 526, Y0 + 360, 'OK', BT_CLOSE, True);
+End;
+
+{ carte isometrique des destinations : trois zones (montagne enneigee,
+  foret et camping, plage et hotel) }
+Procedure IsoZone(Cx, Cy, W, H, Fill, Edge : LongInt; Sel : Boolean);
+Begin
+  Tri2(Cx - W, Cy, Cx, Cy - H, Cx + W, Cy, Fill);
+  Tri2(Cx - W, Cy, Cx, Cy + H, Cx + W, Cy, Fill);
+  Tri2(Cx - W, Cy + 1, Cx, Cy + H + 6, Cx + W, Cy + 1, Edge);
+  Tri2(Cx - W, Cy, Cx, Cy + H, Cx + W, Cy, Fill);
+  If Sel Then
+  Begin
+    Line(Cx - W, Cy, Cx, Cy - H, C_YELLOW); Line(Cx, Cy - H, Cx + W, Cy, C_YELLOW);
+    Line(Cx + W, Cy, Cx, Cy + H, C_YELLOW); Line(Cx, Cy + H, Cx - W, Cy, C_YELLOW);
+    Line(Cx - W + 1, Cy, Cx, Cy - H + 1, C_YELLOW); Line(Cx, Cy - H + 1, Cx + W - 1, Cy, C_YELLOW);
+  End;
+End;
+
+Procedure MapTree(X, Y, Sz : LongInt);
+Begin
+  Rect(X, Y - Sz Div 3, X + 1, Y, Col(R_WOODD, 3));
+  Tri2(X - Sz Div 2, Y - Sz Div 3, X + Sz Div 2 + 1, Y - Sz Div 3, X, Y - Sz - Sz Div 3, Col(R_FOLI, 3));
+  Tri2(X - Sz Div 3, Y - (Sz * 2) Div 3, X + Sz Div 3 + 1, Y - (Sz * 2) Div 3, X, Y - Sz - Sz Div 2, Col(R_FOLI, 5));
+End;
+
+Procedure MapPalm(X, Y, Sz : LongInt);
+Var K : LongInt;
+Begin
+  Line(X, Y, X + 2, Y - Sz, Col(R_WOOD, 4)); Line(X + 1, Y, X + 3, Y - Sz, Col(R_WOOD, 3));
+  For K := -2 To 2 Do Line(X + 2, Y - Sz, X + 2 + K * Sz Div 3, Y - Sz + AbsI(K) * Sz Div 6 + 2, Col(R_GREEN, 4));
+End;
+
+Procedure DestIcons(X, Y, Z : LongInt);
+Var K, N : LongInt;
+Begin
+  N := 0;
+  For K := 0 To 3 Do
+    If ((DestFilt Shr K) And 1 <> 0) And ((DestHas[Z] Shr K) And 1 <> 0) Then
+    Begin
+      Disc(X + N * 15, Y, 7, C_WHITE);
+      Case K Of 0 : DrawIcon(IC_BED, X + N * 15, Y); 1 : DrawIcon(IC_FOOD, X + N * 15, Y);
+        2 : DrawIcon(IC_MONEY, X + N * 15, Y); Else DrawIcon(IC_BALL, X + N * 15, Y); End;
+      Inc(N);
+    End;
+End;
+
+Function VacPeople : LongInt;
+Var A, N : LongInt;
+Begin
+  N := 0;
+  For A := 0 To MAXACT - 1 Do
+    If IsViv(A) And (Act[A].Kind = AK_FAM) And (Act[A].Away = 0) And (Per[Act[A].P].Stage >= AG_BAMBIN) Then Inc(N);
+  VacPeople := N;
+End;
+
+Procedure DrawDest;
+Var X0, Y0, Mx, My, K, Z, N, C, X, Y : LongInt;
+Begin
+  X0 := MaxI(0, (CW - 600) Div 2); Y0 := MaxI(0, (CH - 410) Div 2);
+  WinFrame(X0, Y0, X0 + 599, Y0 + 409, 'Agence de voyages - Quelle destination ?');
+  Mx := X0 + 12; My := Y0 + 30;
+  SunkenA(Mx, My, Mx + 330, My + 250, Col(R_WATER, 5));
+  For Y := My + 1 To My + 80 Do Rect(Mx + 1, Y, Mx + 329, Y, Col(R_GLASS, 7 - (Y - My) Div 40));
+  Z := DestSel - 12;
+  { montagne et cerisiers (village des cerisiers) }
+  IsoZone(Mx + 88, My + 120, 78, 39, Col(R_GRASS, 5), Col(R_ROAD, 3), Z = 2);
+  Tri2(Mx + 40, My + 122, Mx + 130, My + 122, Mx + 82, My + 40, Col(R_GRAY, 4));
+  Tri2(Mx + 66, My + 84, Mx + 100, My + 84, Mx + 82, My + 40, C_WHITE);
+  Tri2(Mx + 96, My + 124, Mx + 150, My + 124, Mx + 124, My + 70, Col(R_GRAY, 3));
+  Tri2(Mx + 114, My + 92, Mx + 134, My + 92, Mx + 124, My + 70, C_WHITE);
+  Rect(Mx + 54, My + 132, Mx + 70, My + 134, Col(R_RED, 4)); Rect(Mx + 56, My + 134, Mx + 57, My + 144, Col(R_RED, 4));
+  Rect(Mx + 67, My + 134, Mx + 68, My + 144, Col(R_RED, 4)); Rect(Mx + 52, My + 130, Mx + 72, My + 131, Col(R_BLACK, 2));
+  Disc(Mx + 100, My + 138, 6, Col(R_PINK, 6)); Disc(Mx + 110, My + 142, 5, Col(R_PINK, 5));
+  { foret et camping }
+  IsoZone(Mx + 170, My + 190, 84, 42, Col(R_GRASS, 4), Col(R_ROAD, 3), Z = 0);
+  For K := 0 To 8 Do MapTree(Mx + 112 + (K Mod 5) * 26 + (K Div 5) * 13, My + 180 + (K Div 5) * 22 - (K Mod 2) * 6, 14);
+  Tri2(Mx + 196, My + 214, Mx + 220, My + 214, Mx + 208, My + 198, C_ORANGE);
+  Oval(Mx + 150, My + 214, 14, 5, Col(R_WATER, 4));
+  { plage et hotel }
+  IsoZone(Mx + 256, My + 112, 64, 32, Col(R_SAND, 6), Col(R_SAND, 3), Z = 1);
+  Rect(Mx + 262, My + 84, Mx + 290, My + 112, Col(R_WHITE, 6)); Rect(Mx + 262, My + 84, Mx + 290, My + 86, Col(R_RED, 4));
+  For K := 0 To 3 Do Rect(Mx + 265 + K * 7, My + 92, Mx + 268 + K * 7, My + 95, Col(R_GLASS, 4));
+  For K := 0 To 3 Do Rect(Mx + 265 + K * 7, My + 100, Mx + 268 + K * 7, My + 103, Col(R_GLASS, 4));
+  Rect(Mx + 226, My + 112, Mx + 246, My + 118, Col(R_CYAN, 5));
+  MapPalm(Mx + 214, My + 116, 22); MapPalm(Mx + 300, My + 120, 18); MapPalm(Mx + 240, My + 130, 16);
+  { etiquettes, services (filtres) et zones cliquables }
+  For K := 0 To 2 Do
+  Begin
+    Case K Of 0 : Begin X := Mx + 140; Y := My + 238; End; 1 : Begin X := Mx + 226; Y := My + 152; End;
+      Else Begin X := Mx + 30; Y := My + 156; End; End;
+    If K = Z Then C := C_YELLOW Else C := C_WHITE;
+    Text8Out(X, Y, DestZone[K], C, C_BLACK);
+    DestIcons(X + 6, Y - 12, K);
+  End;
+  BtAdd(Mx + 94, My + 150, Mx + 252, My + 248, BT_DZ0);
+  BtAdd(Mx + 194, My + 64, Mx + 328, My + 150, BT_DZ0 + 1);
+  BtAdd(Mx + 4, My + 30, Mx + 168, My + 160, BT_DZ0 + 2);
+  { filtres }
+  Text8(X0 + 14, Y0 + 290, 'Afficher :', C_DKBLUE);
+  For K := 0 To 3 Do CheckBox(X0 + 90 + (K Mod 2) * 120, Y0 + 288 + (K Div 2) * 18, FiltName[K], (DestFilt Shr K) And 1 <> 0, BT_DF0 + K);
+  { la destination choisie }
+  If (Z < 0) Or (Z > 2) Then Begin Z := 0; DestSel := 12; End;
+  Text(X0 + 352, Y0 + 30, Fit(DestName[Z], 30), C_TEXT);
+  Text8(X0 + 352, Y0 + 50, DestZone[Z], C_DKBLUE);
+  Dummy := WrapAt(X0 + 352, Y0 + 68, 29, 6, DestDesc[Z], C_TEXT, 13);
+  Text8(X0 + 352, Y0 + 152, 'Prix : ' + VStr(VacPrice(DestSel)) + ' / personne / jour', C_DIM);
+  Text8(X0 + 352, Y0 + 166, 'Taxi compris, aller et retour.', C_DIM);
+  Text8(X0 + 352, Y0 + 190, 'Dur'#130'e du s'#130'jour :', C_TEXT);
+  PBtn(X0 + 480, Y0 + 186, X0 + 500, Y0 + 204, '-', BT_DDN, DestDays > 1);
+  Text8(X0 + 508, Y0 + 190, IStr(DestDays) + ' jours', C_TEXT);
+  PBtn(X0 + 566, Y0 + 186, X0 + 586, Y0 + 204, '+', BT_DUP, DestDays < 5);
+  N := VacPeople;
+  Text8(X0 + 352, Y0 + 214, 'Voyageurs : ' + IStr(N), C_TEXT);
+  Text8(X0 + 352, Y0 + 230, 'Total : ' + VStr(VacPrice(DestSel) * N * DestDays), C_DKBLUE);
+  Dummy := WrapAt(X0 + 352, Y0 + 250, 29, 6, 'En vacances on ne vieillit pas, on ne travaille pas et on ne va pas ' + #133' l'''#130'cole. ' +
+    'Les jours sur place laissent de beaux souvenirs.', C_DIM, 12);
+  PBtn(X0 + 380, Y0 + 372, X0 + 480, Y0 + 396, '~Partir', BT_OK, N > 0);
+  PBtn(X0 + 488, Y0 + 372, X0 + 586, Y0 + 396, 'Annuler', BT_CANCEL, True);
+End;
+
+{ note de la fete : etoiles et commentaire }
+Procedure DrawPartyDlg;
+Var X0, Y0 : LongInt; S : String;
+Begin
+  X0 := MaxI(0, (CW - 400) Div 2); Y0 := MaxI(0, (CH - 190) Div 2);
+  WinFrame(X0, Y0, X0 + 399, Y0 + 189, 'La f'#136'te est finie');
+  DrawIcon(IC_MUSIC, X0 + 30, Y0 + 50);
+  Text(X0 + 50, Y0 + 36, 'Note de la f'#136'te :', C_TEXT);
+  Stars5(X0 + 200, Y0 + 38, PartySt);
+  Case PartySt Of
+    0, 1 : S := 'Un fiasco : les invit'#130's sont partis s''ennuyer ailleurs.';
+    2 : S := 'Une f'#136'te bien tranquille.';
+    3 : S := 'Une bonne f'#136'te : on a bien mang'#130' et bien ri.';
+    4 : S := 'Une tr'#138's belle f'#136'te ! On en parlera dans le quartier.';
+  Else
+    S := 'La f'#136'te de l''ann'#130'e ! Tout le monde s''en souviendra.';
+  End;
+  Dummy := WrapAt(X0 + 50, Y0 + 66, 42, 3, S, C_TEXT, 14);
+  Text8(X0 + 50, Y0 + 116, 'Humeur moyenne des invit'#130's : ' + IStr(PartyM) + ' %', C_DIM);
+  PBtn(X0 + 150, Y0 + 152, X0 + 250, Y0 + 176, 'OK', BT_CLOSE, True);
+End;
+
+{ calendrier mural : saisons, mois, fetes }
+Procedure DrawCalend;
+Var X0, Y0, S, K, D, X, Y, C, Dy : LongInt;
+Begin
+  X0 := MaxI(0, (CW - 470) Div 2); Y0 := MaxI(0, (CH - 340) Div 2);
+  WinFrame(X0, Y0, X0 + 469, Y0 + 339, 'Calendrier');
+  Dy := DoYOf(Day);
+  Text(X0 + 16, Y0 + 30, SeasonName[SeasonOf(Day)] + ' - ' + MonthName[MonthOf(Day)] + ', ann'#130'e ' + IStr(Day Div YEARD + 1), C_TEXT);
+  Text8(X0 + 16, Y0 + 50, 'Jour ' + IStr(Dy + 1) + ' sur ' + IStr(YEARD) + ' : une saison dure 6 jours.', C_DIM);
+  For S := 0 To 3 Do
+  Begin
+    Y := Y0 + 72 + S * 52;
+    Case S Of 0 : C := Col(R_ORANGE, 5); 1 : C := Col(R_GLASS, 6); 2 : C := Col(R_GREEN, 5); Else C := Col(R_GOLD, 6); End;
+    Text8(X0 + 16, Y + 16, SeasonName[S], C_TEXT);
+    For K := 0 To 5 Do
+    Begin
+      D := S * 6 + K;
+      X := X0 + 100 + K * 58;
+      If D = Dy Then RaisedA(X, Y, X + 54, Y + 40, C_WHITE) Else RaisedA(X, Y, X + 54, Y + 40, C);
+      Text8(X + 4, Y + 3, IStr(D + 1), C_TEXT);
+      If K Mod 2 = 0 Then Text8(X + 4, Y + 28, Fit(MonthName[D Div 2], 7), C_DIM);
+      If D = DOY_HALLO Then Begin Disc(X + 40, Y + 12, 7, C_ORANGE); Rect(X + 39, Y + 3, X + 41, Y + 5, Col(R_GREEN, 3)); Text8(X + 24, Y + 28, 'Halw.', C_TEXT); End;
+      If D = DOY_XEVE Then Text8(X + 22, Y + 16, 'R'#130'v.', C_RED);
+      If D = DOY_XMAS Then Begin Tri2(X + 34, Y + 22, X + 48, Y + 22, X + 41, Y + 4, Col(R_GREEN, 4)); Disc(X + 41, Y + 5, 2, C_YELLOW); Text8(X + 18, Y + 28, 'No'#137'l', C_RED); End;
+      If D = Dy Then Frame2(X - 1, Y - 1, X + 55, Y + 41, C_SEL);
+    End;
+  End;
+  Text8(X0 + 16, Y0 + 278, 'Halloween : costumes et bonbons.', C_DIM);
+  Text8(X0 + 16, Y0 + 292, 'No'#137'l : sapin, cadeaux, et peut-'#136'tre le P'#138're No'#137'l...', C_DIM);
+  PBtn(X0 + 360, Y0 + 306, X0 + 456, Y0 + 330, 'OK', BT_CLOSE, True);
+End;
+
 { ---- arbre genealogique : trois generations au moins, liens deduits au
   survol, clic sur une case pour recentrer l'arbre (defilement de
   generation en generation), defunts en gris ---- }
@@ -19469,6 +23523,14 @@ Begin
         OpenMenu(CW Div 2 - 80, CH Div 3, 'Service d''adoption');
       End;
     4 : DlgK := DK_CHANCE;
+    10 : Begin DlgK := DK_DEST; DestSel := 12; DestDays := 3; DestFilt := 15; End;
+    11 :
+      Begin
+        DlgK := DK_PETNEW; PnSp := 0; PnBreed := 0; PnCoat := 0; PnEdit := 0;
+        PnName := 'Rex';
+      End;
+    12 : Begin DlgK := DK_PARTY; PartySt := PendP; PartyM := PendQ; End;
+    13 : DlgK := DK_CALEND;
   End;
   If PendDlg <> 2 Then PendP := PendP;
   PendDlg := 0;
@@ -19565,6 +23627,9 @@ Begin
   End;
   { le telephone : appeler un service }
   If (T = OB_PHONE) And ((P < 0) Or AgeOk(IX_CALL, Per[P].Stage)) And OnHome Then MenuAdd(IX_CALL);
+  { phase 3 : repas de groupe (refrigerateur), toast (grand plat) }
+  If (T = OB_FRIDGE) And ((P < 0) Or AgeOk(IX_FEAST, Per[P].Stage)) And (FindT(OB_FEAST) < 0) Then MenuAdd(IX_FEAST);
+  If (T = OB_FEAST) And ((P < 0) Or (Per[P].Stage >= AG_ADO)) Then MenuAdd(IX_TOAST);
   If MenuN = 0 Then
   Begin
     If (ObFlags[T] And OF_NOSELL) = 0 Then PostNote(ObName[T] + ' : ' + ObDesc[T], C_TEXT);
@@ -19580,6 +23645,22 @@ Var P, Pb : LongInt;
 Begin
   MenuN := 0; MenuObj := -1; MenuTgt := B;
   Pb := Act[B].P;
+  { phase 3 : un animal de compagnie }
+  If (Act[B].Kind = AK_PET) And (PetOf(B) >= 0) Then
+  Begin
+    P := PetOf(B);
+    If (SelA >= 0) And (Act[SelA].Used <> 0) And (Act[SelA].P >= 0) And (Act[SelA].Kind = AK_FAM) Then
+    Begin
+      If AgeOk(IX_PPET, Per[Act[SelA].P].Stage) Then MenuAdd(IX_PPET);
+      If AgeOk(IX_PPLAY, Per[Act[SelA].P].Stage) Then MenuAdd(IX_PPLAY);
+      If AgeOk(IX_PWASH, Per[Act[SelA].P].Stage) Then MenuAdd(IX_PWASH);
+      If (Pet[P].Species = 0) And OnHome And AgeOk(IX_PWALK, Per[Act[SelA].P].Stage) Then MenuAdd(IX_PWALK);
+    End;
+    MenuAdd(-4);
+    OpenMenu(Mx, My, Pet[P].Name + ' (' + PetBreedName(P) + ')');
+    Exit;
+  End;
+  If Act[B].Kind = AK_SANTA Then Begin PostNote('Le P'#138're No'#137'l !', C_RED); Exit; End;
   If Pb < 0 Then
   Begin
     { personnages de service : leur role }
@@ -19636,7 +23717,8 @@ Begin
     If RomOk(P, Pb, IX_FLIRT) And AgeOk(IX_FLIRT, Per[P].Stage) And (LoveOf(P, Pb) < LV_MARRIED) Then MenuAdd(IX_FLIRT);
     If RomOk(P, Pb, IX_HOLD) And AgeOk(IX_HOLD, Per[P].Stage) And (LoveOf(P, Pb) >= LV_CRUSH) And (LoveOf(P, Pb) <= LV_MARRIED) Then MenuAdd(IX_HOLD);
     If RomOk(P, Pb, IX_KISS) And AgeOk(IX_KISS, Per[P].Stage) And (LoveOf(P, Pb) >= LV_CRUSH) And (LoveOf(P, Pb) <= LV_MARRIED) Then MenuAdd(IX_KISS);
-    If RomOk(P, Pb, IX_PROPOSE) And AgeOk(IX_PROPOSE, Per[P].Stage) And (LoveOf(P, Pb) = LV_LOVE) Then MenuAdd(IX_PROPOSE);
+    If RomOk(P, Pb, IX_PROPOSE) And AgeOk(IX_PROPOSE, Per[P].Stage) And (LoveOf(P, Pb) = LV_LOVE) And
+       (Per[P].Spouse < 0) And (Per[Pb].Spouse < 0) Then MenuAdd(IX_PROPOSE);
     If AgeOk(IX_WEDDING, Per[P].Stage) And (LoveOf(P, Pb) = LV_ENGAGED) Then MenuAdd(IX_WEDDING);
     If AgeOk(IX_TRYBABY, Per[P].Stage) And AgeOk(IX_TRYBABY, Per[Pb].Stage) And (LoveOf(P, Pb) >= LV_LOVE) And
        (LoveOf(P, Pb) <= LV_MARRIED) And Not KinClose(P, Pb) Then MenuAdd(IX_TRYBABY);
@@ -19671,7 +23753,12 @@ Begin
     Exit;
   End;
   { phase 2b : services (telephone), sorties en ville }
-  If (Kk <= -20) And (Kk >= -26) Then
+  If Kk = -4 Then
+  Begin
+    If (MenuTgt >= 0) And (PetOf(MenuTgt) >= 0) Then Begin DlgPet := PetOf(MenuTgt); DlgK := DK_PETSHEET; End;
+    Exit;
+  End;
+  If (Kk <= -20) And (Kk >= -29) Then
   Begin
     If (SelA < 0) Or (Act[SelA].Used = 0) Or (Act[SelA].Kind <> AK_FAM) Or (Act[SelA].Away <> 0) Then Exit;
     If MenuObj < 0 Then Begin DoCall(-20 - Kk, SelA); Exit; End;
@@ -19699,7 +23786,13 @@ Begin
   End;
   If Kk = IX_GOHOME Then
   Begin
-    If (MenuObj >= 0) And (Lot[CurLot].Obj[MenuObj].T = OB_METRO) Then GoHomeVia(TR_METRO) Else GoHomeVia(TR_BUS);
+    If (MenuObj >= 0) And (Lot[CurLot].Obj[MenuObj].T = OB_METRO) Then GoHomeVia(TR_METRO)
+    Else If (MenuObj >= 0) And (Lot[CurLot].Obj[MenuObj].T = OB_TAXI) Then
+    Begin
+      { fin des vacances avant l'heure : le taxi est compris (StartTrip) }
+      GoHomeVia(TR_CAR);
+    End
+    Else GoHomeVia(TR_BUS);
     Exit;
   End;
   If Kk <= -10 Then Begin Adopt(AG_BEBE - 10 - Kk); Exit; End;
@@ -19719,7 +23812,7 @@ Begin
   End;
   If (SelA < 0) Or (Act[SelA].Used = 0) Then Exit;
   If Act[SelA].Away <> 0 Then Begin PostNote(PName(Act[SelA].P) + ' n''est pas l'#133'.', C_RED); Exit; End;
-  If IsSoc(Kk) Then
+  If IsSoc(Kk) Or IsAIx(Kk) Then
   Begin
     If Not QPush(SelA, Kk, -1, MenuTgt, 0) Then PostNote('La file d''actions est pleine.', C_RED);
   End
@@ -19807,7 +23900,7 @@ Begin
   Rx := (A + B) Div 2; Ry := (B - A) Div 2;
   If (Rx < 0) Or (Ry < 0) Then Exit;
   Tx := Rx Div QT; Ty := Ry Div QT;
-  For L := 0 To NLOT - 1 Do
+  For L := 0 To NLOTQ - 1 Do
     If (Tx >= LotNX[L]) And (Tx < LotNX[L] + LW) And (Ty >= LotNY[L]) And (Ty < LotNY[L] + LH) Then QLotAt := L;
 End;
 
@@ -19846,7 +23939,7 @@ Begin
   If QHover >= 0 Then QOutline(QHover, C_WHITE);
   If QSelL >= 0 Then QOutline(QSelL, C_YELLOW);
   { etiquettes }
-  For L := 0 To NLOT - 1 Do
+  For L := 0 To NLOTQ - 1 Do
   Begin
     QProj(LotNX[L] + LW Div 2, LotNY[L] + LH Div 2, Sx, Sy);
     S := LotLabel(L);
@@ -19857,7 +23950,7 @@ Begin
     Line(Sx, Sy + 10, Sx, Sy + 22, C_BLACK);
   End;
   { metro (M blanc dans un carre bleu) et arrets de la ligne 7 }
-  For L := 0 To NLOT - 1 Do
+  For L := 0 To NLOTQ - 1 Do
     For K := 0 To Lot[L].NObj - 1 Do
     Begin
       If (Lot[L].Obj[K].T <> OB_METRO) And (Lot[L].Obj[K].T <> OB_BUSSTOP) Then Continue;
@@ -19992,6 +24085,7 @@ Const
   SAVETAG = $31564956;               { 'VIV1' }
   SAVETAG2 = $32564956;              { 'VIV2' : phase 2a }
   SAVETAG3 = $33564956;              { 'VIV3' : phase 2b (etages, evenements, sorties) }
+  SAVETAG4 = $34564956;              { 'VIV4' : phase 3 (animaux, fetes, vacances, 15 terrains) }
   NLOT0 = 8;                         { terrains des parties VIV1 et VIV2 }
 
 Var
@@ -20086,8 +24180,11 @@ Begin
     Else If N = 4 Then
     Begin
       Move(SaveBuf^[SvPos + 4], L, 4);
-      If (SvPos = 0) And (L <> SAVETAG) And (L <> SAVETAG2) And (L <> SAVETAG3) Then SvOk := False;
-      If SvPos = 0 Then Begin If L = SAVETAG3 Then SvVer := 3 Else If L = SAVETAG2 Then SvVer := 2 Else SvVer := 1; End;
+      If (SvPos = 0) And (L <> SAVETAG) And (L <> SAVETAG2) And (L <> SAVETAG3) And (L <> SAVETAG4) Then SvOk := False;
+      If SvPos = 0 Then
+      Begin
+        If L = SAVETAG4 Then SvVer := 4 Else If L = SAVETAG3 Then SvVer := 3 Else If L = SAVETAG2 Then SvVer := 2 Else SvVer := 1;
+      End;
     End;
   End;
   SvPos := SvPos + N + 4;
@@ -20098,17 +24195,19 @@ Var Tg, Nl, Nv : LongInt;
 Begin
   SvOk := True;
   SvPos := 0;
-  Tg := SAVETAG3;
+  Tg := SAVETAG4;
+  If W And (SvForce = 3) Then Tg := SAVETAG3;
   If W And (SvForce = 2) Then Tg := SAVETAG2;
   If W And (SvForce = 1) Then Tg := SAVETAG;
   SvBlock(LongInt(@Tg), 4, W);
-  If W Then Begin If SvForce > 0 Then SvVer := SvForce Else SvVer := 3; End
+  If W Then Begin If SvForce > 0 Then SvVer := SvForce Else SvVer := 4; End
   Else If Not SvDry Then
   Begin
-    If Tg = SAVETAG3 Then SvVer := 3 Else If Tg = SAVETAG2 Then SvVer := 2 Else If Tg = SAVETAG Then SvVer := 1 Else SvOk := False;
+    If Tg = SAVETAG4 Then SvVer := 4
+    Else If Tg = SAVETAG3 Then SvVer := 3 Else If Tg = SAVETAG2 Then SvVer := 2 Else If Tg = SAVETAG Then SvVer := 1 Else SvOk := False;
   End;
-  { VIV1 et VIV2 : 8 terrains et 3 vehicules }
-  If SvVer >= 3 Then Nl := NLOT Else Nl := NLOT0;
+  { VIV1 et VIV2 : 8 terrains et 3 vehicules ; VIV3 : 12 terrains }
+  If SvVer >= 4 Then Nl := NLOT Else If SvVer = 3 Then Nl := NLOT3 Else Nl := NLOT0;
   If SvVer >= 3 Then Nv := NVEH Else Nv := NVEH0;
   SvBlock(LongInt(@Lot), SizeOf(Lot[0]) * Nl, W);
   SvBlock(LongInt(@Per), SizeOf(Per), W);
@@ -20141,7 +24240,7 @@ Begin
   { phase 2b (VIV3) : etages, sante, services, evenements, sorties }
   If SvVer >= 3 Then
   Begin
-    SvBlock(LongInt(@Up), SizeOf(Up), W);
+    SvBlock(LongInt(@Up), SizeOf(Up[0]) * Nl, W);
     SvBlock(LongInt(@ALv), SizeOf(ALv), W);
     SvBlock(LongInt(@ClSt), SizeOf(ClSt), W); SvBlock(LongInt(@ClT), SizeOf(ClT), W); SvBlock(LongInt(@ClDn), SizeOf(ClDn), W);
     SvBlock(LongInt(@PY), SizeOf(PY), W);
@@ -20149,6 +24248,13 @@ Begin
     SvBlock(LongInt(@Ev), SizeOf(Ev), W);
     SvBlock(LongInt(@TripIn), SizeOf(TripIn), W);
     SvBlock(LongInt(@PanicT), SizeOf(PanicT), W);
+  End;
+  { phase 3 (VIV4) : animaux, fetes et vacances, costumes }
+  If SvVer >= 4 Then
+  Begin
+    SvBlock(LongInt(@Pet), SizeOf(Pet), W);
+    SvBlock(LongInt(@P3), SizeOf(P3), W);
+    SvBlock(LongInt(@CostOf), SizeOf(CostOf), W);
   End;
 End;
 
@@ -20195,6 +24301,16 @@ Begin
   FillChar(Ev, SizeOf(Ev), 0); Ev.TripSt := 0;
 End;
 
+{ partie VIV1 a VIV3 : les terrains de vacances de la phase 3 sont
+  construits ; ni animal, ni fete, ni vacances en cours }
+Procedure SvUpgrade4;
+Var L : LongInt;
+Begin
+  BuildCamping; BuildIsland; BuildOrient;
+  For L := NLOT3 To NLOT - 1 Do FillChar(Up[L], SizeOf(TUp), 0);
+  FillChar(Pet, SizeOf(Pet), 0); FillChar(P3, SizeOf(P3), 0); FillChar(CostOf, SizeOf(CostOf), 0);
+End;
+
 { relit une partie ; en cas d'erreur, rien n'est change (copie de secours) }
 Function LoadGame(Name : String) : Boolean;
 Var N : LongInt;
@@ -20214,6 +24330,7 @@ Begin
   If Not SvOk Then Exit;
   If SvVer < 2 Then SvUpgrade;
   If SvVer < 3 Then SvUpgrade3;
+  If SvVer < 4 Then SvUpgrade4;
   BgFull := True; QReady := 0;
   CurLv := 0; ViewLv := 0; UnLift := 0;
   If CurLot >= 0 Then
@@ -20576,6 +24693,7 @@ End;
 
 { ---- dessin de tout l'ecran ---- }
 Procedure RenderAll;
+Var Tp3 : LongInt;
 Begin
   BtN := 0;
   Target(Scr, ScrW, ScrH, 1); NoClip;
@@ -20583,12 +24701,12 @@ Begin
   Case Mode Of
     MD_TITLE :
       Begin
-        If QReady = 0 Then RenderQuartier;
+        If (QReady = 0) Or (QSeason <> SeasonOf(Day)) Then RenderQuartier;
         DrawTitle;
       End;
     MD_QUARTIER :
       Begin
-        If QReady = 0 Then RenderQuartier;
+        If (QReady = 0) Or (QSeason <> SeasonOf(Day)) Then RenderQuartier;
         DrawQuartier;
         DrawNotes;
       End;
@@ -20615,6 +24733,10 @@ Begin
         Begin
           DrawHouseView;
           DrawBuildPreview;
+          If Tool = TL_POOL Then
+          Begin
+            Tp3 := BuyT; BuyT := POOLT[ToolSub Mod 3]; DrawGhost; BuyT := Tp3;
+          End;
           Text8Out(4, 4, 'Mode Construction - temps suspendu', C_WHITE, C_BLACK);
         End;
         DrawNotes;
@@ -20641,6 +24763,11 @@ Begin
     DK_FICHE : DrawFiche;
     DK_TREE : DrawTree;
     DK_PHOTO : DrawPhoto;
+    DK_DEST : DrawDest;
+    DK_PETNEW : DrawPetNew;
+    DK_PETSHEET : DrawPetSheet;
+    DK_PARTY : DrawPartyDlg;
+    DK_CALEND : DrawCalend;
   End;
 End;
 
@@ -20714,6 +24841,26 @@ Begin
       Else If Id = BT_PENS Then DlgK := DK_TREE
       Else If Id = BT_CLOSE Then DlgK := DK_NONE;
     DK_BUDGET : If (Id = BT_BUDOK) Or (Id = BT_CLOSE) Then DlgK := DK_NONE;
+    DK_PETNEW :
+      If (Id = BT_PSP0) Or (Id = BT_PSP0 + 1) Then
+      Begin
+        If PnSp <> Id - BT_PSP0 Then
+        Begin
+          PnSp := Id - BT_PSP0; PnBreed := 0; PnCoat := 0;
+          If (PnName = 'Rex') Or (PnName = 'Minou') Or (PnName = '') Then If PnSp = 0 Then PnName := 'Rex' Else PnName := 'Minou';
+        End;
+      End
+      Else If (Id >= BT_PBR0) And (Id < BT_PBR0 + 8) Then Begin PnBreed := Id - BT_PBR0; PnCoat := 0; End
+      Else If (Id >= BT_PCO0) And (Id < BT_PCO0 + 4) Then PnCoat := Id - BT_PCO0
+      Else If Id = BT_OK Then PetAdopt
+      Else If (Id = BT_CANCEL) Or (Id = BT_CLOSE) Then DlgK := DK_NONE;
+    DK_DEST :
+      If (Id >= BT_DZ0) And (Id < BT_DZ0 + 3) Then DestSel := 12 + Id - BT_DZ0
+      Else If Id = BT_DDN Then DestDays := MaxI(1, DestDays - 1)
+      Else If Id = BT_DUP Then DestDays := MinI(5, DestDays + 1)
+      Else If (Id >= BT_DF0) And (Id < BT_DF0 + 4) Then DestFilt := DestFilt Xor (1 Shl (Id - BT_DF0))
+      Else If Id = BT_OK Then Begin DlgK := DK_NONE; StartVacation(DestSel, DestDays); End
+      Else If (Id = BT_CANCEL) Or (Id = BT_CLOSE) Then DlgK := DK_NONE;
   Else
     If (Id = BT_CLOSE) Or (Id = BT_OK) Then DlgK := DK_NONE;
   End;
@@ -20749,7 +24896,7 @@ Begin
   Else If Id = BT_ROOM0 + 100 Then Begin CatMode := 0; CatSel := 0; CatTop := 0; End
   Else If Id = BT_ROOM0 + 101 Then Begin CatMode := 1; CatSel := 0; CatTop := 0; End
   Else If (Id >= BT_CAT0) And (Id < BT_CAT0 + 12) Then Begin CatSel := Id - BT_CAT0; CatTop := 0; End
-  Else If (Id >= BT_ITEM0) And (Id < BT_ITEM0 + NOBJ) Then
+  Else If (Id >= BT_ITEM0) And (Id < BT_TOOL0) Then
   Begin
     If PickO >= 0 Then AchatCancel;
     K := Id - BT_ITEM0;
@@ -20763,6 +24910,7 @@ Begin
   Else If (Id >= BT_TOOL0) And (Id < BT_TOOL0 + NTOOL) Then
   Begin
     If (Tool = TL_STAIRS) And (Id - BT_TOOL0 = TL_STAIRS) Then ToolSub := (ToolSub + 1) And 3
+    Else If (Tool = TL_POOL) And (Id - BT_TOOL0 = TL_POOL) Then ToolSub := (ToolSub + 1) Mod 3
     Else
     Begin
       Tool := Id - BT_TOOL0; DragOn := 0;
@@ -20845,7 +24993,8 @@ Begin
     MD_CONSTR :
       If PlanOn = 0 Then
       Begin
-        If Right Then DragOn := 0 Else ConstrDown(X, Y);
+        If Right And (Tool = TL_POOL) Then BuyR := (BuyR + 1) And 3
+        Else If Right Then DragOn := 0 Else ConstrDown(X, Y);
       End;
     MD_QUARTIER :
       Begin
@@ -21191,6 +25340,16 @@ Begin
       SaveName := SaveName + UpCase(Chr(Ch));
     Exit;
   End;
+  If DlgK = DK_PETNEW Then
+  Begin
+    If Vk = VK_BACKSPACE Then Begin If Length(PnName) > 0 Then Delete(PnName, Length(PnName), 1); End
+    Else If (Vk = VK_NEWLINE) Or (Vk = VK_ENTER) Then DlgButton(BT_OK)
+    Else If Vk = VK_ESC Then DlgK := DK_NONE
+    Else If (Length(PnName) < 15) And (((Ch >= 48) And (Ch <= 57)) Or ((Ch >= 65) And (Ch <= 90)) Or ((Ch >= 97) And (Ch <= 122)) Or
+      (Ch = 32) Or (Ch = 45) Or (Ch >= 128)) Then
+      PnName := PnName + Chr(Ch);
+    Exit;
+  End;
   If DlgK <> DK_NONE Then
   Begin
     If (Vk = VK_ESC) Or (Vk = VK_NEWLINE) Or (Vk = VK_ENTER) Then
@@ -21247,7 +25406,7 @@ Begin
     '4' : Command(CM_SP10);
     '+', '=' : Command(CM_ZIN);
     '-' : Command(CM_ZOUT);
-    'r', 'R' : If Mode = MD_ACHAT Then BuyR := (BuyR + 1) And 3;
+    'r', 'R' : If (Mode = MD_ACHAT) Or ((Mode = MD_CONSTR) And (Tool = TL_POOL)) Then BuyR := (BuyR + 1) And 3;
     'm', 'M' : Begin WallMode := (WallMode + 1) Mod 3; BgFull := True; End;
     'd', 'D' : If Mode = MD_CONSTR Then PlanOn := 1 - PlanOn;
     'c', 'C' : CenterSel;
@@ -21882,7 +26041,7 @@ Begin
   N := SvPos;
   PX[Pw].EyeA := 9; PX[Pl].Bulletin := 4; AgingOn := 1;
   Ok := Ok And LoadGame('VIVEOTST.SAV');
-  Check('sauvegarde VIV3 : genes, bulletin, option relus (' + IStr(N) + ' octets)', Ok And (SvVer = 3) And (PX[Pw].EyeA = V) And
+  Check('sauvegarde VIV4 : genes, bulletin, option relus (' + IStr(N) + ' octets)', Ok And (SvVer = 4) And (PX[Pw].EyeA = V) And
     (PX[Pl].Bulletin = V2) And (AgingOn = 0) And (FamCount(CurFam) = Bl));
   AgingOn := 1;
   { fichier de la phase 2a : etiquette VIV2, 8 terrains, 3 vehicules }
@@ -22420,6 +26579,397 @@ Begin
   For K := 1 To Mins * SUBMIN Do Begin SimStep; If DlgK = DK_CHANCE Then DlgK := DK_NONE; End;
 End;
 
+{ ---- essais de la phase 3 : saisons, fetes, vacances, piscine, animaux ---- }
+Procedure Tests3;
+Var A, B, P, Pm, Pl, O, K, I, J, N, G, V, V2, L, Bad, D0 : LongInt; Ok, Ok2 : Boolean; S : String; Lk : TLook;
+  Tl : Array[0..7] Of LongInt;
+  Ag : Array[0..MAXP - 1] Of LongInt;
+Begin
+  Log('  -- phase 3 --');
+  { ---- calendrier et saisons ---- }
+  Check('calendrier : annee de 24 jours, 6 par saison (automne, hiver, printemps, ete)',
+    (SeasonOf(0) = SE_AUT) And (SeasonOf(5) = SE_AUT) And (SeasonOf(6) = SE_WIN) And (SeasonOf(12) = SE_SPR) And
+    (SeasonOf(18) = SE_SUM) And (SeasonOf(24) = SE_AUT) And (MonthOf(DOY_XMAS) = 3) And (DOY_HALLO = 3));
+  Fresh2b(0, 0);
+  Day := 5; P3NewDay; V := SeasonK;
+  Day := 6; P3NewDay; V2 := SeasonK;
+  D0 := SeasonK; TexId := TX_GRASS; G := TexAt(37, 91);
+  SeasonK := SE_SUM; I := TexAt(37, 91); SeasonK := D0;
+  Check('saisons : automne puis hiver au 7e jour ; herbe enneigee (' + IStr(G) + ') au lieu de verte (' + IStr(I) + ')',
+    (V = SE_AUT) And (V2 = SE_WIN) And (G >= Col(R_WHITE, 0)) And (G <= Col(R_WHITE, 7)) And
+    (I >= Col(R_GRASS, 0)) And (I <= Col(R_GRASS, 7)));
+  Check('climat des terrains de vacances : ile toujours en ete, village des cerisiers au printemps',
+    (ClimateOf(13) = SE_SUM) And (ClimateOf(14) = SE_SPR) And (ClimateOf(12) = -1) And (ClimateOf(0) = -1));
+  { ---- Noel : sapin, biscuits, Pere Noel, cadeaux, histoire ---- }
+  Fresh2b(0, 0);
+  Day := 24 + DOY_XMAS; Minute := 50; P3.SantaY := 0;
+  P := PerNamed('Martin'); A := ActOf(P); Pl := PerNamed('L'#130'a');
+  G := YardTile; O := -1;
+  For K := 0 To LW * LH - 1 Do
+    If (O < 0) And (RoomOf[K] <> 0) And CanPlace(OB_XTREE, K Mod LW, K Div LW, 0) Then O := AddObj(OB_XTREE, K Mod LW, K Div LW, 0);
+  J := FindObj(OB_TABLE); B := -1;
+  If J >= 0 Then B := AddObj(OB_COOKIES, Lot[CurLot].Obj[J].X, Lot[CurLot].Obj[J].Y, 0);
+  { quelqu'un veille dans le salon }
+  If A >= 0 Then Begin Act[A].NQ := 0; Act[A].St := 0; End;
+  N := 0;
+  For K := 1 To 90 Do
+  Begin
+    Sim2b(1);
+    For J := 0 To MAXACT - 1 Do If (Act[J].Used <> 0) And (Act[J].Kind = AK_SANTA) Then N := 1;
+  End;
+  I := FindT(OB_GIFTS); V := 0;
+  If I >= 0 Then V := Lot[CurLot].Obj[I].V;
+  Check('Noel : le Pere Noel passe (sapin et biscuits), laisse ' + IStr(V) + ' cadeaux et mange les biscuits',
+    (O >= 0) And (B >= 0) And (N = 1) And (I >= 0) And (V >= 3) And (FindT(OB_COOKIES) < 0) And (P3.SantaY = Day Div YEARD + 1));
+  { sans biscuits : pas de visite }
+  Day := Day + YEARD; Minute := 50; N := 0;
+  For K := 1 To 30 Do
+  Begin
+    Sim2b(1);
+    For J := 0 To MAXACT - 1 Do If (Act[J].Used <> 0) And (Act[J].Kind = AK_SANTA) Then N := 1;
+  End;
+  Check('Noel : sans assiette de biscuits, le Pere Noel ne passe pas', N = 0);
+  { ouvrir un cadeau }
+  Minute := 9 * 60;
+  If A >= 0 Then Begin Act[A].NQ := 0; Act[A].St := 0; SetNeeds(P, 5000); End;
+  V2 := NeedV(P, N_DIVERT);
+  Ok := (A >= 0) And (I >= 0) And QPush(A, IX_OPENGIFT, I, -1, 0);
+  N := 0;
+  While Ok And (N < 120) And (Act[A].NQ > 0) Do Begin Sim2b(1); Inc(N); End;
+  V2 := NeedV(P, N_DIVERT) - V2;
+  J := 0; If (I >= 0) And (Lot[CurLot].Obj[I].T = OB_GIFTS) Then J := Lot[CurLot].Obj[I].V;
+  Check('Noel : Martin ouvre un cadeau (' + IStr(V) + ' -> ' + IStr(J) + ', divertissement +' + IStr(V2) + ')',
+    Ok And (J = V - 1) And (V2 > 0));
+  { lire une histoire : Lea vient ecouter }
+  A := ActOf(P); B := ActOf(Pl);
+  If A >= 0 Then Begin Act[A].NQ := 0; Act[A].St := 0; End;
+  If B >= 0 Then Begin Act[B].NQ := 0; Act[B].St := 0; Act[B].Away := 0; End;
+  Ok := (A >= 0) And (B >= 0) And (O >= 0) And QPush(A, IX_XSTORY, O, -1, 0);
+  N := 0; Ok2 := False; S := '';
+  While Ok And (N < 60) And Not Ok2 Do
+  Begin
+    Sim2b(1); Inc(N);
+    If (B >= 0) And (Act[B].NQ > 0) And (Act[B].QK[0] = IX_LISTEN) Then Ok2 := True;
+    If N <= 40 Then S := S + IStr(Act[A].St) + ':' + IStr(Act[A].NQ) + ' ';
+  End;
+  If Not Ok2 And (A >= 0) And (B >= 0) Then
+    Log('  [diag] Martin NQ=' + IStr(Act[A].NQ) + ' K=' + IStr(Act[A].QK[0]) + ' St=' + IStr(Act[A].St) + ' T=' + IStr(Act[A].T) +
+      ' ; Lea NQ=' + IStr(Act[B].NQ) + ' K=' + IStr(Act[B].QK[0]) + ' QA=' + IStr(Act[B].QA[0]) + ' St=' + IStr(Act[B].St) +
+      ' Away=' + IStr(Act[B].Away) + ' Vis=' + IStr(Act[B].Visible) + ' Lv=' + IStr(ALv[B]) + '/' + IStr(ALv[A]) +
+      ' age=' + IStr(Per[Pl].Stage) + ' tuile=' + IStr(ATile(B)) + ' sapin=' + IStr(O) + '/' + IStr(Lot[CurLot].Obj[MaxI(0, O)].T) + ' res=' + IStr(Lot[CurLot].Obj[MaxI(0, O)].Res));
+  If Not Ok2 Then Log('  [diag] ' + S);
+  Check('Noel : Martin lit une histoire aux enfants, Lea vient ecouter (' + IStr(N) + ' min)', Ok And Ok2);
+  { ---- Halloween ---- }
+  Fresh2b(0, 0);
+  Day := DOY_HALLO; Minute := 18 * 60 + 20; P3.TrickY := 0;
+  N := 0; V := 0;
+  For K := 1 To 30 Do
+  Begin
+    Sim2b(1);
+    For J := 0 To MAXACT - 1 Do
+      If (Act[J].Used <> 0) And (Act[J].Kind = AK_TRICK) Then
+      Begin
+        N := MaxI(N, 1);
+        If (Act[J].P >= 0) And (CostOf[Act[J].P] > 0) Then V := 1;
+      End;
+  End;
+  Check('Halloween : des enfants deguises du quartier sonnent a la porte (18:30)', (N = 1) And (V = 1));
+  { la malle a costumes et la tournee des voisins }
+  Fresh2b(0, 0);
+  Day := DOY_HALLO; Minute := 17 * 60 + 30;
+  Pl := PerNamed('L'#130'a'); B := ActOf(Pl);
+  O := -1; G := YardTile;
+  If G >= 0 Then O := AddObj(OB_COSTUME, G Mod LW, G Div LW, 0);
+  Ok := (B >= 0) And (O >= 0) And QPush(B, IX_COSTUME, O, -1, 0);
+  N := 0;
+  While Ok And (N < 60) And (Act[B].NQ > 0) Do Begin Sim2b(1); Inc(N); End;
+  V := CostOf[Pl];
+  Ok := Ok And QPush(B, IX_TRICK, O, -1, 0);
+  N := 0; Ok2 := False;
+  While Ok And (N < 240) Do
+  Begin
+    Sim2b(1); Inc(N);
+    If (Act[B].Away <> 0) And (Act[B].AwayKind = AW_TRICK) Then Ok2 := True;
+    If Ok2 And (Act[B].Away = 0) And (Act[B].NQ = 0) Then Break;
+  End;
+  Check('Halloween : Lea se deguise en ' + CostName[MaxI(0, MinI(4, V))] + ', va sonner chez les voisins et revient (' + IStr(N) + ' min)',
+    Ok And (V > 0) And Ok2 And (Act[B].Away = 0) And HasMemory(Pl, ME_HOLIDAY));
+  { ---- repas de groupe, toast, cheminee ---- }
+  Fresh2b(0, 0);
+  Minute := 18 * 60;
+  Pm := PerNamed('Sophie'); A := ActOf(Pm); P := PerNamed('Martin'); B := ActOf(P);
+  O := FindObj(OB_FRIDGE);
+  Ok := (A >= 0) And (O >= 0) And QPush(A, IX_FEAST, O, -1, 0);
+  N := 0; I := -1;
+  While Ok And (N < 180) And (I < 0) Do Begin Sim2b(1); Inc(N); I := FindT(OB_FEAST); End;
+  V := 0;
+  For K := 0 To MAXACT - 1 Do
+    If IsViv(K) And (Act[K].NQ > 0) And (Act[K].QK[0] = IX_FEASTEAT) Then Inc(V);
+  Check('repas de groupe : Sophie sert le repas de fete, ' + IStr(V) + ' Viveos a table', Ok And (I >= 0) And (V >= 2));
+  { le toast suit le repas de Martin (file d'attente, comme au menu) }
+  Ok := (B >= 0) And (I >= 0) And QPush(B, IX_TOAST, I, -1, 0);
+  V := Per[P].Skill[SK_CHARISME] * 10000 + Per[P].SkXp[SK_CHARISME];
+  N := 0; Ok2 := False;
+  While Ok And (N < 150) Do
+  Begin
+    Sim2b(1); Inc(N);
+    If (Act[B].NQ > 0) And (Act[B].QK[0] = IX_TOAST) Then Ok2 := True
+    Else If Ok2 Then Break;
+  End;
+  V2 := Per[P].Skill[SK_CHARISME] * 10000 + Per[P].SkXp[SK_CHARISME];
+  Check('repas de groupe : Martin porte un toast (charisme +' + IStr(V2 - V) + ')', Ok And (V2 > V));
+  { la cheminee }
+  Fresh2b(0, 0);
+  Minute := 19 * 60;
+  P := PerNamed('Martin'); A := ActOf(P);
+  O := -1;
+  For K := 0 To LW * LH - 1 Do
+    If (O < 0) And (RoomOf[K] <> 0) And CanPlace(OB_FIREPL, K Mod LW, K Div LW, 0) Then O := AddObj(OB_FIREPL, K Mod LW, K Div LW, 0);
+  Ok := (A >= 0) And (O >= 0) And QPush(A, IX_FIREON, O, -1, 0);
+  N := 0;
+  While Ok And (N < 60) And (Act[A].NQ > 0) Do Begin Sim2b(1); Inc(N); End;
+  V := 0; If O >= 0 Then V := Lot[CurLot].Obj[O].V;
+  SetNeeds(P, 3000);
+  V2 := NeedV(P, N_CONFORT);
+  Ok2 := Ok And (V <> 0) And QPush(A, IX_WARM, O, -1, 0);
+  N := 0;
+  While Ok2 And (N < 60) And (Act[A].NQ > 0) Do Begin Sim2b(1); Inc(N); End;
+  V2 := NeedV(P, N_CONFORT) - V2;
+  Check('cheminee : Martin allume le feu, puis se rechauffe (confort +' + IStr(V2) + ')', Ok And (V <> 0) And Ok2 And (V2 > 0));
+  { ---- fete organisee : invites, note a la fin ---- }
+  Fresh2b(0, 0);
+  Minute := 14 * 60; AutoLevel := 2;
+  V := Fam[0].Funds;
+  StartParty;
+  N := 0;
+  For K := 0 To MAXACT - 1 Do If (Act[K].Used <> 0) And (Act[K].Kind = AK_VISIT) Then Inc(N);
+  Sim2b(250);
+  Check('fete : ' + IStr(N) + ' invites arrivent ; note finale ' + IStr(P3.PartyScore) + '/100',
+    (N >= 2) And (P3.PartyOn = 0) And (P3.PartyScore > 0) And (Fam[0].Funds <= V - 100 + 2000));
+  AutoLevel := 0;
+  { ---- terrains de vacances : tout est accessible ---- }
+  For L := 12 To 14 Do
+  Begin
+    EnterLot(L, 0);
+    DistFrom(CurLot, (LH - 1) * LW + CurbX);
+    Bad := 0; S := '';
+    For O := 0 To Lot[CurLot].NObj - 1 Do
+    Begin
+      I := Lot[CurLot].Obj[O].T;
+      If (I = 0) Or (ObIx1[I] = 0) Or ((ObFlags[I] And OF_WALL) <> 0) Then Continue;
+      N := AccessTiles(O, Tl); Ok2 := False;
+      For K := 0 To N - 1 Do If DistM[Tl[K]] < 999999 Then Ok2 := True;
+      If Not Ok2 Then
+      Begin
+        Inc(Bad);
+        If Length(S) < 70 Then S := S + ' ' + ObName[I] + '(' + IStr(Lot[CurLot].Obj[O].X) + ',' + IStr(Lot[CurLot].Obj[O].Y) + ')';
+      End;
+    End;
+    Check(Lot[L].Name + ' : ' + IStr(Lot[L].NObj) + ' objets, tous accessibles depuis la rue' + S, (Lot[L].NObj > 20) And (Bad = 0));
+  End;
+  { ---- vacances au camping : taxi, jours sans vieillir, souvenir, retour ---- }
+  Fresh2b(0, 0);
+  Minute := 9 * 60; AutoLevel := 0;
+  For K := 0 To MAXP - 1 Do Ag[K] := Per[K].AgeD;
+  P := PerNamed('Martin');
+  V := Fam[0].Funds;
+  StartVacation(12, 2);
+  Ok := (P3.VacOn <> 0) And (Ev.TripSt <> 0);
+  N := 0;
+  While Ok And (N < 300) And (CurLot <> 12) Do Begin Sim2b(1); Inc(N); End;
+  Check('vacances : le taxi emmene la famille au camping (' + IStr(N) + ' min, ' + VStr(V - Fam[0].Funds) + ')',
+    Ok And (CurLot = 12) And (P3.VacEnd = Day + 2) And (V - Fam[0].Funds > 0));
+  A := ActOf(P);
+  O := FindT(OB_SOUVSHOP);
+  If A >= 0 Then Begin Act[A].NQ := 0; Act[A].St := 0; End;
+  Ok := (A >= 0) And (O >= 0) And QPush(A, IX_BUYSOUV, O, -1, 0);
+  N := 0;
+  While Ok And (N < 120) And (Act[A].NQ > 0) Do Begin Sim2b(1); Inc(N); End;
+  O := FindT(OB_CAMPFIRE);
+  Ok2 := (A >= 0) And (O >= 0) And QPush(A, IX_MARSH, O, -1, 0);
+  N := 0;
+  While Ok2 And (N < 120) And (Act[A].NQ > 0) Do Begin Sim2b(1); Inc(N); End;
+  Check('vacances : un souvenir achete a la boutique du camping, guimauves au feu de camp (souvenir)',
+    Ok And (P3.NSouv = 1) And (P3.Souv[0] = OB_TOTEM) And Ok2 And HasMemory(P, ME_VACATION));
+  D0 := Day;
+  NewDay; NewDay;
+  Bad := 0;
+  For K := 0 To MAXP - 1 Do If (Per[K].Used <> 0) And (Per[K].Fam = 0) And (Per[K].AgeD <> Ag[K]) Then Inc(Bad);
+  Check('vacances : deux jours passent, personne ne vieillit (' + IStr(Bad) + ' changement)', (Day = D0 + 2) And (Bad = 0));
+  Minute := 10 * 60 - 2;
+  V := Fam[0].Funds;
+  N := 0;
+  While (N < 400) And (CurLot <> Fam[0].Lot) Do Begin Sim2b(1); Inc(N); End;
+  O := FindT(OB_TOTEM);
+  Check('vacances : fin du sejour, retour en taxi compris (' + IStr(N) + ' min, ' + VStr(V - Fam[0].Funds) +
+    ') ; le totem rapporte est dans la maison',
+    (CurLot = Fam[0].Lot) And (P3.VacOn = 0) And (O >= 0) And HasMemory(P, ME_VACATION) And (Fam[0].Funds >= V));
+  { ---- correctif : apres une sortie, le panneau montre un voyageur present ---- }
+  Fresh2b(0, 0);
+  Minute := 11 * 60;
+  Pm := PerNamed('Sophie'); B := ActOf(Pm);
+  If B >= 0 Then Begin Act[B].Away := 1; Act[B].Visible := 0; Act[B].AwayEnd := MinAbs + 600; Act[B].AwayKind := 0; End;
+  SelA := B;
+  StartTrip(7, TR_CAR);
+  N := 0;
+  While (N < 300) And (CurLot <> 7) Do Begin Sim2b(1); Inc(N); End;
+  Check('sortie : au cafe, le Viveo choisi est un voyageur present (pas Sophie, restee au travail)',
+    (CurLot = 7) And (SelA >= 0) And (Act[SelA].Used <> 0) And (Act[SelA].Away = 0) And (Act[SelA].P <> Pm));
+  { ---- correctif : pas de demande en mariage entre epoux ---- }
+  Fresh2b(0, 0);
+  P := PerNamed('Martin'); Pm := PerNamed('Sophie'); A := ActOf(P); B := ActOf(Pm);
+  SetRel(P, Pm, 90, 95);
+  SelA := A;
+  If B >= 0 Then MenuForActor(B, 100, 100);
+  Ok := False;
+  For K := 0 To MenuN - 1 Do If MenuK[K] = IX_PROPOSE Then Ok := True;
+  MenuUp := 0;
+  Check('menu : pas de "Demander en mariage" entre Martin et Sophie, deja maries (' + IStr(MenuN) + ' choix)',
+    (A >= 0) And (B >= 0) And (MenuN > 0) And Not Ok);
+  { ---- piscine : outil de la Construction, echelle, plongeoir ---- }
+  Fresh2b(0, 0);
+  Minute := 13 * 60; AccDeath := 1;
+  V := Fam[0].Funds;
+  Ok := False; G := -1;
+  For J := 1 To LH - 5 Do
+    For I := 1 To LW - 5 Do
+      If Not Ok And (RoomOf[J * LW + I] = 0) And CanPlace(OB_POOL, I, J, 0) And CanPlace(OB_LADDER, I + 3, J + 1, 0) And
+         CanPlace(OB_DIVE, I + 1, J + 3, 2) Then
+      Begin
+        Ok := PlacePool(0, I, J, 0);
+        If Ok Then G := J * LW + I;
+      End;
+  Ok2 := Ok And PlacePool(1, G Mod LW + 3, G Div LW + 1, 0) And PlacePool(2, G Mod LW + 1, G Div LW + 3, 2);
+  Check('Construction : piscine, echelle et plongeoir poses par l''outil Piscine (' + VStr(V - Fam[0].Funds) + ')',
+    Ok2 And (V - Fam[0].Funds = ObPrice[OB_POOL] + ObPrice[OB_LADDER] + ObPrice[OB_DIVE]) And (FindT(OB_POOL) >= 0));
+  P := PerNamed('Martin'); A := ActOf(P);
+  If A >= 0 Then Begin Act[A].NQ := 0; Act[A].St := 0; SetNeeds(P, 6000); End;
+  O := FindT(OB_DIVE);
+  V := Per[P].Skill[SK_PHYSIQUE] * 10000 + Per[P].SkXp[SK_PHYSIQUE];
+  Ok := (A >= 0) And (O >= 0) And QPush(A, IX_DIVE, O, -1, 0);
+  N := 0; Ok2 := False;
+  While Ok And (N < 240) And (Act[A].NQ > 0) Do
+  Begin
+    Sim2b(1); Inc(N);
+    If (Act[A].NQ > 0) And (Act[A].QK[0] = IX_SWIM) Then Ok2 := True;
+  End;
+  V2 := Per[P].Skill[SK_PHYSIQUE] * 10000 + Per[P].SkXp[SK_PHYSIQUE];
+  Check('piscine : Martin plonge, nage (physique +' + IStr(V2 - V) + ') et sort par l''echelle (' + IStr(N) + ' min)',
+    Ok And Ok2 And (V2 > V) And (Act[A].NQ = 0) And (PY[P].Trapped = 0) And (Per[P].Alive <> 0));
+  { ---- animaux : adoption, besoins, gamelle, promenade, cycle de vie ---- }
+  Fresh2b(0, 0);
+  Minute := 10 * 60;
+  I := PetNew(0, 0, 0, 4, 4, 0, 0, 'Rex');
+  A := -1; If I >= 0 Then A := PetSpawn(I, False);
+  J := PetNew(0, 1, 1, 5, 1, 4, 3, 'Minou');
+  B := -1; If J >= 0 Then B := PetSpawn(J, False);
+  K := PetNew(0, 0, 3, 1, 1, 0, 0, 'Filou');
+  N := PetNew(0, 1, 0, 0, 0, 3, 2, 'Bijou');
+  Check('animaux : un chien et un chat adoptes et sur le terrain ; trois au plus par famille',
+    (I >= 0) And (J >= 0) And (A >= 0) And (B >= 0) And (Act[A].Kind = AK_PET) And (K >= 0) And (N < 0));
+  If K >= 0 Then Pet[K].Used := 0;
+  V := Pet[I].Need[PN_FAIM]; V2 := Pet[I].Need[PN_SOCIAL];
+  Sim2b(60);
+  Check('animaux : les besoins de Rex baissent (faim ' + IStr(V Div 100) + ' -> ' + IStr(Pet[I].Need[PN_FAIM] Div 100) + ')',
+    Pet[I].Need[PN_FAIM] < V);
+  { la gamelle : Sophie la remplit, Rex mange }
+  Pm := PerNamed('Sophie'); A := ActOf(Pm);
+  G := YardTile; O := -1;
+  If G >= 0 Then O := AddObj(OB_BOWL, G Mod LW, G Div LW, 0);
+  If A >= 0 Then Begin Act[A].NQ := 0; Act[A].St := 0; End;
+  Ok := (A >= 0) And (O >= 0) And QPush(A, IX_FILLBOWL, O, -1, 0);
+  N := 0;
+  While Ok And (N < 60) And (Act[A].NQ > 0) Do Begin Sim2b(1); Inc(N); End;
+  V := 0; If O >= 0 Then V := Lot[CurLot].Obj[O].V;
+  Pet[I].Need[PN_FAIM] := 2000;
+  N := 0;
+  { la portion n'est comptee qu'a la fin du repas (6 min) }
+  While (N < 180) And (O >= 0) And (Lot[CurLot].Obj[O].V >= V) Do Begin Sim2b(1); Inc(N); End;
+  V2 := 0; If O >= 0 Then V2 := Lot[CurLot].Obj[O].V;
+  Check('animaux : gamelle remplie (' + IStr(V) + ' portions), Rex y mange (' + IStr(V2) + ' restent, ' + IStr(N) + ' min)',
+    Ok And (V = 4) And (V2 < V) And (Pet[I].Need[PN_FAIM] > 2000));
+  { la promenade du chien }
+  P := PerNamed('Martin'); A := ActOf(P); B := PetActor(I);
+  If A >= 0 Then Begin Act[A].NQ := 0; Act[A].St := 0; SetNeeds(P, 6000); End;
+  V := Pet[I].Rel[P];
+  Ok := (A >= 0) And (B >= 0) And QPush(A, IX_PWALK, -1, B, 0);
+  N := 0; Ok2 := False;
+  While Ok And (N < 240) Do
+  Begin
+    Sim2b(1); Inc(N);
+    If (Act[A].Away <> 0) And (Act[A].AwayKind = AW_PWALK) Then Ok2 := True;
+    If Ok2 And (Act[A].Away = 0) And (Act[A].NQ = 0) Then Break;
+  End;
+  Check('animaux : Martin promene Rex et revient (' + IStr(N) + ' min, relation ' + IStr(V) + ' -> ' + IStr(Pet[I].Rel[P]) + ')',
+    Ok And Ok2 And (Pet[I].Rel[P] > V));
+  { caresser le chat }
+  B := PetActor(J); V := Pet[J].Need[PN_SOCIAL];
+  If A >= 0 Then Begin Act[A].NQ := 0; Act[A].St := 0; End;
+  Pet[J].Need[PN_SOCIAL] := 3000;
+  Ok := (A >= 0) And (B >= 0) And QPush(A, IX_PPET, -1, B, 0);
+  N := 0;
+  While Ok And (N < 120) And (Act[A].NQ > 0) Do Begin Sim2b(1); Inc(N); End;
+  Check('animaux : Martin caresse Minou (social ' + IStr(Pet[J].Need[PN_SOCIAL] Div 100) + ')', Ok And (Pet[J].Need[PN_SOCIAL] > 3000));
+  { cycle de vie : chiot, adulte, vieux }
+  AgingOn := 1;
+  Pet[I].AgeD := 2; PetNewDay; V := Pet[I].Stage;
+  Pet[I].AgeD := 13; PetNewDay; V2 := Pet[I].Stage;
+  Check('animaux : cycle de vie (chiot -> adulte au 3e jour -> vieux au 14e)', (V = 1) And (V2 = 2));
+  { rendu : chaque race, de dos et de face }
+  If RBf <> Nil Then
+  Begin
+    Bad := 0; S := '';
+    For K := 0 To NDOGB + NCATB - 1 Do
+    Begin
+      If K < NDOGB Then PetLookRaw(0, K, DgCoat[K * 4, 0], DgCoat[K * 4, 1], DgCoat[K * 4, 2], DgCoat[K * 4, 3], 1, K * 7, Lk)
+      Else PetLookRaw(1, K - NDOGB, CtCoat[(K - NDOGB) * 4, 0], CtCoat[(K - NDOGB) * 4, 1], CtCoat[(K - NDOGB) * 4, 2],
+        CtCoat[(K - NDOGB) * 4, 3], 1, K * 7, Lk);
+      RPrep(Lk, 2, 48, (K * 3) And 7, PP_STAND * 4);
+      RPass1(0, RH - 1); RPass2(0, RH - 1);
+      N := 0; V := 0;
+      For J := 0 To RW * RH - 1 Do
+      Begin
+        If RMt^[J] <> 0 Then Inc(N);
+        { bit 64 : point du bord (anticrenele) }
+        If ((RMt^[J] And 63) = M_FUR) Or ((RMt^[J] And 63) = M_FUR2) Then Inc(V);
+      End;
+      { un chat est bien plus petit qu'un chien : seuil plus bas }
+      If ((K < NDOGB) And (N < 120)) Or (N < 70) Or (V < N Div 3) Or (RW * RH > SPSLOT) Then Begin Inc(Bad); S := S + ' ' + IStr(K) + ':' + IStr(N) + '/' + IStr(V); End;
+    End;
+    Check('rendu : 8 races de chiens et 6 de chats (pelage, ' + IStr(N) + ' points pour le dernier)' + S, Bad = 0);
+    { costumes et Pere Noel }
+    Bad := 0; S := '';
+    For K := 0 To 5 Do
+    Begin
+      LookOf(Act[0].P, Lk);
+      If K < 5 Then Lk.Uni := UN_SANTA + K Else Begin Lk.Uni := UN_SANTA; Lk.Stage := AG_AINE; Lk.Acc := AC_BEARD; End;
+      RSprite(Lk, PS_STAND, 0, 1, 64);
+      N := 0;
+      For J := 0 To RW * RH - 1 Do If RMt^[J] <> 0 Then Inc(N);
+      S := S + ' ' + IStr(N);
+      If (N < (RW * RH) Div 12) Or (RW * RH > SPSLOT) Then Inc(Bad);
+    End;
+    Check('rendu : Pere Noel, sorciere, dragon, chevalier, princesse (points :' + S + ')', Bad = 0);
+  End;
+  { ---- sauvegarde VIV4 et relecture d'une partie VIV3 ---- }
+  Fresh2b(0, 0);
+  I := PetNew(0, 0, 2, 6, 6, 0, 0, 'Pompon');
+  P3.FeastDay := 77; CostOf[1] := 3;
+  Ok := SaveGame('VIVEOTST.SAV');
+  N := SvPos;
+  Pet[I].Name := '?'; P3.FeastDay := 0; CostOf[1] := 0;
+  Ok := Ok And LoadGame('VIVEOTST.SAV');
+  Check('sauvegarde VIV4 (' + IStr(N) + ' octets) : animal, fetes et costumes relus',
+    Ok And (SvVer = 4) And (Pet[I].Name = 'Pompon') And (P3.FeastDay = 77) And (CostOf[1] = 3) And (N < SAVEMAX));
+  SvForce := 3;
+  Ok := SaveGame('VIVEOV3.SAV');
+  SvForce := 0; K := SvPos;
+  Lot[13].Name := '?'; Lot[13].Spare1 := 0;
+  Ok := Ok And LoadGame('VIVEOV3.SAV');
+  Check('relecture d''une partie VIV3 (' + IStr(K) + ' octets) : terrains de vacances ajoutes, aucun animal',
+    Ok And (SvVer = 3) And (Lot[13].Spare1 = 1) And (Lot[13].Name <> '?') And (Pet[I].Used = 0) And (Lot[12].NObj > 20));
+End;
+
 Procedure EcranVie2b(N : LongInt);
 Var A, B, P, O, K, I, F : LongInt;
 Begin
@@ -22624,6 +27174,354 @@ Begin
   End;
 End;
 
+{ mises en scene de la phase 3 pour les captures (/ECRAN:46 a 64) :
+  animalerie, fiche et animaux sur le terrain, costumes et Pere Noel,
+  Noel, Halloween, saisons, destinations, terrains de vacances, piscine
+  et jeux de jardin, calendrier, fete, outil Piscine. Vraie partie, vraies
+  regles ; les objets sont poses par CanPlace comme a l'achat. }
+
+{ pose l'objet T le plus pres possible de la case Ref (meme piece si Ref
+  est dans la maison, dehors sinon) ; rend l'objet ou -1 }
+Function EcPut(T, Ref : LongInt) : LongInt;
+Var D, K, R, X, Y, Rm, J, Ps : LongInt;
+Begin
+  EcPut := -1;
+  If Ref < 0 Then Exit;
+  Rm := RoomOf[Ref];
+  { premier passage : seulement tourne vers la camera (sud ou est) ;
+    second passage : n'importe quel sens }
+  For Ps := 0 To 1 Do
+    For D := 0 To LW + LH Do
+      For K := 0 To LW * LH - 1 Do
+      Begin
+        X := K Mod LW; Y := K Div LW;
+        If AbsI(X - Ref Mod LW) + AbsI(Y - Ref Div LW) <> D Then Continue;
+        If RoomOf[K] <> Rm Then Continue;
+        For J := 0 To 1 + Ps * 2 Do
+        Begin
+          Case J Of 0 : R := 0; 1 : R := 3; 2 : R := 1; Else R := 2; End;
+          If CanPlace(T, X, Y, R) Then
+          Begin
+            EcPut := AddObj(T, X, Y, R);
+            Exit;
+          End;
+        End;
+      End;
+End;
+
+{ la famille en rang sur l'allee, tournee vers la camera }
+Procedure EcRow(X0, Y0 : LongInt);
+Var A, K : LongInt;
+Begin
+  K := 0;
+  For A := 0 To MAXACT - 1 Do
+    If IsViv(A) And (Act[A].Kind = AK_FAM) And (Act[A].Away = 0) Then
+    Begin
+      Act[A].NQ := 0; Act[A].St := 0; Act[A].PLen := 0; Act[A].NWp := 0; Act[A].IWp := 0;
+      Act[A].X := X0 + K * 44; Act[A].Y := Y0; ALv[A] := 0;
+      Act[A].Dir := Angle(QT, QT); Act[A].Anim := AN_STAND;
+      Inc(K);
+    End;
+End;
+
+Procedure EcranVie3(N : LongInt);
+Var A, B, P, O, K, I, J, G, D : LongInt;
+Begin
+  Case N Of
+    46 :
+      Begin
+        { l'animalerie : choisir un chien ou un chat, sa race, son pelage }
+        Minute := 11 * 60;
+        PlayLot(0);
+        DlgK := DK_PETNEW; PnSp := 0; PnBreed := 4; PnCoat := 1; PnEdit := 0; PnName := 'Rex';
+        Speed := 0;
+      End;
+    47, 48 :
+      Begin
+        { 47 : la fiche du chien ; 48 : le chien et le chat au jardin (un
+          samedi : tout le monde est a la maison) }
+        Day := 5; P3NewDay;
+        Minute := 10 * 60;
+        PlayLot(0);
+        I := PetNew(CurFam, 0, 4, 4, 4, 0, 0, 'Rex');
+        J := PetNew(CurFam, 1, 1, 5, 1, 4, 3, 'Minou');
+        If I >= 0 Then Begin Pet[I].Stage := 1; Pet[I].AgeD := 6; End;
+        If J >= 0 Then Begin Pet[J].Stage := 1; Pet[J].AgeD := 8; End;
+        A := -1; B := -1;
+        If I >= 0 Then A := PetSpawn(I, False);
+        If J >= 0 Then B := PetSpawn(J, False);
+        G := YardTile;
+        O := EcPut(OB_DOGHOUSE, G);
+        K := EcPut(OB_BOWL, G);
+        If K >= 0 Then Lot[CurLot].Obj[K].V := 3;
+        D := FindObj(OB_SOFA);
+        If D >= 0 Then Dummy := EcPut(OB_LITTER, ObjTile(CurLot, D, 0));
+        If D >= 0 Then Dummy := EcPut(OB_PETBED, ObjTile(CurLot, D, 0));
+        EcSim(20);
+        If N = 47 Then
+        Begin
+          If I >= 0 Then Begin Pet[I].Rel[PerNamed('Martin')] := 46; DlgPet := I; DlgK := DK_PETSHEET; End;
+        End
+        Else
+        Begin
+          { Martin joue avec Rex devant la niche, Minou les regarde }
+          P := ActOf(PerNamed('Martin'));
+          If (P >= 0) And (A >= 0) And (O >= 0) Then
+          Begin
+            G := ObjFront(O);
+            Act[A].X := (G Mod LW) * QT + QT Div 2; Act[A].Y := (G Div LW) * QT + QT Div 2 + 20;
+            Act[A].St := 0; Act[A].Wait := 99; Act[A].PLen := 0;
+            Act[P].NQ := 0; Act[P].St := 0; Act[P].PLen := 0; Act[P].Away := 0; ALv[P] := 0;
+            { Martin derriere le chien (plus loin de la camera), le chat devant }
+            Act[P].X := Act[A].X - 30; Act[P].Y := Act[A].Y - 44;
+            FaceTo(P, Act[A].X, Act[A].Y); Act[A].Dir := Angle(QT, QT Div 3);
+            Act[A].Anim := AN_STAND; Act[P].Anim := AN_STAND;
+            If B >= 0 Then
+            Begin
+              Act[B].X := Act[A].X + 50; Act[B].Y := Act[A].Y + 22; Act[B].St := 0; Act[B].Wait := 99; Act[B].PLen := 0;
+              Act[B].Dir := Angle(QT Div 3, QT); Act[B].Anim := AN_SIT;
+            End;
+            SelA := P;
+          End;
+          SetZoom(1);
+          If A >= 0 Then CenterOnW(Act[A].X, Act[A].Y);
+        End;
+        Speed := 0;
+      End;
+    49 :
+      Begin
+        { Halloween : la famille costumee en rang, et le Pere Noel au bout }
+        Day := 24 + DOY_HALLO; P3NewDay;
+        Minute := 16 * 60;
+        PlayLot(0);
+        EcRow((CurbX - 3) * QT, (LH - 2) * QT + QT Div 2);
+        K := 0;
+        For A := 0 To MAXACT - 1 Do
+          If IsViv(A) And (Act[A].Kind = AK_FAM) Then Begin CostOf[Act[A].P] := 1 + K Mod 4; Inc(K); End;
+        B := SpawnNpc(AK_SANTA);
+        If B >= 0 Then
+        Begin
+          Act[B].X := (CurbX - 3) * QT + K * 44; Act[B].Y := (LH - 2) * QT + QT Div 2;
+          Act[B].St := 99; Act[B].Dir := Angle(QT, QT); Act[B].Anim := AN_STAND; Act[B].NWp := 0; Act[B].IWp := 0;
+          Act[B].Visible := 1;
+        End;
+        SetZoom(1); CenterOnW(CurbX * QT, (LH - 3) * QT);
+        Speed := 0;
+      End;
+    50 :
+      Begin
+        { Noel : sapin allume, cadeaux, bas, couronne, feu dans la cheminee }
+        Day := 24 + DOY_XMAS; P3NewDay;
+        Minute := 17 * 60;
+        PlayLot(0);
+        D := FindObj(OB_SOFA);
+        If D < 0 Then D := FindObj(OB_TV);
+        G := -1; If D >= 0 Then G := ObjTile(CurLot, D, 0);
+        O := EcPut(OB_XTREE, G);
+        If O >= 0 Then
+        Begin
+          K := EcPut(OB_GIFTS, ObjTile(CurLot, O, 0));
+          If K >= 0 Then Lot[CurLot].Obj[K].V := 4;
+        End;
+        K := EcPut(OB_FIREPL, G);
+        If K >= 0 Then Lot[CurLot].Obj[K].V := 1;
+        Dummy := EcPut(OB_STOCKING, G);
+        Dummy := EcPut(OB_WREATH, G);
+        Dummy := EcPut(OB_COOKIES, ObjTile(CurLot, MaxI(0, FindObj(OB_TABLE)), 0));
+        EcSim(10);
+        { la famille autour du sapin : on ouvre les cadeaux }
+        P := ActOf(PerNamed('Martin'));
+        K := FindT(OB_GIFTS);
+        If (P >= 0) And (K >= 0) Then Begin Act[P].NQ := 0; Act[P].St := 0; Dummy := QPush(P, IX_OPENGIFT, K, -1, 0); End;
+        B := ActOf(PerNamed('Sophie'));
+        If (B >= 0) And (O >= 0) Then Begin Act[B].NQ := 0; Act[B].St := 0; Dummy := QPush(B, IX_XSTORY, O, -1, 0); End;
+        EcSim(8);
+        SetZoom(1);
+        If O >= 0 Then CenterOnW(Lot[CurLot].Obj[O].X * QT + QT, Lot[CurLot].Obj[O].Y * QT + QT);
+        Speed := 0;
+      End;
+    51 :
+      Begin
+        { Halloween a la tombee de la nuit : citrouilles, chauves-souris,
+          toiles, enfants deguises qui sonnent a la porte }
+        Day := 24 + DOY_HALLO; P3NewDay;
+        Minute := 18 * 60 + 20;
+        PlayLot(0);
+        G := FreeFloorTile(False, (LH - 4) * LW + CurbX);
+        Dummy := EcPut(OB_PUMPKIN, G); Dummy := EcPut(OB_PUMPKIN, G); Dummy := EcPut(OB_PUMPKIN, G);
+        Dummy := EcPut(OB_BATS, G);
+        D := FindObj(OB_SOFA);
+        If D >= 0 Then Begin Dummy := EcPut(OB_WEB, ObjTile(CurLot, D, 0)); Dummy := EcPut(OB_PUMPKIN, ObjTile(CurLot, D, 0)); End;
+        Dummy := EcPut(OB_COSTUME, ObjTile(CurLot, MaxI(0, FindObj(OB_BED1)), 0));
+        P := PerNamed('L'#130'a');
+        If P >= 0 Then CostOf[P] := 1;
+        EcSim(16);
+        { la nuit tombe : citrouilles eclairees }
+        Minute := 20 * 60;
+        SetZoom(1); CenterOnW(CurbX * QT, (LH - 4) * QT);
+        Speed := 0;
+      End;
+    52, 53, 54 :
+      Begin
+        { les saisons au jardin : automne (52), hiver (53), printemps (54) }
+        Case N Of
+          52 : Day := 2;
+          53 : Day := 9;
+        Else Day := 14;
+        End;
+        P3NewDay;
+        Minute := 12 * 60;
+        PlayLot(0);
+        EcSim(5);
+        SetZoom(0); CenterOnW(LW * QT Div 2, LH * QT Div 2 + QT * 2);
+        Speed := 0;
+      End;
+    55 :
+      Begin
+        { le quartier sous la neige }
+        Day := 9; P3NewDay;
+        Mode := MD_QUARTIER; QSelL := 0; QHover := -1;
+      End;
+    56 :
+      Begin
+        { l'agence de voyages : quelle destination ? }
+        Minute := 10 * 60;
+        PlayLot(0);
+        DlgK := DK_DEST; DestSel := 13; DestDays := 3; DestFilt := 15;
+        Speed := 0;
+      End;
+    57, 58, 59 :
+      Begin
+        { vacances : camping le soir (57), hotel de l'ile (58), village des
+          cerisiers (59) }
+        Case N Of
+          57 : Begin Minute := 18 * 60 + 30; D := 12; End;
+          58 : Begin Minute := 13 * 60; D := 13; End;
+        Else Begin Minute := 10 * 60; D := 14; End;
+        End;
+        PlayLot(0);
+        StartVacation(D, 2);
+        K := 0;
+        While (K < 300) And (CurLot <> D) Do Begin EcSim(1); Inc(K); End;
+        If DlgK = DK_TEXT Then DlgK := DK_NONE;
+        EcSim(3);
+        P := ActOf(PerNamed('Martin')); B := ActOf(PerNamed('Sophie')); A := ActOf(PerNamed('L'#130'a'));
+        For K := 0 To 2 Do
+        Begin
+          Case K Of 0 : J := P; 1 : J := B; Else J := A; End;
+          If J < 0 Then Continue;
+          Act[J].NQ := 0; Act[J].St := 0;
+          Case D Of
+            12 :
+              Begin
+                O := FindT(OB_CAMPFIRE);
+                If O >= 0 Then Dummy := QPush(J, IX_MARSH, O, -1, 0);
+              End;
+            13 :
+              Case K Of
+                0 : Begin O := FindT(OB_POOL); If O >= 0 Then Dummy := QPush(J, IX_SWIM, O, -1, 0); End;
+                1 : Begin O := FindT(OB_DECKCH); If O >= 0 Then Dummy := QPush(J, IX_SUNBATHE, O, -1, 0); End;
+              Else
+                Begin O := FindT(OB_HAMMOCK); If O >= 0 Then Dummy := QPush(J, IX_HAMMOCK, O, -1, 0); End;
+              End;
+          Else
+            Case K Of
+              0, 1 : Begin O := FindT(OB_TEA); If O >= 0 Then Dummy := QPush(J, IX_TEA, O, -1, 0); End;
+            Else
+              Begin O := FindT(OB_ZEN); If O >= 0 Then Dummy := QPush(J, IX_ADMIRE, O, -1, 0); End;
+            End;
+          End;
+        End;
+        EcSim(25);
+        If DlgK = DK_TEXT Then DlgK := DK_NONE;
+        SetZoom(1);
+        O := -1;
+        Case D Of 12 : O := FindT(OB_CAMPFIRE); 13 : O := FindT(OB_POOL); Else O := FindT(OB_TEA); End;
+        If O >= 0 Then CenterOnW(Lot[CurLot].Obj[O].X * QT + QT, Lot[CurLot].Obj[O].Y * QT + QT);
+        Speed := 0;
+      End;
+    60 :
+      Begin
+        { l'ete a la maison : piscine avec echelle et plongeoir, toboggan,
+          bac a sable }
+        Day := 47; P3NewDay;            { un samedi d'ete }
+        Minute := 14 * 60;
+        PlayLot(0);
+        { on fait de la place devant la maison (arbres du jardin avant) }
+        For K := Lot[CurLot].NObj - 1 DownTo 0 Do
+          If ((Lot[CurLot].Obj[K].T = OB_TREE) Or (Lot[CurLot].Obj[K].T = OB_PINE)) And
+             (((Lot[CurLot].Obj[K].Y >= LH Div 2) And (Lot[CurLot].Obj[K].X > CurbX)) Or (Lot[CurLot].Obj[K].X >= LW Div 2)) Then DelObj(K);
+        { la place libre la plus proche de la camera (I + J le plus grand) :
+          derriere la maison, les murs du fond cacheraient la piscine }
+        O := -1; G := -1; D := -1;
+        For J := LH - 6 DownTo 1 Do
+          For I := 1 To LW - 5 Do
+            If (I + J > D) And (RoomOf[J * LW + I] = 0) And CanPlace(OB_POOL, I, J, 0) And CanPlace(OB_LADDER, I + 3, J + 1, 0) And
+               CanPlace(OB_DIVE, I + 1, J + 3, 2) Then Begin D := I + J; G := J * LW + I; End;
+        If G >= 0 Then
+        Begin
+          O := AddObj(OB_POOL, G Mod LW, G Div LW, 0);
+          Dummy := AddObj(OB_LADDER, G Mod LW + 3, G Div LW + 1, 0);
+          Dummy := AddObj(OB_DIVE, G Mod LW + 1, G Div LW + 3, 2);
+        End;
+        B := G;
+        G := YardTile;
+        I := EcPut(OB_SLIDE, G);
+        K := EcPut(OB_SANDBOX, G);
+        P := ActOf(PerNamed('Martin')); A := ActOf(PerNamed('L'#130'a'));
+        If (P >= 0) And (O >= 0) Then
+        Begin
+          { Martin attend pres de l'echelle, la vessie vide : il sera dans l'eau }
+          PutAt(P, B Mod LW + 4, B Div LW + 1, 0, 0);
+          NeedAdd(Act[P].P, N_VESSIE, 10000); NeedAdd(Act[P].P, N_FAIM, 10000);
+          Act[P].NQ := 0; Act[P].St := 0; Dummy := QPush(P, IX_SWIM, O, -1, 0);
+        End;
+        If (A >= 0) And (I >= 0) Then Begin Act[A].NQ := 0; Act[A].St := 0; Dummy := QPush(A, IX_SLIDE, I, -1, 0); End;
+        EcSim(10);
+        SetZoom(1);
+        If O >= 0 Then CenterOnW(Lot[CurLot].Obj[O].X * QT + QT * 2, Lot[CurLot].Obj[O].Y * QT + QT * 2);
+        Speed := 0;
+      End;
+    61 :
+      Begin
+        { le calendrier mural }
+        Day := 24 + DOY_XEVE; P3NewDay;
+        Minute := 10 * 60;
+        PlayLot(0);
+        DlgK := DK_CALEND;
+        Speed := 0;
+      End;
+    62, 63 :
+      Begin
+        { la fete organisee (un samedi) : en cours (62), puis la note (63) }
+        Day := 5; P3NewDay;
+        Minute := 14 * 60;
+        PlayLot(0);
+        AutoLevel := 2;
+        StartParty;
+        If N = 62 Then
+        Begin
+          EcSim(45);
+          SetZoom(1);
+          D := FindObj(OB_SOFA);
+          If D >= 0 Then CenterOnW(Lot[CurLot].Obj[D].X * QT, Lot[CurLot].Obj[D].Y * QT)
+          Else CenterOnW(LW * QT Div 2, LH * QT Div 2 + QT);
+        End
+        Else
+          EcSim(250);
+        AutoLevel := 0;
+        Speed := 0;
+      End;
+    64 :
+      Begin
+        { Construction : l'outil Piscine (bassin, echelle, plongeoir) }
+        Day := 24 + 19; P3NewDay;
+        PlayLot(0); SetMode(MD_CONSTR); Tool := TL_POOL; ToolSub := 0;
+        MouseX := 200; MouseY := 330;
+      End;
+  End;
+End;
+
 Procedure RunTests;
 Var A, P, B, Pb, O, K, J, V, V2, G, L, T, Bad, Tx, F, Ms, N, Faint, Sum : LongInt; Ok : Boolean; S : String; Lk : TLook;
     Path : Array[0..63] Of SmallInt;
@@ -22631,6 +27529,12 @@ Var A, P, B, Pb, O, K, J, V, V2, G, L, T, Bad, Tx, F, Ms, N, Faint, Sum : LongIn
 Begin
   TstN := 0; TstOk := 0;
   Log('VIVEO /TEST : essais des regles (graine ' + IStr(Seed0) + ')');
+  If TestMode = 3 Then
+  Begin
+    Tests3;
+    Log('VIVEO /TEST : ' + IStr(TstN) + ' essais, ' + IStr(TstOk) + ' OK, ' + IStr(TstN - TstOk) + ' ECHEC');
+    Exit;
+  End;
   If TestMode = 2 Then
   Begin
     Tests2b;
@@ -22781,15 +27685,23 @@ Begin
   V := InviteGuest(Act[1].P);
   Pb := -1;
   If V >= 0 Then Begin Act[V].AwayEnd := MinAbs + 30; Pb := Act[V].P; End;
+  { (la place de l'invite a pu servir a une visite inattendue, et la
+    meme personne peut revenir sonner plus tard : on note le moment ou
+    elle quitte le terrain) }
+  Bad := -1;
   For K := 1 To 240 * SUBMIN Do
   Begin
     SimStep;
     If DlgK <> 0 Then DlgK := 0;
     If JobOfferA >= 0 Then JobOfferA := -1;
+    If (Bad < 0) And (Pb >= 0) Then
+    Begin
+      V2 := ActOf(Pb);
+      If (V2 < 0) Or (Act[V2].Kind <> AK_VISIT) Then Bad := Minute;
+    End;
   End;
-  { (la place de l'invite a pu servir a une visite inattendue : on suit la personne) }
-  If Pb >= 0 Then V2 := ActOf(Pb) Else V2 := -1;
-  Check('visite : l''invite repart a l''heure dite (' + ClockStr + ')', (V >= 0) And ((V2 < 0) Or (Act[V2].Kind <> AK_VISIT)));
+  Check('visite : l''invite repart a l''heure dite (parti a ' + I2(Bad Div 60) + ':' + I2(MaxI(0, Bad) Mod 60) + ')',
+    (V >= 0) And (Bad >= 14 * 60 + 30) And (Bad <= 16 * 60));
   { les Bouchard emmenagent au 41 : Nathalie prend son covoiturage de 08:00 }
   NewNeighborhood;
   Ok := MoveIn(3, 3);
@@ -22881,6 +27793,7 @@ Begin
     End;
   End;
   Tests2b;
+  Tests3;
   Log('VIVEO /TEST : ' + IStr(TstN) + ' essais, ' + IStr(TstOk) + ' OK, ' + IStr(TstN - TstOk) + ' ECHEC');
 End;
 
@@ -22904,6 +27817,7 @@ BEGIN
     If (Length(S) > 6) And (Copy(S, 1, 6) = '/SEED:') Then Seed := SVal(Copy(S, 7, 20));
     If S = '/TEST' Then TestMode := 1;
     If S = '/TEST2B' Then TestMode := 2;
+    If S = '/TEST3' Then TestMode := 3;
     If S = '/AUTO' Then AutoMode := 1;
     If (Length(S) > 6) And (Copy(S, 1, 6) = '/AUTO:') Then Begin AutoMode := 1; AutoDays := SVal(Copy(S, 7, 20)); End;
     If S = '/NOSOUND' Then SoundOn := 0;
@@ -23000,6 +27914,7 @@ BEGIN
   End;
   If (EcranArg >= 17) And (EcranArg <= 29) Then EcranVie(EcranArg);
   If (EcranArg >= 30) And (EcranArg <= 45) Then EcranVie2b(EcranArg);
+  If (EcranArg >= 46) And (EcranArg <= 64) Then EcranVie3(EcranArg);
   Dummy := WinRegisterClass(Hab, Z('VIVEO'), LongInt(@MainProc), 0, 0);
   Flg := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_MAXBUTTON Or FCF_SIZEBORDER Or FCF_TASKLIST;
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Flg), Z('VIVEO'), Z2('Viv'#130'o'), 0, 0, 0, LongInt(@Client));
