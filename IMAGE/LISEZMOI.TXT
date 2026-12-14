@@ -864,6 +864,12 @@ exclusif de la cellule, apres MouDrawPtr). En mode graphique
 (VioSetMode), lignes et colonnes sont des pels (0 a 479, 0 a 639) et le
 pointeur est dessine par le programme (PMWIN.DLL). Avec QEMU, la souris
 se pilote aussi par le moniteur (mouse_move, mouse_button).
+64 ouvertures (une par file de messages de PM) ; celles d'un processus
+termine sans MouClose ni WinDestroyMsgQueue sont reprises par MouOpen
+quand il n'en reste plus de libre. Avant, 8 ouvertures jamais rendues :
+apres quelques programmes lances puis fermes, un programme de PM ne
+lisait plus la souris et son pointeur disparaissait dans une boite
+modale (A propos de Excelsior lance depuis North Commander).
 
 NLS.DLL
 -------
@@ -4176,7 +4182,11 @@ OS2-0 s'ouvre aussi dans Excelsior. Exemple : EXCELSIO BUDGET.XLC.
     Excelsior se relisent (et s'ouvrent dans LibreOffice), la lecture
     XLS prend les nombres et les resultats des formules d'Excel, une
     formule au resultat texte est enregistree (XLS, XLSX) avec ce texte ;
-  - fermer la fenetre : Fichier - Quitter (Alt+F4 ou Alt+Q).
+  - fermer la fenetre : Fichier - Quitter (Alt+F4 ou Alt+Q) ;
+  - les boites dessinees par Excelsior (A propos, Format de cellule)
+    rendent la main aux autres programmes de PM toutes les 10 ms : le
+    pointeur et les autres fenetres restent a jour, et le clic sur OK
+    ne selectionne plus la cellule qui est dessous.
 
 Outlink (OUTLINK.EXE, dossier Productivite)
 -------------------------------------------

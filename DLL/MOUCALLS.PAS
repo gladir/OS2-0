@@ -31,6 +31,15 @@ Library MOUCALLS;
   0 a 639 en 640 x 480) et le pointeur est dessine par le programme (PM :
   PMWIN.DLL).
 
+  Ouvertures (handles) : 64, une par file de messages de PM au plus (64
+  processus). Une ouverture que son processus n'a pas fermee (programme
+  termine sans WinDestroyMsgQueue ni MouClose, ou arrete) est reprise par
+  MouOpen quand il n'en reste plus de libre (KrnMonIo 4 : processus
+  actif ?). Avec 8 ouvertures jamais rendues, un programme de PM lance
+  apres quelques autres ne pouvait plus ouvrir la souris : sa file ne
+  lisait plus la souris et ne dessinait plus le pointeur (boite modale
+  qui ne rend pas la main : pointeur disparu, clics perdus).
+
   Convention _System (comme DOSCALLS.DLL) : valeurs de 32 bits, pointeurs
   lineaires. Un pointeur vers une valeur simple (pcButtons, pfsEvents,
   pfWait...) designe un LongInt ; les structures gardent leur
@@ -112,7 +121,7 @@ Const
   ScrBase   = $000B8000;
   NCols     = 80;
   NRows     = 25;
-  MaxH      = 8;               { handles (ouvertures) }
+  MaxH      = 64;              { handles (ouvertures) }
   QMax      = 64;              { evenements en file }
 
   { etat du peripherique }
@@ -192,6 +201,7 @@ Function KrnMouRead(P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMouRead
 Function KrnMouInfo(P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMouInfo';
 Function KSleep(Ms : LongInt) : LongInt; External 'DOSCALLS' Name 'Sleep';
 Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentProcessId';
+Function KrnMonIo(Dev, Op, P : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnMonIo';
 Function DosLoadModule(PFail, CbFail, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQueryProcAddr(H, Ord, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS';
 Function VioGetMode(PMode, Hvio : LongInt) : LongInt; External 'VIOCALLS';
@@ -690,6 +700,16 @@ Begin
     F := 0;
     For I := MaxH DownTo 1 Do
       If Not HUsed[I] Then F := I;
+    { plus d'ouverture libre : reprendre celles des processus termines }
+    If F = 0 Then
+      For I := MaxH DownTo 1 Do
+        If HUsed[I] And (HPid[I] <> MyPid) And (KrnMonIo(0, 4, HPid[I]) = 0) Then
+        Begin
+          HUsed[I] := False;
+          Dec(OpenCount);
+          F := I;
+        End;
+    If OpenCount < 0 Then OpenCount := 0;
     If F = 0 Then R := ERROR_MOUSE_INV_HANDLE
     Else
     Begin
