@@ -5840,6 +5840,8 @@ Voir <a href="IMAGE/LISEZMOI.TXT">IMAGE/LISEZMOI.TXT</a> pour les détails (cart
 
 Le dossier <b>Multimédia</b> contient le <b>Convertisseur de format vidéo</b> (ANYMP4.EXE, icône de deux pellicules reliées par une flèche jaune). C'est le portage pour Presentation Manager d'<b>ANYMP4.PAS</b> du dépôt <b>FFMPEG-0</b>, un convertisseur vidéo, audio et image complet écrit en Pascal, sans bibliothèque externe. <b>Tout</b> le programme d'origine est repris dans un seul fichier, <code>APPS/ANYMP4.PAS</code> (environ 134 000 lignes) : les moteurs (environ 125 000 lignes) sont recopiés tels quels, et l'interface est refaite pour PM avec l'apparence d'OS/2 Warp 3.
 
+<img width="640" height="480" alt="OS2-Zero : le dossier Multimédia avec l'icône du Convertisseur de format vidéo" src="IMAGE/ANYMP4_MULTIMEDIA.png" />
+
 <img width="640" height="480" alt="OS2-Zero : le Convertisseur de format vidéo, onglet Convertisseur avec trois fichiers" src="IMAGE/ANYMP4_PRINCIPAL.png" />
 
 <ul>
