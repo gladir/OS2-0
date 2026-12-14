@@ -558,6 +558,17 @@ Exemples STORMVW "$ROOT"/IMAGE/STORMVW/*.SVR "$ROOT"/IMAGE/STORMVW/*.ASC "$ROOT"
 # de la ligne de commande d'origine (/SQL, /XML, /CONV...)
 echo "== Statistiques de temperature (OS2PC : APPS/TEMP.PAS, d'apres le depot METEOPOLIS)"
 "$W/os2pc" -Q "$ROOT/APPS/TEMP.PAS" "$W/cd/TEMP.EXE" > "$W/TEMP.log" 2>&1 || { cat "$W/TEMP.log"; exit 1; }
+# Dossier Multimedia : Convertisseur de format video (ANYMP4.PAS), portage sur
+# Presentation Manager d'ANYMP4.PAS du depot FFMPEG-0 : onglets Convertisseur,
+# Ripper (DVD, Blu-ray), MV (diaporama), Collage et Boite a outils, menus et
+# apparence d'OS/2 ; moteurs en Pascal (H.264, HEVC, VP8, VP9, AV1, ProRes,
+# DNxHD, MP3, AAC, FLAC, Vorbis, Opus, WMA, AC-3 ; MP4, MKV, WebM, AVI, FLV, TS,
+# MXF...). Plus de 4 Mo en memoire : OS2PC lui ajoute une section .reloc et le
+# noyau le charge a son adresse physique. Compilation d'environ 30 s ;
+# exemples IMAGE/ANYMP4 (IN264.MP4, INVP9.WEB, IN.MP3, IN.BMP) dans C:\ANYMP4
+echo "== Convertisseur de format video (OS2PC : APPS/ANYMP4.PAS, d'apres ANYMP4.PAS du depot FFMPEG-0)"
+"$W/os2pc" -Q "$ROOT/APPS/ANYMP4.PAS" "$W/cd/ANYMP4.EXE" > "$W/ANYMP4.log" 2>&1 || { cat "$W/ANYMP4.log"; exit 1; }
+Exemples ANYMP4 "$ROOT"/IMAGE/ANYMP4/*.*
 # Dossier Developer Kit : GW-BASIC (GWBASIC.PAS), interpreteur GW-BASIC porte
 # du depot GWBASIC-0 sur Presentation Manager : ecran texte 80/40 colonnes et
 # graphiques SCREEN 1, 2, 7, 8, 9 dans une image en memoire, menus OS/2

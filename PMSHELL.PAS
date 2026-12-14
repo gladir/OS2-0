@@ -274,6 +274,9 @@ Const
   { Jeux : L'Apocalypse des Smilings (APOCAL.PAS), jeu de tir a la premiere
     personne a la peinture : le pere Noel bleu contre les Smilings }
   IC_APOCAL = 187;
+  { Multimedia : Convertisseur de format video (APPS/ANYMP4.PAS, portage
+    d'ANYMP4.PAS du depot FFMPEG-0) : deux pellicules et une fleche }
+  IC_CONVVID = 188;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1843,6 +1846,11 @@ Begin
           cameras USB (classe video UVC) par le pilote CAMERA.DLL }
         If FileExists('C:\WEBCAM.EXE') Then
           Dummy := NewItem(V, IC_CAMERA, OB_GAME, 'Cam'#130'ra', 'C:\WEBCAM.EXE');
+        { Convertisseur de format video : portage d'ANYMP4.PAS du depot
+          FFMPEG-0 (MP4, MKV, WebM, AVI, FLV, TS, MXF, MP3, AAC, FLAC... ;
+          H.264, HEVC, VP8, VP9, AV1, ProRes ; exemples dans C:\ANYMP4) }
+        If FileExists('C:\ANYMP4.EXE') Then
+          Dummy := NewItem(V, IC_CONVVID, OB_GAME, 'Convertisseur de format vid'#130'o', 'C:\ANYMP4.EXE');
         If FileExists('C:\DEMARRE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'DEMARRE.WAV', 'C:\DEMARRE.WAV');
         If FileExists('C:\CLOCHE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'CLOCHE.WAV', 'C:\CLOCHE.WAV');
       End;
@@ -5294,6 +5302,30 @@ Begin
         GDisc(Hps, X + 24, Y + 21, 5, CLR_BROWN);
         GDisc(Hps, X + 24, Y + 21, 4, CLR_YELLOW);
         GDisc(Hps, X + 23, Y + 22, 1, CLR_WHITE);
+      End;
+    IC_CONVVID :
+      Begin
+        { convertisseur video : pellicule du haut (source, images bleues),
+          fleche jaune de conversion, pellicule du bas (resultat, images
+          rouge, jaune et verte) ; perforations blanches }
+        FBox(Hps, X + 1, Y + 20, X + 30, Y + 29, CLR_BLACK, CLR_BLACK);
+        FBox(Hps, X + 1, Y + 2, X + 30, Y + 11, CLR_BLACK, CLR_BLACK);
+        For K := 0 To 6 Do
+        Begin
+          GBox(Hps, X + 3 + K * 4, Y + 27, X + 4 + K * 4, Y + 28, CLR_WHITE, DRO_FILL);
+          GBox(Hps, X + 3 + K * 4, Y + 21, X + 4 + K * 4, Y + 22, CLR_WHITE, DRO_FILL);
+          GBox(Hps, X + 3 + K * 4, Y + 9, X + 4 + K * 4, Y + 10, CLR_WHITE, DRO_FILL);
+          GBox(Hps, X + 3 + K * 4, Y + 3, X + 4 + K * 4, Y + 4, CLR_WHITE, DRO_FILL);
+        End;
+        GBox(Hps, X + 3, Y + 23, X + 10, Y + 26, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 12, Y + 23, X + 19, Y + 26, CLR_CYAN, DRO_FILL);
+        GBox(Hps, X + 21, Y + 23, X + 28, Y + 26, CLR_BLUE, DRO_FILL);
+        GBox(Hps, X + 3, Y + 5, X + 10, Y + 8, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 12, Y + 5, X + 19, Y + 8, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 21, Y + 5, X + 28, Y + 8, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 14, Y + 17, X + 17, Y + 19, CLR_YELLOW, DRO_FILL);
+        For K := 0 To 4 Do
+          GLn(Hps, X + 11 + K, Y + 16 - K, X + 20 - K, Y + 16 - K, CLR_YELLOW);
       End;
     IC_CAMERA :
       Begin
