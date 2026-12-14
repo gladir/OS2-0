@@ -750,7 +750,8 @@ la ligne). PROMPT seul revient a l'invite d'origine [$P].
 QBASIC
 ------
 QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier] (dossier
-Developer Kit) ouvre l'environnement QBasic : editeur plein ecran sans
+Developer Kit, objet Zero QBasic) ouvre Zero QBasic, environnement
+compatible avec QBasic : editeur plein ecran sans
 numeros de ligne (F1 aide, F2 liste des SUB, F5 executer, F8 pas a pas,
 F9 point d'arret, fenetre Immediate) et interpreteur de GW-BASIC avec
 les structures de QBasic (SUB, FUNCTION, SELECT CASE, DO/LOOP, IF en
@@ -760,6 +761,8 @@ noir et blanc, /H 50 lignes, /MBF format binaire de Microsoft pour MKS$,
 MKD$, CVS et CVD, /NOHI 8 couleurs ; /G est accepte sans effet.
 Exemples dans C:\QBASIC. QBASIC.EXE a besoin de MDM.DLL (composant
 Multimedia), comme GW-BASIC.
+Le nom visible est Zero QBasic (dossier Developer Kit, titre, A propos) :
+ce n'est pas le QBasic original de Microsoft. La commande reste QBASIC.
 
 SETVER, SHARE et SUBST
 ----------------------

@@ -1,5 +1,5 @@
 ' DEVINE.BAS - jeu : deviner un nombre
-' Exemple de QBasic pour OS2-Zero
+' Exemple de Zero QBasic pour OS2-Zero
 RANDOMIZE TIMER
 CLS
 PRINT "Je pense a un nombre entre 1 et 100."

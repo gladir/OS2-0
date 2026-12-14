@@ -2272,10 +2272,10 @@ Begin
           (REXX.PAS du depot DEV-COOLS) }
         If FileExists('C:\PMREXX.EXE') Then
           Dummy := NewItem(V, IC_PMREXX, OB_GAME, 'PMREXX', 'C:\PMREXX.EXE');
-        { QBasic : environnement QBASIC (editeur bleu, interpreteur),
+        { Zero QBasic : environnement QBASIC (editeur bleu, interpreteur),
           exemples dans C:\QBASIC }
         If FileExists('C:\QBASIC.EXE') Then
-          Dummy := NewItem(V, IC_QBASIC, OB_GAME, 'QBasic', 'C:\QBASIC.EXE');
+          Dummy := NewItem(V, IC_QBASIC, OB_GAME, 'Zero QBasic', 'C:\QBASIC.EXE');
       End;
     VK_SETUP :
       Begin

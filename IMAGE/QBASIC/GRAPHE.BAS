@@ -1,5 +1,5 @@
 ' GRAPHE.BAS - graphisme SCREEN 12 et SCREEN 13
-' Exemple de QBasic pour OS2-Zero
+' Exemple de Zero QBasic pour OS2-Zero
 DECLARE SUB Rosace (Cx AS INTEGER, Cy AS INTEGER, R AS INTEGER)
 CONST PI = 3.14159265#
 

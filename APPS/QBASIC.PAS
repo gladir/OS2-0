@@ -1636,8 +1636,8 @@ Begin
  Fl:=FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_TASKLIST Or FCF_DLGBORDER;
  OsClient:=0;
  OsFrame:=WinCreateStdWindow(HWND_DESKTOP,0,LongInt(@Fl),OsZ('QBASIC'),
-   OsZ2('QBasic'),0,0,0,LongInt(@OsClient));
- OsTitle:='QBasic';
+   OsZ2('Zero QBasic'),0,0,0,LongInt(@OsClient));
+ OsTitle:='Zero QBasic';
  Dummy:=WinSubclassWindow(OsFrame,LongInt(@FrameProc));
  DispIde:=True;
  ClientH:=IdeH;
@@ -7806,7 +7806,7 @@ Begin
   End;
   Close(T);
  End;
- FileName:=Name;SetTitle('QBasic - '+FileName);
+ FileName:=Name;SetTitle('Zero QBasic - '+FileName);
  If Not(Merge)Then ProgDirty:=False;
 End;
 
@@ -7837,7 +7837,7 @@ Begin
  End;
  For I:=1 to NumberLine do WriteLn(T,PA[I]^.Num,' ',Detok(PA[I]^.Text));
  Close(T);
- FileName:=Name;SetTitle('QBasic - '+FileName);
+ FileName:=Name;SetTitle('Zero QBasic - '+FileName);
  ProgDirty:=False;
 End;
 
@@ -8112,7 +8112,7 @@ Begin
  FillChar(Arg,SizeOf(Arg),0);
  For K:=1 to Length(Cmd)do Arg[K-1]:=Ord(Cmd[K]);
  For K:=1 to Length(Args)do Arg[Length(Cmd)+K]:=Ord(Args[K]);
- Ses:=KSes(4,OsZ('QBasic - SHELL'),0);
+ Ses:=KSes(4,OsZ('Zero QBasic - SHELL'),0);
  If Ses<0 Then Begin
   Err(67);
   Exit;
@@ -8131,7 +8131,7 @@ Begin
   ShieldOk:=True;
  End;
  Hc:=0;
- If WinCreateConsole(HWND_DESKTOP,OsZ('QBasic - SHELL'),1 Or 2 Or(Ses Shl 8),LongInt(@Hc))<>0 Then
+ If WinCreateConsole(HWND_DESKTOP,OsZ('Zero QBasic - SHELL'),1 Or 2 Or(Ses Shl 8),LongInt(@Hc))<>0 Then
   Dummy:=KSes(3,Ses,0);
 End;
 
@@ -9642,7 +9642,7 @@ Const
   '~Pas '#133' pas'#9'F8','Pas ~principal'#9'Maj+F8','-','~Suivre l''ex'#130'cution','-',
   'Point d''~arr'#136't'#9'F9','~Effacer les points d''arr'#136't',
   '~Noir et blanc','~Majuscules des mots-clefs',
-  '~Index des mots-clefs'#9'F1','~Utilisation de l'''#130'diteur','-',#133' ~propos de QBasic...');
+  '~Index des mots-clefs'#9'F1','~Utilisation de l'''#130'diteur','-',#133' ~propos de Zero QBasic...');
  MnCmd:Array[1..NItem]of Byte=(cmNew,cmOpen,cmSave,cmSaveAs,0,cmPrint,0,cmQuit,
   cmCut,cmCopy,cmPaste,cmClear,0,cmDelLine,cmSelAll,cmSubs,cmOutput,
   cmFind,cmFindNext,cmChange,cmGoto,cmStart,cmRestart,cmCont,
@@ -10107,8 +10107,8 @@ Procedure IdeTitle;Begin
  End
   Else
  Begin
-  If FileName=''Then SetTitle('QBasic')
-                Else SetTitle('QBasic - '+DispName);
+  If FileName=''Then SetTitle('Zero QBasic')
+                Else SetTitle('Zero QBasic - '+DispName);
  End;
 End;
 
@@ -10807,7 +10807,7 @@ Const
  'COS|COS(x)|Cosinus de x (en radians).',
  'DATA|DATA constante [, ...]|Valeurs lues par READ.',
  'DATE$|DATE$|Date du jour (mm-jj-aaaa).',
- 'DECLARE|DECLARE {SUB | FUNCTION} nom [(param'#138'tres)]|Annonce une proc'#130'dure. Accept'#130' pour la compatibilit'#130' : QBasic rel'#138've les proc'#130'dures avant l''ex'#130'cution.',
+ 'DECLARE|DECLARE {SUB | FUNCTION} nom [(param'#138'tres)]|Annonce une proc'#130'dure. Accept'#130' pour la compatibilit'#130' : Zero QBasic rel'#138've les proc'#130'dures avant l''ex'#130'cution.',
  'DEF FN|DEF FNnom[(param'#138'tres)] = expression|D'#130'finit une fonction d''une ligne (GW-BASIC).',
  'DIM|DIM [SHARED] nom[(bornes)] [AS type] [, ...]|D'#130'clare des variables ou des tableaux. Bornes : n ou a TO b. Type : INTEGER, LONG, SINGLE, DOUBLE, STRING ou un type d'#130'fini par TYPE.',
  'DO|DO [{WHILE | UNTIL} condition] ... LOOP [{WHILE | UNTIL} condition]|R'#130'p'#138'te un bloc tant que la condition est vraie (WHILE) ou jusqu'''#133' ce qu''elle le devienne (UNTIL). EXIT DO quitte la boucle.',
@@ -10881,7 +10881,7 @@ Const
  'STRING$|STRING$(n, caract'#138're)|Cha'#140'ne de n caract'#138'res identiques.',
  'SUB|SUB nom [(param'#138'tres)] [STATIC] ... END SUB|D'#130'finit une proc'#130'dure. Ses variables sont locales et elle peut s''appeler elle-m'#136'me (r'#130'cursion).',
  'SWAP|SWAP variable1, variable2|'#144'change deux variables.',
- 'SYSTEM|SYSTEM|Termine le programme (et quitte QBasic quand il a '#130't'#130' lanc'#130' avec /RUN).',
+ 'SYSTEM|SYSTEM|Termine le programme (et quitte Zero QBasic quand il a '#130't'#130' lanc'#130' avec /RUN).',
  'TIMER|TIMER|Nombre de secondes '#130'coul'#130'es depuis minuit.',
  'TYPE|TYPE nom ... END TYPE|D'#130'finit un enregistrement (champ AS type) ; DIM p AS nom, puis p.champ.',
  'UBOUND|UBOUND(tableau [, dimension])|Plus grand indice d''un tableau.',
@@ -11672,7 +11672,7 @@ Begin
  AskSave:=True;
  CommitMod;
  If Not(EdDirty)Then Exit;
- R:=MsgBox('QBasic','Le programme n''a pas '#130't'#130' enregistr'#130'.|L''enregistrer maintenant ?','Oui|Non|Annuler');
+ R:=MsgBox('Zero QBasic','Le programme n''a pas '#130't'#130' enregistr'#130'.|L''enregistrer maintenant ?','Oui|Non|Annuler');
  If R=1 Then AskSave:=SaveCur Else
  If R<>2 Then AskSave:=False;
 End;
@@ -12260,9 +12260,9 @@ Procedure ShowOutput;Begin
 End;
 
 Procedure About;Begin
- MsgBox(#133' propos de QBasic','QBasic '+Version+' pour OS2-Zero||'+
-  'Interpr'#130'teur BASIC structur'#130' (SUB, FUNCTION, DO, SELECT CASE)|'+
-  'et '#130'diteur plein '#130'cran dans une fen'#136'tre de PM.||'+
+ MsgBox(#133' propos de Zero QBasic','Zero QBasic '+Version+' pour OS2-Zero|'+
+  'Ce n''est pas le QBasic original de Microsoft.||'+
+  'Interpr'#130'teur BASIC structur'#130' et '#130'diteur plein '#130'cran dans PM.||'+
   'Interpr'#130'teur repris de GWBASIC-0, EDI d''apr'#138's TURBOBASIC-0.|'+
   'Sylvain Maltais - Licence MIT','OK');
 End;
@@ -12553,7 +12553,7 @@ BEGIN
   If(P0='/?')or(P0='-H')or(P0='--HELP')Then Begin
    InitBmi;
    OpenWindow;
-   Dummy:=PmBox('QBASIC',
+   Dummy:=PmBox('Zero QBasic',
     'QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN][unit'#130':][chemin]fichier]'#13#13+
     '/B : noir et blanc ; /EDITOR : '#130'diteur seul ; /G : sans effet ; /H : 50 lignes ; '+
     '/MBF : MKS$, MKD$, CVS et CVD au format MBF ; /NOHI : 8 couleurs ; '+

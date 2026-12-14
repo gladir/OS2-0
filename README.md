@@ -390,7 +390,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/QBASIC.PAS</b></td>
-			<td>QBasic (dossier Developer Kit du bureau) : environnement QBasic sur Presentation Manager, bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13 ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC.</td>
+			<td>Zero QBasic (dossier Developer Kit du bureau, commande QBASIC) : environnement compatible avec QBasic sur Presentation Manager (ce n'est pas le QBasic original de Microsoft), bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13 ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/P4DEV.PAS</b></td>
@@ -2025,7 +2025,7 @@ XDFCOPY unité_source fichier_image unité_cible     (ou les deux premiers, ou l
 	<li><b>PROMPT</b> est une commande interne de CMD.EXE : elle change la variable PROMPT ; tous les codes $ d'OS/2 sont reconnus, et <code>PROMPT</code> seul revient à l'invite <code>[$P]</code>.</li>
 	<li><b>SHARE</b> active dans le noyau un second contrôle du partage, commun à tous les systèmes de fichiers et aux sessions DOS : modes de partage d'OS/2 (refus : erreur 32), espace des noms des fichiers ouverts (<code>/F</code>) et nombre de régions verrouillées (<code>/L</code>). Les verrous de plages (DosSetFileLocks, erreur 33) marchent toujours ; HPFS.IFS applique déjà lui-même les modes de partage, comme le vrai OS/2.</li>
 	<li><b>SUBST</b> range ses unités dans la même table du noyau que JOIN : tout chemin complet est traduit avant d'aller au système de fichiers, pour les programmes OS/2 comme pour les sessions DOS.</li>
-	<li><b>QBASIC</b> (dossier Developer Kit) ouvre l'environnement QBasic : un éditeur plein écran (lignes sans numéros, étiquettes, F1 aide sur le mot, F2 liste des SUB, F5 exécuter, F8 pas à pas, F9 point d'arrêt) et l'interpréteur de GW-BASIC enrichi des structures de QBasic (SUB, FUNCTION, SELECT CASE, DO/LOOP, IF ... ELSEIF ... END IF, TYPE, CONST, DIM ... AS, REDIM, SCREEN 12 et 13). <code>/RUN fichier</code> exécute le programme puis revient à l'éditeur ; <code>/EDITOR</code> ne garde que l'éditeur (sans les menus Exécution et Débogage) ; <code>/B</code> passe en noir et blanc ; <code>/H</code> montre 50 lignes ; <code>/MBF</code> fait lire et écrire les nombres au format binaire de Microsoft par MKS$, MKD$, CVS et CVD ; <code>/NOHI</code> se limite à 8 couleurs ; <code>/G</code> est accepté sans effet. Exemples dans C:\QBASIC (RECURS, NOMBRES, GRAPHE, MUSIQUE, DEVINE). QBASIC.EXE se sert de MDM.DLL (SOUND et PLAY), comme GW-BASIC.</li>
+	<li><b>QBASIC</b> (objet <b>Zero QBasic</b> du dossier Developer Kit) ouvre Zero QBasic, un environnement compatible avec QBasic écrit pour OS2-Zero (ce n'est pas le QBasic original de Microsoft) : un éditeur plein écran (lignes sans numéros, étiquettes, F1 aide sur le mot, F2 liste des SUB, F5 exécuter, F8 pas à pas, F9 point d'arrêt) et l'interpréteur de GW-BASIC enrichi des structures de QBasic (SUB, FUNCTION, SELECT CASE, DO/LOOP, IF ... ELSEIF ... END IF, TYPE, CONST, DIM ... AS, REDIM, SCREEN 12 et 13). <code>/RUN fichier</code> exécute le programme puis revient à l'éditeur ; <code>/EDITOR</code> ne garde que l'éditeur (sans les menus Exécution et Débogage) ; <code>/B</code> passe en noir et blanc ; <code>/H</code> montre 50 lignes ; <code>/MBF</code> fait lire et écrire les nombres au format binaire de Microsoft par MKS$, MKD$, CVS et CVD ; <code>/NOHI</code> se limite à 8 couleurs ; <code>/G</code> est accepté sans effet. Exemples dans C:\QBASIC (RECURS, NOMBRES, GRAPHE, MUSIQUE, DEVINE). QBASIC.EXE se sert de MDM.DLL (SOUND et PLAY), comme GW-BASIC.</li>
 	<li><b>SETVER</b> écrit C:\SETVER.DAT et le noyau relit la table : un programme nommé reçoit cette version de DOS (INT 21h fonction 30h) dans une session DOS.</li>
 	<li><b>THREADS</b> et <b>TIMESLICE</b> sont lus au démarrage et affichés par MEM. Le noyau a au plus 128 tâches : <code>THREADS=256</code> est ramené à 128. <code>TIMESLICE=32,64</code> donne des tranches de 32 à 64 ms (30 ms sans la ligne).</li>
 	<li><b>TRACE</b> (commande interne de CMD.EXE et ligne de CONFIG.SYS), <b>TRACEBUF</b> et <b>TRACEFMT</b> : le noyau garde ses événements dans un tampon circulaire de TRACEBUF × 4 Ko (64 octets par événement). Les codes sont 1 PROC (début et fin des programmes), 2 THREAD, 3 MODULE (DLL chargées et libérées), 4 FILE (ouvertures, DELDIR, partage refusé, verrous), 5 SESSION, 6 EXCEPT (trappes), 7 VDM, 8 MEM et 9 LOG. <code>TRACE ON codes</code> ajoute des codes, <code>TRACE OFF codes</code> en retire ; <code>/P</code> ne garde qu'un processus, <code>/S</code> suspend, <code>/R</code> reprend, <code>/C</code> vide le tampon. TRACEFMT (dossier Système OS2-Zero) les montre du plus récent au plus ancien.</li>
@@ -2129,9 +2129,15 @@ Dans les essais précédents du même lot : deux ouvertures en lecture/écriture
 
 Le Tampon de traçage (TRACEFMT) en fenêtre de Presentation Manager, après les essais ci-dessus :
 
-<img width="640" height="480" alt="OS2-Zero : QBASIC, l'éditeur avec NOMBRES.BAS" src="IMAGE/QBASIC1.png" />
+<img width="640" height="480" alt="OS2-Zero : Zero QBasic (QBASIC), l'éditeur avec NOMBRES.BAS" src="IMAGE/QBASIC1.png" />
 
-<img width="640" height="480" alt="OS2-Zero : QBASIC /RUN NOMBRES.BAS, sortie du programme" src="IMAGE/QBASIC2.png" />
+<img width="640" height="480" alt="OS2-Zero : Zero QBasic, QBASIC /RUN NOMBRES.BAS, sortie du programme" src="IMAGE/QBASIC2.png" />
+
+Le nom visible de l'environnement est <b>Zero QBasic</b> (objet du dossier Developer Kit, titre de la fenêtre, menu Aide → À propos de Zero QBasic, boîte <code>QBASIC /?</code>), pour qu'on ne le confonde pas avec le QBasic original de Microsoft ; la commande reste <code>QBASIC</code> et le programme <code>QBASIC.EXE</code>. La boîte À propos le dit en toutes lettres.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Developer Kit avec l'objet Zero QBasic" src="IMAGE/QBASIC_DEVKIT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la boîte À propos de Zero QBasic" src="IMAGE/QBASIC_APROPOS.png" />
 
 <img width="640" height="480" alt="OS2-Zero : TRACEFMT, Tampon de traçage" src="IMAGE/TRACEFMT.png" />
 
