@@ -28733,6 +28733,21 @@ Begin
 End;
 
 { ------------------------------------------------------------ }
+{ UserLblName : nom ASM d une etiquette du programme (Label).   }
+{ Une etiquette n est connue que dans son sous-programme : le   }
+{ nom porte l index de la routine (CurProcIdx, -1 = programme   }
+{ principal), sinon deux routines qui ont la meme etiquette     }
+{ (ex. Done, Fin) sautaient toutes deux a la premiere, et une   }
+{ etiquette numerique (10:) rejoignait les labels internes      }
+{ _TPL_NNNNN du generateur.                                     }
+{ ------------------------------------------------------------ }
+
+Function UserLblName(Const Nm : TString) : TString;
+Begin
+  UserLblName := TP_LBL_PFX + 'U' + IntToStr_(CurProcIdx + 1) + '_' + Nm;
+End;
+
+{ ------------------------------------------------------------ }
 { ParseGotoStmt : parser GOTO label                            }
 { EP pointe sur GOTO a l entree.                                }
 { ------------------------------------------------------------ }
@@ -28750,7 +28765,7 @@ Begin
     { Le label peut etre un nombre ou un identificateur }
     LblName := TokenPool^[EP]^.Val;
     Inc(EP);
-    EmitInstr('JMP ' + TP_LBL_PFX + StrUpperCase(LblName));
+    EmitInstr('JMP ' + UserLblName(StrUpperCase(LblName)));
   End;
 
   { Consommer ; optionnel }
@@ -29289,7 +29304,7 @@ Begin
        (TokenPool^[EP + 1]^.Kind = TK_PUNCT) And
        (TokIsP(EP + 1, ':')) Then
     Begin
-      EmitLabel(TP_LBL_PFX + TokenPool^[EP]^.Val);
+      EmitLabel(UserLblName(TokenPool^[EP]^.Val));
       Inc(EP, 2);  { consommer nombre et ':' }
       Exit;
     End;
@@ -29307,7 +29322,7 @@ Begin
        (TokIsP(EP + 1, ':')) And
        Not ((EP + 2 < EPEnd) And (TokenPool^[EP + 2]^.Val = '=')) Then
     Begin
-      EmitLabel(TP_LBL_PFX + Up);
+      EmitLabel(UserLblName(Up));
       Inc(EP, 2);  { consommer ident et ':' }
       Exit;
     End;

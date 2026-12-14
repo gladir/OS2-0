@@ -12158,14 +12158,14 @@ Procedure H4InitState;
 Var I: LongInt;
 Begin
  FillChar(H4Sps,SizeOf(H4Sps),0); FillChar(H4Pps,SizeOf(H4Pps),0);
- For I:=0 To H4MaxPics-1 Do H4Pics[I].Used:=False;
+ H4FreeAll; H4FreeTabs;
  H4Started:=False; H4PicOpen:=False; H4Began:=False; H4Cur:=-1; H4OutCount:=0;
   H4FramesOut:=0; H4ErrCount:=0;
  H4PrevPocMsb:=0; H4PrevPocLsb:=0; H4PrevFrameNumOffset:=0; H4FrameNumOffset:=0;
   H4PrevFrameNum:=0; H4PrevRefFrameNum:=0;
  H4AutoOff:=0; H4Floor:=-4000000000000; H4Timing:=False; H4RateSet:=False;
   H4PtsAuto:=False; H4Start:=0; H4CurDur:=0;
- H4PrevHadMmco5:=False; H4NextId:=1; H4Seq:=0; H4NalBuf:=Nil; H4NalCap:=0;
+ H4PrevHadMmco5:=False; H4NextId:=1; H4Seq:=0; If H4NalBuf<>Nil Then FreeMem(H4NalBuf); H4NalBuf:=Nil; H4NalCap:=0;
   H4SliceTab:=Nil; H4ActSps:=-1; H4MbW:=0; H4MbH:=0;
  H4InitTabs;
 End;
@@ -20387,7 +20387,7 @@ End;
 Procedure M4Reset;
 Var Ix: LongInt;
 Begin
- M4Init:=False; M4InitTables;
+ M4FreeAll; If M4OutBuf<>Nil Then FreeMem(M4OutBuf); If M4CodedBlk<>Nil Then FreeMem(M4CodedBlk); M4Init:=False; M4InitTables;
  M4Have:=False; M4W:=0; M4H:=0; M4AllocW:=-1; M4AllocH:=-1;
  M4CurI:=-1; M4LastI:=-1; M4NextI:=-1;
  M4DivxVer:=-1; M4DivxBuild:=-1; M4XvidBuild:=-1; M4LavcBuild:=-1; M4Bugs:=1;
@@ -92751,7 +92751,7 @@ End;
 Procedure WMDCoefTables(Idx,Sel: LongInt);
 Var N,I,K,L,J,Level: LongInt; T: PWMTree;
 Begin
- T:=WMDTreeNew; WMDTreeCoef[Idx]:=T;
+ If WMDTreeCoef[Idx]<>Nil Then Dispose(WMDTreeCoef[Idx]); T:=WMDTreeNew; WMDTreeCoef[Idx]:=T;
  Case Sel Of
   0: N:=666; 1: N:=555; 2: N:=1336; 3: N:=1072; 4: N:=476; Else N:=435;
  End;
@@ -92938,14 +92938,14 @@ Begin
  For I:=0 To WMDNbSizes-1 Do WMTCtxInit(WMDCtx[I],1 Shl (WMDFrameBits-I),True,
   1.0/32768.0);
  If WMDNoise Then Begin
-  WMDTreeHg:=WMDTreeNew; Code:=0;
+  If WMDTreeHg<>Nil Then Dispose(WMDTreeHg); WMDTreeHg:=WMDTreeNew; Code:=0;
   For I:=0 To 36 Do Begin
    WMDTreeAdd(WMDTreeHg,Code Shr (32-WMDHgLen[I]),WMDHgLen[I],WMDHgSym[I]);
    Code:=Code+(Int64(1) Shl (32-WMDHgLen[I]));
   End;
  End;
  If WMDExpVlc Then Begin
-  WMDTreeExp:=WMDTreeNew;
+  If WMDTreeExp<>Nil Then Dispose(WMDTreeExp); WMDTreeExp:=WMDTreeNew;
   For I:=0 To 120 Do WMDTreeAdd(WMDTreeExp,WMDExpCode[I],WMDExpBits[I],I);
  End Else Begin
   Wdel:=3.14159265358979323846/WMDFrameLen;
@@ -93514,7 +93514,7 @@ Begin
  WMDTrace:=GetEnv('WMATRACE')<>'';
  WMDDbgOn:=GetEnv('WMADBG')<>'';
  If WMDDbgOn Then Begin Assign(WMDDbg,GetEnv('WMADBG')); Rewrite(WMDDbg,1); End;
- GetMem(WMDPkt,70000);
+ If WMDPkt<>Nil Then FreeMem(WMDPkt); GetMem(WMDPkt,70000);
  If GetEnv('WMATABS')<>'' Then WMDDumpTabs(GetEnv('WMATABS'));
  EAReset; OpenWrite(Target); ADPCMWaveHeader(Rate,Chans,0);
  WMDOutRate:=Rate; WMDOutCh:=Chans; WMDOutCount:=0;
@@ -93539,7 +93539,7 @@ Procedure WMDFinish;
 Begin
  WMDFlush;
  If WMDDbgOn Then Close(WMDDbg);
- FreeMem(WMDPkt);
+ FreeMem(WMDPkt); WMDPkt:=Nil;
  EAFlush; ADPCMPatchHeader(WMDOutRate,WMDOutCh,EAWritten); CloseRead;
   CloseWrite;
 End;
@@ -100004,7 +100004,7 @@ End;
 Procedure M4MsStart(Ver,W,H,RateN,RateD,Mode: LongInt; Const Target: String);
 Var K: LongInt;
 Begin
- M4Reset;
+ For K:=0 To 2 Do If W2CbpTree[K]<>Nil Then FreeMem(W2CbpTree[K]); If W2Skip<>Nil Then FreeMem(W2Skip); W2Skip:=Nil; M4Reset;
  M4Ms:=Ver; M4W:=W; M4H:=H;
  M4Mode:=Mode; M4Target:=Target; NVVN:=0; NVVD:=0; M4Scan:=False;
  M4RateN:=RateN; M4RateD:=RateD; M4Delta:=0;
@@ -103662,7 +103662,7 @@ Procedure NVBegin(Mode: LongInt; Const Target: String; W,H,Fmt,FpsN,FpsD:
  NVSarN:=0; NVSarD:=0; NVYC:=False; NVInitDup:=False; NVIl:='p'; NVBT709:=False;
 NVFullRng:=False;
 
- NVOpened:=False; NVDone:=False; NVLast:=Nil; NVHaveLast:=False; NVGap:=0;
+ NVOpened:=False; NVDone:=False; If NVLast<>Nil Then FreeMem(NVLast,NVLastSize); NVLast:=Nil; NVHaveLast:=False; NVGap:=0;
  NVHasAlpha:=False;
 NVTo420:=False; NVHdrOk:=False; NVPalN:=256; NVPalAOn:=False; NVPadOn:=False;
  NVGamma22:=False; H5Bits:=0;
@@ -122076,7 +122076,7 @@ Begin
    GetMem(MJPl[C],MJPStr[C]*MJPRows[C]+64); FillChar(MJPl[C]^,MJPStr[C]*MJPRows[
     C]+64,0);
   End;
-  MJGot:=True;
+  MJGot:=True; MJAlloc:=True;
  End;
  MJProg:=Prog;
  If Prog Then Begin
@@ -122086,7 +122086,7 @@ Begin
    GetMem(MJBlk[C],MJBlkCnt[C]*128+128); FillChar(MJBlk[C]^,MJBlkCnt[C]*128+128,
     0);
    GetMem(MJNnz[C],MJBlkCnt[C]+16); FillChar(MJNnz[C]^,MJBlkCnt[C]+16,0);
-   MJBlkStr[C]:=Bw*MJHc[C];
+   MJBlkStr[C]:=Bw*MJHc[C]; MJAlloc:=True;
   End;
  End;
  MJSof:=True;
