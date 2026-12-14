@@ -491,7 +491,7 @@ Begin
     'ais pr'#130'empt'#130's|tranche TIMESLICE= (30 ms par|  d'#130'faut ; classe 1 : 10 ms) ; PM : NoPreempt (KTask 4)|VDM :' +
     ' VmTick (interr. virtuelles)');
   ArCmd('+|Idle : Yield, ou HLT si tout attend');
-  ArCmd('+|retour de ReadFile/WriteFile (code du|  programme) : Yield si tranche finie');
+  ArCmd('+|ReadFile/WriteFile d''un programme :|  Yield au retour si tranche finie');
   ArCmd('B|6|291|300|108|B|CtxSwitch et SwitchTo|pushfd, cli, pushad, FNSAVE (108 o)|'#130'change d''ESP ' +
     '; PDE 0, CR3 (session)|MapWindow : PDE 1 du processus|TSS.ESP0, s'#130'lecteur FS (TIB LX)|FRST' +
     'OR, popad, popfd|NextTask : tourniquet + MAXWAIT=');
