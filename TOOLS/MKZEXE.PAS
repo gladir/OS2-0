@@ -1406,6 +1406,14 @@ Begin
  Else Begin WriteLn('MKZEXE : ', A, ' introuvable'); Inc(NErr); End;
 End;
 
+{ option de la ligne de commande ? (un chemin absolu d'Unix commence
+  aussi par /) }
+Function IsOpt(S : String) : Boolean;
+Begin
+ S := UpperCase(S);
+ IsOpt := (Copy(S, 1, 7) = '/SEUIL:') Or (S = '/D') Or (S = '/Q');
+End;
+
 Var
  I, NArg : LongInt;
  S : String;
@@ -1429,7 +1437,7 @@ Begin
  End;
  For I := 1 To ParamCount Do Begin
   S := ParamStr(I);
-  If Copy(S, 1, 1) <> '/' Then DoArg(S);
+  If Not IsOpt(S) Then DoArg(S);
  End;
  If Decomp Then
   WriteLn('MKZEXE : ', NDone, ' programme(s) decompresse(s) : ', TotBefore, ' -> ', TotAfter, ' octets')
