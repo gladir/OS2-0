@@ -32,7 +32,10 @@ Library ICHAUDIO;
   chaque lecture de la position (CIV, PICB), le pilote recule le dernier
   descripteur valide (LVI) juste derriere le courant, sans interruption.
   Lecture : registres PCM Out (NABMBAR + 10h), enregistrement : PCM In
-  (NABMBAR + 00h, entree ligne). }
+  (NABMBAR + 00h) ; source : entree ligne, ou micro par la commande 8
+  ENTREE (+8 : 0 micro, 1 ligne ; registre 1Ah du codec, selection de
+  l'enregistrement, et 0Eh, niveau du micro : +20 dB, coupe de la sortie
+  pour eviter l'effet Larsen). }
 
 Const
   RING = 65536;
@@ -48,6 +51,7 @@ Var
   RingMem, RingAddr, Bdl : LongInt;
   CurDir, CurRate, Regs, Running : LongInt;
   NameBuf : Array[0..63] Of Byte;
+  InSrc : LongInt;                     { source de l'enregistrement : -1 ligne (defaut), 0 micro, 1 ligne }
   Dummy0 : LongInt;
 
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt; External 'DOSCALLS';
@@ -340,6 +344,18 @@ Begin
   End;
 End;
 
+{ selection de l'enregistrement du codec AC'97 (registre 1Ah : 0 micro,
+  4 ligne, pour chaque canal) }
+Procedure SetInput(S : LongInt);
+Begin
+  If S = 0 Then
+  Begin
+    CodecW($0E, $8048);                          { micro : +20 dB, coupe en sortie }
+    CodecW($1A, $0000);
+  End
+  Else CodecW($1A, $0404);
+End;
+
 Function AudioStrategy(P : LongInt) : LongInt;
 Var Cmd : LongInt; Ok : Boolean;
 Begin
@@ -366,6 +382,7 @@ Begin
       Begin
         StopIo;
         OpenFmt(P);
+        If (CurDir = 1) And (InSrc >= 0) Then SetInput(InSrc);
       End;
     3 : StartIo;
     4 :
@@ -374,6 +391,13 @@ Begin
       End;
     5, 7 : StopIo;
     6 : SetVolume(RdL(P + 8));
+    8 :
+      If (RdL(P + 8) = 0) Or (RdL(P + 8) = 1) Then
+      Begin
+        InSrc := RdL(P + 8);
+        SetInput(InSrc);
+      End
+      Else WrL(P + 4, 3);
   Else
     WrL(P + 4, 3);
   End;
@@ -384,6 +408,6 @@ Exports
   AudioStrategy Index 1 Name 'AUDIOSTRATEGY';
 
 BEGIN
-  Found := 0; RingMem := 0; Running := 0; PciAddr := 0;
+  Found := 0; RingMem := 0; Running := 0; PciAddr := 0; InSrc := -1;
   PutName('AC''97');
 END.

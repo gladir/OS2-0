@@ -25,7 +25,10 @@ Library ESAUDIO;
   position courante). 8 ou 16 bits, mono ou stereo (registre de controle
   serie) ; frequence : diviseur PCLKDIV du registre de controle,
   1 411 200 / (diviseur + 2) Hz (commun a DAC2 et a l'ADC). Le codec
-  AK4531 (volumes, melangeur) est programme par le registre 10h. }
+  AK4531 (volumes, melangeur) est programme par le registre 10h. Source
+  de l'enregistrement : entree ligne, ou micro par la commande 8 ENTREE
+  (+8 : 0 micro, 1 ligne ; interrupteurs d'entree 12h a 15h de l'AK4531,
+  niveau du micro 0Eh, gain +30 dB 19h). }
 
 Const
   RING = 65536;
@@ -38,6 +41,7 @@ Var
   RingMem, RingAddr : LongInt;
   CurDir, CurRate, CurBits, CurCh, Running, CtrlV : LongInt;
   NameBuf : Array[0..63] Of Byte;
+  InSrc : LongInt;                     { source de l'enregistrement : -1 ligne (defaut), 0 micro, 1 ligne }
   Dummy0 : LongInt;
 
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt; External 'DOSCALLS';
@@ -296,6 +300,24 @@ Begin
   CodecW($00, A); CodecW($01, A);
 End;
 
+{ interrupteurs d'entree de l'AK4531 : 12h/13h ligne G (bit 4) et D
+  (bit 3), 14h/15h micro (bit 0) }
+Procedure SetInput(S : LongInt);
+Begin
+  If S = 0 Then
+  Begin
+    CodecW($0E, $00);                            { niveau du micro }
+    CodecW($19, $01);                            { gain du micro +30 dB }
+    CodecW($12, $00); CodecW($13, $00);
+    CodecW($14, $01); CodecW($15, $01);
+  End
+  Else
+  Begin
+    CodecW($12, $10); CodecW($13, $08);
+    CodecW($14, $10); CodecW($15, $08);
+  End;
+End;
+
 Function AudioStrategy(P : LongInt) : LongInt;
 Var Cmd : LongInt; Ok : Boolean;
 Begin
@@ -322,6 +344,7 @@ Begin
       Begin
         StopIo;
         OpenFmt(P);
+        If (CurDir = 1) And (InSrc >= 0) Then SetInput(InSrc);
       End;
     3 : StartIo;
     4 :
@@ -330,6 +353,13 @@ Begin
       End;
     5, 7 : StopIo;
     6 : SetVolume(RdL(P + 8));
+    8 :
+      If (RdL(P + 8) = 0) Or (RdL(P + 8) = 1) Then
+      Begin
+        InSrc := RdL(P + 8);
+        SetInput(InSrc);
+      End
+      Else WrL(P + 4, 3);
   Else
     WrL(P + 4, 3);
   End;
@@ -340,6 +370,6 @@ Exports
   AudioStrategy Index 1 Name 'AUDIOSTRATEGY';
 
 BEGIN
-  Found := 0; RingMem := 0; Running := 0; PciAddr := 0; CtrlV := 0;
+  Found := 0; RingMem := 0; Running := 0; PciAddr := 0; CtrlV := 0; InSrc := -1;
   PutName('AudioPCI');
 END.

@@ -750,7 +750,8 @@ la ligne). PROMPT seul revient a l'invite d'origine [$P].
 QBASIC
 ------
 QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier] (dossier
-Developer Kit) ouvre l'environnement QBasic : editeur plein ecran sans
+Developer Kit, objet Zero QBasic) ouvre Zero QBasic, environnement
+compatible avec QBasic : editeur plein ecran sans
 numeros de ligne (F1 aide, F2 liste des SUB, F5 executer, F8 pas a pas,
 F9 point d'arret, fenetre Immediate) et interpreteur de GW-BASIC avec
 les structures de QBasic (SUB, FUNCTION, SELECT CASE, DO/LOOP, IF en
@@ -760,6 +761,13 @@ noir et blanc, /H 50 lignes, /MBF format binaire de Microsoft pour MKS$,
 MKD$, CVS et CVD, /NOHI 8 couleurs ; /G est accepte sans effet.
 Exemples dans C:\QBASIC. QBASIC.EXE a besoin de MDM.DLL (composant
 Multimedia), comme GW-BASIC.
+Le nom visible est Zero QBasic (dossier Developer Kit, titre, A propos) :
+ce n'est pas le QBasic original de Microsoft. La commande reste QBASIC.
+Coloration syntaxique (amelioration de Zero QBasic, menu Options,
+cochee au depart) : mots-clefs en blanc, chaines en jaune, nombres en
+magenta, commentaires (' et REM) en vert, numeros de ligne et etiquettes
+en cyan ; la selection, un point d'arret et la prochaine instruction
+gardent leur couleur ; /B (noir et blanc) n'a pas de couleurs.
 
 SETVER, SHARE et SUBST
 ----------------------
@@ -2333,6 +2341,8 @@ CONFIG.SYS. Systeme deja installe (VirtualBox, Sound Blaster 16) :
 ajouter a C:\CONFIG.SYS les lignes
   SET AUDIODRIVER=SBAUDIO
   SET BLASTER=A220 I5 D1 H5 T6
+MDMINPUT (112) choisit l'entree de l'enregistrement (micro ou entree
+ligne) : voir Compteur de decibels.
 
 Lecteur MP3 (MP3PLAY.EXE, dossier Multimedia ; source : MP3PLAY.PAS,
 tout en un seul fichier, decodeur de PLAYMP3.PAS du depot
@@ -2685,6 +2695,37 @@ PYTHON3.EXE compresse ne se lance plus que sur OS2-Zero ; MKZEXE /D le
 remet dans son etat d'origine (pour un OS/2 d'origine).
   MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier
 Architecture : schema 25, Applications -> Programmes compresses.
+
+Compteur de decibels (DBMETER.EXE, dossier Multimedia)
+------------------------------------------------------
+Le Compteur de decibels montre tout de suite le niveau sonore recu au
+micro ou a l'entree ligne (Line-In) de la carte son, ou contenu dans un
+fichier son, et le situe dans un tableau de comparaison a gauche : 19
+niveaux de 0 dB (seuil de l'audition humaine) a 180 dB (lancement d'une
+fusee), chacun avec un petit dessin et la couleur de sa zone de risque
+(vert sous 70 dB, jaune 70 a 84, orange 85 a 119, rouge 120 et plus).
+Tout le programme est dans DBMETER.PAS, compile par OS2PC.
+Un fichier se mesure en dBFS (0 dBFS : pleine echelle, 32768 en 16
+bits) ; le niveau en dB SPL d'une piece n'est qu'une estimation :
+dBFS + decalage d'etalonnage (110 dB par defaut ; Outils - Etalonnage du
+micro, garde dans DBMETER.INI).
+Mesures : crete, RMS, crete vraie (dBTP), decalage continu, facteur de
+crete, ecretage, sonie momentanee, court terme et integree (LUFS, UIT-R
+BS.1770-4 / EBU R128), plage LRA ; ponderations A, C, Z ; temps Rapide,
+Lent, Impulsion. Afficheur a sept segments, vu-metres, historique.
+Mesure en direct (menu Mesure, F5) : Microphone ou Entree ligne.
+Fichiers : WAV (PCM, flottant, mu-law, A-law, IMA et MS ADPCM), AIFF,
+AU, VOC, FLAC, MP3, RAW ; Ogg, Opus, M4A et WMA sont refuses (les
+convertir en WAV ou en FLAC). Outils : calculateur de decibels (8192 ->
+-12,04 dBFS), etalonnage, signaux d'essai, informations sur la carte.
+Touches : F5, Ctrl+O, Ctrl+R (cretes a zero), Ctrl+S (rapport), F1, F3.
+  DBMETER [fichier]
+  DBMETER /TEST [fichiers...]   (essais du moteur, resultats sur COM1)
+MDM.DLL : MDMINPUT (112) choisit la source de l'enregistrement : 0
+micro, 1 entree ligne (-1 : la demander ; rend -1 si la carte ne sait
+pas choisir). Commande 8 (ENTREE) d'AUDIOSTRATEGY dans SBAUDIO.DLL
+(Sound Blaster 16 et Pro), ICHAUDIO.DLL (AC'97) et ESAUDIO.DLL
+(ES1370).
 
 Globule blanc, GAMERS.DLL et Statistiques de jeu (dossier Jeux)
 ---------------------------------------------------------------

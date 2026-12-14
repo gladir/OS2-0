@@ -61,7 +61,9 @@ Library MDM;
   Audio numerique et le Lecteur MP3 : MDMAUDIOINFO, MDMPLAY, MDMRECORD,
   MDMSTOP, MDMPAUSE, MDMPOSITION, MDMSTATE, MDMVOLUME, MDMCARDFORMAT,
   MDMSTREAM (flux en anneau alimente par le programme pendant la
-  lecture), MDMFEED et MDMDETECT (111). }
+  lecture), MDMFEED, MDMDETECT (111) et MDMINPUT (112 : source de
+  l'enregistrement, micro ou entree ligne, commande 8 ENTREE du pilote ;
+  Compteur de decibels). }
 
 Const
   MAXDEV = 8;
@@ -103,6 +105,7 @@ Var
   Filled, LastHw, WritePos, DevDone, NeedDev : LongInt;
   RecPos, RecMax, RecAcc : LongInt;
   Volume : LongInt;
+  InputSrc : LongInt;                  { source de l'enregistrement : -1 celle de la carte, 0 micro, 1 ligne }
   { flux en anneau (MDMSTREAM, MDMFEED) : le programme ecrit le son dans un
     anneau de StrRing trames ; StrFed trames y ont ete ecrites depuis le
     debut ; StrEnd : plus rien ne viendra. Sans son a jouer, la carte
@@ -915,6 +918,23 @@ Begin
   MdmVolume := Volume;
 End;
 
+{ source de l'enregistrement : Src 0 micro, 1 entree ligne, -1 demander ;
+  rend la source choisie, ou -1 si la carte (son pilote) ne sait pas la
+  choisir ou s'il n'y a pas de carte. Le pilote la garde pour les
+  enregistrements suivants (commande 8 ENTREE). }
+Function MdmInput(Src : LongInt) : LongInt;
+Begin
+  MdmInput := -1;
+  If Not DriverReady Then Exit;
+  If (Src = 0) Or (Src = 1) Then
+  Begin
+    Req[2] := Src;
+    If (CallDrv(8) <> 0) Or (Req[1] <> 0) Then Exit;
+    InputSrc := Src;
+  End;
+  MdmInput := InputSrc;
+End;
+
 { format de la carte pendant le flux : frequence, bits, canaux }
 Function MdmCardFormat(PRate, PBits, PCh : LongInt) : LongInt;
 Begin
@@ -1570,7 +1590,8 @@ Exports
   MdmCardFormat Index 108 Name 'MDMCARDFORMAT',
   MdmStream Index 109 Name 'MDMSTREAM',
   MdmFeed Index 110 Name 'MDMFEED',
-  MdmDetect Index 111 Name 'MDMDETECT';
+  MdmDetect Index 111 Name 'MDMDETECT',
+  MdmInput Index 112 Name 'MDMINPUT';
 
 Var
   InitK : LongInt;
@@ -1579,7 +1600,7 @@ BEGIN
   DrvTried := 0; DrvFn := 0; DrvH := 0; DrvCaps := 0; DrvName := ''; CardName := '';
   DrvWhy := ''; DrvTries := 0; DrvLast := 0;
   State := 0; Paused := 0; StopReq := 0; ThreadOn := 0; Done := 0; PollLock := 0;
-  Volume := 80; NotHwnd := 0; PostFn := 0; StrOn := 0;
+  Volume := 80; NotHwnd := 0; PostFn := 0; StrOn := 0; InputSrc := -1;
   For InitK := 0 To MAXDEV - 1 Do
   Begin
     DUse[InitK] := 0; DData[InitK] := 0;

@@ -213,6 +213,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Visionneuse vidéo (dossier Multimédia, VIDPLAY.EXE), lit les vidéos MP4, M4V, MOV, 3GP, 3G2, F4V, FLV, AVI, DivX, WMV, ASF et MKV avec le son, synchronisé sur l'horloge de MDM.DLL ; décodeurs H.264, HEVC, MPEG-4 part 2 (XviD, DivX), H.263/Sorenson, WMV1/2, Motion JPEG et VP8, son AAC, MP3, MP2, AC-3, WMA, PCM et ADPCM, repris du Convertisseur de format vidéo ; barre de commande à la MMPM/2, liste de lecture, vues 1x, 2x et ajustée ; exemples dans C:\VIDPLAY.</td>
 		</tr>
 		<tr>
+			<td><b>DBMETER.PAS</b></td>
+			<td>Cette application, Compteur de décibels (dossier Multimédia, DBMETER.EXE), montre tout de suite le niveau sonore reçu au micro ou à l'entrée ligne de la carte son, ou contenu dans un fichier son (WAV, AIFF, AU, VOC, FLAC, MP3, RAW), et le situe dans un tableau de comparaison de 0 à 180 dB illustré à gauche ; crête, RMS, crête vraie, sonie LUFS (EBU R128), plage LRA, pondérations A, C et Z, temps Rapide, Lent et Impulsion, dB SPL estimé avec étalonnage, historique, calculateur de décibels, signaux d'essai, rapport.</td>
+		</tr>
+		<tr>
 			<td><b>GLOBULE.PAS</b></td>
 			<td>Ce jeu, Globule blanc (dossier Jeux), est un jeu de poursuite original : un globule blanc qui mange les virus et les méchantes bactéries dans les vaisseaux sanguins (roses, aux parois courbes) du corps humain. Le globule reste au centre de la fenêtre et le corps défile sous lui ; à droite, le corps humain complet avec un rectangle qui montre la partie affichée. Le plomb est mortel, les globules rouges et les bonnes bactéries font perdre des points, le sel, les minéraux et le sucre n'ont presque pas d'effet ; indicateur de contamination (0 % : partie gagnée) ; trophées et pointages inscrits dans GAMERS.DLL ; manette de jeu (GAMEPAD.DLL).</td>
 		</tr>
@@ -386,7 +390,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/QBASIC.PAS</b></td>
-			<td>QBasic (dossier Developer Kit du bureau) : environnement QBasic sur Presentation Manager, bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13 ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC.</td>
+			<td>Zero QBasic (dossier Developer Kit du bureau, commande QBASIC) : environnement compatible avec QBasic sur Presentation Manager (ce n'est pas le QBasic original de Microsoft), bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13, coloration syntaxique dans l'éditeur ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/P4DEV.PAS</b></td>
@@ -2021,7 +2025,7 @@ XDFCOPY unité_source fichier_image unité_cible     (ou les deux premiers, ou l
 	<li><b>PROMPT</b> est une commande interne de CMD.EXE : elle change la variable PROMPT ; tous les codes $ d'OS/2 sont reconnus, et <code>PROMPT</code> seul revient à l'invite <code>[$P]</code>.</li>
 	<li><b>SHARE</b> active dans le noyau un second contrôle du partage, commun à tous les systèmes de fichiers et aux sessions DOS : modes de partage d'OS/2 (refus : erreur 32), espace des noms des fichiers ouverts (<code>/F</code>) et nombre de régions verrouillées (<code>/L</code>). Les verrous de plages (DosSetFileLocks, erreur 33) marchent toujours ; HPFS.IFS applique déjà lui-même les modes de partage, comme le vrai OS/2.</li>
 	<li><b>SUBST</b> range ses unités dans la même table du noyau que JOIN : tout chemin complet est traduit avant d'aller au système de fichiers, pour les programmes OS/2 comme pour les sessions DOS.</li>
-	<li><b>QBASIC</b> (dossier Developer Kit) ouvre l'environnement QBasic : un éditeur plein écran (lignes sans numéros, étiquettes, F1 aide sur le mot, F2 liste des SUB, F5 exécuter, F8 pas à pas, F9 point d'arrêt) et l'interpréteur de GW-BASIC enrichi des structures de QBasic (SUB, FUNCTION, SELECT CASE, DO/LOOP, IF ... ELSEIF ... END IF, TYPE, CONST, DIM ... AS, REDIM, SCREEN 12 et 13). <code>/RUN fichier</code> exécute le programme puis revient à l'éditeur ; <code>/EDITOR</code> ne garde que l'éditeur (sans les menus Exécution et Débogage) ; <code>/B</code> passe en noir et blanc ; <code>/H</code> montre 50 lignes ; <code>/MBF</code> fait lire et écrire les nombres au format binaire de Microsoft par MKS$, MKD$, CVS et CVD ; <code>/NOHI</code> se limite à 8 couleurs ; <code>/G</code> est accepté sans effet. Exemples dans C:\QBASIC (RECURS, NOMBRES, GRAPHE, MUSIQUE, DEVINE). QBASIC.EXE se sert de MDM.DLL (SOUND et PLAY), comme GW-BASIC.</li>
+	<li><b>QBASIC</b> (objet <b>Zero QBasic</b> du dossier Developer Kit) ouvre Zero QBasic, un environnement compatible avec QBasic écrit pour OS2-Zero (ce n'est pas le QBasic original de Microsoft) : un éditeur plein écran (lignes sans numéros, étiquettes, F1 aide sur le mot, F2 liste des SUB, F5 exécuter, F8 pas à pas, F9 point d'arrêt) et l'interpréteur de GW-BASIC enrichi des structures de QBasic (SUB, FUNCTION, SELECT CASE, DO/LOOP, IF ... ELSEIF ... END IF, TYPE, CONST, DIM ... AS, REDIM, SCREEN 12 et 13). <code>/RUN fichier</code> exécute le programme puis revient à l'éditeur ; <code>/EDITOR</code> ne garde que l'éditeur (sans les menus Exécution et Débogage) ; <code>/B</code> passe en noir et blanc ; <code>/H</code> montre 50 lignes ; <code>/MBF</code> fait lire et écrire les nombres au format binaire de Microsoft par MKS$, MKD$, CVS et CVD ; <code>/NOHI</code> se limite à 8 couleurs ; <code>/G</code> est accepté sans effet. Exemples dans C:\QBASIC (RECURS, NOMBRES, GRAPHE, MUSIQUE, DEVINE). QBASIC.EXE se sert de MDM.DLL (SOUND et PLAY), comme GW-BASIC.</li>
 	<li><b>SETVER</b> écrit C:\SETVER.DAT et le noyau relit la table : un programme nommé reçoit cette version de DOS (INT 21h fonction 30h) dans une session DOS.</li>
 	<li><b>THREADS</b> et <b>TIMESLICE</b> sont lus au démarrage et affichés par MEM. Le noyau a au plus 128 tâches : <code>THREADS=256</code> est ramené à 128. <code>TIMESLICE=32,64</code> donne des tranches de 32 à 64 ms (30 ms sans la ligne).</li>
 	<li><b>TRACE</b> (commande interne de CMD.EXE et ligne de CONFIG.SYS), <b>TRACEBUF</b> et <b>TRACEFMT</b> : le noyau garde ses événements dans un tampon circulaire de TRACEBUF × 4 Ko (64 octets par événement). Les codes sont 1 PROC (début et fin des programmes), 2 THREAD, 3 MODULE (DLL chargées et libérées), 4 FILE (ouvertures, DELDIR, partage refusé, verrous), 5 SESSION, 6 EXCEPT (trappes), 7 VDM, 8 MEM et 9 LOG. <code>TRACE ON codes</code> ajoute des codes, <code>TRACE OFF codes</code> en retire ; <code>/P</code> ne garde qu'un processus, <code>/S</code> suspend, <code>/R</code> reprend, <code>/C</code> vide le tampon. TRACEFMT (dossier Système OS2-Zero) les montre du plus récent au plus ancien.</li>
@@ -2125,9 +2129,19 @@ Dans les essais précédents du même lot : deux ouvertures en lecture/écriture
 
 Le Tampon de traçage (TRACEFMT) en fenêtre de Presentation Manager, après les essais ci-dessus :
 
-<img width="640" height="480" alt="OS2-Zero : QBASIC, l'éditeur avec NOMBRES.BAS" src="IMAGE/QBASIC1.png" />
+<img width="640" height="480" alt="OS2-Zero : Zero QBasic (QBASIC), l'éditeur avec NOMBRES.BAS" src="IMAGE/QBASIC1.png" />
 
-<img width="640" height="480" alt="OS2-Zero : QBASIC /RUN NOMBRES.BAS, sortie du programme" src="IMAGE/QBASIC2.png" />
+<img width="640" height="480" alt="OS2-Zero : Zero QBasic, QBASIC /RUN NOMBRES.BAS, sortie du programme" src="IMAGE/QBASIC2.png" />
+
+Le nom visible de l'environnement est <b>Zero QBasic</b> (objet du dossier Developer Kit, titre de la fenêtre, menu Aide → À propos de Zero QBasic, boîte <code>QBASIC /?</code>), pour qu'on ne le confonde pas avec le QBasic original de Microsoft ; la commande reste <code>QBASIC</code> et le programme <code>QBASIC.EXE</code>. La boîte À propos le dit en toutes lettres.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Developer Kit avec l'objet Zero QBasic" src="IMAGE/QBASIC_DEVKIT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la boîte À propos de Zero QBasic" src="IMAGE/QBASIC_APROPOS.png" />
+
+<b>Coloration syntaxique</b> : c'est une amélioration de Zero QBasic par rapport au QBasic d'origine, dont l'éditeur est d'une seule couleur. Sur le fond bleu, les mots-clefs sont en blanc brillant, les chaînes en jaune, les nombres (décimaux, exposants, <code>&amp;H</code> et <code>&amp;O</code>, suffixes <code>% &amp; ! #</code>) en magenta, les commentaires (<code>'</code> et <code>REM</code>) en vert, les numéros de ligne et les étiquettes (<code>Debut:</code>) en cyan, les valeurs d'une ligne <code>DATA</code> comme des chaînes, et le reste (variables, opérateurs) en gris. Une ligne de QBasic ne continue jamais sur la suivante, si bien que chaque ligne se colore seule, à chaque affichage. La sélection, un point d'arrêt (rouge) et la prochaine instruction gardent leur couleur unie. L'option est cochée au départ dans le menu <b>Options → Coloration syntaxique</b> ; en noir et blanc (<code>/B</code>), l'éditeur reste d'une seule couleur.
+
+<img width="640" height="480" alt="OS2-Zero : Zero QBasic, coloration syntaxique de GRAPHE.BAS et menu Options" src="IMAGE/QBASIC_COULEURS.png" />
 
 <img width="640" height="480" alt="OS2-Zero : TRACEFMT, Tampon de traçage" src="IMAGE/TRACEFMT.png" />
 
@@ -6018,6 +6032,44 @@ Essais dans QEMU, sur un CD-ROM aux programmes compressés :
 	<li><code>ANYMP4 /TEST</code> sur le Convertisseur de format vidéo compressé (5,5 Mo, chargé à son adresse physique) : 49 essais, 49 OK.</li>
 	<li>Disque dur HPFS fait par MIGTOOLS à partir du CD-ROM d'installation : les programmes y sont copiés compressés (PAINT.EXE 464 767 octets, PYTHON3.EXE 2 910 944) ; <code>PYTHON3 -c print(6*7)</code> affiche 42, OS2PC.EXE y compile un programme qui s'exécute, et WorDium s'ouvre du dossier Productivité comme programme de Presentation Manager (lecture par HPFS.IFS).</li>
 	<li>Construction complète : les 20 programmes compressés, remis dans leur état d'origine par <code>MKZEXE /D</code>, sont identiques octet pour octet à ceux de la construction précédente.</li>
+</ul>
+
+<h3>Compteur de décibels (DBMETER.PAS)</h3>
+
+Le dossier <b>Multimédia</b> contient le <b>Compteur de décibels</b> (DBMETER.EXE, icône d'un sonomètre : micro à boule et afficheur à barres vertes, jaunes et rouges). Il montre <b>tout de suite</b> le niveau sonore reçu au <b>micro</b> ou à l'<b>entrée ligne</b> (Line-In) de la carte son, ou contenu dans un <b>fichier son</b>, et le situe dans un <b>tableau de comparaison</b> affiché à gauche : 19 niveaux de la vie courante, de 0 dB (seuil de l'audition humaine) à 180 dB (lancement d'une fusée à proximité), chacun avec un petit dessin et la couleur de sa zone de risque pour l'ouïe (vert : moins de 70 dB, jaune : 70 à 84 dB, orange : 85 à 119 dB, rouge : 120 dB et plus). La ligne du niveau mesuré est surlignée et un triangle marque la position exacte entre deux lignes. Tout le programme est dans un seul fichier, <code>DBMETER.PAS</code> (environ 7 000 lignes), compilé par OS2PC, avec l'apparence d'OS/2 Warp 3 : menus Fichier, Mesure, Affichage, Outils et Aide, boîtes de dialogue grises.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Multimédia avec l'icône du Compteur de décibels" src="IMAGE/DBMETER_MULTIMEDIA.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, analyse d'AURORE.MP3 (Leq A -28,3 dBFS, sonie intégrée -17,8 LUFS, ligne 80 dB surlignée)" src="IMAGE/DBMETER_FICHIER.png" />
+
+<ul>
+	<li><b>dBFS et dB SPL</b> : un fichier ou un signal numérique se mesure en <b>dBFS</b> (décibels sous la pleine échelle : 0 dBFS est l'amplitude maximale, 32 768 en 16 bits). Le niveau de pression acoustique d'une pièce (<b>dB SPL</b>, référence 20 µPa) ne peut être qu'<b>estimé</b> à partir du micro : dB SPL ≈ dBFS + décalage d'étalonnage (110 dB par défaut). <b>Outils → Étalonnage du micro</b> règle ce décalage directement, ou d'après un sonomètre de référence (« le son actuel vaut N dB SPL ») ou un calibreur de 94 dB ; il est gardé dans DBMETER.INI. Le menu <b>Affichage</b> choisit l'unité de l'afficheur : dBFS, dB SPL estimé ou LUFS.</li>
+	<li><b>Mesures</b> : crête maximale (20 log10 Amax), niveau RMS (20 log10 de la racine de la moyenne des carrés), <b>crête vraie</b> en dBTP (suréchantillonnage × 4), décalage continu, facteur de crête, échantillons écrêtés, <b>sonie</b> momentanée, à court terme et intégrée en LUFS et <b>plage de sonie LRA</b> (UIT-R BS.1770-4 et EBU R128 : pondération K, portes absolue et relative), pour chaque canal. Pondérations en fréquence <b>A</b>, <b>C</b> et <b>Z</b> (CEI 61672) et temps <b>Rapide</b> (125 ms), <b>Lent</b> (1 s) et <b>Impulsion</b> (35 ms), comme un sonomètre.</li>
+	<li><b>Affichage</b> : afficheur noir à chiffres à sept segments, case de risque (« Sans risque », « Gêne, fatigue », « Risque selon durée », « Danger »), deux vu-mètres (gauche, droite) de -60 à 0 dBFS avec maintien de la crête, tableau des mesures et <b>historique du niveau sonore</b> (10 s, 60 s ou 5 min en direct ; tout le fichier pour un fichier). Le dessin se fait dans une image en mémoire recopiée par GpiDrawBits ; l'écran reste lisible en 16 couleurs.</li>
+	<li><b>Mesure en direct</b> (menu Mesure, F5) : <b>Microphone</b> ou <b>Entrée ligne</b> ; MDM.DLL enregistre en 44 100 Hz, 16 bits, stéréo dans un tampon de 20 s que le programme analyse au fil de l'eau. Sans carte son, ou avec une carte qui n'enregistre pas, la fenêtre le dit et les fichiers restent analysables.</li>
+	<li><b>Fichiers son</b> (Fichier → Ouvrir, Ctrl+O, ou <code>DBMETER fichier</code>) : <b>WAV</b> (PCM 8, 16, 24 et 32 bits, flottant, WAVE_FORMAT_EXTENSIBLE, µ-law, A-law, IMA ADPCM, MS ADPCM), <b>AIFF</b> et AIFF-C, <b>AU</b>, <b>VOC</b>, <b>FLAC</b>, <b>MP3</b> (décodeur du Lecteur MP3) et <b>RAW</b> (16 bits, 44 100 Hz, stéréo). L'analyse se fait dans un fil d'exécution qui ne bloque pas le bureau (progression dans la ligne d'état, Échap pour annuler). Ogg Vorbis, Opus, AAC/M4A et WMA sont reconnus et refusés avec un message : les convertir en WAV ou en FLAC (Convertisseur de format vidéo).</li>
+	<li><b>Outils</b> : <b>Calculateur de décibels</b> (amplitude 16 bits ↔ dBFS, par exemple 8 192 → -12,04 dBFS ; dB SPL ↔ pascals ; rapports de puissance et de tension ; addition de deux niveaux, 60 + 60 dB → 63,01 dB), Étalonnage du micro, <b>Signal d'essai</b> (sinus 1 kHz à -20 ou 0 dBFS, sinus 100 Hz, bruit rose, bruit blanc, carré, silence numérique) et informations sur la carte son. Fichier → Enregistrer le rapport écrit toutes les mesures dans un fichier texte.</li>
+	<li><b>Clavier</b> : F5 démarrer ou arrêter, Ctrl+O ouvrir, Ctrl+R remettre les crêtes à zéro, Ctrl+S rapport, F1 aide, F3 quitter. <b>Ligne de commande</b> : <code>DBMETER [fichier]</code> ; <code>DBMETER /TEST [fichiers...]</code> vérifie le moteur de mesure sur des valeurs connues et analyse les fichiers donnés (résultats sur COM1).</li>
+	<li><b>MDM.DLL</b> : nouveau point d'entrée <code>MDMINPUT</code> (ordinal 112) qui choisit la source de l'enregistrement, micro (0) ou entrée ligne (1), et rend la source en service (-1 : la carte ne sait pas choisir). Il passe aux pilotes par la nouvelle commande 8 (ENTREE) d'AUDIOSTRATEGY : SBAUDIO.DLL (mélangeur de la Sound Blaster 16 et de la Sound Blaster Pro), ICHAUDIO.DLL (registres 0Eh et 1Ah du codec AC'97) et ESAUDIO.DLL (mélangeur AK4531 de l'ES1370). La source choisie est remise à chaque ouverture de la carte pour l'enregistrement.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, menu Mesure (Microphone, Entrée ligne, pondérations, temps)" src="IMAGE/DBMETER_MESURE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, signal d'essai bruit rose à -20 dBFS, ligne 85 dB surlignée" src="IMAGE/DBMETER_SIGNAL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, afficheur en dB SPL estimé (81,7 dB SPL, Gêne, fatigue)" src="IMAGE/DBMETER_SPL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, calculateur de décibels (8 192 → -12,04 dBFS)" src="IMAGE/DBMETER_CALCUL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, étalonnage du micro" src="IMAGE/DBMETER_ETALON.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels en 16 couleurs (SET PMRESOLUTION=640x480x4)" src="IMAGE/DBMETER_16COUL.png" />
+
+Essais dans QEMU :
+<ul>
+	<li><code>DBMETER /TEST</code> : 46 essais réussis sur 46. Sinus à 0 dBFS : crête 0,000, RMS -3,010 ; sinus à -20 dBFS : -23,000 LUFS à 48 et 44,1 kHz ; carré : -6,021 ; pondération A à 100 Hz : -19,17 dB ; pondération C à 100 Hz : -0,32 dB ; crête vraie d'un sinus à fs/4 décalé de 45° : +0,09 dBTP pour -3,01 dBFS d'échantillons ; calculateur : 8 192 → -12,041 dBFS, 1 Pa → 93,98 dB SPL. Les fichiers d'essai en WAV (24 bits, flottant, IMA ADPCM, MS ADPCM, µ-law), AIFF, AU, VOC, FLAC, RAW et MP3 d'un même signal donnent tous -23,0 LUFS (MP3 : -23,5) ; OGG et M4A sont refusés.</li>
+	<li>Fichiers du CD-ROM, comparés à ffmpeg (filtre ebur128) : AURORE.MP3 -17,8 LUFS, crête -1,46 dBFS, LRA 1,1 LU (ffmpeg : les mêmes valeurs) ; DEMARRE.WAV -19,6 LUFS (ffmpeg : -19,6), LRA 3,3 LU (ffmpeg : 3,6) ; CLOCHE.WAV, un son de 2 s, -15,2 LUFS (ffmpeg : -17,0 ; une reprise du calcul hors d'OS2-Zero donne -15,24 : l'écart tient sans doute à la façon de compter les blocs incomplets d'un fichier aussi court).</li>
+	<li>Mesure en direct avec la carte AC'97 de QEMU : enregistrement, silence affiché sous -120 dBFS, passage du micro à l'entrée ligne par le menu Mesure. Un sinus de 1 kHz envoyé à l'entrée de la carte émulée est bien mesuré (crête -6,0 dBFS), mais QEMU ne fournit dans cet environnement qu'une partie des échantillons : la justesse du niveau en direct reste à vérifier sur une vraie carte son. <code>MDMINPUT</code> a été essayé sur l'AC'97 et l'ES1370 de QEMU (l'enregistrement avance avec le micro et avec l'entrée ligne).</li>
 </ul>
 
 <h2>Compilation</h2>

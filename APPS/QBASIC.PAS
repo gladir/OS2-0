@@ -71,7 +71,9 @@
       affiche a chaque ligne executee, comme TRON), Point d'arret (F9,
       ligne en rouge), Effacer tous les points d'arret ; la prochaine
       instruction a executer est en surbrillance ;
-    - Options : Noir et blanc, Mots-clefs en majuscules ;
+    - Options : Noir et blanc, Mots-clefs en majuscules, Coloration
+      syntaxique (amelioration de Zero QBasic, cochee au depart : voir
+      SynColor) ;
     - Aide : Index des mots-clefs (resume en francais ; F1 donne l'aide
       du mot sous le curseur), Utilisation de l'editeur, A propos.
 
@@ -1636,8 +1638,8 @@ Begin
  Fl:=FCF_TITLEBAR Or FCF_SYSMENU Or FCF_MINBUTTON Or FCF_TASKLIST Or FCF_DLGBORDER;
  OsClient:=0;
  OsFrame:=WinCreateStdWindow(HWND_DESKTOP,0,LongInt(@Fl),OsZ('QBASIC'),
-   OsZ2('QBasic'),0,0,0,LongInt(@OsClient));
- OsTitle:='QBasic';
+   OsZ2('Zero QBasic'),0,0,0,LongInt(@OsClient));
+ OsTitle:='Zero QBasic';
  Dummy:=WinSubclassWindow(OsFrame,LongInt(@FrameProc));
  DispIde:=True;
  ClientH:=IdeH;
@@ -7806,7 +7808,7 @@ Begin
   End;
   Close(T);
  End;
- FileName:=Name;SetTitle('QBasic - '+FileName);
+ FileName:=Name;SetTitle('Zero QBasic - '+FileName);
  If Not(Merge)Then ProgDirty:=False;
 End;
 
@@ -7837,7 +7839,7 @@ Begin
  End;
  For I:=1 to NumberLine do WriteLn(T,PA[I]^.Num,' ',Detok(PA[I]^.Text));
  Close(T);
- FileName:=Name;SetTitle('QBasic - '+FileName);
+ FileName:=Name;SetTitle('Zero QBasic - '+FileName);
  ProgDirty:=False;
 End;
 
@@ -8112,7 +8114,7 @@ Begin
  FillChar(Arg,SizeOf(Arg),0);
  For K:=1 to Length(Cmd)do Arg[K-1]:=Ord(Cmd[K]);
  For K:=1 to Length(Args)do Arg[Length(Cmd)+K]:=Ord(Args[K]);
- Ses:=KSes(4,OsZ('QBasic - SHELL'),0);
+ Ses:=KSes(4,OsZ('Zero QBasic - SHELL'),0);
  If Ses<0 Then Begin
   Err(67);
   Exit;
@@ -8131,7 +8133,7 @@ Begin
   ShieldOk:=True;
  End;
  Hc:=0;
- If WinCreateConsole(HWND_DESKTOP,OsZ('QBasic - SHELL'),1 Or 2 Or(Ses Shl 8),LongInt(@Hc))<>0 Then
+ If WinCreateConsole(HWND_DESKTOP,OsZ('Zero QBasic - SHELL'),1 Or 2 Or(Ses Shl 8),LongInt(@Hc))<>0 Then
   Dummy:=KSes(3,Ses,0);
 End;
 
@@ -9619,17 +9621,17 @@ Const
  MaxHelpL=1200;
  MaxDItem=600;
  NMenu=8;
- NItem=37;
+ NItem=38;
  cmNew=1;cmOpen=2;cmSave=3;cmSaveAs=4;cmPrint=5;cmQuit=6;cmCut=7;cmCopy=8;
  cmPaste=9;cmClear=10;cmDelLine=11;cmSelAll=12;cmSubs=13;cmOutput=14;
  cmFind=15;cmFindNext=16;cmChange=17;cmGoto=18;cmStart=19;cmRestart=20;
  cmCont=21;cmStep=22;cmStepOver=23;cmTrace=24;cmBp=25;cmClearBp=26;
- cmMono=27;cmUpper=28;cmHelpIdx=29;cmHelpEd=30;cmAbout=31;
+ cmMono=27;cmUpper=28;cmHelpIdx=29;cmHelpEd=30;cmAbout=31;cmSyntax=32;
  MnTitle:Array[1..NMenu]of String[12]=('~Fichier','~'#144'dition','~Affichage',
   '~Recherche','E~x'#130'cution','~D'#130'bogage','~Options','A~ide');
  MnKeys:String[8]='FEARXDOI';
- MnFirst:Array[1..NMenu]of Byte=(1,9,16,18,22,25,32,34);
- MnCount:Array[1..NMenu]of Byte=(8,7,2,4,3,7,2,4);
+ MnFirst:Array[1..NMenu]of Byte=(1,9,16,18,22,25,32,35);
+ MnCount:Array[1..NMenu]of Byte=(8,7,2,4,3,7,3,4);
  MnText:Array[1..NItem]of String[40]=(
   '~Nouveau','~Ouvrir...','~Enregistrer','Enregistrer ~sous...','-',
   '~Imprimer...','-','~Quitter',
@@ -9641,12 +9643,12 @@ Const
   '~D'#130'marrer'#9'Maj+F5','~Red'#130'marrer','~Continuer'#9'F5',
   '~Pas '#133' pas'#9'F8','Pas ~principal'#9'Maj+F8','-','~Suivre l''ex'#130'cution','-',
   'Point d''~arr'#136't'#9'F9','~Effacer les points d''arr'#136't',
-  '~Noir et blanc','~Majuscules des mots-clefs',
-  '~Index des mots-clefs'#9'F1','~Utilisation de l'''#130'diteur','-',#133' ~propos de QBasic...');
+  '~Noir et blanc','~Majuscules des mots-clefs','~Coloration syntaxique',
+  '~Index des mots-clefs'#9'F1','~Utilisation de l'''#130'diteur','-',#133' ~propos de Zero QBasic...');
  MnCmd:Array[1..NItem]of Byte=(cmNew,cmOpen,cmSave,cmSaveAs,0,cmPrint,0,cmQuit,
   cmCut,cmCopy,cmPaste,cmClear,0,cmDelLine,cmSelAll,cmSubs,cmOutput,
   cmFind,cmFindNext,cmChange,cmGoto,cmStart,cmRestart,cmCont,
-  cmStep,cmStepOver,0,cmTrace,0,cmBp,cmClearBp,cmMono,cmUpper,
+  cmStep,cmStepOver,0,cmTrace,0,cmBp,cmClearBp,cmMono,cmUpper,cmSyntax,
   cmHelpIdx,cmHelpEd,0,cmAbout);
   { mots du QBasic qui ne sont pas des jetons du GW-BASIC (majuscules) }
  QbList:String[255]=' DO LOOP SELECT CASE ELSEIF EXIT SUB FUNCTION AS INTEGER LONG SINGLE DOUBLE STRING UNTIL IS CONST SHARED STATIC DECLARE TYPE REDIM UCASE$ LCASE$ LBOUND UBOUND CLNG COMMAND$ FREEFILE MKL$ CVL MKSMBF$ MKDMBF$ CVSMBF CVDMBF ANY ';
@@ -9663,6 +9665,8 @@ Type
 Var
  BCh,BAt,FCh,FAt:Array[0..49,0..79]of Byte;
  BwMode,NoHi,UpperKw:Boolean; { BwMode (/B) : le nom Mono est la constante 7 de Crt }
+ SynHi:Boolean;                        { coloration syntaxique de l'editeur }
+ SynAt:Array[1..255]of Byte;           { couleur de chaque caractere de la ligne }
  AtMenu,AtMenuHi,AtMenuSel,AtMenuSelHi,AtEd,AtEdSel,AtEdCur,AtEdBp,AtBorder,
  AtTitle,AtStatus,AtStatusR,AtDlg,AtDlgHi,AtField,AtBtnF,AtListSel,AtScroll:Byte;
  EdL:Array[1..MaxLine]of StrPointer;   { texte du programme dans l'editeur }
@@ -10107,8 +10111,8 @@ Procedure IdeTitle;Begin
  End
   Else
  Begin
-  If FileName=''Then SetTitle('QBasic')
-                Else SetTitle('QBasic - '+DispName);
+  If FileName=''Then SetTitle('Zero QBasic')
+                Else SetTitle('Zero QBasic - '+DispName);
  End;
 End;
 
@@ -10121,6 +10125,7 @@ Function ItemChecked(I:Integer):Boolean;Begin
   cmTrace:ItemChecked:=Tron;
   cmMono:ItemChecked:=BwMode;
   cmUpper:ItemChecked:=UpperKw;
+  cmSyntax:ItemChecked:=SynHi;
   Else ItemChecked:=False;
  End;
 End;
@@ -10135,6 +10140,101 @@ Begin
 End;
 
  { --- dessin de l'EDI --- }
+ { --- coloration syntaxique (amelioration de Zero QBasic : le QBasic
+   d'origine n'en a pas) ---
+   SynColor remplit SynAt[1..Length(S)] pour une ligne du programme, sur
+   le fond bleu de l'editeur : mots-clefs en blanc brillant, chaines en
+   jaune, nombres en magenta clair, commentaires (' et REM) en vert clair,
+   etiquettes et numeros de ligne en debut de ligne en cyan clair, le
+   reste (variables, operateurs) en gris. Une ligne de QBasic ne continue
+   jamais sur la suivante (chaines et commentaires finissent avec la
+   ligne) : chaque ligne se colore seule. Apres DATA, les valeurs prennent
+   la couleur des chaines. En noir et blanc (/B), ou quand l'option est
+   decochee, la ligne garde la couleur unie de l'editeur ; la ligne d'un
+   point d'arret ou de la prochaine instruction aussi. }
+Const
+ SynKw=$1F;SynStr=$1E;SynNum=$1D;SynRem=$1A;SynLbl=$1B;SynTxt=$17;
+
+Procedure SynColor(Const S:String);
+Var
+ I,J,K,N:Integer;
+ C:Char;
+ U:String;
+Begin
+ N:=Length(S);
+ For I:=1 to N do SynAt[I]:=SynTxt;
+ I:=1;
+ While(I<=N)and(S[I]=' ')do Inc(I);
+  { numero de ligne ou etiquette (NOM:) en tete de ligne }
+ If(I<=N)and(S[I]in['0'..'9'])Then Begin
+  While(I<=N)and(S[I]in['0'..'9'])do Begin SynAt[I]:=SynLbl;Inc(I);End;
+ End
+  Else
+ If(I<=N)and(UpCase(S[I])in['A'..'Z'])Then Begin
+  J:=I;
+  While(J<=N)and(UpCase(S[J])in['A'..'Z','0'..'9','.','_'])do Inc(J);
+  If(J<=N)and(S[J]=':')and Not IsKeyWord(StrToUpper(Copy(S,I,J-I)))Then Begin
+   For K:=I to J do SynAt[K]:=SynLbl;
+   I:=J+1;
+  End;
+ End;
+ While I<=N do Begin
+  C:=S[I];
+  If C='"'Then Begin
+   J:=I+1;
+   While(J<=N)and(S[J]<>'"')do Inc(J);
+   If J>N Then J:=N;
+   For K:=I to J do SynAt[K]:=SynStr;
+   I:=J+1;
+   Continue;
+  End;
+  If C=''''Then Begin
+   For K:=I to N do SynAt[K]:=SynRem;
+   Exit;
+  End;
+  If UpCase(C)in['A'..'Z']Then Begin
+   J:=I;
+   While(J<=N)and(UpCase(S[J])in['A'..'Z','0'..'9','.','_'])do Inc(J);
+   If(J<=N)and(S[J]in['$','%','!','#','&'])Then Inc(J);
+   U:=StrToUpper(Copy(S,I,J-I));
+   If(U='REM')Then Begin
+    For K:=I to N do SynAt[K]:=SynRem;
+    Exit;
+   End;
+   If IsKeyWord(U)or((J<=N)and(S[J]='(')and IsKeyWord(U+'('))Then
+    For K:=I to J-1 do SynAt[K]:=SynKw;
+   I:=J;
+   If(U='DATA')Then Begin
+    For K:=I to N do If S[K]<>','Then SynAt[K]:=SynStr;
+    Exit;
+   End;
+   Continue;
+  End;
+  If(C in['0'..'9'])or((C='.')and(I<N)and(S[I+1]in['0'..'9']))Then Begin
+   J:=I;
+   While(J<=N)and(S[J]in['0'..'9','.'])do Inc(J);
+   If(J<N)and(UpCase(S[J])in['E','D'])and(S[J+1]in['0'..'9','+','-'])Then Begin
+    Inc(J);
+    If S[J]in['+','-']Then Inc(J);
+    While(J<=N)and(S[J]in['0'..'9'])do Inc(J);
+   End;
+   If(J<=N)and(S[J]in['!','#','%','&'])Then Inc(J);
+   For K:=I to J-1 do SynAt[K]:=SynNum;
+   I:=J;
+   Continue;
+  End;
+  If(C='&')and(I<N)and(UpCase(S[I+1])in['H','O'])Then Begin
+   J:=I+2;
+   While(J<=N)and(UpCase(S[J])in['0'..'9','A'..'F'])do Inc(J);
+   If(J<=N)and(S[J]='&')Then Inc(J);
+   For K:=I to J-1 do SynAt[K]:=SynNum;
+   I:=J;
+   Continue;
+  End;
+  Inc(I);
+ End;
+End;
+
 Procedure DrawMenuBar(Sel:Integer);
 Var
  M,X:Integer;
@@ -10154,6 +10254,7 @@ Procedure DrawIde;
 Var
  R,C,L,X,Th,N:Integer;
  Base:Byte;
+ Syn:Boolean;
  S,T:String;
  Ch:Char;
 Begin
@@ -10172,16 +10273,19 @@ Begin
   If L<=EdN Then S:=GetL(L)
             Else S:='';
   Base:=AtEd;
+  Syn:=SynHi and Not(BwMode);
   If L<=EdN Then Begin
-   If Bp[L]Then Base:=AtEdBp;
-   If(RunState=1)and(L=ContPtr)Then Base:=AtEdCur;
+   If Bp[L]Then Begin Base:=AtEdBp;Syn:=False;End;
+   If(RunState=1)and(L=ContPtr)Then Begin Base:=AtEdCur;Syn:=False;End;
   End;
+  If(Syn)Then SynColor(S);
   For C:=1 to 78 do Begin
    X:=EdLeft+C-1;
    If X<=Length(S)Then Ch:=S[X]
                   Else Ch:=' ';
-   If(EdSel)and(L<=EdN)and InSel(L,X)Then BPut(EdTopRow+R,C,Ch,AtEdSel)
-                                     Else BPut(EdTopRow+R,C,Ch,Base);
+   If(EdSel)and(L<=EdN)and InSel(L,X)Then BPut(EdTopRow+R,C,Ch,AtEdSel) Else
+   If(Syn)and(X<=Length(S))Then BPut(EdTopRow+R,C,Ch,SynAt[X])
+                          Else BPut(EdTopRow+R,C,Ch,Base);
   End;
   If R=0 Then BPut(EdTopRow,79,#24,AtScroll) Else
   If R=EdRows-1 Then BPut(EdTopRow+R,79,#25,AtScroll) Else
@@ -10807,7 +10911,7 @@ Const
  'COS|COS(x)|Cosinus de x (en radians).',
  'DATA|DATA constante [, ...]|Valeurs lues par READ.',
  'DATE$|DATE$|Date du jour (mm-jj-aaaa).',
- 'DECLARE|DECLARE {SUB | FUNCTION} nom [(param'#138'tres)]|Annonce une proc'#130'dure. Accept'#130' pour la compatibilit'#130' : QBasic rel'#138've les proc'#130'dures avant l''ex'#130'cution.',
+ 'DECLARE|DECLARE {SUB | FUNCTION} nom [(param'#138'tres)]|Annonce une proc'#130'dure. Accept'#130' pour la compatibilit'#130' : Zero QBasic rel'#138've les proc'#130'dures avant l''ex'#130'cution.',
  'DEF FN|DEF FNnom[(param'#138'tres)] = expression|D'#130'finit une fonction d''une ligne (GW-BASIC).',
  'DIM|DIM [SHARED] nom[(bornes)] [AS type] [, ...]|D'#130'clare des variables ou des tableaux. Bornes : n ou a TO b. Type : INTEGER, LONG, SINGLE, DOUBLE, STRING ou un type d'#130'fini par TYPE.',
  'DO|DO [{WHILE | UNTIL} condition] ... LOOP [{WHILE | UNTIL} condition]|R'#130'p'#138'te un bloc tant que la condition est vraie (WHILE) ou jusqu'''#133' ce qu''elle le devienne (UNTIL). EXIT DO quitte la boucle.',
@@ -10881,14 +10985,14 @@ Const
  'STRING$|STRING$(n, caract'#138're)|Cha'#140'ne de n caract'#138'res identiques.',
  'SUB|SUB nom [(param'#138'tres)] [STATIC] ... END SUB|D'#130'finit une proc'#130'dure. Ses variables sont locales et elle peut s''appeler elle-m'#136'me (r'#130'cursion).',
  'SWAP|SWAP variable1, variable2|'#144'change deux variables.',
- 'SYSTEM|SYSTEM|Termine le programme (et quitte QBasic quand il a '#130't'#130' lanc'#130' avec /RUN).',
+ 'SYSTEM|SYSTEM|Termine le programme (et quitte Zero QBasic quand il a '#130't'#130' lanc'#130' avec /RUN).',
  'TIMER|TIMER|Nombre de secondes '#130'coul'#130'es depuis minuit.',
  'TYPE|TYPE nom ... END TYPE|D'#130'finit un enregistrement (champ AS type) ; DIM p AS nom, puis p.champ.',
  'UBOUND|UBOUND(tableau [, dimension])|Plus grand indice d''un tableau.',
  'UCASE$|UCASE$(cha'#140'ne$)|Cha'#140'ne en majuscules.',
  'VAL|VAL(cha'#140'ne$)|Valeur num'#130'rique d''une cha'#140'ne.',
  'WHILE|WHILE condition ... WEND|R'#130'p'#138'te un bloc tant que la condition est vraie.');
- NHelpEd=30;
+ NHelpEd=32;
  HelpEdTx:Array[1..NHelpEd]of String[78]=(
  #1'Utilisation de l'''#130'diteur',
  '',
@@ -10904,6 +11008,8 @@ Const
  'Inser : insertion ou refrappe (R dans la ligne d'''#130'tat). Suppr, Retour',
  'arri'#138're ; Entr'#130'e garde le retrait de la ligne ; Ctrl+Y supprime la ligne.',
  'Quand le curseur quitte une ligne, ses mots-clefs passent en majuscules.',
+ 'Coloration syntaxique (menu Options) : mots-clefs en blanc, cha'#140'nes en',
+ 'jaune, nombres en magenta, commentaires en vert, '#130'tiquettes en cyan.',
  '',
  #1'S'#130'lection et presse-papiers',
  'Maj+fl'#138'ches s'#130'lectionne ; Maj+Suppr coupe, Ctrl+Inser copie, Maj+Inser',
@@ -11672,7 +11778,7 @@ Begin
  AskSave:=True;
  CommitMod;
  If Not(EdDirty)Then Exit;
- R:=MsgBox('QBasic','Le programme n''a pas '#130't'#130' enregistr'#130'.|L''enregistrer maintenant ?','Oui|Non|Annuler');
+ R:=MsgBox('Zero QBasic','Le programme n''a pas '#130't'#130' enregistr'#130'.|L''enregistrer maintenant ?','Oui|Non|Annuler');
  If R=1 Then AskSave:=SaveCur Else
  If R<>2 Then AskSave:=False;
 End;
@@ -12260,9 +12366,9 @@ Procedure ShowOutput;Begin
 End;
 
 Procedure About;Begin
- MsgBox(#133' propos de QBasic','QBasic '+Version+' pour OS2-Zero||'+
-  'Interpr'#130'teur BASIC structur'#130' (SUB, FUNCTION, DO, SELECT CASE)|'+
-  'et '#130'diteur plein '#130'cran dans une fen'#136'tre de PM.||'+
+ MsgBox(#133' propos de Zero QBasic','Zero QBasic '+Version+' pour OS2-Zero|'+
+  'Ce n''est pas le QBasic original de Microsoft.||'+
+  'Interpr'#130'teur BASIC structur'#130' et '#130'diteur plein '#130'cran dans PM.||'+
   'Interpr'#130'teur repris de GWBASIC-0, EDI d''apr'#138's TURBOBASIC-0.|'+
   'Sylvain Maltais - Licence MIT','OK');
 End;
@@ -12327,6 +12433,7 @@ Begin
    SetScheme;
   End;
   cmUpper:UpperKw:=Not(UpperKw);
+  cmSyntax:SynHi:=Not(SynHi);
   cmHelpIdx:HelpView(1,'');
   cmHelpEd:HelpView(2,'');
   cmAbout:About;
@@ -12553,7 +12660,7 @@ BEGIN
   If(P0='/?')or(P0='-H')or(P0='--HELP')Then Begin
    InitBmi;
    OpenWindow;
-   Dummy:=PmBox('QBASIC',
+   Dummy:=PmBox('Zero QBasic',
     'QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN][unit'#130':][chemin]fichier]'#13#13+
     '/B : noir et blanc ; /EDITOR : '#130'diteur seul ; /G : sans effet ; /H : 50 lignes ; '+
     '/MBF : MKS$, MKD$, CVS et CVD au format MBF ; /NOHI : 8 couleurs ; '+
@@ -12629,6 +12736,7 @@ BEGIN
  ClearEditor;
  EdIns:=True;
  UpperKw:=True;
+ SynHi:=True;
  EdTopRow:=2;
  If(EditorOnly)Then EdRows:=IdeRows-4
   Else

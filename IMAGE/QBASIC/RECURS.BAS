@@ -1,5 +1,5 @@
 ' RECURS.BAS - procedures SUB et FUNCTION, recursion
-' Exemple de QBasic pour OS2-Zero
+' Exemple de Zero QBasic pour OS2-Zero
 DECLARE FUNCTION Fact# (N AS INTEGER)
 DECLARE FUNCTION Fib& (N AS INTEGER)
 DECLARE SUB Hanoi (N AS INTEGER, De AS STRING, Vers AS STRING, Par AS STRING)

@@ -30,6 +30,11 @@ Library SBAUDIO;
     4 POSITION   rend +8 : octet du tampon que la carte lit (ou ecrit)
     5 ARRETER    6 VOLUME +8 : 0 a 100 (melangeur de la carte)
     7 FERMER
+    8 ENTREE     +8 source de l'enregistrement : 0 micro, 1 entree ligne
+                 (melangeur : registres 3Dh et 3Eh du Sound Blaster 16,
+                 0Ch du Sound Blaster Pro ; le Sound Blaster 1.x/2.0 n'a
+                 que le micro : etat 3 pour la ligne) ; gardee pour les
+                 enregistrements suivants
 
   Detection : remise a zero du DSP (port base + 6) aux adresses 220h,
   240h, 260h, 280h (ou celle de BLASTER), version du DSP (commande E1h) :
@@ -60,6 +65,7 @@ Const
 Var
   Base, DmaLo, DmaHi, Irq, DspMaj, DspMin : LongInt;
   Found : LongInt;
+  InSrc : LongInt;                     { source de l'enregistrement : -1 celle de la carte, 0 micro, 1 ligne }
   RingMem, RingAddr : LongInt;
   CurDir, CurBits, CurChans, CurRate, CurDma, Running : LongInt;
   NameBuf : Array[0..199] Of Byte;     { nom de la carte, ou raison d'un echec }
@@ -537,6 +543,36 @@ Begin
   End;
 End;
 
+{ source de l'enregistrement (0 micro, 1 entree ligne) dans le melangeur ;
+  faux si la carte ne sait pas la choisir }
+Function SetInput(S : LongInt) : Boolean;
+Begin
+  SetInput := True;
+  If DspMaj >= 4 Then
+  Begin
+    { Sound Blaster 16 : interrupteurs d'entree G (3Dh) et D (3Eh) : bit 0
+      micro, bits 4 et 3 ligne G et D ; niveaux du micro (3Ah) et de la
+      ligne (38h, 39h) ; le micro n'est pas envoye a la sortie (3Ch) }
+    If S = 0 Then
+    Begin
+      MixW($3D, $01); MixW($3E, $01);
+      MixW($3A, $C0);
+      MixW($3C, MixR($3C) And Not 1);
+    End
+    Else
+    Begin
+      MixW($3D, $10); MixW($3E, $08);
+      MixW($38, $C0); MixW($39, $C0);
+    End;
+  End
+  Else If DspMaj = 3 Then
+  Begin
+    { Sound Blaster Pro : registre 0Ch, bits 2-1 (00 micro, 11 ligne) }
+    If S = 0 Then MixW($0C, MixR($0C) And Not 6) Else MixW($0C, MixR($0C) Or 6);
+  End
+  Else SetInput := S = 0;
+End;
+
 Function AudioStrategy(P : LongInt) : LongInt;
 Var Cmd, Left : LongInt; Ok : Boolean;
 Begin
@@ -561,6 +597,7 @@ Begin
       Begin
         StopIo;
         OpenFmt(P);
+        If (CurDir = 1) And (InSrc >= 0) Then Ok := SetInput(InSrc);
       End;
     3 : StartIo;
     4 :
@@ -574,6 +611,9 @@ Begin
       End;
     5, 7 : StopIo;
     6 : SetVolume(RdL(P + 8));
+    8 :
+      If ((RdL(P + 8) = 0) Or (RdL(P + 8) = 1)) And SetInput(RdL(P + 8)) Then InSrc := RdL(P + 8)
+      Else WrL(P + 4, 3);
   Else
     WrL(P + 4, 3);
   End;
@@ -584,6 +624,6 @@ Exports
   AudioStrategy Index 1 Name 'AUDIOSTRATEGY';
 
 BEGIN
-  Found := 0; RingMem := 0; Running := 0; Base := 0;
+  Found := 0; RingMem := 0; Running := 0; Base := 0; InSrc := -1;
   PutName('Sound Blaster');
 END.

@@ -1,5 +1,5 @@
 ' NOMBRES.BAS - SELECT CASE, DO/LOOP, IF en bloc, TYPE
-' Exemple de QBasic pour OS2-Zero
+' Exemple de Zero QBasic pour OS2-Zero
 TYPE Stat
     Pairs AS INTEGER
     Premiers AS INTEGER
