@@ -882,7 +882,7 @@ Begin
   ArCmd('N|6|375|14');
   ArCmd('L|32|375|X|ExitProcess : Reap lib'#138're tout');
   ArCmd('B|408|22|218|97|B|Programme PE (OS2PC)|en-t'#136'te MZ + PE i386|.text .data .idata|.edata, .re' +
-    'loc (DLL, EXE > 4 Mo)|runtime dans l''EXE|-COS2 : 00400000h');
+    'loc (DLL, >4Mo)|runtime dans l''EXE|-COS2 : 00400000h');
   ArCmd('B|408|127|218|97|P|Processus|fen'#136'tre 00400000h '#133'|  007FFFFFh (PDE 1)|anneau 0 ; 30 ms|64 p' +
     'rocessus au plus|parent, code de sortie');
   ArCmd('B|408|232|218|82|O|Session|texte : CMD.EXE, VIO|PM : PMSHELL et les|  fen'#136'tres PM|16 sessi' +
