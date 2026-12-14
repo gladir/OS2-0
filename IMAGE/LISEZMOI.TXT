@@ -2660,7 +2660,8 @@ decompresseur ecrit en Pascal, somme Adler-32 verifiee). Le noyau,
 OS2LDR, OS2BOOT, les DLL et les petits programmes restent tels quels.
 20 programmes (PYTHON3, ANYMP4, VIDPLAY, TRANSLAT, ASTROMAN, OS2PC,
 BROWSER, PAINT...) passent de 47358425 a 11582679 octets : 35,8 Mo de
-moins sur chaque CD-ROM.
+moins sur chaque CD-ROM. OS2CD.ISO et OS2INST.ISO passent de 97,1 Mo a
+61,4 Mo.
 Format OS2Z : les 4096 premiers octets (talon MZ, en-tete PE ou LX)
 restent en clair ; le descripteur est dans la zone reservee de l'en-tete
 MZ (1Ch a 3Bh : 'OS2Z', taille d'origine, tete, zones, flux, Adler-32) ;
