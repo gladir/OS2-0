@@ -469,6 +469,7 @@ Function WinIsWindowVisible(H : LongInt) : LongInt; External 'PMWIN';
 Function WinSetFocus(HDesk, H : LongInt) : LongInt; External 'PMWIN';
 Function WinSetActiveWindow(HDesk, H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryActiveWindow(HDesk : LongInt) : LongInt; External 'PMWIN';
+Function WinScrollWindow(H, Dx, Dy, PScroll, PClip, Hrgn, PUpd, Fs : LongInt) : LongInt; External 'PMWIN';
 Function WinSetCapture(HDesk, H : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinMessageBox(HPar, HOwn, PText, PCap, Id, Fl : LongInt) : LongInt; External 'PMWIN';
@@ -1178,18 +1179,37 @@ Begin
   Dummy := WinSendMsg(Sb, SBM_SETTHUMBSIZE, Mk2(H, MaxI(H, Vw(V)^.Max)), 0);
 End;
 
+{ defilement d'un dossier (Top a change depuis OldTop) : seule la zone des
+  objets, sous la banderole des trophees du dossier Jeux, est decalee par
+  WinScrollWindow et la bande decouverte est redessinee ; la banderole ne
+  bouge pas et n'est jamais effacee. Si le dossier n'est pas la fenetre
+  active (une autre fenetre pourrait le recouvrir) ou si le pas depasse la
+  zone, la zone des objets seule est redessinee. }
+Procedure ScrollView(V, OldTop : LongInt);
+Var D, R : LongInt; Rc : Array[0..3] Of LongInt;
+Begin
+  D := Vw(V)^.Top - OldTop;
+  If D = 0 Then Exit;
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := ClientW(V); Rc[3] := ClientH(V) - BanH(V);
+  R := 0;
+  If (AbsI(D) < Rc[3]) And (WinQueryActiveWindow(HWND_DESKTOP) = Vw(V)^.Frame) Then
+    R := WinScrollWindow(Vw(V)^.Client, 0, D, LongInt(@Rc), 0, 0, 0, 2);
+  If R <> 2 Then Dummy := WinInvalidateRect(Vw(V)^.Client, LongInt(@Rc), 1);
+End;
+
 { faire voir l'objet K (defilement) }
 Procedure ShowItem(K : LongInt);
-Var V, H : LongInt;
+Var V, H, T0 : LongInt;
 Begin
   V := It(K)^.View;
   If Vw(V)^.Kind = VK_DESK Then Exit;
   H := ClientH(V) - BanH(V);
+  T0 := Vw(V)^.Top;
   If It(K)^.Top < Vw(V)^.Top Then Vw(V)^.Top := MaxI(0, It(K)^.Top - 8)
   Else If It(K)^.Top + CH > Vw(V)^.Top + H Then Vw(V)^.Top := It(K)^.Top + CH + 8 - H
   Else Exit;
   UpdScroll(V);
-  Dummy := WinInvalidateRect(Vw(V)^.Client, 0, 1);
+  ScrollView(V, T0);
 End;
 
 { contenu d'un dossier }
@@ -8115,7 +8135,7 @@ End;
 { ==================================================================== }
 
 Function ViewKey(V, Mp1, Mp2 : LongInt) : Boolean;
-Var Fs, Vk, Ch, X1, Y1, X2, Y2 : LongInt; Done : Boolean;
+Var Fs, Vk, Ch, X1, Y1, X2, Y2, T0 : LongInt; Done : Boolean;
 Begin
   ViewKey := True;
   Done := True;
@@ -8154,16 +8174,18 @@ Begin
       VK_PAGEUP :
         If Vw(V)^.Kind <> VK_DESK Then
         Begin
+          T0 := Vw(V)^.Top;
           Vw(V)^.Top := Vw(V)^.Top - ClientH(V);
           UpdScroll(V);
-          Dummy := WinInvalidateRect(Vw(V)^.Client, 0, 1);
+          ScrollView(V, T0);
         End;
       VK_PAGEDOWN :
         If Vw(V)^.Kind <> VK_DESK Then
         Begin
+          T0 := Vw(V)^.Top;
           Vw(V)^.Top := Vw(V)^.Top + ClientH(V);
           UpdScroll(V);
-          Dummy := WinInvalidateRect(Vw(V)^.Client, 0, 1);
+          ScrollView(V, T0);
         End;
     Else
       Done := False;
@@ -10076,6 +10098,7 @@ Begin
       Else
       Begin
         Sc := Hi16(Mp2);
+        Hw := Vw(V)^.Top;
         Case Sc Of
           SB_LINEUP : Vw(V)^.Top := Vw(V)^.Top - 16;
           SB_LINEDOWN : Vw(V)^.Top := Vw(V)^.Top + 16;
@@ -10084,7 +10107,7 @@ Begin
           SB_SLIDERTRACK, SB_SLIDERPOSITION : Vw(V)^.Top := S16(Mp2);
         End;
         UpdScroll(V);
-        Dummy := WinInvalidateRect(H, 0, 1);
+        ScrollView(V, Hw);
       End;
     WM_SYSCOMMAND :
       If (Vw(V)^.Kind = VK_DESK) And (Lo16(Mp1) = SC_CLOSE) Then Shutdown

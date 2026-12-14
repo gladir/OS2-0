@@ -2147,7 +2147,11 @@ traditionnels, composant Jeux de l'installation) :
   arrivant au prochain mur ; un travail donne a un Smiling qui tombe,
   plane, grimpe ou monte a l'echelle commence quand il reprend pied
   (chiffre jaune au-dessus de sa tete) ; competence rendue a la sortie
-  si elle n'a pas servi. /TEST : 65 essais.
+  si elle n'a pas servi. /TEST : 69 essais.
+  Escaliers successifs : un constructeur donne a un Smiling qui monte
+  un escalier le prolonge ; donne a un constructeur au travail, il
+  attend la fin des 12 marches et l'escalier continue sans arret ; un
+  ordre en attente est rendu si le Smiling meurt avant de l'employer.
   Boutons des competences : l'outil ou l'effet occupe la moitie de
   l'image (mur et fleche, parachute, bombe allumee, panneau STOP,
   escalier de briques, tunnel, pioche, pelle et trou) ; le bouton survole
@@ -4392,6 +4396,17 @@ le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
     BIOS apres la prise du controleur AHCI par le noyau, paraissait etre
     un autre disque ; un disque du BIOS sans signature 55AAh au
     secteur 0 est maintenant ignore.
+  - gel de 10 s puis SYS3175 a chaque compilation (corrige) : sur une
+    machine VirtualBox de 256 Mo, la souris et le clavier figeaient
+    pendant la compilation, puis OS2PC.EXE s'arretait sur TRAP 0010
+    (Runtime error 207). Le gel : la tache qui attend le disque dans le
+    noyau n'etait jamais preemptee ; le noyau cede maintenant le
+    processeur au retour de ReadFile/WriteFile appeles par un programme
+    quand sa tranche de temps est finie (pas pour les programmes PM),
+    et PASCAL4 ecrit le programme traduit par blocs de 32 Ko. Le TRAP :
+    OS2PC convertissait les litteraux reels par Trunc (entier 32 bits),
+    qui debordait au-dela de 2^31 ; la conversion se fait maintenant
+    en morceaux de 32 et 16 bits (RealToComp).
 
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------

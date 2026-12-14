@@ -4149,7 +4149,12 @@ Begin
       For K := 1 To FracDig Do Pow5 := Pow5 * 5;
       If FracInt Mod Pow5 = 0 Then
       Begin
-        Mant := Trunc(RInt);
+        { partie entiere exacte sur 64 bits (H64:L64), pas Trunc(RInt) :
+          dans OS2PC compile par lui-meme, Trunc rend un LongInt (FISTP
+          DWORD) ; 4294967296.0 faisait une operation invalide, TRAP 0010
+          sur un vrai processeur (mot de controle 1332h), runtime error 207
+          en compilant les programmes traduits par PASCAL4 }
+        Mant := H64 * 4294967296 + L64;
         For K := 1 To FracDig Do Mant := Mant * 2;
         Mant := Mant + FracInt Div Pow5;
         If Mant < 16777216 Then CurToken.RealKind := 4
@@ -9797,6 +9802,29 @@ Var
   RealConstSeq : LongInt;    { numerotation des constantes reelles _TPR_n }
   LastExprIsLit : Boolean;   { la derniere expression primaire est un litteral numerique }
 
+{ RealToComp : partie entiere de V sur 64 bits (constante Comp), sans
+  Trunc sur toute la valeur : dans OS2PC compile par lui-meme, Trunc rend un
+  LongInt (FISTP DWORD) et une valeur hors de -2^31..2^31-1 faisait une
+  operation invalide (TRAP 0010 sur un vrai processeur, mot de controle
+  1332h). V est decoupe en morceaux de 32 et 16 bits ; borne a +-2^63. }
+Function RealToComp(V : Real) : Int64;
+Var Neg : Boolean; Hi, Lo, L1 : Real; R : Int64;
+Begin
+  Neg := V < 0.0;
+  If Neg Then V := -V;
+  If V > 9.2233720368547748E18 Then V := 9.2233720368547748E18;
+  Hi := Int(V / 4294967296.0);
+  Lo := V - Hi * 4294967296.0;
+  If Lo < 0.0 Then Lo := 0.0;
+  L1 := Int(Lo / 65536.0);
+  Lo := Lo - L1 * 65536.0;
+  R := Trunc(Hi);
+  R := R * 65536 + Trunc(L1);
+  R := R * 65536 + Trunc(Lo);
+  If Neg Then R := -R;
+  RealToComp := R;
+End;
+
 { DataInitPutReal : ecrire la valeur V au format du type T dans le pool d initialisation }
 Procedure DataInitPutReal(Base : LongInt; T : LongInt; V : Real);
 Var
@@ -9811,7 +9839,7 @@ Begin
   Sz := 8;
   If (T >= 0) And (T < TypeCount) And (TypeTab^[T]^.Kind = TYK_COMP) Then
   Begin
-    I64 := Trunc(V);
+    I64 := RealToComp(V);
     Move(I64, Buf, 8);
   End
   Else

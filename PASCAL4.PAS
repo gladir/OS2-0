@@ -268,6 +268,11 @@ Var
   Indent : LongInt;
   CurLine : LongInt;
   GenF : Text;
+  { programme traduit : ecrit par blocs de 32 Ko (GenLn, GenFlush) et non
+    par un WriteLn par ligne ; voir GenLn }
+  GenB : File;
+  GenBuf : Array[0..32767] Of Char;
+  GenLen : LongInt;
 
 { ======================= chaines ======================= }
 Function Up(S : String) : String;
@@ -647,10 +652,49 @@ Begin
   NOut := NOut + N;
 End;
 
+{ Programme traduit (GenName) : les lignes sont rassemblees dans GenBuf et
+  ecrites par blocs de 32 Ko. Un WriteLn par ligne faisait plus de 20 000
+  petites ecritures pour un programme (le runtime fait ~9 000 lignes) et,
+  sur HPFS, trois ecritures sur le disque par secteur (donnees, bitmap et
+  fnode a chaque agrandissement du fichier) : une dizaine de secondes sur
+  un disque lent (VirtualBox), pendant lesquelles le bureau etait fige. }
+Procedure GenFlush;
+Begin
+  If GenLen > 0 Then BlockWrite(GenB, GenBuf, GenLen);
+  GenLen := 0;
+End;
+
+Procedure GenLn(Const S : String);
+Var N : LongInt;
+Begin
+  N := Length(S);
+  If GenLen + N + 2 > SizeOf(GenBuf) Then GenFlush;
+  If N > 0 Then Move(S[1], GenBuf[GenLen], N);
+  GenLen := GenLen + N;
+  GenBuf[GenLen] := #13;
+  GenBuf[GenLen + 1] := #10;
+  GenLen := GenLen + 2;
+End;
+
+{ creer le fichier GenName ; faux si impossible }
+Function GenOpen : Boolean;
+Begin
+  GenLen := 0;
+  Assign(GenB, GenName);
+  {$I-} Rewrite(GenB, 1); {$I+}
+  GenOpen := IOResult = 0;
+End;
+
+Procedure GenClose;
+Begin
+  GenFlush;
+  Close(GenB);
+End;
+
 { ecriture d'une ligne du runtime (procedures RtN) }
 Procedure L(S : String);
 Begin
-  WriteLn(GenF, S);
+  GenLn(S);
 End;
 
 
@@ -15079,7 +15123,7 @@ Begin
   While Not Eof(F) Do
   Begin
     ReadLn(F, S);
-    WriteLn(GenF, S);
+    GenLn(S);
   End;
   Close(F);
 End;
@@ -15087,26 +15131,24 @@ End;
 Procedure WriteGen;
 Var I : LongInt;
 Begin
-  Assign(GenF, GenName);
-  {$I-} Rewrite(GenF); {$I+}
-  If IOResult <> 0 Then
+  If Not GenOpen Then
   Begin
     WriteLn('PASCAL4 : impossible de cr'#130'er ', GenName);
     Halt(2);
   End;
-  WriteLn(GenF, '{ Programme traduit par Pascal/4 ', Version, ' depuis ', SrcName, ' : ne pas modifier }');
-  WriteLn(GenF, 'Program ', PasIdent(ProgName), ';');
-  WriteLn(GenF, '{$R-,S-,I-}');
-  WriteLn(GenF, '{$MODESWITCH EXCEPTIONS}{$IFDEF FPC}{$MODESWITCH CLASSES}{$ENDIF}');
-  WriteLn(GenF, '{$IFDEF FPC}');
-  WriteLn(GenF, 'Uses Dos, Crt, Sockets;');
-  WriteLn(GenF, '{$ELSE}');
-  WriteLn(GenF, 'Uses Dos, Crt;');
-  WriteLn(GenF, '{$ENDIF}');
+  GenLn('{ Programme traduit par Pascal/4 ' + Version + ' depuis ' + SrcName + ' : ne pas modifier }');
+  GenLn('Program ' + PasIdent(ProgName) + ';');
+  GenLn('{$R-,S-,I-}');
+  GenLn('{$MODESWITCH EXCEPTIONS}{$IFDEF FPC}{$MODESWITCH CLASSES}{$ENDIF}');
+  GenLn('{$IFDEF FPC}');
+  GenLn('Uses Dos, Crt, Sockets;');
+  GenLn('{$ELSE}');
+  GenLn('Uses Dos, Crt;');
+  GenLn('{$ENDIF}');
   If RtName <> '' Then WriteExternalRt Else WriteRuntime;
-  WriteLn(GenF, '{ ==== programme ', ProgName, ' ==== }');
-  For I := 1 To NOut Do WriteLn(GenF, OutL^[I]^);
-  Close(GenF);
+  GenLn('{ ==== programme ' + ProgName + ' ==== }');
+  For I := 1 To NOut Do GenLn(OutL^[I]^);
+  GenClose;
 End;
 
 {$IFDEF OS2PC}
@@ -15214,11 +15256,9 @@ Begin
   If RtOut <> '' Then
   Begin
     GenName := RtOut;
-    Assign(GenF, GenName);
-    {$I-} Rewrite(GenF); {$I+}
-    If IOResult <> 0 Then Begin WriteLn('PASCAL4 : impossible de cr'#130'er ', GenName); Halt(2); End;
+    If Not GenOpen Then Begin WriteLn('PASCAL4 : impossible de cr'#130'er ', GenName); Halt(2); End;
     WriteRuntime;
-    Close(GenF);
+    GenClose;
     If Not OptQuiet Then WriteLn('Runtime Pascal/4 '#130'crit dans ', GenName);
     Halt(0);
   End;

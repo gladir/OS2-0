@@ -1951,9 +1951,18 @@ Begin
   RelInterval := MaxI(4, ((53 - R Div 2) * 25) Div 17);
 End;
 
+{ un ordre encore en attente est rendu au stock (Smiling perdu avant
+  d'avoir pu l'employer) }
+Procedure Refund(I : LongInt);
+Begin
+  If SP[I] > 0 Then Inc(Stock[SP[I] - 1]);
+  SP[I] := 0;
+End;
+
 Procedure Kill(I, St : LongInt);
 Begin
-  SS[I] := St; SW[I] := 0; SA[I] := 0; SBomb[I] := 0; SP[I] := 0;
+  Refund(I);
+  SS[I] := St; SW[I] := 0; SA[I] := 0; SBomb[I] := 0;
   Case St Of
     ST_DROWN : Inc(EvDrown);
     ST_BURN : Inc(EvBurn);
@@ -1965,7 +1974,8 @@ Procedure Explode(I : LongInt);
 Begin
   Crater(SX[I], SY[I] - 6, 14);
   Sparks(SX[I], SY[I] - 6, 40, 0);
-  SS[I] := ST_DEAD; SBomb[I] := 0; SP[I] := 0;
+  Refund(I);
+  SS[I] := ST_DEAD; SBomb[I] := 0;
   Inc(Lost);
   Inc(EvPop);
 End;
@@ -2126,11 +2136,20 @@ Begin
   End;
 End;
 
+{ Constructeur : une marche de 12 x 2 points tous les 16 pas, puis il
+  monte de 2 points et avance de 4 ; 12 marches, puis il hausse les
+  epaules. Sa tete arrete l'escalier : terrain a 3 points devant lui,
+  entre 15 et 6 points au-dessus de ses pieds (un escalier deja construit
+  sous ou devant lui, plus bas, ne l'arrete pas : on peut prolonger un
+  escalier en donnant un constructeur a un Smiling qui le monte). Un
+  constructeur donne a un constructeur au travail attend la fin de ses
+  12 marches et l'escalier continue sans arret. }
 Procedure DoBuild(I : LongInt);
 Var Ph, K, Y, C : LongInt; Hit : Boolean;
 Begin
   If BlockerAhead(I) Then
   Begin
+    If SP[I] = SK_BUILD + 1 Then Refund(I);
     SD[I] := -SD[I]; SS[I] := ST_WALK;
     Exit;
   End;
@@ -2152,11 +2171,12 @@ Begin
   Else If Ph = 9 Then
   Begin
     Hit := False;
-    For Y := SY[I] - 15 To SY[I] - 3 Do
+    For Y := SY[I] - 15 To SY[I] - 6 Do
       If Solid(SX[I] + SD[I] * 3, Y) Then Hit := True;
     If (SX[I] + SD[I] * 4 < 0) Or (SX[I] + SD[I] * 4 >= LvW) Then Hit := True;
     If Hit Then
     Begin
+      If SP[I] = SK_BUILD + 1 Then Refund(I);
       SD[I] := -SD[I]; SS[I] := ST_WALK; SW[I] := 0;
       Exit;
     End;
@@ -2166,7 +2186,15 @@ Begin
   Else If Ph = 0 Then
     If SN[I] >= 12 Then
     Begin
-      SS[I] := ST_SHRUG; SW[I] := 0;
+      If SP[I] = SK_BUILD + 1 Then
+      Begin
+        { constructeur en attente : l'escalier continue }
+        SP[I] := 0; SN[I] := 0;
+      End
+      Else
+      Begin
+        SS[I] := ST_SHRUG; SW[I] := 0;
+      End;
     End;
 End;
 
@@ -2346,6 +2374,7 @@ Begin
         If TrT[J] = 0 Then
         Begin
           TrT[J] := 50;
+          Refund(I);
           SS[I] := ST_DEAD; Inc(Lost);
           Inc(EvCrush);
           Exit;
@@ -2377,10 +2406,12 @@ End;
     (plus haut qu'une marche) et commence alors a creuser ;
   - un travail (bloqueur, constructeur, tunnelier, mineur, creuseur)
     donne a un Smiling qui tombe, plane, grimpe ou monte a l'echelle
-    commence des qu'il marche de nouveau.
+    commence des qu'il marche de nouveau ;
+  - un constructeur donne a un constructeur au travail prolonge son
+    escalier : il enchaine 12 nouvelles marches sans s'arreter.
   La competence est retiree du stock au clic ; elle est rendue si le
-  Smiling sort par la porte sans l'avoir employee, ou si un autre travail
-  la remplace. Un chiffre jaune encadre au-dessus de sa tete rappelle
+  Smiling sort par la porte ou meurt sans l'avoir employee, si un autre
+  travail la remplace, ou si l'escalier est arrete avant de continuer. Un chiffre jaune encadre au-dessus de sa tete rappelle
   l'ordre (numero de la competence, comme les touches 1 a 8). Les
   solutions de la demonstration n'emploient pas les ordres en attente. }
 
@@ -2544,6 +2575,8 @@ Begin
   If (Stock[K] <= 0) Or (SP[I] = K + 1) Then Exit;
   S := SS[I];
   If (S = ST_FALL) Or (S = ST_FLOAT) Or (S = ST_CLIMB) Or (S = ST_HOIST) Or (S = ST_LADDER) Then
+    CanQueue := True
+  Else If (K = SK_BUILD) And (S = ST_BUILD) Then
     CanQueue := True
   Else If (K = SK_BASH) And Grounded(I) And (S <> ST_BASH) And Not WallNear(I, 14, 2) Then
     CanQueue := True;
@@ -5449,6 +5482,8 @@ Begin
     PadRumble(8000, 8000, 2);
     If Sel = SK_BASH Then
       SetMsg('Tunnelier en attente : il creusera au prochain mur.')
+    Else If SS[Hover] = ST_BUILD Then
+      SetMsg('Constructeur en attente : l''escalier continuera apr'#138's la 12e marche.')
     Else
       SetMsg(SkName[Sel] + ' en attente : il commencera en reprenant pied.');
   End
@@ -6558,6 +6593,50 @@ Begin
   Queue(I, SK_DIG);
   Run(120);
   Verdict((SY[I] > 205) And (SP[I] = 0), 'creuseur en attente : creuse en reprenant pied (y = ' + IStr(SY[I]) + ')');
+  { 6c constructeurs : escalier prolonge, escalier sur escalier, ordre
+    rendu quand le Smiling meurt }
+  TLevel(800);
+  I := TAdd(200, 199, 1);
+  B := Assign(I, SK_BUILD);
+  Run(40);
+  N := Stock[SK_BUILD];
+  Verdict(B And Not CanAssign(I, SK_BUILD) And CanQueue(I, SK_BUILD), 'constructeur au travail : constructeur en attente');
+  Queue(I, SK_BUILD);
+  K := 0;
+  While (SS[I] = ST_BUILD) And (K < 2000) Do
+  Begin
+    SimStep;
+    Inc(K);
+  End;
+  Verdict((SY[I] <= 199 - 44) And (SP[I] = 0) And (Stock[SK_BUILD] = N - 1),
+          'constructeur en attente : 24 marches sans arr'#136't (y = ' + IStr(SY[I]) + ')');
+  TLevel(800);
+  I := TAdd(200, 199, 1);
+  B := Assign(I, SK_BUILD);
+  Run(260);
+  J := TAdd(120, 199, 1);
+  K := 0;
+  While (SY[J] > 187) And (K < 2000) Do
+  Begin
+    SimStep;
+    Inc(K);
+  End;
+  T0 := SY[J];
+  B := B And Assign(J, SK_BUILD);
+  K := 0;
+  While ((SS[J] = ST_BUILD) Or (SS[J] = ST_SHRUG)) And (K < 2000) Do
+  Begin
+    SimStep;
+    Inc(K);
+  End;
+  Verdict(B And (T0 <= 187) And (SY[J] <= T0 - 20), 'escalier prolong'#130' par un Smiling qui le monte (y ' + IStr(T0) + ' -> ' + IStr(SY[J]) + ')');
+  TLevel(800);
+  I := TAdd(400, 150, 1);
+  SS[I] := ST_FALL;
+  N := Stock[SK_DIG];
+  Queue(I, SK_DIG);
+  Kill(I, ST_SPLAT);
+  Verdict((Stock[SK_DIG] = N) And (SP[I] = 0), 'ordre en attente rendu quand le Smiling meurt');
   { 7 mineur et creuseur contre l'acier }
   TLevel(800);
   TBlock(-10, 220, 810, 230, M_STEEL, 0);
