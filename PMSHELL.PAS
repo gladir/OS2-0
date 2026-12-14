@@ -280,6 +280,9 @@ Const
   { Multimedia : Visionneuse video (APPS/VIDPLAY.PAS) : un moniteur dont
     l'ecran porte le triangle de lecture }
   IC_VIDPLAY = 189;
+  { Multimedia : Compteur de decibels (DBMETER.PAS) : un sonometre (micro
+    en boule, afficheur vert, barres de niveau) }
+  IC_DBMETER = 190;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1858,6 +1861,11 @@ Begin
           avec le son (moteurs repris d'ANYMP4 ; exemples dans C:\VIDPLAY) }
         If FileExists('C:\VIDPLAY.EXE') Then
           Dummy := NewItem(V, IC_VIDPLAY, OB_GAME, 'Visionneuse vid'#130'o', 'C:\VIDPLAY.EXE');
+        { Compteur de decibels : niveau du micro ou de l'entree ligne en
+          direct, et des fichiers son (WAV, MP3, FLAC...) : dBFS, LUFS,
+          estimation dB SPL et tableau de comparaison de 0 a 180 dB }
+        If FileExists('C:\DBMETER.EXE') Then
+          Dummy := NewItem(V, IC_DBMETER, OB_GAME, 'Compteur de d'#130'cibels', 'C:\DBMETER.EXE');
         If FileExists('C:\DEMARRE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'DEMARRE.WAV', 'C:\DEMARRE.WAV');
         If FileExists('C:\CLOCHE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'CLOCHE.WAV', 'C:\CLOCHE.WAV');
       End;
@@ -5346,6 +5354,24 @@ Begin
           GLn(Hps, X + 12 + K, Y + 12 + K, X + 12 + K, Y + 24 - K, CLR_WHITE);
         GBox(Hps, X + 25, Y + 7, X + 27, Y + 8, CLR_GREEN, DRO_FILL);
         GBox(Hps, X + 4, Y + 7, X + 9, Y + 8, CLR_DARKGRAY, DRO_FILL);
+      End;
+    IC_DBMETER :
+      Begin
+        { sonometre : micro en boule au bout d'un col, boitier gris fonce,
+          afficheur vert sombre avec des barres de niveau vertes, jaune et
+          rouge, deux boutons }
+        GLn(Hps, X + 16, Y + 24, X + 16, Y + 22, CLR_DARKGRAY);
+        GDisc(Hps, X + 16, Y + 27, 4, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 27, 3, CLR_PALEGRAY);
+        GDisc(Hps, X + 15, Y + 28, 1, CLR_WHITE);
+        FBox(Hps, X + 7, Y + 1, X + 25, Y + 22, CLR_DARKGRAY, CLR_BLACK);
+        FBox(Hps, X + 9, Y + 9, X + 23, Y + 20, CLR_DARKGREEN, CLR_BLACK);
+        GBox(Hps, X + 11, Y + 11, X + 12, Y + 13, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 14, Y + 11, X + 15, Y + 15, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 17, Y + 11, X + 18, Y + 17, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 20, Y + 11, X + 21, Y + 18, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 10, Y + 4, X + 13, Y + 6, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 19, Y + 4, X + 22, Y + 6, CLR_RED, DRO_FILL);
       End;
     IC_CAMERA :
       Begin

@@ -1138,6 +1138,9 @@ Begin
           { Convertisseur de format video (ANYMP4.PAS du depot FFMPEG-0) ;
             ses exemples sont dans C:\ANYMP4 }
           (U = 'ANYMP4.EXE') Or
+          { Compteur de decibels (DBMETER.PAS) : micro, entree ligne et
+            fichiers son }
+          (U = 'DBMETER.EXE') Or
           { Visionneuse video (VIDPLAY.PAS) ; ses exemples sont dans C:\VIDPLAY }
           (U = 'VIDPLAY.EXE') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
