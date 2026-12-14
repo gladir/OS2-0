@@ -3252,6 +3252,7 @@ Var
   TokIsTry : ^TArr_TokVariantCase;   { BEGIN issu de Try }
   LexNextIsTry, LexExcMode, LexClassMode, LexNestCmt : Boolean;
   ModeFpc64 : Boolean;   { $MODE OBJFPC / DELPHI : Integer = LongInt, Trunc et Round rendent un Int64 }
+  ModeTpAt : Boolean;    { $MODE TP / DELPHI : @P (P variable procedurale) = adresse de la routine }
   AppTypeGui : Boolean;   { $APPTYPE GUI : sous-systeme Windows (pas de console) }
   LexHPlus : Boolean;
   LexHStack : Array[0..31] Of Boolean;
@@ -5004,6 +5005,9 @@ Begin
     End;
     { commentaires entre accolades imbriques : modes FPC et OBJFPC seulement }
     LexNestCmt := (StrUpperCase(Arg) = 'OBJFPC') Or (StrUpperCase(Arg) = 'FPC');
+    { modes TP et DELPHI : @P, ou P est une variable procedurale, rend la
+      valeur de P (l adresse de la routine), @@P l adresse de la variable }
+    ModeTpAt := (StrUpperCase(Arg) = 'TP') Or (StrUpperCase(Arg) = 'DELPHI');
   End
   Else If Dir = 'MODESWITCH' Then
   Begin
@@ -9881,6 +9885,244 @@ Begin
   End;
 End;
 
+{ --- Expression constante reelle (Const A : Single = 1.0/32768.0 ; Const B = 2.0*Pi) :
+  litteraux entiers et reels, constantes nommees, Pi, ( ), + - * / et signe.
+  Ok devient False pour toute autre forme (l appelant garde alors son ancien
+  traitement). Seul le premier litteral etait lu : 1.0/32768.0 valait 1.0. --- }
+Function ConstRealExprAt(Var I : LongInt; Var Ok : Boolean) : Real; Forward;
+
+Function ConstRealAtomAt(Var I : LongInt; Var Ok : Boolean) : Real;
+Var K, B : LongInt; Db : Double; Up : TString; V : Real;
+Begin
+  ConstRealAtomAt := 0.0;
+  If Not Ok Then Exit;
+  If I >= TokenCount Then Begin Ok := False; Exit; End;
+  If TokIsOp(I, '-') Then Begin Inc(I); ConstRealAtomAt := -ConstRealAtomAt(I, Ok); Exit; End;
+  If TokIsOp(I, '+') Then Begin Inc(I); ConstRealAtomAt := ConstRealAtomAt(I, Ok); Exit; End;
+  If TokIsPunct(I, '(') Then
+  Begin
+    Inc(I);
+    V := ConstRealExprAt(I, Ok);
+    If Ok And TokIsPunct(I, ')') Then Inc(I) Else Ok := False;
+    ConstRealAtomAt := V;
+    Exit;
+  End;
+  Case TokenPool^[I]^.Kind Of
+    TK_REAL :
+      Begin ConstRealAtomAt := TokenPool^[I]^.RealVal; Inc(I); End;
+    TK_INTEGER :
+      Begin
+        If TokenPool^[I]^.Is64 Then
+        Begin
+          V := TokenPool^[I]^.IntVal;
+          If V < 0 Then V := V + 4294967296.0;
+          ConstRealAtomAt := TokenPool^[I]^.IntHi * 4294967296.0 + V;
+        End
+        Else ConstRealAtomAt := TokenPool^[I]^.IntVal;
+        Inc(I);
+      End;
+    TK_IDENT :
+      Begin
+        Up := StrUpperCase(TokenPool^[I]^.Val);
+        K := SymFind(Up);
+        If (K >= 0) And (SymTab^[K]^.Kind = SK_CONST) Then
+        Begin
+          If TypeIsReal(SymTab^[K]^.TypeIdx) Then
+          Begin
+            { constante reelle nommee : Double range a l etiquette _TPR_n }
+            If (SymTab^[K]^.Offset >= 0) And (SymTab^[K]^.Offset < DataCount) And
+               (DataTab^[SymTab^[K]^.Offset]^.Kind = DK_INIT) Then
+            Begin
+              B := DataTab^[SymTab^[K]^.Offset]^.IntVal;
+              If (B >= 0) And (B + 8 <= DataInitCap) Then
+              Begin
+                Move(DataInitPool^[B], Db, 8);
+                ConstRealAtomAt := Db;
+              End
+              Else Ok := False;
+            End
+            Else Ok := False;
+          End
+          Else If (SymTab^[K]^.TypeIdx = TY_IDX_STRING) Or (SymTab^[K]^.TypeIdx = TY_IDX_CHAR) Then
+            Ok := False
+          Else ConstRealAtomAt := SymTab^[K]^.ImmVal;
+          Inc(I);
+        End
+        Else If (K < 0) And (Up = 'PI') And Not TokIsPunct(I + 1, '(') Then
+        Begin
+          ConstRealAtomAt := Pi; Inc(I);
+        End
+        Else Ok := False;
+      End;
+  Else
+    Ok := False;
+  End;
+End;
+
+Function ConstRealTermAt(Var I : LongInt; Var Ok : Boolean) : Real;
+Var V, R : Real;
+Begin
+  V := ConstRealAtomAt(I, Ok);
+  While Ok And (I < TokenCount) And (TokIsOp(I, '*') Or TokIsOp(I, '/')) Do
+  Begin
+    If TokIsOp(I, '*') Then
+    Begin
+      Inc(I); V := V * ConstRealAtomAt(I, Ok);
+    End
+    Else
+    Begin
+      Inc(I); R := ConstRealAtomAt(I, Ok);
+      If R = 0.0 Then Ok := False Else V := V / R;
+    End;
+  End;
+  ConstRealTermAt := V;
+End;
+
+Function ConstRealExprAt(Var I : LongInt; Var Ok : Boolean) : Real;
+Var V : Real;
+Begin
+  V := ConstRealTermAt(I, Ok);
+  While Ok And (I < TokenCount) And (TokIsOp(I, '+') Or TokIsOp(I, '-')) Do
+  Begin
+    If TokIsOp(I, '+') Then Begin Inc(I); V := V + ConstRealTermAt(I, Ok); End
+    Else Begin Inc(I); V := V - ConstRealTermAt(I, Ok); End;
+  End;
+  ConstRealExprAt := V;
+End;
+
+{ --- Expression constante entiere de 64 bits (Const NoPts = -4611686018427387904 ;
+  B = NoPts ; C = 2*B) : l evaluateur general (ConstTokExprAt) est de 32 bits et
+  le signe d un litteral de 64 bits perdait les 32 bits forts (-2^62 valait 0). --- }
+Function ConstI64ExprAt(Var I : LongInt; Var Ok : Boolean) : Int64; Forward;
+
+Function ConstI64AtomAt(Var I : LongInt; Var Ok : Boolean) : Int64;
+Var K : LongInt; Up : TString; V : Int64;
+Begin
+  ConstI64AtomAt := 0;
+  If Not Ok Then Exit;
+  If I >= TokenCount Then Begin Ok := False; Exit; End;
+  If TokIsOp(I, '-') Then Begin Inc(I); ConstI64AtomAt := -ConstI64AtomAt(I, Ok); Exit; End;
+  If TokIsOp(I, '+') Then Begin Inc(I); ConstI64AtomAt := ConstI64AtomAt(I, Ok); Exit; End;
+  If TokIsPunct(I, '(') Then
+  Begin
+    Inc(I);
+    V := ConstI64ExprAt(I, Ok);
+    If Ok And TokIsPunct(I, ')') Then Inc(I) Else Ok := False;
+    ConstI64AtomAt := V;
+    Exit;
+  End;
+  Case TokenPool^[I]^.Kind Of
+    TK_INTEGER :
+      Begin
+        If TokenPool^[I]^.Is64 Then
+          ConstI64AtomAt := (Int64(TokenPool^[I]^.IntHi) Shl 32) Or (Int64(TokenPool^[I]^.IntVal) And $FFFFFFFF)
+        Else ConstI64AtomAt := TokenPool^[I]^.IntVal;
+        Inc(I);
+      End;
+    TK_IDENT :
+      Begin
+        Up := StrUpperCase(TokenPool^[I]^.Val);
+        If ((Up = 'INT64') Or (Up = 'QWORD')) And TokIsPunct(I + 1, '(') Then
+        Begin
+          Inc(I);
+          ConstI64AtomAt := ConstI64AtomAt(I, Ok);
+          Exit;
+        End;
+        K := SymFind(Up);
+        If (K >= 0) And (SymTab^[K]^.Kind = SK_CONST) And Not TypeIsReal(SymTab^[K]^.TypeIdx) And
+           (SymTab^[K]^.TypeIdx <> TY_IDX_STRING) And (SymTab^[K]^.TypeIdx <> TY_IDX_CHAR) Then
+        Begin
+          If SymTab^[K]^.Imm64 Then
+            ConstI64AtomAt := (Int64(SymTab^[K]^.ImmHi) Shl 32) Or (Int64(SymTab^[K]^.ImmVal) And $FFFFFFFF)
+          Else ConstI64AtomAt := SymTab^[K]^.ImmVal;
+          Inc(I);
+        End
+        Else Ok := False;
+      End;
+  Else
+    Ok := False;
+  End;
+End;
+
+Function ConstI64TermAt(Var I : LongInt; Var Ok : Boolean) : Int64;
+Var V, R : Int64; Up : TString;
+Begin
+  V := ConstI64AtomAt(I, Ok);
+  While Ok And (I < TokenCount) Do
+  Begin
+    Up := '';
+    If (TokenPool^[I]^.Kind = TK_OP) Or (TokenPool^[I]^.Kind = TK_KEYWORD) Then
+      Up := StrUpperCase(TokenPool^[I]^.Val);
+    If (Up = '*') Or (Up = 'DIV') Or (Up = 'MOD') Or (Up = 'SHL') Or (Up = 'SHR') Or (Up = 'AND') Then
+    Begin
+      Inc(I);
+      R := ConstI64AtomAt(I, Ok);
+      If Up = '*' Then V := V * R
+      Else If Up = 'DIV' Then Begin If R <> 0 Then V := V Div R Else Ok := False; End
+      Else If Up = 'MOD' Then Begin If R <> 0 Then V := V Mod R Else Ok := False; End
+      Else If Up = 'SHL' Then V := V Shl R
+      Else If Up = 'SHR' Then V := V Shr R
+      Else V := V And R;
+    End
+    Else Break;
+  End;
+  ConstI64TermAt := V;
+End;
+
+Function ConstI64ExprAt(Var I : LongInt; Var Ok : Boolean) : Int64;
+Var V, R : Int64; Up : TString;
+Begin
+  V := ConstI64TermAt(I, Ok);
+  While Ok And (I < TokenCount) Do
+  Begin
+    Up := '';
+    If (TokenPool^[I]^.Kind = TK_OP) Or (TokenPool^[I]^.Kind = TK_KEYWORD) Then
+      Up := StrUpperCase(TokenPool^[I]^.Val);
+    If (Up = '+') Or (Up = '-') Or (Up = 'OR') Or (Up = 'XOR') Then
+    Begin
+      Inc(I);
+      R := ConstI64TermAt(I, Ok);
+      If Up = '+' Then V := V + R
+      Else If Up = '-' Then V := V - R
+      Else If Up = 'OR' Then V := V Or R
+      Else V := V Xor R;
+    End
+    Else Break;
+  End;
+  ConstI64ExprAt := V;
+End;
+
+{ l expression constante (jusqu au ';') contient-elle un litteral ou une
+  constante nommee de 64 bits ? }
+Function ConstNeeds64(I : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  ConstNeeds64 := False;
+  While (I < TokenCount) And Not TokIsPunct(I, ';') Do
+  Begin
+    If (TokenPool^[I]^.Kind = TK_INTEGER) And TokenPool^[I]^.Is64 Then Begin ConstNeeds64 := True; Exit; End;
+    If TokenPool^[I]^.Kind = TK_IDENT Then
+    Begin
+      K := SymFind(StrUpperCase(TokenPool^[I]^.Val));
+      If (K >= 0) And (SymTab^[K]^.Kind = SK_CONST) And SymTab^[K]^.Imm64 Then Begin ConstNeeds64 := True; Exit; End;
+    End;
+    Inc(I);
+  End;
+End;
+
+{ ConstRealFullAt : toute l expression jusqu au ';' (ou ',' / ')' d un agregat) }
+Function ConstRealFullAt(Var I : LongInt; Var RV : Real) : Boolean;
+Var J : LongInt; Ok : Boolean; V : Real;
+Begin
+  J := I; Ok := True;
+  V := ConstRealExprAt(J, Ok);
+  ConstRealFullAt := False;
+  If Ok And (J < TokenCount) And (TokIsPunct(J, ';') Or TokIsPunct(J, ',') Or TokIsPunct(J, ')')) Then
+  Begin
+    I := J; RV := V; ConstRealFullAt := True;
+  End;
+End;
+
 { --- Encoder l initialiseur d une constante typee de type T a partir du jeton I --- }
 Var AnsiConstSeq : LongInt;
 
@@ -10076,6 +10318,11 @@ Begin
   End;
 
   { reel : litteral (signe) ou expression constante entiere }
+  If TypeIsReal(T) And ConstRealFullAt(I, RV) Then
+  Begin
+    DataInitPutReal(Base, T, RV);
+    Exit;
+  End;
   If TypeIsReal(T) Then
   Begin
     RNeg := False;
@@ -10218,6 +10465,7 @@ Var
   RealLit : Boolean;     { constante reelle non typee }
   Big64 : Boolean;       { constante entiere de 64 bits (BigHi : 32 bits forts) }
   BigHi : LongInt;
+  I64V : Int64; I64Ok : Boolean;
   CxGen   : Boolean;     { expression constante generale a evaluer }
   RealV   : Real;
   RealK   : LongInt;
@@ -10236,6 +10484,7 @@ Var
   FSz     : LongInt;
   BaseTN  : TString;
   BTIdx   : LongInt;
+  NestPend: LongInt;     { sous-programmes imbriques dont le corps reste a sauter }
 Begin
   ResolvePendingPtrTypes;
   If Opts.DebugMode Then
@@ -10902,6 +11151,29 @@ Begin
                  (TokenPool^[J + 1]^.Kind = TK_OP) And (TokenPool^[J + 1]^.Val = '+') Then CxGen := True;
               Inc(ArrElem); Inc(J);
             End;
+            { expression entiere de 64 bits (-4611686018427387904, NOPTS, 2*BIG) }
+            J := I; I64Ok := True;
+            If (Not CxGen) And ConstNeeds64(I) Then
+              I64V := ConstI64ExprAt(J, I64Ok)
+            Else I64Ok := False;
+            If I64Ok And TokIsPunct(J, ';') Then
+            Begin
+              I := J;
+              InitVal := LongInt(I64V And $FFFFFFFF);
+              If (I64V > 2147483647) Or (I64V < -2147483647 - 1) Then
+              Begin
+                Big64 := True; BigHi := LongInt(I64V Shr 32);
+              End;
+            End
+            Else
+            { expression reelle (1.0/32768.0, 2.0*Pi, -1.0/8.0) : evaluee en entier }
+            If (ArrElem > 2) And CxGen And ConstRealFullAt(I, RealV) Then
+            Begin
+              RealLit := True;
+              RealK := 8;
+              If Abs(RealV) < 2147483647.0 Then InitVal := Trunc(RealV) Else InitVal := 0;
+            End
+            Else
             If (ArrElem > 1) And (Not CxGen) And (I < TokenCount) And
                Not ((ArrElem = 2) And (TokenPool^[I]^.Kind = TK_OP) And (TokenPool^[I]^.Val = '-')) Then
             Begin
@@ -11100,9 +11372,13 @@ Begin
       End;
 
       { --- Section PROCEDURE ou FUNCTION : sauter entierement --- }
+      { Les sous-programmes imbriques (NestPend) ont chacun leur corps,  }
+      { avant celui de la routine englobante : les sections VAR / CONST  }
+      { / TYPE de celle-ci, ecrites apres eux, ne sont pas globales.     }
       If ((Up = 'PROCEDURE') Or (Up = 'FUNCTION')) And Not TokIsProcType(I) Then
       Begin
         { Avancer jusqu au BEGIN (ou ASM) puis au END correspondant }
+        NestPend := 0;
         Inc(I);
         While (I < TokenCount) Do
         Begin
@@ -11119,8 +11395,18 @@ Begin
                        (TokIsP(I, ';'))) Do
               Inc(I);
             If I < TokenCount Then Inc(I);
+            If NestPend > 0 Then
+            Begin
+              Dec(NestPend);
+              Continue;
+            End;
             Break;
           End;
+          If (TokenPool^[I]^.Kind = TK_KEYWORD) And
+             ((StrUpperCase(TokenPool^[I]^.Val) = 'PROCEDURE') Or
+              (StrUpperCase(TokenPool^[I]^.Val) = 'FUNCTION')) And
+             Not TokIsProcType(I) Then
+            Inc(NestPend);
           If (TokenPool^[I]^.Kind = TK_KEYWORD) And
              ((StrUpperCase(TokenPool^[I]^.Val) = 'BEGIN') Or
               (StrUpperCase(TokenPool^[I]^.Val) = 'ASM')) Then
@@ -11131,6 +11417,11 @@ Begin
             If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_PUNCT) And
                (TokIsP(I, ';')) Then
               Inc(I);
+            If NestPend > 0 Then
+            Begin
+              Dec(NestPend);
+              Continue;
+            End;
             Break;
           End;
           Inc(I);
@@ -11620,7 +11911,8 @@ Procedure ParseLocalConstType(PI : LongInt; Var I : LongInt; Var LC : LongInt);
 Var
   IsType : Boolean;
   Name, Lbl, Up : TString;
-  TI, SI, K : LongInt;
+  TI, SI, K, J : LongInt;
+  RV : Real;
   Sz, Base, V : LongInt;
 
   Procedure AddLocalEntry(Const AName : TString; ATI : LongInt; Const ALbl : TString;
@@ -11709,13 +12001,25 @@ Begin
         Else DataAddStruct(Lbl, 256);
         AddLocalEntry(Name, TY_IDX_STRING, Lbl, 256, False, 0);
       End
-      Else If (I < TokenCount) And (TokenPool^[I]^.Kind = TK_REAL) Then
+      Else If (I < TokenCount) And ((TokenPool^[I]^.Kind = TK_REAL) Or
+              (TokIsOp(I, '-') And (I + 1 < TokenCount) And (TokenPool^[I + 1]^.Kind = TK_REAL))) Then
       Begin
         { constante reelle locale : donnee statique du type du litteral
           (Single, Double ou Extended) ; elle etait toujours ecrite sur 8
           octets (Double) puis lue selon le type du litteral : un Extended
-          (10 octets) ou un Single lisait une valeur fausse (NaN, 0) }
-        Case TokenPool^[I]^.RealKind Of
+          (10 octets) ou un Single lisait une valeur fausse (NaN, 0).
+          Expression (1.0/4.0, -0.5*Pi) : evaluee, Double. }
+        If TokenPool^[I]^.Kind = TK_REAL Then K := TokenPool^[I]^.RealKind Else K := 8;
+        J := I;
+        If ConstRealFullAt(J, RV) Then
+        Begin
+          If J - I > 1 Then K := 8;
+        End
+        Else
+        Begin
+          J := I + 1; RV := TokenPool^[I]^.RealVal;
+        End;
+        Case K Of
           4 : TI := TY_IDX_SINGLE;
           8 : TI := TY_IDX_DOUBLE;
         Else TI := TY_IDX_EXTENDED;
@@ -11723,11 +12027,11 @@ Begin
         Sz := TypeSizeofIdx(TI);
         If Sz < 4 Then Sz := 8;
         Base := DataInitAlloc(Sz);
-        DataInitPutReal(Base, TI, TokenPool^[I]^.RealVal);
+        DataInitPutReal(Base, TI, RV);
         Lbl := NewStaticLabel;
         If Base >= 0 Then DataAdd(Lbl, DK_INIT, Base, '', Sz, 0)
         Else DataAddStruct(Lbl, Sz);
-        Inc(I);
+        I := J;
         AddLocalEntry(Name, TI, Lbl, Sz, False, 0);
       End
       Else
@@ -14772,6 +15076,19 @@ End;
 
 Procedure ParseLValueSuffixW32(PI : LongInt; Var T : LongInt); Forward;
 
+{ Up est-il un parametre de PI passe par adresse et sans type (Var B / Const B,
+  note TY_IDX_BYTE) ? }
+Function W32UntypedParam(PI : LongInt; Const Up : TString) : Boolean;
+Var K : LongInt;
+Begin
+  W32UntypedParam := False;
+  If (PI < 0) Or (FindLocal(PI, Up) >= 0) Then Exit;
+  K := FindParam(PI, Up);
+  If K < 0 Then Exit;
+  W32UntypedParam := ProcTab^[PI]^.Params^[K].IsVar And
+                     (ProcTab^[PI]^.Params^[K].TypeIdx = TY_IDX_BYTE);
+End;
+
 Procedure ParseVarArgAddr(PI : LongInt);
 Var
   T, SI : LongInt;
@@ -16002,7 +16319,15 @@ Begin
     Begin
       SI := TypeFindByName(Up);
       Inc(EP, 2);
-      ParseExpr(PI);
+      { TArr(B)[i] / TRec(B).Champ ou B est un parametre Var ou Const sans
+        type (Const B) : l agregat est a l adresse recue, pas a la valeur de
+        son premier octet (LE32 / TagIs du codeur MP3 d ANYMP4) }
+      LI := TypeResolve(SI);
+      If W32IsAggregate(LI) And (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_IDENT) And
+         TokIsPunct(EP + 1, ')') And W32UntypedParam(PI, StrUpperCase(TokenPool^[EP]^.Val)) Then
+        ParseVarArgAddr(PI)
+      Else
+        ParseExpr(PI);
       EPMatch(')');
       LI := TypeResolve(SI);
       If TypeIs64(LI) Then
@@ -24650,6 +24975,27 @@ Begin
   If (TokenPool^[EP]^.Kind = TK_OP) And (TokenPool^[EP]^.Val = '@') Then
   Begin
     Inc(EP);
+    { $MODE TP / DELPHI : @@P = adresse de la variable procedurale P }
+    If ModeTpAt And (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_OP) And
+       (TokenPool^[EP]^.Val = '@') Then
+      Inc(EP)
+    { $MODE TP / DELPHI : @P = valeur de la variable procedurale P
+      (If @Hook <> Nil Then Hook(...)) }
+    Else If ModeTpAt And W32Fpu And (Not EPAtEnd) And
+       (TokenPool^[EP]^.Kind = TK_IDENT) And
+       Not (TokIsPunct(EP + 1, '.') Or TokIsPunct(EP + 1, '[') Or TokIsPunct(EP + 1, '(') Or
+            ((EP + 1 < EPEnd) And (TokenPool^[EP + 1]^.Kind = TK_OP) And (TokenPool^[EP + 1]^.Val = '^'))) And
+       (W32FindProc(PI, StrUpperCase(TokenPool^[EP]^.Val)) < 0) And
+       (GetVarTypeIdx(PI, StrUpperCase(TokenPool^[EP]^.Val)) >= 0) And
+       (GetVarTypeIdx(PI, StrUpperCase(TokenPool^[EP]^.Val)) < TypeCount) And
+       (TypeTab^[TypeResolve(GetVarTypeIdx(PI, StrUpperCase(TokenPool^[EP]^.Val)))]^.Kind = TYK_PROCVAR) Then
+    Begin
+      ParseLValueAddrW32(PI, ATIdx);
+      EmitInstr('MOV EAX,DWORD PTR [EAX]');
+      LastVarTypeIdx := TY_IDX_POINTER;
+      LastExprIsPascalStr := False;
+      Exit;
+    End;
     If Not EPAtEnd Then
     Begin
       Up := StrUpperCase(TokenPool^[EP]^.Val);
@@ -52213,6 +52559,7 @@ Var
   EatOfs, NptOfs, OrdOfs, ExpDllOfs, TmpI, ThunkOfs: LongInt;
   { OS/2-0 bibliotheque : section .reloc }
   HasRel: Boolean;
+  BigExe: Boolean;       { programme de plus de 4 Mo : .reloc (voir plus bas) }
   RelRVA, RelSize, RelRawSize, RelFileBase, RelPage, RelK, RelN: LongInt;
 
   Function AlignUp(V, A: LongInt): LongInt;
@@ -52353,7 +52700,16 @@ Begin
     (VirtualSize > SizeOfRawData) }
   DataUsed := BcDataLen;
   If Opts.DestTarget = DEST_OS2 Then
+  Begin
     While (DataUsed > 0) And (BcData^[DataUsed - 1] = 0) Do Dec(DataUsed);
+    { les adresses des constantes typees (Const P : Pointer = @V) ne sont
+      ecrites dans BcData que par BcResolveFixups, plus bas : leurs
+      emplacements restent dans le fichier (sinon le pointeur valait Nil) }
+    For I := 0 To BcDFixCnt - 1 Do
+      If (BcDFixOfs^[I] >= 0) And (BcDFixOfs^[I] + 3 < BcDataLen) And
+         (BcDFixOfs^[I] + 4 > DataUsed) Then
+        DataUsed := BcDFixOfs^[I] + 4;
+  End;
   DataRawSize  := AlignUp(DataUsed, PE_FILE_ALIGN_);
   If DataRawSize < PE_FILE_ALIGN_ Then DataRawSize := PE_FILE_ALIGN_;
   IdataRawSize := AlignUp(IdataVirtSize, PE_FILE_ALIGN_);
@@ -52489,6 +52845,18 @@ Begin
     sont listees dans .reloc : le noyau peut charger la DLL ailleurs
     qu a sa base preferee (type IMAGE_REL_BASED_HIGHLOW). }
   HasRel := IsLibrary And Not Krnl;
+  { programme d OS/2-0 de plus de 4 Mo (image, variables globales
+    comprises) : il ne tient pas dans la fenetre du processus (00400000h -
+    007FFFFFh) ; le noyau le charge a son adresse physique et applique ces
+    relocalisations. Les autres programmes n ont pas de .reloc (fichiers
+    inchanges). }
+  BigExe := (Not IsLibrary) And (Not Krnl) And (Opts.DestTarget = DEST_OS2) And
+            (Not Opts.Os2Lx) And (ImageSize > $400000);
+  If BigExe Then
+  Begin
+    HasRel := True;
+    HdrSize := $400;      { quatre en-tetes de section }
+  End;
   RelRVA := 0; RelSize := 0; RelRawSize := 0;
   If HasRel Then
   Begin
@@ -52593,12 +52961,14 @@ Begin
 
   { ===== COFF File Header (20 octets) ===== }
   PEWrW($014C);         { Machine = i386 }
-  If HasRel Then PEWrW(5) Else If HasExp Then PEWrW(4) Else PEWrW(3);   { NumberOfSections }
+  If BigExe Then PEWrW(4)               { .text .data .idata .reloc }
+  Else If HasRel Then PEWrW(5) Else If HasExp Then PEWrW(4) Else PEWrW(3);   { NumberOfSections }
   PEWrD(0);             { TimeDateStamp }
   PEWrD(0);             { PointerToSymbolTable }
   PEWrD(0);             { NumberOfSymbols }
   PEWrW(224);           { SizeOfOptionalHeader }
-  If HasRel Then PEWrW($2102)      { DLL|EXEC|32BIT (relocalisable) }
+  If BigExe Then PEWrW($0102)      { EXEC|32BIT (relocalisable) }
+  Else If HasRel Then PEWrW($2102)      { DLL|EXEC|32BIT (relocalisable) }
   Else If IsLibrary Then PEWrW($2103)   { DLL|EXEC|32BIT|NO_RELOCS }
   Else PEWrW($0103);    { Characteristics: EXEC|32BIT|NO_RELOCS }
 
@@ -66648,8 +67018,27 @@ Begin
   E('TEST EAX,EAX'); E('JNZ ' + R('RAM_R'));
   E('PUSH ECX'); E('PUSH 8'); E('PUSH DWORD PTR [HHEAP]'); E('CALL HeapAlloc');
   E('MOV DWORD PTR [EBX],EAX'); E('POPAD'); E('RET');
+  { agrandir ou reduire : nouveau bloc, copie, liberation de l'ancien.
+    HeapReAlloc n'est ni dans la table d'importation du runtime ni exporte
+    par le noyau d'OS2-Zero : l'appel sautait a une adresse quelconque
+    (ReallocMem plantait le programme ; ex. encodeur ProRes d'ANYMP4).
+    Pile : [ESP] nouveau bloc, [ESP+4] taille, [ESP+8] ancien, [ESP+12] @P }
   L('RAM_R');
-  E('PUSH ECX'); E('PUSH EAX'); E('PUSH 8'); E('PUSH DWORD PTR [HHEAP]'); E('CALL HeapReAlloc');
+  E('PUSH EBX'); E('PUSH EAX'); E('PUSH ECX');
+  E('PUSH ECX'); E('PUSH 8'); E('PUSH DWORD PTR [HHEAP]'); E('CALL HeapAlloc');
+  E('PUSH EAX');
+  E('TEST EAX,EAX'); E('JZ ' + R('RAM_E'));
+  E('MOV EAX,DWORD PTR [ESP+8]');
+  E('PUSH EAX'); E('PUSH 0'); E('PUSH DWORD PTR [HHEAP]'); E('CALL HeapSize');
+  E('MOV ECX,DWORD PTR [ESP+4]');
+  E('CMP EAX,ECX'); E('JAE ' + R('RAM_C')); E('MOV ECX,EAX');
+  L('RAM_C');
+  E('MOV ESI,DWORD PTR [ESP+8]'); E('MOV EDI,DWORD PTR [ESP]');
+  E('CLD'); E('REP MOVSB');
+  E('MOV EAX,DWORD PTR [ESP+8]');
+  E('PUSH EAX'); E('PUSH 0'); E('PUSH DWORD PTR [HHEAP]'); E('CALL HeapFree');
+  L('RAM_E');
+  E('POP EAX'); E('POP ECX'); E('POP ECX'); E('POP EBX');
   E('MOV DWORD PTR [EBX],EAX'); E('POPAD'); E('RET');
   { ASTRDELETE : EBX = adresse de la variable, EDX = index, ECX = nombre }
   L('ASTRDELETE');

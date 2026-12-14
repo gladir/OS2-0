@@ -433,6 +433,9 @@ Var
   TkSkip : Array[0..MaxTasks - 1] Of LongInt;   { tours a laisser passer (classe temps libre) }
   TkLastRun : Array[0..MaxTasks - 1] Of LongInt; { Ticks du dernier passage (MAXWAIT) }
   TkSlice : Array[0..MaxTasks - 1] Of LongInt;   { tranche courante en tops (TIMESLICE) }
+  { fil de calcul d'un programme de PM (KrnTaskCtl 37) : preempte comme
+    un programme ordinaire, alors que le fil des fenetres ne l'est pas }
+  TkPreOk : Array[0..MaxTasks - 1] Of Boolean;
   TkProc, TkEsp, TkStack, TkLastErr, TkTid, TkFn, TkArg : Array[0..MaxTasks - 1] Of LongInt;
   CurTask, NTasks, IdleStreak, SliceStart, SwSave, SwNew, SwWin, TmpIntEbp : LongInt;
   SwPde            : LongInt;       { entree 0 du repertoire de la tache reprise }
@@ -1329,7 +1332,8 @@ Begin
   Calls := '';
   Bp := Ebp0; N := 0;
   While (N < 4) And (Bp > Esp0 - 4) And (((Bp >= PhysProcBase) And (Bp < MemUseKb * 1024 - 8)) Or
-        ((CurProc >= 0) And (Bp >= ProcWinBase) And (Bp < ProcWinBase + Procs[CurProc].ImageSize - 8))) Do
+        ((CurProc >= 0) And (Procs[CurProc].ImgBase = 0) And (Bp >= ProcWinBase) And
+         (Bp < ProcWinBase + Procs[CurProc].ImageSize - 8))) Do
   Begin
     Calls := Calls + ' ' + HexStr(MemL[0:Bp + 4], 8);
     If MemL[0:Bp] <= Bp Then Break;
@@ -6821,7 +6825,7 @@ Procedure IoPreempt(Ret : LongInt);
 Var Fl : LongInt;
 Begin
   If (NTasks <= 1) Or (CurTask <= 0) Or (CurProc < 0) Then Exit;
-  If Procs[CurProc].NoPreempt Then Exit;
+  If Procs[CurProc].NoPreempt And Not TkPreOk[CurTask] Then Exit;
   If Ticks - SliceStart < TkSlice[CurTask] Then Exit;
   If Not (((Ret >= ProcWinBase) And (Ret < ProcWinBase + ProcWinSize)) Or
           ((Procs[CurProc].ImgBase <> 0) And (Ret >= Procs[CurProc].ImgBase) And
@@ -8860,6 +8864,7 @@ Var
   Buf, Size, Pe, Opt, NSect, OptSize, Base, ImgSize, HdrSize, Entry : LongInt;
   Total, Phys, PhysSize, Pid, I, Sec, VSize, VAddr, RawSize, RawPtr, N : LongInt;
   ImpRva, Desc, Thunks, Iat, J, V, Adr, StkSz, PtA : LongInt;
+  RelRva, RelSz, RelPos, RelEnd, RelPage, RelBlk, Delta : LongInt;
   Nm : String;
 Begin
   LoadProgram := -1;
@@ -8919,7 +8924,19 @@ Begin
   If (StkSz > $100000) And (StkSz <= $800000) Then StkSz := (StkSz + 4095) And Not 4095
   Else StkSz := ProcStackSize;
   PhysSize := Total + StkSz;
-  If Total > ProcWinSize Then
+  { programme de plus de 4 Mo (image et variables globales) : il ne tient
+    pas dans la fenetre ; OS2PC lui ajoute alors une section .reloc
+    (relocalisations de base) et l'image est chargee a son adresse
+    physique, comme un LX de plus de 4 Mo (Procs[].ImgBase, pas de table
+    des pages de fenetre) ; au plus 64 Mo }
+  RelRva := 0; RelSz := 0;
+  If OptSize >= 144 Then
+  Begin
+    RelRva := MemL[0:Opt + 136];
+    RelSz := MemL[0:Opt + 140];
+  End;
+  If (Total > ProcWinSize) And ((RelRva = 0) Or (RelSz < 8) Or (RelRva + RelSz > Total) Or
+     (Total > $04000000)) Then
   Begin
     LastError := ErrNotEnoughMem;
     KFree(Buf);
@@ -8942,8 +8959,9 @@ Begin
     Exit;
   End;
   { table des pages : prise avant les importations, et verifiee (sans
-    elle, le programme s'executerait sans fenetre) }
-  PtA := PtNew;
+    elle, le programme s'executerait sans fenetre) ; aucune pour un
+    programme de plus de 4 Mo (charge a son adresse physique) }
+  If Total > ProcWinSize Then PtA := -1 Else PtA := PtNew;
   If PtA = 0 Then
   Begin
     ConPutLn('SYS0008: memoire insuffisante pour la table des pages de ' + Path + '.');
@@ -8969,6 +8987,29 @@ Begin
     Sec := Sec + 40;
   End;
   KFree(Buf);
+  { programme de plus de 4 Mo : relocalisations de base (blocs d'une page,
+    entrees IMAGE_REL_BASED_HIGHLOW) de 00400000h vers l'adresse physique }
+  If PtA = -1 Then
+  Begin
+    PtA := 0;
+    Delta := Phys - ProcWinBase;
+    RelPos := Phys + RelRva;
+    RelEnd := RelPos + RelSz;
+    While RelPos + 8 <= RelEnd Do
+    Begin
+      RelPage := MemL[0:RelPos];
+      RelBlk := MemL[0:RelPos + 4];
+      If (RelBlk < 8) Or (RelPos + RelBlk > RelEnd) Then Break;
+      For J := 0 To (RelBlk - 8) Div 2 - 1 Do
+      Begin
+        V := MemW[0:RelPos + 8 + J * 2];
+        If ((V Shr 12) = 3) And (RelPage + (V And $FFF) + 4 <= Total) Then
+          MemL[0:Phys + RelPage + (V And $FFF)] := MemL[0:Phys + RelPage + (V And $FFF)] + Delta;
+      End;
+      RelPos := RelPos + RelBlk;
+    End;
+    KSerLog('PE : ' + Path + ' (' + IntStr(Total Div 1024) + ' Ko) charge en ' + HexStr(Phys, 8) + 'h.');
+  End;
   { liaison des importations par nom }
   If ImpRva <> 0 Then
   Begin
@@ -9016,6 +9057,12 @@ Begin
   Procs[Pid].ImageSize := Total;
   Procs[Pid].ImgBase := 0;
   Procs[Pid].PtAlloc := PtA;
+  If Total > ProcWinSize Then
+  Begin
+    Procs[Pid].ImgBase := Phys;
+    Procs[Pid].PageTable := 0;
+  End
+  Else
   Procs[Pid].PageTable := BuildPageTableAt(Procs[Pid].PtAlloc, Phys, Total);
   Procs[Pid].ExitCode := 259;
   Procs[Pid].Filter := 0;
@@ -9046,7 +9093,8 @@ Begin
   End;
   Procs[Pid].ConSess := Procs[Pid].Sess;
   Procs[Pid].IsLx := False; Procs[Pid].LxFs := 0; Procs[Pid].LxTib := 0;
-  ProcEntry[Pid] := ProcWinBase + Entry;
+  If Procs[Pid].ImgBase <> 0 Then ProcEntry[Pid] := Phys + Entry
+  Else ProcEntry[Pid] := ProcWinBase + Entry;
   ProcStack[Pid] := Phys + PhysSize - 16;
   LastError := 0;
   LoadProgram := Pid;
@@ -9741,7 +9789,7 @@ End;
 { Preemption par la minuterie (interruptions masquees) }
 Procedure Preempt;
 Begin
-  If (CurProc >= 0) And Procs[CurProc].NoPreempt Then Exit;
+  If (CurProc >= 0) And Procs[CurProc].NoPreempt And Not TkPreOk[CurTask] Then Exit;
   If (CurProc >= 0) And (Procs[CurProc].PrioCls = 1) Then TkSkip[CurTask] := 2;
   { TIMESLICE : tache qui a garde le processeur jusqu'au bout de sa
     tranche : la suivante est plus longue, jusqu'a la tranche maximale }
@@ -9834,6 +9882,7 @@ Begin
   TkSkip[T] := 0;
   TkLastRun[T] := Ticks;
   TkSlice[T] := SliceMinT;
+  TkPreOk[T] := False;
   TkUsed[T] := 1;
   Inc(NTasks);
   asm
@@ -10527,6 +10576,11 @@ Begin
           Else If P2 <> 0 Then MemL[0:P2] := Procs[P].ExitCode;
         End;
     4 : If CurProc >= 0 Then Procs[CurProc].NoPreempt := P1 <> 0;
+    { fil de calcul d'un programme de PM (ANYMP4 : conversions) : ce fil
+      seul est preempte par la minuterie (son code ne touche pas aux
+      fenetres ; le code des DLL ne l'est jamais), le bureau reste vivant
+      pendant un long calcul. P1 = 0 : comme les autres fils du processus }
+   37 : If CurProc >= 0 Then TkPreOk[CurTask] := P1 <> 0;
    36 : If CurProc >= 0 Then
         Begin
           { classe de priorite du processus (DosSetPriority) }
@@ -13420,7 +13474,7 @@ End;
 Function DumpAdrOk(A, N : LongInt) : Boolean;
 Begin
   DumpAdrOk := ((A >= PhysProcBase) And (A + N <= MemUseKb * 1024)) Or
-               ((CurProc >= 0) And (A >= ProcWinBase) And
+               ((CurProc >= 0) And (Procs[CurProc].ImgBase = 0) And (A >= ProcWinBase) And
                 (A + N <= ProcWinBase + Procs[CurProc].ImageSize));
 End;
 
@@ -13430,7 +13484,7 @@ Begin
 End;
 
 Procedure ProcDump(Vec, Err, Eip, FaultAdr, F, Ebp0, Esp0 : LongInt; Nm : String);
-Var D, Name, S : String; I, K, Bp : LongInt; T : Array[0..7] Of Word;
+Var D, Name, S : String; I, K, Bp, Ib : LongInt; T : Array[0..7] Of Word;
 Begin
   If DumpBusy Or (CurProc < 0) Or (EnvFind('DUMPPROCESS') = 0) Then Exit;
   D := UpStr(Trim(PStr(EnvFind('DUMPPROCESS'))));
@@ -13459,7 +13513,9 @@ Begin
          DumpD2(T[4]) + ':' + DumpD2(T[5]) + ':' + DumpD2(T[6]));
   DumpLn('Processus  : ' + Procs[CurProc].Name + '  (PID ' + IntStr(Procs[CurProc].Serial) + ')');
   DumpLn('Programme  : ' + Procs[CurProc].Path);
-  DumpLn('Image      : ' + HexStr(ProcWinBase, 8) + ' - ' + HexStr(ProcWinBase + Procs[CurProc].ImageSize - 1, 8) +
+  Ib := ProcWinBase;
+  If Procs[CurProc].ImgBase <> 0 Then Ib := Procs[CurProc].ImgBase;
+  DumpLn('Image      : ' + HexStr(Ib, 8) + ' - ' + HexStr(Ib + Procs[CurProc].ImageSize - 1, 8) +
          '  (' + IntStr(Procs[CurProc].ImageSize) + ' octets)');
   DumpLn('');
   DumpLn('SYS3175 : TRAP ' + HexStr(Vec, 4) + ' (' + Nm + ')  ERRCD=' + HexStr(Err, 4));
@@ -13500,11 +13556,11 @@ Begin
   End;
   DumpLn('');
   DumpLn('Debut de l''image (512 octets) :');
-  If DumpAdrOk(ProcWinBase, 512) Then
+  If DumpAdrOk(Ib, 512) Then
     For K := 0 To 31 Do
     Begin
-      S := HexStr(ProcWinBase + K * 16, 8) + ' ';
-      For I := 0 To 15 Do S := S + ' ' + HexStr(Mem[0:ProcWinBase + K * 16 + I], 2);
+      S := HexStr(Ib + K * 16, 8) + ' ';
+      For I := 0 To 15 Do S := S + ' ' + HexStr(Mem[0:Ib + K * 16 + I], 2);
       DumpLn(S);
     End;
   CloseHandle(DumpH);
