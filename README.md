@@ -390,7 +390,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/QBASIC.PAS</b></td>
-			<td>Zero QBasic (dossier Developer Kit du bureau, commande QBASIC) : environnement compatible avec QBasic sur Presentation Manager (ce n'est pas le QBasic original de Microsoft), bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13 ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC.</td>
+			<td>Zero QBasic (dossier Developer Kit du bureau, commande QBASIC) : environnement compatible avec QBasic sur Presentation Manager (ce n'est pas le QBasic original de Microsoft), bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13, coloration syntaxique dans l'éditeur ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/P4DEV.PAS</b></td>
@@ -2138,6 +2138,10 @@ Le nom visible de l'environnement est <b>Zero QBasic</b> (objet du dossier Devel
 <img width="640" height="480" alt="OS2-Zero : le dossier Developer Kit avec l'objet Zero QBasic" src="IMAGE/QBASIC_DEVKIT.png" />
 
 <img width="640" height="480" alt="OS2-Zero : la boîte À propos de Zero QBasic" src="IMAGE/QBASIC_APROPOS.png" />
+
+<b>Coloration syntaxique</b> : c'est une amélioration de Zero QBasic par rapport au QBasic d'origine, dont l'éditeur est d'une seule couleur. Sur le fond bleu, les mots-clefs sont en blanc brillant, les chaînes en jaune, les nombres (décimaux, exposants, <code>&amp;H</code> et <code>&amp;O</code>, suffixes <code>% &amp; ! #</code>) en magenta, les commentaires (<code>'</code> et <code>REM</code>) en vert, les numéros de ligne et les étiquettes (<code>Debut:</code>) en cyan, les valeurs d'une ligne <code>DATA</code> comme des chaînes, et le reste (variables, opérateurs) en gris. Une ligne de QBasic ne continue jamais sur la suivante, si bien que chaque ligne se colore seule, à chaque affichage. La sélection, un point d'arrêt (rouge) et la prochaine instruction gardent leur couleur unie. L'option est cochée au départ dans le menu <b>Options → Coloration syntaxique</b> ; en noir et blanc (<code>/B</code>), l'éditeur reste d'une seule couleur.
+
+<img width="640" height="480" alt="OS2-Zero : Zero QBasic, coloration syntaxique de GRAPHE.BAS et menu Options" src="IMAGE/QBASIC_COULEURS.png" />
 
 <img width="640" height="480" alt="OS2-Zero : TRACEFMT, Tampon de traçage" src="IMAGE/TRACEFMT.png" />
 

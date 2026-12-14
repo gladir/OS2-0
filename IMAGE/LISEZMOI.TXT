@@ -763,6 +763,11 @@ Exemples dans C:\QBASIC. QBASIC.EXE a besoin de MDM.DLL (composant
 Multimedia), comme GW-BASIC.
 Le nom visible est Zero QBasic (dossier Developer Kit, titre, A propos) :
 ce n'est pas le QBasic original de Microsoft. La commande reste QBASIC.
+Coloration syntaxique (amelioration de Zero QBasic, menu Options,
+cochee au depart) : mots-clefs en blanc, chaines en jaune, nombres en
+magenta, commentaires (' et REM) en vert, numeros de ligne et etiquettes
+en cyan ; la selection, un point d'arret et la prochaine instruction
+gardent leur couleur ; /B (noir et blanc) n'a pas de couleurs.
 
 SETVER, SHARE et SUBST
 ----------------------
