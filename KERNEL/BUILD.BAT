@@ -14,6 +14,10 @@ IF ERRORLEVEL 1 GOTO ERREUR
 REM IPFC : compilateur IPF -> .INF (documents en ligne lus par VIEW)
 fpc -FE..\BUILD ..\TOOLS\IPFC.PAS
 IF ERRORLEVEL 1 GOTO ERREUR
+REM MKZEXE : compresse les programmes .EXE de plus de 755000 octets du CD-ROM
+REM (format OS2Z, decompresse par le noyau au chargement ; jamais les DLL)
+fpc -FE..\BUILD ..\TOOLS\MKZEXE.PAS
+IF ERRORLEVEL 1 GOTO ERREUR
 ECHO == Noyau (OS2PC)
 ..\BUILD\OS2PC -COS2BOOT OS2BOOT.PAS ..\BUILD\CD\OS2BOOT
 IF ERRORLEVEL 1 GOTO ERREUR
@@ -484,6 +488,13 @@ COPY ..\IMAGE\NOTATOR\*.SON ..\BUILD\CD > NUL
 COPY ..\IMAGE\NOTATOR\*.MID ..\BUILD\CD > NUL
 COPY ..\IMAGE\NOTATOR\NOTATOR.TXT ..\BUILD\CD > NUL
 COPY ..\IMAGE\SYSTEM\CONFIG.SYS ..\BUILD\CD\CONFIG.SYS > NUL
+REM Programmes compresses : les .EXE de plus de 755000 octets (PYTHON3, ANYMP4,
+REM VIDPLAY, OS2PC, TRANSLAT...) au format OS2Z (deflate) ; le noyau les
+REM decompresse au chargement (partie 13f de OS2KRNL.PAS). Le noyau, OS2LDR,
+REM OS2BOOT, les DLL et les petits programmes restent tels quels
+ECHO == Programmes compresses (MKZEXE, .EXE de plus de 755000 octets)
+..\BUILD\MKZEXE /Q /SEUIL:755000 ..\BUILD\CD
+IF ERRORLEVEL 1 GOTO ERREUR
 ECHO == CD-ROM amorcable
 ..\BUILD\MAKEISO ..\IMAGE\OS2CD.ISO /BOOT:..\BUILD\CD\OS2BOOT /LABEL:OS2_0 ..\BUILD\CD\*.*
 IF ERRORLEVEL 1 GOTO ERREUR

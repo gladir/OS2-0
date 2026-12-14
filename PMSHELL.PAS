@@ -6600,12 +6600,25 @@ End;
 Var
   PmH, PmNSec, PmOptEnd : LongInt;
   PmB : Array[0..255] Of Byte;
+  { programme compresse par MKZEXE (descripteur 'OS2Z' en 1Ch de l'en-tete
+    MZ) : le noyau lit le programme d'origine (KrnTaskCtl 130 ; l'en-tete
+    et la table d'importation sont gardes en clair, rien n'est
+    decompresse) }
+  PmZip : Boolean;
+  PmZName : Array[0..259] Of Byte;
+  PmZBlk : Array[0..2] Of LongInt;
 
 Function PmReadAt(Pos, N : LongInt) : Boolean;
 Var A : LongInt;
 Begin
   A := 0;
   PmReadAt := False;
+  If PmZip Then
+  Begin
+    PmZBlk[0] := Pos; PmZBlk[1] := LongInt(@PmB); PmZBlk[2] := N;
+    PmReadAt := KTrapCtl(130, LongInt(@PmZName), LongInt(@PmZBlk), 0) = N;
+    Exit;
+  End;
   If DosSetFilePtr(PmH, Pos, 0, LongInt(@A)) <> 0 Then Exit;
   A := 0;
   If DosRead(PmH, LongInt(@PmB), N, LongInt(@A)) <> 0 Then Exit;
@@ -6646,9 +6659,17 @@ Begin
   IsPmProgram := False;
   R := False;
   PmH := 0; A := 0;
+  PmZip := False;
   If DosOpen(Z(Path), LongInt(@PmH), LongInt(@A), 0, 0, 1, $40, 0) <> 0 Then Exit;
   If PmReadAt(0, 64) And (PmB[0] = Ord('M')) And (PmB[1] = Ord('Z')) Then
   Begin
+    If PmD($1C) = $5A32534F Then
+    Begin
+      { 'OS2Z' : lectures suivantes par le noyau }
+      For K := 1 To Length(Path) Do PmZName[K - 1] := Ord(Path[K]);
+      PmZName[Length(Path)] := 0;
+      PmZip := True;
+    End;
     Ne := PmD($3C);
     If (Ne > 0) And PmReadAt(Ne, 248) Then
     Begin

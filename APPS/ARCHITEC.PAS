@@ -14,7 +14,8 @@
                   Appels systeme, Pilotes et BIOS, Exceptions et SYS3175
     DLL           Couches des DLL, Chargement d'un module, Presentation Manager
     Systemes de fichiers   FAT16, HPFS, NTFS, FAT32, Routeur IFS
-    Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE)
+    Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE),
+                  Programmes compresses (format OS2Z de MKZEXE)
     Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV)
     Jeux          Architecture d'un jeu, Catalogue des jeux, Jeux en ligne
                   (Serveur de jeux GAMESRV et GAMENET.DLL)
@@ -858,7 +859,7 @@ Begin
   ArCmd('N|6|51|2');
   ArCmd('L|32|51|X|DosExecPgm (DOSCALLS) -> KCreateProcessA');
   ArCmd('N|6|78|3');
-  ArCmd('L|32|78|X|CreateProcessA -> LoadProgram : quel format ?');
+  ArCmd('L|32|78|X|LoadProgram : OS2Z d'#130'compress'#130', format ?');
   ArCmd('N|6|105|4');
   ArCmd('L|32|105|X|PE (OS2PC) : base 00400000h, pile 256 Ko');
   ArCmd('N|6|132|5');
@@ -1109,7 +1110,7 @@ Begin
 End;
 
 Const
-  NVues = 24;
+  NVues = 25;
 
 { 23. Systemes de fichiers : FAT32 }
 Procedure Vue23;
@@ -1161,6 +1162,31 @@ Begin
   ArCmd('B|320|337|306|61|Y|C:\GAMESRV (ou D:\GAMESRV)|CFG, USR, KEY (secret), LOG|MATCHES.TXT, STATS\, CLEFS\*.GSK');
 End;
 
+{ 25. Applications : Programmes compresses (TOOLS/MKZEXE.PAS, partie 13f
+  de KERNEL/OS2KRNL.PAS : ExeUnpack, ZxInflate, KrnTaskCtl 130 a 132) }
+Procedure Vue25;
+Begin
+  ArCmd('H|Programmes compress'#130's : EXE > 755000 octets (format OS2Z)');
+  ArCmd('B|6|22|306|97|K|Construction (KERNEL/BUILD.sh)|OS2PC produit les EXE dans $W/cd|MKZEXE /SEUIL:755000 $W/cd' +
+    '|deflate niveau 9 (zlib d''ANYMP4)|v'#130'rifi'#130' : inflate puis comparaison|jamais : DLL, noyau, OS2LDR, OS2BOOT');
+  ArCmd('B|6|127|306|113|N|Fichier OS2Z (ex. PAINT.EXE)|4096 o en clair : talon MZ, PE/LX|1Ch ''OS2Z'', 20h taille d''origine' +
+    '|24h t'#136'te, 28h zones, 2Ch nombre|30h flux, 34h longueur, 38h Adler|zones claires : .idata, .edata|flux zlib du fichier entier');
+  ArCmd('B|6|248|306|113|R|Noyau : LoadProgram (partie 13f)|ReadWholeFile : fichier compress'#130 +
+    '|ExeUnpack : ZxInflate en Pascal|  tables de 10 bits, puis bit '#133' bit|Adler-32 v'#130'rifi'#130'e, tampon rendu' +
+    '|PE, LX, NE : chargement habituel|> 4 Mo : .reloc, adresse physique');
+  ArCmd('B|320|22|306|97|B|Lecteurs d''en-t'#136'te|DosQueryAppType : 1024 o en clair|IsDosFile : MZ et PE/LX en clair' +
+    '|PMSHELL, EXPLORER, NC : PM ?|  IsPmProgram -> KrnTaskCtl 130|  (.idata : zone claire)');
+  ArCmd('B|320|127|306|113|G|KrnTaskCtl 130 '#133' 132|130 : lire le fichier d''origine|  t'#136'te, zones : sans d'#130'compresser' +
+    '|  ailleurs : copie d'#130'compress'#130'e|  (une seule, rendue au chargement)|131 : compress'#130' ? tailles|132 : rendre la copie');
+  ArCmd('B|320|248|306|113|O|Rien '#133' changer|copie : INSTALL, MIGTOOLS, XCOPY|OS2DBG : image en m'#130'moire, .MAP' +
+    '|Developer Kit : DosExecPgm|  (OS2PC.EXE, PASCAL4.EXE)|20 EXE : 47,4 Mo -> 11,6 Mo|PYTHON3 : OS2-Zero seulement');
+  ArCmd('A|K|158|119|158|127');
+  ArCmd('A|K|158|240|158|248');
+  ArCmd('A|B|472|119|472|127');
+  ArCmd('A|G|312|184|320|184');
+  ArCmd('L|6|374|K|MKZEXE /D rend les programmes d''origine (PYTHON3.EXE pour OS/2 Warp)');
+End;
+
 Procedure Vue(N : LongInt);
 Begin
   Case N Of
@@ -1188,6 +1214,7 @@ Begin
     22 : Vue22;
     23 : Vue23;
     24 : Vue24;
+    25 : Vue25;
   End;
 End;
 
@@ -1219,6 +1246,7 @@ Begin
     22 : VueNom := 'L'#130'gende';
     23 : VueNom := 'FAT32';
     24 : VueNom := 'Jeux en ligne';
+    25 : VueNom := 'Programmes compress'#130's';
   End;
 End;
 
@@ -1250,6 +1278,7 @@ Begin
     22 : VueMenu := 'Aide';
     23 : VueMenu := 'Syst'#138'mes de fichiers';
     24 : VueMenu := 'Jeux';
+    25 : VueMenu := 'Applications';
   End;
 End;
 
@@ -1448,6 +1477,8 @@ Begin
   MAdd(cmVue + 15, '~Application DOS');
   MAdd(cmVue + 16, '~Application OS/2 32 bits');
   MAdd(cmVue + 17, '~Application OS/2 1.x');
+  MAdd(0, '');
+  MAdd(cmVue + 25, 'Programmes ~compress'#130's');
   MSubEnd;
   MSubBegin(305, '~Serveur');
   MAdd(cmVue + 18, '~Pile TCP/IP');

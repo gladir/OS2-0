@@ -197,6 +197,10 @@ echo "== Outils (Free Pascal)"
 # IPFC : compilateur IPF -> .INF (documents en ligne lus par VIEW : Reference
 # des commandes CMDREF.INF, Utilisation de VIEW VIEW.INF)
 "$FPC" -FU"$W/obj" -o"$W/ipfc" "$ROOT/TOOLS/IPFC.PAS" > "$W/ipfc.log" || { cat "$W/ipfc.log"; exit 1; }
+# MKZEXE : compresse les programmes .EXE de plus de 755000 octets du CD-ROM
+# (format OS2Z : deflate de zlib, en-tete et table d'importation gardes en
+# clair) ; le noyau les decompresse au chargement. Jamais les DLL
+"$FPC" -O1 -FU"$W/obj" -o"$W/mkzexe" "$ROOT/TOOLS/MKZEXE.PAS" > "$W/mkzexe.log" || { cat "$W/mkzexe.log"; exit 1; }
 
 echo "== Noyau (OS2PC)"
 "$W/os2pc" -COS2BOOT "$HERE/OS2BOOT.PAS" "$W/cd/OS2BOOT"
@@ -673,6 +677,14 @@ cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
 cp "$ROOT"/IMAGE/MUSIQUE/*.MP3 "$W/cd/"
 cp "$ROOT"/IMAGE/NOTATOR/*.SON "$ROOT"/IMAGE/NOTATOR/*.MID "$ROOT"/IMAGE/NOTATOR/NOTATOR.TXT "$W/cd/"
 cp "$ROOT/IMAGE/SYSTEM/CONFIG.SYS" "$W/cd/CONFIG.SYS"
+
+# Programmes compresses : les .EXE de plus de 755000 octets (PYTHON3, ANYMP4,
+# VIDPLAY, OS2PC, TRANSLAT...) au format OS2Z ; le noyau les decompresse au
+# chargement (partie 13f de OS2KRNL.PAS). Le noyau, OS2LDR, OS2BOOT, les DLL
+# et les petits programmes restent tels quels. MKZEXE /D les remet dans leur
+# etat d'origine (ex. pour lancer PYTHON3.EXE sur un OS/2 d'origine)
+echo "== Programmes compresses (MKZEXE, .EXE de plus de 755000 octets)"
+"$W/mkzexe" /Q /SEUIL:755000 "$W/cd" || exit 1
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
