@@ -4396,6 +4396,17 @@ le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
     BIOS apres la prise du controleur AHCI par le noyau, paraissait etre
     un autre disque ; un disque du BIOS sans signature 55AAh au
     secteur 0 est maintenant ignore.
+  - gel de 10 s puis SYS3175 a chaque compilation (corrige) : sur une
+    machine VirtualBox de 256 Mo, la souris et le clavier figeaient
+    pendant la compilation, puis OS2PC.EXE s'arretait sur TRAP 0010
+    (Runtime error 207). Le gel : la tache qui attend le disque dans le
+    noyau n'etait jamais preemptee ; le noyau cede maintenant le
+    processeur au retour de ReadFile/WriteFile appeles par un programme
+    quand sa tranche de temps est finie (pas pour les programmes PM),
+    et PASCAL4 ecrit le programme traduit par blocs de 32 Ko. Le TRAP :
+    OS2PC convertissait les litteraux reels par Trunc (entier 32 bits),
+    qui debordait au-dela de 2^31 ; la conversion se fait maintenant
+    en morceaux de 32 et 16 bits (RealToComp).
 
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------

@@ -6802,8 +6802,42 @@ Begin
   CloseHandle := 0;
 End;
 
+{ Point de preemption au retour d'une lecture ou d'une ecriture (ReadFile,
+  WriteFile) appelee par le code d'un programme. La minuterie ne preempte
+  une tache que si elle l'interrompt dans le code de son programme ; un
+  programme qui fait surtout des entrees/sorties (PASCAL4 ecrivant le
+  programme traduit : des milliers de petites ecritures, chacune attendue
+  dans le noyau par AhciCmd ou HdWait) est presque toujours interrompu dans
+  le noyau et gardait le processeur : sur un disque lent (VirtualBox sans
+  antememoire de l'hote), souris, clavier et bureau figes une dizaine de
+  secondes a chaque compilation. Ici, quand la tranche de temps est
+  epuisee, la tache cede le processeur comme si la minuterie l'avait
+  interrompue juste apres l'appel : seulement pour un appel venu du code du
+  programme (Ret : adresse de retour dans l'appelant du thunk _TPX_ de
+  l'exportation ; pas d'une DLL ni du noyau), d'un
+  programme preemptible (pas de PM), interruptions permises (pas dans le
+  filtre d'exception appele par Trap). }
+Procedure IoPreempt(Ret : LongInt);
+Var Fl : LongInt;
+Begin
+  If (NTasks <= 1) Or (CurTask <= 0) Or (CurProc < 0) Then Exit;
+  If Procs[CurProc].NoPreempt Then Exit;
+  If Ticks - SliceStart < TkSlice[CurTask] Then Exit;
+  If Not (((Ret >= ProcWinBase) And (Ret < ProcWinBase + ProcWinSize)) Or
+          ((Procs[CurProc].ImgBase <> 0) And (Ret >= Procs[CurProc].ImgBase) And
+           (Ret < Procs[CurProc].ImgBase + Procs[CurProc].ImageSize))) Then Exit;
+  Fl := 0;
+  asm
+    pushfd
+    pop eax
+    mov Fl,eax
+  end;
+  If (Fl And $200) = 0 Then Exit;
+  Yield;
+End;
+
 Function ReadFile(H, Buf, N, PRead, Ovl : LongInt) : LongInt;
-Var F, Got, A, Sect, Ofs, Chunk, Ram, IR : LongInt; S : String;
+Var F, Got, A, Sect, Ofs, Chunk, Ram, IR : LongInt; S : String; Ret : LongInt;
 Begin
   ReadFile := 1;
   Got := 0;
@@ -6900,6 +6934,13 @@ Begin
     End;
   End;
   If PRead <> 0 Then MemL[0:PRead] := Got;
+  { adresse de retour dans l'appelant du thunk _TPX_ (programme, DLL ou noyau) }
+  asm
+    mov eax,[ebp]
+    mov eax,[eax+4]
+    mov Ret,eax
+  end;
+  IoPreempt(Ret);
 End;
 
 { Sortie standard du processus courant : 0 (console) ou handle de
@@ -6914,7 +6955,7 @@ Begin
 End;
 
 Function WriteFile(H, Buf, N, PWritten, Ovl : LongInt) : LongInt;
-Var F, Ram, IR, Done : LongInt;
+Var F, Ram, IR, Done, Ret : LongInt;
 Begin
   WriteFile := 1;
   If LkUsed > 0 Then
@@ -6993,6 +7034,13 @@ Begin
   End;
   { le runtime passe parfois l'adresse en lpOverlapped (INT 21h AH=02h) }
   If PWritten <> 0 Then MemL[0:PWritten] := N;
+  { adresse de retour dans l'appelant du thunk _TPX_ (programme, DLL ou noyau) }
+  asm
+    mov eax,[ebp]
+    mov eax,[eax+4]
+    mov Ret,eax
+  end;
+  IoPreempt(Ret);
 End;
 
 Function WriteConsoleA(H, Buf, N, PWritten, Res : LongInt) : LongInt;

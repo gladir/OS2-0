@@ -482,16 +482,17 @@ End;
 Procedure Vue4;
 Begin
   ArCmd('H|Noyau : t'#131'ches, ordonnanceur '#133' 100 Hz et sessions');
-  ArCmd('B|6|22|300|112|M|Limites et structures');
+  ArCmd('B|6|22|300|110|M|Limites et structures');
   ArCmd('+|64 processus ; THREADS= : 128 t'#131'ches|16 sessions ; PID d'#138's 2 (1 = noyau)|pile 256 Ko (ou' +
     ' SizeOfStackReserve)|NewTask : EFLAGS 202h, FPU initiale|StartProcess : fil 1 du processus' +
     '|Reap : lib'#138're t'#131'ches et sessions');
-  ArCmd('B|6|142|300|127|R|IrqTimer (IRQ 0, diviseur 11932)');
+  ArCmd('B|6|134|300|153|R|IrqTimer (IRQ 0, diviseur 11932)');
   ArCmd('+|pr'#130'empte si EIP dans 400000h-7FFFFFh|ou si CPL = 3 (NE 16 bits, DPMI)|noyau et DLL : jam' +
     'ais pr'#130'empt'#130's|tranche TIMESLICE= (30 ms par|  d'#130'faut ; classe 1 : 10 ms) ; PM : NoPreempt (KTask 4)|VDM :' +
     ' VmTick (interr. virtuelles)');
   ArCmd('+|Idle : Yield, ou HLT si tout attend');
-  ArCmd('B|6|277|300|121|B|CtxSwitch et SwitchTo|pushfd, cli, pushad, FNSAVE (108 o)|'#130'change d''ESP ' +
+  ArCmd('+|retour de ReadFile/WriteFile (code du|  programme) : Yield si tranche finie');
+  ArCmd('B|6|291|300|108|B|CtxSwitch et SwitchTo|pushfd, cli, pushad, FNSAVE (108 o)|'#130'change d''ESP ' +
     '; PDE 0, CR3 (session)|MapWindow : PDE 1 du processus|TSS.ESP0, s'#130'lecteur FS (TIB LX)|FRST' +
     'OR, popad, popfd|NextTask : tourniquet + MAXWAIT=');
   ArCmd('Z|318|20|308|378|N|Sessions ('#130'crans virtuels)');
