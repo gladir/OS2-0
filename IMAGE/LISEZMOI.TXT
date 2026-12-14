@@ -2608,6 +2608,42 @@ fleches, ne faisait rien (profils du dialogue Format de sortie, liste
 des fichiers, boite de fichiers...) ; il fait maintenant defiler d'une
 page, et le curseur de l'ascenseur se glisse a la souris.
 
+Etiquettes et memoire (corrige) : OS2PC donnait a chaque etiquette
+(Label / Goto) un nom global ; deux routines qui avaient la meme
+etiquette sautaient toutes deux a la premiere (le decodeur WMV2 du
+Convertisseur en sortait par une division par zero). Le nom porte
+maintenant la routine. Les fuites de memoire de quelques moteurs (images
+MJPEG, H.264 et MPEG-4, arbres WMV2 et WMA) sont aussi corrigees : elles
+vidaient la memoire quand on traitait plusieurs fichiers.
+
+Visionneuse video (VIDPLAY.EXE, dossier Multimedia)
+---------------------------------------------------
+La Visionneuse video lit les videos MP4, M4V, MOV, 3GP, 3G2, F4V, FLV,
+AVI, DivX, WMV, ASF et MKV avec le son. Le format est reconnu par le
+contenu du fichier, pas par l'extension. Ses decodeurs sont repris du
+Convertisseur de format video : H.264, HEVC, MPEG-4 part 2 (XviD, DivX),
+H.263 et Sorenson, WMV1/2, Motion JPEG et VP8 pour l'image ; AAC, MP3,
+MP2, AC-3, WMA, PCM et ADPCM pour le son. Tout le programme est dans
+APPS/VIDPLAY.PAS, compile par OS2PC.
+
+Le son est joue par MDM.DLL et sa position sert d'horloge : les images
+en retard sont sautees. Le decodage se fait dans des fils preemptibles,
+sans bloquer le bureau. Menus Fichier, Lecture, Affichage, Son et Aide ;
+barre de commande grise (curseur de position, debut, reculer, lecture,
+pause, arret, avancer, fin, sourdine, volume) ; liste de lecture,
+fichiers recents, informations sur le fichier ; taille d'origine, x2 ou
+ajustee a la fenetre. Touches : Espace (lecture/pause), S (arret),
+point (image suivante), fleches (5 s), Pg prec/suiv (une minute),
+N/P (fichier suivant/precedent), L (boucle), M (sourdine), 1, 2, 3
+(tailles). Reglages dans VIDPLAY.INI.
+
+Exemples dans C:\VIDPLAY : MANDEL.MP4, VIE.FLV, MIRE.AVI, DEGRADE.WMV et
+BARRES.MOV. VIDPLAY /TEST decode des fichiers d'essai et compare chaque
+image a une reference (resultats sur COM1) ; VIDPLAY /PERF mesure la
+lecture. Non pris en charge : VP9, MPG/VOB, le son Vorbis, Opus,
+HE-AAC et WMA Pro. Dans QEMU, sans acceleration, une partie des images
+est sautee pour garder le son juste.
+
 Globule blanc, GAMERS.DLL et Statistiques de jeu (dossier Jeux)
 ---------------------------------------------------------------
 Globule blanc (GLOBULE.EXE, source GLOBULE.PAS) est un jeu de poursuite
