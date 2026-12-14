@@ -205,6 +205,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Caméra (dossier Multimédia), permet d'essayer la caméra USB en service et d'obtenir ses informations : vue Aperçu (image en direct, MJPEG décodé dans le programme, YUY2, NV12), vue Formats (tailles et cadences), vue Réglages (luminosité, contraste, balance des blancs, exposition...), vue Informations (fabricant, VID/PID, vitesse, contrôleur, descripteurs UVC décodés), vue Test (essai complet) ; photos BMP et JPEG, rapport dans C:\CAMERA.TXT ; pilote CAMERA.DLL sur la pile USB de GAMEPAD.DLL.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ANYMP4.PAS</b></td>
+			<td>Cette application, Convertisseur de format vidéo (dossier Multimédia, ANYMP4.EXE), est le portage pour Presentation Manager d'ANYMP4.PAS du dépôt FFMPEG-0 : conversion de fichiers vidéo, audio et image (MP4, MOV, MKV, WebM, AVI, FLV, TS, MXF, WMV, MPG, OGV, MP3, AAC, FLAC, WMA, AC-3, WAV, GIF, BMP...), moteurs H.264, HEVC, VP8, VP9, AV1, ProRes et DNxHD écrits en Pascal ; onglets Convertisseur, Ripper (DVD, Blu-ray), MV (diaporama), Collage et Boîte à outils (16 outils) ; exemples dans C:\ANYMP4.</td>
+		</tr>
+		<tr>
 			<td><b>GLOBULE.PAS</b></td>
 			<td>Ce jeu, Globule blanc (dossier Jeux), est un jeu de poursuite original : un globule blanc qui mange les virus et les méchantes bactéries dans les vaisseaux sanguins (roses, aux parois courbes) du corps humain. Le globule reste au centre de la fenêtre et le corps défile sous lui ; à droite, le corps humain complet avec un rectangle qui montre la partie affichée. Le plomb est mortel, les globules rouges et les bonnes bactéries font perdre des points, le sel, les minéraux et le sucre n'ont presque pas d'effet ; indicateur de contamination (0 % : partie gagnée) ; trophées et pointages inscrits dans GAMERS.DLL ; manette de jeu (GAMEPAD.DLL).</td>
 		</tr>
@@ -5831,6 +5835,81 @@ Le même script fabrique aussi le CD-ROM d'installation <b>IMAGE/OS2INST.ISO</b>
 Pour essayer HPFS sur un disque dur, ajouter une image disque dont une partition est de type 07h (<code>-hda disque.img</code>) : formatée HPFS, elle devient l'unité D: (le disque virtuel passe à E:).
 
 Voir <a href="IMAGE/LISEZMOI.TXT">IMAGE/LISEZMOI.TXT</a> pour les détails (carte mémoire, CONFIG.SYS, limites).
+
+<h3>Convertisseur de format vidéo (APPS/ANYMP4.PAS)</h3>
+
+Le dossier <b>Multimédia</b> contient le <b>Convertisseur de format vidéo</b> (ANYMP4.EXE, icône de deux pellicules reliées par une flèche jaune). C'est le portage pour Presentation Manager d'<b>ANYMP4.PAS</b> du dépôt <b>FFMPEG-0</b>, un convertisseur vidéo, audio et image complet écrit en Pascal, sans bibliothèque externe. <b>Tout</b> le programme d'origine est repris dans un seul fichier, <code>APPS/ANYMP4.PAS</code> (environ 134 000 lignes) : les moteurs (environ 125 000 lignes) sont recopiés tels quels, et l'interface est refaite pour PM avec l'apparence d'OS/2 Warp 3.
+
+<img width="640" height="480" alt="OS2-Zero : le Convertisseur de format vidéo, onglet Convertisseur avec trois fichiers" src="IMAGE/ANYMP4_PRINCIPAL.png" />
+
+<ul>
+	<li><b>Entrées</b> : MP4, MOV, M4V, 3GP, FLV, AVI, MKV, WebM, TS, M2TS, MTS, MXF, WMV, ASF, MPG, VOB, OGV et flux bruts ; vidéo H.264, HEVC, VP8, VP9, AV1, VP6, ProRes, MPEG-1/2/4, H.263 (Sorenson), VC-1, Theora, MJPEG ; audio MP3, AAC, AC-3, DTS, Vorbis, Opus, WMA, FLAC, WAV, AIFF, VOC, MOD ; images BMP et GIF.</li>
+	<li><b>Sorties</b> : MP4, MOV, M4V, 3GP, FLV, AVI, MKV, WebM, TS, M2TS, MXF, WMV, MPG, OGV ; MP3, WAV, AIFF, AU, AAC, M4A, OGG, AC-3, FLAC, WMA ; GIF et BMP. Copie de flux sans perte quand c'est possible (avec découpe), sinon transcodage.</li>
+	<li><b>Carnet à cinq onglets</b> (reliure à spirale, comme les carnets d'OS/2) :
+	<ul>
+		<li><b>Convertisseur</b> : liste des fichiers avec miniature, source, sortie, piste audio et sous-titre ; <b>Modifier</b> (rotation, rognage, effets, filigrane, audio, sous-titre), <b>Couper</b>, <b>Format de sortie</b> (vidéos, audio, appareils, images ; 81 profils, personnalisables), Convertir tout, fusion en un seul fichier ; aperçu vidéo animé en cliquant sur une miniature.</li>
+		<li><b>Ripper</b> : DVD (dossier VIDEO_TS ou image ISO/UDF) et Blu-ray (dossier BDMV ou image), titres et chapitres, copie sans réencodage (MPEG-2 PS, M2TS).</li>
+		<li><b>MV</b> : diaporama (GIF animé et musique MP3) avec thèmes et transitions.</li>
+		<li><b>Collage</b> : 12 modèles, rapports 16:9, 4:3, 1:1 et 9:16, bordure, couleur, exportation BMP ou GIF.</li>
+		<li><b>Boîte à outils</b> : 16 outils (compresseur, métadonnées ID3, créateur de GIF, anaglyphe 3D, amélioration, rogneur, fusion, vitesse, inverseur, rotateur, volume, synchronisation audio, couleurs, recadrage, filigrane, extraction de l'audio).</li>
+	</ul></li>
+	<li><b>Menus d'OS/2</b> : la barre de menus dessinée par l'original est remplacée par une vraie barre de menus de PM (<b>Fichier</b>, <b>Édition</b>, <b>Affichage</b>, <b>Outils</b>, <b>Aide</b>, avec mnémoniques et coches) ; les dialogues sont gris en relief, et la boîte de choix des fichiers est à l'OS/2 (Nom du fichier, Lecteur, Répertoires, Fichiers, Type de fichier).</li>
+	<li><b>Le bureau reste réactif</b> pendant une conversion : la logique de l'application et les moteurs tournent dans un fil séparé (<code>DosCreateThread</code>), que le noyau préempte comme un programme ordinaire (nouvelle opération <code>KrnTaskCtl 37</code>), alors que le fil des fenêtres reste coopératif comme tout programme PM. Le fil de PM ne recopie par <code>GpiDrawBits</code> que la partie de l'image qui a changé.</li>
+	<li><b>Fichiers</b> : options dans ANYMP4.INI à côté de l'exécutable ; sortie par défaut dans <code>X:\ANYMP4\SORTIE</code> (X : premier disque inscriptible). Exemples (vidéos et son synthétiques) dans <code>C:\ANYMP4</code> : IN264.MP4 (H.264 et AAC), INVP9.WEB (WebM VP9), IN.MP3, IN.BMP.</li>
+	<li><b>Ligne de commande</b> : <code>ANYMP4 [fichier ...]</code> ajoute les fichiers à la liste ; <code>/ONGLET:n</code> ouvre l'onglet n ; <code>/TEST</code> fait les essais des moteurs et de l'interface (résultats sur COM1) ; <code>/LOT:fichier</code> fait des conversions en lot, et <code>/DUMP</code> ou <code>/DUMPF:fichier</code> recopient les sorties sur COM1 en hexadécimal pour les vérifier sur une autre machine ; <code>/?</code> donne l'aide.</li>
+</ul>
+
+Menu <b>Fichier</b> et menu <b>Outils</b> de la barre de menus de PM :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, menu Fichier" src="IMAGE/ANYMP4_MENU_FICHIER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, menu Outils et onglet Boîte à outils" src="IMAGE/ANYMP4_MENU_OUTILS_COCHE.png" />
+
+Format de sortie (profils vidéo, audio, appareils et images) :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, dialogue Format de sortie" src="IMAGE/ANYMP4_FORMAT.png" />
+
+Modifier (rotation et rognage, avec l'aperçu avant et après), puis Couper :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, dialogue Modifier, rotation et rognage" src="IMAGE/ANYMP4_MODIFIER_ROTATION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, dialogue Couper d'une vidéo VP9" src="IMAGE/ANYMP4_COUPER_VP9.png" />
+
+Conversion en cours (progression dans la ligne de chaque fichier, bouton Arrêter) :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, conversion en cours" src="IMAGE/ANYMP4_PROGRESSION.png" />
+
+Ripper (image ISO d'un DVD), MV (aperçu du diaporama), Collage et Boîte à outils :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, onglet Ripper avec un DVD" src="IMAGE/ANYMP4_RIPPER_DVD.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, aperçu d'un diaporama MV" src="IMAGE/ANYMP4_MV_APERCU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, onglet Collage" src="IMAGE/ANYMP4_COLLAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, onglet Boîte à outils" src="IMAGE/ANYMP4_OUTILS.png" />
+
+Boîte de choix des fichiers à l'OS/2, et la boîte À propos :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, boîte de choix d'une image ISO" src="IMAGE/ANYMP4_SELECTEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, boîte À propos" src="IMAGE/ANYMP4_APROPOS.png" />
+
+<b>Changements du système</b> faits pour ce programme :
+<ul>
+	<li><b>Programmes de plus de 4 Mo</b> : ANYMP4.EXE fait 5,3 Mo, et son image en mémoire, variables globales comprises, fait environ 17 Mo, plus que la fenêtre de 4 Mo d'un processus (00400000h-007FFFFFh). OS2PC ajoute maintenant une section <code>.reloc</code> à un tel exécutable (et à lui seul : les autres restent identiques), et le noyau le charge à son adresse physique en appliquant les relocalisations, comme il le faisait déjà pour un LX de plus de 4 Mo (PYTHON3.EXE) ; 64 Mo au plus.</li>
+	<li><b>KrnTaskCtl 37</b> : un fil de calcul d'un programme PM peut être préempté par la minuterie, alors que les autres fils de ce programme restent coopératifs.</li>
+	<li><b>Corrections d'OS2PC</b> trouvées par ce portage : variables globales placées en double dans la zone des zéros ; constante typée initialisée par <code>@V</code> ; indexation d'un paramètre sans type (<code>TArr(B)[i]</code>, qui partait de la valeur du premier octet) ; <code>@P</code> d'une variable procédurale en mode TP ; constantes réelles définies par une expression (<code>1.0/32768.0</code> valait 1.0) ; constantes entières de 64 bits ; <code>ReallocMem</code> du runtime, qui appelait une fonction que le noyau n'exporte pas. Les 305 programmes du dépôt ont été compilés par l'ancien et le nouvel OS2PC puis comparés : 292 sont identiques ; les 13 autres ne changent que par ces corrections (par exemple <code>PiOver180</code> de Paint, qui valait Pi, ou <code>math.erf</code> de Python 3, maintenant juste).</li>
+</ul>
+
+<b>Essais</b> dans QEMU (256 Mo) :
+<ul>
+	<li><code>ANYMP4 /TEST</code> : 49 essais, 49 OK, 0 échec.</li>
+	<li>Conversions en lot de fichiers d'essai courts (fabriqués par ffmpeg sur une autre machine) : 35 sur 37 réussissent. Les deux autres échouent à cause du banc d'essai : une sortie 1080p dont le fichier temporaire ne tient pas dans le disque en mémoire du CD-ROM en direct, et une extension de 4 lettres tronquée par le CD-ROM. Chaque sortie, recopiée sur COM1, a été relue par ffprobe et décodée par ffmpeg sans erreur.</li>
+	<li>Comparés aux sorties du programme d'origine compilé par Free Pascal sous Linux, ces fichiers sont identiques octet pour octet en MP3, WAV, ADPCM, AIFF, AU, AAC, M4A, WMA, AC-3, FLAC, ProRes, DNxHD, MP4 5.1, MKV AC-3, TS, BMP, GIF et image vers MP4. Le Ripper donne exactement le VOB du DVD d'essai. Écarts restants : numéro de série Ogg (aléatoire), identifiant et date du MXF, décodage Vorbis (quelques échantillons à ±1), et H.264 avec perte (arrondis du x87 contre SSE, même qualité à 0,001 dB près).</li>
+	<li>Interface : tous les onglets, menus et dialogues ; une vidéo tournée et éclaircie, et une vidéo VP9 coupée par l'interface, ont été relues et vérifiées. Le menu système de la fenêtre s'ouvre aussi vite pendant un transcodage qu'au repos.</li>
+	<li>QEMU sans accélération est environ 30 fois plus lent que la machine hôte : transcodage d'une courte vidéo en VP9 en 682 s, en AV1 en 719 s, en AVI en 65 s. Non essayés : Blu-ray, DVD avec de vrais menus, sorties 1080p ; VirtualBox et une vraie machine.</li>
+</ul>
 
 <h2>Compilation</h2>
 	

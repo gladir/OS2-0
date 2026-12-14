@@ -2547,6 +2547,62 @@ image jetee ni erreur USB, sur EHCI et xHCI, en isochrone et en bloc.
 Dans QEMU sans acceleration, le dessin de l'apercu ralentit l'invite :
 la fenetre montre alors de 3 a 16 images/s.
 
+Convertisseur de format video (ANYMP4.EXE, dossier Multimedia)
+--------------------------------------------------------------
+Portage pour Presentation Manager d'ANYMP4.PAS du depot FFMPEG-0, un
+convertisseur video, audio et image complet ecrit en Pascal (source
+APPS/ANYMP4.PAS, un seul fichier, environ 134 000 lignes). Tout le
+programme d'origine est repris : les moteurs sont recopies tels quels,
+l'interface est refaite avec les menus et l'apparence d'OS/2 Warp 3.
+  - entrees : MP4, MOV, M4V, 3GP, FLV, AVI, MKV, WebM, TS, M2TS, MXF,
+    WMV, MPG, VOB, OGV ; video H.264, HEVC, VP8, VP9, AV1, VP6, ProRes,
+    MPEG-1/2/4, H.263, VC-1, Theora, MJPEG ; audio MP3, AAC, AC-3, DTS,
+    Vorbis, Opus, WMA, FLAC, WAV, AIFF, VOC, MOD ; images BMP et GIF ;
+  - sorties : MP4, MOV, M4V, 3GP, FLV, AVI, MKV, WebM, TS, M2TS, MXF,
+    WMV, MPG, OGV ; MP3, WAV, AIFF, AU, AAC, M4A, OGG, AC-3, FLAC, WMA ;
+    GIF, BMP ; copie de flux sans perte quand c'est possible ;
+  - carnet a cinq onglets : Convertisseur (Modifier : rotation,
+    rognage, effets, filigrane, audio, sous-titre ; Couper ; Format de
+    sortie : 81 profils), Ripper (DVD VIDEO_TS ou image ISO/UDF, Blu-ray
+    BDMV), MV (diaporama GIF + musique), Collage (12 modeles), Boite a
+    outils (16 outils audio et image) ;
+  - barre de menus de PM (Fichier, Edition, Affichage, Outils, Aide),
+    dialogues gris, boite de choix des fichiers a l'OS/2 ;
+  - les conversions tournent dans un fil separe, preempte par le noyau
+    (KrnTaskCtl 37) : le bureau reste reactif ;
+  - ANYMP4.INI a cote de l'executable ; sortie par defaut dans
+    X:\ANYMP4\SORTIE (premier disque inscriptible) ; exemples
+    synthetiques dans C:\ANYMP4 (IN264.MP4, INVP9.WEB, IN.MP3, IN.BMP).
+
+  ANYMP4 [fichier ...] [/ONGLET:n] [/TEST] [/LOT:fichier [/DUMP]]
+         [/DUMPF:fichier] [/?]
+
+/TEST : essais des moteurs et de l'interface sur COM1 (49 essais, 49
+OK). /LOT : conversions en lot ; /DUMP et /DUMPF recopient les sorties
+sur COM1 en hexadecimal. Essais dans QEMU (256 Mo) : 35 conversions sur
+37 (les deux autres echouent faute de place sur le disque en memoire du
+CD-ROM en direct, ou a cause d'une extension de 4 lettres), sorties
+relues par ffprobe et ffmpeg sur une autre machine, identiques octet
+pour octet a celles du programme d'origine compile par Free Pascal pour
+la plupart des formats (MP3, WAV, AAC, FLAC, AC-3, WMA, ProRes, TS,
+GIF, BMP...). QEMU sans acceleration est environ 30 fois plus lent que
+l'hote (une courte video en VP9 : 682 s). Non essayes : Blu-ray, DVD
+avec de vrais menus, sorties 1080p, VirtualBox.
+
+Changements du systeme pour ce programme :
+  - programmes de plus de 4 Mo : ANYMP4.EXE occupe environ 17 Mo en
+    memoire, plus que la fenetre de 4 Mo d'un processus ; OS2PC ajoute
+    une section .reloc a un tel executable (a lui seul) et le noyau le
+    charge a son adresse physique, comme un LX de plus de 4 Mo ;
+  - KrnTaskCtl 37 : un fil de calcul d'un programme PM peut etre
+    preempte ;
+  - corrections d'OS2PC : globales en double dans la zone des zeros,
+    constante typee initialisee par @V, indexation d'un parametre sans
+    type, @P d'une variable procedurale en mode TP, constantes reelles
+    definies par une expression, constantes entieres de 64 bits,
+    ReallocMem du runtime. Sur 305 programmes recompiles, 292 sont
+    identiques et les 13 autres ne changent que par ces corrections.
+
 Globule blanc, GAMERS.DLL et Statistiques de jeu (dossier Jeux)
 ---------------------------------------------------------------
 Globule blanc (GLOBULE.EXE, source GLOBULE.PAS) est un jeu de poursuite

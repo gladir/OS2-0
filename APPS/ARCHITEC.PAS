@@ -487,11 +487,11 @@ Begin
     ' SizeOfStackReserve)|NewTask : EFLAGS 202h, FPU initiale|StartProcess : fil 1 du processus' +
     '|Reap : lib'#138're t'#131'ches et sessions');
   ArCmd('B|6|134|300|153|R|IrqTimer (IRQ 0, diviseur 11932)');
-  ArCmd('+|pr'#130'empte si EIP dans 400000h-7FFFFFh|ou si CPL = 3 (NE 16 bits, DPMI)|noyau et DLL : jam' +
-    'ais pr'#130'empt'#130's|tranche TIMESLICE= (30 ms par|  d'#130'faut ; classe 1 : 10 ms) ; PM : NoPreempt (KTask 4)|VDM :' +
+  ArCmd('+|pr'#130'empte si EIP dans l''image du|  programme ou CPL = 3 (NE, DPMI)|noyau et DLL : jam' +
+    'ais pr'#130'empt'#130's|TIMESLICE= 30 ms (classe 1 : 10 ms)|PM : NoPreempt (KTask 4), sauf un|  fil de calcul (KTask 37, ANYMP4)|VDM :' +
     ' VmTick (interr. virtuelles)');
   ArCmd('+|Idle : Yield, ou HLT si tout attend');
-  ArCmd('+|ReadFile/WriteFile d''un programme :|  Yield au retour si tranche finie');
+  ArCmd('+|Yield apr'#138's E/S si tranche finie');
   ArCmd('B|6|291|300|108|B|CtxSwitch et SwitchTo|pushfd, cli, pushad, FNSAVE (108 o)|'#130'change d''ESP ' +
     '; PDE 0, CR3 (session)|MapWindow : PDE 1 du processus|TSS.ESP0, s'#130'lecteur FS (TIB LX)|FRST' +
     'OR, popad, popfd|NextTask : tourniquet + MAXWAIT=');
@@ -523,7 +523,7 @@ Begin
     ' 16 bits : porte LDT -> NeDispatch. V86, DPMI :');
   ArCmd('+|#GP -> moniteur de la VDM. API absente : SYS1804.');
   ArCmd('B|6|202|306|97|M|KrnTaskCtl(op, p1, p2, p3)|0 c'#130'der, 1 fil, 2 attendre, 5 tuer|4 sans pr'#130'e' +
-    'mption, 15-17 gros blocs|21 texte SYS3175, 30 NE 16:16|34/35 Gestionnaire des t'#131'ches|60-70' +
+    'mption, 15-17 gros blocs|21 texte SYS3175, 30 NE 16:16|34/35 Gest. des t'#131'ches, 37 fil PM|60-70' +
     ' d'#130'bogueur (DR0, pas '#133' pas)');
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
@@ -635,7 +635,7 @@ Begin
   ArCmd('N|6|26|1');
   ArCmd('L|32|26|X|.idata du programme : DLL et noms');
   ArCmd('N|6|54|2');
-  ArCmd('L|32|54|X|LoadProgram : PE '#133' 00400000h, sinon SYS0193');
+  ArCmd('L|32|54|X|LoadProgram : PE '#133' 00400000h ; > 4 Mo : .reloc');
   ArCmd('N|6|82|3');
   ArCmd('L|32|82|X|chaque DLL : d'#130'j'#133' dans la table ?');
   ArCmd('N|6|110|4');
@@ -866,7 +866,7 @@ Begin
   ArCmd('N|6|159|6');
   ArCmd('L|32|159|X|NE 16 bits -> NeLoadExe ; DOS -> VDM');
   ArCmd('N|6|186|7');
-  ArCmd('L|32|186|X|PDE 1 (4 Mo) ; LX > 4 Mo : adresse physique');
+  ArCmd('L|32|186|X|PDE 1 (4 Mo) ; PE, LX > 4 Mo : adr. physique');
   ArCmd('N|6|213|8');
   ArCmd('L|32|213|X|importations -> IAT ; DLL partag'#130'es');
   ArCmd('N|6|240|9');
@@ -882,7 +882,7 @@ Begin
   ArCmd('N|6|375|14');
   ArCmd('L|32|375|X|ExitProcess : Reap lib'#138're tout');
   ArCmd('B|408|22|218|97|B|Programme PE (OS2PC)|en-t'#136'te MZ + PE i386|.text .data .idata|.edata, .re' +
-    'loc (DLL)|runtime dans l''EXE|-COS2 : 00400000h');
+    'loc (DLL, EXE > 4 Mo)|runtime dans l''EXE|-COS2 : 00400000h');
   ArCmd('B|408|127|218|97|P|Processus|fen'#136'tre 00400000h '#133'|  007FFFFFh (PDE 1)|anneau 0 ; 30 ms|64 p' +
     'rocessus au plus|parent, code de sortie');
   ArCmd('B|408|232|218|82|O|Session|texte : CMD.EXE, VIO|PM : PMSHELL et les|  fen'#136'tres PM|16 sessi' +
