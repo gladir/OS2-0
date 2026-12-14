@@ -36,6 +36,8 @@ Program OS2KRNL;
     Partie 12 - Couche API (DOSCALLS) utilisee par le runtime de OS2PC
     Partie 13 - Chargeur de programmes PE et processus
     Partie 14 - Demarrage du systeme : CONFIG.SYS et CMD.EXE
+    Partie 13f- Programmes compresses (format OS2Z de MKZEXE) : inflate
+                en Pascal, ExeUnpack dans LoadProgram, KrnTaskCtl 130-132
     Partie 13e- Virtualisation materielle (KrnVirt) : AMD-V (SVM + NPT),
                 Intel VT-x (VMX + EPT, invite sans restriction) ou mode
                 virtuel 8086, pour les machines de VIRTUAL.EXE
@@ -8392,6 +8394,471 @@ Begin
   FileExists := PathInfo(Path, A, S, T, L, R) And ((A And FileAttrDirectory) = 0);
 End;
 
+{ ==================================================================== }
+{ Partie 13f - Programmes compresses (format OS2Z, decompression)      }
+{ ==================================================================== }
+{ Les EXE de plus de 755000 octets du CD-ROM sont compresses a la
+  construction par TOOLS/MKZEXE.PAS (deflate, RFC 1951, dans une
+  enveloppe zlib, RFC 1950). Le fichier compresse garde :
+   - ses premiers octets tels quels (talon MZ, en-tete PE ou LX, table
+     des sections ; 4096 octets) : un programme qui lit l'en-tete d'un
+     EXE (DosQueryAppType, IsDosFile, le bureau...) le trouve comme avant ;
+   - dans la zone reservee de l'en-tete MZ (1Ch a 3Bh, toujours nulle
+     dans un EXE d'OS2PC) le descripteur, mots de 32 bits :
+       1Ch 'OS2Z'                  20h taille d'origine
+       24h octets gardes en tete   28h position de la table des zones
+       2Ch zones (mot) et version  30h position du flux zlib
+       34h longueur du flux        38h Adler-32 du fichier d'origine
+   - la table des zones claires : copie non compressee de petites
+     sections (table d'importation .idata, lue par le bureau pour
+     reconnaitre un programme de PM), 12 octets par zone : position
+     dans le fichier d'origine, longueur, position dans ce fichier ;
+   - le flux zlib du fichier d'origine entier.
+  LoadProgram decompresse le fichier lu (ExeUnpack) avant de l'analyser :
+  PE, LX et NE se chargent ensuite comme avant (relocalisations, IAT,
+  pages). Le decompresseur est un inflate ecrit ici en Pascal : tables
+  de decodage de 10 bits (un acces par symbole), puis lecture bit a bit
+  des codes plus longs ; la somme Adler-32 est verifiee.
+  KrnTaskCtl 130 lit le fichier d'origine a une position donnee : la
+  tete et les zones claires sans decompresser, le reste dans une copie
+  decompressee gardee en memoire (une seule ; rendue au chargement du
+  programme suivant ou par KrnTaskCtl 132) ; KrnTaskCtl 131 decrit le
+  fichier (compresse ou non, tailles). Les DLL, le noyau, OS2LDR et
+  OS2BOOT ne sont jamais compresses. }
+Const
+  ZxSig = $5A32534F;   { 'OS2Z' }
+  ZxLBase : Array[0..28] Of LongInt = (3, 4, 5, 6, 7, 8, 9, 10, 11, 13,
+    15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163,
+    195, 227, 258);
+  ZxLExt : Array[0..28] Of LongInt = (0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+    2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0);
+  ZxDBase : Array[0..29] Of LongInt = (1, 2, 3, 4, 5, 7, 9, 13, 17, 25,
+    33, 49, 65, 97, 129, 193, 257, 385, 513, 769, 1025, 1537, 2049, 3073,
+    4097, 6145, 8193, 12289, 16385, 24577);
+  ZxDExt : Array[0..29] Of LongInt = (0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4,
+    5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13);
+  ZxClOrd : Array[0..18] Of LongInt = (16, 17, 18, 0, 8, 7, 9, 6, 10, 5,
+    11, 4, 12, 3, 13, 2, 14, 1, 15);
+
+Var
+  ZxIn, ZxInEnd, ZxBuf, ZxCnt, ZxOut, ZxOutEnd : LongInt;
+  { deux arbres de Huffman (0 : litteraux et longueurs, ou codes des
+    longueurs ; 1 : distances) : nombre de codes par longueur, symboles
+    dans l'ordre canonique, table directe des codes de 10 bits au plus
+    (symbole * 16 + longueur, 0 : code plus long) }
+  ZxTCnt  : Array[0..31] Of LongInt;
+  ZxTSym  : Array[0..639] Of LongInt;
+  ZxFast  : Array[0..2047] Of LongInt;
+  ZxLens  : Array[0..319] Of LongInt;
+  ZxTmp   : Array[0..319] Of LongInt;
+  { copie decompressee gardee pour KrnTaskCtl 130 }
+  ZxCName : String;
+  ZxCBuf, ZxCSize, ZxCAdler : LongInt;
+
+{ au moins 24 bits dans le tampon (des zeros apres la fin du flux) }
+Procedure ZxFill;
+Begin
+  While ZxCnt <= 23 Do
+  Begin
+    If ZxIn < ZxInEnd Then
+    Begin
+      ZxBuf := ZxBuf Or (LongInt(Mem[0:ZxIn]) Shl ZxCnt);
+      Inc(ZxIn);
+    End;
+    ZxCnt := ZxCnt + 8;
+  End;
+End;
+
+Function ZxBits(N : LongInt) : LongInt;
+Begin
+  ZxFill;
+  ZxBits := ZxBuf And ((1 Shl N) - 1);
+  ZxBuf := ZxBuf Shr N;
+  ZxCnt := ZxCnt - N;
+End;
+
+{ arbre T a partir des longueurs ZxLens[0..N-1] ; Faux si les longueurs
+  decrivent trop de codes }
+Function ZxBuild(T, N : LongInt) : Boolean;
+Var L, S, C, R, J, Left : LongInt; Offs, Next : Array[0..16] Of LongInt;
+Begin
+  ZxBuild := False;
+  For L := 0 To 15 Do ZxTCnt[T * 16 + L] := 0;
+  For S := 0 To N - 1 Do Inc(ZxTCnt[T * 16 + ZxLens[S]]);
+  ZxTCnt[T * 16] := 0;
+  Left := 1;
+  For L := 1 To 15 Do
+  Begin
+    Left := Left * 2 - ZxTCnt[T * 16 + L];
+    If Left < 0 Then Exit;
+  End;
+  Offs[1] := 0;
+  For L := 1 To 14 Do Offs[L + 1] := Offs[L] + ZxTCnt[T * 16 + L];
+  C := 0;
+  Next[0] := 0;
+  For L := 1 To 15 Do
+  Begin
+    C := (C + ZxTCnt[T * 16 + L - 1]) Shl 1;
+    Next[L] := C;
+  End;
+  FillMem(LongInt(@ZxFast) + T * 4096, 4096, 0);
+  For S := 0 To N - 1 Do
+  Begin
+    L := ZxLens[S];
+    If L > 0 Then
+    Begin
+      ZxTSym[T * 320 + Offs[L]] := S;
+      Inc(Offs[L]);
+      C := Next[L];
+      Inc(Next[L]);
+      If L <= 10 Then
+      Begin
+        { codes ecrits du bit de poids fort au plus faible : inverser }
+        R := 0;
+        For J := 1 To L Do
+        Begin
+          R := (R Shl 1) Or (C And 1);
+          C := C Shr 1;
+        End;
+        J := R;
+        While J < 1024 Do
+        Begin
+          ZxFast[T * 1024 + J] := S * 16 + L;
+          J := J + (1 Shl L);
+        End;
+      End;
+    End;
+  End;
+  ZxBuild := True;
+End;
+
+{ symbole suivant de l'arbre T, -1 si le code n'existe pas }
+Function ZxDecode(T : LongInt) : LongInt;
+Var E, Code, First, Index, Count, L, B : LongInt;
+Begin
+  ZxFill;
+  E := ZxFast[T * 1024 + (ZxBuf And 1023)];
+  If E <> 0 Then
+  Begin
+    L := E And 15;
+    ZxBuf := ZxBuf Shr L;
+    ZxCnt := ZxCnt - L;
+    ZxDecode := E Shr 4;
+    Exit;
+  End;
+  Code := 0; First := 0; Index := 0; B := ZxBuf;
+  For L := 1 To 15 Do
+  Begin
+    Code := Code Or (B And 1);
+    B := B Shr 1;
+    Count := ZxTCnt[T * 16 + L];
+    If (Code >= First) And (Code - First < Count) Then
+    Begin
+      ZxBuf := ZxBuf Shr L;
+      ZxCnt := ZxCnt - L;
+      ZxDecode := ZxTSym[T * 320 + Index + Code - First];
+      Exit;
+    End;
+    Index := Index + Count;
+    First := (First + Count) Shl 1;
+    Code := Code Shl 1;
+  End;
+  ZxDecode := -1;
+End;
+
+{ inflate : flux deflate brut Src (SLen octets) -> Dst (DCap octets au
+  plus) ; rend le nombre d'octets produits, -1 si le flux est invalide }
+Function ZxInflate(Src, SLen, Dst, DCap : LongInt) : LongInt;
+Var Last, Typ, N, I, Sym, Len, Dist, HLit, HDist, HCLen, P, Rep, V : LongInt;
+Begin
+  ZxInflate := -1;
+  ZxIn := Src; ZxInEnd := Src + SLen; ZxBuf := 0; ZxCnt := 0;
+  ZxOut := Dst; ZxOutEnd := Dst + DCap;
+  Repeat
+    Last := ZxBits(1);
+    Typ := ZxBits(2);
+    If Typ = 0 Then
+    Begin
+      { bloc stocke : aligne sur l'octet, longueur et son complement }
+      I := ZxCnt And 7;
+      ZxBuf := ZxBuf Shr I;
+      ZxCnt := ZxCnt - I;
+      N := ZxBits(16);
+      If (N Xor ZxBits(16)) <> $FFFF Then Exit;
+      If ZxOut + N > ZxOutEnd Then Exit;
+      For I := 1 To N Do
+      Begin
+        Mem[0:ZxOut] := ZxBits(8);
+        Inc(ZxOut);
+      End;
+    End
+    Else If Typ = 1 Then
+    Begin
+      { codes fixes }
+      For I := 0 To 143 Do ZxLens[I] := 8;
+      For I := 144 To 255 Do ZxLens[I] := 9;
+      For I := 256 To 279 Do ZxLens[I] := 7;
+      For I := 280 To 287 Do ZxLens[I] := 8;
+      If Not ZxBuild(0, 288) Then Exit;
+      For I := 0 To 29 Do ZxLens[I] := 5;
+      If Not ZxBuild(1, 30) Then Exit;
+    End
+    Else If Typ = 2 Then
+    Begin
+      { codes dynamiques : longueurs codees par un premier arbre }
+      HLit := ZxBits(5) + 257;
+      HDist := ZxBits(5) + 1;
+      HCLen := ZxBits(4) + 4;
+      If (HLit > 286) Or (HDist > 30) Then Exit;
+      For I := 0 To 18 Do ZxLens[I] := 0;
+      For I := 0 To HCLen - 1 Do ZxLens[ZxClOrd[I]] := ZxBits(3);
+      If Not ZxBuild(0, 19) Then Exit;
+      P := 0;
+      While P < HLit + HDist Do
+      Begin
+        Sym := ZxDecode(0);
+        If Sym < 0 Then Exit;
+        If Sym < 16 Then
+        Begin
+          ZxTmp[P] := Sym;
+          Inc(P);
+        End
+        Else
+        Begin
+          If Sym = 16 Then
+          Begin
+            If P = 0 Then Exit;
+            V := ZxTmp[P - 1];
+            Rep := 3 + ZxBits(2);
+          End
+          Else If Sym = 17 Then
+          Begin
+            V := 0;
+            Rep := 3 + ZxBits(3);
+          End
+          Else
+          Begin
+            V := 0;
+            Rep := 11 + ZxBits(7);
+          End;
+          If P + Rep > HLit + HDist Then Exit;
+          While Rep > 0 Do
+          Begin
+            ZxTmp[P] := V;
+            Inc(P);
+            Dec(Rep);
+          End;
+        End;
+      End;
+      For I := 0 To HLit - 1 Do ZxLens[I] := ZxTmp[I];
+      If Not ZxBuild(0, HLit) Then Exit;
+      For I := 0 To HDist - 1 Do ZxLens[I] := ZxTmp[HLit + I];
+      If Not ZxBuild(1, HDist) Then Exit;
+    End
+    Else Exit;
+    If Typ <> 0 Then
+      Repeat
+        Sym := ZxDecode(0);
+        If Sym < 256 Then
+        Begin
+          If (Sym < 0) Or (ZxOut >= ZxOutEnd) Then Exit;
+          Mem[0:ZxOut] := Sym;
+          Inc(ZxOut);
+        End
+        Else If Sym > 256 Then
+        Begin
+          Sym := Sym - 257;
+          If Sym > 28 Then Exit;
+          Len := ZxLBase[Sym] + ZxBits(ZxLExt[Sym]);
+          Sym := ZxDecode(1);
+          If (Sym < 0) Or (Sym > 29) Then Exit;
+          Dist := ZxDBase[Sym] + ZxBits(ZxDExt[Sym]);
+          If (Dist > ZxOut - Dst) Or (ZxOut + Len > ZxOutEnd) Then Exit;
+          If Dist >= Len Then MoveMem(ZxOut - Dist, ZxOut, Len)
+          Else
+            For I := 0 To Len - 1 Do Mem[0:ZxOut + I] := Mem[0:ZxOut + I - Dist];
+          ZxOut := ZxOut + Len;
+        End;
+      Until Sym = 256;
+    If ZxIn > ZxInEnd Then Exit;
+  Until Last = 1;
+  ZxInflate := ZxOut - Dst;
+End;
+
+{ somme Adler-32 (RFC 1950) de N octets en A ; des tranches de 3800
+  octets gardent les sommes sous 2^31 }
+Function ZxAdler(A, N : LongInt) : LongInt;
+Var S1, S2, K : LongInt;
+Begin
+  S1 := 1; S2 := 0;
+  While N > 0 Do
+  Begin
+    K := N;
+    If K > 3800 Then K := 3800;
+    N := N - K;
+    While K > 0 Do
+    Begin
+      S1 := S1 + Mem[0:A];
+      S2 := S2 + S1;
+      Inc(A);
+      Dec(K);
+    End;
+    S1 := S1 Mod 65521;
+    S2 := S2 Mod 65521;
+  End;
+  ZxAdler := (S2 Shl 16) Or S1;
+End;
+
+{ fichier lu en memoire (Buf, Size) compresse par MKZEXE ? }
+Function ZxPacked(Buf, Size : LongInt) : Boolean;
+Begin
+  ZxPacked := (Size >= 64) And (MemW[0:Buf] = $5A4D) And (MemL[0:Buf + $1C] = ZxSig);
+End;
+
+{ decompresser un programme lu par ReadWholeFile : rend le tampon du
+  fichier d'origine (Size devient sa taille) et libere Buf, ou rend Buf
+  tel quel s'il n'est pas compresse ; 0 si le fichier est endommage ou
+  si la memoire manque (Buf est alors libere) }
+Function ExeUnpack(Buf : LongInt; Var Size : LongInt) : LongInt;
+Var Orig, SOfs, SLen, Dst, N, B0, B1 : LongInt;
+Begin
+  ExeUnpack := Buf;
+  If Not ZxPacked(Buf, Size) Then Exit;
+  ExeUnpack := 0;
+  Orig := MemL[0:Buf + $20];
+  SOfs := MemL[0:Buf + $30];
+  SLen := MemL[0:Buf + $34];
+  LastError := ErrBadFormat;
+  If (Orig < 64) Or (Orig > $08000000) Or (SOfs < 64) Or (SLen < 6) Or
+     (SOfs + SLen > Size) Then
+  Begin
+    KLog('SYS0193: programme compresse endommage (descripteur OS2Z)');
+    KFree(Buf);
+    Exit;
+  End;
+  Dst := FileAlloc(Orig + 1);
+  If Dst = 0 Then
+  Begin
+    LastError := ErrNotEnoughMem;
+    KFree(Buf);
+    Exit;
+  End;
+  { en-tete zlib : methode 8 (deflate), multiple de 31 }
+  N := -1;
+  B0 := Mem[0:Buf + SOfs];
+  B1 := Mem[0:Buf + SOfs + 1];
+  If ((B0 And 15) = 8) And (((B0 Shl 8) + B1) Mod 31 = 0) Then
+    N := ZxInflate(Buf + SOfs + 2, SLen - 6, Dst, Orig);
+  If (N <> Orig) Or (ZxAdler(Dst, Orig) <> MemL[0:Buf + $38]) Then
+  Begin
+    KLog('SYS0193: programme compresse endommage (flux deflate ou Adler-32)');
+    KFree(Dst);
+    KFree(Buf);
+    Exit;
+  End;
+  KFree(Buf);
+  Mem[0:Dst + Orig] := 0;
+  Size := Orig;
+  ExeUnpack := Dst;
+End;
+
+{ rendre la copie decompressee gardee par KrnTaskCtl 130 }
+Procedure ZxCacheDrop;
+Begin
+  If ZxCBuf <> 0 Then KFree(ZxCBuf);
+  ZxCBuf := 0;
+  ZxCSize := 0;
+  ZxCName := '';
+End;
+
+{ lire N octets a la position Pos du fichier ouvert H ; rend le nombre lu }
+Function ZxReadAt(H, Pos, Dst, N : LongInt) : LongInt;
+Var Got : LongInt;
+Begin
+  ZxReadAt := 0;
+  If N <= 0 Then Exit;
+  SetFilePointer(H, Pos, 0, 0);
+  Got := 0;
+  If ReadFile(H, Dst, N, LongInt(@Got), 0) <> 0 Then ZxReadAt := Got;
+End;
+
+{ KrnTaskCtl 130 et 131 : lire Len octets du programme d'origine a la
+  position Ofs (Info = False ; rend le nombre d'octets lus, -1 si le
+  fichier ne s'ouvre pas), ou decrire le fichier (Info = True : Dst
+  recoit 4 mots : 1 si compresse, taille d'origine, taille du fichier,
+  longueur du flux zlib ; rend 1 si compresse, 0 sinon) }
+Function ZxExeRead(Path : String; Ofs, Dst, Len : LongInt; Info : Boolean) : LongInt;
+Var H, FSz, I, Orig, Hdr, ZT, NZ, Src, N, Buf, Sz : LongInt;
+    D : Array[0..15] Of LongInt; Z : Array[0..2] Of LongInt; Nm : Array[0..259] Of Byte;
+Begin
+  ZxExeRead := -1;
+  If (Ofs < 0) Or (Len < 0) Then Exit;
+  PutPStr(LongInt(@Nm), Path, 256);
+  H := CreateFileA(LongInt(@Nm), LongInt($80000000), 3, 0, 3, $80, 0);
+  If (H = 0) Or (H = -1) Then Exit;
+  FSz := GetFileSize(H, 0);
+  FillMem(LongInt(@D), 64, 0);
+  N := ZxReadAt(H, 0, LongInt(@D), 64);
+  If Not ((N = 64) And ((D[0] And $FFFF) = $5A4D) And (D[7] = ZxSig)) Then
+  Begin
+    { fichier ordinaire }
+    If Info Then
+    Begin
+      MemL[0:Dst] := 0; MemL[0:Dst + 4] := FSz;
+      MemL[0:Dst + 8] := FSz; MemL[0:Dst + 12] := 0;
+      ZxExeRead := 0;
+    End
+    Else ZxExeRead := ZxReadAt(H, Ofs, Dst, Len);
+    CloseHandle(H);
+    Exit;
+  End;
+  Orig := D[8]; Hdr := D[9]; ZT := D[10]; NZ := D[11] And $FFFF;
+  If Info Then
+  Begin
+    MemL[0:Dst] := 1; MemL[0:Dst + 4] := Orig;
+    MemL[0:Dst + 8] := FSz; MemL[0:Dst + 12] := D[13];
+    ZxExeRead := 1;
+    CloseHandle(H);
+    Exit;
+  End;
+  If Ofs >= Orig Then Len := 0
+  Else If Ofs + Len > Orig Then Len := Orig - Ofs;
+  { tete gardee telle quelle, ou zone claire }
+  Src := -1;
+  If Ofs + Len <= Hdr Then Src := Ofs
+  Else
+    For I := 0 To NZ - 1 Do
+      If (Src < 0) And (ZxReadAt(H, ZT + I * 12, LongInt(@Z), 12) = 12) And
+         (Ofs >= Z[0]) And (Ofs + Len <= Z[0] + Z[1]) Then
+        Src := Z[2] + Ofs - Z[0];
+  If Src >= 0 Then
+  Begin
+    N := ZxReadAt(H, Src, Dst, Len);
+    CloseHandle(H);
+  End
+  Else
+  Begin
+    { ailleurs : copie decompressee (gardee pour les lectures suivantes) }
+    CloseHandle(H);
+    If (ZxCBuf = 0) Or (ZxCName <> UpStr(Path)) Or (ZxCSize <> Orig) Or
+       (ZxCAdler <> D[14]) Then
+    Begin
+      ZxCacheDrop;
+      Buf := ReadWholeFile(Path, Sz);
+      If Buf = 0 Then Exit;
+      Buf := ExeUnpack(Buf, Sz);
+      If Buf = 0 Then Exit;
+      ZxCBuf := Buf; ZxCSize := Sz; ZxCAdler := D[14]; ZxCName := UpStr(Path);
+    End;
+    MoveMem(ZxCBuf + Ofs, Dst, Len);
+    N := Len;
+  End;
+  { le descripteur occupe 1Ch-3Bh, nuls dans le fichier d'origine }
+  For I := $1C To $3B Do
+    If (I >= Ofs) And (I < Ofs + N) Then Mem[0:Dst + I - Ofs] := 0;
+  ZxExeRead := N;
+End;
+
 { Trouver un programme : nom tel quel puis .EXE, repertoire courant,
   repertoires de PATH, racine. Le resultat est calcule dans Res et
   affecte a la fin : le resultat d'une fonction chaine est un tampon de
@@ -8874,7 +9341,13 @@ Begin
     LoadProgram := LoadDosProgram(Path, CmdLine);
     Exit;
   End;
+  { la copie decompressee gardee par KrnTaskCtl 130 rend sa memoire }
+  ZxCacheDrop;
   Buf := ReadWholeFile(Path, Size);
+  If Buf = 0 Then Exit;
+  { programme compresse par MKZEXE (partie 13f) : decompresse ici, il se
+    charge ensuite comme le fichier d'origine }
+  Buf := ExeUnpack(Buf, Size);
   If Buf = 0 Then Exit;
   LastError := ErrBadFormat;
   { programme 16 bits d'OS/2 1.x (NE) }
@@ -11173,6 +11646,19 @@ Begin
            If (Files[P1].Owner >= 0) And (Files[P1].Owner < MaxProcs) Then K := Procs[Files[P1].Owner].Serial;
            KrnTaskCtl := (Files[P1].ShAcc And 3) + (Files[P1].ShMode And 3) * 4 + K * 256;
          End;
+   { programmes compresses (partie 13f) : 130 : lire le fichier d'origine
+     (P1 = nom ASCIIZ, P2 = bloc de 3 mots : position, tampon, longueur ;
+     rend les octets lus ou -1) ; 131 : decrire le fichier (P2 = 4 mots :
+     compresse, taille d'origine, taille du fichier, longueur du flux ;
+     rend 1 si compresse, 0 sinon, -1 si absent) ; 132 : rendre la copie
+     decompressee gardee par 130 }
+   130 : If (P1 <> 0) And (P2 <> 0) Then
+           KrnTaskCtl := ZxExeRead(FullPathOf(P1), MemL[0:P2], MemL[0:P2 + 4], MemL[0:P2 + 8], False)
+         Else KrnTaskCtl := -1;
+   131 : If (P1 <> 0) And (P2 <> 0) Then
+           KrnTaskCtl := ZxExeRead(FullPathOf(P1), 0, P2, 0, True)
+         Else KrnTaskCtl := -1;
+   132 : ZxCacheDrop;
   End;
 End;
 

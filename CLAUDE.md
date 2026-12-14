@@ -71,6 +71,11 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
 - Chaque `*.PAS` de la racine est compilé automatiquement ; les programmes de
   `APPS/` et `DLL/` ont **chacun une ligne explicite** dans `BUILD.sh` **et**
   dans `BUILD.BAT` (les deux scripts sont tenus en parallèle).
+- Avant MAKEISO, `TOOLS/MKZEXE.PAS` compresse les `.EXE` de plus de
+  755000 octets de `$W/cd` (format **OS2Z**, décompressé par le noyau au
+  chargement, partie 13f) ; jamais les DLL, le noyau, OS2LDR ni OS2BOOT.
+  Pour comparer ou essayer un tel programme hors d'OS2-Zero :
+  `mkzexe /D fichier` le remet dans son état d'origine.
 - Compiler un seul programme : `$W/os2pc -Q FICHIER.PAS $W/cd/NOM.EXE`
   (`-COS2KRNL`, `-COS2LDR`, `-COS2BOOT` pour le noyau et l'amorce ; `-CD` pour
   un programme MS-DOS 16 bits).
@@ -216,7 +221,7 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
 
 ## 10. L'architecture en bref (détails : application Architecture)
 
-`APPS/ARCHITEC.PAS` (dossier Système OS2-Zero) contient **24 schémas** de
+`APPS/ARCHITEC.PAS` (dossier Système OS2-Zero) contient **25 schémas** de
 l'architecture, relevés dans le code ; c'est la référence d'ensemble. Les
 serveurs Web, SSH et Bureau à distance ont leurs propres schémas de protocole
 (menu Aide -> Architecture de WEBSRV, SSHSRV, RDPSRV). Points à connaître :
@@ -235,6 +240,10 @@ serveurs Web, SSH et Bureau à distance ont leurs propres schémas de protocole
   écrit les partitions FAT12/16/32 du disque dur (noms longs VFAT), les
   formate et sait démarrer OS2-Zero d'une partition FAT32 ; la disquette A:
   (FAT12/16) reste lue par le noyau seul, sans écriture.
+- Programmes compressés (OS2Z) : `LoadProgram` les décompresse
+  (`ExeUnpack`) ; un programme qui lit l'en-tête d'un EXE au-delà des
+  4096 premiers octets doit passer par `KrnTaskCtl 130` (voir
+  `IsPmProgram` dans PMSHELL, EXPLORER et NC).
 - Réseau : TCPIP32.DLL, pilotes **scrutés** (sans IRQ) par une seule entrée
   `NETREQUEST`.
 - Quand un de ces faits change dans le code, corriger le schéma concerné dans

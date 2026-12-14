@@ -2651,6 +2651,34 @@ WinFillRect et WinDrawText sur un espace de WinGetPS ne dessinent plus
 par-dessus les fenetres placees au-dessus ; le bouton Agrandir d'une
 fenetre deja agrandie la restaure.
 
+Programmes compresses (MKZEXE, decompression par le noyau)
+----------------------------------------------------------
+Les programmes .EXE de plus de 755000 octets du CD-ROM sont compresses
+a la construction par TOOLS\MKZEXE.PAS (deflate de zlib, niveau 9) et
+decompresses par le noyau au chargement (partie 13f de OS2KRNL.PAS,
+decompresseur ecrit en Pascal, somme Adler-32 verifiee). Le noyau,
+OS2LDR, OS2BOOT, les DLL et les petits programmes restent tels quels.
+20 programmes (PYTHON3, ANYMP4, VIDPLAY, TRANSLAT, ASTROMAN, OS2PC,
+BROWSER, PAINT...) passent de 47358425 a 11582679 octets : 35,8 Mo de
+moins sur chaque CD-ROM.
+Format OS2Z : les 4096 premiers octets (talon MZ, en-tete PE ou LX)
+restent en clair ; le descripteur est dans la zone reservee de l'en-tete
+MZ (1Ch a 3Bh : 'OS2Z', taille d'origine, tete, zones, flux, Adler-32) ;
+puis les zones claires (sections des tables d'importation et
+d'exportation) et le flux zlib du programme entier.
+DosQueryAppType et le test MS-DOS du noyau ne lisent que l'en-tete. Le
+bureau, l'Explorateur et North Commander, qui lisent la table
+d'importation pour reconnaitre un programme de PM, passent par
+KrnTaskCtl 130 (lecture du programme d'origine ; 131 : compresse ?
+tailles ; 132 : rendre la copie decompressee). Le debogueur lance le
+programme par DosExecPgm et lit son image en memoire : il debogue un
+programme compresse comme un autre. INSTALL et MIGTOOLS copient les
+fichiers tels quels.
+PYTHON3.EXE compresse ne se lance plus que sur OS2-Zero ; MKZEXE /D le
+remet dans son etat d'origine (pour un OS/2 d'origine).
+  MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier
+Architecture : schema 25, Applications -> Programmes compresses.
+
 Globule blanc, GAMERS.DLL et Statistiques de jeu (dossier Jeux)
 ---------------------------------------------------------------
 Globule blanc (GLOBULE.EXE, source GLOBULE.PAS) est un jeu de poursuite
@@ -3365,7 +3393,8 @@ d'OS/2. Au demarrage, la vue d'ensemble ; menus Noyau (Amorcage,
 Memoire et protection, Taches et sessions, Appels systeme, Pilotes et
 BIOS, Exceptions et SYS3175), DLL (Couches, Chargement d'un module,
 Presentation Manager), Systemes de fichiers (FAT16, HPFS, NTFS, Routeur
-IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x), Serveur (Pile TCP/IP,
+IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, Programmes
+compresses), Serveur (Pile TCP/IP,
 Services reseau), Jeux (Architecture d'un jeu, Catalogue), Aide
 (Legende). Pg prec / Pg suiv ou fleches : schema voisin ; Debut, Fin ;
 F3 : quitter. ARCHITEC /VUE:n ouvre le schema n.
