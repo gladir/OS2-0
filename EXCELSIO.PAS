@@ -4620,7 +4620,13 @@ Begin
   If LeftPressed And (Mouse.X >= BX1) And (Mouse.X <= BX2) And
      (Mouse.Y >= BY1) And (Mouse.Y <= BY2) Then
    Done := True;
+  { OS2-Zero : rendre la main aux autres programmes de PM (ils lisent
+    aussi la souris et redessinent leurs fenetres) }
+  If Not Done Then OsDummy := DosSleep(10);
  Until Done;
+ { le clic sur OK ne va pas a la cellule sous le bouton }
+ Repeat GetMouseState(Mouse.X, Mouse.Y, Mouse.B); If (Mouse.B And 1) <> 0 Then OsDummy := DosSleep(10); Until (Mouse.B And 1) = 0;
+ LastClickB := Mouse.B;
  NeedFullRedraw := True;
 End;
 
@@ -4661,7 +4667,7 @@ Begin
  { OS/2-0 : boite de message de Presentation Manager }
  If Title = 'Erreur' Then OsDummy := OsBox(Title, Msg, MB_OK Or MB_ERROR)
  Else OsDummy := OsBox(Title, Msg, MB_OK Or MB_INFORMATION);
- Repeat GetMouseState(Mouse.X, Mouse.Y, Mouse.B); Until (Mouse.B And 1) = 0;
+ Repeat GetMouseState(Mouse.X, Mouse.Y, Mouse.B); If (Mouse.B And 1) <> 0 Then OsDummy := DosSleep(10); Until (Mouse.B And 1) = 0;
  LastClickB := Mouse.B;
  NeedFullRedraw := True;
 End;
@@ -4670,7 +4676,7 @@ Function ConfirmDialog(Const Title, Msg: String): Boolean;
 Begin
  { OS/2-0 : boite de question de Presentation Manager (Oui / Non) }
  ConfirmDialog := OsBox(Title, Msg, MB_YESNO Or MB_QUERY) = MBID_YES;
- Repeat GetMouseState(Mouse.X, Mouse.Y, Mouse.B); Until (Mouse.B And 1) = 0;
+ Repeat GetMouseState(Mouse.X, Mouse.Y, Mouse.B); If (Mouse.B And 1) <> 0 Then OsDummy := DosSleep(10); Until (Mouse.B And 1) = 0;
  LastClickB := Mouse.B;
  NeedFullRedraw := True;
 End;
@@ -8643,6 +8649,8 @@ Begin
       (Mouse.Y >= CnY1) And (Mouse.Y <= CnY2) Then Break;
   End;
   LastB := Mouse.B;
+  { OS2-Zero : rendre la main aux autres programmes de PM }
+  OsDummy := DosSleep(10);
  Until False;
  NeedFullRedraw := True;
  If Apply Then Begin
