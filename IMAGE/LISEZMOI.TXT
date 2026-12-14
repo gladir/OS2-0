@@ -2603,6 +2603,11 @@ Changements du systeme pour ce programme :
     ReallocMem du runtime. Sur 305 programmes recompiles, 292 sont
     identiques et les 13 autres ne changent que par ces corrections.
 
+Ascenseurs (corrige) : un clic dans la piste d'un ascenseur, entre les
+fleches, ne faisait rien (profils du dialogue Format de sortie, liste
+des fichiers, boite de fichiers...) ; il fait maintenant defiler d'une
+page, et le curseur de l'ascenseur se glisse a la souris.
+
 Globule blanc, GAMERS.DLL et Statistiques de jeu (dossier Jeux)
 ---------------------------------------------------------------
 Globule blanc (GLOBULE.EXE, source GLOBULE.PAS) est un jeu de poursuite

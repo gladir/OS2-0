@@ -1220,9 +1220,31 @@ End;
 { ---------------------------------------------------------------------- }
 { Zones cliquables et evenements                                            }
 { ---------------------------------------------------------------------- }
+{ Ascenseurs (OS2-Zero) : VScroll inscrit ici chaque ascenseur dessine,
+  pour que PollEvent sache traiter un clic dans la piste (page precedente
+  ou suivante : autant de clics sur la fleche qu'il faut pour une page) et
+  le glissement du curseur (clics sur les fleches au fil du deplacement).
+  Les dialogues ne voient que des relachements (evUp) sur les fleches :
+  leur code n'a pas a changer. VScrollStep : lignes avancees par un clic
+  sur une fleche (3 dans la boite de fichiers). }
+Type
+ TScrBar = Record
+  X,Y1,Y2,Ty,Th,Top,Vis,N,Step: Integer;
+  IdUp,IdDn: Integer;
+ End;
+Var
+ ScrTab: Array[0..15] Of TScrBar;
+ ScrN: Integer;
+ VScrollStep: Integer;
+ RepLeft,RepX,RepY: Integer;          { relachements a rejouer (page) }
+ DragOn: Boolean;                     { glissement du curseur }
+ DragBar: TScrBar;
+ DragY0,DragSent: Integer;
+
 Procedure HotClear;
 Begin
  HotN:=0;
+ ScrN:=0;
 End;
 
 Procedure HotAdd(X,Y,W,H,Id: Integer);
@@ -1264,14 +1286,75 @@ Var
  InMainLoop: Boolean;      { la boucle principale attend : menus actifs }
 
 { evenements venus du fil de PM (souris, clavier) }
+{ ascenseur inscrit sous le point (X,Y) : indice dans ScrTab, ou -1 }
+Function ScrAt(X,Y: Integer): Integer;
+Var I: Integer;
+Begin
+ ScrAt:=-1;
+ For I:=ScrN-1 DownTo 0 Do
+  If (X>=ScrTab[I].X) And (X<=ScrTab[I].X+15) And (Y>ScrTab[I].Y1+15) And (Y<ScrTab[I].Y2-15) Then Begin
+   ScrAt:=I; Exit;
+  End;
+End;
+
+{ glissement du curseur : le haut voulu d'apres la souris, et les clics
+  sur une fleche pour s'en approcher (RepLeft relachements a rejouer) }
+Function DragStep(Var E: TEvent): Boolean;
+Var Want,Cur,Cnt,Span: Integer;
+Begin
+ DragStep:=False;
+ Span:=DragBar.Y2-DragBar.Y1-32-DragBar.Th;
+ If Span<1 Then Exit;
+ Want:=DragBar.Top+((MouseY-DragY0)*(DragBar.N-DragBar.Vis)) Div Span;
+ If Want>DragBar.N-DragBar.Vis Then Want:=DragBar.N-DragBar.Vis;
+ If Want<0 Then Want:=0;
+ Cur:=DragBar.Top+DragSent;
+ Cnt:=(Want-Cur) Div DragBar.Step;
+ If Cnt=0 Then Exit;
+ Inc(DragSent,Cnt*DragBar.Step);
+ RepX:=DragBar.X+8;
+ If Cnt>0 Then RepY:=DragBar.Y2-8 Else Begin RepY:=DragBar.Y1+8; Cnt:=-Cnt; End;
+ RepLeft:=Cnt-1;
+ E.Kind:=evUp; E.X:=RepX; E.Y:=RepY;
+ DragStep:=True;
+End;
+
 Function PollEvent(Var E: TEvent): Boolean;
-Var X,Y: Integer;
+Var X,Y,I: Integer;
 Begin
  PollEvent:=False; E.Kind:=evNone; E.Key:=0;
  If Not InMainLoop Then MenuOff:=1;
+ { clics de page ou de glissement a rejouer sur une fleche }
+ If RepLeft>0 Then Begin
+  Dec(RepLeft); E.Kind:=evUp; E.X:=RepX; E.Y:=RepY; PollEvent:=True; Exit;
+ End;
+ If DragOn And (EvTail=EvHead) Then Begin
+  If DragStep(E) Then PollEvent:=True;
+  Exit;
+ End;
  If EvTail<>EvHead Then Begin
   E.Kind:=EvQ[EvTail].K; E.X:=EvQ[EvTail].X; E.Y:=EvQ[EvTail].Y; E.Key:=EvQ[EvTail].Key;
   EvTail:=(EvTail+1) And 255;
+  { ascenseurs : bouton enfonce sur le curseur = glissement ; relache dans
+    la piste = page (sur la fleche de ce cote, Vis lignes) }
+  If (E.Kind=evDown) And Not DragOn Then Begin
+   I:=ScrAt(E.X,E.Y);
+   If (I>=0) And (E.Y>=ScrTab[I].Ty) And (E.Y<ScrTab[I].Ty+ScrTab[I].Th) Then Begin
+    DragOn:=True; DragBar:=ScrTab[I]; DragY0:=E.Y; DragSent:=0;
+   End;
+  End Else If E.Kind=evUp Then Begin
+   If DragOn Then Begin
+    DragOn:=False; MBtn0:=0; E.Kind:=evNone; Exit;
+   End;
+   I:=ScrAt(E.X,E.Y);
+   If (I>=0) And (ScrTab[I].Th>0) And ((E.Y<ScrTab[I].Ty) Or (E.Y>=ScrTab[I].Ty+ScrTab[I].Th)) Then Begin
+    E.X:=ScrTab[I].X+8;
+    If E.Y<ScrTab[I].Ty Then E.Y:=ScrTab[I].Y1+8 Else E.Y:=ScrTab[I].Y2-8;
+    RepX:=E.X; RepY:=E.Y;
+    RepLeft:=ScrTab[I].Vis Div ScrTab[I].Step-1;
+    If RepLeft<0 Then RepLeft:=0;
+   End;
+  End;
   If E.Kind=evDown Then MBtn0:=1;
   If E.Kind=evUp Then Begin
    MBtn0:=0; X:=E.X; Y:=E.Y;
@@ -1402,9 +1485,18 @@ Begin
   Th:=(Span*Vis) Div N; If Th<10 Then Th:=10; If Th>Span Then Th:=Span;
   Ty:=Y1+16+((Span-Th)*Top) Div Max(1,N-Vis);
   Raised3D(X,Ty,X+15,Ty+Th-1,cPanel);
- End;
+ End Else Begin Ty:=0; Th:=0; End;
  If IdUp<>0 Then HotAdd(X,Y1,16,16,IdUp);
  If IdDn<>0 Then HotAdd(X,Y2-15,16,16,IdDn);
+ { inscription pour la piste et le glissement (PollEvent) }
+ If (IdUp<>0) And (IdDn<>0) And (ScrN<=High(ScrTab)) Then Begin
+  ScrTab[ScrN].X:=X; ScrTab[ScrN].Y1:=Y1; ScrTab[ScrN].Y2:=Y2;
+  ScrTab[ScrN].Ty:=Ty; ScrTab[ScrN].Th:=Th; ScrTab[ScrN].Top:=Top;
+  ScrTab[ScrN].Vis:=Vis; ScrTab[ScrN].N:=N;
+  If VScrollStep>0 Then ScrTab[ScrN].Step:=VScrollStep Else ScrTab[ScrN].Step:=1;
+  ScrTab[ScrN].IdUp:=IdUp; ScrTab[ScrN].IdDn:=IdDn;
+  Inc(ScrN);
+ End;
 End;
 
 { ---------------------------------------------------------------------- }
@@ -2075,6 +2167,7 @@ Var
    Txt(LX1+6,YY,Fit('['+L[DIdx[Idx]]^.Name+']',LX2-LX1-26),Fg);
    HotAdd(LX1+2,YY,LX2-LX1-20,RowY,1000+Idx);
   End;
+  VScrollStep:=3;   { 210 a 213 : 3 lignes par clic sur une fleche }
   VScroll(LX2-16,LY1+1,LY2-1,DTop,Rows,DN,210,211);
   { fichiers }
   Txt(RX1,LY1-18,'Fichiers',cBlack);
@@ -2091,6 +2184,7 @@ Var
    HotAdd(RX1+2,YY,RX2-RX1-20,RowY,2000+Idx);
   End;
   VScroll(RX2-16,LY1+1,LY2-1,FTop,Rows,FN,212,213);
+  VScrollStep:=1;
   { pied }
   Cnt:=MarkCount;
   If FolderMode Then S:='Dossier choisi : le r'#130'pertoire courant'

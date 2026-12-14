@@ -5913,6 +5913,8 @@ Boîte de choix des fichiers à l'OS/2, et la boîte À propos :
 	<li>QEMU sans accélération est environ 30 fois plus lent que la machine hôte : transcodage d'une courte vidéo en VP9 en 682 s, en AV1 en 719 s, en AVI en 65 s. Non essayés : Blu-ray, DVD avec de vrais menus, sorties 1080p ; VirtualBox et une vraie machine.</li>
 </ul>
 
+<b>Ascenseurs (corrigé)</b> : un clic dans la piste d'un ascenseur, entre les deux flèches, ne faisait rien (liste des profils du dialogue Format de sortie, liste des fichiers, boîte de fichiers, Ripper, aide...). Il fait maintenant défiler la liste d'une page vers le haut ou vers le bas, et le curseur de l'ascenseur se glisse à la souris. Les dialogues reçoivent ces défilements comme des clics sur les flèches. Essai dans QEMU : dialogue Format de sortie (page suivante, page précédente, glissement du curseur, puis choix d'un profil) et boîte Ajouter des fichiers.
+
 <h2>Compilation</h2>
 	
 Les fichiers Pascal n'ont aucune dépendances, il suffit de télécharger le fichier désiré et de le compiler avec Free Pascal avec la syntaxe de commande  :
