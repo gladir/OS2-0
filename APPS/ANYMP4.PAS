@@ -1220,9 +1220,31 @@ End;
 { ---------------------------------------------------------------------- }
 { Zones cliquables et evenements                                            }
 { ---------------------------------------------------------------------- }
+{ Ascenseurs (OS2-Zero) : VScroll inscrit ici chaque ascenseur dessine,
+  pour que PollEvent sache traiter un clic dans la piste (page precedente
+  ou suivante : autant de clics sur la fleche qu'il faut pour une page) et
+  le glissement du curseur (clics sur les fleches au fil du deplacement).
+  Les dialogues ne voient que des relachements (evUp) sur les fleches :
+  leur code n'a pas a changer. VScrollStep : lignes avancees par un clic
+  sur une fleche (3 dans la boite de fichiers). }
+Type
+ TScrBar = Record
+  X,Y1,Y2,Ty,Th,Top,Vis,N,Step: Integer;
+  IdUp,IdDn: Integer;
+ End;
+Var
+ ScrTab: Array[0..15] Of TScrBar;
+ ScrN: Integer;
+ VScrollStep: Integer;
+ RepLeft,RepX,RepY: Integer;          { relachements a rejouer (page) }
+ DragOn: Boolean;                     { glissement du curseur }
+ DragBar: TScrBar;
+ DragY0,DragSent: Integer;
+
 Procedure HotClear;
 Begin
  HotN:=0;
+ ScrN:=0;
 End;
 
 Procedure HotAdd(X,Y,W,H,Id: Integer);
@@ -1264,14 +1286,75 @@ Var
  InMainLoop: Boolean;      { la boucle principale attend : menus actifs }
 
 { evenements venus du fil de PM (souris, clavier) }
+{ ascenseur inscrit sous le point (X,Y) : indice dans ScrTab, ou -1 }
+Function ScrAt(X,Y: Integer): Integer;
+Var I: Integer;
+Begin
+ ScrAt:=-1;
+ For I:=ScrN-1 DownTo 0 Do
+  If (X>=ScrTab[I].X) And (X<=ScrTab[I].X+15) And (Y>ScrTab[I].Y1+15) And (Y<ScrTab[I].Y2-15) Then Begin
+   ScrAt:=I; Exit;
+  End;
+End;
+
+{ glissement du curseur : le haut voulu d'apres la souris, et les clics
+  sur une fleche pour s'en approcher (RepLeft relachements a rejouer) }
+Function DragStep(Var E: TEvent): Boolean;
+Var Want,Cur,Cnt,Span: Integer;
+Begin
+ DragStep:=False;
+ Span:=DragBar.Y2-DragBar.Y1-32-DragBar.Th;
+ If Span<1 Then Exit;
+ Want:=DragBar.Top+((MouseY-DragY0)*(DragBar.N-DragBar.Vis)) Div Span;
+ If Want>DragBar.N-DragBar.Vis Then Want:=DragBar.N-DragBar.Vis;
+ If Want<0 Then Want:=0;
+ Cur:=DragBar.Top+DragSent;
+ Cnt:=(Want-Cur) Div DragBar.Step;
+ If Cnt=0 Then Exit;
+ Inc(DragSent,Cnt*DragBar.Step);
+ RepX:=DragBar.X+8;
+ If Cnt>0 Then RepY:=DragBar.Y2-8 Else Begin RepY:=DragBar.Y1+8; Cnt:=-Cnt; End;
+ RepLeft:=Cnt-1;
+ E.Kind:=evUp; E.X:=RepX; E.Y:=RepY;
+ DragStep:=True;
+End;
+
 Function PollEvent(Var E: TEvent): Boolean;
-Var X,Y: Integer;
+Var X,Y,I: Integer;
 Begin
  PollEvent:=False; E.Kind:=evNone; E.Key:=0;
  If Not InMainLoop Then MenuOff:=1;
+ { clics de page ou de glissement a rejouer sur une fleche }
+ If RepLeft>0 Then Begin
+  Dec(RepLeft); E.Kind:=evUp; E.X:=RepX; E.Y:=RepY; PollEvent:=True; Exit;
+ End;
+ If DragOn And (EvTail=EvHead) Then Begin
+  If DragStep(E) Then PollEvent:=True;
+  Exit;
+ End;
  If EvTail<>EvHead Then Begin
   E.Kind:=EvQ[EvTail].K; E.X:=EvQ[EvTail].X; E.Y:=EvQ[EvTail].Y; E.Key:=EvQ[EvTail].Key;
   EvTail:=(EvTail+1) And 255;
+  { ascenseurs : bouton enfonce sur le curseur = glissement ; relache dans
+    la piste = page (sur la fleche de ce cote, Vis lignes) }
+  If (E.Kind=evDown) And Not DragOn Then Begin
+   I:=ScrAt(E.X,E.Y);
+   If (I>=0) And (E.Y>=ScrTab[I].Ty) And (E.Y<ScrTab[I].Ty+ScrTab[I].Th) Then Begin
+    DragOn:=True; DragBar:=ScrTab[I]; DragY0:=E.Y; DragSent:=0;
+   End;
+  End Else If E.Kind=evUp Then Begin
+   If DragOn Then Begin
+    DragOn:=False; MBtn0:=0; E.Kind:=evNone; Exit;
+   End;
+   I:=ScrAt(E.X,E.Y);
+   If (I>=0) And (ScrTab[I].Th>0) And ((E.Y<ScrTab[I].Ty) Or (E.Y>=ScrTab[I].Ty+ScrTab[I].Th)) Then Begin
+    E.X:=ScrTab[I].X+8;
+    If E.Y<ScrTab[I].Ty Then E.Y:=ScrTab[I].Y1+8 Else E.Y:=ScrTab[I].Y2-8;
+    RepX:=E.X; RepY:=E.Y;
+    RepLeft:=ScrTab[I].Vis Div ScrTab[I].Step-1;
+    If RepLeft<0 Then RepLeft:=0;
+   End;
+  End;
   If E.Kind=evDown Then MBtn0:=1;
   If E.Kind=evUp Then Begin
    MBtn0:=0; X:=E.X; Y:=E.Y;
@@ -1402,9 +1485,18 @@ Begin
   Th:=(Span*Vis) Div N; If Th<10 Then Th:=10; If Th>Span Then Th:=Span;
   Ty:=Y1+16+((Span-Th)*Top) Div Max(1,N-Vis);
   Raised3D(X,Ty,X+15,Ty+Th-1,cPanel);
- End;
+ End Else Begin Ty:=0; Th:=0; End;
  If IdUp<>0 Then HotAdd(X,Y1,16,16,IdUp);
  If IdDn<>0 Then HotAdd(X,Y2-15,16,16,IdDn);
+ { inscription pour la piste et le glissement (PollEvent) }
+ If (IdUp<>0) And (IdDn<>0) And (ScrN<=High(ScrTab)) Then Begin
+  ScrTab[ScrN].X:=X; ScrTab[ScrN].Y1:=Y1; ScrTab[ScrN].Y2:=Y2;
+  ScrTab[ScrN].Ty:=Ty; ScrTab[ScrN].Th:=Th; ScrTab[ScrN].Top:=Top;
+  ScrTab[ScrN].Vis:=Vis; ScrTab[ScrN].N:=N;
+  If VScrollStep>0 Then ScrTab[ScrN].Step:=VScrollStep Else ScrTab[ScrN].Step:=1;
+  ScrTab[ScrN].IdUp:=IdUp; ScrTab[ScrN].IdDn:=IdDn;
+  Inc(ScrN);
+ End;
 End;
 
 { ---------------------------------------------------------------------- }
@@ -2075,6 +2167,7 @@ Var
    Txt(LX1+6,YY,Fit('['+L[DIdx[Idx]]^.Name+']',LX2-LX1-26),Fg);
    HotAdd(LX1+2,YY,LX2-LX1-20,RowY,1000+Idx);
   End;
+  VScrollStep:=3;   { 210 a 213 : 3 lignes par clic sur une fleche }
   VScroll(LX2-16,LY1+1,LY2-1,DTop,Rows,DN,210,211);
   { fichiers }
   Txt(RX1,LY1-18,'Fichiers',cBlack);
@@ -2091,6 +2184,7 @@ Var
    HotAdd(RX1+2,YY,RX2-RX1-20,RowY,2000+Idx);
   End;
   VScroll(RX2-16,LY1+1,LY2-1,FTop,Rows,FN,212,213);
+  VScrollStep:=1;
   { pied }
   Cnt:=MarkCount;
   If FolderMode Then S:='Dossier choisi : le r'#130'pertoire courant'
@@ -12064,14 +12158,14 @@ Procedure H4InitState;
 Var I: LongInt;
 Begin
  FillChar(H4Sps,SizeOf(H4Sps),0); FillChar(H4Pps,SizeOf(H4Pps),0);
- For I:=0 To H4MaxPics-1 Do H4Pics[I].Used:=False;
+ H4FreeAll; H4FreeTabs;
  H4Started:=False; H4PicOpen:=False; H4Began:=False; H4Cur:=-1; H4OutCount:=0;
   H4FramesOut:=0; H4ErrCount:=0;
  H4PrevPocMsb:=0; H4PrevPocLsb:=0; H4PrevFrameNumOffset:=0; H4FrameNumOffset:=0;
   H4PrevFrameNum:=0; H4PrevRefFrameNum:=0;
  H4AutoOff:=0; H4Floor:=-4000000000000; H4Timing:=False; H4RateSet:=False;
   H4PtsAuto:=False; H4Start:=0; H4CurDur:=0;
- H4PrevHadMmco5:=False; H4NextId:=1; H4Seq:=0; H4NalBuf:=Nil; H4NalCap:=0;
+ H4PrevHadMmco5:=False; H4NextId:=1; H4Seq:=0; If H4NalBuf<>Nil Then FreeMem(H4NalBuf); H4NalBuf:=Nil; H4NalCap:=0;
   H4SliceTab:=Nil; H4ActSps:=-1; H4MbW:=0; H4MbH:=0;
  H4InitTabs;
 End;
@@ -20293,7 +20387,7 @@ End;
 Procedure M4Reset;
 Var Ix: LongInt;
 Begin
- M4Init:=False; M4InitTables;
+ M4FreeAll; If M4OutBuf<>Nil Then FreeMem(M4OutBuf); If M4CodedBlk<>Nil Then FreeMem(M4CodedBlk); M4Init:=False; M4InitTables;
  M4Have:=False; M4W:=0; M4H:=0; M4AllocW:=-1; M4AllocH:=-1;
  M4CurI:=-1; M4LastI:=-1; M4NextI:=-1;
  M4DivxVer:=-1; M4DivxBuild:=-1; M4XvidBuild:=-1; M4LavcBuild:=-1; M4Bugs:=1;
@@ -92657,7 +92751,7 @@ End;
 Procedure WMDCoefTables(Idx,Sel: LongInt);
 Var N,I,K,L,J,Level: LongInt; T: PWMTree;
 Begin
- T:=WMDTreeNew; WMDTreeCoef[Idx]:=T;
+ If WMDTreeCoef[Idx]<>Nil Then Dispose(WMDTreeCoef[Idx]); T:=WMDTreeNew; WMDTreeCoef[Idx]:=T;
  Case Sel Of
   0: N:=666; 1: N:=555; 2: N:=1336; 3: N:=1072; 4: N:=476; Else N:=435;
  End;
@@ -92844,14 +92938,14 @@ Begin
  For I:=0 To WMDNbSizes-1 Do WMTCtxInit(WMDCtx[I],1 Shl (WMDFrameBits-I),True,
   1.0/32768.0);
  If WMDNoise Then Begin
-  WMDTreeHg:=WMDTreeNew; Code:=0;
+  If WMDTreeHg<>Nil Then Dispose(WMDTreeHg); WMDTreeHg:=WMDTreeNew; Code:=0;
   For I:=0 To 36 Do Begin
    WMDTreeAdd(WMDTreeHg,Code Shr (32-WMDHgLen[I]),WMDHgLen[I],WMDHgSym[I]);
    Code:=Code+(Int64(1) Shl (32-WMDHgLen[I]));
   End;
  End;
  If WMDExpVlc Then Begin
-  WMDTreeExp:=WMDTreeNew;
+  If WMDTreeExp<>Nil Then Dispose(WMDTreeExp); WMDTreeExp:=WMDTreeNew;
   For I:=0 To 120 Do WMDTreeAdd(WMDTreeExp,WMDExpCode[I],WMDExpBits[I],I);
  End Else Begin
   Wdel:=3.14159265358979323846/WMDFrameLen;
@@ -93420,7 +93514,7 @@ Begin
  WMDTrace:=GetEnv('WMATRACE')<>'';
  WMDDbgOn:=GetEnv('WMADBG')<>'';
  If WMDDbgOn Then Begin Assign(WMDDbg,GetEnv('WMADBG')); Rewrite(WMDDbg,1); End;
- GetMem(WMDPkt,70000);
+ If WMDPkt<>Nil Then FreeMem(WMDPkt); GetMem(WMDPkt,70000);
  If GetEnv('WMATABS')<>'' Then WMDDumpTabs(GetEnv('WMATABS'));
  EAReset; OpenWrite(Target); ADPCMWaveHeader(Rate,Chans,0);
  WMDOutRate:=Rate; WMDOutCh:=Chans; WMDOutCount:=0;
@@ -93445,7 +93539,7 @@ Procedure WMDFinish;
 Begin
  WMDFlush;
  If WMDDbgOn Then Close(WMDDbg);
- FreeMem(WMDPkt);
+ FreeMem(WMDPkt); WMDPkt:=Nil;
  EAFlush; ADPCMPatchHeader(WMDOutRate,WMDOutCh,EAWritten); CloseRead;
   CloseWrite;
 End;
@@ -99910,7 +100004,7 @@ End;
 Procedure M4MsStart(Ver,W,H,RateN,RateD,Mode: LongInt; Const Target: String);
 Var K: LongInt;
 Begin
- M4Reset;
+ For K:=0 To 2 Do If W2CbpTree[K]<>Nil Then FreeMem(W2CbpTree[K]); If W2Skip<>Nil Then FreeMem(W2Skip); W2Skip:=Nil; M4Reset;
  M4Ms:=Ver; M4W:=W; M4H:=H;
  M4Mode:=Mode; M4Target:=Target; NVVN:=0; NVVD:=0; M4Scan:=False;
  M4RateN:=RateN; M4RateD:=RateD; M4Delta:=0;
@@ -103568,7 +103662,7 @@ Procedure NVBegin(Mode: LongInt; Const Target: String; W,H,Fmt,FpsN,FpsD:
  NVSarN:=0; NVSarD:=0; NVYC:=False; NVInitDup:=False; NVIl:='p'; NVBT709:=False;
 NVFullRng:=False;
 
- NVOpened:=False; NVDone:=False; NVLast:=Nil; NVHaveLast:=False; NVGap:=0;
+ NVOpened:=False; NVDone:=False; If NVLast<>Nil Then FreeMem(NVLast,NVLastSize); NVLast:=Nil; NVHaveLast:=False; NVGap:=0;
  NVHasAlpha:=False;
 NVTo420:=False; NVHdrOk:=False; NVPalN:=256; NVPalAOn:=False; NVPadOn:=False;
  NVGamma22:=False; H5Bits:=0;
@@ -121982,7 +122076,7 @@ Begin
    GetMem(MJPl[C],MJPStr[C]*MJPRows[C]+64); FillChar(MJPl[C]^,MJPStr[C]*MJPRows[
     C]+64,0);
   End;
-  MJGot:=True;
+  MJGot:=True; MJAlloc:=True;
  End;
  MJProg:=Prog;
  If Prog Then Begin
@@ -121992,7 +122086,7 @@ Begin
    GetMem(MJBlk[C],MJBlkCnt[C]*128+128); FillChar(MJBlk[C]^,MJBlkCnt[C]*128+128,
     0);
    GetMem(MJNnz[C],MJBlkCnt[C]+16); FillChar(MJNnz[C]^,MJBlkCnt[C]+16,0);
-   MJBlkStr[C]:=Bw*MJHc[C];
+   MJBlkStr[C]:=Bw*MJHc[C]; MJAlloc:=True;
   End;
  End;
  MJSof:=True;

@@ -277,6 +277,9 @@ Const
   { Multimedia : Convertisseur de format video (APPS/ANYMP4.PAS, portage
     d'ANYMP4.PAS du depot FFMPEG-0) : deux pellicules et une fleche }
   IC_CONVVID = 188;
+  { Multimedia : Visionneuse video (APPS/VIDPLAY.PAS) : un moniteur dont
+    l'ecran porte le triangle de lecture }
+  IC_VIDPLAY = 189;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1851,6 +1854,10 @@ Begin
           H.264, HEVC, VP8, VP9, AV1, ProRes ; exemples dans C:\ANYMP4) }
         If FileExists('C:\ANYMP4.EXE') Then
           Dummy := NewItem(V, IC_CONVVID, OB_GAME, 'Convertisseur de format vid'#130'o', 'C:\ANYMP4.EXE');
+        { Visionneuse video : lecture des videos MP4, MOV, FLV, AVI, WMV...
+          avec le son (moteurs repris d'ANYMP4 ; exemples dans C:\VIDPLAY) }
+        If FileExists('C:\VIDPLAY.EXE') Then
+          Dummy := NewItem(V, IC_VIDPLAY, OB_GAME, 'Visionneuse vid'#130'o', 'C:\VIDPLAY.EXE');
         If FileExists('C:\DEMARRE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'DEMARRE.WAV', 'C:\DEMARRE.WAV');
         If FileExists('C:\CLOCHE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'CLOCHE.WAV', 'C:\CLOCHE.WAV');
       End;
@@ -5326,6 +5333,19 @@ Begin
         GBox(Hps, X + 14, Y + 17, X + 17, Y + 19, CLR_YELLOW, DRO_FILL);
         For K := 0 To 4 Do
           GLn(Hps, X + 11 + K, Y + 16 - K, X + 20 - K, Y + 16 - K, CLR_YELLOW);
+      End;
+    IC_VIDPLAY :
+      Begin
+        { visionneuse video : moniteur gris sur son pied, ecran bleu fonce
+          avec le triangle blanc de lecture, temoin vert allume }
+        GBox(Hps, X + 10, Y + 1, X + 21, Y + 3, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 14, Y + 3, X + 17, Y + 6, CLR_DARKGRAY, DRO_FILL);
+        FBox(Hps, X + 1, Y + 6, X + 30, Y + 29, CLR_PALEGRAY, CLR_BLACK);
+        FBox(Hps, X + 4, Y + 10, X + 27, Y + 26, CLR_DARKBLUE, CLR_BLACK);
+        For K := 0 To 6 Do
+          GLn(Hps, X + 12 + K, Y + 12 + K, X + 12 + K, Y + 24 - K, CLR_WHITE);
+        GBox(Hps, X + 25, Y + 7, X + 27, Y + 8, CLR_GREEN, DRO_FILL);
+        GBox(Hps, X + 4, Y + 7, X + 9, Y + 8, CLR_DARKGRAY, DRO_FILL);
       End;
     IC_CAMERA :
       Begin

@@ -349,6 +349,10 @@ Var
   LastClean : LongInt;                     { dernier nettoyage des processus termines (ms) }
   ScrCols, ScrRows, ScrCX, ScrCY : LongInt;
   GCx1, GCy1, GCx2, GCy2 : LongInt;       { decoupage (pels de l'ecran, x2 et y2 exclus) }
+  { rectangles exclus du decoupage : fenetres placees au-dessus de celle
+    d'un espace obtenu hors de WM_PAINT (WinGetPS), voir GPsClip }
+  GExN : LongInt;
+  GExR : Array[0..63] Of LongInt;         { x1, y1, x2, y2 par rectangle }
   GFont : Array[0..4095] Of Byte;         { police 8 x 16 }
   GMask : LongInt;                        { masque de bits courant du VGA }
   GPtrOn, GPtrX, GPtrY : LongInt;         { pointeur dessine (x, ligne du haut) }
@@ -1697,17 +1701,75 @@ End;
 Procedure GClipAll;
 Begin
   GCx1 := 0; GCy1 := 0; GCx2 := ScrCX; GCy2 := ScrCY;
+  GExN := 0;
 End;
 
 Procedure GClip(X1, Y1, X2, Y2 : LongInt);
 Begin
   GCx1 := MaxI(X1, 0); GCy1 := MaxI(Y1, 0); GCx2 := MinI(X2, ScrCX); GCy2 := MinI(Y2, ScrCY);
+  GExN := 0;
+End;
+
+{ segments visibles de la rangee Y entre X1 et X2 (X2 exclu), hors des
+  rectangles exclus : SegA, SegB (au plus 32) ; nombre de segments }
+Var
+  SegA, SegB : Array[0..31] Of LongInt;
+
+Function GExSegs(Y, X1, X2 : LongInt) : LongInt;
+Var N, E, J, M, A, B, Ex1, Ex2 : LongInt;
+Begin
+  N := 0;
+  If X1 < X2 Then
+  Begin
+    SegA[0] := X1; SegB[0] := X2; N := 1;
+  End;
+  E := 0;
+  While (E < GExN) And (N > 0) Do
+  Begin
+    If (Y >= GExR[E * 4 + 1]) And (Y < GExR[E * 4 + 3]) Then
+    Begin
+      Ex1 := GExR[E * 4]; Ex2 := GExR[E * 4 + 2];
+      M := N;
+      J := 0;
+      While J < M Do
+      Begin
+        A := SegA[J]; B := SegB[J];
+        If (Ex1 < B) And (Ex2 > A) Then
+        Begin
+          { retirer [Ex1, Ex2) de [A, B) : partie gauche en place, partie
+            droite ajoutee a la fin }
+          If Ex1 > A Then
+          Begin
+            SegB[J] := Ex1;
+            If (Ex2 < B) And (N < 32) Then
+            Begin
+              SegA[N] := Ex2; SegB[N] := B; Inc(N);
+            End;
+          End
+          Else If Ex2 < B Then SegA[J] := Ex2
+          Else
+          Begin
+            { segment entierement cache : remplace par le dernier }
+            SegA[J] := SegA[N - 1]; SegB[J] := SegB[N - 1];
+            Dec(N);
+            If N < M Then
+            Begin
+              M := N; Dec(J);
+            End;
+          End;
+        End;
+        Inc(J);
+      End;
+    End;
+    Inc(E);
+  End;
+  GExSegs := N;
 End;
 
 { rectangle de couleur C ; Pat : motif (FFh plein, AAh damier) ; Op : 0
   remplacement, 3 ou exclusif }
 Procedure GFillPat(X1, Y1, X2, Y2, C, Pat, Op : LongInt);
-Var Y, P : LongInt;
+Var Y, P, N, J : LongInt;
 Begin
   X1 := MaxI(X1, GCx1); Y1 := MaxI(Y1, GCy1); X2 := MinI(X2, GCx2); Y2 := MinI(Y2, GCy2);
   If (X1 >= X2) Or (Y1 >= Y2) Then Exit;
@@ -1718,11 +1780,25 @@ Begin
   Begin
     P := Pat;
     If (Pat = $AA) And ((Y And 1) <> 0) Then P := $55;
-    GRow(ScrCY - 1 - Y, X1, X2, C, P);
+    If GExN = 0 Then GRow(ScrCY - 1 - Y, X1, X2, C, P)
+    Else
+    Begin
+      N := GExSegs(Y, X1, X2);
+      For J := 0 To N - 1 Do GRow(ScrCY - 1 - Y, SegA[J], SegB[J], C, P);
+    End;
     Inc(Y);
   End;
   GEnd;
-  If (Pat = $FF) And (Op = 0) Then GShadowClear(X1, Y1, X2, Y2);
+  If (Pat = $FF) And (Op = 0) Then
+  Begin
+    If GExN = 0 Then GShadowClear(X1, Y1, X2, Y2)
+    Else
+      For Y := Y1 To Y2 - 1 Do
+      Begin
+        N := GExSegs(Y, X1, X2);
+        For J := 0 To N - 1 Do GShadowClear(SegA[J], Y, SegB[J], Y + 1);
+      End;
+  End;
 End;
 
 Procedure GFill(X1, Y1, X2, Y2, C : LongInt);
@@ -1834,7 +1910,7 @@ End;
 
 { caractere 8 x 16 : coin bas gauche (x, y) ; Opaque : fond Bg }
 Procedure GGlyph(X, Y, Ch, Fg, Bg : LongInt; Opaque : Boolean);
-Var R, Bits, Cm, I, Yy, Row : LongInt;
+Var R, Bits, Cm, Rm, I, Yy, Row, N, J : LongInt; Cut : Boolean;
 Begin
   If (X + 8 <= GCx1) Or (X >= GCx2) Or (Y + 16 <= GCy1) Or (Y >= GCy2) Then Exit;
   GHide(X, Y, X + 8, Y + 16);
@@ -1842,19 +1918,31 @@ Begin
   For I := 0 To 7 Do
     If (X + I >= GCx1) And (X + I < GCx2) Then Cm := Cm Or ($80 Shr I);
   GBegin(0);
+  Cut := False;
   For R := 0 To 15 Do
   Begin
     Yy := Y + 15 - R;
     If (Yy >= GCy1) And (Yy < GCy2) Then
     Begin
+      Rm := Cm;
+      If GExN > 0 Then
+      Begin
+        { colonnes de cette rangee cachees par une fenetre au-dessus }
+        N := GExSegs(Yy, X, X + 8);
+        Rm := 0;
+        For J := 0 To N - 1 Do
+          For I := SegA[J] - X To SegB[J] - X - 1 Do Rm := Rm Or ($80 Shr I);
+        Rm := Rm And Cm;
+        If Rm <> Cm Then Cut := True;
+      End;
       Row := ScrCY - 1 - Yy;
       Bits := GFont[(Ch And 255) * 16 + R];
-      GMask8(Row, X, Bits And Cm, Fg And 15);
-      If Opaque Then GMask8(Row, X, (Not Bits) And Cm, Bg And 15);
+      GMask8(Row, X, Bits And Rm, Fg And 15);
+      If Opaque Then GMask8(Row, X, (Not Bits) And Rm, Bg And 15);
     End;
   End;
   GEnd;
-  If (Cm = $FF) And (Y >= GCy1) And (Y + 16 <= GCy2) Then GShadowSet(X, Y, Ch);
+  If (Cm = $FF) And Not Cut And (Y >= GCy1) And (Y + 16 <= GCy2) Then GShadowSet(X, Y, Ch);
 End;
 
 { texte (au plus N caracteres) ; le caractere suivant un ~ est souligne
@@ -2141,6 +2229,7 @@ End;
 
 
 Procedure InvalScreen(X1, Y1, X2, Y2 : LongInt); Forward;
+Function WinQueryObscuring(H, P, Max, Rsv : LongInt) : LongInt; Forward;
 Procedure InvalWin(I : LongInt); Forward;
 Function SendM(Hwnd, Msg, Mp1, Mp2 : LongInt) : LongInt; Forward;
 Function PostM(Hwnd, Msg, Mp1, Mp2 : LongInt) : Boolean; Forward;
@@ -3629,8 +3718,25 @@ End;
 { ecran graphique : decoupage du dessin de l'espace K ; faux si rien ne
   peut etre dessine }
 Function GPsClip(K : LongInt) : Boolean;
+Var N, E : LongInt;
 Begin
   GClip(PsX1[K], PsY1[K], PsX2[K], PsY2[K]);
+  { espace obtenu hors de WM_PAINT (WinGetPS) : les fenetres placees
+    au-dessus (menus ouverts, autres fenetres) sont exclues du dessin,
+    comme dans PMGPI (WinFillRect, WinDrawText d'une animation ne passent
+    plus par-dessus une liste ou un dialogue) }
+  If (PsKind[K] = 1) And (PsWin[K] > 1) And (GCx1 < GCx2) And (GCy1 < GCy2) Then
+  Begin
+    N := WinQueryObscuring($50530001 + K, LongInt(@GExR), 16, 0);
+    If N > 0 Then
+    Begin
+      { un rectangle qui couvre tout le decoupage : rien a dessiner }
+      For E := 0 To N - 1 Do
+        If (GExR[E * 4] <= GCx1) And (GExR[E * 4 + 1] <= GCy1) And
+           (GExR[E * 4 + 2] >= GCx2) And (GExR[E * 4 + 3] >= GCy2) Then GCx2 := GCx1;
+      GExN := N;
+    End;
+  End;
   GPsClip := (GCx1 < GCx2) And (GCy1 < GCy2) And
              Not ((LockUpdWin > 1) And ((PsWin[K] = LockUpdWin) Or IsChildOf(PsWin[K], LockUpdWin))) And
              Not ((PsWin[K] > 1) And (WNoUpd[PsWin[K]] <> 0));
@@ -10090,6 +10196,10 @@ Begin
   R := MenuRoot(I);
   O := MenuOwner(R);
   Id := ItId[K]; St := ItStyle[K];
+  { bouton Agrandir d'une fenetre deja agrandie : il est dessine en
+    Restaurer (deux cadres), il restaure donc la fenetre }
+  If (Id = SC_MAXIMIZE) And (WId[R] = FID_MINMAX) And (WPar[R] > 1) And
+     ((WStyle[WPar[R]] And WS_MAXIMIZED) <> 0) Then Id := SC_RESTORE;
   Dummy := SendM(O, WM_MENUSELECT, Mk2(Id, 1), HwOf(I));
   MenuEnd(R);
   If (St And MIS_SYSCOMMAND) <> 0 Then M := WM_SYSCOMMAND

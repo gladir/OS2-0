@@ -1138,6 +1138,8 @@ Begin
           { Convertisseur de format video (ANYMP4.PAS du depot FFMPEG-0) ;
             ses exemples sont dans C:\ANYMP4 }
           (U = 'ANYMP4.EXE') Or
+          { Visionneuse video (VIDPLAY.PAS) ; ses exemples sont dans C:\VIDPLAY }
+          (U = 'VIDPLAY.EXE') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0
   Else If (U = 'TCPIP32.DLL') Or (U = 'E1000.DLL') Or (U = 'PCNET.DLL') Or (U = 'ENA.DLL') Or (U = 'XENNET.DLL') Or (U = 'IFCONFIG.EXE') Or (U = 'PING.EXE') Or
           (U = 'HOST.EXE') Or (U = 'WGET.EXE') Or (U = 'IPCONFIG.EXE') Or (U = 'CURL.EXE') Or (U = 'OUTLINK.EXE') Or (U = 'SMB.IFS') Or (U = 'NET.EXE') Or

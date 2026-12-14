@@ -209,6 +209,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Convertisseur de format vidéo (dossier Multimédia, ANYMP4.EXE), est le portage pour Presentation Manager d'ANYMP4.PAS du dépôt FFMPEG-0 : conversion de fichiers vidéo, audio et image (MP4, MOV, MKV, WebM, AVI, FLV, TS, MXF, WMV, MPG, OGV, MP3, AAC, FLAC, WMA, AC-3, WAV, GIF, BMP...), moteurs H.264, HEVC, VP8, VP9, AV1, ProRes et DNxHD écrits en Pascal ; onglets Convertisseur, Ripper (DVD, Blu-ray), MV (diaporama), Collage et Boîte à outils (16 outils) ; exemples dans C:\ANYMP4.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/VIDPLAY.PAS</b></td>
+			<td>Cette application, Visionneuse vidéo (dossier Multimédia, VIDPLAY.EXE), lit les vidéos MP4, M4V, MOV, 3GP, 3G2, F4V, FLV, AVI, DivX, WMV, ASF et MKV avec le son, synchronisé sur l'horloge de MDM.DLL ; décodeurs H.264, HEVC, MPEG-4 part 2 (XviD, DivX), H.263/Sorenson, WMV1/2, Motion JPEG et VP8, son AAC, MP3, MP2, AC-3, WMA, PCM et ADPCM, repris du Convertisseur de format vidéo ; barre de commande à la MMPM/2, liste de lecture, vues 1x, 2x et ajustée ; exemples dans C:\VIDPLAY.</td>
+		</tr>
+		<tr>
 			<td><b>GLOBULE.PAS</b></td>
 			<td>Ce jeu, Globule blanc (dossier Jeux), est un jeu de poursuite original : un globule blanc qui mange les virus et les méchantes bactéries dans les vaisseaux sanguins (roses, aux parois courbes) du corps humain. Le globule reste au centre de la fenêtre et le corps défile sous lui ; à droite, le corps humain complet avec un rectangle qui montre la partie affichée. Le plomb est mortel, les globules rouges et les bonnes bactéries font perdre des points, le sel, les minéraux et le sucre n'ont presque pas d'effet ; indicateur de contamination (0 % : partie gagnée) ; trophées et pointages inscrits dans GAMERS.DLL ; manette de jeu (GAMEPAD.DLL).</td>
 		</tr>
@@ -5911,6 +5915,77 @@ Boîte de choix des fichiers à l'OS/2, et la boîte À propos :
 	<li>Comparés aux sorties du programme d'origine compilé par Free Pascal sous Linux, ces fichiers sont identiques octet pour octet en MP3, WAV, ADPCM, AIFF, AU, AAC, M4A, WMA, AC-3, FLAC, ProRes, DNxHD, MP4 5.1, MKV AC-3, TS, BMP, GIF et image vers MP4. Le Ripper donne exactement le VOB du DVD d'essai. Écarts restants : numéro de série Ogg (aléatoire), identifiant et date du MXF, décodage Vorbis (quelques échantillons à ±1), et H.264 avec perte (arrondis du x87 contre SSE, même qualité à 0,001 dB près).</li>
 	<li>Interface : tous les onglets, menus et dialogues ; une vidéo tournée et éclaircie, et une vidéo VP9 coupée par l'interface, ont été relues et vérifiées. Le menu système de la fenêtre s'ouvre aussi vite pendant un transcodage qu'au repos.</li>
 	<li>QEMU sans accélération est environ 30 fois plus lent que la machine hôte : transcodage d'une courte vidéo en VP9 en 682 s, en AV1 en 719 s, en AVI en 65 s. Non essayés : Blu-ray, DVD avec de vrais menus, sorties 1080p ; VirtualBox et une vraie machine.</li>
+</ul>
+
+<b>Ascenseurs (corrigé)</b> : un clic dans la piste d'un ascenseur, entre les deux flèches, ne faisait rien (liste des profils du dialogue Format de sortie, liste des fichiers, boîte de fichiers, Ripper, aide...). Il fait maintenant défiler la liste d'une page vers le haut ou vers le bas, et le curseur de l'ascenseur se glisse à la souris. Les dialogues reçoivent ces défilements comme des clics sur les flèches. Essai dans QEMU : dialogue Format de sortie (page suivante, page précédente, glissement du curseur, puis choix d'un profil) et boîte Ajouter des fichiers.
+
+<b>Étiquettes et mémoire (corrigé)</b> : OS2PC donnait à chaque étiquette (<code>Label</code> / <code>Goto</code>) un nom global dans l'assembleur ; quand deux routines avaient la même étiquette (<code>Done</code>, <code>Fin</code>, <code>NotCoded</code>...), tous les <code>Goto</code> sautaient à la première, et une étiquette numérique pouvait rejoindre un label interne du générateur. Dans le Convertisseur, le décodeur WMV2 sautait ainsi au milieu d'un autre décodeur (division par zéro). Le nom porte maintenant la routine. Les programmes du dépôt qui utilisent <code>Goto</code>, compilés par l'ancien et le nouvel OS2PC, restent identiques, sauf ANYMP4 et DEBUG (le désassembleur de DEBUG avait <code>Goto 1</code>, qui sautait à un label interne). Les fuites de mémoire de quelques moteurs (images MJPEG, H.264 et MPEG-4 non libérées d'une lecture à l'autre, arbres WMV2 et WMA recréés) sont aussi corrigées dans ANYMP4 : elles vidaient la mémoire quand on traitait plusieurs fichiers.
+
+<h3>Visionneuse vidéo (APPS/VIDPLAY.PAS)</h3>
+
+Le dossier <b>Multimédia</b> contient la <b>Visionneuse vidéo</b> (VIDPLAY.EXE, icône d'un moniteur dont l'écran porte le triangle de lecture). Elle lit les vidéos <b>MP4, M4V, MOV, 3GP, 3G2, F4V, FLV, AVI, DivX, WMV, ASF</b> et <b>MKV</b> avec le son. Tout le programme est dans un seul fichier, <code>APPS/VIDPLAY.PAS</code> (environ 127 000 lignes), compilé par OS2PC : les moteurs (démultiplexeurs, décodeurs vidéo et audio, conversion YUV) sont recopiés du Convertisseur de format vidéo (ANYMP4.PAS, portage du dépôt FFMPEG-0), et le reste (fils de décodage, synchronisation, interface) est propre à la visionneuse.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Multimédia avec l'icône de la Visionneuse vidéo" src="IMAGE/VIDPLAY_MULTIMEDIA.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de MANDEL.MP4 (H.264 et AAC)" src="IMAGE/VIDPLAY_MP4.png" />
+
+<ul>
+	<li><b>Formats</b> : le format est reconnu par le contenu du fichier, pas par l'extension (les noms 8.3 du CD-ROM tronquent les extensions). Image : H.264, HEVC, MPEG-4 part 2 (XviD, DivX, FMP4, mp4v), H.263 et Sorenson Spark, MS-MPEG4/WMV1/WMV2, Motion JPEG, VP8. Son : AAC LC, MP3, MP2, AC-3, WMA 1 et 2, PCM, ADPCM IMA et MS.</li>
+	<li><b>Synchronisation</b> : le son est joué par MDM.DLL, et sa position sert d'horloge maîtresse ; chaque image porte son instant d'affichage, et une image en retard est sautée. Sans son, l'horloge du système prend le relais. Le décodage de l'image et celui du son se font dans deux fils préemptibles (KrnTaskCtl 37) : le bureau reste réactif pendant la lecture.</li>
+	<li><b>Affichage</b> : image convertie de YUV en 24 bits, ou en 256 et 16 couleurs (tramage) selon l'écran ; taille d'origine, taille x2 ou ajustée à la fenêtre (proportions gardées, bandes noires).</li>
+	<li><b>Menus</b> à l'OS/2 : <b>Fichier</b> (Ouvrir, Ouvrir plusieurs fichiers, Liste de lecture, Fichiers récents, Informations, Quitter), <b>Lecture</b> (lecture et pause, arrêt, image suivante, avancer et reculer de 5 s ou d'une minute, boucle, fichier suivant et précédent), <b>Affichage</b> (tailles, barre de commande), <b>Son</b> (volume, sourdine, piste audio), <b>Aide</b> (Touches, À propos).</li>
+	<li><b>Barre de commande</b> grise à la MMPM/2 : curseur de position cliquable et déplaçable avec le temps écoulé et la durée, boutons début, reculer, lecture, pause, arrêt, avancer, fin, sourdine et volume.</li>
+	<li><b>Fichiers</b> : réglages et fichiers récents dans VIDPLAY.INI à côté de l'exécutable. Exemples synthétiques dans <code>C:\VIDPLAY</code> : MANDEL.MP4 (H.264 et AAC), VIE.FLV (Sorenson et MP3), MIRE.AVI (XviD et MP3), DEGRADE.WMV (WMV2 et WMA2), BARRES.MOV (H.264 et AAC, mire avec code temporel). La boîte Ouvrir se place dans ce dossier à la première ouverture.</li>
+	<li><b>Ligne de commande</b> : <code>VIDPLAY [fichier ...]</code> ; <code>/TEST[:dossier]</code> décode des fichiers d'essai sans affichage et compare chaque image à une référence (résultats sur COM1) ; <code>/PERF</code> mesure la lecture.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de VIE.FLV (Sorenson Spark et MP3)" src="IMAGE/VIDPLAY_FLV.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de MIRE.AVI (XviD et MP3)" src="IMAGE/VIDPLAY_AVI.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de BARRES.MOV, mire avec code temporel" src="IMAGE/VIDPLAY_MOV.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de DEGRADE.WMV (WMV2 et WMA2)" src="IMAGE/VIDPLAY_WMV.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Fichier" src="IMAGE/VIDPLAY_MENU_FICHIER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Lecture" src="IMAGE/VIDPLAY_MENU_LECTURE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Affichage" src="IMAGE/VIDPLAY_MENU_AFFICHAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Son" src="IMAGE/VIDPLAY_MENU_SON.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Aide" src="IMAGE/VIDPLAY_MENU_AIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, boîte Ouvrir une vidéo dans C:\VIDPLAY" src="IMAGE/VIDPLAY_OUVRIR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, liste de lecture" src="IMAGE/VIDPLAY_LISTE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, Informations sur le fichier" src="IMAGE/VIDPLAY_INFO.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture en pause" src="IMAGE/VIDPLAY_PAUSE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, fenêtre agrandie, image ajustée à la fenêtre" src="IMAGE/VIDPLAY_AJUSTE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu système ouvert pendant la lecture" src="IMAGE/VIDPLAY_BUREAU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, boîte Touches" src="IMAGE/VIDPLAY_TOUCHES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, boîte À propos" src="IMAGE/VIDPLAY_APROPOS.png" />
+
+<b>Essais</b> dans QEMU (256 Mo) :
+<ul>
+	<li><code>VIDPLAY /TEST</code> sur des fichiers d'essai synthétiques (176 × 144, 4 s, fabriqués par ffmpeg sur une autre machine) : 83 essais, 81 OK. Chaque image est comparée à une référence calculée par ffmpeg (écart 0) en MP4 (H.264 + AAC, H.264 + AC-3), M4V, MOV, F4V, 3GP (H.263), 3G2 (MPEG-4), FLV (H.264 + AAC, Sorenson + MP3), AVI (XviD + MP3, MJPEG + PCM, FMP4 + ADPCM IMA, MJPEG + ADPCM MS), DivX (MP2), WMV (WMV2 + WMA2), ASF (WMV1 + WMA1), MKV (H.264, VP8) et MP4 HEVC ; le son, une recherche à mi-fichier et la synchronisation sont vérifiés aussi. Les deux échecs sont le même fichier WebM VP9 (images fausses), format non demandé.</li>
+	<li>Lecture avec le son des cinq exemples, liste de lecture, boîte Ouvrir, curseur de position, pause, image suivante, volume et sourdine, vues x2 et ajustée, tous les menus et dialogues. Les fichiers abîmés (coupés ou remplis de déchets) sont lus en partie ou refusés, sans plantage.</li>
+	<li>QEMU sans accélération est lent : en 176 × 144, la moitié environ des images sont affichées (les autres sont sautées pour garder le son juste) ; en 320 × 240, la copie de l'image à l'écran (GpiDrawBits, point par point) prend 70 à 80 ms. Non essayés : l'affichage en 256 et 16 couleurs (seule la conversion est vérifiée), les vidéos plus grandes que 640 × 360, VirtualBox et une vraie machine.</li>
+	<li>Non pris en charge : VP9 (défectueux), MPG et VOB, le son Vorbis, Opus, HE-AAC et WMA Pro ; VP6 et WMV3/VC-1 sont branchés mais n'ont pas pu être essayés (pas d'encodeur sur la machine hôte).</li>
+</ul>
+
+<b>Corrections de Presentation Manager</b> trouvées par la Visionneuse vidéo :
+<ul>
+	<li><b>GpiDrawBits plus rapide</b> (PMGPI.DLL) : une image de 24 bits par point copiée sans étirement (SRCCOPY) vers l'écran VESA en couleurs vraies (15, 16, 24 ou 32 bits) n'est plus copiée point par point (test de découpage et écriture à chaque point) : chaque rangée est découpée une fois par rectangle de découpage, puis recopiée directement en mémoire vidéo. Les couleurs par défaut de PM gardent leur conversion vers le gris du VGA. Mesure dans QEMU (<code>VIDPLAY /PERF</code>, écran 640 × 480 × 32) : 52 → 10 ms par image en 176 × 144, 115 → 22 ms en 320 × 240, 390 → 36 ms en 632 × 347.</li>
+	<li><b>Dessin hors de WM_PAINT</b> (PMWIN.DLL) : <code>WinFillRect</code>, <code>WinDrawText</code> et les autres dessins de PMWIN sur un espace obtenu par <code>WinGetPS</code> (animation à la minuterie) passaient par-dessus les fenêtres placées au-dessus (une liste de lecture, un dialogue). Ils évitent maintenant ces fenêtres, comme PMGPI le faisait déjà. Essai : une fenêtre animée à la minuterie sous une fenêtre grise ; avant, l'animation recouvrait la fenêtre grise ; après, elle reste intacte.</li>
+	<li><b>Bouton Agrandir</b> d'une fenêtre déjà agrandie : il est dessiné en « Restaurer » mais agrandissait de nouveau (sans effet). Il restaure maintenant la fenêtre, comme dans OS/2. Essayé dans QEMU, avant et après la correction.</li>
 </ul>
 
 <h2>Compilation</h2>

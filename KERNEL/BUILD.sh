@@ -569,6 +569,16 @@ echo "== Statistiques de temperature (OS2PC : APPS/TEMP.PAS, d'apres le depot ME
 echo "== Convertisseur de format video (OS2PC : APPS/ANYMP4.PAS, d'apres ANYMP4.PAS du depot FFMPEG-0)"
 "$W/os2pc" -Q "$ROOT/APPS/ANYMP4.PAS" "$W/cd/ANYMP4.EXE" > "$W/ANYMP4.log" 2>&1 || { cat "$W/ANYMP4.log"; exit 1; }
 Exemples ANYMP4 "$ROOT"/IMAGE/ANYMP4/*.*
+# Dossier Multimedia : Visionneuse video (VIDPLAY.PAS), lecteur de videos MP4,
+# M4V, MOV, 3GP, 3G2, F4V, FLV, AVI, DivX, WMV, ASF et MKV avec le son (MDM.DLL,
+# horloge maitresse) ; moteurs repris du Convertisseur (ANYMP4.PAS), fils de
+# decodage preemptibles (KrnTaskCtl 37), menus et barre de commande a la
+# MMPM/2. Plus de 4 Mo en memoire (section .reloc, comme ANYMP4) ; exemples
+# IMAGE/VIDPLAY (MANDEL.MP4, VIE.FLV, MIRE.AVI, DEGRADE.WMV, BARRES.MOV) dans
+# C:\VIDPLAY
+echo "== Visionneuse video (OS2PC : APPS/VIDPLAY.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/VIDPLAY.PAS" "$W/cd/VIDPLAY.EXE" > "$W/VIDPLAY.log" 2>&1 || { cat "$W/VIDPLAY.log"; exit 1; }
+Exemples VIDPLAY "$ROOT"/IMAGE/VIDPLAY/*.*
 # Dossier Developer Kit : GW-BASIC (GWBASIC.PAS), interpreteur GW-BASIC porte
 # du depot GWBASIC-0 sur Presentation Manager : ecran texte 80/40 colonnes et
 # graphiques SCREEN 1, 2, 7, 8, 9 dans une image en memoire, menus OS/2
