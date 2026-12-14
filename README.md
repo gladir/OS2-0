@@ -5981,6 +5981,13 @@ Le dossier <b>Multimédia</b> contient la <b>Visionneuse vidéo</b> (VIDPLAY.EXE
 	<li>Non pris en charge : VP9 (défectueux), MPG et VOB, le son Vorbis, Opus, HE-AAC et WMA Pro ; VP6 et WMV3/VC-1 sont branchés mais n'ont pas pu être essayés (pas d'encodeur sur la machine hôte).</li>
 </ul>
 
+<b>Corrections de Presentation Manager</b> trouvées par la Visionneuse vidéo :
+<ul>
+	<li><b>GpiDrawBits plus rapide</b> (PMGPI.DLL) : une image de 24 bits par point copiée sans étirement (SRCCOPY) vers l'écran VESA en couleurs vraies (15, 16, 24 ou 32 bits) n'est plus copiée point par point (test de découpage et écriture à chaque point) : chaque rangée est découpée une fois par rectangle de découpage, puis recopiée directement en mémoire vidéo. Les couleurs par défaut de PM gardent leur conversion vers le gris du VGA. Mesure dans QEMU (<code>VIDPLAY /PERF</code>, écran 640 × 480 × 32) : 52 → 10 ms par image en 176 × 144, 115 → 22 ms en 320 × 240, 390 → 36 ms en 632 × 347.</li>
+	<li><b>Dessin hors de WM_PAINT</b> (PMWIN.DLL) : <code>WinFillRect</code>, <code>WinDrawText</code> et les autres dessins de PMWIN sur un espace obtenu par <code>WinGetPS</code> (animation à la minuterie) passaient par-dessus les fenêtres placées au-dessus (une liste de lecture, un dialogue). Ils évitent maintenant ces fenêtres, comme PMGPI le faisait déjà. Essai : une fenêtre animée à la minuterie sous une fenêtre grise ; avant, l'animation recouvrait la fenêtre grise ; après, elle reste intacte.</li>
+	<li><b>Bouton Agrandir</b> d'une fenêtre déjà agrandie : il est dessiné en « Restaurer » mais agrandissait de nouveau (sans effet). Il restaure maintenant la fenêtre, comme dans OS/2. Essayé dans QEMU, avant et après la correction.</li>
+</ul>
+
 <h2>Compilation</h2>
 	
 Les fichiers Pascal n'ont aucune dépendances, il suffit de télécharger le fichier désiré et de le compiler avec Free Pascal avec la syntaxe de commande  :

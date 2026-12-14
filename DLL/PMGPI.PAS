@@ -5907,6 +5907,101 @@ Begin
   Rop3 := Res And Msk;
 End;
 
+{ GpiDrawBits rapide (voir BltDo) : source de 24 bits par pel (SrBase,
+  SrStride, SrW, SrH) vers l'ecran VESA en couleurs vraies ; (X1, Y1)-
+  (X2, Y2) : cible du peripherique avant decalage, (Sx1, Sy1) : coin de
+  la source }
+Procedure FastDraw24(X1, Y1, X2, Y2, Sx1, Sy1 : LongInt);
+Var Y, Py, Sy, Row, A, I, J, Xa, Xb, Px, Sx, P, V, W, Dx : LongInt; On : Boolean;
+  PL : PLong; PB : PByte; PW : PWord;
+  MapFrom, MapTo : Array[0..15] Of LongInt;
+  BlueHit : Array[0..255] Of Boolean;
+Begin
+  If Not GpiMine Then Exit;
+  For I := 0 To 255 Do BlueHit[I] := False;
+  For I := 0 To 15 Do
+  Begin
+    MapFrom[I] := DefTab[I] And $FFFFFF;
+    MapTo[I] := Vga16[PmVga[I]] And $FFFFFF;
+    BlueHit[MapFrom[I] And $FF] := True;
+  End;
+  Dx := Sx1 - X1 - TgOffX;   { Sx = Px + Dx }
+  On := False;
+  For Y := Y1 To Y2 - 1 Do
+  Begin
+    Py := Y + TgOffY;
+    If (Py >= 0) And (Py < TgH) Then
+    Begin
+      Sy := Sy1 + Y - Y1;
+      If (Sy >= 0) And (Sy < SrH) Then Row := SrBase + Sy * SrStride Else Row := -1;
+      A := TgBase + (TgH - 1 - Py) * TgStride;
+      For I := 0 To ClipN - 1 Do
+        If (Py >= ClipY1[I]) And (Py < ClipY2[I]) Then
+        Begin
+          Xa := X1 + TgOffX; If Xa < ClipX1[I] Then Xa := ClipX1[I]; If Xa < 0 Then Xa := 0;
+          Xb := X2 + TgOffX; If Xb > ClipX2[I] Then Xb := ClipX2[I]; If Xb > TgW Then Xb := TgW;
+          If Xa < Xb Then On := True;
+          For Px := Xa To Xb - 1 Do
+          Begin
+            Sx := Px + Dx;
+            P := 0;
+            If (Row <> -1) And (Sx >= 0) And (Sx < SrW) Then
+            Begin
+              If Sx < SrW - 1 Then
+              Begin
+                PL := Pointer(Row + Sx * 3);
+                P := PL^ And $FFFFFF;
+              End
+              Else
+              Begin
+                PB := Pointer(Row + Sx * 3); P := PB^;
+                PB := Pointer(Row + Sx * 3 + 1); P := P Or (PB^ Shl 8);
+                PB := Pointer(Row + Sx * 3 + 2); P := P Or (PB^ Shl 16);
+              End;
+              If BlueHit[P And $FF] Then
+              Begin
+                J := 0;
+                While J < 16 Do
+                Begin
+                  If MapFrom[J] = P Then
+                  Begin
+                    P := MapTo[J];
+                    J := 16;
+                  End;
+                  Inc(J);
+                End;
+              End;
+            End;
+            Case TgBpp Of
+              32 :
+                Begin
+                  PL := Pointer(A + Px * 4);
+                  PL^ := P;
+                End;
+              24 :
+                Begin
+                  PB := Pointer(A + Px * 3); PB^ := P And $FF;
+                  PB := Pointer(A + Px * 3 + 1); PB^ := (P Shr 8) And $FF;
+                  PB := Pointer(A + Px * 3 + 2); PB^ := (P Shr 16) And $FF;
+                End;
+            Else
+              Begin
+                If TgBpp = 15 Then W := (((P Shr 19) And 31) Shl 10) Or (((P Shr 11) And 31) Shl 5) Or ((P Shr 3) And 31)
+                Else W := (((P Shr 19) And 31) Shl 11) Or (((P Shr 10) And 63) Shl 5) Or ((P Shr 3) And 31);
+                PW := Pointer(A + Px * 2);
+                PW^ := W;
+              End;
+            End;
+          End;
+        End;
+    End;
+  End;
+  If On Then
+  Begin
+    BndAdd(X1, Y1); BndAdd(X2 - 1, Y2 - 1);
+  End;
+End;
+
 { transfert vers l'espace K : cible (X1, Y1)-(X2, Y2) du peripherique,
   source (Sx1, Sy1)-(Sx2, Sy2) ; HasSrc : la source existe ; MonoBg :
   couleur RVB du fond de la source pour une cible monochrome }
@@ -5952,6 +6047,20 @@ Begin
     Begin
       BndAdd(X1, Y1); BndAdd(X2 - 1, Y2 - 1);
     End;
+    Exit;
+  End;
+  { chemin direct : image de 24 bits par pel vers l'ecran VESA en
+    couleurs vraies (15, 16, 24 ou 32 bits), SRCCOPY, sans etirement
+    (VIDPLAY, ANYMP4, OPENGL.DLL). Au lieu d'un InClip et d'un TgPut par
+    pel (avec GpiMine a chaque fois), chaque rangee est decoupee une
+    fois par rectangle de decoupage et recopiee par pointeurs. Les
+    couleurs par defaut de PM gardent la conversion de DevVal (gris du
+    VGA) : seul un pel dont l'octet bleu est celui d'une de ces couleurs
+    est compare a la table. }
+  If HasSrc And (SrKind = 99) And (SrBpp = 24) And (Sw = Tw) And (Sh = Th) And (Rop = $CC) And
+     (RMode <> 2) And (Msk <> 1) And (TgKind = TG_LFB) And (TgBpp >= 15) Then
+  Begin
+    FastDraw24(X1, Y1, X2, Y2, Sx1, Sy1);
     Exit;
   End;
   { meme chemin pour une image de 24 bits par pel (OPENGL.DLL, rendus

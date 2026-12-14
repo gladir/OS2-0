@@ -2644,6 +2644,13 @@ lecture. Non pris en charge : VP9, MPG/VOB, le son Vorbis, Opus,
 HE-AAC et WMA Pro. Dans QEMU, sans acceleration, une partie des images
 est sautee pour garder le son juste.
 
+Corrections de Presentation Manager (trouvees par la Visionneuse) :
+GpiDrawBits copie une image de 24 bits vers l'ecran en couleurs vraies
+rangee par rangee au lieu de point par point (5 a 10 fois plus vite) ;
+WinFillRect et WinDrawText sur un espace de WinGetPS ne dessinent plus
+par-dessus les fenetres placees au-dessus ; le bouton Agrandir d'une
+fenetre deja agrandie la restaure.
+
 Globule blanc, GAMERS.DLL et Statistiques de jeu (dossier Jeux)
 ---------------------------------------------------------------
 Globule blanc (GLOBULE.EXE, source GLOBULE.PAS) est un jeu de poursuite
