@@ -639,6 +639,13 @@ echo "== Zero C# Developer (OS2PC : APPS/CSDEV.PAS, EDI de CSC.EXE)"
 # un dossier par son menu contextuel.
 echo "== Grep pour OS2Zero (OS2PC : APPS/ZGREP.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/ZGREP.PAS" "$W/cd/ZGREP.EXE" > "$W/ZGREP.log" 2>&1 || { cat "$W/ZGREP.log"; exit 1; }
+
+# Editeur Hex (APPS/HEXEDIT.PAS, dossier Systeme OS2-Zero) : un fichier en
+# hexadecimal et en texte, barre de defilement, recherche de texte ou
+# d'octets, modification en mode edition ; ouvert aussi par le menu
+# contextuel d'un fichier dans l'Explorateur OS2-Zero
+echo "== Editeur Hex (OS2PC : APPS/HEXEDIT.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/HEXEDIT.PAS" "$W/cd/HEXEDIT.EXE" > "$W/HEXEDIT.log" 2>&1 || { cat "$W/HEXEDIT.log"; exit 1; }
 # exemples de Zero C# IMAGE/CSHARP (.CS) dans C:\CSHARP (BONJOUR, fonctions
 # hors des classes, LINQ, iterateurs, fichiers, jeu de devinette, Mandelbrot...)
 Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS

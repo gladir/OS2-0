@@ -157,6 +157,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Grep pour OS2Zero (dossier Système OS2-Zero du bureau) : recherche de texte ou d'expressions régulières dans les fichiers d'un ou de plusieurs dossiers, dans le genre de grepWin, avec les menus et l'apparence d'OS/2 : boutons Rechercher (sans rien modifier) et Remplacer (avec confirmation et copies .BAK) séparés, limites de taille, de noms et de dossiers, vue Fichiers ou Contenu, encodages ANSI, UTF-8 et UTF-16, recherche dans un fil séparé qui laisse le bureau libre ; le menu contextuel d'un dossier ou d'un lecteur de l'Explorateur OS2-Zero l'ouvre sur ce dossier. Moteur d'expressions régulières repris de GREP.PAS du dépôt LINUX-0.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/HEXEDIT.PAS</b></td>
+			<td>Éditeur Hex (dossier Système OS2-Zero du bureau) : un fichier en hexadécimal (offset, 16 octets par ligne) et en caractères, barre de défilement qui montre où est la vue dans le fichier, recherche et remplacement de texte ou d'octets hexadécimaux, Aller à l'offset, modification en mode édition (refrappe ou insertion, annulation, octets modifiés en rouge), blocs, presse-papiers, comparaison, interprétation des données ; menus et apparence d'OS/2. Le menu contextuel d'un fichier dans l'Explorateur OS2-Zero l'ouvre sur ce fichier.</td>
+		</tr>
+		<tr>
 			<td><b>FDISK.PAS</b></td>
 			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
 		</tr>
@@ -6331,6 +6335,34 @@ L'<b>Horloge</b> (objet du dossier <b>Productivité</b>, <code>HORLOGE.EXE</code
 <img width="640" height="480" alt="OS2-Zero : l'Horloge agrandie, le cadran suit la fenêtre" src="IMAGE/HORLOGE_REDIM.png" />
 
 Limites : pas de « toujours visible » (PMWIN n'a pas de fenêtre au-dessus des autres ; seule l'alarme ramène la fenêtre au premier plan) ; le son (DosBeep) n'a pas pu être écouté dans QEMU sans affichage, seul le déclenchement est vérifié ; Régler la date et l'heure n'a pas été essayé dans QEMU.
+
+<h2>Éditeur Hex (APPS/HEXEDIT.PAS)</h2>
+
+L'<b>Éditeur Hex</b> (objet du dossier <b>Système OS2-Zero</b>, <code>HEXEDIT.EXE</code>) montre n'importe quel fichier sous sa forme brute : colonne d'offset (8 chiffres hexadécimaux), 16 octets par ligne en hexadécimal et les mêmes octets en caractères. Il a les menus <b>Fichier</b>, <b>Edition</b>, <b>Rechercher</b>, <b>Affichage</b> et <b>Aide</b> et l'apparence d'OS/2 Warp 3. <code>HEXEDIT [fichier] [/EDIT] [/TEST]</code>.
+<ul>
+	<li><b>Explorateur OS2-Zero</b> : le menu contextuel d'un fichier a un élément <b>Editeur Hex</b> (s'il est installé) qui ouvre ce fichier dans l'Éditeur Hex.</li>
+	<li><b>Vue</b> : curseur surligné dans les deux colonnes (Tab passe de l'une à l'autre), caractères en ASCII 7 bits ou en page de code 850, 16 ou 8 octets par ligne ; ligne d'état avec l'offset (hexadécimal et décimal), l'octet en hexadécimal, décimal, binaire et caractère, la taille, le pourcentage et les cases Lecture seule / Edition, Refrappe / Insertion, Modifié.</li>
+	<li><b>Barre de défilement</b> : sa position et la taille de son curseur montrent où est la vue dans le fichier (mise à l'échelle pour les gros fichiers) ; flèches, pages, Ctrl+Origine/Fin, clic et glisser.</li>
+	<li><b>Mode édition</b> (Ctrl+E ; lecture seule par défaut) : chiffres hexadécimaux ou caractères tapés, refrappe ou insertion (Inser), Suppr et Retour arrière, annulation sur plusieurs niveaux (Ctrl+Z), octets modifiés en rouge ; Enregistrer, Enregistrer sous, confirmation à la fermeture.</li>
+	<li><b>Recherche</b> : texte (avec ou sans respect de la casse) ou suite hexadécimale (<code>4D 5A 90</code>), vers le bas ou vers le haut, F3 / Maj+F3 ; Remplacer (un à un ou tout, annulé d'un seul Ctrl+Z) ; <b>Aller à l'offset</b> (hexadécimal, <code>#</code> décimal, <code>+n</code> / <code>-n</code>). Un long travail rend la main à PM et s'arrête par Échap.</li>
+	<li><b>Blocs</b> (Maj+flèches ou glisser) : copier en hexadécimal ou en texte (presse-papiers de PM), couper, coller, remplir avec un motif, enregistrer le bloc ; <b>Comparer</b> avec un autre fichier ; <b>interprétation des données</b> à l'offset (octet, mot, double mot, signés ou non, petit- ou gros-boutiste) ; propriétés du fichier.</li>
+	<li>Fichiers jusqu'à 16 Mo en mémoire ; au-delà, lecture seule par blocs (cache de 64 Ko). Presse-papiers texte de 32 Ko au plus ; annulation de 400 niveaux ou 2 Mo.</li>
+	<li><code>HEXEDIT /TEST</code> : 75 vérifications sur COM1 (conversions, analyse d'une suite hexadécimale, recherches, insertion, suppression, refrappe, annulation, enregistrement puis relecture, mode par blocs) : 75 réussies dans QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex, vue principale" src="IMAGE/HEXEDIT_PRINCIPALE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex, menu Fichier" src="IMAGE/HEXEDIT_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex, recherche d'une suite hexadécimale" src="IMAGE/HEXEDIT_RECHERCHE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex, motif trouvé" src="IMAGE/HEXEDIT_TROUVE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex en mode édition, octets modifiés en rouge" src="IMAGE/HEXEDIT_EDITION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le menu contextuel d'un fichier dans l'Explorateur, élément Editeur Hex" src="IMAGE/HEXEDIT_EXPLORER.png" />
+
+Essais faits dans OS2-Zero (QEMU) : PMSHELL.EXE (500 736 octets) parcouru par la barre de défilement et par Aller à ; « Workplace », « PE » et <code>4C 01 03</code> trouvés ; CONFIG.SYS modifié, enregistré sous un autre nom puis rouvert ; remplacement de toutes les suites <code>DE AD</code> d'un fichier de 665 600 octets (nombre vérifié sous Linux) puis annulation ; comparaison avec un autre fichier ; ouverture depuis le menu contextuel de l'Explorateur. Non vérifié : la molette de la souris (le moniteur de QEMU n'a rien fait défiler).
 
 <h2>Compilation</h2>
 	

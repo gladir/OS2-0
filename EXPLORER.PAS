@@ -88,6 +88,7 @@ Const
     Formater (FORMATER.EXE), Copier le disque (COPYDISK.EXE) }
   cmChkDisk = 161; cmFmtDisk = 162; cmCopyDisk = 163;
   cmGrep = 164;     { Rechercher avec Grep pour OS2Zero (ZGREP.EXE) }
+  cmHexEd = 165;    { Editeur Hex (HEXEDIT.EXE) sur le fichier choisi }
   { controles de PM (boites Connecter et Deconnecter un lecteur reseau) }
   WC_COMBOBOX = $FFFF0002; WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006;
   WC_LISTBOX = $FFFF0007;
@@ -4976,11 +4977,15 @@ End;
   - un dossier (de la liste ou de l'arbre), un lecteur, ou le fond du
     dossier ouvert : Rechercher avec Grep pour OS2Zero..., qui lance
     ZGREP.EXE avec ce dossier (le champ Rechercher dans est rempli), si
-    C:\ZGREP.EXE est installe }
+    C:\ZGREP.EXE est installe ;
+  - un fichier (un seul choisi) : Editeur Hex, qui lance HEXEDIT.EXE avec
+    le chemin complet du fichier (vue hexadecimale brute, modifiable en
+    mode edition), si C:\HEXEDIT.EXE est installe }
 Var
   CtxN : LongInt;
   CtxDrv : Char;     { lecteur du menu contextuel (' ' : aucun) }
   CtxGrep : String;  { dossier pour Grep pour OS2Zero ('' : aucun) }
+  CtxHex : String;   { fichier pour l'Editeur Hex ('' : aucun) }
 
 Procedure It(Id : LongInt; S : String);
 Begin
@@ -5065,6 +5070,14 @@ Begin
     Sep;
   End
   Else CtxGrep := '';
+  { fichier pour l'Editeur Hex : un seul fichier choisi dans la liste }
+  CtxHex := '';
+  If Item And (E(Sel)^.Kind = ekFile) And (SelCount = 1) And (AppPath('HEXEDIT.EXE') <> '') Then
+  Begin
+    CtxHex := EntPath(Sel);
+    It(cmHexEd, L('Editeur ~Hex', '~Hex Editor', '~Hex-Editor', 'Editor ~esadecimale', 'Editor ~hexadecimal'));
+    Sep;
+  End;
   If Item Then
   Begin
     IsDir := (E(Sel)^.Kind = ekDir) And (SelCount = 1);
@@ -5162,6 +5175,7 @@ Begin
     cmFmtDisk : If CtxDrv <> ' ' Then RunPm('C:\FORMATER.EXE', CtxDrv + ':');
     cmCopyDisk : If CtxDrv <> ' ' Then RunPm('C:\COPYDISK.EXE', CtxDrv + ':');
     cmGrep : If (CtxGrep <> '') And (AppPath('ZGREP.EXE') <> '') Then RunPm(AppPath('ZGREP.EXE'), QArg(CtxGrep));
+    cmHexEd : If (CtxHex <> '') And (AppPath('HEXEDIT.EXE') <> '') Then RunPm(AppPath('HEXEDIT.EXE'), QArg(CtxHex));
     cmDisconnect :
       If Focus = 1 Then
       Begin

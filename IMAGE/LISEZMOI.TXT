@@ -4220,6 +4220,23 @@ d'OS/2 (Fichier, Affichage, Options, Aide).
   - reglages dans C:\HORLOGE.INI ; HORLOGE /TEST : 68 verifications sur
     COM1.
 
+Editeur Hex (HEXEDIT.EXE, dossier Systeme OS2-Zero)
+---------------------------------------------------
+Un fichier sous sa forme brute : offset, 16 octets par ligne en
+hexadecimal et en caracteres (ASCII ou page de code 850), barre de
+defilement qui montre ou est la vue dans le fichier. HEXEDIT [fichier]
+[/EDIT] [/TEST]. Dans l'Explorateur OS2-Zero, le menu contextuel d'un
+fichier a l'element Editeur Hex.
+  - lecture seule par defaut ; Ctrl+E : mode edition (refrappe ou
+    insertion, Suppr, Retour arriere, Ctrl+Z annule, octets modifies en
+    rouge) ; Enregistrer, Enregistrer sous ;
+  - Rechercher : texte ou suite hexadecimale (4D 5A 90), F3 / Maj+F3,
+    Remplacer, Aller a l'offset (hexadecimal, #decimal, +n, -n) ;
+  - blocs : copier en hexadecimal ou en texte, couper, coller, remplir,
+    enregistrer ; Comparer ; interpretation des donnees ;
+  - fichiers jusqu'a 16 Mo en memoire, au-dela lecture seule par blocs ;
+    HEXEDIT /TEST : 75 verifications sur COM1.
+
 Paint (PAINT.EXE, dossier Productivite)
 ---------------------------------------
 Programme de dessin bitmap porte de Pasdows 95 (source APPS\PAINT.PAS,

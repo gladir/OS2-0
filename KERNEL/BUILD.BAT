@@ -446,6 +446,14 @@ REM avec remplacement ; ouvert aussi par le menu contextuel de l'Explorateur.
 ECHO == Grep pour OS2Zero (OS2PC : APPS\ZGREP.PAS)
 ..\BUILD\OS2PC -Q ..\APPS\ZGREP.PAS ..\BUILD\CD\ZGREP.EXE
 IF NOT EXIST ..\BUILD\CD\ZGREP.EXE GOTO ERREUR
+
+REM Editeur Hex (APPS\HEXEDIT.PAS, dossier Systeme OS2-Zero) : un fichier en
+REM hexadecimal et en texte, barre de defilement, recherche de texte ou
+REM d'octets, modification en mode edition ; ouvert aussi par le menu
+REM contextuel d'un fichier dans l'Explorateur OS2-Zero
+ECHO == Editeur Hex (OS2PC : APPS\HEXEDIT.PAS)
+..\BUILD\OS2PC -Q ..\APPS\HEXEDIT.PAS ..\BUILD\CD\HEXEDIT.EXE
+IF NOT EXIST ..\BUILD\CD\HEXEDIT.EXE GOTO ERREUR
 REM exemples de Zero C# IMAGE\CSHARP (.CS) dans C:\CSHARP
 IF NOT EXIST ..\BUILD\CD\CSHARP\NUL MD ..\BUILD\CD\CSHARP
 COPY ..\IMAGE\CSHARP\*.CS ..\BUILD\CD\CSHARP > NUL
