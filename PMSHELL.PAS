@@ -2073,13 +2073,6 @@ Begin
         { Bloc-notes en dernier : les objets precedents gardent leur place }
         If FileExists('C:\NOTEPAD.EXE') Then
           Dummy := NewItem(V, IC_NOTEPAD, OB_GAME, 'Bloc-notes', 'C:\NOTEPAD.EXE');
-        { Calendrier (jour de la semaine d'une date, annees bissextiles,
-          jours feries, evenements) et Horloge (cadran a aiguilles,
-          affichage numerique, alarme, chronometre), apres le Bloc-notes }
-        If FileExists('C:\CALENDAR.EXE') Then
-          Dummy := NewItem(V, IC_CALENDAR, OB_GAME, 'Calendrier', 'C:\CALENDAR.EXE');
-        If FileExists('C:\HORLOGE.EXE') Then
-          Dummy := NewItem(V, IC_HORLOGE, OB_GAME, 'Horloge', 'C:\HORLOGE.EXE');
         { Visionneuse d'images : metafichiers .MET, .PIF et .SPL (PICVIEW) }
         If FileExists('C:\PICVIEW.EXE') Then
           Dummy := NewItem(V, IC_PICVIEW, OB_GAME, 'Visionneuse d''images', 'C:\PICVIEW.EXE');
@@ -2095,6 +2088,14 @@ Begin
           apres CorailDRAW }
         If FileExists('C:\PSP.EXE') Then
           Dummy := NewItem(V, IC_PSP, OB_GAME, 'PhotoEditor', 'C:\PSP.EXE');
+        { Calendrier (jour de la semaine d'une date, annees bissextiles,
+          jours feries, evenements) et Horloge (cadran a aiguilles,
+          affichage numerique, alarme, chronometre), apres PhotoEditor (les objets
+          precedents gardent leur place) }
+        If FileExists('C:\CALENDAR.EXE') Then
+          Dummy := NewItem(V, IC_CALENDAR, OB_GAME, 'Calendrier', 'C:\CALENDAR.EXE');
+        If FileExists('C:\HORLOGE.EXE') Then
+          Dummy := NewItem(V, IC_HORLOGE, OB_GAME, 'Horloge', 'C:\HORLOGE.EXE');
       End;
     VK_LEISURE :
       Begin
