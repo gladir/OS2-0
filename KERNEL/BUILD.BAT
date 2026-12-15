@@ -433,6 +433,13 @@ ECHO == Pascal/4 Developer (OS2PC : APPS\P4DEV.PAS, EDI de PASCAL4.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\P4DEV.PAS ..\BUILD\CD\P4DEV.EXE
 IF NOT EXIST ..\BUILD\CD\P4DEV.EXE GOTO ERREUR
 COPY ..\IMAGE\PASCAL4\*.ABP ..\BUILD\CD\PASCAL4 > NUL
+REM Dossier Developer Kit : Zero C# (CSC.PAS de la racine, compile avec les
+REM commandes), compilateur compatible C# (executables OS/2 LX, Windows PE,
+REM DOS MZ, sans outil externe) ; Zero C# Developer (APPS\CSDEV.PAS) est son
+REM EDI (fenetres multiples, coloration C#), qui ne lance que CSC.EXE
+ECHO == Zero C# Developer (OS2PC : APPS\CSDEV.PAS, EDI de CSC.EXE)
+..\BUILD\OS2PC -Q ..\APPS\CSDEV.PAS ..\BUILD\CD\CSDEV.EXE
+IF NOT EXIST ..\BUILD\CD\CSDEV.EXE GOTO ERREUR
 REM Dossier Developer Kit : SolderRun-BPM (APPS\SOLDERUN.PAS), editeur de
 REM diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du
 REM depot CloneDRAW (menus de PM, fenetres de diagramme dans le style d'OS/2,

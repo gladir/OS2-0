@@ -624,6 +624,15 @@ Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.P4 "$ROOT"/IMAGE/PASCAL4/ODBC.INI
 echo "== Pascal/4 Developer (OS2PC : APPS/P4DEV.PAS, EDI de PASCAL4.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/P4DEV.PAS" "$W/cd/P4DEV.EXE" > "$W/P4DEV.log" 2>&1 || { cat "$W/P4DEV.log"; exit 1; }
 Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.ABP
+# Dossier Developer Kit : Zero C# (CSC.PAS de la racine, compile par la boucle
+# des commandes), compilateur compatible C# ecrit en un seul fichier : il
+# produit lui-meme des executables LX pour OS/2 (cible par defaut), PE pour
+# Windows et MZ pour DOS 8086, sans outil externe, avec ses bibliotheques
+# integrees. Zero C# Developer (APPS/CSDEV.PAS) est son EDI : fenetres
+# multiples, coloration C#, menus OS/2 ; il ne lance que CSC.EXE (en
+# asynchrone, progression par memoire partagee \SHAREMEM\ZCSC.PRG)
+echo "== Zero C# Developer (OS2PC : APPS/CSDEV.PAS, EDI de CSC.EXE)"
+"$W/os2pc" -Q "$ROOT/APPS/CSDEV.PAS" "$W/cd/CSDEV.EXE" > "$W/CSDEV.log" 2>&1 || { cat "$W/CSDEV.log"; exit 1; }
 # Dossier Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS), editeur de
 # diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du depot
 # CloneDRAW : barre de menus et menus surgissants de PM, fenetres de diagramme

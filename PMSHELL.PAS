@@ -283,6 +283,10 @@ Const
   { Multimedia : Compteur de decibels (DBMETER.PAS) : un sonometre (micro
     en boule, afficheur vert, barres de niveau) }
   IC_DBMETER = 190;
+  { Developer Kit : Zero C# Developer (APPS/CSDEV.PAS, EDI du compilateur
+    Zero C# CSC.EXE) : une fenetre d'editeur et la pastille violette du
+    diese }
+  IC_CSDEV = 191;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -2276,6 +2280,10 @@ Begin
           exemples dans C:\QBASIC }
         If FileExists('C:\QBASIC.EXE') Then
           Dummy := NewItem(V, IC_QBASIC, OB_GAME, 'Zero QBasic', 'C:\QBASIC.EXE');
+        { Zero C# Developer : EDI du compilateur Zero C# (CSC.EXE, cibles
+          OS/2, Windows et DOS), exemples dans C:\CSHARP }
+        If FileExists('C:\CSDEV.EXE') Then
+          Dummy := NewItem(V, IC_CSDEV, OB_GAME, 'Zero C# Developer', 'C:\CSDEV.EXE');
       End;
     VK_SETUP :
       Begin
@@ -5399,6 +5407,24 @@ Begin
         GLn(Hps, X + 7, Y + 11, X + 18, Y + 11, CLR_WHITE);
         GLn(Hps, X + 4, Y + 8, X + 12, Y + 8, CLR_YELLOW);
         GBox(Hps, X + 2, Y + 4, X + 29, Y + 5, CLR_CYAN, DRO_FILL);
+      End;
+    IC_CSDEV :
+      Begin
+        { fenetre d'editeur (titre bleu, lignes de code colorees) et
+          pastille violette portant le diese de C# }
+        FBox(Hps, X + 1, Y + 6, X + 22, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 21, Y + 27, CLR_DARKBLUE, DRO_FILL);
+        GLn(Hps, X + 4, Y + 20, X + 12, Y + 20, CLR_BLUE);
+        GLn(Hps, X + 6, Y + 17, X + 18, Y + 17, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 14, X + 14, Y + 14, CLR_DARKRED);
+        GLn(Hps, X + 6, Y + 11, X + 16, Y + 11, CLR_DARKGREEN);
+        GLn(Hps, X + 4, Y + 8, X + 8, Y + 8, CLR_BLUE);
+        GDisc(Hps, X + 22, Y + 9, 8, CLR_BLACK);
+        GDisc(Hps, X + 22, Y + 9, 7, CLR_DARKPINK);
+        GLn(Hps, X + 20, Y + 4, X + 21, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 23, Y + 4, X + 24, Y + 14, CLR_WHITE);
+        GLn(Hps, X + 17, Y + 11, X + 27, Y + 11, CLR_WHITE);
+        GLn(Hps, X + 17, Y + 7, X + 27, Y + 7, CLR_WHITE);
       End;
     IC_SCANDISK :
       Begin
