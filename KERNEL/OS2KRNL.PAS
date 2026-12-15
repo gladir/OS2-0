@@ -6145,6 +6145,13 @@ Const
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt;
 Var A : LongInt;
 Begin
+  { un octet de plus : une chaine d'OS2PC finit par un NUL apres ses
+    caracteres, et l'idiome de Turbo Pascal GetMem(P, Length(S) + 1);
+    P^ := S (SORT, FIND...) ecrit donc un octet au-dela du bloc. Quand
+    Length(S) + 1 est un multiple de 16, ce NUL ecrasait l'en-tete du
+    bloc suivant du tas du noyau : le reste du tas etait perdu (unite C:
+    pleine, erreur 8 au chargement des programmes). }
+  Size := Size + 1;
   If Size >= 4096 Then TraceEv(8, 1, 'allocation de ' + IntStr(Size) + ' octets (tas ' + IntStr(Heap) + ')');
   If (Heap = 1) And (Size >= 65536) Then
   Begin

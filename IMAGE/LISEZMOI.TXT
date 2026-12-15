@@ -4941,6 +4941,13 @@ fichier est efface. Eof(Input) des programmes d'OS2PC voit la fin du
 fichier. Au clavier, Ctrl+Z puis Entree termine la saisie (SORT, FIND,
 WC sans fichier).
 
+SORT trie aussi l'entree standard avec ses options (DIR | SORT /R,
+DIR *.EXE | SORT /+40). Le noyau reserve un octet de plus a chaque
+GetMem (HeapAlloc) : une chaine d'OS2PC finit par un NUL, et
+GetMem(P, Length(S) + 1); P^ := S (SORT, FIND...) ecrasait sinon
+l'en-tete du bloc suivant du tas ; DIR *.EXE | SORT | WC -l donnait 0
+et l'unite C: se retrouvait pleine (erreur 8 au chargement suivant).
+
 Limites
 -------
 - L'unite C: est le CD-ROM (lecture seule) ; les fichiers et repertoires
