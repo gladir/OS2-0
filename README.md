@@ -90,7 +90,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CALC.PAS</b></td>
-			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : mode Standard, mémoire, presse-papiers de PM.</td>
+			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) et Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques), mémoire, presse-papiers de PM.</td>
 		</tr>
 		<tr>
 			<td><b>CHKDSK.PAS</b></td>
@@ -3572,7 +3572,7 @@ OS/2 Warp 3 n'avait pas de calculatrice. OS/2-0 en a une : celle de Pasdows 95 (
 <table>
 	<tr><th>Élément</th><th>Pasdows 95 (Win32)</th><th>OS/2-0 (Presentation Manager)</th></tr>
 	<tr><td>Fenêtre</td><td>RegisterClassA, CreateWindowExA, AdjustWindowRect</td><td>WinRegisterClass, WinCreateStdWindow (titre, menu système, réduction, liste des fenêtres, bordure de dialogue : taille fixe), taille du cadre calculée par WinQueryWindowRect</td></tr>
-	<tr><td>Menus</td><td>CreateMenu, AppendMenuA</td><td>Gabarit de menu de PM (MENUTEMPLATE) et WinCreateMenu : <u>É</u>dition (Copier Ctrl+C, Coller Ctrl+V), <u>A</u>ffichage (Standard coché, Scientifique désactivé), A<u>i</u>de (À propos)</td></tr>
+	<tr><td>Menus</td><td>CreateMenu, AppendMenuA</td><td>Gabarit de menu de PM (MENUTEMPLATE) et WinCreateMenu : <u>É</u>dition (Copier Ctrl+C, Coller Ctrl+V), <u>A</u>ffichage (Standard, Scientifique, Financier, Programmeur ; coche sur le mode courant), A<u>i</u>de (À propos)</td></tr>
 	<tr><td>Dessin</td><td>GDI : FillRect, crayons, LineTo, TextOutA</td><td>WinFillRect, GpiSetColor, GpiMove, GpiLine, WinDrawText (DT_CENTER, DT_RIGHT, DT_VCENTER) ; origine en bas à gauche</td></tr>
 	<tr><td>Apparence</td><td>Boutons en relief de Windows 95</td><td>Boutons poussoirs de PMWIN (blanc et noir à l'extérieur, gris foncé à l'intérieur ; inversés quand enfoncés), affichage en creux comme une zone de saisie, couleurs foncées lisibles même en VGA 16 couleurs</td></tr>
 	<tr><td>Clavier et souris</td><td>WM_CHAR, WM_KEYDOWN, SetCapture</td><td>WM_CHAR de PM (KC_CHAR, KC_VIRTUALKEY, KC_CTRL), WM_BUTTON1DOWN/UP, WinSetCapture</td></tr>
@@ -3583,6 +3583,28 @@ OS/2 Warp 3 n'avait pas de calculatrice. OS/2-0 en a une : celle de Pasdows 95 (
 </table>
 
 Le calcul est celui de Pasdows 95, en double précision : chiffres, virgule, +/-, quatre opérations, racine carrée (<code>sqrt</code>), pourcentage, inverse (<code>1/x</code>), égal qui répète la dernière opération, mémoire (MC, MR, MS, M+, indicateur <b>M</b>), Retour arrière, CE et C ; affichage sur 15 chiffres significatifs, notation scientifique au-delà (<code>1,5e+020</code>). Clavier : chiffres, <code>.</code> ou <code>,</code>, <code>+ - * /</code>, Entrée ou <code>=</code>, <code>@</code> (racine), <code>%</code>, <code>R</code> (1/x), F9 (+/-), Retour arrière, Suppr (CE), Échap (C), Ctrl+L, R, M, P (mémoire), Ctrl+C et Ctrl+V (le texte collé est tapé touche par touche). Les exceptions du coprocesseur sont masquées et chaque résultat est vérifié : une division par zéro ou un dépassement affiche un message (« Impossible de diviser par zéro. », « Dépassement de capacité. ») au lieu d'une TRAP 0010 sous VirtualBox.
+
+<h4>Modes Scientifique, Financier et Programmeur</h4>
+
+Le menu <b>Affichage</b> offre quatre modes ; le mode courant est coché. La fenêtre change de taille en gardant son bord supérieur à sa place (et reste dans l'écran), la valeur affichée passe d'un mode à l'autre, et le mode, l'unité des angles, la base, la taille des entiers, P/an, Début et les deux taux de taxe sont gardés dans OS2.INI (application <code>OS2CALC</code>). Aide → Index de l'aide montre les touches du mode courant.
+<ul>
+	<li><b>Scientifique</b> : priorité des opérateurs (^ et x^1/y, puis * / Mod, puis + -, ^ associatif à droite), parenthèses imbriquées (indicateur <b>(=n</b>), expression en cours affichée au-dessus du nombre ; sin, cos, tan avec <b>Inv</b> (asin...) et <b>Hyp</b> (sinh...) ; Deg, Rad, Grad (multiples de 90° exacts) ; x^2, x^3, x^y, x^1/y, racine, 10^x, e^x, log, ln, n!, 1/x, |x|, Int, Frac, dms, pi, e, Exp (exposant), F-E (notation scientifique), Mod, %, mémoire MC, MR, MS, M+, M-.</li>
+	<li><b>Financier</b> : valeur temporelle de l'argent avec les registres N, I/an, P/an, Début/Fin, PV, PMT et FV affichés sous le nombre (un nombre suivi d'une touche la remplit, la touche seule calcule la valeur manquante ; I/an par la méthode de Newton ; argent reçu positif, versé négatif) ; amortissement (intérêt, capital et solde d'une période) ; variation en %, marge, majoration ; +Taxes et -Taxes avec deux taux (TPS 5 % et TVQ 9,975 % au départ, 0 pour une seule taxe) ; taux nominal ↔ effectif.</li>
+	<li><b>Programmeur</b> : entiers signés Qword, Dword, Word ou Byte ; HEX, DEC, OCT et BIN affichés ensemble (un clic sur une ligne choisit la base) ; panneau des 64 bits (un clic inverse un bit) ; And, Or, Xor, Not, Nand, Nor, Lsh, Rsh, RoL, RoR, Mod et les quatre opérations entières ; les chiffres qui n'existent pas dans la base sont grisés.</li>
+</ul>
+<code>CALC /TEST</code> fait 101 vérifications sur COM1 (Standard 6, Scientifique 42, Financier 22, Programmeur 28, passage d'un mode à l'autre 3), toutes réussies dans OS2-Zero (QEMU) : par exemple sin 30° = 0,5, 2^3^2 = 512, 2+3*4 = 14 ; un prêt de 200 000 à 5 % sur 25 ans, mensuel : PMT = -1169,18, première période : intérêt -833,33, capital -335,85, solde 199 664,15 ; FF AND F = F, -1 en Word = FFFF, RoL 81h (Byte) = 3. Limites : en Financier et en Programmeur, les opérations se font de gauche à droite comme en Standard ; 170! dépasse la limite d'affichage (1e300).
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Standard" src="IMAGE/CALC_STANDARD.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Scientifique, expression en cours avec parenthèses" src="IMAGE/CALC_SCIENTIFIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Financier, paiement et amortissement d'un prêt" src="IMAGE/CALC_FINANCIER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Programmeur, bases et bits" src="IMAGE/CALC_PROGRAMMEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice, menu Affichage" src="IMAGE/CALC_AFFICHAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en VGA 16 couleurs" src="IMAGE/CALC_16COUL.png" />
 
 <h3>Explorateur OS2-Zero (EXPLORER.PAS)</h3>
 

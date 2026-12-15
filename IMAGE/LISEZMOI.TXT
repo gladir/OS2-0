@@ -4117,12 +4117,24 @@ Warp. Bureau - Productivite - Calculatrice (ou CALC a l'invite).
     R (1/x), F9 (+/-), Retour arriere, Suppr (CE), Echap (C), Ctrl+L,
     Ctrl+R, Ctrl+M, Ctrl+P (memoire), Ctrl+C (copier), Ctrl+V (coller :
     le texte est tape touche par touche) ;
-  - menus Edition (Copier, Coller), Affichage (Standard), Aide (A propos) ;
+  - menus Edition (Copier, Coller), Affichage (Standard, Scientifique,
+    Financier, Programmeur), Aide (Index de l'aide, A propos) ;
     presse-papiers de PM (CF_TEXT) ;
   - separateur decimal du carnet Pays (sDecimal), langue de LANGUAGE (FR,
     EN, GR, IT, SP) ;
   - division par zero ou depassement : message dans l'affichage (les
     exceptions du coprocesseur sont masquees : pas de TRAP 0010).
+  - mode Scientifique : priorite des operateurs, parentheses, sin cos tan
+    (Inv, Hyp ; Deg, Rad, Grad), x^2, x^3, x^y, x^1/y, 10^x, e^x, log,
+    ln, n!, |x|, Int, Frac, dms, pi, e, Exp, F-E, Mod, M- ;
+  - mode Financier : N, I/an, P/an, Debut/Fin, PV, PMT, FV (une touche
+    seule calcule la valeur manquante), amortissement (Int, Cap, Solde),
+    Var%, Marge, Major., +Taxes et -Taxes (Taxe 1 et Taxe 2), Nom>Eff ;
+  - mode Programmeur : Qword, Dword, Word, Byte ; HEX, DEC, OCT, BIN ;
+    panneau des 64 bits ; And, Or, Xor, Not, Nand, Nor, Lsh, Rsh, RoL,
+    RoR, Mod ;
+  - le mode et ses reglages sont gardes dans OS2.INI (OS2CALC) ;
+    CALC /TEST : 101 verifications sur COM1.
 
 Explorateur OS2-Zero (EXPLORER.EXE, dossier Productivite)
 --------------------------------------------------------
