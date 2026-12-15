@@ -496,7 +496,12 @@ Begin
     Inc(P1);
    End;
    ParamList:=TrimR(TrimL(ParamList));
+    { | et > entre guillemets font partie du parametre
+      (GREP -E "^(Begin|End)", FIND "a>b") }
+   Q:=False;
    For J:=1 to Length(ParamList)do Begin
+    If ParamList[J]='"'Then Q:=Not Q;
+    If Not(Q)Then
     Case ParamList[J]of
      '|':Begin
        { la sortie de la commande va dans un fichier temporaire, lu

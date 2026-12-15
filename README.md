@@ -193,6 +193,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet d'effectuer le chargement en mémoire conventionnelle d'une table de police de caractères pour les modes graphiques.</td>
 		</tr>
 		<tr>
+			<td><b>GREP.PAS</b></td>
+			<td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td>
+		</tr>
+		<tr>
 			<td><b>HORLOGE.PAS</b></td>
 			<td>Horloge (dossier Productivité du bureau) : cadran à aiguilles par défaut (trotteuse, date, chiffres arabes ou romains), affichage numérique à 7 segments, chronomètre à tours, minuterie, alarme avec rappel, carillon, format 12 ou 24 heures, réglage de la date et de l'heure ; menus et apparence d'OS/2, fenêtre redimensionnable, réglages dans C:\HORLOGE.INI.</td>
 		</tr>
@@ -6332,6 +6336,25 @@ CMD.EXE accepte la <b>redirection d'entrée</b> <code>&lt;</code> : la commande 
 <img width="640" height="480" alt="OS2-Zero : redirection d'entrée de CMD.EXE dans une fenêtre OS/2 (SORT &lt; F.TXT, SORT /R &lt; F.TXT &gt; G.TXT, FIND &lt;, WC -l &lt;, SORT &lt; F.TXT | FIND, fichier introuvable)" src="IMAGE/CMD_ENTREE.png" />
 
 Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>SORT &lt; F.TXT</code>, <code>SORT&lt;F.TXT</code>, <code>SORT &lt; F.TXT &gt; G.TXT</code>, <code>SORT /R &gt; H.TXT &lt; F.TXT</code>, <code>FIND "de terre" &lt; F.TXT</code>, <code>WC -l &lt; F.TXT</code> (3), <code>SORT &lt; F.TXT | FIND "o"</code>, <code>TYPE H.TXT | SORT &lt; F.TXT</code>, <code>SORT &lt; ABSENT.TXT</code> (Fichier introuvable), <code>SORT &lt; NUL</code>, <code>MORE &lt; F.TXT</code>, <code>FIND "a&lt;b" &lt; X.TXT</code> et <code>FIND " &lt; " &lt; X.TXT | WC -l</code> (le <code>&lt;</code> entre guillemets est cherché), <code>ECHO a&lt;b&gt;&gt; F.TXT</code> (« Fichier introuvable : b » à l'écran, F.TXT inchangé) ; F.TXT reste intact et aucun <code>COMMAND*.TMP</code> ne reste ; les tubes donnent toujours les mêmes résultats (<code>DIR *.EXE | SORT | WC -l</code> = 272).
+
+<h2>Commande GREP (GREP.PAS)</h2>
+
+La commande <b>GREP</b> (<code>GREP.EXE</code>, invite de commandes) cherche des motifs dans des fichiers ou dans son entrée standard. C'est le portage de <code>/bin/grep</code> du dépôt <b>LINUX-0</b> (<code>KERNEL32/USR/GREP.PAS</code>) ; Grep pour OS2Zero (<code>ZGREP.EXE</code>, fenêtre de Presentation Manager) avait déjà repris son moteur d'expressions régulières, mais il manquait la commande elle-même.
+<ul>
+	<li><b>Motifs</b> : expressions régulières de base (par défaut) ou étendues (<code>-E</code> : <code>| + ? {n,m} ()</code>), chaînes fixes (<code>-F</code>), plusieurs motifs (<code>-e</code>, <code>-f fichier</code>), sans égard à la casse (<code>-i</code>), mot entier (<code>-w</code>), ligne entière (<code>-x</code>), lignes sans le motif (<code>-v</code>).</li>
+	<li><b>Sortie</b> : numéros de ligne (<code>-n</code>), décalage en octets (<code>-b</code>), nombre de lignes (<code>-c</code>), noms des fichiers trouvés ou non (<code>-l</code>, <code>-L</code>), seulement la partie trouvée (<code>-o</code>), contexte (<code>-A</code>, <code>-B</code>, <code>-C</code>), au plus N lignes (<code>-m</code>), silencieux (<code>-q</code>) ; un fichier binaire donne « Fichier binaire X : motif trouvé » (<code>-a</code> pour le lire comme du texte). Les options à la DOS de l'ancien GREP (<code>/I /V /N /C /L /W /X</code>) restent acceptées ; <code>GREP /?</code> affiche l'aide.</li>
+	<li><b>Fichiers</b> : CMD.EXE ne développe pas les jokers, GREP le fait (<code>GREP -n Begin *.PAS</code>, <code>GREP mot C:\DOC\*.TXT</code>) et écrit alors le nom du fichier devant chaque ligne ; <code>-r</code> parcourt un dossier et ses sous-dossiers, et <code>GREP -r mot *.PAS</code> n'y lit que les fichiers <code>.PAS</code> (<code>--include</code>, <code>--exclude</code>, <code>--exclude-dir</code> aussi).</li>
+	<li><b>Entrée standard</b> : sans fichier, GREP se place à droite d'un tube (<code>DIR *.EXE | SORT | GREP -i "^z"</code>, <code>TYPE A.TXT | GREP -B 1 revoir</code>) ou après une redirection (<code>GREP Paris &lt; A.TXT</code>) ; au clavier, Ctrl+Z puis Entrée termine la saisie.</li>
+	<li><b>OS/2</b> : le CR des lignes CR LF n'appartient pas à la ligne (<code>$</code> et <code>-x</code> fonctionnent), les lignes écrites finissent par CR LF, noms de fichiers sans égard à la casse, chemins avec <code>\</code> ; code de retour 0 (trouvé), 1 (rien) ou 2 (erreur), pour <code>IF ERRORLEVEL</code>. Messages en français.</li>
+	<li><b>Portage</b> : les appels système de Linux-0 (<code>SysOpen</code>, <code>SysRead</code>, <code>SysOpenDir</code>...) sont remplacés par une petite couche sur le noyau (<code>CreateFileA</code>, <code>ReadFile</code>, <code>WriteFile</code>, <code>GetFileAttributesA</code>, <code>FindFirst</code>) ; le moteur lit la ligne par un pointeur au lieu de <code>Mem[0:x]</code>. Un seul fichier source, compilé par OS2PC.</li>
+	<li><b>CMD.EXE</b> : un <code>|</code> ou un <code>&gt;</code> entre guillemets fait maintenant partie du paramètre (<code>GREP -E "^(Begin|End)" B.PAS</code>) ; avant, CMD y voyait un tube.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : la commande GREP dans une fenêtre OS/2 (joker, expression étendue, -r -l, après un tube, contexte -B)" src="IMAGE/GREP_EXEMPLES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : aide de la commande GREP (GREP /?)" src="IMAGE/GREP_AIDE.png" />
+
+Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>-i</code>, <code>-n</code> avec <code>TG\*.TXT</code>, <code>-c -v</code>, <code>-E "^(Begin|End)"</code>, <code>-x "y = 7"</code>, <code>-w -o -E "[0-9]+"</code>, <code>-r -l -i</code>, <code>-r -n monde *.TXT</code>, <code>DIR *.EXE | GREP -i -c "\.exe"</code>, <code>DIR *.EXE | SORT | GREP -i "^z" | WC -l</code>, <code>-B 1</code> et <code>-A 1</code>, <code>GREP Paris &lt; A.TXT</code>, <code>"fichier$"</code> sur un fichier CR LF, code de retour avec <code>IF ERRORLEVEL 1</code>, fichier absent, dossier sans <code>-r</code>, expression invalide (<code>"(ab"</code>), fichier binaire, saisie au clavier terminée par Ctrl+Z, <code>GREP /?</code>.
 
 <h2>Horloge (HORLOGE.PAS)</h2>
 

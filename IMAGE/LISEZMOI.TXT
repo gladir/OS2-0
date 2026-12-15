@@ -4959,6 +4959,19 @@ de l'utilisateur n'est jamais efface ; s'il manque, CMD affiche
 entree vide, < CON le clavier ; un nom avec des espaces s'ecrit entre
 guillemets.
 
+Commande GREP
+-------------
+GREP [options] motif [fichier...] cherche des motifs (expressions
+regulieres de base, etendues avec -E, chaines fixes avec -F) dans des
+fichiers ou dans l'entree standard : portage de /bin/grep de LINUX-0.
+Options : -i -v -w -x -n -b -c -l -L -o -q -s -r -e -f -A -B -C -m -a
+--include --exclude --exclude-dir, et /I /V /N /C /L /W /X ; GREP /?
+donne l'aide. Les jokers sont developpes par GREP (GREP -n Begin
+*.PAS) ; -r parcourt les sous-dossiers (GREP -r mot *.PAS). Sans
+fichier : DIR | GREP -i "\.exe$", TYPE A.TXT | GREP -c mot, GREP mot <
+A.TXT. Code de retour 0 trouve, 1 rien, 2 erreur. Dans CMD.EXE, un | ou
+un > entre guillemets n'est plus un tube ni une redirection.
+
 Limites
 -------
 - L'unite C: est le CD-ROM (lecture seule) ; les fichiers et repertoires

@@ -1246,6 +1246,9 @@ Begin
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
           (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
+          { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
+            l'entree standard, a droite d'un tube) }
+          (U = 'GREP.EXE') Or
           { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
             dans les fichiers, ouvert aussi par l'Explorateur) }
           (U = 'ZGREP.EXE') Or
