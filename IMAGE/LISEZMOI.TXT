@@ -4925,6 +4925,8 @@ Redirections de CMD
   commande | MORE        afficher page par page (fichier COMMAND.TMP)
   commande | programme   la sortie devient l'entree standard du
                          programme (SORT, FIND, WC...) ; A | B | C
+  commande < fichier     l'entree standard est lue dans le fichier
+                         (SORT < A.TXT > B.TXT, FIND "mot" < A.TXT)
 Les commandes internes et les programmes lances y ecrivent : CMD
 redirige la sortie standard de son processus (SetStdHandle du noyau),
 dont heritent les programmes qu'il lance.
@@ -4947,6 +4949,15 @@ GetMem (HeapAlloc) : une chaine d'OS2PC finit par un NUL, et
 GetMem(P, Length(S) + 1); P^ := S (SORT, FIND...) ecrasait sinon
 l'en-tete du bloc suivant du tas ; DIR *.EXE | SORT | WC -l donnait 0
 et l'unite C: se retrouvait pleine (erreur 8 au chargement suivant).
+
+Redirection d'entree < : SORT < A.TXT, FIND "mot" < A.TXT, WC -l < A.TXT,
+MORE < A.TXT ; elle se combine avec > et >> (SORT < A.TXT > B.TXT, ou
+SORT > B.TXT < A.TXT) et avec un tube (SORT < A.TXT | FIND "o" ; dans
+A | B < F, le fichier F remplace le tube, comme sous OS/2). Le fichier
+de l'utilisateur n'est jamais efface ; s'il manque, CMD affiche
+"Fichier introuvable" et ne lance pas la commande. < NUL donne une
+entree vide, < CON le clavier ; un nom avec des espaces s'ecrit entre
+guillemets.
 
 Limites
 -------

@@ -68,6 +68,7 @@ Var
  CurrCommand,ParamList,PipeCommand:String;
  PipeIn:String;        { fichier du tube a lire par la commande suivante }
  PipeOut:String;       { fichier du tube ecrit par la commande courante }
+ InRedir:String;       { fichier de la redirection d'entree < de la commande }
  I,J:Byte;
   { fichiers de commandes : %0 (nom) puis les parametres, decalage de
     SHIFT, arret (fichier remplace par un autre), niveau SETLOCAL a
@@ -436,7 +437,10 @@ Var
  I,J:Byte;
  Target:String;
  Add,Path:Boolean;
+ P1,P2,P3:Integer;
+ Q:Boolean;
 Begin
+ InRedir:='';
  { nom de programme entre guillemets ("PROG.EXE" arguments) : retirer
    les guillemets (un nom sans espace) }
  If(Length(CmdStr)>2)and(CmdStr[1]='"')Then Begin
@@ -460,6 +464,38 @@ Begin
     (Not Path and Not(CmdStr[I]in['A'..'Z','a'..'z','_','-','0'..'9']))Then Begin
    CurrCommand:=StrToUpper(Copy(CmdStr,1,I-1));
    ParamList:=TrimL(Copy(CmdStr,I,255));
+    { < fichier : l'entree standard de la commande est lue dans ce
+      fichier ; seulement avant le premier | (au-dela, c'est la commande
+      suivante du tube), hors des guillemets ; < peut preceder ou suivre
+      > (SORT < A.TXT > B.TXT, SORT > B.TXT < A.TXT) }
+   P1:=1;Q:=False;
+   While P1<=Length(ParamList)do Begin
+    If ParamList[P1]='"'Then Q:=Not Q;
+    If Not(Q)Then Begin
+     If ParamList[P1]='|'Then Break;
+     If ParamList[P1]='<'Then Begin
+      P2:=P1+1;
+      While(P2<=Length(ParamList))and(ParamList[P2]in[' ',#9])do Inc(P2);
+      If(P2<=Length(ParamList))and(ParamList[P2]='"')Then Begin
+        { nom entre guillemets (avec des espaces) }
+       P3:=P2+1;
+       While(P3<=Length(ParamList))and(ParamList[P3]<>'"')do Inc(P3);
+       InRedir:=Copy(ParamList,P2+1,P3-P2-1);
+       If P3<=Length(ParamList)Then Inc(P3);
+      End
+       Else
+      Begin
+       P3:=P2;
+       While(P3<=Length(ParamList))and Not(ParamList[P3]in[' ',#9,'<','>','|'])do Inc(P3);
+       InRedir:=Copy(ParamList,P2,P3-P2);
+      End;
+      Delete(ParamList,P1,P3-P1);
+      Continue;
+     End;
+    End;
+    Inc(P1);
+   End;
+   ParamList:=TrimR(TrimL(ParamList));
    For J:=1 to Length(ParamList)do Begin
     Case ParamList[J]of
      '|':Begin
@@ -3008,9 +3044,11 @@ Var
  InOpen:Boolean;
  MyPipe:Boolean;       { cette commande ecrit dans un tube (A | B) }
  MyPipeCmd,MyOut:String;
+ MyIn:String;          { redirection d'entree < de cette commande }
+ CurErase:String;      { fichier a effacer apres la commande (tube) }
 Begin
  WasRedir:=RedirOn;
- CurIn:='';InOpen:=False;MyPipe:=False;
+ CurIn:='';CurErase:='';InOpen:=False;MyPipe:=False;
   { ligne vide : rien a faire (sans cela, l'ancien nom de commande
     restait et donnait "Programme introuvable") }
  If TrimR(TrimL(CmdStr))=''Then Exit;
@@ -3035,7 +3073,28 @@ Restart:
  MyPipe:=PipeToCommand;
  MyPipeCmd:=PipeCommand;
  MyOut:=PipeOut;
+ MyIn:=InRedir;
+ InRedir:='';
  PipeToCommand:=False;
+ CurErase:=CurIn;
+  { < fichier : remplace le tube eventuel (A | B < F) ; le fichier de
+    l'utilisateur n'est pas efface apres la commande }
+  { < CON : le clavier (rien a rediriger) ; < NUL : fin de fichier }
+ If StrToUpper(MyIn)='CON'Then MyIn:='';
+ If MyIn<>''Then Begin
+  If(StrToUpper(MyIn)<>'NUL')and Not FileExist(MyIn)Then Begin
+    { la sortie > ou | est deja ouverte : le message va a l'ecran }
+   If Not(WasRedir)Then StopRedir;
+   WriteLn('Fichier introuvable : ',MyIn);
+   ErrorLevel:=1;
+   If CurIn<>''Then StdInClose(CurIn,InF,InOpen);
+   If(MyPipe)Then StdInClose(MyOut,InF,InOpen);
+   Exit;
+  End;
+  If CurIn<>''Then StdInClose(CurIn,InF,InOpen);
+  CurIn:=MyIn;
+  CurErase:='';
+ End;
  If(CurIn<>'')and(StrToUpper(CurrCommand)<>'MORE')Then StdInOpen(CurIn,InF,InOpen);
  CommandFound:=False;
  For J:=Low(CommandList) to High(CommandList) do Begin
@@ -3060,7 +3119,7 @@ Restart:
     End;
     Close(PipeFile);
    End;
-   StdInClose(CurIn,InF,InOpen);
+   StdInClose(CurErase,InF,InOpen);
    CurIn:='';
    Pipe:=False;
    CommandFound:=True;
@@ -3132,7 +3191,7 @@ Restart:
  If(MyPipe)Then Begin
    { la commande de gauche est finie : la suivante lit son fichier }
   If Not(WasRedir)Then StopRedir;
-  If CurIn<>''Then StdInClose(CurIn,InF,InOpen);
+  If CurIn<>''Then StdInClose(CurErase,InF,InOpen);
   CurIn:='';
   PipeIn:=MyOut;
   CmdStr:=MyPipeCmd;
@@ -3170,7 +3229,7 @@ Restart:
   If Not(WasRedir)Then StopRedir;
  End;
   { fin du cote droit d'un tube : clavier et fichier supprime }
- If CurIn<>''Then StdInClose(CurIn,InF,InOpen);
+ If CurIn<>''Then StdInClose(CurErase,InF,InOpen);
 End;
 
 BEGIN
@@ -3191,7 +3250,7 @@ BEGIN
   If(StrToUpper(Copy(TmpLanguage,1,2))='SP')or(StrToUpper(Copy(TmpLanguage,1,2))='ES')Then Language:=_Spain;
  End;
  Echo:=True;Pipe:=False;PipeToCommand:=False;RedirOn:=False;
- PipeIn:='';PipeOut:='';PipeCommand:='';
+ PipeIn:='';PipeOut:='';PipeCommand:='';InRedir:='';
  InCmd:=0;LocalN:=0;Terminated:=False;
  ErrorLevel:=0;PendingGoto:='';GotoLevel:=0;Nested:=0;ForN:=0;
  If(ParamStr(1)='/?')or(ParamStr(1)='--help')or(ParamStr(1)='-h')Then Begin

@@ -6318,6 +6318,21 @@ Le tube <code>|</code> de CMD.EXE envoie la sortie d'une commande à <b>n'import
 
 Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>TYPE T3.TXT | SORT</code> (4 lignes triées, sans ligne vide), <code>TYPE T3.TXT | FIND "an"</code>, <code>TYPE T3.TXT | SORT | FIND "e"</code>, <code>TYPE T3.TXT | WC</code> (4 lignes, 4 mots, 32 octets, comme le fichier), <code>DIR | SORT | FIND "TXT" | WC -l</code>, <code>TYPE T3.TXT | SORT | MORE</code>, <code>TYPE T3.TXT | SORT &gt; S.TXT</code>, tube dans un fichier de commandes et vers un fichier de commandes ; aucun <code>COMMAND*.TMP</code> ne reste ; SORT au clavier terminé par Ctrl+Z.
 
+<h2>Redirection d'entrée de CMD.EXE (&lt; fichier)</h2>
+
+CMD.EXE accepte la <b>redirection d'entrée</b> <code>&lt;</code> : la commande lit son entrée standard dans un fichier au lieu du clavier, comme sous OS/2.
+<ul>
+	<li><code>SORT &lt; A.TXT</code>, <code>FIND "mot" &lt; A.TXT</code>, <code>WC -l &lt; A.TXT</code>, <code>MORE &lt; A.TXT</code> (MORE interne, page par page), et aussi sans espace (<code>SORT&lt;A.TXT</code>).</li>
+	<li>Avec <code>&gt;</code> et <code>&gt;&gt;</code>, dans un ordre ou dans l'autre : <code>SORT &lt; A.TXT &gt; B.TXT</code>, <code>SORT /R &gt; B.TXT &lt; A.TXT</code>.</li>
+	<li>Avec un tube : <code>SORT &lt; A.TXT | FIND "o"</code> ; dans <code>A | B &lt; F</code>, le fichier <code>F</code> remplace le tube pour B, comme sous OS/2.</li>
+	<li>Le fichier de l'utilisateur n'est jamais effacé (seuls les fichiers temporaires des tubes le sont). S'il n'existe pas, CMD affiche « Fichier introuvable » et ne lance pas la commande. <code>&lt; NUL</code> donne une entrée vide, <code>&lt; CON</code> le clavier ; un nom qui contient des espaces s'écrit entre guillemets. Un <code>&lt;</code> entre guillemets (<code>FIND "a&lt;b"</code>) n'est pas une redirection.</li>
+	<li>Même mécanisme que les tubes : CMD ouvre le fichier et le donne comme entrée standard (<code>SetStdHandle(-10)</code> du noyau), dont héritent les programmes lancés, qui le lisent ligne par ligne.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : redirection d'entrée de CMD.EXE dans une fenêtre OS/2 (SORT &lt; F.TXT, SORT /R &lt; F.TXT &gt; G.TXT, FIND &lt;, WC -l &lt;, SORT &lt; F.TXT | FIND, fichier introuvable)" src="IMAGE/CMD_ENTREE.png" />
+
+Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>SORT &lt; F.TXT</code>, <code>SORT&lt;F.TXT</code>, <code>SORT &lt; F.TXT &gt; G.TXT</code>, <code>SORT /R &gt; H.TXT &lt; F.TXT</code>, <code>FIND "de terre" &lt; F.TXT</code>, <code>WC -l &lt; F.TXT</code> (3), <code>SORT &lt; F.TXT | FIND "o"</code>, <code>TYPE H.TXT | SORT &lt; F.TXT</code>, <code>SORT &lt; ABSENT.TXT</code> (Fichier introuvable), <code>SORT &lt; NUL</code>, <code>MORE &lt; F.TXT</code>, <code>FIND "a&lt;b" &lt; X.TXT</code> et <code>FIND " &lt; " &lt; X.TXT | WC -l</code> (le <code>&lt;</code> entre guillemets est cherché), <code>ECHO a&lt;b&gt;&gt; F.TXT</code> (« Fichier introuvable : b » à l'écran, F.TXT inchangé) ; F.TXT reste intact et aucun <code>COMMAND*.TMP</code> ne reste ; les tubes donnent toujours les mêmes résultats (<code>DIR *.EXE | SORT | WC -l</code> = 272).
+
 <h2>Horloge (HORLOGE.PAS)</h2>
 
 L'<b>Horloge</b> (objet du dossier <b>Productivité</b>, <code>HORLOGE.EXE</code>) donne l'heure avec un <b>cadran à aiguilles</b> par défaut, dans l'esprit de l'horloge d'OS/2 Warp, mais dessiné à neuf. C'est une fenêtre de Presentation Manager redimensionnable (le cadran suit sa taille), avec les menus <b>Fichier</b>, <b>Affichage</b>, <b>Options</b> et <b>Aide</b> et l'apparence de Warp 3.
