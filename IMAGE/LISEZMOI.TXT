@@ -808,6 +808,24 @@ derniers evenements du tampon de tracage. HF,X: (ou R0) ne garde que
 les trappes du code du systeme, EF,X: les exceptions des programmes ;
 LS,X: ajoute les alertes du noyau (messages SYSnnnn) a X:\TRAPLOG.TXT.
 
+ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC (depot corail)
+---------------------------------------------------------
+Commandes portees du depot corail de l'auteur. ARJ a|e|x|l|v|t|d|f|u|m
+[-switches] archive.arj [fichiers] : archives ARJ (methodes 1 a 4, un
+fichier incompressible est stocke tel quel ; e extrait sans les chemins,
+x avec). LHICE a|u|m|f|d|e|x|p|l|v|t [/switches] archive[.ICE]
+[fichiers] : archives LHarc/ICE (-lh0-, -lh1-). UNZIP [-l|-v|-t] [-d rep]
+[-o|-n] [-j] [-x motif] [-P mot] archive.ZIP : liste, teste et extrait
+les ZIP (store, shrink, reduce, implode, deflate, Deflate64, DCL
+Implode, BZIP2, LZMA, IBM TERSE, Zstandard ; ZipCrypto) ; UNZIP -? donne
+toutes les options. DISKPC image.img fichier1 [fichier2 ...] copie des
+fichiers dans une image de disquette ou de disque FAT12/FAT16 (360 Ko,
+1,44 Mo...) ; UNDISKPC image.img [destination] [/V] en extrait tous les
+fichiers et les repertoires. WC [-l] [-w] [-c] [-m] [-L] [fichiers...]
+compte les lignes, les mots et les octets (comme wc d'Unix ; jokers,
+ligne total). Le tube de CMD.EXE ne sert encore qu'a MORE : DIR | WC
+lit le clavier.
+
 UNDELETE
 --------
 SET DELDIR=C:\DELETE,512; (CONFIG.SYS) garde les fichiers effaces

@@ -65,6 +65,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet d'ouvrir des fichiers quelconque se trouvant dans les répertoires spécifiés comme s'il s'agissait du répertoire courant.</td>
 		</tr>
 		<tr>
+			<td><b>ARJ.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) crée et lit des archives ARJ : <code>ARJ a|e|x|l|v|t|d|f|u|m [-switches] archive.arj [fichiers]</code> (ajout compressé par les méthodes 1 à 4, ou stocké quand le fichier ne se compresse pas, extraction avec ou sans les chemins, liste, test des CRC-32, suppression, mise à jour).</td>
+		</tr>
+		<tr>
 			<td><b>ASSIGN.PAS</b></td>
 			<td>Cette commande permet de créer un disque virtuel à partir d'un autre disque.</td>
 		</tr>
@@ -133,6 +137,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de charger le programme DOSKEY.</td>
 		</tr>
 		<tr>
+			<td><b>DISKPC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut, format lu dans le secteur d'amorce) : <code>DISKPC image.img fichier1 [fichier2 ...] [/SYS:fichier]</code>.</td>
+		</tr>
+		<tr>
 			<td><b>EDLIN.PAS</b></td>
 			<td>Cette commande permet de lancer l'éditeur en ligne de commande.</td>
 		</tr>
@@ -191,6 +199,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>LABEL.PAS</b></td>
 			<td>Cette commande permet d'afficher, de créer, de changer ou de supprimer le nom d'un volume (<code>LABEL [lecteur:][nom]</code>), comme LABEL d'OS/2 : numéro de série et nom par DosQueryFSInfo, nouveau nom par DosSetFSInfo (niveau 2) sur le système de fichiers de l'unité (HPFS, FAT32, NTFS...).</td>
+		</tr>
+		<tr>
+			<td><b>LHICE.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) crée et lit des archives LHarc/ICE (.ICE, méthodes -lh0- et -lh1-) : <code>LHICE a|u|m|f|d|e|x|p|l|v|t [/switches] archive[.ICE] [fichiers]</code>.</td>
 		</tr>
 		<tr>
 			<td><b>MAKEINI.PAS</b></td>
@@ -597,8 +609,16 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de récupérer les fichiers effacés gardés dans le répertoire de DELDIR (<code>SET DELDIR=C:\DELETE,512;</code>) : <code>UNDELETE [[unité:]chemin]nomfich [/L] [/S] [/A] [/F]</code> (/L liste, /S sous-répertoires, /A sans question, /F efface définitivement).</td>
 		</tr>
 		<tr>
+			<td><b>UNDISKPC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) extrait tous les fichiers et les répertoires d'une image de disquette ou de disque FAT12/FAT16 : <code>UNDISKPC image.img [destination] [/V]</code> (/V affiche chaque fichier).</td>
+		</tr>
+		<tr>
 			<td><b>UNPACK.PAS</b></td>
 			<td>Cette commande permet d'extraire les fichiers d'une archive PAK d'OS2-Zero (comme UNIPASCL.PAK) : <code>UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]</code> ou <code>UNPACK nomfich /SHOW</code> pour lister le contenu.</td>
+		</tr>
+		<tr>
+			<td><b>UNZIP.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) liste, teste et extrait les archives ZIP : <code>UNZIP [-l|-v|-t] [-d rép] [-o|-n] [-j] [-x motif] [-P mot] archive.ZIP</code> (<code>UNZIP -?</code> : toutes les options) ; méthodes store, shrink, reduce, implode, deflate, Deflate64, DCL Implode, BZIP2, LZMA, IBM TERSE et Zstandard, chiffrement ZipCrypto.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/VIEW.PAS</b></td>
@@ -607,6 +627,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>VMDISK.PAS</b></td>
 			<td>Cette commande permet de copier une disquette dans un fichier image brut : <code>VMDISK A: C:\VMB\DOS.IMG</code> ou <code>VMDISK A: C: \VMB DOS.IMG</code> (360 Ko à 2,88 Mo, format reconnu tout seul).</td>
+		</tr>
+		<tr>
+			<td><b>WC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) compte les lignes, les mots et les octets de fichiers, comme <code>wc</code> d'Unix : <code>WC [-l] [-w] [-c] [-m] [-L] [fichiers...]</code> (jokers, total pour plusieurs fichiers, entrée standard sans fichier).</td>
 		</tr>
 		<tr>
 			<td><b>XCOPY.PAS</b></td>
@@ -6167,6 +6191,38 @@ Essais :
 	<li>Dans OS2-Zero (QEMU), compilation faite par CSC.EXE lui-même : les 15 programmes d'essai en cible OS/2, Windows et DOS donnent la sortie attendue (codes de sortie compris) ; les 12 exemples donnent la même sortie sur les trois cibles ; <code>CSC /TEST</code> : 27 réussis. Durées dans QEMU : 1,0 s pour BONJOUR, 1,45 s pour un source de 541 lignes, dont une demi-seconde pour la bibliothèque intégrée (6 839 lignes de C#).</li>
 	<li>Zero C# Developer : <code>CSDEV /TEST</code> (40 essais : coloration, lecture des messages, ligne de commande de CSC, annulation, indentation, recherche) ; compilation avec la souris qui bouge et Annuler ; erreur au double-clic ; exécution d'un programme OS/2 et d'un programme DOS (une fois corrigé : quand Ctrl+F9 devait d'abord compiler, la fenêtre du programme passait derrière l'environnement).</li>
 	<li>Non essayé : un exécutable MZ sous un vrai MS-DOS, et un exécutable LX sous un vrai OS/2 Warp. La fin de l'entrée au clavier (Ctrl+Z) ne peut pas encore être donnée à un programme dans OS2-Zero : la console du noyau retire ce caractère et CMD.EXE n'a pas de redirection <code>&lt;</code>.</li>
+</ul>
+
+<h2>Commandes du dépôt corail : ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC</h2>
+
+Six commandes du dépôt <a href="https://www.gladir.com/corail">corail</a> de l'auteur sont portées pour OS2-Zero. Chacune reste un seul fichier Pascal à la racine du dépôt (compilé automatiquement par OS2PC, comme les autres commandes de CMD.EXE) ; le programme d'installation les copie avec le système de base.
+<ul>
+	<li><b>ARJ</b> : archives ARJ ; <code>ARJ a</code> ajoute (méthodes 1 à 4 ; un fichier qui ne se compresse pas est stocké tel quel, comme le fait ARJ), <code>l</code> et <code>v</code> listent, <code>t</code> vérifie les CRC-32, <code>e</code> et <code>x</code> extraient (sans ou avec les chemins, date et heure d'origine remises), <code>d</code>, <code>f</code>, <code>u</code> et <code>m</code> suppriment, rafraîchissent, mettent à jour et déplacent.</li>
+	<li><b>LHICE</b> : archives LHarc/ICE (.ICE, méthodes -lh0- et -lh1-) : <code>a</code>, <code>u</code>, <code>m</code>, <code>f</code>, <code>d</code>, <code>e</code>/<code>x</code>, <code>p</code> (vers la sortie standard), <code>l</code>, <code>v</code> et <code>t</code>.</li>
+	<li><b>UNZIP</b> : liste (<code>-l</code>, <code>-v</code>), test (<code>-t</code>) et extraction des archives ZIP (<code>-d</code> répertoire de destination, sous-répertoires créés) ; méthodes store, shrink, reduce, implode, deflate, Deflate64, DCL Implode, BZIP2, LZMA, IBM TERSE et Zstandard ; chiffrement ZipCrypto (<code>-P</code>).</li>
+	<li><b>DISKPC</b> copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut ; le format est lu dans le secteur d'amorce : 360 Ko, 1,44 Mo...) ; <b>UNDISKPC</b> en extrait tous les fichiers et les répertoires (<code>/V</code> les affiche).</li>
+	<li><b>WC</b> compte les lignes, les mots et les octets, comme <code>wc</code> d'Unix : <code>-l</code>, <code>-w</code>, <code>-c</code>, <code>-m</code> (caractères), <code>-L</code> (ligne la plus longue), jokers avec le chemin, ligne <code>total</code> pour plusieurs fichiers. Le WC de corail a été récrit : celui d'origine n'ouvrait que le nom trouvé dans le répertoire courant et comptait mal les octets.</li>
+</ul>
+
+Corrections faites en portant (les entiers de 16 bits de Turbo Pascal) : dans UNZIP, un bloc deflate stocké de plus de 32 767 octets (données incompressibles) et un bloc BZIP2 de plus de 65 535 octets étaient mal lus (« Flux compressé trop court », « Index BZIP2 invalide ») ; la création d'un répertoire de destination qui existe déjà (ou de <code>C:</code>) affichait une erreur ; ARJ s'arrêtait sur l'erreur 201 sous OS2PC (contrôle des intervalles, maintenant désactivé comme dans les autres commandes) et affichait dans la colonne « Compressé » la taille avec l'en-tête ; WC comptait 0 octet dans un fichier de plus de 32 Ko. Les messages de LHICE sont en français.
+
+<img width="640" height="480" alt="OS2-Zero : ARJ dans une fenêtre OS/2 (ajout, liste, test)" src="IMAGE/CORAIL_ARJ.png" />
+
+<img width="640" height="480" alt="OS2-Zero : LHICE dans une fenêtre OS/2 (ajout, liste détaillée, test)" src="IMAGE/CORAIL_LHICE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : UNZIP dans une fenêtre OS/2 (BZIP2, LZMA, extraction avec sous-répertoire)" src="IMAGE/CORAIL_UNZIP.png" />
+
+<img width="640" height="480" alt="OS2-Zero : DISKPC et UNDISKPC dans une fenêtre OS/2 (image de disquette de 360 Ko)" src="IMAGE/CORAIL_DISQUETTE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : WC dans une fenêtre OS/2" src="IMAGE/CORAIL_WC.png" />
+
+Essais faits dans OS2-Zero (QEMU) :
+<ul>
+	<li>UNZIP : <code>-t</code> sur des archives faites par Python (store, deflate, BZIP2, LZMA ; fichiers de 41 octets à 200 000 octets, texte et données aléatoires, sous-répertoires) ; extraction avec <code>-d</code>, fichiers comparés par COMP aux originaux.</li>
+	<li>ARJ et LHICE : archive de quatre fichiers (31 835, 200 000 aléatoires, 150 000 et 41 octets) créée, listée, testée puis extraite dans un autre répertoire ; fichiers comparés par COMP.</li>
+	<li>DISKPC puis UNDISKPC sur une image FAT12 de 360 Ko ; UNDISKPC sur une image de 1,44 Mo faite sous Linux ; fichiers comparés par COMP.</li>
+	<li>WC : mêmes nombres que <code>wc</code> de Linux pour les lignes, les octets et la ligne la plus longue des fichiers texte.</li>
+	<li>Limite : le tube de CMD.EXE (<code>DIR | WC -l</code>) ne sert encore qu'à MORE ; un autre programme placé après <code>|</code> lit le clavier et non la sortie de la commande.</li>
 </ul>
 
 <h2>Compilation</h2>

@@ -1242,6 +1242,10 @@ Begin
           { dossier Developer Kit : compilateur Zero C# (CSC), son EDI Zero C#
             Developer (CSDEV) et les exemples .CS (C:\CSHARP) }
           (U = 'CSC.EXE') Or (U = 'CSDEV.EXE') Or (Copy(U, Length(U) - 2, 3) = '.CS') Or
+          { commandes du systeme de base portees du depot corail : archives
+            (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
+          (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
+          (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
