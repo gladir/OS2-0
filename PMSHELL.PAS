@@ -302,6 +302,10 @@ Const
     la colonne d'octets (blocs bleus) suit une colonne de texte, un
     octet mis en evidence }
   IC_HEXEDIT = 195;
+  { Systeme OS2-Zero : Bash plein ecran et Bash en fenetre (BASH.PAS,
+    portage du sh de LINUX-0) : un ecran de terminal noir avec l'invite
+    verte $_ }
+  OB_BASHFS = 44; OB_BASHWIN = 45; IC_BASH = 196;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1380,6 +1384,7 @@ Begin
     OB_CMDWIN : Icon := IC_CMD;
     OB_DOSFS : Icon := IC_CMD;
     OB_DOSWIN : Icon := IC_CMD;
+    OB_BASHFS, OB_BASHWIN : Icon := IC_BASH;
     OB_SHUTDOWN : Icon := IC_SHUTDOWN;
     OB_WINLIST : Icon := IC_WINLIST;
     OB_INFO : Icon := IC_INFO;
@@ -1855,6 +1860,13 @@ Begin
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
         Dummy := NewItem(V, IC_CMD, OB_DOSWIN, 'Fenetre DOS', '');
         Dummy := NewItem(V, IC_CMD, OB_DOSFS, 'DOS plein ecran', '');
+        { Bash (BASH.PAS) : interpreteur bash plein ecran ou dans une
+          fenetre de PM (PMVIOP.DLL) }
+        If FileExists('C:\BASH.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_BASH, OB_BASHFS, 'Bash plein '#130'cran', '');
+          Dummy := NewItem(V, IC_BASH, OB_BASHWIN, 'Bash en fen'#136'tre', '');
+        End;
       End;
     VK_MM :
       Begin
@@ -5504,6 +5516,14 @@ Begin
         GLn(Hps, X + 16, Y + 16, X + 19, Y + 7, CLR_RED);
         GDisc(Hps, X + 16, Y + 16, 1, CLR_RED);
       End;
+    IC_BASH :
+      Begin
+        { ecran de terminal : cadre gris, ecran noir, invite verte $_ }
+        FBox(Hps, X + 1, Y + 4, X + 30, Y + 28, CLR_BLACK, CLR_PALEGRAY);
+        GBox(Hps, X + 2, Y + 25, X + 29, Y + 27, CLR_DARKGRAY, DRO_FILL);
+        GText(Hps, X + 5, Y + 9, '$', CLR_GREEN, CLR_BLACK);
+        GBox(Hps, X + 15, Y + 9, X + 22, Y + 10, CLR_GREEN, DRO_FILL);
+      End;
     IC_HEXEDIT :
       Begin
         { page : colonne d'adresses grise, octets en blocs bleus par
@@ -6886,6 +6906,7 @@ Begin
   { nouvelle session plein ecran (un programme de PM la quitte pour la
     session de Presentation Manager) ; le bureau continue de s'executer }
   If (Params = '') And (Prog = Comspec) Then T := 'Invite de commandes OS/2'
+  Else If (Params = '') And (UpStr(Prog) = 'C:\BASH.EXE') Then T := 'Bash'
   Else T := UpStr(BaseName(Prog));
   S := KSes(4, Z(T), 0);
   If S < 0 Then
@@ -7279,6 +7300,8 @@ Begin
     OB_CMDWIN : T := T + ' : ' + Comspec + ' dans une fenetre de PM (PMVIOP.DLL).';
     OB_DOSFS : T := T + ' : session DOS plein ecran (machine virtuelle 8086, COMMAND.COM integre).';
     OB_DOSWIN : T := T + ' : session DOS dans une fenetre de PM (machine virtuelle 8086 ; plein ecran pour les modes graphiques).';
+    OB_BASHFS : T := T + ' : interpr'#130'teur bash C:\BASH.EXE (plein '#130'cran).';
+    OB_BASHWIN : T := T + ' : interpr'#130'teur bash C:\BASH.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
   Else
     T := T + ' : objet du systeme.';
   End;
@@ -7492,6 +7515,18 @@ Begin
           la machine virtuelle ; un mode graphique passe en plein ecran }
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
         RunWindowOf('C:\COMMAND.COM', 'Fenetre DOS', P);
+      End;
+    OB_BASHFS :
+      Begin
+        { Bash plein ecran : BASH.EXE dans une nouvelle session }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunProgram('C:\BASH.EXE', '', P, False);
+      End;
+    OB_BASHWIN :
+      Begin
+        { Bash en fenetre : BASH.EXE dans une fenetre de PM (PMVIOP.DLL) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunWindowOf('C:\BASH.EXE', 'Bash', P);
       End;
     OB_SHUTDOWN : Shutdown;
     OB_WINLIST : OpenWinList;

@@ -1249,6 +1249,9 @@ Begin
           { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
             l'entree standard, a droite d'un tube) }
           (U = 'GREP.EXE') Or
+          { dossier Systeme OS2-Zero : Bash plein ecran et Bash en fenetre
+            (BASH.PAS, interpreteur bash) }
+          (U = 'BASH.EXE') Or
           { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
             dans les fichiers, ouvert aussi par l'Explorateur) }
           (U = 'ZGREP.EXE') Or

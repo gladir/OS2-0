@@ -4972,6 +4972,34 @@ fichier : DIR | GREP -i "\.exe$", TYPE A.TXT | GREP -c mot, GREP mot <
 A.TXT. Code de retour 0 trouve, 1 rien, 2 erreur. Dans CMD.EXE, un | ou
 un > entre guillemets n'est plus un tube ni une redirection.
 
+Bash
+----
+BASH.EXE est l'interpreteur de commandes bash d'Unix (compatible bash 5.2),
+porte de LINUX-0 (KERNEL32/USR/SH.PAS en mode bash). Deux objets du
+dossier Systeme OS2-Zero l'ouvrent : "Bash plein ecran" (session plein
+ecran) et "Bash en fenetre" (fenetre de Presentation Manager). On le lance
+aussi depuis CMD.EXE (BASH, BASH -c "commande", BASH script.sh).
+Il comprend les variables, les tableaux indexes et associatifs, $(( )),
+$( ), les fonctions, if/while/until/for/case/select, [[ ]] et =~, les
+tubes, les redirections (< > >> 2> &> <<FIN <<<), <( ) et >( ), les
+sous-interpreteurs ( ), les alias, set -e/-u/-x, trap EXIT, read,
+printf, declare, local, mapfile, getopts, pushd/popd, help.
+L'invite est [bash C:\]$ ; la ligne se corrige avec les fleches, Origine,
+Fin, Suppr, Ctrl+A/E/K/U/W, Echap, Tab complete les noms de fichiers et
+de commandes, Haut/Bas rappellent l'historique (HOME\BASHHIST.TXT).
+Au demarrage : C:\PROFILE.SH (avec --login), puis HOME\BASHRC.SH.
+Les programmes d'OS2-Zero sont cherches dans le repertoire courant puis
+dans PATH (.EXE .COM .CMD .BAT .SH) ; DIR, COPY, DEL, MD... passent par
+CMD.EXE. Un script .SH ou sans extension est lu par BASH lui-meme.
+exit quitte et rend le code de sortie.
+Limites : pas de fork ni de signaux ; un tube execute ses commandes l'une
+apres l'autre (fichiers temporaires) ; & lance sans attendre un programme
+seul, le reste s'execute au premier plan ; la ligne d'un programme lance
+fait au plus 255 caracteres ; la sortie d'erreur d'un programme d'OS2-Zero
+ne se redirige pas ; l'environnement est commun a tout le systeme (BASH
+remet en sortant celui qu'il a trouve) ; les outils d'Unix (cat, ls,
+head, tr...) n'existent pas : on utilise TYPE, DIR, SORT, FIND, WC, GREP.
+
 Limites
 -------
 - L'unite C: est le CD-ROM (lecture seule) ; les fichiers et repertoires
