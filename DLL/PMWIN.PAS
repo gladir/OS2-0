@@ -2234,6 +2234,8 @@ Procedure InvalWin(I : LongInt); Forward;
 Function SendM(Hwnd, Msg, Mp1, Mp2 : LongInt) : LongInt; Forward;
 Function PostM(Hwnd, Msg, Mp1, Mp2 : LongInt) : Boolean; Forward;
 Procedure FocusTo(I : LongInt); Forward;
+Procedure Activate(F : LongInt); Forward;
+Function WinSetActiveWindow(HDesk, H : LongInt) : LongInt; Forward;
 Function CurQ : LongInt; Forward;
 Procedure FreeItemsOf(I : LongInt); Forward;
 Procedure CallHooks3(Typ, A1, A2, A3 : LongInt); Forward;
@@ -2613,7 +2615,7 @@ Begin
   If (HBehind = HWND_BOTTOM) Then ZBottom(I)
   Else If (B > 1) And (WPar[B] = P) Then ZBehind(I, B)
   Else ZTop(I);
-  { parametres de presentation : PRESPARAMS (cb, {id, cb, ab}) }
+  { parametres de presentation : PRESPARAMS (cb, (id, cb, ab)...) }
   If PPres <> 0 Then
   Begin
     Off := 4;
@@ -2722,10 +2724,19 @@ Begin
   DestroyIdx(I);
   If (ActiveWin = 0) Or (WUse[ActiveWin] = 0) Then
   Begin
+    { la fenetre active detruite : la premiere fenetre affichee de
+      premier niveau est activee (WM_ACTIVATE, barre de titre) et, si
+      plus rien n'a le focus, elle le reprend (sa zone client ou le
+      controle qui l'avait) : apres la fermeture d'une fenetre OS/2, le
+      dossier du bureau qui etait dessous obeit de nouveau au clavier }
     ActiveWin := 0;
     I := ChildTop(0);
     While (I > 1) And Not Shown(I) Do I := SibNext(I, True);
-    If I > 1 Then ActiveWin := I;
+    If I > 1 Then
+    Begin
+      If (FocusWin < 2) Or (WUse[FocusWin] = 0) Then Dummy := WinSetActiveWindow(0, HwOf(I))
+      Else Activate(I);
+    End;
   End;
   WinDestroyWindow := 1;
 End;
@@ -2759,7 +2770,6 @@ End;
 
 Function WinGetMaxPosition(H, P : LongInt) : LongInt; Forward;
 Function WinGetMinPosition(H, P, PPtl : LongInt) : LongInt; Forward;
-Function WinSetActiveWindow(HDesk, H : LongInt) : LongInt; Forward;
 Procedure VisNotify(I : LongInt); Forward;
 
 { WinSetWindowPos(hwnd, hwndInsertBehind, x, y, cx, cy, fl) : BOOL }
@@ -6010,7 +6020,7 @@ Begin
   WinGetCurrentTime := KGetTickCount;
 End;
 
-{ --- accelerateurs (ACCELTABLE : cAccel, codepage, {fs, key, cmd}) --- }
+{ --- accelerateurs (ACCELTABLE : cAccel, codepage, (fs, key, cmd)...) --- }
 Function AcIdx(H : LongInt) : LongInt;
 Var I : LongInt;
 Begin

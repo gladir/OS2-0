@@ -689,7 +689,7 @@ Begin
 End;
 
 { ==================================================================== }
-{ Comparaison des noms (CASEMAPPING rfc1459 : [ ] \ ~ = { } | ^)        }
+{ Comparaison des noms (CASEMAPPING rfc1459 : [ ] \ ~ = accolades | ^)        }
 { ==================================================================== }
 
 Var

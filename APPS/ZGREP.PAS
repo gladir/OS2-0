@@ -79,7 +79,7 @@
   pas modifie (compte parmi les fichiers ignores).
 
   Expressions regulieres (moteur propre, par retour arriere, repris de la
-  commande /bin/grep de LINUX-0 et etendu) : . * + ? {m} {m,} {m,n}
+  commande /bin/grep de LINUX-0 et etendu) : . * + ? et (m) (m,) (m,n) entre accolades
   [abc] [^a-z] [[:alpha:]] | ( ) (?:...) ^ $ \1..\9 \d \D \w \W \s \S
   \b \B \< \> \t \n \r ; dans le remplacement : $0..$9 ou \0..\9 (groupes),
   \t \n \r, $$. La casse est ignoree aussi pour les lettres accentuees de
@@ -745,7 +745,7 @@ End;
 
 Procedure ReAlt; Forward;
 
-{ quantificateur {Mn,Mx} (Mx < 0 : sans limite) applique au bloc [PS, ReN) }
+{ quantificateur (Mn,Mx) entre accolades (Mx < 0 : sans limite) applique au bloc [PS, ReN) }
 Procedure ReRepeat(PS, Mn, Mx : LongInt);
 Var N, K, J, S0, Cnt, Op : LongInt;
 Begin

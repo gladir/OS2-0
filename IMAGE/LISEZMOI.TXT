@@ -5000,6 +5000,26 @@ ne se redirige pas ; l'environnement est commun a tout le systeme (BASH
 remet en sortant celui qu'il a trouve) ; les outils d'Unix (cat, ls,
 head, tr...) n'existent pas : on utilise TYPE, DIR, SORT, FIND, WC, GREP.
 
+Corrections : fenetres OS/2, clavier, SORT, FIND et OS2PC
+---------------------------------------------------------
+Une fenetre OS/2 montre les 80 colonnes de la session : sur un ecran de
+640 points, les cellules font 7 points (8 points sur un ecran plus
+large) ; avant, les dernieres colonnes etaient cachees. Quand la fenetre
+active se ferme (EXIT dans une fenetre OS/2, fin de Bash en fenetre), la
+fenetre qui etait dessous est activee et reprend le clavier (le dossier du
+bureau obeit de nouveau aux fleches sans clic). ReadKey des programmes
+compiles par OS2PC rend les codes du BIOS pour Ctrl+fleches, Ctrl+Origine,
+Ctrl+Fin, Ctrl+Pg.prec./Pg.suiv., Ctrl+Inser et Ctrl+Suppr (Bash avance
+d'un mot en plein ecran). SORT sur un fichier absent affiche "Fichier
+introuvable" (code 2) au lieu de "Runtime error 2". FIND accepte /C
+(nombre de lignes), plusieurs fichiers et jokers, et rend le code 0
+(trouve), 1 (rien) ou 2 (erreur). OS2PC refuse l'appel d'une procedure
+inconnue (erreur 3 avec le numero de ligne) et signale une accolade
+fermante hors d'un commentaire, en nommant le commentaire { } qui
+contenait une autre accolade ouvrante et s'est termine trop tot.
+^Z (et ^A, ^C...) apres = n'est plus pris pour un type pointeur hors
+d'une section Type (Until S = ^Z; dans EDLIN).
+
 Limites
 -------
 - L'unite C: est le CD-ROM (lecture seule) ; les fichiers et repertoires

@@ -3251,6 +3251,10 @@ Var
   TokHPlus : ^TArr_TokVariantCase;
   TokIsTry : ^TArr_TokVariantCase;   { BEGIN issu de Try }
   LexNextIsTry, LexExcMode, LexClassMode, LexNestCmt : Boolean;
+  (* dernier commentaire entre accolades qui contenait une autre accolade
+     ouvrante : ligne d ouverture, de l accolade interieure et de fermeture
+     (message de l accolade fermante orpheline qui suit le plus souvent) *)
+  LexCmtOpenLn, LexCmtInnerLn, LexCmtCloseLn : LongInt;
   ModeFpc64 : Boolean;   { $MODE OBJFPC / DELPHI : Integer = LongInt, Trunc et Round rendent un Int64 }
   ModeTpAt : Boolean;    { $MODE TP / DELPHI : @P (P variable procedurale) = adresse de la routine }
   AppTypeGui : Boolean;   { $APPTYPE GUI : sous-systeme Windows (pas de console) }
@@ -3680,7 +3684,7 @@ End;
 
 { Sauter commentaire accolade ou traiter directive {$ }
 Procedure LexSkipBraceComment;
-Var Depth : LongInt;
+Var Depth, OpenLn, InnerLn : LongInt;
 Begin
   { Detecter {$ : directive de compilation }
   If (LexColNo < Length(LexLine)) And
@@ -3691,6 +3695,8 @@ Begin
   End;
   Inc(LexColNo); { sauter accolade ouvrante }
   Depth := 1;
+  OpenLn := LexLineNo;
+  InnerLn := 0;
   While Not LexEOF Do
   Begin
     If LexColNo > Length(LexLine) Then
@@ -3699,13 +3705,25 @@ Begin
     Begin
       Inc(LexColNo);
       Dec(Depth);
-      If Depth <= 0 Then Exit;
+      If Depth <= 0 Then
+      Begin
+        If InnerLn > 0 Then
+        Begin
+          LexCmtOpenLn := OpenLn; LexCmtInnerLn := InnerLn; LexCmtCloseLn := LexLineNo;
+        End;
+        Exit;
+      End;
     End
     Else
     Begin
       { $MODE FPC / OBJFPC (Free Pascal) : commentaires imbriques, une
-        accolade ouvrante dans le commentaire en demande une fermante de plus }
-      If LexNestCmt And (LexLine[LexColNo] = '{') Then Inc(Depth);
+        accolade ouvrante dans le commentaire en demande une fermante de plus ;
+        sinon (Turbo Pascal) la premiere accolade fermante ferme le commentaire }
+      If LexLine[LexColNo] = '{' Then
+      Begin
+        If LexNestCmt Then Inc(Depth)
+        Else If InnerLn = 0 Then InnerLn := LexLineNo;
+      End;
       Inc(LexColNo);
     End;
   End;
@@ -4551,6 +4569,20 @@ Begin
       CurToken.Val  := Ch;
       Inc(LexColNo);
       Scanning := False;
+    End
+
+    (* Accolade fermante hors d un commentaire : erreur (comme Turbo Pascal),
+       avec la cause habituelle : un commentaire entre accolades qui contenait
+       une autre accolade ouvrante (ex. le $ accolade nom de bash) s est ferme
+       a la premiere accolade fermante et la suite du commentaire a ete lue
+       comme du code (identificateurs non declares, declarations perdues) *)
+    Else If Ch = '}' Then
+    Begin
+      If LexCmtInnerLn > 0 Then
+        WriteLn('OS2PC: le commentaire { } ouvert ligne ', LexCmtOpenLn, ' contient une ''{'' (ligne ',
+                LexCmtInnerLn, ') : il se termine a la premiere ''}'' (ligne ', LexCmtCloseLn,
+                ') ; les commentaires { } ne s''imbriquent pas (ecrire (* *) ou retirer l''accolade)');
+      FatalError('''}'' sans ''{'' ligne ' + IntToStr_(LexLineNo));
     End
 
     { Caractere inconnu }
@@ -5860,12 +5892,23 @@ Procedure TokenPoolMergeCaretChars;
 Var
   I, J : LongInt;
   Ch : Char;
-  IsDeref, IsType : Boolean;
+  IsDeref, IsType, InTypeSec : Boolean;
+  KU : TString;
 Begin
   I := 0;
   J := 0;
+  { section TYPE en cours : NOM = ^T; y est un type pointeur ; ailleurs
+    (Until S = ^Z;  Const C = ^Z;  If (S = ^Z) Then) c'est un caractere }
+  InTypeSec := False;
   While I < TokenCount Do
   Begin
+    If TokenPool^[I]^.Kind = TK_KEYWORD Then
+    Begin
+      KU := StrUpperCase(TokenPool^[I]^.Val);
+      If KU = 'TYPE' Then InTypeSec := True
+      Else If (KU = 'CONST') Or (KU = 'VAR') Or (KU = 'BEGIN') Or (KU = 'LABEL') Or
+              (KU = 'RESOURCESTRING') Or (KU = 'THREADVAR') Then InTypeSec := False;
+    End;
     If (TokenPool^[I]^.Kind = TK_OP) And (TokenPool^[I]^.Val = '^') And
        (I + 1 < TokenCount) And (TokenPool^[I + 1]^.Kind = TK_IDENT) And
        (Length(TokenPool^[I + 1]^.Val) = 1) And
@@ -5884,7 +5927,7 @@ Begin
         If (TokenPool^[J - 1]^.Kind = TK_PUNCT) And (TokIsP(J - 1, ':')) Then
           IsType := True;
         { TYPE P = ^T;  ou  Array[..] Of ^T;  : la lettre est suivie de ';' ou ')' }
-        If (((TokenPool^[J - 1]^.Kind = TK_OP) And (TokenPool^[J - 1]^.Val = '=')) Or
+        If (((TokenPool^[J - 1]^.Kind = TK_OP) And (TokenPool^[J - 1]^.Val = '=') And InTypeSec) Or
             ((TokenPool^[J - 1]^.Kind = TK_KEYWORD) And
              (StrUpperCase(TokenPool^[J - 1]^.Val) = 'OF'))) And
            (I + 2 < TokenCount) And (TokenPool^[I + 2]^.Kind = TK_PUNCT) And
@@ -9038,6 +9081,35 @@ Begin
   If Pos(E + ' ', UndeclList + ' ') > 0 Then Exit;
   Inc(UndeclN);
   If UndeclN <= 60 Then UndeclList := UndeclList + E;
+End;
+
+{ Appels d'un nom qui n'est ni un symbole ni un sous-programme connu, avec la
+  ligne du premier appel ( NOM(ligne)) : si l'etiquette reste sans
+  definition a la resolution des liens, l'appel est refuse (erreur 3) au lieu
+  de partir n'importe ou }
+Var
+  UnkCallList : AnsiString;
+
+Procedure UnkCallNote(Const Up : TString; Ln : LongInt);
+Begin
+  If Pos(' ' + Up + '(', UnkCallList) > 0 Then Exit;
+  If Length(UnkCallList) < 60000 Then UnkCallList := UnkCallList + ' ' + Up + '(' + IntToStr_(Ln) + ')';
+End;
+
+Function UnkCallLine(Const Up : TString) : LongInt;
+Var P, N : LongInt;
+Begin
+  UnkCallLine := 0;
+  P := Pos(' ' + Up + '(', UnkCallList);
+  If P = 0 Then Exit;
+  P := P + Length(Up) + 2;
+  N := 0;
+  While (P <= Length(UnkCallList)) And (UnkCallList[P] In ['0'..'9']) Do
+  Begin
+    N := N * 10 + Ord(UnkCallList[P]) - 48;
+    Inc(P);
+  End;
+  UnkCallLine := N;
 End;
 
 Function ConstTokExprAt(Var I : LongInt) : LongInt; Forward;
@@ -15871,6 +15943,8 @@ Begin
     CalledPI := W32FindProc(PI, Up);
     If CalledPI >= 0 Then MName := ProcTab^[CalledPI]^.MangledName;
   End;
+  If (SI < 0) And (CalledPI < 0) And (Not IsProcVarCall) And (EP > 0) And (EP <= TokenCount) Then
+    UnkCallNote(Up, TokenPool^[EP - 1]^.Line);
   Nested := (Not IsProcVarCall) And (CalledPI >= 0) And (ProcTab^[CalledPI]^.ParentIdx >= 0);
   CC := 0;
   If CalledPI >= 0 Then CC := ProcCC^[CalledPI];
@@ -34588,7 +34662,15 @@ Begin
       End;
     End;
 
-    { Sinon : continuer }
+    { Sinon : un identificateur seul (Nom; ou Nom suivi de End, Else, Until)
+      qui n'est ni un symbole, ni une variable, ni un sous-programme : appel
+      d'une procedure inconnue, refuse (erreur 3) au lieu d'etre ignore }
+    If (EP > 0) And (EP <= TokenCount) And
+       (EPAtEnd Or TokIsP(EP, ';') Or TokIsKw(EP, 'END') Or TokIsKw(EP, 'ELSE') Or TokIsKw(EP, 'UNTIL')) And
+       (SymFind(Up) < 0) And (FindLocal(PI, Up) < 0) And (FindParam(PI, Up) < 0) And
+       (Not IsOuterVarName(PI, Up)) And (W32FindProc(PI, Up) < 0) And
+       Not ((WithDepth > 0) And (WithFieldIndex(Up, FOfs) >= 0)) Then
+      UndeclNote(Up, TokenPool^[EP - 1]^.Line);
     Exit;
   End;
 
@@ -39208,6 +39290,66 @@ Begin
   EmitInstr('MOVZX EAX,BYTE PTR [CRT_INREC+12]');
   EmitInstr('TEST EAX,EAX');
   EmitInstr('JZ ' + TP_RT_PFX + 'RK_LP');
+  { Ctrl (dwControlKeyState, offset 16 : 08h gauche, 04h droite) sans Alt
+    + touche de deplacement : code du BIOS, comme Turbo Pascal sous DOS
+    (Ctrl+fleche gauche 115, droite 116, Debut 119, Fin 117, Pg.prec.
+    132, Pg.suiv. 118, haut 141, bas 145, Inser 146, Suppr 147) }
+  EmitInstr('MOVZX EDX,BYTE PTR [CRT_INREC+16]');
+  EmitInstr('TEST EDX,0Ch');
+  EmitInstr('JZ ' + TP_RT_PFX + 'RK_SV');
+  EmitInstr('TEST EDX,03h');
+  EmitInstr('JNZ ' + TP_RT_PFX + 'RK_SV');
+  EmitInstr('CMP EAX,4Bh');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C0');
+  EmitInstr('MOV EAX,73h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C0');
+  EmitInstr('CMP EAX,4Dh');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C1');
+  EmitInstr('MOV EAX,74h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C1');
+  EmitInstr('CMP EAX,47h');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C2');
+  EmitInstr('MOV EAX,77h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C2');
+  EmitInstr('CMP EAX,4Fh');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C3');
+  EmitInstr('MOV EAX,75h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C3');
+  EmitInstr('CMP EAX,49h');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C4');
+  EmitInstr('MOV EAX,84h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C4');
+  EmitInstr('CMP EAX,51h');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C5');
+  EmitInstr('MOV EAX,76h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C5');
+  EmitInstr('CMP EAX,48h');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C6');
+  EmitInstr('MOV EAX,8Dh');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C6');
+  EmitInstr('CMP EAX,50h');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C7');
+  EmitInstr('MOV EAX,91h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C7');
+  EmitInstr('CMP EAX,52h');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C8');
+  EmitInstr('MOV EAX,92h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C8');
+  EmitInstr('CMP EAX,53h');
+  EmitInstr('JNE ' + TP_RT_PFX + 'RK_C9');
+  EmitInstr('MOV EAX,93h');
+  EmitInstr('JMP ' + TP_RT_PFX + 'RK_SV');
+  EmitLabel(TP_RT_PFX + 'RK_C9');
+  EmitLabel(TP_RT_PFX + 'RK_SV');
   EmitInstr('MOV DWORD PTR [CRT_PEND],EAX');
   EmitInstr('XOR EAX,EAX');
   EmitLabel(TP_RT_PFX + 'RK_CH');
@@ -49781,9 +49923,11 @@ Begin
                 (Pos(#1 + BcFixups^[I]^.LblName + #1, BcUndefSeen) = 0) Then
         Begin
           { appel d'une procedure jamais definie (identificateur inconnu ou
-            fonction externe non declaree) : l'appel partirait n'importe ou }
-          WriteLn('OS2PC: avertissement : procedure ou fonction non definie : ',
-                  Copy(BcFixups^[I]^.LblName, Length(TP_FUNC_PFX) + 1, 200));
+            fonction externe non declaree) : l'appel partirait n'importe ou ;
+            refuse comme un identificateur non declare (erreur 3, comme Turbo
+            Pascal), avec la ligne du premier appel }
+          UndeclNote(Copy(BcFixups^[I]^.LblName, Length(TP_FUNC_PFX) + 1, 200),
+                     UnkCallLine(Copy(BcFixups^[I]^.LblName, Length(TP_FUNC_PFX) + 1, 200)));
           If Length(BcUndefSeen) < 200 Then BcUndefSeen := BcUndefSeen + #1 + BcFixups^[I]^.LblName + #1;
         End;
       End;

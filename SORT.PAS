@@ -169,8 +169,13 @@ BEGIN
    End
     Else
    If StrToUpper(ParamStr(J))<>'/R'Then Begin
-    {$I+}Assign(F,ParamStr(J));
-    Reset(F);{$I-}
+    { fichier absent : message et code 2 (au lieu de Runtime error 2) }
+    Assign(F,ParamStr(J));
+    {$I-}Reset(F);{$I-}
+    If IOResult<>0 Then Begin
+     WriteLn('Fichier introuvable : ',ParamStr(J));
+     Halt(2);
+    End;
     _Index:=0;
     While(Not EOF(F))and(_Index<12000)do Begin
      ReadLn(F,S);

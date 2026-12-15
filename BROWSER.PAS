@@ -54038,7 +54038,6 @@ BEGIN
   end;
   { haut de la pile : le ramasse-miettes du JavaScript l'examine jusque-la }
   JxStackTop := JxGetSp + 128;
-  FpuQuiet;
   StackInit;
   TraceOn := 0;
   { memoire physique libre (GlobalMemoryStatus, dwAvailPhys) : sous
