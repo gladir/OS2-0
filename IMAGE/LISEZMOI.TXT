@@ -823,8 +823,8 @@ fichiers dans une image de disquette ou de disque FAT12/FAT16 (360 Ko,
 1,44 Mo...) ; UNDISKPC image.img [destination] [/V] en extrait tous les
 fichiers et les repertoires. WC [-l] [-w] [-c] [-m] [-L] [fichiers...]
 compte les lignes, les mots et les octets (comme wc d'Unix ; jokers,
-ligne total). Le tube de CMD.EXE ne sert encore qu'a MORE : DIR | WC
-lit le clavier.
+ligne total). DIR | WC -l compte les lignes de DIR (voir Tubes de
+CMD.EXE).
 
 UNDELETE
 --------
@@ -4856,9 +4856,23 @@ Redirections de CMD
   commande > fichier     remplacer le fichier (ou PRN, LPT1...)
   commande >> fichier    ajouter a la fin du fichier
   commande | MORE        afficher page par page (fichier COMMAND.TMP)
+  commande | programme   la sortie devient l'entree standard du
+                         programme (SORT, FIND, WC...) ; A | B | C
 Les commandes internes et les programmes lances y ecrivent : CMD
 redirige la sortie standard de son processus (SetStdHandle du noyau),
 dont heritent les programmes qu'il lance.
+
+Tubes de CMD.EXE
+----------------
+DIR | SORT, TYPE FICHIER.TXT | FIND "mot", DIR *.PAS | WC -l et les
+chaines (DIR | SORT | FIND "EXE" | WC) : la sortie de la commande de
+gauche va dans COMMAND.TMP (puis COMMAND2.TMP pour la suivante), dans
+le dossier de TEMP ou TMP, sinon a la racine de C: ; la commande de
+droite le lit comme entree standard (SetStdHandle -10 du noyau, herite
+par les programmes lances), ligne par ligne comme le clavier, puis le
+fichier est efface. Eof(Input) des programmes d'OS2PC voit la fin du
+fichier. Au clavier, Ctrl+Z puis Entree termine la saisie (SORT, FIND,
+WC sans fichier).
 
 Limites
 -------

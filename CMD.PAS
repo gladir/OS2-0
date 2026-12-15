@@ -66,6 +66,8 @@ Var
  CommandFound,Terminated:Boolean;
  CmdStr:String;
  CurrCommand,ParamList,PipeCommand:String;
+ PipeIn:String;        { fichier du tube a lire par la commande suivante }
+ PipeOut:String;       { fichier du tube ecrit par la commande courante }
  I,J:Byte;
   { fichiers de commandes : %0 (nom) puis les parametres, decalage de
     SHIFT, arret (fichier remplace par un autre), niveau SETLOCAL a
@@ -358,6 +360,77 @@ Begin
  RedirOn:=False;
 End;
 
+{ Nom du fichier temporaire N (1 ou 2) d'un tube : dans TEMP ou TMP si
+  definis, sinon a la racine de C: sous OS2-Zero (le repertoire courant
+  peut etre le CD), sinon dans le repertoire courant. Deux fichiers
+  alternent pour les chaines A | B | C (B lit l'un et ecrit l'autre). }
+Function PipeName(N:Byte):String;
+Var
+ D:String;
+Begin
+ D:=GetEnv('TEMP');
+ If D=''Then D:=GetEnv('TMP');
+ {$IFDEF OS2PC}
+  If D=''Then D:='C:';
+ {$ENDIF}
+ If(D<>'')and(D[Length(D)]<>'')Then D:=D+'';
+ If N=1Then PipeName:=D+'COMMAND.TMP'
+       Else PipeName:=D+'COMMAND2.TMP';
+End;
+
+ { Entree standard de la commande lue depuis le fichier Name (cote droit
+   d'un tube) : sous OS2-Zero, SetStdHandle(-10) ; le noyau la fait
+   heriter aux programmes lances, qui la lisent ligne par ligne. Si le
+   fichier manque, NUL : la commande voit une fin de fichier. }
+Procedure StdInOpen(Const Name:String;Var F:File;Var Opened:Boolean);
+{$IFDEF OS2PC}
+Var
+ PL:^LongInt;
+ R:LongInt;
+ Err:Integer;
+{$ENDIF}
+Begin
+ Opened:=False;
+ {$IFDEF OS2PC}
+  Assign(F,Name);
+  FileMode:=0;
+  {$I-}Reset(F,1);{$I+}
+  Err:=IoResult;
+  If Err<>0Then Begin
+   Assign(F,'NUL');
+   {$I-}Reset(F,1);{$I+}
+   Err:=IoResult;
+  End;
+  FileMode:=2;
+  If Err<>0Then Exit;
+  PL:=@F;
+  R:=SetStdHandle(-10,PL^);
+  Opened:=True;
+ {$ENDIF}
+End;
+
+ { Retour de l'entree standard au clavier et suppression du fichier du
+   tube Name }
+Procedure StdInClose(Const Name:String;Var F:File;Var Opened:Boolean);
+{$IFDEF OS2PC}
+Var
+ R:LongInt;
+{$ENDIF}
+Begin
+ If(Opened)Then Begin
+  {$IFDEF OS2PC}
+   R:=SetStdHandle(-10,0);
+  {$ENDIF}
+  Close(F);
+  Opened:=False;
+ End;
+ If Name<>''Then Begin
+  Assign(F,Name);
+  {$I-}Erase(F);{$I+}
+  If IoResult<>0Then;
+ End;
+End;
+
 Procedure ExtractCommand;
 Var
  I,J:Byte;
@@ -390,8 +463,12 @@ Begin
    For J:=1 to Length(ParamList)do Begin
     Case ParamList[J]of
      '|':Begin
-       { la sortie de la commande va dans COMMAND.TMP, lu ensuite par MORE }
-      StartRedir('COMMAND.TMP',False);
+       { la sortie de la commande va dans un fichier temporaire, lu
+         ensuite comme entree standard par la commande de droite (MORE
+         interne, SORT, FIND, WC... ) ; deux fichiers alternent }
+      If PipeOut=PipeName(1)Then PipeOut:=PipeName(2)
+                            Else PipeOut:=PipeName(1);
+      StartRedir(PipeOut,False);
       PipeToCommand:=True;
       PipeCommand:=TrimL(Copy(ParamList,J+1,255));
       If J=1 Then ParamList:=''
@@ -2926,8 +3003,17 @@ Var
  Error:Word;
  PipeS:String;
  WasRedir:Boolean;
+ CurIn:String;         { tube lu par cette commande (cote droit) }
+ InF:File;
+ InOpen:Boolean;
+ MyPipe:Boolean;       { cette commande ecrit dans un tube (A | B) }
+ MyPipeCmd,MyOut:String;
 Begin
  WasRedir:=RedirOn;
+ CurIn:='';InOpen:=False;MyPipe:=False;
+  { ligne vide : rien a faire (sans cela, l'ancien nom de commande
+    restait et donnait "Programme introuvable") }
+ If TrimR(TrimL(CmdStr))=''Then Exit;
   { Change d'unit, de disque A:, B:, C:, D:,... }
  If(Length(CmdStr)=2)and(CmdStr[2]=':')and(CmdStr[1]in['A'..'Z','a'..'z'])Then Begin
   {$I-}GetDir(Ord(UpCase(CmdStr[1]))-64,PipeS);
@@ -2939,36 +3025,46 @@ Begin
  End;
   { Recherche une commande interne }
 Restart:
+  { cote droit d'un tube : l'entree standard vient du fichier ecrit par la
+    commande de gauche (PipeIn) ; les variables du tube sont gardees en
+    local (une commande imbriquee, ex. un fichier .CMD, les reutilise) }
+ CurIn:=PipeIn;
+ PipeIn:='';
+ PipeToCommand:=False;
  ExtractCommand;
+ MyPipe:=PipeToCommand;
+ MyPipeCmd:=PipeCommand;
+ MyOut:=PipeOut;
+ PipeToCommand:=False;
+ If(CurIn<>'')and(StrToUpper(CurrCommand)<>'MORE')Then StdInOpen(CurIn,InF,InOpen);
  CommandFound:=False;
  For J:=Low(CommandList) to High(CommandList) do Begin
-  If(PipeToCommand)and(StrToUpper(CurrCommand)='MORE')Then Begin
-   Assign(PipeFile,'COMMAND.TMP');
+  If(CurIn<>'')and(StrToUpper(CurrCommand)='MORE')Then Begin
+    { MORE interne : affiche le tube page par page }
+   Assign(PipeFile,CurIn);
    {$I-}Reset(PipeFile);{$I+}
-   If IoResult<>0Then Begin
-    PipeToCommand:=False;
-    Exit;
-   End;
-   OY:=1;
-   While Not EOF(PipeFile)do Begin
-    ReadLn(PipeFile,PipeS);
-    WriteLn(PipeS);
-    Inc(OY);
-    If OY=25 Then Begin
-     Write('Presse ESC pour quitter ou une autre touche pour continuer...');
-     If ReadKey=#27 Then Begin
-      WriteLn;
-      Break;
+   If IoResult=0Then Begin
+    OY:=1;
+    While Not EOF(PipeFile)do Begin
+     ReadLn(PipeFile,PipeS);
+     WriteLn(PipeS);
+     Inc(OY);
+     If OY=25 Then Begin
+      Write('Presse ESC pour quitter ou une autre touche pour continuer...');
+      If ReadKey=#27 Then Begin
+       WriteLn;
+       Break;
+      End;
+      OY:=1;
      End;
-     OY:=1;
     End;
+    Close(PipeFile);
    End;
-   Close(PipeFile);
+   StdInClose(CurIn,InF,InOpen);
+   CurIn:='';
    Pipe:=False;
-   PipeToCommand:=False;
    CommandFound:=True;
-   WriteLn;
-   Exit;
+   Break;
   End
    Else
   If CurrCommand=CommandList[J]Then Begin
@@ -3029,16 +3125,22 @@ Restart:
   End;
  End;
   { un programme externe ecrit lui aussi dans la redirection (heritee) }
- If Not(CommandFound)and(PipeToCommand)Then Begin
+ If Not(CommandFound)and(MyPipe)Then Begin
   UnknownCommand;
   CommandFound:=True;
  End;
- If(PipeToCommand)Then Begin
+ If(MyPipe)Then Begin
+   { la commande de gauche est finie : la suivante lit son fichier }
   If Not(WasRedir)Then StopRedir;
-  CmdStr:=PipeCommand;
+  If CurIn<>''Then StdInClose(CurIn,InF,InOpen);
+  CurIn:='';
+  PipeIn:=MyOut;
+  CmdStr:=MyPipeCmd;
   PipeCommand:='';
+  MyPipe:=False;
   If CmdStr=''Then Begin
-   PipeToCommand:=False;
+   StdInClose(PipeIn,InF,InOpen);
+   PipeIn:='';
    Exit;
   End;
   Goto Restart;
@@ -3067,6 +3169,8 @@ Restart:
   UnknownCommand;
   If Not(WasRedir)Then StopRedir;
  End;
+  { fin du cote droit d'un tube : clavier et fichier supprime }
+ If CurIn<>''Then StdInClose(CurIn,InF,InOpen);
 End;
 
 BEGIN
@@ -3087,6 +3191,7 @@ BEGIN
   If(StrToUpper(Copy(TmpLanguage,1,2))='SP')or(StrToUpper(Copy(TmpLanguage,1,2))='ES')Then Language:=_Spain;
  End;
  Echo:=True;Pipe:=False;PipeToCommand:=False;RedirOn:=False;
+ PipeIn:='';PipeOut:='';PipeCommand:='';
  InCmd:=0;LocalN:=0;Terminated:=False;
  ErrorLevel:=0;PendingGoto:='';GotoLevel:=0;Nested:=0;ForN:=0;
  If(ParamStr(1)='/?')or(ParamStr(1)='--help')or(ParamStr(1)='-h')Then Begin

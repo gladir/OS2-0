@@ -7607,6 +7607,15 @@ Begin
                  (Opts.DestTarget = DEST_AMIGA);
 End;
 
+{ Vrai si la cible utilise le runtime 32 bits commun (EmitRuntime) }
+Function StdRtTarget : Boolean;
+Begin
+  StdRtTarget := (Opts.DestTarget <> DEST_DOSR) And (Opts.DestTarget <> DEST_DOSP) And
+    (Not Is68kTarget) And (Not Opts.AppleII) And (Not Opts.C64) And (Not Opts.MSX) And
+    (Not Opts.CoCo3) And (Not Opts.TO7) And (Not Opts.Adam) And (Not Opts.TRS80) And
+    (Not Opts.Atari400) And (Not Opts.Atari800) And (Not Opts.NES);
+End;
+
 Function W32Fpu : Boolean;
 Begin
   W32Fpu := (Not Is68kTarget) And (Opts.DestTarget <> DEST_CRAY1) And (Not Opts.Dos16Mode);
@@ -8077,6 +8086,16 @@ End;
 { ------------------------------------------------------------ }
 { EmitComment : ecrire un commentaire ('; text')               }
 { ------------------------------------------------------------ }
+
+{ EOF(Input) : drapeau STDIN_EOF, ou, pour le runtime 32 bits, position >=
+  taille quand l'entree standard est un fichier (tube, redirection <) }
+Procedure EmitEofStdin;
+Begin
+  If StdRtTarget Then
+    EmitInstr('CALL ' + TP_RT_PFX + 'EOF_STDIN')
+  Else
+    EmitInstr('MOV EAX,DWORD PTR [STDIN_EOF]');
+End;
 
 Procedure EmitComment(Const S : TString);
 Begin
@@ -17230,7 +17249,7 @@ Begin
           Begin
             { EOF(Input) = EOF stdin }
             Inc(EP);
-            EmitInstr('MOV EAX,DWORD PTR [STDIN_EOF]');
+            EmitEofStdin;
           End
           Else
           Begin
@@ -17247,7 +17266,7 @@ Begin
       Else
       Begin
         { EOF sans argument = EOF(Input) }
-        EmitInstr('MOV EAX,DWORD PTR [STDIN_EOF]');
+        EmitEofStdin;
       End;
       Exit;
     End;
@@ -40339,6 +40358,47 @@ Begin
   EmitInstr('CALL WriteFile');
   EmitLabel(TP_RT_PFX + 'FPS_D');
   EmitInstr('POPAD');
+  EmitInstr('RET');
+
+  { ------ _TPRT_EOF_STDIN : tester EOF sur stdin --------------- }
+  { EAX=1 si STDIN_EOF, ou si stdin est un fichier (tube de CMD,  }
+  { redirection <) dont la position atteint la taille ; console : }
+  { GetFileSize ou SetFilePointer echoue -> 0                     }
+  EmitBlankLine;
+  EmitLabel(TP_RT_PFX + 'EOF_STDIN');
+  EmitInstr('MOV EAX,DWORD PTR [STDIN_EOF]');
+  EmitInstr('TEST EAX,EAX');
+  EmitInstr('JNZ ' + TP_RT_PFX + 'EFS_YES');
+  EmitInstr('PUSH ECX');
+  EmitInstr('PUSH EDX');
+  EmitInstr('PUSH ESI');
+  EmitInstr('PUSH 0');
+  EmitInstr('PUSH DWORD PTR [HSTDIN]');
+  EmitInstr('CALL GetFileSize');
+  EmitInstr('CMP EAX,-1');
+  EmitInstr('JE ' + TP_RT_PFX + 'EFS_NO');
+  EmitInstr('MOV ESI,EAX');
+  EmitInstr('PUSH 1');
+  EmitInstr('PUSH 0');
+  EmitInstr('PUSH 0');
+  EmitInstr('PUSH DWORD PTR [HSTDIN]');
+  EmitInstr('CALL SetFilePointer');
+  EmitInstr('CMP EAX,-1');
+  EmitInstr('JE ' + TP_RT_PFX + 'EFS_NO');
+  EmitInstr('CMP EAX,ESI');
+  EmitInstr('JB ' + TP_RT_PFX + 'EFS_NO');
+  EmitInstr('MOV DWORD PTR [STDIN_EOF],1');
+  EmitInstr('POP ESI');
+  EmitInstr('POP EDX');
+  EmitInstr('POP ECX');
+  EmitLabel(TP_RT_PFX + 'EFS_YES');
+  EmitInstr('MOV EAX,1');
+  EmitInstr('RET');
+  EmitLabel(TP_RT_PFX + 'EFS_NO');
+  EmitInstr('POP ESI');
+  EmitInstr('POP EDX');
+  EmitInstr('POP ECX');
+  EmitInstr('XOR EAX,EAX');
   EmitInstr('RET');
 
   { ------ _TPRT_EOLN_STDIN : tester EOL sur stdin -------------- }

@@ -6248,7 +6248,7 @@ Essais faits dans OS2-Zero (QEMU) :
 	<li>ARJ et LHICE : archive de quatre fichiers (31 835, 200 000 aléatoires, 150 000 et 41 octets) créée, listée, testée puis extraite dans un autre répertoire ; fichiers comparés par COMP.</li>
 	<li>DISKPC puis UNDISKPC sur une image FAT12 de 360 Ko ; UNDISKPC sur une image de 1,44 Mo faite sous Linux ; fichiers comparés par COMP.</li>
 	<li>WC : mêmes nombres que <code>wc</code> de Linux pour les lignes, les octets et la ligne la plus longue des fichiers texte.</li>
-	<li>Limite : le tube de CMD.EXE (<code>DIR | WC -l</code>) ne sert encore qu'à MORE ; un autre programme placé après <code>|</code> lit le clavier et non la sortie de la commande.</li>
+	<li>Tube : <code>DIR | WC -l</code> et <code>TYPE fichier | WC</code> comptent la sortie de la commande de gauche (voir « Tubes de CMD.EXE » plus bas ; au début, le tube ne servait qu'à MORE).</li>
 </ul>
 
 <h2>Grep pour OS2Zero (APPS/ZGREP.PAS)</h2>
@@ -6284,6 +6284,21 @@ Essais faits dans OS2-Zero (QEMU) :
 <img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero en VGA 16 couleurs" src="IMAGE/ZGREP_16COUL.png" />
 
 Essais dans OS2-Zero (QEMU) : <code>ZGREP /TEST</code> fait 81 vérifications, toutes réussies (42 du moteur d'expressions régulières, 8 de masques, 6 d'encodages, 25 sur un arbre de fichiers créé sur D: : sous-dossiers, exclusions, binaires, UTF-8 et UTF-16, filtre de taille, lecture par morceaux, remplacement avec .BAK, réencodage, groupes). À l'écran : recherche sur C:\ avec sous-dossiers (651 fichiers) avec le pointeur libre, Arrêter, vue Contenu et tri, ouverture d'un fichier, remplacement sur des copies dans D:\ESSAI, menu de l'Explorateur sur un dossier et sur un lecteur. Limites : sur le CD en direct, les fichiers venus du CD ne peuvent pas être réécrits (ils sont comptés en erreurs) ; le remplacement se limite aux fichiers de 2 Mo au plus ; l'éditeur ouvre le fichier au début, pas à la ligne trouvée ; pas de regards avant ou arrière ni de quantificateurs non gourmands.
+
+<h2>Tubes de CMD.EXE (A | B | C)</h2>
+
+Le tube <code>|</code> de CMD.EXE envoie la sortie d'une commande à <b>n'importe quel programme</b>, plus seulement à MORE : <code>DIR | SORT</code>, <code>TYPE LISEZMOI.TXT | FIND "OS/2"</code>, <code>DIR *.PAS | WC -l</code>, et les chaînes de plusieurs commandes (<code>DIR | SORT | FIND "EXE" | WC</code>).
+<ul>
+	<li><b>CMD.EXE</b> : la sortie de la commande de gauche va dans un fichier temporaire (<code>COMMAND.TMP</code>, puis <code>COMMAND2.TMP</code> pour la commande suivante d'une chaîne ; dans le dossier de <code>TEMP</code> ou <code>TMP</code> s'ils sont définis, sinon à la racine de C:) ; la commande de droite reçoit ce fichier comme <b>entrée standard</b>, puis il est effacé. Les commandes internes, les programmes, les fichiers de commandes (<code>TYPE T.TXT | LOT.CMD</code>) et les redirections (<code>TYPE T.TXT | SORT &gt; TRIE.TXT</code>) se combinent ; MORE reste une commande interne qui affiche le fichier page par page.</li>
+	<li><b>Noyau</b> : <code>SetStdHandle(-10, fichier)</code> redirige l'entrée standard d'un processus, et les processus qu'il lance en héritent (comme la sortie par <code>SetStdHandle(-11)</code>). <code>ReadFile</code> sur l'entrée standard lit alors ce fichier <b>ligne par ligne</b>, comme le clavier : une lecture rend au plus une ligne, saut de ligne compris, et 0 octet à la fin. DosRead (handle 0), le runtime d'OS2PC et les programmes LX passent par là. <code>SetFilePointer</code> et <code>GetFileSize</code> sur l'entrée standard s'appliquent au fichier redirigé.</li>
+	<li><b>OS2PC</b> : <code>Eof(Input)</code> (et <code>Eof</code> sans paramètre) n'attend plus une lecture vide : quand l'entrée standard est un fichier, il compare la position à la taille. <code>While Not Eof do ReadLn(S)</code> ne lit donc pas de ligne vide de trop (SORT, FIND).</li>
+	<li><b>Clavier</b> : sans tube, SORT, FIND ou WC lisent le clavier ; <b>Ctrl+Z</b> puis Entrée en début de ligne termine la saisie (0 octet lu, fin de fichier), comme sous OS/2.</li>
+	<li>WC lit l'entrée standard par DosRead (blocs) et compte exactement les octets du tube ; une ligne vide tapée à l'invite ne fait plus rien (elle affichait « Programme introuvable »).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : tubes de CMD.EXE dans une fenêtre OS/2 (TYPE | SORT, TYPE | SORT | FIND, DIR | WC, DIR | SORT | FIND | WC)" src="IMAGE/CMD_TUBES.png" />
+
+Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>TYPE T3.TXT | SORT</code> (4 lignes triées, sans ligne vide), <code>TYPE T3.TXT | FIND "an"</code>, <code>TYPE T3.TXT | SORT | FIND "e"</code>, <code>TYPE T3.TXT | WC</code> (4 lignes, 4 mots, 32 octets, comme le fichier), <code>DIR | SORT | FIND "TXT" | WC -l</code>, <code>TYPE T3.TXT | SORT | MORE</code>, <code>TYPE T3.TXT | SORT &gt; S.TXT</code>, tube dans un fichier de commandes et vers un fichier de commandes ; aucun <code>COMMAND*.TMP</code> ne reste ; SORT au clavier terminé par Ctrl+Z.
 
 <h2>Compilation</h2>
 	

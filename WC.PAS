@@ -150,8 +150,36 @@ Begin
  CountFile:=True;
 End;
 
+{$IFDEF OS2PC}
+Function DosRead(H,PBuf,N,PActual:LongInt):LongInt; External 'DOSCALLS';
+{$ENDIF}
+
 { Entree standard (ex. DIR | WC -l) }
 Procedure CountInput;
+{$IFDEF OS2PC}
+Var
+ Got,K:LongInt;
+ Fin:Boolean;
+Begin
+ { sous OS2-Zero, l'entree standard (handle 0) se lit par DosRead : un
+   tube de CMD.EXE rend une ligne par lecture, 0 octet a la fin ; au
+   clavier, Ctrl+Z termine }
+ StartCount;
+ Fin:=False;
+ Repeat
+  Got:=0;
+  If DosRead(0,LongInt(@Buf),BufSize,LongInt(@Got))<>0 Then Got:=0;
+  If Got<=0 Then Fin:=True;
+  K:=0;
+  While (K<Got)And Not Fin do Begin
+   If Buf[K]=26 Then Fin:=True
+                Else CountByte(Buf[K]);
+   Inc(K);
+  End;
+ Until Fin;
+ EndCount;
+End;
+{$ELSE}
 Var
  C:Char;
 Begin
@@ -163,6 +191,7 @@ Begin
  End;
  EndCount;
 End;
+{$ENDIF}
 
 Function DirOf(Const P:String):String;
 Var
