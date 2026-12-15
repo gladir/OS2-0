@@ -38,7 +38,7 @@ for (int n = 1; n <= 12; n += 3)
     Console.WriteLine($"{n,2}! = {Factorielle(n)}");
 Console.WriteLine($"Appels de Factorielle : {appels}");
 Console.WriteLine($"Pgcd(1071, 462) = {Pgcd(1071, 462)}");
-Console.WriteLine($"19,99 HT = {PrixTtc(19.99)} TTC");
+Console.WriteLine($"{19.99} HT = {PrixTtc(19.99)} TTC");
 foreach (string mot in new List<string> { "kayak", "radar", "OS2-Zero", "ressasser" })
     Console.WriteLine($"{mot} : {(EstPalindrome(mot) ? "palindrome" : "non")}");
 Console.WriteLine(new Point(3, 4) + " est a " + Distance(new Point(0, 0), new Point(3, 4)) + " de l'origine");

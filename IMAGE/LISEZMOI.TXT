@@ -4659,6 +4659,8 @@ pseudo-terminaux recoivent toujours les octets de la sequence.
 Limite connue : un programme ne peut pas encore recevoir la fin de
 l'entree au clavier (Ctrl+Z est retire par la console, CMD.EXE n'a pas
 de redirection <).
+CSC.EXE (1,4 Mo) est compresse par MKZEXE a la construction (312 Ko) :
+21 programmes compresses en tout.
 
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------

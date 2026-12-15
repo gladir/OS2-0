@@ -6158,6 +6158,7 @@ Pour compiler, l'environnement ne lance <b>que CSC.EXE</b>, en arrière-plan (Do
 Changements dans le système pour Zero C# :
 <ul>
 	<li><b>Noyau</b> : la sortie d'un programme sur la console (DosWrite, WriteConsole) interprète maintenant les séquences <b>ANSI</b>, comme ANSI ON d'OS/2 : couleurs (<code>ESC[...m</code>), effacement de l'écran et de la ligne (<code>J</code>, <code>K</code>), position et déplacements du curseur (<code>H</code>, <code>f</code>, <code>A</code> à <code>D</code>, <code>s</code>, <code>u</code>). Un programme OS/2 qui change de couleur affichait auparavant la séquence elle-même dans une fenêtre OS/2. Les octets de la séquence vont toujours tels quels à la console série et aux pseudo-terminaux.</li>
+	<li><b>Construction</b> : CSC.EXE (1,4 Mo) dépasse 755 000 octets et il est compressé par MKZEXE (312 Ko) ; il est le 21<sup>e</sup> programme compressé (48 766 937 → 11 894 622 octets en tout) et Zero C# Developer le lance par DosExecPgm comme les autres outils du Developer Kit. Les images ISO font maintenant 62,5 Mo (62 545 920 octets).</li>
 </ul>
 
 Essais :
