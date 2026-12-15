@@ -291,6 +291,17 @@ Const
     texte dans les fichiers) : deux pages de texte et une loupe dont le
     verre montre une ligne trouvee surlignee en jaune }
   IC_ZGREP = 192;
+  { Productivite : Calendrier (CALENDAR.PAS) : une page de calendrier
+    a spirales, bandeau rouge et grille des jours, le jour courant en
+    bleu }
+  IC_CALENDAR = 193;
+  { Productivite : Horloge (HORLOGE.PAS) : un cadran rond a aiguilles,
+    graduations des heures et trotteuse rouge }
+  IC_HORLOGE = 194;
+  { Systeme OS2-Zero : Editeur Hex (APPS/HEXEDIT.PAS) : une page dont
+    la colonne d'octets (blocs bleus) suit une colonne de texte, un
+    octet mis en evidence }
+  IC_HEXEDIT = 195;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1835,6 +1846,10 @@ Begin
           regulieres) dans les fichiers d'un dossier, remplacement }
         If FileExists('C:\ZGREP.EXE') Then
           Dummy := NewItem(V, IC_ZGREP, OB_GAME, 'Grep pour OS2Zero', 'C:\ZGREP.EXE');
+        { Editeur Hex : un fichier en hexadecimal et en texte, recherche
+          de texte ou d'octets, modification en mode edition }
+        If FileExists('C:\HEXEDIT.EXE') Then
+          Dummy := NewItem(V, IC_HEXEDIT, OB_GAME, 'Editeur Hex', 'C:\HEXEDIT.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
@@ -2058,6 +2073,13 @@ Begin
         { Bloc-notes en dernier : les objets precedents gardent leur place }
         If FileExists('C:\NOTEPAD.EXE') Then
           Dummy := NewItem(V, IC_NOTEPAD, OB_GAME, 'Bloc-notes', 'C:\NOTEPAD.EXE');
+        { Calendrier (jour de la semaine d'une date, annees bissextiles,
+          jours feries, evenements) et Horloge (cadran a aiguilles,
+          affichage numerique, alarme, chronometre), apres le Bloc-notes }
+        If FileExists('C:\CALENDAR.EXE') Then
+          Dummy := NewItem(V, IC_CALENDAR, OB_GAME, 'Calendrier', 'C:\CALENDAR.EXE');
+        If FileExists('C:\HORLOGE.EXE') Then
+          Dummy := NewItem(V, IC_HORLOGE, OB_GAME, 'Horloge', 'C:\HORLOGE.EXE');
         { Visionneuse d'images : metafichiers .MET, .PIF et .SPL (PICVIEW) }
         If FileExists('C:\PICVIEW.EXE') Then
           Dummy := NewItem(V, IC_PICVIEW, OB_GAME, 'Visionneuse d''images', 'C:\PICVIEW.EXE');
@@ -5451,6 +5473,51 @@ Begin
         GDisc(Hps, X + 15, Y + 11, 6, CLR_CYAN);
         GBox(Hps, X + 10, Y + 10, X + 20, Y + 12, CLR_YELLOW, DRO_FILL);
         GLn(Hps, X + 11, Y + 11, X + 19, Y + 11, CLR_BLACK);
+      End;
+    IC_CALENDAR :
+      Begin
+        { page de calendrier : bandeau rouge a deux spirales, grille des
+          jours (4 rangees de 5), le jour courant en bleu }
+        FBox(Hps, X + 2, Y + 1, X + 29, Y + 27, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 3, Y + 21, X + 28, Y + 26, CLR_RED, DRO_FILL);
+        GBox(Hps, X + 8, Y + 24, X + 9, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 22, Y + 24, X + 23, Y + 30, CLR_DARKGRAY, DRO_FILL);
+        For K := 0 To 4 Do
+          For R := 0 To 3 Do
+            GBox(Hps, X + 5 + K * 5, Y + 4 + R * 4, X + 7 + K * 5, Y + 5 + R * 4, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 14, Y + 7, X + 18, Y + 10, CLR_BLUE, DRO_FILL);
+      End;
+    IC_HORLOGE :
+      Begin
+        { cadran rond : bord noir, fond blanc, graduations de 12, 3, 6 et
+          9 heures, aiguilles noires (10 h 10) et trotteuse rouge }
+        GDisc(Hps, X + 16, Y + 16, 14, CLR_BLACK);
+        GDisc(Hps, X + 16, Y + 16, 12, CLR_WHITE);
+        GBox(Hps, X + 15, Y + 25, X + 16, Y + 27, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 15, Y + 5, X + 16, Y + 7, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 5, Y + 15, X + 7, Y + 16, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 25, Y + 15, X + 27, Y + 16, CLR_BLACK, DRO_FILL);
+        GLn(Hps, X + 16, Y + 16, X + 10, Y + 20, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 17, X + 10, Y + 21, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 16, X + 23, Y + 23, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 16, X + 19, Y + 7, CLR_RED);
+        GDisc(Hps, X + 16, Y + 16, 1, CLR_RED);
+      End;
+    IC_HEXEDIT :
+      Begin
+        { page : colonne d'adresses grise, octets en blocs bleus par
+          paires, colonne de texte, un octet en jaune }
+        FBox(Hps, X + 1, Y + 2, X + 30, Y + 29, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 2, Y + 24, X + 29, Y + 28, CLR_DARKBLUE, DRO_FILL);
+        For R := 0 To 4 Do
+        Begin
+          GBox(Hps, X + 3, Y + 4 + R * 4, X + 5, Y + 5 + R * 4, CLR_DARKGRAY, DRO_FILL);
+          For K := 0 To 2 Do
+            GBox(Hps, X + 8 + K * 5, Y + 4 + R * 4, X + 11 + K * 5, Y + 5 + R * 4, CLR_BLUE, DRO_FILL);
+          GBox(Hps, X + 24, Y + 4 + R * 4, X + 28, Y + 5 + R * 4, CLR_DARKGREEN, DRO_FILL);
+        End;
+        GBox(Hps, X + 12, Y + 11, X + 17, Y + 14, CLR_YELLOW, DRO_FILL);
+        GBox(Hps, X + 13, Y + 12, X + 16, Y + 13, CLR_BLUE, DRO_FILL);
       End;
     IC_SCANDISK :
       Begin

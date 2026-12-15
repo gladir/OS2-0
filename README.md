@@ -185,6 +185,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet d'effectuer le chargement en mémoire conventionnelle d'une table de police de caractères pour les modes graphiques.</td>
 		</tr>
 		<tr>
+			<td><b>HORLOGE.PAS</b></td>
+			<td>Horloge (dossier Productivité du bureau) : cadran à aiguilles par défaut (trotteuse, date, chiffres arabes ou romains), affichage numérique à 7 segments, chronomètre à tours, minuterie, alarme avec rappel, carillon, format 12 ou 24 heures, réglage de la date et de l'heure ; menus et apparence d'OS/2, fenêtre redimensionnable, réglages dans C:\HORLOGE.INI.</td>
+		</tr>
+		<tr>
 			<td><b>IPCONFIG.PAS</b></td>
 			<td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO). <code>/RENEW</code> affiche chaque étape du DHCP pendant la demande (TCPIPDHCPLOG) et un diagnostic en cas d'échec.</td>
 		</tr>
@@ -6299,6 +6303,34 @@ Le tube <code>|</code> de CMD.EXE envoie la sortie d'une commande à <b>n'import
 <img width="640" height="480" alt="OS2-Zero : tubes de CMD.EXE dans une fenêtre OS/2 (TYPE | SORT, TYPE | SORT | FIND, DIR | WC, DIR | SORT | FIND | WC)" src="IMAGE/CMD_TUBES.png" />
 
 Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>TYPE T3.TXT | SORT</code> (4 lignes triées, sans ligne vide), <code>TYPE T3.TXT | FIND "an"</code>, <code>TYPE T3.TXT | SORT | FIND "e"</code>, <code>TYPE T3.TXT | WC</code> (4 lignes, 4 mots, 32 octets, comme le fichier), <code>DIR | SORT | FIND "TXT" | WC -l</code>, <code>TYPE T3.TXT | SORT | MORE</code>, <code>TYPE T3.TXT | SORT &gt; S.TXT</code>, tube dans un fichier de commandes et vers un fichier de commandes ; aucun <code>COMMAND*.TMP</code> ne reste ; SORT au clavier terminé par Ctrl+Z.
+
+<h2>Horloge (HORLOGE.PAS)</h2>
+
+L'<b>Horloge</b> (objet du dossier <b>Productivité</b>, <code>HORLOGE.EXE</code>) donne l'heure avec un <b>cadran à aiguilles</b> par défaut, dans l'esprit de l'horloge d'OS/2 Warp, mais dessiné à neuf. C'est une fenêtre de Presentation Manager redimensionnable (le cadran suit sa taille), avec les menus <b>Fichier</b>, <b>Affichage</b>, <b>Options</b> et <b>Aide</b> et l'apparence de Warp 3.
+<ul>
+	<li><b>Analogique</b> (par défaut) : lunette en relief, 60 graduations des minutes et 12 des heures, chiffres arabes ou romains (au choix), aiguilles en forme de feuille avec leur ombre, trotteuse rouge à contrepoids, repère rouge de l'heure de l'alarme ; la date en français sous le cadran ou dans une petite fenêtre à 3 heures. Double clic : affichage numérique.</li>
+	<li><b>Numérique</b> : grands chiffres à 7 segments (les segments éteints restent visibles en pâle), secondes, AM ou PM en format 12 heures, la date et l'état de l'alarme.</li>
+	<li><b>Chronomètre</b> (h:mm:ss.d) avec Démarrer / Arrêter, Tour et Remise à zéro, et la liste des tours ; <b>Minuterie</b> (compte à rebours, barre de progression, message à la fin, Recommencer).</li>
+	<li><b>Alarme</b> (Ctrl+A) : heure (<code>07:30</code>, <code>7h30</code>, <code>7:30 PM</code>), message, tous les jours ou une seule fois, son ; à l'heure dite, la fenêtre passe au premier plan, la sonnerie (DosBeep) retentit et une boîte propose Arrêter ou Rappel dans 5 minutes ; minuit est géré. Carillon à chaque heure juste en option ; Fichier → Régler la date et l'heure (DosSetDateTime).</li>
+	<li>Dessin dans une image en mémoire recopiée par GpiDrawBits (sans scintillement), fond du cadran préparé une seule fois ; palette lisible en 16 couleurs ; pas de redessin pendant qu'une boîte est ouverte. Réglages, position et taille gardés dans <code>C:\HORLOGE.INI</code>. Touches : A, N, H, M (vues), Espace, T, R, E, Échap (coupe la sonnerie), F1, F3.</li>
+	<li><code>HORLOGE /TEST</code> : 68 vérifications sur COM1 (angles des aiguilles, formats 12/24 h, chronomètre et minuterie, heures tapées, déclenchement de l'alarme et du rappel au passage de minuit, dates) : 68 réussies dans QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, cadran à aiguilles et date" src="IMAGE/HORLOGE_ANALOGIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, affichage numérique à 7 segments" src="IMAGE/HORLOGE_NUMERIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, menu Affichage" src="IMAGE/HORLOGE_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, chronomètre et tours" src="IMAGE/HORLOGE_CHRONO.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, minuterie en marche" src="IMAGE/HORLOGE_MINUTERIE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, alarme déclenchée" src="IMAGE/HORLOGE_ALARME.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge agrandie, le cadran suit la fenêtre" src="IMAGE/HORLOGE_REDIM.png" />
+
+Limites : pas de « toujours visible » (PMWIN n'a pas de fenêtre au-dessus des autres ; seule l'alarme ramène la fenêtre au premier plan) ; le son (DosBeep) n'a pas pu être écouté dans QEMU sans affichage, seul le déclenchement est vérifié ; Régler la date et l'heure n'a pas été essayé dans QEMU.
 
 <h2>Compilation</h2>
 	

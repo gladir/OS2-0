@@ -4205,6 +4205,21 @@ GREP.PAS (depot LINUX-0).
     [/CASE] [/MASK:masques] [/CONTENT] [/RUN] [/TEST] ; ZGREP /TEST : 81
     verifications sur COM1.
 
+Horloge (HORLOGE.EXE, dossier Productivite)
+-------------------------------------------
+L'heure avec un cadran a aiguilles par defaut (trotteuse, date, chiffres
+arabes ou romains), dans une fenetre PM redimensionnable aux menus
+d'OS/2 (Fichier, Affichage, Options, Aide).
+  - Affichage : Analogique, Numerique (7 segments), Chronometre (tours),
+    Minuterie (compte a rebours) ; touches A, N, H, M ; double clic sur
+    le cadran : numerique ;
+  - Options : Alarme (Ctrl+A : heure 07:30 ou 7:30 PM, message, tous
+    les jours ou une fois, son ; Arreter ou Rappel dans 5 minutes),
+    format 12 ou 24 heures, carillon, duree de la minuterie ;
+  - Fichier : Regler la date et l'heure (DosSetDateTime) ;
+  - reglages dans C:\HORLOGE.INI ; HORLOGE /TEST : 68 verifications sur
+    COM1.
+
 Paint (PAINT.EXE, dossier Productivite)
 ---------------------------------------
 Programme de dessin bitmap porte de Pasdows 95 (source APPS\PAINT.PAS,
