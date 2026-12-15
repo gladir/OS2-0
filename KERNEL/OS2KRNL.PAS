@@ -5638,10 +5638,156 @@ End;
 
 Procedure SessSwap(NS : LongInt); Forward;
 
-Procedure ConWrite0(Buf, N : LongInt);
+{ Sequences ANSI de la sortie d'un programme (DosWrite sur la console),
+  comme ANSI ON d'OS/2 : ESC [ ... m (couleurs : 0 1 2 5 7 22 25 27,
+  30-37, 39, 40-47, 49, 90-97, 100-107), J (effacer l'ecran ou une partie),
+  K (effacer la ligne), H et f (placer le curseur), A B C D (deplacer),
+  s et u (memoriser et retablir la position). Les octets de la sequence
+  vont tels quels a la console serie et aux pseudo-terminaux (SerialPut),
+  qui les interpretent eux-memes. }
+Const
+  AnsiCol : Array[0..7] Of Byte = (0, 4, 2, 6, 1, 5, 3, 7);
+
+Var
+  AnsiSt, AnsiSR, AnsiSC : LongInt;
+  AnsiPar : String[47];
+
+Procedure AnsiFill(P0, P1 : LongInt);
 Var I : LongInt;
 Begin
-  For I := 0 To N - 1 Do ConPutRaw(Chr(Mem[0:Buf + I]));
+  If P0 < 0 Then P0 := 0;
+  If P1 > ScrCols * ConRows Then P1 := ScrCols * ConRows;
+  For I := P0 To P1 - 1 Do
+    MemW[0:VideoBase + I * 2] := (TextAttr Shl 8) Or $20;
+End;
+
+Procedure AnsiDo(Fin : Char);
+Var Ps : Array[0..7] Of LongInt; Np, I, V, A, P : LongInt; C : Char;
+Begin
+  Np := 0; V := -1;
+  For I := 0 To 7 Do Ps[I] := -1;
+  For I := 1 To Length(AnsiPar) Do
+  Begin
+    C := AnsiPar[I];
+    If (C >= '0') And (C <= '9') Then
+    Begin
+      If V < 0 Then V := 0;
+      If V < 10000 Then V := V * 10 + Ord(C) - 48;
+    End
+    Else If C = ';' Then
+    Begin
+      If Np < 8 Then Ps[Np] := V;
+      Inc(Np);
+      V := -1;
+    End;
+  End;
+  If Np < 8 Then Ps[Np] := V;
+  Inc(Np);
+  If Np > 8 Then Np := 8;
+  P := CurRow * ScrCols + CurCol;
+  Case Fin Of
+    'm' :
+      For I := 0 To Np - 1 Do
+      Begin
+        V := Ps[I];
+        If V < 0 Then V := 0;
+        A := TextAttr;
+        If V = 0 Then A := $07
+        Else If V = 1 Then A := A Or 8
+        Else If (V = 2) Or (V = 22) Then A := A And Not 8
+        Else If V = 5 Then A := A Or $80
+        Else If V = 25 Then A := A And $7F
+        Else If (V = 7) Or (V = 27) Then A := (A And $88) Or ((A And 7) Shl 4) Or ((A Shr 4) And 7)
+        Else If (V >= 30) And (V <= 37) Then A := (A And $F8) Or AnsiCol[V - 30]
+        Else If V = 39 Then A := (A And $F8) Or 7
+        Else If (V >= 40) And (V <= 47) Then A := (A And $8F) Or (AnsiCol[V - 40] Shl 4)
+        Else If V = 49 Then A := A And $8F
+        Else If (V >= 90) And (V <= 97) Then A := (A And $F0) Or AnsiCol[V - 90] Or 8
+        Else If (V >= 100) And (V <= 107) Then A := (A And $0F) Or ((AnsiCol[V - 100] Or 8) Shl 4);
+        TextAttr := A And $FF;
+      End;
+    'J' :
+      Begin
+        V := Ps[0];
+        If V = 1 Then AnsiFill(0, P + 1)
+        Else If V >= 2 Then
+        Begin
+          AnsiFill(0, ScrCols * ConRows);
+          CurRow := 0; CurCol := 0;
+        End
+        Else AnsiFill(P, ScrCols * ConRows);
+      End;
+    'K' :
+      Begin
+        V := Ps[0];
+        If V = 1 Then AnsiFill(CurRow * ScrCols, P + 1)
+        Else If V >= 2 Then AnsiFill(CurRow * ScrCols, (CurRow + 1) * ScrCols)
+        Else AnsiFill(P, (CurRow + 1) * ScrCols);
+      End;
+    'H', 'f' :
+      Begin
+        V := Ps[0]; If V < 1 Then V := 1;
+        A := -1; If Np > 1 Then A := Ps[1];
+        If A < 1 Then A := 1;
+        CurRow := V - 1; CurCol := A - 1;
+      End;
+    'A', 'B', 'C', 'D' :
+      Begin
+        V := Ps[0]; If V < 1 Then V := 1;
+        If Fin = 'A' Then CurRow := CurRow - V
+        Else If Fin = 'B' Then CurRow := CurRow + V
+        Else If Fin = 'C' Then CurCol := CurCol + V
+        Else CurCol := CurCol - V;
+      End;
+    's' : Begin AnsiSR := CurRow; AnsiSC := CurCol; End;
+    'u' : Begin CurRow := AnsiSR; CurCol := AnsiSC; End;
+  End;
+  If CurRow < 0 Then CurRow := 0;
+  If CurRow > ConRows - 1 Then CurRow := ConRows - 1;
+  If CurCol < 0 Then CurCol := 0;
+  If CurCol > ScrCols - 1 Then CurCol := ScrCols - 1;
+End;
+
+Procedure ConWrite0(Buf, N : LongInt);
+Var I : LongInt; C : Char;
+Begin
+  For I := 0 To N - 1 Do
+  Begin
+    C := Chr(Mem[0:Buf + I]);
+    If AnsiSt = 0 Then
+    Begin
+      If C = #27 Then
+      Begin
+        AnsiSt := 1;
+        SerialPut(C);
+      End
+      Else ConPutRaw(C);
+    End
+    Else If AnsiSt = 1 Then
+    Begin
+      { ESC [ : debut d'une sequence ; un autre caractere : ESC seul }
+      SerialPut(C);
+      If C = '[' Then
+      Begin
+        AnsiSt := 2;
+        AnsiPar := '';
+      End
+      Else AnsiSt := 0;
+    End
+    Else
+    Begin
+      SerialPut(C);
+      If ((C >= '0') And (C <= '9')) Or (C = ';') Or (C = '?') Or (C = '=') Then
+      Begin
+        If Length(AnsiPar) < 47 Then AnsiPar := AnsiPar + C;
+      End
+      Else
+      Begin
+        AnsiSt := 0;
+        If ((C >= 'A') And (C <= 'Z')) Or ((C >= 'a') And (C <= 'z')) Then AnsiDo(C);
+      End;
+    End;
+  End;
   UpdateCursor;
 End;
 
@@ -27522,6 +27668,7 @@ Var
 
 BEGIN
   TextAttr := $07;
+  AnsiSt := 0; AnsiSR := 0; AnsiSC := 0; AnsiPar := '';
   ConRows := ScrRows;
   ConRowsOwner := -2;
   CurRow := Mem[0:BootInfo + $28];

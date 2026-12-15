@@ -440,6 +440,9 @@ REM EDI (fenetres multiples, coloration C#), qui ne lance que CSC.EXE
 ECHO == Zero C# Developer (OS2PC : APPS\CSDEV.PAS, EDI de CSC.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\CSDEV.PAS ..\BUILD\CD\CSDEV.EXE
 IF NOT EXIST ..\BUILD\CD\CSDEV.EXE GOTO ERREUR
+REM exemples de Zero C# IMAGE\CSHARP (.CS) dans C:\CSHARP
+IF NOT EXIST ..\BUILD\CD\CSHARP\NUL MD ..\BUILD\CD\CSHARP
+COPY ..\IMAGE\CSHARP\*.CS ..\BUILD\CD\CSHARP > NUL
 REM Dossier Developer Kit : SolderRun-BPM (APPS\SOLDERUN.PAS), editeur de
 REM diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du
 REM depot CloneDRAW (menus de PM, fenetres de diagramme dans le style d'OS/2,

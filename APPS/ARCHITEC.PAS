@@ -497,7 +497,7 @@ Begin
     '; PDE 0, CR3 (session)|MapWindow : PDE 1 du processus|TSS.ESP0, s'#130'lecteur FS (TIB LX)|FRST' +
     'OR, popad, popfd|NextTask : tourniquet + MAXWAIT=');
   ArCmd('Z|318|20|308|378|N|Sessions ('#130'crans virtuels)');
-  ArCmd('B|326|40|292|82|K|Par session|table 4 Ko (PDE 0), tampon 32 Ko|file de 64 touches, console' +
+  ArCmd('B|326|40|292|82|K|Par session|table 4 Ko (PDE 0), tampon 32 Ko|file de 64 touches, console ANSI' +
     '|A0000h, B8000h r'#130'els si avant-plan,|  sinon m'#130'moire propre (SessMap)');
   ArCmd('B|326|128|292|82|O|Bascule (DoSwitch)|Alt+'#144'chap : session suivante|Ctrl+'#144'chap : session PM' +
     '|sauve et rend B8000h, refait la VGA|Ctrl+Alt+Suppr : bureau (KSes 24)');
@@ -1179,7 +1179,7 @@ Begin
   ArCmd('B|320|127|306|113|G|KrnTaskCtl 130 '#133' 132|130 : lire le fichier d''origine|  t'#136'te, zones : sans d'#130'compresser' +
     '|  ailleurs : copie d'#130'compress'#130'e|  (une seule, rendue au chargement)|131 : compress'#130' ? tailles|132 : rendre la copie');
   ArCmd('B|320|248|306|113|O|Rien '#133' changer|copie : INSTALL, MIGTOOLS, XCOPY|OS2DBG : image en m'#130'moire, .MAP' +
-    '|Developer Kit : DosExecPgm|  (OS2PC.EXE, PASCAL4.EXE)|20 EXE : 47,4 Mo -> 11,6 Mo|PYTHON3 : OS2-Zero seulement');
+    '|Developer Kit : DosExecPgm|  (OS2PC, PASCAL4, CSC.EXE)|21 EXE : 48,8 Mo -> 11,9 Mo|PYTHON3 : OS2-Zero seulement');
   ArCmd('A|K|158|119|158|127');
   ArCmd('A|K|158|240|158|248');
   ArCmd('A|B|472|119|472|127');

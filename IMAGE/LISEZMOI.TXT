@@ -4593,6 +4593,73 @@ le compilateur reste un programme a part, PASCAL4.EXE (PASCAL4.PAS).
     qui debordait au-dela de 2^31 ; la conversion se fait maintenant
     en morceaux de 32 et 16 bits (RealToComp).
 
+Zero C# (CSC.EXE) et Zero C# Developer (CSDEV.EXE, dossier Developer Kit)
+-------------------------------------------------------------------------
+Zero C# est un compilateur compatible C# ecrit en un seul fichier Pascal
+(CSC.PAS, compile par OS2PC). Il produit lui-meme l'executable, sans
+assembleur, sans editeur de liens et sans appeler d'autre programme :
+  - /platform:os2 (par defaut) : LX 32 bits qui n'importe que
+    DOSCALLS.DLL (par ordinal), pour OS2-Zero et un OS/2 d'origine ;
+  - /platform:win32 : PE 32 bits pour Windows (tourne aussi ici) ;
+  - /platform:dos : MZ en code 8086 pour MS-DOS et la machine virtuelle
+    DOS d'OS2-Zero (pile de 64 Ko, objets de 64 Ko au plus, double avec
+    un coprocesseur 8087 ou mieux ; CSC /help:dos).
+CSC [options] fichier.cs ... (jokers *.cs, fichiers de reponses @f.rsp).
+Options principales : /out: /platform: /main: /stack: /heap: /define:
+/optimize+- /debug+- /checked+- /strict /warn:0..4 /nowarn:
+/warnaserror+- /errorlimit: /fullpaths /nologo /quiet /verbose /time
+/listing /asm /map /syntaxonly /listlib /version /test ; CSC /? ou
+/help:sujet (options, langage, extensions, bibliotheques, dos).
+Messages : FICHIER.CS(ligne,col): erreur CSnnnn: texte, puis un bilan.
+Code de sortie : 0 reussite, 1 erreurs (l'ancien EXE est supprime),
+2 ligne de commande, 3 erreur interne ou d'entree-sortie.
+Le langage : espaces de noms, classes, structures, interfaces, enum,
+records, proprietes, indexeurs, heritage, generiques, delegues, lambdas,
+evenements, iterateurs yield, LINQ, exceptions (when), chaines
+interpolees, switch a motifs, tuples... Bibliotheque integree, ecrite en
+C# dans CSC.PAS : Console, Math, Random, String, StringBuilder, Convert,
+DateTime, List, Dictionary, HashSet, Queue, Stack, LINQ, File,
+Directory, Path, StreamReader, StreamWriter, Stopwatch (CSC /listlib).
+Zero C# est compatible C# mais ne respecte pas toutes ses regles : un
+programme C# se compile avec Zero C#, le contraire n'est pas forcement
+vrai. Extension principale : fonctions et variables hors des classes
+(globales, void Main() global) ; /strict les refuse. Symboles ZEROCS et
+ZCS_OS2, ZCS_WIN32 ou ZCS_DOS. Non pris en charge : async/await, fils,
+dynamic, pointeurs, types anonymes, reflexion ; decimal calcule en
+double ; pas de ramasse-miettes (memoire rendue a la fin).
+Exemples dans C:\CSHARP : BONJOUR, GLOBAL (fonctions hors des classes),
+FORMES, COLLECT, REQUETES (LINQ), ITERAT (yield), ERREURS, FICHIERS,
+CHAINES, DEVINE (jeu), PREMIERS, MANDEL (Mandelbrot) ; tous compilent
+pour les trois cibles.
+
+Zero C# Developer (APPS/CSDEV.PAS, un seul fichier) est son
+environnement de developpement, avec les menus et l'apparence d'OS/2 :
+  - menus Fichier, Edition, Affichage, Projet, Compiler, Fenetre, Aide ;
+    barre d'outils, barre d'etat, fenetres multiples (cascade,
+    mosaique), coloration syntaxique de C#, annulation, recherche et
+    remplacement, indentation automatique, modeles, projets .ZCP ;
+  - cible OS/2, Windows ou DOS (menu Projet, Cible) et options du
+    compilateur ; reglages dans C:\CSDEV.INI ;
+  - F9 compile : seul CSC.EXE est lance, en arriere-plan ; la boite de
+    progression (fichier, etape, ligne, erreurs, duree) n'est pas
+    modale, la souris et le bureau restent libres ; Annuler ou Echap
+    arrete CSC. La progression vient de la memoire partagee
+    \SHAREMEM\ZCSC.PRG (option /prg de CSC) ;
+  - fenetre Messages : double clic sur une erreur ou F8 (suivante) ;
+  - Ctrl+F9 compile si besoin et execute le programme dans une fenetre
+    OS/2, avec une pause a la fin (un programme DOS y tourne dans la
+    machine virtuelle DOS) ;
+  - Aide : CSC /help, bibliotheques integrees (CSC /listlib), langage
+    et extensions de Zero C#.
+Noyau : la sortie d'un programme sur la console interprete maintenant
+les sequences ANSI (ESC [ ... m couleurs, J et K effacer, H et f
+curseur, A B C D, s u), comme ANSI ON d'OS/2 ; elle les affichait
+telles quelles dans une fenetre OS/2. La console serie et les
+pseudo-terminaux recoivent toujours les octets de la sequence.
+Limite connue : un programme ne peut pas encore recevoir la fin de
+l'entree au clavier (Ctrl+Z est retire par la console, CMD.EXE n'a pas
+de redirection <).
+
 SolderRun-BPM (SOLDERUN.EXE, dossier Developer Kit)
 ---------------------------------------------------
 Editeur de diagrammes de flux de donnees (DFD) hierarchiques, portage de

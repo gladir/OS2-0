@@ -7893,9 +7893,12 @@ Begin
     WM_REACTIVATE :
       Begin
         { aucune boite de CSDEV ouverte : la fenetre principale est active
-          et son titre est redessine }
+          et son titre est redessine ; pas pendant l'execution d'un
+          programme (Ctrl+F9 apres une compilation : la boite de progression
+          fermee posterait ce message apres l'ouverture de la fenetre du
+          programme, qui passerait derriere l'EDI) }
         If (DlgFr = 0) And (OptFr = 0) And (FindFr = 0) And (InfoFr = 0) And (AboutFr = 0) And
-           (CompFr = 0) And (InModal = 0) Then
+           (CompFr = 0) And (InModal = 0) And (RunSes < 0) Then
         Begin
           If WinQueryActiveWindow(HWND_DESKTOP) <> Frame Then Dummy := WinSetActiveWindow(HWND_DESKTOP, Frame);
           Dummy := WinInvalidateRect(Frame, 0, 0);

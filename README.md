@@ -397,6 +397,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Pascal/4 Developer (dossier Developer Kit du bureau) : environnement de développement du langage Pascal/4 avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de Pascal et de Pascal/4, compilation par PASCAL4.EXE (fichier externe) suivie dans une boîte de progression, fenêtre Messages, exécution dans une fenêtre OS/2, modèles de programmes, concepteur d'écrans et de formulaires (SCREEN et FORM) et importation d'un programme ABAP/4 converti automatiquement en Pascal/4.</td>
 		</tr>
 		<tr>
+			<td><b>CSC.PAS</b></td>
+			<td>Zero C# (commande CSC, dossier Developer Kit) : compilateur compatible C# écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même, sans outil externe, des exécutables LX 32 bits pour OS/2 (cible par défaut, OS/2 Warp et OS2-Zero), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque intégrée (Console, Math, String, StringBuilder, List, Dictionary, LINQ, fichiers, DateTime...) ; fonctions et variables hors des classes (extension de Zero C#) ; ligne de commande complète (<code>CSC /?</code>) ; exemples dans C:\CSHARP.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CSDEV.PAS</b></td>
+			<td>Zero C# Developer (dossier Developer Kit du bureau) : environnement de développement de Zero C# avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de C#, projets, modèles, choix de la cible (OS/2, Windows, DOS), compilation par CSC.EXE seulement, en arrière-plan, suivie dans une boîte de progression qui laisse la souris et le bureau libres, fenêtre Messages (double-clic : aller à l'erreur), exécution dans une fenêtre OS/2.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/SOLDERUN.PAS</b></td>
 			<td>SolderRun-BPM (dossier Developer Kit du bureau) : éditeur de diagrammes de flux de données (DFD) hiérarchiques, portage de SR.PAS du dépôt CloneDRAW sur Presentation Manager, avec les menus et l'apparence d'OS/2 : processus, magasins de données, entités externes et flux, décomposition 1, 1.1, 1.1.1..., dictionnaires, rapports, vérification du modèle, fichiers .SRD, lecture des .DFD de SolderRun, export SVG et CSV ; SOLDERUN /EXEMPLE ouvre un modèle d'exemple.</td>
 		</tr>
@@ -6070,6 +6078,94 @@ Essais dans QEMU :
 	<li><code>DBMETER /TEST</code> : 46 essais réussis sur 46. Sinus à 0 dBFS : crête 0,000, RMS -3,010 ; sinus à -20 dBFS : -23,000 LUFS à 48 et 44,1 kHz ; carré : -6,021 ; pondération A à 100 Hz : -19,17 dB ; pondération C à 100 Hz : -0,32 dB ; crête vraie d'un sinus à fs/4 décalé de 45° : +0,09 dBTP pour -3,01 dBFS d'échantillons ; calculateur : 8 192 → -12,041 dBFS, 1 Pa → 93,98 dB SPL. Les fichiers d'essai en WAV (24 bits, flottant, IMA ADPCM, MS ADPCM, µ-law), AIFF, AU, VOC, FLAC, RAW et MP3 d'un même signal donnent tous -23,0 LUFS (MP3 : -23,5) ; OGG et M4A sont refusés.</li>
 	<li>Fichiers du CD-ROM, comparés à ffmpeg (filtre ebur128) : AURORE.MP3 -17,8 LUFS, crête -1,46 dBFS, LRA 1,1 LU (ffmpeg : les mêmes valeurs) ; DEMARRE.WAV -19,6 LUFS (ffmpeg : -19,6), LRA 3,3 LU (ffmpeg : 3,6) ; CLOCHE.WAV, un son de 2 s, -15,2 LUFS (ffmpeg : -17,0 ; une reprise du calcul hors d'OS2-Zero donne -15,24 : l'écart tient sans doute à la façon de compter les blocs incomplets d'un fichier aussi court).</li>
 	<li>Mesure en direct avec la carte AC'97 de QEMU : enregistrement, silence affiché sous -120 dBFS, passage du micro à l'entrée ligne par le menu Mesure. Un sinus de 1 kHz envoyé à l'entrée de la carte émulée est bien mesuré (crête -6,0 dBFS), mais QEMU ne fournit dans cet environnement qu'une partie des échantillons : la justesse du niveau en direct reste à vérifier sur une vraie carte son. <code>MDMINPUT</code> a été essayé sur l'AC'97 et l'ES1370 de QEMU (l'enregistrement avance avec le micro et avec l'entrée ligne).</li>
+</ul>
+
+<h3>Zero C# (CSC.PAS) et Zero C# Developer (APPS/CSDEV.PAS)</h3>
+
+<b>Zero C#</b> est un compilateur <b>compatible C#</b> pour OS2-Zero. Tout le compilateur et toutes les bibliothèques qu'il connaît sont dans le seul fichier <code>CSC.PAS</code> (environ 22 000 lignes), compilé par OS2PC (et aussi par Free Pascal pour des essais sous Linux). Il s'appuie sur des parties de CSCW32.PAS et de CSC86.PAS du dépôt DEV-COOLS. La commande est <b>CSC</b> ; elle s'emploie dans une fenêtre OS/2 ou en plein écran, et l'environnement <b>Zero C# Developer</b> du dossier Developer Kit l'appelle pour chaque compilation.
+
+Zero C# produit <b>lui-même</b> l'exécutable final, sans assembleur ni éditeur de liens, et n'appelle aucun autre programme :
+<ul>
+	<li><code>/platform:os2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL (par ordinal) : il tourne sur OS2-Zero et il est fait pour un OS/2 d'origine (Warp) ;</li>
+	<li><code>/platform:win32</code> : exécutable <b>PE</b> 32 bits pour Windows (KERNEL32), qui tourne aussi sur OS2-Zero ;</li>
+	<li><code>/platform:dos</code> : exécutable <b>MZ</b> en code <b>8086</b> (le 386 n'est pas nécessaire) prévu pour MS-DOS 3.0 ou mieux, et qui tourne dans la machine virtuelle DOS d'OS2-Zero. Chaque fonction a son segment de code, les références sont des pointeurs longs, la pile fait au plus 64 Ko et le tas va jusqu'à la fin des 640 Ko ; un objet fait au plus 64 Ko. Les <code>double</code> demandent un coprocesseur 8087 (ou mieux), vérifié au démarrage seulement si le programme en utilise. <code>CSC /help:dos</code> donne le détail.</li>
+</ul>
+
+Le compilateur passe par les étapes habituelles : préprocesseur et analyseur lexical, arbre syntaxique, analyse sémantique, représentation intermédiaire, puis un générateur de code 386 (OS/2 et Windows) ou 8086 (DOS) et l'écriture du fichier LX, PE ou MZ. La <b>bibliothèque intégrée</b> est écrite en C# dans CSC.PAS et compilée avec le programme ; seules les méthodes utilisées produisent du code. Elle comprend System (Console, Math, Random, String, StringBuilder, Char, Convert, BitConverter, Array, Environment, DateTime, TimeSpan, exceptions), System.Collections.Generic (List, Dictionary, HashSet, Queue, Stack), System.Linq (Where, Select, OrderBy, First, Sum, Average, Distinct, Take, Skip...), System.IO (File, Directory, Path, StreamReader, StreamWriter), Stopwatch et Thread.Sleep ; <code>CSC /listlib</code> en donne la liste complète (1 768 membres). Chaque cible n'a que quelques primitives propres : appels de DOSCALLS pour OS/2, de KERNEL32 pour Windows, int 21h et le BIOS pour DOS.
+
+<b>Compatible C#, mais pas C# à la lettre.</b> Un programme C# ordinaire (classes, structures, énumérations, interfaces, héritage, propriétés, indexeurs, génériques, délégués, lambdas et fermetures, événements, itérateurs <code>yield</code>, LINQ, exceptions avec filtres <code>when</code>, chaînes interpolées, expressions <code>switch</code>, tuples, records...) se compile tel quel avec Zero C#, mais le contraire n'est pas forcément vrai : Zero C# ne respecte pas toutes les règles de C# et ajoute ses propres extensions. La principale est qu'on peut écrire des <b>fonctions et des variables hors des classes</b>, au niveau du fichier ou d'un espace de noms : elles sont globales et un <code>void Main()</code> global sert de point d'entrée. L'option <code>/strict</code> refuse ces extensions. Les symboles <code>ZEROCS</code> et <code>ZCS_OS2</code>, <code>ZCS_WIN32</code> ou <code>ZCS_DOS</code> sont définis selon la cible. Ne sont pas pris en charge : async/await, les fils, dynamic, les pointeurs, les types anonymes et la réflexion (sauf GetType, typeof, Name) ; <code>decimal</code> est calculé en double (avertissement CS9002) et la mémoire est rendue à la fin du programme (pas de ramasse-miettes).
+
+La ligne de commande est complète : <code>CSC [options] fichier.cs ...</code>, jokers (<code>*.cs</code>) et fichiers de réponses (<code>@fichier.rsp</code>), options avec <code>/</code> ou <code>-</code> et leurs formes courtes : <code>/out:</code>, <code>/platform:</code>, <code>/main:</code>, <code>/stack:</code>, <code>/heap:</code>, <code>/define:</code>, <code>/optimize±</code>, <code>/debug±</code>, <code>/checked±</code>, <code>/strict</code>, <code>/warn:0..4</code>, <code>/nowarn:</code>, <code>/warnaserror±</code>, <code>/errorlimit:</code>, <code>/fullpaths</code>, <code>/nologo</code>, <code>/quiet</code>, <code>/verbose</code>, <code>/time</code>, <code>/listing</code> (source, représentation intermédiaire et code machine), <code>/asm</code>, <code>/map</code>, <code>/syntaxonly</code>, <code>/listlib</code>, <code>/version</code>, <code>/test</code>, et une aide par sujets (<code>/help:options</code>, <code>langage</code>, <code>extensions</code>, <code>bibliotheques</code>, <code>dos</code>). Les messages suivent la forme de csc : <code>FICHIER.CS(3,14): erreur CS1002: ; attendu</code>, puis un bilan ; le code de sortie vaut 0 (réussite), 1 (erreurs de compilation, l'ancien exécutable est alors supprimé), 2 (ligne de commande) ou 3 (erreur interne ou d'entrée-sortie). Le source est lu d'un bloc et l'exécutable écrit d'un bloc.
+
+<img width="640" height="480" alt="OS2-Zero : aide de Zero C# (CSC /?) dans une fenêtre OS/2" src="IMAGE/CSC_AIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : MANDEL.CS compilé par Zero C# pour OS/2 (LX), Windows (PE) et DOS (MZ)" src="IMAGE/CSC_3CIBLES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : BONJOUR.CS compilé pour OS/2 et exécuté dans une fenêtre OS/2 (ligne en couleur)" src="IMAGE/CSC_BONJOUR_OS2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : BONJOUR.CS compilé pour DOS (8086) et exécuté dans la machine virtuelle DOS" src="IMAGE/CSC_BONJOUR_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'ensemble de Mandelbrot de MANDEL.CS, programme MZ 8086" src="IMAGE/CSC_MANDEL_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le jeu de devinette DEVINE.CS compilé pour DOS" src="IMAGE/CSC_DEVINE_DOS.png" />
+
+Exemples installés dans <b>C:\CSHARP</b> (tous compilables pour les trois cibles) :
+<table>
+	<tr><td><b>BONJOUR.CS</b></td><td>premier programme : arguments, date et heure, système, couleur</td></tr>
+	<tr><td><b>GLOBAL.CS</b></td><td>fonctions et variables hors des classes (extension de Zero C#)</td></tr>
+	<tr><td><b>FORMES.CS</b></td><td>classes, héritage, classes abstraites, interfaces, opérateurs</td></tr>
+	<tr><td><b>COLLECT.CS</b></td><td>génériques, List, Dictionary, Queue, Stack, HashSet</td></tr>
+	<tr><td><b>REQUETES.CS</b></td><td>LINQ (méthodes et syntaxe de requête)</td></tr>
+	<tr><td><b>ITERAT.CS</b></td><td>itérateurs <code>yield</code>, dont un parcours d'arbre récursif</td></tr>
+	<tr><td><b>ERREURS.CS</b></td><td>exceptions : try/catch/finally, filtres when, exception propre, throw</td></tr>
+	<tr><td><b>FICHIERS.CS</b></td><td>fichiers texte : StreamWriter, StreamReader, ReadAllLines</td></tr>
+	<tr><td><b>CHAINES.CS</b></td><td>chaînes, formats, StringBuilder</td></tr>
+	<tr><td><b>DEVINE.CS</b></td><td>jeu de devinette en mode console (Random, ReadLine, couleurs)</td></tr>
+	<tr><td><b>PREMIERS.CS</b></td><td>crible d'Ératosthène et facteurs premiers</td></tr>
+	<tr><td><b>MANDEL.CS</b></td><td>ensemble de Mandelbrot en caractères (structure Complexe, opérateurs)</td></tr>
+</table>
+
+Le dossier <b>Developer Kit</b> contient <b>Zero C# Developer</b> (CSDEV.EXE, icône d'une fenêtre d'éditeur marquée d'un dièse violet), l'environnement de développement de Zero C#, dans le seul fichier <code>APPS/CSDEV.PAS</code>. Il a les menus et l'apparence d'OS/2 Warp : Fichier, Édition, Affichage, Projet, Compiler, Fenêtre et Aide, barre d'outils, barre d'état. L'éditeur a plusieurs fenêtres dans la zone de travail (cascade, mosaïque), la <b>coloration syntaxique de C#</b> (mots-clés, types, chaînes, chaînes interpolées et verbatim, caractères, nombres, commentaires, directives #if), l'annulation, la recherche et le remplacement, l'indentation automatique, le commentaire des lignes et des modèles de programmes. Un <b>projet</b> (.ZCP) regroupe plusieurs sources ; la cible (OS/2, Windows ou DOS) se choisit dans le menu Projet ou dans les options du compilateur.
+
+Pour compiler, l'environnement ne lance <b>que CSC.EXE</b>, en arrière-plan (DosExecPgm asynchrone) : il suit la compilation par sa minuterie, sans boucle d'attente, et lit la progression que CSC écrit dans une mémoire partagée (<code>\SHAREMEM\ZCSC.PRG</code>, option <code>/prg</code>). La boîte de progression montre le fichier, l'étape, la ligne, les erreurs et la durée ; elle n'est pas modale : la souris et le bureau restent disponibles pendant la compilation, et le bouton Annuler (ou Échap) arrête CSC. Les messages vont dans la fenêtre Messages : un double-clic sur une erreur (ou F8, erreur suivante) amène le curseur à sa ligne et à sa colonne. <b>Exécuter</b> (Ctrl+F9) compile si besoin puis lance le programme dans une nouvelle fenêtre OS/2, avec une pause à la fin ; un programme DOS y tourne dans la machine virtuelle DOS. Le menu Aide montre l'aide du compilateur (<code>CSC /help</code>), la liste des bibliothèques intégrées (<code>CSC /listlib</code>) et les extensions du langage.
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer dans le dossier Developer Kit" src="IMAGE/CSDEV_DEVKIT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, MANDEL.CS avec la coloration syntaxique" src="IMAGE/CSDEV_PRINCIPAL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, compilation pour DOS suivie dans la boîte de progression" src="IMAGE/CSDEV_COMPILE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, erreur CS1002 dans la fenêtre Messages et ligne marquée" src="IMAGE/CSDEV_ERREURS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, choix de la cible OS/2, Windows ou DOS" src="IMAGE/CSDEV_CIBLE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, exécution de ERREURS.EXE (OS/2) dans une fenêtre" src="IMAGE/CSDEV_EXEC_OS2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, exécution de MANDEL.EXE (DOS, 8086) dans une fenêtre" src="IMAGE/CSDEV_EXEC_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, options du compilateur" src="IMAGE/CSDEV_OPTIONS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, nouveau programme d'après un modèle" src="IMAGE/CSDEV_MODELE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, aide du compilateur (CSC /help)" src="IMAGE/CSDEV_AIDE_CSC.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, bibliothèques intégrées (CSC /listlib)" src="IMAGE/CSDEV_BIBLIOTHEQUES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, langage et extensions de Zero C#" src="IMAGE/CSDEV_LANGAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : à propos de Zero C# Developer" src="IMAGE/CSDEV_APROPOS.png" />
+
+Changements dans le système pour Zero C# :
+<ul>
+	<li><b>Noyau</b> : la sortie d'un programme sur la console (DosWrite, WriteConsole) interprète maintenant les séquences <b>ANSI</b>, comme ANSI ON d'OS/2 : couleurs (<code>ESC[...m</code>), effacement de l'écran et de la ligne (<code>J</code>, <code>K</code>), position et déplacements du curseur (<code>H</code>, <code>f</code>, <code>A</code> à <code>D</code>, <code>s</code>, <code>u</code>). Un programme OS/2 qui change de couleur affichait auparavant la séquence elle-même dans une fenêtre OS/2. Les octets de la séquence vont toujours tels quels à la console série et aux pseudo-terminaux.</li>
+</ul>
+
+Essais :
+<ul>
+	<li>Sous Linux : <code>CSC /TEST</code> (27 essais internes, 0 échec) ; 15 programmes d'essai compilés pour les trois cibles et exécutés dans un émulateur (le code DOS est vérifié instruction par instruction : seulement du 8086 et du 8087) ; le CSC.EXE compilé par OS2PC et celui de Free Pascal produisent des fichiers identiques octet pour octet.</li>
+	<li>Dans OS2-Zero (QEMU), compilation faite par CSC.EXE lui-même : les 15 programmes d'essai en cible OS/2, Windows et DOS donnent la sortie attendue (codes de sortie compris) ; les 12 exemples donnent la même sortie sur les trois cibles ; <code>CSC /TEST</code> : 27 réussis. Durées dans QEMU : 1,0 s pour BONJOUR, 1,45 s pour un source de 541 lignes, dont une demi-seconde pour la bibliothèque intégrée (6 839 lignes de C#).</li>
+	<li>Zero C# Developer : <code>CSDEV /TEST</code> (40 essais : coloration, lecture des messages, ligne de commande de CSC, annulation, indentation, recherche) ; compilation avec la souris qui bouge et Annuler ; erreur au double-clic ; exécution d'un programme OS/2 et d'un programme DOS (une fois corrigé : quand Ctrl+F9 devait d'abord compiler, la fenêtre du programme passait derrière l'environnement).</li>
+	<li>Non essayé : un exécutable MZ sous un vrai MS-DOS, et un exécutable LX sous un vrai OS/2 Warp. La fin de l'entrée au clavier (Ctrl+Z) ne peut pas encore être donnée à un programme dans OS2-Zero : la console du noyau retire ce caractère et CMD.EXE n'a pas de redirection <code>&lt;</code>.</li>
 </ul>
 
 <h2>Compilation</h2>

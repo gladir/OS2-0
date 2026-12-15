@@ -28,8 +28,9 @@
     fonctions de KERNEL32.DLL que le noyau d'OS2-Zero exporte aussi
     (WriteFile, CreateFileA, HeapAlloc...) : il fonctionne sous
     Windows et dans OS2-Zero.
-  /platform:dos : executable MZ 8086 (mode reel) : PHASE 2, pas
-    encore disponible (voir plus bas, section 8).
+  /platform:dos : executable MZ 8086 (mode reel, 16 bits, sans
+    386) pour MS-DOS 3.0 ou mieux et la machine virtuelle DOS (V86)
+    d'OS2-Zero (voir plus bas, section 8).
   CSC ne lance aucun autre programme : il produit lui-meme le code
   machine et l'executable, en memoire, puis l'ecrit par blocs de
   32 Ko.
@@ -76,10 +77,11 @@
      pile), sous-programmes finally (CALL/RET dans le cadre).
   g) Generateur 80386 : traduit l'IR en code machine (sommet de pile
      garde dans EAX quand c'est possible, x87 pour les doubles).
-     Le generateur 8086 de la phase 2 traduira la meme IR.
+     Le generateur 8086 (Partie 9 bis) traduit la meme IR.
   h) Ecrivains : LX (objets code, donnees, pile ; corrections
-     internes 32 bits ; importations DOSCALLS par ordinal) et PE
-     (sections .text, .data, .idata ; image a 00400000h).
+     internes 32 bits ; importations DOSCALLS par ordinal), PE
+     (sections .text, .data, .idata ; image a 00400000h) et MZ
+     (Partie 10, fin : en-tete, relocations de segments).
 
   ------------------------------------------------------------
   3. Convention d'appel du code produit
@@ -104,7 +106,8 @@
   Valeur encadree (boxing) : [table][valeur] ; les methodes virtuelles
   d'une structure encadree passent par un adaptateur qui decale
   "this" de 4 octets. Tas : blocs de 1 Mo (DosAllocMem sous OS/2,
-  HeapAlloc sous Windows) decoupes en sequence ; pas de ramasse-
+  HeapAlloc sous Windows ; paragraphes de la memoire conventionnelle
+  sous MS-DOS) decoupes en sequence ; pas de ramasse-
   miettes en phase 1 (la memoire est rendue a la fin du programme).
 
   ------------------------------------------------------------
@@ -125,8 +128,8 @@
       Math sans DllImport) traduites directement en code :
       lecture/ecriture de la memoire, copie de blocs, fonctions
       x87, cadre de pile, saut vers un gestionnaire d'exception.
-  La phase 2 (DOS) n'aura qu'a fournir les primitives DOS (blocs
-  #if ZCS_DOS de la bibliotheque, int 21h) et le generateur 8086.
+  La cible DOS fournit ses primitives dans les blocs #if ZCS_DOS de
+  la bibliotheque (int 21h) ; le reste de la bibliotheque est commun.
 
   ------------------------------------------------------------
   6. Extensions de Zero C# (refusees par /strict, erreur CS9001)
@@ -144,7 +147,7 @@
   pas necessairement vrai.
 
   ------------------------------------------------------------
-  7. Limites connues (phase 1)
+  7. Limites connues
   ------------------------------------------------------------
   Pas de ramasse-miettes ; pas de reflexion (seulement GetType(),
   typeof, Name, FullName) ; pas de async/await ni de fils ; dynamic,
@@ -164,21 +167,66 @@
   ToString font leur mise a l'echelle en precision etendue
   (intrinseques ScaleX et ScaleRound). Un float est passe et rendu
   en double (8 octets) ; la fonction appelee le range en float.
+  Sous MS-DOS (section 8) : un objet fait au plus 64 Ko, les
+  variables statiques 64 Ko en tout, la pile 64 Ko, et un
+  coprocesseur 8087 est exige pour les calculs en virgule flottante.
 
   ------------------------------------------------------------
-  8. Phase 2 (DOS 8086)
+  8. Phase 2 : cible MS-DOS 8086 (/platform:dos)
   ------------------------------------------------------------
-  /platform:dos repond "pas encore disponible (phase 2)". A faire :
-  un generateur 8086 de la meme IR (Partie 9 : un "case" par
-  operation ; les references deviennent des pointeurs longs 16:16
-  de 32 bits, ce qui garde les tailles de l'IR), l'ecrivain MZ, et
-  les primitives DOS dans la bibliotheque (#if ZCS_DOS).
-  Le generateur 8086 devra aussi traduire les intrinseques (liste en
-  tete de la Partie 8i : memoire, x87, CoSwitch pour les piles des
-  iterateurs, ScaleX/ScaleRound) et suivre les conventions : arguments
-  de gauche a droite, "this" en dernier, l'appele depile ; structure
-  rendue par un tampon dont l'adresse est empilee apres "this" ;
-  exceptions logicielles (chaine HandlerTop, RT_THROW).
+  Le generateur 8086 (Partie 9 bis) traduit la meme IR que le
+  generateur 80386, avec les memes conventions (arguments de gauche
+  a droite, "this" en dernier, l'appele depile, structure rendue par
+  un tampon, exceptions logicielles par la chaine HandlerTop).
+  Seules instructions du 8086/8088 (et du 8087) : pas de 186, pas de
+  386 ; le programme tourne sur un PC d'origine.
+  Modele memoire (equivalent du modele "large" des compilateurs DOS) :
+    - une valeur I4 de l'IR occupe deux mots ; une reference est un
+      pointeur long segment:decalage de 32 bits (decalage dans le mot
+      bas), ce qui garde les tailles de l'IR ; null = 0:0 (le controle
+      de null teste le segment) ;
+    - chaque fonction a son propre segment de code (debut aligne sur
+      16 octets, IP = 0) : tous les appels sont longs (CALL FAR, RETF
+      n) ; une fonction fait au plus 64 Ko (CS9022) ;
+    - DS = segment des variables statiques et du runtime (64 Ko au
+      plus, CS9023), adressees directement ; SS:BP pour le cadre ; le
+      cadre a la meme disposition qu'en 32 bits ([BP+4] adresse de
+      retour longue, [BP+8] premier argument) ;
+    - pile : /stack, 64 Ko au plus ; chaque prologue verifie qu'il
+      reste 1 Ko de pile, sinon StackOverflowException ;
+    - tas : des paragraphes DOS, de la fin du programme a la fin de la
+      memoire conventionnelle (mot 2 du PSP) ; chaque objet commence a
+      un decalage 0 dans son segment et fait au plus 64 Ko (au-dela :
+      OutOfMemoryException "Objet trop grand pour MS-DOS") ; les
+      constantes (chaines...) sont des pointeurs normalises ;
+    - resultats : DX:AX (32 bits), DX:CX:BX:AX (64 bits), ST(0) ;
+      divisions de 32 bits par des routines du runtime (RT_UDIV32,
+      RT_SDIV32) ; 64 bits et multiplications controlees en C# dans
+      la bibliotheque (__Rt.Div8, UDiv8, MulOvf4...).
+  Virgule flottante : un coprocesseur 8087 (ou mieux) est exige. Le
+  programme ne le verifie que s'il contient des instructions x87 et
+  s'arrete alors avec un message clair s'il n'y en a pas. Une
+  emulation logicielle des double IEEE en code 8086 ecrit a la main
+  aurait ete longue, lente et lourde pour 640 Ko ; tout PC qui fait
+  tourner OS2-Zero (et sa machine virtuelle DOS) a un x87. Seules
+  les instructions du 8087 sont produites (FWAIT avant chacune,
+  FSTSW en memoire puis SAHF) : Sin, Cos, Tan, Atan, Atan2 et Exp,
+  que le 8087 ne sait pas calculer, sont ecrits en C# (__M87,
+  algorithmes de fdlibm, a 1 ou 2 ulp) ; Sqrt et Log utilisent FSQRT
+  et FYL2X. Le symbole ZCS_SOFTMATH fait employer ces versions C#
+  aussi sur les autres cibles (essais).
+  Ecrivain MZ (Partie 10) : un petit code de demarrage (sauver le
+  PSP, DS = ES = segment des statiques, mise a zero, tas, detection
+  du 8087, mot de controle) puis saut a l'entree ; relocations MZ
+  pour chaque mot de segment (65535 au plus) ; le programme sans son
+  tas doit tenir sous 576 Ko (CS9024). [DllImport] est refuse
+  (CS9021).
+  Primitives DOS (bibliotheque, #if ZCS_DOS, classe __Os) : int 21h
+  pour la console, les fichiers, les repertoires, la date et l'heure,
+  l'environnement, les arguments du PSP et le code de sortie (4Ch) ;
+  int 10h pour les couleurs et le curseur ; int 1Ah pour l'horloge ;
+  l'intrinseque __Rt.Intr appelle une interruption avec un bloc de
+  registres. Les iterateurs ont une pile de 16 Ko (64 Ko ailleurs).
   ============================================================ *)
 
 Program CSC;
@@ -6391,6 +6439,8 @@ Begin
   End;
   If M^.Entry = 0 Then M^.Entry := M^.Name;
   If M^.Dll = 0 Then M^.Dll := NameId('DOSCALLS');
+  If Opt.Platform = PL_DOS Then
+    ErrorAt(A^.Ln, A^.Cl, 9021, 'DllImport n''existe pas sous MS-DOS (cible /platform:dos) : ' + NameOf(M^.Dll) + '.' + NameOf(M^.Entry));
 End;
 
 Function IntrinsicId(M : PMember) : LongInt; Forward;
@@ -7087,8 +7137,8 @@ End;
 { IR : machine a pile. Les valeurs de la pile d'evaluation sont des     }
 { mots de 32 bits : I4 (un mot), I8 et R8 (deux mots, mot de poids      }
 { faible a l'adresse basse), structures (N octets, N multiple de 4).    }
-{ Le generateur 80386 (partie 9) traduit chaque operation ; un          }
-{ generateur 8086 (phase 2) traduira la meme liste.                     }
+{ Le generateur 80386 (partie 9) traduit chaque operation ; le         }
+{ generateur 8086 (partie 9 bis, /platform:dos) traduit la meme liste. }
 {                                                                      }
 {  Operation      A        B        C        D     effet               }
 {  IR_LINE        ligne                             (listage)           }
@@ -8113,7 +8163,12 @@ Begin
                 C.K := CK_INT; C.I := -A.I;
                 T := NumPromote(TA, TInt);
                 If (TA = TUInt) Then T := TLong;
-                If (N^.A^.K = NK_INT) Then T := IntLitType(C.I, N^.A^.Op);
+                If (N^.A^.K = NK_INT) Then
+                Begin
+                  T := IntLitType(C.I, N^.A^.Op);
+                  { -2147483648L, -3000000000 : long }
+                  If (C.I < 0) And (T = TULong) And (N^.A^.Op <> 1) And (N^.A^.Op <> 3) Then T := TLong;
+                End;
                 If (N^.A^.K = NK_INT) And (N^.A^.IV = Int64($8000000000000000)) Then T := TLong;
                 C.I := FitInt(C.I, T);
                 EvalConst := True;
@@ -14212,8 +14267,8 @@ Const
   INX_CMPI4 = 41; INX_CMPU4 = 42; INX_CMPI8 = 43; INX_CMPU8 = 44; INX_CMPR8 = 45;
   INX_CALLFN = 46; INX_HALT = 47; INX_RETADDR = 48; INX_POW = 49;
   INX_STRCHAR = 50; INX_ISNAN = 51; INX_FMOD = 52; INX_SETHEAP = 53; INX_STARTADDR = 54; INX_COSWITCH = 55;
-  INX_SCALER = 56; INX_SCALEX = 57;
-  INX_LAST = 57;
+  INX_SCALER = 56; INX_SCALEX = 57; INX_INTR86 = 58;
+  INX_LAST = 58;
 
   INX_NAMES : Array[1..INX_LAST] Of String[12] = (
     'Peek', 'Poke', 'PeekW', 'PokeW', 'PeekB', 'PokeB', 'AddrOf', 'ObjAt',
@@ -14223,7 +14278,7 @@ Const
     'BoxAny', 'UnboxAny', 'SizeOf', 'IsValueType', 'DoubleBits', 'BitsDouble',
     'MemSet', 'TypeHandle', 'TIOf', 'Hash8', 'CmpI4', 'CmpU4', 'CmpI8',
     'CmpU8', 'CmpR8', 'CallFn', 'Halt', 'RetAddr', 'Pow', 'StrChar', 'IsNaN',
-    'Fmod', 'SetHeap', 'StartupAddr', 'CoSwitch', 'ScaleRound', 'ScaleX');
+    'Fmod', 'SetHeap', 'StartupAddr', 'CoSwitch', 'ScaleRound', 'ScaleX', 'Intr');
 
 Function IntrinsicId(M : PMember) : LongInt;
 Var I : LongInt; S : String;
@@ -15275,7 +15330,9 @@ Const
 
   RT_ALLOC = 1; RT_THROW = 2; RT_IFLOOKUP = 3; RT_LMUL = 4; RT_LDIV = 5; RT_LREM = 6;
   RT_ULDIV = 7; RT_ULREM = 8; RT_D2L = 9; RT_D2UL = 10; RT_LMULOVF = 11;
-  RT_LAST = 11;
+  { 8086 (partie 9 bis) }
+  RT_UDIV32 = 12; RT_SDIV32 = 13; RT_STKOVF = 14; RT_INTR = 15;
+  RT_LAST = 15;
 
 Var
   RtFn : Array[1..RT_LAST] Of LongInt;
@@ -16925,6 +16982,1901 @@ Begin
   ListStr(S + Txt);
 End;
 
+{ ==================================================================== }
+{ Partie 9 bis - Generateur de code 8086 (cible DOS, MZ 16 bits)       }
+{ ==================================================================== }
+{ La meme IR que pour le 80386, traduite pour un 8086 en mode reel.    }
+{ Modele de memoire (voir l'en-tete, section 8) :                      }
+{  - une valeur de 32 bits de l'IR occupe deux mots sur la pile        }
+{    (poids faible a l'adresse basse) ; un pointeur est un pointeur    }
+{    long segment:deplacement range dans ces 32 bits (deplacement en   }
+{    poids faible) ; null = 0000:0000, seul le segment est controle ;  }
+{  - chaque fonction a son propre segment de code (debut aligne sur   }
+{    16, IP = 0) ; tous les appels sont longs (CALL FAR, RETF n) ;     }
+{  - DS designe toujours la zone a zero (variables statiques, au plus  }
+{    64 Ko) : une statique est lue par [deplacement] sans correction ; }
+{  - SS:BP les variables locales ; le cadre garde la disposition du    }
+{    80386 : [BP] et [BP+2] ancien BP, [BP+4] retour long, [BP+8]      }
+{    premier argument ;                                                }
+{  - le tas est fait de paragraphes : un objet commence en seg:0000 et }
+{    fait moins de 64 Ko (sinon OutOfMemoryException) ;                }
+{  - les donnees constantes (chaines, tables de types) sont designees  }
+{    par des pointeurs normalises (deplacement < 16) ;                 }
+{  - resultat d'une fonction : DX:AX (32 bits), DX:CX:BX:AX (64 bits); }
+{  - double : coprocesseur 8087 (ou mieux), instructions du 8087       }
+{    seulement, precedees de WAIT ; le programme verifie au demarrage  }
+{    la presence du coprocesseur s'il contient du calcul flottant.     }
+{ AX, BX, CX, DX, SI, DI et ES sont libres entre deux instructions IR. }
+{ ==================================================================== }
+
+Const
+  A_AX = 0; A_CX = 1; A_DX = 2; A_BX = 3; A_SP = 4; A_BP = 5; A_SI = 6; A_DI = 7;
+  A_AH = 4;
+  SG_ES = 0; SG_CS = 1; SG_SS = 2; SG_DS = 3;
+  BA_SI = 4; BA_DI = 5; BA_BP = 6; BA_BX = 7; BA_ABS = 8;
+  { corrections d'un seul mot : partie basse (deplacement) ou haute (segment) }
+  FXW_LO = 32; FXW_HI = 64;
+  STACK_MARGIN86 = 1024;
+
+Var
+  FpSWB, FpCW1B, FpCW2B, FpTmpB, CallScrB : LongInt;
+  Fpu86 : Boolean;
+
+Procedure BufPutW(Var B : TBuf; Ofs, V : LongInt);
+Begin
+  B.P^[Ofs] := V And $FF;
+  B.P^[Ofs + 1] := (V Shr 8) And $FF;
+End;
+
+Function BufGetW(Var B : TBuf; Ofs : LongInt) : LongInt;
+Begin
+  BufGetW := B.P^[Ofs] Or (B.P^[Ofs + 1] Shl 8);
+End;
+
+{ ---------------- adressage 16 bits ---------------- }
+
+Procedure SegPfx(Sg, Ba : LongInt);
+Var Df : LongInt;
+Begin
+  If Ba = BA_BP Then Df := SG_SS Else Df := SG_DS;
+  If Sg <> Df Then CB($26 + 8 * Sg);
+End;
+
+Procedure MRM(Reg, Ba, D : LongInt);
+Begin
+  If Ba = BA_ABS Then Begin CB((Reg Shl 3) Or 6); CW(D And $FFFF); End
+  Else If (D = 0) And (Ba <> BA_BP) Then CB((Reg Shl 3) Or Ba)
+  Else If (D >= -128) And (D <= 127) Then Begin CB($40 Or (Reg Shl 3) Or Ba); CB(D And $FF); End
+  Else Begin CB($80 Or (Reg Shl 3) Or Ba); CW(D And $FFFF); End;
+End;
+
+Procedure OpX(Opc, Reg, Sg, Ba, D : LongInt);
+Begin
+  SegPfx(Sg, Ba);
+  CB(Opc);
+  MRM(Reg, Ba, D);
+End;
+
+{ operande sur la pile d'evaluation (SI = SP) }
+Procedure OpS(Opc, Reg, D : LongInt); Begin OpX(Opc, Reg, SG_SS, BA_SI, D); End;
+{ operande dans la zone a zero (DS:[deplacement]) }
+Procedure OpZ(Opc, Reg, D : LongInt); Begin OpX(Opc, Reg, SG_DS, BA_ABS, D); End;
+
+Procedure RR(Opc, Dst, Src : LongInt);
+Begin
+  CB(Opc);
+  CB($C0 Or (Src Shl 3) Or Dst);
+End;
+
+Procedure Mov16(D, S : LongInt); Begin If D <> S Then RR($89, D, S); End;
+{ ALU : 0 ADD 1 OR 2 ADC 3 SBB 4 AND 5 SUB 6 XOR 7 CMP }
+Procedure Alu16(N, D, S : LongInt); Begin RR(N * 8 + 1, D, S); End;
+Procedure Xor0(R : LongInt); Begin RR($31, R, R); End;
+Procedure Test16(A, B : LongInt); Begin RR($85, A, B); End;
+
+Procedure AluI16(N, R, V : LongInt);
+Begin
+  V := V And $FFFF;
+  If V >= $8000 Then V := V - $10000;
+  If (V >= -128) And (V <= 127) Then Begin CB($83); CB($C0 Or (N Shl 3) Or R); CB(V And $FF); End
+  Else Begin CB($81); CB($C0 Or (N Shl 3) Or R); CW(V And $FFFF); End;
+End;
+
+Procedure AluMI16(N, Sg, Ba, D, V : LongInt);
+Begin
+  V := V And $FFFF;
+  If V >= $8000 Then V := V - $10000;
+  If (V >= -128) And (V <= 127) Then Begin OpX($83, N, Sg, Ba, D); CB(V And $FF); End
+  Else Begin OpX($81, N, Sg, Ba, D); CW(V And $FFFF); End;
+End;
+
+Procedure MovI16(R, V : LongInt); Begin CB($B8 + R); CW(V And $FFFF); End;
+Procedure Psh(R : LongInt); Begin CB($50 + R); End;
+Procedure Pp(R : LongInt); Begin CB($58 + R); End;
+Procedure PshM(Sg, Ba, D : LongInt); Begin OpX($FF, 6, Sg, Ba, D); End;
+Procedure PpM(Sg, Ba, D : LongInt); Begin OpX($8F, 0, Sg, Ba, D); End;
+Procedure SpSi; Begin CB($89); CB($E6); End;
+Procedure SpDi; Begin CB($89); CB($E7); End;
+Procedure AddSp(N : LongInt); Begin If N <> 0 Then AluI16(0, A_SP, N); End;
+Procedure SubSp(N : LongInt); Begin If N <> 0 Then AluI16(5, A_SP, N); End;
+{ lea sp, [si+N] : ne change pas les indicateurs }
+Procedure LeaSpSi(N : LongInt); Begin CB($8D); MRM(A_SP, BA_SI, N); End;
+Procedure Lea16(R, Ba, D : LongInt);
+Begin
+  If Ba = BA_ABS Then MovI16(R, D)
+  Else Begin CB($8D); MRM(R, Ba, D); End;
+End;
+{ mov ax, registre de segment }
+Procedure MovRSeg(R, S : LongInt); Begin CB($8C); CB($C0 Or (S Shl 3) Or R); End;
+Procedure MovSegR(S, R : LongInt); Begin CB($8E); CB($C0 Or (S Shl 3) Or R); End;
+Procedure Push32(Lo, Hi : LongInt); Begin Psh(Hi); Psh(Lo); End;
+Procedure Pop32(Lo, Hi : LongInt); Begin Pp(Lo); Pp(Hi); End;
+Procedure Shl1(R : LongInt); Begin CB($D1); CB($E0 + R); End;
+{ rol r,1 ; sbb r,r : extension du signe de r dans r }
+Procedure SignW(R : LongInt); Begin CB($D1); CB($C0 + R); RR($19, R, R); End;
+{ neg (hi:lo) }
+Procedure Neg32(Lo, Hi : LongInt);
+Begin
+  CB($F7); CB($D8 + Hi);
+  CB($F7); CB($D8 + Lo);
+  AluI16(3, Hi, 0);
+End;
+
+Procedure PushI32(V : LongInt);
+Var Lo, Hi : LongInt;
+Begin
+  Lo := V And $FFFF;
+  Hi := (V Shr 16) And $FFFF;
+  MovI16(A_AX, Hi);
+  Psh(A_AX);
+  If Lo <> Hi Then MovI16(A_AX, Lo);
+  Psh(A_AX);
+End;
+
+{ ---------------- coprocesseur (8087 : WAIT avant chaque instruction) ---------------- }
+
+Procedure FOpM(Opc, N, Sg, Ba, D : LongInt);
+Begin
+  Fpu86 := True;
+  CB($9B);
+  OpX(Opc, N, Sg, Ba, D);
+End;
+
+Procedure FOpR(B1, B2 : LongInt);
+Begin
+  Fpu86 := True;
+  CB($9B); CB(B1); CB(B2);
+End;
+
+Procedure FWt; Begin CB($9B); End;
+
+{ mot d'etat -> indicateurs (C0 -> CF, C2 -> PF, C3 -> ZF) ; AX modifie }
+Procedure FStsw;
+Begin
+  FOpM($DD, 7, SG_DS, BA_ABS, FpSWB);
+  FWt;
+End;
+
+Procedure FSahf;
+Begin
+  OpZ($8A, A_AH, FpSWB + 1);
+  CB($9E);
+End;
+
+{ ---------------- corrections, appels ---------------- }
+
+Procedure FixW(Kind, Target : LongInt);
+Begin
+  AddFix(False, CodeB.Len, Kind, Target);
+  CW(0);
+End;
+
+{ empile un pointeur long corrige a l'edition des liens }
+Procedure PushFar(Kind, Target : LongInt);
+Begin
+  CB($B8 + A_AX); FixW(FXW_HI + Kind, Target); Psh(A_AX);
+  CB($B8 + A_AX); FixW(FXW_LO + Kind, Target); Psh(A_AX);
+End;
+
+{ es:[bx] = table virtuelle du type T }
+Procedure VtStore(T : LongInt);
+Begin
+  OpX($C7, 0, SG_ES, BA_BX, 0); FixW(FXW_LO + FX_VT, T);
+  OpX($C7, 0, SG_ES, BA_BX, 2); FixW(FXW_HI + FX_VT, T);
+End;
+
+Procedure CallFar(F : LongInt);
+Begin
+  CB($9A);
+  AddFix(False, CodeB.Len, FX_FUNC, F);
+  CD(0);
+End;
+
+Procedure CallRt86(Id : LongInt); Begin CallFar(RtFunc(Id)); End;
+Procedure CallLib86(Const Nm : String); Begin CallFar(FuncFor(FindRtMethod(Nm), 0, Nil)); End;
+
+Procedure ThrowIfNot86(CC : LongInt; Const Nm : String);
+Begin
+  CB($70 + CC); CB(5);
+  CallLib86(Nm);
+End;
+
+{ pointeur nul : seul le segment est examine }
+Procedure NullChkSeg(R : LongInt);
+Begin
+  Test16(R, R);
+  ThrowIfNot86(X_NE, 'ThrowNull');
+End;
+
+Procedure NullChkES;
+Begin
+  MovRSeg(A_AX, SG_ES);
+  NullChkSeg(A_AX);
+End;
+
+Procedure PushResult86(VK : LongInt);
+Begin
+  Case VK Of
+    VK_I4 : Push32(A_AX, A_DX);
+    VK_I8, VK_R8 : Begin Psh(A_DX); Psh(A_CX); Psh(A_BX); Psh(A_AX); End;
+  End;
+End;
+
+{ ---------------- etiquettes (deplacements de 16 bits) ---------------- }
+
+Procedure JPatAdd(P, L : LongInt);
+Begin
+  If JPatCnt + 2 > JPatCap Then Grow(Pointer(JPat), JPatCap, JPatCnt + 2, 4);
+  JPat^[JPatCnt] := P;
+  JPat^[JPatCnt + 1] := L;
+  Inc(JPatCnt, 2);
+End;
+
+Procedure LabRef16(L : LongInt); Begin JPatAdd(CodeB.Len Or $20000000, L); CW(0); End;
+{ deplacement de l'etiquette depuis le debut de la fonction (IP) }
+Procedure LabOfs16(L : LongInt); Begin JPatAdd(CodeB.Len Or $40000000, L); CW(0); End;
+Procedure Jmp86(L : LongInt); Begin CB($E9); LabRef16(L); End;
+Procedure Jcc86(CC, L : LongInt); Begin CB($70 + (CC Xor 1)); CB(3); Jmp86(L); End;
+
+Procedure ResolveLabels86;
+Var I, P, L, Q : LongInt;
+Begin
+  I := 0;
+  While I < JPatCnt Do
+  Begin
+    P := JPat^[I]; L := JPat^[I + 1];
+    Q := P And $0FFFFFFF;
+    If (L >= LabCap) Or (LabPos^[L] < 0) Then
+      Fatal('etiquette ' + IStr(L) + ' non definie dans ' + Fn^[CurFn]^.Name);
+    If P And $40000000 <> 0 Then BufPutW(CodeB, Q, LabPos^[L] - CurFnStart)
+    Else BufPutW(CodeB, Q, LabPos^[L] - (Q + 2));
+    Inc(I, 2);
+  End;
+  JPatCnt := 0;
+End;
+
+{ ---------------- copies, chargements, rangements ---------------- }
+
+Function SegOfBase(Ba : LongInt) : LongInt;
+Begin
+  If Ba = BA_BP Then SegOfBase := SG_SS Else SegOfBase := SG_DS;
+End;
+
+{ copie N octets de Ss:[Sb+Sd] vers Ds_:[Db+Dd] (AX, CX, DX, SI, DI modifies) }
+Procedure Copy86(SSg, SBa, SD, DSg, DBa, DD, N : LongInt);
+Var I : LongInt;
+Begin
+  If N <= 64 Then
+  Begin
+    I := 0;
+    While I + 2 <= N Do
+    Begin
+      OpX($8B, A_AX, SSg, SBa, SD + I);
+      OpX($89, A_AX, DSg, DBa, DD + I);
+      Inc(I, 2);
+    End;
+    If I < N Then
+    Begin
+      OpX($8A, A_AX, SSg, SBa, SD + I);
+      OpX($88, A_AX, DSg, DBa, DD + I);
+    End;
+    Exit;
+  End;
+  Lea16(A_DI, DBa, DD);
+  Lea16(A_SI, SBa, SD);
+  MovRSeg(A_AX, SSg);
+  MovRSeg(A_DX, DSg);
+  CB($1E);                         { push ds }
+  MovSegR(SG_DS, A_AX);
+  MovSegR(SG_ES, A_DX);
+  MovI16(A_CX, N Shr 1);
+  CB($F3); CB($A5);                { rep movsw }
+  If N And 1 <> 0 Then CB($A4);
+  CB($1F);                         { pop ds }
+End;
+
+Function Round4_86(N : LongInt) : LongInt;
+Begin
+  Round4_86 := (N + 3) And Not 3;
+End;
+
+{ empile la valeur de Sg:[Ba+D] }
+Procedure LoadMem86(Sg, Ba, D, Mem, Size : LongInt);
+Begin
+  Case Mem Of
+    M_I1 : Begin OpX($8A, A_AX, Sg, Ba, D); CB($98); CB($99); Push32(A_AX, A_DX); End;
+    M_U1 : Begin OpX($8A, A_AX, Sg, Ba, D); CB($30); CB($E4); Xor0(A_DX); Push32(A_AX, A_DX); End;
+    M_I2 : Begin OpX($8B, A_AX, Sg, Ba, D); CB($99); Push32(A_AX, A_DX); End;
+    M_U2 : Begin OpX($8B, A_AX, Sg, Ba, D); Xor0(A_DX); Push32(A_AX, A_DX); End;
+    M_I8, M_R8 :
+      Begin
+        PshM(Sg, Ba, D + 6); PshM(Sg, Ba, D + 4);
+        PshM(Sg, Ba, D + 2); PshM(Sg, Ba, D);
+      End;
+    M_R4 :
+      Begin
+        FOpM($D9, 0, Sg, Ba, D);
+        SubSp(8);
+        SpDi;
+        FOpM($DD, 3, SG_SS, BA_DI, 0);
+        FWt;
+      End;
+    M_ST :
+      Begin
+        SubSp(Round4_86(Size));
+        SpDi;
+        Copy86(Sg, Ba, D, SG_SS, BA_DI, 0, Size);
+      End;
+  Else
+    PshM(Sg, Ba, D + 2); PshM(Sg, Ba, D);
+  End;
+End;
+
+{ depile une valeur vers Sg:[Ba+D] (Ba different de SI) }
+Procedure StoreMem86(Sg, Ba, D, Mem, Size : LongInt);
+Begin
+  Case Mem Of
+    M_I1, M_U1 : Begin Pop32(A_AX, A_DX); OpX($88, A_AX, Sg, Ba, D); End;
+    M_I2, M_U2 : Begin Pop32(A_AX, A_DX); OpX($89, A_AX, Sg, Ba, D); End;
+    M_I8, M_R8 :
+      Begin
+        PpM(Sg, Ba, D); PpM(Sg, Ba, D + 2);
+        PpM(Sg, Ba, D + 4); PpM(Sg, Ba, D + 6);
+      End;
+    M_R4 :
+      Begin
+        SpSi;
+        FOpM($DD, 0, SG_SS, BA_SI, 0);
+        AddSp(8);
+        FOpM($D9, 3, Sg, Ba, D);
+        FWt;
+      End;
+    M_ST :
+      Begin
+        SpSi;
+        Copy86(SG_SS, BA_SI, 0, Sg, Ba, D, Size);
+        AddSp(Round4_86(Size));
+      End;
+  Else
+    PpM(Sg, Ba, D); PpM(Sg, Ba, D + 2);
+  End;
+End;
+
+{ ---------------- comparaisons ---------------- }
+
+Procedure CmpJump86(CC, Kind, L, NanJump : LongInt);
+Var Lend : LongInt; Sg : Boolean;
+Begin
+  Sg := (Kind = OK_I4) Or (Kind = OK_I8);
+  Case Kind Of
+    OK_I8, OK_U8 :
+      Begin
+        Pp(A_AX); Pp(A_BX); Pp(A_CX); Pp(A_DX);     { b }
+        SpSi;                                       { a en ss:[si] }
+        If (CC = CC_EQ) Or (CC = CC_NE) Then
+        Begin
+          OpS($33, A_AX, 0); OpS($33, A_BX, 2); OpS($33, A_CX, 4); OpS($33, A_DX, 6);
+          Alu16(1, A_AX, A_BX); Alu16(1, A_AX, A_CX); Alu16(1, A_AX, A_DX);
+          LeaSpSi(8);
+          If CC = CC_EQ Then Jcc86(X_E, L) Else Jcc86(X_NE, L);
+        End
+        Else If (CC = CC_LT) Or (CC = CC_GE) Then
+        Begin
+          { a - b }
+          OpS($29, A_AX, 0); OpS($19, A_BX, 2); OpS($19, A_CX, 4); OpS($19, A_DX, 6);
+          LeaSpSi(8);
+          If CC = CC_LT Then Begin If Sg Then Jcc86(X_L, L) Else Jcc86(X_B, L); End
+          Else Begin If Sg Then Jcc86(X_GE, L) Else Jcc86(X_AE, L); End;
+        End
+        Else
+        Begin
+          { b - a }
+          OpS($2B, A_AX, 0); OpS($1B, A_BX, 2); OpS($1B, A_CX, 4); OpS($1B, A_DX, 6);
+          LeaSpSi(8);
+          If CC = CC_GT Then Begin If Sg Then Jcc86(X_L, L) Else Jcc86(X_B, L); End
+          Else Begin If Sg Then Jcc86(X_GE, L) Else Jcc86(X_AE, L); End;
+        End;
+      End;
+    OK_R8 :
+      Begin
+        SpSi;
+        FOpM($DD, 0, SG_SS, BA_SI, 0);       { b }
+        FOpM($DD, 0, SG_SS, BA_SI, 8);       { a }
+        FOpR($DE, $D9);                      { fcompp : a ? b }
+        FStsw;
+        AddSp(16);
+        FSahf;
+        Lend := NewLabel;
+        If NanJump <> 0 Then Jcc86(X_P, L) Else Jcc86(X_P, Lend);
+        Jcc86(XccOf(CC, False), L);
+        LabDef(Lend);
+      End;
+  Else
+    Pop32(A_CX, A_BX);       { b }
+    Pop32(A_AX, A_DX);       { a }
+    If (CC = CC_EQ) Or (CC = CC_NE) Then
+    Begin
+      Alu16(6, A_AX, A_CX); Alu16(6, A_DX, A_BX); Alu16(1, A_AX, A_DX);
+      If CC = CC_EQ Then Jcc86(X_E, L) Else Jcc86(X_NE, L);
+    End
+    Else If (CC = CC_LT) Or (CC = CC_GE) Then
+    Begin
+      Alu16(5, A_AX, A_CX); Alu16(3, A_DX, A_BX);
+      If CC = CC_LT Then Begin If Sg Then Jcc86(X_L, L) Else Jcc86(X_B, L); End
+      Else Begin If Sg Then Jcc86(X_GE, L) Else Jcc86(X_AE, L); End;
+    End
+    Else
+    Begin
+      Alu16(5, A_CX, A_AX); Alu16(3, A_BX, A_DX);
+      If CC = CC_GT Then Begin If Sg Then Jcc86(X_L, L) Else Jcc86(X_B, L); End
+      Else Begin If Sg Then Jcc86(X_GE, L) Else Jcc86(X_AE, L); End;
+    End;
+  End;
+End;
+
+Procedure Push01(L1 : LongInt);
+Var L2 : LongInt;
+Begin
+  L2 := NewLabel;
+  MovI16(A_AX, 0); Psh(A_AX); Psh(A_AX);
+  Jmp86(L2);
+  LabDef(L1);
+  MovI16(A_AX, 0); Psh(A_AX); MovI16(A_AX, 1); Psh(A_AX);
+  LabDef(L2);
+End;
+
+Procedure CmpValue86(CC, Kind : LongInt);
+Var L1 : LongInt;
+Begin
+  L1 := NewLabel;
+  CmpJump86(CC, Kind, L1, Ord(CC = CC_NE));
+  Push01(L1);
+End;
+
+{ ---------------- arithmetique ---------------- }
+
+{ decalage de DX:AX de CX positions (0..31) }
+Procedure Shift32(Op, Kind : LongInt);
+Var L0, P : LongInt;
+Begin
+  AluI16(4, A_CX, 31);
+  P := CodeB.Len;
+  CB($E3); CB(0);                    { jcxz fin }
+  L0 := CodeB.Len;
+  If Op = BO_SHL Then Begin CB($D1); CB($E0); CB($D1); CB($D2); End      { shl ax,1 ; rcl dx,1 }
+  Else If Kind = OK_I4 Then Begin CB($D1); CB($FA); CB($D1); CB($D8); End  { sar dx,1 ; rcr ax,1 }
+  Else Begin CB($D1); CB($EA); CB($D1); CB($D8); End;                     { shr dx,1 ; rcr ax,1 }
+  CB($E2); CB((L0 - (CodeB.Len + 1)) And $FF);   { loop }
+  CodeB.P^[P + 1] := CodeB.Len - (P + 2);
+End;
+
+Procedure GenBin86(Op, Kind, Checked : LongInt);
+Var L0, P : LongInt;
+Begin
+  Case Kind Of
+    OK_I4, OK_U4 :
+      Begin
+        If (Op = BO_MUL) And (Checked <> 0) Then
+        Begin
+          If Kind = OK_I4 Then CallLib86('MulOvf4') Else CallLib86('MulOvfU4');
+          Push32(A_AX, A_DX);
+          Exit;
+        End;
+        Pop32(A_CX, A_BX);     { b }
+        Pop32(A_AX, A_DX);     { a }
+        Case Op Of
+          BO_ADD, BO_SUB :
+            Begin
+              If Op = BO_ADD Then Begin Alu16(0, A_AX, A_CX); Alu16(2, A_DX, A_BX); End
+              Else Begin Alu16(5, A_AX, A_CX); Alu16(3, A_DX, A_BX); End;
+              If Checked <> 0 Then
+                If Kind = OK_I4 Then ThrowIfNot86(X_NO, 'ThrowOverflow') Else ThrowIfNot86(X_AE, 'ThrowOverflow');
+            End;
+          BO_MUL :
+            Begin
+              Mov16(A_SI, A_AX);
+              Mov16(A_AX, A_DX);
+              CB($F7); CB($E1);           { mul cx : a.hi * b.lo }
+              Mov16(A_DI, A_AX);
+              Mov16(A_AX, A_SI);
+              CB($F7); CB($E3);           { mul bx : a.lo * b.hi }
+              Alu16(0, A_DI, A_AX);
+              Mov16(A_AX, A_SI);
+              CB($F7); CB($E1);           { mul cx : a.lo * b.lo }
+              Alu16(0, A_DX, A_DI);
+            End;
+          BO_DIV, BO_REM :
+            Begin
+              If Kind = OK_I4 Then CallRt86(RT_SDIV32) Else CallRt86(RT_UDIV32);
+              If Op = BO_REM Then Begin Mov16(A_AX, A_CX); Mov16(A_DX, A_BX); End;
+            End;
+          BO_AND : Begin Alu16(4, A_AX, A_CX); Alu16(4, A_DX, A_BX); End;
+          BO_OR : Begin Alu16(1, A_AX, A_CX); Alu16(1, A_DX, A_BX); End;
+          BO_XOR : Begin Alu16(6, A_AX, A_CX); Alu16(6, A_DX, A_BX); End;
+          BO_SHL, BO_SHR : Shift32(Op, Kind);
+        End;
+        Push32(A_AX, A_DX);
+      End;
+    OK_I8, OK_U8 :
+      Begin
+        Case Op Of
+          BO_ADD, BO_SUB, BO_AND, BO_OR, BO_XOR :
+            Begin
+              Pp(A_AX); Pp(A_BX); Pp(A_CX); Pp(A_DX);
+              SpSi;
+              Case Op Of
+                BO_ADD : Begin OpS($01, A_AX, 0); OpS($11, A_BX, 2); OpS($11, A_CX, 4); OpS($11, A_DX, 6); End;
+                BO_SUB : Begin OpS($29, A_AX, 0); OpS($19, A_BX, 2); OpS($19, A_CX, 4); OpS($19, A_DX, 6); End;
+                BO_AND : Begin OpS($21, A_AX, 0); OpS($21, A_BX, 2); OpS($21, A_CX, 4); OpS($21, A_DX, 6); End;
+                BO_OR : Begin OpS($09, A_AX, 0); OpS($09, A_BX, 2); OpS($09, A_CX, 4); OpS($09, A_DX, 6); End;
+                BO_XOR : Begin OpS($31, A_AX, 0); OpS($31, A_BX, 2); OpS($31, A_CX, 4); OpS($31, A_DX, 6); End;
+              End;
+              If (Checked <> 0) And (Op In [BO_ADD, BO_SUB]) Then
+                If Kind = OK_I8 Then ThrowIfNot86(X_NO, 'ThrowOverflow') Else ThrowIfNot86(X_AE, 'ThrowOverflow');
+            End;
+          BO_MUL, BO_DIV, BO_REM :
+            Begin
+              Case Op Of
+                BO_MUL : If Checked <> 0 Then CallLib86('MulOvf8') Else CallRt86(RT_LMUL);
+                BO_DIV : If Kind = OK_I8 Then CallLib86('Div8') Else CallLib86('UDiv8');
+              Else If Kind = OK_I8 Then CallLib86('Rem8') Else CallLib86('URem8');
+              End;
+              PushResult86(VK_I8);
+            End;
+          BO_SHL, BO_SHR :
+            Begin
+              Pop32(A_CX, A_AX);
+              AluI16(4, A_CX, 63);
+              P := CodeB.Len;
+              CB($E3); CB(0);                  { jcxz fin }
+              SpSi;
+              L0 := CodeB.Len;
+              If Op = BO_SHL Then
+              Begin
+                OpS($D1, 4, 0); OpS($D1, 2, 2); OpS($D1, 2, 4); OpS($D1, 2, 6);
+              End
+              Else
+              Begin
+                If Kind = OK_I8 Then OpS($D1, 7, 6) Else OpS($D1, 5, 6);
+                OpS($D1, 3, 4); OpS($D1, 3, 2); OpS($D1, 3, 0);
+              End;
+              CB($E2); CB((L0 - (CodeB.Len + 1)) And $FF);
+              CodeB.P^[P + 1] := CodeB.Len - (P + 2);
+            End;
+        End;
+      End;
+    OK_R8 :
+      Begin
+        Case Op Of
+          BO_ADD, BO_SUB, BO_MUL, BO_DIV :
+            Begin
+              SpSi;
+              FOpM($DD, 0, SG_SS, BA_SI, 8);
+              Case Op Of
+                BO_ADD : FOpM($DC, 0, SG_SS, BA_SI, 0);
+                BO_SUB : FOpM($DC, 4, SG_SS, BA_SI, 0);
+                BO_MUL : FOpM($DC, 1, SG_SS, BA_SI, 0);
+                BO_DIV : FOpM($DC, 6, SG_SS, BA_SI, 0);
+              End;
+              FOpM($DD, 3, SG_SS, BA_SI, 8);
+              FWt;
+              AddSp(8);
+            End;
+          BO_REM :
+            Begin
+              SpSi;
+              FOpM($DD, 0, SG_SS, BA_SI, 0);
+              FOpM($DD, 0, SG_SS, BA_SI, 8);
+              L0 := CodeB.Len;
+              FOpR($D9, $F8);                  { fprem }
+              FStsw;
+              FSahf;
+              CB($7A); CB((L0 - (CodeB.Len + 1)) And $FF);   { jp }
+              FOpR($DD, $D9);                  { fstp st1 }
+              FOpM($DD, 3, SG_SS, BA_SI, 8);
+              FWt;
+              AddSp(8);
+            End;
+        End;
+      End;
+  End;
+End;
+
+Procedure GenUn86(Op, Kind, Checked : LongInt);
+Begin
+  Case Kind Of
+    OK_I4, OK_U4 :
+      If Op = UO_NEG Then
+      Begin
+        Pop32(A_AX, A_DX);
+        If Checked <> 0 Then
+        Begin
+          AluI16(7, A_DX, $8000);
+          CB($75); CB(9);                   { jne ok }
+          Test16(A_AX, A_AX);               { 2 }
+          ThrowIfNot86(X_NE, 'ThrowOverflow');   { 7 }
+        End;
+        Neg32(A_AX, A_DX);
+        Push32(A_AX, A_DX);
+      End
+      Else
+      Begin
+        SpSi;
+        OpS($F7, 2, 0); OpS($F7, 2, 2);
+      End;
+    OK_I8, OK_U8 :
+      If Op = UO_NEG Then
+      Begin
+        SpSi;
+        Xor0(A_AX); Xor0(A_BX); Xor0(A_CX); Xor0(A_DX);
+        OpS($2B, A_AX, 0); OpS($1B, A_BX, 2); OpS($1B, A_CX, 4); OpS($1B, A_DX, 6);
+        OpS($89, A_AX, 0); OpS($89, A_BX, 2); OpS($89, A_CX, 4); OpS($89, A_DX, 6);
+      End
+      Else
+      Begin
+        SpSi;
+        OpS($F7, 2, 0); OpS($F7, 2, 2); OpS($F7, 2, 4); OpS($F7, 2, 6);
+      End;
+    OK_R8 :
+      If Op = UO_NEG Then Begin SpSi; OpS($80, 6, 7); CB($80); End;
+  End;
+End;
+
+{ ---------------- conversions ---------------- }
+
+{ DX:AX ramene au type Dst }
+Procedure Narrow86(Dst : LongInt; Checked, SrcSigned : Boolean);
+Var Lo, Hi : LongInt;
+Begin
+  If Checked Then
+  Begin
+    Lo := 0; Hi := 0;
+    Case Dst Of
+      C_I1 : Begin Lo := -128; Hi := 127; End;
+      C_U1 : Begin Lo := 0; Hi := 255; End;
+      C_I2 : Begin Lo := -32768; Hi := 32767; End;
+      C_U2 : Begin Lo := 0; Hi := 65535; End;
+    End;
+    If Dst In [C_I1, C_U1, C_I2, C_U2] Then
+    Begin
+      If SrcSigned Then
+      Begin
+        Mov16(A_CX, A_AX); Mov16(A_BX, A_DX);
+        AluI16(5, A_CX, Lo And $FFFF); AluI16(3, A_BX, (Lo Shr 16) And $FFFF);
+        ThrowIfNot86(X_GE, 'ThrowOverflow');
+        MovI16(A_CX, Hi And $FFFF); MovI16(A_BX, 0);
+        Alu16(5, A_CX, A_AX); Alu16(3, A_BX, A_DX);
+        ThrowIfNot86(X_GE, 'ThrowOverflow');
+      End
+      Else
+      Begin
+        MovI16(A_CX, Hi And $FFFF); MovI16(A_BX, 0);
+        Alu16(5, A_CX, A_AX); Alu16(3, A_BX, A_DX);
+        ThrowIfNot86(X_AE, 'ThrowOverflow');
+      End;
+    End
+    Else If ((Dst = C_U4) And SrcSigned) Or ((Dst = C_I4) And Not SrcSigned) Then
+    Begin
+      Test16(A_DX, A_DX); ThrowIfNot86(X_NS, 'ThrowOverflow');
+    End;
+  End;
+  Case Dst Of
+    C_I1 : Begin CB($98); CB($99); End;
+    C_U1 : Begin CB($30); CB($E4); Xor0(A_DX); End;
+    C_I2 : CB($99);
+    C_U2 : Xor0(A_DX);
+  End;
+End;
+
+Procedure FCmpConst(K, Fl : LongInt);
+Begin
+  { compare st0 a la constante (float) K, depile st0 ; indicateurs }
+  PushI32(K);
+  SpDi;
+  FOpM($D8, 3, SG_SS, BA_DI, 0);       { fcomp dword }
+  FStsw;
+  AddSp(4);
+  FSahf;
+End;
+
+{ double au sommet -> AX,BX,CX,DX (64 bits tronque), pile nettoyee }
+Procedure R8ToI8_86(Dst : LongInt; Checked : Boolean);
+Begin
+  If Checked Then
+  Begin
+    SpSi; FOpM($DD, 0, SG_SS, BA_SI, 0);
+    If Dst = C_U8 Then FCmpConst(LongInt($5F800000), 0) Else FCmpConst(LongInt($5F000000), 0);
+    ThrowIfNot86(X_B, 'ThrowOverflow');
+    SpSi; FOpM($DD, 0, SG_SS, BA_SI, 0);
+    If Dst = C_U8 Then
+    Begin
+      FCmpConst(LongInt($BF800000), 0);
+      ThrowIfNot86(X_A, 'ThrowOverflow');
+    End
+    Else
+    Begin
+      FCmpConst(LongInt($DF000000), 0);
+      ThrowIfNot86(X_AE, 'ThrowOverflow');
+    End;
+  End;
+  If Dst = C_U8 Then CallRt86(RT_D2UL) Else CallRt86(RT_D2L);
+  AddSp(8);
+End;
+
+Procedure RoundR4_86;
+Begin
+  SpSi;
+  FOpM($DD, 0, SG_SS, BA_SI, 0);
+  FOpM($D9, 3, SG_SS, BA_SI, 0);
+  FOpM($D9, 0, SG_SS, BA_SI, 0);
+  FOpM($DD, 3, SG_SS, BA_SI, 0);
+  FWt;
+End;
+
+Procedure GenConv86(Src, Dst, Checked : LongInt);
+Var Ck : Boolean; L : LongInt;
+Begin
+  Ck := Checked <> 0;
+  If Src = Dst Then Exit;
+  If CIsR(Src) Then
+  Begin
+    If Dst = C_R4 Then Begin RoundR4_86; Exit; End;
+    If Dst = C_R8 Then Exit;
+    If CIs64(Dst) Then
+    Begin
+      R8ToI8_86(Dst, Ck);
+      PushResult86(VK_I8);
+      Exit;
+    End;
+    R8ToI8_86(C_I8, Ck);
+    If Ck Then
+    Begin
+      If Dst In [C_U1, C_U2, C_U4] Then
+      Begin
+        Mov16(A_SI, A_CX); Alu16(1, A_SI, A_DX);
+        ThrowIfNot86(X_E, 'ThrowOverflow');
+      End
+      Else
+      Begin
+        Mov16(A_SI, A_BX); SignW(A_SI);
+        Alu16(7, A_CX, A_SI); ThrowIfNot86(X_E, 'ThrowOverflow');
+        Alu16(7, A_DX, A_SI); ThrowIfNot86(X_E, 'ThrowOverflow');
+      End;
+    End;
+    Mov16(A_DX, A_BX);
+    Narrow86(Dst, Ck, Dst In [C_I1, C_I2, C_I4]);
+    Push32(A_AX, A_DX);
+    Exit;
+  End;
+  If CIsR(Dst) Then
+  Begin
+    If CIs64(Src) Then
+    Begin
+      SpSi;
+      FOpM($DF, 5, SG_SS, BA_SI, 0);           { fild qword }
+      If Src = C_U8 Then
+      Begin
+        L := NewLabel;
+        OpS($F6, 0, 7); CB($80);              { test byte ss:[si+7], 80h }
+        Jcc86(X_E, L);
+        PushI32(LongInt($5F800000));
+        SpDi;
+        FOpM($D8, 0, SG_SS, BA_DI, 0);         { fadd dword }
+        AddSp(4);
+        LabDef(L);
+      End;
+      SpSi;
+      FOpM($DD, 3, SG_SS, BA_SI, 0);
+      FWt;
+    End
+    Else
+    Begin
+      If CIsSigned(Src) Then
+      Begin
+        SpSi;
+        FOpM($DB, 0, SG_SS, BA_SI, 0);         { fild dword }
+        SubSp(4);
+      End
+      Else
+      Begin
+        Pop32(A_AX, A_DX); Xor0(A_CX);
+        Psh(A_CX); Psh(A_CX); Push32(A_AX, A_DX);
+        SpSi;
+        FOpM($DF, 5, SG_SS, BA_SI, 0);
+      End;
+      SpSi;
+      FOpM($DD, 3, SG_SS, BA_SI, 0);
+      FWt;
+    End;
+    If Dst = C_R4 Then RoundR4_86;
+    Exit;
+  End;
+  If CIs64(Src) And CIs64(Dst) Then
+  Begin
+    If Ck Then
+    Begin
+      SpSi; OpS($F7, 0, 6); CW($8000);          { test word ss:[si+6], 8000h }
+      ThrowIfNot86(X_E, 'ThrowOverflow');
+    End;
+    Exit;
+  End;
+  If CIs64(Src) Then
+  Begin
+    Pp(A_AX); Pp(A_DX); Pp(A_CX); Pp(A_BX);
+    If Ck Then
+    Begin
+      If (Src = C_U8) Or (Dst In [C_U1, C_U2, C_U4]) Then
+      Begin
+        Alu16(1, A_CX, A_BX); ThrowIfNot86(X_E, 'ThrowOverflow');
+        Narrow86(Dst, True, False);
+      End
+      Else
+      Begin
+        Mov16(A_SI, A_DX); SignW(A_SI);
+        Alu16(7, A_CX, A_SI); ThrowIfNot86(X_E, 'ThrowOverflow');
+        Alu16(7, A_BX, A_SI); ThrowIfNot86(X_E, 'ThrowOverflow');
+        Narrow86(Dst, True, True);
+      End;
+    End
+    Else Narrow86(Dst, False, True);
+    Push32(A_AX, A_DX);
+    Exit;
+  End;
+  If CIs64(Dst) Then
+  Begin
+    Pop32(A_AX, A_DX);
+    If CIsSigned(Src) Then
+    Begin
+      If Ck And (Dst = C_U8) Then Begin Test16(A_DX, A_DX); ThrowIfNot86(X_NS, 'ThrowOverflow'); End;
+      Mov16(A_CX, A_DX); SignW(A_CX);
+    End
+    Else Xor0(A_CX);
+    Psh(A_CX); Psh(A_CX);
+    Push32(A_AX, A_DX);
+    Exit;
+  End;
+  Pop32(A_AX, A_DX);
+  Narrow86(Dst, Ck, CIsSigned(Src));
+  Push32(A_AX, A_DX);
+End;
+
+{ ---------------- fonctions intrinseques ---------------- }
+
+{ arrondi du double au sommet selon le mode (0400h vers le bas, 0800h vers le haut, 0C00h vers zero) }
+Procedure FpuRound86(Mode : LongInt);
+Begin
+  FOpM($D9, 7, SG_DS, BA_ABS, FpCW1B);         { fstcw }
+  FWt;
+  OpZ($8B, A_AX, FpCW1B);
+  AluI16(4, A_AX, $F3FF);
+  AluI16(1, A_AX, Mode);
+  OpZ($89, A_AX, FpCW2B);
+  FOpM($D9, 5, SG_DS, BA_ABS, FpCW2B);         { fldcw }
+  SpSi;
+  FOpM($DD, 0, SG_SS, BA_SI, 0);
+  FOpR($D9, $FC);                              { frndint }
+  FOpM($DD, 3, SG_SS, BA_SI, 0);
+  FOpM($D9, 5, SG_DS, BA_ABS, FpCW1B);
+  FWt;
+End;
+
+Procedure GenScale86(Round : Boolean);
+Var L1, L2, L3 : LongInt;
+Begin
+  { [sp] = k, [sp+4] = v (double) ou m (long) ; le resultat prend la place de v }
+  L1 := NewLabel; L2 := NewLabel; L3 := NewLabel;
+  Pop32(A_CX, A_AX);
+  FOpM($D9, 7, SG_DS, BA_ABS, FpCW1B);
+  FWt;
+  OpZ($C7, 0, FpCW2B); CW($037F);
+  FOpM($D9, 5, SG_DS, BA_ABS, FpCW2B);
+  Xor0(A_DX);
+  Test16(A_CX, A_CX);
+  Jcc86(X_NS, L1);
+  CB($F7); CB($D9);                            { neg cx }
+  CB($42);                                     { inc dx }
+  LabDef(L1);
+  FOpR($D9, $E8);                              { fld1 }
+  OpZ($C7, 0, FpTmpB); CW(10);
+  FOpM($DF, 0, SG_DS, BA_ABS, FpTmpB);         { fild word : 10 }
+  LabDef(L2);
+  Test16(A_CX, A_CX);
+  Jcc86(X_E, L3);
+  CB($F6); CB($C1); CB(1);                     { test cl, 1 }
+  CB($74); CB(3);                              { jz +3 }
+  FOpR($DC, $C9);                              { fmul st1, st0 }
+  FOpR($D8, $C8);                              { fmul st0, st0 }
+  CB($D1); CB($E9);                            { shr cx, 1 }
+  Jmp86(L2);
+  LabDef(L3);
+  FOpR($DD, $D8);                              { fstp st0 }
+  SpSi;
+  If Round Then FOpM($DD, 0, SG_SS, BA_SI, 0) Else FOpM($DF, 5, SG_SS, BA_SI, 0);
+  Test16(A_DX, A_DX);
+  CB($74); CB(5);                              { jz +5 }
+  FOpR($DE, $F1);                              { fdivrp }
+  CB($EB); CB(3);
+  FOpR($DE, $C9);                              { fmulp }
+  If Round Then
+  Begin
+    FOpR($D9, $FC);
+    FOpM($DF, 7, SG_SS, BA_SI, 0);             { fistp qword }
+  End
+  Else FOpM($DD, 3, SG_SS, BA_SI, 0);
+  FOpM($D9, 5, SG_DS, BA_ABS, FpCW1B);
+  FWt;
+End;
+
+{ resultat de comparaison -1 / 0 / 1 : saute en Lm (-1), Lp (1), sinon 0 }
+Procedure Push3(Lm, Lp, Lz : LongInt);
+Var Le : LongInt;
+Begin
+  Le := NewLabel;
+  LabDef(Lz);
+  MovI16(A_AX, 0); Psh(A_AX); Psh(A_AX);
+  Jmp86(Le);
+  LabDef(Lm);
+  MovI16(A_AX, -1); Psh(A_AX); Psh(A_AX);
+  Jmp86(Le);
+  LabDef(Lp);
+  MovI16(A_AX, 0); Psh(A_AX); MovI16(A_AX, 1); Psh(A_AX);
+  LabDef(Le);
+End;
+
+Procedure GenIntr86(Id : LongInt);
+Var L1, L2, L3, L0 : LongInt;
+Begin
+  Case Id Of
+    INX_PEEK : Begin Pp(A_BX); CB($07); PshM(SG_ES, BA_BX, 2); PshM(SG_ES, BA_BX, 0); End;
+    INX_POKE :
+      Begin
+        Pop32(A_AX, A_DX);
+        Pp(A_BX); CB($07);                   { pop es }
+        OpX($89, A_AX, SG_ES, BA_BX, 0);
+        OpX($89, A_DX, SG_ES, BA_BX, 2);
+      End;
+    INX_PEEKW, INX_PEEKB :
+      Begin
+        Pp(A_BX); CB($07);
+        If Id = INX_PEEKW Then OpX($8B, A_AX, SG_ES, BA_BX, 0)
+        Else Begin OpX($8A, A_AX, SG_ES, BA_BX, 0); CB($30); CB($E4); End;
+        Xor0(A_DX);
+        Push32(A_AX, A_DX);
+      End;
+    INX_POKEW, INX_POKEB :
+      Begin
+        Pop32(A_AX, A_DX);
+        Pp(A_BX); CB($07);
+        If Id = INX_POKEW Then OpX($89, A_AX, SG_ES, BA_BX, 0)
+        Else OpX($88, A_AX, SG_ES, BA_BX, 0);
+      End;
+    INX_MEMMOVE :
+      Begin
+        { (dst, src, n) : copie a l'envers si meme segment et dst > src }
+        Pop32(A_CX, A_AX);
+        Pop32(A_SI, A_DX);
+        Pp(A_DI); CB($07);
+        L1 := NewLabel; L2 := NewLabel;
+        CB($1E);                                { push ds }
+        MovRSeg(A_BX, SG_ES);
+        Alu16(7, A_BX, A_DX);
+        Jcc86(X_NE, L1);
+        Alu16(7, A_DI, A_SI);
+        Jcc86(X_BE, L1);
+        MovSegR(SG_DS, A_DX);
+        Alu16(0, A_SI, A_CX); CB($4E);          { add si, cx ; dec si }
+        Alu16(0, A_DI, A_CX); CB($4F);
+        CB($FD); CB($F3); CB($A4); CB($FC);     { std ; rep movsb ; cld }
+        Jmp86(L2);
+        LabDef(L1);
+        MovSegR(SG_DS, A_DX);
+        CB($F3); CB($A4);
+        LabDef(L2);
+        CB($1F);                                { pop ds }
+      End;
+    INX_MEMSET :
+      Begin
+        Pop32(A_CX, A_AX);
+        Pop32(A_AX, A_DX);
+        Pp(A_DI); CB($07);
+        CB($F3); CB($AA);
+      End;
+    INX_ALLOC : Begin Pop32(A_AX, A_DX); CallRt86(RT_ALLOC); Push32(A_AX, A_DX); End;
+    INX_THROWRAW : Begin Pop32(A_AX, A_DX); CallRt86(RT_THROW); End;
+    INX_STRALLOC :
+      Begin
+        Pop32(A_AX, A_DX);
+        Push32(A_AX, A_DX);
+        Shl1(A_AX); CB($D1); CB($D2);            { rcl dx, 1 }
+        AluI16(0, A_AX, 10); AluI16(2, A_DX, 0);
+        CallRt86(RT_ALLOC);
+        MovSegR(SG_ES, A_DX); Mov16(A_BX, A_AX);
+        Pop32(A_AX, A_DX);
+        OpX($89, A_AX, SG_ES, BA_BX, 4);
+        OpX($89, A_DX, SG_ES, BA_BX, 6);
+        VtStore(TString);
+        CB($06); Psh(A_BX);                     { push es ; push bx }
+      End;
+    INX_GETEBP : Begin CB($16); Psh(A_BP); End;
+    INX_STARTUP, INX_STARTADDR :
+      Begin
+        Pop32(A_BX, A_DX);
+        Shl1(A_BX); Shl1(A_BX);
+        If Id = INX_STARTUP Then
+        Begin
+          OpX($FF, 6, SG_DS, BA_BX, StartB + 2);
+          OpX($FF, 6, SG_DS, BA_BX, StartB);
+        End
+        Else
+        Begin
+          AluI16(0, A_BX, StartB);
+          CB($1E); Psh(A_BX);                   { push ds ; push bx }
+        End;
+      End;
+    15 : Begin SpSi; FOpM($DD, 0, SG_SS, BA_SI, 0); FOpR($D9, $FA); FOpM($DD, 3, SG_SS, BA_SI, 0); FWt; End;
+    16, 17 :
+      Begin
+        SpSi; FOpM($DD, 0, SG_SS, BA_SI, 0);
+        If Id = 16 Then FOpR($D9, $FE) Else FOpR($D9, $FF);       { 80387 }
+        FOpM($DD, 3, SG_SS, BA_SI, 0); FWt;
+      End;
+    18 : Begin SpSi; FOpM($DD, 0, SG_SS, BA_SI, 0); FOpR($D9, $F2); FOpR($DD, $D8); FOpM($DD, 3, SG_SS, BA_SI, 0); FWt; End;
+    19 : Begin SpSi; FOpM($DD, 0, SG_SS, BA_SI, 0); FOpR($D9, $E8); FOpR($D9, $F3); FOpM($DD, 3, SG_SS, BA_SI, 0); FWt; End;
+    INX_ATAN2 :
+      Begin
+        SpSi; FOpM($DD, 0, SG_SS, BA_SI, 8); FOpM($DD, 0, SG_SS, BA_SI, 0);
+        FOpR($D9, $F3); FOpM($DD, 3, SG_SS, BA_SI, 8); FWt; AddSp(8);
+      End;
+    21 :
+      Begin
+        SpSi; FOpM($DD, 0, SG_SS, BA_SI, 0);
+        FOpR($D9, $EA); FOpR($DE, $C9); FOpR($D9, $C0); FOpR($D9, $FC);
+        FOpR($DC, $E9); FOpR($D9, $C9); FOpR($D9, $F0); FOpR($D9, $E8);
+        FOpR($DE, $C1); FOpR($D9, $FD); FOpR($DD, $D9);
+        FOpM($DD, 3, SG_SS, BA_SI, 0); FWt;
+      End;
+    22 :
+      Begin
+        SpSi; FOpR($D9, $ED); FOpM($DD, 0, SG_SS, BA_SI, 0); FOpR($D9, $F1);
+        FOpM($DD, 3, SG_SS, BA_SI, 0); FWt;
+      End;
+    23 : FpuRound86($0400);
+    24 : FpuRound86($0800);
+    25 : Begin SpSi; FOpM($DD, 0, SG_SS, BA_SI, 0); FOpR($D9, $FC); FOpM($DD, 3, SG_SS, BA_SI, 0); FWt; End;
+    26 : FpuRound86($0C00);
+    INX_FABS : Begin SpSi; OpS($80, 4, 7); CB($7F); End;
+    INX_TIOF :
+      Begin
+        Pp(A_BX); CB($07);
+        OpX($C4, A_BX, SG_ES, BA_BX, 0);        { les bx, es:[bx] }
+        PshM(SG_ES, BA_BX, 2); PshM(SG_ES, BA_BX, 0);
+      End;
+    INX_HASH8 :
+      Begin
+        Pp(A_AX); Pp(A_BX); Pp(A_CX); Pp(A_DX);
+        Alu16(6, A_AX, A_CX); Alu16(6, A_BX, A_DX);
+        Push32(A_AX, A_BX);
+      End;
+    INX_CMPI4, INX_CMPU4 :
+      Begin
+        L1 := NewLabel; L2 := NewLabel; L3 := NewLabel;
+        Pop32(A_CX, A_BX); Pop32(A_AX, A_DX);
+        Mov16(A_SI, A_AX); Alu16(6, A_SI, A_CX);
+        Mov16(A_DI, A_DX); Alu16(6, A_DI, A_BX);
+        Alu16(1, A_SI, A_DI);
+        Jcc86(X_E, L3);
+        Alu16(5, A_AX, A_CX); Alu16(3, A_DX, A_BX);
+        If Id = INX_CMPI4 Then Jcc86(X_L, L1) Else Jcc86(X_B, L1);
+        Jmp86(L2);
+        Push3(L1, L2, L3);
+      End;
+    INX_CMPI8, INX_CMPU8 :
+      Begin
+        L1 := NewLabel; L2 := NewLabel; L3 := NewLabel; L0 := NewLabel;
+        Pp(A_AX); Pp(A_BX); Pp(A_CX); Pp(A_DX);   { b }
+        SpSi;                                     { a }
+        OpS($3B, A_AX, 0); Jcc86(X_NE, L0);
+        OpS($3B, A_BX, 2); Jcc86(X_NE, L0);
+        OpS($3B, A_CX, 4); Jcc86(X_NE, L0);
+        OpS($3B, A_DX, 6); Jcc86(X_NE, L0);
+        LeaSpSi(8);
+        Jmp86(L3);
+        LabDef(L0);
+        { b - a < 0 : a > b }
+        OpS($2B, A_AX, 0); OpS($1B, A_BX, 2); OpS($1B, A_CX, 4); OpS($1B, A_DX, 6);
+        LeaSpSi(8);
+        If Id = INX_CMPI8 Then Jcc86(X_L, L2) Else Jcc86(X_B, L2);
+        Jmp86(L1);
+        Push3(L1, L2, L3);
+      End;
+    INX_CMPR8 :
+      Begin
+        L1 := NewLabel; L2 := NewLabel; L3 := NewLabel;
+        SpSi;
+        FOpM($DD, 0, SG_SS, BA_SI, 0); FOpM($DD, 0, SG_SS, BA_SI, 8);
+        FOpR($DE, $D9);
+        FStsw;
+        AddSp(16);
+        FSahf;
+        Jcc86(X_P, L3);
+        Jcc86(X_B, L1);
+        Jcc86(X_A, L2);
+        Jmp86(L3);
+        Push3(L1, L2, L3);
+      End;
+    INX_CALLFN :
+      Begin
+        Pop32(A_AX, A_DX);
+        PpM(SG_DS, BA_ABS, CallScrB); PpM(SG_DS, BA_ABS, CallScrB + 2);
+        Push32(A_AX, A_DX);
+        OpZ($FF, 3, CallScrB);                  { call far [CallScr] }
+        Push32(A_AX, A_DX);
+      End;
+    INX_RETADDR : Begin PshM(SG_SS, BA_BP, 6); PshM(SG_SS, BA_BP, 4); End;
+    INX_STRCHAR :
+      Begin
+        Pop32(A_CX, A_DX);
+        Pp(A_BX); CB($07);
+        NullChkES;
+        Mov16(A_AX, A_CX); Mov16(A_SI, A_DX);
+        OpX($2B, A_AX, SG_ES, BA_BX, 4); OpX($1B, A_SI, SG_ES, BA_BX, 6);
+        ThrowIfNot86(X_B, 'ThrowIndex');
+        Shl1(A_CX); Alu16(0, A_BX, A_CX);
+        OpX($8B, A_AX, SG_ES, BA_BX, 8);
+        Xor0(A_DX);
+        Push32(A_AX, A_DX);
+      End;
+    INX_ISNAN :
+      Begin
+        SpSi;
+        FOpM($DD, 0, SG_SS, BA_SI, 0);
+        FOpR($D8, $D8);                         { fcomp st0 }
+        FStsw;
+        AddSp(8);
+        FSahf;
+        MovI16(A_AX, 0);
+        CB($7B); CB(1);                         { jnp +1 }
+        CB($40);                                { inc ax }
+        MovI16(A_DX, 0);
+        Push32(A_AX, A_DX);
+      End;
+    INX_FMOD : GenBin86(BO_REM, OK_R8, 0);
+    INX_SETHEAP :
+      Begin
+        PpM(SG_DS, BA_ABS, HeapEndB); PpM(SG_DS, BA_ABS, HeapEndB + 2);
+        PpM(SG_DS, BA_ABS, HeapPtrB); PpM(SG_DS, BA_ABS, HeapPtrB + 2);
+      End;
+    INX_SCALER : GenScale86(True);
+    INX_SCALEX : GenScale86(False);
+    INX_COSWITCH :
+      Begin
+        { [sp] pile cible (SS:SP), [sp+4] adresse ou ranger SS:SP }
+        Pop32(A_AX, A_DX);
+        Pp(A_BX); CB($07);
+        L1 := NewLabel; L2 := NewLabel;
+        CB($0E);                                { push cs }
+        CB($E8); LabRef16(L1);                  { call near L1 : retour long }
+        Jmp86(L2);
+        LabDef(L1);
+        Psh(A_BP); Psh(A_BP); Psh(A_SI); Psh(A_DI);
+        Psh(A_BX); Psh(A_BX); Psh(A_BX); Psh(A_BX);
+        PshM(SG_DS, BA_ABS, HandlerTopB + 2); PshM(SG_DS, BA_ABS, HandlerTopB);
+        OpX($89, A_SP, SG_ES, BA_BX, 0);        { mov es:[bx], sp }
+        OpX($8C, SG_SS, SG_ES, BA_BX, 2);       { mov es:[bx+2], ss }
+        MovSegR(SG_SS, A_DX);
+        Mov16(A_SP, A_AX);
+        PpM(SG_DS, BA_ABS, HandlerTopB); PpM(SG_DS, BA_ABS, HandlerTopB + 2);
+        Pp(A_BX); Pp(A_BX); Pp(A_BX); Pp(A_BX);
+        Pp(A_DI); Pp(A_SI); Pp(A_BP); Pp(A_BP);
+        CB($CB);                                { retf }
+        LabDef(L2);
+      End;
+    INX_INTR86 : CallRt86(RT_INTR);
+    INX_HALT : ;
+  Else
+    Fatal('intrinseque non traduite (8086) : ' + IStr(Id));
+  End;
+End;
+
+{ ---------------- traduction d'une instruction IR ---------------- }
+
+Procedure GenIR86(Var I : TIR);
+Var N, K, F, Sz, L1 : LongInt;
+Begin
+  Case I.Op Of
+    IR_NOP : ;
+    IR_LINE : LineAdd(I.A, I.B);
+    IR_LABEL : LabDef(I.A);
+    IR_JMP : Jmp86(I.A);
+    IR_JT, IR_JF :
+      Begin
+        Pop32(A_AX, A_DX);
+        Alu16(1, A_AX, A_DX);
+        If I.Op = IR_JT Then Jcc86(X_NE, I.A) Else Jcc86(X_E, I.A);
+      End;
+    IR_JCMP : CmpJump86(I.B, I.C, I.A, I.D);
+    IR_PUSHI : PushI32(I.A);
+    IR_PUSHL, IR_PUSHR : Begin PushI32(I.B); PushI32(I.A); End;
+    IR_PUSHDATA : PushFar(FX_DATA, I.A);
+    IR_PUSHBSS : Begin CB($1E); MovI16(A_AX, I.A); Psh(A_AX); End;
+    IR_PUSHFN : PushFar(FX_FUNC, I.A);
+    IR_PUSHVT : PushFar(FX_VT, I.A);
+    IR_PUSHTI : PushFar(FX_TI, I.A);
+    IR_LDLOC : LoadMem86(SG_SS, BA_BP, I.A, I.B, I.C);
+    IR_STLOC : StoreMem86(SG_SS, BA_BP, I.A, I.B, I.C);
+    IR_LDLOCA : Begin Lea16(A_AX, BA_BP, I.A); CB($16); Psh(A_AX); End;
+    IR_LDIND :
+      Begin
+        Pp(A_BX); CB($07);
+        LoadMem86(SG_ES, BA_BX, I.A, I.B, I.C);
+      End;
+    IR_STIND :
+      Begin
+        Sz := 4;
+        Case I.B Of
+          M_I8, M_R8, M_R4 : Sz := 8;
+          M_ST : Sz := Round4_86(I.C);
+        End;
+        SpSi;
+        OpS($C4, A_BX, Sz);                     { les bx, ss:[si+Sz] }
+        StoreMem86(SG_ES, BA_BX, I.A, I.B, I.C);
+        AddSp(4);
+      End;
+    IR_LDBSS : LoadMem86(SG_DS, BA_ABS, I.A, I.B, I.C);
+    IR_STBSS : StoreMem86(SG_DS, BA_ABS, I.A, I.B, I.C);
+    IR_ADDI :
+      If I.A <> 0 Then
+      Begin
+        SpSi;
+        AluMI16(0, SG_SS, BA_SI, 0, I.A And $FFFF);
+        AluMI16(2, SG_SS, BA_SI, 2, (I.A Shr 16) And $FFFF);
+      End;
+    IR_DUP :
+      Begin
+        SpSi;
+        K := I.A - 2;
+        While K >= 0 Do Begin PshM(SG_SS, BA_SI, K); Dec(K, 2); End;
+      End;
+    IR_POP : AddSp(I.A);
+    IR_BIN : GenBin86(I.A, I.B, I.C);
+    IR_UN : GenUn86(I.A, I.B, I.C);
+    IR_CMP : CmpValue86(I.A, I.B);
+    IR_CONV : GenConv86(I.A, I.B, I.C);
+    IR_BOOLNOT : Begin SpSi; AluMI16(6, SG_SS, BA_SI, 0, 1); End;
+    IR_CALL : Begin CallFar(I.A); PushResult86(I.B); End;
+    IR_CALLV :
+      Begin
+        SpSi;
+        OpS($C4, A_BX, I.D);                    { les bx, this }
+        NullChkES;
+        OpX($C4, A_BX, SG_ES, BA_BX, 0);        { table virtuelle }
+        OpX($FF, 3, SG_ES, BA_BX, 4 + 4 * I.A); { call far es:[bx+...] }
+        PushResult86(I.B);
+      End;
+    IR_CALLI :
+      Begin
+        SpSi;
+        OpS($C4, A_BX, I.D);
+        NullChkES;
+        PushFar(FX_TI, I.A);
+        CB($06); Psh(A_BX);
+        CallRt86(RT_IFLOOKUP);
+        MovSegR(SG_ES, A_DX); Mov16(A_BX, A_AX);
+        OpX($FF, 3, SG_ES, BA_BX, 4 * I.B);
+        PushResult86(I.C);
+      End;
+    IR_CALLP :
+      Begin
+        PpM(SG_DS, BA_ABS, CallScrB); PpM(SG_DS, BA_ABS, CallScrB + 2);
+        OpZ($FF, 3, CallScrB);
+        PushResult86(I.A);
+      End;
+    IR_RET :
+      Begin
+        Case I.B Of
+          VK_I4 : Begin OpX($8B, A_AX, SG_SS, BA_BP, I.C); OpX($8B, A_DX, SG_SS, BA_BP, I.C + 2); End;
+          VK_I8, VK_R8 :
+            Begin
+              OpX($8B, A_AX, SG_SS, BA_BP, I.C); OpX($8B, A_BX, SG_SS, BA_BP, I.C + 2);
+              OpX($8B, A_CX, SG_SS, BA_BP, I.C + 4); OpX($8B, A_DX, SG_SS, BA_BP, I.C + 6);
+            End;
+        End;
+        Mov16(A_SP, A_BP);
+        Pp(A_BP); Pp(A_BP);
+        If I.A = 0 Then CB($CB) Else Begin CB($CA); CW(I.A); End;
+      End;
+    IR_NULLCHK : Begin SpSi; OpS($8B, A_AX, 2); NullChkSeg(A_AX); End;
+    IR_ELEMA :
+      Begin
+        Pop32(A_CX, A_DX);
+        Pp(A_BX); CB($07);
+        If I.B = 1 Then
+        Begin
+          NullChkES;
+          Mov16(A_AX, A_CX); Mov16(A_SI, A_DX);
+          OpX($2B, A_AX, SG_ES, BA_BX, 4); OpX($1B, A_SI, SG_ES, BA_BX, 6);
+          ThrowIfNot86(X_B, 'ThrowIndex');
+        End;
+        Case I.A Of
+          1 : ;
+          2 : Shl1(A_CX);
+          4 : Begin Shl1(A_CX); Shl1(A_CX); End;
+          8 : Begin Shl1(A_CX); Shl1(A_CX); Shl1(A_CX); End;
+        Else
+          MovI16(A_AX, I.A);
+          CB($F7); CB($E1);                     { mul cx }
+          Mov16(A_CX, A_AX);
+        End;
+        Alu16(0, A_BX, A_CX);
+        AluI16(0, A_BX, 8);
+        CB($06); Psh(A_BX);
+      End;
+    IR_ARRLEN :
+      Begin
+        Pp(A_BX); CB($07);
+        NullChkES;
+        PshM(SG_ES, BA_BX, 6); PshM(SG_ES, BA_BX, 4);
+      End;
+    IR_NEWOBJ :
+      Begin
+        EnsureType(I.A, 6);
+        Ty^[I.A]^.NeedVT := True;
+        MovI16(A_AX, Ty^[I.A]^.Size); MovI16(A_DX, 0);
+        CallRt86(RT_ALLOC);
+        MovSegR(SG_ES, A_DX); Mov16(A_BX, A_AX);
+        VtStore(I.A);
+        CB($06); Psh(A_BX);
+      End;
+    IR_NEWARR :
+      Begin
+        Ty^[I.A]^.NeedVT := True;
+        Pop32(A_AX, A_DX);
+        Test16(A_DX, A_DX);
+        ThrowIfNot86(X_NS, 'ThrowOverflow');
+        Push32(A_AX, A_DX);
+        L1 := NewLabel;
+        Test16(A_DX, A_DX);
+        Jcc86(X_NE, L1);                        { plus de 65535 elements : trop grand }
+        If I.B <> 1 Then Begin MovI16(A_CX, I.B); CB($F7); CB($E1); End;
+        AluI16(0, A_AX, 8); AluI16(2, A_DX, 0);
+        LabDef(L1);
+        CallRt86(RT_ALLOC);
+        MovSegR(SG_ES, A_DX); Mov16(A_BX, A_AX);
+        Pop32(A_AX, A_DX);
+        OpX($89, A_AX, SG_ES, BA_BX, 4);
+        OpX($89, A_DX, SG_ES, BA_BX, 6);
+        VtStore(I.A);
+        CB($06); Psh(A_BX);
+      End;
+    IR_NEWARRM :
+      Begin
+        Ty^[I.A]^.NeedVT := True;
+        N := I.C;
+        MovI16(A_AX, 1);
+        For K := 0 To N - 1 Do
+        Begin
+          SpSi;
+          OpS($8B, A_DX, 4 * K + 2);
+          Test16(A_DX, A_DX);
+          ThrowIfNot86(X_NS, 'ThrowOverflow');
+          Test16(A_DX, A_DX);
+          ThrowIfNot86(X_E, 'ThrowTooBig');
+          OpS($F7, 4, 4 * K);                   { mul word ss:[si+4k] }
+          Test16(A_DX, A_DX);
+          ThrowIfNot86(X_E, 'ThrowTooBig');
+        End;
+        MovI16(A_DX, 0);
+        Push32(A_AX, A_DX);
+        If I.B <> 1 Then Begin MovI16(A_CX, I.B); CB($F7); CB($E1); End;
+        AluI16(0, A_AX, 12 + 4 * N); AluI16(2, A_DX, 0);
+        CallRt86(RT_ALLOC);
+        MovSegR(SG_ES, A_DX); Mov16(A_BX, A_AX);
+        Pop32(A_AX, A_DX);
+        OpX($89, A_AX, SG_ES, BA_BX, 4);
+        OpX($89, A_DX, SG_ES, BA_BX, 6);
+        OpX($C7, 0, SG_ES, BA_BX, 8); CW(N);
+        OpX($C7, 0, SG_ES, BA_BX, 10); CW(0);
+        SpSi;
+        For K := 0 To N - 1 Do
+        Begin
+          OpS($8B, A_AX, 4 * (N - 1 - K));
+          OpX($89, A_AX, SG_ES, BA_BX, 12 + 4 * K);
+          OpS($8B, A_AX, 4 * (N - 1 - K) + 2);
+          OpX($89, A_AX, SG_ES, BA_BX, 14 + 4 * K);
+        End;
+        AddSp(4 * N);
+        VtStore(I.A);
+        CB($06); Psh(A_BX);
+      End;
+    IR_ELEMAM :
+      Begin
+        N := I.B;
+        SpSi;
+        OpS($C4, A_BX, 4 * N);
+        NullChkES;
+        Xor0(A_AX);
+        For K := 0 To N - 1 Do
+        Begin
+          OpS($8B, A_CX, 4 * (N - 1 - K));
+          OpS($8B, A_DX, 4 * (N - 1 - K) + 2);
+          Test16(A_DX, A_DX);
+          ThrowIfNot86(X_E, 'ThrowIndex');
+          OpX($3B, A_CX, SG_ES, BA_BX, 12 + 4 * K);
+          ThrowIfNot86(X_B, 'ThrowIndex');
+          OpX($F7, 4, SG_ES, BA_BX, 12 + 4 * K);   { mul word es:[bx+dim] }
+          Alu16(0, A_AX, A_CX);
+        End;
+        If I.A <> 1 Then Begin MovI16(A_CX, I.A); CB($F7); CB($E1); End;
+        AluI16(0, A_AX, 12 + 4 * N);
+        Alu16(0, A_BX, A_AX);
+        AddSp(4 * (N + 1));
+        CB($06); Psh(A_BX);
+      End;
+    IR_BOX :
+      Begin
+        EnsureType(I.A, 6);
+        Ty^[I.A]^.NeedVT := True;
+        Sz := I.B;
+        MovI16(A_AX, 4 + Sz); MovI16(A_DX, 0);
+        CallRt86(RT_ALLOC);
+        MovSegR(SG_ES, A_DX); Mov16(A_BX, A_AX);
+        VtStore(I.A);
+        SpSi;
+        If MemKind(I.A) = M_R4 Then
+        Begin
+          FOpM($DD, 0, SG_SS, BA_SI, 0);
+          FOpM($D9, 3, SG_ES, BA_BX, 4);
+          FWt;
+          AddSp(8);
+        End
+        Else
+        Begin
+          Copy86(SG_SS, BA_SI, 0, SG_ES, BA_BX, 4, Sz);
+          AddSp(VSize(I.A));
+        End;
+        CB($06); Psh(A_BX);
+      End;
+    IR_UNBOXCHK :
+      Begin
+        EnsureType(I.A, 6);
+        Ty^[I.A]^.NeedVT := True;
+        SpSi;
+        OpS($C4, A_BX, 0);
+        NullChkES;
+        OpX($81, 7, SG_ES, BA_BX, 0); FixW(FXW_LO + FX_VT, I.A);   { 5 octets }
+        CB($75); CB(8);
+        OpX($81, 7, SG_ES, BA_BX, 2); FixW(FXW_HI + FX_VT, I.A);   { 6 octets }
+        CB($74); CB(5);
+        CallLib86('ThrowCast');
+      End;
+    IR_INTR : GenIntr86(I.A);
+    IR_TRYENTER :
+      Begin
+        { [bp+A] : precedent (4), gestionnaire IP:CS (4), BP, SS, SP }
+        OpZ($8B, A_AX, HandlerTopB); OpX($89, A_AX, SG_SS, BA_BP, I.A);
+        OpZ($8B, A_AX, HandlerTopB + 2); OpX($89, A_AX, SG_SS, BA_BP, I.A + 2);
+        OpX($C7, 0, SG_SS, BA_BP, I.A + 4); LabOfs16(I.B);
+        OpX($C7, 0, SG_SS, BA_BP, I.A + 6); FixW(FXW_HI + FX_FUNC, CurFn);
+        OpX($89, A_BP, SG_SS, BA_BP, I.A + 8);
+        OpX($8C, SG_SS, SG_SS, BA_BP, I.A + 10);
+        OpX($89, A_SP, SG_SS, BA_BP, I.A + 12);
+        Lea16(A_AX, BA_BP, I.A);
+        OpZ($89, A_AX, HandlerTopB);
+        OpZ($8C, SG_SS, HandlerTopB + 2);
+      End;
+    IR_TRYLEAVE :
+      Begin
+        OpX($8B, A_AX, SG_SS, BA_BP, I.A); OpZ($89, A_AX, HandlerTopB);
+        OpX($8B, A_AX, SG_SS, BA_BP, I.A + 2); OpZ($89, A_AX, HandlerTopB + 2);
+      End;
+    IR_CATCH : Begin PshM(SG_DS, BA_ABS, ExcVarB + 2); PshM(SG_DS, BA_ABS, ExcVarB); End;
+    IR_CALLFIN :
+      Begin
+        Psh(A_AX);                              { 4 octets comme un retour du 80386 }
+        CB($E8); LabRef16(I.A);
+        Pp(A_AX);
+      End;
+    IR_RETFIN : CB($C3);
+    IR_GUARD :
+      If NeedCctor(I.A) Then
+      Begin
+        F := Ty^[I.A]^.CCFunc;
+        OpZ($80, 7, Ty^[I.A]^.CCFlag); CB(0);  { cmp byte [flag], 0 }
+        CB($75); CB(5);
+        CallFar(F);
+      End;
+    IR_ALLOCD :
+      Begin
+        MovI16(A_AX, Ty^[I.A]^.Size); MovI16(A_DX, 0);
+        CallRt86(RT_ALLOC);
+        Push32(A_AX, A_DX);
+      End;
+    IR_CALLIMP : ErrorNoPos(9021, 'DllImport n''existe pas sous MS-DOS (cible /platform:dos)');
+    IR_ENTRYOS :
+      Begin
+        CB($FC);
+        OpZ($89, A_BP, StartB + 12);
+        OpZ($8C, SG_SS, StartB + 14);
+      End;
+    IR_MEMZERO :
+      Begin
+        Pp(A_DI); CB($07);
+        Xor0(A_AX);
+        MovI16(A_CX, I.A);
+        CB($F3); CB($AA);
+      End;
+  Else
+    Fatal('IR non traduite (8086) : ' + IStr(I.Op));
+  End;
+End;
+
+{ ---------------- routines d'execution (8086) ---------------- }
+
+Procedure GenRt86(Id : LongInt);
+Var L1, L2, L3, L4, I, J, K, W : LongInt;
+Begin
+  Case Id Of
+    RT_ALLOC :
+      Begin
+        { DX:AX = taille -> DX:AX = bloc seg:0000 a zero }
+        L1 := NewLabel; L2 := NewLabel; L3 := NewLabel; L4 := NewLabel;
+        LabDef(L1);
+        Push32(A_AX, A_DX);
+        Test16(A_DX, A_DX);
+        Jcc86(X_NE, L3);
+        AluI16(7, A_AX, $FFF0);
+        Jcc86(X_A, L3);
+        AluI16(0, A_AX, 15);
+        CB($B1); CB(4); CB($D3); CB($E8);          { mov cl, 4 ; shr ax, cl }
+        OpZ($8B, A_BX, HeapPtrB + 2);
+        Mov16(A_DX, A_BX);
+        Alu16(0, A_DX, A_AX);
+        Jcc86(X_B, L4);                            { retenue : memoire epuisee }
+        OpZ($3B, A_DX, HeapEndB + 2);
+        Jcc86(X_A, L4);
+        OpZ($89, A_DX, HeapPtrB + 2);
+        MovSegR(SG_ES, A_BX);
+        Xor0(A_DI);
+        Mov16(A_CX, A_AX);
+        Shl1(A_CX); Shl1(A_CX); Shl1(A_CX);
+        Xor0(A_AX);
+        CB($F3); CB($AB);                          { rep stosw }
+        Mov16(A_DX, A_BX);
+        AddSp(4);
+        CB($CB);
+        LabDef(L4);
+        SpSi;
+        OpS($FF, 6, 2); OpS($FF, 6, 0);
+        CallLib86('MoreHeap');
+        Pop32(A_AX, A_DX);
+        Jmp86(L1);
+        LabDef(L3);
+        AddSp(4);
+        CallLib86('ThrowTooBig');
+        CB($CB);
+      End;
+    RT_THROW :
+      Begin
+        { DX:AX = exception }
+        L1 := NewLabel;
+        OpZ($89, A_AX, ExcVarB); OpZ($89, A_DX, ExcVarB + 2);
+        OpZ($C4, A_BX, HandlerTopB);               { les bx, [HandlerTop] }
+        MovRSeg(A_AX, SG_ES);
+        Test16(A_AX, A_AX);
+        Jcc86(X_E, L1);
+        OpX($8B, A_AX, SG_ES, BA_BX, 0); OpZ($89, A_AX, HandlerTopB);
+        OpX($8B, A_AX, SG_ES, BA_BX, 2); OpZ($89, A_AX, HandlerTopB + 2);
+        OpX($8B, A_BP, SG_ES, BA_BX, 8);
+        OpX($8B, A_AX, SG_ES, BA_BX, 10);
+        OpX($8B, A_CX, SG_ES, BA_BX, 12);
+        MovSegR(SG_SS, A_AX);
+        Mov16(A_SP, A_CX);
+        OpX($FF, 5, SG_ES, BA_BX, 4);              { jmp far es:[bx+4] }
+        LabDef(L1);
+        PshM(SG_DS, BA_ABS, ExcVarB + 2); PshM(SG_DS, BA_ABS, ExcVarB);
+        CallLib86('Unhandled');
+        CB($CB);
+      End;
+    RT_IFLOOKUP :
+      Begin
+        { [sp+4] objet, [sp+8] interface -> DX:AX table ; retf 8 }
+        L1 := NewLabel; L2 := NewLabel; L3 := NewLabel;
+        Psh(A_BP); Mov16(A_BP, A_SP);
+        OpX($C4, A_BX, SG_SS, BA_BP, 6);
+        OpX($C4, A_BX, SG_ES, BA_BX, 0);
+        OpX($C4, A_BX, SG_ES, BA_BX, 0);
+        OpX($C4, A_BX, SG_ES, BA_BX, 16);
+        MovRSeg(A_AX, SG_ES);
+        Test16(A_AX, A_AX);
+        Jcc86(X_E, L2);
+        OpX($8B, A_AX, SG_SS, BA_BP, 10);
+        OpX($8B, A_DX, SG_SS, BA_BP, 12);
+        LabDef(L1);
+        OpX($8B, A_CX, SG_ES, BA_BX, 0);
+        OpX($0B, A_CX, SG_ES, BA_BX, 2);
+        Jcc86(X_E, L2);
+        OpX($3B, A_AX, SG_ES, BA_BX, 0);
+        Jcc86(X_NE, L3);
+        OpX($3B, A_DX, SG_ES, BA_BX, 2);
+        Jcc86(X_NE, L3);
+        OpX($8B, A_AX, SG_ES, BA_BX, 4);
+        OpX($8B, A_DX, SG_ES, BA_BX, 6);
+        Pp(A_BP);
+        CB($CA); CW(8);
+        LabDef(L3);
+        AluI16(0, A_BX, 8);
+        Jmp86(L1);
+        LabDef(L2);
+        Pp(A_BP);
+        CallLib86('ThrowCast');
+      End;
+    RT_LMUL :
+      Begin
+        { [bp+6] b (4 mots), [bp+14] a ; produit (64 bits faibles) -> AX,BX,CX,DX ; retf 16 }
+        Psh(A_BP); Mov16(A_BP, A_SP);
+        Xor0(A_AX);
+        Psh(A_AX); Psh(A_AX); Psh(A_AX); Psh(A_AX);   { r0..r3 en [bp-8..-2] }
+        For I := 0 To 3 Do
+          For J := 0 To 3 - I Do
+          Begin
+            K := I + J;
+            OpX($8B, A_AX, SG_SS, BA_BP, 14 + 2 * I);
+            OpX($F7, 4, SG_SS, BA_BP, 6 + 2 * J);     { mul word b_j }
+            OpX($01, A_AX, SG_SS, BA_BP, -8 + 2 * K);
+            If K < 3 Then
+            Begin
+              OpX($11, A_DX, SG_SS, BA_BP, -8 + 2 * (K + 1));
+              W := K + 2;
+              While W <= 3 Do
+              Begin
+                AluMI16(2, SG_SS, BA_BP, -8 + 2 * W, 0);
+                Inc(W);
+              End;
+            End;
+          End;
+        OpX($8B, A_AX, SG_SS, BA_BP, -8);
+        OpX($8B, A_BX, SG_SS, BA_BP, -6);
+        OpX($8B, A_CX, SG_SS, BA_BP, -4);
+        OpX($8B, A_DX, SG_SS, BA_BP, -2);
+        Mov16(A_SP, A_BP); Pp(A_BP);
+        CB($CA); CW(16);
+      End;
+    RT_D2L, RT_D2UL :
+      Begin
+        { double en [bp+6] -> AX,BX,CX,DX tronque ; retf (l'appelant depile) }
+        Psh(A_BP); Mov16(A_BP, A_SP);
+        SubSp(12);
+        FOpM($D9, 7, SG_SS, BA_BP, -2);           { fstcw }
+        FWt;
+        OpX($8B, A_AX, SG_SS, BA_BP, -2);
+        AluI16(1, A_AX, $0C00);
+        OpX($89, A_AX, SG_SS, BA_BP, -4);
+        FOpM($D9, 5, SG_SS, BA_BP, -4);
+        FOpM($DD, 0, SG_SS, BA_BP, 6);
+        If Id = RT_D2UL Then
+        Begin
+          L1 := NewLabel; L2 := NewLabel;
+          PushI32(LongInt($5F000000));
+          SpSi;
+          FOpM($D8, 2, SG_SS, BA_SI, 0);          { fcom 2^63 }
+          FStsw; FSahf;
+          Jcc86(X_B, L1);
+          FOpM($D8, 4, SG_SS, BA_SI, 0);          { fsub 2^63 }
+          AddSp(4);
+          FOpM($DF, 7, SG_SS, BA_BP, -12);
+          FWt;
+          AluMI16(6, SG_SS, BA_BP, -6, $8000);
+          Jmp86(L2);
+          LabDef(L1);
+          AddSp(4);
+          FOpM($DF, 7, SG_SS, BA_BP, -12);
+          LabDef(L2);
+        End
+        Else FOpM($DF, 7, SG_SS, BA_BP, -12);
+        FWt;
+        FOpM($D9, 5, SG_SS, BA_BP, -2);
+        FWt;
+        OpX($8B, A_AX, SG_SS, BA_BP, -12);
+        OpX($8B, A_BX, SG_SS, BA_BP, -10);
+        OpX($8B, A_CX, SG_SS, BA_BP, -8);
+        OpX($8B, A_DX, SG_SS, BA_BP, -6);
+        Mov16(A_SP, A_BP); Pp(A_BP);
+        CB($CB);
+      End;
+    RT_UDIV32 :
+      Begin
+        { DX:AX / BX:CX -> quotient DX:AX, reste BX:CX }
+        L1 := NewLabel; L2 := NewLabel; L3 := NewLabel; L4 := NewLabel;
+        Test16(A_BX, A_BX);
+        Jcc86(X_NE, L1);
+        Test16(A_CX, A_CX);
+        ThrowIfNot86(X_NE, 'ThrowDivZero');
+        Mov16(A_SI, A_AX);
+        Mov16(A_AX, A_DX);
+        Xor0(A_DX);
+        CB($F7); CB($F1);                         { div cx }
+        Mov16(A_DI, A_AX);
+        Mov16(A_AX, A_SI);
+        CB($F7); CB($F1);
+        Mov16(A_CX, A_DX);
+        Xor0(A_BX);
+        Mov16(A_DX, A_DI);
+        CB($CB);
+        LabDef(L1);
+        { diviseur >= 65536 : 32 tours de decalage et soustraction }
+        Xor0(A_SI); Xor0(A_DI);
+        Psh(A_BP);
+        MovI16(A_BP, 32);
+        LabDef(L2);
+        Shl1(A_AX); CB($D1); CB($D2);             { shl ax ; rcl dx }
+        CB($D1); CB($D6); CB($D1); CB($D7);       { rcl si ; rcl di }
+        Jcc86(X_B, L3);
+        Alu16(7, A_DI, A_BX);
+        Jcc86(X_B, L4);
+        Jcc86(X_A, L3);
+        Alu16(7, A_SI, A_CX);
+        Jcc86(X_B, L4);
+        LabDef(L3);
+        Alu16(5, A_SI, A_CX); Alu16(3, A_DI, A_BX);
+        CB($0C); CB(1);                           { or al, 1 }
+        LabDef(L4);
+        CB($4D);                                  { dec bp }
+        Jcc86(X_NE, L2);
+        Pp(A_BP);
+        Mov16(A_CX, A_SI); Mov16(A_BX, A_DI);
+        CB($CB);
+      End;
+    RT_SDIV32 :
+      Begin
+        { division signee : quotient tronque, reste du signe du dividende }
+        Mov16(A_DI, A_DX); Alu16(6, A_DI, A_BX);
+        Psh(A_DI); Psh(A_DX);
+        Test16(A_DX, A_DX); CB($79); CB(7); Neg32(A_AX, A_DX);
+        Test16(A_BX, A_BX); CB($79); CB(7); Neg32(A_CX, A_BX);
+        CallRt86(RT_UDIV32);
+        Pp(A_SI); Test16(A_SI, A_SI); CB($79); CB(7); Neg32(A_CX, A_BX);
+        Pp(A_SI); Test16(A_SI, A_SI); CB($79); CB(7); Neg32(A_AX, A_DX);
+        CB($CB);
+      End;
+    RT_STKOVF :
+      Begin
+        OpZ($8E, SG_SS, StartB + 14);
+        OpZ($8B, A_SP, StartB + 12);
+        CallLib86('StackOverflow');
+        CB($CB);
+      End;
+    RT_INTR :
+      Begin
+        { [bp+6] registres (ax bx cx dx si di ds es indicateurs), [bp+10] numero ; retf 8 }
+        L1 := NewLabel;
+        Psh(A_BP); Mov16(A_BP, A_SP);
+        CB($1E); Psh(A_SI); Psh(A_DI);
+        OpX($C4, A_DI, SG_SS, BA_BP, 6);
+        OpX($8B, A_AX, SG_ES, BA_DI, 0); OpX($8B, A_BX, SG_ES, BA_DI, 2);
+        OpX($8B, A_CX, SG_ES, BA_DI, 4); OpX($8B, A_DX, SG_ES, BA_DI, 6);
+        OpX($8B, A_SI, SG_ES, BA_DI, 8);
+        PshM(SG_ES, BA_DI, 12); PshM(SG_ES, BA_DI, 14); PshM(SG_ES, BA_DI, 10);
+        Pp(A_DI); CB($07); CB($1F);               { pop di ; pop es ; pop ds }
+        For K := 1 To 9 Do
+        Begin
+          Case K Of
+            1 : W := $21; 2 : W := $10; 3 : W := $16; 4 : W := $1A; 5 : W := $15;
+            6 : W := $33; 7 : W := $2F; 8 : W := $11; 9 : W := $12;
+          End;
+          L2 := NewLabel;
+          OpX($80, 7, SG_SS, BA_BP, 10); CB(W);  { cmp byte [bp+10], n }
+          Jcc86(X_NE, L2);
+          Psh(A_BP); CB($CD); CB(W); Pp(A_BP);
+          Jmp86(L1);
+          LabDef(L2);
+        End;
+        LabDef(L1);
+        CB($1E); CB($06); Psh(A_DI); CB($9C);    { push ds ; push es ; push di ; pushf }
+        OpX($C4, A_DI, SG_SS, BA_BP, 6);
+        OpX($89, A_AX, SG_ES, BA_DI, 0); OpX($89, A_BX, SG_ES, BA_DI, 2);
+        OpX($89, A_CX, SG_ES, BA_DI, 4); OpX($89, A_DX, SG_ES, BA_DI, 6);
+        OpX($89, A_SI, SG_ES, BA_DI, 8);
+        PpM(SG_ES, BA_DI, 16); PpM(SG_ES, BA_DI, 10); PpM(SG_ES, BA_DI, 14); PpM(SG_ES, BA_DI, 12);
+        Pp(A_DI); Pp(A_SI); CB($1F); Pp(A_BP);
+        CB($CA); CW(8);
+      End;
+  Else
+    Fatal('routine d''execution 8086 absente : ' + IStr(Id));
+  End;
+End;
+
+{ ---------------- traduction d'une fonction (8086) ---------------- }
+
+Procedure BackendFunc86(F : LongInt);
+Var P : PFunc; I, K, Pos : LongInt;
+Begin
+  P := Fn^[F];
+  While CodeB.Len And 15 <> 0 Do CB($90);
+  P^.Code := CodeB.Len;
+  CurFnStart := P^.Code;
+  If ListOn Then ListStr('; ' + P^.Name);
+  Case P^.Kind Of
+    FK_RT : GenRt86(P^.Target);
+    FK_STATICTHUNK :
+      Begin
+        Pop32(A_AX, A_DX);                        { retour long }
+        If P^.RetBuf Then Pop32(A_CX, A_BX);
+        Pp(A_SI); Pp(A_SI);                       { this }
+        If P^.RetBuf Then Push32(A_CX, A_BX);
+        Push32(A_AX, A_DX);
+        CB($EA); AddFix(False, CodeB.Len, FX_FUNC, P^.Target); CD(0);
+      End;
+    FK_UNBOX :
+      Begin
+        SpSi;
+        If P^.RetBuf Then AluMI16(0, SG_SS, BA_SI, 8, 4) Else AluMI16(0, SG_SS, BA_SI, 4, 4);
+        CB($EA); AddFix(False, CodeB.Len, FX_FUNC, P^.Target); CD(0);
+      End;
+  Else
+    If P^.Frame > 60000 Then ErrorNoPos(9022, 'Variables locales trop grandes pour MS-DOS dans ' + P^.Name);
+    Psh(A_BP); Psh(A_BP);
+    Mov16(A_BP, A_SP);
+    SubSp(P^.Frame);
+    { controle de la pile }
+    CB($81); CB($FC); CW(STACK_MARGIN86);         { cmp sp, marge }
+    CB($73); CB(5);                               { jae +5 }
+    CallRt86(RT_STKOVF);
+    If P^.Frame > 0 Then
+    Begin
+      Xor0(A_AX);
+      If P^.Frame <= 32 Then
+      Begin
+        K := 2;
+        While K <= P^.Frame Do Begin OpX($89, A_AX, SG_SS, BA_BP, -K); Inc(K, 2); End;
+      End
+      Else
+      Begin
+        CB($16); CB($07);                         { push ss ; pop es }
+        SpDi;
+        MovI16(A_CX, P^.Frame Shr 1);
+        CB($F3); CB($AB);
+      End;
+    End;
+    If ListOn Then ListCode(P^.Code, 'prologue');
+    For I := 0 To IRCnt - 1 Do
+    Begin
+      Pos := CodeB.Len;
+      If (IR^[I].Op = IR_LINE) And ListOn Then
+        ListStr('@L' + IStr(IR^[I].A) + ',' + IStr(IR^[I].B));
+      GenIR86(IR^[I]);
+      If ListOn And (IR^[I].Op <> IR_LINE) Then ListCode(Pos, IRText(IR^[I]));
+    End;
+  End;
+  ResolveLabels86;
+  P^.CodeEnd := CodeB.Len;
+  If P^.CodeEnd - P^.Code > 65000 Then
+    ErrorNoPos(9022, 'Fonction trop grande pour MS-DOS (64 Ko au plus) : ' + P^.Name);
+  IRCnt := 0;
+End;
+{ ==================================================================== }
+{ Partie 9 ter - Traduction d'une fonction (80386 ou 8086)             }
+{ ==================================================================== }
+
 { ---------------- traduction d'une fonction ---------------- }
 
 Procedure BackendInit;
@@ -16936,6 +18888,14 @@ Begin
   ExcVarB := BssAlloc(4, 4);
   HandlerTopB := BssAlloc(4, 4);
   StartB := BssAlloc(64, 4);
+  If Opt.Platform = PL_DOS Then
+  Begin
+    FpSWB := BssAlloc(4, 4);
+    FpCW1B := BssAlloc(4, 4);
+    FpCW2B := BssAlloc(4, 4);
+    FpTmpB := BssAlloc(4, 4);
+    CallScrB := BssAlloc(4, 4);
+  End;
   ListOn := Opt.Listing Or Opt.AsmOut;
 End;
 
@@ -16944,6 +18904,7 @@ Var P : PFunc; I, K, Pos : LongInt;
 Begin
   BackendInit;
   CurFn := F;
+  If Opt.Platform = PL_DOS Then Begin BackendFunc86(F); Exit; End;
   P := Fn^[F];
   While CodeB.Len And 3 <> 0 Do CB($90);
   P^.Code := CodeB.Len;
@@ -17218,11 +19179,11 @@ Begin
     Again := False;
     While FixScan < FixCnt Do
     Begin
-      If (Fix^[FixScan].Kind = FX_VT) Or (Fix^[FixScan].Kind = FX_TI) Then
+      If ((Fix^[FixScan].Kind And 31) = FX_VT) Or ((Fix^[FixScan].Kind And 31) = FX_TI) Then
       Begin
         T := Fix^[FixScan].Target;
         ReqTI(T);
-        If Fix^[FixScan].Kind = FX_VT Then Ty^[T]^.NeedVT := True;
+        If (Fix^[FixScan].Kind And 31) = FX_VT Then Ty^[T]^.NeedVT := True;
       End;
       Inc(FixScan);
     End;
@@ -17668,15 +19629,196 @@ Begin
   { noms non residents }
   OB(8); OStr('OS2-Zero'); OW(0); OB(0);
 End;
+
+{ ---------------- fichier MZ (MS-DOS, 8086) ---------------- }
+{ Image : amorce (a 0), code (chaque fonction alignee sur 16), donnees.  }
+{ Apres l'image (memoire minimale demandee) : zone a zero (DS), pile     }
+{ (SS), puis le tas jusqu'au sommet de la memoire (PSP:[2]).             }
+{ Chaque mot de segment (pointeur long, appel long) a une relocation.    }
+
+Var
+  MzRel : PLongArr;
+  MzRelCnt, MzRelCap : LongInt;
+  MzCodeOfs, MzDataOfs, MzBssSeg : LongInt;
+
+Procedure MzRelAdd(P : LongInt);
+Begin
+  If MzRelCnt >= MzRelCap Then Grow(Pointer(MzRel), MzRelCap, MzRelCnt + 1, 4);
+  MzRel^[MzRelCnt] := P;
+  Inc(MzRelCnt);
+End;
+
+{ pointeur long (segment:deplacement, segment relatif a l'image) }
+Function FarTarget(Kind, T, Stored : LongInt) : LongInt;
+Var Lin, Sg, Of_ : LongInt;
+Begin
+  Sg := 0; Of_ := 0;
+  Case Kind Of
+    FX_FUNC :
+      Begin
+        If (T <= 0) Or (T > FnCnt) Or (Fn^[T]^.Code < 0) Then Fatal('fonction non produite : ' + IStr(T));
+        Sg := (MzCodeOfs + Fn^[T]^.Code) Shr 4;
+        Of_ := Stored;
+      End;
+    FX_DATA, FX_VT, FX_TI :
+      Begin
+        Lin := MzDataOfs + Stored;
+        If Kind = FX_VT Then
+        Begin
+          If Ty^[T]^.VTData < 0 Then Fatal('table virtuelle absente : ' + TypeName(T));
+          Lin := Lin + Ty^[T]^.VTData;
+        End
+        Else If Kind = FX_TI Then
+        Begin
+          If Ty^[T]^.TIData < 0 Then Fatal('informations de type absentes : ' + TypeName(T));
+          Lin := Lin + Ty^[T]^.TIData;
+        End;
+        Sg := Lin Shr 4;
+        Of_ := Lin And 15;
+      End;
+    FX_BSS : Begin Sg := MzBssSeg; Of_ := Stored; End;
+  Else
+    Fatal('correction impossible pour la cible DOS : ' + IStr(Kind));
+  End;
+  FarTarget := (Sg Shl 16) Or (Of_ And $FFFF);
+End;
+
+Var
+  Stub : TBuf;
+  SRel : Array[0..15] Of LongInt;
+  NSRel : LongInt;
+
+Procedure SB(X : LongInt); Begin BufB(Stub, X); End;
+Procedure SW(X : LongInt); Begin BufW(Stub, X); End;
+Procedure SRelW(X : LongInt); Begin SRel[NSRel] := Stub.Len; Inc(NSRel); SW(X); End;
+
+Procedure WriteMZ;
+Var I, K, V, P, Base, Kind, Stored : LongInt;
+    ImgLen, BssPar, StkSz, StkSeg, HeapSeg, HdrLen, FileLen, MinAlloc, PNoFpu, PMsg : LongInt;
+    InD : Boolean;
+Begin
+  MzRelCnt := 0;
+  If BssSize > 65536 Then
+  Begin
+    ErrorNoPos(9023, 'Trop de variables statiques pour MS-DOS : ' + IStr(BssSize) + ' octets (64 Ko au plus)');
+    Exit;
+  End;
+  StkSz := Opt.StackSize;
+  If StkSz > 65520 Then StkSz := 65520;
+  StkSz := StkSz And Not 15;
+  { emplacements : l'amorce est ecrite deux fois (tailles, puis valeurs) }
+  MzCodeOfs := 0; MzBssSeg := 0; HeapSeg := 0; MzDataOfs := 0;
+  For K := 1 To 2 Do
+  Begin
+    BufInit(Stub);
+    NSRel := 0;
+    SB($8C); SB($C3);                                  { mov bx, es (PSP) }
+    SB($B8); SRelW(MzBssSeg);                          { mov ax, zone a zero }
+    SB($8E); SB($D8); SB($8E); SB($C0);                { mov ds, ax ; mov es, ax }
+    SB($31); SB($FF);                                  { xor di, di }
+    SB($B9); SW((AlignUp(BssSize, 2) Shr 1) And $FFFF); { mov cx, mots }
+    SB($31); SB($C0); SB($FC);                         { xor ax, ax ; cld }
+    If BssSize > 0 Then Begin SB($F3); SB($AB); End;  { rep stosw }
+    SB($89); SB($1E); SW(StartB + 2);                  { mov [StartB+2], bx : PSP:0000 }
+    SB($8E); SB($C3);                                  { mov es, bx }
+    SB($26); SB($A1); SW(2);                           { mov ax, es:[2] : sommet }
+    SB($A3); SW(HeapEndB + 2);
+    SB($C7); SB($06); SW(HeapPtrB + 2); SRelW(HeapSeg);
+    PNoFpu := 0;
+    If Fpu86 Then
+    Begin
+      SB($DB); SB($E3);                                { fninit }
+      SB($B9); SW(64); SB($E2); SB($FE);               { attente }
+      SB($C7); SB($06); SW(FpTmpB); SW($5A5A);
+      SB($DD); SB($3E); SW(FpTmpB);                    { fnstsw [tmp] }
+      SB($B9); SW(64); SB($E2); SB($FE);
+      SB($80); SB($3E); SW(FpTmpB); SB(0);             { cmp byte [tmp], 0 }
+      SB($75); PNoFpu := Stub.Len; SB(0);              { jne pas de coprocesseur }
+      SB($C7); SB($06); SW(FpTmpB); SW($027F);
+      SB($9B); SB($D9); SB($2E); SW(FpTmpB);           { fldcw [tmp] }
+    End;
+    SB($EA); SW(0); SRelW((MzCodeOfs + EntryCode) Shr 4);   { jmp far entree }
+    If PNoFpu > 0 Then
+    Begin
+      Stub.P^[PNoFpu] := Stub.Len - (PNoFpu + 1);
+      SB($0E); SB($1F);                                { push cs ; pop ds }
+      SB($BA); PMsg := Stub.Len; SW(0);                { mov dx, message }
+      SB($B4); SB($09); SB($CD); SB($21);
+      SB($B8); SW($4C01); SB($CD); SB($21);
+      BufPutW(Stub, PMsg, Stub.Len);
+      BufStr(Stub, 'Ce programme demande un coprocesseur arithm' + #130 + 'tique (8087 ou mieux).' + #13#10'$');
+    End;
+    MzCodeOfs := AlignUp(Stub.Len, 16);
+    MzDataOfs := AlignUp(MzCodeOfs + CodeB.Len, 16);
+    ImgLen := MzDataOfs + DataB.Len;
+    MzBssSeg := AlignUp(ImgLen, 16) Shr 4;
+    BssPar := AlignUp(BssSize, 16) Shr 4;
+    StkSeg := MzBssSeg + BssPar;
+    HeapSeg := StkSeg + (StkSz Shr 4);
+  End;
+  If HeapSeg > $9000 Then
+  Begin
+    ErrorNoPos(9024, 'Programme trop gros pour MS-DOS : ' + IStr(HeapSeg * 16) + ' octets sans le tas (576 Ko au plus)');
+    Exit;
+  End;
+  CodeVA := MzCodeOfs; DataVA := MzDataOfs; BssVA := MzBssSeg * 16;
+  { corrections }
+  For I := 0 To FixCnt - 1 Do
+  Begin
+    Kind := Fix^[I].Kind;
+    InD := Fix^[I].InData;
+    If InD Then Base := MzDataOfs Else Base := MzCodeOfs;
+    P := Fix^[I].Ofs;
+    If Kind >= FXW_LO Then
+    Begin
+      If (Kind And 31 = FX_DATA) Or (Kind And 31 = FX_BSS) Then V := FarTarget(Kind And 31, 0, Fix^[I].Target)
+      Else V := FarTarget(Kind And 31, Fix^[I].Target, 0);
+      If Kind >= FXW_HI Then
+      Begin
+        If InD Then BufPutW(DataB, P, V Shr 16) Else BufPutW(CodeB, P, V Shr 16);
+        MzRelAdd(Base + P);
+      End
+      Else If InD Then BufPutW(DataB, P, V And $FFFF) Else BufPutW(CodeB, P, V And $FFFF);
+    End
+    Else
+    Begin
+      If InD Then Stored := BufGetD(DataB, P) Else Stored := BufGetD(CodeB, P);
+      V := FarTarget(Kind, Fix^[I].Target, Stored);
+      If InD Then BufPutD(DataB, P, V) Else BufPutD(CodeB, P, V);
+      MzRelAdd(Base + P + 2);
+    End;
+  End;
+  For I := 0 To NSRel - 1 Do MzRelAdd(SRel[I]);
+  If MzRelCnt > 65535 Then
+  Begin
+    ErrorNoPos(9024, 'Programme trop gros pour MS-DOS : ' + IStr(MzRelCnt) + ' relocations (65535 au plus)');
+    Exit;
+  End;
+  HdrLen := AlignUp(28 + 4 * MzRelCnt, 16);
+  FileLen := HdrLen + ImgLen;
+  MinAlloc := (AlignUp(ImgLen, 16) - ImgLen) Div 16 + BssPar + (StkSz Shr 4) + 256;
+  BufInit(OutB);
+  OW($5A4D); OW(FileLen Mod 512); OW((FileLen + 511) Div 512); OW(MzRelCnt);
+  OW(HdrLen Shr 4); OW(MinAlloc); OW($FFFF); OW(StkSeg); OW(StkSz);
+  OW(0); OW(0); OW(0); OW($1C); OW(0);
+  For I := 0 To MzRelCnt - 1 Do Begin OW(MzRel^[I] And 15); OW(MzRel^[I] Shr 4); End;
+  OPad(HdrLen);
+  BufNeed(OutB, ImgLen + 16);
+  Move(Stub.P^[0], OutB.P^[OutB.Len], Stub.Len); OutB.Len := OutB.Len + Stub.Len;
+  OPad(HdrLen + MzCodeOfs);
+  Move(CodeB.P^[0], OutB.P^[OutB.Len], CodeB.Len); OutB.Len := OutB.Len + CodeB.Len;
+  OPad(HdrLen + MzDataOfs);
+  If DataB.Len > 0 Then Begin Move(DataB.P^[0], OutB.P^[OutB.Len], DataB.Len); OutB.Len := OutB.Len + DataB.Len; End;
+End;
 { ==================================================================== }
 { Partie 50 - Bibliotheque integree, ecrite en C#                      }
 { ==================================================================== }
 { Compilee avec chaque programme (seules les methodes atteintes        }
-{ produisent du code). Source : lib.cs du compilateur, 6838 lignes,      }
+{ produisent du code). Source : lib.cs du compilateur, 7340 lignes,      }
 { en morceaux de 240 caracteres au plus (lignes separees par #10).     }
 
 Const
-  ZLIB_COUNT = 1282;
+  ZLIB_COUNT = 1342;
   ZLIB_LINES : Array[1..ZLIB_COUNT] Of String[240] = (
     #10#10#10#10#10#10'namespace System'#10'{'#10'public class Object'#10'{'#10'public Object() { }'#10'public virtual string ToString() { return GetType().FullName; }'#10'public virtual bool Equals(object obj) { return __Rt.AddrOf(this) == __Rt.AddrOf(obj); }'#10,
     'public virtual int GetHashCode() { return __Rt.AddrOf(this) >> 3; }'#10'public Type GetType() { return __Rt.TypeFromTI(__Rt.TIOf(this)); }'#10'public static bool ReferenceEquals(object a, object b) { return __Rt.AddrOf(a) == __Rt.AddrOf(b); }'#10,
@@ -17753,27 +19895,38 @@ Const
     'namespace System'#10'{'#10'internal static class __Rt'#10'{'#10#10'internal static extern int Peek(int a);'#10'internal static extern void Poke(int a, int v);'#10'internal static extern int PeekW(int a);'#10'internal static extern void PokeW(int a, int v);'#10,
     'internal static extern int PeekB(int a);'#10'internal static extern void PokeB(int a, int v);'#10'internal static extern int AddrOf(object o);'#10'internal static extern T ObjAt<T>(int a);'#10'internal static extern void MemMove(int dst, int src, int n);'#10,
     'internal static extern int Alloc(int n);'#10'internal static extern void ThrowRaw(object e);'#10'internal static extern string StrAlloc(int n);'#10'internal static extern int GetEbp();'#10'internal static extern int StartupInfo(int k);'#10,
-    'internal static extern double Sqrt(double x);'#10'internal static extern double Sin(double x);'#10'internal static extern double Cos(double x);'#10'internal static extern double Tan(double x);'#10'internal static extern double Atan(double x);'#10,
-    'internal static extern double Atan2(double y, double x);'#10'internal static extern double Exp(double x);'#10'internal static extern double Log(double x);'#10'internal static extern double Floor(double x);'#10,
-    'internal static extern double Ceiling(double x);'#10'internal static extern double RoundEven(double x);'#10'internal static extern double Truncate(double x);'#10'internal static extern double FAbs(double x);'#10,
-    'internal static extern bool Eq<T>(T a, T b);'#10'internal static extern int Hash<T>(T a);'#10'internal static extern int Cmp<T>(T a, T b);'#10'internal static extern object BoxAny<T>(T a);'#10'internal static extern T UnboxAny<T>(object o);'#10,
-    'internal static extern int SizeOf<T>();'#10'internal static extern bool IsValueType<T>();'#10'internal static extern long DoubleBits(double d);'#10'internal static extern double BitsDouble(long l);'#10,
+    'internal static extern double Sqrt(double x);'#10'#if ZCS_DOS || ZCS_SOFTMATH'#10#10'internal static double Sin(double x) { return __M87.Sin(x); }'#10'internal static double Cos(double x) { return __M87.Cos(x); }'#10,
+    'internal static double Tan(double x) { return __M87.Tan(x); }'#10'internal static double Atan(double x) { return __M87.Atan(x); }'#10'internal static double Atan2(double y, double x) { return __M87.Atan2(y, x); }'#10,
+    'internal static double Exp(double x) { return __M87.Exp(x); }'#10'#else'#10'internal static extern double Sin(double x);'#10'internal static extern double Cos(double x);'#10'internal static extern double Tan(double x);'#10,
+    'internal static extern double Atan(double x);'#10'internal static extern double Atan2(double y, double x);'#10'internal static extern double Exp(double x);'#10'#endif'#10'internal static extern double Log(double x);'#10,
+    'internal static extern double Floor(double x);'#10'internal static extern double Ceiling(double x);'#10'internal static extern double RoundEven(double x);'#10'internal static extern double Truncate(double x);'#10,
+    'internal static extern double FAbs(double x);'#10'internal static extern bool Eq<T>(T a, T b);'#10'internal static extern int Hash<T>(T a);'#10'internal static extern int Cmp<T>(T a, T b);'#10'internal static extern object BoxAny<T>(T a);'#10,
+    'internal static extern T UnboxAny<T>(object o);'#10'internal static extern int SizeOf<T>();'#10'internal static extern bool IsValueType<T>();'#10'internal static extern long DoubleBits(double d);'#10'internal static extern double BitsDouble(long l);'#10,
     'internal static extern void MemSet(int dst, int v, int n);'#10'internal static extern int TypeHandle<T>();'#10'internal static extern int TIOf(object o);'#10'internal static extern int Hash8(long v);'#10'internal static extern int CmpI4(int a, int b);'#10,
     'internal static extern int CmpU4(uint a, uint b);'#10'internal static extern int CmpI8(long a, long b);'#10'internal static extern int CmpU8(ulong a, ulong b);'#10'internal static extern int CmpR8(double a, double b);'#10,
     'internal static extern int RetAddr();'#10'internal static extern char StrChar(string s, int i);'#10'internal static extern bool IsNaN(double d);'#10'internal static extern double Fmod(double x, double y);'#10,
     'internal static extern void SetHeap(int start, int end);'#10'internal static extern int StartupAddr(int k);'#10'internal static extern void CoSwitch(int save, int to);'#10'internal static extern long ScaleRound(double v, int k);'#10,
-    'internal static extern double ScaleX(long m, int k);'#10#10'internal const int HeapChunk = 1048576;'#10'internal static string[] _args;'#10#10#10'internal static void Init() { __Os.Init(); }'#10'internal static void Exit(int code)'#10'{'#10'Console.Flush();'#10,
-    '__Os.Exit(code);'#10'}'#10'internal static void MoreHeap(int size)'#10'{'#10'int n = size + 64;'#10'if (n < HeapChunk) n = HeapChunk;'#10'int p = __Os.AllocMem(n);'#10'if (p == 0)'#10'{'#10,
-    '__Os.WriteNoAlloc("Exception non g\u00e9r\u00e9e : System.OutOfMemoryException : m\u00e9moire insuffisante\r\n");'#10'__Os.Exit(1);'#10'}'#10'MemSet(p, 0, n);'#10'p = (p + 7) & ~7;'#10'SetHeap(p, p + n - 8);'#10'}'#10'internal static string[] GetArgs()'#10'{'#10,
-    'if (_args == null) _args = __Os.ParseArgs(false);'#10'return _args;'#10'}'#10#10#10'internal static void Unhandled(Exception e)'#10'{'#10'Console.Flush();'#10'string m = e == null ? "" : e.Message;'#10,
-    '__Os.WriteErr("Exception non g\u00e9r\u00e9e : " + (e == null ? "System.Exception" : e.GetType().FullName) + " : " + m);'#10'__Os.Exit(1);'#10'}'#10'internal static void Throw(Exception e)'#10'{'#10'if (AddrOf(e) == 0) e = new NullReferenceException();'#10,
-    'if (e._addr == 0) e._addr = RetAddr();'#10'ThrowRaw(e);'#10'}'#10'internal static void Rethrow(object e) { ThrowRaw(e); }'#10'internal static void ThrowNull() { Throw(new NullReferenceException()); }'#10,
-    'internal static void ThrowIndex() { Throw(new IndexOutOfRangeException()); }'#10'internal static void ThrowDivZero() { Throw(new DivideByZeroException()); }'#10'internal static void ThrowOverflow() { Throw(new OverflowException()); }'#10,
-    'internal static void ThrowCast() { Throw(new InvalidCastException()); }'#10'internal static void ThrowSwitch() { Throw(new InvalidOperationException("Aucune branche de l''expression switch ne correspond \u00e0 la valeur.")); }'#10#10#10,
-    'internal static bool IsInst(object o, int ti)'#10'{'#10'if (AddrOf(o) == 0) return false;'#10'int t = TIOf(o);'#10'if (t == ti) return true;'#10'if ((Peek(ti + 12) & 4) != 0)'#10'{'#10'for (; t != 0; t = Peek(t))'#10'{'#10'int m = Peek(t + 16);'#10'if (m != 0)'#10,
-    'for (; Peek(m) != 0; m += 8) if (Peek(m) == ti) return true;'#10'}'#10'return false;'#10'}'#10'for (t = Peek(t); t != 0; t = Peek(t)) if (t == ti) return true;'#10#10'int f = Peek(TIOf(o) + 12);'#10,
-    'if ((f & 2) != 0 && (Peek(ti + 12) & 2) != 0 && Peek(ti + 40) == Peek(TIOf(o) + 40))'#10'{'#10'int e1 = Peek(TIOf(o) + 20), e2 = Peek(ti + 20);'#10'if ((Peek(e1 + 12) & 1) == 0 && (Peek(e2 + 12) & 1) == 0)'#10,
-    'return new Type(e2).IsAssignableFrom(new Type(e1));'#10'}'#10'return false;'#10'}'#10'internal static object CastClass(object o, int ti)'#10'{'#10'if (AddrOf(o) == 0) return o;'#10'if (!IsInst(o, ti))'#10,
+    'internal static extern double ScaleX(long m, int k);'#10'#if ZCS_DOS'#10'internal static extern void Intr(int no, int regs);'#10'#endif'#10#10'internal const int HeapChunk = 1048576;'#10'internal static string[] _args;'#10#10#10,
+    'internal static void Init() { __Os.Init(); }'#10'internal static void Exit(int code)'#10'{'#10'Console.Flush();'#10'__Os.Exit(code);'#10'}'#10'internal static void MoreHeap(int size)'#10'{'#10'#if ZCS_DOS'#10#10,
+    '__Os.WriteNoAlloc("Exception non g\u00e9r\u00e9e : System.OutOfMemoryException : m\u00e9moire insuffisante\r\n");'#10'__Os.Exit(1);'#10'#else'#10'int n = size + 64;'#10'if (n < HeapChunk) n = HeapChunk;'#10'int p = __Os.AllocMem(n);'#10'if (p == 0)'#10'{'#10,
+    '__Os.WriteNoAlloc("Exception non g\u00e9r\u00e9e : System.OutOfMemoryException : m\u00e9moire insuffisante\r\n");'#10'__Os.Exit(1);'#10'}'#10'MemSet(p, 0, n);'#10'p = (p + 7) & ~7;'#10'SetHeap(p, p + n - 8);'#10'#endif'#10'}'#10#10,
+    'internal static void ThrowTooBig() { Throw(new OutOfMemoryException("Objet trop grand pour MS-DOS (64 Ko au plus)")); }'#10'internal static void StackOverflow()'#10'{'#10'Console.Flush();'#10,
+    '__Os.WriteNoAlloc("Exception non g\u00e9r\u00e9e : System.StackOverflowException : d\u00e9bordement de la pile\r\n");'#10'__Os.Exit(1);'#10'}'#10'internal static int MulOvf4(int a, int b)'#10'{'#10'long r = (long)a * b;'#10,
+    'if (r < int.MinValue || r > int.MaxValue) ThrowOverflow();'#10'return (int)r;'#10'}'#10'internal static uint MulOvfU4(uint a, uint b)'#10'{'#10'ulong r = (ulong)a * b;'#10'if (r > 0xFFFFFFFFUL) ThrowOverflow();'#10'return (uint)r;'#10'}'#10,
+    'internal static long MulOvf8(long a, long b)'#10'{'#10'if (a == 0 || b == 0) return 0;'#10'long r = a * b;'#10'if ((a == -1 && b == long.MinValue) || (b == -1 && a == long.MinValue) || r / b != a) ThrowOverflow();'#10'return r;'#10'}'#10#10,
+    'internal static ulong UDivMod8(ulong a, ulong b, bool rem)'#10'{'#10'if (b == 0) ThrowDivZero();'#10'if ((a >> 32) == 0 && (b >> 32) == 0)'#10'{'#10'uint x = (uint)a, y = (uint)b;'#10'return rem ? x % y : x / y;'#10'}'#10'if (b > a) return rem ? a : 0UL;'#10,
+    'ulong r = 0, q = 0;'#10'for (int i = 0; i < 64; i++)'#10'{'#10'bool c = (long)r < 0;'#10'r = (r << 1) | (a >> 63);'#10'a <<= 1;'#10'q <<= 1;'#10'if (c || r >= b) { r -= b; q |= 1UL; }'#10'}'#10'return rem ? r : q;'#10'}'#10,
+    'internal static ulong UDiv8(ulong a, ulong b) { return UDivMod8(a, b, false); }'#10'internal static ulong URem8(ulong a, ulong b) { return UDivMod8(a, b, true); }'#10'internal static long Div8(long a, long b)'#10'{'#10'if (b == -1) return -a;'#10,
+    'ulong q = UDivMod8(a < 0 ? (ulong)(-a) : (ulong)a, b < 0 ? (ulong)(-b) : (ulong)b, false);'#10'return (a < 0) != (b < 0) ? -(long)q : (long)q;'#10'}'#10'internal static long Rem8(long a, long b)'#10'{'#10'if (b == -1) return 0;'#10,
+    'ulong r = UDivMod8(a < 0 ? (ulong)(-a) : (ulong)a, b < 0 ? (ulong)(-b) : (ulong)b, true);'#10'return a < 0 ? -(long)r : (long)r;'#10'}'#10'internal static string[] GetArgs()'#10'{'#10'if (_args == null) _args = __Os.ParseArgs(false);'#10'return _args;'#10'}'#10#10#10,
+    'internal static void Unhandled(Exception e)'#10'{'#10'Console.Flush();'#10'string m = e == null ? "" : e.Message;'#10'__Os.WriteErr("Exception non g\u00e9r\u00e9e : " + (e == null ? "System.Exception" : e.GetType().FullName) + " : " + m);'#10'__Os.Exit(1);'#10'}'#10,
+    'internal static void Throw(Exception e)'#10'{'#10'if (AddrOf(e) == 0) e = new NullReferenceException();'#10'if (e._addr == 0) e._addr = RetAddr();'#10'ThrowRaw(e);'#10'}'#10'internal static void Rethrow(object e) { ThrowRaw(e); }'#10,
+    'internal static void ThrowNull() { Throw(new NullReferenceException()); }'#10'internal static void ThrowIndex() { Throw(new IndexOutOfRangeException()); }'#10'internal static void ThrowDivZero() { Throw(new DivideByZeroException()); }'#10,
+    'internal static void ThrowOverflow() { Throw(new OverflowException()); }'#10'internal static void ThrowCast() { Throw(new InvalidCastException()); }'#10,
+    'internal static void ThrowSwitch() { Throw(new InvalidOperationException("Aucune branche de l''expression switch ne correspond \u00e0 la valeur.")); }'#10#10#10'internal static bool IsInst(object o, int ti)'#10'{'#10'if (AddrOf(o) == 0) return false;'#10,
+    'int t = TIOf(o);'#10'if (t == ti) return true;'#10'if ((Peek(ti + 12) & 4) != 0)'#10'{'#10'for (; t != 0; t = Peek(t))'#10'{'#10'int m = Peek(t + 16);'#10'if (m != 0)'#10'for (; Peek(m) != 0; m += 8) if (Peek(m) == ti) return true;'#10'}'#10'return false;'#10'}'#10,
+    'for (t = Peek(t); t != 0; t = Peek(t)) if (t == ti) return true;'#10#10'int f = Peek(TIOf(o) + 12);'#10'if ((f & 2) != 0 && (Peek(ti + 12) & 2) != 0 && Peek(ti + 40) == Peek(TIOf(o) + 40))'#10'{'#10'int e1 = Peek(TIOf(o) + 20), e2 = Peek(ti + 20);'#10,
+    'if ((Peek(e1 + 12) & 1) == 0 && (Peek(e2 + 12) & 1) == 0)'#10'return new Type(e2).IsAssignableFrom(new Type(e1));'#10'}'#10'return false;'#10'}'#10'internal static object CastClass(object o, int ti)'#10'{'#10'if (AddrOf(o) == 0) return o;'#10'if (!IsInst(o, ti))'#10,
     'Throw(new InvalidCastException("Impossible d''effectuer un cast d''un objet de type ''" + o.GetType().FullName + "'' en type ''" + new Type(ti).FullName + "''."));'#10'return o;'#10'}'#10,
     'internal static object AsClass(object o, int ti) { return IsInst(o, ti) ? o : null; }'#10'internal static Type TypeFromTI(int ti) { return ti == 0 ? null : new Type(ti); }'#10#10#10'internal static string ToStr(object o)'#10'{'#10,
     'if (AddrOf(o) == 0) return "";'#10'string s = o.ToString();'#10'return AddrOf(s) == 0 ? "" : s;'#10'}'#10'internal static string FmtObj(object o, string f)'#10'{'#10'if (AddrOf(o) == 0) return "";'#10'IFormattable x = o as IFormattable;'#10,
@@ -17792,8 +19945,37 @@ Const
     'internal static System.Collections.Generic.IEnumerator<T> ListEnum<T>(System.Collections.Generic.List<T> l) { return l.GetEnumerator(); }'#10#10,
     'internal static System.Collections.Generic.IEnumerable<T> MkIter<T>(Action body) { return new System.Collections.Generic.__Iter<T>(body); }'#10,
     'internal static System.Collections.Generic.IEnumerator<T> MkIterE<T>(Action body) { return new System.Collections.Generic.__Iter<T>(body); }'#10'internal static void IterYield<T>(T v)'#10'{'#10,
-    'System.Collections.Generic.__Iter<T> it = (System.Collections.Generic.__Iter<T>)System.Collections.Generic.__IterBase.Cur;'#10'it._cur = v;'#10'it.Suspend();'#10'}'#10'}'#10'}'#10#10#10#10#10'namespace System'#10'{'#10'using System.Runtime.InteropServices;'#10#10,
-    'internal static class __Os'#10'{'#10'#if ZCS_OS2'#10'[DllImport("DOSCALLS")] static extern int DosWrite(int h, int buf, int n, int pActual);'#10'[DllImport("DOSCALLS")] static extern int DosRead(int h, int buf, int n, int pActual);'#10,
+    'System.Collections.Generic.__Iter<T> it = (System.Collections.Generic.__Iter<T>)System.Collections.Generic.__IterBase.Cur;'#10'it._cur = v;'#10'it.Suspend();'#10'}'#10'}'#10'}'#10#10#10#10#10#10#10'#if ZCS_DOS || ZCS_SOFTMATH'#10'namespace System'#10'{'#10'internal static class __M87'#10'{'#10,
+    'const double S1 = -1.66666666666666324348e-01, S2 = 8.33333333332248946124e-03,'#10'S3 = -1.98412698298579493134e-04, S4 = 2.75573137070700676789e-06,'#10'S5 = -2.50507602534068634195e-08, S6 = 1.58969099521155010221e-10;'#10,
+    'const double C1 = 4.16666666666666019037e-02, C2 = -1.38888888888741095749e-03,'#10'C3 = 2.48015872894767294178e-05, C4 = -2.75573143513906633035e-07,'#10'C5 = 2.08757232129817482790e-09, C6 = -1.13596475577881948265e-11;'#10,
+    'const double InvPio2 = 6.36619772367581382433e-01, Pio2_1 = 1.57079632673412561417e+00,'#10'Pio2_1t = 6.07710050650619224932e-11, Pio2_2 = 6.07710050630396597660e-11,'#10'Pio2_2t = 2.02226624879595063154e-21, Pio2_3 = 2.02226624871116645580e-21,'#10,
+    'Pio2_3t = 8.47842766036889956997e-32;'#10'const double Pio4 = 7.85398163397448278999e-01;'#10#10'static double _y0, _y1;'#10#10'static double KSin(double x, double y, int iy)'#10'{'#10'double z = x * x;'#10'double v = z * x;'#10,
+    'double r = S2 + z * (S3 + z * (S4 + z * (S5 + z * S6)));'#10'if (iy == 0) return x + v * (S1 + z * r);'#10'return x - ((z * (0.5 * y - v * r) - y) - v * S1);'#10'}'#10'static double KCos(double x, double y)'#10'{'#10'double z = x * x;'#10'double w = z * z;'#10,
+    'double r = z * (C1 + z * (C2 + z * C3)) + w * w * (C4 + z * (C5 + z * C6));'#10'double hz = 0.5 * z;'#10'w = 1.0 - hz;'#10'return w + (((1.0 - w) - hz) + (z * r - x * y));'#10'}'#10#10'static int RemPio2(double x)'#10'{'#10'double fn = __Rt.RoundEven(x * InvPio2);'#10,
+    'int n = (int)(long)fn;'#10'double r = x - fn * Pio2_1;'#10'double t = r;'#10'double w = fn * Pio2_2;'#10'r = t - w;'#10'w = fn * Pio2_2t - ((t - r) - w);'#10't = r;'#10'w = fn * Pio2_3;'#10'r = t - w;'#10'w = fn * Pio2_3t - ((t - r) - w);'#10'_y0 = r - w;'#10'_y1 = (r - _y0) - w;'#10,
+    'return n;'#10'}'#10'static bool Bad(double x) { return __Rt.IsNaN(x) || x - x != 0; }'#10#10'internal static double Sin(double x)'#10'{'#10'if (Bad(x)) return 0.0 / 0.0;'#10'if (__Rt.FAbs(x) <= Pio4) return KSin(x, 0, 0);'#10'int n = RemPio2(x) & 3;'#10,
+    'if (n == 0) return KSin(_y0, _y1, 1);'#10'if (n == 1) return KCos(_y0, _y1);'#10'if (n == 2) return -KSin(_y0, _y1, 1);'#10'return -KCos(_y0, _y1);'#10'}'#10'internal static double Cos(double x)'#10'{'#10'if (Bad(x)) return 0.0 / 0.0;'#10,
+    'if (__Rt.FAbs(x) <= Pio4) return KCos(x, 0);'#10'int n = RemPio2(x) & 3;'#10'if (n == 0) return KCos(_y0, _y1);'#10'if (n == 1) return -KSin(_y0, _y1, 1);'#10'if (n == 2) return -KCos(_y0, _y1);'#10'return KSin(_y0, _y1, 1);'#10'}'#10,
+    'internal static double Tan(double x)'#10'{'#10'if (Bad(x)) return 0.0 / 0.0;'#10'if (__Rt.FAbs(x) <= Pio4) return KSin(x, 0, 0) / KCos(x, 0);'#10'int n = RemPio2(x) & 1;'#10'double s = KSin(_y0, _y1, 1), c = KCos(_y0, _y1);'#10'return n == 0 ? s / c : -c / s;'#10'}'#10#10,
+    'static readonly double[] AtanHi = { 4.63647609000806093515e-01, 7.85398163397448278999e-01, 9.82793723247329054082e-01, 1.57079632679489655800e+00 };'#10,
+    'static readonly double[] AtanLo = { 2.26987774529616870924e-17, 3.06161699786838301793e-17, 1.39033110312309984516e-17, 6.12323399573676603587e-17 };'#10'const double AT0 = 3.33333333333329318027e-01, AT1 = -1.99999999998764832476e-01,'#10,
+    'AT2 = 1.42857142725034663711e-01, AT3 = -1.11111104054623557880e-01,'#10'AT4 = 9.09088713343650656196e-02, AT5 = -7.69187620504482999495e-02,'#10'AT6 = 6.66107313738753120669e-02, AT7 = -5.83357013379057348645e-02,'#10,
+    'AT8 = 4.97687799461593236017e-02, AT9 = -3.65315727442169155270e-02,'#10'AT10 = 1.62858201153657823623e-02;'#10#10'internal static double Atan(double x)'#10'{'#10'if (__Rt.IsNaN(x)) return x;'#10'bool neg = x < 0;'#10'double ax = __Rt.FAbs(x);'#10'int id;'#10,
+    'if (ax >= 7.378697629483821e19) return neg ? -(AtanHi[3] + AtanLo[3]) : AtanHi[3] + AtanLo[3];'#10'if (ax < 0.4375)'#10'{'#10'if (ax < 7.450580596923828e-09) return x;'#10'id = -1;'#10'}'#10'else'#10'{'#10'if (ax < 1.1875)'#10'{'#10,
+    'if (ax < 0.6875) { id = 0; x = (2.0 * ax - 1.0) / (2.0 + ax); }'#10'else { id = 1; x = (ax - 1.0) / (ax + 1.0); }'#10'}'#10'else'#10'{'#10'if (ax < 2.4375) { id = 2; x = (ax - 1.5) / (1.0 + 1.5 * ax); }'#10'else { id = 3; x = -1.0 / ax; }'#10'}'#10'}'#10'double z = x * x;'#10,
+    'double w = z * z;'#10'double s1 = z * (AT0 + w * (AT2 + w * (AT4 + w * (AT6 + w * (AT8 + w * AT10)))));'#10'double s2 = w * (AT1 + w * (AT3 + w * (AT5 + w * (AT7 + w * AT9))));'#10'if (id < 0) return x - x * (s1 + s2);'#10,
+    'z = AtanHi[id] - ((x * (s1 + s2) - AtanLo[id]) - x);'#10'return neg ? -z : z;'#10'}'#10#10'const double PiO4 = 7.8539816339744827900e-01, PiO2 = 1.5707963267948965580e+00,'#10'Pi = 3.1415926535897931160e+00, PiLo = 1.2246467991473531772e-16;'#10#10,
+    'internal static double Atan2(double y, double x)'#10'{'#10'if (__Rt.IsNaN(x) || __Rt.IsNaN(y)) return 0.0 / 0.0;'#10'if (x == 1.0) return Atan(y);'#10'bool sy = __Rt.DoubleBits(y) < 0, sx = __Rt.DoubleBits(x) < 0;'#10'int m = (sy ? 1 : 0) + (sx ? 2 : 0);'#10,
+    'if (y == 0)'#10'{'#10'if (m < 2) return y;'#10'return m == 2 ? Pi : -Pi;'#10'}'#10'if (x == 0) return sy ? -PiO2 : PiO2;'#10'bool xinf = x - x != 0, yinf = y - y != 0;'#10'if (xinf)'#10'{'#10'if (yinf)'#10'{'#10'if (m == 0) return PiO4;'#10'if (m == 1) return -PiO4;'#10,
+    'if (m == 2) return 3.0 * PiO4;'#10'return -3.0 * PiO4;'#10'}'#10'if (m == 0) return 0.0;'#10'if (m == 1) return -0.0;'#10'if (m == 2) return Pi;'#10'return -Pi;'#10'}'#10'if (yinf) return sy ? -PiO2 : PiO2;'#10'double q = __Rt.FAbs(y / x), z;'#10,
+    'if (q > 1.152921504606847e18) z = PiO2 + 0.5 * PiLo;'#10'else if (sx && q < 8.673617379884035e-19) z = 0.0;'#10'else z = Atan(q);'#10'if (m == 0) return z;'#10'if (m == 1) return -z;'#10'if (m == 2) return Pi - (z - PiLo);'#10'return (z - PiLo) - Pi;'#10'}'#10#10,
+    'const double Ln2Hi = 6.93147180369123816490e-01, Ln2Lo = 1.90821492927058770002e-10,'#10'InvLn2 = 1.44269504088896338700e+00,'#10'P1 = 1.66666666666666019037e-01, P2 = -2.77777777770155933842e-03,'#10,
+    'P3 = 6.61375632143793436117e-05, P4 = -1.65339022054652515390e-06,'#10'P5 = 4.13813679705723846039e-08;'#10#10'static double Pow2(int k) { return __Rt.BitsDouble((long)(k + 1023) << 52); }'#10#10'internal static double Exp(double x)'#10'{'#10,
+    'if (__Rt.IsNaN(x)) return x;'#10'if (x > 7.09782712893383973096e+02) return 1.0 / 0.0;'#10'if (x < -7.45133219101941108420e+02) return 0.0;'#10'double ax = __Rt.FAbs(x), hi = 0, lo = 0;'#10'int k = 0;'#10'if (ax > 0.5 * Ln2Hi)'#10'{'#10'if (ax < 1.5 * Ln2Hi)'#10'{'#10,
+    'if (x >= 0) { hi = x - Ln2Hi; lo = Ln2Lo; k = 1; }'#10'else { hi = x + Ln2Hi; lo = -Ln2Lo; k = -1; }'#10'}'#10'else'#10'{'#10'k = (int)(InvLn2 * x + (x < 0 ? -0.5 : 0.5));'#10'double t = k;'#10'hi = x - t * Ln2Hi;'#10'lo = t * Ln2Lo;'#10'}'#10'x = hi - lo;'#10'}'#10,
+    'else if (ax < 3.725290298461914e-09) return 1.0 + x;'#10'double t2 = x * x;'#10'double c = x - t2 * (P1 + t2 * (P2 + t2 * (P3 + t2 * (P4 + t2 * P5))));'#10'if (k == 0) return 1.0 - ((x * c) / (c - 2.0) - x);'#10,
+    'double y = 1.0 - ((lo - (x * c) / (2.0 - c)) - hi);'#10'if (k >= -1021) return y * Pow2(k);'#10'return y * Pow2(k + 1000) * Pow2(-1000);'#10'}'#10'}'#10'}'#10'#endif'#10#10#10#10#10#10'namespace System'#10'{'#10'using System.Runtime.InteropServices;'#10#10'internal static class __Os'#10'{'#10,
+    '#if ZCS_OS2'#10'[DllImport("DOSCALLS")] static extern int DosWrite(int h, int buf, int n, int pActual);'#10'[DllImport("DOSCALLS")] static extern int DosRead(int h, int buf, int n, int pActual);'#10,
     '[DllImport("DOSCALLS")] static extern int DosOpen(int name, int phf, int pAction, int size, int attr, int flags, int mode, int eaop);'#10'[DllImport("DOSCALLS")] static extern int DosClose(int h);'#10,
     '[DllImport("DOSCALLS")] static extern int DosDelete(int name);'#10'[DllImport("DOSCALLS")] static extern int DosCreateDir(int name, int eaop);'#10'[DllImport("DOSCALLS")] static extern int DosDeleteDir(int name);'#10,
     '[DllImport("DOSCALLS")] static extern int DosQueryPathInfo(int name, int level, int buf, int cb);'#10'[DllImport("DOSCALLS")] static extern int DosQueryCurrentDisk(int pDisk, int pLogical);'#10,
@@ -17814,54 +19996,72 @@ Const
     '[DllImport("KERNEL32")] static extern int FindNextFileA(int h, int data);'#10'[DllImport("KERNEL32")] static extern int FindClose(int h);'#10'[DllImport("KERNEL32")] static extern int MoveFileA(int oldName, int newName);'#10,
     '[DllImport("KERNEL32")] static extern int SetConsoleTextAttribute(int h, int attr);'#10'[DllImport("KERNEL32")] static extern int SetConsoleCursorPosition(int h, int coord);'#10,
     '[DllImport("KERNEL32")] static extern int GetConsoleScreenBufferInfo(int h, int info);'#10'[DllImport("KERNEL32")] static extern int FillConsoleOutputCharacterA(int h, int c, int n, int coord, int pDone);'#10,
-    '[DllImport("KERNEL32")] static extern int FillConsoleOutputAttribute(int h, int a, int n, int coord, int pDone);'#10'static int _hout, _hin, _herr;'#10'#endif'#10#10'internal static int LastError;'#10'static byte[] _io;'#10#10,
-    'internal static int Scr(int k) { return __Rt.StartupAddr(k); }'#10'internal static int BufAddr(byte[] b) { return __Rt.AddrOf(b) + 8; }'#10#10#10'internal static byte[] Z(string s)'#10'{'#10'int n = s.Length;'#10'byte[] b = new byte[n + 1];'#10,
-    'for (int i = 0; i < n; i++) b[i] = (byte)Console.ToCp850(s[i]);'#10'return b;'#10'}'#10'internal static string FromZ(int p)'#10'{'#10'if (p == 0) return null;'#10'int n = 0;'#10'while (__Rt.PeekB(p + n) != 0) n++;'#10'return FromBytes(p, n);'#10'}'#10,
-    'internal static string FromBytes(int p, int n)'#10'{'#10'string s = __Rt.StrAlloc(n);'#10'int d = __Rt.AddrOf(s) + 8;'#10'for (int i = 0; i < n; i++) __Rt.PokeW(d + i * 2, Console.FromCp850(__Rt.PeekB(p + i)));'#10'return s;'#10'}'#10#10'internal static void Init()'#10'{'#10,
-    '_io = new byte[4096];'#10'#if ZCS_WIN32'#10'_hout = GetStdHandle(-11);'#10'_hin = GetStdHandle(-10);'#10'_herr = GetStdHandle(-12);'#10'#endif'#10'}'#10#10'internal static void Exit(int code)'#10'{'#10'#if ZCS_OS2'#10'DosExit(1, code);'#10'#endif'#10'#if ZCS_WIN32'#10'ExitProcess(code);'#10,
-    '#endif'#10'}'#10#10'internal static int AllocMem(int n)'#10'{'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(4), 0);'#10'if (DosAllocMem(Scr(4), n, 0x13) != 0) return 0;'#10'return __Rt.Peek(Scr(4));'#10'#endif'#10'#if ZCS_WIN32'#10'return HeapAlloc(GetProcessHeap(), 8, n);'#10'#endif'#10'}'#10#10#10,
-    'internal static int WriteRaw(int h, int buf, int n)'#10'{'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(5), 0);'#10'LastError = DosWrite(h, buf, n, Scr(5));'#10'return LastError != 0 ? -1 : __Rt.Peek(Scr(5));'#10'#endif'#10'#if ZCS_WIN32'#10,
-    'if (h == 1) h = _hout; else if (h == 2) h = _herr; else if (h == 0) h = _hin;'#10'__Rt.Poke(Scr(5), 0);'#10'if (WriteFile(h, buf, n, Scr(5), 0) == 0) { LastError = 5; return -1; }'#10'return __Rt.Peek(Scr(5));'#10'#endif'#10'}'#10,
-    'internal static int ReadRaw(int h, int buf, int n)'#10'{'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(5), 0);'#10'LastError = DosRead(h, buf, n, Scr(5));'#10'return LastError != 0 ? -1 : __Rt.Peek(Scr(5));'#10'#endif'#10'#if ZCS_WIN32'#10,
-    'if (h == 1) h = _hout; else if (h == 2) h = _herr; else if (h == 0) h = _hin;'#10'__Rt.Poke(Scr(5), 0);'#10'if (ReadFile(h, buf, n, Scr(5), 0) == 0) { LastError = 5; return -1; }'#10'return __Rt.Peek(Scr(5));'#10'#endif'#10'}'#10#10,
-    'internal static void WriteNoAlloc(string s)'#10'{'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10'__Rt.Poke(Scr(15), Console.ToCp850(s[i]));'#10'WriteRaw(1, Scr(15), 1);'#10'}'#10'}'#10'internal static void WriteErr(string s)'#10'{'#10'byte[] b = Z(s + "\r\n");'#10,
-    'WriteRaw(1, BufAddr(b), b.Length - 1);'#10'}'#10#10#10'internal static int Open(string path, int mode)'#10'{'#10'byte[] z = Z(path);'#10'#if ZCS_OS2'#10'int flags, acc;'#10'if (mode == 0) { flags = 0x01; acc = 0x40; }'#10'else if (mode == 1) { flags = 0x12; acc = 0x41; }'#10,
-    'else if (mode == 2) { flags = 0x11; acc = 0x41; }'#10'else { flags = 0x11; acc = 0x42; }'#10'__Rt.Poke(Scr(6), 0);'#10'LastError = DosOpen(BufAddr(z), Scr(6), Scr(7), 0, 0, flags, acc, 0);'#10'if (LastError != 0) return -1;'#10'int h = __Rt.Peek(Scr(6));'#10,
-    'if (mode == 2) DosSetFilePtr(h, 0, 2, Scr(7));'#10'return h;'#10'#endif'#10'#if ZCS_WIN32'#10'int acc, disp;'#10'if (mode == 0) { acc = unchecked((int)0x80000000); disp = 3; }'#10'else if (mode == 1) { acc = 0x40000000; disp = 2; }'#10,
-    'else if (mode == 2) { acc = 0x40000000; disp = 4; }'#10'else { acc = unchecked((int)0xC0000000); disp = 4; }'#10'int h = CreateFileA(BufAddr(z), acc, 3, 0, disp, 0x80, 0);'#10'if (h == -1) { LastError = 2; return -1; }'#10'LastError = 0;'#10,
-    'if (mode == 2) SetFilePointer(h, 0, 0, 2);'#10'return h;'#10'#endif'#10'}'#10'internal static void Close(int h)'#10'{'#10'#if ZCS_OS2'#10'DosClose(h);'#10'#endif'#10'#if ZCS_WIN32'#10'CloseHandle(h);'#10'#endif'#10'}'#10'internal static int Seek(int h, int ofs, int origin)'#10'{'#10'#if ZCS_OS2'#10,
-    '__Rt.Poke(Scr(7), 0);'#10'if (DosSetFilePtr(h, ofs, origin, Scr(7)) != 0) return -1;'#10'return __Rt.Peek(Scr(7));'#10'#endif'#10'#if ZCS_WIN32'#10'return SetFilePointer(h, ofs, 0, origin);'#10'#endif'#10'}'#10'internal static int FileSize(int h)'#10'{'#10,
-    'int cur = Seek(h, 0, 1);'#10'int end = Seek(h, 0, 2);'#10'Seek(h, cur, 0);'#10'return end;'#10'}'#10'internal static bool Delete(string path)'#10'{'#10'byte[] z = Z(path);'#10'#if ZCS_OS2'#10'return DosDelete(BufAddr(z)) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10,
-    'return DeleteFileA(BufAddr(z)) != 0;'#10'#endif'#10'}'#10'internal static bool Move(string a, string b)'#10'{'#10'byte[] za = Z(a), zb = Z(b);'#10'#if ZCS_OS2'#10'return DosMove(BufAddr(za), BufAddr(zb)) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10,
-    'return MoveFileA(BufAddr(za), BufAddr(zb)) != 0;'#10'#endif'#10'}'#10#10'internal static int Attr(string path)'#10'{'#10'byte[] z = Z(path);'#10'#if ZCS_OS2'#10'if (DosQueryPathInfo(BufAddr(z), 1, BufAddr(_io), 24) != 0) return -1;'#10'return __Rt.Peek(BufAddr(_io) + 20);'#10,
-    '#endif'#10'#if ZCS_WIN32'#10'return GetFileAttributesA(BufAddr(z));'#10'#endif'#10'}'#10'internal static bool MkDir(string path)'#10'{'#10'byte[] z = Z(path);'#10'#if ZCS_OS2'#10'return DosCreateDir(BufAddr(z), 0) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10,
-    'return CreateDirectoryA(BufAddr(z), 0) != 0;'#10'#endif'#10'}'#10'internal static bool RmDir(string path)'#10'{'#10'byte[] z = Z(path);'#10'#if ZCS_OS2'#10'return DosDeleteDir(BufAddr(z)) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10'return RemoveDirectoryA(BufAddr(z)) != 0;'#10'#endif'#10'}'#10,
-    'internal static string CurDir()'#10'{'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(8), 0);'#10'DosQueryCurrentDisk(Scr(8), Scr(9));'#10'int d = __Rt.Peek(Scr(8));'#10'__Rt.Poke(Scr(10), 300);'#10'if (DosQueryCurrentDir(0, BufAddr(_io), Scr(10)) != 0) _io[0] = 0;'#10,
-    'string s = FromZ(BufAddr(_io));'#10'return ((char)(''A'' + d - 1)).ToString() + ":\\" + s;'#10'#endif'#10'#if ZCS_WIN32'#10'int n = GetCurrentDirectoryA(300, BufAddr(_io));'#10'return FromBytes(BufAddr(_io), n);'#10'#endif'#10'}'#10'internal static bool ChDir(string path)'#10,
-    '{'#10'#if ZCS_OS2'#10'if (path.Length >= 2 && path[1] == '':'')'#10'{'#10'char c = char.ToUpper(path[0]);'#10'DosSetDefaultDisk(c - ''A'' + 1);'#10'path = path.Substring(2);'#10'if (path.Length == 0) return true;'#10'}'#10'byte[] z = Z(path);'#10,
+    '[DllImport("KERNEL32")] static extern int FillConsoleOutputAttribute(int h, int a, int n, int coord, int pDone);'#10'static int _hout, _hin, _herr;'#10'#endif'#10#10'#if ZCS_DOS'#10#10#10'static int[] _r;'#10'static int _psp, _ds, _attr = 7;'#10'static bool _conOut;'#10,
+    'static int RW(int k) { return __Rt.PeekW(__Rt.AddrOf(_r) + 8 + 2 * k); }'#10'static void SetRW(int k, int v) { __Rt.PokeW(__Rt.AddrOf(_r) + 8 + 2 * k, v); }'#10'static void Regs(int ax, int bx, int cx, int dx)'#10'{'#10,
+    'SetRW(0, ax); SetRW(1, bx); SetRW(2, cx); SetRW(3, dx);'#10'SetRW(4, 0); SetRW(5, 0); SetRW(6, _ds); SetRW(7, _ds);'#10'}'#10#10'static void SetPtr(int kOff, int kSeg, int p) { SetRW(kOff, p & 0xFFFF); SetRW(kSeg, (int)((uint)p >> 16)); }'#10,
+    'static bool Int(int no) { __Rt.Intr(no, __Rt.AddrOf(_r) + 8); return (RW(8) & 1) == 0; }'#10#10'static bool Dos(int ax, int bx, int cx, int p)'#10'{'#10'Regs(ax, bx, cx, 0);'#10'SetPtr(3, 6, p);'#10'bool ok = Int(0x21);'#10'LastError = ok ? 0 : RW(0);'#10'return ok;'#10'}'#10,
+    'static void Bios(int no, int ax, int bx, int cx, int dx) { Regs(ax, bx, cx, dx); Int(no); }'#10'#endif'#10'internal static int LastError;'#10'static byte[] _io;'#10#10'internal static int Scr(int k) { return __Rt.StartupAddr(k); }'#10,
+    'internal static int BufAddr(byte[] b) { return __Rt.AddrOf(b) + 8; }'#10#10#10'internal static byte[] Z(string s)'#10'{'#10'int n = s.Length;'#10'byte[] b = new byte[n + 1];'#10'for (int i = 0; i < n; i++) b[i] = (byte)Console.ToCp850(s[i]);'#10'return b;'#10'}'#10,
+    'internal static string FromZ(int p)'#10'{'#10'if (p == 0) return null;'#10'int n = 0;'#10'while (__Rt.PeekB(p + n) != 0) n++;'#10'return FromBytes(p, n);'#10'}'#10'internal static string FromBytes(int p, int n)'#10'{'#10'string s = __Rt.StrAlloc(n);'#10,
+    'int d = __Rt.AddrOf(s) + 8;'#10'for (int i = 0; i < n; i++) __Rt.PokeW(d + i * 2, Console.FromCp850(__Rt.PeekB(p + i)));'#10'return s;'#10'}'#10#10'internal static void Init()'#10'{'#10'_io = new byte[4096];'#10'#if ZCS_DOS'#10'_r = new int[5];'#10,
+    '_ds = (int)((uint)__Rt.StartupAddr(0) >> 16);'#10'_psp = __Rt.StartupInfo(0);'#10#10'_conOut = Dos(0x4400, 1, 0, 0) && (RW(3) & 0x82) == 0x82;'#10'#endif'#10'#if ZCS_WIN32'#10'_hout = GetStdHandle(-11);'#10'_hin = GetStdHandle(-10);'#10'_herr = GetStdHandle(-12);'#10,
+    '#endif'#10'}'#10#10'internal static void Exit(int code)'#10'{'#10'#if ZCS_DOS'#10'Regs(0x4C00 | (code & 0xFF), 0, 0, 0);'#10'Int(0x21);'#10'#endif'#10'#if ZCS_OS2'#10'DosExit(1, code);'#10'#endif'#10'#if ZCS_WIN32'#10'ExitProcess(code);'#10'#endif'#10'}'#10#10'internal static int AllocMem(int n)'#10'{'#10,
+    '#if ZCS_DOS'#10'return 0;'#10'#endif'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(4), 0);'#10'if (DosAllocMem(Scr(4), n, 0x13) != 0) return 0;'#10'return __Rt.Peek(Scr(4));'#10'#endif'#10'#if ZCS_WIN32'#10'return HeapAlloc(GetProcessHeap(), 8, n);'#10'#endif'#10'}'#10#10#10,
+    'internal static int WriteRaw(int h, int buf, int n)'#10'{'#10'#if ZCS_DOS'#10'if (h == 1 && _conOut && _attr != 7)'#10'{'#10#10'for (int i = 0; i < n; i++)'#10'{'#10'int c = __Rt.PeekB(buf + i);'#10'if (c >= 32) Bios(0x10, 0x0900 | c, _attr, 1, 0);'#10,
+    'Bios(0x10, 0x0E00 | c, 0, 0, 0);'#10'}'#10'return n;'#10'}'#10'if (!Dos(0x4000, h, n, buf)) return -1;'#10'return RW(0);'#10'#endif'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(5), 0);'#10'LastError = DosWrite(h, buf, n, Scr(5));'#10'return LastError != 0 ? -1 : __Rt.Peek(Scr(5));'#10'#endif'#10,
+    '#if ZCS_WIN32'#10'if (h == 1) h = _hout; else if (h == 2) h = _herr; else if (h == 0) h = _hin;'#10'__Rt.Poke(Scr(5), 0);'#10'if (WriteFile(h, buf, n, Scr(5), 0) == 0) { LastError = 5; return -1; }'#10'return __Rt.Peek(Scr(5));'#10'#endif'#10'}'#10,
+    'internal static int ReadRaw(int h, int buf, int n)'#10'{'#10'#if ZCS_DOS'#10'if (!Dos(0x3F00, h, n, buf)) return -1;'#10'return RW(0);'#10'#endif'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(5), 0);'#10'LastError = DosRead(h, buf, n, Scr(5));'#10,
+    'return LastError != 0 ? -1 : __Rt.Peek(Scr(5));'#10'#endif'#10'#if ZCS_WIN32'#10'if (h == 1) h = _hout; else if (h == 2) h = _herr; else if (h == 0) h = _hin;'#10'__Rt.Poke(Scr(5), 0);'#10'if (ReadFile(h, buf, n, Scr(5), 0) == 0) { LastError = 5; return -1; }'#10,
+    'return __Rt.Peek(Scr(5));'#10'#endif'#10'}'#10#10'internal static void WriteNoAlloc(string s)'#10'{'#10'for (int i = 0; i < s.Length; i++)'#10'{'#10'__Rt.Poke(Scr(15), Console.ToCp850(s[i]));'#10'WriteRaw(1, Scr(15), 1);'#10'}'#10'}'#10'internal static void WriteErr(string s)'#10'{'#10,
+    'byte[] b = Z(s + "\r\n");'#10'WriteRaw(1, BufAddr(b), b.Length - 1);'#10'}'#10#10#10'internal static int Open(string path, int mode)'#10'{'#10'byte[] z = Z(path);'#10'#if ZCS_DOS'#10'int p = BufAddr(z);'#10'bool ok;'#10'if (mode == 0) ok = Dos(0x3D00, 0, 0, p);'#10,
+    'else if (mode == 1) ok = Dos(0x3C00, 0, 0, p);'#10'else'#10'{'#10'ok = Dos(mode == 2 ? 0x3D01 : 0x3D02, 0, 0, p);'#10'if (!ok) ok = Dos(0x3C00, 0, 0, p);'#10'}'#10'if (!ok) return -1;'#10'int h = RW(0);'#10'if (mode == 2) Seek(h, 0, 2);'#10'return h;'#10'#endif'#10'#if ZCS_OS2'#10,
+    'int flags, acc;'#10'if (mode == 0) { flags = 0x01; acc = 0x40; }'#10'else if (mode == 1) { flags = 0x12; acc = 0x41; }'#10'else if (mode == 2) { flags = 0x11; acc = 0x41; }'#10'else { flags = 0x11; acc = 0x42; }'#10'__Rt.Poke(Scr(6), 0);'#10,
+    'LastError = DosOpen(BufAddr(z), Scr(6), Scr(7), 0, 0, flags, acc, 0);'#10'if (LastError != 0) return -1;'#10'int h = __Rt.Peek(Scr(6));'#10'if (mode == 2) DosSetFilePtr(h, 0, 2, Scr(7));'#10'return h;'#10'#endif'#10'#if ZCS_WIN32'#10'int acc, disp;'#10,
+    'if (mode == 0) { acc = unchecked((int)0x80000000); disp = 3; }'#10'else if (mode == 1) { acc = 0x40000000; disp = 2; }'#10'else if (mode == 2) { acc = 0x40000000; disp = 4; }'#10'else { acc = unchecked((int)0xC0000000); disp = 4; }'#10,
+    'int h = CreateFileA(BufAddr(z), acc, 3, 0, disp, 0x80, 0);'#10'if (h == -1) { LastError = 2; return -1; }'#10'LastError = 0;'#10'if (mode == 2) SetFilePointer(h, 0, 0, 2);'#10'return h;'#10'#endif'#10'}'#10'internal static void Close(int h)'#10'{'#10'#if ZCS_DOS'#10,
+    'Dos(0x3E00, h, 0, 0);'#10'#endif'#10'#if ZCS_OS2'#10'DosClose(h);'#10'#endif'#10'#if ZCS_WIN32'#10'CloseHandle(h);'#10'#endif'#10'}'#10'internal static int Seek(int h, int ofs, int origin)'#10'{'#10'#if ZCS_DOS'#10'Regs(0x4200 | origin, h, (int)((uint)ofs >> 16), ofs & 0xFFFF);'#10,
+    'if (!Int(0x21)) return -1;'#10'return (RW(3) << 16) | RW(0);'#10'#endif'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(7), 0);'#10'if (DosSetFilePtr(h, ofs, origin, Scr(7)) != 0) return -1;'#10'return __Rt.Peek(Scr(7));'#10'#endif'#10'#if ZCS_WIN32'#10,
+    'return SetFilePointer(h, ofs, 0, origin);'#10'#endif'#10'}'#10'internal static int FileSize(int h)'#10'{'#10'int cur = Seek(h, 0, 1);'#10'int end = Seek(h, 0, 2);'#10'Seek(h, cur, 0);'#10'return end;'#10'}'#10'internal static bool Delete(string path)'#10'{'#10'byte[] z = Z(path);'#10,
+    '#if ZCS_DOS'#10'return Dos(0x4100, 0, 0, BufAddr(z));'#10'#endif'#10'#if ZCS_OS2'#10'return DosDelete(BufAddr(z)) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10'return DeleteFileA(BufAddr(z)) != 0;'#10'#endif'#10'}'#10'internal static bool Move(string a, string b)'#10'{'#10,
+    'byte[] za = Z(a), zb = Z(b);'#10'#if ZCS_DOS'#10'Regs(0x5600, 0, 0, 0);'#10'SetPtr(3, 6, BufAddr(za));'#10'SetPtr(5, 7, BufAddr(zb));'#10'return Int(0x21);'#10'#endif'#10'#if ZCS_OS2'#10'return DosMove(BufAddr(za), BufAddr(zb)) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10,
+    'return MoveFileA(BufAddr(za), BufAddr(zb)) != 0;'#10'#endif'#10'}'#10#10'internal static int Attr(string path)'#10'{'#10'byte[] z = Z(path);'#10'#if ZCS_DOS'#10'if (!Dos(0x4300, 0, 0, BufAddr(z))) return -1;'#10'return RW(2);'#10'#endif'#10'#if ZCS_OS2'#10,
+    'if (DosQueryPathInfo(BufAddr(z), 1, BufAddr(_io), 24) != 0) return -1;'#10'return __Rt.Peek(BufAddr(_io) + 20);'#10'#endif'#10'#if ZCS_WIN32'#10'return GetFileAttributesA(BufAddr(z));'#10'#endif'#10'}'#10'internal static bool MkDir(string path)'#10'{'#10'byte[] z = Z(path);'#10,
+    '#if ZCS_DOS'#10'return Dos(0x3900, 0, 0, BufAddr(z));'#10'#endif'#10'#if ZCS_OS2'#10'return DosCreateDir(BufAddr(z), 0) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10'return CreateDirectoryA(BufAddr(z), 0) != 0;'#10'#endif'#10'}'#10'internal static bool RmDir(string path)'#10'{'#10,
+    'byte[] z = Z(path);'#10'#if ZCS_DOS'#10'return Dos(0x3A00, 0, 0, BufAddr(z));'#10'#endif'#10'#if ZCS_OS2'#10'return DosDeleteDir(BufAddr(z)) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10'return RemoveDirectoryA(BufAddr(z)) != 0;'#10'#endif'#10'}'#10'internal static string CurDir()'#10'{'#10,
+    '#if ZCS_DOS'#10'Regs(0x1900, 0, 0, 0);'#10'Int(0x21);'#10'int d = RW(0) & 0xFF;'#10'Regs(0x4700, 0, 0, 0);'#10'SetPtr(4, 6, BufAddr(_io));'#10'if (!Int(0x21)) _io[0] = 0;'#10'return ((char)(''A'' + d)).ToString() + ":\\" + FromZ(BufAddr(_io));'#10'#endif'#10'#if ZCS_OS2'#10,
+    '__Rt.Poke(Scr(8), 0);'#10'DosQueryCurrentDisk(Scr(8), Scr(9));'#10'int d = __Rt.Peek(Scr(8));'#10'__Rt.Poke(Scr(10), 300);'#10'if (DosQueryCurrentDir(0, BufAddr(_io), Scr(10)) != 0) _io[0] = 0;'#10'string s = FromZ(BufAddr(_io));'#10,
+    'return ((char)(''A'' + d - 1)).ToString() + ":\\" + s;'#10'#endif'#10'#if ZCS_WIN32'#10'int n = GetCurrentDirectoryA(300, BufAddr(_io));'#10'return FromBytes(BufAddr(_io), n);'#10'#endif'#10'}'#10'internal static bool ChDir(string path)'#10'{'#10'#if ZCS_DOS'#10,
+    'if (path.Length >= 2 && path[1] == '':'')'#10'{'#10'char c = char.ToUpper(path[0]);'#10'Regs(0x0E00, 0, 0, c - ''A'');'#10'Int(0x21);'#10'path = path.Substring(2);'#10'if (path.Length == 0) return true;'#10'}'#10'byte[] zd = Z(path);'#10'return Dos(0x3B00, 0, 0, BufAddr(zd));'#10,
+    '#endif'#10'#if ZCS_OS2'#10'if (path.Length >= 2 && path[1] == '':'')'#10'{'#10'char c = char.ToUpper(path[0]);'#10'DosSetDefaultDisk(c - ''A'' + 1);'#10'path = path.Substring(2);'#10'if (path.Length == 0) return true;'#10'}'#10'byte[] z = Z(path);'#10,
     'return DosSetCurrentDir(BufAddr(z)) == 0;'#10'#endif'#10'#if ZCS_WIN32'#10'byte[] z = Z(path);'#10'return SetCurrentDirectoryA(BufAddr(z)) != 0;'#10'#endif'#10'}'#10#10#10'internal static System.Collections.Generic.List<string> Find(string spec, bool dirs)'#10'{'#10,
-    'System.Collections.Generic.List<string> r = new System.Collections.Generic.List<string>();'#10'byte[] z = Z(spec);'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(11), -1);'#10'__Rt.Poke(Scr(12), 1);'#10'int attr = dirs ? 0x37 : 0x27;'#10,
-    'if (DosFindFirst(BufAddr(z), Scr(11), attr, BufAddr(_io), 4096, Scr(12), 1) != 0) return r;'#10'int hd = __Rt.Peek(Scr(11));'#10'while (true)'#10'{'#10'int p = BufAddr(_io);'#10'int a = __Rt.Peek(p + 24);'#10'string nm = FromBytes(p + 29, __Rt.PeekB(p + 28));'#10,
-    'if (((a & 0x10) != 0) == dirs && nm != "." && nm != "..") r.Add(nm);'#10'__Rt.Poke(Scr(12), 1);'#10'if (DosFindNext(hd, BufAddr(_io), 4096, Scr(12)) != 0) break;'#10'}'#10'DosFindClose(hd);'#10'#endif'#10'#if ZCS_WIN32'#10,
-    'int h = FindFirstFileA(BufAddr(z), BufAddr(_io));'#10'if (h == -1) return r;'#10'while (true)'#10'{'#10'int p = BufAddr(_io);'#10'int a = __Rt.Peek(p);'#10'string nm = FromZ(p + 44);'#10'if (((a & 0x10) != 0) == dirs && nm != "." && nm != "..") r.Add(nm);'#10,
-    'if (FindNextFileA(h, BufAddr(_io)) == 0) break;'#10'}'#10'FindClose(h);'#10'#endif'#10'return r;'#10'}'#10#10'internal static int Ticks()'#10'{'#10'#if ZCS_OS2'#10'DosQuerySysInfo(14, 14, Scr(13), 4);'#10'return __Rt.Peek(Scr(13));'#10'#endif'#10'#if ZCS_WIN32'#10'return GetTickCount();'#10,
-    '#endif'#10'}'#10'internal static void Sleep(int ms)'#10'{'#10'#if ZCS_OS2'#10'DosSleep(ms);'#10'#endif'#10'#if ZCS_WIN32'#10'WSleep(ms);'#10'#endif'#10'}'#10'internal static void Beep(int freq, int dur)'#10'{'#10'#if ZCS_OS2'#10'DosBeep(freq, dur);'#10'#endif'#10'#if ZCS_WIN32'#10'byte[] b = new byte[1];'#10,
-    'b[0] = 7;'#10'WriteRaw(1, BufAddr(b), 1);'#10'#endif'#10'}'#10#10'internal static void Now(int[] t)'#10'{'#10'int p = BufAddr(_io);'#10'#if ZCS_OS2'#10'DosGetDateTime(p);'#10't[0] = __Rt.PeekW(p + 6); t[1] = __Rt.PeekB(p + 5); t[2] = __Rt.PeekB(p + 4);'#10,
-    't[3] = __Rt.PeekB(p); t[4] = __Rt.PeekB(p + 1); t[5] = __Rt.PeekB(p + 2);'#10't[6] = __Rt.PeekB(p + 3) * 10; t[7] = __Rt.PeekB(p + 10);'#10'#endif'#10'#if ZCS_WIN32'#10'GetLocalTime(p);'#10,
-    't[0] = __Rt.PeekW(p); t[1] = __Rt.PeekW(p + 2); t[7] = __Rt.PeekW(p + 4); t[2] = __Rt.PeekW(p + 6);'#10't[3] = __Rt.PeekW(p + 8); t[4] = __Rt.PeekW(p + 10); t[5] = __Rt.PeekW(p + 12); t[6] = __Rt.PeekW(p + 14);'#10'#endif'#10'}'#10,
-    'internal static string GetEnv(string name)'#10'{'#10'byte[] z = Z(name);'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(14), 0);'#10'if (DosScanEnv(BufAddr(z), Scr(14)) != 0) return null;'#10'return FromZ(__Rt.Peek(Scr(14)));'#10'#endif'#10'#if ZCS_WIN32'#10,
-    'int n = GetEnvironmentVariableA(BufAddr(z), BufAddr(_io), 4096);'#10'if (n == 0 || n > 4096) return null;'#10'return FromBytes(BufAddr(_io), n);'#10'#endif'#10'}'#10'internal static string CommandLine()'#10'{'#10'#if ZCS_OS2'#10'int p = __Rt.StartupInfo(0);'#10,
-    'if (p == 0) return "";'#10'string prog = FromZ(p);'#10'while (__Rt.PeekB(p) != 0) p++;'#10'string a = FromZ(p + 1);'#10'if (a == null) a = "";'#10'return a.Length > 0 && a[0] != '' '' ? prog + " " + a : prog + a;'#10'#endif'#10'#if ZCS_WIN32'#10,
-    'return FromZ(GetCommandLineA());'#10'#endif'#10'}'#10#10'internal static string[] ParseArgs(bool withProg)'#10'{'#10'string s = CommandLine();'#10'System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>();'#10'int i = 0, n = s.Length;'#10,
-    'while (true)'#10'{'#10'while (i < n && (s[i] == '' '' || s[i] == ''\t'')) i++;'#10'if (i >= n) break;'#10'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10'bool q = false;'#10'while (i < n && (q || (s[i] != '' '' && s[i] != ''\t'')))'#10'{'#10,
-    'if (s[i] == ''"'') q = !q;'#10'else b.Append(s[i]);'#10'i++;'#10'}'#10'l.Add(b.ToString());'#10'}'#10'if (!withProg && l.Count > 0) l.RemoveAt(0);'#10'return l.ToArray();'#10'}'#10#10#10'internal static void SetColor(int fg, int bg)'#10'{'#10'#if ZCS_WIN32'#10,
-    'SetConsoleTextAttribute(_hout, (bg << 4) | fg);'#10'#endif'#10'#if ZCS_OS2'#10'int[] map = { 0, 4, 2, 6, 1, 5, 3, 7 };'#10'string s = "\u001b[0";'#10'if ((fg & 8) != 0) s = s + ";1";'#10,
-    's = s + ";" + (30 + map[fg & 7]).ToString() + ";" + (40 + map[bg & 7]).ToString() + "m";'#10'Console.WriteRawStr(s);'#10'#endif'#10'}'#10'internal static void GotoXY(int x, int y)'#10'{'#10'#if ZCS_WIN32'#10'SetConsoleCursorPosition(_hout, (y << 16) | (x & 0xFFFF));'#10,
-    '#endif'#10'#if ZCS_OS2'#10'Console.WriteRawStr("\u001b[" + (y + 1).ToString() + ";" + (x + 1).ToString() + "H");'#10'#endif'#10'}'#10'internal static void ClearScreen(int attr)'#10'{'#10'#if ZCS_WIN32'#10'int n = 80 * 50;'#10,
-    'if (GetConsoleScreenBufferInfo(_hout, BufAddr(_io)) != 0)'#10'n = __Rt.PeekW(BufAddr(_io)) * __Rt.PeekW(BufAddr(_io) + 2);'#10'FillConsoleOutputCharacterA(_hout, 32, n, 0, Scr(15));'#10'FillConsoleOutputAttribute(_hout, attr, n, 0, Scr(15));'#10,
-    'SetConsoleCursorPosition(_hout, 0);'#10'#endif'#10'#if ZCS_OS2'#10'Console.WriteRawStr("\u001b[2J\u001b[H");'#10'#endif'#10'}'#10'}'#10'}'#10#10'namespace System.Runtime.InteropServices'#10'{'#10'public sealed class DllImportAttribute : Attribute'#10'{'#10'public string EntryPoint;'#10,
-    'public DllImportAttribute(string dllName) { }'#10'}'#10'}'#10#10#10#10#10'namespace System'#10'{'#10'using System.Collections.Generic;'#10#10,
-    'public enum StringComparison { CurrentCulture = 0, CurrentCultureIgnoreCase = 1, InvariantCulture = 2, InvariantCultureIgnoreCase = 3, Ordinal = 4, OrdinalIgnoreCase = 5 }'#10,
+    'System.Collections.Generic.List<string> r = new System.Collections.Generic.List<string>();'#10'byte[] z = Z(spec);'#10'#if ZCS_DOS'#10'Dos(0x1A00, 0, 0, BufAddr(_io));'#10'if (Dos(0x4E00, 0, dirs ? 0x16 : 0x06, BufAddr(z)))'#10'{'#10'while (true)'#10'{'#10,
+    'int p = BufAddr(_io);'#10'int a = __Rt.PeekB(p + 21);'#10'string nm = FromZ(p + 30);'#10'if (((a & 0x10) != 0) == dirs && nm != "." && nm != "..") r.Add(nm);'#10'if (!Dos(0x4F00, 0, 0, 0)) break;'#10'}'#10'}'#10'#endif'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(11), -1);'#10,
+    '__Rt.Poke(Scr(12), 1);'#10'int attr = dirs ? 0x37 : 0x27;'#10'if (DosFindFirst(BufAddr(z), Scr(11), attr, BufAddr(_io), 4096, Scr(12), 1) != 0) return r;'#10'int hd = __Rt.Peek(Scr(11));'#10'while (true)'#10'{'#10'int p = BufAddr(_io);'#10'int a = __Rt.Peek(p + 24);'#10,
+    'string nm = FromBytes(p + 29, __Rt.PeekB(p + 28));'#10'if (((a & 0x10) != 0) == dirs && nm != "." && nm != "..") r.Add(nm);'#10'__Rt.Poke(Scr(12), 1);'#10'if (DosFindNext(hd, BufAddr(_io), 4096, Scr(12)) != 0) break;'#10'}'#10'DosFindClose(hd);'#10'#endif'#10,
+    '#if ZCS_WIN32'#10'int h = FindFirstFileA(BufAddr(z), BufAddr(_io));'#10'if (h == -1) return r;'#10'while (true)'#10'{'#10'int p = BufAddr(_io);'#10'int a = __Rt.Peek(p);'#10'string nm = FromZ(p + 44);'#10,
+    'if (((a & 0x10) != 0) == dirs && nm != "." && nm != "..") r.Add(nm);'#10'if (FindNextFileA(h, BufAddr(_io)) == 0) break;'#10'}'#10'FindClose(h);'#10'#endif'#10'return r;'#10'}'#10#10'internal static int Ticks()'#10'{'#10'#if ZCS_DOS'#10#10'Regs(0, 0, 0, 0);'#10'Int(0x1A);'#10,
+    'int t = (RW(2) << 16) | RW(3);'#10'return t * 55 - t / 20;'#10'#endif'#10'#if ZCS_OS2'#10'DosQuerySysInfo(14, 14, Scr(13), 4);'#10'return __Rt.Peek(Scr(13));'#10'#endif'#10'#if ZCS_WIN32'#10'return GetTickCount();'#10'#endif'#10'}'#10'internal static void Sleep(int ms)'#10'{'#10'#if ZCS_DOS'#10,
+    'int end = Ticks() + ms;'#10'while (Ticks() < end) Bios(0x2F, 0x1680, 0, 0, 0);'#10'#endif'#10'#if ZCS_OS2'#10'DosSleep(ms);'#10'#endif'#10'#if ZCS_WIN32'#10'WSleep(ms);'#10'#endif'#10'}'#10'internal static void Beep(int freq, int dur)'#10'{'#10'#if ZCS_DOS'#10'Regs(0x0200, 0, 0, 7);'#10,
+    'Int(0x21);'#10'#endif'#10'#if ZCS_OS2'#10'DosBeep(freq, dur);'#10'#endif'#10'#if ZCS_WIN32'#10'byte[] b = new byte[1];'#10'b[0] = 7;'#10'WriteRaw(1, BufAddr(b), 1);'#10'#endif'#10'}'#10#10'internal static void Now(int[] t)'#10'{'#10'int p = BufAddr(_io);'#10'#if ZCS_DOS'#10'Regs(0x2A00, 0, 0, 0);'#10,
+    'Int(0x21);'#10't[0] = RW(2); t[1] = RW(3) >> 8; t[2] = RW(3) & 0xFF; t[7] = RW(0) & 0xFF;'#10'Regs(0x2C00, 0, 0, 0);'#10'Int(0x21);'#10't[3] = RW(2) >> 8; t[4] = RW(2) & 0xFF; t[5] = RW(3) >> 8; t[6] = (RW(3) & 0xFF) * 10;'#10'#endif'#10'#if ZCS_OS2'#10,
+    'DosGetDateTime(p);'#10't[0] = __Rt.PeekW(p + 6); t[1] = __Rt.PeekB(p + 5); t[2] = __Rt.PeekB(p + 4);'#10't[3] = __Rt.PeekB(p); t[4] = __Rt.PeekB(p + 1); t[5] = __Rt.PeekB(p + 2);'#10't[6] = __Rt.PeekB(p + 3) * 10; t[7] = __Rt.PeekB(p + 10);'#10'#endif'#10,
+    '#if ZCS_WIN32'#10'GetLocalTime(p);'#10't[0] = __Rt.PeekW(p); t[1] = __Rt.PeekW(p + 2); t[7] = __Rt.PeekW(p + 4); t[2] = __Rt.PeekW(p + 6);'#10't[3] = __Rt.PeekW(p + 8); t[4] = __Rt.PeekW(p + 10); t[5] = __Rt.PeekW(p + 12); t[6] = __Rt.PeekW(p + 14);'#10,
+    '#endif'#10'}'#10'internal static string GetEnv(string name)'#10'{'#10'byte[] z = Z(name);'#10'#if ZCS_DOS'#10'int e = __Rt.PeekW(_psp + 0x2C) << 16;'#10'string u = name.ToUpper();'#10'while (__Rt.PeekB(e) != 0)'#10'{'#10'string s = FromZ(e);'#10'int k = s.IndexOf(''='');'#10,
+    'if (k > 0 && s.Substring(0, k).ToUpper() == u) return s.Substring(k + 1);'#10'e += s.Length + 1;'#10'}'#10'return null;'#10'#endif'#10'#if ZCS_OS2'#10'__Rt.Poke(Scr(14), 0);'#10'if (DosScanEnv(BufAddr(z), Scr(14)) != 0) return null;'#10'return FromZ(__Rt.Peek(Scr(14)));'#10,
+    '#endif'#10'#if ZCS_WIN32'#10'int n = GetEnvironmentVariableA(BufAddr(z), BufAddr(_io), 4096);'#10'if (n == 0 || n > 4096) return null;'#10'return FromBytes(BufAddr(_io), n);'#10'#endif'#10'}'#10'internal static string CommandLine()'#10'{'#10'#if ZCS_DOS'#10#10,
+    'int e = __Rt.PeekW(_psp + 0x2C) << 16;'#10'while (__Rt.PeekB(e) != 0) { while (__Rt.PeekB(e) != 0) e++; e++; }'#10'string prog = __Rt.PeekW(e + 1) >= 1 ? FromZ(e + 3) : "PROGRAMME";'#10'string a = FromBytes(_psp + 0x81, __Rt.PeekB(_psp + 0x80));'#10,
+    'return a.Length > 0 && a[0] != '' '' ? prog + " " + a : prog + a;'#10'#endif'#10'#if ZCS_OS2'#10'int p = __Rt.StartupInfo(0);'#10'if (p == 0) return "";'#10'string prog = FromZ(p);'#10'while (__Rt.PeekB(p) != 0) p++;'#10'string a = FromZ(p + 1);'#10'if (a == null) a = "";'#10,
+    'return a.Length > 0 && a[0] != '' '' ? prog + " " + a : prog + a;'#10'#endif'#10'#if ZCS_WIN32'#10'return FromZ(GetCommandLineA());'#10'#endif'#10'}'#10#10'internal static string[] ParseArgs(bool withProg)'#10'{'#10'string s = CommandLine();'#10,
+    'System.Collections.Generic.List<string> l = new System.Collections.Generic.List<string>();'#10'int i = 0, n = s.Length;'#10'while (true)'#10'{'#10'while (i < n && (s[i] == '' '' || s[i] == ''\t'')) i++;'#10'if (i >= n) break;'#10,
+    'System.Text.StringBuilder b = new System.Text.StringBuilder();'#10'bool q = false;'#10'while (i < n && (q || (s[i] != '' '' && s[i] != ''\t'')))'#10'{'#10'if (s[i] == ''"'') q = !q;'#10'else b.Append(s[i]);'#10'i++;'#10'}'#10'l.Add(b.ToString());'#10'}'#10,
+    'if (!withProg && l.Count > 0) l.RemoveAt(0);'#10'return l.ToArray();'#10'}'#10#10#10'internal static void SetColor(int fg, int bg)'#10'{'#10'#if ZCS_DOS'#10'_attr = ((bg & 7) << 4) | (fg & 15);'#10'#endif'#10'#if ZCS_WIN32'#10'SetConsoleTextAttribute(_hout, (bg << 4) | fg);'#10,
+    '#endif'#10'#if ZCS_OS2'#10'int[] map = { 0, 4, 2, 6, 1, 5, 3, 7 };'#10'string s = "\u001b[0";'#10'if ((fg & 8) != 0) s = s + ";1";'#10's = s + ";" + (30 + map[fg & 7]).ToString() + ";" + (40 + map[bg & 7]).ToString() + "m";'#10'Console.WriteRawStr(s);'#10'#endif'#10'}'#10,
+    'internal static void GotoXY(int x, int y)'#10'{'#10'#if ZCS_DOS'#10'Bios(0x10, 0x0200, 0, 0, (y << 8) | (x & 0xFF));'#10'#endif'#10'#if ZCS_WIN32'#10'SetConsoleCursorPosition(_hout, (y << 16) | (x & 0xFFFF));'#10'#endif'#10'#if ZCS_OS2'#10,
+    'Console.WriteRawStr("\u001b[" + (y + 1).ToString() + ";" + (x + 1).ToString() + "H");'#10'#endif'#10'}'#10'internal static void ClearScreen(int attr)'#10'{'#10'#if ZCS_DOS'#10'int rows = __Rt.PeekB(0x00400084);'#10'if (rows < 24) rows = 24;'#10,
+    'int cols = __Rt.PeekW(0x0040004A);'#10'if (cols < 40) cols = 80;'#10'Bios(0x10, 0x0600, (attr & 0x7F) << 8, 0, (rows << 8) | (cols - 1));'#10'GotoXY(0, 0);'#10'#endif'#10'#if ZCS_WIN32'#10'int n = 80 * 50;'#10'if (GetConsoleScreenBufferInfo(_hout, BufAddr(_io)) != 0)'#10,
+    'n = __Rt.PeekW(BufAddr(_io)) * __Rt.PeekW(BufAddr(_io) + 2);'#10'FillConsoleOutputCharacterA(_hout, 32, n, 0, Scr(15));'#10'FillConsoleOutputAttribute(_hout, attr, n, 0, Scr(15));'#10'SetConsoleCursorPosition(_hout, 0);'#10'#endif'#10'#if ZCS_OS2'#10,
+    'Console.WriteRawStr("\u001b[2J\u001b[H");'#10'#endif'#10'}'#10'}'#10'}'#10#10'namespace System.Runtime.InteropServices'#10'{'#10'public sealed class DllImportAttribute : Attribute'#10'{'#10'public string EntryPoint;'#10'public DllImportAttribute(string dllName) { }'#10'}'#10'}'#10#10#10#10#10,
+    'namespace System'#10'{'#10'using System.Collections.Generic;'#10#10'public enum StringComparison { CurrentCulture = 0, CurrentCultureIgnoreCase = 1, InvariantCulture = 2, InvariantCultureIgnoreCase = 3, Ordinal = 4, OrdinalIgnoreCase = 5 }'#10,
     '[Flags] public enum StringSplitOptions { None = 0, RemoveEmptyEntries = 1, TrimEntries = 2 }'#10#10'public sealed class String : IComparable, IComparable<string>, IEquatable<string>, IEnumerable<char>'#10'{'#10'public const string Empty = "";'#10,
     'public int Length { get { return __Rt.Peek(__Rt.AddrOf(this) + 4); } }'#10'public char this[int index] { get { return __Rt.StrChar(this, index); } }'#10#10'internal int Ptr { get { return __Rt.AddrOf(this) + 8; } }'#10,
     'internal static string Alloc(int n) { return __Rt.StrAlloc(n); }'#10'internal static string Sub(string s, int start, int n)'#10'{'#10'if (n <= 0) return "";'#10'string r = __Rt.StrAlloc(n);'#10'__Rt.MemMove(r.Ptr, s.Ptr + start * 2, n * 2);'#10'return r;'#10'}'#10#10#10,
@@ -18165,10 +20365,10 @@ Const
     'if (d == 0) return -1.0 / 0.0;'#10'return __Rt.Log(d);'#10'}'#10'public static double Log(double a, double newBase) { return Log(a) / Log(newBase); }'#10'public static double Log10(double d) { return Log(d) * 0.43429448190325182765; }'#10,
     'public static double Log2(double d) { return Log(d) * 1.44269504088896340736; }'#10'public static double Pow(double x, double y)'#10'{'#10'if (y == 0) return 1;'#10'if (__Rt.IsNaN(x) || __Rt.IsNaN(y)) return 0.0 / 0.0;'#10,
     'if (y == __Rt.Truncate(y) && __Rt.FAbs(y) < 2147483647.0)'#10'{'#10'long n = (long)y;'#10'bool inv = n < 0;'#10'if (inv) n = -n;'#10'double r = 1, b = x;'#10'while (n != 0)'#10'{'#10'if ((n & 1) != 0) r *= b;'#10'b *= b;'#10'n >>= 1;'#10'}'#10'return inv ? 1 / r : r;'#10'}'#10,
-    'if (x < 0) return 0.0 / 0.0;'#10'if (x == 0) return y > 0 ? 0 : 1.0 / 0.0;'#10'return Exp(y * __Rt.Log(x));'#10'}'#10'public static double Floor(double d) { return __Rt.Floor(d); }'#10'public static double Ceiling(double a) { return __Rt.Ceiling(a); }'#10,
-    'public static double Truncate(double d) { return __Rt.Truncate(d); }'#10'public static double Round(double a) { return __Rt.RoundEven(a); }'#10'public static double Round(double value, MidpointRounding mode)'#10'{'#10'switch (mode)'#10'{'#10,
-    'case MidpointRounding.AwayFromZero:'#10'{'#10'double f = __Rt.Floor(__Rt.FAbs(value) + 0.5);'#10'return value < 0 ? -f : f;'#10'}'#10'case MidpointRounding.ToZero: return __Rt.Truncate(value);'#10,
-    'case MidpointRounding.ToNegativeInfinity: return __Rt.Floor(value);'#10'case MidpointRounding.ToPositiveInfinity: return __Rt.Ceiling(value);'#10'}'#10'return __Rt.RoundEven(value);'#10'}'#10,
+    'if (x < 0) return 0.0 / 0.0;'#10'if (x == 0) return y > 0 ? 0 : 1.0 / 0.0;'#10'if (y == 0.5 && x > 0) return __Rt.Sqrt(x);'#10'return Exp(y * __Rt.Log(x));'#10'}'#10'public static double Floor(double d) { return __Rt.Floor(d); }'#10,
+    'public static double Ceiling(double a) { return __Rt.Ceiling(a); }'#10'public static double Truncate(double d) { return __Rt.Truncate(d); }'#10'public static double Round(double a) { return __Rt.RoundEven(a); }'#10,
+    'public static double Round(double value, MidpointRounding mode)'#10'{'#10'switch (mode)'#10'{'#10'case MidpointRounding.AwayFromZero:'#10'{'#10'double f = __Rt.Floor(__Rt.FAbs(value) + 0.5);'#10'return value < 0 ? -f : f;'#10'}'#10,
+    'case MidpointRounding.ToZero: return __Rt.Truncate(value);'#10'case MidpointRounding.ToNegativeInfinity: return __Rt.Floor(value);'#10'case MidpointRounding.ToPositiveInfinity: return __Rt.Ceiling(value);'#10'}'#10'return __Rt.RoundEven(value);'#10'}'#10,
     'public static double Round(double value, int digits) { return Round(value, digits, MidpointRounding.ToEven); }'#10'public static double Round(double value, int digits, MidpointRounding mode)'#10'{'#10,
     'if (digits < 0 || digits > 15) throw new ArgumentOutOfRangeException("digits");'#10'if (__Rt.FAbs(value) >= 1e16) return value;'#10'double p = __Num.Pow10(digits);'#10'double s = value * p;'#10'double r = Round(s, mode);'#10'return r / p;'#10'}'#10,
     'public static float Round(float x) { return (float)__Rt.RoundEven(x); }'#10'public static double IEEERemainder(double x, double y) { return x - y * __Rt.RoundEven(x / y); }'#10'public static long BigMul(int a, int b) { return (long)a * b; }'#10,
@@ -18278,7 +20478,7 @@ Const
     'public static int LargestWindowWidth { get { return 80; } }'#10'public static int LargestWindowHeight { get { return 25; } }'#10'public static ConsoleColor ForegroundColor'#10'{'#10,
     'get { if (_out == null) return ConsoleColor.Gray; return (ConsoleColor)_fg; }'#10'set { Ensure(); Flush(); _fg = (int)value & 15; __Os.SetColor(_fg, _bg); Flush(); }'#10'}'#10'public static ConsoleColor BackgroundColor'#10'{'#10,
     'get { if (_out == null) return ConsoleColor.Black; return (ConsoleColor)_bg; }'#10'set { Ensure(); Flush(); _bg = (int)value & 15; __Os.SetColor(_fg, _bg); Flush(); }'#10'}'#10'public static void ResetColor()'#10'{'#10'Ensure();'#10'Flush();'#10'_fg = 7; _bg = 0;'#10,
-    '#if ZCS_OS2'#10'WriteRawStr("\u001b[0m");'#10'Flush();'#10'#endif'#10'#if ZCS_WIN32'#10'__Os.SetColor(7, 0);'#10'#endif'#10'}'#10'public static void Beep() { Flush(); __Os.Beep(800, 200); }'#10,
+    '#if ZCS_OS2'#10'WriteRawStr("\u001b[0m");'#10'Flush();'#10'#endif'#10'#if ZCS_WIN32 || ZCS_DOS'#10'__Os.SetColor(7, 0);'#10'#endif'#10'}'#10'public static void Beep() { Flush(); __Os.Beep(800, 200); }'#10,
     'public static void Beep(int frequency, int duration) { Flush(); __Os.Beep(frequency, duration); }'#10'public static string Title { get { return _title == null ? "" : _title; } set { _title = value; } }'#10,
     'public static System.Text.Encoding OutputEncoding { get { return System.Text.Encoding.Default; } set { } }'#10'public static System.Text.Encoding InputEncoding { get { return System.Text.Encoding.Default; } set { } }'#10,
     'public static bool TreatControlCAsInput { get { return false; } set { } }'#10#10'public static TextWriter Out { get { if (_writer == null) _writer = new __ConsoleWriter(); return _writer; } }'#10,
@@ -18526,24 +20726,25 @@ Const
     'public bool Contains(T value) { return _l.Contains(value); }'#10'public int IndexOf(T value) { return _l.IndexOf(value); }'#10'public IEnumerator<T> GetEnumerator() { return _l.GetEnumerator(); }'#10,
     'System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() { return _l.GetEnumerator(); }'#10'}'#10'public class Collection<T> : List<T> { public Collection() { } }'#10,
     'public class ObservableCollection<T> : List<T> { public ObservableCollection() { } }'#10'}'#10#10#10#10#10#10#10#10#10'namespace System.Collections.Generic'#10'{'#10'using System.Collections;'#10#10'internal sealed class __IterAbort : Exception { }'#10#10,
-    'internal abstract class __IterBase'#10'{'#10'internal static __IterBase Cur;'#10'static int _free;'#10#10'internal int _ctx;'#10#10'internal int _state;'#10'internal bool _abort;'#10'internal Exception _exc;'#10'internal Action _body;'#10#10'void Run()'#10'{'#10'try { _body(); }'#10,
-    'catch (__IterAbort) { }'#10'catch (Exception e) { _exc = e; }'#10'_state = 3;'#10'__Rt.CoSwitch(_ctx, __Rt.Peek(_ctx + 4));'#10'}'#10'void Start()'#10'{'#10'int s;'#10'if (_free != 0) { s = _free; _free = __Rt.Peek(s); }'#10'else s = __Rt.Alloc(65536);'#10'_ctx = __Rt.Alloc(12);'#10,
-    '__Rt.Poke(_ctx + 8, s);'#10'int top = s + 65536 - 32;'#10'Action a = Run;'#10'for (int i = 0; i < 5; i++) __Rt.Poke(top + 4 * i, 0);'#10'__Rt.Poke(top + 20, __Rt.Peek(__Rt.AddrOf(a) + 8));'#10'__Rt.Poke(top + 24, 0);'#10'__Rt.Poke(top + 28, __Rt.AddrOf(this));'#10,
-    '__Rt.Poke(_ctx, top);'#10'}'#10'void Free()'#10'{'#10'if (_ctx == 0) return;'#10'int s = __Rt.Peek(_ctx + 8);'#10'__Rt.Poke(s, _free);'#10'_free = s;'#10'_ctx = 0;'#10'}'#10'internal bool Resume()'#10'{'#10'if (_state == 3) return false;'#10,
-    'if (_state == 2) throw new InvalidOperationException("L''it\u00e9rateur est d\u00e9j\u00e0 en cours d''ex\u00e9cution.");'#10'if (_state == 0) Start();'#10'__IterBase prev = Cur;'#10'Cur = this;'#10'_state = 2;'#10'__Rt.CoSwitch(_ctx + 4, __Rt.Peek(_ctx));'#10,
-    'Cur = prev;'#10'if (_state == 3)'#10'{'#10'Free();'#10'if (_exc != null) { Exception e = _exc; _exc = null; __Rt.Rethrow(e); }'#10'return false;'#10'}'#10'_state = 1;'#10'return true;'#10'}'#10'internal void Suspend()'#10'{'#10'__Rt.CoSwitch(_ctx, __Rt.Peek(_ctx + 4));'#10,
-    'if (_abort) throw new __IterAbort();'#10'}'#10'internal void Stop()'#10'{'#10'if (_state == 1) { _abort = true; Resume(); }'#10'else if (_state == 0) _state = 3;'#10'}'#10'}'#10#10'internal sealed class __Iter<T> : __IterBase, IEnumerable<T>, IEnumerator<T>'#10'{'#10,
-    'internal T _cur;'#10'bool _given;'#10'internal __Iter(Action body) { _body = body; }'#10'public IEnumerator<T> GetEnumerator()'#10'{'#10'if (!_given && _state == 0) { _given = true; return this; }'#10'__Iter<T> it = new __Iter<T>(_body);'#10'it._given = true;'#10,
-    'return it;'#10'}'#10'IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'public T Current { get { return _cur; } }'#10'object IEnumerator.Current { get { return _cur; } }'#10'public bool MoveNext() { return Resume(); }'#10,
-    'public void Reset() { throw new NotSupportedException(); }'#10'public void Dispose() { Stop(); }'#10'}'#10'}'#10#10#10#10#10#10'namespace System.Linq'#10'{'#10'using System.Collections;'#10'using System.Collections.Generic;'#10#10,
-    'public interface IOrderedEnumerable<T> : IEnumerable<T>'#10'{'#10'IOrderedEnumerable<T> CreateOrdered(Comparison<T> c, bool descending);'#10'}'#10'internal sealed class __Ordered<T> : IOrderedEnumerable<T>'#10'{'#10'List<T> _src;'#10,
-    'List<Comparison<T>> _cmps = new List<Comparison<T>>();'#10'internal __Ordered(IEnumerable<T> src, Comparison<T> c) { _src = new List<T>(src); _cmps.Add(c); }'#10'public IOrderedEnumerable<T> CreateOrdered(Comparison<T> c, bool descending)'#10'{'#10,
-    '__Ordered<T> o = new __Ordered<T>(_src, _cmps[0]);'#10'for (int i = 1; i < _cmps.Count; i++) o._cmps.Add(_cmps[i]);'#10'if (descending) o._cmps.Add((a, b) => c(b, a)); else o._cmps.Add(c);'#10'return o;'#10'}'#10'int Compare(T a, T b)'#10'{'#10,
-    'for (int i = 0; i < _cmps.Count; i++)'#10'{'#10'int r = _cmps[i](a, b);'#10'if (r != 0) return r;'#10'}'#10'return 0;'#10'}'#10'public IEnumerator<T> GetEnumerator()'#10'{'#10'T[] a = _src.ToArray();'#10'__Sort<T>.Stable(a, a.Length, Compare);'#10,
-    'return new __ArrEnum<T>(a, a.Length);'#10'}'#10'IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10#10'public interface IGrouping<TKey, TElement> : IEnumerable<TElement> { TKey Key { get; } }'#10,
-    'internal sealed class __Grouping<TKey, TElement> : IGrouping<TKey, TElement>'#10'{'#10'internal TKey _key;'#10'internal List<TElement> _items = new List<TElement>();'#10'internal __Grouping(TKey key) { _key = key; }'#10,
-    'public TKey Key { get { return _key; } }'#10'public int Count() { return _items.Count; }'#10'public IEnumerator<TElement> GetEnumerator() { return _items.GetEnumerator(); }'#10'IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10,
-    'public interface ILookup<TKey, TElement> : IEnumerable<IGrouping<TKey, TElement>>'#10'{'#10'IEnumerable<TElement> this[TKey key] { get; }'#10'bool Contains(TKey key);'#10'}'#10'internal sealed class __Lookup<TKey, TElement> : ILookup<TKey, TElement>'#10'{'#10,
+    'internal abstract class __IterBase'#10'{'#10'internal static __IterBase Cur;'#10'#if ZCS_DOS'#10'const int StackSize = 16384;'#10'#else'#10'const int StackSize = 65536;'#10'#endif'#10'static int _free;'#10#10'internal int _ctx;'#10#10'internal int _state;'#10'internal bool _abort;'#10,
+    'internal Exception _exc;'#10'internal Action _body;'#10#10'void Run()'#10'{'#10'try { _body(); }'#10'catch (__IterAbort) { }'#10'catch (Exception e) { _exc = e; }'#10'_state = 3;'#10'__Rt.CoSwitch(_ctx, __Rt.Peek(_ctx + 4));'#10'}'#10'void Start()'#10'{'#10'int s;'#10,
+    'if (_free != 0) { s = _free; _free = __Rt.Peek(s); }'#10'else s = __Rt.Alloc(StackSize);'#10'_ctx = __Rt.Alloc(12);'#10'__Rt.Poke(_ctx + 8, s);'#10'int top = s + StackSize - 32;'#10'Action a = Run;'#10'for (int i = 0; i < 5; i++) __Rt.Poke(top + 4 * i, 0);'#10,
+    '__Rt.Poke(top + 20, __Rt.Peek(__Rt.AddrOf(a) + 8));'#10'__Rt.Poke(top + 24, 0);'#10'__Rt.Poke(top + 28, __Rt.AddrOf(this));'#10'__Rt.Poke(_ctx, top);'#10'}'#10'void Free()'#10'{'#10'if (_ctx == 0) return;'#10'int s = __Rt.Peek(_ctx + 8);'#10'__Rt.Poke(s, _free);'#10'_free = s;'#10,
+    '_ctx = 0;'#10'}'#10'internal bool Resume()'#10'{'#10'if (_state == 3) return false;'#10'if (_state == 2) throw new InvalidOperationException("L''it\u00e9rateur est d\u00e9j\u00e0 en cours d''ex\u00e9cution.");'#10'if (_state == 0) Start();'#10'__IterBase prev = Cur;'#10,
+    'Cur = this;'#10'_state = 2;'#10'__Rt.CoSwitch(_ctx + 4, __Rt.Peek(_ctx));'#10'Cur = prev;'#10'if (_state == 3)'#10'{'#10'Free();'#10'if (_exc != null) { Exception e = _exc; _exc = null; __Rt.Rethrow(e); }'#10'return false;'#10'}'#10'_state = 1;'#10'return true;'#10'}'#10,
+    'internal void Suspend()'#10'{'#10'__Rt.CoSwitch(_ctx, __Rt.Peek(_ctx + 4));'#10'if (_abort) throw new __IterAbort();'#10'}'#10'internal void Stop()'#10'{'#10'if (_state == 1) { _abort = true; Resume(); }'#10'else if (_state == 0) _state = 3;'#10'}'#10'}'#10#10,
+    'internal sealed class __Iter<T> : __IterBase, IEnumerable<T>, IEnumerator<T>'#10'{'#10'internal T _cur;'#10'bool _given;'#10'internal __Iter(Action body) { _body = body; }'#10'public IEnumerator<T> GetEnumerator()'#10'{'#10,
+    'if (!_given && _state == 0) { _given = true; return this; }'#10'__Iter<T> it = new __Iter<T>(_body);'#10'it._given = true;'#10'return it;'#10'}'#10'IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'public T Current { get { return _cur; } }'#10,
+    'object IEnumerator.Current { get { return _cur; } }'#10'public bool MoveNext() { return Resume(); }'#10'public void Reset() { throw new NotSupportedException(); }'#10'public void Dispose() { Stop(); }'#10'}'#10'}'#10#10#10#10#10#10'namespace System.Linq'#10'{'#10,
+    'using System.Collections;'#10'using System.Collections.Generic;'#10#10'public interface IOrderedEnumerable<T> : IEnumerable<T>'#10'{'#10'IOrderedEnumerable<T> CreateOrdered(Comparison<T> c, bool descending);'#10'}'#10,
+    'internal sealed class __Ordered<T> : IOrderedEnumerable<T>'#10'{'#10'List<T> _src;'#10'List<Comparison<T>> _cmps = new List<Comparison<T>>();'#10'internal __Ordered(IEnumerable<T> src, Comparison<T> c) { _src = new List<T>(src); _cmps.Add(c); }'#10,
+    'public IOrderedEnumerable<T> CreateOrdered(Comparison<T> c, bool descending)'#10'{'#10'__Ordered<T> o = new __Ordered<T>(_src, _cmps[0]);'#10'for (int i = 1; i < _cmps.Count; i++) o._cmps.Add(_cmps[i]);'#10,
+    'if (descending) o._cmps.Add((a, b) => c(b, a)); else o._cmps.Add(c);'#10'return o;'#10'}'#10'int Compare(T a, T b)'#10'{'#10'for (int i = 0; i < _cmps.Count; i++)'#10'{'#10'int r = _cmps[i](a, b);'#10'if (r != 0) return r;'#10'}'#10'return 0;'#10'}'#10,
+    'public IEnumerator<T> GetEnumerator()'#10'{'#10'T[] a = _src.ToArray();'#10'__Sort<T>.Stable(a, a.Length, Compare);'#10'return new __ArrEnum<T>(a, a.Length);'#10'}'#10'IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10#10,
+    'public interface IGrouping<TKey, TElement> : IEnumerable<TElement> { TKey Key { get; } }'#10'internal sealed class __Grouping<TKey, TElement> : IGrouping<TKey, TElement>'#10'{'#10'internal TKey _key;'#10,
+    'internal List<TElement> _items = new List<TElement>();'#10'internal __Grouping(TKey key) { _key = key; }'#10'public TKey Key { get { return _key; } }'#10'public int Count() { return _items.Count; }'#10,
+    'public IEnumerator<TElement> GetEnumerator() { return _items.GetEnumerator(); }'#10'IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10'public interface ILookup<TKey, TElement> : IEnumerable<IGrouping<TKey, TElement>>'#10'{'#10,
+    'IEnumerable<TElement> this[TKey key] { get; }'#10'bool Contains(TKey key);'#10'}'#10'internal sealed class __Lookup<TKey, TElement> : ILookup<TKey, TElement>'#10'{'#10,
     'internal Dictionary<TKey, __Grouping<TKey, TElement>> _d = new Dictionary<TKey, __Grouping<TKey, TElement>>();'#10'internal List<IGrouping<TKey, TElement>> _l = new List<IGrouping<TKey, TElement>>();'#10'public IEnumerable<TElement> this[TKey key]'#10,
     '{'#10'get'#10'{'#10'__Grouping<TKey, TElement> g;'#10'if (_d.TryGetValue(key, out g)) return g._items;'#10'return new List<TElement>();'#10'}'#10'}'#10'public bool Contains(TKey key) { return _d.ContainsKey(key); }'#10'public int Count { get { return _l.Count; } }'#10,
     'public IEnumerator<IGrouping<TKey, TElement>> GetEnumerator() { return _l.GetEnumerator(); }'#10'IEnumerator IEnumerable.GetEnumerator() { return GetEnumerator(); }'#10'}'#10#10'public static class Enumerable'#10'{'#10,
@@ -18840,7 +21041,8 @@ Const
     'public static string[] GetCommandLineArgs() { return __Os.ParseArgs(true); }'#10'public static string CommandLine { get { return __Os.CommandLine(); } }'#10'public static int TickCount { get { return __Os.Ticks(); } }'#10,
     'public static long TickCount64 { get { return (uint)__Os.Ticks(); } }'#10'public static string CurrentDirectory'#10'{'#10'get { return __Os.CurDir(); }'#10'set { System.IO.Directory.SetCurrentDirectory(value); }'#10'}'#10'public static OperatingSystem OSVersion'#10'{'#10,
     'get'#10'{'#10'#if ZCS_OS2'#10'return new OperatingSystem(PlatformID.Other, new Version(20, 45), "OS/2 20.45 (OS2-Zero)");'#10'#endif'#10'#if ZCS_WIN32'#10'return new OperatingSystem(PlatformID.Win32NT, new Version(4, 0), "Microsoft Windows NT 4.0 (Win32)");'#10,
-    '#endif'#10'}'#10'}'#10'public static Version Version { get { return new Version(1, 0); } }'#10'public static string MachineName { get { string s = __Os.GetEnv("HOSTNAME"); return s == null ? "OS2-ZERO" : s; } }'#10,
+    '#endif'#10'#if ZCS_DOS'#10'return new OperatingSystem(PlatformID.Other, new Version(5, 0), "MS-DOS 5.0 (8086)");'#10'#endif'#10'}'#10'}'#10'public static Version Version { get { return new Version(1, 0); } }'#10,
+    'public static string MachineName { get { string s = __Os.GetEnv("HOSTNAME"); return s == null ? "OS2-ZERO" : s; } }'#10,
     'public static string UserName { get { string s = __Os.GetEnv("USER"); if (s == null) s = __Os.GetEnv("USERNAME"); return s == null ? "utilisateur" : s; } }'#10'public static string UserDomainName { get { return MachineName; } }'#10,
     'public static int ProcessorCount { get { return 1; } }'#10'public static bool Is64BitOperatingSystem { get { return false; } }'#10'public static bool Is64BitProcess { get { return false; } }'#10'public static int ProcessId { get { return 1; } }'#10,
     'public static string SystemDirectory { get { return "C:\\OS2\\SYSTEM"; } }'#10'public static long WorkingSet { get { return 0; } }'#10'public static string StackTrace { get { return ""; } }'#10,
@@ -18995,14 +21197,14 @@ Begin
   HelpLine('Les options commencent par / ou -, sans distinction de casse.');
   HelpLine('');
   HelpLine('                       - SORTIE -');
-  HelpLine(' /out:<fichier>        (/o:) nom de l''ex' + #130 + 'cutable (d' + #130 + 'faut : premier source .EXE)');
-  HelpLine(' /platform:os2         (/p:os2, /os2) LX 32 bits pour OS/2 Warp et OS2-Zero (d' + #130 + 'faut)');
-  HelpLine(' /platform:win32       (/p:win32, /win32) PE 32 bits pour Windows et OS2-Zero');
-  HelpLine(' /platform:dos         (/p:dos, /dos) MZ 8086 pour MS-DOS (phase 2)');
+  HelpLine(' /out:<fichier>        (/o:) nom de l''ex' + #130 + 'cutable (d' + #130 + 'faut : 1er source .EXE)');
+  HelpLine(' /platform:os2         (/p:os2, /os2) LX 32 bits, OS/2 et OS2-Zero (d' + #130 + 'faut)');
+  HelpLine(' /platform:win32       (/p:win32, /win32) PE 32 bits, Windows et OS2-Zero');
+  HelpLine(' /platform:dos         (/p:dos, /dos) MZ 8086 pour MS-DOS (CSC /help:dos)');
   HelpLine(' /target:exe           (/t:exe) programme console (seule cible possible)');
   HelpLine(' /main:<type>          (/m:) classe qui contient le Main ' + #133 + ' utiliser');
-  HelpLine(' /stack:<octets>       taille de la pile (d' + #130 + 'faut 1048576)');
-  HelpLine(' /heap:<octets>        taille d''un bloc du tas (d' + #130 + 'faut 1048576)');
+  HelpLine(' /stack:<octets>       taille de la pile (d' + #130 + 'faut 1 Mo ; DOS : 64 Ko)');
+  HelpLine(' /heap:<octets>        taille d''un bloc du tas (d' + #130 + 'faut 1 Mo ; sauf DOS)');
   HelpLine('');
   HelpLine('                       - CODE -');
   HelpLine(' /define:A;B           (/d:) symboles du pr' + #130 + 'processeur');
@@ -19010,7 +21212,7 @@ Begin
   HelpLine(' /debug[+|-]           informations de d' + #130 + 'bogage (d' + #130 + 'finit DEBUG)');
   HelpLine(' /checked[+|-]         contr' + #147 + 'le des d' + #130 + 'bordements arithm' + #130 + 'tiques');
   HelpLine(' /unsafe[+|-]          accept' + #130 + ', sans effet (pas de pointeurs)');
-  HelpLine(' /strict               refuse les extensions de Zero C# (fonctions globales...)');
+  HelpLine(' /strict               refuse les extensions de Zero C# (fonctions globales)');
   HelpLine('');
   HelpLine('                       - MESSAGES -');
   HelpLine(' /warn:<0..4>          (/w:) niveau des avertissements (d' + #130 + 'faut 4)');
@@ -19030,11 +21232,12 @@ Begin
   HelpLine(' /syntaxonly           analyse seulement, sans ex' + #130 + 'cutable');
   HelpLine('');
   HelpLine('                       - DIVERS -');
-  HelpLine(' /prg                  progression dans \SHAREMEM\ZCSC.PRG (Zero C# Developer)');
+  HelpLine(' /prg                  progression dans \SHAREMEM\ZCSC.PRG (Zero C# Dev.)');
   HelpLine(' /listlib              liste des membres de la biblioth' + #138 + 'que int' + #130 + 'gr' + #130 + 'e');
   HelpLine(' /version              version');
   HelpLine(' /test                 essais internes du compilateur');
-  HelpLine(' /help, /?, /h         cette aide ; /help:options|langage|extensions|bibliotheques');
+  HelpLine(' /help, /?, /h         cette aide ; /help:<sujet> pour les sujets options,');
+  HelpLine('                       langage, extensions, bibliotheques et dos');
 End;
 
 Procedure HelpLangage;
@@ -19057,7 +21260,7 @@ Begin
   HelpLine('   goto, try/catch (when)/finally, throw, using, lock, checked, ?:, ??, ??=,');
   HelpLine('   ?., ?[], nameof, sizeof, typeof, cha' + #140 + 'nes interpol' + #130 + 'es ($"{x,5:F2}") ;');
   HelpLine(' - g' + #130 + 'n' + #130 + 'riques (par expansion), d' + #130 + 'l' + #130 + 'gu' + #130 + 's, lambdas et fermetures,');
-  HelpLine('   m' + #130 + 'thodes anonymes, ' + #130 + 'v' + #130 + 'nements, it' + #130 + 'rateurs (yield, calcul' + #130 + 's d''un coup) ;');
+  HelpLine('   m' + #130 + 'thodes anonymes, ' + #130 + 'v' + #130 + 'nements, it' + #130 + 'rateurs (yield, pas ' + #133 + ' pas) ;');
   HelpLine(' - exceptions du syst' + #138 + 'me (NullReference, IndexOutOfRange, DivideByZero...).');
   HelpLine('Non pris en charge : async/await, fils, dynamic, pointeurs, types anonymes,');
   HelpLine('r' + #130 + 'flexion. La m' + #130 + 'moire est allou' + #130 + 'e sans ramasse-miettes (lib' + #130 + 'r' + #130 + 'e ' + #133 + ' la fin).');
@@ -19080,7 +21283,8 @@ Begin
   HelpLine('');
   HelpLine(' Un Main global (void Main(), int Main(), avec ou sans string[] args) est le');
   HelpLine(' point d''entr' + #130 + 'e. Avec des instructions de niveau sup' + #130 + 'rieur, les variables');
-  HelpLine(' d' + #130 + 'clar' + #130 + 'es au niveau du fichier sont aussi globales et initialis' + #130 + 'es ' + #133 + ' leur place.');
+  HelpLine(' d' + #130 + 'clar' + #130 + 'es au niveau du fichier sont aussi globales, et initialis' + #130 + 'es');
+  HelpLine(' ' + #133 + ' leur place.');
   HelpLine(' Les m' + #130 + 'thodes de ces fichiers sont des fonctions globales (et non des');
   HelpLine(' fonctions locales de Main comme en C#).');
   HelpLine('');
@@ -19098,11 +21302,32 @@ Begin
   HelpLine('   Queue<T>, Stack<T>, KeyValuePair<K,V> ;');
   HelpLine(' System.Linq : Where, Select, OrderBy(Descending), First(OrDefault), Last,');
   HelpLine('   Any, All, Count, Sum, Min, Max, Average, ToList, ToArray, Distinct, Take,');
-  HelpLine('   Skip, Contains, Reverse (calcul imm' + #130 + 'diat) ;');
+  HelpLine('   Skip, Contains, Reverse (calcul diff' + #130 + 'r' + #130 + ' ' + #133 + ' l''' + #130 + 'num' + #130 + 'ration) ;');
   HelpLine(' System.IO : File, Directory, Path, StreamReader, StreamWriter ;');
   HelpLine(' System.Diagnostics : Stopwatch ; System.Threading : Thread.Sleep.');
   HelpLine('La biblioth' + #138 + 'que est ' + #130 + 'crite en C# dans CSC et compil' + #130 + 'e avec le programme :');
   HelpLine('seules les m' + #130 + 'thodes utilis' + #130 + 'es produisent du code.');
+End;
+
+Procedure HelpDos;
+Begin
+  HelpLine('Cible MS-DOS (/platform:dos) : ex' + #130 + 'cutable MZ en mode r' + #130 + 'el, code 8086 (le 386');
+  HelpLine('n''est pas n' + #130 + 'cessaire), sans aucun outil externe, pour MS-DOS 3.0 ou');
+  HelpLine('mieux et dans la machine virtuelle DOS d''OS2-Zero.');
+  HelpLine(' - Mod' + #138 + 'le m' + #130 + 'moire : chaque fonction a son segment de code (appels longs),');
+  HelpLine('   r' + #130 + 'f' + #130 + 'rences en pointeurs longs segment:d' + #130 + 'calage, variables statiques dans');
+  HelpLine('   un segment de 64 Ko, pile de 64 Ko au plus (/stack), tas en paragraphes DOS');
+  HelpLine('   jusqu''' + #133 + ' la fin de la m' + #130 + 'moire conventionnelle (640 Ko).');
+  HelpLine(' - Un objet, une cha' + #140 + 'ne ou un tableau fait au plus 64 Ko : au-del' + #133 + ',');
+  HelpLine('   OutOfMemoryException "Objet trop grand pour MS-DOS".');
+  HelpLine(' - double et float : coprocesseur 8087 (ou mieux) obligatoire, v' + #130 + 'rifi' + #130 + ' au');
+  HelpLine('   d' + #130 + 'marrage seulement si le programme calcule en virgule flottante.');
+  HelpLine('   Sin, Cos, Tan, Atan, Exp sont calcul' + #130 + 's en C# (instructions du 8087 seules).');
+  HelpLine(' - Pile d''un it' + #130 + 'rateur (yield) : 16 Ko ; d' + #130 + 'bordement de pile d' + #130 + 'tect' + #130 + ' :');
+  HelpLine('   StackOverflowException plut' + #147 + 't qu''un plantage.');
+  HelpLine(' - [DllImport] refus' + #130 + ' (CS9021) ; trop de variables statiques (CS9023),');
+  HelpLine('   fonction trop grande (CS9022), programme trop grand pour 640 Ko (CS9024).');
+  HelpLine(' - Fichiers : noms courts 8.3 ; console par int 21h (couleurs par le BIOS).');
 End;
 
 Procedure ShowHelp(Const Topic : String);
@@ -19112,6 +21337,7 @@ Begin
   If T = 'langage' Then HelpLangage
   Else If T = 'extensions' Then HelpExtensions
   Else If (T = 'bibliotheques') Or (T = 'bibliotheque') Then HelpBiblio
+  Else If T = 'dos' Then HelpDos
   Else
   Begin
     HelpOptions;
@@ -19533,7 +21759,9 @@ Begin
   BufInit(O);
   L('Zero C# ' + ZCS_VERSION + ' - carte de ' + FileBase(Opt.OutFile));
   L('');
-  If Opt.Platform = PL_OS2 Then L('Format LX (OS/2), DOSCALLS.DLL') Else L('Format PE (Win32), KERNEL32.DLL');
+  If Opt.Platform = PL_OS2 Then L('Format LX (OS/2), DOSCALLS.DLL')
+  Else If Opt.Platform = PL_DOS Then L('Format MZ (MS-DOS, 8086), adresses relatives au d' + #130 + 'but de l''image')
+  Else L('Format PE (Win32), KERNEL32.DLL');
   L('Code    ' + HexStr8(CodeVA) + 'h  ' + IStr(CodeB.Len) + ' octets');
   L('Donn' + #130 + 'es ' + HexStr8(DataVA) + 'h  ' + IStr(DataB.Len) + ' octets');
   L('Z' + #130 + 'ro    ' + HexStr8(BssVA) + 'h  ' + IStr(BssSize) + ' octets');
@@ -19923,7 +22151,13 @@ Begin
   Base := UpStr(FileBase(Opt.OutFile));
   I := Pos('.', Base);
   If I > 0 Then Base := Copy(Base, 1, I - 1);
-  If Opt.Platform = PL_WIN32 Then WritePE Else WriteLX(Base);
+  If Opt.Platform = PL_WIN32 Then WritePE
+  Else If Opt.Platform = PL_DOS Then
+  Begin
+    WriteMZ;
+    If ErrCnt > 0 Then Begin DelFile(Opt.OutFile); Finish(False); End;
+  End
+  Else WriteLX(Base);
   Verbose('Code : ' + IStr(CodeB.Len) + ' octets, donn' + #130 + 'es : ' + IStr(DataB.Len) + ' octets, z' + #130 + 'ro : ' + IStr(BssSize) + ' octets, ' + IStr(FnCnt) + ' fonctions');
   ExeSize := OutB.Len;
   DelFile(Opt.OutFile);
@@ -19969,11 +22203,6 @@ Begin
     BindLibrary;
     ListLibrary;
     Halt(EXIT_OK);
-  End;
-  If Opt.Platform = PL_DOS Then
-  Begin
-    OutLine('CSC: erreur CS9020: cible DOS : pas encore disponible (phase 2)');
-    Halt(EXIT_CMDLINE);
   End;
   If FileArgCnt = 0 Then
   Begin

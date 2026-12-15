@@ -633,6 +633,9 @@ Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.ABP
 # asynchrone, progression par memoire partagee \SHAREMEM\ZCSC.PRG)
 echo "== Zero C# Developer (OS2PC : APPS/CSDEV.PAS, EDI de CSC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CSDEV.PAS" "$W/cd/CSDEV.EXE" > "$W/CSDEV.log" 2>&1 || { cat "$W/CSDEV.log"; exit 1; }
+# exemples de Zero C# IMAGE/CSHARP (.CS) dans C:\CSHARP (BONJOUR, fonctions
+# hors des classes, LINQ, iterateurs, fichiers, jeu de devinette, Mandelbrot...)
+Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
 # Dossier Developer Kit : SolderRun-BPM (APPS/SOLDERUN.PAS), editeur de
 # diagrammes de flux de donnees (DFD) hierarchiques, portage de SR.PAS du depot
 # CloneDRAW : barre de menus et menus surgissants de PM, fenetres de diagramme
