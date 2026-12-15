@@ -1,0 +1,560 @@
+Le dossier **Developer Kit** du bureau regroupe les outils de développement qui tournent dans OS2-Zero : environnements Pascal, Web, SQL, BASIC et C#, débogueur, compilateurs et outils. Le compilateur du système lui-même, OS2PC, est décrit dans [Construction](Construction).
+
+**Sur cette page :**
+
+- [Test de charge (APPS/PMETER.PAS)](#test-de-charge-appspmeterpas)
+- [Pascal Developer (PASDEV.PAS) et dossier Developer Kit](#pascal-developer-pasdevpas-et-dossier-developer-kit)
+- [Télécharger le code source d'OS2-Zero (GETSRC.PAS)](#télécharger-le-code-source-dos2-zero-getsrcpas)
+- [OS2-Zero Debugger (APPS/OS2DBG.PAS)](#os2-zero-debugger-appsos2dbgpas)
+- [Web Developer (APPS/WEBDEV.PAS)](#web-developer-appswebdevpas)
+- [SQL Developer (APPS/SQLDEV.PAS)](#sql-developer-appssqldevpas)
+- [PascalFlow (PF.PAS)](#pascalflow-pfpas)
+- [Visual Pascal (VP.PAS)](#visual-pascal-vppas)
+- [GW-BASIC (APPS/GWBASIC.PAS)](#gw-basic-appsgwbasicpas)
+- [Macro Assembler (MASM.PAS)](#macro-assembler-masmpas)
+- [Compilateur Pascal/4 (PASCAL4.PAS)](#compilateur-pascal4-pascal4pas)
+- [Pascal/4 Developer (APPS/P4DEV.PAS)](#pascal4-developer-appsp4devpas)
+- [SolderRun-BPM (APPS/SOLDERUN.PAS)](#solderrun-bpm-appssolderunpas)
+- [SolderRun-BPM : boîte de fichiers, licence MIT](#solderrun-bpm--boîte-de-fichiers-licence-mit)
+- [Zero C# (CSC.PAS) et Zero C# Developer (APPS/CSDEV.PAS)](#zero-c-cscpas-et-zero-c-developer-appscsdevpas)
+- [Éditeur de liens LINK (LINK.PAS)](#éditeur-de-liens-link-linkpas)
+
+## Test de charge (APPS/PMETER.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient l'objet <b>Test de charge</b> (PMETER.EXE) : le portage sur Presentation Manager de <b>PMETER</b> (version 2.00) du dépôt <b>DEV-COOLS</b>, un outil de tests de charge et de mesure des performances dans l'esprit d'Apache JMeter. Le moteur est repris tel quel ; Winsock, WinInet, la libc, OpenSSL et l'unité Graph de l'original sont remplacés par les services d'OS2-Zero (TCPIP32.DLL, TLS32.DLL, DOSCALLS, PMWIN et PMGPI).
+
+<ul>
+	<li><b>Plan de test</b> (fichier .PMT en texte, ou .JMX d'Apache JMeter) : groupes d'unités (utilisateurs virtuels) ; échantillonneurs HTTP et HTTPS, TCP, DNS, fichier, programme, pause ; contrôleurs (transaction, boucle, Si, Tant que, une seule fois, simple) ; en-têtes, témoins, valeurs HTTP par défaut, variables, source CSV ; minuteries, assertions et extracteurs ; variables et fonctions écrites <code>${...}</code>.</li>
+	<li><b>Résultats</b> : rapport de synthèse, rapport agrégé (médiane, centiles 90, 95 et 99), arbre de résultats (onglets Résultat, Requête et Réponse), six graphiques, fichier JTL (CSV de JMeter), rapport CSV, tableau de bord HTML avec APDEX.</li>
+	<li><b>Fenêtre</b> (640 × 480, 16 couleurs) : l'arbre du plan à gauche, les propriétés de l'élément choisi à droite (champs, cases à cocher, listes de PM), la vue du récepteur en bas du panneau ; menus Fichier, Édition, Exécuter, Options et Aide ; menu contextuel de l'arbre.</li>
+	<li><b>Le bureau reste libre</b> : le test tourne dans un fil créé par <code>DosCreateThread</code> ; le moteur (boucle d'événements sur le <code>select</code> de TCPIP32) cède le processeur au moins toutes les 20 ms, et la fenêtre relit son état toutes les 250 ms. Échap arrête le test.</li>
+	<li><b>Limites d'OS2-Zero</b> : 48 unités au plus (TCPIP32 a 96 sockets pour tout le système) ; TLS32 ne gère qu'une connexion à la fois, de façon bloquante : les requêtes HTTPS passent l'une après l'autre, sans connexion persistante.</li>
+	<li><code>PMETER /TEST plan.pmt</code> exécute un plan sans fenêtre et recopie le journal et le résumé sur COM1.</li>
+</ul>
+
+Essai dans QEMU : un plan de 8 unités virtuelles (transaction de trois pages, une page absente pour vérifier les assertions) contre un serveur HTTP de l'hôte.
+
+<img width="640" height="480" alt="OS2-Zero : Test de charge, plan de test en arbre et propriétés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMETER.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge en cours, rapport agrégé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMETER_ESSAI.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge, rapport de synthèse" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMETER_SYNTHESE.png" />
+<img width="640" height="480" alt="OS2-Zero : Test de charge, graphique des temps de réponse" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMETER_GRAPHIQUE.png" />
+
+## Pascal Developer (PASDEV.PAS) et dossier Developer Kit
+
+
+Le bureau a maintenant un dossier <b>Developer Kit</b> qui contient <b>Pascal Developer</b> (PASDEV.EXE), un environnement de développement intégré Pascal dans l'esprit de Borland Pascal, mais avec l'apparence d'OS/2 :
+
+<img width="800" height="600" alt="OS/2-0 : le dossier Developer Kit du bureau et l'objet Pascal Developer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT.png" />
+
+<img width="800" height="600" alt="OS/2-0 : Pascal Developer, source coloré et fenêtre Messages après la compilation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV.png" />
+
+<table>
+	<tr><th>Fonction</th><th>Description</th></tr>
+	<tr><td>Fenêtres MDI</td><td>Les sources s'ouvrent dans des fenêtres d'édition dessinées dans la zone de travail : barre de titre aux couleurs du système (glisser pour déplacer, double clic ou case de droite pour agrandir, case de gauche pour fermer), barres de défilement, coin de redimensionnement ; menu Fenêtre : Mosaïque, Cascade, Suivante (F6), Messages, Liste (Alt+0), Fermer tout.</td></tr>
+	<tr><td>Coloration syntaxique</td><td>Mots réservés, directives <code>{$...}</code>, commentaires <code>{ }</code>, <code>(* *)</code> et <code>//</code> (même sur plusieurs lignes), chaînes et caractères <code>#nn</code>, nombres décimaux et hexadécimaux.</td></tr>
+	<tr><td>Fichier, Édition, Recherche</td><td>Nouveau (Ctrl+N), Ouvrir (F3 : liste des répertoires et des sources), Enregistrer (F2), Enregistrer sous, Enregistrer tout, Fermer (Alt+F3), Quitter (Alt+X) ; Couper, Copier, Coller (presse-papiers de PM, touches CUA et Borland), Effacer, Tout sélectionner ; Rechercher (Ctrl+F), Occurrence suivante (Ctrl+L), Aller à la ligne (Ctrl+G), Ouvrir le fichier au curseur (Ctrl+Entrée, pour un <code>Uses</code> ou un <code>{$I}</code>).</td></tr>
+	<tr><td>Compiler (F9)</td><td>Le source est enregistré puis compilé par <b>OS2PC.EXE</b>, le compilateur OS2PC compilé par lui-même pour OS/2-0 ; sa sortie standard est redirigée vers un fichier et ses messages (erreurs, avertissements avec leur numéro de ligne) vont dans la fenêtre <b>Messages</b> : un double clic va à la ligne en cause. Le compilateur tourne en arrière-plan (DosExecPgm asynchrone, fin attendue par un minuteur et DosWaitChild) : l'EDI et le bureau restent utilisables pendant la compilation. Une boîte <b>Compilation</b>, comme celle de Borland Pascal, montre le fichier principal, la destination, l'étape (lecture du source, déclarations, procédures et instructions, génération du code, écriture du .EXE), la ligne en cours sur le nombre de lignes, les erreurs, les avertissements, la durée et une barre de progression ; elle se ferme à la fin. Son bouton <b>Annuler</b> (ou Échap) arrête le compilateur (DosKillProcess) : la sortie déjà produite reste dans la fenêtre Messages et l'EDI est aussitôt prêt pour une nouvelle compilation. OS2PC publie sa progression avec l'option <code>-PRG</code> dans la mémoire partagée <code>\SHAREMEM\OS2PC.PRG</code> créée par Pascal Developer (aucune écriture sur disque).</td></tr>
+	<tr><td>Destination</td><td>Menu Compiler : <b>OS/2 Presentation Manager</b> (par défaut, symbole <code>OS2PM</code>) ou <b>OS/2 Console</b> (symbole <code>OS2CONSOLE</code>).</td></tr>
+	<tr><td>Exécuter (Ctrl+F9)</td><td>Compile si le source a changé, puis lance le programme : directement pour PM, dans une fenêtre OS/2 (pause à la fin) pour une console ; un programme compilé pour PM qui n'ouvre aucune fenêtre (ni WinInitialize ni WinCreateStdWindow : un simple WriteLn) est lui aussi lancé dans une fenêtre OS/2, sinon sa sortie ne serait visible nulle part ; Paramètres : arguments du programme.</td></tr>
+	<tr><td>Information</td><td>Taille du code, des données, de la pile et du fichier .EXE, importations, lignes compilées, durée, avertissements et erreurs de la dernière compilation.</td></tr>
+	<tr><td>Barre d'état et menu contextuel</td><td>Ligne et colonne du curseur, Insertion ou Refrappe (touche Ins), fichier modifié, destination ; bouton 2 de la souris (ou Maj+F10) : Couper, Copier, Coller, Effacer, Tout sélectionner, Ouvrir le fichier au curseur, Aller à la ligne, Compiler, Exécuter, Information.</td></tr>
+</table>
+
+Alt+F9 (réduire) et F10 (menu) sont des touches du système d'OS/2 : la compilation est sur F9 (le « Make » de Borland). Deux exemples sont copiés sur le CD-ROM : <b>BONJOUR.PAS</b> (fenêtre de PM) et <b>HELLO.PAS</b> (console).
+
+## Télécharger le code source d'OS2-Zero (GETSRC.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient aussi <b>Télécharger le code source d'OS2-Zero</b> (GETSRC.EXE) : une boîte de dialogue qui copie le code source actuel d'OS/2-0 depuis GitHub (dépôt <code>gladir/OS2-0</code>, branche par défaut) dans le dossier <b>C:\SOURCE\OS2-0\</b>. Seuls les fichiers du projet sont copiés : ni l'historique ni les données de Git (pas de dossier <code>.git</code>). À la fin, l'<b>Explorateur OS2-Zero</b> s'ouvre sur le dossier.
+
+<img width="640" height="480" alt="OS/2-0 : Télécharger le code source d'OS2-Zero, téléchargement en cours (fichier, pourcentage, vitesse, temps restant)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GETSRC.png" />
+<img width="640" height="480" alt="OS/2-0 : le code source copié, ouvert dans l'Explorateur OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GETSRC_FIN.png" />
+
+<table>
+	<tr><th>Fonction</th><th>Description</th></tr>
+	<tr><td>Télécharger</td><td>La liste des fichiers vient de l'API de GitHub (arbre complet de la branche, <code>api.github.com</code>) ; chaque fichier est ensuite téléchargé de <code>raw.githubusercontent.com</code> en <b>https://</b> par TLS32.DLL, sur une seule connexion gardée ouverte d'un fichier à l'autre (HTTP/1.1), et les dossiers sont créés au besoin. Les noms et chemins sont ceux du dépôt.</td></tr>
+	<tr><td>Mettre à jour</td><td>La liste <code>C:\SOURCE\OS2-0.LST</code> garde l'empreinte SHA-1 de Git et la taille de chaque fichier copié : seuls les fichiers nouveaux ou modifiés sont téléchargés, ceux qui ont été retirés du dépôt sont effacés. La liste est enregistrée en cours de route : après une coupure, Mettre à jour reprend où le téléchargement s'est arrêté.</td></tr>
+	<tr><td>Annuler</td><td>Interrompt le téléchargement (le fichier en cours est effacé) ; une fois terminé, le bouton devient Fermer.</td></tr>
+	<tr><td>Progression</td><td>Barre de progression avec pourcentage, nom du fichier en cours, nombre de fichiers et d'octets copiés, vitesse et temps restant ; le travail se fait dans un fil d'exécution à part, la fenêtre reste active.</td></tr>
+	<tr><td>Images du CD-ROM</td><td>Les fichiers <code>IMAGE\*.ISO</code> (une soixantaine de Mo) ne sont copiés que si la case est cochée.</td></tr>
+	<tr><td>Contrôles</td><td>Espace libre vérifié avant de commencer ; erreurs expliquées (réseau, disque, message de GitHub). L'API de GitHub permet 60 demandes par heure et par adresse sans jeton (deux par téléchargement) ; <code>SET GITHUB_TOKEN=...</code> permet d'en faire davantage. Proxy : <code>SET HTTP_PROXY=hôte:port</code>.</td></tr>
+</table>
+
+Essayé sous QEMU avec le vrai dépôt : 343 fichiers (25 Mo) copiés de raw.githubusercontent.com, puis Mettre à jour (aucun fichier à copier). La régression utilise un faux GitHub local en https:// (liste, fichiers, puis un fichier modifié, un ajouté et un retiré). Paramètres d'essai : <code>/DEST:dossier</code>, <code>/API:</code> et <code>/RAW:</code> (serveurs), <code>/AUTO</code>, <code>/UPDATE</code>, <code>/ISO</code>, <code>/NOEXPLORER</code>.
+
+<img width="800" height="600" alt="OS/2-0 : Pascal Developer, boîte Information (taille du code et des données du programme compilé)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_INFO.png" />
+
+La boîte <b>À propos</b> montre Blaise Pascal écrivant OS/2 à la plume (image de 144 x 176 pels en 16 couleurs, tramée, rangée par rangée dans le source) :
+
+<img width="800" height="600" alt="OS/2-0 : Pascal Developer, boîte À propos (Blaise Pascal écrivant OS/2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASDEV_APROPOS.png" />
+
+<b>Constantes chaîne jointes</b> : <code>Const C = 'abc' + 'def';</code> ne gardait que le premier morceau (<code>'abc'</code>) ; le reste de l'expression était sauté jusqu'au point-virgule. OS2PC joint maintenant, comme Turbo Pascal, les littéraux, les caractères (<code>#13#10</code>, <code>^M</code>) et les constantes chaîne ou caractère déjà déclarées (<code>B = A + '-' + #13#10;</code>, <code>'P' + 'Q'</code>) ; un nom de constante chaîne seul (<code>B = A;</code>) garde sa valeur chaîne (il valait 0). Compilés avec l'ancien et le nouveau compilateur, 209 des 211 programmes du dépôt donnent des fichiers identiques octet pour octet ; les deux autres avaient ce défaut : la coloration de Pascal Developer ne voyait pas la seconde moitié des mots-clés (<code>FOR</code>, <code>FUNCTION</code>, <code>IF</code>, <code>THEN</code>, <code>WHILE</code>…) et Acrodoc ne reconnaissait pas la seconde ligne des opérateurs PostScript (<code>and</code>, <code>eq</code>, <code>dup</code>, <code>exch</code>…).
+
+Pour que OS2PC se compile lui-même et produise un OS2PC.EXE qui fonctionne sous OS/2-0, le compilateur a été corrigé : grandes tables allouées au démarrage (DosAllocMem), variables globales d'un type alias de <code>String</code>, <code>Pos</code> sur des chaînes Pascal (<code>Pos(#0, S)</code>), procédures imbriquées appelées par une procédure sœur (lien statique), variables portant le nom d'une fonction prédéfinie (<code>Mem</code>), <code>Move</code> avec recouvrement, procédure du programme prioritaire sur une prédéfinie du même nom (<code>InsLine</code> de Crt), caractère <code>#0</code> conservé par le lexeur. OS2PC.EXE produit les mêmes fichiers, octet pour octet, que le compilateur construit par Free Pascal (HELLO, TREE, KLONDIKE, BONJOUR, et PASDEV lui-même). OS2PC écrit le fichier .EXE par un tampon de 64 Ko : il l'écrivait octet par octet, et sous OS/2-0 chaque écriture devenait un DosWrite puis une écriture de secteur du disque (HPFS.IFS) ; compiler BONJOUR.PAS sur le disque dur faisait plus de 60 millions d'accès au contrôleur IDE et 817 000 lectures de l'horloge (sous VirtualBox au-dessus de Hyper-V, autant de sorties de la machine virtuelle : la compilation semblait figée), contre 2,2 millions (surtout le chargement d'OS2PC.EXE) et 45 maintenant ; les fichiers produits sont identiques octet pour octet. Ses tables n'ont <b>aucune taille maximale</b> : elles commencent petites et grandissent à la demande, tant qu'il reste de la mémoire (jetons, symboles, types, champs de record, procédures, données, constantes typées, commutateurs <code>{$I}</code> et <code>{$R}</code>, code machine, étiquettes, adresses à corriger, importations, exportations, relocalisations). Les tables d'enregistrements sont des tableaux de pointeurs vers des fiches allouées par blocs et jamais déplacées : seul le tableau des pointeurs grandit, si bien qu'une affectation comme <code>TypeTab^[T]^.Base := ParseType(...)</code> reste juste même si la fonction appelée ajoute des types (le code produit par OS2PC calcule l'adresse de gauche avant l'appel), et qu'aucun grand bloc contigu n'est nécessaire. Avant, OS2PC.EXE réservait environ 40 Mo au départ et avait des limites fixes (4 096 symboles, 384 types, 64 champs par record, 512 Ko de code, 8 192 étiquettes, 16 384 adresses à corriger…), au-delà desquelles certaines entrées étaient ignorées sans erreur. Maintenant, 64 Mo suffisent pour compiler PASDEV.PAS (4 000 lignes) dans OS/2-0, et un programme d'essai de 15 700 lignes (337 000 jetons, 6 600 symboles, plus de 700 types, un record de 100 champs, 1,6 Mo de code) se compile avec 256 Mo ; le compilateur construit par Free Pascal produit, pour tous les programmes du système, les mêmes fichiers octet pour octet qu'avant. Deux défauts faisaient échouer la compilation, dans OS/2-0, de programmes ordinaires (dès que la table des procédures dépassait 64 entrées, ou dès la 17e fonction externe), par exemple 421.PAS téléchargé par « Télécharger le code source d'OS2-Zero » : la compilation semblait ne jamais finir, ou finissait sur une fausse erreur « identificateur déjà déclaré ». D'abord, les petits blocs de <code>GetMem</code> et <code>New</code> de tous les programmes venaient du tas du noyau (quelques Mo partagés par tout le système), qu'OS2PC.EXE épuisait : <code>GetMem</code> rendait alors <code>Nil</code> sans erreur. Chaque processus prend maintenant au plus 256 Ko du tas du noyau ; ses autres petits blocs viennent de ses propres arènes, de la mémoire physique au-delà de 16 Mo (comme les grands blocs), découpées comme le tas du noyau et rendues à la fin du processus. Ensuite, OS2PC agrandissait ses tables de chaînes (<code>String[63]</code>, 64 octets avec Free Pascal) avec une taille d'élément écrite en dur (64), alors que le code produit par OS2PC donne 256 octets à toute chaîne courte : OS2PC.EXE écrivait au-delà de ces tables à partir de la 17e fonction externe. Les tailles s'écrivent maintenant <code>SizeOf(TProcStr)</code>, et OS2PC.EXE compile 421.PAS et FREECELL.PAS en des fichiers identiques, octet pour octet, à ceux du compilateur construit par Free Pascal.
+
+## OS2-Zero Debugger (APPS/OS2DBG.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient <b>OS2-Zero Debugger</b> (OS2DBG.EXE), un débogueur des programmes d'OS/2-0 dans l'esprit de la fenêtre CPU de Turbo Debugger, mais avec l'interface graphique d'OS/2 : fenêtre de Presentation Manager à bordure de taille, barre de menus (Fichier, Exécution, Points d'arrêt, Données, Aide), barre d'outils de boutons de PM, barre d'état, boîtes Ouvrir et Aller à l'adresse de PM, et quatre volets à barre de défilement de PM dont l'en-tête actif prend la couleur d'une barre de titre.
+
+<img width="640" height="480" alt="OS/2-0 : le dossier Developer Kit et l'objet OS2-Zero Debugger" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_DEBUGGER.png" />
+
+<img width="640" height="480" alt="OS2-Zero Debugger : point d'arrêt sur CLIENTPROC du Bloc-notes (désassemblage coloré, registres, mémoire, pile)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2DBG.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2DBG_RETOUR.png" width="400" alt="OS2-Zero Debugger : jusqu'au retour dans PMWIN"><br><i>Alt+F8 : retour de CLIENTPROC dans PMWIN.DLL (point d'arrêt matériel)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2DBG_EXCEPTION.png" width="400" alt="OS2-Zero Debugger : exception"><br><i>Exception (division par zéro) vue avant la fin du programme</i></td>
+	</tr>
+</table>
+
+<table>
+	<tr><th>Volet</th><th>Contenu</th></tr>
+	<tr><td>Code</td><td>Désassemblage x86 32 bits en syntaxe Intel (instructions générales, système et du coprocesseur), colonnes adresse, octets et instruction ; <b>coloration syntaxique</b> : instructions en bleu, sauts, appels et retours en rouge foncé, registres en magenta, nombres en vert, symboles en brun, mots clés (<code>dword ptr</code>, <code>rep</code>, <code>offset</code>) en gris ; étiquettes des procédures ; ligne d'EIP surlignée en jaune avec une flèche ; points d'arrêt en rouge avec une pastille ; à la ligne d'EIP, un saut conditionnel indique « saut effectué ↑/↓ » ou « pas de saut » d'après EFLAGS ; destination d'un saut ou d'un appel nommée en commentaire.</td></tr>
+	<tr><td>Registres</td><td>EAX à EIP, EFLAGS, CS, DS, ES, FS (et CR2 après un défaut de page), drapeaux c z s o p a i d t ; une valeur changée par le dernier pas ou la dernière exécution est en rouge. Entrée ou double clic : modifier le registre (boîte de saisie de PM) ; Espace ou double clic sur un drapeau : l'inverser.</td></tr>
+	<tr><td>Mémoire</td><td>16 octets par ligne (8 dans une fenêtre étroite) en hexadécimal et en ASCII, à partir de la section de données du programme ; les octets changés depuis la dernière reprise sont en rouge.</td></tr>
+	<tr><td>Pile</td><td>Doubles mots à partir d'ESP (ligne jaune), ESP et EBP marqués ; une adresse de retour est nommée (<code>CLIENTPROC+1Ah</code>, ou le nom d'une fonction exportée d'une DLL). Entrée ou double clic : montrer la valeur dans le volet Code ou Mémoire.</td></tr>
+</table>
+
+<table>
+	<tr><th>Commande</th><th>Touche</th><th>Effet</th></tr>
+	<tr><td>Ouvrir un programme</td><td>Ctrl+O</td><td>Lance le programme sous le débogueur (DosExecPgm, EXEC_TRACE) ; il s'arrête à son point d'entrée. <code>OS2DBG programme [arguments]</code> le fait au démarrage ; Fichier → Arguments change les arguments.</td></tr>
+	<tr><td>Exécuter</td><td>F9</td><td>Jusqu'au prochain point d'arrêt, à une exception ou à la fin du programme</td></tr>
+	<tr><td>Pas à pas (entrer)</td><td>F7</td><td>Une instruction (drapeau TF), en entrant dans les appels, y compris dans les DLL</td></tr>
+	<tr><td>Pas (sauter les appels)</td><td>F8</td><td>Saute <code>call</code>, <code>int</code>, <code>loop</code> et les instructions <code>rep</code></td></tr>
+	<tr><td>Jusqu'au curseur</td><td>F4</td><td>Jusqu'à la ligne choisie</td></tr>
+	<tr><td>Jusqu'au retour</td><td>Alt+F8</td><td>Jusqu'à l'adresse de retour de la procédure (cadre EBP)</td></tr>
+	<tr><td>Pause</td><td>F12</td><td>Arrête le programme qui s'exécute</td></tr>
+	<tr><td>Point d'arrêt</td><td>F2, clic dans la marge, double clic</td><td>Pose ou retire un point d'arrêt (INT 3) ; liste et suppression de tous par le menu Points d'arrêt</td></tr>
+	<tr><td>Redémarrer, Terminer</td><td>Ctrl+F2, Alt+F2</td><td>Relance le programme (les points d'arrêt sont gardés) ou le termine</td></tr>
+	<tr><td>Aller à l'adresse</td><td>Ctrl+G</td><td>Dans le volet actif : adresse hexadécimale, registre, symbole (<code>CLIENTPROC</code>, <code>WinGetMsg</code>), avec + et -</td></tr>
+	<tr><td>Origine</td><td>Ctrl+E</td><td>Revient à EIP</td></tr>
+	<tr><td>Volet suivant</td><td>Tab, Maj+Tab</td><td>Code, Registres, Mémoire, Pile</td></tr>
+</table>
+
+Les <b>symboles</b> viennent de la table des importations du programme (les appels <code>call dword ptr [PMWIN.WinGetMsg]</code> et les fonctions des DLL où l'on entre en pas à pas), de la table des exportations de chaque DLL utilisée (lue en mémoire) et de la carte <code>.MAP</code> du programme, si elle est à côté de lui : <code>OS2PC -GD PROG.PAS</code> la produit (procédures et fonctions). Une exception du programme (division par zéro, protection générale, défaut de page…) est montrée avant la fin du programme, avec son nom et l'instruction fautive ; reprendre l'exécution le termine.
+
+Le <b>noyau</b> donne au débogueur ce qu'il faut (<code>KrnTaskCtl</code> 60 à 70, que DOSCALLS appelle pour <code>DosExecPgm</code> avec <code>EXEC_TRACE</code> ou <code>EXEC_ASYNCRESULTDB</code>) : le programme lancé est suivi en pas à pas (drapeau TF) jusqu'à son point d'entrée, où sa tâche est mise à l'arrêt (nouvel état de tâche que l'ordonnanceur saute) ; INT 1 et INT 3 d'un programme débogué arrêtent sa tâche au lieu de le terminer, et une exception le garde arrêté jusqu'à ce que le débogueur le laisse finir. Le débogueur lit l'état, les registres du cadre d'interruption (avec ou sans code d'erreur), lit et écrit la mémoire du programme (sa fenêtre de 4 Mo est projetée le temps de la copie), le modifie, le reprend en pas à pas ou non, l'arrête (TF posé dans les drapeaux sauvés de ses tâches) et le termine ; le programme débogué meurt avec son débogueur. Les DLL étant partagées par tous les processus, un arrêt temporaire dans une DLL (F4, F8 ou Alt+F8 vers PMWIN) n'écrit pas INT 3 dans leur code, ce qui tuerait les autres programmes : c'est un <b>point d'arrêt matériel</b> (DR0, DR7) que le noyau charge seulement quand il passe au programme débogué, et qu'il retire quand il est atteint (DR6).
+
+Écrire le débogueur a montré qu'un nom de variable identique à une constante prédéfinie d'OS2PC (<code>MONO</code> de l'unité Graph) est pris pour la constante : la variable s'appelle autrement.
+
+## Web Developer (APPS/WEBDEV.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient aussi <b>Web Developer</b> (WEBDEV.EXE, icône d'une page de code et d'un globe), l'éditeur des pages Web d'OS/2-0, dans le genre de HomeSite mais avec l'apparence d'OS/2 : fenêtre de Presentation Manager à bordure de taille, menus déroulants d'OS/2 (<b>Fichier</b>, <b>Edition</b>, <b>Recherche</b>, <b>Affichage</b>, <b>Balises</b>, <b>Outils</b>, <b>?</b>), menus contextuels du bouton 2, boîtes de dialogue faites de contrôles de PM, reliefs gris et blanc de Warp. Un seul fichier source compilé par OS2PC, sans dépendance externe.
+
+<img width="1024" height="768" alt="OS/2-0 : Web Developer, page PSP du site Web par défaut (arbre des dossiers, liste des fichiers, coloration syntaxique)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEB_DEVELOPER.png" />
+
+<ul>
+	<li><b>Panneau des ressources</b> (à gauche, F9 pour le cacher) : en haut l'<b>arbre des dossiers</b> (les lecteurs, puis les sous-dossiers lus à la demande par DosFindFirst, signe + ou double clic pour déplier, flèches et Entrée au clavier), en dessous la <b>liste des fichiers</b> du dossier choisi (icône selon le type, taille ; double clic ou Entrée : ouvrir ; option <i>Fichiers Web seulement</i>). Au départ, Web Developer s'ouvre sur la racine du Site Web par défaut du Serveur Web (C:\WWW\ROOT, ou D:\WWW\ROOT). Les deux bords se déplacent à la souris.</li>
+	<li><b>Éditeur</b> (à droite) : numéros de ligne, lignes de longueur quelconque, tabulations tous les 4 caractères, barres de défilement, molette, <b>onglets des documents</b> en bas (comme HomeSite, Ctrl+Tab pour passer au suivant), barre d'état (ligne et colonne, INS ou RFP, langage, encodage, fins de ligne, Modifié).</li>
+	<li><b>Coloration syntaxique selon l'extension</b>, ligne par ligne avec l'état de la fin de la ligne précédente (un commentaire, une chaîne ou un bloc qui continue) :
+	<ul>
+		<li><b>.htm, .html</b> (et .xml, .svg) : balises en bleu marine, balises des tableaux en sarcelle, liens en vert foncé, images en rose foncé, formulaires en brun, <code>&lt;script&gt;</code> et <code>&lt;style&gt;</code> en marron, valeurs des attributs en bleu, entités (<code>&amp;amp;</code>) en rouge, commentaires en gris ; le contenu de <code>&lt;script&gt;</code> est coloré en JavaScript, celui de <code>&lt;style&gt;</code> en CSS ;</li>
+		<li><b>.asp</b> : le HTML et le VBScript entre <code>&lt;% %&gt;</code> ; <b>.psp</b> : le HTML et le Pascal des Pascal Server Pages ; <b>.php</b> : le HTML et le PHP entre <code>&lt;?php ?&gt;</code> (variables <code>$nom</code> en rose foncé). Le code serveur a un fond gris pâle (option <i>Fond des blocs serveur</i>), ses délimiteurs sont en rouge, ses mots-clés en bleu marine, ses chaînes en marron, ses commentaires en vert foncé et ses nombres en sarcelle ;</li>
+		<li><b>.css</b> (sélecteurs, propriétés, valeurs, <code>.classe</code> et <code>#id</code>) et <b>.js</b> ; menu Affichage → Coloration pour choisir un autre langage.</li>
+	</ul></li>
+	<li><b>Barre de balises</b> (onglets <i>Commun</i>, <i>Polices</i>, <i>Tableaux</i>, <i>Formulaires</i>, <i>Listes</i>, <i>Script</i>) : un bouton entoure la sélection de la balise choisie (B, I, P, H1, Lien, Image, Div...), insère une page complète, un tableau, un formulaire et ses champs, une liste, ou un bloc <code>&lt;% %&gt;</code>, <code>&lt;?php ?&gt;</code>, <code>&lt;script&gt;</code>, <code>&lt;style&gt;</code>, et les squelettes d'accès aux bases de données PSP (<code>DatabaseConnection</code>, <code>RecordSet</code>) et ASP (<code>ADODB.Connection</code>) ; le curseur se place là où il faut écrire.</li>
+	<li><b>Édition</b> : annuler et rétablir sur plusieurs niveaux (la frappe d'une même ligne est regroupée), couper, copier, coller par le presse-papiers de PM (une copie interne garde les textes de plus de 16 Ko), sélection à la souris (marge : lignes entières, double clic : un mot) et au clavier (Maj + flèches, Ctrl + flèches), retrait automatique, Tab et Maj+Tab sur les lignes choisies, majuscules et minuscules, commentaire selon le langage à l'endroit du curseur (Ctrl+Maj+C : <code>&lt;!-- --&gt;</code>, <code>/* */</code>, <code>{ }</code> ou <code>'</code>), Rechercher (F3 : suivant), Remplacer tout, Aller à la ligne, balise ou parenthèse associée (Ctrl+M).</li>
+	<li><b>Fichiers</b> : Nouveau (page HTML, ASP, PSP, PHP, feuille CSS ou script JavaScript, à partir d'un gabarit), Ouvrir, Recharger, Enregistrer, Enregistrer sous, Enregistrer tout, Fermer ; <code>WEBDEV fichier...</code> ouvre des fichiers. Un fichier <b>UTF-8</b> est affiché en CP850 et réenregistré en UTF-8 ; s'il contient des caractères absents de CP850, ses octets sont gardés tels quels ; les fins de ligne CR LF ou LF sont conservées (menu Affichage → Encodage pour les changer).</li>
+	<li><b>Parcourir</b> (F12) : enregistre la page et l'ouvre dans le <b>Navigateur Web</b> d'OS/2-0. Si elle est dans un site du <b>Serveur Web</b> en marche (racines et liaisons lues dans WEBSRV.CFG), l'adresse est <code>http://localhost/...</code> : les pages PSP, ASP et PHP sont alors exécutées par le serveur ; sinon c'est <code>file:///...</code>.</li>
+	<li><b>Exécuter la page</b> (Ctrl+F9, pages PSP, ASP et PHP) : demande une requête (<code>nom=valeur&amp;...</code>), lance <code>WEBSRV /PSPOUT</code> et montre le HTML produit (ou l'erreur de compilation ou d'exécution, avec son numéro de ligne) dans un nouvel onglet, coloré.</li>
+</ul>
+
+<img width="1024" height="768" alt="OS/2-0 : Web Developer, Parcourir (F12) ouvre http://localhost/DEMO.PSP dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WEB_DEVELOPER_PARCOURIR.png" />
+
+API d'OS/2 utilisées : WinCreateStdWindow, gabarits de menus (WinCreateMenu, WinPopupMenu, MM_SETITEMATTR pour les coches), WinCreateWindow (champs de saisie, boutons et cases des boîtes de dialogue), WinBeginPaint (zone à repeindre), WinFillRect, WinDrawText, WinSetCapture, WinStartTimer (curseur clignotant), WinOpenClipbrd, WinSetClipbrdData, WinQueryClipbrdData, WinSetPointer, WinMessageBox ; DosFindFirst, DosFindNext, DosQueryCurrentDisk, DosOpen, DosRead, DosWrite, DosCreateDir, DosExecPgm (Navigateur Web, Serveur Web), DosGetNamedSharedMem (état du Serveur Web), DosScanEnv.
+
+Écrire Web Developer a rappelé que OS2PC ne distingue pas les majuscules des minuscules entre une constante et une procédure : les constantes des opérations d'annulation s'appellent <code>opSet</code>, <code>opIns</code> et <code>opDel</code>, et non <code>uSet</code> comme la procédure <code>USet</code>. PMWIN dessine le texte avec la palette de 16 couleurs (une valeur RVB passée à WinDrawText ou WinFillRect est ignorée) : le fond des blocs serveur est le gris pâle d'OS/2.
+
+## SQL Developer (APPS/SQLDEV.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient aussi <b>SQL Developer</b> (SQLDEV.EXE, icône d'une base de données et d'une grille), l'outil des bases de données d'OS/2-0, dans l'esprit de SQL Server Management Studio (SSMS) mais avec l'apparence d'OS/2 : fenêtre de Presentation Manager à bordure de taille, menus déroulants d'OS/2 (<b>Fichier</b>, <b>Edition</b>, <b>Affichage</b>, <b>Requête</b>, <b>Outils</b>, <b>Fenêtre</b>, <b>?</b>), menus contextuels du bouton 2, boîtes de dialogue faites de contrôles de PM, barre d'outils et barre d'état. Il reprend l'idée du prototype de DEVENV (l'Explorateur SQL Server de DEVENV.PAS du dépôt DEV-COOLS) : l'explorateur en arbre à gauche, l'éditeur SQL coloré en haut à droite, les données en grille en dessous. Un seul fichier source compilé par OS2PC, sans dépendance externe ; tout ce qu'il faut est dans OS2-0.
+
+<img width="1024" height="768" alt="OS/2-0 : SQL Developer, Explorateur d'objets d'une base PostgreSQL (schéma public, table clientsdemo, colonnes) et ses 1000 premières lignes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQL_DEVELOPER.png" />
+
+<ul>
+	<li><b>Explorateur d'objets</b> (à gauche, F8 pour le cacher, bord déplaçable) : les connexions, dépliées à la demande comme dans SSMS : serveur, <i>Bases de données</i>, schémas, <i>Tables</i>, <i>Vues</i>, <i>Colonnes</i> (avec leur type), <i>Index</i>, <i>Déclencheurs</i>, procédures, fonctions, séquences, <i>Sécurité</i> (rôles et utilisateurs). Le catalogue est lu par des requêtes envoyées au serveur (information_schema, pg_catalog, SHOW, sys.* de SQLCMD) pendant que l'interface reste vivante. Double clic sur une table ou une vue : <i>Sélectionner les 1000 premières lignes</i> (SELECT TOP 1000 ou LIMIT 1000) dans une nouvelle requête ; bouton 2 : Nouvelle requête, Générer le script de la table (CREATE TABLE, SELECT, INSERT, UPDATE, DELETE), Actualiser, Copier le nom, Déconnecter, Propriétés de la connexion, Supprimer la connexion.</li>
+	<li><b>Éditeur SQL</b> (en haut à droite) : une requête par onglet (en haut, comme SSMS), coloration syntaxique (mots-clés, types, fonctions, chaînes, nombres, commentaires -- et /* */, identificateurs [..], `..` et "..", variables @x), numéros de ligne, annuler et rétablir, rechercher et remplacer, aller à la ligne, mise en commentaire (Ctrl+Maj+C), majuscules et minuscules, indentation. La liste <b>Base :</b> de la barre d'outils choisit la base de la requête.</li>
+	<li><b>Exécuter</b> (F5, ou la sélection seule) : chaque instruction (séparées par ; ou GO) donne un onglet <b>Résultats</b> : une grille avec les numéros de ligne, les colonnes redimensionnables à la souris, NULL en gris, défilement ; l'onglet <b>Messages</b> donne les lignes touchées, les erreurs du serveur (avec leur ligne) et l'heure d'achèvement. Échap arrête une requête. Copier une cellule ou tout le résultat (avec ou sans les en-têtes), enregistrer les résultats en CSV.</li>
+	<li><b>PostgreSQL</b> et <b>MariaDB/MySQL</b> : <i>Outils → Se connecter</i> (ou le bouton de la prise) : hôte, port, utilisateur, mot de passe, base ; protocole v3 de PostgreSQL (SCRAM-SHA-256, md5) et protocole 4.1 de MySQL (mysql_native_password, caching_sha2_password), les mêmes clients que le Serveur Web, non bloquants (la minuterie de la fenêtre fait avancer les échanges). Les textes UTF-8 sont affichés en CP850.</li>
+	<li><b>SQL Server</b> : une base <b>.MDF</b> est ouverte par <b>SQLCMD.EXE</b> (SQLCMD.PAS, le clone de SQL Server en ligne de commande, copié de DEV-COOLS), qui reste un <b>programme séparé</b> : SQL Developer le lance pour chaque instruction (<code>SQLCMD -S base.mdf -s 0x1F -W -i requête -o résultat</code>) et lit ses résultats.</li>
+	<li><b>Tables en fichiers</b> : un <i>dossier de tables</i> montre ses fichiers dBASE III (.DBF avec les mémos .DBT), CSV, Clarion et Btrieve (.DAT) et MyISAM de MySQL (.MYD, lecture seule). Le moteur SQL local de SQL Developer y exécute SELECT (DISTINCT, TOP, WHERE, GROUP BY, HAVING, ORDER BY, LIMIT et OFFSET, COUNT, SUM, AVG, MIN, MAX, CASE, LIKE, IN, BETWEEN, fonctions de chaînes), UPDATE, INSERT et DELETE ; une table lue par SELECT * se <b>modifie dans la grille</b> (F2 ou double clic, Entrée enregistre dans le fichier, Échap annule), comme dans DEVENV.</li>
+	<li><b>Connexions</b> mémorisées dans SQLDEV.INI (le mot de passe seulement si la case est cochée). Paramètres : fichiers .SQL, une table (.DBF, .CSV, .DAT, .MYD) ou une base .MDF ; <code>/DIR dossier</code>, <code>/PG</code> et <code>/MY hôte:port:utilisateur:mot de passe:base</code> ; <code>/RUN</code> exécute la requête ouverte et <code>/OUT fichier</code> y écrit les résultats et les messages puis ferme le programme (essais automatiques).</li>
+</ul>
+
+<img width="1024" height="768" alt="OS/2-0 : SQL Developer, table Clients d'une base SQL Server TEST.MDF (par SQLCMD.EXE) et menu Outils, Se connecter" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQL_DEVELOPER_MDF.png" />
+
+<img width="1024" height="768" alt="OS/2-0 : SQL Developer, table dBASE CLIENTS.DBF modifiée dans la grille puis relue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQL_DEVELOPER_DBF.png" />
+
+Écrire SQL Developer a montré trois pièges d'OS2PC : chaque <code>String</code> occupe 256 octets, même déclarée <code>String[20]</code> (les noms des colonnes, des nœuds de l'arbre et des jetons sont donc rangés dans des tampons, sinon l'image dépasse les 4 Mo que le chargeur accepte) ; une constante chaîne de plus de 255 caractères est acceptée sans erreur mais corrompt les données qui la suivent (les listes de mots-clés de la coloration sont coupées en morceaux) ; et le nom d'une fonction lu dans son propre corps (<code>If NodeDb = ''</code>) est un appel récursif, même sans ses paramètres, ce qui vide la pile.
+
+## PascalFlow (PF.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient aussi <b>PascalFlow</b> (PF.EXE, icône de cartes reliées et d'un crochet vert), un outil de flux d'automatisation dans l'esprit de Power Automate, avec l'apparence d'OS/2 : fenêtre de Presentation Manager à bordure de taille, menus déroulants d'OS/2 (<b>Fichier</b>, <b>Edition</b>, <b>Affichage</b>, <b>Flux</b>, <b>Exécuter</b>, <b>?</b>), menus contextuels du bouton 2, barre d'outils et barre d'état. Un seul fichier source, PF.PAS, compilé par OS2PC, sans dépendance externe.
+
+<img width="1024" height="768" alt="OS/2-0 : PascalFlow, le flux Compter exécuté (Faire jusqu'à, variables) : un crochet vert sur chaque action" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASCALFLOW.png" />
+
+<ul>
+	<li><b>Le flux</b> (au centre) : un déclencheur (<i>Déclencher manuellement un flux</i>, avec jusqu'à trois entrées demandées au lancement) puis des actions, des cartes reliées par des flèches. Une <b>Condition</b> se partage en deux branches, <b>Vrai</b> et <b>Faux</b>, qui se rejoignent ensuite ; <b>Appliquer à chacun</b> (une liste séparée par ;) et <b>Faire jusqu'à</b> (une condition et un nombre maximal de tours) contiennent les actions répétées. Un bouton <b>+</b> sur chaque flèche insère une action à cet endroit (ou colle le presse-papiers).</li>
+	<li><b>À gauche</b>, la barre verticale des actions qu'on greffe au flux : Variables (Initialiser, Définir, Incrémenter, Décrémenter, Ajouter à une variable, Composer), Contrôle (Condition, Appliquer à chacun, Faire jusqu'à, Attendre, Terminer), Fichiers (Lire, Écrire, Copier, Supprimer, Créer un dossier, Lister les fichiers), Interaction (Afficher un message, Demander une valeur, Écrire dans le journal), Système (Lancer un programme, Date et heure). Un clic ajoute l'action après celle qui est choisie ; on peut aussi la glisser sur un +.</li>
+	<li><b>À droite</b>, les propriétés de l'action courante : le titre de sa carte, ses paramètres (champs de saisie, ou liste de choix pour l'opérateur, le type ou le statut) et le résultat de sa dernière exécution ; sans action choisie, le nom du flux.</li>
+	<li><b>Menus contextuels</b> (bouton 2, ou le bouton … de la carte) : Copier, Couper, Coller après, Dupliquer, Supprimer, Monter, Descendre, Désactiver (l'action est alors ignorée), Renommer, Ajouter une action après. Une carte se déplace aussi en la glissant sur un +. Annuler et Rétablir (Ctrl+Z, Ctrl+Y) gardent quarante états.</li>
+	<li><b>Valeurs</b> : <code>@{Compteur}</code> est remplacé par la valeur d'une variable, <code>@{Total + Compteur}</code>, <code>@{Compteur mod 2}</code> ou <code>@{toUpper(Nom) &amp; '!'}</code> par celle d'une expression (opérateurs + - * / mod &amp; = &lt;&gt; &lt; &gt; and or not ; fonctions concat, length, toUpper, toLower, trim, substring, replace, indexOf, contains, startsWith, endsWith, add, sub, mul, div, min, max, int, if, equals, empty, utcNow, count, item, first, last, rand, variables).</li>
+	<li><b>Tester</b> (F5) exécute le flux pas à pas, en suivant l'action en cours ; <b>Exécuter manuellement</b> (Ctrl+F5) d'un trait. Un <b>crochet vert</b> marque chaque action par laquelle le flux est passé ; un <b>X rouge</b> marque l'action qui a échoué (fichier introuvable, variable inconnue, expression fausse...) ou qui a arrêté le flux en faute (Terminer avec Échec ou Annulé, Arrêter), ainsi que les conditions et boucles qui la contiennent. La barre d'état donne le résultat et la durée ; le journal de l'exécution et les variables se consultent par le menu.</li>
+	<li><b>PascalFlow n'est pas un service</b> : un flux ne s'exécute qu'à la main, et tout s'arrête quand on ferme le programme.</li>
+</ul>
+
+<img width="1024" height="768" alt="OS/2-0 : PascalFlow, un flux en échec : X rouge sur la condition qui contient l'action fautive" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASCALFLOW_ECHEC.png" />
+
+Le fichier d'un flux (<b>.pf</b>) est un <b>programme Pascal</b> : chaque action est une instruction (<code>InitialiserVariable('Compteur', 'Entier', '0');</code>), une Condition est un <code>If Condition(...) Then ... Else ...</code>, Appliquer à chacun un <code>For Element In Liste(...) Do</code>, Faire jusqu'à un <code>Repeat ... Until Condition(...) Or Limite(...)</code> ; le titre de chaque carte est dans le commentaire <code>{ @ ... }</code> qui la précède (<code>{ @- ... }</code> : action désactivée). <b>Affichage → Code Pascal</b> (F12) montre ce texte, coloré, tel qu'il sera enregistré. Le presse-papiers échange aussi les actions sous forme de Pascal. <b>Fichier → Exemples</b> charge trois flux (Bonjour, Compter jusqu'à 10, Inventaire d'un dossier) ; <code>PF fichier.pf /RUN /OUT journal</code> exécute un flux sans intervention et écrit son journal (essais automatiques).
+
+<img width="1024" height="768" alt="OS/2-0 : PascalFlow, menu contextuel d'une action" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASCALFLOW_MENU.png" />
+
+<img width="1024" height="768" alt="OS/2-0 : PascalFlow, le flux en Pascal (Affichage, Code Pascal)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASCALFLOW_CODE.png" />
+
+Écrire PascalFlow a rappelé que, dans un commentaire entre accolades, une accolade fermante (par exemple celle de <code>@{...}</code>) termine le commentaire : la documentation du source est donc entre <code>(*</code> et <code>*)</code>.
+
+## Visual Pascal (VP.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient aussi <b>Visual Pascal</b> (VP.EXE, icône d'une feuille en conception à côté d'une boîte à outils), un environnement de développement visuel dans l'esprit de Visual Basic 6, où le langage est le <b>Pascal</b> et le compilateur est <b>OS2PC.EXE</b>, celui d'OS/2-0. L'apparence est celle d'OS/2 : fenêtre de Presentation Manager à bordure de taille, menus déroulants d'OS/2 (<b>Fichier</b>, <b>Edition</b>, <b>Affichage</b>, <b>Projet</b>, <b>Format</b>, <b>Exécution</b>, <b>?</b>), menus contextuels du bouton 2 et barre d'état. Un seul fichier source, VP.PAS, compilé par OS2PC, sans dépendance externe.
+
+<img width="1024" height="768" alt="OS/2-0 : Visual Pascal, la feuille de l'exemple Calculatrice en conception, le bouton = choisi et ses propriétés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VISUALPASCAL.png" />
+
+<ul>
+	<li><b>En haut</b>, la barre d'icônes horizontale : nouveau projet, ajouter une feuille, ouvrir, enregistrer, couper, copier, coller, annuler, rétablir, exécuter (F5), arrêter, afficher le code (F7), afficher l'objet (Maj+F7), créer l'EXE, aide.</li>
+	<li><b>À gauche</b>, la boîte à outils verticale des contrôles : pointeur, <b>Label</b>, <b>TextBox</b>, <b>CommandButton</b>, <b>Frame</b>, <b>CheckBox</b>, <b>OptionButton</b>, <b>ListBox</b>, <b>ComboBox</b> et <b>Timer</b>. On choisit un outil et on trace le contrôle sur la feuille (ou on double-clique l'outil).</li>
+	<li><b>Au centre</b>, la feuille en conception, dessinée comme une fenêtre d'OS/2 sur une grille de points de 8 pixels : poignées pour déplacer et redimensionner (souris, ou flèches et Maj+flèches), Suppr, couper, copier et coller des contrôles, premier et arrière-plan, alignement sur la grille et centrage (menu Format), annulation des modifications.</li>
+	<li><b>À droite</b>, l'explorateur de projet (le projet et ses feuilles) et la fenêtre des <b>Propriétés</b> du contrôle choisi, en ordre alphabétique avec (Name) en tête : Name, Caption, Text, Left, Top, Width, Height, Enabled, Visible, Alignment, Locked, Value, List, Interval ; un clic sur la valeur l'édite (Entrée valide), les valeurs à choix (True/False, alignement) s'ouvrent en liste ou changent au double clic ; la description de la propriété s'affiche dessous.</li>
+	<li><b>Le code</b> : un double clic sur un contrôle crée et ouvre la procédure de son événement (Command1_Click, Text1_Change, Form1_Load, Timer1_Timer, List1_DblClick...). Les listes <b>Objet</b> et <b>Procédure</b> en haut de la fenêtre de code mènent aux événements de chaque contrôle ; l'éditeur colore le Pascal (mots réservés, chaînes, commentaires, propriétés et méthodes des contrôles), garde l'annulation, cherche (Ctrl+F, F3) et renomme les procédures d'événements quand on renomme un contrôle.</li>
+</ul>
+
+<img width="1024" height="768" alt="OS/2-0 : Visual Pascal, la fenêtre de code de la feuille (procédure CmdEgal_Click, listes Objet et Procédure)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VISUALPASCAL_CODE.png" />
+
+Comme en Visual Basic, le code accède aux contrôles par leurs propriétés et méthodes : <code>Text1.Text := Text1.Text + '7';</code>, <code>List1.AddItem('Ligne');</code>, <code>If Check1.Value = 1 Then ...</code>, <code>Me.Caption := 'Titre';</code>, <code>Form2.Show;</code>. Visual Pascal réécrit ces accès en appels de sa bibliothèque d'exécution (<code>VPSetText(Text1, VPText(Text1) + '7');</code>), ajoute cette bibliothèque (création des fenêtres et des contrôles de PM, aiguillage des événements) et le code des feuilles dans un programme Pascal complet (<b>Affichage → Programme généré</b> le montre), puis <b>Exécution → Exécuter</b> (F5) le compile avec OS2PC.EXE en arrière-plan et lance le programme ; <b>Arrêter</b> le termine. Les erreurs d'OS2PC s'affichent dans la fenêtre <b>Messages</b>, ramenées à la feuille et à la ligne du code de l'utilisateur ; un clic y conduit. Un identificateur non déclaré, qu'OS2PC accepte comme variable implicite, est traité comme une erreur. <b>Fichier → Créer l'EXE</b> produit un exécutable autonome.
+
+<img width="1024" height="768" alt="OS/2-0 : Visual Pascal, la Calculatrice compilée par OS2PC et exécutée (7 + 8 = 15, puis 1 - 4 = -3, ruban)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VISUALPASCAL_EXEC.png" />
+
+<b>Fichier → Exemples</b> charge la <b>Calculatrice</b> (pavé numérique, quatre opérations, changement de signe, racine carrée, ruban des calculs dans une ListBox qu'une CheckBox active) et la <b>Démonstration</b> des contrôles (TextBox dont l'événement Change modifie le titre de la feuille, boutons d'option groupés par un Frame, ComboBox, ListBox, Timer qui affiche l'heure, MsgBox et MsgBoxOuiNon). Les fonctions IntToStr, StrToInt, StrToFloat, FloatToStr, Heure, DateDuJour, MsgBox, MsgBoxOuiNon et Quitter sont fournies. Le projet s'enregistre dans un fichier texte <b>.VPP</b> (les feuilles, leurs contrôles et leurs propriétés, puis le code de chaque feuille). <code>VP /EXEMPLE CALCULATRICE /MAKE D:\CALC.EXE /LOG D:\VP.LOG</code> génère et compile un projet sans intervention (essais automatiques) ; <code>/RUN</code> le compile et l'exécute.
+
+<img width="1024" height="768" alt="OS/2-0 : Visual Pascal, l'exemple Démonstration exécuté (boutons d'option dans un cadre, heure par un Timer, MsgBox)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VISUALPASCAL_DEMO.png" />
+
+Écrire Visual Pascal a montré un autre piège d'OS2PC : le résultat d'une fonction de type <code>String</code> affecté en tête de la fonction (<code>LoadFromBuf := '';</code>) est écrasé par les appels de fonctions de chaînes qui suivent ; le résultat est donc gardé dans une variable locale et affecté à la fin. Et <code>SetStdHandle</code>, qui redirige la sortie d'OS2PC vers un fichier, n'accepte que les descripteurs ouverts par l'unité d'exécution Pascal (<code>Rewrite</code>), pas ceux de <code>DosOpen</code>.
+
+## GW-BASIC (APPS/GWBASIC.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient <b>GW-BASIC</b> (GWBASIC.EXE, icône d'un moniteur d'ordinateur personnel avec l'invite Ok), l'interpréteur GW-BASIC du dépôt <b>GWBASIC-0</b> (GWBASIC.PAS, version 0.83) porté sur Presentation Manager. Le programme d'origine, écrit pour Turbo Pascal et Free Pascal, s'appuyait sur les unités Crt, Graph et Printer ; dans OS2-Zero, une couche placée dans le même fichier les remplace :
+
+<ul>
+	<li><b>Écran</b> : une image en mémoire de 640 × 400 points en 16 couleurs (palette EGA modifiable par PALETTE et COLOR), recopiée dans la fenêtre par GpiDrawBits ; le mode texte de 80 ou 40 colonnes sur 25 lignes avec la police de la carte VGA (VioGetFont), la ligne des touches de fonction en bas et le curseur clignotant ; les graphiques SCREEN 1 et 7 (320 × 200), 2 et 8 (640 × 200) et 9 (640 × 350) avec PSET, LINE, CIRCLE, PAINT, DRAW, GET, PUT, VIEW et WINDOW.</li>
+	<li><b>Menus d'OS/2</b> : <b>Fichier</b> (Nouveau, Ouvrir..., Enregistrer, Enregistrer sous..., Quitter), <b>Édition</b> (Copier l'écran dans le presse-papiers, Coller le texte tapé à l'invite), <b>Programme</b> (Lister, Exécuter, Continuer, Interrompre, Trace, Effacer l'écran), <b>Options</b> (Touches de fonction, 80 ou 40 colonnes, Mode texte) et <b>Aide</b> (Utilisation, Mots réservés, À propos). Les commandes des menus sont tapées à l'invite Ok, comme si l'utilisateur les avait écrites (LOAD, SAVE, LIST, RUN, CONT, TRON...).</li>
+	<li><b>Fichiers</b> : la boîte Ouvrir ou Enregistrer d'OS2-Zero choisit le programme .BAS ; fermer la fenêtre (ou SYSTEM) propose d'enregistrer un programme modifié. Lancé sans programme, GW-BASIC se place dans <b>C:\GWBASIC</b>, où sont rangés les exemples : TABLE.BAS (tables de multiplication, PRINT USING), DEVINE.BAS (devinez le nombre, INPUT et RND), FONCTION.BAS (DEF FN, GOSUB, DATA, chaînes), DEMOEGA.BAS (SCREEN 9 en 16 couleurs), SPIRALE.BAS (SCREEN 2) et MUSIQUE.BAS (PLAY et SOUND). Avec un nom de fichier, <code>GWBASIC TABLE.BAS</code> exécute le programme.</li>
+	<li><b>Son</b> : BEEP, SOUND et PLAY passent par la carte son (MdmPlay de MDM.DLL, onde carrée) ou, à défaut, par le haut-parleur (DosBeep). <b>SHELL</b> ouvre une session OS/2 (CMD.EXE) dans une fenêtre. LPRINT et LLIST écrivent dans GWBASIC.PRN.</li>
+	<li><b>Clavier</b> : Ctrl+C, Ctrl+Pause et le menu Programme → Interrompre arrêtent le programme (« Interrompu à la ligne n ») ; ON KEY, ON TIMER et INKEY$ restent possibles : un programme en marche laisse PM traiter ses messages à intervalles réguliers, sans fil séparé, et ne bloque donc pas le bureau.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : GW-BASIC, programme FONCTION.BAS listé puis exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC.png" />
+
+<img width="640" height="480" alt="OS2-Zero : GW-BASIC, graphiques EGA de DEMOEGA.BAS (SCREEN 9, LINE, CIRCLE, PSET)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_EGA.png" />
+
+<img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec l'icône de GW-BASIC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GWBASIC_DEVKIT.png" />
+
+Porter GW-BASIC a montré un défaut d'OS2PC : dans un <code>With</code>, un champ portant le nom d'une fonction prédéfinie (<code>Pos</code>, <code>Pred</code>, <code>Sin</code>...) était lu comme la fonction et non comme le champ (<code>With ForStk[I] Do CurrPos := Pos</code> donnait l'adresse de la routine POS, si bien que NEXT finissait en « Erreur de syntaxe »). Le champ masque maintenant la fonction, comme en Pascal. La même correction répare deux programmes déjà livrés : la fiche d'un employé de Sample Accounting (le champ SIN, numéro d'assurance sociale) et l'écriture des images compressées par Acrodoc (le champ Pred, prédicteur PNG d'un flux FlateDecode).
+
+## Macro Assembler (MASM.PAS)
+
+
+<b>MASM.EXE</b> est le macro assembleur 8086 du dépôt <b>DEV-COOLS</b> (MASM.PAS), un clone de Microsoft Macro Assembler 5.x, porté sur OS2-Zero. C'est une commande en mode texte (fenêtre OS/2 ou plein écran) : un exécutable 32 bits produit par OS2PC qui assemble du code 8086 (16 bits). Elle n'a pas d'icône sur le bureau : on la tape à l'invite de CMD.EXE.
+<ul>
+	<li><b>Syntaxe</b> : <code>MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]]</code> ; <code>MASM /?</code> affiche toutes les options (listage, références croisées, majuscules et minuscules, symboles /Dnom=valeur, niveau d'avertissement /W0 à /W2, mode silencieux /T...).</li>
+	<li><b>Langage</b> : deux passes (références avant), segments et groupes, ASSUME, PROC et ENDP, EQU, = et TEXTEQU, macros avec paramètres et étiquettes LOCAL, REPT, IRP et IRPC, STRUC, blocs IF/IFDEF/IFB imbriqués, INCLUDE, PUBLIC et EXTRN ; le .OBJ est au format OMF d'Intel (LINK, TLINK, WLINK).</li>
+	<li><b>/EXE</b> : en plus du .OBJ, MASM écrit un exécutable MS-DOS (MZ) d'un seul module, sans passer par l'éditeur de liens (LINK.EXE, plus bas, lie les .OBJ de plusieurs modules). <code>MASM /EXE FIBO</code> puis <code>FIBO</code> : le programme s'exécute dans la machine virtuelle DOS d'OS2-Zero, dans la même fenêtre.</li>
+	<li><b>Exemples</b> dans <b>C:\MASM</b> : HELLO.ASM (INT 21h, fonction 09h), ARITH.ASM (addition, soustraction, multiplication et division, affichage décimal), FIBO.ASM (les 20 premiers nombres de Fibonacci), MACRO.ASM (macros AFFICHE, ABS_AX avec LOCAL et CHIFFRE) et CALLSUB.ASM (sous-programme et paramètres passés par la pile). Tous terminent par INT 21h fonction 4Ch, qui convient à un .EXE.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : MASM /EXE ARITH puis ARITH dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MASM.png" />
+
+Le port a demandé quelques corrections :
+<ul>
+	<li><b>OS2PC</b> : <code>Assign</code>, <code>Reset</code>, <code>Eof</code> et <code>ReadLn</code> sur un fichier qui est un champ d'un <code>With</code> (<code>With IncStack[Top] Do Reset(F)</code>), ainsi que <code>Read</code> et <code>Write</code> sur un fichier désigné par un élément de tableau ou un champ (<code>WriteLn(St[2].F, ...)</code>), visaient une mauvaise adresse (MASM finissait en « Runtime error 103 » dès la première passe). La même correction répare les fichiers de <b>GW-BASIC</b> : PRINT#, WRITE#, INPUT# et LINE INPUT# (<code>Write(FT[N], ...)</code> dans GWBASIC.PAS) écrivent et relisent maintenant leurs données.</li>
+	<li><b>MASM.PAS</b> : les étiquettes LOCAL d'une macro écrites en minuscules n'étaient pas remplacées, et leur compteur n'était pas remis à zéro entre les deux passes (« Erreur de phase ») ; une variable désignée sans <code>PTR</code> prenait toujours la taille d'un octet (<code>MUL val_b</code>, avec <code>val_b DW 56</code>, multipliait par l'octet bas : F6 au lieu de F7), elle prend maintenant la taille de sa déclaration (DB, DW, DD).</li>
+	<li><b>Noyau</b> : les millisecondes de GetLocalTime n'étaient pas alignées sur la seconde de l'horloge CMOS (MASM affichait parfois une durée de 86399,9 s) ; un programme DOS lancé à l'invite d'une fenêtre OS/2 commence maintenant à la ligne du curseur de CMD.EXE au lieu d'écrire sur les premières lignes, et l'invite revient sous ce qu'il a affiché.</li>
+</ul>
+
+## Compilateur Pascal/4 (PASCAL4.PAS)
+
+
+<b>PASCAL4.EXE</b> est le compilateur de <b>Pascal/4</b> : Pascal/4 est au Pascal ce qu'ABAP/4 est au langage de quatrième génération de SAP. C'est le Pascal d'OS2PC (Turbo Pascal 7 avec Try/Except) auquel s'ajoutent les instructions d'un langage de gestion d'entreprise. PASCAL4 traduit un programme Pascal/4 (.P4) en un programme Pascal complet qui contient son environnement d'exécution, puis appelle <b>OS2PC.EXE</b> pour produire l'exécutable OS/2. Tout le compilateur et tout l'environnement d'exécution sont dans le seul fichier PASCAL4.PAS. C'est une commande de CMD.EXE (fenêtre OS/2 ou plein écran), dans le dossier Developer Kit pour l'installation.
+
+<ul>
+	<li><b>Syntaxe</b> : <code>PASCAL4 [options] source[.P4] [sortie.EXE]</code> ; <code>PASCAL4 /?</code> affiche les options : /P traduire seulement, /K garder le .PAS traduit, /S vérifier la syntaxe seulement, /C:chemin d'OS2PC, /LX exécutable LX (pour un OS/2 d'origine, SQLite seulement), /D:symbole, /RT:fichier et /RTOUT:fichier (environnement d'exécution externe), /U identificateurs inconnus en avertissement, /Q silencieux, /V détails. Les erreurs ont la forme <code>SOURCE.P4(ligne) Erreur : texte</code> ; code de sortie 0, 1 (erreurs du programme) ou 2 (fichier ou option).</li>
+	<li><b>Types de gestion</b> : DECIMAL[p, s] et NUMERIC (nombres exacts arrondis à chaque affectation), CURRENCY[p, s, 'CAD'], QUANTITY[p, s, 'KG'], DATE, TIME, DATETIME, TIMESTAMP.</li>
+	<li><b>Dictionnaire de données</b> : DOMAIN (type, DESCRIPTION, valeurs permises), TABLE persistante (KEY, NAME, REFERENCES) dont le programme lancé avec /DDL écrit les CREATE TABLE, et les clauses de validation REQUIRED, RANGE, MINIMUM, MAXIMUM, PATTERN, VALUES, DEFAULT, UNIQUE, READONLY, LABEL ; VALIDATE x et les blocs VALIDATE Type.Champ.</li>
+	<li><b>Tables internes</b> : STANDARD, SORTED et HASHED TABLE OF avec leur clé ; APPEND, INSERT, COLLECT, SORT, READ TABLE (BINARY SEARCH), LOOP AT ... ENDLOOP avec AT FIRST, AT LAST, AT NEW, AT END OF, MODIFY, DELETE (ADJACENT DUPLICATES), FILTER, DESCRIBE TABLE, CLEAR, FREE, MOVE-CORRESPONDING et FIELD-SYMBOLS.</li>
+	<li><b>SQL intégré</b> : SELECT (INTO, INTO TABLE, SELECT SINGLE, boucle SELECT ... ENDSELECT), INSERT, UPDATE, DELETE, MODIFY, curseurs (OPEN CURSOR, FETCH, CLOSE CURSOR), EXEC SQL ... ENDEXEC, COMMIT WORK et ROLLBACK WORK, CONNECT TO et DISCONNECT ; Sys.SubRC et Sys.DBCount comme SY-SUBRC et SY-DBCNT.</li>
+	<li><b>Pilotes de bases de données</b> : <b>SQLite</b> (moteur intégré qui lit et écrit lui-même le format de fichier SQLite 3), <b>PostgreSQL</b> (protocole v3, SCRAM-SHA-256), <b>MariaDB</b>/MySQL, <b>SQL Server</b> (TDS 7.4), <b>Oracle</b> (par ORDS, le service REST d'Oracle) et <b>ODBC</b> (DSN du fichier ODBC.INI, qui désigne un des pilotes précédents). Les pilotes réseau passent par TCPIP32.DLL, sans TLS.</li>
+	<li><b>Écran de sélection, formulaires, rapports</b> : PARAMETERS et SELECTOPTIONS donnent un écran de sélection généré (F8 exécute, F1 aide ; NOM=valeur et /BATCH sur la ligne de commande) ; SCREEN (écran en mode texte à la Dynpro) et FORM (disposition automatique, règles vérifiées à la saisie), CALL SCREEN ; REPORT avec TITLE, HEADER, DETAIL, SUBTOTAL BY, FOOTER, PAGEFOOTER, Sum, Count, Avg, NEWPAGE, puis PRINT : la liste s'affiche dans une liste interactive (ON LINESELECT).</li>
+	<li><b>Événements et entreprise</b> : ON INITIALIZATION, ON VALIDATE, ON START, ON FINISH, ON PAGEHEADER, ON COMMAND... ; TRANSACTION ... EXCEPT ... END (annulation automatique), AUTHORITY CHECK, ENQUEUE et DEQUEUE, MESSAGE de type I, S, W ou E ; FUNCTION MODULE et CALL FUNCTION, appels distants (RFC : le programme lancé avec /RFC:port sert ses modules REMOTE, CALL FUNCTION ... DESTINATION 'hôte:port'), SUBMIT ... IN BACKGROUND (travaux d'arrière-plan) ; champs système Sys.Date, Sys.Time, Sys.UserName, Sys.TabIndex, Sys.PageNumber...</li>
+	<li><b>Exemples</b> dans <b>C:\PASCAL4</b> : BONJOUR.P4 (tables internes et DECIMAL), VENTES.P4 (domaines, table persistante SQLite, écran de sélection, transaction, COLLECT, module fonction et rapport à sous-totaux), ARTICLES.P4 (validation, FORM et SCREEN, curseur, droits et verrous), BDRESEAU.P4 (le même programme sur chaque pilote : SQLite par défaut, ou PDrv=PostgreSQL PInfo='...'), TAXESRV.P4 et TAXECLI.P4 (RFC sur le port 3300), et ODBC.INI.</li>
+</ul>
+
+Compilation de BONJOUR.P4 puis exécution dans une fenêtre OS/2 :
+
+<img width="640" height="480" alt="OS2-Zero : PASCAL4 /V BONJOUR.P4 puis BONJOUR dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASCAL4.png" />
+
+L'écran de sélection généré pour les PARAMETERS et SELECTOPTIONS de VENTES.P4 :
+
+<img width="640" height="480" alt="OS2-Zero : écran de sélection de VENTES.P4 (F8 = Exécuter)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASCAL4_SEL.png" />
+
+VENTES.P4 compilé dans OS2-Zero, après F8 : la fin de la liste et le rapport à sous-totaux (REPORT, SUBTOTAL BY Region, FOOTER) :
+
+<img width="640" height="480" alt="OS2-Zero : rapport des ventes de VENTES.P4 avec sous-totaux par région" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PASCAL4_RAP.png" />
+
+Essais : les exemples ont été compilés par PASCAL4 et OS2PC dans OS2-Zero sous QEMU, et exécutés (SQLite) ; le compilateur et les exemples ont aussi été essayés sous Linux (Free Pascal), le pilote PostgreSQL contre PostgreSQL 16 et le pilote MariaDB contre MariaDB, la RFC entre deux programmes et ODBC par un DSN. Le pilote Oracle (ORDS) n'a été essayé que contre une simulation du service REST, et le pilote SQL Server (TDS) n'a pas encore été essayé contre un vrai serveur.
+
+Le travail sur Pascal/4 a fait trouver une erreur d'<b>OS2PC</b> : compilé par lui-même (OS2PC.EXE dans OS2-Zero), il traduisait le caractère <code>#0</code> par une chaîne vide, car la concaténation <code>S + Chr(0)</code> de son runtime passe par une chaîne ASCIIZ et perdait le NUL. Les programmes compilés dans OS2-Zero ne reconnaissaient donc pas les touches de fonction (<code>If C = #0</code>) : F8 dans l'écran de sélection écrivait « B ». Le lexique d'OS2PC ajoute maintenant les caractères par AddCh ; un programme compilé dans OS2-Zero est identique, octet pour octet, à celui que produit OS2PC sous Linux.
+
+## Pascal/4 Developer (APPS/P4DEV.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient <b>Pascal/4 Developer</b> (P4DEV.EXE, icône d'une fenêtre de programme marquée d'un 4 jaune), l'environnement de développement intégré du langage <b>Pascal/4</b>. Toute l'application est dans le seul fichier <b>APPS/P4DEV.PAS</b> ; le compilateur reste un programme à part, <b>PASCAL4.EXE</b> (PASCAL4.PAS), que l'environnement lance pour chaque compilation. L'éditeur reprend celui de Pascal Developer (fenêtres multiples dans la zone de travail, barres de titre, défilement, redimensionnement), avec les menus et l'apparence d'OS/2 Warp.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Developer Kit avec l'icône de Pascal/4 Developer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/P4DEV_DEVKIT.png" />
+
+<ul>
+	<li><b>Menus</b> : Fichier (Nouveau, Nouveau à partir d'un modèle, Ouvrir, Importer ABAP/4, Enregistrer, Enregistrer sous, Enregistrer tout, Fermer, Quitter), Édition, Recherche (Rechercher, Occurrence suivante, Aller à la ligne, Ouvrir le fichier au curseur), Exécuter (Exécuter, Paramètres), Compiler (Compiler, Vérifier la syntaxe, Traduire en Pascal, Ouvrir le Pascal traduit, Information, exécutable PE pour OS2-Zero ou LX pour un OS/2 d'origine, Options du compilateur), Outils (Concepteur d'écrans et de formulaires, Importer ABAP/4), Fenêtre (Mosaïque, Cascade, Suivante, Messages, Fermer tout), Aide (Touches, Langage Pascal/4, À propos). Le bouton 2 de la souris ouvre un menu contextuel dans l'éditeur.</li>
+	<li><b>Coloration</b> : les mots réservés du Pascal en bleu foncé et ceux de Pascal/4 (DECIMAL, TABLE, SELECT, REPORT, SCREEN, FORM, TRANSACTION...) en brun ; commentaires, chaînes et nombres comme dans Pascal Developer.</li>
+	<li><b>Compiler</b> (F9) : l'environnement enregistre le source et lance PASCAL4.EXE en asynchrone, sa sortie redirigée vers un fichier ; la boîte <b>Compilation</b> suit la traduction puis les étapes d'OS2PC (option /PRG de PASCAL4, qui transmet la progression d'OS2PC) et peut l'annuler. Les messages des deux étapes vont dans la fenêtre <b>Messages</b> : un double clic ou Entrée sur une erreur ouvre la ligne du source .P4, ou celle du Pascal traduit pour une erreur d'OS2PC. <b>Vérifier la syntaxe</b> (Maj+F9) appelle PASCAL4 /S ; <b>Traduire en Pascal</b> garde le .PAS traduit et l'ouvre.</li>
+	<li><b>Exécuter</b> (Ctrl+F9) : compile au besoin, puis lance le programme dans une nouvelle session, dans une fenêtre OS/2, par un petit fichier de commandes P4RUN.CMD écrit à côté de l'exécutable (le programme, puis PAUSE) ; quand la session se termine, Pascal/4 Developer reprend le clavier et affiche « Programme terminé. ». Si le répertoire du source est en lecture seule (CD-ROM), le source est enregistré et compilé dans le répertoire de travail.</li>
+	<li><b>Importer ABAP/4</b> : un convertisseur intégré transforme un programme ABAP/4 (.ABAP, .ABP, .TXT) en Pascal/4 : DATA, TYPES, CONSTANTS, PARAMETERS, SELECT-OPTIONS, TABLES, tables internes (APPEND, READ TABLE, LOOP AT, SORT, COLLECT, DELETE...), Open SQL, WRITE et listes, FORM et PERFORM, FUNCTION et CALL FUNCTION, événements (INITIALIZATION, START-OF-SELECTION, TOP-OF-PAGE...), chaînes (CONCATENATE, SPLIT, REPLACE...) et structures de contrôle. Ce qui n'a pas d'équivalent (ABAP Objets, Dynpro, macros) devient un commentaire et un avertissement dans la fenêtre Messages (double clic : la ligne du source ABAP). Le résultat s'ouvre dans une nouvelle fenêtre (NOM.P4). Exemple : <b>C:\PASCAL4\ZVENTES.ABP</b>.</li>
+	<li><b>Concepteur d'écrans et de formulaires</b> : une fenêtre avec ses propres menus (Écran, Élément, Type) où l'on place des textes, des champs de saisie, des boutons et des cadres sur une grille de 72 colonnes et 20 lignes ; on glisse un élément pour le déplacer, un double clic ouvre ses propriétés (libellé, variable, type Pascal/4, position, largeur, lecture seule). Deux genres : SCREEN (disposition libre : TEXT, FIELD AT, BUTTON AT, BOX) et FORM (disposition automatique, champs typés avec leurs règles REQUIRED, READONLY, RANGE, PATTERN...). Le concepteur lit l'écran ou le formulaire sous le curseur du source, puis l'y remplace (Appliquer), l'insère au curseur, crée un nouveau programme qui l'affiche (CALL SCREEN) ou montre son code Pascal/4.</li>
+	<li><b>Modèles</b> (Fichier, Nouveau à partir d'un modèle) : programme simple, rapport à sous-totaux, table persistante et SQL, domaines et règles de validation, écran de sélection et événements, transaction, module fonction, écran et formulaire de saisie. <b>Aide, Langage Pascal/4</b> ouvre la référence du langage dans une fenêtre de l'éditeur.</li>
+	<li><b>Touches</b> : F2 enregistrer, F3 ouvrir, Alt+F3 fermer, F6 fenêtre suivante, F9 compiler, Maj+F9 vérifier la syntaxe, Ctrl+F9 exécuter, Alt+X quitter, plus celles de l'éditeur de Pascal Developer. Alt+F9 n'est pas utilisé : dans OS/2, c'est le raccourci « Réduire » de la fenêtre.</li>
+</ul>
+
+ZVENTES.ABP importé : 75 instructions converties, aucun avertissement ; la fenêtre du Pascal/4 produit, marquée modifiée :
+
+<img width="640" height="480" alt="OS2-Zero : Pascal/4 Developer, programme ABAP/4 ZVENTES importé et converti en Pascal/4" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/P4DEV.png" />
+
+Compilation (Ctrl+F9) : la boîte Compilation suit la génération du code par OS2PC :
+
+<img width="640" height="480" alt="OS2-Zero : Pascal/4 Developer, boîte Compilation pendant la génération du code" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/P4DEV_COMP.png" />
+
+Le programme converti s'exécute dans une fenêtre OS/2 ; après F8 dans son écran de sélection, le rapport reste affiché jusqu'à une touche (PAUSE) :
+
+<img width="640" height="480" alt="OS2-Zero : rapport de ZVENTES exécuté depuis Pascal/4 Developer dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/P4DEV_RUN.png" />
+
+Le concepteur d'écrans : un texte, un champ glissé à la ligne 5 et un bouton, puis Nouveau prog. ; le programme produit (CLIENT.P4) compilé et exécuté :
+
+<img width="640" height="480" alt="OS2-Zero : concepteur d'écrans et de formulaires de Pascal/4 Developer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/P4DEV_FORM.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'écran dessiné dans le concepteur, exécuté dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/P4DEV_ECRAN.png" />
+
+Corrections faites pour Pascal/4 Developer :
+<ul>
+	<li><b>PASCAL4.PAS</b> : option <b>/PRG</b> (progression d'OS2PC pour l'environnement) ; instruction <b>NEWLINE</b> (termine la ligne commencée, comme NEW-LINE d'ABAP) ; <code>VALIDATE Type.Champ;</code> n'est plus pris pour la clause VALIDATE d'une déclaration ; la longueur d'un <code>String[n]</code> était lue après le « ] » et valait toujours 255 : un champ d'écran String[20] s'affichait sur 50 colonnes, et la taille transmise à l'environnement d'exécution était fausse.</li>
+	<li>Le convertisseur ABAP/4 a été essayé sous Linux (Free Pascal) sur 28 programmes ABAP/4 d'essai ; l'importation, la compilation, l'exécution et le concepteur ont été essayés dans OS2-Zero sous QEMU.</li>
+	<li><b>Gel du système pendant une compilation (corrigé)</b> : pendant la compilation d'un programme Pascal/4 depuis le disque dur, la souris ne bougeait plus et même le Gestionnaire des tâches ne répondait plus, pendant 20 à 40 secondes. PASCAL4 écrit le Pascal traduit ligne par ligne, et le runtime d'OS2PC envoie chaque morceau au système sans tampon : plus de 20 000 petites écritures pour ARTICLES.P4. Pour chacune, HPFS.IFS relisait le secteur de fin du fichier, le réécrivait, puis le pilote de disque du noyau envoyait la commande <b>CACHE FLUSH</b> (E7h en IDE, EAh en SATA) et attendait la fin du vidage. Mesuré dans QEMU pour une traduction : 22 682 écritures, 20 834 vidages et 20 718 lectures, environ 18 s passées dans le noyau, qui n'est pas préempté. Corrections :
+	<ul>
+		<li><b>OS2KRNL</b> : le vidage du cache des disques ATA et AHCI est <b>différé</b>. Les disques écrits sont notés, puis vidés quand le système attend (2 s après la dernière écriture), par KrnDiskCtl (vidage des tampons) et avant le redémarrage ou l'arrêt (<code>FlushAllVolumes</code>).</li>
+		<li><b>HPFS.IFS</b> : le dernier secteur incomplet d'un fichier en cours d'écriture reste en mémoire (<code>TailBuf</code>) et n'est écrit qu'au changement de secteur, à la lecture de ce secteur, au changement de taille et à la fermeture ou au vidage du fichier (<code>ObjSync</code>).</li>
+		<li><b>FAT32.IFS</b> : même comportement, sans changer sa logique : ses petites écritures (moins de 8 Ko) et ses secteurs partiels passent déjà par son antémémoire à écriture différée (256 secteurs), un secteur au-delà de la fin du fichier n'est pas relu (<code>SecNew</code>), et les secteurs modifiés sont écrits par groupes consécutifs à la fermeture, à FS_COMMIT ou à FS_FLUSHBUF ; il profite du vidage différé du noyau comme HPFS.IFS. Les commentaires de <code>DLL/FAT32.PAS</code> qui parlaient d'un vidage après chaque écriture ont été corrigés.</li>
+		<li>Résultat pour la même traduction : 3 694 écritures, 1 vidage et 1 731 lectures (2 s au lieu de 20 à 40 s) ; compilation complète d'ARTICLES.P4 : 4 721 écritures et 1 vidage. Le pointeur bouge et la boîte de progression avance pendant toute la compilation. Le fichier traduit est identique (COPY puis COMP), et il est toujours là après le redémarrage de la machine virtuelle.</li>
+		<li><b>Démarrage depuis un disque SATA (corrigé)</b> : pendant ces essais, un disque installé sur un contrôleur SATA (AHCI) s'arrêtait sur « la partition d'amorçage (secteur 8192) ne peut pas être montée en C: ». Le noyau cherche aussi les disques que seul le BIOS connaît (clé USB). Le pilote AHCI du noyau avait déjà déplacé la liste de commandes du port, et la lecture du secteur 0 par le BIOS rendait des zéros. Le disque du BIOS 80h paraissait donc différent du disque SATA, devenait le disque d'amorçage, et la partition SATA était montée en D:. Un disque du BIOS dont le secteur 0 n'a pas la signature 55AAh est maintenant ignoré. Essai : démarrage, traduction et compilation d'ARTICLES.P4 sur le même disque en SATA (QEMU, <code>-device ahci</code>) puis en IDE.</li>
+		<li><b>Gel de 10 secondes puis SYS3175 à chaque compilation (corrigé)</b> : sur une machine VirtualBox de 256 Mo, chaque compilation figeait encore la souris et le clavier une dizaine de secondes, puis s'arrêtait sur « SYS3175 : OS2PC.EXE a provoqué une exception... TRAP 0010 » et, dans la fenêtre Messages, « Erreur interne du compilateur : Runtime error 207 ». Deux causes :
+		<ul>
+			<li><b>Le gel</b> : PASCAL4 écrivait le Pascal traduit en milliers de petites écritures. La minuterie ne préempte une tâche que si elle l'interrompt dans le code de son programme ; un programme qui attend presque tout le temps le disque dans le noyau (<code>AhciCmd</code>, <code>HdWait</code>) n'était donc jamais préempté, et le bureau attendait la fin de la traduction. <b>OS2KRNL</b> : au retour de <code>ReadFile</code> et <code>WriteFile</code> appelés par le code d'un programme (pas d'une DLL ni du noyau), la tâche cède le processeur si sa tranche de temps est finie (<code>IoPreempt</code> ; pas pour les programmes PM, qui ne sont jamais préemptés). <b>PASCAL4</b> : le programme traduit est écrit par blocs de 32 Ko (<code>GenFlush</code>, <code>GenLn</code>) au lieu d'une écriture par morceau de ligne.</li>
+			<li><b>Le TRAP 0010</b> (erreur de virgule flottante, runtime error 207) : OS2PC, compilé par lui-même, convertissait les nombres réels par <code>Trunc</code>, qui rend un entier 32 bits ; un littéral réel plus grand que 2<sup>31</sup> dans le compilateur ou dans le programme compilé faisait déborder l'instruction <code>FISTP</code>, et l'exception, non masquée, arrêtait le compilateur. Sous QEMU le processeur émulé ne la signale qu'à l'instruction <code>FWAIT</code> suivante, d'où une erreur vue dans VirtualBox et pas dans les essais. <b>OS2PC</b> : la mantisse est reconstruite à partir de ses deux moitiés 32 bits (<code>LexScanNumber</code>) et les constantes réelles typées passent par <code>RealToComp</code>, qui découpe la valeur en morceaux de 32 et 16 bits.</li>
+			<li>Essais dans QEMU (256 Mo) avec un disque limité à 200 opérations par seconde pour imiter un disque lent : avant, gel de 8 s pendant la traduction ; après, le pointeur bouge et la boîte de progression avance pendant toute la compilation, « Compilation réussie ». Avec un OS2PC qui vérifie la virgule flottante après chaque conversion (comme un vrai processeur), l'ancien compilateur reproduit le SYS3175 ; le nouveau compile BDRESEAU, ARTICLES, BONJOUR, TAXECLI, TAXESRV, VENTES et ZVENTES sans erreur. Les exécutables produits par le nouvel OS2PC pour PMSHELL, ARCHITEC, PASCAL4, SPACE, OS2PC, WEBSRV, EXCELSIO et MATH sont identiques aux précédents. Le schéma 4 de l'application Architecture montre ce nouveau point de préemption.</li>
+		</ul></li>
+	</ul></li>
+</ul>
+
+
+## SolderRun-BPM (APPS/SOLDERUN.PAS)
+
+
+Le dossier <b>Developer Kit</b> contient <b>SolderRun-BPM</b> (SOLDERUN.EXE, icône d'une entité externe reliée par des flèches à un processus et à un magasin de données), un éditeur de <b>diagrammes de flux de données</b> (DFD) hiérarchiques pour l'analyse des systèmes et des processus d'affaires. C'est le portage sur Presentation Manager de <b>SR.PAS</b> du dépôt <b>CloneDRAW</b>, dans un seul fichier, <b>APPS/SOLDERUN.PAS</b>. Le moteur d'origine est conservé : le modèle, les dictionnaires, les rapports, la vérification, les formats de fichiers et les cinq langues (variable <code>LANGUAGE</code> de CONFIG.SYS : français par défaut, EN, GR, SP, IT). L'interface dessinée par la version DOS est remplacée par celle d'OS/2 Warp.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Developer Kit avec l'icône de SolderRun-BPM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_DEVKIT.png" />
+
+<ul>
+	<li><b>Modèle</b> : processus (numérotés 1, 2... puis 1.1, 1.2... dans leur décomposition), magasins de données (S-1, S-2...), entités externes, flux nommés (droits ou pliés), textes et cartouche du modèle (nom, créateur, version, dates). Un processus se <b>décompose</b> en un diagramme enfant, ouvert dans sa propre fenêtre ; <b>Diagramme parent</b> remonte d'un niveau.</li>
+	<li><b>Menus de PM</b> : la barre de menus (Fichier, Édition, Affichage, Modèle, Projet, Outils, Fenêtre, Aide) est construite à partir des tables de menus de la version d'origine, avec les mnémoniques, les raccourcis (Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+P...), les coches et les choix grisés quand ils ne s'appliquent pas. Elle est refaite quand la liste des fenêtres ou des fichiers récents change (menu Fenêtre : Cascade, Mosaïque horizontale et verticale, Fermer tout, Réorganiser les icônes, puis la liste des fenêtres, la fenêtre active cochée).</li>
+	<li><b>Menu contextuel</b> (bouton 2 de la souris) : un menu surgissant de PM (Propriétés, Décomposer, Diagramme parent, Couper, Copier, Dupliquer, Effacer, Cadrer, Cacher, Mettre en évidence, Premier plan, Arrière-plan...).</li>
+	<li><b>Fenêtres de diagramme</b> dans le style d'OS/2 : cadre gris en relief, barre de titre bleu marine (grise pour une fenêtre inactive) au titre centré, menu système à gauche (Restaurer, Réduire, Agrandir, Fermer Ctrl+F4 ; Agrandir est grisé quand la fenêtre l'est déjà), boutons Réduire et Agrandir/Restaurer à droite ; double clic sur la barre de titre : agrandir ou restaurer.</li>
+	<li><b>Palette d'outils</b> flottante (barre de titre bleu marine, bouton de masquage) et barre d'outils en relief d'OS/2 ; barre d'état (message, zoom, nombre d'objets sélectionnés).</li>
+	<li><b>Boîtes de dialogue de PM</b> : messages et questions (WinMessageBox), saisies, formulaires (Propriétés : étiquettes, champs de saisie, cases à cocher, boutons de choix) et listes (Ouvrir : liste de PM avec sa barre de défilement).</li>
+	<li><b>Fichiers</b> : format natif .SRD, lecture des .DFD de SolderRun 3.1 et 2.2.4, export SVG et CSV, rapports. <code>SOLDERUN fichier.SRD</code> ouvre un modèle ; <code>SOLDERUN /EXEMPLE</code> construit un modèle d'exemple (traitement des commandes : un client, un fournisseur, un processus et sa décomposition en trois processus et deux magasins).</li>
+	<li>Le diagramme est dessiné par le moteur de la version DOS dans une image en mémoire de 640 × 480, montrée dans la zone client par GpiDrawBits ; les glisser (déplacer, redimensionner, plier un flux, défiler) gardent leur boucle d'origine, alimentée par la file de messages de PM. Maj + clic étend la sélection.</li>
+</ul>
+
+Le modèle d'exemple (<code>SOLDERUN /EXEMPLE</code>) : le diagramme de contexte :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, diagramme de contexte du modèle d'exemple" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN.png" />
+
+Le menu Fichier, un menu de PM construit à partir des tables de la version d'origine :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, menu Fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_MENU.png" />
+
+Le menu contextuel d'un processus (bouton 2) et la boîte Propriétés :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, menu contextuel d'un processus" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_CONTEXTE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, boîte Propriétés d'un processus" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_PROPS.png" />
+
+Le menu système d'une fenêtre de diagramme (Agrandir grisé : la fenêtre est déjà agrandie) :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, menu système d'une fenêtre de diagramme" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_SYSMENU.png" />
+
+La décomposition du processus « Traiter les commandes » (1.1, 1.2, 1.3, magasins S-1 et S-2), puis les deux fenêtres en mosaïque verticale (fenêtre active en bleu marine, l'autre en gris) :
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, décomposition du processus Traiter les commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_DECOMP.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, deux fenêtres de diagramme en mosaïque verticale" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_MOSAIQUE.png" />
+
+Essais dans OS2-Zero sous QEMU : lancement depuis le dossier Developer Kit, modèle d'exemple, menus de la barre (Fichier, Fenêtre, Aide), menu contextuel, boîtes Propriétés et Ouvrir, menu système (Restaurer), décomposition, Fenêtre -> Mosaïque verticale, Nouveau (Ctrl+N), Fichier -> Quitter.
+
+## SolderRun-BPM : boîte de fichiers, licence MIT
+
+
+<b>Fichier -> Ouvrir...</b> (Ctrl+O) ouvre une vraie boîte de fichiers de Presentation Manager, sur le modèle de celle d'OS/2 Warp (procédure <code>FileDlg</code> de APPS/SOLDERUN.PAS) :
+
+<ul>
+	<li><b>Nom du fichier</b> : un nom, un chemin complet, une unité (<code>D:</code>), un répertoire (on y entre) ou un masque comme <code>*.SRD</code> (la liste est filtrée) ;</li>
+	<li><b>Type de fichier</b> : liste déroulante des types (Modèles SolderRun *.SRD;*.DFD, SolderRun *.SRD, Diagrammes DFD *.DFD, Tous les fichiers *.*) ; en enregistrement, le nom reçoit l'extension du type choisi ;</li>
+	<li><b>Unité</b> : liste déroulante des unités du système (DosQueryCurrentDisk) ;</li>
+	<li><b>Répertoire</b> : les sous-répertoires du répertoire courant, triés ; « .. » remonte ; double clic ou Entrée pour y entrer ;</li>
+	<li><b>Fichier</b> : les fichiers du type choisi, triés ; un clic copie le nom dans le champ, un double clic ouvre le fichier ;</li>
+	<li>le <b>répertoire courant</b> est affiché en entier ; les boutons <b>Ouvrir</b> (ou <b>Enregistrer</b>), <b>Annuler</b> et <b>Aide</b> ; Tab et Maj+Tab passent d'un contrôle à l'autre, Échap annule ; un fichier absent est refusé à l'ouverture ; le dernier répertoire visité est gardé.</li>
+</ul>
+
+La même boîte sert à Enregistrer sous, Fusionner, Scinder, Importer-Exporter (SVG, CSV, texte), Fichiers HTML, Imprimer (dans un fichier) et à l'enregistrement des rapports.
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, boîte Ouvrir, liste déroulante Type de fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_TYPES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, boîte Ouvrir, tous les fichiers du répertoire C:\" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_OUVRIR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, boîte Enregistrer sous" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_ENREG.png" />
+
+<b>Aide -> Licences</b> : SolderRun-BPM est un logiciel libre sous <b>licence MIT</b> (Copyright (c) 2026 Sylvain Maltais) ; l'aide donne le texte officiel de la licence, l'origine (SR.PAS du dépôt CloneDRAW), le courriel et le site Web ; la boîte <b>À propos</b> les rappelle.
+
+<img width="640" height="480" alt="OS2-Zero : SolderRun-BPM, Aide -> Licences (licence MIT)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOLDERUN_LICENCES.png" />
+
+Essais dans OS2-Zero sous QEMU : Ouvrir (navigation dans les répertoires, liste déroulante des types, Tous les fichiers, choix d'un fichier dans la liste, Échap), Enregistrer sous, Aide -> Licences (début et fin du texte), À propos.
+
+## Zero C# (CSC.PAS) et Zero C# Developer (APPS/CSDEV.PAS)
+
+
+<b>Zero C#</b> est un compilateur <b>compatible C#</b> pour OS2-Zero. Tout le compilateur et toutes les bibliothèques qu'il connaît sont dans le seul fichier <code>CSC.PAS</code> (environ 22 000 lignes), compilé par OS2PC (et aussi par Free Pascal pour des essais sous Linux). Il s'appuie sur des parties de CSCW32.PAS et de CSC86.PAS du dépôt DEV-COOLS. La commande est <b>CSC</b> ; elle s'emploie dans une fenêtre OS/2 ou en plein écran, et l'environnement <b>Zero C# Developer</b> du dossier Developer Kit l'appelle pour chaque compilation.
+
+Zero C# produit <b>lui-même</b> l'exécutable final, sans assembleur ni éditeur de liens, et n'appelle aucun autre programme :
+<ul>
+	<li><code>/platform:os2</code> (par défaut) : exécutable <b>LX</b> 32 bits qui n'importe que DOSCALLS.DLL (par ordinal) : il tourne sur OS2-Zero et il est fait pour un OS/2 d'origine (Warp) ;</li>
+	<li><code>/platform:win32</code> : exécutable <b>PE</b> 32 bits pour Windows (KERNEL32), qui tourne aussi sur OS2-Zero ;</li>
+	<li><code>/platform:dos</code> : exécutable <b>MZ</b> en code <b>8086</b> (le 386 n'est pas nécessaire) prévu pour MS-DOS 3.0 ou mieux, et qui tourne dans la machine virtuelle DOS d'OS2-Zero. Chaque fonction a son segment de code, les références sont des pointeurs longs, la pile fait au plus 64 Ko et le tas va jusqu'à la fin des 640 Ko ; un objet fait au plus 64 Ko. Les <code>double</code> demandent un coprocesseur 8087 (ou mieux), vérifié au démarrage seulement si le programme en utilise. <code>CSC /help:dos</code> donne le détail.</li>
+</ul>
+
+Le compilateur passe par les étapes habituelles : préprocesseur et analyseur lexical, arbre syntaxique, analyse sémantique, représentation intermédiaire, puis un générateur de code 386 (OS/2 et Windows) ou 8086 (DOS) et l'écriture du fichier LX, PE ou MZ. La <b>bibliothèque intégrée</b> est écrite en C# dans CSC.PAS et compilée avec le programme ; seules les méthodes utilisées produisent du code. Elle comprend System (Console, Math, Random, String, StringBuilder, Char, Convert, BitConverter, Array, Environment, DateTime, TimeSpan, exceptions), System.Collections.Generic (List, Dictionary, HashSet, Queue, Stack), System.Linq (Where, Select, OrderBy, First, Sum, Average, Distinct, Take, Skip...), System.IO (File, Directory, Path, StreamReader, StreamWriter), Stopwatch et Thread.Sleep ; <code>CSC /listlib</code> en donne la liste complète (1 768 membres). Chaque cible n'a que quelques primitives propres : appels de DOSCALLS pour OS/2, de KERNEL32 pour Windows, int 21h et le BIOS pour DOS.
+
+<b>Compatible C#, mais pas C# à la lettre.</b> Un programme C# ordinaire (classes, structures, énumérations, interfaces, héritage, propriétés, indexeurs, génériques, délégués, lambdas et fermetures, événements, itérateurs <code>yield</code>, LINQ, exceptions avec filtres <code>when</code>, chaînes interpolées, expressions <code>switch</code>, tuples, records...) se compile tel quel avec Zero C#, mais le contraire n'est pas forcément vrai : Zero C# ne respecte pas toutes les règles de C# et ajoute ses propres extensions. La principale est qu'on peut écrire des <b>fonctions et des variables hors des classes</b>, au niveau du fichier ou d'un espace de noms : elles sont globales et un <code>void Main()</code> global sert de point d'entrée. L'option <code>/strict</code> refuse ces extensions. Les symboles <code>ZEROCS</code> et <code>ZCS_OS2</code>, <code>ZCS_WIN32</code> ou <code>ZCS_DOS</code> sont définis selon la cible. Ne sont pas pris en charge : async/await, les fils, dynamic, les pointeurs, les types anonymes et la réflexion (sauf GetType, typeof, Name) ; <code>decimal</code> est calculé en double (avertissement CS9002) et la mémoire est rendue à la fin du programme (pas de ramasse-miettes).
+
+La ligne de commande est complète : <code>CSC [options] fichier.cs ...</code>, jokers (<code>*.cs</code>) et fichiers de réponses (<code>@fichier.rsp</code>), options avec <code>/</code> ou <code>-</code> et leurs formes courtes : <code>/out:</code>, <code>/platform:</code>, <code>/main:</code>, <code>/stack:</code>, <code>/heap:</code>, <code>/define:</code>, <code>/optimize±</code>, <code>/debug±</code>, <code>/checked±</code>, <code>/strict</code>, <code>/warn:0..4</code>, <code>/nowarn:</code>, <code>/warnaserror±</code>, <code>/errorlimit:</code>, <code>/fullpaths</code>, <code>/nologo</code>, <code>/quiet</code>, <code>/verbose</code>, <code>/time</code>, <code>/listing</code> (source, représentation intermédiaire et code machine), <code>/asm</code>, <code>/map</code>, <code>/syntaxonly</code>, <code>/listlib</code>, <code>/version</code>, <code>/test</code>, et une aide par sujets (<code>/help:options</code>, <code>langage</code>, <code>extensions</code>, <code>bibliotheques</code>, <code>dos</code>). Les messages suivent la forme de csc : <code>FICHIER.CS(3,14): erreur CS1002: ; attendu</code>, puis un bilan ; le code de sortie vaut 0 (réussite), 1 (erreurs de compilation, l'ancien exécutable est alors supprimé), 2 (ligne de commande) ou 3 (erreur interne ou d'entrée-sortie). Le source est lu d'un bloc et l'exécutable écrit d'un bloc.
+
+<img width="640" height="480" alt="OS2-Zero : aide de Zero C# (CSC /?) dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_AIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : MANDEL.CS compilé par Zero C# pour OS/2 (LX), Windows (PE) et DOS (MZ)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_3CIBLES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : BONJOUR.CS compilé pour OS/2 et exécuté dans une fenêtre OS/2 (ligne en couleur)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_BONJOUR_OS2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : BONJOUR.CS compilé pour DOS (8086) et exécuté dans la machine virtuelle DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_BONJOUR_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'ensemble de Mandelbrot de MANDEL.CS, programme MZ 8086" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_MANDEL_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le jeu de devinette DEVINE.CS compilé pour DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSC_DEVINE_DOS.png" />
+
+Exemples installés dans <b>C:\CSHARP</b> (tous compilables pour les trois cibles) :
+<table>
+	<tr><td><b>BONJOUR.CS</b></td><td>premier programme : arguments, date et heure, système, couleur</td></tr>
+	<tr><td><b>GLOBAL.CS</b></td><td>fonctions et variables hors des classes (extension de Zero C#)</td></tr>
+	<tr><td><b>FORMES.CS</b></td><td>classes, héritage, classes abstraites, interfaces, opérateurs</td></tr>
+	<tr><td><b>COLLECT.CS</b></td><td>génériques, List, Dictionary, Queue, Stack, HashSet</td></tr>
+	<tr><td><b>REQUETES.CS</b></td><td>LINQ (méthodes et syntaxe de requête)</td></tr>
+	<tr><td><b>ITERAT.CS</b></td><td>itérateurs <code>yield</code>, dont un parcours d'arbre récursif</td></tr>
+	<tr><td><b>ERREURS.CS</b></td><td>exceptions : try/catch/finally, filtres when, exception propre, throw</td></tr>
+	<tr><td><b>FICHIERS.CS</b></td><td>fichiers texte : StreamWriter, StreamReader, ReadAllLines</td></tr>
+	<tr><td><b>CHAINES.CS</b></td><td>chaînes, formats, StringBuilder</td></tr>
+	<tr><td><b>DEVINE.CS</b></td><td>jeu de devinette en mode console (Random, ReadLine, couleurs)</td></tr>
+	<tr><td><b>PREMIERS.CS</b></td><td>crible d'Ératosthène et facteurs premiers</td></tr>
+	<tr><td><b>MANDEL.CS</b></td><td>ensemble de Mandelbrot en caractères (structure Complexe, opérateurs)</td></tr>
+</table>
+
+Le dossier <b>Developer Kit</b> contient <b>Zero C# Developer</b> (CSDEV.EXE, icône d'une fenêtre d'éditeur marquée d'un dièse violet), l'environnement de développement de Zero C#, dans le seul fichier <code>APPS/CSDEV.PAS</code>. Il a les menus et l'apparence d'OS/2 Warp : Fichier, Édition, Affichage, Projet, Compiler, Fenêtre et Aide, barre d'outils, barre d'état. L'éditeur a plusieurs fenêtres dans la zone de travail (cascade, mosaïque), la <b>coloration syntaxique de C#</b> (mots-clés, types, chaînes, chaînes interpolées et verbatim, caractères, nombres, commentaires, directives #if), l'annulation, la recherche et le remplacement, l'indentation automatique, le commentaire des lignes et des modèles de programmes. Un <b>projet</b> (.ZCP) regroupe plusieurs sources ; la cible (OS/2, Windows ou DOS) se choisit dans le menu Projet ou dans les options du compilateur.
+
+Pour compiler, l'environnement ne lance <b>que CSC.EXE</b>, en arrière-plan (DosExecPgm asynchrone) : il suit la compilation par sa minuterie, sans boucle d'attente, et lit la progression que CSC écrit dans une mémoire partagée (<code>\SHAREMEM\ZCSC.PRG</code>, option <code>/prg</code>). La boîte de progression montre le fichier, l'étape, la ligne, les erreurs et la durée ; elle n'est pas modale : la souris et le bureau restent disponibles pendant la compilation, et le bouton Annuler (ou Échap) arrête CSC. Les messages vont dans la fenêtre Messages : un double-clic sur une erreur (ou F8, erreur suivante) amène le curseur à sa ligne et à sa colonne. <b>Exécuter</b> (Ctrl+F9) compile si besoin puis lance le programme dans une nouvelle fenêtre OS/2, avec une pause à la fin ; un programme DOS y tourne dans la machine virtuelle DOS. Le menu Aide montre l'aide du compilateur (<code>CSC /help</code>), la liste des bibliothèques intégrées (<code>CSC /listlib</code>) et les extensions du langage.
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer dans le dossier Developer Kit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_DEVKIT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, MANDEL.CS avec la coloration syntaxique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_PRINCIPAL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, compilation pour DOS suivie dans la boîte de progression" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_COMPILE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, erreur CS1002 dans la fenêtre Messages et ligne marquée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_ERREURS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, choix de la cible OS/2, Windows ou DOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_CIBLE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, exécution de ERREURS.EXE (OS/2) dans une fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_EXEC_OS2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, exécution de MANDEL.EXE (DOS, 8086) dans une fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_EXEC_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, options du compilateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_OPTIONS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, nouveau programme d'après un modèle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_MODELE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, aide du compilateur (CSC /help)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_AIDE_CSC.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, bibliothèques intégrées (CSC /listlib)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_BIBLIOTHEQUES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero C# Developer, langage et extensions de Zero C#" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_LANGAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : à propos de Zero C# Developer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CSDEV_APROPOS.png" />
+
+Changements dans le système pour Zero C# :
+<ul>
+	<li><b>Noyau</b> : la sortie d'un programme sur la console (DosWrite, WriteConsole) interprète maintenant les séquences <b>ANSI</b>, comme ANSI ON d'OS/2 : couleurs (<code>ESC[...m</code>), effacement de l'écran et de la ligne (<code>J</code>, <code>K</code>), position et déplacements du curseur (<code>H</code>, <code>f</code>, <code>A</code> à <code>D</code>, <code>s</code>, <code>u</code>). Un programme OS/2 qui change de couleur affichait auparavant la séquence elle-même dans une fenêtre OS/2. Les octets de la séquence vont toujours tels quels à la console série et aux pseudo-terminaux.</li>
+	<li><b>Construction</b> : CSC.EXE (1,4 Mo) dépasse 755 000 octets et il est compressé par MKZEXE (312 Ko) ; il est le 21<sup>e</sup> programme compressé (48 766 937 → 11 894 622 octets en tout) et Zero C# Developer le lance par DosExecPgm comme les autres outils du Developer Kit. Les images ISO font maintenant 62,5 Mo (62 545 920 octets).</li>
+</ul>
+
+Essais :
+<ul>
+	<li>Sous Linux : <code>CSC /TEST</code> (27 essais internes, 0 échec) ; 15 programmes d'essai compilés pour les trois cibles et exécutés dans un émulateur (le code DOS est vérifié instruction par instruction : seulement du 8086 et du 8087) ; le CSC.EXE compilé par OS2PC et celui de Free Pascal produisent des fichiers identiques octet pour octet.</li>
+	<li>Dans OS2-Zero (QEMU), compilation faite par CSC.EXE lui-même : les 15 programmes d'essai en cible OS/2, Windows et DOS donnent la sortie attendue (codes de sortie compris) ; les 12 exemples donnent la même sortie sur les trois cibles ; <code>CSC /TEST</code> : 27 réussis. Durées dans QEMU : 1,0 s pour BONJOUR, 1,45 s pour un source de 541 lignes, dont une demi-seconde pour la bibliothèque intégrée (6 839 lignes de C#).</li>
+	<li>Zero C# Developer : <code>CSDEV /TEST</code> (40 essais : coloration, lecture des messages, ligne de commande de CSC, annulation, indentation, recherche) ; compilation avec la souris qui bouge et Annuler ; erreur au double-clic ; exécution d'un programme OS/2 et d'un programme DOS (une fois corrigé : quand Ctrl+F9 devait d'abord compiler, la fenêtre du programme passait derrière l'environnement).</li>
+	<li>Non essayé : un exécutable MZ sous un vrai MS-DOS, et un exécutable LX sous un vrai OS/2 Warp. La fin de l'entrée au clavier (Ctrl+Z) ne peut pas encore être donnée à un programme dans OS2-Zero : la console du noyau retire ce caractère et CMD.EXE n'a pas de redirection <code>&lt;</code>.</li>
+</ul>
+
+## Éditeur de liens LINK (LINK.PAS)
+
+
+<b>LINK</b> (commande de CMD.EXE, <code>LINK.EXE</code>) est l'éditeur de liens de <a href="https://github.com/gladir/DEV-COOLS">DEV-COOLS</a> porté pour OS2-Zero : la version d'origine ne produisait que des programmes MS-DOS ; celle-ci lie aussi des programmes <b>OS/2</b> et <b>Windows</b>. Il lit les objets OMF (16 et 32 bits : THEADR, COMENT, EXTDEF, PUBDEF, LNAMES, SEGDEF, GRPDEF, FIXUPP, LEDATA, LIDATA, COMDEF, BAKPAT, ALIAS, LINNUM) et les bibliothèques .LIB, comme les .OBJ de MASM. Messages en français, avec les codes L de LINK de Microsoft.
+<ul>
+	<li><b>Syntaxe</b> de LINK de Microsoft et de LINK386 d'OS/2 : <code>LINK objet[+objet...] [,exe [,map [,bibliothèques [,def]]]] [;]</code>, questions pour les champs manquants, fichiers de réponse <code>@fichier.LNK</code>, variable LIB ; <code>LINK /?</code> donne toutes les options (/MAP, /STACK, /HEAP, /DOSSEG, /NOD, /NOI, /TRACE, /DEF, /API, /ENTRY, /BASE, /PMTYPE, /SUBSYSTEM...).</li>
+	<li><b>Formats</b> : <b>MS-DOS</b> MZ (.EXE) et .COM (<code>/TINY</code>), <b>OS/2 1.x</b> NE 16 bits, <b>OS/2 2.x/Warp</b> LX 32 bits, <b>Windows</b> PE 32 bits (console ou fenêtre, table d'importation). Le format se choisit par <code>/FORMAT:DOS|COM|NE|LX|PE</code> (ou /DOS, /TINY, /NE, /LX, /PE), par <code>/SUBSYSTEM:CONSOLE|WINDOWS</code>, par le fichier .DEF (<code>EXETYPE DOS|OS2|WINDOWS|NT</code>, <code>NAME</code>), sinon d'après les objets (segments USE32 : LX, ou PE avec des noms Win32 décorés ; sinon MS-DOS).</li>
+	<li><b>Importations</b> : <code>IMPORTS</code> du .DEF (<code>MODULE.nom</code> ou <code>MODULE.ordinal</code>), enregistrements IMPDEF des objets et des .LIB, et <code>/API</code> qui importe les fonctions connues (DOSCALLS, VIOCALLS, KBDCALLS par ordinal pour NE et LX ; KERNEL32 par nom pour PE, comme le demande le chargeur d'OS2-Zero).</li>
+	<li><b>Carte</b> (/MAP) : segments, groupes, symboles publics par nom et par valeur, numéros de ligne, importations, point d'entrée.</li>
+	<li>Compatible avec les .OBJ de MASM.PAS 1.0 (reconnus par leur commentaire), dont il contourne quelques écarts au format OMF. Nouvel exemple <code>C:\MASM\COMHELLO.ASM</code> : <code>MASM COMHELLO</code>, <code>LINK /TINY COMHELLO;</code>, <code>COMHELLO</code>.</li>
+	<li>Limites : pas de DLL (LIBRARY refusé), ni d'overlays, d'EXEPACK ou de COMDAT ; pas de segments 16 bits dans un LX ou un PE ; un NE Windows (EXETYPE WINDOWS) est produit mais ne s'exécute pas sous OS2-Zero.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : MASM puis LINK, programme MS-DOS d'un et de deux modules" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LINK_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : LINK produit des programmes OS/2 1.x (NE), OS/2 2.x (LX) et Windows (PE) qui s'exécutent" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LINK_OS2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : LINK /?" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LINK_AIDE.png" />
+
+Essais faits dans OS2-Zero (QEMU) : <code>MASM HELLO</code> puis <code>LINK HELLO;</code> (98 octets, le programme s'exécute dans la machine virtuelle DOS) ; programme MS-DOS de deux modules ; .COM (<code>LINK /TINY</code>) ; programme OS/2 1.x NE (364 octets), OS/2 2.x LX de deux objets (641 octets) et tiré d'une .LIB avec /TRACE, Windows PE (2 048 octets) : chacun affiche son message ; ARITH, CALLSUB, FIBO et MACRO liés par LINK donnent la même sortie qu'avec <code>MASM /EXE</code>. Les objets 32 bits et NE des essais ont été faits par un petit générateur OMF hors du dépôt (MASM.PAS assemble du 8086).

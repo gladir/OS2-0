@@ -1,0 +1,621 @@
+Les fichiers sources du dépôt et leur rôle. La disposition générale du dépôt est décrite dans [CLAUDE.md](https://github.com/gladir/OS2-0/blob/main/CLAUDE.md) ; les commandes sont aussi résumées dans [Commandes](Commandes).
+
+## Liste des fichiers
+
+
+Voici la liste des différents fichiers proposés dans OS2-0 :
+
+<table>
+		<tr>
+			<th>Nom</th>
+			<th>Description</th>	
+		</tr>
+		<tr>
+		 	<td><b>APPEND.PAS</b></td>
+			<td>Cette commande permet d'ouvrir des fichiers quelconque se trouvant dans les répertoires spécifiés comme s'il s'agissait du répertoire courant.</td>
+		</tr>
+		<tr>
+			<td><b>ARJ.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) crée et lit des archives ARJ : <code>ARJ a|e|x|l|v|t|d|f|u|m [-switches] archive.arj [fichiers]</code> (ajout compressé par les méthodes 1 à 4, ou stocké quand le fichier ne se compresse pas, extraction avec ou sans les chemins, liste, test des CRC-32, suppression, mise à jour).</td>
+		</tr>
+		<tr>
+			<td><b>ASSIGN.PAS</b></td>
+			<td>Cette commande permet de créer un disque virtuel à partir d'un autre disque.</td>
+		</tr>
+		<tr>
+			<td><b>ATTRIB.PAS</b></td>
+			<td>Cette commande permet de demander ou de changer les attributs d'un fichier.</td>
+		</tr>
+		<tr>
+			<td><b>BACKUP.PAS</b></td>
+			<td>Cette commande permet de sauvegarder des fichiers sur disquettes (A:, plusieurs disquettes au besoin, un fichier trop gros est coupé) ou dans le répertoire \BACKUP d'une unité de disque dur, au format BACKUP.nnn / CONTROL.nnn de DOS 3.3 et d'OS/2 (/S, /M, /A, /D:, /T:, /F:, /L).</td>
+		</tr>
+		<tr>
+			<td><b>BASH.PAS</b></td>
+			<td>Interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2) : portage de <code>/bin/sh</code> de Linux-0 (<code>KERNEL32/USR/SH.PAS</code>, mode bash) ; variables, tableaux, <code>$(( ))</code>, <code>$( )</code>, fonctions, <code>[[ ]]</code>, tubes, redirections, <code>&lt;( )</code>, éditeur de ligne avec historique et complétion. Objets « Bash plein écran » et « Bash en fenêtre » du dossier Système OS2-Zero.</td>
+		</tr>
+		<tr>
+			<td><b>BROWSER.PAS</b></td>
+			<td>Navigateur Web de Presentation Manager avec l'apparence d'OS/2 Warp 3 (adapté du BROWSER.PAS de DEV-COOLS) : HTML, CSS, JavaScript, images GIF, PNG, JPEG et BMP, code source, codes QR, menu contextuel et outils de développement F12 (Inspecteur, Débogueur, Éditeur de style, Console, Réseau). Depuis 2026 : rendu CSS 2, moteur JavaScript Jx (ECMAScript 2025) et cookies RFC 6265 repris du BROWSER.PAS de Pasdows95, sans jamais geler le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>CACHE.PAS</b></td>
+			<td>Cette commande permet de régler l'antémémoire du système de fichiers HPFS : écriture différée (<code>/LAZY:ON|OFF</code>), âge maximal des tampons (<code>/MAXAGE:</code>), délais d'inactivité du disque et des tampons (<code>/DISKIDLE:</code>, <code>/BUFFERIDLE:</code>, 500 ms par défaut) ; sans paramètre, elle affiche les réglages et les statistiques (lectures trouvées, secteurs à écrire, démon d'écriture).</td>
+		</tr>
+		<tr>
+			<td><b>CALC.PAS</b></td>
+			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) et Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques), mémoire, presse-papiers de PM.</td>
+		</tr>
+		<tr>
+			<td><b>CALENDAR.PAS</b></td>
+			<td>Calendrier (dossier Productivité du bureau) : vues Mois, Semaine et Année, numéros de semaine ISO, jours fériés du Québec, du Canada ou de France, phases de la lune ; Rechercher une date (jour de la semaine, semaine, jour de l'année, écart avec aujourd'hui), années bissextiles (avec la règle et la liste d'un intervalle), écart entre deux dates, ajout de jours (ouvrables ou non), recherche d'un jour de semaine (vendredis 13), événements répétés gardés dans C:\CALENDAR.DAT ; menus et apparence d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>CHKDSK.PAS</b></td>
+			<td>Cette commande permet de vérifier le disque : analyse des unités FAT12, FAT16, FAT32, HPFS et NTFS (moteur de ScanDisk de Pasdows 95) et correction des erreurs par le pilote du volume avec /F.</td>
+		</tr>		
+		<tr>
+			<td><b>CMD.PAS</b></td>
+			<td>Cette commande permet de lancer l'interpréteur de commande OS/2. Il s'agit d'un équivalent du CMD de OS/2.</td>
+		</tr>  
+		<tr>
+			<td><b>COMMAND.PAS</b></td>
+			<td>Logiciel clone d'un <i>COMMAND.COM</i> du système d'exploitation <a href="https://www.gladir.com/OS/DOS/intro.htm"><i>DOS</i></a>.</td>
+		</tr>
+		<tr>
+			<td><b>COMP.PAS</b></td>
+			<td>Cette commande permet de comparer deux fichiers. Cette commande est un equivalent du <a href="https://www.gladir.com/OS/PCDOS/intro.htm">PC-DOS</a> ou <a href="https://www.gladir.com/OS/MSDOS/intro.htm">MS-DOS</a>.</td>
+		</tr>
+		<tr>
+			<td><b>COPYDISK.PAS</b></td>
+			<td>Copie de disque (dossier Système OS2-Zero du bureau, menu « Copier le disque... » des lecteurs) : copie secteur par secteur d'une disquette, d'une partition de disque dur ou de clé USB, ou d'un fichier image vers une autre unité ou un fichier image, avec un seul lecteur de disquettes (changement de disquette), vérification de la copie et progression sans figer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>CREATEDD.PAS</b></td>
+			<td>Cette commande permet de préparer une disquette de vidage (<code>CREATEDD A:</code>) : étiquette DUMP DISK 1 et fichier DUMPDATA.001 qui occupe tout l'espace libre en amas consécutifs, avec un en-tête signé 'OS2ZDUMP'.</td>
+		</tr>
+		<tr>
+			<td><b>CURL.PAS</b></td>
+			<td>Cette commande transfère une URL (<b>http://</b> et <b>https://</b>), comme la commande curl de Windows 10 : -o, -O, -I, -i, -X, -d, -H, -A, -L, -s, -v, -f, -x (proxy, ou <code>SET HTTPS_PROXY</code>/<code>HTTP_PROXY</code>). Elle est portée de Pasdows 95 : WININET y est remplacé par TCPIP32.DLL et TLS32.DLL (HTTP/1.1, corps « chunked », tunnel CONNECT).</td>
+		</tr>
+		<tr>
+			 <td><b>DEBUG.PAS</b></td>
+			 <td>Cette commande permet de deboguer un programme.</td>
+		</tr>
+		<tr>
+			<td><b>DISKCOMP.PAS</b></td>
+			<td>Cette commande permet de comparer des disquettes ou des images.</td>
+		</tr>		
+		<tr>
+		    	<td><b>DISKCOPY.PAS</b></td>
+		    	<td>Cette commande permet de copier des disquettes ou des images.</td>
+		</tr>	
+		<tr>
+			<td><b>DOSKEY.PAS</b></td>
+			<td>Cette commande permet de charger le programme DOSKEY.</td>
+		</tr>
+		<tr>
+			<td><b>DISKPC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut, format lu dans le secteur d'amorce) : <code>DISKPC image.img fichier1 [fichier2 ...] [/SYS:fichier]</code>.</td>
+		</tr>
+		<tr>
+			<td><b>EDLIN.PAS</b></td>
+			<td>Cette commande permet de lancer l'éditeur en ligne de commande.</td>
+		</tr>
+		<tr>
+			<td><b>EXE2BIN.PAS</b></td>
+			<td>Cette commande permet de convertir un fichier EXE en binaire (COM).</td>
+		</tr>
+		<tr>
+			<td><b>EXPLORER.PAS</b></td>
+			<td>Explorateur OS2-Zero : explorateur de fichiers à deux volets dans le style de Windows 95 (arbre des dossiers, Grandes icônes ou Détails, barre d'état, Connecter un lecteur réseau), porté de l'Explorateur Pasdows ; application de Presentation Manager indépendante (bureau → Productivité, menu contextuel du bureau).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ZGREP.PAS</b></td>
+			<td>Grep pour OS2Zero (dossier Système OS2-Zero du bureau) : recherche de texte ou d'expressions régulières dans les fichiers d'un ou de plusieurs dossiers, dans le genre de grepWin, avec les menus et l'apparence d'OS/2 : boutons Rechercher (sans rien modifier) et Remplacer (avec confirmation et copies .BAK) séparés, limites de taille, de noms et de dossiers, vue Fichiers ou Contenu, encodages ANSI, UTF-8 et UTF-16, recherche dans un fil séparé qui laisse le bureau libre ; le menu contextuel d'un dossier ou d'un lecteur de l'Explorateur OS2-Zero l'ouvre sur ce dossier. Moteur d'expressions régulières repris de GREP.PAS du dépôt LINUX-0.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/HEXEDIT.PAS</b></td>
+			<td>Éditeur Hex (dossier Système OS2-Zero du bureau) : un fichier en hexadécimal (offset, 16 octets par ligne) et en caractères, barre de défilement qui montre où est la vue dans le fichier, recherche et remplacement de texte ou d'octets hexadécimaux, Aller à l'offset, modification en mode édition (refrappe ou insertion, annulation, octets modifiés en rouge), blocs, presse-papiers, comparaison, interprétation des données ; menus et apparence d'OS/2. Le menu contextuel d'un fichier dans l'Explorateur OS2-Zero l'ouvre sur ce fichier.</td>
+		</tr>
+		<tr>
+			<td><b>FDISK.PAS</b></td>
+			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
+		</tr>
+		<tr>
+			<td><b>FDISKPM.PAS</b></td>
+			<td>Partitionnement des disques (dossier Système OS2-Zero du bureau) : outil graphique de partitionnement dans l'esprit du FDISKPM d'OS/2, avec les menus et l'apparence de Warp 3 : liste des disques, barre du disque à l'échelle avec la couleur de chaque type, table des partitions (unité, état, type, début, taille, nom du volume), création, suppression, partition amorçable, changement de type, montage, formatage par l'application Formatage, changements appliqués aussitôt ou enregistrés en une fois.</td>
+		</tr>
+		<tr>
+			<td><b>FIND.PAS</b></td>
+			<td>Cette commande permet de rechercher une chaine de caractères dans des fichiers. Cette commande est un équivalent du DOS.</td>
+		</tr>
+		<tr>
+			<td><b>FORMAT.PAS</b></td>
+			<td>Cette commande permet de formater une disquette, une partition de disque dur ou de clé USB, le disque virtuel ou un fichier image de disquette, en FAT12, FAT16, FAT32, HPFS ou NTFS (/FS:, /V:, /Q, /F:, /Y).</td>
+		</tr>
+		<tr>
+			<td><b>FSACCESS.PAS</b></td>
+			<td>Cette commande permet de choisir les unités d'OS/2 que voient les sessions DOS : <code>FSACCESS [!] E:</code> (cacher ou montrer une lettre), <code>FSACCESS [!] D-G</code> (une plage), <code>FSACCESS E = C:</code> ou <code>FSACCESS F = C:\JEUX</code> (une lettre DOS associée à une unité d'OS/2 ou à un répertoire : des unités virtuelles faites de répertoires). Table du noyau (KrnTaskCtl 96/97), aussi commande interne de COMMAND.COM.</td>
+		</tr>
+		<tr>
+			<td><b>FORMATER.PAS</b></td>
+			<td>Formatage (dossier Système OS2-Zero du bureau, menu « Formater le disque... » des lecteurs) : formate une disquette, une partition, l'espace libre d'un disque, un disque entier (clé USB neuve) ou le disque virtuel, avec un aperçu du disque cible, la liste des étapes et la carte de la surface, sans figer la souris ni le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>GRAFTABL.PAS</b></td>
+			<td>Cette commande permet d'effectuer le chargement en mémoire conventionnelle d'une table de police de caractères pour les modes graphiques.</td>
+		</tr>
+		<tr>
+			<td><b>GREP.PAS</b></td>
+			<td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td>
+		</tr>
+		<tr>
+			<td><b>HORLOGE.PAS</b></td>
+			<td>Horloge (dossier Productivité du bureau) : cadran à aiguilles par défaut (trotteuse, date, chiffres arabes ou romains), affichage numérique à 7 segments, chronomètre à tours, minuterie, alarme avec rappel, carillon, format 12 ou 24 heures, réglage de la date et de l'heure ; menus et apparence d'OS/2, fenêtre redimensionnable, réglages dans C:\HORLOGE.INI.</td>
+		</tr>
+		<tr>
+			<td><b>IPCONFIG.PAS</b></td>
+			<td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO). <code>/RENEW</code> affiche chaque étape du DHCP pendant la demande (TCPIPDHCPLOG) et un diagnostic en cas d'échec.</td>
+		</tr>
+		<tr>
+			<td><b>JOIN.PAS</b></td>
+			<td>Cette commande permet de créer une unité de disque virtuelle dont la racine est un répertoire (<code>JOIN X: C:\JEUX</code>) et de la retirer (<code>JOIN X: /D</code>) ; sans paramètre, elle affiche les unités virtuelles. Le noyau traduit les chemins (KrnTaskCtl 94/95) pour tous les programmes OS/2 et les sessions DOS.</td>
+		</tr>
+		<tr>
+			<td><b>KEYB.PAS</b></td>
+			<td>Cette commande permet de choisir la disposition du clavier : <code>KEYB xx[,yyy[,fichier]] [/E] [/ID:nnn]</code>, 23 pays (BE BR CF CZ DK FR GR HU IT LA NL NO PL PO SF SG SL SP SU SV UK US YU), pages de codes 437, 850, 852, 860, 863 et 865 ; plans normal, Maj et Alt Gr, touches mortes. Les dispositions sont écrites dans KEYB.PAS par <b>TOOLS/MKKEYB.PY</b> ; le noyau les applique (KrnKbdCtl 6) aux programmes en mode texte, aux sessions DOS et à Presentation Manager.</td>
+		</tr>
+		<tr>
+			<td><b>KEYS.PAS</b></td>
+			<td>Cette commande permet de rappeler les commandes déjà tapées : <code>KEYS ON</code> (flèches haut et bas), <code>KEYS OFF</code>, <code>KEYS LIST</code> (les commandes gardées) ; sans paramètre, l'état actuel. L'historique est celui de l'éditeur de ligne du noyau (KrnTaskCtl 98/99).</td>
+		</tr>
+		<tr>
+			<td><b>LABEL.PAS</b></td>
+			<td>Cette commande permet d'afficher, de créer, de changer ou de supprimer le nom d'un volume (<code>LABEL [lecteur:][nom]</code>), comme LABEL d'OS/2 : numéro de série et nom par DosQueryFSInfo, nouveau nom par DosSetFSInfo (niveau 2) sur le système de fichiers de l'unité (HPFS, FAT32, NTFS...).</td>
+		</tr>
+		<tr>
+			<td><b>LHICE.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) crée et lit des archives LHarc/ICE (.ICE, méthodes -lh0- et -lh1-) : <code>LHICE a|u|m|f|d|e|x|p|l|v|t [/switches] archive[.ICE] [fichiers]</code>.</td>
+		</tr>
+		<tr>
+			<td><b>LINK.PAS</b></td>
+			<td>Éditeur de liens OMF, porté de LINK.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : lie les .OBJ de MASM et les bibliothèques .LIB en programme <b>MS-DOS</b> (MZ ou .COM avec /TINY), <b>OS/2 1.x</b> (NE 16 bits), <b>OS/2 2.x/Warp</b> (LX 32 bits) ou <b>Windows</b> (PE 32 bits, console ou fenêtre) ; syntaxe de LINK de Microsoft et de LINK386 (<code>LINK objs,exe,map,libs,def;</code>), fichier .DEF (NAME, EXETYPE, IMPORTS, STACKSIZE...), /FORMAT, /MAP, /API, fichiers de réponse.</td>
+		</tr>
+		<tr>
+			<td><b>MAKEINI.PAS</b></td>
+			<td>Cette commande permet de recréer les fichiers d'initialisation du système (OS2.INI et OS2SYS.INI) avec les valeurs par défaut : <code>MAKEINI fichier.INI fichier.RC</code> (INI.RC pour OS2.INI, INISYS.RC pour OS2SYS.INI) ou <code>MAKEINI utilisateur.INI système.INI</code> (les deux) ; le fichier endommagé est renommé en .BAK, les clés d'un fichier sain sont gardées ou remplacées selon le .RC (REPLACEMODE, KEEPDATA).</td>
+		</tr>
+		<tr>
+			<td><b>MANETTE.PAS</b></td>
+			<td>Cette application (dossier Multimédia) permet d'essayer la manette de jeu USB en service et d'obtenir ses informations : vue Test (boutons, sticks, gâchettes, croix, débit des rapports), vue Informations (VID/PID, fabricant, produit, protocole, vitesse, contrôleur hôte et port, points d'accès, contrôleurs USB et ports racine), vue Données brutes (dernier rapport et descripteurs USB décodés), vibrations, rapport dans C:\MANETTE.TXT ; pilote GAMEPAD.DLL.</td>
+		</tr>
+		<tr>
+			<td><b>WEBCAM.PAS</b></td>
+			<td>Cette application, Caméra (dossier Multimédia), permet d'essayer la caméra USB en service et d'obtenir ses informations : vue Aperçu (image en direct, MJPEG décodé dans le programme, YUY2, NV12), vue Formats (tailles et cadences), vue Réglages (luminosité, contraste, balance des blancs, exposition...), vue Informations (fabricant, VID/PID, vitesse, contrôleur, descripteurs UVC décodés), vue Test (essai complet) ; photos BMP et JPEG, rapport dans C:\CAMERA.TXT ; pilote CAMERA.DLL sur la pile USB de GAMEPAD.DLL.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ANYMP4.PAS</b></td>
+			<td>Cette application, Convertisseur de format vidéo (dossier Multimédia, ANYMP4.EXE), est le portage pour Presentation Manager d'ANYMP4.PAS du dépôt FFMPEG-0 : conversion de fichiers vidéo, audio et image (MP4, MOV, MKV, WebM, AVI, FLV, TS, MXF, WMV, MPG, OGV, MP3, AAC, FLAC, WMA, AC-3, WAV, GIF, BMP...), moteurs H.264, HEVC, VP8, VP9, AV1, ProRes et DNxHD écrits en Pascal ; onglets Convertisseur, Ripper (DVD, Blu-ray), MV (diaporama), Collage et Boîte à outils (16 outils) ; exemples dans C:\ANYMP4.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/VIDPLAY.PAS</b></td>
+			<td>Cette application, Visionneuse vidéo (dossier Multimédia, VIDPLAY.EXE), lit les vidéos MP4, M4V, MOV, 3GP, 3G2, F4V, FLV, AVI, DivX, WMV, ASF et MKV avec le son, synchronisé sur l'horloge de MDM.DLL ; décodeurs H.264, HEVC, MPEG-4 part 2 (XviD, DivX), H.263/Sorenson, WMV1/2, Motion JPEG et VP8, son AAC, MP3, MP2, AC-3, WMA, PCM et ADPCM, repris du Convertisseur de format vidéo ; barre de commande à la MMPM/2, liste de lecture, vues 1x, 2x et ajustée ; exemples dans C:\VIDPLAY.</td>
+		</tr>
+		<tr>
+			<td><b>DBMETER.PAS</b></td>
+			<td>Cette application, Compteur de décibels (dossier Multimédia, DBMETER.EXE), montre tout de suite le niveau sonore reçu au micro ou à l'entrée ligne de la carte son, ou contenu dans un fichier son (WAV, AIFF, AU, VOC, FLAC, MP3, RAW), et le situe dans un tableau de comparaison de 0 à 180 dB illustré à gauche ; crête, RMS, crête vraie, sonie LUFS (EBU R128), plage LRA, pondérations A, C et Z, temps Rapide, Lent et Impulsion, dB SPL estimé avec étalonnage, historique, calculateur de décibels, signaux d'essai, rapport.</td>
+		</tr>
+		<tr>
+			<td><b>GLOBULE.PAS</b></td>
+			<td>Ce jeu, Globule blanc (dossier Jeux), est un jeu de poursuite original : un globule blanc qui mange les virus et les méchantes bactéries dans les vaisseaux sanguins (roses, aux parois courbes) du corps humain. Le globule reste au centre de la fenêtre et le corps défile sous lui ; à droite, le corps humain complet avec un rectangle qui montre la partie affichée. Le plomb est mortel, les globules rouges et les bonnes bactéries font perdre des points, le sel, les minéraux et le sucre n'ont presque pas d'effet ; indicateur de contamination (0 % : partie gagnée) ; trophées et pointages inscrits dans GAMERS.DLL ; manette de jeu (GAMEPAD.DLL).</td>
+		</tr>
+		<tr>
+			<td><b>GAMESTAT.PAS</b></td>
+			<td>Cette application, Statistiques de jeu (dossier Jeux, et banderole des trophées en haut du dossier Jeux), montre les statistiques du joueur courant gardées par GAMERS.DLL : carnet à quatre onglets (Vue d'ensemble, Par jeu, Trophées, Comparaisons) avec graphiques en pointes de tarte, histogrammes et comparaisons des jeux et des joueurs ; menus Fichier (exporter, importer, remettre à zéro), Joueur (changer, créer, renommer, supprimer), Affichage et Aide.</td>
+		</tr>
+		<tr>
+			<td><b>MAITMOTS.PAS</b></td>
+			<td>Ce jeu, Maître des mots (dossier Jeux), est une grille de mots croisés à compléter lettre par lettre dans le genre de Master Word : la grille couvre tout le plateau de 15 × 15 cases et elle est montrée en entier dès le départ, une partie des lettres est cachée et les lettres manquantes sont proposées sur le chevalet en bas de la fenêtre ; une lettre se pose sur n'importe quelle case vide et elle est jugée seule (bonne ou mauvaise), 3 chances par grille, 3 indices par partie ; grilles fabriquées au hasard à partir d'un dictionnaire de 311 494 mots écrit dans le source (graphe de mots fait par <code>TOOLS/MKDICO.PY</code>) ; trophées dans GAMERS.DLL.</td>
+		</tr>
+		<tr>
+			<td><b>CHARS.PAS</b></td>
+			<td>Ce jeu, Bataille de chars (dossier Jeux), est une réalisation originale dans le genre des jeux de chars en labyrinthe : protéger son quartier général et détruire les 20 chars ennemis de chacun des 24 niveaux (briques, acier, eau, buissons, glace, six bonus), à la manette USB ou au clavier, ou en duel en ligne par le Serveur de jeux.</td>
+		</tr>
+		<tr>
+			<td><b>PCMAN.PAS</b></td>
+			<td>Ce jeu, Croque-Bonbons (dossier Jeux), est une réalisation originale dans le genre de PC-Man (jeu de labyrinthe DOS de 1982) : un glouton mange les pastilles de quatre labyrinthes originaux, poursuivi par quatre Garnements qui chassent chacun à sa façon ; pastilles d'énergie, tunnels, et des bonbons à la place des fruits (sucette, réglisse, caramel, menthe, guimauve, jujube, berlingot, dragée).</td>
+		</tr>
+		<tr>
+			<td><b>DOMINO.PAS</b></td>
+			<td>Ce jeu, Dominos (dossier Jeux), est le prototype DOMINO.PAS du dépôt 7iles porté sur Presentation Manager : dominos double-six contre l'ordinateur, avec pioche, chaîne qui tourne aux bords de la table et partie en points.</td>
+		</tr>
+		<tr>
+			<td><b>BOWLING.PAS</b></td>
+			<td>Ce jeu, Quilles (dossier Jeux), est le prototype BOWLING.PAS du dépôt 7iles (mode texte) porté sur Presentation Manager : bowling à 10 quilles en perspective pour 1 à 4 quilleurs, humains ou ordinateur, avec la vraie feuille de pointage.</td>
+		</tr>
+		<tr>
+			<td><b>MASTERMD.PAS</b></td>
+			<td>Ce jeu, Maître du code (dossier Jeux), est le prototype MASTERMD.PAS du dépôt 7iles porté sur Presentation Manager : jeu de code secret de couleurs à deviner, ou que l'ordinateur devine (méthode de Knuth).</td>
+		</tr>
+		<tr>
+			<td><b>MOUSETRP.PAS</b></td>
+			<td>Ce jeu, Trappe de souris (dossier Jeux), est le prototype MOUSETRP.PAS du dépôt 7iles porté sur Presentation Manager : la souris mange le fromage et ferme les portes de couleur au nez des chats ; un os la change en chien qui chasse les chats.</td>
+		</tr>
+		<tr>
+			<td><b>MONOPOLY.PAS</b></td>
+			<td>Ce jeu, Immopolis (dossier Jeux), est le prototype MONOPOLY.PAS du dépôt 7iles porté sur Presentation Manager sous un nouveau nom : jeu de propriétés immobilières de 2 à 6 joueurs (humains ou ordinateur à trois niveaux), avec les règles classiques complètes (achats, enchères, maisons et hôtels, hypothèques, échanges, prison, faillite), sur un plateau aux quartiers francophones inventés.</td>
+		</tr>
+		<tr>
+			<td><b>FERME.PAS</b></td>
+			<td>Ce jeu, Histoire de petite ferme (dossier Jeux), est un jeu de ferme original en 3D façon dessin animé : défricher les terres et la forêt, labourer, semer, arroser, récolter 14 cultures dessinées de façon réaliste, vendre au kiosque à des clients, cuisiner dans 5 usines, banquier, ouvriers, lac avec chaloupe et pêche.</td>
+		</tr>
+		<tr>
+			<td><b>ZOO.PAS</b></td>
+			<td>Ce jeu, Mon Zoo (dossier Jeux), est un jeu original de gestion de zoo en vue isométrique 3D : enclos, terrains, clôtures, allées, plantes, installations pour les visiteurs, 42 espèces modélisées en 3D (animaux terrestres et marins, dinosaures dont le Parasaurolophus, licorne et monstre du loch Ness), visiteurs et personnel en dessin animé, bassins, tunnel sous-marin, baignade avec les dauphins, mode visiteur, fenêtre agrandissable.</td>
+		</tr>
+		<tr>
+			<td><b>SMILINGS.PAS</b></td>
+			<td>Ce jeu, Les Smilings (dossier Jeux), est un jeu de sauvetage d'après SMILINGS.PAS du dépôt 7iles : guider les Smilings de la trappe à la sortie grâce à huit compétences (grimpeur, parachutiste, bombe, bloqueur, constructeur, tunnelier, mineur, creuseur), dans 25 niveaux de cavernes (les 10 d'origine redessinés et 15 nouveaux), chacun avec une solution enregistrée.</td>
+		</tr>
+		<tr>
+			<td><b>IMPERIUM.PAS</b></td>
+			<td>Ce jeu, Imperium (dossier Jeux), est un jeu original de stratégie 4X au tour par tour sur une carte hexagonale : fonder des villes, rechercher les technologies de huit ères, lever des armées et des flottes dessinées en détail, négocier avec quinze dirigeants caricaturés et animés, gagner par la domination, la science, la culture, la diplomatie ou le score ; IA optimisée (A* à tas, cartes d'influence, budget de temps par tour) et conseiller Sophos qui explique les coups.</td>
+		</tr>
+		<tr>
+			<td><b>WINTER.PAS</b></td>
+			<td>Ce jeu, Les jeux d'hiver (dossier Jeux), est une compétition de sports d'hiver de 1 à 8 joueurs en 12 épreuves (patinage de vitesse 500 m et 1500 m, saut à ski au grand tremplin, biathlon, bobsleigh à deux, luge, patinage artistique, ski acrobatique, slalom géant, combiné nordique, curling, snowboard en half-pipe), avec cérémonies d'ouverture et de clôture, choix du pays parmi 25 drapeaux, notes des juges, podiums, tableau des médailles et records du monde enregistrés dans <code>WINTER.INI</code>.</td>
+		</tr>
+		<tr>
+			<td><b>VIVEO.PAS</b></td>
+			<td>Ce jeu, Vivéo (dossier Jeux), est un simulateur de vie original : on crée une famille de Vivéos, on choisit ou construit sa maison dans le quartier des Érables, on la meuble, puis on guide les Vivéos dans leurs besoins, leurs relations, leurs compétences et leur carrière. Les personnages sont calculés en relief par un petit moteur de rendu écrit en Pascal ; la monnaie est le Vivor (V$).</td>
+		</tr>
+		<tr>
+			<td><b>LORENZO.PAS</b></td>
+			<td>Ce jeu, Lorenzo (dossier Jeux), est un jeu de plateformes à défilement horizontal aux règles du genre (course avec élan, saut plus haut quand on tient la touche, ennemis écrasés, carapaces qu'on pousse, blocs à surprise, tuyaux, mât d'arrivée, château et pont qui tombe) : Lorenzo, le plombier du Plombier, traverse 8 mondes de 4 niveaux originaux, au soleil, sous l'orage avec pluie et éclairs, dans les égouts, sous la mer, la nuit, en automne, sous la neige et dans les châteaux sur la lave. Tuyaux gris, crocodiles, rats, clés de plombier, champignon empoisonné ; démonstration qui finit le jeu, manette par GAMEPAD.DLL, mode <code>/TEST</code> (44 essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>SPACE.PAS</b></td>
+			<td>Ce jeu, ZeroSpace (dossier Jeux, SPACE.EXE), est un combat de vaisseaux vu de dessus dans une arène sans friction, dans le genre des combats spatiaux multijoueurs des années 1990 : huit vaisseaux (Falcon, Interceptor, Spectre, Titan, Guardian, Phantom, Destroyer, Sentinel), l'énergie qui sert à la fois de vie et de munitions, armes, équipements, capsules, sept modes de jeu, robots de cinq niveaux, et l'Étoile OS2-Zero de la mort au centre de la carte. Se joue seul contre les robots, ou en ligne par le Serveur de jeux d'OS2-Zero (2 à 6 joueurs par salon) ; manette par GAMEPAD.DLL, mode <code>/TEST</code> (61 essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APOCAL.PAS</b></td>
+			<td>Ce jeu, L'Apocalypse des Smilings (dossier Jeux, APOCAL.EXE), est un jeu de tir à la première personne dans la tradition des années 1990 : le père Noël bleu, armé de jouets à peinture, affronte les Smilings dans 27 niveaux répartis en 3 épisodes, jusqu'au Roi des Smilings et à sa machine à sourires. Moteur par lancer de rayons, 7 armes à peinture, 6 sortes de Smilings plus le Roi et deux chefs, clés, portes, interrupteurs, secrets et ascenseurs, 4 modes, 5 difficultés, sauvegardes, musique de Noël, manette par GAMEPAD.DLL, mode <code>/TEST</code> (139 essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>VOITURE.PAS</b></td>
+			<td>Cette application, Test de conduite (dossier Loisirs), est un simulateur de conduite original vu du siège du conducteur : six voitures imaginaires (Strada 2.0, Mistral RS, Lince Turbo, Vento GT, Aquila V10, Condor V12) choisies dans une salle d'exposition, route de montagne de 24 km à deux voies avec circulation dans les deux sens, rétroviseur rendu réellement vers l'arrière, volant qui tourne, compte-tours et indicateur de vitesse à aiguilles, rapport engagé, jauge d'essence et crédit d'essai en kilomètres (« ESSAI : 12,4 km »), collisions, police et radars, bilan à la fin de l'essai ; son du moteur par MDM.DLL, manette par GAMEPAD.DLL, modes <code>/TEST</code> (13 essais sur COM1) et <code>/AUTO</code> (démonstration).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/FLIGHT.PAS</b></td>
+			<td>Cette application, Flight (dossier Loisirs), est le simulateur de vol FLIGHT.PAS du dépôt AVIONIX porté sur Presentation Manager : 222 avions décrits par des fiches .FLT (C:\FLIGHT) et dessinés d'après leur modèle OpenVSP (.VSP de C:\OPENVSP), vue 3D (cockpit, extérieure, tour de contrôle, carte), tableau de bord à instruments, quatre aéroports, relief, villes, nuages, météo, vent, jour et nuit, pilote et décollage automatiques ; barre de menus d'OS/2 (Vol, Avion, Commandes, Options, Affichage, Aide), boîtes Choix de l'avion (aperçu 3D tournant et fiche technique), Pause et Commandes ; manette de jeu USB (GAMEPAD.DLL : stick = manche, gâchettes = gaz, vibrations) ; mode <code>/TEST</code> (21 essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>TCPCFG.PAS</b></td>
+			<td>Cette application, TCP/IP (dossier Outils réseau), est le carnet Configuration TCP/IP : adresse fixe ou DHCP, masque, passerelle et routes, nom d'hôte, domaine, DNS principal et secondaire, fichier HOSTS, pilote de la carte, serveurs lancés au démarrage (RUN=), état de l'interface ; Appliquer écrit CONFIG.SYS et met la configuration en service sans redémarrer.</td>
+		</tr>
+		<tr>
+			<td><b>MASM.PAS</b></td>
+			<td>Macro assembleur 8086 compatible MASM 5.x, porté de MASM.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : assemblage en deux passes, fichiers .OBJ (OMF) et .LST, macros, STRUC, blocs IF ; l'option /EXE écrit un exécutable MS-DOS que la machine virtuelle DOS lance directement ; exemples dans C:\MASM.</td>
+		</tr>
+		<tr>
+			<td><b>MEM.PAS</b></td>
+			<td>Cette commande permet d'afficher les informations sur la mémoire, comme MEM d'OS/2 : résumé (mémoire physique, zone des processus, tas du noyau, images des DLL), <code>/CLASSIFY</code> (programmes et DLL), <code>/DEBUG</code> (chaque bloc de mémoire physique et son propriétaire), <code>/FREE</code> (zones libres), <code>/MODULE nom</code>, <code>/PAGE</code> (pause à chaque écran) ; valeurs de MEMMAN= et MAXWAIT= de CONFIG.SYS ; blocs (MCB) d'une session DOS ouverte. Aussi commande interne de COMMAND.COM.</td>
+		</tr>
+		<tr>
+			<td><b>MODE.PAS</b></td>
+			<td>Cette commande permet d'effectuer la gestion des paramètres d'un périphérique, comme MODE d'OS/2 : état de tous les périphériques (<code>/STATUS</code>), ports série (<code>MODE COM2 9600,E,7,2</code> ou <code>BAUD= PARITY= DATA= STOP= RETRY=</code>, programmation de l'UART), imprimantes (<code>MODE LPT1 132,8,P</code>, <code>COLS= LINES= RETRY=</code>, redirection <code>MODE LPT1=COM2</code>), clavier (<code>MODE CON RATE= DELAY=</code>), écran (<code>MODE CO80</code>, <code>MODE CON COLS= LINES=</code>) et pages de codes (<code>CODEPAGE PREPARE / SELECT / REFRESH / STATUS</code>).</td>
+		</tr>
+		<tr>
+			<td><b>MORE.PAS</b></td>
+			<td>Cette commande permet de recevoir l'entrée puis l'affichage sur un périphérique un écran à la fois.</td>
+    		</tr>	
+    		<tr>
+			<td><b>MOVE.PAS</td>
+			<td>Cette commande permet de déplacer un fichier.</td>
+		</tr>
+		<tr>
+			<td><b>OUTLINK.PAS</b></td>
+			<td>Outlink : client de messagerie dans l'esprit d'Outlook, porté de <code>OUTLOOK.PAS</code> du dépôt OFFICE-0 vers Presentation Manager (bureau → Productivité) ; réception IMAP et POP3, envoi SMTP, TLS et STARTTLS, par les sockets de TCPIP32.DLL et TLS32.DLL.</td>
+		</tr>
+		<tr>
+			<td><b>WORDIUM.PAS</b></td>
+			<td>WorDium : traitement de texte porté de <code>WORD.PAS</code> du dépôt OFFICE-0 vers Presentation Manager (bureau → Productivité) ; formats WPD, DOCX, DOC, PDF et GAT du MonsterBook, correcteur d'orthographe en cinq langues, impression par le tampon d'impression d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>EXCELSIO.PAS</b></td>
+			<td>Excelsior : tableur porté de <code>EXCEL.PAS</code> du dépôt OFFICE-0 vers Presentation Manager (bureau → Productivité) ; 16 feuilles de 4096 lignes sur 256 colonnes, formules, graphiques, formats XLC, XLS (BIFF8) et XLSX.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PAINT.PAS</b></td>
+			<td>Paint : programme de dessin bitmap dans l'esprit de Paint, porté de Pasdows 95 (CloneDRAW) vers Presentation Manager (bureau → Productivité).</td>
+		</tr>
+		<tr>
+			<td><b>PASCAL4.PAS</b></td>
+			<td>Pascal/4 : compilateur d'un Pascal étendu aux instructions de gestion d'ABAP/4 (tables internes, SQL intégré pour SQLite, PostgreSQL, MariaDB, Oracle, SQL Server et ODBC, domaines, tables persistantes, types DECIMAL/DATE/QUANTITY, écrans de sélection, formulaires, rapports, événements, transactions, droits, verrous, modules fonction, RFC, travaux d'arrière-plan) ; traduit le .P4 en Pascal et appelle OS2PC.EXE ; exemples dans C:\PASCAL4.</td>
+		</tr>
+		<tr>
+			<td><b>PASDEV.PAS</b></td>
+			<td>Pascal Developer : environnement de développement intégré Pascal de Presentation Manager (dossier Developer Kit du bureau), dans l'esprit de Borland Pascal mais avec l'apparence d'OS/2 : fenêtres d'édition MDI à coloration syntaxique, compilation par OS2PC.EXE, exécution, boîte Information.</td>
+		</tr>
+		<tr>
+			<td><b>PATCH.PAS</b></td>
+			<td>Cette commande permet d'appliquer des correctifs (octets) à un fichier : <code>PATCH fichier</code> (mode interactif : position, 16 octets affichés, nouvelles valeurs, confirmation avant l'écriture) ou <code>PATCH fichier.PAT /A</code> (fichier de correctifs à lignes FILE, VER, CHA : toutes les vérifications avant le premier changement ; code de sortie 2 si une vérification échoue).</td>
+		</tr>
+		<tr>
+			<td><b>PICVIEW.PAS</b></td>
+			<td>Visionneuse d'images (dossier Productivité du bureau), comme PICVIEW d'OS/2 : affiche les métafichiers .MET, les fichiers d'échange d'images .PIF et les fichiers du spouleur .SPL, ajustés à la fenêtre ; <code>PICVIEW fichier [/P] [/S]</code> (/P imprime sans ouvrir de fenêtre, /S remet la fenêtre à sa position par défaut) ; exemples dans C:\PICVIEW.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PMREXX.PAS</b></td>
+			<td>PMREXX (dossier Developer Kit du bureau) : exécute une procédure REXX dans une fenêtre de Presentation Manager (<code>PMREXX fichier arguments</code>), avec l'interpréteur REXX de REXX.PAS du dépôt DEV-COOLS dans un fil séparé : sortie dans la fenêtre, ligne de saisie pour PULL et les questions, menus Fichier, Édition (copier la sortie), Options (Pause, Arrêter, Relancer) et Aide ; exemples dans C:\PMREXX.</td>
+		</tr>
+		<tr>
+			<td><b>GETSRC.PAS</b></td>
+			<td>Télécharger le code source d'OS2-Zero (dossier Developer Kit du bureau) : copie le code source actuel d'OS/2-0 depuis GitHub dans C:\SOURCE\OS2-0\ (sans les données de Git), avec barre de progression ; Mettre à jour ne copie que les fichiers modifiés.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/OS2DBG.PAS</b></td>
+			<td>OS2-Zero Debugger (dossier Developer Kit du bureau) : débogueur des programmes d'OS/2-0 dans l'esprit de Turbo Debugger, avec l'apparence de Presentation Manager : désassembleur x86 32 bits coloré, registres, mémoire, pile, points d'arrêt, pas à pas, exceptions.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/WEBDEV.PAS</b></td>
+			<td>Web Developer (dossier Developer Kit du bureau) : éditeur des pages Web dans le genre de HomeSite, avec l'apparence de Presentation Manager : arbre des dossiers et liste des fichiers à gauche, éditeur à coloration syntaxique selon l'extension (HTML, ASP, PSP, PHP, CSS, JavaScript) à droite, barre de balises, onglets des documents, Parcourir dans le Navigateur Web (par le Serveur Web s'il est en marche) et Exécuter la page (PSP, ASP, PHP).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/SQLDEV.PAS</b></td>
+			<td>SQL Developer (dossier Developer Kit du bureau) : outil des bases de données dans l'esprit de SQL Server Management Studio, avec les menus et l'apparence d'OS/2 : Explorateur d'objets en arbre à gauche, éditeur SQL à coloration syntaxique en haut à droite, grille des résultats et messages en bas à droite ; PostgreSQL et MariaDB/MySQL par le réseau, bases SQL Server en fichiers .MDF par SQLCMD.EXE, tables en fichiers dBASE, CSV, Clarion, Btrieve et MyISAM par son moteur SQL local (cellules modifiables dans la grille).</td>
+		</tr>
+		<tr>
+			<td><b>PF.PAS</b></td>
+			<td>PascalFlow (dossier Developer Kit du bureau) : flux d'automatisation dans l'esprit de Power Automate, avec l'apparence et les menus d'OS/2 : actions reliées par des flèches (Condition à branches Vrai et Faux, Appliquer à chacun, Faire jusqu'à), bouton + sur les flèches, menus contextuels, barre verticale des actions à gauche, propriétés à droite ; Tester et Exécuter manuellement marquent chaque action d'un crochet vert ou d'un X rouge ; les flux sont enregistrés en Pascal (fichiers .pf).</td>
+		</tr>
+		<tr>
+			<td><b>VP.PAS</b></td>
+			<td>Visual Pascal (dossier Developer Kit du bureau) : environnement visuel dans l'esprit de Visual Basic 6, avec les menus et l'apparence d'OS/2 : barre d'icônes horizontale, boîte à outils verticale des contrôles (Label, TextBox, CommandButton, Frame, CheckBox, OptionButton, ListBox, ComboBox, Timer), feuille en conception sur une grille, explorateur de projet et fenêtre des propriétés à droite, fenêtre de code avec les listes Objet et Procédure. Le code des événements est du Pascal (Text1.Text := ...) ; Visual Pascal en fait un programme du Presentation Manager compilé par OS2PC.EXE (F5) ; exemples Calculatrice et Démonstration ; projets .VPP.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/GWBASIC.PAS</b></td>
+			<td>GW-BASIC (dossier Developer Kit du bureau) : interpréteur GW-BASIC porté du dépôt GWBASIC-0 sur Presentation Manager : écran texte de 80 ou 40 colonnes et graphiques SCREEN 1, 2, 7, 8 et 9 dans une image en mémoire, menus d'OS/2 (Fichier, Édition, Programme, Options, Aide), boîtes Ouvrir et Enregistrer, SOUND et PLAY par MDM.DLL, SHELL dans une session OS/2 ; programmes d'exemple dans C:\GWBASIC.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/QBASIC.PAS</b></td>
+			<td>Zero QBasic (dossier Developer Kit du bureau, commande QBASIC) : environnement compatible avec QBasic sur Presentation Manager (ce n'est pas le QBasic original de Microsoft), bâti sur l'interpréteur de GWBASIC.PAS : éditeur plein écran bleu sans numéros de ligne (menus Fichier, Édition, Affichage, Recherche, Exécution, Débogage, Options, Aide, fenêtre Immédiate), SUB et FUNCTION récursives, SELECT CASE, DO/LOOP, IF en bloc, TYPE, CONST, SCREEN 12 et 13, coloration syntaxique dans l'éditeur ; <code>QBASIC [/B] [/EDITOR] [/G] [/H] [/MBF] [/NOHI] [[/RUN]fichier]</code> ; programmes d'exemple dans C:\QBASIC.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/P4DEV.PAS</b></td>
+			<td>Pascal/4 Developer (dossier Developer Kit du bureau) : environnement de développement du langage Pascal/4 avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de Pascal et de Pascal/4, compilation par PASCAL4.EXE (fichier externe) suivie dans une boîte de progression, fenêtre Messages, exécution dans une fenêtre OS/2, modèles de programmes, concepteur d'écrans et de formulaires (SCREEN et FORM) et importation d'un programme ABAP/4 converti automatiquement en Pascal/4.</td>
+		</tr>
+		<tr>
+			<td><b>CSC.PAS</b></td>
+			<td>Zero C# (commande CSC, dossier Developer Kit) : compilateur compatible C# écrit en un seul fichier Pascal, compilé par OS2PC ; il produit lui-même, sans outil externe, des exécutables LX 32 bits pour OS/2 (cible par défaut, OS/2 Warp et OS2-Zero), PE 32 bits pour Windows et MZ 8086 pour MS-DOS ; bibliothèque intégrée (Console, Math, String, StringBuilder, List, Dictionary, LINQ, fichiers, DateTime...) ; fonctions et variables hors des classes (extension de Zero C#) ; ligne de commande complète (<code>CSC /?</code>) ; exemples dans C:\CSHARP.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CSDEV.PAS</b></td>
+			<td>Zero C# Developer (dossier Developer Kit du bureau) : environnement de développement de Zero C# avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de C#, projets, modèles, choix de la cible (OS/2, Windows, DOS), compilation par CSC.EXE seulement, en arrière-plan, suivie dans une boîte de progression qui laisse la souris et le bureau libres, fenêtre Messages (double-clic : aller à l'erreur), exécution dans une fenêtre OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/SOLDERUN.PAS</b></td>
+			<td>SolderRun-BPM (dossier Developer Kit du bureau) : éditeur de diagrammes de flux de données (DFD) hiérarchiques, portage de SR.PAS du dépôt CloneDRAW sur Presentation Manager, avec les menus et l'apparence d'OS/2 : processus, magasins de données, entités externes et flux, décomposition 1, 1.1, 1.1.1..., dictionnaires, rapports, vérification du modèle, fichiers .SRD, lecture des .DFD de SolderRun, export SVG et CSV ; SOLDERUN /EXEMPLE ouvre un modèle d'exemple.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PMETER.PAS</b></td>
+			<td>Test de charge (dossier Developer Kit du bureau) : portage sur Presentation Manager de PMETER (clone de JMeter du dépôt DEV-COOLS), avec les menus et l'apparence d'OS/2 : plan de test en arbre (.PMT ou .JMX de JMeter), groupes d'unités virtuelles, requêtes HTTP et HTTPS, TCP, DNS, contrôleurs, assertions, extracteurs ; rapport de synthèse, rapport agrégé, arbre de résultats, graphiques, fichiers JTL et CSV, tableau de bord HTML. Le test tourne dans un fil séparé (<code>DosCreateThread</code>) ; <code>PMETER /TEST plan.pmt</code> l'exécute sans fenêtre.</td>
+		</tr>
+		<tr>
+			<td><b>SQLCMD.PAS</b></td>
+			<td>SQLCMD : clone de SQL Server en ligne de commande (copie de SQLCMD.PAS de DEV-COOLS) qui lit et écrit directement les fichiers .MDF ; programme séparé, lancé par SQL Developer pour les bases .MDF.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/VIRTUAL.PAS</b></td>
+			<td>Virtualisation (dossier Système OS2-Zero du bureau) : gestionnaire de machines virtuelles à la façon de VirtualBox, avec les menus et l'apparence d'OS/2 ; machines au format de VirtualBox (.vbox, disques VHD, VDI, IMG) exécutées directement sur le processeur par AMD-V, Intel VT-x ou le mode virtuel 8086 du 80386 (KrnVirt du noyau), menu Information de virtualisation ; type de système en liste déroulante, image ISO d'installation de MSDOS-0, UNIX-0, OS2-Zero ou Pasdows95 téléchargée de GitHub puis installée, CD-ROM El Torito, contrôleurs IDE ATA/ATAPI, modes VGA planaires émulés.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/NC.PAS</b></td>
+			<td>North Commander (dossier Système OS2-Zero du bureau) : gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, avec les menus et l'apparence d'OS/2 ; panneaux bref, complet, info, arbre et vue rapide, tris, filtres, sélection par groupe ; barre des touches de fonction en bas (F1 à F10, avec Maj, Ctrl et Alt) ; visualiseur ASCII et hexadécimal, éditeur interne, ligne de commande avec historique et écran de sortie, menu utilisateur NC.MNU, extensions NC.EXT, recherche de fichiers, arbre NCD, comparaison des répertoires, configuration NC.INI.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ARCHITEC.PAS</b></td>
+			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 24 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
+		</tr>
+		<tr>
+			<td><b>APPS/TRANSLAT.PAS</b></td>
+			<td>Traducteur de langue (dossier Productivité du bureau) : l'interface du Presentation Manager d'ARGOS-TRANSLATE.PAS du dépôt VIE (règles de traduction et lexiques de 22 langues d'origine, vers le français, l'anglais ou l'allemand), avec les menus et l'apparence d'OS/2 ; éditeur Unicode du texte à traduire à gauche (lettres absentes de la police de l'écran dessinées), traduction à droite, langue d'origine en haut à gauche et langue cible en haut à droite, barre des caractères spéciaux de la langue, barre d'outils, correspondance des phrases, fichiers UTF-8, UTF-16 et page 850, page Web à deux colonnes ; toutes les options d'ARGOS-TRANSLATE (-f, -t, -l, -V, -h) par les menus et les boîtes de dialogue, /O:fichier pour traduire sans fenêtre.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CORELDRW.PAS</b></td>
+			<td>CorailDRAW (dossier Productivité du bureau) : logiciel de dessin vectoriel (clone de CorelDRAW) porté de CORELDRW.PAS du dépôt CloneDRAW vers le Presentation Manager, en un seul fichier source : courbes de Bézier, formes, texte, remplissages unis, dégradés et motifs, contours, ombre et extrusion, calques, pages, repères, opérations booléennes, mélange, contour, enveloppes ; fichiers CDR (natif et CorelDRAW 5 à 9), WPG, SVG, PDF, EPS, DXF, WMF, EMF, BMP, PCX, PNG, GIF, TIFF et JPEG. Barre de menus, menu contextuel, boutons, champs de saisie, barres de défilement et boîtes de dialogue de PM ; /TEST (essais sur COM1), /CONVERT (conversion sans fenêtre).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PSP.PAS</b></td>
+			<td>PhotoEditor (dossier Productivité du bureau) : logiciel de retouche d'images (clone simplifié de Photoshop) porté de PSP.PAS du dépôt CloneDRAW vers le Presentation Manager, en un seul fichier source : 24 outils (pinceau, crayon, gomme, pot de peinture, pipette, sélection, plume et tracé, formes...), 8 calques, annuler, filtres (inverser, niveaux de gris, lumière, flou directionnel, netteté), rotation et taille de l'image, calques 3D (OBJ, STL, extrusions, maillages, peinture de textures, UV, rendu, impression 3D) ; fichiers BMP, GIF, JPEG, PNG, PCX, PSD, BGX, ARW, CR2, CUR (lecture), BMP, PSD, TGA et PPM (écriture). Barre de menus, menu contextuel, boutons, champs de saisie, liste des calques et boîtes de dialogue de PM ; les 27 boîtes spécialisées dans des cadres de PM avec leurs boutons, cases à cocher et champs de saisie de PM ; /TEST et /TEST2 (essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/PYTHON3.PAS</b></td>
+			<td>Python 3 (dossier Outils IA du bureau) : PYTHON3.PAS du dépôt DEV-COOLS (compilateur Python vers le bytecode de CPython 3.8, machine virtuelle, invite interactive, bibliothèque standard figée) porté vers OS/2 ; compilé par <code>OS2PC -COS2LX</code> en exécutable LX d'OS/2 2.x/Warp qui n'importe que DOSCALLS.DLL (par ordinal), donc utilisable aussi sur un OS/2 d'origine.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/SUMY.PAS</b></td>
+			<td>Résumé automatique (dossier Outils IA du bureau) : SUMY.PAS du dépôt OCR-0 (clone de la commande sumy : LexRank, TextRank, LSA, Luhn, Edmundson, SumBasic, KL-Sum, Réduction, hasard ; neuf langues) devenu une application du Presentation Manager : traitement de texte en mode Mise en page (WYSIWYG, idées de WorDium), volet du résumé, phrases retenues surlignées, export HTML ; <code>SUMY /TEST</code> donne les mêmes phrases que sumy.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/AGENTIA.PAS</b></td>
+			<td>Agent conversationnel (dossier Outils IA du bureau) : grand modèle de langage (LLM) au format GGUF exécuté localement, avec le moteur de LLAMA-CLI.PAS du dépôt VIE (Llama, Qwen2, Phi-3, Gemma, SmolLM... ; quantifications Q4_0 à Q8_0 et K-quants) dans une fenêtre de PM aux menus d'OS/2 ; téléchargement des modèles depuis Hugging Face (liste des fichiers GGUF d'un dépôt, proxy, reprise), calcul dans un fil séparé qui laisse le bureau utilisable.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/SOUFFLE.PAS</b></td>
+			<td>Soufflerie (dossier Technologie du bureau) : SOUFFLE.PAS du dépôt AVIONIX (soufflerie 2D : écoulement de particules autour d'un profil d'aile au format .PRO, angle d'attaque, vitesse du vent, traînées, indicateur de pression) porté sur le Presentation Manager : menus d'OS/2 (Fichier, Profil, Simulation, Affichage, Aide), boîtes de dialogue grises, simulation à la minuterie ; profils Eppler EPP168 à EPP180 fournis ; <code>SOUFFLE /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/VCCTL.PAS</b></td>
+			<td>VCCTL - Laboratoire virtuel d'essais du ciment et du béton (dossier Technologie du bureau) : VCCTL.PAS du dépôt CIMENT-0 (microstructure 3D de pâte de ciment, hydratation par automate cellulaire, porosité, percolation, modules élastiques, résistance, conductivité, zone de transition) porté sur le Presentation Manager : barre de menus d'OS/2, calculs qui laissent le bureau utilisable ; projets d'exemple .VCT fournis ; mode lot <code>VCCTL /B</code> et <code>VCCTL /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/HISTORY.PAS</b></td>
+			<td>Histoire (dossier Science du bureau) : logiciel de référence historique d'après la section Science &gt; Histoire de gladir.com (dictionnaire des dates de 1460 à 2020, les 11 pages « Les bases », les meilleurs amiraux, référence des vice-rois ; toutes les données sont des constantes du source) : tableaux triables et filtrés, recherches (mot-clé, période, lieu, recherche avancée, « Que s'est-il passé en... », comparaisons, personnages), graphiques (histogrammes, comparaison de régions, secteurs, frise chronologique, Gantt), tableaux de progression et statistiques, exportation texte/CSV/HTML ; <code>HISTORY /TEST</code> (25 essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CHAIRGUN.PAS</b></td>
+			<td>CHAIRGUN (dossier Technologie du bureau) : CHAIRGUN.PAS du dépôt BALLISTICS-0 (balistique extérieure des carabines à air : trajectoires de quatre distances de zéro, table de tir, réticules Mil-Dot et Duplex, énergie, vitesse, dérive au vent, temps de vol, zéro optimal, mesure du BC, estimation de la distance ; profils .CHG) porté sur le Presentation Manager ; <code>CHAIRGUN /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/COMSOL.PAS</b></td>
+			<td>COMSOL (dossier Technologie du bureau) : COMSOL.PAS du dépôt BALLISTICS-0 (éléments finis 2D : transfert thermique et potentiel électrique, arbre du modèle, maillage, étude, carte de couleurs et flux ; modèles .CSM, export CSV ; mode lot de comsolbatch) porté sur le Presentation Manager, calcul découpé à la minuterie ; <code>COMSOL /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/OPENVSP.PAS</b></td>
+			<td>OpenVSP (dossier Technologie du bureau) : OPENVSP.PAS du dépôt AVIONIX (modeleur d'avions paramétriques .VSP : fuselages, ailes, nacelles, hélices ; maillage, CompGeom, masse et inerties, traînée parasite, ligne portante, polaires ; exports STL, OBJ, CSV) porté sur le Presentation Manager ; 338 avions d'exemple ; <code>OPENVSP /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/CEMGEMS.PAS</b></td>
+			<td>CEMGEMS (dossier Technologie du bureau) : CEMGEMS.PAS du dépôt CIMENT-0 (thermodynamique du ciment : solveur de Gibbs, base Cemdata18 simplifiée, hydratation de Parrot-Killoh, mélange, lixiviation, carbonatation, chlorures ; recettes .CGM, CSV, BMP) porté sur le Presentation Manager ; mode lot <code>CEMGEMS /B</code> et <code>CEMGEMS /TEST</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/MATH.PAS</b></td>
+			<td>Math (dossier Science du bureau) : MATHEMATICA.PAS du dépôt MATHIX, renommé Math et porté sur le Presentation Manager : carnet de cellules In[n] / Out[n], langage inspiré du Wolfram Language (calcul numérique et symbolique : D, Integrate, Simplify, Expand, Solve, règles), graphiques (Plot, ListPlot, ParametricPlot, Plot3D, ContourPlot), palettes, carnets .NB, .M, .WL, .MX, .CDF, .WXF et .NBP ; exemples CALCUL.M, ALGEBRE.M et GRAPHES.NB ; <code>MATH /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/STORMVW.PAS</b></td>
+			<td>StormView (dossier Science du bureau) : STORMVIEW.PAS du dépôt METEOPOLIS, visionneuse de radar météo, porté sur le Presentation Manager avec les menus et l'apparence d'OS/2 : séquences d'images radar (.SVR, grilles ESRI ASCII .ASC et listes .LST), carte, lieux, stations, foudre, alertes, cellules orageuses, suivi et trajectoire prévue, mesure, animation ; échantillons dans <code>C:\STORMVW</code> ; <code>STORMVW /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/TEMP.PAS</b></td>
+			<td>Statistiques de température (dossier Science du bureau) : d'après TEMP.PAS et CONVERS.PAS du dépôt METEOPOLIS ; températures mensuelles (moyennes, minimums, maximums) de 249 pays et territoires dans le source, graphiques en colonnes, tableau, comparaison, classement, carte du monde et histogramme, exportations TXT, CSV, SQL, XML et HTML, menu Outils (conversions entre huit échelles) ; ligne de commande d'origine conservée (<code>/SQL</code>, <code>/XML</code>, <code>/TEXTE</code>, <code>/CONV</code>) ; <code>TEMP /TEST</code> (essais sur COM1).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/GITCLI.PAS</b></td>
+			<td>Client GitHub (dossiers Outils réseau et Developer Kit du bureau) : client Git et GitHub dans le genre de GitHub Desktop, celui de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) en un seul fichier source : Git écrit en Pascal (SHA-1, zlib, objets, packs, deltas, index, fusion à trois voies), cloner, récupérer, tirer et pousser en <b>http://</b>, <b>https://</b> et <b>git://</b>, branches, historique, différences, API de GitHub.com ; <code>GITCLI /TEST</code> vérifie le tout sur COM1.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/SVNCLI.PAS</b></td>
+			<td>Client SVN (dossiers Outils réseau et Developer Kit du bureau) : client <b>Subversion</b> dans le genre du Client GitHub, celui de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, PMMERGE, DOSCALLS, TCPIP32, TLS32) en un seul fichier source : extraction, mise à jour avec fusion à trois voies, validation, annulation, svn:ignore, branches, historique et différences en couleurs, en <b>svn://</b> (CRAM-MD5), <b>http://</b> et <b>https://</b> (Apache et mod_dav_svn) ; <code>SVNCLI /TEST</code> vérifie le tout sur COM1.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/IRCCLI.PAS</b></td>
+			<td>Client IRC (dossier Outils réseau du bureau) : client <b>Internet Relay Chat</b> complet en un seul fichier source (PMWIN, PMGPI, PMMERGE, DOSCALLS, TCPIP32, TLS32) : plusieurs canaux et conversations privées en onglets, liste des utilisateurs, sujet et modes, TLS (port 6697), SASL PLAIN, capacités IRCv3, couleurs et mise en forme de mIRC, CTCP, liste des canaux, complétion, journaux, reconnexion automatique ; menus, barre d'outils et boîtes grises d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/NNTPCLI.PAS</b></td>
+			<td>Client Usenet (dossier Outils réseau du bureau) : lecteur de <b>nouvelles Usenet</b> (protocole <b>NNTP</b>, RFC 3977) complet en un seul fichier source (PMWIN, PMGPI, PMMERGE, DOSCALLS, TCPIP32, TLS32) : abonnements parmi tous les groupes du serveur, liste des articles en <b>fils de discussion</b> (tri par date, numéro, sujet ou auteur), lecture avec citations en couleur, MIME (quoted-printable, base64, multipart, HTML), en-têtes RFC 2047, pièces jointes et uuencode, rédaction d'un article ou d'une réponse citée, annulation, TLS (port 563), AUTHINFO, marques de lecture au format .newsrc ; trois volets, menus, barre d'outils et boîtes grises d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/GOPHERCL.PAS</b></td>
+			<td>Client Gopher (dossier Outils réseau du bureau) : navigateur de l'<b>espace Gopher</b> (RFC 1436, adresses gopher:// de la RFC 4266) en un seul fichier source (PMWIN, PMGPI, PMMERGE, DOSCALLS, TCPIP32) : menus dessinés avec une icône par type d'élément, documents texte, recherches (type 7), téléchargement des fichiers binaires et des images dans C:\RESEAU\GOPHER\, liens Web ouverts dans le Navigateur Web, UTF-8 ou Latin-1 détecté, historique, signets, page d'accueil ; connexion dans une tâche séparée (l'interface n'est jamais bloquée) ; menus, barre d'outils et boîtes grises d'OS/2.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/TELEGRAM.PAS</b></td>
+			<td>Messagerie Telegram (dossier Outils réseau) : client <b>Telegram</b> pour un vrai compte, en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32, CAMERA.DLL) : protocole <b>MTProto 2.0</b> (clé d'autorisation Diffie-Hellman, AES-256 IGE, RSA, SRP pour la validation en deux étapes) par TCP ou HTTPS, conversations, messages, photos ; la <b>caméra USB</b> sert aux photos (JPEG) et aux messages vidéo (H.264 dans du MP4, vidéos rondes) ; schéma TL écrit dans le source par <code>TOOLS/MKTL.PY</code>.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/WEBSRV.PAS</b></td>
+			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/MIGTOOLS.PAS</b></td>
+			<td>Outil de migration (dossier Système OS2-Zero du bureau) : assistant de sept étapes (destination, taille du disque, contenu, Bureau à distance, Serveur SSH, connexion au nuage, fabrication et téléversement) dans une fenêtre de Presentation Manager à menus déroulants ; images de disque RAW/IMG, VHD fixe ou dynamique, VDI, VMDK et QCOW2 ; contenu : tout le disque, le système et les composants de base, ou le Serveur Web seulement (disque neuf construit avec son volume HPFS) ; Amazon Web Services (instantané EBS direct puis AMI) et Oracle Cloud Infrastructure (Object Storage puis image personnalisée en mode émulé) en HTTPS avec vérification des certificats ; clé USB amorçable (écrite par l'INT 13h du BIOS). Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/RDPSRV.PAS</b></td>
+			<td>Serveur Bureau à distance (dossier Outils réseau du bureau) : serveur RDP (port 3389) toujours chiffré (TLS 1.3 ou 1.2) et authentifié avant la session (NLA : CredSSP, NTLMv2), comptes et mots de passe obligatoires, fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/SSHSRV.PAS</b></td>
+			<td>Serveur SSH (dossier Outils réseau du bureau) : serveur SSH-2 (port 22) toujours chiffré (curve25519-sha256, clé d'hôte ecdsa-sha2-nistp256, aes128-gcm@openssh.com ou aes128-ctr avec hmac-sha2-256, échange de clés strict contre l'attaque Terrapin), compte et mot de passe obligatoires (PBKDF2-HMAC-SHA-256 salé), clés d'accès Ed25519, ECDSA P-256 et RSA (Fichier → <b>Exporter</b> une clé .pem/.ppk pour OpenSSH, PuTTY ou MobaXterm, ou <b>Importer</b> une clé .pem/.ppk/.pub existante), session CMD.EXE dans un pseudo-terminal du noyau (<code>ssh hôte commande</code> : CMD.EXE /C), fenêtre de Presentation Manager à menus déroulants (Paramètres, Utilisateurs), paramètres <code>/?</code>, <code>/START</code>, <code>/PORT:n</code> ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/GAMESRV.PAS</b></td>
+			<td>Serveur de jeux (dossier Outils réseau du bureau) : protocole GNP/1 sur TCP 7700, comptes des joueurs (mot de passe jamais transmis ni enregistré, ou clef d'accès .GSK ; invités facultatifs), salons de 2 à 6 joueurs (partie rapide, nouveau salon, rejoindre), relais en temps réel des paquets des jeux à plusieurs (Blox, Bataille de chars, Bataille navale, Échecs, Dames, Puissance 4, Billard, Soccer, Tic-Tac-Toe, Backgammon, Immopolis…), statistiques et trophées cumulés des postes OS2-Zero (GAMERS.DLL), classements Elo, ressources utilisées ; fenêtre de Presentation Manager à l'arbre (dans le genre du Serveur Web) ; démarrage avec OS2-Zero par une ligne <code>RUN=</code> de CONFIG.SYS ; le serveur s'arrête quand on ferme l'application. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/GAMENET.PAS</b></td>
+			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/UPADMIN.PAS</b></td>
+			<td>UniPascal Administration (dossier Outils réseau du bureau) : installe UniPascal (archive UNIPASCL.PAK) dans <code>C:\SERVER\UNIPASCAL</code>, ajoute son site au Serveur Web, initialise sa base Btrieve, démarre et arrête le serveur, sauvegarde la base, déploie un environnement vers un autre (DEV → PROD), diagramme de l'architecture ; menus et apparence d'OS/2, travaux de fond sans figer le bureau.</td>
+		</tr>
+		<tr>
+			<td><b>UNIPASCAL/</b></td>
+			<td>UniPascal : CRM et gestion d'entreprise dans l'esprit de Dynamics, en pages PSP (<code>WEB/</code> : CRM, ventes, finances, inventaire, administration ; <code>STUDIO/</code> : personnalisation) dont les règles d'affaires sont dans des unités Pascal (<code>UNIT/</code>), sur une base au format de Btrieve 5.x (<code>DB/</code>). Empaqueté par <b>TOOLS/MKPAK.PAS</b> en UNIPASCL.PAK.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/NOTEPAD.PAS</b></td>
+			<td>Bloc-notes (dossier Productivité du bureau) : le Bloc-notes de Pasdows 95 porté de l'API Win32 vers celle d'OS/2 (PMWIN, DOSCALLS).</td>
+		</tr>
+		<tr>
+			<td><b>REPLACE.PAS</b></td>
+			<td>Cette commande permet de remplacer un fichier. Cette commande est un équivalent du DOS.</td>
+		</tr>
+		<tr>
+			<td><b>RESTORE.PAS</b></td>
+			<td>Cette commande permet de restaurer les fichiers sauvegardés par BACKUP, à leur chemin d'origine, depuis des disquettes (demandées une par une, parties recollées) ou une unité de disque dur (/S, /P, /M, /N, /B:, /A:, /E:, /L:).</td>
+		</tr>
+		<tr>
+			<td><b>SCANDISK.PAS</b></td>
+			<td>ScanDisk (dossier Système OS2-Zero du bureau) : port pour Presentation Manager de ScanDisk de Pasdows 95. Vérification standard ou minutieuse (balayage de surface) des unités FAT12, FAT16, FAT32, HPFS et NTFS, carte du disque, correction par le pilote du volume, rapport enregistrable.</td>
+		</tr>
+		<tr>
+			<td><b>SETVER.PAS</b></td>
+			<td>Cette commande permet de gérer la table des versions de DOS (C:\SETVER.DAT) : <code>SETVER [lecteur:chemin]</code> liste la table, <code>SETVER fichier n.nn</code> ajoute une entrée, <code>SETVER fichier /DELETE [/QUIET]</code> l'enlève ; le noyau relit la table et la session DOS rend cette version (INT 21h fonction 30h) au programme nommé.</td>
+		</tr>
+		<tr>
+			<td><b>SHARE.PAS</b></td>
+			<td>Cette commande permet d'activer le contrôle du partage des fichiers dans le noyau : <code>SHARE [/F:espace] [/L:verrous]</code> (modes de partage d'OS/2 pour tous les systèmes de fichiers, espace des noms et nombre de verrous limités) ; sans paramètre, elle affiche l'état et les fichiers ouverts.</td>
+		</tr>
+		<tr>
+			<td><b>SORT.PAS</b></td>
+			<td>Cette commande permet de trier une fichier texte ASCII et de retourner le résultat. Cette commande est un équivalent de la commande du DOS.</td>
+		</tr>
+		<tr>
+			<td><b>SUBST.PAS</b></td>
+			<td>Cette commande permet d'associer une lettre d'unité à un répertoire : <code>SUBST X: C:\CHEMIN</code>, <code>SUBST X: /D</code> pour l'enlever, <code>SUBST</code> seul pour la liste (même table du noyau que JOIN), d'après SUBST.PAS de MSDOS-0.</td>
+		</tr>
+		<tr>
+			<td><b>TASKMGR.PAS</b></td>
+			<td>Gestionnaire des tâches de Presentation Manager : applications, processus, performances (processeur et mémoire), réseau et utilisateurs, dans le style du Gestionnaire des tâches de Windows XP avec l'apparence d'OS/2 Warp 3.</td>
+		</tr>
+		<tr>
+			<td><b>TRACEFMT.PAS</b></td>
+			<td>Tampon de traçage (dossier Système OS2-Zero) : affiche dans une fenêtre de Presentation Manager les événements du tampon de traçage du noyau (TRACEBUF=, TRACE ON), du plus récent au plus ancien, en couleur selon le type ; menus Fichier, Traçage (ON, OFF, suspendre, reprendre, vider), Affichage (ordre, actualisation automatique) et Aide ; <code>TRACEFMT /F:fichier</code> écrit la liste dans un fichier texte.</td>
+		</tr>
+		<tr>
+			<td><b>TREE.PAS</b></td>
+			<td>Cette commande permet d'afficher un arbre de répertoire.</td>
+		</tr>
+		<tr>
+			<td><b>UNDELETE.PAS</b></td>
+			<td>Cette commande permet de récupérer les fichiers effacés gardés dans le répertoire de DELDIR (<code>SET DELDIR=C:\DELETE,512;</code>) : <code>UNDELETE [[unité:]chemin]nomfich [/L] [/S] [/A] [/F]</code> (/L liste, /S sous-répertoires, /A sans question, /F efface définitivement).</td>
+		</tr>
+		<tr>
+			<td><b>UNDISKPC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) extrait tous les fichiers et les répertoires d'une image de disquette ou de disque FAT12/FAT16 : <code>UNDISKPC image.img [destination] [/V]</code> (/V affiche chaque fichier).</td>
+		</tr>
+		<tr>
+			<td><b>UNPACK.PAS</b></td>
+			<td>Cette commande permet d'extraire les fichiers d'une archive PAK d'OS2-Zero (comme UNIPASCL.PAK) : <code>UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]</code> ou <code>UNPACK nomfich /SHOW</code> pour lister le contenu.</td>
+		</tr>
+		<tr>
+			<td><b>UNZIP.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) liste, teste et extrait les archives ZIP : <code>UNZIP [-l|-v|-t] [-d rép] [-o|-n] [-j] [-x motif] [-P mot] archive.ZIP</code> (<code>UNZIP -?</code> : toutes les options) ; méthodes store, shrink, reduce, implode, deflate, Deflate64, DCL Implode, BZIP2, LZMA, IBM TERSE et Zstandard, chiffrement ZipCrypto.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/VIEW.PAS</b></td>
+			<td>VIEW (Référence des commandes, dossier Système OS2-Zero) : visualiseur des documents en ligne .INF et des aides .HLP de l'IPF (table des matières, index, recherche, liens, historique) ; <code>VIEW [unité:chemin]nomfich [sujet]</code> ou <code>VIEW /sujet</code> (livres de SET BOOKSHELF). TOOLS/IPFC.PAS compile les sources IMAGE/VIEW/*.IPF en CMDREF.INF et VIEW.INF.</td>
+		</tr>
+		<tr>
+			<td><b>VMDISK.PAS</b></td>
+			<td>Cette commande permet de copier une disquette dans un fichier image brut : <code>VMDISK A: C:\VMB\DOS.IMG</code> ou <code>VMDISK A: C: \VMB DOS.IMG</code> (360 Ko à 2,88 Mo, format reconnu tout seul).</td>
+		</tr>
+		<tr>
+			<td><b>WC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) compte les lignes, les mots et les octets de fichiers, comme <code>wc</code> d'Unix : <code>WC [-l] [-w] [-c] [-m] [-L] [fichiers...]</code> (jokers, total pour plusieurs fichiers, entrée standard sans fichier).</td>
+		</tr>
+		<tr>
+			<td><b>XCOPY.PAS</b></td>
+			<td>Cette commande permet d'effectuer la copie étendue avec sous-répertoire de fichier(s) vers un nouvel emplacement.</td>
+		</tr>
+		<tr>
+			<td><b>XDFCOPY.PAS</b></td>
+			<td>Cette commande permet de copier une disquette par un fichier image : <code>XDFCOPY A: fichier</code> (disquette vers image), <code>XDFCOPY fichier A:</code> (image vers disquette, vérifiée piste par piste) ou <code>XDFCOPY A: fichier A:</code> (les deux : copie de disquette par une image). Les disquettes XDF de 1,86 Mo d'IBM ne sont pas lisibles (secteurs de 512 octets seulement).</td>
+		</tr>
+	</table>

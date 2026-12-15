@@ -1,0 +1,207 @@
+Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilisent la pile TCP/IP décrite dans [Réseau](Réseau) ; les serveurs du même dossier ont leur page : [Serveurs](Serveurs).
+
+**Sur cette page :**
+
+- [Outils réseau : Client FTP (APPS/FTPCLI.PAS)](#outils-réseau--client-ftp-appsftpclipas)
+- [Outils réseau : Client SSH (APPS/SSHCLI.PAS)](#outils-réseau--client-ssh-appssshclipas)
+- [Outils réseau : Connexion Bureau à distance (APPS/MSTSC.PAS)](#outils-réseau--connexion-bureau-à-distance-appsmstscpas)
+- [Outils réseau : Client GitHub (APPS/GITCLI.PAS)](#outils-réseau--client-github-appsgitclipas)
+- [Outils réseau : Client SVN (APPS/SVNCLI.PAS)](#outils-réseau--client-svn-appssvnclipas)
+- [Outils réseau : Client IRC (APPS/IRCCLI.PAS)](#outils-réseau--client-irc-appsircclipas)
+- [Outils réseau : Client Usenet (APPS/NNTPCLI.PAS)](#outils-réseau--client-usenet-appsnntpclipas)
+- [Outils réseau : Client Gopher (APPS/GOPHERCL.PAS)](#outils-réseau--client-gopher-appsgopherclpas)
+- [Outils réseau : Messagerie Telegram (APPS/TELEGRAM.PAS)](#outils-réseau--messagerie-telegram-appstelegrampas)
+
+## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
+
+
+Le dossier <b>Outils réseau</b> du bureau contient le <b>Client FTP</b> (FTPCLI.EXE), dans le genre de FileZilla : celui de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a>, porté de l'API Win32 vers celle d'OS/2 (PMWIN, PMGPI, DOSCALLS, TCPIP32) et compilé par OS2PC en un seul fichier source. Toutes ses fonctions sont reprises :
+
+<ul>
+	<li><b>FTP</b> : EPSV/PASV, FEAT, UTF-8, MLSD ou LIST (Unix et MS-DOS) ; <b>SFTP v3</b> sur SSH-2 : curve25519-sha256, clés d'hôte ssh-ed25519 et rsa-sha2-512/256 vérifiées, aes128-ctr, hmac-sha2-256, kex strict, mot de passe ou clavier interactif ; clé d'hôte inconnue présentée avec son empreinte SHA-256, puis mémorisée dans <code>knownhosts.txt</code> (commun avec le Client SSH).</li>
+	<li>Barre d'outils, <b>connexion rapide</b> avec historique (<code>recentservers.xml</code>), journal en couleurs, panneaux <b>Site local</b> et <b>Site distant</b> (colonnes triables, sélection multiple, glisser-déposer).</li>
+	<li><b>File d'attente</b> avec progression, onglets <i>Fichiers en attente</i>, <i>Transferts échoués</i> et <i>Transferts réussis</i> ; dossiers envoyés et téléchargés avec tout leur contenu ; transferts dans un fil de travail (<code>DosCreateThread</code>, sémaphore).</li>
+	<li>Menus déroulants et contextuels : envoyer, télécharger, créer un dossier, supprimer, renommer, copier l'URL, <b>droits d'accès</b> (chmod), commande personnalisée, fichiers masqués, fichier existant (remplacer, reprendre, renommer, ignorer).</li>
+	<li><b>Gestionnaire de sites</b> : <code>sitemanager.xml</code> au format de FileZilla 3 (dossiers, protocole, type d'ouverture de session, mot de passe en base64), importation et exportation.</li>
+	<li>Les fichiers de configuration sont dans <code>C:\RESEAU\</code> (ou <code>D:\RESEAU\</code> au démarrage du CD-ROM).</li>
+</ul>
+
+<img width="640" height="480" alt="OS/2-0 : Client FTP, session SFTP, site local D:, transferts réussis" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_FTP_SFTP.png" />
+<img width="640" height="480" alt="OS/2-0 : Client FTP, Gestionnaire de sites (site SFTP)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_FTP_SITES.png" />
+<img width="640" height="480" alt="OS/2-0 : Client FTP, clé d'hôte SSH inconnue et son empreinte SHA-256" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_FTP_HOTE.png" />
+<img width="640" height="480" alt="OS/2-0 : Client FTP, droits d'accès d'un fichier distant (chmod)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_FTP_DROITS.png" />
+<img width="640" height="480" alt="OS/2-0 : Client FTP, session FTP" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_FTP.png" />
+<img width="640" height="480" alt="OS/2-0 : Client FTP, menu contextuel du site distant" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_FTP_MENU.png" />
+
+Écarts avec l'original : <i>Importer</i> et <i>Exporter</i> du Gestionnaire de sites demandent le chemin dans une boîte de saisie (la boîte standard de fichiers n'existe pas encore) ; <i>Ouvrir</i> un fichier local choisit l'application d'après l'extension, comme l'Explorateur OS2-Zero.
+
+## Outils réseau : Client SSH (APPS/SSHCLI.PAS)
+
+
+Le dossier <b>Outils réseau</b> contient aussi le <b>Client SSH</b> (SSHCLI.EXE), dans le genre de MobaXterm : celui de Pasdows 95, porté de Win32 vers Presentation Manager, DOSCALLS et TCPIP32, et compilé par OS2PC en un seul fichier source. Toutes ses fonctions sont reprises :
+
+<ul>
+	<li><b>SSH-2</b> : curve25519-sha256, clés d'hôte ssh-ed25519 et rsa-sha2-512/256 vérifiées (<code>knownhosts.txt</code>, commun avec le Client FTP), aes128-ctr, hmac-sha2-256, kex strict, mot de passe ou clavier interactif ; canal session, pty-req, shell ou exec, maintien de la connexion, code de sortie (« Session terminée (code de sortie 3) »).</li>
+	<li><b>Terminal xterm</b> : couleurs 16, 256 et RVB, région de défilement, écran alternatif (<code>top</code>, <code>vi</code>), UTF-8 affiché en page de codes, graphismes DEC, historique, sélection, copier, coller, changement de taille (window-change).</li>
+	<li>Barre d'outils à grandes icônes, menus Terminal, Sessions, Affichage, Outils, Paramètres, Macros et ?, barre d'état ; <b>onglets des sessions</b> (accueil, jusqu'à 8 sessions, menu contextuel), <b>MultiExec</b> (la frappe va à toutes les sessions), reconnexion.</li>
+	<li>Panneau de gauche : <b>connexion rapide</b> (<code>utilisateur@serveur:port</code>) et quatre onglets : <b>Sessions</b> (arbre à dossiers, <code>sessions.xml</code>, mot de passe facultatif en base64), <b>Outils</b> (programmes d'OS/2-0 : Invite de commandes, Gestionnaire des tâches, Gestionnaire de périphériques, Explorateur OS2-Zero, Bloc-notes, Calculatrice, Client FTP, Navigateur Web ; table ASCII, générateur de mots de passe), <b>Macros</b> (enregistrement des frappes, <code>macros.xml</code>) et <b>SFTP</b> (navigateur de la session active : télécharger, envoyer, créer, renommer, supprimer).</li>
+	<li>Une tâche par session (<code>DosCreateThread</code>) qui attend le réseau par <b>select</b> ; un contexte SSH par tâche, échangé sous un sémaphore d'exclusion. Pour cela, <b>TCPIP32.DLL</b> exporte maintenant <code>select</code> (ordinal 12, select d'OS/2 : tableau de sockets, délai en millisecondes) et <code>bsdselect</code> (ordinal 32, select de BSD : <code>fd_set</code> et <code>timeval</code>).</li>
+	<li>Les fichiers <code>sessions.xml</code>, <code>macros.xml</code>, <code>settings.xml</code> et <code>knownhosts.txt</code> sont dans <code>C:\RESEAU\</code> (ou <code>D:\RESEAU\</code> si C: est en lecture seule).</li>
+</ul>
+
+<img width="640" height="480" alt="OS/2-0 : Client SSH, session vers un serveur Linux : ls, couleurs 16, 256 et RVB, UTF-8, graphismes DEC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SSH.png" />
+<img width="640" height="480" alt="OS/2-0 : Client SSH, top dans l'écran alternatif" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SSH_TOP.png" />
+<img width="640" height="480" alt="OS/2-0 : Client SSH, onglet SFTP du panneau de gauche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SSH_SFTP.png" />
+<img width="640" height="480" alt="OS/2-0 : Client SSH, nouvelle session" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SSH_SESSION.png" />
+<img width="640" height="480" alt="OS/2-0 : Client SSH, clé d'hôte inconnue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SSH_CLE_HOTE.png" />
+<img width="640" height="480" alt="OS/2-0 : Client SSH, onglet Outils" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SSH_OUTILS.png" />
+
+## Outils réseau : Connexion Bureau à distance (APPS/MSTSC.PAS)
+
+
+Le dossier <b>Outils réseau</b> contient aussi la <b>Connexion Bureau à distance</b> (MSTSC.EXE, icône d'un écran distant relié à un ordinateur) : le client <b>RDP</b> (Remote Desktop Protocol) de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a>, porté de Win32 vers Presentation Manager, DOSCALLS et TCPIP32, avec l'apparence d'OS/2 Warp 3, et compilé par OS2PC en un seul fichier source. Il ouvre une session sur <b>Windows Server 2008 à 2022</b> (dont Windows Server 2019), Windows 7 à 11, xrdp ou FreeRDP.
+
+<ul>
+	<li><b>Boîte de connexion</b> grise de PM (contrôles natifs) : <b>ordinateur</b> (nom ou adresse, <i>serveur:port</i> si le port n'est pas 3389), <b>nom d'utilisateur</b> (<i>DOMAINE\nom</i> ou <i>nom</i>), <b>mot de passe</b> (masqué), <b>domaine</b> et <b>taille de l'écran</b> (liste déroulante : 640 x 480, 800 x 600, 1024 x 768 ou plein écran) ; menus Connexion et Aide ; Tab et Maj+Tab, Entrée = Connexion, Échap = Quitter. Le dernier ordinateur, l'utilisateur de chaque serveur, le domaine et la taille sont gardés dans OS2.INI (application <code>PM_RemoteDesktop</code>) ; le mot de passe n'est jamais enregistré.</li>
+	<li><b>Sécurité</b> : <b>TLS 1.2</b> (ECDHE x25519, AES-128-GCM, SHA-256) et l'authentification au niveau du réseau (<b>NLA</b>) de Windows Server 2019 : <b>CredSSP</b> version 6, NTLMv2 avec signature et scellement RC4, clé publique du serveur liée par SHA-256 avec un nonce, TSCredentials.</li>
+	<li><b>Connexion</b> : X.224 (négociation de la sécurité), MCS et GCC, Erect Domain, Attach User, Channel Join, Client Info (ouverture de session automatique), licences, Demand Active / Confirm Active, Synchronize, Control, Font List ; messages d'erreur du serveur en français (mauvais mot de passe, compte désactivé…).</li>
+	<li><b>Affichage</b> : mises à jour par le chemin rapide (fast-path, fragments réassemblés) ou classiques, bitmaps non compressés ou compressés en RLE entrelacé (8, 15, 16 et 24 bits), palette ; l'écran distant est gardé dans une image de 24 bits dessinée par <code>GpiDrawBits</code> dans une fenêtre de PM avec barres de défilement, ou en <b>plein écran</b> sans cadre (Ctrl+Alt+Pause ou Ctrl+Alt+Entrée).</li>
+	<li><b>Entrées</b> : clavier par codes de balayage, souris (trois boutons) et <b>molette</b> par le chemin rapide ; menu <b>Session</b> : Envoyer Ctrl+Alt+Suppr (aussi Ctrl+Alt+Fin), Plein écran, Déconnecter (avec confirmation, retour à la boîte de connexion).</li>
+	<li>La réception tourne dans une tâche (<code>DosCreateThread</code>) qui attend le réseau par <code>select</code> et parle à la fenêtre par <code>WinPostMsg</code> ; l'image de l'écran et les envois sont protégés par des sémaphores d'exclusion (<code>DosRequestMutexSem</code>).</li>
+	<li><b>Molette de la souris</b> : ce travail l'a ajoutée à OS/2-0. Le noyau reconnaît la souris PS/2 IntelliMouse (paquets de 4 octets, message « Souris PS/2 a molette (IntelliMouse). » au démarrage), MOUCALLS.DLL produit les événements de molette ($0100 vers le haut, $0200 vers le bas, si le masque des événements les demande) et PMWIN.DLL envoie <code>WM_VSCROLL</code> (SB_LINEUP, SB_LINEDOWN) à la fenêtre sous le pointeur : les listes, les dossiers et les programmes avec une barre de défilement défilent à la molette (pas le bureau).</li>
+</ul>
+
+Essayé avec le serveur <b>FreeRDP</b> (shadow, NLA et NTLMv2 obligatoires, 800 x 600) et <b>xrdp</b> (TLS seul) : ouverture de session, affichage, frappe dans un terminal, souris, sélection et collage, molette, défilement, plein écran, mauvais mot de passe, déconnexion. Avec QEMU (<code>-nic user,model=e1000</code>), le serveur de l'hôte est <b>10.0.2.2</b>.
+
+<img width="640" height="480" alt="OS/2-0 : Connexion Bureau à distance, boîte de connexion" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_DISTANCE.png" />
+<img width="640" height="480" alt="OS/2-0 : Connexion Bureau à distance, session de 800 x 600 dans une fenêtre (serveur FreeRDP avec NLA)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_DISTANCE_SESSION.png" />
+<img width="640" height="480" alt="OS/2-0 : Connexion Bureau à distance en plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_DISTANCE_PLEIN_ECRAN.png" />
+
+## Outils réseau : Client GitHub (APPS/GITCLI.PAS)
+
+
+Les dossiers <b>Outils réseau</b> et <b>Developer Kit</b> contiennent aussi le <b>Client GitHub</b> (deux objets, le même programme GITCLI.EXE, icône du disque noir de GitHub et d'un graphe de branches), dans le genre de GitHub Desktop : celui de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a>, porté de Win32 vers Presentation Manager, DOSCALLS, TCPIP32 et TLS32 en un seul fichier source compilé par OS2PC (aucune API d'OS/2 n'a manqué).
+
+<ul>
+	<li><b>Git en Pascal</b> : SHA-1, zlib (inflate et deflate), objets libres, <b>packs</b> et index v2, deltas OFS_DELTA et REF_DELTA, index DIRC, .gitignore, statut, <b>fusion à trois voies</b> avec conflits (marqueurs, MERGE_HEAD) et résolution, différences.</li>
+	<li><b>Réseau</b> : protocole intelligent en <b>http://</b>, <b>https://</b> (TLS32) et <b>git://</b> : <b>cloner</b>, récupérer, <b>tirer</b>, <b>pousser</b>, publier ; API de GitHub.com avec un jeton (liste des dépôts, publication) ; WININET n'existant pas sous OS/2, un client HTTP/1.1 sur TCPIP32 (Content-Length, « chunked », redirections) ; proxy des Options ou de <code>SET HTTP_PROXY</code> (tunnel CONNECT).</li>
+	<li><b>Fenêtre</b> : onglets <b>Modifications</b> (cases à cocher, résumé, description, Valider) et <b>Historique</b>, différences en couleurs, branches (nouvelle, renommer, supprimer, extraire une branche distante), liste des dépôts, boîtes Cloner, Options (jeton, identité, proxy), paramètres du dépôt et « Parcourir » (au lieu de SHBrowseForFolder) ; menus et menus contextuels de PM, contrôles natifs (MLE pour la description) ; fil réseau DosCreateThread ; Explorateur, Invite de commandes et Navigateur Web lancés par DosExecPgm ; réglages dans C:\RESEAU\GITCLI.INI (D:\RESEAU quand C: est en lecture seule).</li>
+	<li><b>Corrigé</b> par rapport à Pasdows : le compteur d'avance et de retard (un retard de trop dans un long historique), la touche Tab de la fenêtre principale, le clavier qui ne revenait pas après la fermeture d'une boîte.</li>
+	<li><b>Paramètres</b> : <code>GITCLI chemin</code>, <code>/CLONE:url /DIR:chemin</code>, <code>/TEST [/URL:url]... [/RO:url]...</code> : 23 essais (SHA-1, zlib, objets, packs et deltas, statut, diff, historique, branches, fusion et conflit, puis clonage, validation, push et pull sur des serveurs git://, http:// et https://, et clonages de dépôts publics de GitHub.com) ; <code>/INDEX:pack /DIR:chemin</code> indexe un pack reçu dans un dépôt neuf et mesure le temps sur COM1.</li>
+	<li><b>Gros dépôts</b> : le noyau d'OS/2-0 ne préempte pas un programme de PM ; pendant un clonage, le fil réseau calculait donc sans rendre la main, et tout le système (pointeur de la souris compris) restait figé pendant la reconstitution des gros fichiers. Cloner OS2-0 lui-même montre bien le problème : 193 versions des images ISO de 26 à 48 Mo, plus de 5 Go à reconstituer et à hacher. Le fil cède maintenant le processeur toutes les 30 ms (DosSleep(0)) dans les longs calculs (inflate, deltas, SHA-1, lectures et écritures). La compression SHA-1 est en assembleur 386 déroulé : elle prenait la moitié du temps. Les objets reconstitués de 2 Mo au plus restent en mémoire (8 Mo en tout) pour les chaînes de deltas : un README.md de 50 versions n'est plus reconstitué depuis la racine de sa chaîne pour chaque version. La barre d'état avance à chaque gros objet. Le Client SVN cède aussi le processeur (MD5, svndiff, fichiers).</li>
+	<li><b>OS2PC</b> : en écrivant ce SHA-1 en assembleur, des instructions disparaissaient du binaire sans message. Le lexeur lisait <code>6ED9EBA1h</code> comme le réel 6E9 suivi de <code>D9EBA1h</code>, et <code>08F1BBCDCh</code> comme 8 suivi d'un identificateur. Dans les blocs asm des programmes, <code>db</code>, <code>dw</code>, <code>bswap</code>, <code>jecxz</code>, <code>cli</code> et <code>sti</code> n'étaient pas assemblés. Les constantes hexadécimales à suffixe h sont maintenant lues comme telles pour toutes les cibles, et les blocs asm passent par l'assembleur du noyau (instructions système, <code>db/dw/dd</code>, <code>bswap</code>, <code>jecxz</code>). Une instruction qui ne produit aucun octet est maintenant une erreur de compilation, avec son numéro de ligne. Les PUSH, POP et MOV de registres de segment, sans objet en modèle plat, sont ignorés expressément. Effets sur les binaires : RDTSC (<code>db 0Fh, 31h</code>) est maintenant réellement exécuté dans TLS32.DLL, FTPCLI et MSTSC, au lieu de rendre le contenu d'EAX (une meilleure source d'aléa pour TLS). Do16CLI et Do16STI de PMMERGE.DLL masquent et autorisent vraiment les interruptions. DOSKEY garde son code résident DOS (INT 21h) pour Turbo Pascal seulement : sous OS/2-0, <code>DOSKEY</code> explique que ce mode n'existe pas et <code>DOSKEY /SHELL</code> lance l'interpréteur. Les autres binaires sont identiques octet pour octet, noyau compris.</li>
+</ul>
+
+<img width="800" height="600" alt="OS/2-0 : Client GitHub, modifications et différences" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_GITHUB.png" />
+<img width="800" height="600" alt="OS/2-0 : Client GitHub, historique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_GITHUB_HISTORIQUE.png" />
+<img width="800" height="600" alt="OS/2-0 : Client GitHub, branches" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_GITHUB_BRANCHES.png" />
+<img width="800" height="600" alt="OS/2-0 : Client GitHub, cloner un dépôt" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_GITHUB_CLONER.png" />
+
+## Outils réseau : Client SVN (APPS/SVNCLI.PAS)
+
+
+Les dossiers <b>Outils réseau</b> et <b>Developer Kit</b> contiennent aussi le <b>Client SVN</b> (deux objets, le même programme SVNCLI.EXE, icône d'un dossier de copie de travail et des branches d'un dépôt) : le client <b>Subversion</b> de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a>, dans le genre du Client GitHub, porté de Win32 vers Presentation Manager, DOSCALLS, TCPIP32 et TLS32 en un seul fichier source compilé par OS2PC (aucune API d'OS/2 n'a manqué).
+
+<ul>
+	<li><b>Copie de travail</b> (.pasvn) : statut, <b>extraction</b>, <b>mise à jour</b> avec fusion à trois voies (conflits <i>.mine</i> et <i>.rN</i>, résolution), <b>validation</b> (ajouts, dossiers, suppressions, <b>svn:ignore</b>), annulation, <b>branches</b> (création, changement, retour), <b>historique</b> et <b>différences</b> en couleurs lues sur le serveur.</li>
+	<li><b>Protocoles</b> : <b>svn://</b> (ra_svn, ANONYMOUS et CRAM-MD5, svndiff0) et WebDAV / HTTP v2 de mod_dav_svn en <b>http://</b> et <b>https://</b> : WININET n'existant pas sous OS/2, un client HTTP/1.1 sur TCPIP32 (connexion gardée, corps « chunked », réponses 100) et TLS32 pour https ; proxy des Options ou de <code>HTTP_PROXY</code> (tunnel CONNECT).</li>
+	<li><b>Pour OS/2</b> : fenêtre de PM aux menus, onglets et boîtes de l'original (contrôles PM, MLE pour la description), fil réseau DosCreateThread avec verrou DosCreateMutexSem, réglages dans OS2.INI au lieu de SVNCLI.INI, boîte « Choisir un dossier » (lecteurs et sous-dossiers) au lieu de SHBrowseForFolder, DosExecPgm au lieu de ShellExecute.</li>
+	<li><b>Paramètres</b> : <code>SVNCLI dossier</code> ouvre une copie de travail, <code>SVNCLI url dossier</code> en extrait une, <code>/CHECKOUT url dossier</code> extrait sans fenêtre, <code>/USER:</code> et <code>/PASS:</code>, <code>/TEST [urls]</code> : 45 essais (MD5, HMAC-MD5, svndiff, différences, fusions, protocoles, puis extraction, validation, fusion, conflit, annulation, suppression, historique et branches sur un serveur svn://, http:// et https://).</li>
+</ul>
+
+<img width="640" height="480" alt="OS/2-0 : Client SVN, copie de travail" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SVN.png" />
+<img width="640" height="480" alt="OS/2-0 : Client SVN, historique et différences" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SVN_HISTORIQUE.png" />
+<img width="640" height="480" alt="OS/2-0 : Client SVN, extraire une copie de travail" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLIENT_SVN_EXTRAIRE.png" />
+
+## Outils réseau : Client IRC (APPS/IRCCLI.PAS)
+
+
+Le dossier <b>Outils réseau</b> contient le <b>Client IRC</b> (IRCCLI.EXE, icône d'une bulle blanche portant le <b>#</b> d'un canal et d'une bulle jaune de réponse) : un client <b>Internet Relay Chat</b> complet, écrit pour OS2-Zero en un seul fichier source compilé par OS2PC, avec l'apparence d'OS/2 Warp (menus déroulants à mnémoniques, barre d'outils à icônes dessinées, boîtes de dialogue grises) et les seules API d'OS/2 : PMWIN, PMGPI, PMMERGE, DOSCALLS, TCPIP32 et TLS32.
+
+<ul>
+	<li><b>Protocole</b> (RFC 1459, RFC 2812 et IRCv3 courant) : connexion TCP (port 6667) ou chiffrée par <b>TLS</b> (port 6697, TLS 1.3 ou 1.2 par TLS32.DLL), mot de passe du serveur (PASS), capacités <b>CAP LS 302</b> (multi-prefix, away-notify, sasl), authentification <b>SASL PLAIN</b>, pseudo de rechange (433), ISUPPORT (PREFIX, CHANTYPES, NETWORK, CASEMAPPING), canaux rejoints automatiquement, PING/PONG et mesure de la latence, reconnexion automatique avec retour dans les canaux, contrôle du débit des envois (anti-inondation), CTCP (ACTION, VERSION, PING, TIME, CLIENTINFO...), textes en UTF-8 ou Latin-1 convertis vers la page de codes 850.</li>
+	<li><b>Fenêtre</b> : barre de menus Fichier, Édition, Affichage, Canal, Utilisateur, Options, Fenêtre, Aide ; onglets (état du serveur, canaux, conversations privées, liste des canaux, aide) colorés selon l'activité (message, mention de votre pseudo) ; ligne du sujet et des modes ; zone des messages dessinée par GPI avec horodatage, couleur de chaque pseudo, retrait des lignes suivantes d'un long message, <b>couleurs et mise en forme de mIRC</b> (gras, 16 couleurs, inverse, souligné) ; liste des utilisateurs triée par rang (~ &amp; @ % +) avec menu contextuel (Whois, opérateur, parole, expulser, bannir, ignorer, CTCP) ; barre d'état (pseudo et modes, serveur et chiffrement, latence, nombre d'utilisateurs).</li>
+	<li><b>Saisie</b> : historique, complétion des pseudos, des canaux et des commandes par Tab, Alt+1 à Alt+9 pour changer de fenêtre, Pg.Préc / Pg.Suiv ; sélection de lignes à la souris copiées dans le presse-papiers ; double clic sur une adresse http(s):// (Navigateur Web) ou sur un #canal (rejoindre).</li>
+	<li><b>Commandes</b> : /join /part /msg /query /me /notice /nick /topic /kick /ban /op /voice /mode /whois /who /away /list /names /invite /ctcp /ignore /raw /server /quit /help et une trentaine d'autres (fenêtre d'aide par /help).</li>
+	<li><b>Boîte Connexion</b> : réseaux favoris (Libera.Chat, OFTC, EFnet, IRCnet, Undernet, DALnet, QuakeNet, Rizon, Snoonet ou serveur personnalisé), pseudo et pseudo de rechange, compte SASL ; réglages dans OS2.INI ; les mots de passe ne sont jamais enregistrés. Journaux (si l'option est cochée) dans C:\RESEAU\IRC\.</li>
+	<li><b>Pour OS2-Zero</b> : un fil réseau (DosCreateThread) et deux files d'octets protégées par un sémaphore (DosCreateMutexSem) ; l'interface n'attend jamais le réseau. TLS32.DLL a reçu un septième point d'entrée, <b>TLSPENDING</b>, qui indique les enregistrements TLS déjà reçus que <code>select()</code> ne voit plus sur la socket.</li>
+</ul>
+
+Essais dans QEMU contre un serveur IRC d'essai : connexion en clair et en TLS 1.3 avec SASL, accueil et MOTD, canal avec ses robots (couleurs, /me, adresses, long message), envoi d'un message et réponse, liste des canaux, menus et boîtes.
+
+<img width="640" height="480" alt="OS2-Zero : dossier Outils réseau avec le Client IRC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/IRCCLI0.png" />
+<img width="640" height="480" alt="OS2-Zero : Client IRC, boîte Connexion à un serveur IRC" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/IRCCLI1.png" />
+<img width="640" height="480" alt="OS2-Zero : Client IRC, canal #os2zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/IRCCLI2.png" />
+<img width="640" height="480" alt="OS2-Zero : Client IRC, liste des canaux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/IRCCLI3.png" />
+
+## Outils réseau : Client Usenet (APPS/NNTPCLI.PAS)
+
+
+Le dossier <b>Outils réseau</b> contient aussi le <b>Client Usenet</b> (NNTPCLI.EXE, icône d'un journal plié devant le globe du réseau) : un lecteur de <b>nouvelles Usenet</b> complet, écrit pour OS2-Zero en un seul fichier source compilé par OS2PC, avec l'apparence d'OS/2 Warp (menus déroulants à mnémoniques, barre d'outils à icônes dessinées, volets à barre de titre, boîtes de dialogue grises) et les seules API d'OS/2 : PMWIN, PMGPI, PMMERGE, DOSCALLS, TCPIP32 et TLS32.
+
+<ul>
+	<li><b>Protocole</b> (NNTP, RFC 3977) : connexion TCP (port 119) ou chiffrée par <b>TLS</b> (port 563, TLS 1.3 ou 1.2 par TLS32.DLL), CAPABILITIES, MODE READER, <b>AUTHINFO USER/PASS</b> (aussi quand le serveur la demande en cours de route, code 480), LIST ACTIVE et LIST NEWSGROUPS (descriptions), GROUP, <b>OVER</b> (ou XOVER pour les serveurs anciens), ARTICLE par numéro ou par Message-ID, POST, DATE ; une commande à la fois dans une file ; reconnexion automatique à la commande suivante quand le serveur a fermé une connexion inactive, avec reprise du groupe ouvert.</li>
+	<li><b>Fenêtre à trois volets</b> : à gauche les <b>groupes abonnés</b> et leur nombre d'articles non lus ; à droite la <b>liste des articles</b> (marque des non lus, sujet en <b>fils de discussion</b> avec retrait, auteur, date, lignes ; tri par un clic sur l'en-tête d'une colonne) et, dessous, l'<b>article</b> (en-têtes principaux ou tous les en-têtes, texte replié à la largeur du volet, citations <code>&gt; &gt;&gt; &gt;&gt;&gt;</code> en couleur, signature en gris, adresses soulignées). Les séparateurs se déplacent à la souris ; barre d'état (serveur et chiffrement, articles et non lus, activité).</li>
+	<li><b>Lecture</b> : MIME (text/plain, format=flowed, quoted-printable, base64, multipart/mixed et alternative, HTML ramené à du texte), jeux de caractères UTF-8, ISO-8859-1/15 et Windows-1252 convertis vers la page de codes 850, en-têtes encodés (RFC 2047) ; <b>pièces jointes</b> MIME et <b>uuencode</b> enregistrées dans C:\RESEAU\NEWS\PJ\ ; double clic sur une adresse http(s):// (Navigateur Web) ou sur un &lt;Message-ID&gt; (l'article cité) ; source de l'article ; copier, rechercher, enregistrer.</li>
+	<li><b>Navigation au clavier</b> : N ou Espace (non lu suivant, d'un groupe à l'autre), P, T (fil suivant), M (lu / non lu), K (fil lu), C (groupe lu), R (répondre), Ctrl+N, F5, Tab entre les volets ; marques de lecture gardées par serveur en plages au format des fichiers <b>.newsrc</b> (C:\RESEAU\NEWS\serveur.RC).</li>
+	<li><b>Abonnements</b> : la liste de tous les groupes du serveur (des dizaines de milliers chez les grands serveurs) dessinée par le programme, filtre par partie du nom ou motif (<code>comp.os.*</code>), descriptions, groupes modérés, case à cocher par groupe.</li>
+	<li><b>Rédaction</b> : nouvel article ou <b>réponse</b> avec texte cité et References, dans un éditeur de texte maison (retour à la ligne automatique à 72 colonnes, citations en couleur, coller, Ctrl+U pour enlever une citation) ; signature ; envoi en UTF-8 8 bits, sujet et nom encodés selon la RFC 2047 ; un article refusé est gardé comme brouillon ; <b>annulation</b> de son propre article (Control: cancel). Identité (nom, adresse, organisation, fuseau horaire, signature) et préférences dans OS2.INI ; le mot de passe n'est jamais enregistré.</li>
+	<li><b>Serveurs proposés</b> : Eternal September, Gmane, Solani, serveur local ou personnalisé.</li>
+</ul>
+
+Essais dans QEMU contre un serveur NNTP d'essai : connexion en clair et en TLS 1.3, compte demandé par le serveur (480, AUTHINFO USER/PASS), liste des groupes et abonnements, vue d'ensemble d'un groupe en fils, articles en quoted-printable, base64, multipart avec pièce jointe et uuencode, réponse citée envoyée par POST et relue dans le groupe.
+
+<img width="640" height="480" alt="OS2-Zero : dossier Outils réseau avec le Client Usenet" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NNTPCLI0.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Usenet, abonnements aux groupes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NNTPCLI1.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Usenet, articles en fils de discussion" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NNTPCLI2.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Usenet, rédaction d'une réponse" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NNTPCLI3.png" />
+
+## Outils réseau : Client Gopher (APPS/GOPHERCL.PAS)
+
+
+Le dossier <b>Outils réseau</b> contient aussi le <b>Client Gopher</b> (GOPHERCL.EXE, icône d'un menu Gopher devant le globe du réseau) : un navigateur de l'<b>espace Gopher</b>, le système de documents en réseau né en 1991 à l'Université du Minnesota et toujours vivant (Floodgap, SDF, Quux...). Il est écrit pour OS2-Zero en un seul fichier source compilé par OS2PC, avec l'apparence d'OS/2 Warp (menus déroulants à mnémoniques, barre d'outils à icônes dessinées, barre d'adresse, barre d'état, boîtes de dialogue grises) et les seules API d'OS/2 : PMWIN, PMGPI, PMMERGE, DOSCALLS et TCPIP32.
+
+<ul>
+	<li><b>Protocole</b> (Gopher, RFC 1436 ; adresses <code>gopher://hôte:port/Tsélecteur</code>, RFC 4266) : une connexion TCP par requête (port 70 par défaut), sélecteur suivi de CR LF (pour une recherche : sélecteur, tabulation et mots cherchés), réception jusqu'à la fermeture ; fin de menu et de texte par un point seul, points doublés retirés. Toute la connexion (résolution du nom, connexion, envoi, réception) vit dans une <b>tâche séparée</b> (DosCreateThread) qui passe les octets à l'interface par une file protégée par un sémaphore : la fenêtre n'est jamais bloquée et le document s'affiche au fil de l'arrivée ; bouton Arrêter.</li>
+	<li><b>Menus</b> dessinés dans la fenêtre avec une <b>icône par type d'élément</b> : dossier (1), feuille (0), loupe (7 recherche), globe (h page Web), terminal (8 et T Telnet), image (g, I, p), son (s), disquette (9, 5 et autres binaires), cercle rouge (3 erreur) ; lignes d'information (i) en noir. Un clic ouvre le lien ; Haut, Bas, Page précédente et suivante, Entrée au clavier ; la barre d'état montre l'adresse du lien sous le pointeur.</li>
+	<li><b>Documents texte</b> avec défilement et retour à la ligne automatique ; <b>UTF-8</b> ou <b>Latin-1</b> détecté automatiquement (ou choisi dans Affichage) et converti vers la page de codes 850 ; recherche dans la page, copie de la page ou d'une adresse dans le presse-papiers, enregistrement de la page.</li>
+	<li><b>Recherches</b> (type 7) : boîte de saisie des mots cherchés ; les résultats sont un menu comme les autres.</li>
+	<li><b>Téléchargements</b> : fichiers binaires, images, sons et documents enregistrés par défaut dans C:\RESEAU\GOPHER\ (boîte d'enregistrement ; phase de la connexion et taille reçue dans la barre d'état) ; les liens <code>h</code> vers une adresse http:// ou https:// s'ouvrent dans le <b>Navigateur Web</b> d'OS2-Zero.</li>
+	<li><b>Navigation</b> : Précédent et Suivant (Alt+Gauche, Alt+Droite), Haut (menu parent), Accueil, Actualiser (F5), historique de 64 pages qui garde la position de lecture (Ctrl+H, page about:historique), <b>signets</b> gardés dans OS2.INI (Ctrl+D pour ajouter, Ctrl+B ou menu Signets, page about:signets ; Floodgap, Veronica-2, Gopherpedia, Quux.org et SDF au départ), page d'accueil réglable, aide (F1).</li>
+	<li><b>Erreurs</b> présentées en page : sélecteur introuvable (élément de type 3), serveur qui ne répond pas, serveur introuvable (nom inconnu), avec des liens vers la page d'accueil, les signets et l'aide.</li>
+</ul>
+
+Essais dans QEMU contre un serveur Gopher d'essai (menus en UTF-8, document texte avec point doublé, texte en Latin-1, recherche de type 7, logithèque) : navigation par clic et au clavier, Précédent, recherche « gopher », téléchargement d'un fichier binaire de 293 Ko dans C:\RESEAU\GOPHER\, ajout d'un signet, pages des signets et de l'historique, sélecteur introuvable et port fermé.
+
+<img width="640" height="480" alt="OS2-Zero : dossier Outils réseau avec le Client Gopher" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER0.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Gopher, menu d'un serveur Gopher" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER1.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Gopher, document texte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER2.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Gopher, résultats d'une recherche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER3.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Gopher, logithèque (fichiers à télécharger)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GOPHER4.png" />
+
+## Outils réseau : Messagerie Telegram (APPS/TELEGRAM.PAS)
+
+
+Le dossier <b>Outils réseau</b> contient la <b>Messagerie Telegram</b> (TELEGRAM.EXE, icône d'une bulle de conversation et d'un avion en papier) : un client <b>Telegram</b> qui se connecte à un <b>vrai compte</b> en parlant directement aux serveurs de Telegram, comme les applications officielles, avec menus déroulants et boîtes grises d'OS/2.
+
+<ul>
+	<li><b>Compte</b> : Telegram n'accepte que les programmes enregistrés. Chaque utilisateur crée sa propre application (gratuite) sur <code>https://my.telegram.org</code> (API development tools) et entre <b>api_id</b> et <b>api_hash</b> dans <b>Options → Paramètres de connexion</b> ; ils restent sur le poste (OS2.INI, application PM_Telegram), jamais dans le source. <b>Aide → Obtenir un api_id</b> donne la marche à suivre.</li>
+	<li><b>Connexion</b> (Fichier → Connexion) : numéro de téléphone, code envoyé par Telegram (dans l'application des autres appareils ou par SMS), puis, si le compte en a un, mot de passe de la <b>validation en deux étapes</b> (SRP : PBKDF2-SHA512 à 100 000 tours, calcul modulaire de 2048 bits). La session chiffrée est gardée dans <code>C:\TELEGRAM\SESSION.DAT</code> ; Déconnexion du compte l'efface.</li>
+	<li><b>Protocole MTProto 2.0</b> écrit en Pascal : SHA-1, SHA-256, SHA-512, HMAC, PBKDF2, AES-256 en mode IGE, RSA, Diffie-Hellman (multiplication de Montgomery en assembleur 386) pour créer la clé d'autorisation ; messages chiffrés, conteneurs, acquittements, sel du serveur, changements de centre de données (*_MIGRATE_X). Le schéma TL de la couche 237 est écrit dans le source par l'outil hôte <code>TOOLS/MKTL.PY</code> ; un décodeur générique lit chaque réponse en un arbre.</li>
+	<li><b>Transports</b> : TCP (format « intermediate », port 443) ou HTTPS (POST <code>/apiw1</code> vers les serveurs web.telegram.org, par TLS32.DLL), avec un mandataire HTTP facultatif ; en mode automatique, TCP puis HTTPS. La tâche réseau tourne à part : la fenêtre n'est jamais bloquée.</li>
+	<li><b>Conversations</b> : liste des conversations (personnes, groupes, canaux) à gauche, bulles des messages à droite (les miens à droite), ligne de saisie et bouton Envoyer ; nouveaux messages relevés toutes les 3 secondes (son à l'arrivée), messages plus anciens, recherche d'une conversation, marquer comme lue, enregistrer la conversation ; photos reçues dans une visionneuse ; envoi d'une image JPEG ou BMP.</li>
+	<li><b>La caméra</b> (CAMERA.DLL, menu Caméra) : aperçu en direct, <b>photo</b> (encodeur JPEG de base 4:2:0 écrit dans le programme) envoyée dans la conversation, <b>message vidéo</b> de 10 secondes au plus (H.264 du profil de base en macroblocs I_PCM, 8 images par seconde, dans un fichier MP4) et <b>message vidéo rond</b> (240 × 240) comme dans les applications de Telegram ; voyant REC et secondes pendant l'enregistrement. Clavier de la fenêtre de la caméra : P photo, V vidéo, R vidéo ronde, Échap.</li>
+	<li><b>Journal du protocole</b> (Options) : étapes de la connexion, transport, mandataire, décalage de l'heure du serveur, erreurs de Telegram.</li>
+	<li><b>Limites</b> : pas d'appels vidéo en direct (le protocole VoIP de Telegram demande des codecs et un transport temps réel hors de portée d'une machine 640 × 480 en 16 couleurs) ; la caméra sert aux photos et aux messages vidéo. Pas de « conversations secrètes » (chiffrées de bout en bout), pas d'autocollants animés.</li>
+	<li><code>TELEGRAM /TEST [mandataire]</code> écrit sur COM1 les essais du JPEG, du MP4, du calcul SRP et, avec un mandataire, une connexion à un centre de données (clé d'autorisation, help.getNearestDc, auth.sendCode).</li>
+</ul>
+
+Essais dans QEMU (carte e1000, caméra USB émulée) : la clé d'autorisation est créée avec un vrai centre de données de Telegram (DC2, par HTTPS à travers un mandataire), l'heure du serveur est lue et la boîte du numéro de téléphone s'ouvre ; un api_id inventé est refusé par Telegram (API_ID_INVALID) ; les photos JPEG et les vidéos MP4 produites par le programme ont été vérifiées par des décodeurs indépendants ; le calcul SRP donne le même résultat qu'une mise en œuvre de référence. La connexion à un compte réel demande l'api_id de l'utilisateur.
+
+<img width="640" height="480" alt="OS2-Zero : dossier Outils réseau avec la Messagerie Telegram et TCP/IP" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM0.png" />
+<img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, fenêtre principale" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM1.png" />
+<img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, Paramètres de connexion" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM2.png" />
+<img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, connexion : numéro de téléphone" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM3.png" />
+<img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, journal du protocole" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM4.png" />
+<img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, caméra : enregistrement d'un message vidéo rond" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM5.png" />
+<img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, Aide : obtenir un api_id" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM6.png" />

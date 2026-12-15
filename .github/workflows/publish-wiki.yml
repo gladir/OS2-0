@@ -1,0 +1,48 @@
+# Publication du wiki d'OS2-Zero
+#
+# Chaque fois que le dossier WIKI (ou ce fichier) change sur la branche main,
+# son contenu est recopie dans le wiki du depot (gladir/OS2-0.wiki.git), qui
+# s'affiche dans l'onglet Wiki de GitHub. On peut aussi lancer la publication
+# a la main (onglet Actions, « Publish Wiki », « Run workflow »).
+#
+# Le wiki doit avoir ete cree une fois a la main (onglet Wiki, « Create the
+# first page ») : c'est ce qui cree le depot .wiki.git dans lequel l'action
+# pousse ensuite les pages.
+#
+# Les pages de WIKI/ sont ecrites pour le wiki : liens entre pages sans .md,
+# images par adresse absolue (raw.githubusercontent.com). Le pretraitement de
+# l'action (preprocess) est donc coupe : il reecrirait tout le Markdown et
+# changerait le HTML des pages (entites &lt; &gt; dans les <code>).
+
+name: Publish Wiki
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'WIKI/**'
+      - '.github/workflows/publish-wiki.yml'
+
+  workflow_dispatch:
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Publish Wiki
+        uses: Andrew-Chen-Wang/github-wiki-action@v5
+        with:
+          path: WIKI
+          preprocess: false

@@ -1,0 +1,253 @@
+Le dossier **Productivité** du bureau regroupe les applications de bureautique et de gestion. L'Explorateur OS2-Zero, la Calculatrice, Paint, WorDium, Excelsior et Outlink, rangés eux aussi dans ce dossier, sont décrits dans [Applications principales](Applications-principales).
+
+**Sur cette page :**
+
+- [Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)](#productivité--maximilien-crm-sample-accounting-acrodoc-news-master-et-presentpoint-apps)
+- [Bloc-notes (APPS/NOTEPAD.PAS)](#bloc-notes-appsnotepadpas)
+- [Traducteur de langue (APPS/TRANSLAT.PAS) : ARGOS-TRANSLATE pour le Presentation Manager](#traducteur-de-langue-appstranslatpas--argos-translate-pour-le-presentation-manager)
+- [CorailDRAW (APPS/CORELDRW.PAS) : dessin vectoriel de CloneDRAW pour le Presentation Manager](#coraildraw-appscoreldrwpas--dessin-vectoriel-de-clonedraw-pour-le-presentation-manager)
+- [PhotoEditor (APPS/PSP.PAS) : retouche d'images de CloneDRAW pour le Presentation Manager](#photoeditor-appspsppas--retouche-dimages-de-clonedraw-pour-le-presentation-manager)
+- [Horloge (HORLOGE.PAS)](#horloge-horlogepas)
+- [Calendrier (CALENDAR.PAS)](#calendrier-calendarpas)
+
+## Productivité : Maximilien CRM, Sample Accounting, Acrodoc, News Master et PresentPoint (APPS)
+
+
+Le dossier <b>Productivité</b> du bureau reçoit cinq applications du dépôt <b>OFFICE-0</b>, portées vers Presentation Manager avec l'apparence d'OS/2 et ses menus, chacune en un seul fichier source du dossier <b>APPS</b> :
+
+<table>
+	<tr><th>Application</th><th>Source</th><th>Contenu</th><th>Composants d'OS/2</th></tr>
+	<tr><td>Maximilien CRM</td><td><code>APPS/MAXIMIZE.PAS</code> (MAXIMIZE.EXE)</td><td>Gestion des relations clients (clone de Maximizer CRM) : moteur MyISAM (.frm, .MYD, .MYI) et SQL intégrés, carnet d'adresses, contacts, notes, journée de travail, opportunités, hotlist, calendrier, courriels, bibliothèque de documents, commandes (OrderDesk), plans d'action, publipostage, rapports, console SQL ; accueil (exemple, nouveau CRM vide, CRM existant).</td><td>Barre de menus de PM (neuf menus, coches), menu contextuel de PM (clic droit, F9) avec ses sous-menus et ses choix grisés, fiches de PM (étiquettes, champs de saisie, cases à cocher, boutons de liste, barre de défilement, Tab et Maj+Tab, F2, F4), listes de PM, visionneuse de rapports avec barres de défilement de PM, boîtes de message et de saisie de PM ; tables, éditeur de texte, chronomètre et À propos dans des fenêtres de PM à part avec de vrais boutons ; boutons de PM sur l'écran d'accueil ; titre de la fenêtre = nom du CRM ouvert.</td></tr>
+	<tr><td>Sample Accounting</td><td><code>APPS/SIMPLY.PAS</code> (SIMPLY.EXE)</td><td>Comptabilité (clone de Simply Accounting) : grand livre, comptes, fournisseurs, clients, paie, inventaire, projets, transactions, conciliation, rapports (bilan, état des résultats, journaux), graphiques.</td><td>Barre de menus de PM (neuf menus), fenêtres de la version DOS refaites en contrôles de PM (champs, cases, listes déroulantes, boutons, onglets), boîtes de message de PM.</td></tr>
+	<tr><td>Acrodoc</td><td><code>APPS/ACROBAT.PAS</code> (ACROBAT.EXE)</td><td>Visionneuse et éditeur PDF (clone d'Acrobat) : filtres Flate, ASCIIHex, ASCII85, polices, images JPEG, JPEG 2000, JBIG2, CCITT, dégradés, calques ; commentaires (texte, note, surlignage, crayon, formes, tampon, signature, biffure), pages (insertion, rotation, recadrage, filigrane, numérotation), recherche, vignettes, enregistrement incrémental, exportation en texte et en BMP.</td><td>Barre de menus de PM (six menus, coches et choix grisés), rendu dans une image de 256 couleurs (cube 6 x 6 x 6 et gris), formulaires de PM (champs, listes déroulantes, cases à cocher, échantillons de couleur), boîte de fichiers de PM, boîtes de message de PM ; sélecteur de couleurs et boîtes d'information (À propos avec son illustration) dans des fenêtres de PM à part.</td></tr>
+	<tr><td>News Master</td><td><code>APPS/NEWS.PAS</code> (NEWS.EXE)</td><td>Mise en page de journaux (clone de NewsMaster) : pages, colonnes, titres, textes, images, polices, impression.</td><td>Barre de menus de PM, menu principal et boîtes de la version DOS en boîtes de PM (boutons, saisies), boîte de fichiers de PM.</td></tr>
+	<tr><td>PresentPoint</td><td><code>APPS/POWERPNT.PAS</code> (POWERPNT.EXE)</td><td>Présentations (clone de PowerPoint) : diapositives, texte, formes vectorielles, thèmes, transitions, animations, diaporama, mode plan.</td><td>Barre de menus de PM sur deux lignes (dix menus), boîte de fichiers de PM, boîtes de message et de saisie de PM.</td></tr>
+</table>
+
+<img width="640" height="480" alt="Le dossier Productivité du bureau" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PRODUCTIVITE_OFFICE.png" />
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MAXIMIZE.png" width="400" alt="Maximilien CRM"><br><i>Maximilien CRM : carnet d'adresses</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MAXIMIZE_FICHE.png" width="400" alt="Maximilien CRM : fiche de PM"><br><i>Fiche de PM (liste F4 « Statut »)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MAXIMIZE_MENU.png" width="400" alt="Maximilien CRM : menu contextuel de PM"><br><i>Menu contextuel de PM (clic droit)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MAXIMIZE_TABLE.png" width="400" alt="Maximilien CRM : table des utilisateurs"><br><i>Table des utilisateurs dans sa fenêtre de PM</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SIMPLY.png" width="400" alt="Sample Accounting"><br><i>Sample Accounting</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACROBAT.png" width="400" alt="Acrodoc"><br><i>Acrodoc : LETTRE.PDF</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACROBAT_FORMULAIRE.png" width="400" alt="Acrodoc : formulaire de PM"><br><i>Acrodoc : formulaire de PM (filigrane)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ACROBAT_APROPOS.png" width="400" alt="Acrodoc : À propos"><br><i>Acrodoc : À propos</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NEWS.png" width="400" alt="News Master"><br><i>News Master : menu principal</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/POWERPNT.png" width="400" alt="PresentPoint"><br><i>PresentPoint</i></td>
+	</tr>
+</table>
+
+Les cinq programmes partagent la couche d'OS/2 du dossier Science (unité Graph, Crt et souris sur la file de messages de PM, image en mémoire montrée par <code>GpiDrawBits</code>) ; la barre de titre et la barre de menus qu'ils dessinaient sont celles d'OS/2. Les fenêtres de PM communes (boucle modale qui garde sa boîte, vue dessinée dans une fenêtre de PM à part dont les boutons sont de vrais boutons de PM transmis au bouton dessiné, l'image d'avant revenant dans la fenêtre principale à la fermeture) servent à Maximilien CRM et à Acrodoc. <b>PMWIN</b> resserre l'espacement des titres d'une barre de menus qui ne tient pas sur une ligne, puis la répartit sur plusieurs lignes (Sample Accounting, PresentPoint) ; <code>WinCalcFrameRect</code> en tient compte.
+
+Ce travail a corrigé deux défauts d'<b>OS2PC</b>, valables pour tous les programmes : <code>FillChar(X, N, ' ')</code> remplissait avec l'octet de poids faible de l'adresse de la chaîne <code>' '</code> au lieu du code du caractère (les champs vides des fiches de Maximilien CRM contenaient des <code>ÿ</code>) ; <code>With F(I)^ Do</code>, où <code>F</code> est une fonction qui rend un pointeur, n'était pas reconnu et les champs étaient pris pour des variables globales (Acrodoc l'emploie 29 fois). Le <code>FindNext</code> d'Acrodoc (recherche du texte suivant), du même nom que <code>FindNext(SR)</code> de l'unité DOS, est renommé.
+
+## Bloc-notes (APPS/NOTEPAD.PAS)
+
+
+Le dossier <b>Productivité</b> a maintenant un <b>Bloc-notes</b> (NOTEPAD.EXE, avant Maximilien CRM) : celui de Pasdows 95, une application intégrée au noyau de Pasdows (<code>KERNEL/VMM32.PAS</code>), porté vers l'API d'OS/2 et compilé par OS2PC en un seul fichier source, <code>APPS/NOTEPAD.PAS</code>. Les fenêtres internes, la barre de menus, les boîtes Ouvrir, Enregistrer sous et Rechercher dessinées, le presse-papiers et les boîtes de message du noyau de Pasdows sont remplacés par les composants de Presentation Manager :
+
+<img width="640" height="480" alt="OS/2-0 : le Bloc-notes, boîte Rechercher de PM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLOCNOTES.png" />
+
+<table>
+	<tr><th>Élément</th><th>Pasdows 95</th><th>OS/2-0 (Presentation Manager)</th></tr>
+	<tr><td>Fenêtre</td><td>Fenêtre interne du noyau</td><td>WinCreateStdWindow : titre, menu système, réduction, agrandissement, liste des fenêtres, bordure de taille, barres de défilement de PM (verticale et horizontale)</td></tr>
+	<tr><td>Menus</td><td>Barre de menus dessinée</td><td>Gabarit de menu et WinCreateMenu : Fichier, Édition, Recherche, Aide ; mnémoniques, raccourcis, choix grisés à l'ouverture du menu (WM_INITMENU)</td></tr>
+	<tr><td>Ouvrir, Enregistrer sous</td><td>Boîtes dessinées</td><td>Boîte de PM : champ du nom (WC_ENTRYFIELD), répertoire, liste des répertoires et des fichiers (WC_LISTBOX, DosFindFirst), masque, boutons</td></tr>
+	<tr><td>Rechercher</td><td>Boîte dessinée</td><td>Boîte de PM : champ de saisie, case Respecter la casse, boutons Suivant et Annuler ; F3 cherche encore</td></tr>
+	<tr><td>Presse-papiers, messages</td><td>Du noyau de Pasdows</td><td>Presse-papiers de PM (CF_TEXT) ; WinMessageBox (À propos, « Voulez-vous enregistrer les modifications ? » avec Oui, Non et Annuler)</td></tr>
+	<tr><td>Fichiers</td><td>API du noyau</td><td>DosOpen, DosRead, DosWrite (CR LF ; LF seul et Ctrl+Z acceptés à la lecture)</td></tr>
+</table>
+
+Texte jusqu'à 256 Ko, sélection à la souris ou avec Maj et les flèches, Annuler (un second Annuler rétablit), Couper, Copier, Coller, Supprimer, Sélectionner tout, Heure/Date (F5), Rechercher (Ctrl+F) et Suivant (F3). Le bureau ouvre les fichiers .TXT, .INI, .LOG, .PAS, .CFG et .SYS avec le Bloc-notes (icône de bloc à spirale), et <code>NOTEPAD fichier</code> l'ouvre depuis l'invite de commandes. Ce travail a corrigé la constante <code>MB_YESNOCANCEL</code> (5 ; la valeur 3 donnait Abandonner, Réessayer, Ignorer) dans le Bloc-notes, Lecteur MP3, Pascal Developer, Audio numérique, Maximilien CRM, Sample Accounting et Acrodoc.
+
+## Traducteur de langue (APPS/TRANSLAT.PAS) : ARGOS-TRANSLATE pour le Presentation Manager
+
+
+Le dossier <b>Productivité</b> contient le <b>Traducteur de langue</b> (TRANSLAT.EXE, icône de deux bulles, un A et un é), l'interface graphique d'<b>ARGOS-TRANSLATE.PAS</b> du dépôt VIE : le moteur de traduction à règles d'ARGOS-TRANSLATE (analyse, accords, conjugaisons, lexiques) est repris tel quel, avec les menus, les boîtes de dialogue et l'apparence d'OS/2 Warp 3. Un seul fichier source, APPS/TRANSLAT.PAS, compilé par OS2PC, sans dépendance externe.
+
+<img width="1024" height="768" alt="OS/2-0 : Traducteur de langue, texte polonais à gauche et sa traduction française à droite, phrase courante surlignée des deux côtés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TRANSLAT_POLONAIS.png" />
+
+<ul>
+	<li><b>Deux volets</b> : à gauche l'<b>éditeur du texte à traduire</b>, à droite la <b>traduction</b> (une ligne pour chaque ligne du texte d'origine, coupure des lignes à la largeur du volet, séparateur déplaçable). En haut à gauche la <b>langue d'origine</b>, en haut à droite la <b>langue cible</b> (listes déroulantes), et entre les deux le bouton <b>Inverser</b> (la traduction devient le texte d'origine).</li>
+	<li><b>22 langues d'origine</b> : anglais, français, allemand, japonais (romaji), espagnol, albanais, portugais, suédois, danois, italien, latin, gallois, afrikaans, maltais, islandais, néerlandais, norvégien (bokmål), polonais, roumain, catalan, ancien français (roman) et innu-aimun ; langues cibles : français, anglais et allemand, selon les paires du moteur (41 paires).</li>
+	<li><b>Unicode</b> : les accents comptent pour la traduction (polonais, maltais, roumain…). L'éditeur garde les points de code ; les lettres que la police de l'écran n'a pas (ą, ł, ż, ș, ħ, ŵ, ā, œ, ð…) sont dessinées à partir de la lettre de base et du signe diacritique. La <b>barre des caractères spéciaux</b> propose les lettres de la langue d'origine ; Ctrl+K insère tout point de code.</li>
+	<li><b>Barre d'outils</b> : nouveau, ouvrir, enregistrer, couper, copier, coller, rechercher, <b>Traduire</b> (régénérer la traduction, F5), inverser les langues, <b>Solution</b> (correspondance des phrases, F9 : la phrase du curseur est surlignée dans les deux volets, qui défilent ensemble), copier et enregistrer la traduction, page Web, paires de langues, aide.</li>
+	<li><b>Traduction automatique</b> pendant la frappe (délai réglable) ; les phrases déjà traduites viennent d'un cache ; le découpage en phrases est celui d'ARGOS-TRANSLATE, une ligne plus longue que les 255 octets du moteur est traduite phrase par phrase. Les lexiques se chargent par étapes au démarrage (barre de progression), la fenêtre reste active.</li>
+	<li><b>Fichiers</b> : ouverture en UTF-8 (avec ou sans BOM), UTF-16 ou page 850 ; enregistrement du texte d'origine et de la traduction en UTF-8 (comme ARGOS-TRANSLATE), UTF-8 avec BOM ou page 850 ; <b>page Web</b> à deux colonnes, une phrase par rangée. Les réglages (langues, options, barres) sont gardés dans TRANSLAT.INI.</li>
+	<li><b>Options d'ARGOS-TRANSLATE</b> : <code>-f</code> / <code>--from-lang</code> et <code>-t</code> / <code>--to-lang</code> (menu Traduction, F6), <code>-l</code> / <code>--list</code> (boîte des paires de langues, F7), <code>-V</code> / <code>--version</code> (Aide - Version), <code>-h</code> / <code>--help</code> / <code>/?</code> (Aide - Options de la ligne de commande) ; le texte peut suivre. Avec <code>/O:fichier</code> (et <code>/I:fichier</code> ou le texte), la traduction est écrite <b>sans fenêtre</b>, comme la commande d'origine : <code>TRANSLAT -f la -t fr /I:C:\TEXTE.TXT /O:C:\TRAD.TXT</code>.</li>
+</ul>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TRANSLAT_LATIN.png" width="400" alt="Traducteur de langue : latin vers français"><br><i>TRANSLAT -f la -t fr : deux phrases latines, la première surlignée des deux côtés</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TRANSLAT_LANGUES.png" width="400" alt="Traducteur de langue : liste des langues cibles"><br><i>La liste de la langue cible : seules les paires du moteur sont proposées</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TRANSLAT_PAIRES.png" width="400" alt="Traducteur de langue : paires de langues"><br><i>F7 (option -l) : les 41 paires de langues ; double-clic pour en changer</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TRANSLAT_DOSSIER.png" width="400" alt="Le dossier Productivité avec le Traducteur de langue"><br><i>Le dossier Productivité du bureau, avec le Traducteur de langue</i></td>
+	</tr>
+</table>
+
+## CorailDRAW (APPS/CORELDRW.PAS) : dessin vectoriel de CloneDRAW pour le Presentation Manager
+
+
+Le dossier <b>Productivité</b> contient <b>CorailDRAW</b> (CORELDRW.EXE, icône d'une branche de corail et d'une poignée de courbe de Bézier), le logiciel de dessin vectoriel <b>CORELDRW.PAS</b> du dépôt <b>CloneDRAW</b> (clone de CorelDRAW), porté vers l'API d'OS/2 et compilé par OS2PC en un seul fichier source, <code>APPS/CORELDRW.PAS</code>. Tout le dessin de la version d'origine est conservé : outils Pointeur, Forme (noeuds), Zoom, Main, Ligne, Polyligne, Courbe, Bézier, Rectangle, Ellipse, Polygone, Étoile, Texte artistique et Dégradé interactif ; remplissages unis, dégradés (vertical, horizontal, radial, conique, carré), motifs et couleurs CMJN ; contours (couleur, épaisseur, style), ombre portée et extrusion ; ordre, groupes, alignement, répartition, rotation, inclinaison, miroirs, conversion en courbes ; soudure, intersection, découpe, couteau, combiner, séparer, mélange, contour, perspective et enveloppes ; cotes et connecteurs ; calques, pages, page maîtresse, repères, grille et magnétisme ; annuler et rétablir. Les fichiers sont ceux de CloneDRAW : CDR natif (lecture et écriture), CorelDRAW 5 à 9 (lecture, écriture en CDR 9), WPG, et l'importation DXF, EPS, PDF, AI, WMF, EMF, BMP, PCX, PNG, GIF, TIFF et JPEG ; exportation SVG, PDF, EPS, DXF, WMF, BMP et PNG.
+
+<img width="640" height="480" alt="OS2-Zero : CorailDRAW, le dessin LOGO.CDR, ellipse sélectionnée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CORELDRW.png" />
+
+L'interface que la version DOS dessinait elle-même (unités Graph, Crt et PtcMouse) est remplacée par les composants de Presentation Manager :
+
+<table>
+	<tr><th>Élément</th><th>Version DOS (CloneDRAW)</th><th>OS2-Zero (Presentation Manager)</th></tr>
+	<tr><td>Fenêtre</td><td>Plein écran graphique</td><td>WinCreateStdWindow : titre (nom du dessin, * s'il est modifié), menu système, bordure de taille, réduction, agrandissement, liste des fenêtres</td></tr>
+	<tr><td>Menus</td><td>Barre et menus déroulants dessinés</td><td>Barre de menus de PM construite à partir des tables de menus d'origine (Fichier, Édition, Vue, Page, Organiser, Effets, Texte, Outils, Formes, Aide) : lettres soulignées, raccourcis, coches et choix grisés mis à jour à l'ouverture (WM_INITMENU) ; menu contextuel de PM (WinPopupMenu) au clic droit sur la page</td></tr>
+	<tr><td>Barre d'icônes, boîte à outils</td><td>Boutons dessinés</td><td>Boutons poussoirs de PM (WC_BUTTON) ; leurs icônes sont dessinées par les routines d'origine et posées sur le bouton par une sous-classe ; l'outil courant reste enfoncé (BM_SETHILITE), les commandes inactives sont grisées</td></tr>
+	<tr><td>Barre de propriétés</td><td>Texte et boutons dessinés</td><td>Champs de saisie de PM (WC_ENTRYFIELD) pour X, Y, la largeur et la hauteur de la sélection en mm (sans sélection : la taille de la page), Entrée applique la valeur (déplacement, mise à l'échelle) ; boutons d'épaisseur du contour, de remplissage, Ombre, Extrusion ; nombre de côtés du polygone ou de l'étoile (ou taille du texte) avec ses boutons - et +</td></tr>
+	<tr><td>Défilement</td><td>Barres dessinées</td><td>Barres de défilement de PM (WC_SCROLLBAR) : flèches, pages, curseur</td></tr>
+	<tr><td>Boîtes de dialogue</td><td>Boîtes dessinées, boucle de la souris</td><td>Fenêtres de PM modales : WinMessageBox (messages ; Oui, Non, Annuler), saisie (champ de saisie, OK, Annuler), listes de choix (WC_LISTBOX), couleurs (les 48 couleurs, Aucune, OK, Annuler), fichiers (nom, répertoire, liste des répertoires et des fichiers, liste des types de fichier, Ouvrir/Enregistrer/Importer/Exporter), gestionnaire de calques (liste et boutons), raccourcis clavier, À propos avec l'illustration du corail</td></tr>
+	<tr><td>Page et règles</td><td>Unité Graph</td><td>Fenêtre de dessin : le moteur de rendu d'origine dessine dans une image de 256 couleurs en mémoire (Line, Bar, Ellipse, FillPoly, texte, mode XOR des aperçus... récrits pour cette image), montrée par GpiDrawBits ; seules les zones modifiées sont recopiées</td></tr>
+	<tr><td>Palette, barre d'état</td><td>Dessinées</td><td>Palette de couleurs (clic : remplissage, clic droit : contour, X : aucune) ; barre d'état en creux : message, position du curseur en mm, zoom, couleurs courantes</td></tr>
+	<tr><td>Souris et clavier</td><td>Pilote de souris, Crt</td><td>Messages de PM de la fenêtre de dessin (WM_MOUSEMOVE, WM_BUTTON*, WM_CHAR traduit en codes de Crt) ; raccourcis de la version d'origine (Ctrl+N/O/S, Ctrl+Z/Y, Ctrl+X/C/V, flèches, F1 à F9, lettres des outils)</td></tr>
+</table>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CORELDRW_MENU.png" width="400" alt="CorailDRAW : menu Effets de PM"><br><i>Le menu Effets de PM (Ombre portée cochée)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CORELDRW_COULEURS.png" width="400" alt="CorailDRAW : choix de la couleur"><br><i>Remplissage uniforme : les 48 couleurs de la palette</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CORELDRW_CALQUES.png" width="400" alt="CorailDRAW : gestionnaire de calques"><br><i>Gestionnaire de calques : liste et boutons de PM</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CORELDRW_FICHIER.png" width="400" alt="CorailDRAW : importer un fichier"><br><i>Importer un fichier : répertoires, fichiers et types</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CORELDRW_APROPOS.png" width="400" alt="CorailDRAW : À propos"><br><i>À propos de CorailDRAW</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CORELDRW_DOSSIER.png" width="400" alt="Le dossier Productivité avec CorailDRAW"><br><i>Le dossier Productivité du bureau</i></td>
+	</tr>
+</table>
+
+<code>CORELDRW fichier</code> ouvre un dessin (CDR, WPG...), <code>CORELDRW /CONVERT entrée sortie</code> convertit sans fenêtre (CDR, WPG et les formats importés vers CDR, CDR 9, SVG, PDF, EPS, DXF, WMF, BMP ou PNG), <code>CORELDRW /SAMPLES</code> écrit les exemples de CloneDRAW. <code>CORELDRW /TEST</code> fait cinq essais, résultats sur le port série COM1 : les quatre exemples enregistrés en CDR puis relus, les exportations (SVG, PDF, EPS, DXF, WMF, BMP, PNG) et CorelDRAW 9 relu, les outils de formes (soudure, intersection, mélange, contour, rotation, annuler), le rendu de la page dans l'image avec les aperçus en XOR effacés, les sept remplissages et les 120 commandes des dix menus.
+
+## PhotoEditor (APPS/PSP.PAS) : retouche d'images de CloneDRAW pour le Presentation Manager
+
+
+Le dossier <b>Productivité</b> contient aussi <b>PhotoEditor</b> (PSP.EXE, icône d'une photo encadrée et d'un pinceau), le logiciel de retouche d'images <b>PSP.PAS</b> du dépôt <b>CloneDRAW</b> (clone simplifié d'Adobe Photoshop), porté vers l'API d'OS/2 et compilé par OS2PC en un seul fichier source, <code>APPS/PSP.PAS</code>. Tout le traitement d'image de la version d'origine est conservé : 24 outils (déplacement, sélection rectangulaire, lasso, baguette, recadrage, pipette, pinceau, tampon, gomme, dégradé, pot de peinture, flou, densité, plume, texte, sélection de tracé, forme, main, loupe, crayon, ligne, rectangle, ellipse), huit calques (visibilité, dupliquer, supprimer, aplatir), annuler, sélection, tracé vectoriel, filtres (inverser, niveaux de gris, lumière +/-, flou directionnel, netteté), rotation à l'angle près et taille de l'image (rééchantillonnage, résolution, taille d'impression), et toutes les fonctions 3D : calques 3D importés (OBJ, STL), extrusion du calque, du tracé ou de la sélection, maillage depuis un calque, groupes, mise au sol, peinture mosaïque, UV, atténuation et système de peinture, zones peignables, division, coupe, union pour l'impression, simplification, masque de polygones, tracé depuis un calque 3D, rendu vers fichier, esquisse au pinceau, impression 3D (STL) et panorama sphérique. Les fichiers sont ceux de CloneDRAW : lecture BMP, DIB, GIF, JPEG, PNG/APNG, PCX, PSD, BGX (MonsterBook), ARW et CR2 (Bayer), CUR ; écriture BMP, PSD, TGA et PPM ; information sur le fichier (IPTC, GPS...) dans un fichier compagnon.
+
+<img width="640" height="480" alt="OS2-Zero : PhotoEditor, l'image PAYSAGE.BMP" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP.png" />
+
+L'interface que la version DOS dessinait elle-même (unités Graph, Crt et PtcMouse) est remplacée par les composants de Presentation Manager :
+
+<table>
+	<tr><th>Élément</th><th>Version DOS (CloneDRAW)</th><th>OS2-Zero (Presentation Manager)</th></tr>
+	<tr><td>Fenêtre</td><td>Plein écran graphique</td><td>WinCreateStdWindow : titre (nom de l'image, * si elle est modifiée), menu système, bordure de taille, réduction, agrandissement, liste des fenêtres</td></tr>
+	<tr><td>Menus</td><td>Barre et menus déroulants dessinés</td><td>Barre de menus de PM construite à partir des tables de menus d'origine (Fichier, Édition, Image, Calque, Sélection, Filtre, 3D, Affichage, Fenêtre, Aide) : lettres soulignées, raccourcis, choix sans effet grisés, panneaux du menu Fenêtre cochés (WM_INITMENU) ; menu contextuel de PM (WinPopupMenu) au clic droit sur l'image</td></tr>
+	<tr><td>Barre d'outils</td><td>24 boutons dessinés</td><td>24 boutons poussoirs de PM (WC_BUTTON) ; leurs icônes sont dessinées par la routine d'origine (DrawToolButton) et posées sur le bouton par une sous-classe ; l'outil courant reste enfoncé (BM_SETHILITE) ; couleurs de premier plan et d'arrière-plan, boutons X (permuter) et D (défaut)</td></tr>
+	<tr><td>Barre d'options</td><td>Texte dessiné</td><td>Outil courant et son aide ; champs de saisie de PM (WC_ENTRYFIELD) pour la taille du pinceau et le zoom (Entrée applique), boutons - et +, bouton 100 %</td></tr>
+	<tr><td>Calques, nuancier</td><td>Panneau dessiné</td><td>Liste de PM (WC_LISTBOX : [x] visible, nom ; double clic : afficher ou masquer), case à cocher « Calque visible », boutons Nouveau, Dupliquer, Supprimer, Aplatir, Renommer... ; nuancier de 16 couleurs (clic : premier plan, clic droit : arrière-plan)</td></tr>
+	<tr><td>Boîtes communes</td><td>Boîtes dessinées, boucle de la souris</td><td>Fenêtres de PM modales : WinMessageBox (messages, Oui/Non), saisie (champ de saisie, OK, Annuler), information sur le fichier (liste des catégories et un champ de saisie par donnée), ouvrir et enregistrer sous (nom, répertoire, liste des répertoires et des fichiers avec taille et date, liste des types de fichier), À propos (avec l'illustration d'origine)</td></tr>
+	<tr><td>Boîtes spécialisées (rotation, taille de l'image, flou, netteté, 23 boîtes 3D)</td><td>Boîtes dessinées avec aperçus, boucle de la souris et du clavier</td><td>« Boîte hôte » : chaque boîte s'ouvre dans un cadre de PM (titre, menu système) et garde sa logique et ses aperçus ; ses boutons deviennent des boutons poussoirs de PM, ses options des cases à cocher de PM, ses champs des champs de saisie de PM, créés à la place exacte où la version DOS les dessinait ; un clic sur l'un d'eux, ou la frappe dans un champ, est transmis à la boîte comme le clic ou la touche qu'elle attend</td></tr>
+	<tr><td>Image</td><td>Unité Graph</td><td>Fenêtre de la zone de travail : l'image (et le damier de transparence) est écrite dans une image en mémoire montrée par GpiDrawBits ; les aperçus en XOR des outils, le tracé et les dessins des boîtes passent par les routines de Graph récrites pour ces images</td></tr>
+	<tr><td>Souris et clavier</td><td>Pilote de souris, Crt</td><td>Messages de PM (WM_MOUSEMOVE, WM_BUTTON*, WM_CHAR traduit en codes de Crt) ; raccourcis d'origine (Ctrl+N/O/S/W/Z, Ctrl+A/D, lettres des outils, [ et ] pour le pinceau, + et - pour le zoom, F1, F12)</td></tr>
+</table>
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP_ROTATION.png" width="400" alt="PhotoEditor : rotation de l'image"><br><i>Rotation de l'image : boîte hôte avec boutons, cases et champ de saisie de PM</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP_TAILLE.png" width="400" alt="PhotoEditor : taille de l'image"><br><i>Taille de l'image : dimensions, résolution et taille d'impression</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP_FLOU.png" width="400" alt="PhotoEditor : flou directionnel"><br><i>Flou directionnel : angle, distance, force et passes</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP_3D.png" width="400" alt="PhotoEditor : extrusion 3D"><br><i>Extrusion 3D du calque</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP_MENU.png" width="400" alt="PhotoEditor : menu 3D de PM"><br><i>Le menu 3D de PM</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP_OUVRIR.png" width="400" alt="PhotoEditor : ouvrir un fichier"><br><i>Ouvrir un fichier : répertoires, fichiers et types</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP_APROPOS.png" width="400" alt="PhotoEditor : À propos"><br><i>À propos de PhotoEditor</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PSP_DOSSIER.png" width="400" alt="Le dossier Productivité avec PhotoEditor"><br><i>Le dossier Productivité du bureau</i></td>
+	</tr>
+</table>
+
+<code>PSP image</code> ouvre une image au démarrage, <code>PSP /?</code> affiche l'aide. <code>PSP /TEST</code> fait sept essais, résultats sur le port série COM1 : les outils de dessin (rectangle, ligne, ellipse, pot de peinture), les calques (nouveau, dupliquer, composition, aplatir, supprimer), les fichiers (BMP, PSD, TGA, PPM écrits, BMP et PSD relus), la rotation, la taille de l'image, les symétries et les filtres, le flou directionnel et la netteté, l'extrusion 3D avec l'export OBJ et le rendu de la zone de travail, puis une grande image (560 x 370). <code>PSP /TEST2</code> ouvre chacune des boîtes spécialisées dans sa boîte hôte de PM, sur une image d'essai avec un calque 3D, et l'annule (Échap) puis l'applique (Entrée).
+
+Remarque sur le compilateur : OS2PC suit Turbo Pascal, où le nom d'une fonction sans paramètre employé dans son propre corps est un appel récursif ; Free Pascal y lit le résultat. La seule fonction de PSP.PAS écrite ainsi (ValidAngle de la boîte Rotation) est récrite dans le portage.
+
+## Horloge (HORLOGE.PAS)
+
+
+L'<b>Horloge</b> (objet du dossier <b>Productivité</b>, <code>HORLOGE.EXE</code>) donne l'heure avec un <b>cadran à aiguilles</b> par défaut, dans l'esprit de l'horloge d'OS/2 Warp, mais dessiné à neuf. C'est une fenêtre de Presentation Manager redimensionnable (le cadran suit sa taille), avec les menus <b>Fichier</b>, <b>Affichage</b>, <b>Options</b> et <b>Aide</b> et l'apparence de Warp 3.
+<ul>
+	<li><b>Analogique</b> (par défaut) : lunette en relief, 60 graduations des minutes et 12 des heures, chiffres arabes ou romains (au choix), aiguilles en forme de feuille avec leur ombre, trotteuse rouge à contrepoids, repère rouge de l'heure de l'alarme ; la date en français sous le cadran ou dans une petite fenêtre à 3 heures. Double clic : affichage numérique.</li>
+	<li><b>Numérique</b> : grands chiffres à 7 segments (les segments éteints restent visibles en pâle), secondes, AM ou PM en format 12 heures, la date et l'état de l'alarme.</li>
+	<li><b>Chronomètre</b> (h:mm:ss.d) avec Démarrer / Arrêter, Tour et Remise à zéro, et la liste des tours ; <b>Minuterie</b> (compte à rebours, barre de progression, message à la fin, Recommencer).</li>
+	<li><b>Alarme</b> (Ctrl+A) : heure (<code>07:30</code>, <code>7h30</code>, <code>7:30 PM</code>), message, tous les jours ou une seule fois, son ; à l'heure dite, la fenêtre passe au premier plan, la sonnerie (DosBeep) retentit et une boîte propose Arrêter ou Rappel dans 5 minutes ; minuit est géré. Carillon à chaque heure juste en option ; Fichier → Régler la date et l'heure (DosSetDateTime).</li>
+	<li>Dessin dans une image en mémoire recopiée par GpiDrawBits (sans scintillement), fond du cadran préparé une seule fois ; palette lisible en 16 couleurs ; pas de redessin pendant qu'une boîte est ouverte. Réglages, position et taille gardés dans <code>C:\HORLOGE.INI</code>. Touches : A, N, H, M (vues), Espace, T, R, E, Échap (coupe la sonnerie), F1, F3.</li>
+	<li><code>HORLOGE /TEST</code> : 68 vérifications sur COM1 (angles des aiguilles, formats 12/24 h, chronomètre et minuterie, heures tapées, déclenchement de l'alarme et du rappel au passage de minuit, dates) : 68 réussies dans QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, cadran à aiguilles et date" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HORLOGE_ANALOGIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, affichage numérique à 7 segments" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HORLOGE_NUMERIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, menu Affichage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HORLOGE_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, chronomètre et tours" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HORLOGE_CHRONO.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, minuterie en marche" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HORLOGE_MINUTERIE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, alarme déclenchée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HORLOGE_ALARME.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge agrandie, le cadran suit la fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HORLOGE_REDIM.png" />
+
+Limites : pas de « toujours visible » (PMWIN n'a pas de fenêtre au-dessus des autres ; seule l'alarme ramène la fenêtre au premier plan) ; le son (DosBeep) n'a pas pu être écouté dans QEMU sans affichage, seul le déclenchement est vérifié ; Régler la date et l'heure n'a pas été essayé dans QEMU.
+
+## Calendrier (CALENDAR.PAS)
+
+
+Le <b>Calendrier</b> (objet du dossier <b>Productivité</b>, <code>CALENDAR.EXE</code>) est un calendrier grégorien des années 1 à 9999, avec les menus <b>Fichier</b>, <b>Edition</b>, <b>Affichage</b>, <b>Aller</b>, <b>Rechercher</b>, <b>Outils</b>, <b>Options</b> et <b>Aide</b> et l'apparence d'OS/2 Warp 3.
+<ul>
+	<li><b>Vues</b> : <b>Mois</b> (grille avec les numéros de semaine ISO, fériés en rouge, phases de la lune et événements dans les cases), <b>Semaine</b> et <b>Année</b> (12 mini-mois) ; barre de boutons ( &lt;&lt; &lt; &gt; &gt;&gt; ), Aujourd'hui, clavier (flèches, Pg Préc/Pg Suiv, M, S, A, T), double clic. Le panneau de droite donne, pour le jour choisi : jour de l'année et jours restants, semaine ISO, trimestre, année bissextile ou non, jour julien, phase et éclairement de la lune, écart avec aujourd'hui et événements.</li>
+	<li><b>Rechercher une date</b> (Ctrl+F) : jour, mois (nombre ou nom) et année donnent le <b>jour de la semaine</b>, la semaine ISO, le jour de l'année, le trimestre, l'année bissextile, le jour julien, l'écart avec aujourd'hui, le jour férié, la lune et Pâques de cette année ; « Aller à cette date » y place le calendrier.</li>
+	<li><b>Années bissextiles</b> : une année est-elle bissextile, et pourquoi (divisible par 4, par 100, par 400) ; précédente et suivante ; liste des années bissextiles d'un intervalle avec le jour de la semaine du 29 février ; bouton Règle... (règle grégorienne) ; l'aide explique aussi la réforme de 1582.</li>
+	<li><b>Outils</b> : écart entre deux dates (jours, semaines, années/mois/jours, jours de semaine, jours ouvrables sans les fériés), ajouter des jours, semaines, mois ou années à une date (ou N jours ouvrables), rechercher un jour de semaine (tous les vendredis 13 d'une période), jours fériés de l'année (Québec, Canada ou France, Pâques calculé) et prochain férié, phases de la lune de l'année.</li>
+	<li><b>Événements</b> : ajout, remplacement, suppression, heure facultative, répétition chaque semaine, mois ou année ; recherche d'un événement ; gardés dans <code>C:\CALENDAR.DAT</code> (une ligne par événement). Exporter l'année en texte, copier le mois ou l'année dans le presse-papiers ; premier jour de la semaine (dimanche ou lundi) en option.</li>
+	<li><code>CALENDAR /TEST</code> : 75 vérifications sur COM1 (jours de la semaine de dates connues, années bissextiles, semaines ISO, Pâques, jour julien, écarts et ajouts, les 3 652 059 dates de l'an 1 à 9999 aller-retour, fériés, lune) : 75 réussies dans QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Mois et panneau du jour" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_MOIS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, Rechercher une date (4 juillet 1776, un jeudi)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_RECHERCHE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, années bissextiles" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_BISSEXTILE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Année" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_ANNEE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Semaine" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_SEMAINE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, menu Rechercher" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, événements d'un jour" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_EVENEMENT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, recherche des vendredis 13" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_JOURSEMAINE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, écart entre deux dates" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_ECART.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, ajout de jours ouvrables" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_AJOUT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, jours fériés du Québec" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_FERIES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, phases de la lune" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CALENDAR_LUNE.png" />
+
+Limites : lune en heures UTC, à quelques minutes près ; les reports d'un jour férié tombé une fin de semaine ne sont pas gérés ; calendrier grégorien proleptique avant 1582 ; 1000 événements au plus ; pas d'impression.

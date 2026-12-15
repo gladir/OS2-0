@@ -1,0 +1,256 @@
+Cette page décrit les pilotes et bibliothèques du matériel multimédia : le son (**MDM.DLL** et les pilotes Sound Blaster, AC'97 et AudioPCI), les manettes de jeu USB (**GAMEPAD.DLL**), les caméras USB (**CAMERA.DLL**) et OpenGL (**OPENGL.DLL**). Les applications du dossier Multimédia (Lecteur MP3, Notator, Convertisseur et Visionneuse vidéo, Compteur de décibels) sont dans [Multimédia](Programmes-Multimédia).
+
+**Sur cette page :**
+
+- [Manettes de jeu USB : GAMEPAD.DLL, Manette de jeu et Casse-Brique](#manettes-de-jeu-usb--gamepaddll-manette-de-jeu-et-casse-brique)
+- [Caméras USB : CAMERA.DLL, Caméra et Gestionnaire de périphériques](#caméras-usb--cameradll-caméra-et-gestionnaire-de-périphériques)
+- [Multimédia : Audio numérique (DIGAUDIO.PAS), MDM.DLL et pilotes des cartes son](#multimédia--audio-numérique-digaudiopas-mdmdll-et-pilotes-des-cartes-son)
+- [Carte son : détection, Gestionnaire de périphériques et installation](#carte-son--détection-gestionnaire-de-périphériques-et-installation)
+- [OpenGL (OPENGL.DLL) et Essai OpenGL (APPS/GLTEST.PAS)](#opengl-opengldll-et-essai-opengl-appsgltestpas)
+
+## Manettes de jeu USB : GAMEPAD.DLL, Manette de jeu et Casse-Brique
+
+
+OS2-Zero sait lire les <b>manettes de jeu USB</b> : l'<b>ASUS ROG Raikiri Pro</b> et les autres manettes de style Xbox (Xbox One et Series, Xbox 360), ainsi que les manettes et joysticks HID. Le pilote est <b>GAMEPAD.DLL</b> (<code>DLL/GAMEPAD.PAS</code>), la première pile USB du système, réduite à ce qu'il faut pour les manettes ; l'application <b>Manette de jeu</b> (MANETTE.EXE, dossier <b>Multimédia</b>) l'essaie et en donne les informations, et le <b>Casse-Brique</b> se joue à la manette.
+
+<ul>
+	<li><b>Contrôleurs</b> : GAMEPAD.DLL ne touche à rien avant le premier <code>GpOpen</code> ; il cherche alors sur le bus PCI les contrôleurs USB (classe 0Ch, sous-classe 03h) <b>UHCI</b>, <b>OHCI</b>, <b>EHCI</b> et <b>xHCI</b> (8 au plus), les prend au BIOS (OHCI : OwnershipChangeRequest ; EHCI et xHCI : capacité « USB Legacy Support », bit « OS Owned » ; UHCI : SMI coupées), les remet à zéro et alimente leurs ports racine. Un port pleine ou basse vitesse de l'EHCI est rendu à son contrôleur compagnon (OHCI ou UHCI) ; sur les chipsets Intel, les ports partagés sont dirigés vers le xHCI. Si le système a démarré d'une clé USB lue par le BIOS, les contrôleurs restent au BIOS (état « laissé au BIOS »).</li>
+	<li><b>Pilote scruté</b>, comme le réseau : pas d'interruption ; chaque <code>GpPoll</code> sert les contrôleurs, relit les ports racine toutes les 50 ms, énumère un appareil branché (descripteurs, adresse, configuration, chaînes) et relit les transferts d'interruption en file. La mémoire des échanges vient du tas du noyau (adresse linéaire = adresse physique) ; les registres sont lus à leur adresse physique (projection à l'identique des 4 Go).</li>
+	<li><b>Protocoles</b> : <b>GIP</b> (Xbox One et Series, ROG Raikiri Pro ; interface FFh/47h/D0h, paquets d'initialisation, touche Xbox acquittée, vibrations par la commande 09h), <b>XInput</b> (Xbox 360 ; DEL du numéro de manette, vibrations) et <b>HID</b> (descripteur de rapport analysé : sticks, gâchettes, chapeau, jusqu'à 27 boutons ; pas de vibreur). Quatre manettes au plus ; état commun de 64 octets (boutons, sticks de -32768 à 32767, gâchettes de 0 à 255, croix).</li>
+	<li><b>Interface</b> (exports par nom) : <code>GpOpen</code>, <code>GpClose</code>, <code>GpCount</code>, <code>GpPoll</code>, <code>GpInfo</code>, <code>GpRumble</code>, <code>GpRaw</code>, <code>GpDesc</code>, <code>GpHostCount</code>, <code>GpHostInfo</code>, <code>GpPortInfo</code>. Les programmes la chargent par <code>DosLoadModule</code> et fonctionnent sans elle.</li>
+	<li><b>Mode d'essai</b> : <code>SET GAMEPAD=TEST</code> fait aussi d'une souris ou d'une tablette USB HID une manette (déplacement → stick gauche, boutons → A, B…) ; c'est ce qui a servi aux essais dans QEMU (<code>-device pci-ohci,id=oh -device usb-tablet,bus=oh.0</code>), QEMU n'émulant pas de manette Xbox.</li>
+	<li><b>VirtualBox</b> : brancher la manette à la machine virtuelle par un filtre USB (Configuration → USB, contrôleur USB 2.0 OHCI + EHCI ou USB 3.0 xHCI, filtre « ASUSTeK ROG RAIKIRI PRO »), puis lancer Manette de jeu.</li>
+	<li><b>Limites</b> : les concentrateurs (hubs) USB externes ne sont pas gérés (seuls les ports racine) ; une fois les contrôleurs pris par GAMEPAD.DLL, le clavier et la souris USB émulés par le BIOS ne répondent plus (le clavier et la souris PS/2 restent) ; les manettes HID n'ont pas de vibreur. Les protocoles GIP et XInput sont écrits d'après les sources publiques (xpad de Linux) ; ils n'ont pas encore été essayés avec une vraie manette Xbox ou Raikiri Pro : les quatre types de contrôleurs et le chemin HID ont été essayés dans QEMU.</li>
+</ul>
+
+<b>Manette de jeu</b> (MANETTE.EXE) : fenêtre à l'apparence d'OS/2 Warp 3 (menus Fichier, Affichage, Manette, Aide) avec trois vues choisies par les onglets ou le menu Affichage, et les boutons 1 à 4 (voyant vert : manette branchée) pour choisir la manette :
+
+<ul>
+	<li><b>Test</b> : la manette dessinée dont les boutons s'allument (A, B, X, Y, LB, RB, View, Menu, Xbox, Partager, clics des sticks, croix), les deux sticks avec leur point et leurs valeurs, les gâchettes en barres, le chapeau, les 32 bits du masque des boutons, le nombre de rapports reçus et leur débit ;</li>
+	<li><b>Informations</b> : VID/PID, fabricant, produit, numéro de série, protocole, vitesse USB, contrôleur hôte et port, points d'accès et intervalle, boutons, axes, vibreur, erreurs, puis la liste des contrôleurs USB et de leurs ports racine ;</li>
+	<li><b>Données brutes</b> : le dernier rapport reçu et les descripteurs USB en hexadécimal, avec un court décodage (appareil, configuration, interface, point d'accès, HID).</li>
+</ul>
+
+Manette → Vibrations... règle les deux moteurs et les essaie ; Fichier → Enregistrer le rapport écrit tout dans <code>C:\MANETTE.TXT</code> ; <code>MANETTE /TEST</code> écrit les informations sur COM1 (essais automatiques). Sans GAMEPAD.DLL, l'application démarre et dit ce qui manque.
+
+<b>Casse-Brique</b> : nouveau menu <b>Manette</b> (Utiliser la manette, Vibrations, Sensibilité lente, normale ou rapide, Manette 1 à 4, État de la manette...). Le stick gauche ou la croix déplace la raquette, A lance la balle, Menu met en pause, View commence une nouvelle partie (confirmation à la manette) ; la manette vibre quand une balle est perdue et, légèrement, à chaque brique cassée ; une manette débranchée met la partie en pause. Sans GAMEPAD.DLL ou sans manette, le jeu se joue comme avant au clavier et à la souris.
+
+Manette de jeu, vue Test (mode d'essai dans QEMU : la tablette USB tient lieu de manette, boutons A et B pressés) :
+
+<img width="640" height="480" alt="OS2-Zero : Manette de jeu, vue Test" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MANETTE1.png" />
+
+Vue Informations (appareil, contrôleur OHCI et port racine) :
+
+<img width="640" height="480" alt="OS2-Zero : Manette de jeu, vue Informations" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MANETTE2.png" />
+
+Vue Données brutes (rapport et descripteurs USB décodés) :
+
+<img width="640" height="480" alt="OS2-Zero : Manette de jeu, vue Données brutes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MANETTE3.png" />
+
+L'objet Manette de jeu dans le dossier Multimédia :
+
+<img width="640" height="480" alt="OS2-Zero : dossier Multimédia avec Manette de jeu" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MANETTE4.png" />
+
+Le Casse-Brique joué à la manette (« Manette 1 : prête ») et son menu Manette :
+
+<img width="640" height="480" alt="OS2-Zero : Casse-Brique joué à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BREAKOUT2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Casse-Brique, menu Manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BREAKOUT3.png" />
+
+### Jeux à la manette
+
+
+En plus du Casse-Brique, treize jeux se jouent à la manette USB : Le Plombier, Grenouille, Machine à boule, Bubble Shooter, Coureur de filons, Blox, Astéroïde, Baseball, Soccer, Aviation de 1942, Invasion de l'espace, Soko-Ban et Les bulles du marsien. Chacun reprend la charpente du Casse-Brique : GAMEPAD.DLL est chargée par <code>DosLoadModule</code> si elle est présente (fonctions cherchées par leur nom), la manette est lue à chaque tic de la minuterie du jeu, et un menu <b>Manette</b>, placé avant <b>Aide</b>, offre <i>Utiliser la manette de jeu</i>, <i>Vibrations</i>, <i>Sensibilité lente/normale/rapide</i> (seulement pour les jeux à déplacement analogique : Bubble Shooter, Astéroïde, Soccer, Aviation de 1942, Invasion de l'espace), <i>Manette 1</i> à <i>4</i> et <i>État de la manette...</i>. Sans GAMEPAD.DLL ou sans manette, le menu est grisé (sauf <i>État de la manette...</i>) et le jeu se joue exactement comme avant au clavier et à la souris.
+
+Règles communes : <b>Menu</b> met en pause, <b>Affichage</b> propose une nouvelle partie (dans Soko-Ban : recommencer l'étage), confirmée dans le jeu quand une partie est en cours (A : oui, B : non), une manette débranchée en cours de partie met le jeu en pause avec un message et A reprend quand elle est rebranchée. Les vibrations sont coupées pendant les boîtes de dialogue, qui suspendent aussi la minuterie. Soko-Ban, jeu au tour par tour, a reçu une minuterie de 35 ms qui ne sert qu'à lire la manette ; les jeux sur grille (Soko-Ban, Blox, Grenouille) répètent le déplacement après un délai, comme une touche du clavier.
+
+<table>
+	<tr><th>Jeu</th><th>Se déplacer / viser</th><th>Actions</th><th>Vibrations</th></tr>
+	<tr><td><b>Le Plombier</b> (PLOMBIER.EXE)</td><td>Stick gauche ou croix : Lorenzo avance tant qu'on les tient</td><td>A, B ou croix haut : sauter</td><td>Vie perdue, bloc POW, ennemi éliminé, phase terminée</td></tr>
+	<tr><td><b>Grenouille</b> (FROGGER.EXE)</td><td>Croix ou stick : un bond par appui (répété lentement si tenu)</td><td>A : bond vers le haut</td><td>Grenouille perdue, nénuphar atteint, niveau réussi</td></tr>
+	<tr><td><b>Machine à boule</b> (PINBALL.EXE)</td><td>LB / gâchette gauche / croix gauche : batteur gauche ; RB / gâchette droite / croix droite : batteur droit</td><td>A, croix bas ou stick vers le bas : ressort ; Y ou coup de stick : secouer (TILT)</td><td>Balle perdue, TILT, secousse, lancer, bumpers</td></tr>
+	<tr><td><b>Bubble Shooter</b> (BUBBLE.EXE)</td><td>Stick gauche ou croix : tourner le canon ; LB / RB : réglage fin ; stick droit : visée directe</td><td>A ou croix haut : tirer</td><td>Grappe éclatée, plafond qui descend, partie perdue</td></tr>
+	<tr><td><b>Coureur de filons</b> (LODERUNN.EXE)</td><td>Stick ou croix : courir, grimper, lâcher la corde</td><td>X / LB / gâchette gauche : creuser à gauche ; B / RB / gâchette droite : à droite ; A : devant soi</td><td>Coureur perdu, niveau réussi, gardien piégé ou enseveli, pépite</td></tr>
+	<tr><td><b>Blox</b> (BLOX.EXE)</td><td>Croix ou stick : déplacer et descendre (répétition comme au clavier)</td><td>A / croix haut / RB : tourner ; B / LB : autre sens ; X / Y : chute</td><td>Lignes complètes, rangée de briques, partie perdue</td></tr>
+	<tr><td><b>Astéroïde</b> (ASTEROID.EXE)</td><td>Le vaisseau vise la direction du stick ; la croix le fait tourner</td><td>A ou gâchette droite : tirer (tir continu si tenu)</td><td>Vaisseau touché, astéroïde qui explose</td></tr>
+	<tr><td><b>Baseball</b> (BASEBALL.EXE)</td><td>Stick, croix haut/bas, LB / RB : puissance du lancer</td><td>A : lancer au monticule, frapper au bâton</td><td>Contact du bâton, retrait sur trois prises, coup de circuit</td></tr>
+	<tr><td><b>Soccer</b> (SOCCER.EXE)</td><td>Stick gauche analogique (sensibilité réglable) ou croix : déplacer le joueur</td><td>A : passe ou tacle ; X : centre ; B : tir (tenu : plus fort) ; Y / LB : changer de joueur</td><td>Buts, tacles, fautes</td></tr>
+	<tr><td><b>Aviation de 1942</b> (1942.EXE)</td><td>Stick gauche analogique (sensibilité réglable) ou croix : piloter</td><td>A : tirer ; B ou X : looping</td><td>Avion abattu, bombardier ou forteresse abattus</td></tr>
+	<tr><td><b>Invasion de l'espace</b> (INVADERS.EXE)</td><td>Stick ou croix : déplacer le canon</td><td>A : tirer</td><td>Canon détruit, vaisseau mère, envahisseur abattu</td></tr>
+	<tr><td><b>Soko-Ban</b> (SOKOBAN.EXE)</td><td>Croix ou stick : marcher (répétition si tenu)</td><td>B : annuler un pas ; Y : recommencer ; LB / RB : étage précédent / suivant ; A : étage suivant une fois réussi</td><td>Caisse sur une cible, étage réussi</td></tr>
+	<tr><td><b>Les bulles du marsien</b> (MARSIEN.EXE)</td><td>Stick gauche ou croix : courir</td><td>A ou croix haut : sauter ; B ou X : souffler une bulle</td><td>Ennemi pris ou aspiré dans la soucoupe, vie perdue, partie perdue</td></tr>
+	<tr><td><b>Bataille de chars</b> (CHARS.EXE)</td><td>Croix ou stick gauche : rouler</td><td>A ou gâchette droite : tirer</td><td>Char du joueur détruit ou QG touché, ennemi détruit, bonus</td></tr>
+	<tr><td><b>Test de conduite</b> (VOITURE.EXE, dossier Loisirs)</td><td>Stick gauche (direction proportionnelle) ou croix : diriger</td><td>Gâchette droite ou A : accélérer ; gâchette gauche ou B : freiner ; RB ou Y : monter un rapport ; LB ou X : descendre ; stick droit vers le haut : klaxon</td><td>Choc (voiture, arbre, poteau, maison)</td></tr>
+	<tr><td><b>Flight</b> (FLIGHT.EXE, dossier Loisirs)</td><td>Stick gauche : manche (ailerons et profondeur) ; stick droit ou LB / RB : palonnier ; croix : comme les flèches</td><td>Gâchettes : gaz ; stick droit haut/bas : volets ; A : freins ; B : pilote automatique ; X : train ; Y : vue ; Affichage : carte ; Menu : pause</td><td>Écrasement, toucher des roues, décrochage</td></tr>
+</table>
+
+Correction de GAMEPAD.DLL faite à cette occasion : une manette débranchée puis rebranchée reprend sa place (son numéro) au lieu d'en prendre une nouvelle, même si elle revient sur un autre port USB ; on cherche d'abord la même manette au même endroit, puis une manette débranchée du même modèle (VID/PID), puis la première débranchée, puis une place libre.
+
+Essais : chaque jeu a été joué dans QEMU avec le mode d'essai de GAMEPAD.DLL (<code>SET GAMEPAD=TEST</code> : la tablette USB de QEMU devient la manette 1, sa position donne le stick gauche, ses boutons A, B et X), et le débranchement et le rebranchement à chaud ont été essayés (<code>device_del</code> / <code>device_add</code> dans QMP) ; les modes <code>/TEST</code> du Plombier, de Grenouille, de Blox et des bulles du marsien ont été relancés et réussissent toujours. La croix, Menu, Affichage, les gâchettes, LB/RB et les vibrations, que la tablette ne peut pas produire, ont été vérifiés à la lecture du code et, pour plusieurs jeux, avec une copie d'essai qui faisait passer ces boutons par la tablette.
+
+Le menu Manette (ici dans Bubble Shooter) :
+
+<img width="640" height="480" alt="OS2-Zero : menu Manette de Bubble Shooter" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/GAMEMENU.png" />
+
+Le Plombier joué à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Le Plombier joué à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PLOMBPAD.png" />
+
+Grenouille jouée à la manette (état de la manette dans le panneau) :
+
+<img width="640" height="480" alt="OS2-Zero : Grenouille jouée à la manette (état de la manette dans le panneau)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FROGPAD.png" />
+
+Machine à boule : ressort tiré à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Machine à boule : ressort tiré à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PINBPAD.png" />
+
+Bubble Shooter : grappe éclatée à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Bubble Shooter : grappe éclatée à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUBBLPAD.png" />
+
+Coureur de filons : pause par le bouton Menu :
+
+<img width="640" height="480" alt="OS2-Zero : Coureur de filons : pause par le bouton Menu" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LODEPAD.png" />
+
+Blox joué à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Blox joué à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLOXPAD.png" />
+
+Astéroïde joué à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Astéroïde joué à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ASTERPAD.png" />
+
+Baseball joué à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Baseball joué à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BASEBPAD.png" />
+
+Soccer : tir chargé avec B tenu :
+
+<img width="640" height="480" alt="OS2-Zero : Soccer : tir chargé avec B tenu" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOCCPAD.png" />
+
+Aviation de 1942 jouée à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Aviation de 1942 jouée à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/1942PAD.png" />
+
+Invasion de l'espace jouée à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Invasion de l'espace jouée à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INVADPAD.png" />
+
+Soko-Ban joué à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Soko-Ban joué à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SOKOPAD.png" />
+
+Les bulles du marsien : bulles soufflées à la manette :
+
+<img width="640" height="480" alt="OS2-Zero : Les bulles du marsien : bulles soufflées à la manette" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MARSPAD.png" />
+
+## Caméras USB : CAMERA.DLL, Caméra et Gestionnaire de périphériques
+
+
+OS2-Zero sait se servir des <b>caméras USB</b> de la classe vidéo (<b>UVC</b>) : l'<b>Anker PowerConf C200</b> et la plupart des webcams (Logitech, Microsoft LifeCam...). Le pilote est <b>CAMERA.DLL</b> (<code>DLL/CAMERA.PAS</code>) ; l'application <b>Caméra</b> (WEBCAM.EXE, dossier <b>Multimédia</b>) montre l'image, essaie la caméra et en donne les informations ; le <b>Gestionnaire de périphériques</b> liste maintenant les caméras et les autres périphériques USB branchés.
+
+<ul>
+	<li><b>Une seule pile USB</b> : CAMERA.DLL ne touche pas au matériel. La pile USB reste dans <b>GAMEPAD.DLL</b>, qui exporte maintenant une <b>couche USB générique</b> : <code>UsbDevCount</code>, <code>UsbDevInfo</code> (fiche d'un appareil : VID/PID, classe, vitesse, contrôleur, port, adresse, chaînes), <code>UsbCtl</code> (transfert de contrôle), <code>UsbStrOpen</code> / <code>UsbStrRead</code> / <code>UsbStrInfo</code> / <code>UsbStrClose</code> (flux <b>isochrones</b> et <b>en bloc</b>) et <code>UsbPoll</code>. Les flux passent par <b>EHCI</b> (USB 2.0, haute vitesse : 64 iTD, une par trame, jusqu'à 3 × 1024 octets par micro-trame) et <b>xHCI</b> (USB 3 : anneau de TRB isochrones ou normaux). Un appareil vidéo ou audio n'est plus pris pour une manette.</li>
+	<li><b>CAMERA.DLL</b> lit les descripteurs de la classe vidéo (terminal caméra, unité de traitement, unités d'extension, formats MJPEG, YUY2 et NV12 ; H.264 listé seulement), négocie le flux (PROBE / COMMIT, 26, 34 ou 48 octets selon la version UVC), choisit le plus grand réglage de bande passante que le contrôleur accepte (3 × 1024 octets par micro-trame au plus sur EHCI), réassemble les images (en-têtes UVC, bit FID, fin d'image ; une image incomplète est jetée) et pilote les commandes de l'image : luminosité, contraste, teinte, saturation, netteté, gamma, balance des blancs, contre-jour, gain, fréquence du secteur, exposition, mise au point, zoom. Exports : <code>CamOpen</code>, <code>CamScan</code>, <code>CamCount</code>, <code>CamInfo</code>, <code>CamModeCount</code>, <code>CamMode</code>, <code>CamAltCount</code>, <code>CamAlt</code>, <code>CamDesc</code>, <code>CamStart</code>, <code>CamStop</code>, <code>CamPoll</code>, <code>CamGetFrame</code>, <code>CamStats</code>, <code>CamCtlCount</code>, <code>CamCtlInfo</code>, <code>CamCtlSet</code>, <code>CamClose</code>.</li>
+	<li><b>Caméra</b> (WEBCAM.EXE) : fenêtre à l'apparence d'OS/2 Warp 3, menus <b>Fichier</b> (Enregistrer la photo BMP, l'image JPEG, le rapport, Quitter), <b>Caméra</b> (caméra 1 à 4, En marche, format suivant et précédent, valeurs par défaut des réglages, Rechercher les caméras), <b>Affichage</b> (les cinq vues) et <b>Aide</b>, avec des onglets et les boutons 1 à 4 (voyant vert : caméra en marche).</li>
+	<li><b>Décodage</b> dans le programme : JPEG de base (Huffman, IDCT entière, sans virgule flottante, réduction 1/2, 1/4 ou 1/8 au-delà de 640 points de large), YUY2 et NV12 convertis directement ; un <b>fil de calcul</b> (<code>DosCreateThread</code>) reçoit et décode, et cède le processeur toutes les 12 ms pour que le bureau reste fluide.</li>
+	<li><b>Photos</b> : P écrit <code>C:\PHOTOnnn.BMP</code> (pleine taille, 24 bits) ; en MJPEG, Fichier → Enregistrer l'image JPEG écrit l'image de la caméra telle quelle (<code>C:\PHOTOnnn.JPG</code>, avec les tables de Huffman normalisées quand la caméra les omet). Fichier → Enregistrer le rapport écrit tout dans <code>C:\CAMERA.TXT</code>.</li>
+	<li><b>Branchement à chaud</b> : les caméras sont recherchées toutes les 2 secondes ; une caméra débranchée arrête le flux (« Aucune caméra »), rebranchée elle reprend toute seule.</li>
+	<li><code>WEBCAM /TEST</code> fait l'essai complet sans fenêtre et l'écrit sur COM1 (<code>/TEST /CON</code> : sur la sortie standard) : c'est ce qui a servi aux essais automatiques.</li>
+	<li><b>Gestionnaire de périphériques</b> : les périphériques USB branchés sont lus auprès de GAMEPAD.DLL ; les caméras vont dans la nouvelle catégorie <b>Cameras</b> (pilote CAMERA.DLL sur GAMEPAD.DLL), les manettes, claviers et souris USB dans <b>Entrée</b>, les autres (concentrateurs, stockage...) dans <b>Périphériques USB</b>, avec la vitesse, le contrôleur, le port, l'adresse, le VID:PID, le fabricant et le numéro de série. Les contrôleurs USB ne sont plus marqués « Aucun pilote » : leur pilote est GAMEPAD.DLL.</li>
+	<li><b>VirtualBox</b> : Configuration → USB, contrôleur <b>USB 2.0 (OHCI + EHCI)</b> ou <b>USB 3.0 (xHCI)</b>, filtre pour la caméra (par exemple « Anker PowerConf C200 »), puis lancer Caméra.</li>
+	<li><b>Limites</b> : pas de concentrateur (hub) USB externe ; pas de flux vidéo par OHCI ou UHCI (une caméra doit être sur EHCI ou xHCI) ; H.264 non décodé ; pas de son (l'interface audio de la caméra est listée, sans pilote).</li>
+</ul>
+
+<b>Essais</b> : faits dans QEMU avec une caméra UVC émulée (redirection USB <code>usb-redir</code> vers un petit émulateur : 7 formats MJPEG et YUY2 de 160 × 120 à 1280 × 720, 13 commandes, 4 réglages de bande passante), sur EHCI et sur xHCI, en isochrone et en bloc ; pas encore avec une vraie caméra. <code>WEBCAM /TEST</code> donne dans les quatre cas « la caméra fonctionne », environ 30 images par seconde reçues dans chaque format, aucune image jetée et aucune erreur USB (par exemple sur xHCI en isochrone : 31 933 paquets, 18,3 Mo, 0 erreur, 0 paquet perdu). Les essais ont fait corriger le type des TRB isochrones du xHCI (type 5). Dans la fenêtre, sous QEMU sans accélération, le dessin de l'aperçu ralentit tout l'invité : la caméra montre alors de 3 à 16 images par seconde.
+
+Caméra, vue Aperçu (image en direct de la caméra émulée, MJPEG 640 × 480) :
+
+<img width="640" height="480" alt="OS2-Zero : Caméra, vue Aperçu" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CAMERA1.png" />
+
+Vue Formats (formats, tailles et cadences ; Entrée démarre le format choisi) :
+
+<img width="640" height="480" alt="OS2-Zero : Caméra, vue Formats" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CAMERA2.png" />
+
+Vue Réglages (commandes de l'image envoyées à la caméra) :
+
+<img width="640" height="480" alt="OS2-Zero : Caméra, vue Réglages" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CAMERA3.png" />
+
+Vue Informations (fabricant, VID:PID, vitesse, contrôleur EHCI et port, classe vidéo) :
+
+<img width="640" height="480" alt="OS2-Zero : Caméra, vue Informations" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CAMERA4.png" />
+
+Vue Test après « Lancer l'essai » :
+
+<img width="640" height="480" alt="OS2-Zero : Caméra, vue Test" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CAMERA5.png" />
+
+L'objet Caméra dans le dossier Multimédia :
+
+<img width="640" height="480" alt="OS2-Zero : dossier Multimédia avec Caméra" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CAMERA6.png" />
+
+Le Gestionnaire de périphériques avec la catégorie Cameras :
+
+<img width="640" height="480" alt="OS2-Zero : Gestionnaire de périphériques, catégorie Cameras" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVMGR_CAM.png" />
+
+## Multimédia : Audio numérique (DIGAUDIO.PAS), MDM.DLL et pilotes des cartes son
+
+
+Le dossier <b>Multimédia</b> du bureau contient <b>Audio numérique</b>, l'application « Digital Audio » de MMPM/2 (le multimédia d'OS/2 Warp), et les sons du système ; un fichier <code>.WAV</code> ouvert depuis un dossier du bureau s'ouvre aussi dans Audio numérique. Tout est écrit en Pascal et compilé par OS2PC, avec trois nouveaux pilotes pour les cartes son les plus répandues.
+
+<img width="640" height="480" alt="OS/2-0 : Audio numérique (lecture de DEMARRE.WAV) ouvert depuis le dossier Multimédia" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/AUDIONUM.png" />
+
+<table>
+	<tr><th>Élément</th><th>Rôle</th></tr>
+	<tr><td><b>Audio numérique</b> (DIGAUDIO.PAS → DIGAUDIO.EXE)</td><td>Fenêtre de Warp : informations d'édition (partie affichée, sélection avec champs à flèches), boutons début, arrêt, pause, lecture, fin, enregistrement, position du média (position, longueur, temps d'enregistrement disponible), bouton du volume, forme d'onde (clic : position ; glisser ou Maj+clic : sélection ; curseur de lecture ; barre de défilement). Menus Fichier (nouveau, ouvrir, enregistrer, enregistrer sous : boîte avec unités, répertoires et fichiers WAV), Édition (annuler, couper, copier, coller, supprimer, tout sélectionner), Affichage (zoom), Options (effets sur la sélection ou tout le son : inverser, amplifier, atténuer, fondus entrant et sortant, écho, silence), Contrôle, Type (11 025, 22 050, 44 100 Hz ; 8 ou 16 bits ; mono ou stéréo : le son est converti), Aide. Clavier : Espace lecture/arrêt, Début, Fin, flèches (Maj : sélection), Suppr, Ctrl+X, C, V, Z, R. L'enregistrement remplace la sélection ou s'insère à la position. Fichiers WAV PCM 8 ou 16 bits, mono ou stéréo, jusqu'à 3 Mo de son.</td></tr>
+	<tr><td><b>MDM.DLL</b> (DLL/MDM.PAS)</td><td>Le « Media Device Manager » de MMPM/2 : choix du pilote (variable <code>AUDIODRIVER</code> de CONFIG.SYS : SBAUDIO, ICHAUDIO, ESAUDIO ou NONE ; sans elle, détection), fil de flux qui remplit le tampon circulaire de la carte en convertissant le son au format de la carte (8/16 bits, mono/stéréo, changement de fréquence) avec le volume ; interface de chaînes MCI <code>mciSendString</code> pour l'appareil <code>waveaudio</code> (open, play, record, stop, pause, resume, seek, status, set, save, close, info, capability, sysinfo ; positions en millisecondes, échantillons ou octets ; <code>notify</code> poste MM_MCINOTIFY) et <code>mciGetErrorString</code> ; points d'entrée internes MDMPLAY, MDMRECORD, MDMSTOP, MDMPAUSE, MDMPOSITION, MDMSTATE, MDMVOLUME, MDMAUDIOINFO, MDMCARDFORMAT, et MDMSTREAM, MDMFEED pour jouer en flux un son produit au fur et à mesure (Lecteur MP3).</td></tr>
+	<tr><td><b>SBAUDIO.DLL</b> (DLL/SBAUDIO.PAS)</td><td>Creative Sound Blaster 1.x, 2.0, Pro, 16 (et AWE32/64, compatibles) : DSP aux ports 220h à 280h (ou variable <code>BLASTER</code>), version du DSP, DMA ISA 8 bits et 16 bits du 8237 en mode auto-initialisé, mélangeur ; SB16 : 8/16 bits, mono/stéréo, 5 000 à 44 100 Hz.</td></tr>
+	<tr><td><b>ICHAUDIO.DLL</b> (DLL/ICHAUDIO.PAS)</td><td>AC'97 des jeux de composants Intel (ICH à ICH7, 440MX) et compatibles (nVidia nForce, AMD-8111) : recherche sur le bus PCI, remise à zéro du lien AC'97, codec (volumes, fréquence variable VRA), bus maître avec une liste de 32 descripteurs parcourue en boucle ; lecture et enregistrement.</td></tr>
+	<tr><td><b>ESAUDIO.DLL</b> (DLL/ESAUDIO.PAS)</td><td>Ensoniq AudioPCI ES1370 (Sound Blaster PCI 64) : bus maître PCI, canaux DAC2 (lecture) et ADC (enregistrement) en boucle, diviseur de fréquence, codec AK4531 ; lecture et enregistrement.</td></tr>
+</table>
+
+Un pilote de carte son est une DLL à un seul point d'entrée, <code>AUDIOSTRATEGY</code> (ordinal 1), qui reçoit un paquet de requête comme un pilote de périphérique d'OS/2 : détecter, ouvrir (format demandé → format de la carte, tampon circulaire de 64 Ko pris dans le tas du noyau, en mémoire basse : convient au DMA ISA et au bus maître PCI), démarrer, position, arrêter, volume, fermer. La position est lue dans la carte (compteur du 8237, CIV/PICB de l'AC'97, compteur de trame de l'ES1370) : les pilotes n'ont pas besoin des interruptions. Un programme de Presentation Manager n'étant pas préempté, MDM.DLL alimente aussi le tampon quand le programme demande la position du flux.
+
+<img width="640" height="480" alt="OS/2-0 : le dossier Multimédia du bureau (Audio numérique, Lecteur MP3, Notator for OS2-Zero, sons)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MULTIMEDIA.png" />
+
+Le noyau donne maintenant aux processus de grands blocs de mémoire (KrnTaskCtl 15 à 17 : mémoire physique au-delà de 16 Mo, vue à la même adresse, rendue à la fin du processus) : DOSCALLS.DLL les utilise pour DosAllocMem à partir de 64 Ko, au lieu du petit tas du noyau. Le programme <b>DLL/TESTMDM.PAS</b> vérifie MDM.DLL et le pilote (41 vérifications : lecture à 11 025, 22 050 et 44 100 Hz en 8 et 16 bits, mono et stéréo, pause, reprise, arrêt, chaînes MCI, enregistrement, sauvegarde et relecture d'un WAV) ; avec QEMU, <code>-audiodev wav</code> recueille le son produit :
+
+<pre>qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d -audiodev wav,id=son,path=sortie.wav -device sb16,audiodev=son
+qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d -audiodev pa,id=son -device AC97,audiodev=son
+qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d -audiodev pa,id=son -device ES1370,audiodev=son</pre>
+
+Les sons <b>DEMARRE.WAV</b> (carillon, 22 050 Hz, 16 bits, mono) et <b>CLOCHE.WAV</b> (11 025 Hz, 8 bits, stéréo) de <b>IMAGE/SONS</b> sont des sons originaux synthétisés. Écrire ces programmes a fait apparaître d'autres pièges d'OS2PC : <code>Detect</code> (constante de l'unité Graph) et <code>Mem</code> (tableau de Turbo Pascal) sont des noms réservés qui ne peuvent pas nommer une fonction ou une variable.
+
+## Carte son : détection, Gestionnaire de périphériques et installation
+
+
+Sous VirtualBox (Sound Blaster 16 configurée), le Gestionnaire de périphériques ne montrait aucune carte son, l'installation ne proposait pas de choisir la Sound Blaster et le son pouvait manquer sans explication. Quatre causes ont été corrigées :
+
+<ul>
+	<li><b>DEVMGR.EXE</b> appelait <code>MDMAUDIOINFO</code> de MDM.DLL (chargée par DosLoadModule) en empilant les deux paramètres dans le mauvais ordre : les exportations d'une DLL d'OS2PC suivent la convention _System (premier paramètre au sommet de la pile, pile nettoyée par l'appelant). MDM.DLL écrivait donc le nom de la carte dans un tampon de longueur nulle, et la catégorie Multimédia restait vide même quand la carte jouait. La carte détectée s'affiche maintenant (« Carte son Sound Blaster », SBAUDIO.DLL) ; sans carte, une ligne rouge « Carte son : aucune detectee » donne les ressources attendues (ISA 220h, IRQ 5, DMA 1/5, ou PCI AC'97 et AudioPCI) et la raison donnée par chaque pilote. Le menu <b>Périphériques → Rechercher une carte son</b> relance la détection sans redémarrer.</li>
+	<li><b>MDM.DLL</b> ne cherchait la carte qu'une fois : un échec restait définitif jusqu'au redémarrage. Elle note maintenant la raison de chaque pilote essayé (DLL non chargée, point d'entrée absent, carte absente, message du pilote), réessaie seule toutes les 10 s (six fois au plus) tant qu'aucune carte n'est trouvée, et retombe sur les autres pilotes si celui de <code>AUDIODRIVER</code> échoue. Nouveau point d'entrée <code>MDMDETECT</code> (ordinal 111) : relance la détection et rend le même texte que <code>MDMAUDIOINFO</code>, avec la raison quand il n'y a pas de carte.</li>
+	<li><b>SBAUDIO.DLL</b> remet le DSP à zéro de façon plus tolérante : trois essais, attente de l'octet AAh pendant 20 000 lectures puis jusqu'à 60 ms (DosSleep), octets parasites ignorés ; un port qui lit FFh est abandonné tout de suite (aucune carte). En cas d'échec, la raison est précise : DSP muet (avec les octets lus aux ports 22Eh et 22Ah), tas du noyau plein pour le tampon DMA de 128 Ko, tampon au-delà de 16 Mo.</li>
+	<li><b>INSTALL.EXE</b> : la page Configuration du système proposait seulement « Aucun » ou « Sound Blaster » pour le Multimédia, et le choix n'était pas écrit dans CONFIG.SYS (seules les lignes <code>REM</code> l'étaient). Le choix est maintenant : Détection automatique (par défaut), Sound Blaster 16, Intel AC'97 (ICH), Ensoniq AudioPCI ou Aucun ; il écrit <code>SET AUDIODRIVER=SBAUDIO</code> et <code>SET BLASTER=A220 I5 D1 H5 T6</code> (Sound Blaster), <code>SET AUDIODRIVER=ICHAUDIO</code>, <code>ESAUDIO</code> ou <code>NONE</code>. Sur un système déjà installé, il suffit d'ajouter ces deux lignes à <code>C:\CONFIG.SYS</code> (ou de retirer le <code>REM</code>).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : le Gestionnaire de périphériques montre la carte Sound Blaster 16 et son pilote SBAUDIO.DLL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVMGR_SB16.png" />
+
+<img width="640" height="480" alt="OS2-Zero : sans carte son, le Gestionnaire de périphériques donne la raison de chaque pilote" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVMGR_SANS_SON.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Périphériques, Rechercher une carte son" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVMGR_RECHERCHE_SON.png" />
+
+## OpenGL (OPENGL.DLL) et Essai OpenGL (APPS/GLTEST.PAS)
+
+
+OS/2-0 a maintenant <b>OpenGL 1.1</b> : <b>OPENGL.DLL</b> (DLL/OPENGL.PAS) est un rendu logiciel porté de l'OPENGL32.DLL de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a> (moteur de rastérisation et couche GL de son noyau VMM32), avec l'interface de Presentation Manager de l'OpenGL d'OS/2 Warp (<b>PGL</b>) à la place de WGL : <code>pglChooseConfig</code> (attributs PGL_RGBA, PGL_DOUBLEBUFFER, PGL_DEPTH_SIZE…), <code>pglQueryConfigs</code>, <code>pglCreateContext</code>, <code>pglMakeCurrent(hab, hgc, hwnd)</code>, <code>pglSwapBuffers(hab, hwnd)</code> (tampon arrière recopié dans la zone client par <code>GpiDrawBits</code> en 24 bits), <code>pglDestroyContext</code>, <code>pglGetCurrentContext</code>, <code>pglQueryVersion</code>… : 389 fonctions exportées (371 <code>gl*</code>, 18 <code>pgl*</code>).
+
+<ul>
+	<li>Sommets par glBegin/glEnd et tableaux de sommets (glDrawArrays, glDrawElements, glInterleavedArrays), piles de matrices, 8 lumières et matériaux, brouillard, découpage, textures 2D corrigées en perspective (deux unités), tampon Z de 24 bits, test et mélange alpha, glScissor, glPushAttrib, glGet*, glReadPixels et glDrawPixels.</li>
+	<li>Les tampons suivent la taille de la fenêtre (agrandir la fenêtre les recrée).</li>
+	<li>Comme dans Pasdows, les listes d'affichage, l'accumulation, le stencil, les évaluateurs, le mode sélection et <code>pglUseFont</code> sont acceptés sans effet ; seul le mode RVB existe (pas d'index de couleur).</li>
+	<li>Les paramètres flottants suivent la convention de Pasdows : un <code>float</code> est passé par ses 32 bits IEEE (LongInt), un <code>double</code> en deux LongInt (bas, haut).</li>
+	<li>PMGPI.DLL a un chemin rapide pour <code>GpiDrawBits</code> d'une image de 24 bits par pel (sans étirement) : la recopie de chaque image est environ trois fois plus rapide.</li>
+</ul>
+
+L'objet <b>Essai OpenGL</b> du dossier <b>Multimédia</b> (GLTEST.EXE, l'exemple de Pasdows réécrit pour Presentation Manager) dessine un cube texturé et éclairé (glBegin/glEnd), une pyramide en tableaux de sommets (glDrawElements), un sol dans le brouillard et un carré translucide (mélange alpha), en double tampon ; Échap ou la fermeture de la fenêtre pour quitter. Il écrit dans le journal le nom du rendu et, après 30 images, l'erreur GL (0).
+
+<img width="640" height="480" alt="OS/2-0 : Essai OpenGL (cube texturé et éclairé, pyramide, sol dans le brouillard, carré translucide)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OPENGL_GLTEST.png" />

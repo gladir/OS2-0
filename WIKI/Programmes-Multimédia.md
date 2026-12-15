@@ -1,0 +1,246 @@
+Le dossier **Multimédia** regroupe les applications du son et de la vidéo. Les pilotes et bibliothèques (MDM.DLL, cartes son, OpenGL, manettes, caméras) sont décrits dans [Matériel et multimédia](Matériel-et-multimédia).
+
+**Sur cette page :**
+
+- [Lecteur MP3 (MP3PLAY.PAS)](#lecteur-mp3-mp3playpas)
+- [Notator for OS2-Zero (NOTATOR.PAS)](#notator-for-os2-zero-notatorpas)
+- [Convertisseur de format vidéo (APPS/ANYMP4.PAS)](#convertisseur-de-format-vidéo-appsanymp4pas)
+- [Visionneuse vidéo (APPS/VIDPLAY.PAS)](#visionneuse-vidéo-appsvidplaypas)
+- [Compteur de décibels (DBMETER.PAS)](#compteur-de-décibels-dbmeterpas)
+
+## Lecteur MP3 (MP3PLAY.PAS)
+
+
+Le <b>Lecteur MP3</b> du dossier <b>Multimédia</b> joue les fichiers MP3 (MPEG-1, 2 et 2.5 Layer III, débit fixe ou variable, mono ou stéréo, 8 000 à 48 000 Hz) dans l'apparence des appareils multimédias de Warp, avec les menus déroulants habituels : afficheur noir (temps en chiffres à sept segments, titre défilant, débit, fréquence, stéréo, numéro du morceau, analyseur de spectre, voyants ÉGAL, ALÉA, RÉP), barre de position, boutons début, recul, lecture, pause, arrêt, avance, fin et éjection (ouvrir), volume, balance, aléatoire et répéter, et un carnet à deux onglets : <b>Liste de lecture</b> et <b>Égaliseur</b>. Tout est dans un seul fichier source, <b>MP3PLAY.PAS</b>, compilé par OS2PC : le décodeur vient de <code>PLAYMP3.PAS</code> (dépôt MP3-Player-0 : décodeur procédural sans bibliothèque externe ; tables Huffman et fenêtre de synthèse de PDMP3, domaine public ; tables de bandes et facteurs LSF de minimp3, CC0), accéléré pour le temps réel (table |x|^(4/3), synthèse polyphase et IMDCT par symétrie, anneau de synthèse, sous-bandes nulles sautées). Le son passe par MDM.DLL et le pilote de la carte son.
+
+<img width="640" height="480" alt="Lecteur MP3 : lecture d'AURORE.MP3, liste de lecture et analyseur de spectre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MP3PLAY.png" />
+
+<table>
+	<tr><th>Fonction</th><th>Détails</th></tr>
+	<tr><td>Liste de lecture</td><td>Ajouter des fichiers ou un dossier entier, retirer, effacer, monter, descendre, trier (titre ou nom de fichier), mélanger ; double clic ou Entrée : jouer ; durée de chaque morceau (en-tête Xing/Info ou débit) et durée totale. Titre et artiste des étiquettes ID3 v1 et v2.2 à v2.4 (Latin-1, UTF-16, UTF-8). Listes M3U (ouvrir, enregistrer). La liste n'a pas de taille maximale. Elle est gardée d'une fois à l'autre (MP3PLAY.M3U dans le dossier du programme) avec le volume, la balance, l'égaliseur et les options (MP3PLAY.INI) ; au premier lancement, elle contient les MP3 du dossier du programme.</td></tr>
+	<tr><td>Égaliseur</td><td>10 bandes (60 Hz à 16 kHz) et préamplification, de −12 à +12 dB, et 12 préréglages (Normal, Classique, Club, Danse, Basses, Aigus, Basses et aigus, Rock, Pop, Jazz, Voix, Salle de concert). Il agit sur les 576 raies de fréquence de chaque granule avant la synthèse ; le spectre affiché est celui du son en train d'être joué.</td></tr>
+	<tr><td>Menus</td><td>Fichier (ouvrir, ajouter des fichiers ou un dossier, ouvrir et enregistrer une liste M3U, informations sur le morceau, quitter), Lecture (lecture/pause, arrêt, précédent, suivant, reculer et avancer de 5 s, aléatoire, répéter la liste ou le morceau), Liste (jouer la sélection, retirer, effacer, monter, descendre, trier, mélanger), Égaliseur (actif, préréglages), Affichage (onglet, temps écoulé ou restant, spectre), Aide.</td></tr>
+	<tr><td>Clavier</td><td>Espace lecture/pause, S arrêt, ← et → (5 s), Pg préc. et Pg suiv. (morceau), + et − (volume), ↑ et ↓ (sélection), Entrée (jouer la sélection), Suppr (retirer), Ctrl+O (ouvrir), Ctrl+A (ajouter), F1 (aide).</td></tr>
+	<tr><td>Ligne de commande</td><td><code>MP3PLAY [fichier.MP3 ... | liste.M3U] [/NOSAVE]</code> : les morceaux donnés sont joués tout de suite ; sans paramètre, la liste de la dernière fois. Un <code>.MP3</code> ou un <code>.M3U</code> ouvert depuis un dossier du bureau s'ouvre dans le Lecteur MP3.</td></tr>
+</table>
+
+<img width="640" height="480" alt="Lecteur MP3 : page Égaliseur (préréglage Rock)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/MP3PLAYEQ.png" />
+
+Un fil d'exécution décode le MP3 en avance dans un anneau de 3 secondes que MDM.DLL joue en flux : <code>MDMSTREAM</code> (ordinal 109) donne l'anneau et le format, <code>MDMFEED</code> (ordinal 110) annonce le nombre d'octets écrits et rend la position jouée ; si le décodeur prend du retard, MDM joue du silence sans avancer. Un programme de Presentation Manager n'étant pas préempté, le fil du décodeur cède le processeur après chaque trame par <code>DosSleep(0)</code>, qui passe maintenant la main aux autres fils (KDelay(0) du noyau) : la fenêtre reste active pendant la lecture. Le morceau d'exemple <b>AURORE.MP3</b> de <b>IMAGE/MUSIQUE</b> (« Aurore sur Warp », 28 s, 128 kbit/s) est une composition originale synthétisée.
+
+## Notator for OS2-Zero (NOTATOR.PAS)
+
+
+<b>Notator for OS2-Zero</b> est le portage pour Presentation Manager de <code>NOTATOR.PAS</code> du dépôt OFFICE-0, un clone du séquenceur MIDI et éditeur de partition <i>Notator SL</i> (Turbo Pascal 7 et Free Pascal : BGI en 640 × 480, souris de l'interruption 33h, haut-parleur, MPU-401 ou synthétiseur de Windows). On le lance par l'objet <b>Notator for OS2-Zero</b> du dossier <b>Multimédia</b>, ou à l'invite : <code>NOTATOR [fichier.SON | fichier.MID] [/PLAY]</code> ; il s'ouvre (seul ou avec un morceau) sur l'édition de partition (F1 : page d'arrangement). Les exemples d'OFFICE-0 (<code>SAMPLES/NOTATOR</code>) sont fournis dans <b>IMAGE/NOTATOR</b> et copiés à la racine du CD-ROM et du disque : <code>BLUES_C</code>, <code>CANON_RE</code>, <code>FREREJAC</code> (<code>FRERE_JACQUES</code>, nom 8.3), <code>GROOVES</code>, <code>ODE_JOIE</code> et <code>TWINKLE</code>, chacun en <code>.SON</code> et en <code>.MID</code>, avec <code>NOTATOR.TXT</code>.
+
+<img width="640" height="480" alt="Notator for OS2-Zero : page d'arrangement de BLUES_C.SON pendant la lecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTATOR.png" />
+
+Toutes les fonctions de la version DOS sont conservées : page d'arrangement (4 chaînes de 99 patterns de 16 pistes, paramètres de piste, boutons DROP, PUNCH, SOLO, MUTE, CYCLE…), partition (clés, armures, ligatures, triolets, silences, paroles, palette de 14 symboles, hyper-éditeur de vélocité ou de contrôleurs), matrice (piano roll), liste d'événements avec filtres, quantification et groove adaptatif, transposition, vélocité, longueurs, copie de pistes, de patterns et de mesures, insertion et suppression de mesures, annulation, presse-papiers, enregistrement au clavier d'ordinateur (Z..M et Q..P), métronome, décompte, boucle entre locators, punch, morceau de démonstration, fichiers <code>.SON</code> et MIDI standard (lecture et écriture), impression de la partition et copie d'écran PBM, options dans <code>NOTATOR.OPT</code>, trois langues (<code>LANGUAGE=EN</code>, FR ou GR).
+
+<img width="640" height="480" alt="Notator for OS2-Zero : partition d'ODE_JOIE.SON avec les paroles (F2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTATOR_PARTITION.png" />
+
+<table>
+	<tr><th>Version DOS</th><th>Notator for OS2-Zero</th></tr>
+	<tr><td>Écran BGI de 640 × 480 en 16 couleurs</td><td>Image de 640 × 480 en mémoire (un octet par point, couleurs du BGI) montrée dans la zone client par <code>GpiDrawBits</code>, seulement pour les zones modifiées ; les routines de Graph utilisées (Line, Rectangle, Bar, FillPoly, Ellipse, FillEllipse, Arc, PutPixel, GetPixel, OutTextXY avec la police 8 × 8, styles de trait et de remplissage, SetWriteMode) sont écrites dans le programme.</td></tr>
+	<tr><td>Barre de menus et barre de titre GEM dessinées (lignes 0 à 33)</td><td>Barre de titre (nom du morceau, <code>*</code> s'il est modifié) et barre de menus de PM construites à partir des tables de menus d'origine (mêmes commandes, raccourcis affichés, coches et éléments grisés mis à jour par WM_INITMENU) ; F12 ouvre la barre de menus, F10 reste la touche de NOTATOR (valeur de note) ; la fermeture de la fenêtre passe par Quitter.</td></tr>
+	<tr><td>Boîtes de dialogue noir et blanc</td><td>Style d'OS/2 : fond gris, barre de titre bleue avec menu système, boutons et champs en relief ; les confirmations sont des <code>WinMessageBox</code>. L'aide (F11) n'est plus tronquée à 255 caractères.</td></tr>
+	<tr><td>KeyPressed, ReadKey, souris de l'Int 33h</td><td>File d'événements remplie par la procédure de fenêtre (WM_CHAR traduit en codes du BIOS, boutons et déplacements de la souris, commandes des menus) ; quand rien n'attend, le moteur avance (lecture, enregistrement, métronome) et le programme rend la main quelques millisecondes.</td></tr>
+	<tr><td>Haut-parleur, MPU-401, synthétiseur waveOut de Windows</td><td>Le synthétiseur logiciel (ondes, enveloppes, sons de batterie) est joué par <b>MDM.DLL</b> sur la carte son (Sound Blaster 16, AC'97, ES1370) : un flux de 20 s (44 100 Hz, 16 bits, stéréo) rempli juste devant la position de lecture ; menu MIDI → Sortie MIDI : carte son, MPU-401 (réservé à la version DOS) ou aucune.</td></tr>
+	<tr><td>Fichiers <code>.SON</code> écrits avec BlockWrite des enregistrements</td><td>Même disposition, octet par octet (OS2PC range les <code>String[n]</code> sur 256 octets) : un morceau enregistré par OS/2-0 est identique à celui de la version DOS.</td></tr>
+	<tr><td>Cellule FREE : MemAvail</td><td>Mémoire libre du système en Ko (DosQuerySysInfo).</td></tr>
+</table>
+
+<img width="640" height="480" alt="Notator for OS2-Zero : vue Matrice (F3) et menu Fonctions de la barre de menus de PM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOTATOR_MENU.png" />
+
+Le portage a aussi fait apparaître deux pièges d'OS2PC : une variable locale qui porte le nom d'une procédure (<code>Info</code>) donne, avec <code>@</code>, l'adresse de la procédure (MDM.DLL écrivait alors le nom de la carte son par-dessus son code) ; et les fonctions locales qui lisent les variables de la procédure englobante (<code>SlotOf</code> de LoadMidi, <code>Sc</code> de CmdResolution, <code>Fl</code> de LoadOptions) sont sorties au niveau du programme.
+
+Les fichiers <code>.SON</code> et <code>.MID</code> s'ouvrent dans Notator depuis l'Explorateur OS2-Zero et depuis les dossiers du bureau (icône de Notator). Sous VirtualBox, Notator pouvait s'arrêter (SYS3175) pendant la lecture : <b>MDM.DLL</b> alimentait le flux depuis deux fils à la fois, son propre fil et celui du programme qui demande la position (<code>MdmPosition</code>), sans exclusion ; deux remplissages simultanés de l'anneau de la carte pouvaient écrire au-delà de sa fin. Un verrou (<code>XCHG</code> atomique) les sépare maintenant. L'assembleur intégré d'OS2PC ne codait <code>XCHG</code> qu'entre deux registres et omettait sans message <code>XCHG reg,[mem]</code> : il produit maintenant l'instruction (87h /r) dans les deux sens. Notator s'ouvre maintenant sur l'édition de partition ; pendant la lecture dans cette vue, les cases de position (en haut) et la tête de lecture étaient recopiées à l'écran en un seul rectangle, presque tout l'écran à chaque double croche, et le son se hachait : elles sont envoyées séparément, le synthétiseur est aussi alimenté pendant les longs dessins, et il calcule 200 ms d'avance au lieu de 50.
+
+## Convertisseur de format vidéo (APPS/ANYMP4.PAS)
+
+
+Le dossier <b>Multimédia</b> contient le <b>Convertisseur de format vidéo</b> (ANYMP4.EXE, icône de deux pellicules reliées par une flèche jaune). C'est le portage pour Presentation Manager d'<b>ANYMP4.PAS</b> du dépôt <b>FFMPEG-0</b>, un convertisseur vidéo, audio et image complet écrit en Pascal, sans bibliothèque externe. <b>Tout</b> le programme d'origine est repris dans un seul fichier, <code>APPS/ANYMP4.PAS</code> (environ 134 000 lignes) : les moteurs (environ 125 000 lignes) sont recopiés tels quels, et l'interface est refaite pour PM avec l'apparence d'OS/2 Warp 3.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Multimédia avec l'icône du Convertisseur de format vidéo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_MULTIMEDIA.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Convertisseur de format vidéo, onglet Convertisseur avec trois fichiers" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_PRINCIPAL.png" />
+
+<ul>
+	<li><b>Entrées</b> : MP4, MOV, M4V, 3GP, FLV, AVI, MKV, WebM, TS, M2TS, MTS, MXF, WMV, ASF, MPG, VOB, OGV et flux bruts ; vidéo H.264, HEVC, VP8, VP9, AV1, VP6, ProRes, MPEG-1/2/4, H.263 (Sorenson), VC-1, Theora, MJPEG ; audio MP3, AAC, AC-3, DTS, Vorbis, Opus, WMA, FLAC, WAV, AIFF, VOC, MOD ; images BMP et GIF.</li>
+	<li><b>Sorties</b> : MP4, MOV, M4V, 3GP, FLV, AVI, MKV, WebM, TS, M2TS, MXF, WMV, MPG, OGV ; MP3, WAV, AIFF, AU, AAC, M4A, OGG, AC-3, FLAC, WMA ; GIF et BMP. Copie de flux sans perte quand c'est possible (avec découpe), sinon transcodage.</li>
+	<li><b>Carnet à cinq onglets</b> (reliure à spirale, comme les carnets d'OS/2) :
+	<ul>
+		<li><b>Convertisseur</b> : liste des fichiers avec miniature, source, sortie, piste audio et sous-titre ; <b>Modifier</b> (rotation, rognage, effets, filigrane, audio, sous-titre), <b>Couper</b>, <b>Format de sortie</b> (vidéos, audio, appareils, images ; 81 profils, personnalisables), Convertir tout, fusion en un seul fichier ; aperçu vidéo animé en cliquant sur une miniature.</li>
+		<li><b>Ripper</b> : DVD (dossier VIDEO_TS ou image ISO/UDF) et Blu-ray (dossier BDMV ou image), titres et chapitres, copie sans réencodage (MPEG-2 PS, M2TS).</li>
+		<li><b>MV</b> : diaporama (GIF animé et musique MP3) avec thèmes et transitions.</li>
+		<li><b>Collage</b> : 12 modèles, rapports 16:9, 4:3, 1:1 et 9:16, bordure, couleur, exportation BMP ou GIF.</li>
+		<li><b>Boîte à outils</b> : 16 outils (compresseur, métadonnées ID3, créateur de GIF, anaglyphe 3D, amélioration, rogneur, fusion, vitesse, inverseur, rotateur, volume, synchronisation audio, couleurs, recadrage, filigrane, extraction de l'audio).</li>
+	</ul></li>
+	<li><b>Menus d'OS/2</b> : la barre de menus dessinée par l'original est remplacée par une vraie barre de menus de PM (<b>Fichier</b>, <b>Édition</b>, <b>Affichage</b>, <b>Outils</b>, <b>Aide</b>, avec mnémoniques et coches) ; les dialogues sont gris en relief, et la boîte de choix des fichiers est à l'OS/2 (Nom du fichier, Lecteur, Répertoires, Fichiers, Type de fichier).</li>
+	<li><b>Le bureau reste réactif</b> pendant une conversion : la logique de l'application et les moteurs tournent dans un fil séparé (<code>DosCreateThread</code>), que le noyau préempte comme un programme ordinaire (nouvelle opération <code>KrnTaskCtl 37</code>), alors que le fil des fenêtres reste coopératif comme tout programme PM. Le fil de PM ne recopie par <code>GpiDrawBits</code> que la partie de l'image qui a changé.</li>
+	<li><b>Fichiers</b> : options dans ANYMP4.INI à côté de l'exécutable ; sortie par défaut dans <code>X:\ANYMP4\SORTIE</code> (X : premier disque inscriptible). Exemples (vidéos et son synthétiques) dans <code>C:\ANYMP4</code> : IN264.MP4 (H.264 et AAC), INVP9.WEB (WebM VP9), IN.MP3, IN.BMP.</li>
+	<li><b>Ligne de commande</b> : <code>ANYMP4 [fichier ...]</code> ajoute les fichiers à la liste ; <code>/ONGLET:n</code> ouvre l'onglet n ; <code>/TEST</code> fait les essais des moteurs et de l'interface (résultats sur COM1) ; <code>/LOT:fichier</code> fait des conversions en lot, et <code>/DUMP</code> ou <code>/DUMPF:fichier</code> recopient les sorties sur COM1 en hexadécimal pour les vérifier sur une autre machine ; <code>/?</code> donne l'aide.</li>
+</ul>
+
+Menu <b>Fichier</b> et menu <b>Outils</b> de la barre de menus de PM :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, menu Fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_MENU_FICHIER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, menu Outils et onglet Boîte à outils" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_MENU_OUTILS_COCHE.png" />
+
+Format de sortie (profils vidéo, audio, appareils et images) :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, dialogue Format de sortie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_FORMAT.png" />
+
+Modifier (rotation et rognage, avec l'aperçu avant et après), puis Couper :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, dialogue Modifier, rotation et rognage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_MODIFIER_ROTATION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, dialogue Couper d'une vidéo VP9" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_COUPER_VP9.png" />
+
+Conversion en cours (progression dans la ligne de chaque fichier, bouton Arrêter) :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, conversion en cours" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_PROGRESSION.png" />
+
+Ripper (image ISO d'un DVD), MV (aperçu du diaporama), Collage et Boîte à outils :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, onglet Ripper avec un DVD" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_RIPPER_DVD.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, aperçu d'un diaporama MV" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_MV_APERCU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, onglet Collage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_COLLAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, onglet Boîte à outils" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_OUTILS.png" />
+
+Boîte de choix des fichiers à l'OS/2, et la boîte À propos :
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, boîte de choix d'une image ISO" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_SELECTEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Convertisseur de format vidéo, boîte À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ANYMP4_APROPOS.png" />
+
+<b>Changements du système</b> faits pour ce programme :
+<ul>
+	<li><b>Programmes de plus de 4 Mo</b> : ANYMP4.EXE fait 5,3 Mo, et son image en mémoire, variables globales comprises, fait environ 17 Mo, plus que la fenêtre de 4 Mo d'un processus (00400000h-007FFFFFh). OS2PC ajoute maintenant une section <code>.reloc</code> à un tel exécutable (et à lui seul : les autres restent identiques), et le noyau le charge à son adresse physique en appliquant les relocalisations, comme il le faisait déjà pour un LX de plus de 4 Mo (PYTHON3.EXE) ; 64 Mo au plus.</li>
+	<li><b>KrnTaskCtl 37</b> : un fil de calcul d'un programme PM peut être préempté par la minuterie, alors que les autres fils de ce programme restent coopératifs.</li>
+	<li><b>Corrections d'OS2PC</b> trouvées par ce portage : variables globales placées en double dans la zone des zéros ; constante typée initialisée par <code>@V</code> ; indexation d'un paramètre sans type (<code>TArr(B)[i]</code>, qui partait de la valeur du premier octet) ; <code>@P</code> d'une variable procédurale en mode TP ; constantes réelles définies par une expression (<code>1.0/32768.0</code> valait 1.0) ; constantes entières de 64 bits ; <code>ReallocMem</code> du runtime, qui appelait une fonction que le noyau n'exporte pas. Les 305 programmes du dépôt ont été compilés par l'ancien et le nouvel OS2PC puis comparés : 292 sont identiques ; les 13 autres ne changent que par ces corrections (par exemple <code>PiOver180</code> de Paint, qui valait Pi, ou <code>math.erf</code> de Python 3, maintenant juste).</li>
+</ul>
+
+<b>Essais</b> dans QEMU (256 Mo) :
+<ul>
+	<li><code>ANYMP4 /TEST</code> : 49 essais, 49 OK, 0 échec.</li>
+	<li>Conversions en lot de fichiers d'essai courts (fabriqués par ffmpeg sur une autre machine) : 35 sur 37 réussissent. Les deux autres échouent à cause du banc d'essai : une sortie 1080p dont le fichier temporaire ne tient pas dans le disque en mémoire du CD-ROM en direct, et une extension de 4 lettres tronquée par le CD-ROM. Chaque sortie, recopiée sur COM1, a été relue par ffprobe et décodée par ffmpeg sans erreur.</li>
+	<li>Comparés aux sorties du programme d'origine compilé par Free Pascal sous Linux, ces fichiers sont identiques octet pour octet en MP3, WAV, ADPCM, AIFF, AU, AAC, M4A, WMA, AC-3, FLAC, ProRes, DNxHD, MP4 5.1, MKV AC-3, TS, BMP, GIF et image vers MP4. Le Ripper donne exactement le VOB du DVD d'essai. Écarts restants : numéro de série Ogg (aléatoire), identifiant et date du MXF, décodage Vorbis (quelques échantillons à ±1), et H.264 avec perte (arrondis du x87 contre SSE, même qualité à 0,001 dB près).</li>
+	<li>Interface : tous les onglets, menus et dialogues ; une vidéo tournée et éclaircie, et une vidéo VP9 coupée par l'interface, ont été relues et vérifiées. Le menu système de la fenêtre s'ouvre aussi vite pendant un transcodage qu'au repos.</li>
+	<li>QEMU sans accélération est environ 30 fois plus lent que la machine hôte : transcodage d'une courte vidéo en VP9 en 682 s, en AV1 en 719 s, en AVI en 65 s. Non essayés : Blu-ray, DVD avec de vrais menus, sorties 1080p ; VirtualBox et une vraie machine.</li>
+</ul>
+
+<b>Ascenseurs (corrigé)</b> : un clic dans la piste d'un ascenseur, entre les deux flèches, ne faisait rien (liste des profils du dialogue Format de sortie, liste des fichiers, boîte de fichiers, Ripper, aide...). Il fait maintenant défiler la liste d'une page vers le haut ou vers le bas, et le curseur de l'ascenseur se glisse à la souris. Les dialogues reçoivent ces défilements comme des clics sur les flèches. Essai dans QEMU : dialogue Format de sortie (page suivante, page précédente, glissement du curseur, puis choix d'un profil) et boîte Ajouter des fichiers.
+
+<b>Étiquettes et mémoire (corrigé)</b> : OS2PC donnait à chaque étiquette (<code>Label</code> / <code>Goto</code>) un nom global dans l'assembleur ; quand deux routines avaient la même étiquette (<code>Done</code>, <code>Fin</code>, <code>NotCoded</code>...), tous les <code>Goto</code> sautaient à la première, et une étiquette numérique pouvait rejoindre un label interne du générateur. Dans le Convertisseur, le décodeur WMV2 sautait ainsi au milieu d'un autre décodeur (division par zéro). Le nom porte maintenant la routine. Les programmes du dépôt qui utilisent <code>Goto</code>, compilés par l'ancien et le nouvel OS2PC, restent identiques, sauf ANYMP4 et DEBUG (le désassembleur de DEBUG avait <code>Goto 1</code>, qui sautait à un label interne). Les fuites de mémoire de quelques moteurs (images MJPEG, H.264 et MPEG-4 non libérées d'une lecture à l'autre, arbres WMV2 et WMA recréés) sont aussi corrigées dans ANYMP4 : elles vidaient la mémoire quand on traitait plusieurs fichiers.
+
+## Visionneuse vidéo (APPS/VIDPLAY.PAS)
+
+
+Le dossier <b>Multimédia</b> contient la <b>Visionneuse vidéo</b> (VIDPLAY.EXE, icône d'un moniteur dont l'écran porte le triangle de lecture). Elle lit les vidéos <b>MP4, M4V, MOV, 3GP, 3G2, F4V, FLV, AVI, DivX, WMV, ASF</b> et <b>MKV</b> avec le son. Tout le programme est dans un seul fichier, <code>APPS/VIDPLAY.PAS</code> (environ 127 000 lignes), compilé par OS2PC : les moteurs (démultiplexeurs, décodeurs vidéo et audio, conversion YUV) sont recopiés du Convertisseur de format vidéo (ANYMP4.PAS, portage du dépôt FFMPEG-0), et le reste (fils de décodage, synchronisation, interface) est propre à la visionneuse.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Multimédia avec l'icône de la Visionneuse vidéo" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MULTIMEDIA.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de MANDEL.MP4 (H.264 et AAC)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MP4.png" />
+
+<ul>
+	<li><b>Formats</b> : le format est reconnu par le contenu du fichier, pas par l'extension (les noms 8.3 du CD-ROM tronquent les extensions). Image : H.264, HEVC, MPEG-4 part 2 (XviD, DivX, FMP4, mp4v), H.263 et Sorenson Spark, MS-MPEG4/WMV1/WMV2, Motion JPEG, VP8. Son : AAC LC, MP3, MP2, AC-3, WMA 1 et 2, PCM, ADPCM IMA et MS.</li>
+	<li><b>Synchronisation</b> : le son est joué par MDM.DLL, et sa position sert d'horloge maîtresse ; chaque image porte son instant d'affichage, et une image en retard est sautée. Sans son, l'horloge du système prend le relais. Le décodage de l'image et celui du son se font dans deux fils préemptibles (KrnTaskCtl 37) : le bureau reste réactif pendant la lecture.</li>
+	<li><b>Affichage</b> : image convertie de YUV en 24 bits, ou en 256 et 16 couleurs (tramage) selon l'écran ; taille d'origine, taille x2 ou ajustée à la fenêtre (proportions gardées, bandes noires).</li>
+	<li><b>Menus</b> à l'OS/2 : <b>Fichier</b> (Ouvrir, Ouvrir plusieurs fichiers, Liste de lecture, Fichiers récents, Informations, Quitter), <b>Lecture</b> (lecture et pause, arrêt, image suivante, avancer et reculer de 5 s ou d'une minute, boucle, fichier suivant et précédent), <b>Affichage</b> (tailles, barre de commande), <b>Son</b> (volume, sourdine, piste audio), <b>Aide</b> (Touches, À propos).</li>
+	<li><b>Barre de commande</b> grise à la MMPM/2 : curseur de position cliquable et déplaçable avec le temps écoulé et la durée, boutons début, reculer, lecture, pause, arrêt, avancer, fin, sourdine et volume.</li>
+	<li><b>Fichiers</b> : réglages et fichiers récents dans VIDPLAY.INI à côté de l'exécutable. Exemples synthétiques dans <code>C:\VIDPLAY</code> : MANDEL.MP4 (H.264 et AAC), VIE.FLV (Sorenson et MP3), MIRE.AVI (XviD et MP3), DEGRADE.WMV (WMV2 et WMA2), BARRES.MOV (H.264 et AAC, mire avec code temporel). La boîte Ouvrir se place dans ce dossier à la première ouverture.</li>
+	<li><b>Ligne de commande</b> : <code>VIDPLAY [fichier ...]</code> ; <code>/TEST[:dossier]</code> décode des fichiers d'essai sans affichage et compare chaque image à une référence (résultats sur COM1) ; <code>/PERF</code> mesure la lecture.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de VIE.FLV (Sorenson Spark et MP3)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_FLV.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de MIRE.AVI (XviD et MP3)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_AVI.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de BARRES.MOV, mire avec code temporel" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MOV.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture de DEGRADE.WMV (WMV2 et WMA2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_WMV.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MENU_FICHIER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Lecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MENU_LECTURE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Affichage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MENU_AFFICHAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Son" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MENU_SON.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu Aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_MENU_AIDE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, boîte Ouvrir une vidéo dans C:\VIDPLAY" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_OUVRIR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, liste de lecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_LISTE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, Informations sur le fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_INFO.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, lecture en pause" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_PAUSE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, fenêtre agrandie, image ajustée à la fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_AJUSTE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, menu système ouvert pendant la lecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_BUREAU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, boîte Touches" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_TOUCHES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Visionneuse vidéo, boîte À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIDPLAY_APROPOS.png" />
+
+<b>Essais</b> dans QEMU (256 Mo) :
+<ul>
+	<li><code>VIDPLAY /TEST</code> sur des fichiers d'essai synthétiques (176 × 144, 4 s, fabriqués par ffmpeg sur une autre machine) : 83 essais, 81 OK. Chaque image est comparée à une référence calculée par ffmpeg (écart 0) en MP4 (H.264 + AAC, H.264 + AC-3), M4V, MOV, F4V, 3GP (H.263), 3G2 (MPEG-4), FLV (H.264 + AAC, Sorenson + MP3), AVI (XviD + MP3, MJPEG + PCM, FMP4 + ADPCM IMA, MJPEG + ADPCM MS), DivX (MP2), WMV (WMV2 + WMA2), ASF (WMV1 + WMA1), MKV (H.264, VP8) et MP4 HEVC ; le son, une recherche à mi-fichier et la synchronisation sont vérifiés aussi. Les deux échecs sont le même fichier WebM VP9 (images fausses), format non demandé.</li>
+	<li>Lecture avec le son des cinq exemples, liste de lecture, boîte Ouvrir, curseur de position, pause, image suivante, volume et sourdine, vues x2 et ajustée, tous les menus et dialogues. Les fichiers abîmés (coupés ou remplis de déchets) sont lus en partie ou refusés, sans plantage.</li>
+	<li>QEMU sans accélération est lent : en 176 × 144, la moitié environ des images sont affichées (les autres sont sautées pour garder le son juste) ; en 320 × 240, la copie de l'image à l'écran (GpiDrawBits, point par point) prend 70 à 80 ms. Non essayés : l'affichage en 256 et 16 couleurs (seule la conversion est vérifiée), les vidéos plus grandes que 640 × 360, VirtualBox et une vraie machine.</li>
+	<li>Non pris en charge : VP9 (défectueux), MPG et VOB, le son Vorbis, Opus, HE-AAC et WMA Pro ; VP6 et WMV3/VC-1 sont branchés mais n'ont pas pu être essayés (pas d'encodeur sur la machine hôte).</li>
+</ul>
+
+<b>Corrections de Presentation Manager</b> trouvées par la Visionneuse vidéo :
+<ul>
+	<li><b>GpiDrawBits plus rapide</b> (PMGPI.DLL) : une image de 24 bits par point copiée sans étirement (SRCCOPY) vers l'écran VESA en couleurs vraies (15, 16, 24 ou 32 bits) n'est plus copiée point par point (test de découpage et écriture à chaque point) : chaque rangée est découpée une fois par rectangle de découpage, puis recopiée directement en mémoire vidéo. Les couleurs par défaut de PM gardent leur conversion vers le gris du VGA. Mesure dans QEMU (<code>VIDPLAY /PERF</code>, écran 640 × 480 × 32) : 52 → 10 ms par image en 176 × 144, 115 → 22 ms en 320 × 240, 390 → 36 ms en 632 × 347.</li>
+	<li><b>Dessin hors de WM_PAINT</b> (PMWIN.DLL) : <code>WinFillRect</code>, <code>WinDrawText</code> et les autres dessins de PMWIN sur un espace obtenu par <code>WinGetPS</code> (animation à la minuterie) passaient par-dessus les fenêtres placées au-dessus (une liste de lecture, un dialogue). Ils évitent maintenant ces fenêtres, comme PMGPI le faisait déjà. Essai : une fenêtre animée à la minuterie sous une fenêtre grise ; avant, l'animation recouvrait la fenêtre grise ; après, elle reste intacte.</li>
+	<li><b>Bouton Agrandir</b> d'une fenêtre déjà agrandie : il est dessiné en « Restaurer » mais agrandissait de nouveau (sans effet). Il restaure maintenant la fenêtre, comme dans OS/2. Essayé dans QEMU, avant et après la correction.</li>
+</ul>
+
+## Compteur de décibels (DBMETER.PAS)
+
+
+Le dossier <b>Multimédia</b> contient le <b>Compteur de décibels</b> (DBMETER.EXE, icône d'un sonomètre : micro à boule et afficheur à barres vertes, jaunes et rouges). Il montre <b>tout de suite</b> le niveau sonore reçu au <b>micro</b> ou à l'<b>entrée ligne</b> (Line-In) de la carte son, ou contenu dans un <b>fichier son</b>, et le situe dans un <b>tableau de comparaison</b> affiché à gauche : 19 niveaux de la vie courante, de 0 dB (seuil de l'audition humaine) à 180 dB (lancement d'une fusée à proximité), chacun avec un petit dessin et la couleur de sa zone de risque pour l'ouïe (vert : moins de 70 dB, jaune : 70 à 84 dB, orange : 85 à 119 dB, rouge : 120 dB et plus). La ligne du niveau mesuré est surlignée et un triangle marque la position exacte entre deux lignes. Tout le programme est dans un seul fichier, <code>DBMETER.PAS</code> (environ 7 000 lignes), compilé par OS2PC, avec l'apparence d'OS/2 Warp 3 : menus Fichier, Mesure, Affichage, Outils et Aide, boîtes de dialogue grises.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Multimédia avec l'icône du Compteur de décibels" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBMETER_MULTIMEDIA.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, analyse d'AURORE.MP3 (Leq A -28,3 dBFS, sonie intégrée -17,8 LUFS, ligne 80 dB surlignée)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBMETER_FICHIER.png" />
+
+<ul>
+	<li><b>dBFS et dB SPL</b> : un fichier ou un signal numérique se mesure en <b>dBFS</b> (décibels sous la pleine échelle : 0 dBFS est l'amplitude maximale, 32 768 en 16 bits). Le niveau de pression acoustique d'une pièce (<b>dB SPL</b>, référence 20 µPa) ne peut être qu'<b>estimé</b> à partir du micro : dB SPL ≈ dBFS + décalage d'étalonnage (110 dB par défaut). <b>Outils → Étalonnage du micro</b> règle ce décalage directement, ou d'après un sonomètre de référence (« le son actuel vaut N dB SPL ») ou un calibreur de 94 dB ; il est gardé dans DBMETER.INI. Le menu <b>Affichage</b> choisit l'unité de l'afficheur : dBFS, dB SPL estimé ou LUFS.</li>
+	<li><b>Mesures</b> : crête maximale (20 log10 Amax), niveau RMS (20 log10 de la racine de la moyenne des carrés), <b>crête vraie</b> en dBTP (suréchantillonnage × 4), décalage continu, facteur de crête, échantillons écrêtés, <b>sonie</b> momentanée, à court terme et intégrée en LUFS et <b>plage de sonie LRA</b> (UIT-R BS.1770-4 et EBU R128 : pondération K, portes absolue et relative), pour chaque canal. Pondérations en fréquence <b>A</b>, <b>C</b> et <b>Z</b> (CEI 61672) et temps <b>Rapide</b> (125 ms), <b>Lent</b> (1 s) et <b>Impulsion</b> (35 ms), comme un sonomètre.</li>
+	<li><b>Affichage</b> : afficheur noir à chiffres à sept segments, case de risque (« Sans risque », « Gêne, fatigue », « Risque selon durée », « Danger »), deux vu-mètres (gauche, droite) de -60 à 0 dBFS avec maintien de la crête, tableau des mesures et <b>historique du niveau sonore</b> (10 s, 60 s ou 5 min en direct ; tout le fichier pour un fichier). Le dessin se fait dans une image en mémoire recopiée par GpiDrawBits ; l'écran reste lisible en 16 couleurs.</li>
+	<li><b>Mesure en direct</b> (menu Mesure, F5) : <b>Microphone</b> ou <b>Entrée ligne</b> ; MDM.DLL enregistre en 44 100 Hz, 16 bits, stéréo dans un tampon de 20 s que le programme analyse au fil de l'eau. Sans carte son, ou avec une carte qui n'enregistre pas, la fenêtre le dit et les fichiers restent analysables.</li>
+	<li><b>Fichiers son</b> (Fichier → Ouvrir, Ctrl+O, ou <code>DBMETER fichier</code>) : <b>WAV</b> (PCM 8, 16, 24 et 32 bits, flottant, WAVE_FORMAT_EXTENSIBLE, µ-law, A-law, IMA ADPCM, MS ADPCM), <b>AIFF</b> et AIFF-C, <b>AU</b>, <b>VOC</b>, <b>FLAC</b>, <b>MP3</b> (décodeur du Lecteur MP3) et <b>RAW</b> (16 bits, 44 100 Hz, stéréo). L'analyse se fait dans un fil d'exécution qui ne bloque pas le bureau (progression dans la ligne d'état, Échap pour annuler). Ogg Vorbis, Opus, AAC/M4A et WMA sont reconnus et refusés avec un message : les convertir en WAV ou en FLAC (Convertisseur de format vidéo).</li>
+	<li><b>Outils</b> : <b>Calculateur de décibels</b> (amplitude 16 bits ↔ dBFS, par exemple 8 192 → -12,04 dBFS ; dB SPL ↔ pascals ; rapports de puissance et de tension ; addition de deux niveaux, 60 + 60 dB → 63,01 dB), Étalonnage du micro, <b>Signal d'essai</b> (sinus 1 kHz à -20 ou 0 dBFS, sinus 100 Hz, bruit rose, bruit blanc, carré, silence numérique) et informations sur la carte son. Fichier → Enregistrer le rapport écrit toutes les mesures dans un fichier texte.</li>
+	<li><b>Clavier</b> : F5 démarrer ou arrêter, Ctrl+O ouvrir, Ctrl+R remettre les crêtes à zéro, Ctrl+S rapport, F1 aide, F3 quitter. <b>Ligne de commande</b> : <code>DBMETER [fichier]</code> ; <code>DBMETER /TEST [fichiers...]</code> vérifie le moteur de mesure sur des valeurs connues et analyse les fichiers donnés (résultats sur COM1).</li>
+	<li><b>MDM.DLL</b> : nouveau point d'entrée <code>MDMINPUT</code> (ordinal 112) qui choisit la source de l'enregistrement, micro (0) ou entrée ligne (1), et rend la source en service (-1 : la carte ne sait pas choisir). Il passe aux pilotes par la nouvelle commande 8 (ENTREE) d'AUDIOSTRATEGY : SBAUDIO.DLL (mélangeur de la Sound Blaster 16 et de la Sound Blaster Pro), ICHAUDIO.DLL (registres 0Eh et 1Ah du codec AC'97) et ESAUDIO.DLL (mélangeur AK4531 de l'ES1370). La source choisie est remise à chaque ouverture de la carte pour l'enregistrement.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, menu Mesure (Microphone, Entrée ligne, pondérations, temps)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBMETER_MESURE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, signal d'essai bruit rose à -20 dBFS, ligne 85 dB surlignée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBMETER_SIGNAL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, afficheur en dB SPL estimé (81,7 dB SPL, Gêne, fatigue)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBMETER_SPL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, calculateur de décibels (8 192 → -12,04 dBFS)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBMETER_CALCUL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels, étalonnage du micro" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBMETER_ETALON.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Compteur de décibels en 16 couleurs (SET PMRESOLUTION=640x480x4)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DBMETER_16COUL.png" />
+
+Essais dans QEMU :
+<ul>
+	<li><code>DBMETER /TEST</code> : 46 essais réussis sur 46. Sinus à 0 dBFS : crête 0,000, RMS -3,010 ; sinus à -20 dBFS : -23,000 LUFS à 48 et 44,1 kHz ; carré : -6,021 ; pondération A à 100 Hz : -19,17 dB ; pondération C à 100 Hz : -0,32 dB ; crête vraie d'un sinus à fs/4 décalé de 45° : +0,09 dBTP pour -3,01 dBFS d'échantillons ; calculateur : 8 192 → -12,041 dBFS, 1 Pa → 93,98 dB SPL. Les fichiers d'essai en WAV (24 bits, flottant, IMA ADPCM, MS ADPCM, µ-law), AIFF, AU, VOC, FLAC, RAW et MP3 d'un même signal donnent tous -23,0 LUFS (MP3 : -23,5) ; OGG et M4A sont refusés.</li>
+	<li>Fichiers du CD-ROM, comparés à ffmpeg (filtre ebur128) : AURORE.MP3 -17,8 LUFS, crête -1,46 dBFS, LRA 1,1 LU (ffmpeg : les mêmes valeurs) ; DEMARRE.WAV -19,6 LUFS (ffmpeg : -19,6), LRA 3,3 LU (ffmpeg : 3,6) ; CLOCHE.WAV, un son de 2 s, -15,2 LUFS (ffmpeg : -17,0 ; une reprise du calcul hors d'OS2-Zero donne -15,24 : l'écart tient sans doute à la façon de compter les blocs incomplets d'un fichier aussi court).</li>
+	<li>Mesure en direct avec la carte AC'97 de QEMU : enregistrement, silence affiché sous -120 dBFS, passage du micro à l'entrée ligne par le menu Mesure. Un sinus de 1 kHz envoyé à l'entrée de la carte émulée est bien mesuré (crête -6,0 dBFS), mais QEMU ne fournit dans cet environnement qu'une partie des échantillons : la justesse du niveau en direct reste à vérifier sur une vraie carte son. <code>MDMINPUT</code> a été essayé sur l'AC'97 et l'ES1370 de QEMU (l'enregistrement avance avec le micro et avec l'entrée ligne).</li>
+</ul>

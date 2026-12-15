@@ -1,0 +1,133 @@
+Tout OS2-Zero est compilé par **OS2PC** (`TOOLS/OS2PC.PAS`), le compilateur Pascal du projet. Free Pascal ne sert qu'à construire les outils de l'ordinateur hôte (OS2PC, MAKEISO, MKPAK, IPFC, MKZEXE) et, pour quelques serveurs et outils, à des essais sous Linux.
+
+## Construire les images
+
+Sous Linux (Free Pascal installé) :
+
+```bash
+W=/chemin/de/travail bash KERNEL/BUILD.sh
+```
+
+Sous Windows, `KERNEL\BUILD.BAT` fait la même construction. Le répertoire de travail `W` (par défaut `BUILD/`) reçoit les outils et le contenu du CD-ROM (`$W/cd`). Le script :
+
+1. compile les outils hôtes avec Free Pascal (OS2PC, MAKEISO, MKPAK, IPFC, MKZEXE) ;
+2. compile par OS2PC l'amorce, le chargeur, le noyau, chaque DLL et chaque programme (chaque `*.PAS` de la racine automatiquement ; ceux de `APPS/` et `DLL/` ont chacun leur ligne dans `BUILD.sh` et `BUILD.BAT`) ;
+3. compresse les `.EXE` de plus de 755 000 octets (format OS2Z, voir plus bas) ;
+4. écrit `IMAGE/OS2CD.ISO` (système en direct), `IMAGE/OS2INST.ISO` (installation) et la copie des fichiers système dans `IMAGE/SYSTEM/`.
+
+Un programme de la racine qui ne se compile pas est signalé (« NOM : echec ») sans arrêter la construction ; une DLL qui ne se compile pas l'arrête.
+
+## Compiler un seul programme
+
+```bash
+$W/os2pc -Q FICHIER.PAS $W/cd/NOM.EXE
+```
+
+Les options de destination les plus courantes sont `-COS2` (par défaut, programme 32 bits d'OS2-Zero), `-COS2LX` (exécutable LX qui tourne aussi sur un OS/2 d'origine), `-CD` (programme MS-DOS 16 bits), `-COS2KRNL`, `-COS2LDR` et `-COS2BOOT` (noyau et amorce). Les commandes autonomes plus anciennes, écrites pour Turbo Pascal et Free Pascal, se compilent aussi seules sous MS-DOS, Windows ou Linux (voir la dernière section). Les noms des fichiers livrés sont en 8.3 et tous placés à la racine du CD-ROM (ISO 9660 niveau 1), sauf les exemples d'une application, rangés dans un répertoire à son nom.
+
+## Conventions
+
+Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fichier inclus ; le source est en ASCII, les chaînes accentuées en page de code 850. Les conventions complètes sont dans [CLAUDE.md](https://github.com/gladir/OS2-0/blob/main/CLAUDE.md).
+
+**Sur cette page :**
+
+- [Le compilateur OS2PC](#le-compilateur-os2pc)
+- [OS2PC : identificateurs non déclarés et lignes de plus de 255 caractères](#os2pc--identificateurs-non-déclarés-et-lignes-de-plus-de-255-caractères)
+- [OS2PC : des exécutables plus petits (ISO de 92,7 Mo à 71,5 Mo)](#os2pc--des-exécutables-plus-petits-iso-de-927-mo-à-715-mo)
+- [Programmes compressés (TOOLS/MKZEXE.PAS et noyau)](#programmes-compressés-toolsmkzexepas-et-noyau)
+- [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
+
+## Le compilateur OS2PC
+
+
+Le compilateur <b>OS2PC.PAS</b> (« OS/2 Pascal Compiler », dossier <b>TOOLS</b>) est dérivé de <b>TPCW32.PAS</b> du dépôt <a href="https://github.com/gladir/DEV-COOLS">DEV-COOLS</a>. Il ajoute les destinations suivantes :
+
+<table>
+	<tr><th>Option</th><th>Description</th></tr>
+	<tr><td><b>-COS2BOOT</b></td><td>Image binaire brute 8086 chargée en 07C0:0000, sans DOS (OS2BOOT).</td></tr>
+	<tr><td><b>-COS2LDR</b></td><td>Image binaire brute 8086 chargée en 2000:0000, sans DOS (OS2LDR).</td></tr>
+	<tr><td><b>-COS2KRNL</b></td><td>Noyau 32 bits : image PE liée à 1 Mo, assembleur 80386 natif (IN/OUT, INT, LGDT, LIDT, MOV CRn, IRETD...), procédures <i>Interrupt</i>, accès direct à Mem/MemW/MemL/Port/PortW ; les fonctions utilisées par le runtime (WriteFile, CreateFileA...) sont les procédures Pascal du noyau, exportées sous le nom DOSCALLS.DLL.</td></tr>
+	<tr><td><b>-COS2</b></td><td>Destination par défaut : programme 32 bits pour OS/2-0 (CMD.EXE et les commandes), dont les importations sont liées par le noyau. Un source commençant par <code>Library</code> produit une DLL (clause <code>exports nom [Name 'externe'] [Index ordinal]</code>, jusqu'à 4095 exportations, base préférée fixée par <code>{$IMAGEBASE $00D00000}</code>, section <code>.reloc</code> produite pour que le noyau puisse la reloger ; une constante <code>Const NOM = 'texte';</code> ou entière peut aussi être exportée comme donnée) ; une fonction déclarée <code>External 'DLL' [Name 'nom']</code> est importée de cette DLL.</td></tr>
+</table>
+
+OS2PC accepte aussi la syntaxe de Free Pascal qu'utilisent les programmes écrits pour lui (comme <b>APPS/PAINT.PAS</b>, Paint) : <code>AnsiString</code> à compteur de références (<code>{$H+}</code>), <code>Int64</code> et <code>QWord</code>, <code>PByte</code>, <code>PtrUInt</code> et l'arithmétique des pointeurs, tableaux dynamiques (<code>SetLength</code>) et paramètres tableaux ouverts, types procéduraux, procédures imbriquées appelées par une procédure sœur (lien statique), <code>Try</code> ... <code>Except</code> / <code>Finally</code> et <code>Raise</code>. Ces ajouts viennent du compilateur de <a href="https://github.com/gladir/Pasdows95">Pasdows 95</a>, un descendant d'OS2PC, et y ont été réintégrés. Comme Turbo Pascal, OS2PC signale maintenant un identificateur inconnu (au lieu d'une adresse nulle) et un identificateur déclaré deux fois dans une même portée. Une procédure ou une fonction imbriquée n'est visible que dans la routine qui la contient : une variable globale du même nom déclarée plus loin (la variable <code>T</code> du Traducteur de langue après <code>LaMatchVerb.T</code>) ou un champ lu dans un <code>With</code> (<code>ID</code>, <code>Tag</code>, <code>W</code>, <code>B</code> des décodeurs d'images de Paint) ne prend plus l'adresse du sous-programme imbriqué. Dans un <code>With</code>, <code>SizeOf(Champ)</code> donne la taille du champ (il valait 4) : <code>FillChar(Progress, SizeOf(Progress), 255)</code> ne remplissait que 4 octets, et le décodeur JPEG de Paint refusait toutes les images (« Impossible de charger »), d'un lecteur réseau comme d'un disque.
+
+## OS2PC : identificateurs non déclarés et lignes de plus de 255 caractères
+
+
+Jusqu'ici, OS2PC acceptait <b>sans rien dire</b> un identificateur qui n'était déclaré nulle part : une variable inconnue devenait une variable globale implicite de 4 octets, et une constante inconnue valait 0. Une faute de frappe ou une déclaration oubliée produisait donc un programme faux, sans aucun message. OS2PC refuse maintenant ces programmes : à la fin de la compilation, il donne la liste des noms inconnus avec leur numéro de ligne, puis s'arrête sur l'<b>erreur 3</b> (« identificateur(s) non déclaré(s) »), comme Turbo Pascal.
+
+<pre>OS2PC: identificateur(s) non declare(s) (ligne) : HTI(2670)
+OS2PC: FATAL: erreur 3 : 1 identificateur(s) non declare(s) (numero de ligne entre parentheses)</pre>
+
+Avec cette vérification, tout le dépôt a été recompilé (amorce, chargeur, noyau, plus de 240 programmes et DLL, OS2PC lui-même). Elle a révélé de vrais défauts, corrigés :
+<ul>
+	<li><b>NNTPCLI.PAS</b> (Client Usenet) : <code>HtI := 0</code> au lieu de <code>HtL := 0</code> : la longueur du texte converti depuis le HTML n'était pas remise à zéro ;</li>
+	<li><b>LABEL.PAS</b> : <code>MAX_PATH</code> n'était pas déclaré, le tampon du nom de volume avait donc 1 octet et l'appel écrasait la mémoire voisine ;</li>
+	<li><b>APPS/PSP.PAS</b> : <code>Output</code>, inconnu d'OS2PC, était une variable de 4 octets que <code>Assign</code> pouvait déborder (le code est maintenant réservé à Free Pascal) ;</li>
+	<li><b>EXCELSIO.PAS</b> et <b>WORDIUM.PAS</b> (<code>OS_CMD_QUIT</code>, <code>MB_ERROR</code>), <b>EXPLORER.PAS</b> (compteur <code>I</code> du programme principal), <b>APPS/SOLDERUN.PAS</b> (<code>WinGetKeyState</code> et <code>VK_SHIFT</code>, qui servent à Maj+clic, n'étaient pas déclarés) : déclarations ajoutées ;</li>
+	<li><b>DOSKEY.PAS</b> et <b>APPS/PYTHON3.PAS</b> : des routines inutilisées écrites pour Turbo Pascal ou Free Pascal (assembleur 16 bits, <code>Array Of Const</code>) sont réservées à ces compilateurs.</li>
+</ul>
+Le travail a aussi corrigé trois défauts du compilateur lui-même :
+<ul>
+	<li><b>Lignes de plus de 255 caractères</b> : la version Linux d'OS2PC (Free Pascal) coupait sans message toute ligne du source au 255<sup>e</sup> caractère. Dans PASCAL4.PAS, la fin d'une ligne de mots-clés et la fonction qui la suivait disparaissaient ; dans INSTALL.PAS, les derniers jeux d'une condition de la fonction <code>Wanted</code> étaient perdus ; dans BATTLE.PAS, la fin des règles du jeu ; dans BROWSER.PAS, les deux derniers caractères de chaque ligne des données de la police. Les lignes sont maintenant lues en entier ; la version d'OS2PC compilée pour OS2-Zero, qui reste limitée à 255 caractères, le signale par un avertissement ;</li>
+	<li><b>Routine <code>Assembler</code> avec des constantes locales</b> : la section <code>Const</code> ne s'arrêtait pas au mot <code>ASM</code> et avalait le corps de la routine ; la routine suivante devenait alors imbriquée dans celle-ci (DOSKEY) ;</li>
+	<li><b><code>RandSeed</code></b> (germe de <code>Random</code>) est maintenant une variable connue du runtime (SQLCMD l'utilise), et <code>Int64(...)</code>, <code>QWord(...)</code>, <code>UInt64(...)</code> sont acceptés comme transtypages dans les expressions constantes (AGENTIA).</li>
+</ul>
+Les binaires produits par l'ancien et le nouveau compilateur ont été comparés un à un : seuls changent les cinq programmes ci-dessus dont le source était tronqué ou utilisait <code>RandSeed</code> (BATTLE, BROWSER, INSTALL, PASCAL4, SQLCMD) ; tous les autres sont identiques octet par octet.
+
+## OS2PC : des exécutables plus petits (ISO de 92,7 Mo à 71,5 Mo)
+
+
+Le runtime d'OS2PC réserve dans le segment de données de chaque programme et de chaque DLL des tampons remplis de zéros : <code>STRRING</code> (anneau des chaînes temporaires, 64 Ko), <code>ASTRLIST</code> (16 Ko), <code>OUTBUF</code> (4 Ko), les tampons des paramètres et des fichiers... Ils étaient placés <b>avant</b> les constantes et les variables initialisées du programme : comme le .EXE ne peut omettre que les zéros de <b>fin</b> du segment de données, environ 80 Ko de zéros étaient écrits dans chaque fichier, soit à peu près 21 Mo pour l'ensemble du CD-ROM.
+<ul>
+	<li>Pour les cibles d'OS2-Zero (<code>-COS2</code>, et <code>-COS2LX</code>), ces tampons sont maintenant placés à la toute fin du segment de données, après les données du programme. Les zéros de fin ne sont pas écrits dans le fichier (la taille virtuelle de la section reste la même) et le chargeur du noyau met l'image à zéro, comme avant. Les autres cibles (DOS, Win32, noyau) ne changent pas.</li>
+	<li>Exemples : TTT.EXE passe de 133 120 à 55 808 octets, CALC.EXE de 129 024 à 51 712, DEVMGR.EXE de 143 360 à 66 048.</li>
+	<li>Chacune des deux images ISO passe de 92 710 912 octets à <b>71 493 632</b> octets.</li>
+	<li>Les exemples d'OpenVSP (<code>C:\OPENVSP</code>) ne font que 0,8 Mo : les ranger dans un .PAK décompressé à l'installation aurait peu changé la taille de l'ISO.</li>
+</ul>
+Essais dans QEMU avec le CD-ROM reconstruit : démarrage du bureau, <code>WEBCAM /TEST /CON</code> (caméra UVC émulée, MJPEG et YUY2), compilation d'un programme par OS2PC.EXE dans OS2-Zero puis exécution du programme produit, <code>PYTHON3 -c</code> (exécutable LX), <code>MEM</code>, ouverture de WorDium.
+
+## Programmes compressés (TOOLS/MKZEXE.PAS et noyau)
+
+
+Pour alléger le CD-ROM, les <b>programmes .EXE de plus de 755 000 octets</b> sont maintenant compressés à la construction, et le <b>noyau les décompresse au chargement</b>, avec un décompresseur écrit en Pascal. Le noyau (OS2KRNL), son chargeur (OS2LDR), l'amorce (OS2BOOT), toutes les DLL et les petits programmes restent tels quels. Rien ne change pour l'utilisateur : on lance PAINT.EXE ou PYTHON3.EXE comme avant, du bureau, de CMD.EXE, de North Commander ou du débogueur.
+
+<ul>
+	<li><b>Gain</b> : 20 programmes sont compressés (ACROBAT, ANYMP4, ASTRO, ASTROMAN, BROWSER, CHEMDRAW, HISTORY, IMPERIUM, OS2PC, OUTLINK, PAINT, PASCAL4, PSP, PYTHON3, REVES, TRANSLAT, VIDPLAY, VIVEO, WEBSRV, WORDIUM) : <b>47 358 425 → 11 582 679 octets</b>, soit 35,8 Mo de moins sur chaque CD-ROM (de 13 % à 31 % de la taille d'origine selon le programme). <b>IMAGE/OS2CD.ISO</b> et <b>IMAGE/OS2INST.ISO</b> passent chacun de 97,1 Mo (97 142 784 octets) à <b>61,4 Mo</b> (61 374 464 octets).</li>
+	<li><b>TOOLS/MKZEXE.PAS</b> (outil hôte, Free Pascal, comme MAKEISO et MKPAK) : <code>MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier</code>. KERNEL/BUILD.sh et KERNEL/BUILD.BAT le lancent sur le contenu du CD-ROM juste avant MAKEISO. Le compresseur est le <i>deflate</i> de zlib (niveau 9) déjà porté en Pascal dans le Convertisseur de format vidéo (écriture des PNG). Chaque fichier est aussitôt décompressé par le même algorithme que le noyau et comparé à l'original avant d'être remplacé. Seuls les .EXE sont touchés ; un .EXE déjà compressé, ou que le format ne sait pas décrire, est laissé tel quel. <code>MKZEXE /D</code> remet les programmes dans leur état d'origine.</li>
+	<li><b>Format OS2Z</b> : le fichier garde ses <b>4 096 premiers octets en clair</b> (talon MZ, en-tête PE ou LX, table des sections). Le descripteur occupe la zone réservée de l'en-tête MZ (1Ch à 3Bh, toujours nulle dans un EXE d'OS2PC) : signature <code>OS2Z</code>, taille d'origine, octets gardés en tête, table des zones, position et longueur du flux, somme Adler-32 du programme d'origine. Suivent les <b>zones claires</b> (copie non compressée des sections qui contiennent les tables d'importation et d'exportation), puis le flux zlib (RFC 1950/1951) du programme entier.</li>
+	<li><b>Noyau</b> (partie 13f de KERNEL/OS2KRNL.PAS) : <code>LoadProgram</code> lit le fichier, puis <code>ExeUnpack</code> le décompresse (<code>ZxInflate</code> : tables de décodage de 10 bits, un accès par symbole, puis lecture bit à bit des codes plus longs) et vérifie la somme Adler-32. Le programme d'origine se charge ensuite exactement comme avant : PE à 00400000h, PE ou LX de plus de 4 Mo à leur adresse physique avec leurs relocalisations, LX d'OS/2 2.x. Un fichier endommagé est refusé (SYS0193 dans le journal).</li>
+	<li><b>Programmes qui lisent l'en-tête d'un EXE</b> : DosQueryAppType et le test MS-DOS du noyau (IsDosFile) ne lisent que l'en-tête, gardé en clair : rien à changer. Le <b>Workplace Shell</b> (PMSHELL), l'<b>Explorateur</b> et <b>North Commander</b> lisent en plus la table d'importation pour savoir si un programme est de Presentation Manager (PMWIN, PMGPI, PMMERGE) : devant un fichier <code>OS2Z</code>, ils passent par le nouvel appel <code>KrnTaskCtl 130</code>, qui lit le programme d'origine à une position donnée (l'en-tête et la table d'importation sont lus en clair, sans rien décompresser ; ailleurs, une copie décompressée est gardée en mémoire jusqu'au chargement suivant ou <code>KrnTaskCtl 132</code>). <code>KrnTaskCtl 131</code> dit si un fichier est compressé et donne ses tailles.</li>
+	<li><b>Developer Kit et débogueur</b> : le <b>OS2-Zero Debugger</b> lance le programme par <code>DosExecPgm</code> (le noyau le décompresse) et lit ses structures PE dans la mémoire du processus, plus la carte .MAP : il débogue un programme compressé comme un autre. Pascal Developer, Visual Pascal et Pascal/4 Developer lancent OS2PC.EXE et PASCAL4.EXE, eux-mêmes compressés, de la même façon. Les programmes compilés sur OS2-Zero ne sont pas compressés. L'installation (INSTALL) et les outils de migration (MIGTOOLS) copient les fichiers tels quels : le disque dur installé contient les mêmes programmes compressés.</li>
+	<li><b>PYTHON3.EXE</b> est compressé lui aussi : il ne se lance donc plus que sur OS2-Zero. Pour l'utiliser sur un OS/2 d'origine, le remettre dans son état d'origine par <code>MKZEXE /D PYTHON3.EXE</code> (ou le compiler avec <code>OS2PC -COS2LX</code>).</li>
+	<li><b>Architecture</b> : nouveau schéma 25, <b>Applications → Programmes compressés</b> (construction, format du fichier, chargement par le noyau, lecteurs d'en-tête, KrnTaskCtl 130 à 132, ce qui ne change pas) ; l'étape 3 du schéma Application OS/2 32 bits mentionne la décompression.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Architecture, Applications → Programmes compressés (schéma 25 : construction, format OS2Z, chargement par le noyau, KrnTaskCtl 130 à 132)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_COMPRESSES.png" />
+<img width="640" height="480" alt="OS2-Zero : le OS2-Zero Debugger arrêté au point d'entrée de CHEMDRAW.EXE compressé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2DBG_COMPRESSE.png" />
+
+Essais dans QEMU, sur un CD-ROM aux programmes compressés :
+<ul>
+	<li>Un programme d'essai compare, par <code>KrnTaskCtl 130</code>, PAINT.EXE (1 806 848 octets, lu par blocs de 4 Ko) et PYTHON3.EXE (9 377 753 octets, blocs de 64 Ko) compressés aux originaux : 0 octet différent. Un fichier ordinaire (CMD.EXE) est lu tel quel.</li>
+	<li>Temps de lancement : OS2PC.EXE compressé 370 ms (420 ms non compressé : moins de secteurs à lire sur le CD) ; <code>PYTHON3 -c print(6*7)</code> (LX) affiche 42 en 2,0 s (1,8 s non compressé).</li>
+	<li>Le bureau ouvre Paint (dossier Productivité) comme programme de Presentation Manager ; OS2PC.EXE compressé compile un programme qui s'exécute ; PASCAL4.EXE, la Visionneuse vidéo et le Convertisseur de format vidéo (plus de 4 Mo, chargés à leur adresse physique) démarrent ; le débogueur s'arrête au point d'entrée de CHEMDRAW.EXE compressé (désassemblage, symboles des importations), puis le laisse s'exécuter.</li>
+	<li><code>ANYMP4 /TEST</code> sur le Convertisseur de format vidéo compressé (5,5 Mo, chargé à son adresse physique) : 49 essais, 49 OK.</li>
+	<li>Disque dur HPFS fait par MIGTOOLS à partir du CD-ROM d'installation : les programmes y sont copiés compressés (PAINT.EXE 464 767 octets, PYTHON3.EXE 2 910 944) ; <code>PYTHON3 -c print(6*7)</code> affiche 42, OS2PC.EXE y compile un programme qui s'exécute, et WorDium s'ouvre du dossier Productivité comme programme de Presentation Manager (lecture par HPFS.IFS).</li>
+	<li>Construction complète : les 20 programmes compressés, remis dans leur état d'origine par <code>MKZEXE /D</code>, sont identiques octet pour octet à ceux de la construction précédente.</li>
+</ul>
+
+## Compiler une commande avec Free Pascal ou Turbo Pascal
+
+	
+Les fichiers Pascal n'ont aucune dépendances, il suffit de télécharger le fichier désiré et de le compiler avec Free Pascal avec la syntaxe de commande  :
+
+<pre><b>fpc</b> <i>LEFICHIER.PAS</i></pre>
+	
+Sinon, vous pouvez également le compiler avec le Turbo Pascal à l'aide de la syntaxe de commande suivante :	
+
+<pre><b>tpc</b> <i>LEFICHIER.PAS</i></pre>
+	
+Par exemple, si vous voulez compiler CMD.PAS, vous devrez tapez la commande suivante :
+
+<pre><b>fpc</b> CMD.PAS</pre>

@@ -1,0 +1,1 @@
+**OS2-Zero** · système d'exploitation compatible OS/2 Warp 3 écrit en Pascal · [Sommaire](Home) · [Dépôt GitHub](https://github.com/gladir/OS2-0) · Licence MIT · Ce wiki est publié à partir du dossier `WIKI` du dépôt.
