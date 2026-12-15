@@ -808,6 +808,24 @@ derniers evenements du tampon de tracage. HF,X: (ou R0) ne garde que
 les trappes du code du systeme, EF,X: les exceptions des programmes ;
 LS,X: ajoute les alertes du noyau (messages SYSnnnn) a X:\TRAPLOG.TXT.
 
+ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC (depot corail)
+---------------------------------------------------------
+Commandes portees du depot corail de l'auteur. ARJ a|e|x|l|v|t|d|f|u|m
+[-switches] archive.arj [fichiers] : archives ARJ (methodes 1 a 4, un
+fichier incompressible est stocke tel quel ; e extrait sans les chemins,
+x avec). LHICE a|u|m|f|d|e|x|p|l|v|t [/switches] archive[.ICE]
+[fichiers] : archives LHarc/ICE (-lh0-, -lh1-). UNZIP [-l|-v|-t] [-d rep]
+[-o|-n] [-j] [-x motif] [-P mot] archive.ZIP : liste, teste et extrait
+les ZIP (store, shrink, reduce, implode, deflate, Deflate64, DCL
+Implode, BZIP2, LZMA, IBM TERSE, Zstandard ; ZipCrypto) ; UNZIP -? donne
+toutes les options. DISKPC image.img fichier1 [fichier2 ...] copie des
+fichiers dans une image de disquette ou de disque FAT12/FAT16 (360 Ko,
+1,44 Mo...) ; UNDISKPC image.img [destination] [/V] en extrait tous les
+fichiers et les repertoires. WC [-l] [-w] [-c] [-m] [-L] [fichiers...]
+compte les lignes, les mots et les octets (comme wc d'Unix ; jokers,
+ligne total). DIR | WC -l compte les lignes de DIR (voir Tubes de
+CMD.EXE).
+
 UNDELETE
 --------
 SET DELDIR=C:\DELETE,512; (CONFIG.SYS) garde les fichiers effaces
@@ -4099,12 +4117,24 @@ Warp. Bureau - Productivite - Calculatrice (ou CALC a l'invite).
     R (1/x), F9 (+/-), Retour arriere, Suppr (CE), Echap (C), Ctrl+L,
     Ctrl+R, Ctrl+M, Ctrl+P (memoire), Ctrl+C (copier), Ctrl+V (coller :
     le texte est tape touche par touche) ;
-  - menus Edition (Copier, Coller), Affichage (Standard), Aide (A propos) ;
+  - menus Edition (Copier, Coller), Affichage (Standard, Scientifique,
+    Financier, Programmeur), Aide (Index de l'aide, A propos) ;
     presse-papiers de PM (CF_TEXT) ;
   - separateur decimal du carnet Pays (sDecimal), langue de LANGUAGE (FR,
     EN, GR, IT, SP) ;
   - division par zero ou depassement : message dans l'affichage (les
     exceptions du coprocesseur sont masquees : pas de TRAP 0010).
+  - mode Scientifique : priorite des operateurs, parentheses, sin cos tan
+    (Inv, Hyp ; Deg, Rad, Grad), x^2, x^3, x^y, x^1/y, 10^x, e^x, log,
+    ln, n!, |x|, Int, Frac, dms, pi, e, Exp, F-E, Mod, M- ;
+  - mode Financier : N, I/an, P/an, Debut/Fin, PV, PMT, FV (une touche
+    seule calcule la valeur manquante), amortissement (Int, Cap, Solde),
+    Var%, Marge, Major., +Taxes et -Taxes (Taxe 1 et Taxe 2), Nom>Eff ;
+  - mode Programmeur : Qword, Dword, Word, Byte ; HEX, DEC, OCT, BIN ;
+    panneau des 64 bits ; And, Or, Xor, Not, Nand, Nor, Lsh, Rsh, RoL,
+    RoR, Mod ;
+  - le mode et ses reglages sont gardes dans OS2.INI (OS2CALC) ;
+    CALC /TEST : 101 verifications sur COM1.
 
 Explorateur OS2-Zero (EXPLORER.EXE, dossier Productivite)
 --------------------------------------------------------
@@ -4148,6 +4178,81 @@ EXPLORER [dossier] a l'invite.
     camembert en relief), Outils (Verifier maintenant : CHKDSK) et
     Partage ; OK, Annuler, Appliquer. Aussi par le menu contextuel d'un
     lecteur du dossier Lecteurs du bureau (EXPLORER /PROPS:C:).
+  - bouton 2 sur un dossier ou un lecteur (ou sur le fond du dossier
+    ouvert) : Rechercher avec Grep pour OS2Zero... ouvre ZGREP sur ce
+    dossier.
+
+Grep pour OS2Zero (ZGREP.EXE, dossier Systeme OS2-Zero)
+-------------------------------------------------------
+Recherche de texte ou d'expressions regulieres dans les fichiers d'un ou
+de plusieurs dossiers (separes par |), dans le genre de grepWin, avec
+les menus et l'apparence d'OS/2. Moteur d'expressions regulieres de
+GREP.PAS (depot LINUX-0).
+  - Rechercher (Entree) liste les fichiers et les occurrences sans rien
+    modifier ; Remplacer cherche puis remplace apres confirmation (copies
+    .BAK au choix) ; Arreter pendant le travail ; Tester... (Ctrl+T)
+    essaie l'expression ; Preselections (ZGREP.INI) ;
+  - limites : taille, sous-dossiers, fichiers caches, systeme, binaires,
+    dossiers exclus, noms par masques (*.PAS|*.TXT, -*.BAK) ou
+    expression reguliere ;
+  - vue Fichiers (nom, taille, nombre, chemin, encodage, date) ou
+    Contenu (ligne, colonne, texte trouve) ; tri par en-tete ; Entree ou
+    double clic ouvre le fichier ; bouton 2 : Ouvrir, Bloc-notes, dossier
+    dans l'Explorateur, copier le chemin, le nom ou les resultats ;
+  - ANSI, UTF-8, UTF-16 ; fichier binaire jamais modifie ; recherche dans
+    un fil separe (le bureau reste libre) ;
+  - ZGREP [dossier] [/SEARCH:texte] [/REPLACE:texte] [/REGEX] [/TEXT]
+    [/CASE] [/MASK:masques] [/CONTENT] [/RUN] [/TEST] ; ZGREP /TEST : 81
+    verifications sur COM1.
+
+Horloge (HORLOGE.EXE, dossier Productivite)
+-------------------------------------------
+L'heure avec un cadran a aiguilles par defaut (trotteuse, date, chiffres
+arabes ou romains), dans une fenetre PM redimensionnable aux menus
+d'OS/2 (Fichier, Affichage, Options, Aide).
+  - Affichage : Analogique, Numerique (7 segments), Chronometre (tours),
+    Minuterie (compte a rebours) ; touches A, N, H, M ; double clic sur
+    le cadran : numerique ;
+  - Options : Alarme (Ctrl+A : heure 07:30 ou 7:30 PM, message, tous
+    les jours ou une fois, son ; Arreter ou Rappel dans 5 minutes),
+    format 12 ou 24 heures, carillon, duree de la minuterie ;
+  - Fichier : Regler la date et l'heure (DosSetDateTime) ;
+  - reglages dans C:\HORLOGE.INI ; HORLOGE /TEST : 68 verifications sur
+    COM1.
+
+Editeur Hex (HEXEDIT.EXE, dossier Systeme OS2-Zero)
+---------------------------------------------------
+Un fichier sous sa forme brute : offset, 16 octets par ligne en
+hexadecimal et en caracteres (ASCII ou page de code 850), barre de
+defilement qui montre ou est la vue dans le fichier. HEXEDIT [fichier]
+[/EDIT] [/TEST]. Dans l'Explorateur OS2-Zero, le menu contextuel d'un
+fichier a l'element Editeur Hex.
+  - lecture seule par defaut ; Ctrl+E : mode edition (refrappe ou
+    insertion, Suppr, Retour arriere, Ctrl+Z annule, octets modifies en
+    rouge) ; Enregistrer, Enregistrer sous ;
+  - Rechercher : texte ou suite hexadecimale (4D 5A 90), F3 / Maj+F3,
+    Remplacer, Aller a l'offset (hexadecimal, #decimal, +n, -n) ;
+  - blocs : copier en hexadecimal ou en texte, couper, coller, remplir,
+    enregistrer ; Comparer ; interpretation des donnees ;
+  - fichiers jusqu'a 16 Mo en memoire, au-dela lecture seule par blocs ;
+    HEXEDIT /TEST : 75 verifications sur COM1.
+
+Calendrier (CALENDAR.EXE, dossier Productivite)
+-----------------------------------------------
+Calendrier gregorien des annees 1 a 9999 aux menus d'OS/2 : vues Mois
+(semaines ISO, feries en rouge, lune, evenements), Semaine et Annee ;
+panneau du jour choisi (jour de l'annee, semaine, bissextile, jour
+julien, lune, ecart avec aujourd'hui).
+  - Rechercher une date (Ctrl+F) : jour de la semaine, semaine ISO, jour
+    de l'annee, ecart avec aujourd'hui, ferie, lune, Paques ;
+  - Annees bissextiles : oui ou non et pourquoi, precedente, suivante,
+    liste d'un intervalle, regle gregorienne ;
+  - Outils : ecart entre deux dates (jours ouvrables), ajout de jours,
+    recherche d'un jour de semaine (vendredis 13), feries du Quebec, du
+    Canada ou de France, phases de la lune ;
+  - evenements (repetes chaque semaine, mois ou annee) dans
+    C:\CALENDAR.DAT ; export de l'annee en texte ;
+  - CALENDAR /TEST : 75 verifications sur COM1.
 
 Paint (PAINT.EXE, dossier Productivite)
 ---------------------------------------
@@ -4496,11 +4601,29 @@ affiche les options.
     machine virtuelle DOS lance directement (MASM /EXE FIBO puis FIBO) ;
   - exemples dans C:\MASM : HELLO.ASM, ARITH.ASM, FIBO.ASM, MACRO.ASM,
     CALLSUB.ASM (ils terminent par INT 21h fonction 4Ch).
+  - les .OBJ se lient aussi par LINK (LINK HELLO;), plusieurs modules et
+    .LIB compris ; COMHELLO.ASM : programme .COM (LINK /TINY).
   - corrections faites pour ce port : OS2PC (fichiers dans un With et
     Read/Write sur un element de tableau : repare aussi PRINT# et INPUT#
     de GW-BASIC), noyau (millisecondes de l'heure ; un programme DOS lance
     dans une fenetre OS/2 commence a la ligne du curseur de CMD.EXE),
     MASM.PAS (LOCAL en minuscules, taille d'une variable DW sans PTR).
+
+Editeur de liens LINK (LINK.EXE, commande de CMD.EXE)
+-----------------------------------------------------
+LINK de DEV-COOLS porte pour OS2-Zero : lie les objets OMF (.OBJ de
+MASM) et les bibliotheques .LIB en programme MS-DOS (MZ, ou .COM avec
+/TINY), OS/2 1.x (NE 16 bits), OS/2 2.x/Warp (LX 32 bits) ou Windows
+(PE 32 bits). LINK objets[+...] [,exe [,map [,libs [,def]]]] [;] ;
+LINK /? affiche les options.
+  - format : /FORMAT:DOS|COM|NE|LX|PE (ou /DOS /TINY /NE /LX /PE),
+    /SUBSYSTEM:CONSOLE|WINDOWS, EXETYPE du .DEF, sinon d'apres les
+    objets ;
+  - importations : IMPORTS du .DEF, IMPDEF des objets, /API (DOSCALLS,
+    VIOCALLS, KBDCALLS par ordinal, KERNEL32 par nom) ;
+  - /MAP, /STACK, /TRACE, fichiers de reponse @fichier.LNK, variable LIB ;
+  - exemple : MASM COMHELLO, LINK /TINY COMHELLO;, COMHELLO (C:\MASM) ;
+  - pas de DLL, d'overlays ni d'EXEPACK.
 
 Compilateur Pascal/4 (PASCAL4.EXE, commande de CMD.EXE)
 -------------------------------------------------------
@@ -4800,9 +4923,102 @@ Redirections de CMD
   commande > fichier     remplacer le fichier (ou PRN, LPT1...)
   commande >> fichier    ajouter a la fin du fichier
   commande | MORE        afficher page par page (fichier COMMAND.TMP)
+  commande | programme   la sortie devient l'entree standard du
+                         programme (SORT, FIND, WC...) ; A | B | C
+  commande < fichier     l'entree standard est lue dans le fichier
+                         (SORT < A.TXT > B.TXT, FIND "mot" < A.TXT)
 Les commandes internes et les programmes lances y ecrivent : CMD
 redirige la sortie standard de son processus (SetStdHandle du noyau),
 dont heritent les programmes qu'il lance.
+
+Tubes de CMD.EXE
+----------------
+DIR | SORT, TYPE FICHIER.TXT | FIND "mot", DIR *.PAS | WC -l et les
+chaines (DIR | SORT | FIND "EXE" | WC) : la sortie de la commande de
+gauche va dans COMMAND.TMP (puis COMMAND2.TMP pour la suivante), dans
+le dossier de TEMP ou TMP, sinon a la racine de C: ; la commande de
+droite le lit comme entree standard (SetStdHandle -10 du noyau, herite
+par les programmes lances), ligne par ligne comme le clavier, puis le
+fichier est efface. Eof(Input) des programmes d'OS2PC voit la fin du
+fichier. Au clavier, Ctrl+Z puis Entree termine la saisie (SORT, FIND,
+WC sans fichier).
+
+SORT trie aussi l'entree standard avec ses options (DIR | SORT /R,
+DIR *.EXE | SORT /+40). Le noyau reserve un octet de plus a chaque
+GetMem (HeapAlloc) : une chaine d'OS2PC finit par un NUL, et
+GetMem(P, Length(S) + 1); P^ := S (SORT, FIND...) ecrasait sinon
+l'en-tete du bloc suivant du tas ; DIR *.EXE | SORT | WC -l donnait 0
+et l'unite C: se retrouvait pleine (erreur 8 au chargement suivant).
+
+Redirection d'entree < : SORT < A.TXT, FIND "mot" < A.TXT, WC -l < A.TXT,
+MORE < A.TXT ; elle se combine avec > et >> (SORT < A.TXT > B.TXT, ou
+SORT > B.TXT < A.TXT) et avec un tube (SORT < A.TXT | FIND "o" ; dans
+A | B < F, le fichier F remplace le tube, comme sous OS/2). Le fichier
+de l'utilisateur n'est jamais efface ; s'il manque, CMD affiche
+"Fichier introuvable" et ne lance pas la commande. < NUL donne une
+entree vide, < CON le clavier ; un nom avec des espaces s'ecrit entre
+guillemets.
+
+Commande GREP
+-------------
+GREP [options] motif [fichier...] cherche des motifs (expressions
+regulieres de base, etendues avec -E, chaines fixes avec -F) dans des
+fichiers ou dans l'entree standard : portage de /bin/grep de LINUX-0.
+Options : -i -v -w -x -n -b -c -l -L -o -q -s -r -e -f -A -B -C -m -a
+--include --exclude --exclude-dir, et /I /V /N /C /L /W /X ; GREP /?
+donne l'aide. Les jokers sont developpes par GREP (GREP -n Begin
+*.PAS) ; -r parcourt les sous-dossiers (GREP -r mot *.PAS). Sans
+fichier : DIR | GREP -i "\.exe$", TYPE A.TXT | GREP -c mot, GREP mot <
+A.TXT. Code de retour 0 trouve, 1 rien, 2 erreur. Dans CMD.EXE, un | ou
+un > entre guillemets n'est plus un tube ni une redirection.
+
+Bash
+----
+BASH.EXE est l'interpreteur de commandes bash d'Unix (compatible bash 5.2),
+porte de LINUX-0 (KERNEL32/USR/SH.PAS en mode bash). Deux objets du
+dossier Systeme OS2-Zero l'ouvrent : "Bash plein ecran" (session plein
+ecran) et "Bash en fenetre" (fenetre de Presentation Manager). On le lance
+aussi depuis CMD.EXE (BASH, BASH -c "commande", BASH script.sh).
+Il comprend les variables, les tableaux indexes et associatifs, $(( )),
+$( ), les fonctions, if/while/until/for/case/select, [[ ]] et =~, les
+tubes, les redirections (< > >> 2> &> <<FIN <<<), <( ) et >( ), les
+sous-interpreteurs ( ), les alias, set -e/-u/-x, trap EXIT, read,
+printf, declare, local, mapfile, getopts, pushd/popd, help.
+L'invite est [bash C:\]$ ; la ligne se corrige avec les fleches, Origine,
+Fin, Suppr, Ctrl+A/E/K/U/W, Echap, Tab complete les noms de fichiers et
+de commandes, Haut/Bas rappellent l'historique (HOME\BASHHIST.TXT).
+Au demarrage : C:\PROFILE.SH (avec --login), puis HOME\BASHRC.SH.
+Les programmes d'OS2-Zero sont cherches dans le repertoire courant puis
+dans PATH (.EXE .COM .CMD .BAT .SH) ; DIR, COPY, DEL, MD... passent par
+CMD.EXE. Un script .SH ou sans extension est lu par BASH lui-meme.
+exit quitte et rend le code de sortie.
+Limites : pas de fork ni de signaux ; un tube execute ses commandes l'une
+apres l'autre (fichiers temporaires) ; & lance sans attendre un programme
+seul, le reste s'execute au premier plan ; la ligne d'un programme lance
+fait au plus 255 caracteres ; la sortie d'erreur d'un programme d'OS2-Zero
+ne se redirige pas ; l'environnement est commun a tout le systeme (BASH
+remet en sortant celui qu'il a trouve) ; les outils d'Unix (cat, ls,
+head, tr...) n'existent pas : on utilise TYPE, DIR, SORT, FIND, WC, GREP.
+
+Corrections : fenetres OS/2, clavier, SORT, FIND et OS2PC
+---------------------------------------------------------
+Une fenetre OS/2 montre les 80 colonnes de la session : sur un ecran de
+640 points, les cellules font 7 points (8 points sur un ecran plus
+large) ; avant, les dernieres colonnes etaient cachees. Quand la fenetre
+active se ferme (EXIT dans une fenetre OS/2, fin de Bash en fenetre), la
+fenetre qui etait dessous est activee et reprend le clavier (le dossier du
+bureau obeit de nouveau aux fleches sans clic). ReadKey des programmes
+compiles par OS2PC rend les codes du BIOS pour Ctrl+fleches, Ctrl+Origine,
+Ctrl+Fin, Ctrl+Pg.prec./Pg.suiv., Ctrl+Inser et Ctrl+Suppr (Bash avance
+d'un mot en plein ecran). SORT sur un fichier absent affiche "Fichier
+introuvable" (code 2) au lieu de "Runtime error 2". FIND accepte /C
+(nombre de lignes), plusieurs fichiers et jokers, et rend le code 0
+(trouve), 1 (rien) ou 2 (erreur). OS2PC refuse l'appel d'une procedure
+inconnue (erreur 3 avec le numero de ligne) et signale une accolade
+fermante hors d'un commentaire, en nommant le commentaire { } qui
+contenait une autre accolade ouvrante et s'est termine trop tot.
+^Z (et ^A, ^C...) apres = n'est plus pris pour un type pointeur hors
+d'une section Type (Until S = ^Z; dans EDLIN).
 
 Limites
 -------

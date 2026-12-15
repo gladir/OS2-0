@@ -57,6 +57,18 @@ Var
  End;
 {$ENDIF}
 
+{$IFDEF OS2PC}
+ { OS2PC definit FPC, mais son unite Crt n'a pas CursorOff et CursorOn
+   (celles de Free Pascal) : le curseur reste visible }
+ Procedure CursorOff;
+ Begin
+ End;
+
+ Procedure CursorOn;
+ Begin
+ End;
+{$ENDIF}
+
 Function StrToUpper(S:String):String;
 Var
  I:Byte;

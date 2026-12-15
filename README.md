@@ -65,6 +65,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet d'ouvrir des fichiers quelconque se trouvant dans les répertoires spécifiés comme s'il s'agissait du répertoire courant.</td>
 		</tr>
 		<tr>
+			<td><b>ARJ.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) crée et lit des archives ARJ : <code>ARJ a|e|x|l|v|t|d|f|u|m [-switches] archive.arj [fichiers]</code> (ajout compressé par les méthodes 1 à 4, ou stocké quand le fichier ne se compresse pas, extraction avec ou sans les chemins, liste, test des CRC-32, suppression, mise à jour).</td>
+		</tr>
+		<tr>
 			<td><b>ASSIGN.PAS</b></td>
 			<td>Cette commande permet de créer un disque virtuel à partir d'un autre disque.</td>
 		</tr>
@@ -77,6 +81,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de sauvegarder des fichiers sur disquettes (A:, plusieurs disquettes au besoin, un fichier trop gros est coupé) ou dans le répertoire \BACKUP d'une unité de disque dur, au format BACKUP.nnn / CONTROL.nnn de DOS 3.3 et d'OS/2 (/S, /M, /A, /D:, /T:, /F:, /L).</td>
 		</tr>
 		<tr>
+			<td><b>BASH.PAS</b></td>
+			<td>Interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2) : portage de <code>/bin/sh</code> de Linux-0 (<code>KERNEL32/USR/SH.PAS</code>, mode bash) ; variables, tableaux, <code>$(( ))</code>, <code>$( )</code>, fonctions, <code>[[ ]]</code>, tubes, redirections, <code>&lt;( )</code>, éditeur de ligne avec historique et complétion. Objets « Bash plein écran » et « Bash en fenêtre » du dossier Système OS2-Zero.</td>
+		</tr>
+		<tr>
 			<td><b>BROWSER.PAS</b></td>
 			<td>Navigateur Web de Presentation Manager avec l'apparence d'OS/2 Warp 3 (adapté du BROWSER.PAS de DEV-COOLS) : HTML, CSS, JavaScript, images GIF, PNG, JPEG et BMP, code source, codes QR, menu contextuel et outils de développement F12 (Inspecteur, Débogueur, Éditeur de style, Console, Réseau). Depuis 2026 : rendu CSS 2, moteur JavaScript Jx (ECMAScript 2025) et cookies RFC 6265 repris du BROWSER.PAS de Pasdows95, sans jamais geler le bureau.</td>
 		</tr>
@@ -86,7 +94,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>CALC.PAS</b></td>
-			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : mode Standard, mémoire, presse-papiers de PM.</td>
+			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) et Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques), mémoire, presse-papiers de PM.</td>
+		</tr>
+		<tr>
+			<td><b>CALENDAR.PAS</b></td>
+			<td>Calendrier (dossier Productivité du bureau) : vues Mois, Semaine et Année, numéros de semaine ISO, jours fériés du Québec, du Canada ou de France, phases de la lune ; Rechercher une date (jour de la semaine, semaine, jour de l'année, écart avec aujourd'hui), années bissextiles (avec la règle et la liste d'un intervalle), écart entre deux dates, ajout de jours (ouvrables ou non), recherche d'un jour de semaine (vendredis 13), événements répétés gardés dans C:\CALENDAR.DAT ; menus et apparence d'OS/2.</td>
 		</tr>
 		<tr>
 			<td><b>CHKDSK.PAS</b></td>
@@ -133,6 +145,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de charger le programme DOSKEY.</td>
 		</tr>
 		<tr>
+			<td><b>DISKPC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut, format lu dans le secteur d'amorce) : <code>DISKPC image.img fichier1 [fichier2 ...] [/SYS:fichier]</code>.</td>
+		</tr>
+		<tr>
 			<td><b>EDLIN.PAS</b></td>
 			<td>Cette commande permet de lancer l'éditeur en ligne de commande.</td>
 		</tr>
@@ -143,6 +159,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>EXPLORER.PAS</b></td>
 			<td>Explorateur OS2-Zero : explorateur de fichiers à deux volets dans le style de Windows 95 (arbre des dossiers, Grandes icônes ou Détails, barre d'état, Connecter un lecteur réseau), porté de l'Explorateur Pasdows ; application de Presentation Manager indépendante (bureau → Productivité, menu contextuel du bureau).</td>
+		</tr>
+		<tr>
+			<td><b>APPS/ZGREP.PAS</b></td>
+			<td>Grep pour OS2Zero (dossier Système OS2-Zero du bureau) : recherche de texte ou d'expressions régulières dans les fichiers d'un ou de plusieurs dossiers, dans le genre de grepWin, avec les menus et l'apparence d'OS/2 : boutons Rechercher (sans rien modifier) et Remplacer (avec confirmation et copies .BAK) séparés, limites de taille, de noms et de dossiers, vue Fichiers ou Contenu, encodages ANSI, UTF-8 et UTF-16, recherche dans un fil séparé qui laisse le bureau libre ; le menu contextuel d'un dossier ou d'un lecteur de l'Explorateur OS2-Zero l'ouvre sur ce dossier. Moteur d'expressions régulières repris de GREP.PAS du dépôt LINUX-0.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/HEXEDIT.PAS</b></td>
+			<td>Éditeur Hex (dossier Système OS2-Zero du bureau) : un fichier en hexadécimal (offset, 16 octets par ligne) et en caractères, barre de défilement qui montre où est la vue dans le fichier, recherche et remplacement de texte ou d'octets hexadécimaux, Aller à l'offset, modification en mode édition (refrappe ou insertion, annulation, octets modifiés en rouge), blocs, presse-papiers, comparaison, interprétation des données ; menus et apparence d'OS/2. Le menu contextuel d'un fichier dans l'Explorateur OS2-Zero l'ouvre sur ce fichier.</td>
 		</tr>
 		<tr>
 			<td><b>FDISK.PAS</b></td>
@@ -173,6 +197,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet d'effectuer le chargement en mémoire conventionnelle d'une table de police de caractères pour les modes graphiques.</td>
 		</tr>
 		<tr>
+			<td><b>GREP.PAS</b></td>
+			<td>Cette commande cherche des motifs (expressions régulières de base ou étendues, chaînes fixes) dans des fichiers ou dans l'entrée standard, comme <code>grep</code> d'Unix : portage de la commande GREP de Linux-0 (<code>-i -v -w -x -n -c -l -L -o -r -E -F -e -f -A -B -C -m</code>, <code>--include</code>, <code>--exclude</code>, et <code>/I /V /N /C</code>) ; jokers développés par GREP lui-même, à droite d'un tube (<code>DIR | GREP -i "\.exe$"</code>) ou après <code>&lt;</code>.</td>
+		</tr>
+		<tr>
+			<td><b>HORLOGE.PAS</b></td>
+			<td>Horloge (dossier Productivité du bureau) : cadran à aiguilles par défaut (trotteuse, date, chiffres arabes ou romains), affichage numérique à 7 segments, chronomètre à tours, minuterie, alarme avec rappel, carillon, format 12 ou 24 heures, réglage de la date et de l'heure ; menus et apparence d'OS/2, fenêtre redimensionnable, réglages dans C:\HORLOGE.INI.</td>
+		</tr>
+		<tr>
 			<td><b>IPCONFIG.PAS</b></td>
 			<td>Cette commande affiche la configuration IP de l'ordinateur, comme IPCONFIG de Windows : adresse, masque et passerelle de lan0 ; <code>/ALL</code> ajoute le nom de l'hôte, la carte, l'adresse physique, le DHCP (serveur, bail) et le DNS ; <code>/RENEW</code> refait la demande DHCP. Elle est portée de Pasdows 95 : IPHLPAPI y est remplacé par TCPIP32.DLL (TCPIPINFO). <code>/RENEW</code> affiche chaque étape du DHCP pendant la demande (TCPIPDHCPLOG) et un diagnostic en cas d'échec.</td>
 		</tr>
@@ -191,6 +223,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>LABEL.PAS</b></td>
 			<td>Cette commande permet d'afficher, de créer, de changer ou de supprimer le nom d'un volume (<code>LABEL [lecteur:][nom]</code>), comme LABEL d'OS/2 : numéro de série et nom par DosQueryFSInfo, nouveau nom par DosSetFSInfo (niveau 2) sur le système de fichiers de l'unité (HPFS, FAT32, NTFS...).</td>
+		</tr>
+		<tr>
+			<td><b>LHICE.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) crée et lit des archives LHarc/ICE (.ICE, méthodes -lh0- et -lh1-) : <code>LHICE a|u|m|f|d|e|x|p|l|v|t [/switches] archive[.ICE] [fichiers]</code>.</td>
+		</tr>
+		<tr>
+			<td><b>LINK.PAS</b></td>
+			<td>Éditeur de liens OMF, porté de LINK.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : lie les .OBJ de MASM et les bibliothèques .LIB en programme <b>MS-DOS</b> (MZ ou .COM avec /TINY), <b>OS/2 1.x</b> (NE 16 bits), <b>OS/2 2.x/Warp</b> (LX 32 bits) ou <b>Windows</b> (PE 32 bits, console ou fenêtre) ; syntaxe de LINK de Microsoft et de LINK386 (<code>LINK objs,exe,map,libs,def;</code>), fichier .DEF (NAME, EXETYPE, IMPORTS, STACKSIZE...), /FORMAT, /MAP, /API, fichiers de réponse.</td>
 		</tr>
 		<tr>
 			<td><b>MAKEINI.PAS</b></td>
@@ -597,8 +637,16 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de récupérer les fichiers effacés gardés dans le répertoire de DELDIR (<code>SET DELDIR=C:\DELETE,512;</code>) : <code>UNDELETE [[unité:]chemin]nomfich [/L] [/S] [/A] [/F]</code> (/L liste, /S sous-répertoires, /A sans question, /F efface définitivement).</td>
 		</tr>
 		<tr>
+			<td><b>UNDISKPC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) extrait tous les fichiers et les répertoires d'une image de disquette ou de disque FAT12/FAT16 : <code>UNDISKPC image.img [destination] [/V]</code> (/V affiche chaque fichier).</td>
+		</tr>
+		<tr>
 			<td><b>UNPACK.PAS</b></td>
 			<td>Cette commande permet d'extraire les fichiers d'une archive PAK d'OS2-Zero (comme UNIPASCL.PAK) : <code>UNPACK [unité:[chemin]]nomfich [unité:[chemin]] [/V] [/F] [/N:nomfich]</code> ou <code>UNPACK nomfich /SHOW</code> pour lister le contenu.</td>
+		</tr>
+		<tr>
+			<td><b>UNZIP.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) liste, teste et extrait les archives ZIP : <code>UNZIP [-l|-v|-t] [-d rép] [-o|-n] [-j] [-x motif] [-P mot] archive.ZIP</code> (<code>UNZIP -?</code> : toutes les options) ; méthodes store, shrink, reduce, implode, deflate, Deflate64, DCL Implode, BZIP2, LZMA, IBM TERSE et Zstandard, chiffrement ZipCrypto.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/VIEW.PAS</b></td>
@@ -607,6 +655,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>VMDISK.PAS</b></td>
 			<td>Cette commande permet de copier une disquette dans un fichier image brut : <code>VMDISK A: C:\VMB\DOS.IMG</code> ou <code>VMDISK A: C: \VMB DOS.IMG</code> (360 Ko à 2,88 Mo, format reconnu tout seul).</td>
+		</tr>
+		<tr>
+			<td><b>WC.PAS</b></td>
+			<td>Cette commande (portée du dépôt corail) compte les lignes, les mots et les octets de fichiers, comme <code>wc</code> d'Unix : <code>WC [-l] [-w] [-c] [-m] [-L] [fichiers...]</code> (jokers, total pour plusieurs fichiers, entrée standard sans fichier).</td>
 		</tr>
 		<tr>
 			<td><b>XCOPY.PAS</b></td>
@@ -3548,7 +3600,7 @@ OS/2 Warp 3 n'avait pas de calculatrice. OS/2-0 en a une : celle de Pasdows 95 (
 <table>
 	<tr><th>Élément</th><th>Pasdows 95 (Win32)</th><th>OS/2-0 (Presentation Manager)</th></tr>
 	<tr><td>Fenêtre</td><td>RegisterClassA, CreateWindowExA, AdjustWindowRect</td><td>WinRegisterClass, WinCreateStdWindow (titre, menu système, réduction, liste des fenêtres, bordure de dialogue : taille fixe), taille du cadre calculée par WinQueryWindowRect</td></tr>
-	<tr><td>Menus</td><td>CreateMenu, AppendMenuA</td><td>Gabarit de menu de PM (MENUTEMPLATE) et WinCreateMenu : <u>É</u>dition (Copier Ctrl+C, Coller Ctrl+V), <u>A</u>ffichage (Standard coché, Scientifique désactivé), A<u>i</u>de (À propos)</td></tr>
+	<tr><td>Menus</td><td>CreateMenu, AppendMenuA</td><td>Gabarit de menu de PM (MENUTEMPLATE) et WinCreateMenu : <u>É</u>dition (Copier Ctrl+C, Coller Ctrl+V), <u>A</u>ffichage (Standard, Scientifique, Financier, Programmeur ; coche sur le mode courant), A<u>i</u>de (À propos)</td></tr>
 	<tr><td>Dessin</td><td>GDI : FillRect, crayons, LineTo, TextOutA</td><td>WinFillRect, GpiSetColor, GpiMove, GpiLine, WinDrawText (DT_CENTER, DT_RIGHT, DT_VCENTER) ; origine en bas à gauche</td></tr>
 	<tr><td>Apparence</td><td>Boutons en relief de Windows 95</td><td>Boutons poussoirs de PMWIN (blanc et noir à l'extérieur, gris foncé à l'intérieur ; inversés quand enfoncés), affichage en creux comme une zone de saisie, couleurs foncées lisibles même en VGA 16 couleurs</td></tr>
 	<tr><td>Clavier et souris</td><td>WM_CHAR, WM_KEYDOWN, SetCapture</td><td>WM_CHAR de PM (KC_CHAR, KC_VIRTUALKEY, KC_CTRL), WM_BUTTON1DOWN/UP, WinSetCapture</td></tr>
@@ -3559,6 +3611,28 @@ OS/2 Warp 3 n'avait pas de calculatrice. OS/2-0 en a une : celle de Pasdows 95 (
 </table>
 
 Le calcul est celui de Pasdows 95, en double précision : chiffres, virgule, +/-, quatre opérations, racine carrée (<code>sqrt</code>), pourcentage, inverse (<code>1/x</code>), égal qui répète la dernière opération, mémoire (MC, MR, MS, M+, indicateur <b>M</b>), Retour arrière, CE et C ; affichage sur 15 chiffres significatifs, notation scientifique au-delà (<code>1,5e+020</code>). Clavier : chiffres, <code>.</code> ou <code>,</code>, <code>+ - * /</code>, Entrée ou <code>=</code>, <code>@</code> (racine), <code>%</code>, <code>R</code> (1/x), F9 (+/-), Retour arrière, Suppr (CE), Échap (C), Ctrl+L, R, M, P (mémoire), Ctrl+C et Ctrl+V (le texte collé est tapé touche par touche). Les exceptions du coprocesseur sont masquées et chaque résultat est vérifié : une division par zéro ou un dépassement affiche un message (« Impossible de diviser par zéro. », « Dépassement de capacité. ») au lieu d'une TRAP 0010 sous VirtualBox.
+
+<h4>Modes Scientifique, Financier et Programmeur</h4>
+
+Le menu <b>Affichage</b> offre quatre modes ; le mode courant est coché. La fenêtre change de taille en gardant son bord supérieur à sa place (et reste dans l'écran), la valeur affichée passe d'un mode à l'autre, et le mode, l'unité des angles, la base, la taille des entiers, P/an, Début et les deux taux de taxe sont gardés dans OS2.INI (application <code>OS2CALC</code>). Aide → Index de l'aide montre les touches du mode courant.
+<ul>
+	<li><b>Scientifique</b> : priorité des opérateurs (^ et x^1/y, puis * / Mod, puis + -, ^ associatif à droite), parenthèses imbriquées (indicateur <b>(=n</b>), expression en cours affichée au-dessus du nombre ; sin, cos, tan avec <b>Inv</b> (asin...) et <b>Hyp</b> (sinh...) ; Deg, Rad, Grad (multiples de 90° exacts) ; x^2, x^3, x^y, x^1/y, racine, 10^x, e^x, log, ln, n!, 1/x, |x|, Int, Frac, dms, pi, e, Exp (exposant), F-E (notation scientifique), Mod, %, mémoire MC, MR, MS, M+, M-.</li>
+	<li><b>Financier</b> : valeur temporelle de l'argent avec les registres N, I/an, P/an, Début/Fin, PV, PMT et FV affichés sous le nombre (un nombre suivi d'une touche la remplit, la touche seule calcule la valeur manquante ; I/an par la méthode de Newton ; argent reçu positif, versé négatif) ; amortissement (intérêt, capital et solde d'une période) ; variation en %, marge, majoration ; +Taxes et -Taxes avec deux taux (TPS 5 % et TVQ 9,975 % au départ, 0 pour une seule taxe) ; taux nominal ↔ effectif.</li>
+	<li><b>Programmeur</b> : entiers signés Qword, Dword, Word ou Byte ; HEX, DEC, OCT et BIN affichés ensemble (un clic sur une ligne choisit la base) ; panneau des 64 bits (un clic inverse un bit) ; And, Or, Xor, Not, Nand, Nor, Lsh, Rsh, RoL, RoR, Mod et les quatre opérations entières ; les chiffres qui n'existent pas dans la base sont grisés.</li>
+</ul>
+<code>CALC /TEST</code> fait 101 vérifications sur COM1 (Standard 6, Scientifique 42, Financier 22, Programmeur 28, passage d'un mode à l'autre 3), toutes réussies dans OS2-Zero (QEMU) : par exemple sin 30° = 0,5, 2^3^2 = 512, 2+3*4 = 14 ; un prêt de 200 000 à 5 % sur 25 ans, mensuel : PMT = -1169,18, première période : intérêt -833,33, capital -335,85, solde 199 664,15 ; FF AND F = F, -1 en Word = FFFF, RoL 81h (Byte) = 3. Limites : en Financier et en Programmeur, les opérations se font de gauche à droite comme en Standard ; 170! dépasse la limite d'affichage (1e300).
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Standard" src="IMAGE/CALC_STANDARD.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Scientifique, expression en cours avec parenthèses" src="IMAGE/CALC_SCIENTIFIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Financier, paiement et amortissement d'un prêt" src="IMAGE/CALC_FINANCIER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en mode Programmeur, bases et bits" src="IMAGE/CALC_PROGRAMMEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice, menu Affichage" src="IMAGE/CALC_AFFICHAGE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : la Calculatrice en VGA 16 couleurs" src="IMAGE/CALC_16COUL.png" />
 
 <h3>Explorateur OS2-Zero (EXPLORER.PAS)</h3>
 
@@ -5610,7 +5684,7 @@ Porter GW-BASIC a montré un défaut d'OS2PC : dans un <code>With</code>, un cha
 <ul>
 	<li><b>Syntaxe</b> : <code>MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]]</code> ; <code>MASM /?</code> affiche toutes les options (listage, références croisées, majuscules et minuscules, symboles /Dnom=valeur, niveau d'avertissement /W0 à /W2, mode silencieux /T...).</li>
 	<li><b>Langage</b> : deux passes (références avant), segments et groupes, ASSUME, PROC et ENDP, EQU, = et TEXTEQU, macros avec paramètres et étiquettes LOCAL, REPT, IRP et IRPC, STRUC, blocs IF/IFDEF/IFB imbriqués, INCLUDE, PUBLIC et EXTRN ; le .OBJ est au format OMF d'Intel (LINK, TLINK, WLINK).</li>
-	<li><b>/EXE</b> : en plus du .OBJ, MASM écrit un exécutable MS-DOS (MZ) d'un seul module ; il n'y a pas d'éditeur de liens sur le CD, /EXE en tient lieu. <code>MASM /EXE FIBO</code> puis <code>FIBO</code> : le programme s'exécute dans la machine virtuelle DOS d'OS2-Zero, dans la même fenêtre.</li>
+	<li><b>/EXE</b> : en plus du .OBJ, MASM écrit un exécutable MS-DOS (MZ) d'un seul module, sans passer par l'éditeur de liens (LINK.EXE, plus bas, lie les .OBJ de plusieurs modules). <code>MASM /EXE FIBO</code> puis <code>FIBO</code> : le programme s'exécute dans la machine virtuelle DOS d'OS2-Zero, dans la même fenêtre.</li>
 	<li><b>Exemples</b> dans <b>C:\MASM</b> : HELLO.ASM (INT 21h, fonction 09h), ARITH.ASM (addition, soustraction, multiplication et division, affichage décimal), FIBO.ASM (les 20 premiers nombres de Fibonacci), MACRO.ASM (macros AFFICHE, ABS_AX avec LOCAL et CHIFFRE) et CALLSUB.ASM (sous-programme et paramètres passés par la pile). Tous terminent par INT 21h fonction 4Ch, qui convient à un .EXE.</li>
 </ul>
 
@@ -6168,6 +6242,278 @@ Essais :
 	<li>Zero C# Developer : <code>CSDEV /TEST</code> (40 essais : coloration, lecture des messages, ligne de commande de CSC, annulation, indentation, recherche) ; compilation avec la souris qui bouge et Annuler ; erreur au double-clic ; exécution d'un programme OS/2 et d'un programme DOS (une fois corrigé : quand Ctrl+F9 devait d'abord compiler, la fenêtre du programme passait derrière l'environnement).</li>
 	<li>Non essayé : un exécutable MZ sous un vrai MS-DOS, et un exécutable LX sous un vrai OS/2 Warp. La fin de l'entrée au clavier (Ctrl+Z) ne peut pas encore être donnée à un programme dans OS2-Zero : la console du noyau retire ce caractère et CMD.EXE n'a pas de redirection <code>&lt;</code>.</li>
 </ul>
+
+<h2>Commandes du dépôt corail : ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC</h2>
+
+Six commandes du dépôt <a href="https://www.gladir.com/corail">corail</a> de l'auteur sont portées pour OS2-Zero. Chacune reste un seul fichier Pascal à la racine du dépôt (compilé automatiquement par OS2PC, comme les autres commandes de CMD.EXE) ; le programme d'installation les copie avec le système de base.
+<ul>
+	<li><b>ARJ</b> : archives ARJ ; <code>ARJ a</code> ajoute (méthodes 1 à 4 ; un fichier qui ne se compresse pas est stocké tel quel, comme le fait ARJ), <code>l</code> et <code>v</code> listent, <code>t</code> vérifie les CRC-32, <code>e</code> et <code>x</code> extraient (sans ou avec les chemins, date et heure d'origine remises), <code>d</code>, <code>f</code>, <code>u</code> et <code>m</code> suppriment, rafraîchissent, mettent à jour et déplacent.</li>
+	<li><b>LHICE</b> : archives LHarc/ICE (.ICE, méthodes -lh0- et -lh1-) : <code>a</code>, <code>u</code>, <code>m</code>, <code>f</code>, <code>d</code>, <code>e</code>/<code>x</code>, <code>p</code> (vers la sortie standard), <code>l</code>, <code>v</code> et <code>t</code>.</li>
+	<li><b>UNZIP</b> : liste (<code>-l</code>, <code>-v</code>), test (<code>-t</code>) et extraction des archives ZIP (<code>-d</code> répertoire de destination, sous-répertoires créés) ; méthodes store, shrink, reduce, implode, deflate, Deflate64, DCL Implode, BZIP2, LZMA, IBM TERSE et Zstandard ; chiffrement ZipCrypto (<code>-P</code>).</li>
+	<li><b>DISKPC</b> copie des fichiers dans une image de disquette ou de disque FAT12/FAT16 (fichier .IMG brut ; le format est lu dans le secteur d'amorce : 360 Ko, 1,44 Mo...) ; <b>UNDISKPC</b> en extrait tous les fichiers et les répertoires (<code>/V</code> les affiche).</li>
+	<li><b>WC</b> compte les lignes, les mots et les octets, comme <code>wc</code> d'Unix : <code>-l</code>, <code>-w</code>, <code>-c</code>, <code>-m</code> (caractères), <code>-L</code> (ligne la plus longue), jokers avec le chemin, ligne <code>total</code> pour plusieurs fichiers. Le WC de corail a été récrit : celui d'origine n'ouvrait que le nom trouvé dans le répertoire courant et comptait mal les octets.</li>
+</ul>
+
+Corrections faites en portant (les entiers de 16 bits de Turbo Pascal) : dans UNZIP, un bloc deflate stocké de plus de 32 767 octets (données incompressibles) et un bloc BZIP2 de plus de 65 535 octets étaient mal lus (« Flux compressé trop court », « Index BZIP2 invalide ») ; la création d'un répertoire de destination qui existe déjà (ou de <code>C:</code>) affichait une erreur ; ARJ s'arrêtait sur l'erreur 201 sous OS2PC (contrôle des intervalles, maintenant désactivé comme dans les autres commandes) et affichait dans la colonne « Compressé » la taille avec l'en-tête ; WC comptait 0 octet dans un fichier de plus de 32 Ko. Les messages de LHICE sont en français.
+
+<img width="640" height="480" alt="OS2-Zero : ARJ dans une fenêtre OS/2 (ajout, liste, test)" src="IMAGE/CORAIL_ARJ.png" />
+
+<img width="640" height="480" alt="OS2-Zero : LHICE dans une fenêtre OS/2 (ajout, liste détaillée, test)" src="IMAGE/CORAIL_LHICE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : UNZIP dans une fenêtre OS/2 (BZIP2, LZMA, extraction avec sous-répertoire)" src="IMAGE/CORAIL_UNZIP.png" />
+
+<img width="640" height="480" alt="OS2-Zero : DISKPC et UNDISKPC dans une fenêtre OS/2 (image de disquette de 360 Ko)" src="IMAGE/CORAIL_DISQUETTE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : WC dans une fenêtre OS/2" src="IMAGE/CORAIL_WC.png" />
+
+Essais faits dans OS2-Zero (QEMU) :
+<ul>
+	<li>UNZIP : <code>-t</code> sur des archives faites par Python (store, deflate, BZIP2, LZMA ; fichiers de 41 octets à 200 000 octets, texte et données aléatoires, sous-répertoires) ; extraction avec <code>-d</code>, fichiers comparés par COMP aux originaux.</li>
+	<li>ARJ et LHICE : archive de quatre fichiers (31 835, 200 000 aléatoires, 150 000 et 41 octets) créée, listée, testée puis extraite dans un autre répertoire ; fichiers comparés par COMP.</li>
+	<li>DISKPC puis UNDISKPC sur une image FAT12 de 360 Ko ; UNDISKPC sur une image de 1,44 Mo faite sous Linux ; fichiers comparés par COMP.</li>
+	<li>WC : mêmes nombres que <code>wc</code> de Linux pour les lignes, les octets et la ligne la plus longue des fichiers texte.</li>
+	<li>Tube : <code>DIR | WC -l</code> et <code>TYPE fichier | WC</code> comptent la sortie de la commande de gauche (voir « Tubes de CMD.EXE » plus bas ; au début, le tube ne servait qu'à MORE).</li>
+</ul>
+
+<h2>Grep pour OS2Zero (APPS/ZGREP.PAS)</h2>
+
+<b>Grep pour OS2Zero</b> (objet du dossier <b>Système OS2-Zero</b>, <code>ZGREP.EXE</code>) cherche un texte ou une expression régulière dans les fichiers d'un dossier, dans le genre de grepWin, mais avec les menus (Fichier, Édition, Recherche, Affichage, Options, Aide) et l'apparence d'OS/2 Warp 3. C'est un seul fichier Pascal compilé par OS2PC ; son moteur d'expressions régulières vient de la commande GREP.PAS du dépôt LINUX-0.
+<ul>
+	<li><b>Rechercher dans</b> : un dossier (bouton « ... » pour le choisir) ou plusieurs, séparés par <code>|</code>.</li>
+	<li><b>Recherche</b> : expression régulière ou texte, Chercher, Remplacer, Respecter la casse, « . » inclut le saut de ligne, copies de sauvegarde (.BAK), fichiers lus en UTF-8. Les expressions comprennent les classes, <code>{m,n}</code>, <code>\b \&lt; \d \w</code>, les groupes, <code>(?:)</code> et les rappels ; le remplacement accepte <code>\1</code> ou <code>$1</code>.</li>
+	<li><b>Limiter la recherche</b> : taille (toute, moins de, plus de n Ko), sous-dossiers, fichiers cachés, système, binaires, dossiers exclus (expression régulière), noms par masques (<code>*.PAS|*.TXT</code>, <code>-*.BAK</code> pour exclure) ou par expression régulière.</li>
+	<li>Deux boutons séparés : <b>Rechercher</b> (bouton par défaut, touche Entrée) liste les fichiers et les occurrences sans rien demander dans « Remplacer » et sans rien modifier ; <b>Remplacer</b> cherche puis remplace, après confirmation. Pendant le travail, seul <b>Arrêter</b> reste actif ; la barre d'état montre la progression. <b>Tester...</b> (Ctrl+T) essaie l'expression sur un texte pendant la frappe ; <b>Présélections</b> garde des réglages (ZGREP.INI).</li>
+	<li>Résultats : vue <b>Fichiers</b> (nom, taille, nombre d'occurrences, chemin, encodage, date) ou <b>Contenu</b> (fichier, ligne, colonne, texte trouvé avec l'occurrence en rouge) ; un clic sur un en-tête trie ; double-clic ou Entrée ouvre le fichier dans Pascal Developer ; bouton 2 : Ouvrir, Ouvrir avec le Bloc-notes, Ouvrir le dossier (Explorateur), Copier le chemin, le nom ou les résultats.</li>
+	<li>Encodages ANSI (CP850), UTF-8 avec ou sans BOM, UTF-16 avec BOM ; le remplacement réécrit le fichier dans son encodage ; un fichier binaire n'est jamais modifié. La recherche tourne dans un fil séparé (<code>DosCreateThread</code>) : la souris et le bureau restent libres.</li>
+	<li>Ligne de commande : <code>ZGREP [dossier] [/SEARCH:texte] [/REPLACE:texte] [/REGEX] [/TEXT] [/CASE] [/MASK:masques] [/CONTENT] [/RUN] [/TEST]</code>.</li>
+	<li><b>Explorateur OS2-Zero</b> : le menu contextuel (bouton 2) d'un dossier, d'un lecteur de l'arbre ou de Poste de travail, ou du fond du dossier ouvert a l'entrée <b>Rechercher avec Grep pour OS2Zero...</b>, qui ouvre ZGREP avec ce dossier dans « Rechercher dans ».</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : l'objet Grep pour OS2Zero dans le dossier Système OS2-Zero" src="IMAGE/ZGREP_BUREAU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, résultats en vue Fichiers" src="IMAGE/ZGREP_PRINCIPAL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, résultats en vue Contenu" src="IMAGE/ZGREP_CONTENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, essai d'une expression régulière" src="IMAGE/ZGREP_REGEX.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, remplacement" src="IMAGE/ZGREP_REMPLACER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, menu des résultats" src="IMAGE/ZGREP_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Explorateur OS2-Zero, menu contextuel d'un dossier avec Rechercher avec Grep pour OS2Zero" src="IMAGE/ZGREP_EXPLORATEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero ouvert depuis l'Explorateur sur le dossier choisi" src="IMAGE/ZGREP_DEPUIS_EXPLORATEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero en VGA 16 couleurs" src="IMAGE/ZGREP_16COUL.png" />
+
+Essais dans OS2-Zero (QEMU) : <code>ZGREP /TEST</code> fait 81 vérifications, toutes réussies (42 du moteur d'expressions régulières, 8 de masques, 6 d'encodages, 25 sur un arbre de fichiers créé sur D: : sous-dossiers, exclusions, binaires, UTF-8 et UTF-16, filtre de taille, lecture par morceaux, remplacement avec .BAK, réencodage, groupes). À l'écran : recherche sur C:\ avec sous-dossiers (651 fichiers) avec le pointeur libre, Arrêter, vue Contenu et tri, ouverture d'un fichier, remplacement sur des copies dans D:\ESSAI, menu de l'Explorateur sur un dossier et sur un lecteur. Limites : sur le CD en direct, les fichiers venus du CD ne peuvent pas être réécrits (ils sont comptés en erreurs) ; le remplacement se limite aux fichiers de 2 Mo au plus ; l'éditeur ouvre le fichier au début, pas à la ligne trouvée ; pas de regards avant ou arrière ni de quantificateurs non gourmands.
+
+<h2>Tubes de CMD.EXE (A | B | C)</h2>
+
+Le tube <code>|</code> de CMD.EXE envoie la sortie d'une commande à <b>n'importe quel programme</b>, plus seulement à MORE : <code>DIR | SORT</code>, <code>TYPE LISEZMOI.TXT | FIND "OS/2"</code>, <code>DIR *.PAS | WC -l</code>, et les chaînes de plusieurs commandes (<code>DIR | SORT | FIND "EXE" | WC</code>).
+<ul>
+	<li><b>CMD.EXE</b> : la sortie de la commande de gauche va dans un fichier temporaire (<code>COMMAND.TMP</code>, puis <code>COMMAND2.TMP</code> pour la commande suivante d'une chaîne ; dans le dossier de <code>TEMP</code> ou <code>TMP</code> s'ils sont définis, sinon à la racine de C:) ; la commande de droite reçoit ce fichier comme <b>entrée standard</b>, puis il est effacé. Les commandes internes, les programmes, les fichiers de commandes (<code>TYPE T.TXT | LOT.CMD</code>) et les redirections (<code>TYPE T.TXT | SORT &gt; TRIE.TXT</code>) se combinent ; MORE reste une commande interne qui affiche le fichier page par page.</li>
+	<li><b>Noyau</b> : <code>SetStdHandle(-10, fichier)</code> redirige l'entrée standard d'un processus, et les processus qu'il lance en héritent (comme la sortie par <code>SetStdHandle(-11)</code>). <code>ReadFile</code> sur l'entrée standard lit alors ce fichier <b>ligne par ligne</b>, comme le clavier : une lecture rend au plus une ligne, saut de ligne compris, et 0 octet à la fin. DosRead (handle 0), le runtime d'OS2PC et les programmes LX passent par là. <code>SetFilePointer</code> et <code>GetFileSize</code> sur l'entrée standard s'appliquent au fichier redirigé.</li>
+	<li><b>OS2PC</b> : <code>Eof(Input)</code> (et <code>Eof</code> sans paramètre) n'attend plus une lecture vide : quand l'entrée standard est un fichier, il compare la position à la taille. <code>While Not Eof do ReadLn(S)</code> ne lit donc pas de ligne vide de trop (SORT, FIND).</li>
+	<li><b>Clavier</b> : sans tube, SORT, FIND ou WC lisent le clavier ; <b>Ctrl+Z</b> puis Entrée en début de ligne termine la saisie (0 octet lu, fin de fichier), comme sous OS/2.</li>
+	<li>WC lit l'entrée standard par DosRead (blocs) et compte exactement les octets du tube ; une ligne vide tapée à l'invite ne fait plus rien (elle affichait « Programme introuvable »).</li>
+	<li><b>SORT</b> trie aussi l'entrée standard avec ses options : <code>DIR | SORT /R</code> (ordre inverse), <code>DIR *.EXE | SORT /+40</code> (à partir de la colonne 40) ; avant, une option seule lui faisait attendre un nom de fichier et il n'écrivait rien.</li>
+	<li><b>Tas du noyau</b> : <code>HeapAlloc</code> (GetMem des programmes) réserve un octet de plus. Une chaîne d'OS2PC finit par un NUL après ses caractères, et l'idiome <code>GetMem(P, Length(S) + 1); P^ := S</code> de Turbo Pascal (SORT, FIND...) écrivait un octet au-delà du bloc ; quand la longueur plus un tombait sur un multiple de 16, ce NUL écrasait l'en-tête du bloc suivant et le reste du tas était perdu : <code>DIR *.EXE | SORT | WC -l</code> donnait 0, l'unité C: se retrouvait pleine et les programmes suivants ne se chargeaient plus (erreur 8). Essayé dans QEMU : <code>DIR *.EXE | SORT | WC -l</code> = 272, <code>DIR *.EXE | SORT | FIND "HORLOGE"</code>, <code>TYPE CONFIG.SYS | SORT /R | FIND "SET"</code>, <code>SORT CONFIG.SYS &gt; B.TXT</code> (602 octets), l'espace libre de C: reste le même.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : tubes de CMD.EXE dans une fenêtre OS/2 (TYPE | SORT, TYPE | SORT | FIND, DIR | WC, DIR | SORT | FIND | WC)" src="IMAGE/CMD_TUBES.png" />
+
+Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>TYPE T3.TXT | SORT</code> (4 lignes triées, sans ligne vide), <code>TYPE T3.TXT | FIND "an"</code>, <code>TYPE T3.TXT | SORT | FIND "e"</code>, <code>TYPE T3.TXT | WC</code> (4 lignes, 4 mots, 32 octets, comme le fichier), <code>DIR | SORT | FIND "TXT" | WC -l</code>, <code>TYPE T3.TXT | SORT | MORE</code>, <code>TYPE T3.TXT | SORT &gt; S.TXT</code>, tube dans un fichier de commandes et vers un fichier de commandes ; aucun <code>COMMAND*.TMP</code> ne reste ; SORT au clavier terminé par Ctrl+Z.
+
+<h2>Redirection d'entrée de CMD.EXE (&lt; fichier)</h2>
+
+CMD.EXE accepte la <b>redirection d'entrée</b> <code>&lt;</code> : la commande lit son entrée standard dans un fichier au lieu du clavier, comme sous OS/2.
+<ul>
+	<li><code>SORT &lt; A.TXT</code>, <code>FIND "mot" &lt; A.TXT</code>, <code>WC -l &lt; A.TXT</code>, <code>MORE &lt; A.TXT</code> (MORE interne, page par page), et aussi sans espace (<code>SORT&lt;A.TXT</code>).</li>
+	<li>Avec <code>&gt;</code> et <code>&gt;&gt;</code>, dans un ordre ou dans l'autre : <code>SORT &lt; A.TXT &gt; B.TXT</code>, <code>SORT /R &gt; B.TXT &lt; A.TXT</code>.</li>
+	<li>Avec un tube : <code>SORT &lt; A.TXT | FIND "o"</code> ; dans <code>A | B &lt; F</code>, le fichier <code>F</code> remplace le tube pour B, comme sous OS/2.</li>
+	<li>Le fichier de l'utilisateur n'est jamais effacé (seuls les fichiers temporaires des tubes le sont). S'il n'existe pas, CMD affiche « Fichier introuvable » et ne lance pas la commande. <code>&lt; NUL</code> donne une entrée vide, <code>&lt; CON</code> le clavier ; un nom qui contient des espaces s'écrit entre guillemets. Un <code>&lt;</code> entre guillemets (<code>FIND "a&lt;b"</code>) n'est pas une redirection.</li>
+	<li>Même mécanisme que les tubes : CMD ouvre le fichier et le donne comme entrée standard (<code>SetStdHandle(-10)</code> du noyau), dont héritent les programmes lancés, qui le lisent ligne par ligne.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : redirection d'entrée de CMD.EXE dans une fenêtre OS/2 (SORT &lt; F.TXT, SORT /R &lt; F.TXT &gt; G.TXT, FIND &lt;, WC -l &lt;, SORT &lt; F.TXT | FIND, fichier introuvable)" src="IMAGE/CMD_ENTREE.png" />
+
+Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>SORT &lt; F.TXT</code>, <code>SORT&lt;F.TXT</code>, <code>SORT &lt; F.TXT &gt; G.TXT</code>, <code>SORT /R &gt; H.TXT &lt; F.TXT</code>, <code>FIND "de terre" &lt; F.TXT</code>, <code>WC -l &lt; F.TXT</code> (3), <code>SORT &lt; F.TXT | FIND "o"</code>, <code>TYPE H.TXT | SORT &lt; F.TXT</code>, <code>SORT &lt; ABSENT.TXT</code> (Fichier introuvable), <code>SORT &lt; NUL</code>, <code>MORE &lt; F.TXT</code>, <code>FIND "a&lt;b" &lt; X.TXT</code> et <code>FIND " &lt; " &lt; X.TXT | WC -l</code> (le <code>&lt;</code> entre guillemets est cherché), <code>ECHO a&lt;b&gt;&gt; F.TXT</code> (« Fichier introuvable : b » à l'écran, F.TXT inchangé) ; F.TXT reste intact et aucun <code>COMMAND*.TMP</code> ne reste ; les tubes donnent toujours les mêmes résultats (<code>DIR *.EXE | SORT | WC -l</code> = 272).
+
+<h2>Bash (BASH.PAS)</h2>
+
+<b>Bash</b> (<code>BASH.EXE</code>) est l'interpréteur de commandes <code>bash</code> d'Unix pour OS2-Zero (compatible avec bash 5.2 : <code>BASH_VERSION</code>, syntaxe, commandes internes). C'est le portage de <code>/bin/sh</code> du dépôt <b>LINUX-0</b> (<code>KERNEL32/USR/SH.PAS</code>, en mode bash), qui remplaçait lui-même le petit <code>BASH.PAS</code> de Linux-0 ; les appels système de Linux-0 (<code>fork</code>, <code>pipe</code>, <code>dup2</code>, <code>execve</code>, <code>waitpid</code>) sont remplacés par une couche sur le noyau d'OS2-Zero (<code>CreateProcessA</code>, <code>SetStdHandle</code>, <code>WaitForSingleObject</code>, <code>GetExitCodeProcess</code>, fichiers temporaires). Un seul fichier source, compilé par OS2PC.
+<ul>
+	<li><b>Bureau</b> : deux objets à la fin du dossier <b>Système OS2-Zero</b>, affichés si <code>C:\BASH.EXE</code> existe : <b>Bash plein écran</b> (session plein écran nommée « Bash ») et <b>Bash en fenêtre</b> (fenêtre de Presentation Manager « Bash »). On le lance aussi depuis CMD.EXE : <code>BASH</code>, <code>BASH -c "commande"</code>, <code>BASH script.sh arguments</code>, <code>BASH --login</code>, <code>BASH --version</code>, <code>BASH /?</code> ; <code>exit</code> quitte et rend le code de sortie à CMD.EXE (<code>ERRORLEVEL</code>).</li>
+	<li><b>Langage</b> : variables, paramètres <code>$1 $# $@ $? $! $$</code>, tableaux indexés et associatifs (<code>declare -A</code>), <code>declare -n</code>, développements <code>${v:-x} ${v#p} ${v//a/b} ${v^^} ${#v} ${v:1:3}</code>, accolades <code>{1..5}</code>, <code>$(( ))</code> et <code>(( ))</code>, <code>$( )</code> et <code>` `</code>, fonctions avec <code>local</code>, <code>if</code>, <code>while</code>, <code>until</code>, <code>for</code>, <code>for (( ; ; ))</code>, <code>case</code> (avec <code>;&amp;</code> et <code>;;&amp;</code>), <code>select</code>, <code>[[ ]]</code> avec <code>=~</code> et <code>BASH_REMATCH</code>, <code>test</code>, jokers, alias, <code>set -e -u -x</code>, <code>trap ... EXIT</code>, <code>PIPESTATUS</code>, et 60 commandes internes (<code>echo printf read mapfile declare export getopts pushd popd type command history jobs wait kill help</code>...).</li>
+	<li><b>Tubes et redirections</b> : <code>|</code>, <code>&lt; &gt; &gt;&gt; 2&gt; 2&gt;&amp;1 &amp;&gt;</code>, <code>exec 3&gt;&amp;1</code>, documents <code>&lt;&lt;FIN</code> et <code>&lt;&lt;&lt; "texte"</code>, substitutions <code>&lt;( )</code> et <code>&gt;( )</code>, sous-interpréteurs <code>( )</code> qui n'ont pas d'effet sur l'interpréteur (variables, répertoire, <code>exit</code>). <code>/dev/null</code> est <code>NUL</code>. Un programme seul suivi de <code>&amp;</code> est lancé sans attendre (<code>jobs</code>, <code>wait</code>, <code>$!</code>).</li>
+	<li><b>Programmes d'OS2-Zero</b> : cherchés dans le répertoire courant puis dans <code>PATH</code> (séparé par <code>;</code>), avec les extensions <code>.EXE .COM .CMD .BAT .SH</code> ; <code>DIR</code>, <code>COPY</code>, <code>DEL</code>, <code>MD</code>... et les fichiers <code>.CMD</code> passent par CMD.EXE (<code>COMSPEC</code>) ; un script <code>.SH</code>, sans extension ou commençant par <code>#!/bin/sh</code> ou <code>#!/bin/bash</code> est lu par BASH lui-même. Chemins avec <code>/</code> ou <code>\</code>, <code>cd D:/</code>, lignes CR LF (le CR est retiré à la lecture, ajouté à l'écriture).</li>
+	<li><b>Éditeur de ligne</b> (plein écran, fenêtre et console COM1) : invite <code>[bash C:\]$ </code> (<code>PS1</code> avec <code>\w \u \h \t \d</code>...), flèches, Origine, Fin, Suppr, Ctrl+A, Ctrl+E, Ctrl+K, Ctrl+U, Ctrl+W, Ctrl+L, Échap (efface la ligne), Ctrl+flèches (mot par mot), Haut et Bas (historique, gardé dans <code>HOME\BASHHIST.TXT</code>), Tab (complète les noms de fichiers et de commandes ; deux fois : la liste), Ctrl+C (abandonne la ligne), Ctrl+D (quitte sur une ligne vide). Une longue ligne passe à la ligne suivante de l'écran et se corrige sur plusieurs lignes.</li>
+	<li><b>Démarrage</b> : <code>C:\PROFILE.SH</code> puis <code>HOME\PROFILE.SH</code> (avec <code>--login</code>), puis <code>HOME\BASHRC.SH</code> et <code>$ENV</code> (interpréteur interactif) ; <code>HOME</code> vaut <code>C:\</code> par défaut ; <code>BASH_VERSION</code> = 5.2.0(1)-release, <code>OSTYPE</code> = os2, <code>SHLVL</code>. Messages en français (et dans les langues de <code>LANGUAGE</code>).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : les objets Bash plein écran et Bash en fenêtre du dossier Système OS2-Zero" src="IMAGE/BASH_DOSSIER.png" />
+
+<img width="720" height="400" alt="OS2-Zero : Bash plein écran (tableau trié par un tube, fonction, $(( )), [[ =~ ]], tableau associatif, complétion par Tab, historique)" src="IMAGE/BASH_PLEINECRAN.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Bash en fenêtre (tube vers une boucle while read, fonction, case, printf, [[ -f ]])" src="IMAGE/BASH_FENETRE.png" />
+
+Limites : OS2-Zero n'a ni <code>fork</code> ni signaux ; les commandes d'un tube s'exécutent l'une après l'autre (la sortie de chacune passe par un fichier temporaire), un sous-interpréteur est une copie de l'état de BASH, restaurée ensuite ; <code>&amp;</code> ne met en arrière-plan qu'un programme seul (une commande interne, une fonction, un tube ou une liste s'exécutent au premier plan) ; Ctrl+C n'interrompt pas un programme lancé ; la ligne de commande d'un programme fait au plus 255 caractères ; la sortie d'erreur d'un programme d'OS2-Zero ne se redirige pas (le noyau ne le permet que pour l'entrée et la sortie standard) ; l'environnement d'OS2-Zero est commun à tout le système et ses noms sont en majuscules : <code>export</code> y écrit la variable et BASH remet en sortant l'environnement qu'il a trouvé ; <code>set -e</code> n'arrête pas l'interpréteur interactif (comme dans Linux-0). Les outils d'Unix (<code>cat</code>, <code>ls</code>, <code>head</code>, <code>tr</code>, <code>diff</code>, <code>env</code>, <code>sleep</code>) n'existent pas sur OS2-Zero : on utilise <code>TYPE</code> (par <code>cmd /c type</code>, car <code>type</code> est la commande interne de bash), <code>DIR</code>, <code>SORT</code>, <code>FIND</code>, <code>WC</code>, <code>GREP</code>. Dans une fenêtre, les 80 colonnes sont visibles (cellules de 7 points sur un écran de 640 points, voir plus bas).
+
+Essais faits dans OS2-Zero (QEMU, console série COM1, plein écran et fenêtre) : les tests de Linux-0 (<code>KERNEL32/TESTS/U/bash</code>) <code>b01_arith</code> et <code>b02_arrays</code> donnent exactement le résultat attendu ; <code>b03_expand</code>, <code>b04_cond</code>, <code>b05_control</code> et <code>b06_misc</code> aussi, sauf les lignes qui demandent <code>cat</code>, <code>head</code>, <code>tr</code>, <code>diff</code>, <code>env</code>, <code>sleep</code>, <code>/etc/passwd</code>, <code>/tmp</code> ou <code>~root</code>, absents d'OS2-Zero. Un script propre à OS2-Zero : <code>sort &lt; F2.TXT</code>, <code>sort &lt; F2.TXT | find "e" | wc -l</code>, <code>n=$(wc -l &lt; F1.TXT)</code>, <code>while read -r a b ... done &lt; F1.TXT</code>, un tube vers une fonction, <code>( x=2; cd C:/ )</code> sans effet sur l'interpréteur, <code>$(exit 7)</code>, <code>( exit 3 )</code>, <code>exit</code> dans une fonction d'un sous-interpréteur, <code>&lt;&lt;FIN</code>, <code>&lt;&lt;&lt;</code>, <code>&lt;(sort F2.TXT)</code>, <code>&gt;(fonction)</code>, <code>2&gt;/dev/null</code>, <code>command -v sort</code> (<code>C:\SORT.EXE</code>), <code>PIPESTATUS</code> (<code>1 0 1</code>), <code>mkdir</code> et <code>rmdir</code> par CMD.EXE, <code>D:/*.TXT</code>, <code>[[ -f ... &amp;&amp; -d C:/ ]]</code>, <code>dir &gt; LISTE.TXT</code>, <code>del</code> ; un fichier <code>.CMD</code> avec paramètre ; <code>./S.SH a b</code> et <code>bash S.SH x</code> (code de sortie 9) ; <code>sort G.TXT &gt; H.TXT &amp;</code> puis <code>jobs</code> et <code>wait $!</code> ; <code>bash -c "..."</code> (<code>SHLVL</code> 2, code de sortie 6) ; <code>export</code> vu par un BASH fils et retiré de l'environnement après <code>exit</code> ; <code>read -p</code> et <code>sort</code> au clavier (Ctrl+Z puis Entrée) ; <code>exit 4</code>. Au clavier, en plein écran et en fenêtre : correction d'une ligne (flèches, Origine, Fin, Suppr, Ctrl+A/E/K/U/W/L, Échap), longue ligne de deux lignes rappelée par l'historique puis corrigée au début, Haut et Bas, Tab (un candidat, puis la liste de <code>BAS</code> : <code>BASEBALL.EXE BASH.EXE</code>), <code>exit</code> qui ferme la session ou la fenêtre et rend la main au bureau ; ensuite « Fenêtre OS/2 » s'ouvre toujours. Ctrl+flèches fonctionne en fenêtre et en plein écran (voir plus bas : <code>ReadKey</code> rend les codes du BIOS).
+
+<h2>Commande GREP (GREP.PAS)</h2>
+
+La commande <b>GREP</b> (<code>GREP.EXE</code>, invite de commandes) cherche des motifs dans des fichiers ou dans son entrée standard. C'est le portage de <code>/bin/grep</code> du dépôt <b>LINUX-0</b> (<code>KERNEL32/USR/GREP.PAS</code>) ; Grep pour OS2Zero (<code>ZGREP.EXE</code>, fenêtre de Presentation Manager) avait déjà repris son moteur d'expressions régulières, mais il manquait la commande elle-même.
+<ul>
+	<li><b>Motifs</b> : expressions régulières de base (par défaut) ou étendues (<code>-E</code> : <code>| + ? {n,m} ()</code>), chaînes fixes (<code>-F</code>), plusieurs motifs (<code>-e</code>, <code>-f fichier</code>), sans égard à la casse (<code>-i</code>), mot entier (<code>-w</code>), ligne entière (<code>-x</code>), lignes sans le motif (<code>-v</code>).</li>
+	<li><b>Sortie</b> : numéros de ligne (<code>-n</code>), décalage en octets (<code>-b</code>), nombre de lignes (<code>-c</code>), noms des fichiers trouvés ou non (<code>-l</code>, <code>-L</code>), seulement la partie trouvée (<code>-o</code>), contexte (<code>-A</code>, <code>-B</code>, <code>-C</code>), au plus N lignes (<code>-m</code>), silencieux (<code>-q</code>) ; un fichier binaire donne « Fichier binaire X : motif trouvé » (<code>-a</code> pour le lire comme du texte). Les options à la DOS de l'ancien GREP (<code>/I /V /N /C /L /W /X</code>) restent acceptées ; <code>GREP /?</code> affiche l'aide.</li>
+	<li><b>Fichiers</b> : CMD.EXE ne développe pas les jokers, GREP le fait (<code>GREP -n Begin *.PAS</code>, <code>GREP mot C:\DOC\*.TXT</code>) et écrit alors le nom du fichier devant chaque ligne ; <code>-r</code> parcourt un dossier et ses sous-dossiers, et <code>GREP -r mot *.PAS</code> n'y lit que les fichiers <code>.PAS</code> (<code>--include</code>, <code>--exclude</code>, <code>--exclude-dir</code> aussi).</li>
+	<li><b>Entrée standard</b> : sans fichier, GREP se place à droite d'un tube (<code>DIR *.EXE | SORT | GREP -i "^z"</code>, <code>TYPE A.TXT | GREP -B 1 revoir</code>) ou après une redirection (<code>GREP Paris &lt; A.TXT</code>) ; au clavier, Ctrl+Z puis Entrée termine la saisie.</li>
+	<li><b>OS/2</b> : le CR des lignes CR LF n'appartient pas à la ligne (<code>$</code> et <code>-x</code> fonctionnent), les lignes écrites finissent par CR LF, noms de fichiers sans égard à la casse, chemins avec <code>\</code> ; code de retour 0 (trouvé), 1 (rien) ou 2 (erreur), pour <code>IF ERRORLEVEL</code>. Messages en français.</li>
+	<li><b>Portage</b> : les appels système de Linux-0 (<code>SysOpen</code>, <code>SysRead</code>, <code>SysOpenDir</code>...) sont remplacés par une petite couche sur le noyau (<code>CreateFileA</code>, <code>ReadFile</code>, <code>WriteFile</code>, <code>GetFileAttributesA</code>, <code>FindFirst</code>) ; le moteur lit la ligne par un pointeur au lieu de <code>Mem[0:x]</code>. Un seul fichier source, compilé par OS2PC.</li>
+	<li><b>CMD.EXE</b> : un <code>|</code> ou un <code>&gt;</code> entre guillemets fait maintenant partie du paramètre (<code>GREP -E "^(Begin|End)" B.PAS</code>) ; avant, CMD y voyait un tube.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : la commande GREP dans une fenêtre OS/2 (joker, expression étendue, -r -l, après un tube, contexte -B)" src="IMAGE/GREP_EXEMPLES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : aide de la commande GREP (GREP /?)" src="IMAGE/GREP_AIDE.png" />
+
+Essais faits dans OS2-Zero (QEMU, console série et fenêtre OS/2) : <code>-i</code>, <code>-n</code> avec <code>TG\*.TXT</code>, <code>-c -v</code>, <code>-E "^(Begin|End)"</code>, <code>-x "y = 7"</code>, <code>-w -o -E "[0-9]+"</code>, <code>-r -l -i</code>, <code>-r -n monde *.TXT</code>, <code>DIR *.EXE | GREP -i -c "\.exe"</code>, <code>DIR *.EXE | SORT | GREP -i "^z" | WC -l</code>, <code>-B 1</code> et <code>-A 1</code>, <code>GREP Paris &lt; A.TXT</code>, <code>"fichier$"</code> sur un fichier CR LF, code de retour avec <code>IF ERRORLEVEL 1</code>, fichier absent, dossier sans <code>-r</code>, expression invalide (<code>"(ab"</code>), fichier binaire, saisie au clavier terminée par Ctrl+Z, <code>GREP /?</code>.
+
+<h2>Corrections : fenêtres OS/2, clavier, SORT, FIND et OS2PC</h2>
+
+Défauts relevés pendant le portage de Bash, corrigés ensuite :
+<ul>
+	<li><b>Fenêtre OS/2 (PMVIOP.DLL)</b> : les 80 colonnes de l'écran d'une session sont visibles. Sur un écran de 640 points, 80 cellules de 8 points plus le cadre et la barre de défilement ne tenaient pas : la fenêtre cachait les dernières colonnes (77 visibles dans la fenêtre de Bash, 78 dans celle de CMD.EXE), parce que le <code>WM_SIZE</code> de la première mise en place recalculait le nombre de colonnes avant que la largeur de la barre de défilement soit rajoutée. Les cellules font maintenant 7 points quand les colonnes ne tiennent pas en 8 points : le glyphe 8 × 16 perd sa dernière colonne, presque toujours vide (les caractères semi-graphiques restent jointifs) ; la sélection à la souris, le curseur et le menu suivent la nouvelle largeur. Sur un écran plus large (800 × 600 et plus), les cellules restent de 8 points.</li>
+	<li><b>Focus du clavier (PMWIN.DLL)</b> : quand la fenêtre active est détruite (fin de Bash en fenêtre, <code>EXIT</code> dans une fenêtre OS/2...), <code>WinDestroyWindow</code> active la fenêtre de premier niveau qui était dessous (message <code>WM_ACTIVATE</code>, barre de titre) et lui rend le focus (sa zone client, ou le contrôle qui l'avait) : le dossier du bureau obéit de nouveau aux flèches et à Entrée sans clic.</li>
+	<li><b>Ctrl+flèches (runtime d'OS2PC)</b> : <code>ReadKey</code> rend les codes du BIOS pour Ctrl et une touche de déplacement, comme Turbo Pascal sous DOS : Ctrl+← 115, Ctrl+→ 116, Ctrl+Origine 119, Ctrl+Fin 117, Ctrl+Pg.préc. 132, Ctrl+Pg.suiv. 118, Ctrl+↑ 141, Ctrl+↓ 145, Ctrl+Inser 146, Ctrl+Suppr 147. Avant, il rendait le code de balayage de la touche seule : en plein écran, Ctrl+← déplaçait d'un caractère dans Bash au lieu d'un mot. Les programmes compilés par OS2PC en profitent après une nouvelle compilation (c'est le cas de tout le CD).</li>
+	<li><b>SORT</b> : un fichier absent donne « Fichier introuvable : NOM » et le code de retour 2, au lieu de « Runtime error 2 ».</li>
+	<li><b>FIND</b> : option <code>/C</code> (nombre de lignes trouvées, par fichier : <code>-------- A.TXT : 3</code> ; seul le nombre pour l'entrée standard : <code>DIR | FIND /C "EXE"</code>), plusieurs fichiers et jokers avec leur répertoire (<code>FIND "Begin" C:\SRC\*.PAS</code>), fichier absent signalé, entrée standard vide sans ligne fantôme, code de retour 0 (trouvé), 1 (rien) ou 2 (erreur) pour <code>IF ERRORLEVEL</code>. L'aide (<code>FIND /?</code>) décrit <code>/C</code>.</li>
+	<li><b>OS2PC, appel d'une procédure inconnue</b> : <code>Inconnue(3);</code> ne donnait qu'un avertissement (l'appel partait n'importe où) et <code>Inconnue;</code> seul ne donnait rien (l'instruction était ignorée). Les deux sont refusés comme un identificateur non déclaré, avec le numéro de ligne : « identificateur(s) non declare(s) (ligne) : INCONNUE(6) », puis « erreur 3 ».</li>
+	<li><b>OS2PC, accolade dans un commentaire</b> : en Turbo Pascal, les commentaires <code>{ }</code> ne s'imbriquent pas ; un commentaire qui contient <code>${nom}</code> (bash) ou <code>{a,b}</code> se termine à la première <code>}</code>, et la suite du commentaire était lue comme du code, sans message clair (fausses « erreur 3 » sur des constantes déclarées plus loin). Une <code>}</code> hors d'un commentaire est maintenant une erreur, qui nomme le commentaire en cause : « le commentaire { } ouvert ligne 3 contient une '{' (ligne 3) : il se termine a la premiere '}' (ligne 3) ; les commentaires { } ne s'imbriquent pas (ecrire (* *) ou retirer l'accolade) », puis « '}' sans '{' ligne 4 ». Les modes <code>{$MODE FPC}</code> et <code>{$MODE OBJFPC}</code> imbriquent toujours les commentaires, comme Free Pascal.</li>
+	<li><b>OS2PC, caractère <code>^Z</code></b> : après <code>=</code> et devant <code>;</code> ou <code>)</code>, <code>^Z</code> était toujours pris pour un type pointeur (<code>Type P = ^T;</code>) : <code>Until S = ^Z;</code> (EDLIN), <code>If (C = ^C) Then</code> ou <code>Const Fin = ^Z;</code> comparaient à autre chose que le caractère 26. Ce n'est plus un type que dans une section <code>Type</code>.</li>
+	<li><b>Ce que ces contrôles ont trouvé dans le dépôt</b> : BROWSER appelait une procédure <code>FpuQuiet</code> qui n'existe pas (appel retiré : le mot de contrôle x87 est déjà chargé juste avant) ; COMP appelait <code>CursorOff</code> et <code>CursorOn</code>, propres à l'unité Crt de Free Pascal (déclarées vides pour OS2PC) ; des commentaires de CSDEV, ZGREP, WEBDEV, IRCCLI et PMWIN contenaient des accolades (<code>{expr}</code>, <code>{m,n}</code>, <code>{id, cb, ab}</code>...) et se terminaient trop tôt (réécrits sans accolades). Tous les programmes du CD se compilent avec ces contrôles.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : fenêtre OS/2 qui montre les 80 colonnes (ligne de 79 chiffres, FIND /C sur un tube et sur plusieurs fichiers)" src="IMAGE/FENETRE_80COL.png" />
+
+Essais faits dans OS2-Zero (QEMU, console série, plein écran et fenêtre) : une fenêtre OS/2 montre les 80 colonnes (<code>ECHO</code> de 79 chiffres, invite comprise) ; après <code>exit</code> dans Bash en fenêtre ou en plein écran, le dossier Système OS2-Zero reprend le clavier (flèches sans clic) ; dans Bash plein écran, <code>echo abc def</code> corrigé par Ctrl+← et Ctrl+→ donne <code>YabcZ Xdef</code> (déplacements d'un mot) ; <code>FIND /C "e" F1.TXT</code> (4), <code>FIND /C /I "BEGIN" F*.PAS F1.TXT</code> (2 et 0), <code>DIR *.EXE | FIND /C "EXE"</code> (272), <code>FIND /N "an" &lt; F1.TXT</code>, <code>IF ERRORLEVEL</code> après FIND sans résultat (1) et sur un fichier absent (2), <code>SORT ABSENT.TXT</code> (« Fichier introuvable », code 2) ; un programme d'essai compilé par OS2PC : <code>If S = ^Z</code>, <code>C := ^A</code> (1), <code>Repeat ... Until S = ^Z</code> (3 tours), <code>Type P = ^T</code> et <code>Const K = ^Z</code> (26).
+
+<h2>Horloge (HORLOGE.PAS)</h2>
+
+L'<b>Horloge</b> (objet du dossier <b>Productivité</b>, <code>HORLOGE.EXE</code>) donne l'heure avec un <b>cadran à aiguilles</b> par défaut, dans l'esprit de l'horloge d'OS/2 Warp, mais dessiné à neuf. C'est une fenêtre de Presentation Manager redimensionnable (le cadran suit sa taille), avec les menus <b>Fichier</b>, <b>Affichage</b>, <b>Options</b> et <b>Aide</b> et l'apparence de Warp 3.
+<ul>
+	<li><b>Analogique</b> (par défaut) : lunette en relief, 60 graduations des minutes et 12 des heures, chiffres arabes ou romains (au choix), aiguilles en forme de feuille avec leur ombre, trotteuse rouge à contrepoids, repère rouge de l'heure de l'alarme ; la date en français sous le cadran ou dans une petite fenêtre à 3 heures. Double clic : affichage numérique.</li>
+	<li><b>Numérique</b> : grands chiffres à 7 segments (les segments éteints restent visibles en pâle), secondes, AM ou PM en format 12 heures, la date et l'état de l'alarme.</li>
+	<li><b>Chronomètre</b> (h:mm:ss.d) avec Démarrer / Arrêter, Tour et Remise à zéro, et la liste des tours ; <b>Minuterie</b> (compte à rebours, barre de progression, message à la fin, Recommencer).</li>
+	<li><b>Alarme</b> (Ctrl+A) : heure (<code>07:30</code>, <code>7h30</code>, <code>7:30 PM</code>), message, tous les jours ou une seule fois, son ; à l'heure dite, la fenêtre passe au premier plan, la sonnerie (DosBeep) retentit et une boîte propose Arrêter ou Rappel dans 5 minutes ; minuit est géré. Carillon à chaque heure juste en option ; Fichier → Régler la date et l'heure (DosSetDateTime).</li>
+	<li>Dessin dans une image en mémoire recopiée par GpiDrawBits (sans scintillement), fond du cadran préparé une seule fois ; palette lisible en 16 couleurs ; pas de redessin pendant qu'une boîte est ouverte. Réglages, position et taille gardés dans <code>C:\HORLOGE.INI</code>. Touches : A, N, H, M (vues), Espace, T, R, E, Échap (coupe la sonnerie), F1, F3.</li>
+	<li><code>HORLOGE /TEST</code> : 68 vérifications sur COM1 (angles des aiguilles, formats 12/24 h, chronomètre et minuterie, heures tapées, déclenchement de l'alarme et du rappel au passage de minuit, dates) : 68 réussies dans QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, cadran à aiguilles et date" src="IMAGE/HORLOGE_ANALOGIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, affichage numérique à 7 segments" src="IMAGE/HORLOGE_NUMERIQUE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, menu Affichage" src="IMAGE/HORLOGE_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, chronomètre et tours" src="IMAGE/HORLOGE_CHRONO.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, minuterie en marche" src="IMAGE/HORLOGE_MINUTERIE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge, alarme déclenchée" src="IMAGE/HORLOGE_ALARME.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Horloge agrandie, le cadran suit la fenêtre" src="IMAGE/HORLOGE_REDIM.png" />
+
+Limites : pas de « toujours visible » (PMWIN n'a pas de fenêtre au-dessus des autres ; seule l'alarme ramène la fenêtre au premier plan) ; le son (DosBeep) n'a pas pu être écouté dans QEMU sans affichage, seul le déclenchement est vérifié ; Régler la date et l'heure n'a pas été essayé dans QEMU.
+
+<h2>Éditeur Hex (APPS/HEXEDIT.PAS)</h2>
+
+L'<b>Éditeur Hex</b> (objet du dossier <b>Système OS2-Zero</b>, <code>HEXEDIT.EXE</code>) montre n'importe quel fichier sous sa forme brute : colonne d'offset (8 chiffres hexadécimaux), 16 octets par ligne en hexadécimal et les mêmes octets en caractères. Il a les menus <b>Fichier</b>, <b>Edition</b>, <b>Rechercher</b>, <b>Affichage</b> et <b>Aide</b> et l'apparence d'OS/2 Warp 3. <code>HEXEDIT [fichier] [/EDIT] [/TEST]</code>.
+<ul>
+	<li><b>Explorateur OS2-Zero</b> : le menu contextuel d'un fichier a un élément <b>Editeur Hex</b> (s'il est installé) qui ouvre ce fichier dans l'Éditeur Hex.</li>
+	<li><b>Vue</b> : curseur surligné dans les deux colonnes (Tab passe de l'une à l'autre), caractères en ASCII 7 bits ou en page de code 850, 16 ou 8 octets par ligne ; ligne d'état avec l'offset (hexadécimal et décimal), l'octet en hexadécimal, décimal, binaire et caractère, la taille, le pourcentage et les cases Lecture seule / Edition, Refrappe / Insertion, Modifié.</li>
+	<li><b>Barre de défilement</b> : sa position et la taille de son curseur montrent où est la vue dans le fichier (mise à l'échelle pour les gros fichiers) ; flèches, pages, Ctrl+Origine/Fin, clic et glisser.</li>
+	<li><b>Mode édition</b> (Ctrl+E ; lecture seule par défaut) : chiffres hexadécimaux ou caractères tapés, refrappe ou insertion (Inser), Suppr et Retour arrière, annulation sur plusieurs niveaux (Ctrl+Z), octets modifiés en rouge ; Enregistrer, Enregistrer sous, confirmation à la fermeture.</li>
+	<li><b>Recherche</b> : texte (avec ou sans respect de la casse) ou suite hexadécimale (<code>4D 5A 90</code>), vers le bas ou vers le haut, F3 / Maj+F3 ; Remplacer (un à un ou tout, annulé d'un seul Ctrl+Z) ; <b>Aller à l'offset</b> (hexadécimal, <code>#</code> décimal, <code>+n</code> / <code>-n</code>). Un long travail rend la main à PM et s'arrête par Échap.</li>
+	<li><b>Blocs</b> (Maj+flèches ou glisser) : copier en hexadécimal ou en texte (presse-papiers de PM), couper, coller, remplir avec un motif, enregistrer le bloc ; <b>Comparer</b> avec un autre fichier ; <b>interprétation des données</b> à l'offset (octet, mot, double mot, signés ou non, petit- ou gros-boutiste) ; propriétés du fichier.</li>
+	<li>Fichiers jusqu'à 16 Mo en mémoire ; au-delà, lecture seule par blocs (cache de 64 Ko). Presse-papiers texte de 32 Ko au plus ; annulation de 400 niveaux ou 2 Mo.</li>
+	<li><code>HEXEDIT /TEST</code> : 75 vérifications sur COM1 (conversions, analyse d'une suite hexadécimale, recherches, insertion, suppression, refrappe, annulation, enregistrement puis relecture, mode par blocs) : 75 réussies dans QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex, vue principale" src="IMAGE/HEXEDIT_PRINCIPALE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex, menu Fichier" src="IMAGE/HEXEDIT_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex, recherche d'une suite hexadécimale" src="IMAGE/HEXEDIT_RECHERCHE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex, motif trouvé" src="IMAGE/HEXEDIT_TROUVE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Éditeur Hex en mode édition, octets modifiés en rouge" src="IMAGE/HEXEDIT_EDITION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le menu contextuel d'un fichier dans l'Explorateur, élément Editeur Hex" src="IMAGE/HEXEDIT_EXPLORER.png" />
+
+Essais faits dans OS2-Zero (QEMU) : PMSHELL.EXE (500 736 octets) parcouru par la barre de défilement et par Aller à ; « Workplace », « PE » et <code>4C 01 03</code> trouvés ; CONFIG.SYS modifié, enregistré sous un autre nom puis rouvert ; remplacement de toutes les suites <code>DE AD</code> d'un fichier de 665 600 octets (nombre vérifié sous Linux) puis annulation ; comparaison avec un autre fichier ; ouverture depuis le menu contextuel de l'Explorateur. Non vérifié : la molette de la souris (le moniteur de QEMU n'a rien fait défiler).
+
+<h2>Calendrier (CALENDAR.PAS)</h2>
+
+Le <b>Calendrier</b> (objet du dossier <b>Productivité</b>, <code>CALENDAR.EXE</code>) est un calendrier grégorien des années 1 à 9999, avec les menus <b>Fichier</b>, <b>Edition</b>, <b>Affichage</b>, <b>Aller</b>, <b>Rechercher</b>, <b>Outils</b>, <b>Options</b> et <b>Aide</b> et l'apparence d'OS/2 Warp 3.
+<ul>
+	<li><b>Vues</b> : <b>Mois</b> (grille avec les numéros de semaine ISO, fériés en rouge, phases de la lune et événements dans les cases), <b>Semaine</b> et <b>Année</b> (12 mini-mois) ; barre de boutons ( &lt;&lt; &lt; &gt; &gt;&gt; ), Aujourd'hui, clavier (flèches, Pg Préc/Pg Suiv, M, S, A, T), double clic. Le panneau de droite donne, pour le jour choisi : jour de l'année et jours restants, semaine ISO, trimestre, année bissextile ou non, jour julien, phase et éclairement de la lune, écart avec aujourd'hui et événements.</li>
+	<li><b>Rechercher une date</b> (Ctrl+F) : jour, mois (nombre ou nom) et année donnent le <b>jour de la semaine</b>, la semaine ISO, le jour de l'année, le trimestre, l'année bissextile, le jour julien, l'écart avec aujourd'hui, le jour férié, la lune et Pâques de cette année ; « Aller à cette date » y place le calendrier.</li>
+	<li><b>Années bissextiles</b> : une année est-elle bissextile, et pourquoi (divisible par 4, par 100, par 400) ; précédente et suivante ; liste des années bissextiles d'un intervalle avec le jour de la semaine du 29 février ; bouton Règle... (règle grégorienne) ; l'aide explique aussi la réforme de 1582.</li>
+	<li><b>Outils</b> : écart entre deux dates (jours, semaines, années/mois/jours, jours de semaine, jours ouvrables sans les fériés), ajouter des jours, semaines, mois ou années à une date (ou N jours ouvrables), rechercher un jour de semaine (tous les vendredis 13 d'une période), jours fériés de l'année (Québec, Canada ou France, Pâques calculé) et prochain férié, phases de la lune de l'année.</li>
+	<li><b>Événements</b> : ajout, remplacement, suppression, heure facultative, répétition chaque semaine, mois ou année ; recherche d'un événement ; gardés dans <code>C:\CALENDAR.DAT</code> (une ligne par événement). Exporter l'année en texte, copier le mois ou l'année dans le presse-papiers ; premier jour de la semaine (dimanche ou lundi) en option.</li>
+	<li><code>CALENDAR /TEST</code> : 75 vérifications sur COM1 (jours de la semaine de dates connues, années bissextiles, semaines ISO, Pâques, jour julien, écarts et ajouts, les 3 652 059 dates de l'an 1 à 9999 aller-retour, fériés, lune) : 75 réussies dans QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Mois et panneau du jour" src="IMAGE/CALENDAR_MOIS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, Rechercher une date (4 juillet 1776, un jeudi)" src="IMAGE/CALENDAR_RECHERCHE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, années bissextiles" src="IMAGE/CALENDAR_BISSEXTILE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Année" src="IMAGE/CALENDAR_ANNEE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Semaine" src="IMAGE/CALENDAR_SEMAINE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, menu Rechercher" src="IMAGE/CALENDAR_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, événements d'un jour" src="IMAGE/CALENDAR_EVENEMENT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, recherche des vendredis 13" src="IMAGE/CALENDAR_JOURSEMAINE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, écart entre deux dates" src="IMAGE/CALENDAR_ECART.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, ajout de jours ouvrables" src="IMAGE/CALENDAR_AJOUT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, jours fériés du Québec" src="IMAGE/CALENDAR_FERIES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, phases de la lune" src="IMAGE/CALENDAR_LUNE.png" />
+
+Limites : lune en heures UTC, à quelques minutes près ; les reports d'un jour férié tombé une fin de semaine ne sont pas gérés ; calendrier grégorien proleptique avant 1582 ; 1000 événements au plus ; pas d'impression.
+
+<h2>Éditeur de liens LINK (LINK.PAS)</h2>
+
+<b>LINK</b> (commande de CMD.EXE, <code>LINK.EXE</code>) est l'éditeur de liens de <a href="https://github.com/gladir/DEV-COOLS">DEV-COOLS</a> porté pour OS2-Zero : la version d'origine ne produisait que des programmes MS-DOS ; celle-ci lie aussi des programmes <b>OS/2</b> et <b>Windows</b>. Il lit les objets OMF (16 et 32 bits : THEADR, COMENT, EXTDEF, PUBDEF, LNAMES, SEGDEF, GRPDEF, FIXUPP, LEDATA, LIDATA, COMDEF, BAKPAT, ALIAS, LINNUM) et les bibliothèques .LIB, comme les .OBJ de MASM. Messages en français, avec les codes L de LINK de Microsoft.
+<ul>
+	<li><b>Syntaxe</b> de LINK de Microsoft et de LINK386 d'OS/2 : <code>LINK objet[+objet...] [,exe [,map [,bibliothèques [,def]]]] [;]</code>, questions pour les champs manquants, fichiers de réponse <code>@fichier.LNK</code>, variable LIB ; <code>LINK /?</code> donne toutes les options (/MAP, /STACK, /HEAP, /DOSSEG, /NOD, /NOI, /TRACE, /DEF, /API, /ENTRY, /BASE, /PMTYPE, /SUBSYSTEM...).</li>
+	<li><b>Formats</b> : <b>MS-DOS</b> MZ (.EXE) et .COM (<code>/TINY</code>), <b>OS/2 1.x</b> NE 16 bits, <b>OS/2 2.x/Warp</b> LX 32 bits, <b>Windows</b> PE 32 bits (console ou fenêtre, table d'importation). Le format se choisit par <code>/FORMAT:DOS|COM|NE|LX|PE</code> (ou /DOS, /TINY, /NE, /LX, /PE), par <code>/SUBSYSTEM:CONSOLE|WINDOWS</code>, par le fichier .DEF (<code>EXETYPE DOS|OS2|WINDOWS|NT</code>, <code>NAME</code>), sinon d'après les objets (segments USE32 : LX, ou PE avec des noms Win32 décorés ; sinon MS-DOS).</li>
+	<li><b>Importations</b> : <code>IMPORTS</code> du .DEF (<code>MODULE.nom</code> ou <code>MODULE.ordinal</code>), enregistrements IMPDEF des objets et des .LIB, et <code>/API</code> qui importe les fonctions connues (DOSCALLS, VIOCALLS, KBDCALLS par ordinal pour NE et LX ; KERNEL32 par nom pour PE, comme le demande le chargeur d'OS2-Zero).</li>
+	<li><b>Carte</b> (/MAP) : segments, groupes, symboles publics par nom et par valeur, numéros de ligne, importations, point d'entrée.</li>
+	<li>Compatible avec les .OBJ de MASM.PAS 1.0 (reconnus par leur commentaire), dont il contourne quelques écarts au format OMF. Nouvel exemple <code>C:\MASM\COMHELLO.ASM</code> : <code>MASM COMHELLO</code>, <code>LINK /TINY COMHELLO;</code>, <code>COMHELLO</code>.</li>
+	<li>Limites : pas de DLL (LIBRARY refusé), ni d'overlays, d'EXEPACK ou de COMDAT ; pas de segments 16 bits dans un LX ou un PE ; un NE Windows (EXETYPE WINDOWS) est produit mais ne s'exécute pas sous OS2-Zero.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : MASM puis LINK, programme MS-DOS d'un et de deux modules" src="IMAGE/LINK_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : LINK produit des programmes OS/2 1.x (NE), OS/2 2.x (LX) et Windows (PE) qui s'exécutent" src="IMAGE/LINK_OS2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : LINK /?" src="IMAGE/LINK_AIDE.png" />
+
+Essais faits dans OS2-Zero (QEMU) : <code>MASM HELLO</code> puis <code>LINK HELLO;</code> (98 octets, le programme s'exécute dans la machine virtuelle DOS) ; programme MS-DOS de deux modules ; .COM (<code>LINK /TINY</code>) ; programme OS/2 1.x NE (364 octets), OS/2 2.x LX de deux objets (641 octets) et tiré d'une .LIB avec /TRACE, Windows PE (2 048 octets) : chacun affiche son message ; ARITH, CALLSUB, FIBO et MACRO liés par LINK donnent la même sortie qu'avec <code>MASM /EXE</code>. Les objets 32 bits et NE des essais ont été faits par un petit générateur OMF hors du dépôt (MASM.PAS assemble du 8086).
 
 <h2>Compilation</h2>
 	

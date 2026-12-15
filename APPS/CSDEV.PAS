@@ -72,15 +72,15 @@ Program CSDEV;
   defilement horizontal et vertical, selection a la souris et au clavier
   (Maj+fleches), presse-papiers de PM, annuler et retablir sur plusieurs
   niveaux (journal des modifications de lignes par fenetre, voir UndoBegin),
-  retrait automatique (Entree apres "{" : un niveau de plus ; "}" en debut
-  de ligne : un niveau de moins), tabulations converties en 4 espaces,
+  retrait automatique (Entree apres une accolade ouvrante : un niveau de
+  plus ; accolade fermante en debut de ligne : un niveau de moins), tabulations converties en 4 espaces,
   numeros de ligne, ligne:colonne et Insertion/Refrappe dans la ligne
   d'etat, "*" dans le titre d'un fichier modifie, demande d'enregistrer a la
   fermeture.
 
   Coloration du C# (LexLine) : mots-clefs (bleu fonce), types predefinis
   et classes courantes (cyan fonce), chaines "...", verbatim @"..." (sur
-  plusieurs lignes), interpolees $"...{expr}..." (accolades en bleu,
+  plusieurs lignes), interpolees $"..." avec une expression entre accolades (accolades en bleu,
   l'expression coloree comme du code), chaines brutes """...""",
   caracteres, nombres (0x, 0b, suffixes), commentaires // et /* */ (sur
   plusieurs lignes), commentaires de documentation /// (balises en gris),
@@ -1289,8 +1289,8 @@ End;
 
 Function LexString(Const S : String; K : LongInt; Interp : Boolean) : LongInt; Forward;
 
-{ trou d'une chaine interpolee : "{" en K ; l'expression est coloree
-  comme du code ; rend l'indice qui suit la "}" fermante }
+{ trou d'une chaine interpolee : accolade ouvrante en K ; l'expression est
+  coloree comme du code ; rend l'indice qui suit l'accolade fermante }
 Function LexHole(Const S : String; K : LongInt) : LongInt;
 Var J, N, D : LongInt;
 Begin
@@ -3185,7 +3185,7 @@ Begin
   DeleteSel := True;
 End;
 
-{ retrait de la ligne de l'accolade ouvrante qui correspond a une "}"
+{ retrait de la ligne de l'accolade ouvrante qui correspond a une accolade fermante
   tapee en debut de ligne L (-1 : introuvable) }
 Function OpenBraceIndent(W, L : LongInt) : LongInt;
 Var D, K, J, N : LongInt; S : String;
@@ -3245,7 +3245,8 @@ Begin
 End;
 
 { Entree : couper la ligne avec le retrait de la ligne courante ; apres
-  "{" un niveau de plus ; "{|}" : la "}" descend d'une ligne de plus }
+  une accolade ouvrante un niveau de plus ; entre deux accolades, la
+  fermante descend d'une ligne de plus }
 Procedure NewLine(W : LongInt);
 Var S, Before, After : String; K : LongInt;
 Begin
@@ -8141,7 +8142,7 @@ Begin
     TCheck('annuler la frappe (un seul groupe)', UndoStep(W, False) And (DocText(W) = 'class A|{|    |}'), DocText(W));
     TCheck('annuler Entree', UndoStep(W, False) And (DocText(W) = 'class A|{|}') And Not Wins[W].Modified, DocText(W));
     TCheck('retablir', UndoStep(W, True) And UndoStep(W, True) And (DocText(W) = 'class A|{|    xyz|}'), DocText(W));
-    { "{|}" : la "}" descend }
+    { entre deux accolades : la fermante descend }
     UndoBegin(W, False);
     SetLine(W, 2, '    if (x) {}');
     Wins[W].CY := 2; Wins[W].CX := 12;

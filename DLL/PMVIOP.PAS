@@ -134,6 +134,7 @@ Var
   CLock, CMou, CFilter, CPtrR, CPtrC, CXlt, CKH, CKT, CPH, CPT, CMark, CMR1, CMC1, CMR2, CMC2 : Array[0..MaxCon - 1] Of LongInt;
   CBtn : Array[0..MaxCon - 1] Of LongInt;   { boutons (fenetre DOS) }
   CPLen, CPPos, COldFrame, CSnapR, CSnapC, CFull, CVisR, CVisC, COrgR, COrgC : Array[0..MaxCon - 1] Of LongInt;
+  CCw : Array[0..MaxCon - 1] Of LongInt;    { largeur d'une cellule : 8 points, 7 si l'ecran est etroit }
   CKV, CKX, CKTm : Array[0..MaxCon * 32 - 1] Of LongInt;      { evenements du clavier }
   CPF, CPTm, CPR, CPC : Array[0..MaxCon * 32 - 1] Of LongInt; { evenements de la souris }
   CBuf, CSnap : Array[0..MaxCon * ConCells - 1] Of Byte;      { cellules, image affichee }
@@ -384,10 +385,14 @@ End;
 
 { zone visible : la fenetre (bornee par l'ecran) montre CVisR x CVisC
   cellules a partir de la ligne COrgR et de la colonne COrgC ; la
-  cellule (R, C) est en (XOf, YOf) dans la zone client }
+  cellule (R, C) est en (XOf, YOf) dans la zone client. Une cellule a
+  CCw points de large : 8, ou 7 quand les 80 colonnes ne tiendraient pas
+  sur l'ecran (640 x 480 : 80 x 8 + cadre + barre de defilement > 640) ;
+  le glyphe 8 x 16 perd alors sa derniere colonne, presque toujours vide
+  (les caracteres semi-graphiques restent jointifs) }
 Function XOf(I, C : LongInt) : LongInt;
 Begin
-  XOf := (C - COrgC[I]) * 8;
+  XOf := (C - COrgC[I]) * CCw[I];
 End;
 
 Function YOf(I, R : LongInt) : LongInt;
@@ -398,7 +403,7 @@ End;
 { cellule sous le point (x, y) de la zone client }
 Function CellC(I, X : LongInt) : LongInt;
 Begin
-  CellC := MaxI(0, MinI(CCols[I] - 1, COrgC[I] + S16(X) Div 8));
+  CellC := MaxI(0, MinI(CCols[I] - 1, COrgC[I] + S16(X) Div CCw[I]));
 End;
 
 Function CellR(I, Y : LongInt) : LongInt;
@@ -412,7 +417,7 @@ Procedure InvalCell(I, R, C : LongInt);
 Var Rc : Array[0..3] Of LongInt;
 Begin
   If CClient[I] = 0 Then Exit;
-  Rc[0] := XOf(I, C); Rc[2] := Rc[0] + 8;
+  Rc[0] := XOf(I, C); Rc[2] := Rc[0] + CCw[I];
   Rc[1] := YOf(I, R); Rc[3] := Rc[1] + 16;
   Dummy := WinInvalidateRect(CClient[I], LongInt(@Rc), 0);
 End;
@@ -421,7 +426,7 @@ Procedure InvalRow(I, R : LongInt);
 Var Rc : Array[0..3] Of LongInt;
 Begin
   If CClient[I] = 0 Then Exit;
-  Rc[0] := 0; Rc[2] := CVisC[I] * 8;
+  Rc[0] := 0; Rc[2] := CVisC[I] * CCw[I];
   Rc[1] := YOf(I, R); Rc[3] := Rc[1] + 16;
   Dummy := WinInvalidateRect(CClient[I], LongInt(@Rc), 0);
 End;
@@ -445,7 +450,7 @@ End;
 Procedure ConSize(I, Cx, Cy : LongInt);
 Begin
   If (Cx <= 0) Or (Cy <= 0) Then Exit;
-  CVisC[I] := MaxI(1, MinI(CCols[I], Cx Div 8)); CVisR[I] := MaxI(1, MinI(CRows[I], Cy Div 16));
+  CVisC[I] := MaxI(1, MinI(CCols[I], Cx Div CCw[I])); CVisR[I] := MaxI(1, MinI(CRows[I], Cy Div 16));
   COrgR[I] := MaxI(0, MinI(COrgR[I], CRows[I] - CVisR[I]));
   COrgC[I] := MaxI(0, MinI(COrgC[I], CCols[I] - CVisC[I]));
   If CSnapR[I] >= 0 Then Follow(I, CSnapR[I], CSnapC[I]);
@@ -674,7 +679,7 @@ Begin
 End;
 
 Procedure PaintCon(I, H : LongInt);
-Var Hps, R, C, C0, A, A0, Src, N, Fg, Bg, Ch, RE, CE : LongInt; Rc, Rp : Array[0..3] Of LongInt; B : Array[0..95] Of Byte;
+Var Hps, R, C, C0, A, A0, Src, N, Fg, Bg, Ch, RE, CE, K : LongInt; Rc, Rp : Array[0..3] Of LongInt; B : Array[0..95] Of Byte;
     S0, S : Boolean;
 Begin
   Hps := WinBeginPaint(H, 0, LongInt(@Rp));
@@ -703,15 +708,27 @@ Begin
       Begin
         A := Fg; Fg := Bg; Bg := A;
       End;
-      Rc[0] := XOf(I, C0); Rc[2] := XOf(I, C); Rc[1] := YOf(I, R); Rc[3] := Rc[1] + 16;
-      Dummy := WinDrawText(Hps, N, LongInt(@B), LongInt(@Rc), Fg, Bg, 0);
+      Rc[1] := YOf(I, R); Rc[3] := Rc[1] + 16;
+      If CCw[I] = 8 Then
+      Begin
+        Rc[0] := XOf(I, C0); Rc[2] := XOf(I, C);
+        Dummy := WinDrawText(Hps, N, LongInt(@B), LongInt(@Rc), Fg, Bg, 0);
+      End
+      Else
+        { cellules de 7 points : un caractere a la fois, de gauche a
+          droite ; le suivant recouvre la 8e colonne du precedent }
+        For K := 0 To N - 1 Do
+        Begin
+          Rc[0] := XOf(I, C0 + K); Rc[2] := Rc[0] + 8;
+          Dummy := WinDrawText(Hps, 1, LongInt(@B[K]), LongInt(@Rc), Fg, Bg, 0);
+        End;
     End;
   End;
   { curseur (session) : trait sous la cellule }
   If (CSess[I] >= 0) And (CBack[I] = 0) And (CSnapR[I] >= COrgR[I]) And (CSnapR[I] < RE) And (CSnapC[I] >= COrgC[I]) And
      (CSnapC[I] < CE) Then
   Begin
-    Rc[0] := XOf(I, CSnapC[I]); Rc[2] := Rc[0] + 8; Rc[1] := YOf(I, CSnapR[I]) + 1; Rc[3] := Rc[1] + 2;
+    Rc[0] := XOf(I, CSnapC[I]); Rc[2] := Rc[0] + CCw[I]; Rc[1] := YOf(I, CSnapR[I]) + 1; Rc[3] := Rc[1] + 2;
     Dummy := WinFillRect(Hps, LongInt(@Rc), -2);
   End;
   Dummy := WinEndPaint(Hps);
@@ -1253,7 +1270,7 @@ Begin
       End;
     WM_CONTEXTMENU :
       Begin
-        ConMenu(I, CVisC[I] * 4, CVisR[I] * 8);
+        ConMenu(I, CVisC[I] * CCw[I] Div 2, CVisR[I] * 8);
         VioShieldWindowProc := 1;
       End;
     WM_VSCROLL :
@@ -1326,7 +1343,7 @@ End;
 { ==================================================================== }
 
 Function WinCreateConsole(HwndOwner, PTitle, Fl, PHcon : LongInt) : LongInt;
-Var I, K, F, Flags, Cl, S, W, Hh, X, Y : LongInt; Inf : Array[0..7] Of LongInt;
+Var I, K, F, Flags, Cl, S, W, Hh, X, Y, Vc : LongInt; Inf : Array[0..7] Of LongInt;
 Begin
   WinCreateConsole := ERROR_INVALID_PARAMETER;
   If PHcon = 0 Then Exit;
@@ -1346,6 +1363,7 @@ Begin
   End;
   InitClasses(ShieldHab);
   CUse[F] := 1; CPid[F] := MyPid; CSess[F] := S; CRows[F] := MaxRows; CCols[F] := MaxCols;
+  CCw[F] := 8;
   If S >= 0 Then
   Begin
     CRows[F] := MinI(MaxRows, Inf[3]); CCols[F] := MinI(MaxCols, Inf[4]);
@@ -1375,28 +1393,38 @@ Begin
   End;
   CClient[F] := Cl;
   COldFrame[F] := WinSubclassWindow(CFrame[F], ExpAddr(25));
-  { fenetre bornee par l'ecran (640 x 480 : 79 colonnes visibles, la zone
-    visible suit le curseur) }
-  W := MinI(CCols[F] * 8 + 8, WinQuerySysValue(HWND_DESKTOP, 20));
+  { fenetre bornee par l'ecran (640 x 480 : les 80 colonnes en cellules
+    de 7 points ; si elles ne tiennent toujours pas, la zone visible suit
+    le curseur) }
+  { cellules de 7 points si les colonnes (avec le cadre et la barre de
+    defilement d'une session) ne tiennent pas en 8 points : les 80
+    colonnes restent visibles sur un ecran de 640 points }
+  CCw[F] := 8;
+  If S >= 0 Then K := 24 Else K := 0;
+  If CCols[F] * 8 + 8 + K > WinQuerySysValue(HWND_DESKTOP, 20) Then CCw[F] := 7;
+  W := MinI(CCols[F] * CCw[F] + 8, WinQuerySysValue(HWND_DESKTOP, 20));
   Hh := MinI(CRows[F] * 16 + 28, WinQuerySysValue(HWND_DESKTOP, 21) - 16);
-  CVisC[F] := MinI(CCols[F], (W - 8) Div 8); CVisR[F] := MinI(CRows[F], (Hh - 28) Div 16);
-  W := CVisC[F] * 8 + 8; Hh := CVisR[F] * 16 + 28;
+  CVisC[F] := MinI(CCols[F], (W - 8) Div CCw[F]); CVisR[F] := MinI(CRows[F], (Hh - 28) Div 16);
+  W := CVisC[F] * CCw[F] + 8; Hh := CVisR[F] * 16 + 28;
   COrgR[F] := 0; COrgC[F] := 0;
   X := MaxI(0, MinI(WinQuerySysValue(HWND_DESKTOP, 20) - W, 24 + F * 20));
   Y := MaxI(0, WinQuerySysValue(HWND_DESKTOP, 21) - Hh - 24 - F * 20);
   If S >= 0 Then
   Begin
     { largeur de la barre de defilement : la zone client garde ses
-      colonnes }
+      colonnes (Vc : colonnes voulues, car le WM_SIZE de WinSetWindowPos
+      recalcule CVisC d'apres la zone client reduite) }
+    Vc := CVisC[F];
     Dummy := WinSetWindowPos(CFrame[F], HWND_TOP, X, Y, W, Hh, SWP_SIZE Or SWP_MOVE);
     Dummy := WinQueryWindowRect(Cl, LongInt(@Inf));
-    If (Inf[2] > 0) And (Inf[2] < CVisC[F] * 8) Then
+    CVisC[F] := Vc;
+    If (Inf[2] > 0) And (Inf[2] < Vc * CCw[F]) Then
     Begin
-      W := W + CVisC[F] * 8 - Inf[2];
+      W := W + Vc * CCw[F] - Inf[2];
       If W > WinQuerySysValue(HWND_DESKTOP, 20) Then
       Begin
         W := WinQuerySysValue(HWND_DESKTOP, 20);
-        CVisC[F] := MaxI(1, CVisC[F] - (CVisC[F] * 8 - Inf[2]) Div 8 - 1);
+        CVisC[F] := MaxI(1, Vc - (Vc * CCw[F] - Inf[2]) Div CCw[F] - 1);
       End;
       X := MaxI(0, MinI(WinQuerySysValue(HWND_DESKTOP, 20) - W, X));
     End;

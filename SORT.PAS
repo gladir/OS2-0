@@ -15,7 +15,7 @@ Var
  Option:Set Of (_Reverse,_NmCol);
  Language:(_French,_English,_Germany,_Italian,_Spain);
  TmpLanguage:String;
- I,J,_Index,Nm,Err:Word;
+ I,J,_Index,Nm,Err,NFiles:Word;
  P:StrPointer;
  S:String;
  PA:Array[1..12000] of StrPointer;
@@ -144,30 +144,40 @@ BEGIN
   End;
  End
   Else
- If ParamCount>=1Then Begin
-  Nm:=1;
-  Option:=[];
-  For J:=1 to ParamCount do Begin
-   If Copy(ParamStr(J),1,2)='/+'Then Begin
-    Include(Option,_NmCol);
-    Val(Copy(ParamStr(J),3,255),Nm,Err);
-    If Err>0 Then Begin
-     WriteLn('Nombre invalide dans le paramŠtre /+');
-     Halt;
-    End;
-   End
-    Else
-   If StrToUpper(ParamStr(J))='/R'Then Include(Option,_Reverse);
-  End;
+ Begin
+  { options /R et /+n ; sans nom de fichier, l'entree standard est
+    triee (tube de CMD.EXE : DIR | SORT /R) }
+ Nm:=1;
+ Option:=[];
+ NFiles:=0;
+ For J:=1 to ParamCount do Begin
+  If Copy(ParamStr(J),1,2)='/+'Then Begin
+   Include(Option,_NmCol);
+   Val(Copy(ParamStr(J),3,255),Nm,Err);
+   If Err>0 Then Begin
+    WriteLn('Nombre invalide dans le param'#138'tre /+');
+    Halt;
+   End;
+  End
+   Else
+  If StrToUpper(ParamStr(J))='/R'Then Include(Option,_Reverse)
+                                Else Inc(NFiles);
+ End;
+ If NFiles>0 Then Begin
   For J:=1 to ParamCount do Begin
    If Copy(ParamStr(J),1,2)='/+'Then Begin
    End
     Else
    If StrToUpper(ParamStr(J))<>'/R'Then Begin
-    {$I+}Assign(F,ParamStr(J));
-    Reset(F);{$I-}
+    { fichier absent : message et code 2 (au lieu de Runtime error 2) }
+    Assign(F,ParamStr(J));
+    {$I-}Reset(F);{$I-}
+    If IOResult<>0 Then Begin
+     WriteLn('Fichier introuvable : ',ParamStr(J));
+     Halt(2);
+    End;
     _Index:=0;
-    While Not EOF(F) do Begin
+    While(Not EOF(F))and(_Index<12000)do Begin
      ReadLn(F,S);
      Inc(_Index);
      GetMem(P,Length(S)+1);
@@ -186,14 +196,18 @@ BEGIN
   Else
  Begin
   _Index:=0;
-  While Not EOF do Begin
+  While(Not EOF)and(_Index<12000)do Begin
    ReadLn(Input,S);
    Inc(_Index);
    GetMem(P,Length(S)+1);
    P^:=S;
    PA[_Index]:=P;
   End;
-  If _Index>1 Then QuickSort(1,_Index);
+  If _Index>1 Then Begin
+   If _Reverse in Option Then QuickSortReverse(1,_Index)
+                         Else QuickSort(1,_Index);
+  End;
   For I:=1 to _Index do WriteLn(PA[I]^);
+ End;
  End;
 END.

@@ -1133,7 +1133,7 @@ End;
                (JavaScript), 3 style (CSS), 4 serveur dans un script,
                5 serveur dans un style
     bits 8-11  dans le bloc : 0 code, 1 chaine "...", 2 chaine '...',
-               3 commentaire /* */, 4 commentaire (* *), 5 commentaire { },
+               3 commentaire /* */, 4 commentaire (* *), 5 commentaire entre accolades,
                6 gabarit `...`
     bits 12-15 balise <script> (1) ou <style> (2) en cours
     bits 16-19 classe de la balise en cours (couleur)

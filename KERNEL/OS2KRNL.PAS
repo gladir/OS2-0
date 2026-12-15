@@ -260,6 +260,8 @@ Type
     Path      : String[127];
     Serial    : LongInt;     { identificateur de processus (PID) unique }
     StdOutH   : LongInt;     { sortie standard redirigee (0 : console) }
+    StdInH    : LongInt;     { entree standard redirigee (0 : clavier) :
+                               cote droit d'un tube de CMD.EXE }
     CurDir    : String[127];
     MemLive   : Boolean;     { memoire physique pas encore rendue }
     HandleOpen : Boolean;    { handle du processus ouvert (code de sortie) }
@@ -2311,8 +2313,10 @@ Begin
               End;
       End;
     End
-    Else If (Ch >= 32) And (Length(S) < 250) Then
+    Else If ((Ch >= 32) Or (Ch = 26)) And (Length(S) < 250) Then
     Begin
+      { Ctrl+Z (26) est garde : en tete de ligne, ReadFile rend 0 octet
+        (fin de fichier au clavier : SORT, FIND, WC sans fichier) }
       Insert(Chr(Ch), S, Pos + 1);
       Inc(Pos);
       Redraw;
@@ -2323,8 +2327,8 @@ Begin
   If Not SerEcho Then
     For I := 1 To Length(S) Do SerialPut(S[I]);
   ConPutS(#13#10);
-  If S <> '' Then HistLast := S;
-  If (S <> '') And HistOn And ((HistCount = 0) Or (History[HistCount - 1] <> S)) Then
+  If (S <> '') And (S[1] <> #26) Then HistLast := S;
+  If (S <> '') And (S[1] <> #26) And HistOn And ((HistCount = 0) Or (History[HistCount - 1] <> S)) Then
   Begin
     If HistCount = 16 Then
     Begin
@@ -6076,11 +6080,25 @@ Begin
 End;
 
 { SetStdHandle(N, H) : rediriger la sortie standard (N = -11) du
-  processus vers le fichier H (HStdOut : retour a la console). Les
-  processus lances ensuite heritent de la redirection. }
+  processus vers le fichier H (HStdOut : retour a la console), ou son
+  entree standard (N = -10) depuis le fichier H (HStdIn ou 0 : retour
+  au clavier ; tube de CMD.EXE : DIR | SORT). Les processus lances
+  ensuite heritent de la redirection. }
 Function SetStdHandle(N, H : LongInt) : LongInt;
 Begin
   SetStdHandle := 0;
+  If (N = -10) And (CurProc >= 0) Then
+  Begin
+    If (H = HStdIn) Or (H = 0) Then Procs[CurProc].StdInH := 0
+    Else If FileSlot(H) >= 0 Then Procs[CurProc].StdInH := H
+    Else
+    Begin
+      LastError := ErrInvalidHandle;
+      Exit;
+    End;
+    SetStdHandle := 1;
+    Exit;
+  End;
   If (N <> -11) Or (CurProc < 0) Then
   Begin
     LastError := ErrInvalidHandle;
@@ -6127,6 +6145,13 @@ Const
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt;
 Var A : LongInt;
 Begin
+  { un octet de plus : une chaine d'OS2PC finit par un NUL apres ses
+    caracteres, et l'idiome de Turbo Pascal GetMem(P, Length(S) + 1);
+    P^ := S (SORT, FIND...) ecrit donc un octet au-dela du bloc. Quand
+    Length(S) + 1 est un multiple de 16, ce NUL ecrasait l'en-tete du
+    bloc suivant du tas du noyau : le reste du tas etait perdu (unite C:
+    pleine, erreur 8 au chargement des programmes). }
+  Size := Size + 1;
   If Size >= 4096 Then TraceEv(8, 1, 'allocation de ' + IntStr(Size) + ' octets (tas ' + IntStr(Heap) + ')');
   If (Heap = 1) And (Size >= 65536) Then
   Begin
@@ -6988,8 +7013,22 @@ Begin
   Yield;
 End;
 
+Function SetFilePointer(H, Dist, PHigh, Method : LongInt) : LongInt; Forward;
+
+{ Entree standard du processus courant : 0 (clavier) ou handle de
+  fichier (SetStdHandle -10, cote droit d'un tube de CMD.EXE) }
+Function StdInTarget : LongInt;
+Var T : LongInt;
+Begin
+  T := 0;
+  If CurProc >= 0 Then T := Procs[CurProc].StdInH;
+  If (T <> 0) And (FileSlot(T) < 0) Then T := 0;     { fichier ferme }
+  StdInTarget := T;
+End;
+
 Function ReadFile(H, Buf, N, PRead, Ovl : LongInt) : LongInt;
 Var F, Got, A, Sect, Ofs, Chunk, Ram, IR : LongInt; S : String; Ret : LongInt;
+    Redir : Boolean; K : LongInt;
 Begin
   ReadFile := 1;
   Got := 0;
@@ -7005,12 +7044,23 @@ Begin
         Exit;
       End;
   End;
+  { entree standard redirigee (tube de CMD.EXE) : lire le fichier ; 0
+    octet lu a sa fin (fin de fichier pour le programme) }
+  Redir := False;
+  If H = HStdIn Then
+    If StdInTarget <> 0 Then Begin H := StdInTarget; Redir := True; End;
   If (H = HStdIn) Or ((FileSlot(H) >= 0) And Files[FileSlot(H)].IsCon) Then
   Begin
     { lecture de la console en mode ligne : echo, edition, CR LF final }
     If Not LineReady Then
     Begin
       ReadLine(S);
+      If (Length(S) > 0) And (S[1] = #26) Then
+      Begin
+        { Ctrl+Z puis Entree : fin de fichier (0 octet lu), comme OS/2 }
+        If PRead <> 0 Then MemL[0:PRead] := 0;
+        Exit;
+      End;
       LineBuf := S + #13#10;
       LinePos := 1;
       LineReady := True;
@@ -7083,6 +7133,18 @@ Begin
         Got := Got + Chunk;
         Files[F].Pos := Files[F].Pos + Chunk;
       End;
+    End;
+  End;
+  { entree standard redirigee : mode ligne, comme la console (une lecture
+    rend au plus une ligne, LF compris) ; le reste est relu ensuite }
+  If Redir And (Got > 1) Then
+  Begin
+    K := 0;
+    While (K < Got) And (Mem[0:Buf + K] <> 10) Do Inc(K);
+    If K < Got - 1 Then
+    Begin
+      SetFilePointer(H, (K + 1) - Got, 0, 1);
+      Got := K + 1;
     End;
   End;
   If PRead <> 0 Then MemL[0:PRead] := Got;
@@ -7212,6 +7274,8 @@ End;
 Function SetFilePointer(H, Dist, PHigh, Method : LongInt) : LongInt;
 Var F, NP, R : LongInt;
 Begin
+  If H = HStdIn Then
+    If StdInTarget <> 0 Then H := StdInTarget;   { entree redirigee (tube) }
   F := FileSlot(H);
   If F < 0 Then
   Begin
@@ -7259,6 +7323,8 @@ End;
 Function GetFileSize(H, PHigh : LongInt) : LongInt;
 Var F : LongInt;
 Begin
+  If H = HStdIn Then
+    If StdInTarget <> 0 Then H := StdInTarget;   { entree redirigee (tube) }
   F := FileSlot(H);
   If PHigh <> 0 Then MemL[0:PHigh] := 0;
   If F < 0 Then GetFileSize := -1 Else GetFileSize := FileSizeOf(F);
@@ -9693,9 +9759,12 @@ Begin
   If NextSerial < 2 Then NextSerial := 2;      { PID 1 : le noyau }
   Procs[Pid].Serial := NextSerial;
   Inc(NextSerial);
-  { la redirection de la sortie standard est heritee du parent }
+  { la redirection de la sortie et de l'entree standard est heritee du
+    parent }
   Procs[Pid].StdOutH := 0;
+  Procs[Pid].StdInH := 0;
   If CurProc >= 0 Then Procs[Pid].StdOutH := Procs[CurProc].StdOutH;
+  If CurProc >= 0 Then Procs[Pid].StdInH := Procs[CurProc].StdInH;
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].MemLive := True;
   Procs[Pid].HandleOpen := False;
@@ -22207,6 +22276,7 @@ Begin
   Procs[Pid].Serial := NextSerial;
   Inc(NextSerial);
   Procs[Pid].StdOutH := 0;
+  Procs[Pid].StdInH := 0;
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].MemLive := True;
   Procs[Pid].HandleOpen := False;
@@ -23328,7 +23398,9 @@ Begin
   Procs[Pid].Serial := NextSerial;
   Inc(NextSerial);
   Procs[Pid].StdOutH := 0;
+  Procs[Pid].StdInH := 0;
   If CurProc >= 0 Then Procs[Pid].StdOutH := Procs[CurProc].StdOutH;
+  If CurProc >= 0 Then Procs[Pid].StdInH := Procs[CurProc].StdInH;
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].HandleOpen := False;
   Procs[Pid].NoPreempt := False;
@@ -24201,7 +24273,9 @@ Begin
   Procs[Pid].Serial := NextSerial;
   Inc(NextSerial);
   Procs[Pid].StdOutH := 0;
+  Procs[Pid].StdInH := 0;
   If CurProc >= 0 Then Procs[Pid].StdOutH := Procs[CurProc].StdOutH;
+  If CurProc >= 0 Then Procs[Pid].StdInH := Procs[CurProc].StdInH;
   Procs[Pid].CurDir := CurDir;
   Procs[Pid].HandleOpen := False;
   Procs[Pid].NoPreempt := False;

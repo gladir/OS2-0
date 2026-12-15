@@ -1242,6 +1242,23 @@ Begin
           { dossier Developer Kit : compilateur Zero C# (CSC), son EDI Zero C#
             Developer (CSDEV) et les exemples .CS (C:\CSHARP) }
           (U = 'CSC.EXE') Or (U = 'CSDEV.EXE') Or (Copy(U, Length(U) - 2, 3) = '.CS') Or
+          { commandes du systeme de base portees du depot corail : archives
+            (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
+          (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
+          (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
+          { commande GREP (portee de LINUX-0 : motifs dans les fichiers ou
+            l'entree standard, a droite d'un tube) }
+          (U = 'GREP.EXE') Or
+          { dossier Systeme OS2-Zero : Bash plein ecran et Bash en fenetre
+            (BASH.PAS, interpreteur bash) }
+          (U = 'BASH.EXE') Or
+          { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
+            dans les fichiers, ouvert aussi par l'Explorateur) }
+          (U = 'ZGREP.EXE') Or
+          { dossier Productivite : Calendrier et Horloge ; dossier Systeme
+            OS2-Zero : Editeur Hex (ouvert aussi par l'Explorateur) ;
+            commande LINK (editeur de liens de DEV-COOLS, objets de MASM) }
+          (U = 'CALENDAR.EXE') Or (U = 'HORLOGE.EXE') Or (U = 'HEXEDIT.EXE') Or (U = 'LINK.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
