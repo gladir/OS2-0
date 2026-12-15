@@ -4237,6 +4237,23 @@ fichier a l'element Editeur Hex.
   - fichiers jusqu'a 16 Mo en memoire, au-dela lecture seule par blocs ;
     HEXEDIT /TEST : 75 verifications sur COM1.
 
+Calendrier (CALENDAR.EXE, dossier Productivite)
+-----------------------------------------------
+Calendrier gregorien des annees 1 a 9999 aux menus d'OS/2 : vues Mois
+(semaines ISO, feries en rouge, lune, evenements), Semaine et Annee ;
+panneau du jour choisi (jour de l'annee, semaine, bissextile, jour
+julien, lune, ecart avec aujourd'hui).
+  - Rechercher une date (Ctrl+F) : jour de la semaine, semaine ISO, jour
+    de l'annee, ecart avec aujourd'hui, ferie, lune, Paques ;
+  - Annees bissextiles : oui ou non et pourquoi, precedente, suivante,
+    liste d'un intervalle, regle gregorienne ;
+  - Outils : ecart entre deux dates (jours ouvrables), ajout de jours,
+    recherche d'un jour de semaine (vendredis 13), feries du Quebec, du
+    Canada ou de France, phases de la lune ;
+  - evenements (repetes chaque semaine, mois ou annee) dans
+    C:\CALENDAR.DAT ; export de l'annee en texte ;
+  - CALENDAR /TEST : 75 verifications sur COM1.
+
 Paint (PAINT.EXE, dossier Productivite)
 ---------------------------------------
 Programme de dessin bitmap porte de Pasdows 95 (source APPS\PAINT.PAS,

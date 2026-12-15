@@ -93,6 +93,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Calculatrice de Presentation Manager (bureau → Productivité), portée de celle de Pasdows 95 vers l'API d'OS/2 (PMWIN, PMGPI) et l'apparence de Warp 3 : modes Standard, Scientifique (priorité des opérateurs, parenthèses, trigonométrie en degrés, radians et grades), Financier (valeur temporelle de l'argent, amortissement, taxes) et Programmeur (entiers de 8 à 64 bits, bases 16, 10, 8 et 2, opérations logiques), mémoire, presse-papiers de PM.</td>
 		</tr>
 		<tr>
+			<td><b>CALENDAR.PAS</b></td>
+			<td>Calendrier (dossier Productivité du bureau) : vues Mois, Semaine et Année, numéros de semaine ISO, jours fériés du Québec, du Canada ou de France, phases de la lune ; Rechercher une date (jour de la semaine, semaine, jour de l'année, écart avec aujourd'hui), années bissextiles (avec la règle et la liste d'un intervalle), écart entre deux dates, ajout de jours (ouvrables ou non), recherche d'un jour de semaine (vendredis 13), événements répétés gardés dans C:\CALENDAR.DAT ; menus et apparence d'OS/2.</td>
+		</tr>
+		<tr>
 			<td><b>CHKDSK.PAS</b></td>
 			<td>Cette commande permet de vérifier le disque : analyse des unités FAT12, FAT16, FAT32, HPFS et NTFS (moteur de ScanDisk de Pasdows 95) et correction des erreurs par le pilote du volume avec /F.</td>
 		</tr>		
@@ -6363,6 +6367,44 @@ L'<b>Éditeur Hex</b> (objet du dossier <b>Système OS2-Zero</b>, <code>HEXEDIT.
 <img width="640" height="480" alt="OS2-Zero : le menu contextuel d'un fichier dans l'Explorateur, élément Editeur Hex" src="IMAGE/HEXEDIT_EXPLORER.png" />
 
 Essais faits dans OS2-Zero (QEMU) : PMSHELL.EXE (500 736 octets) parcouru par la barre de défilement et par Aller à ; « Workplace », « PE » et <code>4C 01 03</code> trouvés ; CONFIG.SYS modifié, enregistré sous un autre nom puis rouvert ; remplacement de toutes les suites <code>DE AD</code> d'un fichier de 665 600 octets (nombre vérifié sous Linux) puis annulation ; comparaison avec un autre fichier ; ouverture depuis le menu contextuel de l'Explorateur. Non vérifié : la molette de la souris (le moniteur de QEMU n'a rien fait défiler).
+
+<h2>Calendrier (CALENDAR.PAS)</h2>
+
+Le <b>Calendrier</b> (objet du dossier <b>Productivité</b>, <code>CALENDAR.EXE</code>) est un calendrier grégorien des années 1 à 9999, avec les menus <b>Fichier</b>, <b>Edition</b>, <b>Affichage</b>, <b>Aller</b>, <b>Rechercher</b>, <b>Outils</b>, <b>Options</b> et <b>Aide</b> et l'apparence d'OS/2 Warp 3.
+<ul>
+	<li><b>Vues</b> : <b>Mois</b> (grille avec les numéros de semaine ISO, fériés en rouge, phases de la lune et événements dans les cases), <b>Semaine</b> et <b>Année</b> (12 mini-mois) ; barre de boutons ( &lt;&lt; &lt; &gt; &gt;&gt; ), Aujourd'hui, clavier (flèches, Pg Préc/Pg Suiv, M, S, A, T), double clic. Le panneau de droite donne, pour le jour choisi : jour de l'année et jours restants, semaine ISO, trimestre, année bissextile ou non, jour julien, phase et éclairement de la lune, écart avec aujourd'hui et événements.</li>
+	<li><b>Rechercher une date</b> (Ctrl+F) : jour, mois (nombre ou nom) et année donnent le <b>jour de la semaine</b>, la semaine ISO, le jour de l'année, le trimestre, l'année bissextile, le jour julien, l'écart avec aujourd'hui, le jour férié, la lune et Pâques de cette année ; « Aller à cette date » y place le calendrier.</li>
+	<li><b>Années bissextiles</b> : une année est-elle bissextile, et pourquoi (divisible par 4, par 100, par 400) ; précédente et suivante ; liste des années bissextiles d'un intervalle avec le jour de la semaine du 29 février ; bouton Règle... (règle grégorienne) ; l'aide explique aussi la réforme de 1582.</li>
+	<li><b>Outils</b> : écart entre deux dates (jours, semaines, années/mois/jours, jours de semaine, jours ouvrables sans les fériés), ajouter des jours, semaines, mois ou années à une date (ou N jours ouvrables), rechercher un jour de semaine (tous les vendredis 13 d'une période), jours fériés de l'année (Québec, Canada ou France, Pâques calculé) et prochain férié, phases de la lune de l'année.</li>
+	<li><b>Événements</b> : ajout, remplacement, suppression, heure facultative, répétition chaque semaine, mois ou année ; recherche d'un événement ; gardés dans <code>C:\CALENDAR.DAT</code> (une ligne par événement). Exporter l'année en texte, copier le mois ou l'année dans le presse-papiers ; premier jour de la semaine (dimanche ou lundi) en option.</li>
+	<li><code>CALENDAR /TEST</code> : 75 vérifications sur COM1 (jours de la semaine de dates connues, années bissextiles, semaines ISO, Pâques, jour julien, écarts et ajouts, les 3 652 059 dates de l'an 1 à 9999 aller-retour, fériés, lune) : 75 réussies dans QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Mois et panneau du jour" src="IMAGE/CALENDAR_MOIS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, Rechercher une date (4 juillet 1776, un jeudi)" src="IMAGE/CALENDAR_RECHERCHE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, années bissextiles" src="IMAGE/CALENDAR_BISSEXTILE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Année" src="IMAGE/CALENDAR_ANNEE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, vue Semaine" src="IMAGE/CALENDAR_SEMAINE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, menu Rechercher" src="IMAGE/CALENDAR_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, événements d'un jour" src="IMAGE/CALENDAR_EVENEMENT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, recherche des vendredis 13" src="IMAGE/CALENDAR_JOURSEMAINE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, écart entre deux dates" src="IMAGE/CALENDAR_ECART.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, ajout de jours ouvrables" src="IMAGE/CALENDAR_AJOUT.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, jours fériés du Québec" src="IMAGE/CALENDAR_FERIES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le Calendrier, phases de la lune" src="IMAGE/CALENDAR_LUNE.png" />
+
+Limites : lune en heures UTC, à quelques minutes près ; les reports d'un jour férié tombé une fin de semaine ne sont pas gérés ; calendrier grégorien proleptique avant 1582 ; 1000 événements au plus ; pas d'impression.
 
 <h2>Compilation</h2>
 	
