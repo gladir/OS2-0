@@ -440,6 +440,12 @@ REM EDI (fenetres multiples, coloration C#), qui ne lance que CSC.EXE
 ECHO == Zero C# Developer (OS2PC : APPS\CSDEV.PAS, EDI de CSC.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\CSDEV.PAS ..\BUILD\CD\CSDEV.EXE
 IF NOT EXIST ..\BUILD\CD\CSDEV.EXE GOTO ERREUR
+REM Grep pour OS2Zero (APPS\ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
+REM de texte ou d'expressions regulieres dans les fichiers d'un dossier,
+REM avec remplacement ; ouvert aussi par le menu contextuel de l'Explorateur.
+ECHO == Grep pour OS2Zero (OS2PC : APPS\ZGREP.PAS)
+..\BUILD\OS2PC -Q ..\APPS\ZGREP.PAS ..\BUILD\CD\ZGREP.EXE
+IF NOT EXIST ..\BUILD\CD\ZGREP.EXE GOTO ERREUR
 REM exemples de Zero C# IMAGE\CSHARP (.CS) dans C:\CSHARP
 IF NOT EXIST ..\BUILD\CD\CSHARP\NUL MD ..\BUILD\CD\CSHARP
 COPY ..\IMAGE\CSHARP\*.CS ..\BUILD\CD\CSHARP > NUL

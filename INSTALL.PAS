@@ -1246,6 +1246,9 @@ Begin
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
           (U = 'UNDISKPC.EXE') Or (U = 'WC.EXE') Or
+          { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
+            dans les fichiers, ouvert aussi par l'Explorateur) }
+          (U = 'ZGREP.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

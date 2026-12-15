@@ -287,6 +287,10 @@ Const
     Zero C# CSC.EXE) : une fenetre d'editeur et la pastille violette du
     diese }
   IC_CSDEV = 191;
+  { Systeme OS2-Zero : Grep pour OS2Zero (APPS/ZGREP.PAS, recherche de
+    texte dans les fichiers) : deux pages de texte et une loupe dont le
+    verre montre une ligne trouvee surlignee en jaune }
+  IC_ZGREP = 192;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1827,6 +1831,10 @@ Begin
         { VIEW : livres en ligne .INF (Reference des commandes CMDREF.INF) }
         If FileExists('C:\VIEW.EXE') Then
           Dummy := NewItem(V, IC_VIEW, OB_GAME, 'Reference des commandes', 'C:\VIEW.EXE');
+        { Grep pour OS2Zero : recherche de texte (ou d'expressions
+          regulieres) dans les fichiers d'un dossier, remplacement }
+        If FileExists('C:\ZGREP.EXE') Then
+          Dummy := NewItem(V, IC_ZGREP, OB_GAME, 'Grep pour OS2Zero', 'C:\ZGREP.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
@@ -5425,6 +5433,24 @@ Begin
         GLn(Hps, X + 23, Y + 4, X + 24, Y + 14, CLR_WHITE);
         GLn(Hps, X + 17, Y + 11, X + 27, Y + 11, CLR_WHITE);
         GLn(Hps, X + 17, Y + 7, X + 27, Y + 7, CLR_WHITE);
+      End;
+    IC_ZGREP :
+      Begin
+        { deux pages de texte decalees, loupe dont le verre montre une
+          ligne trouvee (surlignee en jaune) }
+        FBox(Hps, X + 6, Y + 10, X + 24, Y + 30, CLR_WHITE, CLR_BLACK);
+        FBox(Hps, X + 1, Y + 6, X + 19, Y + 26, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 4, Y + 22, X + 15, Y + 22, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 19, X + 13, Y + 19, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 16, X + 15, Y + 16, CLR_DARKGRAY);
+        GLn(Hps, X + 4, Y + 10, X + 9, Y + 10, CLR_DARKGRAY);
+        GLn(Hps, X + 19, Y + 7, X + 28, Y + 1, CLR_DARKBLUE);
+        GLn(Hps, X + 20, Y + 8, X + 29, Y + 2, CLR_DARKBLUE);
+        GLn(Hps, X + 19, Y + 8, X + 28, Y + 2, CLR_DARKBLUE);
+        GDisc(Hps, X + 15, Y + 11, 7, CLR_BLACK);
+        GDisc(Hps, X + 15, Y + 11, 6, CLR_CYAN);
+        GBox(Hps, X + 10, Y + 10, X + 20, Y + 12, CLR_YELLOW, DRO_FILL);
+        GLn(Hps, X + 11, Y + 11, X + 19, Y + 11, CLR_BLACK);
       End;
     IC_SCANDISK :
       Begin

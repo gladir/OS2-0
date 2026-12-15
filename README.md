@@ -153,6 +153,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Explorateur OS2-Zero : explorateur de fichiers à deux volets dans le style de Windows 95 (arbre des dossiers, Grandes icônes ou Détails, barre d'état, Connecter un lecteur réseau), porté de l'Explorateur Pasdows ; application de Presentation Manager indépendante (bureau → Productivité, menu contextuel du bureau).</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ZGREP.PAS</b></td>
+			<td>Grep pour OS2Zero (dossier Système OS2-Zero du bureau) : recherche de texte ou d'expressions régulières dans les fichiers d'un ou de plusieurs dossiers, dans le genre de grepWin, avec les menus et l'apparence d'OS/2 : boutons Rechercher (sans rien modifier) et Remplacer (avec confirmation et copies .BAK) séparés, limites de taille, de noms et de dossiers, vue Fichiers ou Contenu, encodages ANSI, UTF-8 et UTF-16, recherche dans un fil séparé qui laisse le bureau libre ; le menu contextuel d'un dossier ou d'un lecteur de l'Explorateur OS2-Zero l'ouvre sur ce dossier. Moteur d'expressions régulières repris de GREP.PAS du dépôt LINUX-0.</td>
+		</tr>
+		<tr>
 			<td><b>FDISK.PAS</b></td>
 			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
 		</tr>
@@ -6246,6 +6250,40 @@ Essais faits dans OS2-Zero (QEMU) :
 	<li>WC : mêmes nombres que <code>wc</code> de Linux pour les lignes, les octets et la ligne la plus longue des fichiers texte.</li>
 	<li>Limite : le tube de CMD.EXE (<code>DIR | WC -l</code>) ne sert encore qu'à MORE ; un autre programme placé après <code>|</code> lit le clavier et non la sortie de la commande.</li>
 </ul>
+
+<h2>Grep pour OS2Zero (APPS/ZGREP.PAS)</h2>
+
+<b>Grep pour OS2Zero</b> (objet du dossier <b>Système OS2-Zero</b>, <code>ZGREP.EXE</code>) cherche un texte ou une expression régulière dans les fichiers d'un dossier, dans le genre de grepWin, mais avec les menus (Fichier, Édition, Recherche, Affichage, Options, Aide) et l'apparence d'OS/2 Warp 3. C'est un seul fichier Pascal compilé par OS2PC ; son moteur d'expressions régulières vient de la commande GREP.PAS du dépôt LINUX-0.
+<ul>
+	<li><b>Rechercher dans</b> : un dossier (bouton « ... » pour le choisir) ou plusieurs, séparés par <code>|</code>.</li>
+	<li><b>Recherche</b> : expression régulière ou texte, Chercher, Remplacer, Respecter la casse, « . » inclut le saut de ligne, copies de sauvegarde (.BAK), fichiers lus en UTF-8. Les expressions comprennent les classes, <code>{m,n}</code>, <code>\b \&lt; \d \w</code>, les groupes, <code>(?:)</code> et les rappels ; le remplacement accepte <code>\1</code> ou <code>$1</code>.</li>
+	<li><b>Limiter la recherche</b> : taille (toute, moins de, plus de n Ko), sous-dossiers, fichiers cachés, système, binaires, dossiers exclus (expression régulière), noms par masques (<code>*.PAS|*.TXT</code>, <code>-*.BAK</code> pour exclure) ou par expression régulière.</li>
+	<li>Deux boutons séparés : <b>Rechercher</b> (bouton par défaut, touche Entrée) liste les fichiers et les occurrences sans rien demander dans « Remplacer » et sans rien modifier ; <b>Remplacer</b> cherche puis remplace, après confirmation. Pendant le travail, seul <b>Arrêter</b> reste actif ; la barre d'état montre la progression. <b>Tester...</b> (Ctrl+T) essaie l'expression sur un texte pendant la frappe ; <b>Présélections</b> garde des réglages (ZGREP.INI).</li>
+	<li>Résultats : vue <b>Fichiers</b> (nom, taille, nombre d'occurrences, chemin, encodage, date) ou <b>Contenu</b> (fichier, ligne, colonne, texte trouvé avec l'occurrence en rouge) ; un clic sur un en-tête trie ; double-clic ou Entrée ouvre le fichier dans Pascal Developer ; bouton 2 : Ouvrir, Ouvrir avec le Bloc-notes, Ouvrir le dossier (Explorateur), Copier le chemin, le nom ou les résultats.</li>
+	<li>Encodages ANSI (CP850), UTF-8 avec ou sans BOM, UTF-16 avec BOM ; le remplacement réécrit le fichier dans son encodage ; un fichier binaire n'est jamais modifié. La recherche tourne dans un fil séparé (<code>DosCreateThread</code>) : la souris et le bureau restent libres.</li>
+	<li>Ligne de commande : <code>ZGREP [dossier] [/SEARCH:texte] [/REPLACE:texte] [/REGEX] [/TEXT] [/CASE] [/MASK:masques] [/CONTENT] [/RUN] [/TEST]</code>.</li>
+	<li><b>Explorateur OS2-Zero</b> : le menu contextuel (bouton 2) d'un dossier, d'un lecteur de l'arbre ou de Poste de travail, ou du fond du dossier ouvert a l'entrée <b>Rechercher avec Grep pour OS2Zero...</b>, qui ouvre ZGREP avec ce dossier dans « Rechercher dans ».</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : l'objet Grep pour OS2Zero dans le dossier Système OS2-Zero" src="IMAGE/ZGREP_BUREAU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, résultats en vue Fichiers" src="IMAGE/ZGREP_PRINCIPAL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, résultats en vue Contenu" src="IMAGE/ZGREP_CONTENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, essai d'une expression régulière" src="IMAGE/ZGREP_REGEX.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, remplacement" src="IMAGE/ZGREP_REMPLACER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero, menu des résultats" src="IMAGE/ZGREP_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Explorateur OS2-Zero, menu contextuel d'un dossier avec Rechercher avec Grep pour OS2Zero" src="IMAGE/ZGREP_EXPLORATEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero ouvert depuis l'Explorateur sur le dossier choisi" src="IMAGE/ZGREP_DEPUIS_EXPLORATEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Grep pour OS2Zero en VGA 16 couleurs" src="IMAGE/ZGREP_16COUL.png" />
+
+Essais dans OS2-Zero (QEMU) : <code>ZGREP /TEST</code> fait 81 vérifications, toutes réussies (42 du moteur d'expressions régulières, 8 de masques, 6 d'encodages, 25 sur un arbre de fichiers créé sur D: : sous-dossiers, exclusions, binaires, UTF-8 et UTF-16, filtre de taille, lecture par morceaux, remplacement avec .BAK, réencodage, groupes). À l'écran : recherche sur C:\ avec sous-dossiers (651 fichiers) avec le pointeur libre, Arrêter, vue Contenu et tri, ouverture d'un fichier, remplacement sur des copies dans D:\ESSAI, menu de l'Explorateur sur un dossier et sur un lecteur. Limites : sur le CD en direct, les fichiers venus du CD ne peuvent pas être réécrits (ils sont comptés en erreurs) ; le remplacement se limite aux fichiers de 2 Mo au plus ; l'éditeur ouvre le fichier au début, pas à la ligne trouvée ; pas de regards avant ou arrière ni de quantificateurs non gourmands.
 
 <h2>Compilation</h2>
 	

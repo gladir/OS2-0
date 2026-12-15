@@ -4178,6 +4178,32 @@ EXPLORER [dossier] a l'invite.
     camembert en relief), Outils (Verifier maintenant : CHKDSK) et
     Partage ; OK, Annuler, Appliquer. Aussi par le menu contextuel d'un
     lecteur du dossier Lecteurs du bureau (EXPLORER /PROPS:C:).
+  - bouton 2 sur un dossier ou un lecteur (ou sur le fond du dossier
+    ouvert) : Rechercher avec Grep pour OS2Zero... ouvre ZGREP sur ce
+    dossier.
+
+Grep pour OS2Zero (ZGREP.EXE, dossier Systeme OS2-Zero)
+-------------------------------------------------------
+Recherche de texte ou d'expressions regulieres dans les fichiers d'un ou
+de plusieurs dossiers (separes par |), dans le genre de grepWin, avec
+les menus et l'apparence d'OS/2. Moteur d'expressions regulieres de
+GREP.PAS (depot LINUX-0).
+  - Rechercher (Entree) liste les fichiers et les occurrences sans rien
+    modifier ; Remplacer cherche puis remplace apres confirmation (copies
+    .BAK au choix) ; Arreter pendant le travail ; Tester... (Ctrl+T)
+    essaie l'expression ; Preselections (ZGREP.INI) ;
+  - limites : taille, sous-dossiers, fichiers caches, systeme, binaires,
+    dossiers exclus, noms par masques (*.PAS|*.TXT, -*.BAK) ou
+    expression reguliere ;
+  - vue Fichiers (nom, taille, nombre, chemin, encodage, date) ou
+    Contenu (ligne, colonne, texte trouve) ; tri par en-tete ; Entree ou
+    double clic ouvre le fichier ; bouton 2 : Ouvrir, Bloc-notes, dossier
+    dans l'Explorateur, copier le chemin, le nom ou les resultats ;
+  - ANSI, UTF-8, UTF-16 ; fichier binaire jamais modifie ; recherche dans
+    un fil separe (le bureau reste libre) ;
+  - ZGREP [dossier] [/SEARCH:texte] [/REPLACE:texte] [/REGEX] [/TEXT]
+    [/CASE] [/MASK:masques] [/CONTENT] [/RUN] [/TEST] ; ZGREP /TEST : 81
+    verifications sur COM1.
 
 Paint (PAINT.EXE, dossier Productivite)
 ---------------------------------------

@@ -87,6 +87,7 @@ Const
   { menu contextuel d'un lecteur : Analyser/Reparer (SCANDISK.EXE),
     Formater (FORMATER.EXE), Copier le disque (COPYDISK.EXE) }
   cmChkDisk = 161; cmFmtDisk = 162; cmCopyDisk = 163;
+  cmGrep = 164;     { Rechercher avec Grep pour OS2Zero (ZGREP.EXE) }
   { controles de PM (boites Connecter et Deconnecter un lecteur reseau) }
   WC_COMBOBOX = $FFFF0002; WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006;
   WC_LISTBOX = $FFFF0007;
@@ -4971,10 +4972,15 @@ End;
     lecteur local (pas le CD-ROM) a aussi Analyser/Reparer le disque
     (ScanDisk), Formater le disque (Formatage) et Copier le disque (Copie
     de disque), lances sur ce lecteur ;
-  - dossier de l'arbre : Ouvrir, Coller, Nouveau dossier, Proprietes }
+  - dossier de l'arbre : Ouvrir, Coller, Nouveau dossier, Proprietes ;
+  - un dossier (de la liste ou de l'arbre), un lecteur, ou le fond du
+    dossier ouvert : Rechercher avec Grep pour OS2Zero..., qui lance
+    ZGREP.EXE avec ce dossier (le champ Rechercher dans est rempli), si
+    C:\ZGREP.EXE est installe }
 Var
   CtxN : LongInt;
   CtxDrv : Char;     { lecteur du menu contextuel (' ' : aucun) }
+  CtxGrep : String;  { dossier pour Grep pour OS2Zero ('' : aucun) }
 
 Procedure It(Id : LongInt; S : String);
 Begin
@@ -5035,6 +5041,30 @@ Begin
     It(cmOpen, L('~Ouvrir', '~Open', #148'~ffnen', '~Apri', '~Abrir'));
     Sep;
   End;
+  { dossier pour Grep pour OS2Zero : dossier choisi, lecteur ou dossier ouvert }
+  CtxGrep := '';
+  If Tree Then
+  Begin
+    If (TSel >= 0) And (TSel < TN) And (Length(NdP[TSel]) >= 2) And (NdP[TSel][2] = ':') Then CtxGrep := NdP[TSel];
+  End
+  Else If Item Then
+  Begin
+    If (E(Sel)^.Kind = ekDir) And (SelCount = 1) Then CtxGrep := EntPath(Sel);
+  End
+  Else If Pc Then
+  Begin
+    If (Sel >= 0) And (Sel < NEnt) And SelF[Sel] And (Length(E(Sel)^.Nm) >= 2) And (E(Sel)^.Nm[2] = ':') Then
+      CtxGrep := UpCase(E(Sel)^.Nm[1]) + ':';
+  End
+  Else If (Length(CurPath) >= 2) And (CurPath[2] = ':') Then CtxGrep := CurPath;
+  If Length(CtxGrep) = 2 Then CtxGrep := CtxGrep + '\';
+  If (CtxGrep <> '') And (AppPath('ZGREP.EXE') <> '') Then
+  Begin
+    It(cmGrep, L('Rechercher avec ~Grep pour OS2Zero...', 'Search with ~Grep for OS2Zero...',
+       'Mit ~Grep f'#129'r OS2Zero suchen...', 'Cerca con ~Grep per OS2Zero...', 'Buscar con ~Grep para OS2Zero...'));
+    Sep;
+  End
+  Else CtxGrep := '';
   If Item Then
   Begin
     IsDir := (E(Sel)^.Kind = ekDir) And (SelCount = 1);
@@ -5131,6 +5161,7 @@ Begin
     cmChkDisk : If CtxDrv <> ' ' Then RunPm('C:\SCANDISK.EXE', CtxDrv + ':');
     cmFmtDisk : If CtxDrv <> ' ' Then RunPm('C:\FORMATER.EXE', CtxDrv + ':');
     cmCopyDisk : If CtxDrv <> ' ' Then RunPm('C:\COPYDISK.EXE', CtxDrv + ':');
+    cmGrep : If (CtxGrep <> '') And (AppPath('ZGREP.EXE') <> '') Then RunPm(AppPath('ZGREP.EXE'), QArg(CtxGrep));
     cmDisconnect :
       If Focus = 1 Then
       Begin

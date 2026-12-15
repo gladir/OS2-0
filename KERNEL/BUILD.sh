@@ -633,6 +633,12 @@ Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.ABP
 # asynchrone, progression par memoire partagee \SHAREMEM\ZCSC.PRG)
 echo "== Zero C# Developer (OS2PC : APPS/CSDEV.PAS, EDI de CSC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CSDEV.PAS" "$W/cd/CSDEV.EXE" > "$W/CSDEV.log" 2>&1 || { cat "$W/CSDEV.log"; exit 1; }
+# Grep pour OS2Zero (APPS/ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
+# de texte ou d'expressions regulieres dans les fichiers d'un dossier, dans
+# l'esprit de grepWin, avec remplacement ; l'Explorateur OS2-Zero l'ouvre sur
+# un dossier par son menu contextuel.
+echo "== Grep pour OS2Zero (OS2PC : APPS/ZGREP.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/ZGREP.PAS" "$W/cd/ZGREP.EXE" > "$W/ZGREP.log" 2>&1 || { cat "$W/ZGREP.log"; exit 1; }
 # exemples de Zero C# IMAGE/CSHARP (.CS) dans C:\CSHARP (BONJOUR, fonctions
 # hors des classes, LINQ, iterateurs, fichiers, jeu de devinette, Mandelbrot...)
 Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
