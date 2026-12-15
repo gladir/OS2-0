@@ -221,6 +221,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande (portée du dépôt corail) crée et lit des archives LHarc/ICE (.ICE, méthodes -lh0- et -lh1-) : <code>LHICE a|u|m|f|d|e|x|p|l|v|t [/switches] archive[.ICE] [fichiers]</code>.</td>
 		</tr>
 		<tr>
+			<td><b>LINK.PAS</b></td>
+			<td>Éditeur de liens OMF, porté de LINK.PAS du dépôt DEV-COOLS (commande de CMD.EXE) : lie les .OBJ de MASM et les bibliothèques .LIB en programme <b>MS-DOS</b> (MZ ou .COM avec /TINY), <b>OS/2 1.x</b> (NE 16 bits), <b>OS/2 2.x/Warp</b> (LX 32 bits) ou <b>Windows</b> (PE 32 bits, console ou fenêtre) ; syntaxe de LINK de Microsoft et de LINK386 (<code>LINK objs,exe,map,libs,def;</code>), fichier .DEF (NAME, EXETYPE, IMPORTS, STACKSIZE...), /FORMAT, /MAP, /API, fichiers de réponse.</td>
+		</tr>
+		<tr>
 			<td><b>MAKEINI.PAS</b></td>
 			<td>Cette commande permet de recréer les fichiers d'initialisation du système (OS2.INI et OS2SYS.INI) avec les valeurs par défaut : <code>MAKEINI fichier.INI fichier.RC</code> (INI.RC pour OS2.INI, INISYS.RC pour OS2SYS.INI) ou <code>MAKEINI utilisateur.INI système.INI</code> (les deux) ; le fichier endommagé est renommé en .BAK, les clés d'un fichier sain sont gardées ou remplacées selon le .RC (REPLACEMODE, KEEPDATA).</td>
 		</tr>
@@ -5672,7 +5676,7 @@ Porter GW-BASIC a montré un défaut d'OS2PC : dans un <code>With</code>, un cha
 <ul>
 	<li><b>Syntaxe</b> : <code>MASM [options] source[.ASM] [obj[.OBJ] [lst[.LST] [crf]]]</code> ; <code>MASM /?</code> affiche toutes les options (listage, références croisées, majuscules et minuscules, symboles /Dnom=valeur, niveau d'avertissement /W0 à /W2, mode silencieux /T...).</li>
 	<li><b>Langage</b> : deux passes (références avant), segments et groupes, ASSUME, PROC et ENDP, EQU, = et TEXTEQU, macros avec paramètres et étiquettes LOCAL, REPT, IRP et IRPC, STRUC, blocs IF/IFDEF/IFB imbriqués, INCLUDE, PUBLIC et EXTRN ; le .OBJ est au format OMF d'Intel (LINK, TLINK, WLINK).</li>
-	<li><b>/EXE</b> : en plus du .OBJ, MASM écrit un exécutable MS-DOS (MZ) d'un seul module ; il n'y a pas d'éditeur de liens sur le CD, /EXE en tient lieu. <code>MASM /EXE FIBO</code> puis <code>FIBO</code> : le programme s'exécute dans la machine virtuelle DOS d'OS2-Zero, dans la même fenêtre.</li>
+	<li><b>/EXE</b> : en plus du .OBJ, MASM écrit un exécutable MS-DOS (MZ) d'un seul module, sans passer par l'éditeur de liens (LINK.EXE, plus bas, lie les .OBJ de plusieurs modules). <code>MASM /EXE FIBO</code> puis <code>FIBO</code> : le programme s'exécute dans la machine virtuelle DOS d'OS2-Zero, dans la même fenêtre.</li>
 	<li><b>Exemples</b> dans <b>C:\MASM</b> : HELLO.ASM (INT 21h, fonction 09h), ARITH.ASM (addition, soustraction, multiplication et division, affichage décimal), FIBO.ASM (les 20 premiers nombres de Fibonacci), MACRO.ASM (macros AFFICHE, ABS_AX avec LOCAL et CHIFFRE) et CALLSUB.ASM (sous-programme et paramètres passés par la pile). Tous terminent par INT 21h fonction 4Ch, qui convient à un .EXE.</li>
 </ul>
 
@@ -6405,6 +6409,26 @@ Le <b>Calendrier</b> (objet du dossier <b>Productivité</b>, <code>CALENDAR.EXE<
 <img width="640" height="480" alt="OS2-Zero : le Calendrier, phases de la lune" src="IMAGE/CALENDAR_LUNE.png" />
 
 Limites : lune en heures UTC, à quelques minutes près ; les reports d'un jour férié tombé une fin de semaine ne sont pas gérés ; calendrier grégorien proleptique avant 1582 ; 1000 événements au plus ; pas d'impression.
+
+<h2>Éditeur de liens LINK (LINK.PAS)</h2>
+
+<b>LINK</b> (commande de CMD.EXE, <code>LINK.EXE</code>) est l'éditeur de liens de <a href="https://github.com/gladir/DEV-COOLS">DEV-COOLS</a> porté pour OS2-Zero : la version d'origine ne produisait que des programmes MS-DOS ; celle-ci lie aussi des programmes <b>OS/2</b> et <b>Windows</b>. Il lit les objets OMF (16 et 32 bits : THEADR, COMENT, EXTDEF, PUBDEF, LNAMES, SEGDEF, GRPDEF, FIXUPP, LEDATA, LIDATA, COMDEF, BAKPAT, ALIAS, LINNUM) et les bibliothèques .LIB, comme les .OBJ de MASM. Messages en français, avec les codes L de LINK de Microsoft.
+<ul>
+	<li><b>Syntaxe</b> de LINK de Microsoft et de LINK386 d'OS/2 : <code>LINK objet[+objet...] [,exe [,map [,bibliothèques [,def]]]] [;]</code>, questions pour les champs manquants, fichiers de réponse <code>@fichier.LNK</code>, variable LIB ; <code>LINK /?</code> donne toutes les options (/MAP, /STACK, /HEAP, /DOSSEG, /NOD, /NOI, /TRACE, /DEF, /API, /ENTRY, /BASE, /PMTYPE, /SUBSYSTEM...).</li>
+	<li><b>Formats</b> : <b>MS-DOS</b> MZ (.EXE) et .COM (<code>/TINY</code>), <b>OS/2 1.x</b> NE 16 bits, <b>OS/2 2.x/Warp</b> LX 32 bits, <b>Windows</b> PE 32 bits (console ou fenêtre, table d'importation). Le format se choisit par <code>/FORMAT:DOS|COM|NE|LX|PE</code> (ou /DOS, /TINY, /NE, /LX, /PE), par <code>/SUBSYSTEM:CONSOLE|WINDOWS</code>, par le fichier .DEF (<code>EXETYPE DOS|OS2|WINDOWS|NT</code>, <code>NAME</code>), sinon d'après les objets (segments USE32 : LX, ou PE avec des noms Win32 décorés ; sinon MS-DOS).</li>
+	<li><b>Importations</b> : <code>IMPORTS</code> du .DEF (<code>MODULE.nom</code> ou <code>MODULE.ordinal</code>), enregistrements IMPDEF des objets et des .LIB, et <code>/API</code> qui importe les fonctions connues (DOSCALLS, VIOCALLS, KBDCALLS par ordinal pour NE et LX ; KERNEL32 par nom pour PE, comme le demande le chargeur d'OS2-Zero).</li>
+	<li><b>Carte</b> (/MAP) : segments, groupes, symboles publics par nom et par valeur, numéros de ligne, importations, point d'entrée.</li>
+	<li>Compatible avec les .OBJ de MASM.PAS 1.0 (reconnus par leur commentaire), dont il contourne quelques écarts au format OMF. Nouvel exemple <code>C:\MASM\COMHELLO.ASM</code> : <code>MASM COMHELLO</code>, <code>LINK /TINY COMHELLO;</code>, <code>COMHELLO</code>.</li>
+	<li>Limites : pas de DLL (LIBRARY refusé), ni d'overlays, d'EXEPACK ou de COMDAT ; pas de segments 16 bits dans un LX ou un PE ; un NE Windows (EXETYPE WINDOWS) est produit mais ne s'exécute pas sous OS2-Zero.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : MASM puis LINK, programme MS-DOS d'un et de deux modules" src="IMAGE/LINK_DOS.png" />
+
+<img width="640" height="480" alt="OS2-Zero : LINK produit des programmes OS/2 1.x (NE), OS/2 2.x (LX) et Windows (PE) qui s'exécutent" src="IMAGE/LINK_OS2.png" />
+
+<img width="640" height="480" alt="OS2-Zero : LINK /?" src="IMAGE/LINK_AIDE.png" />
+
+Essais faits dans OS2-Zero (QEMU) : <code>MASM HELLO</code> puis <code>LINK HELLO;</code> (98 octets, le programme s'exécute dans la machine virtuelle DOS) ; programme MS-DOS de deux modules ; .COM (<code>LINK /TINY</code>) ; programme OS/2 1.x NE (364 octets), OS/2 2.x LX de deux objets (641 octets) et tiré d'une .LIB avec /TRACE, Windows PE (2 048 octets) : chacun affiche son message ; ARITH, CALLSUB, FIBO et MACRO liés par LINK donnent la même sortie qu'avec <code>MASM /EXE</code>. Les objets 32 bits et NE des essais ont été faits par un petit générateur OMF hors du dépôt (MASM.PAS assemble du 8086).
 
 <h2>Compilation</h2>
 	

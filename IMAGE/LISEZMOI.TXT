@@ -4601,11 +4601,29 @@ affiche les options.
     machine virtuelle DOS lance directement (MASM /EXE FIBO puis FIBO) ;
   - exemples dans C:\MASM : HELLO.ASM, ARITH.ASM, FIBO.ASM, MACRO.ASM,
     CALLSUB.ASM (ils terminent par INT 21h fonction 4Ch).
+  - les .OBJ se lient aussi par LINK (LINK HELLO;), plusieurs modules et
+    .LIB compris ; COMHELLO.ASM : programme .COM (LINK /TINY).
   - corrections faites pour ce port : OS2PC (fichiers dans un With et
     Read/Write sur un element de tableau : repare aussi PRINT# et INPUT#
     de GW-BASIC), noyau (millisecondes de l'heure ; un programme DOS lance
     dans une fenetre OS/2 commence a la ligne du curseur de CMD.EXE),
     MASM.PAS (LOCAL en minuscules, taille d'une variable DW sans PTR).
+
+Editeur de liens LINK (LINK.EXE, commande de CMD.EXE)
+-----------------------------------------------------
+LINK de DEV-COOLS porte pour OS2-Zero : lie les objets OMF (.OBJ de
+MASM) et les bibliotheques .LIB en programme MS-DOS (MZ, ou .COM avec
+/TINY), OS/2 1.x (NE 16 bits), OS/2 2.x/Warp (LX 32 bits) ou Windows
+(PE 32 bits). LINK objets[+...] [,exe [,map [,libs [,def]]]] [;] ;
+LINK /? affiche les options.
+  - format : /FORMAT:DOS|COM|NE|LX|PE (ou /DOS /TINY /NE /LX /PE),
+    /SUBSYSTEM:CONSOLE|WINDOWS, EXETYPE du .DEF, sinon d'apres les
+    objets ;
+  - importations : IMPORTS du .DEF, IMPDEF des objets, /API (DOSCALLS,
+    VIOCALLS, KBDCALLS par ordinal, KERNEL32 par nom) ;
+  - /MAP, /STACK, /TRACE, fichiers de reponse @fichier.LNK, variable LIB ;
+  - exemple : MASM COMHELLO, LINK /TINY COMHELLO;, COMHELLO (C:\MASM) ;
+  - pas de DLL, d'overlays ni d'EXEPACK.
 
 Compilateur Pascal/4 (PASCAL4.EXE, commande de CMD.EXE)
 -------------------------------------------------------
