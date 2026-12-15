@@ -1,0 +1,95 @@
+OS2-Zero suit l'organisation d'OS/2 Warp : un noyau 32 bits, des bibliothèques dynamiques (DLL) qui offrent l'API d'OS/2, Presentation Manager et le bureau Workplace Shell. Cette page en donne la vue d'ensemble ; chaque partie a ensuite sa propre page.
+
+## Les couches du système
+
+```
++---------------------------------------------------------------------------+
+|  Programmes : CMD.EXE et les commandes, PMSHELL.EXE (bureau), applications |
+|  et jeux de Presentation Manager, serveurs ; programmes LX, NE et DOS      |
+|  (fenêtre de 4 Mo par processus, liés à 00400000h)                         |
++---------------------------------------------------------------------------+
+|  DLL partagées (00800000h à 00FFFFFFh)                                     |
+|  DOSCALLS  VIOCALLS  KBDCALLS  MOUCALLS  SESMGR  NLS  MSG  NAMPIPES ...    |
+|  PMWIN  PMGPI  PMMERGE  PMDRAG  PMSPL  PMVIOP  HELPMGR ...                 |
+|  TCPIP32  TLS32  MDM  GAMEPAD  CAMERA  OPENGL  API16 ...                   |
+|  FSD (IFS=) : HPFS.IFS  NTFS.IFS  FAT32.IFS  SMB.IFS  VBOXSF.IFS           |
++---------------------------------------------------------------------------+
+|  Noyau OS2KRNL (anneau 0), exporté sous le nom DOSCALLS.DLL :              |
+|  mémoire et pagination, tâches et sessions (100 Hz), chargeurs PE, LX, NE, |
+|  machine virtuelle DOS (V86), routeur IFS, disques, console, COM1,         |
+|  virtualisation (AMD-V, Intel VT-x)                                        |
++---------------------------------------------------------------------------+
+|  Amorçage : BIOS -> OS2BOOT (CD-ROM, El Torito) ou HDBOOT (MBR)            |
+|             -> OS2LDR (16 -> 32 bits) -> OS2KRNL                           |
++---------------------------------------------------------------------------+
+|  Matériel : processeur 80386 et plus, IDE/ATAPI, disquette, clavier,       |
+|  souris PS/2, VGA/VESA, cartes son, cartes réseau, USB par le BIOS         |
++---------------------------------------------------------------------------+
+```
+
+## Points essentiels
+
+- **Un seul langage.** Tout est écrit en Pascal et compilé par [OS2PC](Construction) : l'amorce (`-COS2BOOT`), le chargeur (`-COS2LDR`), le noyau (`-COS2KRNL`), les DLL (`Library`) et les programmes (`-COS2`, `-COS2LX`, `-CD` pour MS-DOS).
+- **Anneau 0 et appels directs.** Les programmes et les DLL s'exécutent en anneau 0 ; il n'y a pas d'interruption pour les appels système : le chargeur écrit dans la table d'importation (IAT) l'adresse des fonctions exportées. Le noyau exporte ses fonctions (noms Win32, `Krn*` et `FSH_*`) sous le nom `DOSCALLS.DLL` ; les fonctions `Dos*` d'OS/2 sont dans `DLL/DOSCALLS.PAS`.
+- **Mémoire.** Les exécutables sont des PE produits par OS2PC, liés à `00400000h` (fenêtre de 4 Mo par processus, PDE 1) ; les DLL sont placées entre `00800000h` et `00FFFFFFh` (base préférée par `{$IMAGEBASE}`, sinon relogées).
+- **Tâches.** Préemption à 100 Hz, tranches de 30 ms, jusqu'à 64 processus, 128 tâches (fils d'exécution) et 16 sessions (écran et clavier). Les programmes de Presentation Manager, eux, partagent la session PM de façon coopérative.
+- **Formats de programmes.** Le noyau charge les PE d'OS2PC, les LX d'OS/2 2.x et Warp, les NE 16 bits d'OS/2 1.x (par `API16.DLL`), les programmes MS-DOS (machine virtuelle 8086) et les programmes compressés OS2Z.
+- **Fichiers.** Un routeur IFS dans le noyau et jusqu'à 8 FSD chargés par `IFS=` dans `CONFIG.SYS` : HPFS (par défaut), NTFS, FAT12/16/32, SMB (lecteurs réseau), VBOXSF (dossiers partagés de VirtualBox) ; ISO 9660 et la disquette sont lus par le noyau.
+- **Réseau.** `TCPIP32.DLL` (TCP, UDP, DHCP, DNS, sockets) ; les pilotes de cartes réseau sont **scrutés** (sans IRQ) par une seule entrée `NETREQUEST` ; `TLS32.DLL` pour TLS 1.3.
+
+## Le noyau en parties
+
+Le noyau (`KERNEL/OS2KRNL.PAS`, un seul fichier de près de 28 000 lignes) est découpé en « Parties » numérotées :
+
+| Partie | Contenu |
+|---|---|
+| 1 à 3 | Constantes et variables, utilitaires, console VGA texte et port série COM1 |
+| 4 à 6c | GDT, IDT, exceptions, PIC ; minuterie et horloge ; clavier et éditeur de ligne ; souris PS/2 ; imprimante |
+| 7 et 8 | Tas du noyau, mémoire physique et pagination |
+| 9 à 10b | Pilote ATAPI, disques durs IDE et disque virtuel, ISO 9660, lecteur de disquettes |
+| 11 et 11b | Handles, chemins, répertoire courant ; routeur des systèmes de fichiers installables (IFS) |
+| 12 | Couche API exportée sous le nom DOSCALLS.DLL |
+| 13 à 13f | Chargeur PE et processus ; machine virtuelle DOS ; chargeur LX ; programmes NE 16 bits ; virtualisation matérielle ; programmes compressés |
+| 14 | Démarrage du système (lecture de CONFIG.SYS, pages de codes, pilotes, IFS, lancement du shell) |
+| 25 | Écran de démarrage graphique |
+
+## Les pages de l'architecture
+
+- [Amorce et noyau](Amorce-et-noyau)
+- [Systèmes de fichiers](Systèmes-de-fichiers)
+- [Bibliothèques du système](Bibliothèques-du-système)
+- [Presentation Manager](Presentation-Manager)
+- [Workplace Shell](Workplace-Shell)
+- [Réseau](Réseau)
+- [Matériel et multimédia](Matériel-et-multimédia)
+- [Compatibilité et virtualisation](Compatibilité-et-virtualisation)
+
+L'application **Architecture** (`APPS/ARCHITEC.PAS`, dossier Système OS2-Zero) dessine 25 schémas relevés dans le code source ; elle est décrite ci-dessous.
+
+## Système OS2-Zero : Architecture (APPS/ARCHITEC.PAS)
+
+
+Le dossier du bureau autrefois appelé « Système OS/2 » s'appelle maintenant <b>Système OS2-Zero</b> (icône du bureau, titre du dossier, LaunchPad, objet <code>&lt;WP_OS2SYS&gt;</code> de PMWP.DLL). Il contient <b>Architecture</b> (ARCHITEC.EXE, icône d'un plan bleu à quatre couches), une application Presentation Manager écrite dans un seul fichier Pascal qui explique comment OS2-Zero est construit et par où passent les données. Les faits des schémas sont relevés dans le code source (noyau, DLL, INSTALL.PAS, OS2PC) : numéros d'interruption, adresses, structures sur disque, noms de fonctions, limites.
+<ul>
+	<li><b>Fenêtre</b> à menus déroulants d'OS/2, avec une coche devant le schéma montré et une ligne d'état (menu, nom du schéma, numéro sur 25). Au démarrage, la <b>vue d'ensemble</b> : programmes, DLL partagées (00800000h à 00FFFFFFh), noyau OS2KRNL en anneau 0 (chargeurs, tâches, mémoire, disques et IFS, VDM), amorçage et matériel.</li>
+	<li><b>Noyau</b> : Amorçage (BIOS, OS2BOOT ou MBR HDBOOT, OS2LDR, puis l'initialisation du noyau en treize étapes, dans l'ordre du code) ; Mémoire et protection (carte de la mémoire, GDT, IDT, pagination PSE, PDE 0 et PDE 1, allocateurs) ; Tâches et sessions (limites, préemption à 100 Hz, CtxSwitch, sessions, sémaphores) ; Appels système (liens directs de l'IAT sans interruption, KrnTaskCtl, KrnSesCtl, KrnDiskCtl, KrnVideo...) ; Pilotes et BIOS (IRQ, stockage, BIOSCALL en mode réel, VBE) ; Exceptions et SYS3175.</li>
+	<li><b>DLL</b> : Couches des DLL (bases, nombres d'exportations, dépendances) ; Chargement d'un module (LoadModule en treize étapes, talons d'OS2PC) ; Presentation Manager (de l'IRQ du clavier ou de la souris au WM_CHAR, de WinBeginPaint à l'écran).</li>
+	<li><b>Systèmes de fichiers</b> : FAT16 (la FAT12/FAT16 de la disquette A:, lue par le noyau seulement, sans écriture ; les partitions FAT du disque dur passent par FAT32.IFS), HPFS (secteurs 0 à 52+, fnode, dnode, chemin d'une lecture jusqu'à FSH_DoVolIO), NTFS (secteur d'amorce, enregistrements FILE, listes de segments, formatage NTFS 3.1), Routeur IFS (IFS= de CONFIG.SYS, tables du noyau, FSD locaux et distants).</li>
+	<li><b>Applications</b> : Application DOS (machine virtuelle 8086, moniteur V86, BIOS, DOS, XMS, EMS, DPMI) ; Application OS/2 32 bits (de DosExecPgm à la boucle de messages) ; Application OS/2 1.x (NE 16 bits, porte d'appel LDT, API16.DLL) ; Programmes compressés (format OS2Z de MKZEXE, décompression par le noyau, voir plus bas).</li>
+	<li><b>Serveur</b> : Pile TCP/IP (TCPIP32.DLL, sockets, TCP, pilotes réseau scrutés) et Services réseau (WEBSRV, SSHSRV, RDPSRV vus par le système : RUN=, mémoire partagée, pseudo-terminaux, capture de l'écran). Les protocoles de ces trois serveurs restent dans leur propre menu Aide → Architecture.</li>
+	<li><b>Jeux</b> : Architecture d'un jeu (minuterie, double tampon GpiDrawBits, sons par MDM.DLL) et Catalogue des 58 jeux avec leur origine ; <b>Aide</b> : Légende des schémas, À propos.</li>
+	<li><b>Touches</b> : Pg préc et Pg suiv (ou les flèches gauche et droite) pour le schéma voisin, Début pour la vue d'ensemble, Fin pour le dernier schéma, F3 pour quitter. <code>ARCHITEC /VUE:n</code> ouvre directement le schéma n.</li>
+	<li><b>Dessin</b> : chaque schéma est une suite de commandes texte (boîtes, zones, flèches, étapes numérotées) tracée dans une image de 632 × 420 points en mémoire, avec la police VGA 8 × 16 de VioGetFont, puis recopiée par GpiDrawBits : le changement de schéma est immédiat, même en VGA 16 couleurs.</li>
+</ul>
+
+Essai dans QEMU (disque construit par MIGTOOLS) : les 22 vues affichées l'une après l'autre (Pg suiv), les touches Début, Fin et flèches, <code>ARCHITEC /VUE:12</code> et <code>/VUE:15</code>, les menus avec la coche.
+
+<img width="640" height="480" alt="OS2-Zero : le dossier Système OS2-Zero avec l'objet Architecture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, vue d'ensemble (programmes, DLL, noyau, amorçage, matériel)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, Noyau → Mémoire et protection" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_MEMOIRE.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, Systèmes de fichiers → HPFS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_HPFS.png" />
+<img width="640" height="480" alt="OS2-Zero : Architecture, Applications → Application DOS (machine virtuelle 8086)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITECTURE_DOS.png" />
+
+Schéma 24, <b>Jeux → Jeux en ligne</b> : deux postes (le jeu et GAMENET.DLL de chacun) reliés en TCP 7700 au Serveur de jeux (GAMESRV : tâche du serveur, select, salons, relais, limite de débit, RUN=), le déroulement d'une partie en GNP/1 (HELLO, CHALLENGE, AUTH, WELCOME, QUICK, JOINED, START, DATA relayées, RESULT), l'authentification dans l'esprit de SCRAM et les fichiers de C:\GAMESRV. La vue d'ensemble compte aussi GAMESRV parmi les serveurs.
+
+<img width="640" height="480" alt="OS2-Zero : Architecture, Jeux → Jeux en ligne (Serveur de jeux et GAMENET.DLL)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHJEUX.PNG" />

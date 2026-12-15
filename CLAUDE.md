@@ -57,7 +57,9 @@ qu'inventer une nouvelle façon de faire.
 | `TOOLS/` | `OS2PC.PAS` (compilateur), `MAKEISO.PAS`, `MKPAK.PAS`, `MKLOGO.PY` (outil hôte) |
 | `UNIPASCAL/` | CRM en pages PSP, emballé dans `UNIPASCL.PAK` par MKPAK |
 | `IMAGE/` | ISO, `LISEZMOI.TXT` (documentation copiée sur le CD), captures `*.png`, `SYSTEM/` (copie des fichiers système), `INSTALL/CONFIG.SYS`, exemples, sons, musique |
-| `README.md` | Documentation principale (HTML dans du Markdown, en français) |
+| `README.md` | Page d'accueil du dépôt : présentation, une dizaine de captures clefs, essai, installation, construction, liens vers le wiki |
+| `WIKI/` | **Documentation complète** (wiki) : une page `.md` par partie du système, `Home.md` (introduction et sommaire), `_Sidebar.md` (table des matières), `_Footer.md` |
+| `.github/workflows/publish-wiki.yml` | Publie `WIKI/` dans le wiki GitHub à chaque mise à jour de `main` |
 
 ## 4. Construire
 
@@ -182,21 +184,40 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
    icône dessinée (constante `IC_*` + son dessin dans la procédure des icônes).
    Dossiers du bureau : Système OS2-Zero, Productivité, Jeux, Multimédia,
    Loisirs, Science, Technologie, Developer Kit, Outils réseau, Outils IA.
-5. `README.md` : une ligne dans le tableau « Liste des fichiers », une section
-   avec des captures ; `IMAGE/LISEZMOI.TXT` : un paragraphe (ASCII, sans accents).
+5. `WIKI/` : une ligne dans le tableau de `Liste-des-fichiers.md`, une section
+   avec des captures dans la page du dossier du bureau (`Programmes-Jeux.md`,
+   `Programmes-Productivité.md`...) ou de la partie du système concernée
+   (`Amorce-et-noyau.md`, `Systèmes-de-fichiers.md`, `Commandes.md`...), et le
+   sommaire en tête de cette page ; `IMAGE/LISEZMOI.TXT` : un paragraphe (ASCII,
+   sans accents). `README.md` ne reçoit plus de section par programme.
 6. Essai dans QEMU, captures, commit et push ; BUILD complet ; commit des ISO.
 7. Si le changement touche l'architecture (noyau, DLL, fichiers, chargeurs...),
    mettre à jour les schémas de `APPS/ARCHITEC.PAS` (voir section 10).
 
 ## 8. Documentation : toujours ajouter, ne jamais remplacer
 
-- `README.md`, `IMAGE/LISEZMOI.TXT`, `KERNEL/BUILD.sh`, `KERNEL/BUILD.BAT` se
+- La documentation complète est le **wiki** (`WIKI/`), publié par
+  `.github/workflows/publish-wiki.yml` dans l'onglet Wiki de GitHub quand
+  `main` change. On ne modifie pas les pages directement dans le wiki de
+  GitHub : elles seraient écrasées à la publication suivante.
+  `README.md` reste court (GitHub n'en affiche qu'une partie quand il est trop
+  gros) : présentation, une dizaine de captures clefs, essai, installation,
+  construction et liens vers le wiki.
+- `WIKI/*.md`, `IMAGE/LISEZMOI.TXT`, `KERNEL/BUILD.sh`, `KERNEL/BUILD.BAT` se
   mettent à jour **en ajoutant** (nouvelle ligne, nouveau paragraphe, nouvelle
   section). On ne supprime pas et on ne réécrit pas les sections existantes ;
   on corrige seulement ce qui est devenu faux (ex. un nom qui a changé).
-- README : HTML dans le Markdown (`<h3>`, `<ul>`, `<table>`,
-  `<img width="640" height="480" alt="..." src="IMAGE/NOM.png" />`), accents en
-  UTF-8. `LISEZMOI.TXT` : ASCII sans accents, titres soulignés de `-`.
+- Pages du wiki : HTML dans le Markdown (`<ul>`, `<table>`, `<img ...>`),
+  accents en UTF-8, titres de section en Markdown (`## Titre`, précédé et suivi
+  d'une ligne vide). Le wiki est un dépôt à part : les images s'écrivent avec
+  leur adresse absolue
+  (`<img width="640" height="480" alt="..." src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NOM.png" />`),
+  les liens vers une autre page sans `.md` (`[Commandes](Commandes)`,
+  `[Jeux](Programmes-Jeux#ancre)`), les liens vers un fichier du dépôt en
+  `https://github.com/gladir/OS2-0/blob/main/...`. Le nom du fichier donne le
+  titre de la page (tirets = espaces). Une nouvelle page s'ajoute aussi à
+  `_Sidebar.md` et au sommaire de `Home.md`. README : HTML dans le Markdown,
+  images en `src="IMAGE/NOM.png"`. `LISEZMOI.TXT` : ASCII sans accents, titres soulignés de `-`.
 - Les captures sont de **vraies captures d'OS2-Zero dans QEMU** (moniteur QEMU,
   `screendump`, 640 × 480 de préférence), rangées dans `IMAGE/` en majuscules.
   Quand un nom visible change, les captures qui le montrent sont refaites.

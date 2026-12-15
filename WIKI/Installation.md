@@ -1,0 +1,56 @@
+OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/BUILD.sh` (voir [Construction](Construction)) : **IMAGE/OS2CD.ISO** démarre le système en direct, sans rien écrire sur le disque ; **IMAGE/OS2INST.ISO** lance le programme d'installation graphique, qui installe OS2-Zero sur une partition HPFS, NTFS ou FAT32 d'un disque dur. Il démarre dans QEMU, VirtualBox (y compris au-dessus de Hyper-V), VMware ou sur un PC réel ; il peut aussi être écrit sur une clé USB.
+
+**Sur cette page :**
+
+- [Essayer OS2-0](#essayer-os2-0)
+- [Installation sur un disque dur (INSTALL.PAS, CD-ROM IMAGE/OS2INST.ISO)](#installation-sur-un-disque-dur-installpas-cd-rom-imageos2instiso)
+
+## Essayer OS2-0
+
+
+Construire les images (Free Pascal) puis démarrer le CD-ROM dans QEMU :
+
+<pre>KERNEL/BUILD.sh
+qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d</pre>
+
+Installer sur un disque dur, puis démarrer depuis le disque :
+
+<pre>qemu-img create -f raw disque.img 300M
+qemu-system-i386 -m 64 -cdrom IMAGE/OS2INST.ISO -hda disque.img -boot d
+qemu-system-i386 -m 64 -hda disque.img</pre>
+
+Sous Windows, <code>KERNEL\BUILD.BAT</code> fait la même construction. Un résumé en texte de cette documentation, <a href="https://github.com/gladir/OS2-0/blob/main/IMAGE/LISEZMOI.TXT">IMAGE/LISEZMOI.TXT</a>, est copié sur le CD-ROM.
+
+Les conventions du projet (langue, un programme par fichier Pascal, OS2PC, intégration au bureau et à l'installation, documentation toujours complétée, essais dans QEMU) sont décrites dans <a href="https://github.com/gladir/OS2-0/blob/main/CLAUDE.md">CLAUDE.md</a>, à lire avant de contribuer.
+
+## Installation sur un disque dur (INSTALL.PAS, CD-ROM IMAGE/OS2INST.ISO)
+
+
+Le fichier <b>INSTALL.PAS</b> est le programme OS/2 <b>INSTALL.EXE</b>, le programme d'installation graphique d'OS/2-0, à l'apparence de l'installation d'OS/2 Warp 3 (fenêtres de Presentation Manager sur fond turquoise). Le nouveau CD-ROM <b>IMAGE/OS2INST.ISO</b> contient les mêmes fichiers que <b>IMAGE/OS2CD.ISO</b>, avec le CONFIG.SYS de <b>IMAGE/INSTALL</b> (<code>PROTSHELL=C:\INSTALL.EXE</code>) : il démarre directement dans l'installation. Une fois OS/2-0 installé, l'ordinateur démarre du disque dur, sans CD-ROM, et la partition HPFS devient l'unité C:.
+
+<img width="640" height="480" alt="OS/2-0 : installation, page Bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_BIENVENUE.png" />
+<img width="640" height="480" alt="OS/2-0 : installation, page Configuration du système (avec le choix de la langue)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_CONFIG.png" />
+
+<b>Fichiers oubliés (corrigé)</b> : INSTALL.EXE ne retenait que les 200 premiers fichiers de la racine du CD-ROM, qui en compte maintenant plus de 230 ; les derniers dans l'ordre alphabétique (WEBDEV.EXE, <b>WEBSRV.EXE</b>, WGET.EXE, WORDIUM.EXE, XCOPY.EXE, XIANGQI.EXE, YATHZEE.EXE…) n'étaient pas copiés, sans message (UniPascal Administration disait alors « Serveur Web introuvable (WEBSRV.EXE) »). La liste en garde maintenant 1 024 ; l'essai de régression vérifie ces fichiers sur le disque installé.
+
+<table>
+	<tr><th>Étape</th><th>Rôle</th></tr>
+	<tr><td>Bienvenue</td><td>Installation facile (premier disque dur : partition HPFS existante, ou tout l'espace libre ; choix par défaut) ou avancée ; Quitter redémarre l'ordinateur.</td></tr>
+	<tr><td>Configuration du système</td><td>Le tableau de bord de Warp 3 : pays, clavier, <b>langue</b> (nouveau, français par défaut), souris, ports série, affichage principal (VGA 640 x 480 ou un mode VESA : <code>SET PMRESOLUTION=</code>), affichage secondaire, gestion de l'alimentation, PCMCIA, CD-ROM, imprimante, multimédia, SCSI. Un clic sur l'icône (ou le titre) d'un choix ouvre la liste de ses valeurs ; les champs à flèches changent de valeur. L'assistant change aussitôt de langue (français, anglais, allemand, espagnol, italien, albanais ; le portugais, le suédois, le danois et le japonais sont affichés en anglais), le pays et le clavier suivent.</td></tr>
+	<tr><td>Partitionnement du disque dur</td><td>Comme FDISK : disques IDE (modèle, taille), partitions principales et espaces libres ; création d'une partition HPFS (07h) dont on donne la taille en Mo (alignée sur 1 Mo, après les 4 premiers Mo du disque), suppression (après confirmation), choix de la partition. La table est écrite au secteur 0 du disque.</td></tr>
+	<tr><td>Formatage</td><td><b>HPFS</b> (choix par défaut, le système de fichiers d'OS/2, par HPFS.IFS : FS_FSCTL 8000h) ou <b>NTFS</b> (par NTFS.IFS : KrnDiskCtl 11 ; les fichiers se partagent alors facilement avec Windows et Linux) ou <b>FAT32</b> (par FAT32.IFS : KrnDiskCtl 11 ; partition de type 0Ch, lisible par DOS, Windows et Linux ; <code>INSTALL /FAT32</code> ou <code>SET INSTALL_FS=FAT32</code>), avec le nom du volume ; « Ne pas formater » garde les fichiers d'une partition HPFS, NTFS ou FAT32 existante (réinstallation). <code>SET INSTALL_FS=NTFS</code> dans le CONFIG.SYS du CD-ROM d'installation fait de NTFS le choix initial (et le choix de l'installation facile).</td></tr>
+	<tr><td>Composants</td><td>Système de base et Presentation Manager (obligatoire), bureau et LaunchPad (sinon <code>PROTSHELL=C:\CMD.EXE</code>), utilitaires, programmes d'essai TEST*.EXE, disque virtuel de 4 Mo (les applications, dont celles des dossiers Science et Productivité, sont toujours installées), jeux (Solitaire - Klondike, Échecs, Mahjongg, Sudoku, Othello, TileMan, Hex 2048, Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale, Puissance 4, Soko-Ban, Baccarat, Tours de Hanoï, Baby, 421, Mille-pattes, Astéroïde, Badugi, Tic-Tac-Toe, Baseball, Excavateur, Machine à boule, Barbu, Casse-Brique, Bataille, Invasion de l'espace, FreeCell, Commandement des missiles, L25, Bubble Shooter, BlackJack, Blox, Golf, Grenouille, Bonhomme pendu, Lights, Alunissage, Boston, Cannonball, Bingo, Craps, Roulette, Xiangqi, Le Plombier, Tic-Tac-Toe 3D, Patience, Soccer, Loto 7/47, Anagramme, Aviation de 1942, Keno, Coureur de filons, Casse-tête de flèches, Les bulles du marsien) et loisirs (Astromancie, Onirologie et son récit d'exemple REVE.TXT), multimédia (Audio numérique, Lecteur MP3 et son morceau d'exemple, Notator for OS2-Zero et ses exemples, MDM.DLL, Manette de jeu, pilotes des cartes son, sons), réseau TCP/IP (TCPIP32.DLL, E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, IFCONFIG, IPCONFIG, PING, HOST, WGET, CURL, Outlink) ; espace nécessaire et espace disponible.</td></tr>
+	<tr><td>Transfert des fichiers</td><td>Barre de progression aux logos OS/2, fichier courant ; copie des fichiers du CD-ROM, création de C:\DESKTOP et C:\AIDE, CONFIG.SYS du disque dur (<code>IFS=C:\HPFS.IFS /CACHE:64 /AUTOCHECK:C</code>, <code>SET LANGUAGE=</code>, <code>COUNTRY=</code>, <code>DEVINFO=KBD,...</code>, <code>SET PMRESOLUTION=</code>...), zone d'amorçage et secteur d'amorce principal.</td></tr>
+	<tr><td>Fin</td><td>Retirer le CD-ROM puis Redémarrer (les tampons des volumes sont vidés, puis remise à zéro par le contrôleur du clavier).</td></tr>
+</table>
+
+<img width="640" height="480" alt="OS/2-0 : installation, partitionnement du disque dur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_DISQUE.png" />
+<img width="640" height="480" alt="OS/2-0 : installation, transfert des fichiers" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_COPIE.png" />
+
+Démarrage du disque dur : le secteur d'amorce principal (<b>KERNEL/HDBOOT.ASM</b>, assemblé une fois et recopié dans le tableau MbrCode de INSTALL.PAS) cherche la partition active, lit le répertoire de la <b>zone d'amorçage</b> (secteur 1 du disque : <code>OS20BOOT</code>, puis des entrées nom, LBA, taille) et charge OS2LDR en 2000:0000 ; la zone d'amorçage (secteurs 1 à 8191, avant la première partition) contient OS2LDR, OS2KRNL et HPFS.IFS. OS2LDR lit alors des secteurs de 512 octets au lieu de 2048, charge le noyau et recopie HPFS.IFS en 00600000h ; le bloc d'information d'amorçage reçoit <code>'HD'</code> (+34h), le début de la partition active (+38h) et l'adresse de HPFS.IFS (+40h). Le noyau charge ce pilote depuis la mémoire, monte la partition active en <b>C:</b> (HPFS), puis lit C:\CONFIG.SYS et les DLL sur le disque ; le lecteur de CD-ROM n'est plus nécessaire. Nouvelle API du noyau <b>KrnDiskCtl</b> (disques IDE : description, lecture et écriture de secteurs, formatage et montage d'une partition, démontage, vidage des tampons, redémarrage) et <b>SetEnvironmentVariableA</b> (environnement du système).
+
+<pre>qemu-img create -f raw disque.img 300M
+qemu-system-i386 -m 64 -cdrom IMAGE/OS2INST.ISO -hda disque.img -boot d
+qemu-system-i386 -m 64 -hda disque.img</pre>
+
+<b>Formatage des disques de plus de 256 Mo (corrigé)</b> : sur un disque de 300 Mo ou plus, l'installation s'arrêtait sur « Le formatage a échoué (erreur 31) » ; le noyau écrivait dans son journal « SYS1719: formatage de E: impossible (erreur 29) ». La cause n'était pas une limite de taille de HPFS.IFS : après chaque écriture, le pilote IDE du noyau envoie au disque la commande <b>CACHE FLUSH</b> (E7h). Il attendait la fin de ce vidage pendant au plus un million de lectures du registre d'état, une durée qui n'était pas mesurée. Un vidage peut durer plusieurs secondes (jusqu'à 30 s selon la norme ATA ; dans QEMU, c'est un <code>fsync</code> du fichier image). L'écriture était alors comptée comme ratée (erreur 29, « write fault »). Le formatage écrit la bitmap de chaque bande de 8 Mo : plus le disque est gros, plus il y a de vidages et plus l'échec devient probable (ici, la bitmap de la bande 7). Le noyau attend maintenant à la minuterie (<code>HdWaitMs</code> : 5 s pour la fin de l'écriture, 30 s pour le vidage) ; le pilote AHCI a la même garde de 30 s pour ses commandes. Essai : installation complète (<code>INSTALL /AUTO</code>) sur un disque de 400 Mo dans QEMU, puis démarrage du disque.
