@@ -146,6 +146,10 @@ Function KGetCurrentProcessId : LongInt; External 'DOSCALLS' Name 'GetCurrentPro
 Function KGetEnvironmentStrings : LongInt; External 'DOSCALLS' Name 'GetEnvironmentStringsA';
 Function KSetEnvironmentVariable(N, V : LongInt) : LongInt; External 'DOSCALLS' Name 'SetEnvironmentVariableA';
 Function KTaskCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
+Function KFindFirst(PName, PData : LongInt) : LongInt; External 'DOSCALLS' Name 'FindFirstFileA';
+Function KFindNext(H, PData : LongInt) : LongInt; External 'DOSCALLS' Name 'FindNextFileA';
+Function KFindClose(H : LongInt) : LongInt; External 'DOSCALLS' Name 'FindClose';
+Function KFtToDos(Ft, PDate, PTime : LongInt) : LongInt; External 'DOSCALLS' Name 'FileTimeToDosDateTime';
 Function HeapAlloc(Heap, Flags, Size : LongInt) : LongInt; External 'DOSCALLS' Name 'HeapAlloc';
 Function HeapFree(Heap, Flags, A : LongInt) : LongInt; External 'DOSCALLS' Name 'HeapFree';
 Function VioGetMode(P, H : LongInt) : LongInt; External 'VIOCALLS';
@@ -185,9 +189,6 @@ Var
   { dernier octet ecrit sur chaque descripteur (CR avant LF) }
   LastWr : Array[0..MAXFD - 1] Of Byte;
   MemZ : PBytes;                            { adresse 0 : Mem[0:x] de Linux-0 }
-  { recherche de fichiers (SysOpenDir) }
-  DirRec : Array[0..7] Of SearchRec;
-  DirUsed, DirFirst : Array[0..7] Of Boolean;
 
 Function PeekB(A : LongInt) : LongInt;
 Begin
@@ -268,7 +269,6 @@ Begin
   For K := 0 To 31 Do TmpH[K] := -1;
   For K := 0 To 31 Do KeepH[K] := -1;
   For K := 0 To MAXFD - 1 Do LastWr[K] := 0;
-  For K := 0 To 7 Do DirUsed[K] := False;
 End;
 
 Function FdFree(Min : LongInt) : LongInt;
@@ -744,47 +744,106 @@ Begin
 End;
 
 { lecture d'un dossier : FindFirst / FindNext }
-Function SysOpenDir(Const D : String) : LongInt;
-Var K : LongInt; P : String;
+{ Lecture de repertoires : recherches du noyau (FindFirstFileA,
+  FindNextFileA, FindClose de DOSCALLS), une par handle, 16 a la fois ;
+  au contraire de FindFirst/FindNext de l'unite Dos (une seule recherche
+  a la fois dans le runtime d'OS2PC), elles peuvent etre imbriquees
+  (ls -R, du, tree, jokers de plusieurs niveaux).
+    LxDirOpen(Motif) : 'C:\OS2\*.*', 'C:/SRC/*.PAS'... ; -1 si rien
+    LxDirNext(D, E) : entree suivante (E.Name, E.Attr, E.Size, E.Time =
+                      date et heure DOS compactees, comme SearchRec.Time)
+    LxDirClose(D) }
+Type
+  TLxDirEnt = Record
+    Name : String;
+    Attr, Size, Time : LongInt;
+  End;
+
+Var
+  LxDH : Array[0..15] Of LongInt;          { handle du noyau ; 0 : libre }
+  LxDFirst : Array[0..15] Of Boolean;
+  LxDDepth : Array[0..15] Of LongInt;      { profondeur de LxExec a l'ouverture }
+  LxDData : Array[0..15, 0..319] Of Byte;
+  LxDepth : LongInt;
+
+Function LxDirOpen(Const Pattern : String) : LongInt;
+Var K, H : LongInt; Z : Array[0..299] Of Char; P : String;
 Begin
-  SysOpenDir := -1;
-  For K := 0 To 7 Do
-    If Not DirUsed[K] Then
+  LxDirOpen := -1;
+  P := OsName(Pattern);
+  For K := 0 To 15 Do
+    If LxDH[K] = 0 Then
     Begin
-      P := D;
-      If (P <> '') And (P[Length(P)] <> '/') And (P[Length(P)] <> '\') And
-         (P[Length(P)] <> ':') Then P := P + '\';
-      FindFirst(P + '*.*', AnyFile, DirRec[K]);
-      DirUsed[K] := True;
-      DirFirst[K] := DosError = 0;
-      SysOpenDir := K;
+      If Length(P) > 290 Then Exit;
+      Move(P[1], Z[0], Length(P));
+      Z[Length(P)] := #0;
+      H := KFindFirst(LongInt(@Z[0]), LongInt(@LxDData[K, 0]));
+      If H = -1 Then Exit;
+      LxDH[K] := H;
+      LxDFirst[K] := True;
+      LxDDepth[K] := LxDepth;
+      LxDirOpen := K;
       Exit;
     End;
 End;
 
+Function LxDirNext(D : LongInt; Var E : TLxDirEnt) : Boolean;
+Var K : LongInt; Dt, Tm : Word;
+Begin
+  LxDirNext := False;
+  E.Name := '';
+  If (D < 0) Or (D > 15) Or (LxDH[D] = 0) Then Exit;
+  If LxDFirst[D] Then LxDFirst[D] := False
+  Else If KFindNext(LxDH[D], LongInt(@LxDData[D, 0])) = 0 Then Exit;
+  K := 44;
+  While (K < 304) And (LxDData[D, K] <> 0) Do
+  Begin
+    E.Name := E.Name + Chr(LxDData[D, K]);
+    Inc(K);
+  End;
+  Move(LxDData[D, 0], E.Attr, 4);
+  Move(LxDData[D, 32], E.Size, 4);
+  Dt := 0; Tm := 0;
+  K := KFtToDos(LongInt(@LxDData[D, 20]), LongInt(@Dt), LongInt(@Tm));
+  E.Time := (LongInt(Dt) Shl 16) Or Tm;
+  LxDirNext := True;
+End;
+
+Procedure LxDirClose(D : LongInt);
+Var R : LongInt;
+Begin
+  If (D < 0) Or (D > 15) Or (LxDH[D] = 0) Then Exit;
+  R := KFindClose(LxDH[D]);
+  LxDH[D] := 0;
+End;
+
+Function SysOpenDir(Const D : String) : LongInt;
+Var P : String;
+Begin
+  P := D;
+  If (P <> '') And (P[Length(P)] <> '/') And (P[Length(P)] <> '\') And
+     (P[Length(P)] <> ':') Then P := P + '\';
+  SysOpenDir := LxDirOpen(P + '*.*');
+End;
+
 Function SysReadDir(D : LongInt; Var Name : String; Var Ino : LongInt) : Boolean;
+Var E : TLxDirEnt;
 Begin
   SysReadDir := False;
   Ino := 0;
-  If (D < 0) Or (D > 7) Or Not DirUsed[D] Then Exit;
   While True Do
   Begin
-    If Not DirFirst[D] Then
-    Begin
-      FindNext(DirRec[D]);
-      If DosError <> 0 Then Exit;
-    End;
-    DirFirst[D] := False;
-    If (DirRec[D].Attr And VolumeID) = 0 Then Break;
+    If Not LxDirNext(D, E) Then Exit;
+    If ((E.Attr And VolumeID) = 0) And (E.Name <> '.') And (E.Name <> '..') Then Break;
   End;
-  Name := DirRec[D].Name;
+  Name := E.Name;
   Ino := 1;
   SysReadDir := True;
 End;
 
 Procedure SysCloseDir(D : LongInt);
 Begin
-  If (D >= 0) And (D <= 7) Then DirUsed[D] := False;
+  LxDirClose(D);
 End;
 
 { secondes depuis le 1er janvier 1970 (heure locale) }
@@ -6661,6 +6720,377 @@ Begin
   FindAlias := -1;
 End;
 
+{ ---------- commandes Linux integrees (portees de LINUX-0) ---------- }
+
+{ Les commandes de Linux-0 (depot LINUX-0 : BANNER.PAS, CAT.PAS, LS.PAS...)
+  sont incluses dans BASH : ce sont des commandes internes, cherchees
+  apres les fonctions et les commandes internes de bash et avant les
+  programmes de PATH. Plusieurs ont le nom d'une commande d'OS/2 qui n'a
+  pas le meme sens (format, sort, find, more, date, tree, free...) : dans
+  BASH, "format" est la commande de Linux, et "FORMAT" (en majuscules,
+  comme tout nom qui n'est pas exactement celui d'une commande interne)
+  ou "FORMAT.COM" lance le programme d'OS/2. "enable -n nom" retire une
+  commande interne (le programme de PATH est alors lance), "enable nom"
+  la remet, "enable -a" les liste ; "help nom" la decrit.
+
+  Chaque commande portee est une procedure sans parametre Lx_NOM (le
+  programme de Linux-0 dont les declarations sont imbriquees dans la
+  procedure) inscrite par LxReg('nom', Lx_NOM, 'description'). Elle
+  n'utilise ni ParamStr/ParamCount, ni Halt, ni Write/WriteLn/ReadLn sur
+  l'entree et la sortie standard, mais :
+    LxParamCount, LxParamStr(I)      arguments (0 : nom de la commande)
+    LxHalt(Code)                     fin de la commande (exception rattrapee
+                                     par LxExec ; $? = Code)
+    LxW(S), LxWln(S), LxLn, LxWc(C)  sortie standard (descripteur 1 : ecran,
+    LxWBuf(Adr, N)                   fichier, tube...)
+    LxE(S), LxEln(S)                 sortie d'erreur (descripteur 2)
+    LxOpen(Nom) / LxCreate(Nom, Aj)  fichier en lecture / ecriture (- ou
+    LxClose(Fd)                      vide : entree standard, descripteur 0)
+    LxReadLn(Fd, S), LxRead(Fd, Adr, N), LxWriteFd(Fd, S), LxWriteBuf(...)
+    LxIStr(V, L), LxRStr(X, L, D), LxPadL/LxPadR(S, L)  mises en forme
+    LxPath(Nom)                      nom de fichier pour le noyau (/ -> \)
+    LxBreak                          Ctrl+C tape au clavier
+    LxDirOpen(Motif), LxDirNext(D, E), LxDirClose(D)   repertoires
+                                     (imbricables ; voir SysOpenDir)
+  Les fichiers ouverts par LxOpen/LxCreate et pas fermes le sont a la fin
+  de la commande. }
+
+{$MODESWITCH EXCEPTIONS}
+
+Const
+  MAXLX = 240;
+  LxHaltTag = 4711;
+
+Type
+  TLxProc = Procedure;
+
+Var
+  LxN : LongInt;
+  LxNames : Array[0..MAXLX - 1] Of String[15];
+  LxProcs : Array[0..MAXLX - 1] Of TLxProc;
+  LxDescr : Array[0..MAXLX - 1] Of PStr;
+  LxOff : Array[0..MAXLX - 1] Of Boolean;
+  LxCur : PArgs;
+  LxStatus : LongInt;
+  LxFds : Array[0..31] Of LongInt;
+  LxNFd : LongInt;
+  LxReady : Boolean;
+
+Procedure LxReg(Const N : String; P : TLxProc; Const D : String);
+Begin
+  If LxN >= MAXLX Then Exit;
+  LxNames[LxN] := N;
+  LxProcs[LxN] := P;
+  LxDescr[LxN] := MkStr(D);
+  LxOff[LxN] := False;
+  Inc(LxN);
+End;
+
+Function LxParamCount : LongInt;
+Begin
+  If LxCur = Nil Then LxParamCount := 0 Else LxParamCount := LxCur^.N - 1;
+End;
+
+Function LxParamStr(I : LongInt) : String;
+Begin
+  LxParamStr := '';
+  If LxCur = Nil Then Exit;
+  If (I >= 0) And (I < LxCur^.N) Then LxParamStr := LxCur^.It[I]^;
+End;
+
+Procedure LxHalt(Code : LongInt);
+Begin
+  LxStatus := Code And 255;
+  Raise LxHaltTag;
+End;
+
+Procedure LxW(Const S : String);
+Begin
+  If S <> '' Then SysPut(1, S);
+End;
+
+Procedure LxWln(Const S : String);
+Begin
+  If S <> '' Then SysPut(1, S);
+  SysPut(1, #10);
+End;
+
+Procedure LxLn;
+Begin
+  SysPut(1, #10);
+End;
+
+Procedure LxWc(C : Char);
+Var R : LongInt;
+Begin
+  R := FdWrite(1, LongInt(@C), 1);
+End;
+
+Procedure LxWBuf(A, N : LongInt);
+Var R : LongInt;
+Begin
+  If N > 0 Then R := FdWrite(1, A, N);
+End;
+
+Procedure LxE(Const S : String);
+Begin
+  If S <> '' Then SysPut(2, S);
+End;
+
+Procedure LxEln(Const S : String);
+Begin
+  If S <> '' Then SysPut(2, S);
+  SysPut(2, #10);
+End;
+
+Function LxIStr(V, L : LongInt) : String;
+Var S : String;
+Begin
+  Str(V, S);
+  While Length(S) < L Do S := ' ' + S;
+  LxIStr := S;
+End;
+
+Function LxRStr(X : Real; L, D : LongInt) : String;
+Var S : String;
+Begin
+  If D < 0 Then Str(X, S) Else Str(X:0:D, S);
+  While Length(S) < L Do S := ' ' + S;
+  LxRStr := S;
+End;
+
+Function LxPadL(Const S : String; L : LongInt) : String;
+Var T : String;
+Begin
+  T := S;
+  While Length(T) < L Do T := ' ' + T;
+  LxPadL := T;
+End;
+
+Function LxPadR(Const S : String; L : LongInt) : String;
+Var T : String;
+Begin
+  T := S;
+  While Length(T) < L Do T := T + ' ';
+  LxPadR := T;
+End;
+
+Function LxPath(Const S : String) : String;
+Begin
+  LxPath := OsName(S);
+End;
+
+Procedure LxTrack(Fd : LongInt);
+Begin
+  If (Fd > 2) And (LxNFd < 32) Then
+  Begin
+    LxFds[LxNFd] := Fd;
+    Inc(LxNFd);
+  End;
+End;
+
+{ fichier en lecture ; '' ou '-' : entree standard (0) ; -1 si erreur }
+Function LxOpen(Const Name : String) : LongInt;
+Var Fd : LongInt;
+Begin
+  If (Name = '') Or (Name = '-') Then
+  Begin
+    LxOpen := 0;
+    Exit;
+  End;
+  Fd := SysOpen(Name, O_RDONLY, 0);
+  LxTrack(Fd);
+  LxOpen := Fd;
+End;
+
+{ fichier en ecriture (cree ou vide ; Aj : ajout a la fin) ; '-' : 1 }
+Function LxCreate(Const Name : String; Aj : Boolean) : LongInt;
+Var Fd : LongInt;
+Begin
+  If (Name = '') Or (Name = '-') Then
+  Begin
+    LxCreate := 1;
+    Exit;
+  End;
+  If Aj Then Fd := SysOpen(Name, O_WRONLY Or O_CREAT Or O_APPEND, 420)
+  Else Fd := SysOpen(Name, O_WRONLY Or O_CREAT Or O_TRUNC, 420);
+  LxTrack(Fd);
+  LxCreate := Fd;
+End;
+
+Procedure LxClose(Fd : LongInt);
+Var K, R : LongInt;
+Begin
+  If Fd <= 2 Then Exit;
+  For K := 0 To LxNFd - 1 Do
+    If LxFds[K] = Fd Then LxFds[K] := -1;
+  R := SysClose(Fd);
+End;
+
+Function LxReadLn(Fd : LongInt; Var S : String) : Boolean;
+Begin
+  LxReadLn := SysReadLine(Fd, S);
+End;
+
+Function LxRead(Fd, Buf, N : LongInt) : LongInt;
+Begin
+  LxRead := FdRead(Fd, Buf, N);
+End;
+
+Procedure LxWriteFd(Fd : LongInt; Const S : String);
+Begin
+  If S <> '' Then SysPut(Fd, S);
+End;
+
+Procedure LxWriteBuf(Fd, Buf, N : LongInt);
+Var R : LongInt;
+Begin
+  If N > 0 Then R := FdWrite(Fd, Buf, N);
+End;
+
+{ Ctrl+C (ou Echap) tape pendant une commande longue }
+Function LxBreak : Boolean;
+Var C : Char;
+Begin
+  LxBreak := False;
+  If Not SysIsATty(0) Then Exit;
+  If KeyPressed Then
+  Begin
+    C := ReadKey;
+    If C = #0 Then C := ReadKey
+    Else If C = #3 Then LxBreak := True;
+  End;
+End;
+
+Procedure LxRegisterAll; Forward;
+
+Function LxFind(Const N : String) : LongInt;
+Var I : LongInt;
+Begin
+  If Not LxReady Then
+  Begin
+    LxReady := True;
+    LxN := 0;
+    LxRegisterAll;
+  End;
+  For I := 0 To LxN - 1 Do
+    If LxNames[I] = N Then
+    Begin
+      LxFind := I;
+      Exit;
+    End;
+  LxFind := -1;
+End;
+
+{ commande Linux active (pas retiree par enable -n) }
+Function LxId(Const N : String) : LongInt;
+Var I : LongInt;
+Begin
+  I := LxFind(N);
+  If (I >= 0) And LxOff[I] Then I := -1;
+  LxId := I;
+End;
+
+Function LxExec(I : LongInt; Var A : TArgs) : LongInt;
+Var SvCur : PArgs; SvFd, K, R : LongInt;
+Begin
+  SvCur := LxCur;
+  SvFd := LxNFd;
+  LxCur := @A;
+  LxStatus := 0;
+  Inc(LxDepth);
+  Try
+    LxProcs[I]();
+  Except
+  End;
+  For K := 0 To 15 Do
+    If (LxDH[K] <> 0) And (LxDDepth[K] >= LxDepth) Then LxDirClose(K);
+  Dec(LxDepth);
+  For K := LxNFd - 1 DownTo SvFd Do
+    If LxFds[K] > 2 Then R := SysClose(LxFds[K]);
+  LxNFd := SvFd;
+  LxCur := SvCur;
+  LxExec := LxStatus;
+End;
+
+{$MODESWITCH EXCEPTIONS-}
+
+{ ===== commandes portees de LINUX-0 (une procedure Lx_NOM chacune) ===== }
+
+{ basename chemin [suffixe] : nom du fichier sans le repertoire }
+Procedure Lx_BASENAME;
+
+ Function GetBaseName(PathSpec:String):String;
+ Var
+  HoldIndex,ScanIndex:Integer;
+ Begin
+  HoldIndex:=1;
+  For ScanIndex:=1 To Length(PathSpec) do
+   If PathSpec[ScanIndex] in [':','/','\'] Then HoldIndex:=ScanIndex+1;
+  GetBaseName:=Copy(PathSpec,HoldIndex,Length(PathSpec)-HoldIndex+1);
+ End;
+
+ Function RemoveSuffixe(PathSpec,Suffixe:String):String;
+ Begin
+  If (Suffixe<>'') And (Suffixe<>PathSpec) And
+     (Copy(PathSpec,Length(PathSpec)-Length(Suffixe)+1,Length(Suffixe))=Suffixe) Then
+   RemoveSuffixe:=Copy(PathSpec,1,Length(PathSpec)-Length(Suffixe))
+  Else
+   RemoveSuffixe:=PathSpec;
+ End;
+
+Var
+ Path:String;
+Begin
+ If (LxParamStr(1)='--help') Or (LxParamStr(1)='-h') Or (LxParamStr(1)='/?') Then
+ Begin
+  LxWln('BASENAME : Cette commande permet de retourner le nom du fichier seulement.');
+  LxLn;
+  LxWln('Syntaxe : basename chemin [suffixe]');
+  Exit;
+ End;
+ If LxParamCount=0 Then
+ Begin
+  LxEln('basename: param'#138'tre requis');
+  LxHalt(1);
+ End;
+ Path:=GetBaseName(LxParamStr(1));
+ If LxParamCount>=2 Then Path:=RemoveSuffixe(Path,LxParamStr(2));
+ LxWln(Path);
+End;
+
+{ yes [texte] : repete le texte (y) ; s'arrete par Ctrl+C ou, quand la
+  sortie n'est pas l'ecran (tube, fichier), apres 10000 lignes, car les
+  etages d'un tube ne s'executent pas en meme temps dans OS2-Zero }
+Procedure Lx_YES;
+Var S : String; I, N : LongInt;
+Begin
+ S := '';
+ For I := 1 To LxParamCount Do
+ Begin
+  If I > 1 Then S := S + ' ';
+  S := S + LxParamStr(I);
+ End;
+ If S = '' Then S := 'y';
+ N := 0;
+ While True Do
+ Begin
+  LxWln(S);
+  Inc(N);
+  If (N And 63) = 0 Then
+   If LxBreak Then LxHalt(130);
+  If (N >= 10000) And Not SysIsATty(1) Then Exit;
+ End;
+End;
+
+{ ===== fin des commandes portees ===== }
+
+Procedure LxRegisterAll;
+Begin
+  LxReg('basename', Lx_BASENAME, 'nom du fichier sans le r'#130'pertoire (ni le suffixe)');
+  LxReg('yes', Lx_YES, 'r'#130'p'#130'ter une ligne (y) jusqu''a Ctrl+C');
+End;
+
 Const
   NBUILTIN = 60;
   BuiltinNames : Array[1..NBUILTIN] Of String[10] = (
@@ -7600,6 +8030,27 @@ Begin
     If (Id = 13) And (A.N = 1) Then Sv.N := 0;
     RestoreRedirs(@Sv);
     If Not Special Then UndoAssign(Old);
+    ArgsFree(A);
+    ExecSimple := St;
+    Exit;
+  End;
+  { commande Linux integree (portee de LINUX-0) }
+  Id := LxId(A.It[0]^);
+  If Id >= 0 Then
+  Begin
+    DoAssign(N, Old, True);
+    If N^.Redirs <> Nil Then
+      If Not ApplyRedirs(N^.Redirs, @Sv) Then
+      Begin
+        RestoreRedirs(@Sv);
+        UndoAssign(Old);
+        ArgsFree(A);
+        ExecSimple := 1;
+        Exit;
+      End;
+    St := LxExec(Id, A);
+    RestoreRedirs(@Sv);
+    UndoAssign(Old);
     ArgsFree(A);
     ExecSimple := St;
     Exit;
@@ -9509,7 +9960,7 @@ Begin
     If Verbose Then Say1(N + ' ' + Msg(mIsFunc)) Else Say1(N);
     Exit;
   End;
-  If BuiltinId(N) > 0 Then
+  If (BuiltinId(N) > 0) Or (LxId(N) >= 0) Then
   Begin
     If Verbose Then Say1(N + ' ' + Msg(mIsBuiltin)) Else Say1(N);
     Exit;
@@ -10987,6 +11438,7 @@ Begin
   For Id := I To A.N - 1 Do ArgsAdd(A2, A.It[Id]^);
   Id := BuiltinId(A2.It[0]^);
   If Id > 0 Then BiCommand := RunBuiltin(Id, A2, InPipe)
+  Else If LxId(A2.It[0]^) >= 0 Then BiCommand := LxExec(LxId(A2.It[0]^), A2)
   Else
   Begin
     { programme externe }
@@ -11001,6 +11453,14 @@ Begin
   BiBuiltin := 0;
   If A.N < 2 Then Exit;
   Id := BuiltinId(A.It[1]^);
+  If (Id = 0) And (LxId(A.It[1]^) >= 0) Then
+  Begin
+    ArgsInit(A2);
+    For I := 1 To A.N - 1 Do ArgsAdd(A2, A.It[I]^);
+    BiBuiltin := LxExec(LxId(A.It[1]^), A2);
+    ArgsFree(A2);
+    Exit;
+  End;
   If Id = 0 Then
   Begin
     ShErr(A.It[1]^ + ': ' + Msg(mNotBuiltin));
@@ -11011,6 +11471,47 @@ Begin
   For I := 1 To A.N - 1 Do ArgsAdd(A2, A.It[I]^);
   BiBuiltin := RunBuiltin(Id, A2, InPipe);
   ArgsFree(A2);
+End;
+
+{ ----- enable : commandes Linux integrees -----
+  enable -n nom : retirer (le programme de PATH est lance a sa place) ;
+  enable nom : remettre ; enable [-a] : liste (-a : avec les retirees) }
+Function BiEnable(Var A : TArgs) : LongInt;
+Var I, K : LongInt; Dis, All : Boolean;
+Begin
+  BiEnable := 0;
+  If LxFind('') < 0 Then ;
+  Dis := False;
+  All := False;
+  I := 1;
+  While (I < A.N) And (Length(A.It[I]^) > 1) And (A.It[I]^[1] = '-') Do
+  Begin
+    If Pos('n', A.It[I]^) > 0 Then Dis := True;
+    If Pos('a', A.It[I]^) > 0 Then All := True;
+    Inc(I);
+  End;
+  If I >= A.N Then
+  Begin
+    For K := 1 To NBUILTIN Do Say1('enable ' + BuiltinNames[K]);
+    For K := 0 To LxN - 1 Do
+      If LxOff[K] Then
+      Begin
+        If All Or Dis Then Say1('enable -n ' + LxNames[K]);
+      End
+      Else If Not Dis Then Say1('enable ' + LxNames[K]);
+    Exit;
+  End;
+  While I < A.N Do
+  Begin
+    K := LxFind(A.It[I]^);
+    If K >= 0 Then LxOff[K] := Dis
+    Else If BuiltinId(A.It[I]^) = 0 Then
+    Begin
+      ShErr('enable: ' + A.It[I]^ + ' : ' + Msg(mNotBuiltin));
+      BiEnable := 1;
+    End;
+    Inc(I);
+  End;
 End;
 
 { ----- help ----- }
@@ -11057,6 +11558,13 @@ Begin
           Say1(BuiltinNames[I] + ' : ' + HelpSyn[I]);
           Any := True;
         End;
+      If LxFind('') < 0 Then ;
+      For I := 0 To LxN - 1 Do
+        If PatMatch(A.It[K]^, S, LxNames[I]) Then
+        Begin
+          Say1(LxNames[I] + ' : ' + LxDescr[I]^ + ' (commande Linux ; ' + LxNames[I] + ' --help)');
+          Any := True;
+        End;
     End;
     If Not Any Then
     Begin
@@ -11082,6 +11590,27 @@ Begin
     End;
   End;
   If S <> '' Then Say1(S);
+  If LxFind('') < 0 Then ;
+  If LxN > 0 Then
+  Begin
+    Say1('Commandes Linux int'#130'gr'#130'es (de Linux-0 ; help nom : r'#244'le, nom --help : aide) :');
+    S := '';
+    Col := 0;
+    For I := 0 To LxN - 1 Do
+      If Not LxOff[I] Then
+      Begin
+        S := S + LxNames[I];
+        Repeat S := S + ' ' Until Length(S) Mod 13 = 0;
+        Inc(Col);
+        If Col = 6 Then
+        Begin
+          Say1(S);
+          S := '';
+          Col := 0;
+        End;
+      End;
+    If S <> '' Then Say1(S);
+  End;
   Say1('Programmes : cherch'#130's dans le r'#130'pertoire courant puis PATH (.EXE .COM');
   Say1('.CMD .BAT .SH) ; DIR, COPY, TYPE... passent par CMD.EXE.');
 End;
@@ -11177,7 +11706,8 @@ Begin
     50 : RunBuiltin := BiPushd(A, 1);
     51 : RunBuiltin := BiPushd(A, 2);
     52 : RunBuiltin := BiPushd(A, 3);
-    53, 54, 55, 56, 57, 58, 59 : RunBuiltin := 0;
+    55 : RunBuiltin := BiEnable(A);
+    53, 54, 56, 57, 58, 59 : RunBuiltin := 0;
     60 : RunBuiltin := BiHelp(A);
   End;
 End;
@@ -11460,6 +11990,10 @@ Begin
   For I := 1 To NBUILTIN Do
     If Copy(BuiltinNames[I], 1, Length(Word)) = Word Then
       ArgsAdd(A, BuiltinNames[I]);
+  If LxFind('') < 0 Then ;
+  For I := 0 To LxN - 1 Do
+    If (Not LxOff[I]) And (Copy(LxNames[I], 1, Length(Word)) = Word) Then
+      ArgsAdd(A, LxNames[I]);
   For I := 0 To MAXFUNCS - 1 Do
     If Funcs[I].Used And (Copy(Funcs[I].Name, 1, Length(Word)) = Word) Then
       ArgsAdd(A, Funcs[I].Name);
