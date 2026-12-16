@@ -2709,9 +2709,34 @@ Begin
   If WasShown Then InvalScreen(X1, Y1, X2, Y2);
 End;
 
+{ La fenetre active a disparu (detruite ou cachee) : l'activation passe a
+  son proprietaire s'il est encore affiche (fenetre principale sous une
+  boite de dialogue), sinon a la premiere fenetre affichee de premier
+  niveau. Activate envoie WM_ACTIVATE (barre de titre redessinee en bleu) ;
+  si plus rien n'a le focus, la fenetre activee le reprend (sa zone client
+  ou le controle qui l'avait). Sans cela, une boite cachee par
+  WinShowWindow(FALSE) restait la fenetre active : le titre de la fenetre
+  principale restait gris et le clavier n'allait plus nulle part. }
+Procedure ActivateNext(OwnH : LongInt);
+Var I : LongInt;
+Begin
+  I := WIdx(OwnH);
+  If I > 1 Then I := TopFrame(I);
+  If (I < 2) Or (WUse[I] = 0) Or (WPar[I] <> 0) Or (I = ActiveWin) Or Not Shown(I) Then
+  Begin
+    I := ChildTop(0);
+    While (I > 1) And ((I = ActiveWin) Or Not Shown(I)) Do I := SibNext(I, True);
+  End;
+  If I > 1 Then
+  Begin
+    If (FocusWin < 2) Or (WUse[FocusWin] = 0) Then Dummy := WinSetActiveWindow(0, HwOf(I))
+    Else Activate(I);
+  End;
+End;
+
 { WinDestroyWindow(hwnd) : BOOL }
 Function WinDestroyWindow(H : LongInt) : LongInt;
-Var I : LongInt;
+Var I, Own : LongInt;
 Begin
   I := WChk(H);
   If I < 2 Then
@@ -2725,22 +2750,17 @@ Begin
     WinDestroyWindow := 0;
     Exit;
   End;
+  Own := WOwner[I];
   DestroyIdx(I);
   If (ActiveWin = 0) Or (WUse[ActiveWin] = 0) Then
   Begin
-    { la fenetre active detruite : la premiere fenetre affichee de
-      premier niveau est activee (WM_ACTIVATE, barre de titre) et, si
-      plus rien n'a le focus, elle le reprend (sa zone client ou le
-      controle qui l'avait) : apres la fermeture d'une fenetre OS/2, le
-      dossier du bureau qui etait dessous obeit de nouveau au clavier }
+    { la fenetre active detruite : son proprietaire, sinon la premiere
+      fenetre affichee de premier niveau, est activee (WM_ACTIVATE, barre
+      de titre) et, si plus rien n'a le focus, elle le reprend : apres la
+      fermeture d'une fenetre OS/2, le dossier du bureau qui etait dessous
+      obeit de nouveau au clavier }
     ActiveWin := 0;
-    I := ChildTop(0);
-    While (I > 1) And Not Shown(I) Do I := SibNext(I, True);
-    If I > 1 Then
-    Begin
-      If (FocusWin < 2) Or (WUse[FocusWin] = 0) Then Dummy := WinSetActiveWindow(0, HwOf(I))
-      Else Activate(I);
-    End;
+    ActivateNext(Own);
   End;
   WinDestroyWindow := 1;
 End;
@@ -2861,6 +2881,9 @@ Begin
     Changed := True;
     Dummy := SendM(H, WM_SHOW, 0, 0);
     If (FocusWin = I) Or ((FocusWin > 1) And IsChildOf(FocusWin, I)) Then FocusTo(0);
+    { fenetre active cachee (boite de dialogue fermee par
+      WinShowWindow(FALSE)) : l'activation passe a son proprietaire }
+    If (ActiveWin = I) And (WPar[I] = 0) Then ActivateNext(WOwner[I]);
   End;
   If Changed And ((Fl And SWP_NOREDRAW) = 0) Then
   Begin
