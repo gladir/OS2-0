@@ -318,6 +318,10 @@ Var
   { --- presse-papiers --- }
   ClFmt, ClData, ClInfo : Array[0..MaxClip - 1] Of LongInt;
   ClOpen, ClOwner, ClViewer, ClSysViewer : LongInt;
+  { presse-papiers partage de VirtualBox : ClToHost 1 = le texte de PM a
+    change (a annoncer a l'hote) ; ClFromHost 1 = texte venu de l'hote en
+    cours de pose (pas renvoye) }
+  ClToHost, ClFromHost : LongInt;
   { --- enumerations, bibliotheques --- }
   EnUse, EnList, EnCount, EnPos : Array[0..MaxEnum - 1] Of LongInt;
   { --- valeurs et couleurs du systeme --- }
@@ -6807,6 +6811,9 @@ End;
   verifie toutes les 300 ms par la session de PM ; l'ecran passe a la
   taille demandee (adaptateur VBE DISPI) et les fenetres en sont
   averties (WM_SYSVALUECHANGED, SV_CXSCREEN) }
+Procedure VBoxClipSync; Forward;
+Function VBoxSimWanted : Boolean; Forward;
+
 Procedure VBoxCheck;
 Var H, F, W, Hh, B, K : LongInt;
 Begin
@@ -6820,6 +6827,8 @@ Begin
     { VirtualBox (VBOXGST.DLL) ou VMware (VMWTOOLS.DLL) }
     If VmmDevOnPci Then PutZ(LongInt(@VbxName), 'VBOXGST')
     Else If VmwareBdoor Then PutZ(LongInt(@VbxName), 'VMWTOOLS')
+    { essai du presse-papiers partage sans VirtualBox (SET VBOXSIM=COM2) }
+    Else If VBoxSimWanted Then PutZ(LongInt(@VbxName), 'VBOXGST')
     Else Exit;
     H := 0; F := 0;
     If DcLoadModule(LongInt(@VbxErr), 64, LongInt(@VbxName), LongInt(@H)) = 0 Then
@@ -6835,6 +6844,8 @@ Begin
         Dummy := WinBroadcastMsg(HWND_DESKTOP, WM_SYSVALUECHANGED, 20, 21, 0);
   End;
   If VbxFn = -1 Then Exit;
+  { presse-papiers partage (VBOXGST.DLL, commandes 6 et 7) }
+  VBoxClipSync;
   VbxPk[0] := 3;
   If CallVb(VbxFn, LongInt(@VbxPk)) = 0 Then Exit;
   W := VbxPk[1] And Not 7; Hh := VbxPk[2]; B := VbxPk[3];
@@ -11916,6 +11927,7 @@ Begin
     If WIdx(ClOwner) > 1 Then Dummy := SendM(ClOwner, WM_DESTROYCLIPBOARD, 0, 0);
     For K := 0 To MaxClip - 1 Do ClFree(K);
     ClOwner := 0;
+    If ClFromHost = 0 Then ClToHost := 1;
     WinEmptyClipbrd := 1;
   End;
 End;
@@ -11974,6 +11986,8 @@ Begin
     MemMove(Data, P, N);
     WrB(P + N, 0);
     ClData[K] := P;
+    { texte copie dans PM : l'hote VirtualBox en sera averti }
+    If ClFromHost = 0 Then ClToHost := 1;
   End;
   WinSetClipbrdData := 1;
 End;
@@ -12046,6 +12060,67 @@ Begin
   PutZ(LongInt(@Buf), S);
   Dummy := WinSetClipbrdData(0, LongInt(@Buf), 1, $400);
   ClOpen := Old;
+End;
+
+{ SET VBOXSIM=COM2 (CONFIG.SYS) : essai du presse-papiers partage avec un
+  simulateur de l'hote VirtualBox sur COM2 (voir VBOXGST.DLL) }
+Function VBoxSimWanted : Boolean;
+Var P : LongInt; S : String;
+Begin
+  VBoxSimWanted := False;
+  PutZ(LongInt(@NameZ2), 'VBOXSIM');
+  P := 0;
+  If DcScanEnv(LongInt(@NameZ2), LongInt(@P)) <> 0 Then Exit;
+  If P = 0 Then Exit;
+  S := GetZ(P);
+  VBoxSimWanted := (Length(S) = 4) And (UpCase(S[1]) = 'C') And (UpCase(S[2]) = 'O') And
+                   (UpCase(S[3]) = 'M') And (S[4] = '2');
+End;
+
+{ presse-papiers partage de VirtualBox (Configuration de la machine,
+  General, Avance, Presse-papier partage), verifie toutes les 300 ms par
+  VBoxCheck :
+    - texte copie dans PM (WinSetClipbrdData CF_TEXT, ou presse-papiers
+      vide) : VBOXGST.DLL l'annonce a l'hote (commande 7) et le lui rend
+      quand on le colle sur l'hote ;
+    - texte copie sur l'hote (commande 6) : il devient le contenu CF_TEXT
+      du presse-papiers de PM (le proprietaire precedent recoit
+      WM_DESTROYCLIPBOARD, la visionneuse WM_DRAWCLIPBOARD), comme si un
+      programme de PM l'avait copie ; il n'est pas renvoye a l'hote.
+  Si un programme a le presse-papiers ouvert, on attend le tour suivant. }
+Procedure VBoxClipSync;
+Var K, N, Old : LongInt;
+Begin
+  If (ClOpen <> 0) And Alive(ClOpen) Then Exit;
+  If ClToHost <> 0 Then
+  Begin
+    ClToHost := 0;
+    K := ClIdx(1);
+    VbxPk[0] := 7;
+    If (K >= 0) And (ClData[K] <> 0) Then
+    Begin
+      N := 0;
+      While (RdB(ClData[K] + N) <> 0) And (N < 32767) Do Inc(N);
+      VbxPk[1] := ClData[K]; VbxPk[2] := N;
+    End
+    Else
+    Begin
+      VbxPk[1] := 0; VbxPk[2] := -1;
+    End;
+    Dummy := CallVb(VbxFn, LongInt(@VbxPk));
+  End;
+  VbxPk[0] := 6;
+  If CallVb(VbxFn, LongInt(@VbxPk)) = 0 Then Exit;
+  If VbxPk[1] = 0 Then Exit;
+  Old := ClOpen;
+  ClOpen := MyPid;
+  ClFromHost := 1;
+  Dummy := WinEmptyClipbrd(0);
+  Dummy := WinSetClipbrdData(0, VbxPk[1], 1, $400);
+  ClFromHost := 0;
+  ClOpen := 0;
+  If WIdx(ClViewer) > 1 Then Dummy := SendM(ClViewer, WM_DRAWCLIPBOARD, 0, 0);
+  If (Old <> 0) And (Old <> MyPid) Then ClOpen := Old;
 End;
 
 { --- atomes (tables : 41540001h systeme ; atomes C000h + rang) --- }
