@@ -3906,6 +3906,23 @@ Unicode et la page de codes 850, guillemets et tirets typographiques
 remplaces, autres caracteres : ?. Essai sans VirtualBox : SET
 VBOXSIM=COM2 dans CONFIG.SYS (simulateur de l'hote sur le port COM2).
 
+Presse-papiers du systeme : plein ecran, Fenetre OS/2, bash
+----------------------------------------------------------
+Nouveau : le presse-papiers (et celui de l'hote VirtualBox) sert aussi
+hors des fenetres de PM. Session plein ecran en mode texte (OS/2 Plein
+ecran, Bash plein ecran...) : Maj+Inser colle le texte comme s'il etait
+tape (Echap arrete un long collage) ; Ctrl+Inser passe en mode de
+marquage : un rectangle en video inverse part du curseur, les fleches,
+Debut, Fin, Pg.Prec. et Pg.Suiv. le changent, Ctrl+A prend tout
+l'ecran, Entree copie, Echap abandonne. Fenetre OS/2 et Bash en
+fenetre : Maj+Inser colle (8 Ko au plus), Ctrl+Inser copie le rectangle
+marque a la souris (tout l'ecran sinon). Bloc-notes : Maj+Inser,
+Ctrl+Inser et Maj+Suppr en plus de Ctrl+V, Ctrl+C et Ctrl+X. bash :
+commandes internes xclip (commande | xclip, xclip fichier, xclip -o) et
+xsel (-i, -o, -c). Le noyau garde le texte (KrnTaskCtl 140 a 142) et
+PMWIN le tient egal au presse-papiers de PM et de l'hote, meme quand une
+session plein ecran est au premier plan.
+
 Connexions chiffrees (TLS32.DLL, https://)
 ------------------------------------------
 TLS 1.3 (suite TLS_AES_128_GCM_SHA256) et, pour les serveurs plus

@@ -4,6 +4,7 @@ OS2-Zero exécute d'autres programmes que les siens : les programmes **MS-DOS** 
 
 - [VirtualBox : Additions d'OS/2-0, réseau TCP/IP et Gestionnaire de périphériques](#virtualbox--additions-dos2-0-réseau-tcpip-et-gestionnaire-de-périphériques)
 - [VirtualBox : presse-papiers partagé](#virtualbox--presse-papiers-partagé)
+- [Presse-papiers du système : plein écran, Fenêtre OS/2, bash, Bloc-notes](#presse-papiers-du-système--plein-écran-fenêtre-os2-bash-bloc-notes)
 - [VMware Workstation : VMware Tools d'OS/2-0](#vmware-workstation--vmware-tools-dos2-0)
 - [Sessions DOS : machine virtuelle 8086 (Turbo Pascal, DPMI, EMS, XMS)](#sessions-dos--machine-virtuelle-8086-turbo-pascal-dpmi-ems-xms)
 - [Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)](#programmes-dos2-2x-lx-et-dos2-1x-ne-16-bits)
@@ -101,7 +102,7 @@ qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d -nic user,model=pcnet</pre
 	<tr><td><b>VBOXGST.DLL</b></td><td>Client du service HGCM <b>VBoxSharedClipboard</b> de l'hôte, dans le protocole des Additions 6.0 (que VirtualBox 6.1 et 7.x acceptent toujours) : Connect, puis <code>MSG_OLD_GET_WAIT</code> (fonction 1) laissée en attente chez l'hôte (réponse différée <code>VINF_HGCM_ASYNC_EXECUTE</code>) dans une requête à part ; le drapeau <code>VBOX_HGCM_REQ_DONE</code> dit si l'hôte a répondu, sans interruption et sans jamais bloquer la session de PM. Message <code>FORMATS_REPORT</code> (l'hôte a copié du texte, format UNICODETEXT) : <code>DATA_READ</code> (fonction 3) le lit aussitôt ; message <code>READ_DATA</code> (l'hôte colle) : <code>DATA_WRITE</code> (fonction 4) lui rend le texte d'OS2-Zero ; <code>REPORT_FORMATS</code> (fonction 2) annonce un nouveau texte copié dans OS2-Zero. Commandes 6 et 7 de <code>VBOXGUESTREQUEST</code>.</td></tr>
 	<tr><td><b>PMWIN.DLL</b></td><td>Toutes les 300 ms (avec la taille de l'écran) : un texte venu de l'hôte devient le contenu <code>CF_TEXT</code> du presse-papiers de PM, comme si un programme l'avait copié (l'ancien propriétaire reçoit <code>WM_DESTROYCLIPBOARD</code>, la visionneuse <code>WM_DRAWCLIPBOARD</code>) ; un texte posé par un programme (<code>WinSetClipbrdData</code>, Copier d'un champ de saisie, du Bloc-notes, d'une fenêtre OS/2…) est annoncé à l'hôte. Un texte venu de l'hôte ne lui est pas renvoyé.</td></tr>
 	<tr><td>Texte</td><td>UTF-16 (hôte) ↔ page de codes 850 (OS2-Zero) : lettres accentuées et symboles de la page 850 conservés ; guillemets et apostrophes typographiques (’ “ ”), tirets (– —), espaces fines et points de suspension remplacés par leurs équivalents simples ; autres caractères (emoji, idéogrammes…) : <code>?</code>. Fins de ligne en CR LF. 32 Ko au plus (limite du presse-papiers de PMWIN).</td></tr>
-	<tr><td>Limites</td><td>Texte seulement : ni images ni fichiers (ni glisser-déposer entre l'hôte et OS2-Zero). La synchronisation se fait quand la session de PM est au premier plan.</td></tr>
+	<tr><td>Limites</td><td>Texte seulement : ni images ni fichiers (ni glisser-déposer entre l'hôte et OS2-Zero). La synchronisation continue quand une session plein écran est au premier plan (voir la section suivante).</td></tr>
 </table>
 
 <img width="640" height="480" alt="OS2-Zero : une adresse copiée sur l'hôte collée dans le Navigateur Web" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VBOX_PRESSEPAPIERS_WEB.png" />
@@ -111,6 +112,50 @@ qemu-system-i386 -m 64 -cdrom IMAGE/OS2CD.ISO -boot d -nic user,model=pcnet</pre
 Essais : QEMU n'a pas de VMMDev. Avec <code>SET VBOXSIM=COM2</code> dans CONFIG.SYS (et seulement sans VMMDev), VBOXGST.DLL envoie les mêmes requêtes HGCM, avec le contenu de leurs tampons, par le port série COM2 à un simulateur de l'hôte écrit d'après le protocole du service ; une requête en attente est alors renvoyée à chaque vérification au lieu de lire le drapeau. Dans QEMU : une adresse YouTube copiée sur l'« hôte » collée dans le champ Adresse du Navigateur Web ; un texte accentué avec apostrophe et tiret typographiques, guillemets français, points de suspension et emoji (<code>Café à l’été — « Montréal » … 😀</code> devenu <code>Café à l'été - « Montréal » ... ?</code>) ; un texte de trois lignes collé dans le Bloc-notes ; l'adresse copiée dans le Navigateur Web et le texte du Bloc-notes (CR LF, accents) reçus par l'hôte ; un nouveau texte de l'hôte pris pendant que le système tourne. Le chemin du vrai VMMDev (port d'entrée-sortie, drapeau de fin) est celui de VBOXSF.IFS.
 
 <b>Essayé dans VirtualBox :</b> le copier-coller fonctionne dans les deux sens entre l'hôte (Windows) et OS2-Zero, avec Presse-papier partagé réglé sur Bidirectionnel (essai de l'auteur avec l'image OS2CD.ISO).
+
+## Presse-papiers du système : plein écran, Fenêtre OS/2, bash, Bloc-notes
+
+<b>Nouveau.</b> Le presse-papiers (et donc celui de l'hôte VirtualBox) sert maintenant partout, pas seulement dans les fenêtres de Presentation Manager : dans <b>OS/2 Plein écran</b> (CMD.EXE), <b>Bash plein écran</b> et tout programme en mode texte plein écran, dans la <b>Fenêtre OS/2</b> et <b>Bash en fenêtre</b>, dans <b>bash</b> par les commandes <code>xclip</code> et <code>xsel</code>, et dans le <b>Bloc-notes</b> par les touches d'OS/2. Un texte copié sur l'hôte se colle dans une session plein écran ; un texte marqué dans une session plein écran se colle sur l'hôte ou dans un programme de PM.
+
+<table>
+	<tr><th>Où</th><th>Copier</th><th>Coller</th></tr>
+	<tr><td>Session plein écran en mode texte (OS/2 Plein écran, Bash plein écran, programmes en mode texte)</td><td><b>Ctrl+Inser</b> : mode de marquage, un rectangle en vidéo inverse part du curseur ; les flèches, Début, Fin, Pg.Préc. et Pg.Suiv. en déplacent le coin, Ctrl+A prend tout l'écran ; <b>Entrée</b> (ou Ctrl+Inser) copie le rectangle (lignes sans les espaces de droite), Échap abandonne. Pendant le marquage, les touches ne vont pas au programme.</td><td><b>Maj+Inser</b> : le texte est tapé au clavier de la session (Entrée à chaque fin de ligne, 1 600 caractères par seconde) ; Échap arrête un long collage.</td></tr>
+	<tr><td>Fenêtre OS/2, Bash en fenêtre, Fenêtre DOS (PMVIOP.DLL)</td><td><b>Ctrl+Inser</b> : le rectangle marqué à la souris (menu Marquer), ou tout l'écran s'il n'y en a pas ; menu Copier, Tout copier</td><td><b>Maj+Inser</b> ou menu Coller : jusqu'à 8 Ko (255 caractères auparavant)</td></tr>
+	<tr><td>bash</td><td><code>commande | xclip</code>, <code>xclip fichier</code>, <code>xsel -i</code> (les LF deviennent CR LF)</td><td><code>xclip -o</code>, <code>xsel -o</code> (ou <code>xsel</code> seul quand l'entrée n'est pas redirigée) ; <code>xsel -c</code> vide le presse-papiers</td></tr>
+	<tr><td>Bloc-notes</td><td>Ctrl+C, <b>Ctrl+Inser</b> ; couper : Ctrl+X, <b>Maj+Suppr</b></td><td>Ctrl+V, <b>Maj+Inser</b></td></tr>
+</table>
+
+<img width="720" height="400" alt="OS2-Zero : Bash plein écran, un rectangle marqué par Ctrl+Inser" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PLEIN_ECRAN_MARQUER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Fenêtre OS/2, texte de l'hôte collé par Maj+Inser et menu avec Copier Ctrl+Inser et Coller Maj+Inser" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FENETRE_OS2_COLLER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : texte de l'hôte collé dans le Bloc-notes par Maj+Inser" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLOCNOTES_MAJINSER.png" />
+
+Fonctionnement :
+<ul>
+	<li><b>Noyau (partie 6a de OS2KRNL.PAS)</b> : un texte de 32 Ko au plus, commun à tout le système, avec un numéro de version qui change à chaque copie : <code>KrnTaskCtl 140</code> le remplace, <code>141</code> le lit, <code>142</code> rend la version. L'interruption du clavier reconnaît Maj+Inser et Ctrl+Inser quand une session plein écran en mode texte est au premier plan (ni PM, ni la machine DOS). Le collage est versé dans la file du clavier de la session par la minuterie (16 caractères par tic). Le marquage écrit dans l'écran de la session : la mémoire du VGA (B8000h) n'est visible que dans la table de pages du noyau ou de la session au premier plan, et l'interruption peut tomber pendant une tâche d'une autre session. Le noyau met donc sa propre table de pages dans le répertoire le temps du dessin, comme lors d'un changement de session.</li>
+	<li><b>PMWIN.DLL</b> : le presse-papiers de PM et celui du noyau sont tenus égaux dans les deux sens. <code>WinSetClipbrdData CF_TEXT</code> recopie le texte au noyau. Toutes les 300 ms, un texte copié hors de PM (version changée) devient le contenu <code>CF_TEXT</code> de PM et part vers l'hôte VirtualBox. La vérification de l'hôte continue quand une session plein écran est au premier plan ; seuls les changements de taille de l'écran attendent le retour de PM.</li>
+	<li><b>PMVIOP.DLL</b> : Maj+Inser et Ctrl+Inser dans la fenêtre ; tampon de collage de 8 Ko par fenêtre.</li>
+	<li><b>bash</b> : <code>xclip</code> et <code>xsel</code> sont des commandes internes (dans BASH.PAS), avec les options de X11 acceptées : <code>-selection clipboard</code>, <code>-b</code>, <code>-p</code>, etc. Il n'y a qu'une sélection.</li>
+</ul>
+
+Essais dans QEMU, avec le simulateur de l'hôte sur COM2 (<code>SET VBOXSIM=COM2</code>) :
+<ul>
+	<li>Textes de l'hôte collés par Maj+Inser dans OS/2 Plein écran, y compris un texte arrivé pendant que la session plein écran était au premier plan (commandes <code>echo</code> exécutées, plusieurs lignes).</li>
+	<li>Rectangle marqué par Ctrl+Inser dans la liste de DIR et dans Bash plein écran, puis reçu par l'hôte.</li>
+	<li>Fenêtre OS/2 : collage de deux lignes par Maj+Inser, Ctrl+Inser (tout l'écran) reçu par l'hôte.</li>
+	<li>Bloc-notes : Maj+Inser colle deux lignes ; une ligne choisie par Maj+Haut puis copiée par Ctrl+Inser est reçue par l'hôte.</li>
+	<li>bash :
+		<ul>
+			<li><code>echo ... | xclip</code> puis <code>xclip -o</code> rend deux lignes, que l'hôte reçoit aussi ;</li>
+			<li><code>xsel -o | WC -l</code> donne 2 ;</li>
+			<li><code>echo abc | xsel -i</code> puis <code>xsel</code> rend abc ;</li>
+			<li><code>xsel -c</code> vide le presse-papiers ;</li>
+			<li><code>xclip fichier</code> fonctionne ;</li>
+			<li><code>xclip -h</code> affiche l'aide.</li>
+		</ul>
+	</li>
+</ul>
 
 ## VMware Workstation : VMware Tools d'OS/2-0
 

@@ -72,6 +72,10 @@ Le dossier <b>Productivité</b> a maintenant un <b>Bloc-notes</b> (NOTEPAD.EXE, 
 
 Texte jusqu'à 256 Ko, sélection à la souris ou avec Maj et les flèches, Annuler (un second Annuler rétablit), Couper, Copier, Coller, Supprimer, Sélectionner tout, Heure/Date (F5), Rechercher (Ctrl+F) et Suivant (F3). Le bureau ouvre les fichiers .TXT, .INI, .LOG, .PAS, .CFG et .SYS avec le Bloc-notes (icône de bloc à spirale), et <code>NOTEPAD fichier</code> l'ouvre depuis l'invite de commandes. Ce travail a corrigé la constante <code>MB_YESNOCANCEL</code> (5 ; la valeur 3 donnait Abandonner, Réessayer, Ignorer) dans le Bloc-notes, Lecteur MP3, Pascal Developer, Audio numérique, Maximilien CRM, Sample Accounting et Acrodoc.
 
+<b>Nouveau.</b> Les touches CUA d'OS/2 s'ajoutent à Ctrl+X, Ctrl+C et Ctrl+V : <b>Maj+Suppr</b> coupe, <b>Ctrl+Inser</b> copie, <b>Maj+Inser</b> colle. Le texte copié sur l'hôte VirtualBox, dans une session plein écran ou par <code>xclip</code> de bash se colle dans le Bloc-notes (voir [Presse-papiers du système](Compatibilité-et-virtualisation#presse-papiers-du-système--plein-écran-fenêtre-os2-bash-bloc-notes)).
+
+<img width="640" height="480" alt="OS2-Zero : texte de l'hôte collé dans le Bloc-notes par Maj+Inser" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BLOCNOTES_MAJINSER.png" />
+
 ## Traducteur de langue (APPS/TRANSLAT.PAS) : ARGOS-TRANSLATE pour le Presentation Manager
 
 

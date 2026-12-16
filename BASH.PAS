@@ -6832,6 +6832,19 @@ Begin
   If N > 0 Then R := FdWrite(1, A, N);
 End;
 
+{ sortie binaire exacte (sans conversion LF -> CR LF) }
+Procedure LxWRaw(A, N : LongInt);
+Var R : LongInt;
+Begin
+  If N > 0 Then R := FdWriteRaw(1, A, N);
+End;
+
+Procedure LxWriteRaw(Fd, A, N : LongInt);
+Var R : LongInt;
+Begin
+  If N > 0 Then R := FdWriteRaw(Fd, A, N);
+End;
+
 Procedure LxE(Const S : String);
 Begin
   If S <> '' Then SysPut(2, S);
@@ -6998,6 +7011,9 @@ Begin
   SvFd := LxNFd;
   LxCur := @A;
   LxStatus := 0;
+  { FileMode est commun a tout le bash : lecture-ecriture pour chaque
+    commande (une commande qui le change ne gene pas la suivante) }
+  FileMode := 2;
   Inc(LxDepth);
   Try
     LxProcs[I]();
@@ -7083,12 +7099,195 @@ Begin
  End;
 End;
 
+{ presse-papiers du systeme (noyau, KrnTaskCtl 140-142 ; partage avec
+  Presentation Manager et l'hote VirtualBox, voir OS2KRNL partie 6a) :
+  LxClipIn copie l'entree (fichiers ou entree standard) en changeant les
+  fins de ligne LF en CR LF ; LxClipOut ecrit le texte avec des LF }
+Type
+  TLxClip = Array[0..32767] Of Byte;
+  PLxClip = ^TLxClip;
+
+Procedure LxClipIn(First : LongInt);
+Var P, N, Cap, I, Fd, R, K, Last : LongInt; Q : PLxClip; Buf : Array[0..1023] Of Byte; NoFile : Boolean;
+Begin
+  Cap := 32767;
+  GetMem(Q, Cap + 1);
+  P := LongInt(Q);
+  N := 0; Last := 0;
+  NoFile := First > LxParamCount;
+  I := First;
+  While (I <= LxParamCount) Or NoFile Do
+  Begin
+    If NoFile Then
+    Begin
+      NoFile := False;
+      Fd := 0;
+    End
+    Else
+    Begin
+      Fd := LxOpen(LxParamStr(I));
+      If Fd < 0 Then
+      Begin
+        LxEln(LxParamStr(0) + ' : ' + LxParamStr(I) + ' : fichier introuvable');
+        FreeMem(Q, Cap + 1);
+        LxHalt(1);
+      End;
+    End;
+    Repeat
+      R := LxRead(Fd, LongInt(@Buf), 1024);
+      For K := 0 To R - 1 Do
+      Begin
+        If (Buf[K] = 10) And (Last <> 13) And (N < Cap) Then
+        Begin
+          Q^[N] := 13;
+          Inc(N);
+        End;
+        If N < Cap Then
+        Begin
+          Q^[N] := Buf[K];
+          Inc(N);
+        End;
+        Last := Buf[K];
+      End;
+    Until R <= 0;
+    If Fd > 2 Then LxClose(Fd);
+    Inc(I);
+  End;
+  Q^[N] := 0;
+  R := KTaskCtl(140, P, N, 0);
+  FreeMem(Q, Cap + 1);
+End;
+
+Procedure LxClipOut;
+Var P, N, M, I, J : LongInt; Q : PLxClip;
+Begin
+  M := KTaskCtl(141, 0, 0, 0);
+  If M <= 0 Then Exit;
+  GetMem(Q, M + 1);
+  P := LongInt(Q);
+  N := KTaskCtl(141, P, M + 1, 0);
+  If N > M Then N := M;
+  J := 0;
+  For I := 0 To N - 1 Do
+    If Q^[I] <> 13 Then
+    Begin
+      Q^[J] := Q^[I];
+      Inc(J);
+    End
+    Else If (I + 1 >= N) Or (Q^[I + 1] <> 10) Then
+    Begin
+      Q^[J] := 10;
+      Inc(J);
+    End;
+  LxWBuf(P, J);
+  FreeMem(Q, M + 1);
+End;
+
+{ xclip : presse-papiers en ligne de commande (comme xclip de X11) }
+Procedure Lx_XCLIP;
+Var I, F : LongInt; S : String; Outp : Boolean;
+Begin
+  Outp := False; F := LxParamCount + 1;
+  I := 1;
+  While I <= LxParamCount Do
+  Begin
+    S := LxParamStr(I);
+    If (S = '-o') Or (S = '-out') Then Outp := True
+    Else If (S = '-i') Or (S = '-in') Or (S = '-f') Or (S = '-filter') Or (S = '-silent') Or
+            (S = '-quiet') Or (S = '-verbose') Or (S = '-noutf8') Then
+    Else If (S = '-selection') Or (S = '-sel') Or (S = '-loops') Or (S = '-l') Or (S = '-display') Or
+            (S = '-d') Or (S = '-t') Or (S = '-target') Then Inc(I)
+    Else If (S = '-h') Or (S = '-help') Or (S = '--help') Then
+    Begin
+      LxWln('Usage : xclip [-i] [fichier...]   copier (entr'#130'e standard sans fichier)');
+      LxWln('        xclip -o                 coller (afficher le presse-papiers)');
+      LxWln('Le presse-papiers est celui du syst'#138'me : Presentation Manager, sessions');
+      LxWln('plein '#130'cran (Maj+Inser, Ctrl+Inser) et h'#147'te VirtualBox.');
+      LxWln('-selection primary|clipboard et les autres options de X11 sont accept'#130'es');
+      LxWln('(une seule s'#130'lection).');
+      Exit;
+    End
+    Else If (S <> '') And (S[1] = '-') And (S <> '-') Then
+    Begin
+      LxEln('xclip : option inconnue ' + S);
+      LxHalt(1);
+    End
+    Else
+    Begin
+      F := I;
+      I := LxParamCount;
+    End;
+    Inc(I);
+  End;
+  If Outp Then LxClipOut Else LxClipIn(F);
+End;
+
+{ xsel : presse-papiers en ligne de commande (comme xsel de X11) }
+Procedure Lx_XSEL;
+Var I, J, Md : LongInt; S : String; R : LongInt;
+Begin
+  { Md : 0 selon l'entree standard, 1 entree, 2 sortie, 3 effacer }
+  Md := 0;
+  For I := 1 To LxParamCount Do
+  Begin
+    S := LxParamStr(I);
+    If (S = '--input') Or (S = '--append') Then Md := 1
+    Else If S = '--output' Then Md := 2
+    Else If (S = '--clear') Or (S = '--delete') Then Md := 3
+    Else If S = '--help' Then
+    Begin
+      LxWln('Usage : xsel [-i | -o | -c] [-b | -p | -s]');
+      LxWln('  -i, --input   copier l''entr'#130'e standard dans le presse-papiers');
+      LxWln('  -o, --output  afficher le presse-papiers');
+      LxWln('  -c, --clear   vider le presse-papiers');
+      LxWln('Sans -i ni -o : copier si l''entr'#130'e standard est redirig'#130'e, sinon');
+      LxWln('afficher. -b, -p, -s : accept'#130's (une seule s'#130'lection, celle du syst'#138'me).');
+      Exit;
+    End
+    Else If (Length(S) > 1) And (S[1] = '-') And (S[2] <> '-') Then
+    Begin
+      For J := 2 To Length(S) Do
+        Case S[J] Of
+          'i', 'a' : Md := 1;
+          'o' : Md := 2;
+          'c', 'd' : Md := 3;
+          'b', 'p', 's', 'k', 'x', 'v', 'n', 'l', 't', 'z' : ;
+        Else
+          Begin
+            LxEln('xsel : option inconnue -' + S[J]);
+            LxHalt(1);
+          End;
+        End;
+    End
+    Else If (S <> '') And (S[1] = '-') And (S <> '-') Then
+    Begin
+      If (S <> '--clipboard') And (S <> '--primary') And (S <> '--secondary') And (S <> '--nodetach') And
+         (S <> '--keep') And (S <> '--verbose') And (S <> '--logfile') Then
+      Begin
+        LxEln('xsel : option inconnue ' + S);
+        LxHalt(1);
+      End;
+    End;
+  End;
+  If Md = 0 Then
+  Begin
+    If SysIsATty(0) Then Md := 2 Else Md := 1;
+  End;
+  Case Md Of
+    1 : LxClipIn(LxParamCount + 1);
+    2 : LxClipOut;
+    3 : R := KTaskCtl(140, 0, 0, 0);
+  End;
+End;
+
 { ===== fin des commandes portees ===== }
 
 Procedure LxRegisterAll;
 Begin
   LxReg('basename', Lx_BASENAME, 'nom du fichier sans le r'#130'pertoire (ni le suffixe)');
   LxReg('yes', Lx_YES, 'r'#130'p'#130'ter une ligne (y) jusqu''a Ctrl+C');
+  LxReg('xclip', Lx_XCLIP, 'presse-papiers du syst'#138'me : copier (entr'#130'e) ou coller (-o)');
+  LxReg('xsel', Lx_XSEL, 'presse-papiers du syst'#138'me : -i copier, -o coller, -c vider');
 End;
 
 Const
