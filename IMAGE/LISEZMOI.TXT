@@ -3116,7 +3116,7 @@ OpenSSH, PuTTY ou le Client SSH d'OS/2-0 ; "ssh nom@adresse commande"
 lance CMD.EXE /C commande et rend son code de sortie. Source unique
 APPS\SSHSRV.PAS. Menus Fichier, Serveur (Demarrer, Arreter, Deconnecter
 la session, Parametres : port, inactivite, essais par connexion,
-verrouillage, delai d'authentification, programme de la session,
+verrouillage, delai d'authentification, programme libre de la session,
 journal, demarrage avec OS/2), Utilisateurs (ajouter, mot de passe,
 supprimer : un compte est obligatoire ; 8 a 64 caracteres, lettres et
 chiffres ; SSHSRV.USR garde un PBKDF2-HMAC-SHA-256 sale, jamais le mot
@@ -3131,8 +3131,9 @@ hmac-sha2-256(-etm), echange strict (Terrapin), renouvellement des cles ;
 3 essais par connexion, verrouillage d'une adresse apres 5 echecs, 60 s
 pour s'authentifier, 30 min d'inactivite ; redirections, agent, X11 et
 sftp refuses ; une session a la fois (une connexion non authentifiee
-cede sa place apres 10 s) ; journal SSHSRV.LOG. Session : CMD.EXE dans
-un pseudo-terminal du noyau (KrnSesCtl 25 a 29, ANSI et UTF-8).
+cede sa place apres 10 s) ; journal SSHSRV.LOG. Session : CMD.EXE (ou
+Bash, voir plus bas) dans un pseudo-terminal du noyau (KrnSesCtl 25 a
+29, ANSI et UTF-8).
 Fichiers : C:\SSHSRV (ou D:\SSHSRV) : SSHSRV.CFG, .USR, .KEY, .LOG.
 Cles d'acces (methode publickey) : Fichier -> Exporter une cle d'acces
 cree une cle ECDSA P-256 pour un compte : C:\SSHSRV\CLES\nom.pem
@@ -3156,8 +3157,20 @@ points de controle marques OK, ! (a surveiller), X (risque) ou i
 detail ; Enregistrer le rapport : C:\SSHSRV\SECURITE.TXT. Ligne de
 commande : SSHSRV /AUDIT.
 Aide -> Architecture : schemas techniques en trois pages (1. Couches :
-transport, authentification, connexion, pseudo-terminal, CMD.EXE ;
-2. Cles : treize etapes de l'echange curve25519 ; 3. Session).
+transport, authentification, connexion, pseudo-terminal, CMD.EXE ou
+BASH.EXE ; 2. Cles : treize etapes de l'echange curve25519 ; 3. Session).
+Nouveau : Options -> Interpreteur de commandes... choisit le programme
+lance pour toute nouvelle session SSH : OS/2 Plein ecran (CMD.EXE, par
+defaut ; ssh nom@adresse commande : CMD.EXE /C commande) ou Bash
+(BASH.EXE -l ; ssh nom@adresse commande : BASH.EXE -c "commande", ou
+C:\SSHSRV\SSHEXEC.SH si la commande contient un guillemet). Boite grise a
+boutons radio avec description ; un interpreteur absent de C:\ est
+grise. Le choix est garde dans SSHSRV.CFG (Interpreter=CMD ou BASH) et
+affiche dans le cadre Serveur. Le champ Programme libre de Parametres
+(Shell=, l'ancien "programme de la session") l'emporte s'il est rempli ;
+la boite le dit et propose de le vider. D'autres interpreteurs
+(AmigaDOS, OS-9...) s'ajouteront par une ligne de la table ShTab du
+source. L'aide (F1), qui etait coupee a 255 caracteres, est complete.
 
 Serveur de jeux (GAMESRV.EXE et GAMENET.DLL, dossier Outils reseau)
 -------------------------------------------------------------------

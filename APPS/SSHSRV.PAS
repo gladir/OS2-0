@@ -3,7 +3,8 @@
   @website(https://www.gladir.com/os2-0)
   @abstract(Target: OS2PC -COS2 ; Free Pascal 3.2 (-Mtp) pour les essais)
   @description: Serveur SSH (SSH-2, port 22) d'OS/2-0 : une ligne de
-                commande CMD.EXE d'OS/2-0 depuis un client SSH (OpenSSH,
+                commande d'OS/2-0 (CMD.EXE, ou BASH.EXE : Options ->
+                Interpreteur de commandes) depuis un client SSH (OpenSSH,
                 PuTTY, Client SSH d'OS/2-0...), toujours chiffree et
                 authentifiee par un nom d'utilisateur et un mot de passe
                 ou une cle d'acces (exportee ou importee : .pem, .ppk).
@@ -48,10 +49,26 @@ Program SshSrv;
   Aucun processus ne tourne si le programme n'est pas lance : le serveur
   est une tache du programme et s'arrete avec lui.
 
-  Session : le programme CMD.EXE (CMD.PAS) d'OS/2-0 dans un
-  pseudo-terminal du noyau (KrnSesCtl 25 a 29 : ecran traduit en
-  sequences ANSI et UTF-8, touches du client rendues au clavier de la
-  session) ; "ssh hote commande" lance CMD.EXE /C commande.
+  Session : le programme CMD.EXE (CMD.PAS) d'OS/2-0, ou l'interpreteur
+  choisi (voir ci-dessous), dans un pseudo-terminal du noyau (KrnSesCtl
+  25 a 29 : ecran traduit en sequences ANSI et UTF-8, touches du client
+  rendues au clavier de la session) ; "ssh hote commande" lance CMD.EXE
+  /C commande (ou BASH.EXE -c "commande").
+
+  Interpreteur de commandes (Options -> Interpreteur de commandes...) :
+  une boite grise a boutons radio choisit le programme lance pour toute
+  nouvelle session, parmi la table ShTab : "OS/2 Plein ecran (CMD.EXE)"
+  (par defaut ; ssh hote commande : CMD.EXE /C commande) ou "Bash
+  (BASH.EXE)" (BASH.EXE -l, interpreteur de connexion ; ssh hote
+  commande : BASH.EXE -c "commande", ou BASH.EXE C:\SSHSRV\SSHEXEC.SH
+  quand la commande contient un guillemet ou est longue). Un interpreteur
+  dont le programme manque a la racine du disque d'OS/2 est grise. Le
+  choix est garde dans SSHSRV.CFG (Interpreter=CMD ou BASH) et montre
+  dans le cadre Serveur de la fenetre. Le champ "Programme libre"
+  (Parametres, Shell=) garde la priorite s'il est rempli (ancien
+  comportement : programme, et programme /C commande) ; la boite le dit
+  et propose de le vider. Ajouter un interpreteur (AmigaDOS, OS-9...) =
+  une ligne de plus dans ShTab.
 
   Securite (le serveur peut servir en production) :
     - jamais de transmission en clair : SSH-2 seulement (pas de SSH-1),
@@ -2933,11 +2950,48 @@ End;
 Const
   PwIter = 20000;           { tours de PBKDF2 des nouveaux mots de passe }
 
+{ --- interpreteurs de commandes des sessions (Options -> Interpreteur de
+  commandes) ---
+  Une ligne par interpreteur : Key (SSHSRV.CFG, Interpreter=), Name (nom
+  visible), Exe (programme, cherche a la racine du disque d'OS/2), Args
+  (arguments de la session interactive, "ssh hote"), Exec (arguments
+  d'une commande unique, "ssh hote commande" ; % : la commande), ExecF
+  (si non vide : quand la commande contient un guillemet ou est longue,
+  elle est ecrite dans SSHEXEC.SH du dossier des reglages et % devient le
+  nom de ce fichier ; la ligne de commande d'OS2PC ne connait pas \"),
+  Desc1..Desc3 (description montree par la boite). Ajouter un jour un
+  interpreteur AmigaDOS, OS-9... = augmenter NShells et ajouter une
+  ligne ici ; le reste (boite, reglages, sessions) suit tout seul. }
+Type
+  TShellDef = Record
+    Key : String[8];
+    Name : String[40];
+    Exe : String[12];
+    Args : String[16];
+    Exec : String[16];
+    ExecF : String[8];
+    Desc1, Desc2, Desc3 : String[64];
+  End;
+
+Const
+  NShells = 2;
+  ShTab : Array[0..NShells - 1] Of TShellDef = (
+    (Key: 'CMD'; Name: 'OS/2 Plein '#130'cran (CMD.EXE)'; Exe: 'CMD.EXE'; Args: ''; Exec: '/C %'; ExecF: '';
+     Desc1: 'L''interpr'#130'teur de commandes d''OS/2 (CMD.PAS) : DIR, COPY,';
+     Desc2: 'SET, fichiers .CMD, invite [C:\], comme une session OS/2';
+     Desc3: 'plein '#130'cran. Choix par d'#130'faut.'),
+    (Key: 'BASH'; Name: 'Bash (BASH.EXE)'; Exe: 'BASH.EXE'; Args: '-l'; Exec: '-c "%"'; ExecF: '%';
+     Desc1: 'L''interpr'#130'teur bash d''OS2-Zero (BASH.PAS, venu de LINUX-0) :';
+     Desc2: 'variables, tubes, if/for/while, fonctions, scripts .SH ;';
+     Desc3: 'interpr'#130'teur de connexion (-l : lit C:\PROFILE.SH).')
+  );
+
 Var
   DataDir : String[79];
   CfgPort, CfgIdleMin, CfgMaxFail, CfgLockMin, CfgTries, CfgGrace : LongInt;
   CfgLog, CfgPwAuth : Boolean;
-  CfgShell : String[79];
+  CfgShell : String[79];      { programme libre (Parametres) : l'emporte s'il est rempli }
+  CfgShIx : LongInt;          { interpreteur choisi (ShTab) }
   NUsers : LongInt;
   UName : Array[0..MaxUsers - 1] Of String[32];
   UIter : Array[0..MaxUsers - 1] Of LongInt;
@@ -3009,7 +3063,54 @@ End;
 Procedure CfgDefaults;
 Begin
   CfgPort := DefPort; CfgIdleMin := 30; CfgMaxFail := 5; CfgLockMin := 5; CfgTries := 3; CfgGrace := 60;
-  CfgLog := True; CfgShell := ''; CfgPwAuth := True;
+  CfgLog := True; CfgShell := ''; CfgPwAuth := True; CfgShIx := 0;
+End;
+
+{ rang d'un interpreteur d'apres sa cle (Interpreter= de SSHSRV.CFG) }
+Function ShellByKey(K : String) : LongInt;
+Var I : LongInt;
+Begin
+  ShellByKey := 0;
+  K := UpStr(Trim(K));
+  For I := 0 To NShells - 1 Do If ShTab[I].Key = K Then ShellByKey := I;
+End;
+
+{ disque d'OS/2 (OS2_BOOTDRIVE, sinon C:) : les interpreteurs sont a sa racine }
+Function ShellDrive : String;
+Var S : String;
+Begin
+  S := PEnv('OS2_BOOTDRIVE');
+  If S = '' Then S := 'C:';
+  ShellDrive := Copy(S, 1, 2);
+End;
+
+{ le programme de l'interpreteur I est-il present ? }
+Function ShellThere(I : LongInt) : Boolean;
+Var H : LongInt; Ok : Boolean;
+Begin
+  {$IFDEF OS2PC}
+  Ok := POpenRead(ShellDrive + '\' + ShTab[I].Exe, H);
+  If Ok Then PClose(H);
+  ShellThere := Ok;
+  {$ELSE}
+  H := I;
+  ShellThere := H >= 0;
+  {$ENDIF}
+End;
+
+{ arguments d'une commande unique : % remplace par la commande }
+Function ShellSubst(T, Cmd : String) : String;
+Var P : LongInt;
+Begin
+  P := Pos('%', T);
+  If P > 0 Then ShellSubst := Copy(T, 1, P - 1) + Cmd + Copy(T, P + 1, 255)
+  Else ShellSubst := T + ' ' + Cmd;
+End;
+
+{ ligne de commande de la session interactive de l'interpreteur I }
+Function ShellLine(I : LongInt) : String;
+Begin
+  If ShTab[I].Args = '' Then ShellLine := ShTab[I].Exe Else ShellLine := ShTab[I].Exe + ' ' + ShTab[I].Args;
 End;
 
 Procedure CfgLoad;
@@ -3033,6 +3134,7 @@ Begin
         Else If Key = 'AUTHTRIES' Then CfgTries := SVal(V, 3)
         Else If Key = 'LOGINGRACE' Then CfgGrace := SVal(V, 60)
         Else If Key = 'SHELL' Then CfgShell := Copy(V, 1, 79)
+        Else If Key = 'INTERPRETER' Then CfgShIx := ShellByKey(V)
         Else If Key = 'PASSWORDAUTH' Then CfgPwAuth := V <> '0'
         Else If Key = 'LOG' Then CfgLog := V <> '0';
       End;
@@ -3060,6 +3162,7 @@ Begin
   BufAdd(B, 'AuthTries=' + IStr(CfgTries) + Crlf);
   BufAdd(B, 'LoginGrace=' + IStr(CfgGrace) + Crlf);
   BufAdd(B, 'Shell=' + CfgShell + Crlf);
+  BufAdd(B, 'Interpreter=' + ShTab[CfgShIx].Key + Crlf);
   BufAdd(B, 'PasswordAuth=' + IStr(Ord(CfgPwAuth)) + Crlf);
   BufAdd(B, 'Log=' + IStr(Ord(CfgLog)) + Crlf);
   CfgSave := WriteFileBuf(DataDir + '\SSHSRV.CFG', B.P, B.Len);
@@ -5352,19 +5455,35 @@ Begin
   Dummy := Ord(OSend);
 End;
 
+{ programme de la session : le champ "Programme libre" (Parametres,
+  Shell= de SSHSRV.CFG) l'emporte s'il est rempli ; sinon
+  l'interpreteur choisi (Options -> Interpreteur de commandes, ShTab) }
 Function StartProg(Cmd : String) : Boolean;
-Var L, Sh : String;
+Var L, Sh, F : String; I : LongInt;
 Begin
   StartProg := False;
   If PtyOn Then Exit;
   Sh := CfgShell;
+  I := CfgShIx;
+  If (I < 0) Or (I >= NShells) Then I := 0;
   {$IFDEF OS2PC}
-  If Cmd = '' Then L := Sh
+  If Cmd = '' Then
+  Begin
+    If Sh <> '' Then L := Sh Else L := ShellLine(I);
+  End
   Else
   Begin
-    If Sh = '' Then Sh := 'CMD.EXE';
     If Length(Cmd) > 230 Then Exit;
-    L := Sh + ' /C ' + Cmd;
+    If Sh <> '' Then L := Sh + ' /C ' + Cmd
+    Else If (ShTab[I].ExecF <> '') And ((Pos('"', Cmd) > 0) Or (Length(Cmd) > 200)) Then
+    Begin
+      { commande ecrite dans un fichier (guillemets, ligne trop longue) }
+      F := DataDir + '\SSHEXEC.SH';
+      L := Cmd + Crlf;
+      If Not WriteFileBuf(F, @L[1], Length(L)) Then Exit;
+      L := ShTab[I].Exe + ' ' + ShellSubst(ShTab[I].ExecF, F);
+    End
+    Else L := ShTab[I].Exe + ' ' + ShellSubst(ShTab[I].Exec, Cmd);
   End;
   {$ELSE}
   L := Cmd;
@@ -5375,15 +5494,16 @@ Begin
     {$IFNDEF OS2PC}
     If Sh = '' Then Sh := '/bin/sh';
     {$ENDIF}
-    If Sh = '' Then SessProg := 'CMD.EXE' Else SessProg := Sh;
+    If Sh = '' Then SessProg := ShTab[I].Exe Else SessProg := Sh;
   End
   Else SessProg := Clean(Cmd);
   If PtyOn Then
   Begin
     If Cmd = '' Then LogMsg('Session de ' + SessUser + ' : ' + SessProg + '.')
-    Else LogMsg('Commande de ' + SessUser + ' : ' + SessProg);
+    Else LogMsg('Commande de ' + SessUser + ' (' + Copy(L, 1, Pos(' ', L + ' ') - 1) + ') : ' + SessProg);
   End
-  Else LogMsg('Impossible de lancer ' + SessProg + ' pour ' + SessUser + '.');
+  Else If Cmd = '' Then LogMsg('Impossible de lancer ' + SessProg + ' pour ' + SessUser + '.')
+  Else LogMsg('Impossible de lancer ' + Copy(L, 1, Pos(' ', L + ' ') - 1) + ' pour ' + SessUser + '.');
   StartProg := PtyOn;
 End;
 
@@ -6122,7 +6242,7 @@ Begin
     'Normal pour un serveur ; sinon Options -> D'#130'marrer avec OS/2.');
   If CfgShell <> '' Then
     SecAdd(4, 0, SecInfo, 'Programme de session : ' + Copy(CfgShell, 1, 30),
-      'Les comptes obtiennent ce programme au lieu de CMD.EXE ; il tourne avec tous les droits d''OS/2.',
+      'Les comptes obtiennent ce programme au lieu de l''interpr'#130'teur choisi ; il tourne avec tous les droits d''OS/2.',
       'V'#130'rifiez qu''il ne permet pas de lancer d''autres programmes.');
   { --- surveillance --- }
   If CfgLog Then
@@ -6288,7 +6408,9 @@ Begin
   WriteLn;
   WriteLn('Chiffrement : curve25519-sha256, aes128-gcm ou aes128-ctr + hmac-sha2-256,');
   WriteLn('cle d''hote ecdsa-sha2-nistp256. Mot de passe : 8 caracteres au moins,');
-  WriteLn('lettres et chiffres. Session : CMD.EXE (ssh hote commande : CMD.EXE /C).');
+  WriteLn('lettres et chiffres. Session : CMD.EXE (ssh hote commande : CMD.EXE /C)');
+  WriteLn('ou Bash (BASH.EXE -l ; ssh hote commande : BASH.EXE -c) : fenetre, Options ->');
+  WriteLn('Interpreteur de commandes (SSHSRV.CFG : Interpreter=CMD ou BASH).');
 End;
 
 Var
@@ -6445,9 +6567,9 @@ Const
   FCF_MAXBUTTON = $20; FCF_DLGBORDER = $100; FCF_TASKLIST = $800;
   HWND_DESKTOP = 1; HWND_TOP = 3;
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80; SWP_MINIMIZE = $400;
-  WS_VISIBLE = $80000000; WS_TABSTOP = $00020000;
+  WS_VISIBLE = $80000000; WS_TABSTOP = $00020000; WS_GROUP = $00010000; WS_DISABLED = $40000000;
   WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006; WC_LISTBOX = $FFFF0007;
-  BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_DEFAULT = $0400;
+  BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_AUTORADIOBUTTON = 4; BS_DEFAULT = $0400; BN_CLICKED = 1;
   SS_TEXT = 1; SS_GROUPBOX = 2; DT_VCENTER = $0400; DT_WORDBREAK = $4000;
   ES_AUTOSCROLL = 4; ES_MARGIN = 8; ES_READONLY = $40; ES_UNREADABLE = $80;
   EM_SETSEL = $0142; EM_SETTEXTLIMIT = $0143;
@@ -6463,7 +6585,7 @@ Const
   VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F; VK_ENTER = $1E; VK_F1 = $20; VK_F3 = $22;
   { commandes }
   cmQuit = 100; cmKeyNew = 101; cmInfo = 102; cmKeyImp = 103; cmStart = 110; cmStop = 111; cmKick = 112; cmSettings = 113; cmSecurity = 114; cmArch = 115;
-  cmUsers = 120; cmAddUser = 121; cmAuto = 130; cmLog = 131; cmNewKey = 132; cmHelp = 140; cmAbout = 141;
+  cmUsers = 120; cmAddUser = 121; cmAuto = 130; cmLog = 131; cmNewKey = 132; cmShell = 133; cmHelp = 140; cmAbout = 141;
   idOk = 200; idCancel = 201; idAdd = 202; idPw = 203; idDel = 204; idList = 205;
   idKey = 206; idKeyImp = 207; idKeyDel = 208; idSecWhy = 209; idSecSave = 210; idSecCfg = 211;
   WM_BUTTON1DOWN = $0071; WM_BUTTON1DBLCLK = $0073;
@@ -6617,7 +6739,7 @@ Begin
   Bar(Hps, 0, 0, W, 34, ClrNavy);
   Txt(Hps, 12, 9, 'Serveur SSH d''OS/2-0 (SSH-2, port ' + IStr(CfgPort) + ')', ClrWhite);
   { etat }
-  Groove(Hps, 8, 48, W - 8, 156, 'Serveur');
+  Groove(Hps, 8, 48, W - 8, 174, 'Serveur');
   If SrvRun Then
   Begin
     Bar(Hps, 20, 64, 32, 76, ClrGreen);
@@ -6642,22 +6764,25 @@ Begin
   If NUsers = 0 Then S := S + ' (Utilisateurs -> Ajouter : aucune connexion possible sans compte)';
   If AutoStartOn Then S := S + '   D'#130'marrage avec OS/2 : oui' Else S := S + '   D'#130'marrage avec OS/2 : non';
   Txt(Hps, 20, 136, S, 0);
+  If CfgShell <> '' Then S := 'Programme des sessions : ' + Copy(CfgShell, 1, 30) + ' (Param'#138'tres)'
+  Else S := 'Interpr'#130'teur des sessions : ' + ShTab[CfgShIx].Name + ' (Options)';
+  Txt(Hps, 20, 154, S, 0);
   { session }
-  Groove(Hps, 8, 170, W - 8, 242, 'Session');
+  Groove(Hps, 8, 188, W - 8, 260, 'Session');
   If SessOn Then
   Begin
-    Txt(Hps, 20, 186, SessUser + ' depuis ' + IpStr(SessIp) + ' (' + Copy(SessClient, 1, 24) + ') : ' +
+    Txt(Hps, 20, 204, SessUser + ' depuis ' + IpStr(SessIp) + ' (' + Copy(SessClient, 1, 24) + ') : ' +
         Copy(SessProg, 1, 20), 0);
-    Txt(Hps, 20, 204, 'Dur'#130'e : ' + Ago(PTicks - SessT0) + '   envoy'#130's : ' + Octets(SessOut) + '   re'#135'us : ' +
+    Txt(Hps, 20, 222, 'Dur'#130'e : ' + Ago(PTicks - SessT0) + '   envoy'#130's : ' + Octets(SessOut) + '   re'#135'us : ' +
         Octets(SessIn), 0);
-    Txt(Hps, 20, 222, 'Chiffrement : ' + SessCipher, ClrDark);
+    Txt(Hps, 20, 240, 'Chiffrement : ' + SessCipher, ClrDark);
   End
-  Else Txt(Hps, 20, 186, 'Aucune session.', ClrDark);
+  Else Txt(Hps, 20, 204, 'Aucune session.', ClrDark);
   { compteurs et journal }
-  Groove(Hps, 8, 256, W - 8, PaintH - 8, 'Journal');
-  Txt(Hps, 20, 272, 'Connexions : ' + IStr(StatConn) + '   authentifications refus'#130'es : ' + IStr(StatFail) +
+  Groove(Hps, 8, 274, W - 8, PaintH - 8, 'Journal');
+  Txt(Hps, 20, 290, 'Connexions : ' + IStr(StatConn) + '   authentifications refus'#130'es : ' + IStr(StatFail) +
       '   autres refus : ' + IStr(StatRefused), 0);
-  Y := 292;
+  Y := 310;
   For K := MaxI(0, LogSeq - 12) To LogSeq - 1 Do
   Begin
     If Y + 16 > PaintH - 12 Then Break;
@@ -6941,7 +7066,7 @@ Begin
   Dummy := Entry(idE0 + 4, IStr(CfgLockMin), 360, 134, 90, 0);
   Lbl('D'#130'lai pour s''authentifier (s) :', 12, 164, 340);
   Dummy := Entry(idE0 + 5, IStr(CfgGrace), 360, 164, 90, 0);
-  Lbl('Programme de la session (vide : CMD.EXE) :', 12, 194, 340);
+  Lbl('Programme libre (vide : interpr'#130'teur) :', 12, 194, 340);
   Dummy := Entry(idE0 + 6, CfgShell, 360, 194, 186, 0);
   Dummy := CheckBox(idChk0, 'Journal des connexions (SSHSRV.LOG)', CfgLog, 12, 228);
   Dummy := CheckBox(idChk0 + 1, 'D'#130'marrer le serveur avec OS/2 (CONFIG.SYS)', AutoStartOn, 12, 256);
@@ -7187,6 +7312,103 @@ Begin
   Lbl('Fichier -> Exporter une cl'#130' d''acc'#138's cr'#130'e ' + Nm + '.pem, .ppk, .pub et .txt', 12, 212, 580);
   Lbl('(le fichier .txt reprend ces informations).', 12, 230, 580);
   Dummy := Ctl(WC_BUTTON, 'Fermer', BS_PUSHBUTTON Or BS_DEFAULT Or WS_TABSTOP, 12, 280, 110, 26, idCancel);
+End;
+
+{ 8 : interpreteur de commandes des sessions (table ShTab) }
+Const
+  idSh0 = 250;             { boutons radio : idSh0 + rang dans ShTab }
+  idShD0 = 280;            { lignes de la description }
+  idShClr = 290;           { case : vider "Programme libre" }
+
+Var
+  DlgSh : LongInt;
+
+Function LblId(Id : LongInt; T : String; X, Y, W : LongInt) : LongInt;
+Var C : LongInt;
+Begin
+  C := Ctl(WC_STATIC, T, SS_TEXT Or DT_VCENTER, X, Y, W, 18, Id);
+  GrayBg(C);
+  LblId := C;
+End;
+
+{ description de l'interpreteur I dans la boite ; un seul bouton radio
+  coche (fait ici : PMWIN ne decoche pas toujours les autres boutons du
+  groupe) }
+Procedure ShellShow(I : LongInt);
+Var K : LongInt;
+Begin
+  DlgSh := I;
+  For K := 0 To NShells - 1 Do
+    Dummy := WinSendMsg(WinWindowFromID(DlgCl, idSh0 + K), BM_SETCHECK, Ord(K = I), 0);
+  SetCtl(idShD0, ShTab[I].Desc1);
+  SetCtl(idShD0 + 1, ShTab[I].Desc2);
+  SetCtl(idShD0 + 2, ShTab[I].Desc3);
+  If ShellThere(I) Then
+    SetCtl(idShD0 + 3, 'Session (ssh h'#147'te) : ' + ShellDrive + '\' + ShellLine(I))
+  Else SetCtl(idShD0 + 3, 'Absent : ' + ShellDrive + '\' + ShTab[I].Exe + ' introuvable.');
+  SetCtl(idShD0 + 4, 'ssh h'#147'te commande : ' + ShTab[I].Exe + ' ' + ShellSubst(ShTab[I].Exec, 'commande'));
+End;
+
+Procedure OpenShell;
+Var K, Y, Gh, St, C : LongInt; S : String;
+Begin
+  Gh := NShells * 26 + 34;
+  If CfgShell <> '' Then K := 34 Else K := 0;
+  DlgOpen(8, 'Interpr'#130'teur de commandes', 520, Gh + 250 + K);
+  Lbl('Programme lanc'#130' pour chaque nouvelle session SSH :', 12, 10, 496);
+  GrayBg(Ctl(WC_STATIC, 'Interpr'#130'teurs', SS_GROUPBOX, 12, 36, 496, Gh, 0));
+  For K := 0 To NShells - 1 Do
+  Begin
+    S := ShTab[K].Name;
+    St := BS_AUTORADIOBUTTON Or WS_TABSTOP;
+    If K = 0 Then St := St Or WS_GROUP;
+    If Not ShellThere(K) Then
+    Begin
+      S := S + '   (absent de ' + ShellDrive + '\)';
+      St := (St And Not WS_TABSTOP) Or WS_DISABLED;
+    End;
+    C := Ctl(WC_BUTTON, S, St, 28, 58 + K * 26, 464, 22, idSh0 + K);
+    GrayBg(C);
+  End;
+  Y := 36 + Gh + 10;
+  GrayBg(Ctl(WC_STATIC, 'Description', SS_GROUPBOX, 12, Y, 496, 124, 0));
+  For K := 0 To 4 Do
+    If K < 3 Then Dummy := LblId(idShD0 + K, '', 24, Y + 20 + K * 18, 476)
+    Else Dummy := LblId(idShD0 + K, '', 24, Y + 30 + K * 18, 476);
+  ShellShow(CfgShIx);
+  Y := Y + 132;
+  If CfgShell <> '' Then
+  Begin
+    Lbl('Param'#138'tres -> Programme libre (' + Copy(CfgShell, 1, 24) + ') l''emporte.', 12, Y, 496);
+    Dummy := CheckBox(idShClr, 'Le vider : utiliser l''interpr'#130'teur choisi', True, 12, Y + 26);
+    Y := Y + 56;
+  End
+  Else
+  Begin
+    Lbl('Les sessions d'#130'j'#133' ouvertes gardent leur interpr'#130'teur.', 12, Y, 496);
+    Y := Y + 22;
+  End;
+  Buttons(Y + 12);
+  Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idSh0 + CfgShIx));
+End;
+
+Procedure ShellOk;
+Var I : LongInt;
+Begin
+  I := DlgSh;             { suit les clics (ShellShow) }
+  If Not ShellThere(I) Then
+  Begin
+    Dummy := Ask(ShellDrive + '\' + ShTab[I].Exe + ' est introuvable : les sessions ne pourraient pas d'#130'marrer.',
+                 'Interpr'#130'teur de commandes', MB_OK Or MB_ICONERROR);
+    Exit;
+  End;
+  CfgShIx := I;
+  If CfgShell <> '' Then
+    If Checked(idShClr) Then CfgShell := '';
+  If Not CfgSave Then
+    Dummy := Ask('Impossible d'''#130'crire ' + DataDir + '\SSHSRV.CFG.', 'Interpr'#130'teur de commandes', MB_OK Or MB_ICONERROR);
+  LogMsg('Interpr'#130'teur des sessions : ' + ShTab[I].Name + '.');
+  DlgClose;
 End;
 
 { Tab, Maj+Tab, Entree, Echap dans les boites }
@@ -7564,8 +7786,8 @@ Begin
     'efus'#130's : direct-tcpip, X11, agent, sftp');
   ArCmd('B|206|297|414|53|O|Pseudo-terminal du noyau (KrnSesCtl 25 '#133' 29)|'#130'cran de la session -> ANS' +
     'I + UTF-8 vers le canal|octets re'#135'us du canal -> touches de la session');
-  ArCmd('B|206|358|414|38|K|CMD.EXE dans sa propre session OS/2|ssh h'#147'te : interpr'#130'teur ; ssh h'#147'te ' +
-    'cmd : CMD /C');
+  ArCmd('B|206|358|414|38|K|CMD.EXE ou BASH.EXE (Options) dans sa session|ssh h'#147'te : interpr'#130'teur ; ' +
+    'cmd : CMD /C ou BASH -c');
   ArCmd('D|N|412|76|412|84');
   ArCmd('D|N|412|152|412|160');
   ArCmd('D|N|412|228|412|236');
@@ -7646,8 +7868,8 @@ Begin
   ArCmd('A|R|474|160|474|176');
   ArCmd('Z|4|224|624|174|O|Canal de session');
   ArCmd('B|12|244|196|68|M|CHANNEL_OPEN|"session", fen'#136'tre|et paquet maximal ;|pty-req (TERM, cols)');
-  ArCmd('B|222|244|196|68|M|shell ou exec|KrnSesCtl 25 : cr'#130'e|la session de CMD.EXE|(exec : CMD.EXE' +
-    ' /C)');
+  ArCmd('B|222|244|196|68|M|shell ou exec|KrnSesCtl 25 : cr'#130'e la|session de CMD ou BASH|(exec : /C ou ' +
+    '-c)');
   ArCmd('B|432|244|188|68|K|Fin|exit-status, EOF,|CLOSE ; KrnSesCtl 28 ;|inactivit'#130' : coupure');
   ArCmd('B|12|326|296|68|O|Sortie (serveur -> client)|KrnSesCtl 26 : '#130'cran de la session|-> diff'#130're' +
     'nces -> ANSI + UTF-8|-> CHANNEL_DATA (dans la fen'#136'tre)');
@@ -7830,6 +8052,10 @@ Begin
         DlgProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
       End;
     WM_CHAR : DlgKey(Mp1 And $FFFF, (Mp2 Shr 16) And $FFFF);
+    WM_CONTROL :
+      If (DlgKind = 8) And ((Mp1 And $FFFF) >= idSh0) And ((Mp1 And $FFFF) < idSh0 + NShells) And
+         (((Mp1 Shr 16) And $FFFF) = BN_CLICKED) Then ShellShow((Mp1 And $FFFF) - idSh0)
+      Else DlgProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_COMMAND :
       Case Mp1 And $FFFF Of
         idOk :
@@ -7841,6 +8067,7 @@ Begin
             5 : DlgClose;
             6 : KeyImportOk;
             7 : DlgClose;
+            8 : ShellOk;
           End;
         idSecWhy : SecExplain;
         idSecSave : SecSave;
@@ -7948,17 +8175,38 @@ Begin
   Dummy := DosExecPgm(LongInt(@Fail), 260, 1, LongInt(@Args), 0, LongInt(@Res), Z('C:\NOTEPAD.EXE'));
 End;
 
+{ le texte de l'aide depasse 255 caracteres (taille d'une chaine) : il
+  est assemble morceau par morceau dans HelpBuf }
+Var
+  HelpBuf : Array[0..1279] Of Byte;
+  HelpLen : LongInt;
+
+Procedure HelpAdd(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+    If HelpLen < 1278 Then
+    Begin
+      HelpBuf[HelpLen] := Ord(S[K]);
+      Inc(HelpLen);
+    End;
+  HelpBuf[HelpLen] := 0;
+End;
+
 Procedure Help;
 Begin
-  Dummy := Ask('Le Serveur SSH donne la ligne de commande CMD.EXE d''OS/2-0 '#133' un client SSH ' +
-    '(OpenSSH, PuTTY, Client SSH d''OS/2-0...) sur le port ' + IStr(CfgPort) + '.'#10#10 +
-    '1. Utilisateurs -> Ajouter un utilisateur (mot de passe de 8 caract'#138'res au moins).'#10 +
-    '2. Serveur -> D'#130'marrer (ou SSHSRV /START ; Options -> D'#130'marrer avec OS/2).'#10 +
-    '3. Sur le client : ssh nom@adresse (ssh nom@adresse commande : CMD.EXE /C).'#10 +
-    '4. Cl'#130's d''acc'#138's : Fichier -> Exporter (.pem, .ppk pour le client) ou Importer (.pem, .ppk, .pub).'#10#10 +
-    'Tout est chiffr'#130' (SSH-2 seulement). A la premi'#138're connexion, comparez l''empreinte de la cl'#130 +
-    ' d''h'#147'te avec celle affich'#130'e ici. Param'#138'tres : SSHSRV /? ; journal : SSHSRV.LOG.', 'Aide',
-    MB_OK Or MB_ICONINFO);
+  HelpLen := 0;
+  HelpAdd('Le Serveur SSH donne la ligne de commande d''OS/2-0 (CMD.EXE ou Bash) '#133' un client SSH ');
+  HelpAdd('(OpenSSH, PuTTY, Client SSH d''OS/2-0...) sur le port ' + IStr(CfgPort) + '.'#10#10);
+  HelpAdd('1. Utilisateurs -> Ajouter un utilisateur (mot de passe de 8 caract'#138'res au moins).'#10);
+  HelpAdd('2. Serveur -> D'#130'marrer (ou SSHSRV /START ; Options -> D'#130'marrer avec OS/2).'#10);
+  HelpAdd('3. Sur le client : ssh nom@adresse (ssh nom@adresse commande : CMD.EXE /C).'#10);
+  HelpAdd('4. Cl'#130's d''acc'#138's : Fichier -> Exporter (.pem, .ppk pour le client) ou Importer (.pem, .ppk, .pub).'#10);
+  HelpAdd('5. Options -> Interpr'#130'teur de commandes : OS/2 Plein '#130'cran (CMD.EXE, par d'#130'faut) ou Bash ');
+  HelpAdd('(BASH.EXE -l ; ssh nom@adresse commande : BASH.EXE -c).'#10#10);
+  HelpAdd('Tout est chiffr'#130' (SSH-2 seulement). A la premi'#138're connexion, comparez l''empreinte de la cl'#130);
+  HelpAdd(' d''h'#147'te avec celle affich'#130'e ici. Param'#138'tres : SSHSRV /? ; journal : SSHSRV.LOG.');
+  Dummy := WinMessageBox(HWND_DESKTOP, MainFr, LongInt(@HelpBuf), Z2('Aide'), 0, MB_OK Or MB_ICONINFO Or MB_MOVEABLE);
 End;
 
 { remplacer la cle d'hote (cle compromise) : serveur arrete }
@@ -8033,6 +8281,7 @@ Begin
             If Not SetAutoStart(Not AutoStartOn) Then
               Dummy := Ask('Impossible de modifier ' + CfgSysPath + '.', 'Options', MB_OK Or MB_ICONERROR);
           cmLog : OpenLog;
+          cmShell : OpenShell;
           cmNewKey : NewHostKey;
           cmHelp : Help;
           cmArch : ArOpen('Architecture du Serveur SSH', MainFr, MainCl);
@@ -8094,6 +8343,7 @@ Begin
   MSubBegin(303, '~Options');
   MAdd(cmAuto, '~D'#130'marrer avec OS/2 (CONFIG.SYS)');
   MAdd(cmLog, 'Afficher le ~journal');
+  MAdd(cmShell, '~Interpr'#130'teur de commandes...');
   MAdd(0, '');
   MAdd(cmNewKey, '~Nouvelle cl'#130' d''h'#147'te...');
   MSubEnd;
