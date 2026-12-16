@@ -731,6 +731,17 @@ Essais faits dans OS2-Zero (QEMU, console série COM1, plein écran et fenêtre)
 	<li>Le texte écrit passe en fins de ligne CR LF (celles d'OS/2) ; les données binaires (<code>base64 -d</code>, <code>gzip</code>, <code>zcat</code>, <code>dd</code>, convertisseurs d'images...) sont écrites telles quelles.</li>
 	<li><code>python</code> lance le vrai Python 3 (<code>PYTHON3.EXE</code>, Developer Kit) quand il est installé, et sinon le petit interpréteur de LINUX-0 (<code>python --mini</code> force ce dernier).</li>
 </ul>
+
+<img width="720" height="400" alt="Commandes Linux de Bash : sort, cut, uniq, cal, uname, bc, md5sum, ls -l, type" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BASH_LINUX.png" />
+
+<i>Bash en plein écran dans OS2-Zero : un tube <code>sort | cut | uniq -c | sort -rn</code>, <code>cal 12 2026</code>, <code>uname</code>, <code>bc</code>, <code>md5sum</code>, <code>ls -l</code> ; <code>type ls</code> montre une primitive du shell, <code>type SORT</code> le programme d'OS/2.</i>
+
+<img width="720" height="400" alt="L'éditeur vi intégré à Bash" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BASH_VI.png" />
+
+<img width="720" height="400" alt="L'éditeur nano intégré à Bash" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BASH_NANO.png" />
+
+<i>Les éditeurs plein écran <code>vi</code> et <code>nano</code>, eux aussi intégrés à Bash.</i>
+
 <table>
 	<tr><th>Commande</th><th>Rôle</th></tr>
 	<tr><td colspan="2"><b>Cadre</b></td></tr>
