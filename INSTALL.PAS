@@ -1259,6 +1259,7 @@ Begin
             OS2-Zero : Editeur Hex (ouvert aussi par l'Explorateur) ;
             commande LINK (editeur de liens de DEV-COOLS, objets de MASM) }
           (U = 'CALENDAR.EXE') Or (U = 'HORLOGE.EXE') Or (U = 'HEXEDIT.EXE') Or (U = 'LINK.EXE') Or
+          (U = 'ARCHIVE.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

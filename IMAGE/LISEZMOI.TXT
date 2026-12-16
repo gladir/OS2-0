@@ -4237,6 +4237,31 @@ fichier a l'element Editeur Hex.
   - fichiers jusqu'a 16 Mo en memoire, au-dela lecture seule par blocs ;
     HEXEDIT /TEST : 75 verifications sur COM1.
 
+Archive compresse (ARCHIVE.EXE, dossier Systeme OS2-Zero)
+---------------------------------------------------------
+Gestionnaire d'archives dans le genre de WinZip ou de 7-Zip, avec les
+menus d'OS/2 (Fichier, Edition, Affichage, Commandes, Options, Aide),
+une barre d'outils (Ajouter, Extraire, Tester, Copier, Deplacer,
+Supprimer, Informations), une barre d'adresse et une liste en colonnes
+(Nom, Taille, Compresse, Taux, Modifie le, Methode, CRC). Une archive
+s'ouvre comme un dossier.
+  - formats lus et ecrits : ZIP (stocke, Deflate, mot de passe ZIP), ARJ,
+    LZH/LHA, ARC, ZOO, GZIP, TAR, TAR.GZ, TAR.BZ2, BZIP2, COMPRESS (.Z),
+    XZ, PAK ; lus seulement : CPIO, LZMA et, dans les ZIP, Shrink,
+    Reduce, Implode, Deflate64, BZip2, LZMA et ZIP64 ;
+  - les longs travaux tournent dans un fil avec une boite Progression
+    (bouton Annuler) : la souris ne fige pas ; une archive modifiee est
+    ecrite a cote puis remplace l'originale a la fin ;
+  - un double-clic sur une archive dans un dossier du bureau l'ouvre ;
+    dans l'Explorateur OS2-Zero, le menu contextuel d'une archive a
+    Visualiser l'archive, Decompresser ici, Decompresser... et Tester
+    l'archive, et celui de tout fichier ou dossier Ajouter a l'archive... ;
+  - ARCHIVE [archive], ARCHIVE /ADD fichiers, /EXTRACT, /HERE ou /CHECK
+    archive ; en ligne de commande : /L (catalogue), /X (extraction),
+    /T (essai), /A (ajout, /F:format /N:niveau /P:mot de passe),
+    /D (suppression) ; sortie sur COM1 et dans C:\ARCHIVE.LOG ;
+  - options dans C:\ARCHIVE.INI ; ARCHIVE /TEST : 137 etapes sur COM1.
+
 Calendrier (CALENDAR.EXE, dossier Productivite)
 -----------------------------------------------
 Calendrier gregorien des annees 1 a 9999 aux menus d'OS/2 : vues Mois

@@ -89,6 +89,10 @@ Const
   cmChkDisk = 161; cmFmtDisk = 162; cmCopyDisk = 163;
   cmGrep = 164;     { Rechercher avec Grep pour OS2Zero (ZGREP.EXE) }
   cmHexEd = 165;    { Editeur Hex (HEXEDIT.EXE) sur le fichier choisi }
+  { menu contextuel d'une archive compressee (ARCHIVE.EXE, Archive
+    compresse) : Visualiser, Decompresser ici, Decompresser..., Tester ;
+    et de toute selection : Ajouter a l'archive... }
+  cmArcView = 166; cmArcHere = 167; cmArcExtract = 168; cmArcTest = 169; cmArcAdd = 170;
   { controles de PM (boites Connecter et Deconnecter un lecteur reseau) }
   WC_COMBOBOX = $FFFF0002; WC_BUTTON = $FFFF0003; WC_STATIC = $FFFF0005; WC_ENTRYFIELD = $FFFF0006;
   WC_LISTBOX = $FFFF0007;
@@ -167,6 +171,7 @@ Function KSes(Op, P1, P2 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnSesC
 Function DosOpen(PName, PHf, PAct, Cb, Attr, Fl, Mode, PEa : LongInt) : LongInt; External 'DOSCALLS';
 Function DosRead(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS';
 Function DosClose(H : LongInt) : LongInt; External 'DOSCALLS';
+Function DosWrite(H, PBuf, Cb, PActual : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSetFilePtr(H, Ib, Method, PActual : LongInt) : LongInt; External 'DOSCALLS';
 Function DosFSAttach(PDev, PFsd, PData, CbData, Flag : LongInt) : LongInt; External 'DOSCALLS';
 Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS';
@@ -424,6 +429,15 @@ Begin
   K := Length(Nm);
   While (K > 0) And (Nm[K] <> '.') Do Dec(K);
   If K = 0 Then ExtOf := '' Else ExtOf := UpStr(Copy(Nm, K + 1, 255));
+End;
+
+{ extension (en majuscules) d'une archive que sait ouvrir Archive
+  compresse (ARCHIVE.EXE) }
+Function IsArcExt(X : String) : Boolean;
+Begin
+  IsArcExt := (X = 'ZIP') Or (X = 'ARJ') Or (X = 'LZH') Or (X = 'LHA') Or (X = 'ARC') Or (X = 'ZOO') Or
+              (X = 'GZ') Or (X = 'TGZ') Or (X = 'TAR') Or (X = 'BZ2') Or (X = 'TBZ') Or (X = 'Z') Or
+              (X = 'XZ') Or (X = 'LZM') Or (X = 'PAK') Or (X = 'CPI');
 End;
 
 { Taille courte : Ko, Mo ou Go (comme Pasdows 95) }
@@ -768,6 +782,42 @@ Begin
   SortEntries;
 End;
 
+{ signature d'un dossier (nombre d'entrees + tailles + dates) : apres une
+  commande d'Archive compresse lancee du menu contextuel (Decompresser ici,
+  Decompresser..., Ajouter a l'archive...), la minuterie 11 compare la
+  signature du dossier courant toutes les secondes pendant 2 minutes et
+  actualise la vue des qu'elle change (le dossier extrait ou l'archive
+  creee apparait sans F5) }
+Var
+  ArcWatch, ArcSig : LongInt;
+
+Function DirSig(P : String) : LongInt;
+Var H, N, Rc, Off, S : LongInt;
+Begin
+  S := 0;
+  If P <> '' Then
+  Begin
+    H := -1; N := 1;
+    Rc := DosFindFirst(Z(P + '\*.*'), LongInt(@H), $37, LongInt(@FindBuf), 4096, LongInt(@N), 1);
+    While (Rc = 0) And (N > 0) Do
+    Begin
+      Off := 0;
+      While N > 0 Do
+      Begin
+        S := S * 31 + RdL(LongInt(@FindBuf) + Off + 16) + RdW(LongInt(@FindBuf) + Off + 12) * 7 +
+             RdW(LongInt(@FindBuf) + Off + 14) + 1;
+        Dec(N);
+        If RdL(LongInt(@FindBuf) + Off) = 0 Then N := 0
+        Else Off := Off + RdL(LongInt(@FindBuf) + Off);
+      End;
+      N := 1;
+      Rc := DosFindNext(H, LongInt(@FindBuf), 4096, LongInt(@N));
+    End;
+    If H <> -1 Then Dummy := DosFindClose(H);
+  End;
+  DirSig := S;
+End;
+
 { nom affiche d'une entree }
 Function EntName(I : LongInt) : String;
 Begin
@@ -825,6 +875,8 @@ Begin
     Else If (X = 'HTM') Or (X = 'HTML') Then TypeName := L('Document HTML', 'HTML Document', 'HTML-Dokument',
                                                           'Documento HTML', 'Documento HTML')
     Else If X = 'WAV' Then TypeName := L('Son Wave', 'Wave Sound', 'Wave-Klang', 'Suono Wave', 'Sonido Wave')
+    Else If IsArcExt(X) Then TypeName := L('Archive compress'#130'e', 'Compressed Archive', 'Komprimiertes Archiv',
+                                           'Archivio compresso', 'Archivo comprimido')
     Else If (X = 'BMP') Or (X = 'DIB') Then TypeName := L('Image bitmap', 'Bitmap Image', 'Bitmap-Bild', 'Immagine bitmap',
                                                           'Imagen de mapa de bits')
     Else If X = '' Then TypeName := L('Fichier', 'File', 'Datei', 'File', 'Archivo')
@@ -1965,6 +2017,7 @@ Begin
     Else If (X = 'TXT') Or (X = 'PAS') Or (X = 'INI') Or (X = 'SYS') Or (X = 'LOG') Or (X = 'CFG') Or (X = 'ME') Or
        (X = 'INC') Or (X = 'ASM') Or (X = 'DOC') Or (X = '') Then A := AppPath('PASDEV.EXE')
     Else If X = 'WAV' Then A := AppPath('DIGAUDIO.EXE')
+    Else If IsArcExt(X) Then A := AppPath('ARCHIVE.EXE')
     Else If (X = 'MP3') Or (X = 'M3U') Or (X = 'PLS') Then
     Begin
       { Lecteur MP3 : sa liste de lecture part de ce dossier }
@@ -4980,12 +5033,53 @@ End;
     C:\ZGREP.EXE est installe ;
   - un fichier (un seul choisi) : Editeur Hex, qui lance HEXEDIT.EXE avec
     le chemin complet du fichier (vue hexadecimale brute, modifiable en
-    mode edition), si C:\HEXEDIT.EXE est installe }
+    mode edition), si C:\HEXEDIT.EXE est installe ;
+  - une archive compressee (un seul fichier .ZIP, .ARJ, .LZH, .ARC, .ZOO,
+    .GZ, .TAR, .BZ2, .XZ...) : Visualiser l'archive (ARCHIVE archive),
+    Decompresser ici (ARCHIVE /HERE archive : dans un dossier du nom de
+    l'archive), Decompresser... (ARCHIVE /EXTRACT archive : boite
+    Extraire), Tester l'archive (ARCHIVE /CHECK archive) ;
+  - des fichiers ou des dossiers choisis : Ajouter a l'archive...
+    (ARCHIVE /ADD chemins... ; si la ligne depasse 250 caracteres, les
+    chemins sont ecrits un par ligne dans C:\ARCADD.LST et ARCHIVE recoit
+    /ADD @C:\ARCADD.LST) ; si C:\ARCHIVE.EXE est installe }
 Var
   CtxN : LongInt;
   CtxDrv : Char;     { lecteur du menu contextuel (' ' : aucun) }
   CtxGrep : String;  { dossier pour Grep pour OS2Zero ('' : aucun) }
   CtxHex : String;   { fichier pour l'Editeur Hex ('' : aucun) }
+  CtxArc : String;   { archive du menu contextuel ('' : aucune) }
+  CtxAdd : String;   { parametres de ARCHIVE /ADD ('' : aucun) }
+
+{ parametres de ARCHIVE /ADD pour les elements choisis de la liste (fichiers
+  et dossiers) : sur la ligne de commande, ou dans C:\ARCADD.LST (un chemin
+  par ligne) si la ligne serait trop longue }
+Function ArcAddArgs : String;
+Var K, H, A, N : LongInt; S, T : String; Long : Boolean;
+Begin
+  S := ''; Long := False;
+  For K := 0 To NEnt - 1 Do
+    If SelF[K] And ((E(K)^.Kind = ekFile) Or (E(K)^.Kind = ekDir)) Then
+    Begin
+      T := QArg(EntPath(K));
+      If Length(S) + Length(T) + 1 > 240 Then Long := True Else S := S + ' ' + T;
+    End;
+  If Not Long Then
+  Begin
+    ArcAddArgs := Copy(S, 2, 255);
+    Exit;
+  End;
+  ArcAddArgs := '';
+  If DosOpen(Z('C:\ARCADD.LST'), LongInt(@H), LongInt(@A), 0, 0, $12, $21, 0) <> 0 Then Exit;
+  For K := 0 To NEnt - 1 Do
+    If SelF[K] And ((E(K)^.Kind = ekFile) Or (E(K)^.Kind = ekDir)) Then
+    Begin
+      T := EntPath(K) + Chr(13) + Chr(10);
+      DosWrite(H, LongInt(@T[1]), Length(T), LongInt(@N));
+    End;
+  DosClose(H);
+  ArcAddArgs := '@C:\ARCADD.LST';
+End;
 
 Procedure It(Id : LongInt; S : String);
 Begin
@@ -5078,6 +5172,26 @@ Begin
     It(cmHexEd, L('Editeur ~Hex', '~Hex Editor', '~Hex-Editor', 'Editor ~esadecimale', 'Editor ~hexadecimal'));
     Sep;
   End;
+  { archive compressee (un seul fichier choisi) et Ajouter a l'archive
+    (fichiers et dossiers choisis) : Archive compresse (ARCHIVE.EXE) }
+  CtxArc := ''; CtxAdd := '';
+  If Item And (AppPath('ARCHIVE.EXE') <> '') Then
+  Begin
+    If (E(Sel)^.Kind = ekFile) And (SelCount = 1) And IsArcExt(ExtOf(E(Sel)^.Nm)) Then
+    Begin
+      CtxArc := EntPath(Sel);
+      It(cmArcView, L('~Visualiser l''archive', '~View Archive', 'Archiv ~anzeigen', '~Visualizza archivio',
+         '~Ver archivo'));
+      It(cmArcHere, L('D'#130'compresser ~ici', 'Extract ~Here', 'Hier ~entpacken', 'Estrai ~qui',
+         'Extraer ~aqu'#161));
+      It(cmArcExtract, L('~D'#130'compresser...', 'E~xtract...', '~Entpacken...', '~Estrai...', '~Extraer...'));
+      It(cmArcTest, L('~Tester l''archive', '~Test Archive', 'Archiv ~testen', 'Ve~rifica archivio',
+         '~Probar archivo'));
+    End;
+    It(cmArcAdd, L('~Ajouter '#133' l''archive...', '~Add to Archive...', 'Zum Archiv ~hinzuf'#129'gen...',
+       '~Aggiungi all''archivio...', '~A'#164'adir al archivo...'));
+    Sep;
+  End;
   If Item Then
   Begin
     IsDir := (E(Sel)^.Kind = ekDir) And (SelCount = 1);
@@ -5131,6 +5245,14 @@ Begin
   If CtxMenu <> 0 Then Dummy := WinPopupMenu(Client, Client, CtxMenu, X, Y, CtxN, 0);
 End;
 
+{ surveille le dossier courant pendant 2 minutes (voir DirSig) }
+Procedure ArcWatchStart;
+Begin
+  ArcSig := DirSig(CurPath);
+  ArcWatch := 120;
+  Dummy := WinStartTimer(Hab, Client, 11, 1000);
+End;
+
 Procedure Command(Id : LongInt);
 Begin
   Case Id Of
@@ -5176,6 +5298,28 @@ Begin
     cmCopyDisk : If CtxDrv <> ' ' Then RunPm('C:\COPYDISK.EXE', CtxDrv + ':');
     cmGrep : If (CtxGrep <> '') And (AppPath('ZGREP.EXE') <> '') Then RunPm(AppPath('ZGREP.EXE'), QArg(CtxGrep));
     cmHexEd : If (CtxHex <> '') And (AppPath('HEXEDIT.EXE') <> '') Then RunPm(AppPath('HEXEDIT.EXE'), QArg(CtxHex));
+    cmArcView : If CtxArc <> '' Then RunPm(AppPath('ARCHIVE.EXE'), QArg(CtxArc));
+    cmArcHere : If CtxArc <> '' Then
+      Begin
+        ArcWatchStart;
+        RunPm(AppPath('ARCHIVE.EXE'), '/HERE ' + QArg(CtxArc));
+      End;
+    cmArcExtract : If CtxArc <> '' Then
+      Begin
+        ArcWatchStart;
+        RunPm(AppPath('ARCHIVE.EXE'), '/EXTRACT ' + QArg(CtxArc));
+      End;
+    cmArcTest : If CtxArc <> '' Then RunPm(AppPath('ARCHIVE.EXE'), '/CHECK ' + QArg(CtxArc));
+    cmArcAdd :
+      If AppPath('ARCHIVE.EXE') <> '' Then
+      Begin
+        CtxAdd := ArcAddArgs;
+        If CtxAdd <> '' Then
+        Begin
+          ArcWatchStart;
+          RunPm(AppPath('ARCHIVE.EXE'), '/ADD ' + CtxAdd);
+        End;
+      End;
     cmDisconnect :
       If Focus = 1 Then
       Begin
@@ -5459,6 +5603,17 @@ Begin
       ShowSel;
     End;
     WM_PAINT : PaintAll(H);
+    WM_TIMER :
+      If Lo16(Mp1) = 11 Then
+      Begin
+        Dec(ArcWatch);
+        If DirSig(CurPath) <> ArcSig Then
+        Begin
+          ArcSig := DirSig(CurPath);
+          Refresh;
+        End;
+        If ArcWatch <= 0 Then Dummy := WinStopTimer(Hab, H, 11);
+      End;
     WM_BUTTON1DOWN :
     Begin
       Dummy := WinSetFocus(HWND_DESKTOP, H);

@@ -306,6 +306,11 @@ Const
     portage du sh de LINUX-0) : un ecran de terminal noir avec l'invite
     verte $_ }
   OB_BASHFS = 44; OB_BASHWIN = 45; IC_BASH = 196;
+  { Systeme OS2-Zero : Archive compresse (APPS/ARCHIVE.PAS) : une boite
+    d'archives beige serree par une sangle et une boucle, des feuilles qui
+    en sortent ; OB_ARCFILE : un fichier d'archive (.ZIP, .ARJ, .LZH...)
+    d'un dossier, ouvert par ARCHIVE.EXE }
+  IC_ARCHIVE = 197; OB_ARCFILE = 46;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1306,6 +1311,13 @@ Begin
     { texte : ouvert par le Bloc-notes }
     Icon := IC_NOTEPAD; Obj := OB_TEXT;
   End
+  Else If ((E = 'ZIP') Or (E = 'ARJ') Or (E = 'LZH') Or (E = 'LHA') Or (E = 'ARC') Or (E = 'ZOO') Or
+           (E = 'GZ') Or (E = 'TGZ') Or (E = 'TAR') Or (E = 'BZ2') Or (E = 'TBZ') Or (E = 'Z') Or
+           (E = 'XZ') Or (E = 'LZM') Or (E = 'PAK') Or (E = 'CPI')) And FileExists('C:\ARCHIVE.EXE') Then
+  Begin
+    { archive compressee : ouverte par Archive compresse }
+    Icon := IC_ARCHIVE; Obj := OB_ARCFILE;
+  End
   Else If ((E = 'XLC') Or (E = 'XLS') Or (E = 'XLSX')) And (ExcelsiorPath <> '') Then
   Begin
     { classeur (Excelsior, Excel) : ouvert par Excelsior }
@@ -1680,6 +1692,7 @@ Begin
     OB_WORDDOC, OB_XLSDOC : SortCat := 22;
     OB_IMAGE : SortCat := 23;
     OB_SOUND, OB_SONG, OB_MP3 : SortCat := 24;
+    OB_ARCFILE : SortCat := 25;
   Else
     SortCat := 10;
   End;
@@ -1855,6 +1868,11 @@ Begin
           de texte ou d'octets, modification en mode edition }
         If FileExists('C:\HEXEDIT.EXE') Then
           Dummy := NewItem(V, IC_HEXEDIT, OB_GAME, 'Editeur Hex', 'C:\HEXEDIT.EXE');
+        { Archive compresse : gestionnaire d'archives (ZIP, ARJ, LZH, ARC,
+          ZOO, GZIP, TAR, BZIP2, XZ...) : parcourir, ajouter, extraire,
+          tester, copier, deplacer, supprimer }
+        If FileExists('C:\ARCHIVE.EXE') Then
+          Dummy := NewItem(V, IC_ARCHIVE, OB_GAME, 'Archive compress'#130, 'C:\ARCHIVE.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
@@ -5540,6 +5558,21 @@ Begin
         GBox(Hps, X + 12, Y + 11, X + 17, Y + 14, CLR_YELLOW, DRO_FILL);
         GBox(Hps, X + 13, Y + 12, X + 16, Y + 13, CLR_BLUE, DRO_FILL);
       End;
+    IC_ARCHIVE :
+      Begin
+        { boite d'archives beige (couvercle plus fonce), sangle bleue
+          verticale avec une boucle jaune, deux feuilles blanches qui
+          depassent du couvercle }
+        FBox(Hps, X + 7, Y + 19, X + 15, Y + 29, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 9, Y + 26, X + 13, Y + 26, CLR_DARKGRAY);
+        FBox(Hps, X + 14, Y + 18, X + 22, Y + 27, CLR_WHITE, CLR_BLACK);
+        GLn(Hps, X + 16, Y + 24, X + 20, Y + 24, CLR_DARKGRAY);
+        FBox(Hps, X + 2, Y + 2, X + 29, Y + 17, CLR_YELLOW, CLR_BLACK);
+        FBox(Hps, X + 1, Y + 15, X + 30, Y + 20, CLR_BROWN, CLR_BLACK);
+        GBox(Hps, X + 13, Y + 3, X + 18, Y + 19, CLR_BLUE, DRO_FILL);
+        FBox(Hps, X + 12, Y + 8, X + 19, Y + 12, CLR_YELLOW, CLR_BLACK);
+        GBox(Hps, X + 15, Y + 9, X + 16, Y + 11, CLR_BLACK, DRO_FILL);
+      End;
     IC_SCANDISK :
       Begin
         { disque dur gris vu de face, loupe bleue et coche verte }
@@ -7577,6 +7610,7 @@ Begin
       If FileExists('C:\DIGAUDIO.EXE') Then RunPm('C:\DIGAUDIO.EXE', QArg(It(K)^.Path)) Else OpenViewer(It(K)^.Path);
     OB_SONG : RunPm('C:\NOTATOR.EXE', QArg(It(K)^.Path));
     OB_MP3 : RunPm('C:\MP3PLAY.EXE', QArg(It(K)^.Path));
+    OB_ARCFILE : RunPm('C:\ARCHIVE.EXE', QArg(It(K)^.Path));
     OB_IMAGE : RunPm(PaintPath, QArg(It(K)^.Path));
     OB_WORDDOC : RunPm(WordiumPath, QArg(It(K)^.Path));
     OB_XLSDOC : RunPm(ExcelsiorPath, QArg(It(K)^.Path));
@@ -7620,6 +7654,7 @@ Begin
   Deletable := (It(K)^.Shadow <> 0) Or IsFileItem(K) And ((It(K)^.Obj = OB_EXE) Or (It(K)^.Obj = OB_BATCH) Or
                (It(K)^.Obj = OB_DATA) Or (It(K)^.Obj = OB_HTML) Or (It(K)^.Obj = OB_TEXT) Or
                (It(K)^.Obj = OB_IMAGE) Or (It(K)^.Obj = OB_WORDDOC) Or (It(K)^.Obj = OB_XLSDOC) Or
+               (It(K)^.Obj = OB_ARCFILE) Or
                ((It(K)^.Obj = OB_DIR) And (Length(It(K)^.Path) > 3)));
 End;
 

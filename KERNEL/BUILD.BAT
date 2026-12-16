@@ -454,6 +454,18 @@ REM contextuel d'un fichier dans l'Explorateur OS2-Zero
 ECHO == Editeur Hex (OS2PC : APPS\HEXEDIT.PAS)
 ..\BUILD\OS2PC -Q ..\APPS\HEXEDIT.PAS ..\BUILD\CD\HEXEDIT.EXE
 IF NOT EXIST ..\BUILD\CD\HEXEDIT.EXE GOTO ERREUR
+
+REM Archive compresse (APPS\ARCHIVE.PAS, dossier Systeme OS2-Zero) : gestionnaire
+REM d'archives dans l'esprit de 7-Zip et WinZip, a l'apparence d'OS/2 : parcourir
+REM les disques et les archives comme des dossiers, ajouter, extraire, tester,
+REM copier, deplacer, supprimer ; formats ZIP, ARJ, LZH, ARC, ZOO, GZIP, TAR,
+REM TAR.GZ, BZIP2, XZ, COMPRESS (.Z), PAK et CPIO ; l'Explorateur OS2-Zero le
+REM lance par le menu contextuel d'une archive (Visualiser, Decompresser ici,
+REM Decompresser..., Tester) et de toute selection (Ajouter a l'archive...).
+REM ARCHIVE /TEST fait l'essai de tous les formats (sortie sur COM1).
+ECHO == Archive compresse (OS2PC : APPS\ARCHIVE.PAS)
+..\BUILD\OS2PC -Q ..\APPS\ARCHIVE.PAS ..\BUILD\CD\ARCHIVE.EXE
+IF NOT EXIST ..\BUILD\CD\ARCHIVE.EXE GOTO ERREUR
 REM exemples de Zero C# IMAGE\CSHARP (.CS) dans C:\CSHARP
 IF NOT EXIST ..\BUILD\CD\CSHARP\NUL MD ..\BUILD\CD\CSHARP
 COPY ..\IMAGE\CSHARP\*.CS ..\BUILD\CD\CSHARP > NUL

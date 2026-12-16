@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex et Bash. Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé et Bash. Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -11,6 +11,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [North Commander (APPS/NC.PAS) : gestionnaire de fichiers à deux panneaux](#north-commander-appsncpas--gestionnaire-de-fichiers-à-deux-panneaux)
 - [Grep pour OS2Zero (APPS/ZGREP.PAS)](#grep-pour-os2zero-appszgreppas)
 - [Éditeur Hex (APPS/HEXEDIT.PAS)](#éditeur-hex-appshexeditpas)
+- [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -317,3 +318,73 @@ L'<b>Éditeur Hex</b> (objet du dossier <b>Système OS2-Zero</b>, <code>HEXEDIT.
 <img width="640" height="480" alt="OS2-Zero : le menu contextuel d'un fichier dans l'Explorateur, élément Editeur Hex" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HEXEDIT_EXPLORER.png" />
 
 Essais faits dans OS2-Zero (QEMU) : PMSHELL.EXE (500 736 octets) parcouru par la barre de défilement et par Aller à ; « Workplace », « PE » et <code>4C 01 03</code> trouvés ; CONFIG.SYS modifié, enregistré sous un autre nom puis rouvert ; remplacement de toutes les suites <code>DE AD</code> d'un fichier de 665 600 octets (nombre vérifié sous Linux) puis annulation ; comparaison avec un autre fichier ; ouverture depuis le menu contextuel de l'Explorateur. Non vérifié : la molette de la souris (le moniteur de QEMU n'a rien fait défiler).
+
+## Archive compressé (APPS/ARCHIVE.PAS)
+
+L'<b>Archive compressé</b> (objet du dossier <b>Système OS2-Zero</b>, <code>ARCHIVE.EXE</code>) est un gestionnaire d'archives dans le genre de WinZip ou de 7-Zip, avec les menus et l'apparence d'OS/2 Warp 3 : on parcourt les disques, on ouvre une archive comme un dossier, on y ajoute des fichiers, on les extrait, on teste l'archive, on la modifie. Il lit et écrit les formats de l'époque du DOS et d'OS/2 (ZIP, ARJ, LZH, ARC, ZOO) et ceux d'Unix (GZIP, TAR, TAR.GZ, BZIP2, COMPRESS, XZ). Tout est dans un seul source Pascal, sans bibliothèque : le moteur de compression, la ligne de commande et l'interface de Presentation Manager.
+
+<table>
+<tr><th>Format</th><th>Extensions</th><th>Lecture (décompression)</th><th>Écriture (compression)</th></tr>
+<tr><td>ZIP</td><td>.ZIP</td><td>stocké, Shrink, Reduce 1-4, Implode, Deflate, Deflate64, BZip2, LZMA ; chiffrement ZIP traditionnel ; ZIP64 ; ZIP auto-extractibles</td><td>stocké, Deflate (niveaux 1, 6 et 9), chiffrement ZIP par mot de passe</td></tr>
+<tr><td>ARJ</td><td>.ARJ</td><td>méthodes 0 à 4</td><td>0, 1 et 4</td></tr>
+<tr><td>LZH / LHA</td><td>.LZH, .LHA</td><td>lh0, lh1, lh4 à lh7, lzs, lz4, lz5 ; en-têtes de niveau 0, 1 et 2</td><td>lh0, lh5, lh7 (en-tête de niveau 2)</td></tr>
+<tr><td>ARC</td><td>.ARC</td><td>méthodes 1 à 9 (stocké, RLE, squeeze, crunch, squash)</td><td>stocké, RLE, crunch (la plus petite)</td></tr>
+<tr><td>ZOO</td><td>.ZOO</td><td>méthodes 0, 1 (LZW) et 2 (LZH)</td><td>0, 1 et 2</td></tr>
+<tr><td>GZIP</td><td>.GZ</td><td>oui (plusieurs membres)</td><td>oui</td></tr>
+<tr><td>TAR</td><td>.TAR</td><td>ustar, v7, noms longs GNU et pax</td><td>ustar (noms en UTF-8)</td></tr>
+<tr><td>TAR.GZ, TAR.BZ2</td><td>.TGZ, .TBZ</td><td>oui</td><td>oui</td></tr>
+<tr><td>BZIP2</td><td>.BZ2</td><td>oui</td><td>oui (blocs de 100 à 900 Ko)</td></tr>
+<tr><td>COMPRESS</td><td>.Z</td><td>LZW 9 à 16 bits</td><td>oui</td></tr>
+<tr><td>XZ / LZMA</td><td>.XZ, .LZM</td><td>XZ (LZMA2, CRC-32 ou CRC-64) et .LZMA</td><td>XZ</td></tr>
+<tr><td>PAK</td><td>.PAK</td><td>format d'OS2-Zero (MKPAK)</td><td>oui</td></tr>
+<tr><td>CPIO</td><td>.CPI</td><td>newc, crc, odc</td><td>non</td></tr>
+</table>
+
+<ul>
+	<li><b>Fenêtre</b> : menus <b>Fichier</b>, <b>Édition</b>, <b>Affichage</b>, <b>Commandes</b>, <b>Options</b> et <b>Aide</b> (mnémoniques et raccourcis) ; barre d'outils <b>Ajouter</b>, <b>Extraire</b>, <b>Tester</b>, <b>Copier</b>, <b>Déplacer</b>, <b>Supprimer</b>, <b>Informations</b> (boutons grisés quand l'action est impossible) ; barre d'adresse avec le bouton du dossier parent (on peut y taper <code>C:\DOCS\SOURCES.ZIP\SRC</code>) ; barre d'état (sélection, taille, total, date).</li>
+	<li><b>Liste</b> : vue des lecteurs, d'un dossier ou d'une archive (colonnes Nom, Taille, Compressé, Taux, Modifié le, Méthode, CRC) ; un clic sur un en-tête trie (second clic : ordre inverse) ; sélection multiple (clic, Maj+clic, Ctrl+clic, Espace, Inser, Ctrl+A, <code>+</code>, <code>*</code>) ; double-clic ou Entrée : entrer dans un dossier, ouvrir une archive comme un dossier, ou ouvrir un fichier de l'archive avec son programme (extrait dans <code>C:\TEMP\ARCVIEW</code>) ; bouton 2 : menu contextuel.</li>
+	<li><b>Ajouter</b> : nom de l'archive, format (liste des 13 formats qu'il sait écrire), niveau (Sans compression, Rapide, Normal, Maximal) et mot de passe pour le ZIP ; une archive existante reçoit les nouveaux fichiers. <b>Extraire</b> : dossier de destination (proposé au nom de l'archive), chemins complets ou aucun chemin, remplacer ou non les fichiers existants (sinon question Oui / Non / Annuler). <b>Tester</b> : relit tout et vérifie les CRC. <b>Copier vers</b>, <b>Déplacer vers</b>, <b>Supprimer</b>, <b>Informations</b> (format, nombre de fichiers, tailles, taux, commentaire), <b>Propriétés</b>.</li>
+	<li><b>Sans figer la souris</b> : l'ouverture d'une grosse archive, la compression, l'extraction, l'essai et la suppression tournent dans un fil de travail ; une boîte <b>Progression</b> (élément en cours, barre, fichiers <i>n</i> / <i>total</i>, bouton <b>Annuler</b>) suit le travail. Une archive modifiée est écrite dans un fichier temporaire qui remplace l'original à la fin : une erreur ou une annulation ne l'abîme jamais.</li>
+	<li><b>Options</b> gardées dans <code>C:\ARCHIVE.INI</code> : format et niveau par défaut, demander avant de remplacer, tri, barres affichées.</li>
+	<li><b>Bureau</b> : un double-clic sur une archive (ZIP, ARJ, LZH, LHA, ARC, ZOO, GZ, TGZ, TAR, BZ2, TBZ, Z, XZ, LZM, PAK, CPI) dans un dossier du Workplace Shell l'ouvre dans l'Archive compressé.</li>
+	<li><b>Explorateur OS2-Zero</b> : le menu contextuel d'une archive a les éléments <b>Visualiser l'archive</b>, <b>Décompresser ici</b> (dans le dossier de l'archive, sans boîte), <b>Décompresser...</b> (boîte Extraire), <b>Tester l'archive</b> ; celui de tout fichier ou dossier a <b>Ajouter à l'archive...</b> (boîte Ajouter, archive proposée au nom du premier élément). Ces commandes ouvrent seulement les boîtes, la progression et le message de fin ; l'Explorateur actualise la vue tout seul quand le dossier change (archive créée, fichiers extraits).</li>
+	<li><b>Noms de fichiers</b> : OS2-Zero est en page de code 850 ; les noms UTF-8 (ZIP faits sous Unix, TAR, CPIO) sont convertis à la lecture.</li>
+</ul>
+
+Syntaxe :
+
+<pre>
+ARCHIVE [archive | dossier]                  fenêtre (archive ouverte comme un dossier)
+ARCHIVE /ADD élément... | /ADD @liste        boîte Ajouter à l'archive
+ARCHIVE /EXTRACT archive                     boîte Extraire
+ARCHIVE /HERE archive                        extraire dans le dossier de l'archive
+ARCHIVE /CHECK archive                       tester l'archive
+ARCHIVE /L archive                           catalogue (sur COM1 et dans C:\ARCHIVE.LOG)
+ARCHIVE /X archive [dest] [/E] [/O]          extraction (/E : sans les chemins, /O : remplacer)
+ARCHIVE /T archive                           essai (CRC)
+ARCHIVE /A archive [/F:fmt] [/N:0..3] [/P:mdp] fichiers...   ajout
+ARCHIVE /D archive noms...                   suppression
+ARCHIVE /TEST                                essai automatique de tous les formats
+</pre>
+
+<img width="640" height="480" alt="OS2-Zero : l'Archive compressé, un dossier d'une archive ZIP" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Archive compressé, une archive LZH (méthode lh5)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_LZH.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Archive compressé, menu Commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_MENU.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Archive compressé, boîte Extraire" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_EXTRAIRE.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'Archive compressé, progression d'une extraction" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_PROGRESSION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : l'objet Archive compressé dans le dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_DOSSIER.png" />
+
+<img width="640" height="480" alt="OS2-Zero : le menu contextuel d'une archive dans l'Explorateur OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_EXPLORATEUR.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Tester l'archive depuis l'Explorateur OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_TEST.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Ajouter à l'archive depuis l'Explorateur OS2-Zero, choix du format" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHIVE_AJOUTER.png" />
+
+Origine du code : la lecture des ZIP (Shrink, Reduce, Implode) vient d'UNZIP.PAS d'OS2-Zero, la compression Deflate de la zlib portée en Pascal de TOOLS/MKZEXE.PAS, les méthodes ARJ d'ARJ.PAS, lh1 de LHICE.PAS ; GZIP, TAR, BZIP2, XZ et CPIO suivent GZIP.PAS, TAR.PAS, BZIP2.PAS, XZ.PAS et CPIO.PAS du dépôt LINUX-0 de l'auteur ; ZOO, ARC, COMPRESS et lh4 à lh7 sont écrits d'après les descriptions publiques des formats. Le moteur et la ligne de commande se compilent aussi avec Free Pascal (<code>fpc -Mtp -O1 APPS/ARCHIVE.PAS</code>) pour les essais sous Linux.
+
+Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai des CRC, extraction et comparaison, ajout à une archive existante et suppression dans chaque format, puis les niveaux, les méthodes et les mots de passe bons ou mauvais) réussit dans OS2-Zero (QEMU) en 19 s ; 98 essais d'interopérabilité sous Linux avec zip, 7z, arj, jlha, arc, zoo, gzip, tar, bzip2, compress et xz (archives faites par ces outils lues par ARCHIVE, et l'inverse) ; 25 archives faites sous Linux testées sans erreur dans OS2-Zero ; environ 1 300 archives abîmées au hasard ouvertes sans plantage. Dans QEMU : ouverture et parcours de ZIP, LZH et TGZ, extraction avec progression, Décompresser ici, Tester l'archive et Ajouter à l'archive (en ARJ) depuis l'Explorateur, lancement depuis le dossier Système OS2-Zero. Non vérifié : Ctrl+clic (le moniteur de QEMU n'envoie pas une touche tenue pendant un clic).
