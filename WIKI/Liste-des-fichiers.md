@@ -119,6 +119,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Éditeur Hex (dossier Système OS2-Zero du bureau) : un fichier en hexadécimal (offset, 16 octets par ligne) et en caractères, barre de défilement qui montre où est la vue dans le fichier, recherche et remplacement de texte ou d'octets hexadécimaux, Aller à l'offset, modification en mode édition (refrappe ou insertion, annulation, octets modifiés en rouge), blocs, presse-papiers, comparaison, interprétation des données ; menus et apparence d'OS/2. Le menu contextuel d'un fichier dans l'Explorateur OS2-Zero l'ouvre sur ce fichier.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ARCHIVE.PAS</b></td>
+			<td>Archive compressé (dossier Système OS2-Zero du bureau) : gestionnaire d'archives dans le genre de WinZip ou 7-Zip, avec les menus d'OS/2 Warp 3 ; lit et écrit ZIP, ARJ, LZH, ARC, ZOO, GZIP, TAR, TAR.GZ, TAR.BZ2, BZIP2, COMPRESS (.Z), XZ et PAK, lit CPIO et LZMA ; ouvre une archive comme un dossier, ajoute, extrait, teste, supprime, dans un fil de travail avec une boîte de progression ; menu contextuel des archives dans l'Explorateur OS2-Zero (Visualiser, Décompresser ici, Décompresser..., Tester, Ajouter à l'archive) ; ligne de commande <code>/L /X /T /A /D</code> et essai automatique <code>/TEST</code>. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
 			<td><b>FDISK.PAS</b></td>
 			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
 		</tr>

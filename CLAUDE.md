@@ -32,6 +32,13 @@ qu'inventer une nouvelle façon de faire.
 
 - **Répondre en français.** Le code, les commentaires, les messages des
   programmes, la documentation et les messages de commit sont en français.
+- **Le wiki (`WIKI/`) se met à jour à chaque demande**, sans que l'utilisateur
+  ait à le rappeler : nouveau programme, nouvelle fonction, option ou commande,
+  correction de défaut, changement de nom visible, changement d'architecture.
+  Une tâche n'est pas terminée tant que la page du wiki concernée (et, s'il y a
+  lieu, `Liste-des-fichiers.md`, le sommaire de la page, `Home.md` et
+  `_Sidebar.md`) ne décrit pas l'état réel du code. Le wiki ne doit jamais
+  prendre de retard sur le dépôt. Voir sections 7 et 8.
 - Ne pas créer de pull request sans demande explicite. Travailler sur la branche
   indiquée par la session ; committer et pousser à la fin de chaque tâche.
 - Messages de commit : en français, sans accents, sous la forme
@@ -190,11 +197,18 @@ W=/chemin/de/travail bash KERNEL/BUILD.sh
    (`Amorce-et-noyau.md`, `Systèmes-de-fichiers.md`, `Commandes.md`...), et le
    sommaire en tête de cette page ; `IMAGE/LISEZMOI.TXT` : un paragraphe (ASCII,
    sans accents). `README.md` ne reçoit plus de section par programme.
-6. Essai dans QEMU, captures, commit et push ; BUILD complet ; commit des ISO.
+6. Essai dans QEMU, captures (rangées dans `IMAGE/`, montrées dans la page du
+   wiki), commit et push ; BUILD complet ; commit des ISO.
 7. Si le changement touche l'architecture (noyau, DLL, fichiers, chargeurs...),
    mettre à jour les schémas de `APPS/ARCHITEC.PAS` (voir section 10).
 
 ## 8. Documentation : toujours ajouter, ne jamais remplacer
+
+- Toute demande, même une simple correction ou une option ajoutée à un
+  programme existant, se reflète dans le wiki : on complète la section du
+  programme dans sa page (un paragraphe « Corrigé » ou « Nouveau », une capture
+  au besoin) et on corrige ce qui y est devenu faux. Avant de committer, se
+  demander : « quelle page du wiki parle de ce que je viens de changer ? ».
 
 - La documentation complète est le **wiki** (`WIKI/`), publié par
   `.github/workflows/publish-wiki.yml` dans l'onglet Wiki de GitHub quand

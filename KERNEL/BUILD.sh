@@ -646,6 +646,17 @@ echo "== Grep pour OS2Zero (OS2PC : APPS/ZGREP.PAS)"
 # contextuel d'un fichier dans l'Explorateur OS2-Zero
 echo "== Editeur Hex (OS2PC : APPS/HEXEDIT.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/HEXEDIT.PAS" "$W/cd/HEXEDIT.EXE" > "$W/HEXEDIT.log" 2>&1 || { cat "$W/HEXEDIT.log"; exit 1; }
+
+# Archive compresse (APPS/ARCHIVE.PAS, dossier Systeme OS2-Zero) : gestionnaire
+# d'archives dans l'esprit de 7-Zip et WinZip, a l'apparence d'OS/2 : parcourir
+# les disques et les archives comme des dossiers, ajouter, extraire, tester,
+# copier, deplacer, supprimer ; formats ZIP, ARJ, LZH, ARC, ZOO, GZIP, TAR,
+# TAR.GZ, BZIP2, XZ, COMPRESS (.Z), PAK et CPIO ; l'Explorateur OS2-Zero le
+# lance par le menu contextuel d'une archive (Visualiser, Decompresser ici,
+# Decompresser..., Tester) et de toute selection (Ajouter a l'archive...).
+# ARCHIVE /TEST fait l'essai de tous les formats (sortie sur COM1).
+echo "== Archive compresse (OS2PC : APPS/ARCHIVE.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/ARCHIVE.PAS" "$W/cd/ARCHIVE.EXE" > "$W/ARCHIVE.log" 2>&1 || { cat "$W/ARCHIVE.log"; exit 1; }
 # exemples de Zero C# IMAGE/CSHARP (.CS) dans C:\CSHARP (BONJOUR, fonctions
 # hors des classes, LINQ, iterateurs, fichiers, jeu de devinette, Mandelbrot...)
 Exemples CSHARP "$ROOT"/IMAGE/CSHARP/*.CS
