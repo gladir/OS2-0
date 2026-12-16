@@ -30768,7 +30768,18 @@ Begin
         ParseExpr(PI);
         EPMatch(')');
       End;
-      EmitComment('FindClose (stub - Win32 handles auto)');
+      If W32Fpu Then
+      Begin
+        { FindClose : ferme la recherche en cours (handle du runtime) }
+        Lbl := LabelGen;
+        EmitInstr('CMP DWORD PTR [DOS_FINDHDL],-1');
+        EmitInstr('JE ' + Lbl);
+        EmitInstr('PUSH DWORD PTR [DOS_FINDHDL]');
+        EmitInstr('CALL FindClose');
+        EmitInstr('MOV DWORD PTR [DOS_FINDHDL],-1');
+        EmitLabel(Lbl);
+      End
+      Else EmitComment('FindClose (stub - Win32 handles auto)');
       If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
          (TokIsP(EP, ';')) Then
         Inc(EP);
@@ -40146,6 +40157,17 @@ Begin
   EmitInstr('PUSH EBP');
   EmitInstr('MOV EBP,ESP');
   EmitInstr('PUSHAD');
+  { une seule recherche a la fois : la precedente (abandonnee avant sa
+    fin, sans FindClose) est fermee ; sinon chaque FindFirst gardait un
+    handle de recherche du noyau et, apres une soixantaine, FindFirst
+    echouait (ex. HELP de CMD.EXE, qui teste l'existence de chaque
+    commande) }
+  EmitInstr('CMP DWORD PTR [DOS_FINDHDL],-1');
+  EmitInstr('JE ' + TP_RT_PFX + 'FF_NP');
+  EmitInstr('PUSH DWORD PTR [DOS_FINDHDL]');
+  EmitInstr('CALL FindClose');
+  EmitInstr('MOV DWORD PTR [DOS_FINDHDL],-1');
+  EmitLabel(TP_RT_PFX + 'FF_NP');
   { FindFirstFileA(path, &finddata) }
   EmitInstr('MOV EAX,DWORD PTR [EBP+16]');  { Path (ASCIIZ, first pushed) }
   EmitInstr('PUSH OFFSET DOS_FINDDATA');

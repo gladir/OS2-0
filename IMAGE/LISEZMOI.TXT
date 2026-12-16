@@ -4972,6 +4972,22 @@ Les commandes internes et les programmes lances y ecrivent : CMD
 redirige la sortie standard de son processus (SetStdHandle du noyau),
 dont heritent les programmes qu'il lance.
 
+Commande HELP de CMD.EXE
+------------------------
+HELP montre deux listes : les commandes internes de CMD.EXE, puis les
+commandes externes en mode texte du CD (APPEND, ARJ, ATTRIB, BASH,
+CHKDSK, CURL, FDISK, FORMAT, GREP, IPCONFIG, MEM, MODE, PING, SORT,
+UNZIP, WGET, XCOPY... : 66 commandes), une ligne chacune, seulement si
+le programme est present (C:\NOM.EXE ou repertoire de CMD.EXE). Pause a
+chaque ecran plein (Echap ou Q : fin) quand la sortie n'est pas
+redirigee ; HELP | MORE et HELP > AIDE.TXT donnent la liste sans pause.
+HELP commande donne l'aide d'une commande interne ou externe (HELP GREP
+lance GREP /?).
+Corrige dans OS2PC : FindFirst ferme la recherche precedente laissee
+ouverte et FindClose ferme vraiment la recherche ; sinon, apres une
+soixantaine de tests d'existence de fichiers, FindFirst echouait (HELP
+s'arretait a VMDISK).
+
 Tubes de CMD.EXE
 ----------------
 DIR | SORT, TYPE FICHIER.TXT | FIND "mot", DIR *.PAS | WC -l et les

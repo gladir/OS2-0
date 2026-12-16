@@ -2786,6 +2786,139 @@ Begin
  End;
 End;
 
+Procedure UnknownCommand;Forward;
+
+{ Commandes externes (programmes en mode texte du CD) montrees par HELP
+  quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
+Const
+ NExtCmd=66;
+ ExtCmdName:Array[1..NExtCmd]of String[8]=(
+  'APPEND','ARJ','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COMMAND','COMP','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','FDISK','FIND','FORMAT','FSACCESS','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','MODE','MORE','MOVE','NET','OS2PC','PASCAL4','PATCH','PING','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+ ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
+  'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
+  'Cr'#130'er, lire et extraire des archives ARJ',
+  'Rediriger une lettre d''unit'#130' vers une autre',
+  'Afficher ou changer les attributs des fichiers',
+  'Sauvegarder des fichiers sur disquettes ou disque dur',
+  'Interpr'#130'teur de commandes bash d''Unix',
+  'R'#130'gler l''ant'#130'm'#130'moire du syst'#138'me de fichiers HPFS',
+  'V'#130'rifier un disque et corriger ses erreurs (/F)',
+  'Lancer un autre interpr'#130'teur de commandes OS/2',
+  'Interpr'#130'teur de commandes de DOS (COMMAND.COM)',
+  'Comparer deux fichiers',
+  'Pr'#130'parer une disquette de vidage du syst'#138'me',
+  'Zero C# : compilateur C# (LX, PE, MS-DOS)',
+  'Transf'#130'rer une adresse URL (HTTP, HTTPS)',
+  'D'#130'boguer un programme',
+  'Comparer deux disquettes ou images de disquette',
+  'Copier une disquette ou une image de disquette',
+  'Copier des fichiers dans une image de disque FAT',
+  'Rappel et '#130'dition des commandes tap'#130'es',
+  #144'diteur de texte en ligne de commande',
+  'Convertir un fichier EXE en binaire (COM)',
+  'G'#130'rer les partitions d''un disque dur ou d''une image',
+  'Chercher une cha'#140'ne de caract'#138'res dans des fichiers',
+  'Formater un disque (FAT12, FAT16, FAT32, HPFS, NTFS)',
+  'Choisir les unit'#130's d''OS/2 que voient les sessions DOS',
+  'Charger la table des caract'#138'res des modes graphiques',
+  'Chercher des motifs (expressions r'#130'guli'#138'res) dans des fichiers',
+  'Adresse IP d''un nom (DNS)',
+  #144'tat et configuration de l''interface r'#130'seau',
+  'Afficher la configuration IP (/ALL, /RENEW)',
+  'Unit'#130' virtuelle dont la racine est un r'#130'pertoire',
+  'Choisir la disposition du clavier',
+  'Rappel des commandes d'#130'j'#133' tap'#130'es (ON, OFF, LIST)',
+  'Afficher ou changer le nom d''un volume',
+  'Cr'#130'er, lire et extraire des archives LHarc/ICE',
+  #144'diteur de liens (MS-DOS, OS/2 1.x et 2.x, Windows)',
+  'Recr'#130'er OS2.INI et OS2SYS.INI',
+  'Macro assembleur 8086 (compatible MASM 5.x)',
+  'Afficher l''utilisation de la m'#130'moire',
+  'R'#130'gler les p'#130'riph'#130'riques (COM, LPT, CON, '#130'cran)',
+  'Afficher un '#130'cran '#133' la fois',
+  'D'#130'placer des fichiers',
+  'Lecteurs r'#130'seau (NET USE)',
+  'Compilateur Pascal d''OS2-Zero',
+  'Pascal/4 : Pascal '#130'tendu aux instructions d''ABAP/4',
+  'Appliquer des correctifs (octets) '#133' un fichier',
+  #144'cho ICMP vers un h'#147'te',
+  'Interpr'#130'teur Python 3',
+  'Remplacer des fichiers',
+  'Restaurer les fichiers sauvegard'#130's par BACKUP',
+  'Table des versions de DOS rendues aux programmes',
+  'Contr'#147'le du partage des fichiers',
+  'Trier les lignes d''un fichier texte',
+  'SQL Server en ligne de commande (fichiers .MDF)',
+  'Associer une lettre d''unit'#130' '#133' un r'#130'pertoire',
+  'Transf'#130'rer les fichiers syst'#138'me sur un disque',
+  'Afficher l''arbre des r'#130'pertoires',
+  'R'#130'cup'#130'rer des fichiers effac'#130's (DELDIR)',
+  'Extraire les fichiers d''une image de disque FAT',
+  'Extraire les fichiers d''une archive PAK',
+  'Lister, tester et extraire des archives ZIP',
+  'Copier une disquette dans un fichier image',
+  'Compter les lignes, les mots et les octets',
+  'T'#130'l'#130'charger un fichier par HTTP ou HTTPS',
+  'Copier des fichiers et des sous-r'#130'pertoires',
+  'Copier une disquette par un fichier image');
+
+Var
+ HelpRows:Integer;
+ HelpStop:Boolean;
+
+{ une ligne de HELP ; pause a chaque ecran plein quand la sortie n'est
+  pas redirigee (Echap ou Q arrete la liste) }
+Procedure HelpLn(S:String);
+Var
+ C:Char;
+ K:Integer;
+Begin
+ If HelpStop Then Exit;
+ { ligne trop longue : coupee entre deux mots, la suite en retrait sous
+   la description }
+ While Length(S)>79 do Begin
+  K:=80;
+  While(K>11)and(S[K]<>' ')do Dec(K);
+  If K<=11 Then K:=80;
+  HelpLn(Copy(S,1,K-1));
+  If HelpStop Then Exit;
+  S:='          '+Copy(S,K+1,255);
+ End;
+ If Not RedirOn Then Begin
+  If HelpRows+1>23 Then Begin
+   Write('Presse une touche pour continuer (Echap : fin)...');
+   C:=ReadKey;
+   If C=#0 Then C:=ReadKey;
+   Write(#13,'':50,#13);
+   HelpRows:=0;
+   If(C=#27)or(C='q')or(C='Q')Then Begin
+    HelpStop:=True;
+    Exit;
+   End;
+  End;
+  Inc(HelpRows);
+ End;
+ WriteLn(S);
+End;
+
+{ fichier d'une commande externe : C:\NOM.EXE (ou .COM), sinon dans le
+  repertoire de CMD.EXE ; '' si absent }
+Function ExtCmdFile(N:String):String;
+Var
+ D:String;
+ K:Integer;
+Begin
+ ExtCmdFile:='';
+ D:=ParamStr(0);
+ K:=Length(D);
+ While(K>0)and(D[K]<>'\')and(D[K]<>':')do Dec(K);
+ D:=Copy(D,1,K);
+ If FileExist('C:\'+N+'.EXE')Then ExtCmdFile:='C:\'+N+'.EXE' Else
+ If FileExist('C:\'+N+'.COM')Then ExtCmdFile:='C:\'+N+'.COM' Else
+ If(D<>'')and FileExist(D+N+'.EXE')Then ExtCmdFile:=D+N+'.EXE' Else
+ If(D<>'')and FileExist(D+N+'.COM')Then ExtCmdFile:=D+N+'.COM';
+End;
+
 Procedure HelpCommand;Begin
  If ParamList<>''Then Begin
   For J:=Low(CommandList) to High(CommandList) do Begin
@@ -2846,72 +2979,90 @@ Procedure HelpCommand;Begin
     Exit;
    End;
   End;
+  { commande externe de la liste : son aide (commande /?) }
+  For J:=1 to NExtCmd do
+   If(StrToUpper(ParamList)=ExtCmdName[J])and(ExtCmdFile(ExtCmdName[J])<>'')Then Begin
+    CurrCommand:=ExtCmdName[J];
+    ParamList:='/?';
+    UnknownCommand;
+    Exit;
+   End;
  End;
- WriteLn('BREAK     Cette commande permet de fixer ou de demander l''etat du Ctrl+Break.');
- WriteLn('CALL      Cette commande permet d''appeler une sous-routine');
- WriteLn('CD        Cette commande permet de fixer ou de demander le repertoire courant.');
- WriteLn('CHCP      Cette commande permet de changer le page de code');
- WriteLn('CHDIR     Cette commande permet de fixer ou de demander le repertoire courant.');
- WriteLn('CLS       Cette commande permet d''effacer l''ecran.');
- WriteLn('CODEPAGE  Cette commande permet de preparer les pages de codes du systeme.');
- WriteLn('COPY      Cette commande permet d''effacer la copie de fichier vers un autre ',
-                  'emplacement.');
- WriteLn('CTTY      Cette commande permet de changer un peripherique du prompt ',
-                  'de commande du systŠme d''exploitation.');
- WriteLn('DATE      Cette commande permet de fixer ou de demander la date du systeme d''exploitation');
- WriteLn('DETACH    Cette commande permet de lancer un programme en arriere-plan, sans fenetre.');
- WriteLn('DPATH     Cette commande permet d''indiquer les repertoires des fichiers de donnees.');
- WriteLn('DUMPPROCESS Cette commande permet d''ecrire un vidage des processus en erreur.');
- WriteLn('DEL       Cette commande permet d''effectuer la suppression de fichier sur un ',
-                  'unite de disque.');
- WriteLn('DELETE    Cette commande permet d''effectuer la suppression de fichier sur un ',
-                  'unite de disque.');
- WriteLn('DIR       Cette commande permet d''afficher le contenu d''un repertoire dans ',
-                 'l''unite de disque.');
- WriteLn('ECHO      Cette commande permet d''activer ou desactiver le prompt de commande ',
-                 'ou d''afficher un message sur le console du systeme d''exploitation.');
- WriteLn('ENDLOCAL  Cette commande permet de rendre l''environnement sauve par SETLOCAL.');
- WriteLn('ERA       Cette commande permet d''effectuer la suppression de fichier sur un unite de disque.');
- WriteLn('ERASE     Cette commande permet d''effectuer la suppression de fichier sur un unite de disque.');
- WriteLn('EXIT      Cette commande permet de quitter l''interpreteur de commande.');
- WriteLn('EXTPROC   Cette directive designe l''interpreteur d''un fichier de commandes.');
- WriteLn('FOR       Cette commande permet d''effectuer le traitement d''un groupe de ',
-                  'fichier a une commande.');
- WriteLn('HELP      Cette commande permet d''afficher la liste des commandes');
- WriteLn('GOTO      Cette commande permet d''aller '#133' une '#130'tiquette d''un fichier de commandes.');
- WriteLn('IF        Cette commande permet d''effectuer une commande conditionnelle.');
- WriteLn('LH        Cette commande est l''abr'#130'viation de LOADHIGH.');
- WriteLn('LIBPATH   Cette commande permet d''indiquer les r'#130'pertoires de recherche des DLL.');
- WriteLn('LOADHIGH  Cette commande permet d''effectuer le chargement d''un programme dans la m‚moire ',
-                    'sup‚rieur (entre le 640 Ko et 1 Mo).');
- WriteLn('MD        Cette commande permet de creer un repertoire.');
- WriteLn('MKDIR     Cette commande permet de creer un repertoire.');
- WriteLn('PATH      Cette commande permet de fixer ou de demander les chemins de recherche par d‚faut pour ',
-                    'trouver les ex‚cutables dans le systŠme d''exploitation.');
- WriteLn('PAUSE     Cette commande permet d''afficher un message de pause et une ',
-                  'attente d''une action utilisateur pour poursuivre.');
- WriteLn('PROMPT    Cette commande permet de fixer ou de demander le prompt affich‚ par l''interpr‚teur ',
-                    'de commande du systŠme d''exploitation.');
- WriteLn('RD        Cette commande permet de supprimer un repertoire vide.');
- WriteLn('REM       Cette commande permet d''indiquer une remarque.');
- WriteLn('REN       Cette commande permet de renommer un fichier.');
- WriteLn('RENAME    Cette commande permet de renommer un fichier.');
- WriteLn('RMDIR     Cette commande permet de supprimer un repertoire vide.');
- WriteLn('SET       Cette commande permet de fixer ou demander le contenu des ',
-          'variables d''environnement du systeme d''exploitation');
- WriteLn('SETLOCAL  Cette commande permet de sauver l''environnement et le repertoire courant.');
- WriteLn('SHIFT     Cette commande permet de changer la position d''un paramŠtre ',
-                    'de fichier de traitement par lots (Batch).');
- WriteLn('TIME      Cette commande permet de fixer ou l''heure du systeme ',
-                 'd''exploitation');
- WriteLn('TRACE     Cette commande permet d''activer ou d''arr'#136'ter le tra'#135'age du syst'#138'me (TRACEFMT).');
- WriteLn('TRUENAME  Cette commande permet d''afficher le nom complet d''un unite, repertoire ou d''un nom de fichier');
- WriteLn('TYPE      Cette commande permet d''afficher le contenu d''un fichier');
- WriteLn('VER       Cette commande permet de demander la version du systeme d''exploitation.');
- WriteLn('VERIFY    Cette commande permet de fixer ou de demander l''etat du ',
-                    'drapeau de verification de lecture de secteur d''unite ',
-                    'd''allocation du systeme d''exploitation.');
- WriteLn('VOL       Cette commande permet d''afficher le nom du volume d''une unite de disque.');
+ HelpRows:=0;
+ HelpStop:=False;
+ HelpLn('Commandes internes de CMD.EXE :');
+ HelpLn('');
+ HelpLn('BREAK     Cette commande permet de fixer ou de demander l''etat du Ctrl+Break.');
+ HelpLn('CALL      Cette commande permet d''appeler une sous-routine');
+ HelpLn('CD        Cette commande permet de fixer ou de demander le repertoire courant.');
+ HelpLn('CHCP      Cette commande permet de changer le page de code');
+ HelpLn('CHDIR     Cette commande permet de fixer ou de demander le repertoire courant.');
+ HelpLn('CLS       Cette commande permet d''effacer l''ecran.');
+ HelpLn('CODEPAGE  Cette commande permet de preparer les pages de codes du systeme.');
+ HelpLn('COPY      Cette commande permet d''effacer la copie de fichier vers un autre '+
+  'emplacement.');
+ HelpLn('CTTY      Cette commande permet de changer un peripherique du prompt '+
+  'de commande du systŠme d''exploitation.');
+ HelpLn('DATE      Cette commande permet de fixer ou de demander la date du systeme d''exploitation');
+ HelpLn('DETACH    Cette commande permet de lancer un programme en arriere-plan, sans fenetre.');
+ HelpLn('DPATH     Cette commande permet d''indiquer les repertoires des fichiers de donnees.');
+ HelpLn('DUMPPROCESS Cette commande permet d''ecrire un vidage des processus en erreur.');
+ HelpLn('DEL       Cette commande permet d''effectuer la suppression de fichier sur un '+
+  'unite de disque.');
+ HelpLn('DELETE    Cette commande permet d''effectuer la suppression de fichier sur un '+
+  'unite de disque.');
+ HelpLn('DIR       Cette commande permet d''afficher le contenu d''un repertoire dans '+
+  'l''unite de disque.');
+ HelpLn('ECHO      Cette commande permet d''activer ou desactiver le prompt de commande '+
+  'ou d''afficher un message sur le console du systeme d''exploitation.');
+ HelpLn('ENDLOCAL  Cette commande permet de rendre l''environnement sauve par SETLOCAL.');
+ HelpLn('ERA       Cette commande permet d''effectuer la suppression de fichier sur un unite de disque.');
+ HelpLn('ERASE     Cette commande permet d''effectuer la suppression de fichier sur un unite de disque.');
+ HelpLn('EXIT      Cette commande permet de quitter l''interpreteur de commande.');
+ HelpLn('EXTPROC   Cette directive designe l''interpreteur d''un fichier de commandes.');
+ HelpLn('FOR       Cette commande permet d''effectuer le traitement d''un groupe de '+
+  'fichier a une commande.');
+ HelpLn('HELP      Cette commande permet d''afficher la liste des commandes');
+ HelpLn('GOTO      Cette commande permet d''aller '#133' une '#130'tiquette d''un fichier de commandes.');
+ HelpLn('IF        Cette commande permet d''effectuer une commande conditionnelle.');
+ HelpLn('LH        Cette commande est l''abr'#130'viation de LOADHIGH.');
+ HelpLn('LIBPATH   Cette commande permet d''indiquer les r'#130'pertoires de recherche des DLL.');
+ HelpLn('LOADHIGH  Cette commande permet d''effectuer le chargement d''un programme dans la m‚moire '+
+  'sup‚rieur (entre le 640 Ko et 1 Mo).');
+ HelpLn('MD        Cette commande permet de creer un repertoire.');
+ HelpLn('MKDIR     Cette commande permet de creer un repertoire.');
+ HelpLn('PATH      Cette commande permet de fixer ou de demander les chemins de recherche par d‚faut pour '+
+  'trouver les ex‚cutables dans le systŠme d''exploitation.');
+ HelpLn('PAUSE     Cette commande permet d''afficher un message de pause et une '+
+  'attente d''une action utilisateur pour poursuivre.');
+ HelpLn('PROMPT    Cette commande permet de fixer ou de demander le prompt affich‚ par l''interpr‚teur '+
+  'de commande du systŠme d''exploitation.');
+ HelpLn('RD        Cette commande permet de supprimer un repertoire vide.');
+ HelpLn('REM       Cette commande permet d''indiquer une remarque.');
+ HelpLn('REN       Cette commande permet de renommer un fichier.');
+ HelpLn('RENAME    Cette commande permet de renommer un fichier.');
+ HelpLn('RMDIR     Cette commande permet de supprimer un repertoire vide.');
+ HelpLn('SET       Cette commande permet de fixer ou demander le contenu des '+
+  'variables d''environnement du systeme d''exploitation');
+ HelpLn('SETLOCAL  Cette commande permet de sauver l''environnement et le repertoire courant.');
+ HelpLn('SHIFT     Cette commande permet de changer la position d''un paramŠtre '+
+  'de fichier de traitement par lots (Batch).');
+ HelpLn('TIME      Cette commande permet de fixer ou l''heure du systeme '+
+  'd''exploitation');
+ HelpLn('TRACE     Cette commande permet d''activer ou d''arr'#136'ter le tra'#135'age du syst'#138'me (TRACEFMT).');
+ HelpLn('TRUENAME  Cette commande permet d''afficher le nom complet d''un unite, repertoire ou d''un nom de fichier');
+ HelpLn('TYPE      Cette commande permet d''afficher le contenu d''un fichier');
+ HelpLn('VER       Cette commande permet de demander la version du systeme d''exploitation.');
+ HelpLn('VERIFY    Cette commande permet de fixer ou de demander l''etat du '+
+  'drapeau de verification de lecture de secteur d''unite '+
+  'd''allocation du systeme d''exploitation.');
+ HelpLn('VOL       Cette commande permet d''afficher le nom du volume d''une unite de disque.');
+ HelpLn('');
+ HelpLn('Commandes externes (HELP commande ou commande /? : aide de la commande) :');
+ HelpLn('');
+ For J:=1 to NExtCmd do
+  If ExtCmdFile(ExtCmdName[J])<>''Then
+   HelpLn(ExtCmdName[J]+Copy('          ',1,10-Length(ExtCmdName[J]))+ExtCmdDesc[J]);
 End;
 
 Procedure UnknownCommand;

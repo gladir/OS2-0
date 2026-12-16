@@ -86,6 +86,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Bash (BASH.PAS)](#bash-bashpas)
 - [Commande GREP (GREP.PAS)](#commande-grep-greppas)
 - [Corrections : fenêtres OS/2, clavier, SORT, FIND et OS2PC](#corrections--fenêtres-os2-clavier-sort-find-et-os2pc)
+- [Commande HELP de CMD.EXE : toutes les commandes](#commande-help-de-cmdexe--toutes-les-commandes)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -757,3 +758,20 @@ Défauts relevés pendant le portage de Bash, corrigés ensuite :
 <img width="640" height="480" alt="OS2-Zero : fenêtre OS/2 qui montre les 80 colonnes (ligne de 79 chiffres, FIND /C sur un tube et sur plusieurs fichiers)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FENETRE_80COL.png" />
 
 Essais faits dans OS2-Zero (QEMU, console série, plein écran et fenêtre) : une fenêtre OS/2 montre les 80 colonnes (<code>ECHO</code> de 79 chiffres, invite comprise) ; après <code>exit</code> dans Bash en fenêtre ou en plein écran, le dossier Système OS2-Zero reprend le clavier (flèches sans clic) ; dans Bash plein écran, <code>echo abc def</code> corrigé par Ctrl+← et Ctrl+→ donne <code>YabcZ Xdef</code> (déplacements d'un mot) ; <code>FIND /C "e" F1.TXT</code> (4), <code>FIND /C /I "BEGIN" F*.PAS F1.TXT</code> (2 et 0), <code>DIR *.EXE | FIND /C "EXE"</code> (272), <code>FIND /N "an" &lt; F1.TXT</code>, <code>IF ERRORLEVEL</code> après FIND sans résultat (1) et sur un fichier absent (2), <code>SORT ABSENT.TXT</code> (« Fichier introuvable », code 2) ; un programme d'essai compilé par OS2PC : <code>If S = ^Z</code>, <code>C := ^A</code> (1), <code>Repeat ... Until S = ^Z</code> (3 tours), <code>Type P = ^T</code> et <code>Const K = ^Z</code> (26).
+
+## Commande HELP de CMD.EXE : toutes les commandes
+
+<b>Corrigé.</b> <code>HELP</code> ne montrait que les commandes internes de CMD.EXE : GREP, IPCONFIG, XCOPY, FORMAT et les autres programmes en mode texte n'y étaient pas. HELP affiche maintenant deux listes :
+<ul>
+	<li>« Commandes internes de CMD.EXE » ;</li>
+	<li>« Commandes externes » : les 66 commandes en mode texte livrées sur le CD (APPEND, ARJ, ATTRIB, BACKUP, BASH, CHKDSK, CURL, FDISK, FORMAT, GREP, IPCONFIG, MEM, MODE, PING, SORT, UNZIP, WGET, XCOPY...), une ligne chacune. Une commande n'est montrée que si son programme est présent (C:\NOM.EXE, ou dans le répertoire de CMD.EXE).</li>
+</ul>
+Quand la sortie n'est pas redirigée, la liste s'arrête à chaque écran plein (« Presse une touche pour continuer (Echap : fin)... » ; Échap ou Q arrête la liste). Les descriptions trop longues sont coupées entre deux mots, la suite étant placée sous la description. <code>HELP commande</code> donne l'aide d'une commande interne, comme avant, et maintenant aussi celle d'une commande externe : <code>HELP GREP</code> lance <code>GREP /?</code>. <code>HELP | MORE</code> et <code>HELP &gt; AIDE.TXT</code> donnent la liste sans pause.
+
+<img width="640" height="480" alt="OS2-Zero : HELP dans une fenêtre OS/2, page des commandes externes (GREP, IPCONFIG...)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_HELP.png" />
+
+<img width="640" height="480" alt="OS2-Zero : HELP GREP affiche l'aide de la commande GREP" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CMD_HELP_GREP.png" />
+
+<b>Corrigé (OS2PC, FindFirst).</b> En faisant cette liste, on a trouvé un défaut du runtime d'OS2PC. <code>FindFirst</code> (unité Dos) n'avait qu'un handle de recherche et ne fermait pas la recherche précédente quand elle n'avait pas été menée jusqu'au bout, et <code>FindClose</code> ne faisait rien. Chaque test d'existence d'un fichier par FindFirst (comme la fonction FileExist de CMD.EXE) gardait donc une recherche ouverte dans le noyau. Après une soixantaine de recherches, FindFirst échouait : HELP s'arrêtait à VMDISK, et une session de CMD.EXE ouverte longtemps finissait par ne plus trouver ses fichiers. Maintenant, FindFirst ferme d'abord la recherche précédente, et FindClose la ferme vraiment. Tous les programmes sont recompilés avec ce runtime.
+
+Essayé dans OS2-Zero (QEMU, fenêtre OS/2) : HELP montre les deux listes page par page jusqu'à XDFCOPY ; HELP GREP et HELP IPCONFIG affichent l'aide de ces commandes.
