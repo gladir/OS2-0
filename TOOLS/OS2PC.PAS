@@ -3451,6 +3451,7 @@ Type
     EnumCount   : LongInt;     { nombre de valeurs (enum)              }
     IsPacked    : Boolean;     { type PACKED ?                         }
     IsUnsigned  : Boolean;     { type non signe ?                      }
+    Owner       : LongInt;     { routine qui le declare (-1 : global)   }
   End;
 
 Type
@@ -3464,6 +3465,8 @@ Var
   TypeCount : LongInt;
   TypeBuiltinCount : LongInt;       { types predefinis (avant ceux du programme) ; -1 : pas encore fixe }
   TypeShadowK : LongInt;
+  TypeOwnerCur : LongInt;          { routine dont on lit la section TYPE locale (-1 : globale) }
+  TypeLocalCnt : LongInt;          { nombre de types locaux nommes (portee d une routine) }
   TyInt64, TyQWord : LongInt;          { index des types Int64 / QWord }
   UsedRt64 : Boolean;                  { routines 64 bits a emettre }
   TyAnsi   : LongInt;                  { index du type AnsiString }
@@ -7129,6 +7132,7 @@ Begin
   TypeTab^[TypeCount]^.EnumCount   := 0;
   TypeTab^[TypeCount]^.IsPacked    := False;
   TypeTab^[TypeCount]^.IsUnsigned  := AUnsigned;
+  TypeTab^[TypeCount]^.Owner       := TypeOwnerCur;
 
   TypeAdd := TypeCount;
   Inc(TypeCount);
@@ -7148,6 +7152,8 @@ Var I, TI : LongInt;
 Begin
   TypeCount := 0;
   TypeBuiltinCount := -1;
+  TypeOwnerCur := -1;
+  TypeLocalCnt := 0;
   WithDepth := 0;
 
   { Initialiser toute la table a zero }
@@ -7290,10 +7296,16 @@ End;
 { Retourne l index ou -1 si non trouve                         }
 { ------------------------------------------------------------ }
 
+{ TypeScopeRank : distance de la routine en cours (CurProcIdx) a la
+  routine P en remontant les routines englobantes (0 : P elle-meme),
+  -1 si P n englobe pas la routine en cours ; defini apres ProcTab }
+Function TypeScopeRank(P : LongInt) : LongInt; Forward;
+
 Function TypeFindByName(Const AName : TString) : LongInt;
 Var
   I  : LongInt;
   Up : TString;
+  R, BestR : LongInt;
 Begin
   TypeFindByName := -1;
   Up := StrUpperCase(AName);
@@ -7303,8 +7315,27 @@ Begin
     TypeFindByName := TY_IDX_LONGINT;
     Exit;
   End;
+  { type local d une routine : visible seulement dans cette routine et
+    dans celles qu elle englobe ; celui de la routine la plus proche
+    l emporte, puis les types globaux (un type local du meme nom dans
+    une autre routine, ou declare plus haut, n est pas vu) }
+  If TypeLocalCnt > 0 Then
+  Begin
+    BestR := MaxLongInt;
+    For I := TypeCount - 1 DownTo 0 Do
+      If (TypeTab^[I]^.Owner >= 0) And (TypeTab^[I]^.Name = Up) Then
+      Begin
+        R := TypeScopeRank(TypeTab^[I]^.Owner);
+        If (R >= 0) And (R < BestR) Then
+        Begin
+          BestR := R;
+          TypeFindByName := I;
+        End;
+      End;
+    If BestR < MaxLongInt Then Exit;
+  End;
   For I := 0 To TypeCount - 1 Do
-    If TypeTab^[I]^.Name = Up Then
+    If (TypeTab^[I]^.Name = Up) And (TypeTab^[I]^.Owner < 0) Then
     Begin
       TypeFindByName := I;
       Exit;
@@ -9597,8 +9628,17 @@ Begin
     Begin
       If (TokenPool^[I]^.Kind = TK_IDENT) Or (TokenPool^[I]^.Kind = TK_KEYWORD) Then
       Begin
+        { valeur d un enumere declare dans une routine : visible seulement
+          dans cette routine (deux routines peuvent avoir la meme) }
+        If TypeOwnerCur >= 0 Then SymForceNew := True;
         BT := SymAdd(StrUpperCase(TokenPool^[I]^.Val), SK_CONST, TI);
+        SymForceNew := False;
         If BT >= 0 Then SymTab^[BT]^.ImmVal := K;
+        If (BT >= 0) And (TypeOwnerCur >= 0) Then
+        Begin
+          SymTab^[BT]^.IsNested   := True;
+          SymTab^[BT]^.NestParent := TypeOwnerCur;
+        End;
         Inc(K);
       End;
       Inc(I);
@@ -11998,6 +12038,35 @@ End;
 { statiques (IsStatic, label _TPST_n) ; types -> TypeTab.        }
 { ------------------------------------------------------------ }
 
+{ TypeCloneAs : nouveau type nomme AName, copie du type BT (alias
+  d un type deja nomme : Type TText = String[255] ; TNum = LongInt).
+  Le type d origine garde son nom : renommer le type partage (STRING,
+  LONGINT...) le faisait disparaitre du reste du programme. }
+Function TypeCloneAs(BT : LongInt; Const AName : TString) : LongInt;
+Var TI : LongInt;
+Begin
+  TI := TypeAdd(TypeTab^[BT]^.Kind, AName, TypeTab^[BT]^.Size, TypeTab^[BT]^.Align,
+                TypeTab^[BT]^.IsUnsigned, TypeTab^[BT]^.BaseTypeIdx);
+  If TI >= 0 Then
+  Begin
+    TypeTab^[TI]^.Lo := TypeTab^[BT]^.Lo;
+    TypeTab^[TI]^.Hi := TypeTab^[BT]^.Hi;
+    TypeTab^[TI]^.IsOpenArr := TypeTab^[BT]^.IsOpenArr;
+    TypeTab^[TI]^.EnumCount := TypeTab^[BT]^.EnumCount;
+    TypeTab^[TI]^.IsPacked := TypeTab^[BT]^.IsPacked;
+    { types simples (String, LongInt...) : le type de base est l original,
+      comme pour un alias global }
+    If Not (TypeTab^[BT]^.Kind In [TYK_POINTER, TYK_PCHAR, TYK_ARRAY, TYK_SET,
+       TYK_ENUM, TYK_FILE, TYK_PROCVAR, TYK_DYNARR]) Then
+      TypeTab^[TI]^.BaseTypeIdx := BT;
+    TypeTab^[TI]^.FieldCount := TypeTab^[BT]^.FieldCount;
+    If (TypeTab^[BT]^.FieldCount > 0) And FieldRoom(TI, TypeTab^[BT]^.FieldCount) Then
+      Move(TypeTab^[BT]^.Fields^, TypeTab^[TI]^.Fields^,
+           TypeTab^[BT]^.FieldCount * SizeOf(TFieldRec));
+  End;
+  TypeCloneAs := TI;
+End;
+
 Procedure ParseLocalConstType(PI : LongInt; Var I : LongInt; Var LC : LongInt);
 Var
   IsType : Boolean;
@@ -12005,6 +12074,7 @@ Var
   TI, SI, K, J : LongInt;
   RV : Real;
   Sz, Base, V : LongInt;
+  SaveOwner, PendFrom : LongInt;
 
   Procedure AddLocalEntry(Const AName : TString; ATI : LongInt; Const ALbl : TString;
                           ASz : LongInt; AConst : Boolean; AVal : LongInt);
@@ -12031,6 +12101,8 @@ Var
 Begin
   IsType := TokIsKw(I, 'TYPE');
   Inc(I);
+  SaveOwner := TypeOwnerCur;
+  PendFrom := PendPtr2Cnt;
   While I < TokenCount Do
   Begin
     If TokenPool^[I]^.Kind = TK_KEYWORD Then
@@ -12054,14 +12126,30 @@ Begin
     Begin
       { Nom = type }
       If TokIsOp(I, '=') Then Inc(I);
+      { le type appartient a la routine PI : visible seulement dans PI et
+        dans les routines qu elle englobe (TypeFindByName) ; un type du
+        meme nom declare ailleurs (global, autre routine) garde le sien }
+      TypeOwnerCur := PI;
       TI := ParseTypeExprAt(I);
-      { un type local du meme nom dans une autre procedure : le plus recent l emporte }
-      For K := 0 To TypeCount - 1 Do
-        If (TypeTab^[K]^.Name = Name) And (K <> TI) Then TypeTab^[K]^.Name := '';
-      If (TI >= 0) Then TypeTab^[TI]^.Name := Name;
-      SI := SymFind(Name);
-      If (SI >= 0) And (SymTab^[SI]^.Kind = SK_TYPE) Then SymTab^[SI]^.TypeIdx := TI
-      Else If SI < 0 Then SymAdd(Name, SK_TYPE, TI);
+      { alias d un type deja nomme ou partage (String[n], LongInt, autre
+        type) : une copie, sinon le type d origine prenait ce nom }
+      If (TI >= 0) And ((TypeTab^[TI]^.Name <> '') Or (TypeTab^[TI]^.Owner <> PI)) Then
+        TI := TypeCloneAs(TI, Name);
+      TypeOwnerCur := SaveOwner;
+      If TI >= 0 Then
+      Begin
+        TypeTab^[TI]^.Name := Name;
+        TypeTab^[TI]^.Owner := PI;
+        Inc(TypeLocalCnt);
+      End;
+      SymForceNew := True;
+      SI := SymAdd(Name, SK_TYPE, TI);
+      SymForceNew := False;
+      If SI >= 0 Then
+      Begin
+        SymTab^[SI]^.IsNested   := True;
+        SymTab^[SI]^.NestParent := PI;
+      End;
     End
     Else If TokIsPunct(I, ':') Then
     Begin
@@ -12135,13 +12223,18 @@ Begin
           TI := TY_IDX_BOOLEAN;
         V := ConstTokExprAt(I);
         AddLocalEntry(Name, TI, '', 4, True, V);
-        { aussi visible comme constante nommee (bornes de tableaux locaux, etc.) }
-        SI := SymFind(Name);
-        If (SI >= 0) And (SymTab^[SI]^.Kind = SK_CONST) Then SymTab^[SI]^.ImmVal := V
-        Else If SI < 0 Then
+        { aussi visible comme constante nommee (bornes de tableaux locaux,
+          etc.), mais seulement dans la routine PI et celles qu elle
+          englobe : une constante globale du meme nom (ou celle d une autre
+          routine) garde sa valeur }
+        SymForceNew := True;
+        SI := SymAdd(Name, SK_CONST, TI);
+        SymForceNew := False;
+        If SI >= 0 Then
         Begin
-          SI := SymAdd(Name, SK_CONST, TI);
-          If SI >= 0 Then SymTab^[SI]^.ImmVal := V;
+          SymTab^[SI]^.ImmVal     := V;
+          SymTab^[SI]^.IsNested   := True;
+          SymTab^[SI]^.NestParent := PI;
         End;
       End;
     End;
@@ -12150,6 +12243,17 @@ Begin
       If TokIsPunct(I, '(') Or TokIsPunct(I, '[') Then SkipBalancedAt(I) Else Inc(I);
     End;
     If TokIsPunct(I, ';') Then Inc(I);
+  End;
+  TypeOwnerCur := SaveOwner;
+  { pointeurs vers un type local declare plus loin dans la section
+    (PNode = ^TNode ; TNode = Record ...) : resolus ici, dans la portee
+    de la routine }
+  If IsType Then
+  Begin
+    For K := PendFrom To PendPtr2Cnt - 1 Do
+      If (PendPtr2Idx^[K] >= 0) And (TypeTab^[PendPtr2Idx^[K]]^.BaseTypeIdx < 0) Then
+        TypeTab^[PendPtr2Idx^[K]]^.BaseTypeIdx := TypeFindByName(PendPtr2Name^[K]);
+    If PendPtr2Cnt > PendFrom Then PendPtr2Cnt := PendFrom;
   End;
 End;
 
@@ -12458,6 +12562,7 @@ Var
     NLTIdx : LongInt;
     NLSz : LongInt;
     NK : LongInt;
+    NSaveCPI : LongInt;
   Begin
     { Parser les procedures/fonctions imbriquees (TODO 14) }
     { Elles deviennent des entrees separees dans ProcTab }
@@ -12498,6 +12603,10 @@ Var
         { Parametres, resultat et directives (lien statique en [EBP+8]) }
         ProcCC^[NI] := 0; ProcIntr^[NI] := False;
         ProcTab^[NI]^.MangledName := ProcTab^[PPI]^.MangledName + '_' + NName;
+        { declarations lues dans la portee de la routine (types et constantes
+          locales de NI et des routines qui l englobent) }
+        NSaveCPI := CurProcIdx;
+        CurProcIdx := NI;
         ParseSigAt(NI, I, NIsFunc, False, False);
         NRetTIdx := ProcTab^[NI]^.RetTypeIdx;
         NPC := ProcTab^[NI]^.ParamCount; NVM := ProcTab^[NI]^.VarMask;
@@ -12666,6 +12775,7 @@ Var
             Inc(I);
         End;
 
+        CurProcIdx := NSaveCPI;
         { Enregistrer le symbole dans SymTab : un symbole propre, visible
           seulement dans la routine englobante (une variable globale ou une
           autre routine du meme nom garde le sien) }
@@ -12695,6 +12805,7 @@ Begin
 
   While I < TokenCount Do
   Begin
+    CurProcIdx := -1;   { niveau global (une routine le fixe a la sienne) }
     { Suivre la profondeur BEGIN/END pour rester au niveau global }
     If TokenPool^[I]^.Kind = TK_KEYWORD Then
     Begin
@@ -12782,6 +12893,9 @@ Begin
 
         { Parametres, resultat et directives }
         If Not ProcTab^[PI]^.IsForward Then Begin ProcCC^[PI] := 0; ProcIntr^[PI] := False End;
+        { parametres, declarations locales et routines imbriquees : lus dans
+          la portee de PI (ses types et constantes locales) }
+        CurProcIdx := PI;
         ParseSigAt(PI, I, IsFunc, False, ProcTab^[PI]^.IsForward);
         RetTIdx := ProcTab^[PI]^.RetTypeIdx;
         PC := ProcTab^[PI]^.ParamCount; VM := ProcTab^[PI]^.VarMask;
@@ -13179,10 +13293,62 @@ End;
 { Gere ARRAY, RECORD, SET, OBJECT, enums, alias, subrange.     }
 { ------------------------------------------------------------ }
 
+{ ------------------------------------------------------------ }
+{ SkipRoutineAt : I sur PROCEDURE/FUNCTION (hors type procedural) }
+{ : avancer apres la routine, ses declarations locales, ses       }
+{ sous-programmes imbriques et son corps (meme logique que la     }
+{ passe des donnees globales, ParseDataDecls).                    }
+{ ------------------------------------------------------------ }
+Procedure SkipRoutineAt(Var I : LongInt);
+Var
+  NestPend : LongInt;
+  U : TString;
+Begin
+  NestPend := 0;
+  Inc(I);
+  While I < TokenCount Do
+  Begin
+    If (TokenPool^[I]^.Kind = TK_KEYWORD) Or (TokenPool^[I]^.Kind = TK_IDENT) Then
+    Begin
+      U := StrUpperCase(TokenPool^[I]^.Val);
+      If (U = 'FORWARD') Or (U = 'EXTERNAL') Or (U = 'INLINE') Then
+      Begin
+        { declaration sans corps : jusqu au ';' }
+        Inc(I);
+        While (I < TokenCount) And Not TokIsPunct(I, ';') Do Inc(I);
+        If I < TokenCount Then Inc(I);
+        If NestPend > 0 Then
+        Begin
+          Dec(NestPend);
+          Continue;
+        End;
+        Exit;
+      End;
+      If (TokenPool^[I]^.Kind = TK_KEYWORD) And
+         ((U = 'PROCEDURE') Or (U = 'FUNCTION')) And Not TokIsProcType(I) Then
+        Inc(NestPend);
+      If (TokenPool^[I]^.Kind = TK_KEYWORD) And ((U = 'BEGIN') Or (U = 'ASM')) Then
+      Begin
+        Inc(I);
+        SkipToMatchingEnd(I);
+        If TokIsPunct(I, ';') Then Inc(I);
+        If NestPend > 0 Then
+        Begin
+          Dec(NestPend);
+          Continue;
+        End;
+        Exit;
+      End;
+    End;
+    Inc(I);
+  End;
+End;
+
 Procedure ParseTypeDecls;
 Var
   I       : LongInt;
   Depth   : LongInt;
+  InIntf  : Boolean;                   { partie INTERFACE d une unite : en-tetes sans corps }
   Up      : TString;
   TName   : TString;
   TIdx    : LongInt;
@@ -13222,6 +13388,7 @@ Var
 Begin
   I := 0;
   Depth := 0;
+  InIntf := False;
   PendPtrCnt := 0;
   PendPtrCap := 0; PendPtrIdx := Nil; PendPtrName := Nil;
 
@@ -13256,6 +13423,19 @@ Begin
       If Depth > 0 Then
       Begin
         Inc(I);
+        Continue;
+      End;
+
+      If Up = 'INTERFACE' Then InIntf := True
+      Else If Up = 'IMPLEMENTATION' Then InIntf := False;
+
+      { --- Routine : ses sections TYPE locales ne sont pas globales ; elles
+        sont lues avec la routine (ParseLocalConstType, ParseProcDecls) et
+        ne sont visibles que dans celle-ci --- }
+      If ((Up = 'PROCEDURE') Or (Up = 'FUNCTION')) And Not InIntf And
+         Not TokIsProcType(I) Then
+      Begin
+        SkipRoutineAt(I);
         Continue;
       End;
 
@@ -15451,6 +15631,23 @@ Begin
     If Q = P Then
     Begin
       SymNestVisible := True;
+      Exit;
+    End;
+    Q := ProcTab^[Q]^.ParentIdx;
+    Inc(Guard);
+  End;
+End;
+
+Function TypeScopeRank(P : LongInt) : LongInt;
+Var Q, Guard : LongInt;
+Begin
+  TypeScopeRank := -1;
+  Q := CurProcIdx; Guard := 0;
+  While (Q >= 0) And (Q < ProcCount) And (Guard < 64) Do
+  Begin
+    If Q = P Then
+    Begin
+      TypeScopeRank := Guard;
       Exit;
     End;
     Q := ProcTab^[Q]^.ParentIdx;
@@ -68008,6 +68205,7 @@ Begin
   { Analyser les declarations PROCEDURE et FUNCTION (TODO 09) }
   PrgStep(3);
   ParseProcDecls;
+  CurProcIdx := -1;
   CheckRedeclared(DataSymEnd);
   If IsLibrary Then Os2ResolveExports;
 

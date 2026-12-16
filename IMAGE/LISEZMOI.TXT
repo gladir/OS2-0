@@ -5154,6 +5154,25 @@ contenait une autre accolade ouvrante et s'est termine trop tot.
 ^Z (et ^A, ^C...) apres = n'est plus pris pour un type pointeur hors
 d'une section Type (Until S = ^Z; dans EDLIN).
 
+OS2PC : types et constantes locales d'une procedure
+---------------------------------------------------
+Corrige. Un type ou une constante declares dans une procedure (sections
+Type et Const locales) ne sont plus visibles que dans cette procedure et
+dans celles qu'elle contient, comme en Turbo Pascal. Avant, le nom
+restait visible apres la procedure, et quand deux procedures declaraient
+le meme nom, la derniere l'emportait partout : SizeOf(TChannel) du
+decodeur AAC de ANYMP4 et de la Visionneuse video prenait le TChannel du
+decodeur AC3 (31 octets du canal n'etaient pas remis a zero), et une
+constante N d'une procedure imbriquee remplacait la constante globale N.
+Un alias local d'un type deja nomme (Type TText = String[255],
+TLanguage = Integer) renommait le type d'origine : String, LongInt ou
+Integer disparaissaient du reste du programme (LongInt lu sur 16 bits,
+chaine lue comme un pointeur : la commande make de Bash plantait des que
+la commande format etait presente). OS2PC en fait maintenant une copie.
+Deux procedures peuvent aussi declarer les memes valeurs d'enumere.
+Tout le CD a ete recompile et compare : seuls changent OS2PC.EXE et les
+trois programmes qui avaient le defaut (BASH, ANYMP4, VIDPLAY).
+
 Limites
 -------
 - L'unite C: est le CD-ROM (lecture seule) ; les fichiers et repertoires
