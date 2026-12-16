@@ -322,6 +322,10 @@ Var
     change (a annoncer a l'hote) ; ClFromHost 1 = texte venu de l'hote en
     cours de pose (pas renvoye) }
   ClToHost, ClFromHost : LongInt;
+  { presse-papiers texte du systeme (noyau, KrnTaskCtl 140-142 : sessions
+    plein ecran, bash) : KClipSeen = version du noyau deja vue ;
+    ClFromKrn 1 = texte venu du noyau en cours de pose (pas renvoye) }
+  KClipSeen, KClipNext, ClFromKrn : LongInt;
   { --- enumerations, bibliotheques --- }
   EnUse, EnList, EnCount, EnPos : Array[0..MaxEnum - 1] Of LongInt;
   { --- valeurs et couleurs du systeme --- }
@@ -2709,9 +2713,34 @@ Begin
   If WasShown Then InvalScreen(X1, Y1, X2, Y2);
 End;
 
+{ La fenetre active a disparu (detruite ou cachee) : l'activation passe a
+  son proprietaire s'il est encore affiche (fenetre principale sous une
+  boite de dialogue), sinon a la premiere fenetre affichee de premier
+  niveau. Activate envoie WM_ACTIVATE (barre de titre redessinee en bleu) ;
+  si plus rien n'a le focus, la fenetre activee le reprend (sa zone client
+  ou le controle qui l'avait). Sans cela, une boite cachee par
+  WinShowWindow(FALSE) restait la fenetre active : le titre de la fenetre
+  principale restait gris et le clavier n'allait plus nulle part. }
+Procedure ActivateNext(OwnH : LongInt);
+Var I : LongInt;
+Begin
+  I := WIdx(OwnH);
+  If I > 1 Then I := TopFrame(I);
+  If (I < 2) Or (WUse[I] = 0) Or (WPar[I] <> 0) Or (I = ActiveWin) Or Not Shown(I) Then
+  Begin
+    I := ChildTop(0);
+    While (I > 1) And ((I = ActiveWin) Or Not Shown(I)) Do I := SibNext(I, True);
+  End;
+  If I > 1 Then
+  Begin
+    If (FocusWin < 2) Or (WUse[FocusWin] = 0) Then Dummy := WinSetActiveWindow(0, HwOf(I))
+    Else Activate(I);
+  End;
+End;
+
 { WinDestroyWindow(hwnd) : BOOL }
 Function WinDestroyWindow(H : LongInt) : LongInt;
-Var I : LongInt;
+Var I, Own : LongInt;
 Begin
   I := WChk(H);
   If I < 2 Then
@@ -2725,22 +2754,17 @@ Begin
     WinDestroyWindow := 0;
     Exit;
   End;
+  Own := WOwner[I];
   DestroyIdx(I);
   If (ActiveWin = 0) Or (WUse[ActiveWin] = 0) Then
   Begin
-    { la fenetre active detruite : la premiere fenetre affichee de
-      premier niveau est activee (WM_ACTIVATE, barre de titre) et, si
-      plus rien n'a le focus, elle le reprend (sa zone client ou le
-      controle qui l'avait) : apres la fermeture d'une fenetre OS/2, le
-      dossier du bureau qui etait dessous obeit de nouveau au clavier }
+    { la fenetre active detruite : son proprietaire, sinon la premiere
+      fenetre affichee de premier niveau, est activee (WM_ACTIVATE, barre
+      de titre) et, si plus rien n'a le focus, elle le reprend : apres la
+      fermeture d'une fenetre OS/2, le dossier du bureau qui etait dessous
+      obeit de nouveau au clavier }
     ActiveWin := 0;
-    I := ChildTop(0);
-    While (I > 1) And Not Shown(I) Do I := SibNext(I, True);
-    If I > 1 Then
-    Begin
-      If (FocusWin < 2) Or (WUse[FocusWin] = 0) Then Dummy := WinSetActiveWindow(0, HwOf(I))
-      Else Activate(I);
-    End;
+    ActivateNext(Own);
   End;
   WinDestroyWindow := 1;
 End;
@@ -2861,6 +2885,9 @@ Begin
     Changed := True;
     Dummy := SendM(H, WM_SHOW, 0, 0);
     If (FocusWin = I) Or ((FocusWin > 1) And IsChildOf(FocusWin, I)) Then FocusTo(0);
+    { fenetre active cachee (boite de dialogue fermee par
+      WinShowWindow(FALSE)) : l'activation passe a son proprietaire }
+    If (ActiveWin = I) And (WPar[I] = 0) Then ActivateNext(WOwner[I]);
   End;
   If Changed And ((Fl And SWP_NOREDRAW) = 0) Then
   Begin
@@ -6812,15 +6839,23 @@ End;
   taille demandee (adaptateur VBE DISPI) et les fenetres en sont
   averties (WM_SYSVALUECHANGED, SV_CXSCREEN) }
 Procedure VBoxClipSync; Forward;
+Procedure KClipSync; Forward;
 Function VBoxSimWanted : Boolean; Forward;
 
 Procedure VBoxCheck;
 Var H, F, W, Hh, B, K : LongInt;
 Begin
-  If (GMode = 0) Or Not GMine Then Exit;
+  If GMode = 0 Then Exit;
   K := KGetTickCount;
   If (VbxNext <> 0) And (K - VbxNext < 0) Then Exit;
   VbxNext := K + 300;
+  { une session plein ecran est au premier plan : le presse-papiers
+    partage seul (il sert aussi a ces sessions, par le noyau) }
+  If Not GMine Then
+  Begin
+    If (VbxFn <> 0) And (VbxFn <> -1) Then VBoxClipSync;
+    Exit;
+  End;
   If VbxFn = 0 Then
   Begin
     VbxFn := -1;
@@ -6866,6 +6901,7 @@ Begin
   KeyInput(Q);
   MouseInput(Q);
   VBoxCheck;
+  KClipSync;
   { dessin continu (pas de repos de la file) : vidage au plus toutes les
     60 ms }
   If (GShad <> 0) And (GDirty <> 0) And (KGetTickCount - GFlushT >= 60) Then GFlush;
@@ -11988,6 +12024,8 @@ Begin
     ClData[K] := P;
     { texte copie dans PM : l'hote VirtualBox en sera averti }
     If ClFromHost = 0 Then ClToHost := 1;
+    { et le presse-papiers du systeme (sessions plein ecran, bash) }
+    If ClFromKrn = 0 Then KClipSeen := KTask(140, P, N, 0);
   End;
   WinSetClipbrdData := 1;
 End;
@@ -12119,6 +12157,39 @@ Begin
   Dummy := WinSetClipbrdData(0, VbxPk[1], 1, $400);
   ClFromHost := 0;
   ClOpen := 0;
+  If WIdx(ClViewer) > 1 Then Dummy := SendM(ClViewer, WM_DRAWCLIPBOARD, 0, 0);
+  If (Old <> 0) And (Old <> MyPid) Then ClOpen := Old;
+End;
+
+{ presse-papiers texte du systeme (noyau, KrnTaskCtl 140-142), verifie
+  toutes les 300 ms par chaque file de PM, meme quand une session plein
+  ecran est au premier plan : un texte copie hors de PM (Ctrl+Inser en
+  plein ecran, xclip de bash...) devient le contenu CF_TEXT du presse-
+  papiers de PM (et part vers l'hote VirtualBox) ; dans l'autre sens,
+  WinSetClipbrdData CF_TEXT le recopie au noyau. Si un programme a le
+  presse-papiers ouvert, on attend le tour suivant. }
+Procedure KClipSync;
+Var K, S, N, P, Old : LongInt;
+Begin
+  K := KGetTickCount;
+  If (KClipNext <> 0) And (K - KClipNext < 0) Then Exit;
+  KClipNext := K + 300;
+  S := KTask(142, 0, 0, 0);
+  If (S = 0) Or (S = KClipSeen) Then Exit;
+  If (ClOpen <> 0) And Alive(ClOpen) Then Exit;
+  KClipSeen := S;
+  N := KTask(141, 0, 0, 0);
+  P := MemAlloc(N + 1);
+  If P = 0 Then Exit;
+  Dummy := KTask(141, P, N + 1, 0);
+  Old := ClOpen;
+  ClOpen := MyPid;
+  ClFromKrn := 1;
+  Dummy := WinEmptyClipbrd(0);
+  Dummy := WinSetClipbrdData(0, P, 1, $400);
+  ClFromKrn := 0;
+  ClOpen := 0;
+  MemFree(P);
   If WIdx(ClViewer) > 1 Then Dummy := SendM(ClViewer, WM_DRAWCLIPBOARD, 0, 0);
   If (Old <> 0) And (Old <> MyPid) Then ClOpen := Old;
 End;

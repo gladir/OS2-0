@@ -540,7 +540,7 @@ Procedure Vue6;
 Begin
   ArCmd('H|Noyau : pilotes int'#130'gr'#130's, interruptions et appels du BIOS');
   ArCmd('B|6|22|300|127|R|Interruptions (PIC 8259 remapp'#130')');
-  ArCmd('+|IRQ 0  20h horloge PIT 100 Hz|IRQ 1  21h clavier (60h, jeu 1)|IRQ 4  24h COM1 115200 8N1' +
+  ArCmd('+|IRQ 0  20h horloge PIT 100 Hz|IRQ 1  21h clavier, presse-papiers|IRQ 4  24h COM1 115200 8N1' +
     '|IRQ 6  26h disquette 765 (DMA 2)|IRQ 12 2Ch souris PS/2, molette|masques initiaux F8h et ' +
     'FFh|disques, CD, r'#130'seau, USB : sans IRQ');
   ArCmd('B|6|157|300|112|B|Stockage|IDE PIO 1F0h/170h, LBA 28, rep insw|AHCI (PCI 010601h, BAR5) DM' +

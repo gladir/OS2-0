@@ -36,7 +36,10 @@ Library PMVIOP;
   copier, Coller, Plein ecran, Fermer. Marquer : glisser avec le bouton
   1 choisit un rectangle de cellules (MarkingWindowProc), copie dans le
   presse-papiers de PM (texte) ; Coller envoie le texte du presse-papiers
-  au programme, quelques caracteres a la fois (GetPasteChar).
+  au programme, quelques caracteres a la fois (GetPasteChar), 8 Ko au
+  plus. Au clavier : Maj+Inser colle, Ctrl+Inser copie le rectangle marque
+  (tout l'ecran s'il n'y en a pas). Le presse-papiers de PM est celui du
+  systeme (noyau) et celui de l'hote VirtualBox : voir PMWIN.
 
   Handle de console : 56430001h + rang (16 consoles au plus). Codes
   d'erreur : 0, 6 (handle), 50 (non pris en charge : sessions WIN-OS/2
@@ -100,6 +103,8 @@ Library PMVIOP;
 Const
   NO_ERROR = 0; ERROR_INVALID_HANDLE = 6; ERROR_NOT_SUPPORTED = 50; ERROR_INVALID_PARAMETER = 87;
   ERROR_BUSY = 170; ERROR_NO_DATA = 232; ERROR_TIMEOUT = 640;
+  { PasteMax : texte colle (Coller, Maj+Inser) par console }
+  PasteMax = 8192;
   MaxCon = 16; MaxRows = 25; MaxCols = 80; ConCells = 4000; HconBase = $56430001;
   CON_VISIBLE = 1; CON_SESSION = 2; CON_KBD = 4;
   CS_FROZEN = 1; CS_MARKING = 2; CS_SELECTED = 4;
@@ -108,6 +113,7 @@ Const
   WM_BUTTON1UP = $0072; WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074; WM_BUTTON2UP = $0075;
   WM_BUTTON3DOWN = $0077; WM_BUTTON3UP = $0078; WM_CHAR = $007A; WM_BUTTON2CLICK = $0416; WM_CONTEXTMENU = $0424;
   KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
+  VK_INSERT = $1A;
   VK_BACKSPACE = 5; VK_TAB = 6; VK_BACKTAB = 7; VK_NEWLINE = 8; VK_ESC = $0F; VK_ENTER = $1E;
   HWND_DESKTOP = 1; HWND_TOP = 3;
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80; SWP_RESTORE = $1000;
@@ -138,7 +144,7 @@ Var
   CKV, CKX, CKTm : Array[0..MaxCon * 32 - 1] Of LongInt;      { evenements du clavier }
   CPF, CPTm, CPR, CPC : Array[0..MaxCon * 32 - 1] Of LongInt; { evenements de la souris }
   CBuf, CSnap : Array[0..MaxCon * ConCells - 1] Of Byte;      { cellules, image affichee }
-  CPaste : Array[0..MaxCon * 256 - 1] Of Byte;
+  CPaste : Array[0..MaxCon * PasteMax - 1] Of Byte;
   CTitle : Array[0..MaxCon - 1] Of String[60];
   { historique : lignes remontees (0 : ecran de la session), lignes
     gardees par le noyau, lignes poussees vues, lignes ecrites dans le
@@ -750,7 +756,7 @@ Begin
   K := 0;
   While (CPPos[I] < CPLen[I]) And (K < 6) Do
   Begin
-    Kv[0] := CPaste[I * 256 + CPPos[I]]; Kv[1] := 0;
+    Kv[0] := CPaste[I * PasteMax + CPPos[I]]; Kv[1] := 0;
     If KSes(19, CSess[I], LongInt(@Kv)) = 0 Then K := 99
     Else
     Begin
@@ -852,12 +858,12 @@ Begin
   If P <> 0 Then
   Begin
     K := 0;
-    While (RdB(P + K) <> 0) And (N < 255) Do
+    While (RdB(P + K) <> 0) And (N < PasteMax) Do
     Begin
       Ch := RdB(P + K);
       If Ch <> 10 Then
       Begin
-        CPaste[I * 256 + N] := Ch;
+        CPaste[I * PasteMax + N] := Ch;
         Inc(N);
       End;
       Inc(K);
@@ -889,9 +895,9 @@ Procedure ConMenu(I, X, Y : LongInt);
 Begin
   MenuLen := 6; MenuCnt := 0;
   MenuAdd(CM_MARK, '~Marquer');
-  MenuAdd(CM_COPY, '~Copier');
+  MenuAdd(CM_COPY, '~Copier'#9'Ctrl+Inser');
   MenuAdd(CM_COPYALL, '~Tout copier');
-  MenuAdd(CM_PASTE, 'C~oller');
+  MenuAdd(CM_PASTE, 'C~oller'#9'Maj+Inser');
   MenuAdd(0, '');
   If CSess[I] >= 0 Then MenuAdd(CM_FULL, '~Plein ecran');
   If CSess[I] >= 0 Then MenuAdd(CM_PARAMS, 'P~aram'#138'tres...');
@@ -1195,6 +1201,27 @@ Begin
             VK_DOWN : ScrollBack(I, CBack[I] - 1);
             VK_HOME : ScrollBack(I, CHCnt[I]);
             VK_END : ScrollBack(I, 0);
+          End;
+          Exit;
+        End;
+        { Maj+Inser : coller ; Ctrl+Inser : copier le rectangle marque (tout
+          l'ecran s'il n'y en a pas) ; comme dans les fenetres de PM }
+        If ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_INSERT) And ((Fl And KC_ALT) = 0) And
+           ((Fl And (KC_SHIFT Or KC_CTRL)) <> 0) Then
+        Begin
+          If (Fl And KC_CTRL) <> 0 Then
+          Begin
+            CopyCells(I, CMark[I] = 0);
+            If CMark[I] <> 0 Then
+            Begin
+              CMark[I] := 0; CStatus[I] := CStatus[I] And Not (CS_SELECTED Or CS_MARKING);
+              Dummy := WinInvalidateRect(H, 0, 0);
+            End;
+          End
+          Else
+          Begin
+            If CBack[I] > 0 Then ScrollBack(I, 0);
+            PasteText(I);
           End;
           Exit;
         End;
@@ -2030,7 +2057,7 @@ Begin
   If I < 0 Then Exit;
   If CPPos[I] < CPLen[I] Then
   Begin
-    GetPasteChar := CPaste[I * 256 + CPPos[I]];
+    GetPasteChar := CPaste[I * PasteMax + CPPos[I]];
     Inc(CPPos[I]);
   End;
 End;

@@ -28,7 +28,8 @@
   (F3), question "Voulez-vous enregistrer les modifications ?" avant
   Nouveau, Ouvrir et Quitter.
 
-  Raccourcis : Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Z, Ctrl+X, Ctrl+C, Ctrl+V,
+  Raccourcis : Ctrl+N, Ctrl+O, Ctrl+S, Ctrl+Z, Ctrl+X, Ctrl+C, Ctrl+V
+  (et Maj+Suppr, Ctrl+Inser, Maj+Inser, les touches CUA d'OS/2),
   Ctrl+A, Ctrl+F, F3, F5, Suppr ; NOTEPAD fichier ouvre un fichier.
   L'interface suit la variable LANGUAGE de CONFIG.SYS (FR, EN, GR, IT,
   SP). }
@@ -66,7 +67,7 @@ Const
   KC_CHAR = 1; KC_VIRTUALKEY = 2; KC_SHIFT = 8; KC_CTRL = $10; KC_ALT = $20; KC_KEYUP = $40;
   VK_BACKSPACE = $05; VK_TAB = $06; VK_BACKTAB = $07; VK_NEWLINE = $08; VK_ESC = $0F;
   VK_PAGEUP = $11; VK_PAGEDOWN = $12; VK_END = $13; VK_HOME = $14;
-  VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E;
+  VK_LEFT = $15; VK_UP = $16; VK_RIGHT = $17; VK_DOWN = $18; VK_DELETE = $1B; VK_ENTER = $1E; VK_INSERT = $1A;
   VK_F3 = $22; VK_F5 = $24;
   CLR_WHITE = -2; CLR_BLACK = -1; CLR_DARKBLUE = 9; CLR_PALEGRAY = 15;
   { menus }
@@ -1126,6 +1127,11 @@ Begin
   End;
   If (Fl And KC_VIRTUALKEY) <> 0 Then
   Begin
+    { touches CUA d'OS/2 : Maj+Inser coller, Ctrl+Inser copier, Maj+Suppr
+      couper }
+    If (Vk = VK_INSERT) And Sh And Not Ctrl Then Begin Command(idPaste); Exit; End;
+    If (Vk = VK_INSERT) And Ctrl And Not Sh Then Begin Command(idCopy); Exit; End;
+    If (Vk = VK_DELETE) And Sh And Not Ctrl Then Begin Command(idCut); Exit; End;
     If Vk = VK_F3 Then Begin Command(idFindNext); Exit; End;
     If Vk = VK_F5 Then Begin Command(idTime); Exit; End;
     Old := Cur;

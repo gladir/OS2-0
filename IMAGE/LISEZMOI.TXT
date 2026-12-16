@@ -3116,7 +3116,7 @@ OpenSSH, PuTTY ou le Client SSH d'OS/2-0 ; "ssh nom@adresse commande"
 lance CMD.EXE /C commande et rend son code de sortie. Source unique
 APPS\SSHSRV.PAS. Menus Fichier, Serveur (Demarrer, Arreter, Deconnecter
 la session, Parametres : port, inactivite, essais par connexion,
-verrouillage, delai d'authentification, programme de la session,
+verrouillage, delai d'authentification, programme libre de la session,
 journal, demarrage avec OS/2), Utilisateurs (ajouter, mot de passe,
 supprimer : un compte est obligatoire ; 8 a 64 caracteres, lettres et
 chiffres ; SSHSRV.USR garde un PBKDF2-HMAC-SHA-256 sale, jamais le mot
@@ -3131,8 +3131,9 @@ hmac-sha2-256(-etm), echange strict (Terrapin), renouvellement des cles ;
 3 essais par connexion, verrouillage d'une adresse apres 5 echecs, 60 s
 pour s'authentifier, 30 min d'inactivite ; redirections, agent, X11 et
 sftp refuses ; une session a la fois (une connexion non authentifiee
-cede sa place apres 10 s) ; journal SSHSRV.LOG. Session : CMD.EXE dans
-un pseudo-terminal du noyau (KrnSesCtl 25 a 29, ANSI et UTF-8).
+cede sa place apres 10 s) ; journal SSHSRV.LOG. Session : CMD.EXE (ou
+Bash, voir plus bas) dans un pseudo-terminal du noyau (KrnSesCtl 25 a
+29, ANSI et UTF-8).
 Fichiers : C:\SSHSRV (ou D:\SSHSRV) : SSHSRV.CFG, .USR, .KEY, .LOG.
 Cles d'acces (methode publickey) : Fichier -> Exporter une cle d'acces
 cree une cle ECDSA P-256 pour un compte : C:\SSHSRV\CLES\nom.pem
@@ -3156,8 +3157,20 @@ points de controle marques OK, ! (a surveiller), X (risque) ou i
 detail ; Enregistrer le rapport : C:\SSHSRV\SECURITE.TXT. Ligne de
 commande : SSHSRV /AUDIT.
 Aide -> Architecture : schemas techniques en trois pages (1. Couches :
-transport, authentification, connexion, pseudo-terminal, CMD.EXE ;
-2. Cles : treize etapes de l'echange curve25519 ; 3. Session).
+transport, authentification, connexion, pseudo-terminal, CMD.EXE ou
+BASH.EXE ; 2. Cles : treize etapes de l'echange curve25519 ; 3. Session).
+Nouveau : Options -> Interpreteur de commandes... choisit le programme
+lance pour toute nouvelle session SSH : OS/2 Plein ecran (CMD.EXE, par
+defaut ; ssh nom@adresse commande : CMD.EXE /C commande) ou Bash
+(BASH.EXE -l ; ssh nom@adresse commande : BASH.EXE -c "commande", ou
+C:\SSHSRV\SSHEXEC.SH si la commande contient un guillemet). Boite grise a
+boutons radio avec description ; un interpreteur absent de C:\ est
+grise. Le choix est garde dans SSHSRV.CFG (Interpreter=CMD ou BASH) et
+affiche dans le cadre Serveur. Le champ Programme libre de Parametres
+(Shell=, l'ancien "programme de la session") l'emporte s'il est rempli ;
+la boite le dit et propose de le vider. D'autres interpreteurs
+(AmigaDOS, OS-9...) s'ajouteront par une ligne de la table ShTab du
+source. L'aide (F1), qui etait coupee a 255 caracteres, est complete.
 
 Serveur de jeux (GAMESRV.EXE et GAMENET.DLL, dossier Outils reseau)
 -------------------------------------------------------------------
@@ -3892,6 +3905,23 @@ seulement (pas d'images), 32 Ko au plus ; accents convertis entre
 Unicode et la page de codes 850, guillemets et tirets typographiques
 remplaces, autres caracteres : ?. Essai sans VirtualBox : SET
 VBOXSIM=COM2 dans CONFIG.SYS (simulateur de l'hote sur le port COM2).
+
+Presse-papiers du systeme : plein ecran, Fenetre OS/2, bash
+----------------------------------------------------------
+Nouveau : le presse-papiers (et celui de l'hote VirtualBox) sert aussi
+hors des fenetres de PM. Session plein ecran en mode texte (OS/2 Plein
+ecran, Bash plein ecran...) : Maj+Inser colle le texte comme s'il etait
+tape (Echap arrete un long collage) ; Ctrl+Inser passe en mode de
+marquage : un rectangle en video inverse part du curseur, les fleches,
+Debut, Fin, Pg.Prec. et Pg.Suiv. le changent, Ctrl+A prend tout
+l'ecran, Entree copie, Echap abandonne. Fenetre OS/2 et Bash en
+fenetre : Maj+Inser colle (8 Ko au plus), Ctrl+Inser copie le rectangle
+marque a la souris (tout l'ecran sinon). Bloc-notes : Maj+Inser,
+Ctrl+Inser et Maj+Suppr en plus de Ctrl+V, Ctrl+C et Ctrl+X. bash :
+commandes internes xclip (commande | xclip, xclip fichier, xclip -o) et
+xsel (-i, -o, -c). Le noyau garde le texte (KrnTaskCtl 140 a 142) et
+PMWIN le tient egal au presse-papiers de PM et de l'hote, meme quand une
+session plein ecran est au premier plan.
 
 Connexions chiffrees (TLS32.DLL, https://)
 ------------------------------------------
@@ -4972,6 +5002,22 @@ Les commandes internes et les programmes lances y ecrivent : CMD
 redirige la sortie standard de son processus (SetStdHandle du noyau),
 dont heritent les programmes qu'il lance.
 
+Commande HELP de CMD.EXE
+------------------------
+HELP montre deux listes : les commandes internes de CMD.EXE, puis les
+commandes externes en mode texte du CD (APPEND, ARJ, ATTRIB, BASH,
+CHKDSK, CURL, FDISK, FORMAT, GREP, IPCONFIG, MEM, MODE, PING, SORT,
+UNZIP, WGET, XCOPY... : 66 commandes), une ligne chacune, seulement si
+le programme est present (C:\NOM.EXE ou repertoire de CMD.EXE). Pause a
+chaque ecran plein (Echap ou Q : fin) quand la sortie n'est pas
+redirigee ; HELP | MORE et HELP > AIDE.TXT donnent la liste sans pause.
+HELP commande donne l'aide d'une commande interne ou externe (HELP GREP
+lance GREP /?).
+Corrige dans OS2PC : FindFirst ferme la recherche precedente laissee
+ouverte et FindClose ferme vraiment la recherche ; sinon, apres une
+soixantaine de tests d'existence de fichiers, FindFirst echouait (HELP
+s'arretait a VMDISK).
+
 Tubes de CMD.EXE
 ----------------
 DIR | SORT, TYPE FICHIER.TXT | FIND "mot", DIR *.PAS | WC -l et les
@@ -5039,7 +5085,54 @@ seul, le reste s'execute au premier plan ; la ligne d'un programme lance
 fait au plus 255 caracteres ; la sortie d'erreur d'un programme d'OS2-Zero
 ne se redirige pas ; l'environnement est commun a tout le systeme (BASH
 remet en sortant celui qu'il a trouve) ; les outils d'Unix (cat, ls,
-head, tr...) n'existent pas : on utilise TYPE, DIR, SORT, FIND, WC, GREP.
+head, tr...) sont maintenant des commandes internes de bash (voir
+"Commandes Linux integrees a Bash" ci-dessous) ; les programmes d'OS/2 du
+meme nom se lancent en majuscules (SORT, DIR, FIND, GREP...).
+
+Commandes Linux integrees a Bash
+--------------------------------
+BASH.EXE contient 171 commandes de Linux, portees des programmes du depot
+LINUX-0 de l'auteur et incluses dans le meme fichier source BASH.PAS : ce
+sont des commandes internes, cherchees apres les fonctions et les
+commandes internes de bash et avant les programmes de PATH. Plusieurs ont
+le nom d'une commande d'OS/2 qui n'a pas le meme sens (format, sort,
+more, date, tree, free, which...) : dans bash, le nom ecrit exactement en
+minuscules est la commande de Linux ; ecrit autrement (SORT, FORMAT.COM,
+C:\SORT.EXE), il lance le programme d'OS/2. "help" les liste, "help nom"
+en decrit une, "nom --help" donne son aide ; "enable -n nom" la retire,
+"enable nom" la remet, "enable -a" les liste.
+Texte : cat head tail tac rev nl cut paste join comm uniq sort tr expand
+unexpand fold fmt column seq factor expr tee wc pr.
+Encodage et comparaison : split csplit dsplit look strings sum cksum
+md5sum base64 uuencode uudecode od hd hexdump dos2unix fromdos todos
+iconv gettext diff sdiff bdiff cmp dircmp merge.
+Fichiers et systeme : ls cp mv rm rmdir mkdirhier touch stat chmod unlink
+du df free tree which dirname basename env logname id groups getent uname
+sleep clear date cal gcal access mktemp fallocate getopt lastlog ac
+dircolors reboot halt zforce lp more less crontab repeat yes.
+Compression et calcul : format banner bc dc htpasswd htdigest ar gzip
+gunzip zcat gzexe compress pcat bzip2.
+Recherche et editeurs : grep egrep fgrep sed awk ed red ispell replace vi
+nano pico emacs.
+Mise en page : groff nroff eqn geqn neqn gpic grodvi grefer glookbib
+lkbib ref gsoelim checknr checkeq dpost afmtodit addftinfo mtest.
+Developpement : make lex gperf cpp ctags etags h2ph a2p s2p ansi2knr
+aclocal addr2line ldd readelf mkmanifest cvs.
+Langages et images : perl python anytopnm asciitopgm atktopbm lispmtopgm
+macptopbm mtvtoppm bfs.
+Comptes, reseau et donnees : dd useradd userdel groupdel chsh ifconfig
+myisamchk ; presse-papiers : xclip xsel.
+Elles lisent et ecrivent les descripteurs du bash (tubes, redirections,
+$( )), rendent leur code dans $? et s'interrompent par Ctrl+C. python
+lance le vrai Python 3 (PYTHON3.EXE) s'il est installe, sinon le petit
+interpreteur de LINUX-0 (python --mini le force). ldd et readelf lisent
+les PE, LX et NE d'OS2-Zero ; make execute ses recettes dans le bash ;
+ifconfig montre et change l'adresse de TCPIP32 ; useradd, userdel,
+groupdel et chsh tiennent C:\ETC\PASSWD, GROUP et SHELLS (lus par id,
+groups et getent). Limites : lignes de 255 caracteres pour les commandes
+qui travaillent par lignes ; perl et le python minimal sont de petits
+clones pedagogiques ; pas de comptes d'utilisateurs reels ni de droits
+Unix. Le detail est dans le wiki (page Commandes).
 
 Corrections : fenetres OS/2, clavier, SORT, FIND et OS2PC
 ---------------------------------------------------------

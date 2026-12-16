@@ -22,6 +22,8 @@ Program OS2KRNL;
     Partie 4  - Processeur : GDT, IDT, exceptions (ecran TRAP), PIC
     Partie 5  - Minuterie (PIT), horloge temps reel (CMOS), haut-parleur
     Partie 6  - Clavier (IRQ 1) et editeur de ligne de commande
+    Partie 6a - Presse-papiers texte du systeme : Maj+Inser (coller) et
+                Ctrl+Inser (marquer) en plein ecran, KrnTaskCtl 140-142
     Partie 6b - Souris PS/2 (IRQ 12), lue par MOUCALLS.DLL
     Partie 6c - Imprimante (ports paralleles) et moniteurs (MONCALLS.DLL)
     Partie 7  - Memoire : tas du noyau et memoire physique
@@ -1534,6 +1536,9 @@ Procedure Preempt; Forward;
 { Minuterie : a la fin de la tranche (30 ms), une tache interrompue dans le
   code de son programme (fenetre 00400000h-007FFFFFh) cede la place ; le
   noyau et les DLL ne sont jamais interrompus (donnees globales). }
+Procedure PasteFeed; Forward;
+Procedure MarkSync; Forward;
+
 Procedure IrqTimer;
 Begin
   Inc(Ticks);
@@ -1543,6 +1548,9 @@ Begin
     mov eax,ebp
     mov TmpIntEbp,eax
   end;
+  { collage du presse-papiers en cours (Maj+Inser, partie 6a) }
+  If PasteOn Then PasteFeed;
+  If MkReq <> 0 Then MarkSync;
   { temps du processeur : inactif (hlt), par processus, et temps du noyau
     (code interrompu hors du programme : noyau et DLL du systeme) }
   If InHlt Then Inc(IdleTicks)
@@ -1965,6 +1973,302 @@ Begin
   VmKeyChar := Ch;
 End;
 
+{ ==================================================================== }
+{ Partie 6a - Presse-papiers texte du systeme, collage et marquage     }
+{ ==================================================================== }
+{ Un seul texte (32 Ko au plus) partage par tout le systeme :
+    - KrnTaskCtl 140 (P1 = texte, P2 = longueur ou -1 pour une chaine
+      ASCIIZ) le remplace et rend le nouveau numero de version ;
+      141 (P1 = tampon ou 0, P2 = taille du tampon) le recopie (termine
+      par 0) et rend sa longueur ; 142 rend le numero de version (il
+      change a chaque copie).
+    - PMWIN.DLL le tient egal au contenu CF_TEXT du presse-papiers de
+      Presentation Manager (dans les deux sens, toutes les 300 ms, meme
+      quand une session plein ecran est au premier plan) ; le presse-
+      papiers de VirtualBox passe par PM (VBOXGST.DLL) : un texte copie
+      sur l'hote arrive donc aussi ici, et un texte copie ici part vers
+      l'hote.
+    - Session plein ecran en mode texte (OS/2 Plein ecran, bash...) :
+      Maj+Inser colle le texte comme s'il etait tape au clavier (la
+      minuterie en verse quelques caracteres a chaque tic, Retour pour
+      chaque fin de ligne ; Echap arrete un long collage) ;
+      Ctrl+Inser passe en mode de marquage : un rectangle en video
+      inverse part du curseur, les fleches (Debut, Fin, Page prec., Page
+      suiv.) en deplacent le coin, Ctrl+A prend tout l'ecran ; Entree (ou
+      Ctrl+Inser) copie le rectangle (lignes sans les espaces de droite),
+      Echap abandonne. Les touches du marquage ne vont pas au programme.
+  Le marquage travaille dans l'ecran texte (80 x 25) de la session : la
+  memoire du VGA n'est visible en B8000h que dans la table de pages du
+  noyau (KernPT) ou de la session au premier plan (chaque session a la
+  sienne : les autres y voient leur tampon) : MarkSync, appele par
+  l'interruption du clavier (MkReq : demande notee par MarkKey), met
+  KernPT dans le repertoire de pages le temps du travail, comme DoSwitch ;
+  dans le tampon de la session (SLvb) si elle n'est plus au premier plan. }
+Procedure FlushTlb; Forward;
+
+Var
+  ClipBuf : Array[0..32767] Of Byte;
+  ClipLen, ClipSeq : LongInt;
+  PasteOn : Boolean;
+  PastePos, PasteSess, PasteSeq, PastePrev : LongInt;
+  MarkOn : Boolean;
+  MarkSess, MkR0, MkC0, MkR1, MkC1, MkReq : LongInt;
+  MkAttr, MkSet : Array[0..1999] Of Byte;
+
+{ KrnTaskCtl 140 : remplacer le texte }
+Function ClipSetText(A, N : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  If A = 0 Then N := 0
+  Else If N < 0 Then
+  Begin
+    N := 0;
+    While (N < 32767) And (Mem[0:A + N] <> 0) Do Inc(N);
+  End;
+  If N > 32767 Then N := 32767;
+  asm
+    cli
+  end;
+  For I := 0 To N - 1 Do ClipBuf[I] := Mem[0:A + I];
+  ClipBuf[N] := 0;
+  ClipLen := N;
+  Inc(ClipSeq);
+  If ClipSeq = 0 Then ClipSeq := 1;
+  asm
+    sti
+  end;
+  ClipSetText := ClipSeq;
+End;
+
+{ KrnTaskCtl 141 : recopier le texte }
+Function ClipGetText(A, Sz : LongInt) : LongInt;
+Var I, N : LongInt;
+Begin
+  ClipGetText := ClipLen;
+  If (A = 0) Or (Sz <= 0) Then Exit;
+  N := ClipLen;
+  If N > Sz - 1 Then N := Sz - 1;
+  For I := 0 To N - 1 Do Mem[0:A + I] := ClipBuf[I];
+  Mem[0:A + N] := 0;
+End;
+
+{ session plein ecran en mode texte au premier plan (ni PM, ni DOS) }
+Function ClipTextSess : Boolean;
+Begin
+  ClipTextSess := (FgSess >= 0) And (FgSess < MaxSess) And SUsed[FgSess] And (FgSess <> PmSess) And
+                  (SMode[FgSess] = 0) And Not (VmOn And (FgSess = VmSess));
+End;
+
+{ Maj+Inser : coller le presse-papiers dans la session au premier plan }
+Procedure PasteStart;
+Begin
+  If ClipLen <= 0 Then Exit;
+  PastePos := 0; PasteSess := FgSess; PasteSeq := ClipSeq; PastePrev := 0;
+  PasteOn := True;
+End;
+
+{ a chaque tic de la minuterie (100 Hz) : quelques caracteres de plus,
+  tant que le tampon du clavier a de la place }
+Procedure PasteFeed;
+Var N, C, V, Sc, I : LongInt;
+Begin
+  If (FgSess <> PasteSess) Or (ClipSeq <> PasteSeq) Then
+  Begin
+    PasteOn := False;
+    Exit;
+  End;
+  N := 0;
+  While (N < 16) And (PastePos < ClipLen) Do
+  Begin
+    C := ClipBuf[PastePos];
+    V := -1;
+    If C = 13 Then V := $1C0D
+    Else If C = 10 Then
+    Begin
+      If PastePrev <> 13 Then V := $1C0D;
+    End
+    Else If C = 9 Then V := $0F09
+    Else If C >= 32 Then
+    Begin
+      Sc := 0;
+      For I := 58 DownTo 1 Do
+        If (Sc = 0) And ((Ord(KeyLowV[I]) = C) Or (Ord(KeyHighV[I]) = C)) Then Sc := I - 1;
+      If C = 32 Then Sc := $39;
+      V := (Sc Shl 8) Or C;
+    End;
+    If V <> -1 Then
+    Begin
+      If Not KbdPushRaw(V, 0, Ticks * 10) Then Exit;
+      Inc(N);
+    End;
+    PastePrev := C;
+    Inc(PastePos);
+  End;
+  If PastePos >= ClipLen Then PasteOn := False;
+End;
+
+{ attribut en video inverse (fond et texte echanges) }
+Function MarkHi(A : LongInt) : LongInt;
+Var H : LongInt;
+Begin
+  H := ((A And 7) Shl 4) Or ((A Shr 4) And 7) Or (A And 8);
+  If H = A Then H := $70;
+  MarkHi := H;
+End;
+
+{ dessiner le rectangle marque (et effacer l'ancien) }
+Procedure MarkPaint(V : LongInt; Clear : Boolean);
+Var R, C, K, A, Ra, Rb, Ca, Cb : LongInt; Inside : Boolean;
+Begin
+  If MkR0 < MkR1 Then Begin Ra := MkR0; Rb := MkR1; End Else Begin Ra := MkR1; Rb := MkR0; End;
+  If MkC0 < MkC1 Then Begin Ca := MkC0; Cb := MkC1; End Else Begin Ca := MkC1; Cb := MkC0; End;
+  For R := 0 To ScrRows - 1 Do
+    For C := 0 To ScrCols - 1 Do
+    Begin
+      K := R * ScrCols + C;
+      Inside := (Not Clear) And (R >= Ra) And (R <= Rb) And (C >= Ca) And (C <= Cb);
+      A := Mem[0:V + K * 2 + 1];
+      If Inside And (MkSet[K] = 0) Then
+      Begin
+        MkAttr[K] := A;
+        Mem[0:V + K * 2 + 1] := MarkHi(A);
+        MkSet[K] := 1;
+      End
+      Else If (Not Inside) And (MkSet[K] <> 0) Then
+      Begin
+        If A = MarkHi(MkAttr[K]) Then Mem[0:V + K * 2 + 1] := MkAttr[K];
+        MkSet[K] := 0;
+      End;
+    End;
+End;
+
+{ Ctrl+Inser : debut du marquage au curseur de la session }
+Procedure MarkStart;
+Var K : LongInt;
+Begin
+  For K := 0 To 1999 Do MkSet[K] := 0;
+  If CurSess = FgSess Then Begin MkR0 := CurRow; MkC0 := CurCol; End
+  Else Begin MkR0 := SCurRow[FgSess]; MkC0 := SCurCol[FgSess]; End;
+  If (MkR0 < 0) Or (MkR0 >= ScrRows) Then MkR0 := 0;
+  If (MkC0 < 0) Or (MkC0 >= ScrCols) Then MkC0 := 0;
+  MkR1 := MkR0; MkC1 := MkC0;
+  MarkSess := FgSess;
+  MarkOn := True;
+  MkReq := 1;
+End;
+
+{ copier le rectangle marque dans le presse-papiers }
+Procedure MarkCopy(V : LongInt);
+Var R, C, Ra, Rb, Ca, Cb, N, L, K, Ch : LongInt;
+Begin
+  If MkR0 < MkR1 Then Begin Ra := MkR0; Rb := MkR1; End Else Begin Ra := MkR1; Rb := MkR0; End;
+  If MkC0 < MkC1 Then Begin Ca := MkC0; Cb := MkC1; End Else Begin Ca := MkC1; Cb := MkC0; End;
+  N := 0;
+  For R := Ra To Rb Do
+  Begin
+    L := N;
+    For C := Ca To Cb Do
+    Begin
+      K := R * ScrCols + C;
+      Ch := Mem[0:V + K * 2];
+      If Ch = 0 Then Ch := 32;
+      ClipBuf[N] := Ch;
+      Inc(N);
+      If Ch <> 32 Then L := N;
+    End;
+    N := L;
+    If R < Rb Then
+    Begin
+      ClipBuf[N] := 13; ClipBuf[N + 1] := 10;
+      N := N + 2;
+    End;
+  End;
+  ClipBuf[N] := 0;
+  ClipLen := N;
+  Inc(ClipSeq);
+  If ClipSeq = 0 Then ClipSeq := 1;
+End;
+
+{ fin du marquage : Cp = copier d'abord }
+Procedure MarkEnd(Cp : Boolean);
+Begin
+  If Cp Then MkReq := 2 Else MkReq := 3;
+  MarkOn := False;
+End;
+
+{ faire la demande de dessin ou de copie (MkReq : 1 dessiner, 2 copier
+  puis effacer, 3 effacer), quand l'ecran de la session est accessible }
+Procedure MarkSync;
+Var V, Pde : LongInt;
+Begin
+  If MkReq = 0 Then Exit;
+  If (MarkSess < 0) Or (MarkSess >= MaxSess) Or Not SUsed[MarkSess] Then
+  Begin
+    MkReq := 0; MarkOn := False;
+    Exit;
+  End;
+  Pde := -1;
+  If FgSess = MarkSess Then
+  Begin
+    V := VideoBase;
+    If (CurSess <> FgSess) And (KernPT <> 0) Then
+    Begin
+      Pde := MemL[0:PageDir];
+      MemL[0:PageDir] := KernPT Or 7;
+      FlushTlb;
+    End;
+  End
+  Else V := SLvb[MarkSess];
+  If V = 0 Then Exit;
+  Case MkReq Of
+    1 : MarkPaint(V, False);
+    2 : Begin
+          MarkCopy(V);
+          MarkPaint(V, True);
+        End;
+    3 : MarkPaint(V, True);
+  End;
+  MkReq := 0;
+  If Pde <> -1 Then
+  Begin
+    MemL[0:PageDir] := Pde;
+    FlushTlb;
+  End;
+End;
+
+{ une touche enfoncee pendant le marquage }
+Procedure MarkKey(Sc : LongInt);
+Begin
+  If FgSess <> MarkSess Then
+  Begin
+    MarkEnd(False);
+    Exit;
+  End;
+  Case Sc Of
+    $48 : If MkR1 > 0 Then Dec(MkR1);
+    $50 : If MkR1 < ScrRows - 1 Then Inc(MkR1);
+    $4B : If MkC1 > 0 Then Dec(MkC1);
+    $4D : If MkC1 < ScrCols - 1 Then Inc(MkC1);
+    $47 : MkC1 := 0;
+    $4F : MkC1 := ScrCols - 1;
+    $49 : MkR1 := 0;
+    $51 : MkR1 := ScrRows - 1;
+    $1E : If (KbdState And 4) <> 0 Then
+          Begin
+            MkR0 := 0; MkC0 := 0; MkR1 := ScrRows - 1; MkC1 := ScrCols - 1;
+          End;
+    $1C, $52 : Begin
+                 MarkEnd(True);
+                 Exit;
+               End;
+    $01 : Begin
+            MarkEnd(False);
+            Exit;
+          End;
+  End;
+  MkReq := 1;
+End;
+
 { un octet du clavier (jeu 1) : interruption du clavier, ou code rendu par
   KrnKbdCtl 5 (Serveur Bureau a distance) ; l'appelant envoie la fin
   d'interruption }
@@ -2053,6 +2357,35 @@ Begin
       Exit;
     End;
     Port[$64] := $FE;
+  End;
+  { presse-papiers (partie 6a) : marquage en cours, Echap pendant un
+    collage, Ctrl+Inser (marquer) et Maj+Inser (coller) dans une session
+    plein ecran en mode texte }
+  If MarkOn Then
+  Begin
+    If (Up = 0) And (Sc <> 0) And (KbdState = Old) Then MarkKey(Sc);
+    MarkSync;
+    If Toggle Then KbdLeds;
+    KbdE0 := False;
+    Exit;
+  End;
+  If PasteOn And (Up = 0) And (Sc = $01) Then
+  Begin
+    PasteOn := False;
+    KbdE0 := False;
+    Exit;
+  End;
+  If (Up = 0) And (Sc = $52) And ((KbdState And $0008) = 0) And ((KbdState And $0007) <> 0) And
+     (KbdE0 Or Not KbdNum) And ClipTextSess Then
+  Begin
+    If (KbdState And $0004) = 0 Then PasteStart
+    Else If MkReq = 0 Then
+    Begin
+      MarkStart;
+      MarkSync;
+    End;
+    KbdE0 := False;
+    Exit;
   End;
   { Alt+Echap : session suivante ; Ctrl+Echap (hors de PM) : retour a
     Presentation Manager (pas quand l'ordinateur est verrouille) }
@@ -11874,6 +12207,13 @@ Begin
            KrnTaskCtl := ZxExeRead(FullPathOf(P1), 0, P2, 0, True)
          Else KrnTaskCtl := -1;
    132 : ZxCacheDrop;
+   { presse-papiers texte du systeme (partie 6a) : 140 : remplacer (P1 =
+     texte, P2 = longueur ou -1 : ASCIIZ ; rend la version) ; 141 :
+     recopier (P1 = tampon ou 0, P2 = taille ; rend la longueur) ; 142 :
+     version (change a chaque copie) }
+   140 : KrnTaskCtl := ClipSetText(P1, P2);
+   141 : KrnTaskCtl := ClipGetText(P1, P2);
+   142 : KrnTaskCtl := ClipSeq;
   End;
 End;
 
