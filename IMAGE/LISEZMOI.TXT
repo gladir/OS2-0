@@ -3748,7 +3748,8 @@ s'il est la : informations de l'invite (version de l'hote), souris
 absolue (position lue a chaque paquet PS/2, pointeur de l'hote cache :
 un seul pointeur), taille de l'ecran demandee par l'hote (fenetre
 redimensionnee, ajustement automatique) appliquee par PMWIN (verifiee
-toutes les 300 ms). Adaptateur graphique de VirtualBox, QEMU, Bochs :
+toutes les 300 ms), presse-papiers partage (texte, voir plus loin).
+Adaptateur graphique de VirtualBox, QEMU, Bochs :
 interface VBE DISPI (ports 1CEh/1CFh), toute resolution.
 Installation sous VirtualBox : OS2LDR reactive la ligne A20 apres le
 chargement du noyau (le BIOS de VirtualBox la laisse coupee apres les
@@ -3876,6 +3877,21 @@ WRITE, CLOSE, LIST, INFORMATION, REMOVE, RENAME, FLUSH ; noms UTF-16
 C:\VBOXSF.IFS a la premiere demande. Hors de VirtualBox : "Ce PC n'est
 pas une machine virtuelle VirtualBox". Dossier inconnu : "Le dossier
 partage X n'existe pas dans les parametres de la machine VirtualBox".
+
+Presse-papiers partage de VirtualBox (VBOXGST.DLL, PMWIN.DLL)
+-------------------------------------------------------------
+Dans VirtualBox : Peripheriques -> Presse-papier partage ->
+Bidirectionnel (ou Hote vers invite, Invite vers hote). Un texte copie
+sur l'hote (par exemple l'adresse d'une page dans le navigateur de
+Windows) se colle dans OS2-Zero (Ctrl+V ou Maj+Inser : Navigateur Web,
+Bloc-notes, champs de saisie...), et un texte copie dans OS2-Zero se
+colle sur l'hote. Rien a installer : VBOXGST.DLL parle au service HGCM
+VBoxSharedClipboard de l'hote (protocole des Additions 6.0, accepte par
+VirtualBox 6.1 et 7.x) ; PMWIN.DLL verifie toutes les 300 ms. Texte
+seulement (pas d'images), 32 Ko au plus ; accents convertis entre
+Unicode et la page de codes 850, guillemets et tirets typographiques
+remplaces, autres caracteres : ?. Essai sans VirtualBox : SET
+VBOXSIM=COM2 dans CONFIG.SYS (simulateur de l'hote sur le port COM2).
 
 Connexions chiffrees (TLS32.DLL, https://)
 ------------------------------------------

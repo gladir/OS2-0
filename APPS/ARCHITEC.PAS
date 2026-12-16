@@ -614,7 +614,7 @@ Begin
   ArCmd('B|6|200|306|82|Y|Syst'#138'mes de fichiers (.IFS)|HPFS 00E00000h, NTFS 00A60000h|  43 points FS' +
     '_* chacun|SMB (TCPIP32), VBOXSF (HGCM)|appellent FSH_DoVolIO du noyau');
   ArCmd('B|320|200|306|82|K|Compatibilit'#130' et invit'#130'|API16 00FC0000h : OS/2 1.x (NE)|VBOXGST, VMWTOO' +
-    'LS : sans importation|  souris absolue, '#130'cran, dossiers|  charg'#130's par MOUCALLS et PMWIN');
+    'LS : sans importation|  souris, '#130'cran, dossiers, presse-papiers|  charg'#130's par MOUCALLS et PMWIN');
   ArCmd('B|6|290|620|108|R|OS2KRNL : exports PE sous le nom DOSCALLS.DLL');
   ArCmd('+|144 noms Win32 (CreateFileA, ReadFile, CreateProcessA...), les Krn* et FSH_*|ResolveImpo' +
     'rt : exports du noyau d''abord, puis la DLL nomm'#130'e (LoadModule)|r'#130'gion 00800000h-00FFFFFFh ' +
