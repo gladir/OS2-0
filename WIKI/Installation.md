@@ -8,6 +8,7 @@ OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/
 - [Russe et arabe (nouveau)](#russe-et-arabe-nouveau)
 - [Roumain (nouveau)](#roumain-nouveau)
 - [Portugais, suédois et danois (corrigé)](#portugais-suédois-et-danois-corrigé)
+- [Canada : clavier canadien français (nouveau)](#canada--clavier-canadien-français-nouveau)
 
 ## Essayer OS2-0
 
@@ -154,3 +155,13 @@ Il fallait aussi corriger l'affichage : la police de Presentation Manager est ce
 <img width="640" height="480" alt="OS2-Zero : installation en danois, page Bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_DK.png" />
 
 Essai (QEMU) : `INSTALL /LANG:PT`, `/LANG:SE` et `/LANG:DK` avec un disque vierge de 300 Mo : page Bienvenue (ã, õ, ø, æ, å corrects), Avancée -> Configuration du système (pays, clavier et langue de chaque pays, libellés dans leurs colonnes), et en suédois la page de partitionnement. Pas encore essayé : une installation complète dans ces langues.
+
+## Canada : clavier canadien français (nouveau)
+
+Dans la page **Configuration du système**, le clavier suit maintenant le pays choisi (liste du pays ou flèches) : chaque pays donne son clavier (France -> Français 189, Belgique -> Belge 120, Suisse -> Suisse romand 150f...). Pour le **Canada (002)**, le clavier dépend de la langue de l'installation : en français, c'est le clavier **Canadien français (058)** (`DEVINFO=KBD,CF` dans le `CONFIG.SYS` du disque) ; dans les autres langues, US English (103). Avant, choisir Canada laissait le clavier de France.
+
+Le clavier reste un choix à part : on peut le changer ensuite (icône Clavier), par exemple pour garder un clavier US English avec le pays Canada ; ce choix n'est remplacé que si l'on change de nouveau de pays. Changer de langue remet, comme avant, le pays et le clavier de cette langue.
+
+<img width="640" height="480" alt="OS2-Zero : installation, pays Canada et clavier Canadien français" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_CLAVIER_CF.png" />
+
+Essai (QEMU, disque vierge de 200 Mo) : Configuration du système en français, pays Canada choisi dans la liste -> clavier « Canadien français (058) » ; puis clavier US English choisi à la main -> « US English (103) » reste affiché avec le pays Canada. Pas encore essayé : une installation complète avec ce clavier.

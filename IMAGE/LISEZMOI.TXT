@@ -1339,6 +1339,10 @@ redemarrage), SetEnvironmentVariableA.
 pilote IDE du noyau n'attendait pas assez la fin du vidage du cache du
 disque (CACHE FLUSH, apres chaque ecriture) ; il attend maintenant a la
 minuterie, jusqu'a 30 s. Le pilote AHCI a la meme garde.)
+(Nouveau : dans la Configuration du systeme, le clavier suit le pays
+choisi. Canada en francais : clavier Canadien francais (058, CF) ;
+Canada dans une autre langue : US English. Le clavier peut toujours
+etre change ensuite ; il n'est remplace que si le pays change.)
 
 Langue (variable LANGUAGE de CONFIG.SYS)
 ----------------------------------------

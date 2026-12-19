@@ -3327,6 +3327,20 @@ Begin
   Dummy := KSetEnv(Z2('LANGUAGE'), LongInt(@TxtBuf));
 End;
 
+{ Pays choisi : le clavier suit (meme indice dans KbdName). Canada (6) :
+  clavier Canadien francais quand la langue est le francais, US English
+  pour les autres langues. L'utilisateur peut ensuite changer le clavier
+  (ligne Clavier), ce choix n'est pas modifie tant que le pays ne change
+  pas. }
+Procedure CountryKbd;
+Var C : LongInt;
+Begin
+  C := CfgVal[CF_COUNTRY];
+  If (C < 0) Or (C >= NCountry) Then Exit;
+  If (C = 6) And (Lang <> 0) Then CfgVal[CF_KBD] := 1
+  Else CfgVal[CF_KBD] := C;
+End;
+
 Procedure BuildPage; Forward;
 
 Procedure CloseChoice;
@@ -3346,6 +3360,7 @@ Begin
     If (V >= 0) And (V < CfgCnt[ChItem]) Then
     Begin
       If ChItem = CF_LANG Then ApplyLang(V) Else CfgVal[ChItem] := V;
+      If ChItem = CF_COUNTRY Then CountryKbd;
     End;
   End;
   CloseChoice;
@@ -4177,6 +4192,7 @@ Begin
     Begin
       If T < CfgY[I] + 25 Then CfgVal[I] := (CfgVal[I] + 1) Mod CfgCnt[I]
       Else CfgVal[I] := (CfgVal[I] + CfgCnt[I] - 1) Mod CfgCnt[I];
+      If I = CF_COUNTRY Then CountryKbd;
       Dummy := WinInvalidateRect(Client, 0, 1);
       Exit;
     End;
