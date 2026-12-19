@@ -28,6 +28,8 @@ Le fichier <b>DLL/DOSCALLS.PAS</b> est la bibliothèque OS/2 <b>DOSCALLS.DLL</b>
 
 Le programme <b>DLL/TESTDOS.PAS</b> vérifie un échantillon de ces fonctions sous OS/2-0 (59 vérifications).
 
+<b>Nouveau (pages de codes à double octet).</b> <code>DosSetProcessCp</code> accepte toujours les pages 932 (japonais), 1381 (chinois simplifié) et 949 (coréen), même si <code>CODEPAGE=</code> ne les prépare pas ; <code>DosQueryDBCSEnv</code> rend pour elles les plages des premiers octets (81h-9Fh et E0h-FCh ; A1h-FEh) ; les fonctions de pays acceptent ces pages et connaissent la Corée du Sud (082) et la Chine (086). Le dessin des caractères est fait par PMWIN et PMGPI : voir [Caractères à double octet](Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau).
+
 ## Bibliothèque FKA.DLL
 
 

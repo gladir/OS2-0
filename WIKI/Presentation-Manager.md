@@ -12,6 +12,7 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Bibliothèque PMSHAPI.DLL](#bibliothèque-pmshapidll)
 - [Bibliothèque PMSPL.DLL](#bibliothèque-pmspldll)
 - [Bibliothèque PMVIOP.DLL et fenêtres OS/2](#bibliothèque-pmviopdll-et-fenêtres-os2)
+- [Caractères à double octet (japonais, chinois, coréen) (nouveau)](#caractères-à-double-octet-japonais-chinois-coréen-nouveau)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -194,3 +195,25 @@ Le noyau a trois nouvelles opérations de KrnSesCtl : 18 (écran d'une session :
 <b>Nouveau (presse-papiers).</b> Dans une fenêtre OS/2, <b>Maj+Inser</b> colle et <b>Ctrl+Inser</b> copie le rectangle marqué (tout l'écran s'il n'y en a pas) ; le menu montre ces touches à côté de Copier et Coller, et le collage va jusqu'à 8 Ko (255 caractères auparavant). PMWIN tient le presse-papiers de PM égal à celui du noyau (sessions plein écran, <code>xclip</code> de bash) et à celui de l'hôte VirtualBox, même quand une session plein écran est au premier plan : voir [Presse-papiers du système](Compatibilité-et-virtualisation#presse-papiers-du-système--plein-écran-fenêtre-os2-bash-bloc-notes).
 
 <img width="640" height="480" alt="OS2-Zero : Fenêtre OS/2, texte collé par Maj+Inser, menu avec les touches du presse-papiers" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/FENETRE_OS2_COLLER.png" />
+
+## Caractères à double octet (japonais, chinois, coréen) (nouveau)
+
+Presentation Manager dessine maintenant le japonais, le chinois simplifié et le coréen, comme les versions J, PRC et H d'OS/2 : par une **page de codes à double octet** (DBCS) propre à chaque processus et à chaque file de messages. Un caractère y fait deux octets (un *premier octet* puis un *second octet*) et 16 points de large, soit exactement deux cellules de la police de 8 x 16 : tous les calculs de largeur faits à 8 points par octet (`Length(S) * 8`, centrage, listes, champs) restent justes sans changer les programmes.
+
+<table>
+	<tr><th>Page de codes</th><th>Langue</th><th>Premiers octets</th><th>Seconds octets</th><th>Police</th><th>Caractères</th></tr>
+	<tr><td>932 (Shift-JIS, JIS X 0208)</td><td>Japonais</td><td>81h-9Fh, E0h-FCh</td><td>40h-FCh (sauf 7Fh)</td><td>DBCSJPN.DLL</td><td>6 962, plus les katakana à demi-chasse A1h-DFh (8 x 16)</td></tr>
+	<tr><td>1381 (GB 2312, EUC-CN)</td><td>Chinois simplifié</td><td>A1h-F7h</td><td>A1h-FEh</td><td>DBCSCHS.DLL</td><td>7 445</td></tr>
+	<tr><td>949 (KS X 1001, EUC-KR)</td><td>Coréen (hangeul et hanja)</td><td>A1h-FEh</td><td>A1h-FEh</td><td>DBCSKOR.DLL</td><td>8 225</td></tr>
+</table>
+
+<ul>
+	<li><b>DOSCALLS.DLL</b> : <code>DosSetProcessCp</code> accepte toujours 932, 1381 et 949 (les autres pages doivent être préparées par <code>CODEPAGE=</code>) ; <code>DosQueryDBCSEnv</code> rend les plages des premiers octets (81h-9Fh, E0h-FCh pour 932 ; A1h-FEh pour 1381 et 949) au lieu d'un vecteur vide ; <code>DosQueryCtryInfo</code> et les autres fonctions de pays acceptent ces pages et connaissent la Corée du Sud (082, KRW) et la Chine (086, CNY).</li>
+	<li><b>PMWIN.DLL</b> : <code>WinSetCp</code> accepte 932, 1381 et 949 ; une nouvelle file de messages prend la page de codes de son processus (<code>DosQueryCp</code>) au lieu de 850. Quand la page de la file est à double octet, le texte (WinDrawText, titres, menus, boutons, statiques, listes, boîtes de message) passe les paires d'octets à la police de la langue ; la coupure des lignes (DT_WORDBREAK, statiques, WinMessageBox) se fait entre deux caractères, jamais au milieu d'une paire.</li>
+	<li><b>PMGPI.DLL</b> : <code>GpiCharStringAt</code> et les autres fonctions de texte font de même selon la page de l'espace de présentation (<code>GpiSetCp</code> ; au départ, celle du processus) : moitié gauche du glyphe à la place du premier octet, moitié droite à la place du second (aussi en police agrandie ou tournée).</li>
+	<li><b>DBCSJPN.DLL, DBCSCHS.DLL, DBCSKOR.DLL</b> (<code>DLL/DBCS*.PAS</code>) : une table de glyphes de 16 x 16 (8 LongInt par case, toutes les cases de la page) et trois exports : <code>DbcsGlyph(Code, PBuf)</code> (2 : glyphe de 16 x 16 ; 1 : de 8 x 16 ; 0 : aucun), <code>DbcsLead(B)</code>, <code>DbcsPage</code>. PMWIN et PMGPI les chargent par <code>DosLoadModule</code> la première fois qu'il le faut ; elles restent résidentes (environ 280 Ko chacune). Sans la DLL, les octets sont dessinés un par un dans la police de 8 points.</li>
+</ul>
+
+Les glyphes viennent de **GNU Unifont 15.1** (glyphes japonais de `unifont_jp`, aux formes des kanji du Japon, tirés des polices Izumi16 et Shinonome du domaine public), sous la **SIL Open Font License 1.1** (Unifont est aussi offerte sous GPL 2 avec l'exception des polices) ; la notice de la licence est recopiée dans chaque DLL. L'outil hôte [TOOLS/MKDBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKDBCS.PY) écrit les trois sources à partir de `unifont.hex` et `unifont_jp.hex` (paquet `unifont` de Debian ou d'Ubuntu) et des tables de conversion de Python (`cp932`, `gb2312`, `euc_kr`) : `python3 TOOLS/MKDBCS.PY /usr/share/unifont DLL`. Les sources contiennent déjà le résultat : la construction n'a pas besoin de Python.
+
+Le premier programme à s'en servir est le [programme d'installation](Installation#japonais-chinois-et-coréen-nouveau), en japonais, en chinois et en coréen. Pas encore fait : les méthodes de saisie (kana-kanji, hangeul, pinyin), les champs de saisie qui déplacent le curseur par caractère double, la page 950 (chinois traditionnel).

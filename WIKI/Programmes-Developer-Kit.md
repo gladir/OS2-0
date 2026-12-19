@@ -220,6 +220,32 @@ Essais faits dans QEMU contre un serveur OpenSSH et MariaDB 10.11 sous Linux, Ma
 
 <b>Corrigé</b> : les champs de mot de passe des boîtes de connexion montraient le mot de passe en clair (le style ES_UNREADABLE valait 40h au lieu de 80h dans SQLDEV.PAS) ; ils montrent maintenant des astérisques. L'étiquette « Nom affiché (facultatif) », coupée dans la boîte, devient « Nom (facultatif) ».
 
+<b>Nouveau : 127.0.0.1 inscrit d'office avec le tunnel SSH.</b> Derrière un tunnel, la base est presque toujours sur le serveur SSH lui-même : cocher <b>Passer par un tunnel SSH</b> met maintenant <b>127.0.0.1</b> dans <b>Serveur (hôte)</b> (l'ancienne valeur, par exemple 10.0.2.2, revient si on décoche la case sans avoir touché au champ ; un autre hôte vu du serveur SSH reste possible en le retapant). Avant, l'hôte proposé restait celui d'une connexion directe et la connexion échouait tant qu'on ne le corrigeait pas.
+
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, case Passer par un tunnel SSH cochée : Serveur (hôte) devient 127.0.0.1" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_SSH127.png" />
+
+<b>Nouveau : barre de défilement de l'Explorateur d'objets.</b> L'arbre a une barre de défilement verticale à l'OS/2 sur son bord droit : les flèches font défiler d'une ligne, un clic dans la piste d'une page, et le curseur se glisse à la souris (la molette fait aussi défiler l'arbre). Une base de plusieurs centaines de tables se parcourt ainsi sans le clavier.
+
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, Explorateur d'objets avec sa barre de défilement (45 tables d'une base MariaDB jointe par tunnel SSH)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_ARBRE.png" />
+
+<b>Nouveau : Exporter et Importer les connexions.</b> Le menu <b>Outils</b> et le menu contextuel de l'<b>Explorateur d'objets</b> (bouton 2 sur un serveur, ou dans l'espace vide de l'arbre) ont deux nouvelles commandes :
+
+<ul>
+	<li><b>Exporter les connexions...</b> : toutes les connexions de l'Explorateur sont écrites dans un fichier <code>.INI</code> au format de <code>SQLDEV.INI</code> (sections <code>[Connexion]</code> : type, hôte, port, utilisateur, base, chemin, tunnel SSH et fichier de clé), choisi dans une boîte d'enregistrement (C:\CONNEXIO.INI par défaut, case « Seulement les fichiers de connexions (*.ini) ») ; si des mots de passe sont mémorisés, SQL Developer demande s'il faut les inclure (ils ne sont qu'encodés en base64, pas chiffrés : par défaut, mieux vaut répondre Non pour un fichier qui sera transmis) ;</li>
+	<li><b>Importer les connexions...</b> : les connexions d'un tel fichier (ou du <code>SQLDEV.INI</code> d'une autre machine) sont ajoutées à l'Explorateur et à <code>SQLDEV.INI</code> ; celles qui y sont déjà (même type, hôte, port, utilisateur, base et tunnel) sont sautées, et une boîte dit combien ont été importées.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, menu contextuel d'un serveur avec Exporter les connexions et Importer les connexions" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_CTXEXP.png" />
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, boîte Importer les connexions (fichier C:\CONNEXIO.INI)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_IMPORT.png" />
+
+<b>Nouveau : mots de passe non mémorisés demandés à la connexion.</b> Une connexion importée sans ses mots de passe, ou relue de <code>SQLDEV.INI</code> au démarrage sans la case « Mémoriser les mots de passe », ouvre à la première requête une boîte <b>Mots de passe de la connexion</b> : mot de passe de la base (demandé une fois par session ; il peut être vide) et, avec un tunnel sans clé privée, celui du serveur SSH. Avant, seul celui du serveur SSH était demandé et la base refusait la connexion.
+
+<img width="640" height="480" alt="OS2-Zero : SQL Developer, boîte Mots de passe de la connexion (base et serveur SSH)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SQLDEV_MDP.png" />
+
+<b>Corrigé</b> : un texte UTF-8 avec une apostrophe ou des guillemets typographiques (’ “ ”), un tiret long (–, —), des points de suspension (…) ou le signe € s'affichait avec des « ? » dans la grille : ces signes, absents de la page de code 850, sont maintenant remplacés par leur équivalent simple (' " - ... EUR). Les lettres accentuées (é, è, ê, à, ç...) étaient et restent affichées telles quelles ; si une base montre encore des « ? » à leur place, c'est que le texte a été enregistré ainsi dans la base (par exemple par une importation dans une colonne latin1).
+
+Essayé dans QEMU contre MariaDB d'un serveur Linux (base de 45 tables, n'écoutant que sur 127.0.0.1) par le tunnel SSH : case du tunnel (127.0.0.1, puis retour de 10.0.2.2 en décochant), défilement par les flèches, la piste et le curseur, exportation sans les mots de passe, suppression de la connexion, importation (1 importée), seconde importation (0 importée, 1 déjà présente), boîte des deux mots de passe puis requête affichant « Création » et « d’être préparée ».
+
 ## PascalFlow (PF.PAS)
 
 

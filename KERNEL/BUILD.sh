@@ -298,6 +298,15 @@ echo "== Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, 
 "$W/os2pc" -Q "$ROOT/DLL/HELPMGR.PAS" "$W/cd/HELPMGR.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/TESTHLP.PAS" "$W/cd/TESTHLP.EXE"
 "$W/os2pc" -Q "$ROOT/DLL/LIBUNI.PAS" "$W/cd/LIBUNI.DLL"
+# Polices a double octet (DBCS) du japonais (DBCSJPN.DLL, page 932,
+# Shift-JIS), du chinois simplifie (DBCSCHS.DLL, page 1381, GB 2312) et du
+# coreen (DBCSKOR.DLL, page 949, KS X 1001) : glyphes de 16 x 16 de GNU
+# Unifont (OFL 1.1), ecrits dans le source par TOOLS/MKDBCS.PY ; PMWIN et
+# PMGPI les chargent quand la page de codes d'un processus est a double
+# octet (programme d'installation en japonais, chinois ou coreen)
+"$W/os2pc" -Q "$ROOT/DLL/DBCSJPN.PAS" "$W/cd/DBCSJPN.DLL"
+"$W/os2pc" -Q "$ROOT/DLL/DBCSCHS.PAS" "$W/cd/DBCSCHS.DLL"
+"$W/os2pc" -Q "$ROOT/DLL/DBCSKOR.PAS" "$W/cd/DBCSKOR.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/TESTUNI.PAS" "$W/cd/TESTUNI.EXE"
 "$W/os2pc" -Q "$ROOT/DLL/PMDRAG.PAS" "$W/cd/PMDRAG.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/TESTDRG.PAS" "$W/cd/TESTDRG.EXE"
@@ -395,6 +404,14 @@ echo "== Client Gopher (OS2PC : APPS/GOPHERCL.PAS, Gopher RFC 1436, signets)"
 # ceux de l'utilisateur (my.telegram.org), saisis dans le programme.
 echo "== Messagerie Telegram (OS2PC : APPS/TELEGRAM.PAS, MTProto 2.0, camera)"
 "$W/os2pc" -Q "$ROOT/APPS/TELEGRAM.PAS" "$W/cd/TELEGRAM.EXE"
+# Client Torrent (dossier Outils reseau) : un seul source, APPS/TORRENT.PAS
+# (BitTorrent ecrit en Pascal : fichiers .torrent et liens magnet (ut_metadata),
+# trackers HTTP, HTTPS (TLS32.DLL) et UDP, protocole entre pairs avec controle
+# SHA-1 des pieces, partage, limites de debit, reprise, creation de torrents ;
+# un fil reseau et des fils auxiliaires, le fil PM ne touche pas au reseau).
+# Le meme source se compile aussi avec Free Pascal pour des essais sous Linux.
+echo "== Client Torrent (OS2PC : APPS/TORRENT.PAS, BitTorrent, magnet, trackers)"
+"$W/os2pc" -Q "$ROOT/APPS/TORRENT.PAS" "$W/cd/TORRENT.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le
@@ -724,7 +741,7 @@ echo "== Programmes compresses (MKZEXE, .EXE de plus de 755000 octets)"
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
-for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL GAMERS.DLL GAMENET.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
+for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL GAMERS.DLL GAMENET.DLL DBCSJPN.DLL DBCSCHS.DLL DBCSKOR.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 # -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)

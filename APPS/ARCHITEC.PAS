@@ -603,7 +603,7 @@ Begin
   ArCmd('H|DLL : couches, adresses de base et d'#130'pendances');
   ArCmd('B|6|22|620|67|P|Presentation Manager');
   ArCmd('+|PMWIN 00B00000h, 662 exp. : fen'#136'tres, messages, contr'#147'les, mode 12h ou LFB|PMGPI 575 exp' +
-    '. : dessin A0000h/LFB ; PMMERGE 1039 exp. (Warp 4), OS2.INI|PMSHAPI, OS2SM, PMVIOP, PMDRAG' +
+    '. : A0000h/LFB ; PMMERGE 1039 exp., OS2.INI ; DBCSJPN, CHS, KOR|PMSHAPI, OS2SM, PMVIOP, PMDRAG' +
     ', PMSPL, PMPIC, PMWP, PMCTLS, HELPMGR, OPENGL');
   ArCmd('B|6|96|306|97|N|Sous-syst'#138'mes de base|DOSCALLS 320 exp. (d'#130'faut 00C00000h)|VIOCALLS 00F000' +
     '00h, KBDCALLS 0C80000h|MOUCALLS 00F40000h, MONCALLS|SESMGR 41, NLS, MSG, QUECALLS|NAMPIPES' +

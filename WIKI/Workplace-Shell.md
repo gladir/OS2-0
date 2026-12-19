@@ -58,12 +58,14 @@ L'écran de Presentation Manager n'est plus limité au VGA 640 x 480 x 16 couleu
 	<tr><td>Entrée</td><td>Délai du double clic, boutons de la souris inversés (gaucher : SV_SWAPBUTTON, géré par PMWIN).</td></tr>
 	<tr><td>Logo</td><td>Logo au démarrage du bureau : aucun, 3 ou 5 secondes, jusqu'à un clic.</td></tr>
 	<tr><td>Général</td><td>Couleur du fond du bureau (16 couleurs).</td></tr>
-	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji). Aussi par l'objet Langue de Configuration du système.</td></tr>
+	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; elle revient à <code>850,437</code> pour une langue latine.</td></tr>
 </table>
 
 Les réglages sont gardés dans OS2.INI (application PMSHELL). Le programme <b>DLL/TESTVIO.PAS</b> vérifie les modes VESA (800 x 600 x 256 et 1024 x 768 x 32 bits : pels de la mémoire linéaire, retour au texte) ; TESTGPI et TESTWIN passent aussi en 1024 x 768 x 32 bits. Une correction d'OS2PC a accompagné ce travail : dans les blocs asm, STOSW, MOVSW, LODSW, SCASW et CMPSW (avec ou sans REP) sont maintenant de vraies instructions sur des mots de 16 bits (préfixe 66h) au lieu de devenir STOSD, MOVSD...
 
 <img width="640" height="480" alt="OS/2-0 en 1024 x 768 x 16 millions de couleurs : carnet Système - Paramètres, onglet Écran (résolutions VESA)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PARAMETRES.png" />
+
+<img width="640" height="480" alt="OS2-Zero : carnet Système - Paramètres, onglet Langue avec Zhongwen (CN) et Hangugeo (KR) (nouveau)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LANGUE_CJK.png" />
 
 ## Carnet « Souris - Paramètres »
 

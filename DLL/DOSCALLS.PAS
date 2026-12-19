@@ -6543,6 +6543,8 @@ Begin
     47 : Begin DateFmt := 1; Cur := 'kr'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 2; TimeFmt := 1; End;
     55 : Begin DateFmt := 1; Cur := 'R$'; Th := '.'; Dc := ','; DS := '/'; CurFmt := 2; TimeFmt := 1; End;
     81 : Begin DateFmt := 2; Cur := Chr($BE); { yen (page 850) } DS := '-'; Dec := 0; TimeFmt := 1; End;
+    82 : Begin DateFmt := 2; Cur := 'KRW'; DS := '-'; Dec := 0; TimeFmt := 1; End;   { Coree du Sud }
+    86 : Begin DateFmt := 2; Cur := 'CNY'; DS := '-'; TimeFmt := 1; End;             { Chine }
     351 : Begin DateFmt := 1; Cur := 'EUR'; Th := '.'; Dc := ','; DS := '-'; CurFmt := 3; TimeFmt := 1; End;
     355 : Begin DateFmt := 1; Cur := 'Lek'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;
     358 : Begin DateFmt := 1; Cur := 'EUR'; Th := ' '; Dc := ','; DS := '.'; TS := '.'; CurFmt := 3; TimeFmt := 1; End;
@@ -6565,12 +6567,12 @@ End;
 { Pays connus : 1 Etats-Unis, 2 Canada francais, 3 Amerique latine,
   31 Pays-Bas, 32 Belgique, 33 France, 34 Espagne, 39 Italie, 41 Suisse,
   44 Royaume-Uni, 45 Danemark, 46 Suede, 47 Norvege, 49 Allemagne,
-  55 Bresil, 61 Australie, 81 Japon, 351 Portugal, 355 Albanie,
-  358 Finlande }
+  55 Bresil, 61 Australie, 81 Japon, 82 Coree du Sud, 86 Chine,
+  351 Portugal, 355 Albanie, 358 Finlande }
 Function CtryValid(C : LongInt) : Boolean;
 Begin
   Case C Of
-    1, 2, 3, 31, 32, 33, 34, 39, 41, 44, 45, 46, 47, 49, 55, 61, 81, 351, 355, 358 : CtryValid := True;
+    1, 2, 3, 31, 32, 33, 34, 39, 41, 44, 45, 46, 47, 49, 55, 61, 81, 82, 86, 351, 355, 358 : CtryValid := True;
   Else
     CtryValid := False;
   End;
@@ -6591,6 +6593,14 @@ Begin
 End;
 
 { COUNTRYCODE : country (0 = courant), codepage (0 = courante) }
+{ pages de codes a double octet : 932 japonais (Shift-JIS), 1381 chinois
+  simplifie (GB 2312), 949 coreen (KS X 1001) ; leurs glyphes sont dans
+  DBCSJPN.DLL, DBCSCHS.DLL et DBCSKOR.DLL (dessin par PMWIN et PMGPI) }
+Function CpDbcs(Cp : LongInt) : Boolean;
+Begin
+  CpDbcs := (Cp = 932) Or (Cp = 1381) Or (Cp = 949);
+End;
+
 Function ResolveCountry(Pcc : LongInt; Var Ctry, Cp : LongInt) : LongInt;
 Begin
   Ctry := 0; Cp := 0;
@@ -6606,7 +6616,7 @@ Begin
     ResolveCountry := 396;            { ERROR_NLS_NO_COUNTRY_FILE / pays inconnu }
     Exit;
   End;
-  If (Cp <> 437) And (Cp <> 850) And (Cp <> 863) Then
+  If (Cp <> 437) And (Cp <> 850) And (Cp <> 863) And Not CpDbcs(Cp) Then
   Begin
     ResolveCountry := ERROR_INVALID_CODE_PAGE;
     Exit;
@@ -6727,9 +6737,11 @@ Begin
   DosGetCollate := DosQueryCollate(Cb, Pcc, PCh, PcbActual);
 End;
 
-{ Vecteur DBCS : aucune plage de premiers octets (paire 0, 0) }
+{ Vecteur DBCS : plages de premiers octets (debut, fin) terminees par la
+  paire 0, 0 ; aucune plage pour une page a un octet. 932 : 81h-9Fh et
+  E0h-FCh ; 1381 et 949 : A1h-FEh }
 Function DosQueryDBCSEnv(Cb, Pcc, PBuf : LongInt) : LongInt;
-Var Ctry, Cp, R : LongInt;
+Var Ctry, Cp, R, N : LongInt;
 Begin
   R := ResolveCountry(Pcc, Ctry, Cp);
   If R <> NO_ERROR Then
@@ -6737,12 +6749,21 @@ Begin
     DosQueryDBCSEnv := R;
     Exit;
   End;
-  If Cb < 2 Then
+  If Cp = 932 Then N := 6 Else If CpDbcs(Cp) Then N := 4 Else N := 2;
+  If Cb < N Then
   Begin
     DosQueryDBCSEnv := ERROR_BUFFER_OVERFLOW;
     Exit;
   End;
-  PokeW(PBuf, 0);
+  If Cp = 932 Then
+  Begin
+    PokeB(PBuf, $81); PokeB(PBuf + 1, $9F); PokeB(PBuf + 2, $E0); PokeB(PBuf + 3, $FC);
+  End
+  Else If CpDbcs(Cp) Then
+  Begin
+    PokeB(PBuf, $A1); PokeB(PBuf + 1, $FE);
+  End;
+  PokeW(PBuf + N - 2, 0);
   DosQueryDBCSEnv := NO_ERROR;
 End;
 
@@ -6813,12 +6834,14 @@ Begin
   DosGetCP := DosQueryCp(Cb, PCp, PcbActual);
 End;
 
-{ Seules les pages preparees sont admises (ERROR_INVALID_CODE_PAGE) }
+{ Seules les pages preparees sont admises (ERROR_INVALID_CODE_PAGE), et
+  les pages a double octet 932, 1381 et 949 (pour le programme
+  d'installation en japonais, chinois ou coreen) }
 Function DosSetProcessCp(Cp : LongInt) : LongInt;
 Var K, I : LongInt; Ok : Boolean;
 Begin
   K := CpList;
-  Ok := False;
+  Ok := CpDbcs(Cp);
   For I := 0 To K - 1 Do
     If CpTab[I] = Cp Then Ok := True;
   If Not Ok Then

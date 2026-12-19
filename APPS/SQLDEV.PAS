@@ -78,6 +78,14 @@ Program SqlDev;
 
   Les connexions sont memorisees dans SQLDEV.INI (C:\, ou D:\ quand C:
   est le CD-ROM) ; le mot de passe seulement si on le demande.
+  Outils (ou menu contextuel de l'Explorateur d'objets) - Exporter les
+  connexions ecrit toutes les connexions dans un fichier .INI au format
+  de SQLDEV.INI (IniBuild, avec ou sans les mots de passe memorises) ;
+  Importer les connexions les y ajoute (IniParse, les doublons sont
+  sautes, SrvSame). Un mot de passe non memorise est demande a la
+  premiere connexion (TunAskPass : base, une fois par session, et
+  serveur SSH). Cocher le tunnel SSH met 127.0.0.1 dans l'hote. L'arbre
+  a sa barre de defilement verticale (PaintTreeSb, dTVThumb).
 
   Origine : le prototype DEVENV (Explorateur SQL Server de DEVENV.PAS) et
   SQLCMD.PAS du depot DEV-COOLS ; les clients PostgreSQL et MariaDB sont
@@ -7720,6 +7728,9 @@ Var
   STHost, STUser, STPass : Array[0..MaxSrv - 1] Of String;
   { authentification SSH par cle privee : case et fichier de la cle }
   SKeyOn : Array[0..MaxSrv - 1] Of Boolean;
+  { mot de passe de la base deja demande (non memorise : connexion
+    importee, ou SQLDEV.INI relu au demarrage) }
+  SPwAsked : Array[0..MaxSrv - 1] Of Boolean;
   SKeyF : Array[0..MaxSrv - 1] Of String;
   { connexion DbC[K] : serveur et base }
   CSrv : Array[0..MaxDbConn - 1] Of LongInt;
@@ -7844,7 +7855,7 @@ Begin
   SKind[S] := Kind; SPortN[S] := 0;
   SName[S] := ''; SHost[S] := ''; SUser[S] := ''; SPass[S] := ''; SDb[S] := ''; SPath[S] := '';
   STun[S] := False; STPort[S] := 22; STHost[S] := ''; STUser[S] := ''; STPass[S] := '';
-  SKeyOn[S] := False; SKeyF[S] := '';
+  SKeyOn[S] := False; SKeyF[S] := ''; SPwAsked[S] := False;
 End;
 
 { base de donnees par defaut d'un serveur }
@@ -7934,17 +7945,28 @@ Begin
   If STun[S] Then
   Begin
     { tunnel SSH : la base est jointe par le serveur SSH (direct-tcpip) }
-    If (STPass[S] = '') And Not (SKeyOn[S] And (SKeyF[S] <> '')) Then
+    If ((STPass[S] = '') And Not (SKeyOn[S] And (SKeyF[S] <> ''))) Or
+       ((SPass[S] = '') And Not SSavePw[S] And Not SPwAsked[S]) Then
       If Not TunAskPass(S) Then
       Begin
-        Err := 'connexion annul'#130'e (mot de passe SSH non donn'#130').';
+        Err := 'connexion annul'#130'e (mot de passe non donn'#130').';
         Exit;
       End;
+    DbC[K].Pass := SPass[S];
     If SKeyOn[S] Then KF := SKeyF[S] Else KF := '';
     If Not TunOpen(K, STHost[S], STPort[S], STUser[S], STPass[S], KF, SHost[S], SPortN[S], Err) Then Exit;
   End
   Else
   Begin
+    If (SPass[S] = '') And Not SSavePw[S] And Not SPwAsked[S] Then
+    Begin
+      If Not TunAskPass(S) Then
+      Begin
+        Err := 'connexion annul'#130'e (mot de passe non donn'#130').';
+        Exit;
+      End;
+      DbC[K].Pass := SPass[S];
+    End;
     Ip := PResolve(SHost[S]);
     If Ip = 0 Then
     Begin
@@ -8336,7 +8358,29 @@ Begin
   FindNextName := True;
 End;
 
-{ UTF-8 (serveurs) -> CP850 (ecran) ; caractere absent de CP850 : ? }
+{ ponctuation typographique absente de CP850 : equivalent simple
+  (apostrophes et guillemets courbes, tirets, points de suspension...) }
+Function UniPlain(U : LongInt) : String;
+Begin
+  Case U Of
+    $2018, $2019, $201A, $201B, $2032, $02BC : UniPlain := '''';
+    $201C, $201D, $201E, $201F, $2033 : UniPlain := '"';
+    $2010, $2011, $2012, $2013, $2014, $2015, $2212 : UniPlain := '-';
+    $2026 : UniPlain := '...';
+    $2022, $2219 : UniPlain := '*';
+    $2039 : UniPlain := '<';
+    $203A : UniPlain := '>';
+    $20AC : UniPlain := 'EUR';
+    $2122 : UniPlain := 'TM';
+    $2002, $2003, $2009, $200A, $202F : UniPlain := ' ';
+    $200B, $200C, $200D, $FEFF : UniPlain := '';
+  Else
+    UniPlain := '?';
+  End;
+End;
+
+{ UTF-8 (serveurs) -> CP850 (ecran) ; caractere absent de CP850 : son
+  equivalent simple (UniPlain), sinon ? }
 Function Utf8To850(S : String) : String;
 Var R : String; K, C, U : LongInt;
 Begin
@@ -8360,8 +8404,7 @@ Begin
     Else If (C >= $E0) And (C <= $EF) And (K + 1 < Length(S)) Then
     Begin
       U := ((C And $0F) Shl 12) Or ((Ord(S[K + 1]) And $3F) Shl 6) Or (Ord(S[K + 2]) And $3F);
-      U := Uni850(U);
-      If U < 0 Then R := R + '?' Else R := R + Chr(U);
+      If Uni850(U) < 0 Then R := R + UniPlain(U) Else R := R + Chr(Uni850(U));
       K := K + 3;
     End
     Else If C >= $F0 Then
@@ -10901,7 +10944,7 @@ Const
   cmExec = 160; cmExecSel = 161; cmStop = 162; cmChangeDb = 163; cmChangeConn = 164; cmResGrid = 165;
   cmResMsg = 166; cmCopyHdr = 167;
   cmConnPg = 170; cmConnMy = 171; cmConnMdf = 172; cmConnDir = 173; cmDisconn = 174; cmConnProps = 175;
-  cmConnDel = 176; cmConnMenu = 177;
+  cmConnDel = 176; cmConnMenu = 177; cmConnExport = 178; cmConnImport = 179;
   cmTop1000 = 180; cmEditRows = 181; cmScrCreate = 182; cmScrSelect = 183; cmScrInsert = 184; cmScrUpdate = 185;
   cmScrDelete = 186; cmNewTable = 187; cmCopyName = 188; cmCollapseAll = 189;
   cmHelp = 190; cmAbout = 191; cmKeys = 192;
@@ -11412,9 +11455,9 @@ Begin
   If NTop < 0 Then NTop := 0;
   If NNode = 0 Then
   Begin
-    OutTxt(8, Y0 + ExpHdrH + 6, Fit('Aucune connexion.', PanW - 12), cGray, cWhite);
-    OutTxt(8, Y0 + ExpHdrH + 26, Fit('Outils - Se connecter,', PanW - 12), cGray, cWhite);
-    OutTxt(8, Y0 + ExpHdrH + 42, Fit('ou Fichier - Ouvrir une table.', PanW - 12), cGray, cWhite);
+    OutTxt(8, Y0 + ExpHdrH + 6, Fit('Aucune connexion.', PanW - 12 - ScrW), cGray, cWhite);
+    OutTxt(8, Y0 + ExpHdrH + 26, Fit('Outils - Se connecter,', PanW - 12 - ScrW), cGray, cWhite);
+    OutTxt(8, Y0 + ExpHdrH + 42, Fit('ou Fichier - Ouvrir une table.', PanW - 12 - ScrW), cGray, cWhite);
   End;
   For R := 0 To Rws - 1 Do
   Begin
@@ -11440,7 +11483,7 @@ Begin
     End;
     IcX := X; IcY := Y;
     IcoNode(I);
-    S := Fit(NNameStr(I), PanW - X - 26);
+    S := Fit(NNameStr(I), PanW - X - 26 - ScrW);
     Fg := cBlack; Bg := cWhite;
     If (NKind[I] = nkMsg) Or (NKind[I] = nkLoad) Then Fg := cGray;
     If (NKind[I] = nkMsg) And (Copy(NNameStr(I), 1, 6) = 'Erreur') Then Fg := cRed;
@@ -11489,6 +11532,41 @@ Begin
   If Th > T Then Th := T;
   Tx := Xa + ScrW + (T - Th) * Pos_ Div Max_;
   Raised(Tx, Y, Tx + Th - 1, Y + ScrW - 1);
+End;
+
+{ barre de defilement verticale de l'explorateur d'objets (bord droit
+  du volet) : fleches (une ligne), piste (une page), curseur a glisser ;
+  la molette fait aussi defiler l'arbre }
+Function TreeSbX : LongInt;
+Begin
+  TreeSbX := PanW - 1 - ScrW;
+End;
+
+Function TreeMax : LongInt;
+Begin
+  TreeMax := MaxI(0, NNode - TreeRows);
+End;
+
+Procedure PaintTreeSb;
+Begin
+  PaintVScroll(TreeSbX, Y0 + ExpHdrH + 1, Y1 - 1, MinI(NTop, TreeMax), TreeMax, TreeRows);
+End;
+
+Procedure TreeTo(N : LongInt);
+Begin
+  If N > TreeMax Then N := TreeMax;
+  If N < 0 Then N := 0;
+  NTop := N;
+End;
+
+{ position et hauteur du curseur de la barre de l'arbre }
+Procedure TreeThumb(Var Ty, Th, T : LongInt);
+Begin
+  T := (Y1 - 1) - (Y0 + ExpHdrH + 1) + 1 - 2 * ScrW;
+  Th := MaxI(10, T * TreeRows Div MaxI(1, TreeMax + TreeRows));
+  If Th > T Then Th := T;
+  If TreeMax > 0 Then Ty := Y0 + ExpHdrH + 1 + ScrW + (T - Th) * MinI(NTop, TreeMax) Div TreeMax
+  Else Ty := Y0 + ExpHdrH + 1 + ScrW;
 End;
 
 Function HMax : LongInt;
@@ -11842,6 +11920,7 @@ Begin
   If ShowExp And (UX1 < EdX0) Then
   Begin
     PaintTree;
+    PaintTreeSb;
     FBar(PanW, Y0, EdX0 - 1, Y1, cSilver);
   End;
   If UX2 >= EdX0 Then
@@ -12599,7 +12678,7 @@ Const
   WM_SETFOCUS = $000F;
   WM_USER = $1000;
   dNone = 0; dText = 1; dSplitV = 2; dSplitH = 3; dVThumb = 4; dHThumb = 5; dToolbar = 6; dGVThumb = 7;
-  dColRs = 8; dGrid = 9;
+  dColRs = 8; dGrid = 9; dTVThumb = 10;
   MaxDlg = 12;
 
 Var
@@ -12613,6 +12692,9 @@ Var
   DgTunS : String;
   DgTun : Boolean;
   DgTunAt, DgTunH, DgRows : LongInt;
+  { hote (premier champ) avant que la case du tunnel ne le change en
+    127.0.0.1 ; rendu si la case est decochee }
+  DgHostSave : String;
   DgRow : Array[0..MaxDlg - 1] Of LongInt;      { rangee de chaque champ }
   DgTab : Array[0..MaxDlg + 4] Of LongInt;      { ordre de la touche Tab }
   DgTabN : LongInt;
@@ -12685,6 +12767,10 @@ Const
 Var
   FbFrame, FbClient, FbName, FbList, FbChkH : LongInt;
   FbDone, FbOk, FbKeys : Boolean;
+  { FbMode : 0 = cle privee (Ouvrir), 1 = fichier des connexions a importer
+    (Ouvrir), 2 = fichier des connexions a exporter (Enregistrer) ; le
+    filtre de la case montre alors les *.INI }
+  FbMode : LongInt;
   FbDir, FbMask, FbRes, FbTitle : String;
   FbN : LongInt;
   FbItem : Array[0..399] Of String[80];
@@ -12724,7 +12810,8 @@ End;
 Function FbShow(N : String) : Boolean;
 Var U : String;
 Begin
-  If FbKeys Then
+  If FbKeys And (FbMode <> 0) Then FbShow := FbMatch(N, '*.INI')
+  Else If FbKeys Then
   Begin
     U := UpStr(N);
     FbShow := (FbMatch(U, '*.PEM') Or FbMatch(U, '*.KEY') Or FbMatch(U, 'ID_*') Or FbMatch(U, '*.PRV'))
@@ -12859,7 +12946,8 @@ Begin
         PutZ('Nom du fichier :');
         Tr[0] := 10; Tr[1] := FbH - 26; Tr[2] := FbW - 10; Tr[3] := Tr[1] + 18;
         Dummy := WinDrawText(P, -1, LongInt(@TxtBuf), LongInt(@Tr), cBlack, cSilver, 0);
-        If FbKeys Then PutZ('Dossier : ' + FbDir + ' (cl'#130's)') Else PutZ('Dossier : ' + FbDir + FbMask);
+        If FbKeys And (FbMode <> 0) Then PutZ('Dossier : ' + FbDir + '*.INI')
+        Else If FbKeys Then PutZ('Dossier : ' + FbDir + ' (cl'#130's)') Else PutZ('Dossier : ' + FbDir + FbMask);
         Tr[0] := 10; Tr[1] := FbH - 76; Tr[2] := FbW - 10; Tr[3] := Tr[1] + 18;
         Dummy := WinDrawText(P, -1, LongInt(@TxtBuf), LongInt(@Tr), cBlack, cSilver, 0);
         Dummy := WinEndPaint(P);
@@ -12960,12 +13048,15 @@ Begin
   Dummy := WinSendMsg(FbName, EM_SETTEXTLIMIT, 250, 0);
   FbList := WinCreateWindow(FbClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP, 10, 76, FbW - 20, FbH - 160,
                             FbClient, HWND_TOP, 102, 0, 0);
-  FbChkH := WinCreateWindow(FbClient, WC_BUTTON, Z('Seulement les cl'#130's (*.pem, *.key, id_*)'),
+  If FbMode <> 0 Then S := 'Seulement les fichiers de connexions (*.ini)'
+  Else S := 'Seulement les cl'#130's (*.pem, *.key, id_*)';
+  FbChkH := WinCreateWindow(FbClient, WC_BUTTON, Z(S),
                             WS_VISIBLE Or WS_TABSTOP Or BS_AUTOCHECKBOX, 10, 46, FbW - 20, 20, FbClient, HWND_TOP, 103, 0, 0);
   C := cSilver;
   Dummy := WinSetPresParam(FbChkH, 4, 4, LongInt(@C));
   Dummy := WinSendMsg(FbChkH, BM_SETCHECK, 1, 0);
-  Dummy := WinCreateWindow(FbClient, WC_BUTTON, Z('Ouvrir'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+  If FbMode = 2 Then S := 'Enregistrer' Else S := 'Ouvrir';
+  Dummy := WinCreateWindow(FbClient, WC_BUTTON, Z(S), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
                            FbW - 200, 10, 90, 26, FbClient, HWND_TOP, 1, 0, 0);
   Dummy := WinCreateWindow(FbClient, WC_BUTTON, Z('Annuler'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
                            FbW - 102, 10, 90, 26, FbClient, HWND_TOP, 2, 0, 0);
@@ -13042,6 +13133,27 @@ Begin
         End;
         DgDone := True;
       End;
+    WM_CONTROL :
+      If (Lo16(Mp1) = 8) And (Hi16(Mp1) = 1) And (DgTunH <> 0) And (DgN > 0) Then
+      Begin
+        { case du tunnel SSH : la base est presque toujours sur le serveur
+          SSH lui-meme, donc 127.0.0.1 vu de ce serveur ; l'ancien hote
+          revient si la case est decochee sans que le champ ait change }
+        T := WinText(DgEf[0]);
+        If WinSendMsg(DgTunH, BM_QUERYCHECK, 0, 0) = 1 Then
+        Begin
+          If (T <> '127.0.0.1') And (UpStr(T) <> 'LOCALHOST') Then
+          Begin
+            DgHostSave := T;
+            Dummy := WinSetWindowText(DgEf[0], Z('127.0.0.1'));
+          End;
+        End
+        Else If (T = '127.0.0.1') And (DgHostSave <> '') Then
+        Begin
+          Dummy := WinSetWindowText(DgEf[0], Z(DgHostSave));
+          DgHostSave := '';
+        End;
+      End;
     WM_BUTTON1DOWN :
       Begin
         X := S16(Mp1); Y := S16(Mp1 Shr 16);
@@ -13079,7 +13191,7 @@ Procedure DlgReset;
 Var K : LongInt;
 Begin
   DgN := 0; DgChkS := ''; DgChk := False;
-  DgTunS := ''; DgTun := False; DgTunAt := 0; DgTunH := 0; DgTabN := 0;
+  DgTunS := ''; DgTun := False; DgTunAt := 0; DgTunH := 0; DgTabN := 0; DgHostSave := '';
   DgKeyS := ''; DgKey := False; DgKeyAt := 0; DgKeyH := 0;
   DgBrAt := -1; DgBrH := 0; DgBrTitle := ''; DgRH := 30;
   For K := 0 To MaxDlg - 1 Do
@@ -13891,13 +14003,19 @@ End;
 { Connexions                                                            }
 { ==================================================================== }
 
-Procedure SaveIni;
-Var B : TBuf; S, K : LongInt; T : String;
+{ texte du fichier des connexions (SQLDEV.INI, ou fichier exporte) :
+  Opts ajoute la section [Options] ; Pw garde les mots de passe
+  memorises (encodes en base64, pas chiffres) }
+Procedure IniBuild(Var B : TBuf; Opts, Pw : Boolean);
+Var S, K : LongInt; T : String;
 Begin
-  BufInit(B);
-  BufAdd(B, '; SQL Developer d''OS/2-0 : connexions m'#130'moris'#130'es' + #13#10);
-  BufAdd(B, '[Options]' + #13#10);
-  If CsvHeaders Then BufAdd(B, 'EntetesCSV=oui' + #13#10) Else BufAdd(B, 'EntetesCSV=non' + #13#10);
+  If Opts Then
+  Begin
+    BufAdd(B, '; SQL Developer d''OS2-Zero : connexions m'#130'moris'#130'es' + #13#10);
+    BufAdd(B, '[Options]' + #13#10);
+    If CsvHeaders Then BufAdd(B, 'EntetesCSV=oui' + #13#10) Else BufAdd(B, 'EntetesCSV=non' + #13#10);
+  End
+  Else BufAdd(B, '; SQL Developer d''OS2-Zero : connexions export'#130'es (Outils - Importer les connexions)' + #13#10);
   For K := 0 To NNode - 1 Do
     If NKind[K] = nkSrv Then
     Begin
@@ -13914,31 +14032,61 @@ Begin
       If SHost[S] <> '' Then BufAdd(B, 'Hote=' + SHost[S] + #13#10);
       If SPortN[S] > 0 Then BufAdd(B, 'Port=' + IStr(SPortN[S]) + #13#10);
       If SUser[S] <> '' Then BufAdd(B, 'Utilisateur=' + SUser[S] + #13#10);
-      If SSavePw[S] Then BufAdd(B, 'MotDePasse=' + B64Str(SPass[S]) + #13#10);
+      If SSavePw[S] And Pw Then BufAdd(B, 'MotDePasse=' + B64Str(SPass[S]) + #13#10);
       If SDb[S] <> '' Then BufAdd(B, 'Base=' + SDb[S] + #13#10);
       If SPath[S] <> '' Then BufAdd(B, 'Chemin=' + SPath[S] + #13#10);
       If STun[S] Then
       Begin
         BufAdd(B, 'TunnelSSH=oui' + #13#10 + 'SSHHote=' + STHost[S] + #13#10 + 'SSHPort=' + IStr(STPort[S]) + #13#10);
         If STUser[S] <> '' Then BufAdd(B, 'SSHUtilisateur=' + STUser[S] + #13#10);
-        If SSavePw[S] And (STPass[S] <> '') Then BufAdd(B, 'SSHMotDePasse=' + B64Str(STPass[S]) + #13#10);
+        If SSavePw[S] And Pw And (STPass[S] <> '') Then BufAdd(B, 'SSHMotDePasse=' + B64Str(STPass[S]) + #13#10);
         If SKeyOn[S] Then BufAdd(B, 'SSHCle=oui' + #13#10);
         If SKeyF[S] <> '' Then BufAdd(B, 'SSHFichierCle=' + SKeyF[S] + #13#10);
       End;
     End;
+End;
+
+Procedure SaveIni;
+Var B : TBuf;
+Begin
+  BufInit(B);
+  IniBuild(B, True, True);
   Dummy := Ord(WriteAll(IniName, B.P, B.Len));
   BufFree(B);
 End;
 
-Procedure LoadIni;
-Var B : TBuf; L, Key, V : String; S, P : LongInt;
+{ meme connexion (type, hote, port, utilisateur, base, chemin, tunnel) }
+Function SrvSame(A, C : LongInt) : Boolean;
 Begin
-  BufInit(B);
-  If Not ReadAll(IniName, B) Then
-  Begin
-    BufFree(B);
-    Exit;
-  End;
+  SrvSame := (SKind[A] = SKind[C]) And (UpStr(SHost[A]) = UpStr(SHost[C])) And (SPortN[A] = SPortN[C]) And
+             (SUser[A] = SUser[C]) And (SDb[A] = SDb[C]) And (UpStr(SPath[A]) = UpStr(SPath[C])) And
+             (STun[A] = STun[C]) And (UpStr(STHost[A]) = UpStr(STHost[C])) And (STUser[A] = STUser[C]);
+End;
+
+{ fin d'une connexion lue : ajoutee a l'Explorateur, sauf si Imp et
+  qu'elle y est deja (NDup) }
+Procedure IniEnd(S : LongInt; Imp : Boolean; Var NNew, NDup : LongInt);
+Var K : LongInt;
+Begin
+  If S < 0 Then Exit;
+  If Imp Then
+    For K := 0 To MaxSrv - 1 Do
+      If (K <> S) And SUsed[K] And SrvSame(K, S) Then
+      Begin
+        SUsed[S] := False;
+        Inc(NDup);
+        Exit;
+      End;
+  Dummy := NAddSrv(S);
+  Inc(NNew);
+End;
+
+{ lecture du fichier des connexions ; Imp : importation (les options ne
+  sont pas reprises, les connexions deja presentes sont sautees) }
+Procedure IniParse(Var B : TBuf; Imp : Boolean; Var NNew, NDup : LongInt);
+Var L, Key, V : String; S, P : LongInt;
+Begin
+  NNew := 0; NDup := 0;
   S := -1;
   LnPos := 0;
   While NextLine(B, L) Do
@@ -13947,14 +14095,14 @@ Begin
     If (L = '') Or (L[1] = ';') Then Continue;
     If UpStr(L) = '[CONNEXION]' Then
     Begin
-      If S >= 0 Then Dummy := NAddSrv(S);
+      IniEnd(S, Imp, NNew, NDup);
       S := SrvNew(skDir);
       Continue;
     End;
     P := Pos('=', L);
     If P = 0 Then Continue;
     Key := UpStr(Trim(Copy(L, 1, P - 1))); V := Trim(Copy(L, P + 1, 255));
-    If Key = 'ENTETESCSV' Then CsvHeaders := UpStr(V) <> 'NON';
+    If (Key = 'ENTETESCSV') And Not Imp Then CsvHeaders := UpStr(V) <> 'NON';
     If S < 0 Then Continue;
     If Key = 'TYPE' Then
     Begin
@@ -13980,8 +14128,92 @@ Begin
     Else If Key = 'SSHCLE' Then SKeyOn[S] := UpStr(V) = 'OUI'
     Else If Key = 'SSHFICHIERCLE' Then SKeyF[S] := V;
   End;
-  If S >= 0 Then Dummy := NAddSrv(S);
+  IniEnd(S, Imp, NNew, NDup);
+End;
+
+Procedure LoadIni;
+Var B : TBuf; NNew, NDup : LongInt;
+Begin
+  BufInit(B);
+  If ReadAll(IniName, B) Then IniParse(B, False, NNew, NDup);
   BufFree(B);
+End;
+
+{ Outils - Exporter les connexions : toutes les connexions de
+  l'Explorateur dans un fichier .INI (meme format que SQLDEV.INI), avec
+  ou sans les mots de passe memorises }
+Procedure ConnExport;
+Var B : TBuf; F : String; K, N : LongInt; Pw : Boolean;
+Begin
+  N := 0;
+  For K := 0 To NNode - 1 Do If NKind[K] = nkSrv Then Inc(N);
+  If N = 0 Then
+  Begin
+    MsgErr('Aucune connexion '#133' exporter.');
+    Exit;
+  End;
+  F := 'C:\CONNEXIO.INI';
+  FbMode := 2;
+  If Not FileBox('Exporter les connexions', Frame, F) Then
+  Begin
+    FbMode := 0;
+    Exit;
+  End;
+  FbMode := 0;
+  If Pos('.', NameOf(F)) = 0 Then F := F + '.INI';
+  If UpStr(F) = UpStr(IniName) Then
+  Begin
+    MsgErr('Choisissez un autre fichier que ' + IniName + ' (fichier des connexions de SQL Developer).');
+    Exit;
+  End;
+  If FExists(F) And Not Ask('Le fichier ' + F + ' existe d'#130'j'#133'. Le remplacer ?') Then Exit;
+  Pw := False;
+  For K := 0 To MaxSrv - 1 Do If SUsed[K] And SSavePw[K] Then Pw := True;
+  If Pw Then
+    Pw := Ask('Inclure les mots de passe m'#130'moris'#130's dans ' + F + ' ? Ils y sont seulement encod'#130's (base64), ' +
+              'pas chiffr'#130's : ne le faites que pour un fichier que vous gardez pour vous.');
+  BufInit(B);
+  IniBuild(B, False, Pw);
+  If WriteAll(F, B.P, B.Len) Then
+  Begin
+    StatusMsg := IStr(N) + ' connexion(s) export'#130'e(s) dans ' + F + '.';
+    Msg(IStr(N) + ' connexion(s) export'#130'e(s) dans ' + F + '.')
+  End
+  Else MsgErr('Impossible d'''#130'crire ' + F + '.');
+  BufFree(B);
+End;
+
+{ Outils - Importer les connexions : connexions d'un fichier .INI
+  (exporte, ou SQLDEV.INI d'une autre machine) ajoutees a l'Explorateur ;
+  celles qui y sont deja sont sautees }
+Procedure ConnImport;
+Var B : TBuf; F : String; NNew, NDup : LongInt;
+Begin
+  F := 'C:\';
+  FbMode := 1;
+  If Not FileBox('Importer les connexions', Frame, F) Then
+  Begin
+    FbMode := 0;
+    Exit;
+  End;
+  FbMode := 0;
+  BufInit(B);
+  If Not ReadAll(F, B) Then
+  Begin
+    BufFree(B);
+    MsgErr('Impossible de lire ' + F + '.');
+    Exit;
+  End;
+  IniParse(B, True, NNew, NDup);
+  BufFree(B);
+  If NNew > 0 Then SaveIni;
+  StatusMsg := IStr(NNew) + ' connexion(s) import'#130'e(s) de ' + F + '.';
+  If (NNew = 0) And (NDup = 0) Then MsgErr('Aucune connexion dans ' + F + ' (sections [Connexion] de SQLDEV.INI).')
+  Else If NDup > 0 Then
+    Msg(IStr(NNew) + ' connexion(s) import'#130'e(s) de ' + F + ' ; ' + IStr(NDup) + ' '#130'tai(en)t d'#130'j'#133' dans ' +
+        'l''Explorateur d''objets.')
+  Else Msg(IStr(NNew) + ' connexion(s) import'#130'e(s) de ' + F + '.');
+  Redraw;
 End;
 
 { dialogue de connexion a un serveur (S : -1 nouveau) ; rend le serveur }
@@ -14066,7 +14298,7 @@ Begin
         ConnCloseSrv(S);
         SHost[S] := Trim(DgV[0]); SPortN[S] := SVal(Trim(DgV[1]));
         If SPortN[S] <= 0 Then If Kind = skPg Then SPortN[S] := 5432 Else SPortN[S] := 3306;
-        SUser[S] := Trim(DgV[2]); SPass[S] := DgV[3]; SDb[S] := Trim(DgV[4]); SName[S] := Trim(DgV[5]);
+        SUser[S] := Trim(DgV[2]); SPass[S] := DgV[3]; SPwAsked[S] := True; SDb[S] := Trim(DgV[4]); SName[S] := Trim(DgV[5]);
         SSavePw[S] := DgChk;
         STun[S] := DgTun; STHost[S] := Trim(DgV[6]); STPort[S] := SVal(Trim(DgV[7]));
         If STPort[S] <= 0 Then STPort[S] := 22;
@@ -14127,18 +14359,45 @@ Begin
   ConnDialog := S;
 End;
 
-{ mot de passe SSH (non memorise) demande a la connexion }
+{ mots de passe non memorises demandes a la connexion : celui de la base
+  (une seule fois par session ; il peut etre vide) et celui du serveur
+  SSH (sauf cle privee) }
 Function TunAskPass(S : LongInt) : Boolean;
+Var Db, Ssh : Boolean; Ti : String; N : LongInt;
 Begin
   TunAskPass := False;
+  Db := (SPass[S] = '') And Not SSavePw[S] And Not SPwAsked[S];
+  Ssh := STun[S] And (STPass[S] = '') And Not (SKeyOn[S] And (SKeyF[S] <> ''));
   DlgReset;
-  DlgField('Serveur SSH :', STUser[S] + '@' + STHost[S] + ':' + IStr(STPort[S]));
-  DlgPass('Mot de passe SSH :', '');
-  TunBusy := True;
-  If InputBox('Tunnel SSH - mot de passe', 'Se connecter') Then
+  N := 0;
+  If Db Then
   Begin
-    STPass[S] := DgV[1];
-    TunAskPass := DgV[1] <> '';
+    DlgField('Base :', SUser[S] + '@' + SHost[S] + ':' + IStr(SPortN[S]));
+    DlgPass('Mot de passe :', '');
+    N := 2;
+  End;
+  If Ssh Then
+  Begin
+    DlgField('Serveur SSH :', STUser[S] + '@' + STHost[S] + ':' + IStr(STPort[S]));
+    DlgPass('Mot de passe SSH :', '');
+  End;
+  If Ssh And Db Then Ti := 'Mots de passe de la connexion'
+  Else If Ssh Then Ti := 'Tunnel SSH - mot de passe'
+  Else Ti := 'Mot de passe de la base';
+  TunBusy := True;
+  If InputBox(Ti, 'Se connecter') Then
+  Begin
+    If Db Then
+    Begin
+      SPass[S] := DgV[1];
+      SPwAsked[S] := True;
+    End;
+    If Ssh Then
+    Begin
+      STPass[S] := DgV[N + 1];
+      TunAskPass := DgV[N + 1] <> '';
+    End
+    Else TunAskPass := True;
   End;
   TunBusy := False;
 End;
@@ -14682,6 +14941,8 @@ Begin
   MnItem(MIS_TEXT, 0, cmDisconn, '~D'#130'connecter');
   MnItem(MIS_TEXT, 0, cmConnProps, '~Propri'#130't'#130's de la connexion...');
   MnItem(MIS_TEXT, 0, cmConnDel, 'Supprimer la c~onnexion');
+  MnItem(MIS_TEXT, 0, cmConnExport, '~Exporter les connexions...');
+  MnItem(MIS_TEXT, 0, cmConnImport, '~Importer les connexions...');
   Sep;
   MnItem(MIS_TEXT, 0, cmTop1000, 'S'#130'lectionner les ~1000 premi'#138'res lignes');
   ScriptSubMenu;
@@ -14760,6 +15021,9 @@ Begin
         Begin
           ConnSubMenu;
           Inc(CtxN);
+          CtxSep;
+          CtxIt(cmConnExport, '~Exporter les connexions...');
+          CtxIt(cmConnImport, '~Importer les connexions...');
         End
         Else
           Case NKind[I] Of
@@ -14772,6 +15036,9 @@ Begin
                 CtxIt(cmDisconn, '~D'#130'connecter');
                 CtxIt(cmConnProps, '~Propri'#130't'#130's de la connexion...');
                 CtxIt(cmConnDel, '~Supprimer la connexion');
+                CtxSep;
+                CtxIt(cmConnExport, '~Exporter les connexions...');
+                CtxIt(cmConnImport, '~Importer les connexions...');
               End;
             nkDb, nkSch :
               Begin
@@ -14892,7 +15159,10 @@ Begin
     HelpBox('le plus souvent). Utiliser une cl'#130' priv'#130'e : fichier OpenSSH (id_ed25519, id_rsa) ou .pem ');
     HelpBox('(Ed25519 ou RSA, sans phrase secr'#138'te), choisi par le bouton ... ; la cl'#130' publique doit ');
     HelpBox('figurer dans ~/.ssh/authorized_keys du serveur. L''empreinte du serveur est demand'#130'e la ');
-    HelpBox('premi'#138're fois (C:\RESEAU\knownhosts.txt).' + #13#10#13#10);
+    HelpBox('premi'#138're fois (C:\RESEAU\knownhosts.txt). Cocher le tunnel met 127.0.0.1 dans l''h'#147'te.' + #13#10#13#10);
+    HelpBox('Outils (ou bouton 2 dans l''Explorateur d''objets) - Exporter les connexions : fichier .INI au format ');
+    HelpBox('de SQLDEV.INI, avec ou sans les mots de passe ; Importer les connexions : les ajoute (doublons saut'#130's).' +
+            #13#10#13#10);
     HelpBox('Explorateur d''objets : d'#130'pliez un serveur, ses bases, sch'#130'mas, tables et colonnes. Double ');
     HelpBox('clic sur une table : ses 1000 premi'#138'res lignes. Bouton 2 : nouvelle requ'#136'te, scripts, actualiser.');
     HelpBox(#13#10#13#10 + 'Requ'#136'te : F5 ex'#130'cute le texte (ou la s'#130'lection) ; chaque instruction (s'#130'par'#130'e ');
@@ -15002,6 +15272,8 @@ Begin
     cmConnMy : Dummy := ConnDialog(skMy, -1);
     cmConnDir : Dummy := ConnDialog(skDir, -1);
     cmConnMenu : Popup(5, TbX[4], CH - TbH);
+    cmConnExport : ConnExport;
+    cmConnImport : ConnImport;
     cmConnProps :
       Begin
         S := SelSrv;
@@ -15465,6 +15737,22 @@ Begin
   If ShowExp And (X < PanW) Then
   Begin
     Pane := pnTree;
+    If (X >= TreeSbX) And (Y > Y0 + ExpHdrH) And (Y < Y1) Then
+    Begin
+      { barre de defilement de l'arbre }
+      TreeThumb(Ty, Th, T);
+      If Y < Y0 + ExpHdrH + 1 + ScrW Then TreeTo(NTop - 1)
+      Else If Y >= Y1 - ScrW Then TreeTo(NTop + 1)
+      Else If Y < Ty Then TreeTo(NTop - TreeRows + 1)
+      Else If Y >= Ty + Th Then TreeTo(NTop + TreeRows - 1)
+      Else If TreeMax > 0 Then
+      Begin
+        Drag := dTVThumb; DragOff := Y - Ty;
+        Dummy := WinSetCapture(HWND_DESKTOP, Client);
+      End;
+      InvalTree;
+      Exit;
+    End;
     If Y >= Y0 + ExpHdrH Then
     Begin
       R := (Y - Y0 - ExpHdrH - 3) Div RowH;
@@ -15629,6 +15917,12 @@ Begin
       Begin
         DEdH[Cur] := MaxI(60, MinI(Y - EdTop, Y1 - EdTop - 80));
         InvalBand(EdX0, EdTop, CW, Y1 + 1);
+      End;
+    dTVThumb :
+      Begin
+        TreeThumb(Ny, Th, T);
+        If T - Th > 0 Then TreeTo((Y - DragOff - (Y0 + ExpHdrH + 1) - ScrW) * TreeMax Div (T - Th));
+        InvalTree;
       End;
     dVThumb :
       If Cur >= 0 Then
@@ -16038,7 +16332,7 @@ Begin
         If Hi16(Mp2) = SB_LINEUP Then K := -3 Else If Hi16(Mp2) = SB_LINEDOWN Then K := 3;
         If ShowExp And (LastMx < PanW) Then
         Begin
-          NTop := MaxI(0, NTop + K);
+          TreeTo(NTop + K);
           InvalTree;
         End
         Else If (Cur >= 0) And ShowRes And (LastMy > EdBot) Then
@@ -16179,6 +16473,7 @@ Begin
   Else DosClose(K);
   Dummy := DosDelete(Z('C:\SQLDEV.TMP'));
   { connexions memorisees : C:\SQLDEV.INI, ou D:\ si C: est en lecture seule (CD-ROM) }
+  FbMode := 0;
   IniName := 'C:\SQLDEV.INI';
   If Not FExists(IniName) And FExists('D:\SQLDEV.INI') Then IniName := 'D:\SQLDEV.INI';
   If Not FExists(IniName) Then

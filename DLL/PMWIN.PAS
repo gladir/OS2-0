@@ -413,6 +413,7 @@ Function DcLoadModule(PObj, Cb, PName, PH : LongInt) : LongInt; External 'DOSCAL
 Function DcFreeModule(H : LongInt) : LongInt; External 'DOSCALLS' Name 'DosFreeModule';
 Function DcQueryProcAddr(H, Ord, PName, PP : LongInt) : LongInt; External 'DOSCALLS' Name 'DosQueryProcAddr';
 Function DcQueryModuleHandle(PName, PH : LongInt) : LongInt; External 'DOSCALLS' Name 'DosQueryModuleHandle';
+Function DcQueryCp(Cb, PCp, PcbActual : LongInt) : LongInt; External 'DOSCALLS' Name 'DosQueryCp';
 Function DcWaitEventSem(H, T : LongInt) : LongInt; External 'DOSCALLS' Name 'DosWaitEventSem';
 Function DcRequestMutexSem(H, T : LongInt) : LongInt; External 'DOSCALLS' Name 'DosRequestMutexSem';
 Function DcWaitMuxWaitSem(H, T, PU : LongInt) : LongInt; External 'DOSCALLS' Name 'DosWaitMuxWaitSem';
@@ -1916,6 +1917,133 @@ Begin
   End;
 End;
 
+{ --- caracteres a double octet (DBCS : pages de codes 932, 1381, 949) ---
+  Japonais (932, Shift-JIS), chinois simplifie (1381, GB 2312) et coreen
+  (949, KS X 1001) : un caractere fait deux octets (premier octet puis
+  second octet) et 16 points de large, soit deux cellules de 8 points ; les
+  largeurs calculees a 8 points par octet restent donc justes. Les glyphes
+  de 16 x 16 viennent de DBCSJPN.DLL, DBCSCHS.DLL ou DBCSKOR.DLL (police
+  GNU Unifont, ecrite dans la DLL par TOOLS/MKDBCS.PY), chargee par
+  DosLoadModule la premiere fois qu'une file de messages dont la page de
+  codes (WinSetCp, ou celle du processus, DosSetProcessCp) est a double
+  octet dessine du texte ; les DLL restent residentes. Sans la DLL, les
+  octets sont dessines un par un avec la police de 8 points. }
+Var
+  DbFn : Array[0..2] Of LongInt;        { DbcsGlyph ; 0 : pas essaye ; -1 : absente }
+  DbBufL : Array[0..7] Of LongInt;      { glyphe rendu par la DLL }
+  DbRow : Array[0..15] Of LongInt;      { rangees du glyphe que dessine GGlyph }
+  DbOn : Boolean;                       { GGlyph dessine DbRow (et non GFont) }
+  DbName : Array[0..11] Of Byte;
+
+{ 0 japonais, 1 chinois, 2 coreen, -1 page a un octet }
+Function DbSlot(Cp : LongInt) : LongInt;
+Begin
+  If Cp = 932 Then DbSlot := 0
+  Else If Cp = 1381 Then DbSlot := 1
+  Else If Cp = 949 Then DbSlot := 2
+  Else DbSlot := -1;
+End;
+
+{ premier octet d'un caractere a double octet }
+Function DbLeadB(Sl, B : LongInt) : Boolean;
+Begin
+  If Sl = 0 Then DbLeadB := ((B >= $81) And (B <= $9F)) Or ((B >= $E0) And (B <= $FC))
+  Else If Sl > 0 Then DbLeadB := (B >= $A1) And (B <= $FE)
+  Else DbLeadB := False;
+End;
+
+{ second octet valable }
+Function DbTrailB(Sl, B : LongInt) : Boolean;
+Begin
+  If Sl = 0 Then DbTrailB := (B >= $40) And (B <= $FC) And (B <> $7F)
+  Else DbTrailB := (B >= $A1) And (B <= $FE);
+End;
+
+{ la paire S[J], S[J + 1] forme un caractere a double octet }
+Function DbPairAt(Sl : LongInt; Var S : String; J : LongInt) : Boolean;
+Begin
+  DbPairAt := False;
+  If (Sl < 0) Or (J >= Length(S)) Then Exit;
+  DbPairAt := DbLeadB(Sl, Ord(S[J])) And DbTrailB(Sl, Ord(S[J + 1]));
+End;
+
+{ glyphe de Code (premier octet * 256 + second, ou un octet) dans DbBufL :
+  2 (16 x 16), 1 (8 x 16), 0 (pas de glyphe ou pas de DLL) }
+Function DbGlyph(Sl, Code : LongInt) : LongInt;
+Var F, R, H, I : LongInt; Nm : String[8];
+Begin
+  DbGlyph := 0;
+  If (Sl < 0) Or (Sl > 2) Then Exit;
+  If DbFn[Sl] = 0 Then
+  Begin
+    DbFn[Sl] := -1;
+    If Sl = 0 Then Nm := 'DBCSJPN' Else If Sl = 1 Then Nm := 'DBCSCHS' Else Nm := 'DBCSKOR';
+    For I := 1 To 7 Do DbName[I - 1] := Ord(Nm[I]);
+    DbName[7] := 0;
+    H := 0; F := 0;
+    If DcLoadModule(0, 0, LongInt(@DbName), LongInt(@H)) = 0 Then
+      If (DcQueryProcAddr(H, 1, 0, LongInt(@F)) = 0) And (F <> 0) Then DbFn[Sl] := F;
+  End;
+  F := DbFn[Sl];
+  If F = -1 Then Exit;
+  R := 0;
+  H := LongInt(@DbBufL);
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,H
+    push eax
+    mov eax,Code
+    push eax
+    mov eax,F
+    call eax
+    add esp,8
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  If (R < 0) Or (R > 2) Then R := 0;
+  DbGlyph := R;
+End;
+
+Procedure GGlyph(X, Y, Ch, Fg, Bg : LongInt; Opaque : Boolean); Forward;
+Function CurCp : LongInt; Forward;
+Function CpOkF(Cp : LongInt) : Boolean; Forward;
+
+{ caractere de la page a double octet : Code = premier octet * 256 + second
+  octet (deux cellules) ou un octet (une cellule) ; rend la largeur en
+  cellules }
+Function GGlyphDb(X, Y, Sl, Code, Fg, Bg : LongInt; Opaque : Boolean) : LongInt;
+Var K, R : LongInt;
+Begin
+  K := DbGlyph(Sl, Code);
+  If Code > 255 Then GGlyphDb := 2 Else GGlyphDb := 1;
+  If K = 2 Then
+  Begin
+    For R := 0 To 15 Do DbRow[R] := ((DbBufL[R Shr 1] Shr ((R And 1) * 16)) Shr 8) And 255;
+    DbOn := True;
+    GGlyph(X, Y, (Code Shr 8) And 255, Fg, Bg, Opaque);
+    For R := 0 To 15 Do DbRow[R] := (DbBufL[R Shr 1] Shr ((R And 1) * 16)) And 255;
+    GGlyph(X + 8, Y, Code And 255, Fg, Bg, Opaque);
+    DbOn := False;
+  End
+  Else If (K = 1) And (Code < 256) Then
+  Begin
+    For R := 0 To 15 Do DbRow[R] := (DbBufL[R Shr 2] Shr ((R And 3) * 8)) And 255;
+    DbOn := True;
+    GGlyph(X, Y, Code, Fg, Bg, Opaque);
+    DbOn := False;
+  End
+  Else If Code > 255 Then
+  Begin
+    GGlyph(X, Y, (Code Shr 8) And 255, Fg, Bg, Opaque);
+    GGlyph(X + 8, Y, Code And 255, Fg, Bg, Opaque);
+  End
+  Else GGlyph(X, Y, Code, Fg, Bg, Opaque);
+End;
+
 { caractere 8 x 16 : coin bas gauche (x, y) ; Opaque : fond Bg }
 Procedure GGlyph(X, Y, Ch, Fg, Bg : LongInt; Opaque : Boolean);
 Var R, Bits, Cm, Rm, I, Yy, Row, N, J : LongInt; Cut : Boolean;
@@ -1944,7 +2072,7 @@ Begin
         If Rm <> Cm Then Cut := True;
       End;
       Row := ScrCY - 1 - Yy;
-      Bits := GFont[(Ch And 255) * 16 + R];
+      If DbOn Then Bits := DbRow[R] Else Bits := GFont[(Ch And 255) * 16 + R];
       GMask8(Row, X, Bits And Rm, Fg And 15);
       If Opaque Then GMask8(Row, X, (Not Bits) And Rm, Bg And 15);
     End;
@@ -1956,14 +2084,30 @@ End;
 { texte (au plus N caracteres) ; le caractere suivant un ~ est souligne
   si Mn }
 Procedure GText(X, Y : LongInt; S : String; N, Fg, Bg : LongInt; Opaque, Mn : Boolean);
-Var J, Ch : LongInt; Hi : Boolean;
+Var J, Ch, Sl, Wd : LongInt; Hi : Boolean;
 Begin
   Hi := False;
   J := 1;
+  Sl := DbSlot(CurCp);
   While (J <= Length(S)) And (N > 0) Do
   Begin
     Ch := Ord(S[J]);
     If Mn And (Ch = 126) And Not Hi Then Hi := True
+    Else If (Sl >= 0) And (Ch >= $80) Then
+    Begin
+      { caractere a double octet (ou katakana a demi-chasse) }
+      If DbPairAt(Sl, S, J) Then
+      Begin
+        If N < 2 Then Exit;
+        Wd := GGlyphDb(X, Y, Sl, Ch * 256 + Ord(S[J + 1]), Fg, Bg, Opaque);
+        Inc(J);
+      End
+      Else Wd := GGlyphDb(X, Y, Sl, Ch, Fg, Bg, Opaque);
+      If Hi Then GHLine(X, X + Wd * 8 - 1, Y + 1, Fg);
+      Hi := False;
+      X := X + Wd * 8;
+      N := N - Wd;
+    End
     Else
     Begin
       GGlyph(X, Y, Ch, Fg, Bg, Opaque);
@@ -3841,6 +3985,23 @@ Begin
   If CanDraw(K, C, R) Then PutCell(C, R, Ch, A);
 End;
 
+{ caractere de page a double octet (Code > 255 : deux cellules) ; rend
+  la largeur en cellules }
+Function CharDbPS(K, X, Y, Sl, Code, A : LongInt) : LongInt;
+Begin
+  If Code > 255 Then CharDbPS := 2 Else CharDbPS := 1;
+  If GMode <> 0 Then
+  Begin
+    If GPsClip(K) Then Dummy := GGlyphDb(X + PsOrgX[K], Y + PsOrgY[K], Sl, Code, A And 15, (A Shr 4) And 15, True);
+    Exit;
+  End;
+  If Code > 255 Then
+  Begin
+    CharPS(K, X, Y, (Code Shr 8) And 255, A); CharPS(K, X + 8, Y, Code And 255, A);
+  End
+  Else CharPS(K, X, Y, Code, A);
+End;
+
 { ecran graphique : soulignement du caractere mnemonique en (x, y) }
 Procedure UnderPS(K, X, Y, A : LongInt);
 Begin
@@ -4537,11 +4698,12 @@ End;
   DT_RIGHT 200h, DT_TOP 0, DT_VCENTER 400h, DT_BOTTOM 800h, DT_HALFTONE
   1000h, DT_MNEMONIC 2000h, DT_WORDBREAK 4000h, DT_ERASERECT 8000h }
 Function WinDrawText(Hps, Cch, P, PRcl, Fg, Bg, Fl : LongInt) : LongInt;
-Var K, X1, Y1, X2, Y2, W, N, X, Y, J, A, AM, Ch, Drawn : LongInt; S, T : String; Mn : Boolean;
+Var K, X1, Y1, X2, Y2, W, N, X, Y, J, A, AM, Ch, Drawn, Sl, Wd, Bk : LongInt; S, T : String; Mn : Boolean;
 Begin
   WinDrawText := 0;
   K := PsIdx(Hps);
   If (K < 0) Or (PRcl = 0) Then Exit;
+  Sl := DbSlot(CurCp);
   Fg := LogClr(Hps, Fg); Bg := LogClr(Hps, Bg);
   S := GetN(P, Cch);
   X1 := RdL(PRcl); Y1 := RdL(PRcl + 4); X2 := RdL(PRcl + 8); Y2 := RdL(PRcl + 12);
@@ -4554,9 +4716,32 @@ Begin
     If N * 8 > X2 - X1 Then
     Begin
       N := (X2 - X1) Div 8;
-      J := N;
-      While (J > 0) And (Ord(T[J + 1]) <> 32) Do Dec(J);
-      If J > 0 Then N := J;
+      If Sl >= 0 Then
+      Begin
+        { page a double octet : coupure avant un caractere a double octet
+          (le japonais, le chinois n'ont pas d'espaces) ou a une espace }
+        J := 1; Bk := 0;
+        While J <= N Do
+        Begin
+          If Ord(T[J]) = 32 Then Bk := J - 1
+          Else If DbPairAt(Sl, T, J) Then
+          Begin
+            If J + 1 > N Then Break;
+            Bk := J - 1;
+            Inc(J);
+            If J = N Then Bk := N;
+          End;
+          Inc(J);
+        End;
+        If (J <= Length(T)) And (Ord(T[J]) = 32) Then Bk := J - 1;
+        If Bk > 0 Then N := Bk;
+      End
+      Else
+      Begin
+        J := N;
+        While (J > 0) And (Ord(T[J + 1]) <> 32) Do Dec(J);
+        If J > 0 Then N := J;
+      End;
     End;
   W := N * 8;
   If (Fl And $100) <> 0 Then X := X1 + ((X2 - X1) - W) Div 2
@@ -4582,6 +4767,29 @@ Begin
   Begin
     Ch := Ord(S[J]);
     If ((Fl And $2000) <> 0) And (Ch = 126) Then Mn := True
+    Else If (Sl >= 0) And (Ch >= $80) Then
+    Begin
+      { caractere a double octet }
+      If DbPairAt(Sl, S, J) Then
+      Begin
+        If Drawn + 2 > N Then Break;
+        Ch := Ch * 256 + Ord(S[J + 1]);
+        Inc(J);
+      End;
+      If Ch > 255 Then Wd := 2 Else Wd := 1;
+      If (X >= X1) And (X + Wd * 8 <= X2) Then
+      Begin
+        Dummy := CharDbPS(K, X, Y, Sl, Ch, A);
+        If Mn And (GMode <> 0) Then
+        Begin
+          UnderPS(K, X, Y, A);
+          If Wd = 2 Then UnderPS(K, X + 8, Y, A);
+        End;
+      End;
+      X := X + Wd * 8;
+      Drawn := Drawn + Wd;
+      Mn := False;
+    End
     Else
     Begin
       If (X >= X1) And (X + 8 <= X2) Then
@@ -5396,6 +5604,17 @@ Begin
 End;
 
 { WinCreateMsgQueue(hab, cmsg) : HMQ }
+{ page de codes du processus (DosSetProcessCp, sinon la premiere de
+  CODEPAGE=) : page de depart d'une file de messages }
+Function ProcCp : LongInt;
+Var B : Array[0..3] Of LongInt; N : LongInt;
+Begin
+  ProcCp := 850;
+  N := 0;
+  If DcQueryCp(16, LongInt(@B), LongInt(@N)) = 0 Then
+    If (N >= 4) And CpOkF(B[0]) And (B[0] <> 0) Then ProcCp := B[0];
+End;
+
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt;
 Var I, F : LongInt; First : Boolean;
 Begin
@@ -5425,7 +5644,7 @@ Begin
   End;
   KpN[F] := 0;
   QPid[F] := MyPid; QHab[F] := Hab; QSize[F] := N; QHead[F] := 0; QCount[F] := 0;
-  QCp[F] := 850; QStat[F] := 0; QLockIn[F] := 0; QAccel[F] := 0; QProc[F] := 0;
+  QCp[F] := ProcCp; QStat[F] := 0; QLockIn[F] := 0; QAccel[F] := 0; QProc[F] := 0;
   QQuit[F] := 0; QMou[F] := 0; QLastDown[F] := 0; QDownWin[F] := -1; QDownTime[F] := 0;
   QPosX[F] := 0; QPosY[F] := 0; QTime[F] := 0;
   First := True;
@@ -7347,9 +7566,10 @@ End;
 { premiere ligne de S (au plus W cellules ; coupee a un espace ou a un
   saut de ligne) ; S devient le reste }
 Function CutLine(Var S : String; W : LongInt) : String;
-Var J, N, Sp, E, Nx : LongInt; Done : Boolean;
+Var J, N, Sp, E, Nx, Sl, Db : LongInt; Done : Boolean;
 Begin
   If W < 1 Then W := 1;
+  Sl := DbSlot(CurCp); Db := 0;
   J := 1; N := 0; Sp := 0; E := Length(S); Nx := Length(S) + 1; Done := False;
   While (J <= Length(S)) And Not Done Do
   Begin
@@ -7360,11 +7580,43 @@ Begin
         If Ord(S[J + 1]) = 10 Then Nx := J + 2;
       Done := True;
     End
+    Else If DbPairAt(Sl, S, J) Then
+    Begin
+      { caractere a double octet : on peut couper avant lui }
+      If N + 2 > W Then
+      Begin
+        If (Sp > 1) And (Sp >= J - 1) Then
+        Begin
+          E := Sp - 1; Nx := Sp + 1;
+        End
+        Else
+        Begin
+          E := J - 1; Nx := J;
+          If J = 1 Then
+          Begin
+            E := 2; Nx := 3;
+          End;
+        End;
+        Done := True;
+      End
+      Else
+      Begin
+        Sp := 0; Db := J;
+        N := N + 2;
+        Inc(J);
+      End;
+    End
     Else
     Begin
       If Ord(S[J]) = 32 Then Sp := J;
       If Ord(S[J]) <> 126 Then Inc(N);
-      If N > W Then
+      If (N > W) And (Db > Sp) And (Sp = 0) And (Db > 1) Then
+      Begin
+        { couper apres le dernier caractere a double octet }
+        E := Db + 1; Nx := Db + 2;
+        Done := True;
+      End
+      Else If N > W Then
       Begin
         If Sp > 1 Then
         Begin
@@ -7404,14 +7656,33 @@ End;
 
 { ecrire S en (x, y) de l'espace K (au plus N cellules) }
 Procedure TextPS(K, X, Y, N : LongInt; S : String; A, AM : LongInt; Mn : Boolean);
-Var J, Ch : LongInt; Hi : Boolean;
+Var J, Ch, Sl, Wd : LongInt; Hi : Boolean;
 Begin
   Hi := False;
   J := 1;
+  Sl := DbSlot(CurCp);
   While (J <= Length(S)) And (N > 0) Do
   Begin
     Ch := Ord(S[J]);
     If Mn And (Ch = 126) And Not Hi Then Hi := True
+    Else If (Sl >= 0) And (Ch >= $80) Then
+    Begin
+      If DbPairAt(Sl, S, J) Then
+      Begin
+        If N < 2 Then Exit;
+        Ch := Ch * 256 + Ord(S[J + 1]);
+        Inc(J);
+      End;
+      Wd := CharDbPS(K, X, Y, Sl, Ch, A);
+      If Hi And (GMode <> 0) Then
+      Begin
+        UnderPS(K, X, Y, A);
+        If Wd = 2 Then UnderPS(K, X + 8, Y, A);
+      End;
+      Hi := False;
+      X := X + Wd * 8;
+      N := N - Wd;
+    End
     Else
     Begin
       If Hi And (GMode <> 0) Then
@@ -12746,7 +13017,13 @@ End;
 Function CpOk(Cp : LongInt) : Boolean;
 Begin
   CpOk := (Cp = 0) Or (Cp = 437) Or (Cp = 850) Or (Cp = 852) Or (Cp = 857) Or (Cp = 860) Or (Cp = 861) Or
-          (Cp = 863) Or (Cp = 865) Or (Cp = 866) Or (Cp = 869) Or (Cp = 1004);
+          (Cp = 863) Or (Cp = 865) Or (Cp = 866) Or (Cp = 869) Or (Cp = 1004) Or
+          (Cp = 932) Or (Cp = 1381) Or (Cp = 949);
+End;
+
+Function CpOkF(Cp : LongInt) : Boolean;
+Begin
+  CpOkF := CpOk(Cp);
 End;
 
 Function CurCp : LongInt;

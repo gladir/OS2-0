@@ -287,6 +287,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ce jeu, L'Apocalypse des Smilings (dossier Jeux, APOCAL.EXE), est un jeu de tir à la première personne dans la tradition des années 1990 : le père Noël bleu, armé de jouets à peinture, affronte les Smilings dans 27 niveaux répartis en 3 épisodes, jusqu'au Roi des Smilings et à sa machine à sourires. Moteur par lancer de rayons, 7 armes à peinture, 6 sortes de Smilings plus le Roi et deux chefs, clés, portes, interrupteurs, secrets et ascenseurs, 4 modes, 5 difficultés, sauvegardes, musique de Noël, manette par GAMEPAD.DLL, mode <code>/TEST</code> (139 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>HOCKEY.PAS</b></td>
+			<td>Ce jeu, Hockey - La ligne nationale de l'Arctique (dossier Jeux, HOCKEY.EXE), est un match de hockey sur glace vu de dessus selon les règles de la LNH (un gardien et cinq joueurs, lignes bleues, hors-jeu, dégagement refusé, pénalités et avantage numérique, arbitres et juges de lignes) : dix équipes avec logo, mascotte et aréna, cérémonie d'avant-match, saison, séries de la Coupe de l'Arctique, meilleurs pointeurs et records de la ligue, manette (GAMEPAD.DLL) et jeu en ligne par le Serveur de jeux (GAMENET.DLL).</td>
+		</tr>
+		<tr>
 			<td><b>VOITURE.PAS</b></td>
 			<td>Cette application, Test de conduite (dossier Loisirs), est un simulateur de conduite original vu du siège du conducteur : six voitures imaginaires (Strada 2.0, Mistral RS, Lince Turbo, Vento GT, Aquila V10, Condor V12) choisies dans une salle d'exposition, route de montagne de 24 km à deux voies avec circulation dans les deux sens, rétroviseur rendu réellement vers l'arrière, volant qui tourne, compte-tours et indicateur de vitesse à aiguilles, rapport engagé, jauge d'essence et crédit d'essai en kilomètres (« ESSAI : 12,4 km »), collisions, police et radars, bilan à la fin de l'essai ; son du moteur par MDM.DLL, manette par GAMEPAD.DLL, modes <code>/TEST</code> (13 essais sur COM1) et <code>/AUTO</code> (démonstration).</td>
 		</tr>
@@ -511,6 +515,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Messagerie Telegram (dossier Outils réseau) : client <b>Telegram</b> pour un vrai compte, en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32, CAMERA.DLL) : protocole <b>MTProto 2.0</b> (clé d'autorisation Diffie-Hellman, AES-256 IGE, RSA, SRP pour la validation en deux étapes) par TCP ou HTTPS, conversations, messages, photos ; la <b>caméra USB</b> sert aux photos (JPEG) et aux messages vidéo (H.264 dans du MP4, vidéos rondes) ; schéma TL écrit dans le source par <code>TOOLS/MKTL.PY</code>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/TORRENT.PAS</b></td>
+			<td>Client Torrent (dossier Outils réseau) : client <b>BitTorrent</b> en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) : fichiers .torrent et liens magnet (ut_metadata), trackers HTTP, HTTPS et UDP, protocole entre pairs avec contrôle SHA-1 des pièces, partage et ratio, limites de débit, reprise, création de torrents ; un fil réseau à part (le bureau n'est jamais bloqué) ; aussi compilable avec Free Pascal pour des essais sous Linux.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
 			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
 		</tr>
@@ -533,6 +541,26 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>DLL/GAMENET.PAS</b></td>
 			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/DBCSJPN.PAS</b></td>
+			<td>DBCSJPN.DLL (nouveau) : police à double octet du japonais, page de codes 932 (Shift-JIS, JIS X 0208) : 6 962 glyphes de 16 x 16 et les katakana à demi-chasse, de GNU Unifont (OFL 1.1), chargée par PMWIN et PMGPI (voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>). Écrite par TOOLS/MKDBCS.PY.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/DBCSCHS.PAS</b></td>
+			<td>DBCSCHS.DLL (nouveau) : police à double octet du chinois simplifié, page de codes 1381 (GB 2312) : 7 445 glyphes de 16 x 16 de GNU Unifont (OFL 1.1). Écrite par TOOLS/MKDBCS.PY.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/DBCSKOR.PAS</b></td>
+			<td>DBCSKOR.DLL (nouveau) : police à double octet du coréen, page de codes 949 (KS X 1001 : hangeul et hanja) : 8 225 glyphes de 16 x 16 de GNU Unifont (OFL 1.1). Écrite par TOOLS/MKDBCS.PY.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKDBCS.PY</b></td>
+			<td>Outil hôte (nouveau) : écrit DLL/DBCSJPN.PAS, DLL/DBCSCHS.PAS et DLL/DBCSKOR.PAS à partir de <code>unifont.hex</code> et <code>unifont_jp.hex</code> de GNU Unifont (<code>python3 TOOLS/MKDBCS.PY /usr/share/unifont DLL</code>) ; la construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKCJKTX.PY</b></td>
+			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; signale les textes anglais sans traduction.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/UPADMIN.PAS</b></td>

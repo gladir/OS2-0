@@ -26,7 +26,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
               MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE, WINTER.EXE,
-              VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE,
+              VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE, HOCKEY.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
@@ -39,7 +39,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               WORDIUM.EXE, MONSTER.GAT, LETTRE.PDF, EXCELSIO.EXE, BUDGET.XLC,
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
-              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TCPCFG.EXE,
+              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
               GAMESRV.EXE, GAMENET.DLL,
               VIRTUAL.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
@@ -172,6 +172,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC LORENZO.PAS                         -> LORENZO.EXE (Lorenzo)
   OS2PC SPACE.PAS                           -> SPACE.EXE (ZeroSpace)
   OS2PC APOCAL.PAS                          -> APOCAL.EXE (L'Apocalypse des Smilings)
+  OS2PC HOCKEY.PAS                          -> HOCKEY.EXE (Hockey)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
@@ -1343,11 +1344,36 @@ Langue (variable LANGUAGE de CONFIG.SYS)
 ----------------------------------------
   FR francais (defaut)   EN anglais        GR allemand     SP espagnol
   IT italien             ALB, SQ albanais  PT, PRT portugais
-  SE, SWE suedois        DK, DNK danois    JP, JPN japonais (romaji)
+  SE, SWE suedois        DK, DNK danois    JP, JPN japonais
+  CN, ZH chinois         KR, KO coreen
 ES est aussi accepte pour l'espagnol. L'installation l'ecrit dans
 CONFIG.SYS ; ensuite : Systeme OS2-Zero, Configuration du systeme, Langue
 (onglet Langue du carnet Systeme - Parametres) : CONFIG.SYS et
 l'environnement du systeme sont modifies (programmes lances ensuite).
+
+Japonais, chinois et coreen (nouveau)
+-------------------------------------
+Le programme d'installation parle japonais (SET LANGUAGE=JP), chinois
+simplifie (CN) et coreen (KR) dans leur ecriture : INSTALL /LANG:JP (CN,
+KR), ou la liste Langue de la page Configuration du systeme.
+L'assistant passe a la page de codes a double octet de la langue : 932
+(Shift-JIS), 1381 (GB 2312) ou 949 (KS X 1001). Presentation Manager
+(PMWIN.DLL, PMGPI.DLL) dessine alors chaque caractere de deux octets en
+16 x 16 points (deux cellules de la police de 8 points) avec la police
+DBCSJPN.DLL, DBCSCHS.DLL ou DBCSKOR.DLL, chargee a la premiere
+utilisation. Les lignes se coupent entre deux caracteres, jamais devant
+une ponctuation fermante (kinsoku) ; le coreen se coupe aux espaces.
+CONFIG.SYS du disque dur : SET LANGUAGE=JP, COUNTRY=081 (086 Chine, 082
+Coree du Sud) et CODEPAGE=850,932 (850,1381 ; 850,949) : le bureau garde
+la page 850 et un programme qui parle la langue passe a la page
+asiatique (DosSetProcessCp accepte toujours 932, 1381 et 949 ;
+DosQueryDBCSEnv rend les plages des premiers octets). Le carnet Systeme
+- Parametres (onglet Langue) propose aussi CN et KR.
+Les glyphes viennent de GNU Unifont 15.1 (SIL Open Font License 1.1) ;
+TOOLS/MKDBCS.PY ecrit les trois DLL, TOOLS/MKCJKTX.PY les textes de
+l'assistant (la construction n'a pas besoin de Python). Pas encore fait :
+les methodes de saisie (kana-kanji, hangeul, pinyin) et la traduction
+des autres programmes.
 
 Souris (carnet Souris - Parametres)
 -----------------------------------
@@ -2316,6 +2342,22 @@ traditionnels, composant Jeux de l'installation) :
   GAMEPAD.DLL. Scores dans APOCAL.INI. /SEED:n, /NOSOUND, /NIVEAU:e-n,
   /DIFF:n, /MODE:n, /ECRAN:n, /DIEU, /ARMES, /VUE:n, /POS:x,y,a, /NOINI,
   /PERF, /TEST (139 essais).
+  Hockey - La ligne nationale de l'Arctique (HOCKEY.EXE) : hockey sur
+  glace vu de dessus, regles de la LNH (un gardien et cinq joueurs,
+  lignes bleues, hors-jeu, degagement refuse, penalites mineures et
+  avantage numerique, arbitres et juges de lignes, prolongation a 3
+  contre 3 et tirs de barrage). Dix equipes avec logo, mascotte et
+  arena : Jeannois d'Alma, Belugas de Rimouski, Titans de Fer de
+  Sept-Iles, Chevaliers de Montreal, Revolutionnaires de Paris, Tsars de
+  Moscou, Amiraux de Saint-Petersbourg, Bisons d'Edmonton, Loups
+  arctiques de Yellowknife, Orques de Juneau. Ceremonie d'avant-match
+  (mascotte et joueurs sous les projecteurs, cartes des equipes, hymne,
+  mise au jeu protocolaire ; Echap la passe), entractes avec la
+  surfaceuse, saison de 18 matchs et series de la Coupe de l'Arctique
+  (HOCKEY.SAV), meilleurs pointeurs et records de la ligue (F4).
+  Clavier, manette (GAMEPAD.DLL) et jeu en ligne a deux par le Serveur
+  de jeux (HOCKEY). /AUTO, /SEED:n, /NOSOUND, /DUREE:n, /SAISON,
+  /TEST (matchs et saison simules, resultats sur COM1).
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,
@@ -2958,6 +3000,26 @@ dans Options. Schema TL de Telegram ecrit dans le source par
 TOOLS/MKTL.PY. TELEGRAM /TEST [mandataire] : essais sur COM1.
   OS2PC APPS\TELEGRAM.PAS                   -> TELEGRAM.EXE
 
+Client Torrent (TORRENT.EXE, dossier Outils reseau)
+---------------------------------------------------
+Client BitTorrent (source APPS\TORRENT.PAS, un seul fichier) aux menus,
+barre d'outils, liste a colonnes, volet des details en onglets
+(General, Fichiers, Pairs, Trackers, Journal) et boites grises d'OS/2.
+Fichiers .torrent (un ou plusieurs fichiers, announce-list) et liens
+magnet (Ctrl+U : hash hexadecimal ou base32, metadonnees recues des
+pairs). Trackers HTTP, HTTPS (TLS32.DLL) et UDP. Chaque piece est
+controlee par SHA-1 ; un pair qui envoie des donnees fausses est ecarte.
+Partage avec ratio, limites de debit, reprise par verification des
+donnees deja presentes, creation d'un torrent (Ctrl+N) a partir d'un
+fichier ou d'un dossier. Le reseau vit dans des fils a part : le bureau
+n'est jamais bloque. Reglages dans C:\TORRENT\TORRENT.INI, fichiers
+recus dans C:\TORRENTS\ (D:\ sur le CD en direct si C: est en lecture
+seule). TORRENT [fichier | "magnet:?..."] /DIR: /PORT: /SEED ;
+/CREATE:chemin /TRACKER: /OUT: /COMMENT: /PRIVATE /PIECE: ; /TEST
+(progression sur COM1) et /QUIT. Pas de DHT, de PEX ni de chiffrement
+MSE ; 2 Go par torrent.
+  OS2PC APPS\TORRENT.PAS                    -> TORRENT.EXE
+
 Configuration TCP/IP (TCPCFG.EXE, dossier Outils reseau)
 --------------------------------------------------------
 Dans le dossier Outils reseau, l'icone TCP/IP ouvre le carnet
@@ -3232,6 +3294,8 @@ quitte y est remplace par l'ordinateur.
 ZeroSpace (ZEROSPAC) se joue aussi en ligne, de 2 a 6 joueurs par salon
 (douze jeux connus du serveur) ; l'hote simule l'arene et diffuse
 l'etat, et un joueur qui quitte y est remplace par un robot.
+Hockey (HOCKEY) se joue aussi en ligne a deux (treize jeux connus du
+serveur) ; l'hote simule le match et l'invite envoie ses commandes.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 
@@ -4602,6 +4666,25 @@ demandee (Oui : memorisee dans C:\RESEAU\knownhosts.txt).
 Corrige : les mots de passe des boites de connexion s'affichaient en
 clair ; ils sont maintenant masques.
 
+SQL Developer : connexions exportees et importees (nouveau)
+----------------------------------------------------------
+  - cocher "Passer par un tunnel SSH" met 127.0.0.1 dans Serveur (hote)
+    (l'ancienne valeur revient si on decoche la case) ;
+  - l'Explorateur d'objets a une barre de defilement verticale (fleches,
+    piste, curseur a glisser ; la molette aussi) ;
+  - Outils (et menu contextuel de l'Explorateur d'objets) - Exporter les
+    connexions... : toutes les connexions dans un fichier .INI au format
+    de SQLDEV.INI (C:\CONNEXIO.INI par defaut), avec ou sans les mots de
+    passe memorises (seulement encodes en base64) ;
+  - Importer les connexions... : connexions d'un tel fichier ajoutees a
+    l'Explorateur et a SQLDEV.INI ; celles qui y sont deja sont sautees ;
+  - un mot de passe non memorise (connexion importee, ou relue au
+    demarrage) est demande a la premiere requete : base et serveur SSH
+    dans la meme boite.
+Corrige : apostrophes et guillemets typographiques, tirets longs, points
+de suspension et euro d'un texte UTF-8 s'affichaient en "?" ; ils sont
+remplaces par ' " - ... EUR.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence
@@ -5222,8 +5305,8 @@ Limites
   interruption.
 - Demarrage d'un disque dur : partitions principales seulement ; le
   lecteur de CD-ROM n'est pas une unite (C: est la partition HPFS) ;
-  INSTALL.EXE n'affiche que six langues (le portugais, le suedois, le
-  danois et le japonais en anglais).
+  INSTALL.EXE affiche neuf langues (le portugais, le suedois et le
+  danois en anglais).
 - Reseau : une seule carte (lan0), IPv4 sans fragmentation, TCP client
   (pas de listen ni accept), envoi segment par segment ; la pile lit
   les trames quand un programme attend (pas d'interruption).

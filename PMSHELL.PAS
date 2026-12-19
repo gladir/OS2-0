@@ -311,6 +311,14 @@ Const
     en sortent ; OB_ARCFILE : un fichier d'archive (.ZIP, .ARJ, .LZH...)
     d'un dossier, ouvert par ARCHIVE.EXE }
   IC_ARCHIVE = 197; OB_ARCFILE = 46;
+  { Outils reseau : Client Torrent (APPS/TORRENT.PAS) : trois pairs bleus
+    relies en triangle et une fleche verte qui descend vers un plateau
+    (le fichier recu par morceaux) }
+  IC_TORRENT = 198;
+  { Jeux : Hockey - La ligne nationale de l'Arctique (HOCKEY.PAS) : glace
+    blanche bordee de bleu, ligne rouge, deux batons croises et la
+    rondelle noire }
+  IC_HOCKEY = 199;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1667,7 +1675,7 @@ Begin
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
   Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO SPACE APOCAL ') > 0 Then
     GameGenre := 4
-  Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
+  Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER HOCKEY BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
 
 Function SortCat(K : LongInt) : LongInt;
@@ -1991,6 +1999,11 @@ Begin
         If FileExists('C:\TTT3D.EXE') Then Dummy := NewItem(V, IC_TTT3D, OB_GAME, 'Tic-Tac-Toe 3D', 'C:\TTT3D.EXE');
         If FileExists('C:\PATIENCE.EXE') Then Dummy := NewItem(V, IC_PATIENCE, OB_GAME, 'Patience', 'C:\PATIENCE.EXE');
         If FileExists('C:\SOCCER.EXE') Then Dummy := NewItem(V, IC_SOCCER, OB_GAME, 'Soccer', 'C:\SOCCER.EXE');
+        { Hockey - La ligne nationale de l'Arctique : dix equipes, regles de
+          la LNH, ceremonie d'avant-match, saison et records, manette, jeu
+          en ligne par le Serveur de jeux (HOCKEY.PAS) }
+        If FileExists('C:\HOCKEY.EXE') Then
+          Dummy := NewItem(V, IC_HOCKEY, OB_GAME, 'Hockey - La ligne nationale de l'#39'Arctique', 'C:\HOCKEY.EXE');
         If FileExists('C:\747.EXE') Then Dummy := NewItem(V, IC_LOTO747, OB_GAME, '7/47', 'C:\747.EXE');
         If FileExists('C:\ANAGRAM.EXE') Then Dummy := NewItem(V, IC_ANAGRAM, OB_GAME, 'Anagramme', 'C:\ANAGRAM.EXE');
         { Maitre des mots : grille de mots croises a completer lettre par
@@ -2188,6 +2201,11 @@ Begin
           photos, messages video de la camera USB, APPS/TELEGRAM.PAS) }
         If FileExists('C:\TELEGRAM.EXE') Then
           Dummy := NewItem(V, IC_TELEGRAM, OB_GAME, 'Messagerie Telegram', 'C:\TELEGRAM.EXE');
+        { Client Torrent (BitTorrent : fichiers .torrent et liens magnet,
+          trackers HTTP, HTTPS et UDP, partage, creation de torrents,
+          APPS/TORRENT.PAS) }
+        If FileExists('C:\TORRENT.EXE') Then
+          Dummy := NewItem(V, IC_TORRENT, OB_GAME, 'Client Torrent', 'C:\TORRENT.EXE');
         { Configuration TCP/IP (carnet a la Warp 4 : adresse fixe ou DHCP,
           routage, DNS, HOSTS, pilote, serveurs au demarrage, TCPCFG.PAS) }
         If FileExists('C:\TCPCFG.EXE') Then
@@ -2927,6 +2945,24 @@ Begin
         GDisc(Hps, X + 16, Y + 15, 2, CLR_BROWN);
         GDisc(Hps, X + 22, Y + 23, 2, CLR_WHITE);
         GLn(Hps, X + 21, Y + 23, X + 23, Y + 23, CLR_RED);
+      End;
+    IC_HOCKEY :
+      Begin
+        { glace blanche bordee de bleu, ligne rouge centrale, deux lignes
+          bleues, deux batons bruns croises et la rondelle noire }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_WHITE, CLR_DARKBLUE);
+        GLn(Hps, X + 16, Y + 4, X + 16, Y + 27, CLR_RED);
+        GLn(Hps, X + 9, Y + 4, X + 9, Y + 27, CLR_BLUE);
+        GLn(Hps, X + 23, Y + 4, X + 23, Y + 27, CLR_BLUE);
+        GLn(Hps, X + 5, Y + 26, X + 20, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 6, Y + 26, X + 21, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 20, Y + 8, X + 25, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 7, X + 25, Y + 7, CLR_BLACK);
+        GLn(Hps, X + 26, Y + 26, X + 11, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 25, Y + 26, X + 10, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 6, Y + 8, X + 11, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 7, X + 11, Y + 7, CLR_BLACK);
+        GBox(Hps, X + 14, Y + 13, X + 18, Y + 15, CLR_BLACK, DRO_FILL);
       End;
     IC_SOCCER :
       Begin
@@ -5557,6 +5593,29 @@ Begin
         End;
         GBox(Hps, X + 12, Y + 11, X + 17, Y + 14, CLR_YELLOW, DRO_FILL);
         GBox(Hps, X + 13, Y + 12, X + 16, Y + 13, CLR_BLUE, DRO_FILL);
+      End;
+    IC_TORRENT :
+      Begin
+        { trois pairs (disques bleus) relies en triangle, fleche verte
+          qui descend vers un plateau gris }
+        GLn(Hps, X + 5, Y + 26, X + 26, Y + 26, CLR_DARKGRAY);
+        GLn(Hps, X + 5, Y + 26, X + 15, Y + 19, CLR_DARKGRAY);
+        GLn(Hps, X + 26, Y + 26, X + 16, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 5, Y + 26, 4, CLR_BLACK);
+        GDisc(Hps, X + 5, Y + 26, 3, CLR_BLUE);
+        GDisc(Hps, X + 26, Y + 26, 4, CLR_BLACK);
+        GDisc(Hps, X + 26, Y + 26, 3, CLR_BLUE);
+        GDisc(Hps, X + 15, Y + 19, 4, CLR_BLACK);
+        GDisc(Hps, X + 15, Y + 19, 3, CLR_CYAN);
+        GBox(Hps, X + 13, Y + 10, X + 18, Y + 15, CLR_GREEN, DRO_FILL);
+        GLn(Hps, X + 8, Y + 10, X + 23, Y + 10, CLR_DARKGREEN);
+        GLn(Hps, X + 9, Y + 9, X + 22, Y + 9, CLR_GREEN);
+        GLn(Hps, X + 10, Y + 8, X + 21, Y + 8, CLR_GREEN);
+        GLn(Hps, X + 11, Y + 7, X + 20, Y + 7, CLR_GREEN);
+        GLn(Hps, X + 12, Y + 6, X + 19, Y + 6, CLR_GREEN);
+        GLn(Hps, X + 13, Y + 5, X + 18, Y + 5, CLR_GREEN);
+        GLn(Hps, X + 14, Y + 4, X + 17, Y + 4, CLR_DARKGREEN);
+        FBox(Hps, X + 2, Y + 0, X + 29, Y + 3, CLR_PALEGRAY, CLR_BLACK);
       End;
     IC_ARCHIVE :
       Begin
@@ -8553,12 +8612,15 @@ Const
                                                      'General', 'Langue');
   { langue des programmes : SET LANGUAGE= de CONFIG.SYS (convention de
     MSDOS-0, Pasdows95...) ; aussi reconnus : ES, DE, SQ, PRT, SWE, DNK,
-    JPN }
-  NLang = 10;
-  LangCodes : Array[0..NLang - 1] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP');
+    JPN, JA, ZH, CHN, ZHO, KO, KOR ; japonais, chinois et coreen :
+    CODEPAGE=850,932 (1381, 949) dans CONFIG.SYS }
+  NLang = 12;
+  LangCodes : Array[0..NLang - 1] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN',
+                                                  'KR');
   LangNames : Array[0..NLang - 1] Of String[24] = ('Francais (FR)', 'English (EN)', 'Deutsch (GR)', 'Espanol (SP)',
                                                    'Italiano (IT)', 'Shqip (ALB)', 'Portugues (PT)', 'Svenska (SE)',
-                                                   'Dansk (DK)', 'Nihongo, romaji (JP)');
+                                                   'Dansk (DK)', 'Nihongo, romaji (JP)', 'Zhongwen (CN)',
+                                                   'Hangugeo (KR)');
   ClrName : Array[0..15] Of String[16] = ('Cyan fonce', 'Bleu fonce', 'Vert fonce', 'Rouge fonce', 'Magenta fonce',
                                           'Brun', 'Gris clair', 'Gris fonce', 'Bleu', 'Vert', 'Cyan', 'Rouge', 'Magenta',
                                           'Jaune', 'Blanc', 'Noir');
@@ -8808,7 +8870,9 @@ Begin
   If S = 'PRT' Then S := 'PT';
   If S = 'SWE' Then S := 'SE';
   If S = 'DNK' Then S := 'DK';
-  If S = 'JPN' Then S := 'JP';
+  If (S = 'JPN') Or (S = 'JA') Then S := 'JP';
+  If (S = 'ZH') Or (S = 'CHN') Or (S = 'ZHO') Then S := 'CN';
+  If (S = 'KO') Or (S = 'KOR') Then S := 'KR';
   R := 0;
   For K := 0 To NLang - 1 Do
     If S = LangCodes[K] Then R := K;
@@ -8888,6 +8952,16 @@ Begin
   PutZ(LongInt(@NameZ2), LangCodes[N]);
   Dummy := KSetEnv(Z('LANGUAGE'), LongInt(@NameZ2));
   SetCfgLine('SET LANGUAGE=', 'SET LANGUAGE=' + LangCodes[N]);
+  { page a double octet preparee pour le japonais, le chinois, le coreen }
+  Case N Of
+    9 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,932');
+    10 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,1381');
+    11 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,949');
+  Else
+    { retour a une langue latine : la page a double octet est retiree }
+    If (Pos('932', GetEnvS('CODEPAGE')) > 0) Or (Pos('1381', GetEnvS('CODEPAGE')) > 0) Or
+       (Pos('949', GetEnvS('CODEPAGE')) > 0) Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
+  End;
 End;
 
 { ==================================================================== }

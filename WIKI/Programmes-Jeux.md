@@ -17,6 +17,7 @@ Le dossier **Jeux** du bureau contient les jeux d'OS2-Zero : des réalisations o
 - [Lorenzo (LORENZO.EXE)](#lorenzo-lorenzoexe)
 - [ZeroSpace (SPACE.EXE)](#zerospace-spaceexe)
 - [L'Apocalypse des Smilings (APOCAL.EXE)](#lapocalypse-des-smilings-apocalexe)
+- [Hockey - La ligne nationale de l'Arctique (HOCKEY.EXE) (nouveau)](#hockey---la-ligne-nationale-de-larctique-hockeyexe-nouveau)
 - [Globule blanc, GAMERS.DLL et Statistiques de jeu](#globule-blanc-gamersdll-et-statistiques-de-jeu)
 
 ## Le dossier Jeux
@@ -793,6 +794,59 @@ La création est le cœur de Vivéo : on peut y passer autant de temps qu'on veu
 
 
 Les chaînes d'OS2PC font au plus 255 caractères : les règles des jeux et plusieurs aides (Othello, Sudoku, Klondike, Navigateur Web, Audio numérique, Pascal Developer, Gestionnaire des tâches…) étaient coupées en plein mot ; le texte est maintenant cumulé dans un tampon (<code>LClr</code>, <code>LAdd</code>) puis affiché par <code>LMsgBox</code>. Un nom de procédure identique à une procédure du Graph intégré d'OS2PC appelle celle d'OS2PC sans message : la fonction <code>Sector</code> d'Hex 2048 démarrait le Graph de Win32 au premier clic sur le plateau et le jeu se fermait (SYS1804 CreateSolidBrush) ; elle s'appelle maintenant <code>DirSector</code>, et les noms des procédures de tous les jeux ont été vérifiés contre la liste des fonctions intégrées d'OS2PC. Écrire ces jeux a fait apparaître des limites d'OS2PC. La borne d'une boucle <code>For</code> était gardée dans une variable statique : dans une fonction récursive (la recherche alpha-bêta des Échecs), un appel intérieur écrasait la borne de la boucle de l'appelant, qui ne se terminait plus. OS2PC la range maintenant dans le cadre de pile de la procédure (une case par <code>For</code> du corps, sous les variables locales) ; seul le programme principal garde une variable statique. Les tableaux à deux dimensions dans un enregistrement et la copie d'enregistrements entiers ne sont pas encore fiables (les jeux utilisent des tableaux globaux à une dimension).
+
+## Hockey - La ligne nationale de l'Arctique (HOCKEY.EXE) (nouveau)
+
+
+<p>Un jeu de hockey sur glace pour le Presentation Manager, vu de dessus, avec les menus et l'apparence d'OS/2. Il oppose les dix équipes de la <b>Ligue nationale de l'Arctique</b>, une ligue imaginaire, et suit les règles de la LNH. Tout le jeu (patinoire, logos, mascottes, sons, règles, saison, intelligence des joueurs, manette et jeu en ligne) est dans <code>HOCKEY.PAS</code>, compilé par OS2PC ; il est rangé dans le dossier <b>Jeux</b>, parmi les jeux de sport.</p>
+
+<p><b>Les équipes.</b> Chacune a ses couleurs (chandail foncé à domicile, blanc sur la route), son logo dessiné par le programme (polygones, disques et bandes, en grand dans la cérémonie et en petit au tableau d'affichage), sa mascotte, son aréna et douze joueurs (deux gardiens, quatre défenseurs, six attaquants) avec leur numéro, leurs notes et leurs vedettes :</p>
+
+<table>
+	<tr><th>Ville</th><th>Équipe</th><th>Logo</th><th>Mascotte</th><th>Aréna</th></tr>
+	<tr><td>Alma (Québec)</td><td>Les Jeannois d'Alma (ALM)</td><td>trois bleuets devant le soleil levant sur le lac Saint-Jean</td><td>Bleuet, le bleuet géant</td><td>Centre Bleuet</td></tr>
+	<tr><td>Rimouski</td><td>Les Bélugas de Rimouski (RIM)</td><td>un béluga blanc</td><td>Bubulle, le béluga</td><td>Colisée du Fleuve</td></tr>
+	<tr><td>Sept-Îles</td><td>Les Titans de Fer de Sept-Îles (SEP)</td><td>le heaume à panache d'un chevalier sombre sur un écu</td><td>Ferraille, le titan de fer</td><td>La Forge du Nord</td></tr>
+	<tr><td>Montréal</td><td>Les Chevaliers de Montréal (MTL)</td><td>le heaume d'un chevalier et la fleur de lys</td><td>Sire Gaston, le chevalier</td><td>Forum de la Montagne</td></tr>
+	<tr><td>Paris</td><td>Les Révolutionnaires de Paris (PAR)</td><td>un soldat en bicorne et le drapeau</td><td>Tambour, le tambour de la garde</td><td>Palais de la Bastille</td></tr>
+	<tr><td>Moscou</td><td>Les Tsars de Moscou (MOS)</td><td>un roi couronné</td><td>Micha, l'ours du tsar</td><td>Palais des Glaces</td></tr>
+	<tr><td>Saint-Pétersbourg</td><td>Les Amiraux de Saint-Pétersbourg (STP)</td><td>un capitaine pirate en tricorne</td><td>Barbe-Neige, le vieux capitaine</td><td>Aréna de la Neva</td></tr>
+	<tr><td>Edmonton</td><td>Les Bisons d'Edmonton (EDM)</td><td>une tête de bison</td><td>Tonnerre, le bison</td><td>Centre des Prairies</td></tr>
+	<tr><td>Yellowknife</td><td>Les Loups arctiques de Yellowknife (YKN)</td><td>une louve blanche sous l'aurore boréale</td><td>Aurore, la louve blanche</td><td>Dôme Aurore</td></tr>
+	<tr><td>Juneau (Alaska)</td><td>Les Orques de Juneau (JNU)</td><td>un épaulard (orque) qui saute devant les montagnes de l'Alaska</td><td>Marée, l'orque</td><td>Aréna du Glacier</td></tr>
+</table>
+
+<ul>
+	<li><b>Cérémonie d'avant-match</b> : la patinoire est plongée dans le noir et des projecteurs balaient la glace ; « Mesdames et messieurs... » : la <b>mascotte</b> de l'équipe locale entre la première sur la glace, puis les visiteurs et les joueurs de l'équipe locale, chacun sous les projecteurs. Viennent les cartes des deux équipes (logo, ville, aréna, alignement partant présenté joueur par joueur, vedettes marquées d'une étoile, mascotte), l'hymne de la Ligue (« Veuillez vous lever »), puis la <b>mise au jeu protocolaire</b> avec la mascotte au centre. Échap (ou A sur la manette) passe la cérémonie.</li>
+	<li><b>La patinoire</b> de 200 × 85 pieds à coins arrondis : bandes, ligne rouge centrale, deux lignes bleues, lignes de but, enclaves, trapèzes, cinq cercles et neuf points de mise au jeu, filets, bancs des joueurs et des punitions, gradins pleins de spectateurs, panneaux publicitaires. La caméra suit la rondelle. Le calcul est entièrement en virgule fixe entière.</li>
+	<li><b>Les règles de la LNH</b> : un gardien et cinq joueurs par équipe ; trois périodes avec changement de côté et entracte (la surfaceuse refait la glace) ; <b>hors-jeu</b> aux lignes bleues (avec zone dégagée) et <b>dégagement refusé</b> (sans changement de trio, permis en désavantage numérique) ; mises au jeu ; rondelle hors de la patinoire, rondelle gelée par le gardien, poteaux, rebonds, tirs bloqués, mises en échec. Onze <b>pénalités mineures</b> de 2 minutes (accrochage, croc-en-jambe, retenue, rudesse...) : bras levé de l'arbitre pour la pénalité différée, banc des punitions, avantage numérique (5 contre 4), fin de la pénalité au but. Retrait du gardien en fin de match (touche G pour le faire à la main). En saison, une égalité donne une prolongation à 3 contre 3 puis des tirs de barrage ; en séries, des prolongations de 20 minutes à 5 contre 5.</li>
+	<li><b>Les officiels</b> : deux arbitres aux brassards orange et deux juges de lignes en chandail rayé noir et blanc patinent avec le jeu, sifflent et font les mises au jeu ; leurs décisions s'affichent dans la barre d'état.</li>
+	<li><b>Le tableau d'affichage</b> : logos, villes et noms des équipes, pointage, chronomètre, période, tirs au but et pénalités en cours ; bandeaux « BUT ! » (avec le buteur), « PÉNALITÉ », trois étoiles du match.</li>
+	<li><b>Modes</b> : match hors concours, <b>saison</b> de 18 matchs (calendrier à la ronde, classement à 2 points la victoire et 1 la défaite en prolongation), <b>séries</b> au meilleur de 3 entre les quatre premiers pour la <b>Coupe de l'Arctique</b>, démonstration (l'ordinateur joue les deux équipes). Trois niveaux (recrue, professionnel, étoile) ; périodes de 2, 3, 4, 6 ou 10 minutes. La saison est gardée dans <code>HOCKEY.SAV</code>.</li>
+	<li><b>Meilleurs pointeurs et records</b> (Aide, ou F4) : les dix meilleurs pointeurs (matchs, buts, aides, points), les meilleurs gardiens (victoires, blanchissages, % d'arrêts) et les huit <b>records de la ligue</b> (buts, passes et points en une saison, buts et points en un match, buts d'une équipe en un match, points d'un défenseur, blanchissages d'un gardien), avec leurs détenteurs. Un record battu pendant la saison est annoncé et marqué d'une étoile. Le texte trop long pour une boîte est montré en deux boîtes successives.</li>
+	<li><b>Clavier</b> : flèches (patiner ; le joueur contrôlé porte un triangle jaune), Maj (sprint), Espace (passe, harponnage, mise au jeu), Entrée (tir, d'autant plus fort qu'il est tenu), X (lancer frappé, dégagement ou mise en échec), Tab (changer de joueur), G (retirer le gardien), P (pause), F1 (règles), F2 (nouveau match), F3 (statistiques du match), F4 (meilleurs pointeurs et records).</li>
+	<li><b>Manette</b> (menu Manette, GAMEPAD.DLL) : stick gauche ou croix pour patiner, A passe, B tir dosé, X lancer frappé ou mise en échec, Y ou LB changer de joueur, RB sprint, Menu pause, Affichage nouveau match ; vibrations (but, mise en échec), sensibilité, manette 1 à 4. Une manette débranchée met le match en pause.</li>
+	<li><b>En ligne</b> (Partie → Jouer en ligne...) : par le <b>Serveur de jeux</b> d'OS2-Zero et GAMENET.DLL (TCP 7700, jeu <code>HOCKEY</code>), match à deux. Le poste de l'hôte (équipe 0) simule tout le match : joueurs, rondelle, arbitres, pénalités. L'invité (équipe 1) envoie ses commandes (flèches, boutons, stick) et dessine l'état reçu. À la fin, chacun envoie son résultat au serveur ; un adversaire qui quitte perd par forfait.</li>
+	<li><b>Paramètres</b> : <code>/AUTO</code> (démonstration), <code>/SEED:n</code>, <code>/NOSOUND</code>, <code>/DUREE:n</code> (minutes par période), <code>/SAISON</code> (match suivant de la saison), <code>/TEST</code> (six matchs simulés, dont un de séries, puis une saison complète avec ses séries et ses records, sans fenêtre ; résultats sur COM1).</li>
+</ul>
+
+<b>Essais.</b> Dans QEMU : cérémonie complète (mascotte, entrée des équipes, cartes, hymne, mise au jeu protocolaire), démonstration (buts, mises en échec, gardien qui gèle la rondelle, hors-jeu, pénalité au tableau), entracte avec la surfaceuse, boîtes des statistiques et des meilleurs pointeurs et records, icône du dossier Jeux. <code>HOCKEY /TEST</code> donne des matchs réalistes (34 buts en 6 matchs avec la graine 2026, une série décidée en prolongation avec une autre graine) et une saison complète avec ses séries et ses records. <b>Jeu en ligne</b> : deux machines QEMU reliées au Serveur de jeux ; le salon s'est formé, le match a démarré sur les deux postes et l'état est resté le même sur l'hôte et sur l'invité pendant le jeu. La vraie manette et le son n'ont pas encore été essayés (QEMU sans manette, essais sans son).
+
+<img width="640" height="480" alt="OS2-Zero : dossier Jeux avec Hockey - La ligne nationale de l'Arctique" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, cérémonie : la mascotte entre sur la glace sous les projecteurs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_MASCOTTE.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, cérémonie : entrée des joueurs de l'équipe locale avec la mascotte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_ENTREE.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, cérémonie : carte de l'équipe visiteuse (logo, alignement partant)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_VISITEURS.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, cérémonie : carte de l'équipe locale" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_LOCAUX.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, mise au jeu protocolaire" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_PROTOCOLE.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, le match : patinoire, gradins, panneaux et tableau d'affichage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_MATCH.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, but !" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_BUT.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, pénalité au tableau d'affichage" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_PENALITE.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, entracte : la surfaceuse refait la glace" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_ENTRACTE.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, statistiques du match" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_STATS.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, meilleurs pointeurs et gardiens" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_POINTEURS.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey, records de la ligue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_RECORDS.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey en ligne, vu de l'hôte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_LIGNE1.png" />
+<img width="640" height="480" alt="OS2-Zero : Hockey en ligne, vu de l'invité" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/HOCKEY_LIGNE2.png" />
 
 ## Globule blanc, GAMERS.DLL et Statistiques de jeu
 
