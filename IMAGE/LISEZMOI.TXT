@@ -1497,6 +1497,12 @@ sThousand, sDecimal, iDigits, iLzero, sCurrency, iCurrency). Le noyau
 met COUNTRY= dans l'environnement ; DOSCALLS.DLL le relit a chaque
 DosQueryCtryInfo. Les champs combines de PMWIN deroulent leur liste au
 clic.
+Nouveau : un petit drapeau (16 x 11 points) devant chaque pays, dans la
+liste ouverte et dans le champ ; un globe pour l'Amerique latine. Le
+champ utilise le style CBS_OWNERDRAW de PMWIN : PMWIN envoie
+WM_DRAWITEM au carnet, qui dessine le drapeau et avance rclItem.xLeft ;
+PMWIN ecrit ensuite le nom du pays. PMWIN accepte aussi LS_OWNERDRAW
+pour une liste (WC_LISTBOX), comme OS/2.
 
 Loisirs (dossier Loisirs du bureau)
 -----------------------------------

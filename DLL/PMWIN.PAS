@@ -115,7 +115,7 @@ Const
   WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A; WM_SYSCOLORCHANGE = $002B;
   WM_SYSVALUECHANGED = $002D; WM_PRESPARAMCHANGED = $002F; WM_CONTROL = $0030;
   WM_VSCROLL = $0031; WM_HSCROLL = $0032; WM_INITMENU = $0033; WM_MENUSELECT = $0034;
-  WM_MENUEND = $0035; WM_QUERYDLGCODE = $003A; WM_INITDLG = $003B;
+  WM_MENUEND = $0035; WM_DRAWITEM = $0037; WM_QUERYDLGCODE = $003A; WM_INITDLG = $003B;
   WM_SUBSTITUTESTRING = $003C; WM_MATCHMNEMONIC = $003D; WM_SAVEAPPLICATION = $003E;
   WM_FLASHWINDOW = $0040; WM_FORMATFRAME = $0041; WM_UPDATEFRAME = $0042;
   WM_FOCUSCHANGE = $0043; WM_MINMAXFRAME = $0046; WM_ERASEBACKGROUND = $004F;
@@ -168,6 +168,9 @@ Const
   BS_DEFAULT = $0400;
   SS_TEXT = 1; SS_GROUPBOX = 2; SS_FGNDRECT = 5; SS_BKGNDRECT = 7; SS_FGNDFRAME = 8;
   ES_CENTER = 1; ES_RIGHT = 2; ES_READONLY = $20; ES_UNREADABLE = $80;
+  { liste dessinee par son proprietaire (WM_DRAWITEM, comme OS/2) ;
+    CBS_OWNERDRAW : extension d'OS2-Zero pour la liste deroulante }
+  LS_OWNERDRAW = 2; CBS_OWNERDRAW = $0100;
   SBS_VERT = 1;
   MS_ACTIONBAR = 1;
   MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIS_SYSCOMMAND = $40; MIS_HELP = $80;
@@ -9919,8 +9922,28 @@ Begin
   End;
 End;
 
+{ article dessine par le proprietaire (LS_OWNERDRAW, CBS_OWNERDRAW) :
+  WM_DRAWITEM (mp1 : identificateur, mp2 : OWNERITEM, comme OS/2 :
+  hwnd, hps, fsState, fsAttribute, fsStateOld, fsAttributeOld, rclItem,
+  idItem, hItem). Le fond est deja peint (couleur de selection si
+  l'article est choisi). Le proprietaire retourne TRUE s'il a tout
+  dessine ; FALSE : PMWIN ecrit le texte, a partir de rclItem.xLeft si
+  le proprietaire l'a avance (extension d'OS2-Zero : petite image, comme
+  un drapeau, devant le texte). Retour : position du texte, ou -1 }
+Function OwnerItem(I, Hps, Ix, It, X1, Y1, X2, Y2 : LongInt; Sel : Boolean) : LongInt;
+Var Oi : Array[0..11] Of LongInt;
+Begin
+  Oi[0] := HwOf(I); Oi[1] := Hps;
+  If Sel Then Oi[2] := 1 Else Oi[2] := 0;
+  Oi[3] := 0; Oi[4] := Oi[2]; Oi[5] := 0;
+  Oi[6] := X1; Oi[7] := Y1; Oi[8] := X2; Oi[9] := Y2;
+  Oi[10] := Ix; Oi[11] := ItHandle[It];
+  If SendM(OwnerH(I), WM_DRAWITEM, WId[I], LongInt(@Oi)) <> 0 Then OwnerItem := -1
+  Else OwnerItem := MaxI(X1, MinI(Oi[6], X2));
+End;
+
 Procedure ListPaint(I : LongInt);
-Var K, A, ASel, R, Rows, Ix, It, Y, N, Xr : LongInt; Foc : Boolean;
+Var K, A, ASel, R, Rows, Ix, It, Y, N, Xr, Tx : LongInt; Foc, Od : Boolean;
 Begin
   K := BeginP(I);
   If K < 0 Then Exit;
@@ -9932,6 +9955,7 @@ Begin
   Rows := LRows(I);
   Xr := WCX[I] - LM(I) - LSbW(I);
   N := (Xr - LM(I)) Div 8;
+  Od := (GMode <> 0) And ((WStyle[I] And LS_OWNERDRAW) <> 0);
   For R := 0 To Rows - 1 Do
   Begin
     Ix := WS0[I] + R;
@@ -9939,12 +9963,15 @@ Begin
     If It >= 0 Then
     Begin
       Y := WCY[I] - LM(I) - 16 * (R + 1);
-      If LSel(It) Then
+      If LSel(It) Then FillPS(K, LM(I), Y, Xr, Y + 16, 32, ASel);
+      Tx := LM(I) + 8;
+      If Od Then Tx := OwnerItem(I, $50530001 + K, Ix, It, LM(I), Y, Xr, Y + 16, LSel(It));
+      If Tx >= 0 Then
       Begin
-        FillPS(K, LM(I), Y, Xr, Y + 16, 32, ASel);
-        TextPS(K, LM(I) + 8, Y, N - 1, ItTextGet(It), ASel, ASel, False);
-      End
-      Else TextPS(K, LM(I) + 8, Y, N - 1, ItTextGet(It), A, A, False);
+        If Od Then Tx := MaxI(Tx, LM(I) + 8);
+        If LSel(It) Then TextPS(K, Tx, Y, (Xr - Tx) Div 8, ItTextGet(It), ASel, ASel, False)
+        Else TextPS(K, Tx, Y, (Xr - Tx) Div 8, ItTextGet(It), A, A, False);
+      End;
       If Foc And (Ix = WS1[I]) Then
       Begin
         If GMode <> 0 Then GDotPS(K, LM(I), Y, Xr, Y + 16, (A And 15))
@@ -10251,7 +10278,7 @@ End;
 { liste deroulante du champ combine I : sous le champ (ou au-dessus pres
   du bas de l'ecran), articles du champ, choix au clic ou par Entree }
 Procedure OpenDrop(I : LongInt);
-Var N, K, Hh, X, Y, Hw, L, J : LongInt; S : String;
+Var N, K, Hh, X, Y, Hw, L, J, St : LongInt; S : String;
 Begin
   CloseDrop;
   N := ItCnt(I);
@@ -10260,7 +10287,8 @@ Begin
   X := AbsX(I); Y := AbsY(I) - Hh;
   If Y < 0 Then Y := AbsY(I) + WCY[I];
   DropText[0] := 0;
-  Hw := WinCreateWindow(HWND_DESKTOP, $FFFF0007, LongInt(@DropText), WS_VISIBLE, X, Y, WCX[I], Hh, HwOf(I),
+  If (WStyle[I] And CBS_OWNERDRAW) <> 0 Then St := WS_VISIBLE Or LS_OWNERDRAW Else St := WS_VISIBLE;
+  Hw := WinCreateWindow(HWND_DESKTOP, $FFFF0007, LongInt(@DropText), St, X, Y, WCX[I], Hh, HwOf(I),
                         HWND_TOP, $7FF0, 0, 0);
   L := WIdx(Hw);
   If L < 2 Then Exit;
@@ -10272,11 +10300,34 @@ Begin
     For J := 1 To Length(S) Do DropText[J - 1] := Ord(S[J]);
     DropText[Length(S)] := 0;
     Dummy := SendM(Hw, LM_INSERTITEM, -1, LongInt(@DropText));
+    Dummy := SendM(Hw, LM_SETITEMHANDLE, K, ItHandle[ItAt(I, K)]);
   End;
   If LCur(I) >= 0 Then Dummy := SendM(Hw, LM_SELECTITEM, LCur(I), 1);
   DropFill := 0;
   { le cadre du champ reste actif (la liste ne prend pas le focus : les
     fleches du champ changent la valeur, le clic choisit) }
+End;
+
+{ champ d'une liste deroulante CBS_OWNERDRAW : l'article courant est
+  dessine comme dans la liste (WM_DRAWITEM au proprietaire) }
+Procedure ComboOdPaint(I : LongInt);
+Var K, A, It, X, Y, Xr : LongInt;
+Begin
+  K := BeginP(I);
+  If K < 0 Then Exit;
+  A := Attr(PPColor(I, 1, -17), PPColor(I, 3, -47));
+  If (WStyle[I] And WS_DISABLED) <> 0 Then A := (A And $F0) Or 8;
+  FillPS(K, 0, 0, WCX[I], WCY[I], 32, A);
+  GSunkenPS(K, 0, 0, WCX[I], WCY[I]);
+  Y := EfY(I); Xr := WCX[I] - 20;
+  X := EfM(I);
+  It := ItAt(I, WS5[I]);
+  If It >= 0 Then X := OwnerItem(I, $50530001 + K, WS5[I], It, X, Y, Xr, Y + 16, False);
+  If X >= 0 Then TextPS(K, X, Y, (Xr - X) Div 8, WTextGet(I), A, A, False);
+  { focus : cadre pointille (pas de curseur de saisie, il tomberait sur
+    l'image dessinee par le proprietaire) }
+  If FocusWin = I Then GDotPS(K, EfM(I), Y, Xr, Y + 16, (A And 15));
+  EndP(K);
 End;
 
 Function ComboProc(I, Msg, Mp1, Mp2 : LongInt) : LongInt;
@@ -10305,9 +10356,18 @@ Begin
     WS5[I] := -1;
     ComboProc := EntryProc(I, Msg, 0, Mp2);
   End
+  Else If (Msg = WM_SETFOCUS) And (GMode <> 0) And ((WStyle[I] And CBS_OWNERDRAW) <> 0) Then
+  Begin
+    ComboProc := EntryProc(I, Msg, Mp1, Mp2);
+    If Mp2 <> 0 Then Dummy := WinShowCursor(HwOf(I), 0);
+    InvalWin(I);
+  End
+  Else If Msg = WM_DRAWITEM Then
+    { article de la liste ouverte : au proprietaire du champ }
+    ComboProc := SendM(OwnerH(I), WM_DRAWITEM, WId[I], Mp2)
   Else If Msg = WM_PAINT Then
   Begin
-    EfPaint(I);
+    If (GMode <> 0) And ((WStyle[I] And CBS_OWNERDRAW) <> 0) Then ComboOdPaint(I) Else EfPaint(I);
     K := WinGetPS(HwOf(I));
     If K <> 0 Then
     Begin

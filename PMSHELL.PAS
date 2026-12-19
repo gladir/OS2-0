@@ -116,7 +116,7 @@ Program PMSHELL;
 Const
   { messages }
   WM_CREATE = $0001; WM_DESTROY = $0002; WM_SIZE = $0007; WM_ACTIVATE = $000D;
-  WM_SETFOCUS = $000F; WM_COMMAND = $0020; WM_SYSCOMMAND = $0021; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_CONTROL = $0030;
+  WM_SETFOCUS = $000F; WM_COMMAND = $0020; WM_SYSCOMMAND = $0021; WM_PAINT = $0023; WM_TIMER = $0024; WM_CLOSE = $0029; WM_CONTROL = $0030; WM_DRAWITEM = $0037;
   WM_VSCROLL = $0031; WM_MOUSEMOVE = $0070; WM_BUTTON1DOWN = $0071; WM_BUTTON1UP = $0072;
   WM_BUTTON1DBLCLK = $0073; WM_BUTTON2DOWN = $0074; WM_BUTTON2UP = $0075; WM_BUTTON2CLICK = $0416;
   WM_CHAR = $007A; WM_REQUEST = $1001;
@@ -323,7 +323,7 @@ Const
   { Developer Kit : Zero Node.js Developer (APPS/NODEDEV.PAS, EDI de
     NODE.EXE, NPM.EXE et NPX.EXE) : hexagone vert portant JS en blanc }
   IC_NODEDEV = 200;
-  WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
+  WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
   { controles du carnet des parametres }
@@ -17322,6 +17322,30 @@ Const
                                                  'France', 'Espagne', 'Italie', 'Suisse', 'Royaume-Uni', 'Danemark',
                                                  'Su'#138'de', 'Norv'#138'ge', 'Allemagne', 'Br'#130'sil', 'Australie', 'Japon',
                                                  'Portugal', 'Albanie', 'Finlande');
+  { drapeaux des pays (16 x 11 points, une ligne par chaine) : K noir,
+    W blanc, R rouge (fonce, plus fidele que le rouge clair de VGA), B bleu, b bleu fonce, Y jaune, G vert, g vert fonce,
+    - transparent (Amerique latine : un globe) }
+  FlagPix : Array[0..NCty * 11 - 1] Of String[16] = (
+    { US } 'bbbbbbbRRRRRRRRR', 'bWbWbWbWWWWWWWWW', 'bbWbWbbRRRRRRRRR', 'bWbWbWbWWWWWWWWW', 'bbWbWbbRRRRRRRRR', 'bbbbbbbWWWWWWWWW', 'RRRRRRRRRRRRRRRR', 'WWWWWWWWWWWWWWWW', 'RRRRRRRRRRRRRRRR', 'WWWWWWWWWWWWWWWW', 'RRRRRRRRRRRRRRRR',
+    { CA } 'RRRRWWWWWWWWRRRR', 'RRRRWWWRRWWWRRRR', 'RRRRWRWRRWRWRRRR', 'RRRRWRRRRRRWRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRWRRRRRRWRRRR', 'RRRRWWRRRRWWRRRR', 'RRRRWRRRRRRWRRRR', 'RRRRWWWRRWWWRRRR', 'RRRRWWWRRWWWRRRR', 'RRRRWWWWWWWWRRRR',
+    { LA } '-----BBBBBB-----', '---BBBGGBBBBB---', '--BBBGGGGBBBBB--', '-BBBBBGGGBBBBBB-', '-BBBBBBGBBBBBBB-', '-BBBBBBBGGGBBBB-', '-BBBBBBBGGGGBBB-', '-BBBBBBBBGGGBBB-', '--BBBBBBBGGBBB--', '---BBBBBBGBBB---', '-----BBBBBB-----',
+    { NL } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'bbbbbbbbbbbbbbbb', 'bbbbbbbbbbbbbbbb', 'bbbbbbbbbbbbbbbb', 'bbbbbbbbbbbbbbbb',
+    { BE } 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR', 'KKKKKYYYYYYRRRRR',
+    { FR } 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR', 'bbbbbWWWWWWRRRRR',
+    { ES } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
+    { IT } 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR', 'gggggWWWWWWRRRRR',
+    { CH } 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRWWWWRRRRRR', 'RRRRRRWWWWRRRRRR', 'RRRWWWWWWWWWWRRR', 'RRRWWWWWWWWWWRRR', 'RRRWWWWWWWWWWRRR', 'RRRRRRWWWWRRRRRR', 'RRRRRRWWWWRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR',
+    { UK } 'WWbbbbWRRWbbbbWW', 'bWWbbbWRRWbbbWWb', 'bbWWbbWRRWbbWWbb', 'bbbWWbWRRWbWWbbb', 'WWWWWWWRRWWWWWWW', 'RRRRRRRRRRRRRRRR', 'WWWWWWWRRWWWWWWW', 'bbbWWbWRRWbWWbbb', 'bbWWbbWRRWbbWWbb', 'bWWbbbWRRWbbbWWb', 'WWbbbbWRRWbbbbWW',
+    { DK } 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR', 'RRRRWWWRRRRRRRRR',
+    { SE } 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB', 'BBBBYYYBBBBBBBBB',
+    { NO } 'RRRWBBBWRRRRRRRR', 'RRRWBBBWRRRRRRRR', 'RRRWBBBWRRRRRRRR', 'WWWWBBBWWWWWWWWW', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'WWWWBBBWWWWWWWWW', 'RRRWBBBWRRRRRRRR', 'RRRWBBBWRRRRRRRR', 'RRRWBBBWRRRRRRRR',
+    { DE } 'KKKKKKKKKKKKKKKK', 'KKKKKKKKKKKKKKKK', 'KKKKKKKKKKKKKKKK', 'KKKKKKKKKKKKKKKK', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'RRRRRRRRRRRRRRRR', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY', 'YYYYYYYYYYYYYYYY',
+    { BR } 'gggggggggggggggg', 'gggggggYYggggggg', 'gggggYYYYYYggggg', 'gggYYYbbbbYYYggg', 'gYYYYbbbbbbYYYYg', 'YYYYYWWWbbbYYYYY', 'gYYYYbbbbbbYYYYg', 'gggYYYbbbbYYYggg', 'gggggYYYYYYggggg', 'gggggggYYggggggg', 'gggggggggggggggg',
+    { AU } 'WWbWRWbWbbbbbbbb', 'bWWWRWWbbbbbWbbb', 'RRRRRRRRbbbbbbbb', 'bWWWRWWbbbbbbbbb', 'WWbWRWbWbbbbbbWb', 'bbbbbbbbbbWbbbbb', 'bbbbbbbbbbbbbbbb', 'bbbWbbbbbbbbbWbb', 'bbWWWbbbbbbbbbbb', 'bbbWbbbbbbbbWbbb', 'bbbbbbbbbbbbbbbb',
+    { JP } 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWRRRRWWWWWW', 'WWWWWRRRRRRWWWWW', 'WWWWRRRRRRRRWWWW', 'WWWWRRRRRRRRWWWW', 'WWWWRRRRRRRRWWWW', 'WWWWWRRRRRRWWWWW', 'WWWWWWRRRRWWWWWW', 'WWWWWWWWWWWWWWWW', 'WWWWWWWWWWWWWWWW',
+    { PT } 'ggggggRRRRRRRRRR', 'ggggggRRRRRRRRRR', 'ggggggRRRRRRRRRR', 'ggggYYYYYRRRRRRR', 'ggggYWWWYRRRRRRR', 'ggggYWBWYRRRRRRR', 'ggggYWWWYRRRRRRR', 'ggggYYYYYRRRRRRR', 'ggggggRRRRRRRRRR', 'ggggggRRRRRRRRRR', 'ggggggRRRRRRRRRR',
+    { AL } 'RRRRRRRRRRRRRRRR', 'RRRRRKRRRRKRRRRR', 'RRRRKKRRRRKKRRRR', 'RKRRRKKKKKKRRRKR', 'RKKRKKKKKKKKRKKR', 'RRKKKKKKKKKKKKRR', 'RRRKKKKKKKKKKRRR', 'RRRRRKKKKKKRRRRR', 'RRRRRRKKKKRRRRRR', 'RRRRRKKRRKKRRRRR', 'RRRRRRRRRRRRRRRR',
+    { FI } 'WWWWBBBWWWWWWWWW', 'WWWWBBBWWWWWWWWW', 'WWWWBBBWWWWWWWWW', 'WWWWBBBWWWWWWWWW', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'BBBBBBBBBBBBBBBB', 'WWWWBBBWWWWWWWWW', 'WWWWBBBWWWWWWWWW', 'WWWWBBBWWWWWWWWW', 'WWWWBBBWWWWWWWWW');
   MouTabName : Array[0..5] Of String[16] = ('Minutage', 'Configuration', 'Affectations', 'Pointeurs', 'Com'#138'te',
                                             'G'#130'n'#130'ral');
   { fleche du pointeur (apercu) }
@@ -17894,6 +17918,47 @@ Begin
   Dummy := KSetEnv(Z('COUNTRY'), LongInt(@NameZ2));
 End;
 
+{ drapeau du pays C (rang de CtyCodes) : cadre gris de 18 x 13 points,
+  coin bas gauche en (X, Y) ; segments horizontaux de meme couleur }
+Function FlagClr(Ch : Char) : LongInt;
+Begin
+  Case Ch Of
+    'K' : FlagClr := CLR_BLACK;
+    'W' : FlagClr := CLR_WHITE;
+    'R' : FlagClr := CLR_DARKRED;
+    'B' : FlagClr := CLR_BLUE;
+    'b' : FlagClr := CLR_DARKBLUE;
+    'Y' : FlagClr := CLR_YELLOW;
+    'G' : FlagClr := CLR_GREEN;
+    'g' : FlagClr := CLR_DARKGREEN;
+  Else
+    FlagClr := -99;
+  End;
+End;
+
+Procedure DrawFlag(Hps, X, Y, C : LongInt);
+Var R, Col, Run, Cur, Cl, Yy : LongInt; S : String[16];
+Begin
+  If (C < 0) Or (C >= NCty) Then Exit;
+  S := FlagPix[C * 11];
+  If S[1] <> '-' Then GBox(Hps, X, Y, X + 17, Y + 12, CLR_DARKGRAY, DRO_OUTLINE);
+  For R := 0 To 10 Do
+  Begin
+    S := FlagPix[C * 11 + R];
+    Yy := Y + 11 - R;
+    Cur := -99; Run := 0;
+    For Col := 0 To 16 Do
+    Begin
+      If Col < 16 Then Cl := FlagClr(S[Col + 1]) Else Cl := -99;
+      If Cl <> Cur Then
+      Begin
+        If Cur <> -99 Then GLn(Hps, X + 1 + Run, Yy, X + Col, Yy, Cur);
+        Cur := Cl; Run := Col;
+      End;
+    End;
+  End;
+End;
+
 Procedure NbCombo(X, YTop, W, Id : LongInt);
 Begin
   Dummy := NbAdd(WC_COMBOBOX, WS_TABSTOP Or CBS_DROPDOWNLIST, X, YTop, W, 22, Id, '');
@@ -17930,7 +17995,9 @@ Begin
     0 :
       Begin
         NbText(0, 40, 200, 'Pays');
-        NbCombo(0, 60, 240, 500);
+        { liste dessinee par le carnet (CBS_OWNERDRAW de PMWIN) : un
+          drapeau devant chaque pays (WM_DRAWITEM de NotebookProc) }
+        Dummy := NbAdd(WC_COMBOBOX, WS_TABSTOP Or CBS_DROPDOWNLIST Or CBS_OWNERDRAW, 0, 60, 240, 22, 500, '');
         For K := 0 To NCty - 1 Do NbComboItem(500, Tr(CtyNames[K]) + ' (' + IStr(CtyCodes[K]) + ')');
         NbComboSel(500, MaxI(0, CtyIndex(NatN[0])));
         NbText(0, 100, 200, 'Mesures');
@@ -18830,6 +18897,15 @@ Begin
         NotebookProc := 1;
       End;
     WM_CONTROL : NbControl(Lo16(Mp1), Hi16(Mp1));
+    WM_DRAWITEM :
+      { liste des pays : drapeau devant le texte (OWNERITEM : hps en +4,
+        rclItem en +24, idItem en +40) ; PMWIN ecrit le texte apres }
+      If (NbKind = 2) And (Lo16(Mp1) = 500) Then
+      Begin
+        X := RdL(Mp2 + 24); Y := RdL(Mp2 + 28);
+        DrawFlag(RdL(Mp2 + 4), X + 4, Y + 2, RdL(Mp2 + 40));
+        WrL(Mp2 + 24, X + 28);
+      End;
     WM_COMMAND : NbCommand(Lo16(Mp1));
     WM_CHAR :
       Begin
