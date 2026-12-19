@@ -1433,6 +1433,13 @@ Zero Node.js : NPM, NPX et Zero Node.js Developer (dossier Developer Kit)
 Zero Node.js est la plate-forme JavaScript d'OS2-Zero, compatible avec
 Node.js 22 et npm 10 ; elle peut comporter quelques ajouts ou differences
 par rapport a l'original (npm help et --zero-version le disent).
+  NODE (NODE.PAS) : la commande node, moteur JavaScript ES2023 et
+    environnement de Node.js v22 : node fichier.js, -e, -p, REPL,
+    --check, --test, require et modules ES (import, await au sommet),
+    fs, path, os, events, util, buffer, stream, readline,
+    child_process, node:test ; paquets de node_modules. node
+    --zero-version affiche le message de compatibilite. Pas encore :
+    http, https, net et fetch (reseau), compression zlib, worker_threads.
   NPM (NPM.PAS) : gestionnaire de paquets compatible npm 10 (init,
     install, ci, uninstall, update, ls, outdated, audit, run, exec, view,
     pack, publish, config, cache, version, pkg, search...). Il lit le

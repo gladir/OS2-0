@@ -403,6 +403,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero C# Developer (dossier Developer Kit du bureau) : environnement de développement de Zero C# avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de C#, projets, modèles, choix de la cible (OS/2, Windows, DOS), compilation par CSC.EXE seulement, en arrière-plan, suivie dans une boîte de progression qui laisse la souris et le bureau libres, fenêtre Messages (double-clic : aller à l'erreur), exécution dans une fenêtre OS/2.</td>
 		</tr>
 		<tr>
+			<td><b>NODE.PAS</b></td>
+			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
+		</tr>
+		<tr>
 			<td><b>NPM.PAS</b></td>
 			<td>NPM de Zero Node.js (commande NPM, dossier Developer Kit) : gestionnaire de paquets compatible avec npm 10, écrit en un seul fichier Pascal (environ 18 600 lignes) : registre registry.npmjs.org en HTTPS, package.json, package-lock.json version 3, node_modules, semver, arbre de dépendances à la façon d'arborist, archives .tgz, cache dans C:\NPM\CACHE ; se compile aussi avec Free Pascal pour la comparaison avec le vrai npm sous Linux.</td>
 		</tr>

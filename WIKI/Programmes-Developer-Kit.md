@@ -626,6 +626,46 @@ Le dossier Developer Kit a maintenant aussi un objet **Python 3** (icône bleue 
 
 **Zero Node.js** est la plate-forme JavaScript d'OS2-Zero, **compatible avec Node.js 22 et npm 10**. Elle compte trois commandes, chacune écrite dans un seul fichier Pascal compilé par OS2PC : **NODE** (`NODE.PAS`, le moteur JavaScript et l'environnement de Node), **NPM** (`NPM.PAS`, le gestionnaire de paquets) et **NPX** (`NPX.PAS`, l'exécuteur de paquets). L'environnement **Zero Node.js Developer** (`APPS/NODEDEV.PAS`) du dossier Developer Kit est leur EDI. Le but est qu'un développeur Node.js tape sous OS2-Zero les commandes qu'il connaît (`npm init`, `npm install`, `npm run`, `npx ...`), avec les mêmes options, dans une fenêtre OS/2, l'invite de commandes, Bash ou l'EDI, et obtienne les mêmes fichiers et les mêmes sorties. Zero Node.js est compatible Node.js, mais peut comporter quelques ajouts ou différences par rapport à l'original : l'aide (`npm help`, `npm --help`) et `--zero-version` le disent en français, et les ajouts y sont marqués « (Zero Node.js) ».
 
+### NODE : le moteur Zero Node.js (NODE.PAS) (nouveau)
+
+`NODE.EXE` (`NODE.PAS`, environ 40 600 lignes en un seul fichier, sans dépendance) est la commande **node** d'OS2-Zero : un moteur JavaScript (ECMAScript 2023) et l'environnement de **Node.js v22.12.0**. On l'appelle comme le vrai node : `node fichier.js`, `node -e "..."`, `node -p "..."`, `node` seul pour le REPL, `node --check`, `node --test`. Les messages d'erreur, le format de `console.log` (util.inspect, avec ses couleurs) et les piles d'appels sont ceux de Node. `node --zero-version` dit en français que Zero Node.js est compatible Node.js et peut avoir quelques ajouts ; les ajouts sont marqués « (Zero Node.js) » dans `node --help`.
+
+**Comment il marche.** Le source UTF-8 passe en UTF-16, puis dans un lexeur (insertion automatique des points-virgules exacte, expressions régulières littérales) et un analyseur à descente récursive qui construit un arbre. Viennent ensuite la résolution des portées (zone morte temporelle, fermetures), un générateur de bytecode et une machine virtuelle à pile, avec un ramasse-miettes par marquage et balayage. Le lexeur et l'analyseur reprennent les conventions de JSCW32.PAS du dépôt DEV-COOLS ; la chaîne compilateur → bytecode → machine virtuelle suit `APPS/PYTHON3.PAS`.
+
+<ul>
+	<li><b>Langage, en Pascal</b> : ES2023 complet, dont les classes et membres <code>#privés</code>, les générateurs, <code>async</code>/<code>await</code>, les itérateurs, <code>Proxy</code>/<code>Reflect</code>, BigInt, RegExp, Date avec fuseaux, tableaux typés et <code>Intl</code> (7 langues). La boucle d'événements a les phases de Node : minuteries, <code>setImmediate</code>, <code>process.nextTick</code>, microtâches, <code>beforeExit</code>.</li>
+	<li><b>Modules de Node, en JavaScript embarqué dans le source</b> (84 modules) : CommonJS (<code>require</code>, .js et .json) ; modules ES (.mjs, <code>import</code>, <code>await</code> au sommet, <code>import()</code>) ; <code>fs</code>, <code>path</code>, <code>os</code>, <code>events</code>, <code>util</code>, <code>buffer</code>, <code>assert</code>, <code>stream</code>, <code>readline</code>, <code>child_process</code>, <code>crypto</code> (hachages), <code>node:test</code>, REPL...</li>
+	<li><b>Paquets externes</b> : <code>require</code> et <code>import</code> cherchent dans <code>node_modules</code> comme Node (package.json, <code>main</code>, <code>exports</code>). Les paquets s'installent donc avec <a href="#npm--gestionnaire-de-paquets-compatible-npm-10">NPM</a>, et les scripts <code>npm run</code> et les exécutables de <code>node_modules\.bin</code> lancent ce NODE.EXE.</li>
+	<li><b>Identité</b> : <code>process.platform</code> vaut <code>'win32'</code>, comme Node sous Windows, pour que les chemins <code>C:\...</code> se traitent comme les paquets l'attendent. La sortie vers la console est en CR LF (une fenêtre OS/2 ne revient pas en début de ligne sur un LF seul).</li>
+	<li><b>Pas encore</b> : le réseau (<code>http</code>, <code>https</code>, <code>net</code>, <code>dgram</code> lèvent <code>ERR_ZERO_UNSUPPORTED</code> ; <code>fetch</code> ne lit que les URL <code>data:</code>), zlib sans compression, <code>worker_threads</code>, WebAssembly, <code>crypto.subtle</code>. Les caractères absents de la page 850 (emoji, €) s'affichent <code>?</code> dans une fenêtre OS/2. Le moteur est interprété : environ 80 fois plus lent que V8 sous QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : node -v, node --zero-version, node -e et l'ordre de la boucle d'événements dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_VERSION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : REPL de Zero Node.js (await, _, require)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_REPL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : module ES avec await au sommet, accents, Intl et util.inspect" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_ESM.png" />
+
+<img width="640" height="480" alt="OS2-Zero : erreur non interceptée de Zero Node.js, avec la pile au format de V8" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_ERREUR.png" />
+
+Dans <b>Zero Node.js Developer</b>, F5 lance maintenant ce vrai node : la sortie, l'erreur et sa pile d'appels arrivent dans la fenêtre Sortie, les positions <code>C:\NODEJS\ERREUR.JS:6:22</code> sont des liens vers le source, et la ligne fautive est marquée en rouge dans l'éditeur.
+
+<img width="640" height="480" alt="OS2-Zero : Zero Node.js Developer, ERREUR.JS exécuté par F5, pile d'appels avec liens vers le source" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODEDEV_ERREUR.png" />
+
+Essais :
+<ul>
+	<li><b>Sous Linux</b>, NODE.PAS compilé par Free Pascal contre le vrai Node 22 : 317 scripts d'essai sur 317 donnent la même sortie ; 5 autres ont été écartés parce qu'ils affichent des détails internes de Node ou sa version exacte.</li>
+	<li><b>Dans OS2-Zero sous QEMU</b>, 271 de ces scripts lancés un par un :
+		<ul>
+			<li>245 donnent la même sortie ;</li>
+			<li>12 la même une fois ramenés à la page 850 ;</li>
+			<li>9 la même au mélange près de la sortie standard et de la sortie d'erreur ;</li>
+			<li>5 diffèrent pour des raisons connues : <code>fileURLToPath</code> se comporte comme Node sous Windows, <code>isTTY</code> vaut vrai sur la console, et deux écarts viennent du banc d'essai.</li>
+		</ul>
+	</li>
+	<li><b>Avec NPM, NPX et l'EDI</b> : <code>npm init -y</code>, <code>npm pkg set scripts.start="node index.js"</code>, <code>npm start -- a b</code>, <code>npx -c "node -v"</code> ; dans l'EDI, F5 sur ERREUR.JS.</li>
+</ul>
+
 ### NPM : gestionnaire de paquets compatible npm 10
 
 `NPM.EXE` est un programme natif (il ne lance NODE.EXE que pour les scripts du package.json et les exécutables des paquets). Il lit le registre **registry.npmjs.org** en HTTPS (TCPIP32.DLL et TLS32.DLL, mandataire HTTP accepté) et écrit les mêmes fichiers que npm 10 : `package.json`, `package-lock.json` (version 3), `node_modules` et `node_modules/.package-lock.json`. Les sorties lisibles par une machine (`--json`, `--parseable`, le verrou, les messages `npm error ...`) restent en anglais et identiques à celles de npm.
