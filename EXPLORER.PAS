@@ -17,7 +17,8 @@
       espace disque libre).
   Double clic ou Entree : ouvre un dossier ou un lecteur, lance un
   programme (.EXE, .COM ; .CMD et .BAT par CMD.EXE), ouvre un document
-  avec son application (texte et sources : Pascal Developer ; .WAV : Audio
+  avec son application (.TXT : Bloc-notes ; autres textes et sources :
+  Pascal Developer ; .WAV : Audio
   numerique ; .HTM : Navigateur Web). Retour arriere : dossier parent ; F5 :
   actualiser ; Tab : passe de l'arbre au contenu ; fleches, Debut, Fin,
   Pg.prec., Pg.suiv. ; bouton 2 : menu contextuel (Ouvrir, Proprietes).
@@ -2014,6 +2015,9 @@ Begin
       A := AppPath('EXCELSIO.EXE');
       SetDir(CurPath);
     End
+    { texte (.TXT) : le Bloc-notes (onglets : le fichier s'ajoute a la
+      fenetre deja ouverte) ; Pascal Developer s'il est absent }
+    Else If (X = 'TXT') And (AppPath('NOTEPAD.EXE') <> '') Then A := AppPath('NOTEPAD.EXE')
     Else If (X = 'TXT') Or (X = 'PAS') Or (X = 'INI') Or (X = 'SYS') Or (X = 'LOG') Or (X = 'CFG') Or (X = 'ME') Or
        (X = 'INC') Or (X = 'ASM') Or (X = 'DOC') Or (X = '') Then A := AppPath('PASDEV.EXE')
     Else If X = 'WAV' Then A := AppPath('DIGAUDIO.EXE')

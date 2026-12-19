@@ -4427,8 +4427,9 @@ EXPLORER [dossier] a l'invite.
   - "Contenu de" : Grandes icones ou Details (nom, taille, type, date) ;
   - barre d'etat : objets ou objet choisi, espace disque libre ;
   - double clic ou Entree : ouvre un dossier, lance .EXE/.COM (.CMD, .BAT
-    par CMD.EXE), textes et sources dans Pascal Developer, .WAV dans Audio
-    numerique, .HTM dans le Navigateur Web ;
+    par CMD.EXE), .TXT dans le Bloc-notes (nouveau), autres textes et
+    sources dans Pascal Developer, .WAV dans Audio numerique, .HTM dans
+    le Navigateur Web ;
   - Retour arriere : dossier parent ; F5 : actualiser ; Tab : arbre ou
     contenu ; Alt+Entree : Proprietes ; bouton 2 : Ouvrir, Proprietes ;
   - menus Fichier (Ouvrir, Nouveau dossier, Supprimer, Renommer,
