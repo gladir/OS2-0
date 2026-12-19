@@ -4112,10 +4112,18 @@ l'hote (evenement 8, requete GetSeamlessChangeRequest). En mode integre,
 PMWIN.DLL envoie a l'hote (requete VideoSetVisibleRegion) les rectangles
 des fenetres de premier niveau visibles, sans le fond du bureau
 (WPDesktop) : les fenetres d'OS2-Zero s'affichent sur le bureau de
-l'hote. La region est verifiee toutes les 100 ms et renvoyee seulement
-si elle a change. Le mode "fenetres de l'hote" (2) n'est pas gere.
+l'hote. La region est verifiee toutes les 100 ms et renvoyee des
+qu'elle change, et aussi toutes les secondes (corrige, ci-dessous). Le
+mode "fenetres de l'hote" (2) n'est pas gere.
 Calcul de la region verifie dans QEMU par une copie d'essai de
 VBOXGST.DLL ; pas encore essaye dans VirtualBox.
+Corrige : en mode integre, plus rien ne s'affichait, pas meme la fenetre
+active. VirtualBox refuse la region pendant qu'il bascule vers sa fenetre
+du mode integre ; OS2-Zero ne la renvoyait que si elle changeait. PMWIN
+la renvoie maintenant toutes les secondes et apres un changement de
+taille de l'ecran. Le Gestionnaire de peripheriques (VirtualBox Guest
+Service) montre les envois, les refus et le nombre de rectangles. Pas
+encore essaye dans VirtualBox.
 
 Presse-papiers du systeme : plein ecran, Fenetre OS/2, bash
 ----------------------------------------------------------
