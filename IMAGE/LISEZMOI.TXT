@@ -2835,6 +2835,16 @@ clavier, souris et molette ; menu Session : Envoyer Ctrl+Alt+Suppr
 Deconnecter. Molette de la souris ajoutee a OS/2-0 : souris PS/2
 IntelliMouse dans le noyau, evenements $0100/$0200 de MOUCALLS,
 WM_VSCROLL de PMWIN vers la fenetre sous le pointeur.
+Memoire saturee : sur une machine qui a peu de memoire (32 ou 64 Mo),
+surtout a 1280x1024 en 32 bits de couleurs, une banderole rouge
+s'affiche dans le bas de la fenetre : "Memoire saturee a 108 % :
+application instable, image incomplete. Installez de la memoire sur
+cette machine (il manque environ 4 Mo)." Elle apparait quand une
+allocation est refusee, qu'une mise a jour de l'ecran est perdue ou
+qu'il reste moins de 1 Mo libre ; taux = (memoire occupee + memoire
+refusee) / memoire totale (DosQuerySysInfo), recalcule chaque seconde.
+Corrige : l'ancienne image de l'ecran est liberee quand le serveur
+change la taille ; une mise a jour sans tampon est ignoree.
   OS2PC APPS\MSTSC.PAS                      -> MSTSC.EXE
 
 Client GitHub (GITCLI.EXE, dossiers Outils reseau et Developer Kit)

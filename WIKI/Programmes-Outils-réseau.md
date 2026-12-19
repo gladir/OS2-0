@@ -77,6 +77,23 @@ Essayé avec le serveur <b>FreeRDP</b> (shadow, NLA et NTLMv2 obligatoires, 800 
 <img width="640" height="480" alt="OS/2-0 : Connexion Bureau à distance, session de 800 x 600 dans une fenêtre (serveur FreeRDP avec NLA)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_DISTANCE_SESSION.png" />
 <img width="640" height="480" alt="OS/2-0 : Connexion Bureau à distance en plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_DISTANCE_PLEIN_ECRAN.png" />
 
+<b>Nouveau : banderole rouge de la mémoire saturée.</b> Sur une machine qui a peu de mémoire (32 ou 64 Mo), surtout avec une définition de <b>1280 x 1024 en 32 bits de couleurs</b> en plein écran (l'image de l'écran distant à elle seule prend alors près de 4 Mo, en plus des 4 Mo du tampon de réassemblage et des 4 Mo du tampon de décompression), le client pouvait donner l'impression de marcher à moitié : image noire ou en morceaux, sans explication. Il affiche maintenant une <b>banderole rouge</b> dans le bas de la fenêtre (ou de l'écran en plein écran), en lettres blanches :
+
+<ul>
+	<li>« <b>Mémoire saturée à 108 % : application instable, image incomplète. Installez de la mémoire sur cette machine (il manque environ 4 Mo).</b> » ; dans une fenêtre plus étroite, un texte plus court (« Mémoire saturée à 103 % : application instable, installez de la mémoire. ») ;</li>
+	<li>elle apparaît quand une allocation de mémoire du client a été refusée (<code>DosAllocMem</code>), quand une mise à jour de l'écran a dû être abandonnée faute de tampon, ou quand il reste moins de 1 Mo de libre dans le système ;</li>
+	<li>le <b>taux de saturation</b> = (mémoire occupée + mémoire demandée et refusée) / mémoire totale, d'après <code>DosQuerySysInfo</code> (QSV_TOTPHYSMEM et QSV_TOTAVAILMEM) ; il dépasse 100 % quand le client a demandé plus que ce qui restait. La quantité qui manque (« il manque environ N Mo ») est la mémoire refusée, plus ce qu'il faut pour revenir à 1 Mo de libre ;</li>
+	<li>une minuterie d'une seconde recalcule le taux et redessine la banderole ; elle disparaît d'elle-même quand de la mémoire se libère (aucune allocation refusée et plus de 1 Mo de libre) ;</li>
+	<li>à la connexion, les tampons manquants sont redemandés ; si même ceux d'envoi et de réception ne peuvent être obtenus, la connexion n'est pas tentée et une boîte le dit : « Mémoire saturée à N % : la connexion est impossible. Fermez des applications ou installez de la mémoire sur cette machine. »</li>
+</ul>
+
+<b>Corrigé</b> : quand le serveur change la taille de l'écran (nouveau Demand Active), l'ancienne image de l'écran est rendue au système (<code>DosFreeMem</code>) au lieu d'être perdue ; et quand le tampon de l'image, de réassemblage ou de décompression manque, la mise à jour est ignorée (et comptée) au lieu d'être écrite à l'adresse 0.
+
+Essayé dans QEMU contre xrdp : avec <b>32 Mo</b> (9,4 Mo de libre), session de 1280 x 1024 en 32 bits en plein écran : l'image de l'écran ne peut être allouée, la banderole indique 108 % et qu'il manque environ 4 Mo ; session de 1024 x 768 dans une fenêtre sur un bureau de 640 x 480 : 103 %. Avec <b>64 Mo</b> (42 Mo de libre), la même session de 1280 x 1024 en 32 bits s'affiche entièrement, sans banderole.
+
+<img width="640" height="480" alt="OS2-Zero : Connexion Bureau à distance avec 32 Mo, banderole rouge de la mémoire saturée (session de 1024 x 768 dans une fenêtre)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_DISTANCE_MEMOIRE.png" />
+<img width="640" height="512" alt="OS2-Zero : Connexion Bureau à distance en plein écran à 1280 x 1024 en 32 bits avec 32 Mo, banderole rouge de la mémoire saturée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/BUREAU_DISTANCE_MEMOIRE_1280.png" />
+
 ## Outils réseau : Client GitHub (APPS/GITCLI.PAS)
 
 
