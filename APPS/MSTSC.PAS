@@ -130,6 +130,7 @@ Type
 
 { ---- DOSCALLS ---- }
 Function DosAllocMem(PPb, Cb, Flag : LongInt) : LongInt; External 'DOSCALLS';
+Function DosFreeMem(Pb : LongInt) : LongInt; External 'DOSCALLS';
 Function DosQuerySysInfo(A, B, P, N : LongInt) : LongInt; External 'DOSCALLS';
 Function DosGetDateTime(P : LongInt) : LongInt; External 'DOSCALLS';
 Function DosSleep(Ms : LongInt) : LongInt; External 'DOSCALLS';
@@ -163,6 +164,8 @@ Function WinBeginPaint(H, Hps, P : LongInt) : LongInt; External 'PMWIN';
 Function WinEndPaint(Hps : LongInt) : LongInt; External 'PMWIN';
 Function WinFillRect(Hps, P, C : LongInt) : LongInt; External 'PMWIN';
 Function WinInvalidateRect(H, P, Inc : LongInt) : LongInt; External 'PMWIN';
+Function WinStartTimer(Hab, H, Id, Ms : LongInt) : LongInt; External 'PMWIN';
+Function WinStopTimer(Hab, H, Id : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryWindowRect(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowPos(H, HB, X, Y, Cx, Cy, Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
@@ -416,12 +419,38 @@ Begin
   end;
 End;
 
+{ ---- manque de memoire ----
+  Avec peu de memoire (64 Mo et un ecran de 1280 x 1024 en 32 bits, par
+  exemple), une reservation peut echouer : l'image distante (jusqu'a
+  3,9 Mo), les tampons de reassemblage et de decompression (4 Mo chacun)
+  ou la memoire que PM prend pour dessiner. Le client continuait alors
+  sans rien dire et l'image arrivait en morceaux. Maintenant chaque echec
+  est compte (MemMiss : octets refuses) et la fenetre de la session
+  verifie chaque seconde la memoire libre du systeme (DosQuerySysInfo,
+  QSV_TOTPHYSMEM et QSV_TOTAVAILMEM) : en cas de manque, une banderole
+  rouge au bas de la fenetre donne le taux d'occupation
+  ((memoire occupee + memoire refusee) / memoire physique, "memoire
+  saturee a 120 %") et conseille d'installer de la memoire. }
+
+Const
+  MemLowFree = 1048576;                   { moins de 1 Mo libre : manque }
+
+Var
+  MemMiss, MemFails, MemLost : LongInt;   { octets refuses, echecs, mises a jour perdues }
+  MemShow : Boolean;                      { banderole affichee }
+  MemPct, MemNeedMo : LongInt;            { taux d'occupation, Mo qui manquent }
+
 { memoire neuve (pages a zero) : PAG_COMMIT Or PAG_READ Or PAG_WRITE }
 Function NewMem(N : LongInt) : LongInt;
 Var P : LongInt;
 Begin
   P := 0;
-  If DosAllocMem(LongInt(@P), N, $13) <> 0 Then P := 0;
+  If DosAllocMem(LongInt(@P), N, $13) <> 0 Then
+  Begin
+    P := 0;
+    MemMiss := MemMiss + N;
+    Inc(MemFails);
+  End;
   NewMem := P;
 End;
 
@@ -2564,6 +2593,8 @@ Begin
     Dummy := DosRequestMutexSem(FbSem, -1);
     FbW := W; FbH := H;
     FbPitch := (FbW * 3 + 3) And Not 3;
+    { l'ancienne image est rendue avant d'en prendre une autre }
+    If Fb <> 0 Then Dummy := DosFreeMem(Fb);
     Fb := NewMem(FbPitch * FbH + 64);
     Bmi[0] := 16; Bmi[1] := FbW; Bmi[2] := FbH;
     Bmi[3] := 1 Or (24 Shl 16);           { 1 plan, 24 bits }
@@ -2864,7 +2895,11 @@ End;
 Procedure BitmapUpdate(A, N : LongInt);
 Var P, E, I, Cnt, L, T, R, B, W, H, Bpp, Fl, Len, D, DL : LongInt;
 Begin
-  If Fb = 0 Then Exit;
+  If Fb = 0 Then
+  Begin
+    Inc(MemLost);
+    Exit;
+  End;
   Cnt := GW(A + 2); P := A + 4; E := A + N;
   For I := 1 To Cnt Do
   Begin
@@ -2883,7 +2918,8 @@ Begin
         Begin
           D := D + 8; DL := DL - 8;
         End;
-        If RleDecode(D, DL, W, H, (Bpp + 7) Div 8) Then
+        If DecB = 0 Then Inc(MemLost)
+        Else If RleDecode(D, DL, W, H, (Bpp + 7) Div 8) Then
           Blit(DecB, W, H, Bpp, L, T, R, B);
       End
       Else Blit(D, W, H, Bpp, L, T, R, B);
@@ -2935,12 +2971,13 @@ Begin
       Else
       Begin
         If Fr = 2 Then FragLen := 0;
-        If FragLen + Sz <= 4194304 Then
+        If Frag = 0 Then Inc(MemLost)
+        Else If FragLen + Sz <= 4194304 Then
         Begin
           MoveB(P, Frag + FragLen, Sz);
           FragLen := FragLen + Sz;
         End;
-        If Fr = 1 Then
+        If (Fr = 1) And (Frag <> 0) Then
         Begin
           If Code = 1 Then BitmapUpdate(Frag, FragLen)
           Else If Code = 2 Then PaletteUpdate(Frag, FragLen);
@@ -3513,6 +3550,65 @@ Begin
   Dummy := WinInvalidateRect(SessWnd, 0, 0);
 End;
 
+{ ---- banderole du manque de memoire ---- }
+
+Const
+  MemBanH = 22;                           { hauteur de la banderole }
+  MemTimerId = 7;
+
+{ etat de la memoire (minuterie de la session, chaque seconde) : la
+  banderole apparait si une reservation a echoue, si une mise a jour a ete
+  perdue faute de memoire, ou s'il reste moins de 1 Mo libre }
+Procedure MemCheck;
+Var TotK, AvK, Av, Tot, Pct, NeedK : LongInt; Sh : Boolean; Rc : Array[0..3] Of LongInt;
+Begin
+  Tot := 0; Av := 0;
+  Dummy := DosQuerySysInfo(17, 17, LongInt(@Tot), 4);   { QSV_TOTPHYSMEM }
+  Dummy := DosQuerySysInfo(19, 19, LongInt(@Av), 4);    { QSV_TOTAVAILMEM }
+  TotK := Tot Shr 10; AvK := Av Shr 10;
+  Sh := (MemFails > 0) Or (MemLost > 0) Or ((TotK > 0) And (AvK < MemLowFree Div 1024));
+  Pct := 0;
+  If TotK > 0 Then Pct := ((TotK - AvK) + (MemMiss Shr 10)) * 100 Div TotK;
+  NeedK := MemMiss Shr 10;
+  If AvK < MemLowFree Div 1024 Then NeedK := NeedK + MemLowFree Div 1024 - AvK;
+  If Sh <> MemShow Then
+  Begin
+    MemShow := Sh; MemPct := Pct; MemNeedMo := (NeedK + 1023) Div 1024;
+    If SessWnd <> 0 Then Dummy := WinInvalidateRect(SessWnd, 0, 0);
+  End
+  Else If Sh And ((Pct <> MemPct) Or ((NeedK + 1023) Div 1024 <> MemNeedMo)) Then
+  Begin
+    MemPct := Pct; MemNeedMo := (NeedK + 1023) Div 1024;
+    Rc[0] := 0; Rc[1] := SessBase; Rc[2] := SessCW; Rc[3] := SessBase + MemBanH;
+    If SessWnd <> 0 Then Dummy := WinInvalidateRect(SessWnd, LongInt(@Rc), 0);
+  End;
+End;
+
+{ banderole rouge au bas de la zone visible : texte long, moyen ou court
+  selon la largeur de la fenetre (8 points par caractere) }
+Procedure MemBanner(Hps : LongInt);
+Var S, S1, S2 : String; P : Array[0..1] Of LongInt;
+Begin
+  BarPm(Hps, 0, SessBase, SessCW, SessBase + MemBanH, $C00000);
+  BarPm(Hps, 0, SessBase + MemBanH - 1, SessCW, SessBase + MemBanH, $FFFFFF);
+  S1 := 'M'#233'moire satur'#233'e '#224' ' + IStr(MemPct) + ' %';
+  S2 := ' : application instable, image incompl'#232'te. Installez de la m'#233'moire sur cette machine';
+  If MemNeedMo > 0 Then S := S1 + S2 + ' (il manque environ ' + IStr(MemNeedMo) + ' Mo).'
+  Else S := S1 + S2 + '.';
+  If Length(S) * 8 + 16 > SessCW Then
+    S := S1 + ' : application instable. Installez de la m'#233'moire sur cette machine.';
+  If Length(S) * 8 + 16 > SessCW Then
+    S := S1 + ' : application instable, installez de la m'#233'moire.';
+  If Length(S) * 8 + 16 > SessCW Then
+    S := S1 + ' : application instable, ajoutez de la m'#233'moire.';
+  If Length(S) * 8 + 16 > SessCW Then S := S1 + ' : installez de la m'#233'moire.';
+  If Length(S) * 8 + 16 > SessCW Then S := S1;
+  PutZ(LongInt(@TxtBuf), Disp(S));
+  Dummy := GpiSetColor(Hps, $FFFFFF);
+  P[0] := 8; P[1] := SessBase + 6;
+  Dummy := GpiCharStringAt(Hps, LongInt(@P[0]), Length(S), LongInt(@TxtBuf));
+End;
+
 { dessin de la zone visible : image distante par GpiDrawBits (24 bits),
   noir au-dela de l'ecran distant }
 Procedure PaintSession(H : LongInt);
@@ -3547,6 +3643,7 @@ Begin
     If Vh < SessCH Then BarPm(Hps, 0, SessBase, SessCW, Top - MaxI(Vh, 0), 0);
   End;
   Dummy := DosReleaseMutexSem(FbSem);
+  If MemShow Then MemBanner(Hps);
   { coin entre les deux barres }
   If (HSb <> 0) And (VSb <> 0) Then BarPm(Hps, SessCW, 0, SessCW + SbW, SbW, ClrFace);
   Dummy := WinEndPaint(Hps);
@@ -3675,6 +3772,9 @@ Begin
     WM_ERASEBACKGROUND : SessProc := 0;
     WM_SIZE : SetScrolls;
     WM_RDPDIRTY : TakeDirty;
+    WM_TIMER :
+      If Lo16(Mp1) = MemTimerId Then MemCheck
+      Else SessProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
     WM_HSCROLL :
       Begin
         ScrollTo(True, Hi16(Mp2), S16(Mp2));
@@ -3823,10 +3923,15 @@ Begin
                              SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
   End;
   SessFr := Fr;
+  If SessWnd <> 0 Then Dummy := WinStopTimer(Hab, SessWnd, MemTimerId);
   Dummy := DosRequestMutexSem(FbSem, -1);
   SessWnd := Cl;
   PendR := PendL; PendPosted := False;
   Dummy := DosReleaseMutexSem(FbSem);
+  { memoire verifiee chaque seconde (banderole rouge en cas de manque) }
+  Dummy := WinStartTimer(Hab, Cl, MemTimerId, 1000);
+  MemShow := False;
+  MemCheck;
   If Old <> 0 Then Dummy := WinDestroyWindow(Old);
   SetScrolls;
   Dummy := WinInvalidateRect(SessWnd, 0, 1);
@@ -3918,6 +4023,23 @@ Begin
       ReqW := ScrW; ReqH := ScrH;
       FullScr := True;
     End;
+  End;
+  { memoire : les tampons refuses au demarrage sont redemandes (de la
+    memoire a pu etre liberee depuis) ; sans tampons d'emission et de
+    reception, pas de connexion }
+  MemMiss := 0; MemFails := 0; MemLost := 0;
+  If Tx = 0 Then Tx := NewMem(70000);
+  If Rx = 0 Then Rx := NewMem(70000);
+  If Pool = 0 Then Pool := NewMem(16384 * 8);
+  If Frag = 0 Then Frag := NewMem(4194304 + 64);
+  If DecB = 0 Then DecB := NewMem(4194304 + 64);
+  If (Tx = 0) Or (Rx = 0) Or (Pool = 0) Or (InB = 0) Or (Wk1 = 0) Or (Wk2 = 0) Or (Wk3 = 0) Then
+  Begin
+    MemCheck;
+    Dummy := Ask('M'#233'moire satur'#233'e '#224' ' + IStr(MemPct) + ' % : la connexion est impossible. ' +
+                 'Fermez des applications ou installez de la m'#233'moire sur cette machine.',
+                 'Connexion Bureau '#224' distance', MB_OK Or MB_ICONERROR);
+    Exit;
   End;
   { ecran de la session precedente efface }
   If Fb <> 0 Then ZeroB(Fb, FbPitch * FbH);
@@ -4068,6 +4190,7 @@ BEGIN
   Frag := NewMem(4194304 + 64); DecB := NewMem(4194304 + 64);
   TlHs := PTlHsBuf(TlNew(SizeOf(TlHsBuf)));
   TlInit;
+  MemShow := False; MemPct := 0; MemNeedMo := 0;
   Fb := 0; FbW := 0; FbH := 0; SessWnd := 0; SessFr := 0; Busy := False; HSb := 0; VSb := 0;
   PendL := 0; PendR := 0; PendPosted := False; Tc.Sock := -1; NetReady := False;
   For K := 0 To 255 Do

@@ -2835,6 +2835,16 @@ clavier, souris et molette ; menu Session : Envoyer Ctrl+Alt+Suppr
 Deconnecter. Molette de la souris ajoutee a OS/2-0 : souris PS/2
 IntelliMouse dans le noyau, evenements $0100/$0200 de MOUCALLS,
 WM_VSCROLL de PMWIN vers la fenetre sous le pointeur.
+Memoire saturee : sur une machine qui a peu de memoire (32 ou 64 Mo),
+surtout a 1280x1024 en 32 bits de couleurs, une banderole rouge
+s'affiche dans le bas de la fenetre : "Memoire saturee a 108 % :
+application instable, image incomplete. Installez de la memoire sur
+cette machine (il manque environ 4 Mo)." Elle apparait quand une
+allocation est refusee, qu'une mise a jour de l'ecran est perdue ou
+qu'il reste moins de 1 Mo libre ; taux = (memoire occupee + memoire
+refusee) / memoire totale (DosQuerySysInfo), recalcule chaque seconde.
+Corrige : l'ancienne image de l'ecran est liberee quand le serveur
+change la taille ; une mise a jour sans tampon est ignoree.
   OS2PC APPS\MSTSC.PAS                      -> MSTSC.EXE
 
 Client GitHub (GITCLI.EXE, dossiers Outils reseau et Developer Kit)
@@ -4567,6 +4577,31 @@ SQLDEV fichier... Il reprend l'idee du prototype de DEVENV (DEV-COOLS) :
     passe:base, fichier.SQL /RUN (executer) /OUT fichier (resultats et
     messages ecrits, puis fin du programme).
 
+SQL Developer : tunnel SSH (nouveau)
+------------------------------------
+Pour une base MariaDB, MySQL ou PostgreSQL d'un serveur Linux qui n'est
+joignable que par SSH : dans Se connecter, cocher "Passer par un tunnel
+SSH" et remplir Serveur SSH, Port SSH (22), Utilisateur SSH et Mot de
+passe SSH ; l'hote de la base est celui que voit le serveur SSH (le plus
+souvent 127.0.0.1). SQL Developer ouvre lui-meme la session SSH-2
+(curve25519-sha256, aes128-ctr, hmac-sha2-256) et un canal direct-tcpip
+vers la base, comme "ssh -L" : plus besoin de console ni de la commande
+mysql. La premiere fois, l'empreinte SHA256 de la cle du serveur est
+demandee (Oui : memorisee dans C:\RESEAU\knownhosts.txt).
+  - "Utiliser une cle privee" et le bouton ... (boite de choix d'un
+    fichier, case "Seulement les cles (*.pem, *.key, id_*)") : cles
+    OpenSSH (id_ed25519, id_rsa), PEM PKCS #1 (BEGIN RSA PRIVATE KEY) et
+    PEM PKCS #8 (BEGIN PRIVATE KEY), Ed25519 ou RSA ; la cle publique va
+    dans ~/.ssh/authorized_keys du serveur. Une cle protegee par une
+    phrase secrete n'est pas encore lue : ssh-keygen -p -N "" -f fichier
+    (ou openssl pkey) en retire la phrase sur une copie ;
+  - SQLDEV.INI : TunnelSSH, SSHHote, SSHPort, SSHUtilisateur, SSHCle,
+    SSHFichierCle (et SSHMotDePasse si les mots de passe sont memorises) ;
+  - ligne de commande : /SSH hote:port:utilisateur:mot de passe apres le
+    /MY ou /PG, et /SSHCLE fichier pour la cle privee.
+Corrige : les mots de passe des boites de connexion s'affichaient en
+clair ; ils sont maintenant masques.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence
@@ -5153,6 +5188,25 @@ fermante hors d'un commentaire, en nommant le commentaire { } qui
 contenait une autre accolade ouvrante et s'est termine trop tot.
 ^Z (et ^A, ^C...) apres = n'est plus pris pour un type pointeur hors
 d'une section Type (Until S = ^Z; dans EDLIN).
+
+OS2PC : types et constantes locales d'une procedure
+---------------------------------------------------
+Corrige. Un type ou une constante declares dans une procedure (sections
+Type et Const locales) ne sont plus visibles que dans cette procedure et
+dans celles qu'elle contient, comme en Turbo Pascal. Avant, le nom
+restait visible apres la procedure, et quand deux procedures declaraient
+le meme nom, la derniere l'emportait partout : SizeOf(TChannel) du
+decodeur AAC de ANYMP4 et de la Visionneuse video prenait le TChannel du
+decodeur AC3 (31 octets du canal n'etaient pas remis a zero), et une
+constante N d'une procedure imbriquee remplacait la constante globale N.
+Un alias local d'un type deja nomme (Type TText = String[255],
+TLanguage = Integer) renommait le type d'origine : String, LongInt ou
+Integer disparaissaient du reste du programme (LongInt lu sur 16 bits,
+chaine lue comme un pointeur : la commande make de Bash plantait des que
+la commande format etait presente). OS2PC en fait maintenant une copie.
+Deux procedures peuvent aussi declarer les memes valeurs d'enumere.
+Tout le CD a ete recompile et compare : seuls changent OS2PC.EXE et les
+trois programmes qui avaient le defaut (BASH, ANYMP4, VIDPLAY).
 
 Limites
 -------

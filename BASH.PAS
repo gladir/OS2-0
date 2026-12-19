@@ -6759,22 +6759,25 @@ End;
   de la commande. FileMode (commun a tout le bash) est remis a 2 avant
   chaque commande : une commande qui le change pour ses Reset n'influence
   pas la suivante. Les constantes d'un type enumere declare dans une
-  procedure de commande sont globales pour OS2PC : on les prefixe du nom
-  de la commande pour eviter les collisions.
+  procedure de commande etaient globales pour l'ancien OS2PC : elles sont
+  prefixees du nom de la commande (ce n'est plus necessaire).
 
   Les commandes sont rangees par lots (A texte, B encodage et
   comparaison, C fichiers et systeme, D compression et calcul, E
   recherche et editeurs, F famille troff, G developpement, H langages et
-  images, I comptes, reseau et donnees : 171 commandes en tout). Pour
-  OS2PC, un nom de Type ou de Const declare dans une procedure reste
-  visible apres elle et deux declarations du meme nom se confondent : a
-  l'assemblage, un nom declare dans plusieurs commandes a recu le suffixe
-  _Bn (n : numero du bloc), et les alias de chaines (TNom = String[n])
-  declares dans une procedure ont ete remplaces par le type ecrit en
-  entier. Une nouvelle commande doit suivre la meme regle : des noms de
-  types et de constantes qu'aucune autre partie de BASH n'utilise. Les
-  outils communs d'un lot sont au premier niveau avec un prefixe (LxC_,
-  LxH_, LxI_, Awk, Vi...). }
+  images, I comptes, reseau et donnees : 171 commandes en tout). A
+  l'assemblage, un nom de Type ou de Const declare dans plusieurs
+  commandes a recu le suffixe _Bn (n : numero du bloc), et les alias de
+  chaines (TNom = String[n]) declares dans une procedure ont ete
+  remplaces par le type ecrit en entier : l'ancien OS2PC laissait un tel
+  nom visible apres sa procedure (le dernier du meme nom l'emportait) et
+  un alias local renommait le type d'origine (String, Integer). OS2PC
+  est corrige (portee des types et constantes locales) : une nouvelle
+  commande peut declarer ses types et constantes sous n'importe quel
+  nom ; les suffixes deja en place restent, sans effet. Les valeurs d'un
+  enumere local sont aussi locales maintenant. Les outils communs d'un
+  lot sont au premier niveau avec un prefixe (LxC_, LxH_, LxI_, Awk,
+  Vi...). }
 
 {$MODESWITCH EXCEPTIONS}
 

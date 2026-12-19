@@ -138,6 +138,8 @@ Boîte de choix des fichiers à l'OS/2, et la boîte À propos :
 
 <b>Étiquettes et mémoire (corrigé)</b> : OS2PC donnait à chaque étiquette (<code>Label</code> / <code>Goto</code>) un nom global dans l'assembleur ; quand deux routines avaient la même étiquette (<code>Done</code>, <code>Fin</code>, <code>NotCoded</code>...), tous les <code>Goto</code> sautaient à la première, et une étiquette numérique pouvait rejoindre un label interne du générateur. Dans le Convertisseur, le décodeur WMV2 sautait ainsi au milieu d'un autre décodeur (division par zéro). Le nom porte maintenant la routine. Les programmes du dépôt qui utilisent <code>Goto</code>, compilés par l'ancien et le nouvel OS2PC, restent identiques, sauf ANYMP4 et DEBUG (le désassembleur de DEBUG avait <code>Goto 1</code>, qui sautait à un label interne). Les fuites de mémoire de quelques moteurs (images MJPEG, H.264 et MPEG-4 non libérées d'une lecture à l'autre, arbres WMV2 et WMA recréés) sont aussi corrigées dans ANYMP4 : elles vidaient la mémoire quand on traitait plusieurs fichiers.
 
+<b>Décodeur AAC (corrigé, OS2PC)</b> : le décodeur AAC remettait chaque canal à zéro avec <code>FillChar(Ch[C]^, SizeOf(TChannel), 0)</code>, mais OS2PC prenait pour <code>TChannel</code> le type du même nom déclaré dans le décodeur AC3, plus loin dans le source (20 153 octets au lieu de 20 184) : les 31 derniers octets du canal (filtres TNS) n'étaient pas remis à zéro. Le défaut était dans le compilateur (portée des types locaux, voir [Construction](Construction#os2pc--types-et-constantes-locales-dune-procédure-portée)) ; il est corrigé et le programme a été recompilé.
+
 ## Visionneuse vidéo (APPS/VIDPLAY.PAS)
 
 
@@ -205,6 +207,8 @@ Le dossier <b>Multimédia</b> contient la <b>Visionneuse vidéo</b> (VIDPLAY.EXE
 	<li><b>Dessin hors de WM_PAINT</b> (PMWIN.DLL) : <code>WinFillRect</code>, <code>WinDrawText</code> et les autres dessins de PMWIN sur un espace obtenu par <code>WinGetPS</code> (animation à la minuterie) passaient par-dessus les fenêtres placées au-dessus (une liste de lecture, un dialogue). Ils évitent maintenant ces fenêtres, comme PMGPI le faisait déjà. Essai : une fenêtre animée à la minuterie sous une fenêtre grise ; avant, l'animation recouvrait la fenêtre grise ; après, elle reste intacte.</li>
 	<li><b>Bouton Agrandir</b> d'une fenêtre déjà agrandie : il est dessiné en « Restaurer » mais agrandissait de nouveau (sans effet). Il restaure maintenant la fenêtre, comme dans OS/2. Essayé dans QEMU, avant et après la correction.</li>
 </ul>
+
+<b>Décodeur AAC (corrigé, OS2PC)</b> : comme dans le Convertisseur de format vidéo, dont le décodeur est repris, <code>SizeOf(TChannel)</code> du décodeur AAC donnait le <code>TChannel</code> du décodeur AC3 et 31 octets de chaque canal n'étaient pas remis à zéro ; corrigé dans OS2PC (portée des types locaux), programme recompilé.
 
 ## Compteur de décibels (DBMETER.PAS)
 

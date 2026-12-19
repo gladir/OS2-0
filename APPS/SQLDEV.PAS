@@ -48,9 +48,31 @@ Program SqlDev;
   fenetre les fait avancer, l'interface reste vivante pendant une longue
   requete (bouton Arreter).
 
+  Tunnel SSH (PostgreSQL, MariaDB et MySQL) : quand la base n'est joignable
+  que depuis un serveur Linux (pare-feu, base liee a 127.0.0.1), la case
+  "Passer par un tunnel SSH" de la boite de connexion fait ouvrir par SQL
+  Developer une session SSH-2 vers ce serveur (curve25519-sha256,
+  aes128-ctr, hmac-sha2-256, cle d'hote ssh-ed25519 ou rsa-sha2-256/512)
+  puis un canal "direct-tcpip" vers l'hote et le port de la base, vus du
+  serveur SSH (le plus souvent 127.0.0.1:3306) : c'est "ssh -L" fait par
+  le programme, sans console ni commande mysql. Le protocole de la base
+  passe ensuite dans le canal chiffre (DbSend/DbFill appellent
+  TunWrite/TunPump). La premiere fois, l'empreinte SHA256 de la cle
+  d'hote est montree (Oui : memorisee dans C:\RESEAU\knownhosts.txt) ; une
+  cle changee est signalee. Authentification : mot de passe (ou clavier
+  interactif), ou cle privee (case "Utiliser une cle privee", fichier
+  choisi par le bouton [...] dans une boite de choix de fichier faite de
+  controles PM) : formats OpenSSH (BEGIN OPENSSH PRIVATE KEY), PEM PKCS #1
+  (BEGIN RSA PRIVATE KEY) et PEM PKCS #8 (BEGIN PRIVATE KEY), cles
+  Ed25519 (signature RFC 8032) et RSA (rsa-sha2-256, restes chinois,
+  verifiee par s^e mod n). Les cles protegees par une phrase secrete sont
+  refusees avec un message qui dit comment la retirer.
+
   Parametres : fichiers .SQL a ouvrir, une table (.DBF, .CSV, .DAT, .MYD)
   ou une base .MDF ; /DIR dossier (dossier de tables), /PG et /MY
-  hote:port:utilisateur:mot de passe:base ; /RUN execute la requete
+  hote:port:utilisateur:mot de passe:base ; /SSH hote:port:utilisateur:mot
+  de passe (tunnel SSH du /MY ou /PG qui precede) et /SSHCLE fichier (sa
+  cle privee) ; /RUN execute la requete
   ouverte, et /OUT fichier y ecrit les resultats et les messages puis
   ferme SQL Developer (essais automatiques).
 
@@ -75,7 +97,7 @@ Const
   SWP_SIZE = 1; SWP_MOVE = 2; SWP_ZORDER = 4; SWP_SHOW = 8; SWP_ACTIVATE = $80;
   WS_VISIBLE = $80000000; WS_TABSTOP = $00020000;
   WC_BUTTON = $FFFF0003; WC_ENTRYFIELD = $FFFF0006;
-  BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_DEFAULT = $0400; ES_AUTOSCROLL = 4; ES_MARGIN = 8; ES_UNREADABLE = $40;
+  BS_PUSHBUTTON = 0; BS_AUTOCHECKBOX = 2; BS_DEFAULT = $0400; ES_AUTOSCROLL = 4; ES_MARGIN = 8; ES_UNREADABLE = $80;
   EM_SETTEXTLIMIT = $0143; BM_QUERYCHECK = $0124; BM_SETCHECK = $0125;
   MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10;
   MIA_CHECKED = $2000; MIA_DISABLED = $4000; MM_SETITEMATTR = $0192;
@@ -1139,11 +1161,2893 @@ Begin
   PConnect := S;
 End;
 
+{ ==================================================================== }
+{ Tunnel SSH : la connexion a MariaDB/MySQL (ou PostgreSQL) passe par   }
+{ un serveur SSH. SQL Developer ouvre une connexion SSH-2 (RFC 4251 a   }
+{ 4254 : curve25519-sha256, cle d'hote ssh-ed25519 ou rsa-sha2-256/512, }
+{ aes128-ctr, hmac-sha2-256, mot de passe ou clavier interactif), puis  }
+{ un canal "direct-tcpip" vers l'hote et le port de la base vus du      }
+{ serveur SSH (127.0.0.1:3306 le plus souvent) : c'est ce que fait      }
+{ "ssh -L 3306:127.0.0.1:3306 serveur". Les octets du protocole MySQL   }
+{ ou PostgreSQL voyagent dans les paquets CHANNEL_DATA du canal.         }
+{ La cryptographie est celle du Client SSH et FTP d'OS2-Zero            }
+{ (APPS\SSHCLI.PAS) ; les cles d'hote connues sont dans le meme fichier }
+{ (C:\RESEAU\knownhosts.txt, ou D:\RESEAU\ sur le CD), partage avec le  }
+{ Client SSH et FTP.                                                     }
+{ La poignee de main (version, echange de cles, authentification,       }
+{ ouverture du canal) est faite d'un trait a l'ouverture de la          }
+{ connexion ; ensuite le tunnel est non bloquant, comme le socket       }
+{ direct : DbFill lit ce qui est arrive, dechiffre les paquets complets }
+{ et met les donnees du canal dans DbC[K].Rx ; DbSend les envoie en     }
+{ paquets CHANNEL_DATA dans la limite de la fenetre du serveur.          }
+{ ==================================================================== }
+
+Type
+  PByt = ^Byte;
+  PLng = ^LongInt;
+  TlPtr = LongInt;
+
+Function TlGet(A : TlPtr) : LongInt;
+Begin
+  TlGet := PByt(A)^;
+End;
+
+Procedure TlPut(A : TlPtr; V : LongInt);
+Begin
+  PByt(A)^ := V And 255;
+End;
+
+Type
+  TlSha = Record
+    H : Array[0..7] Of LongInt;
+    B : Array[0..63] Of Byte;
+    N : LongInt;                     { octets en attente dans B }
+    Len : LongInt;                   { longueur totale (octets) }
+  End;
+  TlFe = Array[0..31] Of LongInt;    { element de GF(2^255-19), 8 bits }
+  TlAes = Record
+    RK : Array[0..43] Of LongInt;    { cles de tour (AES-128) }
+  End;
+
+Const
+  TlShaKC : Array[0..63] Of LongWord = (
+    $428A2F98, $71374491, $B5C0FBCF, $E9B5DBA5, $3956C25B, $59F111F1,
+    $923F82A4, $AB1C5ED5, $D807AA98, $12835B01, $243185BE, $550C7DC3,
+    $72BE5D74, $80DEB1FE, $9BDC06A7, $C19BF174, $E49B69C1, $EFBE4786,
+    $0FC19DC6, $240CA1CC, $2DE92C6F, $4A7484AA, $5CB0A9DC, $76F988DA,
+    $983E5152, $A831C66D, $B00327C8, $BF597FC7, $C6E00BF3, $D5A79147,
+    $06CA6351, $14292967, $27B70A85, $2E1B2138, $4D2C6DFC, $53380D13,
+    $650A7354, $766A0ABB, $81C2C92E, $92722C85, $A2BFE8A1, $A81A664B,
+    $C24B8B70, $C76C51A3, $D192E819, $D6990624, $F40E3585, $106AA070,
+    $19A4C116, $1E376C08, $2748774C, $34B0BCB5, $391C0CB3, $4ED8AA4A,
+    $5B9CCA4F, $682E6FF3, $748F82EE, $78A5636F, $84C87814, $8CC70208,
+    $90BEFFFA, $A4506CEB, $BEF9A3F7, $C67178F2);
+  TlSBox : Array[0..255] Of Byte = (
+    $63, $7C, $77, $7B, $F2, $6B, $6F, $C5, $30, $01, $67, $2B,
+    $FE, $D7, $AB, $76, $CA, $82, $C9, $7D, $FA, $59, $47, $F0,
+    $AD, $D4, $A2, $AF, $9C, $A4, $72, $C0, $B7, $FD, $93, $26,
+    $36, $3F, $F7, $CC, $34, $A5, $E5, $F1, $71, $D8, $31, $15,
+    $04, $C7, $23, $C3, $18, $96, $05, $9A, $07, $12, $80, $E2,
+    $EB, $27, $B2, $75, $09, $83, $2C, $1A, $1B, $6E, $5A, $A0,
+    $52, $3B, $D6, $B3, $29, $E3, $2F, $84, $53, $D1, $00, $ED,
+    $20, $FC, $B1, $5B, $6A, $CB, $BE, $39, $4A, $4C, $58, $CF,
+    $D0, $EF, $AA, $FB, $43, $4D, $33, $85, $45, $F9, $02, $7F,
+    $50, $3C, $9F, $A8, $51, $A3, $40, $8F, $92, $9D, $38, $F5,
+    $BC, $B6, $DA, $21, $10, $FF, $F3, $D2, $CD, $0C, $13, $EC,
+    $5F, $97, $44, $17, $C4, $A7, $7E, $3D, $64, $5D, $19, $73,
+    $60, $81, $4F, $DC, $22, $2A, $90, $88, $46, $EE, $B8, $14,
+    $DE, $5E, $0B, $DB, $E0, $32, $3A, $0A, $49, $06, $24, $5C,
+    $C2, $D3, $AC, $62, $91, $95, $E4, $79, $E7, $C8, $37, $6D,
+    $8D, $D5, $4E, $A9, $6C, $56, $F4, $EA, $65, $7A, $AE, $08,
+    $BA, $78, $25, $2E, $1C, $A6, $B4, $C6, $E8, $DD, $74, $1F,
+    $4B, $BD, $8B, $8A, $70, $3E, $B5, $66, $48, $03, $F6, $0E,
+    $61, $35, $57, $B9, $86, $C1, $1D, $9E, $E1, $F8, $98, $11,
+    $69, $D9, $8E, $94, $9B, $1E, $87, $E9, $CE, $55, $28, $DF,
+    $8C, $A1, $89, $0D, $BF, $E6, $42, $68, $41, $99, $2D, $0F,
+    $B0, $54, $BB, $16);
+
+Var
+  TlK : Array[0..63] Of LongInt;
+  TlTe : Array[0..255] Of LongInt;   { table T0 de l'AES }
+  TlReady : Boolean;
+
+Function TlRor(X, N : LongInt) : LongInt;
+Begin
+  TlRor := (X Shr N) Or (X Shl (32 - N));
+End;
+
+Function TlXt(B : LongInt) : LongInt;
+Begin
+  B := B Shl 1;
+  If (B And $100) <> 0 Then B := B Xor $11B;
+  TlXt := B And 255;
+End;
+
+Procedure TlInit;
+Var I, S, S2, S3 : LongInt; W : LongInt;
+Begin
+  If TlReady Then Exit;
+  For I := 0 To 63 Do Begin W := TlShaKC[I]; TlK[I] := W; End;
+  For I := 0 To 255 Do
+  Begin
+    S := TlSBox[I]; S2 := TlXt(S); S3 := S2 Xor S;
+    TlTe[I] := (S2 Shl 24) Or (S Shl 16) Or (S Shl 8) Or S3;
+  End;
+  TlReady := True;
+End;
+
+{ ---- SHA-256 ---- }
+
+Procedure TlShaBlock(Var C : TlSha);
+Var W : Array[0..63] Of LongInt; I, A, B, D, E, F, G, H, T1, T2,
+    Cc, S0, S1 : LongInt;
+Begin
+  For I := 0 To 15 Do
+    W[I] := (C.B[I * 4] Shl 24) Or (C.B[I * 4 + 1] Shl 16) Or
+            (C.B[I * 4 + 2] Shl 8) Or C.B[I * 4 + 3];
+  For I := 16 To 63 Do
+  Begin
+    S0 := TlRor(W[I - 15], 7) Xor TlRor(W[I - 15], 18) Xor
+          (W[I - 15] Shr 3);
+    S1 := TlRor(W[I - 2], 17) Xor TlRor(W[I - 2], 19) Xor
+          (W[I - 2] Shr 10);
+    W[I] := W[I - 16] + S0 + W[I - 7] + S1;
+  End;
+  A := C.H[0]; B := C.H[1]; Cc := C.H[2]; D := C.H[3];
+  E := C.H[4]; F := C.H[5]; G := C.H[6]; H := C.H[7];
+  For I := 0 To 63 Do
+  Begin
+    S1 := TlRor(E, 6) Xor TlRor(E, 11) Xor TlRor(E, 25);
+    T1 := H + S1 + ((E And F) Xor ((Not E) And G)) + TlK[I] + W[I];
+    S0 := TlRor(A, 2) Xor TlRor(A, 13) Xor TlRor(A, 22);
+    T2 := S0 + ((A And B) Xor (A And Cc) Xor (B And Cc));
+    H := G; G := F; F := E; E := D + T1;
+    D := Cc; Cc := B; B := A; A := T1 + T2;
+  End;
+  C.H[0] := C.H[0] + A; C.H[1] := C.H[1] + B; C.H[2] := C.H[2] + Cc;
+  C.H[3] := C.H[3] + D; C.H[4] := C.H[4] + E; C.H[5] := C.H[5] + F;
+  C.H[6] := C.H[6] + G; C.H[7] := C.H[7] + H;
+End;
+
+Procedure TlShaInit(Var C : TlSha);
+Begin
+  TlInit;
+  C.H[0] := $6A09E667; C.H[1] := LongInt($BB67AE85);
+  C.H[2] := $3C6EF372; C.H[3] := LongInt($A54FF53A);
+  C.H[4] := $510E527F; C.H[5] := LongInt($9B05688C);
+  C.H[6] := $1F83D9AB; C.H[7] := $5BE0CD19;
+  C.N := 0; C.Len := 0;
+End;
+
+{ ajoute N octets a partir de l'adresse A }
+Procedure TlShaAdd(Var C : TlSha; A : TlPtr; N : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To N - 1 Do
+  Begin
+    C.B[C.N] := TlGet(A + I);
+    Inc(C.N);
+    If C.N = 64 Then Begin TlShaBlock(C); C.N := 0; End;
+  End;
+  C.Len := C.Len + N;
+End;
+
+Procedure TlShaByte(Var C : TlSha; V : LongInt);
+Var B : Array[0..0] Of Byte;
+Begin
+  B[0] := V And 255;
+  TlShaAdd(C, TlPtr(@B[0]), 1);
+End;
+
+{ empreinte de 32 octets a l'adresse Out (C est detruit) }
+Procedure TlShaDone(Var C : TlSha; Out0 : TlPtr);
+Var I, L : LongInt;
+Begin
+  L := C.Len;
+  TlShaByte(C, $80);
+  While C.N <> 56 Do TlShaByte(C, 0);
+  TlShaByte(C, 0); TlShaByte(C, 0); TlShaByte(C, 0);
+  TlShaByte(C, (L Shr 29) And 7);
+  TlShaByte(C, (L Shr 21) And 255); TlShaByte(C, (L Shr 13) And 255);
+  TlShaByte(C, (L Shr 5) And 255); TlShaByte(C, (L Shl 3) And 255);
+  For I := 0 To 7 Do
+  Begin
+    TlPut(Out0 + I * 4, C.H[I] Shr 24);
+    TlPut(Out0 + I * 4 + 1, C.H[I] Shr 16);
+    TlPut(Out0 + I * 4 + 2, C.H[I] Shr 8);
+    TlPut(Out0 + I * 4 + 3, C.H[I]);
+  End;
+End;
+
+{ ---- AES-128 (chiffrement seulement : GCM n'utilise que lui) ---- }
+
+Type
+  TlBlk = Array[0..15] Of Byte;
+  TlKey32 = Array[0..31] Of Byte;
+
+Var
+  TlTe1, TlTe2, TlTe3 : Array[0..255] Of LongInt;
+
+Procedure TlAesTables;
+Var I : LongInt;
+Begin
+  TlInit;
+  For I := 0 To 255 Do
+  Begin
+    TlTe1[I] := TlRor(TlTe[I], 8);
+    TlTe2[I] := TlRor(TlTe[I], 16);
+    TlTe3[I] := TlRor(TlTe[I], 24);
+  End;
+End;
+
+Function TlSubW(W : LongInt) : LongInt;
+Begin
+  TlSubW := (TlSBox[(W Shr 24) And 255] Shl 24) Or
+            (TlSBox[(W Shr 16) And 255] Shl 16) Or
+            (TlSBox[(W Shr 8) And 255] Shl 8) Or TlSBox[W And 255];
+End;
+
+Function TlGetW(Var B : TlBlk; I : LongInt) : LongInt;
+Begin
+  TlGetW := (B[I] Shl 24) Or (B[I + 1] Shl 16) Or (B[I + 2] Shl 8) Or
+            B[I + 3];
+End;
+
+Procedure TlPutW(Var B : TlBlk; I, W : LongInt);
+Begin
+  B[I] := (W Shr 24) And 255; B[I + 1] := (W Shr 16) And 255;
+  B[I + 2] := (W Shr 8) And 255; B[I + 3] := W And 255;
+End;
+
+Procedure TlAesEnc(Var A : TlAes; Var Inp, Outp : TlBlk);
+Var S0, S1, S2, S3, T0, T1, T2, T3, R, K : LongInt;
+Begin
+  S0 := TlGetW(Inp, 0) Xor A.RK[0]; S1 := TlGetW(Inp, 4) Xor A.RK[1];
+  S2 := TlGetW(Inp, 8) Xor A.RK[2]; S3 := TlGetW(Inp, 12) Xor A.RK[3];
+  K := 4;
+  For R := 1 To 9 Do
+  Begin
+    T0 := TlTe[S0 Shr 24] Xor TlTe1[(S1 Shr 16) And 255] Xor
+          TlTe2[(S2 Shr 8) And 255] Xor TlTe3[S3 And 255] Xor A.RK[K];
+    T1 := TlTe[S1 Shr 24] Xor TlTe1[(S2 Shr 16) And 255] Xor
+          TlTe2[(S3 Shr 8) And 255] Xor TlTe3[S0 And 255] Xor
+          A.RK[K + 1];
+    T2 := TlTe[S2 Shr 24] Xor TlTe1[(S3 Shr 16) And 255] Xor
+          TlTe2[(S0 Shr 8) And 255] Xor TlTe3[S1 And 255] Xor
+          A.RK[K + 2];
+    T3 := TlTe[S3 Shr 24] Xor TlTe1[(S0 Shr 16) And 255] Xor
+          TlTe2[(S1 Shr 8) And 255] Xor TlTe3[S2 And 255] Xor
+          A.RK[K + 3];
+    S0 := T0; S1 := T1; S2 := T2; S3 := T3;
+    K := K + 4;
+  End;
+  T0 := (TlSBox[S0 Shr 24] Shl 24) Or (TlSBox[(S1 Shr 16) And 255] Shl 16)
+        Or (TlSBox[(S2 Shr 8) And 255] Shl 8) Or TlSBox[S3 And 255];
+  T1 := (TlSBox[S1 Shr 24] Shl 24) Or (TlSBox[(S2 Shr 16) And 255] Shl 16)
+        Or (TlSBox[(S3 Shr 8) And 255] Shl 8) Or TlSBox[S0 And 255];
+  T2 := (TlSBox[S2 Shr 24] Shl 24) Or (TlSBox[(S3 Shr 16) And 255] Shl 16)
+        Or (TlSBox[(S0 Shr 8) And 255] Shl 8) Or TlSBox[S1 And 255];
+  T3 := (TlSBox[S3 Shr 24] Shl 24) Or (TlSBox[(S0 Shr 16) And 255] Shl 16)
+        Or (TlSBox[(S1 Shr 8) And 255] Shl 8) Or TlSBox[S2 And 255];
+  TlPutW(Outp, 0, T0 Xor A.RK[40]); TlPutW(Outp, 4, T1 Xor A.RK[41]);
+  TlPutW(Outp, 8, T2 Xor A.RK[42]); TlPutW(Outp, 12, T3 Xor A.RK[43]);
+End;
+
+{ cle de 16 octets }
+Procedure TlAesKey(Var A : TlAes; Var Key : TlBlk);
+Const Rc : Array[0..9] Of LongInt = ($01, $02, $04, $08, $10, $20,
+  $40, $80, $1B, $36);
+Var I, T : LongInt;
+Begin
+  TlAesTables;
+  For I := 0 To 3 Do A.RK[I] := TlGetW(Key, I * 4);
+  For I := 4 To 43 Do
+  Begin
+    T := A.RK[I - 1];
+    If (I And 3) = 0 Then
+      T := TlSubW(TlRor(T, 24)) Xor (Rc[I Div 4 - 1] Shl 24);
+    A.RK[I] := A.RK[I - 4] Xor T;
+  End;
+End;
+
+{ ---- X25519 (RFC 7748) : 32 chiffres de 8 bits signes ---- }
+
+Procedure TlFeCarry(Var A : TlFe);
+Var I, C, V, P : LongInt;
+Begin
+  For P := 1 To 2 Do
+    For I := 0 To 31 Do
+    Begin
+      V := A[I];
+      If V >= 0 Then C := V Shr 8 Else C := -((255 - V) Shr 8);
+      A[I] := V - C * 256;
+      If I < 31 Then A[I + 1] := A[I + 1] + C
+      Else A[0] := A[0] + 38 * C;
+    End;
+End;
+
+Procedure TlFeAdd(Var R : TlFe; Var A, B : TlFe);
+Var I : LongInt;
+Begin
+  For I := 0 To 31 Do R[I] := A[I] + B[I];
+  TlFeCarry(R);
+End;
+
+Procedure TlFeSub(Var R : TlFe; Var A, B : TlFe);
+Var I : LongInt;
+Begin
+  For I := 0 To 31 Do R[I] := A[I] - B[I];
+  TlFeCarry(R);
+End;
+
+Procedure TlFeMul(Var R : TlFe; Var A, B : TlFe);
+Var T : Array[0..63] Of LongInt; I, J, X : LongInt;
+Begin
+  For I := 0 To 63 Do T[I] := 0;
+  For I := 0 To 31 Do
+  Begin
+    X := A[I];
+    If X <> 0 Then
+      For J := 0 To 31 Do T[I + J] := T[I + J] + X * B[J];
+  End;
+  For I := 0 To 31 Do R[I] := T[I] + 38 * T[I + 32];
+  TlFeCarry(R);
+End;
+
+Procedure TlFeMulK(Var R : TlFe; Var A : TlFe; K : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To 31 Do R[I] := A[I] * K;
+  TlFeCarry(R);
+End;
+
+Procedure TlFeSwap(Var A, B : TlFe; S : LongInt);
+Var I, T, M : LongInt;
+Begin
+  M := -S;
+  For I := 0 To 31 Do
+  Begin
+    T := M And (A[I] Xor B[I]);
+    A[I] := A[I] Xor T; B[I] := B[I] Xor T;
+  End;
+End;
+
+Procedure TlFeInv(Var R : TlFe; Var A : TlFe);
+Var C, T : TlFe; I : LongInt;
+Begin
+  C := A;
+  For I := 253 DownTo 0 Do
+  Begin
+    TlFeMul(T, C, C); C := T;
+    If (I <> 2) And (I <> 4) Then Begin TlFeMul(T, C, A); C := T; End;
+  End;
+  R := C;
+End;
+
+{ valeur canonique (0..p-1) en 32 octets }
+Procedure TlFePack(Var A : TlFe; Var O : TlKey32);
+Var T : TlFe; I, K, B, V : LongInt;
+Begin
+  TlFeCarry(A); TlFeCarry(A);
+  For K := 1 To 2 Do
+  Begin
+    B := 0;
+    For I := 0 To 31 Do
+    Begin
+      If I = 0 Then V := A[0] - $ED
+      Else If I = 31 Then V := A[31] - $7F
+      Else V := A[I] - $FF;
+      V := V - B;
+      If V < 0 Then Begin V := V + 256; B := 1; End Else B := 0;
+      T[I] := V;
+    End;
+    If B = 0 Then A := T;
+  End;
+  For I := 0 To 31 Do O[I] := A[I] And 255;
+End;
+
+{ Out := X25519(K, U) ; tableaux de 32 octets }
+Procedure TlX25519(Var Out0, K, U : TlKey32);
+Var X1, X2, Z2, X3, Z3, A, AA, B, BB, E, C, D, DA, CB, T : TlFe;
+    E0 : Array[0..31] Of Byte; I, Bit, Sw : LongInt;
+Begin
+  For I := 0 To 31 Do E0[I] := K[I];
+  E0[0] := E0[0] And 248; E0[31] := (E0[31] And 127) Or 64;
+  For I := 0 To 31 Do
+  Begin
+    X1[I] := U[I]; X2[I] := 0; Z2[I] := 0; Z3[I] := 0;
+  End;
+  X1[31] := X1[31] And 127;
+  X2[0] := 1; Z3[0] := 1; X3 := X1;
+  Sw := 0;
+  For I := 254 DownTo 0 Do
+  Begin
+    Bit := (E0[I Shr 3] Shr (I And 7)) And 1;
+    Sw := Sw Xor Bit;
+    TlFeSwap(X2, X3, Sw); TlFeSwap(Z2, Z3, Sw);
+    Sw := Bit;
+    TlFeAdd(A, X2, Z2); TlFeMul(AA, A, A);
+    TlFeSub(B, X2, Z2); TlFeMul(BB, B, B);
+    TlFeSub(E, AA, BB);
+    TlFeAdd(C, X3, Z3); TlFeSub(D, X3, Z3);
+    TlFeMul(DA, D, A); TlFeMul(CB, C, B);
+    TlFeAdd(T, DA, CB); TlFeMul(X3, T, T);
+    TlFeSub(T, DA, CB); TlFeMul(D, T, T); TlFeMul(Z3, X1, D);
+    TlFeMul(X2, AA, BB);
+    TlFeMulK(T, E, 121665); TlFeAdd(T, AA, T); TlFeMul(Z2, E, T);
+  End;
+  TlFeSwap(X2, X3, Sw); TlFeSwap(Z2, Z3, Sw);
+  TlFeInv(T, Z2); TlFeMul(A, X2, T);
+  TlFePack(A, Out0);
+End;
+
+{ ==================================================================== }
+{ Cryptographie de SSH : HMAC-SHA256, AES-128-CTR, SHA-512, Ed25519,   }
+{ RSA (PKCS #1 v1.5, SHA-256 ou SHA-512)                               }
+{ ==================================================================== }
+
+{ ---- HMAC-SHA256 (cle de 64 octets au plus) : HMAC(K, M1 || M2) ---- }
+
+Procedure TlHmac(Key : TlPtr; KLen : LongInt; Msg : TlPtr;
+  MLen : LongInt; Msg2 : TlPtr; M2Len : LongInt; Out0 : TlPtr);
+Var C : TlSha; Pad : Array[0..63] Of Byte; In0 : Array[0..31] Of Byte;
+    I : LongInt;
+Begin
+  For I := 0 To 63 Do
+    If I < KLen Then Pad[I] := TlGet(Key + I) Xor $36
+    Else Pad[I] := $36;
+  TlShaInit(C);
+  TlShaAdd(C, TlPtr(@Pad[0]), 64);
+  If MLen > 0 Then TlShaAdd(C, Msg, MLen);
+  If M2Len > 0 Then TlShaAdd(C, Msg2, M2Len);
+  TlShaDone(C, TlPtr(@In0[0]));
+  For I := 0 To 63 Do Pad[I] := Pad[I] Xor ($36 Xor $5C);
+  TlShaInit(C);
+  TlShaAdd(C, TlPtr(@Pad[0]), 64);
+  TlShaAdd(C, TlPtr(@In0[0]), 32);
+  TlShaDone(C, Out0);
+End;
+
+{ ---- AES-128-CTR : N octets (multiple de 16) a l'adresse D, sur place ;
+  le compteur de 128 bits (gros-boutiste) avance d'un bloc a la fois ---- }
+
+Procedure AesCtr(Var A : TlAes; Var Ctr : TlBlk; D : TlPtr; N : LongInt);
+Var Ks : TlBlk; I, K, C : LongInt;
+Begin
+  K := 0;
+  While K < N Do
+  Begin
+    TlAesEnc(A, Ctr, Ks);
+    For I := 0 To 15 Do
+      If K + I < N Then TlPut(D + K + I, TlGet(D + K + I) Xor Ks[I]);
+    I := 15;
+    Repeat
+      C := (Ctr[I] + 1) And 255; Ctr[I] := C; Dec(I);
+    Until (C <> 0) Or (I < 0);
+    K := K + 16;
+  End;
+End;
+
+{ ---- SHA-512 : mots de 64 bits en deux LongInt (haut, bas) ---- }
+
+Type
+  TS5 = Record
+    H : Array[0..15] Of LongInt;     { H[2i] haut, H[2i+1] bas }
+    B : Array[0..127] Of Byte;
+    N : LongInt;
+    Len : LongInt;
+  End;
+  T64 = Array[0..63] Of Byte;
+
+Const
+  S5K : Array[0..159] Of LongWord = (
+    $428A2F98, $D728AE22, $71374491, $23EF65CD, $B5C0FBCF, $EC4D3B2F,
+    $E9B5DBA5, $8189DBBC, $3956C25B, $F348B538, $59F111F1, $B605D019,
+    $923F82A4, $AF194F9B, $AB1C5ED5, $DA6D8118, $D807AA98, $A3030242,
+    $12835B01, $45706FBE, $243185BE, $4EE4B28C, $550C7DC3, $D5FFB4E2,
+    $72BE5D74, $F27B896F, $80DEB1FE, $3B1696B1, $9BDC06A7, $25C71235,
+    $C19BF174, $CF692694, $E49B69C1, $9EF14AD2, $EFBE4786, $384F25E3,
+    $0FC19DC6, $8B8CD5B5, $240CA1CC, $77AC9C65, $2DE92C6F, $592B0275,
+    $4A7484AA, $6EA6E483, $5CB0A9DC, $BD41FBD4, $76F988DA, $831153B5,
+    $983E5152, $EE66DFAB, $A831C66D, $2DB43210, $B00327C8, $98FB213F,
+    $BF597FC7, $BEEF0EE4, $C6E00BF3, $3DA88FC2, $D5A79147, $930AA725,
+    $06CA6351, $E003826F, $14292967, $0A0E6E70, $27B70A85, $46D22FFC,
+    $2E1B2138, $5C26C926, $4D2C6DFC, $5AC42AED, $53380D13, $9D95B3DF,
+    $650A7354, $8BAF63DE, $766A0ABB, $3C77B2A8, $81C2C92E, $47EDAEE6,
+    $92722C85, $1482353B, $A2BFE8A1, $4CF10364, $A81A664B, $BC423001,
+    $C24B8B70, $D0F89791, $C76C51A3, $0654BE30, $D192E819, $D6EF5218,
+    $D6990624, $5565A910, $F40E3585, $5771202A, $106AA070, $32BBD1B8,
+    $19A4C116, $B8D2D0C8, $1E376C08, $5141AB53, $2748774C, $DF8EEB99,
+    $34B0BCB5, $E19B48A8, $391C0CB3, $C5C95A63, $4ED8AA4A, $E3418ACB,
+    $5B9CCA4F, $7763E373, $682E6FF3, $D6B2B8A3, $748F82EE, $5DEFB2FC,
+    $78A5636F, $43172F60, $84C87814, $A1F0AB72, $8CC70208, $1A6439EC,
+    $90BEFFFA, $23631E28, $A4506CEB, $DE82BDE9, $BEF9A3F7, $B2C67915,
+    $C67178F2, $E372532B, $CA273ECE, $EA26619C, $D186B8C7, $21C0C207,
+    $EADA7DD6, $CDE0EB1E, $F57D4F7F, $EE6ED178, $06F067AA, $72176FBA,
+    $0A637DC5, $A2C898A6, $113F9804, $BEF90DAE, $1B710B35, $131C471B,
+    $28DB77F5, $23047D84, $32CAAB7B, $40C72493, $3C9EBE0A, $15C9BEBC,
+    $431D67C4, $9C100D4C, $4CC5D4BE, $CB3E42B6, $597F299C, $FC657E2A,
+    $5FCB6FAB, $3AD6FAEC, $6C44198C, $4A475817);
+
+Var
+  S5KL : Array[0..159] Of LongInt;
+  S5Ready : Boolean;
+
+{ (H:L) := (H:L) + (BH:BL) ; additions de 16 bits pour la retenue }
+Procedure A64(Var H, L : LongInt; BH, BL : LongInt);
+Var X, Y : LongInt;
+Begin
+  X := (L And $FFFF) + (BL And $FFFF);
+  Y := ((L Shr 16) And $FFFF) + ((BL Shr 16) And $FFFF) + (X Shr 16);
+  L := (Y Shl 16) Or (X And $FFFF);
+  H := H + BH + ((Y Shr 16) And 1);
+End;
+
+{ rotation a droite de N bits (0 < N < 64, N <> 32) }
+Procedure R64(H, L, N : LongInt; Var RH, RL : LongInt);
+Var T : LongInt;
+Begin
+  If N > 32 Then
+  Begin
+    T := H; H := L; L := T; N := N - 32;
+  End;
+  RH := (H Shr N) Or (L Shl (32 - N));
+  RL := (L Shr N) Or (H Shl (32 - N));
+End;
+
+Procedure S5Block(Var C : TS5);
+Var WH, WL : Array[0..79] Of LongInt;
+    VH, VL : Array[0..7] Of LongInt;
+    I, J, AH, AL, BH, BL, XH, XL, T1H, T1L, T2H, T2L : LongInt;
+Begin
+  For I := 0 To 15 Do
+  Begin
+    J := I * 8;
+    WH[I] := (C.B[J] Shl 24) Or (C.B[J + 1] Shl 16) Or (C.B[J + 2] Shl 8) Or
+             C.B[J + 3];
+    WL[I] := (C.B[J + 4] Shl 24) Or (C.B[J + 5] Shl 16) Or
+             (C.B[J + 6] Shl 8) Or C.B[J + 7];
+  End;
+  For I := 16 To 79 Do
+  Begin
+    { s0 = ror1 ^ ror8 ^ shr7 ; s1 = ror19 ^ ror61 ^ shr6 }
+    R64(WH[I - 15], WL[I - 15], 1, AH, AL);
+    R64(WH[I - 15], WL[I - 15], 8, BH, BL);
+    XH := AH Xor BH Xor (WH[I - 15] Shr 7);
+    XL := AL Xor BL Xor ((WL[I - 15] Shr 7) Or (WH[I - 15] Shl 25));
+    R64(WH[I - 2], WL[I - 2], 19, AH, AL);
+    R64(WH[I - 2], WL[I - 2], 61, BH, BL);
+    T1H := AH Xor BH Xor (WH[I - 2] Shr 6);
+    T1L := AL Xor BL Xor ((WL[I - 2] Shr 6) Or (WH[I - 2] Shl 26));
+    A64(T1H, T1L, XH, XL);
+    A64(T1H, T1L, WH[I - 7], WL[I - 7]);
+    A64(T1H, T1L, WH[I - 16], WL[I - 16]);
+    WH[I] := T1H; WL[I] := T1L;
+  End;
+  For I := 0 To 7 Do
+  Begin
+    VH[I] := C.H[I * 2]; VL[I] := C.H[I * 2 + 1];
+  End;
+  For I := 0 To 79 Do
+  Begin
+    { T1 = h + S1(e) + Ch(e,f,g) + K + W }
+    R64(VH[4], VL[4], 14, AH, AL);
+    R64(VH[4], VL[4], 18, BH, BL);
+    XH := AH Xor BH; XL := AL Xor BL;
+    R64(VH[4], VL[4], 41, AH, AL);
+    XH := XH Xor AH; XL := XL Xor AL;
+    T1H := VH[7]; T1L := VL[7];
+    A64(T1H, T1L, XH, XL);
+    A64(T1H, T1L, (VH[4] And VH[5]) Xor ((Not VH[4]) And VH[6]),
+        (VL[4] And VL[5]) Xor ((Not VL[4]) And VL[6]));
+    A64(T1H, T1L, S5KL[I * 2], S5KL[I * 2 + 1]);
+    A64(T1H, T1L, WH[I], WL[I]);
+    { T2 = S0(a) + Maj(a,b,c) }
+    R64(VH[0], VL[0], 28, AH, AL);
+    R64(VH[0], VL[0], 34, BH, BL);
+    T2H := AH Xor BH; T2L := AL Xor BL;
+    R64(VH[0], VL[0], 39, AH, AL);
+    T2H := T2H Xor AH; T2L := T2L Xor AL;
+    A64(T2H, T2L, (VH[0] And VH[1]) Xor (VH[0] And VH[2]) Xor
+        (VH[1] And VH[2]), (VL[0] And VL[1]) Xor (VL[0] And VL[2]) Xor
+        (VL[1] And VL[2]));
+    For J := 7 DownTo 1 Do
+    Begin
+      VH[J] := VH[J - 1]; VL[J] := VL[J - 1];
+    End;
+    A64(VH[4], VL[4], T1H, T1L);
+    VH[0] := T1H; VL[0] := T1L;
+    A64(VH[0], VL[0], T2H, T2L);
+  End;
+  For I := 0 To 7 Do
+    A64(C.H[I * 2], C.H[I * 2 + 1], VH[I], VL[I]);
+End;
+
+Procedure S5Init(Var C : TS5);
+Var I : LongInt; W : LongWord;
+Begin
+  If Not S5Ready Then
+  Begin
+    For I := 0 To 159 Do
+    Begin
+      W := S5K[I]; S5KL[I] := LongInt(W);
+    End;
+    S5Ready := True;
+  End;
+  C.H[0] := $6A09E667; C.H[1] := LongInt($F3BCC908);
+  C.H[2] := LongInt($BB67AE85); C.H[3] := LongInt($84CAA73B);
+  C.H[4] := $3C6EF372; C.H[5] := LongInt($FE94F82B);
+  C.H[6] := LongInt($A54FF53A); C.H[7] := $5F1D36F1;
+  C.H[8] := $510E527F; C.H[9] := LongInt($ADE682D1);
+  C.H[10] := LongInt($9B05688C); C.H[11] := $2B3E6C1F;
+  C.H[12] := $1F83D9AB; C.H[13] := LongInt($FB41BD6B);
+  C.H[14] := $5BE0CD19; C.H[15] := $137E2179;
+  C.N := 0; C.Len := 0;
+End;
+
+Procedure S5Add(Var C : TS5; A : TlPtr; N : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To N - 1 Do
+  Begin
+    C.B[C.N] := TlGet(A + I);
+    Inc(C.N);
+    If C.N = 128 Then Begin S5Block(C); C.N := 0; End;
+  End;
+  C.Len := C.Len + N;
+End;
+
+Procedure S5Byte(Var C : TS5; V : LongInt);
+Var B : Array[0..0] Of Byte;
+Begin
+  B[0] := V And 255;
+  S5Add(C, TlPtr(@B[0]), 1);
+End;
+
+{ empreinte de 64 octets (C est detruit) }
+Procedure S5Done(Var C : TS5; Out0 : TlPtr);
+Var I, L : LongInt;
+Begin
+  L := C.Len;
+  S5Byte(C, $80);
+  While C.N <> 120 Do S5Byte(C, 0);
+  S5Byte(C, 0); S5Byte(C, 0); S5Byte(C, 0);
+  S5Byte(C, (L Shr 29) And 7);
+  S5Byte(C, (L Shr 21) And 255); S5Byte(C, (L Shr 13) And 255);
+  S5Byte(C, (L Shr 5) And 255); S5Byte(C, (L Shl 3) And 255);
+  For I := 0 To 15 Do
+  Begin
+    TlPut(Out0 + I * 4, C.H[I] Shr 24);
+    TlPut(Out0 + I * 4 + 1, C.H[I] Shr 16);
+    TlPut(Out0 + I * 4 + 2, C.H[I] Shr 8);
+    TlPut(Out0 + I * 4 + 3, C.H[I]);
+  End;
+End;
+
+{ ---- Ed25519 (RFC 8032) : verification d'une signature ---- }
+{ Points en coordonnees etendues (X:Y:Z:T), x = X/Z, y = Y/Z, xy = T/Z ;
+  corps GF(2^255-19) de X25519 (TlFe). }
+
+Type
+  TEdPt = Record
+    X, Y, Z, T : TlFe;
+  End;
+
+Var
+  EdCD, EdD2, EdSqrtM1 : TlFe;          { d, 2d et racine de -1 }
+  EdB : TEdPt;                         { point de base }
+  EdReady : Boolean;
+
+Procedure FeFromBytes(Var R : TlFe; Var B : TlKey32);
+Var I : LongInt;
+Begin
+  For I := 0 To 31 Do R[I] := B[I];
+  R[31] := R[31] And 127;
+End;
+
+Procedure FeSet(Var R : TlFe; V : LongInt);
+Var I : LongInt;
+Begin
+  For I := 0 To 31 Do R[I] := 0;
+  R[0] := V;
+  TlFeCarry(R);
+End;
+
+{ R := A ^ E, E entier de 256 bits (petit-boutiste) }
+Procedure FePow(Var R, A : TlFe; Var E : TlKey32);
+Var C, T : TlFe; I : LongInt; Started : Boolean;
+Begin
+  FeSet(C, 1);
+  Started := False;
+  For I := 255 DownTo 0 Do
+  Begin
+    If Started Then Begin TlFeMul(T, C, C); C := T; End;
+    If ((E[I Shr 3] Shr (I And 7)) And 1) <> 0 Then
+    Begin
+      TlFeMul(T, C, A); C := T; Started := True;
+    End;
+  End;
+  R := C;
+End;
+
+Function FeEqual(Var A, B : TlFe) : Boolean;
+Var PA, PB : TlKey32; X, Y : TlFe; I : LongInt;
+Begin
+  X := A; Y := B;
+  TlFePack(X, PA); TlFePack(Y, PB);
+  FeEqual := True;
+  For I := 0 To 31 Do
+    If PA[I] <> PB[I] Then FeEqual := False;
+End;
+
+Function FeOdd(Var A : TlFe) : LongInt;
+Var P : TlKey32; X : TlFe;
+Begin
+  X := A;
+  TlFePack(X, P);
+  FeOdd := P[0] And 1;
+End;
+
+Procedure FeNeg(Var R, A : TlFe);
+Var Z : TlFe;
+Begin
+  FeSet(Z, 0);
+  TlFeSub(R, Z, A);
+End;
+
+{ R := P + Q (formule unifiee, a = -1 : vaut aussi pour P + P) }
+Procedure EdAdd(Var R : TEdPt; Var P, Q : TEdPt);
+Var A, B, C, D, E, F, G, H, T1, T2 : TlFe;
+Begin
+  TlFeSub(T1, P.Y, P.X); TlFeSub(T2, Q.Y, Q.X); TlFeMul(A, T1, T2);
+  TlFeAdd(T1, P.Y, P.X); TlFeAdd(T2, Q.Y, Q.X); TlFeMul(B, T1, T2);
+  TlFeMul(T1, P.T, Q.T); TlFeMul(C, T1, EdD2);
+  TlFeMul(T1, P.Z, Q.Z); TlFeAdd(D, T1, T1);
+  TlFeSub(E, B, A); TlFeSub(F, D, C); TlFeAdd(G, D, C); TlFeAdd(H, B, A);
+  TlFeMul(R.X, E, F); TlFeMul(R.Y, G, H);
+  TlFeMul(R.T, E, H); TlFeMul(R.Z, F, G);
+End;
+
+{ R := [S] P (S : 32 octets petit-boutistes) }
+Procedure EdMul(Var R : TEdPt; Var P : TEdPt; Var S : TlKey32);
+Var Q, T : TEdPt; I : LongInt;
+Begin
+  FeSet(Q.X, 0); FeSet(Q.Y, 1); FeSet(Q.Z, 1); FeSet(Q.T, 0);
+  For I := 255 DownTo 0 Do
+  Begin
+    EdAdd(T, Q, Q); Q := T;
+    If ((S[I Shr 3] Shr (I And 7)) And 1) <> 0 Then
+    Begin
+      EdAdd(T, Q, P); Q := T;
+    End;
+  End;
+  R := Q;
+End;
+
+Procedure EdEncode(Var P : TEdPt; Var O : TlKey32);
+Var Zi, X, Y : TlFe; PX : TlKey32;
+Begin
+  TlFeInv(Zi, P.Z);
+  TlFeMul(X, P.X, Zi); TlFeMul(Y, P.Y, Zi);
+  TlFePack(X, PX);
+  TlFePack(Y, O);
+  O[31] := O[31] Xor ((PX[0] And 1) Shl 7);
+End;
+
+{ point a partir de son codage ; False s'il n'est pas sur la courbe }
+Function EdDecode(Var P : TEdPt; Var B : TlKey32) : Boolean;
+Var Y, Y2, U, V, V3, X, T, T2, One : TlFe; Sign, I : LongInt;
+    E : TlKey32;
+Begin
+  EdDecode := False;
+  Sign := (B[31] Shr 7) And 1;
+  FeFromBytes(Y, B);
+  FeSet(One, 1);
+  TlFeMul(Y2, Y, Y);
+  TlFeSub(U, Y2, One);                          { u = y^2 - 1 }
+  TlFeMul(T, Y2, EdCD);
+  TlFeAdd(V, T, One);                           { v = d y^2 + 1 }
+  TlFeMul(V3, V, V); TlFeMul(V3, V3, V);        { v^3 }
+  TlFeMul(T, V3, V3); TlFeMul(T, T, V);         { v^7 }
+  TlFeMul(T, T, U);                             { u v^7 }
+  E[0] := $FD; For I := 1 To 30 Do E[I] := $FF; E[31] := $0F;
+  FePow(T2, T, E);                              { (u v^7)^((p-5)/8) }
+  TlFeMul(X, U, V3); TlFeMul(X, X, T2);         { x = u v^3 (..)^.. }
+  TlFeMul(T, X, X); TlFeMul(T, T, V);           { v x^2 }
+  If Not FeEqual(T, U) Then
+  Begin
+    FeNeg(T2, U);
+    If Not FeEqual(T, T2) Then Exit;
+    TlFeMul(T, X, EdSqrtM1); X := T;
+  End;
+  If (FeOdd(X) = 0) And (Sign = 1) Then
+  Begin
+    FeSet(T, 0);
+    If FeEqual(X, T) Then Exit;
+  End;
+  If FeOdd(X) <> Sign Then Begin FeNeg(T, X); X := T; End;
+  P.X := X; P.Y := Y; FeSet(P.Z, 1); TlFeMul(P.T, X, Y);
+  EdDecode := True;
+End;
+
+Procedure EdInit;
+Var A, B, T : TlFe; E : TlKey32; I : LongInt;
+Begin
+  If EdReady Then Exit;
+  { d = -121665 / 121666 ; on garde 2d }
+  FeSet(A, 0); FeSet(B, 121665); TlFeSub(A, A, B);
+  FeSet(B, 121666); TlFeInv(T, B); TlFeMul(EdCD, A, T);
+  TlFeAdd(EdD2, EdCD, EdCD);
+  { sqrt(-1) = 2^((p-1)/4) }
+  E[0] := $FB; For I := 1 To 30 Do E[I] := $FF; E[31] := $1F;
+  FeSet(A, 2); FePow(EdSqrtM1, A, E);
+  { B : y = 4/5, x pair }
+  E[0] := $58; For I := 1 To 31 Do E[I] := $66;
+  EdReady := True;
+  EdDecode(EdB, E);
+End;
+
+{ S (32 octets) < L ? }
+Const
+  EdL : Array[0..31] Of Byte = ($ED, $D3, $F5, $5C, $1A, $63, $12, $58,
+    $D6, $9C, $F7, $A2, $DE, $F9, $DE, $14, 0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, $10);
+
+{ R := H mod L (H : 64 octets petit-boutistes) }
+Procedure EdModL(Var H : T64; Var R : TlKey32);
+Var A : Array[0..32] Of LongInt; I, J, Bit, C, V : LongInt; Ge : Boolean;
+Begin
+  For I := 0 To 32 Do A[I] := 0;
+  For I := 511 DownTo 0 Do
+  Begin
+    Bit := (H[I Shr 3] Shr (I And 7)) And 1;
+    C := Bit;
+    For J := 0 To 32 Do
+    Begin
+      V := A[J] * 2 + C;
+      A[J] := V And 255; C := V Shr 8;
+    End;
+    { A >= L ? }
+    Ge := A[32] <> 0;
+    If Not Ge Then
+    Begin
+      Ge := True;
+      For J := 31 DownTo 0 Do
+        If A[J] <> EdL[J] Then
+        Begin
+          Ge := A[J] > EdL[J];
+          Break;
+        End;
+    End;
+    If Ge Then
+    Begin
+      C := 0;
+      For J := 0 To 32 Do
+      Begin
+        If J < 32 Then V := A[J] - EdL[J] - C Else V := A[J] - C;
+        If V < 0 Then Begin V := V + 256; C := 1; End Else C := 0;
+        A[J] := V;
+      End;
+    End;
+  End;
+  For I := 0 To 31 Do R[I] := A[I];
+End;
+
+{ signature Sig (64 octets) du message Msg (N octets) par la cle Pub
+  (32 octets) }
+Function Ed25519Verify(Pub, Msg : TlPtr; N : LongInt; Sig : TlPtr)
+  : Boolean;
+Var A, P1, P2, R : TEdPt; PK, S, K, RB, Enc : TlKey32; H : T64;
+    C : TS5; I : LongInt; Lt : Boolean;
+Begin
+  Ed25519Verify := False;
+  EdInit;
+  For I := 0 To 31 Do
+  Begin
+    PK[I] := TlGet(Pub + I); RB[I] := TlGet(Sig + I);
+    S[I] := TlGet(Sig + 32 + I);
+  End;
+  { S < L }
+  Lt := False;
+  For I := 31 DownTo 0 Do
+    If S[I] <> EdL[I] Then
+    Begin
+      Lt := S[I] < EdL[I];
+      Break;
+    End;
+  If Not Lt Then Exit;
+  If Not EdDecode(A, PK) Then Exit;
+  S5Init(C);
+  S5Add(C, Sig, 32); S5Add(C, Pub, 32);
+  If N > 0 Then S5Add(C, Msg, N);
+  S5Done(C, TlPtr(@H[0]));
+  EdModL(H, K);
+  { [S]B - [k]A doit valoir R }
+  EdMul(P1, EdB, S);
+  FeNeg(R.X, A.X); R.Y := A.Y; R.Z := A.Z; FeNeg(R.T, A.T);
+  EdMul(P2, R, K);
+  EdAdd(R, P1, P2);
+  EdEncode(R, Enc);
+  For I := 0 To 31 Do
+    If Enc[I] <> RB[I] Then Exit;
+  Ed25519Verify := True;
+End;
+
+{ ---- RSA : verification PKCS #1 v1.5 (exposant public quelconque) ---- }
+{ Entiers en octets petit-boutistes (LongInt), multiplication de
+  Montgomery en base 256. Modules jusqu'a 8192 bits. }
+
+Const
+  RsaMax = 1024;
+
+Type
+  TBig = Array[0..RsaMax + 1] Of LongInt;
+
+Var
+  RsN, RsT, RsR2, RsA, RsX, RsOne : TBig;
+  RsK, RsNi : LongInt;
+
+{ R := A * B / 256^k mod N (A, B < N) }
+Procedure RsMul(Var R : TBig; Var A, B : TBig);
+Var I, J, T, C, M, Ai : LongInt;
+Begin
+  For I := 0 To RsK + 1 Do RsT[I] := 0;
+  For I := 0 To RsK - 1 Do
+  Begin
+    C := 0; Ai := A[I];
+    For J := 0 To RsK - 1 Do
+    Begin
+      T := RsT[J] + Ai * B[J] + C;
+      RsT[J] := T And 255; C := T Shr 8;
+    End;
+    T := RsT[RsK] + C;
+    RsT[RsK] := T And 255; RsT[RsK + 1] := T Shr 8;
+    M := (RsT[0] * RsNi) And 255;
+    T := RsT[0] + M * RsN[0]; C := T Shr 8;
+    For J := 1 To RsK - 1 Do
+    Begin
+      T := RsT[J] + M * RsN[J] + C;
+      RsT[J - 1] := T And 255; C := T Shr 8;
+    End;
+    T := RsT[RsK] + C;
+    RsT[RsK - 1] := T And 255; C := T Shr 8;
+    RsT[RsK] := RsT[RsK + 1] + C;
+  End;
+  { RsT[0..k] < 2N : soustraire N si besoin }
+  J := RsT[RsK];
+  If J = 0 Then
+  Begin
+    J := 1;
+    For I := RsK - 1 DownTo 0 Do
+      If RsT[I] <> RsN[I] Then
+      Begin
+        If RsT[I] > RsN[I] Then J := 1 Else J := 0;
+        Break;
+      End;
+  End;
+  If J <> 0 Then
+  Begin
+    C := 0;
+    For I := 0 To RsK - 1 Do
+    Begin
+      T := RsT[I] - RsN[I] - C;
+      If T < 0 Then Begin T := T + 256; C := 1; End Else C := 0;
+      RsT[I] := T;
+    End;
+  End;
+  For I := 0 To RsK - 1 Do R[I] := RsT[I];
+End;
+
+{ Sig^E mod N ; NB, EB, SB : gros-boutistes (longueurs en octets) ;
+  resultat gros-boutiste de k octets en Out0 }
+Function RsaPow(NB : TlPtr; NL : LongInt; EB : TlPtr; EL : LongInt;
+  SB : TlPtr; SL : LongInt; Out0 : TlPtr) : Boolean;
+Var I, J, C, V, Bit, X : LongInt; Ge, Started : Boolean;
+Begin
+  RsaPow := False;
+  While (NL > 0) And (TlGet(NB) = 0) Do Begin Inc(NB); Dec(NL); End;
+  If (NL < 32) Or (NL > RsaMax) Or ((TlGet(NB + NL - 1) And 1) = 0) Then
+    Exit;
+  RsK := NL;
+  For I := 0 To RsK + 1 Do
+  Begin
+    RsN[I] := 0; RsA[I] := 0; RsOne[I] := 0;
+  End;
+  For I := 0 To NL - 1 Do RsN[I] := TlGet(NB + NL - 1 - I);
+  While (SL > 0) And (TlGet(SB) = 0) Do Begin Inc(SB); Dec(SL); End;
+  If SL > NL Then Exit;
+  For I := 0 To SL - 1 Do RsA[I] := TlGet(SB + SL - 1 - I);
+  { signature < N }
+  Ge := True;
+  For I := RsK - 1 DownTo 0 Do
+    If RsA[I] <> RsN[I] Then
+    Begin
+      Ge := RsA[I] > RsN[I];
+      Break;
+    End;
+  If Ge Then Exit;
+  { -1/N mod 256 }
+  X := 1;
+  For I := 1 To 4 Do X := (X * (2 - RsN[0] * X)) And 255;
+  RsNi := (256 - X) And 255;
+  { R2 = 256^(2k) mod N : doublements successifs de 1 }
+  For I := 0 To RsK + 1 Do RsR2[I] := 0;
+  RsR2[0] := 1;
+  For I := 1 To RsK * 16 Do
+  Begin
+    C := 0;
+    For J := 0 To RsK Do
+    Begin
+      V := RsR2[J] * 2 + C;
+      RsR2[J] := V And 255; C := V Shr 8;
+    End;
+    Ge := RsR2[RsK] <> 0;
+    If Not Ge Then
+    Begin
+      Ge := True;
+      For J := RsK - 1 DownTo 0 Do
+        If RsR2[J] <> RsN[J] Then
+        Begin
+          Ge := RsR2[J] > RsN[J];
+          Break;
+        End;
+    End;
+    If Ge Then
+    Begin
+      C := 0;
+      For J := 0 To RsK Do
+      Begin
+        V := RsR2[J] - RsN[J] - C;
+        If V < 0 Then Begin V := V + 256; C := 1; End Else C := 0;
+        RsR2[J] := V;
+      End;
+    End;
+  End;
+  RsMul(RsA, RsA, RsR2);                       { forme de Montgomery }
+  RsX := RsA;
+  Started := False;
+  For I := 0 To EL - 1 Do
+  Begin
+    V := TlGet(EB + I);
+    For Bit := 7 DownTo 0 Do
+    Begin
+      If Started Then RsMul(RsX, RsX, RsX);
+      If ((V Shr Bit) And 1) <> 0 Then
+      Begin
+        If Started Then RsMul(RsX, RsX, RsA)
+        Else Started := True;
+      End;
+    End;
+  End;
+  If Not Started Then Exit;
+  RsOne[0] := 1;
+  RsMul(RsX, RsX, RsOne);
+  For I := 0 To RsK - 1 Do TlPut(Out0 + I, RsX[RsK - 1 - I]);
+  RsaPow := True;
+End;
+
+{ signature PKCS #1 v1.5 de l'empreinte Hash (32 octets : SHA-256, 64 :
+  SHA-512) }
+Function RsaVerify(NB : TlPtr; NL : LongInt; EB : TlPtr; EL : LongInt;
+  SB : TlPtr; SL : LongInt; Hash : TlPtr; HL : LongInt) : Boolean;
+Const
+  Di256 : Array[0..18] Of Byte = ($30, $31, $30, $0D, $06, $09, $60, $86,
+    $48, $01, $65, $03, $04, $02, $01, $05, $00, $04, $20);
+  Di512 : Array[0..18] Of Byte = ($30, $51, $30, $0D, $06, $09, $60, $86,
+    $48, $01, $65, $03, $04, $02, $03, $05, $00, $04, $40);
+Var Em : Array[0..RsaMax - 1] Of Byte; I, K, P : LongInt;
+Begin
+  RsaVerify := False;
+  If Not RsaPow(NB, NL, EB, EL, SB, SL, TlPtr(@Em[0])) Then Exit;
+  K := RsK;
+  If (Em[0] <> 0) Or (Em[1] <> 1) Then Exit;
+  P := K - HL - 19;                          { debut de DigestInfo }
+  If P < 11 Then Exit;
+  For I := 2 To P - 2 Do
+    If Em[I] <> $FF Then Exit;
+  If Em[P - 1] <> 0 Then Exit;
+  For I := 0 To 18 Do
+    If HL = 64 Then
+    Begin
+      If Em[P + I] <> Di512[I] Then Exit;
+    End
+    Else If Em[P + I] <> Di256[I] Then Exit;
+  For I := 0 To HL - 1 Do
+    If Em[P + 19 + I] <> TlGet(Hash + I) Then Exit;
+  RsaVerify := True;
+End;
+
+{ ---- aleas : le reservoir de SQL Developer (RandFill) ---- }
+
+Procedure TlRandom(A : TlPtr; N : LongInt);
+Begin
+  RandFill(Pointer(A), N);
+End;
+
+{ ---- etat d'un tunnel (un par connexion DbC[K]) ---- }
+
+Const
+  TunWin = 2097152;               { fenetre locale du canal }
+  TunPkt = 32768;                 { taille maximale d'un paquet de donnees }
+  TunMaxLen = 262144;             { longueur de paquet SSH acceptee }
+  TunWait = 20000;                { delai d'une etape de la poignee de main (ms) }
+
+Type
+  TTun = Record
+    Act : Boolean;                { la connexion passe par le tunnel }
+    Enc : Boolean;                { chiffrement en place (apres NEWKEYS) }
+    Closed : Boolean;             { canal ferme par le serveur }
+    Strict : Boolean;             { kex-strict d'OpenSSH }
+    HdrOk : Boolean;              { premier bloc du paquet en tete dechiffre }
+    SeqC, SeqS : LongInt;
+    AesC, AesS : TlAes;
+    CtrC, CtrS : TlBlk;
+    MacC, MacS : TlKey32;
+    Chan, RWin, RMax, LWin : LongInt;
+    Drop : LongInt;               { octets du paquet traite a retirer de Raw }
+    Raw : TBuf;                   { octets recus du serveur SSH, non traites }
+  End;
+
+Var
+  Tun : Array[0..MaxDbConn - 1] Of TTun;
+  TunErr : String;
+  TunBusy : Boolean;              { poignee de main en cours (minuterie suspendue) }
+  TunOwner : LongInt;             { fenetre proprietaire des questions }
+  ShOut : TlPtr;                  { paquet en construction (5 octets d'en-tete) }
+  ShOutLen : LongInt;
+  ShIn : TlPtr;                   { paquet recu (dans Raw) : longueur, bourrage, charge }
+  ShInLen, ShPos : LongInt;
+  ShVc, ShVs : String;            { chaines de version (client, serveur) }
+  ShSid : TlKey32;                { identifiant de session }
+  KxIc, KxIs : TlPtr;             { KEXINIT du client et du serveur }
+  KxH : TlKey32;                  { hachage de l'echange }
+  KxKc : TlSha;                   { mpint du secret partage (derivation) }
+  KxFp, KxAlg : String;           { empreinte et type de la cle d'hote }
+  TunAskMs : LongInt;             { duree de la question sur la cle d'hote }
+
+Function GetBE(A : TlPtr) : LongInt;
+Begin
+  GetBE := (TlGet(A) Shl 24) Or (TlGet(A + 1) Shl 16) Or (TlGet(A + 2) Shl 8) Or TlGet(A + 3);
+End;
+
+Procedure PutBE(A : TlPtr; V : LongInt);
+Begin
+  TlPut(A, V Shr 24); TlPut(A + 1, V Shr 16); TlPut(A + 2, V Shr 8); TlPut(A + 3, V);
+End;
+
+Procedure CopyB(Src, Dst : TlPtr; N : LongInt);
+Begin
+  If N > 0 Then Move(Pointer(Src)^, Pointer(Dst)^, N);
+End;
+
+{ ---- envoi ---- }
+
+{ tout envoyer sur le socket non bloquant (delai de 15 s) }
+Function TunSendAll(K : LongInt; A : TlPtr; N : LongInt) : Boolean;
+Var R, T : LongInt;
+Begin
+  TunSendAll := False;
+  T := PTicks;
+  While N > 0 Do
+  Begin
+    R := PSend(DbC[K].Sock, Pointer(A), N);
+    If R < 0 Then
+    Begin
+      TunErr := 'connexion SSH interrompue';
+      Exit;
+    End;
+    A := A + R; N := N - R;
+    If R = 0 Then
+    Begin
+      If PTicks - T > 15000 Then
+      Begin
+        TunErr := 'envoi impossible vers le serveur SSH (d'#130'lai)';
+        Exit;
+      End;
+      PSleep(1);
+    End;
+  End;
+  TunSendAll := True;
+End;
+
+Procedure PkStart(T : LongInt);
+Var Pp : Pointer;
+Begin
+  If ShOut = 0 Then
+  Begin
+    GetMem(Pp, TunPkt + 1024);
+    ShOut := TlPtr(Pp);
+  End;
+  TlPut(ShOut + 5, T); ShOutLen := 1;
+End;
+
+Procedure PkByte(V : LongInt);
+Begin
+  TlPut(ShOut + 5 + ShOutLen, V); Inc(ShOutLen);
+End;
+
+Procedure PkU32(V : LongInt);
+Begin
+  PutBE(ShOut + 5 + ShOutLen, V); ShOutLen := ShOutLen + 4;
+End;
+
+Procedure PkBytes(A : TlPtr; N : LongInt);
+Begin
+  CopyB(A, ShOut + 5 + ShOutLen, N); ShOutLen := ShOutLen + N;
+End;
+
+Procedure PkStr(S : String);
+Begin
+  PkU32(Length(S));
+  If S <> '' Then PkBytes(TlPtr(@S[1]), Length(S));
+End;
+
+Procedure PkBin(A : TlPtr; N : LongInt);
+Begin
+  PkU32(N); PkBytes(A, N);
+End;
+
+{ bourrage, MAC, chiffrement et envoi du paquet construit }
+Function PkSend(K : LongInt) : Boolean;
+Var Pad, Len, I : LongInt; Sq : Array[0..3] Of Byte; Mac : TlKey32;
+Begin
+  Pad := 16 - ((5 + ShOutLen) Mod 16);
+  If Pad < 4 Then Pad := Pad + 16;
+  Len := 1 + ShOutLen + Pad;
+  PutBE(ShOut, Len);
+  TlPut(ShOut + 4, Pad);
+  TlRandom(ShOut + 5 + ShOutLen, Pad);
+  Len := Len + 4;
+  With Tun[K] Do
+  Begin
+    If Enc Then
+    Begin
+      PutBE(TlPtr(@Sq[0]), SeqC);
+      TlHmac(TlPtr(@MacC[0]), 32, TlPtr(@Sq[0]), 4, ShOut, Len, TlPtr(@Mac[0]));
+      AesCtr(AesC, CtrC, ShOut, Len);
+      For I := 0 To 31 Do TlPut(ShOut + Len + I, Mac[I]);
+      Len := Len + 32;
+    End;
+    SeqC := SeqC + 1;
+  End;
+  PkSend := TunSendAll(K, ShOut, Len);
+End;
+
+{ ---- reception ---- }
+
+{ lire le socket dans Raw : > 0 octets ; 0 rien pour l'instant ; -1 fin ou erreur }
+Function TunRead(K : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  TunRead := -1;
+  With Tun[K] Do
+  Begin
+    If Not BufGrow(Raw, 16384) Then
+    Begin
+      TunErr := 'm'#130'moire insuffisante';
+      Exit;
+    End;
+    R := PRecv(DbC[K].Sock, @Raw.P^[Raw.Len], 16384);
+    If R > 0 Then
+    Begin
+      Raw.Len := Raw.Len + R;
+      TunRead := R;
+    End
+    Else If R = -1 Then TunRead := 0
+    Else If R = 0 Then TunErr := 'connexion ferm'#130'e par le serveur SSH'
+    Else TunErr := 'connexion SSH interrompue';
+  End;
+End;
+
+{ retirer le paquet deja traite du debut de Raw }
+Procedure TunDropDone(K : LongInt);
+Begin
+  With Tun[K] Do
+    If Drop > 0 Then
+    Begin
+      If Drop >= Raw.Len Then Raw.Len := 0
+      Else
+      Begin
+        Move(Raw.P^[Drop], Raw.P^[0], Raw.Len - Drop);
+        Raw.Len := Raw.Len - Drop;
+      End;
+      Drop := 0;
+    End;
+End;
+
+{ paquet complet suivant de Raw : type (charge en ShIn + 5) ; 0 : pas encore
+  de paquet complet ; -1 : erreur (TunErr) }
+Function TunNext(K : LongInt) : LongInt;
+Var Len, Need, Pad, I : LongInt; Sq : Array[0..3] Of Byte; Mac : TlKey32;
+Begin
+  TunNext := 0;
+  TunDropDone(K);
+  With Tun[K] Do
+  Begin
+    If Enc Then
+    Begin
+      If Raw.Len < 16 Then Exit;
+      If Not HdrOk Then
+      Begin
+        AesCtr(AesS, CtrS, TlPtr(@Raw.P^[0]), 16);
+        HdrOk := True;
+      End;
+    End
+    Else If Raw.Len < 4 Then Exit;
+    ShIn := TlPtr(@Raw.P^[0]);
+    Len := GetBE(ShIn);
+    If (Len < 5) Or (Len > TunMaxLen) Or (Enc And (((Len + 4) Mod 16) <> 0)) Then
+    Begin
+      TunErr := 'paquet SSH invalide (longueur ' + IStr(Len) + ')';
+      TunNext := -1;
+      Exit;
+    End;
+    Need := Len + 4;
+    If Enc Then Need := Need + 32;
+    If Raw.Len < Need Then Exit;
+    If Enc Then
+    Begin
+      AesCtr(AesS, CtrS, ShIn + 16, Len + 4 - 16);
+      HdrOk := False;
+      PutBE(TlPtr(@Sq[0]), SeqS);
+      TlHmac(TlPtr(@MacS[0]), 32, TlPtr(@Sq[0]), 4, ShIn, Len + 4, TlPtr(@Mac[0]));
+      For I := 0 To 31 Do
+        If Mac[I] <> TlGet(ShIn + Len + 4 + I) Then
+        Begin
+          TunErr := 'code d''authentification (MAC) SSH incorrect';
+          TunNext := -1;
+          Exit;
+        End;
+    End;
+    SeqS := SeqS + 1;
+    Drop := Need;
+    Pad := TlGet(ShIn + 4);
+    ShInLen := Len - 1 - Pad;
+    If ShInLen < 1 Then
+    Begin
+      TunErr := 'paquet SSH vide';
+      TunNext := -1;
+      Exit;
+    End;
+    ShPos := 1;
+    TunNext := TlGet(ShIn + 5);
+  End;
+End;
+
+Function RdU32 : LongInt;
+Begin
+  RdU32 := GetBE(ShIn + 5 + ShPos); ShPos := ShPos + 4;
+End;
+
+Function RdByte : LongInt;
+Begin
+  RdByte := TlGet(ShIn + 5 + ShPos); Inc(ShPos);
+End;
+
+{ chaine (255 caracteres au plus ; la suite est sautee) }
+Function RdStr : String;
+Var N, I : LongInt; S : String;
+Begin
+  N := RdU32;
+  If (N < 0) Or (ShPos + N > ShInLen) Then N := ShInLen - ShPos;
+  If N < 0 Then N := 0;
+  S := '';
+  For I := 0 To N - 1 Do
+    If I < 255 Then S := S + Chr(TlGet(ShIn + 5 + ShPos + I));
+  ShPos := ShPos + N;
+  RdStr := S;
+End;
+
+{ chaine binaire : adresse et longueur dans la charge }
+Procedure RdBin(Var A : TlPtr; Var N : LongInt);
+Begin
+  N := RdU32;
+  If (N < 0) Or (ShPos + N > ShInLen) Then N := 0;
+  A := ShIn + 5 + ShPos;
+  ShPos := ShPos + N;
+End;
+
+{ messages de service : -1 traite ; 0 erreur ; sinon le type }
+Function TunService(K, T : LongInt) : LongInt;
+Var S : String; R : LongInt;
+Begin
+  TunService := T;
+  Case T Of
+    1 :                                         { DISCONNECT }
+      Begin
+        R := RdU32; S := RdStr;
+        TunErr := 'le serveur SSH a ferm'#130' la connexion : ' + S;
+        TunService := 0;
+      End;
+    2, 3, 4, 7, 53 : TunService := -1;         { IGNORE, UNIMPLEMENTED, DEBUG, EXT_INFO, banniere }
+    80 :                                        { GLOBAL_REQUEST (keepalive...) }
+      Begin
+        S := RdStr;
+        If RdByte <> 0 Then
+        Begin
+          PkStart(82);
+          If Not PkSend(K) Then
+          Begin
+            TunService := 0;
+            Exit;
+          End;
+        End;
+        TunService := -1;
+      End;
+  End;
+End;
+
+{ paquet suivant, en attendant (poignee de main) ; 0 : erreur }
+Function TunRecv(K : LongInt) : LongInt;
+Var T, R, T0 : LongInt;
+Begin
+  TunRecv := 0;
+  T0 := PTicks;
+  T := -1;
+  While T = -1 Do
+  Begin
+    T := TunNext(K);
+    If T < 0 Then Exit;
+    If T = 0 Then
+    Begin
+      R := TunRead(K);
+      If R < 0 Then Exit;
+      If R = 0 Then
+      Begin
+        If PTicks - T0 > TunWait Then
+        Begin
+          TunErr := 'pas de r'#130'ponse du serveur SSH (d'#130'lai d'#130'pass'#130')';
+          Exit;
+        End;
+        PSleep(5);
+      End;
+      T := -1;
+    End
+    Else
+    Begin
+      T := TunService(K, T);
+      If T = 0 Then Exit;
+    End;
+  End;
+  TunRecv := T;
+End;
+
+{ ---- version et echange de cles ---- }
+
+Function TunVersion(K : LongInt) : Boolean;
+Var I, J, T0, R : LongInt; S : String; Found : Boolean;
+Begin
+  TunVersion := False;
+  ShVc := 'SSH-2.0-OS2Zero_SQLDeveloper_1.0';
+  S := ShVc + #13#10;
+  If Not TunSendAll(K, TlPtr(@S[1]), Length(S)) Then Exit;
+  T0 := PTicks;
+  Found := False;
+  While Not Found Do
+  Begin
+    With Tun[K] Do
+    Begin
+      { lignes completes : la premiere qui commence par SSH- }
+      I := 0;
+      While (I < Raw.Len) And Not Found Do
+      Begin
+        J := I;
+        While (J < Raw.Len) And (Raw.P^[J] <> 10) Do Inc(J);
+        If J >= Raw.Len Then Break;
+        S := '';
+        While (I < J) And (Length(S) < 250) Do
+        Begin
+          If Raw.P^[I] >= 32 Then S := S + Chr(Raw.P^[I]);
+          Inc(I);
+        End;
+        I := J + 1;
+        If Copy(S, 1, 4) = 'SSH-' Then Found := True;
+      End;
+      If I > 0 Then
+      Begin
+        Drop := I;
+        TunDropDone(K);
+      End;
+    End;
+    If Not Found Then
+    Begin
+      R := TunRead(K);
+      If R < 0 Then Exit;
+      If R = 0 Then
+      Begin
+        If PTicks - T0 > TunWait Then
+        Begin
+          TunErr := 'le serveur ne r'#130'pond pas comme un serveur SSH';
+          Exit;
+        End;
+        PSleep(5);
+      End;
+    End;
+  End;
+  If (Copy(S, 1, 8) <> 'SSH-2.0-') And (Copy(S, 1, 9) <> 'SSH-1.99-') Then
+  Begin
+    TunErr := 'version du protocole SSH non prise en charge (' + S + ')';
+    Exit;
+  End;
+  ShVs := S;
+  TunVersion := True;
+End;
+
+{ Nm figure-t-il dans la liste brute (A, N) separee par des virgules ? }
+Function NameInRaw(Nm : String; A : TlPtr; N : LongInt) : Boolean;
+Var I, J, St : LongInt; Ok : Boolean;
+Begin
+  NameInRaw := False;
+  St := 0;
+  For I := 0 To N Do
+    If (I = N) Or (TlGet(A + I) = Ord(',')) Then
+    Begin
+      If I - St = Length(Nm) Then
+      Begin
+        Ok := True;
+        For J := 1 To Length(Nm) Do
+          If TlGet(A + St + J - 1) <> Ord(Nm[J]) Then Ok := False;
+        If Ok Then
+        Begin
+          NameInRaw := True;
+          Exit;
+        End;
+      End;
+      St := I + 1;
+    End;
+End;
+
+{ premier algorithme de notre liste propose par le serveur }
+Function ChooseRaw(Mine : String; A : TlPtr; N : LongInt) : String;
+Var T, Nm : String; I : LongInt;
+Begin
+  ChooseRaw := '';
+  T := Mine;
+  While T <> '' Do
+  Begin
+    I := Pos(',', T);
+    If I = 0 Then I := Length(T) + 1;
+    Nm := Copy(T, 1, I - 1); Delete(T, 1, I);
+    If NameInRaw(Nm, A, N) Then
+    Begin
+      ChooseRaw := Nm;
+      Exit;
+    End;
+  End;
+End;
+
+{ mpint d'un entier gros-boutiste (sans signe) a ajouter au hachage }
+Procedure HashMpint(Var C : TlSha; A : TlPtr; N : LongInt);
+Var L : Array[0..3] Of Byte; Z0 : Byte;
+Begin
+  While (N > 0) And (TlGet(A) = 0) Do
+  Begin
+    Inc(A); Dec(N);
+  End;
+  If (N > 0) And (TlGet(A) >= $80) Then
+  Begin
+    PutBE(TlPtr(@L[0]), N + 1); TlShaAdd(C, TlPtr(@L[0]), 4);
+    Z0 := 0; TlShaAdd(C, TlPtr(@Z0), 1);
+  End
+  Else
+  Begin
+    PutBE(TlPtr(@L[0]), N); TlShaAdd(C, TlPtr(@L[0]), 4);
+  End;
+  If N > 0 Then TlShaAdd(C, A, N);
+End;
+
+Procedure HashStr(Var C : TlSha; A : TlPtr; N : LongInt);
+Var L : Array[0..3] Of Byte;
+Begin
+  PutBE(TlPtr(@L[0]), N);
+  TlShaAdd(C, TlPtr(@L[0]), 4);
+  If N > 0 Then TlShaAdd(C, A, N);
+End;
+
+{ cle derivee : SHA256(K || H || X || session_id) }
+Procedure KeyDerive(X : Char; Var Out0 : TlKey32);
+Var C : TlSha; B : Byte;
+Begin
+  C := KxKc;
+  TlShaAdd(C, TlPtr(@KxH[0]), 32);
+  B := Ord(X); TlShaAdd(C, TlPtr(@B), 1);
+  TlShaAdd(C, TlPtr(@ShSid[0]), 32);
+  TlShaDone(C, TlPtr(@Out0[0]));
+End;
+
+{ KEXINIT, ECDH curve25519, verification de la signature de la cle
+  d'hote ; KxFp : empreinte SHA256:... (comme ssh-keygen -l) }
+Function TunKex(K : LongInt) : Boolean;
+Const
+  MyKex = 'curve25519-sha256,curve25519-sha256@libssh.org';
+  MyHk = 'ssh-ed25519,rsa-sha2-512,rsa-sha2-256';
+  MyEnc = 'aes128-ctr';
+  MyMac = 'hmac-sha2-256';
+Var IcN, IsN, T, I, N, KsN, QsN, SigN, SbN, EN, NN : LongInt;
+    Ks, Qs, Sig, Sb, A, Eb, Nb : TlPtr;
+    S, SAlg : String;
+    Priv, Pub, Base, Shared, H2, Kq : TlKey32;
+    H5 : T64; C : TlSha; C5 : TS5; Ok : Boolean;
+    La : Array[0..9] Of TlPtr; Ln : Array[0..9] Of LongInt;
+    B : TBuf; Pp : Pointer;
+Begin
+  TunKex := False;
+  If KxIc = 0 Then
+  Begin
+    GetMem(Pp, 4096); KxIc := TlPtr(Pp);
+    GetMem(Pp, TunMaxLen); KxIs := TlPtr(Pp);
+  End;
+  { notre KEXINIT }
+  PkStart(20);
+  TlRandom(ShOut + 5 + ShOutLen, 16); ShOutLen := ShOutLen + 16;
+  PkStr(MyKex + ',kex-strict-c-v00@openssh.com');
+  PkStr(MyHk);
+  PkStr(MyEnc); PkStr(MyEnc); PkStr(MyMac); PkStr(MyMac);
+  PkStr('none'); PkStr('none'); PkStr(''); PkStr('');
+  PkByte(0); PkU32(0);
+  IcN := ShOutLen;
+  CopyB(ShOut + 5, KxIc, IcN);
+  If Not PkSend(K) Then Exit;
+  T := TunRecv(K);
+  If T = 0 Then Exit;
+  If T <> 20 Then
+  Begin
+    TunErr := 'KEXINIT attendu (re'#135'u ' + IStr(T) + ')';
+    Exit;
+  End;
+  IsN := ShInLen;
+  CopyB(ShIn + 5, KxIs, IsN);
+  ShPos := 17;
+  For I := 0 To 9 Do RdBin(La[I], Ln[I]);
+  Tun[K].Strict := NameInRaw('kex-strict-s-v00@openssh.com', La[0], Ln[0]);
+  If ChooseRaw(MyKex, La[0], Ln[0]) = '' Then
+  Begin
+    TunErr := 'aucun '#130'change de cl'#130's commun avec le serveur SSH (curve25519-sha256 attendu)';
+    Exit;
+  End;
+  KxAlg := ChooseRaw(MyHk, La[1], Ln[1]);
+  If KxAlg = '' Then
+  Begin
+    TunErr := 'aucun type de cl'#130' d''h'#147'te commun (ssh-ed25519 ou rsa-sha2 attendu)';
+    Exit;
+  End;
+  If (ChooseRaw(MyEnc, La[2], Ln[2]) = '') Or (ChooseRaw(MyEnc, La[3], Ln[3]) = '') Or
+     (ChooseRaw(MyMac, La[4], Ln[4]) = '') Or (ChooseRaw(MyMac, La[5], Ln[5]) = '') Then
+  Begin
+    TunErr := 'le serveur SSH n''accepte pas aes128-ctr et hmac-sha2-256';
+    Exit;
+  End;
+  { ECDH }
+  TlRandom(TlPtr(@Priv[0]), 32);
+  For I := 0 To 31 Do Base[I] := 0;
+  Base[0] := 9;
+  TlX25519(Pub, Priv, Base);
+  PkStart(30);
+  PkBin(TlPtr(@Pub[0]), 32);
+  If Not PkSend(K) Then Exit;
+  T := TunRecv(K);
+  If T = 0 Then Exit;
+  If T <> 31 Then
+  Begin
+    TunErr := 'r'#130'ponse ECDH attendue (re'#135'u ' + IStr(T) + ')';
+    Exit;
+  End;
+  RdBin(Ks, KsN); RdBin(Qs, QsN); RdBin(Sig, SigN);
+  If QsN <> 32 Then
+  Begin
+    TunErr := 'cl'#130' publique du serveur SSH invalide';
+    Exit;
+  End;
+  For I := 0 To 31 Do Kq[I] := TlGet(Qs + I);
+  TlX25519(Shared, Priv, Kq);
+  { hachage de l'echange }
+  TlShaInit(C);
+  HashStr(C, TlPtr(@ShVc[1]), Length(ShVc));
+  HashStr(C, TlPtr(@ShVs[1]), Length(ShVs));
+  HashStr(C, KxIc, IcN); HashStr(C, KxIs, IsN);
+  HashStr(C, Ks, KsN);
+  HashStr(C, TlPtr(@Pub[0]), 32); HashStr(C, Qs, 32);
+  TlShaInit(KxKc);
+  HashMpint(KxKc, TlPtr(@Shared[0]), 32);
+  HashMpint(C, TlPtr(@Shared[0]), 32);
+  TlShaDone(C, TlPtr(@KxH[0]));
+  ShSid := KxH;
+  { empreinte de la cle d'hote (base 64 sans '=') }
+  TlShaInit(C);
+  TlShaAdd(C, Ks, KsN);
+  TlShaDone(C, TlPtr(@H2[0]));
+  BufInit(B);
+  B64Enc(@H2, 32, B, 0);
+  S := '';
+  For I := 0 To B.Len - 1 Do
+    If (B.P^[I] <> Ord('=')) And (B.P^[I] >= 32) Then S := S + Chr(B.P^[I]);
+  BufFree(B);
+  KxFp := 'SHA256:' + S;
+  { signature : string alg, string sig ; cle : string type, puis
+    ed25519 : string pub ; rsa : mpint e, mpint n }
+  A := Sig;
+  N := GetBE(A);
+  SAlg := '';
+  For I := 0 To N - 1 Do
+    If I < 64 Then SAlg := SAlg + Chr(TlGet(A + 4 + I));
+  SbN := GetBE(A + 4 + N); Sb := A + 8 + N;
+  N := GetBE(Ks);
+  S := '';
+  For I := 0 To N - 1 Do
+    If I < 64 Then S := S + Chr(TlGet(Ks + 4 + I));
+  Ok := False;
+  If (S = 'ssh-ed25519') And (SAlg = 'ssh-ed25519') And (SbN = 64) Then
+    Ok := Ed25519Verify(Ks + 8 + N, TlPtr(@KxH[0]), 32, Sb)
+  Else If (S = 'ssh-rsa') And ((SAlg = 'rsa-sha2-256') Or (SAlg = 'rsa-sha2-512')) Then
+  Begin
+    EN := GetBE(Ks + 4 + N); Eb := Ks + 8 + N;
+    NN := GetBE(Eb + EN); Nb := Eb + EN + 4;
+    If SAlg = 'rsa-sha2-256' Then
+    Begin
+      TlShaInit(C); TlShaAdd(C, TlPtr(@KxH[0]), 32);
+      TlShaDone(C, TlPtr(@H5[0]));
+      Ok := RsaVerify(Nb, NN, Eb, EN, Sb, SbN, TlPtr(@H5[0]), 32);
+    End
+    Else
+    Begin
+      S5Init(C5); S5Add(C5, TlPtr(@KxH[0]), 32);
+      S5Done(C5, TlPtr(@H5[0]));
+      Ok := RsaVerify(Nb, NN, Eb, EN, Sb, SbN, TlPtr(@H5[0]), 64);
+    End;
+  End;
+  If Not Ok Then
+  Begin
+    TunErr := 'la signature de la cl'#130' d''h'#147'te du serveur SSH est invalide';
+    Exit;
+  End;
+  TunKex := True;
+End;
+
+{ NEWKEYS et cles derivees (A a F) }
+Function TunNewKeys(K : LongInt) : Boolean;
+Var T, I : LongInt; Kd : TlKey32; Kb : TlBlk;
+Begin
+  TunNewKeys := False;
+  PkStart(21);
+  If Not PkSend(K) Then Exit;
+  T := TunRecv(K);
+  If T = 0 Then Exit;
+  If T <> 21 Then
+  Begin
+    TunErr := 'NEWKEYS attendu (re'#135'u ' + IStr(T) + ')';
+    Exit;
+  End;
+  With Tun[K] Do
+  Begin
+    KeyDerive('A', Kd); For I := 0 To 15 Do CtrC[I] := Kd[I];
+    KeyDerive('B', Kd); For I := 0 To 15 Do CtrS[I] := Kd[I];
+    KeyDerive('C', Kd); For I := 0 To 15 Do Kb[I] := Kd[I];
+    TlAesKey(AesC, Kb);
+    KeyDerive('D', Kd); For I := 0 To 15 Do Kb[I] := Kd[I];
+    TlAesKey(AesS, Kb);
+    KeyDerive('E', MacC);
+    KeyDerive('F', MacS);
+    Enc := True;
+    HdrOk := False;
+    If Strict Then
+    Begin
+      SeqC := 0; SeqS := 0;
+    End;
+  End;
+  TunNewKeys := True;
+End;
+
+{ ---- authentification : mot de passe, sinon clavier interactif ---- }
+
+{ ---- cle privee (authentification "publickey") ----
+  Formats lus : OpenSSH ("BEGIN OPENSSH PRIVATE KEY", celui de ssh-keygen),
+  PEM PKCS #1 ("BEGIN RSA PRIVATE KEY", ssh-keygen -m PEM, openssl) et
+  PEM PKCS #8 ("BEGIN PRIVATE KEY", RSA ou Ed25519, openssl genpkey) :
+  fichiers .pem, .key, id_ed25519, id_rsa... Types : ssh-ed25519 (signature
+  calculee ici sur les primitives Ed25519 reprises de SSHCLI) et ssh-rsa
+  (signature rsa-sha2-256, PKCS #1 v1.5, exponentiation de RsaPow). }
+
+Const
+  kyNone = 0; kyEd = 1; kyRsa = 2;
+
+Var
+  KyType : LongInt;
+  KySeed, KyPub : TlKey32;          { Ed25519 : graine et cle publique }
+  KyN, KyE, KyD : TBuf;             { RSA : n, e, d (gros-boutistes, sans zeros de tete) }
+  KyP, KyQ, KyQi : TBuf;            { RSA : p, q et q^-1 mod p (restes chinois) }
+  KyErr : String;
+
+{ entier gros-boutiste (A, N) sans ses zeros de tete -> B }
+Procedure KyInt(A : TlPtr; N : LongInt; Var B : TBuf);
+Begin
+  While (N > 1) And (TlGet(A) = 0) Do
+  Begin
+    Inc(A); Dec(N);
+  End;
+  B.Len := 0;
+  If BufGrow(B, N + 4) Then
+  Begin
+    CopyB(A, TlPtr(@B.P^[0]), N);
+    B.Len := N;
+  End;
+End;
+
+{ cle publique Ed25519 de la graine (SHA-512, bornage, [a]B) }
+Procedure KyEdPub;
+Var H : T64; C : TS5; A : TlKey32; P : TEdPt; I : LongInt;
+Begin
+  EdInit;
+  S5Init(C); S5Add(C, TlPtr(@KySeed[0]), 32); S5Done(C, TlPtr(@H[0]));
+  For I := 0 To 31 Do A[I] := H[I];
+  A[0] := A[0] And 248; A[31] := (A[31] And 127) Or 64;
+  EdMul(P, EdB, A);
+  EdEncode(P, KyPub);
+End;
+
+{ bloc PEM : etiquette (texte entre BEGIN et -----) et contenu decode ;
+  Enc : en-tete "Proc-Type: 4,ENCRYPTED" (ancien PEM chiffre) }
+Function KyPem(Var B : TBuf; Var Lbl : String; Var Der : TBuf; Var Enc : Boolean) : Boolean;
+Var K, J, S, E : LongInt; Ln : String;
+Begin
+  KyPem := False;
+  Lbl := ''; Enc := False;
+  K := 0; S := -1;
+  While K < B.Len Do
+  Begin
+    J := K;
+    While (J < B.Len) And (B.P^[J] <> 10) Do Inc(J);
+    Ln := '';
+    While (K < J) And (Length(Ln) < 250) Do
+    Begin
+      If B.P^[K] >= 32 Then Ln := Ln + Chr(B.P^[K]);
+      Inc(K);
+    End;
+    Ln := Trim(Ln);
+    If S < 0 Then
+    Begin
+      If (Copy(Ln, 1, 11) = '-----BEGIN ') And (Length(Ln) > 16) Then
+      Begin
+        Lbl := Copy(Ln, 12, Length(Ln) - 16);
+        S := J + 1;
+      End;
+    End
+    Else If Copy(Ln, 1, 9) = '-----END ' Then
+    Begin
+      E := K;
+      While (E > S) And (B.P^[E - 1] <> 10) Do Dec(E);
+      Der.Len := 0;
+      If Not BufGrow(Der, E - S + 4) Then Exit;
+      Der.Len := B64Dec(@B.P^[S], E - S, Der.P, Der.Cap);
+      KyPem := Der.Len > 0;
+      Exit;
+    End
+    Else If Pos(':', Ln) > 0 Then
+    Begin
+      { en-tetes de l'ancien PEM (Proc-Type, DEK-Info) : hors du base 64 }
+      If Pos('ENCRYPTED', UpStr(Ln)) > 0 Then Enc := True;
+      S := J + 1;
+    End;
+    K := J + 1;
+  End;
+End;
+
+{ en-tete DER en O (borne E) }
+Function KyDer(P : PBytes; O, E : LongInt; Var Tag, Len, Hl : LongInt) : Boolean;
+Var L, K, I : LongInt;
+Begin
+  KyDer := False;
+  If O + 2 > E Then Exit;
+  Tag := P^[O];
+  L := P^[O + 1];
+  Hl := 2;
+  If L >= $80 Then
+  Begin
+    K := L And $7F;
+    If (K < 1) Or (K > 3) Or (O + 2 + K > E) Then Exit;
+    L := 0;
+    For I := 0 To K - 1 Do L := (L Shl 8) Or P^[O + 2 + I];
+    Hl := 2 + K;
+  End;
+  If O + Hl + L > E Then Exit;
+  Len := L;
+  KyDer := True;
+End;
+
+{ entier DER suivant -> B }
+Function KyDerInt(P : PBytes; Var O : LongInt; E : LongInt; Var B : TBuf) : Boolean;
+Var T, L, H : LongInt;
+Begin
+  KyDerInt := False;
+  If Not KyDer(P, O, E, T, L, H) Or (T <> 2) Or (L < 1) Then Exit;
+  KyInt(TlPtr(@P^[O + H]), L, B);
+  O := O + H + L;
+  KyDerInt := True;
+End;
+
+{ RSAPrivateKey (PKCS #1) : version, n, e, d, ... }
+Function KyRsaDer(P : PBytes; O, E : LongInt) : Boolean;
+Var T, L, H : LongInt;
+Begin
+  KyRsaDer := False;
+  If Not KyDer(P, O, E, T, L, H) Or (T <> $30) Then Exit;
+  O := O + H; E := O + L;
+  If Not KyDer(P, O, E, T, L, H) Or (T <> 2) Then Exit;
+  O := O + H + L;
+  If Not KyDerInt(P, O, E, KyN) Then Exit;
+  If Not KyDerInt(P, O, E, KyE) Then Exit;
+  If Not KyDerInt(P, O, E, KyD) Then Exit;
+  KyType := kyRsa;
+  KyRsaDer := True;
+  { p, q, d mod (p-1), d mod (q-1), q^-1 mod p : facultatifs (restes chinois) }
+  If KyDerInt(P, O, E, KyP) And KyDerInt(P, O, E, KyQ) And KyDerInt(P, O, E, KyQi) And
+     KyDerInt(P, O, E, KyQi) And KyDerInt(P, O, E, KyQi) Then Exit;
+  KyP.Len := 0; KyQ.Len := 0; KyQi.Len := 0;
+End;
+
+{ PrivateKeyInfo (PKCS #8) : version, algorithme, OCTET STRING }
+Function KyPkcs8(P : PBytes; N : LongInt) : Boolean;
+Var O, E, T, L, H, A, AE, I : LongInt; Oid : String;
+Begin
+  KyPkcs8 := False;
+  O := 0; E := N;
+  If Not KyDer(P, O, E, T, L, H) Or (T <> $30) Then Exit;
+  O := O + H; E := O + L;
+  If Not KyDer(P, O, E, T, L, H) Or (T <> 2) Then Exit;
+  O := O + H + L;
+  If Not KyDer(P, O, E, T, L, H) Or (T <> $30) Then Exit;
+  A := O + H; AE := A + L;
+  O := O + H + L;
+  If Not KyDer(P, A, AE, T, L, H) Or (T <> 6) Then Exit;
+  Oid := '';
+  For I := 0 To L - 1 Do If I < 20 Then Oid := Oid + Chr(P^[A + H + I]);
+  If Not KyDer(P, O, E, T, L, H) Or (T <> 4) Then Exit;
+  O := O + H; E := O + L;
+  If Oid = #$2A#$86#$48#$86#$F7#$0D#$01#$01#$01 Then KyPkcs8 := KyRsaDer(P, O, E)    { rsaEncryption }
+  Else If Oid = #$2B#$65#$70 Then                                                 { id-Ed25519 }
+  Begin
+    If Not KyDer(P, O, E, T, L, H) Or (T <> 4) Or (L <> 32) Then Exit;
+    For I := 0 To 31 Do KySeed[I] := P^[O + H + I];
+    KyEdPub;
+    KyType := kyEd;
+    KyPkcs8 := True;
+  End
+  Else KyErr := 'type de cl'#130' PKCS #8 non pris en charge (RSA ou Ed25519 attendu)';
+End;
+
+{ chaine SSH (u32 + octets) en O ; borne N }
+Function KyStr(P : PBytes; Var O : LongInt; N : LongInt; Var A, L : LongInt) : Boolean;
+Begin
+  KyStr := False;
+  If O + 4 > N Then Exit;
+  L := (P^[O] Shl 24) Or (P^[O + 1] Shl 16) Or (P^[O + 2] Shl 8) Or P^[O + 3];
+  If (L < 0) Or (O + 4 + L > N) Then Exit;
+  A := O + 4;
+  O := O + 4 + L;
+  KyStr := True;
+End;
+
+Function KyTxt(P : PBytes; A, L : LongInt) : String;
+Var S : String; I : LongInt;
+Begin
+  S := '';
+  For I := 0 To L - 1 Do If I < 250 Then S := S + Chr(P^[A + I]);
+  KyTxt := S;
+End;
+
+{ openssh-key-v1 (non chiffree) }
+Function KyOpenSsh(P : PBytes; N : LongInt) : Boolean;
+Var O, A, L, B, BN, Q, I : LongInt; Ci, Kdf, Ty : String;
+Begin
+  KyOpenSsh := False;
+  If (N < 15) Or (KyTxt(P, 0, 14) <> 'openssh-key-v1') Or (P^[14] <> 0) Then Exit;
+  O := 15;
+  If Not KyStr(P, O, N, A, L) Then Exit;
+  Ci := KyTxt(P, A, L);
+  If Not KyStr(P, O, N, A, L) Then Exit;
+  Kdf := KyTxt(P, A, L);
+  If Not KyStr(P, O, N, A, L) Then Exit;          { options du KDF }
+  If O + 4 > N Then Exit;
+  O := O + 4;                                     { nombre de cles }
+  If Not KyStr(P, O, N, A, L) Then Exit;          { cle publique }
+  If Not KyStr(P, O, N, B, BN) Then Exit;         { partie privee }
+  If Ci <> 'none' Then
+  Begin
+    KyErr := 'cl'#130' prot'#130'g'#130'e par une phrase secr'#138'te (' + Ci + ', ' + Kdf +
+             ') : non prise en charge pour l''instant ; ssh-keygen -p -N "" -f fichier la retire';
+    Exit;
+  End;
+  P := @P^[B]; N := BN; O := 8;                   { deux mots de controle }
+  If (N < 8) Or (P^[0] <> P^[4]) Or (P^[1] <> P^[5]) Or (P^[2] <> P^[6]) Or (P^[3] <> P^[7]) Then Exit;
+  If Not KyStr(P, O, N, A, L) Then Exit;
+  Ty := KyTxt(P, A, L);
+  If Ty = 'ssh-ed25519' Then
+  Begin
+    If Not KyStr(P, O, N, A, L) Or (L <> 32) Then Exit;
+    If Not KyStr(P, O, N, A, L) Or (L <> 64) Then Exit;
+    For I := 0 To 31 Do KySeed[I] := P^[A + I];
+    KyEdPub;
+    KyType := kyEd;
+    KyOpenSsh := True;
+  End
+  Else If Ty = 'ssh-rsa' Then
+  Begin
+    { n, e, d, iqmp, p, q }
+    If Not KyStr(P, O, N, A, L) Then Exit;
+    KyInt(TlPtr(@P^[A]), L, KyN);
+    If Not KyStr(P, O, N, A, L) Then Exit;
+    KyInt(TlPtr(@P^[A]), L, KyE);
+    If Not KyStr(P, O, N, A, L) Then Exit;
+    KyInt(TlPtr(@P^[A]), L, KyD);
+    Q := L;
+    If KyStr(P, O, N, A, L) Then KyInt(TlPtr(@P^[A]), L, KyQi);
+    If KyStr(P, O, N, A, L) Then KyInt(TlPtr(@P^[A]), L, KyP);
+    If KyStr(P, O, N, A, L) Then KyInt(TlPtr(@P^[A]), L, KyQ);
+    KyType := kyRsa;
+    KyOpenSsh := Q > 0;
+  End
+  Else KyErr := 'type de cl'#130' non pris en charge : ' + Ty + ' (ssh-ed25519 ou ssh-rsa attendu)';
+End;
+
+{ lire un fichier entier }
+Function KyRead(Name : String; Var B : TBuf) : Boolean;
+Var H, R : LongInt;
+Begin
+  KyRead := False;
+  B.Len := 0;
+  If Not FOpenRead(Name, H) Then Exit;
+  Repeat
+    If Not BufGrow(B, 4096) Then Break;
+    R := FRead(H, @B.P^[B.Len], 4096);
+    If R > 0 Then B.Len := B.Len + R;
+  Until (R <= 0) Or (B.Len > 65536);
+  Dummy := DosClose(H);
+  KyRead := True;
+End;
+
+{ lire la cle privee du fichier Name }
+Function KyLoad(Name : String) : Boolean;
+Var B, D : TBuf; Lbl : String; Enc, Ok : Boolean;
+Begin
+  KyLoad := False;
+  KyType := kyNone; KyErr := '';
+  BufInit(KyN); BufInit(KyE); BufInit(KyD);
+  BufInit(KyP); BufInit(KyQ); BufInit(KyQi);
+  BufInit(B); BufInit(D);
+  If Not KyRead(Name, B) Then
+  Begin
+    KyErr := 'fichier de cl'#130' introuvable : ' + Name;
+    BufFree(B);
+    Exit;
+  End;
+  Ok := False;
+  If Not KyPem(B, Lbl, D, Enc) Then
+    KyErr := 'aucune cl'#130' priv'#130'e dans ' + Name + ' (format OpenSSH ou PEM attendu ; pas un .pub)'
+  Else If Enc Or (Lbl = 'ENCRYPTED PRIVATE KEY') Then
+    KyErr := 'cl'#130' PEM prot'#130'g'#130'e par une phrase secr'#138'te : non prise en charge pour l''instant ' +
+             '(openssl pkey -in cle.pem -out cle2.pem la retire)'
+  Else If Lbl = 'OPENSSH PRIVATE KEY' Then Ok := KyOpenSsh(D.P, D.Len)
+  Else If Lbl = 'RSA PRIVATE KEY' Then Ok := KyRsaDer(D.P, 0, D.Len)
+  Else If Lbl = 'PRIVATE KEY' Then Ok := KyPkcs8(D.P, D.Len)
+  Else KyErr := 'format de cl'#130' non pris en charge : ' + Lbl;
+  If Ok And (KyType = kyRsa) And ((KyN.Len < 128) Or (KyN.Len > RsaMax)) Then
+  Begin
+    KyErr := 'cl'#130' RSA de ' + IStr(KyN.Len * 8) + ' bits : 1 024 '#133' 8 192 bits attendus';
+    Ok := False;
+  End;
+  If Not Ok And (KyErr = '') Then KyErr := 'cl'#130' priv'#130'e illisible : ' + Name;
+  BufFree(B);
+  FillChar(D.P^, D.Cap, 0);
+  BufFree(D);
+  KyLoad := Ok;
+End;
+
+{ cle publique au format SSH (blob) -> B }
+Procedure KyBlobAdd(Var B : TBuf; P : PBytes; N : LongInt; Mp : Boolean);
+Var L : LongInt;
+Begin
+  L := N;
+  If Mp And (N > 0) And (P^[0] >= $80) Then Inc(L);
+  BufAddC(B, (L Shr 24) And 255); BufAddC(B, (L Shr 16) And 255);
+  BufAddC(B, (L Shr 8) And 255); BufAddC(B, L And 255);
+  If L > N Then BufAddC(B, 0);
+  If N > 0 Then BufAddB(B, P, N);
+End;
+
+Procedure KyBlob(Var B : TBuf);
+Var S : String;
+Begin
+  B.Len := 0;
+  If KyType = kyEd Then
+  Begin
+    S := 'ssh-ed25519';
+    KyBlobAdd(B, @S[1], Length(S), False);
+    KyBlobAdd(B, @KyPub, 32, False);
+  End
+  Else
+  Begin
+    S := 'ssh-rsa';
+    KyBlobAdd(B, @S[1], Length(S), False);
+    KyBlobAdd(B, KyE.P, KyE.Len, True);
+    KyBlobAdd(B, KyN.P, KyN.Len, True);
+  End;
+End;
+
+{ signature Ed25519 (RFC 8032) du message M (N octets) -> Sig (64 octets) }
+Procedure KyEdSign(M : TlPtr; N : LongInt; Var Sig : T64);
+Var H, Hr, Hk, Sm : T64; C : TS5; A, R, K, Rb, S : TlKey32; P : TEdPt;
+    T : Array[0..63] Of LongInt; I, J, V : LongInt;
+Begin
+  EdInit;
+  S5Init(C); S5Add(C, TlPtr(@KySeed[0]), 32); S5Done(C, TlPtr(@H[0]));
+  For I := 0 To 31 Do A[I] := H[I];
+  A[0] := A[0] And 248; A[31] := (A[31] And 127) Or 64;
+  { r = SHA-512(prefixe || M) mod L ; R = [r]B }
+  S5Init(C); S5Add(C, TlPtr(@H[32]), 32);
+  If N > 0 Then S5Add(C, M, N);
+  S5Done(C, TlPtr(@Hr[0]));
+  EdModL(Hr, R);
+  EdMul(P, EdB, R);
+  EdEncode(P, Rb);
+  { k = SHA-512(R || A || M) mod L }
+  S5Init(C); S5Add(C, TlPtr(@Rb[0]), 32); S5Add(C, TlPtr(@KyPub[0]), 32);
+  If N > 0 Then S5Add(C, M, N);
+  S5Done(C, TlPtr(@Hk[0]));
+  EdModL(Hk, K);
+  { S = (r + k a) mod L }
+  For I := 0 To 63 Do T[I] := 0;
+  For I := 0 To 31 Do
+    For J := 0 To 31 Do T[I + J] := T[I + J] + LongInt(K[I]) * LongInt(A[J]);
+  For I := 0 To 31 Do T[I] := T[I] + LongInt(R[I]);
+  V := 0;
+  For I := 0 To 63 Do
+  Begin
+    V := V + T[I];
+    Sm[I] := V And 255;
+    V := V Shr 8;
+  End;
+  EdModL(Sm, S);
+  For I := 0 To 31 Do
+  Begin
+    Sig[I] := Rb[I]; Sig[32 + I] := S[I];
+  End;
+  For I := 0 To 63 Do H[I] := 0;
+  For I := 0 To 31 Do A[I] := 0;
+End;
+
+{ ---- grands entiers petit-boutistes pour les restes chinois ----
+  La signature RSA directe (s = m^d mod n) coute environ 14 s pour une cle
+  de 2048 bits dans QEMU ; avec p et q on calcule m^dp mod p et m^dq mod q
+  (modules deux fois plus courts) puis on recombine (Garner) : 4 fois moins.
+  Le resultat est verifie par s^e mod n ; en cas d'ecart, calcul direct. }
+
+Type
+  TBn = Array[0..2 * RsaMax + 3] Of Byte;
+
+Var
+  BnP, BnQ, BnX, BnY, BnZ : TBn;
+  KyS1, KyS2 : Array[0..RsaMax - 1] Of Byte;
+
+{ gros-boutiste (P, N) -> petit-boutiste X (complete de zeros) }
+Procedure BnLoad(P : PBytes; N : LongInt; Var X : TBn);
+Var I : LongInt;
+Begin
+  FillChar(X, SizeOf(X), 0);
+  For I := 0 To N - 1 Do X[I] := P^[N - 1 - I];
+End;
+
+{ petit-boutiste X (N octets) -> gros-boutiste P }
+Procedure BnStore(Var X : TBn; N : LongInt; P : PBytes);
+Var I : LongInt;
+Begin
+  For I := 0 To N - 1 Do P^[I] := X[N - 1 - I];
+End;
+
+{ R := A mod M (division bit par bit) ; M[ML] doit etre nul }
+Procedure BnMod(Var A : TBn; AL : LongInt; Var M : TBn; ML : LongInt; Var R : TBn);
+Var I, J, C, V : LongInt; Ge : Boolean;
+Begin
+  FillChar(R, SizeOf(R), 0);
+  For I := AL * 8 - 1 DownTo 0 Do
+  Begin
+    C := (A[I Shr 3] Shr (I And 7)) And 1;
+    For J := 0 To ML Do
+    Begin
+      V := LongInt(R[J]) * 2 + C;
+      R[J] := V And 255; C := V Shr 8;
+    End;
+    Ge := R[ML] <> 0;
+    If Not Ge Then
+    Begin
+      Ge := True;
+      For J := ML - 1 DownTo 0 Do
+        If R[J] <> M[J] Then
+        Begin
+          Ge := R[J] > M[J];
+          Break;
+        End;
+    End;
+    If Ge Then
+    Begin
+      C := 0;
+      For J := 0 To ML Do
+      Begin
+        V := LongInt(R[J]) - M[J] - C;
+        If V < 0 Then
+        Begin
+          V := V + 256; C := 1;
+        End
+        Else C := 0;
+        R[J] := V;
+      End;
+    End;
+  End;
+End;
+
+{ R := A * B }
+Procedure BnMul(Var A : TBn; AL : LongInt; Var B : TBn; BL : LongInt; Var R : TBn);
+Var I, J, C, V, Ai : LongInt;
+Begin
+  FillChar(R, SizeOf(R), 0);
+  For I := 0 To AL - 1 Do
+  Begin
+    C := 0; Ai := A[I];
+    For J := 0 To BL - 1 Do
+    Begin
+      V := LongInt(R[I + J]) + Ai * B[J] + C;
+      R[I + J] := V And 255; C := V Shr 8;
+    End;
+    J := I + BL;
+    While (C <> 0) And (J <= High(R)) Do
+    Begin
+      V := LongInt(R[J]) + C;
+      R[J] := V And 255; C := V Shr 8;
+      Inc(J);
+    End;
+  End;
+End;
+
+{ A := A + B (N octets, retenue propagee jusqu'a N) }
+Procedure BnAdd(Var A : TBn; Var B : TBn; N : LongInt);
+Var I, C, V : LongInt;
+Begin
+  C := 0;
+  For I := 0 To N Do
+  Begin
+    V := LongInt(A[I]) + B[I] + C;
+    A[I] := V And 255; C := V Shr 8;
+  End;
+End;
+
+{ A := A - B (A >= B) }
+Procedure BnSub(Var A : TBn; Var B : TBn; N : LongInt);
+Var I, C, V : LongInt;
+Begin
+  C := 0;
+  For I := 0 To N Do
+  Begin
+    V := LongInt(A[I]) - B[I] - C;
+    If V < 0 Then
+    Begin
+      V := V + 256; C := 1;
+    End
+    Else C := 0;
+    A[I] := V;
+  End;
+End;
+
+{ s = m^d mod n par les restes chinois (m : K octets gros-boutistes) }
+Function KyCrt(M : PBytes; K : LongInt; Out0 : PBytes) : Boolean;
+Var PL, QL, IL, DL, I : LongInt;
+    Dp, Dq, Mp, Mq : Array[0..RsaMax - 1] Of Byte;
+Begin
+  KyCrt := False;
+  PL := KyP.Len; QL := KyQ.Len; IL := KyQi.Len; DL := KyD.Len;
+  If (PL < 32) Or (QL < 32) Or (IL < 1) Or (PL + QL > K + 1) Or (IL > PL) Then Exit;
+  If ((KyP.P^[PL - 1] And 1) = 0) Or ((KyQ.P^[QL - 1] And 1) = 0) Then Exit;
+  BnLoad(KyP.P, PL, BnP); BnLoad(KyQ.P, QL, BnQ);
+  { dp = d mod (p - 1), dq = d mod (q - 1) (p et q impairs : pas de retenue) }
+  BnLoad(KyD.P, DL, BnX);
+  BnP[0] := BnP[0] - 1;
+  BnMod(BnX, DL, BnP, PL, BnY);
+  BnP[0] := BnP[0] + 1;
+  BnStore(BnY, PL, @Dp);
+  BnQ[0] := BnQ[0] - 1;
+  BnMod(BnX, DL, BnQ, QL, BnY);
+  BnQ[0] := BnQ[0] + 1;
+  BnStore(BnY, QL, @Dq);
+  { m mod p, m mod q }
+  BnLoad(M, K, BnX);
+  BnMod(BnX, K, BnP, PL, BnY);
+  BnStore(BnY, PL, @Mp);
+  BnMod(BnX, K, BnQ, QL, BnY);
+  BnStore(BnY, QL, @Mq);
+  { s1 = mp^dp mod p, s2 = mq^dq mod q }
+  If Not RsaPow(TlPtr(KyP.P), PL, TlPtr(@Dp[0]), PL, TlPtr(@Mp[0]), PL, TlPtr(@KyS1[0])) Then Exit;
+  If Not RsaPow(TlPtr(KyQ.P), QL, TlPtr(@Dq[0]), QL, TlPtr(@Mq[0]), QL, TlPtr(@KyS2[0])) Then Exit;
+  { h = qinv (s1 - s2) mod p }
+  BnLoad(@KyS2, QL, BnX);
+  BnMod(BnX, QL, BnP, PL, BnY);            { s2 mod p }
+  BnLoad(@KyS1, PL, BnZ);
+  BnAdd(BnZ, BnP, PL);                     { s1 + p }
+  BnSub(BnZ, BnY, PL);                     { s1 + p - (s2 mod p) }
+  BnMod(BnZ, PL + 1, BnP, PL, BnY);
+  BnLoad(KyQi.P, IL, BnZ);
+  BnMul(BnZ, IL, BnY, PL, BnX);
+  BnMod(BnX, IL + PL, BnP, PL, BnY);       { h }
+  { s = s2 + h q }
+  BnMul(BnY, PL, BnQ, QL, BnX);
+  BnLoad(@KyS2, QL, BnZ);
+  BnAdd(BnX, BnZ, PL + QL);
+  For I := K To PL + QL + 1 Do
+    If BnX[I] <> 0 Then Exit;
+  BnStore(BnX, K, Out0);
+  For I := 0 To RsaMax - 1 Do
+  Begin
+    Dp[I] := 0; Dq[I] := 0;
+  End;
+  KyCrt := True;
+End;
+
+{ signature rsa-sha2-256 (PKCS #1 v1.5) de M -> Out0 (KyN.Len octets) }
+Function KyRsaSign(M : TlPtr; N : LongInt; Out0 : TlPtr) : Boolean;
+Const
+  Di256 : Array[0..18] Of Byte = ($30, $31, $30, $0D, $06, $09, $60, $86,
+    $48, $01, $65, $03, $04, $02, $01, $05, $00, $04, $20);
+Var Em, Ck : Array[0..RsaMax - 1] Of Byte; H : TlKey32; C : TlSha; K, P, I : LongInt; Ok : Boolean;
+Begin
+  KyRsaSign := False;
+  TlShaInit(C);
+  If N > 0 Then TlShaAdd(C, M, N);
+  TlShaDone(C, TlPtr(@H[0]));
+  K := KyN.Len;
+  P := K - 32 - 19;
+  Em[0] := 0; Em[1] := 1;
+  For I := 2 To P - 2 Do Em[I] := $FF;
+  Em[P - 1] := 0;
+  For I := 0 To 18 Do Em[P + I] := Di256[I];
+  For I := 0 To 31 Do Em[P + 19 + I] := H[I];
+  { restes chinois, verifies par s^e mod n ; sinon calcul direct avec d }
+  If KyCrt(@Em, K, PBytes(Out0)) Then
+    If RsaPow(TlPtr(KyN.P), KyN.Len, TlPtr(KyE.P), KyE.Len, Out0, K, TlPtr(@Ck[0])) Then
+    Begin
+      Ok := True;
+      For I := 0 To K - 1 Do
+        If Ck[I] <> Em[I] Then Ok := False;
+      If Ok Then
+      Begin
+        KyRsaSign := True;
+        Exit;
+      End;
+    End;
+  KyRsaSign := RsaPow(TlPtr(KyN.P), KyN.Len, TlPtr(KyD.P), KyD.Len, TlPtr(@Em[0]), K, Out0);
+End;
+
+Procedure KyFree;
+Begin
+  If KyD.Cap > 0 Then FillChar(KyD.P^, KyD.Cap, 0);
+  If KyP.Cap > 0 Then FillChar(KyP.P^, KyP.Cap, 0);
+  If KyQ.Cap > 0 Then FillChar(KyQ.P^, KyQ.Cap, 0);
+  If KyQi.Cap > 0 Then FillChar(KyQi.P^, KyQi.Cap, 0);
+  FillChar(KySeed, SizeOf(KySeed), 0);
+  FillChar(BnP, SizeOf(BnP), 0); FillChar(BnQ, SizeOf(BnQ), 0);
+  FillChar(BnX, SizeOf(BnX), 0); FillChar(BnY, SizeOf(BnY), 0);
+  FillChar(BnZ, SizeOf(BnZ), 0); FillChar(KyS1, SizeOf(KyS1), 0);
+  FillChar(KyS2, SizeOf(KyS2), 0);
+  BufFree(KyN); BufFree(KyE); BufFree(KyD);
+  BufFree(KyP); BufFree(KyQ); BufFree(KyQi);
+  KyType := kyNone;
+End;
+
+{ authentification par cle : 1 reussie, 2 reussite partielle (le serveur
+  demande en plus le mot de passe), 0 echec (TunErr) }
+Function TunPubKey(K : LongInt; User, KeyF : String) : LongInt;
+Var Bl, Sd : TBuf; Alg, Methods : String; T, SL : LongInt; Sig : T64;
+    Rs : Array[0..RsaMax - 1] Of Byte; Ok : Boolean;
+Begin
+  TunPubKey := 0;
+  If Not KyLoad(KeyF) Then
+  Begin
+    TunErr := KyErr;
+    Exit;
+  End;
+  BufInit(Bl); BufInit(Sd);
+  KyBlob(Bl);
+  If KyType = kyEd Then Alg := 'ssh-ed25519' Else Alg := 'rsa-sha2-256';
+  { donnees signees (RFC 4252, 7) }
+  KyBlobAdd(Sd, @ShSid, 32, False);
+  BufAddC(Sd, 50);
+  KyBlobAdd(Sd, @User[1], Length(User), False);
+  Methods := 'ssh-connection';
+  KyBlobAdd(Sd, @Methods[1], Length(Methods), False);
+  Methods := 'publickey';
+  KyBlobAdd(Sd, @Methods[1], Length(Methods), False);
+  BufAddC(Sd, 1);
+  KyBlobAdd(Sd, @Alg[1], Length(Alg), False);
+  KyBlobAdd(Sd, Bl.P, Bl.Len, False);
+  If KyType = kyEd Then
+  Begin
+    KyEdSign(TlPtr(Sd.P), Sd.Len, Sig);
+    SL := 64;
+    Ok := True;
+  End
+  Else
+  Begin
+    SL := KyN.Len;
+    Ok := KyRsaSign(TlPtr(Sd.P), Sd.Len, TlPtr(@Rs[0]));
+  End;
+  If Not Ok Then
+  Begin
+    TunErr := 'signature RSA impossible (cl'#130' priv'#130'e incoh'#130'rente ?)';
+    BufFree(Bl); BufFree(Sd); KyFree;
+    Exit;
+  End;
+  { signature : string alg, string octets }
+  Sd.Len := 0;
+  KyBlobAdd(Sd, @Alg[1], Length(Alg), False);
+  If KyType = kyEd Then KyBlobAdd(Sd, @Sig, 64, False)
+  Else KyBlobAdd(Sd, @Rs, SL, False);
+  PkStart(50); PkStr(User); PkStr('ssh-connection');
+  PkStr('publickey'); PkByte(1); PkStr(Alg);
+  PkBin(TlPtr(Bl.P), Bl.Len);
+  PkBin(TlPtr(Sd.P), Sd.Len);
+  BufFree(Bl); BufFree(Sd); KyFree;
+  If Not PkSend(K) Then Exit;
+  T := TunRecv(K);
+  If T = 0 Then Exit;
+  If T = 52 Then
+  Begin
+    TunPubKey := 1;
+    Exit;
+  End;
+  If T <> 51 Then
+  Begin
+    TunErr := 'r'#130'ponse d''authentification SSH inattendue (' + IStr(T) + ')';
+    Exit;
+  End;
+  Methods := RdStr;
+  If RdByte <> 0 Then
+  Begin
+    TunPubKey := 2;
+    Exit;
+  End;
+  TunErr := 'cl'#130' priv'#130'e refus'#130'e par le serveur SSH (cl'#130' publique absente de ' +
+            '~/.ssh/authorized_keys de ' + User + ' ?)';
+End;
+
+Function TunAuth(K : LongInt; User, Pass, KeyF : String) : Boolean;
+Var T, N, I : LongInt; S, Methods : String; Tried : Boolean;
+Begin
+  TunAuth := False;
+  PkStart(5); PkStr('ssh-userauth');
+  If Not PkSend(K) Then Exit;
+  T := TunRecv(K);
+  If T = 0 Then Exit;
+  If T <> 6 Then
+  Begin
+    TunErr := 'service d''authentification SSH refus'#130;
+    Exit;
+  End;
+  { cle privee d'abord ; le mot de passe ne sert qu'en reussite partielle }
+  If KeyF <> '' Then
+  Begin
+    T := TunPubKey(K, User, KeyF);
+    If T = 0 Then Exit;
+    If T = 1 Then
+    Begin
+      TunAuth := True;
+      Exit;
+    End;
+    If Pass = '' Then
+    Begin
+      TunErr := 'cl'#130' accept'#130'e, mais le serveur SSH demande aussi un mot de passe';
+      Exit;
+    End;
+  End;
+  PkStart(50); PkStr(User); PkStr('ssh-connection');
+  PkStr('password'); PkByte(0); PkStr(Pass);
+  If Not PkSend(K) Then Exit;
+  T := TunRecv(K);
+  If T = 0 Then Exit;
+  If T = 52 Then
+  Begin
+    TunAuth := True;
+    Exit;
+  End;
+  If T <> 51 Then
+  Begin
+    TunErr := 'r'#130'ponse d''authentification SSH inattendue (' + IStr(T) + ')';
+    Exit;
+  End;
+  Methods := RdStr;
+  If Pos('keyboard-interactive', Methods) = 0 Then
+  Begin
+    If Pos('password', Methods) > 0 Then
+      TunErr := 'utilisateur ou mot de passe SSH incorrect'
+    Else
+      TunErr := 'le serveur SSH n''accepte pas de mot de passe (m'#130'thodes : ' + Methods + ')';
+    Exit;
+  End;
+  { clavier interactif : le mot de passe repond a chaque question }
+  PkStart(50); PkStr(User); PkStr('ssh-connection');
+  PkStr('keyboard-interactive'); PkStr(''); PkStr('');
+  If Not PkSend(K) Then Exit;
+  Tried := False;
+  Repeat
+    T := TunRecv(K);
+    If T = 0 Then Exit;
+    If T = 60 Then
+    Begin
+      S := RdStr; S := RdStr; S := RdStr;
+      N := RdU32;
+      If (N > 0) And Tried Then
+      Begin
+        TunErr := 'utilisateur ou mot de passe SSH incorrect';
+        Exit;
+      End;
+      PkStart(61); PkU32(N);
+      For I := 1 To N Do PkStr(Pass);
+      If N > 0 Then Tried := True;
+      If Not PkSend(K) Then Exit;
+    End;
+  Until T <> 60;
+  If T = 52 Then TunAuth := True
+  Else TunErr := 'utilisateur ou mot de passe SSH incorrect';
+End;
+
+{ ---- canal direct-tcpip vers l'hote et le port de la base ---- }
+
+Function TunChannel(K : LongInt; DHost : String; DPort : LongInt) : Boolean;
+Var T, R : LongInt; S : String;
+Begin
+  TunChannel := False;
+  Tun[K].LWin := TunWin;
+  PkStart(90); PkStr('direct-tcpip'); PkU32(0); PkU32(TunWin); PkU32(TunPkt);
+  PkStr(DHost); PkU32(DPort);
+  PkStr('127.0.0.1'); PkU32(0);
+  If Not PkSend(K) Then Exit;
+  T := TunRecv(K);
+  If T = 0 Then Exit;
+  If T = 92 Then
+  Begin
+    R := RdU32; R := RdU32; S := RdStr;
+    If S = '' Then S := 'code ' + IStr(R);
+    TunErr := 'le serveur SSH ne peut joindre ' + DHost + ':' + IStr(DPort) + ' (' + S + ')';
+    Exit;
+  End;
+  If T <> 91 Then
+  Begin
+    TunErr := 'ouverture du canal SSH refus'#130'e (re'#135'u ' + IStr(T) + ')';
+    Exit;
+  End;
+  With Tun[K] Do
+  Begin
+    R := RdU32; Chan := RdU32; RWin := RdU32; RMax := RdU32;
+    If RMax > TunPkt Then RMax := TunPkt;
+    If RMax < 512 Then RMax := 512;
+  End;
+  TunChannel := True;
+End;
+
+{ ---- donnees du canal (non bloquant) ---- }
+
+{ lire et traiter ce qui est arrive ; les donnees vont dans DbC[K].Rx ;
+  faux : tunnel ferme ou erreur (DbC[K].Err) }
+Function TunPump(K : LongInt) : Boolean;
+Var T, R, N : LongInt; P : TlPtr; S : String; Gone : Boolean;
+Begin
+  TunPump := False;
+  Gone := False;
+  Repeat
+    R := TunRead(K);
+    If R < 0 Then Gone := True;
+  Until R <= 0;
+  Repeat
+    T := TunNext(K);
+    If T < 0 Then
+    Begin
+      DbC[K].Err := TunErr;
+      Exit;
+    End;
+    If T > 0 Then
+    Begin
+      Case T Of
+        93 : With Tun[K] Do
+             Begin
+               R := RdU32; RWin := RWin + RdU32;
+             End;
+        94, 95 :
+          Begin
+            R := RdU32;
+            If T = 95 Then R := RdU32;
+            RdBin(P, N);
+            If T = 94 Then
+            Begin
+              If Not BufGrow(DbC[K].Rx, N + 16) Then
+              Begin
+                DbC[K].Err := 'm'#130'moire insuffisante';
+                Exit;
+              End;
+              CopyB(P, TlPtr(@DbC[K].Rx.P^[DbC[K].Rx.Len]), N);
+              DbC[K].Rx.Len := DbC[K].Rx.Len + N;
+            End;
+            With Tun[K] Do
+            Begin
+              LWin := LWin - N;
+              If LWin < TunWin Div 2 Then
+              Begin
+                PkStart(93); PkU32(Chan); PkU32(TunWin - LWin);
+                LWin := TunWin;
+                If Not PkSend(K) Then
+                Begin
+                  DbC[K].Err := TunErr;
+                  Exit;
+                End;
+              End;
+            End;
+          End;
+        96, 97 : Tun[K].Closed := True;         { EOF, CLOSE }
+        98 :                                    { requete sur le canal }
+          Begin
+            R := RdU32; S := RdStr;
+            If RdByte <> 0 Then
+            Begin
+              PkStart(100); PkU32(Tun[K].Chan);
+              If Not PkSend(K) Then
+              Begin
+                DbC[K].Err := TunErr;
+                Exit;
+              End;
+            End;
+          End;
+        20 :
+          Begin
+            DbC[K].Err := 'le serveur SSH demande un nouvel '#130'change de cl'#130's (non pris en charge)';
+            Exit;
+          End;
+      Else
+        If TunService(K, T) = 0 Then
+        Begin
+          DbC[K].Err := TunErr;
+          Exit;
+        End;
+      End;
+    End;
+  Until T = 0;
+  If Tun[K].Closed Then
+  Begin
+    DbC[K].Err := 'connexion ferm'#130'e par le serveur (tunnel SSH)';
+    Exit;
+  End;
+  If Gone Then
+  Begin
+    DbC[K].Err := TunErr;
+    Exit;
+  End;
+  TunPump := True;
+End;
+
+{ envoyer N octets sur le canal (fenetre et taille de paquet du serveur) }
+Function TunWrite(K : LongInt; A : TlPtr; N : LongInt) : Boolean;
+Var L, T0 : LongInt;
+Begin
+  TunWrite := False;
+  While N > 0 Do
+  Begin
+    T0 := PTicks;
+    While Tun[K].RWin <= 0 Do
+    Begin
+      If Not TunPump(K) Then Exit;
+      If Tun[K].RWin > 0 Then Break;
+      If PTicks - T0 > 15000 Then
+      Begin
+        DbC[K].Err := 'le serveur SSH n''accepte plus de donn'#130'es (d'#130'lai)';
+        Exit;
+      End;
+      PSleep(2);
+    End;
+    L := N;
+    If L > Tun[K].RMax Then L := Tun[K].RMax;
+    If L > Tun[K].RWin Then L := Tun[K].RWin;
+    PkStart(94); PkU32(Tun[K].Chan); PkBin(A, L);
+    If Not PkSend(K) Then
+    Begin
+      DbC[K].Err := TunErr;
+      Exit;
+    End;
+    Tun[K].RWin := Tun[K].RWin - L;
+    A := A + L; N := N - L;
+  End;
+  TunWrite := True;
+End;
+
+{ fermer le canal et la session SSH (le socket est ferme par DbClose) }
+Procedure TunClose(K : LongInt);
+Begin
+  If Not Tun[K].Act Then Exit;
+  If (DbC[K].Sock >= 0) And Tun[K].Enc Then
+  Begin
+    If Tun[K].Chan >= 0 Then
+    Begin
+      PkStart(97); PkU32(Tun[K].Chan);
+      Dummy := Ord(PkSend(K));
+    End;
+    PkStart(1); PkU32(11); PkStr('fin de la session'); PkStr('');
+    Dummy := Ord(PkSend(K));
+  End;
+  BufFree(Tun[K].Raw);
+  Tun[K].Act := False;
+End;
+
+{ ---- cles d'hote connues (fichier du Client SSH et FTP) ---- }
+
+{ D (avec \ final) : dossier cree au besoin et ouvert en ecriture ? }
+Function TunDirOk(D : String) : Boolean;
+Var H : LongInt; Ok : Boolean;
+Begin
+  Dummy := DosCreateDir(Z(Copy(D, 1, Length(D) - 1)), 0);
+  Ok := FOpenWrite(D + 'SQLDEV.TMP', H);
+  If Ok Then
+  Begin
+    Dummy := DosClose(H);
+    Dummy := DosDelete(Z(D + 'SQLDEV.TMP'));
+  End;
+  TunDirOk := Ok;
+End;
+
+{ comme le Client SSH et FTP : C:\RESEAU\, ou D:\RESEAU\ quand C: est le CD }
+Function TunHostsFile : String;
+Begin
+  TunHostsFile := 'C:\RESEAU\knownhosts.txt';
+  If Not TunDirOk('C:\RESEAU\') Then
+    If TunDirOk('D:\RESEAU\') Then TunHostsFile := 'D:\RESEAU\knownhosts.txt';
+End;
+
+{ lire le fichier des cles connues (lignes "hote:port SHA256:...") }
+Function TunHostsRead(Name : String; Var B : TBuf) : Boolean;
+Var H, R : LongInt;
+Begin
+  TunHostsRead := False;
+  B.Len := 0;
+  If Not FOpenRead(Name, H) Then Exit;
+  Repeat
+    If Not BufGrow(B, 4096) Then Break;
+    R := FRead(H, @B.P^[B.Len], 4096);
+    If R > 0 Then B.Len := B.Len + R;
+  Until R <= 0;
+  Dummy := DosClose(H);
+  TunHostsRead := True;
+End;
+
+{ empreinte connue pour la cle "hote:port" ; Rest : les autres lignes }
+Function TunKnown(Name, Key : String; Var Rest : TBuf) : String;
+Var B : TBuf; I, St : LongInt; L, R : String;
+Begin
+  R := '';
+  BufInit(B);
+  Rest.Len := 0;
+  If TunHostsRead(Name, B) Then
+  Begin
+    St := 0;
+    For I := 0 To B.Len Do
+      If (I = B.Len) Or (B.P^[I] = 10) Then
+      Begin
+        L := '';
+        While (St < I) And (Length(L) < 255) Do
+        Begin
+          If B.P^[St] >= 32 Then L := L + Chr(B.P^[St]);
+          Inc(St);
+        End;
+        St := I + 1;
+        If Copy(L, 1, Length(Key) + 1) = Key + ' ' Then R := Copy(L, Length(Key) + 2, 255)
+        Else If L <> '' Then BufAdd(Rest, L + #13#10);
+      End;
+  End;
+  BufFree(B);
+  TunKnown := R;
+End;
+
+{ la cle d'hote est-elle acceptee ? (question si inconnue ou changee) }
+Function TunHostOk(Host : String; Port : LongInt) : Boolean;
+Var Name, Key, Old, S, S2 : String; Rest : TBuf; R, H : LongInt;
+Begin
+  TunHostOk := False;
+  Name := TunHostsFile;
+  Key := Host + ':' + IStr(Port);
+  BufInit(Rest);
+  Old := TunKnown(Name, Key, Rest);
+  If Old = KxFp Then
+  Begin
+    BufFree(Rest);
+    TunHostOk := True;
+    Exit;
+  End;
+  If Old <> '' Then
+    S := 'ATTENTION : la cl'#130' d''h'#147'te du serveur SSH ' + Key + ' a chang'#130' depuis la derni'#138're connexion. ' +
+         'Il peut s''agir d''une attaque.'
+  Else
+    S := 'La cl'#130' d''h'#147'te du serveur SSH ' + Key + ' est inconnue.';
+  S2 := #10#10'Type : ' + KxAlg + #10'Empreinte : ' + KxFp + #10#10'Faire confiance '#133' cet h'#147'te ?'#10 +
+        'Oui : toujours ; Non : cette fois seulement ; Annuler : ne pas se connecter.';
+  If Length(S) + Length(S2) > 255 Then S := Copy(S, 1, 255 - Length(S2));
+  TunAskMs := PTicks;
+  R := WinMessageBox(HWND_DESKTOP, TunOwner, Z(S + S2), Z2('SQL Developer - tunnel SSH'), 0,
+                     MB_YESNOCANCEL Or MB_WARNING Or MB_MOVEABLE);
+  TunAskMs := PTicks - TunAskMs;
+  If R = MBID_YES Then
+  Begin
+    BufAdd(Rest, Key + ' ' + KxFp + #13#10);
+    If FOpenWrite(Name, H) Then
+    Begin
+      Dummy := FWrite(H, Rest.P, Rest.Len);
+      Dummy := DosClose(H);
+    End;
+  End;
+  BufFree(Rest);
+  If (R = MBID_YES) Or (R = MBID_NO) Then TunHostOk := True
+  Else TunErr := 'cl'#130' d''h'#147'te du serveur SSH refus'#130'e';
+End;
+
+{ ---- ouverture : socket, version, cles, authentification, canal ---- }
+
+Function TunOpen(K : LongInt; SHostS : String; SPort : LongInt; SUserS, SPassS, SKeyF, DHost : String;
+                 DPort : LongInt; Var Err : String) : Boolean;
+Var Ip, S : LongInt; Ok : Boolean;
+Begin
+  TunOpen := False;
+  TunErr := '';
+  If SPort <= 0 Then SPort := 22;
+  If Trim(DHost) = '' Then DHost := '127.0.0.1';
+  Ip := PResolve(SHostS);
+  If Ip = 0 Then
+  Begin
+    Err := 'serveur SSH inconnu : ' + SHostS;
+    Exit;
+  End;
+  S := PConnect(Ip, SPort);
+  If S < 0 Then
+  Begin
+    Err := 'connexion refus'#130'e par le serveur SSH ' + SHostS + ':' + IStr(SPort) +
+           ' (le serveur SSH est-il d'#130'marr'#130' ?)';
+    Exit;
+  End;
+  DbC[K].Sock := S;
+  FillChar(Tun[K], SizeOf(TTun), 0);
+  BufInit(Tun[K].Raw);
+  Tun[K].Act := True; Tun[K].Chan := -1;
+  TunBusy := True;
+  TunAskMs := 0;
+  Ok := TunVersion(K);
+  If Ok Then Ok := TunKex(K);
+  If Ok Then Ok := TunHostOk(SHostS, SPort);
+  If Ok Then Ok := TunNewKeys(K);
+  If Ok Then Ok := TunAuth(K, SUserS, SPassS, SKeyF);
+  If Ok Then Ok := TunChannel(K, DHost, DPort);
+  TunBusy := False;
+  If Not Ok Then
+  Begin
+    Err := 'tunnel SSH (' + SUserS + '@' + SHostS + ') : ' + TunErr;
+    { OpenSSH coupe une connexion non authentifiee apres 2 minutes (LoginGraceTime) }
+    If TunAskMs > 90000 Then
+      Err := Err + ' (la question sur la cl'#130' d''h'#147'te est rest'#130'e ouverte ' + IStr(TunAskMs Div 1000) +
+             ' s : le serveur SSH abandonne une connexion non authentifi'#130'e apr'#138's 2 minutes ; recommencez)';
+    TunClose(K);
+    PSockClose(S);
+    DbC[K].Sock := -1;
+    Exit;
+  End;
+  TunOpen := True;
+End;
+
 { envoyer tout (petits messages : quelques essais) }
 Function DbSend(K : LongInt; P : PBytes; N : LongInt) : Boolean;
 Var R, Done, T : LongInt;
 Begin
   DbSend := False;
+  If Tun[K].Act Then
+  Begin
+    DbSend := TunWrite(K, TlPtr(P), N);
+    Exit;
+  End;
   Done := 0; T := PTicks;
   While Done < N Do
   Begin
@@ -1172,6 +4076,11 @@ Function DbFill(K : LongInt) : Boolean;
 Var R : LongInt;
 Begin
   DbFill := True;
+  If Tun[K].Act Then
+  Begin
+    DbFill := TunPump(K);
+    Exit;
+  End;
   Repeat
     If Not BufGrow(DbC[K].Rx, 16384) Then
     Begin
@@ -1219,14 +4128,14 @@ Begin
       If Kind = dbPg Then
       Begin
         Q[0] := Ord('X'); Q[1] := 0; Q[2] := 0; Q[3] := 0; Q[4] := 4;
-        Dummy := PSend(Sock, @Q, 5);
       End
       Else
       Begin
         Q[0] := 1; Q[1] := 0; Q[2] := 0; Q[3] := 0; Q[4] := 1;
-        Dummy := PSend(Sock, @Q, 5);
       End;
+      If Tun[K].Act Then Dummy := Ord(TunWrite(K, TlPtr(@Q), 5)) Else Dummy := PSend(Sock, @Q, 5);
     End;
+    TunClose(K);
     If Sock >= 0 Then PSockClose(Sock);
     Sock := -1; St := dsClosed; Used := False; Owned := False;
     BufFree(Rx);
@@ -2002,7 +4911,7 @@ Var K : LongInt;
 Begin
   For K := 0 To MaxDbConn - 1 Do
   Begin
-    DbC[K].Used := False; DbC[K].Sock := -1;
+    DbC[K].Used := False; DbC[K].Sock := -1; Tun[K].Act := False;
   End;
   For K := 0 To MaxRs - 1 Do Rss[K].Used := False;
   DbPend := -1; DbWaitSock := -1; VmWait := False;
@@ -4805,6 +7714,13 @@ Var
   SUsed, SSavePw : Array[0..MaxSrv - 1] Of Boolean;
   SKind, SPortN : Array[0..MaxSrv - 1] Of LongInt;
   SName, SHost, SUser, SPass, SDb, SPath : Array[0..MaxSrv - 1] Of String;
+  { tunnel SSH : serveur SSH, port, utilisateur et mot de passe }
+  STun : Array[0..MaxSrv - 1] Of Boolean;
+  STPort : Array[0..MaxSrv - 1] Of LongInt;
+  STHost, STUser, STPass : Array[0..MaxSrv - 1] Of String;
+  { authentification SSH par cle privee : case et fichier de la cle }
+  SKeyOn : Array[0..MaxSrv - 1] Of Boolean;
+  SKeyF : Array[0..MaxSrv - 1] Of String;
   { connexion DbC[K] : serveur et base }
   CSrv : Array[0..MaxDbConn - 1] Of LongInt;
   CDb : Array[0..MaxDbConn - 1] Of String[63];
@@ -4903,7 +7819,12 @@ Begin
   If SName[S] <> '' Then SrvLabel := SName[S]
   Else
     Case SKind[S] Of
-      skPg, skMy : SrvLabel := SHost[S] + ':' + IStr(SPortN[S]) + ' (' + SrvKindName(SKind[S]) + ' - ' + SUser[S] + ')';
+      skPg, skMy :
+        Begin
+          SrvLabel := SHost[S] + ':' + IStr(SPortN[S]) + ' (' + SrvKindName(SKind[S]) + ' - ' + SUser[S] + ')';
+          If STun[S] Then SrvLabel := SHost[S] + ':' + IStr(SPortN[S]) + ' par SSH ' + STHost[S] + ' (' +
+                                      SrvKindName(SKind[S]) + ' - ' + SUser[S] + ')';
+        End;
       skMdf : SrvLabel := '(localdb) ' + NameOf(SPath[S]);
       skDir : SrvLabel := 'Fichiers - ' + SPath[S];
     Else
@@ -4922,6 +7843,8 @@ Begin
   SUsed[S] := True; SSavePw[S] := False;
   SKind[S] := Kind; SPortN[S] := 0;
   SName[S] := ''; SHost[S] := ''; SUser[S] := ''; SPass[S] := ''; SDb[S] := ''; SPath[S] := '';
+  STun[S] := False; STPort[S] := 22; STHost[S] := ''; STUser[S] := ''; STPass[S] := '';
+  SKeyOn[S] := False; SKeyF[S] := '';
 End;
 
 { base de donnees par defaut d'un serveur }
@@ -4969,9 +7892,12 @@ Begin
     End;
 End;
 
+{ mot de passe SSH demande a la connexion quand il n'est pas memorise }
+Function TunAskPass(S : LongInt) : Boolean; Forward;
+
 { ouvrir (debut de la poignee de main) ; -1 : erreur dans Err }
 Function ConnOpen(S : LongInt; Db : String; Var Err : String) : LongInt;
-Var K, T, Ip, Old : LongInt;
+Var K, T, Ip, Old : LongInt; KF : String;
 Begin
   ConnOpen := -1;
   K := -1;
@@ -5004,18 +7930,34 @@ Begin
   End;
   DbC[K].Db := Db;
   CSrv[K] := S; CDb[K] := Db;
-  Ip := PResolve(SHost[S]);
-  If Ip = 0 Then
+  Tun[K].Act := False;
+  If STun[S] Then
   Begin
-    Err := 'h'#147'te inconnu : ' + SHost[S];
-    Exit;
-  End;
-  DbC[K].Sock := PConnect(Ip, SPortN[S]);
-  If DbC[K].Sock < 0 Then
+    { tunnel SSH : la base est jointe par le serveur SSH (direct-tcpip) }
+    If (STPass[S] = '') And Not (SKeyOn[S] And (SKeyF[S] <> '')) Then
+      If Not TunAskPass(S) Then
+      Begin
+        Err := 'connexion annul'#130'e (mot de passe SSH non donn'#130').';
+        Exit;
+      End;
+    If SKeyOn[S] Then KF := SKeyF[S] Else KF := '';
+    If Not TunOpen(K, STHost[S], STPort[S], STUser[S], STPass[S], KF, SHost[S], SPortN[S], Err) Then Exit;
+  End
+  Else
   Begin
-    Err := 'connexion refus'#130'e par ' + SHost[S] + ':' + IStr(SPortN[S]) + ' (le serveur ' + SrvKindName(SKind[S]) +
-           ' est-il d'#130'marr'#130' et accepte-t-il les connexions TCP ?)';
-    Exit;
+    Ip := PResolve(SHost[S]);
+    If Ip = 0 Then
+    Begin
+      Err := 'h'#147'te inconnu : ' + SHost[S];
+      Exit;
+    End;
+    DbC[K].Sock := PConnect(Ip, SPortN[S]);
+    If DbC[K].Sock < 0 Then
+    Begin
+      Err := 'connexion refus'#130'e par ' + SHost[S] + ':' + IStr(SPortN[S]) + ' (le serveur ' + SrvKindName(SKind[S]) +
+             ' est-il d'#130'marr'#130' et accepte-t-il les connexions TCP ?)';
+      Exit;
+    End;
   End;
   DbC[K].Used := True; DbC[K].Owned := True;
   DbC[K].St := dsHandshake;
@@ -9658,7 +12600,7 @@ Const
   WM_USER = $1000;
   dNone = 0; dText = 1; dSplitV = 2; dSplitH = 3; dVThumb = 4; dHThumb = 5; dToolbar = 6; dGVThumb = 7;
   dColRs = 8; dGrid = 9;
-  MaxDlg = 6;
+  MaxDlg = 12;
 
 Var
   DgFrame, DgClient, DgN, DgW, DgH, DgChkH : LongInt;
@@ -9667,6 +12609,20 @@ Var
   DgPw : Array[0..MaxDlg - 1] Of Boolean;
   DgEf : Array[0..MaxDlg - 1] Of LongInt;
   DgChkS : String;
+  { case a cocher du tunnel SSH, avant le champ DgTunAt }
+  DgTunS : String;
+  DgTun : Boolean;
+  DgTunAt, DgTunH, DgRows : LongInt;
+  DgRow : Array[0..MaxDlg - 1] Of LongInt;      { rangee de chaque champ }
+  DgTab : Array[0..MaxDlg + 4] Of LongInt;      { ordre de la touche Tab }
+  DgTabN : LongInt;
+  { seconde case du milieu (cle privee SSH), avant le champ DgKeyAt }
+  DgKeyS : String;
+  DgKey : Boolean;
+  DgKeyAt, DgKeyH : LongInt;
+  { bouton [...] (choix d'un fichier) a droite du champ DgBrAt }
+  DgBrAt, DgBrH, DgRH : LongInt;
+  DgBrTitle : String;
   NewCount : LongInt;
   Drag, DragOff, DragCol, LastMx, LastMy : LongInt;
   CtxMenu, CtxN, CtxNode : LongInt;
@@ -9711,8 +12667,341 @@ Begin
   Ask3 := WinMessageBox(HWND_DESKTOP, Frame, Z(S), Z2('SQL Developer'), 0, MB_YESNOCANCEL Or MB_QUERY Or MB_MOVEABLE);
 End;
 
+{ ---- boite de choix d'un fichier (cle privee du tunnel SSH) ----
+  WinFileDlg de PMCTLS ne rend que DID_CANCEL dans OS2-Zero : comme
+  SSHCLI, la boite est faite de controles PM : un champ (nom du fichier),
+  le dossier courant, une liste (dossiers [..], fichiers, lecteurs [-C-]),
+  une case "seulement les cles" (*.pem, *.key, id_*), Ouvrir et Annuler.
+  Un clic dans la liste met le nom dans le champ, un double clic (ou
+  Entree) entre dans le dossier ou choisit le fichier ; un masque tape
+  dans le champ (*.pem) filtre la liste. }
+
+Const
+  WC_LISTBOX = $FFFF0007; WM_CONTROL = $0030;
+  LM_INSERTITEM = $0161; LM_QUERYSELECTION = $0165; LM_DELETEALL = $016E;
+  LN_SELECT = 1; LN_ENTER = 5;
+  FbW = 440; FbH = 330;
+
+Var
+  FbFrame, FbClient, FbName, FbList, FbChkH : LongInt;
+  FbDone, FbOk, FbKeys : Boolean;
+  FbDir, FbMask, FbRes, FbTitle : String;
+  FbN : LongInt;
+  FbItem : Array[0..399] Of String[80];
+  FbBuf : Array[0..4095] Of Byte;
+
+{ nom N conforme au masque M (* et ?) }
+Function FbMatch(N, M : String) : Boolean;
+Var I, J, SI, SJ : LongInt;
+Begin
+  N := UpStr(N); M := UpStr(M);
+  I := 1; J := 1; SI := 0; SJ := 0;
+  While I <= Length(N) Do
+  Begin
+    If (J <= Length(M)) And ((M[J] = '?') Or (M[J] = N[I])) Then
+    Begin
+      Inc(I); Inc(J);
+    End
+    Else If (J <= Length(M)) And (M[J] = '*') Then
+    Begin
+      SJ := J; SI := I; Inc(J);
+    End
+    Else If SJ > 0 Then
+    Begin
+      J := SJ + 1; Inc(SI); I := SI;
+    End
+    Else
+    Begin
+      FbMatch := False;
+      Exit;
+    End;
+  End;
+  While (J <= Length(M)) And (M[J] = '*') Do Inc(J);
+  FbMatch := J > Length(M);
+End;
+
+{ fichier montre dans la liste ? }
+Function FbShow(N : String) : Boolean;
+Var U : String;
+Begin
+  If FbKeys Then
+  Begin
+    U := UpStr(N);
+    FbShow := (FbMatch(U, '*.PEM') Or FbMatch(U, '*.KEY') Or FbMatch(U, 'ID_*') Or FbMatch(U, '*.PRV'))
+              And Not FbMatch(U, '*.PUB');
+  End
+  Else FbShow := (FbMask = '*.*') Or (FbMask = '*') Or FbMatch(N, FbMask);
+End;
+
+Procedure FbAdd(S : String);
+Begin
+  If FbN > 399 Then Exit;
+  FbItem[FbN] := S;
+  Inc(FbN);
+  Dummy := WinSendMsg(FbList, LM_INSERTITEM, -1, Z(S));
+End;
+
+{ dossiers, fichiers puis lecteurs }
+Procedure FbFill;
+Var H, N, Rc, Off, A, K, Pass, Dsk, Map : LongInt; S : String;
+Begin
+  Dummy := WinSendMsg(FbList, LM_DELETEALL, 0, 0);
+  FbN := 0;
+  If Length(FbDir) > 3 Then FbAdd('[..]');
+  For Pass := 1 To 2 Do
+  Begin
+    H := -1; N := 1;
+    Rc := DosFindFirst(Z(FbDir + '*.*'), LongInt(@H), $37, LongInt(@FbBuf), SizeOf(FbBuf), LongInt(@N), 1);
+    While (Rc = 0) And (N > 0) Do
+    Begin
+      Off := 0;
+      While N > 0 Do
+      Begin
+        A := FbBuf[Off + 24];
+        S := '';
+        For K := 0 To FbBuf[Off + 28] - 1 Do
+          If K < 78 Then S := S + Chr(FbBuf[Off + 29 + K]);
+        If (S <> '.') And (S <> '..') Then
+        Begin
+          If Pass = 1 Then
+          Begin
+            If (A And $10) <> 0 Then FbAdd('[' + S + ']');
+          End
+          Else If ((A And $10) = 0) And FbShow(S) Then FbAdd(S);
+        End;
+        Dec(N);
+        K := FbBuf[Off] Or (FbBuf[Off + 1] Shl 8);
+        If K = 0 Then N := 0 Else Off := Off + K;
+      End;
+      N := 1;
+      Rc := DosFindNext(H, LongInt(@FbBuf), SizeOf(FbBuf), LongInt(@N));
+    End;
+    If H <> -1 Then Dummy := DosFindClose(H);
+  End;
+  Dsk := 0; Map := 0;
+  If DosQueryCurrentDisk(LongInt(@Dsk), LongInt(@Map)) = 0 Then
+    For K := 0 To 25 Do
+      If (Map Shr K) And 1 <> 0 Then FbAdd('[-' + Chr(65 + K) + '-]');
+  If FbClient <> 0 Then Dummy := WinInvalidateRect(FbClient, 0, 0);
+End;
+
+Procedure FbEnter(D : String);
+Var K : LongInt;
+Begin
+  If D = '..' Then
+  Begin
+    K := Length(FbDir) - 1;
+    While (K > 0) And (FbDir[K] <> '\') Do Dec(K);
+    If K > 0 Then FbDir := Copy(FbDir, 1, K);
+  End
+  Else FbDir := FbDir + D + '\';
+  FbFill;
+End;
+
+{ choix du nom S (champ ou liste) : True si la boite est finie }
+Function FbChoose(S : String) : Boolean;
+Var H, N, A : LongInt;
+Begin
+  FbChoose := False;
+  S := Trim(S);
+  If S = '' Then Exit;
+  If (Length(S) = 5) And (Copy(S, 1, 2) = '[-') And (Copy(S, 4, 2) = '-]') Then
+  Begin
+    FbDir := S[3] + ':\'; FbFill;
+    Exit;
+  End;
+  If (S[1] = '[') And (S[Length(S)] = ']') Then
+  Begin
+    FbEnter(Copy(S, 2, Length(S) - 2));
+    Exit;
+  End;
+  If (Pos('*', S) > 0) Or (Pos('?', S) > 0) Then
+  Begin
+    FbMask := S; FbKeys := False;
+    If FbChkH <> 0 Then Dummy := WinSendMsg(FbChkH, BM_SETCHECK, 0, 0);
+    FbFill;
+    Exit;
+  End;
+  If (Length(S) = 2) And (S[2] = ':') Then S := S + '\';
+  If (Pos(':', S) = 0) And (S[1] <> '\') Then S := FbDir + S
+  Else If S[1] = '\' Then S := Copy(FbDir, 1, 2) + S;
+  If S[Length(S)] = '\' Then
+  Begin
+    FbDir := S; FbFill;
+    Exit;
+  End;
+  { dossier existant : on y entre }
+  H := -1; N := 1;
+  If DosFindFirst(Z(S), LongInt(@H), $37, LongInt(@FbBuf), SizeOf(FbBuf), LongInt(@N), 1) = 0 Then
+  Begin
+    A := FbBuf[24];
+    Dummy := DosFindClose(H);
+    If (A And $10) <> 0 Then
+    Begin
+      FbDir := S + '\'; FbFill;
+      Exit;
+    End;
+  End;
+  FbRes := S;
+  FbChoose := True;
+End;
+
+Function FbProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
+Var P, Fl, Vk, I, K : LongInt; Rc, Tr : Array[0..3] Of LongInt;
+Begin
+  FbProc := 0;
+  Case Msg_ Of
+    WM_PAINT :
+      Begin
+        P := WinBeginPaint(H, 0, 0);
+        Dummy := WinQueryWindowRect(H, LongInt(@Rc));
+        Dummy := WinFillRect(P, LongInt(@Rc), cSilver);
+        PutZ('Nom du fichier :');
+        Tr[0] := 10; Tr[1] := FbH - 26; Tr[2] := FbW - 10; Tr[3] := Tr[1] + 18;
+        Dummy := WinDrawText(P, -1, LongInt(@TxtBuf), LongInt(@Tr), cBlack, cSilver, 0);
+        If FbKeys Then PutZ('Dossier : ' + FbDir + ' (cl'#130's)') Else PutZ('Dossier : ' + FbDir + FbMask);
+        Tr[0] := 10; Tr[1] := FbH - 76; Tr[2] := FbW - 10; Tr[3] := Tr[1] + 18;
+        Dummy := WinDrawText(P, -1, LongInt(@TxtBuf), LongInt(@Tr), cBlack, cSilver, 0);
+        Dummy := WinEndPaint(P);
+      End;
+    WM_CONTROL :
+      Begin
+        K := Hi16(Mp1);
+        If Lo16(Mp1) = 102 Then
+        Begin
+          I := WinSendMsg(FbList, LM_QUERYSELECTION, -1, 0);
+          If (I >= 0) And (I < FbN) Then
+          Begin
+            If K = LN_ENTER Then
+            Begin
+              If FbChoose(FbItem[I]) Then
+              Begin
+                FbOk := True; FbDone := True;
+              End;
+            End
+            Else If (K = LN_SELECT) And (FbItem[I][1] <> '[') Then
+              Dummy := WinSetWindowText(FbName, Z(FbItem[I]));
+          End;
+        End
+        Else If Lo16(Mp1) = 103 Then
+        Begin
+          FbKeys := WinSendMsg(FbChkH, BM_QUERYCHECK, 0, 0) = 1;
+          If FbKeys Then FbMask := '*.*';
+          FbFill;
+        End;
+      End;
+    WM_COMMAND :
+      Begin
+        If Lo16(Mp1) = 1 Then
+        Begin
+          { Ouvrir : le nom du champ, sinon l'element choisi de la liste }
+          If Trim(WinText(FbName)) <> '' Then
+          Begin
+            If FbChoose(WinText(FbName)) Then
+            Begin
+              FbOk := True; FbDone := True;
+            End
+            Else Dummy := WinSetWindowText(FbName, Z(''));
+          End
+          Else
+          Begin
+            I := WinSendMsg(FbList, LM_QUERYSELECTION, -1, 0);
+            If (I >= 0) And (I < FbN) Then
+              If FbChoose(FbItem[I]) Then
+              Begin
+                FbOk := True; FbDone := True;
+              End;
+          End;
+        End
+        Else FbDone := True;
+      End;
+    WM_CHAR :
+      Begin
+        Fl := Lo16(Mp1); Vk := Hi16(Mp2);
+        If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
+          Dummy := WinPostMsg(H, WM_COMMAND, 1, 0)
+        Else If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And (Vk = VK_ESC) Then FbDone := True
+        Else If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_TAB) Or (Vk = VK_BACKTAB)) Then
+        Begin
+          P := WinQueryFocus(HWND_DESKTOP);
+          If P = FbName Then Dummy := WinSetFocus(HWND_DESKTOP, FbList)
+          Else If P = FbList Then Dummy := WinSetFocus(HWND_DESKTOP, FbChkH)
+          Else Dummy := WinSetFocus(HWND_DESKTOP, FbName);
+        End
+        Else FbProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+      End;
+    WM_CLOSE : FbDone := True;
+  Else
+    FbProc := WinDefWindowProc(H, Msg_, Mp1, Mp2);
+  End;
+End;
+
+{ boite Ouvrir : Path (nom propose) recoit le nom complet choisi ;
+  Owner : fenetre desactivee pendant la boite }
+Function FileBox(Title : String; Owner : LongInt; Var Path : String) : Boolean;
+Var Fl, I, Fw, Fh, Sw, Sh, C : LongInt; S : String; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt;
+Begin
+  FileBox := False;
+  Path := Trim(Path);
+  I := Length(Path);
+  While (I > 0) And (Path[I] <> '\') Do Dec(I);
+  FbDir := Copy(Path, 1, I);
+  If (Length(FbDir) < 3) Or (FbDir[2] <> ':') Then FbDir := 'C:\';
+  S := Copy(Path, I + 1, 255);
+  FbMask := '*.*';
+  FbKeys := True;
+  Dummy := WinRegisterClass(Hab, Z('SQLDEVFDLG'), LongInt(@FbProc), 0, 0);
+  Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
+  FbClient := 0;
+  FbFrame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('SQLDEVFDLG'), Z2(Title), 0, 0, 0, LongInt(@FbClient));
+  If FbFrame = 0 Then Exit;
+  FbName := WinCreateWindow(FbClient, WC_ENTRYFIELD, Z(S), WS_VISIBLE Or WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN,
+                            10, FbH - 50, FbW - 20, 20, FbClient, HWND_TOP, 101, 0, 0);
+  Dummy := WinSendMsg(FbName, EM_SETTEXTLIMIT, 250, 0);
+  FbList := WinCreateWindow(FbClient, WC_LISTBOX, Z(''), WS_VISIBLE Or WS_TABSTOP, 10, 76, FbW - 20, FbH - 160,
+                            FbClient, HWND_TOP, 102, 0, 0);
+  FbChkH := WinCreateWindow(FbClient, WC_BUTTON, Z('Seulement les cl'#130's (*.pem, *.key, id_*)'),
+                            WS_VISIBLE Or WS_TABSTOP Or BS_AUTOCHECKBOX, 10, 46, FbW - 20, 20, FbClient, HWND_TOP, 103, 0, 0);
+  C := cSilver;
+  Dummy := WinSetPresParam(FbChkH, 4, 4, LongInt(@C));
+  Dummy := WinSendMsg(FbChkH, BM_SETCHECK, 1, 0);
+  Dummy := WinCreateWindow(FbClient, WC_BUTTON, Z('Ouvrir'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+                           FbW - 200, 10, 90, 26, FbClient, HWND_TOP, 1, 0, 0);
+  Dummy := WinCreateWindow(FbClient, WC_BUTTON, Z('Annuler'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                           FbW - 102, 10, 90, 26, FbClient, HWND_TOP, 2, 0, 0);
+  FbFill;
+  Rc[0] := 0; Rc[1] := 0; Rc[2] := FbW; Rc[3] := FbH;
+  Dummy := WinCalcFrameRect(FbFrame, LongInt(@Rc), 0);
+  Fw := Rc[2] - Rc[0]; Fh := Rc[3] - Rc[1];
+  Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
+  Dummy := WinSetWindowPos(FbFrame, HWND_TOP, MaxI(0, (Sw - Fw) Div 2), MaxI(0, (Sh - Fh) Div 2), Fw, Fh,
+                           SWP_SIZE Or SWP_MOVE Or SWP_ZORDER Or SWP_SHOW Or SWP_ACTIVATE);
+  Dummy := WinSetActiveWindow(HWND_DESKTOP, FbFrame);
+  Dummy := WinSetFocus(HWND_DESKTOP, FbList);
+  If Owner <> 0 Then Dummy := WinEnableWindow(Owner, 0);
+  FbDone := False; FbOk := False; FbRes := '';
+  While Not FbDone Do
+  Begin
+    If WinGetMsg(Hab, LongInt(@Q), 0, 0, 0) = 0 Then
+    Begin
+      FbDone := True; DgDone := True;
+      Dummy := WinPostMsg(Client, WM_CLOSE, 0, 0);
+    End
+    Else Dummy := WinDispatchMsg(Hab, LongInt(@Q));
+  End;
+  If Owner <> 0 Then Dummy := WinEnableWindow(Owner, 1);
+  Dummy := WinDestroyWindow(FbFrame);
+  FbFrame := 0; FbClient := 0;
+  If Owner <> 0 Then Dummy := WinSetActiveWindow(HWND_DESKTOP, Owner);
+  If FbOk And (FbRes <> '') Then
+  Begin
+    Path := FbRes;
+    FileBox := True;
+  End;
+End;
+
 Function DlgProc(H, Msg_, Mp1, Mp2 : LongInt) : LongInt;
-Var P, Fl, Vk, K, X, Y : LongInt; Rc, Tr : Array[0..3] Of LongInt;
+Var P, Fl, Vk, K, X, Y : LongInt; Rc, Tr : Array[0..3] Of LongInt; T : String;
 Begin
   DlgProc := 0;
   Case Msg_ Of
@@ -9724,17 +13013,31 @@ Begin
         For K := 0 To DgN - 1 Do
         Begin
           PutZ(DgLab[K]);
-          Tr[0] := 12; Tr[1] := DgH - 34 - K * 30; Tr[2] := 196; Tr[3] := Tr[1] + 18;
+          Tr[0] := 12; Tr[1] := DgH - 34 - DgRow[K] * DgRH; Tr[2] := 196; Tr[3] := Tr[1] + 18;
           Dummy := WinDrawText(P, -1, LongInt(@TxtBuf), LongInt(@Tr), cBlack, cSilver, 0);
         End;
         Dummy := WinEndPaint(P);
       End;
     WM_COMMAND :
       Begin
+        If (Lo16(Mp1) = 7) And (DgBrAt >= 0) Then
+        Begin
+          { bouton [...] : boite de choix du fichier }
+          T := WinText(DgEf[DgBrAt]);
+          If FileBox(DgBrTitle, DgFrame, T) Then
+          Begin
+            Dummy := WinSetWindowText(DgEf[DgBrAt], Z(T));
+            If DgKeyH <> 0 Then Dummy := WinSendMsg(DgKeyH, BM_SETCHECK, 1, 0);
+          End;
+          Dummy := WinSetFocus(HWND_DESKTOP, DgEf[DgBrAt]);
+          Exit;
+        End;
         If Lo16(Mp1) = 1 Then
         Begin
           For K := 0 To DgN - 1 Do DgV[K] := WinText(DgEf[K]);
           If DgChkH <> 0 Then DgChk := WinSendMsg(DgChkH, BM_QUERYCHECK, 0, 0) = 1;
+          If DgTunH <> 0 Then DgTun := WinSendMsg(DgTunH, BM_QUERYCHECK, 0, 0) = 1;
+          If DgKeyH <> 0 Then DgKey := WinSendMsg(DgKeyH, BM_QUERYCHECK, 0, 0) = 1;
           DgOk := True;
         End;
         DgDone := True;
@@ -9743,7 +13046,7 @@ Begin
       Begin
         X := S16(Mp1); Y := S16(Mp1 Shr 16);
         For K := 0 To DgN - 1 Do
-          If (X >= 200) And (X < DgW - 14) And (Y >= DgH - 36 - K * 30) And (Y < DgH - 16 - K * 30) Then
+          If (X >= 200) And (X < DgW - 14) And (Y >= DgH - 36 - DgRow[K] * DgRH) And (Y < DgH - 16 - DgRow[K] * DgRH) Then
             Dummy := WinSetFocus(HWND_DESKTOP, DgEf[K]);
         DlgProc := 1;
       End;
@@ -9755,13 +13058,11 @@ Begin
         Begin
           P := WinQueryFocus(HWND_DESKTOP);
           X := -1;
-          For K := 0 To DgN - 1 Do If DgEf[K] = P Then X := K;
-          If (DgChkH <> 0) And (DgChkH = P) Then X := DgN;
+          For K := 0 To DgTabN - 1 Do If DgTab[K] = P Then X := K;
           If (Vk = VK_BACKTAB) Or (Vk = VK_UP) Or ((Fl And KC_SHIFT) <> 0) Then Dec(X) Else Inc(X);
-          If X < 0 Then X := DgN;
-          If (X > DgN) Or ((X = DgN) And (DgChkH = 0)) Then X := 0;
-          If X = DgN Then Dummy := WinSetFocus(HWND_DESKTOP, DgChkH)
-          Else If DgN > 0 Then Dummy := WinSetFocus(HWND_DESKTOP, DgEf[X]);
+          If X < 0 Then X := DgTabN - 1;
+          If X >= DgTabN Then X := 0;
+          If DgTabN > 0 Then Dummy := WinSetFocus(HWND_DESKTOP, DgTab[X]);
         End
         Else If ((Fl And KC_KEYUP) = 0) And ((Fl And KC_VIRTUALKEY) <> 0) And ((Vk = VK_ENTER) Or (Vk = VK_NEWLINE)) Then
           Dummy := WinPostMsg(H, WM_COMMAND, 1, 0)
@@ -9778,6 +13079,9 @@ Procedure DlgReset;
 Var K : LongInt;
 Begin
   DgN := 0; DgChkS := ''; DgChk := False;
+  DgTunS := ''; DgTun := False; DgTunAt := 0; DgTunH := 0; DgTabN := 0;
+  DgKeyS := ''; DgKey := False; DgKeyAt := 0; DgKeyH := 0;
+  DgBrAt := -1; DgBrH := 0; DgBrTitle := ''; DgRH := 30;
   For K := 0 To MaxDlg - 1 Do
   Begin
     DgLab[K] := ''; DgV[K] := ''; DgPw[K] := False;
@@ -9798,11 +13102,43 @@ Begin
 End;
 
 Function InputBox(Title, OkS : String) : Boolean;
-Var Fl, K, Fw, Fh, Sw, Sh, C, St : LongInt; Rc : Array[0..3] Of LongInt; Q : Array[0..7] Of LongInt;
+Var Fl, K, Fw, Fh, Sw, Sh, C, St, R, TunRow, KeyRow, Ew : LongInt; Rc : Array[0..3] Of LongInt;
+    Q : Array[0..7] Of LongInt;
 Begin
   InputBox := False;
   DgW := 560;
-  DgH := 60 + DgN * 30;
+  { rangees : les champs, la case du tunnel SSH avant le champ DgTunAt et
+    celle de la cle privee avant le champ DgKeyAt }
+  R := 0; TunRow := -1; KeyRow := -1;
+  For K := 0 To DgN - 1 Do
+  Begin
+    If (DgTunS <> '') And (K = DgTunAt) Then
+    Begin
+      TunRow := R;
+      Inc(R);
+    End;
+    If (DgKeyS <> '') And (K = DgKeyAt) Then
+    Begin
+      KeyRow := R;
+      Inc(R);
+    End;
+    DgRow[K] := R;
+    Inc(R);
+  End;
+  If (DgTunS <> '') And (TunRow < 0) Then
+  Begin
+    TunRow := R;
+    Inc(R);
+  End;
+  If (DgKeyS <> '') And (KeyRow < 0) Then
+  Begin
+    KeyRow := R;
+    Inc(R);
+  End;
+  DgRows := R;
+  { rangees plus serrees quand la boite est haute (640 x 480) }
+  If DgRows > 11 Then DgRH := 26 Else DgRH := 30;
+  DgH := 60 + DgRows * DgRH;
   If DgChkS <> '' Then Inc(DgH, 28);
   Dummy := WinRegisterClass(Hab, Z('SQLDEVDLG'), LongInt(@DlgProc), 0, 0);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
@@ -9813,18 +13149,79 @@ Begin
   Begin
     St := WS_VISIBLE Or WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN;
     If DgPw[K] Then St := St Or ES_UNREADABLE;
-    DgEf[K] := WinCreateWindow(DgClient, WC_ENTRYFIELD, Z(DgV[K]), St, 200, DgH - 36 - K * 30, DgW - 214, 20, DgClient,
-                               HWND_TOP, 10 + K, 0, 0);
+    Ew := DgW - 214;
+    If K = DgBrAt Then Ew := Ew - 40;
+    DgEf[K] := WinCreateWindow(DgClient, WC_ENTRYFIELD, Z(DgV[K]), St, 200, DgH - 36 - DgRow[K] * DgRH, Ew, 20,
+                               DgClient, HWND_TOP, 10 + K, 0, 0);
     Dummy := WinSendMsg(DgEf[K], EM_SETTEXTLIMIT, 250, 0);
+  End;
+  DgBrH := 0;
+  If (DgBrAt >= 0) And (DgBrAt < DgN) Then
+    DgBrH := WinCreateWindow(DgClient, WC_BUTTON, Z('...'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+                             DgW - 48, DgH - 38 - DgRow[DgBrAt] * DgRH, 34, 24, DgClient, HWND_TOP, 7, 0, 0);
+  DgTunH := 0;
+  If DgTunS <> '' Then
+  Begin
+    DgTunH := WinCreateWindow(DgClient, WC_BUTTON, Z(DgTunS), WS_VISIBLE Or WS_TABSTOP Or BS_AUTOCHECKBOX, 12,
+                              DgH - 36 - TunRow * DgRH, DgW - 30, 20, DgClient, HWND_TOP, 8, 0, 0);
+    C := cSilver;
+    Dummy := WinSetPresParam(DgTunH, 4, 4, LongInt(@C));
+    If DgTun Then Dummy := WinSendMsg(DgTunH, BM_SETCHECK, 1, 0);
+  End;
+  DgKeyH := 0;
+  If DgKeyS <> '' Then
+  Begin
+    DgKeyH := WinCreateWindow(DgClient, WC_BUTTON, Z(DgKeyS), WS_VISIBLE Or WS_TABSTOP Or BS_AUTOCHECKBOX, 12,
+                              DgH - 36 - KeyRow * DgRH, DgW - 30, 20, DgClient, HWND_TOP, 6, 0, 0);
+    C := cSilver;
+    Dummy := WinSetPresParam(DgKeyH, 4, 4, LongInt(@C));
+    If DgKey Then Dummy := WinSendMsg(DgKeyH, BM_SETCHECK, 1, 0);
   End;
   DgChkH := 0;
   If DgChkS <> '' Then
   Begin
     DgChkH := WinCreateWindow(DgClient, WC_BUTTON, Z(DgChkS), WS_VISIBLE Or WS_TABSTOP Or BS_AUTOCHECKBOX, 12,
-                              DgH - 36 - DgN * 30, DgW - 30, 20, DgClient, HWND_TOP, 9, 0, 0);
+                              DgH - 36 - DgRows * DgRH, DgW - 30, 20, DgClient, HWND_TOP, 9, 0, 0);
     C := cSilver;
     Dummy := WinSetPresParam(DgChkH, 4, 4, LongInt(@C));
     If DgChk Then Dummy := WinSendMsg(DgChkH, BM_SETCHECK, 1, 0);
+  End;
+  { ordre de la touche Tab : de haut en bas }
+  DgTabN := 0;
+  For K := 0 To DgN - 1 Do
+  Begin
+    If (DgTunH <> 0) And (K = DgTunAt) Then
+    Begin
+      DgTab[DgTabN] := DgTunH;
+      Inc(DgTabN);
+    End;
+    If (DgKeyH <> 0) And (K = DgKeyAt) Then
+    Begin
+      DgTab[DgTabN] := DgKeyH;
+      Inc(DgTabN);
+    End;
+    DgTab[DgTabN] := DgEf[K];
+    Inc(DgTabN);
+    If (DgBrH <> 0) And (K = DgBrAt) Then
+    Begin
+      DgTab[DgTabN] := DgBrH;
+      Inc(DgTabN);
+    End;
+  End;
+  If (DgTunH <> 0) And (DgTunAt >= DgN) Then
+  Begin
+    DgTab[DgTabN] := DgTunH;
+    Inc(DgTabN);
+  End;
+  If (DgKeyH <> 0) And (DgKeyAt >= DgN) Then
+  Begin
+    DgTab[DgTabN] := DgKeyH;
+    Inc(DgTabN);
+  End;
+  If DgChkH <> 0 Then
+  Begin
+    DgTab[DgTabN] := DgChkH;
+    Inc(DgTabN);
   End;
   Dummy := WinCreateWindow(DgClient, WC_BUTTON, Z(OkS), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
                            DgW - 250, 10, 140, 26, DgClient, HWND_TOP, 1, 0, 0);
@@ -10200,6 +13597,8 @@ Procedure JobPump;
 Var S, K, R, Rs, Rows, T0 : LongInt; Err : String; U : TBuf;
 Begin
   If NJob = 0 Then Exit;
+  { poignee de main SSH en cours (question sur la cle d'hote, mot de passe) }
+  If TunBusy Then Exit;
   S := JSrv[0];
   If (S < 0) Or Not SUsed[S] Then
   Begin
@@ -10518,6 +13917,14 @@ Begin
       If SSavePw[S] Then BufAdd(B, 'MotDePasse=' + B64Str(SPass[S]) + #13#10);
       If SDb[S] <> '' Then BufAdd(B, 'Base=' + SDb[S] + #13#10);
       If SPath[S] <> '' Then BufAdd(B, 'Chemin=' + SPath[S] + #13#10);
+      If STun[S] Then
+      Begin
+        BufAdd(B, 'TunnelSSH=oui' + #13#10 + 'SSHHote=' + STHost[S] + #13#10 + 'SSHPort=' + IStr(STPort[S]) + #13#10);
+        If STUser[S] <> '' Then BufAdd(B, 'SSHUtilisateur=' + STUser[S] + #13#10);
+        If SSavePw[S] And (STPass[S] <> '') Then BufAdd(B, 'SSHMotDePasse=' + B64Str(STPass[S]) + #13#10);
+        If SKeyOn[S] Then BufAdd(B, 'SSHCle=oui' + #13#10);
+        If SKeyF[S] <> '' Then BufAdd(B, 'SSHFichierCle=' + SKeyF[S] + #13#10);
+      End;
     End;
   Dummy := Ord(WriteAll(IniName, B.P, B.Len));
   BufFree(B);
@@ -10564,7 +13971,14 @@ Begin
       SSavePw[S] := True;
     End
     Else If Key = 'BASE' Then SDb[S] := V
-    Else If Key = 'CHEMIN' Then SPath[S] := V;
+    Else If Key = 'CHEMIN' Then SPath[S] := V
+    Else If Key = 'TUNNELSSH' Then STun[S] := UpStr(V) = 'OUI'
+    Else If Key = 'SSHHOTE' Then STHost[S] := V
+    Else If Key = 'SSHPORT' Then STPort[S] := SVal(V)
+    Else If Key = 'SSHUTILISATEUR' Then STUser[S] := V
+    Else If Key = 'SSHMOTDEPASSE' Then STPass[S] := B64DecStr(V)
+    Else If Key = 'SSHCLE' Then SKeyOn[S] := UpStr(V) = 'OUI'
+    Else If Key = 'SSHFICHIERCLE' Then SKeyF[S] := V;
   End;
   If S >= 0 Then Dummy := NAddSrv(S);
   BufFree(B);
@@ -10597,12 +14011,52 @@ Begin
           DlgPass('Mot de passe :', SPass[S]);
           DlgField('Base de donn'#130'es :', SDb[S]);
         End;
-        DlgField('Nom affich'#130' (facultatif) :', '');
+        DlgField('Nom (facultatif) :', '');
         If Not New_ Then DgV[5] := SName[S];
-        DgChkS := 'M'#130'moriser le mot de passe (SQLDEV.INI)';
+        { tunnel SSH : la base est jointe par un serveur SSH (hote ci-dessus vu de ce serveur) }
+        DgTunS := 'Passer par un tunnel SSH (h'#147'te ci-dessus vu du serveur SSH)';
+        DgTunAt := 6;
+        If New_ Then
+        Begin
+          DlgField('Serveur SSH :', '');
+          DlgField('Port SSH :', '22');
+          DlgField('Utilisateur SSH :', '');
+          DlgPass('Mot de passe SSH :', '');
+        End
+        Else
+        Begin
+          DgTun := STun[S];
+          DlgField('Serveur SSH :', STHost[S]);
+          DlgField('Port SSH :', IStr(STPort[S]));
+          DlgField('Utilisateur SSH :', STUser[S]);
+          DlgPass('Mot de passe SSH :', STPass[S]);
+        End;
+        { authentification SSH par cle privee (OpenSSH ou .pem) }
+        DgKeyS := 'Utiliser une cl'#130' priv'#130'e (OpenSSH ou .pem : Ed25519, RSA)';
+        DgKeyAt := 10;
+        DgBrAt := 10;
+        DgBrTitle := 'Choisir la cl'#130' priv'#130'e SSH';
+        If New_ Then DlgField('Fichier de la cl'#130' :', '')
+        Else
+        Begin
+          DgKey := SKeyOn[S];
+          DlgField('Fichier de la cl'#130' :', SKeyF[S]);
+        End;
+        DgChkS := 'M'#130'moriser les mots de passe (SQLDEV.INI)';
         If Not New_ Then DgChk := SSavePw[S];
         If Not InputBox(Title, 'Se connecter') Then Exit;
+        If DgTun And (Trim(DgV[0]) = '') Then DgV[0] := '127.0.0.1';
         If Trim(DgV[0]) = '' Then Exit;
+        If DgTun And (Trim(DgV[6]) = '') Then
+        Begin
+          MsgErr('Indiquez le serveur SSH du tunnel (nom ou adresse).');
+          Exit;
+        End;
+        If DgTun And DgKey And (Trim(DgV[10]) = '') Then
+        Begin
+          MsgErr('Indiquez le fichier de la cl'#130' priv'#130'e (bouton ...) ou d'#130'cochez la case.');
+          Exit;
+        End;
         If New_ Then S := SrvNew(Kind);
         If S < 0 Then
         Begin
@@ -10614,6 +14068,10 @@ Begin
         If SPortN[S] <= 0 Then If Kind = skPg Then SPortN[S] := 5432 Else SPortN[S] := 3306;
         SUser[S] := Trim(DgV[2]); SPass[S] := DgV[3]; SDb[S] := Trim(DgV[4]); SName[S] := Trim(DgV[5]);
         SSavePw[S] := DgChk;
+        STun[S] := DgTun; STHost[S] := Trim(DgV[6]); STPort[S] := SVal(Trim(DgV[7]));
+        If STPort[S] <= 0 Then STPort[S] := 22;
+        STUser[S] := Trim(DgV[8]); STPass[S] := DgV[9];
+        SKeyOn[S] := DgKey And (Trim(DgV[10]) <> ''); SKeyF[S] := Trim(DgV[10]);
       End;
     skMdf :
       Begin
@@ -10667,6 +14125,22 @@ Begin
   NSel := P;
   SaveIni;
   ConnDialog := S;
+End;
+
+{ mot de passe SSH (non memorise) demande a la connexion }
+Function TunAskPass(S : LongInt) : Boolean;
+Begin
+  TunAskPass := False;
+  DlgReset;
+  DlgField('Serveur SSH :', STUser[S] + '@' + STHost[S] + ':' + IStr(STPort[S]));
+  DlgPass('Mot de passe SSH :', '');
+  TunBusy := True;
+  If InputBox('Tunnel SSH - mot de passe', 'Se connecter') Then
+  Begin
+    STPass[S] := DgV[1];
+    TunAskPass := DgV[1] <> '';
+  End;
+  TunBusy := False;
 End;
 
 { ==================================================================== }
@@ -11413,6 +14887,12 @@ Begin
     HelpBox('utilisateur, mot de passe), une base SQL Server en fichier .MDF (par SQLCMD.EXE), ou un dossier de ');
     HelpBox('tables (dBASE .DBF, CSV, Clarion et Btrieve .DAT, MyISAM .MYD). Les connexions sont m'#130'moris'#130'es ');
     HelpBox('dans SQLDEV.INI.' + #13#10#13#10);
+    HelpBox('Tunnel SSH (PostgreSQL, MariaDB, MySQL) : cochez Passer par un tunnel SSH et indiquez le serveur ');
+    HelpBox('SSH (port 22, utilisateur, mot de passe) ; l''h'#147'te de la base est vu de ce serveur (127.0.0.1 ');
+    HelpBox('le plus souvent). Utiliser une cl'#130' priv'#130'e : fichier OpenSSH (id_ed25519, id_rsa) ou .pem ');
+    HelpBox('(Ed25519 ou RSA, sans phrase secr'#138'te), choisi par le bouton ... ; la cl'#130' publique doit ');
+    HelpBox('figurer dans ~/.ssh/authorized_keys du serveur. L''empreinte du serveur est demand'#130'e la ');
+    HelpBox('premi'#138're fois (C:\RESEAU\knownhosts.txt).' + #13#10#13#10);
     HelpBox('Explorateur d''objets : d'#130'pliez un serveur, ses bases, sch'#130'mas, tables et colonnes. Double ');
     HelpBox('clic sur une table : ses 1000 premi'#138'res lignes. Bouton 2 : nouvelle requ'#136'te, scripts, actualiser.');
     HelpBox(#13#10#13#10 + 'Requ'#136'te : F5 ex'#130'cute le texte (ou la s'#130'lection) ; chaque instruction (s'#130'par'#130'e ');
@@ -12651,6 +16131,20 @@ Begin
   ArgSrv := S;
 End;
 
+{ /SSH hote:port:utilisateur:mot de passe (apres /MY ou /PG) }
+Procedure ArgSsh(S : LongInt; A : String);
+Var P, K : LongInt; F : Array[0..3] Of String;
+Begin
+  For K := 0 To 3 Do F[K] := '';
+  K := 0;
+  For P := 1 To Length(A) Do
+    If (A[P] = ':') And (K < 3) Then Inc(K) Else F[K] := F[K] + A[P];
+  STun[S] := True; STHost[S] := F[0]; STPort[S] := SVal(F[1]); STUser[S] := F[2]; STPass[S] := F[3];
+  If STPort[S] <= 0 Then STPort[S] := 22;
+  P := NFindSrv(S);
+  If P >= 0 Then NNm[P] := NPut(SrvLabel(S));
+End;
+
 Procedure Main;
 Var Fl, Sw, Sh, Fw, Fh, K, S, LastS, D : LongInt; A, U : String; Run : Boolean;
 Begin
@@ -12702,6 +16196,7 @@ Begin
   Client := 0;
   Frame := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('SQLDEV'), Z2('SQL Developer'), 0, 0, 0,
                               LongInt(@Client));
+  TunOwner := Frame;
   Sw := WinQuerySysValue(HWND_DESKTOP, 20); Sh := WinQuerySysValue(HWND_DESKTOP, 21);
   Fw := MinI(Sw, 640); Fh := MinI(Sh - 20, 460);
   If Sw >= 1000 Then
@@ -12752,6 +16247,21 @@ Begin
     Begin
       Inc(K);
       LastS := ArgSrv(skMy, ParamStr(K));
+    End
+    Else If (U = '/SSH') And (K < ParamCount) Then
+    Begin
+      { tunnel SSH du dernier /MY ou /PG : hote:port:utilisateur:mot de passe }
+      Inc(K);
+      If LastS >= 0 Then ArgSsh(LastS, ParamStr(K));
+    End
+    Else If (U = '/SSHCLE') And (K < ParamCount) Then
+    Begin
+      { cle privee du tunnel SSH (fichier OpenSSH ou .pem) }
+      Inc(K);
+      If LastS >= 0 Then
+      Begin
+        SKeyOn[LastS] := True; SKeyF[LastS] := ParamStr(K);
+      End;
     End
     Else If U = '/RUN' Then Run := True
     Else If (U = '/OUT') And (K < ParamCount) Then
