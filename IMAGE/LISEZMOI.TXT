@@ -1466,6 +1466,16 @@ Move(DIG[1], ...) copiait n'importe quoi. C'est corrige ; le Pendu, Outlink
 et L'Apocalypse des Smilings sont recompiles. Les sauvegardes d'Outlink et
 les parties de L'Apocalypse des Smilings deja enregistrees restent lisibles.
 
+OS2PC : plage de Case calculee (corrige)
+---------------------------------------
+Une etiquette de Case comme Ord('0')..Ord('9'), Chr(65)..Chr(70) ou
+Succ('k')..Pred('o') envoyait le selecteur dans une mauvaise branche :
+seule une etiquette commencant par un litteral ou une constante etait
+calculee a la compilation. Toute etiquette constante l'est maintenant, et
+une plage aux bornes variables (Lo..Hi) est comparee aux deux bornes. La
+Camera (WEBCAM.EXE) est recompilee : ses touches 1 a 4 choisissent de
+nouveau la camera.
+
 CMD.EXE : %VARIABLE% a l'invite et avec CMD /C (nouveau)
 --------------------------------------------------------
 Les %VARIABLE% sont maintenant remplacees aussi a l'invite et dans
