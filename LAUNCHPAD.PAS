@@ -355,7 +355,7 @@ Var
 { ECRIT PAR TOOLS/MKSHELTX.PY : modifier les textes dans cet outil.
   TrIdx : numero du texte francais S (-1 : sans traduction), par le
   hachage H = (H * 31 + octet) And $FFFF, Mod 512 ; TrGet : texte K
-  dans la langue Lg (1 a 13, voir LangTr). }
+  dans la langue Lg (1 a 14, voir LangTr). }
 Function TrIdx(S : String) : LongInt;
 Var H, J : LongInt;
 Begin
@@ -365,70 +365,70 @@ Begin
   Case H Mod 512 Of
     5 :
       If S = 'Actualiser' Then TrIdx := 3;
+    31 :
+      If S = 'Le bureau (PMSHELL) ne r'#$82'pond pas.' Then TrIdx := 18;
     51 :
       If S = 'Verrouillage sans mot de passe.' Then TrIdx := 32;
     72 :
       If S = 'Imprimante' Then TrIdx := 14;
+    94 :
+      If S = 'Fichier '#$85' imprimer :' Then TrIdx := 13;
     97 :
       If S = 'Mot de passe de verrouillage...' Then TrIdx := 22;
     98 :
       If S = 'Ajouter au LaunchPad' Then TrIdx := 4;
+    103 :
+      If S = 'Entr'#$82'e : d'#$82'verrouiller' Then TrIdx := 10;
     107 :
       If S = 'Verrouillage' Then TrIdx := 31;
-    123 :
-      If S = 'Mot de passe, puis Entree :' Then TrIdx := 24;
+    108 :
+      If S = 'Liste des fen'#$88'tres' Then TrIdx := 2;
     144 :
       If S = 'Imprimer un fichier' Then TrIdx := 16;
-    176 :
-      If S = 'Arret' Then TrIdx := 1;
     185 :
       If S = 'Ajouter au tiroir' Then TrIdx := 5;
     197 :
       If S = 'Annuler' Then TrIdx := 0;
-    222 :
-      If S = 'Fermer le LaunchPad ? (il revient au prochain demarrage)' Then TrIdx := 12;
     223 :
       If S = 'Imprimante - file d'#39'attente' Then TrIdx := 15;
     228 :
       If S = 'Rechercher des objets' Then TrIdx := 29;
+    237 :
+      If S = 'Arr'#$88't' Then TrIdx := 1;
     247 :
       If S = 'Imprimer...' Then TrIdx := 17;
-    258 :
-      If S = 'Fichier a imprimer :' Then TrIdx := 13;
     259 :
       If S = 'Aucun travail en attente.' Then TrIdx := 9;
     277 :
       If S = 'Ajouter au tiroir...' Then TrIdx := 6;
-    289 :
-      If S = 'Entree : deverrouiller' Then TrIdx := 10;
     298 :
       If S = 'Programme, fichier ou dossier (chemin complet) :' Then TrIdx := 27;
+    318 :
+      If S = 'Mot de passe, puis Entr'#$82'e :' Then TrIdx := 24;
     328 :
       If S = 'Mot de passe incorrect' Then TrIdx := 23;
     335 :
       If S = 'Retirer cet objet' Then TrIdx := 30;
-    391 :
-      If S = 'OS/2 - systeme verrouille' Then TrIdx := 26;
+    364 :
+      If S = 'Mot de passe de verrouillage enregistr'#$82'.' Then TrIdx := 21;
     397 :
       If S = 'Ajouter un programme ou un dossier...' Then TrIdx := 7;
-    412 :
-      If S = 'Le bureau (PMSHELL) ne repond pas.' Then TrIdx := 18;
+    415 :
+      If S = 'OS/2 - syst'#$8A'me verrouill'#$82 Then TrIdx := 26;
     418 :
       If S = 'Mot de passe (vide : aucun) :' Then TrIdx := 20;
     453 :
       If S = 'Annuler le travail' Then TrIdx := 8;
     454 :
       If S = 'Nom :' Then TrIdx := 25;
-    457 :
-      If S = 'Liste des fenetres' Then TrIdx := 2;
     466 :
       If S = 'Fermer le LaunchPad' Then TrIdx := 11;
     475 :
       If S = 'Masque : * et ? (exemple : *.CMD)' Then TrIdx := 19;
-    489 :
-      If S = 'Mot de passe de verrouillage enregistre.' Then TrIdx := 21;
     503 :
       If S = 'Rechercher' Then TrIdx := 28;
+    507 :
+      If S = 'Fermer le LaunchPad ? (il revient au prochain d'#$82'marrage)' Then TrIdx := 12;
   End;
 End;
 
@@ -452,6 +452,7 @@ Begin
         11 : R := #$C3#$EB#$BC#$D2;
         12 : R := #$8E#$E2#$AC#$A5#$AD#$A0;
         13 : R := #$C1#$A8#$F7#$E4#$C7;
+        14 : R := 'Anulare';
       End;
     1 :
       Case Lg Of
@@ -468,6 +469,7 @@ Begin
         11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$C1#$BE#$B7#$E1;
         12 : R := #$87#$A0#$A2#$A5#$E0#$E8#$A5#$AD#$A8#$A5' '#$E0#$A0#$A1#$AE#$E2#$EB;
         13 : R := #$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$BA#$A8#$E2#$EA#$C7;
+        14 : R := 'Oprire';
       End;
     2 :
       Case Lg Of
@@ -484,6 +486,7 @@ Begin
         11 : R := #$C3#$A2' '#$B8#$F1#$B7#$CF;
         12 : R := #$91#$AF#$A8#$E1#$AE#$AA' '#$AE#$AA#$AE#$AD;
         13 : R := #$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
+        14 : R := 'List'#$C7' ferestre';
       End;
     3 :
       Case Lg Of
@@ -500,6 +503,7 @@ Begin
         11 : R := #$BB#$F5#$B7#$CE' '#$B0#$ED#$C4#$A7;
         12 : R := #$8E#$A1#$AD#$AE#$A2#$A8#$E2#$EC;
         13 : R := #$AB#$EA#$CF#$CD#$CA;
+        14 : R := 'Actualizeaz'#$C7;
       End;
     4 :
       Case Lg Of
@@ -516,6 +520,7 @@ Begin
         11 : R := 'LaunchPad'#$BF#$A1' '#$C3#$DF#$B0#$A1;
         12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' LaunchPad';
         13 : R := 'LaunchPad '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+        14 : R := 'Adaug'#$C7' '#$8C'n LaunchPad';
       End;
     5 :
       Case Lg Of
@@ -532,6 +537,7 @@ Begin
         11 : R := #$BC#$AD#$B6#$F8#$BF#$A1' '#$C3#$DF#$B0#$A1;
         12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' '#$EF#$E9#$A8#$AA;
         13 : R := #$AD#$D1#$CF#$E4#$C7' '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+        14 : R := 'Adaug'#$C7' '#$8C'n sertar';
       End;
     6 :
       Case Lg Of
@@ -548,6 +554,7 @@ Begin
         11 : R := #$BC#$AD#$B6#$F8#$BF#$A1' '#$C3#$DF#$B0#$A1'...';
         12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' '#$EF#$E9#$A8#$AA'...';
         13 : R := '...'#$AD#$D1#$CF#$E4#$C7' '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+        14 : R := 'Adaug'#$C7' '#$8C'n sertar...';
       End;
     7 :
       Case Lg Of
@@ -568,6 +575,7 @@ Begin
         + ' '#$A8#$AB#$A8' '#$AF#$A0#$AF#$AA#$E3'...';
         13 : R := '...'#$CF#$E4#$CC#$E5' '#$E8#$C3' '#$AD#$E5#$A8#$E6#$D1#$C8' '#$C9#$E1#$A8
         + #$D6#$C7;
+        14 : R := 'Adaug'#$C7' un program sau un dosar...';
       End;
     8 :
       Case Lg Of
@@ -584,6 +592,7 @@ Begin
         11 : R := #$C0#$DB#$BE#$F7' '#$C3#$EB#$BC#$D2;
         12 : R := #$8E#$E2#$AC#$A5#$AD#$A8#$E2#$EC' '#$A7#$A0#$A4#$A0#$AD#$A8#$A5;
         13 : R := #$C9#$E5#$F4#$E5#$E4#$C7' '#$C1#$A8#$F7#$E4#$C7;
+        14 : R := 'Anulare lucrare';
       End;
     9 :
       Case Lg Of
@@ -604,6 +613,7 @@ Begin
         + #$A4#$A8'.';
         13 : R := '.'#$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$F6#$E1' '#$EF#$A8#$F4#$E5' '#$CF#$CC
         + #$E8#$CA' '#$9D;
+        14 : R := 'Nicio lucrare '#$8C'n coad'#$C7'.';
       End;
     10 :
       Case Lg Of
@@ -620,6 +630,7 @@ Begin
         11 : R := 'Enter: '#$C0#$E1#$B1#$DD' '#$C7#$D8#$C1#$A6;
         12 : R := 'Enter: '#$E0#$A0#$A7#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$A0#$E2#$EC;
         13 : R := #$FB#$E1#$E2#$E4#$C7' '#$C1#$A8#$F7#$E4#$C7' :Enter';
+        14 : R := 'Enter: deblocare';
       End;
     11 :
       Case Lg Of
@@ -636,6 +647,7 @@ Begin
         11 : R := 'LaunchPad '#$B4#$DD#$B1#$E2;
         12 : R := #$87#$A0#$AA#$E0#$EB#$E2#$EC' LaunchPad';
         13 : R := 'LaunchPad '#$F8#$9E#$DA#$C7;
+        14 : R := #$D7'nchide LaunchPad';
       End;
     12 :
       Case Lg Of
@@ -660,6 +672,7 @@ Begin
         + #$A0#$AF#$E3#$E1#$AA#$A5')';
         13 : R := '('#$F6#$E4#$A8#$CA#$E4#$C7' '#$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$CF#$E6#$D9
         + ' '#$CF#$E8#$EC#$EA') '#$BF'LaunchPad '#$F8#$9E#$DA#$C7;
+        14 : R := #$D7'nchide'#$EE'i LaunchPad? (revine la urm'#$C7'toarea pornire)';
       End;
     13 :
       Case Lg Of
@@ -677,6 +690,7 @@ Begin
         12 : R := #$94#$A0#$A9#$AB' '#$A4#$AB#$EF' '#$AF#$A5#$E7#$A0#$E2#$A8':';
         13 : R := ':'#$F3#$CA#$D9#$A8#$C8#$D7' '#$CF#$C7#$D1#$E5#$E4#$C7' '#$BA#$E4#$E5#$E4
         + #$C7;
+        14 : R := 'Fi'#$AD'ier de tip'#$C7'rit:';
       End;
     14 :
       Case Lg Of
@@ -693,6 +707,7 @@ Begin
         11 : R := #$C7#$C1#$B8#$B0#$C5#$CD;
         12 : R := #$8F#$E0#$A8#$AD#$E2#$A5#$E0;
         13 : R := #$C9#$EC#$C8#$A8#$D7#$E4#$C7;
+        14 : R := 'Imprimant'#$C7;
       End;
     15 :
       Case Lg Of
@@ -712,6 +727,7 @@ Begin
         + #$A4#$A0#$AD#$A8#$A9;
         13 : R := #$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$C9#$E5#$C6#$A8#$E2' - '#$C9#$EC#$C8#$A8
         + #$D7#$E4#$C7;
+        14 : R := 'Imprimant'#$C7' - lucr'#$C7'ri';
       End;
     16 :
       Case Lg Of
@@ -728,6 +744,7 @@ Begin
         11 : R := #$C6#$C4#$C0#$CF' '#$C0#$CE#$BC#$E2;
         12 : R := #$8F#$A5#$E7#$A0#$E2#$EC' '#$E4#$A0#$A9#$AB#$A0;
         13 : R := #$BA#$E4#$E5' '#$C9#$D9#$A8#$C8#$D7;
+        14 : R := 'Tip'#$C7'rire fi'#$AD'ier';
       End;
     17 :
       Case Lg Of
@@ -744,6 +761,7 @@ Begin
         11 : R := #$C0#$CE#$BC#$E2'...';
         12 : R := #$8F#$A5#$E7#$A0#$E2#$EC'...';
         13 : R := '...'#$C9#$D9#$A8#$C8#$D7;
+        14 : R := 'Tip'#$C7'rire...';
       End;
     18 :
       Case Lg Of
@@ -764,6 +782,7 @@ Begin
         + #$E2#$A2#$A5#$E7#$A0#$A5#$E2'.';
         13 : R := '.'#$A9#$EA#$CC#$CA#$D3#$EA' '#$9D' (PMSHELL) '#$A9#$CA#$E3#$E5#$E4#$C7
         + ' '#$AE#$D7#$D3;
+        14 : R := 'Desktopul (PMSHELL) nu r'#$C7'spunde.';
       End;
     19 :
       Case Lg Of
@@ -780,6 +799,7 @@ Begin
         11 : R := #$B8#$B6#$BD#$BA#$C5#$A9': * '#$B9#$D7' ? ('#$BF#$B9': *.CMD)';
         12 : R := #$8C#$A0#$E1#$AA#$A0': * '#$A8' ? ('#$AF#$E0#$A8#$AC#$A5#$E0': *.CMD)';
         13 : R := '(CMD.* :'#$FB#$A8#$CB#$E5') ? '#$E8' * :'#$DF#$A8#$E6#$E2#$E4#$C7;
+        14 : R := 'Masc'#$C7': * '#$AD'i ? (exemplu: *.CMD)';
       End;
     20 :
       Case Lg Of
@@ -797,6 +817,7 @@ Begin
         12 : R := #$8F#$A0#$E0#$AE#$AB#$EC' ('#$AF#$E3#$E1#$E2#$AE': '#$AD#$A5#$E2'):';
         13 : R := ':('#$F2#$E8#$CF#$C8' :'#$C9#$DA#$D1#$A8#$E1') '#$D1#$E8#$D1#$E5#$E4#$C7
         + ' '#$C9#$E5#$E4#$E3;
+        14 : R := 'Parol'#$C7' (goal'#$C7': niciuna):';
       End;
     21 :
       Case Lg Of
@@ -817,6 +838,7 @@ Begin
         + #$AE#$E5#$E0#$A0#$AD#$A5#$AD'.';
         13 : R := '.'#$FB#$E1#$E2#$E4#$C7' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3' '#$D8#$E1
         + #$CD' '#$EF#$CA;
+        14 : R := 'Parol'#$C7' de blocare salvat'#$C7'.';
       End;
     22 :
       Case Lg Of
@@ -833,6 +855,7 @@ Begin
         11 : R := #$C0#$E1#$B1#$DD' '#$BE#$CF#$C8#$A3'...';
         12 : R := #$8F#$A0#$E0#$AE#$AB#$EC' '#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A8'...';
         13 : R := '...'#$FB#$E1#$E2#$E4#$C7' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3;
+        14 : R := 'Parol'#$C7' de blocare...';
       End;
     23 :
       Case Lg Of
@@ -850,6 +873,7 @@ Begin
         11 : R := #$BE#$CF#$C8#$A3#$B0#$A1' '#$C6#$B2#$B8#$B3#$B4#$CF#$B4#$D9;
         12 : R := #$8D#$A5#$A2#$A5#$E0#$AD#$EB#$A9' '#$AF#$A0#$E0#$AE#$AB#$EC;
         13 : R := #$C9#$C6#$D7#$A8#$CE' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3;
+        14 : R := 'Parol'#$C7' incorect'#$C7;
       End;
     24 :
       Case Lg Of
@@ -866,6 +890,7 @@ Begin
         11 : R := #$BE#$CF#$C8#$A3' '#$C0#$D4#$B7#$C2' '#$C8#$C4' Enter:';
         12 : R := #$8F#$A0#$E0#$AE#$AB#$EC', '#$A7#$A0#$E2#$A5#$AC' Enter:';
         13 : R := ':Enter '#$EF#$CB' '#$D1#$E8#$D1#$E5#$E4#$C7' '#$C9#$E5#$E4#$E3;
+        14 : R := 'Parola, apoi Enter:';
       End;
     25 :
       Case Lg Of
@@ -882,6 +907,7 @@ Begin
         11 : R := #$C0#$CC#$B8#$A7':';
         12 : R := #$88#$AC#$EF':';
         13 : R := ':'#$EF#$D3#$9D#$C7;
+        14 : R := 'Nume:';
       End;
     26 :
       Case Lg Of
@@ -899,6 +925,7 @@ Begin
         12 : R := 'OS/2 - '#$E1#$A8#$E1#$E2#$A5#$AC#$A0' '#$A7#$A0#$A1#$AB#$AE#$AA#$A8#$E0
         + #$AE#$A2#$A0#$AD#$A0;
         13 : R := #$FB#$E1#$E2#$E5' '#$EF#$A8#$D8#$E6#$E4#$C7' - OS/2';
+        14 : R := 'OS/2 - sistem blocat';
       End;
     27 :
       Case Lg Of
@@ -921,6 +948,7 @@ Begin
         + ' '#$AF#$A0#$AF#$AA#$A0' ('#$AF#$AE#$AB#$AD#$EB#$A9' '#$AF#$E3#$E2#$EC'):';
         13 : R := ':('#$FB#$E5#$A8#$E3#$E4#$C7' '#$D1#$A8#$D3#$E5#$E4#$C7') '#$CF#$E4#$CC
         + #$E5' '#$E8#$C3' '#$BA#$E4#$E5' '#$E8#$C3' '#$AD#$E5#$A8#$E6#$D1#$C8;
+        14 : R := 'Program, fi'#$AD'ier sau dosar (cale complet'#$C7'):';
       End;
     28 :
       Case Lg Of
@@ -937,6 +965,7 @@ Begin
         11 : R := #$C3#$A3#$B1#$E2;
         12 : R := #$8F#$AE#$A8#$E1#$AA;
         13 : R := #$AB#$CD#$C8;
+        14 : R := 'Caut'#$C7;
       End;
     29 :
       Case Lg Of
@@ -953,6 +982,7 @@ Begin
         11 : R := #$B0#$B3#$C3#$BC' '#$C3#$A3#$B1#$E2;
         12 : R := #$8F#$AE#$A8#$E1#$AA' '#$AE#$A1#$EA#$A5#$AA#$E2#$AE#$A2;
         13 : R := #$AA#$A8#$E6#$C6#$A8#$E3' '#$F2#$D9' '#$AB#$CD#$C8#$E4#$C7;
+        14 : R := 'Caut'#$C7' obiecte';
       End;
     30 :
       Case Lg Of
@@ -970,6 +1000,7 @@ Begin
         11 : R := #$C0#$CC' '#$B0#$B3#$C3#$BC' '#$C1#$A6#$B0#$C5;
         12 : R := #$93#$A1#$E0#$A0#$E2#$EC' '#$ED#$E2#$AE#$E2' '#$AE#$A1#$EA#$A5#$AA#$E2;
         13 : R := #$F2#$C6#$A8#$E3#$E4#$C7' '#$C7#$D0#$E7' '#$C9#$E4#$C7#$D2#$C7;
+        14 : R := 'Elimin'#$C7' acest obiect';
       End;
     31 :
       Case Lg Of
@@ -986,6 +1017,7 @@ Begin
         11 : R := #$C0#$E1#$B1#$DD;
         12 : R := #$81#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A0;
         13 : R := #$FB#$E1#$E2#$E4#$C7;
+        14 : R := 'Blocare';
       End;
     32 :
       Case Lg Of
@@ -1004,6 +1036,7 @@ Begin
         12 : R := #$81#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A0' '#$A1#$A5#$A7' '#$AF#$A0#$E0#$AE
         + #$AB#$EF'.';
         13 : R := '.'#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3' '#$F2#$E8#$CF#$C8' '#$FB#$E1#$E2;
+        14 : R := 'Blocare f'#$C7'r'#$C7' parol'#$C7'.';
       End;
   End;
   TrGet := R;
@@ -1021,8 +1054,8 @@ End;
 
 { langue (variable LANGUAGE de l'environnement du systeme) }
 Function LangOfEnv : LongInt;
-Const Codes : Array[0..13] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU',
-                                           'AR');
+Const Codes : Array[0..14] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU',
+                                           'AR', 'RO');
 Var B : Array[0..15] Of Byte; S : String; N, K : LongInt;
 Begin
   LangOfEnv := 0;
@@ -1042,16 +1075,17 @@ Begin
   If (S = 'KO') Or (S = 'KOR') Then S := 'KR';
   If S = 'RUS' Then S := 'RU';
   If S = 'ARA' Then S := 'AR';
-  For K := 0 To 13 Do
+  If (S = 'ROU') Or (S = 'RUM') Then S := 'RO';
+  For K := 0 To 14 Do
     If Codes[K] = S Then LangOfEnv := K;
 End;
 
 { langue N : page de codes de la file de messages (932 japonais, 1381
-  chinois, 949 coreen, 866 russe, 864 arabe, sinon 850) }
+  chinois, 949 coreen, 866 russe, 864 arabe, 852 roumain, sinon 850) }
 Procedure LangApply(N : LongInt);
 Var Cp : LongInt;
 Begin
-  If (N < 0) Or (N > 13) Then N := 0;
+  If (N < 0) Or (N > 14) Then N := 0;
   LangTr := N;
   Case N Of
     9 : Cp := 932;
@@ -1059,6 +1093,7 @@ Begin
     11 : Cp := 949;
     12 : Cp := 866;
     13 : Cp := 864;
+    14 : Cp := 852;
   Else
     Cp := 850;
   End;
@@ -1255,9 +1290,9 @@ Begin
       Dummy := NewObj(K_FOLDER, K, 'Lecteur ' + Chr(65 + Drv) + ':', Chr(65 + Drv) + ':\');
   K := NewObj(K_CMD, -1, 'Invite de commandes OS/2', '');
   Dummy := NewObj(K_SYS, K, 'Syst'#138'me OS2-Zero', '');
-  Dummy := NewObj(K_TEMPL, K, 'Modeles', '');
+  Dummy := NewObj(K_TEMPL, K, 'Mod'#138'les', '');
   K := NewObj(K_HELP, -1, 'Aide', '');
-  Dummy := NewObj(K_INFO, K, 'Informations sur le systeme', '');
+  Dummy := NewObj(K_INFO, K, 'Informations sur le syst'#138'me', '');
   If FileExists('C:\LISEZMOI.TXT') Then Dummy := NewObj(K_FILE, K, 'Lisez-moi', 'C:\LISEZMOI.TXT');
   If FileExists('C:\README.TXT') Then Dummy := NewObj(K_FILE, K, 'Readme', 'C:\README.TXT');
   K := NewObj(K_PRINTER, -1, 'Imprimante', '');
@@ -1510,9 +1545,9 @@ Begin
   Case K Of
     0 : SmallName := 'Verrouiller';
     1 : SmallName := 'Rechercher';
-    2 : SmallName := 'Arret';
+    2 : SmallName := 'Arr'#136't';
   Else
-    SmallName := 'Liste des fenetres';
+    SmallName := 'Liste des fen'#136'tres';
   End;
 End;
 
@@ -1622,7 +1657,7 @@ Begin
   If (Hd = 0) Or (WinPostMsg(Hd, WM_REQUEST, N, 0) = 0) Then
   Begin
     PrfDel('PMSHELL', 'REQ' + IStr(N));
-    ShowMsg('Le bureau (PMSHELL) ne repond pas.', 'LaunchPad', MB_OK Or MB_ERROR);
+    ShowMsg('Le bureau (PMSHELL) ne r'#130'pond pas.', 'LaunchPad', MB_OK Or MB_ERROR);
   End;
 End;
 
@@ -1848,11 +1883,11 @@ Begin
         Dummy := WinQueryWindowRect(H, LongInt(@Rc));
         Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_BLACK);
         FBox(Hps, LockX, LockY, LockX + 255, LockY + 95, CLR_DARKBLUE, CLR_WHITE);
-        GText(Hps, LockX + 16, LockY + 70, 'OS/2 - systeme verrouille', CLR_WHITE, CLR_DARKBLUE);
-        If LockPw = '' Then GText(Hps, LockX + 16, LockY + 40, 'Entree : deverrouiller', CLR_YELLOW, CLR_DARKBLUE)
+        GText(Hps, LockX + 16, LockY + 70, 'OS/2 - syst'#138'me verrouill'#130, CLR_WHITE, CLR_DARKBLUE);
+        If LockPw = '' Then GText(Hps, LockX + 16, LockY + 40, 'Entr'#130'e : d'#130'verrouiller', CLR_YELLOW, CLR_DARKBLUE)
         Else
         Begin
-          GText(Hps, LockX + 16, LockY + 44, 'Mot de passe, puis Entree :', CLR_YELLOW, CLR_DARKBLUE);
+          GText(Hps, LockX + 16, LockY + 44, 'Mot de passe, puis Entr'#130'e :', CLR_YELLOW, CLR_DARKBLUE);
           S := '';
           For K := 1 To MinI(Length(LockTyped), 26) Do S := S + '*';
           FBox(Hps, LockX + 16, LockY + 22, LockX + 239, LockY + 39, CLR_WHITE, CLR_BLACK);
@@ -1966,7 +2001,7 @@ Procedure StopSearch;
 Begin
   If Searching <> 0 Then Dummy := WinStopTimer(Hab, FindCl, 3);
   Searching := 0;
-  SetStatus(IStr(ResN) + ' objet(s) trouve(s) (' + IStr(Scanned) + ' repertoire(s) parcouru(s)).');
+  SetStatus(IStr(ResN) + ' objet(s) trouve(s) (' + IStr(Scanned) + ' r'#130'pertoire(s) parcouru(s)).');
 End;
 
 Procedure StartSearch;
@@ -2187,7 +2222,7 @@ Begin
       Begin
         If S = '' Then PrfDel('LAUNCHPAD', 'MOTDEPASSE') Else PrfPut('LAUNCHPAD', 'MOTDEPASSE', S);
         If S = '' Then ShowMsg('Verrouillage sans mot de passe.', 'LaunchPad', MB_OK Or MB_INFORMATION)
-        Else ShowMsg('Mot de passe de verrouillage enregistre.', 'LaunchPad', MB_OK Or MB_INFORMATION);
+        Else ShowMsg('Mot de passe de verrouillage enregistr'#130'.', 'LaunchPad', MB_OK Or MB_INFORMATION);
       End;
     IN_PRINT :
       If S <> '' Then
@@ -2330,7 +2365,7 @@ Begin
       End;
     WM_COMMAND :
       Case Lo16(Mp1) Of
-        ID_PRINT : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier a imprimer :', 'C:\CONFIG.SYS');
+        ID_PRINT : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier '#133' imprimer :', 'C:\CONFIG.SYS');
         ID_REFR : RefreshJobs;
         ID_CANJOB :
           Begin
@@ -2374,7 +2409,7 @@ Begin
     K_LOCK : Lockup;
     K_FIND : OpenFind;
     K_PRINTER : OpenPrinter;
-    K_PRINTFILE : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier a imprimer :', 'C:\CONFIG.SYS');
+    K_PRINTFILE : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier '#133' imprimer :', 'C:\CONFIG.SYS');
   End;
 End;
 
@@ -2477,7 +2512,7 @@ Begin
         End;
     CM_PASSWORD : AskText(IN_PASSWORD, -1, 'Verrouillage', 'Mot de passe (vide : aucun) :', '');
     CM_QUIT :
-      If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z(Tr('Fermer le LaunchPad ? (il revient au prochain demarrage)')),
+      If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z(Tr('Fermer le LaunchPad ? (il revient au prochain d'#130'marrage)')),
                        Z2('LaunchPad'), 0, MB_YESNO Or MB_QUERY Or MB_MOVEABLE) = MBID_YES Then
       Begin
         SaveBarPos;
@@ -2711,7 +2746,7 @@ BEGIN
   Hmq := WinCreateMsgQueue(Hab, 64);
   If Hmq = 0 Then
   Begin
-    WriteLn('LAUNCHPAD : Presentation Manager (PMWIN.DLL) ne peut pas demarrer.');
+    WriteLn('LAUNCHPAD : Presentation Manager (PMWIN.DLL) ne peut pas d'#130'marrer.');
     Halt(1);
   End;
   LangApply(LangOfEnv);

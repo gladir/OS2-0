@@ -4,7 +4,8 @@
   @abstract(Target: OS2PC -COS2)
   @description: Pilote VBOXGST.DLL de OS/2-0 : peripherique d'integration
                 de VirtualBox (VMMDev) - souris integree, taille de l'ecran,
-                presse-papiers partage (service HGCM VBoxSharedClipboard).
+                presse-papiers partage (service HGCM VBoxSharedClipboard),
+                mode integre (seamless : Host+L).
 }
 
 Library VBOXGST;
@@ -31,7 +32,19 @@ Library VBOXGST;
     - taille de l'ecran : les demandes de l'hote (redimensionnement de la
       fenetre, "Ajuster automatiquement la taille de l'ecran", menu Ecran
       virtuel) sont lues par GetDisplayChangeRequest2 ; PMWIN.DLL passe
-      alors l'ecran a cette taille (adaptateur VBE DISPI de VirtualBox).
+      alors l'ecran a cette taille (adaptateur VBE DISPI de VirtualBox) ;
+    - mode integre (menu Ecran, "Mode integre", Host+L) : le pilote
+      annonce VMMDEV_GUEST_SUPPORTS_SEAMLESS (SetGuestCapabilities, et la
+      facilite 1000 "Seamless" active par ReportGuestStatus) : l'hote
+      rend le menu disponible. Quand l'utilisateur le choisit, l'hote
+      envoie l'evenement SEAMLESS_MODE_CHANGE_REQUEST (8) ;
+      GetSeamlessChangeRequest (requete 73) donne le mode (0 arret,
+      1 region visible, 2 fenetres de l'hote, non gere). En mode 1, PMWIN
+      envoie (commande 9) la liste des rectangles des fenetres de premier
+      niveau visibles (sans le fond du bureau de PMSHELL) :
+      VideoSetVisibleRegion (requete 71, en-tete + nombre + RTRECT
+      xLeft, yTop, xRight, yBottom, origine en haut a gauche) ; l'hote
+      n'affiche plus que ces rectangles, par-dessus son propre bureau.
   Les requetes sont des blocs en memoire (en-tete de 24 octets : taille,
   version 10001h, type, code de retour) dont l'adresse physique est
   ecrite dans le port d'entree-sortie du peripherique (BAR0) ; les
@@ -55,6 +68,13 @@ Library VBOXGST;
     7 PRESSE-PAPIERS, ECRIRE : le presse-papiers de PM a change : +4
                       adresse du texte (850, termine par 0), +8 longueur
                       (-1 : plus de texte) ; l'hote en est averti
+    8 MODE INTEGRE  : +4 mode demande par l'hote (0 arret, 1 region
+                      visible, 2 fenetres de l'hote) ; rend 1 si le mode
+                      a change depuis la derniere commande 8
+    9 REGION VISIBLE : +4 nombre de rectangles (SeamMax au plus), +8
+                      adresse d'un tableau de LongInt : x1, y1, x2, y2
+                      par rectangle (pels, origine en haut a gauche, x2
+                      et y2 exclus) ; rend 1 si l'hote l'a accepte
 
   Presse-papiers partage (Configuration de la machine, General, Avance,
   Presse-papier partage : Bidirectionnel, Hote vers invite ou Invite vers
@@ -90,9 +110,12 @@ Const
   REQ_GETMOUSE = 1; REQ_SETMOUSE = 2; REQ_SETPOINTER = 3; REQ_HOSTVERSION = 4; REQ_ACKEVENTS = 41;
   REQ_FILTERMASK = 42; REQ_GUESTINFO = 50; REQ_DISPLAY = 51; REQ_DISPLAY2 = 54; REQ_REPORTCAPS = 55;
   REQ_SETCAPS = 56; REQ_GUESTINFO2 = 58; REQ_GUESTSTATUS = 59;
-  EV_MOUSE_CAPS = $001; EV_DISPLAY = $004; EV_MOUSE_POS = $200;
+  REQ_VISREGION = 71; REQ_SEAMLESS = 73;
+  EV_MOUSE_CAPS = $001; EV_DISPLAY = $004; EV_SEAMLESS = $008; EV_MOUSE_POS = $200;
   MOUSE_GUEST_CAN_ABSOLUTE = 1; MOUSE_HOST_WANTS_ABSOLUTE = 2;
-  CAPS_GRAPHICS = 4;
+  CAPS_SEAMLESS = 1; CAPS_GRAPHICS = 4;
+  FAC_SEAMLESS = 1000;
+  SeamMax = 128;                       { rectangles de la region visible }
   OSTYPE_OS2WARP3 = $41000;
   { HGCM (VMMDev.h) et service VBoxSharedClipboard (VBoxShClSvc.h) }
   REQ_HGCM_CONNECT = 60; REQ_HGCM_CALL32 = 62;
@@ -138,6 +161,9 @@ Var
   HostTxt : Array[0..ClMax + 1] Of Byte;          { texte de l'hote (850) pour PM }
   U16 : LongInt;
   NameZ : Array[0..63] Of Byte;
+  { mode integre }
+  SeamMode, SeamNew, SeamSent : LongInt;
+  RegMem : Array[0..28 + SeamMax * 16 + 15] Of Byte;
 
 { ==================================================================== }
 { Ports et memoire                                                      }
@@ -318,21 +344,27 @@ Begin
   NewReq(REQ_GUESTSTATUS, 36);
   WrL(Req + 24, 1100); WrL(Req + 28, 50); WrL(Req + 32, 0);
   Dummy0 := Ord(Send);
+  { 4. mode integre (facilite 1000 : Seamless) : PMWIN sait envoyer la
+       region visible }
+  NewReq(REQ_GUESTSTATUS, 36);
+  WrL(Req + 24, FAC_SEAMLESS); WrL(Req + 28, 50); WrL(Req + 32, 0);
+  Dummy0 := Ord(Send);
 End;
 
 Procedure SetupEvents;
 Begin
-  { evenements voulus : souris, taille de l'ecran }
+  { evenements voulus : souris, taille de l'ecran, mode integre }
   NewReq(REQ_FILTERMASK, 32);
-  WrL(Req + 24, EV_MOUSE_CAPS Or EV_DISPLAY Or EV_MOUSE_POS); WrL(Req + 28, 0);
+  WrL(Req + 24, EV_MOUSE_CAPS Or EV_DISPLAY Or EV_SEAMLESS Or EV_MOUSE_POS); WrL(Req + 28, 0);
   Dummy0 := Ord(Send);
-  { l'invite sait changer la taille de son ecran }
+  { l'invite sait changer la taille de son ecran et n'afficher que ses
+    fenetres (mode integre) }
   NewReq(REQ_SETCAPS, 32);
-  WrL(Req + 24, CAPS_GRAPHICS); WrL(Req + 28, 0);
+  WrL(Req + 24, CAPS_GRAPHICS Or CAPS_SEAMLESS); WrL(Req + 28, 0);
   If Not Send Then
   Begin
     NewReq(REQ_REPORTCAPS, 28);
-    WrL(Req + 24, CAPS_GRAPHICS);
+    WrL(Req + 24, CAPS_GRAPHICS Or CAPS_SEAMLESS);
     Dummy0 := Ord(Send);
   End;
   { souris absolue }
@@ -384,6 +416,42 @@ Begin
   End;
 End;
 
+{ mode integre demande par l'hote ; Ack : evenement a acquitter }
+Procedure ReadSeamless(Ack : LongInt);
+Var M : LongInt;
+Begin
+  NewReq(REQ_SEAMLESS, 32);
+  WrL(Req + 28, Ack);
+  If Not Send Then Exit;
+  M := RdL(Req + 24);
+  If (M < 0) Or (M > 2) Then M := 0;
+  If M <> SeamMode Then
+  Begin
+    SeamMode := M;
+    SeamNew := 1;
+  End;
+End;
+
+{ region visible : N rectangles (x1, y1, x2, y2 en haut a gauche) }
+Function SendRegion(N, A : LongInt) : Boolean;
+Var R, K, Sz : LongInt;
+Begin
+  SendRegion := False;
+  If IoPort = 0 Then Exit;
+  If N < 0 Then N := 0;
+  If N > SeamMax Then N := SeamMax;
+  R := (LongInt(@RegMem) + 15) And Not 15;
+  Sz := 28 + N * 16;
+  For K := 0 To Sz - 1 Do WrB(R + K, 0);
+  WrL(R, Sz); WrL(R + 4, HDR_VERSION); WrL(R + 8, REQ_VISREGION);
+  WrL(R + 12, -1);
+  WrL(R + 24, N);
+  For K := 0 To N * 4 - 1 Do WrL(R + 28 + K * 4, RdL(A + K * 4));
+  OutL(IoPort, R);
+  SendRegion := RdL(R + 12) >= 0;
+  Inc(SeamSent);
+End;
+
 Function Init : Boolean;
 Begin
   If State < 0 Then
@@ -400,6 +468,7 @@ Begin
       ReadMouse;
       { taille demandee avant le demarrage (fenetre deja redimensionnee) }
       ReadDisplay(0);
+      ReadSeamless(0);
       State := 1;
     End
     Else If SimWanted Then
@@ -423,6 +492,7 @@ Begin
   Ev := RdL(Req + 24);
   If (Ev And EV_MOUSE_CAPS) <> 0 Then ReadMouse;
   If (Ev And EV_DISPLAY) <> 0 Then ReadDisplay(EV_DISPLAY);
+  If (Ev And EV_SEAMLESS) <> 0 Then ReadSeamless(EV_SEAMLESS);
 End;
 
 { ==================================================================== }
@@ -904,7 +974,14 @@ Begin
              ' ; hote VirtualBox ' + IStr(HostMajor) + '.' + IStr(HostMinor) + '.' + IStr(HostBuild) +
              ' ; souris ';
         If MouseAbs <> 0 Then S := S + 'integree (absolue)' Else S := S + 'relative';
-        S := S + ' ; taille de l''ecran par l''hote ; presse-papiers partage : ';
+        S := S + ' ; taille de l''ecran par l''hote ; mode integre : ';
+        Case SeamMode Of
+          1 : S := S + 'actif (' + IStr(SeamSent) + ' region(s) envoyee(s))';
+          2 : S := S + 'fenetres de l''hote (non gere)';
+        Else
+          S := S + 'disponible (Host+L)';
+        End;
+        S := S + ' ; presse-papiers partage : ';
         Case ClState Of
           1 : S := S + 'actif (' + IStr(ClFromHost) + ' recu(s), ' + IStr(ClToHost) + ' envoye(s))';
           0 : S := S + 'pas encore connecte';
@@ -936,6 +1013,17 @@ Begin
         ClGuestChanged(RdL(P + 4), RdL(P + 8));
         If ClState = 1 Then VBoxGuestRequest := 1;
       End;
+    8 :
+      Begin
+        WrL(P + 4, SeamMode);
+        If SeamNew <> 0 Then
+        Begin
+          SeamNew := 0;
+          VBoxGuestRequest := 1;
+        End;
+      End;
+    9 :
+      If SendRegion(RdL(P + 4), RdL(P + 8)) Then VBoxGuestRequest := 1;
   End;
 End;
 
@@ -947,4 +1035,5 @@ BEGIN
   HostMajor := 0; HostMinor := 0; HostBuild := 0; HostRev := 0;
   ClState := 0; ClClient := 0; ClWait := 0; ClSim := 0; ClTries := 0; ClNextTry := 0;
   ClHostNew := 0; ClGuestLen := -1; ClHostLen := 0; ClToHost := 0; ClFromHost := 0;
+  SeamMode := 0; SeamNew := 0; SeamSent := 0;
 END.

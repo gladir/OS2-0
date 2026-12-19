@@ -162,6 +162,8 @@ OS2-Zero sait se servir des <b>caméras USB</b> de la classe vidéo (<b>UVC</b>)
 	<li><b>Limites</b> : pas de concentrateur (hub) USB externe ; pas de flux vidéo par OHCI ou UHCI (une caméra doit être sur EHCI ou xHCI) ; H.264 non décodé ; pas de son (l'interface audio de la caméra est listée, sans pilote).</li>
 </ul>
 
+<b>Corrigé (touches 1 à 4).</b> Les touches <b>1</b> à <b>4</b> de la fenêtre Caméra ne choisissaient pas la caméra : à cause d'un défaut d'OS2PC sur les plages de <code>Case</code> calculées (voir [Construction](Construction#os2pc--plage-de-case-calculée-ord0ord9-corrigé)), leur branche <code>Ord('1')..Ord('4')</code> envoyait le programme dans une autre branche. WEBCAM.EXE est recompilé avec OS2PC corrigé. La correction a été vérifiée par le programme d'essai du compilateur, pas encore avec une vraie caméra.
+
 <b>Essais</b> : faits dans QEMU avec une caméra UVC émulée (redirection USB <code>usb-redir</code> vers un petit émulateur : 7 formats MJPEG et YUY2 de 160 × 120 à 1280 × 720, 13 commandes, 4 réglages de bande passante), sur EHCI et sur xHCI, en isochrone et en bloc ; pas encore avec une vraie caméra. <code>WEBCAM /TEST</code> donne dans les quatre cas « la caméra fonctionne », environ 30 images par seconde reçues dans chaque format, aucune image jetée et aucune erreur USB (par exemple sur xHCI en isochrone : 31 933 paquets, 18,3 Mo, 0 erreur, 0 paquet perdu). Les essais ont fait corriger le type des TRB isochrones du xHCI (type 5). Dans la fenêtre, sous QEMU sans accélération, le dessin de l'aperçu ralentit tout l'invité : la caméra montre alors de 3 à 16 images par seconde.
 
 Caméra, vue Aperçu (image en direct de la caméra émulée, MJPEG 640 × 480) :

@@ -1401,6 +1401,87 @@ ecrites dans PMSHELL.PAS et LAUNCHPAD.PAS par TOOLS/MKSHELTX.PY ; le
 texte francais reste la clef, la fonction Tr rend sa traduction.
 Les autres programmes ne sont pas encore traduits.
 
+Roumain (nouveau)
+-----------------
+L'installation, le bureau et le LaunchPad parlent aussi roumain
+(SET LANGUAGE=RO, INSTALL /LANG:RO ; aussi ROU, RUM) : page de codes 852
+(Europe centrale), pays 040 Roumanie, CODEPAGE=850,852. PMWIN.DLL et
+PMGPI.DLL ont la police de la page 852 (TOOLS/MKSBCS.PY) ; le s et le t
+avec une virgule y sont ecrits avec une cedille, seules formes de cette
+page. Clavier US English (pas encore de disposition roumaine).
+
+Portugais, suedois et danois dans l'installation (corrige)
+----------------------------------------------------------
+Ces trois langues etaient proposees par l'assistant d'installation,
+mais ses textes restaient en anglais. Ils sont maintenant traduits
+(INSTALL /LANG:PT, /LANG:SE, /LANG:DK ; table PSD de TOOLS/MKCJKTX.PY).
+PMWIN.DLL dessine aussi les vrais glyphes de la page 850 (a et o tilde,
+o barre, majuscules accentuees), absents de la police du VGA (page 437),
+pour le bureau, le LaunchPad et l'installation (WinSetCp 850 ; police
+ecrite par TOOLS/MKSBCS.PY).
+
+Accents du bureau en francais (corrige)
+---------------------------------------
+Les noms et messages du bureau et du LaunchPad ecrits sans accents
+(Productivite, Multimedia, Modeles, Arret, Fenetre OS/2, Configuration
+du systeme, Proprietes, Parametres...) ont maintenant leurs accents. Sur
+un systeme deja installe, une icone renommee reprend une fois sa place
+par defaut (position gardee dans OS2.INI sous le nom de l'objet).
+
+Zero Node.js : NPM, NPX et Zero Node.js Developer (dossier Developer Kit)
+-------------------------------------------------------------------------
+Zero Node.js est la plate-forme JavaScript d'OS2-Zero, compatible avec
+Node.js 22 et npm 10 ; elle peut comporter quelques ajouts ou differences
+par rapport a l'original (npm help et --zero-version le disent).
+  NODE (NODE.PAS) : la commande node, moteur JavaScript ES2023 et
+    environnement de Node.js v22 : node fichier.js, -e, -p, REPL,
+    --check, --test, require et modules ES (import, await au sommet),
+    fs, path, os, events, util, buffer, stream, readline,
+    child_process, node:test ; paquets de node_modules. node
+    --zero-version affiche le message de compatibilite. Pas encore :
+    http, https, net et fetch (reseau), compression zlib, worker_threads.
+  NPM (NPM.PAS) : gestionnaire de paquets compatible npm 10 (init,
+    install, ci, uninstall, update, ls, outdated, audit, run, exec, view,
+    pack, publish, config, cache, version, pkg, search...). Il lit le
+    registre registry.npmjs.org en HTTPS et ecrit package.json,
+    package-lock.json et node_modules comme npm. Cache C:\NPM\CACHE,
+    configuration C:\NPM\.npmrc, prefixe global C:\NPM (dans le PATH).
+    Le projet demande une unite a noms longs (HPFS, FAT32 VFAT ou D:).
+    Derriere un mandataire : npm config set https-proxy http://hote:port
+  NPX (NPX.PAS) : executeur de paquets compatible npx ; comme le vrai npx,
+    il passe par "npm exec" (npx cowsay hi, npx -p paquet commande).
+  Zero Node.js Developer (NODEDEV.EXE, APPS/NODEDEV.PAS) : EDI a fenetres
+    multiples, coloration de JavaScript, TypeScript, JSON et Markdown,
+    projets (package.json), scripts et dependances npm ; il lance node,
+    npm et npx sans geler le bureau et montre leur sortie en couleurs.
+    Exemples dans C:\NODEJS.
+Les liens symboliques n'existant pas, node_modules\.bin contient des
+lanceurs .cmd ; les modules natifs (node-gyp) ne se construisent pas.
+
+OS2PC : constante chaine indexee (corrige)
+------------------------------------------
+Avec Const DIG = '0123456789abcdef', DIG[I] lisait le caractere I + 1 et
+Move(DIG[1], ...) copiait n'importe quoi. C'est corrige ; le Pendu, Outlink
+(sauvegardes), Paint (signature des GIF enregistres), Sumy
+et L'Apocalypse des Smilings sont recompiles. Les sauvegardes d'Outlink et
+les parties de L'Apocalypse des Smilings deja enregistrees restent lisibles.
+
+OS2PC : plage de Case calculee (corrige)
+---------------------------------------
+Une etiquette de Case comme Ord('0')..Ord('9'), Chr(65)..Chr(70) ou
+Succ('k')..Pred('o') envoyait le selecteur dans une mauvaise branche :
+seule une etiquette commencant par un litteral ou une constante etait
+calculee a la compilation. Toute etiquette constante l'est maintenant, et
+une plage aux bornes variables (Lo..Hi) est comparee aux deux bornes. La
+Camera (WEBCAM.EXE) est recompilee : ses touches 1 a 4 choisissent de
+nouveau la camera.
+
+CMD.EXE : %VARIABLE% a l'invite et avec CMD /C (nouveau)
+--------------------------------------------------------
+Les %VARIABLE% sont maintenant remplacees aussi a l'invite et dans
+CMD /C (avant : seulement dans les fichiers de commandes) : ECHO %PATH%,
+et les scripts npm de style Windows (echo %npm_package_name%).
+
 Souris (carnet Souris - Parametres)
 -----------------------------------
 Systeme OS2-Zero, Configuration du systeme, Souris :
@@ -1433,6 +1514,12 @@ sThousand, sDecimal, iDigits, iLzero, sCurrency, iCurrency). Le noyau
 met COUNTRY= dans l'environnement ; DOSCALLS.DLL le relit a chaque
 DosQueryCtryInfo. Les champs combines de PMWIN deroulent leur liste au
 clic.
+Nouveau : un petit drapeau (16 x 11 points) devant chaque pays, dans la
+liste ouverte et dans le champ ; un globe pour l'Amerique latine. Le
+champ utilise le style CBS_OWNERDRAW de PMWIN : PMWIN envoie
+WM_DRAWITEM au carnet, qui dessine le drapeau et avance rclItem.xLeft ;
+PMWIN ecrit ensuite le nom du pays. PMWIN accepte aussi LS_OWNERDRAW
+pour une liste (WC_LISTBOX), comme OS/2.
 
 Loisirs (dossier Loisirs du bureau)
 -----------------------------------
@@ -3861,7 +3948,8 @@ s'il est la : informations de l'invite (version de l'hote), souris
 absolue (position lue a chaque paquet PS/2, pointeur de l'hote cache :
 un seul pointeur), taille de l'ecran demandee par l'hote (fenetre
 redimensionnee, ajustement automatique) appliquee par PMWIN (verifiee
-toutes les 300 ms), presse-papiers partage (texte, voir plus loin).
+toutes les 300 ms), presse-papiers partage (texte, voir plus loin),
+mode integre (Host+L, voir plus loin).
 Adaptateur graphique de VirtualBox, QEMU, Bochs :
 interface VBE DISPI (ports 1CEh/1CFh), toute resolution.
 Installation sous VirtualBox : OS2LDR reactive la ligne A20 apres le
@@ -4005,6 +4093,20 @@ seulement (pas d'images), 32 Ko au plus ; accents convertis entre
 Unicode et la page de codes 850, guillemets et tirets typographiques
 remplaces, autres caracteres : ?. Essai sans VirtualBox : SET
 VBOXSIM=COM2 dans CONFIG.SYS (simulateur de l'hote sur le port COM2).
+
+Mode integre de VirtualBox (VBOXGST.DLL, PMWIN.DLL)
+---------------------------------------------------
+Nouveau : le menu Ecran -> Mode integre (Host+L) de VirtualBox n'est
+plus grise. VBOXGST.DLL annonce la possibilite "seamless"
+(SetGuestCapabilities, facilite 1000 active) et lit le mode demande par
+l'hote (evenement 8, requete GetSeamlessChangeRequest). En mode integre,
+PMWIN.DLL envoie a l'hote (requete VideoSetVisibleRegion) les rectangles
+des fenetres de premier niveau visibles, sans le fond du bureau
+(WPDesktop) : les fenetres d'OS2-Zero s'affichent sur le bureau de
+l'hote. La region est verifiee toutes les 100 ms et renvoyee seulement
+si elle a change. Le mode "fenetres de l'hote" (2) n'est pas gere.
+Calcul de la region verifie dans QEMU par une copie d'essai de
+VBOXGST.DLL ; pas encore essaye dans VirtualBox.
 
 Presse-papiers du systeme : plein ecran, Fenetre OS/2, bash
 ----------------------------------------------------------

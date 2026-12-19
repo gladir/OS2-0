@@ -14,6 +14,9 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Bibliothèque PMVIOP.DLL et fenêtres OS/2](#bibliothèque-pmviopdll-et-fenêtres-os2)
 - [Caractères à double octet (japonais, chinois, coréen) (nouveau)](#caractères-à-double-octet-japonais-chinois-coréen-nouveau)
 - [Pages de codes 866 (cyrillique) et 864 (arabe) (nouveau)](#pages-de-codes-866-cyrillique-et-864-arabe-nouveau)
+- [Page de codes 852 (roumain) (nouveau)](#page-de-codes-852-roumain-nouveau)
+- [Page de codes 850 : vrais glyphes (corrigé)](#page-de-codes-850--vrais-glyphes-corrigé)
+- [Listes dessinées par leur propriétaire (LS_OWNERDRAW, CBS_OWNERDRAW) (nouveau)](#listes-dessinées-par-leur-propriétaire-ls_ownerdraw-cbs_ownerdraw-nouveau)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -232,3 +235,41 @@ La page 864 contient les <b>formes de présentation</b> de l'arabe (isolée, ini
 
 <img width="640" height="480" alt="OS2-Zero : bureau en russe (page 866)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_RU.png" />
 <img width="640" height="480" alt="OS2-Zero : bureau en arabe (page 864)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_AR.png" />
+
+## Page de codes 852 (roumain) (nouveau)
+
+PMWIN.DLL et PMGPI.DLL dessinent aussi la page de codes **852** (Europe centrale), pour le roumain : `WinSetCp(hmq, 852)` et `GpiSetCp(hps, 852)`. Le tableau `SbFontL` a une troisième page, écrite par [TOOLS/MKSBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSBCS.PY). Un caractère qui a la même place dans les pages 437 et 850 (é, ü, Ç, les cadres et les trames) est pris dans la police du système, par le tableau `Sb852Map`, pour que le texte garde la même allure. Les autres caractères (ă, â au bon endroit, ş, ţ, ł, ő...) viennent de GNU Unifont, mis en gras. Voir [Roumain](Installation#roumain-nouveau) et [Bureau en roumain](Workplace-Shell#bureau-en-roumain-nouveau).
+
+## Page de codes 850 : vrais glyphes (corrigé)
+
+<b>Corrigé.</b> La police 8 x 16 de PMWIN est lue dans le VGA (VioGetFont) : c'est la page **437**. Les lettres de la page 850 qui n'y sont pas (ã, õ, ø, Ø, Á, Â, À, Ê, Í, Ó, Ô, Ú...) sortaient en caractères de cadre ou en lettres grecques. PMWIN dessine maintenant les vrais glyphes de la page 850 :
+
+<ul>
+	<li>le tableau <code>SbFontL</code> a une quatrième page, écrite par [TOOLS/MKSBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSBCS.PY) à partir de GNU Unifont (en gras, comme la police du VGA), et <code>Sb850Map</code> renvoie à la police du système un caractère qui existe aussi en page 437 (é, ç, ü, cadres de même place...) ;</li>
+	<li>seulement pour une file de messages dont la page a été choisie par <code>WinSetCp(hmq, 850)</code> : le bureau (PMSHELL), le LaunchPad et l'installation le font. Les autres programmes gardent l'affichage d'avant, parce que certains écrivent des caractères de la page 437 (π, Σ, ≥, cadres) dans leurs textes de PM.</li>
+</ul>
+
+Essai (QEMU) : installation en portugais et en danois (ã, õ, ø, æ, å), bureau en portugais et en français.
+
+## Listes dessinées par leur propriétaire (LS_OWNERDRAW, CBS_OWNERDRAW) (nouveau)
+
+
+PMWIN accepte maintenant le style <code>LS_OWNERDRAW</code> (2) d'OS/2 pour une liste (<code>WC_LISTBOX</code>), et le style <code>CBS_OWNERDRAW</code> (<code>0100h</code>, propre à OS2-Zero) pour une liste déroulante (<code>WC_COMBOBOX</code>). Pour chaque article à dessiner, PMWIN peint le fond (couleur de sélection si l'article est choisi), puis envoie <code>WM_DRAWITEM</code> (<code>0037h</code>) au propriétaire. <code>mp1</code> est l'identificateur du contrôle ; <code>mp2</code> pointe sur un <code>OWNERITEM</code> comme dans OS/2 :
+<ul>
+	<li><code>hwnd</code> ;</li>
+	<li><code>hps</code> : on y dessine avec les fonctions Gpi* ;</li>
+	<li><code>fsState</code> : 1 si l'article est choisi ;</li>
+	<li><code>fsAttribute</code>, <code>fsStateOld</code>, <code>fsAttributeOld</code> ;</li>
+	<li><code>rclItem</code> : le rectangle de l'article, en +24 ;</li>
+	<li><code>idItem</code> : le rang de l'article, en +40 ;</li>
+	<li><code>hItem</code> : la valeur de <code>LM_SETITEMHANDLE</code>, en +44.</li>
+</ul>
+
+Le propriétaire répond de l'une de deux façons :
+<ul>
+	<li><b>TRUE</b> : il a tout dessiné, comme dans OS/2 ;</li>
+	<li><b>FALSE</b> : PMWIN écrit le texte de l'article. Si le propriétaire a avancé <code>rclItem.xLeft</code>, le texte commence à cette position. C'est un ajout d'OS2-Zero : il permet de mettre une petite image devant le texte sans réécrire le texte soi-même. Un programme d'OS/2 qui retourne FALSE sans rien changer garde l'affichage d'avant.</li>
+</ul>
+
+Pour une liste déroulante, le même message vient pour les articles de la liste ouverte : la liste le passe au champ, qui le renvoie à son propriétaire avec son propre identificateur. Il vient aussi pour l'article montré dans le champ (<code>fsState</code> à 0). Les valeurs de <code>LM_SETITEMHANDLE</code> sont recopiées dans la liste ouverte. Une liste déroulante <code>CBS_OWNERDRAW</code> n'a pas de curseur de saisie ; un cadre pointillé y montre le focus. Avec <code>PMMODE=TEXTE</code>, les listes gardent l'affichage en caractères, sans <code>WM_DRAWITEM</code>. Premier usage : les drapeaux des pays du carnet « Pays - Paramètres » (voir [Workplace Shell](Workplace-Shell#carnet--pays---paramètres-)).
+

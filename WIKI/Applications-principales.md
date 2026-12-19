@@ -119,6 +119,9 @@ PAINT est dessiné pour un écran de 640 × 480, sa barre de menus comprise. Sur
 
 PAINT.PAS (45 000 lignes) est écrit pour Free Pascal : AnsiString, Int64, PByte, l'arithmétique des pointeurs, tableaux dynamiques, Try/Except. Il est compilé par OS2PC comme les autres programmes (fonctions <code>External 'PMWIN'</code> et <code>'PMGPI'</code>) : le compilateur de Pasdows 95, qui descend d'OS2PC et avait ajouté cette syntaxe, a été fusionné dans OS2PC (voir plus haut). Seule la couche de PAINT qui remplaçait Graph, Crt et la souris par Win32 est remplacée, par une couche qui utilise l'API d'OS/2 ; le reste du programme est celui de Pasdows 95. Le noyau fournit maintenant <code>sprintf</code> et <code>strtod</code>, que le runtime d'OS2PC appelle pour écrire et lire les réels (<code>Str</code>, <code>Write</code>, <code>Val</code>) : elles étaient listées dans DOSCALLS.DLL mais absentes, et tout programme qui affichait un réel s'arrêtait (SYS1804).
 
+<b>Corrigé (OS2PC).</b> Un GIF enregistré par Paint ne commençait pas par <code>GIF87a</code> ou <code>GIF89a</code> : <code>Move(GIF87_SIGNATURE[1], ...)</code> copiait n'importe quoi, par un défaut d'OS2PC sur les constantes chaînes indexées. Paint est recompilé avec le compilateur corrigé. Voir [Construction](Construction#os2pc--constante-chaîne-indexée-nomi-corrigé).
+
+
 ## WorDium (WORDIUM.PAS) : traitement de texte
 
 
@@ -202,6 +205,9 @@ Outlink figure aussi dans le dossier <b>Outils réseau</b> (bureau → Outils r�
 Les raccourcis affichés dans les menus (F1, F5, Ctrl+lettre, Suppr) sont maintenant tous traités ; Échap ferme les menus et les boîtes mais ne quitte plus le programme (Fichier → Quitter ou Alt+F4). Limites : les pièces jointes ne sont pas envoyées, et comme pour le Navigateur Web et WGET, le certificat du serveur n'est pas vérifié. Il faut le composant <b>Réseau TCP/IP</b> de l'installation (TCPIP32.DLL, TLS32.DLL et un pilote de carte).
 
 Le portage a mis au jour quelques défauts corrigés au passage : <b>OS2PC</b> comparait mal deux chaînes calculées (<code>Copy(S,1,6) = T + ' '</code> était toujours vrai : l'opérande de gauche est maintenant copié dans un tampon avant la comparaison), <code>Delete(S, I, N)</code> lisait au-delà de la fin de la chaîne quand <code>N</code> dépassait la longueur (le nombre est maintenant borné), <code>GetFAttr</code> et <code>SetFAttr</code> lisaient le nom à la mauvaise place dans la variable fichier et réutilisaient les mêmes étiquettes à chaque appel (deux <code>GetFAttr</code> dans un programme faisaient boucler le second), et les zéros de fin du segment de données n'étaient pas écrits dans le .EXE (les données initialisées sont placées avant les tableaux à zéro, que le chargeur du noyau remplit déjà de zéros ; OUTLINK.EXE fait ainsi 1 Mo). <b>PMGPI.DLL</b> convertissait la couleur de chaque point dans <code>GpiDrawBits</code> ; une copie simple (SRCCOPY, sans étirement, image de 1, 4 ou 8 bits par point) convertit maintenant la palette une seule fois, ce qui accélère tous les programmes qui dessinent dans une image en mémoire (Outlink, Notator, les jeux).
+
+<b>Corrigé (OS2PC).</b> Les fichiers de sauvegarde d'Outlink portaient une signature décalée d'un caractère (<code>EBACKUP</code> suivi d'un #0 au lieu de <code>OEBACKUP</code>), par un défaut d'OS2PC sur les constantes chaînes indexées. Outlink est recompilé avec le compilateur corrigé ; les sauvegardes faites avant restent lisibles. Voir [Construction](Construction#os2pc--constante-chaîne-indexée-nomi-corrigé).
+
 
 ## Gestionnaire des tâches (TASKMGR.PAS)
 

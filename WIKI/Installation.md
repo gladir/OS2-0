@@ -6,6 +6,8 @@ OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/
 - [Installation sur un disque dur (INSTALL.PAS, CD-ROM IMAGE/OS2INST.ISO)](#installation-sur-un-disque-dur-installpas-cd-rom-imageos2instiso)
 - [Japonais, chinois et coréen (nouveau)](#japonais-chinois-et-coréen-nouveau)
 - [Russe et arabe (nouveau)](#russe-et-arabe-nouveau)
+- [Roumain (nouveau)](#roumain-nouveau)
+- [Portugais, suédois et danois (corrigé)](#portugais-suédois-et-danois-corrigé)
 
 ## Essayer OS2-0
 
@@ -38,7 +40,7 @@ Le fichier <b>INSTALL.PAS</b> est le programme OS/2 <b>INSTALL.EXE</b>, le progr
 <table>
 	<tr><th>Étape</th><th>Rôle</th></tr>
 	<tr><td>Bienvenue</td><td>Installation facile (premier disque dur : partition HPFS existante, ou tout l'espace libre ; choix par défaut) ou avancée ; Quitter redémarre l'ordinateur.</td></tr>
-	<tr><td>Configuration du système</td><td>Le tableau de bord de Warp 3 : pays, clavier, <b>langue</b> (nouveau, français par défaut), souris, ports série, affichage principal (VGA 640 x 480 ou un mode VESA : <code>SET PMRESOLUTION=</code>), affichage secondaire, gestion de l'alimentation, PCMCIA, CD-ROM, imprimante, multimédia, SCSI. Un clic sur l'icône (ou le titre) d'un choix ouvre la liste de ses valeurs ; les champs à flèches changent de valeur. L'assistant change aussitôt de langue (français, anglais, allemand, espagnol, italien, albanais, japonais, chinois, coréen, russe, arabe ; le portugais, le suédois et le danois sont affichés en anglais), le pays et le clavier suivent.</td></tr>
+	<tr><td>Configuration du système</td><td>Le tableau de bord de Warp 3 : pays, clavier, <b>langue</b> (nouveau, français par défaut), souris, ports série, affichage principal (VGA 640 x 480 ou un mode VESA : <code>SET PMRESOLUTION=</code>), affichage secondaire, gestion de l'alimentation, PCMCIA, CD-ROM, imprimante, multimédia, SCSI. Un clic sur l'icône (ou le titre) d'un choix ouvre la liste de ses valeurs ; les champs à flèches changent de valeur. L'assistant change aussitôt de langue (français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe, arabe, roumain), le pays et le clavier suivent.</td></tr>
 	<tr><td>Partitionnement du disque dur</td><td>Comme FDISK : disques IDE (modèle, taille), partitions principales et espaces libres ; création d'une partition HPFS (07h) dont on donne la taille en Mo (alignée sur 1 Mo, après les 4 premiers Mo du disque), suppression (après confirmation), choix de la partition. La table est écrite au secteur 0 du disque.</td></tr>
 	<tr><td>Formatage</td><td><b>HPFS</b> (choix par défaut, le système de fichiers d'OS/2, par HPFS.IFS : FS_FSCTL 8000h) ou <b>NTFS</b> (par NTFS.IFS : KrnDiskCtl 11 ; les fichiers se partagent alors facilement avec Windows et Linux) ou <b>FAT32</b> (par FAT32.IFS : KrnDiskCtl 11 ; partition de type 0Ch, lisible par DOS, Windows et Linux ; <code>INSTALL /FAT32</code> ou <code>SET INSTALL_FS=FAT32</code>), avec le nom du volume ; « Ne pas formater » garde les fichiers d'une partition HPFS, NTFS ou FAT32 existante (réinstallation). <code>SET INSTALL_FS=NTFS</code> dans le CONFIG.SYS du CD-ROM d'installation fait de NTFS le choix initial (et le choix de l'installation facile).</td></tr>
 	<tr><td>Composants</td><td>Système de base et Presentation Manager (obligatoire), bureau et LaunchPad (sinon <code>PROTSHELL=C:\CMD.EXE</code>), utilitaires, programmes d'essai TEST*.EXE, disque virtuel de 4 Mo (les applications, dont celles des dossiers Science et Productivité, sont toujours installées), jeux (Solitaire - Klondike, Échecs, Mahjongg, Sudoku, Othello, TileMan, Hex 2048, Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale, Puissance 4, Soko-Ban, Baccarat, Tours de Hanoï, Baby, 421, Mille-pattes, Astéroïde, Badugi, Tic-Tac-Toe, Baseball, Excavateur, Machine à boule, Barbu, Casse-Brique, Bataille, Invasion de l'espace, FreeCell, Commandement des missiles, L25, Bubble Shooter, BlackJack, Blox, Golf, Grenouille, Bonhomme pendu, Lights, Alunissage, Boston, Cannonball, Bingo, Craps, Roulette, Xiangqi, Le Plombier, Tic-Tac-Toe 3D, Patience, Soccer, Loto 7/47, Anagramme, Aviation de 1942, Keno, Coureur de filons, Casse-tête de flèches, Les bulles du marsien) et loisirs (Astromancie, Onirologie et son récit d'exemple REVE.TXT), multimédia (Audio numérique, Lecteur MP3 et son morceau d'exemple, Notator for OS2-Zero et ses exemples, MDM.DLL, Manette de jeu, pilotes des cartes son, sons), réseau TCP/IP (TCPIP32.DLL, E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, IFCONFIG, IPCONFIG, PING, HOST, WGET, CURL, Outlink) ; espace nécessaire et espace disponible.</td></tr>
@@ -113,3 +115,42 @@ Les textes russes et arabes de l'assistant sont ajoutés à [TOOLS/MKCJKTX.PY](h
 Essai (QEMU) : `INSTALL /LANG:RU` (page Bienvenue en russe ; sans disque dur, « Жесткий диск ... не найден ») ; `INSTALL /LANG:AR` avec un disque vierge de 300 Mo : page Bienvenue en arabe, lignes coupées et alignées à droite, puis Avancée -> Configuration du système (pays Al-Arabiya 785, clavier US English 103, nom de la langue en arabe). Pas encore essayé : une installation complète en russe ou en arabe.
 
 Limites : pas encore de disposition de clavier russe ni arabe (KEYB garde le clavier US) ; dans les menus et les boîtes de dialogue, le texte arabe reste aligné à gauche.
+
+## Roumain (nouveau)
+
+Le programme d'installation parle aussi **roumain** (quinzième langue de la liste) :
+
+<table>
+	<tr><th>Langue</th><th>SET LANGUAGE=</th><th>Aussi reconnus</th><th>Page de codes</th><th>Pays (COUNTRY=)</th><th>Clavier</th></tr>
+	<tr><td>Roumain (Română)</td><td><code>RO</code></td><td>ROU, RUM</td><td>852 (Europe centrale)</td><td>040 Roumanie (Romania)</td><td>US English (103)</td></tr>
+</table>
+
+`INSTALL /LANG:RO`, ou la liste Langue de la page Configuration du système. Le roumain a besoin de lettres (ă, ș, ț) que la page 850 n'a pas : l'assistant passe à la page **852**, celle qu'OS/2 utilise pour le roumain. Cette page n'a pas le s et le t avec une virgule (ș, ț) mais leurs anciennes formes avec une cédille (ş, ţ), comme sous OS/2 et DOS. CONFIG.SYS du disque dur : `SET LANGUAGE=RO`, `COUNTRY=040` et `CODEPAGE=850,852`. DOSCALLS connaît le pays 040 (lei) et les majuscules de la page 852.
+
+Les 111 textes roumains de l'assistant sont dans [TOOLS/MKCJKTX.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKCJKTX.PY) (table `RO`, sixième traduction de `CjkPick`).
+
+<img width="640" height="480" alt="OS2-Zero : installation en roumain, page Bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_RO.png" />
+<img width="640" height="480" alt="OS2-Zero : installation en roumain, page Configuration du système" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_RO_CONFIG.png" />
+
+Essai (QEMU) : `INSTALL /LANG:RO` avec un disque vierge de 300 Mo : page Bienvenue, puis Avancée -> Configuration du système (pays Romania 040, clavier US English 103, langue « Română (RO) »). Pas encore essayé : une installation complète en roumain. Limite : pas encore de disposition de clavier roumaine dans KEYB.
+
+## Portugais, suédois et danois (corrigé)
+
+<b>Corrigé.</b> Le portugais, le suédois et le danois étaient proposés dans la liste Langue de l'assistant, mais ses textes restaient en anglais (seul le bureau était traduit). Les 111 textes de l'assistant sont maintenant traduits dans ces trois langues, comme pour les douze autres :
+
+<table>
+	<tr><th>Langue</th><th>SET LANGUAGE=</th><th>Page de codes</th><th>Pays (COUNTRY=)</th><th>Clavier</th></tr>
+	<tr><td>Portugais (Português)</td><td><code>PT</code> (PRT)</td><td>850</td><td>351 Portugal</td><td>Português (163)</td></tr>
+	<tr><td>Suédois (Svenska)</td><td><code>SE</code> (SWE)</td><td>850</td><td>046 Sverige</td><td>Svenska (153)</td></tr>
+	<tr><td>Danois (Dansk)</td><td><code>DK</code> (DNK)</td><td>850</td><td>045 Danmark</td><td>Dansk (159)</td></tr>
+</table>
+
+Les traductions sont dans [TOOLS/MKCJKTX.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKCJKTX.PY) (table `PSD`, septième à neuvième textes de `CjkPick`) ; la fonction `L` d'INSTALL.PAS les cherche par le texte anglais, comme pour le japonais ou le roumain. Les libellés trop longs pour leur colonne ont été raccourcis (« Suporte multimédia », « Multimedieenheder », « Hitta automatiskt »...).
+
+Il fallait aussi corriger l'affichage : la police de Presentation Manager est celle du VGA, en page 437, où manquent des lettres de la page 850 (ã et õ du portugais, ø et Ø du danois, Á de l'espagnol « Área »...). Elles sortaient en caractères de cadre ; PMWIN les dessine maintenant avec les vrais glyphes de la page 850 (voir [Page de codes 850](Presentation-Manager#page-de-codes-850--vrais-glyphes-corrigé)).
+
+<img width="640" height="480" alt="OS2-Zero : installation en portugais, page Bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_PT.png" />
+<img width="640" height="480" alt="OS2-Zero : installation en suédois, page Configuration du système" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_SE_CONFIG.png" />
+<img width="640" height="480" alt="OS2-Zero : installation en danois, page Bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_DK.png" />
+
+Essai (QEMU) : `INSTALL /LANG:PT`, `/LANG:SE` et `/LANG:DK` avec un disque vierge de 300 Mo : page Bienvenue (ã, õ, ø, æ, å corrects), Avancée -> Configuration du système (pays, clavier et langue de chaque pays, libellés dans leurs colonnes), et en suédois la page de partitionnement. Pas encore essayé : une installation complète dans ces langues.

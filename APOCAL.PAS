@@ -8672,8 +8672,18 @@ Begin
   If DosRead(H, LongInt(FileBuf), SBufMax, LongInt(@Len)) <> 0 Then Len := 0;
   Dummy := DosClose(H);
   If Len < 72 Then Exit;
+  { signature APOCAL01 ; les parties enregistrees avant la correction
+    d'OS2PC (constante chaine indexee : caractere suivant) portent
+    POCAL01 suivi d'un #0 : elles restent lisibles }
+  U := 0;
   For K := 0 To 7 Do
-    If FileBuf^[K] <> Ord(SaveMagic[K + 1]) Then Exit;
+    If FileBuf^[K] <> Ord(SaveMagic[K + 1]) Then U := 1;
+  If U <> 0 Then
+  Begin
+    For K := 0 To 6 Do
+      If FileBuf^[K] <> Ord(SaveMagic[K + 2]) Then Exit;
+    If FileBuf^[7] <> 0 Then Exit;
+  End;
   K := 8;
   While (K < 68) And (FileBuf^[K] <> 0) Do
   Begin

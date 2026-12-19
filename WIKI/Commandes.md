@@ -47,6 +47,9 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>MORE</b></td><td>Cette commande permet de recevoir l'entrée puis l'affichage sur un périphérique un écran à la fois.</td></tr>
 	<tr><td><b>MOVE</b></td><td>Déplacer des fichiers.</td></tr>
 	<tr><td><b>NET</b></td><td>Lecteurs réseau (NET USE, SMB.IFS).</td></tr>
+	<tr><td><b>NODE</b></td><td>Zero Node.js, la commande node d'OS2-Zero : moteur JavaScript ES2023 et environnement de Node.js v22 (<code>node fichier.js</code>, <code>-e</code>, <code>-p</code>, REPL, <code>--check</code>, <code>--test</code>, <code>require</code> et modules ES, <code>fs</code>, <code>path</code>, <code>events</code>, <code>child_process</code>...) ; voir <a href="Programmes-Developer-Kit#node--le-moteur-zero-nodejs-nodepas-nouveau">NODE</a>.</td></tr>
+	<tr><td><b>NPM</b></td><td>Gestionnaire de paquets de Zero Node.js, compatible avec npm 10 (dossier Developer Kit) : <code>npm init</code>, <code>install</code>, <code>ci</code>, <code>run</code>, <code>ls</code>, <code>view</code>, <code>outdated</code>, <code>audit</code>, <code>exec</code>, <code>publish</code>... avec les options de npm ; paquets du registre registry.npmjs.org en HTTPS ; voir <a href="Programmes-Developer-Kit#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau">Zero Node.js</a>.</td></tr>
+	<tr><td><b>NPX</b></td><td>Exécuteur de paquets de Zero Node.js, compatible avec npx (<code>npx cowsay hi</code>, <code>npx -p paquet commande</code>, <code>npx -c "commande"</code>) : il passe par <code>npm exec</code>, comme le vrai npx.</td></tr>
 	<tr><td><b>PASCAL4</b></td><td>Pascal/4 : compilateur d'un Pascal étendu aux instructions de gestion d'ABAP/4 (tables internes, SQL intégré pour SQLite, PostgreSQL, MariaDB, Oracle, SQL Server et ODBC, domaines, tables persistantes, types DECIMAL/DATE/QUANTITY, écrans de sélection, formulaires, rapports, événements, transactions, droits, verrous, modules fonction, RFC, travaux d'arrière-plan) ; traduit le .P4 en Pascal et appelle OS2PC.EXE ; exemples dans C:\PASCAL4.</td></tr>
 	<tr><td><b>PATCH</b></td><td>Cette commande permet d'appliquer des correctifs (octets) à un fichier : <code>PATCH fichier</code> (mode interactif : position, 16 octets affichés, nouvelles valeurs, confirmation avant l'écriture) ou <code>PATCH fichier.PAT /A</code> (fichier de correctifs à lignes FILE, VER, CHA : toutes les vérifications avant le premier changement ; code de sortie 2 si une vérification échoue).</td></tr>
 	<tr><td><b>PING</b></td><td>Écho ICMP vers un hôte (TCPIP32.DLL).</td></tr>
@@ -87,6 +90,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 - [Commande GREP (GREP.PAS)](#commande-grep-greppas)
 - [Corrections : fenêtres OS/2, clavier, SORT, FIND et OS2PC](#corrections--fenêtres-os2-clavier-sort-find-et-os2pc)
 - [Commande HELP de CMD.EXE : toutes les commandes](#commande-help-de-cmdexe--toutes-les-commandes)
+- [%VARIABLE% à l'invite de CMD.EXE et avec CMD /C (nouveau)](#variable-à-linvite-de-cmdexe-et-avec-cmd-c-nouveau)
 
 ## Commande CHKDSK : vérification et correction des disques (CHKDSK.PAS)
 
@@ -987,7 +991,7 @@ Essais faits dans OS2-Zero (QEMU, console série, plein écran et fenêtre) : un
 <b>Corrigé.</b> <code>HELP</code> ne montrait que les commandes internes de CMD.EXE : GREP, IPCONFIG, XCOPY, FORMAT et les autres programmes en mode texte n'y étaient pas. HELP affiche maintenant deux listes :
 <ul>
 	<li>« Commandes internes de CMD.EXE » ;</li>
-	<li>« Commandes externes » : les 66 commandes en mode texte livrées sur le CD (APPEND, ARJ, ATTRIB, BACKUP, BASH, CHKDSK, CURL, FDISK, FORMAT, GREP, IPCONFIG, MEM, MODE, PING, SORT, UNZIP, WGET, XCOPY...), une ligne chacune. Une commande n'est montrée que si son programme est présent (C:\NOM.EXE, ou dans le répertoire de CMD.EXE).</li>
+	<li>« Commandes externes » : les 69 commandes en mode texte livrées sur le CD (APPEND, ARJ, ATTRIB, BACKUP, BASH, CHKDSK, CURL, FDISK, FORMAT, GREP, IPCONFIG, MEM, MODE, PING, SORT, UNZIP, WGET, XCOPY...), une ligne chacune. Une commande n'est montrée que si son programme est présent (C:\NOM.EXE, ou dans le répertoire de CMD.EXE).</li>
 </ul>
 Quand la sortie n'est pas redirigée, la liste s'arrête à chaque écran plein (« Presse une touche pour continuer (Echap : fin)... » ; Échap ou Q arrête la liste). Les descriptions trop longues sont coupées entre deux mots, la suite étant placée sous la description. <code>HELP commande</code> donne l'aide d'une commande interne, comme avant, et maintenant aussi celle d'une commande externe : <code>HELP GREP</code> lance <code>GREP /?</code>. <code>HELP | MORE</code> et <code>HELP &gt; AIDE.TXT</code> donnent la liste sans pause.
 
@@ -998,3 +1002,9 @@ Quand la sortie n'est pas redirigée, la liste s'arrête à chaque écran plein 
 <b>Corrigé (OS2PC, FindFirst).</b> En faisant cette liste, on a trouvé un défaut du runtime d'OS2PC. <code>FindFirst</code> (unité Dos) n'avait qu'un handle de recherche et ne fermait pas la recherche précédente quand elle n'avait pas été menée jusqu'au bout, et <code>FindClose</code> ne faisait rien. Chaque test d'existence d'un fichier par FindFirst (comme la fonction FileExist de CMD.EXE) gardait donc une recherche ouverte dans le noyau. Après une soixantaine de recherches, FindFirst échouait : HELP s'arrêtait à VMDISK, et une session de CMD.EXE ouverte longtemps finissait par ne plus trouver ses fichiers. Maintenant, FindFirst ferme d'abord la recherche précédente, et FindClose la ferme vraiment. Tous les programmes sont recompilés avec ce runtime.
 
 Essayé dans OS2-Zero (QEMU, fenêtre OS/2) : HELP montre les deux listes page par page jusqu'à XDFCOPY ; HELP GREP et HELP IPCONFIG affichent l'aide de ces commandes.
+
+## %VARIABLE% à l'invite de CMD.EXE et avec CMD /C (nouveau)
+
+CMD.EXE remplace maintenant les <code>%VARIABLE%</code> d'une ligne tapée à l'invite ou donnée par <code>CMD /C</code>, comme le CMD.EXE d'OS/2 et de Windows (avant, seulement dans les fichiers de commandes). <code>ECHO %PATH%</code> ou <code>SET PATH=%PATH%;D:\OUTILS</code> marchent donc à l'invite. Une variable absente ou vide reste écrite telle quelle, et <code>%%</code> et <code>%0</code> à <code>%9</code> ne sont pas touchés (ils ne servent que dans les fichiers de commandes et dans FOR). Les scripts de npm de style Windows (<code>"hello": "echo %npm_package_name%"</code>) passent par <code>CMD /C</code> et voient ainsi leurs valeurs.
+
+HELP liste aussi les commandes <b>NODE</b>, <b>NPM</b> et <b>NPX</b> de Zero Node.js quand elles sont installées.

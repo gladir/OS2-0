@@ -20092,13 +20092,21 @@ Begin
   Header.Signature[I] := Chr(B);
  End;
 
- { Verifier la signature }
- For I := 0 To 7 Do Begin
-  If Header.Signature[I] <> BACKUP_SIGNATURE[I + 1] Then Begin
-   BackupLastError := 'Format de fichier invalide';
-   Close(F);
-   Exit;
-  End;
+ { Verifier la signature (OEBACKUP) ; une sauvegarde faite avant la
+   correction d'OS2PC (constante chaine indexee : caractere suivant) porte
+   EBACKUP suivi d'un #0 : elle reste lisible }
+ B := 0;
+ For I := 0 To 7 Do
+  If Header.Signature[I] <> BACKUP_SIGNATURE[I + 1] Then B := 1;
+ If B <> 0 Then Begin
+  For I := 0 To 6 Do
+   If Header.Signature[I] <> BACKUP_SIGNATURE[I + 2] Then B := 2;
+  If Header.Signature[7] <> #0 Then B := 2;
+ End;
+ If B = 2 Then Begin
+  BackupLastError := 'Format de fichier invalide';
+  Close(F);
+  Exit;
  End;
 
  { Lire la version }

@@ -403,6 +403,26 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero C# Developer (dossier Developer Kit du bureau) : environnement de développement de Zero C# avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de C#, projets, modèles, choix de la cible (OS/2, Windows, DOS), compilation par CSC.EXE seulement, en arrière-plan, suivie dans une boîte de progression qui laisse la souris et le bureau libres, fenêtre Messages (double-clic : aller à l'erreur), exécution dans une fenêtre OS/2.</td>
 		</tr>
 		<tr>
+			<td><b>NODE.PAS</b></td>
+			<td>Zero Node.js (commande NODE, dossier Developer Kit) : clone de la commande node, écrit en un seul fichier Pascal (environ 40 600 lignes) : moteur JavaScript ES2023 (lexeur, analyseur, bytecode, machine virtuelle à pile, ramasse-miettes) et environnement de Node.js v22 (boucle d'événements, CommonJS et modules ES, node_modules, modules de Node écrits en JavaScript et rangés en constantes dans le source, REPL, node:test) ; se compile aussi avec Free Pascal pour la comparaison avec le vrai Node sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>NPM.PAS</b></td>
+			<td>NPM de Zero Node.js (commande NPM, dossier Developer Kit) : gestionnaire de paquets compatible avec npm 10, écrit en un seul fichier Pascal (environ 18 600 lignes) : registre registry.npmjs.org en HTTPS, package.json, package-lock.json version 3, node_modules, semver, arbre de dépendances à la façon d'arborist, archives .tgz, cache dans C:\NPM\CACHE ; se compile aussi avec Free Pascal pour la comparaison avec le vrai npm sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>NPX.PAS</b></td>
+			<td>NPX de Zero Node.js (commande NPX) : exécuteur de paquets compatible avec npx ; traduit ses arguments vers <code>npm exec</code> et lance NPM.EXE, comme le vrai npx depuis npm 7.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/NODEDEV.PAS</b></td>
+			<td>Zero Node.js Developer (dossier Developer Kit du bureau) : environnement de développement de Zero Node.js avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de JavaScript, TypeScript, JSON et Markdown, projets (package.json dans un carnet), scripts et dépendances npm, exécution de NODE.EXE, NPM.EXE et NPX.EXE dans un pseudo-terminal du noyau (sans geler le bureau), fenêtre Sortie avec couleurs ANSI et liens vers les lignes des piles d'erreur ; exemples dans C:\NODEJS.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/NODEJS/*.JS</b></td>
+			<td>Exemples de Zero Node.js installés dans C:\NODEJS (BONJOUR, ASYNC, CLASSES, ERREUR, EVENEMNT, LIREFICH, MATH, QUESTION, SERVEUR, TESTS).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/SOLDERUN.PAS</b></td>
 			<td>SolderRun-BPM (dossier Developer Kit du bureau) : éditeur de diagrammes de flux de données (DFD) hiérarchiques, portage de SR.PAS du dépôt CloneDRAW sur Presentation Manager, avec les menus et l'apparence d'OS/2 : processus, magasins de données, entités externes et flux, décomposition 1, 1.1, 1.1.1..., dictionnaires, rapports, vérification du modèle, fichiers .SRD, lecture des .DFD de SolderRun, export SVG et CSV ; SOLDERUN /EXEMPLE ouvre un modèle d'exemple.</td>
 		</tr>
@@ -560,11 +580,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKCJKTX.PY</b></td>
-			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; aussi les textes russes (page 866) et arabes (page 864, par TOOLS/CP864.PY) ; signale les textes anglais sans traduction.</td>
+			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; aussi les textes russes (page 866), arabes (page 864, par TOOLS/CP864.PY) et roumains (page 852), et (corrigé) portugais, suédois et danois (page 850, table <code>PSD</code>) ; signale les textes anglais sans traduction.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKSBCS.PY</b></td>
-			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique) et 864 (arabe), 2 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin.</td>
+			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/CP864.PY</b></td>
@@ -572,7 +592,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKSHELTX.PY</b></td>
-			<td>Outil hôte (nouveau) : traductions du bureau en 13 langues (anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe, arabe), écrites en octets de leur page de codes dans PMSHELL.PAS et LAUNCHPAD.PAS (fonctions <code>TrIdx</code> et <code>TrGet</code>) ; signale les textes affichés qui n'ont pas de traduction.</td>
+			<td>Outil hôte (nouveau) : traductions du bureau en 14 langues (anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe, arabe, roumain), écrites en octets de leur page de codes dans PMSHELL.PAS et LAUNCHPAD.PAS (fonctions <code>TrIdx</code> et <code>TrGet</code>) ; signale les textes affichés qui n'ont pas de traduction.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/UPADMIN.PAS</b></td>

@@ -10,6 +10,8 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Bureau et dossiers : Couper, Copier, Coller, Sélectionner tout, Renommer](#bureau-et-dossiers--couper-copier-coller-sélectionner-tout-renommer)
 - [LaunchPad (LAUNCHPAD.PAS)](#launchpad-launchpadpas)
 - [Bureau en quatorze langues (nouveau)](#bureau-en-quatorze-langues-nouveau)
+- [Bureau en roumain (nouveau)](#bureau-en-roumain-nouveau)
+- [Accents des noms français du bureau (corrigé)](#accents-des-noms-français-du-bureau-corrigé)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -59,7 +61,7 @@ L'écran de Presentation Manager n'est plus limité au VGA 640 x 480 x 16 couleu
 	<tr><td>Entrée</td><td>Délai du double clic, boutons de la souris inversés (gaucher : SV_SWAPBUTTON, géré par PMWIN).</td></tr>
 	<tr><td>Logo</td><td>Logo au démarrage du bureau : aucun, 3 ou 5 secondes, jusqu'à un clic.</td></tr>
 	<tr><td>Général</td><td>Couleur du fond du bureau (16 couleurs).</td></tr>
-	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau), russe (RU, nouveau), arabe (AR, nouveau). Le bureau et le LaunchPad changent aussitôt de langue (voir <a href="#bureau-en-quatorze-langues-nouveau">Bureau en quatorze langues</a>). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; pour le russe et l'arabe, <code>850,866</code> ou <code>850,864</code> ; elle revient à <code>850,437</code> pour une langue latine.</td></tr>
+	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau), russe (RU, nouveau), arabe (AR, nouveau), roumain (RO, nouveau). Le bureau et le LaunchPad changent aussitôt de langue (voir <a href="#bureau-en-quatorze-langues-nouveau">Bureau en quatorze langues</a>). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; pour le russe, l'arabe et le roumain, <code>850,866</code>, <code>850,864</code> ou <code>850,852</code> ; elle revient à <code>850,437</code> pour une langue latine.</td></tr>
 </table>
 
 Les réglages sont gardés dans OS2.INI (application PMSHELL). Le programme <b>DLL/TESTVIO.PAS</b> vérifie les modes VESA (800 x 600 x 256 et 1024 x 768 x 32 bits : pels de la mémoire linéaire, retour au texte) ; TESTGPI et TESTWIN passent aussi en 1024 x 768 x 32 bits. Une correction d'OS2PC a accompagné ce travail : dans les blocs asm, STOSW, MOVSW, LODSW, SCASW et CMPSW (avec ou sans REP) sont maintenant de vraies instructions sur des mots de 16 bits (préfixe 66h) au lieu de devenir STOSD, MOVSD...
@@ -104,6 +106,12 @@ L'objet <b>Pays</b> de Configuration du système (Système OS2-Zero → Configur
 </table>
 
 Les valeurs sont gardées dans OS2.INI, application <code>PM_National</code>, sous les clés d'OS/2 (<code>iCountry</code>, <code>iMeasurement</code>, <code>sList</code>, <code>iTime</code>, <code>s1159</code>, <code>s2359</code>, <code>sTime</code>, <code>iDate</code>, <code>sDate</code>, <code>sThousand</code>, <code>sDecimal</code>, <code>iDigits</code>, <code>iLzero</code>, <code>sCurrency</code>, <code>iCurrency</code>), que les programmes de Presentation Manager lisent par PrfQueryProfileString. Le noyau met la ligne <code>COUNTRY=</code> de CONFIG.SYS dans la variable <code>COUNTRY</code> ; DOSCALLS.DLL la relit à chaque DosQueryCtryInfo (le changement de pays vaut tout de suite) et connaît maintenant les 20 pays de la liste (NLS.DLL : Albanie ajoutée). Les champs combinés de PMWIN (classe <code>WC_COMBOBOX</code>) déroulent maintenant leur liste au clic : choix au clic ou par Entrée, fermeture par un clic ailleurs.
+
+<b>Nouveau : un drapeau devant chaque pays.</b> La liste déroulante des pays montre le petit drapeau de chacun des 20 pays, dans la liste ouverte comme dans le champ qui affiche le pays choisi. L'Amérique latine, qui n'a pas de drapeau commun, a un petit globe montrant les Amériques. Les drapeaux font 16 × 11 points dans un cadre gris, et restent lisibles en 16 couleurs. Ils sont décrits dans <code>PMSHELL.PAS</code> (tableau <code>FlagPix</code>, une chaîne par ligne de points, une lettre par couleur) et dessinés par segments horizontaux de même couleur (<code>DrawFlag</code>). Le champ est créé avec le style <code>CBS_OWNERDRAW</code> de PMWIN : à chaque article à dessiner, PMWIN envoie <code>WM_DRAWITEM</code> au carnet, qui dessine le drapeau puis avance <code>rclItem.xLeft</code> ; PMWIN écrit ensuite le nom du pays à droite (voir [Presentation Manager](Presentation-Manager#listes-dessinées-par-leur-propriétaire-ls_ownerdraw-cbs_ownerdraw-nouveau)). Quand le champ a le focus, un cadre pointillé entoure le pays au lieu du curseur de saisie. Essayé dans QEMU : liste ouverte, défilement jusqu'à la Finlande, choix à la souris (Japon) et par les flèches (Belgique, France).
+
+<img width="640" height="480" alt="OS2-Zero : carnet Pays - Paramètres, liste des pays avec leurs drapeaux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PAYS_DRAPEAUX.png" />
+
+<img width="640" height="480" alt="OS2-Zero : liste des pays avec leurs drapeaux, de la Suisse à l'Australie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PAYS_DRAPEAUX2.png" />
 
 ## Bureau : menu Nouveau et fenêtres redimensionnables
 
@@ -200,4 +208,30 @@ Le libellé d'une icône est coupé en lignes selon l'écriture : aux espaces po
 
 Essai (QEMU) : démarrage en français, onglet Langue -> English : le carnet, son titre, le bureau et le pied de page passent aussitôt à l'anglais ; puis arabe, russe, japonais (bureau et menu du LaunchPad) et albanais.
 
-Limites : les autres programmes (Explorateur, applications, jeux) ne sont pas encore traduits ; quelques textes composés à l'exécution restent en français ; dans les menus de l'arabe, le texte reste aligné à gauche ; le portugais, le suédois et le danois ont leurs propres traductions sur le bureau, alors que l'installation les affiche en anglais.
+Limites : les autres programmes (Explorateur, applications, jeux) ne sont pas encore traduits ; quelques textes composés à l'exécution restent en français ; dans les menus de l'arabe, le texte reste aligné à gauche ; le portugais, le suédois et le danois ont leurs propres traductions sur le bureau (et maintenant aussi dans l'installation).
+
+## Bureau en roumain (nouveau)
+
+Le bureau et le LaunchPad parlent aussi **roumain** (`SET LANGUAGE=RO`, quinzième langue de l'onglet Langue, affichée « Română (RO) ») ; le changement est immédiat, comme pour les autres langues. Les 465 textes roumains sont la quatorzième traduction des tables de [TOOLS/MKSHELTX.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSHELTX.PY). Le bureau dessine alors en page de codes **852** (`WinSetCp`) ; le s et le t avec une virgule y sont écrits avec une cédille (ş, ţ), seules formes de cette page.
+
+<img width="640" height="480" alt="OS2-Zero : bureau en roumain" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_RO.png" />
+<img width="640" height="480" alt="OS2-Zero : menu contextuel du bureau en roumain" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_MENU_RO.png" />
+<img width="640" height="480" alt="OS2-Zero : onglet Langue (Limbă) en roumain" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LANGUE_RO.png" />
+
+Essai (QEMU) : `SET LANGUAGE=RO` dans CONFIG.SYS : bureau, menu contextuel et carnet Sistem - Setări en roumain. Limite : un texte français resté sans traduction (comme « Ecran choisi : ... ») perd ses lettres accentuées absentes de la page 852 (à, è...).
+
+## Accents des noms français du bureau (corrigé)
+
+<b>Corrigé.</b> Beaucoup de textes français du bureau et du LaunchPad avaient été écrits sans accents : dossiers « Productivite », « Multimedia », « Modeles », objets « Arret », « Fenetre OS/2 », « Liste des fenetres », « Configuration du systeme », « Systeme », « Gestionnaire de peripheriques », menus « Proprietes », « Parametres du systeme... », onglets « Ecran », « Fenetre », « Entree », « General », messages (« Voulez-vous arreter le systeme ? », « existe deja »...). Ils ont maintenant leurs accents : <b>Productivité</b>, <b>Multimédia</b>, <b>Modèles</b>, <b>Arrêt</b>, <b>Fenêtre OS/2</b>, <b>Liste des fenêtres</b>, <b>Configuration du système</b>, <b>Système - Paramètres</b>, <b>Gestionnaire de périphériques</b>, <b>Propriétés</b>, etc. (112 textes de la table de traduction et 36 messages).
+
+<ul>
+	<li>Les textes sont écrits en page 850 dans PMSHELL.PAS et LAUNCHPAD.PAS (<code>'Productivit'#130</code>) et dans la table de [TOOLS/MKSHELTX.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSHELTX.PY), qui retrouve chaque traduction par le texte français : les quatorze autres langues ne changent pas. Un doublon (« Gestionnaire des tâches » écrit des deux façons) a été retiré.</li>
+	<li>La position d'une icône déplacée est gardée dans OS2.INI sous le nom de l'objet (<code>POS Nom</code>) : sur un système déjà installé, une icône renommée (Arrêt, Modèles...) revient une fois à sa place par défaut.</li>
+	<li>Les titres de PMWP.DLL (objets <code>&lt;WP_...&gt;</code> de <code>WinCreateObject</code>) servent aussi à former des chemins (<code>C:\DESKTOP\...</code>) et n'ont pas été changés.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : bureau en français avec les accents (Productivité, Arrêt, Fenêtre OS/2, Multimédia, Modèles)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_ACCENTS.png" />
+<img width="640" height="480" alt="OS2-Zero : dossier Configuration du système (Système, Gestionnaire de périphériques)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_CONFIG_ACCENTS.png" />
+<img width="640" height="480" alt="OS2-Zero : carnet Système - Paramètres (Écran choisi, Résolution de l'écran, Par défaut, Capacités)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_SYSTEME_PARAMETRES.png" />
+
+Essai (QEMU) : démarrage en français : bureau, dossier Système OS2-Zero, dossier Configuration du système et carnet Système - Paramètres avec leurs accents ; bureau en portugais (Ciência, Multimédia, Produtividade) inchangé.

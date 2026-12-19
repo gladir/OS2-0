@@ -115,7 +115,7 @@ Const
   WM_TIMER = $0024; WM_CLOSE = $0029; WM_QUIT = $002A; WM_SYSCOLORCHANGE = $002B;
   WM_SYSVALUECHANGED = $002D; WM_PRESPARAMCHANGED = $002F; WM_CONTROL = $0030;
   WM_VSCROLL = $0031; WM_HSCROLL = $0032; WM_INITMENU = $0033; WM_MENUSELECT = $0034;
-  WM_MENUEND = $0035; WM_QUERYDLGCODE = $003A; WM_INITDLG = $003B;
+  WM_MENUEND = $0035; WM_DRAWITEM = $0037; WM_QUERYDLGCODE = $003A; WM_INITDLG = $003B;
   WM_SUBSTITUTESTRING = $003C; WM_MATCHMNEMONIC = $003D; WM_SAVEAPPLICATION = $003E;
   WM_FLASHWINDOW = $0040; WM_FORMATFRAME = $0041; WM_UPDATEFRAME = $0042;
   WM_FOCUSCHANGE = $0043; WM_MINMAXFRAME = $0046; WM_ERASEBACKGROUND = $004F;
@@ -168,6 +168,9 @@ Const
   BS_DEFAULT = $0400;
   SS_TEXT = 1; SS_GROUPBOX = 2; SS_FGNDRECT = 5; SS_BKGNDRECT = 7; SS_FGNDFRAME = 8;
   ES_CENTER = 1; ES_RIGHT = 2; ES_READONLY = $20; ES_UNREADABLE = $80;
+  { liste dessinee par son proprietaire (WM_DRAWITEM, comme OS/2) ;
+    CBS_OWNERDRAW : extension d'OS2-Zero pour la liste deroulante }
+  LS_OWNERDRAW = 2; CBS_OWNERDRAW = $0100;
   SBS_VERT = 1;
   MS_ACTIONBAR = 1;
   MIS_TEXT = 1; MIS_SEPARATOR = 4; MIS_SUBMENU = $10; MIS_SYSCOMMAND = $40; MIS_HELP = $80;
@@ -278,6 +281,11 @@ Var
   { --- ancres et files --- }
   HabPid, HabErr, HabQ, HabMou : Array[0..MaxHab - 1] Of LongInt;
   QPid, QHab, QSize, QBuf, QHead, QCount, QCp, QStat, QLockIn, QAccel, QProc : Array[0..MaxQ - 1] Of LongInt;
+  { 1 : page 850 choisie par WinSetCp (bureau, LaunchPad, installation) :
+    vrais glyphes de la page 850 (a et o tilde, o barre...) ; sinon la
+    police du VGA (page 437), comme avant, pour les programmes qui
+    comptent sur ses caracteres (pi, sigma, cadres) }
+  QCp850 : Array[0..MaxQ - 1] Of LongInt;
   QPosX, QPosY, QTime, QQuit, QMou, QLastDown, QDownWin, QDownTime : Array[0..MaxQ - 1] Of LongInt;
   KpN : Array[0..MaxQ - 1] Of LongInt;                              { touches en attente }
   KpT, KpFs, KpCh, KpVk, KpSc : Array[0..MaxQ * 16 - 1] Of LongInt;
@@ -351,6 +359,11 @@ Var
   VbxFn, VbxNext : LongInt;
   VbxPk : Array[0..7] Of LongInt;
   VbxName, VbxErr : Array[0..63] Of Byte;
+  { mode integre de VirtualBox (VBOXGST.DLL, commandes 8 et 9) : mode
+    de l'hote (1 : region visible), somme de la derniere region envoyee,
+    rectangles (x1, y1, x2, y2, origine en haut a gauche) }
+  VbxSeam, VbxSum : LongInt;
+  VbxRc : Array[0..128 * 4 - 1] Of LongInt;
   GMode : LongInt;                        { 1 : ecran graphique }
   Susp, SuspPid, SuspTook : LongInt;      { ecran prete a un programme (WINSUSPENDSCREEN) }
   SesAddr, PmEpoch : LongInt;              { sessions du noyau (KrnSesCtl 15) }
@@ -2015,9 +2028,12 @@ End;
   GNU GPL 2+ avec lexception des polices ; Roman Czyborra, Paul
   Hardy et les contributeurs). Ecrit par TOOLS/MKSBCS.PY : ne pas
   modifier a la main. Index : (page * 128 + octet - 128) * 4 + rangee
-  Div 4 ; page 0 : 866, page 1 : 864. }
+  Div 4 ; page 0 : 866, page 1 : 864, page 2 : 852 (Sb852Map : octet
+  de la police du systeme pour un caractere commun aux pages 437 et
+  850, 0 = glyphe de la page 2), page 3 : 850 (Sb850Map : octet de la
+  police du systeme, en page 437, 0 = glyphe de la page 3). }
 Const
-  SbFontL : Array[0..1023] Of LongInt = (
+  SbFontL : Array[0..2047] Of LongInt = (
     $00000000, $6336361C, $63637F63, $00006363, $00000000, $6060607E, $6363637E, $00007E63, $00000000,
     $6363637E, $6363637E, $00007E63, $00000000, $6060607F, $60606060, $00006060, $00000000, $1B1B1B0F,
     $63333333, $C1C1FF63, $00000000, $6060607F, $6060607E, $00007F60, $00000000, $3F3F6D6D, $3F3F1E1E,
@@ -2131,11 +2147,144 @@ Const
     $00F70818, $00000000, $00000000, $1C000024, $42260A12, $00003844, $72080000, $0A122282, $1C140C04,
     $00000000, $72080000, $0A122282, $60130A0E, $00000000, $02000000, $02020202, $42422202, $00003C44,
     $02000000, $220A120A, $003C4242, $00000000, $00000000, $00000000, $44484A04, $28003C42, $00000000,
-    $7F000000, $7F7F7F7F, $00007F7F, $00000000, $00000000, $00000000, $00000000);
+    $7F000000, $7F7F7F7F, $00007F7F, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $361C0000, $6363001C, $63636363, $00003F67, $380E0000, $633E0000, $60606060, $00003E63, $00000000,
+    $00000000, $00000000, $00000000, $1C000000, $0E0F0C0C, $0C0C3C1C, $00003F0C, $00000000, $00000000,
+    $00000000, $00000000, $0000663B, $6363633E, $63636363, $00003E63, $663B0000, $633E0000, $63636363,
+    $00003E63, $00000000, $00000000, $00000000, $00000000, $0000380E, $0603037F, $6030180C, $00007F60,
+    $00000000, $00000000, $00000000, $00000000, $0000380E, $6063633E, $63606060, $00003E63, $00000000,
+    $00000000, $00000000, $00000000, $0000701C, $60606060, $60606060, $00007F60, $1C00380E, $0C0C0C0C,
+    $0C0C0C0C, $00003F0C, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00001C36, $60606060, $60606060, $00007F60, $3F000000, $181E1B1B, $18181818, $00007E18,
+    $0000380E, $6063633E, $63030E38, $00003E63, $380E0000, $633E0000, $630E3860, $00003E63, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00001C36, $0C0C0C7F,
+    $0C0C0C0C, $00000C0C, $03070000, $FC303633, $30303030, $00001C30, $00000000, $786C6060, $6060E070,
+    $00007F60, $00000000, $63000000, $63361C36, $00000000, $1C360000, $633E0000, $60606060, $00003E63,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $6336361C,
+    $63637F63, $03066363, $00000000, $633E0000, $63633F03, $03063F67, $00001C36, $0603037F, $6030180C,
+    $00007F60, $1C360000, $037F0000, $30180C06, $00007F60, $00000000, $6060607F, $6060607E, $070C7F60,
+    $00000000, $633E0000, $60607F63, $0E183E63, $00000000, $00000000, $00000000, $00000000, $380E0000,
+    $037F0000, $30180C06, $00007F60, $00001C36, $6063633E, $63606060, $00003E63, $00000000, $633E0000,
+    $030E3860, $380C3E63, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $0000380E, $6336361C, $63637F63, $00006363, $0000361C, $6336361C,
+    $63637F63, $00006363, $00001C36, $6060607F, $6060607E, $00007F60, $00000000, $6063633E, $63030E38,
+    $380C3E63, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00001818,
+    $0603037F, $6030180C, $00007F60, $18180000, $037F0000, $30180C06, $00007F60, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $003E6363,
+    $6336361C, $63637F63, $00006363, $3E636300, $633E0000, $63633F03, $00003F67, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $363E6300, $3E366363, $00000063, $03000000, $673F030F, $63636363, $00003F67, $00000000, $6363667C,
+    $636363FB, $00007C66, $0000386C, $6363667C, $63636363, $00007C66, $00003636, $6060607F, $6060607E,
+    $00007F60, $1F000000, $F87E1B1B, $D8D8D8D8, $000078F8, $00001C36, $7B737363, $676F6F7B, $00006367,
+    $0000380E, $0C0C0C3F, $0C0C0C0C, $00003F0C, $0000361C, $0C0C0C3F, $0C0C0C0C, $00003F0C, $1C360000,
+    $633E0000, $60607F63, $00003E63, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $0C0C0C7F, $0C0C0C0C, $380C0C0C, $001C361C, $63636363, $63636363, $00003E63,
+    $00000000, $00000000, $00000000, $00000000, $0000380E, $6363633E, $63636363, $00003E63, $00000000,
+    $00000000, $00000000, $00000000, $0000361C, $6363633E, $63636363, $00003E63, $0000380E, $7B737363,
+    $676F6F7B, $00006367, $380E0000, $737E0000, $63636363, $00006363, $1C360000, $737E0000, $63636363,
+    $00006363, $00001C36, $6063633E, $63030E38, $00003E63, $1C360000, $633E0000, $030E3860, $00003E63,
+    $0000380E, $6363637E, $66666C7E, $00006363, $0000380E, $63636363, $63636363, $00003E63, $380E0000,
+    $737E0000, $60606063, $00006060, $0000663B, $63636363, $63636363, $00003E63, $380E0000, $63630000,
+    $37636363, $3E03031F, $0000380E, $33336161, $0C0C0C1E, $00000C0C, $00000000, $7E181818, $18181818,
+    $380C0E18, $180C0600, $00000000, $00000000, $00000000, $00000000, $00000000, $00003E00, $00000000,
+    $663B0000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $070C0000, $00000000,
+    $00001C36, $00000000, $00000000, $63630000, $0000003E, $00000000, $00000000, $00000000, $3E60633E,
+    $033E6363, $00003E63, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $380C0000, $00000000, $00000000, $00000000, $00000000, $00003636, $00000000, $00000000, $00000000,
+    $1C1C0000, $00000000, $00000000, $00000000, $663B0000, $63630000, $63636363, $00003F67, $00001C36,
+    $6363637E, $66666C7E, $00006363, $1C360000, $737E0000, $60606063, $00006060, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $673E0300, $7B7B6F6F,
+    $00603E73, $00000000, $00000000, $00000000, $00000000, $03000000, $6F67663F, $737B7B6F, $00607E33,
+    $00000000, $63000000, $63361C36, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $F7FD633E, $F7FDFDF7, $00003E63, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $0000380E, $6336361C, $63637F63, $00006363, $0000361C, $6336361C, $63637F63,
+    $00006363, $00000E38, $6336361C, $63637F63, $00006363, $00000000, $F7DD633E, $DDF7F1F1, $00003E63,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $6E3B0000, $633E0000,
+    $63633F03, $00003F67, $00006E3B, $6336361C, $63637F63, $00006363, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $363E6300,
+    $3E366363, $00000063, $0E3B0000, $3F03331E, $63636363, $00003E63, $00000000, $6363667C, $636363FB,
+    $00007C66, $0000361C, $6060607F, $6060607E, $00007F60, $00003636, $6060607F, $6060607E, $00007F60,
+    $00000E38, $6060607F, $6060607E, $00007F60, $00000000, $0C1C0000, $0C0C0C0C, $00003F0C, $0000380E,
+    $0C0C0C3F, $0C0C0C0C, $00003F0C, $0000361C, $0C0C0C3F, $0C0C0C0C, $00003F0C, $00003636, $0C0C0C3F,
+    $0C0C0C0C, $00003F0C, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $0C0C0C0C, $0C0C0000, $00000C0C, $0000071C, $0C0C0C3F, $0C0C0C0C, $00003F0C, $00000000,
+    $00000000, $00000000, $00000000, $0000380E, $6363633E, $63636363, $00003E63, $00000000, $00000000,
+    $00000000, $00000000, $0000361C, $6363633E, $63636363, $00003E63, $00000E38, $6363633E, $63636363,
+    $00003E63, $6E3B0000, $633E0000, $63636363, $00003E63, $00006E3B, $6363633E, $63636363, $00003E63,
+    $00000000, $00000000, $00000000, $00000000, $60000000, $737E6060, $63636363, $60607E73, $60000000,
+    $63667C60, $607C6663, $00006060, $0000380E, $63636363, $63636363, $00003E63, $0000361C, $63636363,
+    $63636363, $00003E63, $00000E38, $63636363, $63636363, $00003E63, $380E0000, $63630000, $37636363,
+    $3E03031F, $0000380E, $33336161, $0C0C0C1E, $00000C0C, $007F0000, $00000000, $00000000, $00000000,
+    $180C0600, $00000000, $00000000, $00000000, $00000000, $00000000, $00003E00, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $FF00FF00, $00000000, $1C361B73,
+    $3F1F1B7C, $0000636F, $00000000, $7F7F7F3F, $0F0F0F3F, $000F0F0F, $00000000, $3E60633E, $033E6363,
+    $00003E63, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $380C0000,
+    $00000000, $00000000, $00000000, $00000000, $00003636, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $18000000, $18187838, $00007E18, $00000000, $3C000000, $063C0666,
+    $00003C66, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000, $00000000,
+    $00000000, $00000000, $00000000, $00000000, $00000000);
+  Sb852Map : Array[0..127] Of Byte = (
+    $80, $81, $82, $83, $84, $00, $00, $87, $00, $89, $00, $00, $8C, $00, $8E, $00,
+    $90, $00, $00, $93, $94, $00, $00, $00, $00, $99, $9A, $00, $00, $00, $00, $00,
+    $A0, $A1, $A2, $A3, $00, $00, $00, $00, $00, $00, $AA, $00, $00, $00, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $00, $00, $00, $00, $B9, $BA, $BB, $BC, $00, $00, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $00, $00, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $00,
+    $00, $00, $00, $00, $00, $00, $00, $00, $00, $D9, $DA, $DB, $DC, $00, $00, $DF,
+    $00, $E1, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00,
+    $00, $00, $00, $00, $00, $00, $F6, $00, $F8, $00, $00, $00, $00, $00, $FE, $FF);
+  Sb850Map : Array[0..127] Of Byte = (
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $00, $9C, $00, $00, $9F,
+    $A0, $A1, $A2, $A3, $A4, $A5, $A6, $A7, $A8, $00, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $00, $00, $00, $00, $B9, $BA, $BB, $BC, $9B, $9D, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $00, $00, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $00,
+    $00, $00, $00, $00, $00, $00, $00, $00, $00, $D9, $DA, $DB, $DC, $00, $00, $DF,
+    $00, $E1, $00, $00, $00, $00, $E6, $00, $00, $00, $00, $00, $00, $00, $00, $00,
+    $00, $F1, $00, $00, $00, $00, $F6, $00, $F8, $00, $FA, $00, $00, $FD, $FE, $FF);
 { --- fin des polices 866 et 864 --- }
 
 Procedure GGlyph(X, Y, Ch, Fg, Bg : LongInt; Opaque : Boolean); Forward;
 Function CurCp : LongInt; Forward;
+Function Cp850Real : Boolean; Forward;
 Function CpOkF(Cp : LongInt) : Boolean; Forward;
 
 { caractere de la page a double octet : Code = premier octet * 256 + second
@@ -2180,7 +2329,21 @@ Begin
   Begin
     C := CurCp;
     If C = 866 Then Sb := ((Ch And 255) - 128) * 16
-    Else If C = 864 Then Sb := (128 + (Ch And 255) - 128) * 16;
+    Else If C = 864 Then Sb := (128 + (Ch And 255) - 128) * 16
+    Else If C = 852 Then
+    Begin
+      { page 852 (roumain...) : caractere commun aux pages 437/850 pris
+        dans la police du systeme, sinon glyphe de SbFontL (page 2) }
+      If Sb852Map[(Ch And 255) - 128] <> 0 Then Ch := Sb852Map[(Ch And 255) - 128]
+      Else Sb := (256 + (Ch And 255) - 128) * 16;
+    End
+    Else If (C = 850) And Cp850Real Then
+    Begin
+      { page 850 demandee par WinSetCp : caractere de la page 437 pris dans
+        la police du systeme, sinon glyphe de SbFontL (page 3) }
+      If Sb850Map[(Ch And 255) - 128] <> 0 Then Ch := Sb850Map[(Ch And 255) - 128]
+      Else Sb := (384 + (Ch And 255) - 128) * 16;
+    End;
   End;
   If (X + 8 <= GCx1) Or (X >= GCx2) Or (Y + 16 <= GCy1) Or (Y >= GCy2) Then Exit;
   GHide(X, Y, X + 8, Y + 16);
@@ -5780,7 +5943,7 @@ Begin
   End;
   KpN[F] := 0;
   QPid[F] := MyPid; QHab[F] := Hab; QSize[F] := N; QHead[F] := 0; QCount[F] := 0;
-  QCp[F] := ProcCp; QStat[F] := 0; QLockIn[F] := 0; QAccel[F] := 0; QProc[F] := 0;
+  QCp[F] := ProcCp; QCp850[F] := 0; QStat[F] := 0; QLockIn[F] := 0; QAccel[F] := 0; QProc[F] := 0;
   QQuit[F] := 0; QMou[F] := 0; QLastDown[F] := 0; QDownWin[F] := -1; QDownTime[F] := 0;
   QPosX[F] := 0; QPosY[F] := 0; QTime[F] := 0;
   First := True;
@@ -7197,13 +7360,47 @@ Procedure VBoxClipSync; Forward;
 Procedure KClipSync; Forward;
 Function VBoxSimWanted : Boolean; Forward;
 
+{ Mode integre (seamless) de VirtualBox : l'hote n'affiche que la region
+  envoyee, les fenetres de premier niveau visibles (enfants du bureau),
+  sans le fond du bureau de PMSHELL (classe WPDesktop) ni celui de PM.
+  La region n'est renvoyee que si elle a change (somme des rectangles et
+  taille de l'ecran). }
+Procedure VBoxSeamless;
+Var I, N, X1, Y1, X2, Y2, Sum : LongInt;
+Begin
+  VbxPk[0] := 8; VbxPk[1] := 0;
+  If CallVb(VbxFn, LongInt(@VbxPk)) <> 0 Then
+  Begin
+    VbxSeam := VbxPk[1];
+    VbxSum := 0;
+  End;
+  If VbxSeam <> 1 Then Exit;
+  N := 0; Sum := ScrCX * 7 + ScrCY * 13 + 1;
+  For I := 2 To MaxWin - 1 Do
+    If (N < 128) And (WUse[I] <> 0) And (WPar[I] = 0) Then
+      If (WCls[I] < 0) Or (ClsGet(WCls[I]) <> 'WPDesktop') Then
+        If VisRect(I, X1, Y1, X2, Y2) Then
+        Begin
+          VbxRc[N * 4] := X1; VbxRc[N * 4 + 1] := ScrCY - Y2;
+          VbxRc[N * 4 + 2] := X2; VbxRc[N * 4 + 3] := ScrCY - Y1;
+          Sum := Sum * 31 + X1 * 3 + Y1 * 5 + X2 * 7 + Y2 * 11 + N;
+          Inc(N);
+        End;
+  If Sum = 0 Then Sum := 1;
+  If Sum = VbxSum Then Exit;
+  VbxSum := Sum;
+  VbxPk[0] := 9; VbxPk[1] := N; VbxPk[2] := LongInt(@VbxRc);
+  Dummy := CallVb(VbxFn, LongInt(@VbxPk));
+End;
+
 Procedure VBoxCheck;
 Var H, F, W, Hh, B, K : LongInt;
 Begin
   If GMode = 0 Then Exit;
   K := KGetTickCount;
   If (VbxNext <> 0) And (K - VbxNext < 0) Then Exit;
-  VbxNext := K + 300;
+  { mode integre : region suivie de plus pres (fenetres deplacees) }
+  If VbxSeam = 1 Then VbxNext := K + 100 Else VbxNext := K + 300;
   { une session plein ecran est au premier plan : le presse-papiers
     partage seul (il sert aussi a ces sessions, par le noyau) }
   If Not GMine Then
@@ -7236,6 +7433,8 @@ Begin
   If VbxFn = -1 Then Exit;
   { presse-papiers partage (VBOXGST.DLL, commandes 6 et 7) }
   VBoxClipSync;
+  { mode integre (VBOXGST.DLL, commandes 8 et 9) }
+  VBoxSeamless;
   VbxPk[0] := 3;
   If CallVb(VbxFn, LongInt(@VbxPk)) = 0 Then Exit;
   W := VbxPk[1] And Not 7; Hh := VbxPk[2]; B := VbxPk[3];
@@ -9723,8 +9922,28 @@ Begin
   End;
 End;
 
+{ article dessine par le proprietaire (LS_OWNERDRAW, CBS_OWNERDRAW) :
+  WM_DRAWITEM (mp1 : identificateur, mp2 : OWNERITEM, comme OS/2 :
+  hwnd, hps, fsState, fsAttribute, fsStateOld, fsAttributeOld, rclItem,
+  idItem, hItem). Le fond est deja peint (couleur de selection si
+  l'article est choisi). Le proprietaire retourne TRUE s'il a tout
+  dessine ; FALSE : PMWIN ecrit le texte, a partir de rclItem.xLeft si
+  le proprietaire l'a avance (extension d'OS2-Zero : petite image, comme
+  un drapeau, devant le texte). Retour : position du texte, ou -1 }
+Function OwnerItem(I, Hps, Ix, It, X1, Y1, X2, Y2 : LongInt; Sel : Boolean) : LongInt;
+Var Oi : Array[0..11] Of LongInt;
+Begin
+  Oi[0] := HwOf(I); Oi[1] := Hps;
+  If Sel Then Oi[2] := 1 Else Oi[2] := 0;
+  Oi[3] := 0; Oi[4] := Oi[2]; Oi[5] := 0;
+  Oi[6] := X1; Oi[7] := Y1; Oi[8] := X2; Oi[9] := Y2;
+  Oi[10] := Ix; Oi[11] := ItHandle[It];
+  If SendM(OwnerH(I), WM_DRAWITEM, WId[I], LongInt(@Oi)) <> 0 Then OwnerItem := -1
+  Else OwnerItem := MaxI(X1, MinI(Oi[6], X2));
+End;
+
 Procedure ListPaint(I : LongInt);
-Var K, A, ASel, R, Rows, Ix, It, Y, N, Xr : LongInt; Foc : Boolean;
+Var K, A, ASel, R, Rows, Ix, It, Y, N, Xr, Tx : LongInt; Foc, Od : Boolean;
 Begin
   K := BeginP(I);
   If K < 0 Then Exit;
@@ -9736,6 +9955,7 @@ Begin
   Rows := LRows(I);
   Xr := WCX[I] - LM(I) - LSbW(I);
   N := (Xr - LM(I)) Div 8;
+  Od := (GMode <> 0) And ((WStyle[I] And LS_OWNERDRAW) <> 0);
   For R := 0 To Rows - 1 Do
   Begin
     Ix := WS0[I] + R;
@@ -9743,12 +9963,15 @@ Begin
     If It >= 0 Then
     Begin
       Y := WCY[I] - LM(I) - 16 * (R + 1);
-      If LSel(It) Then
+      If LSel(It) Then FillPS(K, LM(I), Y, Xr, Y + 16, 32, ASel);
+      Tx := LM(I) + 8;
+      If Od Then Tx := OwnerItem(I, $50530001 + K, Ix, It, LM(I), Y, Xr, Y + 16, LSel(It));
+      If Tx >= 0 Then
       Begin
-        FillPS(K, LM(I), Y, Xr, Y + 16, 32, ASel);
-        TextPS(K, LM(I) + 8, Y, N - 1, ItTextGet(It), ASel, ASel, False);
-      End
-      Else TextPS(K, LM(I) + 8, Y, N - 1, ItTextGet(It), A, A, False);
+        If Od Then Tx := MaxI(Tx, LM(I) + 8);
+        If LSel(It) Then TextPS(K, Tx, Y, (Xr - Tx) Div 8, ItTextGet(It), ASel, ASel, False)
+        Else TextPS(K, Tx, Y, (Xr - Tx) Div 8, ItTextGet(It), A, A, False);
+      End;
       If Foc And (Ix = WS1[I]) Then
       Begin
         If GMode <> 0 Then GDotPS(K, LM(I), Y, Xr, Y + 16, (A And 15))
@@ -10055,7 +10278,7 @@ End;
 { liste deroulante du champ combine I : sous le champ (ou au-dessus pres
   du bas de l'ecran), articles du champ, choix au clic ou par Entree }
 Procedure OpenDrop(I : LongInt);
-Var N, K, Hh, X, Y, Hw, L, J : LongInt; S : String;
+Var N, K, Hh, X, Y, Hw, L, J, St : LongInt; S : String;
 Begin
   CloseDrop;
   N := ItCnt(I);
@@ -10064,7 +10287,8 @@ Begin
   X := AbsX(I); Y := AbsY(I) - Hh;
   If Y < 0 Then Y := AbsY(I) + WCY[I];
   DropText[0] := 0;
-  Hw := WinCreateWindow(HWND_DESKTOP, $FFFF0007, LongInt(@DropText), WS_VISIBLE, X, Y, WCX[I], Hh, HwOf(I),
+  If (WStyle[I] And CBS_OWNERDRAW) <> 0 Then St := WS_VISIBLE Or LS_OWNERDRAW Else St := WS_VISIBLE;
+  Hw := WinCreateWindow(HWND_DESKTOP, $FFFF0007, LongInt(@DropText), St, X, Y, WCX[I], Hh, HwOf(I),
                         HWND_TOP, $7FF0, 0, 0);
   L := WIdx(Hw);
   If L < 2 Then Exit;
@@ -10076,11 +10300,34 @@ Begin
     For J := 1 To Length(S) Do DropText[J - 1] := Ord(S[J]);
     DropText[Length(S)] := 0;
     Dummy := SendM(Hw, LM_INSERTITEM, -1, LongInt(@DropText));
+    Dummy := SendM(Hw, LM_SETITEMHANDLE, K, ItHandle[ItAt(I, K)]);
   End;
   If LCur(I) >= 0 Then Dummy := SendM(Hw, LM_SELECTITEM, LCur(I), 1);
   DropFill := 0;
   { le cadre du champ reste actif (la liste ne prend pas le focus : les
     fleches du champ changent la valeur, le clic choisit) }
+End;
+
+{ champ d'une liste deroulante CBS_OWNERDRAW : l'article courant est
+  dessine comme dans la liste (WM_DRAWITEM au proprietaire) }
+Procedure ComboOdPaint(I : LongInt);
+Var K, A, It, X, Y, Xr : LongInt;
+Begin
+  K := BeginP(I);
+  If K < 0 Then Exit;
+  A := Attr(PPColor(I, 1, -17), PPColor(I, 3, -47));
+  If (WStyle[I] And WS_DISABLED) <> 0 Then A := (A And $F0) Or 8;
+  FillPS(K, 0, 0, WCX[I], WCY[I], 32, A);
+  GSunkenPS(K, 0, 0, WCX[I], WCY[I]);
+  Y := EfY(I); Xr := WCX[I] - 20;
+  X := EfM(I);
+  It := ItAt(I, WS5[I]);
+  If It >= 0 Then X := OwnerItem(I, $50530001 + K, WS5[I], It, X, Y, Xr, Y + 16, False);
+  If X >= 0 Then TextPS(K, X, Y, (Xr - X) Div 8, WTextGet(I), A, A, False);
+  { focus : cadre pointille (pas de curseur de saisie, il tomberait sur
+    l'image dessinee par le proprietaire) }
+  If FocusWin = I Then GDotPS(K, EfM(I), Y, Xr, Y + 16, (A And 15));
+  EndP(K);
 End;
 
 Function ComboProc(I, Msg, Mp1, Mp2 : LongInt) : LongInt;
@@ -10109,9 +10356,18 @@ Begin
     WS5[I] := -1;
     ComboProc := EntryProc(I, Msg, 0, Mp2);
   End
+  Else If (Msg = WM_SETFOCUS) And (GMode <> 0) And ((WStyle[I] And CBS_OWNERDRAW) <> 0) Then
+  Begin
+    ComboProc := EntryProc(I, Msg, Mp1, Mp2);
+    If Mp2 <> 0 Then Dummy := WinShowCursor(HwOf(I), 0);
+    InvalWin(I);
+  End
+  Else If Msg = WM_DRAWITEM Then
+    { article de la liste ouverte : au proprietaire du champ }
+    ComboProc := SendM(OwnerH(I), WM_DRAWITEM, WId[I], Mp2)
   Else If Msg = WM_PAINT Then
   Begin
-    EfPaint(I);
+    If (GMode <> 0) And ((WStyle[I] And CBS_OWNERDRAW) <> 0) Then ComboOdPaint(I) Else EfPaint(I);
     K := WinGetPS(HwOf(I));
     If K <> 0 Then
     Begin
@@ -13169,6 +13425,14 @@ Begin
   If Q < 0 Then CurCp := 850 Else CurCp := QCp[Q];
 End;
 
+{ la file courante a-t-elle choisi la page 850 par WinSetCp ? }
+Function Cp850Real : Boolean;
+Var Q : LongInt;
+Begin
+  Q := CurQ;
+  Cp850Real := (Q >= 0) And (QCp850[Q] <> 0);
+End;
+
 Function WinQueryCp(Hmq : LongInt) : LongInt;
 Var Q : LongInt;
 Begin
@@ -13184,6 +13448,7 @@ Begin
   Else
   Begin
     QCp[Q] := Cp;
+    QCp850[Q] := Ord(Cp = 850);
     WinSetCp := 1;
   End;
 End;
@@ -16856,7 +17121,7 @@ Var
 
 BEGIN
   GShad := 0; GDirty := 0; GFlushT := 0; GFlushLock := 0; GShadBlk := 0;
-  VbxFn := 0; VbxNext := 0;
+  VbxFn := 0; VbxNext := 0; VbxSeam := 0; VbxSum := 0;
   HwBit := $80000000;
   DropCombo := -1; DropList := -1; DropFill := 0;
   GMode := 0;

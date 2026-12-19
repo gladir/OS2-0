@@ -14104,6 +14104,10 @@ Var
   LastPrimaryName : TString; { dernier ident charge par ParsePrimary }
   LastVarTypeIdx : LongInt; { type index du dernier ident charge }
   LastExprIsPascalStr : Boolean; { True = EAX pointe sur format Pascal [len][chars][NUL] }
+  { True = EAX vient d'etre charge par GenLoadVar avec l'adresse d'une
+    constante chaine nommee rangee en ASCIIZ (sans octet de longueur) :
+    NOM[i] doit reculer d'un octet, comme le litteral 'abc'[i] }
+  LastLoadConstAsciiz : Boolean;
   WantCharLit : Boolean;   { contexte Char : un litteral d un caractere est un code, pas une chaine }
 
   { Pile de boucles pour Break/Continue (TODO 13) }
@@ -14543,6 +14547,7 @@ Var
   OLevel, OPI, OLI, OParI : LongInt;
 Begin
   Up := StrUpperCase(Name);
+  LastLoadConstAsciiz := False;
   LastVarTypeIdx := GetVarTypeIdx(PI, Up);
   If PI >= 0 Then
   Begin
@@ -14671,6 +14676,7 @@ Begin
         EmitInstr('LEA EAX,[' + DataTab^[SymTab^[SI]^.Offset]^.LblName + ']');
         LastVarTypeIdx := TY_IDX_STRING;
         LastExprIsPascalStr := DataTab^[SymTab^[SI]^.Offset]^.IsPStr;   { constante avec #0 : format Pascal }
+        LastLoadConstAsciiz := Not LastExprIsPascalStr;
         Exit;
       End;
       If TypeIsReal(SymTab^[SI]^.TypeIdx) And W32Fpu And (SymTab^[SI]^.Offset >= 0) And
@@ -15292,6 +15298,20 @@ Begin
   End;
   If W32Fpu Then EnsureImplicitGlobal(Up);
   SI := SymFind(Up);
+  { adresse d'une constante chaine nommee (Move(NOM[1], ...), @NOM[i]) :
+    sa donnee statique ; sans ce cas, le nom d'une variable inexistante
+    etait pris (Move copiait n'importe quoi). En ASCIIZ (sans octet de
+    longueur), NOM[i] recule d'un octet comme pour la lecture. }
+  If W32Fpu And (SI >= 0) And (SymTab^[SI]^.Kind = SK_CONST) And
+     (SymTab^[SI]^.TypeIdx = TY_IDX_STRING) And (SymTab^[SI]^.Offset >= 0) And
+     (SymTab^[SI]^.Offset < DataCount) And (DataTab^[SymTab^[SI]^.Offset]^.Kind = DK_STR) Then
+  Begin
+    EmitInstr('LEA EAX,[' + DataTab^[SymTab^[SI]^.Offset]^.LblName + ']');
+    If (Not DataTab^[SymTab^[SI]^.Offset]^.IsPStr) And (Not EPAtEnd) And
+       (TokenPool^[EP]^.Kind = TK_PUNCT) And TokIsP(EP, '[') Then
+      EmitInstr('DEC EAX');
+    Exit;
+  End;
   If SI >= 0 Then
     VarRef := SymTab^[SI]^.MangledName
   Else
@@ -15408,7 +15428,15 @@ Begin
     Begin
       SI := SymFind(Up);
       If (SI >= 0) And (SymTab^[SI]^.Kind = SK_VAR) Then IsVarName := True
-      Else If (SI < 0) And (WithDepth > 0) And (WithFieldIndex(Up, FOfs) >= 0) Then IsVarName := True;
+      Else If (SI < 0) And (WithDepth > 0) And (WithFieldIndex(Up, FOfs) >= 0) Then IsVarName := True
+      { Move(NOM[1], ...) d'une constante chaine nommee : l'adresse de son
+        caractere (elle etait evaluee comme une valeur : le code du
+        caractere servait d'adresse) }
+      Else If (SI >= 0) And (SymTab^[SI]^.Kind = SK_CONST) And
+              (SymTab^[SI]^.TypeIdx = TY_IDX_STRING) And (SymTab^[SI]^.Offset >= 0) And
+              (SymTab^[SI]^.Offset < DataCount) And
+              (DataTab^[SymTab^[SI]^.Offset]^.Kind = DK_STR) And TokIsPunct(EP + 1, '[') Then
+        IsVarName := True;
     End;
     { F(...)^... (Move(F^[0], ...)) : adresse dans ce que rend la fonction }
     If (Not IsVarName) And (FuncDerefAt(PI, EP) >= 0) Then IsVarName := True;
@@ -25110,7 +25138,13 @@ Begin
       { 'abc'[i] : le litteral est en ASCIIZ (pas d octet de longueur) }
       If W32Fpu And (EP > 0) And (TokenPool^[EP - 1]^.Kind = TK_STRING) And
          (Not LastExprIsPascalStr) Then
+        EmitInstr('DEC EAX')
+      { NOM[i] d'une constante chaine nommee (Const NOM = '...') : elle est
+        aussi en ASCIIZ ; sans ce recul, NOM[i] lisait le caractere i + 1 }
+      Else If W32Fpu And LastLoadConstAsciiz And (EP > 0) And
+              (TokenPool^[EP - 1]^.Kind = TK_IDENT) And (Not LastExprIsPascalStr) Then
         EmitInstr('DEC EAX');
+      LastLoadConstAsciiz := False;
       Inc(EP);
       SavedTypeIdx := LastVarTypeIdx;
       ParseIndexW32(PI, SavedTypeIdx);
@@ -28569,6 +28603,67 @@ End;
 { EP pointe sur CASE a l entree.                                }
 { ------------------------------------------------------------ }
 
+{ Etiquette de CASE calculable a la compilation : du jeton I jusqu a
+  ',' ':' ou '..' (hors parentheses), seulement des litteraux, des
+  operateurs, des parentheses, des constantes nommees et les fonctions
+  que ConstTokExprAt sait calculer (Ord, Chr, Succ, Pred, SizeOf...).
+  Avant, Ord('0')..Ord('9') passait par le chemin des expressions a
+  l execution, qui ne connaissait pas les plages : mauvaise branche. }
+Function CaseLblConst(I : LongInt) : Boolean;
+Var Par, SI : LongInt; Up : TString; K : TTokenKind;
+Begin
+  CaseLblConst := False;
+  Par := 0;
+  While I < TokenCount Do
+  Begin
+    K := TokenPool^[I]^.Kind;
+    If Par = 0 Then
+      If TokIsPunct(I, ',') Or TokIsPunct(I, ':') Or
+         ((K = TK_PUNCT) And (TokenPool^[I]^.Val = '..')) Then Break;
+    If TokIsPunct(I, '(') Then Inc(Par)
+    Else If TokIsPunct(I, ')') Then
+    Begin
+      If Par = 0 Then Exit;
+      Dec(Par);
+    End
+    Else If (K = TK_INTEGER) Or (K = TK_CHAR) Or (K = TK_OP) Then
+    Begin
+    End
+    Else If K = TK_STRING Then
+    Begin
+      If Length(TokenPool^[I]^.Val) <> 1 Then Exit;
+    End
+    Else If (K = TK_IDENT) Or (K = TK_KEYWORD) Then
+    Begin
+      Up := StrUpperCase(TokenPool^[I]^.Val);
+      If (Up = 'DIV') Or (Up = 'MOD') Or (Up = 'SHL') Or (Up = 'SHR') Or (Up = 'AND') Or
+         (Up = 'OR') Or (Up = 'XOR') Or (Up = 'NOT') Or (Up = 'TRUE') Or (Up = 'FALSE') Or
+         (Up = 'MAXINT') Or (Up = 'MAXLONGINT') Then
+      Begin
+      End
+      { fonction integree seulement suivie de '(' : une variable peut
+        s appeler Lo, Hi ou Low }
+      Else If ((Up = 'ORD') Or (Up = 'CHR') Or (Up = 'ABS') Or (Up = 'PRED') Or (Up = 'SUCC') Or
+         (Up = 'LO') Or (Up = 'HI') Or (Up = 'BYTE') Or (Up = 'WORD') Or (Up = 'INTEGER') Or
+         (Up = 'LONGINT') Or (Up = 'CHAR') Or (Up = 'SMALLINT') Or (Up = 'SHORTINT') Or
+         (Up = 'SIZEOF') Or (Up = 'HIGH') Or (Up = 'LOW')) And TokIsPunct(I + 1, '(') Then
+      Begin
+        { SizeOf/High/Low(X) : l argument est un nom de type ou de variable }
+        If ((Up = 'SIZEOF') Or (Up = 'HIGH') Or (Up = 'LOW')) And TokIsPunct(I + 1, '(') Then
+          I := I + 2;
+      End
+      Else
+      Begin
+        SI := SymFind(Up);
+        If (SI < 0) Or (SymTab^[SI]^.Kind <> SK_CONST) Then Exit;
+      End;
+    End
+    Else Exit;
+    Inc(I);
+  End;
+  CaseLblConst := True;
+End;
+
 Procedure ParseCaseStmt(PI : LongInt);
 Var
   LblEnd  : TString;
@@ -28627,22 +28722,39 @@ Begin
 
       { Lire la valeur : constante (entier, caractere, constante nommee, expression constante) }
       CaseVal := 0;
-      If (TokenPool^[EP]^.Kind = TK_INTEGER) Or (TokenPool^[EP]^.Kind = TK_CHAR) Or
-         ((TokenPool^[EP]^.Kind = TK_STRING) And (Length(TokenPool^[EP]^.Val) = 1)) Or
-         ((TokenPool^[EP]^.Kind = TK_OP) And (TokenPool^[EP]^.Val = '-')) Or
-         ((TokenPool^[EP]^.Kind = TK_IDENT) And (SymFind(StrUpperCase(TokenPool^[EP]^.Val)) >= 0) And
-          (SymTab^[SymFind(StrUpperCase(TokenPool^[EP]^.Val))]^.Kind = SK_CONST)) Then
+      If CaseLblConst(EP) Then
       Begin
         CaseVal := ConstTokExprAt(EP);
       End
       Else
       Begin
         ParseExpr(PI);
-        { Valeur dans EAX, stocker en EBX }
-        EmitInstr('MOV EBX,EAX');
-        EmitInstr('MOV EAX,DWORD PTR [ESP]');
-        EmitInstr('CMP EAX,EBX');
-        EmitInstr('JE ' + LblHit);
+        If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
+           (TokenPool^[EP]^.Val = '..') Then
+        Begin
+          { plage dont la borne basse n est pas constante : bornes
+            calculees a l execution }
+          Inc(EP);  { consommer .. }
+          EmitInstr('PUSH EAX');
+          ParseExpr(PI);
+          EmitInstr('MOV EBX,EAX');
+          EmitInstr('POP ECX');
+          LblSkip := LabelGen;
+          EmitInstr('MOV EAX,DWORD PTR [ESP]');
+          EmitInstr('CMP EAX,ECX');
+          EmitInstr('JL ' + LblSkip);
+          EmitInstr('CMP EAX,EBX');
+          EmitInstr('JLE ' + LblHit);
+          EmitLabel(LblSkip);
+        End
+        Else
+        Begin
+          { Valeur dans EAX, stocker en EBX }
+          EmitInstr('MOV EBX,EAX');
+          EmitInstr('MOV EAX,DWORD PTR [ESP]');
+          EmitInstr('CMP EAX,EBX');
+          EmitInstr('JE ' + LblHit);
+        End;
 
         If (Not EPAtEnd) And (TokenPool^[EP]^.Kind = TK_PUNCT) And
            (TokIsP(EP, ',')) Then
@@ -28659,14 +28771,28 @@ Begin
          (TokenPool^[EP]^.Val = '..') Then
       Begin
         Inc(EP);  { consommer .. }
-        RangeHi := ConstTokExprAt(EP);
         { hors de cette plage : essayer la valeur suivante de la branche }
         LblSkip := LabelGen;
-        EmitInstr('MOV EAX,DWORD PTR [ESP]');
-        EmitInstr('CMP EAX,' + IntToStr_(CaseVal));
-        EmitInstr('JL ' + LblSkip);
-        EmitInstr('CMP EAX,' + IntToStr_(RangeHi));
-        EmitInstr('JLE ' + LblHit);
+        If CaseLblConst(EP) Then
+        Begin
+          RangeHi := ConstTokExprAt(EP);
+          EmitInstr('MOV EAX,DWORD PTR [ESP]');
+          EmitInstr('CMP EAX,' + IntToStr_(CaseVal));
+          EmitInstr('JL ' + LblSkip);
+          EmitInstr('CMP EAX,' + IntToStr_(RangeHi));
+          EmitInstr('JLE ' + LblHit);
+        End
+        Else
+        Begin
+          { borne haute calculee a l execution }
+          ParseExpr(PI);
+          EmitInstr('MOV EBX,EAX');
+          EmitInstr('MOV EAX,DWORD PTR [ESP]');
+          EmitInstr('CMP EAX,' + IntToStr_(CaseVal));
+          EmitInstr('JL ' + LblSkip);
+          EmitInstr('CMP EAX,EBX');
+          EmitInstr('JLE ' + LblHit);
+        End;
         EmitLabel(LblSkip);
       End
       Else
@@ -67491,12 +67617,15 @@ Begin
   E('CMP ECX,ESI'); E('JLE ' + R('ADL_A')); E('MOV ECX,ESI');
   L('ADL_A');
   E('SUB EDI,ECX'); E('MOV DWORD PTR [EAX-4],EDI');   { nouvelle longueur }
+  { la fin de la chaine (nouvelle longueur - index + 1 octets, plus le
+    NUL final) est deplacee par sa longueur : une AnsiString peut contenir
+    des #0 (donnees binaires) ; la copie s arretait au premier #0 et
+    laissait les anciens octets derriere (Delete(S, 1, K) sur une archive
+    ou une reponse gzip la corrompait) }
+  E('MOV EBX,EDI'); E('SUB EBX,EDX'); E('ADD EBX,2');
   E('LEA EDI,[EAX+EDX-1]');
   E('LEA ESI,[EDI+ECX]');
-  L('ADL_L');
-  E('MOV CL,BYTE PTR [ESI]'); E('MOV BYTE PTR [EDI],CL');
-  E('INC ESI'); E('INC EDI');
-  E('TEST CL,CL'); E('JNZ ' + R('ADL_L'));
+  E('MOV ECX,EBX'); E('CLD'); E('REP MOVSB');
   L('ADL_X');
   E('POPAD'); E('RET');
 End;

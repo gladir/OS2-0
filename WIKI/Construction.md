@@ -37,6 +37,9 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : identificateurs non déclarés et lignes de plus de 255 caractères](#os2pc--identificateurs-non-déclarés-et-lignes-de-plus-de-255-caractères)
 - [OS2PC : des exécutables plus petits (ISO de 92,7 Mo à 71,5 Mo)](#os2pc--des-exécutables-plus-petits-iso-de-927-mo-à-715-mo)
 - [Programmes compressés (TOOLS/MKZEXE.PAS et noyau)](#programmes-compressés-toolsmkzexepas-et-noyau)
+- [OS2PC : Delete sur une AnsiString qui contient des #0 (corrigé)](#os2pc--delete-sur-une-ansistring-qui-contient-des-0-corrigé)
+- [OS2PC : constante chaîne indexée, NOM[i] (corrigé)](#os2pc--constante-chaîne-indexée-nomi-corrigé)
+- [OS2PC : plage de Case calculée, Ord('0')..Ord('9') (corrigé)](#os2pc--plage-de-case-calculée-ord0ord9-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -132,6 +135,41 @@ Essais : un programme d'essai (types et constantes du même nom dans trois proc�
 	<li><b>ANYMP4</b> (Convertisseur de format vidéo) et <b>VIDPLAY</b> (Visionneuse vidéo) : le décodeur AAC remettait son canal à zéro avec <code>SizeOf(TChannel)</code>, qui donnait le <code>TChannel</code> du décodeur AC3, déclaré plus loin (20 153 octets au lieu de 20 184) : les 31 derniers octets du canal n'étaient pas remis à zéro ;</li>
 	<li><b>BASH</b> : la commande <code>lex</code> allouait ses rangées avec <code>SizeOf(Integer)</code> = 4, parce que <code>TLanguage = Integer</code> de la commande <code>mkmanifest</code> avait renommé <code>Integer</code> ; c'est maintenant 2.</li>
 </ul>
+
+## OS2PC : Delete sur une AnsiString qui contient des #0 (corrigé)
+
+<b>Corrigé.</b> La routine du runtime d'OS2PC qui fait <code>Delete</code> sur une AnsiString (<code>ASTRDELETE</code>, dans <code>TOOLS/OS2PC.PAS</code>) recopiait la fin de la chaîne octet par octet jusqu'au premier #0 et laissait les anciens octets derrière lui. Une AnsiString peut contenir des #0 (données binaires) : <code>Delete(S, 1, K)</code> sur une réponse gzip ou une archive la corrompait. La fin de la chaîne (nouvelle longueur moins l'indice plus un octet, et le #0 final) est maintenant déplacée d'un bloc par <code>REP MOVSB</code>. Le défaut a été trouvé avec NPM de Zero Node.js (lecture HTTP « chunked » puis décompression) ; essai : <code>Delete(S, 5, 2)</code> sur <code>'AB'#0'CDEF'#0'GH'</code> donne maintenant <code>'AB'#0'CF'#0'GH'</code>. OS2PC corrigé se compile toujours lui-même.
+
+## OS2PC : constante chaîne indexée, NOM[i] (corrigé)
+
+<b>Corrigé.</b> Une constante chaîne nommée (<code>Const Dig = '0123456789abcdef';</code>) est rangée par OS2PC en ASCIIZ, sans octet de longueur. Le littéral indexé (<code>'abc'[2]</code>) en tenait compte, mais pas la constante nommée : <code>Dig[I]</code> lisait le caractère <code>I + 1</code>, dans tous les modes (Turbo Pascal, <code>{$MODE OBJFPC}</code>, <code>{$H+}</code> ou <code>{$H-}</code>), et <code>Dig[Length(Dig)]</code> lisait le #0 final. L'adresse d'un caractère de la constante était fausse aussi : <code>Move(Sig[1], Buf, 6)</code> prenait le code du caractère pour une adresse et copiait n'importe quoi, et <code>Move</code> d'une constante dans le programme principal était refusé (« identificateur inconnu »). Maintenant :
+<ul>
+	<li><code>NOM[i]</code> (lecture, comparaison, <code>Case</code>, paramètre, concaténation) recule d'un octet comme le littéral (<code>ParsePostfix</code>, drapeau posé par <code>GenLoadVar</code>) ;</li>
+	<li><code>@NOM[i]</code> et <code>Move(NOM[i], ...)</code> prennent l'adresse de la donnée de la constante (<code>GenLoadAddr</code>, <code>ParseVarArgAddr</code>) ;</li>
+	<li>une constante qui contient un #0 est rangée au format Pascal (avec l'octet de longueur) et ne change pas ; les constantes typées (<code>Const T : String[16] = '...'</code>) et les constantes déclarées dans une procédure (rangées avec l'octet de longueur) n'avaient pas le défaut et ne changent pas.</li>
+</ul>
+Programmes corrigés du même coup en les recompilant : le Pendu (<code>HANGMAN.PAS</code> : la lettre choisie par fréquence sautait le E et finissait sur le #0, hors du tableau), Outlink (signature des sauvegardes), Paint (signature <code>GIF87a</code>/<code>GIF89a</code> des GIF enregistrés), Sumy (translittération des lettres accentuées de U+0100 à U+017F), L'Apocalypse des Smilings (signature des parties enregistrées). Les sauvegardes d'Outlink et les parties de L'Apocalypse des Smilings écrites avant la correction (signature décalée <code>EBACKUP</code>#0 ou <code>POCAL01</code>#0) restent lisibles. NPM.PAS recopiait déjà ces constantes dans une variable avant de les indexer ; ce contournement reste juste.
+
+Essais dans OS2-Zero (QEMU) avec OS2PC hôte et avec OS2PC.EXE compilé par lui-même : <code>Dig[1]</code>, <code>Dig[I]</code>, <code>Dig[I + 1]</code>, <code>Dig[(I Shr 1) + 1]</code>, concaténation, <code>Ord</code>, <code>If</code>, <code>Case</code>, paramètre, dernier caractère, constante locale, constante avec #0, constante typée, littéral, <code>@Sig[3]</code> et <code>Move(Sig[1], Buf, 6)</code> (dans une procédure et dans le programme principal) donnent tous le bon caractère ; l'ancien compilateur donnait le suivant.
+
+## OS2PC : plage de Case calculée, Ord('0')..Ord('9') (corrigé)
+
+<b>Corrigé.</b> OS2PC ne calculait à la compilation une étiquette de <code>Case</code> que si elle commençait par un littéral (<code>5</code>, <code>'a'</code>, <code>#13</code>, <code>-1</code>) ou par une constante nommée. Une étiquette comme <code>Ord('0')</code>, <code>Chr(65)</code>, <code>Succ('k')</code>, <code>SizeOf(LongInt) * 4</code> ou <code>LongInt($C0000033)</code> passait par le chemin des expressions évaluées à l'exécution. Ce chemin ne comparait qu'à une seule valeur et ne connaissait pas les plages : avec <code>Ord('0')..Ord('9') :</code>, le <code>..</code> restait non lu et le sélecteur allait dans une mauvaise branche. L'ancien compilateur avait le même défaut, dans tous les modes.
+
+Ce qui change dans <code>ParseCaseStmt</code> (<code>TOOLS/OS2PC.PAS</code>) :
+<ul>
+	<li><b>Étiquettes constantes</b> : la nouvelle fonction <code>CaseLblConst</code> reconnaît toute étiquette calculable, faite de littéraux, d'opérateurs, de parenthèses, de constantes nommées et des fonctions que le calcul des constantes connaît (<code>Ord</code>, <code>Chr</code>, <code>Succ</code>, <code>Pred</code>, <code>Lo</code>, <code>Hi</code>, <code>Abs</code>, <code>SizeOf</code>, <code>High</code>, <code>Low</code>, transtypages). Elle est calculée à la compilation, plages comprises, des deux côtés du <code>..</code>. Un nom de fonction intégrée ne compte que s'il est suivi de <code>(</code> : une variable peut s'appeler <code>Lo</code> ou <code>Hi</code>.</li>
+	<li><b>Bornes variables</b> : une plage dont une borne n'est pas constante (<code>Lo..Hi</code> avec deux variables, que permet OS2PC) compare maintenant aux deux bornes calculées à l'exécution.</li>
+</ul>
+
+Free Pascal sert de référence. Dans OS2-Zero sous QEMU, avec l'OS2PC hôte et avec OS2PC.EXE compilé par lui-même, le programme d'essai donne la même sortie que Free Pascal pour : <code>Ord('0')..Ord('9')</code>, deux plages sur une même ligne, <code>Ord('_'), Ord('$')</code>, <code>N + 100..N * 20</code>, <code>-3..-1</code>, <code>SizeOf(LongInt) * 1000</code>, <code>Chr(65)..Chr(70)</code>, <code>Succ('k')..Pred('o')</code>, une énumération (<code>Rouge..Vert</code>, <code>Succ(Vert)</code>), les bornes variables (<code>Lo..Hi</code>, <code>Hi + 1..Hi + 1</code>) et <code>LongInt($C0000033)</code>. L'ancien compilateur se trompait sur les plages avec <code>Ord</code> et <code>Chr</code> et sur les bornes variables.
+
+Les 328 programmes du dépôt ont été compilés avec l'ancien et le nouvel OS2PC. 24 binaires changent :
+<ul>
+	<li>presque tous parce que des étiquettes simples (<code>Ord('n') :</code>, <code>Chr(92)</code>, <code>LongInt($C0000033)</code> dans SMB.IFS) sont maintenant calculées à la compilation, avec le même résultat qu'avant ;</li>
+	<li>un seul change de comportement : la <b>Caméra</b> (<code>WEBCAM.PAS</code>), dont les touches <b>1</b> à <b>4</b> ne choisissaient pas la caméra.</li>
+</ul>
+Les ensembles (<code>B In [Ord('A')..Ord('Z')]</code>, utilisés par Paint) n'avaient pas le défaut. Zero Node.js (<code>NODE.PAS</code>), où le défaut a été trouvé, garde ses bornes numériques.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

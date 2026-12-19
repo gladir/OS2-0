@@ -1,4 +1,4 @@
-Le dossier **Developer Kit** du bureau regroupe les outils de développement qui tournent dans OS2-Zero : environnements Pascal, Web, SQL, BASIC et C#, débogueur, compilateurs et outils. Le compilateur du système lui-même, OS2PC, est décrit dans [Construction](Construction).
+Le dossier **Developer Kit** du bureau regroupe les outils de développement qui tournent dans OS2-Zero : environnements Pascal, Web, SQL, BASIC, C# et JavaScript (Zero Node.js), débogueur, compilateurs et outils. Le compilateur du système lui-même, OS2PC, est décrit dans [Construction](Construction).
 
 **Sur cette page :**
 
@@ -18,6 +18,8 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [SolderRun-BPM : boîte de fichiers, licence MIT](#solderrun-bpm--boîte-de-fichiers-licence-mit)
 - [Zero C# (CSC.PAS) et Zero C# Developer (APPS/CSDEV.PAS)](#zero-c-cscpas-et-zero-c-developer-appscsdevpas)
 - [Éditeur de liens LINK (LINK.PAS)](#éditeur-de-liens-link-linkpas)
+- [Python 3 dans le Developer Kit (nouveau)](#python-3-dans-le-developer-kit-nouveau)
+- [Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)](#zero-nodejs--npm-npx-et-zero-nodejs-developer-nouveau)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -613,3 +615,97 @@ Essais :
 <img width="640" height="480" alt="OS2-Zero : LINK /?" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LINK_AIDE.png" />
 
 Essais faits dans OS2-Zero (QEMU) : <code>MASM HELLO</code> puis <code>LINK HELLO;</code> (98 octets, le programme s'exécute dans la machine virtuelle DOS) ; programme MS-DOS de deux modules ; .COM (<code>LINK /TINY</code>) ; programme OS/2 1.x NE (364 octets), OS/2 2.x LX de deux objets (641 octets) et tiré d'une .LIB avec /TRACE, Windows PE (2 048 octets) : chacun affiche son message ; ARITH, CALLSUB, FIBO et MACRO liés par LINK donnent la même sortie qu'avec <code>MASM /EXE</code>. Les objets 32 bits et NE des essais ont été faits par un petit générateur OMF hors du dépôt (MASM.PAS assemble du 8086).
+
+## Python 3 dans le Developer Kit (nouveau)
+
+Le dossier Developer Kit a maintenant aussi un objet **Python 3** (icône bleue et jaune, à la fin du dossier). C'est un second lien vers le même programme `C:\PYTHON3.EXE` que l'objet Python 3 du dossier [Outils IA](Programmes-Outils-IA) : un double clic ouvre l'invite interactive de Python dans une fenêtre OS/2. Il n'apparaît que si PYTHON3.EXE est présent (`PMSHELL.PAS`, dossier `VK_DEVKIT`).
+
+<img width="640" height="480" alt="OS2-Zero : dossier Developer Kit agrandi, avec l'objet Python 3 à la fin" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_PYTHON3.png" />
+
+## Zero Node.js : NPM, NPX et Zero Node.js Developer (nouveau)
+
+**Zero Node.js** est la plate-forme JavaScript d'OS2-Zero, **compatible avec Node.js 22 et npm 10**. Elle compte trois commandes, chacune écrite dans un seul fichier Pascal compilé par OS2PC : **NODE** (`NODE.PAS`, le moteur JavaScript et l'environnement de Node), **NPM** (`NPM.PAS`, le gestionnaire de paquets) et **NPX** (`NPX.PAS`, l'exécuteur de paquets). L'environnement **Zero Node.js Developer** (`APPS/NODEDEV.PAS`) du dossier Developer Kit est leur EDI. Le but est qu'un développeur Node.js tape sous OS2-Zero les commandes qu'il connaît (`npm init`, `npm install`, `npm run`, `npx ...`), avec les mêmes options, dans une fenêtre OS/2, l'invite de commandes, Bash ou l'EDI, et obtienne les mêmes fichiers et les mêmes sorties. Zero Node.js est compatible Node.js, mais peut comporter quelques ajouts ou différences par rapport à l'original : l'aide (`npm help`, `npm --help`) et `--zero-version` le disent en français, et les ajouts y sont marqués « (Zero Node.js) ».
+
+### NODE : le moteur Zero Node.js (NODE.PAS) (nouveau)
+
+`NODE.EXE` (`NODE.PAS`, environ 40 600 lignes en un seul fichier, sans dépendance) est la commande **node** d'OS2-Zero : un moteur JavaScript (ECMAScript 2023) et l'environnement de **Node.js v22.12.0**. On l'appelle comme le vrai node : `node fichier.js`, `node -e "..."`, `node -p "..."`, `node` seul pour le REPL, `node --check`, `node --test`. Les messages d'erreur, le format de `console.log` (util.inspect, avec ses couleurs) et les piles d'appels sont ceux de Node. `node --zero-version` dit en français que Zero Node.js est compatible Node.js et peut avoir quelques ajouts ; les ajouts sont marqués « (Zero Node.js) » dans `node --help`.
+
+**Comment il marche.** Le source UTF-8 passe en UTF-16, puis dans un lexeur (insertion automatique des points-virgules exacte, expressions régulières littérales) et un analyseur à descente récursive qui construit un arbre. Viennent ensuite la résolution des portées (zone morte temporelle, fermetures), un générateur de bytecode et une machine virtuelle à pile, avec un ramasse-miettes par marquage et balayage. Le lexeur et l'analyseur reprennent les conventions de JSCW32.PAS du dépôt DEV-COOLS ; la chaîne compilateur → bytecode → machine virtuelle suit `APPS/PYTHON3.PAS`.
+
+<ul>
+	<li><b>Langage, en Pascal</b> : ES2023 complet, dont les classes et membres <code>#privés</code>, les générateurs, <code>async</code>/<code>await</code>, les itérateurs, <code>Proxy</code>/<code>Reflect</code>, BigInt, RegExp, Date avec fuseaux, tableaux typés et <code>Intl</code> (7 langues). La boucle d'événements a les phases de Node : minuteries, <code>setImmediate</code>, <code>process.nextTick</code>, microtâches, <code>beforeExit</code>.</li>
+	<li><b>Modules de Node, en JavaScript embarqué dans le source</b> (84 modules) : CommonJS (<code>require</code>, .js et .json) ; modules ES (.mjs, <code>import</code>, <code>await</code> au sommet, <code>import()</code>) ; <code>fs</code>, <code>path</code>, <code>os</code>, <code>events</code>, <code>util</code>, <code>buffer</code>, <code>assert</code>, <code>stream</code>, <code>readline</code>, <code>child_process</code>, <code>crypto</code> (hachages), <code>node:test</code>, REPL...</li>
+	<li><b>Paquets externes</b> : <code>require</code> et <code>import</code> cherchent dans <code>node_modules</code> comme Node (package.json, <code>main</code>, <code>exports</code>). Les paquets s'installent donc avec <a href="#npm--gestionnaire-de-paquets-compatible-npm-10">NPM</a>, et les scripts <code>npm run</code> et les exécutables de <code>node_modules\.bin</code> lancent ce NODE.EXE.</li>
+	<li><b>Identité</b> : <code>process.platform</code> vaut <code>'win32'</code>, comme Node sous Windows, pour que les chemins <code>C:\...</code> se traitent comme les paquets l'attendent. La sortie vers la console est en CR LF (une fenêtre OS/2 ne revient pas en début de ligne sur un LF seul).</li>
+	<li><b>Pas encore</b> : le réseau (<code>http</code>, <code>https</code>, <code>net</code>, <code>dgram</code> lèvent <code>ERR_ZERO_UNSUPPORTED</code> ; <code>fetch</code> ne lit que les URL <code>data:</code>), zlib sans compression, <code>worker_threads</code>, WebAssembly, <code>crypto.subtle</code>. Les caractères absents de la page 850 (emoji, €) s'affichent <code>?</code> dans une fenêtre OS/2. Le moteur est interprété : environ 80 fois plus lent que V8 sous QEMU.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : node -v, node --zero-version, node -e et l'ordre de la boucle d'événements dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_VERSION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : REPL de Zero Node.js (await, _, require)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_REPL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : module ES avec await au sommet, accents, Intl et util.inspect" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_ESM.png" />
+
+<img width="640" height="480" alt="OS2-Zero : erreur non interceptée de Zero Node.js, avec la pile au format de V8" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODE_ERREUR.png" />
+
+Dans <b>Zero Node.js Developer</b>, F5 lance maintenant ce vrai node : la sortie, l'erreur et sa pile d'appels arrivent dans la fenêtre Sortie, les positions <code>C:\NODEJS\ERREUR.JS:6:22</code> sont des liens vers le source, et la ligne fautive est marquée en rouge dans l'éditeur.
+
+<img width="640" height="480" alt="OS2-Zero : Zero Node.js Developer, ERREUR.JS exécuté par F5, pile d'appels avec liens vers le source" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODEDEV_ERREUR.png" />
+
+Essais :
+<ul>
+	<li><b>Sous Linux</b>, NODE.PAS compilé par Free Pascal contre le vrai Node 22 : 317 scripts d'essai sur 317 donnent la même sortie ; 5 autres ont été écartés parce qu'ils affichent des détails internes de Node ou sa version exacte.</li>
+	<li><b>Dans OS2-Zero sous QEMU</b>, 271 de ces scripts lancés un par un :
+		<ul>
+			<li>245 donnent la même sortie ;</li>
+			<li>12 la même une fois ramenés à la page 850 ;</li>
+			<li>9 la même au mélange près de la sortie standard et de la sortie d'erreur ;</li>
+			<li>5 diffèrent pour des raisons connues : <code>fileURLToPath</code> se comporte comme Node sous Windows, <code>isTTY</code> vaut vrai sur la console, et deux écarts viennent du banc d'essai.</li>
+		</ul>
+	</li>
+	<li><b>Avec NPM, NPX et l'EDI</b> : <code>npm init -y</code>, <code>npm pkg set scripts.start="node index.js"</code>, <code>npm start -- a b</code>, <code>npx -c "node -v"</code> ; dans l'EDI, F5 sur ERREUR.JS.</li>
+</ul>
+
+### NPM : gestionnaire de paquets compatible npm 10
+
+`NPM.EXE` est un programme natif (il ne lance NODE.EXE que pour les scripts du package.json et les exécutables des paquets). Il lit le registre **registry.npmjs.org** en HTTPS (TCPIP32.DLL et TLS32.DLL, mandataire HTTP accepté) et écrit les mêmes fichiers que npm 10 : `package.json`, `package-lock.json` (version 3), `node_modules` et `node_modules/.package-lock.json`. Les sorties lisibles par une machine (`--json`, `--parseable`, le verrou, les messages `npm error ...`) restent en anglais et identiques à celles de npm.
+<ul>
+	<li><b>Commandes</b> : install (i, add), ci, uninstall, update, prune, dedupe, ls, outdated, explain, fund, audit, run, exec, init, view, pack, publish, config, get, set, prefix, root, bin, cache, version, pkg, search, query, dist-tag, owner, access, token, docs, sbom, rebuild, doctor, diff, completion, help... avec leurs options, alias et abréviations.</li>
+	<li><b>Moteur</b> : semver et spécifications de paquets comme node-semver et npm-package-arg ; arbre réel, virtuel et idéal comme @npmcli/arborist (placement, déduplication, dépendances dev, optional et peer, plates-formes os/cpu) ; archives .tgz (inflate, deflate, tar) ; intégrité SHA-1, SHA-256 et SHA-512 ; configuration .npmrc (projet, utilisateur, global), variables <code>npm_config_*</code>.</li>
+	<li><b>Scripts</b> : <code>npm run</code> et les scripts du cycle de vie passent par CMD.EXE, ou par BASH.EXE quand ils ont une syntaxe de sh évidente (<code>&amp;&amp;</code>, <code>$VAR</code>, <code>rm</code>, <code>cp</code>...) ; les variables <code>npm_package_*</code>, <code>npm_lifecycle_event</code> et le PATH avec <code>node_modules\.bin</code> sont donnés au script.</li>
+	<li><b>Particularités d'OS2-Zero</b> : il n'y a pas de liens symboliques, <code>node_modules\.bin</code> contient donc des lanceurs <code>NOM.cmd</code> (CMD.EXE) et <code>NOM</code> (sh pour Bash), et <code>npm link</code> copie le paquet ; une ligne de commande et une variable tiennent en 255 caractères (le PATH des scripts est raccourci) ; les modules natifs (node-gyp) ne se construisent pas (avertissement, l'installation continue) ; l'arbre de <code>npm ls</code> est en ASCII (<code>unicode=true</code> donne les traits de la page 850).</li>
+	<li><b>Emplacements</b> : cache <code>C:\NPM\CACHE</code>, configuration <code>C:\NPM\.npmrc</code> (ou <code>%HOME%</code>), préfixe global <code>C:\NPM</code> (<code>npm install -g</code>), qui est dans le PATH. Le projet lui-même (node_modules, package-lock.json) demande une unité à noms longs : disque HPFS, FAT32 avec noms longs ou disque virtuel D:. Sur le CD en direct, le disque virtuel D: fait 4 Mo : assez pour de petits paquets ; pour un projet plus gros, utiliser un disque dur installé.</li>
+	<li><b>Derrière un mandataire</b> : <code>npm config set https-proxy http://hote:port</code>.</li>
+	<li><b>Ajouts (Zero Node.js)</b> : <code>--zero-version</code> (version de Zero Node.js et message de compatibilité), <code>--zero-utf8</code>, <code>script-shell=bash|cmd</code>, variable <code>ZERO_NPM_HTTPDBG</code> (fichier de diagnostic des requêtes HTTP).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : npm -v, npx -v et npm --zero-version dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NPM_VERSION.png" />
+
+<img width="640" height="480" alt="OS2-Zero : npm i lodash, npm ls et npm run hello dans une fenêtre OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NPM_INSTALL.png" />
+
+<img width="640" height="480" alt="OS2-Zero : npm view, npm outdated, npx -c et npm audit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NPM_VIEW.png" />
+
+<img width="640" height="480" alt="OS2-Zero : npm help, avec le message de compatibilité de Zero Node.js" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NPM_AIDE.png" />
+
+### NPX : exécuteur de paquets compatible npx
+
+Comme le vrai `npx` depuis npm 7, `NPX.EXE` traduit ses arguments vers <code>npm exec</code> : il insère <code>exec</code> et <code>--</code> avant le premier argument, réécrit <code>-p</code> en <code>--package</code>, <code>--shell</code> en <code>--script-shell</code> et <code>--no-install</code> en <code>--yes=false</code>, développe les abréviations de npm et affiche les messages de npx pour les options retirées (<code>npx: the --npm argument has been removed.</code>). Il lance ensuite NPM.EXE (variable <code>ZERO_NPM</code>, sinon le dossier de NPX.EXE, sinon le PATH) et rend son code de sortie : cache, <code>node_modules\.bin</code> et question « Ok to proceed? » sont ceux de <code>npm exec</code>. Exemples : <code>npx cowsay hi</code>, <code>npx -y -p is-number -c "echo ok"</code>, <code>npx -p typescript tsc --version</code>.
+
+### Zero Node.js Developer (APPS/NODEDEV.PAS)
+
+L'objet **Zero Node.js Developer** du dossier Developer Kit (icône : hexagone vert portant « JS ») ouvre l'EDI de Zero Node.js. Il reprend la charpente de Zero C# Developer : fenêtres multiples dans la fenêtre principale, menus d'OS/2 (Fichier, Édition, Rechercher, Affichage, Projet, Exécuter, npm, Outils, Fenêtre, Aide), barre d'outils, ligne d'état, boîtes de dialogue grises et carnet à reliure.
+<ul>
+	<li><b>Éditeur</b> : coloration de JavaScript (.js, .mjs, .cjs, .jsx : mots-clefs, globales de Node, chaînes, gabarits <code>`...${expr}...`</code> sur plusieurs lignes, expressions régulières, nombres, commentaires et JSDoc), de TypeScript, de JSON et de Markdown ; annuler et rétablir sur plusieurs niveaux, Rechercher/Remplacer, Aller à la ligne, commenter, indenter, retrait automatique, appariement des accolades, numéros de ligne ; fichiers en UTF-8 (avec ou sans BOM) affichés en page 850, fin de ligne LF ou CRLF gardée ; trois thèmes.</li>
+	<li><b>Exécution sans geler le bureau</b> : NODE, NPM et NPX sont lancés dans un pseudo-terminal du noyau (comme le serveur SSH) et lus par un fil séparé ; la fenêtre <b>Sortie</b> montre leur texte au fil de l'eau avec les couleurs ANSI, et la ligne <b>Entrée</b> envoie une ligne à l'entrée standard du programme (readline, REPL) ou lance une commande (<code>node</code>, <code>npm</code>, <code>npx</code>, <code>dir</code>...). Les positions des piles d'erreur (<code>C:\X\APP.JS:12:5</code>) sont soulignées : un clic ouvre le fichier à la ligne ; <code>node --check</code> marque la ligne fautive. Maj+F5 arrête le programme.</li>
+	<li><b>Projet</b> = un dossier avec un package.json : Nouveau projet (Application console, Serveur HTTP, Serveur Express, Bibliothèque en module ES, Tests node:test), explorateur de projet, fenêtre des <b>Scripts npm</b> (double clic : <code>npm run</code>), fenêtre des <b>Dépendances</b> (Ajouter, Retirer, Mettre à jour, Vérifier), package.json modifié dans un carnet de paramètres d'OS/2 ou en texte.</li>
+	<li><b>Exécuter</b> : le fichier (F5, <code>node fichier.js</code>), le projet (Ctrl+F5, <code>npm start</code>), avec des arguments, les tests (Ctrl+T), vérifier la syntaxe (F9, <code>node --check</code>), mode surveillance (<code>node --watch</code>) ; menu <b>npm</b> : install, ci, update, outdated, audit, run, init, version, pack, commande libre ; Outils : npx, versions, Options (chemins de node, npm et npx, tabulations, thème, options de node, rangés dans OS2.INI).</li>
+	<li>Lancé sans fichier, l'EDI se place dans <b>C:\NODEJS</b>, où sont installés dix exemples : BONJOUR, ASYNC, CLASSES, ERREUR, EVENEMNT, LIREFICH, MATH, QUESTION, SERVEUR et TESTS (.JS). <code>NODEDEV /TEST</code> fait ses essais internes sans fenêtre (résultats sur COM1).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : dossier Developer Kit avec l'objet Zero Node.js Developer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_NODEDEV.png" />
+
+<img width="640" height="480" alt="OS2-Zero : Zero Node.js Developer, éditeur JavaScript coloré et npm -v dans la fenêtre Sortie" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NODEDEV_NPM.png" />
+
+<b>Corrigé (OS2PC, Delete sur une AnsiString).</b> En essayant NPM, on a trouvé un défaut du runtime d'OS2PC : <code>Delete</code> sur une AnsiString recopiait la fin de la chaîne octet par octet <i>jusqu'au premier #0</i> et laissait les anciens octets derrière. Une AnsiString qui contient des données binaires (une réponse gzip, une archive .tgz) était donc corrompue par <code>Delete(S, 1, K)</code>. La fin de la chaîne est maintenant déplacée selon sa longueur (<code>REP MOVSB</code>, avec le #0 final).
+
+Essais faits dans OS2-Zero (QEMU, réseau e1000 par un mandataire de l'hôte) : <code>npm -v</code>, <code>npm init -y</code>, <code>npm i is-number</code>, <code>npm i lodash</code>, <code>npm i express@4</code> (68 paquets), <code>npm ci</code>, <code>npm ls</code>, <code>npm outdated</code>, <code>npm audit</code>, <code>npm view</code>, <code>npm pkg set</code> puis <code>npm run</code>, <code>npm cache verify</code>, <code>npx -y -p is-number -c "echo npx ok"</code> ; dans l'EDI, ouvert depuis le dossier Developer Kit : <code>npm -v</code> par la ligne Entrée. Sous Linux, NPM.PAS compilé par Free Pascal donne les mêmes sorties, octet par octet, que le vrai npm 10.9 pour la plupart des commandes (sauf le numéro de version, les horodatages et les UUID).

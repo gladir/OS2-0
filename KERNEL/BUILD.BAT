@@ -453,6 +453,16 @@ REM EDI (fenetres multiples, coloration C#), qui ne lance que CSC.EXE
 ECHO == Zero C# Developer (OS2PC : APPS\CSDEV.PAS, EDI de CSC.EXE)
 ..\BUILD\OS2PC -Q ..\APPS\CSDEV.PAS ..\BUILD\CD\CSDEV.EXE
 IF NOT EXIST ..\BUILD\CD\CSDEV.EXE GOTO ERREUR
+REM Dossier Developer Kit : Zero Node.js (NODE.PAS, NPM.PAS et NPX.PAS de
+REM la racine, compiles avec les commandes) : moteur JavaScript compatible
+REM Node.js, gestionnaire de paquets compatible npm, executeur compatible npx ;
+REM Zero Node.js Developer (APPS\NODEDEV.PAS) est leur EDI (fenetres
+REM multiples, coloration JavaScript) ; exemples IMAGE\NODEJS dans C:\NODEJS
+ECHO == Zero Node.js Developer (OS2PC : APPS\NODEDEV.PAS, EDI de NODE, NPM et NPX)
+..\BUILD\OS2PC -Q ..\APPS\NODEDEV.PAS ..\BUILD\CD\NODEDEV.EXE
+IF NOT EXIST ..\BUILD\CD\NODEDEV.EXE GOTO ERREUR
+IF NOT EXIST ..\BUILD\CD\NODEJS\NUL MD ..\BUILD\CD\NODEJS
+COPY ..\IMAGE\NODEJS\*.JS ..\BUILD\CD\NODEJS > NUL
 REM Grep pour OS2Zero (APPS\ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 REM de texte ou d'expressions regulieres dans les fichiers d'un dossier,
 REM avec remplacement ; ouvert aussi par le menu contextuel de l'Explorateur.
