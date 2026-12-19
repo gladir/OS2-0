@@ -11,6 +11,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [LaunchPad (LAUNCHPAD.PAS)](#launchpad-launchpadpas)
 - [Bureau en quatorze langues (nouveau)](#bureau-en-quatorze-langues-nouveau)
 - [Bureau en roumain (nouveau)](#bureau-en-roumain-nouveau)
+- [Accents des noms français du bureau (corrigé)](#accents-des-noms-français-du-bureau-corrigé)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -201,7 +202,7 @@ Le libellé d'une icône est coupé en lignes selon l'écriture : aux espaces po
 
 Essai (QEMU) : démarrage en français, onglet Langue -> English : le carnet, son titre, le bureau et le pied de page passent aussitôt à l'anglais ; puis arabe, russe, japonais (bureau et menu du LaunchPad) et albanais.
 
-Limites : les autres programmes (Explorateur, applications, jeux) ne sont pas encore traduits ; quelques textes composés à l'exécution restent en français ; dans les menus de l'arabe, le texte reste aligné à gauche ; le portugais, le suédois et le danois ont leurs propres traductions sur le bureau, alors que l'installation les affiche en anglais.
+Limites : les autres programmes (Explorateur, applications, jeux) ne sont pas encore traduits ; quelques textes composés à l'exécution restent en français ; dans les menus de l'arabe, le texte reste aligné à gauche ; le portugais, le suédois et le danois ont leurs propres traductions sur le bureau (et maintenant aussi dans l'installation).
 
 ## Bureau en roumain (nouveau)
 
@@ -212,3 +213,19 @@ Le bureau et le LaunchPad parlent aussi **roumain** (`SET LANGUAGE=RO`, quinziè
 <img width="640" height="480" alt="OS2-Zero : onglet Langue (Limbă) en roumain" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LANGUE_RO.png" />
 
 Essai (QEMU) : `SET LANGUAGE=RO` dans CONFIG.SYS : bureau, menu contextuel et carnet Sistem - Setări en roumain. Limite : un texte français resté sans traduction (comme « Ecran choisi : ... ») perd ses lettres accentuées absentes de la page 852 (à, è...).
+
+## Accents des noms français du bureau (corrigé)
+
+<b>Corrigé.</b> Beaucoup de textes français du bureau et du LaunchPad avaient été écrits sans accents : dossiers « Productivite », « Multimedia », « Modeles », objets « Arret », « Fenetre OS/2 », « Liste des fenetres », « Configuration du systeme », « Systeme », « Gestionnaire de peripheriques », menus « Proprietes », « Parametres du systeme... », onglets « Ecran », « Fenetre », « Entree », « General », messages (« Voulez-vous arreter le systeme ? », « existe deja »...). Ils ont maintenant leurs accents : <b>Productivité</b>, <b>Multimédia</b>, <b>Modèles</b>, <b>Arrêt</b>, <b>Fenêtre OS/2</b>, <b>Liste des fenêtres</b>, <b>Configuration du système</b>, <b>Système - Paramètres</b>, <b>Gestionnaire de périphériques</b>, <b>Propriétés</b>, etc. (112 textes de la table de traduction et 36 messages).
+
+<ul>
+	<li>Les textes sont écrits en page 850 dans PMSHELL.PAS et LAUNCHPAD.PAS (<code>'Productivit'#130</code>) et dans la table de [TOOLS/MKSHELTX.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSHELTX.PY), qui retrouve chaque traduction par le texte français : les quatorze autres langues ne changent pas. Un doublon (« Gestionnaire des tâches » écrit des deux façons) a été retiré.</li>
+	<li>La position d'une icône déplacée est gardée dans OS2.INI sous le nom de l'objet (<code>POS Nom</code>) : sur un système déjà installé, une icône renommée (Arrêt, Modèles...) revient une fois à sa place par défaut.</li>
+	<li>Les titres de PMWP.DLL (objets <code>&lt;WP_...&gt;</code> de <code>WinCreateObject</code>) servent aussi à former des chemins (<code>C:\DESKTOP\...</code>) et n'ont pas été changés.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : bureau en français avec les accents (Productivité, Arrêt, Fenêtre OS/2, Multimédia, Modèles)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_ACCENTS.png" />
+<img width="640" height="480" alt="OS2-Zero : dossier Configuration du système (Système, Gestionnaire de périphériques)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_CONFIG_ACCENTS.png" />
+<img width="640" height="480" alt="OS2-Zero : carnet Système - Paramètres (Écran choisi, Résolution de l'écran, Par défaut, Capacités)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_SYSTEME_PARAMETRES.png" />
+
+Essai (QEMU) : démarrage en français : bureau, dossier Système OS2-Zero, dossier Configuration du système et carnet Système - Paramètres avec leurs accents ; bureau en portugais (Ciência, Multimédia, Produtividade) inchangé.

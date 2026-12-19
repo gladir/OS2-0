@@ -883,727 +883,739 @@ Begin
   Case H Mod 512 Of
     0 :
       If S = 'Albanie' Then TrIdx := 14
-      Else If S = 'Un dossier ne peut pas etre depose dans lui-meme.' Then TrIdx := 348
-      Else If S = '~Navigateur Web' Then TrIdx := 416;
+      Else If S = '~Navigateur Web' Then TrIdx := 415;
     2 :
       If S = 'Essai OpenGL' Then TrIdx := 139
-      Else If S = 'Navigateur Web' Then TrIdx := 235;
+      Else If S = 'Navigateur Web' Then TrIdx := 234;
     3 :
-      If S = 'Les jeux d'#39'hiver' Then TrIdx := 206
-      Else If S = 'Or' Then TrIdx := 248;
+      If S = 'Les jeux d'#39'hiver' Then TrIdx := 205
+      Else If S = 'Or' Then TrIdx := 247;
     4 :
       If S = 'Astromancie' Then TrIdx := 32
       Else If S = 'Document ~HTML' Then TrIdx := 128;
+    9 :
+      If S = '~Param'#$8A'tres du syst'#$8A'me...' Then TrIdx := 419;
     11 :
-      If S = 'Royaume-Uni' Then TrIdx := 294
-      Else If S = 'd'#$82'verrouiller.' Then TrIdx := 385;
+      If S = 'Gestionnaire de p'#$82'riph'#$82'riques' Then TrIdx := 160
+      Else If S = 'Royaume-Uni' Then TrIdx := 293
+      Else If S = 'd'#$82'verrouiller.' Then TrIdx := 384;
     12 :
-      If S = 'Impossible de deposer un objet ici.' Then TrIdx := 183
-      Else If S = 'Syst'#$8A'me OS2-Zero' Then TrIdx := 327
-      Else If S = '~Exporter les statistiques' Then TrIdx := 404;
+      If S = 'Cr'#$82'er un ~raccourci' Then TrIdx := 115
+      Else If S = 'Syst'#$8A'me OS2-Zero' Then TrIdx := 326
+      Else If S = '~Exporter les statistiques' Then TrIdx := 403;
     14 :
-      If S = 'FreeCell' Then TrIdx := 156
-      Else If S = 'Gestionnaire des taches' Then TrIdx := 161;
+      If S = 'Fen'#$88'tre' Then TrIdx := 145
+      Else If S = 'FreeCell' Then TrIdx := 156;
     15 :
       If S = 'Appliquer' Then TrIdx := 24
       Else If S = 'Bingo' Then TrIdx := 52
-      Else If S = 'Python 3' Then TrIdx := 283;
+      Else If S = 'Python 3' Then TrIdx := 282;
     17 :
       If S = '(CMD.EXE et les commandes).' Then TrIdx := 0
-      Else If S = 'Immopolis' Then TrIdx := 181
-      Else If S = 'Patience' Then TrIdx := 269;
+      Else If S = 'Immopolis' Then TrIdx := 180
+      Else If S = 'Patience' Then TrIdx := 268;
     18 :
       If S = 'Badugi' Then TrIdx := 42
       Else If S = 'Double clic' Then TrIdx := 132
-      Else If S = 'Pays-Bas' Then TrIdx := 272
-      Else If S = 'l'#39'arret du systeme' Then TrIdx := 392
-      Else If S = '~Formater le disque...' Then TrIdx := 407;
+      Else If S = 'Pays-Bas' Then TrIdx := 271
+      Else If S = '~Formater le disque...' Then TrIdx := 406;
     19 :
-      If S = '~Importer les statistiques...' Then TrIdx := 410;
+      If S = '~Importer les statistiques...' Then TrIdx := 409;
     20 :
-      If S = 'Histoire de petite ferme' Then TrIdx := 178;
+      If S = 'Histoire de petite ferme' Then TrIdx := 177;
     21 :
-      If S = 'Notator for OS2-Zero' Then TrIdx := 241;
+      If S = 'Notator for OS2-Zero' Then TrIdx := 240;
     22 :
-      If S = 'Le bureau change de langue aussitot.' Then TrIdx := 427;
+      If S = 'Fen'#$88'tre DOS' Then TrIdx := 146;
     26 :
-      If S = '~Modifier (Bloc-notes)' Then TrIdx := 415;
+      If S = '~Modifier (Bloc-notes)' Then TrIdx := 414;
     29 :
-      If S = 'Tic-Tac-Toe 3D' Then TrIdx := 337;
+      If S = 'Tic-Tac-Toe 3D' Then TrIdx := 336;
     30 :
       If S = 'Dames' Then TrIdx := 121;
     31 :
-      If S = 'Ouvert en tant que : Utilisateur' Then TrIdx := 256
-      Else If S = 'PhotoEditor' Then TrIdx := 273;
+      If S = 'Ouvert en tant que : Utilisateur' Then TrIdx := 255
+      Else If S = 'PhotoEditor' Then TrIdx := 272;
     33 :
-      If S = 'Appuyez sur Ctrl+Alt+Suppr pour le' Then TrIdx := 25
-      Else If S = 'Separateur des milliers :' Then TrIdx := 303;
+      If S = 'Appuyez sur Ctrl+Alt+Suppr pour le' Then TrIdx := 25;
     34 :
-      If S = 'A~rret...' Then TrIdx := 38
-      Else If S = 'Cam'#$82'ra' Then TrIdx := 77
-      Else If S = 'Zero C# Developer' Then TrIdx := 367;
+      If S = 'Cam'#$82'ra' Then TrIdx := 77
+      Else If S = 'Zero C# Developer' Then TrIdx := 366;
     35 :
-      If S = 'Verrouiller l'#39'ordinateur' Then TrIdx := 353;
+      If S = 'Verrouiller l'#39'ordinateur' Then TrIdx := 352;
+    36 :
+      If S = '~Inverser la s'#$82'lection' Then TrIdx := 411;
     38 :
       If S = '24 heures' Then TrIdx := 3;
     39 :
-      If S = 'normale (16 x 16)' Then TrIdx := 397;
+      If S = 'normale (16 x 16)' Then TrIdx := 396;
     40 :
-      If S = 'Outlink' Then TrIdx := 255;
+      If S = 'Outlink' Then TrIdx := 254;
     41 :
-      If S = 'Astronomie' Then TrIdx := 33
-      Else If S = '~Parametres du systeme...' Then TrIdx := 420;
+      If S = 'Astronomie' Then TrIdx := 33;
     42 :
       If S = 'Compteur de d'#$82'cibels' Then TrIdx := 98;
-    43 :
-      If S = 'Separateur decimal :' Then TrIdx := 302
-      Else If S = '~Non trie' Then TrIdx := 417;
     44 :
-      If S = 'Longue' Then TrIdx := 213;
+      If S = 'Longue' Then TrIdx := 212;
     51 :
       If S = 'Client SSH' Then TrIdx := 90
-      Else If S = 'Editeur Hex' Then TrIdx := 136
-      Else If S = 'Visionneuse d'#39'images' Then TrIdx := 357;
+      Else If S = 'Visionneuse d'#39'images' Then TrIdx := 356;
     53 :
       If S = 'Aide - Pays' Then TrIdx := 10
-      Else If S = 'Jaune' Then TrIdx := 189
-      Else If S = 'TCP/IP' Then TrIdx := 329
-      Else If S = 'Tours de Hanoi' Then TrIdx := 342;
+      Else If S = 'Jaune' Then TrIdx := 188
+      Else If S = 'TCP/IP' Then TrIdx := 328;
     54 :
-      If S = 'Outils IA' Then TrIdx := 253;
+      If S = 'Outils IA' Then TrIdx := 252;
     55 :
       If S = 'Ai~de' Then TrIdx := 13;
     59 :
       If S = 'France' Then TrIdx := 155;
     60 :
-      If S = 'Essai ici' Then TrIdx := 140
-      Else If S = 'Grep pour OS2Zero' Then TrIdx := 168;
+      If S = 'Cr'#$82'er un ~autre' Then TrIdx := 114
+      Else If S = 'Essai ici' Then TrIdx := 140
+      Else If S = 'Grep pour OS2Zero' Then TrIdx := 167;
     61 :
-      If S = 'Lights' Then TrIdx := 207
-      Else If S = 'Symbole monetaire :' Then TrIdx := 325;
+      If S = 'Lights' Then TrIdx := 206;
     62 :
-      If S = 'Paint' Then TrIdx := 260;
+      If S = 'Paint' Then TrIdx := 259;
+    64 :
+      If S = '~Informations syst'#$8A'me' Then TrIdx := 410;
     66 :
-      If S = 'Separateur de liste :' Then TrIdx := 301
-      Else If S = 'UniPascal Administration' Then TrIdx := 350;
+      If S = 'UniPascal Administration' Then TrIdx := 349;
     68 :
-      If S = 'Science' Then TrIdx := 299;
+      If S = 'Science' Then TrIdx := 298;
     70 :
-      If S = 'Glissez un objet sur le broyeur (bouton 2 de la souris) pour le supprimer.' Then TrIdx := 164
-      Else If S = 'Mesures' Then TrIdx := 227;
-    71 :
-      If S = 'Reussi' Then TrIdx := 290;
+      If S = 'Glissez un objet sur le broyeur (bouton 2 de la souris) pour le supprimer.' Then TrIdx := 163
+      Else If S = 'Mesures' Then TrIdx := 226;
     72 :
-      If S = '~Analyser/R'#$82'parer le disque...' Then TrIdx := 400;
+      If S = '~Analyser/R'#$82'parer le disque...' Then TrIdx := 399
+      Else If S = '~Non tri'#$82 Then TrIdx := 416;
     73 :
-      If S = 'Statistiques de jeu non disponibles (GAMERS.DLL absente)' Then TrIdx := 318;
+      If S = 'Statistiques de jeu non disponibles (GAMERS.DLL absente)' Then TrIdx := 317;
     75 :
-      If S = 'Langue des programmes (SET LANGUAGE=) :' Then TrIdx := 197
-      Else If S = 'Ma'#$8C'tre du code' Then TrIdx := 224;
+      If S = 'Langue des programmes (SET LANGUAGE=) :' Then TrIdx := 196
+      Else If S = 'Ma'#$8C'tre du code' Then TrIdx := 223
+      Else If S = 'S'#$82'parateur d'#$82'cimal :' Then TrIdx := 301;
     76 :
-      If S = 'Horloge' Then TrIdx := 180;
+      If S = 'Horloge' Then TrIdx := 179;
     77 :
-      If S = 'Statistiques de temp'#$82'rature' Then TrIdx := 319;
+      If S = 'Am'#$82'rique latine' Then TrIdx := 17
+      Else If S = 'Statistiques de temp'#$82'rature' Then TrIdx := 318;
     79 :
-      If S = 'News Master' Then TrIdx := 236;
+      If S = 'News Master' Then TrIdx := 235;
+    80 :
+      If S = 'Pointeur com'#$8A'te (tra'#$8C'n'#$82'e du pointeur)' Then TrIdx := 273;
     82 :
       If S = 'Aide du bureau' Then TrIdx := 12
-      Else If S = 'Italie' Then TrIdx := 187;
+      Else If S = 'Italie' Then TrIdx := 186;
     83 :
-      If S = 'Quilles' Then TrIdx := 285;
+      If S = 'Quilles' Then TrIdx := 284;
+    87 :
+      If S = 'Tours de Hano'#$8B Then TrIdx := 341;
     88 :
-      If S = 'Calculatrice' Then TrIdx := 75
-      Else If S = 'Vert fonce' Then TrIdx := 355;
-    89 :
-      If S = 'Zero avant la virgule (0,5)' Then TrIdx := 369;
+      If S = 'Calculatrice' Then TrIdx := 75;
     90 :
       If S = 'Courte' Then TrIdx := 111;
     91 :
       If S = 'C>' Then TrIdx := 70
       Else If S = 'CHAIRGUN' Then TrIdx := 72;
-    92 :
-      If S = 'La langue est gardee dans CONFIG.SYS' Then TrIdx := 195;
     94 :
       If S = 'BlackJack' Then TrIdx := 53
-      Else If S = 'Portugal' Then TrIdx := 277;
+      Else If S = 'Portugal' Then TrIdx := 276
+      Else If S = 'afficher la fen'#$88'tre existante' Then TrIdx := 370;
     96 :
-      If S = 'Ordre de la date :' Then TrIdx := 250;
+      If S = 'Ordre de la date :' Then TrIdx := 249;
     97 :
-      If S = 'Pointeurs' Then TrIdx := 275;
+      If S = 'Pointeurs' Then TrIdx := 274;
     98 :
       If S = 'CorailDRAW' Then TrIdx := 106;
     99 :
       If S = 'Bash en fen'#$88'tre' Then TrIdx := 45
-      Else If S = 'Connexion Bureau a distance' Then TrIdx := 103
-      Else If S = 'Ouvrir dans l'#39'~Explorateur' Then TrIdx := 258;
+      Else If S = 'Ouvrir dans l'#39'~Explorateur' Then TrIdx := 257;
+    101 :
+      If S = 'Longueur de la tra'#$8C'n'#$82'e' Then TrIdx := 213;
     102 :
-      If S = 'G'#$82'n'#$82'rateur de Fractal' Then TrIdx := 171;
-    107 :
-      If S = 'Multimedia' Then TrIdx := 234;
+      If S = 'G'#$82'n'#$82'rateur de Fractal' Then TrIdx := 170;
+    103 :
+      If S = 'Ann'#$82'e, mois, jour (AAAA/MM/JJ)' Then TrIdx := 21;
+    108 :
+      If S = 'Liste des fen'#$88'tres' Then TrIdx := 207;
     109 :
-      If S = 'Capacites' Then TrIdx := 80
-      Else If S = '~Dossier' Then TrIdx := 401;
+      If S = '~Dossier' Then TrIdx := 400;
     111 :
       If S = 'COMSOL' Then TrIdx := 74;
     112 :
       If S = 'Baseball' Then TrIdx := 44;
-    114 :
-      If S = 'Trop de fenetres ouvertes. Fermez-en une.' Then TrIdx := 345;
     116 :
-      If S = 'Outils r'#$82'seau' Then TrIdx := 254
-      Else If S = 'Titre de l'#39'objet :' Then TrIdx := 341;
-    118 :
-      If S = 'Fenetre OS/2' Then TrIdx := 147
-      Else If S = 'Reference des commandes' Then TrIdx := 287;
+      If S = 'Outils r'#$82'seau' Then TrIdx := 253
+      Else If S = 'Titre de l'#39'objet :' Then TrIdx := 340;
+    117 :
+      If S = 'Vert fonc'#$82 Then TrIdx := 354;
     120 :
-      If S = 'Test de conduite' Then TrIdx := 335;
+      If S = 'Test de conduite' Then TrIdx := 334;
     122 :
-      If S = 'Troph'#$82'es de' Then TrIdx := 347;
+      If S = 'Troph'#$82'es de' Then TrIdx := 346;
     124 :
       If S = 'Co~pier le disque...' Then TrIdx := 112
-      Else If S = 'OS/2-0  Workplace Shell' Then TrIdx := 244
-      Else If S = 'ouvrir une nouvelle fenetre' Then TrIdx := 398;
+      Else If S = 'D'#$82'cimales :' Then TrIdx := 124
+      Else If S = 'OS/2-0  Workplace Shell' Then TrIdx := 243
+      Else If S = 'et sert aux programmes lanc'#$82's ensuite' Then TrIdx := 386;
     126 :
-      If S = 'Glisser-deposer :' Then TrIdx := 163
-      Else If S = 'Suisse' Then TrIdx := 323;
-    127 :
-      If S = 'Etats-Unis' Then TrIdx := 141;
+      If S = 'Suisse' Then TrIdx := 322;
+    128 :
+      If S = #$90'checs' Then TrIdx := 134;
     130 :
-      If S = 'Golf' Then TrIdx := 166;
+      If S = 'Golf' Then TrIdx := 165;
     131 :
       If S = 'Commandement des missiles' Then TrIdx := 97;
     133 :
       If S = 'Client IRC' Then TrIdx := 89
-      Else If S = 'Maximilien CRM' Then TrIdx := 222
-      Else If S = 'Ordinateur verrouill'#$82 Then TrIdx := 249;
+      Else If S = 'Maximilien CRM' Then TrIdx := 221
+      Else If S = 'Ordinateur verrouill'#$82 Then TrIdx := 248;
     134 :
       If S = 'Aviation de 1942' Then TrIdx := 37
-      Else If S = 'Mon Zoo' Then TrIdx := 233;
+      Else If S = 'Mon Zoo' Then TrIdx := 232;
     136 :
-      If S = 'Lecteur MP3' Then TrIdx := 201
-      Else If S = 'clic du bouton 3 (milieu)' Then TrIdx := 381;
+      If S = 'Lecteur MP3' Then TrIdx := 200
+      Else If S = 'clic du bouton 3 (milieu)' Then TrIdx := 380;
     137 :
-      If S = 'Magenta' Then TrIdx := 216
-      Else If S = 'OpenVSP' Then TrIdx := 247;
-    138 :
-      If S = 'Annee, mois, jour (AAAA/MM/JJ)' Then TrIdx := 21;
-    139 :
-      If S = 'ajouter un numero au nom' Then TrIdx := 372;
+      If S = 'Magenta' Then TrIdx := 215
+      Else If S = 'OpenVSP' Then TrIdx := 246;
     140 :
-      If S = 'Titre :' Then TrIdx := 340;
+      If S = 'Titre :' Then TrIdx := 339;
+    141 :
+      If S = 'Tampon de tra'#$87'age' Then TrIdx := 331;
     144 :
       If S = 'Flight' Then TrIdx := 152;
+    147 :
+      If S = 'Mois, jour, ann'#$82'e (MM/JJ/AAAA)' Then TrIdx := 231;
     148 :
-      If S = 'Menus contextuels :' Then TrIdx := 225;
-    149 :
-      If S = 'Comete' Then TrIdx := 96
-      Else If S = '~Proprietes' Then TrIdx := 421;
+      If S = #$90'tats-Unis' Then TrIdx := 141
+      Else If S = 'Menus contextuels :' Then TrIdx := 224;
     150 :
       If S = 'Client SVN' Then TrIdx := 91
-      Else If S = 'Pascal Developer' Then TrIdx := 266
-      Else If S = 'Rouge' Then TrIdx := 291;
+      Else If S = 'Pascal Developer' Then TrIdx := 265
+      Else If S = 'Rouge' Then TrIdx := 290;
     152 :
       If S = 'CLOCHE.WAV' Then TrIdx := 73;
     153 :
-      If S = 'VCCTL - Ciment et b'#$82'ton' Then TrIdx := 352;
+      If S = 'VCCTL - Ciment et b'#$82'ton' Then TrIdx := 351;
     154 :
       If S = 'Bleu' Then TrIdx := 55
-      Else If S = 'Bureau' Then TrIdx := 68;
+      Else If S = 'Bureau' Then TrIdx := 68
+      Else If S = 'l'#39'arr'#$88't du syst'#$8A'me' Then TrIdx := 391;
     155 :
-      If S = 'la suppression d'#39'un fichier ou d'#39'un raccourci' Then TrIdx := 394;
+      If S = 'la suppression d'#39'un fichier ou d'#39'un raccourci' Then TrIdx := 393;
     156 :
       If S = 'Cannonball' Then TrIdx := 79
-      Else If S = 'Soufflerie' Then TrIdx := 313;
+      Else If S = 'Soufflerie' Then TrIdx := 312;
     160 :
-      If S = 'Ma'#$8C'tre des mots' Then TrIdx := 223
-      Else If S = 'et a '#$82't'#$82' verrouill'#$82'.' Then TrIdx := 386;
-    161 :
-      If S = 'Ecran' Then TrIdx := 135;
+      If S = 'Ma'#$8C'tre des mots' Then TrIdx := 222
+      Else If S = 'et a '#$82't'#$82' verrouill'#$82'.' Then TrIdx := 385;
     162 :
       If S = 'Changer' Then TrIdx := 85
-      Else If S = 'grande (32 x 32)' Then TrIdx := 390;
+      Else If S = 'grande (32 x 32)' Then TrIdx := 389;
+    164 :
+      If S = 'Aper'#$87'u :' Then TrIdx := 23;
     170 :
-      If S = 'OS/2-0' Then TrIdx := 243
-      Else If S = 'largeur x hauteur x nombre de couleurs' Then TrIdx := 395;
+      If S = 'OS/2-0' Then TrIdx := 242
+      Else If S = 'largeur x hauteur x nombre de couleurs' Then TrIdx := 394;
     171 :
       If S = 'Client Usenet' Then TrIdx := 93
       Else If S = 'Dossier' Then TrIdx := 131
-      Else If S = 'version 0.1' Then TrIdx := 399;
+      Else If S = 'version 0.1' Then TrIdx := 398;
     174 :
       If S = 'Couleurs :' Then TrIdx := 108;
-    176 :
-      If S = 'Arret' Then TrIdx := 30;
     181 :
-      If S = 'Zero QBasic' Then TrIdx := 368;
+      If S = 'Zero QBasic' Then TrIdx := 367;
     182 :
-      If S = 'Grenouille' Then TrIdx := 167;
+      If S = 'Grenouille' Then TrIdx := 166;
     183 :
-      If S = 'Sudoku' Then TrIdx := 321
-      Else If S = '~Reorganiser' Then TrIdx := 422;
+      If S = 'Par d'#$82'faut' Then TrIdx := 260
+      Else If S = 'Sudoku' Then TrIdx := 320;
+    184 :
+      If S = 'Fichier de donn'#$82'es' Then TrIdx := 150;
     185 :
       If S = 'Coller' Then TrIdx := 94;
     187 :
-      If S = 'Keno' Then TrIdx := 192;
+      If S = 'Keno' Then TrIdx := 191;
     190 :
-      If S = 'Confirmations' Then TrIdx := 102;
+      If S = 'Confirmations' Then TrIdx := 102
+      Else If S = #$90'diteur Hex' Then TrIdx := 136;
     191 :
-      If S = 'Espagne' Then TrIdx := 138;
+      If S = 'Connexion Bureau '#$85' distance' Then TrIdx := 103
+      Else If S = 'Espagne' Then TrIdx := 138;
     192 :
-      If S = 'Virtualisation' Then TrIdx := 356;
+      If S = 'Virtualisation' Then TrIdx := 355;
     193 :
-      If S = 'Bresil' Then TrIdx := 63
-      Else If S = 'bouton 2 (et bouton 1)' Then TrIdx := 378;
+      If S = 'bouton 2 (et bouton 1)' Then TrIdx := 377;
     194 :
-      If S = 'Globule blanc' Then TrIdx := 165;
+      If S = 'Globule blanc' Then TrIdx := 164
+      Else If S = 'Informations syst'#$8A'me' Then TrIdx := 183;
     195 :
       If S = 'Anglo-saxonnes' Then TrIdx := 20;
     196 :
-      If S = 'Taille du pointeur :' Then TrIdx := 331
-      Else If S = 'Trappe de souris' Then TrIdx := 344;
+      If S = 'Taille du pointeur :' Then TrIdx := 330
+      Else If S = 'Trappe de souris' Then TrIdx := 343;
     197 :
-      If S = 'Annuler' Then TrIdx := 22;
-    198 :
-      If S = 'Serveur Bureau a distance' Then TrIdx := 304;
+      If S = 'Annuler' Then TrIdx := 22
+      Else If S = 'A~rr'#$88't...' Then TrIdx := 38;
     199 :
       If S = 'C:>' Then TrIdx := 69
-      Else If S = 'G'#$82'n'#$82'rateur de mots crois'#$82's' Then TrIdx := 174
-      Else If S = '~Liste des fenetres' Then TrIdx := 414;
+      Else If S = 'G'#$82'n'#$82'rateur de mots crois'#$82's' Then TrIdx := 173;
     200 :
-      If S = 'General' Then TrIdx := 159
-      Else If S = 'Imperium' Then TrIdx := 182;
+      If S = 'Imperium' Then TrIdx := 181;
     201 :
       If S = 'Aide' Then TrIdx := 9
-      Else If S = 'Technologie' Then TrIdx := 333;
+      Else If S = 'Su'#$8A'de' Then TrIdx := 321
+      Else If S = 'Technologie' Then TrIdx := 332;
     202 :
-      If S = 'Cyan fonce' Then TrIdx := 118
-      Else If S = 'Fermer la session...' Then TrIdx := 148
-      Else If S = 'Noir' Then TrIdx := 237
-      Else If S = 'Ouverture d'#39'un objet deja ouvert :' Then TrIdx := 257
-      Else If S = 'droitier' Then TrIdx := 383;
+      If S = 'Fermer la session...' Then TrIdx := 148
+      Else If S = 'Noir' Then TrIdx := 236
+      Else If S = 'droitier' Then TrIdx := 382;
     203 :
-      If S = 'Mahjongg Solitaire' Then TrIdx := 218
-      Else If S = 'Sample Accounting' Then TrIdx := 297
-      Else If S = '~Supprimer...' Then TrIdx := 433;
+      If S = 'Mahjongg Solitaire' Then TrIdx := 217
+      Else If S = 'Sample Accounting' Then TrIdx := 296
+      Else If S = '~Supprimer...' Then TrIdx := 432;
     204 :
       If S = 'Billard' Then TrIdx := 51
-      Else If S = 'Visual Pascal' Then TrIdx := 359;
+      Else If S = 'Visual Pascal' Then TrIdx := 358;
     207 :
-      If S = 'Finlande' Then TrIdx := 151;
+      If S = 'Finlande' Then TrIdx := 151
+      Else If S = 'Impossible de d'#$82'poser un objet ici.' Then TrIdx := 182;
+    211 :
+      If S = 'Jour, mois, ann'#$82'e (JJ/MM/AAAA)' Then TrIdx := 190;
     212 :
-      If S = 'Les Smilings' Then TrIdx := 204;
+      If S = 'Les Smilings' Then TrIdx := 203;
     214 :
       If S = 'Configuration' Then TrIdx := 99;
-    216 :
-      If S = 'Souris : clic pour choisir, double clic pour ouvrir, bouton 2 pour le menu. Clavier : fleches, Entree, Maj+F10 (menu), Ctrl+Echap (fenetres), F5, Suppr, Retour arriere, Alt+F4.' Then TrIdx := 315;
     217 :
       If S = 'Acrodoc' Then TrIdx := 6;
-    222 :
-      If S = 'Productivite' Then TrIdx := 280;
+    219 :
+      If S = 'Syst'#$8A'me' Then TrIdx := 325
+      Else If S = '~Propri'#$82't'#$82's' Then TrIdx := 420;
+    220 :
+      If S = 'Z'#$82'ro avant la virgule (0,5)' Then TrIdx := 368;
     223 :
-      If S = 'Utilisez le Gestionnaire des t'#$83'ches pour fermer une' Then TrIdx := 351
-      Else If S = 'la suppression d'#39'un dossier' Then TrIdx := 393;
+      If S = 'Utilisez le Gestionnaire des t'#$83'ches pour fermer une' Then TrIdx := 350
+      Else If S = 'la suppression d'#39'un dossier' Then TrIdx := 392;
     224 :
-      If S = 'Serveur Web' Then TrIdx := 306;
-    225 :
-      If S = 'Bleu fonce' Then TrIdx := 56
-      Else If S = '~Inverser la selection' Then TrIdx := 412;
+      If S = 'Serveur Web' Then TrIdx := 305;
     227 :
-      If S = 'Anagramme' Then TrIdx := 18;
+      If S = 'Anagramme' Then TrIdx := 18
+      Else If S = 'Norv'#$8A'ge' Then TrIdx := 239;
+    228 :
+      If S = 'Logo affich'#$82' au d'#$82'marrage du bureau :' Then TrIdx := 210;
     231 :
       If S = 'Bonhomme pendu' Then TrIdx := 59
-      Else If S = 'Puissance 4' Then TrIdx := 282;
+      Else If S = 'Cyan fonc'#$82 Then TrIdx := 118
+      Else If S = 'Double clic : faites glisser le curseur, puis double-cliquez dans la zone d'#39
+        + 'essai (elle change de couleur si le double clic est reconnu). Vitesse de d'#$82
+        + 'placement : distance parcourue par le pointeur pour un m'#$88'me mouvement de la souris.' Then TrIdx := 133
+      Else If S = 'Puissance 4' Then TrIdx := 281;
     232 :
       If S = 'Bataille' Then TrIdx := 47
-      Else If S = '~Explorateur OS2-Zero' Then TrIdx := 403;
+      Else If S = '~Explorateur OS2-Zero' Then TrIdx := 402;
+    233 :
+      If S = 'Ouverture d'#39'un objet d'#$82'j'#$85' ouvert :' Then TrIdx := 256
+      Else If S = 'Param'#$8A'tres' Then TrIdx := 424;
     235 :
-      If S = 'Pays' Then TrIdx := 270;
+      If S = 'Pays' Then TrIdx := 269;
+    237 :
+      If S = 'Arr'#$88't' Then TrIdx := 30;
     238 :
-      If S = 'Canada' Then TrIdx := 78
-      Else If S = 'Metrique' Then TrIdx := 228;
+      If S = 'Canada' Then TrIdx := 78;
     240 :
-      If S = '~Copier' Then TrIdx := 429;
+      If S = '~Copier' Then TrIdx := 428;
     241 :
       If S = 'GW-BASIC' Then TrIdx := 158;
     242 :
-      If S = 'Titre' Then TrIdx := 339;
+      If S = 'Titre' Then TrIdx := 338
+      Else If S = '~Gestionnaire des t'#$83'ches' Then TrIdx := 407;
     245 :
-      If S = 'Argent' Then TrIdx := 29
-      Else If S = 'Resolution de l'#39'ecran :' Then TrIdx := 289;
+      If S = 'Argent' Then TrIdx := 29;
     246 :
       If S = 'Baby' Then TrIdx := 39;
     247 :
-      If S = 'Agent conversationnel' Then TrIdx := 8;
+      If S = 'Agent conversationnel' Then TrIdx := 8
+      Else If S = 'Souris - d'#$82'lai du double clic :' Then TrIdx := 313;
     250 :
       If S = 'Alunissage' Then TrIdx := 16
-      Else If S = 'Co~uper' Then TrIdx := 428;
+      Else If S = 'Co~uper' Then TrIdx := 427;
+    251 :
+      If S = 'Productivit'#$82 Then TrIdx := 279;
+    254 :
+      If S = 'Bleu fonc'#$82 Then TrIdx := 56;
     257 :
-      If S = 'Audio numerique' Then TrIdx := 34
-      Else If S = 'Xiangqi' Then TrIdx := 365;
+      If S = 'Xiangqi' Then TrIdx := 364;
     259 :
-      If S = '~Actualiser' Then TrIdx := 432;
+      If S = '~Actualiser' Then TrIdx := 431;
+    260 :
+      If S = 'Audio num'#$82'rique' Then TrIdx := 34;
+    261 :
+      If S = 'S'#$82'parateur de liste :' Then TrIdx := 300;
     265 :
       If S = 'Brun' Then TrIdx := 66
-      Else If S = 'Rapide' Then TrIdx := 286
-      Else If S = 'Serveur de jeux' Then TrIdx := 307;
+      Else If S = 'Rapide' Then TrIdx := 285
+      Else If S = 'Serveur de jeux' Then TrIdx := 306;
     266 :
       If S = 'Configuration des boutons :' Then TrIdx := 100
-      Else If S = 'L'#39'Apocalypse des Smilings' Then TrIdx := 193;
-    268 :
-      If S = 'Une unite ne peut etre ni deplacee ni copiee ; Ctrl+Maj cree un raccourci.' Then TrIdx := 349;
+      Else If S = 'L'#39'Apocalypse des Smilings' Then TrIdx := 192;
     270 :
-      If S = 'Minutage' Then TrIdx := 230
-      Else If S = 'StormView' Then TrIdx := 320;
-    272 :
-      If S = 'jusqu'#39'a un clic' Then TrIdx := 391;
+      If S = 'Minutage' Then TrIdx := 229
+      Else If S = 'StormView' Then TrIdx := 319
+      Else If S = 'ajouter un num'#$82'ro au nom' Then TrIdx := 371;
     273 :
-      If S = 'Calendrier' Then TrIdx := 76
-      Else If S = 'Configuration du systeme' Then TrIdx := 101
-      Else If S = 'Fenetre' Then TrIdx := 145;
+      If S = 'Calendrier' Then TrIdx := 76;
     276 :
-      If S = 'Roulette' Then TrIdx := 293;
+      If S = 'Roulette' Then TrIdx := 292;
     278 :
-      If S = 'Statistiques de jeu' Then TrIdx := 317;
-    282 :
-      If S = 'Par defaut' Then TrIdx := 261;
+      If S = 'Statistiques de jeu' Then TrIdx := 316;
+    279 :
+      If S = 'S'#$82'parateur :' Then TrIdx := 299;
+    280 :
+      If S = 'Fr'#$82'quence de balayage :' Then TrIdx := 157;
     286 :
-      If S = 'Langue' Then TrIdx := 196
-      Else If S = 'ZeroSpace' Then TrIdx := 370;
+      If S = 'Langue' Then TrIdx := 195
+      Else If S = 'ZeroSpace' Then TrIdx := 369;
     287 :
-      If S = 'Lent' Then TrIdx := 203;
+      If S = 'Lent' Then TrIdx := 202
+      Else If S = 'Quand un objet du m'#$88'me nom existe d'#$82'j'#$85' :' Then TrIdx := 283;
     288 :
       If S = 'Backgammon' Then TrIdx := 41;
+    290 :
+      If S = 'Serveur Bureau '#$85' distance' Then TrIdx := 303;
     291 :
       If S = 'Coller le ra~ccourci' Then TrIdx := 95;
     292 :
-      If S = 'S'#$82'curit'#$82' d'#39'OS/2' Then TrIdx := 328;
+      If S = 'S'#$82'curit'#$82' d'#39'OS/2' Then TrIdx := 327;
     295 :
       If S = 'Croque-Bonbons' Then TrIdx := 116
-      Else If S = 'Les bulles du marsien' Then TrIdx := 205
-      Else If S = 'Selectionner ~tout' Then TrIdx := 431;
+      Else If S = 'Les bulles du marsien' Then TrIdx := 204;
     296 :
       If S = 'Broyeur' Then TrIdx := 65
-      Else If S = 'Math' Then TrIdx := 221;
+      Else If S = 'Math' Then TrIdx := 220;
     299 :
-      If S = 'Heure' Then TrIdx := 175
-      Else If S = 'blanc, bord noir' Then TrIdx := 376;
+      If S = 'Heure' Then TrIdx := 174
+      Else If S = 'blanc, bord noir' Then TrIdx := 375;
     300 :
       If S = 'Blanc' Then TrIdx := 54;
     301 :
-      If S = 'gaucher' Then TrIdx := 389;
+      If S = 'gaucher' Then TrIdx := 388;
+    302 :
+      If S = 'Multim'#$82'dia' Then TrIdx := 233;
     303 :
-      If S = 'clic du bouton 2' Then TrIdx := 380;
+      If S = 'Trop de fen'#$88'tres ouvertes. Fermez-en une.' Then TrIdx := 344
+      Else If S = 'clic du bouton 2' Then TrIdx := 379;
     304 :
       If S = 'Couleur du fond du bureau :' Then TrIdx := 107
-      Else If S = 'Gestionnaire des t'#$83'ches' Then TrIdx := 162;
-    305 :
-      If S = 'Tampon de tracage' Then TrIdx := 332;
+      Else If S = 'Gestionnaire des t'#$83'ches' Then TrIdx := 161;
     306 :
       If S = 'Bouton 2 : menus, glisser' Then TrIdx := 62
-      Else If S = '~Image bitmap' Then TrIdx := 409;
+      Else If S = 'Mod'#$8A'les' Then TrIdx := 230
+      Else If S = '~Image bitmap' Then TrIdx := 408;
+    307 :
+      If S = 'Avant-midi (AM) :' Then TrIdx := 36;
+    308 :
+      If S = 'jusqu'#39#$85' un clic' Then TrIdx := 390;
     309 :
       If S = 'Craps' Then TrIdx := 113;
     310 :
-      If S = 'Mois, jour, annee (MM/JJ/AAAA)' Then TrIdx := 232
-      Else If S = 'bouton 1 seulement' Then TrIdx := 377;
+      If S = 'bouton 1 seulement' Then TrIdx := 376;
     314 :
-      If S = 'Separateur :' Then TrIdx := 300;
+      If S = '~R'#$82'organiser' Then TrIdx := 421
+      Else If S = 'Le bureau change de langue aussit'#$93't.' Then TrIdx := 426;
     315 :
-      If S = 'Pascal/4 Developer' Then TrIdx := 267;
+      If S = 'Pascal/4 Developer' Then TrIdx := 266;
     316 :
-      If S = 'Solitaire - Klondike' Then TrIdx := 312;
+      If S = 'R'#$82'f'#$82'rence des commandes' Then TrIdx := 286
+      Else If S = 'Solitaire - Klondike' Then TrIdx := 311;
     317 :
-      If S = 'Loisirs' Then TrIdx := 212;
+      If S = 'Loisirs' Then TrIdx := 211;
     318 :
-      If S = 'Jeux' Then TrIdx := 190;
+      If S = 'Jeux' Then TrIdx := 189;
     320 :
       If S = 'Developer Kit' Then TrIdx := 127
-      Else If S = 'Invasion de l'#39'espace' Then TrIdx := 185;
+      Else If S = 'Invasion de l'#39'espace' Then TrIdx := 184
+      Else If S = 'Un dossier ne peut pas '#$88'tre d'#$82'pos'#$82' dans lui-m'#$88'me.' Then TrIdx := 347;
     321 :
-      If S = 'Page 1 sur 1' Then TrIdx := 426;
+      If S = 'Page 1 sur 1' Then TrIdx := 425;
     323 :
       If S = 'Cyan' Then TrIdx := 117
-      Else If S = 'Mille-pattes' Then TrIdx := 229
-      Else If S = 'R'#$82'sum'#$82' automatique (Sumy)' Then TrIdx := 295;
+      Else If S = 'Mille-pattes' Then TrIdx := 228
+      Else If S = 'R'#$82'sum'#$82' automatique (Sumy)' Then TrIdx := 294;
     324 :
-      If S = 'Parametres' Then TrIdx := 425;
+      If S = 'S'#$82'lectionner ~tout' Then TrIdx := 430;
     325 :
-      If S = 'Test de charge' Then TrIdx := 334;
+      If S = 'Test de charge' Then TrIdx := 333;
     326 :
-      If S = 'Visionneuse vid'#$82'o' Then TrIdx := 358;
+      If S = 'Visionneuse vid'#$82'o' Then TrIdx := 357;
     327 :
-      If S = 'Hex 2048' Then TrIdx := 176;
-    328 :
-      If S = 'Apercu :' Then TrIdx := 23;
+      If S = 'Hex 2048' Then TrIdx := 175;
     329 :
-      If S = 'noir, bord blanc' Then TrIdx := 396;
+      If S = 'noir, bord blanc' Then TrIdx := 395;
+    331 :
+      If S = 'M'#$82'trique' Then TrIdx := 227;
     333 :
-      If S = 'Lorenzo' Then TrIdx := 215;
+      If S = 'Lorenzo' Then TrIdx := 214;
     335 :
       If S = '(VirtualBox : Ctrl droit+Suppr)' Then TrIdx := 1
-      Else If S = 'Position du symbole :' Then TrIdx := 278;
+      Else If S = 'Position du symbole :' Then TrIdx := 277;
     337 :
-      If S = 'Vert' Then TrIdx := 354;
+      If S = 'Vert' Then TrIdx := 353;
     338 :
       If S = 'Copie de disque' Then TrIdx := 105;
+    341 :
+      If S = 'R'#$82'solution de l'#39#$82'cran :' Then TrIdx := 288;
     345 :
       If S = 'Anatomie 3D du syst'#$8A'me circulatoire' Then TrIdx := 19;
     346 :
-      If S = 'Capacites de l'#39'ecran' Then TrIdx := 81
-      Else If S = 'Messagerie Telegram' Then TrIdx := 226
-      Else If S = 'PascalFlow' Then TrIdx := 268
-      Else If S = 'Souris - delai du double clic :' Then TrIdx := 314;
-    347 :
-      If S = '~Informations systeme' Then TrIdx := 411;
+      If S = 'Messagerie Telegram' Then TrIdx := 225
+      Else If S = 'PascalFlow' Then TrIdx := 267;
     349 :
       If S = 'Couleurs du bureau' Then TrIdx := 109;
     352 :
-      If S = 'Avant midi (AM) :' Then TrIdx := 36
-      Else If S = 'Bash plein '#$82'cran' Then TrIdx := 46;
+      If S = 'Bash plein '#$82'cran' Then TrIdx := 46;
     353 :
-      If S = 'C~oller' Then TrIdx := 430;
+      If S = 'C~oller' Then TrIdx := 429;
     354 :
       If S = 'Archive compress'#$82 Then TrIdx := 28;
     356 :
       If S = 'Australie' Then TrIdx := 35
-      Else If S = 'Vitesse de deplacement' Then TrIdx := 360;
+      Else If S = 'S'#$82'parateur des milliers :' Then TrIdx := 302;
     359 :
       If S = '12 heures' Then TrIdx := 2;
     361 :
-      If S = 'application qui ne r'#$82'pond pas.' Then TrIdx := 373;
+      If S = 'application qui ne r'#$82'pond pas.' Then TrIdx := 372;
     362 :
-      If S = 'Explorateur OS2-Zero' Then TrIdx := 144
-      Else If S = 'Pas de souris.' Then TrIdx := 265
-      Else If S = '~Fichier de commandes' Then TrIdx := 406;
+      If S = 'Entr'#$82'e' Then TrIdx := 137
+      Else If S = 'Explorateur OS2-Zero' Then TrIdx := 144
+      Else If S = 'Pas de souris.' Then TrIdx := 264
+      Else If S = '~Fichier de commandes' Then TrIdx := 405
+      Else If S = '~Liste des fen'#$88'tres' Then TrIdx := 413;
+    364 :
+      If S = #$90'cran' Then TrIdx := 135;
     365 :
-      If S = 'Hockey - La ligne nationale de l'#39'Arctique' Then TrIdx := 179;
+      If S = 'Hockey - La ligne nationale de l'#39'Arctique' Then TrIdx := 178;
     367 :
       If S = '3 secondes' Then TrIdx := 4;
     368 :
-      If S = 'Viv'#$82'o' Then TrIdx := 361;
+      If S = 'Viv'#$82'o' Then TrIdx := 360;
+    370 :
+      If S = 'Une unit'#$82' ne peut '#$88'tre ni d'#$82'plac'#$82'e ni copi'#$82'e ; Ctrl+Maj cr'#$82
+        + 'e un raccourci.' Then TrIdx := 348;
     371 :
       If S = 'Architecture' Then TrIdx := 27;
-    374 :
-      If S = 'Jour, mois, annee (JJ/MM/AAAA)' Then TrIdx := 191;
     375 :
-      If S = 'Modeles' Then TrIdx := 231
-      Else If S = 'WorDium' Then TrIdx := 363;
+      If S = 'WorDium' Then TrIdx := 362;
     376 :
-      If S = 'Bubble Shooter' Then TrIdx := 67
-      Else If S = 'Par ~categorie' Then TrIdx := 263;
+      If S = 'Bubble Shooter' Then TrIdx := 67;
+    377 :
+      If S = 'ouvrir une nouvelle fen'#$88'tre' Then TrIdx := 397;
+    378 :
+      If S = 'Com'#$8A'te' Then TrIdx := 96;
     379 :
-      If S = 'Frequence de balayage :' Then TrIdx := 157;
+      If S = 'Par ~cat'#$82'gorie' Then TrIdx := 262;
     380 :
-      If S = 'Gris fonce' Then TrIdx := 170
-      Else If S = 'G'#$82'n'#$82'rateur de Sodoku' Then TrIdx := 172
-      Else If S = 'd'#$82'taill'#$82'es...' Then TrIdx := 384;
+      If S = 'G'#$82'n'#$82'rateur de Sodoku' Then TrIdx := 171
+      Else If S = 'd'#$82'taill'#$82'es...' Then TrIdx := 383;
+    381 :
+      If S = 'Souris : clic pour choisir, double clic pour ouvrir, bouton 2 pour le menu. Clavier : fl'#$8A
+        + 'ches, Entr'#$82'e, Maj+F10 (menu), Ctrl+'#$90'chap (fen'#$88'tres), F5, Suppr, Retour arri'#$8A
+        + 're, Alt+F4.' Then TrIdx := 314;
     383 :
-      If S = '~Statistiques d'#$82'taill'#$82'es...' Then TrIdx := 423;
+      If S = '~Statistiques d'#$82'taill'#$82'es...' Then TrIdx := 422;
     384 :
-      If S = 'frequence verticale en Hz' Then TrIdx := 388;
+      If S = 'Symbole mon'#$82'taire :' Then TrIdx := 324;
     385 :
-      If S = 'Supprimer' Then TrIdx := 324;
+      If S = 'Supprimer' Then TrIdx := 323;
     386 :
       If S = 'Client Gopher' Then TrIdx := 88
-      Else If S = 'Soko-Ban' Then TrIdx := 310;
+      Else If S = 'Soko-Ban' Then TrIdx := 309;
+    388 :
+      If S = 'Br'#$82'sil' Then TrIdx := 63;
     389 :
-      If S = '~Fermer' Then TrIdx := 405;
+      If S = '~Fermer' Then TrIdx := 404;
     390 :
-      If S = 'Barbu' Then TrIdx := 43;
+      If S = 'Barbu' Then TrIdx := 43
+      Else If S = 'Liste des fen'#$88'tres :' Then TrIdx := 208;
     392 :
       If S = 'Formatage' Then TrIdx := 154
-      Else If S = 'aucun' Then TrIdx := 374;
+      Else If S = 'aucun' Then TrIdx := 373;
     393 :
-      If S = 'Soccer' Then TrIdx := 309;
+      If S = 'Soccer' Then TrIdx := 308;
     397 :
       If S = 'Client FTP' Then TrIdx := 86;
+    398 :
+      If S = 'G'#$82'n'#$82'ral' Then TrIdx := 159;
     399 :
-      If S = 'L25' Then TrIdx := 194;
+      If S = 'L25' Then TrIdx := 193;
     400 :
-      If S = 'Magenta fonce' Then TrIdx := 217;
+      If S = 'avertir et ne pas cr'#$82'er l'#39'objet' Then TrIdx := 374;
     401 :
-      If S = 'Partitionnement des disques' Then TrIdx := 264;
+      If S = 'Partitionnement des disques' Then TrIdx := 263;
     403 :
       If S = 'Affectations' Then TrIdx := 7;
     404 :
-      If S = 'Format de l'#39'heure :' Then TrIdx := 153
-      Else If S = 'Serveur SSH' Then TrIdx := 305;
+      If S = 'Capacit'#$82's de l'#39#$82'cran' Then TrIdx := 81
+      Else If S = 'DOS plein '#$82'cran' Then TrIdx := 120
+      Else If S = 'Format de l'#39'heure :' Then TrIdx := 153
+      Else If S = 'Serveur SSH' Then TrIdx := 304;
     406 :
-      If S = 'Invite de commandes OS/2' Then TrIdx := 186;
-    407 :
-      If S = 'Proprietes' Then TrIdx := 281;
+      If S = 'Invite de commandes OS/2' Then TrIdx := 185;
     408 :
-      If S = 'Japon' Then TrIdx := 188;
+      If S = 'Japon' Then TrIdx := 187;
     409 :
-      If S = 'Fenetre DOS' Then TrIdx := 146
-      Else If S = '~Nouveau' Then TrIdx := 418;
+      If S = 'Fen'#$88'tre OS/2' Then TrIdx := 147
+      Else If S = 'Gris fonc'#$82 Then TrIdx := 169
+      Else If S = '~Nouveau' Then TrIdx := 417;
     412 :
-      If S = 'SolderRun-BPM' Then TrIdx := 311;
+      If S = 'SolderRun-BPM' Then TrIdx := 310;
     413 :
-      If S = 'North Commander' Then TrIdx := 239;
-    414 :
-      If S = 'Logo affiche au demarrage du bureau :' Then TrIdx := 211;
+      If S = 'North Commander' Then TrIdx := 238;
     415 :
-      If S = 'Creer un ~autre' Then TrIdx := 114
-      Else If S = 'Document ~texte' Then TrIdx := 129;
+      If S = 'Document ~texte' Then TrIdx := 129;
     416 :
       If S = 'Convertisseur de format vid'#$82'o' Then TrIdx := 104;
     417 :
-      If S = 'Renommer' Then TrIdx := 288
-      Else If S = 'afficher la fenetre existante' Then TrIdx := 371;
+      If S = 'Renommer' Then TrIdx := 287;
     418 :
-      If S = '~Invite de commandes ici' Then TrIdx := 413;
+      If S = '~Invite de commandes ici' Then TrIdx := 412;
     419 :
-      If S = 'Baccarat' Then TrIdx := 40
-      Else If S = 'Liste des fenetres :' Then TrIdx := 209;
+      If S = 'Baccarat' Then TrIdx := 40;
     426 :
       If S = 'Dessin de chimie' Then TrIdx := 126
       Else If S = 'Excavateur' Then TrIdx := 142
-      Else If S = 'Nombres' Then TrIdx := 238;
-    427 :
-      If S = 'Pointeur comete (trainee du pointeur)' Then TrIdx := 274;
+      Else If S = 'Nombres' Then TrIdx := 237;
     428 :
-      If S = 'TileMan' Then TrIdx := 338;
+      If S = 'TileMan' Then TrIdx := 337;
     429 :
       If S = '5 secondes' Then TrIdx := 5
       Else If S = 'Casse-t'#$88'te de fl'#$8A'ches' Then TrIdx := 83
-      Else If S = 'Maj + clic du bouton 1' Then TrIdx := 219;
+      Else If S = 'Magenta fonc'#$82 Then TrIdx := 216
+      Else If S = 'Maj + clic du bouton 1' Then TrIdx := 218;
     431 :
       If S = 'CEMGEMS' Then TrIdx := 71;
     432 :
-      If S = 'Amerique latine' Then TrIdx := 17;
+      If S = 'Pays : codes et formats du pays (ligne COUNTRY= de CONFIG.SYS). Heure, Date, Nombres : formats utilis'#$82
+        + 's par les programmes de Presentation Manager (OS2.INI, PM_National). Annuler : valeurs '#$85
+        + ' l'#39'ouverture du carnet ; Par d'#$82'faut : valeurs du pays.' Then TrIdx := 270;
     434 :
       If S = 'Bouton 1 : choisir, ouvrir' Then TrIdx := 61
-      Else If S = 'Simulateur de plan'#$8A'te' Then TrIdx := 308;
+      Else If S = 'Simulateur de plan'#$8A'te' Then TrIdx := 307;
     435 :
-      If S = 'Trop de sessions : fermez un programme.' Then TrIdx := 346
-      Else If S = 'avertir et ne pas creer l'#39'objet' Then TrIdx := 375;
+      If S = 'Trop de sessions : fermez un programme.' Then TrIdx := 345;
     437 :
-      If S = 'PresentPoint' Then TrIdx := 279;
+      If S = 'PresentPoint' Then TrIdx := 278;
     438 :
       If S = 'Bataille de chars' Then TrIdx := 48;
     440 :
       If S = 'Client GitHub' Then TrIdx := 87
-      Else If S = 'SQL Developer' Then TrIdx := 296;
+      Else If S = 'SQL Developer' Then TrIdx := 295;
     441 :
-      If S = 'Onirologie' Then TrIdx := 246;
+      If S = 'Onirologie' Then TrIdx := 245;
     442 :
       If S = 'Bronze' Then TrIdx := 64
-      Else If S = '~Trier' Then TrIdx := 424;
+      Else If S = '~Trier' Then TrIdx := 423;
     443 :
       If S = 'Client Torrent' Then TrIdx := 92
-      Else If S = 'Lecteurs' Then TrIdx := 202
-      Else If S = 'Quand un objet du meme nom existe deja :' Then TrIdx := 284;
+      Else If S = 'Lecteurs' Then TrIdx := 201;
+    444 :
+      If S = 'Apr'#$8A's-midi (PM) :' Then TrIdx := 26;
     445 :
       If S = 'Demander une confirmation avant :' Then TrIdx := 125
-      Else If S = 'Table des '#$82'l'#$82'ments' Then TrIdx := 330
-      Else If S = '~Dossier parent' Then TrIdx := 402;
+      Else If S = 'Table des '#$82'l'#$82'ments' Then TrIdx := 329
+      Else If S = '~Dossier parent' Then TrIdx := 401;
     446 :
-      If S = 'Par ordre ~alphabetique' Then TrIdx := 262
-      Else If S = 'Web Developer' Then TrIdx := 362;
+      If S = 'Par ordre ~alphabetique' Then TrIdx := 261
+      Else If S = 'Web Developer' Then TrIdx := 361;
     449 :
-      If S = 'Double clic : faites glisser le curseur, puis double-cliquez dans la zone d'#39
-        + 'essai (elle change de couleur si le double clic est reconnu). Vitesse de deplacement : distance parcourue par le pointeur pour un meme mouvement de la souris.' Then TrIdx := 133
-      Else If S = 'Manette de jeu' Then TrIdx := 220;
+      If S = 'Glisser-d'#$82'poser :' Then TrIdx := 162
+      Else If S = 'Manette de jeu' Then TrIdx := 219;
+    450 :
+      If S = 'boutons invers'#$82's (gaucher)' Then TrIdx := 378;
     454 :
       If S = 'Allemagne' Then TrIdx := 15;
-    457 :
-      If S = 'Liste des fenetres' Then TrIdx := 208;
     459 :
-      If S = 'Logo' Then TrIdx := 210;
+      If S = 'Logo' Then TrIdx := 209;
     461 :
       If S = 'Aide - Souris' Then TrIdx := 11;
     462 :
       If S = 'Date' Then TrIdx := 123;
     463 :
       If S = 'Bataille navale' Then TrIdx := 49
-      Else If S = 'Histoire' Then TrIdx := 177;
+      Else If S = 'Histoire' Then TrIdx := 176;
     464 :
-      If S = 'Excelsior' Then TrIdx := 143
-      Else If S = '~Gestionnaire des taches' Then TrIdx := 408;
+      If S = 'Excelsior' Then TrIdx := 143;
     465 :
-      If S = 'G'#$82'n'#$82'rateur de labyrinthe' Then TrIdx := 173;
+      If S = 'G'#$82'n'#$82'rateur de labyrinthe' Then TrIdx := 172;
     467 :
       If S = 'Blox' Then TrIdx := 58;
     468 :
       If S = 'Arr'#$88'ter...' Then TrIdx := 31;
     469 :
-      If S = 'Le Plombier' Then TrIdx := 199;
+      If S = 'Le Plombier' Then TrIdx := 198;
     470 :
       If S = 'Belgique' Then TrIdx := 50
-      Else If S = 'Gris clair' Then TrIdx := 169;
+      Else If S = 'Gris clair' Then TrIdx := 168;
     471 :
-      If S = 'Nouveau' Then TrIdx := 242;
+      If S = 'Nouveau' Then TrIdx := 241;
     473 :
-      If S = 'Lecteur A' Then TrIdx := 200
-      Else If S = 'Poker' Then TrIdx := 276;
+      If S = 'Lecteur A' Then TrIdx := 199
+      Else If S = 'Poker' Then TrIdx := 275;
     474 :
-      If S = 'OS2-Zero Debugger' Then TrIdx := 245
-      Else If S = 'ScanDisk' Then TrIdx := 298;
-    475 :
-      If S = 'Fichier de donnees' Then TrIdx := 150;
+      If S = 'OS2-Zero Debugger' Then TrIdx := 244
+      Else If S = 'ScanDisk' Then TrIdx := 297;
     476 :
       If S = 'Cet ordinateur est en cours d'#39'utilisation' Then TrIdx := 84;
     477 :
-      If S = 'Informations systeme' Then TrIdx := 184
-      Else If S = 'Rouge fonce' Then TrIdx := 292;
+      If S = 'Propri'#$82't'#$82's' Then TrIdx := 280
+      Else If S = 'fr'#$82'quence verticale en Hz' Then TrIdx := 387;
     478 :
-      If S = 'Le Gestionnaire des t'#$83'ches (TASKMGR.EXE) est introuvable.' Then TrIdx := 198
-      Else If S = 'Outil de migration' Then TrIdx := 252;
+      If S = 'Le Gestionnaire des t'#$83'ches (TASKMGR.EXE) est introuvable.' Then TrIdx := 197
+      Else If S = 'Outil de migration' Then TrIdx := 251;
+    479 :
+      If S = 'La langue est gard'#$82'e dans CONFIG.SYS' Then TrIdx := 194;
     481 :
       If S = 'Danemark' Then TrIdx := 122;
     483 :
       If S = 'Coureur de filons' Then TrIdx := 110;
     484 :
-      If S = 'Suede' Then TrIdx := 322;
+      If S = 'R'#$82'ussi' Then TrIdx := 289;
     485 :
-      If S = 'Longueur de la trainee' Then TrIdx := 214
-      Else If S = 'Statistiques' Then TrIdx := 316;
+      If S = 'Statistiques' Then TrIdx := 315;
     486 :
-      If S = 'Workplace Shell' Then TrIdx := 364
-      Else If S = 'Yahtzee' Then TrIdx := 366;
+      If S = 'Workplace Shell' Then TrIdx := 363
+      Else If S = 'Yahtzee' Then TrIdx := 365;
     487 :
-      If S = 'Entree' Then TrIdx := 137;
+      If S = 'Vitesse de d'#$82'placement' Then TrIdx := 359;
     489 :
-      If S = '~Ouvrir' Then TrIdx := 419;
+      If S = '~Ouvrir' Then TrIdx := 418;
     491 :
-      If S = 'Dominos' Then TrIdx := 130
-      Else If S = 'Echecs' Then TrIdx := 134
-      Else If S = 'Gestionnaire de peripheriques' Then TrIdx := 160;
+      If S = 'Dominos' Then TrIdx := 130;
     492 :
-      If S = 'Fichier de commandes' Then TrIdx := 149
-      Else If S = 'Pays : codes et formats du pays (ligne COUNTRY= de CONFIG.SYS). Heure, Date, Nombres : formats utilises par les programmes de Presentation Manager (OS2.INI, PM_National). Annuler : valeurs a l'#39
-        + 'ouverture du carnet ; Par defaut : valeurs du pays.' Then TrIdx := 271;
+      If S = 'Fichier de commandes' Then TrIdx := 149;
     493 :
       If S = 'Boston' Then TrIdx := 60
-      Else If S = 'Othello' Then TrIdx := 251;
+      Else If S = 'Othello' Then TrIdx := 250;
     494 :
-      If S = 'Apres midi (PM) :' Then TrIdx := 26
-      Else If S = 'Casse-Brique' Then TrIdx := 82
+      If S = 'Casse-Brique' Then TrIdx := 82
       Else If S = 'DEMARRE.WAV' Then TrIdx := 119
-      Else If S = 'double clic du bouton 1 sur le bureau' Then TrIdx := 382;
-    495 :
-      If S = 'Creer un ~raccourci' Then TrIdx := 115;
+      Else If S = 'double clic du bouton 1 sur le bureau' Then TrIdx := 381;
     496 :
-      If S = 'PMREXX' Then TrIdx := 259;
+      If S = 'Capacit'#$82's' Then TrIdx := 80
+      Else If S = 'PMREXX' Then TrIdx := 258;
     498 :
       If S = 'Bloc-notes' Then TrIdx := 57;
     500 :
-      If S = 'Tic-Tac-Toe' Then TrIdx := 336;
+      If S = 'Tic-Tac-Toe' Then TrIdx := 335;
     501 :
-      If S = 'Re~nommer...' Then TrIdx := 434;
+      If S = 'Re~nommer...' Then TrIdx := 433;
     502 :
-      If S = 'Systeme' Then TrIdx := 326;
-    503 :
-      If S = 'DOS plein ecran' Then TrIdx := 120;
-    505 :
-      If S = 'Decimales :' Then TrIdx := 124
-      Else If S = 'et sert aux programmes lances ensuite' Then TrIdx := 387;
+      If S = 'Configuration du syst'#$8A'me' Then TrIdx := 101;
     506 :
-      If S = 'Traducteur de langue' Then TrIdx := 343;
-    510 :
-      If S = 'Norvege' Then TrIdx := 240;
-    511 :
-      If S = 'boutons inverses (gaucher)' Then TrIdx := 379;
+      If S = 'Rouge fonc'#$82 Then TrIdx := 291
+      Else If S = 'Traducteur de langue' Then TrIdx := 342;
   End;
 End;
 
@@ -4450,23 +4462,6 @@ Begin
       End;
     162 :
       Case Lg Of
-        1 : R := 'Task Manager';
-        2 : R := 'Task-Manager';
-        3 : R := 'Administrador de tareas';
-        4 : R := 'Gestione attivit'#$85;
-        5 : R := 'Menaxheri i detyrave';
-        6 : R := 'Gestor de tarefas';
-        7 : R := 'Aktivitetshanteraren';
-        8 : R := 'Jobliste';
-        9 : R := #$83'^'#$83'X'#$83'N'#$83'}'#$83'l'#$81'['#$83'W'#$83#$83#$81'[';
-        10 : R := #$C8#$CE#$CE#$F1#$B9#$DC#$C0#$ED#$C6#$F7;
-        11 : R := #$C0#$DB#$BE#$F7' '#$B0#$FC#$B8#$AE#$C0#$DA;
-        12 : R := #$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$A7#$A0#$A4#$A0#$E7;
-        13 : R := #$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7;
-        14 : R := 'Manager activit'#$C7#$EE'i';
-      End;
-    163 :
-      Case Lg Of
         1 : R := 'Drag and drop:';
         2 : R := 'Ziehen und Ablegen:';
         3 : R := 'Arrastrar y soltar:';
@@ -4482,7 +4477,7 @@ Begin
         13 : R := ':'#$AA#$9E#$E1#$9D#$C7#$E8' '#$A9#$CD#$D3#$E4#$C7;
         14 : R := 'Tragere '#$AD'i plasare:';
       End;
-    164 :
+    163 :
       Case Lg Of
         1 : R := 'Drag an object onto the shredder (mouse button 2) to delete it.';
         2 : R := 'Ziehen Sie ein Objekt auf den Rei'#$E1'wolf (Maustaste 2), um es zu l'#$94
@@ -4514,7 +4509,7 @@ Begin
         14 : R := 'Trage'#$EE'i un obiect pe distrug'#$C7'tor (butonul 2 al mouse-ului) pentru a-l '#$AD
         + 'terge.';
       End;
-    165 :
+    164 :
       Case Lg Of
         1 : R := 'White Blood Cell';
         2 : R := 'Wei'#$E1'es Blutk'#$94'rperchen';
@@ -4531,7 +4526,7 @@ Begin
         13 : R := #$C1#$A8#$D6#$EA#$C8#$E4#$C7' '#$EF#$CF#$E4#$C7' '#$C9#$EA#$D1#$E3;
         14 : R := 'Globul'#$C7' alb'#$C7;
       End;
-    166 :
+    165 :
       Case Lg Of
         1 : R := 'Golf';
         2 : R := 'Golf';
@@ -4548,7 +4543,7 @@ Begin
         13 : R := #$BA#$E4#$E8#$F7#$E4#$C7;
         14 : R := 'Golf';
       End;
-    167 :
+    166 :
       Case Lg Of
         1 : R := 'Frog';
         2 : R := 'Frosch';
@@ -4565,7 +4560,7 @@ Begin
         13 : R := #$DF#$CF#$E1#$D6#$E4#$C7;
         14 : R := 'Broasc'#$C7;
       End;
-    168 :
+    167 :
       Case Lg Of
         1 : R := 'Grep for OS2Zero';
         2 : R := 'Grep f'#$81'r OS2Zero';
@@ -4582,7 +4577,7 @@ Begin
         13 : R := 'OS2Zero '#$FB#$CC#$C3' '#$F2#$E5' Grep';
         14 : R := 'Grep pentru OS2Zero';
       End;
-    169 :
+    168 :
       Case Lg Of
         1 : R := 'Light Gray';
         2 : R := 'Hellgrau';
@@ -4599,7 +4594,7 @@ Begin
         13 : R := #$AE#$CA#$A8#$E1' '#$FD#$CF#$A8#$E5#$D1;
         14 : R := 'Gri deschis';
       End;
-    170 :
+    169 :
       Case Lg Of
         1 : R := 'Dark Gray';
         2 : R := 'Dunkelgrau';
@@ -4616,7 +4611,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$FD#$CF#$A8#$E5#$D1;
         14 : R := 'Gri '#$8C'nchis';
       End;
-    171 :
+    170 :
       Case Lg Of
         1 : R := 'Fractal Generator';
         2 : R := 'Fraktalgenerator';
@@ -4634,7 +4629,7 @@ Begin
         13 : R := #$AA#$A8#$EA#$D1#$E8#$D3#$E3#$E4#$C7' '#$CF#$E4#$E8#$E5;
         14 : R := 'Generator de fractali';
       End;
-    172 :
+    171 :
       Case Lg Of
         1 : R := 'Sudoku Generator';
         2 : R := 'Sudoku-Generator';
@@ -4651,7 +4646,7 @@ Begin
         13 : R := #$E8#$E3#$E8#$CF#$E8#$D3' '#$CF#$E4#$E8#$E5;
         14 : R := 'Generator de Sudoku';
       End;
-    173 :
+    172 :
       Case Lg Of
         1 : R := 'Maze Generator';
         2 : R := 'Labyrinth-Generator';
@@ -4669,7 +4664,7 @@ Begin
         13 : R := #$AA#$A8#$E7#$A8#$CA#$E5#$E4#$C7' '#$CF#$E4#$E8#$E5;
         14 : R := 'Generator de labirint';
       End;
-    174 :
+    173 :
       Case Lg Of
         1 : R := 'Crossword Generator';
         2 : R := 'Kreuzwortr'#$84'tsel-Generator';
@@ -4688,7 +4683,7 @@ Begin
         + #$E4#$E8#$E5;
         14 : R := 'Generator de rebusuri';
       End;
-    175 :
+    174 :
       Case Lg Of
         1 : R := 'Time';
         2 : R := 'Uhrzeit';
@@ -4705,7 +4700,7 @@ Begin
         13 : R := #$AA#$E2#$E8#$E4#$C7;
         14 : R := 'Or'#$C7;
       End;
-    176 :
+    175 :
       Case Lg Of
         1 : R := 'Hex 2048';
         2 : R := 'Hex 2048';
@@ -4722,7 +4717,7 @@ Begin
         13 : R := 'Hex 2048';
         14 : R := 'Hex 2048';
       End;
-    177 :
+    176 :
       Case Lg Of
         1 : R := 'History';
         2 : R := 'Geschichte';
@@ -4739,7 +4734,7 @@ Begin
         13 : R := #$AF#$EA#$D1#$A8#$CA#$E4#$C7;
         14 : R := 'Istoric';
       End;
-    178 :
+    177 :
       Case Lg Of
         1 : R := 'Little Farm Story';
         2 : R := 'Kleine Hofgeschichte';
@@ -4757,7 +4752,7 @@ Begin
         13 : R := #$C9#$D1#$EA#$F7#$D5' '#$C9#$D9#$D1#$D2#$E5' '#$C9#$D5#$E2;
         14 : R := 'Povestea micii ferme';
       End;
-    179 :
+    178 :
       Case Lg Of
         1 : R := 'Hockey - The Arctic National League';
         2 : R := 'Hockey - Die Arktische Nationalliga';
@@ -4778,7 +4773,7 @@ Begin
         + #$C7' '#$FD#$D1#$E8#$CF#$E4#$C7' - '#$F6#$E3#$E8#$F4#$E4#$C7;
         14 : R := 'Hochei - Liga Na'#$EE'ional'#$C7' Arctic'#$C7;
       End;
-    180 :
+    179 :
       Case Lg Of
         1 : R := 'Clock';
         2 : R := 'Uhr';
@@ -4795,7 +4790,7 @@ Begin
         13 : R := #$C9#$D9#$A8#$D3#$E4#$C7;
         14 : R := 'Ceas';
       End;
-    181 :
+    180 :
       Case Lg Of
         1 : R := 'Immopolis';
         2 : R := 'Immopolis';
@@ -4812,7 +4807,7 @@ Begin
         13 : R := 'Immopolis';
         14 : R := 'Immopolis';
       End;
-    182 :
+    181 :
       Case Lg Of
         1 : R := 'Imperium';
         2 : R := 'Imperium';
@@ -4829,7 +4824,7 @@ Begin
         13 : R := 'Imperium';
         14 : R := 'Imperium';
       End;
-    183 :
+    182 :
       Case Lg Of
         1 : R := 'An object cannot be dropped here.';
         2 : R := 'Hier kann kein Objekt abgelegt werden.';
@@ -4852,7 +4847,7 @@ Begin
         + ' '#$9D;
         14 : R := 'Aici nu se poate plasa un obiect.';
       End;
-    184 :
+    183 :
       Case Lg Of
         1 : R := 'System Information';
         2 : R := 'Systeminformationen';
@@ -4870,7 +4865,7 @@ Begin
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$A8#$E5#$E8#$E4#$EC#$E5;
         14 : R := 'Informa'#$EE'ii sistem';
       End;
-    185 :
+    184 :
       Case Lg Of
         1 : R := 'Space Invasion';
         2 : R := 'Weltrauminvasion';
@@ -4888,7 +4883,7 @@ Begin
         13 : R := #$C1#$A8#$D6#$E1#$E4#$C7' '#$E8#$D2#$DA;
         14 : R := 'Invazia spa'#$EE'ial'#$C7;
       End;
-    186 :
+    185 :
       Case Lg Of
         1 : R := 'OS/2 Command Prompt';
         2 : R := 'OS/2-Eingabeaufforderung';
@@ -4906,7 +4901,7 @@ Begin
         13 : R := 'OS/2 '#$D1#$E5#$C7#$E8#$C3' '#$F3#$CC#$E8#$E5;
         14 : R := 'Prompt de comand'#$C7' OS/2';
       End;
-    187 :
+    186 :
       Case Lg Of
         1 : R := 'Italy';
         2 : R := 'Italien';
@@ -4923,7 +4918,7 @@ Begin
         13 : R := #$A8#$EA#$E4#$A8#$D7#$EA#$C7;
         14 : R := 'Italia';
       End;
-    188 :
+    187 :
       Case Lg Of
         1 : R := 'Japan';
         2 : R := 'Japan';
@@ -4940,7 +4935,7 @@ Begin
         13 : R := #$F2#$A8#$C8#$A8#$EA#$E4#$C7;
         14 : R := 'Japonia';
       End;
-    189 :
+    188 :
       Case Lg Of
         1 : R := 'Yellow';
         2 : R := 'Gelb';
@@ -4957,7 +4952,7 @@ Begin
         13 : R := #$D1#$E1#$D5#$C3;
         14 : R := 'Galben';
       End;
-    190 :
+    189 :
       Case Lg Of
         1 : R := 'Games';
         2 : R := 'Spiele';
@@ -4974,7 +4969,7 @@ Begin
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7;
         14 : R := 'Jocuri';
       End;
-    191 :
+    190 :
       Case Lg Of
         1 : R := 'Day, month, year (DD/MM/YYYY)';
         2 : R := 'Tag, Monat, Jahr (TT/MM/JJJJ)';
@@ -4992,7 +4987,7 @@ Begin
         13 : R := '(DD/MM/YYYY) '#$C9#$E6#$D3' '#$AC#$D1#$F4#$D4' '#$AC#$EF#$E8#$EA;
         14 : R := 'Zi, lun'#$C7', an (ZZ/LL/AAAA)';
       End;
-    192 :
+    191 :
       Case Lg Of
         1 : R := 'Keno';
         2 : R := 'Keno';
@@ -5009,7 +5004,7 @@ Begin
         13 : R := #$E8#$E6#$EA#$E3;
         14 : R := 'Keno';
       End;
-    193 :
+    192 :
       Case Lg Of
         1 : R := 'The Smilings Apocalypse';
         2 : R := 'Die Smilings-Apokalypse';
@@ -5026,7 +5021,7 @@ Begin
         13 : R := 'Smilings '#$C9#$E5#$A8#$EA#$E2;
         14 : R := 'Apocalipsa Smilings';
       End;
-    194 :
+    193 :
       Case Lg Of
         1 : R := 'L25';
         2 : R := 'L25';
@@ -5043,7 +5038,7 @@ Begin
         13 : R := 'L25';
         14 : R := 'L25';
       End;
-    195 :
+    194 :
       Case Lg Of
         1 : R := 'The language is kept in CONFIG.SYS';
         2 : R := 'Die Sprache steht in CONFIG.SYS';
@@ -5062,7 +5057,7 @@ Begin
         13 : R := 'CONFIG.SYS '#$F6#$E1' '#$C9#$F7#$E4#$E4#$C7' '#$D8#$E1#$CD#$CA;
         14 : R := 'Limba este p'#$C7'strat'#$C7' '#$8C'n CONFIG.SYS';
       End;
-    196 :
+    195 :
       Case Lg Of
         1 : R := 'Language';
         2 : R := 'Sprache';
@@ -5079,7 +5074,7 @@ Begin
         13 : R := #$C9#$F7#$E4#$E4#$C7;
         14 : R := 'Limb'#$C7;
       End;
-    197 :
+    196 :
       Case Lg Of
         1 : R := 'Program language (SET LANGUAGE=):';
         2 : R := 'Programmsprache (SET LANGUAGE=):';
@@ -5096,7 +5091,7 @@ Begin
         13 : R := ':(=SET LANGUAGE) '#$AD#$E5#$C7#$D1#$C8#$E4#$C7' '#$C9#$F7#$E4;
         14 : R := 'Limba programelor (SET LANGUAGE=):';
       End;
-    198 :
+    197 :
       Case Lg Of
         1 : R := 'The Task Manager (TASKMGR.EXE) cannot be found.';
         2 : R := 'Der Task-Manager (TASKMGR.EXE) wurde nicht gefunden.';
@@ -5118,7 +5113,7 @@ Begin
         + #$E4#$D9' '#$D1#$E8#$CB#$EC#$E4#$C7' '#$D1#$D0#$EC#$CA;
         14 : R := 'Managerul de activit'#$C7#$EE'i (TASKMGR.EXE) nu a fost g'#$C7'sit.';
       End;
-    199 :
+    198 :
       Case Lg Of
         1 : R := 'The Plumber';
         2 : R := 'Der Klempner';
@@ -5135,7 +5130,7 @@ Begin
         13 : R := #$FC#$A8#$C8#$D3#$E4#$C7;
         14 : R := 'Instalatorul';
       End;
-    200 :
+    199 :
       Case Lg Of
         1 : R := 'Drive A';
         2 : R := 'Laufwerk A';
@@ -5152,7 +5147,7 @@ Begin
         13 : R := 'A '#$BE#$C7#$D1#$E2#$99#$C7' '#$FC#$D1#$CD#$E5;
         14 : R := 'Unitate A';
       End;
-    201 :
+    200 :
       Case Lg Of
         1 : R := 'MP3 Player';
         2 : R := 'MP3-Player';
@@ -5169,7 +5164,7 @@ Begin
         13 : R := 'MP3 '#$FB#$F7#$D4#$E5;
         14 : R := 'Player MP3';
       End;
-    202 :
+    201 :
       Case Lg Of
         1 : R := 'Drives';
         2 : R := 'Laufwerke';
@@ -5186,7 +5181,7 @@ Begin
         13 : R := #$BE#$C7#$D1#$E2#$99#$C7' '#$AA#$A8#$E3#$D1#$CD#$E5;
         14 : R := 'Unit'#$C7#$EE'i';
       End;
-    203 :
+    202 :
       Case Lg Of
         1 : R := 'Slow';
         2 : R := 'Langsam';
@@ -5203,7 +5198,7 @@ Begin
         13 : R := #$C1#$F6#$D7#$C8;
         14 : R := 'Lent';
       End;
-    204 :
+    203 :
       Case Lg Of
         1 : R := 'The Smilings';
         2 : R := 'Die Smilings';
@@ -5220,7 +5215,7 @@ Begin
         13 : R := 'Smilings';
         14 : R := 'Smilings';
       End;
-    205 :
+    204 :
       Case Lg Of
         1 : R := 'The Martian'#39's Bubbles';
         2 : R := 'Die Blasen des Marsianers';
@@ -5237,7 +5232,7 @@ Begin
         13 : R := #$F6#$CE#$EA#$D1#$E5#$E4#$C7' '#$AA#$A8#$D9#$A8#$E2#$E1;
         14 : R := 'Bulele mar'#$EE'ianului';
       End;
-    206 :
+    205 :
       Case Lg Of
         1 : R := 'Winter Games';
         2 : R := 'Winterspiele';
@@ -5254,7 +5249,7 @@ Begin
         13 : R := #$C9#$EA#$E8#$CA#$D4#$E4#$C7' '#$A9#$A8#$EC#$E4#$99#$C7;
         14 : R := 'Jocuri de iarn'#$C7;
       End;
-    207 :
+    206 :
       Case Lg Of
         1 : R := 'Lights';
         2 : R := 'Lights';
@@ -5271,7 +5266,7 @@ Begin
         13 : R := #$C1#$C7#$E8#$D6#$99#$C7;
         14 : R := 'Lights';
       End;
-    208 :
+    207 :
       Case Lg Of
         1 : R := 'Window List';
         2 : R := 'Fensterliste';
@@ -5288,7 +5283,7 @@ Begin
         13 : R := #$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
         14 : R := 'List'#$C7' ferestre';
       End;
-    209 :
+    208 :
       Case Lg Of
         1 : R := 'Window list:';
         2 : R := 'Fensterliste:';
@@ -5305,7 +5300,7 @@ Begin
         13 : R := ':'#$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
         14 : R := 'List'#$C7' ferestre:';
       End;
-    210 :
+    209 :
       Case Lg Of
         1 : R := 'Logo';
         2 : R := 'Logo';
@@ -5322,7 +5317,7 @@ Begin
         13 : R := #$D1#$A8#$EC#$D4#$E4#$C7;
         14 : R := 'Logo';
       End;
-    211 :
+    210 :
       Case Lg Of
         1 : R := 'Logo shown at desktop startup:';
         2 : R := 'Logo beim Start des Desktops:';
@@ -5344,7 +5339,7 @@ Begin
         + ' '#$D1#$A8#$EC#$D4#$E4#$C7;
         14 : R := 'Logo afi'#$AD'at la pornirea desktopului:';
       End;
-    212 :
+    211 :
       Case Lg Of
         1 : R := 'Leisure';
         2 : R := 'Freizeit';
@@ -5361,7 +5356,7 @@ Begin
         13 : R := #$C9#$EA#$E4#$D3#$CA#$E4#$C7;
         14 : R := 'Timp liber';
       End;
-    213 :
+    212 :
       Case Lg Of
         1 : R := 'Long';
         2 : R := 'Lang';
@@ -5378,7 +5373,7 @@ Begin
         13 : R := #$FB#$EA#$E8#$D7;
         14 : R := 'Lung'#$C7;
       End;
-    214 :
+    213 :
       Case Lg Of
         1 : R := 'Trail length';
         2 : R := 'Spurl'#$84'nge';
@@ -5395,7 +5390,7 @@ Begin
         13 : R := #$D1#$CB#$99#$C7' '#$FB#$E8#$D7;
         14 : R := 'Lungimea urmei';
       End;
-    215 :
+    214 :
       Case Lg Of
         1 : R := 'Lorenzo';
         2 : R := 'Lorenzo';
@@ -5412,7 +5407,7 @@ Begin
         13 : R := 'Lorenzo';
         14 : R := 'Lorenzo';
       End;
-    216 :
+    215 :
       Case Lg Of
         1 : R := 'Magenta';
         2 : R := 'Magenta';
@@ -5429,7 +5424,7 @@ Begin
         13 : R := #$F6#$E6#$C7#$E8#$CC#$D1#$C3;
         14 : R := 'Magenta';
       End;
-    217 :
+    216 :
       Case Lg Of
         1 : R := 'Dark Magenta';
         2 : R := 'Dunkelmagenta';
@@ -5446,7 +5441,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$F6#$E6#$C7#$E8#$CC#$D1#$C3;
         14 : R := 'Magenta '#$8C'nchis';
       End;
-    218 :
+    217 :
       Case Lg Of
         1 : R := 'Mahjongg Solitaire';
         2 : R := 'Mahjongg-Solit'#$84'r';
@@ -5463,7 +5458,7 @@ Begin
         13 : R := #$ED#$E6#$E8#$CC#$A8#$E5' '#$D1#$EA#$CA#$EA#$E4#$E8#$D3;
         14 : R := 'Mahjongg Solitaire';
       End;
-    219 :
+    218 :
       Case Lg Of
         1 : R := 'Shift + button 1 click';
         2 : R := 'Umschalt + Klick mit Taste 1';
@@ -5481,7 +5476,7 @@ Begin
         13 : R := '1 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6' + Shift';
         14 : R := 'Shift + clic pe butonul 1';
       End;
-    220 :
+    219 :
       Case Lg Of
         1 : R := 'Joystick';
         2 : R := 'Joystick';
@@ -5498,7 +5493,7 @@ Begin
         13 : R := #$EF#$E3#$CD#$CA#$E4#$C7' '#$DF#$C7#$D1#$D0;
         14 : R := 'Joystick';
       End;
-    221 :
+    220 :
       Case Lg Of
         1 : R := 'Math';
         2 : R := 'Mathe';
@@ -5515,7 +5510,7 @@ Begin
         13 : R := #$AA#$A8#$EA#$D6#$A8#$EA#$D1#$E4#$C7;
         14 : R := 'Math';
       End;
-    222 :
+    221 :
       Case Lg Of
         1 : R := 'Maximilien CRM';
         2 : R := 'Maximilien CRM';
@@ -5532,7 +5527,7 @@ Begin
         13 : R := 'Maximilien CRM';
         14 : R := 'Maximilien CRM';
       End;
-    223 :
+    222 :
       Case Lg Of
         1 : R := 'Word Master';
         2 : R := 'Wortmeister';
@@ -5549,7 +5544,7 @@ Begin
         13 : R := #$AA#$A8#$E5#$E4#$E3#$E4#$C7' '#$CF#$EA#$D3;
         14 : R := 'Maestrul cuvintelor';
       End;
-    224 :
+    223 :
       Case Lg Of
         1 : R := 'Code Master';
         2 : R := 'Codemeister';
@@ -5566,7 +5561,7 @@ Begin
         13 : R := #$C9#$D1#$E1#$D4#$E4#$C7' '#$CF#$EA#$D3;
         14 : R := 'Maestrul codului';
       End;
-    225 :
+    224 :
       Case Lg Of
         1 : R := 'Context menus:';
         2 : R := 'Kontextmen'#$81's:';
@@ -5584,7 +5579,7 @@ Begin
         13 : R := ':'#$C9#$E2#$CB#$C8#$E6#$E5#$E4#$C7' '#$EF#$C6#$C7#$E8#$E2#$E4#$C7;
         14 : R := 'Meniuri contextuale:';
       End;
-    226 :
+    225 :
       Case Lg Of
         1 : R := 'Telegram Messenger';
         2 : R := 'Telegram-Messenger';
@@ -5601,7 +5596,7 @@ Begin
         13 : R := 'Telegram '#$C9#$E4#$D3#$C7#$D1#$E5;
         14 : R := 'Mesagerie Telegram';
       End;
-    227 :
+    226 :
       Case Lg Of
         1 : R := 'Measurements';
         2 : R := 'Ma'#$E1'einheiten';
@@ -5618,7 +5613,7 @@ Begin
         13 : R := #$AA#$A8#$D3#$A8#$EA#$E2#$E4#$C7;
         14 : R := 'M'#$C7'sur'#$C7'tori';
       End;
-    228 :
+    227 :
       Case Lg Of
         1 : R := 'Metric';
         2 : R := 'Metrisch';
@@ -5635,7 +5630,7 @@ Begin
         13 : R := #$C9#$EA#$D1#$CA#$E5#$E4#$C7;
         14 : R := 'Metric';
       End;
-    229 :
+    228 :
       Case Lg Of
         1 : R := 'Centipede';
         2 : R := 'Tausendf'#$81#$E1'ler';
@@ -5652,7 +5647,7 @@ Begin
         13 : R := #$F2#$EA#$EC#$C8#$D1#$C3#$E8' '#$C5#$C8#$D1#$C3' '#$EF#$C3;
         14 : R := 'Miriapodul';
       End;
-    230 :
+    229 :
       Case Lg Of
         1 : R := 'Timing';
         2 : R := 'Zeitsteuerung';
@@ -5669,7 +5664,7 @@ Begin
         13 : R := #$AA#$EA#$E2#$E8#$CA#$E4#$C7;
         14 : R := 'Timpi';
       End;
-    231 :
+    230 :
       Case Lg Of
         1 : R := 'Templates';
         2 : R := 'Schablonen';
@@ -5686,7 +5681,7 @@ Begin
         13 : R := #$A9#$E4#$C7#$E8#$E2#$E4#$C7;
         14 : R := #$B8'abloane';
       End;
-    232 :
+    231 :
       Case Lg Of
         1 : R := 'Month, day, year (MM/DD/YYYY)';
         2 : R := 'Monat, Tag, Jahr (MM/TT/JJJJ)';
@@ -5704,7 +5699,7 @@ Begin
         13 : R := '(MM/DD/YYYY) '#$C9#$E6#$D3' '#$AC#$EF#$E8#$EA' '#$AC#$D1#$F4#$D4;
         14 : R := 'Lun'#$C7', zi, an (LL/ZZ/AAAA)';
       End;
-    233 :
+    232 :
       Case Lg Of
         1 : R := 'My Zoo';
         2 : R := 'Mein Zoo';
@@ -5721,7 +5716,7 @@ Begin
         13 : R := #$F6#$CA#$A8#$E6#$C7#$E8#$EA#$CD' '#$C9#$E2#$EA#$CF#$CD;
         14 : R := 'Zoo-ul meu';
       End;
-    234 :
+    233 :
       Case Lg Of
         1 : R := 'Multimedia';
         2 : R := 'Multimedia';
@@ -5738,7 +5733,7 @@ Begin
         13 : R := #$C9#$CF#$CF#$EC#$CA#$E5#$E4#$C7' '#$D7#$C6#$A8#$D3#$E8#$E4#$C7;
         14 : R := 'Multimedia';
       End;
-    235 :
+    234 :
       Case Lg Of
         1 : R := 'Web Browser';
         2 : R := 'Webbrowser';
@@ -5755,7 +5750,7 @@ Begin
         13 : R := #$A9#$EA#$E8#$E4#$C7' '#$AE#$E1#$D5#$CA#$E5;
         14 : R := 'Navigator web';
       End;
-    236 :
+    235 :
       Case Lg Of
         1 : R := 'News Master';
         2 : R := 'News Master';
@@ -5772,7 +5767,7 @@ Begin
         13 : R := 'News Master';
         14 : R := 'News Master';
       End;
-    237 :
+    236 :
       Case Lg Of
         1 : R := 'Black';
         2 : R := 'Schwarz';
@@ -5789,7 +5784,7 @@ Begin
         13 : R := #$CF#$E8#$D3#$C3;
         14 : R := 'Negru';
       End;
-    238 :
+    237 :
       Case Lg Of
         1 : R := 'Numbers';
         2 : R := 'Zahlen';
@@ -5806,7 +5801,7 @@ Begin
         13 : R := #$EF#$A8#$E2#$D1#$99#$C7;
         14 : R := 'Numere';
       End;
-    239 :
+    238 :
       Case Lg Of
         1 : R := 'North Commander';
         2 : R := 'North Commander';
@@ -5823,7 +5818,7 @@ Begin
         13 : R := 'North Commander';
         14 : R := 'North Commander';
       End;
-    240 :
+    239 :
       Case Lg Of
         1 : R := 'Norway';
         2 : R := 'Norwegen';
@@ -5840,7 +5835,7 @@ Begin
         13 : R := #$AD#$EA#$E8#$D1#$E6#$E4#$C7;
         14 : R := 'Norvegia';
       End;
-    241 :
+    240 :
       Case Lg Of
         1 : R := 'Notator for OS2-Zero';
         2 : R := 'Notator for OS2-Zero';
@@ -5857,7 +5852,7 @@ Begin
         13 : R := 'Notator for OS2-Zero';
         14 : R := 'Notator for OS2-Zero';
       End;
-    242 :
+    241 :
       Case Lg Of
         1 : R := 'New';
         2 : R := 'Neu';
@@ -5874,7 +5869,7 @@ Begin
         13 : R := #$CF#$EA#$CF#$CC;
         14 : R := 'Nou';
       End;
-    243 :
+    242 :
       Case Lg Of
         1 : R := 'OS/2-0';
         2 : R := 'OS/2-0';
@@ -5891,7 +5886,7 @@ Begin
         13 : R := 'OS/2-0';
         14 : R := 'OS/2-0';
       End;
-    244 :
+    243 :
       Case Lg Of
         1 : R := 'OS/2-0  Workplace Shell';
         2 : R := 'OS/2-0  Workplace Shell';
@@ -5908,7 +5903,7 @@ Begin
         13 : R := 'OS/2-0  Workplace Shell';
         14 : R := 'OS/2-0  Workplace Shell';
       End;
-    245 :
+    244 :
       Case Lg Of
         1 : R := 'OS2-Zero Debugger';
         2 : R := 'OS2-Zero Debugger';
@@ -5925,7 +5920,7 @@ Begin
         13 : R := 'OS2-Zero Debugger';
         14 : R := 'OS2-Zero Debugger';
       End;
-    246 :
+    245 :
       Case Lg Of
         1 : R := 'Oneirology';
         2 : R := 'Oneirologie';
@@ -5942,7 +5937,7 @@ Begin
         13 : R := #$EF#$9E#$CD#$99#$C7' '#$D1#$EA#$D3#$E1#$CA;
         14 : R := 'Onirologie';
       End;
-    247 :
+    246 :
       Case Lg Of
         1 : R := 'OpenVSP';
         2 : R := 'OpenVSP';
@@ -5959,7 +5954,7 @@ Begin
         13 : R := 'OpenVSP';
         14 : R := 'OpenVSP';
       End;
-    248 :
+    247 :
       Case Lg Of
         1 : R := 'Gold';
         2 : R := 'Gold';
@@ -5976,7 +5971,7 @@ Begin
         13 : R := #$A9#$E7#$D0;
         14 : R := 'Aur';
       End;
-    249 :
+    248 :
       Case Lg Of
         1 : R := 'Computer Locked';
         2 : R := 'Computer gesperrt';
@@ -5995,7 +5990,7 @@ Begin
         13 : R := #$FB#$E1#$E2#$E5' '#$A9#$E8#$D3#$A8#$CD#$E4#$C7;
         14 : R := 'Computer blocat';
       End;
-    250 :
+    249 :
       Case Lg Of
         1 : R := 'Date order:';
         2 : R := 'Datumsreihenfolge:';
@@ -6012,7 +6007,7 @@ Begin
         13 : R := ':'#$AF#$EA#$D1#$A8#$CA#$E4#$C7' '#$A9#$EA#$CA#$D1#$CA;
         14 : R := 'Ordinea datei:';
       End;
-    251 :
+    250 :
       Case Lg Of
         1 : R := 'Othello';
         2 : R := 'Othello';
@@ -6029,7 +6024,7 @@ Begin
         13 : R := #$E8#$E4#$EA#$CB#$E8#$C3;
         14 : R := 'Othello';
       End;
-    252 :
+    251 :
       Case Lg Of
         1 : R := 'Migration Tool';
         2 : R := 'Migrationstool';
@@ -6046,7 +6041,7 @@ Begin
         13 : R := #$FB#$EA#$CD#$D1#$CA#$E4#$C7' '#$C9#$C7#$CF#$C3;
         14 : R := 'Utilitar de migrare';
       End;
-    253 :
+    252 :
       Case Lg Of
         1 : R := 'AI Tools';
         2 : R := 'KI-Tools';
@@ -6064,7 +6059,7 @@ Begin
         + #$CF#$C3;
         14 : R := 'Unelte IA';
       End;
-    254 :
+    253 :
       Case Lg Of
         1 : R := 'Network Tools';
         2 : R := 'Netzwerk-Tools';
@@ -6081,7 +6076,7 @@ Begin
         13 : R := #$C9#$E3#$C8#$D4#$E4#$C7' '#$AA#$C7#$E8#$CF#$C3;
         14 : R := 'Unelte de re'#$EE'ea';
       End;
-    255 :
+    254 :
       Case Lg Of
         1 : R := 'Outlink';
         2 : R := 'Outlink';
@@ -6098,7 +6093,7 @@ Begin
         13 : R := 'Outlink';
         14 : R := 'Outlink';
       End;
-    256 :
+    255 :
       Case Lg Of
         1 : R := 'Logged on as: User';
         2 : R := 'Angemeldet als: Benutzer';
@@ -6117,7 +6112,7 @@ Begin
         + #$E4#$C7' '#$FB#$CC#$D3#$E5;
         14 : R := 'Conectat ca: Utilizator';
       End;
-    257 :
+    256 :
       Case Lg Of
         1 : R := 'Opening an object already open:';
         2 : R := #$99'ffnen eines bereits offenen Objekts:';
@@ -6139,7 +6134,7 @@ Begin
         + #$CA#$E1;
         14 : R := 'Deschiderea unui obiect deja deschis:';
       End;
-    258 :
+    257 :
       Case Lg Of
         1 : R := 'Open in ~Explorer';
         2 : R := 'Im ~Explorer '#$94'ffnen';
@@ -6159,7 +6154,7 @@ Begin
         13 : R := '(~E)'#$BA#$D4#$E3#$CA#$D3#$E5#$E4#$C7' '#$F6#$E1' '#$AE#$CA#$E1;
         14 : R := 'Deschide '#$8C'n ~Explorator';
       End;
-    259 :
+    258 :
       Case Lg Of
         1 : R := 'PMREXX';
         2 : R := 'PMREXX';
@@ -6176,7 +6171,7 @@ Begin
         13 : R := 'PMREXX';
         14 : R := 'PMREXX';
       End;
-    260 :
+    259 :
       Case Lg Of
         1 : R := 'Paint';
         2 : R := 'Paint';
@@ -6193,7 +6188,7 @@ Begin
         13 : R := 'Paint';
         14 : R := 'Paint';
       End;
-    261 :
+    260 :
       Case Lg Of
         1 : R := 'Default';
         2 : R := 'Standard';
@@ -6210,7 +6205,7 @@ Begin
         13 : R := #$F6#$D6#$C7#$D1#$CA#$E1#$C7;
         14 : R := 'Implicit';
       End;
-    262 :
+    261 :
       Case Lg Of
         1 : R := '~Alphabetical order';
         2 : R := '~Alphabetisch';
@@ -6227,7 +6222,7 @@ Begin
         13 : R := '(~A)'#$A8#$EA#$CF#$CC#$C8#$C3;
         14 : R := 'Ordine ~alfabetic'#$C7;
       End;
-    263 :
+    262 :
       Case Lg Of
         1 : R := 'By ~category';
         2 : R := 'Nach ~Kategorie';
@@ -6244,7 +6239,7 @@ Begin
         13 : R := '(~C)'#$C9#$C6#$E1#$E4#$C7' '#$A9#$D3#$CD;
         14 : R := 'Dup'#$C7' ~categorie';
       End;
-    264 :
+    263 :
       Case Lg Of
         1 : R := 'Disk Partitioning';
         2 : R := 'Festplattenpartitionierung';
@@ -6262,7 +6257,7 @@ Begin
         13 : R := #$BE#$C7#$D1#$E2#$99#$C7' '#$EF#$EA#$D3#$E2#$CA;
         14 : R := 'Parti'#$EE'ionare discuri';
       End;
-    265 :
+    264 :
       Case Lg Of
         1 : R := 'No mouse.';
         2 : R := 'Keine Maus.';
@@ -6280,7 +6275,7 @@ Begin
         13 : R := '.'#$C9#$D1#$A5#$E1' '#$CF#$CC#$E8#$CA' '#$9D;
         14 : R := 'F'#$C7'r'#$C7' mouse.';
       End;
-    266 :
+    265 :
       Case Lg Of
         1 : R := 'Pascal Developer';
         2 : R := 'Pascal Developer';
@@ -6297,7 +6292,7 @@ Begin
         13 : R := 'Pascal Developer';
         14 : R := 'Pascal Developer';
       End;
-    267 :
+    266 :
       Case Lg Of
         1 : R := 'Pascal/4 Developer';
         2 : R := 'Pascal/4 Developer';
@@ -6314,7 +6309,7 @@ Begin
         13 : R := 'Pascal/4 Developer';
         14 : R := 'Pascal/4 Developer';
       End;
-    268 :
+    267 :
       Case Lg Of
         1 : R := 'PascalFlow';
         2 : R := 'PascalFlow';
@@ -6331,7 +6326,7 @@ Begin
         13 : R := 'PascalFlow';
         14 : R := 'PascalFlow';
       End;
-    269 :
+    268 :
       Case Lg Of
         1 : R := 'Patience';
         2 : R := 'Patience';
@@ -6348,7 +6343,7 @@ Begin
         13 : R := #$D1#$C8#$D5#$E4#$C7;
         14 : R := 'Pasien'#$EE#$C7;
       End;
-    270 :
+    269 :
       Case Lg Of
         1 : R := 'Country';
         2 : R := 'Land';
@@ -6365,7 +6360,7 @@ Begin
         13 : R := #$CF#$E4#$C8#$E4#$C7;
         14 : R := #$DD'ar'#$C7;
       End;
-    271 :
+    270 :
       Case Lg Of
         1 : R := 'Country: country codes and formats (COUNTRY= line in CONFIG.SYS). Time, Date, Numbers: formats used by Presentation Manager programs (OS2.INI, PM_National). Cancel: values when the notebook was opened; Default: country values.';
         2 : R := 'Land: Codes und Formate des Landes (Zeile COUNTRY= in CONFIG.SYS). Uhrzeit, Datum, Zahlen: Formate der Presentation-Manager-Programme (OS2.INI, PM_National). Abbrechen: Werte beim '#$99
@@ -6427,7 +6422,7 @@ Begin
         + ', Dat'#$C7', Numere: formate folosite de programele Presentation Manager (OS2.INI, PM_National). Anulare: valorile de la deschiderea carnetului; Implicit: valorile '#$EE
         + #$C7'rii.';
       End;
-    272 :
+    271 :
       Case Lg Of
         1 : R := 'Netherlands';
         2 : R := 'Niederlande';
@@ -6444,7 +6439,7 @@ Begin
         13 : R := #$C7#$CF#$E6#$E4#$E8#$E7;
         14 : R := #$DD#$C7'rile de Jos';
       End;
-    273 :
+    272 :
       Case Lg Of
         1 : R := 'PhotoEditor';
         2 : R := 'PhotoEditor';
@@ -6461,7 +6456,7 @@ Begin
         13 : R := 'PhotoEditor';
         14 : R := 'PhotoEditor';
       End;
-    274 :
+    273 :
       Case Lg Of
         1 : R := 'Comet cursor (pointer trail)';
         2 : R := 'Kometenzeiger (Zeigerspur)';
@@ -6482,7 +6477,7 @@ Begin
         + #$D4#$C4#$E5;
         14 : R := 'Indicator comet'#$C7' (urma indicatorului)';
       End;
-    275 :
+    274 :
       Case Lg Of
         1 : R := 'Pointers';
         2 : R := 'Zeiger';
@@ -6499,7 +6494,7 @@ Begin
         13 : R := #$AA#$C7#$D1#$D4#$C4#$E5#$E4#$C7;
         14 : R := 'Indicatori';
       End;
-    276 :
+    275 :
       Case Lg Of
         1 : R := 'Poker';
         2 : R := 'Poker';
@@ -6516,7 +6511,7 @@ Begin
         13 : R := #$D1#$E3#$E8#$C8#$E4#$C7;
         14 : R := 'Poker';
       End;
-    277 :
+    276 :
       Case Lg Of
         1 : R := 'Portugal';
         2 : R := 'Portugal';
@@ -6533,7 +6528,7 @@ Begin
         13 : R := #$FB#$A8#$F7#$CA#$D1#$C8#$E4#$C7;
         14 : R := 'Portugalia';
       End;
-    278 :
+    277 :
       Case Lg Of
         1 : R := 'Symbol position:';
         2 : R := 'Symbolposition:';
@@ -6550,7 +6545,7 @@ Begin
         13 : R := ':'#$D2#$E5#$D1#$E4#$C7' '#$C5#$D6#$E8#$E5;
         14 : R := 'Pozi'#$EE'ia simbolului:';
       End;
-    279 :
+    278 :
       Case Lg Of
         1 : R := 'PresentPoint';
         2 : R := 'PresentPoint';
@@ -6567,7 +6562,7 @@ Begin
         13 : R := 'PresentPoint';
         14 : R := 'PresentPoint';
       End;
-    280 :
+    279 :
       Case Lg Of
         1 : R := 'Productivity';
         2 : R := 'Produktivit'#$84't';
@@ -6584,7 +6579,7 @@ Begin
         13 : R := #$C9#$EA#$CC#$A8#$CA#$E6#$9D#$C7;
         14 : R := 'Productivitate';
       End;
-    281 :
+    280 :
       Case Lg Of
         1 : R := 'Properties';
         2 : R := 'Eigenschaften';
@@ -6601,7 +6596,7 @@ Begin
         13 : R := #$BE#$C6#$A8#$D5#$CE;
         14 : R := 'Propriet'#$C7#$EE'i';
       End;
-    282 :
+    281 :
       Case Lg Of
         1 : R := 'Four in a Row';
         2 : R := 'Vier gewinnt';
@@ -6618,7 +6613,7 @@ Begin
         13 : R := #$BA#$D5' '#$F6#$E1' '#$C9#$EC#$C8#$D1#$C3;
         14 : R := 'Patru '#$8C'n linie';
       End;
-    283 :
+    282 :
       Case Lg Of
         1 : R := 'Python 3';
         2 : R := 'Python 3';
@@ -6635,7 +6630,7 @@ Begin
         13 : R := 'Python 3';
         14 : R := 'Python 3';
       End;
-    284 :
+    283 :
       Case Lg Of
         1 : R := 'When an object with the same name exists:';
         2 : R := 'Wenn ein gleichnamiges Objekt existiert:';
@@ -6656,7 +6651,7 @@ Begin
         + #$E8' '#$CF#$E6#$D9;
         14 : R := 'C'#$83'nd exist'#$C7' deja un obiect cu acela'#$AD'i nume:';
       End;
-    285 :
+    284 :
       Case Lg Of
         1 : R := 'Bowling';
         2 : R := 'Kegeln';
@@ -6673,7 +6668,7 @@ Begin
         13 : R := #$AD#$E6#$EA#$E4#$E8#$C8#$E4#$C7;
         14 : R := 'Popice';
       End;
-    286 :
+    285 :
       Case Lg Of
         1 : R := 'Fast';
         2 : R := 'Schnell';
@@ -6690,7 +6685,7 @@ Begin
         13 : R := #$C5#$EA#$D1#$D3;
         14 : R := 'Rapid';
       End;
-    287 :
+    286 :
       Case Lg Of
         1 : R := 'Command Reference';
         2 : R := 'Befehlsreferenz';
@@ -6708,7 +6703,7 @@ Begin
         13 : R := #$D1#$E5#$C7#$E8#$99#$C7' '#$C5#$CC#$D1#$E5;
         14 : R := 'Referin'#$EE'a comenzilor';
       End;
-    288 :
+    287 :
       Case Lg Of
         1 : R := 'Rename';
         2 : R := 'Umbenennen';
@@ -6725,7 +6720,7 @@ Begin
         13 : R := #$C9#$EA#$E5#$D3#$CA' '#$C9#$CF#$A8#$D9#$C7;
         14 : R := 'Redenumire';
       End;
-    289 :
+    288 :
       Case Lg Of
         1 : R := 'Screen resolution:';
         2 : R := 'Bildschirmaufl'#$94'sung:';
@@ -6742,7 +6737,7 @@ Begin
         13 : R := ':'#$C9#$D4#$A8#$D4#$E4#$C7' '#$C9#$E2#$CF;
         14 : R := 'Rezolu'#$EE'ia ecranului:';
       End;
-    290 :
+    289 :
       Case Lg Of
         1 : R := 'Success';
         2 : R := 'Erfolg';
@@ -6759,7 +6754,7 @@ Begin
         13 : R := #$AE#$CC#$E6;
         14 : R := 'Reu'#$AD'it';
       End;
-    291 :
+    290 :
       Case Lg Of
         1 : R := 'Red';
         2 : R := 'Rot';
@@ -6776,7 +6771,7 @@ Begin
         13 : R := #$D1#$E5#$CD#$C3;
         14 : R := 'Ro'#$AD'u';
       End;
-    292 :
+    291 :
       Case Lg Of
         1 : R := 'Dark Red';
         2 : R := 'Dunkelrot';
@@ -6793,7 +6788,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$D1#$E5#$CD#$C3;
         14 : R := 'Ro'#$AD'u '#$8C'nchis';
       End;
-    293 :
+    292 :
       Case Lg Of
         1 : R := 'Roulette';
         2 : R := 'Roulette';
@@ -6810,7 +6805,7 @@ Begin
         13 : R := #$AA#$EA#$E4#$E8#$D1#$E4#$C7;
         14 : R := 'Rulet'#$C7;
       End;
-    294 :
+    293 :
       Case Lg Of
         1 : R := 'United Kingdom';
         2 : R := 'Gro'#$E1'britannien';
@@ -6827,7 +6822,7 @@ Begin
         13 : R := #$C9#$CF#$CD#$CA#$E5#$E4#$C7' '#$C9#$E3#$E4#$E5#$E5#$E4#$C7;
         14 : R := 'Regatul Unit';
       End;
-    295 :
+    294 :
       Case Lg Of
         1 : R := 'Auto Summary (Sumy)';
         2 : R := 'Auto-Zusammenfassung (Sumy)';
@@ -6844,7 +6839,7 @@ Begin
         13 : R := '(Sumy) '#$F6#$E4#$C2' '#$BE#$EA#$CE#$E4#$CA;
         14 : R := 'Rezumat automat (Sumy)';
       End;
-    296 :
+    295 :
       Case Lg Of
         1 : R := 'SQL Developer';
         2 : R := 'SQL Developer';
@@ -6861,7 +6856,7 @@ Begin
         13 : R := 'SQL Developer';
         14 : R := 'SQL Developer';
       End;
-    297 :
+    296 :
       Case Lg Of
         1 : R := 'Sample Accounting';
         2 : R := 'Sample Accounting';
@@ -6878,7 +6873,7 @@ Begin
         13 : R := 'Sample Accounting';
         14 : R := 'Sample Accounting';
       End;
-    298 :
+    297 :
       Case Lg Of
         1 : R := 'ScanDisk';
         2 : R := 'ScanDisk';
@@ -6895,7 +6890,7 @@ Begin
         13 : R := 'ScanDisk';
         14 : R := 'ScanDisk';
       End;
-    299 :
+    298 :
       Case Lg Of
         1 : R := 'Science';
         2 : R := 'Wissenschaft';
@@ -6912,7 +6907,7 @@ Begin
         13 : R := #$EF#$E8#$E4#$EC#$E4#$C7;
         14 : R := #$B8'tiin'#$EE#$C7;
       End;
-    300 :
+    299 :
       Case Lg Of
         1 : R := 'Separator:';
         2 : R := 'Trennzeichen:';
@@ -6929,7 +6924,7 @@ Begin
         13 : R := ':'#$FB#$D5#$A8#$E1#$E4#$C7;
         14 : R := 'Separator:';
       End;
-    301 :
+    300 :
       Case Lg Of
         1 : R := 'List separator:';
         2 : R := 'Listentrennzeichen:';
@@ -6947,7 +6942,7 @@ Begin
         13 : R := ':'#$C9#$E5#$C6#$A8#$E2#$E4#$C7' '#$FB#$D5#$A8#$E1;
         14 : R := 'Separator de list'#$C7':';
       End;
-    302 :
+    301 :
       Case Lg Of
         1 : R := 'Decimal separator:';
         2 : R := 'Dezimaltrennzeichen:';
@@ -6965,7 +6960,7 @@ Begin
         13 : R := ':'#$FD#$D1#$D4#$EC#$E4#$C7' '#$FB#$D5#$A8#$E1#$E4#$C7;
         14 : R := 'Separator zecimal:';
       End;
-    303 :
+    302 :
       Case Lg Of
         1 : R := 'Thousands separator:';
         2 : R := 'Tausendertrennzeichen:';
@@ -6982,7 +6977,7 @@ Begin
         13 : R := ':'#$BA#$9D#$F9#$C7' '#$FB#$D5#$A8#$E1;
         14 : R := 'Separator de mii:';
       End;
-    304 :
+    303 :
       Case Lg Of
         1 : R := 'Remote Desktop Server';
         2 : R := 'Remotedesktop-Server';
@@ -7002,7 +6997,7 @@ Begin
         + #$CF#$A8#$CE;
         14 : R := 'Server desktop la distan'#$EE#$C7;
       End;
-    305 :
+    304 :
       Case Lg Of
         1 : R := 'SSH Server';
         2 : R := 'SSH-Server';
@@ -7019,7 +7014,7 @@ Begin
         13 : R := 'SSH '#$EF#$CF#$A8#$CE;
         14 : R := 'Server SSH';
       End;
-    306 :
+    305 :
       Case Lg Of
         1 : R := 'Web Server';
         2 : R := 'Webserver';
@@ -7036,7 +7031,7 @@ Begin
         13 : R := #$A9#$EA#$E8#$E4#$C7' '#$EF#$CF#$A8#$CE;
         14 : R := 'Server Web';
       End;
-    307 :
+    306 :
       Case Lg Of
         1 : R := 'Game Server';
         2 : R := 'Spieleserver';
@@ -7053,7 +7048,7 @@ Begin
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7' '#$EF#$CF#$A8#$CE;
         14 : R := 'Server de jocuri';
       End;
-    308 :
+    307 :
       Case Lg Of
         1 : R := 'Planet Simulator';
         2 : R := 'Planetensimulator';
@@ -7070,7 +7065,7 @@ Begin
         13 : R := #$A9#$E3#$C7#$E8#$E3#$E4#$C7' '#$F6#$E3#$A8#$CD#$E5;
         14 : R := 'Simulator de planet'#$C7;
       End;
-    309 :
+    308 :
       Case Lg Of
         1 : R := 'Soccer';
         2 : R := 'Fu'#$E1'ball';
@@ -7087,7 +7082,7 @@ Begin
         13 : R := #$EF#$CF#$E2#$E4#$C7' '#$C9#$D1#$E3;
         14 : R := 'Fotbal';
       End;
-    310 :
+    309 :
       Case Lg Of
         1 : R := 'Soko-Ban';
         2 : R := 'Soko-Ban';
@@ -7104,7 +7099,7 @@ Begin
         13 : R := #$F2#$A8#$C8#$E8#$E3#$E8#$D3;
         14 : R := 'Soko-Ban';
       End;
-    311 :
+    310 :
       Case Lg Of
         1 : R := 'SolderRun-BPM';
         2 : R := 'SolderRun-BPM';
@@ -7121,7 +7116,7 @@ Begin
         13 : R := 'SolderRun-BPM';
         14 : R := 'SolderRun-BPM';
       End;
-    312 :
+    311 :
       Case Lg Of
         1 : R := 'Solitaire - Klondike';
         2 : R := 'Solit'#$84'r - Klondike';
@@ -7140,7 +7135,7 @@ Begin
         13 : R := #$FC#$EA#$C7#$CF#$E6#$E8#$E4#$E3' - '#$D1#$EA#$CA#$EA#$E4#$E8#$D3;
         14 : R := 'Solitaire - Klondike';
       End;
-    313 :
+    312 :
       Case Lg Of
         1 : R := 'Wind Tunnel';
         2 : R := 'Windkanal';
@@ -7158,7 +7153,7 @@ Begin
         13 : R := #$F6#$C6#$C7#$E8#$F4#$E4#$C7' '#$F8#$E1#$E6#$E4#$C7;
         14 : R := 'Suflerie';
       End;
-    314 :
+    313 :
       Case Lg Of
         1 : R := 'Mouse - double-click delay:';
         2 : R := 'Maus - Doppelklickverz'#$94'gerung:';
@@ -7179,7 +7174,7 @@ Begin
         + ' - '#$C9#$D1#$A5#$E1#$E4#$C7;
         14 : R := 'Mouse - '#$8C'nt'#$83'rziere dublu clic:';
       End;
-    315 :
+    314 :
       Case Lg Of
         1 : R := 'Mouse: click to select, double-click to open, button 2 for the menu. Keyboard: arrows, Enter, Shift+F10 (menu), Ctrl+Esc (windows), F5, Del, Backspace, Alt+F4.';
         2 : R := 'Maus: Klick zum Ausw'#$84'hlen, Doppelklick zum '#$99'ffnen, Taste 2 f'#$81
@@ -7227,7 +7222,7 @@ Begin
         14 : R := 'Mouse: clic pentru selectare, dublu clic pentru deschidere, butonul 2 pentru meniu. Tastatur'#$C7
         + ': s'#$C7'ge'#$EE'i, Enter, Shift+F10 (meniu), Ctrl+Esc (ferestre), F5, Del, Backspace, Alt+F4.';
       End;
-    316 :
+    315 :
       Case Lg Of
         1 : R := 'Statistics';
         2 : R := 'Statistik';
@@ -7244,7 +7239,7 @@ Begin
         13 : R := #$AA#$A8#$EA#$C6#$A8#$D5#$CD#$9D#$C7;
         14 : R := 'Statistici';
       End;
-    317 :
+    316 :
       Case Lg Of
         1 : R := 'Game Statistics';
         2 : R := 'Spielstatistik';
@@ -7261,7 +7256,7 @@ Begin
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
         14 : R := 'Statistici de joc';
       End;
-    318 :
+    317 :
       Case Lg Of
         1 : R := 'Game statistics not available (GAMERS.DLL missing)';
         2 : R := 'Spielstatistik nicht verf'#$81'gbar (GAMERS.DLL fehlt)';
@@ -7284,7 +7279,7 @@ Begin
         + ' '#$A9#$A8#$EC#$E4#$99#$C7' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
         14 : R := 'Statistici de joc indisponibile (lipse'#$AD'te GAMERS.DLL)';
       End;
-    319 :
+    318 :
       Case Lg Of
         1 : R := 'Temperature Statistics';
         2 : R := 'Temperaturstatistik';
@@ -7303,7 +7298,7 @@ Begin
         + #$CD#$C7;
         14 : R := 'Statistici de temperatur'#$C7;
       End;
-    320 :
+    319 :
       Case Lg Of
         1 : R := 'StormView';
         2 : R := 'StormView';
@@ -7320,7 +7315,7 @@ Begin
         13 : R := 'StormView';
         14 : R := 'StormView';
       End;
-    321 :
+    320 :
       Case Lg Of
         1 : R := 'Sudoku';
         2 : R := 'Sudoku';
@@ -7337,7 +7332,7 @@ Begin
         13 : R := #$E8#$E3#$E8#$CF#$E8#$D3;
         14 : R := 'Sudoku';
       End;
-    322 :
+    321 :
       Case Lg Of
         1 : R := 'Sweden';
         2 : R := 'Schweden';
@@ -7354,7 +7349,7 @@ Begin
         13 : R := #$CF#$EA#$E8#$D3#$E4#$C7;
         14 : R := 'Suedia';
       End;
-    323 :
+    322 :
       Case Lg Of
         1 : R := 'Switzerland';
         2 : R := 'Schweiz';
@@ -7371,7 +7366,7 @@ Begin
         13 : R := #$C7#$D1#$D3#$EA#$E8#$D3;
         14 : R := 'Elve'#$EE'ia';
       End;
-    324 :
+    323 :
       Case Lg Of
         1 : R := 'Delete';
         2 : R := 'L'#$94'schen';
@@ -7388,7 +7383,7 @@ Begin
         13 : R := #$BA#$D0#$CD;
         14 : R := #$B8'terge';
       End;
-    325 :
+    324 :
       Case Lg Of
         1 : R := 'Currency symbol:';
         2 : R := 'W'#$84'hrungssymbol:';
@@ -7405,7 +7400,7 @@ Begin
         13 : R := ':'#$C9#$E4#$E5#$EC#$E4#$C7' '#$D2#$E5#$D1;
         14 : R := 'Simbol monetar:';
       End;
-    326 :
+    325 :
       Case Lg Of
         1 : R := 'System';
         2 : R := 'System';
@@ -7422,7 +7417,7 @@ Begin
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7;
         14 : R := 'Sistem';
       End;
-    327 :
+    326 :
       Case Lg Of
         1 : R := 'OS2-Zero System';
         2 : R := 'OS2-Zero-System';
@@ -7439,7 +7434,7 @@ Begin
         13 : R := 'OS2-Zero '#$EF#$A8#$D8#$E6;
         14 : R := 'Sistem OS2-Zero';
       End;
-    328 :
+    327 :
       Case Lg Of
         1 : R := 'OS/2 Security';
         2 : R := 'OS/2-Sicherheit';
@@ -7456,7 +7451,7 @@ Begin
         13 : R := 'OS/2 '#$F2#$A8#$E5#$C3;
         14 : R := 'Securitate OS/2';
       End;
-    329 :
+    328 :
       Case Lg Of
         1 : R := 'TCP/IP';
         2 : R := 'TCP/IP';
@@ -7473,7 +7468,7 @@ Begin
         13 : R := 'TCP/IP';
         14 : R := 'TCP/IP';
       End;
-    330 :
+    329 :
       Case Lg Of
         1 : R := 'Periodic Table';
         2 : R := 'Periodensystem';
@@ -7490,7 +7485,7 @@ Begin
         13 : R := #$D1#$D5#$A8#$E6#$EC#$E4#$C7' '#$FB#$E8#$CF#$CC;
         14 : R := 'Tabelul periodic';
       End;
-    331 :
+    330 :
       Case Lg Of
         1 : R := 'Pointer size:';
         2 : R := 'Zeigergr'#$94#$E1'e:';
@@ -7507,7 +7502,7 @@ Begin
         13 : R := ':'#$D1#$D4#$C4#$E5#$E4#$C7' '#$EF#$CC#$CD;
         14 : R := 'M'#$C7'rime indicator:';
       End;
-    332 :
+    331 :
       Case Lg Of
         1 : R := 'Trace Buffer';
         2 : R := 'Trace-Puffer';
@@ -7524,7 +7519,7 @@ Begin
         13 : R := #$C5#$C8#$CA#$CA#$E4#$C7' '#$F2#$D2#$CE#$E5;
         14 : R := 'Tampon de trasare';
       End;
-    333 :
+    332 :
       Case Lg Of
         1 : R := 'Technology';
         2 : R := 'Technologie';
@@ -7541,7 +7536,7 @@ Begin
         13 : R := #$A8#$EA#$CC#$E8#$E4#$E8#$E6#$E3#$CA#$E4#$C7;
         14 : R := 'Tehnologie';
       End;
-    334 :
+    333 :
       Case Lg Of
         1 : R := 'Load Test';
         2 : R := 'Lasttest';
@@ -7558,7 +7553,7 @@ Begin
         13 : R := #$FB#$E5#$CD#$E4#$C7' '#$D1#$A8#$C8#$CA#$CE#$C7;
         14 : R := 'Test sarcin'#$C7;
       End;
-    335 :
+    334 :
       Case Lg Of
         1 : R := 'Driving Test';
         2 : R := 'Fahrpr'#$81'fung';
@@ -7575,7 +7570,7 @@ Begin
         13 : R := #$C9#$CF#$A8#$EA#$E2#$E4#$C7' '#$D1#$A8#$C8#$CA#$CE#$C7;
         14 : R := 'Test conducere';
       End;
-    336 :
+    335 :
       Case Lg Of
         1 : R := 'Tic-Tac-Toe';
         2 : R := 'Tic-Tac-Toe';
@@ -7592,7 +7587,7 @@ Begin
         13 : R := #$E8#$C3' '#$BC#$E3#$C7;
         14 : R := 'Tic-Tac-Toe';
       End;
-    337 :
+    336 :
       Case Lg Of
         1 : R := 'Tic-Tac-Toe 3D';
         2 : R := 'Tic-Tac-Toe 3D';
@@ -7609,7 +7604,7 @@ Begin
         13 : R := '3D '#$E8#$C3' '#$BC#$E3#$C7;
         14 : R := 'Tic-Tac-Toe 3D';
       End;
-    338 :
+    337 :
       Case Lg Of
         1 : R := 'TileMan';
         2 : R := 'TileMan';
@@ -7626,7 +7621,7 @@ Begin
         13 : R := 'TileMan';
         14 : R := 'TileMan';
       End;
-    339 :
+    338 :
       Case Lg Of
         1 : R := 'Title';
         2 : R := 'Titel';
@@ -7643,7 +7638,7 @@ Begin
         13 : R := #$F2#$C7#$E8#$E6#$EC#$E4#$C7;
         14 : R := 'Titlu';
       End;
-    340 :
+    339 :
       Case Lg Of
         1 : R := 'Title:';
         2 : R := 'Titel:';
@@ -7660,7 +7655,7 @@ Begin
         13 : R := ':'#$F2#$C7#$E8#$E6#$EC#$E4#$C7;
         14 : R := 'Titlu:';
       End;
-    341 :
+    340 :
       Case Lg Of
         1 : R := 'Object title:';
         2 : R := 'Objekttitel:';
@@ -7678,7 +7673,7 @@ Begin
         13 : R := ':'#$F2#$C6#$A8#$E3#$E4#$C7' '#$F2#$C7#$E8#$E6#$D9;
         14 : R := 'Titlul obiectului:';
       End;
-    342 :
+    341 :
       Case Lg Of
         1 : R := 'Towers of Hanoi';
         2 : R := 'T'#$81'rme von Hanoi';
@@ -7695,7 +7690,7 @@ Begin
         13 : R := #$FD#$E8#$E6#$A8#$E7' '#$AD#$C7#$D1#$C8#$C3;
         14 : R := 'Turnurile din Hanoi';
       End;
-    343 :
+    342 :
       Case Lg Of
         1 : R := 'Language Translator';
         2 : R := 'Sprach'#$81'bersetzer';
@@ -7712,7 +7707,7 @@ Begin
         13 : R := #$AA#$A8#$F7#$E4#$E4#$C7' '#$EF#$CC#$D1#$CA#$E5;
         14 : R := 'Traduc'#$C7'tor de limbi';
       End;
-    344 :
+    343 :
       Case Lg Of
         1 : R := 'Mouse Trap';
         2 : R := 'Mausefalle';
@@ -7729,7 +7724,7 @@ Begin
         13 : R := #$F2#$C7#$D1#$C6#$E1#$E4#$C7' '#$C9#$CF#$EA#$D5#$E5;
         14 : R := 'Capcan'#$C7' '#$AD'oareci';
       End;
-    345 :
+    344 :
       Case Lg Of
         1 : R := 'Too many windows open. Close one.';
         2 : R := 'Zu viele Fenster ge'#$94'ffnet. Schlie'#$E1'en Sie eines.';
@@ -7754,7 +7749,7 @@ Begin
         + #$EA#$CB#$E3' '#$C9#$CD#$E8#$CA#$E1#$E5' '#$D0#$E1#$C7#$E8#$E6;
         14 : R := 'Prea multe ferestre deschise. '#$D7'nchide'#$EE'i una.';
       End;
-    346 :
+    345 :
       Case Lg Of
         1 : R := 'Too many sessions: close a program.';
         2 : R := 'Zu viele Sitzungen: Programm schlie'#$E1'en.';
@@ -7779,7 +7774,7 @@ Begin
         + #$D1#$EA#$CB#$E3' '#$AA#$A8#$D3#$E4#$CC;
         14 : R := 'Prea multe sesiuni: '#$8C'nchide'#$EE'i un program.';
       End;
-    347 :
+    346 :
       Case Lg Of
         1 : R := 'Trophies for';
         2 : R := 'Troph'#$84'en von';
@@ -7796,7 +7791,7 @@ Begin
         13 : R := #$A9#$D9#$9E#$E4#$C7' '#$D2#$C6#$C7#$E8#$CC;
         14 : R := 'Trofee pentru';
       End;
-    348 :
+    347 :
       Case Lg Of
         1 : R := 'A folder cannot be dropped into itself.';
         2 : R := 'Ein Ordner kann nicht in sich selbst abgelegt werden.';
@@ -7820,7 +7815,7 @@ Begin
         + #$C7' '#$F2#$E3#$E5#$EA' '#$9D;
         14 : R := 'Un dosar nu poate fi plasat '#$8C'n el '#$8C'nsu'#$AD'i.';
       End;
-    349 :
+    348 :
       Case Lg Of
         1 : R := 'A drive can be neither moved nor copied; Ctrl+Shift creates a shortcut.';
         2 : R := 'Ein Laufwerk kann weder verschoben noch kopiert werden; Strg+Umschalt erstellt eine Verkn'#$81
@@ -7854,7 +7849,7 @@ Begin
         14 : R := 'O unitate nu poate fi nici mutat'#$C7', nici copiat'#$C7'; Ctrl+Shift creeaz'#$C7
         + ' o scurt'#$C7'tur'#$C7'.';
       End;
-    350 :
+    349 :
       Case Lg Of
         1 : R := 'UniPascal Administration';
         2 : R := 'UniPascal Administration';
@@ -7871,7 +7866,7 @@ Begin
         13 : R := 'UniPascal Administration';
         14 : R := 'UniPascal Administration';
       End;
-    351 :
+    350 :
       Case Lg Of
         1 : R := 'Use the Task Manager to close an';
         2 : R := 'Verwenden Sie den Task-Manager, um eine';
@@ -7894,7 +7889,7 @@ Begin
         + #$CF#$CE#$CA#$D3#$C7;
         14 : R := #$D7'nchide'#$EE'i cu Managerul de activit'#$C7#$EE'i o';
       End;
-    352 :
+    351 :
       Case Lg Of
         1 : R := 'VCCTL - Cement and Concrete';
         2 : R := 'VCCTL - Zement und Beton';
@@ -7913,7 +7908,7 @@ Begin
         13 : R := #$C9#$E6#$A8#$D3#$D1#$CE#$E4#$C7#$E8' '#$AA#$E6#$E5#$D3#$9D#$C7' - VCCTL';
         14 : R := 'VCCTL - Ciment '#$AD'i beton';
       End;
-    353 :
+    352 :
       Case Lg Of
         1 : R := 'Lock Computer';
         2 : R := 'Computer sperren';
@@ -7932,7 +7927,7 @@ Begin
         13 : R := #$A9#$E8#$D3#$A8#$CD#$E4#$C7' '#$FB#$E1#$E2;
         14 : R := 'Blocare computer';
       End;
-    354 :
+    353 :
       Case Lg Of
         1 : R := 'Green';
         2 : R := 'Gr'#$81'n';
@@ -7949,7 +7944,7 @@ Begin
         13 : R := #$D1#$D6#$CE#$C3;
         14 : R := 'Verde';
       End;
-    355 :
+    354 :
       Case Lg Of
         1 : R := 'Dark Green';
         2 : R := 'Dunkelgr'#$81'n';
@@ -7966,7 +7961,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$D1#$D6#$CE#$C3;
         14 : R := 'Verde '#$8C'nchis';
       End;
-    356 :
+    355 :
       Case Lg Of
         1 : R := 'Virtualization';
         2 : R := 'Virtualisierung';
@@ -7983,7 +7978,7 @@ Begin
         13 : R := #$C9#$EA#$D6#$C7#$D1#$CA#$E1#$9D#$C7' '#$C9#$A8#$E3#$A8#$CD#$E5#$E4#$C7;
         14 : R := 'Virtualizare';
       End;
-    357 :
+    356 :
       Case Lg Of
         1 : R := 'Image Viewer';
         2 : R := 'Bildbetrachter';
@@ -8001,7 +7996,7 @@ Begin
         13 : R := #$D1#$E8#$D5#$E4#$C7' '#$EB#$D1#$A8#$D9;
         14 : R := 'Vizor de imagini';
       End;
-    358 :
+    357 :
       Case Lg Of
         1 : R := 'Video Viewer';
         2 : R := 'Videobetrachter';
@@ -8018,7 +8013,7 @@ Begin
         13 : R := #$E8#$EA#$CF#$EA#$E1#$E4#$C7' '#$EB#$D1#$A8#$D9;
         14 : R := 'Vizor video';
       End;
-    359 :
+    358 :
       Case Lg Of
         1 : R := 'Visual Pascal';
         2 : R := 'Visual Pascal';
@@ -8035,7 +8030,7 @@ Begin
         13 : R := 'Visual Pascal';
         14 : R := 'Visual Pascal';
       End;
-    360 :
+    359 :
       Case Lg Of
         1 : R := 'Tracking speed';
         2 : R := 'Zeigergeschwindigkeit';
@@ -8053,7 +8048,7 @@ Begin
         13 : R := #$C9#$E3#$D1#$CD#$E4#$C7' '#$C9#$D9#$D1#$D3;
         14 : R := 'Vitez'#$C7' de deplasare';
       End;
-    361 :
+    360 :
       Case Lg Of
         1 : R := 'Viv'#$82'o';
         2 : R := 'Viv'#$82'o';
@@ -8070,7 +8065,7 @@ Begin
         13 : R := 'Viveo';
         14 : R := 'Viv'#$82'o';
       End;
-    362 :
+    361 :
       Case Lg Of
         1 : R := 'Web Developer';
         2 : R := 'Web Developer';
@@ -8087,7 +8082,7 @@ Begin
         13 : R := 'Web Developer';
         14 : R := 'Web Developer';
       End;
-    363 :
+    362 :
       Case Lg Of
         1 : R := 'WorDium';
         2 : R := 'WorDium';
@@ -8104,7 +8099,7 @@ Begin
         13 : R := 'WorDium';
         14 : R := 'WorDium';
       End;
-    364 :
+    363 :
       Case Lg Of
         1 : R := 'Workplace Shell';
         2 : R := 'Workplace Shell';
@@ -8121,7 +8116,7 @@ Begin
         13 : R := 'Workplace Shell';
         14 : R := 'Workplace Shell';
       End;
-    365 :
+    364 :
       Case Lg Of
         1 : R := 'Xiangqi';
         2 : R := 'Xiangqi';
@@ -8138,7 +8133,7 @@ Begin
         13 : R := #$F6#$D4#$CA#$F7#$E6#$A8#$EA#$D4;
         14 : R := 'Xiangqi';
       End;
-    366 :
+    365 :
       Case Lg Of
         1 : R := 'Yahtzee';
         2 : R := 'Yahtzee';
@@ -8155,7 +8150,7 @@ Begin
         13 : R := #$FD#$D2#$CA#$A8#$EA;
         14 : R := 'Yahtzee';
       End;
-    367 :
+    366 :
       Case Lg Of
         1 : R := 'Zero C# Developer';
         2 : R := 'Zero C# Developer';
@@ -8172,7 +8167,7 @@ Begin
         13 : R := 'Zero C# Developer';
         14 : R := 'Zero C# Developer';
       End;
-    368 :
+    367 :
       Case Lg Of
         1 : R := 'Zero QBasic';
         2 : R := 'Zero QBasic';
@@ -8189,7 +8184,7 @@ Begin
         13 : R := 'Zero QBasic';
         14 : R := 'Zero QBasic';
       End;
-    369 :
+    368 :
       Case Lg Of
         1 : R := 'Leading zero (0.5)';
         2 : R := 'F'#$81'hrende Null (0,5)';
@@ -8206,7 +8201,7 @@ Begin
         13 : R := '(0,5) '#$C9#$E4#$D5#$A8#$E1#$E4#$C7' '#$FB#$C8#$E2' '#$D1#$E1#$D5;
         14 : R := 'Zero ini'#$EE'ial (0,5)';
       End;
-    370 :
+    369 :
       Case Lg Of
         1 : R := 'ZeroSpace';
         2 : R := 'ZeroSpace';
@@ -8223,7 +8218,7 @@ Begin
         13 : R := 'ZeroSpace';
         14 : R := 'ZeroSpace';
       End;
-    371 :
+    370 :
       Case Lg Of
         1 : R := 'show the existing window';
         2 : R := 'vorhandenes Fenster anzeigen';
@@ -8243,7 +8238,7 @@ Begin
         + #$D9;
         14 : R := 'afi'#$AD'eaz'#$C7' fereastra existent'#$C7;
       End;
-    372 :
+    371 :
       Case Lg Of
         1 : R := 'add a number to the name';
         2 : R := 'Nummer an den Namen anh'#$84'ngen';
@@ -8261,7 +8256,7 @@ Begin
         13 : R := #$EF#$D3#$9D#$C7' '#$F5#$E4#$C7' '#$EF#$E2#$D1' '#$C9#$E1#$A8#$D6#$C7;
         14 : R := 'adaug'#$C7' un num'#$C7'r la nume';
       End;
-    373 :
+    372 :
       Case Lg Of
         1 : R := 'application that is not responding.';
         2 : R := 'nicht reagierende Anwendung zu beenden.';
@@ -8282,7 +8277,7 @@ Begin
         13 : R := '.'#$A9#$EA#$CC#$CA#$D3#$EA' '#$9D' '#$F8#$EA#$C8#$D7#$CA;
         14 : R := 'aplica'#$EE'ie care nu r'#$C7'spunde.';
       End;
-    374 :
+    373 :
       Case Lg Of
         1 : R := 'none';
         2 : R := 'keines';
@@ -8299,7 +8294,7 @@ Begin
         13 : R := #$C1#$F6#$D4' '#$9D;
         14 : R := 'niciunul';
       End;
-    375 :
+    374 :
       Case Lg Of
         1 : R := 'warn and do not create the object';
         2 : R := 'warnen und Objekt nicht erstellen';
@@ -8320,7 +8315,7 @@ Begin
         + #$EA#$D0#$CD#$CA#$E4#$C7;
         14 : R := 'avertizeaz'#$C7' '#$AD'i nu crea obiectul';
       End;
-    376 :
+    375 :
       Case Lg Of
         1 : R := 'white, black border';
         2 : R := 'wei'#$E1', schwarzer Rand';
@@ -8337,7 +8332,7 @@ Begin
         13 : R := #$C1#$C7#$CF#$E8#$D3' '#$C9#$E1#$A8#$CD' '#$AC#$EB#$EA#$C8#$C3;
         14 : R := 'alb, margine neagr'#$C7;
       End;
-    377 :
+    376 :
       Case Lg Of
         1 : R := 'button 1 only';
         2 : R := 'nur Taste 1';
@@ -8354,7 +8349,7 @@ Begin
         13 : R := #$D7#$E2#$E1' 1 '#$D1#$D2#$E4#$C7;
         14 : R := 'doar butonul 1';
       End;
-    378 :
+    377 :
       Case Lg Of
         1 : R := 'button 2 (and button 1)';
         2 : R := 'Taste 2 (und Taste 1)';
@@ -8372,7 +8367,7 @@ Begin
         13 : R := '(1 '#$D1#$D2#$E4#$C7#$E8') 2 '#$D1#$D2#$E4#$C7;
         14 : R := 'butonul 2 ('#$AD'i butonul 1)';
       End;
-    379 :
+    378 :
       Case Lg Of
         1 : R := 'swapped buttons (left-handed)';
         2 : R := 'vertauschte Tasten (Linksh'#$84'nder)';
@@ -8392,7 +8387,7 @@ Begin
         13 : R := '('#$D1#$D3#$D9#$C3') '#$C9#$D3#$E8#$E3#$EC#$E5' '#$D1#$C7#$D1#$D2#$C3;
         14 : R := 'butoane inversate (st'#$83'ngaci)';
       End;
-    380 :
+    379 :
       Case Lg Of
         1 : R := 'button 2 click';
         2 : R := 'Klick mit Taste 2';
@@ -8409,7 +8404,7 @@ Begin
         13 : R := '2 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6;
         14 : R := 'clic pe butonul 2';
       End;
-    381 :
+    380 :
       Case Lg Of
         1 : R := 'button 3 click (middle)';
         2 : R := 'Klick mit Taste 3 (Mitte)';
@@ -8428,7 +8423,7 @@ Begin
         13 : R := '('#$D7#$D3#$E8#$99#$C7') 3 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6;
         14 : R := 'clic pe butonul 3 (mijloc)';
       End;
-    382 :
+    381 :
       Case Lg Of
         1 : R := 'button 1 double-click on the desktop';
         2 : R := 'Doppelklick mit Taste 1 auf den Desktop';
@@ -8449,7 +8444,7 @@ Begin
         + #$A8#$C8' '#$AD#$E8#$CF#$D2#$E5' '#$D1#$E2#$E6;
         14 : R := 'dublu clic cu butonul 1 pe desktop';
       End;
-    383 :
+    382 :
       Case Lg Of
         1 : R := 'right-handed';
         2 : R := 'Rechtsh'#$84'nder';
@@ -8466,7 +8461,7 @@ Begin
         13 : R := #$F2#$E5#$EA#$C3;
         14 : R := 'dreptaci';
       End;
-    384 :
+    383 :
       Case Lg Of
         1 : R := 'in detail...';
         2 : R := 'im Detail...';
@@ -8483,7 +8478,7 @@ Begin
         13 : R := '...'#$C9#$E4#$D5#$E1#$E5#$E4#$C7;
         14 : R := 'detaliate...';
       End;
-    385 :
+    384 :
       Case Lg Of
         1 : R := 'unlock it.';
         2 : R := 'zu entsperren.';
@@ -8500,7 +8495,7 @@ Begin
         13 : R := '.'#$F3#$E4#$E1#$E2;
         14 : R := 'debloca'#$EE'i.';
       End;
-    386 :
+    385 :
       Case Lg Of
         1 : R := 'and has been locked.';
         2 : R := 'und wurde gesperrt.';
@@ -8518,7 +8513,7 @@ Begin
         13 : R := '.'#$F3#$E4#$E1#$E2' '#$EF#$CA' '#$CF#$E2#$E8;
         14 : R := #$AD'i a fost blocat.';
       End;
-    387 :
+    386 :
       Case Lg Of
         1 : R := 'and is used by programs started later';
         2 : R := 'und gilt f'#$81'r danach gestartete Programme';
@@ -8540,7 +8535,7 @@ Begin
         + #$C8#$E4#$E4' '#$EF#$CF#$CE#$CA#$D3#$EA#$E8;
         14 : R := #$AD'i este folosit'#$C7' de programele pornite ulterior';
       End;
-    388 :
+    387 :
       Case Lg Of
         1 : R := 'vertical frequency in Hz';
         2 : R := 'Vertikalfrequenz in Hz';
@@ -8559,7 +8554,7 @@ Begin
         + #$CA#$E4#$C7;
         14 : R := 'frecven'#$EE'a vertical'#$C7' '#$8C'n Hz';
       End;
-    389 :
+    388 :
       Case Lg Of
         1 : R := 'left-handed';
         2 : R := 'Linksh'#$84'nder';
@@ -8576,7 +8571,7 @@ Begin
         13 : R := #$D1#$D3#$D9#$C3;
         14 : R := 'st'#$83'ngaci';
       End;
-    390 :
+    389 :
       Case Lg Of
         1 : R := 'large (32 x 32)';
         2 : R := 'gro'#$E1' (32 x 32)';
@@ -8593,7 +8588,7 @@ Begin
         13 : R := '(32 x 32) '#$D1#$EA#$C8#$E3;
         14 : R := 'mare (32 x 32)';
       End;
-    391 :
+    390 :
       Case Lg Of
         1 : R := 'until a click';
         2 : R := 'bis zu einem Klick';
@@ -8610,7 +8605,7 @@ Begin
         13 : R := #$D1#$E2#$E6#$E4#$C7' '#$F5#$CA#$CD;
         14 : R := 'p'#$83'n'#$C7' la un clic';
       End;
-    392 :
+    391 :
       Case Lg Of
         1 : R := 'shutting down the system';
         2 : R := 'dem Herunterfahren';
@@ -8629,7 +8624,7 @@ Begin
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7' '#$FB#$EA#$F7#$D4#$CA' '#$BA#$A8#$E2#$EA#$C7;
         14 : R := 'oprirea sistemului';
       End;
-    393 :
+    392 :
       Case Lg Of
         1 : R := 'deleting a folder';
         2 : R := 'dem L'#$94'schen eines Ordners';
@@ -8646,7 +8641,7 @@ Begin
         13 : R := #$CF#$E4#$CC#$E5' '#$BA#$D0#$CD;
         14 : R := #$AD'tergerea unui dosar';
       End;
-    394 :
+    393 :
       Case Lg Of
         1 : R := 'deleting a file or a shortcut';
         2 : R := 'dem L'#$94'schen einer Datei/Verkn'#$81'pfung';
@@ -8666,7 +8661,7 @@ Begin
         13 : R := #$D1#$A8#$D5#$CA#$CE#$C7' '#$E8#$C3' '#$BA#$E4#$E5' '#$BA#$D0#$CD;
         14 : R := #$AD'tergerea unui fi'#$AD'ier sau scurt'#$C7'turi';
       End;
-    395 :
+    394 :
       Case Lg Of
         1 : R := 'width x height x number of colors';
         2 : R := 'Breite x H'#$94'he x Anzahl der Farben';
@@ -8685,7 +8680,7 @@ Begin
         + ' x '#$EB#$D1#$EC#$E4#$C7;
         14 : R := 'l'#$C7#$EE'ime x '#$8C'n'#$C7'l'#$EE'ime x num'#$C7'r de culori';
       End;
-    396 :
+    395 :
       Case Lg Of
         1 : R := 'black, white border';
         2 : R := 'schwarz, wei'#$E1'er Rand';
@@ -8702,7 +8697,7 @@ Begin
         13 : R := #$C1#$A8#$D6#$EA#$C8' '#$C9#$E1#$A8#$CD' '#$AC#$CF#$E8#$D3#$C3;
         14 : R := 'negru, margine alb'#$C7;
       End;
-    397 :
+    396 :
       Case Lg Of
         1 : R := 'normal (16 x 16)';
         2 : R := 'normal (16 x 16)';
@@ -8719,7 +8714,7 @@ Begin
         13 : R := '(16 x 16) '#$FD#$CF#$A8#$D9;
         14 : R := 'normal'#$C7' (16 x 16)';
       End;
-    398 :
+    397 :
       Case Lg Of
         1 : R := 'open a new window';
         2 : R := 'neues Fenster '#$94'ffnen';
@@ -8737,7 +8732,7 @@ Begin
         13 : R := #$C9#$CF#$EA#$CF#$CC' '#$C9#$D0#$E1#$A8#$E6' '#$AE#$CA#$E1;
         14 : R := 'deschide o fereastr'#$C7' nou'#$C7;
       End;
-    399 :
+    398 :
       Case Lg Of
         1 : R := 'version 0.1';
         2 : R := 'Version 0.1';
@@ -8754,7 +8749,7 @@ Begin
         13 : R := '0.1 '#$D1#$C7#$CF#$D5#$9D#$C7;
         14 : R := 'versiunea 0.1';
       End;
-    400 :
+    399 :
       Case Lg Of
         1 : R := '~Analyze/Repair disk...';
         2 : R := 'Datentr'#$84'ger ~pr'#$81'fen/reparieren...';
@@ -8772,7 +8767,7 @@ Begin
         13 : R := '...(~A)'#$BE#$D1#$E2#$E4#$C7' '#$AE#$9E#$D5#$C7'/'#$BE#$CD#$E1;
         14 : R := '~Analizeaz'#$C7'/Repar'#$C7' discul...';
       End;
-    401 :
+    400 :
       Case Lg Of
         1 : R := '~Folder';
         2 : R := '~Ordner';
@@ -8789,7 +8784,7 @@ Begin
         13 : R := '(~F)'#$CF#$E4#$CC#$E5;
         14 : R := '~Dosar';
       End;
-    402 :
+    401 :
       Case Lg Of
         1 : R := '~Parent folder';
         2 : R := #$9A'~bergeordneter Ordner';
@@ -8806,7 +8801,7 @@ Begin
         13 : R := '(~P)'#$FB#$D5#$99#$C7' '#$CF#$E4#$CC#$E5#$E4#$C7;
         14 : R := 'Dosarul ~p'#$C7'rinte';
       End;
-    403 :
+    402 :
       Case Lg Of
         1 : R := 'OS2-Zero ~Explorer';
         2 : R := 'OS2-Zero-~Explorer';
@@ -8823,7 +8818,7 @@ Begin
         13 : R := '(OS2-Zero(~E '#$BA#$D4#$E3#$CA#$D3#$E5;
         14 : R := '~Exploratorul OS2-Zero';
       End;
-    404 :
+    403 :
       Case Lg Of
         1 : R := '~Export statistics';
         2 : R := 'Statistik ~exportieren';
@@ -8840,7 +8835,7 @@ Begin
         13 : R := '(~E)'#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$9D#$C7' '#$D1#$EA#$CF#$D5#$CA;
         14 : R := '~Export'#$C7' statisticile';
       End;
-    405 :
+    404 :
       Case Lg Of
         1 : R := '~Close';
         2 : R := '~Schlie'#$E1'en';
@@ -8857,7 +8852,7 @@ Begin
         13 : R := '(~C)'#$F8#$9E#$DA#$C7;
         14 : R := #$D7'n~chide';
       End;
-    406 :
+    405 :
       Case Lg Of
         1 : R := '~Command file';
         2 : R := '~Befehlsdatei';
@@ -8874,7 +8869,7 @@ Begin
         13 : R := '(~C)'#$D1#$E5#$C7#$E8#$C3' '#$BA#$E4#$E5;
         14 : R := 'Fi'#$AD'ier de ~comenzi';
       End;
-    407 :
+    406 :
       Case Lg Of
         1 : R := '~Format disk...';
         2 : R := 'Datentr'#$84'ger ~formatieren...';
@@ -8893,7 +8888,7 @@ Begin
         13 : R := '...(~F)'#$BE#$D1#$E2#$E4#$C7' '#$C9#$C6#$EA#$F4#$CA;
         14 : R := '~Formateaz'#$C7' discul...';
       End;
-    408 :
+    407 :
       Case Lg Of
         1 : R := '~Task Manager';
         2 : R := '~Task-Manager';
@@ -8910,7 +8905,7 @@ Begin
         13 : R := '(~T)'#$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7;
         14 : R := '~Manager activit'#$C7#$EE'i';
       End;
-    409 :
+    408 :
       Case Lg Of
         1 : R := '~Bitmap image';
         2 : R := '~Bitmap-Bild';
@@ -8928,7 +8923,7 @@ Begin
         13 : R := '(~B)'#$C9#$EA#$D7#$E2#$E6' '#$C9#$D1#$E8#$D5;
         14 : R := 'Imagine ~bitmap';
       End;
-    410 :
+    409 :
       Case Lg Of
         1 : R := '~Import statistics...';
         2 : R := 'Statistik ~importieren...';
@@ -8946,7 +8941,7 @@ Begin
         + #$C7;
         14 : R := '~Import'#$C7' statisticile...';
       End;
-    411 :
+    410 :
       Case Lg Of
         1 : R := 'System ~information';
         2 : R := 'System~informationen';
@@ -8964,7 +8959,7 @@ Begin
         13 : R := '(~I)'#$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$A8#$E5#$E8#$E4#$EC#$E5;
         14 : R := '~Informa'#$EE'ii sistem';
       End;
-    412 :
+    411 :
       Case Lg Of
         1 : R := '~Invert selection';
         2 : R := 'Auswahl ~umkehren';
@@ -8981,7 +8976,7 @@ Begin
         13 : R := '(~I)'#$CF#$EA#$CF#$CD#$CA#$E4#$C7' '#$BC#$E3#$D9;
         14 : R := '~Inverseaz'#$C7' selec'#$EE'ia';
       End;
-    413 :
+    412 :
       Case Lg Of
         1 : R := 'Command prompt ~here';
         2 : R := 'Eingabe~aufforderung hier';
@@ -9002,7 +8997,7 @@ Begin
         13 : R := '(~I)'#$A8#$E6#$E7' '#$D1#$E5#$C7#$E8#$99#$C7' '#$F3#$CC#$E8#$E5;
         14 : R := 'Prompt de comand'#$C7' ~aici';
       End;
-    414 :
+    413 :
       Case Lg Of
         1 : R := 'Window ~list';
         2 : R := 'Fenster~liste';
@@ -9019,7 +9014,7 @@ Begin
         13 : R := '(~W)'#$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
         14 : R := '~List'#$C7' ferestre';
       End;
-    415 :
+    414 :
       Case Lg Of
         1 : R := '~Edit (Notepad)';
         2 : R := '~Bearbeiten (Editor)';
@@ -9036,7 +9031,7 @@ Begin
         13 : R := '(~M)('#$C9#$D1#$E3#$E1#$E5#$E4#$C7') '#$D1#$EA#$D1#$CD#$CA;
         14 : R := '~Editeaz'#$C7' (Notepad)';
       End;
-    416 :
+    415 :
       Case Lg Of
         1 : R := '~Web Browser';
         2 : R := '~Webbrowser';
@@ -9053,7 +9048,7 @@ Begin
         13 : R := '(~B)'#$A9#$EA#$E8#$E4#$C7' '#$AE#$E1#$D5#$CA#$E5;
         14 : R := '~Navigator web';
       End;
-    417 :
+    416 :
       Case Lg Of
         1 : R := '~Unsorted';
         2 : R := '~Unsortiert';
@@ -9070,7 +9065,7 @@ Begin
         13 : R := '(~U)'#$D2#$D1#$E1' '#$F2#$E8#$CF#$C8;
         14 : R := '~Nesortat';
       End;
-    418 :
+    417 :
       Case Lg Of
         1 : R := '~New';
         2 : R := '~Neu';
@@ -9087,7 +9082,7 @@ Begin
         13 : R := '(~N)'#$CF#$EA#$CF#$CC;
         14 : R := '~Nou';
       End;
-    419 :
+    418 :
       Case Lg Of
         1 : R := '~Open';
         2 : R := #$99'~ffnen';
@@ -9104,7 +9099,7 @@ Begin
         13 : R := '(~O)'#$AE#$CA#$E1;
         14 : R := '~Deschide';
       End;
-    420 :
+    419 :
       Case Lg Of
         1 : R := 'System ~settings...';
         2 : R := 'System~einstellungen...';
@@ -9121,7 +9116,7 @@ Begin
         13 : R := '...(~S)'#$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$C7#$CF#$C7#$CF#$D9#$C7;
         14 : R := '~Set'#$C7'ri sistem...';
       End;
-    421 :
+    420 :
       Case Lg Of
         1 : R := '~Properties';
         2 : R := '~Eigenschaften';
@@ -9138,7 +9133,7 @@ Begin
         13 : R := '(~P)'#$BE#$C6#$A8#$D5#$CE;
         14 : R := '~Propriet'#$C7#$EE'i';
       End;
-    422 :
+    421 :
       Case Lg Of
         1 : R := '~Arrange';
         2 : R := '~Anordnen';
@@ -9155,7 +9150,7 @@ Begin
         13 : R := '(~R)'#$A9#$EA#$CA#$D1#$CA#$E4#$C7' '#$C9#$CF#$A8#$D9#$C7;
         14 : R := '~Aranjeaz'#$C7;
       End;
-    423 :
+    422 :
       Case Lg Of
         1 : R := '~Detailed statistics...';
         2 : R := '~Detaillierte Statistik...';
@@ -9173,7 +9168,7 @@ Begin
         13 : R := '...(~S)'#$C9#$E4#$D5#$E1#$E5' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
         14 : R := 'Statistici ~detaliate...';
       End;
-    424 :
+    423 :
       Case Lg Of
         1 : R := 'S~ort';
         2 : R := '~Sortieren';
@@ -9190,7 +9185,7 @@ Begin
         13 : R := '(~S)'#$D2#$D1#$E1;
         14 : R := '~Sorteaz'#$C7;
       End;
-    425 :
+    424 :
       Case Lg Of
         1 : R := 'Settings';
         2 : R := 'Einstellungen';
@@ -9207,7 +9202,7 @@ Begin
         13 : R := #$AA#$C7#$CF#$C7#$CF#$D9#$9D#$C7;
         14 : R := 'Set'#$C7'ri';
       End;
-    426 :
+    425 :
       Case Lg Of
         1 : R := 'Page 1 of 1';
         2 : R := 'Seite 1 von 1';
@@ -9224,7 +9219,7 @@ Begin
         13 : R := '1 '#$F2#$E5' 1 '#$C9#$CD#$E1#$D5#$E4#$C7;
         14 : R := 'Pagina 1 din 1';
       End;
-    427 :
+    426 :
       Case Lg Of
         1 : R := 'The desktop changes language at once.';
         2 : R := 'Der Desktop wechselt sofort die Sprache.';
@@ -9245,7 +9240,7 @@ Begin
         + #$E4' '#$D1#$EA#$F7#$CA#$CA;
         14 : R := 'Desktopul '#$8C#$AD'i schimb'#$C7' limba imediat.';
       End;
-    428 :
+    427 :
       Case Lg Of
         1 : R := 'Cu~t';
         2 : R := '~Ausschneiden';
@@ -9262,7 +9257,7 @@ Begin
         13 : R := '(~T)'#$BE#$E2;
         14 : R := '~Taie';
       End;
-    429 :
+    428 :
       Case Lg Of
         1 : R := '~Copy';
         2 : R := '~Kopieren';
@@ -9279,7 +9274,7 @@ Begin
         13 : R := '(~C)'#$AF#$D3#$E6;
         14 : R := '~Copiaz'#$C7;
       End;
-    430 :
+    429 :
       Case Lg Of
         1 : R := '~Paste';
         2 : R := '~Einf'#$81'gen';
@@ -9296,7 +9291,7 @@ Begin
         13 : R := '(~P)'#$F8#$D5#$E4;
         14 : R := '~Lipe'#$AD'te';
       End;
-    431 :
+    430 :
       Case Lg Of
         1 : R := 'Select ~all';
         2 : R := '~Alles ausw'#$84'hlen';
@@ -9313,7 +9308,7 @@ Begin
         13 : R := '(~A)'#$FB#$E3#$E4#$C7' '#$CF#$EA#$CF#$CD#$CA;
         14 : R := 'Selecteaz'#$C7' t~otul';
       End;
-    432 :
+    431 :
       Case Lg Of
         1 : R := '~Refresh';
         2 : R := '~Aktualisieren';
@@ -9330,7 +9325,7 @@ Begin
         13 : R := '(~R)'#$AB#$EA#$CF#$CD#$CA;
         14 : R := '~Actualizeaz'#$C7;
       End;
-    433 :
+    432 :
       Case Lg Of
         1 : R := '~Delete...';
         2 : R := '~L'#$94'schen...';
@@ -9347,7 +9342,7 @@ Begin
         13 : R := '...(~D)'#$BA#$D0#$CD;
         14 : R := #$B8'te~rge...';
       End;
-    434 :
+    433 :
       Case Lg Of
         1 : R := 'Re~name...';
         2 : R := '~Umbenennen...';
@@ -10080,7 +10075,7 @@ Begin
   { parametres du systeme (Titre) : avertir au lieu de numeroter }
   If (CfgTitle <> 0) And FileExists(Dir + S) Then
   Begin
-    ShowMsg('Un objet nomme ' + S + ' existe deja dans ' + Dir + '.', 'Titre', MB_OK Or MB_WARNING);
+    ShowMsg('Un objet nomm'#130' ' + S + ' existe d'#130'j'#133' dans ' + Dir + '.', 'Titre', MB_OK Or MB_WARNING);
     UniqueName := '';
     Exit;
   End;
@@ -10207,7 +10202,7 @@ Begin
     Dummy := DosClose(H);
     CreateNew := True;
   End
-  Else ShowMsg('Impossible de creer ' + Dir + S + '.', 'Nouveau', MB_OK Or MB_ERROR);
+  Else ShowMsg('Impossible de cr'#130'er ' + Dir + S + '.', 'Nouveau', MB_OK Or MB_ERROR);
 End;
 
 { ==================================================================== }
@@ -10339,11 +10334,11 @@ Begin
         Dummy := NewItem(V, IC_SYSTEM, OB_SYS, 'Syst'#138'me OS2-Zero', '');
         Dummy := NewItem(V, IC_DRIVES, OB_DRIVES, 'Lecteurs', '');
         Dummy := NewItem(V, IC_CMD, OB_CMD, 'Invite de commandes OS/2', '');
-        Dummy := NewItem(V, IC_WINLIST, OB_WINLIST, 'Liste des fenetres', '');
-        Dummy := NewItem(V, IC_TEMPL, OB_TEMPLATES, 'Modeles', '');
+        Dummy := NewItem(V, IC_WINLIST, OB_WINLIST, 'Liste des fen'#136'tres', '');
+        Dummy := NewItem(V, IC_TEMPL, OB_TEMPLATES, 'Mod'#138'les', '');
         Dummy := NewItem(V, IC_SHRED, OB_SHRED, 'Broyeur', '');
-        Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
-        Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
+        Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arr'#136't', '');
+        Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fen'#136'tre OS/2', '');
         If BrowserPath <> '' Then
           Dummy := NewItem(V, IC_WEB, OB_GAME, 'Navigateur Web', BrowserPath);
         If (PasDevPath <> '') Or FileExists('C:\GITCLI.EXE') Or FileExists('C:\SVNCLI.EXE') Then
@@ -10354,9 +10349,9 @@ Begin
            FileExists('C:\SIMPLY.EXE') Or FileExists('C:\ACROBAT.EXE') Or FileExists('C:\NEWS.EXE') Or
            FileExists('C:\POWERPNT.EXE') Or FileExists('C:\NOTEPAD.EXE') Or FileExists('C:\TRANSLAT.EXE') Or
            FileExists('C:\CORELDRW.EXE') Or FileExists('C:\PSP.EXE') Or FileExists('C:\PICVIEW.EXE') Then
-          Dummy := NewItem(V, IC_FOLDER, OB_PRODUCT, 'Productivite', '');
+          Dummy := NewItem(V, IC_FOLDER, OB_PRODUCT, 'Productivit'#130, '');
         Dummy := NewItem(V, IC_FOLDER, OB_GAMES, 'Jeux', '');
-        Dummy := NewItem(V, IC_FOLDER, OB_MMFOLDER, 'Multimedia', '');
+        Dummy := NewItem(V, IC_FOLDER, OB_MMFOLDER, 'Multim'#130'dia', '');
         If FileExists('C:\ASTROMAN.EXE') Or FileExists('C:\REVES.EXE') Or
            FileExists('C:\VOITURE.EXE') Or FileExists('C:\FLIGHT.EXE') Then
           Dummy := NewItem(V, IC_FOLDER, OB_LEISURE, 'Loisirs', '');
@@ -10387,18 +10382,18 @@ Begin
     VK_TEMPL :
       Begin
         Dummy := NewItem(V, IC_FOLDER, OB_TPLDIR, 'Dossier', '');
-        Dummy := NewItem(V, IC_FILE, OB_TPLDATA, 'Fichier de donnees', '');
+        Dummy := NewItem(V, IC_FILE, OB_TPLDATA, 'Fichier de donn'#130'es', '');
         Dummy := NewItem(V, IC_BATCH, OB_TPLCMD, 'Fichier de commandes', '');
       End;
     VK_SYS :
       Begin
         Dummy := NewItem(V, IC_CMD, OB_CMD, 'Invite de commandes OS/2', '');
         Dummy := NewItem(V, IC_DRIVES, OB_DRIVES, 'Lecteurs', '');
-        Dummy := NewItem(V, IC_WINLIST, OB_WINLIST, 'Liste des fenetres', '');
-        Dummy := NewItem(V, IC_SETUP, OB_SETUP, 'Configuration du systeme', '');
-        Dummy := NewItem(V, IC_INFO, OB_INFO, 'Informations systeme', '');
+        Dummy := NewItem(V, IC_WINLIST, OB_WINLIST, 'Liste des fen'#136'tres', '');
+        Dummy := NewItem(V, IC_SETUP, OB_SETUP, 'Configuration du syst'#138'me', '');
+        Dummy := NewItem(V, IC_INFO, OB_INFO, 'Informations syst'#138'me', '');
         If TaskMgrPath <> '' Then
-          Dummy := NewItem(V, IC_TASKMGR, OB_GAME, 'Gestionnaire des taches', TaskMgrPath);
+          Dummy := NewItem(V, IC_TASKMGR, OB_GAME, 'Gestionnaire des t'#131'ches', TaskMgrPath);
         If BrowserPath <> '' Then
           Dummy := NewItem(V, IC_WEB, OB_GAME, 'Navigateur Web', BrowserPath);
         If FileExists('C:\VIRTUAL.EXE') Then
@@ -10434,10 +10429,10 @@ Begin
         { TRACEFMT : evenements du tampon de tracage (TRACE=, TRACEBUF=),
           du plus recent au plus ancien }
         If FileExists('C:\TRACEFMT.EXE') Then
-          Dummy := NewItem(V, IC_TRACEFMT, OB_GAME, 'Tampon de tracage', 'C:\TRACEFMT.EXE');
+          Dummy := NewItem(V, IC_TRACEFMT, OB_GAME, 'Tampon de tra'#135'age', 'C:\TRACEFMT.EXE');
         { VIEW : livres en ligne .INF (Reference des commandes CMDREF.INF) }
         If FileExists('C:\VIEW.EXE') Then
-          Dummy := NewItem(V, IC_VIEW, OB_GAME, 'Reference des commandes', 'C:\VIEW.EXE');
+          Dummy := NewItem(V, IC_VIEW, OB_GAME, 'R'#130'f'#130'rence des commandes', 'C:\VIEW.EXE');
         { Grep pour OS2Zero : recherche de texte (ou d'expressions
           regulieres) dans les fichiers d'un dossier, remplacement }
         If FileExists('C:\ZGREP.EXE') Then
@@ -10445,17 +10440,17 @@ Begin
         { Editeur Hex : un fichier en hexadecimal et en texte, recherche
           de texte ou d'octets, modification en mode edition }
         If FileExists('C:\HEXEDIT.EXE') Then
-          Dummy := NewItem(V, IC_HEXEDIT, OB_GAME, 'Editeur Hex', 'C:\HEXEDIT.EXE');
+          Dummy := NewItem(V, IC_HEXEDIT, OB_GAME, #144'diteur Hex', 'C:\HEXEDIT.EXE');
         { Archive compresse : gestionnaire d'archives (ZIP, ARJ, LZH, ARC,
           ZOO, GZIP, TAR, BZIP2, XZ...) : parcourir, ajouter, extraire,
           tester, copier, deplacer, supprimer }
         If FileExists('C:\ARCHIVE.EXE') Then
           Dummy := NewItem(V, IC_ARCHIVE, OB_GAME, 'Archive compress'#130, 'C:\ARCHIVE.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
-        Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arret', '');
-        Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fenetre OS/2', '');
-        Dummy := NewItem(V, IC_CMD, OB_DOSWIN, 'Fenetre DOS', '');
-        Dummy := NewItem(V, IC_CMD, OB_DOSFS, 'DOS plein ecran', '');
+        Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arr'#136't', '');
+        Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fen'#136'tre OS/2', '');
+        Dummy := NewItem(V, IC_CMD, OB_DOSWIN, 'Fen'#136'tre DOS', '');
+        Dummy := NewItem(V, IC_CMD, OB_DOSFS, 'DOS plein '#130'cran', '');
         { Bash (BASH.PAS) : interpreteur bash plein ecran ou dans une
           fenetre de PM (PMVIOP.DLL) }
         If FileExists('C:\BASH.EXE') Then
@@ -10471,7 +10466,7 @@ Begin
           NOTATOR.PAS d'OFFICE-0 ; ses exemples .SON et .MID sont dans le
           repertoire racine), puis les sons du systeme }
         If FileExists('C:\DIGAUDIO.EXE') Then
-          Dummy := NewItem(V, IC_AUDIO, OB_GAME, 'Audio numerique', 'C:\DIGAUDIO.EXE');
+          Dummy := NewItem(V, IC_AUDIO, OB_GAME, 'Audio num'#130'rique', 'C:\DIGAUDIO.EXE');
         If FileExists('C:\MP3PLAY.EXE') Then
           Dummy := NewItem(V, IC_MP3PLAY, OB_GAME, 'Lecteur MP3', 'C:\MP3PLAY.EXE');
         If FileExists('C:\NOTATOR.EXE') Then
@@ -10509,7 +10504,7 @@ Begin
         { jeux installes (composant Jeux du programme d'installation) }
         If FileExists('C:\MAHJONGG.EXE') Then
           Dummy := NewItem(V, IC_TILES, OB_GAME, 'Mahjongg Solitaire', 'C:\MAHJONGG.EXE');
-        If FileExists('C:\ECHECS.EXE') Then Dummy := NewItem(V, IC_CHESS, OB_GAME, 'Echecs', 'C:\ECHECS.EXE');
+        If FileExists('C:\ECHECS.EXE') Then Dummy := NewItem(V, IC_CHESS, OB_GAME, #144'checs', 'C:\ECHECS.EXE');
         If FileExists('C:\KLONDIKE.EXE') Then
           Dummy := NewItem(V, IC_CARDS, OB_GAME, 'Solitaire - Klondike', 'C:\KLONDIKE.EXE');
         If FileExists('C:\SUDOKU.EXE') Then Dummy := NewItem(V, IC_SUDOKU, OB_GAME, 'Sudoku', 'C:\SUDOKU.EXE');
@@ -10526,7 +10521,7 @@ Begin
         If FileExists('C:\SOKOBAN.EXE') Then Dummy := NewItem(V, IC_SOKOBAN, OB_GAME, 'Soko-Ban', 'C:\SOKOBAN.EXE');
         If FileExists('C:\BACCARAT.EXE') Then Dummy := NewItem(V, IC_BACCARAT, OB_GAME, 'Baccarat', 'C:\BACCARAT.EXE');
         If FileExists('C:\HANOIS.EXE') Then
-          Dummy := NewItem(V, IC_HANOIS, OB_GAME, 'Tours de Hanoi', 'C:\HANOIS.EXE');
+          Dummy := NewItem(V, IC_HANOIS, OB_GAME, 'Tours de Hano'#139, 'C:\HANOIS.EXE');
         If FileExists('C:\BABY.EXE') Then Dummy := NewItem(V, IC_BABY, OB_GAME, 'Baby', 'C:\BABY.EXE');
         If FileExists('C:\421.EXE') Then Dummy := NewItem(V, IC_421, OB_GAME, '421', 'C:\421.EXE');
         If FileExists('C:\CENTIPED.EXE') Then
@@ -10750,7 +10745,7 @@ Begin
         If FileExists('C:\SSHCLI.EXE') Then
           Dummy := NewItem(V, IC_SSHCLI, OB_GAME, 'Client SSH', 'C:\SSHCLI.EXE');
         If FileExists('C:\MSTSC.EXE') Then
-          Dummy := NewItem(V, IC_MSTSC, OB_GAME, 'Connexion Bureau a distance', 'C:\MSTSC.EXE');
+          Dummy := NewItem(V, IC_MSTSC, OB_GAME, 'Connexion Bureau '#133' distance', 'C:\MSTSC.EXE');
         If FileExists('C:\GITCLI.EXE') Then
           Dummy := NewItem(V, IC_GITCLI, OB_GAME, 'Client GitHub', 'C:\GITCLI.EXE');
         If FileExists('C:\SVNCLI.EXE') Then
@@ -10794,7 +10789,7 @@ Begin
         { Serveur Bureau a distance (RDP, TLS et NLA) : le bureau d'OS/2-0
           commande depuis un client RDP (APPS/RDPSRV.PAS) }
         If FileExists('C:\RDPSRV.EXE') Then
-          Dummy := NewItem(V, IC_RDPSRV, OB_GAME, 'Serveur Bureau a distance', 'C:\RDPSRV.EXE');
+          Dummy := NewItem(V, IC_RDPSRV, OB_GAME, 'Serveur Bureau '#133' distance', 'C:\RDPSRV.EXE');
         { Serveur SSH (SSH-2 chiffre, compte et mot de passe) : la ligne de
           commande CMD.EXE depuis un client SSH (APPS/SSHSRV.PAS) }
         If FileExists('C:\SSHSRV.EXE') Then
@@ -10939,13 +10934,13 @@ Begin
       End;
     VK_SETUP :
       Begin
-        Dummy := NewItem(V, IC_SCREEN, OB_SYSSET, 'Systeme', '');
+        Dummy := NewItem(V, IC_SCREEN, OB_SYSSET, 'Syst'#138'me', '');
         Dummy := NewItem(V, IC_MOUSE, OB_MOUSE, MouseTitle, '');
         Dummy := NewItem(V, IC_PALETTE, OB_COLORS, 'Couleurs du bureau', '');
         Dummy := NewItem(V, IC_LANG, OB_LANG, 'Langue', '');
         { (Pays reste le dernier objet du dossier) }
         If FileExists('C:\DEVMGR.EXE') Then
-          Dummy := NewItem(V, IC_HARDWARE, OB_GAME, 'Gestionnaire de peripheriques', 'C:\DEVMGR.EXE');
+          Dummy := NewItem(V, IC_HARDWARE, OB_GAME, 'Gestionnaire de p'#130'riph'#130'riques', 'C:\DEVMGR.EXE');
         Dummy := NewItem(V, IC_GLOBE, OB_COUNTRY, CountryTitle, '');
       End;
     VK_DRIVES :
@@ -14988,9 +14983,9 @@ Var M : LongInt;
 Begin
   M := SortMode(V);
   MenuSubBegin(198, '~Trier');
-  MenuAddC(CM_SORTNONE, '~Non trie', (M <> 1) And (M <> 2));
+  MenuAddC(CM_SORTNONE, '~Non tri'#130, (M <> 1) And (M <> 2));
   MenuAddC(CM_SORTALPHA, 'Par ordre ~alphabetique', M = 1);
-  MenuAddC(CM_SORTCAT, 'Par ~categorie', M = 2);
+  MenuAddC(CM_SORTCAT, 'Par ~cat'#130'gorie', M = 2);
   MenuSubEnd;
 End;
 
@@ -15119,12 +15114,12 @@ Begin
     If One And (Ob = OB_DIR) And (It(K)^.Path <> '') Then
       MenuAddX(CM_PASTE, 'C~oller' + Chr(9) + 'Ctrl+V', Not ClipAvail);
     MenuAdd(0, '');
-    If (Ob >= OB_TPLDIR) And (Ob <= OB_TPLCMD) Then MenuAdd(CM_CREATE, 'Creer un ~autre')
-    Else MenuAdd(CM_SHADOW, 'Creer un ~raccourci');
+    If (Ob >= OB_TPLDIR) And (Ob <= OB_TPLCMD) Then MenuAdd(CM_CREATE, 'Cr'#130'er un ~autre')
+    Else MenuAdd(CM_SHADOW, 'Cr'#130'er un ~raccourci');
     MenuAddX(CM_DELETE, '~Supprimer...' + Chr(9) + 'Suppr', Not AllDel);
     MenuAddX(CM_RENAME, 'Re~nommer...' + Chr(9) + 'F2', Not (One And Deletable(K)));
     MenuAdd(0, '');
-    MenuAdd(CM_PROPS, '~Proprietes');
+    MenuAdd(CM_PROPS, '~Propri'#130't'#130's');
   End
   Else If Vw(V)^.Kind = VK_DESK Then
   Begin
@@ -15132,21 +15127,21 @@ Begin
     MenuAdd(0, '');
     MenuAddX(CM_PASTE, 'C~oller' + Chr(9) + 'Ctrl+V', Not ClipAvail);
     MenuAddX(CM_PASTESH, 'Coller le ra~ccourci', Not ClipAvail);
-    MenuAdd(CM_SELALL, 'Selectionner ~tout' + Chr(9) + 'Ctrl+A');
+    MenuAdd(CM_SELALL, 'S'#130'lectionner ~tout' + Chr(9) + 'Ctrl+A');
     MenuAdd(0, '');
     MenuAdd(CM_REFRESH, '~Actualiser' + Chr(9) + 'F5');
-    MenuAdd(CM_ARRANGE, '~Reorganiser');
+    MenuAdd(CM_ARRANGE, '~R'#130'organiser');
     MenuSort(V);
     MenuAdd(0, '');
-    MenuAdd(CM_WINLIST, '~Liste des fenetres');
-    If TaskMgrPath <> '' Then MenuAdd(CM_TASKMGR, '~Gestionnaire des taches');
+    MenuAdd(CM_WINLIST, '~Liste des fen'#136'tres');
+    If TaskMgrPath <> '' Then MenuAdd(CM_TASKMGR, '~Gestionnaire des t'#131'ches');
     If ExplorerPath <> '' Then MenuAdd(CM_EXPLORER, '~Explorateur OS2-Zero');
     If BrowserPath <> '' Then MenuAdd(CM_BROWSER, '~Navigateur Web');
-    MenuAdd(CM_INFO, '~Informations systeme');
-    MenuAdd(CM_SETTINGS, '~Parametres du systeme...');
+    MenuAdd(CM_INFO, '~Informations syst'#138'me');
+    MenuAdd(CM_SETTINGS, '~Param'#138'tres du syst'#138'me...');
     MenuAdd(CM_HELP, 'Ai~de');
     MenuAdd(0, '');
-    MenuAdd(CM_SHUTDOWN, 'A~rret...');
+    MenuAdd(CM_SHUTDOWN, 'A~rr'#136't...');
   End
   Else
   Begin
@@ -15157,8 +15152,8 @@ Begin
       MenuAddX(CM_PASTE, 'C~oller' + Chr(9) + 'Ctrl+V', Not ClipAvail);
       MenuAddX(CM_PASTESH, 'Coller le ra~ccourci', Not ClipAvail);
     End;
-    MenuAdd(CM_SELALL, 'Selectionner ~tout' + Chr(9) + 'Ctrl+A');
-    MenuAdd(CM_SELINV, '~Inverser la selection');
+    MenuAdd(CM_SELALL, 'S'#130'lectionner ~tout' + Chr(9) + 'Ctrl+A');
+    MenuAdd(CM_SELINV, '~Inverser la s'#130'lection');
     MenuSort(V);
     MenuAdd(0, '');
     MenuAdd(CM_REFRESH, '~Actualiser' + Chr(9) + 'F5');
@@ -15167,7 +15162,7 @@ Begin
       MenuAdd(CM_PARENT, '~Dossier parent');
       If ExplorerPath <> '' Then MenuAdd(CM_EXPLHERE, 'Ouvrir dans l''~Explorateur');
       MenuAdd(CM_CMDHERE, '~Invite de commandes ici');
-      MenuAdd(CM_PROPS, '~Proprietes');
+      MenuAdd(CM_PROPS, '~Propri'#130't'#130's');
     End;
     MenuAdd(0, '');
     MenuAdd(CM_CLOSE, '~Fermer');
@@ -15290,7 +15285,7 @@ Begin
   V := NewView(Kind, Path, Title);
   If V < 0 Then
   Begin
-    ShowMsg('Trop de fenetres ouvertes. Fermez-en une.', 'Bureau', MB_OK Or MB_WARNING);
+    ShowMsg('Trop de fen'#136'tres ouvertes. Fermez-en une.', 'Bureau', MB_OK Or MB_WARNING);
     Exit;
   End;
   N := NViews Mod 6;
@@ -15390,7 +15385,7 @@ Begin
     If (WlNS < 32) And (KSes(7, K, LongInt(@Info)) = 1) Then
       If (Info[3] > 0) And (Info[2] = 0) And (K <> KSes(10, 0, 0)) Then
       Begin
-        PutZ(LongInt(@B), GetZ(LongInt(@Info) + 16) + ' (plein ecran)');
+        PutZ(LongInt(@B), GetZ(LongInt(@Info) + 16) + ' (plein '#130'cran)');
         Dummy := WinSendMsg(Vw(V)^.List, LM_INSERTITEM, -1, LongInt(@B));
         WlSess[WlNS] := K;
         Inc(WlNS);
@@ -15404,7 +15399,7 @@ Begin
   V := FindView(VK_LIST, '');
   If V < 0 Then
   Begin
-    V := NewView(VK_LIST, '', 'Liste des fenetres');
+    V := NewView(VK_LIST, '', 'Liste des fen'#136'tres');
     If V < 0 Then Exit;
     If Not OpenFrame(V, 'WPList', FCF_TITLEBAR Or FCF_SYSMENU, (ScrW - 320) Div 2, (ScrH - 240) Div 2, 320, 240) Then
       Exit;
@@ -15487,7 +15482,7 @@ End;
 Procedure WaitKey(Code : LongInt);
 Var Ki : Array[0..15] Of Byte; S : String; At : Byte;
 Begin
-  S := ' Programme termine (code ' + IStr(Code) + '). Appuyez sur une touche pour revenir au bureau. ';
+  S := ' Programme termin'#130' (code ' + IStr(Code) + '). Appuyez sur une touche pour revenir au bureau. ';
   At := $70;
   Dummy := VioWrtCharStrAtt(Z(S), Length(S), 24, 0, LongInt(@At), 0);
   Dummy := KbdCharIn(LongInt(@Ki), 0, 0);
@@ -15718,7 +15713,7 @@ End;
 
 Procedure RunWindow(Dir : String);
 Begin
-  RunWindowOf(Comspec, 'Fenetre OS/2', Dir);
+  RunWindowOf(Comspec, 'Fen'#136'tre OS/2', Dir);
 End;
 
 { ==================================================================== }
@@ -15730,15 +15725,15 @@ Var Q : Array[0..31] Of LongInt; T : String;
 Begin
   Q[0] := 0;
   Dummy := DosQuerySysInfo(1, 26, LongInt(@Q), 104);
-  T := 'OS/2-0, clone d''OS/2 (version ' + IStr(Q[10]) + '.' + IStr(Q[11]) + '). Memoire : ' +
-       IStr(Q[16] Div 1024) + ' Ko. Depuis le demarrage : ' + IStr(Q[13] Div 1000) + ' s. Bureau : PMSHELL.EXE.';
-  ShowMsg(T, 'Informations systeme', MB_OK Or MB_INFORMATION);
+  T := 'OS/2-0, clone d''OS/2 (version ' + IStr(Q[10]) + '.' + IStr(Q[11]) + '). M'#130'moire : ' +
+       IStr(Q[16] Div 1024) + ' Ko. Depuis le d'#130'marrage : ' + IStr(Q[13] Div 1000) + ' s. Bureau : PMSHELL.EXE.';
+  ShowMsg(T, 'Informations syst'#138'me', MB_OK Or MB_INFORMATION);
 End;
 
 Procedure Help;
 Begin
-  ShowMsg('Souris : clic pour choisir, double clic pour ouvrir, bouton 2 pour le menu. Clavier : fleches, Entree, ' +
-      'Maj+F10 (menu), Ctrl+Echap (fenetres), F5, Suppr, Retour arriere, Alt+F4.', 'Aide du bureau',
+  ShowMsg('Souris : clic pour choisir, double clic pour ouvrir, bouton 2 pour le menu. Clavier : fl'#138'ches, Entr'#130'e, ' +
+      'Maj+F10 (menu), Ctrl+'#144'chap (fen'#136'tres), F5, Suppr, Retour arri'#138're, Alt+F4.', 'Aide du bureau',
       MB_OK Or MB_INFORMATION);
 End;
 
@@ -15746,8 +15741,8 @@ Procedure Shutdown;
 Var Ki : Array[0..15] Of Byte; S : String; At : Byte; K : LongInt;
 Begin
   If CfgConf[2] <> 0 Then
-    If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z('L''arret du systeme ferme toutes les fenetres. Voulez-vous ' +
-                     'arreter le systeme ?'), Z2('Arret'), 0, MB_OKCANCEL Or MB_QUERY Or MB_MOVEABLE) <> MBID_OK Then Exit;
+    If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z('L''arr'#136't du syst'#138'me ferme toutes les fen'#136'tres. Voulez-vous ' +
+                     'arr'#136'ter le syst'#138'me ?'), Z2('Arr'#136't'), 0, MB_OKCANCEL Or MB_QUERY Or MB_MOVEABLE) <> MBID_OK Then Exit;
   For K := 0 To ViewCap - 1 Do
     If (Vw(K)^.Use <> 0) And (Vw(K)^.Kind <> VK_DESK) Then CloseView(K);
   Dummy := DosShutdown(0);
@@ -15756,11 +15751,11 @@ Begin
   At := $1F;
   Ki[0] := 32; Ki[1] := $1F;
   Dummy := VioScrollUp(0, 0, 24, 79, 25, LongInt(@Ki), 0);
-  S := 'L''arret est termine.';
+  S := 'L''arr'#136't est termin'#130'.';
   Dummy := VioWrtCharStrAtt(Z(S), Length(S), 10, (80 - Length(S)) Div 2, LongInt(@At), 0);
   S := 'Vous pouvez maintenant mettre l''ordinateur hors tension,';
   Dummy := VioWrtCharStrAtt(Z(S), Length(S), 12, (80 - Length(S)) Div 2, LongInt(@At), 0);
-  S := 'ou appuyer sur Ctrl+Alt+Suppr pour redemarrer.';
+  S := 'ou appuyer sur Ctrl+Alt+Suppr pour red'#130'marrer.';
   Dummy := VioWrtCharStrAtt(Z(S), Length(S), 13, (80 - Length(S)) Div 2, LongInt(@At), 0);
   Dummy := VioSetCurPos(24, 79, 0);
   { mise hors tension (ACPI, etat S5 : VirtualBox, VMware, QEMU et les PC
@@ -16038,19 +16033,19 @@ Begin
     OB_DIR : T := T + ' : dossier ' + It(K)^.Path + '.';
     OB_EXE : T := T + ' : programme ' + It(K)^.Path + ' (' + IStr(It(K)^.Size) + ' octets).';
     OB_BATCH : T := T + ' : fichier de commandes ' + It(K)^.Path + ' (' + IStr(It(K)^.Size) + ' octets).';
-    OB_DATA : T := T + ' : fichier de donnees ' + It(K)^.Path + ' (' + IStr(It(K)^.Size) + ' octets).';
+    OB_DATA : T := T + ' : fichier de donn'#130'es ' + It(K)^.Path + ' (' + IStr(It(K)^.Size) + ' octets).';
     OB_HTML : T := T + ' : page HTML ' + It(K)^.Path + ' (' + IStr(It(K)^.Size) + ' octets), ouverte par le Navigateur Web.';
     OB_TEXT : T := T + ' : texte ' + It(K)^.Path + ' (' + IStr(It(K)^.Size) + ' octets), ouvert par le Bloc-notes.';
-    OB_CMD : T := T + ' : ' + Comspec + ' (plein ecran).';
-    OB_CMDWIN : T := T + ' : ' + Comspec + ' dans une fenetre de PM (PMVIOP.DLL).';
-    OB_DOSFS : T := T + ' : session DOS plein ecran (machine virtuelle 8086, COMMAND.COM integre).';
-    OB_DOSWIN : T := T + ' : session DOS dans une fenetre de PM (machine virtuelle 8086 ; plein ecran pour les modes graphiques).';
+    OB_CMD : T := T + ' : ' + Comspec + ' (plein '#130'cran).';
+    OB_CMDWIN : T := T + ' : ' + Comspec + ' dans une fen'#136'tre de PM (PMVIOP.DLL).';
+    OB_DOSFS : T := T + ' : session DOS plein '#130'cran (machine virtuelle 8086, COMMAND.COM int'#130'gr'#130').';
+    OB_DOSWIN : T := T + ' : session DOS dans une fen'#136'tre de PM (machine virtuelle 8086 ; plein '#130'cran pour les modes graphiques).';
     OB_BASHFS : T := T + ' : interpr'#130'teur bash C:\BASH.EXE (plein '#130'cran).';
     OB_BASHWIN : T := T + ' : interpr'#130'teur bash C:\BASH.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
   Else
-    T := T + ' : objet du systeme.';
+    T := T + ' : objet du syst'#138'me.';
   End;
-  ShowMsg(T, 'Proprietes', MB_OK Or MB_INFORMATION);
+  ShowMsg(T, 'Propri'#130't'#130's', MB_OK Or MB_INFORMATION);
 End;
 
 Function DirOf(S : String) : String;
@@ -16126,7 +16121,7 @@ Begin
     Else If Vw(TV)^.Kind = VK_DIR Then Dest := Vw(TV)^.Path
     Else
     Begin
-      ShowMsg('Impossible de deposer un objet ici.', 'Bureau', MB_OK Or MB_WARNING);
+      ShowMsg('Impossible de d'#130'poser un objet ici.', 'Bureau', MB_OK Or MB_WARNING);
       Exit;
     End;
   End;
@@ -16135,7 +16130,7 @@ Begin
   If (It(S)^.Obj >= OB_TPLDIR) And (It(S)^.Obj <= OB_TPLCMD) Then
   Begin
     If CreateFromTemplate(It(S)^.Obj, Dest) Then RefreshDir(Dest)
-    Else ShowMsg('Impossible de creer l''objet dans ' + Dest + '.', 'Modeles', MB_OK Or MB_ERROR);
+    Else ShowMsg('Impossible de cr'#130'er l''objet dans ' + Dest + '.', 'Mod'#138'les', MB_OK Or MB_ERROR);
     Exit;
   End;
   { objet du systeme, raccourci, ou Ctrl+Maj : raccourci }
@@ -16158,7 +16153,7 @@ Begin
   If Src[Length(Src)] = '\' Then Src := Copy(Src, 1, Length(Src) - 1);
   If Length(Src) <= 2 Then
   Begin
-    ShowMsg('Une unite ne peut etre ni deplacee ni copiee ; Ctrl+Maj cree un raccourci.', 'Bureau',
+    ShowMsg('Une unit'#130' ne peut '#136'tre ni d'#130'plac'#130'e ni copi'#130'e ; Ctrl+Maj cr'#130'e un raccourci.', 'Bureau',
             MB_OK Or MB_WARNING);
     Exit;
   End;
@@ -16168,7 +16163,7 @@ Begin
   If UpStr(SrcDir) = UpStr(Dest) Then Exit;
   If (Length(UpStr(Dest)) > Length(UpStr(Src))) And (Copy(UpStr(Dest), 1, Length(Src) + 1) = UpStr(Src) + '\') Then
   Begin
-    ShowMsg('Un dossier ne peut pas etre depose dans lui-meme.', 'Bureau', MB_OK Or MB_WARNING);
+    ShowMsg('Un dossier ne peut pas '#136'tre d'#130'pos'#130' dans lui-m'#136'me.', 'Bureau', MB_OK Or MB_WARNING);
     Exit;
   End;
   { un objet du meme nom existe deja : numero ajoute (ou avertissement) }
@@ -16187,7 +16182,7 @@ Begin
   Begin
     If Copy2 Then ShowMsg('Copie impossible de ' + Src + ' vers ' + Dest + ' (erreur ' + IStr(R) + ').', 'Bureau',
                           MB_OK Or MB_ERROR)
-    Else ShowMsg('Deplacement impossible de ' + Src + ' vers ' + Dest + ' (erreur ' + IStr(R) + ').', 'Bureau',
+    Else ShowMsg('D'#130'placement impossible de ' + Src + ' vers ' + Dest + ' (erreur ' + IStr(R) + ').', 'Bureau',
                  MB_OK Or MB_ERROR);
     Exit;
   End;
@@ -16259,7 +16254,7 @@ Begin
         { session DOS dans une fenetre de PM (PMVIOP.DLL) : COMMAND.COM de
           la machine virtuelle ; un mode graphique passe en plein ecran }
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
-        RunWindowOf('C:\COMMAND.COM', 'Fenetre DOS', P);
+        RunWindowOf('C:\COMMAND.COM', 'Fen'#136'tre DOS', P);
       End;
     OB_BASHFS :
       Begin
@@ -16291,8 +16286,8 @@ Begin
       Else RunProgram(It(K)^.Path, '', DirOf(It(K)^.Path), True);
     OB_BATCH : RunProgram(Comspec, '/C ' + It(K)^.Path, DirOf(It(K)^.Path), True);
     OB_DATA : OpenViewer(It(K)^.Path);
-    OB_TEMPLATES : OpenFolder(VK_TEMPL, '', 'Modeles');
-    OB_SETUP : OpenFolder(VK_SETUP, '', 'Configuration du systeme');
+    OB_TEMPLATES : OpenFolder(VK_TEMPL, '', 'Mod'#138'les');
+    OB_SETUP : OpenFolder(VK_SETUP, '', 'Configuration du syst'#138'me');
     OB_SYSSET : OpenNotebook(0);
     OB_MOUSE : OpenNb(1, 0);
     OB_COLORS : OpenNotebook(6);
@@ -16300,7 +16295,7 @@ Begin
     OB_COUNTRY : OpenNb(2, 0);
     OB_GAMES : OpenFolder(VK_GAMES, '', 'Jeux');
     OB_DEVKIT : OpenFolder(VK_DEVKIT, '', 'Developer Kit');
-    OB_PRODUCT : OpenFolder(VK_PRODUCT, '', 'Productivite');
+    OB_PRODUCT : OpenFolder(VK_PRODUCT, '', 'Productivit'#130);
     OB_GAME :
       { programme de PM : session de Presentation Manager ; programme en mode
         texte (VIO, ex. Python 3) : dans une fenetre OS/2 (bouclier VIO),
@@ -16312,7 +16307,7 @@ Begin
       If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
       Else RunWindowOf(It(K)^.Path, It(K)^.Name, DirOf(It(K)^.Path));
     End;
-    OB_MMFOLDER : OpenFolder(VK_MM, '', 'Multimedia');
+    OB_MMFOLDER : OpenFolder(VK_MM, '', 'Multim'#130'dia');
     OB_LEISURE : OpenFolder(VK_LEISURE, '', 'Loisirs');
     OB_SCIENCE : OpenFolder(VK_SCIENCE, '', 'Science');
     OB_NETTOOLS : OpenFolder(VK_NETTOOLS, '', 'Outils r'#130'seau');
@@ -16394,7 +16389,7 @@ Begin
   Else If It(K)^.Obj = OB_DIR Then R := RemoveTree(It(K)^.Path)
   Else R := DosDelete(Z(It(K)^.Path));
   If R <> 0 Then
-    ShowMsg('Impossible de supprimer ' + T + ' (unite en lecture seule ?).', 'Supprimer', MB_OK Or MB_ERROR)
+    ShowMsg('Impossible de supprimer ' + T + ' (unit'#130' en lecture seule ?).', 'Supprimer', MB_OK Or MB_ERROR)
   Else DoDelete := True;
 End;
 
@@ -16594,7 +16589,7 @@ Begin
     D := Dir + Nm;
     If FileExists(D) Then
     Begin
-      R := WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z('Ce dossier contient deja un objet nomme ' + Nm + '.' + Chr(10) +
+      R := WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z('Ce dossier contient d'#130'j'#133' un objet nomm'#130' ' + Nm + '.' + Chr(10) +
                          Chr(10) + 'Voulez-vous le remplacer ?'), Z2('Confirmer le remplacement'), 0,
                          MB_YESNOCANCEL Or MB_QUERY Or MB_MOVEABLE);
       If R = MBID_CANCEL Then
@@ -16625,7 +16620,7 @@ Begin
   If Cut Then
   Begin
     R := KillPath(NoSlash(S));
-    If R <> 0 Then ShowMsg('Copie faite, mais ' + S + ' n''a pas pu etre supprime (erreur ' + IStr(R) + ').', 'Coller',
+    If R <> 0 Then ShowMsg('Copie faite, mais ' + S + ' n''a pas pu '#136'tre supprim'#130' (erreur ' + IStr(R) + ').', 'Coller',
                            MB_OK Or MB_WARNING);
   End;
 End;
@@ -16852,7 +16847,7 @@ Begin
   If (Nw = '') Or (Nw = Old) Then Exit;
   If BadName(Nw) Then
   Begin
-    ShowMsg('Un nom ne peut contenir aucun des caracteres suivants : \ / : * ? " < > |', 'Renommer',
+    ShowMsg('Un nom ne peut contenir aucun des caract'#138'res suivants : \ / : * ? " < > |', 'Renommer',
             MB_OK Or MB_WARNING);
     Exit;
   End;
@@ -16863,7 +16858,7 @@ Begin
     Tg := PrfStr(ShadowApp, Cont + '|' + Old);
     If ShadowExists(Cont, Nw) Then
     Begin
-      ShowMsg('Un raccourci nomme ' + Nw + ' existe deja.', 'Renommer', MB_OK Or MB_WARNING);
+      ShowMsg('Un raccourci nomm'#130' ' + Nw + ' existe d'#130'j'#133'.', 'Renommer', MB_OK Or MB_WARNING);
       Exit;
     End;
     DelShadow(Cont, Old);
@@ -16875,7 +16870,7 @@ Begin
     Dst := DirOf(Src) + Nw;
     If FileExists(Dst) And (UpStr(Dst) <> UpStr(Src)) Then
     Begin
-      ShowMsg('Un objet nomme ' + Nw + ' existe deja dans ' + DirOf(Src) + '.', 'Renommer', MB_OK Or MB_WARNING);
+      ShowMsg('Un objet nomm'#130' ' + Nw + ' existe d'#130'j'#133' dans ' + DirOf(Src) + '.', 'Renommer', MB_OK Or MB_WARNING);
       Exit;
     End;
     R := DosMove(Z(Src), Z2(Dst));
@@ -17240,7 +17235,7 @@ Begin
   End
   Else If Verb = 'DRIVES' Then OpenFolder(VK_DRIVES, '', 'Lecteurs')
   Else If Verb = 'SYS' Then OpenFolder(VK_SYS, '', 'Syst'#138'me OS2-Zero')
-  Else If Verb = 'TEMPL' Then OpenFolder(VK_TEMPL, '', 'Modeles')
+  Else If Verb = 'TEMPL' Then OpenFolder(VK_TEMPL, '', 'Mod'#138'les')
   Else If Verb = 'CMD' Then RunProgram(Comspec, '', Arg, False)
   Else If Verb = 'RUN' Then RunProgram(Arg, '', DirOf(Arg), True)
   Else If Verb = 'BATCH' Then RunProgram(Comspec, '/C ' + Arg, DirOf(Arg), True)
@@ -17261,8 +17256,8 @@ End;
   (application PMSHELL ; resolution : PM_Display, RESOLUTION). }
 
 Const
-  NbTabName : Array[0..NbTabs - 1] Of String[16] = ('Ecran', 'Confirmations', 'Titre', 'Fenetre', 'Entree', 'Logo',
-                                                     'General', 'Langue');
+  NbTabName : Array[0..NbTabs - 1] Of String[16] = (#144'cran', 'Confirmations', 'Titre', 'Fen'#136'tre', 'Entr'#130'e', 'Logo',
+                                                     'G'#130'n'#130'ral', 'Langue');
   { langue des programmes et du bureau : SET LANGUAGE= de CONFIG.SYS
     (convention de MSDOS-0, Pasdows95...) ; aussi reconnus : ES, DE, SQ,
     PRT, SWE, DNK, JPN, JA, ZH, CHN, ZHO, KO, KOR, RUS, ARA, ROU, RUM ;
@@ -17276,8 +17271,8 @@ Const
                                                    'Dansk (DK)', 'Nihongo (JP)', 'Zhongwen (CN)',
                                                    'Hangugeo (KR)', 'Russkiy (RU)', 'Arabiya (AR)',
                                                    'Romana (RO)');
-  ClrName : Array[0..15] Of String[16] = ('Cyan fonce', 'Bleu fonce', 'Vert fonce', 'Rouge fonce', 'Magenta fonce',
-                                          'Brun', 'Gris clair', 'Gris fonce', 'Bleu', 'Vert', 'Cyan', 'Rouge', 'Magenta',
+  ClrName : Array[0..15] Of String[16] = ('Cyan fonc'#130, 'Bleu fonc'#130, 'Vert fonc'#130, 'Rouge fonc'#130, 'Magenta fonc'#130,
+                                          'Brun', 'Gris clair', 'Gris fonc'#130, 'Bleu', 'Vert', 'Cyan', 'Rouge', 'Magenta',
                                           'Jaune', 'Blanc', 'Noir');
   ClrRgbTab : Array[0..15] Of LongInt = ($008080, $000080, $008000, $800000, $800080, $808000, $C0C0C0, $808080,
                                          $0000FF, $00FF00, $00FFFF, $FF0000, $FF00FF, $FFFF00, $FFFFFF, $000000);
@@ -17286,17 +17281,17 @@ Const
     (mickeys par 8 pels : petit = rapide) }
   DblSlide : Array[0..8] Of LongInt = (1000, 850, 700, 600, 500, 420, 350, 280, 200);
   SpeedCs : Array[0..8] Of LongInt = (16, 12, 10, 8, 6, 5, 4, 3, 2);
-  CtyTabName : Array[0..4] Of String[16] = ('Pays', 'Heure', 'Date', 'Nombres', 'General');
+  CtyTabName : Array[0..4] Of String[16] = ('Pays', 'Heure', 'Date', 'Nombres', 'G'#130'n'#130'ral');
   { pays proposes (code de pays d'OS/2) }
   NCty = 20;
   CtyCodes : Array[0..NCty - 1] Of LongInt = (1, 2, 3, 31, 32, 33, 34, 39, 41, 44, 45, 46, 47, 49, 55, 61, 81, 351,
                                               355, 358);
-  CtyNames : Array[0..NCty - 1] Of String[20] = ('Etats-Unis', 'Canada', 'Amerique latine', 'Pays-Bas', 'Belgique',
+  CtyNames : Array[0..NCty - 1] Of String[20] = (#144'tats-Unis', 'Canada', 'Am'#130'rique latine', 'Pays-Bas', 'Belgique',
                                                  'France', 'Espagne', 'Italie', 'Suisse', 'Royaume-Uni', 'Danemark',
-                                                 'Suede', 'Norvege', 'Allemagne', 'Bresil', 'Australie', 'Japon',
+                                                 'Su'#138'de', 'Norv'#138'ge', 'Allemagne', 'Br'#130'sil', 'Australie', 'Japon',
                                                  'Portugal', 'Albanie', 'Finlande');
-  MouTabName : Array[0..5] Of String[16] = ('Minutage', 'Configuration', 'Affectations', 'Pointeurs', 'Comete',
-                                            'General');
+  MouTabName : Array[0..5] Of String[16] = ('Minutage', 'Configuration', 'Affectations', 'Pointeurs', 'Com'#138'te',
+                                            'G'#130'n'#130'ral');
   { fleche du pointeur (apercu) }
   PvB : Array[0..15] Of LongInt = ($8000, $C000, $A000, $9000, $8800, $8400, $8200, $8100,
                                    $8080, $83C0, $9200, $A900, $C900, $8480, $0480, $0300);
@@ -17444,14 +17439,14 @@ Begin
   If (M[0] = W) And (M[1] = H) And (M[2] = B) Then Exit;
   If WinSetScreenMode(W, H, B) = 0 Then
   Begin
-    ShowMsg('La carte video ne peut pas afficher ' + IStr(W) + ' x ' + IStr(H) + ' x ' + ColorsOf(B) + ' couleurs.',
-            'Ecran', MB_OK Or MB_ERROR);
+    ShowMsg('La carte vid'#130'o ne peut pas afficher ' + IStr(W) + ' x ' + IStr(H) + ' x ' + ColorsOf(B) + ' couleurs.',
+            #144'cran', MB_OK Or MB_ERROR);
     ScreenResized;
     Exit;
   End;
   ScreenResized;
-  If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z('Nouvelle resolution : ' + IStr(W) + ' x ' + IStr(H) + ' x ' +
-                   ColorsOf(B) + ' couleurs. La conserver ?'), Z2('Ecran'), 0,
+  If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z('Nouvelle r'#130'solution : ' + IStr(W) + ' x ' + IStr(H) + ' x ' +
+                   ColorsOf(B) + ' couleurs. La conserver ?'), Z2(#144'cran'), 0,
                    MB_YESNO Or MB_QUERY Or MB_MOVEABLE) = MBID_YES Then
     PrfSet('PM_Display', 'RESOLUTION', IStr(W) + 'x' + IStr(H) + 'x' + IStr(B))
   Else
@@ -17908,9 +17903,9 @@ Begin
         NbComboSel(500, MaxI(0, CtyIndex(NatN[0])));
         NbText(0, 100, 200, 'Mesures');
         NbCombo(0, 120, 240, 501);
-        NbComboItem(501, 'Metrique'); NbComboItem(501, 'Anglo-saxonnes');
+        NbComboItem(501, 'M'#130'trique'); NbComboItem(501, 'Anglo-saxonnes');
         NbComboSel(501, NatN[1]);
-        NbText(0, 166, 200, 'Separateur de liste :');
+        NbText(0, 166, 200, 'S'#130'parateur de liste :');
         Dummy := NbEntry(184, 164, 40, 502, NatS[0]);
       End;
     1 :
@@ -17918,36 +17913,36 @@ Begin
         NbText(0, 0, 330, 'Format de l''heure :');
         Dummy := NbCheck(10, 22, 160, 510, '12 heures', NatN[2] = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
         Dummy := NbCheck(10, 44, 160, 511, '24 heures', NatN[2] = 1, BS_AUTORADIOBUTTON);
-        NbText(0, 84, 200, 'Avant midi (AM) :');
+        NbText(0, 84, 200, 'Avant-midi (AM) :');
         Dummy := NbEntry(184, 82, 60, 512, NatS[1]);
-        NbText(0, 112, 200, 'Apres midi (PM) :');
+        NbText(0, 112, 200, 'Apr'#138's-midi (PM) :');
         Dummy := NbEntry(184, 110, 60, 513, NatS[2]);
-        NbText(0, 140, 200, 'Separateur :');
+        NbText(0, 140, 200, 'S'#130'parateur :');
         Dummy := NbEntry(184, 138, 40, 514, NatS[3]);
       End;
     2 :
       Begin
         NbText(0, 0, 330, 'Ordre de la date :');
         NbCombo(0, 20, 270, 520);
-        NbComboItem(520, 'Mois, jour, annee (MM/JJ/AAAA)');
-        NbComboItem(520, 'Jour, mois, annee (JJ/MM/AAAA)');
-        NbComboItem(520, 'Annee, mois, jour (AAAA/MM/JJ)');
+        NbComboItem(520, 'Mois, jour, ann'#130'e (MM/JJ/AAAA)');
+        NbComboItem(520, 'Jour, mois, ann'#130'e (JJ/MM/AAAA)');
+        NbComboItem(520, 'Ann'#130'e, mois, jour (AAAA/MM/JJ)');
         NbComboSel(520, NatN[3]);
-        NbText(0, 70, 200, 'Separateur :');
+        NbText(0, 70, 200, 'S'#130'parateur :');
         Dummy := NbEntry(184, 68, 40, 521, NatS[4]);
       End;
     3 :
       Begin
-        NbText(0, 2, 200, 'Separateur des milliers :');
+        NbText(0, 2, 200, 'S'#130'parateur des milliers :');
         Dummy := NbEntry(214, 0, 40, 530, NatS[5]);
-        NbText(0, 30, 200, 'Separateur decimal :');
+        NbText(0, 30, 200, 'S'#130'parateur d'#130'cimal :');
         Dummy := NbEntry(214, 28, 40, 531, NatS[6]);
-        NbText(0, 58, 200, 'Decimales :');
+        NbText(0, 58, 200, 'D'#130'cimales :');
         NbCombo(214, 56, 60, 532);
         For K := 0 To 3 Do NbComboItem(532, IStr(K));
         NbComboSel(532, MinI(3, NatN[4]));
-        Dummy := NbCheck(0, 84, 300, 533, 'Zero avant la virgule (0,5)', NatN[5] <> 0, BS_AUTOCHECKBOX);
-        NbText(0, 114, 200, 'Symbole monetaire :');
+        Dummy := NbCheck(0, 84, 300, 533, 'Z'#130'ro avant la virgule (0,5)', NatN[5] <> 0, BS_AUTOCHECKBOX);
+        NbText(0, 114, 200, 'Symbole mon'#130'taire :');
         Dummy := NbEntry(214, 112, 60, 534, NatS[7]);
         NbText(0, 142, 200, 'Position du symbole :');
         NbCombo(214, 140, 100, 535);
@@ -17965,7 +17960,7 @@ Begin
   If NbTab < 4 Then
   Begin
     Dummy := NbButton(0, 262, 80, 590, 'Annuler');
-    Dummy := NbButton(86, 262, 90, 591, 'Par defaut');
+    Dummy := NbButton(86, 262, 90, 591, 'Par d'#130'faut');
     Dummy := NbButton(182, 262, 70, 592, 'Aide');
   End;
   NbBusy := 0;
@@ -18124,7 +18119,7 @@ Begin
         If TestOn <> 0 Then FBox(Hps, X1, Y1, X2, Y2, CLR_DARKCYAN, CLR_BLACK)
         Else FBox(Hps, X1, Y1, X2, Y2, CLR_PALEGRAY, CLR_BLACK);
         GBox(Hps, X1 + 2, Y1 + 2, X2 - 2, Y2 - 2, CLR_WHITE, DRO_OUTLINE);
-        If TestOn <> 0 Then GText(Hps, X1 + 11, Y1 + 28, 'Reussi', CLR_WHITE, CLR_DARKCYAN);
+        If TestOn <> 0 Then GText(Hps, X1 + 11, Y1 + 28, 'R'#130'ussi', CLR_WHITE, CLR_DARKCYAN);
       End;
     1 :
       Begin
@@ -18145,7 +18140,7 @@ Begin
       End;
     3 :
       Begin
-        GText(Hps, 40 + 220, H - 18 - 36, 'Apercu :', CLR_DARKBLUE, CLR_PALEGRAY);
+        GText(Hps, 40 + 220, H - 18 - 36, 'Aper'#135'u :', CLR_DARKBLUE, CLR_PALEGRAY);
         Rc[0] := 40 + 220; Rc[1] := H - 18 - 130; Rc[2] := 40 + 320; Rc[3] := H - 18 - 40;
         Dummy := WinFillRect(Hps, LongInt(@Rc), DeskColor);
         GBox(Hps, Rc[0], Rc[1], Rc[2], Rc[3], CLR_BLACK, DRO_OUTLINE);
@@ -18166,11 +18161,11 @@ Begin
           If DblSlide[B] >= CfgDbl Then K_Dbl := B;
         SlAdd(400, 10, 40, 180, 9, K_Dbl);
         NbText(10, 70, 60, 'Lent'); NbText(150, 70, 60, 'Rapide');
-        GbAdd(0, 140, 260, 90, 'Vitesse de deplacement');
+        GbAdd(0, 140, 260, 90, 'Vitesse de d'#130'placement');
         SlAdd(401, 10, 180, 180, 9, CfgSpeed);
         NbText(10, 210, 60, 'Lent'); NbText(150, 210, 60, 'Rapide');
         Dummy := NbButton(0, 262, 80, 470, 'Annuler');
-        Dummy := NbButton(86, 262, 90, 471, 'Par defaut');
+        Dummy := NbButton(86, 262, 90, 471, 'Par d'#130'faut');
         Dummy := NbButton(182, 262, 70, 472, 'Aide');
       End;
     1 :
@@ -18183,14 +18178,14 @@ Begin
       End;
     2 :
       Begin
-        NbText(0, 0, 330, 'Liste des fenetres :');
+        NbText(0, 0, 330, 'Liste des fen'#136'tres :');
         Dummy := NbCheck(10, 20, 320, 410, 'clic du bouton 3 (milieu)', CfgMapList = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
         Dummy := NbCheck(10, 42, 320, 411, 'double clic du bouton 1 sur le bureau', CfgMapList = 1, BS_AUTORADIOBUTTON);
         Dummy := NbCheck(10, 64, 320, 412, 'aucun', CfgMapList = 2, BS_AUTORADIOBUTTON);
         NbText(0, 96, 330, 'Menus contextuels :');
         Dummy := NbCheck(10, 116, 320, 413, 'clic du bouton 2', CfgMapMenu = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
         Dummy := NbCheck(10, 138, 320, 414, 'Maj + clic du bouton 1', CfgMapMenu <> 0, BS_AUTORADIOBUTTON);
-        NbText(0, 170, 330, 'Glisser-deposer :');
+        NbText(0, 170, 330, 'Glisser-d'#130'poser :');
         Dummy := NbCheck(10, 190, 320, 415, 'bouton 2 (et bouton 1)', CfgMapDrag = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
         Dummy := NbCheck(10, 212, 320, 416, 'bouton 1 seulement', CfgMapDrag <> 0, BS_AUTORADIOBUTTON);
       End;
@@ -18205,8 +18200,8 @@ Begin
       End;
     4 :
       Begin
-        Dummy := NbCheck(0, 0, 320, 430, 'Pointeur comete (trainee du pointeur)', CfgComet <> 0, BS_AUTOCHECKBOX);
-        GbAdd(0, 40, 260, 90, 'Longueur de la trainee');
+        Dummy := NbCheck(0, 0, 320, 430, 'Pointeur com'#138'te (tra'#140'n'#130'e du pointeur)', CfgComet <> 0, BS_AUTOCHECKBOX);
+        GbAdd(0, 40, 260, 90, 'Longueur de la tra'#140'n'#130'e');
         SlAdd(440, 10, 80, 150, 6, CfgCometLen - 1);
         NbText(10, 110, 60, 'Courte'); NbText(130, 110, 60, 'Longue');
       End;
@@ -18258,8 +18253,8 @@ Begin
         If VioQueryVbe(LongInt(@Vb)) <> 0 Then
           S := 'VESA ' + IStr((Vb[0] Shr 8) And 255) + '.' + IStr(Vb[0] And 255) + ', ' + IStr(Vb[1]) + ' Ko'
         Else S := 'VGA';
-        NbText(0, 0, 330, 'Ecran choisi : ' + S);
-        NbText(0, 24, 330, 'Resolution de l''ecran :');
+        NbText(0, 0, 330, #144'cran choisi : ' + S);
+        NbText(0, 24, 330, 'R'#130'solution de l'''#130'cran :');
         Lb := NbList(0, 44, 300, 124, 300);
         LoadModes;
         For K := 0 To NbModeN - 1 Do
@@ -18268,15 +18263,15 @@ Begin
         Dummy := WinQueryScreenMode(LongInt(@M));
         NbSelectMode(M[0], M[1], M[2]);
         NbText(0, 172, 330, 'largeur x hauteur x nombre de couleurs');
-        NbText(0, 196, 330, 'Frequence de balayage :');
+        NbText(0, 196, 330, 'Fr'#130'quence de balayage :');
         Lb := NbList(0, 216, 120, 36, 301);
         NbItem(Lb, '60');
         Dummy := WinSendMsg(Lb, LM_SELECTITEM, 0, 1);
-        NbText(130, 226, 200, 'frequence verticale en Hz');
+        NbText(130, 226, 200, 'fr'#130'quence verticale en Hz');
         Dummy := NbButton(0, 262, 80, 310, 'Appliquer');
         Dummy := NbButton(86, 262, 80, 311, 'Annuler');
-        Dummy := NbButton(172, 262, 80, 312, 'Par defaut');
-        Dummy := NbButton(258, 262, 80, 313, 'Capacites');
+        Dummy := NbButton(172, 262, 80, 312, 'Par d'#130'faut');
+        Dummy := NbButton(258, 262, 80, 313, 'Capacit'#130's');
       End;
     1 :
       Begin
@@ -18284,23 +18279,23 @@ Begin
         Dummy := NbCheck(10, 28, 320, 320, 'la suppression d''un dossier', CfgConf[0] <> 0, BS_AUTOCHECKBOX);
         Dummy := NbCheck(10, 52, 320, 321, 'la suppression d''un fichier ou d''un raccourci', CfgConf[1] <> 0,
                          BS_AUTOCHECKBOX);
-        Dummy := NbCheck(10, 76, 320, 322, 'l''arret du systeme', CfgConf[2] <> 0, BS_AUTOCHECKBOX);
+        Dummy := NbCheck(10, 76, 320, 322, 'l''arr'#136't du syst'#138'me', CfgConf[2] <> 0, BS_AUTOCHECKBOX);
       End;
     2 :
       Begin
-        NbText(0, 0, 330, 'Quand un objet du meme nom existe deja :');
-        Dummy := NbCheck(10, 28, 320, 330, 'ajouter un numero au nom', CfgTitle = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
-        Dummy := NbCheck(10, 52, 320, 331, 'avertir et ne pas creer l''objet', CfgTitle <> 0, BS_AUTORADIOBUTTON);
+        NbText(0, 0, 330, 'Quand un objet du m'#136'me nom existe d'#130'j'#133' :');
+        Dummy := NbCheck(10, 28, 320, 330, 'ajouter un num'#130'ro au nom', CfgTitle = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
+        Dummy := NbCheck(10, 52, 320, 331, 'avertir et ne pas cr'#130'er l''objet', CfgTitle <> 0, BS_AUTORADIOBUTTON);
       End;
     3 :
       Begin
-        NbText(0, 0, 330, 'Ouverture d''un objet deja ouvert :');
-        Dummy := NbCheck(10, 28, 320, 340, 'afficher la fenetre existante', CfgWin = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
-        Dummy := NbCheck(10, 52, 320, 341, 'ouvrir une nouvelle fenetre', CfgWin <> 0, BS_AUTORADIOBUTTON);
+        NbText(0, 0, 330, 'Ouverture d''un objet d'#130'j'#133' ouvert :');
+        Dummy := NbCheck(10, 28, 320, 340, 'afficher la fen'#136'tre existante', CfgWin = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
+        Dummy := NbCheck(10, 52, 320, 341, 'ouvrir une nouvelle fen'#136'tre', CfgWin <> 0, BS_AUTORADIOBUTTON);
       End;
     4 :
       Begin
-        NbText(0, 0, 330, 'Souris - delai du double clic :');
+        NbText(0, 0, 330, 'Souris - d'#130'lai du double clic :');
         Lb := NbList(10, 22, 160, 96, 350);
         Sel := 2;
         For K := 0 To 4 Do
@@ -18309,15 +18304,15 @@ Begin
           If DblTab[K] = CfgDbl Then Sel := K;
         End;
         Dummy := WinSendMsg(Lb, LM_SELECTITEM, Sel, 1);
-        Dummy := NbCheck(10, 128, 320, 351, 'boutons inverses (gaucher)', CfgSwap <> 0, BS_AUTOCHECKBOX);
+        Dummy := NbCheck(10, 128, 320, 351, 'boutons invers'#130's (gaucher)', CfgSwap <> 0, BS_AUTOCHECKBOX);
       End;
     5 :
       Begin
-        NbText(0, 0, 330, 'Logo affiche au demarrage du bureau :');
+        NbText(0, 0, 330, 'Logo affich'#130' au d'#130'marrage du bureau :');
         Dummy := NbCheck(10, 28, 320, 360, 'aucun', CfgLogo = 0, BS_AUTORADIOBUTTON Or WS_GROUP);
         Dummy := NbCheck(10, 52, 320, 361, '3 secondes', CfgLogo = 3, BS_AUTORADIOBUTTON);
         Dummy := NbCheck(10, 76, 320, 362, '5 secondes', CfgLogo = 5, BS_AUTORADIOBUTTON);
-        Dummy := NbCheck(10, 100, 320, 363, 'jusqu''a un clic', CfgLogo < 0, BS_AUTORADIOBUTTON);
+        Dummy := NbCheck(10, 100, 320, 363, 'jusqu'''#133' un clic', CfgLogo < 0, BS_AUTORADIOBUTTON);
       End;
     6 :
       Begin
@@ -18333,10 +18328,10 @@ Begin
         For K := 0 To NLang - 1 Do NbItem(Lb, LangLabel(K));
         Dummy := WinSendMsg(Lb, LM_SELECTITEM, CurLang, 1);
         Dummy := WinSetFocus(HWND_DESKTOP, Lb);
-        NbText(0, 200, 330, 'La langue est gardee dans CONFIG.SYS');
-        NbText(0, 218, 330, 'et sert aux programmes lances ensuite');
+        NbText(0, 200, 330, 'La langue est gard'#130'e dans CONFIG.SYS');
+        NbText(0, 218, 330, 'et sert aux programmes lanc'#130's ensuite');
         NbText(0, 236, 330, '(CMD.EXE et les commandes).');
-        NbText(0, 260, 330, 'Le bureau change de langue aussitot.');
+        NbText(0, 260, 330, 'Le bureau change de langue aussit'#147't.');
       End;
   End;
   Dummy := WinInvalidateRect(NbClient, 0, 1);
@@ -18487,8 +18482,8 @@ Begin
         NbBuild;
       End;
     592 : ShowMsg('Pays : codes et formats du pays (ligne COUNTRY= de CONFIG.SYS). Heure, Date, Nombres : formats ' +
-                  'utilises par les programmes de Presentation Manager (OS2.INI, PM_National). Annuler : valeurs a ' +
-                  'l''ouverture du carnet ; Par defaut : valeurs du pays.', 'Aide - Pays', MB_OK Or MB_INFORMATION);
+                  'utilis'#130's par les programmes de Presentation Manager (OS2.INI, PM_National). Annuler : valeurs '#133' ' +
+                  'l''ouverture du carnet ; Par d'#130'faut : valeurs du pays.', 'Aide - Pays', MB_OK Or MB_INFORMATION);
     541 :
       Begin
         S := NbEntryText(540);
@@ -18496,7 +18491,7 @@ Begin
         Begin
           CountryTitle := S;
           CountrySave;
-          Dummy := WinSetWindowText(WinQueryWindow(NbClient, QW_PARENT), Z(CountryTitle + ' - Parametres'));
+          Dummy := WinSetWindowText(WinQueryWindow(NbClient, QW_PARENT), Z(CountryTitle + ' - Param'#138'tres'));
           Sel := FindView(VK_SETUP, '');
           If Sel >= 0 Then
           Begin
@@ -18648,8 +18643,8 @@ Begin
         NbBuild;
       End;
     472 : ShowMsg('Double clic : faites glisser le curseur, puis double-cliquez dans la zone d''essai (elle change ' +
-                  'de couleur si le double clic est reconnu). Vitesse de deplacement : distance parcourue par le ' +
-                  'pointeur pour un meme mouvement de la souris.', 'Aide - Souris', MB_OK Or MB_INFORMATION);
+                  'de couleur si le double clic est reconnu). Vitesse de d'#130'placement : distance parcourue par le ' +
+                  'pointeur pour un m'#136'me mouvement de la souris.', 'Aide - Souris', MB_OK Or MB_INFORMATION);
     461 :
       Begin
         Vb[0] := 0;
@@ -18659,7 +18654,7 @@ Begin
         Begin
           MouseTitle := S;
           SaveSettings;
-          Dummy := WinSetWindowText(WinQueryWindow(NbClient, QW_PARENT), Z(MouseTitle + ' - Parametres'));
+          Dummy := WinSetWindowText(WinQueryWindow(NbClient, QW_PARENT), Z(MouseTitle + ' - Param'#138'tres'));
           Sel := FindView(VK_SETUP, '');
           If Sel >= 0 Then
           Begin
@@ -18673,10 +18668,10 @@ Begin
         Vb[0] := 0;
         If VioQueryVbe(LongInt(@Vb)) <> 0 Then
           S := 'Carte VESA (VBE ' + IStr((Vb[0] Shr 8) And 255) + '.' + IStr(Vb[0] And 255) + ') : ' +
-               GetZ(LongInt(@Vb) + 8) + '. Memoire video : ' + IStr(Vb[1]) + ' Ko. ' + IStr(NbModeN) +
-               ' resolutions (VGA et VESA a memoire lineaire, 256 a 16 777 216 couleurs).'
+               GetZ(LongInt(@Vb) + 8) + '. M'#130'moire vid'#130'o : ' + IStr(Vb[1]) + ' Ko. ' + IStr(NbModeN) +
+               ' r'#130'solutions (VGA et VESA '#133' m'#130'moire lin'#130'aire, 256 '#133' 16 777 216 couleurs).'
         Else S := 'Carte VGA sans BIOS VESA : 640 x 480 x 16 couleurs.';
-        ShowMsg(S, 'Capacites de l''ecran', MB_OK Or MB_INFORMATION);
+        ShowMsg(S, 'Capacit'#130's de l'''#130'cran', MB_OK Or MB_INFORMATION);
       End;
   End;
 End;
@@ -18852,8 +18847,8 @@ Begin
       If V >= 0 Then CloseView(V);
     End;
   End;
-  If Kind = 1 Then T := MouseTitle + ' - Parametres' Else If Kind = 2 Then T := CountryTitle + ' - Parametres'
-  Else T := 'Systeme - Parametres';
+  If Kind = 1 Then T := MouseTitle + ' - Param'#138'tres' Else If Kind = 2 Then T := CountryTitle + ' - Param'#138'tres'
+  Else T := 'Syst'#138'me - Param'#138'tres';
   V := NewView(VK_NOTE, P, T);
   If V < 0 Then Exit;
   NbKind := Kind; NbTab := Tab; NbN := 0; SlN := 0; GbN := 0; SlDrag := -1; TestOn := 0;
@@ -19352,7 +19347,7 @@ BEGIN
   Hmq := WinCreateMsgQueue(Hab, 64);
   If Hmq = 0 Then
   Begin
-    WriteLn('PMSHELL : Presentation Manager (PMWIN.DLL) ne peut pas demarrer.');
+    WriteLn('PMSHELL : Presentation Manager (PMWIN.DLL) ne peut pas d'#130'marrer.');
     Halt(1);
   End;
   LoadSettings;

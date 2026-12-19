@@ -365,70 +365,70 @@ Begin
   Case H Mod 512 Of
     5 :
       If S = 'Actualiser' Then TrIdx := 3;
+    31 :
+      If S = 'Le bureau (PMSHELL) ne r'#$82'pond pas.' Then TrIdx := 18;
     51 :
       If S = 'Verrouillage sans mot de passe.' Then TrIdx := 32;
     72 :
       If S = 'Imprimante' Then TrIdx := 14;
+    94 :
+      If S = 'Fichier '#$85' imprimer :' Then TrIdx := 13;
     97 :
       If S = 'Mot de passe de verrouillage...' Then TrIdx := 22;
     98 :
       If S = 'Ajouter au LaunchPad' Then TrIdx := 4;
+    103 :
+      If S = 'Entr'#$82'e : d'#$82'verrouiller' Then TrIdx := 10;
     107 :
       If S = 'Verrouillage' Then TrIdx := 31;
-    123 :
-      If S = 'Mot de passe, puis Entree :' Then TrIdx := 24;
+    108 :
+      If S = 'Liste des fen'#$88'tres' Then TrIdx := 2;
     144 :
       If S = 'Imprimer un fichier' Then TrIdx := 16;
-    176 :
-      If S = 'Arret' Then TrIdx := 1;
     185 :
       If S = 'Ajouter au tiroir' Then TrIdx := 5;
     197 :
       If S = 'Annuler' Then TrIdx := 0;
-    222 :
-      If S = 'Fermer le LaunchPad ? (il revient au prochain demarrage)' Then TrIdx := 12;
     223 :
       If S = 'Imprimante - file d'#39'attente' Then TrIdx := 15;
     228 :
       If S = 'Rechercher des objets' Then TrIdx := 29;
+    237 :
+      If S = 'Arr'#$88't' Then TrIdx := 1;
     247 :
       If S = 'Imprimer...' Then TrIdx := 17;
-    258 :
-      If S = 'Fichier a imprimer :' Then TrIdx := 13;
     259 :
       If S = 'Aucun travail en attente.' Then TrIdx := 9;
     277 :
       If S = 'Ajouter au tiroir...' Then TrIdx := 6;
-    289 :
-      If S = 'Entree : deverrouiller' Then TrIdx := 10;
     298 :
       If S = 'Programme, fichier ou dossier (chemin complet) :' Then TrIdx := 27;
+    318 :
+      If S = 'Mot de passe, puis Entr'#$82'e :' Then TrIdx := 24;
     328 :
       If S = 'Mot de passe incorrect' Then TrIdx := 23;
     335 :
       If S = 'Retirer cet objet' Then TrIdx := 30;
-    391 :
-      If S = 'OS/2 - systeme verrouille' Then TrIdx := 26;
+    364 :
+      If S = 'Mot de passe de verrouillage enregistr'#$82'.' Then TrIdx := 21;
     397 :
       If S = 'Ajouter un programme ou un dossier...' Then TrIdx := 7;
-    412 :
-      If S = 'Le bureau (PMSHELL) ne repond pas.' Then TrIdx := 18;
+    415 :
+      If S = 'OS/2 - syst'#$8A'me verrouill'#$82 Then TrIdx := 26;
     418 :
       If S = 'Mot de passe (vide : aucun) :' Then TrIdx := 20;
     453 :
       If S = 'Annuler le travail' Then TrIdx := 8;
     454 :
       If S = 'Nom :' Then TrIdx := 25;
-    457 :
-      If S = 'Liste des fenetres' Then TrIdx := 2;
     466 :
       If S = 'Fermer le LaunchPad' Then TrIdx := 11;
     475 :
       If S = 'Masque : * et ? (exemple : *.CMD)' Then TrIdx := 19;
-    489 :
-      If S = 'Mot de passe de verrouillage enregistre.' Then TrIdx := 21;
     503 :
       If S = 'Rechercher' Then TrIdx := 28;
+    507 :
+      If S = 'Fermer le LaunchPad ? (il revient au prochain d'#$82'marrage)' Then TrIdx := 12;
   End;
 End;
 
@@ -1290,9 +1290,9 @@ Begin
       Dummy := NewObj(K_FOLDER, K, 'Lecteur ' + Chr(65 + Drv) + ':', Chr(65 + Drv) + ':\');
   K := NewObj(K_CMD, -1, 'Invite de commandes OS/2', '');
   Dummy := NewObj(K_SYS, K, 'Syst'#138'me OS2-Zero', '');
-  Dummy := NewObj(K_TEMPL, K, 'Modeles', '');
+  Dummy := NewObj(K_TEMPL, K, 'Mod'#138'les', '');
   K := NewObj(K_HELP, -1, 'Aide', '');
-  Dummy := NewObj(K_INFO, K, 'Informations sur le systeme', '');
+  Dummy := NewObj(K_INFO, K, 'Informations sur le syst'#138'me', '');
   If FileExists('C:\LISEZMOI.TXT') Then Dummy := NewObj(K_FILE, K, 'Lisez-moi', 'C:\LISEZMOI.TXT');
   If FileExists('C:\README.TXT') Then Dummy := NewObj(K_FILE, K, 'Readme', 'C:\README.TXT');
   K := NewObj(K_PRINTER, -1, 'Imprimante', '');
@@ -1545,9 +1545,9 @@ Begin
   Case K Of
     0 : SmallName := 'Verrouiller';
     1 : SmallName := 'Rechercher';
-    2 : SmallName := 'Arret';
+    2 : SmallName := 'Arr'#136't';
   Else
-    SmallName := 'Liste des fenetres';
+    SmallName := 'Liste des fen'#136'tres';
   End;
 End;
 
@@ -1657,7 +1657,7 @@ Begin
   If (Hd = 0) Or (WinPostMsg(Hd, WM_REQUEST, N, 0) = 0) Then
   Begin
     PrfDel('PMSHELL', 'REQ' + IStr(N));
-    ShowMsg('Le bureau (PMSHELL) ne repond pas.', 'LaunchPad', MB_OK Or MB_ERROR);
+    ShowMsg('Le bureau (PMSHELL) ne r'#130'pond pas.', 'LaunchPad', MB_OK Or MB_ERROR);
   End;
 End;
 
@@ -1883,11 +1883,11 @@ Begin
         Dummy := WinQueryWindowRect(H, LongInt(@Rc));
         Dummy := WinFillRect(Hps, LongInt(@Rc), CLR_BLACK);
         FBox(Hps, LockX, LockY, LockX + 255, LockY + 95, CLR_DARKBLUE, CLR_WHITE);
-        GText(Hps, LockX + 16, LockY + 70, 'OS/2 - systeme verrouille', CLR_WHITE, CLR_DARKBLUE);
-        If LockPw = '' Then GText(Hps, LockX + 16, LockY + 40, 'Entree : deverrouiller', CLR_YELLOW, CLR_DARKBLUE)
+        GText(Hps, LockX + 16, LockY + 70, 'OS/2 - syst'#138'me verrouill'#130, CLR_WHITE, CLR_DARKBLUE);
+        If LockPw = '' Then GText(Hps, LockX + 16, LockY + 40, 'Entr'#130'e : d'#130'verrouiller', CLR_YELLOW, CLR_DARKBLUE)
         Else
         Begin
-          GText(Hps, LockX + 16, LockY + 44, 'Mot de passe, puis Entree :', CLR_YELLOW, CLR_DARKBLUE);
+          GText(Hps, LockX + 16, LockY + 44, 'Mot de passe, puis Entr'#130'e :', CLR_YELLOW, CLR_DARKBLUE);
           S := '';
           For K := 1 To MinI(Length(LockTyped), 26) Do S := S + '*';
           FBox(Hps, LockX + 16, LockY + 22, LockX + 239, LockY + 39, CLR_WHITE, CLR_BLACK);
@@ -2001,7 +2001,7 @@ Procedure StopSearch;
 Begin
   If Searching <> 0 Then Dummy := WinStopTimer(Hab, FindCl, 3);
   Searching := 0;
-  SetStatus(IStr(ResN) + ' objet(s) trouve(s) (' + IStr(Scanned) + ' repertoire(s) parcouru(s)).');
+  SetStatus(IStr(ResN) + ' objet(s) trouve(s) (' + IStr(Scanned) + ' r'#130'pertoire(s) parcouru(s)).');
 End;
 
 Procedure StartSearch;
@@ -2222,7 +2222,7 @@ Begin
       Begin
         If S = '' Then PrfDel('LAUNCHPAD', 'MOTDEPASSE') Else PrfPut('LAUNCHPAD', 'MOTDEPASSE', S);
         If S = '' Then ShowMsg('Verrouillage sans mot de passe.', 'LaunchPad', MB_OK Or MB_INFORMATION)
-        Else ShowMsg('Mot de passe de verrouillage enregistre.', 'LaunchPad', MB_OK Or MB_INFORMATION);
+        Else ShowMsg('Mot de passe de verrouillage enregistr'#130'.', 'LaunchPad', MB_OK Or MB_INFORMATION);
       End;
     IN_PRINT :
       If S <> '' Then
@@ -2365,7 +2365,7 @@ Begin
       End;
     WM_COMMAND :
       Case Lo16(Mp1) Of
-        ID_PRINT : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier a imprimer :', 'C:\CONFIG.SYS');
+        ID_PRINT : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier '#133' imprimer :', 'C:\CONFIG.SYS');
         ID_REFR : RefreshJobs;
         ID_CANJOB :
           Begin
@@ -2409,7 +2409,7 @@ Begin
     K_LOCK : Lockup;
     K_FIND : OpenFind;
     K_PRINTER : OpenPrinter;
-    K_PRINTFILE : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier a imprimer :', 'C:\CONFIG.SYS');
+    K_PRINTFILE : AskText(IN_PRINT, -1, 'Imprimer un fichier', 'Fichier '#133' imprimer :', 'C:\CONFIG.SYS');
   End;
 End;
 
@@ -2512,7 +2512,7 @@ Begin
         End;
     CM_PASSWORD : AskText(IN_PASSWORD, -1, 'Verrouillage', 'Mot de passe (vide : aucun) :', '');
     CM_QUIT :
-      If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z(Tr('Fermer le LaunchPad ? (il revient au prochain demarrage)')),
+      If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z(Tr('Fermer le LaunchPad ? (il revient au prochain d'#130'marrage)')),
                        Z2('LaunchPad'), 0, MB_YESNO Or MB_QUERY Or MB_MOVEABLE) = MBID_YES Then
       Begin
         SaveBarPos;
@@ -2746,7 +2746,7 @@ BEGIN
   Hmq := WinCreateMsgQueue(Hab, 64);
   If Hmq = 0 Then
   Begin
-    WriteLn('LAUNCHPAD : Presentation Manager (PMWIN.DLL) ne peut pas demarrer.');
+    WriteLn('LAUNCHPAD : Presentation Manager (PMWIN.DLL) ne peut pas d'#130'marrer.');
     Halt(1);
   End;
   LangApply(LangOfEnv);
