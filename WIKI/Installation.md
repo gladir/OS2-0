@@ -5,6 +5,7 @@ OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/
 - [Essayer OS2-0](#essayer-os2-0)
 - [Installation sur un disque dur (INSTALL.PAS, CD-ROM IMAGE/OS2INST.ISO)](#installation-sur-un-disque-dur-installpas-cd-rom-imageos2instiso)
 - [Japonais, chinois et coréen (nouveau)](#japonais-chinois-et-coréen-nouveau)
+- [Russe et arabe (nouveau)](#russe-et-arabe-nouveau)
 
 ## Essayer OS2-0
 
@@ -37,7 +38,7 @@ Le fichier <b>INSTALL.PAS</b> est le programme OS/2 <b>INSTALL.EXE</b>, le progr
 <table>
 	<tr><th>Étape</th><th>Rôle</th></tr>
 	<tr><td>Bienvenue</td><td>Installation facile (premier disque dur : partition HPFS existante, ou tout l'espace libre ; choix par défaut) ou avancée ; Quitter redémarre l'ordinateur.</td></tr>
-	<tr><td>Configuration du système</td><td>Le tableau de bord de Warp 3 : pays, clavier, <b>langue</b> (nouveau, français par défaut), souris, ports série, affichage principal (VGA 640 x 480 ou un mode VESA : <code>SET PMRESOLUTION=</code>), affichage secondaire, gestion de l'alimentation, PCMCIA, CD-ROM, imprimante, multimédia, SCSI. Un clic sur l'icône (ou le titre) d'un choix ouvre la liste de ses valeurs ; les champs à flèches changent de valeur. L'assistant change aussitôt de langue (français, anglais, allemand, espagnol, italien, albanais, japonais, chinois, coréen ; le portugais, le suédois et le danois sont affichés en anglais), le pays et le clavier suivent.</td></tr>
+	<tr><td>Configuration du système</td><td>Le tableau de bord de Warp 3 : pays, clavier, <b>langue</b> (nouveau, français par défaut), souris, ports série, affichage principal (VGA 640 x 480 ou un mode VESA : <code>SET PMRESOLUTION=</code>), affichage secondaire, gestion de l'alimentation, PCMCIA, CD-ROM, imprimante, multimédia, SCSI. Un clic sur l'icône (ou le titre) d'un choix ouvre la liste de ses valeurs ; les champs à flèches changent de valeur. L'assistant change aussitôt de langue (français, anglais, allemand, espagnol, italien, albanais, japonais, chinois, coréen, russe, arabe ; le portugais, le suédois et le danois sont affichés en anglais), le pays et le clavier suivent.</td></tr>
 	<tr><td>Partitionnement du disque dur</td><td>Comme FDISK : disques IDE (modèle, taille), partitions principales et espaces libres ; création d'une partition HPFS (07h) dont on donne la taille en Mo (alignée sur 1 Mo, après les 4 premiers Mo du disque), suppression (après confirmation), choix de la partition. La table est écrite au secteur 0 du disque.</td></tr>
 	<tr><td>Formatage</td><td><b>HPFS</b> (choix par défaut, le système de fichiers d'OS/2, par HPFS.IFS : FS_FSCTL 8000h) ou <b>NTFS</b> (par NTFS.IFS : KrnDiskCtl 11 ; les fichiers se partagent alors facilement avec Windows et Linux) ou <b>FAT32</b> (par FAT32.IFS : KrnDiskCtl 11 ; partition de type 0Ch, lisible par DOS, Windows et Linux ; <code>INSTALL /FAT32</code> ou <code>SET INSTALL_FS=FAT32</code>), avec le nom du volume ; « Ne pas formater » garde les fichiers d'une partition HPFS, NTFS ou FAT32 existante (réinstallation). <code>SET INSTALL_FS=NTFS</code> dans le CONFIG.SYS du CD-ROM d'installation fait de NTFS le choix initial (et le choix de l'installation facile).</td></tr>
 	<tr><td>Composants</td><td>Système de base et Presentation Manager (obligatoire), bureau et LaunchPad (sinon <code>PROTSHELL=C:\CMD.EXE</code>), utilitaires, programmes d'essai TEST*.EXE, disque virtuel de 4 Mo (les applications, dont celles des dossiers Science et Productivité, sont toujours installées), jeux (Solitaire - Klondike, Échecs, Mahjongg, Sudoku, Othello, TileMan, Hex 2048, Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale, Puissance 4, Soko-Ban, Baccarat, Tours de Hanoï, Baby, 421, Mille-pattes, Astéroïde, Badugi, Tic-Tac-Toe, Baseball, Excavateur, Machine à boule, Barbu, Casse-Brique, Bataille, Invasion de l'espace, FreeCell, Commandement des missiles, L25, Bubble Shooter, BlackJack, Blox, Golf, Grenouille, Bonhomme pendu, Lights, Alunissage, Boston, Cannonball, Bingo, Craps, Roulette, Xiangqi, Le Plombier, Tic-Tac-Toe 3D, Patience, Soccer, Loto 7/47, Anagramme, Aviation de 1942, Keno, Coureur de filons, Casse-tête de flèches, Les bulles du marsien) et loisirs (Astromancie, Onirologie et son récit d'exemple REVE.TXT), multimédia (Audio numérique, Lecteur MP3 et son morceau d'exemple, Notator for OS2-Zero et ses exemples, MDM.DLL, Manette de jeu, pilotes des cartes son, sons), réseau TCP/IP (TCPIP32.DLL, E1000.DLL, PCNET.DLL, ENA.DLL, XENNET.DLL, IFCONFIG, IPCONFIG, PING, HOST, WGET, CURL, Outlink) ; espace nécessaire et espace disponible.</td></tr>
@@ -58,7 +59,7 @@ qemu-system-i386 -m 64 -hda disque.img</pre>
 
 ## Japonais, chinois et coréen (nouveau)
 
-Le programme d'installation parle maintenant **japonais**, **chinois** (simplifié) et **coréen**, dans leur écriture : kanji et kana, hanzi, hangeul. La liste des langues de la page Configuration du système compte douze langues ; chacune donne sa valeur à `SET LANGUAGE=` dans CONFIG.SYS :
+Le programme d'installation parle maintenant **japonais**, **chinois** (simplifié) et **coréen**, dans leur écriture : kanji et kana, hanzi, hangeul. La liste des langues de la page Configuration du système compte douze langues (quatorze avec le russe et l'arabe, voir [Russe et arabe](#russe-et-arabe-nouveau)) ; chacune donne sa valeur à `SET LANGUAGE=` dans CONFIG.SYS :
 
 <table>
 	<tr><th>Langue</th><th>SET LANGUAGE=</th><th>Aussi reconnus</th><th>Page de codes</th><th>Pays (COUNTRY=)</th><th>Clavier</th></tr>
@@ -85,4 +86,30 @@ Les textes japonais, chinois et coréens de l'assistant sont écrits en UTF-8 da
 
 Essai (QEMU, disque vierge de 300 Mo) : installation facile en japonais jusqu'au bout (992 fichiers copiés) ; le disque dur démarre, son CONFIG.SYS contient `SET LANGUAGE=JP`, `COUNTRY=081,C:\COUNTRY.SYS`, `CODEPAGE=850,932` et `DEVINFO=KBD,JP,C:\KEYBOARD.DCP`, et le bureau s'affiche en français avec ses accents. En chinois et en coréen : pages Bienvenue, Configuration du système, partitionnement et liste des langues ; retour au français depuis le coréen.
 
-Pas encore fait (seconde étape) : les méthodes de saisie (kana-kanji, hangeul, pinyin) ; les autres programmes et le bureau restent en français ou en anglais.
+Pas encore fait (seconde étape) : les méthodes de saisie (kana-kanji, hangeul, pinyin) ; les autres programmes restent en français ou en anglais (le bureau, lui, parle maintenant les quatorze langues : voir [Bureau en quatorze langues](Workplace-Shell#bureau-en-quatorze-langues-nouveau)).
+
+## Russe et arabe (nouveau)
+
+Le programme d'installation parle maintenant aussi **russe** et **arabe**, dans leur écriture ; la liste des langues de la page Configuration du système compte quatorze langues :
+
+<table>
+	<tr><th>Langue</th><th>SET LANGUAGE=</th><th>Aussi reconnus</th><th>Page de codes</th><th>Pays (COUNTRY=)</th><th>Clavier</th></tr>
+	<tr><td>Russe (Русский)</td><td><code>RU</code></td><td>RUS</td><td>866 (cyrillique)</td><td>007 Russie (Rossiya)</td><td>US English (103)</td></tr>
+	<tr><td>Arabe (العربية)</td><td><code>AR</code></td><td>ARA</td><td>864 (arabe)</td><td>785 Pays arabes (Al-Arabiya)</td><td>US English (103)</td></tr>
+</table>
+
+On choisit la langue dans la liste (icône Langue), ou au démarrage : `INSTALL /LANG:RU` (AR), ou par la variable `LANGUAGE` de l'environnement. L'assistant passe à la page de codes de la langue (`DosSetProcessCp` et `WinSetCp`) ; ces deux pages ont un octet par caractère : leurs polices de 8 x 16 points sont dans PMWIN.DLL et PMGPI.DLL (voir [Pages de codes 866 et 864](Presentation-Manager#pages-de-codes-866-cyrillique-et-864-arabe-nouveau)).
+
+L'arabe s'écrit de droite à gauche : ses textes sont rangés en **ordre visuel**, avec les formes de présentation de la page 864 (lettre isolée, initiale, médiane ou finale selon ses voisines, ligatures lam-alef) ; l'assistant coupe ses lignes en prenant les mots par la droite et les aligne à droite. Les chiffres et les mots latins (OS2-Zero, HPFS...) gardent leur sens de lecture.
+
+<img width="640" height="480" alt="OS2-Zero : installation en russe, page Bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_RU.png" />
+<img width="640" height="480" alt="OS2-Zero : installation en arabe, page Bienvenue" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_AR.png" />
+<img width="640" height="480" alt="OS2-Zero : installation en arabe, page Configuration du système" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_AR_CONFIG.png" />
+
+CONFIG.SYS du disque dur : `SET LANGUAGE=RU` (AR), `COUNTRY=007` (785) et `CODEPAGE=850,866` (`850,864`). DOSCALLS connaît les deux pays (rouble, riyal) et les deux pages (`DosSetProcessCp`, `DosMapCase` : majuscules du cyrillique ; l'arabe n'a pas de casse).
+
+Les textes russes et arabes de l'assistant sont ajoutés à [TOOLS/MKCJKTX.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKCJKTX.PY), à côté des textes japonais, chinois et coréens : la fonction `CjkPick` reçoit maintenant cinq traductions. Le russe est écrit en page 866 ; l'arabe passe par [TOOLS/CP864.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/CP864.PY), qui choisit les formes de présentation et met le texte en ordre visuel (paragraphe de droite à gauche, suites latines gardées dans l'ordre, parenthèses retournées). Le source reste en ASCII.
+
+Essai (QEMU) : `INSTALL /LANG:RU` (page Bienvenue en russe ; sans disque dur, « Жесткий диск ... не найден ») ; `INSTALL /LANG:AR` avec un disque vierge de 300 Mo : page Bienvenue en arabe, lignes coupées et alignées à droite, puis Avancée -> Configuration du système (pays Al-Arabiya 785, clavier US English 103, nom de la langue en arabe). Pas encore essayé : une installation complète en russe ou en arabe.
+
+Limites : pas encore de disposition de clavier russe ni arabe (KEYB garde le clavier US) ; dans les menus et les boîtes de dialogue, le texte arabe reste aligné à gauche.

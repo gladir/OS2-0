@@ -7,7 +7,9 @@
 # INSTALL.PAS : L('francais', 'anglais', 'allemand', 'espagnol',
 # 'italien', 'albanais'). Pour le japonais (SET LANGUAGE=JP, page de codes
 # 932, Shift-JIS), le chinois simplifie (CN, page 1381, GB 2312) et le
-# coreen (KR, page 949, KS X 1001), L cherche le texte anglais dans la
+# coreen (KR, page 949, KS X 1001), ainsi que pour le russe (RU, page 866)
+# et l'arabe (AR, page 864 : formes de presentation en ordre visuel, mises
+# en forme par TOOLS/CP864.PY), L cherche le texte anglais dans la
 # fonction CjkText, ecrite par cet outil entre les lignes
 #   { --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }
 #   { --- fin des textes CJK --- }
@@ -20,7 +22,7 @@
 # L'outil verifie que chaque texte anglais de INSTALL.PAS a sa traduction
 # (sinon l'assistant l'affiche en anglais) et qu'une chaine ne depasse pas
 # 255 octets.
-import os, re, sys
+import os, re, sys, importlib.machinery
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'INSTALL.PAS')
 
@@ -193,7 +195,130 @@ T = [
  ('Formatting, please wait...', 'フォーマット中です。お待ちください...', '正在格式化，请稍候...', '포맷 중입니다. 잠시 기다리십시오...'),
 ]
 
-CODECS = ('cp932', 'gb2312', 'euc_kr')
+# anglais -> (russe, arabe)
+RA = {
+ 'Country': ('Страна', 'البلد'),
+ 'Keyboard': ('Клавиатура', 'لوحة المفاتيح'),
+ 'Language': ('Язык', 'اللغة'),
+ 'Mouse': ('Мышь', 'الفأرة'),
+ 'Serial Device Support': ('Поддержка последовательных устройств', 'دعم الأجهزة التسلسلية'),
+ 'Primary Display': ('Основной дисплей', 'الشاشة الأساسية'),
+ 'Secondary Display': ('Дополнительный дисплей', 'الشاشة الثانوية'),
+ 'Advanced Power Management': ('Управление питанием APM', 'إدارة الطاقة المتقدمة'),
+ 'PCMCIA Support': ('Поддержка PCMCIA', 'دعم PCMCIA'),
+ 'CD-ROM Device Support': ('Поддержка устройств CD-ROM', 'دعم أجهزة CD-ROM'),
+ 'Printer': ('Принтер', 'الطابعة'),
+ 'Multimedia Device Support': ('Поддержка мультимедиа-устройств', 'دعم أجهزة الوسائط المتعددة'),
+ 'SCSI Adapter Support': ('Поддержка адаптеров SCSI', 'دعم محولات SCSI'),
+ 'No Support Installed': ('Поддержка не установлена', 'لم يتم تثبيت الدعم'),
+ 'PS/2 (tm) Style Pointing Device': ('Указывающее устройство типа PS/2 (tm)', 'جهاز تأشير من نوع PS/2 (tm)'),
+ 'No Mouse': ('Без мыши', 'بدون فأرة'),
+ 'colors': ('цветов', 'لون'),
+ 'None': ('Нет', 'لا شيء'),
+ 'Support Installed': ('Поддержка установлена', 'تم تثبيت الدعم'),
+ 'Other': ('Другое', 'أخرى'),
+ 'No printers attached': ('Принтеры не подключены', 'لا توجد طابعات متصلة'),
+ 'Automatic detection': ('Автоматическое определение', 'الكشف التلقائي'),
+ 'OS/2-0 Installation': ('Установка OS/2-0', 'تثبيت OS/2-0'),
+ 'Back': ('Назад', 'رجوع'),
+ 'Help': ('Справка', 'تعليمات'),
+ 'Extended': ('Расширенный', 'ممتد'),
+ 'Free space': ('Свободное место', 'مساحة حرة'),
+ 'startable': ('загрузочный', 'قابل للتشغيل'),
+ 'Cancel': ('Отмена', 'إلغاء'),
+ 'Welcome': ('Добро пожаловать', 'مرحبا'),
+ 'System Configuration': ('Конфигурация системы', 'تكوين النظام'),
+ 'Hard Disk Partitioning': ('Разбиение жесткого диска', 'تقسيم القرص الصلب'),
+ 'Formatting': ('Форматирование', 'التهيئة'),
+ 'Select Components': ('Выбор компонентов', 'تحديد المكونات'),
+ 'Transferring Files': ('Копирование файлов', 'نقل الملفات'),
+ 'Installation Complete': ('Установка завершена', 'اكتمل التثبيت'),
+ 'Easy Installation': ('Простая установка', 'التثبيت السهل'),
+ 'Advanced Installation': ('Расширенная установка', 'التثبيت المتقدم'),
+ 'Exit': ('Выход', 'خروج'),
+ 'Create': ('Создать', 'إنشاء'),
+ 'Delete': ('Удалить', 'حذف'),
+ 'Install on this partition': ('Установить в этот раздел', 'التثبيت على هذا القسم'),
+ 'Next disk': ('Следующий диск', 'القرص التالي'),
+ 'HPFS - High Performance File System (recommended)': ('HPFS - высокопроизводительная файловая система (рекомендуется)', 'HPFS - نظام ملفات عالي الأداء (موصى به)'),
+ 'NTFS - shared with Windows and Linux (NTFS.IFS)': ('NTFS - общая с Windows и Linux (NTFS.IFS)', 'NTFS - مشترك مع Windows و Linux (NTFS.IFS)'),
+ 'FAT32 - readable everywhere: DOS, Windows, Linux (FAT32.IFS)': ('FAT32 - читается везде: DOS, Windows, Linux (FAT32.IFS)', 'FAT32 - مقروء في كل مكان: DOS و Windows و Linux (FAT32.IFS)'),
+ 'Do not format: keep the existing files (HPFS, NTFS, FAT32)': ('Не форматировать: сохранить файлы (HPFS, NTFS, FAT32)', 'بدون تهيئة: الإبقاء على الملفات الموجودة (HPFS، NTFS، FAT32)'),
+ 'Format': ('Форматировать', 'تهيئة'),
+ 'Base system and Presentation Manager': ('Базовая система и Presentation Manager', 'النظام الأساسي و Presentation Manager'),
+ 'Desktop (Workplace Shell) and LaunchPad': ('Рабочий стол (Workplace Shell) и LaunchPad', 'سطح المكتب (Workplace Shell) و LaunchPad'),
+ 'Utilities (ATTRIB, XCOPY, EDLIN...)': ('Утилиты (ATTRIB, XCOPY, EDLIN...)', 'الأدوات المساعدة (ATTRIB، XCOPY، EDLIN...)'),
+ 'Library test programs (TEST*.EXE)': ('Тестовые программы библиотек (TEST*.EXE)', 'برامج اختبار المكتبات (TEST*.EXE)'),
+ 'Virtual disk in memory (4 MB)': ('Виртуальный диск в памяти (4 МБ)', 'قرص افتراضي في الذاكرة (4 MB)'),
+ 'Games and leisure (Klondike, Chess, Astromancie, Onirologie...)': ('Игры и досуг (Клондайк, Шахматы, Астромантия, Онирология...)', 'الألعاب والتسلية (كلوندايك، الشطرنج، التنجيم، تفسير الأحلام...)'),
+ 'Multimedia (Digital Audio, MP3 Player, Notator, sound cards)': ('Мультимедиа (Цифровое аудио, MP3-плеер, Notator, звуковые карты)', 'الوسائط المتعددة (الصوت الرقمي، مشغل MP3، Notator، بطاقات الصوت)'),
+ 'TCP/IP networking (PRO/1000, PCnet ; Outlink, SMB network drives, PING)': ('Сеть TCP/IP (PRO/1000, PCnet; Outlink, сетевые диски SMB, PING)', 'شبكة TCP/IP (PRO/1000، PCnet، Outlink، محركات أقراص شبكة SMB، PING)'),
+ 'Install': ('Установить', 'تثبيت'),
+ 'Restart': ('Перезагрузить', 'إعادة التشغيل'),
+ 'Welcome to OS/2-0': ('Добро пожаловать в OS/2-0', 'مرحبا بك في OS/2-0'),
+ 'This program installs OS/2-0 on a hard disk of your computer. OS/2-0 will then start from the hard disk, without the CD-ROM.': ('Эта программа устанавливает OS/2-0 на жесткий диск вашего компьютера. Затем OS/2-0 будет запускаться с жесткого диска, без компакт-диска.', 'يقوم هذا البرنامج بتثبيت OS/2-0 على قرص صلب في حاسوبك. وبعد ذلك يبدأ OS/2-0 من القرص الصلب دون القرص المضغوط.'),
+ 'Easy Installation: OS/2-0 uses the first hard disk (existing HPFS partition or all the free space) and the default choices. Advanced Installation: you partition the disk and choose the formatting and the components.': ('Простая установка: OS/2-0 использует первый жесткий диск (имеющийся раздел HPFS или все свободное место) и стандартные параметры. Расширенная установка: вы сами разбиваете диск и выбираете форматирование и компоненты.', 'التثبيت السهل: يستخدم OS/2-0 القرص الصلب الأول (قسم HPFS موجود أو كل المساحة الحرة) والخيارات الافتراضية. التثبيت المتقدم: تقوم بتقسيم القرص واختيار التهيئة والمكونات.'),
+ 'No IDE or SATA hard disk was found.': ('Жесткий диск IDE или SATA не найден.', 'لم يتم العثور على قرص صلب IDE أو SATA.'),
+ 'If the following hardware and country choices are correct, select OK. To change a choice, select the icon next to it.': ('Если указанные ниже оборудование и страна верны, выберите OK. Чтобы изменить параметр, выберите значок рядом с ним.', 'إذا كانت خيارات الأجهزة والبلد التالية صحيحة، فاختر OK. لتغيير خيار، اختر الرمز المجاور له.'),
+ 'Locale': ('Региональные параметры', 'الإعدادات المحلية'),
+ 'System': ('Система', 'النظام'),
+ 'Currently Installed Peripherals': ('Установленные периферийные устройства', 'الأجهزة الطرفية المثبتة حاليا'),
+ 'Select the partition where OS/2-0 is to be installed. To create an HPFS partition, select a free space, enter its size in MB and select Create.': ('Выберите раздел для установки OS/2-0. Чтобы создать раздел HPFS, выберите свободное место, введите его размер в МБ и выберите Создать.', 'اختر القسم الذي سيثبت عليه OS/2-0. لإنشاء قسم HPFS، اختر مساحة حرة وأدخل حجمها بالميغابايت ثم اختر إنشاء.'),
+ 'No IDE or SATA hard disk.': ('Нет жесткого диска IDE или SATA.', 'لا يوجد قرص صلب IDE أو SATA.'),
+ 'Disk ': ('Диск ', 'القرص '),
+ 'Partition / type / drive / size': ('Раздел / тип / диск / размер', 'القسم / النوع / المحرك / الحجم'),
+ 'Size (MB):': ('Размер (МБ):', 'الحجم (MB):'),
+ 'Selected partition: ': ('Выбранный раздел: ', 'القسم المحدد: '),
+ 'disk ': ('диск ', 'القرص '),
+ 'File system:': ('Файловая система:', 'نظام الملفات:'),
+ 'Volume label:': ('Метка тома:', 'تسمية وحدة التخزين:'),
+ 'Warning: formatting erases all the data on the partition.': ('Внимание: форматирование стирает все данные раздела.', 'تحذير: التهيئة تمحو كل البيانات الموجودة على القسم.'),
+ 'Select the OS/2-0 components to install on drive ': ('Выберите компоненты OS/2-0 для установки на диск ', 'اختر مكونات OS/2-0 المراد تثبيتها على المحرك '),
+ 'Space needed: ': ('Требуется места: ', 'المساحة المطلوبة: '),
+ 'Space available: ': ('Свободно места: ', 'المساحة المتاحة: '),
+ 'Transferring files to your hard disk.': ('Копирование файлов на жесткий диск.', 'جار نقل الملفات إلى القرص الصلب.'),
+ 'Please wait...': ('Подождите...', 'يرجى الانتظار...'),
+ 'Current File:': ('Текущий файл:', 'الملف الحالي:'),
+ 'The installation failed.': ('Ошибка установки.', 'فشل التثبيت.'),
+ 'The installation of OS/2-0 is complete.': ('Установка OS/2-0 завершена.', 'اكتمل تثبيت OS/2-0.'),
+ ' files copied (': (' файлов скопировано (', ' ملف تم نسخه ('),
+ 'The hard disk now starts OS/2-0: the % partition will be drive C:.': ('Теперь OS/2-0 запускается с жесткого диска: раздел % станет диском C:.', 'يبدأ OS/2-0 الآن من القرص الصلب: سيصبح القسم % المحرك C:.'),
+ 'Remove the CD-ROM from the drive, then select Restart. The language (%) and the other settings can be changed later in System Setup.': ('Извлеките компакт-диск из дисковода и выберите Перезагрузить. Язык (%) и другие параметры можно изменить позже в Настройке системы.', 'أخرج القرص المضغوط من المحرك ثم اختر إعادة التشغيل. يمكن تغيير اللغة (%) والإعدادات الأخرى لاحقا في تكوين النظام.'),
+ 'The partition table is full.': ('Таблица разделов заполнена.', 'جدول الأقسام ممتلئ.'),
+ 'A partition needs at least 16 MB.': ('Раздел должен быть не менее 16 МБ.', 'يحتاج القسم إلى 16 MB على الأقل.'),
+ 'Disk write error.': ('Ошибка записи на диск.', 'خطأ في الكتابة على القرص.'),
+ 'Select a free space first.': ('Сначала выберите свободное место.', 'اختر مساحة حرة أولا.'),
+ 'Delete partition ': ('Удалить раздел ', 'حذف القسم '),
+ 'All its data will be lost.': ('Все его данные будут потеряны.', 'ستفقد كل بياناته.'),
+ 'The start of the disk must be free (2 MB) for the OS/2-0 boot area: delete and create the partitions again.': ('Начало диска (2 МБ) должно быть свободно для загрузочной области OS/2-0: удалите и заново создайте разделы.', 'يجب أن تكون بداية القرص حرة (2 MB) لمنطقة إقلاع OS/2-0: احذف الأقسام وأنشئها من جديد.'),
+ 'Select an HPFS (07h) partition, or create one in a free space.': ('Выберите раздел HPFS (07h) или создайте его на свободном месте.', 'اختر قسم HPFS (07h)، أو أنشئ قسما في مساحة حرة.'),
+ 'Formatting failed (error ': ('Форматирование не удалось (ошибка ', 'فشلت التهيئة (الخطأ '),
+ 'No free space on the first hard disk: use the Advanced Installation.': ('Нет свободного места на первом жестком диске: используйте расширенную установку.', 'لا توجد مساحة حرة على القرص الصلب الأول: استخدم التثبيت المتقدم.'),
+ ' not found on the CD-ROM.': (' не найден на компакт-диске.', ' غير موجود على القرص المضغوط.'),
+ 'The boot area (start of the disk) is too small.': ('Загрузочная область (начало диска) слишком мала.', 'منطقة الإقلاع (بداية القرص) صغيرة جدا.'),
+ ' cannot be read.': (' не удается прочитать.', ' تتعذر قراءته.'),
+ 'Cannot copy ': ('Не удается скопировать ', 'تعذر نسخ '),
+ 'The disk is full or cannot be written: ': ('Диск заполнен или защищен от записи: ', 'القرص ممتلئ أو لا يمكن الكتابة عليه: '),
+ 'Cannot write CONFIG.SYS.': ('Не удается записать CONFIG.SYS.', 'تعذرت كتابة CONFIG.SYS.'),
+ 'Disk boot area': ('Загрузочная область диска', 'منطقة إقلاع القرص'),
+ 'Select the icon or the title of a choice to see its values; the fields with arrows change with the arrows. The language becomes SET LANGUAGE= in CONFIG.SYS.': ('Выберите значок или название параметра, чтобы увидеть его значения; поля со стрелками меняются стрелками. Язык записывается как SET LANGUAGE= в CONFIG.SYS.', 'اختر رمز الخيار أو عنوانه لرؤية قيمه، وتتغير الحقول ذات الأسهم بالأسهم. تصبح اللغة SET LANGUAGE= في CONFIG.SYS.'),
+ 'OS/2-0 is installed on an HPFS (07h) primary partition. The first 4 MB of the disk stay free for the boot area (OS2LDR, OS2KRNL, HPFS.IFS).': ('OS/2-0 устанавливается в основной раздел HPFS (07h). Первые 4 МБ диска остаются свободными для загрузочной области (OS2LDR, OS2KRNL, HPFS.IFS).', 'يثبت OS/2-0 على قسم أساسي HPFS (07h). تبقى أول 4 MB من القرص حرة لمنطقة الإقلاع (OS2LDR، OS2KRNL، HPFS.IFS).'),
+ 'HPFS, the OS/2 file system, is the default. NTFS makes it easier to share files with Windows and Linux; OS/2-0 starts from either. Do not format: reinstall and keep the files.': ('По умолчанию используется HPFS, файловая система OS/2. NTFS упрощает обмен файлами с Windows и Linux; OS/2-0 запускается с обеих. Не форматировать: переустановка с сохранением файлов.', 'HPFS، نظام ملفات OS/2، هو الافتراضي. يسهل NTFS مشاركة الملفات مع Windows و Linux، ويبدأ OS/2-0 من أي منهما. بدون تهيئة: إعادة التثبيت مع الإبقاء على الملفات.'),
+ 'Use the mouse, or Tab and Enter.': ('Используйте мышь или Tab и Enter.', 'استخدم الفأرة، أو Tab و Enter.'),
+ 'Exit the installation and restart the computer?': ('Прервать установку и перезагрузить компьютер?', 'هل تريد الخروج من التثبيت وإعادة تشغيل الحاسوب؟'),
+ 'Format the partition? All its data will be lost.': ('Форматировать раздел? Все его данные будут потеряны.', 'هل تريد تهيئة القسم؟ ستفقد كل بياناته.'),
+ 'Formatting, please wait...': ('Форматирование, подождите...', 'جار التهيئة، يرجى الانتظار...'),
+}
+
+CODECS = ('cp932', 'gb2312', 'euc_kr', 'cp866', None)
+cp864 = importlib.machinery.SourceFileLoader(
+    'cp864', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'CP864.PY')).load_module()
+
+
+def enc(txt, cd):
+    if cd is None:
+        return cp864.visual(txt)
+    return txt.encode(cd)
 
 def lit(b):
     """octets -> expression Pascal : 'texte'#$82#$A0..., coupee en lignes"""
@@ -230,13 +355,15 @@ def pas(s):
 
 out = []
 out.append('{ --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }')
-out.append('{ texte japonais (Lg 9, page 932), chinois (10, page 1381) ou coreen')
-out.append('  (11, page 949) du texte anglais E ; faux s\'il n\'y en a pas. Un % de')
-out.append('  E est une partie variable, recopiee a la place du % de la traduction.')
+out.append('{ texte japonais (Lg 9, page 932), chinois (10, page 1381), coreen')
+out.append('  (11, page 949), russe (12, page 866) ou arabe (13, page 864, ordre')
+out.append('  visuel) du texte anglais E ; faux s\'il n\'y en a pas. Un % de E est')
+out.append('  une partie variable, recopiee a la place du % de la traduction.')
 out.append('  ECRIT PAR TOOLS/MKCJKTX.PY : modifier les textes dans cet outil. }')
-out.append('Function CjkPick(Lg : LongInt; Var R : String; A, B, C : String) : Boolean;')
+out.append('Function CjkPick(Lg : LongInt; Var R : String; A, B, C, D, E : String) : Boolean;')
 out.append('Begin')
-out.append('  If Lg = 9 Then R := A Else If Lg = 10 Then R := B Else R := C;')
+out.append('  If Lg = 9 Then R := A Else If Lg = 10 Then R := B Else If Lg = 11 Then R := C')
+out.append('  Else If Lg = 12 Then R := D Else R := E;')
 out.append('  CjkPick := True;')
 out.append('End;')
 out.append('')
@@ -247,9 +374,11 @@ out.append('  CjkText := False;')
 out.append('  V := \'\';')
 tmpl = []
 for e, j, c, k in T:
+    if e not in RA:
+        sys.exit('sans traduction russe et arabe : ' + e)
     bs = []
-    for txt, cd in zip((j, c, k), CODECS):
-        b = txt.encode(cd)
+    for txt, cd in zip((j, c, k) + RA[e], CODECS):
+        b = enc(txt, cd)
         if len(b) > 255:
             sys.exit('trop long (%d octets) : %s' % (len(b), txt))
         bs.append(b)
@@ -261,7 +390,9 @@ for e, j, c, k in T:
     out.append('    CjkText := CjkPick(Lg, R,')
     out.append('      ' + lit(bs[0]) + ',')
     out.append('      ' + lit(bs[1]) + ',')
-    out.append('      ' + lit(bs[2]) + ');')
+    out.append('      ' + lit(bs[2]) + ',')
+    out.append('      ' + lit(bs[3]) + ',')
+    out.append('      ' + lit(bs[4]) + ');')
     out.append('    Exit;')
     out.append('  End;')
 for e, bs in tmpl:
@@ -273,7 +404,9 @@ for e, bs in tmpl:
     out.append('    CjkText := CjkPick(Lg, R,')
     out.append('      ' + lit(bs[0]) + ',')
     out.append('      ' + lit(bs[1]) + ',')
-    out.append('      ' + lit(bs[2]) + ');')
+    out.append('      ' + lit(bs[2]) + ',')
+    out.append('      ' + lit(bs[3]) + ',')
+    out.append('      ' + lit(bs[4]) + ');')
     out.append('    P := Pos(\'%\', R);')
     out.append('    If P > 0 Then R := Copy(R, 1, P - 1) + V + Copy(R, P + 1, 255);')
     out.append('    Exit;')

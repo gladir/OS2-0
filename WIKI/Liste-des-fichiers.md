@@ -560,7 +560,19 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKCJKTX.PY</b></td>
-			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; signale les textes anglais sans traduction.</td>
+			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; aussi les textes russes (page 866) et arabes (page 864, par TOOLS/CP864.PY) ; signale les textes anglais sans traduction.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKSBCS.PY</b></td>
+			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique) et 864 (arabe), 2 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/CP864.PY</b></td>
+			<td>Module hôte (nouveau) : met un texte arabe en forme pour la page 864 (formes isolée, initiale, médiane et finale, ligatures lam-alef) et en ordre visuel (droite à gauche, suites latines gardées dans l'ordre) ; utilisé par MKCJKTX.PY et MKSHELTX.PY.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKSHELTX.PY</b></td>
+			<td>Outil hôte (nouveau) : traductions du bureau en 13 langues (anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe, arabe), écrites en octets de leur page de codes dans PMSHELL.PAS et LAUNCHPAD.PAS (fonctions <code>TrIdx</code> et <code>TrGet</code>) ; signale les textes affichés qui n'ont pas de traduction.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/UPADMIN.PAS</b></td>

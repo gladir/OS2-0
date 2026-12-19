@@ -9,6 +9,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Bureau : menu Nouveau et fenêtres redimensionnables](#bureau--menu-nouveau-et-fenêtres-redimensionnables)
 - [Bureau et dossiers : Couper, Copier, Coller, Sélectionner tout, Renommer](#bureau-et-dossiers--couper-copier-coller-sélectionner-tout-renommer)
 - [LaunchPad (LAUNCHPAD.PAS)](#launchpad-launchpadpas)
+- [Bureau en quatorze langues (nouveau)](#bureau-en-quatorze-langues-nouveau)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -58,7 +59,7 @@ L'écran de Presentation Manager n'est plus limité au VGA 640 x 480 x 16 couleu
 	<tr><td>Entrée</td><td>Délai du double clic, boutons de la souris inversés (gaucher : SV_SWAPBUTTON, géré par PMWIN).</td></tr>
 	<tr><td>Logo</td><td>Logo au démarrage du bureau : aucun, 3 ou 5 secondes, jusqu'à un clic.</td></tr>
 	<tr><td>Général</td><td>Couleur du fond du bureau (16 couleurs).</td></tr>
-	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; elle revient à <code>850,437</code> pour une langue latine.</td></tr>
+	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau), russe (RU, nouveau), arabe (AR, nouveau). Le bureau et le LaunchPad changent aussitôt de langue (voir <a href="#bureau-en-quatorze-langues-nouveau">Bureau en quatorze langues</a>). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; pour le russe et l'arabe, <code>850,866</code> ou <code>850,864</code> ; elle revient à <code>850,437</code> pour une langue latine.</td></tr>
 </table>
 
 Les réglages sont gardés dans OS2.INI (application PMSHELL). Le programme <b>DLL/TESTVIO.PAS</b> vérifie les modes VESA (800 x 600 x 256 et 1024 x 768 x 32 bits : pels de la mémoire linéaire, retour au texte) ; TESTGPI et TESTWIN passent aussi en 1024 x 768 x 32 bits. Une correction d'OS2PC a accompagné ce travail : dans les blocs asm, STOSW, MOVSW, LODSW, SCASW et CMPSW (avec ou sans REP) sont maintenant de vraies instructions sur des mots de 16 bits (préfixe 66h) au lieu de devenir STOSD, MOVSD...
@@ -175,3 +176,28 @@ Le fichier <b>LAUNCHPAD.PAS</b> est le <b>LaunchPad</b> d'OS/2 Warp 3 (<b>LAUNCH
 Les dossiers, les programmes et les fichiers sont ouverts par le bureau : le LaunchPad écrit la demande dans OS2.INI (PMSHELL, REQ<i>n</i> : OPEN, DRIVES, SYS, TEMPL, CMD, RUN, BATCH, VIEW, WINLIST, HELP, INFO, SHUTDOWN) et poste WM_USER + 1 à la fenêtre du bureau (PMSHELL, HWND) ; un objet déposé par PMSHELL arrive par LAUNCHPAD, DEPOT et WM_USER + 1 à la barre.
 
 Pour que deux programmes de PM partagent l'écran, PMWIN.DLL remet maintenant la souris et le clavier à la file de la fenêtre visée, même quand c'est un autre processus qui a lu l'événement (une touche pour un autre processus lui est mise en attente : ses crochets, accélérateurs et procédures sont appelés par lui), et une fenêtre qui se dessine fait redessiner les fenêtres des autres processus placées au-dessus d'elle. Deux corrections d'OS2PC ont aussi été nécessaires : l'instruction <code>F(x)^.champ := valeur</code> (fonction qui rend un pointeur) était compilée comme un simple appel, et <code>GetMem(Pointer(v), n)</code> rangeait le pointeur ailleurs que dans <code>v</code>.
+
+## Bureau en quatorze langues (nouveau)
+
+Le bureau (PMSHELL.EXE) et le LaunchPad parlent maintenant toutes les langues du programme d'installation : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe et arabe. Les noms des dossiers et des objets, les menus (contextuels et barres de menus), les titres des fenêtres, les carnets de paramètres (onglets, boutons, cases), les boîtes de message et les tiroirs du LaunchPad sont traduits ; les noms des fichiers et les noms propres des programmes restent tels quels.
+
+**Rechargement automatique** : un changement de langue dans l'onglet Langue du carnet Système - Paramètres s'applique aussitôt, sans redémarrer : le bureau redessine ses icônes et ses dossiers ouverts dans la nouvelle langue, retitre ses fenêtres, refait le carnet ouvert et avertit le LaunchPad (message `WM_USER + 3`, la fenêtre du LaunchPad est lue dans OS2.INI, LAUNCHPAD, HWND), qui redessine sa barre et ses tiroirs. La ligne « Le bureau change de langue aussitôt. » de l'onglet le rappelle. `SET LANGUAGE=` est aussi écrit dans CONFIG.SYS, pour les autres programmes et le démarrage suivant.
+
+Fonctionnement : les textes français du source restent les clefs ; à l'affichage, `Tr` cherche le texte dans une table (hachage de 512 entrées) et rend sa traduction dans la langue choisie (`LangTr`), ou le texte français s'il n'en a pas. Les tables sont écrites dans PMSHELL.PAS et LAUNCHPAD.PAS par l'outil hôte [TOOLS/MKSHELTX.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSHELTX.PY) (entre les lignes `{ --- debut des traductions du bureau (TOOLS/MKSHELTX.PY) --- }` et `{ --- fin des traductions du bureau --- }`), en octets de la page de codes de chaque langue : 850 pour les langues latines, 932, 1381 et 949 pour le japonais, le chinois et le coréen, 866 pour le russe et 864 pour l'arabe (formes de présentation en ordre visuel, par [TOOLS/CP864.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/CP864.PY)). Environ 435 textes pour le bureau et 30 de plus pour le LaunchPad ; le source reste en ASCII. Chaque programme change la page de codes de sa file de messages (`WinSetCp`) selon la langue.
+
+Le libellé d'une icône est coupé en lignes selon l'écriture : aux espaces pour les langues latines et le russe, entre deux caractères à double octet pour le japonais, le chinois et le coréen, et en prenant les mots par la droite pour l'arabe.
+
+<img width="640" height="480" alt="OS2-Zero : bureau en anglais" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_EN.png" />
+<img width="640" height="480" alt="OS2-Zero : onglet Langue en anglais, aussitôt après le choix de l'anglais" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LANGUE_EN.png" />
+<img width="640" height="480" alt="OS2-Zero : onglet Langue en japonais" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LANGUE_JP.png" />
+<img width="640" height="480" alt="OS2-Zero : menu du LaunchPad en japonais" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LAUNCHPAD_JP.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau et menu en albanais" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_MENU_SQ.png" />
+<img width="640" height="480" alt="OS2-Zero : onglet Langue en russe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LANGUE_RU.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau en russe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_RU.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau en arabe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_AR.png" />
+<img width="640" height="480" alt="OS2-Zero : menu contextuel du bureau en arabe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_MENU_AR.png" />
+<img width="640" height="480" alt="OS2-Zero : onglet Langue en arabe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LANGUE_AR.png" />
+
+Essai (QEMU) : démarrage en français, onglet Langue -> English : le carnet, son titre, le bureau et le pied de page passent aussitôt à l'anglais ; puis arabe, russe, japonais (bureau et menu du LaunchPad) et albanais.
+
+Limites : les autres programmes (Explorateur, applications, jeux) ne sont pas encore traduits ; quelques textes composés à l'exécution restent en français ; dans les menus de l'arabe, le texte reste aligné à gauche ; le portugais, le suédois et le danois ont leurs propres traductions sur le bureau, alors que l'installation les affiche en anglais.

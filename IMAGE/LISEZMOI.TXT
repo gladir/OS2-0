@@ -1375,6 +1375,32 @@ l'assistant (la construction n'a pas besoin de Python). Pas encore fait :
 les methodes de saisie (kana-kanji, hangeul, pinyin) et la traduction
 des autres programmes.
 
+Russe et arabe (nouveau)
+------------------------
+Le programme d'installation parle aussi russe (SET LANGUAGE=RU, page de
+codes 866, pays 007 Russie) et arabe (AR, page 864, pays 785 pays
+arabes) : INSTALL /LANG:RU (AR), ou la liste Langue (quatorze langues).
+PMWIN.DLL et PMGPI.DLL contiennent les polices 8 x 16 des pages 866 et
+864 (TOOLS/MKSBCS.PY, GNU Unifont). Le texte arabe est range en ordre
+visuel avec les formes de presentation de la page 864 (TOOLS/CP864.PY) ;
+l'assistant coupe ses lignes par la droite et les aligne a droite.
+CONFIG.SYS : CODEPAGE=850,866 ou 850,864. DOSCALLS connait les pays 007
+et 785 et met en majuscules le cyrillique de la page 866. Le clavier
+reste US English (pas encore de disposition russe ni arabe).
+
+Bureau en quatorze langues (nouveau)
+------------------------------------
+Le bureau (PMSHELL.EXE) et le LaunchPad parlent les quatorze langues de
+l'installation : francais, anglais, allemand, espagnol, italien,
+albanais, portugais, suedois, danois, japonais, chinois, coreen, russe
+et arabe (dossiers, objets, menus, titres, carnets, messages, tiroirs).
+Un changement de langue dans l'onglet Langue du carnet Systeme -
+Parametres s'applique aussitot, sans redemarrer : le bureau se redessine
+dans la nouvelle langue et avertit le LaunchPad. Les traductions sont
+ecrites dans PMSHELL.PAS et LAUNCHPAD.PAS par TOOLS/MKSHELTX.PY ; le
+texte francais reste la clef, la fonction Tr rend sa traduction.
+Les autres programmes ne sont pas encore traduits.
+
 Souris (carnet Souris - Parametres)
 -----------------------------------
 Systeme OS2-Zero, Configuration du systeme, Souris :
