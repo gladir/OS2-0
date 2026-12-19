@@ -351,6 +351,11 @@ Var
   VbxFn, VbxNext : LongInt;
   VbxPk : Array[0..7] Of LongInt;
   VbxName, VbxErr : Array[0..63] Of Byte;
+  { mode integre de VirtualBox (VBOXGST.DLL, commandes 8 et 9) : mode
+    de l'hote (1 : region visible), somme de la derniere region envoyee,
+    rectangles (x1, y1, x2, y2, origine en haut a gauche) }
+  VbxSeam, VbxSum : LongInt;
+  VbxRc : Array[0..128 * 4 - 1] Of LongInt;
   GMode : LongInt;                        { 1 : ecran graphique }
   Susp, SuspPid, SuspTook : LongInt;      { ecran prete a un programme (WINSUSPENDSCREEN) }
   SesAddr, PmEpoch : LongInt;              { sessions du noyau (KrnSesCtl 15) }
@@ -7272,13 +7277,47 @@ Procedure VBoxClipSync; Forward;
 Procedure KClipSync; Forward;
 Function VBoxSimWanted : Boolean; Forward;
 
+{ Mode integre (seamless) de VirtualBox : l'hote n'affiche que la region
+  envoyee, les fenetres de premier niveau visibles (enfants du bureau),
+  sans le fond du bureau de PMSHELL (classe WPDesktop) ni celui de PM.
+  La region n'est renvoyee que si elle a change (somme des rectangles et
+  taille de l'ecran). }
+Procedure VBoxSeamless;
+Var I, N, X1, Y1, X2, Y2, Sum : LongInt;
+Begin
+  VbxPk[0] := 8; VbxPk[1] := 0;
+  If CallVb(VbxFn, LongInt(@VbxPk)) <> 0 Then
+  Begin
+    VbxSeam := VbxPk[1];
+    VbxSum := 0;
+  End;
+  If VbxSeam <> 1 Then Exit;
+  N := 0; Sum := ScrCX * 7 + ScrCY * 13 + 1;
+  For I := 2 To MaxWin - 1 Do
+    If (N < 128) And (WUse[I] <> 0) And (WPar[I] = 0) Then
+      If (WCls[I] < 0) Or (ClsGet(WCls[I]) <> 'WPDesktop') Then
+        If VisRect(I, X1, Y1, X2, Y2) Then
+        Begin
+          VbxRc[N * 4] := X1; VbxRc[N * 4 + 1] := ScrCY - Y2;
+          VbxRc[N * 4 + 2] := X2; VbxRc[N * 4 + 3] := ScrCY - Y1;
+          Sum := Sum * 31 + X1 * 3 + Y1 * 5 + X2 * 7 + Y2 * 11 + N;
+          Inc(N);
+        End;
+  If Sum = 0 Then Sum := 1;
+  If Sum = VbxSum Then Exit;
+  VbxSum := Sum;
+  VbxPk[0] := 9; VbxPk[1] := N; VbxPk[2] := LongInt(@VbxRc);
+  Dummy := CallVb(VbxFn, LongInt(@VbxPk));
+End;
+
 Procedure VBoxCheck;
 Var H, F, W, Hh, B, K : LongInt;
 Begin
   If GMode = 0 Then Exit;
   K := KGetTickCount;
   If (VbxNext <> 0) And (K - VbxNext < 0) Then Exit;
-  VbxNext := K + 300;
+  { mode integre : region suivie de plus pres (fenetres deplacees) }
+  If VbxSeam = 1 Then VbxNext := K + 100 Else VbxNext := K + 300;
   { une session plein ecran est au premier plan : le presse-papiers
     partage seul (il sert aussi a ces sessions, par le noyau) }
   If Not GMine Then
@@ -7311,6 +7350,8 @@ Begin
   If VbxFn = -1 Then Exit;
   { presse-papiers partage (VBOXGST.DLL, commandes 6 et 7) }
   VBoxClipSync;
+  { mode integre (VBOXGST.DLL, commandes 8 et 9) }
+  VBoxSeamless;
   VbxPk[0] := 3;
   If CallVb(VbxFn, LongInt(@VbxPk)) = 0 Then Exit;
   W := VbxPk[1] And Not 7; Hh := VbxPk[2]; B := VbxPk[3];
@@ -16931,7 +16972,7 @@ Var
 
 BEGIN
   GShad := 0; GDirty := 0; GFlushT := 0; GFlushLock := 0; GShadBlk := 0;
-  VbxFn := 0; VbxNext := 0;
+  VbxFn := 0; VbxNext := 0; VbxSeam := 0; VbxSum := 0;
   HwBit := $80000000;
   DropCombo := -1; DropList := -1; DropFill := 0;
   GMode := 0;
