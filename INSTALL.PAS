@@ -2512,6 +2512,8 @@ Begin
           (U = 'NNTPCLI.EXE') Or
           { Client Gopher }
           (U = 'GOPHERCL.EXE') Or
+          { Client Torrent (BitTorrent) }
+          (U = 'TORRENT.EXE') Or
           { Messagerie Telegram (MTProto 2.0) et Configuration TCP/IP }
           (U = 'TELEGRAM.EXE') Or (U = 'TCPCFG.EXE') Or
           { Serveur de jeux (GNP/1) et GAMENET.DLL, son client pour les jeux en ligne }

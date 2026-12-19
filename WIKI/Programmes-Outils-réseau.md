@@ -11,6 +11,7 @@ Le dossier **Outils réseau** du bureau regroupe les clients réseau. Ils utilis
 - [Outils réseau : Client Usenet (APPS/NNTPCLI.PAS)](#outils-réseau--client-usenet-appsnntpclipas)
 - [Outils réseau : Client Gopher (APPS/GOPHERCL.PAS)](#outils-réseau--client-gopher-appsgopherclpas)
 - [Outils réseau : Messagerie Telegram (APPS/TELEGRAM.PAS)](#outils-réseau--messagerie-telegram-appstelegrampas)
+- [Outils réseau : Client Torrent (APPS/TORRENT.PAS) (nouveau)](#outils-réseau--client-torrent-appstorrentpas-nouveau)
 
 ## Outils réseau : Client FTP (APPS/FTPCLI.PAS)
 
@@ -222,3 +223,33 @@ Essais dans QEMU (carte e1000, caméra USB émulée) : la clé d'autorisation es
 <img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, journal du protocole" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM4.png" />
 <img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, caméra : enregistrement d'un message vidéo rond" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM5.png" />
 <img width="640" height="480" alt="OS2-Zero : Messagerie Telegram, Aide : obtenir un api_id" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TELEGRAM6.png" />
+
+## Outils réseau : Client Torrent (APPS/TORRENT.PAS) (nouveau)
+
+
+Le dossier <b>Outils réseau</b> contient le <b>Client Torrent</b> (TORRENT.EXE, icône de trois pairs bleus reliés en triangle et d'une flèche verte qui descend vers un plateau). C'est un client <b>BitTorrent</b> écrit pour OS2-Zero en un seul fichier source compilé par OS2PC. Il a l'apparence d'OS/2 Warp : menus déroulants à mnémoniques, barre d'outils à icônes dessinées en GPI avec bulles d'aide, liste des torrents à colonnes, volet des détails en onglets, barre d'état et boîtes de dialogue grises. Il n'utilise que les API d'OS/2 : PMWIN, PMGPI, DOSCALLS, TCPIP32 et TLS32.
+
+<ul>
+	<li><b>Fichiers .torrent</b> : un fichier ou plusieurs (sous-dossiers, fichiers vides), avec <code>announce-list</code> (niveaux de trackers ; en cas d'échec, tracker suivant et attente croissante).</li>
+	<li><b>Liens magnet</b> (Fichier → Ajouter un lien magnet, Ctrl+U) : info hash en hexadécimal ou en base32, <code>dn</code>, <code>tr</code>, <code>x.pe</code>. Les métadonnées arrivent des pairs (BEP 9 et BEP 10, ut_metadata) et le .torrent est enregistré. Le bouton « Coller » lit le presse-papiers en entier, pour les liens de plus de 255 caractères.</li>
+	<li><b>Trackers</b> HTTP, HTTPS (par TLS32.DLL) et UDP (BEP 15) ; réponses compactes ou en liste ; événements started, completed et stopped.</li>
+	<li><b>Protocole entre pairs</b> (BEP 3) : pièces rares d'abord, puis mode fin de partie avec annulations. Chaque pièce est contrôlée par <b>SHA-1</b> : une pièce fausse est rejetée et le pair fautif est écarté.</li>
+	<li><b>Partage</b> : port d'écoute (6881 par défaut), 4 pairs débloqués plus 1 au hasard, arrêt à un ratio de partage, limites de débit en réception et en envoi (Options → Préférences).</li>
+	<li><b>Reprise</b> : au démarrage, les données déjà présentes sont vérifiées pièce par pièce et seules les pièces manquantes ou fausses sont téléchargées (Torrent → Vérifier les données).</li>
+	<li><b>Création d'un torrent</b> (Fichier → Créer un torrent, Ctrl+N) : un fichier ou un dossier, jusqu'à trois trackers, commentaire, taille des pièces (automatique ou choisie), torrent privé. Avec « Partager aussitôt », le torrent est partagé dès sa création.</li>
+	<li><b>Volet des détails</b> (F6), en onglets : Général (hash, dossier, taille, pièces, reçu et envoyé, ratio), Fichiers (taille et avancement de chacun), Pairs (adresse, client, débits), Trackers (état de chaque annonce), Journal.</li>
+	<li><b>Menus</b> : Fichier, Torrent (Démarrer, Suspendre, Vérifier les données, Supprimer de la liste, Supprimer avec les fichiers, Copier le lien magnet, Tout démarrer, Tout suspendre, Propriétés), Affichage (volet des détails, barre d'outils, filtres Tous, En cours, Terminés, Actifs), Options, Aide (Sommaire, Touches du clavier, Protocole BitTorrent, À propos). Un menu contextuel s'ouvre au bouton 2 de la souris.</li>
+	<li><b>Fonctionnement</b> : le fil de PM ne touche jamais au réseau. Un fil réseau et six fils auxiliaires (connexions, annonces, vérification, création) lui parlent par une file de commandes protégée par un sémaphore : le bureau reste réactif pendant un téléchargement.</li>
+	<li><b>Réglages</b> : TORRENT.INI dans C:\TORRENT\ (ou D:\TORRENT\ quand C: n'est pas accessible en écriture) garde la liste des torrents, les options et la position de la fenêtre. Les fichiers reçus vont par défaut dans C:\TORRENTS\ (ou D:\TORRENTS\).</li>
+	<li><b>Ligne de commande</b> : <code>TORRENT [fichier.torrent | "magnet:?..."] [/DIR:dossier] [/PORT:n] [/SEED]</code> ; <code>/CREATE:chemin /TRACKER:url /OUT:fichier /COMMENT:texte /PRIVATE /PIECE:Ko</code> crée un torrent ; <code>/TEST</code> écrit la progression sur COM1 (lignes <code>TORRENT PROGRESSION</code>, <code>TORRENT TERMINE</code>, <code>TORRENT ERREUR</code>) et <code>/QUIT</code> ferme le programme une fois le travail fini.</li>
+	<li><b>Free Pascal</b> : le même source se compile aussi en programme console Linux (<code>{$IFDEF OS2PC}</code>), avec en plus <code>/RATIO:</code>, <code>/TIMEOUT:</code>, <code>/PEERS:</code>, <code>/DLLIM:</code>, <code>/ULLIM:</code> et <code>/SELFTEST</code> (vecteurs SHA-1, bencode, magnet, adresses).</li>
+	<li><b>Limites</b> : pas de DHT, de PEX, de chiffrement MSE, d'IPv6 ni de BitTorrent v2 ; 2 Go par torrent, 16 torrents et 40 connexions au plus.</li>
+</ul>
+
+<b>Essais.</b> Dans QEMU (carte e1000), le CD en direct a téléchargé un torrent de deux fichiers (2,8 Mo, 46 pièces) depuis aria2 1.37 sur l'hôte, annoncé par un tracker HTTP. Toutes les pièces ont été contrôlées par SHA-1, l'état est passé à « Partage » et COM1 a reçu <code>TORRENT TERMINE</code>. Le même dossier a ensuite été transformé en nouveau torrent par Fichier → Créer un torrent (92 pièces de 32 Ko), puis partagé. Sous Linux, la version Free Pascal a aussi été essayée : trackers HTTP et UDP, plusieurs fichiers, reprise après un octet corrompu, liens magnet en hexadécimal et en base32, création puis partage vers aria2, pair qui envoie des données fausses, envoi limité à 500 Ko/s vers Transmission 4.0.5. HTTPS n'existe que sous OS/2 et n'a pas encore été essayé contre un vrai tracker.
+
+<img width="640" height="480" alt="OS2-Zero : dossier Outils réseau avec le Client Torrent" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TORRENT_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Torrent, téléchargement terminé et partagé (onglet Général)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TORRENT.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Torrent, onglet Journal (tracker et pair aria2)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TORRENT_JOURNAL.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Torrent, boîte Créer un torrent" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TORRENT_CREER.png" />
+<img width="640" height="480" alt="OS2-Zero : Client Torrent, torrent créé et partagé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/TORRENT_CREE.png" />

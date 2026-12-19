@@ -311,6 +311,10 @@ Const
     en sortent ; OB_ARCFILE : un fichier d'archive (.ZIP, .ARJ, .LZH...)
     d'un dossier, ouvert par ARCHIVE.EXE }
   IC_ARCHIVE = 197; OB_ARCFILE = 46;
+  { Outils reseau : Client Torrent (APPS/TORRENT.PAS) : trois pairs bleus
+    relies en triangle et une fleche verte qui descend vers un plateau
+    (le fichier recu par morceaux) }
+  IC_TORRENT = 198;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -2188,6 +2192,11 @@ Begin
           photos, messages video de la camera USB, APPS/TELEGRAM.PAS) }
         If FileExists('C:\TELEGRAM.EXE') Then
           Dummy := NewItem(V, IC_TELEGRAM, OB_GAME, 'Messagerie Telegram', 'C:\TELEGRAM.EXE');
+        { Client Torrent (BitTorrent : fichiers .torrent et liens magnet,
+          trackers HTTP, HTTPS et UDP, partage, creation de torrents,
+          APPS/TORRENT.PAS) }
+        If FileExists('C:\TORRENT.EXE') Then
+          Dummy := NewItem(V, IC_TORRENT, OB_GAME, 'Client Torrent', 'C:\TORRENT.EXE');
         { Configuration TCP/IP (carnet a la Warp 4 : adresse fixe ou DHCP,
           routage, DNS, HOSTS, pilote, serveurs au demarrage, TCPCFG.PAS) }
         If FileExists('C:\TCPCFG.EXE') Then
@@ -5557,6 +5566,29 @@ Begin
         End;
         GBox(Hps, X + 12, Y + 11, X + 17, Y + 14, CLR_YELLOW, DRO_FILL);
         GBox(Hps, X + 13, Y + 12, X + 16, Y + 13, CLR_BLUE, DRO_FILL);
+      End;
+    IC_TORRENT :
+      Begin
+        { trois pairs (disques bleus) relies en triangle, fleche verte
+          qui descend vers un plateau gris }
+        GLn(Hps, X + 5, Y + 26, X + 26, Y + 26, CLR_DARKGRAY);
+        GLn(Hps, X + 5, Y + 26, X + 15, Y + 19, CLR_DARKGRAY);
+        GLn(Hps, X + 26, Y + 26, X + 16, Y + 19, CLR_DARKGRAY);
+        GDisc(Hps, X + 5, Y + 26, 4, CLR_BLACK);
+        GDisc(Hps, X + 5, Y + 26, 3, CLR_BLUE);
+        GDisc(Hps, X + 26, Y + 26, 4, CLR_BLACK);
+        GDisc(Hps, X + 26, Y + 26, 3, CLR_BLUE);
+        GDisc(Hps, X + 15, Y + 19, 4, CLR_BLACK);
+        GDisc(Hps, X + 15, Y + 19, 3, CLR_CYAN);
+        GBox(Hps, X + 13, Y + 10, X + 18, Y + 15, CLR_GREEN, DRO_FILL);
+        GLn(Hps, X + 8, Y + 10, X + 23, Y + 10, CLR_DARKGREEN);
+        GLn(Hps, X + 9, Y + 9, X + 22, Y + 9, CLR_GREEN);
+        GLn(Hps, X + 10, Y + 8, X + 21, Y + 8, CLR_GREEN);
+        GLn(Hps, X + 11, Y + 7, X + 20, Y + 7, CLR_GREEN);
+        GLn(Hps, X + 12, Y + 6, X + 19, Y + 6, CLR_GREEN);
+        GLn(Hps, X + 13, Y + 5, X + 18, Y + 5, CLR_GREEN);
+        GLn(Hps, X + 14, Y + 4, X + 17, Y + 4, CLR_DARKGREEN);
+        FBox(Hps, X + 2, Y + 0, X + 29, Y + 3, CLR_PALEGRAY, CLR_BLACK);
       End;
     IC_ARCHIVE :
       Begin

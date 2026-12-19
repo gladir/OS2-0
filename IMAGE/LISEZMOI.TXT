@@ -39,7 +39,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               WORDIUM.EXE, MONSTER.GAT, LETTRE.PDF, EXCELSIO.EXE, BUDGET.XLC,
               BONJOUR.PAS, HELLO.PAS, IFCONFIG.EXE, IPCONFIG.EXE,
               PING.EXE, HOST.EXE, WGET.EXE, CURL.EXE, NET.EXE, SMB.IFS, OPENGL.DLL,
-              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TCPCFG.EXE,
+              GLTEST.EXE, FTPCLI.EXE, SSHCLI.EXE, MSTSC.EXE, GITCLI.EXE, SVNCLI.EXE, IRCCLI.EXE, NNTPCLI.EXE, GOPHERCL.EXE, TELEGRAM.EXE, TORRENT.EXE, TCPCFG.EXE,
               GAMESRV.EXE, GAMENET.DLL,
               VIRTUAL.EXE,
               SQLDEV.EXE, SQLCMD.EXE, PF.EXE, VP.EXE, DEMARRE.WAV,
@@ -2982,6 +2982,26 @@ rond (240 x 240). Pas d'appels video en direct. Journal du protocole
 dans Options. Schema TL de Telegram ecrit dans le source par
 TOOLS/MKTL.PY. TELEGRAM /TEST [mandataire] : essais sur COM1.
   OS2PC APPS\TELEGRAM.PAS                   -> TELEGRAM.EXE
+
+Client Torrent (TORRENT.EXE, dossier Outils reseau)
+---------------------------------------------------
+Client BitTorrent (source APPS\TORRENT.PAS, un seul fichier) aux menus,
+barre d'outils, liste a colonnes, volet des details en onglets
+(General, Fichiers, Pairs, Trackers, Journal) et boites grises d'OS/2.
+Fichiers .torrent (un ou plusieurs fichiers, announce-list) et liens
+magnet (Ctrl+U : hash hexadecimal ou base32, metadonnees recues des
+pairs). Trackers HTTP, HTTPS (TLS32.DLL) et UDP. Chaque piece est
+controlee par SHA-1 ; un pair qui envoie des donnees fausses est ecarte.
+Partage avec ratio, limites de debit, reprise par verification des
+donnees deja presentes, creation d'un torrent (Ctrl+N) a partir d'un
+fichier ou d'un dossier. Le reseau vit dans des fils a part : le bureau
+n'est jamais bloque. Reglages dans C:\TORRENT\TORRENT.INI, fichiers
+recus dans C:\TORRENTS\ (D:\ sur le CD en direct si C: est en lecture
+seule). TORRENT [fichier | "magnet:?..."] /DIR: /PORT: /SEED ;
+/CREATE:chemin /TRACKER: /OUT: /COMMENT: /PRIVATE /PIECE: ; /TEST
+(progression sur COM1) et /QUIT. Pas de DHT, de PEX ni de chiffrement
+MSE ; 2 Go par torrent.
+  OS2PC APPS\TORRENT.PAS                    -> TORRENT.EXE
 
 Configuration TCP/IP (TCPCFG.EXE, dossier Outils reseau)
 --------------------------------------------------------

@@ -511,6 +511,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Messagerie Telegram (dossier Outils réseau) : client <b>Telegram</b> pour un vrai compte, en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32, CAMERA.DLL) : protocole <b>MTProto 2.0</b> (clé d'autorisation Diffie-Hellman, AES-256 IGE, RSA, SRP pour la validation en deux étapes) par TCP ou HTTPS, conversations, messages, photos ; la <b>caméra USB</b> sert aux photos (JPEG) et aux messages vidéo (H.264 dans du MP4, vidéos rondes) ; schéma TL écrit dans le source par <code>TOOLS/MKTL.PY</code>.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/TORRENT.PAS</b></td>
+			<td>Client Torrent (dossier Outils réseau) : client <b>BitTorrent</b> en un seul fichier source (PMWIN, PMGPI, DOSCALLS, TCPIP32, TLS32) : fichiers .torrent et liens magnet (ut_metadata), trackers HTTP, HTTPS et UDP, protocole entre pairs avec contrôle SHA-1 des pièces, partage et ratio, limites de débit, reprise, création de torrents ; un fil réseau à part (le bureau n'est jamais bloqué) ; aussi compilable avec Free Pascal pour des essais sous Linux.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/WEBSRV.PAS</b></td>
 			<td>Serveur Web (dossier Outils réseau du bureau) : un seul fichier source pour le serveur (<code>WEBSRV /SERVICE</code> : HTTP/1.1, HTTPS en TLS 1.3, hôtes virtuels, pages <b>.psp</b> (Pascal Server Pages), <b>.asp</b> (VBScript) et <b>.php</b> (PHP) compilées et exécutées dans le serveur) et sa console de Presentation Manager dans le style d'IIS (arbre des sites et des fonctionnalités, panneau qui suit l'arbre, volet Actions, menus déroulants) ; démarrage avec OS/2 par une ligne <code>RUN=</code> de CONFIG.SYS, désactivé par défaut.</td>
 		</tr>

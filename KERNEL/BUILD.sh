@@ -404,6 +404,14 @@ echo "== Client Gopher (OS2PC : APPS/GOPHERCL.PAS, Gopher RFC 1436, signets)"
 # ceux de l'utilisateur (my.telegram.org), saisis dans le programme.
 echo "== Messagerie Telegram (OS2PC : APPS/TELEGRAM.PAS, MTProto 2.0, camera)"
 "$W/os2pc" -Q "$ROOT/APPS/TELEGRAM.PAS" "$W/cd/TELEGRAM.EXE"
+# Client Torrent (dossier Outils reseau) : un seul source, APPS/TORRENT.PAS
+# (BitTorrent ecrit en Pascal : fichiers .torrent et liens magnet (ut_metadata),
+# trackers HTTP, HTTPS (TLS32.DLL) et UDP, protocole entre pairs avec controle
+# SHA-1 des pieces, partage, limites de debit, reprise, creation de torrents ;
+# un fil reseau et des fils auxiliaires, le fil PM ne touche pas au reseau).
+# Le meme source se compile aussi avec Free Pascal pour des essais sous Linux.
+echo "== Client Torrent (OS2PC : APPS/TORRENT.PAS, BitTorrent, magnet, trackers)"
+"$W/os2pc" -Q "$ROOT/APPS/TORRENT.PAS" "$W/cd/TORRENT.EXE"
 # Serveur Web (dossier Outils reseau) : un seul source, APPS/WEBSRV.PAS, pour
 # le serveur (WEBSRV /SERVICE : HTTP/1.1, HTTPS TLS 1.3, hotes virtuels,
 # moteurs PSP, ASP et PHP integres) et sa console de Presentation Manager dans le

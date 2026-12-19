@@ -37,7 +37,7 @@ Uses Dos;
 
 Const
   SECT       = 2048;
-  MAX_FILES  = 1024;          { 128 jusqu'ici : au-dela, des fichiers etaient perdus en silence }
+  MAX_FILES  = 2048;          { 128, puis 1024 (le CD en compte plus de 1000 depuis 2026) : au-dela, MAKEISO s'arrete }
   MAX_DIRS   = 64;            { sous-repertoires de la racine }
 
 Type

@@ -17,6 +17,8 @@ Sous Windows, `KERNEL\BUILD.BAT` fait la même construction. Le répertoire de t
 
 Un programme de la racine qui ne se compile pas est signalé (« NOM : echec ») sans arrêter la construction ; une DLL qui ne se compile pas l'arrête.
 
+<b>Corrigé (MAKEISO, 2048 fichiers).</b> Le CD-ROM compte maintenant plus de 1000 fichiers (programmes, DLL, polices à double octet, exemples rangés dans leurs répertoires). La limite de `TOOLS/MAKEISO.PAS` passe de 1024 à 2048 fichiers ; au-delà, MAKEISO s'arrête avec le message « MAKEISO: plus de 2048 fichiers. » au lieu de perdre des fichiers en silence.
+
 ## Compiler un seul programme
 
 ```bash

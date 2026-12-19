@@ -278,6 +278,10 @@ REM Messagerie Telegram (Outils reseau) : MTProto 2.0 en Pascal, vrai compte, ph
 ECHO == Messagerie Telegram (OS2PC : APPS\TELEGRAM.PAS, MTProto 2.0, camera)
 ..\BUILD\OS2PC -Q ..\APPS\TELEGRAM.PAS ..\BUILD\CD\TELEGRAM.EXE
 IF NOT EXIST ..\BUILD\CD\TELEGRAM.EXE GOTO ERREUR
+REM Client Torrent (Outils reseau) : BitTorrent en Pascal, .torrent et liens magnet, trackers HTTP/HTTPS/UDP, partage, creation
+ECHO == Client Torrent (OS2PC : APPS\TORRENT.PAS, BitTorrent, magnet, trackers)
+..\BUILD\OS2PC -Q ..\APPS\TORRENT.PAS ..\BUILD\CD\TORRENT.EXE
+IF NOT EXIST ..\BUILD\CD\TORRENT.EXE GOTO ERREUR
 REM Serveur Web : aussi les bases Btrieve locales (Database.Connect('FOLDER=dossier'), ADODB, PDO btrieve:)
 ECHO == Serveur Web (OS2PC : APPS\WEBSRV.PAS, HTTP/HTTPS, PSP, ASP, PHP, console dans le style d'IIS)
 ..\BUILD\OS2PC -Q ..\APPS\WEBSRV.PAS ..\BUILD\CD\WEBSRV.EXE
