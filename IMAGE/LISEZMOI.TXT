@@ -4602,6 +4602,25 @@ demandee (Oui : memorisee dans C:\RESEAU\knownhosts.txt).
 Corrige : les mots de passe des boites de connexion s'affichaient en
 clair ; ils sont maintenant masques.
 
+SQL Developer : connexions exportees et importees (nouveau)
+----------------------------------------------------------
+  - cocher "Passer par un tunnel SSH" met 127.0.0.1 dans Serveur (hote)
+    (l'ancienne valeur revient si on decoche la case) ;
+  - l'Explorateur d'objets a une barre de defilement verticale (fleches,
+    piste, curseur a glisser ; la molette aussi) ;
+  - Outils (et menu contextuel de l'Explorateur d'objets) - Exporter les
+    connexions... : toutes les connexions dans un fichier .INI au format
+    de SQLDEV.INI (C:\CONNEXIO.INI par defaut), avec ou sans les mots de
+    passe memorises (seulement encodes en base64) ;
+  - Importer les connexions... : connexions d'un tel fichier ajoutees a
+    l'Explorateur et a SQLDEV.INI ; celles qui y sont deja sont sautees ;
+  - un mot de passe non memorise (connexion importee, ou relue au
+    demarrage) est demande a la premiere requete : base et serveur SSH
+    dans la meme boite.
+Corrige : apostrophes et guillemets typographiques, tirets longs, points
+de suspension et euro d'un texte UTF-8 s'affichaient en "?" ; ils sont
+remplaces par ' " - ... EUR.
+
 PascalFlow (PF.EXE, dossier Developer Kit)
 -----------------------------------------
 Flux d'automatisation dans l'esprit de Power Automate, avec l'apparence
