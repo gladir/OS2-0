@@ -2562,6 +2562,36 @@ Begin
  BatSubst:=R;
 End;
 
+{ %VARIABLE% d'une ligne tapee a l'invite ou donnee par CMD /C (comme le
+  CMD.EXE d'OS/2 et de Windows) : une variable absente ou vide reste
+  ecrite telle quelle ; %% et %0 a %9 ne sont pas touches (ils ne servent
+  que dans les fichiers de commandes et dans FOR). Les scripts de npm
+  (echo %npm_package_name%) passent par CMD /C. }
+Function EnvSubst(L:String):String;
+Var
+ R,V:String;
+ I,K:Integer;
+Begin
+ R:='';I:=1;
+ While I<=Length(L)do Begin
+  If(L[I]='%')and(I<Length(L))and Not(L[I+1]in['%','0'..'9',' '])Then Begin
+   K:=I+1;
+   While(K<=Length(L))and(L[K]<>'%')and(L[K]<>' ')do Inc(K);
+   If(K<=Length(L))and(L[K]='%')Then Begin
+    V:=GetEnv(Copy(L,I+1,K-I-1));
+    If V<>''Then Begin
+     R:=R+V;
+     I:=K+1;
+     Continue;
+    End;
+   End;
+  End;
+  R:=R+L[I];
+  Inc(I);
+ End;
+ EnvSubst:=R;
+End;
+
 { SETLOCAL : sauver l'environnement et le repertoire courant. La copie
   est faite d'entrees ASCIIZ a la suite (un 0 de plus a la fin), copiees
   octet par octet : Move sur une variable String ne passe pas par l'octet
@@ -2791,9 +2821,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=66;
+ NExtCmd=69;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-  'APPEND','ARJ','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COMMAND','COMP','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','FDISK','FIND','FORMAT','FSACCESS','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','MODE','MORE','MOVE','NET','OS2PC','PASCAL4','PATCH','PING','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+  'APPEND','ARJ','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COMMAND','COMP','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','FDISK','FIND','FORMAT','FSACCESS','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','MODE','MORE','MOVE','NET','NODE','NPM','NPX','OS2PC','PASCAL4','PATCH','PING','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
   'Cr'#130'er, lire et extraire des archives ARJ',
@@ -2838,6 +2868,9 @@ Const
   'Afficher un '#130'cran '#133' la fois',
   'D'#130'placer des fichiers',
   'Lecteurs r'#130'seau (NET USE)',
+  'Ex'#130'cuter du JavaScript (Zero Node.js, compatible Node.js)',
+  'G'#130'rer les paquets Node.js (compatible npm)',
+  'Ex'#130'cuter une commande d''un paquet npm (compatible npx)',
   'Compilateur Pascal d''OS2-Zero',
   'Pascal/4 : Pascal '#130'tendu aux instructions d''ABAP/4',
   'Appliquer des correctifs (octets) '#133' un fichier',
@@ -3431,6 +3464,7 @@ BEGIN
     { CMD /C commande parametres... : tout ce qui suit /C est la commande }
     CmdStr:=ParamStr(I);
     For J:=I+1 to ParamCount do CmdStr:=CmdStr+' '+ParamStr(J);
+    CmdStr:=EnvSubst(CmdStr);
     RunCommand;
     Option:=optNone;
     Break;
@@ -3450,6 +3484,7 @@ BEGIN
   Repeat
    ShowPrompt;
    ReadLn(CmdStr);
+   CmdStr:=EnvSubst(CmdStr);
    RunCommand;
   Until Terminated;
  End;

@@ -1428,6 +1428,35 @@ du systeme, Proprietes, Parametres...) ont maintenant leurs accents. Sur
 un systeme deja installe, une icone renommee reprend une fois sa place
 par defaut (position gardee dans OS2.INI sous le nom de l'objet).
 
+Zero Node.js : NPM, NPX et Zero Node.js Developer (dossier Developer Kit)
+-------------------------------------------------------------------------
+Zero Node.js est la plate-forme JavaScript d'OS2-Zero, compatible avec
+Node.js 22 et npm 10 ; elle peut comporter quelques ajouts ou differences
+par rapport a l'original (npm help et --zero-version le disent).
+  NPM (NPM.PAS) : gestionnaire de paquets compatible npm 10 (init,
+    install, ci, uninstall, update, ls, outdated, audit, run, exec, view,
+    pack, publish, config, cache, version, pkg, search...). Il lit le
+    registre registry.npmjs.org en HTTPS et ecrit package.json,
+    package-lock.json et node_modules comme npm. Cache C:\NPM\CACHE,
+    configuration C:\NPM\.npmrc, prefixe global C:\NPM (dans le PATH).
+    Le projet demande une unite a noms longs (HPFS, FAT32 VFAT ou D:).
+    Derriere un mandataire : npm config set https-proxy http://hote:port
+  NPX (NPX.PAS) : executeur de paquets compatible npx ; comme le vrai npx,
+    il passe par "npm exec" (npx cowsay hi, npx -p paquet commande).
+  Zero Node.js Developer (NODEDEV.EXE, APPS/NODEDEV.PAS) : EDI a fenetres
+    multiples, coloration de JavaScript, TypeScript, JSON et Markdown,
+    projets (package.json), scripts et dependances npm ; il lance node,
+    npm et npx sans geler le bureau et montre leur sortie en couleurs.
+    Exemples dans C:\NODEJS.
+Les liens symboliques n'existant pas, node_modules\.bin contient des
+lanceurs .cmd ; les modules natifs (node-gyp) ne se construisent pas.
+
+CMD.EXE : %VARIABLE% a l'invite et avec CMD /C (nouveau)
+--------------------------------------------------------
+Les %VARIABLE% sont maintenant remplacees aussi a l'invite et dans
+CMD /C (avant : seulement dans les fichiers de commandes) : ECHO %PATH%,
+et les scripts npm de style Windows (echo %npm_package_name%).
+
 Souris (carnet Souris - Parametres)
 -----------------------------------
 Systeme OS2-Zero, Configuration du systeme, Souris :

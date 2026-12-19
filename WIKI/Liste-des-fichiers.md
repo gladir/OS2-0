@@ -403,6 +403,22 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Zero C# Developer (dossier Developer Kit du bureau) : environnement de développement de Zero C# avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de C#, projets, modèles, choix de la cible (OS/2, Windows, DOS), compilation par CSC.EXE seulement, en arrière-plan, suivie dans une boîte de progression qui laisse la souris et le bureau libres, fenêtre Messages (double-clic : aller à l'erreur), exécution dans une fenêtre OS/2.</td>
 		</tr>
 		<tr>
+			<td><b>NPM.PAS</b></td>
+			<td>NPM de Zero Node.js (commande NPM, dossier Developer Kit) : gestionnaire de paquets compatible avec npm 10, écrit en un seul fichier Pascal (environ 18 600 lignes) : registre registry.npmjs.org en HTTPS, package.json, package-lock.json version 3, node_modules, semver, arbre de dépendances à la façon d'arborist, archives .tgz, cache dans C:\NPM\CACHE ; se compile aussi avec Free Pascal pour la comparaison avec le vrai npm sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>NPX.PAS</b></td>
+			<td>NPX de Zero Node.js (commande NPX) : exécuteur de paquets compatible avec npx ; traduit ses arguments vers <code>npm exec</code> et lance NPM.EXE, comme le vrai npx depuis npm 7.</td>
+		</tr>
+		<tr>
+			<td><b>APPS/NODEDEV.PAS</b></td>
+			<td>Zero Node.js Developer (dossier Developer Kit du bureau) : environnement de développement de Zero Node.js avec les menus et l'apparence d'OS/2 : éditeur à fenêtres multiples avec la coloration de JavaScript, TypeScript, JSON et Markdown, projets (package.json dans un carnet), scripts et dépendances npm, exécution de NODE.EXE, NPM.EXE et NPX.EXE dans un pseudo-terminal du noyau (sans geler le bureau), fenêtre Sortie avec couleurs ANSI et liens vers les lignes des piles d'erreur ; exemples dans C:\NODEJS.</td>
+		</tr>
+		<tr>
+			<td><b>IMAGE/NODEJS/*.JS</b></td>
+			<td>Exemples de Zero Node.js installés dans C:\NODEJS (BONJOUR, ASYNC, CLASSES, ERREUR, EVENEMNT, LIREFICH, MATH, QUESTION, SERVEUR, TESTS).</td>
+		</tr>
+		<tr>
 			<td><b>APPS/SOLDERUN.PAS</b></td>
 			<td>SolderRun-BPM (dossier Developer Kit du bureau) : éditeur de diagrammes de flux de données (DFD) hiérarchiques, portage de SR.PAS du dépôt CloneDRAW sur Presentation Manager, avec les menus et l'apparence d'OS/2 : processus, magasins de données, entités externes et flux, décomposition 1, 1.1, 1.1.1..., dictionnaires, rapports, vérification du modèle, fichiers .SRD, lecture des .DFD de SolderRun, export SVG et CSV ; SOLDERUN /EXEMPLE ouvre un modèle d'exemple.</td>
 		</tr>

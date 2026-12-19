@@ -37,6 +37,7 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : identificateurs non déclarés et lignes de plus de 255 caractères](#os2pc--identificateurs-non-déclarés-et-lignes-de-plus-de-255-caractères)
 - [OS2PC : des exécutables plus petits (ISO de 92,7 Mo à 71,5 Mo)](#os2pc--des-exécutables-plus-petits-iso-de-927-mo-à-715-mo)
 - [Programmes compressés (TOOLS/MKZEXE.PAS et noyau)](#programmes-compressés-toolsmkzexepas-et-noyau)
+- [OS2PC : Delete sur une AnsiString qui contient des #0 (corrigé)](#os2pc--delete-sur-une-ansistring-qui-contient-des-0-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -132,6 +133,10 @@ Essais : un programme d'essai (types et constantes du même nom dans trois proc�
 	<li><b>ANYMP4</b> (Convertisseur de format vidéo) et <b>VIDPLAY</b> (Visionneuse vidéo) : le décodeur AAC remettait son canal à zéro avec <code>SizeOf(TChannel)</code>, qui donnait le <code>TChannel</code> du décodeur AC3, déclaré plus loin (20 153 octets au lieu de 20 184) : les 31 derniers octets du canal n'étaient pas remis à zéro ;</li>
 	<li><b>BASH</b> : la commande <code>lex</code> allouait ses rangées avec <code>SizeOf(Integer)</code> = 4, parce que <code>TLanguage = Integer</code> de la commande <code>mkmanifest</code> avait renommé <code>Integer</code> ; c'est maintenant 2.</li>
 </ul>
+
+## OS2PC : Delete sur une AnsiString qui contient des #0 (corrigé)
+
+<b>Corrigé.</b> La routine du runtime d'OS2PC qui fait <code>Delete</code> sur une AnsiString (<code>ASTRDELETE</code>, dans <code>TOOLS/OS2PC.PAS</code>) recopiait la fin de la chaîne octet par octet jusqu'au premier #0 et laissait les anciens octets derrière lui. Une AnsiString peut contenir des #0 (données binaires) : <code>Delete(S, 1, K)</code> sur une réponse gzip ou une archive la corrompait. La fin de la chaîne (nouvelle longueur moins l'indice plus un octet, et le #0 final) est maintenant déplacée d'un bloc par <code>REP MOVSB</code>. Le défaut a été trouvé avec NPM de Zero Node.js (lecture HTTP « chunked » puis décompression) ; essai : <code>Delete(S, 5, 2)</code> sur <code>'AB'#0'CDEF'#0'GH'</code> donne maintenant <code>'AB'#0'CF'#0'GH'</code>. OS2PC corrigé se compile toujours lui-même.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

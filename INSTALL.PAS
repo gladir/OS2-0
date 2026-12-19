@@ -3594,6 +3594,9 @@ Begin
           { dossier Developer Kit : compilateur Zero C# (CSC), son EDI Zero C#
             Developer (CSDEV) et les exemples .CS (C:\CSHARP) }
           (U = 'CSC.EXE') Or (U = 'CSDEV.EXE') Or (Copy(U, Length(U) - 2, 3) = '.CS') Or
+          { dossier Developer Kit : Zero Node.js (NODE, NPM, NPX) et son EDI
+            Zero Node.js Developer (NODEDEV), exemples .JS dans C:\NODEJS }
+          (U = 'NODE.EXE') Or (U = 'NPM.EXE') Or (U = 'NPX.EXE') Or (U = 'NODEDEV.EXE') Or
           { commandes du systeme de base portees du depot corail : archives
             (ARJ, LHICE, UNZIP), images de disquette (DISKPC, UNDISKPC), WC }
           (U = 'ARJ.EXE') Or (U = 'LHICE.EXE') Or (U = 'UNZIP.EXE') Or (U = 'DISKPC.EXE') Or
@@ -4497,7 +4500,8 @@ Begin
   { FAT32.IFS : partitions FAT12, FAT16 et FAT32 des autres systemes }
   If Not TgtFat Then WLine(H, 'IFS=C:\FAT32.IFS /CACHE:64');
   WLine(H, 'SET COMSPEC=C:\CMD.EXE');
-  WLine(H, 'SET PATH=C:\;');
+  { C:\NPM : prefixe global de npm (npm install -g : commandes des paquets) }
+  WLine(H, 'SET PATH=C:\;C:\NPM;');
   WLine(H, 'SET LANGUAGE=' + LangCode(Lang));
   WLine(H, 'SET HELP=C:\AIDE;');
   WLine(H, 'SET OS2_SHELL=C:\CMD.EXE');

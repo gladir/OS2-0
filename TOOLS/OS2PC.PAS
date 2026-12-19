@@ -67491,12 +67491,15 @@ Begin
   E('CMP ECX,ESI'); E('JLE ' + R('ADL_A')); E('MOV ECX,ESI');
   L('ADL_A');
   E('SUB EDI,ECX'); E('MOV DWORD PTR [EAX-4],EDI');   { nouvelle longueur }
+  { la fin de la chaine (nouvelle longueur - index + 1 octets, plus le
+    NUL final) est deplacee par sa longueur : une AnsiString peut contenir
+    des #0 (donnees binaires) ; la copie s arretait au premier #0 et
+    laissait les anciens octets derriere (Delete(S, 1, K) sur une archive
+    ou une reponse gzip la corrompait) }
+  E('MOV EBX,EDI'); E('SUB EBX,EDX'); E('ADD EBX,2');
   E('LEA EDI,[EAX+EDX-1]');
   E('LEA ESI,[EDI+ECX]');
-  L('ADL_L');
-  E('MOV CL,BYTE PTR [ESI]'); E('MOV BYTE PTR [EDI],CL');
-  E('INC ESI'); E('INC EDI');
-  E('TEST CL,CL'); E('JNZ ' + R('ADL_L'));
+  E('MOV ECX,EBX'); E('CLD'); E('REP MOVSB');
   L('ADL_X');
   E('POPAD'); E('RET');
 End;

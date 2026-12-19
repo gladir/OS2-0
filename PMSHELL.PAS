@@ -320,6 +320,9 @@ Const
     blanche bordee de bleu, ligne rouge, deux batons croises et la
     rondelle noire }
   IC_HOCKEY = 199;
+  { Developer Kit : Zero Node.js Developer (APPS/NODEDEV.PAS, EDI de
+    NODE.EXE, NPM.EXE et NPX.EXE) : hexagone vert portant JS en blanc }
+  IC_NODEDEV = 200;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -10931,6 +10934,10 @@ Begin
         { Python 3 : deuxieme objet du meme PYTHON3.EXE que dans Outils IA }
         If FileExists('C:\PYTHON3.EXE') Then
           Dummy := NewItem(V, IC_PYTHON, OB_GAME, 'Python 3', 'C:\PYTHON3.EXE');
+        { Zero Node.js Developer : EDI multifenetre (coloration JavaScript)
+          qui lance NODE.EXE, NPM.EXE et NPX.EXE, exemples dans C:\NODEJS }
+        If FileExists('C:\NODEDEV.EXE') Then
+          Dummy := NewItem(V, IC_NODEDEV, OB_GAME, 'Zero Node.js Developer', 'C:\NODEDEV.EXE');
       End;
     VK_SETUP :
       Begin
@@ -14101,6 +14108,31 @@ Begin
         GLn(Hps, X + 23, Y + 4, X + 24, Y + 14, CLR_WHITE);
         GLn(Hps, X + 17, Y + 11, X + 27, Y + 11, CLR_WHITE);
         GLn(Hps, X + 17, Y + 7, X + 27, Y + 7, CLR_WHITE);
+      End;
+    IC_NODEDEV :
+      Begin
+        { hexagone a pointe en haut (logo de Node.js) rempli ligne par
+          ligne : bord vert fonce, interieur vert ; lettres JS en blanc }
+        For K := -14 To 14 Do
+        Begin
+          If Abs(K) <= 7 Then R := 13 Else R := (13 * (14 - Abs(K))) Div 7;
+          GLn(Hps, X + 16 - R, Y + 16 + K, X + 16 + R, Y + 16 + K, CLR_DARKGREEN);
+          If (Abs(K) <= 12) Then
+          Begin
+            If Abs(K) <= 6 Then C := 11 Else C := (11 * (13 - Abs(K))) Div 7;
+            If C > 0 Then GLn(Hps, X + 16 - C, Y + 16 + K, X + 16 + C, Y + 16 + K, CLR_GREEN);
+          End;
+        End;
+        { J }
+        GBox(Hps, X + 11, Y + 10, X + 12, Y + 21, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 7, Y + 10, X + 12, Y + 11, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 7, Y + 10, X + 8, Y + 13, CLR_WHITE, DRO_FILL);
+        { S }
+        GBox(Hps, X + 16, Y + 20, X + 23, Y + 21, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 16, Y + 15, X + 17, Y + 21, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 16, Y + 15, X + 23, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 22, Y + 10, X + 23, Y + 16, CLR_WHITE, DRO_FILL);
+        GBox(Hps, X + 16, Y + 10, X + 23, Y + 11, CLR_WHITE, DRO_FILL);
       End;
     IC_ZGREP :
       Begin

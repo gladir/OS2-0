@@ -650,6 +650,17 @@ Exemples PASCAL4 "$ROOT"/IMAGE/PASCAL4/*.ABP
 # asynchrone, progression par memoire partagee \SHAREMEM\ZCSC.PRG)
 echo "== Zero C# Developer (OS2PC : APPS/CSDEV.PAS, EDI de CSC.EXE)"
 "$W/os2pc" -Q "$ROOT/APPS/CSDEV.PAS" "$W/cd/CSDEV.EXE" > "$W/CSDEV.log" 2>&1 || { cat "$W/CSDEV.log"; exit 1; }
+# Dossier Developer Kit : Zero Node.js (NODE.PAS, NPM.PAS et NPX.PAS de la
+# racine, compiles par la boucle des commandes) : moteur JavaScript et
+# environnement compatibles Node.js, gestionnaire de paquets compatible npm
+# (registre registry.npmjs.org en HTTPS), executeur de paquets compatible npx.
+# Zero Node.js Developer (APPS/NODEDEV.PAS) est leur EDI : fenetres
+# multiples, coloration JavaScript, menus OS/2 ; il lance NODE.EXE, NPM.EXE
+# et NPX.EXE dans un pseudo-terminal du noyau (sans geler le bureau).
+# Exemples IMAGE/NODEJS (.JS) dans C:\NODEJS
+echo "== Zero Node.js Developer (OS2PC : APPS/NODEDEV.PAS, EDI de NODE, NPM et NPX)"
+"$W/os2pc" -Q "$ROOT/APPS/NODEDEV.PAS" "$W/cd/NODEDEV.EXE" > "$W/NODEDEV.log" 2>&1 || { cat "$W/NODEDEV.log"; exit 1; }
+Exemples NODEJS "$ROOT"/IMAGE/NODEJS/*.JS
 # Grep pour OS2Zero (APPS/ZGREP.PAS, dossier Systeme OS2-Zero) : recherche
 # de texte ou d'expressions regulieres dans les fichiers d'un dossier, dans
 # l'esprit de grepWin, avec remplacement ; l'Explorateur OS2-Zero l'ouvre sur
