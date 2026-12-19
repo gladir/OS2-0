@@ -687,6 +687,8 @@ Essais :
 
 <img width="640" height="480" alt="OS2-Zero : npm help, avec le message de compatibilité de Zero Node.js" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NPM_AIDE.png" />
 
+**Nouveau : `npm /?`.** Comme les commandes d'OS/2 et de DOS, `npm /?` affiche l'aide générale de npm (la même que `npm -h`, `npm -?` ou `npm --help`), et `npm <commande> /?` l'aide de cette commande (`npm install /?` donne l'usage, les options et les alias de `npm install`). C'est un ajout de Zero Node.js, cité dans l'aide (« npm /? ... (Zero Node.js) » et la ligne « Zero Node.js additions »). Essai (QEMU, invite de commandes par COM1) : `npm /?` et `npm install /?` affichent bien ces aides.
+
 ### NPX : exécuteur de paquets compatible npx
 
 Comme le vrai `npx` depuis npm 7, `NPX.EXE` traduit ses arguments vers <code>npm exec</code> : il insère <code>exec</code> et <code>--</code> avant le premier argument, réécrit <code>-p</code> en <code>--package</code>, <code>--shell</code> en <code>--script-shell</code> et <code>--no-install</code> en <code>--yes=false</code>, développe les abréviations de npm et affiche les messages de npx pour les options retirées (<code>npx: the --npm argument has been removed.</code>). Il lance ensuite NPM.EXE (variable <code>ZERO_NPM</code>, sinon le dossier de NPX.EXE, sinon le PATH) et rend son code de sortie : cache, <code>node_modules\.bin</code> et question « Ok to proceed? » sont ceux de <code>npm exec</code>. Exemples : <code>npx cowsay hi</code>, <code>npx -y -p is-number -c "echo ok"</code>, <code>npx -p typescript tsc --version</code>.

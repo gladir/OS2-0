@@ -6275,6 +6275,14 @@ Begin
   While K <= High(A) Do
   Begin
     S := A[K];
+    { /? : aide, a la facon des commandes d'OS/2 et de DOS (comme -h,
+      -? et --help : npm /? donne l'aide generale, npm install /? celle
+      de la commande) }
+    If S = '/?' Then
+    Begin
+      A[K] := '--usage';
+      S := A[K];
+    End;
     If S = '--' Then
     Begin
       Inc(K);
@@ -16490,6 +16498,7 @@ Begin
   StdOut('npm help <term>    search for help on <term>');
   StdOut('npm help npm       more involved overview');
   StdOut('npm --zero-version show the Zero Node.js version (Zero Node.js)');
+  StdOut('npm /?             same as npm -h; npm <command> /? (Zero Node.js)');
   StdOut('');
   StdOut('All commands:');
   StdOut('');
@@ -16525,7 +16534,7 @@ Begin
   StdOut('More configuration info: npm help config');
   StdOut('Configuration fields: npm help 7 config');
   StdOut('');
-  StdOut('Zero Node.js additions: --zero-version, --zero-utf8, script-shell=bash|cmd');
+  StdOut('Zero Node.js additions: /?, --zero-version, --zero-utf8, script-shell=bash|cmd');
   StdOut('');
   StdOut('npm@' + NPM_VERSION + ' ' + NpmDir);
 End;
