@@ -1451,6 +1451,14 @@ par rapport a l'original (npm help et --zero-version le disent).
 Les liens symboliques n'existant pas, node_modules\.bin contient des
 lanceurs .cmd ; les modules natifs (node-gyp) ne se construisent pas.
 
+OS2PC : constante chaine indexee (corrige)
+------------------------------------------
+Avec Const DIG = '0123456789abcdef', DIG[I] lisait le caractere I + 1 et
+Move(DIG[1], ...) copiait n'importe quoi. C'est corrige ; le Pendu, Outlink
+(sauvegardes), Paint (signature des GIF enregistres), Sumy
+et L'Apocalypse des Smilings sont recompiles. Les sauvegardes d'Outlink et
+les parties de L'Apocalypse des Smilings deja enregistrees restent lisibles.
+
 CMD.EXE : %VARIABLE% a l'invite et avec CMD /C (nouveau)
 --------------------------------------------------------
 Les %VARIABLE% sont maintenant remplacees aussi a l'invite et dans

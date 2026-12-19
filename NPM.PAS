@@ -1628,9 +1628,10 @@ Const
   HexDig = '0123456789abcdef';
   B64Chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
-{ Note OS2PC : l'indexation directe d'une constante chaine (HexDig[I])
-  lit le caractere I + 1 ; on recopie donc la constante dans une variable
-  avant de l'indexer (ici et dans Base64Enc). }
+{ Note OS2PC : avant sa correction, OS2PC lisait le caractere I + 1 quand
+  on indexait directement une constante chaine (HexDig[I]) ; la constante
+  est recopiee dans une variable avant d'etre indexee (ici et dans
+  Base64Enc), ce qui reste juste avec le compilateur corrige. }
 Function HexStr(Const S : AnsiString) : AnsiString;
 Var K : LongInt; Dg : AnsiString;
 Begin

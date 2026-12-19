@@ -14104,6 +14104,10 @@ Var
   LastPrimaryName : TString; { dernier ident charge par ParsePrimary }
   LastVarTypeIdx : LongInt; { type index du dernier ident charge }
   LastExprIsPascalStr : Boolean; { True = EAX pointe sur format Pascal [len][chars][NUL] }
+  { True = EAX vient d'etre charge par GenLoadVar avec l'adresse d'une
+    constante chaine nommee rangee en ASCIIZ (sans octet de longueur) :
+    NOM[i] doit reculer d'un octet, comme le litteral 'abc'[i] }
+  LastLoadConstAsciiz : Boolean;
   WantCharLit : Boolean;   { contexte Char : un litteral d un caractere est un code, pas une chaine }
 
   { Pile de boucles pour Break/Continue (TODO 13) }
@@ -14543,6 +14547,7 @@ Var
   OLevel, OPI, OLI, OParI : LongInt;
 Begin
   Up := StrUpperCase(Name);
+  LastLoadConstAsciiz := False;
   LastVarTypeIdx := GetVarTypeIdx(PI, Up);
   If PI >= 0 Then
   Begin
@@ -14671,6 +14676,7 @@ Begin
         EmitInstr('LEA EAX,[' + DataTab^[SymTab^[SI]^.Offset]^.LblName + ']');
         LastVarTypeIdx := TY_IDX_STRING;
         LastExprIsPascalStr := DataTab^[SymTab^[SI]^.Offset]^.IsPStr;   { constante avec #0 : format Pascal }
+        LastLoadConstAsciiz := Not LastExprIsPascalStr;
         Exit;
       End;
       If TypeIsReal(SymTab^[SI]^.TypeIdx) And W32Fpu And (SymTab^[SI]^.Offset >= 0) And
@@ -15292,6 +15298,20 @@ Begin
   End;
   If W32Fpu Then EnsureImplicitGlobal(Up);
   SI := SymFind(Up);
+  { adresse d'une constante chaine nommee (Move(NOM[1], ...), @NOM[i]) :
+    sa donnee statique ; sans ce cas, le nom d'une variable inexistante
+    etait pris (Move copiait n'importe quoi). En ASCIIZ (sans octet de
+    longueur), NOM[i] recule d'un octet comme pour la lecture. }
+  If W32Fpu And (SI >= 0) And (SymTab^[SI]^.Kind = SK_CONST) And
+     (SymTab^[SI]^.TypeIdx = TY_IDX_STRING) And (SymTab^[SI]^.Offset >= 0) And
+     (SymTab^[SI]^.Offset < DataCount) And (DataTab^[SymTab^[SI]^.Offset]^.Kind = DK_STR) Then
+  Begin
+    EmitInstr('LEA EAX,[' + DataTab^[SymTab^[SI]^.Offset]^.LblName + ']');
+    If (Not DataTab^[SymTab^[SI]^.Offset]^.IsPStr) And (Not EPAtEnd) And
+       (TokenPool^[EP]^.Kind = TK_PUNCT) And TokIsP(EP, '[') Then
+      EmitInstr('DEC EAX');
+    Exit;
+  End;
   If SI >= 0 Then
     VarRef := SymTab^[SI]^.MangledName
   Else
@@ -15408,7 +15428,15 @@ Begin
     Begin
       SI := SymFind(Up);
       If (SI >= 0) And (SymTab^[SI]^.Kind = SK_VAR) Then IsVarName := True
-      Else If (SI < 0) And (WithDepth > 0) And (WithFieldIndex(Up, FOfs) >= 0) Then IsVarName := True;
+      Else If (SI < 0) And (WithDepth > 0) And (WithFieldIndex(Up, FOfs) >= 0) Then IsVarName := True
+      { Move(NOM[1], ...) d'une constante chaine nommee : l'adresse de son
+        caractere (elle etait evaluee comme une valeur : le code du
+        caractere servait d'adresse) }
+      Else If (SI >= 0) And (SymTab^[SI]^.Kind = SK_CONST) And
+              (SymTab^[SI]^.TypeIdx = TY_IDX_STRING) And (SymTab^[SI]^.Offset >= 0) And
+              (SymTab^[SI]^.Offset < DataCount) And
+              (DataTab^[SymTab^[SI]^.Offset]^.Kind = DK_STR) And TokIsPunct(EP + 1, '[') Then
+        IsVarName := True;
     End;
     { F(...)^... (Move(F^[0], ...)) : adresse dans ce que rend la fonction }
     If (Not IsVarName) And (FuncDerefAt(PI, EP) >= 0) Then IsVarName := True;
@@ -25110,7 +25138,13 @@ Begin
       { 'abc'[i] : le litteral est en ASCIIZ (pas d octet de longueur) }
       If W32Fpu And (EP > 0) And (TokenPool^[EP - 1]^.Kind = TK_STRING) And
          (Not LastExprIsPascalStr) Then
+        EmitInstr('DEC EAX')
+      { NOM[i] d'une constante chaine nommee (Const NOM = '...') : elle est
+        aussi en ASCIIZ ; sans ce recul, NOM[i] lisait le caractere i + 1 }
+      Else If W32Fpu And LastLoadConstAsciiz And (EP > 0) And
+              (TokenPool^[EP - 1]^.Kind = TK_IDENT) And (Not LastExprIsPascalStr) Then
         EmitInstr('DEC EAX');
+      LastLoadConstAsciiz := False;
       Inc(EP);
       SavedTypeIdx := LastVarTypeIdx;
       ParseIndexW32(PI, SavedTypeIdx);
