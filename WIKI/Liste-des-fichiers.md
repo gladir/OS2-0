@@ -368,7 +368,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/SQLDEV.PAS</b></td>
-			<td>SQL Developer (dossier Developer Kit du bureau) : outil des bases de données dans l'esprit de SQL Server Management Studio, avec les menus et l'apparence d'OS/2 : Explorateur d'objets en arbre à gauche, éditeur SQL à coloration syntaxique en haut à droite, grille des résultats et messages en bas à droite ; PostgreSQL et MariaDB/MySQL par le réseau, bases SQL Server en fichiers .MDF par SQLCMD.EXE, tables en fichiers dBASE, CSV, Clarion, Btrieve et MyISAM par son moteur SQL local (cellules modifiables dans la grille).</td>
+			<td>SQL Developer (dossier Developer Kit du bureau) : outil des bases de données dans l'esprit de SQL Server Management Studio, avec les menus et l'apparence d'OS/2 : Explorateur d'objets en arbre à gauche, éditeur SQL à coloration syntaxique en haut à droite, grille des résultats et messages en bas à droite ; PostgreSQL et MariaDB/MySQL par le réseau, bases SQL Server en fichiers .MDF par SQLCMD.EXE, tables en fichiers dBASE, CSV, Clarion, Btrieve et MyISAM par son moteur SQL local (cellules modifiables dans la grille) ; tunnel SSH intégré vers les serveurs MariaDB, MySQL et PostgreSQL joignables seulement par SSH (mot de passe ou clé privée OpenSSH ou .pem, Ed25519 ou RSA).</td>
 		</tr>
 		<tr>
 			<td><b>PF.PAS</b></td>
