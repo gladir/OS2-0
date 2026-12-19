@@ -315,6 +315,10 @@ Const
     relies en triangle et une fleche verte qui descend vers un plateau
     (le fichier recu par morceaux) }
   IC_TORRENT = 198;
+  { Jeux : Hockey - La ligne nationale de l'Arctique (HOCKEY.PAS) : glace
+    blanche bordee de bleu, ligne rouge, deux batons croises et la
+    rondelle noire }
+  IC_HOCKEY = 199;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -1671,7 +1675,7 @@ Begin
   Else If Pos(B, ' MAHJONGG SUDOKU HEX2048 SOKOBAN HANOIS LIGHTS HANGMAN TILEMAN ANAGRAM ARRAYP MAITMOTS MASTERMD ') > 0 Then GameGenre := 3
   Else If Pos(B, ' CENTIPED ASTEROID EXCAVAT PINBALL BREAKOUT INVADERS MISSILE BUBBLE BLOX FROGGER BABY LUNAR CANNONBA PLOMBIER 1942 LODERUNN MARSIEN GLOBULE CHARS PCMAN MOUSETRP FERME ZOO SMILINGS IMPERIUM WINTER VIVEO LORENZO SPACE APOCAL ') > 0 Then
     GameGenre := 4
-  Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
+  Else If Pos(B, ' YATHZEE 421 BASEBALL SOCCER HOCKEY BILLARD BINGO CRAPS ROULETTE 747 KENO BOWLING ') > 0 Then GameGenre := 5;
 End;
 
 Function SortCat(K : LongInt) : LongInt;
@@ -1995,6 +1999,11 @@ Begin
         If FileExists('C:\TTT3D.EXE') Then Dummy := NewItem(V, IC_TTT3D, OB_GAME, 'Tic-Tac-Toe 3D', 'C:\TTT3D.EXE');
         If FileExists('C:\PATIENCE.EXE') Then Dummy := NewItem(V, IC_PATIENCE, OB_GAME, 'Patience', 'C:\PATIENCE.EXE');
         If FileExists('C:\SOCCER.EXE') Then Dummy := NewItem(V, IC_SOCCER, OB_GAME, 'Soccer', 'C:\SOCCER.EXE');
+        { Hockey - La ligne nationale de l'Arctique : dix equipes, regles de
+          la LNH, ceremonie d'avant-match, saison et records, manette, jeu
+          en ligne par le Serveur de jeux (HOCKEY.PAS) }
+        If FileExists('C:\HOCKEY.EXE') Then
+          Dummy := NewItem(V, IC_HOCKEY, OB_GAME, 'Hockey - La ligne nationale de l'#39'Arctique', 'C:\HOCKEY.EXE');
         If FileExists('C:\747.EXE') Then Dummy := NewItem(V, IC_LOTO747, OB_GAME, '7/47', 'C:\747.EXE');
         If FileExists('C:\ANAGRAM.EXE') Then Dummy := NewItem(V, IC_ANAGRAM, OB_GAME, 'Anagramme', 'C:\ANAGRAM.EXE');
         { Maitre des mots : grille de mots croises a completer lettre par
@@ -2936,6 +2945,24 @@ Begin
         GDisc(Hps, X + 16, Y + 15, 2, CLR_BROWN);
         GDisc(Hps, X + 22, Y + 23, 2, CLR_WHITE);
         GLn(Hps, X + 21, Y + 23, X + 23, Y + 23, CLR_RED);
+      End;
+    IC_HOCKEY :
+      Begin
+        { glace blanche bordee de bleu, ligne rouge centrale, deux lignes
+          bleues, deux batons bruns croises et la rondelle noire }
+        FBox(Hps, X + 1, Y + 3, X + 30, Y + 28, CLR_WHITE, CLR_DARKBLUE);
+        GLn(Hps, X + 16, Y + 4, X + 16, Y + 27, CLR_RED);
+        GLn(Hps, X + 9, Y + 4, X + 9, Y + 27, CLR_BLUE);
+        GLn(Hps, X + 23, Y + 4, X + 23, Y + 27, CLR_BLUE);
+        GLn(Hps, X + 5, Y + 26, X + 20, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 6, Y + 26, X + 21, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 20, Y + 8, X + 25, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 20, Y + 7, X + 25, Y + 7, CLR_BLACK);
+        GLn(Hps, X + 26, Y + 26, X + 11, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 25, Y + 26, X + 10, Y + 8, CLR_BROWN);
+        GLn(Hps, X + 6, Y + 8, X + 11, Y + 8, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 7, X + 11, Y + 7, CLR_BLACK);
+        GBox(Hps, X + 14, Y + 13, X + 18, Y + 15, CLR_BLACK, DRO_FILL);
       End;
     IC_SOCCER :
       Begin

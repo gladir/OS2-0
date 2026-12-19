@@ -287,6 +287,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Ce jeu, L'Apocalypse des Smilings (dossier Jeux, APOCAL.EXE), est un jeu de tir à la première personne dans la tradition des années 1990 : le père Noël bleu, armé de jouets à peinture, affronte les Smilings dans 27 niveaux répartis en 3 épisodes, jusqu'au Roi des Smilings et à sa machine à sourires. Moteur par lancer de rayons, 7 armes à peinture, 6 sortes de Smilings plus le Roi et deux chefs, clés, portes, interrupteurs, secrets et ascenseurs, 4 modes, 5 difficultés, sauvegardes, musique de Noël, manette par GAMEPAD.DLL, mode <code>/TEST</code> (139 essais sur COM1).</td>
 		</tr>
 		<tr>
+			<td><b>HOCKEY.PAS</b></td>
+			<td>Ce jeu, Hockey - La ligne nationale de l'Arctique (dossier Jeux, HOCKEY.EXE), est un match de hockey sur glace vu de dessus selon les règles de la LNH (un gardien et cinq joueurs, lignes bleues, hors-jeu, dégagement refusé, pénalités et avantage numérique, arbitres et juges de lignes) : dix équipes avec logo, mascotte et aréna, cérémonie d'avant-match, saison, séries de la Coupe de l'Arctique, meilleurs pointeurs et records de la ligue, manette (GAMEPAD.DLL) et jeu en ligne par le Serveur de jeux (GAMENET.DLL).</td>
+		</tr>
+		<tr>
 			<td><b>VOITURE.PAS</b></td>
 			<td>Cette application, Test de conduite (dossier Loisirs), est un simulateur de conduite original vu du siège du conducteur : six voitures imaginaires (Strada 2.0, Mistral RS, Lince Turbo, Vento GT, Aquila V10, Condor V12) choisies dans une salle d'exposition, route de montagne de 24 km à deux voies avec circulation dans les deux sens, rétroviseur rendu réellement vers l'arrière, volant qui tourne, compte-tours et indicateur de vitesse à aiguilles, rapport engagé, jauge d'essence et crédit d'essai en kilomètres (« ESSAI : 12,4 km »), collisions, police et radars, bilan à la fin de l'essai ; son du moteur par MDM.DLL, manette par GAMEPAD.DLL, modes <code>/TEST</code> (13 essais sur COM1) et <code>/AUTO</code> (démonstration).</td>
 		</tr>

@@ -2462,7 +2462,7 @@ Begin
           (U = 'BLACKJAK.EXE') Or (U = 'BLOX.EXE') Or (U = 'GOLF.EXE') Or (U = 'FROGGER.EXE') Or (U = 'HANGMAN.EXE') Or
           (U = 'LIGHTS.EXE') Or
           (U = 'LUNAR.EXE') Or (U = 'BOSTON.EXE') Or (U = 'CANNONBA.EXE') Or (U = 'BINGO.EXE') Or (U = 'CRAPS.EXE') Or
-          (U = 'ROULETTE.EXE') Or (U = 'XIANGQI.EXE') Or (U = 'TTT3D.EXE') Or (U = 'PATIENCE.EXE') Or (U = 'PLOMBIER.EXE') Or (U = 'SOCCER.EXE') Or (U = '747.EXE') Or (U = 'ANAGRAM.EXE') Or (U = '1942.EXE') Or (U = 'KENO.EXE') Or (U = 'LODERUNN.EXE') Or (U = 'ARRAYP.EXE') Or (U = 'MARSIEN.EXE') Or
+          (U = 'ROULETTE.EXE') Or (U = 'XIANGQI.EXE') Or (U = 'TTT3D.EXE') Or (U = 'PATIENCE.EXE') Or (U = 'PLOMBIER.EXE') Or (U = 'SOCCER.EXE') Or (U = 'HOCKEY.EXE') Or (U = '747.EXE') Or (U = 'ANAGRAM.EXE') Or (U = '1942.EXE') Or (U = 'KENO.EXE') Or (U = 'LODERUNN.EXE') Or (U = 'ARRAYP.EXE') Or (U = 'MARSIEN.EXE') Or
           { Globule blanc, Statistiques de jeu et GAMERS.DLL (statistiques et
             trophees du joueur, banderole du dossier Jeux) }
           (U = 'GLOBULE.EXE') Or (U = 'GAMESTAT.EXE') Or (U = 'GAMERS.DLL') Or

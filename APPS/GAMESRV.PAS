@@ -4268,12 +4268,12 @@ End;
 { jeux connus : ce que le serveur relaie (les donnees elles-memes restent
   propres a chaque jeu ; le serveur ne les lit pas) }
 Const
-  NKnown = 12;
+  NKnown = 13;
   KnownId : Array[0..NKnown - 1] Of String[10] =
-    ('BLOX', 'CHARS', 'BATTLE', 'CHESS', 'CHECKERS', 'POWER4', 'BILLARD', 'SOCCER', 'TTT', 'BACKGAM', 'IMMOPOLI', 'ZEROSPAC');
+    ('BLOX', 'CHARS', 'BATTLE', 'CHESS', 'CHECKERS', 'POWER4', 'BILLARD', 'SOCCER', 'TTT', 'BACKGAM', 'IMMOPOLI', 'ZEROSPAC', 'HOCKEY');
   KnownNm : Array[0..NKnown - 1] Of String[20] =
     ('Blox', 'Bataille de chars', 'Bataille navale', 'Echecs', 'Dames', 'Puissance 4', 'Billard', 'Soccer',
-     'Tic-Tac-Toe', 'Backgammon', 'Immopolis', 'ZeroSpace');
+     'Tic-Tac-Toe', 'Backgammon', 'Immopolis', 'ZeroSpace', 'Hockey');
   KnownHow : Array[0..NKnown - 1] Of String[90] =
     ('temps r'#130'el : m'#136'me suite de pi'#138'ces (graine commune), lignes envoy'#130'es, puits',
      'temps r'#130'el : position, direction et tirs des chars, briques d'#130'truites, pointage',
@@ -4286,7 +4286,8 @@ Const
      'tour '#133' tour : case jou'#130'e',
      'tour '#133' tour : d'#130's (graine commune) et pions d'#130'plac'#130's',
      'de 2 '#133' 6 : l''h'#147'te tire les d'#130's, applique les r'#138'gles et diffuse l'''#130'tat ; choix des autres',
-     'temps r'#130'el, 2 '#133' 6 : l''h'#147'te simule l''ar'#138'ne et diffuse l'''#130'tat ; commandes des autres');
+     'temps r'#130'el, 2 '#133' 6 : l''h'#147'te simule l''ar'#138'ne et diffuse l'''#130'tat ; commandes des autres',
+     'temps r'#130'el : l''h'#147'te simule le match (joueurs, rondelle, arbitres) ; commandes de l''invit'#130);
 
 Function GameTitle(G : String) : String;
 Var K : LongInt;

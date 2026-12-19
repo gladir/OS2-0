@@ -26,7 +26,7 @@ OS2CD.ISO     CD-ROM ISO 9660 amorcable (El Torito, sans emulation) :
               MARSIEN.EXE, MAITMOTS.EXE, CHARS.EXE,
               PCMAN.EXE, DOMINO.EXE, BOWLING.EXE, MASTERMD.EXE, MOUSETRP.EXE,
               MONOPOLY.EXE, FERME.EXE, ZOO.EXE, SMILINGS.EXE, IMPERIUM.EXE, WINTER.EXE,
-              VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE,
+              VIVEO.EXE, LORENZO.EXE, SPACE.EXE, APOCAL.EXE, HOCKEY.EXE,
               ASTROMAN.EXE, REVES.EXE (et REVE.TXT), CROSSGEN.EXE, GSODOKU.EXE, MAKEMAZE.EXE,
               FRACTAL.EXE, VOITURE.EXE, FLIGHT.EXE (et FLIGHT\*.FLT),
               ASTRO.EXE,
@@ -172,6 +172,7 @@ KERNEL\BUILD.sh (Linux) ou KERNEL\BUILD.BAT (Windows/DOS) :
   OS2PC LORENZO.PAS                         -> LORENZO.EXE (Lorenzo)
   OS2PC SPACE.PAS                           -> SPACE.EXE (ZeroSpace)
   OS2PC APOCAL.PAS                          -> APOCAL.EXE (L'Apocalypse des Smilings)
+  OS2PC HOCKEY.PAS                          -> HOCKEY.EXE (Hockey)
   OS2PC VOITURE.PAS                         -> VOITURE.EXE (Test de conduite)
   OS2PC APPS\FLIGHT.PAS                     -> FLIGHT.EXE (Flight, simulateur de vol)
   OS2PC TCPCFG.PAS                          -> TCPCFG.EXE (Configuration TCP/IP)
@@ -2341,6 +2342,22 @@ traditionnels, composant Jeux de l'installation) :
   GAMEPAD.DLL. Scores dans APOCAL.INI. /SEED:n, /NOSOUND, /NIVEAU:e-n,
   /DIFF:n, /MODE:n, /ECRAN:n, /DIEU, /ARMES, /VUE:n, /POS:x,y,a, /NOINI,
   /PERF, /TEST (139 essais).
+  Hockey - La ligne nationale de l'Arctique (HOCKEY.EXE) : hockey sur
+  glace vu de dessus, regles de la LNH (un gardien et cinq joueurs,
+  lignes bleues, hors-jeu, degagement refuse, penalites mineures et
+  avantage numerique, arbitres et juges de lignes, prolongation a 3
+  contre 3 et tirs de barrage). Dix equipes avec logo, mascotte et
+  arena : Jeannois d'Alma, Belugas de Rimouski, Titans de Fer de
+  Sept-Iles, Chevaliers de Montreal, Revolutionnaires de Paris, Tsars de
+  Moscou, Amiraux de Saint-Petersbourg, Bisons d'Edmonton, Loups
+  arctiques de Yellowknife, Orques de Juneau. Ceremonie d'avant-match
+  (mascotte et joueurs sous les projecteurs, cartes des equipes, hymne,
+  mise au jeu protocolaire ; Echap la passe), entractes avec la
+  surfaceuse, saison de 18 matchs et series de la Coupe de l'Arctique
+  (HOCKEY.SAV), meilleurs pointeurs et records de la ligue (F4).
+  Clavier, manette (GAMEPAD.DLL) et jeu en ligne a deux par le Serveur
+  de jeux (HOCKEY). /AUTO, /SEED:n, /NOSOUND, /DUREE:n, /SAISON,
+  /TEST (matchs et saison simules, resultats sur COM1).
   Tous : /SEED:n, /AUTO, /NOSOUND, /TEST (7iles).
 Parametre /SEED:n (Klondike, Mahjongg, Sudoku, Othello, TileMan, Hex 2048,
 Backgammon, Poker, Billard, Dames, Yahtzee, Bataille navale,
@@ -3277,6 +3294,8 @@ quitte y est remplace par l'ordinateur.
 ZeroSpace (ZEROSPAC) se joue aussi en ligne, de 2 a 6 joueurs par salon
 (douze jeux connus du serveur) ; l'hote simule l'arene et diffuse
 l'etat, et un joueur qui quitte y est remplace par un robot.
+Hockey (HOCKEY) se joue aussi en ligne a deux (treize jeux connus du
+serveur) ; l'hote simule le match et l'invite envoie ses commandes.
   OS2PC APPS\GAMESRV.PAS                    -> GAMESRV.EXE
   OS2PC DLL\GAMENET.PAS                     -> GAMENET.DLL
 
