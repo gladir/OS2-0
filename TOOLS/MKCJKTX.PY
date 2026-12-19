@@ -9,7 +9,8 @@
 # 932, Shift-JIS), le chinois simplifie (CN, page 1381, GB 2312) et le
 # coreen (KR, page 949, KS X 1001), ainsi que pour le russe (RU, page 866)
 # et l'arabe (AR, page 864 : formes de presentation en ordre visuel, mises
-# en forme par TOOLS/CP864.PY), L cherche le texte anglais dans la
+# en forme par TOOLS/CP864.PY) et le roumain (RO, page 852, table RO), L
+# cherche le texte anglais dans la
 # fonction CjkText, ecrite par cet outil entre les lignes
 #   { --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }
 #   { --- fin des textes CJK --- }
@@ -310,7 +311,123 @@ RA = {
  'Formatting, please wait...': ('Форматирование, подождите...', 'جار التهيئة، يرجى الانتظار...'),
 }
 
-CODECS = ('cp932', 'gb2312', 'euc_kr', 'cp866', None)
+# roumain (page 852) du texte anglais
+RO = {
+ 'Country': 'Țară',
+ 'Keyboard': 'Tastatură',
+ 'Language': 'Limbă',
+ 'Mouse': 'Mouse',
+ 'Serial Device Support': 'Suport dispozitive seriale',
+ 'Primary Display': 'Ecran principal',
+ 'Secondary Display': 'Ecran secundar',
+ 'Advanced Power Management': 'Gestionare avansată a energiei',
+ 'PCMCIA Support': 'Suport PCMCIA',
+ 'CD-ROM Device Support': 'Suport dispozitive CD-ROM',
+ 'Printer': 'Imprimantă',
+ 'Multimedia Device Support': 'Suport dispozitive multimedia',
+ 'SCSI Adapter Support': 'Suport adaptor SCSI',
+ 'No Support Installed': 'Fără suport instalat',
+ 'PS/2 (tm) Style Pointing Device': 'Mouse PS/2 (tm)',
+ 'No Mouse': 'Fără mouse',
+ 'colors': 'culori',
+ 'None': 'Niciunul',
+ 'Support Installed': 'Suport instalat',
+ 'Other': 'Altul',
+ 'No printers attached': 'Fără imprimantă',
+ 'Automatic detection': 'Detectare automată',
+ 'OS/2-0 Installation': 'Instalare OS/2-0',
+ 'Back': 'Înapoi',
+ 'Help': 'Ajutor',
+ 'Extended': 'Extinsă',
+ 'Free space': 'Spațiu liber',
+ 'startable': 'bootabilă',
+ 'Cancel': 'Anulare',
+ 'Welcome': 'Bun venit',
+ 'System Configuration': 'Configurare sistem',
+ 'Hard Disk Partitioning': 'Partiționarea discului',
+ 'Formatting': 'Formatare',
+ 'Select Components': 'Selectare componente',
+ 'Transferring Files': 'Transfer de fișiere',
+ 'Installation Complete': 'Instalare terminată',
+ 'Easy Installation': 'Instalare ușoară',
+ 'Advanced Installation': 'Instalare avansată',
+ 'Exit': 'Ieșire',
+ 'Create': 'Creează',
+ 'Delete': 'Șterge',
+ 'Install on this partition': 'Instalează pe această partiție',
+ 'Next disk': 'Disc următor',
+ 'HPFS - High Performance File System (recommended)': 'HPFS - High Performance File System (recomandat)',
+ 'NTFS - shared with Windows and Linux (NTFS.IFS)': 'NTFS - partajat cu Windows și Linux (NTFS.IFS)',
+ 'FAT32 - readable everywhere: DOS, Windows, Linux (FAT32.IFS)': 'FAT32 - lizibil peste tot: DOS, Windows, Linux (FAT32.IFS)',
+ 'Do not format: keep the existing files (HPFS, NTFS, FAT32)': 'Fără formatare: păstrează fișierele existente (HPFS, NTFS, FAT32)',
+ 'Format': 'Formatează',
+ 'Base system and Presentation Manager': 'Sistemul de bază și Presentation Manager',
+ 'Desktop (Workplace Shell) and LaunchPad': 'Desktop (Workplace Shell) și LaunchPad',
+ 'Utilities (ATTRIB, XCOPY, EDLIN...)': 'Utilitare (ATTRIB, XCOPY, EDLIN...)',
+ 'Library test programs (TEST*.EXE)': 'Programe de test ale bibliotecilor (TEST*.EXE)',
+ 'Virtual disk in memory (4 MB)': 'Disc virtual în memorie (4 MB)',
+ 'Games and leisure (Klondike, Chess, Astromancie, Onirologie...)': 'Jocuri și timp liber (Klondike, Șah, Astromancie, Onirologie...)',
+ 'Multimedia (Digital Audio, MP3 Player, Notator, sound cards)': 'Multimedia (Audio digital, Player MP3, Notator, plăci de sunet)',
+ 'TCP/IP networking (PRO/1000, PCnet ; Outlink, SMB network drives, PING)': 'Rețea TCP/IP (PRO/1000, PCnet ; Outlink, unități de rețea SMB, PING)',
+ 'Install': 'Instalează',
+ 'Restart': 'Repornește',
+ 'Welcome to OS/2-0': 'Bun venit în OS/2-0',
+ 'This program installs OS/2-0 on a hard disk of your computer. OS/2-0 will then start from the hard disk, without the CD-ROM.': 'Acest program instalează OS/2-0 pe un disc dur al computerului. OS/2-0 va porni apoi de pe discul dur, fără CD-ROM.',
+ 'Easy Installation: OS/2-0 uses the first hard disk (existing HPFS partition or all the free space) and the default choices. Advanced Installation: you partition the disk and choose the formatting and the components.': 'Instalare ușoară: OS/2-0 folosește primul disc dur (partiția HPFS existentă sau tot spațiul liber) și opțiunile implicite. Instalare avansată: partiționați discul și alegeți formatarea și componentele.',
+ 'No IDE or SATA hard disk was found.': 'Nu a fost găsit niciun disc dur IDE sau SATA.',
+ 'If the following hardware and country choices are correct, select OK. To change a choice, select the icon next to it.': 'Dacă opțiunile de hardware și țară de mai jos sunt corecte, selectați OK. Pentru a modifica o opțiune, selectați pictograma de lângă ea.',
+ 'Locale': 'Localizare',
+ 'System': 'Sistem',
+ 'Currently Installed Peripherals': 'Periferice instalate în prezent',
+ 'Select the partition where OS/2-0 is to be installed. To create an HPFS partition, select a free space, enter its size in MB and select Create.': 'Selectați partiția în care va fi instalat OS/2-0. Pentru a crea o partiție HPFS, selectați un spațiu liber, introduceți dimensiunea în MB și selectați Creează.',
+ 'No IDE or SATA hard disk.': 'Niciun disc dur IDE sau SATA.',
+ 'Disk ': 'Discul ',
+ 'Partition / type / drive / size': 'Partiție / tip / unitate / dimensiune',
+ 'Size (MB):': 'Mărime (MB):',
+ 'Selected partition: ': 'Partiția selectată: ',
+ 'disk ': 'discul ',
+ 'File system:': 'Sistem fișiere:',
+ 'Volume label:': 'Etichetă volum:',
+ 'Warning: formatting erases all the data on the partition.': 'Atenție: formatarea șterge toate datele de pe partiție.',
+ 'Select the OS/2-0 components to install on drive ': 'Selectați componentele OS/2-0 de instalat pe unitatea ',
+ 'Space needed: ': 'Spațiu necesar: ',
+ 'Space available: ': 'Spațiu disponibil: ',
+ 'Transferring files to your hard disk.': 'Se transferă fișierele pe discul dur.',
+ 'Please wait...': 'Așteptați...',
+ 'Current File:': 'Fișier curent:',
+ 'The installation failed.': 'Instalarea a eșuat.',
+ 'The installation of OS/2-0 is complete.': 'Instalarea OS/2-0 s-a încheiat.',
+ ' files copied (': ' fișiere copiate (',
+ 'The hard disk now starts OS/2-0: the % partition will be drive C:.': 'Discul dur pornește acum OS/2-0: partiția % va fi unitatea C:.',
+ 'Remove the CD-ROM from the drive, then select Restart. The language (%) and the other settings can be changed later in System Setup.': 'Scoateți CD-ROM-ul din unitate, apoi selectați Repornește. Limba (%) și celelalte setări pot fi modificate ulterior în Configurare sistem.',
+ 'The partition table is full.': 'Tabela de partiții este plină.',
+ 'A partition needs at least 16 MB.': 'O partiție necesită cel puțin 16 MB.',
+ 'Disk write error.': 'Eroare scriere disc.',
+ 'Select a free space first.': 'Selectați mai întâi un spațiu liber.',
+ 'Delete partition ': 'Ștergeți partiția ',
+ 'All its data will be lost.': 'Toate datele ei se vor pierde.',
+ 'The start of the disk must be free (2 MB) for the OS/2-0 boot area: delete and create the partitions again.': 'Începutul discului trebuie să fie liber (2 MB) pentru zona de pornire OS/2-0: ștergeți și creați din nou partițiile.',
+ 'Select an HPFS (07h) partition, or create one in a free space.': 'Selectați o partiție HPFS (07h) sau creați una într-un spațiu liber.',
+ 'Formatting failed (error ': 'Formatarea a eșuat (eroare ',
+ 'No free space on the first hard disk: use the Advanced Installation.': 'Niciun spațiu liber pe primul disc dur: folosiți Instalarea avansată.',
+ ' not found on the CD-ROM.': ' nu a fost găsit pe CD-ROM.',
+ 'The boot area (start of the disk) is too small.': 'Zona de pornire (începutul discului) este prea mică.',
+ ' cannot be read.': ' nu poate fi citit.',
+ 'Cannot copy ': 'Nu se poate copia ',
+ 'The disk is full or cannot be written: ': 'Discul este plin sau nu poate fi scris: ',
+ 'Cannot write CONFIG.SYS.': 'Nu se poate scrie CONFIG.SYS.',
+ 'Disk boot area': 'Zona de pornire disc',
+ 'Select the icon or the title of a choice to see its values; the fields with arrows change with the arrows. The language becomes SET LANGUAGE= in CONFIG.SYS.': 'Selectați pictograma sau titlul unei opțiuni pentru a vedea valorile ei; câmpurile cu săgeți se schimbă cu săgețile. Limba devine SET LANGUAGE= în CONFIG.SYS.',
+ 'OS/2-0 is installed on an HPFS (07h) primary partition. The first 4 MB of the disk stay free for the boot area (OS2LDR, OS2KRNL, HPFS.IFS).': 'OS/2-0 se instalează pe o partiție primară HPFS (07h). Primii 4 MB ai discului rămân liberi pentru zona de pornire (OS2LDR, OS2KRNL, HPFS.IFS).',
+ 'HPFS, the OS/2 file system, is the default. NTFS makes it easier to share files with Windows and Linux; OS/2-0 starts from either. Do not format: reinstall and keep the files.': 'HPFS, sistemul de fișiere OS/2, este implicit. NTFS ușurează partajarea fișierelor cu Windows și Linux; OS/2-0 pornește de pe oricare. Fără formatare: reinstalare cu păstrarea fișierelor.',
+ 'Use the mouse, or Tab and Enter.': 'Folosiți mouse-ul sau Tab și Enter.',
+ 'Exit the installation and restart the computer?': 'Ieșiți din instalare și reporniți computerul?',
+ 'Format the partition? All its data will be lost.': 'Formatați partiția? Toate datele ei se vor pierde.',
+ 'Formatting, please wait...': 'Formatare, așteptați...',
+}
+
+CODECS = ('cp932', 'gb2312', 'euc_kr', 'cp866', None, 'cp852')
+RO852 = str.maketrans('șțȘȚ', 'şţŞŢ')
 cp864 = importlib.machinery.SourceFileLoader(
     'cp864', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'CP864.PY')).load_module()
 
@@ -318,6 +435,9 @@ cp864 = importlib.machinery.SourceFileLoader(
 def enc(txt, cd):
     if cd is None:
         return cp864.visual(txt)
+    if cd == 'cp852':
+        # roumain : s et t virgule -> s et t cedille (page 852)
+        txt = txt.translate(RO852)
     return txt.encode(cd)
 
 def lit(b):
@@ -356,14 +476,15 @@ def pas(s):
 out = []
 out.append('{ --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }')
 out.append('{ texte japonais (Lg 9, page 932), chinois (10, page 1381), coreen')
-out.append('  (11, page 949), russe (12, page 866) ou arabe (13, page 864, ordre')
-out.append('  visuel) du texte anglais E ; faux s\'il n\'y en a pas. Un % de E est')
+out.append('  (11, page 949), russe (12, page 866), arabe (13, page 864, ordre')
+out.append('  visuel) ou roumain (14, page 852) du texte anglais E ; faux s\'il')
+out.append('  n\'y en a pas. Un % de E est')
 out.append('  une partie variable, recopiee a la place du % de la traduction.')
 out.append('  ECRIT PAR TOOLS/MKCJKTX.PY : modifier les textes dans cet outil. }')
-out.append('Function CjkPick(Lg : LongInt; Var R : String; A, B, C, D, E : String) : Boolean;')
+out.append('Function CjkPick(Lg : LongInt; Var R : String; A, B, C, D, E, F : String) : Boolean;')
 out.append('Begin')
 out.append('  If Lg = 9 Then R := A Else If Lg = 10 Then R := B Else If Lg = 11 Then R := C')
-out.append('  Else If Lg = 12 Then R := D Else R := E;')
+out.append('  Else If Lg = 12 Then R := D Else If Lg = 13 Then R := E Else R := F;')
 out.append('  CjkPick := True;')
 out.append('End;')
 out.append('')
@@ -376,8 +497,10 @@ tmpl = []
 for e, j, c, k in T:
     if e not in RA:
         sys.exit('sans traduction russe et arabe : ' + e)
+    if e not in RO:
+        sys.exit('sans traduction roumaine : ' + e)
     bs = []
-    for txt, cd in zip((j, c, k) + RA[e], CODECS):
+    for txt, cd in zip((j, c, k) + RA[e] + (RO[e],), CODECS):
         b = enc(txt, cd)
         if len(b) > 255:
             sys.exit('trop long (%d octets) : %s' % (len(b), txt))
@@ -392,7 +515,8 @@ for e, j, c, k in T:
     out.append('      ' + lit(bs[1]) + ',')
     out.append('      ' + lit(bs[2]) + ',')
     out.append('      ' + lit(bs[3]) + ',')
-    out.append('      ' + lit(bs[4]) + ');')
+    out.append('      ' + lit(bs[4]) + ',')
+    out.append('      ' + lit(bs[5]) + ');')
     out.append('    Exit;')
     out.append('  End;')
 for e, bs in tmpl:
@@ -406,7 +530,8 @@ for e, bs in tmpl:
     out.append('      ' + lit(bs[1]) + ',')
     out.append('      ' + lit(bs[2]) + ',')
     out.append('      ' + lit(bs[3]) + ',')
-    out.append('      ' + lit(bs[4]) + ');')
+    out.append('      ' + lit(bs[4]) + ',')
+    out.append('      ' + lit(bs[5]) + ');')
     out.append('    P := Pos(\'%\', R);')
     out.append('    If P > 0 Then R := Copy(R, 1, P - 1) + V + Copy(R, P + 1, 255);')
     out.append('    Exit;')

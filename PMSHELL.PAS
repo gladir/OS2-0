@@ -873,7 +873,7 @@ Var
 { ECRIT PAR TOOLS/MKSHELTX.PY : modifier les textes dans cet outil.
   TrIdx : numero du texte francais S (-1 : sans traduction), par le
   hachage H = (H * 31 + octet) And $FFFF, Mod 512 ; TrGet : texte K
-  dans la langue Lg (1 a 13, voir LangTr). }
+  dans la langue Lg (1 a 14, voir LangTr). }
 Function TrIdx(S : String) : LongInt;
 Var H, J : LongInt;
 Begin
@@ -1627,6 +1627,7 @@ Begin
         11 : R := '(CMD.EXE '#$B9#$D7' '#$B8#$ED#$B7#$C9').';
         12 : R := '(CMD.EXE '#$A8' '#$AA#$AE#$AC#$A0#$AD#$A4#$EB').';
         13 : R := '.('#$D1#$E5#$C7#$E8#$99#$C7#$E8' CMD.EXE)';
+        14 : R := '(CMD.EXE '#$AD'i comenzile).';
       End;
     1 :
       Case Lg Of
@@ -1643,6 +1644,7 @@ Begin
         11 : R := '(VirtualBox: '#$BF#$C0#$B8#$A5#$C2#$CA' Ctrl+Del)';
         12 : R := '(VirtualBox: '#$AF#$E0#$A0#$A2#$EB#$A9' Ctrl+Del)';
         13 : R := '(Del+'#$F2#$E5#$EA#$99#$C7' VirtualBox: Ctrl)';
+        14 : R := '(VirtualBox: Ctrl dreapta+Del)';
       End;
     2 :
       Case Lg Of
@@ -1659,6 +1661,7 @@ Begin
         11 : R := '12'#$BD#$C3#$B0#$A3#$C1#$A6;
         12 : R := '12 '#$E7#$A0#$E1#$AE#$A2;
         13 : R := #$C9#$D9#$A8#$D3' 12';
+        14 : R := '12 ore';
       End;
     3 :
       Case Lg Of
@@ -1675,6 +1678,7 @@ Begin
         11 : R := '24'#$BD#$C3#$B0#$A3#$C1#$A6;
         12 : R := '24 '#$E7#$A0#$E1#$A0;
         13 : R := #$C9#$D9#$A8#$D3' 24';
+        14 : R := '24 de ore';
       End;
     4 :
       Case Lg Of
@@ -1691,6 +1695,7 @@ Begin
         11 : R := '3'#$C3#$CA;
         12 : R := '3 '#$E1#$A5#$AA#$E3#$AD#$A4#$EB;
         13 : R := #$F2#$C7#$E8#$CB' 3';
+        14 : R := '3 secunde';
       End;
     5 :
       Case Lg Of
@@ -1707,6 +1712,7 @@ Begin
         11 : R := '5'#$C3#$CA;
         12 : R := '5 '#$E1#$A5#$AA#$E3#$AD#$A4;
         13 : R := #$F2#$C7#$E8#$CB' 5';
+        14 : R := '5 secunde';
       End;
     6 :
       Case Lg Of
@@ -1723,6 +1729,7 @@ Begin
         11 : R := 'Acrodoc';
         12 : R := 'Acrodoc';
         13 : R := 'Acrodoc';
+        14 : R := 'Acrodoc';
       End;
     7 :
       Case Lg Of
@@ -1739,6 +1746,7 @@ Begin
         11 : R := #$C7#$D2#$B4#$E7;
         12 : R := #$8D#$A0#$A7#$AD#$A0#$E7#$A5#$AD#$A8#$EF;
         13 : R := #$AA#$A8#$E6#$EA#$EA#$EC#$CA#$E4#$C7;
+        14 : R := 'Asocieri';
       End;
     8 :
       Case Lg Of
@@ -1755,6 +1763,7 @@ Begin
         11 : R := #$B4#$EB#$C8#$AD' '#$BF#$A1#$C0#$CC#$C0#$FC#$C6#$AE;
         12 : R := #$84#$A8#$A0#$AB#$AE#$A3#$AE#$A2#$EB#$A9' '#$A0#$A3#$A5#$AD#$E2;
         13 : R := #$C9#$CB#$CF#$A8#$CD#$E5#$E4#$C7' '#$FB#$EA#$E3#$E8;
+        14 : R := 'Agent de chat';
       End;
     9 :
       Case Lg Of
@@ -1771,6 +1780,7 @@ Begin
         11 : R := #$B5#$B5#$BF#$F2#$B8#$BB;
         12 : R := #$91#$AF#$E0#$A0#$A2#$AA#$A0;
         13 : R := #$AA#$A8#$E5#$EA#$E4#$EC#$CA;
+        14 : R := 'Ajutor';
       End;
     10 :
       Case Lg Of
@@ -1787,6 +1797,7 @@ Begin
         11 : R := #$B5#$B5#$BF#$F2#$B8#$BB' - '#$B1#$B9#$B0#$A1;
         12 : R := #$91#$AF#$E0#$A0#$A2#$AA#$A0' - '#$91#$E2#$E0#$A0#$AD#$A0;
         13 : R := #$CF#$E4#$C8#$E4#$C7' - '#$AA#$A8#$E5#$EA#$E4#$EC#$CA;
+        14 : R := 'Ajutor - '#$DD'ar'#$C7;
       End;
     11 :
       Case Lg Of
@@ -1803,6 +1814,7 @@ Begin
         11 : R := #$B5#$B5#$BF#$F2#$B8#$BB' - '#$B8#$B6#$BF#$EC#$BD#$BA;
         12 : R := #$91#$AF#$E0#$A0#$A2#$AA#$A0' - '#$8C#$EB#$E8#$EC;
         13 : R := #$C9#$D1#$A5#$E1#$E4#$C7' - '#$AA#$A8#$E5#$EA#$E4#$EC#$CA;
+        14 : R := 'Ajutor - Mouse';
       End;
     12 :
       Case Lg Of
@@ -1820,6 +1832,7 @@ Begin
         12 : R := #$91#$AF#$E0#$A0#$A2#$AA#$A0' '#$AF#$AE' '#$E0#$A0#$A1#$AE#$E7#$A5#$AC#$E3
         + ' '#$E1#$E2#$AE#$AB#$E3;
         13 : R := #$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$AA#$A8#$E5#$EA#$E4#$EC#$CA;
+        14 : R := 'Ajutor desktop';
       End;
     13 :
       Case Lg Of
@@ -1836,6 +1849,7 @@ Begin
         11 : R := #$B5#$B5#$BF#$F2#$B8#$BB'(~H)';
         12 : R := '~'#$91#$AF#$E0#$A0#$A2#$AA#$A0;
         13 : R := '(~H)'#$AA#$A8#$E5#$EA#$E4#$EC#$CA;
+        14 : R := '~Ajutor';
       End;
     14 :
       Case Lg Of
@@ -1852,6 +1866,7 @@ Begin
         11 : R := #$BE#$CB#$B9#$D9#$B4#$CF#$BE#$C6;
         12 : R := #$80#$AB#$A1#$A0#$AD#$A8#$EF;
         13 : R := #$A8#$EA#$E6#$A8#$C8#$E4#$C3;
+        14 : R := 'Albania';
       End;
     15 :
       Case Lg Of
@@ -1868,6 +1883,7 @@ Begin
         11 : R := #$B5#$B6#$C0#$CF;
         12 : R := #$83#$A5#$E0#$AC#$A0#$AD#$A8#$EF;
         13 : R := #$A8#$EA#$E6#$A8#$E5#$E4#$C3;
+        14 : R := 'Germania';
       End;
     16 :
       Case Lg Of
@@ -1884,6 +1900,7 @@ Begin
         11 : R := #$B4#$DE' '#$C2#$F8#$B7#$FA;
         12 : R := #$8F#$AE#$E1#$A0#$A4#$AA#$A0' '#$AD#$A0' '#$8B#$E3#$AD#$E3;
         13 : R := #$D1#$E5#$E2#$E4#$C7' '#$F5#$E4#$D9' '#$D7#$E8#$C8#$F4#$E4#$C7;
+        14 : R := 'Aselenizare';
       End;
     17 :
       Case Lg Of
@@ -1900,6 +1917,7 @@ Begin
         11 : R := #$B6#$F3#$C6#$BE' '#$BE#$C6#$B8#$DE#$B8#$AE#$C4#$AB;
         12 : R := #$8B#$A0#$E2#$A8#$AD#$E1#$AA#$A0#$EF' '#$80#$AC#$A5#$E0#$A8#$AA#$A0;
         13 : R := #$C9#$EA#$E6#$EA#$CA#$9E#$E4#$C7' '#$A8#$E3#$EA#$D1#$E5#$C3;
+        14 : R := 'America Latin'#$C7;
       End;
     18 :
       Case Lg Of
@@ -1916,6 +1934,7 @@ Begin
         11 : R := #$BE#$D6#$B3#$CA#$B1#$D7#$B7#$A5;
         12 : R := #$80#$AD#$A0#$A3#$E0#$A0#$AC#$AC#$A0;
         13 : R := #$F6#$E1#$EA#$CD#$D5#$CA#$E4#$C7' '#$BC#$A8#$E6#$CC#$E4#$C7;
+        14 : R := 'Anagram'#$C7;
       End;
     19 :
       Case Lg Of
@@ -1934,6 +1953,7 @@ Begin
         + #$AD#$AE#$A9' '#$E1#$A8#$E1#$E2#$A5#$AC#$EB;
         13 : R := #$FD#$D1#$E8#$CF#$E4#$C7' '#$D2#$A8#$F4#$CC#$E4#$E4' 3D '#$AE#$EA#$D1#$D4
         + #$CA;
+        14 : R := 'Anatomia 3D a sistemului circulator';
       End;
     20 :
       Case Lg Of
@@ -1950,6 +1970,7 @@ Begin
         11 : R := #$BE#$DF#$B5#$E5#$C6#$C4#$BF#$EE#$B5#$E5#$B9#$FD;
         12 : R := #$80#$AD#$A3#$AB#$A8#$A9#$E1#$AA#$A8#$A5;
         13 : R := #$C9#$EA#$D2#$EA#$E4#$CC#$E6#$9D#$C7;
+        14 : R := 'Imperiale';
       End;
     21 :
       Case Lg Of
@@ -1967,6 +1988,7 @@ Begin
         12 : R := #$83#$AE#$A4', '#$AC#$A5#$E1#$EF#$E6', '#$A4#$A5#$AD#$EC' ('#$83#$83#$83
         + #$83'/'#$8C#$8C'/'#$84#$84')';
         13 : R := '(YYYY/MM/DD) '#$EF#$E8#$EA' '#$AC#$D1#$F4#$D4' '#$AC#$C9#$E6#$D3;
+        14 : R := 'An, lun'#$C7', zi (AAAA/LL/ZZ)';
       End;
     22 :
       Case Lg Of
@@ -1983,6 +2005,7 @@ Begin
         11 : R := #$C3#$EB#$BC#$D2;
         12 : R := #$8E#$E2#$AC#$A5#$AD#$A0;
         13 : R := #$C1#$A8#$F7#$E4#$C7;
+        14 : R := 'Anulare';
       End;
     23 :
       Case Lg Of
@@ -1999,6 +2022,7 @@ Begin
         11 : R := #$B9#$CC#$B8#$AE' '#$BA#$B8#$B1#$E2':';
         12 : R := #$8E#$A1#$E0#$A0#$A7#$A5#$E6':';
         13 : R := ':'#$C9#$E6#$EA#$A8#$EC#$E5;
+        14 : R := 'Exemplu:';
       End;
     24 :
       Case Lg Of
@@ -2015,6 +2039,7 @@ Begin
         11 : R := #$C0#$FB#$BF#$EB;
         12 : R := #$8F#$E0#$A8#$AC#$A5#$AD#$A8#$E2#$EC;
         13 : R := #$F8#$EA#$C8#$D7#$CA;
+        14 : R := 'Aplic'#$C7;
       End;
     25 :
       Case Lg Of
@@ -2033,6 +2058,7 @@ Begin
         + #$BB;
         12 : R := #$8D#$A0#$A6#$AC#$A8#$E2#$A5' Ctrl+Alt+Del, '#$E7#$E2#$AE#$A1#$EB;
         13 : R := #$C1#$A8#$F7#$E4#$9D' Ctrl+Alt+Del '#$D7#$F7#$D6#$C7;
+        14 : R := 'Ap'#$C7'sa'#$EE'i Ctrl+Alt+Del ca s'#$C7'-l';
       End;
     26 :
       Case Lg Of
@@ -2049,6 +2075,7 @@ Begin
         11 : R := #$BF#$C0#$C8#$C4'(PM):';
         12 : R := #$8F#$AE#$E1#$AB#$A5' '#$AF#$AE#$AB#$E3#$A4#$AD#$EF' (PM):';
         13 : R := ':(PM) '#$D1#$F4#$D8#$E4#$C7' '#$CF#$EC#$C8;
+        14 : R := 'Dup'#$C7'-amiaz'#$C7' (PM):';
       End;
     27 :
       Case Lg Of
@@ -2065,6 +2092,7 @@ Begin
         11 : R := #$BE#$C6#$C5#$B0#$C5#$D8#$C3#$B3;
         12 : R := #$80#$E0#$E5#$A8#$E2#$A5#$AA#$E2#$E3#$E0#$A0;
         13 : R := #$C9#$EA#$E6#$C8#$E4#$C7;
+        14 : R := 'Arhitectur'#$C7;
       End;
     28 :
       Case Lg Of
@@ -2081,6 +2109,7 @@ Begin
         11 : R := #$BE#$D0#$C3#$E0' '#$C6#$C4#$C0#$CF;
         12 : R := #$91#$A6#$A0#$E2#$EB#$A9' '#$A0#$E0#$E5#$A8#$A2;
         13 : R := #$D7#$E8#$F7#$D6#$E5' '#$BA#$EA#$D4#$D1#$C3;
+        14 : R := 'Arhiv'#$C7' comprimat'#$C7;
       End;
     29 :
       Case Lg Of
@@ -2097,6 +2126,7 @@ Begin
         11 : R := #$C0#$BA;
         12 : R := #$91#$A5#$E0#$A5#$A1#$E0#$AE;
         13 : R := #$C9#$D6#$E1;
+        14 : R := 'Argint';
       End;
     30 :
       Case Lg Of
@@ -2113,6 +2143,7 @@ Begin
         11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$C1#$BE#$B7#$E1;
         12 : R := #$87#$A0#$A2#$A5#$E0#$E8#$A5#$AD#$A8#$A5' '#$E0#$A0#$A1#$AE#$E2#$EB;
         13 : R := #$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$BA#$A8#$E2#$EA#$C7;
+        14 : R := 'Oprire';
       End;
     31 :
       Case Lg Of
@@ -2129,6 +2160,7 @@ Begin
         11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$C1#$BE#$B7#$E1'...';
         12 : R := #$87#$A0#$A2#$A5#$E0#$E8#$A8#$E2#$EC' '#$E0#$A0#$A1#$AE#$E2#$E3'...';
         13 : R := '...'#$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$BA#$A8#$E2#$EA#$C7;
+        14 : R := 'Oprire...';
       End;
     32 :
       Case Lg Of
@@ -2145,6 +2177,7 @@ Begin
         11 : R := #$C1#$A1#$BC#$BA#$BC#$FA;
         12 : R := #$80#$E1#$E2#$E0#$AE#$AC#$A0#$AD#$E2#$A8#$EF;
         13 : R := #$EF#$EA#$CC#$E6#$CA#$E4#$C7;
+        14 : R := 'Astroman'#$EE'ie';
       End;
     33 :
       Case Lg Of
@@ -2161,6 +2194,7 @@ Begin
         11 : R := #$C3#$B5#$B9#$AE#$C7#$D0;
         12 : R := #$80#$E1#$E2#$E0#$AE#$AD#$AE#$AC#$A8#$EF;
         13 : R := #$FC#$E4#$E1#$E4#$C7' '#$EF#$E4#$D9;
+        14 : R := 'Astronomie';
       End;
     34 :
       Case Lg Of
@@ -2177,6 +2211,7 @@ Begin
         11 : R := #$B5#$F0#$C1#$F6#$C5#$D0' '#$BF#$C0#$B5#$F0#$BF#$C0;
         12 : R := #$96#$A8#$E4#$E0#$AE#$A2#$AE#$A5' '#$A0#$E3#$A4#$A8#$AE;
         13 : R := #$F6#$E5#$E2#$D1#$E4#$C7' '#$AA#$E8#$D5#$E4#$C7;
+        14 : R := 'Audio digital';
       End;
     35 :
       Case Lg Of
@@ -2193,6 +2228,7 @@ Begin
         11 : R := #$BF#$C0#$BD#$BA#$C6#$AE#$B7#$B9#$C0#$CF#$B8#$AE#$BE#$C6;
         12 : R := #$80#$A2#$E1#$E2#$E0#$A0#$AB#$A8#$EF;
         13 : R := #$A8#$EA#$E4#$C7#$D1#$CA#$D3#$C3;
+        14 : R := 'Australia';
       End;
     36 :
       Case Lg Of
@@ -2209,6 +2245,7 @@ Begin
         11 : R := #$BF#$C0#$C0#$FC'(AM):';
         12 : R := #$84#$AE' '#$AF#$AE#$AB#$E3#$A4#$AD#$EF' (AM):';
         13 : R := ':(AM) '#$D1#$F4#$D8#$E4#$C7' '#$FB#$C8#$E2;
+        14 : R := 'Diminea'#$EE#$C7' (AM):';
       End;
     37 :
       Case Lg Of
@@ -2225,6 +2262,7 @@ Begin
         11 : R := '1942 '#$C7#$D7#$B0#$F8#$C0#$FC;
         12 : R := #$80#$A2#$A8#$A0#$E6#$A8#$EF' 1942';
         13 : R := '1942 '#$F2#$C7#$D1#$EA#$D7;
+        14 : R := 'Avia'#$EE'ia din 1942';
       End;
     38 :
       Case Lg Of
@@ -2241,6 +2279,7 @@ Begin
         11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$C1#$BE#$B7#$E1'(~U)...';
         12 : R := '~'#$87#$A0#$A2#$A5#$E0#$E8#$A5#$AD#$A8#$A5' '#$E0#$A0#$A1#$AE#$E2#$EB'...';
         13 : R := '...(~D)'#$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$BA#$A8#$E2#$EA#$C7;
+        14 : R := '~Oprire...';
       End;
     39 :
       Case Lg Of
@@ -2257,6 +2296,7 @@ Begin
         11 : R := #$BA#$A3#$C0#$CC#$BA#$F1;
         12 : R := #$8C#$A0#$AB#$EB#$E8#$A8;
         13 : R := #$C5#$D6#$D1#$E4#$C7;
+        14 : R := 'Baby';
       End;
     40 :
       Case Lg Of
@@ -2273,6 +2313,7 @@ Begin
         11 : R := #$B9#$D9#$C4#$AB#$B6#$F3;
         12 : R := #$81#$A0#$AA#$AA#$A0#$E0#$A0;
         13 : R := #$C7#$D1#$A8#$E3#$A8#$C8;
+        14 : R := 'Baccarat';
       End;
     41 :
       Case Lg Of
@@ -2289,6 +2330,7 @@ Begin
         11 : R := #$B9#$E9#$B0#$B3#$B8#$D5;
         12 : R := #$8D#$A0#$E0#$A4#$EB;
         13 : R := #$D1#$E7#$D2#$E4#$C7' '#$C9#$E4#$E8#$A8#$D7;
+        14 : R := 'Backgammon';
       End;
     42 :
       Case Lg Of
@@ -2305,6 +2347,7 @@ Begin
         11 : R := #$B9#$D9#$B5#$CF#$C0#$CC;
         12 : R := #$81#$A0#$A4#$E3#$A3#$A8;
         13 : R := #$F6#$CC#$E8#$CF#$A8#$C8;
+        14 : R := 'Badugi';
       End;
     43 :
       Case Lg Of
@@ -2321,6 +2364,7 @@ Begin
         11 : R := 'Barbu';
         12 : R := #$81#$A0#$E0#$A1#$EE;
         13 : R := #$E8#$C8#$D1#$A8#$C8;
+        14 : R := 'Barbu';
       End;
     44 :
       Case Lg Of
@@ -2337,6 +2381,7 @@ Begin
         11 : R := #$BE#$DF#$B1#$B8;
         12 : R := #$81#$A5#$A9#$E1#$A1#$AE#$AB;
         13 : R := #$FB#$E8#$C8#$D3#$EA#$C8#$E4#$C7;
+        14 : R := 'Baseball';
       End;
     45 :
       Case Lg Of
@@ -2353,6 +2398,7 @@ Begin
         11 : R := 'Bash '#$C3#$A2;
         12 : R := 'Bash '#$A2' '#$AE#$AA#$AD#$A5;
         13 : R := #$C9#$D0#$E1#$A8#$E6' '#$F6#$E1' Bash';
+        14 : R := 'Fereastr'#$C7' Bash';
       End;
     46 :
       Case Lg Of
@@ -2369,6 +2415,7 @@ Begin
         11 : R := 'Bash '#$C0#$FC#$C3#$BC' '#$C8#$AD#$B8#$E9;
         12 : R := 'Bash '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$ED#$AA#$E0#$A0#$AD;
         13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$C1#$FB#$E5' Bash';
+        14 : R := 'Bash pe tot ecranul';
       End;
     47 :
       Case Lg Of
@@ -2385,6 +2432,7 @@ Begin
         11 : R := #$C0#$FC#$C0#$EF' ('#$C4#$AB#$B5#$E5')';
         12 : R := #$8F#$EC#$EF#$AD#$A8#$E6#$A0;
         13 : R := #$A9#$D1#$CD#$E4#$C7;
+        14 : R := 'R'#$C7'zboi';
       End;
     48 :
       Case Lg Of
@@ -2401,6 +2449,7 @@ Begin
         11 : R := #$C5#$CA#$C5#$A9' '#$C0#$FC#$C5#$F5;
         12 : R := #$92#$A0#$AD#$AA#$AE#$A2#$EB#$A9' '#$A1#$AE#$A9;
         13 : R := #$AA#$A8#$C8#$A8#$C8#$CF#$E4#$C7' '#$C9#$E3#$D1#$EC#$E5;
+        14 : R := 'Lupt'#$C7' de tancuri';
       End;
     49 :
       Case Lg Of
@@ -2417,6 +2466,7 @@ Begin
         11 : R := #$C7#$D8#$C0#$FC' '#$B0#$D4#$C0#$D3;
         12 : R := #$8C#$AE#$E0#$E1#$AA#$AE#$A9' '#$A1#$AE#$A9;
         13 : R := #$C9#$EA#$D1#$CD#$C8' '#$C9#$E3#$D1#$EC#$E5;
+        14 : R := 'Vapora'#$AD'e';
       End;
     50 :
       Case Lg Of
@@ -2433,6 +2483,7 @@ Begin
         11 : R := #$BA#$A7#$B1#$E2#$BF#$A1;
         12 : R := #$81#$A5#$AB#$EC#$A3#$A8#$EF;
         13 : R := #$A8#$E3#$EA#$CC#$E4#$C8;
+        14 : R := 'Belgia';
       End;
     51 :
       Case Lg Of
@@ -2449,6 +2500,7 @@ Begin
         11 : R := #$B4#$E7#$B1#$B8;
         12 : R := #$81#$A8#$AB#$EC#$EF#$E0#$A4;
         13 : R := #$E8#$CF#$D1#$A8#$EA#$E4#$C8#$E4#$C7;
+        14 : R := 'Biliard';
       End;
     52 :
       Case Lg Of
@@ -2465,6 +2517,7 @@ Begin
         11 : R := #$BA#$F9#$B0#$ED;
         12 : R := #$81#$A8#$AD#$A3#$AE;
         13 : R := #$E8#$F7#$E6#$EA#$C8;
+        14 : R := 'Bingo';
       End;
     53 :
       Case Lg Of
@@ -2481,6 +2534,7 @@ Begin
         11 : R := #$BA#$ED#$B7#$A2#$C0#$E8;
         12 : R := #$81#$AB#$ED#$AA#$A4#$A6#$A5#$AA;
         13 : R := #$FC#$A8#$CC' '#$FC#$9E#$C8;
+        14 : R := 'BlackJack';
       End;
     54 :
       Case Lg Of
@@ -2497,6 +2551,7 @@ Begin
         11 : R := #$C8#$F2#$BB#$F6;
         12 : R := #$81#$A5#$AB#$EB#$A9;
         13 : R := #$EB#$EA#$C8#$C3;
+        14 : R := 'Alb';
       End;
     55 :
       Case Lg Of
@@ -2513,6 +2568,7 @@ Begin
         11 : R := #$C6#$C4#$B6#$FB;
         12 : R := #$91#$A8#$AD#$A8#$A9;
         13 : R := #$F8#$D1#$D2#$C3;
+        14 : R := 'Albastru';
       End;
     56 :
       Case Lg Of
@@ -2529,6 +2585,7 @@ Begin
         11 : R := #$C1#$F8#$C7#$D1' '#$C6#$C4#$B6#$FB;
         12 : R := #$92#$A5#$AC#$AD#$AE'-'#$E1#$A8#$AD#$A8#$A9;
         13 : R := #$F2#$E3#$C7#$CF' '#$F8#$D1#$D2#$C3;
+        14 : R := 'Bleumarin';
       End;
     57 :
       Case Lg Of
@@ -2545,6 +2602,7 @@ Begin
         11 : R := #$B8#$DE#$B8#$F0#$C0#$E5;
         12 : R := #$81#$AB#$AE#$AA#$AD#$AE#$E2;
         13 : R := #$C9#$D1#$E3#$E1#$E5#$E4#$C7;
+        14 : R := 'Notepad';
       End;
     58 :
       Case Lg Of
@@ -2561,6 +2619,7 @@ Begin
         11 : R := 'Blox';
         12 : R := 'Blox';
         13 : R := 'Blox';
+        14 : R := 'Blox';
       End;
     59 :
       Case Lg Of
@@ -2577,6 +2636,7 @@ Begin
         11 : R := #$C7#$E0#$B8#$C7;
         12 : R := #$82#$A8#$E1#$A5#$AB#$A8#$E6#$A0;
         13 : R := #$F8#$E8#$E6#$D4#$E5#$E4#$C7' '#$FB#$CC#$D1#$E4#$C7;
+        14 : R := 'Sp'#$83'nzur'#$C7'toarea';
       End;
     60 :
       Case Lg Of
@@ -2593,6 +2653,7 @@ Begin
         11 : R := #$BA#$B8#$BD#$BA#$C5#$CF;
         12 : R := #$81#$AE#$E1#$E2#$AE#$AD;
         13 : R := #$F2#$D7#$D3#$E8#$C8;
+        14 : R := 'Boston';
       End;
     61 :
       Case Lg Of
@@ -2610,6 +2671,7 @@ Begin
         12 : R := #$8A#$AD#$AE#$AF#$AA#$A0' 1: '#$A2#$EB#$A1#$AE#$E0', '#$AE#$E2#$AA#$E0#$EB
         + #$E2#$A8#$A5;
         13 : R := #$AE#$CA#$E1' '#$AC#$CF#$EA#$CF#$CD#$CA' :1 '#$D1#$D2#$E4#$C7;
+        14 : R := 'Buton 1: selectare, deschidere';
       End;
     62 :
       Case Lg Of
@@ -2629,6 +2691,7 @@ Begin
         + #$E1;
         13 : R := #$A9#$CD#$D3#$E4#$C7' '#$AC#$EF#$C6#$C7#$E8#$E2#$E4#$C7' :2 '#$D1#$D2#$E4
         + #$C7;
+        14 : R := 'Buton 2: meniuri, tragere';
       End;
     63 :
       Case Lg Of
@@ -2645,6 +2708,7 @@ Begin
         11 : R := #$BA#$EA#$B6#$F3#$C1#$FA;
         12 : R := #$81#$E0#$A0#$A7#$A8#$AB#$A8#$EF;
         13 : R := #$FB#$EA#$D2#$C7#$D1#$C8#$E4#$C7;
+        14 : R := 'Brazilia';
       End;
     64 :
       Case Lg Of
@@ -2661,6 +2725,7 @@ Begin
         11 : R := #$B5#$BF;
         12 : R := #$81#$E0#$AE#$AD#$A7#$A0;
         13 : R := #$D2#$E6#$E8#$D1#$C8;
+        14 : R := 'Bronz';
       End;
     65 :
       Case Lg Of
@@ -2677,6 +2742,7 @@ Begin
         11 : R := #$C6#$C4#$BC#$E2#$B1#$E2;
         12 : R := #$98#$E0#$A5#$A4#$A5#$E0;
         13 : R := #$F8#$EA#$D2#$E5#$CA#$E4#$C7' '#$C9#$E4#$C2;
+        14 : R := 'Distrug'#$C7'tor';
       End;
     66 :
       Case Lg Of
@@ -2693,6 +2759,7 @@ Begin
         11 : R := #$B0#$A5#$BB#$F6;
         12 : R := #$8A#$AE#$E0#$A8#$E7#$AD#$A5#$A2#$EB#$A9;
         13 : R := #$F6#$E6#$C8;
+        14 : R := 'Maro';
       End;
     67 :
       Case Lg Of
@@ -2709,6 +2776,7 @@ Begin
         11 : R := #$B9#$F6#$BA#$ED' '#$BD#$B4#$C5#$CD;
         12 : R := 'Bubble Shooter';
         13 : R := 'Bubble Shooter';
+        14 : R := 'Bubble Shooter';
       End;
     68 :
       Case Lg Of
@@ -2725,6 +2793,7 @@ Begin
         11 : R := #$B9#$D9#$C5#$C1' '#$C8#$AD#$B8#$E9;
         12 : R := #$90#$A0#$A1#$AE#$E7#$A8#$A9' '#$E1#$E2#$AE#$AB;
         13 : R := #$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3;
+        14 : R := 'Desktop';
       End;
     69 :
       Case Lg Of
@@ -2741,6 +2810,7 @@ Begin
         11 : R := 'C:>';
         12 : R := 'C:>';
         13 : R := '<:C';
+        14 : R := 'C:>';
       End;
     70 :
       Case Lg Of
@@ -2757,6 +2827,7 @@ Begin
         11 : R := 'C>';
         12 : R := 'C>';
         13 : R := '<C';
+        14 : R := 'C>';
       End;
     71 :
       Case Lg Of
@@ -2773,6 +2844,7 @@ Begin
         11 : R := 'CEMGEMS';
         12 : R := 'CEMGEMS';
         13 : R := 'CEMGEMS';
+        14 : R := 'CEMGEMS';
       End;
     72 :
       Case Lg Of
@@ -2789,6 +2861,7 @@ Begin
         11 : R := 'CHAIRGUN';
         12 : R := 'CHAIRGUN';
         13 : R := 'CHAIRGUN';
+        14 : R := 'CHAIRGUN';
       End;
     73 :
       Case Lg Of
@@ -2805,6 +2878,7 @@ Begin
         11 : R := 'CLOCHE.WAV';
         12 : R := 'CLOCHE.WAV';
         13 : R := 'CLOCHE.WAV';
+        14 : R := 'CLOCHE.WAV';
       End;
     74 :
       Case Lg Of
@@ -2821,6 +2895,7 @@ Begin
         11 : R := 'COMSOL';
         12 : R := 'COMSOL';
         13 : R := 'COMSOL';
+        14 : R := 'COMSOL';
       End;
     75 :
       Case Lg Of
@@ -2837,6 +2912,7 @@ Begin
         11 : R := #$B0#$E8#$BB#$EA#$B1#$E2;
         12 : R := #$8A#$A0#$AB#$EC#$AA#$E3#$AB#$EF#$E2#$AE#$E0;
         13 : R := #$C9#$C8#$D3#$A8#$CD#$E4#$C7' '#$C9#$E4#$F9#$C7;
+        14 : R := 'Calculator';
       End;
     76 :
       Case Lg Of
@@ -2853,6 +2929,7 @@ Begin
         11 : R := #$B4#$DE#$B7#$C2;
         12 : R := #$8A#$A0#$AB#$A5#$AD#$A4#$A0#$E0#$EC;
         13 : R := #$EF#$EA#$E8#$E2#$CA#$E4#$C7;
+        14 : R := 'Calendar';
       End;
     77 :
       Case Lg Of
@@ -2869,6 +2946,7 @@ Begin
         11 : R := #$C4#$AB#$B8#$DE#$B6#$F3;
         12 : R := #$8A#$A0#$AC#$A5#$E0#$A0;
         13 : R := #$C7#$D1#$EA#$E5#$A8#$E3#$E4#$C7;
+        14 : R := 'Camer'#$C7;
       End;
     78 :
       Case Lg Of
@@ -2885,6 +2963,7 @@ Begin
         11 : R := #$C4#$B3#$B3#$AA#$B4#$D9;
         12 : R := #$8A#$A0#$AD#$A0#$A4#$A0;
         13 : R := #$C7#$CF#$E6#$E3;
+        14 : R := 'Canada';
       End;
     79 :
       Case Lg Of
@@ -2901,6 +2980,7 @@ Begin
         11 : R := #$C0#$CE#$B0#$A3' '#$B4#$EB#$C6#$F7;
         12 : R := #$8F#$E3#$E8#$A5#$E7#$AD#$AE#$A5' '#$EF#$A4#$E0#$AE;
         13 : R := #$C5#$E1#$CF#$E5#$E4#$C7' '#$C9#$E1#$EA#$D0#$E2;
+        14 : R := 'Cannonball';
       End;
     80 :
       Case Lg Of
@@ -2917,6 +2997,7 @@ Begin
         11 : R := #$B1#$E2#$B4#$C9;
         12 : R := #$82#$AE#$A7#$AC#$AE#$A6#$AD#$AE#$E1#$E2#$A8;
         13 : R := #$AA#$A8#$EA#$E6#$A8#$E3#$E5#$9D#$C7;
+        14 : R := 'Func'#$EE'ii';
       End;
     81 :
       Case Lg Of
@@ -2933,6 +3014,7 @@ Begin
         11 : R := #$C8#$AD#$B8#$E9' '#$B1#$E2#$B4#$C9;
         12 : R := #$82#$AE#$A7#$AC#$AE#$A6#$AD#$AE#$E1#$E2#$A8' '#$ED#$AA#$E0#$A0#$AD#$A0;
         13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$AA#$A8#$EA#$E6#$A8#$E3#$E5#$C7;
+        14 : R := 'Capabilit'#$C7#$EE'ile ecranului';
       End;
     82 :
       Case Lg Of
@@ -2949,6 +3031,7 @@ Begin
         11 : R := #$BA#$AE#$B5#$B9' '#$B1#$FA#$B1#$E2;
         12 : R := #$8A#$A8#$E0#$AF#$A8#$E7#$A8#$AA#$A8;
         13 : R := #$A9#$E8#$D7#$E4#$C7' '#$EF#$EA#$D7#$CD#$CA;
+        14 : R := 'Sparge c'#$C7'r'#$C7'mizi';
       End;
     83 :
       Case Lg Of
@@ -2966,6 +3049,7 @@ Begin
         12 : R := #$83#$AE#$AB#$AE#$A2#$AE#$AB#$AE#$AC#$AA#$A0' '#$E1#$AE' '#$E1#$E2#$E0#$A5
         + #$AB#$AA#$A0#$AC#$A8;
         13 : R := #$EF#$F4#$D3#$99#$C7' '#$D2#$F7#$E4;
+        14 : R := 'Puzzle cu s'#$C7'ge'#$EE'i';
       End;
     84 :
       Case Lg Of
@@ -2987,6 +3071,7 @@ Begin
         + #$AB#$EC#$A7#$E3#$A5#$E2#$E1#$EF;
         13 : R := #$EF#$C7#$CF#$CE#$CA#$D3#$9D#$C7' '#$CF#$EA#$E2' '#$A9#$E8#$D3#$A8#$CD#$E4
         + #$C7' '#$C7#$D0#$E7;
+        14 : R := 'Acest computer este '#$8C'n uz';
       End;
     85 :
       Case Lg Of
@@ -3003,6 +3088,7 @@ Begin
         11 : R := #$BA#$AF#$B0#$E6;
         12 : R := #$88#$A7#$AC#$A5#$AD#$A8#$E2#$EC;
         13 : R := #$D1#$EA#$EA#$F7#$CA;
+        14 : R := 'Schimb'#$C7;
       End;
     86 :
       Case Lg Of
@@ -3019,6 +3105,7 @@ Begin
         11 : R := 'FTP '#$C5#$AC#$B6#$F3#$C0#$CC#$BE#$F0#$C6#$AE;
         12 : R := #$8A#$AB#$A8#$A5#$AD#$E2' FTP';
         13 : R := 'FTP '#$FB#$EA#$E5#$D9;
+        14 : R := 'Client FTP';
       End;
     87 :
       Case Lg Of
@@ -3035,6 +3122,7 @@ Begin
         11 : R := 'GitHub '#$C5#$AC#$B6#$F3#$C0#$CC#$BE#$F0#$C6#$AE;
         12 : R := #$8A#$AB#$A8#$A5#$AD#$E2' GitHub';
         13 : R := 'GitHub '#$FB#$EA#$E5#$D9;
+        14 : R := 'Client GitHub';
       End;
     88 :
       Case Lg Of
@@ -3051,6 +3139,7 @@ Begin
         11 : R := 'Gopher '#$C5#$AC#$B6#$F3#$C0#$CC#$BE#$F0#$C6#$AE;
         12 : R := #$8A#$AB#$A8#$A5#$AD#$E2' Gopher';
         13 : R := 'Gopher '#$FB#$EA#$E5#$D9;
+        14 : R := 'Client Gopher';
       End;
     89 :
       Case Lg Of
@@ -3067,6 +3156,7 @@ Begin
         11 : R := 'IRC '#$C5#$AC#$B6#$F3#$C0#$CC#$BE#$F0#$C6#$AE;
         12 : R := #$8A#$AB#$A8#$A5#$AD#$E2' IRC';
         13 : R := 'IRC '#$FB#$EA#$E5#$D9;
+        14 : R := 'Client IRC';
       End;
     90 :
       Case Lg Of
@@ -3083,6 +3173,7 @@ Begin
         11 : R := 'SSH '#$C5#$AC#$B6#$F3#$C0#$CC#$BE#$F0#$C6#$AE;
         12 : R := #$8A#$AB#$A8#$A5#$AD#$E2' SSH';
         13 : R := 'SSH '#$FB#$EA#$E5#$D9;
+        14 : R := 'Client SSH';
       End;
     91 :
       Case Lg Of
@@ -3099,6 +3190,7 @@ Begin
         11 : R := 'SVN '#$C5#$AC#$B6#$F3#$C0#$CC#$BE#$F0#$C6#$AE;
         12 : R := #$8A#$AB#$A8#$A5#$AD#$E2' SVN';
         13 : R := 'SVN '#$FB#$EA#$E5#$D9;
+        14 : R := 'Client SVN';
       End;
     92 :
       Case Lg Of
@@ -3115,6 +3207,7 @@ Begin
         11 : R := 'Torrent '#$C5#$AC#$B6#$F3#$C0#$CC#$BE#$F0#$C6#$AE;
         12 : R := #$8A#$AB#$A8#$A5#$AD#$E2' Torrent';
         13 : R := 'Torrent '#$FB#$EA#$E5#$D9;
+        14 : R := 'Client Torrent';
       End;
     93 :
       Case Lg Of
@@ -3131,6 +3224,7 @@ Begin
         11 : R := 'Usenet '#$C5#$AC#$B6#$F3#$C0#$CC#$BE#$F0#$C6#$AE;
         12 : R := #$8A#$AB#$A8#$A5#$AD#$E2' Usenet';
         13 : R := 'Usenet '#$FB#$EA#$E5#$D9;
+        14 : R := 'Client Usenet';
       End;
     94 :
       Case Lg Of
@@ -3147,6 +3241,7 @@ Begin
         11 : R := #$BA#$D9#$BF#$A9#$B3#$D6#$B1#$E2;
         12 : R := #$82#$E1#$E2#$A0#$A2#$A8#$E2#$EC;
         13 : R := #$F8#$D5#$E4;
+        14 : R := 'Lipe'#$AD'te';
       End;
     95 :
       Case Lg Of
@@ -3164,6 +3259,7 @@ Begin
         11 : R := #$B9#$D9#$B7#$CE' '#$B0#$A1#$B1#$E2' '#$BA#$D9#$BF#$A9#$B3#$D6#$B1#$E2'(~S)';
         12 : R := #$82#$E1#$E2#$A0#$A2#$A8#$E2#$EC' ~'#$EF#$E0#$AB#$EB#$AA;
         13 : R := '(~T)'#$D1#$A8#$D5#$CA#$CE#$9D#$C7' '#$F8#$D5#$E4;
+        14 : R := 'Lipe'#$AD'te ~scurt'#$C7'tura';
       End;
     96 :
       Case Lg Of
@@ -3180,6 +3276,7 @@ Begin
         11 : R := #$C7#$FD#$BC#$BA;
         12 : R := #$8A#$AE#$AC#$A5#$E2#$A0;
         13 : R := #$A9#$E6#$D0#$E5#$E4#$C7;
+        14 : R := 'Comet'#$C7;
       End;
     97 :
       Case Lg Of
@@ -3196,6 +3293,7 @@ Begin
         11 : R := #$B9#$CC#$BB#$E7#$C0#$CF' '#$BB#$E7#$B7#$C9#$BA#$CE;
         12 : R := #$90#$A0#$AA#$A5#$E2#$AD#$A0#$EF' '#$AE#$A1#$AE#$E0#$AE#$AD#$A0;
         13 : R := #$AF#$EA#$D1#$C7#$E8#$D5#$E4#$C7' '#$C9#$CF#$A8#$EA#$E2;
+        14 : R := 'Ap'#$C7'rare antirachet'#$C7;
       End;
     98 :
       Case Lg Of
@@ -3212,6 +3310,7 @@ Begin
         11 : R := #$B5#$A5#$BD#$C3#$BA#$A7' '#$C3#$F8#$C1#$A4#$B1#$E2;
         12 : R := #$84#$A5#$E6#$A8#$A1#$A5#$AB#$AC#$A5#$E2#$E0;
         13 : R := #$FB#$C8#$EA#$D3#$EA#$CF#$E4#$C7' '#$BC#$A8#$EA#$E2#$E5;
+        14 : R := 'Decibelmetru';
       End;
     99 :
       Case Lg Of
@@ -3228,6 +3327,7 @@ Begin
         11 : R := #$B1#$B8#$BC#$BA;
         12 : R := #$8D#$A0#$E1#$E2#$E0#$AE#$A9#$AA#$A0;
         13 : R := #$F2#$EA#$E8#$E3#$CA#$E4#$C7;
+        14 : R := 'Configurare';
       End;
     100 :
       Case Lg Of
@@ -3244,6 +3344,7 @@ Begin
         11 : R := #$B9#$F6#$C6#$B0' '#$B1#$B8#$BC#$BA':';
         12 : R := #$8D#$A0#$A7#$AD#$A0#$E7#$A5#$AD#$A8#$A5' '#$AA#$AD#$AE#$AF#$AE#$AA':';
         13 : R := ':'#$D1#$C7#$D1#$D2#$99#$C7' '#$F2#$EA#$E8#$E3#$CA;
+        14 : R := 'Setare butoane:';
       End;
     101 :
       Case Lg Of
@@ -3260,6 +3361,7 @@ Begin
         11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$BC#$B3#$C1#$A4;
         12 : R := #$8D#$A0#$E1#$E2#$E0#$AE#$A9#$AA#$A0' '#$E1#$A8#$E1#$E2#$A5#$AC#$EB;
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7' '#$F2#$EA#$E8#$E3#$CA;
+        14 : R := 'Configurare sistem';
       End;
     102 :
       Case Lg Of
@@ -3276,6 +3378,7 @@ Begin
         11 : R := #$C8#$AE#$C0#$CE;
         12 : R := #$8F#$AE#$A4#$E2#$A2#$A5#$E0#$A6#$A4#$A5#$AD#$A8#$EF;
         13 : R := #$AA#$C7#$CF#$EA#$E3#$A5#$CA#$E4#$C7;
+        14 : R := 'Confirm'#$C7'ri';
       End;
     103 :
       Case Lg Of
@@ -3295,6 +3398,7 @@ Begin
         + #$E2#$AE#$AB;
         13 : R := #$CF#$EA#$EC#$C8#$E4#$C7' '#$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$FB
         + #$A8#$D5#$CA#$C7;
+        14 : R := 'Conexiune desktop la distan'#$EE#$C7;
       End;
     104 :
       Case Lg Of
@@ -3313,6 +3417,7 @@ Begin
         + #$AC#$A0#$E2#$AE#$A2;
         13 : R := #$E8#$EA#$CF#$EA#$E1#$E4#$C7' '#$AA#$A8#$E2#$EA#$D3#$E6#$CA' '#$FB#$E8#$CD
         + #$E5;
+        14 : R := 'Convertor format video';
       End;
     105 :
       Case Lg Of
@@ -3329,6 +3434,7 @@ Begin
         11 : R := #$B5#$F0#$BD#$BA#$C5#$A9' '#$BA#$B9#$BB#$E7;
         12 : R := #$8A#$AE#$AF#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5' '#$A4#$A8#$E1#$AA#$A0;
         13 : R := #$BE#$D1#$E2#$E4#$C7' '#$AF#$D3#$E6;
+        14 : R := 'Copiere disc';
       End;
     106 :
       Case Lg Of
@@ -3345,6 +3451,7 @@ Begin
         11 : R := 'CorailDRAW';
         12 : R := 'CorailDRAW';
         13 : R := 'CorailDRAW';
+        14 : R := 'CorailDRAW';
       End;
     107 :
       Case Lg Of
@@ -3363,6 +3470,7 @@ Begin
         + #$E2#$AE#$AB#$A0':';
         13 : R := ':'#$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$C9#$EA#$E1#$E4#$CE' '#$F2
         + #$E8#$E4;
+        14 : R := 'Culoarea fundalului desktopului:';
       End;
     108 :
       Case Lg Of
@@ -3379,6 +3487,7 @@ Begin
         11 : R := #$BB#$F6':';
         12 : R := #$96#$A2#$A5#$E2#$A0':';
         13 : R := ':'#$F2#$C7#$E8#$E4#$99#$C7;
+        14 : R := 'Culori:';
       End;
     109 :
       Case Lg Of
@@ -3396,6 +3505,7 @@ Begin
         12 : R := #$96#$A2#$A5#$E2#$A0' '#$E0#$A0#$A1#$AE#$E7#$A5#$A3#$AE' '#$E1#$E2#$AE#$AB
         + #$A0;
         13 : R := #$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$F2#$C7#$E8#$E4#$C3;
+        14 : R := 'Culori desktop';
       End;
     110 :
       Case Lg Of
@@ -3412,6 +3522,7 @@ Begin
         11 : R := #$B1#$A4#$B8#$C6' '#$B7#$AF#$B3#$CA;
         12 : R := #$87#$AE#$AB#$AE#$E2#$AE#$A8#$E1#$AA#$A0#$E2#$A5#$AB#$EC;
         13 : R := #$EF#$CC#$A8#$E6#$E5#$E4#$C7' '#$C1#$C7#$CF#$D9;
+        14 : R := 'Goana dup'#$C7' aur';
       End;
     111 :
       Case Lg Of
@@ -3428,6 +3539,7 @@ Begin
         11 : R := #$C2#$AA#$B0#$D4;
         12 : R := #$8A#$AE#$E0#$AE#$E2#$AA#$A8#$A9;
         13 : R := #$D1#$EA#$D5#$E2;
+        14 : R := 'Scurt'#$C7;
       End;
     112 :
       Case Lg Of
@@ -3444,6 +3556,7 @@ Begin
         11 : R := #$B5#$F0#$BD#$BA#$C5#$A9' '#$BA#$B9#$BB#$E7'(~Y)...';
         12 : R := #$8A#$AE#$AF#$A8#$E0#$AE#$A2#$A0#$E2#$EC' ~'#$A4#$A8#$E1#$AA'...';
         13 : R := '...(~C)'#$BE#$D1#$E2#$E4#$C7' '#$AF#$D3#$E6;
+        14 : R := 'Co~piaz'#$C7' discul...';
       End;
     113 :
       Case Lg Of
@@ -3460,6 +3573,7 @@ Begin
         11 : R := #$C5#$A9#$B7#$A6#$BD#$BA;
         12 : R := #$8A#$E0#$ED#$AF#$E1;
         13 : R := #$BC#$C8#$C7#$D1#$E3;
+        14 : R := 'Craps';
       End;
     114 :
       Case Lg Of
@@ -3476,6 +3590,7 @@ Begin
         11 : R := #$C7#$CF#$B3#$AA' '#$B4#$F5' '#$B8#$B8#$B5#$E9#$B1#$E2'(~A)';
         12 : R := #$91#$AE#$A7#$A4#$A0#$E2#$EC' '#$A4#$E0#$E3'~'#$A3#$AE#$A9;
         13 : R := '(~N)'#$D1#$CE#$C2' '#$C1#$A8#$D4#$E6#$C7;
+        14 : R := 'Creeaz'#$C7' ~altul';
       End;
     115 :
       Case Lg Of
@@ -3493,6 +3608,7 @@ Begin
         11 : R := #$B9#$D9#$B7#$CE' '#$B0#$A1#$B1#$E2' '#$B8#$B8#$B5#$E9#$B1#$E2'(~S)';
         12 : R := #$91#$AE#$A7#$A4#$A0#$E2#$EC' ~'#$EF#$E0#$AB#$EB#$AA;
         13 : R := '(~R)'#$D1#$A8#$D5#$CA#$CE#$C7' '#$C1#$A8#$D4#$E6#$C7;
+        14 : R := 'Creeaz'#$C7' ~scurt'#$C7'tur'#$C7;
       End;
     116 :
       Case Lg Of
@@ -3509,6 +3625,7 @@ Begin
         11 : R := #$BB#$E7#$C5#$C1' '#$B8#$D4#$B1#$E2;
         12 : R := #$8F#$AE#$A6#$A8#$E0#$A0#$E2#$A5#$AB#$EC' '#$AA#$AE#$AD#$E4#$A5#$E2;
         13 : R := #$E9#$E8#$E4#$CD#$E4#$C7' '#$FB#$E3#$C2;
+        14 : R := 'M'#$C7'n'#$83'nc'#$C7'-bomboane';
       End;
     117 :
       Case Lg Of
@@ -3525,6 +3642,7 @@ Begin
         11 : R := #$C3#$BB#$B7#$CF;
         12 : R := #$83#$AE#$AB#$E3#$A1#$AE#$A9;
         13 : R := #$FD#$E8#$A8#$E5#$D3;
+        14 : R := 'Cyan';
       End;
     118 :
       Case Lg Of
@@ -3541,6 +3659,7 @@ Begin
         11 : R := #$C1#$F8#$C7#$D1' '#$C3#$BB#$B7#$CF;
         12 : R := #$92#$A5#$AC#$AD#$AE'-'#$A3#$AE#$AB#$E3#$A1#$AE#$A9;
         13 : R := #$F2#$E3#$C7#$CF' '#$FD#$E8#$A8#$E5#$D3;
+        14 : R := 'Cyan '#$8C'nchis';
       End;
     119 :
       Case Lg Of
@@ -3557,6 +3676,7 @@ Begin
         11 : R := 'DEMARRE.WAV';
         12 : R := 'DEMARRE.WAV';
         13 : R := 'DEMARRE.WAV';
+        14 : R := 'DEMARRE.WAV';
       End;
     120 :
       Case Lg Of
@@ -3573,6 +3693,7 @@ Begin
         11 : R := 'DOS '#$C0#$FC#$C3#$BC' '#$C8#$AD#$B8#$E9;
         12 : R := 'DOS '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$ED#$AA#$E0#$A0#$AD;
         13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$C1#$FB#$E5' DOS';
+        14 : R := 'DOS pe tot ecranul';
       End;
     121 :
       Case Lg Of
@@ -3589,6 +3710,7 @@ Begin
         11 : R := #$C3#$BC#$C4#$BF;
         12 : R := #$98#$A0#$E8#$AA#$A8;
         13 : R := #$A8#$E5#$C7#$CF#$E4#$C7;
+        14 : R := 'Dame';
       End;
     122 :
       Case Lg Of
@@ -3605,6 +3727,7 @@ Begin
         11 : R := #$B5#$A7#$B8#$B6#$C5#$A9;
         12 : R := #$84#$A0#$AD#$A8#$EF;
         13 : R := #$FC#$D1#$A8#$E5#$E6#$CF#$E4#$C7;
+        14 : R := 'Danemarca';
       End;
     123 :
       Case Lg Of
@@ -3621,6 +3744,7 @@ Begin
         11 : R := #$B3#$AF#$C2#$A5;
         12 : R := #$84#$A0#$E2#$A0;
         13 : R := #$AF#$EA#$D1#$A8#$CA#$E4#$C7;
+        14 : R := 'Dat'#$C7;
       End;
     124 :
       Case Lg Of
@@ -3637,6 +3761,7 @@ Begin
         11 : R := #$BC#$D2#$BC#$F6' '#$C0#$DA#$B8#$B4#$BC#$F6':';
         12 : R := #$84#$E0#$AE#$A1#$AD#$EB#$E5' '#$A7#$AD#$A0#$AA#$AE#$A2':';
         13 : R := ':'#$C9#$EA#$D1#$D4#$EC#$E4#$C7' '#$FB#$D2#$A8#$E6#$E5#$E4#$C7;
+        14 : R := 'Zecimale:';
       End;
     125 :
       Case Lg Of
@@ -3657,6 +3782,7 @@ Begin
         12 : R := #$87#$A0#$AF#$E0#$A0#$E8#$A8#$A2#$A0#$E2#$EC' '#$AF#$AE#$A4#$E2#$A2#$A5
         + #$E0#$A6#$A4#$A5#$AD#$A8#$A5' '#$AF#$A5#$E0#$A5#$A4':';
         13 : R := ':'#$FB#$C8#$E2' '#$CF#$EA#$E3#$A5#$CA#$E4#$C7' '#$A9#$E4#$D7;
+        14 : R := 'Confirm'#$C7' '#$8C'nainte de:';
       End;
     126 :
       Case Lg Of
@@ -3673,6 +3799,7 @@ Begin
         11 : R := #$C8#$AD#$C7#$D0' '#$B1#$D7#$B8#$AE#$B1#$E2;
         12 : R := #$95#$A8#$AC#$A8#$E7#$A5#$E1#$AA#$A8#$A5' '#$E1#$E5#$A5#$AC#$EB;
         13 : R := #$F6#$C6#$A8#$EA#$E5#$EA#$E3#$E4#$C7' '#$EF#$D3#$D1#$E4#$C7;
+        14 : R := 'Desen chimic';
       End;
     127 :
       Case Lg Of
@@ -3689,6 +3816,7 @@ Begin
         11 : R := #$B0#$B3#$B9#$DF#$C0#$DA' '#$C5#$B0#$C6#$AE;
         12 : R := 'Developer Kit';
         13 : R := 'Developer Kit';
+        14 : R := 'Developer Kit';
       End;
     128 :
       Case Lg Of
@@ -3705,6 +3833,7 @@ Begin
         11 : R := 'HTML '#$B9#$AE#$BC#$AD'(~H)';
         12 : R := '~'#$84#$AE#$AA#$E3#$AC#$A5#$AD#$E2' HTML';
         13 : R := '(HTML(~H '#$CF#$E6#$CA#$D3#$E5;
+        14 : R := 'Document ~HTML';
       End;
     129 :
       Case Lg Of
@@ -3721,6 +3850,7 @@ Begin
         11 : R := #$C5#$D8#$BD#$BA#$C6#$AE' '#$B9#$AE#$BC#$AD'(~T)';
         12 : R := '~'#$92#$A5#$AA#$E1#$E2#$AE#$A2#$EB#$A9' '#$A4#$AE#$AA#$E3#$AC#$A5#$AD#$E2;
         13 : R := '(~T)'#$F6#$D5#$E6' '#$CF#$E6#$CA#$D3#$E5;
+        14 : R := 'Document ~text';
       End;
     130 :
       Case Lg Of
@@ -3737,6 +3867,7 @@ Begin
         11 : R := #$B5#$B5#$B9#$CC#$B3#$EB;
         12 : R := #$84#$AE#$AC#$A8#$AD#$AE;
         13 : R := #$E8#$E6#$EA#$E5#$E8#$CF#$E4#$C7;
+        14 : R := 'Domino';
       End;
     131 :
       Case Lg Of
@@ -3753,6 +3884,7 @@ Begin
         11 : R := #$C6#$FA#$B4#$F5;
         12 : R := #$8F#$A0#$AF#$AA#$A0;
         13 : R := #$CF#$E4#$CC#$E5;
+        14 : R := 'Dosar';
       End;
     132 :
       Case Lg Of
@@ -3769,6 +3901,7 @@ Begin
         11 : R := #$B5#$CE' '#$B9#$F8' '#$C5#$AC#$B8#$AF;
         12 : R := #$84#$A2#$AE#$A9#$AD#$AE#$A9' '#$E9#$A5#$AB#$E7#$AE#$AA;
         13 : R := #$AD#$E8#$CF#$D2#$E5#$E4#$C7' '#$D1#$E2#$E6#$E4#$C7;
+        14 : R := 'Dublu clic';
       End;
     133 :
       Case Lg Of
@@ -3833,6 +3966,10 @@ Begin
         + #$E2#$E6#$C7' '#$EF#$CB' '#$F8#$E4#$D2#$E6#$E5#$E4#$C7' '#$D1#$D4#$C4#$E5
         + #$E4#$C7' '#$FC#$D1#$CD' :'#$AD#$E8#$CF#$D2#$E5#$E4#$C7' '#$D1#$E2#$E6#$E4
         + #$C7;
+        14 : R := 'Dublu clic: trage'#$EE'i cursorul, apoi face'#$EE'i dublu clic '#$8C'n zona de test ('#$8C
+        + #$AD'i schimb'#$C7' culoarea dac'#$C7' dublul clic este recunoscut). Vitez'#$C7
+        + ' de deplasare: distan'#$EE'a parcurs'#$C7' de indicator pentru aceea'#$AD
+        + 'i mi'#$AD'care a mouse-ului.';
       End;
     134 :
       Case Lg Of
@@ -3849,6 +3986,7 @@ Begin
         11 : R := #$C3#$BC#$BD#$BA;
         12 : R := #$98#$A0#$E5#$AC#$A0#$E2#$EB;
         13 : R := #$AD#$E6#$D1#$D7#$D4#$E4#$C7;
+        14 : R := #$B8'ah';
       End;
     135 :
       Case Lg Of
@@ -3865,6 +4003,7 @@ Begin
         11 : R := #$C8#$AD#$B8#$E9;
         12 : R := #$9D#$AA#$E0#$A0#$AD;
         13 : R := #$C9#$D4#$A8#$D4#$E4#$C7;
+        14 : R := 'Ecran';
       End;
     136 :
       Case Lg Of
@@ -3881,6 +4020,7 @@ Begin
         11 : R := '16'#$C1#$F8' '#$C6#$ED#$C1#$FD#$B1#$E2;
         12 : R := 'Hex-'#$E0#$A5#$A4#$A0#$AA#$E2#$AE#$E0;
         13 : R := 'Hex '#$D1#$D1#$CD#$E5;
+        14 : R := 'Editor hex';
       End;
     137 :
       Case Lg Of
@@ -3897,6 +4037,7 @@ Begin
         11 : R := #$C0#$D4#$B7#$C2;
         12 : R := #$82#$A2#$AE#$A4;
         13 : R := #$FB#$A8#$CE#$CF#$9D#$C7;
+        14 : R := 'Intrare';
       End;
     138 :
       Case Lg Of
@@ -3913,6 +4054,7 @@ Begin
         11 : R := #$BD#$BA#$C6#$E4#$C0#$CE;
         12 : R := #$88#$E1#$AF#$A0#$AD#$A8#$EF;
         13 : R := #$A8#$EA#$E6#$A8#$C8#$D3#$C7;
+        14 : R := 'Spania';
       End;
     139 :
       Case Lg Of
@@ -3929,6 +4071,7 @@ Begin
         11 : R := 'OpenGL '#$C5#$D7#$BD#$BA#$C6#$AE;
         12 : R := #$92#$A5#$E1#$E2' OpenGL';
         13 : R := 'OpenGL '#$D1#$A8#$C8#$CA#$CE#$C7;
+        14 : R := 'Test OpenGL';
       End;
     140 :
       Case Lg Of
@@ -3945,6 +4088,7 @@ Begin
         11 : R := #$BF#$A9#$B1#$E2#$BC#$AD' '#$C5#$D7#$BD#$BA#$C6#$AE;
         12 : R := #$8F#$E0#$AE#$A1#$A0' '#$A7#$A4#$A5#$E1#$EC;
         13 : R := #$A8#$E6#$E7' '#$D1#$C8#$CA#$CE#$C7;
+        14 : R := 'Test aici';
       End;
     141 :
       Case Lg Of
@@ -3961,6 +4105,7 @@ Begin
         11 : R := #$B9#$CC#$B1#$B9;
         12 : R := #$91#$98#$80;
         13 : R := #$C9#$CF#$CD#$CA#$E5#$E4#$C7' '#$AA#$A8#$EA#$9D#$E8#$E4#$C7;
+        14 : R := 'Statele Unite';
       End;
     142 :
       Case Lg Of
@@ -3977,6 +4122,7 @@ Begin
         11 : R := #$B1#$BC#$C2#$F8#$B1#$E2;
         12 : R := #$9D#$AA#$E1#$AA#$A0#$A2#$A0#$E2#$AE#$E0;
         13 : R := #$D1#$A8#$E1#$CD#$E4#$C7;
+        14 : R := 'Excavator';
       End;
     143 :
       Case Lg Of
@@ -3993,6 +4139,7 @@ Begin
         11 : R := 'Excelsior';
         12 : R := 'Excelsior';
         13 : R := 'Excelsior';
+        14 : R := 'Excelsior';
       End;
     144 :
       Case Lg Of
@@ -4009,6 +4156,7 @@ Begin
         11 : R := 'OS2-Zero '#$C5#$BD#$BB#$F6#$B1#$E2;
         12 : R := #$8F#$E0#$AE#$A2#$AE#$A4#$AD#$A8#$AA' OS2-Zero';
         13 : R := 'OS2-Zero '#$BA#$D4#$E3#$CA#$D3#$E5;
+        14 : R := 'Exploratorul OS2-Zero';
       End;
     145 :
       Case Lg Of
@@ -4025,6 +4173,7 @@ Begin
         11 : R := #$C3#$A2;
         12 : R := #$8E#$AA#$AD#$AE;
         13 : R := #$C9#$D0#$E1#$A8#$E6#$E4#$C7;
+        14 : R := 'Fereastr'#$C7;
       End;
     146 :
       Case Lg Of
@@ -4041,6 +4190,7 @@ Begin
         11 : R := 'DOS '#$C3#$A2;
         12 : R := #$8E#$AA#$AD#$AE' DOS';
         13 : R := 'DOS '#$C9#$D0#$E1#$A8#$E6;
+        14 : R := 'Fereastr'#$C7' DOS';
       End;
     147 :
       Case Lg Of
@@ -4057,6 +4207,7 @@ Begin
         11 : R := 'OS/2 '#$C3#$A2;
         12 : R := #$8E#$AA#$AD#$AE' OS/2';
         13 : R := 'OS/2 '#$C9#$D0#$E1#$A8#$E6;
+        14 : R := 'Fereastr'#$C7' OS/2';
       End;
     148 :
       Case Lg Of
@@ -4073,6 +4224,7 @@ Begin
         11 : R := #$B7#$CE#$B1#$D7#$BF#$C0#$C7#$C1'...';
         12 : R := #$87#$A0#$A2#$A5#$E0#$E8#$A8#$E2#$EC' '#$E1#$A5#$A0#$AD#$E1'...';
         13 : R := '...'#$AD#$E8#$D1#$CE#$E4#$C7' '#$FB#$EA#$CC#$D3#$CA;
+        14 : R := 'Deconectare...';
       End;
     149 :
       Case Lg Of
@@ -4089,6 +4241,7 @@ Begin
         11 : R := #$B8#$ED#$B7#$C9' '#$C6#$C4#$C0#$CF;
         12 : R := #$8A#$AE#$AC#$A0#$AD#$A4#$AD#$EB#$A9' '#$E4#$A0#$A9#$AB;
         13 : R := #$D1#$E5#$C7#$E8#$C3' '#$BA#$E4#$E5;
+        14 : R := 'Fi'#$AD'ier de comenzi';
       End;
     150 :
       Case Lg Of
@@ -4105,6 +4258,7 @@ Begin
         11 : R := #$B5#$A5#$C0#$CC#$C5#$CD' '#$C6#$C4#$C0#$CF;
         12 : R := #$94#$A0#$A9#$AB' '#$A4#$A0#$AD#$AD#$EB#$E5;
         13 : R := #$AA#$A8#$E6#$A8#$EA#$C8' '#$BA#$E4#$E5;
+        14 : R := 'Fi'#$AD'ier de date';
       End;
     151 :
       Case Lg Of
@@ -4121,6 +4275,7 @@ Begin
         11 : R := #$C7#$C9#$B6#$F5#$B5#$E5;
         12 : R := #$94#$A8#$AD#$AB#$EF#$AD#$A4#$A8#$EF;
         13 : R := #$C7#$CF#$E6#$E4#$E6#$E1;
+        14 : R := 'Finlanda';
       End;
     152 :
       Case Lg Of
@@ -4137,6 +4292,7 @@ Begin
         11 : R := #$BA#$F1#$C7#$E0;
         12 : R := 'Flight';
         13 : R := 'Flight';
+        14 : R := 'Flight';
       End;
     153 :
       Case Lg Of
@@ -4153,6 +4309,7 @@ Begin
         11 : R := #$BD#$C3#$B0#$A3' '#$C7#$FC#$BD#$C4':';
         12 : R := #$94#$AE#$E0#$AC#$A0#$E2' '#$A2#$E0#$A5#$AC#$A5#$AD#$A8':';
         13 : R := ':'#$AA#$E2#$E8#$E4#$C7' '#$F8#$EA#$D3#$E6#$CA;
+        14 : R := 'Format or'#$C7':';
       End;
     154 :
       Case Lg Of
@@ -4169,6 +4326,7 @@ Begin
         11 : R := #$C6#$F7#$B8#$CB;
         12 : R := #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5;
         13 : R := #$C9#$C6#$EA#$F4#$CA#$E4#$C7;
+        14 : R := 'Formatare';
       End;
     155 :
       Case Lg Of
@@ -4185,6 +4343,7 @@ Begin
         11 : R := #$C7#$C1#$B6#$FB#$BD#$BA;
         12 : R := #$94#$E0#$A0#$AD#$E6#$A8#$EF;
         13 : R := #$A8#$D3#$E6#$D1#$E1;
+        14 : R := 'Fran'#$EE'a';
       End;
     156 :
       Case Lg Of
@@ -4201,6 +4360,7 @@ Begin
         11 : R := #$C7#$C1#$B8#$AE#$BC#$BF;
         12 : R := 'FreeCell';
         13 : R := 'FreeCell';
+        14 : R := 'FreeCell';
       End;
     157 :
       Case Lg Of
@@ -4217,6 +4377,7 @@ Begin
         11 : R := #$C0#$E7#$BB#$FD' '#$BA#$F3#$B5#$B5':';
         12 : R := #$97#$A0#$E1#$E2#$AE#$E2#$A0' '#$E0#$A0#$A7#$A2#$A5#$E0#$E2#$AA#$A8':';
         13 : R := ':'#$AB#$EA#$CF#$CD#$CA#$E4#$C7' '#$FB#$CF#$EC#$E5;
+        14 : R := 'Frecven'#$EE#$C7':';
       End;
     158 :
       Case Lg Of
@@ -4233,6 +4394,7 @@ Begin
         11 : R := 'GW-BASIC';
         12 : R := 'GW-BASIC';
         13 : R := 'GW-BASIC';
+        14 : R := 'GW-BASIC';
       End;
     159 :
       Case Lg Of
@@ -4249,6 +4411,7 @@ Begin
         11 : R := #$C0#$CF#$B9#$DD;
         12 : R := #$8E#$A1#$E9#$A8#$A5;
         13 : R := #$EF#$A8#$D9;
+        14 : R := 'General';
       End;
     160 :
       Case Lg Of
@@ -4266,6 +4429,7 @@ Begin
         12 : R := #$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2
         + #$A2;
         13 : R := #$C9#$D2#$F4#$CC#$99#$C7' '#$C9#$D1#$C7#$CF#$C7;
+        14 : R := 'Manager dispozitive';
       End;
     161 :
       Case Lg Of
@@ -4282,6 +4446,7 @@ Begin
         11 : R := #$C0#$DB#$BE#$F7' '#$B0#$FC#$B8#$AE#$C0#$DA;
         12 : R := #$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$A7#$A0#$A4#$A0#$E7;
         13 : R := #$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7;
+        14 : R := 'Manager activit'#$C7#$EE'i';
       End;
     162 :
       Case Lg Of
@@ -4298,6 +4463,7 @@ Begin
         11 : R := #$C0#$DB#$BE#$F7' '#$B0#$FC#$B8#$AE#$C0#$DA;
         12 : R := #$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$A7#$A0#$A4#$A0#$E7;
         13 : R := #$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7;
+        14 : R := 'Manager activit'#$C7#$EE'i';
       End;
     163 :
       Case Lg Of
@@ -4314,6 +4480,7 @@ Begin
         11 : R := #$B2#$F8#$BE#$EE#$BC#$AD' '#$B3#$F5#$B1#$E2':';
         12 : R := #$8F#$A5#$E0#$A5#$E2#$A0#$E1#$AA#$A8#$A2#$A0#$AD#$A8#$A5':';
         13 : R := ':'#$AA#$9E#$E1#$9D#$C7#$E8' '#$A9#$CD#$D3#$E4#$C7;
+        14 : R := 'Tragere '#$AD'i plasare:';
       End;
     164 :
       Case Lg Of
@@ -4344,6 +4511,8 @@ Begin
         13 : R := '.'#$F3#$E1#$D0#$CD#$E4' (2 '#$C9#$D1#$A5#$E1#$E4#$C7' '#$D1#$D2') '#$F8
         + #$EA#$D2#$E5#$CA#$E4#$C7' '#$C9#$E4#$C2' '#$F5#$E4#$C7' '#$A8#$E6#$C6#$A8
         + #$E3' '#$A9#$CD#$D3#$C7;
+        14 : R := 'Trage'#$EE'i un obiect pe distrug'#$C7'tor (butonul 2 al mouse-ului) pentru a-l '#$AD
+        + 'terge.';
       End;
     165 :
       Case Lg Of
@@ -4360,6 +4529,7 @@ Begin
         11 : R := #$B9#$E9#$C7#$F7#$B1#$B8;
         12 : R := #$8B#$A5#$A9#$AA#$AE#$E6#$A8#$E2;
         13 : R := #$C1#$A8#$D6#$EA#$C8#$E4#$C7' '#$EF#$CF#$E4#$C7' '#$C9#$EA#$D1#$E3;
+        14 : R := 'Globul'#$C7' alb'#$C7;
       End;
     166 :
       Case Lg Of
@@ -4376,6 +4546,7 @@ Begin
         11 : R := #$B0#$F1#$C7#$C1;
         12 : R := #$83#$AE#$AB#$EC#$E4;
         13 : R := #$BA#$E4#$E8#$F7#$E4#$C7;
+        14 : R := 'Golf';
       End;
     167 :
       Case Lg Of
@@ -4392,6 +4563,7 @@ Begin
         11 : R := #$B0#$B3#$B1#$B8#$B8#$AE;
         12 : R := #$8B#$EF#$A3#$E3#$E8#$AA#$A0;
         13 : R := #$DF#$CF#$E1#$D6#$E4#$C7;
+        14 : R := 'Broasc'#$C7;
       End;
     168 :
       Case Lg Of
@@ -4408,6 +4580,7 @@ Begin
         11 : R := 'OS2Zero'#$BF#$EB' Grep';
         12 : R := 'Grep '#$A4#$AB#$EF' OS2Zero';
         13 : R := 'OS2Zero '#$FB#$CC#$C3' '#$F2#$E5' Grep';
+        14 : R := 'Grep pentru OS2Zero';
       End;
     169 :
       Case Lg Of
@@ -4424,6 +4597,7 @@ Begin
         11 : R := #$B9#$E0#$C0#$BA' '#$C8#$B8#$BB#$F6;
         12 : R := #$91#$A2#$A5#$E2#$AB#$AE'-'#$E1#$A5#$E0#$EB#$A9;
         13 : R := #$AE#$CA#$A8#$E1' '#$FD#$CF#$A8#$E5#$D1;
+        14 : R := 'Gri deschis';
       End;
     170 :
       Case Lg Of
@@ -4440,6 +4614,7 @@ Begin
         11 : R := #$C1#$F8#$C7#$D1' '#$C8#$B8#$BB#$F6;
         12 : R := #$92#$A5#$AC#$AD#$AE'-'#$E1#$A5#$E0#$EB#$A9;
         13 : R := #$F2#$E3#$C7#$CF' '#$FD#$CF#$A8#$E5#$D1;
+        14 : R := 'Gri '#$8C'nchis';
       End;
     171 :
       Case Lg Of
@@ -4457,6 +4632,7 @@ Begin
         12 : R := #$83#$A5#$AD#$A5#$E0#$A0#$E2#$AE#$E0' '#$E4#$E0#$A0#$AA#$E2#$A0#$AB#$AE
         + #$A2;
         13 : R := #$AA#$A8#$EA#$D1#$E8#$D3#$E3#$E4#$C7' '#$CF#$E4#$E8#$E5;
+        14 : R := 'Generator de fractali';
       End;
     172 :
       Case Lg Of
@@ -4473,6 +4649,7 @@ Begin
         11 : R := #$BD#$BA#$B5#$B5#$C4#$ED' '#$BB#$FD#$BC#$BA#$B1#$E2;
         12 : R := #$83#$A5#$AD#$A5#$E0#$A0#$E2#$AE#$E0' '#$E1#$E3#$A4#$AE#$AA#$E3;
         13 : R := #$E8#$E3#$E8#$CF#$E8#$D3' '#$CF#$E4#$E8#$E5;
+        14 : R := 'Generator de Sudoku';
       End;
     173 :
       Case Lg Of
@@ -4490,6 +4667,7 @@ Begin
         12 : R := #$83#$A5#$AD#$A5#$E0#$A0#$E2#$AE#$E0' '#$AB#$A0#$A1#$A8#$E0#$A8#$AD#$E2
         + #$AE#$A2;
         13 : R := #$AA#$A8#$E7#$A8#$CA#$E5#$E4#$C7' '#$CF#$E4#$E8#$E5;
+        14 : R := 'Generator de labirint';
       End;
     174 :
       Case Lg Of
@@ -4508,6 +4686,7 @@ Begin
         + #$A4#$AE#$A2;
         13 : R := #$C9#$EC#$D7#$A8#$E2#$CA#$E5#$E4#$C7' '#$AA#$A8#$E5#$E4#$E3#$E4#$C7' '#$CF
         + #$E4#$E8#$E5;
+        14 : R := 'Generator de rebusuri';
       End;
     175 :
       Case Lg Of
@@ -4524,6 +4703,7 @@ Begin
         11 : R := #$BD#$C3#$B0#$A3;
         12 : R := #$82#$E0#$A5#$AC#$EF;
         13 : R := #$AA#$E2#$E8#$E4#$C7;
+        14 : R := 'Or'#$C7;
       End;
     176 :
       Case Lg Of
@@ -4540,6 +4720,7 @@ Begin
         11 : R := 'Hex 2048';
         12 : R := 'Hex 2048';
         13 : R := 'Hex 2048';
+        14 : R := 'Hex 2048';
       End;
     177 :
       Case Lg Of
@@ -4556,6 +4737,7 @@ Begin
         11 : R := #$BF#$AA#$BB#$E7;
         12 : R := #$88#$E1#$E2#$AE#$E0#$A8#$EF;
         13 : R := #$AF#$EA#$D1#$A8#$CA#$E4#$C7;
+        14 : R := 'Istoric';
       End;
     178 :
       Case Lg Of
@@ -4573,6 +4755,7 @@ Begin
         12 : R := #$88#$E1#$E2#$AE#$E0#$A8#$EF' '#$AC#$A0#$AB#$A5#$AD#$EC#$AA#$AE#$A9' '#$E4
         + #$A5#$E0#$AC#$EB;
         13 : R := #$C9#$D1#$EA#$F7#$D5' '#$C9#$D9#$D1#$D2#$E5' '#$C9#$D5#$E2;
+        14 : R := 'Povestea micii ferme';
       End;
     179 :
       Case Lg Of
@@ -4593,6 +4776,7 @@ Begin
         + #$EF' '#$AB#$A8#$A3#$A0' '#$80#$E0#$AA#$E2#$A8#$AA#$A8;
         13 : R := #$F6#$E4#$A8#$E5#$D4#$E4#$C7' '#$A9#$D7#$E2#$E4#$E4' '#$F6#$E6#$D7#$E8#$E4
         + #$C7' '#$FD#$D1#$E8#$CF#$E4#$C7' - '#$F6#$E3#$E8#$F4#$E4#$C7;
+        14 : R := 'Hochei - Liga Na'#$EE'ional'#$C7' Arctic'#$C7;
       End;
     180 :
       Case Lg Of
@@ -4609,6 +4793,7 @@ Begin
         11 : R := #$BD#$C3#$B0#$E8;
         12 : R := #$97#$A0#$E1#$EB;
         13 : R := #$C9#$D9#$A8#$D3#$E4#$C7;
+        14 : R := 'Ceas';
       End;
     181 :
       Case Lg Of
@@ -4625,6 +4810,7 @@ Begin
         11 : R := 'Immopolis';
         12 : R := 'Immopolis';
         13 : R := 'Immopolis';
+        14 : R := 'Immopolis';
       End;
     182 :
       Case Lg Of
@@ -4641,6 +4827,7 @@ Begin
         11 : R := 'Imperium';
         12 : R := 'Imperium';
         13 : R := 'Imperium';
+        14 : R := 'Imperium';
       End;
     183 :
       Case Lg Of
@@ -4663,6 +4850,7 @@ Begin
         + #$E2#$EC' '#$AE#$A1#$EA#$A5#$AA#$E2'.';
         13 : R := '.'#$A8#$E6#$E7' '#$F2#$C6#$A8#$E3' '#$AA#$9E#$E1#$C7' '#$F2#$E3#$E5#$EA
         + ' '#$9D;
+        14 : R := 'Aici nu se poate plasa un obiect.';
       End;
     184 :
       Case Lg Of
@@ -4680,6 +4868,7 @@ Begin
         12 : R := #$88#$AD#$E4#$AE#$E0#$AC#$A0#$E6#$A8#$EF' '#$AE' '#$E1#$A8#$E1#$E2#$A5#$AC
         + #$A5;
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$A8#$E5#$E8#$E4#$EC#$E5;
+        14 : R := 'Informa'#$EE'ii sistem';
       End;
     185 :
       Case Lg Of
@@ -4697,6 +4886,7 @@ Begin
         12 : R := #$8A#$AE#$E1#$AC#$A8#$E7#$A5#$E1#$AA#$AE#$A5' '#$A2#$E2#$AE#$E0#$A6#$A5
         + #$AD#$A8#$A5;
         13 : R := #$C1#$A8#$D6#$E1#$E4#$C7' '#$E8#$D2#$DA;
+        14 : R := 'Invazia spa'#$EE'ial'#$C7;
       End;
     186 :
       Case Lg Of
@@ -4714,6 +4904,7 @@ Begin
         11 : R := 'OS/2 '#$B8#$ED#$B7#$C9' '#$C7#$C1#$B7#$D2#$C7#$C1#$C6#$AE;
         12 : R := #$8A#$AE#$AC#$A0#$AD#$A4#$AD#$A0#$EF' '#$E1#$E2#$E0#$AE#$AA#$A0' OS/2';
         13 : R := 'OS/2 '#$D1#$E5#$C7#$E8#$C3' '#$F3#$CC#$E8#$E5;
+        14 : R := 'Prompt de comand'#$C7' OS/2';
       End;
     187 :
       Case Lg Of
@@ -4730,6 +4921,7 @@ Begin
         11 : R := #$C0#$CC#$C5#$BB#$B8#$AE#$BE#$C6;
         12 : R := #$88#$E2#$A0#$AB#$A8#$EF;
         13 : R := #$A8#$EA#$E4#$A8#$D7#$EA#$C7;
+        14 : R := 'Italia';
       End;
     188 :
       Case Lg Of
@@ -4746,6 +4938,7 @@ Begin
         11 : R := #$C0#$CF#$BA#$BB;
         12 : R := #$9F#$AF#$AE#$AD#$A8#$EF;
         13 : R := #$F2#$A8#$C8#$A8#$EA#$E4#$C7;
+        14 : R := 'Japonia';
       End;
     189 :
       Case Lg Of
@@ -4762,6 +4955,7 @@ Begin
         11 : R := #$B3#$EB#$B6#$FB;
         12 : R := #$86#$A5#$AB#$E2#$EB#$A9;
         13 : R := #$D1#$E1#$D5#$C3;
+        14 : R := 'Galben';
       End;
     190 :
       Case Lg Of
@@ -4778,6 +4972,7 @@ Begin
         11 : R := #$B0#$D4#$C0#$D3;
         12 : R := #$88#$A3#$E0#$EB;
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7;
+        14 : R := 'Jocuri';
       End;
     191 :
       Case Lg Of
@@ -4795,6 +4990,7 @@ Begin
         12 : R := #$84#$A5#$AD#$EC', '#$AC#$A5#$E1#$EF#$E6', '#$A3#$AE#$A4' ('#$84#$84'/'#$8C
         + #$8C'/'#$83#$83#$83#$83')';
         13 : R := '(DD/MM/YYYY) '#$C9#$E6#$D3' '#$AC#$D1#$F4#$D4' '#$AC#$EF#$E8#$EA;
+        14 : R := 'Zi, lun'#$C7', an (ZZ/LL/AAAA)';
       End;
     192 :
       Case Lg Of
@@ -4811,6 +5007,7 @@ Begin
         11 : R := #$C5#$B0#$B3#$EB;
         12 : R := #$8A#$A5#$AD#$AE;
         13 : R := #$E8#$E6#$EA#$E3;
+        14 : R := 'Keno';
       End;
     193 :
       Case Lg Of
@@ -4827,6 +5024,7 @@ Begin
         11 : R := 'Smilings '#$B9#$AC#$BD#$C3#$B7#$CF;
         12 : R := #$80#$AF#$AE#$AA#$A0#$AB#$A8#$AF#$E1#$A8#$E1' Smilings';
         13 : R := 'Smilings '#$C9#$E5#$A8#$EA#$E2;
+        14 : R := 'Apocalipsa Smilings';
       End;
     194 :
       Case Lg Of
@@ -4843,6 +5041,7 @@ Begin
         11 : R := 'L25';
         12 : R := 'L25';
         13 : R := 'L25';
+        14 : R := 'L25';
       End;
     195 :
       Case Lg Of
@@ -4861,6 +5060,7 @@ Begin
         + #$B8#$E7;
         12 : R := #$9F#$A7#$EB#$AA' '#$E5#$E0#$A0#$AD#$A8#$E2#$E1#$EF' '#$A2' CONFIG.SYS';
         13 : R := 'CONFIG.SYS '#$F6#$E1' '#$C9#$F7#$E4#$E4#$C7' '#$D8#$E1#$CD#$CA;
+        14 : R := 'Limba este p'#$C7'strat'#$C7' '#$8C'n CONFIG.SYS';
       End;
     196 :
       Case Lg Of
@@ -4877,6 +5077,7 @@ Begin
         11 : R := #$BE#$F0#$BE#$EE;
         12 : R := #$9F#$A7#$EB#$AA;
         13 : R := #$C9#$F7#$E4#$E4#$C7;
+        14 : R := 'Limb'#$C7;
       End;
     197 :
       Case Lg Of
@@ -4893,6 +5094,7 @@ Begin
         11 : R := #$C7#$C1#$B7#$CE#$B1#$D7#$B7#$A5' '#$BE#$F0#$BE#$EE' (SET LANGUAGE=):';
         12 : R := #$9F#$A7#$EB#$AA' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$AC' (SET LANGUAGE=):';
         13 : R := ':(=SET LANGUAGE) '#$AD#$E5#$C7#$D1#$C8#$E4#$C7' '#$C9#$F7#$E4;
+        14 : R := 'Limba programelor (SET LANGUAGE=):';
       End;
     198 :
       Case Lg Of
@@ -4914,6 +5116,7 @@ Begin
         + #$A5' '#$AD#$A0#$A9#$A4#$A5#$AD'.';
         13 : R := '.(TASKMGR.EXE) '#$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7' '#$F5
         + #$E4#$D9' '#$D1#$E8#$CB#$EC#$E4#$C7' '#$D1#$D0#$EC#$CA;
+        14 : R := 'Managerul de activit'#$C7#$EE'i (TASKMGR.EXE) nu a fost g'#$C7'sit.';
       End;
     199 :
       Case Lg Of
@@ -4930,6 +5133,7 @@ Begin
         11 : R := #$B9#$E8#$B0#$FC#$B0#$F8;
         12 : R := #$82#$AE#$A4#$AE#$AF#$E0#$AE#$A2#$AE#$A4#$E7#$A8#$AA;
         13 : R := #$FC#$A8#$C8#$D3#$E4#$C7;
+        14 : R := 'Instalatorul';
       End;
     200 :
       Case Lg Of
@@ -4946,6 +5150,7 @@ Begin
         11 : R := #$B5#$E5#$B6#$F3#$C0#$CC#$BA#$EA' A';
         12 : R := #$84#$A8#$E1#$AA#$AE#$A2#$AE#$A4' A';
         13 : R := 'A '#$BE#$C7#$D1#$E2#$99#$C7' '#$FC#$D1#$CD#$E5;
+        14 : R := 'Unitate A';
       End;
     201 :
       Case Lg Of
@@ -4962,6 +5167,7 @@ Begin
         11 : R := 'MP3 '#$C7#$C3#$B7#$B9#$C0#$CC#$BE#$EE;
         12 : R := 'MP3-'#$AF#$AB#$A5#$A5#$E0;
         13 : R := 'MP3 '#$FB#$F7#$D4#$E5;
+        14 : R := 'Player MP3';
       End;
     202 :
       Case Lg Of
@@ -4978,6 +5184,7 @@ Begin
         11 : R := #$B5#$E5#$B6#$F3#$C0#$CC#$BA#$EA;
         12 : R := #$84#$A8#$E1#$AA#$A8;
         13 : R := #$BE#$C7#$D1#$E2#$99#$C7' '#$AA#$A8#$E3#$D1#$CD#$E5;
+        14 : R := 'Unit'#$C7#$EE'i';
       End;
     203 :
       Case Lg Of
@@ -4994,6 +5201,7 @@ Begin
         11 : R := #$B4#$C0#$B8#$AE#$B0#$D4;
         12 : R := #$8C#$A5#$A4#$AB#$A5#$AD#$AD#$AE;
         13 : R := #$C1#$F6#$D7#$C8;
+        14 : R := 'Lent';
       End;
     204 :
       Case Lg Of
@@ -5010,6 +5218,7 @@ Begin
         11 : R := 'Smilings';
         12 : R := 'Smilings';
         13 : R := 'Smilings';
+        14 : R := 'Smilings';
       End;
     205 :
       Case Lg Of
@@ -5026,6 +5235,7 @@ Begin
         11 : R := #$C8#$AD#$BC#$BA#$C0#$CE#$C0#$C7' '#$B0#$C5#$C7#$B0;
         12 : R := #$8F#$E3#$A7#$EB#$E0#$A8' '#$AC#$A0#$E0#$E1#$A8#$A0#$AD#$A8#$AD#$A0;
         13 : R := #$F6#$CE#$EA#$D1#$E5#$E4#$C7' '#$AA#$A8#$D9#$A8#$E2#$E1;
+        14 : R := 'Bulele mar'#$EE'ianului';
       End;
     206 :
       Case Lg Of
@@ -5042,6 +5252,7 @@ Begin
         11 : R := #$B0#$DC#$BF#$EF' '#$B0#$D4#$C0#$D3;
         12 : R := #$87#$A8#$AC#$AD#$A8#$A5' '#$A8#$A3#$E0#$EB;
         13 : R := #$C9#$EA#$E8#$CA#$D4#$E4#$C7' '#$A9#$A8#$EC#$E4#$99#$C7;
+        14 : R := 'Jocuri de iarn'#$C7;
       End;
     207 :
       Case Lg Of
@@ -5058,6 +5269,7 @@ Begin
         11 : R := 'Lights';
         12 : R := #$8E#$A3#$AE#$AD#$EC#$AA#$A8;
         13 : R := #$C1#$C7#$E8#$D6#$99#$C7;
+        14 : R := 'Lights';
       End;
     208 :
       Case Lg Of
@@ -5074,6 +5286,7 @@ Begin
         11 : R := #$C3#$A2' '#$B8#$F1#$B7#$CF;
         12 : R := #$91#$AF#$A8#$E1#$AE#$AA' '#$AE#$AA#$AE#$AD;
         13 : R := #$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
+        14 : R := 'List'#$C7' ferestre';
       End;
     209 :
       Case Lg Of
@@ -5090,6 +5303,7 @@ Begin
         11 : R := #$C3#$A2' '#$B8#$F1#$B7#$CF':';
         12 : R := #$91#$AF#$A8#$E1#$AE#$AA' '#$AE#$AA#$AE#$AD':';
         13 : R := ':'#$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
+        14 : R := 'List'#$C7' ferestre:';
       End;
     210 :
       Case Lg Of
@@ -5106,6 +5320,7 @@ Begin
         11 : R := #$B7#$CE#$B0#$ED;
         12 : R := #$8B#$AE#$A3#$AE#$E2#$A8#$AF;
         13 : R := #$D1#$A8#$EC#$D4#$E4#$C7;
+        14 : R := 'Logo';
       End;
     211 :
       Case Lg Of
@@ -5127,6 +5342,7 @@ Begin
         + ' '#$E0#$A0#$A1#$AE#$E7#$A5#$A3#$AE' '#$E1#$E2#$AE#$AB#$A0':';
         13 : R := ':'#$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$C1#$CF#$C8' '#$CF#$E6#$D9
         + ' '#$D1#$A8#$EC#$D4#$E4#$C7;
+        14 : R := 'Logo afi'#$AD'at la pornirea desktopului:';
       End;
     212 :
       Case Lg Of
@@ -5143,6 +5359,7 @@ Begin
         11 : R := #$BF#$A9#$B0#$A1;
         12 : R := #$84#$AE#$E1#$E3#$A3;
         13 : R := #$C9#$EA#$E4#$D3#$CA#$E4#$C7;
+        14 : R := 'Timp liber';
       End;
     213 :
       Case Lg Of
@@ -5159,6 +5376,7 @@ Begin
         11 : R := #$B1#$E6#$B0#$D4;
         12 : R := #$84#$AB#$A8#$AD#$AD#$EB#$A9;
         13 : R := #$FB#$EA#$E8#$D7;
+        14 : R := 'Lung'#$C7;
       End;
     214 :
       Case Lg Of
@@ -5175,6 +5393,7 @@ Begin
         11 : R := #$C0#$DA#$C3#$EB' '#$B1#$E6#$C0#$CC;
         12 : R := #$84#$AB#$A8#$AD#$A0' '#$E1#$AB#$A5#$A4#$A0;
         13 : R := #$D1#$CB#$99#$C7' '#$FB#$E8#$D7;
+        14 : R := 'Lungimea urmei';
       End;
     215 :
       Case Lg Of
@@ -5191,6 +5410,7 @@ Begin
         11 : R := 'Lorenzo';
         12 : R := 'Lorenzo';
         13 : R := 'Lorenzo';
+        14 : R := 'Lorenzo';
       End;
     216 :
       Case Lg Of
@@ -5207,6 +5427,7 @@ Begin
         11 : R := #$C0#$DA#$C8#$AB;
         12 : R := #$8F#$E3#$E0#$AF#$E3#$E0#$AD#$EB#$A9;
         13 : R := #$F6#$E6#$C7#$E8#$CC#$D1#$C3;
+        14 : R := 'Magenta';
       End;
     217 :
       Case Lg Of
@@ -5223,6 +5444,7 @@ Begin
         11 : R := #$C1#$F8#$C7#$D1' '#$C0#$DA#$C8#$AB;
         12 : R := #$92#$A5#$AC#$AD#$AE'-'#$AF#$E3#$E0#$AF#$E3#$E0#$AD#$EB#$A9;
         13 : R := #$F2#$E3#$C7#$CF' '#$F6#$E6#$C7#$E8#$CC#$D1#$C3;
+        14 : R := 'Magenta '#$8C'nchis';
       End;
     218 :
       Case Lg Of
@@ -5239,6 +5461,7 @@ Begin
         11 : R := #$B8#$B6#$C0#$DB' '#$BC#$D6#$B8#$AE#$C5#$D7#$BE#$EE;
         12 : R := #$8F#$A0#$E1#$EC#$EF#$AD#$E1' '#$8C#$A0#$A4#$A6#$AE#$AD#$A3;
         13 : R := #$ED#$E6#$E8#$CC#$A8#$E5' '#$D1#$EA#$CA#$EA#$E4#$E8#$D3;
+        14 : R := 'Mahjongg Solitaire';
       End;
     219 :
       Case Lg Of
@@ -5256,6 +5479,7 @@ Begin
         11 : R := 'Shift + '#$B9#$F6#$C6#$B0' 1 '#$C5#$AC#$B8#$AF;
         12 : R := 'Shift + '#$E9#$A5#$AB#$E7#$AE#$AA' '#$AA#$AD#$AE#$AF#$AA#$AE#$A9' 1';
         13 : R := '1 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6' + Shift';
+        14 : R := 'Shift + clic pe butonul 1';
       End;
     220 :
       Case Lg Of
@@ -5272,6 +5496,7 @@ Begin
         11 : R := #$B0#$D4#$C0#$D3#$C6#$D0#$B5#$E5;
         12 : R := #$84#$A6#$AE#$A9#$E1#$E2#$A8#$AA;
         13 : R := #$EF#$E3#$CD#$CA#$E4#$C7' '#$DF#$C7#$D1#$D0;
+        14 : R := 'Joystick';
       End;
     221 :
       Case Lg Of
@@ -5288,6 +5513,7 @@ Begin
         11 : R := #$BC#$F6#$C7#$D0;
         12 : R := #$8C#$A0#$E2#$A5#$AC#$A0#$E2#$A8#$AA#$A0;
         13 : R := #$AA#$A8#$EA#$D6#$A8#$EA#$D1#$E4#$C7;
+        14 : R := 'Math';
       End;
     222 :
       Case Lg Of
@@ -5304,6 +5530,7 @@ Begin
         11 : R := 'Maximilien CRM';
         12 : R := 'Maximilien CRM';
         13 : R := 'Maximilien CRM';
+        14 : R := 'Maximilien CRM';
       End;
     223 :
       Case Lg Of
@@ -5320,6 +5547,7 @@ Begin
         11 : R := #$B4#$DC#$BE#$EE#$C0#$C7' '#$B4#$DE#$C0#$CE;
         12 : R := #$8C#$A0#$E1#$E2#$A5#$E0' '#$E1#$AB#$AE#$A2;
         13 : R := #$AA#$A8#$E5#$E4#$E3#$E4#$C7' '#$CF#$EA#$D3;
+        14 : R := 'Maestrul cuvintelor';
       End;
     224 :
       Case Lg Of
@@ -5336,6 +5564,7 @@ Begin
         11 : R := #$C4#$DA#$B5#$E5#$C0#$C7' '#$B4#$DE#$C0#$CE;
         12 : R := #$8C#$A0#$E1#$E2#$A5#$E0' '#$AA#$AE#$A4#$A0;
         13 : R := #$C9#$D1#$E1#$D4#$E4#$C7' '#$CF#$EA#$D3;
+        14 : R := 'Maestrul codului';
       End;
     225 :
       Case Lg Of
@@ -5353,6 +5582,7 @@ Begin
         11 : R := #$BB#$F3#$C8#$B2#$BF#$A1' '#$B8#$C2#$B4#$C2' '#$B8#$DE#$B4#$BA':';
         12 : R := #$8A#$AE#$AD#$E2#$A5#$AA#$E1#$E2#$AD#$EB#$A5' '#$AC#$A5#$AD#$EE':';
         13 : R := ':'#$C9#$E2#$CB#$C8#$E6#$E5#$E4#$C7' '#$EF#$C6#$C7#$E8#$E2#$E4#$C7;
+        14 : R := 'Meniuri contextuale:';
       End;
     226 :
       Case Lg Of
@@ -5369,6 +5599,7 @@ Begin
         11 : R := 'Telegram '#$B8#$DE#$BD#$C5#$C0#$FA;
         12 : R := #$8C#$A5#$E1#$E1#$A5#$AD#$A4#$A6#$A5#$E0' Telegram';
         13 : R := 'Telegram '#$C9#$E4#$D3#$C7#$D1#$E5;
+        14 : R := 'Mesagerie Telegram';
       End;
     227 :
       Case Lg Of
@@ -5385,6 +5616,7 @@ Begin
         11 : R := #$C3#$F8#$C1#$A4' '#$B4#$DC#$C0#$A7;
         12 : R := #$85#$A4#$A8#$AD#$A8#$E6#$EB' '#$A8#$A7#$AC#$A5#$E0#$A5#$AD#$A8#$EF;
         13 : R := #$AA#$A8#$D3#$A8#$EA#$E2#$E4#$C7;
+        14 : R := 'M'#$C7'sur'#$C7'tori';
       End;
     228 :
       Case Lg Of
@@ -5401,6 +5633,7 @@ Begin
         11 : R := #$B9#$CC#$C5#$CD#$B9#$FD;
         12 : R := #$8C#$A5#$E2#$E0#$A8#$E7#$A5#$E1#$AA#$A8#$A5;
         13 : R := #$C9#$EA#$D1#$CA#$E5#$E4#$C7;
+        14 : R := 'Metric';
       End;
     229 :
       Case Lg Of
@@ -5417,6 +5650,7 @@ Begin
         11 : R := #$C1#$F6#$B3#$D7;
         12 : R := #$91#$AE#$E0#$AE#$AA#$AE#$AD#$AE#$A6#$AA#$A0;
         13 : R := #$F2#$EA#$EC#$C8#$D1#$C3#$E8' '#$C5#$C8#$D1#$C3' '#$EF#$C3;
+        14 : R := 'Miriapodul';
       End;
     230 :
       Case Lg Of
@@ -5433,6 +5667,7 @@ Begin
         11 : R := #$C5#$B8#$C0#$CC#$B9#$D6;
         12 : R := #$88#$AD#$E2#$A5#$E0#$A2#$A0#$AB#$EB;
         13 : R := #$AA#$EA#$E2#$E8#$CA#$E4#$C7;
+        14 : R := 'Timpi';
       End;
     231 :
       Case Lg Of
@@ -5449,6 +5684,7 @@ Begin
         11 : R := #$C5#$DB#$C7#$C3#$B8#$B4;
         12 : R := #$98#$A0#$A1#$AB#$AE#$AD#$EB;
         13 : R := #$A9#$E4#$C7#$E8#$E2#$E4#$C7;
+        14 : R := #$B8'abloane';
       End;
     232 :
       Case Lg Of
@@ -5466,6 +5702,7 @@ Begin
         12 : R := #$8C#$A5#$E1#$EF#$E6', '#$A4#$A5#$AD#$EC', '#$A3#$AE#$A4' ('#$8C#$8C'/'#$84
         + #$84'/'#$83#$83#$83#$83')';
         13 : R := '(MM/DD/YYYY) '#$C9#$E6#$D3' '#$AC#$EF#$E8#$EA' '#$AC#$D1#$F4#$D4;
+        14 : R := 'Lun'#$C7', zi, an (LL/ZZ/AAAA)';
       End;
     233 :
       Case Lg Of
@@ -5482,6 +5719,7 @@ Begin
         11 : R := #$B3#$AA#$C0#$C7' '#$B5#$BF#$B9#$B0#$BF#$F8;
         12 : R := #$8C#$AE#$A9' '#$A7#$AE#$AE#$AF#$A0#$E0#$AA;
         13 : R := #$F6#$CA#$A8#$E6#$C7#$E8#$EA#$CD' '#$C9#$E2#$EA#$CF#$CD;
+        14 : R := 'Zoo-ul meu';
       End;
     234 :
       Case Lg Of
@@ -5498,6 +5736,7 @@ Begin
         11 : R := #$B8#$D6#$C6#$BC#$B9#$CC#$B5#$F0#$BE#$EE;
         12 : R := #$8C#$E3#$AB#$EC#$E2#$A8#$AC#$A5#$A4#$A8#$A0;
         13 : R := #$C9#$CF#$CF#$EC#$CA#$E5#$E4#$C7' '#$D7#$C6#$A8#$D3#$E8#$E4#$C7;
+        14 : R := 'Multimedia';
       End;
     235 :
       Case Lg Of
@@ -5514,6 +5753,7 @@ Begin
         11 : R := #$C0#$A5' '#$BA#$EA#$B6#$F3#$BF#$EC#$C0#$FA;
         12 : R := #$82#$A5#$A1'-'#$A1#$E0#$A0#$E3#$A7#$A5#$E0;
         13 : R := #$A9#$EA#$E8#$E4#$C7' '#$AE#$E1#$D5#$CA#$E5;
+        14 : R := 'Navigator web';
       End;
     236 :
       Case Lg Of
@@ -5530,6 +5770,7 @@ Begin
         11 : R := 'News Master';
         12 : R := 'News Master';
         13 : R := 'News Master';
+        14 : R := 'News Master';
       End;
     237 :
       Case Lg Of
@@ -5546,6 +5787,7 @@ Begin
         11 : R := #$B0#$CB#$C1#$A4;
         12 : R := #$97#$A5#$E0#$AD#$EB#$A9;
         13 : R := #$CF#$E8#$D3#$C3;
+        14 : R := 'Negru';
       End;
     238 :
       Case Lg Of
@@ -5562,6 +5804,7 @@ Begin
         11 : R := #$BC#$FD#$C0#$DA;
         12 : R := #$97#$A8#$E1#$AB#$A0;
         13 : R := #$EF#$A8#$E2#$D1#$99#$C7;
+        14 : R := 'Numere';
       End;
     239 :
       Case Lg Of
@@ -5578,6 +5821,7 @@ Begin
         11 : R := 'North Commander';
         12 : R := 'North Commander';
         13 : R := 'North Commander';
+        14 : R := 'North Commander';
       End;
     240 :
       Case Lg Of
@@ -5594,6 +5838,7 @@ Begin
         11 : R := #$B3#$EB#$B8#$A3#$BF#$FE#$C0#$CC;
         12 : R := #$8D#$AE#$E0#$A2#$A5#$A3#$A8#$EF;
         13 : R := #$AD#$EA#$E8#$D1#$E6#$E4#$C7;
+        14 : R := 'Norvegia';
       End;
     241 :
       Case Lg Of
@@ -5610,6 +5855,7 @@ Begin
         11 : R := 'Notator for OS2-Zero';
         12 : R := 'Notator for OS2-Zero';
         13 : R := 'Notator for OS2-Zero';
+        14 : R := 'Notator for OS2-Zero';
       End;
     242 :
       Case Lg Of
@@ -5626,6 +5872,7 @@ Begin
         11 : R := #$BB#$F5#$B7#$CE' '#$B8#$B8#$B5#$E9#$B1#$E2;
         12 : R := #$91#$AE#$A7#$A4#$A0#$E2#$EC;
         13 : R := #$CF#$EA#$CF#$CC;
+        14 : R := 'Nou';
       End;
     243 :
       Case Lg Of
@@ -5642,6 +5889,7 @@ Begin
         11 : R := 'OS/2-0';
         12 : R := 'OS/2-0';
         13 : R := 'OS/2-0';
+        14 : R := 'OS/2-0';
       End;
     244 :
       Case Lg Of
@@ -5658,6 +5906,7 @@ Begin
         11 : R := 'OS/2-0  Workplace Shell';
         12 : R := 'OS/2-0  Workplace Shell';
         13 : R := 'OS/2-0  Workplace Shell';
+        14 : R := 'OS/2-0  Workplace Shell';
       End;
     245 :
       Case Lg Of
@@ -5674,6 +5923,7 @@ Begin
         11 : R := 'OS2-Zero '#$B5#$F0#$B9#$F6#$B0#$C5;
         12 : R := 'OS2-Zero Debugger';
         13 : R := 'OS2-Zero Debugger';
+        14 : R := 'OS2-Zero Debugger';
       End;
     246 :
       Case Lg Of
@@ -5690,6 +5940,7 @@ Begin
         11 : R := #$B2#$DE' '#$C7#$D8#$B8#$F9;
         12 : R := #$8E#$AD#$A8#$E0#$AE#$AB#$AE#$A3#$A8#$EF;
         13 : R := #$EF#$9E#$CD#$99#$C7' '#$D1#$EA#$D3#$E1#$CA;
+        14 : R := 'Onirologie';
       End;
     247 :
       Case Lg Of
@@ -5706,6 +5957,7 @@ Begin
         11 : R := 'OpenVSP';
         12 : R := 'OpenVSP';
         13 : R := 'OpenVSP';
+        14 : R := 'OpenVSP';
       End;
     248 :
       Case Lg Of
@@ -5722,6 +5974,7 @@ Begin
         11 : R := #$B1#$DD;
         12 : R := #$87#$AE#$AB#$AE#$E2#$AE;
         13 : R := #$A9#$E7#$D0;
+        14 : R := 'Aur';
       End;
     249 :
       Case Lg Of
@@ -5740,6 +5993,7 @@ Begin
         12 : R := #$8A#$AE#$AC#$AF#$EC#$EE#$E2#$A5#$E0' '#$A7#$A0#$A1#$AB#$AE#$AA#$A8#$E0
         + #$AE#$A2#$A0#$AD;
         13 : R := #$FB#$E1#$E2#$E5' '#$A9#$E8#$D3#$A8#$CD#$E4#$C7;
+        14 : R := 'Computer blocat';
       End;
     250 :
       Case Lg Of
@@ -5756,6 +6010,7 @@ Begin
         11 : R := #$B3#$AF#$C2#$A5' '#$BC#$F8#$BC#$AD':';
         12 : R := #$8F#$AE#$E0#$EF#$A4#$AE#$AA' '#$A4#$A0#$E2#$EB':';
         13 : R := ':'#$AF#$EA#$D1#$A8#$CA#$E4#$C7' '#$A9#$EA#$CA#$D1#$CA;
+        14 : R := 'Ordinea datei:';
       End;
     251 :
       Case Lg Of
@@ -5772,6 +6027,7 @@ Begin
         11 : R := #$B8#$AE#$B9#$F6#$BD#$C3;
         12 : R := #$8E#$E2#$A5#$AB#$AB#$AE;
         13 : R := #$E8#$E4#$EA#$CB#$E8#$C3;
+        14 : R := 'Othello';
       End;
     252 :
       Case Lg Of
@@ -5788,6 +6044,7 @@ Begin
         11 : R := #$B8#$B6#$C0#$CC#$B1#$D7#$B7#$B9#$C0#$CC#$BC#$C7' '#$B5#$B5#$B1#$B8;
         12 : R := #$91#$E0#$A5#$A4#$E1#$E2#$A2#$AE' '#$AC#$A8#$A3#$E0#$A0#$E6#$A8#$A8;
         13 : R := #$FB#$EA#$CD#$D1#$CA#$E4#$C7' '#$C9#$C7#$CF#$C3;
+        14 : R := 'Utilitar de migrare';
       End;
     253 :
       Case Lg Of
@@ -5805,6 +6062,7 @@ Begin
         12 : R := #$91#$E0#$A5#$A4#$E1#$E2#$A2#$A0' '#$88#$88;
         13 : R := #$F6#$D9#$A8#$E6#$D7#$D5#$9D#$C7' '#$C1#$A8#$E3#$D0#$E4#$C7' '#$AA#$C7#$E8
         + #$CF#$C3;
+        14 : R := 'Unelte IA';
       End;
     254 :
       Case Lg Of
@@ -5821,6 +6079,7 @@ Begin
         11 : R := #$B3#$D7#$C6#$AE#$BF#$F6#$C5#$A9' '#$B5#$B5#$B1#$B8;
         12 : R := #$91#$A5#$E2#$A5#$A2#$EB#$A5' '#$E1#$E0#$A5#$A4#$E1#$E2#$A2#$A0;
         13 : R := #$C9#$E3#$C8#$D4#$E4#$C7' '#$AA#$C7#$E8#$CF#$C3;
+        14 : R := 'Unelte de re'#$EE'ea';
       End;
     255 :
       Case Lg Of
@@ -5837,6 +6096,7 @@ Begin
         11 : R := 'Outlink';
         12 : R := 'Outlink';
         13 : R := 'Outlink';
+        14 : R := 'Outlink';
       End;
     256 :
       Case Lg Of
@@ -5855,6 +6115,7 @@ Begin
         + #$AE#$AB#$EC#$A7#$AE#$A2#$A0#$E2#$A5#$AB#$EC;
         13 : R := #$EF#$CF#$CE#$CA#$D3#$E5#$E4#$C7' :'#$EF#$D3#$A8#$C8' '#$FB#$E8#$CE#$CF
         + #$E4#$C7' '#$FB#$CC#$D3#$E5;
+        14 : R := 'Conectat ca: Utilizator';
       End;
     257 :
       Case Lg Of
@@ -5876,6 +6137,7 @@ Begin
         + #$AE#$A3#$AE' '#$AE#$A1#$EA#$A5#$AA#$E2#$A0':';
         13 : R := ':'#$FB#$EC#$E1#$E4#$A8#$C8' '#$AE#$E8#$CA#$E1#$E5' '#$F2#$C6#$A8#$E3' '#$AE
         + #$CA#$E1;
+        14 : R := 'Deschiderea unui obiect deja deschis:';
       End;
     258 :
       Case Lg Of
@@ -5895,6 +6157,7 @@ Begin
         12 : R := #$8E#$E2#$AA#$E0#$EB#$E2#$EC' '#$A2' ~'#$8F#$E0#$AE#$A2#$AE#$A4#$AD#$A8
         + #$AA#$A5;
         13 : R := '(~E)'#$BA#$D4#$E3#$CA#$D3#$E5#$E4#$C7' '#$F6#$E1' '#$AE#$CA#$E1;
+        14 : R := 'Deschide '#$8C'n ~Explorator';
       End;
     259 :
       Case Lg Of
@@ -5911,6 +6174,7 @@ Begin
         11 : R := 'PMREXX';
         12 : R := 'PMREXX';
         13 : R := 'PMREXX';
+        14 : R := 'PMREXX';
       End;
     260 :
       Case Lg Of
@@ -5927,6 +6191,7 @@ Begin
         11 : R := #$B1#$D7#$B8#$B2#$C6#$C7;
         12 : R := 'Paint';
         13 : R := 'Paint';
+        14 : R := 'Paint';
       End;
     261 :
       Case Lg Of
@@ -5943,6 +6208,7 @@ Begin
         11 : R := #$B1#$E2#$BA#$BB#$B0#$AA;
         12 : R := #$8F#$AE' '#$E3#$AC#$AE#$AB#$E7#$A0#$AD#$A8#$EE;
         13 : R := #$F6#$D6#$C7#$D1#$CA#$E1#$C7;
+        14 : R := 'Implicit';
       End;
     262 :
       Case Lg Of
@@ -5959,6 +6225,7 @@ Begin
         11 : R := #$C0#$CC#$B8#$A7#$BC#$F8'(~A)';
         12 : R := #$8F#$AE' ~'#$A0#$AB#$E4#$A0#$A2#$A8#$E2#$E3;
         13 : R := '(~A)'#$A8#$EA#$CF#$CC#$C8#$C3;
+        14 : R := 'Ordine ~alfabetic'#$C7;
       End;
     263 :
       Case Lg Of
@@ -5975,6 +6242,7 @@ Begin
         11 : R := #$B9#$FC#$C1#$D6#$BA#$B0'(~C)';
         12 : R := #$8F#$AE' ~'#$AA#$A0#$E2#$A5#$A3#$AE#$E0#$A8#$EF#$AC;
         13 : R := '(~C)'#$C9#$C6#$E1#$E4#$C7' '#$A9#$D3#$CD;
+        14 : R := 'Dup'#$C7' ~categorie';
       End;
     264 :
       Case Lg Of
@@ -5992,6 +6260,7 @@ Begin
         11 : R := #$B5#$F0#$BD#$BA#$C5#$A9' '#$C6#$C4#$C6#$BC#$BC#$C7;
         12 : R := #$90#$A0#$A7#$A1#$A8#$A5#$AD#$A8#$A5' '#$A4#$A8#$E1#$AA#$AE#$A2;
         13 : R := #$BE#$C7#$D1#$E2#$99#$C7' '#$EF#$EA#$D3#$E2#$CA;
+        14 : R := 'Parti'#$EE'ionare discuri';
       End;
     265 :
       Case Lg Of
@@ -6009,6 +6278,7 @@ Begin
         11 : R := #$B8#$B6#$BF#$EC#$BD#$BA#$B0#$A1' '#$BE#$F8#$BD#$C0#$B4#$CF#$B4#$D9'.';
         12 : R := #$8C#$EB#$E8#$EC' '#$AE#$E2#$E1#$E3#$E2#$E1#$E2#$A2#$E3#$A5#$E2'.';
         13 : R := '.'#$C9#$D1#$A5#$E1' '#$CF#$CC#$E8#$CA' '#$9D;
+        14 : R := 'F'#$C7'r'#$C7' mouse.';
       End;
     266 :
       Case Lg Of
@@ -6025,6 +6295,7 @@ Begin
         11 : R := 'Pascal Developer';
         12 : R := 'Pascal Developer';
         13 : R := 'Pascal Developer';
+        14 : R := 'Pascal Developer';
       End;
     267 :
       Case Lg Of
@@ -6041,6 +6312,7 @@ Begin
         11 : R := 'Pascal/4 Developer';
         12 : R := 'Pascal/4 Developer';
         13 : R := 'Pascal/4 Developer';
+        14 : R := 'Pascal/4 Developer';
       End;
     268 :
       Case Lg Of
@@ -6057,6 +6329,7 @@ Begin
         11 : R := 'PascalFlow';
         12 : R := 'PascalFlow';
         13 : R := 'PascalFlow';
+        14 : R := 'PascalFlow';
       End;
     269 :
       Case Lg Of
@@ -6073,6 +6346,7 @@ Begin
         11 : R := #$C6#$E4#$C0#$CC#$BC#$C7#$BD#$BA;
         12 : R := #$8F#$A0#$E1#$EC#$EF#$AD#$E1;
         13 : R := #$D1#$C8#$D5#$E4#$C7;
+        14 : R := 'Pasien'#$EE#$C7;
       End;
     270 :
       Case Lg Of
@@ -6089,6 +6363,7 @@ Begin
         11 : R := #$B1#$B9#$B0#$A1;
         12 : R := #$91#$E2#$E0#$A0#$AD#$A0;
         13 : R := #$CF#$E4#$C8#$E4#$C7;
+        14 : R := #$DD'ar'#$C7;
       End;
     271 :
       Case Lg Of
@@ -6148,6 +6423,9 @@ Begin
         + #$C7#$E8' '#$AF#$EA#$D1#$A8#$CA#$E4#$C7#$E8' '#$AA#$E2#$E8#$E4#$C7' .(CONFIG.SYS '#$F6
         + #$E1' =COUNTRY '#$D1#$D7#$D3#$E4#$C7') '#$F3#$CA#$A8#$E2#$EA#$D3#$E6#$CA
         + #$E8' '#$CF#$E4#$C8#$E4#$C7' '#$D2#$E8#$E5#$D1' :'#$CF#$E4#$C8#$E4#$C7;
+        14 : R := #$DD'ar'#$C7': codurile '#$AD'i formatele '#$EE#$C7'rii (linia COUNTRY= din CONFIG.SYS). Or'#$C7
+        + ', Dat'#$C7', Numere: formate folosite de programele Presentation Manager (OS2.INI, PM_National). Anulare: valorile de la deschiderea carnetului; Implicit: valorile '#$EE
+        + #$C7'rii.';
       End;
     272 :
       Case Lg Of
@@ -6164,6 +6442,7 @@ Begin
         11 : R := #$B3#$D7#$B4#$FA#$B6#$F5#$B5#$E5;
         12 : R := #$8D#$A8#$A4#$A5#$E0#$AB#$A0#$AD#$A4#$EB;
         13 : R := #$C7#$CF#$E6#$E4#$E8#$E7;
+        14 : R := #$DD#$C7'rile de Jos';
       End;
     273 :
       Case Lg Of
@@ -6180,6 +6459,7 @@ Begin
         11 : R := 'PhotoEditor';
         12 : R := 'PhotoEditor';
         13 : R := 'PhotoEditor';
+        14 : R := 'PhotoEditor';
       End;
     274 :
       Case Lg Of
@@ -6200,6 +6480,7 @@ Begin
         + #$AB#$A5#$A4' '#$E3#$AA#$A0#$A7#$A0#$E2#$A5#$AB#$EF')';
         13 : R := '('#$D1#$D4#$C4#$E5#$E4#$C7' '#$D1#$CB#$C3') '#$A9#$E6#$D0#$E5#$E4#$C7' '#$D1
         + #$D4#$C4#$E5;
+        14 : R := 'Indicator comet'#$C7' (urma indicatorului)';
       End;
     275 :
       Case Lg Of
@@ -6216,6 +6497,7 @@ Begin
         11 : R := #$C6#$F7#$C0#$CE#$C5#$CD;
         12 : R := #$93#$AA#$A0#$A7#$A0#$E2#$A5#$AB#$A8;
         13 : R := #$AA#$C7#$D1#$D4#$C4#$E5#$E4#$C7;
+        14 : R := 'Indicatori';
       End;
     276 :
       Case Lg Of
@@ -6232,6 +6514,7 @@ Begin
         11 : R := #$C6#$F7#$C4#$BF;
         12 : R := #$8F#$AE#$AA#$A5#$E0;
         13 : R := #$D1#$E3#$E8#$C8#$E4#$C7;
+        14 : R := 'Poker';
       End;
     277 :
       Case Lg Of
@@ -6248,6 +6531,7 @@ Begin
         11 : R := #$C6#$F7#$B8#$A3#$C5#$F5#$B0#$A5;
         12 : R := #$8F#$AE#$E0#$E2#$E3#$A3#$A0#$AB#$A8#$EF;
         13 : R := #$FB#$A8#$F7#$CA#$D1#$C8#$E4#$C7;
+        14 : R := 'Portugalia';
       End;
     278 :
       Case Lg Of
@@ -6264,6 +6548,7 @@ Begin
         11 : R := #$B1#$E2#$C8#$A3' '#$C0#$A7#$C4#$A1':';
         12 : R := #$8F#$AE#$AB#$AE#$A6#$A5#$AD#$A8#$A5' '#$E1#$A8#$AC#$A2#$AE#$AB#$A0':';
         13 : R := ':'#$D2#$E5#$D1#$E4#$C7' '#$C5#$D6#$E8#$E5;
+        14 : R := 'Pozi'#$EE'ia simbolului:';
       End;
     279 :
       Case Lg Of
@@ -6280,6 +6565,7 @@ Begin
         11 : R := 'PresentPoint';
         12 : R := 'PresentPoint';
         13 : R := 'PresentPoint';
+        14 : R := 'PresentPoint';
       End;
     280 :
       Case Lg Of
@@ -6296,6 +6582,7 @@ Begin
         11 : R := #$BB#$FD#$BB#$EA#$BC#$BA;
         12 : R := #$8F#$E0#$AE#$A4#$E3#$AA#$E2#$A8#$A2#$AD#$AE#$E1#$E2#$EC;
         13 : R := #$C9#$EA#$CC#$A8#$CA#$E6#$9D#$C7;
+        14 : R := 'Productivitate';
       End;
     281 :
       Case Lg Of
@@ -6312,6 +6599,7 @@ Begin
         11 : R := #$BC#$D3#$BC#$BA;
         12 : R := #$91#$A2#$AE#$A9#$E1#$E2#$A2#$A0;
         13 : R := #$BE#$C6#$A8#$D5#$CE;
+        14 : R := 'Propriet'#$C7#$EE'i';
       End;
     282 :
       Case Lg Of
@@ -6328,6 +6616,7 @@ Begin
         11 : R := #$BB#$E7#$B8#$F1' '#$B0#$D4#$C0#$D3;
         12 : R := #$97#$A5#$E2#$EB#$E0#$A5' '#$A2' '#$E0#$EF#$A4;
         13 : R := #$BA#$D5' '#$F6#$E1' '#$C9#$EC#$C8#$D1#$C3;
+        14 : R := 'Patru '#$8C'n linie';
       End;
     283 :
       Case Lg Of
@@ -6344,6 +6633,7 @@ Begin
         11 : R := 'Python 3';
         12 : R := 'Python 3';
         13 : R := 'Python 3';
+        14 : R := 'Python 3';
       End;
     284 :
       Case Lg Of
@@ -6364,6 +6654,7 @@ Begin
         + ' '#$A8#$AC#$A5#$AD#$A5#$AC' '#$E3#$A6#$A5' '#$A5#$E1#$E2#$EC':';
         13 : R := ':'#$EF#$D3#$9D#$C7' '#$BC#$E1#$E6#$C8' '#$F2#$C6#$A8#$E3' '#$CF#$E8#$CC
         + #$E8' '#$CF#$E6#$D9;
+        14 : R := 'C'#$83'nd exist'#$C7' deja un obiect cu acela'#$AD'i nume:';
       End;
     285 :
       Case Lg Of
@@ -6380,6 +6671,7 @@ Begin
         11 : R := #$BA#$BC#$B8#$B5;
         12 : R := #$8A#$A5#$A3#$AB#$A8;
         13 : R := #$AD#$E6#$EA#$E4#$E8#$C8#$E4#$C7;
+        14 : R := 'Popice';
       End;
     286 :
       Case Lg Of
@@ -6396,6 +6688,7 @@ Begin
         11 : R := #$BA#$FC#$B8#$A3#$B0#$D4;
         12 : R := #$81#$EB#$E1#$E2#$E0#$AE;
         13 : R := #$C5#$EA#$D1#$D3;
+        14 : R := 'Rapid';
       End;
     287 :
       Case Lg Of
@@ -6413,6 +6706,7 @@ Begin
         11 : R := #$B8#$ED#$B7#$C9' '#$C2#$FC#$C1#$B6;
         12 : R := #$91#$AF#$E0#$A0#$A2#$AE#$E7#$AD#$A8#$AA' '#$AA#$AE#$AC#$A0#$AD#$A4;
         13 : R := #$D1#$E5#$C7#$E8#$99#$C7' '#$C5#$CC#$D1#$E5;
+        14 : R := 'Referin'#$EE'a comenzilor';
       End;
     288 :
       Case Lg Of
@@ -6429,6 +6723,7 @@ Begin
         11 : R := #$C0#$CC#$B8#$A7' '#$B9#$D9#$B2#$D9#$B1#$E2;
         12 : R := #$8F#$A5#$E0#$A5#$A8#$AC#$A5#$AD#$AE#$A2#$A0#$E2#$EC;
         13 : R := #$C9#$EA#$E5#$D3#$CA' '#$C9#$CF#$A8#$D9#$C7;
+        14 : R := 'Redenumire';
       End;
     289 :
       Case Lg Of
@@ -6445,6 +6740,7 @@ Begin
         11 : R := #$C8#$AD#$B8#$E9' '#$C7#$D8#$BB#$F3#$B5#$B5':';
         12 : R := #$90#$A0#$A7#$E0#$A5#$E8#$A5#$AD#$A8#$A5' '#$ED#$AA#$E0#$A0#$AD#$A0':';
         13 : R := ':'#$C9#$D4#$A8#$D4#$E4#$C7' '#$C9#$E2#$CF;
+        14 : R := 'Rezolu'#$EE'ia ecranului:';
       End;
     290 :
       Case Lg Of
@@ -6461,6 +6757,7 @@ Begin
         11 : R := #$BC#$BA#$B0#$F8;
         12 : R := #$93#$E1#$AF#$A5#$E8#$AD#$AE;
         13 : R := #$AE#$CC#$E6;
+        14 : R := 'Reu'#$AD'it';
       End;
     291 :
       Case Lg Of
@@ -6477,6 +6774,7 @@ Begin
         11 : R := #$BB#$A1#$B0#$AD;
         12 : R := #$8A#$E0#$A0#$E1#$AD#$EB#$A9;
         13 : R := #$D1#$E5#$CD#$C3;
+        14 : R := 'Ro'#$AD'u';
       End;
     292 :
       Case Lg Of
@@ -6493,6 +6791,7 @@ Begin
         11 : R := #$C1#$F8#$C7#$D1' '#$BB#$A1#$B0#$AD;
         12 : R := #$92#$A5#$AC#$AD#$AE'-'#$AA#$E0#$A0#$E1#$AD#$EB#$A9;
         13 : R := #$F2#$E3#$C7#$CF' '#$D1#$E5#$CD#$C3;
+        14 : R := 'Ro'#$AD'u '#$8C'nchis';
       End;
     293 :
       Case Lg Of
@@ -6509,6 +6808,7 @@ Begin
         11 : R := #$B7#$EA#$B7#$BF;
         12 : R := #$90#$E3#$AB#$A5#$E2#$AA#$A0;
         13 : R := #$AA#$EA#$E4#$E8#$D1#$E4#$C7;
+        14 : R := 'Rulet'#$C7;
       End;
     294 :
       Case Lg Of
@@ -6525,6 +6825,7 @@ Begin
         11 : R := #$BF#$B5#$B1#$B9;
         12 : R := #$82#$A5#$AB#$A8#$AA#$AE#$A1#$E0#$A8#$E2#$A0#$AD#$A8#$EF;
         13 : R := #$C9#$CF#$CD#$CA#$E5#$E4#$C7' '#$C9#$E3#$E4#$E5#$E5#$E4#$C7;
+        14 : R := 'Regatul Unit';
       End;
     295 :
       Case Lg Of
@@ -6541,6 +6842,7 @@ Begin
         11 : R := #$C0#$DA#$B5#$BF' '#$BF#$E4#$BE#$E0' (Sumy)';
         12 : R := #$80#$A2#$E2#$AE#$E0#$A5#$E4#$A5#$E0#$A0#$E2' (Sumy)';
         13 : R := '(Sumy) '#$F6#$E4#$C2' '#$BE#$EA#$CE#$E4#$CA;
+        14 : R := 'Rezumat automat (Sumy)';
       End;
     296 :
       Case Lg Of
@@ -6557,6 +6859,7 @@ Begin
         11 : R := 'SQL Developer';
         12 : R := 'SQL Developer';
         13 : R := 'SQL Developer';
+        14 : R := 'SQL Developer';
       End;
     297 :
       Case Lg Of
@@ -6573,6 +6876,7 @@ Begin
         11 : R := 'Sample Accounting';
         12 : R := 'Sample Accounting';
         13 : R := 'Sample Accounting';
+        14 : R := 'Sample Accounting';
       End;
     298 :
       Case Lg Of
@@ -6589,6 +6893,7 @@ Begin
         11 : R := 'ScanDisk';
         12 : R := 'ScanDisk';
         13 : R := 'ScanDisk';
+        14 : R := 'ScanDisk';
       End;
     299 :
       Case Lg Of
@@ -6605,6 +6910,7 @@ Begin
         11 : R := #$B0#$FA#$C7#$D0;
         12 : R := #$8D#$A0#$E3#$AA#$A0;
         13 : R := #$EF#$E8#$E4#$EC#$E4#$C7;
+        14 : R := #$B8'tiin'#$EE#$C7;
       End;
     300 :
       Case Lg Of
@@ -6621,6 +6927,7 @@ Begin
         11 : R := #$B1#$B8#$BA#$D0' '#$B1#$E2#$C8#$A3':';
         12 : R := #$90#$A0#$A7#$A4#$A5#$AB#$A8#$E2#$A5#$AB#$EC':';
         13 : R := ':'#$FB#$D5#$A8#$E1#$E4#$C7;
+        14 : R := 'Separator:';
       End;
     301 :
       Case Lg Of
@@ -6638,6 +6945,7 @@ Begin
         12 : R := #$90#$A0#$A7#$A4#$A5#$AB#$A8#$E2#$A5#$AB#$EC' '#$E1#$AF#$A8#$E1#$AA#$A0
         + ':';
         13 : R := ':'#$C9#$E5#$C6#$A8#$E2#$E4#$C7' '#$FB#$D5#$A8#$E1;
+        14 : R := 'Separator de list'#$C7':';
       End;
     302 :
       Case Lg Of
@@ -6655,6 +6963,7 @@ Begin
         12 : R := #$84#$A5#$E1#$EF#$E2#$A8#$E7#$AD#$EB#$A9' '#$E0#$A0#$A7#$A4#$A5#$AB#$A8
         + #$E2#$A5#$AB#$EC':';
         13 : R := ':'#$FD#$D1#$D4#$EC#$E4#$C7' '#$FB#$D5#$A8#$E1#$E4#$C7;
+        14 : R := 'Separator zecimal:';
       End;
     303 :
       Case Lg Of
@@ -6671,6 +6980,7 @@ Begin
         11 : R := #$C3#$B5' '#$B4#$DC#$C0#$A7' '#$B1#$B8#$BA#$D0' '#$B1#$E2#$C8#$A3':';
         12 : R := #$90#$A0#$A7#$A4#$A5#$AB#$A8#$E2#$A5#$AB#$EC' '#$E2#$EB#$E1#$EF#$E7':';
         13 : R := ':'#$BA#$9D#$F9#$C7' '#$FB#$D5#$A8#$E1;
+        14 : R := 'Separator de mii:';
       End;
     304 :
       Case Lg Of
@@ -6690,6 +7000,7 @@ Begin
         + #$A0#$A1#$AE#$E7#$A5#$A3#$AE' '#$E1#$E2#$AE#$AB#$A0;
         13 : R := #$CF#$EA#$EC#$C8#$E4#$C7' '#$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$EF
         + #$CF#$A8#$CE;
+        14 : R := 'Server desktop la distan'#$EE#$C7;
       End;
     305 :
       Case Lg Of
@@ -6706,6 +7017,7 @@ Begin
         11 : R := 'SSH '#$BC#$AD#$B9#$F6;
         12 : R := #$91#$A5#$E0#$A2#$A5#$E0' SSH';
         13 : R := 'SSH '#$EF#$CF#$A8#$CE;
+        14 : R := 'Server SSH';
       End;
     306 :
       Case Lg Of
@@ -6722,6 +7034,7 @@ Begin
         11 : R := #$C0#$A5' '#$BC#$AD#$B9#$F6;
         12 : R := #$82#$A5#$A1'-'#$E1#$A5#$E0#$A2#$A5#$E0;
         13 : R := #$A9#$EA#$E8#$E4#$C7' '#$EF#$CF#$A8#$CE;
+        14 : R := 'Server Web';
       End;
     307 :
       Case Lg Of
@@ -6738,6 +7051,7 @@ Begin
         11 : R := #$B0#$D4#$C0#$D3' '#$BC#$AD#$B9#$F6;
         12 : R := #$88#$A3#$E0#$AE#$A2#$AE#$A9' '#$E1#$A5#$E0#$A2#$A5#$E0;
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7' '#$EF#$CF#$A8#$CE;
+        14 : R := 'Server de jocuri';
       End;
     308 :
       Case Lg Of
@@ -6754,6 +7068,7 @@ Begin
         11 : R := #$C7#$E0#$BC#$BA' '#$BD#$C3#$B9#$C4#$B7#$B9#$C0#$CC#$C5#$CD;
         12 : R := #$91#$A8#$AC#$E3#$AB#$EF#$E2#$AE#$E0' '#$AF#$AB#$A0#$AD#$A5#$E2#$EB;
         13 : R := #$A9#$E3#$C7#$E8#$E3#$E4#$C7' '#$F6#$E3#$A8#$CD#$E5;
+        14 : R := 'Simulator de planet'#$C7;
       End;
     309 :
       Case Lg Of
@@ -6770,6 +7085,7 @@ Begin
         11 : R := #$C3#$E0#$B1#$B8;
         12 : R := #$94#$E3#$E2#$A1#$AE#$AB;
         13 : R := #$EF#$CF#$E2#$E4#$C7' '#$C9#$D1#$E3;
+        14 : R := 'Fotbal';
       End;
     310 :
       Case Lg Of
@@ -6786,6 +7102,7 @@ Begin
         11 : R := #$BC#$D2#$C4#$DA#$B9#$DD;
         12 : R := #$91#$AE#$AA#$AE#$A1#$A0#$AD;
         13 : R := #$F2#$A8#$C8#$E8#$E3#$E8#$D3;
+        14 : R := 'Soko-Ban';
       End;
     311 :
       Case Lg Of
@@ -6802,6 +7119,7 @@ Begin
         11 : R := 'SolderRun-BPM';
         12 : R := 'SolderRun-BPM';
         13 : R := 'SolderRun-BPM';
+        14 : R := 'SolderRun-BPM';
       End;
     312 :
       Case Lg Of
@@ -6820,6 +7138,7 @@ Begin
         + #$A9;
         12 : R := #$8F#$A0#$E1#$EC#$EF#$AD#$E1' - '#$8A#$AB#$AE#$AD#$A4#$A0#$A9#$AA;
         13 : R := #$FC#$EA#$C7#$CF#$E6#$E8#$E4#$E3' - '#$D1#$EA#$CA#$EA#$E4#$E8#$D3;
+        14 : R := 'Solitaire - Klondike';
       End;
     313 :
       Case Lg Of
@@ -6837,6 +7156,7 @@ Begin
         12 : R := #$80#$ED#$E0#$AE#$A4#$A8#$AD#$A0#$AC#$A8#$E7#$A5#$E1#$AA#$A0#$EF' '#$E2
         + #$E0#$E3#$A1#$A0;
         13 : R := #$F6#$C6#$C7#$E8#$F4#$E4#$C7' '#$F8#$E1#$E6#$E4#$C7;
+        14 : R := 'Suflerie';
       End;
     314 :
       Case Lg Of
@@ -6857,6 +7177,7 @@ Begin
         + #$AD#$AE#$A3#$AE' '#$E9#$A5#$AB#$E7#$AA#$A0':';
         13 : R := ':'#$AD#$E8#$CF#$D2#$E5#$E4#$C7' '#$D1#$E2#$E6#$E4#$C7' '#$C9#$E4#$F4#$E5
         + ' - '#$C9#$D1#$A5#$E1#$E4#$C7;
+        14 : R := 'Mouse - '#$8C'nt'#$83'rziere dublu clic:';
       End;
     315 :
       Case Lg Of
@@ -6903,6 +7224,8 @@ Begin
         + #$AE#$CA#$E1#$E4#$E4' '#$C9#$CC#$E8#$CF#$D2#$E5' '#$C9#$D1#$E2#$E6' '#$AC
         + #$CF#$EA#$CF#$CD#$CA#$E4#$E4' '#$C9#$D1#$E2#$E6' :'#$C9#$D1#$A5#$E1#$E4
         + #$C7;
+        14 : R := 'Mouse: clic pentru selectare, dublu clic pentru deschidere, butonul 2 pentru meniu. Tastatur'#$C7
+        + ': s'#$C7'ge'#$EE'i, Enter, Shift+F10 (meniu), Ctrl+Esc (ferestre), F5, Del, Backspace, Alt+F4.';
       End;
     316 :
       Case Lg Of
@@ -6919,6 +7242,7 @@ Begin
         11 : R := #$BB#$F3#$BC#$BC;
         12 : R := #$91#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0;
         13 : R := #$AA#$A8#$EA#$C6#$A8#$D5#$CD#$9D#$C7;
+        14 : R := 'Statistici';
       End;
     317 :
       Case Lg Of
@@ -6935,6 +7259,7 @@ Begin
         11 : R := #$B0#$D4#$C0#$D3' '#$C5#$EB#$B0#$E8;
         12 : R := #$88#$A3#$E0#$AE#$A2#$A0#$EF' '#$E1#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0;
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
+        14 : R := 'Statistici de joc';
       End;
     318 :
       Case Lg Of
@@ -6957,6 +7282,7 @@ Begin
         + ' '#$AD#$A5#$A4#$AE#$E1#$E2#$E3#$AF#$AD#$A0' ('#$AD#$A5#$E2' GAMERS.DLL)';
         13 : R := '('#$CF#$E8#$E2#$E1#$E5' GAMERS.DLL) '#$C9#$CD#$A8#$CA#$E5' '#$D1#$EA#$DA
         + ' '#$A9#$A8#$EC#$E4#$99#$C7' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
+        14 : R := 'Statistici de joc indisponibile (lipse'#$AD'te GAMERS.DLL)';
       End;
     319 :
       Case Lg Of
@@ -6975,6 +7301,7 @@ Begin
         + #$E2#$E3#$E0#$EB;
         13 : R := #$C9#$D1#$C7#$D1#$CD#$E4#$C7' '#$C9#$CC#$D1#$CF' '#$AA#$A8#$EA#$C6#$A8#$D5
         + #$CD#$C7;
+        14 : R := 'Statistici de temperatur'#$C7;
       End;
     320 :
       Case Lg Of
@@ -6991,6 +7318,7 @@ Begin
         11 : R := 'StormView';
         12 : R := 'StormView';
         13 : R := 'StormView';
+        14 : R := 'StormView';
       End;
     321 :
       Case Lg Of
@@ -7007,6 +7335,7 @@ Begin
         11 : R := #$BD#$BA#$B5#$B5#$C4#$ED;
         12 : R := #$91#$E3#$A4#$AE#$AA#$E3;
         13 : R := #$E8#$E3#$E8#$CF#$E8#$D3;
+        14 : R := 'Sudoku';
       End;
     322 :
       Case Lg Of
@@ -7023,6 +7352,7 @@ Begin
         11 : R := #$BD#$BA#$BF#$FE#$B5#$A7;
         12 : R := #$98#$A2#$A5#$E6#$A8#$EF;
         13 : R := #$CF#$EA#$E8#$D3#$E4#$C7;
+        14 : R := 'Suedia';
       End;
     323 :
       Case Lg Of
@@ -7039,6 +7369,7 @@ Begin
         11 : R := #$BD#$BA#$C0#$A7#$BD#$BA;
         12 : R := #$98#$A2#$A5#$A9#$E6#$A0#$E0#$A8#$EF;
         13 : R := #$C7#$D1#$D3#$EA#$E8#$D3;
+        14 : R := 'Elve'#$EE'ia';
       End;
     324 :
       Case Lg Of
@@ -7055,6 +7386,7 @@ Begin
         11 : R := #$BB#$E8#$C1#$A6;
         12 : R := #$93#$A4#$A0#$AB#$A8#$E2#$EC;
         13 : R := #$BA#$D0#$CD;
+        14 : R := #$B8'terge';
       End;
     325 :
       Case Lg Of
@@ -7071,6 +7403,7 @@ Begin
         11 : R := #$C5#$EB#$C8#$AD' '#$B1#$E2#$C8#$A3':';
         12 : R := #$91#$A8#$AC#$A2#$AE#$AB' '#$A2#$A0#$AB#$EE#$E2#$EB':';
         13 : R := ':'#$C9#$E4#$E5#$EC#$E4#$C7' '#$D2#$E5#$D1;
+        14 : R := 'Simbol monetar:';
       End;
     326 :
       Case Lg Of
@@ -7087,6 +7420,7 @@ Begin
         11 : R := #$BD#$C3#$BD#$BA#$C5#$DB;
         12 : R := #$91#$A8#$E1#$E2#$A5#$AC#$A0;
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7;
+        14 : R := 'Sistem';
       End;
     327 :
       Case Lg Of
@@ -7103,6 +7437,7 @@ Begin
         11 : R := 'OS2-Zero '#$BD#$C3#$BD#$BA#$C5#$DB;
         12 : R := #$91#$A8#$E1#$E2#$A5#$AC#$A0' OS2-Zero';
         13 : R := 'OS2-Zero '#$EF#$A8#$D8#$E6;
+        14 : R := 'Sistem OS2-Zero';
       End;
     328 :
       Case Lg Of
@@ -7119,6 +7454,7 @@ Begin
         11 : R := 'OS/2 '#$BA#$B8#$BE#$C8;
         12 : R := #$81#$A5#$A7#$AE#$AF#$A0#$E1#$AD#$AE#$E1#$E2#$EC' OS/2';
         13 : R := 'OS/2 '#$F2#$A8#$E5#$C3;
+        14 : R := 'Securitate OS/2';
       End;
     329 :
       Case Lg Of
@@ -7135,6 +7471,7 @@ Begin
         11 : R := 'TCP/IP';
         12 : R := 'TCP/IP';
         13 : R := 'TCP/IP';
+        14 : R := 'TCP/IP';
       End;
     330 :
       Case Lg Of
@@ -7151,6 +7488,7 @@ Begin
         11 : R := #$C1#$D6#$B1#$E2#$C0#$B2#$C7#$A5;
         12 : R := #$92#$A0#$A1#$AB#$A8#$E6#$A0' '#$ED#$AB#$A5#$AC#$A5#$AD#$E2#$AE#$A2;
         13 : R := #$D1#$D5#$A8#$E6#$EC#$E4#$C7' '#$FB#$E8#$CF#$CC;
+        14 : R := 'Tabelul periodic';
       End;
     331 :
       Case Lg Of
@@ -7167,6 +7505,7 @@ Begin
         11 : R := #$C6#$F7#$C0#$CE#$C5#$CD' '#$C5#$A9#$B1#$E2':';
         12 : R := #$90#$A0#$A7#$AC#$A5#$E0' '#$E3#$AA#$A0#$A7#$A0#$E2#$A5#$AB#$EF':';
         13 : R := ':'#$D1#$D4#$C4#$E5#$E4#$C7' '#$EF#$CC#$CD;
+        14 : R := 'M'#$C7'rime indicator:';
       End;
     332 :
       Case Lg Of
@@ -7183,6 +7522,7 @@ Begin
         11 : R := #$C3#$DF#$C0#$FB' '#$B9#$F6#$C6#$DB;
         12 : R := #$81#$E3#$E4#$A5#$E0' '#$E2#$E0#$A0#$E1#$E1#$A8#$E0#$AE#$A2#$AA#$A8;
         13 : R := #$C5#$C8#$CA#$CA#$E4#$C7' '#$F2#$D2#$CE#$E5;
+        14 : R := 'Tampon de trasare';
       End;
     333 :
       Case Lg Of
@@ -7199,6 +7539,7 @@ Begin
         11 : R := #$B1#$E2#$BC#$FA;
         12 : R := #$92#$A5#$E5#$AD#$AE#$AB#$AE#$A3#$A8#$A8;
         13 : R := #$A8#$EA#$CC#$E8#$E4#$E8#$E6#$E3#$CA#$E4#$C7;
+        14 : R := 'Tehnologie';
       End;
     334 :
       Case Lg Of
@@ -7215,6 +7556,7 @@ Begin
         11 : R := #$BA#$CE#$C7#$CF' '#$C5#$D7#$BD#$BA#$C6#$AE;
         12 : R := #$8D#$A0#$A3#$E0#$E3#$A7#$AE#$E7#$AD#$EB#$A9' '#$E2#$A5#$E1#$E2;
         13 : R := #$FB#$E5#$CD#$E4#$C7' '#$D1#$A8#$C8#$CA#$CE#$C7;
+        14 : R := 'Test sarcin'#$C7;
       End;
     335 :
       Case Lg Of
@@ -7231,6 +7573,7 @@ Begin
         11 : R := #$BF#$EE#$C0#$FC' '#$C5#$D7#$BD#$BA#$C6#$AE;
         12 : R := #$92#$A5#$E1#$E2' '#$A2#$AE#$A6#$A4#$A5#$AD#$A8#$EF;
         13 : R := #$C9#$CF#$A8#$EA#$E2#$E4#$C7' '#$D1#$A8#$C8#$CA#$CE#$C7;
+        14 : R := 'Test conducere';
       End;
     336 :
       Case Lg Of
@@ -7247,6 +7590,7 @@ Begin
         11 : R := #$C6#$BD#$C5#$C3#$C5#$E4;
         12 : R := #$8A#$E0#$A5#$E1#$E2#$A8#$AA#$A8'-'#$AD#$AE#$AB#$A8#$AA#$A8;
         13 : R := #$E8#$C3' '#$BC#$E3#$C7;
+        14 : R := 'Tic-Tac-Toe';
       End;
     337 :
       Case Lg Of
@@ -7263,6 +7607,7 @@ Begin
         11 : R := #$C6#$BD#$C5#$C3#$C5#$E4' 3D';
         12 : R := #$8A#$E0#$A5#$E1#$E2#$A8#$AA#$A8'-'#$AD#$AE#$AB#$A8#$AA#$A8' 3D';
         13 : R := '3D '#$E8#$C3' '#$BC#$E3#$C7;
+        14 : R := 'Tic-Tac-Toe 3D';
       End;
     338 :
       Case Lg Of
@@ -7279,6 +7624,7 @@ Begin
         11 : R := 'TileMan';
         12 : R := 'TileMan';
         13 : R := 'TileMan';
+        14 : R := 'TileMan';
       End;
     339 :
       Case Lg Of
@@ -7295,6 +7641,7 @@ Begin
         11 : R := #$C1#$A6#$B8#$F1;
         12 : R := #$87#$A0#$A3#$AE#$AB#$AE#$A2#$AE#$AA;
         13 : R := #$F2#$C7#$E8#$E6#$EC#$E4#$C7;
+        14 : R := 'Titlu';
       End;
     340 :
       Case Lg Of
@@ -7311,6 +7658,7 @@ Begin
         11 : R := #$C1#$A6#$B8#$F1':';
         12 : R := #$87#$A0#$A3#$AE#$AB#$AE#$A2#$AE#$AA':';
         13 : R := ':'#$F2#$C7#$E8#$E6#$EC#$E4#$C7;
+        14 : R := 'Titlu:';
       End;
     341 :
       Case Lg Of
@@ -7328,6 +7676,7 @@ Begin
         11 : R := #$B0#$B3#$C3#$BC' '#$C1#$A6#$B8#$F1':';
         12 : R := #$87#$A0#$A3#$AE#$AB#$AE#$A2#$AE#$AA' '#$AE#$A1#$EA#$A5#$AA#$E2#$A0':';
         13 : R := ':'#$F2#$C6#$A8#$E3#$E4#$C7' '#$F2#$C7#$E8#$E6#$D9;
+        14 : R := 'Titlul obiectului:';
       End;
     342 :
       Case Lg Of
@@ -7344,6 +7693,7 @@ Begin
         11 : R := #$C7#$CF#$B3#$EB#$C0#$CC#$C0#$C7' '#$C5#$BE;
         12 : R := #$95#$A0#$AD#$AE#$A9#$E1#$AA#$A0#$EF' '#$A1#$A0#$E8#$AD#$EF;
         13 : R := #$FD#$E8#$E6#$A8#$E7' '#$AD#$C7#$D1#$C8#$C3;
+        14 : R := 'Turnurile din Hanoi';
       End;
     343 :
       Case Lg Of
@@ -7360,6 +7710,7 @@ Begin
         11 : R := #$BE#$F0#$BE#$EE' '#$B9#$F8#$BF#$AA#$B1#$E2;
         12 : R := #$8F#$A5#$E0#$A5#$A2#$AE#$A4#$E7#$A8#$AA;
         13 : R := #$AA#$A8#$F7#$E4#$E4#$C7' '#$EF#$CC#$D1#$CA#$E5;
+        14 : R := 'Traduc'#$C7'tor de limbi';
       End;
     344 :
       Case Lg Of
@@ -7376,6 +7727,7 @@ Begin
         11 : R := #$C1#$E3#$B5#$A3;
         12 : R := #$8C#$EB#$E8#$A5#$AB#$AE#$A2#$AA#$A0;
         13 : R := #$F2#$C7#$D1#$C6#$E1#$E4#$C7' '#$C9#$CF#$EA#$D5#$E5;
+        14 : R := 'Capcan'#$C7' '#$AD'oareci';
       End;
     345 :
       Case Lg Of
@@ -7400,6 +7752,7 @@ Begin
         + #$AD#$AE'.';
         13 : R := '.'#$A8#$E7#$C7#$CF#$CD#$C7' '#$F8#$E4#$DA#$C3' .'#$C7#$CF#$CC' '#$C9#$D1
         + #$EA#$CB#$E3' '#$C9#$CD#$E8#$CA#$E1#$E5' '#$D0#$E1#$C7#$E8#$E6;
+        14 : R := 'Prea multe ferestre deschise. '#$D7'nchide'#$EE'i una.';
       End;
     346 :
       Case Lg Of
@@ -7424,6 +7777,7 @@ Begin
         + #$AC#$AC#$E3'.';
         13 : R := '.'#$A8#$CC#$E5#$A8#$E6#$D1#$C8' '#$F8#$E4#$DA#$C3' :'#$C7#$CF#$CC' '#$C9
         + #$D1#$EA#$CB#$E3' '#$AA#$A8#$D3#$E4#$CC;
+        14 : R := 'Prea multe sesiuni: '#$8C'nchide'#$EE'i un program.';
       End;
     347 :
       Case Lg Of
@@ -7440,6 +7794,7 @@ Begin
         11 : R := #$C6#$AE#$B7#$CE#$C7#$C7;
         12 : R := #$92#$E0#$AE#$E4#$A5#$A8' '#$A8#$A3#$E0#$AE#$AA#$A0;
         13 : R := #$A9#$D9#$9E#$E4#$C7' '#$D2#$C6#$C7#$E8#$CC;
+        14 : R := 'Trofee pentru';
       End;
     348 :
       Case Lg Of
@@ -7463,6 +7818,7 @@ Begin
         + #$A8#$E2#$EC' '#$A2' '#$E1#$A0#$AC#$E3' '#$E1#$A5#$A1#$EF'.';
         13 : R := '.'#$F3#$D3#$E1#$E6' '#$FB#$CE#$C7#$CF' '#$CF#$E4#$CC#$E5' '#$AA#$9E#$E1
         + #$C7' '#$F2#$E3#$E5#$EA' '#$9D;
+        14 : R := 'Un dosar nu poate fi plasat '#$8C'n el '#$8C'nsu'#$AD'i.';
       End;
     349 :
       Case Lg Of
@@ -7495,6 +7851,8 @@ Begin
         13 : R := '.'#$C7#$D1#$A8#$D5#$CA#$CE#$C7' '#$C6#$D4#$E6#$EA' Ctrl+Shift '#$AC#$F3
         + #$CE#$D3#$E6' '#$E8#$C3' '#$BE#$C7#$D1#$E2#$C3' '#$FC#$D1#$CD#$E5' '#$FB
         + #$E2#$E6' '#$F2#$E3#$E5#$EA' '#$9D;
+        14 : R := 'O unitate nu poate fi nici mutat'#$C7', nici copiat'#$C7'; Ctrl+Shift creeaz'#$C7
+        + ' o scurt'#$C7'tur'#$C7'.';
       End;
     350 :
       Case Lg Of
@@ -7511,6 +7869,7 @@ Begin
         11 : R := 'UniPascal '#$B0#$FC#$B8#$AE;
         12 : R := 'UniPascal Administration';
         13 : R := 'UniPascal Administration';
+        14 : R := 'UniPascal Administration';
       End;
     351 :
       Case Lg Of
@@ -7533,6 +7892,7 @@ Begin
         + #$E0#$EB#$E2#$EC;
         13 : R := #$F8#$9E#$DA#$9D' '#$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7' '#$EF
         + #$CF#$CE#$CA#$D3#$C7;
+        14 : R := #$D7'nchide'#$EE'i cu Managerul de activit'#$C7#$EE'i o';
       End;
     352 :
       Case Lg Of
@@ -7551,6 +7911,7 @@ Begin
         + #$AE;
         12 : R := 'VCCTL - '#$96#$A5#$AC#$A5#$AD#$E2' '#$A8' '#$A1#$A5#$E2#$AE#$AD;
         13 : R := #$C9#$E6#$A8#$D3#$D1#$CE#$E4#$C7#$E8' '#$AA#$E6#$E5#$D3#$9D#$C7' - VCCTL';
+        14 : R := 'VCCTL - Ciment '#$AD'i beton';
       End;
     353 :
       Case Lg Of
@@ -7569,6 +7930,7 @@ Begin
         12 : R := #$87#$A0#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$A0#$E2#$EC' '#$AA#$AE#$AC#$AF
         + #$EC#$EE#$E2#$A5#$E0;
         13 : R := #$A9#$E8#$D3#$A8#$CD#$E4#$C7' '#$FB#$E1#$E2;
+        14 : R := 'Blocare computer';
       End;
     354 :
       Case Lg Of
@@ -7585,6 +7947,7 @@ Begin
         11 : R := #$C3#$CA#$B7#$CF;
         12 : R := #$87#$A5#$AB#$A5#$AD#$EB#$A9;
         13 : R := #$D1#$D6#$CE#$C3;
+        14 : R := 'Verde';
       End;
     355 :
       Case Lg Of
@@ -7601,6 +7964,7 @@ Begin
         11 : R := #$C1#$F8#$C7#$D1' '#$C3#$CA#$B7#$CF;
         12 : R := #$92#$A5#$AC#$AD#$AE'-'#$A7#$A5#$AB#$A5#$AD#$EB#$A9;
         13 : R := #$F2#$E3#$C7#$CF' '#$D1#$D6#$CE#$C3;
+        14 : R := 'Verde '#$8C'nchis';
       End;
     356 :
       Case Lg Of
@@ -7617,6 +7981,7 @@ Begin
         11 : R := #$B0#$A1#$BB#$F3#$C8#$AD;
         12 : R := #$82#$A8#$E0#$E2#$E3#$A0#$AB#$A8#$A7#$A0#$E6#$A8#$EF;
         13 : R := #$C9#$EA#$D6#$C7#$D1#$CA#$E1#$9D#$C7' '#$C9#$A8#$E3#$A8#$CD#$E5#$E4#$C7;
+        14 : R := 'Virtualizare';
       End;
     357 :
       Case Lg Of
@@ -7634,6 +7999,7 @@ Begin
         12 : R := #$8F#$E0#$AE#$E1#$AC#$AE#$E2#$E0' '#$A8#$A7#$AE#$A1#$E0#$A0#$A6#$A5#$AD
         + #$A8#$A9;
         13 : R := #$D1#$E8#$D5#$E4#$C7' '#$EB#$D1#$A8#$D9;
+        14 : R := 'Vizor de imagini';
       End;
     358 :
       Case Lg Of
@@ -7650,6 +8016,7 @@ Begin
         11 : R := #$BA#$F1#$B5#$F0#$BF#$C0' '#$BA#$E4#$BE#$EE;
         12 : R := #$8F#$E0#$AE#$E1#$AC#$AE#$E2#$E0' '#$A2#$A8#$A4#$A5#$AE;
         13 : R := #$E8#$EA#$CF#$EA#$E1#$E4#$C7' '#$EB#$D1#$A8#$D9;
+        14 : R := 'Vizor video';
       End;
     359 :
       Case Lg Of
@@ -7666,6 +8033,7 @@ Begin
         11 : R := 'Visual Pascal';
         12 : R := 'Visual Pascal';
         13 : R := 'Visual Pascal';
+        14 : R := 'Visual Pascal';
       End;
     360 :
       Case Lg Of
@@ -7683,6 +8051,7 @@ Begin
         12 : R := #$91#$AA#$AE#$E0#$AE#$E1#$E2#$EC' '#$AF#$A5#$E0#$A5#$AC#$A5#$E9#$A5#$AD
         + #$A8#$EF;
         13 : R := #$C9#$E3#$D1#$CD#$E4#$C7' '#$C9#$D9#$D1#$D3;
+        14 : R := 'Vitez'#$C7' de deplasare';
       End;
     361 :
       Case Lg Of
@@ -7699,6 +8068,7 @@ Begin
         11 : R := 'Viveo';
         12 : R := 'Viveo';
         13 : R := 'Viveo';
+        14 : R := 'Viv'#$82'o';
       End;
     362 :
       Case Lg Of
@@ -7715,6 +8085,7 @@ Begin
         11 : R := 'Web Developer';
         12 : R := 'Web Developer';
         13 : R := 'Web Developer';
+        14 : R := 'Web Developer';
       End;
     363 :
       Case Lg Of
@@ -7731,6 +8102,7 @@ Begin
         11 : R := 'WorDium';
         12 : R := 'WorDium';
         13 : R := 'WorDium';
+        14 : R := 'WorDium';
       End;
     364 :
       Case Lg Of
@@ -7747,6 +8119,7 @@ Begin
         11 : R := 'Workplace Shell';
         12 : R := 'Workplace Shell';
         13 : R := 'Workplace Shell';
+        14 : R := 'Workplace Shell';
       End;
     365 :
       Case Lg Of
@@ -7763,6 +8136,7 @@ Begin
         11 : R := #$BC#$A7#$C4#$A1;
         12 : R := #$91#$EF#$AD#$E6#$A8;
         13 : R := #$F6#$D4#$CA#$F7#$E6#$A8#$EA#$D4;
+        14 : R := 'Xiangqi';
       End;
     366 :
       Case Lg Of
@@ -7779,6 +8153,7 @@ Begin
         11 : R := #$BE#$DF#$C2#$EE;
         12 : R := #$9F#$E5#$E2#$A7#$A8;
         13 : R := #$FD#$D2#$CA#$A8#$EA;
+        14 : R := 'Yahtzee';
       End;
     367 :
       Case Lg Of
@@ -7795,6 +8170,7 @@ Begin
         11 : R := 'Zero C# Developer';
         12 : R := 'Zero C# Developer';
         13 : R := 'Zero C# Developer';
+        14 : R := 'Zero C# Developer';
       End;
     368 :
       Case Lg Of
@@ -7811,6 +8187,7 @@ Begin
         11 : R := 'Zero QBasic';
         12 : R := 'Zero QBasic';
         13 : R := 'Zero QBasic';
+        14 : R := 'Zero QBasic';
       End;
     369 :
       Case Lg Of
@@ -7827,6 +8204,7 @@ Begin
         11 : R := #$BC#$D2#$BC#$F6#$C1#$A1' '#$BE#$D5#$BF#$A1' 0 '#$C7#$A5#$BD#$C3'(0.5)';
         12 : R := #$8D#$AE#$AB#$EC' '#$AF#$A5#$E0#$A5#$A4' '#$A7#$A0#$AF#$EF#$E2#$AE#$A9' (0,5)';
         13 : R := '(0,5) '#$C9#$E4#$D5#$A8#$E1#$E4#$C7' '#$FB#$C8#$E2' '#$D1#$E1#$D5;
+        14 : R := 'Zero ini'#$EE'ial (0,5)';
       End;
     370 :
       Case Lg Of
@@ -7843,6 +8221,7 @@ Begin
         11 : R := 'ZeroSpace';
         12 : R := 'ZeroSpace';
         13 : R := 'ZeroSpace';
+        14 : R := 'ZeroSpace';
       End;
     371 :
       Case Lg Of
@@ -7862,6 +8241,7 @@ Begin
         + #$AA#$AD#$AE;
         13 : R := #$C9#$CF#$E8#$CC#$E8#$E5#$E4#$C7' '#$C9#$D0#$E1#$A8#$E6#$E4#$C7' '#$EB#$D1
         + #$D9;
+        14 : R := 'afi'#$AD'eaz'#$C7' fereastra existent'#$C7;
       End;
     372 :
       Case Lg Of
@@ -7879,6 +8259,7 @@ Begin
         12 : R := #$A4#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$AD#$AE#$AC#$A5#$E0' '#$AA' '#$A8#$AC
         + #$A5#$AD#$A8;
         13 : R := #$EF#$D3#$9D#$C7' '#$F5#$E4#$C7' '#$EF#$E2#$D1' '#$C9#$E1#$A8#$D6#$C7;
+        14 : R := 'adaug'#$C7' un num'#$C7'r la nume';
       End;
     373 :
       Case Lg Of
@@ -7899,6 +8280,7 @@ Begin
         12 : R := #$AF#$E0#$A8#$AB#$AE#$A6#$A5#$AD#$A8#$A5', '#$AA#$AE#$E2#$AE#$E0#$AE#$A5
         + ' '#$AD#$A5' '#$AE#$E2#$A2#$A5#$E7#$A0#$A5#$E2'.';
         13 : R := '.'#$A9#$EA#$CC#$CA#$D3#$EA' '#$9D' '#$F8#$EA#$C8#$D7#$CA;
+        14 : R := 'aplica'#$EE'ie care nu r'#$C7'spunde.';
       End;
     374 :
       Case Lg Of
@@ -7915,6 +8297,7 @@ Begin
         11 : R := #$BE#$F8#$C0#$BD;
         12 : R := #$AD#$A5#$E2;
         13 : R := #$C1#$F6#$D4' '#$9D;
+        14 : R := 'niciunul';
       End;
     375 :
       Case Lg Of
@@ -7935,6 +8318,7 @@ Begin
         + #$AE#$A7#$A4#$A0#$A2#$A0#$E2#$EC;
         13 : R := #$F2#$C6#$A8#$E3#$E4#$C7' '#$C1#$A8#$D4#$E6#$C7' '#$EF#$CF#$D9#$E8' '#$D1
         + #$EA#$D0#$CD#$CA#$E4#$C7;
+        14 : R := 'avertizeaz'#$C7' '#$AD'i nu crea obiectul';
       End;
     376 :
       Case Lg Of
@@ -7951,6 +8335,7 @@ Begin
         11 : R := #$C8#$F2#$BB#$F6', '#$B0#$CB#$C0#$BA' '#$C5#$D7#$B5#$CE#$B8#$AE;
         12 : R := #$A1#$A5#$AB#$EB#$A9', '#$E7#$A5#$E0#$AD#$A0#$EF' '#$AA#$A0#$A9#$AC#$A0;
         13 : R := #$C1#$C7#$CF#$E8#$D3' '#$C9#$E1#$A8#$CD' '#$AC#$EB#$EA#$C8#$C3;
+        14 : R := 'alb, margine neagr'#$C7;
       End;
     377 :
       Case Lg Of
@@ -7967,6 +8352,7 @@ Begin
         11 : R := #$B9#$F6#$C6#$B0' 1'#$B8#$B8;
         12 : R := #$E2#$AE#$AB#$EC#$AA#$AE' '#$AA#$AD#$AE#$AF#$AA#$A0' 1';
         13 : R := #$D7#$E2#$E1' 1 '#$D1#$D2#$E4#$C7;
+        14 : R := 'doar butonul 1';
       End;
     378 :
       Case Lg Of
@@ -7984,6 +8370,7 @@ Begin
         11 : R := #$B9#$F6#$C6#$B0' 2('#$B9#$D7' '#$B9#$F6#$C6#$B0' 1)';
         12 : R := #$AA#$AD#$AE#$AF#$AA#$A0' 2 ('#$A8' '#$AA#$AD#$AE#$AF#$AA#$A0' 1)';
         13 : R := '(1 '#$D1#$D2#$E4#$C7#$E8') 2 '#$D1#$D2#$E4#$C7;
+        14 : R := 'butonul 2 ('#$AD'i butonul 1)';
       End;
     379 :
       Case Lg Of
@@ -8003,6 +8390,7 @@ Begin
         12 : R := #$AA#$AD#$AE#$AF#$AA#$A8' '#$AF#$AE#$AC#$A5#$AD#$EF#$AD#$EB' ('#$AB#$A5
         + #$A2#$E8#$A0')';
         13 : R := '('#$D1#$D3#$D9#$C3') '#$C9#$D3#$E8#$E3#$EC#$E5' '#$D1#$C7#$D1#$D2#$C3;
+        14 : R := 'butoane inversate (st'#$83'ngaci)';
       End;
     380 :
       Case Lg Of
@@ -8019,6 +8407,7 @@ Begin
         11 : R := #$B9#$F6#$C6#$B0' 2 '#$C5#$AC#$B8#$AF;
         12 : R := #$E9#$A5#$AB#$E7#$AE#$AA' '#$AA#$AD#$AE#$AF#$AA#$AE#$A9' 2';
         13 : R := '2 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6;
+        14 : R := 'clic pe butonul 2';
       End;
     381 :
       Case Lg Of
@@ -8037,6 +8426,7 @@ Begin
         12 : R := #$E9#$A5#$AB#$E7#$AE#$AA' '#$AA#$AD#$AE#$AF#$AA#$AE#$A9' 3 ('#$E1#$E0#$A5
         + #$A4#$AD#$A5#$A9')';
         13 : R := '('#$D7#$D3#$E8#$99#$C7') 3 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6;
+        14 : R := 'clic pe butonul 3 (mijloc)';
       End;
     382 :
       Case Lg Of
@@ -8057,6 +8447,7 @@ Begin
         + #$AA#$AE#$A9' 1 '#$AD#$A0' '#$E1#$E2#$AE#$AB#$A5;
         13 : R := #$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$F5#$E4#$D9' 1 '#$D1#$D2#$E4
         + #$A8#$C8' '#$AD#$E8#$CF#$D2#$E5' '#$D1#$E2#$E6;
+        14 : R := 'dublu clic cu butonul 1 pe desktop';
       End;
     383 :
       Case Lg Of
@@ -8073,6 +8464,7 @@ Begin
         11 : R := #$BF#$C0#$B8#$A5#$BC#$D5#$C0#$E2#$C0#$CC;
         12 : R := #$AF#$E0#$A0#$A2#$E8#$A0;
         13 : R := #$F2#$E5#$EA#$C3;
+        14 : R := 'dreptaci';
       End;
     384 :
       Case Lg Of
@@ -8089,6 +8481,7 @@ Begin
         11 : R := #$C5#$EB#$B0#$E8'...';
         12 : R := #$AF#$AE#$A4#$E0#$AE#$A1#$AD#$AE'...';
         13 : R := '...'#$C9#$E4#$D5#$E1#$E5#$E4#$C7;
+        14 : R := 'detaliate...';
       End;
     385 :
       Case Lg Of
@@ -8105,6 +8498,7 @@ Begin
         11 : R := #$B4#$A9#$B8#$A3#$BD#$CA#$BD#$C3#$BF#$C0'.';
         12 : R := #$E0#$A0#$A7#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$A0#$E2#$EC'.';
         13 : R := '.'#$F3#$E4#$E1#$E2;
+        14 : R := 'debloca'#$EE'i.';
       End;
     386 :
       Case Lg Of
@@ -8122,6 +8516,7 @@ Begin
         11 : R := #$C0#$E1#$B0#$DC' '#$C0#$D6#$BD#$C0#$B4#$CF#$B4#$D9'.';
         12 : R := #$A8' '#$A7#$A0#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$A0#$AD'.';
         13 : R := '.'#$F3#$E4#$E1#$E2' '#$EF#$CA' '#$CF#$E2#$E8;
+        14 : R := #$AD'i a fost blocat.';
       End;
     387 :
       Case Lg Of
@@ -8143,6 +8538,7 @@ Begin
         + #$E3#$E1#$AA#$A0#$A5#$AC#$EB#$E5' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$AC;
         13 : R := #$A8#$E2#$CD#$9D' '#$C3#$CF#$C8#$CA' '#$F6#$CA#$E4#$C7' '#$AD#$E5#$C7#$D1
         + #$C8#$E4#$E4' '#$EF#$CF#$CE#$CA#$D3#$EA#$E8;
+        14 : R := #$AD'i este folosit'#$C7' de programele pornite ulterior';
       End;
     388 :
       Case Lg Of
@@ -8161,6 +8557,7 @@ Begin
         + #$E6;
         13 : R := #$D2#$CA#$D1#$F4#$E4#$A8#$C8' '#$FD#$CF#$E8#$E5#$EC#$E4#$C7' '#$CF#$CF#$D1
         + #$CA#$E4#$C7;
+        14 : R := 'frecven'#$EE'a vertical'#$C7' '#$8C'n Hz';
       End;
     389 :
       Case Lg Of
@@ -8177,6 +8574,7 @@ Begin
         11 : R := #$BF#$DE#$BC#$D5#$C0#$E2#$C0#$CC;
         12 : R := #$AB#$A5#$A2#$E8#$A0;
         13 : R := #$D1#$D3#$D9#$C3;
+        14 : R := 'st'#$83'ngaci';
       End;
     390 :
       Case Lg Of
@@ -8193,6 +8591,7 @@ Begin
         11 : R := #$C5#$A9#$B0#$D4'(32 x 32)';
         12 : R := #$A1#$AE#$AB#$EC#$E8#$AE#$A9' (32 x 32)';
         13 : R := '(32 x 32) '#$D1#$EA#$C8#$E3;
+        14 : R := 'mare (32 x 32)';
       End;
     391 :
       Case Lg Of
@@ -8209,6 +8608,7 @@ Begin
         11 : R := #$C5#$AC#$B8#$AF#$C7#$D2' '#$B6#$A7#$B1#$EE#$C1#$F6;
         12 : R := #$A4#$AE' '#$E9#$A5#$AB#$E7#$AA#$A0;
         13 : R := #$D1#$E2#$E6#$E4#$C7' '#$F5#$CA#$CD;
+        14 : R := 'p'#$83'n'#$C7' la un clic';
       End;
     392 :
       Case Lg Of
@@ -8227,6 +8627,7 @@ Begin
         12 : R := #$A7#$A0#$A2#$A5#$E0#$E8#$A5#$AD#$A8#$A5#$AC' '#$E0#$A0#$A1#$AE#$E2#$EB
         + ' '#$E1#$A8#$E1#$E2#$A5#$AC#$EB;
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7' '#$FB#$EA#$F7#$D4#$CA' '#$BA#$A8#$E2#$EA#$C7;
+        14 : R := 'oprirea sistemului';
       End;
     393 :
       Case Lg Of
@@ -8243,6 +8644,7 @@ Begin
         11 : R := #$C6#$FA#$B4#$F5' '#$BB#$E8#$C1#$A6;
         12 : R := #$E3#$A4#$A0#$AB#$A5#$AD#$A8#$A5#$AC' '#$AF#$A0#$AF#$AA#$A8;
         13 : R := #$CF#$E4#$CC#$E5' '#$BA#$D0#$CD;
+        14 : R := #$AD'tergerea unui dosar';
       End;
     394 :
       Case Lg Of
@@ -8262,6 +8664,7 @@ Begin
         12 : R := #$E3#$A4#$A0#$AB#$A5#$AD#$A8#$A5#$AC' '#$E4#$A0#$A9#$AB#$A0' '#$A8#$AB#$A8
         + ' '#$EF#$E0#$AB#$EB#$AA#$A0;
         13 : R := #$D1#$A8#$D5#$CA#$CE#$C7' '#$E8#$C3' '#$BA#$E4#$E5' '#$BA#$D0#$CD;
+        14 : R := #$AD'tergerea unui fi'#$AD'ier sau scurt'#$C7'turi';
       End;
     395 :
       Case Lg Of
@@ -8280,6 +8683,7 @@ Begin
         + #$AE' '#$E6#$A2#$A5#$E2#$AE#$A2;
         13 : R := #$F2#$C7#$E8#$E4#$99#$C7' '#$CF#$CF#$D9' x '#$DF#$A8#$E1#$CA#$D1#$9D#$C7
         + ' x '#$EB#$D1#$EC#$E4#$C7;
+        14 : R := 'l'#$C7#$EE'ime x '#$8C'n'#$C7'l'#$EE'ime x num'#$C7'r de culori';
       End;
     396 :
       Case Lg Of
@@ -8296,6 +8700,7 @@ Begin
         11 : R := #$B0#$CB#$C1#$A4', '#$C8#$F2' '#$C5#$D7#$B5#$CE#$B8#$AE;
         12 : R := #$E7#$A5#$E0#$AD#$EB#$A9', '#$A1#$A5#$AB#$A0#$EF' '#$AA#$A0#$A9#$AC#$A0;
         13 : R := #$C1#$A8#$D6#$EA#$C8' '#$C9#$E1#$A8#$CD' '#$AC#$CF#$E8#$D3#$C3;
+        14 : R := 'negru, margine alb'#$C7;
       End;
     397 :
       Case Lg Of
@@ -8312,6 +8717,7 @@ Begin
         11 : R := #$BA#$B8#$C5#$EB'(16 x 16)';
         12 : R := #$AE#$A1#$EB#$E7#$AD#$EB#$A9' (16 x 16)';
         13 : R := '(16 x 16) '#$FD#$CF#$A8#$D9;
+        14 : R := 'normal'#$C7' (16 x 16)';
       End;
     398 :
       Case Lg Of
@@ -8329,6 +8735,7 @@ Begin
         11 : R := #$BB#$F5' '#$C3#$A2' '#$BF#$AD#$B1#$E2;
         12 : R := #$AE#$E2#$AA#$E0#$EB#$E2#$EC' '#$AD#$AE#$A2#$AE#$A5' '#$AE#$AA#$AD#$AE;
         13 : R := #$C9#$CF#$EA#$CF#$CC' '#$C9#$D0#$E1#$A8#$E6' '#$AE#$CA#$E1;
+        14 : R := 'deschide o fereastr'#$C7' nou'#$C7;
       End;
     399 :
       Case Lg Of
@@ -8345,6 +8752,7 @@ Begin
         11 : R := #$B9#$F6#$C0#$FC' 0.1';
         12 : R := #$A2#$A5#$E0#$E1#$A8#$EF' 0.1';
         13 : R := '0.1 '#$D1#$C7#$CF#$D5#$9D#$C7;
+        14 : R := 'versiunea 0.1';
       End;
     400 :
       Case Lg Of
@@ -8362,6 +8770,7 @@ Begin
         12 : R := #$8F#$E0#$AE#$A2#$A5#$E0#$A8#$E2#$EC'/'#$A8#$E1#$AF#$E0'~'#$A0#$A2#$A8#$E2
         + #$EC' '#$A4#$A8#$E1#$AA'...';
         13 : R := '...(~A)'#$BE#$D1#$E2#$E4#$C7' '#$AE#$9E#$D5#$C7'/'#$BE#$CD#$E1;
+        14 : R := '~Analizeaz'#$C7'/Repar'#$C7' discul...';
       End;
     401 :
       Case Lg Of
@@ -8378,6 +8787,7 @@ Begin
         11 : R := #$C6#$FA#$B4#$F5'(~F)';
         12 : R := '~'#$8F#$A0#$AF#$AA#$A0;
         13 : R := '(~F)'#$CF#$E4#$CC#$E5;
+        14 : R := '~Dosar';
       End;
     402 :
       Case Lg Of
@@ -8394,6 +8804,7 @@ Begin
         11 : R := #$BB#$F3#$C0#$A7' '#$C6#$FA#$B4#$F5'(~U)';
         12 : R := '~'#$90#$AE#$A4#$A8#$E2#$A5#$AB#$EC#$E1#$AA#$A0#$EF' '#$AF#$A0#$AF#$AA#$A0;
         13 : R := '(~P)'#$FB#$D5#$99#$C7' '#$CF#$E4#$CC#$E5#$E4#$C7;
+        14 : R := 'Dosarul ~p'#$C7'rinte';
       End;
     403 :
       Case Lg Of
@@ -8410,6 +8821,7 @@ Begin
         11 : R := 'OS2-Zero '#$C5#$BD#$BB#$F6#$B1#$E2'(~E)';
         12 : R := '~'#$8F#$E0#$AE#$A2#$AE#$A4#$AD#$A8#$AA' OS2-Zero';
         13 : R := '(OS2-Zero(~E '#$BA#$D4#$E3#$CA#$D3#$E5;
+        14 : R := '~Exploratorul OS2-Zero';
       End;
     404 :
       Case Lg Of
@@ -8426,6 +8838,7 @@ Begin
         11 : R := #$C5#$EB#$B0#$E8' '#$B3#$BB#$BA#$B8#$B3#$BB#$B1#$E2'(~E)';
         12 : R := '~'#$9D#$AA#$E1#$AF#$AE#$E0#$E2' '#$E1#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A8;
         13 : R := '(~E)'#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$9D#$C7' '#$D1#$EA#$CF#$D5#$CA;
+        14 : R := '~Export'#$C7' statisticile';
       End;
     405 :
       Case Lg Of
@@ -8442,6 +8855,7 @@ Begin
         11 : R := #$B4#$DD#$B1#$E2'(~C)';
         12 : R := '~'#$87#$A0#$AA#$E0#$EB#$E2#$EC;
         13 : R := '(~C)'#$F8#$9E#$DA#$C7;
+        14 : R := #$D7'n~chide';
       End;
     406 :
       Case Lg Of
@@ -8458,6 +8872,7 @@ Begin
         11 : R := #$B8#$ED#$B7#$C9' '#$C6#$C4#$C0#$CF'(~C)';
         12 : R := '~'#$8A#$AE#$AC#$A0#$AD#$A4#$AD#$EB#$A9' '#$E4#$A0#$A9#$AB;
         13 : R := '(~C)'#$D1#$E5#$C7#$E8#$C3' '#$BA#$E4#$E5;
+        14 : R := 'Fi'#$AD'ier de ~comenzi';
       End;
     407 :
       Case Lg Of
@@ -8476,6 +8891,7 @@ Begin
         12 : R := '~'#$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$E2#$EC' '#$A4#$A8#$E1#$AA
         + '...';
         13 : R := '...(~F)'#$BE#$D1#$E2#$E4#$C7' '#$C9#$C6#$EA#$F4#$CA;
+        14 : R := '~Formateaz'#$C7' discul...';
       End;
     408 :
       Case Lg Of
@@ -8492,6 +8908,7 @@ Begin
         11 : R := #$C0#$DB#$BE#$F7' '#$B0#$FC#$B8#$AE#$C0#$DA'(~T)';
         12 : R := '~'#$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$A7#$A0#$A4#$A0#$E7;
         13 : R := '(~T)'#$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7;
+        14 : R := '~Manager activit'#$C7#$EE'i';
       End;
     409 :
       Case Lg Of
@@ -8509,6 +8926,7 @@ Begin
         12 : R := '~'#$90#$A0#$E1#$E2#$E0#$AE#$A2#$AE#$A5' '#$A8#$A7#$AE#$A1#$E0#$A0#$A6#$A5
         + #$AD#$A8#$A5;
         13 : R := '(~B)'#$C9#$EA#$D7#$E2#$E6' '#$C9#$D1#$E8#$D5;
+        14 : R := 'Imagine ~bitmap';
       End;
     410 :
       Case Lg Of
@@ -8526,6 +8944,7 @@ Begin
         12 : R := '~'#$88#$AC#$AF#$AE#$E0#$E2' '#$E1#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A8'...';
         13 : R := '...(~I)'#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$9D#$C7' '#$CF#$C7#$D1#$EA#$CA#$D3
         + #$C7;
+        14 : R := '~Import'#$C7' statisticile...';
       End;
     411 :
       Case Lg Of
@@ -8543,6 +8962,7 @@ Begin
         12 : R := '~'#$88#$AD#$E4#$AE#$E0#$AC#$A0#$E6#$A8#$EF' '#$AE' '#$E1#$A8#$E1#$E2#$A5
         + #$AC#$A5;
         13 : R := '(~I)'#$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$A8#$E5#$E8#$E4#$EC#$E5;
+        14 : R := '~Informa'#$EE'ii sistem';
       End;
     412 :
       Case Lg Of
@@ -8559,6 +8979,7 @@ Begin
         11 : R := #$BC#$B1#$C5#$C3' '#$BF#$B5#$BF#$AA' '#$B9#$DD#$C0#$FC'(~I)';
         12 : R := '~'#$8E#$A1#$E0#$A0#$E2#$A8#$E2#$EC' '#$A2#$EB#$A4#$A5#$AB#$A5#$AD#$A8#$A5;
         13 : R := '(~I)'#$CF#$EA#$CF#$CD#$CA#$E4#$C7' '#$BC#$E3#$D9;
+        14 : R := '~Inverseaz'#$C7' selec'#$EE'ia';
       End;
     413 :
       Case Lg Of
@@ -8579,6 +9000,7 @@ Begin
         12 : R := '~'#$8A#$AE#$AC#$A0#$AD#$A4#$AD#$A0#$EF' '#$E1#$E2#$E0#$AE#$AA#$A0' '#$A7
         + #$A4#$A5#$E1#$EC;
         13 : R := '(~I)'#$A8#$E6#$E7' '#$D1#$E5#$C7#$E8#$99#$C7' '#$F3#$CC#$E8#$E5;
+        14 : R := 'Prompt de comand'#$C7' ~aici';
       End;
     414 :
       Case Lg Of
@@ -8595,6 +9017,7 @@ Begin
         11 : R := #$C3#$A2' '#$B8#$F1#$B7#$CF'(~W)';
         12 : R := #$91#$AF#$A8#$E1#$AE#$AA' ~'#$AE#$AA#$AE#$AD;
         13 : R := '(~W)'#$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
+        14 : R := '~List'#$C7' ferestre';
       End;
     415 :
       Case Lg Of
@@ -8611,6 +9034,7 @@ Begin
         11 : R := #$B8#$DE#$B8#$F0#$C0#$E5#$C0#$B8#$B7#$CE' '#$C6#$ED#$C1#$FD'(~M)';
         12 : R := '~'#$88#$A7#$AC#$A5#$AD#$A8#$E2#$EC' ('#$81#$AB#$AE#$AA#$AD#$AE#$E2')';
         13 : R := '(~M)('#$C9#$D1#$E3#$E1#$E5#$E4#$C7') '#$D1#$EA#$D1#$CD#$CA;
+        14 : R := '~Editeaz'#$C7' (Notepad)';
       End;
     416 :
       Case Lg Of
@@ -8627,6 +9051,7 @@ Begin
         11 : R := #$C0#$A5' '#$BA#$EA#$B6#$F3#$BF#$EC#$C0#$FA'(~B)';
         12 : R := '~'#$82#$A5#$A1'-'#$A1#$E0#$A0#$E3#$A7#$A5#$E0;
         13 : R := '(~B)'#$A9#$EA#$E8#$E4#$C7' '#$AE#$E1#$D5#$CA#$E5;
+        14 : R := '~Navigator web';
       End;
     417 :
       Case Lg Of
@@ -8643,6 +9068,7 @@ Begin
         11 : R := #$C1#$A4#$B7#$C4' '#$BE#$C8' '#$C7#$D4'(~N)';
         12 : R := '~'#$81#$A5#$A7' '#$E1#$AE#$E0#$E2#$A8#$E0#$AE#$A2#$AA#$A8;
         13 : R := '(~U)'#$D2#$D1#$E1' '#$F2#$E8#$CF#$C8;
+        14 : R := '~Nesortat';
       End;
     418 :
       Case Lg Of
@@ -8659,6 +9085,7 @@ Begin
         11 : R := #$BB#$F5#$B7#$CE' '#$B8#$B8#$B5#$E9#$B1#$E2'(~N)';
         12 : R := '~'#$91#$AE#$A7#$A4#$A0#$E2#$EC;
         13 : R := '(~N)'#$CF#$EA#$CF#$CC;
+        14 : R := '~Nou';
       End;
     419 :
       Case Lg Of
@@ -8675,6 +9102,7 @@ Begin
         11 : R := #$BF#$AD#$B1#$E2'(~O)';
         12 : R := '~'#$8E#$E2#$AA#$E0#$EB#$E2#$EC;
         13 : R := '(~O)'#$AE#$CA#$E1;
+        14 : R := '~Deschide';
       End;
     420 :
       Case Lg Of
@@ -8691,6 +9119,7 @@ Begin
         11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$BC#$B3#$C1#$A4'(~P)...';
         12 : R := #$8F#$A0#$E0'~'#$A0#$AC#$A5#$E2#$E0#$EB' '#$E1#$A8#$E1#$E2#$A5#$AC#$EB'...';
         13 : R := '...(~S)'#$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$C7#$CF#$C7#$CF#$D9#$C7;
+        14 : R := '~Set'#$C7'ri sistem...';
       End;
     421 :
       Case Lg Of
@@ -8707,6 +9136,7 @@ Begin
         11 : R := #$BC#$D3#$BC#$BA'(~R)';
         12 : R := '~'#$91#$A2#$AE#$A9#$E1#$E2#$A2#$A0;
         13 : R := '(~P)'#$BE#$C6#$A8#$D5#$CE;
+        14 : R := '~Propriet'#$C7#$EE'i';
       End;
     422 :
       Case Lg Of
@@ -8723,6 +9153,7 @@ Begin
         11 : R := #$C0#$E7#$B9#$E8#$BF#$AD'(~G)';
         12 : R := '~'#$93#$AF#$AE#$E0#$EF#$A4#$AE#$E7#$A8#$E2#$EC;
         13 : R := '(~R)'#$A9#$EA#$CA#$D1#$CA#$E4#$C7' '#$C9#$CF#$A8#$D9#$C7;
+        14 : R := '~Aranjeaz'#$C7;
       End;
     423 :
       Case Lg Of
@@ -8740,6 +9171,7 @@ Begin
         12 : R := '~'#$8F#$AE#$A4#$E0#$AE#$A1#$AD#$A0#$EF' '#$E1#$E2#$A0#$E2#$A8#$E1#$E2#$A8
         + #$AA#$A0'...';
         13 : R := '...(~S)'#$C9#$E4#$D5#$E1#$E5' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
+        14 : R := 'Statistici ~detaliate...';
       End;
     424 :
       Case Lg Of
@@ -8756,6 +9188,7 @@ Begin
         11 : R := #$C1#$A4#$B7#$C4'(~O)';
         12 : R := '~'#$91#$AE#$E0#$E2#$A8#$E0#$AE#$A2#$AA#$A0;
         13 : R := '(~S)'#$D2#$D1#$E1;
+        14 : R := '~Sorteaz'#$C7;
       End;
     425 :
       Case Lg Of
@@ -8772,6 +9205,7 @@ Begin
         11 : R := #$BC#$B3#$C1#$A4;
         12 : R := #$8F#$A0#$E0#$A0#$AC#$A5#$E2#$E0#$EB;
         13 : R := #$AA#$C7#$CF#$C7#$CF#$D9#$9D#$C7;
+        14 : R := 'Set'#$C7'ri';
       End;
     426 :
       Case Lg Of
@@ -8788,6 +9222,7 @@ Begin
         11 : R := '1/1 '#$C6#$E4#$C0#$CC#$C1#$F6;
         12 : R := #$91#$E2#$E0#$A0#$AD#$A8#$E6#$A0' 1 '#$A8#$A7' 1';
         13 : R := '1 '#$F2#$E5' 1 '#$C9#$CD#$E1#$D5#$E4#$C7;
+        14 : R := 'Pagina 1 din 1';
       End;
     427 :
       Case Lg Of
@@ -8808,6 +9243,7 @@ Begin
         + ' '#$EF#$A7#$EB#$AA' '#$E1#$E0#$A0#$A7#$E3'.';
         13 : R := '.'#$C7#$D1#$E8#$E1' '#$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$C9#$F7
         + #$E4' '#$D1#$EA#$F7#$CA#$CA;
+        14 : R := 'Desktopul '#$8C#$AD'i schimb'#$C7' limba imediat.';
       End;
     428 :
       Case Lg Of
@@ -8824,6 +9260,7 @@ Begin
         11 : R := #$C0#$DF#$B6#$F3#$B3#$BB#$B1#$E2'(~T)';
         12 : R := '~'#$82#$EB#$E0#$A5#$A7#$A0#$E2#$EC;
         13 : R := '(~T)'#$BE#$E2;
+        14 : R := '~Taie';
       End;
     429 :
       Case Lg Of
@@ -8840,6 +9277,7 @@ Begin
         11 : R := #$BA#$B9#$BB#$E7'(~C)';
         12 : R := '~'#$8A#$AE#$AF#$A8#$E0#$AE#$A2#$A0#$E2#$EC;
         13 : R := '(~C)'#$AF#$D3#$E6;
+        14 : R := '~Copiaz'#$C7;
       End;
     430 :
       Case Lg Of
@@ -8856,6 +9294,7 @@ Begin
         11 : R := #$BA#$D9#$BF#$A9#$B3#$D6#$B1#$E2'(~P)';
         12 : R := #$82#$E1#$E2'~'#$A0#$A2#$A8#$E2#$EC;
         13 : R := '(~P)'#$F8#$D5#$E4;
+        14 : R := '~Lipe'#$AD'te';
       End;
     431 :
       Case Lg Of
@@ -8872,6 +9311,7 @@ Begin
         11 : R := #$B8#$F0#$B5#$CE' '#$BC#$B1#$C5#$C3'(~A)';
         12 : R := #$82#$EB#$A4#$A5#$AB#$A8#$E2#$EC' ~'#$A2#$E1#$A5;
         13 : R := '(~A)'#$FB#$E3#$E4#$C7' '#$CF#$EA#$CF#$CD#$CA;
+        14 : R := 'Selecteaz'#$C7' t~otul';
       End;
     432 :
       Case Lg Of
@@ -8888,6 +9328,7 @@ Begin
         11 : R := #$BB#$F5#$B7#$CE' '#$B0#$ED#$C4#$A7'(~R)';
         12 : R := '~'#$8E#$A1#$AD#$AE#$A2#$A8#$E2#$EC;
         13 : R := '(~R)'#$AB#$EA#$CF#$CD#$CA;
+        14 : R := '~Actualizeaz'#$C7;
       End;
     433 :
       Case Lg Of
@@ -8904,6 +9345,7 @@ Begin
         11 : R := #$BB#$E8#$C1#$A6'(~D)...';
         12 : R := '~'#$93#$A4#$A0#$AB#$A8#$E2#$EC'...';
         13 : R := '...(~D)'#$BA#$D0#$CD;
+        14 : R := #$B8'te~rge...';
       End;
     434 :
       Case Lg Of
@@ -8920,6 +9362,7 @@ Begin
         11 : R := #$C0#$CC#$B8#$A7' '#$B9#$D9#$B2#$D9#$B1#$E2'(~N)...';
         12 : R := #$8F#$A5#$E0#$A5'~'#$A8#$AC#$A5#$AD#$AE#$A2#$A0#$E2#$EC'...';
         13 : R := '...(~N)'#$C9#$EA#$E5#$D3#$CA' '#$C9#$CF#$A8#$D9#$C7;
+        14 : R := 'Rede~nume'#$AD'te...';
       End;
   End;
   TrGet := R;
@@ -8954,6 +9397,7 @@ Begin
     11 : LangCpOf := 949;
     12 : LangCpOf := 866;
     13 : LangCpOf := 864;
+    14 : LangCpOf := 852;
   Else
     LangCpOf := 850;
   End;
@@ -10489,6 +10933,9 @@ Begin
           OS/2, Windows et DOS), exemples dans C:\CSHARP }
         If FileExists('C:\CSDEV.EXE') Then
           Dummy := NewItem(V, IC_CSDEV, OB_GAME, 'Zero C# Developer', 'C:\CSDEV.EXE');
+        { Python 3 : deuxieme objet du meme PYTHON3.EXE que dans Outils IA }
+        If FileExists('C:\PYTHON3.EXE') Then
+          Dummy := NewItem(V, IC_PYTHON, OB_GAME, 'Python 3', 'C:\PYTHON3.EXE');
       End;
     VK_SETUP :
       Begin
@@ -16818,16 +17265,17 @@ Const
                                                      'General', 'Langue');
   { langue des programmes et du bureau : SET LANGUAGE= de CONFIG.SYS
     (convention de MSDOS-0, Pasdows95...) ; aussi reconnus : ES, DE, SQ,
-    PRT, SWE, DNK, JPN, JA, ZH, CHN, ZHO, KO, KOR, RUS, ARA ; japonais,
-    chinois, coreen, russe et arabe : CODEPAGE=850,932 (1381, 949, 866,
-    864) dans CONFIG.SYS }
-  NLang = 14;
+    PRT, SWE, DNK, JPN, JA, ZH, CHN, ZHO, KO, KOR, RUS, ARA, ROU, RUM ;
+    japonais, chinois, coreen, russe, arabe et roumain : CODEPAGE=850,932
+    (1381, 949, 866, 864, 852) dans CONFIG.SYS }
+  NLang = 15;
   LangCodes : Array[0..NLang - 1] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN',
-                                                  'KR', 'RU', 'AR');
+                                                  'KR', 'RU', 'AR', 'RO');
   LangNames : Array[0..NLang - 1] Of String[24] = ('Francais (FR)', 'English (EN)', 'Deutsch (GR)', 'Espanol (SP)',
                                                    'Italiano (IT)', 'Shqip (ALB)', 'Portugues (PT)', 'Svenska (SE)',
                                                    'Dansk (DK)', 'Nihongo (JP)', 'Zhongwen (CN)',
-                                                   'Hangugeo (KR)', 'Russkiy (RU)', 'Arabiya (AR)');
+                                                   'Hangugeo (KR)', 'Russkiy (RU)', 'Arabiya (AR)',
+                                                   'Romana (RO)');
   ClrName : Array[0..15] Of String[16] = ('Cyan fonce', 'Bleu fonce', 'Vert fonce', 'Rouge fonce', 'Magenta fonce',
                                           'Brun', 'Gris clair', 'Gris fonce', 'Bleu', 'Vert', 'Cyan', 'Rouge', 'Magenta',
                                           'Jaune', 'Blanc', 'Noir');
@@ -17083,6 +17531,7 @@ Begin
   If (S = 'KO') Or (S = 'KOR') Then S := 'KR';
   If S = 'RUS' Then S := 'RU';
   If S = 'ARA' Then S := 'AR';
+  If (S = 'ROU') Or (S = 'RUM') Then S := 'RO';
   R := 0;
   For K := 0 To NLang - 1 Do
     If S = LangCodes[K] Then R := K;
@@ -17160,7 +17609,8 @@ End;
 { nom de la langue N dans la liste de l'onglet Langue : dans son
   ecriture quand la page de codes du bureau la contient (japonais,
   chinois et coreen dans une page asiatique, russe en page 866, arabe en
-  page 864, ordre visuel), sinon en lettres latines }
+  page 864, ordre visuel, roumain en page 852), sinon en lettres
+  latines }
 Function LangLabel(N : LongInt) : String;
 Begin
   LangLabel := LangNames[N];
@@ -17176,6 +17626,7 @@ Begin
     11 * 16 + 11 : LangLabel := #$C7#$D1#$B1#$B9#$BE#$EE' (KR)';
     12 * 16 + 12 : LangLabel := #$90#$E3#$E1#$E1#$AA#$A8#$A9' (RU)';
     13 * 16 + 13 : LangLabel := '(AR) '#$C9#$EA#$C8#$D1#$EC#$E4#$C7;
+    14 * 16 + 14 : LangLabel := 'Rom'#$83'n'#$C7' (RO)';   { page 852 }
   End;
 End;
 
@@ -17203,18 +17654,19 @@ Begin
   Dummy := KSetEnv(Z('LANGUAGE'), LongInt(@NameZ2));
   SetCfgLine('SET LANGUAGE=', 'SET LANGUAGE=' + LangCodes[N]);
   { page a double octet preparee pour le japonais, le chinois, le coreen ;
-    page 866 (russe), 864 (arabe) }
+    page 866 (russe), 864 (arabe), 852 (roumain) }
   Case N Of
     9 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,932');
     10 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,1381');
     11 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,949');
     12 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,866');
     13 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,864');
+    14 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,852');
   Else
     { retour a une langue latine : la page de la langue est retiree }
     If (Pos('932', GetEnvS('CODEPAGE')) > 0) Or (Pos('1381', GetEnvS('CODEPAGE')) > 0) Or
        (Pos('949', GetEnvS('CODEPAGE')) > 0) Or (Pos('866', GetEnvS('CODEPAGE')) > 0) Or
-       (Pos('864', GetEnvS('CODEPAGE')) > 0) Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
+       (Pos('864', GetEnvS('CODEPAGE')) > 0) Or (Pos('852', GetEnvS('CODEPAGE')) > 0) Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
   End;
   { le bureau change de langue aussitot }
   LangApply(N);

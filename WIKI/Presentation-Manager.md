@@ -14,6 +14,7 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Bibliothèque PMVIOP.DLL et fenêtres OS/2](#bibliothèque-pmviopdll-et-fenêtres-os2)
 - [Caractères à double octet (japonais, chinois, coréen) (nouveau)](#caractères-à-double-octet-japonais-chinois-coréen-nouveau)
 - [Pages de codes 866 (cyrillique) et 864 (arabe) (nouveau)](#pages-de-codes-866-cyrillique-et-864-arabe-nouveau)
+- [Page de codes 852 (roumain) (nouveau)](#page-de-codes-852-roumain-nouveau)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -232,3 +233,7 @@ La page 864 contient les <b>formes de présentation</b> de l'arabe (isolée, ini
 
 <img width="640" height="480" alt="OS2-Zero : bureau en russe (page 866)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_RU.png" />
 <img width="640" height="480" alt="OS2-Zero : bureau en arabe (page 864)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_AR.png" />
+
+## Page de codes 852 (roumain) (nouveau)
+
+PMWIN.DLL et PMGPI.DLL dessinent aussi la page de codes **852** (Europe centrale), pour le roumain : `WinSetCp(hmq, 852)` et `GpiSetCp(hps, 852)`. Le tableau `SbFontL` a une troisième page, écrite par [TOOLS/MKSBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSBCS.PY). Un caractère qui a la même place dans les pages 437 et 850 (é, ü, Ç, les cadres et les trames) est pris dans la police du système, par le tableau `Sb852Map`, pour que le texte garde la même allure. Les autres caractères (ă, â au bon endroit, ş, ţ, ł, ő...) viennent de GNU Unifont, mis en gras. Voir [Roumain](Installation#roumain-nouveau) et [Bureau en roumain](Workplace-Shell#bureau-en-roumain-nouveau).

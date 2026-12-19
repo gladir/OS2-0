@@ -10,6 +10,7 @@ Le **Workplace Shell** est le bureau d'OS/2 : des dossiers d'objets, des icônes
 - [Bureau et dossiers : Couper, Copier, Coller, Sélectionner tout, Renommer](#bureau-et-dossiers--couper-copier-coller-sélectionner-tout-renommer)
 - [LaunchPad (LAUNCHPAD.PAS)](#launchpad-launchpadpas)
 - [Bureau en quatorze langues (nouveau)](#bureau-en-quatorze-langues-nouveau)
+- [Bureau en roumain (nouveau)](#bureau-en-roumain-nouveau)
 
 ## Bureau PMSHELL.EXE (Workplace Shell)
 
@@ -59,7 +60,7 @@ L'écran de Presentation Manager n'est plus limité au VGA 640 x 480 x 16 couleu
 	<tr><td>Entrée</td><td>Délai du double clic, boutons de la souris inversés (gaucher : SV_SWAPBUTTON, géré par PMWIN).</td></tr>
 	<tr><td>Logo</td><td>Logo au démarrage du bureau : aucun, 3 ou 5 secondes, jusqu'à un clic.</td></tr>
 	<tr><td>Général</td><td>Couleur du fond du bureau (16 couleurs).</td></tr>
-	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau), russe (RU, nouveau), arabe (AR, nouveau). Le bureau et le LaunchPad changent aussitôt de langue (voir <a href="#bureau-en-quatorze-langues-nouveau">Bureau en quatorze langues</a>). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; pour le russe et l'arabe, <code>850,866</code> ou <code>850,864</code> ; elle revient à <code>850,437</code> pour une langue latine.</td></tr>
+	<tr><td>Langue</td><td>Langue des programmes (<code>SET LANGUAGE=</code> de CONFIG.SYS et environnement du système) : français, anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais (romaji), chinois (CN, nouveau), coréen (KR, nouveau), russe (RU, nouveau), arabe (AR, nouveau), roumain (RO, nouveau). Le bureau et le LaunchPad changent aussitôt de langue (voir <a href="#bureau-en-quatorze-langues-nouveau">Bureau en quatorze langues</a>). Aussi par l'objet Langue de Configuration du système. Pour le japonais, le chinois et le coréen, la ligne <code>CODEPAGE=</code> de CONFIG.SYS devient <code>850,932</code>, <code>850,1381</code> ou <code>850,949</code> (page à double octet préparée, voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>) ; pour le russe, l'arabe et le roumain, <code>850,866</code>, <code>850,864</code> ou <code>850,852</code> ; elle revient à <code>850,437</code> pour une langue latine.</td></tr>
 </table>
 
 Les réglages sont gardés dans OS2.INI (application PMSHELL). Le programme <b>DLL/TESTVIO.PAS</b> vérifie les modes VESA (800 x 600 x 256 et 1024 x 768 x 32 bits : pels de la mémoire linéaire, retour au texte) ; TESTGPI et TESTWIN passent aussi en 1024 x 768 x 32 bits. Une correction d'OS2PC a accompagné ce travail : dans les blocs asm, STOSW, MOVSW, LODSW, SCASW et CMPSW (avec ou sans REP) sont maintenant de vraies instructions sur des mots de 16 bits (préfixe 66h) au lieu de devenir STOSD, MOVSD...
@@ -201,3 +202,13 @@ Le libellé d'une icône est coupé en lignes selon l'écriture : aux espaces po
 Essai (QEMU) : démarrage en français, onglet Langue -> English : le carnet, son titre, le bureau et le pied de page passent aussitôt à l'anglais ; puis arabe, russe, japonais (bureau et menu du LaunchPad) et albanais.
 
 Limites : les autres programmes (Explorateur, applications, jeux) ne sont pas encore traduits ; quelques textes composés à l'exécution restent en français ; dans les menus de l'arabe, le texte reste aligné à gauche ; le portugais, le suédois et le danois ont leurs propres traductions sur le bureau, alors que l'installation les affiche en anglais.
+
+## Bureau en roumain (nouveau)
+
+Le bureau et le LaunchPad parlent aussi **roumain** (`SET LANGUAGE=RO`, quinzième langue de l'onglet Langue, affichée « Română (RO) ») ; le changement est immédiat, comme pour les autres langues. Les 465 textes roumains sont la quatorzième traduction des tables de [TOOLS/MKSHELTX.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSHELTX.PY). Le bureau dessine alors en page de codes **852** (`WinSetCp`) ; le s et le t avec une virgule y sont écrits avec une cédille (ş, ţ), seules formes de cette page.
+
+<img width="640" height="480" alt="OS2-Zero : bureau en roumain" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_RO.png" />
+<img width="640" height="480" alt="OS2-Zero : menu contextuel du bureau en roumain" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_MENU_RO.png" />
+<img width="640" height="480" alt="OS2-Zero : onglet Langue (Limbă) en roumain" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_LANGUE_RO.png" />
+
+Essai (QEMU) : `SET LANGUAGE=RO` dans CONFIG.SYS : bureau, menu contextuel et carnet Sistem - Setări en roumain. Limite : un texte français resté sans traduction (comme « Ecran choisi : ... ») perd ses lettres accentuées absentes de la page 852 (à, è...).

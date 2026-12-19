@@ -18,6 +18,7 @@ Le dossier **Developer Kit** du bureau regroupe les outils de développement qui
 - [SolderRun-BPM : boîte de fichiers, licence MIT](#solderrun-bpm--boîte-de-fichiers-licence-mit)
 - [Zero C# (CSC.PAS) et Zero C# Developer (APPS/CSDEV.PAS)](#zero-c-cscpas-et-zero-c-developer-appscsdevpas)
 - [Éditeur de liens LINK (LINK.PAS)](#éditeur-de-liens-link-linkpas)
+- [Python 3 dans le Developer Kit (nouveau)](#python-3-dans-le-developer-kit-nouveau)
 
 ## Test de charge (APPS/PMETER.PAS)
 
@@ -613,3 +614,7 @@ Essais :
 <img width="640" height="480" alt="OS2-Zero : LINK /?" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/LINK_AIDE.png" />
 
 Essais faits dans OS2-Zero (QEMU) : <code>MASM HELLO</code> puis <code>LINK HELLO;</code> (98 octets, le programme s'exécute dans la machine virtuelle DOS) ; programme MS-DOS de deux modules ; .COM (<code>LINK /TINY</code>) ; programme OS/2 1.x NE (364 octets), OS/2 2.x LX de deux objets (641 octets) et tiré d'une .LIB avec /TRACE, Windows PE (2 048 octets) : chacun affiche son message ; ARITH, CALLSUB, FIBO et MACRO liés par LINK donnent la même sortie qu'avec <code>MASM /EXE</code>. Les objets 32 bits et NE des essais ont été faits par un petit générateur OMF hors du dépôt (MASM.PAS assemble du 8086).
+
+## Python 3 dans le Developer Kit (nouveau)
+
+Le dossier Developer Kit a maintenant aussi un objet **Python 3** (icône bleue et jaune, à la fin du dossier). C'est un second lien vers le même programme `C:\PYTHON3.EXE` que l'objet Python 3 du dossier [Outils IA](Programmes-Outils-IA) : un double clic ouvre l'invite interactive de Python dans une fenêtre OS/2. Il n'apparaît que si PYTHON3.EXE est présent (`PMSHELL.PAS`, dossier `VK_DEVKIT`).

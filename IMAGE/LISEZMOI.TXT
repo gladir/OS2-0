@@ -1401,6 +1401,15 @@ ecrites dans PMSHELL.PAS et LAUNCHPAD.PAS par TOOLS/MKSHELTX.PY ; le
 texte francais reste la clef, la fonction Tr rend sa traduction.
 Les autres programmes ne sont pas encore traduits.
 
+Roumain (nouveau)
+-----------------
+L'installation, le bureau et le LaunchPad parlent aussi roumain
+(SET LANGUAGE=RO, INSTALL /LANG:RO ; aussi ROU, RUM) : page de codes 852
+(Europe centrale), pays 040 Roumanie, CODEPAGE=850,852. PMWIN.DLL et
+PMGPI.DLL ont la police de la page 852 (TOOLS/MKSBCS.PY) ; le s et le t
+avec une virgule y sont ecrits avec une cedille, seules formes de cette
+page. Clavier US English (pas encore de disposition roumaine).
+
 Souris (carnet Souris - Parametres)
 -----------------------------------
 Systeme OS2-Zero, Configuration du systeme, Souris :

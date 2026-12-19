@@ -6550,6 +6550,7 @@ Begin
     358 : Begin DateFmt := 1; Cur := 'EUR'; Th := ' '; Dc := ','; DS := '.'; TS := '.'; CurFmt := 3; TimeFmt := 1; End;
     7  : Begin DateFmt := 1; Cur := 'RUB'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;   { Russie }
     785 : Begin DateFmt := 1; Cur := 'SAR'; DS := '/'; CurFmt := 3; TimeFmt := 1; End;                       { pays arabes }
+    40 : Begin DateFmt := 1; Cur := 'lei'; Th := '.'; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;   { Roumanie }
   End;
   FillB(P, 44, 0);
   PokeL(P, Ctry);
@@ -6570,11 +6571,12 @@ End;
   31 Pays-Bas, 32 Belgique, 33 France, 34 Espagne, 39 Italie, 41 Suisse,
   44 Royaume-Uni, 45 Danemark, 46 Suede, 47 Norvege, 49 Allemagne,
   55 Bresil, 61 Australie, 81 Japon, 82 Coree du Sud, 86 Chine,
-  351 Portugal, 355 Albanie, 358 Finlande, 7 Russie, 785 pays arabes }
+  351 Portugal, 355 Albanie, 358 Finlande, 7 Russie, 785 pays arabes,
+  40 Roumanie }
 Function CtryValid(C : LongInt) : Boolean;
 Begin
   Case C Of
-    1, 2, 3, 7, 31, 32, 33, 34, 39, 41, 44, 45, 46, 47, 49, 55, 61, 81, 82, 86, 351, 355, 358, 785 : CtryValid := True;
+    1, 2, 3, 7, 31, 32, 33, 34, 39, 40, 41, 44, 45, 46, 47, 49, 55, 61, 81, 82, 86, 351, 355, 358, 785 : CtryValid := True;
   Else
     CtryValid := False;
   End;
@@ -6618,7 +6620,7 @@ Begin
     ResolveCountry := 396;            { ERROR_NLS_NO_COUNTRY_FILE / pays inconnu }
     Exit;
   End;
-  If (Cp <> 437) And (Cp <> 850) And (Cp <> 863) And (Cp <> 866) And (Cp <> 864) And Not CpDbcs(Cp) Then
+  If (Cp <> 437) And (Cp <> 850) And (Cp <> 852) And (Cp <> 863) And (Cp <> 866) And (Cp <> 864) And Not CpDbcs(Cp) Then
   Begin
     ResolveCountry := ERROR_INVALID_CODE_PAGE;
     Exit;
@@ -6679,6 +6681,20 @@ Begin
     Else If (C >= $E0) And (C <= $EF) Then UpperChar := C - $50
     Else If (C = $F1) Or (C = $F3) Or (C = $F5) Or (C = $F7) Then UpperChar := C - 1;
   End
+  Else If Cp = 852 Then
+    { Europe centrale (roumain : a breve, s et t cedille...) }
+    Case C Of
+      $81 : UpperChar := $9A; $82 : UpperChar := $90; $83 : UpperChar := $B6; $84 : UpperChar := $8E;
+      $85 : UpperChar := $DE; $86 : UpperChar := $8F; $87 : UpperChar := $80; $88 : UpperChar := $9D;
+      $89 : UpperChar := $D3; $8B : UpperChar := $8A; $8C : UpperChar := $D7; $92 : UpperChar := $91;
+      $93 : UpperChar := $E2; $94 : UpperChar := $99; $96 : UpperChar := $95; $98 : UpperChar := $97;
+      $9C : UpperChar := $9B; $9F : UpperChar := $AC; $A0 : UpperChar := $B5; $A1 : UpperChar := $D6;
+      $A2 : UpperChar := $E0; $A3 : UpperChar := $E9; $A5 : UpperChar := $A4; $A7 : UpperChar := $A6;
+      $A9 : UpperChar := $A8; $AB : UpperChar := $8D; $AD : UpperChar := $B8; $BE : UpperChar := $BD;
+      $C7 : UpperChar := $C6; $D0 : UpperChar := $D1; $D4 : UpperChar := $D2; $D8 : UpperChar := $B7;
+      $E4 : UpperChar := $E3; $E5 : UpperChar := $D5; $E7 : UpperChar := $E6; $EA : UpperChar := $E8;
+      $EC : UpperChar := $ED; $EE : UpperChar := $DD; $FB : UpperChar := $EB; $FD : UpperChar := $FC;
+    End
   Else If Cp = 864 Then
     { arabe : pas de majuscules }
   Else If CpDbcs(Cp) Then
@@ -6850,12 +6866,13 @@ End;
 { Seules les pages preparees sont admises (ERROR_INVALID_CODE_PAGE), et
   les pages a double octet 932, 1381 et 949 (pour le programme
   d'installation en japonais, chinois ou coreen), ainsi que 866
-  (cyrillique) et 864 (arabe), dont PMWIN et PMGPI ont les polices }
+  (cyrillique), 864 (arabe) et 852 (roumain), dont PMWIN et PMGPI ont
+  les polices }
 Function DosSetProcessCp(Cp : LongInt) : LongInt;
 Var K, I : LongInt; Ok : Boolean;
 Begin
   K := CpList;
-  Ok := CpDbcs(Cp) Or (Cp = 866) Or (Cp = 864);
+  Ok := CpDbcs(Cp) Or (Cp = 866) Or (Cp = 864) Or (Cp = 852);
   For I := 0 To K - 1 Do
     If CpTab[I] = Cp Then Ok := True;
   If Not Ok Then

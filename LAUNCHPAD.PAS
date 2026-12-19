@@ -355,7 +355,7 @@ Var
 { ECRIT PAR TOOLS/MKSHELTX.PY : modifier les textes dans cet outil.
   TrIdx : numero du texte francais S (-1 : sans traduction), par le
   hachage H = (H * 31 + octet) And $FFFF, Mod 512 ; TrGet : texte K
-  dans la langue Lg (1 a 13, voir LangTr). }
+  dans la langue Lg (1 a 14, voir LangTr). }
 Function TrIdx(S : String) : LongInt;
 Var H, J : LongInt;
 Begin
@@ -452,6 +452,7 @@ Begin
         11 : R := #$C3#$EB#$BC#$D2;
         12 : R := #$8E#$E2#$AC#$A5#$AD#$A0;
         13 : R := #$C1#$A8#$F7#$E4#$C7;
+        14 : R := 'Anulare';
       End;
     1 :
       Case Lg Of
@@ -468,6 +469,7 @@ Begin
         11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$C1#$BE#$B7#$E1;
         12 : R := #$87#$A0#$A2#$A5#$E0#$E8#$A5#$AD#$A8#$A5' '#$E0#$A0#$A1#$AE#$E2#$EB;
         13 : R := #$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$BA#$A8#$E2#$EA#$C7;
+        14 : R := 'Oprire';
       End;
     2 :
       Case Lg Of
@@ -484,6 +486,7 @@ Begin
         11 : R := #$C3#$A2' '#$B8#$F1#$B7#$CF;
         12 : R := #$91#$AF#$A8#$E1#$AE#$AA' '#$AE#$AA#$AE#$AD;
         13 : R := #$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
+        14 : R := 'List'#$C7' ferestre';
       End;
     3 :
       Case Lg Of
@@ -500,6 +503,7 @@ Begin
         11 : R := #$BB#$F5#$B7#$CE' '#$B0#$ED#$C4#$A7;
         12 : R := #$8E#$A1#$AD#$AE#$A2#$A8#$E2#$EC;
         13 : R := #$AB#$EA#$CF#$CD#$CA;
+        14 : R := 'Actualizeaz'#$C7;
       End;
     4 :
       Case Lg Of
@@ -516,6 +520,7 @@ Begin
         11 : R := 'LaunchPad'#$BF#$A1' '#$C3#$DF#$B0#$A1;
         12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' LaunchPad';
         13 : R := 'LaunchPad '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+        14 : R := 'Adaug'#$C7' '#$8C'n LaunchPad';
       End;
     5 :
       Case Lg Of
@@ -532,6 +537,7 @@ Begin
         11 : R := #$BC#$AD#$B6#$F8#$BF#$A1' '#$C3#$DF#$B0#$A1;
         12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' '#$EF#$E9#$A8#$AA;
         13 : R := #$AD#$D1#$CF#$E4#$C7' '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+        14 : R := 'Adaug'#$C7' '#$8C'n sertar';
       End;
     6 :
       Case Lg Of
@@ -548,6 +554,7 @@ Begin
         11 : R := #$BC#$AD#$B6#$F8#$BF#$A1' '#$C3#$DF#$B0#$A1'...';
         12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' '#$EF#$E9#$A8#$AA'...';
         13 : R := '...'#$AD#$D1#$CF#$E4#$C7' '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+        14 : R := 'Adaug'#$C7' '#$8C'n sertar...';
       End;
     7 :
       Case Lg Of
@@ -568,6 +575,7 @@ Begin
         + ' '#$A8#$AB#$A8' '#$AF#$A0#$AF#$AA#$E3'...';
         13 : R := '...'#$CF#$E4#$CC#$E5' '#$E8#$C3' '#$AD#$E5#$A8#$E6#$D1#$C8' '#$C9#$E1#$A8
         + #$D6#$C7;
+        14 : R := 'Adaug'#$C7' un program sau un dosar...';
       End;
     8 :
       Case Lg Of
@@ -584,6 +592,7 @@ Begin
         11 : R := #$C0#$DB#$BE#$F7' '#$C3#$EB#$BC#$D2;
         12 : R := #$8E#$E2#$AC#$A5#$AD#$A8#$E2#$EC' '#$A7#$A0#$A4#$A0#$AD#$A8#$A5;
         13 : R := #$C9#$E5#$F4#$E5#$E4#$C7' '#$C1#$A8#$F7#$E4#$C7;
+        14 : R := 'Anulare lucrare';
       End;
     9 :
       Case Lg Of
@@ -604,6 +613,7 @@ Begin
         + #$A4#$A8'.';
         13 : R := '.'#$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$F6#$E1' '#$EF#$A8#$F4#$E5' '#$CF#$CC
         + #$E8#$CA' '#$9D;
+        14 : R := 'Nicio lucrare '#$8C'n coad'#$C7'.';
       End;
     10 :
       Case Lg Of
@@ -620,6 +630,7 @@ Begin
         11 : R := 'Enter: '#$C0#$E1#$B1#$DD' '#$C7#$D8#$C1#$A6;
         12 : R := 'Enter: '#$E0#$A0#$A7#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$A0#$E2#$EC;
         13 : R := #$FB#$E1#$E2#$E4#$C7' '#$C1#$A8#$F7#$E4#$C7' :Enter';
+        14 : R := 'Enter: deblocare';
       End;
     11 :
       Case Lg Of
@@ -636,6 +647,7 @@ Begin
         11 : R := 'LaunchPad '#$B4#$DD#$B1#$E2;
         12 : R := #$87#$A0#$AA#$E0#$EB#$E2#$EC' LaunchPad';
         13 : R := 'LaunchPad '#$F8#$9E#$DA#$C7;
+        14 : R := #$D7'nchide LaunchPad';
       End;
     12 :
       Case Lg Of
@@ -660,6 +672,7 @@ Begin
         + #$A0#$AF#$E3#$E1#$AA#$A5')';
         13 : R := '('#$F6#$E4#$A8#$CA#$E4#$C7' '#$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$CF#$E6#$D9
         + ' '#$CF#$E8#$EC#$EA') '#$BF'LaunchPad '#$F8#$9E#$DA#$C7;
+        14 : R := #$D7'nchide'#$EE'i LaunchPad? (revine la urm'#$C7'toarea pornire)';
       End;
     13 :
       Case Lg Of
@@ -677,6 +690,7 @@ Begin
         12 : R := #$94#$A0#$A9#$AB' '#$A4#$AB#$EF' '#$AF#$A5#$E7#$A0#$E2#$A8':';
         13 : R := ':'#$F3#$CA#$D9#$A8#$C8#$D7' '#$CF#$C7#$D1#$E5#$E4#$C7' '#$BA#$E4#$E5#$E4
         + #$C7;
+        14 : R := 'Fi'#$AD'ier de tip'#$C7'rit:';
       End;
     14 :
       Case Lg Of
@@ -693,6 +707,7 @@ Begin
         11 : R := #$C7#$C1#$B8#$B0#$C5#$CD;
         12 : R := #$8F#$E0#$A8#$AD#$E2#$A5#$E0;
         13 : R := #$C9#$EC#$C8#$A8#$D7#$E4#$C7;
+        14 : R := 'Imprimant'#$C7;
       End;
     15 :
       Case Lg Of
@@ -712,6 +727,7 @@ Begin
         + #$A4#$A0#$AD#$A8#$A9;
         13 : R := #$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$C9#$E5#$C6#$A8#$E2' - '#$C9#$EC#$C8#$A8
         + #$D7#$E4#$C7;
+        14 : R := 'Imprimant'#$C7' - lucr'#$C7'ri';
       End;
     16 :
       Case Lg Of
@@ -728,6 +744,7 @@ Begin
         11 : R := #$C6#$C4#$C0#$CF' '#$C0#$CE#$BC#$E2;
         12 : R := #$8F#$A5#$E7#$A0#$E2#$EC' '#$E4#$A0#$A9#$AB#$A0;
         13 : R := #$BA#$E4#$E5' '#$C9#$D9#$A8#$C8#$D7;
+        14 : R := 'Tip'#$C7'rire fi'#$AD'ier';
       End;
     17 :
       Case Lg Of
@@ -744,6 +761,7 @@ Begin
         11 : R := #$C0#$CE#$BC#$E2'...';
         12 : R := #$8F#$A5#$E7#$A0#$E2#$EC'...';
         13 : R := '...'#$C9#$D9#$A8#$C8#$D7;
+        14 : R := 'Tip'#$C7'rire...';
       End;
     18 :
       Case Lg Of
@@ -764,6 +782,7 @@ Begin
         + #$E2#$A2#$A5#$E7#$A0#$A5#$E2'.';
         13 : R := '.'#$A9#$EA#$CC#$CA#$D3#$EA' '#$9D' (PMSHELL) '#$A9#$CA#$E3#$E5#$E4#$C7
         + ' '#$AE#$D7#$D3;
+        14 : R := 'Desktopul (PMSHELL) nu r'#$C7'spunde.';
       End;
     19 :
       Case Lg Of
@@ -780,6 +799,7 @@ Begin
         11 : R := #$B8#$B6#$BD#$BA#$C5#$A9': * '#$B9#$D7' ? ('#$BF#$B9': *.CMD)';
         12 : R := #$8C#$A0#$E1#$AA#$A0': * '#$A8' ? ('#$AF#$E0#$A8#$AC#$A5#$E0': *.CMD)';
         13 : R := '(CMD.* :'#$FB#$A8#$CB#$E5') ? '#$E8' * :'#$DF#$A8#$E6#$E2#$E4#$C7;
+        14 : R := 'Masc'#$C7': * '#$AD'i ? (exemplu: *.CMD)';
       End;
     20 :
       Case Lg Of
@@ -797,6 +817,7 @@ Begin
         12 : R := #$8F#$A0#$E0#$AE#$AB#$EC' ('#$AF#$E3#$E1#$E2#$AE': '#$AD#$A5#$E2'):';
         13 : R := ':('#$F2#$E8#$CF#$C8' :'#$C9#$DA#$D1#$A8#$E1') '#$D1#$E8#$D1#$E5#$E4#$C7
         + ' '#$C9#$E5#$E4#$E3;
+        14 : R := 'Parol'#$C7' (goal'#$C7': niciuna):';
       End;
     21 :
       Case Lg Of
@@ -817,6 +838,7 @@ Begin
         + #$AE#$E5#$E0#$A0#$AD#$A5#$AD'.';
         13 : R := '.'#$FB#$E1#$E2#$E4#$C7' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3' '#$D8#$E1
         + #$CD' '#$EF#$CA;
+        14 : R := 'Parol'#$C7' de blocare salvat'#$C7'.';
       End;
     22 :
       Case Lg Of
@@ -833,6 +855,7 @@ Begin
         11 : R := #$C0#$E1#$B1#$DD' '#$BE#$CF#$C8#$A3'...';
         12 : R := #$8F#$A0#$E0#$AE#$AB#$EC' '#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A8'...';
         13 : R := '...'#$FB#$E1#$E2#$E4#$C7' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3;
+        14 : R := 'Parol'#$C7' de blocare...';
       End;
     23 :
       Case Lg Of
@@ -850,6 +873,7 @@ Begin
         11 : R := #$BE#$CF#$C8#$A3#$B0#$A1' '#$C6#$B2#$B8#$B3#$B4#$CF#$B4#$D9;
         12 : R := #$8D#$A5#$A2#$A5#$E0#$AD#$EB#$A9' '#$AF#$A0#$E0#$AE#$AB#$EC;
         13 : R := #$C9#$C6#$D7#$A8#$CE' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3;
+        14 : R := 'Parol'#$C7' incorect'#$C7;
       End;
     24 :
       Case Lg Of
@@ -866,6 +890,7 @@ Begin
         11 : R := #$BE#$CF#$C8#$A3' '#$C0#$D4#$B7#$C2' '#$C8#$C4' Enter:';
         12 : R := #$8F#$A0#$E0#$AE#$AB#$EC', '#$A7#$A0#$E2#$A5#$AC' Enter:';
         13 : R := ':Enter '#$EF#$CB' '#$D1#$E8#$D1#$E5#$E4#$C7' '#$C9#$E5#$E4#$E3;
+        14 : R := 'Parola, apoi Enter:';
       End;
     25 :
       Case Lg Of
@@ -882,6 +907,7 @@ Begin
         11 : R := #$C0#$CC#$B8#$A7':';
         12 : R := #$88#$AC#$EF':';
         13 : R := ':'#$EF#$D3#$9D#$C7;
+        14 : R := 'Nume:';
       End;
     26 :
       Case Lg Of
@@ -899,6 +925,7 @@ Begin
         12 : R := 'OS/2 - '#$E1#$A8#$E1#$E2#$A5#$AC#$A0' '#$A7#$A0#$A1#$AB#$AE#$AA#$A8#$E0
         + #$AE#$A2#$A0#$AD#$A0;
         13 : R := #$FB#$E1#$E2#$E5' '#$EF#$A8#$D8#$E6#$E4#$C7' - OS/2';
+        14 : R := 'OS/2 - sistem blocat';
       End;
     27 :
       Case Lg Of
@@ -921,6 +948,7 @@ Begin
         + ' '#$AF#$A0#$AF#$AA#$A0' ('#$AF#$AE#$AB#$AD#$EB#$A9' '#$AF#$E3#$E2#$EC'):';
         13 : R := ':('#$FB#$E5#$A8#$E3#$E4#$C7' '#$D1#$A8#$D3#$E5#$E4#$C7') '#$CF#$E4#$CC
         + #$E5' '#$E8#$C3' '#$BA#$E4#$E5' '#$E8#$C3' '#$AD#$E5#$A8#$E6#$D1#$C8;
+        14 : R := 'Program, fi'#$AD'ier sau dosar (cale complet'#$C7'):';
       End;
     28 :
       Case Lg Of
@@ -937,6 +965,7 @@ Begin
         11 : R := #$C3#$A3#$B1#$E2;
         12 : R := #$8F#$AE#$A8#$E1#$AA;
         13 : R := #$AB#$CD#$C8;
+        14 : R := 'Caut'#$C7;
       End;
     29 :
       Case Lg Of
@@ -953,6 +982,7 @@ Begin
         11 : R := #$B0#$B3#$C3#$BC' '#$C3#$A3#$B1#$E2;
         12 : R := #$8F#$AE#$A8#$E1#$AA' '#$AE#$A1#$EA#$A5#$AA#$E2#$AE#$A2;
         13 : R := #$AA#$A8#$E6#$C6#$A8#$E3' '#$F2#$D9' '#$AB#$CD#$C8#$E4#$C7;
+        14 : R := 'Caut'#$C7' obiecte';
       End;
     30 :
       Case Lg Of
@@ -970,6 +1000,7 @@ Begin
         11 : R := #$C0#$CC' '#$B0#$B3#$C3#$BC' '#$C1#$A6#$B0#$C5;
         12 : R := #$93#$A1#$E0#$A0#$E2#$EC' '#$ED#$E2#$AE#$E2' '#$AE#$A1#$EA#$A5#$AA#$E2;
         13 : R := #$F2#$C6#$A8#$E3#$E4#$C7' '#$C7#$D0#$E7' '#$C9#$E4#$C7#$D2#$C7;
+        14 : R := 'Elimin'#$C7' acest obiect';
       End;
     31 :
       Case Lg Of
@@ -986,6 +1017,7 @@ Begin
         11 : R := #$C0#$E1#$B1#$DD;
         12 : R := #$81#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A0;
         13 : R := #$FB#$E1#$E2#$E4#$C7;
+        14 : R := 'Blocare';
       End;
     32 :
       Case Lg Of
@@ -1004,6 +1036,7 @@ Begin
         12 : R := #$81#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A0' '#$A1#$A5#$A7' '#$AF#$A0#$E0#$AE
         + #$AB#$EF'.';
         13 : R := '.'#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3' '#$F2#$E8#$CF#$C8' '#$FB#$E1#$E2;
+        14 : R := 'Blocare f'#$C7'r'#$C7' parol'#$C7'.';
       End;
   End;
   TrGet := R;
@@ -1021,8 +1054,8 @@ End;
 
 { langue (variable LANGUAGE de l'environnement du systeme) }
 Function LangOfEnv : LongInt;
-Const Codes : Array[0..13] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU',
-                                           'AR');
+Const Codes : Array[0..14] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU',
+                                           'AR', 'RO');
 Var B : Array[0..15] Of Byte; S : String; N, K : LongInt;
 Begin
   LangOfEnv := 0;
@@ -1042,16 +1075,17 @@ Begin
   If (S = 'KO') Or (S = 'KOR') Then S := 'KR';
   If S = 'RUS' Then S := 'RU';
   If S = 'ARA' Then S := 'AR';
-  For K := 0 To 13 Do
+  If (S = 'ROU') Or (S = 'RUM') Then S := 'RO';
+  For K := 0 To 14 Do
     If Codes[K] = S Then LangOfEnv := K;
 End;
 
 { langue N : page de codes de la file de messages (932 japonais, 1381
-  chinois, 949 coreen, 866 russe, 864 arabe, sinon 850) }
+  chinois, 949 coreen, 866 russe, 864 arabe, 852 roumain, sinon 850) }
 Procedure LangApply(N : LongInt);
 Var Cp : LongInt;
 Begin
-  If (N < 0) Or (N > 13) Then N := 0;
+  If (N < 0) Or (N > 14) Then N := 0;
   LangTr := N;
   Case N Of
     9 : Cp := 932;
@@ -1059,6 +1093,7 @@ Begin
     11 : Cp := 949;
     12 : Cp := 866;
     13 : Cp := 864;
+    14 : Cp := 852;
   Else
     Cp := 850;
   End;

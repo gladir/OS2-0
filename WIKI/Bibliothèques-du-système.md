@@ -32,6 +32,8 @@ Le programme <b>DLL/TESTDOS.PAS</b> vérifie un échantillon de ces fonctions so
 
 <b>Nouveau (russe et arabe).</b> Deux pays de plus pour <code>DosQueryCtryInfo</code> et <code>COUNTRY=</code> : 007 (Russie, rouble) et 785 (pays arabes, riyal). <code>DosSetProcessCp</code> accepte les pages 866 (cyrillique) et 864 (arabe) ; <code>DosMapCase</code> met en majuscules les lettres cyrilliques de la page 866 (l'arabe n'a pas de casse) et laisse maintenant intacts les octets du haut des pages à double octet. Voir [Russe et arabe](Installation#russe-et-arabe-nouveau).
 
+<b>Nouveau (roumain).</b> Pays 040 (Roumanie, lei) pour <code>DosQueryCtryInfo</code> et <code>COUNTRY=</code> ; <code>DosSetProcessCp</code> accepte la page 852 et <code>DosMapCase</code> met en majuscules ses lettres (ă -> Ă, ş -> Ş, ţ -> Ţ...). Voir [Roumain](Installation#roumain-nouveau).
+
 ## Bibliothèque FKA.DLL
 
 
