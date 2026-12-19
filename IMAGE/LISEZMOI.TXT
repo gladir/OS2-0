@@ -1343,6 +1343,9 @@ minuterie, jusqu'a 30 s. Le pilote AHCI a la meme garde.)
 choisi. Canada en francais : clavier Canadien francais (058, CF) ;
 Canada dans une autre langue : US English. Le clavier peut toujours
 etre change ensuite ; il n'est remplace que si le pays change.)
+(Nouveau : la liste des pays de la Configuration du systeme montre un
+petit drapeau devant chaque pays, liste dessinee par INSTALL avec
+LS_OWNERDRAW et WM_DRAWITEM.)
 
 Langue (variable LANGUAGE de CONFIG.SYS)
 ----------------------------------------

@@ -9,6 +9,7 @@ OS2-Zero se livre en deux images de CD-ROM amorçables, construites par `KERNEL/
 - [Roumain (nouveau)](#roumain-nouveau)
 - [Portugais, suédois et danois (corrigé)](#portugais-suédois-et-danois-corrigé)
 - [Canada : clavier canadien français (nouveau)](#canada--clavier-canadien-français-nouveau)
+- [Drapeaux dans la liste des pays (nouveau)](#drapeaux-dans-la-liste-des-pays-nouveau)
 
 ## Essayer OS2-0
 
@@ -165,3 +166,12 @@ Le clavier reste un choix à part : on peut le changer ensuite (icône Clavier),
 <img width="640" height="480" alt="OS2-Zero : installation, pays Canada et clavier Canadien français" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_CLAVIER_CF.png" />
 
 Essai (QEMU, disque vierge de 200 Mo) : Configuration du système en français, pays Canada choisi dans la liste -> clavier « Canadien français (058) » ; puis clavier US English choisi à la main -> « US English (103) » reste affiché avec le pays Canada. Pas encore essayé : une installation complète avec ce clavier.
+
+## Drapeaux dans la liste des pays (nouveau)
+
+Dans la page **Configuration du système**, la liste qu'ouvre l'icône **Pays** montre maintenant un petit drapeau (16 x 11 points) devant le nom de chacun des 19 pays, comme la liste du carnet [Pays - Paramètres](Workplace-Shell) du bureau. Les drapeaux sont dessinés en GPI par `INSTALL.PAS` (tableau `FlagPix`, mêmes dessins que PMSHELL, plus ceux de la Chine, de la Corée, de la Russie, des pays arabes et de la Roumanie) dans une liste **dessinée par son propriétaire** : la liste est créée avec `LS_OWNERDRAW`, PMWIN envoie `WM_DRAWITEM` pour chaque ligne, INSTALL y dessine le drapeau puis avance `rclItem.xLeft` et laisse PMWIN écrire le nom (voir [Listes dessinées par leur propriétaire](Presentation-Manager#listes-dessinées-par-leur-propriétaire-ls_ownerdraw-cbs_ownerdraw-nouveau)). Les autres listes (langue, clavier...) restent en texte seul.
+
+<img width="640" height="480" alt="OS2-Zero : installation, liste des pays avec leurs drapeaux" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_DRAPEAUX.png" />
+<img width="640" height="480" alt="OS2-Zero : installation, fin de la liste des pays (Chine, Corée, Russie, pays arabes, Roumanie)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/INSTALL_DRAPEAUX2.png" />
+
+Essai (QEMU, disque vierge de 200 Mo) : Configuration du système -> Pays : drapeaux de France à Portugal, puis Fin : Suisse à Romania ; Entrée sur Romania choisit ce pays ; la liste Langue reste sans drapeau.
