@@ -8553,12 +8553,15 @@ Const
                                                      'General', 'Langue');
   { langue des programmes : SET LANGUAGE= de CONFIG.SYS (convention de
     MSDOS-0, Pasdows95...) ; aussi reconnus : ES, DE, SQ, PRT, SWE, DNK,
-    JPN }
-  NLang = 10;
-  LangCodes : Array[0..NLang - 1] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP');
+    JPN, JA, ZH, CHN, ZHO, KO, KOR ; japonais, chinois et coreen :
+    CODEPAGE=850,932 (1381, 949) dans CONFIG.SYS }
+  NLang = 12;
+  LangCodes : Array[0..NLang - 1] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN',
+                                                  'KR');
   LangNames : Array[0..NLang - 1] Of String[24] = ('Francais (FR)', 'English (EN)', 'Deutsch (GR)', 'Espanol (SP)',
                                                    'Italiano (IT)', 'Shqip (ALB)', 'Portugues (PT)', 'Svenska (SE)',
-                                                   'Dansk (DK)', 'Nihongo, romaji (JP)');
+                                                   'Dansk (DK)', 'Nihongo, romaji (JP)', 'Zhongwen (CN)',
+                                                   'Hangugeo (KR)');
   ClrName : Array[0..15] Of String[16] = ('Cyan fonce', 'Bleu fonce', 'Vert fonce', 'Rouge fonce', 'Magenta fonce',
                                           'Brun', 'Gris clair', 'Gris fonce', 'Bleu', 'Vert', 'Cyan', 'Rouge', 'Magenta',
                                           'Jaune', 'Blanc', 'Noir');
@@ -8808,7 +8811,9 @@ Begin
   If S = 'PRT' Then S := 'PT';
   If S = 'SWE' Then S := 'SE';
   If S = 'DNK' Then S := 'DK';
-  If S = 'JPN' Then S := 'JP';
+  If (S = 'JPN') Or (S = 'JA') Then S := 'JP';
+  If (S = 'ZH') Or (S = 'CHN') Or (S = 'ZHO') Then S := 'CN';
+  If (S = 'KO') Or (S = 'KOR') Then S := 'KR';
   R := 0;
   For K := 0 To NLang - 1 Do
     If S = LangCodes[K] Then R := K;
@@ -8888,6 +8893,16 @@ Begin
   PutZ(LongInt(@NameZ2), LangCodes[N]);
   Dummy := KSetEnv(Z('LANGUAGE'), LongInt(@NameZ2));
   SetCfgLine('SET LANGUAGE=', 'SET LANGUAGE=' + LangCodes[N]);
+  { page a double octet preparee pour le japonais, le chinois, le coreen }
+  Case N Of
+    9 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,932');
+    10 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,1381');
+    11 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,949');
+  Else
+    { retour a une langue latine : la page a double octet est retiree }
+    If (Pos('932', GetEnvS('CODEPAGE')) > 0) Or (Pos('1381', GetEnvS('CODEPAGE')) > 0) Or
+       (Pos('949', GetEnvS('CODEPAGE')) > 0) Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
+  End;
 End;
 
 { ==================================================================== }

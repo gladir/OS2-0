@@ -1,0 +1,339 @@
+# MKCJKTX.PY - textes japonais, chinois et coreens du programme
+# d'installation d'OS2-Zero (INSTALL.PAS).
+#
+#   python3 TOOLS/MKCJKTX.PY
+#
+# L'assistant d'installation ecrit ses textes en six langues dans
+# INSTALL.PAS : L('francais', 'anglais', 'allemand', 'espagnol',
+# 'italien', 'albanais'). Pour le japonais (SET LANGUAGE=JP, page de codes
+# 932, Shift-JIS), le chinois simplifie (CN, page 1381, GB 2312) et le
+# coreen (KR, page 949, KS X 1001), L cherche le texte anglais dans la
+# fonction CjkText, ecrite par cet outil entre les lignes
+#   { --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }
+#   { --- fin des textes CJK --- }
+# de INSTALL.PAS. Les textes sont donnes ici en UTF-8 et ecrits dans le
+# source Pascal en octets de leur page de codes (#$xx) : le source reste en
+# ASCII et la construction n'a pas besoin de Python. Un % dans le texte
+# anglais remplace une partie variable (nom de systeme de fichiers,
+# langue), reprise a la place du % de la traduction.
+#
+# L'outil verifie que chaque texte anglais de INSTALL.PAS a sa traduction
+# (sinon l'assistant l'affiche en anglais) et qu'une chaine ne depasse pas
+# 255 octets.
+import os, re, sys
+
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'INSTALL.PAS')
+
+# anglais, japonais, chinois, coreen
+T = [
+ ('Country', '国', '国家', '국가'),
+ ('Keyboard', 'キーボード', '键盘', '키보드'),
+ ('Language', '言語', '语言', '언어'),
+ ('Mouse', 'マウス', '鼠标', '마우스'),
+ ('Serial Device Support', 'シリアル装置サポート', '串行设备支持', '직렬 장치 지원'),
+ ('Primary Display', '1次ディスプレイ', '主显示器', '기본 디스플레이'),
+ ('Secondary Display', '2次ディスプレイ', '辅助显示器', '보조 디스플레이'),
+ ('Advanced Power Management', '拡張電源管理 (APM)', '高级电源管理 (APM)', '고급 전원 관리 (APM)'),
+ ('PCMCIA Support', 'PCMCIA サポート', 'PCMCIA 支持', 'PCMCIA 지원'),
+ ('CD-ROM Device Support', 'CD-ROM 装置サポート', 'CD-ROM 设备支持', 'CD-ROM 장치 지원'),
+ ('Printer', 'プリンター', '打印机', '프린터'),
+ ('Multimedia Device Support', 'マルチメディア装置サポート', '多媒体设备支持', '멀티미디어 장치 지원'),
+ ('SCSI Adapter Support', 'SCSI アダプター・サポート', 'SCSI 适配器支持', 'SCSI 어댑터 지원'),
+ ('No Support Installed', 'サポートなし', '未安装支持', '지원 설치 안 됨'),
+ ('PS/2 (tm) Style Pointing Device', 'PS/2 (tm) 型マウス', 'PS/2 (tm) 型指点设备', 'PS/2 (tm) 형 포인팅 장치'),
+ ('No Mouse', 'マウスなし', '无鼠标', '마우스 없음'),
+ ('colors', '色', '色', '색'),
+ ('None', 'なし', '无', '없음'),
+ ('Support Installed', 'サポートあり', '已安装支持', '지원 설치됨'),
+ ('Other', 'その他', '其他', '기타'),
+ ('No printers attached', 'プリンターなし', '未连接打印机', '연결된 프린터 없음'),
+ ('Automatic detection', '自動検出', '自动检测', '자동 감지'),
+ ('OS/2-0 Installation', 'OS/2-0 インストール', 'OS/2-0 安装', 'OS/2-0 설치'),
+ ('Back', '戻る', '上一步', '뒤로'),
+ ('Help', 'ヘルプ', '帮助', '도움말'),
+ ('Extended', '拡張', '扩展', '확장'),
+ ('Free space', '空き領域', '可用空间', '빈 공간'),
+ ('startable', '起動可能', '可启动', '시동 가능'),
+ ('Cancel', '取消', '取消', '취소'),
+ ('Welcome', 'ようこそ', '欢迎', '환영합니다'),
+ ('System Configuration', 'システム構成', '系统配置', '시스템 구성'),
+ ('Hard Disk Partitioning', 'ハードディスクの区画分け', '硬盘分区', '하드 디스크 분할'),
+ ('Formatting', 'フォーマット', '格式化', '포맷'),
+ ('Select Components', 'コンポーネントの選択', '选择组件', '구성 요소 선택'),
+ ('Transferring Files', 'ファイルの転送', '传送文件', '파일 전송'),
+ ('Installation Complete', 'インストール完了', '安装完成', '설치 완료'),
+ ('Easy Installation', '簡易インストール', '简易安装', '간편 설치'),
+ ('Advanced Installation', '拡張インストール', '高级安装', '고급 설치'),
+ ('Exit', '終了', '退出', '종료'),
+ ('Create', '作成', '创建', '만들기'),
+ ('Delete', '削除', '删除', '삭제'),
+ ('Install on this partition', 'この区画にインストール', '安装到此分区', '이 파티션에 설치'),
+ ('Next disk', '次のディスク', '下一个磁盘', '다음 디스크'),
+ ('HPFS - High Performance File System (recommended)', 'HPFS - 高性能ファイル・システム (推奨)',
+  'HPFS - 高性能文件系统 (推荐)', 'HPFS - 고성능 파일 시스템 (권장)'),
+ ('NTFS - shared with Windows and Linux (NTFS.IFS)', 'NTFS - Windows や Linux と共用 (NTFS.IFS)',
+  'NTFS - 与 Windows 和 Linux 共享 (NTFS.IFS)', 'NTFS - Windows, Linux 와 공유 (NTFS.IFS)'),
+ ('FAT32 - readable everywhere: DOS, Windows, Linux (FAT32.IFS)', 'FAT32 - DOS, Windows, Linux で読める (FAT32.IFS)',
+  'FAT32 - DOS, Windows, Linux 均可读取 (FAT32.IFS)', 'FAT32 - DOS, Windows, Linux 에서 읽기 가능 (FAT32.IFS)'),
+ ('Do not format: keep the existing files (HPFS, NTFS, FAT32)', 'フォーマットしない: 既存のファイルを残す (HPFS, NTFS, FAT32)',
+  '不格式化: 保留现有文件 (HPFS, NTFS, FAT32)', '포맷하지 않음: 기존 파일 유지 (HPFS, NTFS, FAT32)'),
+ ('Format', 'フォーマット', '格式化', '포맷'),
+ ('Base system and Presentation Manager', '基本システムと Presentation Manager', '基本系统和 Presentation Manager',
+  '기본 시스템과 Presentation Manager'),
+ ('Desktop (Workplace Shell) and LaunchPad', 'デスクトップ (Workplace Shell) と LaunchPad',
+  '桌面 (Workplace Shell) 和 LaunchPad', '바탕 화면 (Workplace Shell) 과 LaunchPad'),
+ ('Utilities (ATTRIB, XCOPY, EDLIN...)', 'ユーティリティー (ATTRIB, XCOPY, EDLIN...)', '实用程序 (ATTRIB, XCOPY, EDLIN...)',
+  '유틸리티 (ATTRIB, XCOPY, EDLIN...)'),
+ ('Library test programs (TEST*.EXE)', 'ライブラリーのテスト・プログラム (TEST*.EXE)', '库测试程序 (TEST*.EXE)',
+  '라이브러리 시험 프로그램 (TEST*.EXE)'),
+ ('Virtual disk in memory (4 MB)', 'メモリー上の仮想ディスク (4 MB)', '内存虚拟磁盘 (4 MB)', '메모리 가상 디스크 (4 MB)'),
+ ('Games and leisure (Klondike, Chess, Astromancie, Onirologie...)', 'ゲームとレジャー (Klondike, Chess, Astromancie...)',
+  '游戏和休闲 (Klondike, Chess, Astromancie...)', '게임과 여가 (Klondike, Chess, Astromancie...)'),
+ ('Multimedia (Digital Audio, MP3 Player, Notator, sound cards)', 'マルチメディア (Digital Audio, MP3, Notator, サウンド・カード)',
+  '多媒体 (Digital Audio, MP3, Notator, 声卡)', '멀티미디어 (Digital Audio, MP3, Notator, 사운드 카드)'),
+ ('TCP/IP networking (PRO/1000, PCnet ; Outlink, SMB network drives, PING)',
+  'TCP/IP ネットワーク (PRO/1000, PCnet ; Outlink, SMB, PING)', 'TCP/IP 网络 (PRO/1000, PCnet ; Outlink, SMB, PING)',
+  'TCP/IP 네트워크 (PRO/1000, PCnet ; Outlink, SMB, PING)'),
+ ('Install', 'インストール', '安装', '설치'),
+ ('Restart', '再始動', '重新启动', '다시 시작'),
+ ('Welcome to OS/2-0', 'OS/2-0 へようこそ', '欢迎使用 OS/2-0', 'OS/2-0 에 오신 것을 환영합니다'),
+ ('This program installs OS/2-0 on a hard disk of your computer. OS/2-0 will then start from the hard disk, without the CD-ROM.',
+  'このプログラムは OS/2-0 をコンピューターのハードディスクにインストールします。その後 OS/2-0 は CD-ROM なしでハードディスクから起動します。',
+  '本程序将 OS/2-0 安装到计算机的硬盘上。之后 OS/2-0 将从硬盘启动，不再需要 CD-ROM。',
+  '이 프로그램은 OS/2-0 을 컴퓨터의 하드 디스크에 설치합니다. 그 후 OS/2-0 은 CD-ROM 없이 하드 디스크에서 시동됩니다.'),
+ ('Easy Installation: OS/2-0 uses the first hard disk (existing HPFS partition or all the free space) and the default choices. Advanced Installation: you partition the disk and choose the formatting and the components.',
+  '簡易インストール: 最初のハードディスク (既存の HPFS 区画か空き領域全体) と省略時の選択を使います。拡張インストール: 区画分け、フォーマット、コンポーネントを自分で選びます。',
+  '简易安装: 使用第一个硬盘 (现有 HPFS 分区或全部可用空间) 和默认选项。高级安装: 由您分区并选择格式化方式和组件。',
+  '간편 설치: 첫 번째 하드 디스크 (기존 HPFS 파티션 또는 모든 빈 공간) 와 기본 선택을 사용합니다. 고급 설치: 디스크를 직접 분할하고 포맷과 구성 요소를 선택합니다.'),
+ ('No IDE or SATA hard disk was found.', 'IDE または SATA のハードディスクが見つかりません。', '未找到 IDE 或 SATA 硬盘。',
+  'IDE 또는 SATA 하드 디스크를 찾을 수 없습니다.'),
+ ('If the following hardware and country choices are correct, select OK. To change a choice, select the icon next to it.',
+  '以下のハードウェアと国の選択が正しければ OK を選択してください。変更するには、その横のアイコンを選択します。',
+  '如果以下硬件和国家选项正确，请选择 OK。要更改选项，请选择旁边的图标。',
+  '아래의 하드웨어와 국가 선택이 맞으면 OK 를 선택하십시오. 바꾸려면 옆의 아이콘을 선택하십시오.'),
+ ('Locale', '地域', '区域', '지역'),
+ ('System', 'システム', '系统', '시스템'),
+ ('Currently Installed Peripherals', '現在の周辺装置', '当前安装的外围设备', '현재 설치된 주변 장치'),
+ ('Select the partition where OS/2-0 is to be installed. To create an HPFS partition, select a free space, enter its size in MB and select Create.',
+  'OS/2-0 をインストールする区画を選択してください。HPFS 区画を作るには、空き領域を選び、サイズ (MB) を入力して「作成」を選択します。',
+  '请选择要安装 OS/2-0 的分区。要创建 HPFS 分区，请选择可用空间，输入大小 (MB) 并选择“创建”。',
+  'OS/2-0 을 설치할 파티션을 선택하십시오. HPFS 파티션을 만들려면 빈 공간을 고르고 크기 (MB) 를 입력한 뒤 만들기를 선택하십시오.'),
+ ('No IDE or SATA hard disk.', 'IDE/SATA ハードディスクなし。', '没有 IDE 或 SATA 硬盘。', 'IDE/SATA 하드 디스크 없음.'),
+ ('Disk ', 'ディスク ', '磁盘 ', '디스크 '),
+ ('Partition / type / drive / size', '区画 / 種類 / ドライブ / サイズ', '分区 / 类型 / 驱动器 / 大小', '파티션 / 종류 / 드라이브 / 크기'),
+ ('Size (MB):', 'サイズ (MB):', '大小 (MB):', '크기 (MB):'),
+ ('Selected partition: ', '選択された区画: ', '所选分区: ', '선택한 파티션: '),
+ ('disk ', 'ディスク ', '磁盘 ', '디스크 '),
+ ('File system:', 'ファイル・システム:', '文件系统:', '파일 시스템:'),
+ ('Volume label:', 'ボリューム・ラベル:', '卷标:', '볼륨 레이블:'),
+ ('Warning: formatting erases all the data on the partition.', '警告: フォーマットすると区画のデータはすべて消去されます。',
+  '警告: 格式化将清除分区上的所有数据。', '경고: 포맷하면 파티션의 모든 데이터가 지워집니다.'),
+ ('Select the OS/2-0 components to install on drive ', 'インストールする OS/2-0 コンポーネントを選択 - ドライブ ',
+  '选择要安装的 OS/2-0 组件 - 驱动器 ', '설치할 OS/2-0 구성 요소 선택 - 드라이브 '),
+ ('Space needed: ', '必要な容量: ', '所需空间: ', '필요한 공간: '),
+ ('Space available: ', '空き容量: ', '可用空间: ', '사용 가능한 공간: '),
+ ('Transferring files to your hard disk.', 'ハードディスクにファイルを転送しています。', '正在将文件传送到硬盘。',
+  '하드 디스크로 파일을 전송하고 있습니다.'),
+ ('Please wait...', 'お待ちください...', '请稍候...', '잠시 기다리십시오...'),
+ ('Current File:', '現在のファイル:', '当前文件:', '현재 파일:'),
+ ('The installation failed.', 'インストールに失敗しました。', '安装失败。', '설치에 실패했습니다.'),
+ ('The installation of OS/2-0 is complete.', 'OS/2-0 のインストールが完了しました。', 'OS/2-0 安装完成。',
+  'OS/2-0 설치가 끝났습니다.'),
+ (' files copied (', ' 個のファイルをコピー (', ' 个文件已复制 (', ' 개 파일 복사됨 ('),
+ ('The hard disk now starts OS/2-0: the % partition will be drive C:.',
+  'これでハードディスクから OS/2-0 が起動します。% 区画がドライブ C: になります。',
+  '现在硬盘将启动 OS/2-0: % 分区将成为驱动器 C:。',
+  '이제 하드 디스크에서 OS/2-0 이 시동됩니다. % 파티션이 드라이브 C: 가 됩니다.'),
+ ('Remove the CD-ROM from the drive, then select Restart. The language (%) and the other settings can be changed later in System Setup.',
+  'CD-ROM を取り出してから「再始動」を選択してください。言語 (%) などの設定は後でシステム設定で変更できます。',
+  '请取出 CD-ROM，然后选择“重新启动”。语言 (%) 和其他设置以后可在系统设置中更改。',
+  'CD-ROM 을 꺼낸 뒤 다시 시작을 선택하십시오. 언어 (%) 와 다른 설정은 나중에 시스템 설정에서 바꿀 수 있습니다.'),
+ ('The partition table is full.', '区画テーブルがいっぱいです。', '分区表已满。', '파티션 표가 꽉 찼습니다.'),
+ ('A partition needs at least 16 MB.', '区画には 16 MB 以上必要です。', '分区至少需要 16 MB。', '파티션은 16 MB 이상이어야 합니다.'),
+ ('Disk write error.', 'ディスク書き込みエラー。', '磁盘写入错误。', '디스크 쓰기 오류.'),
+ ('Select a free space first.', '先に空き領域を選択してください。', '请先选择可用空间。', '먼저 빈 공간을 선택하십시오.'),
+ ('Delete partition ', '区画を削除: ', '删除分区 ', '파티션 삭제: '),
+ ('All its data will be lost.', 'データはすべて失われます。', '其中所有数据都将丢失。', '모든 데이터가 없어집니다.'),
+ ('The start of the disk must be free (2 MB) for the OS/2-0 boot area: delete and create the partitions again.',
+  'OS/2-0 のブート領域のためディスクの先頭 (2 MB) を空ける必要があります。区画を削除して作り直してください。',
+  '磁盘开头 (2 MB) 必须留给 OS/2-0 引导区: 请删除并重新创建分区。',
+  'OS/2-0 부트 영역을 위해 디스크 앞부분 (2 MB) 이 비어 있어야 합니다. 파티션을 지우고 다시 만드십시오.'),
+ ('Select an HPFS (07h) partition, or create one in a free space.', 'HPFS (07h) 区画を選択するか、空き領域に作成してください。',
+  '请选择 HPFS (07h) 分区，或在可用空间中创建一个。', 'HPFS (07h) 파티션을 선택하거나 빈 공간에 만드십시오.'),
+ ('Formatting failed (error ', 'フォーマットに失敗しました (エラー ', '格式化失败 (错误 ', '포맷 실패 (오류 '),
+ ('No free space on the first hard disk: use the Advanced Installation.', '最初のハードディスクに空き領域がありません。拡張インストールを使ってください。',
+  '第一个硬盘没有可用空间: 请使用高级安装。', '첫 번째 하드 디스크에 빈 공간이 없습니다. 고급 설치를 사용하십시오.'),
+ (' not found on the CD-ROM.', ' が CD-ROM にありません。', ' 在 CD-ROM 上找不到。', ' 이(가) CD-ROM 에 없습니다.'),
+ ('The boot area (start of the disk) is too small.', 'ブート領域 (ディスクの先頭) が小さすぎます。', '引导区 (磁盘开头) 太小。',
+  '부트 영역 (디스크 앞부분) 이 너무 작습니다.'),
+ (' cannot be read.', ' を読み取れません。', ' 无法读取。', ' 을(를) 읽을 수 없습니다.'),
+ ('Cannot copy ', 'コピーできません: ', '无法复制 ', '복사할 수 없음: '),
+ ('The disk is full or cannot be written: ', 'ディスクがいっぱいか書き込めません: ', '磁盘已满或无法写入: ',
+  '디스크가 꽉 찼거나 쓸 수 없습니다: '),
+ ('Cannot write CONFIG.SYS.', 'CONFIG.SYS を書き込めません。', '无法写入 CONFIG.SYS。', 'CONFIG.SYS 를 쓸 수 없습니다.'),
+ ('Disk boot area', 'ディスクのブート領域', '磁盘引导区', '디스크 부트 영역'),
+ ('Select the icon or the title of a choice to see its values; the fields with arrows change with the arrows. The language becomes SET LANGUAGE= in CONFIG.SYS.',
+  'アイコンか見出しを選ぶと値が表示されます。矢印のある欄は矢印で変わります。言語は CONFIG.SYS の SET LANGUAGE= になります。',
+  '选择图标或标题可查看其值; 带箭头的栏用箭头更改。语言将写入 CONFIG.SYS 的 SET LANGUAGE=。',
+  '아이콘이나 제목을 고르면 값이 보입니다. 화살표가 있는 칸은 화살표로 바꿉니다. 언어는 CONFIG.SYS 의 SET LANGUAGE= 가 됩니다.'),
+ ('OS/2-0 is installed on an HPFS (07h) primary partition. The first 4 MB of the disk stay free for the boot area (OS2LDR, OS2KRNL, HPFS.IFS).',
+  'OS/2-0 は HPFS (07h) 基本区画にインストールされます。ディスクの先頭 4 MB はブート領域 (OS2LDR, OS2KRNL, HPFS.IFS) 用に空けておきます。',
+  'OS/2-0 安装在 HPFS (07h) 主分区上。磁盘开头 4 MB 留作引导区 (OS2LDR, OS2KRNL, HPFS.IFS)。',
+  'OS/2-0 은 HPFS (07h) 기본 파티션에 설치됩니다. 디스크 앞 4 MB 는 부트 영역 (OS2LDR, OS2KRNL, HPFS.IFS) 으로 비워 둡니다.'),
+ ('HPFS, the OS/2 file system, is the default. NTFS makes it easier to share files with Windows and Linux; OS/2-0 starts from either. Do not format: reinstall and keep the files.',
+  '省略時は OS/2 のファイル・システム HPFS です。NTFS は Windows や Linux とファイルを共用しやすくなります。どちらからでも起動できます。フォーマットしない: ファイルを残して再インストール。',
+  '默认使用 OS/2 文件系统 HPFS。NTFS 便于与 Windows 和 Linux 共享文件; 两者都可启动 OS/2-0。不格式化: 重新安装并保留文件。',
+  '기본은 OS/2 파일 시스템인 HPFS 입니다. NTFS 는 Windows, Linux 와 파일을 나누기 쉽습니다. 둘 다 시동됩니다. 포맷하지 않음: 파일을 두고 다시 설치.'),
+ ('Use the mouse, or Tab and Enter.', 'マウス、または Tab と Enter を使ってください。', '请使用鼠标，或 Tab 和 Enter 键。',
+  '마우스나 Tab 과 Enter 를 사용하십시오.'),
+ ('Exit the installation and restart the computer?', 'インストールを終了してコンピューターを再始動しますか?',
+  '退出安装并重新启动计算机吗?', '설치를 끝내고 컴퓨터를 다시 시작하시겠습니까?'),
+ ('Format the partition? All its data will be lost.', '区画をフォーマットしますか? データはすべて失われます。',
+  '格式化此分区吗? 其中所有数据都将丢失。', '파티션을 포맷하시겠습니까? 모든 데이터가 없어집니다.'),
+ ('Formatting, please wait...', 'フォーマット中です。お待ちください...', '正在格式化，请稍候...', '포맷 중입니다. 잠시 기다리십시오...'),
+]
+
+CODECS = ('cp932', 'gb2312', 'euc_kr')
+
+def lit(b):
+    """octets -> expression Pascal : 'texte'#$82#$A0..., coupee en lignes"""
+    parts = []
+    cur = ''
+    inq = False
+    for x in b:
+        if 32 <= x < 127 and x != 39:
+            if not inq:
+                cur += "'"
+                inq = True
+            cur += chr(x)
+        else:
+            if inq:
+                cur += "'"
+                inq = False
+            if x == 39:
+                cur += '#39'
+            else:
+                cur += '#$%02X' % x
+        if len(cur) > 70 and not inq:
+            parts.append(cur)
+            cur = ''
+    if inq:
+        cur += "'"
+    if cur:
+        parts.append(cur)
+    if not parts:
+        return "''"
+    return ('\n      + ').join(parts)
+
+def pas(s):
+    return "'" + s.replace("'", "''") + "'"
+
+out = []
+out.append('{ --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }')
+out.append('{ texte japonais (Lg 9, page 932), chinois (10, page 1381) ou coreen')
+out.append('  (11, page 949) du texte anglais E ; faux s\'il n\'y en a pas. Un % de')
+out.append('  E est une partie variable, recopiee a la place du % de la traduction.')
+out.append('  ECRIT PAR TOOLS/MKCJKTX.PY : modifier les textes dans cet outil. }')
+out.append('Function CjkPick(Lg : LongInt; Var R : String; A, B, C : String) : Boolean;')
+out.append('Begin')
+out.append('  If Lg = 9 Then R := A Else If Lg = 10 Then R := B Else R := C;')
+out.append('  CjkPick := True;')
+out.append('End;')
+out.append('')
+out.append('Function CjkText(Lg : LongInt; E : String; Var R : String) : Boolean;')
+out.append('Var V : String; P : LongInt;')
+out.append('Begin')
+out.append('  CjkText := False;')
+out.append('  V := \'\';')
+tmpl = []
+for e, j, c, k in T:
+    bs = []
+    for txt, cd in zip((j, c, k), CODECS):
+        b = txt.encode(cd)
+        if len(b) > 255:
+            sys.exit('trop long (%d octets) : %s' % (len(b), txt))
+        bs.append(b)
+    if '%' in e:
+        tmpl.append((e, bs))
+        continue
+    out.append('  If E = %s Then' % pas(e))
+    out.append('  Begin')
+    out.append('    CjkText := CjkPick(Lg, R,')
+    out.append('      ' + lit(bs[0]) + ',')
+    out.append('      ' + lit(bs[1]) + ',')
+    out.append('      ' + lit(bs[2]) + ');')
+    out.append('    Exit;')
+    out.append('  End;')
+for e, bs in tmpl:
+    a, b = e.split('%')
+    out.append('  If (Length(E) > %d) And (Copy(E, 1, %d) = %s) And (Copy(E, Length(E) - %d, %d) = %s) Then'
+               % (len(a) + len(b), len(a), pas(a), len(b) - 1, len(b), pas(b)))
+    out.append('  Begin')
+    out.append('    V := Copy(E, %d, Length(E) - %d);' % (len(a) + 1, len(a) + len(b)))
+    out.append('    CjkText := CjkPick(Lg, R,')
+    out.append('      ' + lit(bs[0]) + ',')
+    out.append('      ' + lit(bs[1]) + ',')
+    out.append('      ' + lit(bs[2]) + ');')
+    out.append('    P := Pos(\'%\', R);')
+    out.append('    If P > 0 Then R := Copy(R, 1, P - 1) + V + Copy(R, P + 1, 255);')
+    out.append('    Exit;')
+    out.append('  End;')
+out.append('End;')
+out.append('{ --- fin des textes CJK --- }')
+
+src = open(SRC, encoding='latin-1').read()
+a = src.index('{ --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }')
+b = src.index('{ --- fin des textes CJK --- }') + len('{ --- fin des textes CJK --- }')
+src = src[:a] + '\n'.join(out) + src[b:]
+open(SRC, 'w', encoding='latin-1', newline='\n').write(src)
+
+# textes anglais de INSTALL.PAS sans traduction
+def calls(s):
+    for m in re.finditer(r"(?<![A-Za-z0-9_])L\(", s):
+        j = m.end(); depth = 1; args = []; cur = ''; q = False
+        while depth > 0:
+            ch = s[j]
+            if q:
+                cur += ch
+                if ch == "'":
+                    if s[j + 1] == "'":
+                        cur += "'"; j += 1
+                    else:
+                        q = False
+            else:
+                if ch == "'":
+                    q = True; cur += ch
+                elif ch == '(':
+                    depth += 1; cur += ch
+                elif ch == ')':
+                    depth -= 1
+                    if depth == 0:
+                        args.append(cur.strip()); break
+                    cur += ch
+                elif ch == ',' and depth == 1:
+                    args.append(cur.strip()); cur = ''
+                else:
+                    cur += ch
+            j += 1
+        if len(args) == 6:
+            yield args[1]
+
+def ev(e):
+    out = ''
+    for t in re.findall(r"'(?:[^']|'')*'|#\d+|\+|[^'#+]+", e):
+        t = t.strip()
+        if not t or t == '+':
+            continue
+        if t.startswith("'"):
+            out += t[1:-1].replace("''", "'")
+        elif t.startswith('#'):
+            out += chr(int(t[1:]))
+        else:
+            out += '%'
+    return out
+
+have = set(x[0] for x in T)
+miss = sorted(set(ev(e) for e in calls(src)) - have - {'%'})
+for m in miss:
+    print('sans traduction :', m)
+print(len(T), 'textes ecrits dans INSTALL.PAS')

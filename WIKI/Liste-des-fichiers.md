@@ -535,6 +535,26 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>GAMENET.DLL : API cliente du Serveur de jeux pour les jeux (boîte « Jouer en ligne », connexion par mot de passe, clef ou en invité, salons, envoi et réception des paquets de jeu sans jamais bloquer la minuterie du jeu, résultats, classement, envoi des statistiques de GAMERS.DLL). Facultative : sans elle, les jeux se jouent seuls comme avant.</td>
 		</tr>
 		<tr>
+			<td><b>DLL/DBCSJPN.PAS</b></td>
+			<td>DBCSJPN.DLL (nouveau) : police à double octet du japonais, page de codes 932 (Shift-JIS, JIS X 0208) : 6 962 glyphes de 16 x 16 et les katakana à demi-chasse, de GNU Unifont (OFL 1.1), chargée par PMWIN et PMGPI (voir <a href="Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau">Caractères à double octet</a>). Écrite par TOOLS/MKDBCS.PY.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/DBCSCHS.PAS</b></td>
+			<td>DBCSCHS.DLL (nouveau) : police à double octet du chinois simplifié, page de codes 1381 (GB 2312) : 7 445 glyphes de 16 x 16 de GNU Unifont (OFL 1.1). Écrite par TOOLS/MKDBCS.PY.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/DBCSKOR.PAS</b></td>
+			<td>DBCSKOR.DLL (nouveau) : police à double octet du coréen, page de codes 949 (KS X 1001 : hangeul et hanja) : 8 225 glyphes de 16 x 16 de GNU Unifont (OFL 1.1). Écrite par TOOLS/MKDBCS.PY.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKDBCS.PY</b></td>
+			<td>Outil hôte (nouveau) : écrit DLL/DBCSJPN.PAS, DLL/DBCSCHS.PAS et DLL/DBCSKOR.PAS à partir de <code>unifont.hex</code> et <code>unifont_jp.hex</code> de GNU Unifont (<code>python3 TOOLS/MKDBCS.PY /usr/share/unifont DLL</code>) ; la construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKCJKTX.PY</b></td>
+			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; signale les textes anglais sans traduction.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/UPADMIN.PAS</b></td>
 			<td>UniPascal Administration (dossier Outils réseau du bureau) : installe UniPascal (archive UNIPASCL.PAK) dans <code>C:\SERVER\UNIPASCAL</code>, ajoute son site au Serveur Web, initialise sa base Btrieve, démarre et arrête le serveur, sauvegarde la base, déploie un environnement vers un autre (DEV → PROD), diagramme de l'architecture ; menus et apparence d'OS/2, travaux de fond sans figer le bureau.</td>
 		</tr>

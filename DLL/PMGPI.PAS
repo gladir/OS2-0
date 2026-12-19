@@ -329,6 +329,7 @@ Function DcRead(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS' Name 'Dos
 Function DcWrite(H, B, Cb, PA : LongInt) : LongInt; External 'DOSCALLS' Name 'DosWrite';
 Function DcClose(H : LongInt) : LongInt; External 'DOSCALLS' Name 'DosClose';
 Function DcLoadModule(PObj, Cb, PName, PH : LongInt) : LongInt; External 'DOSCALLS' Name 'DosLoadModule';
+Function DcQueryCp(Cb, PCp, PcbActual : LongInt) : LongInt; External 'DOSCALLS' Name 'DosQueryCp';
 Function VioGetMode(P, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetMode';
 Function VioGetFont(P, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
 
@@ -2057,7 +2058,7 @@ Begin
   Gps[K].X[gxLogMode] := 0;
   Gps[K].X[gxLogTab] := MemAlloc(1024);
   Gps[K].X[gxLogN] := DefTabInit(Gps[K].X[gxLogTab]);
-  Gps[K].X[gxCp] := 850;
+  Gps[K].X[gxCp] := ProcCp;
   Gps[K].X[gxPickW] := 2; Gps[K].X[gxPickH] := 2;
   Gps[K].X[gxAttrStk] := MemAlloc(4096);
   Gps[K].X[gxSaveStk] := MemAlloc(MaxPrev * SizeOf(TGps) + 16);
@@ -2712,6 +2713,106 @@ Begin
 End;
 
 { dessiner un caractere : origine (16.16, peripherique) }
+{ --- caracteres a double octet (pages de codes 932, 1381, 949) ---
+  Comme dans PMWIN : la page de l'espace de presentation (GpiSetCp ; au
+  depart celle du processus, DosSetProcessCp) choisit DBCSJPN.DLL,
+  DBCSCHS.DLL ou DBCSKOR.DLL, chargee a la premiere utilisation ; un
+  caractere de deux octets occupe deux cellules : la moitie gauche de son
+  glyphe de 16 x 16 est dessinee a la place du premier octet, la moitie
+  droite a la place du second. }
+Var
+  DbFn : Array[0..2] Of LongInt;
+  DbBufL : Array[0..7] Of LongInt;
+  DbRow : Array[0..15] Of LongInt;
+  DbOn : Boolean;
+  DbName : Array[0..11] Of Byte;
+
+Function ProcCp : LongInt;
+Var B : Array[0..3] Of LongInt; N : LongInt;
+Begin
+  ProcCp := 850;
+  N := 0;
+  If DcQueryCp(16, LongInt(@B), LongInt(@N)) = 0 Then
+    If (N >= 4) And (B[0] > 0) Then ProcCp := B[0];
+End;
+
+Function DbSlot(Cp : LongInt) : LongInt;
+Begin
+  If Cp = 932 Then DbSlot := 0
+  Else If Cp = 1381 Then DbSlot := 1
+  Else If Cp = 949 Then DbSlot := 2
+  Else DbSlot := -1;
+End;
+
+Function DbLeadB(Sl, B : LongInt) : Boolean;
+Begin
+  If Sl = 0 Then DbLeadB := ((B >= $81) And (B <= $9F)) Or ((B >= $E0) And (B <= $FC))
+  Else If Sl > 0 Then DbLeadB := (B >= $A1) And (B <= $FE)
+  Else DbLeadB := False;
+End;
+
+Function DbTrailB(Sl, B : LongInt) : Boolean;
+Begin
+  If Sl = 0 Then DbTrailB := (B >= $40) And (B <= $FC) And (B <> $7F)
+  Else DbTrailB := (B >= $A1) And (B <= $FE);
+End;
+
+{ glyphe dans DbBufL : 2 (16 x 16), 1 (8 x 16), 0 (aucun) }
+Function DbGlyph(Sl, Code : LongInt) : LongInt;
+Var F, R, H, I : LongInt; Nm : String[8];
+Begin
+  DbGlyph := 0;
+  If (Sl < 0) Or (Sl > 2) Then Exit;
+  If DbFn[Sl] = 0 Then
+  Begin
+    DbFn[Sl] := -1;
+    If Sl = 0 Then Nm := 'DBCSJPN' Else If Sl = 1 Then Nm := 'DBCSCHS' Else Nm := 'DBCSKOR';
+    For I := 1 To 7 Do DbName[I - 1] := Ord(Nm[I]);
+    DbName[7] := 0;
+    H := 0; F := 0;
+    If DcLoadModule(0, 0, LongInt(@DbName), LongInt(@H)) = 0 Then
+      If (DcQueryProcAddr(H, 1, 0, LongInt(@F)) = 0) And (F <> 0) Then DbFn[Sl] := F;
+  End;
+  F := DbFn[Sl];
+  If F = -1 Then Exit;
+  R := 0;
+  H := LongInt(@DbBufL);
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,H
+    push eax
+    mov eax,Code
+    push eax
+    mov eax,F
+    call eax
+    add esp,8
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  If (R < 0) Or (R > 2) Then R := 0;
+  DbGlyph := R;
+End;
+
+{ rangees de la moitie Half (0 gauche, 1 droite) d'un glyphe de 16 x 16,
+  ou (Half = 2) d'un glyphe de 8 x 16 }
+Procedure DbRows(Half : LongInt);
+Var R : LongInt;
+Begin
+  For R := 0 To 15 Do
+    If Half = 2 Then DbRow[R] := (DbBufL[R Shr 2] Shr ((R And 3) * 8)) And 255
+    Else If Half = 0 Then DbRow[R] := ((DbBufL[R Shr 1] Shr ((R And 1) * 16)) Shr 8) And 255
+    Else DbRow[R] := (DbBufL[R Shr 1] Shr ((R And 1) * 16)) And 255;
+End;
+
+Function GlyphRow(Ch, Gy : LongInt) : LongInt;
+Begin
+  If DbOn Then GlyphRow := DbRow[Gy] Else GlyphRow := FontBits[Ch * 16 + Gy];
+End;
+
 Procedure DrawGlyph(K, Ch, Ox, Oy, V, Mx : LongInt);
 Var Gx, Gy, Bits, Px, Py, Qx, Qy, I, X1, X2, Y1, Y2, Xx, Yy : LongInt; Fast, Axis : Boolean;
     Xs, Ys, Ss : Array[0..4] Of LongInt;
@@ -2725,7 +2826,7 @@ Begin
   Begin
     For Gy := 0 To 15 Do
     Begin
-      Bits := FontBits[Ch * 16 + Gy];
+      Bits := GlyphRow(Ch, Gy);
       If Bits <> 0 Then
       Begin
         Y1 := FRound(Oy + MulDiv(TUy, 11 - Gy, 16));
@@ -2746,7 +2847,7 @@ Begin
   End;
   For Gy := 0 To 15 Do
   Begin
-    Bits := FontBits[Ch * 16 + Gy];
+    Bits := GlyphRow(Ch, Gy);
     If Bits <> 0 Then
       For Gx := 0 To 7 Do
         If ((Bits Shr (7 - Gx)) And 1) <> 0 Then
@@ -2782,7 +2883,7 @@ End;
 { ecrire une chaine a la position (X, Y) du monde ; Adx : increments
   (CHS_VECTOR, unites du monde) ou 0 ; rend la position finale du monde }
 Procedure DrawText(K, X, Y, P, N, Adx : LongInt; Draw : Boolean; Var EX, EY : LongInt);
-Var I, Ch, Ox, Oy, V, Bk, Mx, BMx, Dx, Dy, Sx, Sy, Ax, Ay, Ex1, Ey1, Cw, Ch2, C, R, A, Fg : LongInt;
+Var Sl, Half, I, Ch, Ox, Oy, V, Bk, Mx, BMx, Dx, Dy, Sx, Sy, Ax, Ay, Ex1, Ey1, Cw, Ch2, C, R, A, Fg : LongInt;
     Txt : Boolean; Qx, Qy, Qs : Array[0..4] Of LongInt;
 Begin
   CompSet(K);
@@ -2830,9 +2931,31 @@ Begin
     If BMx = 0 Then BMx := FM_LEAVEALONE;
     Txt := TgKind = TG_TEXT;
     Fg := Nearest(LongInt(@Vga16), 16, ClrRgb(K, Gps[K].CColor, False));
+    Sl := DbSlot(Gps[K].X[gxCp]);
+    Half := -1;
     For I := 0 To N - 1 Do
     Begin
       Ch := RdB(P + I);
+      DbOn := False;
+      If Half = 1 Then
+      Begin
+        { second octet : moitie droite du glyphe }
+        DbRows(1); DbOn := True; Half := -1;
+      End
+      Else If (Sl >= 0) And (Ch >= $80) And Not Txt Then
+      Begin
+        If (I + 1 < N) And DbLeadB(Sl, Ch) And DbTrailB(Sl, RdB(P + I + 1)) Then
+        Begin
+          If DbGlyph(Sl, Ch * 256 + RdB(P + I + 1)) = 2 Then
+          Begin
+            DbRows(0); DbOn := True; Half := 1;
+          End;
+        End
+        Else If DbGlyph(Sl, Ch) = 1 Then
+        Begin
+          DbRows(2); DbOn := True;
+        End;
+      End;
       If Txt Then
       Begin
         { mode texte : le caractere va dans la cellule }
@@ -2865,6 +2988,7 @@ Begin
           PolyFillDev(K, LongInt(@Qx), LongInt(@Qy), LongInt(@Qs), 1, 4, False, Bk, 0, BMx, FM_LEAVEALONE);
         End;
         DrawGlyph(K, Ch, Ox, Oy, V, Mx);
+        DbOn := False;
       End;
       { avance }
       Ax := TBx; Ay := TBy;

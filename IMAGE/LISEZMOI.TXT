@@ -1343,11 +1343,36 @@ Langue (variable LANGUAGE de CONFIG.SYS)
 ----------------------------------------
   FR francais (defaut)   EN anglais        GR allemand     SP espagnol
   IT italien             ALB, SQ albanais  PT, PRT portugais
-  SE, SWE suedois        DK, DNK danois    JP, JPN japonais (romaji)
+  SE, SWE suedois        DK, DNK danois    JP, JPN japonais
+  CN, ZH chinois         KR, KO coreen
 ES est aussi accepte pour l'espagnol. L'installation l'ecrit dans
 CONFIG.SYS ; ensuite : Systeme OS2-Zero, Configuration du systeme, Langue
 (onglet Langue du carnet Systeme - Parametres) : CONFIG.SYS et
 l'environnement du systeme sont modifies (programmes lances ensuite).
+
+Japonais, chinois et coreen (nouveau)
+-------------------------------------
+Le programme d'installation parle japonais (SET LANGUAGE=JP), chinois
+simplifie (CN) et coreen (KR) dans leur ecriture : INSTALL /LANG:JP (CN,
+KR), ou la liste Langue de la page Configuration du systeme.
+L'assistant passe a la page de codes a double octet de la langue : 932
+(Shift-JIS), 1381 (GB 2312) ou 949 (KS X 1001). Presentation Manager
+(PMWIN.DLL, PMGPI.DLL) dessine alors chaque caractere de deux octets en
+16 x 16 points (deux cellules de la police de 8 points) avec la police
+DBCSJPN.DLL, DBCSCHS.DLL ou DBCSKOR.DLL, chargee a la premiere
+utilisation. Les lignes se coupent entre deux caracteres, jamais devant
+une ponctuation fermante (kinsoku) ; le coreen se coupe aux espaces.
+CONFIG.SYS du disque dur : SET LANGUAGE=JP, COUNTRY=081 (086 Chine, 082
+Coree du Sud) et CODEPAGE=850,932 (850,1381 ; 850,949) : le bureau garde
+la page 850 et un programme qui parle la langue passe a la page
+asiatique (DosSetProcessCp accepte toujours 932, 1381 et 949 ;
+DosQueryDBCSEnv rend les plages des premiers octets). Le carnet Systeme
+- Parametres (onglet Langue) propose aussi CN et KR.
+Les glyphes viennent de GNU Unifont 15.1 (SIL Open Font License 1.1) ;
+TOOLS/MKDBCS.PY ecrit les trois DLL, TOOLS/MKCJKTX.PY les textes de
+l'assistant (la construction n'a pas besoin de Python). Pas encore fait :
+les methodes de saisie (kana-kanji, hangeul, pinyin) et la traduction
+des autres programmes.
 
 Souris (carnet Souris - Parametres)
 -----------------------------------
@@ -5241,8 +5266,8 @@ Limites
   interruption.
 - Demarrage d'un disque dur : partitions principales seulement ; le
   lecteur de CD-ROM n'est pas une unite (C: est la partition HPFS) ;
-  INSTALL.EXE n'affiche que six langues (le portugais, le suedois, le
-  danois et le japonais en anglais).
+  INSTALL.EXE affiche neuf langues (le portugais, le suedois et le
+  danois en anglais).
 - Reseau : une seule carte (lan0), IPv4 sans fragmentation, TCP client
   (pas de listen ni accept), envoi segment par segment ; la pile lit
   les trames quand un programme attend (pas d'interruption).
