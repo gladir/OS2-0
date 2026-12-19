@@ -618,3 +618,5 @@ Essais faits dans OS2-Zero (QEMU) : <code>MASM HELLO</code> puis <code>LINK HELL
 ## Python 3 dans le Developer Kit (nouveau)
 
 Le dossier Developer Kit a maintenant aussi un objet **Python 3** (icône bleue et jaune, à la fin du dossier). C'est un second lien vers le même programme `C:\PYTHON3.EXE` que l'objet Python 3 du dossier [Outils IA](Programmes-Outils-IA) : un double clic ouvre l'invite interactive de Python dans une fenêtre OS/2. Il n'apparaît que si PYTHON3.EXE est présent (`PMSHELL.PAS`, dossier `VK_DEVKIT`).
+
+<img width="640" height="480" alt="OS2-Zero : dossier Developer Kit agrandi, avec l'objet Python 3 à la fin" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DEVKIT_PYTHON3.png" />
