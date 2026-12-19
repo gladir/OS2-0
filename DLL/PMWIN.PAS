@@ -6827,6 +6827,9 @@ Begin
   If (Sc = $91) Then V := VK_DOWN;
   If (Sc = $92) Then V := VK_INSERT;
   If (Sc = $93) Then V := VK_DELETE;
+  { Ctrl+Tab (code etendu 94h) : VK_TAB, comme Tab (sinon Ctrl+Tab
+    arrivait sans touche virtuelle : onglet suivant du Bloc-notes...) }
+  If (Sc = $94) Then V := VK_TAB;
   { Alt+touches de deplacement (codes etendus 97h-A3h) : sans elles,
     Alt+Fleche gauche (Precedent du navigateur) arrivait sans touche
     virtuelle }

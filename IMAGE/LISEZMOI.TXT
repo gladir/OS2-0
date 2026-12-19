@@ -4327,6 +4327,18 @@ ou .SYS.
     modifie ;
   - texte jusqu'a 256 Ko ; CR LF dans les fichiers (LF seul et Ctrl+Z
     acceptes a la lecture).
+  - Nouveau : ONGLETS. Plusieurs documents dans une fenetre, un onglet
+    chacun (nom, * si modifie, case de fermeture, fleches de defilement,
+    glisser pour changer l'ordre, menu de l'onglet au bouton 2). Ctrl+T
+    (ou Ctrl+N) nouvel onglet, Ctrl+W ou Ctrl+F4 fermer, Ctrl+Tab et
+    Ctrl+Pg.Suiv. suivant, Ctrl+Maj+Tab et Ctrl+Pg.Prec. precedent,
+    Alt+1 a Alt+9, Ctrl+Maj+S enregistrer tout, Ctrl+Maj+N nouvelle
+    fenetre. Menus Affichage (onglets ou fenetres, reprise de la
+    session, barre d'etat) et Fenetre (liste des documents) ; Fichier,
+    Encodage (850, UTF-8, UTF-8 avec BOM) et Fin de ligne (CR LF, LF,
+    CR), gardes par onglet. NOTEPAD fichier ajoute un onglet a la
+    fenetre deja ouverte ; NOTEPAD /N ouvre une nouvelle fenetre.
+    Reglages dans OS2.INI (OS2NOTEPAD). PMWIN : Ctrl+Tab donne VK_TAB.
 
 Bureau : menu Nouveau et fenetres redimensionnables
 ---------------------------------------------------
