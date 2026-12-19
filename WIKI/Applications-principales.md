@@ -70,7 +70,7 @@ Le Workplace Shell d'OS/2 montre les fichiers dans des dossiers d'objets, une fe
 	<tr><td>« Contenu de »</td><td><b>Grandes icônes</b> (cellules de 100 × 70 comme Pasdows 95, étiquettes sur deux lignes) ou <b>Détails</b> (nom, taille en Ko, type, date de modification). Dossiers d'abord, puis fichiers, par ordre alphabétique. Barres de défilement, flèches, Début, Fin, Pg.préc., Pg.suiv., une lettre : objet suivant qui commence par elle.</td></tr>
 	<tr><td>Barre d'état</td><td>Nombre d'objets ou objet choisi (taille en octets ; espace libre et capacité d'un lecteur), espace disque libre du lecteur.</td></tr>
 	<tr><td>Ouvrir (double clic, Entrée)</td><td>Dossier ou lecteur : l'affiche. <code>.EXE</code>, <code>.COM</code> : lance le programme (nouvelle session, comme les objets programme du bureau) ; <code>.CMD</code>, <code>.BAT</code> : par CMD.EXE ; <code>.TXT</code> : Bloc-notes (nouveau) ; autres textes et sources (<code>.PAS</code>, <code>.INI</code>…) : Pascal Developer ; <code>.WAV</code> : Audio numérique ; <code>.MP3</code>, <code>.M3U</code> : Lecteur MP3 ; <code>.HTM</code> : Navigateur Web.</td></tr>
-	<tr><td>Menus</td><td>Fichier (Ouvrir, Nouveau dossier, Supprimer, Renommer, Propriétés, Fermer), Édition (Couper, Copier, Coller, Sélectionner tout, Inverser la sélection), Affichage (Grandes icônes, Détails, Actualiser F5), Aller à (Dossier parent : Retour arrière, Poste de travail), Outils (Connecter un lecteur réseau…, Déconnecter un lecteur réseau…), ? (À propos). Bouton 2 : menu contextuel (voir ci-dessous) ; sur le Poste de travail et ses lecteurs, aussi Connecter et Déconnecter un lecteur réseau ; sur un lecteur réseau, Déconnecter. Tab passe de l'arbre au contenu.</td></tr>
+	<tr><td>Menus</td><td>Fichier (Ouvrir, Nouveau dossier, Supprimer, Renommer, Propriétés, Fermer), Édition (Couper, Copier, Coller, Sélectionner tout, Inverser la sélection), Affichage (Grandes icônes, Détails, Actualiser F5), Aller à (Dossier parent : Retour arrière, Poste de travail, Adresse... : F4), Outils (Connecter un lecteur réseau…, Déconnecter un lecteur réseau…), ? (À propos). Bouton 2 : menu contextuel (voir ci-dessous) ; sur le Poste de travail et ses lecteurs, aussi Connecter et Déconnecter un lecteur réseau ; sur un lecteur réseau, Déconnecter. Tab passe de l'arbre au contenu.</td></tr>
 	<tr><td>Propriétés (Alt+Entrée)</td><td>Fichier, dossier ou plusieurs éléments : boîte <b>Propriétés</b> (voir ci-dessous). Lecteur : boîte <b>Propriétés de (C:)</b> de Pasdows 95 (voir ci-dessous).</td></tr>
 </table>
 
@@ -104,6 +104,23 @@ Le portage remplace les services du noyau de Pasdows par l'API d'OS/2 : <code>Do
 <img width="640" height="480" alt="OS2-Zero : fichier .TXT ouvert depuis l'Explorateur dans le Bloc-notes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_TXT_BLOCNOTES.png" />
 
 Essai (QEMU) : Explorateur sur D:, Entrée sur NP850.TXT -> le Bloc-notes s'ouvre avec ce fichier (onglet « NP850.TXT », page 850, CR LF).
+
+<b>Nouveau : barre d'adresse.</b> Entre les menus et les volets « Tous les dossiers » et « Contenu de », une barre <b>Adresse</b> (zone de saisie) montre en permanence le chemin complet du dossier affiché (<code>C:\</code>, <code>C:\NODEJS</code>, « Poste de travail ») et suit chaque changement de dossier (double clic, arbre, Retour arrière). Comme dans l'Explorateur de Windows, on peut y taper directement un emplacement puis <b>Entrée</b> :
+
+<ul>
+	<li>chemin complet (<code>C:\NODEJS</code>), en minuscules ou majuscules, avec <code>\</code> ou <code>/</code> : l'Explorateur reprend la casse réelle des noms sur le disque et l'arbre se déplie jusqu'au dossier ;</li>
+	<li>chemin relatif au dossier courant (<code>SOUS-DOSSIER</code>, <code>..\MATH</code>), <code>\</code> pour la racine du lecteur, <code>.</code> et <code>..</code> ;</li>
+	<li>un <b>fichier</b> : son dossier s'affiche et le fichier s'ouvre avec son application (comme un double clic) ;</li>
+	<li>un chemin réseau <code>\\serveur\partage</code>, ou « Poste de travail » ;</li>
+	<li>un emplacement qui n'existe pas (ou un lecteur absent, ou des jokers <code>*</code> <code>?</code>) : « Impossible de trouver '...' » et la saisie reste à corriger.</li>
+</ul>
+
+<b>Échap</b> (ou Tab) remet le chemin du dossier courant et rend le clavier aux volets. On atteint la barre par un clic, par <b>F4</b>, <b>Ctrl+L</b>, <b>Alt+D</b> ou par le menu <b>Aller à → Adresse...</b> (le texte est alors tout sélectionné : il suffit de taper). F5 actualise aussi depuis la barre.
+
+<img width="640" height="480" alt="OS2-Zero : saisie de c:\nodejs dans la barre d'adresse de l'Explorateur OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_ADRESSE_SAISIE.png" />
+<img width="640" height="480" alt="OS2-Zero : après Entrée, l'Explorateur affiche C:\NODEJS et l'arbre suit" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/EXPLORER_ADRESSE.png" />
+
+Essai (QEMU) : F4, <code>c:/nodejs</code>, Entrée -> C:\NODEJS (arbre déplié) ; <code>xyz</code> -> « Impossible de trouver 'xyz'. » ; Échap -> C:\NODEJS revient ; <code>..\math</code> -> C:\MATH ; clic dans la barre, <code>\algebre.m</code> ajouté, Entrée -> le fichier est ouvert (ici « Aucune application n'est associée », .M n'ayant pas d'application).
 
 ## Paint (APPS/PAINT.PAS) : dessin bitmap
 

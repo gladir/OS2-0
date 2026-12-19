@@ -4432,6 +4432,10 @@ EXPLORER [dossier] a l'invite.
     le Navigateur Web ;
   - Retour arriere : dossier parent ; F5 : actualiser ; Tab : arbre ou
     contenu ; Alt+Entree : Proprietes ; bouton 2 : Ouvrir, Proprietes ;
+  - barre "Adresse" (nouveau), sous les menus : montre le chemin complet
+    du dossier courant ; on y tape un emplacement (C:\NODEJS, c:/nodejs,
+    ..\MATH, \, un fichier, \\serveur\partage) puis Entree ; Echap remet
+    le chemin courant ; F4, Ctrl+L, Alt+D ou Aller a - Adresse... ;
   - menus Fichier (Ouvrir, Nouveau dossier, Supprimer, Renommer,
     Proprietes, Fermer), Edition (Couper, Copier, Coller, Selectionner
     tout, Inverser la selection), Affichage, Aller a, Outils (Connecter
