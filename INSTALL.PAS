@@ -24,8 +24,9 @@ Program INSTALL;
        espagnol, italien, albanais, portugais, suedois, danois, japonais,
        chinois, coreen ; CONFIG.SYS recoit SET LANGUAGE=FR, EN, GR, SP,
        IT, ALB, PT, SE, DK, JP, CN ou KR ; l'assistant change aussitot de
-       langue, le portugais, le suedois et le danois etant affiches en
-       anglais ; le japonais, le chinois et le coreen s'affichent dans
+       langue (le portugais, le suedois et le danois, d'abord affiches en
+       anglais, ont maintenant leurs textes dans CjkText, en page 850) ;
+       le japonais, le chinois et le coreen s'affichent dans
        leur ecriture : l'assistant passe a la page de codes 932, 1381 ou
        949 (DosSetProcessCp, WinSetCp) et PMWIN dessine les caracteres a
        double octet avec DBCSJPN.DLL, DBCSCHS.DLL ou DBCSKOR.DLL ; leurs
@@ -366,14 +367,16 @@ End;
 { --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }
 { texte japonais (Lg 9, page 932), chinois (10, page 1381), coreen
   (11, page 949), russe (12, page 866), arabe (13, page 864, ordre
-  visuel) ou roumain (14, page 852) du texte anglais E ; faux s'il
+  visuel), roumain (14, page 852), portugais (6), suedois (7) ou
+  danois (8) (page 850) du texte anglais E ; faux s'il
   n'y en a pas. Un % de E est
   une partie variable, recopiee a la place du % de la traduction.
   ECRIT PAR TOOLS/MKCJKTX.PY : modifier les textes dans cet outil. }
-Function CjkPick(Lg : LongInt; Var R : String; A, B, C, D, E, F : String) : Boolean;
+Function CjkPick(Lg : LongInt; Var R : String; A, B, C, D, E, F, G, H, I : String) : Boolean;
 Begin
   If Lg = 9 Then R := A Else If Lg = 10 Then R := B Else If Lg = 11 Then R := C
-  Else If Lg = 12 Then R := D Else If Lg = 13 Then R := E Else R := F;
+  Else If Lg = 12 Then R := D Else If Lg = 13 Then R := E Else If Lg = 14 Then R := F
+  Else If Lg = 6 Then R := G Else If Lg = 7 Then R := H Else R := I;
   CjkPick := True;
 End;
 
@@ -390,7 +393,10 @@ Begin
       #$B1#$B9#$B0#$A1,
       #$91#$E2#$E0#$A0#$AD#$A0,
       #$CF#$E4#$C8#$E4#$C7,
-      #$DD'ar'#$C7);
+      #$DD'ar'#$C7,
+      'Pa'#$A1's',
+      'Land',
+      'Land');
     Exit;
   End;
   If E = 'Keyboard' Then
@@ -401,7 +407,10 @@ Begin
       #$C5#$B0#$BA#$B8#$B5#$E5,
       #$8A#$AB#$A0#$A2#$A8#$A0#$E2#$E3#$E0#$A0,
       #$AE#$EA#$CA#$A8#$E1#$E5#$E4#$C7' '#$C9#$CD#$E8#$E4,
-      'Tastatur'#$C7);
+      'Tastatur'#$C7,
+      'Teclado',
+      'Tangentbord',
+      'Tastatur');
     Exit;
   End;
   If E = 'Language' Then
@@ -412,7 +421,10 @@ Begin
       #$BE#$F0#$BE#$EE,
       #$9F#$A7#$EB#$AA,
       #$C9#$F7#$E4#$E4#$C7,
-      'Limb'#$C7);
+      'Limb'#$C7,
+      'Idioma',
+      'Spr'#$86'k',
+      'Sprog');
     Exit;
   End;
   If E = 'Mouse' Then
@@ -423,7 +435,10 @@ Begin
       #$B8#$B6#$BF#$EC#$BD#$BA,
       #$8C#$EB#$E8#$EC,
       #$C9#$D1#$A5#$E1#$E4#$C7,
-      'Mouse');
+      'Mouse',
+      'Rato',
+      'Mus',
+      'Mus');
     Exit;
   End;
   If E = 'Serial Device Support' Then
@@ -436,7 +451,10 @@ Begin
       + #$A0#$E2#$A5#$AB#$EC#$AD#$EB#$E5' '#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2#$A2,
       #$C9#$EA#$E4#$D3#$E4#$D3#$CA#$E4#$C7' '#$C9#$D2#$F4#$CC#$99#$C7' '#$EF#$D9
       + #$CF,
-      'Suport dispozitive seriale');
+      'Suport dispozitive seriale',
+      'Suporte de dispositivos s'#$82'rie',
+      'St'#$94'd f'#$94'r serieenheter',
+      'Serielle enheder');
     Exit;
   End;
   If E = 'Primary Display' Then
@@ -447,7 +465,10 @@ Begin
       #$B1#$E2#$BA#$BB' '#$B5#$F0#$BD#$BA#$C7#$C3#$B7#$B9#$C0#$CC,
       #$8E#$E1#$AD#$AE#$A2#$AD#$AE#$A9' '#$A4#$A8#$E1#$AF#$AB#$A5#$A9,
       #$C9#$EA#$D3#$A8#$D3#$99#$C7' '#$C9#$D4#$A8#$D4#$E4#$C7,
-      'Ecran principal');
+      'Ecran principal',
+      'Ecr'#$C6' principal',
+      'Prim'#$84'r bildsk'#$84'rm',
+      'Prim'#$91'r sk'#$91'rm');
     Exit;
   End;
   If E = 'Secondary Display' Then
@@ -459,7 +480,10 @@ Begin
       #$84#$AE#$AF#$AE#$AB#$AD#$A8#$E2#$A5#$AB#$EC#$AD#$EB#$A9' '#$A4#$A8#$E1
       + #$AF#$AB#$A5#$A9,
       #$C9#$EA#$E8#$E6#$A8#$CB#$E4#$C7' '#$C9#$D4#$A8#$D4#$E4#$C7,
-      'Ecran secundar');
+      'Ecran secundar',
+      'Ecr'#$C6' secund'#$A0'rio',
+      'Sekund'#$84'r bildsk'#$84'rm',
+      'Sekund'#$91'r sk'#$91'rm');
     Exit;
   End;
   If E = 'Advanced Power Management' Then
@@ -472,7 +496,10 @@ Begin
       + #$AC' APM',
       #$C9#$E5#$CF#$E2#$CA#$E5#$E4#$C7' '#$C9#$E2#$A8#$D7#$E4#$C7' '#$C9#$D1#$C7
       + #$CF#$C7,
-      'Gestionare avansat'#$C7' a energiei');
+      'Gestionare avansat'#$C7' a energiei',
+      'Gest'#$C6'o avan'#$87'ada de energia',
+      'Avancerad energisparfunktion',
+      'Avanceret str'#$9B'mstyring');
     Exit;
   End;
   If E = 'PCMCIA Support' Then
@@ -483,7 +510,10 @@ Begin
       'PCMCIA '#$C1#$F6#$BF#$F8,
       #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' PCMCIA',
       'PCMCIA '#$EF#$D9#$CF,
-      'Suport PCMCIA');
+      'Suport PCMCIA',
+      'Suporte PCMCIA',
+      'St'#$94'd f'#$94'r PCMCIA',
+      'Underst'#$9B'ttelse af PCMCIA');
     Exit;
   End;
   If E = 'CD-ROM Device Support' Then
@@ -495,7 +525,10 @@ Begin
       #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2
       + #$A2' CD-ROM',
       'CD-ROM '#$C9#$D2#$F4#$CC#$C3' '#$EF#$D9#$CF,
-      'Suport dispozitive CD-ROM');
+      'Suport dispozitive CD-ROM',
+      'Suporte de unidades CD-ROM',
+      'St'#$94'd f'#$94'r CD-ROM-enheter',
+      'Underst'#$9B'ttelse af cd-rom-drev');
     Exit;
   End;
   If E = 'Printer' Then
@@ -506,7 +539,10 @@ Begin
       #$C7#$C1#$B8#$B0#$C5#$CD,
       #$8F#$E0#$A8#$AD#$E2#$A5#$E0,
       #$C9#$EC#$C8#$A8#$D7#$E4#$C7,
-      'Imprimant'#$C7);
+      'Imprimant'#$C7,
+      'Impressora',
+      'Skrivare',
+      'Printer');
     Exit;
   End;
   If E = 'Multimedia Device Support' Then
@@ -521,7 +557,10 @@ Begin
       + #$A4#$A8#$A0'-'#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2#$A2,
       #$C9#$CF#$CF#$EC#$CA#$E5#$E4#$C7' '#$D7#$C6#$A8#$D3#$E8#$E4#$C7' '#$C9#$D2
       + #$F4#$CC#$C3' '#$EF#$D9#$CF,
-      'Suport dispozitive multimedia');
+      'Suport dispozitive multimedia',
+      'Suporte multim'#$82'dia',
+      'St'#$94'd f'#$94'r multimediaenheter',
+      'Multimedieenheder');
     Exit;
   End;
   If E = 'SCSI Adapter Support' Then
@@ -534,7 +573,10 @@ Begin
       #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$A0#$A4#$A0#$AF#$E2#$A5#$E0#$AE
       + #$A2' SCSI',
       'SCSI '#$AA#$9D#$E8#$CD#$E5' '#$EF#$D9#$CF,
-      'Suport adaptor SCSI');
+      'Suport adaptor SCSI',
+      'Suporte de adaptadores SCSI',
+      'St'#$94'd f'#$94'r SCSI-kort',
+      'Underst'#$9B'ttelse af SCSI-kort');
     Exit;
   End;
   If E = 'No Support Installed' Then
@@ -546,7 +588,10 @@ Begin
       #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$AD#$A5' '#$E3#$E1#$E2#$A0#$AD#$AE
       + #$A2#$AB#$A5#$AD#$A0,
       #$EF#$D9#$CF#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA' '#$EF#$CA#$EA' '#$EF#$E4,
-      'F'#$C7'r'#$C7' suport instalat');
+      'F'#$C7'r'#$C7' suport instalat',
+      'Sem suporte instalado',
+      'Inget st'#$94'd installerat',
+      'Ingen underst'#$9B'ttelse');
     Exit;
   End;
   If E = 'PS/2 (tm) Style Pointing Device' Then
@@ -559,7 +604,10 @@ Begin
       + #$E1#$E2#$A2#$AE' '#$E2#$A8#$AF#$A0' PS/2 (tm)',
       '(PS/2 (tm '#$DF#$E8#$E6' '#$F2#$E5' '#$D1#$EA#$D4#$A5#$CA' '#$D2#$A8#$F4
       + #$CC,
-      'Mouse PS/2 (tm)');
+      'Mouse PS/2 (tm)',
+      'Rato PS/2 (tm)',
+      'Mus av PS/2 (tm)-typ',
+      'Mus af PS/2 (tm)-typen');
     Exit;
   End;
   If E = 'No Mouse' Then
@@ -570,7 +618,10 @@ Begin
       #$B8#$B6#$BF#$EC#$BD#$BA' '#$BE#$F8#$C0#$BD,
       #$81#$A5#$A7' '#$AC#$EB#$E8#$A8,
       #$C9#$D1#$A5#$E1' '#$F2#$E8#$CF#$C8,
-      'F'#$C7'r'#$C7' mouse');
+      'F'#$C7'r'#$C7' mouse',
+      'Sem rato',
+      'Ingen mus',
+      'Ingen mus');
     Exit;
   End;
   If E = 'colors' Then
@@ -581,7 +632,10 @@ Begin
       #$BB#$F6,
       #$E6#$A2#$A5#$E2#$AE#$A2,
       #$F2#$E8#$E4,
-      'culori');
+      'culori',
+      'cores',
+      'f'#$84'rger',
+      'farver');
     Exit;
   End;
   If E = 'None' Then
@@ -592,7 +646,10 @@ Begin
       #$BE#$F8#$C0#$BD,
       #$8D#$A5#$E2,
       #$C1#$F6#$D4' '#$9D,
-      'Niciunul');
+      'Niciunul',
+      'Nenhum',
+      'Ingen',
+      'Ingen');
     Exit;
   End;
   If E = 'Support Installed' Then
@@ -604,7 +661,10 @@ Begin
       #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AB
       + #$A5#$AD#$A0,
       #$EF#$D9#$CF#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA' '#$EF#$CA,
-      'Suport instalat');
+      'Suport instalat',
+      'Suporte instalado',
+      'St'#$94'd installerat',
+      'Underst'#$9B'ttelse installeret');
     Exit;
   End;
   If E = 'Other' Then
@@ -615,7 +675,10 @@ Begin
       #$B1#$E2#$C5#$B8,
       #$84#$E0#$E3#$A3#$AE#$A5,
       #$E9#$D1#$CE#$C3,
-      'Altul');
+      'Altul',
+      'Outro',
+      'Annan',
+      'Anden');
     Exit;
   End;
   If E = 'No printers attached' Then
@@ -627,7 +690,10 @@ Begin
       #$8F#$E0#$A8#$AD#$E2#$A5#$E0#$EB' '#$AD#$A5' '#$AF#$AE#$A4#$AA#$AB#$EE#$E7
       + #$A5#$AD#$EB,
       #$C9#$E4#$D5#$CA#$E5' '#$AA#$A8#$EC#$C8#$A8#$D7' '#$CF#$CC#$E8#$CA' '#$9D,
-      'F'#$C7'r'#$C7' imprimant'#$C7);
+      'F'#$C7'r'#$C7' imprimant'#$C7,
+      'Sem impressora',
+      'Ingen skrivare',
+      'Ingen printer');
     Exit;
   End;
   If E = 'Automatic detection' Then
@@ -639,7 +705,10 @@ Begin
       #$80#$A2#$E2#$AE#$AC#$A0#$E2#$A8#$E7#$A5#$E1#$AA#$AE#$A5' '#$AE#$AF#$E0
       + #$A5#$A4#$A5#$AB#$A5#$AD#$A8#$A5,
       #$F6#$C6#$A8#$E2#$E4#$CA#$E4#$C7' '#$BA#$D4#$E3#$E4#$C7,
-      'Detectare automat'#$C7);
+      'Detectare automat'#$C7,
+      'Dete'#$87#$C6'o autom'#$A0'tica',
+      'Hitta automatiskt',
+      'Find automatisk');
     Exit;
   End;
   If E = 'OS/2-0 Installation' Then
@@ -650,7 +719,10 @@ Begin
       'OS/2-0 '#$BC#$B3#$C4#$A1,
       #$93#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0' OS/2-0',
       'OS/2-0 '#$AA#$EA#$C8#$CB#$CA,
-      'Instalare OS/2-0');
+      'Instalare OS/2-0',
+      'Instala'#$87#$C6'o do OS/2-0',
+      'Installation av OS/2-0',
+      'Installation af OS/2-0');
     Exit;
   End;
   If E = 'Back' Then
@@ -661,7 +733,10 @@ Begin
       #$B5#$DA#$B7#$CE,
       #$8D#$A0#$A7#$A0#$A4,
       #$DF#$E8#$CC#$D1,
-      #$D7'napoi');
+      #$D7'napoi',
+      'Anterior',
+      'Bak'#$86't',
+      'Tilbage');
     Exit;
   End;
   If E = 'Help' Then
@@ -672,7 +747,10 @@ Begin
       #$B5#$B5#$BF#$F2#$B8#$BB,
       #$91#$AF#$E0#$A0#$A2#$AA#$A0,
       #$AA#$A8#$E5#$EA#$E4#$EC#$CA,
-      'Ajutor');
+      'Ajutor',
+      'Ajuda',
+      'Hj'#$84'lp',
+      'Hj'#$91'lp');
     Exit;
   End;
   If E = 'Extended' Then
@@ -683,7 +761,10 @@ Begin
       #$C8#$AE#$C0#$E5,
       #$90#$A0#$E1#$E8#$A8#$E0#$A5#$AD#$AD#$EB#$A9,
       #$CF#$CA#$E5#$E5,
-      'Extins'#$C7);
+      'Extins'#$C7,
+      'Estendida',
+      'Ut'#$94'kad',
+      'Udvidet');
     Exit;
   End;
   If E = 'Free space' Then
@@ -694,7 +775,10 @@ Begin
       #$BA#$F3' '#$B0#$F8#$B0#$A3,
       #$91#$A2#$AE#$A1#$AE#$A4#$AD#$AE#$A5' '#$AC#$A5#$E1#$E2#$AE,
       #$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5,
-      'Spa'#$EE'iu liber');
+      'Spa'#$EE'iu liber',
+      'Espa'#$87'o livre',
+      'Ledigt utrymme',
+      'Ledig plads');
     Exit;
   End;
   If E = 'startable' Then
@@ -705,7 +789,10 @@ Begin
       #$BD#$C3#$B5#$BF' '#$B0#$A1#$B4#$C9,
       #$A7#$A0#$A3#$E0#$E3#$A7#$AE#$E7#$AD#$EB#$A9,
       #$FB#$EA#$F7#$D4#$CA#$E4#$E4' '#$FB#$C8#$A8#$E2,
-      'bootabil'#$C7);
+      'bootabil'#$C7,
+      'arranc'#$A0'vel',
+      'startbar',
+      'startbar');
     Exit;
   End;
   If E = 'Cancel' Then
@@ -716,7 +803,10 @@ Begin
       #$C3#$EB#$BC#$D2,
       #$8E#$E2#$AC#$A5#$AD#$A0,
       #$C1#$A8#$F7#$E4#$C7,
-      'Anulare');
+      'Anulare',
+      'Cancelar',
+      'Avbryt',
+      'Annuller');
     Exit;
   End;
   If E = 'Welcome' Then
@@ -727,7 +817,10 @@ Begin
       #$C8#$AF#$BF#$B5#$C7#$D5#$B4#$CF#$B4#$D9,
       #$84#$AE#$A1#$E0#$AE' '#$AF#$AE#$A6#$A0#$AB#$AE#$A2#$A0#$E2#$EC,
       #$A8#$C8#$CD#$D1#$E5,
-      'Bun venit');
+      'Bun venit',
+      'Bem-vindo',
+      'V'#$84'lkommen',
+      'Velkommen');
     Exit;
   End;
   If E = 'System Configuration' Then
@@ -739,7 +832,10 @@ Begin
       #$8A#$AE#$AD#$E4#$A8#$A3#$E3#$E0#$A0#$E6#$A8#$EF' '#$E1#$A8#$E1#$E2#$A5
       + #$AC#$EB,
       #$EF#$A8#$D8#$E6#$E4#$C7' '#$F2#$EA#$E8#$E3#$CA,
-      'Configurare sistem');
+      'Configurare sistem',
+      'Configura'#$87#$C6'o do sistema',
+      'Systemkonfiguration',
+      'Systemkonfiguration');
     Exit;
   End;
   If E = 'Hard Disk Partitioning' Then
@@ -752,7 +848,10 @@ Begin
       #$90#$A0#$A7#$A1#$A8#$A5#$AD#$A8#$A5' '#$A6#$A5#$E1#$E2#$AA#$AE#$A3#$AE
       + ' '#$A4#$A8#$E1#$AA#$A0,
       #$A9#$E4#$D5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$EF#$EA#$D3#$E2#$CA,
-      'Parti'#$EE'ionarea discului');
+      'Parti'#$EE'ionarea discului',
+      'Parti'#$87#$C6'o do disco r'#$A1'gido',
+      'Partitionering av h'#$86'rddisken',
+      'Partitionering af harddisken');
     Exit;
   End;
   If E = 'Formatting' Then
@@ -763,7 +862,10 @@ Begin
       #$C6#$F7#$B8#$CB,
       #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5,
       #$C9#$C6#$EA#$F4#$CA#$E4#$C7,
-      'Formatare');
+      'Formatare',
+      'Formata'#$87#$C6'o',
+      'Formatering',
+      'Formatering');
     Exit;
   End;
   If E = 'Select Components' Then
@@ -774,7 +876,10 @@ Begin
       #$B1#$B8#$BC#$BA' '#$BF#$E4#$BC#$D2' '#$BC#$B1#$C5#$C3,
       #$82#$EB#$A1#$AE#$E0' '#$AA#$AE#$AC#$AF#$AE#$AD#$A5#$AD#$E2#$AE#$A2,
       #$AA#$A8#$E6#$E8#$E3#$E5#$E4#$C7' '#$CF#$EA#$CF#$CD#$CA,
-      'Selectare componente');
+      'Selectare componente',
+      'Selecionar componentes',
+      'V'#$84'lj komponenter',
+      'V'#$91'lg komponenter');
     Exit;
   End;
   If E = 'Transferring Files' Then
@@ -785,7 +890,10 @@ Begin
       #$C6#$C4#$C0#$CF' '#$C0#$FC#$BC#$DB,
       #$8A#$AE#$AF#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5' '#$E4#$A0#$A9#$AB#$AE#$A2,
       #$AA#$A8#$E1#$E4#$E5#$E4#$C7' '#$FB#$E2#$E6,
-      'Transfer de fi'#$AD'iere');
+      'Transfer de fi'#$AD'iere',
+      'Transfer'#$88'ncia de ficheiros',
+      #$99'verf'#$94'ring av filer',
+      'Overf'#$9B'rsel af filer');
     Exit;
   End;
   If E = 'Installation Complete' Then
@@ -797,7 +905,10 @@ Begin
       #$93#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0' '#$A7#$A0#$A2#$A5#$E0#$E8#$A5#$AD
       + #$A0,
       #$AA#$EA#$C8#$CB#$CA#$E4#$C7' '#$FB#$E5#$CA#$E3#$C7,
-      'Instalare terminat'#$C7);
+      'Instalare terminat'#$C7,
+      'Instala'#$87#$C6'o conclu'#$A1'da',
+      'Installationen '#$84'r klar',
+      'Installationen er fuldf'#$9B'rt');
     Exit;
   End;
   If E = 'Easy Installation' Then
@@ -808,7 +919,10 @@ Begin
       #$B0#$A3#$C6#$ED' '#$BC#$B3#$C4#$A1,
       #$8F#$E0#$AE#$E1#$E2#$A0#$EF' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0,
       #$FB#$F4#$D3#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA#$E4#$C7,
-      'Instalare u'#$AD'oar'#$C7);
+      'Instalare u'#$AD'oar'#$C7,
+      'Instala'#$87#$C6'o f'#$A0'cil',
+      'Enkel installation',
+      'Nem installation');
     Exit;
   End;
   If E = 'Advanced Installation' Then
@@ -820,7 +934,10 @@ Begin
       #$90#$A0#$E1#$E8#$A8#$E0#$A5#$AD#$AD#$A0#$EF' '#$E3#$E1#$E2#$A0#$AD#$AE
       + #$A2#$AA#$A0,
       #$EF#$CF#$E2#$CA#$E5#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA#$E4#$C7,
-      'Instalare avansat'#$C7);
+      'Instalare avansat'#$C7,
+      'Instala'#$87#$C6'o avan'#$87'ada',
+      'Avancerad installation',
+      'Avanceret installation');
     Exit;
   End;
   If E = 'Exit' Then
@@ -831,7 +948,10 @@ Begin
       #$C1#$BE#$B7#$E1,
       #$82#$EB#$E5#$AE#$A4,
       #$AD#$E8#$D1#$CE,
-      'Ie'#$AD'ire');
+      'Ie'#$AD'ire',
+      'Sair',
+      'Avsluta',
+      'Afslut');
     Exit;
   End;
   If E = 'Create' Then
@@ -842,7 +962,10 @@ Begin
       #$B8#$B8#$B5#$E9#$B1#$E2,
       #$91#$AE#$A7#$A4#$A0#$E2#$EC,
       #$C1#$A8#$D4#$E6#$C7,
-      'Creeaz'#$C7);
+      'Creeaz'#$C7,
+      'Criar',
+      'Skapa',
+      'Opret');
     Exit;
   End;
   If E = 'Delete' Then
@@ -853,7 +976,10 @@ Begin
       #$BB#$E8#$C1#$A6,
       #$93#$A4#$A0#$AB#$A8#$E2#$EC,
       #$BA#$D0#$CD,
-      #$B8'terge');
+      #$B8'terge',
+      'Eliminar',
+      'Ta bort',
+      'Slet');
     Exit;
   End;
   If E = 'Install on this partition' Then
@@ -867,7 +993,10 @@ Begin
       + #$A0#$A7#$A4#$A5#$AB,
       #$EF#$D3#$E2#$E4#$C7' '#$C7#$D0#$E7' '#$F5#$E4#$D9' '#$AA#$EA#$C8#$CB#$CA
       + #$E4#$C7,
-      'Instaleaz'#$C7' pe aceast'#$C7' parti'#$EE'ie');
+      'Instaleaz'#$C7' pe aceast'#$C7' parti'#$EE'ie',
+      'Instalar nesta parti'#$87#$C6'o',
+      'Installera p'#$86' denna partition',
+      'Installer p'#$86' denne partition');
     Exit;
   End;
   If E = 'Next disk' Then
@@ -878,7 +1007,10 @@ Begin
       #$B4#$D9#$C0#$BD' '#$B5#$F0#$BD#$BA#$C5#$A9,
       #$91#$AB#$A5#$A4#$E3#$EE#$E9#$A8#$A9' '#$A4#$A8#$E1#$AA,
       #$F6#$E4#$A8#$CA#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7,
-      'Disc urm'#$C7'tor');
+      'Disc urm'#$C7'tor',
+      'Disco seguinte',
+      'N'#$84'sta disk',
+      'N'#$91'ste disk');
     Exit;
   End;
   If E = 'HPFS - High Performance File System (recommended)' Then
@@ -896,7 +1028,10 @@ Begin
       + ')',
       '('#$F3#$C8' '#$F5#$D5#$E8#$E5') '#$C1#$C7#$CF#$99#$C7' '#$F6#$E4#$A8#$D9
       + ' '#$AA#$A8#$E1#$E4#$E5' '#$EF#$A8#$D8#$E6' - HPFS',
-      'HPFS - High Performance File System (recomandat)');
+      'HPFS - High Performance File System (recomandat)',
+      'HPFS - Sistema de ficheiros de alto desempenho (recomendado)',
+      'HPFS - H'#$94'gpresterande filsystem (rekommenderas)',
+      'HPFS - H'#$9B'jtydende filsystem (anbefales)');
     Exit;
   End;
   If E = 'NTFS - shared with Windows and Linux (NTFS.IFS)' Then
@@ -907,7 +1042,10 @@ Begin
       'NTFS - Windows, Linux '#$BF#$CD' '#$B0#$F8#$C0#$AF' (NTFS.IFS)',
       'NTFS - '#$AE#$A1#$E9#$A0#$EF' '#$E1' Windows '#$A8' Linux (NTFS.IFS)',
       '(Linux (NTFS.IFS '#$E8' Windows '#$C5#$E5' '#$FC#$D1#$CA#$D4#$E5' - NTFS',
-      'NTFS - partajat cu Windows '#$AD'i Linux (NTFS.IFS)');
+      'NTFS - partajat cu Windows '#$AD'i Linux (NTFS.IFS)',
+      'NTFS - partilhado com Windows e Linux (NTFS.IFS)',
+      'NTFS - delas med Windows och Linux (NTFS.IFS)',
+      'NTFS - deles med Windows og Linux (NTFS.IFS)');
     Exit;
   End;
   If E = 'FAT32 - readable everywhere: DOS, Windows, Linux (FAT32.IFS)' Then
@@ -920,7 +1058,10 @@ Begin
       'FAT32 - '#$E7#$A8#$E2#$A0#$A5#$E2#$E1#$EF' '#$A2#$A5#$A7#$A4#$A5': DOS, Windows, Linux (FAT32.IFS)',
       '(Linux (FAT32.IFS '#$E8' Windows '#$E8' DOS :'#$F2#$A8#$E3#$E5' '#$FB#$E3
       + ' '#$F6#$E1' '#$C1#$E8#$D1#$E2#$E5' - FAT32',
-      'FAT32 - lizibil peste tot: DOS, Windows, Linux (FAT32.IFS)');
+      'FAT32 - lizibil peste tot: DOS, Windows, Linux (FAT32.IFS)',
+      'FAT32 - leg'#$A1'vel em todo o lado: DOS, Windows, Linux (FAT32.IFS)',
+      'FAT32 - l'#$84'sbart '#$94'verallt: DOS, Windows, Linux (FAT32.IFS)',
+      'FAT32 - kan l'#$91'ses overalt: DOS, Windows, Linux (FAT32.IFS)');
     Exit;
   End;
   If E = 'Do not format: keep the existing files (HPFS, NTFS, FAT32)' Then
@@ -938,7 +1079,10 @@ Begin
       '(FAT32 '#$AC'NTFS '#$AC'HPFS) '#$C9#$CF#$E8#$CC#$E8#$E5#$E4#$C7' '#$AA
       + #$A8#$E1#$E4#$E5#$E4#$C7' '#$F5#$E4#$D9' '#$C1#$A8#$E2#$C8#$9D#$C7' :'#$C9
       + #$C6#$EA#$F4#$CA' '#$F2#$E8#$CF#$C8,
-      'F'#$C7'r'#$C7' formatare: p'#$C7'streaz'#$C7' fi'#$AD'ierele existente (HPFS, NTFS, FAT32)');
+      'F'#$C7'r'#$C7' formatare: p'#$C7'streaz'#$C7' fi'#$AD'ierele existente (HPFS, NTFS, FAT32)',
+      'N'#$C6'o formatar: manter os ficheiros existentes (HPFS, NTFS, FAT32)',
+      'Formatera inte: beh'#$86'll befintliga filer (HPFS, NTFS, FAT32)',
+      'Formater ikke: behold de eksisterende filer (HPFS, NTFS, FAT32)');
     Exit;
   End;
   If E = 'Format' Then
@@ -949,7 +1093,10 @@ Begin
       #$C6#$F7#$B8#$CB,
       #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$E2#$EC,
       #$C9#$C6#$EA#$F4#$CA,
-      'Formateaz'#$C7);
+      'Formateaz'#$C7,
+      'Formatar',
+      'Formatera',
+      'Formater');
     Exit;
   End;
   If E = 'Base system and Presentation Manager' Then
@@ -961,7 +1108,10 @@ Begin
       #$81#$A0#$A7#$AE#$A2#$A0#$EF' '#$E1#$A8#$E1#$E2#$A5#$AC#$A0' '#$A8' Presentation Manager',
       'Presentation Manager '#$E8' '#$F6#$D3#$A8#$D3#$99#$C7' '#$EF#$A8#$D8#$E6
       + #$E4#$C7,
-      'Sistemul de baz'#$C7' '#$AD'i Presentation Manager');
+      'Sistemul de baz'#$C7' '#$AD'i Presentation Manager',
+      'Sistema base e Presentation Manager',
+      'Bassystem och Presentation Manager',
+      'Basissystem og Presentation Manager');
     Exit;
   End;
   If E = 'Desktop (Workplace Shell) and LaunchPad' Then
@@ -974,7 +1124,10 @@ Begin
       + ' LaunchPad',
       'LaunchPad '#$E8' (Workplace Shell) '#$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7
       + #$D3,
-      'Desktop (Workplace Shell) '#$AD'i LaunchPad');
+      'Desktop (Workplace Shell) '#$AD'i LaunchPad',
+      'Ambiente de trabalho (Workplace Shell) e LaunchPad',
+      'Skrivbord (Workplace Shell) och LaunchPad',
+      'Skrivebord (Workplace Shell) og LaunchPad');
     Exit;
   End;
   If E = 'Utilities (ATTRIB, XCOPY, EDLIN...)' Then
@@ -986,7 +1139,10 @@ Begin
       #$93#$E2#$A8#$AB#$A8#$E2#$EB' (ATTRIB, XCOPY, EDLIN...)',
       '(...EDLIN '#$AC'XCOPY '#$AC'ATTRIB) '#$C9#$CF#$D9#$A8#$D3#$E5#$E4#$C7' '#$AA
       + #$C7#$E8#$CF#$99#$C7,
-      'Utilitare (ATTRIB, XCOPY, EDLIN...)');
+      'Utilitare (ATTRIB, XCOPY, EDLIN...)',
+      'Utilit'#$A0'rios (ATTRIB, XCOPY, EDLIN...)',
+      'Verktyg (ATTRIB, XCOPY, EDLIN...)',
+      'Hj'#$91'lpeprogrammer (ATTRIB, XCOPY, EDLIN...)');
     Exit;
   End;
   If E = 'Library test programs (TEST*.EXE)' Then
@@ -1001,7 +1157,10 @@ Begin
       + ' '#$A1#$A8#$A1#$AB#$A8#$AE#$E2#$A5#$AA' (TEST*.EXE)',
       '(TEST*.EXE) '#$AA#$A8#$C8#$CA#$E3#$E5#$E4#$C7' '#$D1#$A8#$C8#$CA#$CE#$C7
       + ' '#$AD#$E5#$C7#$D1#$C8,
-      'Programe de test ale bibliotecilor (TEST*.EXE)');
+      'Programe de test ale bibliotecilor (TEST*.EXE)',
+      'Programas de teste das bibliotecas (TEST*.EXE)',
+      'Testprogram f'#$94'r biblioteken (TEST*.EXE)',
+      'Testprogrammer til bibliotekerne (TEST*.EXE)');
     Exit;
   End;
   If E = 'Virtual disk in memory (4 MB)' Then
@@ -1015,7 +1174,10 @@ Begin
       + #$A0#$AC#$EF#$E2#$A8' (4 '#$8C#$81')',
       '(4 MB) '#$C9#$D1#$E3#$C7#$D0#$E4#$C7' '#$F6#$E1' '#$F6#$D6#$C7#$D1#$CA
       + #$E1#$C7' '#$BE#$D1#$E2,
-      'Disc virtual '#$8C'n memorie (4 MB)');
+      'Disc virtual '#$8C'n memorie (4 MB)',
+      'Disco virtual em mem'#$A2'ria (4 MB)',
+      'Virtuell disk i minnet (4 MB)',
+      'Virtuel disk i hukommelsen (4 MB)');
     Exit;
   End;
   If E = 'Games and leisure (Klondike, Chess, Astromancie, Onirologie...)' Then
@@ -1031,7 +1193,10 @@ Begin
       + #$CA#$E4#$C7' '#$AC#$AD#$E6#$D1#$D7#$D4#$E4#$C7' '#$AC#$FC#$EA#$C7#$CF#$E6
       + #$E8#$E4#$E3') '#$C9#$EA#$E4#$D3#$CA#$E4#$C7#$E8' '#$A9#$A8#$EC#$E4#$99
       + #$C7,
-      'Jocuri '#$AD'i timp liber (Klondike, '#$B8'ah, Astromancie, Onirologie...)');
+      'Jocuri '#$AD'i timp liber (Klondike, '#$B8'ah, Astromancie, Onirologie...)',
+      'Jogos e lazer (Klondike, Xadrez, Astromancie, Onirologie...)',
+      'Spel och fritid (Klondike, Schack, Astromancie, Onirologie...)',
+      'Spil og fritid (Klondike, Skak, Astromancie, Onirologie...)');
     Exit;
   End;
   If E = 'Multimedia (Digital Audio, MP3 Player, Notator, sound cards)' Then
@@ -1049,7 +1214,10 @@ Begin
       '('#$AA#$E8#$D5#$E4#$C7' '#$AA#$A8#$E2#$A8#$D7#$C8' '#$AC'Notator '#$AC
       + 'MP3 '#$FB#$F7#$D4#$E5' '#$AC#$F6#$E5#$E2#$D1#$E4#$C7' '#$AA#$E8#$D5#$E4
       + #$C7') '#$C9#$CF#$CF#$EC#$CA#$E5#$E4#$C7' '#$D7#$C6#$A8#$D3#$E8#$E4#$C7,
-      'Multimedia (Audio digital, Player MP3, Notator, pl'#$C7'ci de sunet)');
+      'Multimedia (Audio digital, Player MP3, Notator, pl'#$C7'ci de sunet)',
+      'Multim'#$82'dia (Digital Audio, leitor MP3, Notator, placas de som)',
+      'Multimedia (Digital Audio, MP3-spelare, Notator, ljudkort)',
+      'Multimedier (Digital Audio, MP3-afspiller, Notator, lydkort)');
     Exit;
   End;
   If E = 'TCP/IP networking (PRO/1000, PCnet ; Outlink, SMB network drives, PING)' Then
@@ -1064,7 +1232,10 @@ Begin
       + #$D1#$CD#$E5' '#$AC'Outlink '#$AC'PCnet '#$AC'TCP/IP (PRO/1000 '#$C9#$E3
       + #$C8#$D4,
       'Re'#$EE'ea TCP/IP (PRO/1000, PCnet ; Outlink, unit'#$C7#$EE'i de re'#$EE
-      + 'ea SMB, PING)');
+      + 'ea SMB, PING)',
+      'Rede TCP/IP (PRO/1000, PCnet ; Outlink, unidades de rede SMB, PING)',
+      'TCP/IP-n'#$84'tverk (PRO/1000, PCnet ; Outlink, SMB-n'#$84'tverksenheter, PING)',
+      'TCP/IP-netv'#$91'rk (PRO/1000, PCnet ; Outlink, SMB-netv'#$91'rksdrev, PING)');
     Exit;
   End;
   If E = 'Install' Then
@@ -1075,7 +1246,10 @@ Begin
       #$BC#$B3#$C4#$A1,
       #$93#$E1#$E2#$A0#$AD#$AE#$A2#$A8#$E2#$EC,
       #$AA#$EA#$C8#$CB#$CA,
-      'Instaleaz'#$C7);
+      'Instaleaz'#$C7,
+      'Instalar',
+      'Installera',
+      'Installer');
     Exit;
   End;
   If E = 'Restart' Then
@@ -1086,7 +1260,10 @@ Begin
       #$B4#$D9#$BD#$C3' '#$BD#$C3#$C0#$DB,
       #$8F#$A5#$E0#$A5#$A7#$A0#$A3#$E0#$E3#$A7#$A8#$E2#$EC,
       #$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$C9#$CF#$A8#$D9#$C7,
-      'Reporne'#$AD'te');
+      'Reporne'#$AD'te',
+      'Reiniciar',
+      'Starta om',
+      'Genstart');
     Exit;
   End;
   If E = 'Welcome to OS/2-0' Then
@@ -1098,7 +1275,10 @@ Begin
       + #$C7#$D5#$B4#$CF#$B4#$D9,
       #$84#$AE#$A1#$E0#$AE' '#$AF#$AE#$A6#$A0#$AB#$AE#$A2#$A0#$E2#$EC' '#$A2' OS/2-0',
       'OS/2-0 '#$F6#$E1' '#$FC#$C8' '#$A8#$C8#$CD#$D1#$E5,
-      'Bun venit '#$8C'n OS/2-0');
+      'Bun venit '#$8C'n OS/2-0',
+      'Bem-vindo ao OS/2-0',
+      'V'#$84'lkommen till OS/2-0',
+      'Velkommen til OS/2-0');
     Exit;
   End;
   If E = 'This program installs OS/2-0 on a hard disk of your computer. OS/2-0 will then start from the hard disk, without the CD-ROM.' Then
@@ -1135,7 +1315,13 @@ Begin
       + #$CB#$CA#$C8' '#$AD#$E5#$A8#$E6#$D1#$C8#$E4#$C7' '#$C7#$D0#$E7' '#$EF#$E8
       + #$E2#$EA,
       'Acest program instaleaz'#$C7' OS/2-0 pe un disc dur al computerului. OS/2-0 va porni apoi de pe discul dur, f'#$C7
-      + 'r'#$C7' CD-ROM.');
+      + 'r'#$C7' CD-ROM.',
+      'Este programa instala o OS/2-0 num disco r'#$A1'gido do seu computador. O OS/2-0 arrancar'#$A0
+      + ' depois a partir do disco r'#$A1'gido, sem o CD-ROM.',
+      'Detta program installerar OS/2-0 p'#$86' en h'#$86'rddisk i datorn. OS/2-0 startar sedan fr'#$86
+      + 'n h'#$86'rddisken, utan cd-skivan.',
+      'Dette program installerer OS/2-0 p'#$86' en harddisk i computeren. OS/2-0 starter derefter fra harddisken, uden cd-rom'#39
+      + 'en.');
     Exit;
   End;
   If E = 'Easy Installation: OS/2-0 uses the first hard disk (existing HPFS partition or all the free space) and the default choices. Advanced Installation: you partition the disk and choose the formatting and the components.' Then
@@ -1186,7 +1372,14 @@ Begin
       + #$C7,
       'Instalare u'#$AD'oar'#$C7': OS/2-0 folose'#$AD'te primul disc dur (parti'#$EE
       + 'ia HPFS existent'#$C7' sau tot spa'#$EE'iul liber) '#$AD'i op'#$EE'iunile implicite. Instalare avansat'#$C7
-      + ': parti'#$EE'iona'#$EE'i discul '#$AD'i alege'#$EE'i formatarea '#$AD'i componentele.');
+      + ': parti'#$EE'iona'#$EE'i discul '#$AD'i alege'#$EE'i formatarea '#$AD'i componentele.',
+      'Instala'#$87#$C6'o f'#$A0'cil: o OS/2-0 usa o primeiro disco r'#$A1'gido (parti'#$87
+      + #$C6'o HPFS existente ou todo o espa'#$87'o livre) e as op'#$87#$E4'es predefinidas. Instala'#$87
+      + #$C6'o avan'#$87'ada: particiona o disco e escolhe a formata'#$87#$C6'o e os componentes.',
+      'Enkel installation: OS/2-0 anv'#$84'nder den f'#$94'rsta h'#$86'rddisken (befintlig HPFS-partition eller allt ledigt utrymme) och standardvalen. Avancerad installation: du partitionerar disken och v'#$84
+      + 'ljer formatering och komponenter.',
+      'Nem installation: OS/2-0 bruger den f'#$9B'rste harddisk (eksisterende HPFS-partition eller al ledig plads) og standardvalgene. Avanceret installation: du partitionerer disken og v'#$91
+      + 'lger formatering og komponenter.');
     Exit;
   End;
   If E = 'No IDE or SATA hard disk was found.' Then
@@ -1203,7 +1396,10 @@ Begin
       + #$A5' '#$AD#$A0#$A9#$A4#$A5#$AD'.',
       '.SATA '#$E8#$C3' IDE '#$A9#$E4#$D5' '#$BE#$D1#$E2' '#$F5#$E4#$D9' '#$D1
       + #$E8#$CB#$EC#$E4#$C7' '#$EF#$CA#$EA' '#$EF#$E4,
-      'Nu a fost g'#$C7'sit niciun disc dur IDE sau SATA.');
+      'Nu a fost g'#$C7'sit niciun disc dur IDE sau SATA.',
+      'N'#$C6'o foi encontrado nenhum disco r'#$A1'gido IDE ou SATA.',
+      'Ingen IDE- eller SATA-h'#$86'rddisk hittades.',
+      'Der blev ikke fundet nogen IDE- eller SATA-harddisk.');
     Exit;
   End;
   If E = 'If the following hardware and country choices are correct, select OK. To change a choice, select the icon next to it.' Then
@@ -1237,7 +1433,13 @@ Begin
       + #$EA#$CE' '#$AA#$E6#$A8#$E3' '#$C7#$D0#$C7,
       'Dac'#$C7' op'#$EE'iunile de hardware '#$AD'i '#$EE'ar'#$C7' de mai jos sunt corecte, selecta'#$EE
       + 'i OK. Pentru a modifica o op'#$EE'iune, selecta'#$EE'i pictograma de l'#$83
-      + 'ng'#$C7' ea.');
+      + 'ng'#$C7' ea.',
+      'Se as seguintes op'#$87#$E4'es de hardware e de pa'#$A1's estiverem corretas, selecione OK. Para alterar uma op'#$87
+      + #$C6'o, selecione o '#$A1'cone ao lado.',
+      'Om f'#$94'ljande val av maskinvara och land '#$84'r riktiga v'#$84'ljer du OK. '#$8E
+      + 'ndra ett val genom att v'#$84'lja ikonen bredvid det.',
+      'Hvis de f'#$9B'lgende valg af hardware og land er korrekte, skal du v'#$91
+      + 'lge OK. V'#$91'lg ikonet ved siden af et valg for at '#$91'ndre det.');
     Exit;
   End;
   If E = 'Locale' Then
@@ -1249,7 +1451,10 @@ Begin
       #$90#$A5#$A3#$A8#$AE#$AD#$A0#$AB#$EC#$AD#$EB#$A5' '#$AF#$A0#$E0#$A0#$AC
       + #$A5#$E2#$E0#$EB,
       #$C9#$EA#$E4#$CD#$E5#$E4#$C7' '#$AA#$C7#$CF#$C7#$CF#$D9#$9D#$C7,
-      'Localizare');
+      'Localizare',
+      'Regi'#$C6'o',
+      'Nationella inst'#$84'llningar',
+      'Landestandard');
     Exit;
   End;
   If E = 'System' Then
@@ -1260,7 +1465,10 @@ Begin
       #$BD#$C3#$BD#$BA#$C5#$DB,
       #$91#$A8#$E1#$E2#$A5#$AC#$A0,
       #$EF#$A8#$D8#$E6#$E4#$C7,
-      'Sistem');
+      'Sistem',
+      'Sistema',
+      'System',
+      'System');
     Exit;
   End;
   If E = 'Currently Installed Peripherals' Then
@@ -1275,7 +1483,10 @@ Begin
       + #$A0,
       #$A8#$EA#$E4#$A8#$CD' '#$C9#$CA#$C8#$CB#$E5#$E4#$C7' '#$C9#$EA#$E1#$D1#$D7
       + #$E4#$C7' '#$C9#$D2#$F4#$CC#$99#$C7,
-      'Periferice instalate '#$8C'n prezent');
+      'Periferice instalate '#$8C'n prezent',
+      'Perif'#$82'ricos instalados',
+      'Installerade enheter',
+      'Installerede enheder');
     Exit;
   End;
   If E = 'Select the partition where OS/2-0 is to be installed. To create an HPFS partition, select a free space, enter its size in MB and select Create.' Then
@@ -1313,7 +1524,13 @@ Begin
       + #$EA#$D3' '#$FD#$D0#$E4#$C7' '#$EF#$D3#$E2#$E4#$C7' '#$D1#$CA#$CE#$C7,
       'Selecta'#$EE'i parti'#$EE'ia '#$8C'n care va fi instalat OS/2-0. Pentru a crea o parti'#$EE
       + 'ie HPFS, selecta'#$EE'i un spa'#$EE'iu liber, introduce'#$EE'i dimensiunea '#$8C
-      + 'n MB '#$AD'i selecta'#$EE'i Creeaz'#$C7'.');
+      + 'n MB '#$AD'i selecta'#$EE'i Creeaz'#$C7'.',
+      'Selecione a parti'#$87#$C6'o onde o OS/2-0 ser'#$A0' instalado. Para criar uma parti'#$87
+      + #$C6'o HPFS, selecione um espa'#$87'o livre, indique o tamanho em MB e selecione Criar.',
+      'V'#$84'lj den partition d'#$84'r OS/2-0 ska installeras. Skapa en HPFS-partition genom att v'#$84
+      + 'lja ett ledigt utrymme, ange storleken i MB och v'#$84'lja Skapa.',
+      'V'#$91'lg den partition, hvor OS/2-0 skal installeres. Opret en HPFS-partition ved at v'#$91
+      + 'lge ledig plads, angive st'#$9B'rrelsen i MB og v'#$91'lge Opret.');
     Exit;
   End;
   If E = 'No IDE or SATA hard disk.' Then
@@ -1327,7 +1544,10 @@ Begin
       #$8D#$A5#$E2' '#$A6#$A5#$E1#$E2#$AA#$AE#$A3#$AE' '#$A4#$A8#$E1#$AA#$A0' IDE '#$A8
       + #$AB#$A8' SATA.',
       '.SATA '#$E8#$C3' IDE '#$A9#$E4#$D5' '#$BE#$D1#$E2' '#$CF#$CC#$E8#$EA' '#$9D,
-      'Niciun disc dur IDE sau SATA.');
+      'Niciun disc dur IDE sau SATA.',
+      'Nenhum disco r'#$A1'gido IDE ou SATA.',
+      'Ingen IDE- eller SATA-h'#$86'rddisk.',
+      'Ingen IDE- eller SATA-harddisk.');
     Exit;
   End;
   If E = 'Disk ' Then
@@ -1338,7 +1558,10 @@ Begin
       #$B5#$F0#$BD#$BA#$C5#$A9' ',
       #$84#$A8#$E1#$AA' ',
       ' '#$BE#$D1#$E2#$E4#$C7,
-      'Discul ');
+      'Discul ',
+      'Disco ',
+      'Disk ',
+      'Disk ');
     Exit;
   End;
   If E = 'Partition / type / drive / size' Then
@@ -1354,7 +1577,10 @@ Begin
       + #$A0#$A7#$AC#$A5#$E0,
       #$EF#$CC#$CD#$E4#$C7' / '#$FC#$D1#$CD#$E5#$E4#$C7' / '#$DF#$E8#$E6#$E4#$C7
       + ' / '#$EF#$D3#$E2#$E4#$C7,
-      'Parti'#$EE'ie / tip / unitate / dimensiune');
+      'Parti'#$EE'ie / tip / unitate / dimensiune',
+      'Parti'#$87#$C6'o / tipo / unidade / tamanho',
+      'Partition / typ / enhet / storlek',
+      'Partition / type / drev / st'#$9B'rrelse');
     Exit;
   End;
   If E = 'Size (MB):' Then
@@ -1365,7 +1591,10 @@ Begin
       #$C5#$A9#$B1#$E2' (MB):',
       #$90#$A0#$A7#$AC#$A5#$E0' ('#$8C#$81'):',
       ':(MB) '#$EF#$CC#$CD#$E4#$C7,
-      'M'#$C7'rime (MB):');
+      'M'#$C7'rime (MB):',
+      'Tamanho (MB):',
+      'Storlek (MB):',
+      'St'#$9B'rrelse (MB):');
     Exit;
   End;
   If E = 'Selected partition: ' Then
@@ -1376,7 +1605,10 @@ Begin
       #$BC#$B1#$C5#$C3#$C7#$D1' '#$C6#$C4#$C6#$BC#$BC#$C7': ',
       #$82#$EB#$A1#$E0#$A0#$AD#$AD#$EB#$A9' '#$E0#$A0#$A7#$A4#$A5#$AB': ',
       ' :'#$CF#$CF#$CD#$E5#$E4#$C7' '#$EF#$D3#$E2#$E4#$C7,
-      'Parti'#$EE'ia selectat'#$C7': ');
+      'Parti'#$EE'ia selectat'#$C7': ',
+      'Parti'#$87#$C6'o selecionada: ',
+      'Vald partition: ',
+      'Valgt partition: ');
     Exit;
   End;
   If E = 'disk ' Then
@@ -1387,7 +1619,10 @@ Begin
       #$B5#$F0#$BD#$BA#$C5#$A9' ',
       #$A4#$A8#$E1#$AA' ',
       ' '#$BE#$D1#$E2#$E4#$C7,
-      'discul ');
+      'discul ',
+      'disco ',
+      'disk ',
+      'disk ');
     Exit;
   End;
   If E = 'File system:' Then
@@ -1398,7 +1633,10 @@ Begin
       #$C6#$C4#$C0#$CF' '#$BD#$C3#$BD#$BA#$C5#$DB':',
       #$94#$A0#$A9#$AB#$AE#$A2#$A0#$EF' '#$E1#$A8#$E1#$E2#$A5#$AC#$A0':',
       ':'#$AA#$A8#$E1#$E4#$E5#$E4#$C7' '#$EF#$A8#$D8#$E6,
-      'Sistem fi'#$AD'iere:');
+      'Sistem fi'#$AD'iere:',
+      'Sistema de ficheiros:',
+      'Filsystem:',
+      'Filsystem:');
     Exit;
   End;
   If E = 'Volume label:' Then
@@ -1409,7 +1647,10 @@ Begin
       #$BA#$BC#$B7#$FD' '#$B7#$B9#$C0#$CC#$BA#$ED':',
       #$8C#$A5#$E2#$AA#$A0' '#$E2#$AE#$AC#$A0':',
       ':'#$F2#$EA#$D2#$CE#$CA#$E4#$C7' '#$C9#$CF#$CD#$E8' '#$C9#$EA#$E5#$D3#$CA,
-      'Etichet'#$C7' volum:');
+      'Etichet'#$C7' volum:',
+      'Nome do volume:',
+      'Volymetikett:',
+      'Diskenhedsnavn:');
     Exit;
   End;
   If E = 'Warning: formatting erases all the data on the partition.' Then
@@ -1429,7 +1670,11 @@ Begin
       '.'#$EF#$D3#$E2#$E4#$C7' '#$F5#$E4#$D9' '#$C9#$CF#$E8#$CC#$E8#$E5#$E4#$C7
       + ' '#$AA#$A8#$E6#$A8#$EA#$C8#$E4#$C7' '#$FB#$E3' '#$E8#$CD#$E5#$CA' '#$C9
       + #$C6#$EA#$F4#$CA#$E4#$C7' :'#$D1#$EA#$D0#$CD#$CA,
-      'Aten'#$EE'ie: formatarea '#$AD'terge toate datele de pe parti'#$EE'ie.');
+      'Aten'#$EE'ie: formatarea '#$AD'terge toate datele de pe parti'#$EE'ie.',
+      'Aten'#$87#$C6'o: a formata'#$87#$C6'o apaga todos os dados da parti'#$87
+      + #$C6'o.',
+      'Varning! Formateringen raderar alla data p'#$86' partitionen.',
+      'Advarsel: formateringen sletter alle data p'#$86' partitionen.');
     Exit;
   End;
   If E = 'Select the OS/2-0 components to install on drive ' Then
@@ -1448,7 +1693,10 @@ Begin
       ' '#$FC#$D1#$CD#$E5#$E4#$C7' '#$F5#$E4#$D9' '#$A8#$F4#$CA#$EA#$C8#$CB#$CA
       + ' '#$CF#$C7#$D1#$E5#$E4#$C7' OS/2-0 '#$AA#$A8#$E6#$E8#$E3#$E5' '#$D1#$CA
       + #$CE#$C7,
-      'Selecta'#$EE'i componentele OS/2-0 de instalat pe unitatea ');
+      'Selecta'#$EE'i componentele OS/2-0 de instalat pe unitatea ',
+      'Selecione os componentes do OS/2-0 a instalar na unidade ',
+      'V'#$84'lj de OS/2-0-komponenter som ska installeras p'#$86' enhet ',
+      'V'#$91'lg de OS/2-0-komponenter, der skal installeres p'#$86' drev ');
     Exit;
   End;
   If E = 'Space needed: ' Then
@@ -1459,7 +1707,10 @@ Begin
       #$C7#$CA#$BF#$E4#$C7#$D1' '#$B0#$F8#$B0#$A3': ',
       #$92#$E0#$A5#$A1#$E3#$A5#$E2#$E1#$EF' '#$AC#$A5#$E1#$E2#$A0': ',
       ' :'#$C9#$C8#$E8#$E4#$D7#$E5#$E4#$C7' '#$C9#$CD#$A8#$D3#$E5#$E4#$C7,
-      'Spa'#$EE'iu necesar: ');
+      'Spa'#$EE'iu necesar: ',
+      'Espa'#$87'o necess'#$A0'rio: ',
+      'Utrymme som beh'#$94'vs: ',
+      'N'#$9B'dvendig plads: ');
     Exit;
   End;
   If E = 'Space available: ' Then
@@ -1470,7 +1721,10 @@ Begin
       #$BB#$E7#$BF#$EB' '#$B0#$A1#$B4#$C9#$C7#$D1' '#$B0#$F8#$B0#$A3': ',
       #$91#$A2#$AE#$A1#$AE#$A4#$AD#$AE' '#$AC#$A5#$E1#$E2#$A0': ',
       ' :'#$C9#$CD#$A8#$CA#$E5#$E4#$C7' '#$C9#$CD#$A8#$D3#$E5#$E4#$C7,
-      'Spa'#$EE'iu disponibil: ');
+      'Spa'#$EE'iu disponibil: ',
+      'Espa'#$87'o dispon'#$A1'vel: ',
+      'Tillg'#$84'ngligt utrymme: ',
+      'Ledig plads: ');
     Exit;
   End;
   If E = 'Transferring files to your hard disk.' Then
@@ -1488,7 +1742,10 @@ Begin
       + ' '#$AD#$A0' '#$A6#$A5#$E1#$E2#$AA#$A8#$A9' '#$A4#$A8#$E1#$AA'.',
       '.'#$A9#$E4#$D5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$F5#$E4#$C7' '#$AA#$A8
       + #$E1#$E4#$E5#$E4#$C7' '#$FB#$E2#$E6' '#$D1#$A8#$CC,
-      'Se transfer'#$C7' fi'#$AD'ierele pe discul dur.');
+      'Se transfer'#$C7' fi'#$AD'ierele pe discul dur.',
+      'A transferir os ficheiros para o disco r'#$A1'gido.',
+      'Filerna '#$94'verf'#$94'rs till h'#$86'rddisken.',
+      'Filerne overf'#$9B'res til harddisken.');
     Exit;
   End;
   If E = 'Please wait...' Then
@@ -1499,7 +1756,10 @@ Begin
       #$C0#$E1#$BD#$C3' '#$B1#$E2#$B4#$D9#$B8#$AE#$BD#$CA#$BD#$C3#$BF#$C0'...',
       #$8F#$AE#$A4#$AE#$A6#$A4#$A8#$E2#$A5'...',
       '...'#$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$F5#$CC#$D1#$EA,
-      'A'#$AD'tepta'#$EE'i...');
+      'A'#$AD'tepta'#$EE'i...',
+      'Aguarde...',
+      'V'#$84'nta...',
+      'Vent...');
     Exit;
   End;
   If E = 'Current File:' Then
@@ -1510,7 +1770,10 @@ Begin
       #$C7#$F6#$C0#$E7' '#$C6#$C4#$C0#$CF':',
       #$92#$A5#$AA#$E3#$E9#$A8#$A9' '#$E4#$A0#$A9#$AB':',
       ':'#$F6#$E4#$A8#$CD#$E4#$C7' '#$BA#$E4#$E5#$E4#$C7,
-      'Fi'#$AD'ier curent:');
+      'Fi'#$AD'ier curent:',
+      'Ficheiro atual:',
+      'Aktuell fil:',
+      'Aktuel fil:');
     Exit;
   End;
   If E = 'The installation failed.' Then
@@ -1523,7 +1786,10 @@ Begin
       + #$D9'.',
       #$8E#$E8#$A8#$A1#$AA#$A0' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A8'.',
       '.'#$AA#$EA#$C8#$CB#$CA#$E4#$C7' '#$FB#$D4#$E1,
-      'Instalarea a e'#$AD'uat.');
+      'Instalarea a e'#$AD'uat.',
+      'A instala'#$87#$C6'o falhou.',
+      'Installationen misslyckades.',
+      'Installationen mislykkedes.');
     Exit;
   End;
   If E = 'The installation of OS/2-0 is complete.' Then
@@ -1537,7 +1803,10 @@ Begin
       #$93#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0' OS/2-0 '#$A7#$A0#$A2#$A5#$E0#$E8#$A5
       + #$AD#$A0'.',
       '.OS/2-0 '#$AA#$EA#$C8#$CB#$CA' '#$FB#$E5#$CA#$E3#$C7,
-      'Instalarea OS/2-0 s-a '#$8C'ncheiat.');
+      'Instalarea OS/2-0 s-a '#$8C'ncheiat.',
+      'A instala'#$87#$C6'o do OS/2-0 est'#$A0' conclu'#$A1'da.',
+      'Installationen av OS/2-0 '#$84'r klar.',
+      'Installationen af OS/2-0 er fuldf'#$9B'rt.');
     Exit;
   End;
   If E = ' files copied (' Then
@@ -1550,7 +1819,10 @@ Begin
       ' '#$E4#$A0#$A9#$AB#$AE#$A2' '#$E1#$AA#$AE#$AF#$A8#$E0#$AE#$A2#$A0#$AD#$AE
       + ' (',
       ') '#$F3#$CE#$D3#$E6' '#$EF#$CA' '#$BA#$E4#$E5' ',
-      ' fi'#$AD'iere copiate (');
+      ' fi'#$AD'iere copiate (',
+      ' ficheiros copiados (',
+      ' filer kopierade (',
+      ' filer kopieret (');
     Exit;
   End;
   If E = 'The partition table is full.' Then
@@ -1564,7 +1836,10 @@ Begin
       #$92#$A0#$A1#$AB#$A8#$E6#$A0' '#$E0#$A0#$A7#$A4#$A5#$AB#$AE#$A2' '#$A7#$A0
       + #$AF#$AE#$AB#$AD#$A5#$AD#$A0'.',
       '.'#$C6#$E4#$CA#$E5#$E5' '#$EF#$A8#$D3#$E2#$99#$C7' '#$FB#$E8#$CF#$CC,
-      'Tabela de parti'#$EE'ii este plin'#$C7'.');
+      'Tabela de parti'#$EE'ii este plin'#$C7'.',
+      'A tabela de parti'#$87#$E4'es est'#$A0' cheia.',
+      'Partitionstabellen '#$84'r full.',
+      'Partitionstabellen er fuld.');
     Exit;
   End;
   If E = 'A partition needs at least 16 MB.' Then
@@ -1579,7 +1854,10 @@ Begin
       + #$A5' '#$AC#$A5#$AD#$A5#$A5' 16 '#$8C#$81'.',
       '.'#$FB#$E2#$99#$C7' '#$F5#$E4#$D9' 16 MB '#$F5#$E4#$C7' '#$EF#$D3#$E2#$E4
       + #$C7' '#$AD#$A8#$CA#$CD#$EA,
-      'O parti'#$EE'ie necesit'#$C7' cel pu'#$EE'in 16 MB.');
+      'O parti'#$EE'ie necesit'#$C7' cel pu'#$EE'in 16 MB.',
+      'Uma parti'#$87#$C6'o precisa de pelo menos 16 MB.',
+      'En partition beh'#$94'ver minst 16 MB.',
+      'En partition skal v'#$91're mindst 16 MB.');
     Exit;
   End;
   If E = 'Disk write error.' Then
@@ -1593,7 +1871,10 @@ Begin
       + #$E1#$AA'.',
       '.'#$BE#$D1#$E2#$E4#$C7' '#$F5#$E4#$D9' '#$C9#$C8#$A8#$CA#$E3#$E4#$C7' '#$F6
       + #$E1' '#$A5#$D7#$CE,
-      'Eroare scriere disc.');
+      'Eroare scriere disc.',
+      'Erro de escrita no disco.',
+      'Fel vid skrivning till disken.',
+      'Fejl ved skrivning til disken.');
     Exit;
   End;
   If E = 'Select a free space first.' Then
@@ -1607,7 +1888,10 @@ Begin
       #$91#$AD#$A0#$E7#$A0#$AB#$A0' '#$A2#$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$E1#$A2
       + #$AE#$A1#$AE#$A4#$AD#$AE#$A5' '#$AC#$A5#$E1#$E2#$AE'.',
       '.'#$9D#$E8#$C3' '#$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5' '#$D1#$CA#$CE#$C7,
-      'Selecta'#$EE'i mai '#$8C'nt'#$83'i un spa'#$EE'iu liber.');
+      'Selecta'#$EE'i mai '#$8C'nt'#$83'i un spa'#$EE'iu liber.',
+      'Selecione primeiro um espa'#$87'o livre.',
+      'V'#$84'lj f'#$94'rst ett ledigt utrymme.',
+      'V'#$91'lg f'#$9B'rst en ledig plads.');
     Exit;
   End;
   If E = 'Delete partition ' Then
@@ -1618,7 +1902,10 @@ Begin
       #$C6#$C4#$C6#$BC#$BC#$C7' '#$BB#$E8#$C1#$A6': ',
       #$93#$A4#$A0#$AB#$A8#$E2#$EC' '#$E0#$A0#$A7#$A4#$A5#$AB' ',
       ' '#$EF#$D3#$E2#$E4#$C7' '#$BA#$D0#$CD,
-      #$B8'terge'#$EE'i parti'#$EE'ia ');
+      #$B8'terge'#$EE'i parti'#$EE'ia ',
+      'Eliminar a parti'#$87#$C6'o ',
+      'Ta bort partitionen ',
+      'Slet partitionen ');
     Exit;
   End;
   If E = 'All its data will be lost.' Then
@@ -1633,7 +1920,10 @@ Begin
       #$82#$E1#$A5' '#$A5#$A3#$AE' '#$A4#$A0#$AD#$AD#$EB#$A5' '#$A1#$E3#$A4#$E3
       + #$E2' '#$AF#$AE#$E2#$A5#$E0#$EF#$AD#$EB'.',
       '.'#$F3#$CA#$A8#$E6#$A8#$EA#$C8' '#$FB#$E3' '#$CF#$E2#$E1#$CA#$D3,
-      'Toate datele ei se vor pierde.');
+      'Toate datele ei se vor pierde.',
+      'Todos os seus dados ser'#$C6'o perdidos.',
+      'Alla dess data g'#$86'r f'#$94'rlorade.',
+      'Alle dens data g'#$86'r tabt.');
     Exit;
   End;
   If E = 'The start of the disk must be free (2 MB) for the OS/2-0 boot area: delete and create the partitions again.' Then
@@ -1664,7 +1954,12 @@ Begin
       + #$D7#$E6#$E5#$E4' (2 MB) '#$C9#$D1#$CD' '#$BE#$D1#$E2#$E4#$C7' '#$C9#$EA
       + #$C7#$CF#$C8' '#$F2#$E8#$E3#$CA' '#$F2#$C3' '#$A9#$CC#$EA,
       #$D7'nceputul discului trebuie s'#$C7' fie liber (2 MB) pentru zona de pornire OS/2-0: '#$AD
-      + 'terge'#$EE'i '#$AD'i crea'#$EE'i din nou parti'#$EE'iile.');
+      + 'terge'#$EE'i '#$AD'i crea'#$EE'i din nou parti'#$EE'iile.',
+      'O in'#$A1'cio do disco tem de estar livre (2 MB) para a '#$A0'rea de arranque do OS/2-0: elimine e crie de novo as parti'#$87
+      + #$E4'es.',
+      'Diskens b'#$94'rjan m'#$86'ste vara ledig (2 MB) f'#$94'r startomr'#$86
+      + 'det f'#$94'r OS/2-0: ta bort och skapa partitionerna igen.',
+      'Diskens begyndelse skal v'#$91're ledig (2 MB) til startomr'#$86'det for OS/2-0: slet partitionerne, og opret dem igen.');
     Exit;
   End;
   If E = 'Select an HPFS (07h) partition, or create one in a free space.' Then
@@ -1685,7 +1980,10 @@ Begin
       '.'#$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5' '#$F6#$E1' '#$A8#$E5#$D3#$E2' '#$C6
       + #$D4#$E6#$C3' '#$E8#$C3' '#$AC'(HPFS (07h '#$EF#$D3#$E2' '#$D1#$CA#$CE#$C7,
       'Selecta'#$EE'i o parti'#$EE'ie HPFS (07h) sau crea'#$EE'i una '#$8C'ntr-un spa'#$EE
-      + 'iu liber.');
+      + 'iu liber.',
+      'Selecione uma parti'#$87#$C6'o HPFS (07h) ou crie uma num espa'#$87'o livre.',
+      'V'#$84'lj en HPFS-partition (07h) eller skapa en i ett ledigt utrymme.',
+      'V'#$91'lg en HPFS-partition (07h), eller opret en p'#$86' ledig plads.');
     Exit;
   End;
   If E = 'Formatting failed (error ' Then
@@ -1698,7 +1996,10 @@ Begin
       #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5' '#$AD#$A5' '#$E3
       + #$A4#$A0#$AB#$AE#$E1#$EC' ('#$AE#$E8#$A8#$A1#$AA#$A0' ',
       ' '#$A5#$D7#$CE#$E4#$C7') '#$C9#$C6#$EA#$F4#$CA#$E4#$C7' '#$AA#$E4#$D4#$E1,
-      'Formatarea a e'#$AD'uat (eroare ');
+      'Formatarea a e'#$AD'uat (eroare ',
+      'A formata'#$87#$C6'o falhou (erro ',
+      'Formateringen misslyckades (fel ',
+      'Formateringen mislykkedes (fejl ');
     Exit;
   End;
   If E = 'No free space on the first hard disk: use the Advanced Installation.' Then
@@ -1726,7 +2027,12 @@ Begin
       + #$E4#$C7' '#$F5#$E4#$D9' '#$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5' '#$CF#$CC
       + #$E8#$CA' '#$9D,
       'Niciun spa'#$EE'iu liber pe primul disc dur: folosi'#$EE'i Instalarea avansat'#$C7
-      + '.');
+      + '.',
+      'N'#$C6'o h'#$A0' espa'#$87'o livre no primeiro disco r'#$A1'gido: use a Instala'#$87
+      + #$C6'o avan'#$87'ada.',
+      'Inget ledigt utrymme p'#$86' den f'#$94'rsta h'#$86'rddisken: anv'#$84
+      + 'nd Avancerad installation.',
+      'Ingen ledig plads p'#$86' den f'#$9B'rste harddisk: brug Avanceret installation.');
     Exit;
   End;
   If E = ' not found on the CD-ROM.' Then
@@ -1741,7 +2047,10 @@ Begin
       + #$AA#$E2'-'#$A4#$A8#$E1#$AA#$A5'.',
       '.'#$D7#$E8#$F7#$D6#$E5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$F5#$E4#$D9' '#$CF
       + #$E8#$CC#$E8#$E5' '#$D1#$EA#$DA' ',
-      ' nu a fost g'#$C7'sit pe CD-ROM.');
+      ' nu a fost g'#$C7'sit pe CD-ROM.',
+      ' n'#$C6'o encontrado no CD-ROM.',
+      ' hittades inte p'#$86' cd-skivan.',
+      ' blev ikke fundet p'#$86' cd-rom'#39'en.');
     Exit;
   End;
   If E = 'The boot area (start of the disk) is too small.' Then
@@ -1760,7 +2069,10 @@ Begin
       + #$E8#$AA#$AE#$AC' '#$AC#$A0#$AB#$A0'.',
       '.'#$C7#$CF#$CC' '#$C9#$D1#$EA#$F7#$D5' ('#$BE#$D1#$E2#$E4#$C7' '#$C9#$EA
       + #$C7#$CF#$C8') '#$DF#$9E#$E2#$9D#$C7' '#$C9#$E2#$D7#$E6#$E5,
-      'Zona de pornire ('#$8C'nceputul discului) este prea mic'#$C7'.');
+      'Zona de pornire ('#$8C'nceputul discului) este prea mic'#$C7'.',
+      'A '#$A0'rea de arranque (in'#$A1'cio do disco) '#$82' demasiado pequena.',
+      'Startomr'#$86'det (diskens b'#$94'rjan) '#$84'r f'#$94'r litet.',
+      'Startomr'#$86'det (diskens begyndelse) er for lille.');
     Exit;
   End;
   If E = ' cannot be read.' Then
@@ -1774,7 +2086,10 @@ Begin
       ' '#$AD#$A5' '#$E3#$A4#$A0#$A5#$E2#$E1#$EF' '#$AF#$E0#$AE#$E7#$A8#$E2#$A0
       + #$E2#$EC'.',
       '.'#$F3#$CA#$C1#$C7#$D1#$E2' '#$D1#$D0#$EC#$CA#$CA' ',
-      ' nu poate fi citit.');
+      ' nu poate fi citit.',
+      ' n'#$C6'o pode ser lido.',
+      ' kan inte l'#$84'sas.',
+      ' kan ikke l'#$91'ses.');
     Exit;
   End;
   If E = 'Cannot copy ' Then
@@ -1786,7 +2101,10 @@ Begin
       #$8D#$A5' '#$E3#$A4#$A0#$A5#$E2#$E1#$EF' '#$E1#$AA#$AE#$AF#$A8#$E0#$AE#$A2
       + #$A0#$E2#$EC' ',
       ' '#$AF#$D3#$E6' '#$D1#$D0#$EC#$CA,
-      'Nu se poate copia ');
+      'Nu se poate copia ',
+      'N'#$C6'o '#$82' poss'#$A1'vel copiar ',
+      'Det g'#$86'r inte att kopiera ',
+      'Kan ikke kopiere ');
     Exit;
   End;
   If E = 'The disk is full or cannot be written: ' Then
@@ -1802,7 +2120,10 @@ Begin
       + #$A0#$E9#$A8#$E9#$A5#$AD' '#$AE#$E2' '#$A7#$A0#$AF#$A8#$E1#$A8': ',
       ' :'#$F3#$EA#$E4#$D9' '#$C9#$C8#$A8#$CA#$E3#$E4#$C7' '#$F2#$E3#$E5#$EA' '#$9D
       + ' '#$E8#$C3' '#$C6#$E4#$CA#$E5#$E5' '#$BE#$D1#$E2#$E4#$C7,
-      'Discul este plin sau nu poate fi scris: ');
+      'Discul este plin sau nu poate fi scris: ',
+      'O disco est'#$A0' cheio ou n'#$C6'o pode ser escrito: ',
+      'Disken '#$84'r full eller kan inte skrivas: ',
+      'Disken er fuld eller kan ikke skrives: ');
     Exit;
   End;
   If E = 'Cannot write CONFIG.SYS.' Then
@@ -1816,7 +2137,10 @@ Begin
       #$8D#$A5' '#$E3#$A4#$A0#$A5#$E2#$E1#$EF' '#$A7#$A0#$AF#$A8#$E1#$A0#$E2#$EC
       + ' CONFIG.SYS.',
       '.CONFIG.SYS '#$C9#$C8#$A8#$CA#$E3' '#$AA#$D1#$D0#$EC#$CA,
-      'Nu se poate scrie CONFIG.SYS.');
+      'Nu se poate scrie CONFIG.SYS.',
+      'N'#$C6'o '#$82' poss'#$A1'vel escrever o CONFIG.SYS.',
+      'Det g'#$86'r inte att skriva CONFIG.SYS.',
+      'Kan ikke skrive CONFIG.SYS.');
     Exit;
   End;
   If E = 'Disk boot area' Then
@@ -1828,7 +2152,10 @@ Begin
       #$87#$A0#$A3#$E0#$E3#$A7#$AE#$E7#$AD#$A0#$EF' '#$AE#$A1#$AB#$A0#$E1#$E2
       + #$EC' '#$A4#$A8#$E1#$AA#$A0,
       #$BE#$D1#$E2#$E4#$C7' '#$DF#$9E#$E2#$C7' '#$C9#$E2#$D7#$E6#$E5,
-      'Zona de pornire disc');
+      'Zona de pornire disc',
+      #$B5'rea de arranque do disco',
+      'Diskens startomr'#$86'de',
+      'Diskens startomr'#$86'de');
     Exit;
   End;
   If E = 'Select the icon or the title of a choice to see its values; the fields with arrows change with the arrows. The language becomes SET LANGUAGE= in CONFIG.SYS.' Then
@@ -1864,7 +2191,12 @@ Begin
       + #$E4#$C7' '#$D2#$E5#$D1' '#$D1#$CA#$CE#$C7,
       'Selecta'#$EE'i pictograma sau titlul unei op'#$EE'iuni pentru a vedea valorile ei; c'#$83
       + 'mpurile cu s'#$C7'ge'#$EE'i se schimb'#$C7' cu s'#$C7'ge'#$EE'ile. Limba devine SET LANGUAGE= '#$8C
-      + 'n CONFIG.SYS.');
+      + 'n CONFIG.SYS.',
+      'Selecione o '#$A1'cone ou o t'#$A1'tulo de uma op'#$87#$C6'o para ver os seus valores; os campos com setas mudam com as setas. O idioma passa a SET LANGUAGE= no CONFIG.SYS.',
+      'V'#$84'lj ikonen eller rubriken f'#$94'r ett val f'#$94'r att se dess v'#$84
+      + 'rden; f'#$84'lten med pilar '#$84'ndras med pilarna. Spr'#$86'ket blir SET LANGUAGE= i CONFIG.SYS.',
+      'V'#$91'lg ikonet eller titlen p'#$86' et valg for at se dets v'#$91'rdier; felterne med pile '#$91
+      + 'ndres med pilene. Sproget bliver til SET LANGUAGE= i CONFIG.SYS.');
     Exit;
   End;
   If E = 'OS/2-0 is installed on an HPFS (07h) primary partition. The first 4 MB of the disk stay free for the boot area (OS2LDR, OS2KRNL, HPFS.IFS).' Then
@@ -1895,7 +2227,13 @@ Begin
       + #$E8#$C3' '#$F5#$E2#$C8#$CA' .(HPFS (07h '#$F6#$D3#$A8#$D3#$C3' '#$EF#$D3
       + #$E2' '#$F5#$E4#$D9' OS/2-0 '#$AA#$C8#$CB#$EA,
       'OS/2-0 se instaleaz'#$C7' pe o parti'#$EE'ie primar'#$C7' HPFS (07h). Primii 4 MB ai discului r'#$C7
-      + 'm'#$83'n liberi pentru zona de pornire (OS2LDR, OS2KRNL, HPFS.IFS).');
+      + 'm'#$83'n liberi pentru zona de pornire (OS2LDR, OS2KRNL, HPFS.IFS).',
+      'O OS/2-0 '#$82' instalado numa parti'#$87#$C6'o prim'#$A0'ria HPFS (07h). Os primeiros 4 MB do disco ficam livres para a '#$A0
+      + 'rea de arranque (OS2LDR, OS2KRNL, HPFS.IFS).',
+      'OS/2-0 installeras p'#$86' en prim'#$84'r HPFS-partition (07h). De f'#$94
+      + 'rsta 4 MB av disken f'#$94'rblir lediga f'#$94'r startomr'#$86'det (OS2LDR, OS2KRNL, HPFS.IFS).',
+      'OS/2-0 installeres p'#$86' en prim'#$91'r HPFS-partition (07h). De f'#$9B
+      + 'rste 4 MB af disken forbliver ledige til startomr'#$86'det (OS2LDR, OS2KRNL, HPFS.IFS).');
     Exit;
   End;
   If E = 'HPFS, the OS/2 file system, is the default. NTFS makes it easier to share files with Windows and Linux; OS/2-0 starts from either. Do not format: reinstall and keep the files.' Then
@@ -1940,7 +2278,12 @@ Begin
       'HPFS, sistemul de fi'#$AD'iere OS/2, este implicit. NTFS u'#$AD'ureaz'#$C7
       + ' partajarea fi'#$AD'ierelor cu Windows '#$AD'i Linux; OS/2-0 porne'#$AD
       + 'te de pe oricare. F'#$C7'r'#$C7' formatare: reinstalare cu p'#$C7'strarea fi'#$AD
-      + 'ierelor.');
+      + 'ierelor.',
+      'O HPFS, o sistema de ficheiros do OS/2, '#$82' a op'#$87#$C6'o predefinida. O NTFS facilita a partilha de ficheiros com Windows e Linux; o OS/2-0 arranca de ambos. N'#$C6
+      + 'o formatar: reinstalar e manter os ficheiros.',
+      'HPFS, filsystemet i OS/2, '#$84'r standard. NTFS g'#$94'r det l'#$84'ttare att dela filer med Windows och Linux; OS/2-0 startar fr'#$86
+      + 'n b'#$86'da. Formatera inte: installera om och beh'#$86'll filerna.',
+      'HPFS, filsystemet i OS/2, er standard. NTFS g'#$9B'r det lettere at dele filer med Windows og Linux; OS/2-0 starter fra begge. Formater ikke: geninstaller, og behold filerne.');
     Exit;
   End;
   If E = 'Use the mouse, or Tab and Enter.' Then
@@ -1956,7 +2299,10 @@ Begin
       + #$A8' Tab '#$A8' Enter.',
       '.Enter '#$E8' Tab '#$E8#$C3' '#$AC#$C9#$D1#$A5#$E1#$E4#$C7' '#$EF#$CF#$CE
       + #$CA#$D3#$C7,
-      'Folosi'#$EE'i mouse-ul sau Tab '#$AD'i Enter.');
+      'Folosi'#$EE'i mouse-ul sau Tab '#$AD'i Enter.',
+      'Utilize o rato, ou Tab e Enter.',
+      'Anv'#$84'nd musen eller Tabb och Retur.',
+      'Brug musen eller Tab og Enter.');
     Exit;
   End;
   If E = 'Exit the installation and restart the computer?' Then
@@ -1976,7 +2322,10 @@ Begin
       #$BF#$A9#$E8#$D3#$A8#$CD#$E4#$C7' '#$FB#$EA#$F7#$D4#$CA' '#$C9#$CF#$A8#$D9
       + #$C7#$E8' '#$AA#$EA#$C8#$CB#$CA#$E4#$C7' '#$F2#$E5' '#$AD#$E8#$D1#$CE#$E4
       + #$C7' '#$CF#$EA#$D1#$CA' '#$FB#$E7,
-      'Ie'#$AD'i'#$EE'i din instalare '#$AD'i reporni'#$EE'i computerul?');
+      'Ie'#$AD'i'#$EE'i din instalare '#$AD'i reporni'#$EE'i computerul?',
+      'Sair da instala'#$87#$C6'o e reiniciar o computador?',
+      'Avsluta installationen och starta om datorn?',
+      'Afslut installationen, og genstart computeren?');
     Exit;
   End;
   If E = 'Format the partition? All its data will be lost.' Then
@@ -1996,7 +2345,10 @@ Begin
       + #$E3#$A4#$E3#$E2' '#$AF#$AE#$E2#$A5#$E0#$EF#$AD#$EB'.',
       '.'#$F3#$CA#$A8#$E6#$A8#$EA#$C8' '#$FB#$E3' '#$CF#$E2#$E1#$CA#$D3' '#$BF
       + #$EF#$D3#$E2#$E4#$C7' '#$C9#$C6#$EA#$F4#$CA' '#$CF#$EA#$D1#$CA' '#$FB#$E7,
-      'Formata'#$EE'i parti'#$EE'ia? Toate datele ei se vor pierde.');
+      'Formata'#$EE'i parti'#$EE'ia? Toate datele ei se vor pierde.',
+      'Formatar a parti'#$87#$C6'o? Todos os seus dados ser'#$C6'o perdidos.',
+      'Formatera partitionen? Alla dess data g'#$86'r f'#$94'rlorade.',
+      'Formater partitionen? Alle dens data g'#$86'r tabt.');
     Exit;
   End;
   If E = 'Formatting, please wait...' Then
@@ -2012,7 +2364,10 @@ Begin
       + #$AE#$A6#$A4#$A8#$E2#$A5'...',
       '...'#$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$F5#$CC#$D1#$EA' '#$AC#$C9#$C6#$EA
       + #$F4#$CA#$E4#$C7' '#$D1#$A8#$CC,
-      'Formatare, a'#$AD'tepta'#$EE'i...');
+      'Formatare, a'#$AD'tepta'#$EE'i...',
+      'A formatar, aguarde...',
+      'Formaterar, v'#$84'nta...',
+      'Formaterer, vent...');
     Exit;
   End;
   If (Length(E) > 65) And (Copy(E, 1, 37) = 'The hard disk now starts OS/2-0: the ') And (Copy(E, Length(E) - 27, 28) = ' partition will be drive C:.') Then
@@ -2036,7 +2391,11 @@ Begin
       '.:C '#$FC#$D1#$CD#$E5#$E4#$C7' % '#$EF#$D3#$E2#$E4#$C7' '#$AE#$C8#$D5#$EA
       + #$D3' :'#$A9#$E4#$D5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$F2#$E5' '#$F2#$F9
       + #$C7' OS/2-0 '#$C3#$CF#$C8#$EA,
-      'Discul dur porne'#$AD'te acum OS/2-0: parti'#$EE'ia % va fi unitatea C:.');
+      'Discul dur porne'#$AD'te acum OS/2-0: parti'#$EE'ia % va fi unitatea C:.',
+      'O disco r'#$A1'gido arranca agora o OS/2-0: a parti'#$87#$C6'o % ser'#$A0
+      + ' a unidade C:.',
+      'H'#$86'rddisken startar nu OS/2-0: partitionen % blir enhet C:.',
+      'Harddisken starter nu OS/2-0: partitionen % bliver drev C:.');
     P := Pos('%', R);
     If P > 0 Then R := Copy(R, 1, P - 1) + V + Copy(R, P + 1, 255);
     Exit;
@@ -2075,7 +2434,13 @@ Begin
       + #$D1#$CD#$E5#$E4#$C7' '#$F2#$E5' '#$D7#$E8#$F7#$D6#$E5#$E4#$C7' '#$BE#$D1
       + #$E2#$E4#$C7' '#$AD#$D1#$CE#$C3,
       'Scoate'#$EE'i CD-ROM-ul din unitate, apoi selecta'#$EE'i Reporne'#$AD'te. Limba (%) '#$AD
-      + 'i celelalte set'#$C7'ri pot fi modificate ulterior '#$8C'n Configurare sistem.');
+      + 'i celelalte set'#$C7'ri pot fi modificate ulterior '#$8C'n Configurare sistem.',
+      'Retire o CD-ROM da unidade e selecione Reiniciar. O idioma (%) e as outras defini'#$87
+      + #$E4'es podem ser alterados mais tarde na Configura'#$87#$C6'o do sistema.',
+      'Ta ut cd-skivan ur enheten och v'#$84'lj Starta om. Spr'#$86'ket (%) och de andra inst'#$84
+      + 'llningarna kan '#$84'ndras senare i Systeminst'#$84'llningar.',
+      'Tag cd-rom'#39'en ud af drevet, og v'#$91'lg Genstart. Sproget (%) og de andre indstillinger kan '#$91
+      + 'ndres senere i Systemops'#$91'tning.');
     P := Pos('%', R);
     If P > 0 Then R := Copy(R, 1, P - 1) + V + Copy(R, P + 1, 255);
     Exit;
@@ -2084,9 +2449,8 @@ End;
 { --- fin des textes CJK --- }
 
 { texte de l'assistant : francais, anglais, allemand, espagnol, italien,
-  albanais ; japonais, chinois, coreen, russe, arabe et roumain (CjkText, a partir
-  du texte anglais) ; le portugais, le suedois et le danois sont proposes
-  pour LANGUAGE, l'assistant les affiche en anglais }
+  albanais ; portugais, suedois, danois, japonais, chinois, coreen, russe,
+  arabe et roumain (CjkText, a partir du texte anglais) }
 Function L(F, E, G, S, I, A : String) : String;
 Var R : String;
 Begin
@@ -2096,7 +2460,9 @@ Begin
     3 : L := S;
     4 : L := I;
     5 : L := A;
-    9, 10, 11, 12, 13, 14 : If CjkText(Lang, E, R) Then L := R Else L := E;
+    { portugais, suedois, danois (page 850) et langues de CjkText : par le
+      texte anglais (TOOLS/MKCJKTX.PY) }
+    6, 7, 8, 9, 10, 11, 12, 13, 14 : If CjkText(Lang, E, R) Then L := R Else L := E;
   Else
     L := E;
   End;

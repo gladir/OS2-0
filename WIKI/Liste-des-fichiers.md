@@ -560,11 +560,11 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKCJKTX.PY</b></td>
-			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; aussi les textes russes (page 866), arabes (page 864, par TOOLS/CP864.PY) et roumains (page 852) ; signale les textes anglais sans traduction.</td>
+			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; aussi les textes russes (page 866), arabes (page 864, par TOOLS/CP864.PY) et roumains (page 852), et (corrigé) portugais, suédois et danois (page 850, table <code>PSD</code>) ; signale les textes anglais sans traduction.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKSBCS.PY</b></td>
-			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe) et 852 (roumain), 3 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin.</td>
+			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/CP864.PY</b></td>

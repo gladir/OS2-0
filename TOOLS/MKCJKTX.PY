@@ -9,7 +9,9 @@
 # 932, Shift-JIS), le chinois simplifie (CN, page 1381, GB 2312) et le
 # coreen (KR, page 949, KS X 1001), ainsi que pour le russe (RU, page 866)
 # et l'arabe (AR, page 864 : formes de presentation en ordre visuel, mises
-# en forme par TOOLS/CP864.PY) et le roumain (RO, page 852, table RO), L
+# en forme par TOOLS/CP864.PY), le roumain (RO, page 852, table RO), ainsi
+# que le portugais (PT), le suedois (SE) et le danois (DK) (page 850,
+# table PSD), L
 # cherche le texte anglais dans la
 # fonction CjkText, ecrite par cet outil entre les lignes
 #   { --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }
@@ -426,7 +428,182 @@ RO = {
  'Formatting, please wait...': 'Formatare, așteptați...',
 }
 
-CODECS = ('cp932', 'gb2312', 'euc_kr', 'cp866', None, 'cp852')
+# portugais (PT), suedois (SE) et danois (DK), page 850 : anglais -> (pt, sv, da)
+PSD = {
+ 'Country': ('País', 'Land', 'Land'),
+ 'Keyboard': ('Teclado', 'Tangentbord', 'Tastatur'),
+ 'Language': ('Idioma', 'Språk', 'Sprog'),
+ 'Mouse': ('Rato', 'Mus', 'Mus'),
+ 'Serial Device Support': ('Suporte de dispositivos série', 'Stöd för serieenheter', 'Serielle enheder'),
+ 'Primary Display': ('Ecrã principal', 'Primär bildskärm', 'Primær skærm'),
+ 'Secondary Display': ('Ecrã secundário', 'Sekundär bildskärm', 'Sekundær skærm'),
+ 'Advanced Power Management': ('Gestão avançada de energia', 'Avancerad energisparfunktion', 'Avanceret strømstyring'),
+ 'PCMCIA Support': ('Suporte PCMCIA', 'Stöd för PCMCIA', 'Understøttelse af PCMCIA'),
+ 'CD-ROM Device Support': ('Suporte de unidades CD-ROM', 'Stöd för CD-ROM-enheter', 'Understøttelse af cd-rom-drev'),
+ 'Printer': ('Impressora', 'Skrivare', 'Printer'),
+ 'Multimedia Device Support': ('Suporte multimédia', 'Stöd för multimediaenheter', 'Multimedieenheder'),
+ 'SCSI Adapter Support': ('Suporte de adaptadores SCSI', 'Stöd för SCSI-kort', 'Understøttelse af SCSI-kort'),
+ 'No Support Installed': ('Sem suporte instalado', 'Inget stöd installerat', 'Ingen understøttelse'),
+ 'PS/2 (tm) Style Pointing Device': ('Rato PS/2 (tm)', 'Mus av PS/2 (tm)-typ', 'Mus af PS/2 (tm)-typen'),
+ 'No Mouse': ('Sem rato', 'Ingen mus', 'Ingen mus'),
+ 'colors': ('cores', 'färger', 'farver'),
+ 'None': ('Nenhum', 'Ingen', 'Ingen'),
+ 'Support Installed': ('Suporte instalado', 'Stöd installerat', 'Understøttelse installeret'),
+ 'Other': ('Outro', 'Annan', 'Anden'),
+ 'No printers attached': ('Sem impressora', 'Ingen skrivare', 'Ingen printer'),
+ 'Automatic detection': ('Deteção automática', 'Hitta automatiskt', 'Find automatisk'),
+ 'OS/2-0 Installation': ('Instalação do OS/2-0', 'Installation av OS/2-0', 'Installation af OS/2-0'),
+ 'Back': ('Anterior', 'Bakåt', 'Tilbage'),
+ 'Help': ('Ajuda', 'Hjälp', 'Hjælp'),
+ 'Extended': ('Estendida', 'Utökad', 'Udvidet'),
+ 'Free space': ('Espaço livre', 'Ledigt utrymme', 'Ledig plads'),
+ 'startable': ('arrancável', 'startbar', 'startbar'),
+ 'Cancel': ('Cancelar', 'Avbryt', 'Annuller'),
+ 'Welcome': ('Bem-vindo', 'Välkommen', 'Velkommen'),
+ 'System Configuration': ('Configuração do sistema', 'Systemkonfiguration', 'Systemkonfiguration'),
+ 'Hard Disk Partitioning': ('Partição do disco rígido', 'Partitionering av hårddisken', 'Partitionering af harddisken'),
+ 'Formatting': ('Formatação', 'Formatering', 'Formatering'),
+ 'Select Components': ('Selecionar componentes', 'Välj komponenter', 'Vælg komponenter'),
+ 'Transferring Files': ('Transferência de ficheiros', 'Överföring av filer', 'Overførsel af filer'),
+ 'Installation Complete': ('Instalação concluída', 'Installationen är klar', 'Installationen er fuldført'),
+ 'Easy Installation': ('Instalação fácil', 'Enkel installation', 'Nem installation'),
+ 'Advanced Installation': ('Instalação avançada', 'Avancerad installation', 'Avanceret installation'),
+ 'Exit': ('Sair', 'Avsluta', 'Afslut'),
+ 'Create': ('Criar', 'Skapa', 'Opret'),
+ 'Delete': ('Eliminar', 'Ta bort', 'Slet'),
+ 'Install on this partition': ('Instalar nesta partição', 'Installera på denna partition', 'Installer på denne partition'),
+ 'Next disk': ('Disco seguinte', 'Nästa disk', 'Næste disk'),
+ 'HPFS - High Performance File System (recommended)': ('HPFS - Sistema de ficheiros de alto desempenho (recomendado)',
+   'HPFS - Högpresterande filsystem (rekommenderas)', 'HPFS - Højtydende filsystem (anbefales)'),
+ 'NTFS - shared with Windows and Linux (NTFS.IFS)': ('NTFS - partilhado com Windows e Linux (NTFS.IFS)',
+   'NTFS - delas med Windows och Linux (NTFS.IFS)', 'NTFS - deles med Windows og Linux (NTFS.IFS)'),
+ 'FAT32 - readable everywhere: DOS, Windows, Linux (FAT32.IFS)': ('FAT32 - legível em todo o lado: DOS, Windows, Linux (FAT32.IFS)',
+   'FAT32 - läsbart överallt: DOS, Windows, Linux (FAT32.IFS)', 'FAT32 - kan læses overalt: DOS, Windows, Linux (FAT32.IFS)'),
+ 'Do not format: keep the existing files (HPFS, NTFS, FAT32)': ('Não formatar: manter os ficheiros existentes (HPFS, NTFS, FAT32)',
+   'Formatera inte: behåll befintliga filer (HPFS, NTFS, FAT32)', 'Formater ikke: behold de eksisterende filer (HPFS, NTFS, FAT32)'),
+ 'Format': ('Formatar', 'Formatera', 'Formater'),
+ 'Base system and Presentation Manager': ('Sistema base e Presentation Manager', 'Bassystem och Presentation Manager',
+   'Basissystem og Presentation Manager'),
+ 'Desktop (Workplace Shell) and LaunchPad': ('Ambiente de trabalho (Workplace Shell) e LaunchPad',
+   'Skrivbord (Workplace Shell) och LaunchPad', 'Skrivebord (Workplace Shell) og LaunchPad'),
+ 'Utilities (ATTRIB, XCOPY, EDLIN...)': ('Utilitários (ATTRIB, XCOPY, EDLIN...)', 'Verktyg (ATTRIB, XCOPY, EDLIN...)',
+   'Hjælpeprogrammer (ATTRIB, XCOPY, EDLIN...)'),
+ 'Library test programs (TEST*.EXE)': ('Programas de teste das bibliotecas (TEST*.EXE)', 'Testprogram för biblioteken (TEST*.EXE)',
+   'Testprogrammer til bibliotekerne (TEST*.EXE)'),
+ 'Virtual disk in memory (4 MB)': ('Disco virtual em memória (4 MB)', 'Virtuell disk i minnet (4 MB)', 'Virtuel disk i hukommelsen (4 MB)'),
+ 'Games and leisure (Klondike, Chess, Astromancie, Onirologie...)': ('Jogos e lazer (Klondike, Xadrez, Astromancie, Onirologie...)',
+   'Spel och fritid (Klondike, Schack, Astromancie, Onirologie...)', 'Spil og fritid (Klondike, Skak, Astromancie, Onirologie...)'),
+ 'Multimedia (Digital Audio, MP3 Player, Notator, sound cards)': ('Multimédia (Digital Audio, leitor MP3, Notator, placas de som)',
+   'Multimedia (Digital Audio, MP3-spelare, Notator, ljudkort)', 'Multimedier (Digital Audio, MP3-afspiller, Notator, lydkort)'),
+ 'TCP/IP networking (PRO/1000, PCnet ; Outlink, SMB network drives, PING)': (
+   'Rede TCP/IP (PRO/1000, PCnet ; Outlink, unidades de rede SMB, PING)',
+   'TCP/IP-nätverk (PRO/1000, PCnet ; Outlink, SMB-nätverksenheter, PING)',
+   'TCP/IP-netværk (PRO/1000, PCnet ; Outlink, SMB-netværksdrev, PING)'),
+ 'Install': ('Instalar', 'Installera', 'Installer'),
+ 'Restart': ('Reiniciar', 'Starta om', 'Genstart'),
+ 'Welcome to OS/2-0': ('Bem-vindo ao OS/2-0', 'Välkommen till OS/2-0', 'Velkommen til OS/2-0'),
+ 'This program installs OS/2-0 on a hard disk of your computer. OS/2-0 will then start from the hard disk, without the CD-ROM.': (
+   'Este programa instala o OS/2-0 num disco rígido do seu computador. O OS/2-0 arrancará depois a partir do disco rígido, sem o CD-ROM.',
+   'Detta program installerar OS/2-0 på en hårddisk i datorn. OS/2-0 startar sedan från hårddisken, utan cd-skivan.',
+   'Dette program installerer OS/2-0 på en harddisk i computeren. OS/2-0 starter derefter fra harddisken, uden cd-rom\'en.'),
+ 'Easy Installation: OS/2-0 uses the first hard disk (existing HPFS partition or all the free space) and the default choices. Advanced Installation: you partition the disk and choose the formatting and the components.': (
+   'Instalação fácil: o OS/2-0 usa o primeiro disco rígido (partição HPFS existente ou todo o espaço livre) e as opções predefinidas. Instalação avançada: particiona o disco e escolhe a formatação e os componentes.',
+   'Enkel installation: OS/2-0 använder den första hårddisken (befintlig HPFS-partition eller allt ledigt utrymme) och standardvalen. Avancerad installation: du partitionerar disken och väljer formatering och komponenter.',
+   'Nem installation: OS/2-0 bruger den første harddisk (eksisterende HPFS-partition eller al ledig plads) og standardvalgene. Avanceret installation: du partitionerer disken og vælger formatering og komponenter.'),
+ 'No IDE or SATA hard disk was found.': ('Não foi encontrado nenhum disco rígido IDE ou SATA.', 'Ingen IDE- eller SATA-hårddisk hittades.',
+   'Der blev ikke fundet nogen IDE- eller SATA-harddisk.'),
+ 'If the following hardware and country choices are correct, select OK. To change a choice, select the icon next to it.': (
+   'Se as seguintes opções de hardware e de país estiverem corretas, selecione OK. Para alterar uma opção, selecione o ícone ao lado.',
+   'Om följande val av maskinvara och land är riktiga väljer du OK. Ändra ett val genom att välja ikonen bredvid det.',
+   'Hvis de følgende valg af hardware og land er korrekte, skal du vælge OK. Vælg ikonet ved siden af et valg for at ændre det.'),
+ 'Locale': ('Região', 'Nationella inställningar', 'Landestandard'),
+ 'System': ('Sistema', 'System', 'System'),
+ 'Currently Installed Peripherals': ('Periféricos instalados', 'Installerade enheter', 'Installerede enheder'),
+ 'Select the partition where OS/2-0 is to be installed. To create an HPFS partition, select a free space, enter its size in MB and select Create.': (
+   'Selecione a partição onde o OS/2-0 será instalado. Para criar uma partição HPFS, selecione um espaço livre, indique o tamanho em MB e selecione Criar.',
+   'Välj den partition där OS/2-0 ska installeras. Skapa en HPFS-partition genom att välja ett ledigt utrymme, ange storleken i MB och välja Skapa.',
+   'Vælg den partition, hvor OS/2-0 skal installeres. Opret en HPFS-partition ved at vælge ledig plads, angive størrelsen i MB og vælge Opret.'),
+ 'No IDE or SATA hard disk.': ('Nenhum disco rígido IDE ou SATA.', 'Ingen IDE- eller SATA-hårddisk.', 'Ingen IDE- eller SATA-harddisk.'),
+ 'Disk ': ('Disco ', 'Disk ', 'Disk '),
+ 'Partition / type / drive / size': ('Partição / tipo / unidade / tamanho', 'Partition / typ / enhet / storlek',
+   'Partition / type / drev / størrelse'),
+ 'Size (MB):': ('Tamanho (MB):', 'Storlek (MB):', 'Størrelse (MB):'),
+ 'Selected partition: ': ('Partição selecionada: ', 'Vald partition: ', 'Valgt partition: '),
+ 'disk ': ('disco ', 'disk ', 'disk '),
+ 'File system:': ('Sistema de ficheiros:', 'Filsystem:', 'Filsystem:'),
+ 'Volume label:': ('Nome do volume:', 'Volymetikett:', 'Diskenhedsnavn:'),
+ 'Warning: formatting erases all the data on the partition.': ('Atenção: a formatação apaga todos os dados da partição.',
+   'Varning! Formateringen raderar alla data på partitionen.', 'Advarsel: formateringen sletter alle data på partitionen.'),
+ 'Select the OS/2-0 components to install on drive ': ('Selecione os componentes do OS/2-0 a instalar na unidade ',
+   'Välj de OS/2-0-komponenter som ska installeras på enhet ', 'Vælg de OS/2-0-komponenter, der skal installeres på drev '),
+ 'Space needed: ': ('Espaço necessário: ', 'Utrymme som behövs: ', 'Nødvendig plads: '),
+ 'Space available: ': ('Espaço disponível: ', 'Tillgängligt utrymme: ', 'Ledig plads: '),
+ 'Transferring files to your hard disk.': ('A transferir os ficheiros para o disco rígido.', 'Filerna överförs till hårddisken.',
+   'Filerne overføres til harddisken.'),
+ 'Please wait...': ('Aguarde...', 'Vänta...', 'Vent...'),
+ 'Current File:': ('Ficheiro atual:', 'Aktuell fil:', 'Aktuel fil:'),
+ 'The installation failed.': ('A instalação falhou.', 'Installationen misslyckades.', 'Installationen mislykkedes.'),
+ 'The installation of OS/2-0 is complete.': ('A instalação do OS/2-0 está concluída.', 'Installationen av OS/2-0 är klar.',
+   'Installationen af OS/2-0 er fuldført.'),
+ ' files copied (': (' ficheiros copiados (', ' filer kopierade (', ' filer kopieret ('),
+ 'The hard disk now starts OS/2-0: the % partition will be drive C:.': (
+   'O disco rígido arranca agora o OS/2-0: a partição % será a unidade C:.',
+   'Hårddisken startar nu OS/2-0: partitionen % blir enhet C:.',
+   'Harddisken starter nu OS/2-0: partitionen % bliver drev C:.'),
+ 'Remove the CD-ROM from the drive, then select Restart. The language (%) and the other settings can be changed later in System Setup.': (
+   'Retire o CD-ROM da unidade e selecione Reiniciar. O idioma (%) e as outras definições podem ser alterados mais tarde na Configuração do sistema.',
+   'Ta ut cd-skivan ur enheten och välj Starta om. Språket (%) och de andra inställningarna kan ändras senare i Systeminställningar.',
+   'Tag cd-rom\'en ud af drevet, og vælg Genstart. Sproget (%) og de andre indstillinger kan ændres senere i Systemopsætning.'),
+ 'The partition table is full.': ('A tabela de partições está cheia.', 'Partitionstabellen är full.', 'Partitionstabellen er fuld.'),
+ 'A partition needs at least 16 MB.': ('Uma partição precisa de pelo menos 16 MB.', 'En partition behöver minst 16 MB.',
+   'En partition skal være mindst 16 MB.'),
+ 'Disk write error.': ('Erro de escrita no disco.', 'Fel vid skrivning till disken.', 'Fejl ved skrivning til disken.'),
+ 'Select a free space first.': ('Selecione primeiro um espaço livre.', 'Välj först ett ledigt utrymme.', 'Vælg først en ledig plads.'),
+ 'Delete partition ': ('Eliminar a partição ', 'Ta bort partitionen ', 'Slet partitionen '),
+ 'All its data will be lost.': ('Todos os seus dados serão perdidos.', 'Alla dess data går förlorade.', 'Alle dens data går tabt.'),
+ 'The start of the disk must be free (2 MB) for the OS/2-0 boot area: delete and create the partitions again.': (
+   'O início do disco tem de estar livre (2 MB) para a área de arranque do OS/2-0: elimine e crie de novo as partições.',
+   'Diskens början måste vara ledig (2 MB) för startområdet för OS/2-0: ta bort och skapa partitionerna igen.',
+   'Diskens begyndelse skal være ledig (2 MB) til startområdet for OS/2-0: slet partitionerne, og opret dem igen.'),
+ 'Select an HPFS (07h) partition, or create one in a free space.': (
+   'Selecione uma partição HPFS (07h) ou crie uma num espaço livre.',
+   'Välj en HPFS-partition (07h) eller skapa en i ett ledigt utrymme.',
+   'Vælg en HPFS-partition (07h), eller opret en på ledig plads.'),
+ 'Formatting failed (error ': ('A formatação falhou (erro ', 'Formateringen misslyckades (fel ', 'Formateringen mislykkedes (fejl '),
+ 'No free space on the first hard disk: use the Advanced Installation.': (
+   'Não há espaço livre no primeiro disco rígido: use a Instalação avançada.',
+   'Inget ledigt utrymme på den första hårddisken: använd Avancerad installation.',
+   'Ingen ledig plads på den første harddisk: brug Avanceret installation.'),
+ ' not found on the CD-ROM.': (' não encontrado no CD-ROM.', ' hittades inte på cd-skivan.', ' blev ikke fundet på cd-rom\'en.'),
+ 'The boot area (start of the disk) is too small.': ('A área de arranque (início do disco) é demasiado pequena.',
+   'Startområdet (diskens början) är för litet.', 'Startområdet (diskens begyndelse) er for lille.'),
+ ' cannot be read.': (' não pode ser lido.', ' kan inte läsas.', ' kan ikke læses.'),
+ 'Cannot copy ': ('Não é possível copiar ', 'Det går inte att kopiera ', 'Kan ikke kopiere '),
+ 'The disk is full or cannot be written: ': ('O disco está cheio ou não pode ser escrito: ',
+   'Disken är full eller kan inte skrivas: ', 'Disken er fuld eller kan ikke skrives: '),
+ 'Cannot write CONFIG.SYS.': ('Não é possível escrever o CONFIG.SYS.', 'Det går inte att skriva CONFIG.SYS.', 'Kan ikke skrive CONFIG.SYS.'),
+ 'Disk boot area': ('Área de arranque do disco', 'Diskens startområde', 'Diskens startområde'),
+ 'Select the icon or the title of a choice to see its values; the fields with arrows change with the arrows. The language becomes SET LANGUAGE= in CONFIG.SYS.': (
+   'Selecione o ícone ou o título de uma opção para ver os seus valores; os campos com setas mudam com as setas. O idioma passa a SET LANGUAGE= no CONFIG.SYS.',
+   'Välj ikonen eller rubriken för ett val för att se dess värden; fälten med pilar ändras med pilarna. Språket blir SET LANGUAGE= i CONFIG.SYS.',
+   'Vælg ikonet eller titlen på et valg for at se dets værdier; felterne med pile ændres med pilene. Sproget bliver til SET LANGUAGE= i CONFIG.SYS.'),
+ 'OS/2-0 is installed on an HPFS (07h) primary partition. The first 4 MB of the disk stay free for the boot area (OS2LDR, OS2KRNL, HPFS.IFS).': (
+   'O OS/2-0 é instalado numa partição primária HPFS (07h). Os primeiros 4 MB do disco ficam livres para a área de arranque (OS2LDR, OS2KRNL, HPFS.IFS).',
+   'OS/2-0 installeras på en primär HPFS-partition (07h). De första 4 MB av disken förblir lediga för startområdet (OS2LDR, OS2KRNL, HPFS.IFS).',
+   'OS/2-0 installeres på en primær HPFS-partition (07h). De første 4 MB af disken forbliver ledige til startområdet (OS2LDR, OS2KRNL, HPFS.IFS).'),
+ 'HPFS, the OS/2 file system, is the default. NTFS makes it easier to share files with Windows and Linux; OS/2-0 starts from either. Do not format: reinstall and keep the files.': (
+   'O HPFS, o sistema de ficheiros do OS/2, é a opção predefinida. O NTFS facilita a partilha de ficheiros com Windows e Linux; o OS/2-0 arranca de ambos. Não formatar: reinstalar e manter os ficheiros.',
+   'HPFS, filsystemet i OS/2, är standard. NTFS gör det lättare att dela filer med Windows och Linux; OS/2-0 startar från båda. Formatera inte: installera om och behåll filerna.',
+   'HPFS, filsystemet i OS/2, er standard. NTFS gør det lettere at dele filer med Windows og Linux; OS/2-0 starter fra begge. Formater ikke: geninstaller, og behold filerne.'),
+ 'Use the mouse, or Tab and Enter.': ('Utilize o rato, ou Tab e Enter.', 'Använd musen eller Tabb och Retur.', 'Brug musen eller Tab og Enter.'),
+ 'Exit the installation and restart the computer?': ('Sair da instalação e reiniciar o computador?',
+   'Avsluta installationen och starta om datorn?', 'Afslut installationen, og genstart computeren?'),
+ 'Format the partition? All its data will be lost.': ('Formatar a partição? Todos os seus dados serão perdidos.',
+   'Formatera partitionen? Alla dess data går förlorade.', 'Formater partitionen? Alle dens data går tabt.'),
+ 'Formatting, please wait...': ('A formatar, aguarde...', 'Formaterar, vänta...', 'Formaterer, vent...'),
+}
+
+CODECS = ('cp932', 'gb2312', 'euc_kr', 'cp866', None, 'cp852', 'cp850', 'cp850', 'cp850')
 RO852 = str.maketrans('șțȘȚ', 'şţŞŢ')
 cp864 = importlib.machinery.SourceFileLoader(
     'cp864', os.path.join(os.path.dirname(os.path.abspath(__file__)), 'CP864.PY')).load_module()
@@ -477,14 +654,16 @@ out = []
 out.append('{ --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }')
 out.append('{ texte japonais (Lg 9, page 932), chinois (10, page 1381), coreen')
 out.append('  (11, page 949), russe (12, page 866), arabe (13, page 864, ordre')
-out.append('  visuel) ou roumain (14, page 852) du texte anglais E ; faux s\'il')
+out.append('  visuel), roumain (14, page 852), portugais (6), suedois (7) ou')
+out.append('  danois (8) (page 850) du texte anglais E ; faux s\'il')
 out.append('  n\'y en a pas. Un % de E est')
 out.append('  une partie variable, recopiee a la place du % de la traduction.')
 out.append('  ECRIT PAR TOOLS/MKCJKTX.PY : modifier les textes dans cet outil. }')
-out.append('Function CjkPick(Lg : LongInt; Var R : String; A, B, C, D, E, F : String) : Boolean;')
+out.append('Function CjkPick(Lg : LongInt; Var R : String; A, B, C, D, E, F, G, H, I : String) : Boolean;')
 out.append('Begin')
 out.append('  If Lg = 9 Then R := A Else If Lg = 10 Then R := B Else If Lg = 11 Then R := C')
-out.append('  Else If Lg = 12 Then R := D Else If Lg = 13 Then R := E Else R := F;')
+out.append('  Else If Lg = 12 Then R := D Else If Lg = 13 Then R := E Else If Lg = 14 Then R := F')
+out.append('  Else If Lg = 6 Then R := G Else If Lg = 7 Then R := H Else R := I;')
 out.append('  CjkPick := True;')
 out.append('End;')
 out.append('')
@@ -499,8 +678,10 @@ for e, j, c, k in T:
         sys.exit('sans traduction russe et arabe : ' + e)
     if e not in RO:
         sys.exit('sans traduction roumaine : ' + e)
+    if e not in PSD:
+        sys.exit('sans traduction portugaise, suedoise et danoise : ' + e)
     bs = []
-    for txt, cd in zip((j, c, k) + RA[e] + (RO[e],), CODECS):
+    for txt, cd in zip((j, c, k) + RA[e] + (RO[e],) + PSD[e], CODECS):
         b = enc(txt, cd)
         if len(b) > 255:
             sys.exit('trop long (%d octets) : %s' % (len(b), txt))
@@ -516,7 +697,10 @@ for e, j, c, k in T:
     out.append('      ' + lit(bs[2]) + ',')
     out.append('      ' + lit(bs[3]) + ',')
     out.append('      ' + lit(bs[4]) + ',')
-    out.append('      ' + lit(bs[5]) + ');')
+    out.append('      ' + lit(bs[5]) + ',')
+    out.append('      ' + lit(bs[6]) + ',')
+    out.append('      ' + lit(bs[7]) + ',')
+    out.append('      ' + lit(bs[8]) + ');')
     out.append('    Exit;')
     out.append('  End;')
 for e, bs in tmpl:
@@ -531,7 +715,10 @@ for e, bs in tmpl:
     out.append('      ' + lit(bs[2]) + ',')
     out.append('      ' + lit(bs[3]) + ',')
     out.append('      ' + lit(bs[4]) + ',')
-    out.append('      ' + lit(bs[5]) + ');')
+    out.append('      ' + lit(bs[5]) + ',')
+    out.append('      ' + lit(bs[6]) + ',')
+    out.append('      ' + lit(bs[7]) + ',')
+    out.append('      ' + lit(bs[8]) + ');')
     out.append('    P := Pos(\'%\', R);')
     out.append('    If P > 0 Then R := Copy(R, 1, P - 1) + V + Copy(R, P + 1, 255);')
     out.append('    Exit;')

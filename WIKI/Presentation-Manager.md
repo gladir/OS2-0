@@ -15,6 +15,7 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Caractères à double octet (japonais, chinois, coréen) (nouveau)](#caractères-à-double-octet-japonais-chinois-coréen-nouveau)
 - [Pages de codes 866 (cyrillique) et 864 (arabe) (nouveau)](#pages-de-codes-866-cyrillique-et-864-arabe-nouveau)
 - [Page de codes 852 (roumain) (nouveau)](#page-de-codes-852-roumain-nouveau)
+- [Page de codes 850 : vrais glyphes (corrigé)](#page-de-codes-850--vrais-glyphes-corrigé)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -237,3 +238,14 @@ La page 864 contient les <b>formes de présentation</b> de l'arabe (isolée, ini
 ## Page de codes 852 (roumain) (nouveau)
 
 PMWIN.DLL et PMGPI.DLL dessinent aussi la page de codes **852** (Europe centrale), pour le roumain : `WinSetCp(hmq, 852)` et `GpiSetCp(hps, 852)`. Le tableau `SbFontL` a une troisième page, écrite par [TOOLS/MKSBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSBCS.PY). Un caractère qui a la même place dans les pages 437 et 850 (é, ü, Ç, les cadres et les trames) est pris dans la police du système, par le tableau `Sb852Map`, pour que le texte garde la même allure. Les autres caractères (ă, â au bon endroit, ş, ţ, ł, ő...) viennent de GNU Unifont, mis en gras. Voir [Roumain](Installation#roumain-nouveau) et [Bureau en roumain](Workplace-Shell#bureau-en-roumain-nouveau).
+
+## Page de codes 850 : vrais glyphes (corrigé)
+
+<b>Corrigé.</b> La police 8 x 16 de PMWIN est lue dans le VGA (VioGetFont) : c'est la page **437**. Les lettres de la page 850 qui n'y sont pas (ã, õ, ø, Ø, Á, Â, À, Ê, Í, Ó, Ô, Ú...) sortaient en caractères de cadre ou en lettres grecques. PMWIN dessine maintenant les vrais glyphes de la page 850 :
+
+<ul>
+	<li>le tableau <code>SbFontL</code> a une quatrième page, écrite par [TOOLS/MKSBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSBCS.PY) à partir de GNU Unifont (en gras, comme la police du VGA), et <code>Sb850Map</code> renvoie à la police du système un caractère qui existe aussi en page 437 (é, ç, ü, cadres de même place...) ;</li>
+	<li>seulement pour une file de messages dont la page a été choisie par <code>WinSetCp(hmq, 850)</code> : le bureau (PMSHELL), le LaunchPad et l'installation le font. Les autres programmes gardent l'affichage d'avant, parce que certains écrivent des caractères de la page 437 (π, Σ, ≥, cadres) dans leurs textes de PM.</li>
+</ul>
+
+Essai (QEMU) : installation en portugais et en danois (ã, õ, ø, æ, å), bureau en portugais et en français.
