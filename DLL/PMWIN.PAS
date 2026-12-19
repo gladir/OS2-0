@@ -362,7 +362,7 @@ Var
   { mode integre de VirtualBox (VBOXGST.DLL, commandes 8 et 9) : mode
     de l'hote (1 : region visible), somme de la derniere region envoyee,
     rectangles (x1, y1, x2, y2, origine en haut a gauche) }
-  VbxSeam, VbxSum : LongInt;
+  VbxSeam, VbxSum, VbxSeamT : LongInt;
   VbxRc : Array[0..128 * 4 - 1] Of LongInt;
   GMode : LongInt;                        { 1 : ecran graphique }
   Susp, SuspPid, SuspTook : LongInt;      { ecran prete a un programme (WINSUSPENDSCREEN) }
@@ -7364,9 +7364,15 @@ Function VBoxSimWanted : Boolean; Forward;
   envoyee, les fenetres de premier niveau visibles (enfants du bureau),
   sans le fond du bureau de PMSHELL (classe WPDesktop) ni celui de PM.
   La region n'est renvoyee que si elle a change (somme des rectangles et
-  taille de l'ecran). }
+  taille de l'ecran).
+  Corrige : elle est aussi renvoyee toutes les secondes, meme sans
+  changement. L'interface de VirtualBox refuse la region (E_FAIL, sans la
+  garder) pendant qu'elle remplace sa fenetre normale par celle du mode
+  integre ; une region envoyee a ce moment-la etait perdue et, tant
+  qu'aucune fenetre ne bougeait, le mode integre ne montrait rien, pas
+  meme la fenetre active. }
 Procedure VBoxSeamless;
-Var I, N, X1, Y1, X2, Y2, Sum : LongInt;
+Var I, N, X1, Y1, X2, Y2, Sum, K : LongInt;
 Begin
   VbxPk[0] := 8; VbxPk[1] := 0;
   If CallVb(VbxFn, LongInt(@VbxPk)) <> 0 Then
@@ -7387,8 +7393,10 @@ Begin
           Inc(N);
         End;
   If Sum = 0 Then Sum := 1;
-  If Sum = VbxSum Then Exit;
+  K := KGetTickCount;
+  If (Sum = VbxSum) And (K - VbxSeamT < 1000) And (K - VbxSeamT >= 0) Then Exit;
   VbxSum := Sum;
+  VbxSeamT := K;
   VbxPk[0] := 9; VbxPk[1] := N; VbxPk[2] := LongInt(@VbxRc);
   Dummy := CallVb(VbxFn, LongInt(@VbxPk));
 End;
@@ -7445,6 +7453,8 @@ Begin
   If WinSetScreenMode(W, Hh, B) = 0 Then
     If WinSetScreenMode(W, Hh, 16) = 0 Then
       If WinSetScreenMode(W, Hh, 8) = 0 Then Exit;
+  { mode integre : la region repart aussitot (nouvelle taille) }
+  VbxSum := 0; VbxSeamT := 0;
   Dummy := WinBroadcastMsg(HWND_DESKTOP, WM_SYSVALUECHANGED, 20, 21, 0);
 End;
 
@@ -17121,7 +17131,7 @@ Var
 
 BEGIN
   GShad := 0; GDirty := 0; GFlushT := 0; GFlushLock := 0; GShadBlk := 0;
-  VbxFn := 0; VbxNext := 0; VbxSeam := 0; VbxSum := 0;
+  VbxFn := 0; VbxNext := 0; VbxSeam := 0; VbxSum := 0; VbxSeamT := 0;
   HwBit := $80000000;
   DropCombo := -1; DropList := -1; DropFill := 0;
   GMode := 0;
