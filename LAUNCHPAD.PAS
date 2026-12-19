@@ -79,6 +79,7 @@ Const
   CLR_DARKCYAN = 13; CLR_BROWN = 14; CLR_PALEGRAY = 15;
   DRO_FILL = 1; DRO_OUTLINE = 2;
   WM_REQUEST = WM_USER + 1;      { demande au bureau / objet depose (PMSHELL) }
+  WM_LANGUAGE = WM_USER + 3;     { le bureau change de langue (mp1 : langue) }
 
   { genres d'objets }
   K_FOLDER = 1; K_DRIVES = 2; K_CMD = 3; K_HELP = 4; K_PRINTER = 5; K_PROG = 6; K_BATCH = 7;
@@ -142,6 +143,8 @@ Function DosQueryPathInfo(PName, Level, PInfo, Cb : LongInt) : LongInt; External
 { --- PMWIN.DLL --- }
 Function WinInitialize(Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinCreateMsgQueue(Hab, N : LongInt) : LongInt; External 'PMWIN';
+Function WinSetCp(Hmq, Cp : LongInt) : LongInt; External 'PMWIN';
+Function KGetEnv(PName, PBuf, Cb : LongInt) : LongInt; External 'DOSCALLS' Name 'GetEnvironmentVariableA';
 Function WinGetMsg(Hab, P, HF, First, Last : LongInt) : LongInt; External 'PMWIN';
 Function WinDispatchMsg(Hab, P : LongInt) : LongInt; External 'PMWIN';
 Function WinRegisterClass(Hab, PName, Proc, Style, Cb : LongInt) : LongInt; External 'PMWIN';
@@ -334,9 +337,737 @@ Begin
   BaseName := Copy(S, K + 1, 255);
 End;
 
+{ ==================================================================== }
+{ Langue du LaunchPad                                                   }
+{ ==================================================================== }
+{ Comme le bureau (PMSHELL.PAS), le LaunchPad garde ses textes en
+  francais et les traduit a l'affichage (Tr) dans la langue LangTr :
+  1 anglais, 2 allemand, 3 espagnol, 4 italien, 5 albanais, 6 portugais,
+  7 suedois, 8 danois, 9 japonais, 10 chinois, 11 coreen, 12 russe,
+  13 arabe. La langue est celle de SET LANGUAGE= au demarrage ; le bureau
+  envoie WM_LANGUAGE (mp1 : langue) quand elle change dans le carnet
+  Systeme - Parametres. Les traductions sont ecrites par
+  TOOLS/MKSHELTX.PY. }
+Var
+  LangTr : LongInt;
+
+{ --- debut des traductions du bureau (TOOLS/MKSHELTX.PY) --- }
+{ ECRIT PAR TOOLS/MKSHELTX.PY : modifier les textes dans cet outil.
+  TrIdx : numero du texte francais S (-1 : sans traduction), par le
+  hachage H = (H * 31 + octet) And $FFFF, Mod 512 ; TrGet : texte K
+  dans la langue Lg (1 a 13, voir LangTr). }
+Function TrIdx(S : String) : LongInt;
+Var H, J : LongInt;
+Begin
+  TrIdx := -1;
+  H := 0;
+  For J := 1 To Length(S) Do H := (H * 31 + Ord(S[J])) And $FFFF;
+  Case H Mod 512 Of
+    5 :
+      If S = 'Actualiser' Then TrIdx := 3;
+    51 :
+      If S = 'Verrouillage sans mot de passe.' Then TrIdx := 32;
+    72 :
+      If S = 'Imprimante' Then TrIdx := 14;
+    97 :
+      If S = 'Mot de passe de verrouillage...' Then TrIdx := 22;
+    98 :
+      If S = 'Ajouter au LaunchPad' Then TrIdx := 4;
+    107 :
+      If S = 'Verrouillage' Then TrIdx := 31;
+    123 :
+      If S = 'Mot de passe, puis Entree :' Then TrIdx := 24;
+    144 :
+      If S = 'Imprimer un fichier' Then TrIdx := 16;
+    176 :
+      If S = 'Arret' Then TrIdx := 1;
+    185 :
+      If S = 'Ajouter au tiroir' Then TrIdx := 5;
+    197 :
+      If S = 'Annuler' Then TrIdx := 0;
+    222 :
+      If S = 'Fermer le LaunchPad ? (il revient au prochain demarrage)' Then TrIdx := 12;
+    223 :
+      If S = 'Imprimante - file d'#39'attente' Then TrIdx := 15;
+    228 :
+      If S = 'Rechercher des objets' Then TrIdx := 29;
+    247 :
+      If S = 'Imprimer...' Then TrIdx := 17;
+    258 :
+      If S = 'Fichier a imprimer :' Then TrIdx := 13;
+    259 :
+      If S = 'Aucun travail en attente.' Then TrIdx := 9;
+    277 :
+      If S = 'Ajouter au tiroir...' Then TrIdx := 6;
+    289 :
+      If S = 'Entree : deverrouiller' Then TrIdx := 10;
+    298 :
+      If S = 'Programme, fichier ou dossier (chemin complet) :' Then TrIdx := 27;
+    328 :
+      If S = 'Mot de passe incorrect' Then TrIdx := 23;
+    335 :
+      If S = 'Retirer cet objet' Then TrIdx := 30;
+    391 :
+      If S = 'OS/2 - systeme verrouille' Then TrIdx := 26;
+    397 :
+      If S = 'Ajouter un programme ou un dossier...' Then TrIdx := 7;
+    412 :
+      If S = 'Le bureau (PMSHELL) ne repond pas.' Then TrIdx := 18;
+    418 :
+      If S = 'Mot de passe (vide : aucun) :' Then TrIdx := 20;
+    453 :
+      If S = 'Annuler le travail' Then TrIdx := 8;
+    454 :
+      If S = 'Nom :' Then TrIdx := 25;
+    457 :
+      If S = 'Liste des fenetres' Then TrIdx := 2;
+    466 :
+      If S = 'Fermer le LaunchPad' Then TrIdx := 11;
+    475 :
+      If S = 'Masque : * et ? (exemple : *.CMD)' Then TrIdx := 19;
+    489 :
+      If S = 'Mot de passe de verrouillage enregistre.' Then TrIdx := 21;
+    503 :
+      If S = 'Rechercher' Then TrIdx := 28;
+  End;
+End;
+
+Function TrGet(K, Lg : LongInt) : String;
+Var R : String;
+Begin
+  R := '';
+  Case K Of
+    0 :
+      Case Lg Of
+        1 : R := 'Cancel';
+        2 : R := 'Abbrechen';
+        3 : R := 'Cancelar';
+        4 : R := 'Annulla';
+        5 : R := 'Anulo';
+        6 : R := 'Cancelar';
+        7 : R := 'Avbryt';
+        8 : R := 'Annuller';
+        9 : R := #$83'L'#$83#$83#$83#$93#$83'Z'#$83#$8B;
+        10 : R := #$C8#$A1#$CF#$FB;
+        11 : R := #$C3#$EB#$BC#$D2;
+        12 : R := #$8E#$E2#$AC#$A5#$AD#$A0;
+        13 : R := #$C1#$A8#$F7#$E4#$C7;
+      End;
+    1 :
+      Case Lg Of
+        1 : R := 'Shut down';
+        2 : R := 'Herunterfahren';
+        3 : R := 'Apagar';
+        4 : R := 'Arresto';
+        5 : R := 'Fikja';
+        6 : R := 'Encerrar';
+        7 : R := 'St'#$84'ng av';
+        8 : R := 'Luk ned';
+        9 : R := #$83'V'#$83#$83#$83'b'#$83'g'#$83'_'#$83'E'#$83#$93;
+        10 : R := #$B9#$D8#$BB#$FA;
+        11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$C1#$BE#$B7#$E1;
+        12 : R := #$87#$A0#$A2#$A5#$E0#$E8#$A5#$AD#$A8#$A5' '#$E0#$A0#$A1#$AE#$E2#$EB;
+        13 : R := #$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$BA#$A8#$E2#$EA#$C7;
+      End;
+    2 :
+      Case Lg Of
+        1 : R := 'Window List';
+        2 : R := 'Fensterliste';
+        3 : R := 'Lista de ventanas';
+        4 : R := 'Elenco finestre';
+        5 : R := 'Lista e dritareve';
+        6 : R := 'Lista de janelas';
+        7 : R := 'F'#$94'nsterlista';
+        8 : R := 'Vinduesliste';
+        9 : R := #$83'E'#$83'B'#$83#$93#$83'h'#$83'E'#$81'E'#$83#$8A#$83'X'#$83'g';
+        10 : R := #$B4#$B0#$BF#$DA#$C1#$D0#$B1#$ED;
+        11 : R := #$C3#$A2' '#$B8#$F1#$B7#$CF;
+        12 : R := #$91#$AF#$A8#$E1#$AE#$AA' '#$AE#$AA#$AE#$AD;
+        13 : R := #$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
+      End;
+    3 :
+      Case Lg Of
+        1 : R := 'Refresh';
+        2 : R := 'Aktualisieren';
+        3 : R := 'Actualizar';
+        4 : R := 'Aggiorna';
+        5 : R := 'Rifresko';
+        6 : R := 'Atualizar';
+        7 : R := 'Uppdatera';
+        8 : R := 'Opdater';
+        9 : R := #$8D#$C5#$90'V'#$95'\'#$8E#$A6;
+        10 : R := #$CB#$A2#$D0#$C2;
+        11 : R := #$BB#$F5#$B7#$CE' '#$B0#$ED#$C4#$A7;
+        12 : R := #$8E#$A1#$AD#$AE#$A2#$A8#$E2#$EC;
+        13 : R := #$AB#$EA#$CF#$CD#$CA;
+      End;
+    4 :
+      Case Lg Of
+        1 : R := 'Add to LaunchPad';
+        2 : R := 'Zum LaunchPad hinzuf'#$81'gen';
+        3 : R := 'A'#$A4'adir al LaunchPad';
+        4 : R := 'Aggiungi al LaunchPad';
+        5 : R := 'Shto te LaunchPad';
+        6 : R := 'Adicionar ao LaunchPad';
+        7 : R := 'L'#$84'gg till i LaunchPad';
+        8 : R := 'F'#$9B'j til LaunchPad';
+        9 : R := 'LaunchPad '#$82#$C9#$92#$C7#$89#$C1;
+        10 : R := #$CC#$ED#$BC#$D3#$B5#$BD' LaunchPad';
+        11 : R := 'LaunchPad'#$BF#$A1' '#$C3#$DF#$B0#$A1;
+        12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' LaunchPad';
+        13 : R := 'LaunchPad '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+      End;
+    5 :
+      Case Lg Of
+        1 : R := 'Add to drawer';
+        2 : R := 'Zur Schublade hinzuf'#$81'gen';
+        3 : R := 'A'#$A4'adir al caj'#$A2'n';
+        4 : R := 'Aggiungi al cassetto';
+        5 : R := 'Shto te sirtari';
+        6 : R := 'Adicionar '#$85' gaveta';
+        7 : R := 'L'#$84'gg till i l'#$86'dan';
+        8 : R := 'F'#$9B'j til skuffen';
+        9 : R := #$83'h'#$83#$8D#$83#$8F#$81'['#$82#$C9#$92#$C7#$89#$C1;
+        10 : R := #$CC#$ED#$BC#$D3#$B5#$BD#$B3#$E9#$CC#$EB;
+        11 : R := #$BC#$AD#$B6#$F8#$BF#$A1' '#$C3#$DF#$B0#$A1;
+        12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' '#$EF#$E9#$A8#$AA;
+        13 : R := #$AD#$D1#$CF#$E4#$C7' '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+      End;
+    6 :
+      Case Lg Of
+        1 : R := 'Add to drawer...';
+        2 : R := 'Zur Schublade hinzuf'#$81'gen...';
+        3 : R := 'A'#$A4'adir al caj'#$A2'n...';
+        4 : R := 'Aggiungi al cassetto...';
+        5 : R := 'Shto te sirtari...';
+        6 : R := 'Adicionar '#$85' gaveta...';
+        7 : R := 'L'#$84'gg till i l'#$86'dan...';
+        8 : R := 'F'#$9B'j til skuffen...';
+        9 : R := #$83'h'#$83#$8D#$83#$8F#$81'['#$82#$C9#$92#$C7#$89#$C1'...';
+        10 : R := #$CC#$ED#$BC#$D3#$B5#$BD#$B3#$E9#$CC#$EB'...';
+        11 : R := #$BC#$AD#$B6#$F8#$BF#$A1' '#$C3#$DF#$B0#$A1'...';
+        12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$A2' '#$EF#$E9#$A8#$AA'...';
+        13 : R := '...'#$AD#$D1#$CF#$E4#$C7' '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
+      End;
+    7 :
+      Case Lg Of
+        1 : R := 'Add a program or folder...';
+        2 : R := 'Programm oder Ordner hinzuf'#$81'gen...';
+        3 : R := 'A'#$A4'adir un programa o carpeta...';
+        4 : R := 'Aggiungi un programma o una cartella...';
+        5 : R := 'Shto nj'#$89' program ose dosje...';
+        6 : R := 'Adicionar um programa ou pasta...';
+        7 : R := 'L'#$84'gg till program eller mapp...';
+        8 : R := 'F'#$9B'j et program eller en mappe til...';
+        9 : R := #$83'v'#$83#$8D#$83'O'#$83#$89#$83#$80#$82#$DC#$82#$BD#$82#$CD#$83't'#$83
+        + 'H'#$83#$8B#$83'_'#$81'['#$82#$CC#$92#$C7#$89#$C1'...';
+        10 : R := #$CC#$ED#$BC#$D3#$B3#$CC#$D0#$F2#$BB#$F2#$CE#$C4#$BC#$FE#$BC#$D0'...';
+        11 : R := #$C7#$C1#$B7#$CE#$B1#$D7#$B7#$A5' '#$B6#$C7#$B4#$C2' '#$C6#$FA#$B4#$F5' '#$C3
+        + #$DF#$B0#$A1'...';
+        12 : R := #$84#$AE#$A1#$A0#$A2#$A8#$E2#$EC' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$AC#$E3
+        + ' '#$A8#$AB#$A8' '#$AF#$A0#$AF#$AA#$E3'...';
+        13 : R := '...'#$CF#$E4#$CC#$E5' '#$E8#$C3' '#$AD#$E5#$A8#$E6#$D1#$C8' '#$C9#$E1#$A8
+        + #$D6#$C7;
+      End;
+    8 :
+      Case Lg Of
+        1 : R := 'Cancel job';
+        2 : R := 'Auftrag abbrechen';
+        3 : R := 'Cancelar trabajo';
+        4 : R := 'Annulla lavoro';
+        5 : R := 'Anulo pun'#$89'n';
+        6 : R := 'Cancelar trabalho';
+        7 : R := 'Avbryt utskrift';
+        8 : R := 'Annuller job';
+        9 : R := #$83'W'#$83#$87#$83'u'#$82#$CC#$83'L'#$83#$83#$83#$93#$83'Z'#$83#$8B;
+        10 : R := #$C8#$A1#$CF#$FB#$D7#$F7#$D2#$B5;
+        11 : R := #$C0#$DB#$BE#$F7' '#$C3#$EB#$BC#$D2;
+        12 : R := #$8E#$E2#$AC#$A5#$AD#$A8#$E2#$EC' '#$A7#$A0#$A4#$A0#$AD#$A8#$A5;
+        13 : R := #$C9#$E5#$F4#$E5#$E4#$C7' '#$C1#$A8#$F7#$E4#$C7;
+      End;
+    9 :
+      Case Lg Of
+        1 : R := 'No jobs waiting.';
+        2 : R := 'Keine Auftr'#$84'ge in der Warteschlange.';
+        3 : R := 'No hay trabajos en espera.';
+        4 : R := 'Nessun lavoro in attesa.';
+        5 : R := 'Asnj'#$89' pun'#$89' n'#$89' pritje.';
+        6 : R := 'Nenhum trabalho em espera.';
+        7 : R := 'Inga utskrifter i k'#$94'.';
+        8 : R := 'Ingen job i k'#$9B'.';
+        9 : R := #$91#$D2#$8B'@'#$92#$86#$82#$CC#$83'W'#$83#$87#$83'u'#$82#$CD#$82#$A0#$82
+        + #$E8#$82#$DC#$82#$B9#$82#$F1#$81'B';
+        10 : R := #$C3#$BB#$D3#$D0#$B5#$C8#$B4#$FD#$B5#$C4#$D7#$F7#$D2#$B5#$A1#$A3;
+        11 : R := #$B4#$EB#$B1#$E2' '#$C1#$DF#$C0#$CE' '#$C0#$DB#$BE#$F7#$C0#$CC' '#$BE#$F8
+        + #$BD#$C0#$B4#$CF#$B4#$D9'.';
+        12 : R := #$8D#$A5#$E2' '#$A7#$A0#$A4#$A0#$AD#$A8#$A9' '#$A2' '#$AE#$E7#$A5#$E0#$A5
+        + #$A4#$A8'.';
+        13 : R := '.'#$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$F6#$E1' '#$EF#$A8#$F4#$E5' '#$CF#$CC
+        + #$E8#$CA' '#$9D;
+      End;
+    10 :
+      Case Lg Of
+        1 : R := 'Enter: unlock';
+        2 : R := 'Eingabe: entsperren';
+        3 : R := 'Intro: desbloquear';
+        4 : R := 'Invio: sblocca';
+        5 : R := 'Enter: zhblloko';
+        6 : R := 'Enter: desbloquear';
+        7 : R := 'Enter: l'#$86's upp';
+        8 : R := 'Enter: l'#$86's op';
+        9 : R := 'Enter: '#$83#$8D#$83'b'#$83'N'#$89#$F0#$8F#$9C;
+        10 : R := 'Enter: '#$BD#$E2#$B3#$FD#$CB#$F8#$B6#$A8;
+        11 : R := 'Enter: '#$C0#$E1#$B1#$DD' '#$C7#$D8#$C1#$A6;
+        12 : R := 'Enter: '#$E0#$A0#$A7#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$A0#$E2#$EC;
+        13 : R := #$FB#$E1#$E2#$E4#$C7' '#$C1#$A8#$F7#$E4#$C7' :Enter';
+      End;
+    11 :
+      Case Lg Of
+        1 : R := 'Close LaunchPad';
+        2 : R := 'LaunchPad schlie'#$E1'en';
+        3 : R := 'Cerrar LaunchPad';
+        4 : R := 'Chiudi LaunchPad';
+        5 : R := 'Mbyll LaunchPad';
+        6 : R := 'Fechar o LaunchPad';
+        7 : R := 'St'#$84'ng LaunchPad';
+        8 : R := 'Luk LaunchPad';
+        9 : R := 'LaunchPad '#$82#$F0#$95#$C2#$82#$B6#$82#$E9;
+        10 : R := #$B9#$D8#$B1#$D5' LaunchPad';
+        11 : R := 'LaunchPad '#$B4#$DD#$B1#$E2;
+        12 : R := #$87#$A0#$AA#$E0#$EB#$E2#$EC' LaunchPad';
+        13 : R := 'LaunchPad '#$F8#$9E#$DA#$C7;
+      End;
+    12 :
+      Case Lg Of
+        1 : R := 'Close the LaunchPad? (it returns at next startup)';
+        2 : R := 'LaunchPad schlie'#$E1'en? (beim n'#$84'chsten Start wieder da)';
+        3 : R := #$A8'Cerrar el LaunchPad? (vuelve en el pr'#$A2'ximo inicio)';
+        4 : R := 'Chiudere il LaunchPad? (torna al prossimo avvio)';
+        5 : R := 'T'#$89' mbyllet LaunchPad? (kthehet n'#$89' nisjen tjet'#$89'r)';
+        6 : R := 'Fechar o LaunchPad? (volta no pr'#$A2'ximo arranque)';
+        7 : R := 'St'#$84'nga LaunchPad? (kommer tillbaka vid n'#$84'sta start)';
+        8 : R := 'Lukke LaunchPad? (den vender tilbage ved n'#$91'ste start)';
+        9 : R := 'LaunchPad '#$82#$F0#$95#$C2#$82#$B6#$82#$DC#$82#$B7#$82#$A9'? ('#$8E#$9F
+        + #$89#$F1#$82#$CC#$8B'N'#$93#$AE#$8E#$9E#$82#$C9#$96#$DF#$82#$E8#$82#$DC
+        + #$82#$B7')';
+        10 : R := #$B9#$D8#$B1#$D5' LaunchPad? ('#$CF#$C2#$B4#$CE#$C6#$F4#$B6#$AF#$CA#$B1
+        + #$BB#$D6#$B8#$B4')';
+        11 : R := 'LaunchPad'#$B8#$A6' '#$B4#$DD#$C0#$B8#$BD#$C3#$B0#$DA#$BD#$C0#$B4#$CF#$B1
+        + #$EE'? ('#$B4#$D9#$C0#$BD' '#$BD#$C3#$C0#$DB' '#$BD#$C3' '#$BA#$B9#$BF#$F8
+        + ')';
+        12 : R := #$87#$A0#$AA#$E0#$EB#$E2#$EC' LaunchPad? ('#$AE#$AD' '#$A2#$A5#$E0#$AD#$A5
+        + #$E2#$E1#$EF' '#$AF#$E0#$A8' '#$E1#$AB#$A5#$A4#$E3#$EE#$E9#$A5#$AC' '#$A7
+        + #$A0#$AF#$E3#$E1#$AA#$A5')';
+        13 : R := '('#$F6#$E4#$A8#$CA#$E4#$C7' '#$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$CF#$E6#$D9
+        + ' '#$CF#$E8#$EC#$EA') '#$BF'LaunchPad '#$F8#$9E#$DA#$C7;
+      End;
+    13 :
+      Case Lg Of
+        1 : R := 'File to print:';
+        2 : R := 'Zu druckende Datei:';
+        3 : R := 'Archivo a imprimir:';
+        4 : R := 'File da stampare:';
+        5 : R := 'Skedari p'#$89'r shtyp:';
+        6 : R := 'Ficheiro a imprimir:';
+        7 : R := 'Fil att skriva ut:';
+        8 : R := 'Fil, der skal udskrives:';
+        9 : R := #$88#$F3#$8D#$FC#$82#$B7#$82#$E9#$83't'#$83'@'#$83'C'#$83#$8B':';
+        10 : R := #$D2#$AA#$B4#$F2#$D3#$A1#$B5#$C4#$CE#$C4#$BC#$FE':';
+        11 : R := #$C0#$CE#$BC#$E2#$C7#$D2' '#$C6#$C4#$C0#$CF':';
+        12 : R := #$94#$A0#$A9#$AB' '#$A4#$AB#$EF' '#$AF#$A5#$E7#$A0#$E2#$A8':';
+        13 : R := ':'#$F3#$CA#$D9#$A8#$C8#$D7' '#$CF#$C7#$D1#$E5#$E4#$C7' '#$BA#$E4#$E5#$E4
+        + #$C7;
+      End;
+    14 :
+      Case Lg Of
+        1 : R := 'Printer';
+        2 : R := 'Drucker';
+        3 : R := 'Impresora';
+        4 : R := 'Stampante';
+        5 : R := 'Printeri';
+        6 : R := 'Impressora';
+        7 : R := 'Skrivare';
+        8 : R := 'Printer';
+        9 : R := #$83'v'#$83#$8A#$83#$93#$83'^'#$81'[';
+        10 : R := #$B4#$F2#$D3#$A1#$BB#$FA;
+        11 : R := #$C7#$C1#$B8#$B0#$C5#$CD;
+        12 : R := #$8F#$E0#$A8#$AD#$E2#$A5#$E0;
+        13 : R := #$C9#$EC#$C8#$A8#$D7#$E4#$C7;
+      End;
+    15 :
+      Case Lg Of
+        1 : R := 'Printer - job queue';
+        2 : R := 'Drucker - Warteschlange';
+        3 : R := 'Impresora - cola de impresi'#$A2'n';
+        4 : R := 'Stampante - coda di stampa';
+        5 : R := 'Printeri - radha e pritjes';
+        6 : R := 'Impressora - fila de espera';
+        7 : R := 'Skrivare - utskriftsk'#$94;
+        8 : R := 'Printer - udskriftsk'#$9B;
+        9 : R := #$83'v'#$83#$8A#$83#$93#$83'^'#$81'[ - '#$83'W'#$83#$87#$83'u'#$91#$D2#$82
+        + #$BF#$8D's'#$97#$F1;
+        10 : R := #$B4#$F2#$D3#$A1#$BB#$FA' - '#$D7#$F7#$D2#$B5#$B6#$D3#$C1#$D0;
+        11 : R := #$C7#$C1#$B8#$B0#$C5#$CD' - '#$C0#$DB#$BE#$F7' '#$B4#$EB#$B1#$E2#$BF#$AD;
+        12 : R := #$8F#$E0#$A8#$AD#$E2#$A5#$E0' - '#$AE#$E7#$A5#$E0#$A5#$A4#$EC' '#$A7#$A0
+        + #$A4#$A0#$AD#$A8#$A9;
+        13 : R := #$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$C9#$E5#$C6#$A8#$E2' - '#$C9#$EC#$C8#$A8
+        + #$D7#$E4#$C7;
+      End;
+    16 :
+      Case Lg Of
+        1 : R := 'Print a file';
+        2 : R := 'Datei drucken';
+        3 : R := 'Imprimir un archivo';
+        4 : R := 'Stampa un file';
+        5 : R := 'Shtyp nj'#$89' skedar';
+        6 : R := 'Imprimir um ficheiro';
+        7 : R := 'Skriv ut en fil';
+        8 : R := 'Udskriv en fil';
+        9 : R := #$83't'#$83'@'#$83'C'#$83#$8B#$82#$CC#$88#$F3#$8D#$FC;
+        10 : R := #$B4#$F2#$D3#$A1#$CE#$C4#$BC#$FE;
+        11 : R := #$C6#$C4#$C0#$CF' '#$C0#$CE#$BC#$E2;
+        12 : R := #$8F#$A5#$E7#$A0#$E2#$EC' '#$E4#$A0#$A9#$AB#$A0;
+        13 : R := #$BA#$E4#$E5' '#$C9#$D9#$A8#$C8#$D7;
+      End;
+    17 :
+      Case Lg Of
+        1 : R := 'Print...';
+        2 : R := 'Drucken...';
+        3 : R := 'Imprimir...';
+        4 : R := 'Stampa...';
+        5 : R := 'Shtyp...';
+        6 : R := 'Imprimir...';
+        7 : R := 'Skriv ut...';
+        8 : R := 'Udskriv...';
+        9 : R := #$88#$F3#$8D#$FC'...';
+        10 : R := #$B4#$F2#$D3#$A1'...';
+        11 : R := #$C0#$CE#$BC#$E2'...';
+        12 : R := #$8F#$A5#$E7#$A0#$E2#$EC'...';
+        13 : R := '...'#$C9#$D9#$A8#$C8#$D7;
+      End;
+    18 :
+      Case Lg Of
+        1 : R := 'The desktop (PMSHELL) is not responding.';
+        2 : R := 'Die Arbeitsoberfl'#$84'che (PMSHELL) reagiert nicht.';
+        3 : R := 'El escritorio (PMSHELL) no responde.';
+        4 : R := 'La scrivania (PMSHELL) non risponde.';
+        5 : R := 'Desktopi (PMSHELL) nuk p'#$89'rgjigjet.';
+        6 : R := 'A '#$A0'rea de trabalho (PMSHELL) n'#$C6'o responde.';
+        7 : R := 'Skrivbordet (PMSHELL) svarar inte.';
+        8 : R := 'Skrivebordet (PMSHELL) svarer ikke.';
+        9 : R := #$83'f'#$83'X'#$83'N'#$83'g'#$83'b'#$83'v (PMSHELL) '#$82#$AA#$89#$9E#$93
+        + #$9A#$82#$B5#$82#$DC#$82#$B9#$82#$F1#$81'B';
+        10 : R := #$D7#$C0#$C3#$E6' (PMSHELL) '#$C3#$BB#$D3#$D0#$CF#$EC#$D3#$A6#$A1#$A3;
+        11 : R := #$B9#$D9#$C5#$C1' '#$C8#$AD#$B8#$E9'(PMSHELL)'#$C0#$CC' '#$C0#$C0#$B4#$E4
+        + #$C7#$CF#$C1#$F6' '#$BE#$CA#$BD#$C0#$B4#$CF#$B4#$D9'.';
+        12 : R := #$90#$A0#$A1#$AE#$E7#$A8#$A9' '#$E1#$E2#$AE#$AB' (PMSHELL) '#$AD#$A5' '#$AE
+        + #$E2#$A2#$A5#$E7#$A0#$A5#$E2'.';
+        13 : R := '.'#$A9#$EA#$CC#$CA#$D3#$EA' '#$9D' (PMSHELL) '#$A9#$CA#$E3#$E5#$E4#$C7
+        + ' '#$AE#$D7#$D3;
+      End;
+    19 :
+      Case Lg Of
+        1 : R := 'Mask: * and ? (example: *.CMD)';
+        2 : R := 'Maske: * und ? (Beispiel: *.CMD)';
+        3 : R := 'M'#$A0'scara: * y ? (ejemplo: *.CMD)';
+        4 : R := 'Maschera: * e ? (esempio: *.CMD)';
+        5 : R := 'Maska: * dhe ? (shembull: *.CMD)';
+        6 : R := 'M'#$A0'scara: * e ? (exemplo: *.CMD)';
+        7 : R := 'M'#$94'nster: * och ? (exempel: *.CMD)';
+        8 : R := 'Maske: * og ? (eksempel: *.CMD)';
+        9 : R := #$83'}'#$83'X'#$83'N: * '#$82#$C6' ? ('#$97#$E1': *.CMD)';
+        10 : R := #$D1#$DA#$C2#$EB': * '#$BA#$CD' ? ('#$C0#$FD#$C8#$E7': *.CMD)';
+        11 : R := #$B8#$B6#$BD#$BA#$C5#$A9': * '#$B9#$D7' ? ('#$BF#$B9': *.CMD)';
+        12 : R := #$8C#$A0#$E1#$AA#$A0': * '#$A8' ? ('#$AF#$E0#$A8#$AC#$A5#$E0': *.CMD)';
+        13 : R := '(CMD.* :'#$FB#$A8#$CB#$E5') ? '#$E8' * :'#$DF#$A8#$E6#$E2#$E4#$C7;
+      End;
+    20 :
+      Case Lg Of
+        1 : R := 'Password (empty: none):';
+        2 : R := 'Kennwort (leer: keines):';
+        3 : R := 'Contrase'#$A4'a (vac'#$A1'a: ninguna):';
+        4 : R := 'Password (vuota: nessuna):';
+        5 : R := 'Fjal'#$89'kalimi (bosh: asnj'#$89'):';
+        6 : R := 'Palavra-passe (vazia: nenhuma):';
+        7 : R := 'L'#$94'senord (tomt: inget):';
+        8 : R := 'Adgangskode (tom: ingen):';
+        9 : R := #$83'p'#$83'X'#$83#$8F#$81'['#$83'h ('#$8B#$F3': '#$82#$C8#$82#$B5'):';
+        10 : R := #$C3#$DC#$C2#$EB' ('#$BF#$D5': '#$CE#$DE'):';
+        11 : R := #$BE#$CF#$C8#$A3'('#$BA#$F1#$BF#$EC#$B8#$E9' '#$BE#$F8#$C0#$BD'):';
+        12 : R := #$8F#$A0#$E0#$AE#$AB#$EC' ('#$AF#$E3#$E1#$E2#$AE': '#$AD#$A5#$E2'):';
+        13 : R := ':('#$F2#$E8#$CF#$C8' :'#$C9#$DA#$D1#$A8#$E1') '#$D1#$E8#$D1#$E5#$E4#$C7
+        + ' '#$C9#$E5#$E4#$E3;
+      End;
+    21 :
+      Case Lg Of
+        1 : R := 'Lock password saved.';
+        2 : R := 'Sperrkennwort gespeichert.';
+        3 : R := 'Contrase'#$A4'a de bloqueo guardada.';
+        4 : R := 'Password di blocco salvata.';
+        5 : R := 'Fjal'#$89'kalimi i ky'#$87'jes u ruajt.';
+        6 : R := 'Palavra-passe de bloqueio guardada.';
+        7 : R := 'L'#$86'sl'#$94'senordet har sparats.';
+        8 : R := 'L'#$86'seadgangskoden er gemt.';
+        9 : R := #$83#$8D#$83'b'#$83'N'#$82#$CC#$83'p'#$83'X'#$83#$8F#$81'['#$83'h'#$82#$F0
+        + #$95#$DB#$91#$B6#$82#$B5#$82#$DC#$82#$B5#$82#$BD#$81'B';
+        10 : R := #$CB#$F8#$B6#$A8#$C3#$DC#$C2#$EB#$D2#$D1#$B1#$A3#$B4#$E6#$A1#$A3;
+        11 : R := #$C0#$E1#$B1#$DD' '#$BE#$CF#$C8#$A3#$B0#$A1' '#$C0#$FA#$C0#$E5#$B5#$C7#$BE
+        + #$FA#$BD#$C0#$B4#$CF#$B4#$D9'.';
+        12 : R := #$8F#$A0#$E0#$AE#$AB#$EC' '#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A8' '#$E1
+        + #$AE#$E5#$E0#$A0#$AD#$A5#$AD'.';
+        13 : R := '.'#$FB#$E1#$E2#$E4#$C7' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3' '#$D8#$E1
+        + #$CD' '#$EF#$CA;
+      End;
+    22 :
+      Case Lg Of
+        1 : R := 'Lock password...';
+        2 : R := 'Sperrkennwort...';
+        3 : R := 'Contrase'#$A4'a de bloqueo...';
+        4 : R := 'Password di blocco...';
+        5 : R := 'Fjal'#$89'kalimi i ky'#$87'jes...';
+        6 : R := 'Palavra-passe de bloqueio...';
+        7 : R := 'L'#$86'sl'#$94'senord...';
+        8 : R := 'L'#$86'seadgangskode...';
+        9 : R := #$83#$8D#$83'b'#$83'N'#$82#$CC#$83'p'#$83'X'#$83#$8F#$81'['#$83'h...';
+        10 : R := #$CB#$F8#$B6#$A8#$C3#$DC#$C2#$EB'...';
+        11 : R := #$C0#$E1#$B1#$DD' '#$BE#$CF#$C8#$A3'...';
+        12 : R := #$8F#$A0#$E0#$AE#$AB#$EC' '#$A1#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A8'...';
+        13 : R := '...'#$FB#$E1#$E2#$E4#$C7' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3;
+      End;
+    23 :
+      Case Lg Of
+        1 : R := 'Incorrect password';
+        2 : R := 'Falsches Kennwort';
+        3 : R := 'Contrase'#$A4'a incorrecta';
+        4 : R := 'Password errata';
+        5 : R := 'Fjal'#$89'kalim i pasakt'#$89;
+        6 : R := 'Palavra-passe incorreta';
+        7 : R := 'Fel l'#$94'senord';
+        8 : R := 'Forkert adgangskode';
+        9 : R := #$83'p'#$83'X'#$83#$8F#$81'['#$83'h'#$82#$AA#$88#$E1#$82#$A2#$82#$DC#$82
+        + #$B7;
+        10 : R := #$C3#$DC#$C2#$EB#$B2#$BB#$D5#$FD#$C8#$B7;
+        11 : R := #$BE#$CF#$C8#$A3#$B0#$A1' '#$C6#$B2#$B8#$B3#$B4#$CF#$B4#$D9;
+        12 : R := #$8D#$A5#$A2#$A5#$E0#$AD#$EB#$A9' '#$AF#$A0#$E0#$AE#$AB#$EC;
+        13 : R := #$C9#$C6#$D7#$A8#$CE' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3;
+      End;
+    24 :
+      Case Lg Of
+        1 : R := 'Password, then Enter:';
+        2 : R := 'Kennwort, dann Eingabe:';
+        3 : R := 'Contrase'#$A4'a y luego Intro:';
+        4 : R := 'Password, poi Invio:';
+        5 : R := 'Fjal'#$89'kalimi, pastaj Enter:';
+        6 : R := 'Palavra-passe e Enter:';
+        7 : R := 'L'#$94'senord, sedan Enter:';
+        8 : R := 'Adgangskode, s'#$86' Enter:';
+        9 : R := #$83'p'#$83'X'#$83#$8F#$81'['#$83'h, Enter:';
+        10 : R := #$C3#$DC#$C2#$EB', '#$C8#$BB#$BA#$F3#$B0#$B4' Enter:';
+        11 : R := #$BE#$CF#$C8#$A3' '#$C0#$D4#$B7#$C2' '#$C8#$C4' Enter:';
+        12 : R := #$8F#$A0#$E0#$AE#$AB#$EC', '#$A7#$A0#$E2#$A5#$AC' Enter:';
+        13 : R := ':Enter '#$EF#$CB' '#$D1#$E8#$D1#$E5#$E4#$C7' '#$C9#$E5#$E4#$E3;
+      End;
+    25 :
+      Case Lg Of
+        1 : R := 'Name:';
+        2 : R := 'Name:';
+        3 : R := 'Nombre:';
+        4 : R := 'Nome:';
+        5 : R := 'Emri:';
+        6 : R := 'Nome:';
+        7 : R := 'Namn:';
+        8 : R := 'Navn:';
+        9 : R := #$96#$BC#$91'O:';
+        10 : R := #$C3#$FB#$B3#$C6':';
+        11 : R := #$C0#$CC#$B8#$A7':';
+        12 : R := #$88#$AC#$EF':';
+        13 : R := ':'#$EF#$D3#$9D#$C7;
+      End;
+    26 :
+      Case Lg Of
+        1 : R := 'OS/2 - system locked';
+        2 : R := 'OS/2 - System gesperrt';
+        3 : R := 'OS/2 - sistema bloqueado';
+        4 : R := 'OS/2 - sistema bloccato';
+        5 : R := 'OS/2 - sistemi i ky'#$87'ur';
+        6 : R := 'OS/2 - sistema bloqueado';
+        7 : R := 'OS/2 - systemet '#$84'r l'#$86'st';
+        8 : R := 'OS/2 - systemet er l'#$86'st';
+        9 : R := 'OS/2 - '#$83'V'#$83'X'#$83'e'#$83#$80#$82#$CC#$83#$8D#$83'b'#$83'N';
+        10 : R := 'OS/2 - '#$CF#$B5#$CD#$B3#$D2#$D1#$CB#$F8#$B6#$A8;
+        11 : R := 'OS/2 - '#$BD#$C3#$BD#$BA#$C5#$DB' '#$C0#$E1#$B1#$E8;
+        12 : R := 'OS/2 - '#$E1#$A8#$E1#$E2#$A5#$AC#$A0' '#$A7#$A0#$A1#$AB#$AE#$AA#$A8#$E0
+        + #$AE#$A2#$A0#$AD#$A0;
+        13 : R := #$FB#$E1#$E2#$E5' '#$EF#$A8#$D8#$E6#$E4#$C7' - OS/2';
+      End;
+    27 :
+      Case Lg Of
+        1 : R := 'Program, file or folder (full path):';
+        2 : R := 'Programm, Datei oder Ordner (vollst'#$84'ndiger Pfad):';
+        3 : R := 'Programa, archivo o carpeta (ruta completa):';
+        4 : R := 'Programma, file o cartella (percorso completo):';
+        5 : R := 'Program, skedar ose dosje (shtegu i plot'#$89'):';
+        6 : R := 'Programa, ficheiro ou pasta (caminho completo):';
+        7 : R := 'Program, fil eller mapp (fullst'#$84'ndig s'#$94'kv'#$84'g):';
+        8 : R := 'Program, fil eller mappe (fuld sti):';
+        9 : R := #$83'v'#$83#$8D#$83'O'#$83#$89#$83#$80#$81'A'#$83't'#$83'@'#$83'C'#$83#$8B
+        + #$82#$DC#$82#$BD#$82#$CD#$83't'#$83'H'#$83#$8B#$83'_'#$81'[ ('#$83't'#$83
+        + #$8B#$83'p'#$83'X):';
+        10 : R := #$B3#$CC#$D0#$F2#$A1#$A2#$CE#$C4#$BC#$FE#$BB#$F2#$CE#$C4#$BC#$FE#$BC#$D0
+        + ' ('#$CD#$EA#$D5#$FB#$C2#$B7#$BE#$B6'):';
+        11 : R := #$C7#$C1#$B7#$CE#$B1#$D7#$B7#$A5', '#$C6#$C4#$C0#$CF' '#$B6#$C7#$B4#$C2
+        + ' '#$C6#$FA#$B4#$F5'('#$C0#$FC#$C3#$BC' '#$B0#$E6#$B7#$CE'):';
+        12 : R := #$8F#$E0#$AE#$A3#$E0#$A0#$AC#$AC#$A0', '#$E4#$A0#$A9#$AB' '#$A8#$AB#$A8
+        + ' '#$AF#$A0#$AF#$AA#$A0' ('#$AF#$AE#$AB#$AD#$EB#$A9' '#$AF#$E3#$E2#$EC'):';
+        13 : R := ':('#$FB#$E5#$A8#$E3#$E4#$C7' '#$D1#$A8#$D3#$E5#$E4#$C7') '#$CF#$E4#$CC
+        + #$E5' '#$E8#$C3' '#$BA#$E4#$E5' '#$E8#$C3' '#$AD#$E5#$A8#$E6#$D1#$C8;
+      End;
+    28 :
+      Case Lg Of
+        1 : R := 'Find';
+        2 : R := 'Suchen';
+        3 : R := 'Buscar';
+        4 : R := 'Trova';
+        5 : R := 'K'#$89'rko';
+        6 : R := 'Procurar';
+        7 : R := 'S'#$94'k';
+        8 : R := 'S'#$9B'g';
+        9 : R := #$8C#$9F#$8D#$F5;
+        10 : R := #$B2#$E9#$D5#$D2;
+        11 : R := #$C3#$A3#$B1#$E2;
+        12 : R := #$8F#$AE#$A8#$E1#$AA;
+        13 : R := #$AB#$CD#$C8;
+      End;
+    29 :
+      Case Lg Of
+        1 : R := 'Find Objects';
+        2 : R := 'Objekte suchen';
+        3 : R := 'Buscar objetos';
+        4 : R := 'Trova oggetti';
+        5 : R := 'K'#$89'rko objekte';
+        6 : R := 'Procurar objetos';
+        7 : R := 'S'#$94'k objekt';
+        8 : R := 'S'#$9B'g efter objekter';
+        9 : R := #$83'I'#$83'u'#$83'W'#$83'F'#$83'N'#$83'g'#$82#$CC#$8C#$9F#$8D#$F5;
+        10 : R := #$B2#$E9#$D5#$D2#$B6#$D4#$CF#$F3;
+        11 : R := #$B0#$B3#$C3#$BC' '#$C3#$A3#$B1#$E2;
+        12 : R := #$8F#$AE#$A8#$E1#$AA' '#$AE#$A1#$EA#$A5#$AA#$E2#$AE#$A2;
+        13 : R := #$AA#$A8#$E6#$C6#$A8#$E3' '#$F2#$D9' '#$AB#$CD#$C8#$E4#$C7;
+      End;
+    30 :
+      Case Lg Of
+        1 : R := 'Remove this object';
+        2 : R := 'Dieses Objekt entfernen';
+        3 : R := 'Quitar este objeto';
+        4 : R := 'Rimuovi questo oggetto';
+        5 : R := 'Hiq k'#$89't'#$89' objekt';
+        6 : R := 'Remover este objeto';
+        7 : R := 'Ta bort det h'#$84'r objektet';
+        8 : R := 'Fjern dette objekt';
+        9 : R := #$82#$B1#$82#$CC#$83'I'#$83'u'#$83'W'#$83'F'#$83'N'#$83'g'#$82#$F0#$8D#$ED
+        + #$8F#$9C;
+        10 : R := #$C9#$BE#$B3#$FD#$B4#$CB#$B6#$D4#$CF#$F3;
+        11 : R := #$C0#$CC' '#$B0#$B3#$C3#$BC' '#$C1#$A6#$B0#$C5;
+        12 : R := #$93#$A1#$E0#$A0#$E2#$EC' '#$ED#$E2#$AE#$E2' '#$AE#$A1#$EA#$A5#$AA#$E2;
+        13 : R := #$F2#$C6#$A8#$E3#$E4#$C7' '#$C7#$D0#$E7' '#$C9#$E4#$C7#$D2#$C7;
+      End;
+    31 :
+      Case Lg Of
+        1 : R := 'Lockup';
+        2 : R := 'Sperren';
+        3 : R := 'Bloqueo';
+        4 : R := 'Blocco';
+        5 : R := 'Ky'#$87'ja';
+        6 : R := 'Bloqueio';
+        7 : R := 'L'#$86's';
+        8 : R := 'L'#$86's';
+        9 : R := #$83#$8D#$83'b'#$83'N';
+        10 : R := #$CB#$F8#$B6#$A8;
+        11 : R := #$C0#$E1#$B1#$DD;
+        12 : R := #$81#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A0;
+        13 : R := #$FB#$E1#$E2#$E4#$C7;
+      End;
+    32 :
+      Case Lg Of
+        1 : R := 'Lock without password.';
+        2 : R := 'Sperre ohne Kennwort.';
+        3 : R := 'Bloqueo sin contrase'#$A4'a.';
+        4 : R := 'Blocco senza password.';
+        5 : R := 'Ky'#$87'je pa fjal'#$89'kalim.';
+        6 : R := 'Bloqueio sem palavra-passe.';
+        7 : R := 'L'#$86's utan l'#$94'senord.';
+        8 : R := 'L'#$86'sning uden adgangskode.';
+        9 : R := #$83'p'#$83'X'#$83#$8F#$81'['#$83'h'#$82#$C8#$82#$B5#$82#$C5#$83#$8D#$83
+        + 'b'#$83'N'#$82#$B5#$82#$DC#$82#$B7#$81'B';
+        10 : R := #$CE#$DE#$C3#$DC#$C2#$EB#$CB#$F8#$B6#$A8#$A1#$A3;
+        11 : R := #$BE#$CF#$C8#$A3' '#$BE#$F8#$C0#$CC' '#$C0#$E1#$B1#$DE#$B4#$CF#$B4#$D9'.';
+        12 : R := #$81#$AB#$AE#$AA#$A8#$E0#$AE#$A2#$AA#$A0' '#$A1#$A5#$A7' '#$AF#$A0#$E0#$AE
+        + #$AB#$EF'.';
+        13 : R := '.'#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3' '#$F2#$E8#$CF#$C8' '#$FB#$E1#$E2;
+      End;
+  End;
+  TrGet := R;
+End;
+{ --- fin des traductions du bureau --- }
+
+Function Tr(S : String) : String;
+Var K : LongInt;
+Begin
+  Tr := S;
+  If (LangTr <= 0) Or (S = '') Then Exit;
+  K := TrIdx(S);
+  If K >= 0 Then Tr := TrGet(K, LangTr);
+End;
+
+{ langue (variable LANGUAGE de l'environnement du systeme) }
+Function LangOfEnv : LongInt;
+Const Codes : Array[0..13] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU',
+                                           'AR');
+Var B : Array[0..15] Of Byte; S : String; N, K : LongInt;
+Begin
+  LangOfEnv := 0;
+  N := KGetEnv(Z('LANGUAGE'), LongInt(@B), 16);
+  If (N <= 0) Or (N >= 16) Then Exit;
+  S := '';
+  For K := 0 To 15 Do
+    If (B[K] <> 0) And (Length(S) = K) Then S := S + UpCase(Chr(B[K]));
+  If S = 'ES' Then S := 'SP';
+  If S = 'DE' Then S := 'GR';
+  If S = 'SQ' Then S := 'ALB';
+  If S = 'PRT' Then S := 'PT';
+  If S = 'SWE' Then S := 'SE';
+  If S = 'DNK' Then S := 'DK';
+  If (S = 'JPN') Or (S = 'JA') Then S := 'JP';
+  If (S = 'ZH') Or (S = 'CHN') Or (S = 'ZHO') Then S := 'CN';
+  If (S = 'KO') Or (S = 'KOR') Then S := 'KR';
+  If S = 'RUS' Then S := 'RU';
+  If S = 'ARA' Then S := 'AR';
+  For K := 0 To 13 Do
+    If Codes[K] = S Then LangOfEnv := K;
+End;
+
+{ langue N : page de codes de la file de messages (932 japonais, 1381
+  chinois, 949 coreen, 866 russe, 864 arabe, sinon 850) }
+Procedure LangApply(N : LongInt);
+Var Cp : LongInt;
+Begin
+  If (N < 0) Or (N > 13) Then N := 0;
+  LangTr := N;
+  Case N Of
+    9 : Cp := 932;
+    10 : Cp := 1381;
+    11 : Cp := 949;
+    12 : Cp := 866;
+    13 : Cp := 864;
+  Else
+    Cp := 850;
+  End;
+  If Hmq <> 0 Then Dummy := WinSetCp(Hmq, Cp);
+End;
+
 Procedure ShowMsg(Text, Cap : String; Style : LongInt);
 Begin
-  Dummy := WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z(Text), Z2(Cap), 0, Style Or MB_MOVEABLE);
+  Dummy := WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z(Tr(Text)), Z2(Tr(Cap)), 0, Style Or MB_MOVEABLE);
 End;
 
 Function PrfGet(App, Key : String) : String;
@@ -620,6 +1351,7 @@ End;
 Procedure GText(Hps, X, Y : LongInt; S : String; Fg, Bg : LongInt);
 Var Rc : Array[0..3] Of LongInt; B : Array[0..63] Of Byte;
 Begin
+  S := Tr(S);
   If Length(S) > 60 Then S := Copy(S, 1, 60);
   PutZ(LongInt(@B), S);
   Rc[0] := X; Rc[1] := Y; Rc[2] := X + Length(S) * 8; Rc[3] := Y + 16;
@@ -1021,7 +1753,7 @@ Begin
             Y := Rc[3] - 3 - (K + 1) * DrwRowH;
             If Pressed = 300 + K Then Bevel(Hps, 2, Y, Rc[2] - 3, Y + DrwRowH - 1, True);
             BigIcon(Hps, Ob(O)^.Kind, Ob(O)^.Path, 4, Y + 2);
-            GText(Hps, 40, Y + 10, Copy(Ob(O)^.Name, 1, 18), CLR_BLACK, CLR_PALEGRAY);
+            GText(Hps, 40, Y + 10, Copy(Tr(Ob(O)^.Name), 1, 18), CLR_BLACK, CLR_PALEGRAY);
           End;
         End;
         Dummy := WinEndPaint(Hps);
@@ -1095,7 +1827,7 @@ Begin
   LockPw := PrfGet('LAUNCHPAD', 'MOTDEPASSE');
   LockTyped := ''; LockTick := 0; LockBad := 0;
   LockX := (ScrW - 256) Div 2; LockY := (ScrH - 96) Div 2;
-  LockHw := WinCreateWindow(HWND_DESKTOP, Z('LPLock'), Z2('Verrouillage'), WS_VISIBLE, 0, 0, ScrW, ScrH, 0, HWND_TOP,
+  LockHw := WinCreateWindow(HWND_DESKTOP, Z('LPLock'), Z2(Tr('Verrouillage')), WS_VISIBLE, 0, 0, ScrW, ScrH, 0, HWND_TOP,
                             3, 0, 0);
   If LockHw = 0 Then Exit;
   Dummy := WinSetActiveWindow(HWND_DESKTOP, LockHw);
@@ -1325,7 +2057,7 @@ Begin
   End;
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_SIZEBORDER;
   FindCl := 0;
-  FindFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('LPFind'), Z2('Rechercher des objets'), 0, 0, 0,
+  FindFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('LPFind'), Z2(Tr('Rechercher des objets')), 0, 0, 0,
                                LongInt(@FindCl));
   If FindFr = 0 Then Exit;
   Dummy := WinSetWindowPos(FindFr, HWND_TOP, (ScrW - 420) Div 2, (ScrH - 300) Div 2 + 40, 420, 300,
@@ -1351,14 +2083,14 @@ Begin
     WM_CREATE :
       Begin
         FindCl := H;
-        FindLbl := WinCreateWindow(H, WC_STATIC, Z('Nom :'), WS_VISIBLE Or SS_TEXT, 8, 200, 52, 18, H, HWND_TOP, 14, 0, 0);
+        FindLbl := WinCreateWindow(H, WC_STATIC, Z(Tr('Nom :')), WS_VISIBLE Or SS_TEXT, 8, 200, 52, 18, H, HWND_TOP, 14, 0, 0);
         FindEf := WinCreateWindow(H, WC_ENTRYFIELD, Z('*.EXE'), WS_VISIBLE Or WS_TABSTOP Or ES_AUTOSCROLL Or ES_MARGIN,
                                   64, 200, 200, 18, H, HWND_TOP, ID_EF, 0, 0);
         Dummy := WinSendMsg(FindEf, EM_SETTEXTLIMIT, 120, 0);
-        FindGo := WinCreateWindow(H, WC_BUTTON, Z('Rechercher'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
+        FindGo := WinCreateWindow(H, WC_BUTTON, Z(Tr('Rechercher')), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
                                   300, 200, 96, 22, H, HWND_TOP, ID_GO, 0, 0);
         FindLb := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 8, 26, 380, 160, H, HWND_TOP, ID_LIST, 0, 0);
-        FindSt := WinCreateWindow(H, WC_STATIC, Z('Masque : * et ? (exemple : *.CMD)'), WS_VISIBLE Or SS_TEXT,
+        FindSt := WinCreateWindow(H, WC_STATIC, Z(Tr('Masque : * et ? (exemple : *.CMD)')), WS_VISIBLE Or SS_TEXT,
                                   8, 4, 380, 18, H, HWND_TOP, ID_STAT, 0, 0);
       End;
     WM_SIZE : FindLayout(Lo16(Mp2), Hi16(Mp2));
@@ -1404,6 +2136,7 @@ Var Fl : LongInt;
 Begin
   If InFr <> 0 Then Dummy := WinDestroyWindow(InFr);
   InMode := Mode; InParent := Parent; InTitle := Title; InPrompt := Prompt;
+  Title := Tr(Title);
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_DLGBORDER;
   InCl := 0;
   InFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('LPInput'), Z2(Title), 0, 0, 0, LongInt(@InCl));
@@ -1483,7 +2216,7 @@ Begin
         Dummy := WinSendMsg(InEf, EM_SETTEXTLIMIT, 120, 0);
         Dummy := WinCreateWindow(H, WC_BUTTON, Z('OK'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON Or BS_DEFAULT,
                                  8, 6, 80, 22, H, HWND_TOP, ID_OK, 0, 0);
-        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Annuler'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z(Tr('Annuler')), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
                                  96, 6, 80, 22, H, HWND_TOP, ID_CANCEL, 0, 0);
       End;
     WM_PAINT :
@@ -1554,7 +2287,7 @@ Begin
   End;
   Fl := FCF_TITLEBAR Or FCF_SYSMENU Or FCF_SIZEBORDER;
   PrnCl := 0;
-  PrnFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('LPPrinter'), Z2('Imprimante - file d''attente'), 0, 0, 0,
+  PrnFr := WinCreateStdWindow(HWND_DESKTOP, 0, LongInt(@Fl), Z('LPPrinter'), Z2(Tr('Imprimante - file d''attente')), 0, 0, 0,
                               LongInt(@PrnCl));
   If PrnFr = 0 Then Exit;
   Dummy := WinSetWindowPos(PrnFr, HWND_TOP, (ScrW - 440) Div 2, (ScrH - 260) Div 2 + 30, 440, 260,
@@ -1582,11 +2315,11 @@ Begin
         PrnCl := H;
         PrnLb := WinCreateWindow(H, WC_LISTBOX, 0, WS_VISIBLE Or WS_TABSTOP, 8, 54, 400, 120, H, HWND_TOP, ID_LIST, 0, 0);
         PrnStat := WinCreateWindow(H, WC_STATIC, 0, WS_VISIBLE Or SS_TEXT, 8, 32, 400, 18, H, HWND_TOP, ID_STAT, 0, 0);
-        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Imprimer...'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z(Tr('Imprimer...')), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
                                  8, 6, 112, 22, H, HWND_TOP, ID_PRINT, 0, 0);
-        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Annuler le travail'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z(Tr('Annuler le travail')), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
                                  128, 6, 152, 22, H, HWND_TOP, ID_CANJOB, 0, 0);
-        Dummy := WinCreateWindow(H, WC_BUTTON, Z('Actualiser'), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
+        Dummy := WinCreateWindow(H, WC_BUTTON, Z(Tr('Actualiser')), WS_VISIBLE Or WS_TABSTOP Or BS_PUSHBUTTON,
                                  288, 6, 96, 22, H, HWND_TOP, ID_REFR, 0, 0);
       End;
     WM_SIZE :
@@ -1693,6 +2426,7 @@ Begin
   MenuLen := MenuLen + 6;
   If Id <> 0 Then
   Begin
+    S := Tr(S);
     PutZ(LongInt(@MenuTpl) + MenuLen, S);
     MenuLen := MenuLen + Length(S) + 1;
   End;
@@ -1743,7 +2477,7 @@ Begin
         End;
     CM_PASSWORD : AskText(IN_PASSWORD, -1, 'Verrouillage', 'Mot de passe (vide : aucun) :', '');
     CM_QUIT :
-      If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z('Fermer le LaunchPad ? (il revient au prochain demarrage)'),
+      If WinMessageBox(HWND_DESKTOP, HWND_DESKTOP, Z(Tr('Fermer le LaunchPad ? (il revient au prochain demarrage)')),
                        Z2('LaunchPad'), 0, MB_YESNO Or MB_QUERY Or MB_MOVEABLE) = MBID_YES Then
       Begin
         SaveBarPos;
@@ -1950,6 +2684,13 @@ Begin
       End;
     WM_REQUEST : Dropped(Mp1, Mp2);
     WM_USER + 2 : SizeBar;
+    WM_LANGUAGE :
+      Begin
+        { nouvelle langue choisie dans le carnet du bureau }
+        LangApply(Mp1);
+        Dummy := WinInvalidateRect(H, 0, 1);
+        If DrwHw <> 0 Then Dummy := WinInvalidateRect(DrwHw, 0, 1);
+      End;
   Else
     BarProc := WinDefWindowProc(H, Msg, Mp1, Mp2);
   End;
@@ -1973,6 +2714,7 @@ BEGIN
     WriteLn('LAUNCHPAD : Presentation Manager (PMWIN.DLL) ne peut pas demarrer.');
     Halt(1);
   End;
+  LangApply(LangOfEnv);
   ScrW := WinQuerySysValue(HWND_DESKTOP, 20); ScrH := WinQuerySysValue(HWND_DESKTOP, 21);
   If ScrW <= 0 Then ScrW := 640;
   If ScrH <= 0 Then ScrH := 480;

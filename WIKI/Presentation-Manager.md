@@ -13,6 +13,7 @@ Quelques règles qui comptent pour les programmes : les programmes PM ne sont pa
 - [Bibliothèque PMSPL.DLL](#bibliothèque-pmspldll)
 - [Bibliothèque PMVIOP.DLL et fenêtres OS/2](#bibliothèque-pmviopdll-et-fenêtres-os2)
 - [Caractères à double octet (japonais, chinois, coréen) (nouveau)](#caractères-à-double-octet-japonais-chinois-coréen-nouveau)
+- [Pages de codes 866 (cyrillique) et 864 (arabe) (nouveau)](#pages-de-codes-866-cyrillique-et-864-arabe-nouveau)
 
 ## Bibliothèque PMDRAG.DLL
 
@@ -217,3 +218,17 @@ Presentation Manager dessine maintenant le japonais, le chinois simplifié et le
 Les glyphes viennent de **GNU Unifont 15.1** (glyphes japonais de `unifont_jp`, aux formes des kanji du Japon, tirés des polices Izumi16 et Shinonome du domaine public), sous la **SIL Open Font License 1.1** (Unifont est aussi offerte sous GPL 2 avec l'exception des polices) ; la notice de la licence est recopiée dans chaque DLL. L'outil hôte [TOOLS/MKDBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKDBCS.PY) écrit les trois sources à partir de `unifont.hex` et `unifont_jp.hex` (paquet `unifont` de Debian ou d'Ubuntu) et des tables de conversion de Python (`cp932`, `gb2312`, `euc_kr`) : `python3 TOOLS/MKDBCS.PY /usr/share/unifont DLL`. Les sources contiennent déjà le résultat : la construction n'a pas besoin de Python.
 
 Le premier programme à s'en servir est le [programme d'installation](Installation#japonais-chinois-et-coréen-nouveau), en japonais, en chinois et en coréen. Pas encore fait : les méthodes de saisie (kana-kanji, hangeul, pinyin), les champs de saisie qui déplacent le curseur par caractère double, la page 950 (chinois traditionnel).
+
+## Pages de codes 866 (cyrillique) et 864 (arabe) (nouveau)
+
+PMWIN.DLL et PMGPI.DLL dessinent maintenant deux pages de codes à un octet de plus : **866** (cyrillique, pour le russe) et **864** (arabe). Leurs 128 caractères du haut (80h-FFh) sont dans le tableau `SbFontL` de chaque DLL : deux pages de 128 caractères de 8 x 16 points, écrites par l'outil hôte [TOOLS/MKSBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSBCS.PY) à partir de la police libre GNU Unifont (entre les lignes `{ --- debut des polices 866 et 864 (TOOLS/MKSBCS.PY) --- }` et `{ --- fin des polices 866 et 864 --- }`) ; les lettres cyrilliques y sont épaissies d'un point pour aller avec la police VGA. Les caractères 00h-7Fh restent ceux de la police du système.
+
+<ul>
+<li><b>PMWIN</b> : `WinSetCp(hmq, 866)` ou `WinSetCp(hmq, 864)` (acceptés maintenant) ; les menus, les titres, les contrôles et `WinDrawText` prennent alors chaque caractère de 128 à 255 dans la page de la file de messages.</li>
+<li><b>PMGPI</b> : `GpiCharString` et ses semblables suivent la page de codes de l'espace de présentation (`GpiSetCp`), comme pour les pages à double octet.</li>
+</ul>
+
+La page 864 contient les <b>formes de présentation</b> de l'arabe (isolée, initiale, médiane, finale, ligatures lam-alef) : PM ne les choisit pas lui-même et n'inverse pas le sens de l'écriture ; le texte arrive déjà mis en forme et en ordre visuel (c'est le travail de [TOOLS/CP864.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/CP864.PY) pour les textes de l'installation et du bureau). Voir [Russe et arabe](Installation#russe-et-arabe-nouveau) et [Bureau en quatorze langues](Workplace-Shell#bureau-en-quatorze-langues-nouveau).
+
+<img width="640" height="480" alt="OS2-Zero : bureau en russe (page 866)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_RU.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau en arabe (page 864)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PMSHELL_BUREAU_AR.png" />

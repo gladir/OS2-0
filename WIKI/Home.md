@@ -63,7 +63,7 @@ Ce wiki reprend la documentation du dépôt, partie par partie, avec les capture
 	<li><b>Matériel</b> : disques IDE et ATAPI, clés USB par le BIOS (INT 13h : écrire OS/2-0 sur une clé et en démarrer), lecteur de disquettes, cartes son (Sound Blaster, AC'97, AudioPCI), réseau (Intel PRO/1000, AMD PCnet) avec pile TCP/IP, DHCP, DNS et TLS ; outils invités de VirtualBox et de VMware (souris absolue, écran redimensionnable).</li>
 	<li><b>Console série</b> (COM1, pour la <b>console série d'AWS EC2</b> ou tout terminal VT100/xterm) : une invite CMD.EXE s'ouvre à la première touche reçue, sans aucun port réseau ; pilote par interruptions qui ne coûte rien tant que le port ne sert pas.</li>
 	<li><b>Virtualisation</b> : machines virtuelles de VirtualBox (.vbox, VHD, VDI) exécutées directement sur le processeur par <b>AMD-V</b> (SVM et tables imbriquées NPT), <b>Intel VT-x</b> (VMX, EPT, invité sans restriction) ou, à défaut, le <b>mode virtuel 8086</b> du 80386 ; MS-DOS 6.22 y démarre ; installation de MSDOS-0, UNIX-0, OS2-Zero et Pasdows95 à partir de leur image ISO téléchargée de GitHub (CD-ROM El Torito, IDE ATA/ATAPI, VGA planaire émulé).</li>
-	<li><b>Installation</b> graphique dans le style de Warp 3, sur une partition HPFS, NTFS ou FAT32, en neuf langues, dont le japonais, le chinois et le coréen dans leur écriture.</li>
+	<li><b>Installation</b> graphique dans le style de Warp 3, sur une partition HPFS, NTFS ou FAT32, en quatorze langues, dont le japonais, le chinois, le coréen, le russe et l'arabe dans leur écriture ; le bureau et le LaunchPad parlent les mêmes langues et en changent aussitôt.</li>
 </ul>
 
 ## Licence

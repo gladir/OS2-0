@@ -30,6 +30,8 @@ Le programme <b>DLL/TESTDOS.PAS</b> vérifie un échantillon de ces fonctions so
 
 <b>Nouveau (pages de codes à double octet).</b> <code>DosSetProcessCp</code> accepte toujours les pages 932 (japonais), 1381 (chinois simplifié) et 949 (coréen), même si <code>CODEPAGE=</code> ne les prépare pas ; <code>DosQueryDBCSEnv</code> rend pour elles les plages des premiers octets (81h-9Fh et E0h-FCh ; A1h-FEh) ; les fonctions de pays acceptent ces pages et connaissent la Corée du Sud (082) et la Chine (086). Le dessin des caractères est fait par PMWIN et PMGPI : voir [Caractères à double octet](Presentation-Manager#caractères-à-double-octet-japonais-chinois-coréen-nouveau).
 
+<b>Nouveau (russe et arabe).</b> Deux pays de plus pour <code>DosQueryCtryInfo</code> et <code>COUNTRY=</code> : 007 (Russie, rouble) et 785 (pays arabes, riyal). <code>DosSetProcessCp</code> accepte les pages 866 (cyrillique) et 864 (arabe) ; <code>DosMapCase</code> met en majuscules les lettres cyrilliques de la page 866 (l'arabe n'a pas de casse) et laisse maintenant intacts les octets du haut des pages à double octet. Voir [Russe et arabe](Installation#russe-et-arabe-nouveau).
+
 ## Bibliothèque FKA.DLL
 
 

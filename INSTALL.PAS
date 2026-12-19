@@ -30,7 +30,12 @@ Program INSTALL;
        949 (DosSetProcessCp, WinSetCp) et PMWIN dessine les caracteres a
        double octet avec DBCSJPN.DLL, DBCSCHS.DLL ou DBCSKOR.DLL ; leurs
        textes sont dans CjkText, ecrite par TOOLS/MKCJKTX.PY, et
-       CONFIG.SYS recoit CODEPAGE=850,932 (ou 1381, 949)), souris, port serie,
+       CONFIG.SYS recoit CODEPAGE=850,932 (ou 1381, 949) ; nouveau : russe
+       (RU, page 866, cyrillique) et arabe (AR, page 864, formes de
+       presentation en ordre visuel, lignes alignees a droite), avec les
+       pays 007 et 785 ; leurs polices sont dans PMWIN et PMGPI
+       (TOOLS/MKSBCS.PY), CONFIG.SYS recoit CODEPAGE=850,866 ou 850,864),
+       souris, port serie,
        affichage principal (VGA ou mode VESA :
        SET PMRESOLUTION=), affichage secondaire, gestion de
        l'alimentation, PCMCIA, CD-ROM, imprimante, multimedia, SCSI ;
@@ -358,13 +363,15 @@ End;
 { ==================================================================== }
 
 { --- debut des textes CJK (TOOLS/MKCJKTX.PY) --- }
-{ texte japonais (Lg 9, page 932), chinois (10, page 1381) ou coreen
-  (11, page 949) du texte anglais E ; faux s'il n'y en a pas. Un % de
-  E est une partie variable, recopiee a la place du % de la traduction.
+{ texte japonais (Lg 9, page 932), chinois (10, page 1381), coreen
+  (11, page 949), russe (12, page 866) ou arabe (13, page 864, ordre
+  visuel) du texte anglais E ; faux s'il n'y en a pas. Un % de E est
+  une partie variable, recopiee a la place du % de la traduction.
   ECRIT PAR TOOLS/MKCJKTX.PY : modifier les textes dans cet outil. }
-Function CjkPick(Lg : LongInt; Var R : String; A, B, C : String) : Boolean;
+Function CjkPick(Lg : LongInt; Var R : String; A, B, C, D, E : String) : Boolean;
 Begin
-  If Lg = 9 Then R := A Else If Lg = 10 Then R := B Else R := C;
+  If Lg = 9 Then R := A Else If Lg = 10 Then R := B Else If Lg = 11 Then R := C
+  Else If Lg = 12 Then R := D Else R := E;
   CjkPick := True;
 End;
 
@@ -378,7 +385,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8D#$91,
       #$B9#$FA#$BC#$D2,
-      #$B1#$B9#$B0#$A1);
+      #$B1#$B9#$B0#$A1,
+      #$91#$E2#$E0#$A0#$AD#$A0,
+      #$CF#$E4#$C8#$E4#$C7);
     Exit;
   End;
   If E = 'Keyboard' Then
@@ -386,7 +395,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'L'#$81'['#$83'{'#$81'['#$83'h',
       #$BC#$FC#$C5#$CC,
-      #$C5#$B0#$BA#$B8#$B5#$E5);
+      #$C5#$B0#$BA#$B8#$B5#$E5,
+      #$8A#$AB#$A0#$A2#$A8#$A0#$E2#$E3#$E0#$A0,
+      #$AE#$EA#$CA#$A8#$E1#$E5#$E4#$C7' '#$C9#$CD#$E8#$E4);
     Exit;
   End;
   If E = 'Language' Then
@@ -394,7 +405,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8C#$BE#$8C#$EA,
       #$D3#$EF#$D1#$D4,
-      #$BE#$F0#$BE#$EE);
+      #$BE#$F0#$BE#$EE,
+      #$9F#$A7#$EB#$AA,
+      #$C9#$F7#$E4#$E4#$C7);
     Exit;
   End;
   If E = 'Mouse' Then
@@ -402,7 +415,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'}'#$83'E'#$83'X',
       #$CA#$F3#$B1#$EA,
-      #$B8#$B6#$BF#$EC#$BD#$BA);
+      #$B8#$B6#$BF#$EC#$BD#$BA,
+      #$8C#$EB#$E8#$EC,
+      #$C9#$D1#$A5#$E1#$E4#$C7);
     Exit;
   End;
   If E = 'Serial Device Support' Then
@@ -410,7 +425,11 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'V'#$83#$8A#$83'A'#$83#$8B#$91#$95#$92'u'#$83'T'#$83'|'#$81'['#$83'g',
       #$B4#$AE#$D0#$D0#$C9#$E8#$B1#$B8#$D6#$A7#$B3#$D6,
-      #$C1#$F7#$B7#$C4' '#$C0#$E5#$C4#$A1' '#$C1#$F6#$BF#$F8);
+      #$C1#$F7#$B7#$C4' '#$C0#$E5#$C4#$A1' '#$C1#$F6#$BF#$F8,
+      #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$AF#$AE#$E1#$AB#$A5#$A4#$AE#$A2
+      + #$A0#$E2#$A5#$AB#$EC#$AD#$EB#$E5' '#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2#$A2,
+      #$C9#$EA#$E4#$D3#$E4#$D3#$CA#$E4#$C7' '#$C9#$D2#$F4#$CC#$99#$C7' '#$EF#$D9
+      + #$CF);
     Exit;
   End;
   If E = 'Primary Display' Then
@@ -418,7 +437,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       '1'#$8E#$9F#$83'f'#$83'B'#$83'X'#$83'v'#$83#$8C#$83'C',
       #$D6#$F7#$CF#$D4#$CA#$BE#$C6#$F7,
-      #$B1#$E2#$BA#$BB' '#$B5#$F0#$BD#$BA#$C7#$C3#$B7#$B9#$C0#$CC);
+      #$B1#$E2#$BA#$BB' '#$B5#$F0#$BD#$BA#$C7#$C3#$B7#$B9#$C0#$CC,
+      #$8E#$E1#$AD#$AE#$A2#$AD#$AE#$A9' '#$A4#$A8#$E1#$AF#$AB#$A5#$A9,
+      #$C9#$EA#$D3#$A8#$D3#$99#$C7' '#$C9#$D4#$A8#$D4#$E4#$C7);
     Exit;
   End;
   If E = 'Secondary Display' Then
@@ -426,7 +447,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       '2'#$8E#$9F#$83'f'#$83'B'#$83'X'#$83'v'#$83#$8C#$83'C',
       #$B8#$A8#$D6#$FA#$CF#$D4#$CA#$BE#$C6#$F7,
-      #$BA#$B8#$C1#$B6' '#$B5#$F0#$BD#$BA#$C7#$C3#$B7#$B9#$C0#$CC);
+      #$BA#$B8#$C1#$B6' '#$B5#$F0#$BD#$BA#$C7#$C3#$B7#$B9#$C0#$CC,
+      #$84#$AE#$AF#$AE#$AB#$AD#$A8#$E2#$A5#$AB#$EC#$AD#$EB#$A9' '#$A4#$A8#$E1
+      + #$AF#$AB#$A5#$A9,
+      #$C9#$EA#$E8#$E6#$A8#$CB#$E4#$C7' '#$C9#$D4#$A8#$D4#$E4#$C7);
     Exit;
   End;
   If E = 'Advanced Power Management' Then
@@ -434,7 +458,11 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8A'g'#$92#$A3#$93'd'#$8C#$B9#$8A#$C7#$97#$9D' (APM)',
       #$B8#$DF#$BC#$B6#$B5#$E7#$D4#$B4#$B9#$DC#$C0#$ED' (APM)',
-      #$B0#$ED#$B1#$DE' '#$C0#$FC#$BF#$F8' '#$B0#$FC#$B8#$AE' (APM)');
+      #$B0#$ED#$B1#$DE' '#$C0#$FC#$BF#$F8' '#$B0#$FC#$B8#$AE' (APM)',
+      #$93#$AF#$E0#$A0#$A2#$AB#$A5#$AD#$A8#$A5' '#$AF#$A8#$E2#$A0#$AD#$A8#$A5
+      + #$AC' APM',
+      #$C9#$E5#$CF#$E2#$CA#$E5#$E4#$C7' '#$C9#$E2#$A8#$D7#$E4#$C7' '#$C9#$D1#$C7
+      + #$CF#$C7);
     Exit;
   End;
   If E = 'PCMCIA Support' Then
@@ -442,7 +470,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       'PCMCIA '#$83'T'#$83'|'#$81'['#$83'g',
       'PCMCIA '#$D6#$A7#$B3#$D6,
-      'PCMCIA '#$C1#$F6#$BF#$F8);
+      'PCMCIA '#$C1#$F6#$BF#$F8,
+      #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' PCMCIA',
+      'PCMCIA '#$EF#$D9#$CF);
     Exit;
   End;
   If E = 'CD-ROM Device Support' Then
@@ -450,7 +480,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       'CD-ROM '#$91#$95#$92'u'#$83'T'#$83'|'#$81'['#$83'g',
       'CD-ROM '#$C9#$E8#$B1#$B8#$D6#$A7#$B3#$D6,
-      'CD-ROM '#$C0#$E5#$C4#$A1' '#$C1#$F6#$BF#$F8);
+      'CD-ROM '#$C0#$E5#$C4#$A1' '#$C1#$F6#$BF#$F8,
+      #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2
+      + #$A2' CD-ROM',
+      'CD-ROM '#$C9#$D2#$F4#$CC#$C3' '#$EF#$D9#$CF);
     Exit;
   End;
   If E = 'Printer' Then
@@ -458,7 +491,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'v'#$83#$8A#$83#$93#$83'^'#$81'[',
       #$B4#$F2#$D3#$A1#$BB#$FA,
-      #$C7#$C1#$B8#$B0#$C5#$CD);
+      #$C7#$C1#$B8#$B0#$C5#$CD,
+      #$8F#$E0#$A8#$AD#$E2#$A5#$E0,
+      #$C9#$EC#$C8#$A8#$D7#$E4#$C7);
     Exit;
   End;
   If E = 'Multimedia Device Support' Then
@@ -468,7 +503,11 @@ Begin
       + '|'#$81'['#$83'g',
       #$B6#$E0#$C3#$BD#$CC#$E5#$C9#$E8#$B1#$B8#$D6#$A7#$B3#$D6,
       #$B8#$D6#$C6#$BC#$B9#$CC#$B5#$F0#$BE#$EE' '#$C0#$E5#$C4#$A1' '#$C1#$F6#$BF
-      + #$F8);
+      + #$F8,
+      #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$AC#$E3#$AB#$EC#$E2#$A8#$AC#$A5
+      + #$A4#$A8#$A0'-'#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2#$A2,
+      #$C9#$CF#$CF#$EC#$CA#$E5#$E4#$C7' '#$D7#$C6#$A8#$D3#$E8#$E4#$C7' '#$C9#$D2
+      + #$F4#$CC#$C3' '#$EF#$D9#$CF);
     Exit;
   End;
   If E = 'SCSI Adapter Support' Then
@@ -477,7 +516,10 @@ Begin
       'SCSI '#$83'A'#$83'_'#$83'v'#$83'^'#$81'['#$81'E'#$83'T'#$83'|'#$81'['#$83
       + 'g',
       'SCSI '#$CA#$CA#$C5#$E4#$C6#$F7#$D6#$A7#$B3#$D6,
-      'SCSI '#$BE#$EE#$B4#$F0#$C5#$CD' '#$C1#$F6#$BF#$F8);
+      'SCSI '#$BE#$EE#$B4#$F0#$C5#$CD' '#$C1#$F6#$BF#$F8,
+      #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$A0#$A4#$A0#$AF#$E2#$A5#$E0#$AE
+      + #$A2' SCSI',
+      'SCSI '#$AA#$9D#$E8#$CD#$E5' '#$EF#$D9#$CF);
     Exit;
   End;
   If E = 'No Support Installed' Then
@@ -485,7 +527,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'T'#$83'|'#$81'['#$83'g'#$82#$C8#$82#$B5,
       #$CE#$B4#$B0#$B2#$D7#$B0#$D6#$A7#$B3#$D6,
-      #$C1#$F6#$BF#$F8' '#$BC#$B3#$C4#$A1' '#$BE#$C8' '#$B5#$CA);
+      #$C1#$F6#$BF#$F8' '#$BC#$B3#$C4#$A1' '#$BE#$C8' '#$B5#$CA,
+      #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$AD#$A5' '#$E3#$E1#$E2#$A0#$AD#$AE
+      + #$A2#$AB#$A5#$AD#$A0,
+      #$EF#$D9#$CF#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA' '#$EF#$CA#$EA' '#$EF#$E4);
     Exit;
   End;
   If E = 'PS/2 (tm) Style Pointing Device' Then
@@ -493,7 +538,11 @@ Begin
     CjkText := CjkPick(Lg, R,
       'PS/2 (tm) '#$8C'^'#$83'}'#$83'E'#$83'X',
       'PS/2 (tm) '#$D0#$CD#$D6#$B8#$B5#$E3#$C9#$E8#$B1#$B8,
-      'PS/2 (tm) '#$C7#$FC' '#$C6#$F7#$C0#$CE#$C6#$C3' '#$C0#$E5#$C4#$A1);
+      'PS/2 (tm) '#$C7#$FC' '#$C6#$F7#$C0#$CE#$C6#$C3' '#$C0#$E5#$C4#$A1,
+      #$93#$AA#$A0#$A7#$EB#$A2#$A0#$EE#$E9#$A5#$A5' '#$E3#$E1#$E2#$E0#$AE#$A9
+      + #$E1#$E2#$A2#$AE' '#$E2#$A8#$AF#$A0' PS/2 (tm)',
+      '(PS/2 (tm '#$DF#$E8#$E6' '#$F2#$E5' '#$D1#$EA#$D4#$A5#$CA' '#$D2#$A8#$F4
+      + #$CC);
     Exit;
   End;
   If E = 'No Mouse' Then
@@ -501,7 +550,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'}'#$83'E'#$83'X'#$82#$C8#$82#$B5,
       #$CE#$DE#$CA#$F3#$B1#$EA,
-      #$B8#$B6#$BF#$EC#$BD#$BA' '#$BE#$F8#$C0#$BD);
+      #$B8#$B6#$BF#$EC#$BD#$BA' '#$BE#$F8#$C0#$BD,
+      #$81#$A5#$A7' '#$AC#$EB#$E8#$A8,
+      #$C9#$D1#$A5#$E1' '#$F2#$E8#$CF#$C8);
     Exit;
   End;
   If E = 'colors' Then
@@ -509,7 +560,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$90'F',
       #$C9#$AB,
-      #$BB#$F6);
+      #$BB#$F6,
+      #$E6#$A2#$A5#$E2#$AE#$A2,
+      #$F2#$E8#$E4);
     Exit;
   End;
   If E = 'None' Then
@@ -517,7 +570,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$82#$C8#$82#$B5,
       #$CE#$DE,
-      #$BE#$F8#$C0#$BD);
+      #$BE#$F8#$C0#$BD,
+      #$8D#$A5#$E2,
+      #$C1#$F6#$D4' '#$9D);
     Exit;
   End;
   If E = 'Support Installed' Then
@@ -525,7 +580,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'T'#$83'|'#$81'['#$83'g'#$82#$A0#$82#$E8,
       #$D2#$D1#$B0#$B2#$D7#$B0#$D6#$A7#$B3#$D6,
-      #$C1#$F6#$BF#$F8' '#$BC#$B3#$C4#$A1#$B5#$CA);
+      #$C1#$F6#$BF#$F8' '#$BC#$B3#$C4#$A1#$B5#$CA,
+      #$8F#$AE#$A4#$A4#$A5#$E0#$A6#$AA#$A0' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AB
+      + #$A5#$AD#$A0,
+      #$EF#$D9#$CF#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA' '#$EF#$CA);
     Exit;
   End;
   If E = 'Other' Then
@@ -533,7 +591,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$82#$BB#$82#$CC#$91#$BC,
       #$C6#$E4#$CB#$FB,
-      #$B1#$E2#$C5#$B8);
+      #$B1#$E2#$C5#$B8,
+      #$84#$E0#$E3#$A3#$AE#$A5,
+      #$E9#$D1#$CE#$C3);
     Exit;
   End;
   If E = 'No printers attached' Then
@@ -541,7 +601,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'v'#$83#$8A#$83#$93#$83'^'#$81'['#$82#$C8#$82#$B5,
       #$CE#$B4#$C1#$AC#$BD#$D3#$B4#$F2#$D3#$A1#$BB#$FA,
-      #$BF#$AC#$B0#$E1#$B5#$C8' '#$C7#$C1#$B8#$B0#$C5#$CD' '#$BE#$F8#$C0#$BD);
+      #$BF#$AC#$B0#$E1#$B5#$C8' '#$C7#$C1#$B8#$B0#$C5#$CD' '#$BE#$F8#$C0#$BD,
+      #$8F#$E0#$A8#$AD#$E2#$A5#$E0#$EB' '#$AD#$A5' '#$AF#$AE#$A4#$AA#$AB#$EE#$E7
+      + #$A5#$AD#$EB,
+      #$C9#$E4#$D5#$CA#$E5' '#$AA#$A8#$EC#$C8#$A8#$D7' '#$CF#$CC#$E8#$CA' '#$9D);
     Exit;
   End;
   If E = 'Automatic detection' Then
@@ -549,7 +612,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8E#$A9#$93#$AE#$8C#$9F#$8F'o',
       #$D7#$D4#$B6#$AF#$BC#$EC#$B2#$E2,
-      #$C0#$DA#$B5#$BF' '#$B0#$A8#$C1#$F6);
+      #$C0#$DA#$B5#$BF' '#$B0#$A8#$C1#$F6,
+      #$80#$A2#$E2#$AE#$AC#$A0#$E2#$A8#$E7#$A5#$E1#$AA#$AE#$A5' '#$AE#$AF#$E0
+      + #$A5#$A4#$A5#$AB#$A5#$AD#$A8#$A5,
+      #$F6#$C6#$A8#$E2#$E4#$CA#$E4#$C7' '#$BA#$D4#$E3#$E4#$C7);
     Exit;
   End;
   If E = 'OS/2-0 Installation' Then
@@ -557,7 +623,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       'OS/2-0 '#$83'C'#$83#$93#$83'X'#$83'g'#$81'['#$83#$8B,
       'OS/2-0 '#$B0#$B2#$D7#$B0,
-      'OS/2-0 '#$BC#$B3#$C4#$A1);
+      'OS/2-0 '#$BC#$B3#$C4#$A1,
+      #$93#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0' OS/2-0',
+      'OS/2-0 '#$AA#$EA#$C8#$CB#$CA);
     Exit;
   End;
   If E = 'Back' Then
@@ -565,7 +633,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$96#$DF#$82#$E9,
       #$C9#$CF#$D2#$BB#$B2#$BD,
-      #$B5#$DA#$B7#$CE);
+      #$B5#$DA#$B7#$CE,
+      #$8D#$A0#$A7#$A0#$A4,
+      #$DF#$E8#$CC#$D1);
     Exit;
   End;
   If E = 'Help' Then
@@ -573,7 +643,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'w'#$83#$8B#$83'v',
       #$B0#$EF#$D6#$FA,
-      #$B5#$B5#$BF#$F2#$B8#$BB);
+      #$B5#$B5#$BF#$F2#$B8#$BB,
+      #$91#$AF#$E0#$A0#$A2#$AA#$A0,
+      #$AA#$A8#$E5#$EA#$E4#$EC#$CA);
     Exit;
   End;
   If E = 'Extended' Then
@@ -581,7 +653,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8A'g'#$92#$A3,
       #$C0#$A9#$D5#$B9,
-      #$C8#$AE#$C0#$E5);
+      #$C8#$AE#$C0#$E5,
+      #$90#$A0#$E1#$E8#$A8#$E0#$A5#$AD#$AD#$EB#$A9,
+      #$CF#$CA#$E5#$E5);
     Exit;
   End;
   If E = 'Free space' Then
@@ -589,7 +663,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8B#$F3#$82#$AB#$97#$CC#$88#$E6,
       #$BF#$C9#$D3#$C3#$BF#$D5#$BC#$E4,
-      #$BA#$F3' '#$B0#$F8#$B0#$A3);
+      #$BA#$F3' '#$B0#$F8#$B0#$A3,
+      #$91#$A2#$AE#$A1#$AE#$A4#$AD#$AE#$A5' '#$AC#$A5#$E1#$E2#$AE,
+      #$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5);
     Exit;
   End;
   If E = 'startable' Then
@@ -597,7 +673,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8B'N'#$93#$AE#$89#$C2#$94'\',
       #$BF#$C9#$C6#$F4#$B6#$AF,
-      #$BD#$C3#$B5#$BF' '#$B0#$A1#$B4#$C9);
+      #$BD#$C3#$B5#$BF' '#$B0#$A1#$B4#$C9,
+      #$A7#$A0#$A3#$E0#$E3#$A7#$AE#$E7#$AD#$EB#$A9,
+      #$FB#$EA#$F7#$D4#$CA#$E4#$E4' '#$FB#$C8#$A8#$E2);
     Exit;
   End;
   If E = 'Cancel' Then
@@ -605,7 +683,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8E#$E6#$8F#$C1,
       #$C8#$A1#$CF#$FB,
-      #$C3#$EB#$BC#$D2);
+      #$C3#$EB#$BC#$D2,
+      #$8E#$E2#$AC#$A5#$AD#$A0,
+      #$C1#$A8#$F7#$E4#$C7);
     Exit;
   End;
   If E = 'Welcome' Then
@@ -613,7 +693,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$82#$E6#$82#$A4#$82#$B1#$82#$BB,
       #$BB#$B6#$D3#$AD,
-      #$C8#$AF#$BF#$B5#$C7#$D5#$B4#$CF#$B4#$D9);
+      #$C8#$AF#$BF#$B5#$C7#$D5#$B4#$CF#$B4#$D9,
+      #$84#$AE#$A1#$E0#$AE' '#$AF#$AE#$A6#$A0#$AB#$AE#$A2#$A0#$E2#$EC,
+      #$A8#$C8#$CD#$D1#$E5);
     Exit;
   End;
   If E = 'System Configuration' Then
@@ -621,7 +703,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'V'#$83'X'#$83'e'#$83#$80#$8D'\'#$90#$AC,
       #$CF#$B5#$CD#$B3#$C5#$E4#$D6#$C3,
-      #$BD#$C3#$BD#$BA#$C5#$DB' '#$B1#$B8#$BC#$BA);
+      #$BD#$C3#$BD#$BA#$C5#$DB' '#$B1#$B8#$BC#$BA,
+      #$8A#$AE#$AD#$E4#$A8#$A3#$E3#$E0#$A0#$E6#$A8#$EF' '#$E1#$A8#$E1#$E2#$A5
+      + #$AC#$EB,
+      #$EF#$A8#$D8#$E6#$E4#$C7' '#$F2#$EA#$E8#$E3#$CA);
     Exit;
   End;
   If E = 'Hard Disk Partitioning' Then
@@ -630,7 +715,10 @@ Begin
       #$83'n'#$81'['#$83'h'#$83'f'#$83'B'#$83'X'#$83'N'#$82#$CC#$8B#$E6#$89#$E6
       + #$95#$AA#$82#$AF,
       #$D3#$B2#$C5#$CC#$B7#$D6#$C7#$F8,
-      #$C7#$CF#$B5#$E5' '#$B5#$F0#$BD#$BA#$C5#$A9' '#$BA#$D0#$C7#$D2);
+      #$C7#$CF#$B5#$E5' '#$B5#$F0#$BD#$BA#$C5#$A9' '#$BA#$D0#$C7#$D2,
+      #$90#$A0#$A7#$A1#$A8#$A5#$AD#$A8#$A5' '#$A6#$A5#$E1#$E2#$AA#$AE#$A3#$AE
+      + ' '#$A4#$A8#$E1#$AA#$A0,
+      #$A9#$E4#$D5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$EF#$EA#$D3#$E2#$CA);
     Exit;
   End;
   If E = 'Formatting' Then
@@ -638,7 +726,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83't'#$83'H'#$81'['#$83'}'#$83'b'#$83'g',
       #$B8#$F1#$CA#$BD#$BB#$AF,
-      #$C6#$F7#$B8#$CB);
+      #$C6#$F7#$B8#$CB,
+      #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5,
+      #$C9#$C6#$EA#$F4#$CA#$E4#$C7);
     Exit;
   End;
   If E = 'Select Components' Then
@@ -646,7 +736,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'R'#$83#$93#$83'|'#$81'['#$83'l'#$83#$93#$83'g'#$82#$CC#$91'I'#$91#$F0,
       #$D1#$A1#$D4#$F1#$D7#$E9#$BC#$FE,
-      #$B1#$B8#$BC#$BA' '#$BF#$E4#$BC#$D2' '#$BC#$B1#$C5#$C3);
+      #$B1#$B8#$BC#$BA' '#$BF#$E4#$BC#$D2' '#$BC#$B1#$C5#$C3,
+      #$82#$EB#$A1#$AE#$E0' '#$AA#$AE#$AC#$AF#$AE#$AD#$A5#$AD#$E2#$AE#$A2,
+      #$AA#$A8#$E6#$E8#$E3#$E5#$E4#$C7' '#$CF#$EA#$CF#$CD#$CA);
     Exit;
   End;
   If E = 'Transferring Files' Then
@@ -654,7 +746,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83't'#$83'@'#$83'C'#$83#$8B#$82#$CC#$93']'#$91#$97,
       #$B4#$AB#$CB#$CD#$CE#$C4#$BC#$FE,
-      #$C6#$C4#$C0#$CF' '#$C0#$FC#$BC#$DB);
+      #$C6#$C4#$C0#$CF' '#$C0#$FC#$BC#$DB,
+      #$8A#$AE#$AF#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5' '#$E4#$A0#$A9#$AB#$AE#$A2,
+      #$AA#$A8#$E1#$E4#$E5#$E4#$C7' '#$FB#$E2#$E6);
     Exit;
   End;
   If E = 'Installation Complete' Then
@@ -662,7 +756,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'C'#$83#$93#$83'X'#$83'g'#$81'['#$83#$8B#$8A#$AE#$97#$B9,
       #$B0#$B2#$D7#$B0#$CD#$EA#$B3#$C9,
-      #$BC#$B3#$C4#$A1' '#$BF#$CF#$B7#$E1);
+      #$BC#$B3#$C4#$A1' '#$BF#$CF#$B7#$E1,
+      #$93#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0' '#$A7#$A0#$A2#$A5#$E0#$E8#$A5#$AD
+      + #$A0,
+      #$AA#$EA#$C8#$CB#$CA#$E4#$C7' '#$FB#$E5#$CA#$E3#$C7);
     Exit;
   End;
   If E = 'Easy Installation' Then
@@ -670,7 +767,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8A#$C8#$88#$D5#$83'C'#$83#$93#$83'X'#$83'g'#$81'['#$83#$8B,
       #$BC#$F2#$D2#$D7#$B0#$B2#$D7#$B0,
-      #$B0#$A3#$C6#$ED' '#$BC#$B3#$C4#$A1);
+      #$B0#$A3#$C6#$ED' '#$BC#$B3#$C4#$A1,
+      #$8F#$E0#$AE#$E1#$E2#$A0#$EF' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0,
+      #$FB#$F4#$D3#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA#$E4#$C7);
     Exit;
   End;
   If E = 'Advanced Installation' Then
@@ -678,7 +777,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8A'g'#$92#$A3#$83'C'#$83#$93#$83'X'#$83'g'#$81'['#$83#$8B,
       #$B8#$DF#$BC#$B6#$B0#$B2#$D7#$B0,
-      #$B0#$ED#$B1#$DE' '#$BC#$B3#$C4#$A1);
+      #$B0#$ED#$B1#$DE' '#$BC#$B3#$C4#$A1,
+      #$90#$A0#$E1#$E8#$A8#$E0#$A5#$AD#$AD#$A0#$EF' '#$E3#$E1#$E2#$A0#$AD#$AE
+      + #$A2#$AA#$A0,
+      #$EF#$CF#$E2#$CA#$E5#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA#$E4#$C7);
     Exit;
   End;
   If E = 'Exit' Then
@@ -686,7 +788,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8F'I'#$97#$B9,
       #$CD#$CB#$B3#$F6,
-      #$C1#$BE#$B7#$E1);
+      #$C1#$BE#$B7#$E1,
+      #$82#$EB#$E5#$AE#$A4,
+      #$AD#$E8#$D1#$CE);
     Exit;
   End;
   If E = 'Create' Then
@@ -694,7 +798,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8D#$EC#$90#$AC,
       #$B4#$B4#$BD#$A8,
-      #$B8#$B8#$B5#$E9#$B1#$E2);
+      #$B8#$B8#$B5#$E9#$B1#$E2,
+      #$91#$AE#$A7#$A4#$A0#$E2#$EC,
+      #$C1#$A8#$D4#$E6#$C7);
     Exit;
   End;
   If E = 'Delete' Then
@@ -702,7 +808,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8D#$ED#$8F#$9C,
       #$C9#$BE#$B3#$FD,
-      #$BB#$E8#$C1#$A6);
+      #$BB#$E8#$C1#$A6,
+      #$93#$A4#$A0#$AB#$A8#$E2#$EC,
+      #$BA#$D0#$CD);
     Exit;
   End;
   If E = 'Install on this partition' Then
@@ -711,7 +819,11 @@ Begin
       #$82#$B1#$82#$CC#$8B#$E6#$89#$E6#$82#$C9#$83'C'#$83#$93#$83'X'#$83'g'#$81
       + '['#$83#$8B,
       #$B0#$B2#$D7#$B0#$B5#$BD#$B4#$CB#$B7#$D6#$C7#$F8,
-      #$C0#$CC' '#$C6#$C4#$C6#$BC#$BC#$C7#$BF#$A1' '#$BC#$B3#$C4#$A1);
+      #$C0#$CC' '#$C6#$C4#$C6#$BC#$BC#$C7#$BF#$A1' '#$BC#$B3#$C4#$A1,
+      #$93#$E1#$E2#$A0#$AD#$AE#$A2#$A8#$E2#$EC' '#$A2' '#$ED#$E2#$AE#$E2' '#$E0
+      + #$A0#$A7#$A4#$A5#$AB,
+      #$EF#$D3#$E2#$E4#$C7' '#$C7#$D0#$E7' '#$F5#$E4#$D9' '#$AA#$EA#$C8#$CB#$CA
+      + #$E4#$C7);
     Exit;
   End;
   If E = 'Next disk' Then
@@ -719,7 +831,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8E#$9F#$82#$CC#$83'f'#$83'B'#$83'X'#$83'N',
       #$CF#$C2#$D2#$BB#$B8#$F6#$B4#$C5#$C5#$CC,
-      #$B4#$D9#$C0#$BD' '#$B5#$F0#$BD#$BA#$C5#$A9);
+      #$B4#$D9#$C0#$BD' '#$B5#$F0#$BD#$BA#$C5#$A9,
+      #$91#$AB#$A5#$A4#$E3#$EE#$E9#$A8#$A9' '#$A4#$A8#$E1#$AA,
+      #$F6#$E4#$A8#$CA#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7);
     Exit;
   End;
   If E = 'HPFS - High Performance File System (recommended)' Then
@@ -730,7 +844,13 @@ Begin
       'HPFS - '#$B8#$DF#$D0#$D4#$C4#$DC#$CE#$C4#$BC#$FE#$CF#$B5#$CD#$B3' ('#$CD
       + #$C6#$BC#$F6')',
       'HPFS - '#$B0#$ED#$BC#$BA#$B4#$C9' '#$C6#$C4#$C0#$CF' '#$BD#$C3#$BD#$BA
-      + #$C5#$DB' ('#$B1#$C7#$C0#$E5')');
+      + #$C5#$DB' ('#$B1#$C7#$C0#$E5')',
+      'HPFS - '#$A2#$EB#$E1#$AE#$AA#$AE#$AF#$E0#$AE#$A8#$A7#$A2#$AE#$A4#$A8#$E2
+      + #$A5#$AB#$EC#$AD#$A0#$EF' '#$E4#$A0#$A9#$AB#$AE#$A2#$A0#$EF' '#$E1#$A8#$E1
+      + #$E2#$A5#$AC#$A0' ('#$E0#$A5#$AA#$AE#$AC#$A5#$AD#$A4#$E3#$A5#$E2#$E1#$EF
+      + ')',
+      '('#$F3#$C8' '#$F5#$D5#$E8#$E5') '#$C1#$C7#$CF#$99#$C7' '#$F6#$E4#$A8#$D9
+      + ' '#$AA#$A8#$E1#$E4#$E5' '#$EF#$A8#$D8#$E6' - HPFS');
     Exit;
   End;
   If E = 'NTFS - shared with Windows and Linux (NTFS.IFS)' Then
@@ -738,7 +858,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       'NTFS - Windows '#$82#$E2' Linux '#$82#$C6#$8B#$A4#$97'p (NTFS.IFS)',
       'NTFS - '#$D3#$EB' Windows '#$BA#$CD' Linux '#$B9#$B2#$CF#$ED' (NTFS.IFS)',
-      'NTFS - Windows, Linux '#$BF#$CD' '#$B0#$F8#$C0#$AF' (NTFS.IFS)');
+      'NTFS - Windows, Linux '#$BF#$CD' '#$B0#$F8#$C0#$AF' (NTFS.IFS)',
+      'NTFS - '#$AE#$A1#$E9#$A0#$EF' '#$E1' Windows '#$A8' Linux (NTFS.IFS)',
+      '(Linux (NTFS.IFS '#$E8' Windows '#$C5#$E5' '#$FC#$D1#$CA#$D4#$E5' - NTFS');
     Exit;
   End;
   If E = 'FAT32 - readable everywhere: DOS, Windows, Linux (FAT32.IFS)' Then
@@ -747,7 +869,10 @@ Begin
       'FAT32 - DOS, Windows, Linux '#$82#$C5#$93#$C7#$82#$DF#$82#$E9' (FAT32.IFS)',
       'FAT32 - DOS, Windows, Linux '#$BE#$F9#$BF#$C9#$B6#$C1#$C8#$A1' (FAT32.IFS)',
       'FAT32 - DOS, Windows, Linux '#$BF#$A1#$BC#$AD' '#$C0#$D0#$B1#$E2' '#$B0
-      + #$A1#$B4#$C9' (FAT32.IFS)');
+      + #$A1#$B4#$C9' (FAT32.IFS)',
+      'FAT32 - '#$E7#$A8#$E2#$A0#$A5#$E2#$E1#$EF' '#$A2#$A5#$A7#$A4#$A5': DOS, Windows, Linux (FAT32.IFS)',
+      '(Linux (FAT32.IFS '#$E8' Windows '#$E8' DOS :'#$F2#$A8#$E3#$E5' '#$FB#$E3
+      + ' '#$F6#$E1' '#$C1#$E8#$D1#$E2#$E5' - FAT32');
     Exit;
   End;
   If E = 'Do not format: keep the existing files (HPFS, NTFS, FAT32)' Then
@@ -759,7 +884,12 @@ Begin
       #$B2#$BB#$B8#$F1#$CA#$BD#$BB#$AF': '#$B1#$A3#$C1#$F4#$CF#$D6#$D3#$D0#$CE
       + #$C4#$BC#$FE' (HPFS, NTFS, FAT32)',
       #$C6#$F7#$B8#$CB#$C7#$CF#$C1#$F6' '#$BE#$CA#$C0#$BD': '#$B1#$E2#$C1#$B8
-      + ' '#$C6#$C4#$C0#$CF' '#$C0#$AF#$C1#$F6' (HPFS, NTFS, FAT32)');
+      + ' '#$C6#$C4#$C0#$CF' '#$C0#$AF#$C1#$F6' (HPFS, NTFS, FAT32)',
+      #$8D#$A5' '#$E4#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$E2#$EC': '#$E1
+      + #$AE#$E5#$E0#$A0#$AD#$A8#$E2#$EC' '#$E4#$A0#$A9#$AB#$EB' (HPFS, NTFS, FAT32)',
+      '(FAT32 '#$AC'NTFS '#$AC'HPFS) '#$C9#$CF#$E8#$CC#$E8#$E5#$E4#$C7' '#$AA
+      + #$A8#$E1#$E4#$E5#$E4#$C7' '#$F5#$E4#$D9' '#$C1#$A8#$E2#$C8#$9D#$C7' :'#$C9
+      + #$C6#$EA#$F4#$CA' '#$F2#$E8#$CF#$C8);
     Exit;
   End;
   If E = 'Format' Then
@@ -767,7 +897,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83't'#$83'H'#$81'['#$83'}'#$83'b'#$83'g',
       #$B8#$F1#$CA#$BD#$BB#$AF,
-      #$C6#$F7#$B8#$CB);
+      #$C6#$F7#$B8#$CB,
+      #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$E2#$EC,
+      #$C9#$C6#$EA#$F4#$CA);
     Exit;
   End;
   If E = 'Base system and Presentation Manager' Then
@@ -775,7 +907,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8A#$EE#$96'{'#$83'V'#$83'X'#$83'e'#$83#$80#$82#$C6' Presentation Manager',
       #$BB#$F9#$B1#$BE#$CF#$B5#$CD#$B3#$BA#$CD' Presentation Manager',
-      #$B1#$E2#$BA#$BB' '#$BD#$C3#$BD#$BA#$C5#$DB#$B0#$FA' Presentation Manager');
+      #$B1#$E2#$BA#$BB' '#$BD#$C3#$BD#$BA#$C5#$DB#$B0#$FA' Presentation Manager',
+      #$81#$A0#$A7#$AE#$A2#$A0#$EF' '#$E1#$A8#$E1#$E2#$A5#$AC#$A0' '#$A8' Presentation Manager',
+      'Presentation Manager '#$E8' '#$F6#$D3#$A8#$D3#$99#$C7' '#$EF#$A8#$D8#$E6
+      + #$E4#$C7);
     Exit;
   End;
   If E = 'Desktop (Workplace Shell) and LaunchPad' Then
@@ -783,7 +918,11 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'f'#$83'X'#$83'N'#$83'g'#$83'b'#$83'v (Workplace Shell) '#$82#$C6' LaunchPad',
       #$D7#$C0#$C3#$E6' (Workplace Shell) '#$BA#$CD' LaunchPad',
-      #$B9#$D9#$C5#$C1' '#$C8#$AD#$B8#$E9' (Workplace Shell) '#$B0#$FA' LaunchPad');
+      #$B9#$D9#$C5#$C1' '#$C8#$AD#$B8#$E9' (Workplace Shell) '#$B0#$FA' LaunchPad',
+      #$90#$A0#$A1#$AE#$E7#$A8#$A9' '#$E1#$E2#$AE#$AB' (Workplace Shell) '#$A8
+      + ' LaunchPad',
+      'LaunchPad '#$E8' (Workplace Shell) '#$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7
+      + #$D3);
     Exit;
   End;
   If E = 'Utilities (ATTRIB, XCOPY, EDLIN...)' Then
@@ -791,7 +930,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83#$86#$81'['#$83'e'#$83'B'#$83#$8A#$83'e'#$83'B'#$81'[ (ATTRIB, XCOPY, EDLIN...)',
       #$CA#$B5#$D3#$C3#$B3#$CC#$D0#$F2' (ATTRIB, XCOPY, EDLIN...)',
-      #$C0#$AF#$C6#$BF#$B8#$AE#$C6#$BC' (ATTRIB, XCOPY, EDLIN...)');
+      #$C0#$AF#$C6#$BF#$B8#$AE#$C6#$BC' (ATTRIB, XCOPY, EDLIN...)',
+      #$93#$E2#$A8#$AB#$A8#$E2#$EB' (ATTRIB, XCOPY, EDLIN...)',
+      '(...EDLIN '#$AC'XCOPY '#$AC'ATTRIB) '#$C9#$CF#$D9#$A8#$D3#$E5#$E4#$C7' '#$AA
+      + #$C7#$E8#$CF#$99#$C7);
     Exit;
   End;
   If E = 'Library test programs (TEST*.EXE)' Then
@@ -801,7 +943,11 @@ Begin
       + 'g'#$81'E'#$83'v'#$83#$8D#$83'O'#$83#$89#$83#$80' (TEST*.EXE)',
       #$BF#$E2#$B2#$E2#$CA#$D4#$B3#$CC#$D0#$F2' (TEST*.EXE)',
       #$B6#$F3#$C0#$CC#$BA#$EA#$B7#$AF#$B8#$AE' '#$BD#$C3#$C7#$E8' '#$C7#$C1#$B7
-      + #$CE#$B1#$D7#$B7#$A5' (TEST*.EXE)');
+      + #$CE#$B1#$D7#$B7#$A5' (TEST*.EXE)',
+      #$92#$A5#$E1#$E2#$AE#$A2#$EB#$A5' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$AC#$EB
+      + ' '#$A1#$A8#$A1#$AB#$A8#$AE#$E2#$A5#$AA' (TEST*.EXE)',
+      '(TEST*.EXE) '#$AA#$A8#$C8#$CA#$E3#$E5#$E4#$C7' '#$D1#$A8#$C8#$CA#$CE#$C7
+      + ' '#$AD#$E5#$C7#$D1#$C8);
     Exit;
   End;
   If E = 'Virtual disk in memory (4 MB)' Then
@@ -810,7 +956,11 @@ Begin
       #$83#$81#$83#$82#$83#$8A#$81'['#$8F#$E3#$82#$CC#$89#$BC#$91'z'#$83'f'#$83
       + 'B'#$83'X'#$83'N (4 MB)',
       #$C4#$DA#$B4#$E6#$D0#$E9#$C4#$E2#$B4#$C5#$C5#$CC' (4 MB)',
-      #$B8#$DE#$B8#$F0#$B8#$AE' '#$B0#$A1#$BB#$F3' '#$B5#$F0#$BD#$BA#$C5#$A9' (4 MB)');
+      #$B8#$DE#$B8#$F0#$B8#$AE' '#$B0#$A1#$BB#$F3' '#$B5#$F0#$BD#$BA#$C5#$A9' (4 MB)',
+      #$82#$A8#$E0#$E2#$E3#$A0#$AB#$EC#$AD#$EB#$A9' '#$A4#$A8#$E1#$AA' '#$A2' '#$AF
+      + #$A0#$AC#$EF#$E2#$A8' (4 '#$8C#$81')',
+      '(4 MB) '#$C9#$D1#$E3#$C7#$D0#$E4#$C7' '#$F6#$E1' '#$F6#$D6#$C7#$D1#$CA
+      + #$E1#$C7' '#$BE#$D1#$E2);
     Exit;
   End;
   If E = 'Games and leisure (Klondike, Chess, Astromancie, Onirologie...)' Then
@@ -818,7 +968,14 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'Q'#$81'['#$83#$80#$82#$C6#$83#$8C#$83'W'#$83#$83#$81'[ (Klondike, Chess, Astromancie...)',
       #$D3#$CE#$CF#$B7#$BA#$CD#$D0#$DD#$CF#$D0' (Klondike, Chess, Astromancie...)',
-      #$B0#$D4#$C0#$D3#$B0#$FA' '#$BF#$A9#$B0#$A1' (Klondike, Chess, Astromancie...)');
+      #$B0#$D4#$C0#$D3#$B0#$FA' '#$BF#$A9#$B0#$A1' (Klondike, Chess, Astromancie...)',
+      #$88#$A3#$E0#$EB' '#$A8' '#$A4#$AE#$E1#$E3#$A3' ('#$8A#$AB#$AE#$AD#$A4#$A0
+      + #$A9#$AA', '#$98#$A0#$E5#$AC#$A0#$E2#$EB', '#$80#$E1#$E2#$E0#$AE#$AC#$A0
+      + #$AD#$E2#$A8#$EF', '#$8E#$AD#$A8#$E0#$AE#$AB#$AE#$A3#$A8#$EF'...)',
+      '(...'#$EF#$9E#$CD#$99#$C7' '#$D1#$EA#$D3#$E1#$CA' '#$AC#$EF#$EA#$CC#$E6
+      + #$CA#$E4#$C7' '#$AC#$AD#$E6#$D1#$D7#$D4#$E4#$C7' '#$AC#$FC#$EA#$C7#$CF#$E6
+      + #$E8#$E4#$E3') '#$C9#$EA#$E4#$D3#$CA#$E4#$C7#$E8' '#$A9#$A8#$EC#$E4#$99
+      + #$C7);
     Exit;
   End;
   If E = 'Multimedia (Digital Audio, MP3 Player, Notator, sound cards)' Then
@@ -829,7 +986,13 @@ Begin
       #$B6#$E0#$C3#$BD#$CC#$E5' (Digital Audio, MP3, Notator, '#$C9#$F9#$BF#$A8
       + ')',
       #$B8#$D6#$C6#$BC#$B9#$CC#$B5#$F0#$BE#$EE' (Digital Audio, MP3, Notator, '#$BB
-      + #$E7#$BF#$EE#$B5#$E5' '#$C4#$AB#$B5#$E5')');
+      + #$E7#$BF#$EE#$B5#$E5' '#$C4#$AB#$B5#$E5')',
+      #$8C#$E3#$AB#$EC#$E2#$A8#$AC#$A5#$A4#$A8#$A0' ('#$96#$A8#$E4#$E0#$AE#$A2
+      + #$AE#$A5' '#$A0#$E3#$A4#$A8#$AE', MP3-'#$AF#$AB#$A5#$A5#$E0', Notator, '#$A7
+      + #$A2#$E3#$AA#$AE#$A2#$EB#$A5' '#$AA#$A0#$E0#$E2#$EB')',
+      '('#$AA#$E8#$D5#$E4#$C7' '#$AA#$A8#$E2#$A8#$D7#$C8' '#$AC'Notator '#$AC
+      + 'MP3 '#$FB#$F7#$D4#$E5' '#$AC#$F6#$E5#$E2#$D1#$E4#$C7' '#$AA#$E8#$D5#$E4
+      + #$C7') '#$C9#$CF#$CF#$EC#$CA#$E5#$E4#$C7' '#$D7#$C6#$A8#$D3#$E8#$E4#$C7);
     Exit;
   End;
   If E = 'TCP/IP networking (PRO/1000, PCnet ; Outlink, SMB network drives, PING)' Then
@@ -837,7 +1000,12 @@ Begin
     CjkText := CjkPick(Lg, R,
       'TCP/IP '#$83'l'#$83'b'#$83'g'#$83#$8F#$81'['#$83'N (PRO/1000, PCnet ; Outlink, SMB, PING)',
       'TCP/IP '#$CD#$F8#$C2#$E7' (PRO/1000, PCnet ; Outlink, SMB, PING)',
-      'TCP/IP '#$B3#$D7#$C6#$AE#$BF#$F6#$C5#$A9' (PRO/1000, PCnet ; Outlink, SMB, PING)');
+      'TCP/IP '#$B3#$D7#$C6#$AE#$BF#$F6#$C5#$A9' (PRO/1000, PCnet ; Outlink, SMB, PING)',
+      #$91#$A5#$E2#$EC' TCP/IP (PRO/1000, PCnet; Outlink, '#$E1#$A5#$E2#$A5#$A2
+      + #$EB#$A5' '#$A4#$A8#$E1#$AA#$A8' SMB, PING)',
+      '(PING '#$AC'SMB '#$C9#$E3#$C8#$D4' '#$BE#$C7#$D1#$E2#$C3' '#$AA#$A8#$E3
+      + #$D1#$CD#$E5' '#$AC'Outlink '#$AC'PCnet '#$AC'TCP/IP (PRO/1000 '#$C9#$E3
+      + #$C8#$D4);
     Exit;
   End;
   If E = 'Install' Then
@@ -845,7 +1013,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'C'#$83#$93#$83'X'#$83'g'#$81'['#$83#$8B,
       #$B0#$B2#$D7#$B0,
-      #$BC#$B3#$C4#$A1);
+      #$BC#$B3#$C4#$A1,
+      #$93#$E1#$E2#$A0#$AD#$AE#$A2#$A8#$E2#$EC,
+      #$AA#$EA#$C8#$CB#$CA);
     Exit;
   End;
   If E = 'Restart' Then
@@ -853,7 +1023,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8D#$C4#$8E'n'#$93#$AE,
       #$D6#$D8#$D0#$C2#$C6#$F4#$B6#$AF,
-      #$B4#$D9#$BD#$C3' '#$BD#$C3#$C0#$DB);
+      #$B4#$D9#$BD#$C3' '#$BD#$C3#$C0#$DB,
+      #$8F#$A5#$E0#$A5#$A7#$A0#$A3#$E0#$E3#$A7#$A8#$E2#$EC,
+      #$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$C9#$CF#$A8#$D9#$C7);
     Exit;
   End;
   If E = 'Welcome to OS/2-0' Then
@@ -862,7 +1034,9 @@ Begin
       'OS/2-0 '#$82#$D6#$82#$E6#$82#$A4#$82#$B1#$82#$BB,
       #$BB#$B6#$D3#$AD#$CA#$B9#$D3#$C3' OS/2-0',
       'OS/2-0 '#$BF#$A1' '#$BF#$C0#$BD#$C5' '#$B0#$CD#$C0#$BB' '#$C8#$AF#$BF#$B5
-      + #$C7#$D5#$B4#$CF#$B4#$D9);
+      + #$C7#$D5#$B4#$CF#$B4#$D9,
+      #$84#$AE#$A1#$E0#$AE' '#$AF#$AE#$A6#$A0#$AB#$AE#$A2#$A0#$E2#$EC' '#$A2' OS/2-0',
+      'OS/2-0 '#$F6#$E1' '#$FC#$C8' '#$A8#$C8#$CD#$D1#$E5);
     Exit;
   End;
   If E = 'This program installs OS/2-0 on a hard disk of your computer. OS/2-0 will then start from the hard disk, without the CD-ROM.' Then
@@ -884,7 +1058,20 @@ Begin
       + #$BF#$A1' '#$BC#$B3#$C4#$A1#$C7#$D5#$B4#$CF#$B4#$D9'. '#$B1#$D7' '#$C8#$C4
       + ' OS/2-0 '#$C0#$BA' CD-ROM '#$BE#$F8#$C0#$CC' '#$C7#$CF#$B5#$E5' '#$B5#$F0
       + #$BD#$BA#$C5#$A9#$BF#$A1#$BC#$AD' '#$BD#$C3#$B5#$BF#$B5#$CB#$B4#$CF#$B4
-      + #$D9'.');
+      + #$D9'.',
+      #$9D#$E2#$A0' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$AC#$A0' '#$E3#$E1#$E2#$A0#$AD
+      + #$A0#$A2#$AB#$A8#$A2#$A0#$A5#$E2' OS/2-0 '#$AD#$A0' '#$A6#$A5#$E1#$E2#$AA
+      + #$A8#$A9' '#$A4#$A8#$E1#$AA' '#$A2#$A0#$E8#$A5#$A3#$AE' '#$AA#$AE#$AC#$AF
+      + #$EC#$EE#$E2#$A5#$E0#$A0'. '#$87#$A0#$E2#$A5#$AC' OS/2-0 '#$A1#$E3#$A4#$A5
+      + #$E2' '#$A7#$A0#$AF#$E3#$E1#$AA#$A0#$E2#$EC#$E1#$EF' '#$E1' '#$A6#$A5#$E1
+      + #$E2#$AA#$AE#$A3#$AE' '#$A4#$A8#$E1#$AA#$A0', '#$A1#$A5#$A7' '#$AA#$AE#$AC
+      + #$AF#$A0#$AA#$E2'-'#$A4#$A8#$E1#$AA#$A0'.',
+      '.'#$D7#$E8#$F7#$D6#$E5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$F2#$E8#$CF' '#$A9
+      + #$E4#$D5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$F2#$E5' OS/2-0 '#$C3#$CF#$C8
+      + #$EA' '#$FC#$E4#$D0' '#$CF#$EC#$C8#$E8' .'#$FC#$C8#$E8#$D3#$A8#$CD' '#$F6
+      + #$E1' '#$A9#$E4#$D5' '#$BE#$D1#$E2' '#$F5#$E4#$D9' OS/2-0 '#$AA#$EA#$C8
+      + #$CB#$CA#$C8' '#$AD#$E5#$A8#$E6#$D1#$C8#$E4#$C7' '#$C7#$D0#$E7' '#$EF#$E8
+      + #$E2#$EA);
     Exit;
   End;
   If E = 'Easy Installation: OS/2-0 uses the first hard disk (existing HPFS partition or all the free space) and the default choices. Advanced Installation: you partition the disk and choose the formatting and the components.' Then
@@ -912,7 +1099,27 @@ Begin
       + #$E7#$BF#$EB#$C7#$D5#$B4#$CF#$B4#$D9'. '#$B0#$ED#$B1#$DE' '#$BC#$B3#$C4
       + #$A1': '#$B5#$F0#$BD#$BA#$C5#$A9#$B8#$A6' '#$C1#$F7#$C1#$A2' '#$BA#$D0#$C7
       + #$D2#$C7#$CF#$B0#$ED' '#$C6#$F7#$B8#$CB#$B0#$FA' '#$B1#$B8#$BC#$BA' '#$BF
-      + #$E4#$BC#$D2#$B8#$A6' '#$BC#$B1#$C5#$C3#$C7#$D5#$B4#$CF#$B4#$D9'.');
+      + #$E4#$BC#$D2#$B8#$A6' '#$BC#$B1#$C5#$C3#$C7#$D5#$B4#$CF#$B4#$D9'.',
+      #$8F#$E0#$AE#$E1#$E2#$A0#$EF' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0': OS/2-0 '#$A8
+      + #$E1#$AF#$AE#$AB#$EC#$A7#$E3#$A5#$E2' '#$AF#$A5#$E0#$A2#$EB#$A9' '#$A6#$A5
+      + #$E1#$E2#$AA#$A8#$A9' '#$A4#$A8#$E1#$AA' ('#$A8#$AC#$A5#$EE#$E9#$A8#$A9
+      + #$E1#$EF' '#$E0#$A0#$A7#$A4#$A5#$AB' HPFS '#$A8#$AB#$A8' '#$A2#$E1#$A5' '#$E1
+      + #$A2#$AE#$A1#$AE#$A4#$AD#$AE#$A5' '#$AC#$A5#$E1#$E2#$AE') '#$A8' '#$E1#$E2
+      + #$A0#$AD#$A4#$A0#$E0#$E2#$AD#$EB#$A5' '#$AF#$A0#$E0#$A0#$AC#$A5#$E2#$E0
+      + #$EB'. '#$90#$A0#$E1#$E8#$A8#$E0#$A5#$AD#$AD#$A0#$EF' '#$E3#$E1#$E2#$A0
+      + #$AD#$AE#$A2#$AA#$A0': '#$A2#$EB' '#$E1#$A0#$AC#$A8' '#$E0#$A0#$A7#$A1#$A8
+      + #$A2#$A0#$A5#$E2#$A5' '#$A4#$A8#$E1#$AA' '#$A8' '#$A2#$EB#$A1#$A8#$E0#$A0
+      + #$A5#$E2#$A5' '#$E4#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5
+      + ' '#$A8' '#$AA#$AE#$AC#$AF#$AE#$AD#$A5#$AD#$E2#$EB'.',
+      '.'#$AA#$A8#$E6#$E8#$E3#$E5#$E4#$C7#$E8' '#$C9#$C6#$EA#$F4#$CA#$E4#$C7' '#$D1
+      + #$A8#$EA#$CA#$CE#$C7#$E8' '#$BE#$D1#$E2#$E4#$C7' '#$EF#$EA#$D3#$E2#$CA#$C8
+      + ' '#$EF#$E8#$E2#$CA' :'#$EF#$CF#$E2#$CA#$E5#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA
+      + #$E4#$C7' .'#$C9#$EA#$D6#$C7#$D1#$CA#$E1#$9D#$C7' '#$AA#$C7#$D1#$A8#$EA
+      + #$CE#$E4#$C7#$E8' ('#$C9#$D1#$CD#$E4#$C7' '#$C9#$CD#$A8#$D3#$E5#$E4#$C7
+      + ' '#$FB#$E3' '#$E8#$C3' '#$CF#$E8#$CC#$E8#$E5' HPFS '#$EF#$D3#$E2') '#$FB
+      + #$E8#$99#$C7' '#$A9#$E4#$D5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' OS/2-0 '#$EF
+      + #$CF#$CE#$CA#$D3#$EA' :'#$FB#$F4#$D3#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA#$E4
+      + #$C7);
     Exit;
   End;
   If E = 'No IDE or SATA hard disk was found.' Then
@@ -924,7 +1131,11 @@ Begin
       #$CE#$B4#$D5#$D2#$B5#$BD' IDE '#$BB#$F2' SATA '#$D3#$B2#$C5#$CC#$A1#$A3,
       'IDE '#$B6#$C7#$B4#$C2' SATA '#$C7#$CF#$B5#$E5' '#$B5#$F0#$BD#$BA#$C5#$A9
       + #$B8#$A6' '#$C3#$A3#$C0#$BB' '#$BC#$F6' '#$BE#$F8#$BD#$C0#$B4#$CF#$B4#$D9
-      + '.');
+      + '.',
+      #$86#$A5#$E1#$E2#$AA#$A8#$A9' '#$A4#$A8#$E1#$AA' IDE '#$A8#$AB#$A8' SATA '#$AD
+      + #$A5' '#$AD#$A0#$A9#$A4#$A5#$AD'.',
+      '.SATA '#$E8#$C3' IDE '#$A9#$E4#$D5' '#$BE#$D1#$E2' '#$F5#$E4#$D9' '#$D1
+      + #$E8#$CB#$EC#$E4#$C7' '#$EF#$CA#$EA' '#$EF#$E4);
     Exit;
   End;
   If E = 'If the following hardware and country choices are correct, select OK. To change a choice, select the icon next to it.' Then
@@ -944,7 +1155,18 @@ Begin
       + #$B9#$B0#$A1' '#$BC#$B1#$C5#$C3#$C0#$CC' '#$B8#$C2#$C0#$B8#$B8#$E9' OK '#$B8
       + #$A6' '#$BC#$B1#$C5#$C3#$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'. '#$B9#$D9#$B2
       + #$D9#$B7#$C1#$B8#$E9' '#$BF#$B7#$C0#$C7' '#$BE#$C6#$C0#$CC#$C4#$DC#$C0#$BB
-      + ' '#$BC#$B1#$C5#$C3#$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.');
+      + ' '#$BC#$B1#$C5#$C3#$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.',
+      #$85#$E1#$AB#$A8' '#$E3#$AA#$A0#$A7#$A0#$AD#$AD#$EB#$A5' '#$AD#$A8#$A6#$A5
+      + ' '#$AE#$A1#$AE#$E0#$E3#$A4#$AE#$A2#$A0#$AD#$A8#$A5' '#$A8' '#$E1#$E2#$E0
+      + #$A0#$AD#$A0' '#$A2#$A5#$E0#$AD#$EB', '#$A2#$EB#$A1#$A5#$E0#$A8#$E2#$A5
+      + ' OK. '#$97#$E2#$AE#$A1#$EB' '#$A8#$A7#$AC#$A5#$AD#$A8#$E2#$EC' '#$AF#$A0
+      + #$E0#$A0#$AC#$A5#$E2#$E0', '#$A2#$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$A7#$AD
+      + #$A0#$E7#$AE#$AA' '#$E0#$EF#$A4#$AE#$AC' '#$E1' '#$AD#$A8#$AC'.',
+      '.'#$F3#$E4' '#$D1#$E8#$A8#$CC#$E5#$E4#$C7' '#$D2#$E5#$D1#$E4#$C7' '#$D1
+      + #$CA#$CE#$C7' '#$AC#$D1#$A8#$EA#$CE' '#$D1#$EA#$EA#$F7#$CA#$E4' .OK '#$D1
+      + #$CA#$CE#$A8#$E1' '#$AC#$C9#$CD#$EA#$CD#$D5' '#$C9#$EA#$E4#$A8#$CA#$E4#$C7
+      + ' '#$CF#$E4#$C8#$E4#$C7#$E8' '#$C9#$D2#$F4#$CC#$99#$C7' '#$AA#$C7#$D1#$A8
+      + #$EA#$CE' '#$AA#$E6#$A8#$E3' '#$C7#$D0#$C7);
     Exit;
   End;
   If E = 'Locale' Then
@@ -952,7 +1174,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$92'n'#$88#$E6,
       #$C7#$F8#$D3#$F2,
-      #$C1#$F6#$BF#$AA);
+      #$C1#$F6#$BF#$AA,
+      #$90#$A5#$A3#$A8#$AE#$AD#$A0#$AB#$EC#$AD#$EB#$A5' '#$AF#$A0#$E0#$A0#$AC
+      + #$A5#$E2#$E0#$EB,
+      #$C9#$EA#$E4#$CD#$E5#$E4#$C7' '#$AA#$C7#$CF#$C7#$CF#$D9#$9D#$C7);
     Exit;
   End;
   If E = 'System' Then
@@ -960,7 +1185,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'V'#$83'X'#$83'e'#$83#$80,
       #$CF#$B5#$CD#$B3,
-      #$BD#$C3#$BD#$BA#$C5#$DB);
+      #$BD#$C3#$BD#$BA#$C5#$DB,
+      #$91#$A8#$E1#$E2#$A5#$AC#$A0,
+      #$EF#$A8#$D8#$E6#$E4#$C7);
     Exit;
   End;
   If E = 'Currently Installed Peripherals' Then
@@ -969,7 +1196,12 @@ Begin
       #$8C#$BB#$8D#$DD#$82#$CC#$8E#$FC#$95#$D3#$91#$95#$92'u',
       #$B5#$B1#$C7#$B0#$B0#$B2#$D7#$B0#$B5#$C4#$CD#$E2#$CE#$A7#$C9#$E8#$B1#$B8,
       #$C7#$F6#$C0#$E7' '#$BC#$B3#$C4#$A1#$B5#$C8' '#$C1#$D6#$BA#$AF' '#$C0#$E5
-      + #$C4#$A1);
+      + #$C4#$A1,
+      #$93#$E1#$E2#$A0#$AD#$AE#$A2#$AB#$A5#$AD#$AD#$EB#$A5' '#$AF#$A5#$E0#$A8
+      + #$E4#$A5#$E0#$A8#$A9#$AD#$EB#$A5' '#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2#$A2
+      + #$A0,
+      #$A8#$EA#$E4#$A8#$CD' '#$C9#$CA#$C8#$CB#$E5#$E4#$C7' '#$C9#$EA#$E1#$D1#$D7
+      + #$E4#$C7' '#$C9#$D2#$F4#$CC#$99#$C7);
     Exit;
   End;
   If E = 'Select the partition where OS/2-0 is to be installed. To create an HPFS partition, select a free space, enter its size in MB and select Create.' Then
@@ -992,7 +1224,19 @@ Begin
       + #$C4#$C6#$BC#$BC#$C7#$C0#$BB' '#$B8#$B8#$B5#$E9#$B7#$C1#$B8#$E9' '#$BA#$F3
       + ' '#$B0#$F8#$B0#$A3#$C0#$BB' '#$B0#$ED#$B8#$A3#$B0#$ED' '#$C5#$A9#$B1#$E2
       + ' (MB) '#$B8#$A6' '#$C0#$D4#$B7#$C2#$C7#$D1' '#$B5#$DA' '#$B8#$B8#$B5#$E9
-      + #$B1#$E2#$B8#$A6' '#$BC#$B1#$C5#$C3#$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.');
+      + #$B1#$E2#$B8#$A6' '#$BC#$B1#$C5#$C3#$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.',
+      #$82#$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$E0#$A0#$A7#$A4#$A5#$AB' '#$A4#$AB#$EF
+      + ' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A8' OS/2-0. '#$97#$E2#$AE#$A1#$EB' '#$E1
+      + #$AE#$A7#$A4#$A0#$E2#$EC' '#$E0#$A0#$A7#$A4#$A5#$AB' HPFS, '#$A2#$EB#$A1
+      + #$A5#$E0#$A8#$E2#$A5' '#$E1#$A2#$AE#$A1#$AE#$A4#$AD#$AE#$A5' '#$AC#$A5#$E1
+      + #$E2#$AE', '#$A2#$A2#$A5#$A4#$A8#$E2#$A5' '#$A5#$A3#$AE' '#$E0#$A0#$A7#$AC
+      + #$A5#$E0' '#$A2' '#$8C#$81' '#$A8' '#$A2#$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$91
+      + #$AE#$A7#$A4#$A0#$E2#$EC'.',
+      '.'#$C1#$A8#$D4#$E6#$C7' '#$D1#$CA#$CE#$C7' '#$EF#$CB' '#$AA#$EA#$A8#$C8
+      + #$A8#$F7#$EA#$E5#$E4#$A8#$C8' '#$A8#$F4#$E5#$CC#$CD' '#$FB#$CE#$CF#$C3#$E8
+      + ' '#$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5' '#$D1#$CA#$CE#$C7' '#$AC'HPFS '#$EF
+      + #$D3#$E2' '#$C1#$A8#$D4#$E6#$9D' .OS/2-0 '#$F3#$EA#$E4#$D9' '#$AA#$C8#$CB
+      + #$EA#$D3' '#$FD#$D0#$E4#$C7' '#$EF#$D3#$E2#$E4#$C7' '#$D1#$CA#$CE#$C7);
     Exit;
   End;
   If E = 'No IDE or SATA hard disk.' Then
@@ -1002,7 +1246,10 @@ Begin
       + #$B5#$81'B',
       #$C3#$BB#$D3#$D0' IDE '#$BB#$F2' SATA '#$D3#$B2#$C5#$CC#$A1#$A3,
       'IDE/SATA '#$C7#$CF#$B5#$E5' '#$B5#$F0#$BD#$BA#$C5#$A9' '#$BE#$F8#$C0#$BD
-      + '.');
+      + '.',
+      #$8D#$A5#$E2' '#$A6#$A5#$E1#$E2#$AA#$AE#$A3#$AE' '#$A4#$A8#$E1#$AA#$A0' IDE '#$A8
+      + #$AB#$A8' SATA.',
+      '.SATA '#$E8#$C3' IDE '#$A9#$E4#$D5' '#$BE#$D1#$E2' '#$CF#$CC#$E8#$EA' '#$9D);
     Exit;
   End;
   If E = 'Disk ' Then
@@ -1010,7 +1257,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'f'#$83'B'#$83'X'#$83'N ',
       #$B4#$C5#$C5#$CC' ',
-      #$B5#$F0#$BD#$BA#$C5#$A9' ');
+      #$B5#$F0#$BD#$BA#$C5#$A9' ',
+      #$84#$A8#$E1#$AA' ',
+      ' '#$BE#$D1#$E2#$E4#$C7);
     Exit;
   End;
   If E = 'Partition / type / drive / size' Then
@@ -1021,7 +1270,11 @@ Begin
       #$B7#$D6#$C7#$F8' / '#$C0#$E0#$D0#$CD' / '#$C7#$FD#$B6#$AF#$C6#$F7' / '#$B4
       + #$F3#$D0#$A1,
       #$C6#$C4#$C6#$BC#$BC#$C7' / '#$C1#$BE#$B7#$F9' / '#$B5#$E5#$B6#$F3#$C0#$CC
-      + #$BA#$EA' / '#$C5#$A9#$B1#$E2);
+      + #$BA#$EA' / '#$C5#$A9#$B1#$E2,
+      #$90#$A0#$A7#$A4#$A5#$AB' / '#$E2#$A8#$AF' / '#$A4#$A8#$E1#$AA' / '#$E0
+      + #$A0#$A7#$AC#$A5#$E0,
+      #$EF#$CC#$CD#$E4#$C7' / '#$FC#$D1#$CD#$E5#$E4#$C7' / '#$DF#$E8#$E6#$E4#$C7
+      + ' / '#$EF#$D3#$E2#$E4#$C7);
     Exit;
   End;
   If E = 'Size (MB):' Then
@@ -1029,7 +1282,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'T'#$83'C'#$83'Y (MB):',
       #$B4#$F3#$D0#$A1' (MB):',
-      #$C5#$A9#$B1#$E2' (MB):');
+      #$C5#$A9#$B1#$E2' (MB):',
+      #$90#$A0#$A7#$AC#$A5#$E0' ('#$8C#$81'):',
+      ':(MB) '#$EF#$CC#$CD#$E4#$C7);
     Exit;
   End;
   If E = 'Selected partition: ' Then
@@ -1037,7 +1292,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$91'I'#$91#$F0#$82#$B3#$82#$EA#$82#$BD#$8B#$E6#$89#$E6': ',
       #$CB#$F9#$D1#$A1#$B7#$D6#$C7#$F8': ',
-      #$BC#$B1#$C5#$C3#$C7#$D1' '#$C6#$C4#$C6#$BC#$BC#$C7': ');
+      #$BC#$B1#$C5#$C3#$C7#$D1' '#$C6#$C4#$C6#$BC#$BC#$C7': ',
+      #$82#$EB#$A1#$E0#$A0#$AD#$AD#$EB#$A9' '#$E0#$A0#$A7#$A4#$A5#$AB': ',
+      ' :'#$CF#$CF#$CD#$E5#$E4#$C7' '#$EF#$D3#$E2#$E4#$C7);
     Exit;
   End;
   If E = 'disk ' Then
@@ -1045,7 +1302,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'f'#$83'B'#$83'X'#$83'N ',
       #$B4#$C5#$C5#$CC' ',
-      #$B5#$F0#$BD#$BA#$C5#$A9' ');
+      #$B5#$F0#$BD#$BA#$C5#$A9' ',
+      #$A4#$A8#$E1#$AA' ',
+      ' '#$BE#$D1#$E2#$E4#$C7);
     Exit;
   End;
   If E = 'File system:' Then
@@ -1053,7 +1312,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83't'#$83'@'#$83'C'#$83#$8B#$81'E'#$83'V'#$83'X'#$83'e'#$83#$80':',
       #$CE#$C4#$BC#$FE#$CF#$B5#$CD#$B3':',
-      #$C6#$C4#$C0#$CF' '#$BD#$C3#$BD#$BA#$C5#$DB':');
+      #$C6#$C4#$C0#$CF' '#$BD#$C3#$BD#$BA#$C5#$DB':',
+      #$94#$A0#$A9#$AB#$AE#$A2#$A0#$EF' '#$E1#$A8#$E1#$E2#$A5#$AC#$A0':',
+      ':'#$AA#$A8#$E1#$E4#$E5#$E4#$C7' '#$EF#$A8#$D8#$E6);
     Exit;
   End;
   If E = 'Volume label:' Then
@@ -1061,7 +1322,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'{'#$83#$8A#$83#$85#$81'['#$83#$80#$81'E'#$83#$89#$83'x'#$83#$8B':',
       #$BE#$ED#$B1#$EA':',
-      #$BA#$BC#$B7#$FD' '#$B7#$B9#$C0#$CC#$BA#$ED':');
+      #$BA#$BC#$B7#$FD' '#$B7#$B9#$C0#$CC#$BA#$ED':',
+      #$8C#$A5#$E2#$AA#$A0' '#$E2#$AE#$AC#$A0':',
+      ':'#$F2#$EA#$D2#$CE#$CA#$E4#$C7' '#$C9#$CF#$CD#$E8' '#$C9#$EA#$E5#$D3#$CA);
     Exit;
   End;
   If E = 'Warning: formatting erases all the data on the partition.' Then
@@ -1074,7 +1337,13 @@ Begin
       + #$D6#$C7#$F8#$C9#$CF#$B5#$C4#$CB#$F9#$D3#$D0#$CA#$FD#$BE#$DD#$A1#$A3,
       #$B0#$E6#$B0#$ED': '#$C6#$F7#$B8#$CB#$C7#$CF#$B8#$E9' '#$C6#$C4#$C6#$BC
       + #$BC#$C7#$C0#$C7' '#$B8#$F0#$B5#$E7' '#$B5#$A5#$C0#$CC#$C5#$CD#$B0#$A1' '#$C1
-      + #$F6#$BF#$F6#$C1#$FD#$B4#$CF#$B4#$D9'.');
+      + #$F6#$BF#$F6#$C1#$FD#$B4#$CF#$B4#$D9'.',
+      #$82#$AD#$A8#$AC#$A0#$AD#$A8#$A5': '#$E4#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE
+      + #$A2#$A0#$AD#$A8#$A5' '#$E1#$E2#$A8#$E0#$A0#$A5#$E2' '#$A2#$E1#$A5' '#$A4
+      + #$A0#$AD#$AD#$EB#$A5' '#$E0#$A0#$A7#$A4#$A5#$AB#$A0'.',
+      '.'#$EF#$D3#$E2#$E4#$C7' '#$F5#$E4#$D9' '#$C9#$CF#$E8#$CC#$E8#$E5#$E4#$C7
+      + ' '#$AA#$A8#$E6#$A8#$EA#$C8#$E4#$C7' '#$FB#$E3' '#$E8#$CD#$E5#$CA' '#$C9
+      + #$C6#$EA#$F4#$CA#$E4#$C7' :'#$D1#$EA#$D0#$CD#$CA);
     Exit;
   End;
   If E = 'Select the OS/2-0 components to install on drive ' Then
@@ -1086,7 +1355,13 @@ Begin
       #$D1#$A1#$D4#$F1#$D2#$AA#$B0#$B2#$D7#$B0#$B5#$C4' OS/2-0 '#$D7#$E9#$BC#$FE
       + ' - '#$C7#$FD#$B6#$AF#$C6#$F7' ',
       #$BC#$B3#$C4#$A1#$C7#$D2' OS/2-0 '#$B1#$B8#$BC#$BA' '#$BF#$E4#$BC#$D2' '#$BC
-      + #$B1#$C5#$C3' - '#$B5#$E5#$B6#$F3#$C0#$CC#$BA#$EA' ');
+      + #$B1#$C5#$C3' - '#$B5#$E5#$B6#$F3#$C0#$CC#$BA#$EA' ',
+      #$82#$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$AA#$AE#$AC#$AF#$AE#$AD#$A5#$AD#$E2
+      + #$EB' OS/2-0 '#$A4#$AB#$EF' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A8' '#$AD
+      + #$A0' '#$A4#$A8#$E1#$AA' ',
+      ' '#$FC#$D1#$CD#$E5#$E4#$C7' '#$F5#$E4#$D9' '#$A8#$F4#$CA#$EA#$C8#$CB#$CA
+      + ' '#$CF#$C7#$D1#$E5#$E4#$C7' OS/2-0 '#$AA#$A8#$E6#$E8#$E3#$E5' '#$D1#$CA
+      + #$CE#$C7);
     Exit;
   End;
   If E = 'Space needed: ' Then
@@ -1094,7 +1369,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$95'K'#$97'v'#$82#$C8#$97'e'#$97#$CA': ',
       #$CB#$F9#$D0#$E8#$BF#$D5#$BC#$E4': ',
-      #$C7#$CA#$BF#$E4#$C7#$D1' '#$B0#$F8#$B0#$A3': ');
+      #$C7#$CA#$BF#$E4#$C7#$D1' '#$B0#$F8#$B0#$A3': ',
+      #$92#$E0#$A5#$A1#$E3#$A5#$E2#$E1#$EF' '#$AC#$A5#$E1#$E2#$A0': ',
+      ' :'#$C9#$C8#$E8#$E4#$D7#$E5#$E4#$C7' '#$C9#$CD#$A8#$D3#$E5#$E4#$C7);
     Exit;
   End;
   If E = 'Space available: ' Then
@@ -1102,7 +1379,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8B#$F3#$82#$AB#$97'e'#$97#$CA': ',
       #$BF#$C9#$D3#$C3#$BF#$D5#$BC#$E4': ',
-      #$BB#$E7#$BF#$EB' '#$B0#$A1#$B4#$C9#$C7#$D1' '#$B0#$F8#$B0#$A3': ');
+      #$BB#$E7#$BF#$EB' '#$B0#$A1#$B4#$C9#$C7#$D1' '#$B0#$F8#$B0#$A3': ',
+      #$91#$A2#$AE#$A1#$AE#$A4#$AD#$AE' '#$AC#$A5#$E1#$E2#$A0': ',
+      ' :'#$C9#$CD#$A8#$CA#$E5#$E4#$C7' '#$C9#$CD#$A8#$D3#$E5#$E4#$C7);
     Exit;
   End;
   If E = 'Transferring files to your hard disk.' Then
@@ -1115,7 +1394,11 @@ Begin
       + #$C5#$CC#$A1#$A3,
       #$C7#$CF#$B5#$E5' '#$B5#$F0#$BD#$BA#$C5#$A9#$B7#$CE' '#$C6#$C4#$C0#$CF#$C0
       + #$BB' '#$C0#$FC#$BC#$DB#$C7#$CF#$B0#$ED' '#$C0#$D6#$BD#$C0#$B4#$CF#$B4#$D9
-      + '.');
+      + '.',
+      #$8A#$AE#$AF#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5' '#$E4#$A0#$A9#$AB#$AE#$A2
+      + ' '#$AD#$A0' '#$A6#$A5#$E1#$E2#$AA#$A8#$A9' '#$A4#$A8#$E1#$AA'.',
+      '.'#$A9#$E4#$D5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$F5#$E4#$C7' '#$AA#$A8
+      + #$E1#$E4#$E5#$E4#$C7' '#$FB#$E2#$E6' '#$D1#$A8#$CC);
     Exit;
   End;
   If E = 'Please wait...' Then
@@ -1123,7 +1406,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$82#$A8#$91#$D2#$82#$BF#$82#$AD#$82#$BE#$82#$B3#$82#$A2'...',
       #$C7#$EB#$C9#$D4#$BA#$F2'...',
-      #$C0#$E1#$BD#$C3' '#$B1#$E2#$B4#$D9#$B8#$AE#$BD#$CA#$BD#$C3#$BF#$C0'...');
+      #$C0#$E1#$BD#$C3' '#$B1#$E2#$B4#$D9#$B8#$AE#$BD#$CA#$BD#$C3#$BF#$C0'...',
+      #$8F#$AE#$A4#$AE#$A6#$A4#$A8#$E2#$A5'...',
+      '...'#$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$F5#$CC#$D1#$EA);
     Exit;
   End;
   If E = 'Current File:' Then
@@ -1131,7 +1416,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8C#$BB#$8D#$DD#$82#$CC#$83't'#$83'@'#$83'C'#$83#$8B':',
       #$B5#$B1#$C7#$B0#$CE#$C4#$BC#$FE':',
-      #$C7#$F6#$C0#$E7' '#$C6#$C4#$C0#$CF':');
+      #$C7#$F6#$C0#$E7' '#$C6#$C4#$C0#$CF':',
+      #$92#$A5#$AA#$E3#$E9#$A8#$A9' '#$E4#$A0#$A9#$AB':',
+      ':'#$F6#$E4#$A8#$CD#$E4#$C7' '#$BA#$E4#$E5#$E4#$C7);
     Exit;
   End;
   If E = 'The installation failed.' Then
@@ -1141,7 +1428,9 @@ Begin
       + #$B5#$82#$DC#$82#$B5#$82#$BD#$81'B',
       #$B0#$B2#$D7#$B0#$CA#$A7#$B0#$DC#$A1#$A3,
       #$BC#$B3#$C4#$A1#$BF#$A1' '#$BD#$C7#$C6#$D0#$C7#$DF#$BD#$C0#$B4#$CF#$B4
-      + #$D9'.');
+      + #$D9'.',
+      #$8E#$E8#$A8#$A1#$AA#$A0' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A8'.',
+      '.'#$AA#$EA#$C8#$CB#$CA#$E4#$C7' '#$FB#$D4#$E1);
     Exit;
   End;
   If E = 'The installation of OS/2-0 is complete.' Then
@@ -1151,7 +1440,10 @@ Begin
       + #$AE#$97#$B9#$82#$B5#$82#$DC#$82#$B5#$82#$BD#$81'B',
       'OS/2-0 '#$B0#$B2#$D7#$B0#$CD#$EA#$B3#$C9#$A1#$A3,
       'OS/2-0 '#$BC#$B3#$C4#$A1#$B0#$A1' '#$B3#$A1#$B3#$B5#$BD#$C0#$B4#$CF#$B4
-      + #$D9'.');
+      + #$D9'.',
+      #$93#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0' OS/2-0 '#$A7#$A0#$A2#$A5#$E0#$E8#$A5
+      + #$AD#$A0'.',
+      '.OS/2-0 '#$AA#$EA#$C8#$CB#$CA' '#$FB#$E5#$CA#$E3#$C7);
     Exit;
   End;
   If E = ' files copied (' Then
@@ -1160,7 +1452,10 @@ Begin
       ' '#$8C#$C2#$82#$CC#$83't'#$83'@'#$83'C'#$83#$8B#$82#$F0#$83'R'#$83's'#$81
       + '[ (',
       ' '#$B8#$F6#$CE#$C4#$BC#$FE#$D2#$D1#$B8#$B4#$D6#$C6' (',
-      ' '#$B0#$B3' '#$C6#$C4#$C0#$CF' '#$BA#$B9#$BB#$E7#$B5#$CA' (');
+      ' '#$B0#$B3' '#$C6#$C4#$C0#$CF' '#$BA#$B9#$BB#$E7#$B5#$CA' (',
+      ' '#$E4#$A0#$A9#$AB#$AE#$A2' '#$E1#$AA#$AE#$AF#$A8#$E0#$AE#$A2#$A0#$AD#$AE
+      + ' (',
+      ') '#$F3#$CE#$D3#$E6' '#$EF#$CA' '#$BA#$E4#$E5' ');
     Exit;
   End;
   If E = 'The partition table is full.' Then
@@ -1170,7 +1465,10 @@ Begin
       + #$CF#$82#$A2#$82#$C5#$82#$B7#$81'B',
       #$B7#$D6#$C7#$F8#$B1#$ED#$D2#$D1#$C2#$FA#$A1#$A3,
       #$C6#$C4#$C6#$BC#$BC#$C7' '#$C7#$A5#$B0#$A1' '#$B2#$CB' '#$C3#$A1#$BD#$C0
-      + #$B4#$CF#$B4#$D9'.');
+      + #$B4#$CF#$B4#$D9'.',
+      #$92#$A0#$A1#$AB#$A8#$E6#$A0' '#$E0#$A0#$A7#$A4#$A5#$AB#$AE#$A2' '#$A7#$A0
+      + #$AF#$AE#$AB#$AD#$A5#$AD#$A0'.',
+      '.'#$C6#$E4#$CA#$E5#$E5' '#$EF#$A8#$D3#$E2#$99#$C7' '#$FB#$E8#$CF#$CC);
     Exit;
   End;
   If E = 'A partition needs at least 16 MB.' Then
@@ -1180,7 +1478,11 @@ Begin
       + #$C5#$82#$B7#$81'B',
       #$B7#$D6#$C7#$F8#$D6#$C1#$C9#$D9#$D0#$E8#$D2#$AA' 16 MB'#$A1#$A3,
       #$C6#$C4#$C6#$BC#$BC#$C7#$C0#$BA' 16 MB '#$C0#$CC#$BB#$F3#$C0#$CC#$BE#$EE
-      + #$BE#$DF' '#$C7#$D5#$B4#$CF#$B4#$D9'.');
+      + #$BE#$DF' '#$C7#$D5#$B4#$CF#$B4#$D9'.',
+      #$90#$A0#$A7#$A4#$A5#$AB' '#$A4#$AE#$AB#$A6#$A5#$AD' '#$A1#$EB#$E2#$EC' '#$AD
+      + #$A5' '#$AC#$A5#$AD#$A5#$A5' 16 '#$8C#$81'.',
+      '.'#$FB#$E2#$99#$C7' '#$F5#$E4#$D9' 16 MB '#$F5#$E4#$C7' '#$EF#$D3#$E2#$E4
+      + #$C7' '#$AD#$A8#$CA#$CD#$EA);
     Exit;
   End;
   If E = 'Disk write error.' Then
@@ -1189,7 +1491,11 @@ Begin
       #$83'f'#$83'B'#$83'X'#$83'N'#$8F#$91#$82#$AB#$8D#$9E#$82#$DD#$83'G'#$83
       + #$89#$81'['#$81'B',
       #$B4#$C5#$C5#$CC#$D0#$B4#$C8#$EB#$B4#$ED#$CE#$F3#$A1#$A3,
-      #$B5#$F0#$BD#$BA#$C5#$A9' '#$BE#$B2#$B1#$E2' '#$BF#$C0#$B7#$F9'.');
+      #$B5#$F0#$BD#$BA#$C5#$A9' '#$BE#$B2#$B1#$E2' '#$BF#$C0#$B7#$F9'.',
+      #$8E#$E8#$A8#$A1#$AA#$A0' '#$A7#$A0#$AF#$A8#$E1#$A8' '#$AD#$A0' '#$A4#$A8
+      + #$E1#$AA'.',
+      '.'#$BE#$D1#$E2#$E4#$C7' '#$F5#$E4#$D9' '#$C9#$C8#$A8#$CA#$E3#$E4#$C7' '#$F6
+      + #$E1' '#$A5#$D7#$CE);
     Exit;
   End;
   If E = 'Select a free space first.' Then
@@ -1199,7 +1505,10 @@ Begin
       + #$82#$B5#$82#$C4#$82#$AD#$82#$BE#$82#$B3#$82#$A2#$81'B',
       #$C7#$EB#$CF#$C8#$D1#$A1#$D4#$F1#$BF#$C9#$D3#$C3#$BF#$D5#$BC#$E4#$A1#$A3,
       #$B8#$D5#$C0#$FA' '#$BA#$F3' '#$B0#$F8#$B0#$A3#$C0#$BB' '#$BC#$B1#$C5#$C3
-      + #$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.');
+      + #$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.',
+      #$91#$AD#$A0#$E7#$A0#$AB#$A0' '#$A2#$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$E1#$A2
+      + #$AE#$A1#$AE#$A4#$AD#$AE#$A5' '#$AC#$A5#$E1#$E2#$AE'.',
+      '.'#$9D#$E8#$C3' '#$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5' '#$D1#$CA#$CE#$C7);
     Exit;
   End;
   If E = 'Delete partition ' Then
@@ -1207,7 +1516,9 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$8B#$E6#$89#$E6#$82#$F0#$8D#$ED#$8F#$9C': ',
       #$C9#$BE#$B3#$FD#$B7#$D6#$C7#$F8' ',
-      #$C6#$C4#$C6#$BC#$BC#$C7' '#$BB#$E8#$C1#$A6': ');
+      #$C6#$C4#$C6#$BC#$BC#$C7' '#$BB#$E8#$C1#$A6': ',
+      #$93#$A4#$A0#$AB#$A8#$E2#$EC' '#$E0#$A0#$A7#$A4#$A5#$AB' ',
+      ' '#$EF#$D3#$E2#$E4#$C7' '#$BA#$D0#$CD);
     Exit;
   End;
   If E = 'All its data will be lost.' Then
@@ -1218,7 +1529,10 @@ Begin
       #$C6#$E4#$D6#$D0#$CB#$F9#$D3#$D0#$CA#$FD#$BE#$DD#$B6#$BC#$BD#$AB#$B6#$AA
       + #$CA#$A7#$A1#$A3,
       #$B8#$F0#$B5#$E7' '#$B5#$A5#$C0#$CC#$C5#$CD#$B0#$A1' '#$BE#$F8#$BE#$EE#$C1
-      + #$FD#$B4#$CF#$B4#$D9'.');
+      + #$FD#$B4#$CF#$B4#$D9'.',
+      #$82#$E1#$A5' '#$A5#$A3#$AE' '#$A4#$A0#$AD#$AD#$EB#$A5' '#$A1#$E3#$A4#$E3
+      + #$E2' '#$AF#$AE#$E2#$A5#$E0#$EF#$AD#$EB'.',
+      '.'#$F3#$CA#$A8#$E6#$A8#$EA#$C8' '#$FB#$E3' '#$CF#$E2#$E1#$CA#$D3);
     Exit;
   End;
   If E = 'The start of the disk must be free (2 MB) for the OS/2-0 boot area: delete and create the partitions again.' Then
@@ -1237,7 +1551,17 @@ Begin
       + ' '#$B5#$F0#$BD#$BA#$C5#$A9' '#$BE#$D5#$BA#$CE#$BA#$D0' (2 MB) '#$C0#$CC
       + ' '#$BA#$F1#$BE#$EE' '#$C0#$D6#$BE#$EE#$BE#$DF' '#$C7#$D5#$B4#$CF#$B4#$D9
       + '. '#$C6#$C4#$C6#$BC#$BC#$C7#$C0#$BB' '#$C1#$F6#$BF#$EC#$B0#$ED' '#$B4#$D9
-      + #$BD#$C3' '#$B8#$B8#$B5#$E5#$BD#$CA#$BD#$C3#$BF#$C0'.');
+      + #$BD#$C3' '#$B8#$B8#$B5#$E5#$BD#$CA#$BD#$C3#$BF#$C0'.',
+      #$8D#$A0#$E7#$A0#$AB#$AE' '#$A4#$A8#$E1#$AA#$A0' (2 '#$8C#$81') '#$A4#$AE
+      + #$AB#$A6#$AD#$AE' '#$A1#$EB#$E2#$EC' '#$E1#$A2#$AE#$A1#$AE#$A4#$AD#$AE' '#$A4
+      + #$AB#$EF' '#$A7#$A0#$A3#$E0#$E3#$A7#$AE#$E7#$AD#$AE#$A9' '#$AE#$A1#$AB#$A0
+      + #$E1#$E2#$A8' OS/2-0: '#$E3#$A4#$A0#$AB#$A8#$E2#$A5' '#$A8' '#$A7#$A0#$AD
+      + #$AE#$A2#$AE' '#$E1#$AE#$A7#$A4#$A0#$A9#$E2#$A5' '#$E0#$A0#$A7#$A4#$A5#$AB
+      + #$EB'.',
+      '.'#$CF#$EA#$CF#$CC' '#$F2#$E5' '#$A8#$F4#$C6#$D4#$E6#$C3#$E8' '#$EF#$A8
+      + #$D3#$E2#$99#$C7' '#$BA#$D0#$CD#$C7' :OS/2-0 '#$DF#$9E#$E2#$C7' '#$C9#$E2
+      + #$D7#$E6#$E5#$E4' (2 MB) '#$C9#$D1#$CD' '#$BE#$D1#$E2#$E4#$C7' '#$C9#$EA
+      + #$C7#$CF#$C8' '#$F2#$E8#$E3#$CA' '#$F2#$C3' '#$A9#$CC#$EA);
     Exit;
   End;
   If E = 'Select an HPFS (07h) partition, or create one in a free space.' Then
@@ -1251,7 +1575,12 @@ Begin
       + #$F6#$A1#$A3,
       'HPFS (07h) '#$C6#$C4#$C6#$BC#$BC#$C7#$C0#$BB' '#$BC#$B1#$C5#$C3#$C7#$CF
       + #$B0#$C5#$B3#$AA' '#$BA#$F3' '#$B0#$F8#$B0#$A3#$BF#$A1' '#$B8#$B8#$B5#$E5
-      + #$BD#$CA#$BD#$C3#$BF#$C0'.');
+      + #$BD#$CA#$BD#$C3#$BF#$C0'.',
+      #$82#$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$E0#$A0#$A7#$A4#$A5#$AB' HPFS (07h) '#$A8
+      + #$AB#$A8' '#$E1#$AE#$A7#$A4#$A0#$A9#$E2#$A5' '#$A5#$A3#$AE' '#$AD#$A0' '#$E1
+      + #$A2#$AE#$A1#$AE#$A4#$AD#$AE#$AC' '#$AC#$A5#$E1#$E2#$A5'.',
+      '.'#$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5' '#$F6#$E1' '#$A8#$E5#$D3#$E2' '#$C6
+      + #$D4#$E6#$C3' '#$E8#$C3' '#$AC'(HPFS (07h '#$EF#$D3#$E2' '#$D1#$CA#$CE#$C7);
     Exit;
   End;
   If E = 'Formatting failed (error ' Then
@@ -1260,7 +1589,10 @@ Begin
       #$83't'#$83'H'#$81'['#$83'}'#$83'b'#$83'g'#$82#$C9#$8E#$B8#$94's'#$82#$B5
       + #$82#$DC#$82#$B5#$82#$BD' ('#$83'G'#$83#$89#$81'[ ',
       #$B8#$F1#$CA#$BD#$BB#$AF#$CA#$A7#$B0#$DC' ('#$B4#$ED#$CE#$F3' ',
-      #$C6#$F7#$B8#$CB' '#$BD#$C7#$C6#$D0' ('#$BF#$C0#$B7#$F9' ');
+      #$C6#$F7#$B8#$CB' '#$BD#$C7#$C6#$D0' ('#$BF#$C0#$B7#$F9' ',
+      #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5' '#$AD#$A5' '#$E3
+      + #$A4#$A0#$AB#$AE#$E1#$EC' ('#$AE#$E8#$A8#$A1#$AA#$A0' ',
+      ' '#$A5#$D7#$CE#$E4#$C7') '#$C9#$C6#$EA#$F4#$CA#$E4#$C7' '#$AA#$E4#$D4#$E1);
     Exit;
   End;
   If E = 'No free space on the first hard disk: use the Advanced Installation.' Then
@@ -1277,7 +1609,16 @@ Begin
       #$C3#$B9' '#$B9#$F8#$C2#$B0' '#$C7#$CF#$B5#$E5' '#$B5#$F0#$BD#$BA#$C5#$A9
       + #$BF#$A1' '#$BA#$F3' '#$B0#$F8#$B0#$A3#$C0#$CC' '#$BE#$F8#$BD#$C0#$B4#$CF
       + #$B4#$D9'. '#$B0#$ED#$B1#$DE' '#$BC#$B3#$C4#$A1#$B8#$A6' '#$BB#$E7#$BF#$EB
-      + #$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.');
+      + #$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.',
+      #$8D#$A5#$E2' '#$E1#$A2#$AE#$A1#$AE#$A4#$AD#$AE#$A3#$AE' '#$AC#$A5#$E1#$E2
+      + #$A0' '#$AD#$A0' '#$AF#$A5#$E0#$A2#$AE#$AC' '#$A6#$A5#$E1#$E2#$AA#$AE#$AC
+      + ' '#$A4#$A8#$E1#$AA#$A5': '#$A8#$E1#$AF#$AE#$AB#$EC#$A7#$E3#$A9#$E2#$A5
+      + ' '#$E0#$A0#$E1#$E8#$A8#$E0#$A5#$AD#$AD#$E3#$EE' '#$E3#$E1#$E2#$A0#$AD#$AE
+      + #$A2#$AA#$E3'.',
+      '.'#$EF#$CF#$E2#$CA#$E5#$E4#$C7' '#$AA#$EA#$C8#$CB#$CA#$E4#$C7' '#$EF#$CF
+      + #$CE#$CA#$D3#$C7' :'#$FB#$E8#$99#$C7' '#$A9#$E4#$D5#$E4#$C7' '#$BE#$D1#$E2
+      + #$E4#$C7' '#$F5#$E4#$D9' '#$C9#$D1#$CD' '#$C9#$CD#$A8#$D3#$E5' '#$CF#$CC
+      + #$E8#$CA' '#$9D);
     Exit;
   End;
   If E = ' not found on the CD-ROM.' Then
@@ -1287,7 +1628,11 @@ Begin
       + 'B',
       ' '#$D4#$DA' CD-ROM '#$C9#$CF#$D5#$D2#$B2#$BB#$B5#$BD#$A1#$A3,
       ' '#$C0#$CC'('#$B0#$A1') CD-ROM '#$BF#$A1' '#$BE#$F8#$BD#$C0#$B4#$CF#$B4
-      + #$D9'.');
+      + #$D9'.',
+      ' '#$AD#$A5' '#$AD#$A0#$A9#$A4#$A5#$AD' '#$AD#$A0' '#$AA#$AE#$AC#$AF#$A0
+      + #$AA#$E2'-'#$A4#$A8#$E1#$AA#$A5'.',
+      '.'#$D7#$E8#$F7#$D6#$E5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$F5#$E4#$D9' '#$CF
+      + #$E8#$CC#$E8#$E5' '#$D1#$EA#$DA' ');
     Exit;
   End;
   If E = 'The boot area (start of the disk) is too small.' Then
@@ -1300,7 +1645,12 @@ Begin
       + #$D0#$A1#$A1#$A3,
       #$BA#$CE#$C6#$AE' '#$BF#$B5#$BF#$AA' ('#$B5#$F0#$BD#$BA#$C5#$A9' '#$BE#$D5
       + #$BA#$CE#$BA#$D0') '#$C0#$CC' '#$B3#$CA#$B9#$AB' '#$C0#$DB#$BD#$C0#$B4#$CF
-      + #$B4#$D9'.');
+      + #$B4#$D9'.',
+      #$87#$A0#$A3#$E0#$E3#$A7#$AE#$E7#$AD#$A0#$EF' '#$AE#$A1#$AB#$A0#$E1#$E2
+      + #$EC' ('#$AD#$A0#$E7#$A0#$AB#$AE' '#$A4#$A8#$E1#$AA#$A0') '#$E1#$AB#$A8
+      + #$E8#$AA#$AE#$AC' '#$AC#$A0#$AB#$A0'.',
+      '.'#$C7#$CF#$CC' '#$C9#$D1#$EA#$F7#$D5' ('#$BE#$D1#$E2#$E4#$C7' '#$C9#$EA
+      + #$C7#$CF#$C8') '#$DF#$9E#$E2#$9D#$C7' '#$C9#$E2#$D7#$E6#$E5);
     Exit;
   End;
   If E = ' cannot be read.' Then
@@ -1310,7 +1660,10 @@ Begin
       + 'B',
       ' '#$CE#$DE#$B7#$A8#$B6#$C1#$C8#$A1#$A1#$A3,
       ' '#$C0#$BB'('#$B8#$A6') '#$C0#$D0#$C0#$BB' '#$BC#$F6' '#$BE#$F8#$BD#$C0
-      + #$B4#$CF#$B4#$D9'.');
+      + #$B4#$CF#$B4#$D9'.',
+      ' '#$AD#$A5' '#$E3#$A4#$A0#$A5#$E2#$E1#$EF' '#$AF#$E0#$AE#$E7#$A8#$E2#$A0
+      + #$E2#$EC'.',
+      '.'#$F3#$CA#$C1#$C7#$D1#$E2' '#$D1#$D0#$EC#$CA#$CA' ');
     Exit;
   End;
   If E = 'Cannot copy ' Then
@@ -1318,7 +1671,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'R'#$83's'#$81'['#$82#$C5#$82#$AB#$82#$DC#$82#$B9#$82#$F1': ',
       #$CE#$DE#$B7#$A8#$B8#$B4#$D6#$C6' ',
-      #$BA#$B9#$BB#$E7#$C7#$D2' '#$BC#$F6' '#$BE#$F8#$C0#$BD': ');
+      #$BA#$B9#$BB#$E7#$C7#$D2' '#$BC#$F6' '#$BE#$F8#$C0#$BD': ',
+      #$8D#$A5' '#$E3#$A4#$A0#$A5#$E2#$E1#$EF' '#$E1#$AA#$AE#$AF#$A8#$E0#$AE#$A2
+      + #$A0#$E2#$EC' ',
+      ' '#$AF#$D3#$E6' '#$D1#$D0#$EC#$CA);
     Exit;
   End;
   If E = 'The disk is full or cannot be written: ' Then
@@ -1329,7 +1685,11 @@ Begin
       #$B4#$C5#$C5#$CC#$D2#$D1#$C2#$FA#$BB#$F2#$CE#$DE#$B7#$A8#$D0#$B4#$C8#$EB
       + ': ',
       #$B5#$F0#$BD#$BA#$C5#$A9#$B0#$A1' '#$B2#$CB' '#$C3#$A1#$B0#$C5#$B3#$AA' '#$BE
-      + #$B5' '#$BC#$F6' '#$BE#$F8#$BD#$C0#$B4#$CF#$B4#$D9': ');
+      + #$B5' '#$BC#$F6' '#$BE#$F8#$BD#$C0#$B4#$CF#$B4#$D9': ',
+      #$84#$A8#$E1#$AA' '#$A7#$A0#$AF#$AE#$AB#$AD#$A5#$AD' '#$A8#$AB#$A8' '#$A7
+      + #$A0#$E9#$A8#$E9#$A5#$AD' '#$AE#$E2' '#$A7#$A0#$AF#$A8#$E1#$A8': ',
+      ' :'#$F3#$EA#$E4#$D9' '#$C9#$C8#$A8#$CA#$E3#$E4#$C7' '#$F2#$E3#$E5#$EA' '#$9D
+      + ' '#$E8#$C3' '#$C6#$E4#$CA#$E5#$E5' '#$BE#$D1#$E2#$E4#$C7);
     Exit;
   End;
   If E = 'Cannot write CONFIG.SYS.' Then
@@ -1339,7 +1699,10 @@ Begin
       + #$F1#$81'B',
       #$CE#$DE#$B7#$A8#$D0#$B4#$C8#$EB' CONFIG.SYS'#$A1#$A3,
       'CONFIG.SYS '#$B8#$A6' '#$BE#$B5' '#$BC#$F6' '#$BE#$F8#$BD#$C0#$B4#$CF#$B4
-      + #$D9'.');
+      + #$D9'.',
+      #$8D#$A5' '#$E3#$A4#$A0#$A5#$E2#$E1#$EF' '#$A7#$A0#$AF#$A8#$E1#$A0#$E2#$EC
+      + ' CONFIG.SYS.',
+      '.CONFIG.SYS '#$C9#$C8#$A8#$CA#$E3' '#$AA#$D1#$D0#$EC#$CA);
     Exit;
   End;
   If E = 'Disk boot area' Then
@@ -1347,7 +1710,10 @@ Begin
     CjkText := CjkPick(Lg, R,
       #$83'f'#$83'B'#$83'X'#$83'N'#$82#$CC#$83'u'#$81'['#$83'g'#$97#$CC#$88#$E6,
       #$B4#$C5#$C5#$CC#$D2#$FD#$B5#$BC#$C7#$F8,
-      #$B5#$F0#$BD#$BA#$C5#$A9' '#$BA#$CE#$C6#$AE' '#$BF#$B5#$BF#$AA);
+      #$B5#$F0#$BD#$BA#$C5#$A9' '#$BA#$CE#$C6#$AE' '#$BF#$B5#$BF#$AA,
+      #$87#$A0#$A3#$E0#$E3#$A7#$AE#$E7#$AD#$A0#$EF' '#$AE#$A1#$AB#$A0#$E1#$E2
+      + #$EC' '#$A4#$A8#$E1#$AA#$A0,
+      #$BE#$D1#$E2#$E4#$C7' '#$DF#$9E#$E2#$C7' '#$C9#$E2#$D7#$E6#$E5);
     Exit;
   End;
   If E = 'Select the icon or the title of a choice to see its values; the fields with arrows change with the arrows. The language becomes SET LANGUAGE= in CONFIG.SYS.' Then
@@ -1368,7 +1734,19 @@ Begin
       + '. '#$C8#$AD#$BB#$EC#$C7#$A5#$B0#$A1' '#$C0#$D6#$B4#$C2' '#$C4#$AD#$C0#$BA
       + ' '#$C8#$AD#$BB#$EC#$C7#$A5#$B7#$CE' '#$B9#$D9#$B2#$DF#$B4#$CF#$B4#$D9'. '#$BE
       + #$F0#$BE#$EE#$B4#$C2' CONFIG.SYS '#$C0#$C7' SET LANGUAGE= '#$B0#$A1' '#$B5
-      + #$CB#$B4#$CF#$B4#$D9'.');
+      + #$CB#$B4#$CF#$B4#$D9'.',
+      #$82#$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$A7#$AD#$A0#$E7#$AE#$AA' '#$A8#$AB#$A8
+      + ' '#$AD#$A0#$A7#$A2#$A0#$AD#$A8#$A5' '#$AF#$A0#$E0#$A0#$AC#$A5#$E2#$E0#$A0
+      + ', '#$E7#$E2#$AE#$A1#$EB' '#$E3#$A2#$A8#$A4#$A5#$E2#$EC' '#$A5#$A3#$AE' '#$A7
+      + #$AD#$A0#$E7#$A5#$AD#$A8#$EF'; '#$AF#$AE#$AB#$EF' '#$E1#$AE' '#$E1#$E2#$E0
+      + #$A5#$AB#$AA#$A0#$AC#$A8' '#$AC#$A5#$AD#$EF#$EE#$E2#$E1#$EF' '#$E1#$E2#$E0
+      + #$A5#$AB#$AA#$A0#$AC#$A8'. '#$9F#$A7#$EB#$AA' '#$A7#$A0#$AF#$A8#$E1#$EB
+      + #$A2#$A0#$A5#$E2#$E1#$EF' '#$AA#$A0#$AA' SET LANGUAGE= '#$A2' CONFIG.SYS.',
+      '.CONFIG.SYS '#$F6#$E1' =SET LANGUAGE '#$C9#$F7#$E4#$E4#$C7' '#$AE#$C8#$D5
+      + #$CA' .'#$EF#$F4#$D3#$99#$A8#$C8' '#$EF#$F4#$D3#$99#$C7' '#$AA#$C7#$D0' '#$FB
+      + #$E8#$E2#$CD#$E4#$C7' '#$D1#$EA#$F7#$CA#$CA#$E8' '#$AC#$F3#$E5#$EA#$E2' '#$C9
+      + #$EA#$C4#$D1#$E4' '#$F3#$E6#$C7#$E8#$E6#$D9' '#$E8#$C3' '#$D1#$A8#$EA#$CE
+      + #$E4#$C7' '#$D2#$E5#$D1' '#$D1#$CA#$CE#$C7);
     Exit;
   End;
   If E = 'OS/2-0 is installed on an HPFS (07h) primary partition. The first 4 MB of the disk stay free for the boot area (OS2LDR, OS2KRNL, HPFS.IFS).' Then
@@ -1387,7 +1765,17 @@ Begin
       + #$BF#$A1' '#$BC#$B3#$C4#$A1#$B5#$CB#$B4#$CF#$B4#$D9'. '#$B5#$F0#$BD#$BA
       + #$C5#$A9' '#$BE#$D5' 4 MB '#$B4#$C2' '#$BA#$CE#$C6#$AE' '#$BF#$B5#$BF#$AA
       + ' (OS2LDR, OS2KRNL, HPFS.IFS) '#$C0#$B8#$B7#$CE' '#$BA#$F1#$BF#$F6' '#$B5
-      + #$D3#$B4#$CF#$B4#$D9'.');
+      + #$D3#$B4#$CF#$B4#$D9'.',
+      'OS/2-0 '#$E3#$E1#$E2#$A0#$AD#$A0#$A2#$AB#$A8#$A2#$A0#$A5#$E2#$E1#$EF' '#$A2
+      + ' '#$AE#$E1#$AD#$AE#$A2#$AD#$AE#$A9' '#$E0#$A0#$A7#$A4#$A5#$AB' HPFS (07h). '#$8F
+      + #$A5#$E0#$A2#$EB#$A5' 4 '#$8C#$81' '#$A4#$A8#$E1#$AA#$A0' '#$AE#$E1#$E2
+      + #$A0#$EE#$E2#$E1#$EF' '#$E1#$A2#$AE#$A1#$AE#$A4#$AD#$EB#$AC#$A8' '#$A4#$AB
+      + #$EF' '#$A7#$A0#$A3#$E0#$E3#$A7#$AE#$E7#$AD#$AE#$A9' '#$AE#$A1#$AB#$A0#$E1
+      + #$E2#$A8' (OS2LDR, OS2KRNL, HPFS.IFS).',
+      '.(HPFS.IFS '#$AC'OS2KRNL '#$AC'OS2LDR) '#$DF#$9E#$E2#$9D#$C7' '#$C9#$E2
+      + #$D7#$E6#$E5#$E4' '#$C9#$D1#$CD' '#$BE#$D1#$E2#$E4#$C7' '#$F2#$E5' 4 MB '#$FB
+      + #$E8#$C3' '#$F5#$E2#$C8#$CA' .(HPFS (07h '#$F6#$D3#$A8#$D3#$C3' '#$EF#$D3
+      + #$E2' '#$F5#$E4#$D9' OS/2-0 '#$AA#$C8#$CB#$EA);
     Exit;
   End;
   If E = 'HPFS, the OS/2 file system, is the default. NTFS makes it easier to share files with Windows and Linux; OS/2-0 starts from either. Do not format: reinstall and keep the files.' Then
@@ -1413,7 +1801,22 @@ Begin
       + #$C0#$B4#$CF#$B4#$D9'. '#$B5#$D1' '#$B4#$D9' '#$BD#$C3#$B5#$BF#$B5#$CB#$B4
       + #$CF#$B4#$D9'. '#$C6#$F7#$B8#$CB#$C7#$CF#$C1#$F6' '#$BE#$CA#$C0#$BD': '#$C6
       + #$C4#$C0#$CF#$C0#$BB' '#$B5#$CE#$B0#$ED' '#$B4#$D9#$BD#$C3' '#$BC#$B3#$C4
-      + #$A1'.');
+      + #$A1'.',
+      #$8F#$AE' '#$E3#$AC#$AE#$AB#$E7#$A0#$AD#$A8#$EE' '#$A8#$E1#$AF#$AE#$AB#$EC
+      + #$A7#$E3#$A5#$E2#$E1#$EF' HPFS, '#$E4#$A0#$A9#$AB#$AE#$A2#$A0#$EF' '#$E1
+      + #$A8#$E1#$E2#$A5#$AC#$A0' OS/2. NTFS '#$E3#$AF#$E0#$AE#$E9#$A0#$A5#$E2' '#$AE
+      + #$A1#$AC#$A5#$AD' '#$E4#$A0#$A9#$AB#$A0#$AC#$A8' '#$E1' Windows '#$A8' Linux; OS/2-0 '#$A7
+      + #$A0#$AF#$E3#$E1#$AA#$A0#$A5#$E2#$E1#$EF' '#$E1' '#$AE#$A1#$A5#$A8#$E5'. '#$8D
+      + #$A5' '#$E4#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$E2#$EC': '#$AF#$A5
+      + #$E0#$A5#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$A0' '#$E1' '#$E1#$AE#$E5#$E0#$A0
+      + #$AD#$A5#$AD#$A8#$A5#$AC' '#$E4#$A0#$A9#$AB#$AE#$A2'.',
+      '.'#$AA#$A8#$E1#$E4#$E5#$E4#$C7' '#$F5#$E4#$D9' '#$C1#$A8#$E2#$C8#$9D#$C7
+      + ' '#$C5#$E5' '#$AA#$EA#$C8#$CB#$CA#$E4#$C7' '#$C9#$CF#$A8#$D9#$C7' :'#$C9
+      + #$C6#$EA#$F4#$CA' '#$F2#$E8#$CF#$C8' .'#$A8#$E5#$F4#$E6#$E5' '#$FD#$C3' '#$F2
+      + #$E5' OS/2-0 '#$C3#$CF#$C8#$EA#$E8' '#$AC'Linux '#$E8' Windows '#$C5#$E5
+      + ' '#$AA#$A8#$E1#$E4#$E5#$E4#$C7' '#$C9#$E3#$D1#$A8#$D4#$E5' NTFS '#$FB#$F4
+      + #$D3#$EA' .'#$F6#$D6#$C7#$D1#$CA#$E1#$9D#$C7' '#$E8#$E7' '#$AC'OS/2 '#$AA
+      + #$A8#$E1#$E4#$E5' '#$EF#$A8#$D8#$E6' '#$AC'HPFS');
     Exit;
   End;
   If E = 'Use the mouse, or Tab and Enter.' Then
@@ -1424,7 +1827,11 @@ Begin
       #$C7#$EB#$CA#$B9#$D3#$C3#$CA#$F3#$B1#$EA#$A3#$AC#$BB#$F2' Tab '#$BA#$CD
       + ' Enter '#$BC#$FC#$A1#$A3,
       #$B8#$B6#$BF#$EC#$BD#$BA#$B3#$AA' Tab '#$B0#$FA' Enter '#$B8#$A6' '#$BB
-      + #$E7#$BF#$EB#$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.');
+      + #$E7#$BF#$EB#$C7#$CF#$BD#$CA#$BD#$C3#$BF#$C0'.',
+      #$88#$E1#$AF#$AE#$AB#$EC#$A7#$E3#$A9#$E2#$A5' '#$AC#$EB#$E8#$EC' '#$A8#$AB
+      + #$A8' Tab '#$A8' Enter.',
+      '.Enter '#$E8' Tab '#$E8#$C3' '#$AC#$C9#$D1#$A5#$E1#$E4#$C7' '#$EF#$CF#$CE
+      + #$CA#$D3#$C7);
     Exit;
   End;
   If E = 'Exit the installation and restart the computer?' Then
@@ -1437,7 +1844,13 @@ Begin
       + #$BC#$C6#$CB#$E3#$BB#$FA#$C2#$F0'?',
       #$BC#$B3#$C4#$A1#$B8#$A6' '#$B3#$A1#$B3#$BB#$B0#$ED' '#$C4#$C4#$C7#$BB#$C5
       + #$CD#$B8#$A6' '#$B4#$D9#$BD#$C3' '#$BD#$C3#$C0#$DB#$C7#$CF#$BD#$C3#$B0#$DA
-      + #$BD#$C0#$B4#$CF#$B1#$EE'?');
+      + #$BD#$C0#$B4#$CF#$B1#$EE'?',
+      #$8F#$E0#$A5#$E0#$A2#$A0#$E2#$EC' '#$E3#$E1#$E2#$A0#$AD#$AE#$A2#$AA#$E3
+      + ' '#$A8' '#$AF#$A5#$E0#$A5#$A7#$A0#$A3#$E0#$E3#$A7#$A8#$E2#$EC' '#$AA#$AE
+      + #$AC#$AF#$EC#$EE#$E2#$A5#$E0'?',
+      #$BF#$A9#$E8#$D3#$A8#$CD#$E4#$C7' '#$FB#$EA#$F7#$D4#$CA' '#$C9#$CF#$A8#$D9
+      + #$C7#$E8' '#$AA#$EA#$C8#$CB#$CA#$E4#$C7' '#$F2#$E5' '#$AD#$E8#$D1#$CE#$E4
+      + #$C7' '#$CF#$EA#$D1#$CA' '#$FB#$E7);
     Exit;
   End;
   If E = 'Format the partition? All its data will be lost.' Then
@@ -1451,7 +1864,12 @@ Begin
       + #$A3,
       #$C6#$C4#$C6#$BC#$BC#$C7#$C0#$BB' '#$C6#$F7#$B8#$CB#$C7#$CF#$BD#$C3#$B0
       + #$DA#$BD#$C0#$B4#$CF#$B1#$EE'? '#$B8#$F0#$B5#$E7' '#$B5#$A5#$C0#$CC#$C5
-      + #$CD#$B0#$A1' '#$BE#$F8#$BE#$EE#$C1#$FD#$B4#$CF#$B4#$D9'.');
+      + #$CD#$B0#$A1' '#$BE#$F8#$BE#$EE#$C1#$FD#$B4#$CF#$B4#$D9'.',
+      #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$E2#$EC' '#$E0#$A0#$A7#$A4
+      + #$A5#$AB'? '#$82#$E1#$A5' '#$A5#$A3#$AE' '#$A4#$A0#$AD#$AD#$EB#$A5' '#$A1
+      + #$E3#$A4#$E3#$E2' '#$AF#$AE#$E2#$A5#$E0#$EF#$AD#$EB'.',
+      '.'#$F3#$CA#$A8#$E6#$A8#$EA#$C8' '#$FB#$E3' '#$CF#$E2#$E1#$CA#$D3' '#$BF
+      + #$EF#$D3#$E2#$E4#$C7' '#$C9#$C6#$EA#$F4#$CA' '#$CF#$EA#$D1#$CA' '#$FB#$E7);
     Exit;
   End;
   If E = 'Formatting, please wait...' Then
@@ -1462,7 +1880,11 @@ Begin
       #$D5#$FD#$D4#$DA#$B8#$F1#$CA#$BD#$BB#$AF#$A3#$AC#$C7#$EB#$C9#$D4#$BA#$F2
       + '...',
       #$C6#$F7#$B8#$CB' '#$C1#$DF#$C0#$D4#$B4#$CF#$B4#$D9'. '#$C0#$E1#$BD#$C3
-      + ' '#$B1#$E2#$B4#$D9#$B8#$AE#$BD#$CA#$BD#$C3#$BF#$C0'...');
+      + ' '#$B1#$E2#$B4#$D9#$B8#$AE#$BD#$CA#$BD#$C3#$BF#$C0'...',
+      #$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$AE#$A2#$A0#$AD#$A8#$A5', '#$AF#$AE#$A4
+      + #$AE#$A6#$A4#$A8#$E2#$A5'...',
+      '...'#$D1#$A8#$D8#$CA#$E6#$9D#$C7' '#$F5#$CC#$D1#$EA' '#$AC#$C9#$C6#$EA
+      + #$F4#$CA#$E4#$C7' '#$D1#$A8#$CC);
     Exit;
   End;
   If (Length(E) > 65) And (Copy(E, 1, 37) = 'The hard disk now starts OS/2-0: the ') And (Copy(E, Length(E) - 27, 28) = ' partition will be drive C:.') Then
@@ -1478,7 +1900,14 @@ Begin
       #$C0#$CC#$C1#$A6' '#$C7#$CF#$B5#$E5' '#$B5#$F0#$BD#$BA#$C5#$A9#$BF#$A1#$BC
       + #$AD' OS/2-0 '#$C0#$CC' '#$BD#$C3#$B5#$BF#$B5#$CB#$B4#$CF#$B4#$D9'. % '#$C6
       + #$C4#$C6#$BC#$BC#$C7#$C0#$CC' '#$B5#$E5#$B6#$F3#$C0#$CC#$BA#$EA' C: '#$B0
-      + #$A1' '#$B5#$CB#$B4#$CF#$B4#$D9'.');
+      + #$A1' '#$B5#$CB#$B4#$CF#$B4#$D9'.',
+      #$92#$A5#$AF#$A5#$E0#$EC' OS/2-0 '#$A7#$A0#$AF#$E3#$E1#$AA#$A0#$A5#$E2#$E1
+      + #$EF' '#$E1' '#$A6#$A5#$E1#$E2#$AA#$AE#$A3#$AE' '#$A4#$A8#$E1#$AA#$A0': '#$E0
+      + #$A0#$A7#$A4#$A5#$AB' % '#$E1#$E2#$A0#$AD#$A5#$E2' '#$A4#$A8#$E1#$AA#$AE
+      + #$AC' C:.',
+      '.:C '#$FC#$D1#$CD#$E5#$E4#$C7' % '#$EF#$D3#$E2#$E4#$C7' '#$AE#$C8#$D5#$EA
+      + #$D3' :'#$A9#$E4#$D5#$E4#$C7' '#$BE#$D1#$E2#$E4#$C7' '#$F2#$E5' '#$F2#$F9
+      + #$C7' OS/2-0 '#$C3#$CF#$C8#$EA);
     P := Pos('%', R);
     If P > 0 Then R := Copy(R, 1, P - 1) + V + Copy(R, P + 1, 255);
     Exit;
@@ -1502,7 +1931,20 @@ Begin
       + '. '#$BE#$F0#$BE#$EE' (%) '#$BF#$CD' '#$B4#$D9#$B8#$A5' '#$BC#$B3#$C1#$A4
       + #$C0#$BA' '#$B3#$AA#$C1#$DF#$BF#$A1' '#$BD#$C3#$BD#$BA#$C5#$DB' '#$BC#$B3
       + #$C1#$A4#$BF#$A1#$BC#$AD' '#$B9#$D9#$B2#$DC' '#$BC#$F6' '#$C0#$D6#$BD#$C0
-      + #$B4#$CF#$B4#$D9'.');
+      + #$B4#$CF#$B4#$D9'.',
+      #$88#$A7#$A2#$AB#$A5#$AA#$A8#$E2#$A5' '#$AA#$AE#$AC#$AF#$A0#$AA#$E2'-'#$A4
+      + #$A8#$E1#$AA' '#$A8#$A7' '#$A4#$A8#$E1#$AA#$AE#$A2#$AE#$A4#$A0' '#$A8' '#$A2
+      + #$EB#$A1#$A5#$E0#$A8#$E2#$A5' '#$8F#$A5#$E0#$A5#$A7#$A0#$A3#$E0#$E3#$A7
+      + #$A8#$E2#$EC'. '#$9F#$A7#$EB#$AA' (%) '#$A8' '#$A4#$E0#$E3#$A3#$A8#$A5' '#$AF
+      + #$A0#$E0#$A0#$AC#$A5#$E2#$E0#$EB' '#$AC#$AE#$A6#$AD#$AE' '#$A8#$A7#$AC#$A5
+      + #$AD#$A8#$E2#$EC' '#$AF#$AE#$A7#$A6#$A5' '#$A2' '#$8D#$A0#$E1#$E2#$E0#$AE
+      + #$A9#$AA#$A5' '#$E1#$A8#$E1#$E2#$A5#$AC#$EB'.',
+      '.'#$EF#$A8#$D8#$E6#$E4#$C7' '#$F2#$EA#$E8#$E3#$CA' '#$F6#$E1' '#$A8#$E2
+      + #$CD#$9D' '#$E9#$D1#$CE#$99#$C7' '#$AA#$C7#$CF#$C7#$CF#$D9#$9D#$C7#$E8' (%) '#$C9
+      + #$F7#$E4#$E4#$C7' '#$D1#$EA#$EA#$F7#$CA' '#$F2#$E3#$E5#$EA' .'#$FB#$EA#$F7
+      + #$D4#$CA#$E4#$C7' '#$C9#$CF#$A8#$D9#$C7' '#$D1#$CA#$CE#$C7' '#$EF#$CB' '#$FC
+      + #$D1#$CD#$E5#$E4#$C7' '#$F2#$E5' '#$D7#$E8#$F7#$D6#$E5#$E4#$C7' '#$BE#$D1
+      + #$E2#$E4#$C7' '#$AD#$D1#$CE#$C3);
     P := Pos('%', R);
     If P > 0 Then R := Copy(R, 1, P - 1) + V + Copy(R, P + 1, 255);
     Exit;
@@ -1511,9 +1953,9 @@ End;
 { --- fin des textes CJK --- }
 
 { texte de l'assistant : francais, anglais, allemand, espagnol, italien,
-  albanais ; japonais, chinois et coreen (CjkText, a partir du texte
-  anglais) ; le portugais, le suedois et le danois sont proposes pour
-  LANGUAGE, l'assistant les affiche en anglais }
+  albanais ; japonais, chinois, coreen, russe et arabe (CjkText, a partir
+  du texte anglais) ; le portugais, le suedois et le danois sont proposes
+  pour LANGUAGE, l'assistant les affiche en anglais }
 Function L(F, E, G, S, I, A : String) : String;
 Var R : String;
 Begin
@@ -1523,20 +1965,22 @@ Begin
     3 : L := S;
     4 : L := I;
     5 : L := A;
-    9, 10, 11 : If CjkText(Lang, E, R) Then L := R Else L := E;
+    9, 10, 11, 12, 13 : If CjkText(Lang, E, R) Then L := R Else L := E;
   Else
     L := E;
   End;
 End;
 
 { page de codes de l'affichage : 932 japonais, 1381 chinois, 949 coreen,
-  sinon 850 }
+  866 russe (cyrillique), 864 arabe, sinon 850 }
 Function LangCp(N : LongInt) : LongInt;
 Begin
   Case N Of
     9 : LangCp := 932;
     10 : LangCp := 1381;
     11 : LangCp := 949;
+    12 : LangCp := 866;
+    13 : LangCp := 864;
   Else
     LangCp := 850;
   End;
@@ -1615,8 +2059,8 @@ Begin
 End;
 
 { valeur de LANGUAGE (CONFIG.SYS) : FR (defaut), EN, GR, SP, IT, ALB,
-  PT, SE, DK, JP, CN, KR ; sont aussi reconnus ES, DE, SQ, PRT, SWE, DNK,
-  JPN, JA, ZH, CHN, ZHO, KO, KOR }
+  PT, SE, DK, JP, CN, KR, RU, AR ; sont aussi reconnus ES, DE, SQ, PRT,
+  SWE, DNK, JPN, JA, ZH, CHN, ZHO, KO, KOR, RUS, ARA }
 Function LangCode(N : LongInt) : String;
 Begin
   Case N Of
@@ -1631,6 +2075,8 @@ Begin
     9 : LangCode := 'JP';
     10 : LangCode := 'CN';
     11 : LangCode := 'KR';
+    12 : LangCode := 'RU';
+    13 : LangCode := 'AR';
   Else
     LangCode := 'FR';
   End;
@@ -1650,6 +2096,8 @@ Begin
   If (S = 'JPN') Or (S = 'JA') Then S := 'JP';
   If (S = 'ZH') Or (S = 'CHN') Or (S = 'ZHO') Then S := 'CN';
   If (S = 'KO') Or (S = 'KOR') Then S := 'KR';
+  If S = 'RUS' Then S := 'RU';
+  If S = 'ARA' Then S := 'AR';
   For K := 0 To NLang - 1 Do
     If LangCode(K) = S Then LangOfCode := K;
 End;
@@ -1676,7 +2124,19 @@ End;
 Function LangName(N : LongInt) : String;
 Var R : String;
 Begin
-  If (Lang >= 9) And (N >= 9) And (N <= 11) Then
+  { russe (page 866) et arabe (page 864, ordre visuel) dans leur ecriture
+    quand la langue affichee est la leur }
+  If (Lang = 12) And (N = 12) Then
+  Begin
+    LangName := #$90#$E3#$E1#$E1#$AA#$A8#$A9' (RU)';
+    Exit;
+  End;
+  If (Lang = 13) And (N = 13) Then
+  Begin
+    LangName := '(AR) '#$C9#$EA#$C8#$D1#$EC#$E4#$C7;
+    Exit;
+  End;
+  If (Lang >= 9) And (Lang <= 11) And (N >= 9) And (N <= 11) Then
   Begin
     LangName := CjkName(N) + ' (' + LangCode(N) + ')';
     Exit;
@@ -1706,6 +2166,8 @@ Begin
     9 : LangName := 'Nihongo (JP)';
     10 : LangName := 'Zhongwen (CN)';
     11 : LangName := 'Hangugeo (KR)';
+    12 : LangName := 'Russkiy (RU)';
+    13 : LangName := 'Arabiya (AR)';
   Else
     LangName := 'Fran'#135'ais (FR)';
   End;
@@ -1715,21 +2177,23 @@ End;
   de chaque langue : France, Etats-Unis, Allemagne, Espagne, Italie,
   Albanie }
 Const
-  NLang = 12;
-  NCountry = 16;
+  NLang = 14;
+  NCountry = 18;
+  { Russie (007) et pays arabes (785) : clavier US English, KEYB n'a pas
+    encore de disposition cyrillique ni arabe }
   CountryName : Array[0..NCountry - 1] Of String[24] = ('France', 'United States', 'Deutschland', 'Espa'#164'a',
     'Italia', 'Shqip'#137'ria', 'Canada', 'Belgique', 'Suisse', 'United Kingdom', 'Portugal', 'Sverige', 'Danmark',
-    'Nippon', 'Zhongguo', 'Hanguk');
+    'Nippon', 'Zhongguo', 'Hanguk', 'Rossiya', 'Al-Arabiya');
   CountryCode : Array[0..NCountry - 1] Of String[3] = ('033', '001', '049', '034', '039', '355', '002', '032',
-    '041', '044', '351', '046', '045', '081', '086', '082');
+    '041', '044', '351', '046', '045', '081', '086', '082', '007', '785');
   KbdName : Array[0..NCountry - 1] Of String[24] = ('Fran'#135'ais', 'US English', 'Deutsch', 'Espa'#164'ol',
     'Italiano', 'Shqip', 'Canadien fran'#135'ais', 'Belge', 'Suisse romand', 'UK English', 'Portugu'#136's', 'Svenska',
-    'Dansk', 'Nihongo', 'US English', 'US English');
+    'Dansk', 'Nihongo', 'US English', 'US English', 'US English', 'US English');
   KbdCode : Array[0..NCountry - 1] Of String[4] = ('FR', 'US', 'GR', 'SP', 'IT', 'AL', 'CF', 'BE', 'SF', 'UK', 'PO',
-    'SV', 'DK', 'JP', 'US', 'US');
+    'SV', 'DK', 'JP', 'US', 'US', 'US', 'US');
   KbdLayout : Array[0..NCountry - 1] Of String[4] = ('189', '103', '129', '172', '141', '452', '058', '120',
-    '150f', '166', '163', '153', '159', '106', '103', '103');
-  DefCountry : Array[0..NLang - 1] Of LongInt = (0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15);
+    '150f', '166', '163', '153', '159', '106', '103', '103', '103', '103');
+  DefCountry : Array[0..NLang - 1] Of LongInt = (0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14, 15, 16, 17);
 
 Function CfgTitle(I : LongInt) : String;
 Begin
@@ -1883,7 +2347,25 @@ Begin
     Begin
       T := S; S := '';
     End
-    Else If Lang >= 9 Then
+    Else If Lang = 13 Then
+    Begin
+      { arabe : le texte est en ordre visuel (debut de la phrase a
+        droite) ; la ligne prend les mots de la fin de la chaine }
+      P := Length(S) - W;
+      While (P <= Length(S)) And (S[P] <> ' ') Do Inc(P);
+      If P > Length(S) Then
+      Begin
+        T := Copy(S, Length(S) - W + 1, W);
+        S := Copy(S, 1, Length(S) - W);
+      End
+      Else
+      Begin
+        T := Copy(S, P + 1, 255);
+        S := Copy(S, 1, P - 1);
+      End;
+      While (S <> '') And (S[Length(S)] = ' ') Do S := Copy(S, 1, Length(S) - 1);
+    End
+    Else If (Lang >= 9) And (Lang <= 11) Then
     Begin
       { japonais, chinois, coreen : coupure a une espace ou entre deux
         caracteres a double octet, jamais au milieu d'un caractere }
@@ -1944,7 +2426,12 @@ Begin
       T := Copy(S, 1, P - 1);
       S := Copy(S, P + 1, 255);
     End;
-    If Hps <> 0 Then TextAt(Hps, X, YT + N * 16, T, Fg, CLR_PALEGRAY);
+    If Hps <> 0 Then
+    Begin
+      { arabe : lignes alignees a droite }
+      If (Lang = 13) And (Length(T) < W) Then TextAt(Hps, X + (W - Length(T)) * 8, YT + N * 16, T, Fg, CLR_PALEGRAY)
+      Else TextAt(Hps, X, YT + N * 16, T, Fg, CLR_PALEGRAY);
+    End;
     Inc(N);
   End;
   WrapAt := N * 16;
