@@ -3531,6 +3531,21 @@ console), a l'endroit choisi ; une boite donne la marche a suivre.
 AWS : les blocs de l'instantane (PutSnapshotBlock) sont signes avec
 UNSIGNED-PAYLOAD (corps non signe, comme les kits d'AWS) ; avant, AWS
 repondait InvalidSignatureException au premier bloc.
+Alibaba Cloud (ECS) (nouveau) : 6e destination de l'etape 1. Image QCOW2
+en flux envoyee dans OSS (parties de 8 Mo, MD5 et CRC-64 controles, seau
+cree s'il manque), role AliyunECSImageImportDefaultRole cree s'il manque,
+puis ImportImage d'ECS (suivi par DescribeImages) et, si un type
+d'instance est donne, RunInstances. Etape 6 : region, fichier .csv des
+cles, AccessKey ID et Secret, seau, nom de l'image, type d'instance,
+x86_64 ou i386 ; Tester la connexion ; Droits RAM.... Signatures
+ACS3-HMAC-SHA256 et OSS4-HMAC-SHA256 ; jeton STS accepte. Fichier -
+Ecrire la strategie RAM d'Alibaba Cloud... ; Aide - Droits Alibaba Cloud
+(RAM).... Ligne de commande : MIGTOOLS /DEST:ALIBABA /REGION:us-east-1
+/BUCKET:seau /ALIKEYS:cles.csv [/ARCH:I386] [/NOROLE] [/INSTANCE:type]
+[/VSWITCH:] [/SECGROUP:] [/DISKCAT:] ; secret de preference par SET
+ALIBABA_CLOUD_ACCESS_KEY_SECRET (jamais ecrit dans MIGTOOLS.INI ni dans
+le journal). ECS n'a que des cartes virtio : console VNC d'ECS. Essaye
+devant un simulateur seulement (pas encore sur un vrai compte).
 
 UniPascal (UNIPASCL.PAK) et UniPascal Administration (UPADMIN.EXE)
 -----------------------------------------------------------------

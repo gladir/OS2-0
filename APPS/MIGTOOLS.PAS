@@ -5,7 +5,7 @@
   @description: MIGTOOLS - Outil de migration d'OS/2-0 : le systeme dans
                 une image de disque (.IMG, .RAW, .VHD, .VDI, .VMDK,
                 .QCOW2) ou dans le nuage (Amazon Web Services, Oracle
-                Cloud Infrastructure).
+                Cloud Infrastructure, Alibaba Cloud).
 }
 
 Program MIGTOOLS;
@@ -20,7 +20,8 @@ Program MIGTOOLS;
 
     1. Destination : un fichier d'image de disque (RAW/IMG, VHD fixe ou
        dynamique, VDI de VirtualBox, VMDK de VMware, QCOW2 de QEMU),
-       Amazon Web Services (EC2) ou Oracle Cloud Infrastructure ;
+       Amazon Web Services (EC2), Oracle Cloud Infrastructure ou Alibaba
+       Cloud (ECS) ;
     2. Taille du disque dur a creer (Mo ou Go) ;
     3. Contenu : a) tout le disque, secteur par secteur, sans exception ;
        b) le systeme et les composants de base (comme l'installation :
@@ -37,7 +38,11 @@ Program MIGTOOLS;
        session facultatif ; OCI : cle d'API - locataire, utilisateur,
        empreinte, cle privee RSA - ou utilisateur et jeton
        d'authentification) et informations de connexion (region,
-       compartiment, seau, nom de l'image) ; bouton Tester la connexion ;
+       compartiment, seau, nom de l'image ; Alibaba Cloud : region,
+       fichier .csv de l'AccessKey ou AccessKey ID et AccessKey Secret
+       masque, seau OSS, nom de l'image, architecture, type d'instance
+       facultatif, case "Creer le role AliyunECSImageImportDefaultRole") ;
+       bouton Tester la connexion ;
     7. Fabrication de l'image et televersement, avec progression,
        journal et annulation.
 
@@ -61,23 +66,45 @@ Program MIGTOOLS;
       (RSA-SHA256, draft-cavage-http-signatures) ; avec un jeton
       d'authentification, l'image est seulement deposee (API Swift) et
       s'importe depuis la console ;
+    - Alibaba Cloud : image QCOW2 (creuse : seules les grappes non vides
+      sont envoyees, sans fichier temporaire) envoyee dans un seau OSS
+      par InitiateMultipartUpload, UploadPart (parties de 8 Mo,
+      Content-MD5, ETag et CRC-64 x-oss-hash-crc64ecma verifies, quatre
+      essais) et CompleteMultipartUpload (CRC-64 de l'objet verifie) ;
+      seau cree s'il manque (PutBucket) ; role de service
+      AliyunECSImageImportDefaultRole cree s'il manque (RAM CreateRole
+      et AttachPolicyToRole) ; puis ECS ImportImage (Platform "Others
+      Linux", BIOS, x86_64 ou i386, format QCOW2) suivi par
+      DescribeImages et DescribeTasks ; instance facultative
+      (RunInstances). Signatures ACS3-HMAC-SHA256 (API RPC d'ECS, RAM,
+      STS, VPC) et OSS4-HMAC-SHA256 (OSS). ECS n'offre que des cartes
+      virtio, sans pilote dans OS/2-0 : console VNC seulement ;
     - HTTPS : TLS 1.3 ou 1.2 ecrit ici, avec VERIFICATION des
       certificats du serveur (chaine jusqu'aux autorites racines
-      d'Amazon et de DigiCert incluses, signatures RSA PKCS #1 et PSS,
+      d'Amazon, de DigiCert et de GlobalSign incluses, signatures RSA PKCS #1 et PSS,
       dates, nom du serveur) ; une autorite de plus (mandataire
       d'entreprise, essais) peut etre ajoutee par SET MIGTOOLS_CA=fichier.pem ;
     - les cles secretes ne sont jamais enregistrees (seuls la region,
-      le seau, etc. vont dans MIGTOOLS.INI).
+      le seau, etc. vont dans MIGTOOLS.INI) ; l'AccessKey Secret
+      d'Alibaba Cloud n'est ni enregistre ni ecrit dans le journal.
 
   Parametres :
     MIGTOOLS /?                       aide ;
-    MIGTOOLS /DEST:FILE|AWS|OCI /CONTENT:ALL|SYSTEM|WEB /SIZE:n[M|G]
+    MIGTOOLS /DEST:FILE|AWS|OCI|ALIBABA|ALIYUN|VIRT|USB /CONTENT:ALL|SYSTEM|WEB /SIZE:n[M|G]
              /FILE:chemin /FORMAT:RAW|VHD|VHDD|VDI|VMDK|QCOW2
              /REGION:r /NAME:nom ...  migration sans fenetre (journal sur
                                       la sortie) ; /YES : sans question ;
+    MIGTOOLS /DEST:ALIBABA /REGION:r /BUCKET:seau /KEY:LTAI...
+             [/ALIKEYS:fichier.csv] [/ARCH:X86_64|I386] [/NOROLE]
+             [/INSTANCE:type /VSWITCH:vsw /SECGROUP:sg /DISKCAT:c]
+                                      Alibaba Cloud ; secret : SET
+                                      ALIBABA_CLOUD_ACCESS_KEY_SECRET
+                                      (jeton STS facultatif :
+                                      ALIBABA_CLOUD_SECURITY_TOKEN) ;
     MIGTOOLS /SELFTEST                verifie les algorithmes (SHA-256,
                                       HMAC, AES-GCM, X25519, RSA, MD5,
-                                      SigV4) sur des vecteurs connus.
+                                      SigV4, ACS3, OSS4, CRC-64) sur des
+                                      vecteurs connus.
 
   Sous Free Pascal (Linux), le meme source donne l'outil pour les essais
   (sans fenetre ; disque source : SET MIG_DISK=image, fichiers du
@@ -2417,19 +2444,24 @@ Begin
   EcDh := True;
 End;
 { autorites racines incluses (nom DER, module, exposant) : Amazon Root CA 1 et 2,
-  Starfield Services Root CA - G2, DigiCert Global Root G2, DigiCert TLS RSA4096 Root G5 }
+  Starfield Services Root CA - G2, DigiCert Global Root G2, DigiCert TLS RSA4096 Root G5 ;
+  pour Alibaba Cloud (aliyuncs.com, certificats de GlobalSign) : GlobalSign Root CA - R3,
+  GlobalSign Root R46 et GlobalSign Root CA - R6 (cles RSA) }
 Const
-  NRoots = 5;
+  NRoots = 8;
   RootName : Array[0..NRoots - 1] Of String[40] = ('Amazon Root CA 1',
     'Amazon Root CA 2',
     'Starfield Services Root CA - G2',
     'DigiCert Global Root G2',
-    'DigiCert TLS RSA4096 Root G5');
-  RootOfs : Array[0..NRoots - 1] Of LongInt = (0, 318, 892, 1306, 1664);
-  RootSubjN : Array[0..NRoots - 1] Of LongInt = (59, 59, 155, 99, 79);
-  RootModN : Array[0..NRoots - 1] Of LongInt = (256, 512, 256, 256, 512);
-  RootExpN : Array[0..NRoots - 1] Of LongInt = (3, 3, 3, 3, 3);
-  RootData : Array[0..2257] Of Byte = (
+    'DigiCert TLS RSA4096 Root G5',
+    'GlobalSign Root CA - R3',
+    'GlobalSign Root R46',
+    'GlobalSign Root CA - R6');
+  RootOfs : Array[0..NRoots - 1] Of LongInt = (0, 318, 892, 1306, 1664, 2258, 2595, 3182);
+  RootSubjN : Array[0..NRoots - 1] Of LongInt = (59, 59, 155, 99, 79, 78, 72, 78);
+  RootModN : Array[0..NRoots - 1] Of LongInt = (256, 512, 256, 256, 512, 256, 512, 512);
+  RootExpN : Array[0..NRoots - 1] Of LongInt = (3, 3, 3, 3, 3, 3, 3, 3);
+  RootData : Array[0..3774] Of Byte = (
     $30, $39, $31, $0B, $30, $09, $06, $03, $55, $04, $06, $13, $02, $55, $53, $31, $0F, $30, $0D, $06, $03, $55, $04,
     $0A, $13, $06, $41, $6D, $61, $7A, $6F, $6E, $31, $19, $30, $17, $06, $03, $55, $04, $03, $13, $10, $41, $6D, $61,
     $7A, $6F, $6E, $20, $52, $6F, $6F, $74, $20, $43, $41, $20, $31, $B2, $78, $80, $71, $CA, $78, $D5, $E3, $71, $AF,
@@ -2528,7 +2560,73 @@ Const
     $5E, $2F, $FB, $46, $02, $D0, $66, $13, $5E, $5E, $85, $4F, $CE, $D8, $70, $88, $7B, $CE, $01, $B5, $96, $97, $D7,
     $CD, $7D, $FD, $82, $F8, $C2, $24, $C1, $CA, $01, $39, $4F, $8D, $A2, $C1, $14, $40, $1F, $9C, $66, $D5, $0C, $09,
     $46, $D6, $F2, $D0, $D1, $48, $76, $56, $3A, $43, $CB, $B6, $0A, $11, $39, $BA, $8C, $13, $6C, $06, $B5, $9E, $CF,
-    $EB, $01, $00, $01);
+    $EB, $01, $00, $01, $30, $4C, $31, $20, $30, $1E, $06, $03, $55, $04, $0B, $13, $17, $47, $6C, $6F, $62, $61, $6C,
+    $53, $69, $67, $6E, $20, $52, $6F, $6F, $74, $20, $43, $41, $20, $2D, $20, $52, $33, $31, $13, $30, $11, $06, $03,
+    $55, $04, $0A, $13, $0A, $47, $6C, $6F, $62, $61, $6C, $53, $69, $67, $6E, $31, $13, $30, $11, $06, $03, $55, $04,
+    $03, $13, $0A, $47, $6C, $6F, $62, $61, $6C, $53, $69, $67, $6E, $CC, $25, $76, $90, $79, $06, $78, $22, $16, $F5,
+    $C0, $83, $B6, $84, $CA, $28, $9E, $FD, $05, $76, $11, $C5, $AD, $88, $72, $FC, $46, $02, $43, $C7, $B2, $8A, $9D,
+    $04, $5F, $24, $CB, $2E, $4B, $E1, $60, $82, $46, $E1, $52, $AB, $0C, $81, $47, $70, $6C, $DD, $64, $D1, $EB, $F5,
+    $2C, $A3, $0F, $82, $3D, $0C, $2B, $AE, $97, $D7, $B6, $14, $86, $10, $79, $BB, $3B, $13, $80, $77, $8C, $08, $E1,
+    $49, $D2, $6A, $62, $2F, $1F, $5E, $FA, $96, $68, $DF, $89, $27, $95, $38, $9F, $06, $D7, $3E, $C9, $CB, $26, $59,
+    $0D, $73, $DE, $B0, $C8, $E9, $26, $0E, $83, $15, $C6, $EF, $5B, $8B, $D2, $04, $60, $CA, $49, $A6, $28, $F6, $69,
+    $3B, $F6, $CB, $C8, $28, $91, $E5, $9D, $8A, $61, $57, $37, $AC, $74, $14, $DC, $74, $E0, $3A, $EE, $72, $2F, $2E,
+    $9C, $FB, $D0, $BB, $BF, $F5, $3D, $00, $E1, $06, $33, $E8, $82, $2B, $AE, $53, $A6, $3A, $16, $73, $8C, $DD, $41,
+    $0E, $20, $3A, $C0, $B4, $A7, $A1, $E9, $B2, $4F, $90, $2E, $32, $60, $E9, $57, $CB, $B9, $04, $92, $68, $68, $E5,
+    $38, $26, $60, $75, $B2, $9F, $77, $FF, $91, $14, $EF, $AE, $20, $49, $FC, $AD, $40, $15, $48, $D1, $02, $31, $61,
+    $19, $5E, $B8, $97, $EF, $AD, $77, $B7, $64, $9A, $7A, $BF, $5F, $C1, $13, $EF, $9B, $62, $FB, $0D, $6C, $E0, $54,
+    $69, $16, $A9, $03, $DA, $6E, $E9, $83, $93, $71, $76, $C6, $69, $85, $82, $17, $01, $00, $01, $30, $46, $31, $0B,
+    $30, $09, $06, $03, $55, $04, $06, $13, $02, $42, $45, $31, $19, $30, $17, $06, $03, $55, $04, $0A, $13, $10, $47,
+    $6C, $6F, $62, $61, $6C, $53, $69, $67, $6E, $20, $6E, $76, $2D, $73, $61, $31, $1C, $30, $1A, $06, $03, $55, $04,
+    $03, $13, $13, $47, $6C, $6F, $62, $61, $6C, $53, $69, $67, $6E, $20, $52, $6F, $6F, $74, $20, $52, $34, $36, $AC,
+    $AC, $74, $32, $E8, $B3, $65, $E5, $BA, $ED, $43, $26, $1D, $A6, $89, $0D, $45, $BA, $29, $88, $B2, $A4, $1D, $63,
+    $DD, $D3, $C1, $2C, $09, $57, $89, $39, $A1, $55, $E9, $67, $34, $77, $0C, $6E, $E4, $55, $1D, $52, $25, $D2, $13,
+    $6B, $5E, $E1, $1D, $A9, $B7, $7D, $89, $32, $5F, $0D, $9E, $9F, $2C, $7A, $63, $60, $40, $1F, $A6, $B0, $B6, $78,
+    $8F, $99, $54, $96, $08, $58, $AE, $E4, $06, $BC, $62, $05, $02, $16, $BF, $AF, $A8, $23, $03, $B6, $94, $0F, $BC,
+    $6E, $6C, $C2, $CB, $D5, $A6, $BB, $0C, $E9, $F6, $C1, $02, $FB, $21, $DE, $66, $DD, $17, $AB, $74, $42, $EF, $F0,
+    $74, $2F, $25, $F4, $EA, $6B, $55, $5B, $90, $DB, $9D, $DF, $5E, $87, $0A, $40, $FB, $AD, $19, $6B, $FB, $F7, $CA,
+    $60, $88, $DE, $DA, $C1, $8F, $D6, $AE, $D5, $7F, $D4, $3C, $83, $EE, $D7, $16, $4C, $83, $45, $33, $6B, $27, $D0,
+    $86, $D0, $1C, $2D, $6B, $F3, $AB, $7D, $F1, $85, $A9, $F5, $28, $D2, $AD, $EF, $F3, $84, $4B, $1C, $87, $FC, $13,
+    $A3, $3A, $72, $A2, $5A, $11, $2B, $D6, $27, $71, $27, $ED, $81, $2D, $6D, $66, $81, $92, $87, $B4, $1B, $58, $7A,
+    $CC, $3F, $0A, $FA, $46, $4F, $4D, $78, $5C, $F8, $2B, $48, $E3, $04, $84, $CB, $5D, $F6, $B4, $6A, $B3, $65, $FC,
+    $42, $9E, $51, $26, $23, $20, $CB, $3D, $14, $F9, $81, $ED, $65, $16, $00, $4F, $1A, $64, $97, $66, $08, $CF, $8C,
+    $7B, $E3, $2B, $C0, $9D, $F9, $14, $F2, $1B, $F1, $56, $6A, $16, $BF, $2C, $85, $85, $CD, $78, $38, $9A, $EB, $42,
+    $6A, $02, $34, $18, $83, $17, $4E, $94, $56, $F8, $B6, $82, $B5, $F3, $96, $DD, $3D, $F3, $BE, $7F, $20, $77, $3E,
+    $7B, $19, $23, $6B, $2C, $D4, $72, $73, $43, $57, $7D, $E0, $F8, $D7, $69, $4F, $17, $36, $04, $F9, $C0, $90, $60,
+    $37, $45, $DE, $E6, $0C, $D8, $74, $8D, $AE, $9C, $A2, $6D, $74, $5D, $42, $BE, $06, $F5, $D9, $64, $6E, $02, $10,
+    $AC, $89, $B0, $4C, $3B, $07, $4D, $40, $7E, $24, $C5, $8A, $98, $82, $79, $8E, $A4, $A7, $82, $20, $8D, $23, $FA,
+    $27, $71, $C9, $DF, $C6, $41, $74, $A0, $4D, $F6, $91, $16, $DC, $46, $8C, $5F, $29, $63, $31, $59, $71, $0C, $D8,
+    $6F, $C2, $B6, $32, $7D, $FB, $E6, $5D, $53, $A6, $7E, $15, $FC, $BB, $75, $7C, $5D, $EC, $F8, $F6, $17, $1C, $EC,
+    $C7, $6B, $19, $CB, $F3, $7B, $F0, $2B, $07, $A5, $D9, $6C, $79, $54, $76, $6C, $9D, $1C, $A6, $6E, $0E, $E9, $79,
+    $0C, $A8, $23, $6A, $A3, $DF, $1B, $30, $31, $9F, $B1, $54, $7B, $FE, $6A, $CB, $66, $AA, $DC, $65, $D0, $A2, $9E,
+    $4A, $9A, $07, $21, $6B, $81, $8F, $DB, $C4, $59, $FA, $DE, $22, $C0, $04, $9C, $E3, $AA, $5B, $36, $93, $E8, $3D,
+    $BD, $7A, $A1, $9D, $0B, $76, $B1, $0B, $C7, $9D, $FD, $CF, $98, $A8, $06, $C2, $F8, $2A, $A3, $A1, $83, $A0, $B7,
+    $25, $72, $A5, $02, $E3, $01, $00, $01, $30, $4C, $31, $20, $30, $1E, $06, $03, $55, $04, $0B, $13, $17, $47, $6C,
+    $6F, $62, $61, $6C, $53, $69, $67, $6E, $20, $52, $6F, $6F, $74, $20, $43, $41, $20, $2D, $20, $52, $36, $31, $13,
+    $30, $11, $06, $03, $55, $04, $0A, $13, $0A, $47, $6C, $6F, $62, $61, $6C, $53, $69, $67, $6E, $31, $13, $30, $11,
+    $06, $03, $55, $04, $03, $13, $0A, $47, $6C, $6F, $62, $61, $6C, $53, $69, $67, $6E, $95, $07, $E8, $73, $CA, $66,
+    $F9, $EC, $14, $CA, $7B, $3C, $F7, $0D, $08, $F1, $B4, $45, $0B, $2C, $82, $B4, $48, $C6, $EB, $5B, $3C, $AE, $83,
+    $B8, $41, $92, $33, $14, $A4, $6F, $7F, $E9, $2A, $CC, $C6, $B0, $88, $6B, $C5, $B6, $89, $D1, $C6, $B2, $FF, $14,
+    $CE, $51, $14, $21, $EC, $4A, $DD, $1B, $5A, $C6, $D6, $87, $EE, $4D, $3A, $15, $06, $ED, $64, $66, $0B, $92, $80,
+    $CA, $44, $DE, $73, $94, $4E, $F3, $A7, $89, $7F, $4F, $78, $63, $08, $C8, $12, $50, $6D, $42, $66, $2F, $4D, $B9,
+    $79, $28, $4D, $52, $1A, $8A, $1A, $80, $B7, $19, $81, $0E, $7E, $C4, $8A, $BC, $64, $4C, $21, $1C, $43, $68, $D7,
+    $3D, $3C, $8A, $C5, $B2, $66, $D5, $90, $9A, $B7, $31, $06, $C5, $BE, $E2, $6D, $32, $06, $A6, $1E, $F9, $B9, $EB,
+    $AA, $A3, $B8, $BF, $BE, $82, $63, $50, $D0, $F0, $18, $89, $DF, $E4, $0F, $79, $F5, $EA, $A2, $1F, $2A, $D2, $70,
+    $2E, $7B, $E7, $BC, $93, $BB, $6D, $53, $E2, $48, $7C, $8C, $10, $07, $38, $FF, $66, $B2, $77, $61, $7E, $E0, $EA,
+    $8C, $3C, $AA, $B4, $A4, $F6, $F3, $95, $4A, $12, $07, $6D, $FD, $8C, $B2, $89, $CF, $D0, $A0, $61, $77, $C8, $58,
+    $74, $B0, $D4, $23, $3A, $F7, $5D, $3A, $CA, $A2, $DB, $9D, $09, $DE, $5D, $44, $2D, $90, $F1, $81, $CD, $57, $92,
+    $FA, $7E, $BC, $50, $04, $63, $34, $DF, $6B, $93, $18, $BE, $6B, $36, $B2, $39, $E4, $AC, $24, $36, $B7, $F0, $EF,
+    $B6, $1C, $13, $57, $93, $B6, $DE, $B2, $F8, $E2, $85, $B7, $73, $A2, $B8, $35, $AA, $45, $F2, $E0, $9D, $36, $A1,
+    $6F, $54, $8A, $F1, $72, $56, $6E, $2E, $88, $C5, $51, $42, $44, $15, $94, $EE, $A3, $C5, $38, $96, $9B, $4E, $4E,
+    $5A, $0B, $47, $F3, $06, $36, $49, $77, $30, $BC, $71, $37, $E5, $A6, $EC, $21, $08, $75, $FC, $E6, $61, $16, $3F,
+    $77, $D5, $D9, $91, $97, $84, $0A, $6C, $D4, $02, $4D, $74, $C0, $14, $ED, $FD, $39, $FB, $83, $F2, $5E, $14, $A1,
+    $04, $B0, $0B, $E9, $FE, $EE, $8F, $E1, $6E, $0B, $B2, $08, $B3, $61, $66, $09, $6A, $B1, $06, $3A, $65, $96, $59,
+    $C0, $F0, $35, $FD, $C9, $DA, $28, $8D, $1A, $11, $87, $70, $81, $0A, $A8, $9A, $75, $1D, $9E, $3A, $86, $05, $00,
+    $9E, $DB, $80, $D6, $25, $F9, $DC, $05, $9E, $27, $59, $4C, $76, $39, $5B, $EA, $F9, $A5, $A1, $D8, $83, $0F, $D1,
+    $FF, $DF, $30, $11, $F9, $85, $CF, $33, $48, $F5, $CA, $6D, $64, $14, $2C, $7A, $58, $4F, $D3, $4B, $08, $49, $C5,
+    $95, $64, $1A, $63, $0E, $79, $3D, $F5, $B3, $8C, $CA, $58, $AD, $9C, $42, $45, $79, $6E, $0E, $87, $19, $5C, $54,
+    $B1, $65, $B6, $BF, $8C, $9B, $DC, $13, $E9, $0D, $6F, $B8, $2E, $DC, $67, $6E, $C9, $8B, $11, $B5, $84, $14, $8A,
+    $00, $19, $70, $83, $79, $91, $97, $91, $D4, $1A, $27, $BF, $37, $1E, $32, $07, $D8, $14, $63, $3C, $28, $4C, $AF,
+    $01, $00, $01);
 { ==================================================================== }
 { Cryptographie a cle publique : MD5, SHA-384/512, grands nombres, RSA  }
 { (PKCS #1 v1.5, PSS), DER, certificats X.509 et leur verification       }
@@ -4335,7 +4433,8 @@ Var
   RdpHash : TB16;                 { hachage NT du mot de passe (le mot de passe est oublie) }
   RdpHashOk : Boolean;
   MkCloud, MkAws : Boolean;       { disque construit pour le nuage (OCI ou AWS), pour AWS }
-  JForCloud : LongInt;            { /FORCLOUD: fichier d'image prepare pour AWS (1) ou OCI (2) }
+  MkAli : Boolean;                { disque construit pour Alibaba Cloud (ECS) }
+  JForCloud : LongInt;            { /FORCLOUD: fichier d'image prepare pour AWS (1), OCI (2) ou Alibaba Cloud (3) }
 
 { MD4 (RFC 1320) d'au plus 180 octets }
 Procedure Md4Of(P : PBytes; N : LongInt; Var Out_ : TB16);
@@ -4626,6 +4725,8 @@ Begin
     { pilote et adresse de cet ordinateur non repris : detection de la
       carte (E1000, PCNET, ENA, XENNET) et DHCP du nuage }
     W('REM Nuage : carte detectee (ENA.DLL sur Nitro, XENNET.DLL sur Xen, E1000.DLL sur OCI), adresse par DHCP.');
+    If MkAli Then
+      W('REM Alibaba Cloud ECS : cartes virtio (pas encore de pilote) ; console : Connexion a distance -> VNC.');
   End;
   W('REM Reseau : DHCP, ou SET IP_ADDRESS=, IP_NETMASK=, IP_GATEWAY=, IP_DNS=');
   If Content = CtWeb Then W('RUN=C:\WEBSRV.EXE /SERVICE');
@@ -6131,10 +6232,11 @@ End;
 { --- reglages du travail --- }
 
 Const
-  DsFile = 0; DsAws = 1; DsOci = 2; DsVirt = 3; DsUsb = 4;
-  DsName : Array[0..4] Of String[48] = ('Fichier d''image de disque', 'Amazon Web Services (EC2)',
+  DsFile = 0; DsAws = 1; DsOci = 2; DsVirt = 3; DsUsb = 4; DsAli = 5;
+  DsLast = DsAli;
+  DsName : Array[0..DsLast] Of String[48] = ('Fichier d''image de disque', 'Amazon Web Services (EC2)',
     'Oracle Cloud Infrastructure', 'Fichier d''image disque pour Virtualisation',
-    'Cl'#130' USB (OS/2-0 amor'#135'able)');
+    'Cl'#130' USB (OS/2-0 amor'#135'able)', 'Alibaba Cloud (ECS)');
   CtName : Array[0..2] Of String[60] = ('Tout le disque, sans exception',
     'Syst'#138'me et composants de base', 'Serveur Web seulement');
   MaxSizeMb = 65536;           { 64 Go }
@@ -7185,7 +7287,9 @@ Var
   HResp, HRespHdr : TBuf;
   HRetries : LongInt;
   HCLen : String[20];
-  HHdrs : TBuf;                { en-tetes supplementaires (plus de 255 caracteres : signatures) }          { Content-Length en texte (corps de plus de 2 Go) }
+  HHdrs : TBuf;                { en-tetes supplementaires (plus de 255 caracteres : signatures) }
+  HPath : TBuf;                { chemin et requete de plus de 255 caracteres (API RPC d'Alibaba
+                                 Cloud) : remplace Path de HttpSendHead s'il n'est pas vide }          { Content-Length en texte (corps de plus de 2 Go) }
 
 { "hote:port" d'un reglage (port 443 par defaut) }
 Procedure SplitHostPort(S : String; Var H : String; Var P : LongInt);
@@ -7453,7 +7557,13 @@ Begin
   HttpSendHead := False;
   If Not HttpConnect(Host) Then Exit;
   BufInit(S);
-  BufAdd(S, Method + ' ' + Path + ' HTTP/1.1'#13#10'Host: ' + Host + #13#10);
+  If HPath.Len > 0 Then
+  Begin
+    BufAdd(S, Method + ' ');
+    BufAddB(S, HPath.P, HPath.Len);
+    BufAdd(S, ' HTTP/1.1'#13#10'Host: ' + Host + #13#10);
+  End
+  Else BufAdd(S, Method + ' ' + Path + ' HTTP/1.1'#13#10'Host: ' + Host + #13#10);
   BufAdd(S, 'User-Agent: MIGTOOLS/' + AppVer + ' (OS/2-0)'#13#10);
   BufAdd(S, Headers);
   If HHdrs.Len > 0 Then BufAddB(S, HHdrs.P, HHdrs.Len);
@@ -7501,6 +7611,7 @@ Function HttpRequest(Method, Host, Path, Headers : String; Body : PBytes; BodyLe
 Begin
   HttpRequest := HttpRequest0(Method, Host, Path, Headers, Body, BodyLen);
   HHdrs.Len := 0;
+  HPath.Len := 0;
 End;
 
 { --- encodage d'URL (RFC 3986 : lettres, chiffres, - _ . ~) --- }
@@ -7648,6 +7759,7 @@ Begin
   If S = '' Then S := JsonGet(HResp, 'Message');
   If S = '' Then S := XmlGet(HResp, 'Message');
   C := JsonGet(HResp, 'code');
+  If C = '' Then C := JsonGet(HResp, 'Code');
   If C = '' Then C := XmlGet(HResp, 'Code');
   If C = '' Then C := HdrGet('x-amzn-ErrorType');
   If (S = '') And (C = '') Then S := BufStr(HResp, 0, 120);
@@ -8140,7 +8252,8 @@ Begin
   End
   Else JobLog('Droits IAM non v'#130'rifiables d''avance (' + AwsErr + ') : ils le seront '#133' chaque '#130'tape.');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
-  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JDest = DsAli) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  MkAli := (JDest = DsAli) Or (JForCloud = 3);
   CopyCloudCheck;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
@@ -8504,6 +8617,7 @@ Var
   OciSwiftUrl, OciSwiftTok : String;
   OciStreamOk : Boolean;
   QDataEnd, QRcAt, QRcTab, QRcBlk, QTotal, QSent, QLost : LongInt;
+  QDest : LongInt;             { flux QCOW2 : 0 parties OCI, 1 PUT Swift, 2 parties OSS (Alibaba Cloud) }
 
 Function OciHost(Svc : String) : String;
 Begin
@@ -8723,12 +8837,18 @@ Begin
   OciPutPart := True;
 End;
 
-{ destination du flux : parties (cle d'API) ou corps d'un PUT Swift }
+Const
+  AliPart = 8388608;            { parties OSS de 8 Mo (100 Ko a 5 Go, 10 000 parties au plus) }
+
+Function AliPutPart : Boolean; Forward;
+
+{ destination du flux (QDest) : parties OCI (cle d'API), corps d'un PUT
+  Swift, ou parties OSS d'Alibaba Cloud (8 Mo) }
 Function QPut(P : PBytes; N : LongInt) : Boolean;
-Var K, M : LongInt;
+Var K, M, Sz : LongInt;
 Begin
   QPut := False;
-  If OciMode = 1 Then
+  If QDest = 1 Then
   Begin
     If Not HttpSendBody(P, N) Then
     Begin
@@ -8738,15 +8858,20 @@ Begin
   End
   Else
   Begin
+    If QDest = 2 Then Sz := AliPart Else Sz := OciPart;
     K := 0;
     While K < N Do
     Begin
-      M := MinI(N - K, OciPart - OciBufLen);
+      M := MinI(N - K, Sz - OciBufLen);
       Move(P^[K], OciBuf^[OciBufLen], M);
       OciBufLen := OciBufLen + M;
       K := K + M;
-      If OciBufLen = OciPart Then
-        If Not OciPutPart Then Exit;
+      If OciBufLen = Sz Then
+        If QDest = 2 Then
+        Begin
+          If Not AliPutPart Then Exit;
+        End
+        Else If Not OciPutPart Then Exit;
     End;
   End;
   Inc(QSent);
@@ -8878,7 +9003,8 @@ Begin
     JobLog('Authentification Swift r'#130'ussie (' + OciUserName + ').');
   End;
   ProgSet(0, 1, 'Pr'#130'paration de la source');
-  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JDest = DsAli) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  MkAli := (JDest = DsAli) Or (JForCloud = 3);
   CopyCloudCheck;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
@@ -8912,6 +9038,7 @@ Begin
     BufInit(OciParts);
     OciPartN := 0; OciBufLen := 0;
     If OciBuf = Nil Then GetMem(OciBuf, OciPart);
+    QDest := 0;
     OciStreamOk := QcowStream;
     If OciStreamOk And (OciBufLen > 0) Then OciStreamOk := OciPutPart;
     Path := '/n/' + UrlEnc(OciNs, False) + '/b/' + UrlEnc(OciBucket, False) + '/u/' + UrlEnc(OciObject, False) +
@@ -8952,6 +9079,7 @@ Begin
     OciStreamOk := HttpSendHead('PUT', Info, Path, 'X-Auth-Token: ' + OciSwiftTok + #13#10 +
                                 'Content-Type: application/octet-stream'#13#10, 0);
     HCLen := '';
+    QDest := 1;
     If OciStreamOk Then OciStreamOk := QcowStream;
     If OciStreamOk Then OciStreamOk := HttpReadResponse(False);
     If OciStreamOk And ((HStatus < 200) Or (HStatus > 299)) Then
@@ -9035,6 +9163,1147 @@ Begin
          '(mode '#130'mul'#130').');
   JResult := OciImage;
   RunOciJob := True;
+End;
+{ ==================================================================== }
+{ Alibaba Cloud : API RPC signees ACS3-HMAC-SHA256 (ECS, STS, RAM, VPC),}
+{ Object Storage Service signe OSS4-HMAC-SHA256 (envoi en plusieurs     }
+{ parties, MD5 et CRC-64 verifies), ImportImage (image QCOW2), instance }
+{ ==================================================================== }
+
+{ Chemin d'Alibaba Cloud (meme qualite que AWS et OCI) :
+    1. STS GetCallerIdentity : la cle AccessKey est-elle valide (compte) ;
+    2. OSS : le seau (bucket) existe-t-il dans la region (GetBucketInfo,
+       sinon PutBucket, prive) ;
+    3. RAM : le role de service AliyunECSImageImportDefaultRole, qu'exige
+       ImportImage pour lire l'objet OSS, existe-t-il (GetRole) ; sinon
+       CreateRole (relation de confiance : ecs.aliyuncs.com) puis
+       AttachPolicyToRole (strategie systeme AliyunECSImageImportRolePolicy) ;
+    4. image QCOW2 fabriquee a la volee comme pour OCI (passe 1 : grappes
+       non vides ; passe 2 : emission), sans fichier temporaire, envoyee
+       dans OSS en parties de 8 Mo : InitiateMultipartUpload, UploadPart
+       (Content-MD5 verifie par OSS, ETag et x-oss-hash-crc64ecma
+       verifies ici, quatre essais par partie), CompleteMultipartUpload
+       (CRC-64 de tout l'objet compare), AbortMultipartUpload en cas
+       d'echec ;
+    5. ECS ImportImage (Platform Others Linux, OSType linux, BootMode
+       BIOS, Architecture x86_64 ou i386, Features.NvmeSupport
+       unsupported : le disque est lu par l'INT 13h du BIOS), puis
+       DescribeImages (Status, Progress) et DescribeTasks jusqu'a
+       Available ;
+    6. facultatif : RunInstances (type d'instance choisi ; groupe de
+       securite et vSwitch donnes, sinon les premiers du compte).
+  Pourquoi QCOW2 (ImportImage lit RAW, VHD et QCOW2) : seules les grappes
+  non vides partent (un disque de 1 Go qui porte 80 Mo envoie environ
+  80 Mo, la ou RAW enverrait 1 Go et un VHD fixe plus encore), l'image
+  est produite en flux sans fichier temporaire (un fichier d'OS/2-0 fait
+  2 Go au plus), et le meme flux sert deja a OCI.
+  Les cles : AccessKey ID dans le champ ou /KEY:, AccessKey Secret par
+  SET ALIBABA_CLOUD_ACCESS_KEY_SECRET (noms des kits d'Alibaba Cloud,
+  aussi ALIBABA_CLOUD_ACCESS_KEY_ID et ALIBABA_CLOUD_SECURITY_TOKEN) ou
+  par le fichier .csv de la console RAM ; le secret n'est ni enregistre
+  (MIGTOOLS.INI) ni ecrit dans le journal : il sert seulement a signer. }
+
+Const
+  NAliRegions = 26;
+  AliRegions : Array[0..NAliRegions - 1] Of String[16] = ('us-east-1', 'us-west-1', 'eu-central-1', 'eu-west-1',
+    'me-east-1', 'me-central-1', 'ap-southeast-1', 'ap-southeast-3', 'ap-southeast-5', 'ap-southeast-6',
+    'ap-southeast-7', 'ap-northeast-1', 'ap-northeast-2', 'cn-hongkong', 'cn-hangzhou', 'cn-shanghai', 'cn-beijing',
+    'cn-shenzhen', 'cn-qingdao', 'cn-zhangjiakou', 'cn-huhehaote', 'cn-wulanchabu', 'cn-chengdu', 'cn-guangzhou',
+    'cn-heyuan', 'cn-fuzhou');
+  AliRoleDef = 'AliyunECSImageImportDefaultRole';
+  AliRolePol = 'AliyunECSImageImportRolePolicy';
+  AliEmptySha = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
+  AliTrust = '{"Statement":[{"Action":"sts:AssumeRole","Effect":"Allow","Principal":{"Service":' +
+             '["ecs.aliyuncs.com"]}}],"Version":"1"}';
+
+Var
+  AliKeyId, AliRegion, AliBucket : String;
+  AliSecret : String;           { jamais enregistre ni ecrit dans le journal }
+  AliTok : TBuf;                { jeton STS facultatif (ALIBABA_CLOUD_SECURITY_TOKEN) ; jamais enregistre }
+  AliKeysFile : String;         { fichier .csv de la console RAM (page Alibaba, /ALIKEYS:) }
+  AliErr, AliCode : String;
+  AliArch : String[8];          { x86_64 (defaut) ou i386 }
+  AliRole : Boolean;            { creer le role de service s'il manque }
+  AliInstType, AliVSwitch, AliSecGroup, AliDiskCat : String;
+  AliImage, AliTask, AliObject, AliInstance, AliAccount, AliArn : String;
+  AliUpload : String;
+  AliParts : TBuf;              { <Part>...</Part> de CompleteMultipartUpload }
+  AliPartN : LongInt;
+  AliCrcH, AliCrcL : LongInt;   { CRC-64 (ECMA-182, celui d'OSS) de l'objet envoye }
+  AliDenied : Boolean;          { RAM a refuse une action (boite Droits Alibaba Cloud) }
+  AliMissing : String;          { action refusee }
+  AliDenyMsg : String;
+  AliRoleTxt : String;          { etat du role de service (Tester la connexion) }
+  AliPN : Array[0..39] Of String[64];
+  AliPV : Array[0..39] Of String;
+  AliPC : LongInt;
+  Crc64T : Array[0..511] Of LongInt;
+  Crc64Ok : Boolean;
+
+{ --- CRC-64 d'OSS (ECMA-182 reflechi, valeur initiale et finale a 1 :
+  CRC-64/XZ) sur deux moities de 32 bits ; registre H:L --- }
+Procedure Crc64Init;
+Var I, J, H, L, C : LongInt;
+Begin
+  If Crc64Ok Then Exit;
+  For I := 0 To 255 Do
+  Begin
+    H := 0; L := I;
+    For J := 1 To 8 Do
+    Begin
+      C := L And 1;
+      L := ((L Shr 1) And $7FFFFFFF) Or (H Shl 31);
+      H := (H Shr 1) And $7FFFFFFF;
+      If C <> 0 Then
+      Begin
+        H := H Xor LongInt($C96C5795);
+        L := L Xor LongInt($D7870F42);
+      End;
+    End;
+    Crc64T[I * 2] := H; Crc64T[I * 2 + 1] := L;
+  End;
+  Crc64Ok := True;
+End;
+
+Procedure Crc64Upd(Var H, L : LongInt; P : PBytes; N : LongInt);
+Var K, I, Hh, Ll : LongInt;
+Begin
+  Hh := H; Ll := L;
+  For K := 0 To N - 1 Do
+  Begin
+    I := ((Ll Xor P^[K]) And $FF) * 2;
+    Ll := ((Ll Shr 8) And $00FFFFFF) Or (Hh Shl 24);
+    Hh := (Hh Shr 8) And $00FFFFFF;
+    Hh := Hh Xor Crc64T[I];
+    Ll := Ll Xor Crc64T[I + 1];
+  End;
+  H := Hh; L := Ll;
+End;
+
+{ entier de 64 bits sans signe H:L en decimal (en-tete x-oss-hash-crc64ecma) }
+Function U64Str(H, L : LongInt) : String;
+Var W : Array[0..3] Of LongInt; K, R, V : LongInt; S : String; Nul : Boolean;
+Begin
+  W[0] := (H Shr 16) And $FFFF; W[1] := H And $FFFF; W[2] := (L Shr 16) And $FFFF; W[3] := L And $FFFF;
+  S := '';
+  Repeat
+    R := 0; Nul := True;
+    For K := 0 To 3 Do
+    Begin
+      V := R * 65536 + W[K];
+      W[K] := V Div 10; R := V Mod 10;
+      If W[K] <> 0 Then Nul := False;
+    End;
+    S := Chr(48 + R) + S;
+  Until Nul;
+  U64Str := S;
+End;
+
+{ CRC-64 d'un tampon (valeur finale) en decimal }
+Function Crc64Str(P : PBytes; N : LongInt) : String;
+Var H, L : LongInt;
+Begin
+  Crc64Init;
+  H := -1; L := -1;
+  Crc64Upd(H, L, P, N);
+  Crc64Str := U64Str(Not H, Not L);
+End;
+
+{ --- encodage (RFC 3986, comme les kits d'Alibaba Cloud : lettres,
+  chiffres, - _ . ~ ; l'espace devient %20) dans un tampon --- }
+Procedure UrlEncB(Var B : TBuf; Const S : String; KeepSlash : Boolean);
+Const Hx : String[16] = '0123456789ABCDEF';
+Var K : LongInt; C : Char;
+Begin
+  For K := 1 To Length(S) Do
+  Begin
+    C := S[K];
+    If (C In ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '~']) Or (KeepSlash And (C = '/')) Then BufAddC(B, Ord(C))
+    Else
+    Begin
+      BufAddC(B, Ord('%'));
+      BufAddC(B, Ord(Hx[(Ord(C) Shr 4) + 1]));
+      BufAddC(B, Ord(Hx[(Ord(C) And 15) + 1]));
+    End;
+  End;
+End;
+
+{ AAAA-MM-JJTHH:MM:SSZ (x-acs-date) }
+Function AliIsoDate(T : LongInt) : String;
+Var Y, Mo, D, H, Mi, S, Wd : LongInt;
+Begin
+  UnixSplit(T, Y, Mo, D, H, Mi, S, Wd);
+  AliIsoDate := IStr(Y) + '-' + Pad2(Mo) + '-' + Pad2(D) + 'T' + Pad2(H) + ':' + Pad2(Mi) + ':' + Pad2(S) + 'Z';
+End;
+
+{ signature ACS3-HMAC-SHA256 de la requete canonique Cr (hexadecimal) :
+  HMAC-SHA256(secret, "ACS3-HMAC-SHA256" LF SHA256hex(requete canonique)) }
+Function AliSig3(Var Cr : TBuf; Const Secret : String) : String;
+Var H : TB32; Sts, Sec : String;
+Begin
+  Sts := 'ACS3-HMAC-SHA256'#10 + Sha256Hex(Cr.P, Cr.Len);
+  Sec := Secret;
+  Hmac(@Sec[1], Length(Sec), @Sts[1], Length(Sts), H);
+  FillChar(Sec, SizeOf(Sec), 0);
+  AliSig3 := HexLo(@H, 32);
+End;
+
+{ signature OSS4-HMAC-SHA256 de la requete canonique Cr : cle derivee de
+  "aliyun_v4" + secret, date (AAAAMMJJ), region, "oss", "aliyun_v4_request" }
+Function OssSig4(Var Cr : TBuf; Const Date, Region, Secret : String) : String;
+Var Sts, Sec : String; KDate, KReg, KSvc, KSig, Sig : TB32;
+Begin
+  Sts := 'OSS4-HMAC-SHA256'#10 + Date + #10 + Copy(Date, 1, 8) + '/' + Region + '/oss/aliyun_v4_request'#10 +
+         Sha256Hex(Cr.P, Cr.Len);
+  Sec := 'aliyun_v4' + Secret;
+  HmacStr(@Sec[1], Length(Sec), Copy(Date, 1, 8), KDate);
+  FillChar(Sec, SizeOf(Sec), 0);
+  HmacStr(@KDate, 32, Region, KReg);
+  HmacStr(@KReg, 32, 'oss', KSvc);
+  HmacStr(@KSvc, 32, 'aliyun_v4_request', KSig);
+  HmacStr(@KSig, 32, Sts, Sig);
+  FillChar(KDate, 32, 0); FillChar(KReg, 32, 0); FillChar(KSvc, 32, 0); FillChar(KSig, 32, 0);
+  OssSig4 := HexLo(@Sig, 32);
+End;
+
+{ --- points d'acces (ceux des kits d'Alibaba Cloud) --- }
+
+Function AliEcsHost : String;
+Begin
+  If AliRegion = 'cn-hangzhou' Then AliEcsHost := 'ecs-cn-hangzhou.aliyuncs.com'
+  Else AliEcsHost := 'ecs.' + AliRegion + '.aliyuncs.com';
+End;
+
+Function AliVpcHost : String;
+Begin
+  If AliRegion = 'cn-hangzhou' Then AliVpcHost := 'vpc.aliyuncs.com'
+  Else AliVpcHost := 'vpc.' + AliRegion + '.aliyuncs.com';
+End;
+
+Function AliOssHost : String;
+Begin
+  AliOssHost := AliBucket + '.oss-' + AliRegion + '.aliyuncs.com';
+End;
+
+{ un parametre de l'appel RPC suivant }
+Procedure AliP(Const N, V : String);
+Begin
+  If AliPC >= 40 Then Exit;
+  AliPN[AliPC] := N; AliPV[AliPC] := V;
+  Inc(AliPC);
+End;
+
+Function AliMask(Const K : String) : String;
+Begin
+  If Length(K) <= 8 Then AliMask := '****' Else AliMask := Copy(K, 1, 4) + '...' + Copy(K, Length(K) - 3, 4);
+End;
+
+{ appel RPC (ECS, STS, RAM, VPC) : POST, parametres dans la requete
+  (tries, encodes), corps vide ; en-tetes signes : accept, host,
+  x-acs-action, x-acs-content-sha256, x-acs-date, x-acs-security-token
+  (jeton STS), x-acs-signature-nonce, x-acs-version }
+Function AliRpc1(Const Host, Action, Version : String) : Boolean;
+Var Cr, Q : TBuf; A, B : LongInt; Tn : String[64]; T, Date, Nonce, Signed : String;
+Begin
+  AliRpc1 := False;
+  AliErr := ''; AliCode := '';
+  If (AliKeyId = '') Or (AliSecret = '') Then
+  Begin
+    AliErr := 'AccessKey ID et AccessKey Secret n'#130'cessaires';
+    Exit;
+  End;
+  For A := 1 To AliPC - 1 Do
+    For B := A DownTo 1 Do
+      If AliPN[B] < AliPN[B - 1] Then
+      Begin
+        Tn := AliPN[B]; AliPN[B] := AliPN[B - 1]; AliPN[B - 1] := Tn;
+        T := AliPV[B]; AliPV[B] := AliPV[B - 1]; AliPV[B - 1] := T;
+      End;
+  BufInit(Q);
+  For A := 0 To AliPC - 1 Do
+  Begin
+    If A > 0 Then BufAddC(Q, Ord('&'));
+    UrlEncB(Q, AliPN[A], False);
+    BufAddC(Q, Ord('='));
+    UrlEncB(Q, Utf8Of(AliPV[A]), False);
+  End;
+  Date := AliIsoDate(NowUtc);
+  Nonce := NewUuid;
+  BufInit(Cr);
+  BufAdd(Cr, 'POST'#10'/'#10);
+  BufAddB(Cr, Q.P, Q.Len);
+  BufAdd(Cr, #10'accept:application/json'#10'host:' + Host + #10'x-acs-action:' + Action + #10);
+  BufAdd(Cr, 'x-acs-content-sha256:' + AliEmptySha + #10'x-acs-date:' + Date + #10);
+  Signed := 'accept;host;x-acs-action;x-acs-content-sha256;x-acs-date';
+  If AliTok.Len > 0 Then
+  Begin
+    BufAdd(Cr, 'x-acs-security-token:');
+    BufAddB(Cr, AliTok.P, AliTok.Len);
+    BufAddC(Cr, 10);
+    Signed := Signed + ';x-acs-security-token';
+  End;
+  BufAdd(Cr, 'x-acs-signature-nonce:' + Nonce + #10'x-acs-version:' + Version + #10#10);
+  Signed := Signed + ';x-acs-signature-nonce;x-acs-version';
+  BufAdd(Cr, Signed + #10 + AliEmptySha);
+  HHdrs.Len := 0;
+  BufAdd(HHdrs, 'Accept: application/json'#13#10'x-acs-action: ' + Action + #13#10'x-acs-version: ' + Version +
+         #13#10'x-acs-date: ' + Date + #13#10'x-acs-signature-nonce: ' + Nonce + #13#10);
+  BufAdd(HHdrs, 'x-acs-content-sha256: ' + AliEmptySha + #13#10);
+  If AliTok.Len > 0 Then
+  Begin
+    BufAdd(HHdrs, 'x-acs-security-token: ');
+    BufAddB(HHdrs, AliTok.P, AliTok.Len);
+    BufAdd(HHdrs, #13#10);
+  End;
+  BufAdd(HHdrs, 'Authorization: ACS3-HMAC-SHA256 Credential=' + AliKeyId + ',SignedHeaders=' + Signed);
+  BufAdd(HHdrs, ',Signature=' + AliSig3(Cr, AliSecret) + #13#10);
+  BufFree(Cr);
+  HPath.Len := 0;
+  BufAdd(HPath, '/');
+  If Q.Len > 0 Then
+  Begin
+    BufAddC(HPath, Ord('?'));
+    BufAddB(HPath, Q.P, Q.Len);
+  End;
+  BufFree(Q);
+  If Not HttpRequest('POST', Host, '/', '', Nil, 0) Then
+  Begin
+    AliErr := HErr;
+    Exit;
+  End;
+  If (HStatus < 200) Or (HStatus > 299) Then
+  Begin
+    AliCode := JsonGet(HResp, 'Code');
+    AliErr := ServiceError;
+    Exit;
+  End;
+  AliRpc1 := True;
+End;
+
+{ horloge decalee (InvalidTimeStamp) : un nouvel essai avec l'heure du
+  serveur (en-tete Date) ; les parametres sont oublies ensuite }
+Function AliRpc(Const Host, Action, Version : String) : Boolean;
+Var Old : LongInt; Ok : Boolean;
+Begin
+  Old := UtcSkew;
+  Ok := AliRpc1(Host, Action, Version);
+  If (Not Ok) And ((HStatus = 400) Or (HStatus = 403)) And (Abs(Old - UtcSkew) >= 120) Then
+    Ok := AliRpc1(Host, Action, Version);
+  AliPC := 0;
+  AliRpc := Ok;
+End;
+
+{ requete OSS signee (OSS4-HMAC-SHA256 ; corps non signe UNSIGNED-PAYLOAD,
+  comme les kits d'Alibaba Cloud : l'integrite des parties est verifiee par
+  Content-MD5 et le CRC-64) ; Key : objet ('' : le seau lui-meme) ; Query :
+  parametres tries et encodes ('uploads', 'partNumber=1&uploadId=...') ;
+  CType, Md5 : Content-Type et Content-MD5 (signes s'ils sont presents) }
+Function OssCall1(Const Method, Key, Query, CType, Md5 : String; Body : PBytes; BodyLen : LongInt) : Boolean;
+Var Host, Date, Path : String; Cr, Pb : TBuf;
+Begin
+  OssCall1 := False;
+  AliErr := ''; AliCode := '';
+  Host := AliOssHost;
+  Date := AmzDate(NowUtc);
+  BufInit(Cr);
+  BufAdd(Cr, Method + #10'/' + AliBucket + '/');
+  UrlEncB(Cr, Key, True);
+  BufAdd(Cr, #10 + Query + #10);
+  HHdrs.Len := 0;
+  If Md5 <> '' Then
+  Begin
+    BufAdd(Cr, 'content-md5:' + Md5 + #10);
+    BufAdd(HHdrs, 'Content-MD5: ' + Md5 + #13#10);
+  End;
+  If CType <> '' Then
+  Begin
+    BufAdd(Cr, 'content-type:' + CType + #10);
+    BufAdd(HHdrs, 'Content-Type: ' + CType + #13#10);
+  End;
+  BufAdd(Cr, 'x-oss-content-sha256:UNSIGNED-PAYLOAD'#10'x-oss-date:' + Date + #10);
+  BufAdd(HHdrs, 'x-oss-content-sha256: UNSIGNED-PAYLOAD'#13#10'x-oss-date: ' + Date + #13#10);
+  If AliTok.Len > 0 Then
+  Begin
+    BufAdd(Cr, 'x-oss-security-token:');
+    BufAddB(Cr, AliTok.P, AliTok.Len);
+    BufAddC(Cr, 10);
+    BufAdd(HHdrs, 'x-oss-security-token: ');
+    BufAddB(HHdrs, AliTok.P, AliTok.Len);
+    BufAdd(HHdrs, #13#10);
+  End;
+  BufAdd(Cr, #10#10'UNSIGNED-PAYLOAD');
+  BufAdd(HHdrs, 'Authorization: OSS4-HMAC-SHA256 Credential=' + AliKeyId + '/' + Copy(Date, 1, 8) + '/' + AliRegion +
+         '/oss/aliyun_v4_request, Signature=' + OssSig4(Cr, Date, AliRegion, AliSecret) + #13#10);
+  BufFree(Cr);
+  BufInit(Pb);
+  BufAddC(Pb, Ord('/'));
+  UrlEncB(Pb, Key, True);
+  If Query <> '' Then
+  Begin
+    BufAddC(Pb, Ord('?'));
+    BufAdd(Pb, Query);
+  End;
+  HPath.Len := 0;
+  BufAddB(HPath, Pb.P, Pb.Len);
+  BufFree(Pb);
+  Path := '/';
+  If Not HttpRequest(Method, Host, Path, '', Body, BodyLen) Then
+  Begin
+    AliErr := HErr;
+    Exit;
+  End;
+  If (HStatus < 200) Or (HStatus > 299) Then
+  Begin
+    AliCode := XmlGet(HResp, 'Code');
+    AliErr := ServiceError;
+    Exit;
+  End;
+  OssCall1 := True;
+End;
+
+Function OssCall(Const Method, Key, Query, CType, Md5 : String; Body : PBytes; BodyLen : LongInt) : Boolean;
+Var Old : LongInt; Ok : Boolean;
+Begin
+  Old := UtcSkew;
+  Ok := OssCall1(Method, Key, Query, CType, Md5, Body, BodyLen);
+  If (Not Ok) And (HStatus = 403) And (Abs(Old - UtcSkew) >= 120) Then
+    Ok := OssCall1(Method, Key, Query, CType, Md5, Body, BodyLen);
+  OssCall := Ok;
+End;
+
+{ refus de RAM (droits de l'utilisateur de la cle) : action refusee et
+  marche a suivre ; un refus de signature ou de cle n'en est pas un }
+Procedure AliDeniedHint(Const Act : String);
+Var Why : String;
+Begin
+  If (HStatus <> 403) And (HStatus <> 401) Then Exit;
+  If (Pos('SignatureDoesNotMatch', AliErr) > 0) Or (Pos('IncompleteSignature', AliErr) > 0) Then
+  Begin
+    JobLog('Refus d''Alibaba Cloud qui ne vient PAS des droits RAM : signature refus'#130'e (AccessKey Secret ' +
+           'erron'#130', ou heure de l''ordinateur d'#130'cal'#130'e).');
+    Exit;
+  End;
+  If (Pos('InvalidAccessKeyId', AliErr) > 0) Or (Pos('InvalidSecurityToken', AliErr) > 0) Then
+  Begin
+    JobLog('Refus d''Alibaba Cloud : AccessKey ID inconnu, d'#130'sactiv'#130' ou jeton STS expir'#130'.');
+    Exit;
+  End;
+  If (Pos('Forbidden', AliErr) = 0) And (Pos('NoPermission', AliErr) = 0) And (Pos('AccessDenied', AliErr) = 0) And
+     (Pos('NotAuthorized', AliErr) = 0) Then
+  Begin
+    Why := 'motif donn'#130' ci-dessus';
+    JobLog('Refus d''Alibaba Cloud (HTTP ' + IStr(HStatus) + ') : ' + Why + '.');
+    Exit;
+  End;
+  AliDenied := True;
+  AliMissing := Act;
+  AliDenyMsg := Copy(AliErr, 1, 200);
+  JobLog('La connexion et la signature sont bonnes : c''est RAM qui refuse ' + Act + ' (droits de l''utilisateur ' +
+         'de la cl'#130' AccessKey).');
+  JobLog('Console RAM : Identit'#130's -> Utilisateurs -> l''utilisateur -> Ajouter des autorisations : strat'#130'gie ' +
+         'personnalis'#130'e (Aide -> Droits Alibaba Cloud (RAM), ou Fichier -> '#144'crire la strat'#130'gie RAM).');
+End;
+
+{ identite de la cle (STS GetCallerIdentity, aucun droit necessaire) }
+Function AliWhoAmI : Boolean;
+Begin
+  AliWhoAmI := False;
+  AliAccount := ''; AliArn := '';
+  If Not AliRpc('sts.aliyuncs.com', 'GetCallerIdentity', '2015-04-01') Then Exit;
+  AliAccount := JsonGet(HResp, 'AccountId');
+  AliArn := JsonGet(HResp, 'Arn');
+  If AliAccount = '' Then
+  Begin
+    AliErr := 'r'#130'ponse inattendue de STS (GetCallerIdentity)';
+    Exit;
+  End;
+  AliWhoAmI := True;
+End;
+
+{ nom de seau OSS : 3 a 63 caracteres, minuscules, chiffres et traits
+  d'union, sans trait d'union au debut ni a la fin }
+Function AliBucketOk(Const B : String) : Boolean;
+Var K : LongInt;
+Begin
+  AliBucketOk := False;
+  If (Length(B) < 3) Or (Length(B) > 63) Then Exit;
+  For K := 1 To Length(B) Do
+    If Not (B[K] In ['a'..'z', '0'..'9', '-']) Then Exit;
+  If (B[1] = '-') Or (B[Length(B)] = '-') Then Exit;
+  AliBucketOk := True;
+End;
+
+{ region : minuscules, chiffres et traits d'union (cn-hangzhou, us-east-1) }
+Function AliRegionOk(Const R : String) : Boolean;
+Var K : LongInt;
+Begin
+  AliRegionOk := False;
+  If (Length(R) < 4) Or (Length(R) > 30) Or (Pos('-', R) = 0) Then Exit;
+  For K := 1 To Length(R) Do
+    If Not (R[K] In ['a'..'z', '0'..'9', '-']) Then Exit;
+  AliRegionOk := True;
+End;
+
+Function AliRegionKnown(Const R : String) : Boolean;
+Var K : LongInt;
+Begin
+  AliRegionKnown := False;
+  For K := 0 To NAliRegions - 1 Do
+    If AliRegions[K] = R Then AliRegionKnown := True;
+End;
+
+{ le seau existe-t-il, dans la bonne region ? Sinon (Create) il est cree
+  (prive, classe Standard) ; Faux : AliErr dit pourquoi ; Info : etat }
+Function AliBucketReady(Create : Boolean; Var Info : String) : Boolean;
+Var Loc, Body, Ep : String;
+Begin
+  AliBucketReady := False;
+  Info := '';
+  If OssCall('GET', '', 'bucketInfo', '', '', Nil, 0) Then
+  Begin
+    Loc := XmlGet(HResp, 'Location');
+    If (Loc <> '') And (Loc <> 'oss-' + AliRegion) Then
+    Begin
+      AliErr := 'le seau ' + AliBucket + ' est dans la r'#130'gion ' + Copy(Loc, 5, 40) + ' : ImportImage exige un seau ' +
+                'de la r'#130'gion ' + AliRegion;
+      Exit;
+    End;
+    Info := 'seau ' + AliBucket + ' pr'#130'sent';
+    AliBucketReady := True;
+    Exit;
+  End;
+  Ep := XmlGet(HResp, 'Endpoint');
+  If Ep <> '' Then
+  Begin
+    AliErr := 'le seau ' + AliBucket + ' est d''une autre r'#130'gion (point d''acc'#138's ' + Ep + ')';
+    Exit;
+  End;
+  If (HStatus <> 404) Or (Pos('NoSuchBucket', AliErr) = 0) Then
+  Begin
+    AliErr := 'seau ' + AliBucket + ' : ' + AliErr;
+    Exit;
+  End;
+  If Not Create Then
+  Begin
+    Info := 'seau ' + AliBucket + ' absent, '#133' cr'#130'er';
+    AliBucketReady := True;
+    Exit;
+  End;
+  Body := '<?xml version="1.0" encoding="UTF-8"?><CreateBucketConfiguration><StorageClass>Standard</StorageClass>' +
+          '</CreateBucketConfiguration>';
+  If Not OssCall('PUT', '', '', 'application/xml', '', @Body[1], Length(Body)) Then
+  Begin
+    If HStatus = 409 Then
+      AliErr := 'le nom de seau ' + AliBucket + ' est d'#130'j'#133' pris (les noms de seaux sont communs '#133' tous les ' +
+                'comptes) : choisissez-en un autre'
+    Else AliErr := 'cr'#130'ation du seau ' + AliBucket + ' (PutBucket) : ' + AliErr;
+    Exit;
+  End;
+  JobLog('Seau OSS ' + AliBucket + ' cr'#130#130' (r'#130'gion ' + AliRegion + ', priv'#130', classe Standard).');
+  Info := 'seau ' + AliBucket + ' cr'#130#130;
+  AliBucketReady := True;
+End;
+
+{ role de service AliyunECSImageImportDefaultRole : ImportImage le prend
+  pour lire l'objet dans OSS. Make : le creer (CreateRole) et lui attacher
+  la strategie systeme AliyunECSImageImportRolePolicy s'il manque. Rend
+  Faux si le role manque (ou n'est pas verifiable) ; AliRoleTxt : etat }
+Function AliRoleReady(Make : Boolean) : Boolean;
+Var Exists : Boolean;
+Begin
+  AliRoleReady := False;
+  AliRoleTxt := '';
+  AliP('RoleName', AliRoleDef);
+  Exists := AliRpc('ram.aliyuncs.com', 'GetRole', '2015-05-01');
+  If (Not Exists) And (Pos('EntityNotExist', AliErr) = 0) Then
+  Begin
+    AliRoleTxt := 'r'#147'le non v'#130'rifiable';
+    JobLog('RAM : r'#147'le ' + AliRoleDef + ' non v'#130'rifiable (' + AliErr + ').');
+    Exit;
+  End;
+  If Not Exists Then
+  Begin
+    If Not Make Then
+    Begin
+      AliRoleTxt := 'r'#147'le de service absent';
+      JobLog('RAM : le r'#147'le ' + AliRoleDef + ' n''existe pas : ImportImage le demande pour lire OSS.');
+      Exit;
+    End;
+    AliP('RoleName', AliRoleDef);
+    AliP('AssumeRolePolicyDocument', AliTrust);
+    AliP('Description', 'ECS ImportImage : lecture des images dans OSS (OS2-Zero, Outil de migration)');
+    If Not AliRpc('ram.aliyuncs.com', 'CreateRole', '2015-05-01') Then
+    Begin
+      AliRoleTxt := 'r'#147'le absent, cr'#130'ation refus'#130'e';
+      JobLog('RAM : cr'#130'ation du r'#147'le ' + AliRoleDef + ' impossible (' + AliErr + ').');
+      AliDeniedHint('ram:CreateRole');
+      Exit;
+    End;
+    JobLog('RAM : r'#147'le de service ' + AliRoleDef + ' cr'#130#130' (confiance : ecs.aliyuncs.com).');
+  End;
+  { strategie systeme du role }
+  AliP('RoleName', AliRoleDef);
+  If AliRpc('ram.aliyuncs.com', 'ListPoliciesForRole', '2015-05-01') Then
+  Begin
+    If BufFind(HResp, '"' + AliRolePol + '"', 0) >= 0 Then
+    Begin
+      AliRoleTxt := 'r'#147'le de service pr'#130'sent';
+      AliRoleReady := True;
+      Exit;
+    End;
+  End
+  Else If Exists Then
+  Begin
+    { role present ; ses strategies ne sont pas lisibles (droit manquant) }
+    AliRoleTxt := 'r'#147'le de service pr'#130'sent';
+    AliRoleReady := True;
+    Exit;
+  End;
+  If Not Make Then
+  Begin
+    AliRoleTxt := 'r'#147'le sans sa strat'#130'gie';
+    JobLog('RAM : le r'#147'le ' + AliRoleDef + ' n''a pas la strat'#130'gie ' + AliRolePol + '.');
+    Exit;
+  End;
+  AliP('PolicyType', 'System');
+  AliP('PolicyName', AliRolePol);
+  AliP('RoleName', AliRoleDef);
+  If Not AliRpc('ram.aliyuncs.com', 'AttachPolicyToRole', '2015-05-01') Then
+    If Pos('EntityAlreadyExists', AliErr) = 0 Then
+    Begin
+      AliRoleTxt := 'strat'#130'gie du r'#147'le refus'#130'e';
+      JobLog('RAM : strat'#130'gie ' + AliRolePol + ' non attach'#130'e (' + AliErr + ').');
+      AliDeniedHint('ram:AttachPolicyToRole');
+      Exit;
+    End;
+  JobLog('RAM : strat'#130'gie syst'#138'me ' + AliRolePol + ' attach'#130'e au r'#147'le.');
+  AliRoleTxt := 'r'#147'le de service pr'#136't';
+  AliRoleReady := True;
+End;
+
+{ une partie (OciBuf) envoyee dans OSS : Content-MD5 (verifie par OSS),
+  ETag et CRC-64 de la reponse verifies ici ; quatre essais }
+Function AliPutPart : Boolean;
+Var Q, Md, Want, Et, Ce, Crc : String; H16 : TB16; Try_, Ph, Pl : LongInt; Ok : Boolean;
+Begin
+  AliPutPart := False;
+  Inc(AliPartN);
+  Md5(OciBuf, OciBufLen, H16);
+  Md := B64Str(@H16, 16);
+  Want := UpStr(HexLo(@H16, 16));
+  Ph := -1; Pl := -1;
+  Crc64Upd(Ph, Pl, OciBuf, OciBufLen);
+  Crc := U64Str(Not Ph, Not Pl);
+  Q := 'partNumber=' + IStr(AliPartN) + '&uploadId=' + UrlEnc(AliUpload, False);
+  Try_ := 0;
+  Et := '';
+  Repeat
+    Inc(Try_);
+    Ok := OssCall('PUT', AliObject, Q, 'application/octet-stream', Md, OciBuf, OciBufLen);
+    If Ok Then
+    Begin
+      Et := HdrGet('ETag');
+      Ce := HdrGet('x-oss-hash-crc64ecma');
+      If UpStr(Et) <> '"' + Want + '"' Then
+      Begin
+        Ok := False;
+        AliErr := 'ETag ' + Copy(Et, 1, 40) + ' diff'#130'rent du MD5 de la partie';
+      End
+      Else If (Ce <> '') And (Ce <> Crc) Then
+      Begin
+        Ok := False;
+        AliErr := 'CRC-64 de la partie diff'#130'rent (' + Ce + ' au lieu de ' + Crc + ')';
+      End;
+    End;
+    If Not Ok Then
+    Begin
+      JobLog('Partie ' + IStr(AliPartN) + ' : ' + AliErr + ' (essai ' + IStr(Try_) + ').');
+      If (HStatus = 401) Or (HStatus = 403) Or (HStatus = 404) Or JobCancel Then Try_ := 99
+      Else PSleep(2000 * Try_);
+    End;
+  Until Ok Or (Try_ >= 4);
+  If Not Ok Then Exit;
+  Crc64Upd(AliCrcH, AliCrcL, OciBuf, OciBufLen);
+  BufAdd(AliParts, '<Part><PartNumber>' + IStr(AliPartN) + '</PartNumber><ETag>' + Et + '</ETag></Part>');
+  OciBufLen := 0;
+  AliPutPart := True;
+End;
+
+{ statut d'une image dans la reponse de DescribeImages : la premiere
+  valeur de "Status" qui en est un (DetectionOptions a aussi un Status) }
+Function AliImgStatus : String;
+Var At, K : LongInt; S : String;
+Begin
+  AliImgStatus := '';
+  K := 0;
+  Repeat
+    S := JsonGetFrom(HResp, 'Status', K, At);
+    If At < 0 Then Exit;
+    If (S = 'Creating') Or (S = 'Waiting') Or (S = 'Available') Or (S = 'UnAvailable') Or (S = 'CreateFailed') Or
+       (S = 'Deprecated') Then
+    Begin
+      AliImgStatus := S;
+      Exit;
+    End;
+    K := At;
+  Until False;
+End;
+
+{ premiere chaine du tableau "Nom":["..."] de la reponse }
+Function JsonFirstOf(Const Name : String) : String;
+Var P, E : LongInt;
+Begin
+  JsonFirstOf := '';
+  P := BufFind(HResp, '"' + Name + '":["', 0);
+  If P < 0 Then Exit;
+  P := P + Length(Name) + 5;
+  E := P;
+  While (E < HResp.Len) And (HResp.P^[E] <> 34) And (E - P < 120) Do Inc(E);
+  JsonFirstOf := BufStr(HResp, P, E - P);
+End;
+
+{ attente de 10 s, interrompue par l'annulation (fenetre reactive) }
+Procedure AliWait10;
+Var K : LongInt;
+Begin
+  For K := 1 To 20 Do
+  Begin
+    If JobCancel Then Exit;
+    PSleep(500);
+    JobYield;
+  End;
+End;
+
+{ facultatif : une instance a partir de l'image (RunInstances) }
+Function AliRunInstance(Gib : LongInt) : Boolean;
+Var Vpc : String;
+Begin
+  AliRunInstance := False;
+  AliInstance := '';
+  ProgSet(0, 1, 'Cr'#130'ation de l''instance ECS');
+  Vpc := '';
+  If AliSecGroup = '' Then
+  Begin
+    AliP('RegionId', AliRegion);
+    AliP('PageSize', '10');
+    If Not AliRpc(AliEcsHost, 'DescribeSecurityGroups', '2014-05-26') Then
+    Begin
+      JobLog('Instance : groupes de s'#130'curit'#130' illisibles (' + AliErr + ').');
+      AliDeniedHint('ecs:DescribeSecurityGroups');
+      Exit;
+    End;
+    AliSecGroup := JsonGet(HResp, 'SecurityGroupId');
+    Vpc := JsonGet(HResp, 'VpcId');
+    If AliSecGroup = '' Then
+    Begin
+      JobLog('Instance : aucun groupe de s'#130'curit'#130' dans ' + AliRegion + ' : cr'#130'ez un VPC, un vSwitch et un ' +
+             'groupe de s'#130'curit'#130' (console ECS), ou /SECGROUP: et /VSWITCH:.');
+      Exit;
+    End;
+    JobLog('Instance : groupe de s'#130'curit'#130' ' + AliSecGroup + ' (VPC ' + Vpc + ').');
+  End;
+  If AliVSwitch = '' Then
+  Begin
+    AliP('RegionId', AliRegion);
+    If Vpc <> '' Then AliP('VpcId', Vpc);
+    AliP('PageSize', '10');
+    If Not AliRpc(AliVpcHost, 'DescribeVSwitches', '2016-04-28') Then
+    Begin
+      JobLog('Instance : vSwitch illisibles (' + AliErr + ').');
+      AliDeniedHint('vpc:DescribeVSwitches');
+      Exit;
+    End;
+    AliVSwitch := JsonGet(HResp, 'VSwitchId');
+    If AliVSwitch = '' Then
+    Begin
+      JobLog('Instance : aucun vSwitch dans le VPC ' + Vpc + ' : cr'#130'ez-en un (console VPC) ou /VSWITCH:.');
+      Exit;
+    End;
+    JobLog('Instance : vSwitch ' + AliVSwitch + ' (zone ' + JsonGet(HResp, 'ZoneId') + ').');
+  End;
+  AliP('RegionId', AliRegion);
+  AliP('ImageId', AliImage);
+  AliP('InstanceType', AliInstType);
+  AliP('SecurityGroupId', AliSecGroup);
+  AliP('VSwitchId', AliVSwitch);
+  AliP('InstanceName', JName);
+  AliP('Description', 'OS2-Zero (Outil de migration)');
+  AliP('SystemDisk.Category', AliDiskCat);
+  AliP('SystemDisk.Size', IStr(MaxI(20, Gib)));
+  AliP('InstanceChargeType', 'PostPaid');
+  AliP('Amount', '1');
+  AliP('ClientToken', NewUuid);
+  If Not AliRpc(AliEcsHost, 'RunInstances', '2014-05-26') Then
+  Begin
+    JobLog('Erreur (RunInstances) : ' + AliErr + '.');
+    AliDeniedHint('ecs:RunInstances');
+    If Pos('InvalidInstanceType', AliErr) + Pos('NotSupported', AliErr) > 0 Then
+      JobLog('Type d''instance : choisissez une famille sans NVMe (g7, c7, r7, t6, u1, e...) ; l''image ' +
+             'est d'#130'clar'#130'e sans NVMe (Features.NvmeSupport=unsupported).');
+    Exit;
+  End;
+  AliInstance := JsonFirstOf('InstanceIdSets');
+  JobLog('Instance cr'#130#130'e : ' + AliInstance + ' (' + AliInstType + ', disque ' + AliDiskCat + ' de ' +
+         IStr(MaxI(20, Gib)) + ' Go, paiement '#133' l''usage).');
+  AliRunInstance := True;
+End;
+
+{ image personnalisee ECS a partir de la source }
+Function RunAliJob : Boolean;
+Var Info, Body, St, Pr, Ce, Want : String; Wait, T0, Gib, K : LongInt; Cb : TBuf; H16 : TB16; Ok : Boolean;
+Begin
+  RunAliJob := False;
+  AliImage := ''; AliTask := ''; AliInstance := '';
+  AliDenied := False; AliMissing := ''; AliDenyMsg := '';
+  AliObject := LoStr(JName) + '.qcow2';
+  Gib := (JSizeMb + 1023) Div 1024;
+  Crc64Init;
+  JobLog('Alibaba Cloud : r'#130'gion ' + AliRegion + ', seau OSS ' + AliBucket + ', AccessKey ' + AliMask(AliKeyId));
+  If Not AliRegionKnown(AliRegion) Then
+    JobLog('Attention : r'#130'gion ' + AliRegion + ' absente de la liste connue (' + AliEcsHost + ' est essay'#130').');
+  ProgSet(0, 1, 'V'#130'rification de la cl'#130' AccessKey');
+  If Not AliWhoAmI Then
+  Begin
+    JobLog('Erreur (AccessKey, STS GetCallerIdentity) : ' + AliErr + '.');
+    AliDeniedHint('sts:GetCallerIdentity');
+    Exit;
+  End;
+  JobLog('Compte ' + AliAccount + ' : ' + AliArn + '.');
+  { le seau, puis le role de service, avant de lire le disque }
+  ProgSet(0, 1, 'Seau OSS ' + AliBucket);
+  If Not AliBucketReady(True, Info) Then
+  Begin
+    JobLog('Erreur : ' + AliErr + '.');
+    AliDeniedHint('oss:GetBucketInfo / oss:PutBucket');
+    Exit;
+  End;
+  JobLog('OSS : ' + Info + ' (' + AliOssHost + ').');
+  ProgSet(0, 1, 'R'#147'le de service ' + AliRoleDef);
+  If AliRoleReady(AliRole) Then JobLog('RAM : ' + AliRoleTxt + ' (' + AliRoleDef + ').')
+  Else
+  Begin
+    JobLog('Sans ce r'#147'le, ImportImage r'#130'pond NoSetRoletoECSServiceAccount. Marche '#133' suivre : Aide -> ' +
+           'Droits Alibaba Cloud (RAM).');
+    If AliDenied Then
+    Begin
+      JobLog('Rien n''a '#130't'#130' envoy'#130'. Donnez les droits RAM, ou cr'#130'ez le r'#147'le dans la console, puis ' +
+             'recommencez.');
+      Exit;
+    End;
+  End;
+  ProgSet(0, 1, 'Pr'#130'paration de la source');
+  MkCloud := True; MkAws := False; MkAli := True;
+  CopyCloudCheck;
+  If Not SrcPrepare(JContent, JSizeMb) Then
+  Begin
+    JobLog('Erreur : ' + SrcErr + '.');
+    Exit;
+  End;
+  If SrcMode = 1 Then
+    JobLog('Disque construit : ' + IStr(NCount - 1) + ' fichiers et dossiers (' + IStr(SrcUsedMb) + ' Mo).')
+  Else JobLog('Disque d''OS/2-0 : ' + IStr(SrcDiskSec Div 2048) + ' Mo, copi'#130' secteur par secteur.');
+  JobLog('Passe 1 : relev'#130' des grappes non vides...');
+  If Not QcowScan Then
+  Begin
+    SrcDone;
+    Exit;
+  End;
+  JobLog('Image QCOW2 de ' + IStr(QTotal Div 16) + ' Mo (' + IStr(QDataEnd - WrMeta) + ' grappes de 64 Ko) : ' +
+         AliObject + ' ; disque virtuel de ' + IStr(Gib) + ' Go.');
+  T0 := PTicks;
+  { InitiateMultipartUpload }
+  ProgSet(0, 1, 'D'#130'but de l''envoi en plusieurs parties');
+  If Not OssCall('POST', AliObject, 'uploads', 'application/octet-stream', '', Nil, 0) Then
+  Begin
+    JobLog('Erreur (InitiateMultipartUpload) : ' + AliErr + '.');
+    AliDeniedHint('oss:PutObject');
+    SrcDone;
+    Exit;
+  End;
+  AliUpload := XmlGet(HResp, 'UploadId');
+  If AliUpload = '' Then
+  Begin
+    JobLog('Erreur : r'#130'ponse d''InitiateMultipartUpload sans UploadId.');
+    SrcDone;
+    Exit;
+  End;
+  BufInit(AliParts);
+  AliPartN := 0; OciBufLen := 0;
+  AliCrcH := -1; AliCrcL := -1;
+  If OciBuf = Nil Then GetMem(OciBuf, OciPart);
+  QDest := 2;
+  Ok := QcowStream;
+  If Ok And (OciBufLen > 0) Then Ok := AliPutPart;
+  If Not Ok Then
+  Begin
+    If JobCancel Then JobLog('Annul'#130' par l''utilisateur.')
+    Else JobLog('Erreur (UploadPart) : ' + AliErr + '.');
+    AliDeniedHint('oss:PutObject');
+    If OssCall('DELETE', AliObject, 'uploadId=' + UrlEnc(AliUpload, False), '', '', Nil, 0) Then
+      JobLog('Envoi abandonn'#130' (AbortMultipartUpload) : les parties d'#130'j'#133' envoy'#130'es sont effac'#130'es.');
+    SrcDone;
+    BufFree(AliParts);
+    Exit;
+  End;
+  SrcDone;
+  If WrMap <> Nil Then FreeMem(WrMap, WrMapN * 4);
+  WrMap := Nil;
+  { CompleteMultipartUpload : liste des parties (MD5 du corps), CRC-64 de
+    tout l'objet compare a celui d'OSS }
+  ProgSet(0, 1, 'Fin de l''envoi (CompleteMultipartUpload)');
+  BufInit(Cb);
+  BufAdd(Cb, '<CompleteMultipartUpload>');
+  BufAddB(Cb, AliParts.P, AliParts.Len);
+  BufAdd(Cb, '</CompleteMultipartUpload>');
+  BufFree(AliParts);
+  Md5(Cb.P, Cb.Len, H16);
+  Ok := OssCall('POST', AliObject, 'uploadId=' + UrlEnc(AliUpload, False), 'application/xml', B64Str(@H16, 16), Cb.P,
+                Cb.Len);
+  BufFree(Cb);
+  If Not Ok Then
+  Begin
+    JobLog('Erreur (CompleteMultipartUpload) : ' + AliErr + '.');
+    AliDeniedHint('oss:PutObject');
+    Exit;
+  End;
+  Want := U64Str(Not AliCrcH, Not AliCrcL);
+  Ce := HdrGet('x-oss-hash-crc64ecma');
+  If (Ce <> '') And (Ce <> Want) Then
+  Begin
+    JobLog('Erreur : CRC-64 de l''objet ' + AliObject + ' diff'#130'rent (OSS ' + Ce + ', envoy'#130' ' + Want + ').');
+    Exit;
+  End;
+  If Ce <> '' Then
+    JobLog(IStr(AliPartN) + ' parties envoy'#130'es (' + IStr(QTotal Div 16) + ' Mo, ' + IStr((PTicks - T0) Div 1000) +
+           ' s) ; CRC-64 de l''objet v'#130'rifi'#130' (' + Want + ').')
+  Else
+    JobLog(IStr(AliPartN) + ' parties envoy'#130'es (' + IStr(QTotal Div 16) + ' Mo, ' + IStr((PTicks - T0) Div 1000) +
+           ' s) ; MD5 de chaque partie v'#130'rifi'#130'.');
+  { ImportImage }
+  ProgSet(0, 1, 'Importation de l''image (ImportImage)');
+  AliP('RegionId', AliRegion);
+  AliP('ImageName', JName);
+  AliP('Description', 'OS2-Zero (Outil de migration), ' + CtName[JContent]);
+  AliP('OSType', 'linux');
+  AliP('Platform', 'Others Linux');
+  AliP('Architecture', AliArch);
+  AliP('BootMode', 'BIOS');
+  AliP('RoleName', AliRoleDef);
+  AliP('ClientToken', NewUuid);
+  AliP('DiskDeviceMapping.1.OSSBucket', AliBucket);
+  AliP('DiskDeviceMapping.1.OSSObject', AliObject);
+  AliP('DiskDeviceMapping.1.Format', 'QCOW2');
+  AliP('DiskDeviceMapping.1.DiskImageSize', IStr(Gib));
+  AliP('Features.NvmeSupport', 'unsupported');
+  If Not AliRpc(AliEcsHost, 'ImportImage', '2014-05-26') Then
+  Begin
+    JobLog('Erreur (ImportImage) : ' + AliErr + '.');
+    If Pos('NoSetRoletoECSServiceAccount', AliErr) > 0 Then
+      JobLog('Le r'#147'le de service ' + AliRoleDef + ' manque ou n''a pas la strat'#130'gie ' + AliRolePol +
+             ' : Aide -> Droits Alibaba Cloud (RAM).')
+    Else AliDeniedHint('ecs:ImportImage');
+    JobLog('L''objet oss://' + AliBucket + '/' + AliObject + ' est gard'#130' : l''importation peut se refaire depuis ' +
+           'la console ECS (Images -> Importer une image).');
+    Exit;
+  End;
+  AliImage := JsonGet(HResp, 'ImageId');
+  AliTask := JsonGet(HResp, 'TaskId');
+  JobLog('Image ' + AliImage + ' en cours d''importation (t'#131'che ' + AliTask + ')...');
+  Wait := 0;
+  St := '';
+  Repeat
+    If JobCancel Then
+    Begin
+      JobLog('Attente annul'#130'e : l''importation continue chez Alibaba Cloud (' + AliImage + ').');
+      HttpClose;
+      Exit;
+    End;
+    AliWait10;
+    Inc(Wait);
+    AliP('RegionId', AliRegion);
+    AliP('ImageId', AliImage);
+    AliP('Status', 'Creating,Waiting,Available,UnAvailable,CreateFailed');
+    AliP('ImageOwnerAlias', 'self');
+    If AliRpc(AliEcsHost, 'DescribeImages', '2014-05-26') Then
+    Begin
+      St := AliImgStatus;
+      Pr := JsonGet(HResp, 'Progress');
+      If St = '' Then St := '?';
+      K := SVal(Copy(Pr, 1, Pos('%', Pr + '%') - 1), 0);
+      ProgSet(K, 100, 'Importation de l''image : ' + St + ' ' + Pr);
+      If (JsonGet(HResp, 'TotalCount') = '0') Or (St = 'CreateFailed') Or (St = 'UnAvailable') Then
+      Begin
+        { la tache dit pourquoi }
+        AliP('RegionId', AliRegion);
+        AliP('TaskIds', AliTask);
+        If AliRpc(AliEcsHost, 'DescribeTasks', '2014-05-26') Then
+          JobLog('T'#131'che ' + AliTask + ' : ' + JsonGet(HResp, 'TaskStatus') + '.');
+        JobLog('Erreur : l''importation a '#130'chou'#130' (' + St + ') : format, taille (DiskImageSize) ou r'#147'le ' +
+               AliRoleDef + ' ; voir ECS -> Images.');
+        HttpClose;
+        Exit;
+      End;
+    End
+    Else JobLog('DescribeImages : ' + AliErr + '.');
+  Until (St = 'Available') Or (Wait >= 360);
+  If St <> 'Available' Then
+  Begin
+    JobLog('L''importation n''est pas termin'#130'e apr'#138's 60 min ; elle continue chez Alibaba Cloud (' + AliImage +
+           ').');
+    JResult := AliImage;
+    HttpClose;
+    RunAliJob := True;
+    Exit;
+  End;
+  JobLog('Image personnalis'#130'e pr'#136'te : ' + AliImage + ' (' + JName + ', r'#130'gion ' + AliRegion + ').');
+  JResult := AliImage;
+  If AliInstType <> '' Then
+  Begin
+    If AliRunInstance(Gib) Then JResult := AliImage + ', instance ' + AliInstance;
+  End
+  Else JobLog('Lancement : ECS -> Instances -> Cr'#130'er une instance -> Images personnalis'#130'es -> ' + JName +
+              ' (famille sans NVMe : g7, c7, r7, t6, u1, e...).');
+  JobLog('Console : ECS -> Instances -> Connexion '#133' distance -> VNC : l'''#130'cran d''OS/2-0 (bureau ' +
+         'ou CMD.EXE).');
+  JobLog('R'#130'seau : les ECS ont des cartes virtio, sans pilote dans OS/2-0 pour l''instant : RDP, SSH et ' +
+         'Serveur Web ne sont pas joignables ; la console VNC reste disponible.');
+  JobLog('L''objet oss://' + AliBucket + '/' + AliObject + ' peut '#136'tre effac'#130' (console OSS) : l''image ne ' +
+         'd'#130'pend plus de lui.');
+  HttpClose;
+  RunAliJob := True;
+End;
+
+{ --- fichier de cles AccessKey de la console RAM (Creer une AccessKey ->
+  Telecharger le fichier CSV) : "AccessKey ID,AccessKey Secret" puis la
+  ligne des cles ; ou sans en-tete, LTAI... suivi du secret. Le secret
+  reste en memoire seulement (tampon efface). --- }
+
+Function AliKeyLike(Const S : String) : Boolean;
+Var I : LongInt;
+Begin
+  AliKeyLike := False;
+  If (Length(S) < 16) Or (Length(S) > 128) Then Exit;
+  If Copy(S, 1, 4) <> 'LTAI' Then Exit;
+  For I := 1 To Length(S) Do
+    If Not (S[I] In ['A'..'Z', 'a'..'z', '0'..'9']) Then Exit;
+  AliKeyLike := True;
+End;
+
+Function AliLoadCsv(Name : String; Var Key, Sec, Err : String) : Boolean;
+Var B : TBuf; I, P, CKey, CSec, K, N : LongInt; L, F, G : String; Hdr : Boolean;
+Begin
+  AliLoadCsv := False;
+  Key := ''; Sec := ''; Err := '';
+  Name := Trim(Name);
+  If Name = '' Then
+  Begin
+    Err := 'Indiquez le fichier des cl'#130's AccessKey (.csv).';
+    Exit;
+  End;
+  If Not ReadFileBuf(Name, B, 65536) Then
+  Begin
+    Err := 'Fichier introuvable : ' + Name;
+    Exit;
+  End;
+  CKey := -1; CSec := -1; Hdr := False;
+  P := 0;
+  If (B.Len >= 3) And (B.P^[0] = $EF) And (B.P^[1] = $BB) And (B.P^[2] = $BF) Then P := 3;
+  While (P < B.Len) And (Key = '') Do
+  Begin
+    L := '';
+    While (P < B.Len) And (B.P^[P] <> 10) Do
+    Begin
+      If (B.P^[P] <> 13) And (Length(L) < 255) Then L := L + Chr(B.P^[P]);
+      Inc(P);
+    End;
+    Inc(P);
+    If Trim(L) = '' Then Continue;
+    N := CsvCount(L);
+    If Not Hdr Then
+      For I := 0 To N - 1 Do
+      Begin
+        F := LoStr(CsvField(L, I));
+        G := '';
+        For K := 1 To Length(F) Do If F[K] <> ' ' Then G := G + F[K];
+        If (G = 'accesskeyid') Or (G = 'accesskey_id') Then CKey := I;
+        If (G = 'accesskeysecret') Or (G = 'accesskey_secret') Then CSec := I;
+      End;
+    If (CKey >= 0) And (CSec >= 0) And Not Hdr Then
+    Begin
+      Hdr := True;
+      Continue;
+    End;
+    If Hdr Then
+    Begin
+      If AliKeyLike(CsvField(L, CKey)) Then
+      Begin
+        Key := CsvField(L, CKey); Sec := CsvField(L, CSec);
+      End;
+    End
+    Else
+      For K := 0 To N - 2 Do
+        If (Key = '') And AliKeyLike(CsvField(L, K)) Then
+        Begin
+          Key := CsvField(L, K); Sec := CsvField(L, K + 1);
+        End;
+  End;
+  BufFree(B);
+  L := ''; F := ''; G := '';
+  If Key = '' Then
+  Begin
+    Err := 'Aucune AccessKey d''Alibaba Cloud (LTAI...) dans ' + Name + ' : choisissez le fichier .csv ' +
+           't'#130'l'#130'charg'#130' de la console RAM (AccessKey ID,AccessKey Secret).';
+    Exit;
+  End;
+  If Length(Sec) < 16 Then
+  Begin
+    Err := 'AccessKey Secret absent ou trop court dans ' + Name + '.';
+    Key := ''; Sec := '';
+    Exit;
+  End;
+  AliLoadCsv := True;
+End;
+
+{ Tester la connexion : cle (STS), region (ECS DescribeRegions), seau
+  (OSS) et role de service (RAM) ; rend un texte court }
+Function AliTest : String;
+Var Info, R : String;
+Begin
+  AliDenied := False; AliMissing := ''; AliDenyMsg := '';
+  If (AliKeyId = '') Or (AliSecret = '') Then
+  Begin
+    AliTest := 'AccessKey ID et AccessKey Secret n'#130'cessaires.';
+    Exit;
+  End;
+  If Not AliWhoAmI Then
+  Begin
+    AliTest := #144'chec : ' + AliErr;
+    Exit;
+  End;
+  JobLog('Alibaba Cloud : compte ' + AliAccount + ' (' + AliArn + ').');
+  AliP('AcceptLanguage', 'en-US');
+  If Not AliRpc(AliEcsHost, 'DescribeRegions', '2014-05-26') Then
+  Begin
+    AliDeniedHint('ecs:DescribeRegions');
+    AliTest := 'Cl'#130' valide (compte ' + AliAccount + '), mais ECS : ' + AliErr;
+    Exit;
+  End;
+  If (BufFind(HResp, '"RegionId":"' + AliRegion + '"', 0) < 0) And (BufFind(HResp, '"RegionId": "' + AliRegion + '"', 0) < 0) Then
+  Begin
+    AliTest := 'Cl'#130' valide (compte ' + AliAccount + '), mais r'#130'gion inconnue d''ECS : ' + AliRegion + '.';
+    Exit;
+  End;
+  If Not AliBucketReady(False, Info) Then
+  Begin
+    AliDeniedHint('oss:GetBucketInfo');
+    AliTest := 'Cl'#130' valide (compte ' + AliAccount + '), mais ' + AliErr;
+    Exit;
+  End;
+  If AliRoleReady(False) Then R := AliRoleTxt
+  Else If AliRole Then R := 'r'#147'le de service '#133' cr'#130'er'
+  Else R := AliRoleTxt;
+  JobLog('Alibaba Cloud : ' + Info + ' ; ' + R + '.');
+  AliTest := 'Connexion r'#130'ussie (compte ' + AliAccount + ') : ' + Info + ' ; ' + R + '.';
 End;
 { ==================================================================== }
 { Travail de migration : reglages, fabrication, televersement, ligne de  }
@@ -9136,7 +10405,8 @@ Begin
   Sec := PDiskInfo(JUsb, M);
   JobLog('Cl'#130' USB : ' + UsbName(JUsb) + ' (INT 13h du BIOS).');
   ProgSet(0, 1, 'Pr'#130'paration de la source');
-  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JDest = DsAli) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  MkAli := (JDest = DsAli) Or (JForCloud = 3);
   CopyCloudCheck;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
@@ -9227,7 +10497,8 @@ Var Idx, NChunk, Lba, N, Used, T : LongInt; Data, Empty : Boolean;
 Begin
   RunFileJob := False;
   ProgSet(0, 1, 'Pr'#130'paration de la source');
-  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  MkCloud := (JDest = DsAws) Or (JDest = DsOci) Or (JDest = DsAli) Or (JForCloud <> 0); MkAws := (JDest = DsAws) Or (JForCloud = 1);
+  MkAli := (JDest = DsAli) Or (JForCloud = 3);
   CopyCloudCheck;
   If Not SrcPrepare(JContent, JSizeMb) Then
   Begin
@@ -9528,6 +10799,26 @@ Begin
       Exit;
     End;
   End
+  Else If JDest = DsAli Then
+  Begin
+    If (AliKeyId = '') Or (AliSecret = '') Then
+    Begin
+      Why := 'AccessKey ID et AccessKey Secret d''Alibaba Cloud n'#130'cessaires (fichier .csv de la console RAM, ' +
+             'ou variables ALIBABA_CLOUD_ACCESS_KEY_ID et ALIBABA_CLOUD_ACCESS_KEY_SECRET)';
+      Exit;
+    End;
+    If Not AliRegionOk(AliRegion) Then
+    Begin
+      Why := 'r'#130'gion Alibaba Cloud manquante ou invalide (ex. us-east-1, eu-central-1, ap-southeast-1)';
+      Exit;
+    End;
+    If Not AliBucketOk(AliBucket) Then
+    Begin
+      Why := 'nom du seau OSS invalide : 3 '#133' 63 caract'#138'res, minuscules, chiffres et tirets';
+      Exit;
+    End;
+    If (AliArch <> 'x86_64') And (AliArch <> 'i386') Then AliArch := 'x86_64';
+  End
   Else If JDest = DsAws Then
   Begin
     If (AwsKey = '') Or (AwsSecret = '') Then
@@ -9559,7 +10850,18 @@ Begin
       Exit;
     End;
   End;
-  If ((JDest = DsAws) Or (JDest = DsOci)) And (JName = '') Then JName := DefaultName;
+  If ((JDest = DsAws) Or (JDest = DsOci) Or (JDest = DsAli)) And (JName = '') Then JName := DefaultName;
+  { nom d'une image ECS : 2 a 128 caracteres, commence par une lettre ; lettres, chiffres, . _ - : ;
+    jamais aliyun ni acs: au debut }
+  If JDest = DsAli Then
+  Begin
+    For Free := 1 To Length(JName) Do
+      If Not (JName[Free] In ['A'..'Z', 'a'..'z', '0'..'9', '.', '_', '-', ':']) Then JName[Free] := '-';
+    If (JName = '') Or Not (JName[1] In ['A'..'Z', 'a'..'z']) Then JName := 'os2-' + JName;
+    If (LoStr(Copy(JName, 1, 6)) = 'aliyun') Or (LoStr(Copy(JName, 1, 4)) = 'acs:') Then JName := 'os2-' + JName;
+    While Length(JName) < 2 Do JName := JName + '-';
+    If Length(JName) > 128 Then JName := Copy(JName, 1, 128);
+  End;
   { nom d'une AMI : lettres, chiffres, espace et ( ) [ ] . / - _ ' @ (3 a 128 caracteres) }
   If JDest = DsAws Then
   Begin
@@ -9592,6 +10894,7 @@ Begin
           If JOk Then JOk := VirtRegister;
         End;
       DsUsb : JOk := RunUsbJob;
+      DsAli : JOk := RunAliJob;
     End;
   HttpClose;
   If JOk Then JobLog('=== Termin'#130' (' + IStr((PTicks - T) Div 1000) + ' s) : ' + JResult)
@@ -9604,7 +10907,8 @@ Function TestCloud : String;
 Var A, B : String;
 Begin
   AwsMissing := ''; AwsDenyMsg := ''; AwsExplicit := False;
-  If JDest = DsAws Then
+  If JDest = DsAli Then TestCloud := AliTest
+  Else If JDest = DsAws Then
   Begin
     If (AwsKey = '') Or (AwsSecret = '') Then TestCloud := 'Cl'#130' d''acc'#138's et cl'#130' secr'#138'te n'#130'cessaires.'
     Else If Not AwsWhoAmI(A, B) Then TestCloud := #144'chec : ' + AwsErr
@@ -9660,6 +10964,7 @@ Begin
   AwsRegion := 'us-east-1'; OciRegion := 'ca-toronto-1'; AwsVolType := 'gp3';
   RdpUser := 'Administrateur'; RdpPort := RdpDefPort; RdpOn := False; RdpTouched := False; RdpHashOk := False;
   SshUser := 'admin'; SshPort := SshDefPort; SshOn := False; SshTouched := False; SshHashOk := False;
+  AliRegion := 'us-east-1'; AliArch := 'x86_64'; AliRole := True; AliDiskCat := 'cloud_essd';
   If Not ReadFileBuf(DataDir + '\MIGTOOLS.INI', B, 65536) Then Exit;
   JDest := SVal(IniLine(B, 'Destination'), DsFile);
   JContent := SVal(IniLine(B, 'Content'), CtSystem);
@@ -9675,6 +10980,14 @@ Begin
   OciFinger := IniLine(B, 'OciFingerprint'); OciKeyFile := IniLine(B, 'OciKeyFile');
   OciCompartment := IniLine(B, 'OciCompartment'); OciNs := IniLine(B, 'OciNamespace');
   OciBucket := IniLine(B, 'OciBucket'); OciUserName := IniLine(B, 'OciUserName');
+  S := IniLine(B, 'AliRegion'); If S <> '' Then AliRegion := LoStr(S);
+  AliKeyId := IniLine(B, 'AliAccessKeyId'); AliBucket := IniLine(B, 'AliBucket');
+  AliKeysFile := IniLine(B, 'AliKeysFile');
+  S := IniLine(B, 'AliArch'); If (S = 'i386') Or (S = 'x86_64') Then AliArch := S;
+  AliRole := SVal(IniLine(B, 'AliCreateRole'), 1) <> 0;
+  AliInstType := IniLine(B, 'AliInstanceType'); AliVSwitch := IniLine(B, 'AliVSwitch');
+  AliSecGroup := IniLine(B, 'AliSecurityGroup');
+  S := IniLine(B, 'AliDiskCategory'); If S <> '' Then AliDiskCat := S;
   S := IniLine(B, 'VirtName'); If S <> '' Then VirtName := Copy(S, 1, 60);
   VirtMem := SVal(IniLine(B, 'VirtMemMb'), 64);
   S := IniLine(B, 'RdpUser'); If RdpUserOk(S) Then RdpUser := S;
@@ -9683,7 +10996,7 @@ Begin
   S := IniLine(B, 'SshUser'); If SshUserOk(S) Then SshUser := S;
   SshPort := SVal(IniLine(B, 'SshPort'), SshDefPort);
   If (SshPort < 1) Or (SshPort > 65535) Then SshPort := SshDefPort;
-  If (JDest < 0) Or (JDest > DsUsb) Then JDest := DsFile;
+  If (JDest < 0) Or (JDest > DsLast) Then JDest := DsFile;
   If (JContent < 0) Or (JContent > 2) Then JContent := CtSystem;
   If (JFormat < 0) Or (JFormat >= NFormats) Then JFormat := FmVdi;
   BufFree(B);
@@ -9704,6 +11017,11 @@ Begin
   W('OciRegion', OciRegion); W('OciAuth', IStr(OciMode)); W('OciTenancy', OciTenancy); W('OciUser', OciUser);
   W('OciFingerprint', OciFinger); W('OciKeyFile', OciKeyFile); W('OciCompartment', OciCompartment);
   W('OciNamespace', OciNs); W('OciBucket', OciBucket); W('OciUserName', OciUserName);
+  { Alibaba Cloud : jamais l'AccessKey Secret ni le jeton STS ; seulement l'ID et le nom du fichier .csv }
+  W('AliRegion', AliRegion); W('AliAccessKeyId', AliKeyId); W('AliKeysFile', AliKeysFile);
+  W('AliBucket', AliBucket); W('AliArch', AliArch); W('AliCreateRole', IStr(Ord(AliRole)));
+  W('AliInstanceType', AliInstType); W('AliVSwitch', AliVSwitch); W('AliSecurityGroup', AliSecGroup);
+  W('AliDiskCategory', AliDiskCat);
   W('VirtName', VirtName); W('VirtMemMb', IStr(VirtMem));
   { Bureau a distance : nom et port seulement (ni mot de passe ni hachage) }
   W('RdpUser', RdpUser); W('RdpPort', IStr(RdpPort));
@@ -9809,6 +11127,27 @@ Begin
   Chk('AWS SigV4', AwsSig(B, '20150830T123600Z', 'us-east-1', 'service', 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY'),
       '5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31');
   BufFree(B);
+  { Alibaba Cloud ACS3-HMAC-SHA256 : exemple de la documentation officielle (RunInstances, cn-shanghai) }
+  BufInit(B);
+  BufAdd(B, 'POST'#10'/'#10'ImageId=win2019_1809_x64_dtc_zh-cn_40G_alibase_20230811.vhd&RegionId=cn-shanghai'#10 +
+         'host:ecs.cn-shanghai.aliyuncs.com'#10'x-acs-action:RunInstances'#10);
+  BufAdd(B, 'x-acs-content-sha256:' + AliEmptySha + #10'x-acs-date:2023-10-26T10:22:32Z'#10 +
+         'x-acs-signature-nonce:3156853299f313e23d1673dc12e1703d'#10'x-acs-version:2014-05-26'#10#10);
+  BufAdd(B, 'host;x-acs-action;x-acs-content-sha256;x-acs-date;x-acs-signature-nonce;x-acs-version'#10 + AliEmptySha);
+  Chk('Alibaba ACS3', AliSig3(B, 'YourAccessKeySecret'), '06563a9e1b43f5dfe96b81484da74bceab24a1d853912eee15083a6f0f3283c0');
+  BufFree(B);
+  { Alibaba Cloud OSS4-HMAC-SHA256 : valeur calculee par le kit officiel oss2 (UploadPart) }
+  BufInit(B);
+  BufAdd(B, 'PUT'#10'/examplebucket/os2-zero.qcow2'#10'partNumber=1&uploadId=0004B9894A22E5B1888A1E29F823ABCD'#10);
+  BufAdd(B, 'content-md5:eB5eJF1ptWaXm4bijSPyxw=='#10'content-type:application/octet-stream'#10 +
+         'x-oss-content-sha256:UNSIGNED-PAYLOAD'#10'x-oss-date:20250411T064124Z'#10#10#10'UNSIGNED-PAYLOAD');
+  Chk('Alibaba OSS4', OssSig4(B, '20250411T064124Z', 'cn-hangzhou', 'TestSecretTestSecretTestSecre'),
+      '1fd03bf1fc482831a786de96af7941399ae2e7613df966c650ef7de7bbda8a03');
+  BufFree(B);
+  { CRC-64 d'OSS (x-oss-hash-crc64ecma) : CRC-64/XZ de "123456789" }
+  Crc64Init;
+  S := '123456789';
+  Chk('CRC-64 (OSS)', Crc64Str(@S[1], 9), '11051210869376104954');
   { RSA : signature de la racine Amazon Root CA 1 sur elle-meme (cle incluse) }
   Got := 'non';
   If RootModN[0] = 256 Then Got := 'oui';
@@ -9832,14 +11171,18 @@ Begin
   WriteLn('  MIGTOOLS /DEST:OCI /REGION:ca-toronto-1 /TENANCY:ocid1... /USER:ocid1... /KEYFILE:C:\OCI.PEM');
   WriteLn('           /BUCKET:seau [/COMPARTMENT:ocid1...] [/NAMESPACE:ns]');
   WriteLn('  MIGTOOLS /DEST:OCI /OCIUSER:nom /NAMESPACE:ns /BUCKET:seau (jeton : SET OCI_AUTH_TOKEN)');
+  WriteLn('  MIGTOOLS /DEST:ALIBABA /REGION:us-east-1 /BUCKET:seau /KEY:LTAI...');
+  WriteLn('           (secret : SET ALIBABA_CLOUD_ACCESS_KEY_SECRET ; ou /ALIKEYS:C:\AccessKey.csv de la console RAM)');
+  WriteLn('           [/ARCH:X86_64|I386] [/NOROLE] [/INSTANCE:ecs.t6-c1m1.large [/VSWITCH:vsw-...]');
+  WriteLn('           [/SECGROUP:sg-...] [/DISKCAT:cloud_essd]]   (/DEST:ALIYUN : meme chose)');
   WriteLn;
   WriteLn('  /CONTENT:ALL|SYSTEM|WEB  tout le disque, systeme et composants de base, Serveur Web');
   WriteLn('  /SIZE:n[M|G]             taille du disque cree (64 Mo a 64 Go)');
   WriteLn('  /FORMAT:RAW|VHD|VHDD|VDI|VMDK|QCOW2   format du fichier d''image');
-  WriteLn('  /NAME:nom                nom de l''AMI ou de l''image OCI');
+  WriteLn('  /NAME:nom                nom de l''AMI, de l''image OCI ou de l''image ECS d''Alibaba Cloud');
   WriteLn('  /RDPUSER:nom /RDPPORT:n  Bureau a distance (RDPSRV) sur le disque construit (contenu SYSTEM) ;');
   WriteLn('                           mot de passe : SET RDP_PASSWORD (ou /RDPPASSWORD:, visible) ; /NORDP');
-  WriteLn('  /FORCLOUD:AWS|OCI       fichier d''image prepare pour le nuage (pilotes, DHCP), a televerser soi-meme');
+  WriteLn('  /FORCLOUD:AWS|OCI|ALIBABA  fichier d''image prepare pour le nuage (pilotes, DHCP), a televerser soi-meme');
   WriteLn('  /SSHUSER:nom /SSHPORT:n  Serveur SSH (SSHSRV) sur le disque construit (actif par defaut pour AWS) ;');
   WriteLn('                           mot de passe : SET SSH_PASSWORD (ou /SSHPASSWORD:, visible) ; /NOSSH');
   WriteLn('  /TEST                    verifier seulement la connexion au nuage');
@@ -9847,8 +11190,10 @@ Begin
   WriteLn('  /SELFTEST                verifier les algorithmes');
   WriteLn('  /?                       cette aide');
   WriteLn;
-  WriteLn('Securite : HTTPS avec verification des certificats (Amazon, DigiCert ; SET MIGTOOLS_CA=fichier.pem');
-  WriteLn('pour une autorite de plus), signatures AWS SigV4 et OCI (RSA-SHA256) ; aucune cle secrete enregistree.');
+  WriteLn('Securite : HTTPS avec verification des certificats (Amazon, DigiCert, GlobalSign ; SET MIGTOOLS_CA=');
+  WriteLn('fichier.pem pour une autorite de plus), signatures AWS SigV4, OCI (RSA-SHA256), Alibaba Cloud');
+  WriteLn('ACS3-HMAC-SHA256 et OSS4-HMAC-SHA256 ; aucune cle secrete enregistree ni ecrite dans le journal.');
+  WriteLn('Mandataire : SET MIGTOOLS_PROXY=hote:port (ou HTTPS_PROXY), tunnel CONNECT.');
 End;
 
 Function SizeArg(S : String) : LongInt;
@@ -9895,7 +11240,8 @@ Begin
       OptCli := True;
       V := UpStr(V);
       If V = 'AWS' Then JDest := DsAws Else If V = 'OCI' Then JDest := DsOci
-      Else If V = 'VIRT' Then JDest := DsVirt Else If V = 'USB' Then JDest := DsUsb Else JDest := DsFile;
+      Else If V = 'VIRT' Then JDest := DsVirt Else If V = 'USB' Then JDest := DsUsb
+      Else If (V = 'ALIBABA') Or (V = 'ALIYUN') Or (V = 'ALI') Then JDest := DsAli Else JDest := DsFile;
     End
     Else If Copy(U, 1, 6) = '/DISK:' Then JUsb := SVal(V, -1)
     Else If Copy(U, 1, 8) = '/VMNAME:' Then VirtName := Copy(V, 1, 60)
@@ -9946,7 +11292,8 @@ Begin
     End
     Else If Copy(U, 1, 10) = '/FORCLOUD:' Then
     Begin
-      If UpStr(V) = 'AWS' Then JForCloud := 1 Else If UpStr(V) = 'OCI' Then JForCloud := 2 Else JForCloud := 0;
+      If UpStr(V) = 'AWS' Then JForCloud := 1 Else If UpStr(V) = 'OCI' Then JForCloud := 2
+      Else If (UpStr(V) = 'ALIBABA') Or (UpStr(V) = 'ALIYUN') Then JForCloud := 3 Else JForCloud := 0;
     End
     Else If U = '/NOSSH' Then
     Begin
@@ -9958,14 +11305,31 @@ Begin
     End
     Else If Copy(U, 1, 8) = '/REGION:' Then
     Begin
-      AwsRegion := LoStr(V); OciRegion := LoStr(V);
+      AwsRegion := LoStr(V); OciRegion := LoStr(V); AliRegion := LoStr(V);
     End
-    Else If Copy(U, 1, 5) = '/KEY:' Then AwsKey := V
+    Else If Copy(U, 1, 5) = '/KEY:' Then
+    Begin
+      AwsKey := V; AliKeyId := V;
+    End
     Else If Copy(U, 1, 9) = '/AWSKEYS:' Then AwsKeysFile := V
-    Else If Copy(U, 1, 8) = '/SECRET:' Then AwsSecret := V
+    Else If Copy(U, 1, 9) = '/ALIKEYS:' Then AliKeysFile := V
+    Else If Copy(U, 1, 6) = '/ARCH:' Then
+    Begin
+      If (UpStr(V) = 'I386') Or (UpStr(V) = 'X86') Then AliArch := 'i386' Else AliArch := 'x86_64';
+    End
+    Else If U = '/NOROLE' Then AliRole := False
+    Else If Copy(U, 1, 10) = '/INSTANCE:' Then AliInstType := V
+    Else If Copy(U, 1, 9) = '/VSWITCH:' Then AliVSwitch := V
+    Else If Copy(U, 1, 10) = '/SECGROUP:' Then AliSecGroup := V
+    Else If Copy(U, 1, 9) = '/DISKCAT:' Then AliDiskCat := LoStr(V)
+    Else If Copy(U, 1, 8) = '/SECRET:' Then
+    Begin
+      AwsSecret := V; AliSecret := V;
+    End
     Else If Copy(U, 1, 7) = '/TOKEN:' Then
     Begin
       AwsTok.Len := 0; BufAdd(AwsTok, V);
+      AliTok.Len := 0; BufAdd(AliTok, V);
     End
     Else If Copy(U, 1, 9) = '/VOLTYPE:' Then AwsVolType := LoStr(V)
     Else If Copy(U, 1, 9) = '/TENANCY:' Then OciTenancy := V
@@ -9974,7 +11338,10 @@ Begin
     Else If Copy(U, 1, 9) = '/KEYFILE:' Then OciKeyFile := V
     Else If Copy(U, 1, 13) = '/COMPARTMENT:' Then OciCompartment := V
     Else If Copy(U, 1, 11) = '/NAMESPACE:' Then OciNs := V
-    Else If Copy(U, 1, 8) = '/BUCKET:' Then OciBucket := V
+    Else If Copy(U, 1, 8) = '/BUCKET:' Then
+    Begin
+      OciBucket := V; AliBucket := V;
+    End
     Else If Copy(U, 1, 9) = '/OCIUSER:' Then
     Begin
       OciUserName := V; OciMode := 1;
@@ -9999,7 +11366,18 @@ Begin
       OptQuit := True;
       Exit;
     End;
+  { fichier .csv de l'AccessKey d'Alibaba Cloud (console RAM) : AccessKey ID et AccessKey Secret }
+  If (AliKeysFile <> '') And (JDest = DsAli) Then
+    If Not AliLoadCsv(AliKeysFile, AliKeyId, AliSecret, S) Then
+    Begin
+      WriteLn('MIGTOOLS : ', S);
+      OptQuit := True;
+      Exit;
+    End;
   { cles secretes par l'environnement (pas sur la ligne de commande) }
+  If AliSecret = '' Then AliSecret := PEnv('ALIBABA_CLOUD_ACCESS_KEY_SECRET');
+  If AliKeyId = '' Then AliKeyId := PEnv('ALIBABA_CLOUD_ACCESS_KEY_ID');
+  If AliTok.Len = 0 Then BufAdd(AliTok, PEnv('ALIBABA_CLOUD_SECURITY_TOKEN'));
   If AwsSecret = '' Then AwsSecret := PEnv('AWS_SECRET_ACCESS_KEY');
   If AwsKey = '' Then AwsKey := PEnv('AWS_ACCESS_KEY_ID');
   If AwsTok.Len = 0 Then BufAdd(AwsTok, PEnv('AWS_SESSION_TOKEN'));
@@ -10073,10 +11451,13 @@ Const
   cmQuit = 100; cmWizard = 110; cmStart = 111; cmCancel = 112; cmTest = 113; cmLog = 120; cmSelf = 121;
   cmLogLine = 130; cmLogAll = 131; cmLogSave = 132;   { journal : copier la ligne, tout, enregistrer }
   cmAwsJson = 133; cmOciPol = 134;                     { ecrire les fichiers de droits AWS et OCI }
-  cmHelp = 140; cmAbout = 141; cmIam = 142;
+  cmAliPol = 135;                                      { ecrire la strategie RAM d'Alibaba Cloud }
+  cmHelp = 140; cmAbout = 141; cmIam = 142; cmRam = 143;
   idBack = 200; idNext = 201; idClose = 202; idGo = 203; idTestBtn = 204; idStop = 205; idList = 206;
   idLog = 207; idOk = 208;
   idLogCopy = 210; idLogSave = 211; idLogMsg = 212;   { page 5 : boutons du journal }
+  idRamBtn = 213;              { page Alibaba Cloud : bouton Droits RAM }
+  idOk2 = 214;                 { page Alibaba Cloud : 2e ligne du resultat du test }
   idR0 = 220;                  { boutons radio }
   idE0 = 240;                  { zones de saisie }
   { couleurs (RVB) }
@@ -10227,6 +11608,7 @@ Begin
         Dests := 'Virtualisation : ' + JFile;
       End;
     DsAws : Dests := 'AWS, r'#130'gion ' + AwsRegion + ' (AMI ' + JName + ')';
+    DsAli : Dests := 'Alibaba Cloud, r'#130'gion ' + AliRegion + ', seau ' + AliBucket + ' (image ' + JName + ')';
     DsUsb :
       If UsbOk(JUsb) Then Dests := 'Cl'#130' USB : ' + UsbName(JUsb)
       Else Dests := 'Cl'#130' USB (aucune trouv'#130'e)';
@@ -10244,7 +11626,7 @@ Begin
   W := Rc[2]; PaintH := Rc[3];
   Bar(Hps, 0, 0, W, PaintH, ClrFace);
   Bar(Hps, 0, 0, W, 34, ClrNavy);
-  Txt(Hps, 12, 9, 'Outil de migration d''OS/2-0 : image de disque, AWS, Oracle Cloud', ClrWhite);
+  Txt(Hps, 12, 9, 'Outil de migration d''OS/2-0 : image, AWS, Oracle Cloud, Alibaba Cloud', ClrWhite);
   Groove(Hps, 8, 48, W - 8, 118, 'Syst'#138'me');
   Txt(Hps, 20, 62, SysInfo, 0);
   Txt(Hps, 20, 80, 'Contenu : ' + CtName[JContent] + ' ; disque cr'#130#130' : ' + SizeStr(JSizeMb), ClrDark);
@@ -10334,7 +11716,7 @@ Begin
   MenuItem(cmWizard, Not JRunning);
   MenuItem(cmStart, Not JRunning);
   MenuItem(cmCancel, JRunning);
-  MenuItem(cmTest, (Not JRunning) And ((JDest = DsAws) Or (JDest = DsOci)));
+  MenuItem(cmTest, (Not JRunning) And ((JDest = DsAws) Or (JDest = DsOci) Or (JDest = DsAli)));
 End;
 
 { --- controles des boites --- }
@@ -10611,6 +11993,84 @@ Begin
   BufFree(B); BufFree(J);
 End;
 
+{ strategie RAM d'Alibaba Cloud (JSON, Version "1") pour l'utilisateur de
+  l'AccessKey : OSS sur le seau seulement (InitiateMultipartUpload,
+  UploadPart et CompleteMultipartUpload relevent de oss:PutObject), ECS
+  (ImportImage, suivi, instance facultative), VPC (vSwitch) et RAM (role de
+  service de l'import ; inutile une fois le role cree) }
+Procedure AliPolicyJson(Var J : TBuf);
+Var Bk : String;
+Begin
+  Bk := AliBucket;
+  If Bk = '' Then Bk := '*';
+  BufAdd(J, '{'#13#10'  "Version": "1",'#13#10'  "Statement": ['#13#10);
+  BufAdd(J, '    {"Effect": "Allow", "Action": ["oss:GetBucketInfo", "oss:PutBucket"],'#13#10);
+  BufAdd(J, '     "Resource": ["acs:oss:*:*:' + Bk + '"]},'#13#10);
+  BufAdd(J, '    {"Effect": "Allow", "Action": ["oss:PutObject", "oss:GetObject",'#13#10);
+  BufAdd(J, '       "oss:AbortMultipartUpload", "oss:ListParts"],'#13#10);
+  BufAdd(J, '     "Resource": ["acs:oss:*:*:' + Bk + '/*"]},'#13#10);
+  BufAdd(J, '    {"Effect": "Allow", "Action": ["ecs:ImportImage", "ecs:DescribeImages",'#13#10);
+  BufAdd(J, '       "ecs:DescribeTasks", "ecs:DescribeRegions", "ecs:RunInstances",'#13#10);
+  BufAdd(J, '       "ecs:DescribeSecurityGroups", "vpc:DescribeVSwitches"],'#13#10);
+  BufAdd(J, '     "Resource": "*"},'#13#10);
+  BufAdd(J, '    {"Effect": "Allow", "Action": ["ram:GetRole", "ram:ListPoliciesForRole",'#13#10);
+  BufAdd(J, '       "ram:CreateRole", "ram:AttachPolicyToRole", "ram:PassRole"],'#13#10);
+  BufAdd(J, '     "Resource": "*"}'#13#10'  ]'#13#10'}'#13#10);
+End;
+
+{ droits RAM et role de service d'Alibaba Cloud (aussi ecrits dans
+  ALIBABA-RAM.JSON du dossier des reglages) }
+Procedure RamHelp;
+Var B, J : TBuf; K : LongInt; Bk : String;
+Begin
+  BufInit(J);
+  AliPolicyJson(J);
+  Dummy := Ord(WriteFileBuf(DataDir + '\ALIBABA-RAM.JSON', J.P, J.Len));
+  BufFree(J);
+  Bk := AliBucket;
+  If Bk = '' Then Bk := 'tous les seaux';
+  { boites de 50 colonnes au plus (ecran de 640 x 480) }
+  BufInit(B);
+  If AliMissing <> '' Then
+  Begin
+    BufAdd(B, 'Action refus'#130'e par RAM : ' + AliMissing + '.'#10#10);
+    If AliDenyMsg <> '' Then BufAdd(B, 'Message d''Alibaba Cloud : ' + Copy(AliDenyMsg, 1, 120) + #10#10);
+    BufAdd(B, 'L''AccessKey et la signature sont bonnes : seuls'#10'ces droits manquent '#133' l''utilisateur RAM.'#10#10);
+    BufAdd(B, 'Console RAM (compte principal) : Strat'#130'gies ->'#10'Cr'#130'er une strat'#130'gie -> JSON : coller'#10);
+    BufAdd(B, DataDir + '\ALIBABA-RAM.JSON, puis l''attacher'#10#133' l''utilisateur ; Tester la connexion de nouveau.'#10#10);
+    BufAdd(B, 'Afficher les droits n'#130'cessaires ?');
+    K := AskBuf(B, 'Droits Alibaba Cloud (RAM) insuffisants', MB_YESNO Or MB_ICONWARNING);
+    BufFree(B);
+    If K <> MBID_YES Then Exit;
+    BufInit(B);
+  End;
+  BufAdd(B, 'Strat'#130'gie RAM de l''utilisateur de l''AccessKey'#10'(JSON '#130'crit dans ' + DataDir +
+            '\ALIBABA-RAM.JSON) :'#10#10);
+  BufAdd(B, 'OSS, seau ' + Bk + ' :'#10'  oss:GetBucketInfo, oss:PutBucket,'#10'  oss:PutObject, oss:GetObject,'#10 +
+            '  oss:AbortMultipartUpload, oss:ListParts ;'#10);
+  BufAdd(B, 'ECS : ecs:ImportImage, ecs:DescribeImages,'#10'  ecs:DescribeTasks, ecs:DescribeRegions ;'#10);
+  BufAdd(B, 'instance : ecs:RunInstances,'#10'  ecs:DescribeSecurityGroups, vpc:DescribeVSwitches ;'#10);
+  BufAdd(B, 'r'#147'le de service : ram:GetRole, ram:PassRole,'#10'  ram:ListPoliciesForRole, ram:CreateRole,'#10 +
+            '  ram:AttachPolicyToRole.'#10#10);
+  BufAdd(B, 'Console RAM : Strat'#130'gies -> Cr'#130'er -> JSON :'#10'coller le fichier, nommer OS2-Zero-Migration ;'#10);
+  BufAdd(B, 'puis Utilisateurs -> l''utilisateur -> Ajouter des'#10'autorisations.'#10#10);
+  BufAdd(B, 'Afficher le r'#147'le de service d''ImportImage ?');
+  K := AskBuf(B, 'Droits Alibaba Cloud (RAM)', MB_YESNO Or MB_ICONINFO);
+  BufFree(B);
+  If K <> MBID_YES Then Exit;
+  BufInit(B);
+  BufAdd(B, 'ImportImage lit l''image dans OSS au nom d''ECS,'#10'par le r'#147'le ' + AliRoleDef + ' :'#10);
+  BufAdd(B, '- confiance : service ecs.aliyuncs.com'#10'  (sts:AssumeRole) ;'#10);
+  BufAdd(B, '- strat'#130'gie syst'#138'me ' + AliRolePol + '.'#10#10);
+  BufAdd(B, 'S''il manque, l''outil le cr'#130'e (RAM CreateRole puis'#10'AttachPolicyToRole) quand la case de l'''#130'tape 6'#10);
+  BufAdd(B, 'est coch'#130'e et que l''utilisateur en a le droit.'#10#10);
+  BufAdd(B, 'Sinon : console RAM -> R'#147'les -> Cr'#130'er un r'#147'le ->'#10'Service Alibaba Cloud -> ECS, nommer ' +
+            AliRoleDef + ','#10'puis lui attacher ' + AliRolePol + '.'#10#10);
+  BufAdd(B, 'Sans ce r'#147'le, ImportImage r'#130'pond'#10'NoSetRoletoECSServiceAccount.');
+  Dummy := AskBuf(B, 'R'#147'le de service d''ECS', MB_OK Or MB_ICONINFO);
+  BufFree(B);
+End;
+
 { lance un programme sans l'attendre (DosExecPgm asynchrone) }
 Function RunProg(Exe, Arg : String) : Boolean;
 Var Args : Array[0..599] Of Byte; Res : Array[0..1] Of LongInt; Fail : Array[0..259] Of Byte; K, P : LongInt;
@@ -10641,13 +12101,19 @@ Begin
   Begin
     FillChar(AwsTok.P^[0], AwsTok.Len, 0); AwsTok.Len := 0;
   End;
+  FillChar(AliSecret, SizeOf(AliSecret), 0); AliSecret := '';
+  If AliTok.Len > 0 Then
+  Begin
+    FillChar(AliTok.P^[0], AliTok.Len, 0); AliTok.Len := 0;
+  End;
   Dummy := WinPostMsg(MainCl, WM_TIMER, 1, 0);
   If JOk And (JDest = DsVirt) And VirtOpen And (Not YieldQuit) And (VirtVbox <> '') Then
     If Not RunProg('C:\VIRTUAL.EXE', '/ADD:' + VirtVbox) Then
       JobLog('Virtualisation (C:\VIRTUAL.EXE) n''a pas pu '#136'tre ouverte.');
   { fenetre fermee pendant la tache }
   If YieldQuit Then Dummy := WinPostMsg(MainCl, WM_QUIT, 0, 0)
-  Else If (JDest = DsAws) And AwsDenied Then IamHelp;
+  Else If (JDest = DsAws) And AwsDenied Then IamHelp
+  Else If (JDest = DsAli) And AliDenied Then RamHelp;
 End;
 
 Procedure StartJob;
@@ -10724,13 +12190,39 @@ End;
 { nom du fichier : extension du format choisi }
 Var
   FbMode : Boolean;                     { page Choisir un fichier (bouton ...) }
-  FbPurpose : LongInt;                  { 0 : fichier des cles AWS ; 1 : enregistrer le journal }
+  FbPurpose : LongInt;                  { 0 : cles AWS ; 1 : journal ; 2, 3, 4 : droits AWS, OCI, Alibaba ; 5 : AccessKey Alibaba }
   FbFromMain : Boolean;                 { boite ouverte (fenetre principale) pour enregistrer seulement }
   LogSaveDir : String;                  { dossier du dernier journal enregistre }
   CtxMenu, CtxLine : LongInt;           { menu contextuel du journal ; ligne visee (-1 : aucune) }
   CtxOpen : Boolean;                    { menu ouvert : la fenetre principale ne se redessine pas dessus }
 
 Procedure FbShow; Forward;
+
+{ texte du test sur deux lignes de 55 caracteres (coupe a un espace) }
+Procedure Split55(Const S : String; Var A, B : String);
+Var K : LongInt;
+Begin
+  A := S; B := '';
+  If Length(S) <= 55 Then Exit;
+  K := 55;
+  While (K > 20) And (S[K] <> ' ') Do Dec(K);
+  If S[K] <> ' ' Then K := 55;
+  A := Copy(S, 1, K);
+  B := Copy(S, K + 1, 55);
+End;
+
+{ page 6 d'Alibaba Cloud : les champs dans les variables (l'AccessKey
+  Secret seulement en memoire) }
+Procedure AliRead;
+Var S : String;
+Begin
+  AliRegion := LoStr(CtlText(idE0)); AliKeyId := CtlText(idE0 + 1); AliSecret := CtlText(idE0 + 2);
+  AliBucket := LoStr(CtlText(idE0 + 3)); AliInstType := CtlText(idE0 + 4); JName := CtlText(idE0 + 5);
+  AliKeysFile := CtlText(idE0 + 6);
+  If Checked(idR0 + 1) Then AliArch := 'i386' Else AliArch := 'x86_64';
+  AliRole := Checked(idR0 + 7);
+  S := '';
+End;
 
 { etape 4 : champs du compte selon la case Activer }
 Procedure RdpEnable(On_ : Boolean);
@@ -10740,7 +12232,7 @@ Begin
 End;
 
 Procedure WizShow;
-Var Y, Model : LongInt; S : String; Nd : LongInt;
+Var Y, Model : LongInt; S, Sec2 : String; Nd : LongInt;
 Begin
   DlgClear;
   WizLogSeen := 0;
@@ -10753,24 +12245,26 @@ Begin
     1 :
       Begin
         Lbl('O'#151' migrer OS/2-0 ?', WizX, 14, 420);
-        Dummy := Radio(idR0, DsName[DsFile], JDest = DsFile, True, WizX + 10, 40);
-        Dummy := Radio(idR0 + 1, DsName[DsAws], JDest = DsAws, False, WizX + 10, 64);
-        Dummy := Radio(idR0 + 2, DsName[DsOci], JDest = DsOci, False, WizX + 10, 88);
-        Dummy := Radio(idR0 + 3, DsName[DsVirt], JDest = DsVirt, False, WizX + 10, 112);
-        Dummy := Radio(idR0 + 4, DsName[DsUsb], JDest = DsUsb, False, WizX + 10, 136);
-        Lbl('Format du fichier d''image :', WizX, 166, 300);
-        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 186, 420, 90, idList);
+        Dummy := Radio(idR0, DsName[DsFile], JDest = DsFile, True, WizX + 10, 38);
+        Dummy := Radio(idR0 + 1, DsName[DsAws], JDest = DsAws, False, WizX + 10, 60);
+        Dummy := Radio(idR0 + 2, DsName[DsOci], JDest = DsOci, False, WizX + 10, 82);
+        Dummy := Radio(idR0 + 5, DsName[DsAli], JDest = DsAli, False, WizX + 10, 104);
+        Dummy := Radio(idR0 + 3, DsName[DsVirt], JDest = DsVirt, False, WizX + 10, 126);
+        Dummy := Radio(idR0 + 4, DsName[DsUsb], JDest = DsUsb, False, WizX + 10, 148);
+        Lbl('Format du fichier d''image :', WizX, 172, 300);
+        Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 192, 420, 76, idList);
         FillFormats;
-        Lbl('Fichier :', WizX, 286, 80);
+        Lbl('Fichier :', WizX, 276, 80);
         FixExt;
-        Dummy := Entry(idE0, JFile, WizX + 80, 286, 360, 0);
-        Lbl('AWS : instantan'#130' EBS, puis image AMI.', WizX, 314, 440);
-        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 332, 440);
-        Lbl('Virtualisation : RAW, VHD ou VDI, machine ajout'#130'e.', WizX, 350, 440);
-        Lbl('Cl'#130' USB : OS/2-0 '#130'crit sur la cl'#130', qui d'#130'marre.', WizX, 368, 440);
-        { cle USB : ni format ni fichier }
-        EnableId(idList, JDest <> DsUsb);
-        EnableId(idE0, JDest <> DsUsb);
+        Dummy := Entry(idE0, JFile, WizX + 80, 276, 360, 0);
+        Lbl('AWS : instantan'#130' EBS, puis image AMI.', WizX, 302, 440);
+        Lbl('OCI : image QCOW2 en mode '#130'mul'#130'.', WizX, 319, 440);
+        Lbl('Alibaba Cloud : QCOW2 dans OSS, puis ImportImage (ECS).', WizX, 336, 440);
+        Lbl('Virtualisation : RAW, VHD ou VDI, machine ajout'#130'e.', WizX, 353, 440);
+        Lbl('Cl'#130' USB : OS/2-0 '#130'crit sur la cl'#130', qui d'#130'marre.', WizX, 370, 440);
+        { cle USB et Alibaba Cloud (QCOW2 envoye a la volee) : ni format ni fichier }
+        EnableId(idList, (JDest <> DsUsb) And (JDest <> DsAli));
+        EnableId(idE0, (JDest <> DsUsb) And (JDest <> DsAli));
       End;
     2 :
       Begin
@@ -10791,6 +12285,8 @@ Begin
         Lbl('disque reste libre. AWS : arrondi au Go.', WizX, 226, 440);
         Lbl('OCI : volume d''amor'#135'age d''au moins 50 Go.', WizX, 246, 440);
         Lbl('Fichier RAW ou VHD fixe : 2 047 Mo au plus.', WizX, 266, 440);
+        Lbl('Alibaba Cloud : arrondi au Go ; disque syst'#138'me', WizX, 286, 440);
+        Lbl('ECS de 20 Go au moins (l''instance l''agrandit).', WizX, 304, 440);
         Model := 0; Model := Model;
       End;
     3 :
@@ -10859,6 +12355,11 @@ Begin
           Begin
             Lbl('OCI : mode '#130'mul'#130' (carte e1000) ; ouvrez le port dans la', WizX, Y, 440);
             Lbl('liste de s'#130'curit'#130' du VCN, pour votre adresse seulement.', WizX, Y + 18, 440);
+          End
+          Else If JDest = DsAli Then
+          Begin
+            Lbl('Alibaba Cloud : les cartes r'#130'seau d''ECS sont virtio, sans', WizX, Y, 440);
+            Lbl('pilote dans OS/2-0 : pas de RDP sur ECS (console VNC).', WizX, Y + 18, 440);
           End;
         End;
         If (JContent <> CtSystem) Or Not PExists(SrcRoot + 'RDPSRV.EXE') Then
@@ -10913,6 +12414,11 @@ Begin
             Lbl('AWS : ouvrez le port 22 dans le groupe de s'#130'curit'#130',', WizX, Y, 440);
             Lbl('pour votre adresse IP seulement ; ssh nom@IP publique.', WizX, Y + 18, 440);
             Lbl('Empreinte de la cl'#130' : journal C:\SSHSRV\SSHSRV.LOG.', WizX, Y + 36, 440);
+          End
+          Else If JDest = DsAli Then
+          Begin
+            Lbl('Alibaba Cloud : les cartes r'#130'seau d''ECS sont virtio, sans', WizX, Y, 440);
+            Lbl('pilote dans OS/2-0 : pas de SSH sur ECS (console VNC).', WizX, Y + 18, 440);
           End;
         End;
         If (JContent <> CtSystem) Or Not PExists(SrcRoot + 'SSHSRV.EXE') Then
@@ -10964,6 +12470,42 @@ Begin
         Lbl('Fichier .VBOX (format de VirtualBox) '#130'crit', WizX, 180, 440);
         Lbl(#133' c'#147't'#130' du disque ; type OS/2 Warp 3 ;', WizX, 198, 440);
         Lbl('amor'#135'age par le disque dur.', WizX, 216, 440);
+      End
+      Else If JDest = DsAli Then
+      Begin
+        Lbl('AccessKey RAM d''Alibaba Cloud (OSS et ECS) :', WizX, 8, 440);
+        Y := 32;
+        Lbl('R'#130'gion :', WizX, Y, 150); Dummy := Entry(idE0, AliRegion, WizX + 150, Y, 120, 0);
+        Lbl('(ex. eu-central-1)', WizX + 280, Y, 160); Y := Y + 26;
+        { fichier .csv de l'AccessKey (console RAM) : bouton ... pour le choisir }
+        Lbl('Fichier .csv :', WizX, Y, 150);
+        Dummy := Entry(idE0 + 6, AliKeysFile, WizX + 150, Y, 252, 0);
+        Dummy := Btn(idKeyBrowse, '...', WizX + 408, Y - 3, 32, False); Y := Y + 26;
+        Lbl('AccessKey ID :', WizX, Y, 150); Dummy := Entry(idE0 + 1, AliKeyId, WizX + 150, Y, 290, 0); Y := Y + 26;
+        Lbl('AccessKey Secret :', WizX, Y, 150);
+        Dummy := Entry(idE0 + 2, AliSecret, WizX + 150, Y, 290, ES_UNREADABLE); Y := Y + 26;
+        Lbl('Seau OSS :', WizX, Y, 150); Dummy := Entry(idE0 + 3, AliBucket, WizX + 150, Y, 290, 0); Y := Y + 26;
+        Lbl('Nom de l''image :', WizX, Y, 150);
+        If JName = '' Then JName := DefaultName;
+        Dummy := Entry(idE0 + 5, JName, WizX + 150, Y, 290, 0); Y := Y + 26;
+        Lbl('Type d''instance :', WizX, Y, 150); Dummy := Entry(idE0 + 4, AliInstType, WizX + 150, Y, 290, 0);
+        Y := Y + 26;
+        Lbl('Architecture :', WizX, Y, 150);
+        Dummy := Radio(idR0, 'x86_64', AliArch <> 'i386', True, WizX + 150, Y);
+        Dummy := Radio(idR0 + 1, 'i386', AliArch = 'i386', False, WizX + 260, Y); Y := Y + 26;
+        Dummy := Ctl(WC_BUTTON, 'Cr'#130'er ' + AliRoleDef + ' s''il manque', BS_AUTOCHECKBOX Or WS_TABSTOP Or WS_GROUP,
+                     WizX, Y, 440, 20, idR0 + 7);
+        GrayBg(WinWindowFromID(DlgCl, idR0 + 7));
+        If AliRole Then Dummy := WinSendMsg(WinWindowFromID(DlgCl, idR0 + 7), BM_SETCHECK, 1, 0);
+        Y := Y + 30;
+        Dummy := Btn(idTestBtn, 'Tester la connexion', WizX, Y, 180, False);
+        Dummy := Btn(idRamBtn, 'Droits RAM...', WizX + 190, Y, 130, False);
+        Split55(TestMsg, S, Sec2);
+        Dummy := LblId(idOk, S, WizX, Y + 30, 440);
+        Dummy := LblId(idOk2, Sec2, WizX, Y + 48, 440);
+        Lbl('Type d''instance facultatif (ex. ecs.t6-c1m1.large) :', WizX, Y + 72, 440);
+        Lbl('vide, l''image est seulement import'#130'e. Le secret n''est', WizX, Y + 90, 440);
+        Lbl('ni enregistr'#130' ni '#130'crit dans le journal (ACS3, OSS4).', WizX, Y + 108, 440);
       End
       Else If JDest = DsAws Then
       Begin
@@ -11052,6 +12594,7 @@ Begin
       Begin
         If Checked(idR0 + 1) Then JDest := DsAws Else If Checked(idR0 + 2) Then JDest := DsOci
         Else If Checked(idR0 + 3) Then JDest := DsVirt Else If Checked(idR0 + 4) Then JDest := DsUsb
+        Else If Checked(idR0 + 5) Then JDest := DsAli
         Else JDest := DsFile;
         K := WinSendMsg(WinWindowFromID(DlgCl, idList), LM_QUERYSELECTION, -1, 0);
         If (K >= 0) And (K < NFormats) Then JFormat := K;
@@ -11264,6 +12807,35 @@ Begin
         VirtMem := V;
         VirtOpen := Checked(idR0 + 4);
       End
+      Else If JDest = DsAli Then
+      Begin
+        AliRead;
+        { cles vides et fichier .csv indique : les lire }
+        If (AliKeysFile <> '') And ((AliKeyId = '') Or (AliSecret = '')) Then
+          If Not AliLoadCsv(AliKeysFile, AliKeyId, AliSecret, S) Then
+          Begin
+            Dummy := Ask(S, 'Fichier AccessKey d''Alibaba Cloud', MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
+        If Not WizQuiet Then
+        Begin
+          If Not AliRegionOk(AliRegion) Then
+          Begin
+            Dummy := Ask('R'#130'gion invalide : minuscules, chiffres et tirets (us-east-1, eu-central-1, ap-southeast-1, ' +
+                         'cn-hongkong...).', 'Alibaba Cloud', MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
+          If (AliKeyId <> '') And Not AliKeyLike(AliKeyId) And (Copy(AliKeyId, 1, 4) <> 'STS.') Then
+            If Ask('L''AccessKey ID ne ressemble pas '#133' ceux d''Alibaba Cloud (LTAI..., ou STS.... avec un jeton). ' +
+                   'Continuer quand m'#136'me ?', 'Alibaba Cloud', MB_YESNO Or MB_ICONQUESTION) <> MBID_YES Then Exit;
+          If (AliBucket <> '') And Not AliBucketOk(AliBucket) Then
+          Begin
+            Dummy := Ask('Nom de seau OSS invalide : 3 '#133' 63 caract'#138'res, minuscules, chiffres et tirets, sans tiret ' +
+                         'au d'#130'but ni '#133' la fin.', 'Alibaba Cloud', MB_OK Or MB_ICONERROR);
+            Exit;
+          End;
+        End;
+      End
       Else If JDest = DsAws Then
       Begin
         AwsRegion := LoStr(CtlText(idE0)); AwsKey := CtlText(idE0 + 1); AwsSecret := CtlText(idE0 + 2);
@@ -11408,8 +12980,9 @@ Begin
         E := UpStr(Copy(F.Name, Length(F.Name) - 3, 4));
         If (Pass = 0) And ((F.Attr And $10) <> 0) Then FbAdd('[' + F.Name + ']')
         Else If (Pass = 1) And ((F.Attr And $10) = 0) And
-                (All Or ((FbPurpose = 0) And (E = '.CSV')) Or ((FbPurpose = 1) And ((E = '.TXT') Or (E = '.LOG'))) Or
-                 ((FbPurpose >= 2) And ((E = 'JSON') Or (E = '.TXT')))) Then
+                (All Or (((FbPurpose = 0) Or (FbPurpose = 5)) And (E = '.CSV')) Or
+                 ((FbPurpose = 1) And ((E = '.TXT') Or (E = '.LOG'))) Or
+                 ((FbPurpose >= 2) And (FbPurpose <= 4) And ((E = 'JSON') Or (E = '.TXT')))) Then
           FbAdd(F.Name);
       End;
       Ok := PFindNext(F);
@@ -11428,11 +13001,12 @@ End;
 { controles du mode "Choisir un fichier" (appele par WizShow) }
 Procedure FbShow;
 Begin
-  If FbPurpose >= 1 Then
+  If (FbPurpose >= 1) And (FbPurpose <= 4) Then
   Begin
     Case FbPurpose Of
       1 : Lbl('Enregistrer le journal (texte) sous :', WizX, 10, 440);
       2 : Lbl(#144'crire le fichier de droits JSON d''AWS (IAM) sous :', WizX, 10, 440);
+      4 : Lbl(#144'crire la strat'#130'gie RAM d''Alibaba Cloud (JSON) sous :', WizX, 10, 440);
     Else
       Lbl(#144'crire la strat'#130'gie d''Oracle Cloud (OCI) sous :', WizX, 10, 440);
     End;
@@ -11442,6 +13016,7 @@ Begin
     Case FbPurpose Of
       1 : Dummy := Entry(idFbName, 'MIGTOOLS-JOURNAL.TXT', WizX + 130, 280, 310, 0);
       2 : Dummy := Entry(idFbName, 'OS2MIGRATION-AWS-IAM.JSON', WizX + 130, 280, 310, 0);
+      4 : Dummy := Entry(idFbName, 'OS2MIGRATION-ALIBABA-RAM.JSON', WizX + 130, 280, 310, 0);
     Else
       Dummy := Entry(idFbName, 'OS2MIGRATION-OCI-POLICY.JSON', WizX + 130, 280, 310, 0);
     End;
@@ -11460,7 +13035,8 @@ Begin
     Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idFbName));
     Exit;
   End;
-  Lbl('Choisir le fichier des cl'#130's d''acc'#138's AWS (.csv) :', WizX, 10, 440);
+  If FbPurpose = 5 Then Lbl('Choisir le fichier AccessKey (.csv de la console RAM) :', WizX, 10, 440)
+  Else Lbl('Choisir le fichier des cl'#130's d''acc'#138's AWS (.csv) :', WizX, 10, 440);
   Dummy := LblId(idFbDir, 'Dossier : ', WizX, 34, 440);
   Dummy := Ctl(WC_LISTBOX, '', WS_TABSTOP, WizX, 58, 440, 210, idFbList);
   Lbl('Nom du fichier :', WizX, 280, 130);
@@ -11509,6 +13085,35 @@ Begin
   WizShow;
 End;
 
+{ fichier .csv de l'AccessKey d'Alibaba Cloud (page Alibaba) : rend le
+  texte de l'erreur, ou '' }
+Function AliKeysFromFile : String;
+Var K, Sc, E : String;
+Begin
+  AliKeysFromFile := '';
+  If AliLoadCsv(AliKeysFile, K, Sc, E) Then
+  Begin
+    AliKeyId := K; AliSecret := Sc;
+    TestMsg := 'AccessKey lue : ' + AliMask(K) + ' (secret masqu'#130').';
+  End
+  Else AliKeysFromFile := E;
+  K := ''; Sc := ''; E := '';
+End;
+
+{ bouton ... de la page Alibaba : garder ses valeurs, puis le mode fichier }
+Procedure AliFbStart;
+Var S : String;
+Begin
+  AliRead;
+  FbPurpose := 5;
+  FbDir := 'C:\';
+  S := AliKeysFile;
+  While (S <> '') And (S[Length(S)] <> '\') Do Delete(S, Length(S), 1);
+  If (Length(S) >= 3) And (S[2] = ':') Then FbDir := S;
+  FbMode := True;
+  WizShow;
+End;
+
 { fin du mode fichier : Ok vrai = Ouvrir }
 Procedure LogTell(Msg : String); Forward;
 
@@ -11517,10 +13122,10 @@ Procedure PolicyDone(Purpose : LongInt; Const Name : String); Forward;
 Procedure FbEnd(Ok : Boolean);
 Var E : String; Fm, Wrote : Boolean; Pol : TBuf; Pu : LongInt;
 Begin
-  If FbPurpose >= 1 Then
+  If (FbPurpose >= 1) And (FbPurpose <= 4) Then
   Begin
     { enregistrer : le journal (1), les droits JSON d'AWS (2), la strategie
-      d'Oracle Cloud (3) }
+      d'Oracle Cloud (3), la strategie RAM d'Alibaba Cloud (4) }
     If Ok Then
     Begin
       If PExists(FbRes) Then
@@ -11528,6 +13133,7 @@ Begin
                MB_YESNO Or MB_ICONQUESTION) <> MBID_YES Then Exit;
       BufInit(Pol);
       If FbPurpose = 2 Then AwsPolicyJson(Pol)
+      Else If FbPurpose = 4 Then AliPolicyJson(Pol)
       Else If FbPurpose = 3 Then OciPolicy(Pol, UpStr(Copy(FbRes, Length(FbRes) - 3, 4)) <> '.TXT');
       If FbPurpose = 1 Then Wrote := WriteFileBuf(FbRes, LogAll.P, LogAll.Len)
       Else Wrote := WriteFileBuf(FbRes, Pol.P, Pol.Len);
@@ -11555,8 +13161,14 @@ Begin
     Exit;
   End;
   FbMode := False;
+  Pu := FbPurpose; FbPurpose := 0;
   E := '';
-  If Ok Then
+  If Ok And (Pu = 5) Then
+  Begin
+    AliKeysFile := FbRes;
+    E := AliKeysFromFile;
+  End
+  Else If Ok Then
   Begin
     AwsKeysFile := FbRes;
     E := AwsKeysFromFile;
@@ -11565,7 +13177,8 @@ Begin
   { le focus sur un controle de la page (la liste detruite le laissait a
     l'assistant lui-meme, que PM redessinait alors sans fin) }
   Dummy := WinSetFocus(HWND_DESKTOP, WinWindowFromID(DlgCl, idE0 + 6));
-  If E <> '' Then Dummy := Ask(E, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
+  If (E <> '') And (Pu = 5) Then Dummy := Ask(E, 'Fichier AccessKey d''Alibaba Cloud', MB_OK Or MB_ICONERROR)
+  Else If E <> '' Then Dummy := Ask(E, 'Fichier des cl'#130's AWS', MB_OK Or MB_ICONERROR);
 End;
 
 Procedure FbAccept;
@@ -11695,6 +13308,7 @@ Begin
     Case Purpose Of
       1 : DlgOpen(10, 'Enregistrer le journal', WizW, WizH);
       2 : DlgOpen(10, 'Droits JSON d''AWS', WizW, WizH);
+      4 : DlgOpen(10, 'Strat'#130'gie RAM d''Alibaba Cloud', WizW, WizH);
     Else
       DlgOpen(10, 'Strat'#130'gie d''Oracle Cloud', WizW, WizH);
     End;
@@ -11728,6 +13342,22 @@ Begin
     BufAdd(B, '--policy-name OS2-0-Migration --policy-document file://' + Copy(Name, Length(FileDir(Name)) + 1, 80) + #10#10);
     BufAdd(B, 'Puis : Migration -> Assistant, '#130'tape 6, Tester la connexion.');
     Dummy := AskBuf(B, 'Droits AWS (IAM)', MB_OK Or MB_ICONINFO);
+  End
+  Else If Purpose = 4 Then
+  Begin
+    LogTell('Strat'#130'gie RAM d''Alibaba Cloud '#130'crite : ' + Name);
+    BufAdd(B, 'Strat'#130'gie RAM d''Alibaba Cloud '#130'crite :'#10'  ' + Name + #10#10);
+    BufAdd(B, 'Console RAM (compte principal) : Strat'#130'gies -> Cr'#130'er une strat'#130'gie -> JSON : coller le ');
+    BufAdd(B, 'contenu du fichier, nommer (OS2-Zero-Migration) ; puis Identit'#130's -> Utilisateurs -> l''utilisateur de ');
+    BufAdd(B, 'l''AccessKey -> Ajouter des autorisations -> cette strat'#130'gie.'#10#10);
+    BufAdd(B, 'Ou, avec la CLI d''Alibaba Cloud :'#10'  aliyun ram CreatePolicy --PolicyName OS2-Zero-Migration ');
+    BufAdd(B, '--PolicyDocument "$(cat ' + Copy(Name, Length(FileDir(Name)) + 1, 80) + ')"'#10);
+    BufAdd(B, '  aliyun ram AttachPolicyToUser --PolicyType Custom --PolicyName OS2-Zero-Migration ');
+    BufAdd(B, '--UserName <utilisateur>'#10#10);
+    If AliBucket = '' Then BufAdd(B, 'Aucun seau indiqu'#130' (Assistant, '#130'tape 6) : tous les seaux sont permis.'#10);
+    BufAdd(B, 'La 4e instruction (RAM) sert '#133' cr'#130'er le r'#147'le ' + AliRoleDef + ' ; '#133' retirer une fois le ');
+    BufAdd(B, 'r'#147'le cr'#130#130'. Puis : Migration -> Assistant, '#130'tape 6, Tester la connexion.');
+    Dummy := AskBuf(B, 'Strat'#130'gie RAM d''Alibaba Cloud', MB_OK Or MB_ICONINFO);
   End
   Else
   Begin
@@ -11809,6 +13439,7 @@ Begin
 End;
 
 Function DlgProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
+Var S, S2 : String;
 Begin
   DlgProc := 0;
   Case Msg Of
@@ -11832,9 +13463,9 @@ Begin
       End
       Else If ((Mp1 And $FFFF) = idR0 + 5) And (WizPage = 4) Then RdpEnable(Checked(idR0 + 5))
       Else If ((Mp1 And $FFFF) = idR0 + 6) And (WizPage = 5) Then RdpEnable(Checked(idR0 + 6))
-      Else If ((Mp1 And $FFFF) = idR0 + 4) And (WizPage = 1) Then
+      Else If (((Mp1 And $FFFF) = idR0 + 4) Or ((Mp1 And $FFFF) = idR0 + 5)) And (WizPage = 1) Then
       Begin
-        { cle USB : ni format ni fichier }
+        { cle USB, Alibaba Cloud (QCOW2 envoye a la volee) : ni format ni fichier }
         EnableId(idList, False);
         EnableId(idE0, False);
       End
@@ -11883,11 +13514,23 @@ Begin
             TestMsg := 'Connexion en cours...';
             SetCtl(idOk, TestMsg);
             TestMsg := Copy(TestCloud, 1, 120);
-            SetCtl(idOk, TestMsg);
+            If JDest = DsAli Then
+            Begin
+              Split55(TestMsg, S, S2);
+              SetCtl(idOk, S); SetCtl(idOk2, S2);
+            End
+            Else SetCtl(idOk, TestMsg);
             { droits manquants : boite qui les nomme et dit comment corriger }
             If (JDest = DsAws) And (AwsMissing <> '') Then IamHelp;
+            If (JDest = DsAli) And (AliMissing <> '') Then RamHelp;
           End;
-        idKeyBrowse : FbStart;
+        idKeyBrowse : If JDest = DsAli Then AliFbStart Else FbStart;
+        idRamBtn :
+          Begin
+            AliRead;
+            AliMissing := '';
+            RamHelp;
+          End;
         idLogCopy, idLogSave, cmLogLine, cmLogAll, cmLogSave : Dummy := Ord(LogCommand(Mp1 And $FFFF));
         idFbOk : FbAccept;
         idFbCancel : FbEnd(False);
@@ -11934,14 +13577,18 @@ Begin
   BufInit(B);
   BufAdd(B, 'L''Outil de migration copie OS/2-0 dans une image de disque, dans Virtualisation ou dans le nuage.'#10#10);
   BufAdd(B, 'Migration -> Assistant de migration :'#10);
-  BufAdd(B, '1. destination (fichier .IMG, .VHD, .VDI, .VMDK, .QCOW2 ; Virtualisation ; AWS ; Oracle OCI) ;'#10);
+  BufAdd(B, '1. destination (fichier .IMG, .VHD, .VDI, .VMDK, .QCOW2 ; Virtualisation ; AWS ; Oracle OCI ; ' +
+            'Alibaba Cloud) ;'#10);
   BufAdd(B, '2. taille du disque '#133' cr'#130'er (512M, 2G...) ;'#10);
   BufAdd(B, '3. contenu : tout le disque, le syst'#138'me de base, ou le Serveur Web ;'#10);
   BufAdd(B, '4. identifiants du nuage (bouton Tester la connexion) ou machine de Virtualisation ;'#10);
   BufAdd(B, '5. fabrication et t'#130'l'#130'versement (progression et journal).'#10#10);
-  BufAdd(B, 'HTTPS v'#130'rifi'#130' (certificats Amazon et DigiCert ; X25519 ou P-256), signatures AWS SigV4 ');
-  BufAdd(B, 'et OCI RSA-SHA256. Les cl'#130's secr'#138'tes ne sont jamais enregistr'#130'es.'#10);
-  BufAdd(B, 'AWS : droits IAM n'#130'cessaires : Aide -> Droits AWS (IAM). Param'#138'tres : MIGTOOLS /?');
+  BufAdd(B, 'HTTPS v'#130'rifi'#130' (certificats Amazon, DigiCert et GlobalSign ; X25519 ou P-256), signatures AWS ');
+  BufAdd(B, 'SigV4, OCI RSA-SHA256, Alibaba ACS3-HMAC-SHA256 et OSS4-HMAC-SHA256. Les cl'#130's secr'#138'tes ne sont ');
+  BufAdd(B, 'jamais enregistr'#130'es.'#10);
+  BufAdd(B, 'Alibaba Cloud : image QCOW2 envoy'#130'e en parties dans OSS (MD5 et CRC-64 v'#130'rifi'#130's), puis ');
+  BufAdd(B, 'ImportImage d''ECS (r'#147'le ' + AliRoleDef + ') ; ECS n''a que des cartes virtio : console VNC.'#10);
+  BufAdd(B, 'Droits : Aide -> Droits AWS (IAM), Droits Alibaba Cloud (RAM). Param'#138'tres : MIGTOOLS /?');
   Dummy := AskBuf(B, 'Aide', MB_OK Or MB_ICONINFO);
   BufFree(B);
 End;
@@ -12024,21 +13671,29 @@ Begin
           cmLogLine, cmLogAll, cmLogSave : Dummy := Ord(LogCommand(Mp1 And $FFFF));
           cmAwsJson : SaveStart(2, True);
           cmOciPol : SaveStart(3, True);
+          cmAliPol : SaveStart(4, True);
           cmSelf :
             Begin
               LogConsole := False;
               If SelfTest Then
-                Dummy := Ask('SHA-256, SHA-384/512, MD5, HMAC, AES-128-GCM, X25519 et AWS SigV4 : tous les ' +
-                             'vecteurs de r'#130'f'#130'rence sont v'#130'rifi'#130's.', 'V'#130'rification', MB_OK Or MB_ICONINFO)
+                Dummy := Ask('SHA-256, SHA-384/512, MD5, HMAC, AES-128-GCM, X25519, P-256, AWS SigV4, Alibaba ' +
+                             'ACS3 et OSS4, CRC-64 d''OSS : tous les vecteurs de r'#130'f'#130'rence sont v'#130'rifi'#130's.',
+                             'V'#130'rification', MB_OK Or MB_ICONINFO)
               Else Dummy := Ask('Un algorithme ne donne pas le r'#130'sultat attendu : ne migrez pas vers le nuage.',
                                 'V'#130'rification', MB_OK Or MB_ICONERROR);
             End;
           cmHelp : Help;
           cmIam : IamHelp;
+          cmRam :
+            Begin
+              AliMissing := '';
+              RamHelp;
+            End;
           cmAbout :
             Dummy := Ask('Outil de migration d''OS/2-0, version ' + AppVer + '.'#10 +
               'Images RAW, VHD, VDI, VMDK, QCOW2 ; AWS (EBS direct, AMI) ; Oracle OCI (Object Storage, ' +
-              'image personnalis'#130'e). '#144'crit en Pascal (OS2PC).', 'A propos', MB_OK Or MB_ICONINFO);
+              'image personnalis'#130'e) ; Alibaba Cloud (OSS, ImportImage d''ECS). '#144'crit en Pascal (OS2PC).',
+              'A propos', MB_OK Or MB_ICONINFO);
         End;
         MenuState;
         Dummy := WinInvalidateRect(H, 0, 0);
@@ -12078,6 +13733,7 @@ Begin
   MAdd(0, '');
   MAdd(cmAwsJson, #144'crire le fichier de droits JSON d''~AWS...');
   MAdd(cmOciPol, #144'crire la strat'#130'gie d''~Oracle Cloud (OCI)...');
+  MAdd(cmAliPol, #144'crire la strat'#130'gie RAM d''A~libaba Cloud...');
   MAdd(0, '');
   MAdd(cmQuit, '~Quitter'#9'F3');
   MSubEnd;
@@ -12095,6 +13751,7 @@ Begin
   MAdd(cmHelp, '~Utilisation'#9'F1');
   MAdd(0, '');
   MAdd(cmIam, '~Droits AWS (IAM)...');
+  MAdd(cmRam, 'Droits A~libaba Cloud (RAM)...');
   MAdd(0, '');
   MAdd(cmAbout, '~A propos de l''Outil de migration');
   MSubEnd;
