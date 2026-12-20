@@ -19419,11 +19419,23 @@ Begin
 End;
 
 { texte tel quel (etiquettes deja traduites) }
+{ largeur (pels) du texte S : 8 par octet, ou celle que PMWIN calcule
+  pour une page a ecriture complexe (les glyphes de l'Inde font jusqu'a
+  16 points : un rectangle de 8 points par octet coupait la derniere
+  lettre, "Khel" devenait "Khe") }
+Function TxtPel(Var S : String) : LongInt;
+Var W : LongInt;
+Begin
+  W := WinCxWidth(0, LongInt(@S));
+  If W < Length(S) * 8 Then W := Length(S) * 8;
+  TxtPel := W;
+End;
+
 Procedure GTextRaw(Hps, X, Y : LongInt; S : String; Fg, Bg : LongInt);
 Var Rc : Array[0..3] Of LongInt; B : Array[0..259] Of Byte;
 Begin
   PutZ(LongInt(@B), S);
-  Rc[0] := X; Rc[1] := Y; Rc[2] := X + Length(S) * 8; Rc[3] := Y + 16;
+  Rc[0] := X; Rc[1] := Y; Rc[2] := X + TxtPel(S); Rc[3] := Y + 16;
   Dummy := WinDrawText(Hps, Length(S), LongInt(@B), LongInt(@Rc), Fg, Bg, 0);
 End;
 
@@ -19433,7 +19445,7 @@ Var Rc : Array[0..3] Of LongInt; B : Array[0..259] Of Byte;
 Begin
   S := Tr(S);
   PutZ(LongInt(@B), S);
-  Rc[0] := X; Rc[1] := Y; Rc[2] := X + Length(S) * 8; Rc[3] := Y + 16;
+  Rc[0] := X; Rc[1] := Y; Rc[2] := X + TxtPel(S); Rc[3] := Y + 16;
   Dummy := WinDrawText(Hps, Length(S), LongInt(@B), LongInt(@Rc), Fg, Bg, 0);
 End;
 

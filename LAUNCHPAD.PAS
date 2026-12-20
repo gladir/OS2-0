@@ -179,6 +179,9 @@ Function WinIsWindow(Hab, H : LongInt) : LongInt; External 'PMWIN';
 Function WinQueryPointerPos(HD, P : LongInt) : LongInt; External 'PMWIN';
 Function WinWindowFromPoint(HPar, PPtl, Children : LongInt) : LongInt; External 'PMWIN';
 Function WinAlarm(HD, T : LongInt) : LongInt; External 'PMWIN';
+{ largeur (pels) d'un texte d'une page a ecriture complexe (thai,
+  vietnamien, Inde ; -1 : page simple, 8 points par octet) }
+Function WinCxWidth(Cp, PS : LongInt) : LongInt; External 'PMWIN' Name 'WINCXWIDTH';
 
 { --- PMGPI.DLL --- }
 Function GpiSetColor(Hps, C : LongInt) : LongInt; External 'PMGPI';
@@ -2436,12 +2439,16 @@ Begin
 End;
 
 Procedure GText(Hps, X, Y : LongInt; S : String; Fg, Bg : LongInt);
-Var Rc : Array[0..3] Of LongInt; B : Array[0..63] Of Byte;
+Var Rc : Array[0..3] Of LongInt; B : Array[0..63] Of Byte; W : LongInt;
 Begin
   S := Tr(S);
   If Length(S) > 60 Then S := Copy(S, 1, 60);
   PutZ(LongInt(@B), S);
-  Rc[0] := X; Rc[1] := Y; Rc[2] := X + Length(S) * 8; Rc[3] := Y + 16;
+  { les glyphes de l'Inde font jusqu'a 16 points : le rectangle prend la
+    largeur calculee par PMWIN quand elle depasse 8 points par octet }
+  W := WinCxWidth(0, LongInt(@S));
+  If W < Length(S) * 8 Then W := Length(S) * 8;
+  Rc[0] := X; Rc[1] := Y; Rc[2] := X + W; Rc[3] := Y + 16;
   Dummy := WinDrawText(Hps, Length(S), LongInt(@B), LongInt(@Rc), Fg, Bg, 0);
 End;
 
