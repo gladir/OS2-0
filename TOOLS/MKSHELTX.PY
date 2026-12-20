@@ -28,6 +28,11 @@
 # L'outil signale les textes des appels d'affichage de PMSHELL.PAS
 # (NewItem, MenuAdd, NbText, ShowMsg...) qui n'ont pas de traduction (ils
 # restent en francais) et refuse une chaine de plus de 255 octets.
+#
+# Les trente-deux autres langues (bengali a vietnamien, numeros 15 a 46)
+# ont leurs textes dans TOOLS/TRAD/*.TXT, ecrits dans PMSHELL.PAS et
+# LAUNCHPAD.PAS par TOOLS/MKLANGS.PY (fonction NtText) ; cette table-ci
+# sert de reference (texte francais -> cle) pour MKLANGS.
 import os, re, sys, importlib.machinery
 
 HERE = os.path.dirname(os.path.abspath(__file__))

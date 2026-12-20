@@ -25,6 +25,10 @@
 # L'outil verifie que chaque texte anglais de INSTALL.PAS a sa traduction
 # (sinon l'assistant l'affiche en anglais) et qu'une chaine ne depasse pas
 # 255 octets.
+#
+# Les trente-deux autres langues (bengali a vietnamien, numeros 15 a 46)
+# ont leurs textes dans TOOLS/TRAD/*.TXT, ecrits dans INSTALL.PAS par
+# TOOLS/MKLANGS.PY (fonction NxText).
 import os, re, sys, importlib.machinery
 
 SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'INSTALL.PAS')

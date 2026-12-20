@@ -612,7 +612,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKSBCS.PY</b></td>
-			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin.</td>
+			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin. Nouveau : aussi les pages 857, 869, 862, 874, 921, 1125, 1048, 1258 et 1006 des trente-deux langues (<code>SbNewMap</code>, <code>SbZwMap</code>, glyphes précomposés du vietnamien <code>VnKey</code>, <code>VnFontL</code>) et les majuscules de ces pages dans DLL/DOSCALLS.PAS (<code>UpNewTab</code>).</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/CP864.PY</b></td>
@@ -621,6 +621,26 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>TOOLS/MKSHELTX.PY</b></td>
 			<td>Outil hôte (nouveau) : traductions du bureau en 14 langues (anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe, arabe, roumain), écrites en octets de leur page de codes dans PMSHELL.PAS et LAUNCHPAD.PAS (fonctions <code>TrIdx</code> et <code>TrGet</code>) ; signale les textes affichés qui n'ont pas de traduction.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/ISCII.PAS</b></td>
+			<td>ISCII.DLL (nouveau) : écritures de l'Inde, pages de codes ISCII 57002 à 57011 (devanagari, bengali, tamoul, télougou, odia, kannada, malayalam, gujarati, gurmukhi) : 689 glyphes de 16 x 16 de GNU Unifont (OFL 1.1) et classes des octets pour la mise en forme ; fonctions IsciiGlyph, IsciiTable et IsciiScript, chargée par PMWIN (voir <a href="Presentation-Manager#écritures-de-linde-thaï-et-vietnamien-nouveau">Écritures de l'Inde, thaï et vietnamien</a>). Écrite par TOOLS/MKISCII.PY.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKISCII.PY</b></td>
+			<td>Outil hôte (nouveau) : écrit DLL/ISCII.PAS (glyphes de GNU Unifont et classes des caractères des neuf écritures ISCII) ; la construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/LANGUES.PY</b></td>
+			<td>Module hôte (nouveau) : description des trente-deux nouvelles langues (code, codes aussi reconnus, page de codes, pays, clavier, nom dans son écriture), conversion d'un texte dans la page de la langue (857, 869, 862 et 1006 en ordre visuel, 874, 921, 1048, 1125, 1258 décomposée, ISCII), formes de l'ourdou, clefs des textes ; utilisé par MKLANGS.PY et MKISCII.PY.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKLANGS.PY</b></td>
+			<td>Outil hôte (nouveau) : lit les traductions de <code>TOOLS/TRAD/*.TXT</code> et les écrit, en octets de la page de chaque langue, dans INSTALL.PAS (<code>NxText</code>, liste des langues), PMSHELL.PAS et LAUNCHPAD.PAS (<code>NtText</code>) ; refuse une clef inconnue ou un texte trop long, compte les textes sans traduction ; <code>--ref</code> écrit la liste des textes à traduire. La construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/TRAD/</b></td>
+			<td>Traductions (nouveau) : un fichier UTF-8 par langue (<code>BN.TXT</code> ... <code>VI.TXT</code>, 32 fichiers), sections <code>[INSTALL]</code> (111 textes de l'installation), <code>[BUREAU]</code> (434 textes du bureau) et <code>[LAUNCHPAD]</code> (36 textes), une ligne par texte : clef hexadécimale, tabulation, traduction. Lues par TOOLS/MKLANGS.PY.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/UPADMIN.PAS</b></td>

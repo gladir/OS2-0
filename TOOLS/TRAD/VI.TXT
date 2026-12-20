@@ -1,0 +1,503 @@
+# Tieng Viet (VI) - page de codes 1258 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Quốc gia
+02E2C3	Bàn phím
+AD13E3	Ngôn ngữ
+F499E9	Chuột
+663A16	Hỗ trợ thiết bị nối tiếp
+40B2A9	Màn hình chính
+A10C39	Màn hình phụ
+631851	Quản lý nguồn điện nâng cao
+74D2F0	Hỗ trợ PCMCIA
+2EB59D	Hỗ trợ CD-ROM
+F14071	Máy in
+FEA79B	Hỗ trợ thiết bị đa phương tiện
+E69434	Hỗ trợ bộ điều hợp SCSI
+0CCA61	Chưa cài đặt hỗ trợ
+4A6FDC	Thiết bị trỏ PS/2
+B15878	Không có chuột
+BEC39F	màu
+A2AFF1	Không có
+63FFE2	Đã cài đặt hỗ trợ
+991A24	Khác
+00F3F3	Không có máy in được kết nối
+645C0B	Tự động phát hiện
+9317C9	Cài đặt OS/2-0
+FC6E09	Quay lại
+B5F392	Trợ giúp
+CBE329	Mở rộng
+020A4E	Dung lượng trống
+1DE714	khởi động được
+BAC044	Hủy
+76582F	Chào mừng
+39F60F	Cấu hình hệ thống
+28342F	Phân vùng đĩa cứng
+E9056A	Định dạng
+B916F5	Chọn thành phần
+A077FE	Chuyển tệp
+26646A	Cài đặt hoàn tất
+16A4D0	Cài đặt dễ dàng
+FD9550	Cài đặt nâng cao
+3B2B30	Thoát
+7AE5CD	Tạo
+BE79B1	Xóa
+215BAD	Cài vào phân vùng này
+979E65	Đĩa tiếp theo
+C58ED1	HPFS - hệ thống tệp hiệu năng cao (khuyên dùng)
+647288	NTFS - dùng chung với Windows và Linux (NTFS.IFS)
+4A3738	FAT32 - đọc được ở mọi nơi: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Không định dạng: giữ các tệp hiện có (HPFS, NTFS, FAT32)
+1677E9	Định dạng
+9227FF	Hệ thống cơ sở và Presentation Manager
+C22C2D	Màn hình nền (Workplace Shell) và LaunchPad
+8E746F	Tiện ích (ATTRIB, XCOPY, EDLIN...)
+026021	Chương trình kiểm thử thư viện (TEST*.EXE)
+DB984E	Đĩa ảo trong bộ nhớ (4 MB)
+D16575	Trò chơi và giải trí (Klondike, Cờ vua, Astromancie, Onirologie...)
+9F4E7B	Đa phương tiện (Âm thanh số, trình phát MP3, Notator, card âm thanh)
+95C331	Mạng TCP/IP (PRO/1000, PCnet ; Outlink, ổ đĩa mạng SMB, PING)
+7784E5	Cài đặt
+441B9B	Khởi động lại
+6CCC19	Chào mừng đến với OS/2-0
+F645B9	Chương trình này cài đặt OS/2-0 vào đĩa cứng của máy tính. Sau đó OS/2-0 sẽ khởi động từ đĩa cứng, không cần CD-ROM.
+B0B470	Cài đặt dễ dàng: OS/2-0 dùng đĩa cứng đầu tiên (phân vùng HPFS có sẵn hoặc toàn bộ dung lượng trống) và các lựa chọn mặc định. Cài đặt nâng cao: bạn tự phân vùng đĩa, chọn cách định dạng và các thành phần.
+E9F7B6	Không tìm thấy đĩa cứng IDE hay SATA.
+363CAA	Nếu các lựa chọn phần cứng và quốc gia dưới đây đúng, hãy chọn OK. Để thay đổi một lựa chọn, hãy chọn biểu tượng bên cạnh.
+2CC3AE	Thiết lập vùng
+E114BD	Hệ thống
+EA28CE	Thiết bị đang được cài đặt
+332130	Chọn phân vùng để cài OS/2-0. Để tạo phân vùng HPFS, hãy chọn dung lượng trống, nhập kích thước theo MB rồi chọn Tạo.
+C795DB	Không có đĩa cứng IDE hay SATA.
+AFF5B0	Đĩa
+49CD06	Phân vùng / loại / ổ đĩa / kích thước
+40723C	Kích thước (MB):
+AD2973	Phân vùng đã chọn:
+6EDAB4	đĩa
+8AC079	Hệ thống tệp:
+FABC42	Nhãn ổ đĩa:
+FD60B0	Cảnh báo: định dạng sẽ xóa mọi dữ liệu trên phân vùng.
+422BA5	Chọn các thành phần OS/2-0 để cài vào ổ
+5E721F	Dung lượng cần:
+469037	Dung lượng có:
+6822F1	Đang chuyển tệp vào đĩa cứng.
+B4649D	Vui lòng chờ...
+E0158C	Tệp hiện tại:
+6B1FD5	Cài đặt thất bại.
+E0A7EF	Đã cài đặt xong OS/2-0.
+B6E5A7	 tệp đã chép (
+F12C1C	Đĩa cứng giờ khởi động OS/2-0: phân vùng % sẽ là ổ C:.
+35ED7C	Hãy lấy CD-ROM ra khỏi ổ và chọn Khởi động lại. Ngôn ngữ (%) và các thiết lập khác có thể đổi sau trong Thiết lập hệ thống.
+5926EA	Bảng phân vùng đã đầy.
+D04699	Một phân vùng cần ít nhất 16 MB.
+FF09A5	Lỗi ghi đĩa.
+E09D83	Hãy chọn một vùng trống trước.
+3354CB	Xóa phân vùng
+0C3B2B	Mọi dữ liệu trên đó sẽ bị mất.
+20182E	Đầu đĩa phải trống (2 MB) cho vùng khởi động OS/2-0: hãy xóa rồi tạo lại các phân vùng.
+2B776D	Chọn một phân vùng HPFS (07h) hoặc tạo mới trong vùng trống.
+2378B7	Định dạng thất bại (lỗi
+A197F0	Đĩa cứng đầu tiên không còn chỗ trống: hãy dùng cài đặt nâng cao.
+F565A5	 không có trên CD-ROM.
+9129B5	Vùng khởi động (đầu đĩa) quá nhỏ.
+48AAFD	 không đọc được.
+08A794	Không chép được
+B26B28	Đĩa đầy hoặc bị chống ghi:
+30BE2D	Không ghi được CONFIG.SYS.
+B635AD	Vùng khởi động của đĩa
+E9A753	Chọn biểu tượng hoặc tên của lựa chọn để xem các giá trị; trường có mũi tên được đổi bằng phím mũi tên. Ngôn ngữ trở thành SET LANGUAGE= trong tệp CONFIG.SYS.
+CFBF7B	OS/2-0 được cài vào một phân vùng HPFS chính (07h). 4 MB đầu của đĩa để trống cho vùng khởi động (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	Mặc định là HPFS, hệ thống tệp của OS/2. NTFS giúp chia sẻ tệp với Windows và Linux; OS/2-0 khởi động được từ cả hai. Không định dạng: cài lại mà vẫn giữ tệp.
+A698FC	Dùng chuột hoặc phím Tab và Enter.
+B4084A	Thoát cài đặt và khởi động lại máy tính?
+AFF6BD	Định dạng phân vùng? Mọi dữ liệu trên đó sẽ bị mất.
+5C0AA1	Đang định dạng, vui lòng chờ...
+[BUREAU]
+446D9C	(CMD.EXE và các lệnh).
+04CC1F	(VirtualBox: Ctrl phải+Del)
+718B5D	12 giờ
+93BE1F	24 giờ
+4DE71F	3 giây
+539758	5 giây
+114AFC	Phân công
+A44A1C	Tác tử trò chuyện
+A32B9F	Trợ giúp
+906AF2	Trợ giúp - Quốc gia
+B7383E	Trợ giúp - Chuột
+CED88C	Trợ giúp màn hình nền
+B94043	Trợ ~giúp
+E079CA	Albania
+8D23A7	Đức
+EEDC4B	Đáp xuống Mặt Trăng
+CF8FFC	Mỹ Latinh
+BD3257	Đảo chữ
+C970CD	Giải phẫu 3D hệ tuần hoàn
+7565B3	Anh-Mỹ
+5128AB	Năm, tháng, ngày (YYYY/MM/DD)
+41EBAD	Hủy
+6FB9EE	Xem trước:
+F47AFC	Áp dụng
+FC1AB5	Nhấn Ctrl+Alt+Del để
+FB1D04	Chiều (PM):
+A88502	Kiến trúc
+D1269C	Tệp nén
+2FFEB8	Bạc
+8B6A8D	Tắt máy
+0FB535	Tắt máy...
+4C8369	Chiêm tinh
+3C2B2C	Thiên văn học
+B63715	Âm thanh số
+C14DCB	Úc
+8A5D4D	Sáng (AM):
+DA1ECE	Hàng không 1942
+A5F8AF	~Tắt máy...
+C97733	Chiến tranh
+12F1FE	Trận xe tăng
+18E76D	Bắn tàu
+BDBF4D	Bỉ
+F22869	Bi-a
+316353	Trắng
+7167BF	Xanh dương
+FBF1EC	Xanh đậm
+0C6E4D	Sổ ghi chép
+0A4D4F	Treo cổ
+8C75E3	Nút 1: chọn, mở
+4F5EBF	Nút 2: menu, kéo
+48F8F4	Brasil
+44BCBF	Đồng
+188C06	Máy hủy
+6E3278	Nâu
+C3DBF2	Màn hình nền
+23A596	Máy tính
+283F69	Lịch
+68B224	Máy ảnh
+9459D6	Canada
+B1C7CF	Khả năng
+6B97D8	Khả năng màn hình
+4C67DD	Phá gạch
+EBC640	Câu đố mũi tên
+B59DE7	Máy tính này đang được dùng
+9AB137	Thay đổi
+4FC17A	Trình khách FTP
+6548BB	Trình khách GitHub
+7F6E99	Trình khách Gopher
+F7601F	Trình khách IRC
+8FAE70	Trình khách SSH
+9BFF00	Trình khách SVN
+5331B3	Trình khách Torrent
+58C9A0	Trình khách Usenet
+D0CCF0	Dán
+D2C540	Dán ~lối tắt
+97DAFC	Sao chổi
+E20C8A	Phòng thủ tên lửa
+85C743	Máy đo decibel
+9CEE22	Cấu hình
+03F3AF	Cấu hình nút:
+AF5DEE	Cấu hình hệ thống
+57C56B	Xác nhận
+82089B	Kết nối màn hình từ xa
+BC24C7	Bộ chuyển định dạng video
+9A3061	Sao chép đĩa mềm
+4DC39E	Màu nền màn hình:
+79919D	Màu:
+E58BA1	Màu màn hình nền
+DB5D6D	Thợ săn tĩnh mạch
+73FC48	Ngắn
+011673	~Chép đĩa mềm...
+45E91A	Tạo ~thêm một
+6763BD	Tạo ~lối tắt
+A42411	Kẻ ăn kẹo
+296DA9	Lục lam
+CF18F1	Lục lam đậm
+847939	DOS toàn màn hình
+427EE5	Cờ đam
+28EF55	Đan Mạch
+AC9844	Ngày
+3060C5	Số chữ số thập phân:
+3A02F5	Hỏi xác nhận trước khi:
+A4C7B3	Bản vẽ hóa học
+D9D240	Tài liệu ~HTML
+AEB3DB	Tài liệu ~văn bản
+26892A	Đô-mi-nô
+F5D9AB	Thư mục
+34B8F9	Nhấp đúp
+7BDB7D	Nhấp đúp: kéo thanh trượt rồi nhấp đúp vào vùng thử (đổi màu khi nhận ra nhấp đúp). Tốc độ: quãng đường con trỏ đi được với cùng một cử động chuột.
+E6DC20	Cờ vua
+42ED30	Màn hình
+09923F	Trình sửa thập lục phân
+317FFC	Nhập
+9F843D	Tây Ban Nha
+957619	Thử OpenGL
+5379E9	Thử ở đây
+BB629A	Hoa Kỳ
+EC36D4	Máy xúc
+B1D88A	Trình duyệt tệp OS2-Zero
+EA3C2E	Cửa sổ
+DC6766	Cửa sổ DOS
+1E4DE8	Cửa sổ OS/2
+DCC2FC	Đăng xuất...
+D2BA7E	Tệp lệnh
+D44451	Tệp dữ liệu
+58A46B	Phần Lan
+0D229C	Định dạng giờ:
+A9A124	Định dạng
+0A2082	Pháp
+948196	Tần số làm tươi:
+5FCD0C	Chung
+BECA62	Trình quản lý thiết bị
+9C00E6	Trình quản lý tác vụ
+0C4D76	Kéo và thả:
+8AC485	Kéo một đối tượng vào máy hủy (nút chuột 2) để xóa nó.
+6CA81B	Bạch cầu
+D8EF1A	Ếch
+604CEC	Grep cho OS2Zero
+72CF23	Xám nhạt
+901666	Xám đậm
+6B0BC3	Tạo phân dạng
+45FC3F	Tạo sudoku
+0B6D6C	Tạo mê cung
+F2ECA2	Tạo ô chữ
+B2C7BC	Giờ
+02AF3E	Lịch sử
+A64380	Chuyện một trang trại nhỏ
+B0CDE4	Khúc côn cầu - Giải quốc gia Bắc Cực
+274651	Đồng hồ
+86FEA8	Không thể thả đối tượng vào đây.
+0EA2EF	Thông tin hệ thống
+BD3FEE	Xâm lược không gian
+F805DA	Dấu nhắc lệnh OS/2
+775B13	Ý
+6574F4	Nhật Bản
+675ED6	Vàng
+671A33	Trò chơi
+C705F2	Ngày, tháng, năm (DD/MM/YYYY)
+F3D005	Ngày tận thế của Smilings
+48892E	Ngôn ngữ được lưu trong CONFIG.SYS
+FB70B8	Ngôn ngữ
+A63D9C	Ngôn ngữ chương trình (SET LANGUAGE=):
+382DC5	Không tìm thấy Trình quản lý tác vụ (TASKMGR.EXE).
+72ECA2	Thợ sửa ống nước
+5012C4	Ổ A
+87168B	Trình phát MP3
+6BC60A	Ổ đĩa
+8CC25E	Chậm
+9624C7	Những Smilings
+B6FA92	Bong bóng người sao Hỏa
+64F95D	Thế vận hội mùa đông
+3D2E43	Danh sách cửa sổ
+D3E3DB	Danh sách cửa sổ:
+9B9A76	Logo khi khởi động màn hình nền:
+CEACEF	Giải trí
+CBCED9	Dài
+7FE620	Độ dài vệt
+331BBB	Đỏ tía đậm
+7FF225	Shift + nhấp nút 1
+06164A	Cần điều khiển
+15AB73	Toán học
+EE8096	Bậc thầy từ ngữ
+5D3DD0	Bậc thầy mật mã
+CA757B	Menu ngữ cảnh:
+233BD8	Tin nhắn Telegram
+E99CC5	Đơn vị đo
+E27865	Hệ mét
+3EA31E	Con rết
+74FE9D	Thời tiết
+0057D4	Mẫu
+D58D52	Tháng, ngày, năm (MM/DD/YYYY)
+61B09D	Sở thú của tôi
+B075E8	Đa phương tiện
+AF0542	Trình duyệt web
+30BCF1	Đen
+84E3FB	Số
+44AF98	Na Uy
+092AB4	Mới
+CD4CBC	Trình gỡ lỗi OS2-Zero
+934CF5	Giải mộng
+335125	Vàng kim
+661A41	Máy tính đã khóa
+141008	Thứ tự ngày:
+210EE8	Công cụ di chuyển
+2BBBB2	Công cụ AI
+B817CA	Công cụ mạng
+CFA91F	Đăng nhập là: Người dùng
+1A1B2B	Khi mở một đối tượng đang mở:
+8D0354	Mở trong ~trình duyệt tệp
+BBAB13	Vẽ
+F542D6	Mặc định
+1AA670	Thứ tự ~chữ cái
+A42789	Theo ~loại
+52A33E	Phân vùng đĩa
+F7C821	Không có chuột.
+ED7DBD	Xếp bài
+AD9390	Quốc gia
+AB63BB	Quốc gia: mã và định dạng quốc gia (dòng COUNTRY= trong CONFIG.SYS). Giờ, Ngày, Số: định dạng của các chương trình Presentation Manager (OS2.INI, PM_National). Hủy: giá trị lúc mở; Mặc định: giá trị của quốc gia.
+36F9C5	Hà Lan
+29C264	Con trỏ sao chổi (vệt con trỏ)
+D550A4	Con trỏ
+D900F8	Bồ Đào Nha
+D4907A	Vị trí ký hiệu:
+BAD1AF	Năng suất
+C2DDAB	Thuộc tính
+D3DDCC	Bốn trong một hàng
+1A7274	Khi có đối tượng cùng tên:
+B871A8	Bowling
+A63DE5	Nhanh
+AB5A03	Sổ tay lệnh
+F13E79	Đổi tên
+091653	Độ phân giải màn hình:
+47C373	Thành tích
+EA4EEF	Đỏ
+1733A3	Đỏ đậm
+79FF78	Cò quay
+2F4007	Vương quốc Anh
+07BDB0	Tóm tắt tự động (Sumy)
+AA0834	Khoa học
+A6F4B9	Dấu phân cách:
+53657A	Dấu phân cách danh sách:
+17C5C5	Dấu thập phân:
+9023ED	Dấu phân cách hàng nghìn:
+A37F73	Máy chủ màn hình từ xa
+5502C4	Máy chủ SSH
+FBF2BB	Máy chủ web
+46CF9A	Máy chủ trò chơi
+F4C5CF	Mô phỏng hành tinh
+399900	Bóng đá
+6CCEF9	Xếp bài - Klondike
+A0755E	Hầm gió
+4989B0	Chuột - độ trễ nhấp đúp:
+012AC6	Chuột: nhấp để chọn, nhấp đúp để mở, nút 2 mở menu. Bàn phím: mũi tên, Enter, Shift+F10 (menu), Ctrl+Esc (cửa sổ), F5, Del, Backspace, Alt+F4.
+2B6B9E	Thống kê
+4EDAE3	Thống kê trò chơi
+50AC22	Không có thống kê trò chơi (thiếu GAMERS.DLL)
+B415D8	Thống kê nhiệt độ
+30C201	Thụy Điển
+B96527	Thụy Sĩ
+9EF7A4	Xóa
+AED420	Ký hiệu tiền tệ:
+874AD9	Hệ thống
+FE0408	Hệ thống OS2-Zero
+0322D6	Bảo mật OS/2
+D319EE	Bảng tuần hoàn
+1F7BCA	Kích thước con trỏ:
+EBDB68	Bộ đệm theo vết
+1DB9A3	Công nghệ
+2267D5	Thử tải
+906A50	Thi bằng lái
+7FF5E0	Cờ ca-rô
+45D61B	Cờ ca-rô 3D
+B668B0	Tiêu đề
+FD968B	Tiêu đề:
+E569CC	Tiêu đề đối tượng:
+E4F979	Tháp Hà Nội
+3D4B16	Trình dịch
+F1CAEE	Bẫy chuột
+0ABAF4	Quá nhiều cửa sổ đang mở. Hãy đóng một cửa sổ.
+99361B	Quá nhiều phiên: hãy đóng một chương trình.
+1D24E3	Cúp của
+4D7C76	Không thể thả một thư mục vào chính nó.
+F8999A	Không thể di chuyển hay chép ổ đĩa; Ctrl+Shift tạo lối tắt.
+E73590	Quản trị UniPascal
+1B6DB8	Dùng Trình quản lý tác vụ để đóng
+40AE63	VCCTL - Xi măng và bê tông
+1CEB72	Khóa máy tính
+5F28F8	Xanh lá
+CA4249	Xanh lá đậm
+5CAD78	Ảo hóa
+B6ADA7	Trình xem ảnh
+805F12	Trình xem video
+121D3C	Tốc độ con trỏ
+8008C6	Số 0 ở đầu (0,5)
+B2FB42	hiện cửa sổ đang có
+A3B80A	thêm số vào tên
+AAF376	ứng dụng không phản hồi.
+424DDB	không
+5C361E	cảnh báo và không tạo đối tượng
+0A6393	trắng, viền đen
+7F3406	chỉ nút 1
+DB6A08	nút 2 (và nút 1)
+EF1C2C	đảo nút (tay trái)
+349F09	nhấp nút 2
+6F0453	nhấp nút 3 (giữa)
+6BC7F3	nhấp đúp nút 1 trên màn hình nền
+2E500F	tay phải
+F03C5E	chi tiết...
+3704B3	mở khóa.
+2DC28B	và đã bị khóa.
+4D7BCA	và được các chương trình chạy sau dùng
+34E4CF	tần số dọc tính bằng Hz
+3153D2	tay trái
+D0D57A	lớn (32 x 32)
+5F26E9	cho đến khi nhấp
+98A28C	tắt hệ thống
+3750A1	xóa thư mục
+5F8A2B	xóa tệp hoặc lối tắt
+FDE5B8	rộng x cao x số màu
+70CC50	đen, viền trắng
+5D5FA7	thường (16 x 16)
+E714E9	mở cửa sổ mới
+5AA565	phiên bản 0.1
+4DC5AB	~Kiểm tra/sửa đĩa...
+615A1E	~Thư mục
+FC5485	Thư mục ~cha
+62F0F9	~Trình duyệt tệp OS2-Zero
+7DE11E	~Xuất thống kê
+50DAD2	Đó~ng
+01920D	Tệp ~lệnh
+A99ABA	Định ~dạng đĩa...
+56C913	Trình quản lý tác ~vụ
+D28B87	Ảnh ~bitmap
+EB3054	~Nhập thống kê...
+B75141	Thông tin ~hệ thống
+030353	Đả~o vùng chọn
+C551C8	Dấu nhắc lệnh ở đâ~y
+DA6CFE	Danh ~sách cửa sổ
+7CCCBA	~Sửa (Sổ ghi chép)
+E8BDBB	Trình duyệt ~web
+0BC427	~Không sắp xếp
+9DA901	~Mới
+12208E	~Mở
+F3B83B	Thiết lập ~hệ thống...
+712D72	Thuộc ~tính
+2CC71D	Sắ~p đặt
+B45354	Thống kê ~chi tiết...
+C8B353	Sắp ~xếp
+ECE909	Thiết lập
+4995E8	Trang 1 / 1
+8873B5	Màn hình nền đổi ngôn ngữ ngay lập tức.
+5EE4B7	~Cắt
+2D3397	S~ao chép
+79C9BA	~Dán
+DA5AF8	Chọn ~tất cả
+7DDEC1	Làm ~tươi
+CB7ACA	~Xóa...
+11AB0E	Đổi ~tên...
+[LAUNCHPAD]
+247EAE	Làm tươi
+FFE849	Thêm vào LaunchPad
+259B8F	Thêm vào ngăn kéo
+9B6D59	Thêm vào ngăn kéo...
+134F5F	Thêm chương trình hoặc thư mục...
+B8B92C	Hủy công việc
+CA6F9C	Không có công việc nào đang chờ.
+93042D	Enter: mở khóa
+E20B29	Đóng LaunchPad
+B05F62	Đóng LaunchPad? (sẽ trở lại lần khởi động sau)
+B72B2C	Tệp cần in:
+AFC07A	Máy in
+9A3696	Máy in - hàng đợi
+A64FFA	In tệp
+EFA6EF	In...
+D818CD	Màn hình nền (PMSHELL) không phản hồi.
+983FE6	Mặt nạ: * và ? (ví dụ: *.CMD)
+F2423D	Mật khẩu (để trống: không có):
+9078EC	Đã lưu mật khẩu khóa.
+C2FC80	Mật khẩu khóa...
+4A4298	Mật khẩu sai
+D9CD48	Mật khẩu, rồi Enter:
+235303	Tên:
+8EAE91	OS/2 - hệ thống đã khóa
+D5E52D	Chương trình, tệp hoặc thư mục (đường dẫn đầy đủ):
+5F3FF3	Tìm
+627FD8	Tìm đối tượng
+BC6164	Gỡ đối tượng này
+DAB551	Khóa
+A73119	Khóa không mật khẩu.

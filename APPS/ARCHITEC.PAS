@@ -384,7 +384,7 @@ Begin
   ArCmd('B|376|38|118|67|G|Jeux (50)|minuterie PM|GpiDrawBits|sons MDM.DLL');
   ArCmd('B|498|38|118|67|O|Texte et DOS|CMD.EXE (PE)|OS/2 1.x (NE)|COMMAND.COM');
   ArCmd('Z|4|114|624|88|T|DLL partag'#130'es (00800000h '#133' 00FFFFFFh) : exports, puis noyau');
-  ArCmd('B|10|132|118|67|B|PM|PMWIN 662 exp|PMGPI 575 exp|PMMERGE 1039');
+  ArCmd('B|10|132|118|67|B|PM|PMWIN 664 exp|PMGPI 575 exp|PMMERGE 1039');
   ArCmd('B|132|132|118|67|N|Base|DOSCALLS 320|VIO, KBD, MOU|SESMGR, NLS..');
   ArCmd('B|254|132|118|67|T|R'#130'seau|TCPIP32 (BSD)|TLS32 client|E1000 ENA XEN');
   ArCmd('B|376|132|118|67|Y|Fichiers|HPFS.IFS (43)|NTFS, FAT32|SMB, VBOXSF');
@@ -603,8 +603,8 @@ Procedure Vue8;
 Begin
   ArCmd('H|DLL : couches, adresses de base et d'#130'pendances');
   ArCmd('B|6|22|620|67|P|Presentation Manager');
-  ArCmd('+|PMWIN 00B00000h, 662 exp. : fen'#136'tres, messages, contr'#147'les, mode 12h ou LFB|PMGPI 575 exp' +
-    '. : A0000h/LFB ; PMMERGE 1039 exp., OS2.INI ; DBCSJPN, CHS, KOR|PMSHAPI, OS2SM, PMVIOP, PMDRAG' +
+  ArCmd('+|PMWIN 00B00000h, 664 exp. : fen'#136'tres, messages, contr'#147'les, mode 12h ou LFB|PMGPI 575 exp' +
+    '. : A0000h/LFB ; PMMERGE 1039 exp., OS2.INI ; DBCSxxx, ISCII|PMSHAPI, OS2SM, PMVIOP, PMDRAG' +
     ', PMSPL, PMPIC, PMWP, PMCTLS, HELPMGR, OPENGL');
   ArCmd('B|6|96|306|97|N|Sous-syst'#138'mes de base|DOSCALLS 320 exp. (d'#130'faut 00C00000h)|VIOCALLS 00F000' +
     '00h, KBDCALLS 0C80000h|MOUCALLS 00F40000h, MONCALLS|SESMGR 41, NLS, MSG, QUECALLS|NAMPIPES' +
