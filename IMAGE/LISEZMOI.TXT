@@ -5660,3 +5660,20 @@ ecran. Demonstration originale : C:\PS1\OS2DEMO.EXE (Fichier - Ouvrir un
 EXE PS-X, Ctrl+E) ou OS2DEMO.ISO (Ctrl+O). La vitesse depend de la
 machine ; les jeux commerciaux n'ont pas ete essayes.
 PS1 /? ; PS1 /TEST [fichier [journal]] : essais sans fenetre sur COM1.
+
+WIN-OS/2 : applications du groupe Principal
+-------------------------------------------
+Le Gestionnaire de programmes de WIN-OS/2 contient maintenant, comme
+Windows 3.1 : Gestionnaire de fichiers, Panneau de configuration,
+Gestionnaire d'impression, Presse-papiers, Invite MS-DOS, Installation
+de Windows, Editeur de PIF, Lisez-moi, Liste des taches et Executer,
+plus un groupe Demarrage lance a l'ouverture. Fichier offre Nouveau,
+Deplacer (F7), Copier (F8), Supprimer, Proprietes (Alt+Entree) et
+Quitter Windows ; les elements (description, ligne de commande,
+repertoire, touche Ctrl+Alt, icone) sont gardes dans
+C:\WINOS2\PROGMAN.INI. Le Panneau de configuration ecrit WIN.INI,
+CONTROL.INI et SYSTEM.INI. Le Gestionnaire d'impression imprime par le
+spouleur d'OS2-Zero. Le Presse-papiers lit et ecrit les fichiers .CLP
+et suit le presse-papiers d'OS2-Zero. L'Editeur de PIF lit et ecrit le
+format de 545 octets ; lancer un .PIF transmet ses reglages (memoire,
+EMS, XMS, plein ecran) a la session DOS.
