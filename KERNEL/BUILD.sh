@@ -580,6 +580,11 @@ Exemples CLEORIUM "$ROOT"/IMAGE/CLEORIUM/EXEMPLE.KDBX
 # programmes de la racine, portage du NES.PAS de DEV-COOLS) ; ROM de
 # demonstration originale IMAGE/NES/OS2DEMO.NES dans C:\NES
 Exemples NES "$ROOT"/IMAGE/NES/*.NES
+# Dossier Systeme OS2-Zero : Emulateur PS1 (PS1.PAS, compile avec les
+# programmes de la racine) ; demonstration originale IMAGE/PS1/OS2DEMO.EXE
+# et OS2DEMO.ISO (produites par TOOLS/MKPS1DEM.PAS, outil hote Free Pascal :
+# fpc -Mtp -O1 -omkps1dem TOOLS/MKPS1DEM.PAS ; mkps1dem IMAGE/PS1) dans C:\PS1
+Exemples PS1 "$ROOT"/IMAGE/PS1/OS2DEMO.EXE "$ROOT"/IMAGE/PS1/OS2DEMO.ISO
 # Dossier Science (suite) : Statistiques de temperature (TEMP.PAS), d'apres
 # TEMP.PAS et CONVERS.PAS du depot METEOPOLIS : 249 pays (moyennes, minimums
 # et maximums mensuels en constantes du source), graphiques en colonnes,

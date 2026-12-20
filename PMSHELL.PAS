@@ -327,6 +327,10 @@ Const
     passe, bases KeePass) : cadenas jaune ; Emulateur NES (NES.PAS) :
     manette grise a croix noire et boutons rouges }
   IC_CLEORIUM = 201; IC_NES = 202;
+  { Systeme OS2-Zero : Emulateur PS1 (PS1.PAS, console PlayStation) :
+    console grise vue de dessus (couvercle rond du lecteur avec un
+    disque, deux boutons, voyant vert, cordon) }
+  IC_PS1 = 203;
   { Systeme OS2-Zero : DOS a partir de A: (DOS_STARTUP_DRIVE=A:, un vrai
     DOS demarre de la disquette dans la machine virtuelle) : disquette
     3,5 pouces bleue (volet metallique, etiquette) devant une invite A> }
@@ -10477,6 +10481,10 @@ Begin
           demonstration C:\NES\OS2DEMO.NES) }
         If FileExists('C:\NES.EXE') Then
           Dummy := NewItem(V, IC_NES, OB_GAME, #144'mulateur NES', 'C:\NES.EXE');
+        { Emulateur PS1 : console PlayStation (images de CD, EXE PS-X,
+          BIOS simule ; demonstration C:\PS1\OS2DEMO.EXE et .ISO) }
+        If FileExists('C:\PS1.EXE') Then
+          Dummy := NewItem(V, IC_PS1, OB_GAME, #144'mulateur PS1', 'C:\PS1.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arr'#136't', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fen'#136'tre OS/2', '');
@@ -14355,6 +14363,21 @@ Begin
         GBox(Hps, X + 17, Y + 13, X + 19, Y + 14, CLR_DARKGRAY, DRO_FILL);
         GDisc(Hps, X + 22, Y + 13, 2, CLR_RED);
         GDisc(Hps, X + 27, Y + 16, 2, CLR_RED);
+      End;
+    IC_PS1 :
+      Begin
+        { console grise vue de dessus : boitier, couvercle rond du
+          lecteur avec un disque, deux boutons, voyant vert, cordon }
+        GLn(Hps, X + 4, Y + 2, X + 4, Y + 6, CLR_BLACK);
+        FBox(Hps, X + 1, Y + 6, X + 30, Y + 25, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 2, Y + 24, X + 29, Y + 24, CLR_WHITE);
+        GDisc(Hps, X + 12, Y + 15, 8, CLR_DARKGRAY);
+        GDisc(Hps, X + 12, Y + 15, 6, CLR_WHITE);
+        GDisc(Hps, X + 12, Y + 15, 2, CLR_PALEGRAY);
+        GDisc(Hps, X + 12, Y + 15, 1, CLR_DARKGRAY);
+        GBox(Hps, X + 22, Y + 19, X + 27, Y + 21, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 22, Y + 14, X + 27, Y + 16, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 24, Y + 9, X + 26, Y + 10, CLR_GREEN, DRO_FILL);
       End;
     IC_ARCHIVE :
       Begin

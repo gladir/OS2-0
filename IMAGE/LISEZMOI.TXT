@@ -5646,3 +5646,17 @@ Limites
   (gestionnaires d'exceptions...) suivent la convention _System : avec
   OS2PC, une fonction de rappel a plusieurs parametres les declare dans
   l'ordre inverse.
+
+Emulateur PS1 (PS1.EXE, dossier Systeme OS2-Zero)
+-------------------------------------------------
+Emule la console PlayStation (PS1) : processeur R3000A, GTE, GPU, SPU,
+CD-ROM (XA-ADPCM, CD audio), MDEC, deux manettes et deux cartes memoire
+(C:\PS1\CARTE1.MCR et CARTE2.MCR). Ouvre les images de CD (.CUE/.BIN/.ISO),
+le lecteur de CD-ROM et les executables PS-X. Aucun BIOS de Sony n'est
+fourni : le BIOS simule (ecrit en Pascal) demarre les disques ;
+Options - BIOS permet d'utiliser celui de sa console (512 Ko). F5/F7 :
+sauvegarde et chargement rapides (10 emplacements) ; Alt+Entree : plein
+ecran. Demonstration originale : C:\PS1\OS2DEMO.EXE (Fichier - Ouvrir un
+EXE PS-X, Ctrl+E) ou OS2DEMO.ISO (Ctrl+O). La vitesse depend de la
+machine ; les jeux commerciaux n'ont pas ete essayes.
+PS1 /? ; PS1 /TEST [fichier [journal]] : essais sans fenetre sur COM1.

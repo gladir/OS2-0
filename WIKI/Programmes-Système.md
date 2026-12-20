@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Bash et WIN-OS/2 (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash et WIN-OS/2 (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -15,6 +15,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
 - [Cléorium (CLEORIUM.PAS) : gestionnaire de mots de passe](#cléorium-cleoriumpas--gestionnaire-de-mots-de-passe)
 - [Émulateur NES (NES.PAS)](#émulateur-nes-nespas)
+- [Émulateur PS1 (PS1.PAS)](#émulateur-ps1-ps1pas)
 - [Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)](#système-os2-zero--win-os2-appswinos2pas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
@@ -473,6 +474,43 @@ Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai d
 <img width="640" height="480" alt="OS2-Zero : Émulateur NES, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_APROPOS.png" />
 
 <b>Essais</b> : dans QEMU, <code>NES /TEST</code> donne 0 différence sur les 8 991 lignes du journal de référence nestest, « All 16 tests passed » pour les instructions officielles et « Passed » pour un essai du MMC3 ; sans affichage, environ 101 images par seconde ; dans la fenêtre, 59 images par seconde. Clavier, manette (essayée avec une tablette USB de QEMU) et son (Sound Blaster 16, enregistré par QEMU) vérifiés. Restent imparfaits : trois essais de précision (minutage des lignes du MMC3, cadences du DMC, instant exact du vblank) et de petits trous dans le son quand l'émulation tombe sous 60 images par seconde.
+
+## Émulateur PS1 (PS1.PAS)
+
+<b>Émulateur PS1</b> (objet du dossier <b>Système OS2-Zero</b>, <code>PS1.EXE</code>) émule la console PlayStation (PS1) de Sony. Il est écrit pour OS2-Zero dans l'esprit de l'[Émulateur NES](#émulateur-nes-nespas) : un seul fichier Pascal compilé par OS2PC (environ 11 000 lignes, <code>PS1.EXE</code> de 361 Ko), avec les menus et les boîtes grises d'OS/2 Warp 3. Il ouvre les images de CD (<code>.CUE</code> avec <code>.BIN</code>, <code>.BIN</code>, <code>.ISO</code>), le lecteur de CD-ROM de la machine (commandes MMC par <code>KrnDiskCtl</code>) et les exécutables PS-X (<code>.EXE</code>).
+
+<ul>
+	<li><b>Processeur et calcul 3D</b> : MIPS R3000A (instructions MIPS I, délais de chargement et de branchement, exceptions, COP0, bloc-notes de 1 Ko, isolement du cache ; minutage à la ligne près) ; GTE, le coprocesseur de géométrie (22 commandes, saturations et drapeaux, division par la table UNR, calculs entiers exacts).</li>
+	<li><b>GPU logiciel</b> : VRAM de 1024 × 512 ; polygones plats, ombrés (Gouraud) et texturés 4, 8 et 15 bits avec CLUT et fenêtre de texture ; rectangles, sprites, lignes et lignes brisées ; quatre modes de transparence, bit de masque, tramage ; remplissages, copies et transferts de VRAM ; affichage 15 et 24 bits, entrelacé ou non, NTSC (60 Hz) et PAL (50 Hz).</li>
+	<li><b>Autres circuits</b> : DMA (7 canaux, liste chaînée, OTC), compteurs, interruptions ; CD-ROM (commandes du contrôleur, XA-ADPCM, CD audio) ; SPU (24 voix ADPCM, ADSR, bruit, réverbération, son du CD ; sortie à 44 100 Hz par MDM.DLL) ; MDEC (vidéos).</li>
+	<li><b>Manettes et cartes</b> : deux manettes (numérique, ou analogique de type DualShock) au clavier redéfinissable ou par manette de jeu USB (GAMEPAD.DLL) ; deux cartes mémoire de 128 Ko (<code>C:\PS1\CARTE1.MCR</code>, <code>CARTE2.MCR</code>, boîte <b>Cartes mémoire</b> pour les insérer et les formater).</li>
+	<li><b>BIOS</b> : aucun BIOS de Sony n'est fourni. Le <b>BIOS simulé</b>, écrit en Pascal, répond aux fonctions des tables A0h, B0h et C0h (chaînes, mémoire, fichiers <code>cdrom:</code> et <code>bu00:</code>, événements, manettes, Exec) et démarre les disques par <code>SYSTEM.CNF</code>. <b>Options → BIOS…</b> permet d'utiliser le BIOS de sa propre console (fichier de 512 Ko) : la console démarre alors comme la vraie.</li>
+	<li><b>Menus</b> : <b>Fichier</b> (Ouvrir une image CD Ctrl+O, Ouvrir un EXE PS-X Ctrl+E, Lecteur de CD-ROM, Fichiers récents, Informations, Fermer, Quitter F3) ; <b>Émulation</b> (Réinitialiser Ctrl+R, Pause, Sauvegarde rapide F5, Chargement rapide F7, Emplacement F6 parmi dix, <code>C:\PS1\NOM.SS0</code> à <code>.SS9</code> ; Vitesse 50 %, 100 %, 200 % ou maximale ; Région automatique, NTSC ou PAL) ; <b>Options</b> (Manettes et clavier, Cartes mémoire, BIOS, Son, Son activé Ctrl+S, Affichage × 1, × 1,5, × 2, lissage) ; <b>Aide</b> (Utilisation, Touches, À propos). Alt+Entrée : plein écran ; en VGA 16 couleurs, l'image est tramée.</li>
+	<li><b>Touches par défaut</b> : joueur 1, flèches, X Croix, C Rond, Z Carré, S Triangle, Q L1, W R1, 1 L2, 3 R2, Maj droite Select, Entrée Start ; joueur 2, I J K L, G H F T, R O, 6 8, U Y.</li>
+	<li>L'émulation tourne dans un <b>fil à part</b> (<code>DosCreateThread</code>) : le bureau reste disponible ; la fenêtre affiche les images prêtes (double tampon) et la ligne d'état donne l'état, le disque, les images par seconde, NTSC/PAL et HLE/BIOS.</li>
+	<li><b>Démonstration</b> : <code>C:\PS1\OS2DEMO.EXE</code> et <code>OS2DEMO.ISO</code> (qui démarre comme un CD par <code>SYSTEM.CNF</code>) sont un programme PS-X original, produit par l'outil hôte <code>TOOLS/MKPS1DEM.PAS</code> (Free Pascal, assembleur MIPS intégré ; aucun octet ne vient de Sony) : cube en 3D calculé par le GTE, textures, transparence, texte et musique jouée par le SPU. Flèches : vitesse et distance ; Croix (X) : musique ; Rond (C) : transparence ; Start (Entrée) : pause. Aucun jeu commercial n'est fourni.</li>
+	<li><b>Ligne de commande</b> : <code>PS1 [fichier]</code>, <code>PS1 /?</code>, <code>PS1 /TEST [fichier [journal]]</code> (essai sans fenêtre, sur COM1). Compilé par Free Pascal (<code>fpc -Mtp PS1.PAS</code>), le même source donne un banc d'essai sous Linux (image PPM, VRAM, son WAV).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objet Émulateur PS1 dans le dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1 lancé du bureau, démonstration OS2DEMO.EXE" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_BUREAU.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, démonstration OS2DEMO.ISO démarrée comme un CD" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_DEMO.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, menu Fichier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_MENU_FICHIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, menu Émulation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_MENU_EMULATION.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, menu Options" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_MENU_OPTIONS.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, menu Aide" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_MENU_AIDE.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, Manettes et clavier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_MANETTES.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, Cartes mémoire" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_CARTES.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, choix du BIOS" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_BIOS.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, réglages du son" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_SON.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, Informations sur le disque" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_INFO.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_APROPOS.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1 en plein écran (Alt+Entrée)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_PLEIN.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur PS1 en VGA 16 couleurs (image tramée)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/PS1_16COUL.png" />
+
+<b>Essais</b> : dans QEMU, les 1 150 vecteurs d'essai du GTE (tirés de la suite libre ps1-tests, licence MIT, gardés hors du dépôt) passent tous ; l'essai gpu/triangle donne une VRAM identique au point près à l'image de référence ; 600 images de la démonstration donnent les mêmes signatures d'image et de VRAM avec OS2PC et avec Free Pascal, en EXE comme en ISO ; une sauvegarde d'état rechargée redonne exactement la même suite d'images ; la musique sort avec les bonnes hauteurs (AC97 enregistré par QEMU) ; le lecteur de CD-ROM est lu (le CD d'OS2-Zero est refusé avec « Disque sans SYSTEM.CNF ni PSX.EXE »). L'objet du dossier Système OS2-Zero lance l'émulateur, et la démonstration s'ouvre par <b>Fichier → Ouvrir un EXE PS-X</b>.
+
+<b>Limites</b> : le processeur est imité instruction par instruction. Dans QEMU sans KVM, la démonstration tourne à environ 40 images/s sans affichage, 25 à 29 dans la fenêtre, 21 en plein écran, environ 12 avec le son et 10 en VGA 16 couleurs, pour 60 sur la console ; une vraie machine ou une machine virtuelle accélérée va plus vite. Les jeux commerciaux et le BIOS d'une console n'ont pas été essayés ; MDEC, XA-ADPCM, CD audio et manette analogique n'ont pas été essayés avec du vrai contenu. Un jeu qui appelle une fonction absente du BIOS simulé s'arrête avec un message : il faut alors le BIOS de la console. Pas de multitap, de pistolet ni de souris.
 
 ## Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)
 

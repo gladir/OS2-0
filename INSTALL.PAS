@@ -3718,6 +3718,9 @@ Begin
           { dossier Systeme OS2-Zero : WIN-OS/2 plein ecran et en fenetre
             (WINOS2.EXE, programmes Windows 3.x) }
           (U = 'WINOS2.EXE') Or
+          { dossier Systeme OS2-Zero : Emulateur PS1 (demonstration
+            C:\PS1\OS2DEMO.EXE et OS2DEMO.ISO) }
+          (U = 'PS1.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;
