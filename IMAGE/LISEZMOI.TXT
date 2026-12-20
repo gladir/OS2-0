@@ -4643,6 +4643,10 @@ Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin,
 Gestionnaire de fichiers, Liste des taches (double clic sur le fond).
 Aucun fichier de Microsoft n'est fourni. Pas encore : WinHelp,
 impression, son.
+Plein ecran : mode VESA 640 x 480 x 8 a memoire lineaire s'il existe
+(rapide, notamment sous VirtualBox), sinon VGA 16 couleurs ;
+WINOS2 /FS /VGA force le VGA. Sous VirtualBox et VMware, la souris
+integree (position absolue) fonctionne aussi en plein ecran.
 
 Calendrier (CALENDAR.EXE, dossier Productivite)
 -----------------------------------------------

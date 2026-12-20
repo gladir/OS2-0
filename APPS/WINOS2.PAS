@@ -43,6 +43,9 @@ Program WINOS2;
     WINOS2.EXE /SEP PROG.EXE         toujours dans une nouvelle session
                                      (session distincte)
     WINOS2.EXE /TEST PROG.EXE        essai : journal sur le port COM1
+    WINOS2.EXE /FS /VGA              plein ecran en VGA 16 couleurs (plans)
+                                     meme si un mode VESA 640 x 480 x 8 a
+                                     memoire lineaire existe
 
   Le noyau (partie 13g, KrnTaskCtl 220 a 227) ne donne que le mecanisme :
   selecteurs de la LDT dans la fenetre du processus, porte d'appel des
@@ -153,6 +156,8 @@ Function DosExecPgm(PObj, CbObj, Flags, PArg, PEnv, PRes, PName : LongInt) : Lon
 Function DosCreateThread(PTid, PFn, Param, Flags, CbStack : LongInt) : LongInt; External 'DOSCALLS' Name 'DosCreateThread';
 Function DosScanEnv(PName, PPVal : LongInt) : LongInt; External 'DOSCALLS' Name 'DosScanEnv';
 Function DosQueryCurrentDisk(PDisk, PLogical : LongInt) : LongInt; External 'DOSCALLS' Name 'DosQueryCurrentDisk';
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS' Name 'DosLoadModule';
+Function DosQueryProcAddr(HMod, Ordinal, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS' Name 'DosQueryProcAddr';
 Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
 
 Var
@@ -16098,58 +16103,293 @@ Begin
   End;
 End;
 
+{ ---- affichage plein ecran ----
+  Deux facons d'ecrire l'image de WIN-OS/2 (Fb, 8 bits par pel, couleurs
+  0 a 15) dans l'ecran :
+  - mode VESA 640 x 480 en 256 couleurs a memoire lineaire (KrnVideo 2 et
+    3, comme PM) : chaque ligne est recopiee telle quelle, quatre pels a
+    la fois ; la palette (DAC) recoit les 16 couleurs du VGA. C'est le
+    cas de VirtualBox, de QEMU et de la plupart des cartes ;
+  - sinon VGA 12h (640 x 480, 16 couleurs en quatre plans) : les pels
+    sont convertis en plans par une table (FsTab : 8 decalages pour 8
+    pels et les 4 plans a la fois), compares a une copie de l'ecran
+    (FsShad) et seuls les mots de 32 bits changes sont ecrits ; le
+    registre de masque des plans n'est reecrit que s'il change.
+  Avant, chaque ligne etait reecrite octet par octet dans les 4 plans,
+  avec 8 ecritures de ports par ligne : sous VirtualBox, ou chaque acces
+  a la memoire du VGA est emule, l'ecran se dessinait tres lentement. }
+
+Var
+  FsLfb, FsPitch, FsVbe, FsVbeLfb, FsMask : LongInt;
+  FsShadOk, FsNoVbe : Boolean;
+  FsTab : Array[0..255] Of LongInt;
+  FsShad : Array[0..3, 0..9599] Of LongInt;
+  FsPl : Array[0..3, 0..19] Of LongInt;
+
+{ un mode VESA 640 x 480 x 8 a memoire lineaire ; 0 s'il n'y en a pas }
+Procedure FsFindVbe;
+Var I, N : LongInt; E : Array[0..12] Of LongInt;
+Begin
+  FsVbe := 0; FsLfb := 0; FsVbeLfb := 0; FsPitch := 0;
+  If FsNoVbe Then Exit;
+  If KVideo(0, 0, 0) = 0 Then Exit;
+  N := KVideo(1, 0, 0);
+  For I := 0 To N - 1 Do
+    If (FsVbe = 0) And (KVideo(2, I, LongInt(@E)) <> 0) Then
+      If (E[1] = 640) And (E[2] = 480) And (E[3] = 8) And (E[5] <> 0) And (E[4] >= 640) Then
+      Begin
+        FsVbe := E[0]; FsPitch := E[4]; FsVbeLfb := E[5];
+      End;
+End;
+
+{ table de conversion : bit P de la couleur -> bit 0 de l'octet P }
+Procedure FsInitTab;
+Var C : LongInt;
+Begin
+  For C := 0 To 255 Do
+  Begin
+    FsTab[C] := 0;
+    If (C And 1) <> 0 Then FsTab[C] := FsTab[C] Or $00000001;
+    If (C And 2) <> 0 Then FsTab[C] := FsTab[C] Or $00000100;
+    If (C And 4) <> 0 Then FsTab[C] := FsTab[C] Or $00010000;
+    If (C And 8) <> 0 Then FsTab[C] := FsTab[C] Or $01000000;
+  End;
+End;
+
+{ mettre la session en mode graphique : VESA 8 bits, sinon VGA 12h }
+Procedure FsSetMode;
+Var I : LongInt;
+Begin
+  FsShadOk := False; FsMask := -1;
+  If (FsVbe <> 0) And (KVideo(3, FsVbe, 0) = 0) Then
+  Begin
+    FsLfb := FsVbeLfb;
+    { 256 couleurs : la valeur du pel est l'entree du DAC }
+    OutB($3C8, 0);
+    For I := 0 To 15 Do
+    Begin
+      OutB($3C9, (VgaRGB[I] And $FF) Shr 2);
+      OutB($3C9, ((VgaRGB[I] Shr 8) And $FF) Shr 2);
+      OutB($3C9, ((VgaRGB[I] Shr 16) And $FF) Shr 2);
+    End;
+    Exit;
+  End;
+  FsLfb := 0;
+  Dummy := KVideo(4, $12, 0);
+  FsPalette;
+End;
+
+{ la ligne Y de l'image, pointeur compris, dans FsLine[Xa..Xb-1] }
+Procedure FsBuildLine(Y, Xa, Xb : LongInt);
+Var X, Src, Cy, Cx, K, M : LongInt;
+Begin
+  Src := PixIdx(0, Y);
+  For X := Xa To Xb - 1 Do FsLine[X] := Fb^[Src + X];
+  Cy := Y - FsCurY;
+  If (Cy >= 0) And (Cy < 19) And (CursorCount >= 0) Then
+    For K := 0 To 15 Do
+    Begin
+      Cx := FsCurX + K;
+      If (Cx >= Xa) And (Cx < Xb) And (Cx < ScrW) Then
+      Begin
+        M := $8000 Shr K;
+        If (CurImg[Cy] And M) <> 0 Then FsLine[Cx] := 15
+        Else If (CurMask[Cy] And M) <> 0 Then FsLine[Cx] := 0;
+      End;
+    End;
+End;
+
 Procedure FsFlushRect(X1, Y1, X2, Y2 : LongInt);
-Var Y, X, P, Xb1, Xb2, B, K, Src, Bit, A, Cy, Cx, M : LongInt;
+Var Y, X, P, Xd1, Xd2, D, G, K, A, Acc, W : LongInt;
 Begin
   If X1 < 0 Then X1 := 0;
   If Y1 < 0 Then Y1 := 0;
   If X2 > ScrW Then X2 := ScrW;
   If Y2 > ScrH Then Y2 := ScrH;
   If (X1 >= X2) Or (Y1 >= Y2) Then Exit;
-  Xb1 := X1 Shr 3; Xb2 := (X2 + 7) Shr 3;
+  { mots de 32 bits : 4 pels (VESA) ou 32 pels (plans du VGA) }
+  If FsLfb <> 0 Then
+  Begin
+    Xd1 := X1 And Not 3; Xd2 := (X2 + 3) And Not 3;
+    For Y := Y1 To Y2 - 1 Do
+    Begin
+      FsBuildLine(Y, Xd1, Xd2);
+      A := FsLfb + Y * FsPitch;
+      X := Xd1;
+      While X < Xd2 Do
+      Begin
+        PL(A + X)^ := PL(LongInt(@FsLine[X]))^;
+        Inc(X, 4);
+      End;
+    End;
+    Exit;
+  End;
+  Xd1 := X1 Shr 5; Xd2 := (X2 + 31) Shr 5;
+  If Xd2 > 20 Then Xd2 := 20;
   OutB($3CE, 5); OutB($3CF, 0);      { mode d'ecriture 0 }
   OutB($3CE, 1); OutB($3CF, 0);      { pas de set/reset }
   OutB($3CE, 3); OutB($3CF, 0);
   OutB($3CE, 8); OutB($3CF, $FF);    { tous les bits }
   For Y := Y1 To Y2 - 1 Do
   Begin
-    Src := PixIdx(0, Y);
-    For X := Xb1 * 8 To Xb2 * 8 - 1 Do FsLine[X] := Fb^[Src + X];
-    { pointeur de la souris }
-    Cy := Y - FsCurY;
-    If (Cy >= 0) And (Cy < 19) And (CursorCount >= 0) Then
-      For K := 0 To 15 Do
-      Begin
-        Cx := FsCurX + K;
-        If (Cx >= Xb1 * 8) And (Cx < Xb2 * 8) And (Cx < ScrW) Then
-        Begin
-          M := $8000 Shr K;
-          If (CurImg[Cy] And M) <> 0 Then FsLine[Cx] := 15
-          Else If (CurMask[Cy] And M) <> 0 Then FsLine[Cx] := 0;
-        End;
-      End;
-    A := $A0000 + Y * 80;
-    For P := 0 To 3 Do
+    FsBuildLine(Y, Xd1 * 32, Xd2 * 32);
+    { 8 pels -> un octet de chacun des 4 plans }
+    For D := Xd1 To Xd2 - 1 Do
     Begin
-      OutB($3C4, 2); OutB($3C5, 1 Shl P);
-      Bit := 1 Shl P;
-      For X := Xb1 To Xb2 - 1 Do
+      For P := 0 To 3 Do FsPl[P, D] := 0;
+      For G := 0 To 3 Do
       Begin
-        B := 0;
-        For K := 0 To 7 Do
-          If (FsLine[X * 8 + K] And Bit) <> 0 Then B := B Or ($80 Shr K);
-        PB(A + X)^ := B;
+        Acc := 0;
+        X := D * 32 + G * 8;
+        For K := 0 To 7 Do Acc := (Acc Shl 1) Or FsTab[FsLine[X + K]];
+        For P := 0 To 3 Do
+          FsPl[P, D] := FsPl[P, D] Or (((Acc Shr (P * 8)) And $FF) Shl (G * 8));
       End;
     End;
+    A := $A0000 + Y * 80;
+    W := Y * 20;
+    For P := 0 To 3 Do
+      For D := Xd1 To Xd2 - 1 Do
+        If Not FsShadOk Or (FsShad[P, W + D] <> FsPl[P, D]) Then
+        Begin
+          If FsMask <> P Then
+          Begin
+            OutB($3C4, 2); OutB($3C5, 1 Shl P);
+            FsMask := P;
+          End;
+          PL(A + D * 4)^ := FsPl[P, D];
+          FsShad[P, W + D] := FsPl[P, D];
+        End;
   End;
-  OutB($3C4, 2); OutB($3C5, $F);
+  If (X1 = 0) And (Y1 = 0) And (X2 = ScrW) And (Y2 = ScrH) Then FsShadOk := True;
+End;
+
+{ ---- souris integree de VirtualBox et de VMware (plein ecran) ----
+  Sous VirtualBox avec l'integration de la souris (et sous VMware avec
+  les VMware Tools), le pointeur de l'hote est cache par VBOXGST.DLL et
+  les paquets PS/2 ne portent plus de deplacement : la position est
+  absolue (0..65535) et se lit par la fonction 1 de VBOXGST.DLL (ou
+  VMWTOOLS.DLL), commande 2, comme le fait MOUCALLS.DLL pour les
+  sessions en mode texte. Sans cela, le pointeur de WIN-OS/2 plein ecran
+  restait immobile au centre (ou semblait disparaitre). Les paquets du
+  Serveur Bureau a distance (bit 16) sont aussi absolus. }
+
+Var
+  FsAbFn : LongInt;
+  FsAbPk : Array[0..7] Of LongInt;
+  FsAbName : Array[0..15] Of Byte;
+  FsAbFail : Array[0..63] Of Byte;
+
+Function FsCallPtr1(F, A1 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,A1
+    push eax
+    mov eax,F
+    call eax
+    add esp,4
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  FsCallPtr1 := R;
+End;
+
+{ lecture d'un mot de configuration PCI (bus 0, fonction 0) }
+Function FsPciId(D : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := $80000000 Or (D Shl 11);
+  asm
+    mov edx,3320
+    mov eax,V
+    out dx,eax
+    mov edx,3324
+    in eax,dx
+    mov V,eax
+  end;
+  FsPciId := V;
+End;
+
+{ le VMMDev de VirtualBox (PCI 80EEh:CAFEh) est-il present ? }
+Function FsVmmDev : Boolean;
+Var D : LongInt;
+Begin
+  FsVmmDev := False;
+  For D := 0 To 31 Do
+    If FsPciId(D) = LongInt($CAFE80EE) Then FsVmmDev := True;
+End;
+
+{ porte derobee de VMware (port 5658h) et carte VMware SVGA II
+  (PCI 15ADh:0405h) ; QEMU repond aussi a la porte derobee }
+Function FsVmware : Boolean;
+Var A, B, D : LongInt; R : Boolean;
+Begin
+  A := 0; B := 0;
+  asm
+    push ebx
+    mov eax,1447909480
+    mov ebx,-1
+    mov ecx,10
+    mov edx,22104
+    in eax,dx
+    mov A,eax
+    mov B,ebx
+    pop ebx
+  end;
+  R := (B = 1447909480) And (A <> -1);
+  If R Then
+  Begin
+    R := False;
+    For D := 0 To 31 Do
+      If FsPciId(D) = $040515AD Then R := True;
+  End;
+  FsVmware := R;
+End;
+
+{ position absolue (0..65535) ; faux si la souris n'est pas integree
+  (machine reelle, QEMU, ou souris capturee par l'hote) }
+Function FsAbs(Var X, Y, Bt : LongInt) : Boolean;
+Var H, F, K : LongInt; S : String;
+Begin
+  FsAbs := False;
+  If FsAbFn = 0 Then
+  Begin
+    FsAbFn := -1;
+    If FsVmmDev Then S := 'VBOXGST'
+    Else If FsVmware Then S := 'VMWTOOLS'
+    Else Exit;
+    For K := 1 To Length(S) Do FsAbName[K - 1] := Ord(S[K]);
+    FsAbName[Length(S)] := 0;
+    H := 0; F := 0;
+    If DosLoadModule(LongInt(@FsAbFail), 64, LongInt(@FsAbName), LongInt(@H)) = 0 Then
+      If (DosQueryProcAddr(H, 1, 0, LongInt(@F)) = 0) And (F <> 0) Then
+      Begin
+        FsAbPk[0] := 1;
+        If FsCallPtr1(F, LongInt(@FsAbPk)) <> 0 Then FsAbFn := F;
+      End;
+  End;
+  If FsAbFn = -1 Then Exit;
+  FsAbPk[0] := 2; FsAbPk[3] := 0; FsAbPk[4] := 0;
+  If FsCallPtr1(FsAbFn, LongInt(@FsAbPk)) = 0 Then Exit;
+  X := FsAbPk[1]; Y := FsAbPk[2];
+  { VMware : les boutons viennent aussi de la souris absolue }
+  If FsAbPk[4] <> 0 Then Bt := FsAbPk[3] And 7;
+  FsAbs := True;
 End;
 
 Procedure FsRun;
-Var Mine : Boolean; Ep, E, Sa, K, Sc, Ch, St, Mods, Bt, X, Y : LongInt;
+Var Mine : Boolean; Ep, E, Sa, K, Sc, Ch, St, Mods, Bt, X, Y, B, Ax, Ay, T0 : LongInt;
     Kb : Array[0..3] Of LongInt; Mo : Array[0..3] Of LongInt; Sx : Array[0..15] Of LongInt;
 Begin
   Dummy := KSes(8, 1, 0);           { la session est graphique }
+  FsInitTab;
+  FsFindVbe;
   Sa := KSes(15, 0, 0);
   Mine := False; Ep := -1;
   FsCurX := ScrW Div 2; FsCurY := ScrH Div 2;
@@ -16162,11 +16402,15 @@ Begin
       If Not Mine Or (E <> Ep) Then
       Begin
         Mine := True; Ep := E;
-        Dummy := KVideo(4, $12, 0);
-        FsPalette;
+        FsSetMode;
         DirtyOn := False;
         FullAt := 0;
+        T0 := KTicks;
         FsFlushRect(0, 0, ScrW, ScrH);
+        If FsLfb <> 0 Then
+          Log('Plein ecran : VESA 640 x 480 x 8 (mode ' + IStr(FsVbe) + '), recopie de l''ecran ' + IStr(KTicks - T0) + ' ms')
+        Else
+          Log('Plein ecran : VGA 640 x 480 x 16 (plans), recopie de l''ecran ' + IStr(KTicks - T0) + ' ms');
         While KMouRead(LongInt(@Mo)) = 1 Do ;
       End;
       { clavier }
@@ -16185,17 +16429,48 @@ Begin
       K := 0;
       While (K < 64) And (KMouRead(LongInt(@Mo)) = 1) Do
       Begin
-        X := X + Mo[0]; Y := Y + Mo[1];
+        B := Mo[2];
+        If (B And $10000) <> 0 Then
+        Begin
+          { paquet absolu du Serveur Bureau a distance }
+          X := (Mo[0] * ScrW) Div 65536; Y := (Mo[1] * ScrH) Div 65536;
+        End
+        Else If FsAbs(Ax, Ay, B) Then
+        Begin
+          { souris integree : le paquet PS/2 ne porte que les boutons }
+          X := (Ax * ScrW) Div 65536; Y := (Ay * ScrH) Div 65536;
+        End
+        Else
+        Begin
+          X := X + Mo[0]; Y := Y + Mo[1];
+        End;
+        B := B And 7;
         If X < 0 Then X := 0;
         If Y < 0 Then Y := 0;
         If X >= ScrW Then X := ScrW - 1;
         If Y >= ScrH Then Y := ScrH - 1;
-        If (Mo[2] And 7) <> Bt Then
+        If B <> Bt Then
         Begin
-          MouseIn(X, Y, Mo[2] And 7);
-          Bt := Mo[2] And 7;
+          MouseIn(X, Y, B);
+          Bt := B;
         End;
         Inc(K);
+      End;
+      { souris integree : la position peut changer sans paquet PS/2 }
+      If K = 0 Then
+      Begin
+        B := Bt;
+        If FsAbs(Ax, Ay, B) Then
+        Begin
+          X := (Ax * ScrW) Div 65536; Y := (Ay * ScrH) Div 65536;
+          If X >= ScrW Then X := ScrW - 1;
+          If Y >= ScrH Then Y := ScrH - 1;
+          If B <> Bt Then
+          Begin
+            MouseIn(X, Y, B);
+            Bt := B;
+          End;
+        End;
       End;
       If (X <> FsCurX) Or (Y <> FsCurY) Then
       Begin
@@ -18787,6 +19062,13 @@ Begin
       If (U = '/TEST') Or (U = '-TEST') Then
       Begin
         TestMode := True;
+        Continue;
+      End;
+      If (U = '/VGA') Or (U = '-VGA') Then
+      Begin
+        { plein ecran : VGA 16 couleurs en plans meme si un mode VESA
+          a memoire lineaire existe (essais, cartes a VESA defectueux) }
+        FsNoVbe := True;
         Continue;
       End;
       If (U = '/WIN') Or (U = '-WIN') Then Continue;
