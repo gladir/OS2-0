@@ -16488,16 +16488,16 @@ Begin
         'Pas encore appliqu'#130' par OS2-Zero : la valeur est gard'#130'e avec l''objet et transmise '#133' la session DOS, mais la machine virtuelle ne s''en sert pas encore.');
   DsAdd('DOS_HIGH', 2, 0, 'OFF', 0, 0, 0, '', '', 2,
         'Charge DOS dans la zone de m'#130'moire haute (HMA, les 64 Ko au-dessus de 1 Mo), comme DOS=HIGH, pour laisser plus de m'#130'moire conventionnelle aux programmes.',
-        'Appliqu'#130' en partie par OS2-Zero : INT 21h 3306h signale DOS en HMA et le pilote XMS refuse alors la HMA au programme ; le DOS int'#130'gr'#130' reste dans le noyau.');
+        'Appliqu'#130' en partie : 3306h signale DOS en HMA, XMS dit la HMA occup'#130'e (01h : erreur 91h), MEM l''affiche. Le DOS int'#130'gr'#130' est dans le noyau et n''occupe pas de m'#130'moire conventionnelle : rien '#133' y gagner.');
   DsAdd('DOS_RMSIZE', 2, 1, '640', 128, 640, 16, 'Ko', '', 1,
         'M'#130'moire conventionnelle (sous 640 Ko) donn'#130'e '#133' la session DOS. Une valeur plus petite simule une machine moins '#130'quip'#130'e ou laisse de la place '#133' la fen'#136'tre EMS.',
         'Appliqu'#130' par OS2-Zero : INT 12h, le mot 40h:13h du BIOS et le dernier bloc de m'#130'moire (MCB) suivent cette valeur.');
-  DsAdd('DOS_UMB', 2, 0, 'OFF', 0, 0, 0, '', '', 0,
+  DsAdd('DOS_UMB', 2, 0, 'OFF', 0, 0, 0, '', '', 1,
         'Laisse DOS g'#130'rer les blocs de m'#130'moire sup'#130'rieure (UMB, entre 640 Ko et 1 Mo), comme DOS=UMB : DEVICEHIGH et LOADHIGH peuvent alors s''en servir.',
-        'Pas encore appliqu'#130' par OS2-Zero : la machine virtuelle n''offre pas encore d''UMB ; la valeur est gard'#130'e et transmise '#133' la session.');
-  DsAdd('DPMI_DOS_API', 2, 2, 'AUTO', 0, 0, 0, '', 'AUTO|ENABLED|DISABLED', 0,
+        'Appliqu'#130' par OS2-Zero : la m'#130'moire libre de C800h '#133' EFFFh (hors cadre EMS) devient des UMB du DOS (LOADHIGH, INT 21h 5802h/5803h, strat'#130'gies 40h/80h, MEM) ; '#133' OFF, le pilote XMS les donne (10h '#133' 12h).');
+  DsAdd('DPMI_DOS_API', 2, 2, 'AUTO', 0, 0, 0, '', 'AUTO|ENABLED|DISABLED', 1,
         'Traduction des appels DOS (INT 21h) faits en mode prot'#130'g'#130' par un programme DPMI. AUTO : selon le programme ; ENABLED : toujours ; DISABLED : jamais (le programme a son propre extenseur).',
-        'Pas encore appliqu'#130' par OS2-Zero : le serveur DPMI traduit toujours les appels DOS du mode prot'#130'g'#130' (comme ENABLED).');
+        'Appliqu'#130' par OS2-Zero : AUTO traduit l''INT 21h du mode prot'#130'g'#130' ; ENABLED aussi les services du BIOS '#133' tampon (INT 10h, 15h C0h) ; DISABLED renvoie l''INT 21h en mode r'#130'el sans traduction (sauf 4Ch).');
   DsAdd('DPMI_MEMORY_LIMIT', 2, 1, '64', 0, 512, 1, 'Mo', '', 1,
         'M'#130'moire en mode prot'#130'g'#130' (DPMI 0.9) offerte aux programmes DOS '#133' extenseur (DOS4GW, Borland...). 0 : pas de serveur DPMI. Warp 3 donne 2 Mo par d'#130'faut ; OS2-Zero 64 Mo, comme Warp 4.',
         'Appliqu'#130' par OS2-Zero : les blocs DPMI (INT 31h 0501h) et l''information 0500h sont limit'#130's '#133' cette taille ; '#133' 0, INT 2Fh 1687h ne signale plus de serveur DPMI.');

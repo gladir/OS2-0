@@ -4241,10 +4241,24 @@ Appliques par la machine : DOS_RMSIZE, DOS_FILES, DOS_LASTDRIVE,
 DOS_BREAK, DOS_VERSION, DOS_AUTOEXEC, DOS_SHELL, DOS_STARTUP_DRIVE,
 DOS_BACKGROUND_EXECUTION, EMS_MEMORY_LIMIT, EMS_FRAME_LOCATION,
 XMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MINIMUM_HMA, DPMI_MEMORY_LIMIT,
-HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY, KBD_CTRL_BYPASS. Les autres
-(DOS_HIGH, DOS_UMB, DPMI_DOS_API, COM_*, VIDEO_*...) sont gardes mais pas
-encore appliques. MEM affiche la vraie memoire conventionnelle
-(DOS_RMSIZE).
+HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY, KBD_CTRL_BYPASS, et
+maintenant DOS_HIGH, DOS_UMB et DPMI_DOS_API (voir plus bas). Les autres
+(COM_*, VIDEO_*...) sont gardes mais pas encore appliques. MEM affiche
+la vraie memoire conventionnelle (DOS_RMSIZE).
+
+Parametres DOS : DOS_HIGH, DOS_UMB et DPMI_DOS_API
+--------------------------------------------------
+DOS_UMB=ON : la memoire libre de C800h a EFFFh (hors cadre EMS ; 96 Ko
+avec le cadre en E000h, 160 Ko sans EMS) devient des blocs de memoire
+superieure geres par le DOS : LOADHIGH (LH) y charge un programme,
+INT 21h 5802h/5803h les lie, MEM les affiche. DOS_UMB=OFF : le pilote
+XMS les donne aux programmes (fonctions 10h a 12h).
+DOS_HIGH=ON : INT 21h 3306h et le pilote XMS signalent DOS en HMA, MEM
+l'affiche ; le DOS integre est dans le noyau, la memoire conventionnelle
+libre ne change pas.
+DPMI_DOS_API : AUTO traduit l'INT 21h du mode protege ; ENABLED traduit
+aussi les services du BIOS a tampon (INT 10h, 15h C0h) ; DISABLED ne
+traduit rien (le programme passe par l'appel DPMI 0300h).
 
 DOS a partir de A: (DOS_STARTUP_DRIVE)
 --------------------------------------

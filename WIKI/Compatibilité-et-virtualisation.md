@@ -257,8 +257,8 @@ Limites : une seule session DOS à la fois ; les modes graphiques s'affichent en
 Les valeurs différentes du défaut sont gardées dans <b>OS2.INI</b> (application PMSHELL_PGM, clé « objet nom »). Au lancement, le bureau les passe dans le bloc d'environnement de <b>DosExecPgm</b> (lignes NOM=VALEUR) ; le noyau les retire de l'environnement (CreateProcessA, VsTake) et les applique à la machine virtuelle DOS (LoadDosProgram, VsLoad), après les <code>SET DOS_RMSIZE=...</code> du système (CONFIG.SYS ou invite de commandes), qui valent pour toutes les sessions DOS.
 
 <table>
-	<tr><th>Appliqués par la machine virtuelle (19)</th><td>KBD_CTRL_BYPASS, DOS_RMSIZE, DPMI_MEMORY_LIMIT, EMS_FRAME_LOCATION, EMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MEMORY_LIMIT, XMS_MINIMUM_HMA, DOS_AUTOEXEC, DOS_BACKGROUND_EXECUTION, DOS_BREAK, DOS_FILES, DOS_LASTDRIVE, DOS_SHELL, DOS_STARTUP_DRIVE, DOS_VERSION, HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY</td></tr>
-	<tr><th>Gardés avec l'objet, pas encore appliqués (33)</th><td>KBD_ALTHOME_BYPASS, KBD_BUFFER_EXTEND, KBD_RATE_LOCK, DOS_HIGH, DOS_UMB, DPMI_DOS_API, DPMI_NETWORK_BUFF_SIZE, EMS_HIGH_OS_MAP_REGION, EMS_LOW_OS_MAP_REGION, MEM_EXCLUDE_REGIONS, MEM_INCLUDE_REGIONS, MOUSE_EXCLUSIVE_ACCESS, TOUCH_EXCLUSIVE_ACCESS, PRINT_SEPARATE_OUTPUT, PRINT_TIMEOUT, VIDEO_8514A_XGA_IOTRAP, VIDEO_FASTPASTE, VIDEO_MODE_RESTRICTION, VIDEO_ONDEMAND_MEMORY, VIDEO_RETRACE_EMULATION, VIDEO_ROM_EMULATION, VIDEO_SWITCH_NOTIFICATION, VIDEO_WINDOW_REFRESH, COM_DIRECT_ACCESS, COM_HOLD, COM_RECEIVE_BUFFER_FLUSH, COM_SELECT, DOS_DEVICE, DOS_FCBS, DOS_FCBS_KEEP, HW_ROM_TO_RAM, HW_TIMER, INT_DURING_IO</td></tr>
+	<tr><th>Appliqués par la machine virtuelle (22)</th><td>KBD_CTRL_BYPASS, DOS_RMSIZE, DOS_HIGH (en partie, voir plus bas), DOS_UMB, DPMI_DOS_API, DPMI_MEMORY_LIMIT, EMS_FRAME_LOCATION, EMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MEMORY_LIMIT, XMS_MINIMUM_HMA, DOS_AUTOEXEC, DOS_BACKGROUND_EXECUTION, DOS_BREAK, DOS_FILES, DOS_LASTDRIVE, DOS_SHELL, DOS_STARTUP_DRIVE, DOS_VERSION, HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY</td></tr>
+	<tr><th>Gardés avec l'objet, pas encore appliqués (30)</th><td>KBD_ALTHOME_BYPASS, KBD_BUFFER_EXTEND, KBD_RATE_LOCK, DPMI_NETWORK_BUFF_SIZE, EMS_HIGH_OS_MAP_REGION, EMS_LOW_OS_MAP_REGION, MEM_EXCLUDE_REGIONS, MEM_INCLUDE_REGIONS, MOUSE_EXCLUSIVE_ACCESS, TOUCH_EXCLUSIVE_ACCESS, PRINT_SEPARATE_OUTPUT, PRINT_TIMEOUT, VIDEO_8514A_XGA_IOTRAP, VIDEO_FASTPASTE, VIDEO_MODE_RESTRICTION, VIDEO_ONDEMAND_MEMORY, VIDEO_RETRACE_EMULATION, VIDEO_ROM_EMULATION, VIDEO_SWITCH_NOTIFICATION, VIDEO_WINDOW_REFRESH, COM_DIRECT_ACCESS, COM_HOLD, COM_RECEIVE_BUFFER_FLUSH, COM_SELECT, DOS_DEVICE, DOS_FCBS, DOS_FCBS_KEEP, HW_ROM_TO_RAM, HW_TIMER, INT_DURING_IO</td></tr>
 </table>
 
 Essai dans QEMU : DOS_RMSIZE ramené de 640 à 512 Ko (bouton - huit fois, Enregistrer), puis DOS plein écran et <b>MEM</b> : 524 288 octets de mémoire conventionnelle et 517 472 disponibles (655 360 et 648 544 avec la valeur par défaut). La commande MEM de l'interpréteur intégré affiche maintenant la vraie taille de la mémoire conventionnelle (DOS_RMSIZE) au lieu d'un 655 360 fixe.
@@ -278,7 +278,32 @@ Essai dans QEMU : DOS_RMSIZE ramené de 640 à 512 Ko (bouton - huit fois, Enreg
 	</tr>
 </table>
 
-Limites : DOS_HIGH, DOS_UMB, DPMI_DOS_API et les autres paramètres de la seconde ligne du tableau sont gardés et transmis à la session, mais la machine virtuelle ne s'en sert pas encore (elle n'a ni zone haute HMA ni blocs UMB) ; la conservation des valeurs après un redémarrage n'a pas encore été vérifiée.
+Limites : les paramètres de la seconde ligne du tableau sont gardés et transmis à la session, mais la machine virtuelle ne s'en sert pas encore ; la conservation des valeurs après un redémarrage n'a pas encore été vérifiée. (<b>Corrigé</b> : DOS_HIGH, DOS_UMB et DPMI_DOS_API, autrefois dans cette ligne, sont maintenant appliqués ; voir ci-dessous.)
+
+<b>Nouveau : DOS_HIGH, DOS_UMB et DPMI_DOS_API appliqués.</b>
+
+<ul>
+	<li><b>DOS_HIGH</b> (ON/OFF, défaut OFF) : à ON, INT 21h 3306h signale DOS en HMA (DH bit 4), le pilote XMS dit la HMA présente mais occupée (fonction 00h : DX=1 ; 01h : erreur 91h) et MEM affiche « MS-DOS reside dans la zone de memoire haute (HMA) ». XMS_MINIMUM_HMA garde son effet à OFF (erreur 92h pour une demande plus petite). Le DOS intégré d'OS2-Zero est écrit dans le noyau et n'occupe que 512 octets en 0600h : il n'y a rien à déplacer, et la mémoire conventionnelle libre (environ 648 Ko) est la même à ON et à OFF ; elle vaut déjà mieux que Warp avec DOS=HIGH,UMB. La HMA elle-même reste au noyau, lié à 1 Mo.</li>
+	<li><b>DOS_UMB</b> (ON/OFF, défaut OFF) : la mémoire libre de la machine entre C800h et EFFFh, sans le cadre EMS, forme les blocs de mémoire supérieure (96 Ko avec le cadre en E000h, 160 Ko sans EMS ; deux zones si le cadre est au milieu, par exemple D000h). À ON, le DOS les gère comme MS-DOS 5 avec DOS=UMB : chaîne de MCB (blocs « SC » du système pour l'écran, la ROM et le cadre EMS), INT 21h 5802h/5803h (lien), stratégies 5801h 40h/80h, <code>LOADHIGH</code>/<code>LH</code> (le programme et son environnement vont dans la plus grande UMB s'ils y tiennent). MEM affiche la mémoire supérieure, et MEM /C, /D et /F montrent les blocs sous « -- memoire superieure (UMB) -- ». Le pilote XMS refuse alors ses fonctions 10h à 12h (B1h, B2h), comme HIMEM+EMM386. À OFF, ce sont les programmes qui obtiennent ces zones par XMS (10h demande, 11h libère, 12h change la taille) et MEM affiche ce qui reste libre pour XMS. DEVICEHIGH n'existe pas (le DOS intégré n'a pas de CONFIG.SYS) ; les options /L et /S de LOADHIGH sont acceptées sans effet. Avec DOS_STARTUP_DRIVE, le DOS démarré obtient ces zones par XMS 10h.</li>
+	<li><b>DPMI_DOS_API</b> (AUTO, ENABLED, DISABLED ; défaut AUTO) : AUTO traduit l'INT 21h faite en mode protégé par un programme DPMI (pointeurs sélecteur:décalage, décalages 32 bits d'un client 32 bits, tampons au-dessus de 1 Mo, extensions MS-DOS) et renvoie les interruptions du BIOS telles quelles en mode réel. ENABLED traduit en plus les services du BIOS qui prennent un tampon (INT 10h 1002h, 1009h, 1012h, 1017h, 1130h, 13h et 1Bh ; INT 15h C0h), quand aucun programme en mode réel n'a détourné leur vecteur. DISABLED ne traduit rien : l'INT 21h part en mode réel avec ses seuls registres (sauf la fin du programme, 4Ch), l'API « MS-DOS » (INT 2Fh 168Ah) n'existe pas, et le programme doit utiliser l'appel 0300h. <b>Corrigé</b> en même temps : INT 21h 1Bh et 1Ch appelées en mode protégé rendent DS en sélecteur (elles rendaient un segment).</li>
+</ul>
+
+Essais dans QEMU, avec de petits programmes d'essai non livrés : MEM par défaut (648 544 octets disponibles, 98 304 octets de mémoire supérieure libres pour XMS) ; DOS_HIGH=ON (3306h DX=1000h, XMS 00h DX=1, 01h erreur 91h) ; DOS_UMB=ON (5803h puis 5802h AL=1, allocation 48h avec la stratégie 80h en C801h, XMS 10h refusé par B1h ; <code>LH C:\TSRT.COM</code> : programme résident en C80Ch au lieu de 01BDh ; MEM /C) ; cadre EMS en D000h (MEM /D : deux zones) ; DPMI_DOS_API (AUTO : fichier écrit et relu depuis un tampon au-dessus de 1 Mo ; ENABLED : en plus INT 10h 13h affiche ce tampon ; DISABLED : 168Ah absent, 3Ch échoue comme prévu, 4Ch termine) ; TESTVDM : 36 essais réussis sur 36 avec les valeurs par défaut et avec DOS_UMB=ON et DOS_HIGH=ON ; réglage de DOS_UMB par le carnet de l'objet « Fenêtre DOS ». Pas essayé : un client DPMI 32 bits (DOS4GW, DJGPP), XMS 12h, les autres services ENABLED que 13h et 1130h.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_UMB_DLG.png" width="400" alt="Paramètre DOS_UMB"><br><i>DOS_UMB dans la boîte des paramètres : « appliqué »</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_UMB.png" width="400" alt="LOADHIGH et MEM /C"><br><i>LOADHIGH et MEM /C avec DOS_UMB=ON</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_UMB_EMS.png" width="400" alt="MEM /D, cadre EMS en D000h"><br><i>MEM /D, cadre EMS en D000h : deux zones de mémoire supérieure</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_HIGH.png" width="400" alt="DOS_HIGH=ON"><br><i>DOS_HIGH=ON : MEM, 3306h et XMS</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_DPMI.png" width="400" alt="DPMI_DOS_API=ENABLED"><br><i>DPMI_DOS_API=ENABLED : appels DOS et BIOS depuis le mode protégé</i></td>
+		<td></td>
+	</tr>
+</table>
 
 ## DOS à partir de A: (DOS_STARTUP_DRIVE)
 
