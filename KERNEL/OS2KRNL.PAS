@@ -465,6 +465,20 @@ Var
   { session montree dans une fenetre de PM (PMVIOP lit son ecran) ; plein
     ecran automatique d'un mode graphique }
   VmWinSeen, VmAutoFs : Boolean;
+  { parametres DOS de la machine (DOS_RMSIZE, EMS_MEMORY_LIMIT... comme
+    les "Parametres DOS" d'OS/2 Warp ; VsLoad, partie 13b) et ceux que
+    CreateProcessA a recus pour la session suivante (VsPend : entrees
+    NOM=VALEUR du bloc d'environnement de DosExecPgm) }
+  VsPend           : Array[0..2047] Of Byte;
+  VsPendN          : LongInt;
+  VsRmKB, VsFiles, VsLastDrv, VsEmsKB, VsEmsSeg, VsXmsKB, VsXmsH, VsXmsHma : LongInt;
+  VsDpmiMB, VsIdleSec, VsIdleSens, VsKbdByp, VsVidRestr, VsIdleT : LongInt;
+  VsHigh, VsUmb, VsBreak, VsNoSound, VsBgExec : Boolean;
+  VsAutoexec, VsShell : String;
+  VsStartup : String;              { DOS_STARTUP_DRIVE : A: ou fichier image }
+  VsVerN           : LongInt;
+  VsVerName        : Array[0..31] Of String[12];
+  VsVerVal, VsVerCnt : Array[0..31] Of LongInt;
   { machine de VIRTUAL.EXE en mode V86 (partie 13e) : en cours, sa tache,
     retour force a l'application par la minuterie (CS:IP sauves) }
   VxV86On, VxTramp : Boolean;
@@ -2389,7 +2403,12 @@ Begin
   End;
   { Alt+Echap : session suivante ; Ctrl+Echap (hors de PM) : retour a
     Presentation Manager (pas quand l'ordinateur est verrouille) }
-  If (Up = 0) And (Sc = $01) And Not KbdE0 And ((KbdState And $000C) <> 0) And Not SasLock Then
+  { KBD_CTRL_BYPASS de la session DOS au premier plan : Alt+Echap
+    (ALT_ESC) ou Ctrl+Echap (CTRL_ESC) laisse au programme DOS }
+  If (Up = 0) And (Sc = $01) And Not KbdE0 And ((KbdState And $000C) <> 0) And Not SasLock And
+     Not (VmOn And (FgSess = VmSess) And
+          (((VsKbdByp = 1) And ((KbdState And $0008) <> 0)) Or
+           ((VsKbdByp = 2) And ((KbdState And $0008) = 0)))) Then
     If ((KbdState And $0008) <> 0) Or ((PmSess >= 0) And (FgSess <> PmSess)) Then
     Begin
       If (KbdState And $0008) <> 0 Then PendSwitch := NextSessOf(FgSess) Else PendSwitch := PmSess;
@@ -11054,6 +11073,263 @@ Begin
   end;
 End;
 
+{ ==================================================================== }
+{ Parametres DOS des sessions (DOS_RMSIZE, EMS_MEMORY_LIMIT...)        }
+{ ==================================================================== }
+{ Comme les "Parametres DOS" d'un objet programme d'OS/2 Warp, chaque
+  machine virtuelle DOS (partie 13b) recoit ses reglages sous la forme
+  NOM=VALEUR :
+  - dans le bloc d'environnement passe a DosExecPgm (pEnv), donc a
+    CreateProcessA (lpEnvironment) : le bureau y met les parametres DOS
+    de l'objet programme. CreateProcessA garde les entrees reconnues
+    (VsTake, tampon VsPend) pour la machine que LoadProgram va creer, puis
+    les oublie (un programme OS/2 ne les voit pas) ;
+  - dans l'environnement du systeme (SET DOS_RMSIZE=256 dans CONFIG.SYS
+    ou a l'invite de commandes) : valeur de toutes les sessions DOS
+    lancees ensuite, sauf si l'objet en donne une autre.
+  LoadDosProgram (VsLoad) part des valeurs par defaut d'OS/2 Warp,
+  applique l'environnement du systeme puis les parametres de l'objet ;
+  VmSetup et les services de la machine les utilisent. Valeurs : ON/OFF
+  (ou 1/0), nombres (ramenes dans les bornes de Warp), choix (AUTO,
+  NONE, CGA...) ; les valeurs de plusieurs lignes (DOS_VERSION) separent
+  leurs lignes par des ; (ou des retours a la ligne). Les parametres que
+  la machine n'applique pas encore (DOS_DEVICE, COM_*, PRINT_*...) sont
+  acceptes et ignores. }
+
+Procedure VsVersions(Txt : String); Forward;
+
+{ valeurs par defaut de Warp 3 (DPMI : 64 Mo, comme Warp 4). DOS_VERSION :
+  la liste d'origine de Warp, sans les entrees de WIN-OS/2 (EXCEL.EXE,
+  WIN200.BIN) ; la meme liste est le defaut du carnet du bureau }
+Const
+  VsVerDef = 'DCJSS02.EXE,3,40,255;DFIA0MOD.SYS,3,40,255;DXMA0MOD.SYS,3,40,255;FD16-700.SYS,3,40,255;' +
+             'LANMSGDD.SYS,3,40,255;NET3.COM,3,40,255;NETWKSTA.EXE,3,40,255;PSCPG.COM,3,40,255;SAF.EXE,3,40,255';
+
+Procedure VsDefaults;
+Begin
+  VsRmKB := 640; VsFiles := 20; VsLastDrv := 26;
+  VsEmsKB := 2048; VsEmsSeg := $E000;
+  VsXmsKB := 2048; VsXmsH := 32; VsXmsHma := 0; VsDpmiMB := 64;
+  VsIdleSec := 0; VsIdleSens := 75; VsIdleT := 0; VsKbdByp := 0; VsVidRestr := 0;
+  VsHigh := False; VsUmb := False; VsBreak := False; VsNoSound := False;
+  VsBgExec := True;
+  VsAutoexec := ''; VsShell := ''; VsStartup := '';
+  VsVersions(VsVerDef);
+End;
+
+{ nombre entre Lo et Hi (Def si le texte n'est pas un nombre) }
+Function VsNum(Txt : String; Lo, Hi, Def : LongInt) : LongInt;
+Var V, E : LongInt;
+Begin
+  Val(Trim(Txt), V, E);
+  If E <> 0 Then V := Def;
+  If V < Lo Then V := Lo;
+  If V > Hi Then V := Hi;
+  VsNum := V;
+End;
+
+Function VsBool(Txt : String; Def : Boolean) : Boolean;
+Begin
+  Txt := UpStr(Trim(Txt));
+  If (Txt = 'ON') Or (Txt = '1') Or (Txt = 'YES') Or (Txt = 'OUI') Then VsBool := True
+  Else If (Txt = 'OFF') Or (Txt = '0') Or (Txt = 'NO') Or (Txt = 'NON') Then VsBool := False
+  Else VsBool := Def;
+End;
+
+{ segment hexadecimal (C000, D400h...) ; -1 s'il n'est pas valable }
+Function VsHex(Txt : String) : LongInt;
+Var I, V : LongInt; C : Char;
+Begin
+  VsHex := -1;
+  Txt := UpStr(Trim(Txt));
+  If (Length(Txt) > 0) And (Txt[Length(Txt)] = 'H') Then Txt := Copy(Txt, 1, Length(Txt) - 1);
+  If (Length(Txt) = 0) Or (Length(Txt) > 4) Then Exit;
+  V := 0;
+  For I := 1 To Length(Txt) Do
+  Begin
+    C := Txt[I];
+    If C In ['0'..'9'] Then V := V * 16 + Ord(C) - 48
+    Else If C In ['A'..'F'] Then V := V * 16 + Ord(C) - 55
+    Else Exit;
+  End;
+  VsHex := V;
+End;
+
+{ DOS_VERSION : lignes NOM.EXT,majeure,mineure,fois (fois = 255 : a
+  chaque appel ; sinon le nombre d'appels de l'INT 21h 30h qui recoivent
+  cette version) ; NOM * : tous les programmes (extension d'OS2-Zero) }
+Procedure VsVersions(Txt : String);
+Var L, F : String; P, K, N, V, E : LongInt; Fv : Array[0..3] Of LongInt;
+Begin
+  VsVerN := 0;
+  For P := 1 To Length(Txt) Do
+    If Txt[P] In [#10, #13, '|'] Then Txt[P] := ';';
+  Txt := Txt + ';';
+  While (Txt <> '') And (VsVerN < 32) Do
+  Begin
+    P := Pos(';', Txt);
+    L := UpStr(Trim(Copy(Txt, 1, P - 1))) + ',';
+    Delete(Txt, 1, P);
+    K := Pos(',', L);
+    If K < 2 Then Continue;
+    F := Trim(Copy(L, 1, K - 1));
+    Delete(L, 1, K);
+    Fv[0] := -1; Fv[1] := 0; Fv[2] := 255;
+    N := 0;
+    While (L <> '') And (N < 3) Do
+    Begin
+      K := Pos(',', L);
+      Val(Trim(Copy(L, 1, K - 1)), V, E);
+      Delete(L, 1, K);
+      If E = 0 Then Fv[N] := V;
+      Inc(N);
+    End;
+    If (Fv[0] < 1) Or (Fv[0] > 99) Or (Fv[1] < 0) Or (Fv[1] > 99) Or (Length(F) > 12) Then Continue;
+    If (Fv[2] < 1) Or (Fv[2] > 255) Then Fv[2] := 255;
+    VsVerName[VsVerN] := F;
+    VsVerVal[VsVerN] := Fv[0] + Fv[1] * 256;
+    VsVerCnt[VsVerN] := Fv[2];
+    Inc(VsVerN);
+  End;
+End;
+
+{ un parametre DOS ; faux si le nom n'en est pas un }
+Function VsIsName(N : String) : Boolean;
+Begin
+  N := UpStr(N);
+  VsIsName := (Copy(N, 1, 4) = 'DOS_') Or (Copy(N, 1, 5) = 'DPMI_') Or (Copy(N, 1, 4) = 'EMS_') Or
+              (Copy(N, 1, 4) = 'XMS_') Or (Copy(N, 1, 3) = 'HW_') Or (Copy(N, 1, 5) = 'IDLE_') Or
+              (Copy(N, 1, 4) = 'KBD_') Or (Copy(N, 1, 6) = 'VIDEO_') Or (Copy(N, 1, 4) = 'MEM_') Or
+              (Copy(N, 1, 4) = 'COM_') Or (Copy(N, 1, 6) = 'PRINT_') Or (Copy(N, 1, 6) = 'MOUSE_') Or
+              (Copy(N, 1, 6) = 'TOUCH_') Or (N = 'INT_DURING_IO');
+End;
+
+Procedure VsSet(N, V : String);
+Var K : LongInt;
+Begin
+  N := UpStr(Trim(N));
+  If N = 'DOS_RMSIZE' Then VsRmKB := VsNum(V, 128, 640, 640)
+  Else If N = 'DOS_FILES' Then VsFiles := VsNum(V, 20, 255, 20)
+  Else If N = 'DOS_LASTDRIVE' Then
+  Begin
+    V := UpStr(Trim(V));
+    If (Length(V) >= 1) And (V[1] In ['C'..'Z']) Then VsLastDrv := Ord(V[1]) - 64;
+  End
+  Else If N = 'DOS_BREAK' Then VsBreak := VsBool(V, False)
+  Else If N = 'DOS_HIGH' Then VsHigh := VsBool(V, False)
+  Else If N = 'DOS_UMB' Then VsUmb := VsBool(V, False)
+  Else If N = 'DOS_VERSION' Then VsVersions(V)
+  Else If N = 'DOS_AUTOEXEC' Then VsAutoexec := Trim(V)
+  Else If N = 'DOS_SHELL' Then VsShell := Trim(V)
+  Else If N = 'DOS_STARTUP_DRIVE' Then VsStartup := Trim(V)
+  Else If N = 'DOS_BACKGROUND_EXECUTION' Then VsBgExec := VsBool(V, True)
+  Else If N = 'EMS_MEMORY_LIMIT' Then VsEmsKB := VsNum(V, 0, 32768, 2048)
+  Else If N = 'EMS_FRAME_LOCATION' Then
+  Begin
+    V := UpStr(Trim(V));
+    If (V = 'AUTO') Or (V = '') Then VsEmsSeg := $E000
+    Else If V = 'NONE' Then VsEmsSeg := 0
+    Else
+    Begin
+      K := VsHex(V);
+      If (K >= 0) And ((K And $3FF) = 0) And
+         (((K >= $8000) And (K <= $9000)) Or ((K >= $C000) And (K <= $E000))) Then VsEmsSeg := K;
+    End;
+  End
+  Else If N = 'XMS_MEMORY_LIMIT' Then VsXmsKB := VsNum(V, 0, 16384, 2048)
+  Else If N = 'XMS_HANDLES' Then VsXmsH := VsNum(V, 0, 128, 32)
+  Else If N = 'XMS_MINIMUM_HMA' Then VsXmsHma := VsNum(V, 0, 63, 0)
+  Else If N = 'DPMI_MEMORY_LIMIT' Then VsDpmiMB := VsNum(V, 0, 512, 64)
+  Else If N = 'HW_NOSOUND' Then VsNoSound := VsBool(V, False)
+  Else If N = 'IDLE_SECONDS' Then VsIdleSec := VsNum(V, 0, 60, 0)
+  Else If N = 'IDLE_SENSITIVITY' Then VsIdleSens := VsNum(V, 1, 100, 75)
+  Else If N = 'KBD_CTRL_BYPASS' Then
+  Begin
+    V := UpStr(Trim(V));
+    If V = 'ALT_ESC' Then VsKbdByp := 1
+    Else If V = 'CTRL_ESC' Then VsKbdByp := 2
+    Else VsKbdByp := 0;
+  End
+  Else If N = 'VIDEO_MODE_RESTRICTION' Then
+  Begin
+    V := UpStr(Trim(V));
+    If Copy(V, 1, 3) = 'CGA' Then VsVidRestr := 1
+    Else If Copy(V, 1, 4) = 'MONO' Then VsVidRestr := 2
+    Else VsVidRestr := 0;
+  End;
+End;
+
+{ entrees NOM=VALEUR d'un bloc d'environnement (A, N octets au plus ;
+  N = 0 : jusqu'au double zero) ; Keep : les garder dans VsPend au lieu
+  de les appliquer }
+Procedure VsScan(A, N : LongInt; Keep : Boolean);
+Var P, Q, L : LongInt; S : String;
+Begin
+  If A = 0 Then Exit;
+  P := 0;
+  While ((N = 0) Or (P < N)) And (Mem[0:A + P] <> 0) And (P < 32768) Do
+  Begin
+    L := 0;
+    While Mem[0:A + P + L] <> 0 Do Inc(L);
+    S := PStr(A + P);
+    Q := Pos('=', S);
+    If (Q > 1) And VsIsName(Trim(Copy(S, 1, Q - 1))) Then
+    Begin
+      If Not Keep Then VsSet(Copy(S, 1, Q - 1), Copy(S, Q + 1, 255))
+      Else If VsPendN + Length(S) + 2 < SizeOf(VsPend) Then
+      Begin
+        PutPStr(LongInt(@VsPend) + VsPendN, S, 256);
+        VsPendN := VsPendN + Length(S) + 1;
+        VsPend[VsPendN] := 0;
+      End;
+    End;
+    P := P + L + 1;
+  End;
+End;
+
+{ CreateProcessA : parametres DOS du bloc d'environnement de l'appelant }
+Procedure VsTake(Env : LongInt);
+Begin
+  VsPendN := 0;
+  VsPend[0] := 0;
+  VsScan(Env, 0, True);
+End;
+
+{ parametres de la machine qui va etre creee : defauts, environnement du
+  systeme, puis ceux de l'objet (CreateProcessA) ; texte des valeurs qui
+  different du defaut, pour le journal (COM1) }
+Function VsLoad : String;
+Var S : String;
+Begin
+  VsDefaults;
+  VsScan(LongInt(@EnvBlock), EnvSize, False);
+  If VsPendN > 0 Then VsScan(LongInt(@VsPend), VsPendN, False);
+  VsPendN := 0;
+  S := '';
+  If VsRmKB <> 640 Then S := S + ' DOS_RMSIZE=' + IntStr(VsRmKB);
+  If VsFiles <> 20 Then S := S + ' DOS_FILES=' + IntStr(VsFiles);
+  If VsLastDrv <> 26 Then S := S + ' DOS_LASTDRIVE=' + Chr(64 + VsLastDrv);
+  If VsHigh Then S := S + ' DOS_HIGH=ON';
+  If VsUmb Then S := S + ' DOS_UMB=ON';
+  If VsBreak Then S := S + ' DOS_BREAK=ON';
+  If VsVerN > 0 Then S := S + ' DOS_VERSION=' + IntStr(VsVerN);
+  If VsEmsKB <> 2048 Then S := S + ' EMS_MEMORY_LIMIT=' + IntStr(VsEmsKB);
+  If VsEmsSeg <> $E000 Then S := S + ' EMS_FRAME_LOCATION=' + HexStr(VsEmsSeg, 4);
+  If VsXmsKB <> 2048 Then S := S + ' XMS_MEMORY_LIMIT=' + IntStr(VsXmsKB);
+  If VsXmsH <> 32 Then S := S + ' XMS_HANDLES=' + IntStr(VsXmsH);
+  If VsDpmiMB <> 64 Then S := S + ' DPMI_MEMORY_LIMIT=' + IntStr(VsDpmiMB);
+  If VsNoSound Then S := S + ' HW_NOSOUND=ON';
+  If Not VsBgExec Then S := S + ' DOS_BACKGROUND_EXECUTION=OFF';
+  If (VsIdleSens <> 75) Or (VsIdleSec <> 0) Then
+    S := S + ' IDLE=' + IntStr(VsIdleSec) + '/' + IntStr(VsIdleSens);
+  If VsKbdByp <> 0 Then S := S + ' KBD_CTRL_BYPASS=' + IntStr(VsKbdByp);
+  If VsVidRestr <> 0 Then S := S + ' VIDEO_MODE_RESTRICTION=' + IntStr(VsVidRestr);
+  If VsAutoexec <> '' Then S := S + ' DOS_AUTOEXEC';
+  If VsShell <> '' Then S := S + ' DOS_SHELL';
+  If VsStartup <> '' Then S := S + ' DOS_STARTUP_DRIVE=' + VsStartup;
+  VsLoad := S;
+End;
+
 Function CreateProcessA(App, Cmd, PAttr, TAttr, Inherit, Flags, Env, Dir, SInfo, PInfo : LongInt) : LongInt;
 Var CmdS, Prog, Path : String; P, Pid : LongInt;
 Begin
@@ -11079,7 +11355,11 @@ Begin
     LastError := ErrFileNotFound;
     Exit;
   End;
+  { parametres DOS du bloc d'environnement (machine virtuelle DOS) }
+  VsPendN := 0;
+  If Env <> 0 Then VsTake(Env);
   Pid := LoadProgram(Path, CmdS);
+  VsPendN := 0;
   If Pid < 0 Then
   Begin
     KLog('Impossible de charger ' + Path + ' (erreur ' + IntStr(LastError) + ')');
@@ -12948,6 +13228,7 @@ Begin
   TrapDF := 0; TrapDrvSys := 'C'; TrapDrvExc := 'C'; TrapDrvLog := 'C'; TrapCfg := '';
   TrapLogN := 0;
   SvCount := 0;
+  VsPendN := 0; VsDefaults;
   ShareOn := False; ShareSpace := 2048; ShareLocks := 20; LkUsed := 0;
   DelForce := False; KOpenShare := 3;
   For K := 0 To 3 Do
@@ -14832,7 +15113,7 @@ Const
   VmFirstMcb = $0080;
   VmRootPsp = $0081;        { PSP racine (interpreteur fictif) }
   VmRootEnv = $0092;
-  VmMaxSft = 64;
+  VmMaxSft = 255;           { entrees de la SFT (DOS_FILES en utilise au plus 255) }
   VmKqMax = 64;
   VmMaxFind = 16;
   ShSig = $48534450;        { 'PDSH' : interpreteur integre }
@@ -14898,6 +15179,13 @@ Var
   VmMouMkX, VmMouMkY : LongInt;
   VmMouCell : LongInt;          { cellule du pointeur affiche (-1) }
   VmTrace : Boolean;            { journal des appels (variable DOSTRACE) }
+  { DOS_AUTOEXEC : lignes du fichier de commandes executees par
+    l'interpreteur integre avant son invite (et, pour un objet programme,
+    le programme puis EXIT) ; ECHO OFF ; bandeau omis (ShQuiet) }
+  ShQ : Array[0..63] Of String[127];
+  ShQN, ShQI : LongInt;
+  ShEcho, ShQuiet : Boolean;
+  VmRmTop : LongInt;            { fin de la memoire conventionnelle (DOS_RMSIZE) }
 
 { ------------------------------------------------------------------ }
 { Registres et memoire de la machine                                 }
@@ -15498,8 +15786,10 @@ Procedure VmTick(B : LongInt);
 Begin
   Inc(VmDbgN);
   If VmDbgN < 4 Then VmLog('TICK ' + HexStr(B, 8) + ' ' + HexStr(MemL[0:B + 32], 8) + ' ' + HexStr(MemL[0:B + 36], 8) + ' ' + HexStr(MemL[0:B + 40], 8) + ' esp0=' + HexStr(Tss[1], 8));
-  { programme en mode graphique a l'arriere-plan : suspendu }
-  If VmGfx And (FgSess <> VmSess) Then VmFgWait;
+  { programme en mode graphique a l'arriere-plan : suspendu ; tout
+    programme plein ecran avec DOS_BACKGROUND_EXECUTION=OFF (pas une
+    session montree dans une fenetre de PM) }
+  If (VmGfx Or (Not VsBgExec And Not VmWinSeen)) And (FgSess <> VmSess) Then VmFgWait;
   If (MemL[0:B + 40] And $20000) <> 0 Then
   Begin
     VmF := B;
@@ -15804,8 +16094,13 @@ End;
 { Programme inactif (INT 28h, INT 2Fh 1680h, scrutation du clavier) }
 Procedure VmIdle;
 Begin
+  { IDLE_SENSITIVITY : 100 = jamais de repos ; sinon nombre de
+    scrutations sans touche avant un repos (75 : 4, comme avant) ;
+    IDLE_SECONDS : pas de repos pendant ce delai apres une touche }
+  If VsIdleSens >= 100 Then Exit;
+  If (VsIdleSec > 0) And (VmMsNow - VsIdleT < VsIdleSec * 1000) Then Exit;
   Inc(VmIdleN);
-  If VmIdleN >= 4 Then
+  If VmIdleN >= (VsIdleSens + 25) Div 25 Then
   Begin
     VmIdleN := 0;
     VmSleep(1);
@@ -15821,6 +16116,7 @@ Begin
   Begin
     VmBufPush(K And $FFFF);
     VmIdleN := 0;
+    VsIdleT := VmMsNow;
   End;
   VmIsr := VmIsr And Not 2;
 End;
@@ -16304,7 +16600,11 @@ Begin
     Exit;
   End;
   Case AH Of
-    $00 : VmSetMode(AL);
+    $00 :
+      { VIDEO_MODE_RESTRICTION : CGA (modes 0 a 6) ou MONO (mode 7)
+        seulement ; un autre mode est refuse (le mode reste le meme) }
+      If (VsVidRestr = 0) Or ((VsVidRestr = 1) And ((AL And $7F) <= 6)) Or
+         ((VsVidRestr = 2) And ((AL And $7F) = 7)) Then VmSetMode(AL);
     $01 :
     Begin
       MemW[0:VmBda($60)] := VR(fEcx);
@@ -16542,22 +16842,287 @@ Begin
   End;
 End;
 
-Procedure VmInt13;
+{ ------------------------------------------------------------------ }
+{ DOS_STARTUP_DRIVE : demarrer un vrai DOS (DOS a partir de A:)      }
+{ ------------------------------------------------------------------ }
+
+{ Comme le DOS_STARTUP_DRIVE d'OS/2 Warp : la machine ne fournit plus
+  son DOS integre ; le secteur d'amorce de la disquette A: (ou d'un
+  fichier image de disquette ou de disque dur) est charge en 0000:7C00
+  et execute avec DL = unite d'amorce. Le BIOS de la machine reste celui
+  des autres sessions (INT 10h, 11h, 12h, 15h, 16h, 17h, 1Ah, souris
+  INT 33h, serveur DPMI) ; INT 13h sert alors l'unite d'amorce :
+  - A: : la vraie unite, par le pilote de disquette du noyau (partie
+    10b), en lecture et en ecriture ; apres une ecriture, le noyau
+    relit la disquette (FdMounted) avant de la montrer a CMD ;
+  - image : un fichier (ex. C:\DOS622.IMG) ouvert en ecriture si
+    possible, sinon en lecture seule (INT 13h 03h rend alors AH = 03h,
+    disque protege) ; jusqu'a 2,88 Mo, une disquette (unite 00h), au
+    dela un disque dur (unite 80h, table des partitions lue dans le
+    secteur 0).
+  INT 21h n'est plus servi par le noyau : le vecteur est remplace par
+  le DOS demarre. INT 19h (redemarrage) termine la session. La session
+  est une machine virtuelle a elle seule, comme toutes les sessions DOS
+  d'OS2-Zero (une seule machine DOS a la fois). }
+
+Const
+  VmDptO = $0380;               { table des parametres de disquette (INT 1Eh) }
+
+Var
+  VmBoot : LongInt;             { 0 : DOS integre ; 1 : A: ; 2 : fichier image }
+  VmBootH : LongInt;            { fichier image ouvert }
+  VmBootDrv : LongInt;          { unite du BIOS : 00h (disquette) ou 80h }
+  VmBSpt, VmBHeads, VmBSecs, VmBCyls : LongInt;
+  VmBootRo : Boolean;           { image en lecture seule }
+  VmBootPath : String;          { valeur de DOS_STARTUP_DRIVE ; '' : DOS integre }
+  VmBootBuf : Array[0..511] Of Byte;
+
+{ geometrie d'une image d'apres la taille (et le BPB s'il est valable) }
+Procedure VmBootGeo(Size : LongInt);
+Var Spt, Hd : LongInt;
 Begin
-  If VRH(fEax) = 0 Then
+  VmBSecs := Size Div 512;
+  VmBootDrv := 0;
+  Spt := 0; Hd := 0;
+  Case Size Of
+    163840 : Begin Spt := 8; Hd := 1; End;
+    184320 : Begin Spt := 9; Hd := 1; End;
+    327680 : Begin Spt := 8; Hd := 2; End;
+    368640 : Begin Spt := 9; Hd := 2; End;
+    737280 : Begin Spt := 9; Hd := 2; End;
+    1228800 : Begin Spt := 15; Hd := 2; End;
+    1474560 : Begin Spt := 18; Hd := 2; End;
+    1720320 : Begin Spt := 21; Hd := 2; End;
+    2949120 : Begin Spt := 36; Hd := 2; End;
+  End;
+  If (Spt = 0) And (Size <= 2949120) And (MemW[0:LongInt(@VmBootBuf) + 11] = 512) And
+     (MemW[0:LongInt(@VmBootBuf) + 24] >= 8) And (MemW[0:LongInt(@VmBootBuf) + 24] <= 36) And
+     (MemW[0:LongInt(@VmBootBuf) + 26] >= 1) And (MemW[0:LongInt(@VmBootBuf) + 26] <= 2) Then
   Begin
-    VmSetCF(False);
-    VSH(fEax, 0);
-  End
-  Else If VRH(fEax) = $15 Then
+    Spt := MemW[0:LongInt(@VmBootBuf) + 24];
+    Hd := MemW[0:LongInt(@VmBootBuf) + 26];
+  End;
+  If Spt = 0 Then
   Begin
-    VmSetCF(False);
-    VSH(fEax, 0);
+    { disque dur : geometrie de la premiere partition, sinon 16 x 63 }
+    VmBootDrv := $80;
+    Spt := 63; Hd := 16;
+    If (VmBootBuf[510] = $55) And (VmBootBuf[511] = $AA) And (VmBootBuf[$1C2] <> 0) And
+       ((VmBootBuf[$1C4] And $3F) <> 0) Then
+    Begin
+      Hd := VmBootBuf[$1C3] + 1;
+      Spt := VmBootBuf[$1C4] And $3F;
+    End;
+  End;
+  VmBSpt := Spt; VmBHeads := Hd;
+  VmBCyls := VmBSecs Div (Spt * Hd);
+  If VmBCyls < 1 Then VmBCyls := 1;
+  If VmBCyls > 1024 Then VmBCyls := 1024;
+End;
+
+{ un secteur de l'unite d'amorce ; 0 ou code d'erreur du BIOS (AH) }
+Function VmBootIo(Lba, Buf : LongInt; Wr : Boolean) : LongInt;
+Var R, Got : LongInt;
+Begin
+  VmBootIo := 4;
+  If (Lba < 0) Or (Lba >= VmBSecs) Then Exit;
+  If VmBoot = 1 Then
+  Begin
+    Port[$3F2] := $1C;
+    R := FdIo(Lba, Buf, Wr);
+    If Wr Then
+    Begin
+      { le volume vu par le noyau (CMD, Explorateur) est relu }
+      FdMounted := False;
+      FlpSecLba := -1;
+    End;
+    If R = 0 Then VmBootIo := 0
+    Else If R = 19 Then VmBootIo := 3
+    Else VmBootIo := 4;
+    Exit;
+  End;
+  If Wr And VmBootRo Then
+  Begin
+    VmBootIo := 3;
+    Exit;
+  End;
+  If SetFilePointer(VmBootH, Lba * 512, 0, 0) <> Lba * 512 Then Exit;
+  If Wr Then
+  Begin
+    MoveMem(Buf, LongInt(@VmBootBuf), 512);
+    If KWriteFile(VmBootH, LongInt(@VmBootBuf), 512) = 512 Then VmBootIo := 0;
   End
   Else
   Begin
-    VmSetCF(True);
-    VSH(fEax, 1);
+    Got := 0;
+    If KReadFile(VmBootH, LongInt(@VmBootBuf), 512, Got) And (Got = 512) Then
+    Begin
+      MoveMem(LongInt(@VmBootBuf), Buf, 512);
+      VmBootIo := 0;
+    End;
+  End;
+End;
+
+{ resultat d'INT 13h : AH, CF et l'octet d'etat du BIOS (0040:0041 ou 0074) }
+Procedure VmI13Ret(Ah : LongInt);
+Begin
+  VSH(fEax, Ah);
+  VmSetCF(Ah <> 0);
+  If VmBootDrv = $80 Then Mem[0:VmBda($74)] := Ah Else Mem[0:VmBda($41)] := Ah;
+End;
+
+Procedure VmInt13;
+Var Fn, C, H, S, N, I, R, Lba, A : LongInt;
+Begin
+  Fn := VRH(fEax);
+  If VmBoot = 0 Then
+  Begin
+    { DOS integre : pas d'unite du BIOS }
+    If (Fn = 0) Or (Fn = $15) Then
+    Begin
+      VmSetCF(False);
+      VSH(fEax, 0);
+    End
+    Else
+    Begin
+      VmSetCF(True);
+      VSH(fEax, 1);
+    End;
+    Exit;
+  End;
+  If VRL(fEdx) <> VmBootDrv Then
+  Begin
+    { autre unite : absente }
+    If Fn = $15 Then
+    Begin
+      VSH(fEax, 0);
+      VmSetCF(False);
+    End
+    Else
+    Begin
+      If Fn = 8 Then VS(fEdx, 0);
+      VSH(fEax, 1);
+      VmSetCF(True);
+    End;
+    Exit;
+  End;
+  Case Fn Of
+    $00, $0D, $10, $11, $14 : VmI13Ret(0);
+    $01 :
+    Begin
+      If VmBootDrv = $80 Then VSH(fEax, Mem[0:VmBda($74)])
+      Else VSH(fEax, Mem[0:VmBda($41)]);
+      VmSetCF(VRH(fEax) <> 0);
+    End;
+    $02, $03, $04 :
+    Begin
+      N := VRL(fEax);
+      C := VRH(fEcx) Or ((VRL(fEcx) And $C0) Shl 2);
+      S := VRL(fEcx) And $3F;
+      H := VRH(fEdx);
+      If (N = 0) Or (S < 1) Or (S > VmBSpt) Or (H >= VmBHeads) Then
+      Begin
+        VSL(fEax, 0);
+        VmI13Ret(4);
+        Exit;
+      End;
+      Lba := (C * VmBHeads + H) * VmBSpt + S - 1;
+      A := VmLin(VR(fEs), 0) + VR(fEbx);
+      R := 0;
+      I := 0;
+      While (I < N) And (R = 0) Do
+      Begin
+        If Fn = 4 Then
+        Begin
+          If Lba + I >= VmBSecs Then R := 4;
+        End
+        Else R := VmBootIo(Lba + I, A + I * 512, Fn = 3);
+        If R = 0 Then Inc(I);
+      End;
+      VSL(fEax, I);
+      VmI13Ret(R);
+    End;
+    $05 :
+    Begin
+      { formatage d'une piste : image (secteurs remplis de F6h) ; la
+        vraie unite A: se formate par FORMAT de CMD.EXE }
+      If (VmBoot = 2) And Not VmBootRo Then
+      Begin
+        Lba := (VRH(fEcx) * VmBHeads + VRH(fEdx)) * VmBSpt;
+        FillMem(VmTmp, 512, $F6);
+        R := 0;
+        For I := 0 To VmBSpt - 1 Do
+          If R = 0 Then R := VmBootIo(Lba + I, VmTmp, True);
+        VmI13Ret(R);
+      End
+      Else If VmBootRo Then VmI13Ret(3)
+      Else VmI13Ret(1);
+    End;
+    $08 :
+    Begin
+      C := VmBCyls - 1;
+      VSH(fEcx, C And $FF);
+      VSL(fEcx, VmBSpt Or ((C Shr 2) And $C0));
+      VSH(fEdx, VmBHeads - 1);
+      VSL(fEdx, 1);
+      If VmBootDrv = 0 Then
+      Begin
+        Case VmBSecs Of
+          720 : VSL(fEbx, 1);
+          2400 : VSL(fEbx, 2);
+          1440 : VSL(fEbx, 3);
+          5760 : VSL(fEbx, 5);
+        Else
+          VSL(fEbx, 4);
+        End;
+        VSeg(fEs, VmBios);
+        VS(fEdi, VmDptO);
+      End;
+      VSL(fEax, 0);
+      VmI13Ret(0);
+    End;
+    $15 :
+    Begin
+      VmSetCF(False);
+      If VmBootDrv = $80 Then
+      Begin
+        VSH(fEax, 3);
+        VS(fEcx, VmBSecs Shr 16);
+        VS(fEdx, VmBSecs And $FFFF);
+      End
+      Else VSH(fEax, 2);
+    End;
+    $16 :
+    Begin
+      { ligne de changement de disquette (port 3F7h) : la vraie unite }
+      R := 0;
+      If VmBoot = 1 Then
+      Begin
+        Port[$3F2] := $1C;
+        If (Port[$3F7] And $80) <> 0 Then
+        Begin
+          R := 6;
+          FdMounted := False;
+          FlpSecLba := -1;
+          FdSeek(1, 0);
+          If FdProbe Then
+          Begin
+            VmBSpt := FdSpt; VmBHeads := FdHeads; VmBSecs := FdSecs;
+            VmBCyls := FdSecs Div (FdSpt * FdHeads);
+          End;
+        End;
+      End;
+      VmI13Ret(R);
+    End;
+    $17, $0C : VmI13Ret(0);
+    $18 :
+    Begin
+      VSeg(fEs, VmBios);
+      VS(fEdi, VmDptO);
+      VmI13Ret(0);
+    End;
+  Else
+    VmI13Ret(1);
   End;
 End;
 
@@ -16694,6 +17259,8 @@ Function VmDriveOk(D : LongInt) : Boolean;
 Begin
   VmDriveOk := False;
   If (D < 0) Or (D > 25) Then Exit;
+  { DOS_LASTDRIVE : derniere unite de la machine }
+  If D >= VsLastDrv Then Exit;
   If FsaTgt[D] = '!' Then Exit;
   If FsaTgt[D] <> '' Then D := Ord(FsaTgt[D][1]) - 65;
   VmDriveOk := (GetLogicalDrives And (1 Shl D)) <> 0;
@@ -16769,7 +17336,8 @@ Begin
   Else If (B = 'NUL') Or (B = 'PRN') Or (B = 'AUX') Or (B = 'LPT1') Or
      (B = 'LPT2') Or (B = 'LPT3') Or (B = 'COM1') Or (B = 'COM2') Or
      (B = 'COM3') Or (B = 'COM4') Or (B = 'CLOCK$') Then VmDevName := 2
-  Else If (B = 'EMMXXXX0') Or (B = 'EMMQXXX0') Or (B = 'XMSXXXX0') Then
+  Else If ((B = 'EMMXXXX0') Or (B = 'EMMQXXX0')) And (VsEmsKB > 0) Then VmDevName := 2
+  Else If B = 'XMSXXXX0' Then
     VmDevName := 2
   Else If B = '$MMXXXX0' Then VmDevName := 3;
 End;
@@ -16778,7 +17346,8 @@ Function SftNew(H, Dev, Mode : LongInt) : LongInt;
 Var I : LongInt;
 Begin
   SftNew := -1;
-  For I := 0 To VmMaxSft - 1 Do
+  { DOS_FILES : nombre d'entrees de la table des fichiers du systeme }
+  For I := 0 To Min(VsFiles, VmMaxSft) - 1 Do
     If SftRef[I] = 0 Then
     Begin
       SftH[I] := H; SftDev[I] := Dev; SftMode[I] := Mode;
@@ -18230,7 +18799,7 @@ Begin
   Begin
     ShMem(Arg);
     McbAlloc($FFFF, 0, Max);
-    VmConStr(#13#10 + ShPad(ShNum(655360), 11, True) +
+    VmConStr(#13#10 + ShPad(ShNum(VmRmTop * 16), 11, True) +
              VmL(' octets de memoire conventionnelle',
                ' bytes total conventional memory',
                ' Bytes konventioneller Speicher',
@@ -18344,8 +18913,36 @@ Begin
 End;
 
 { HLT de l'interpreteur : commandes jusqu'au prochain programme }
+{ DOS_AUTOEXEC : lignes du fichier de commandes dans la file de
+  l'interpreteur integre ; faux si le fichier est absent }
+Function ShLoadBat(Path : String) : Boolean;
+Var Buf, Size, I : LongInt; L : String; C : Char;
+Begin
+  ShLoadBat := False;
+  Buf := ReadWholeFile(Path, Size);
+  If Buf = 0 Then Exit;
+  L := '';
+  For I := 0 To Size Do
+  Begin
+    If I < Size Then C := Chr(Mem[0:Buf + I]) Else C := #13;
+    If (C = #13) Or (C = #10) Or (C = #26) Then
+    Begin
+      If (Trim(L) <> '') And (ShQN < 62) Then
+      Begin
+        ShQ[ShQN] := Copy(L, 1, 127);
+        Inc(ShQN);
+      End;
+      L := '';
+      If C = #26 Then Break;
+    End
+    Else If Length(L) < 200 Then L := L + C;
+  End;
+  KFree(Buf);
+  ShLoadBat := True;
+End;
+
 Procedure VmShell;
-Var P, A : LongInt; Line : String;
+Var P, A : LongInt; Line, U : String; Ech : Boolean;
 Begin
   P := VR(fCs);
   A := VmLin(P, $100);
@@ -18369,7 +18966,9 @@ Begin
   Begin
     Mem[0:A + $11] := 1;
     If VmCurPsp = VmTopPsp Then ShLevel := 0;
-    If VmCurPsp = VmTopPsp Then
+    If ShQuiet And (VmCurPsp = VmTopPsp) Then
+      { objet programme avec DOS_AUTOEXEC : pas de bandeau }
+    Else If VmCurPsp = VmTopPsp Then
       { session DOS (DOS plein ecran du bureau, COMMAND de CMD.EXE) }
       VmConStr(#13#10 + VmL('Session DOS d''OS/2-0 (DOS 5.00). Tapez EXIT pour la fermer.',
                'OS/2-0 DOS session (DOS 5.00). Type EXIT to close it.',
@@ -18384,6 +18983,34 @@ Begin
              'Escriba EXIT para volver al programa.') + #13#10);
   End;
   Repeat
+    { DOS_AUTOEXEC : lignes du fichier de commandes (interpreteur de
+      premier niveau) : @ (pas d'echo), ECHO OFF/ON, REM et :etiquette }
+    If (ShQI < ShQN) And (VmCurPsp = VmTopPsp) Then
+    Begin
+      Line := Trim(ShQ[ShQI]);
+      Inc(ShQI);
+      Ech := ShEcho;
+      If (Line <> '') And (Line[1] = '@') Then
+      Begin
+        Line := Trim(Copy(Line, 2, 255));
+        Ech := False;
+      End;
+      U := UpStr(Line);
+      If (U = '') Or (U = 'REM') Or (Copy(U, 1, 4) = 'REM ') Or (U[1] = ':') Then Continue;
+      If U = 'ECHO OFF' Then
+      Begin
+        ShEcho := False;
+        Continue;
+      End;
+      If U = 'ECHO ON' Then
+      Begin
+        ShEcho := True;
+        Continue;
+      End;
+      If Ech Then VmConStr(#13#10 + ShCurDir + '>' + Line + #13#10);
+      If ShExec(Line) Then Exit;
+      Continue;
+    End;
     VmConStr(#13#10 + ShCurDir + '>');
     Line := VmReadLine(126);
     VmTty(10);
@@ -18729,14 +19356,23 @@ Begin
         version de la table de SETVER pour ce programme (nom du MCB de
         son PSP) }
       N := 0;
-      If (SvCount > 0) And (VmCurPsp > 0) Then
+      If ((SvCount > 0) Or (VsVerN > 0)) And (VmCurPsp > 0) Then
       Begin
         Path := '';
         For P := 0 To 7 Do
           If (Mem[0:McbA(VmCurPsp - 1) + 8 + P] > 32) And (Length(Path) = P) Then
             Path := Path + UpCase(Chr(Mem[0:McbA(VmCurPsp - 1) + 8 + P]));
-        For P := 0 To SvCount - 1 Do
-          If (Path <> '') And ((SvName[P] = Path) Or (Copy(SvName[P], 1, Length(Path) + 1) = Path + '.')) Then N := SvVer[P];
+        { DOS_VERSION de l'objet (NOM.EXT,majeure,mineure,fois) }
+        For P := 0 To VsVerN - 1 Do
+          If (N = 0) And (VsVerCnt[P] > 0) And ((VsVerName[P] = '*') Or (Path <> '') And
+             ((VsVerName[P] = Path) Or (Copy(VsVerName[P], 1, Length(Path) + 1) = Path + '.'))) Then
+          Begin
+            N := VsVerVal[P];
+            If VsVerCnt[P] < 255 Then Dec(VsVerCnt[P]);
+          End;
+        If N = 0 Then
+          For P := 0 To SvCount - 1 Do
+            If (Path <> '') And ((SvName[P] = Path) Or (Copy(SvName[P], 1, Length(Path) + 1) = Path + '.')) Then N := SvVer[P];
       End;
       If N = 0 Then N := $0005;
       VS(fEax, N);
@@ -18755,7 +19391,9 @@ Begin
         5 : VSL(fEdx, 3);
         6 :
         Begin
-          VS(fEbx, $0005); VS(fEdx, $1000);
+          { DH bit 4 : DOS dans la HMA (DOS_HIGH) }
+          VS(fEbx, $0005);
+          If VsHigh Then VS(fEdx, $1000) Else VS(fEdx, 0);
         End;
       Else
         VSL(fEax, $FF);
@@ -19381,12 +20019,16 @@ Begin
       VmSleep(1);
     End;
     $1689 : VmSleep(1);
-    $4300 : VSL(fEax, $80);
+    { XMS_MEMORY_LIMIT=0 : pas de pilote XMS ; DPMI_MEMORY_LIMIT=0 : pas
+      de serveur DPMI (AX reste 1687h) }
+    $4300 : If VsXmsKB > 0 Then VSL(fEax, $80) Else VSL(fEax, 0);
     $4310 :
-    Begin
-      VSeg(fEs, VmBios); VS(fEbx, VmXmsO);
-    End;
+      If VsXmsKB > 0 Then
+      Begin
+        VSeg(fEs, VmBios); VS(fEbx, VmXmsO);
+      End;
     $1687 :
+    If VsDpmiMB > 0 Then
     Begin
       { serveur DPMI : 32 bits, processeur 486, version 0.90 }
       VS(fEax, 0); VS(fEbx, 1); VSL(fEcx, 4); VS(fEdx, $005A);
@@ -19480,13 +20122,14 @@ Begin
   Begin
     { carte VGA et haut-parleur (canal 2 de la minuterie, port 61h) }
     If (Pt >= $3B0) And (Pt <= $3DF) Then Port[Pt] := V
-    Else If Pt = $42 Then Port[$42] := V
+    Else If (Pt = $42) And Not VsNoSound Then Port[$42] := V
     Else If (Pt = $43) And ((V And $C0) = $80) Then
     Begin
-      Port[$43] := V;
+      { HW_NOSOUND : le haut-parleur reste muet }
+      If Not VsNoSound Then Port[$43] := V;
       Exit;
     End
-    Else If Pt = $61 Then Port[$61] := (Port[$61] And $FC) Or (V And 3);
+    Else If (Pt = $61) And Not VsNoSound Then Port[$61] := (Port[$61] And $FC) Or (V And 3);
   End;
   Case Pt Of
     $20 :
@@ -19876,8 +20519,10 @@ Begin
   asm
     sti
   end;
-  { programme en mode graphique a l'arriere-plan : suspendu }
-  If VmGfx And (FgSess <> VmSess) Then VmFgWait;
+  { programme en mode graphique a l'arriere-plan : suspendu ; tout
+    programme plein ecran avec DOS_BACKGROUND_EXECUTION=OFF (pas une
+    session montree dans une fenetre de PM) }
+  If (VmGfx Or (Not VsBgExec And Not VmWinSeen)) And (FgSess <> VmSess) Then VmFgWait;
   If VmPM Then VmPmTrap
   Else
     Case VmVec Of
@@ -19909,8 +20554,7 @@ End;
   haute de la machine est occupee par le noyau, et le DOS est en bas. }
 
 Const
-  XmsMax = 32;
-  XmsCapKB = 16384;              { 16 Mo au plus pour la machine }
+  XmsMax = 128;                  { poignees (XMS_HANDLES en utilise au plus 128) }
 
 Var
   XmsLin, XmsKB, XmsLck : Array[0..XmsMax - 1] Of LongInt;  { KB -1 : libre }
@@ -19937,7 +20581,8 @@ End;
 Function XmsFreeKB : LongInt;
 Var N : LongInt;
 Begin
-  N := XmsCapKB - XmsUsedKB;
+  { XMS_MEMORY_LIMIT (Ko) }
+  N := VsXmsKB - XmsUsedKB;
   If N > VmMemFree Div 1024 - 8192 Then N := VmMemFree Div 1024 - 8192;
   If N < 0 Then N := 0;
   XmsFreeKB := N;
@@ -19955,7 +20600,8 @@ Var I, A, Own : LongInt;
 Begin
   XmsAlloc := $A1;
   H := -1;
-  For I := 0 To XmsMax - 1 Do
+  { XMS_HANDLES : nombre de poignees }
+  For I := 0 To Min(VsXmsH, XmsMax) - 1 Do
     If XmsKB[I] < 0 Then
     Begin
       H := I;
@@ -20014,7 +20660,12 @@ Begin
     Begin
       VS(fEax, $0300); VS(fEbx, $0301); VS(fEdx, 0);
     End;
-    $01, $02 : XFail($91);
+    { HMA : la zone haute reste au noyau d'OS2-Zero ; DOS_HIGH=ON : elle
+      est dite occupee par le DOS ; XMS_MINIMUM_HMA : demande trop petite }
+    $01 :
+      If Not VsHigh And (VR(fEdx) <> $FFFF) And (VR(fEdx) < VsXmsHma * 1024) Then XFail($92)
+      Else XFail($91);
+    $02 : XFail($93);
     $03, $04, $05, $06 :
     Begin
       XOk; VSL(fEbx, 0);
@@ -20108,7 +20759,7 @@ Begin
       Else
       Begin
         N := 0;
-        For H := 0 To XmsMax - 1 Do If XmsKB[H] < 0 Then Inc(N);
+        For H := 0 To Min(VsXmsH, XmsMax) - 1 Do If XmsKB[H] < 0 Then Inc(N);
         XOk;
         VSH(fEbx, XmsLck[K]);
         If AH = $0E Then
@@ -20170,13 +20821,15 @@ End;
   le vecteur 67h, et s'ouvre comme fichier (peripherique). }
 
 Const
-  EmsPages = 256;                { 4 Mo }
+  EmsPgCap = 2048;               { 32 Mo au plus (EMS_MEMORY_LIMIT) }
   EmsHMax = 64;
-  EmsFrame = $E000;
 
 Var
+  { pages logiques (EMS_MEMORY_LIMIT / 16 Ko) et segment du cadre
+    (EMS_FRAME_LOCATION : E000h par defaut, 0 : pas de cadre) }
+  EmsPages, EmsFrame : LongInt;
   EmsPool, EmsPoolBlk : LongInt;
-  EmsPgH, EmsPgL : Array[0..EmsPages - 1] Of LongInt;   { H -1 : libre }
+  EmsPgH, EmsPgL : Array[0..EmsPgCap - 1] Of LongInt;   { H -1 : libre }
   EmsHUsed : Array[0..EmsHMax - 1] Of Boolean;
   EmsHName : Array[0..EmsHMax - 1] Of String[8];
   EmsHSaved : Array[0..EmsHMax - 1] Of Boolean;
@@ -20187,7 +20840,9 @@ Procedure EmsReset;
 Var I : LongInt;
 Begin
   EmsPool := 0; EmsPoolBlk := 0;
-  For I := 0 To EmsPages - 1 Do EmsPgH[I] := -1;
+  EmsPages := Min(VsEmsKB Div 16, EmsPgCap);
+  EmsFrame := VsEmsSeg;
+  For I := 0 To EmsPgCap - 1 Do EmsPgH[I] := -1;
   For I := 0 To EmsHMax - 1 Do
   Begin
     EmsHUsed[I] := False; EmsHName[I] := ''; EmsHSaved[I] := False;
@@ -20203,7 +20858,7 @@ End;
 Function EmsPoolOk : Boolean;
 Var Own : LongInt;
 Begin
-  If EmsPool = 0 Then
+  If (EmsPool = 0) And (EmsPages > 0) Then
   Begin
     Own := VmHeapOwn; VmHeapOwn := 1;
     EmsPoolBlk := VmKAlloc(EmsPages * 16384 + 4096);
@@ -20258,11 +20913,12 @@ Begin
     H := -1; L := -1;
   End;
   EmsMapH[P] := H; EmsMapL[P] := L;
+  If EmsFrame = 0 Then Exit;
   For I := 0 To 3 Do
   Begin
     If K >= 0 Then A := EmsPool + K * 16384 + I * 4096
-    Else A := VmRamPhys + $E0000 + (P * 4 + I) * 4096;
-    MemL[0:VmPt + ($E0 + P * 4 + I) * 4] := A Or 7;
+    Else A := VmRamPhys + EmsFrame * 16 + (P * 4 + I) * 4096;
+    MemL[0:VmPt + ((EmsFrame Shr 8) + P * 4 + I) * 4] := A Or 7;
   End;
 End;
 
@@ -20371,11 +21027,13 @@ End;
 Procedure VmInt67;
 Var AH, AL, H, L, P, I, N, K, E : LongInt;
 Begin
+  { EMS_MEMORY_LIMIT=0 : pas de pilote EMS (AH n'est pas change) }
+  If VsEmsKB = 0 Then Exit;
   AH := VRH(fEax); AL := VRL(fEax);
   E := 0;
   Case AH Of
     $40 : ;
-    $41 : VS(fEbx, EmsFrame);
+    $41 : If EmsFrame = 0 Then E := $80 Else VS(fEbx, EmsFrame);
     $42 :
     Begin
       VS(fEbx, EmsFree); VS(fEdx, EmsPages);
@@ -20645,7 +21303,7 @@ Begin
     End;
     $58 :
     Begin
-      If AL = 0 Then
+      If (AL = 0) And (EmsFrame <> 0) Then
       Begin
         P := VmPtr(fEs, fEdi);
         For I := 0 To 3 Do
@@ -20654,7 +21312,7 @@ Begin
           MemW[0:P + I * 4 + 2] := I;
         End;
       End;
-      VS(fEcx, 4);
+      If EmsFrame = 0 Then VS(fEcx, 0) Else VS(fEcx, 4);
     End;
     $59 :
       If AL = 1 Then
@@ -21121,12 +21779,22 @@ Begin
   Else VmGoto(MemW[0:L + 44], MemW[0:L + 42]);
 End;
 
+{ memoire des blocs DPMI de la machine (DPMI_MEMORY_LIMIT) }
+Function DpMemUsed : LongInt;
+Var I, N : LongInt;
+Begin
+  N := 0;
+  For I := 0 To 63 Do If VmMbBlk[I] <> 0 Then N := N + VmMbSize[I];
+  DpMemUsed := N;
+End;
+
 Procedure DpMemInfo;
 Var P, F : LongInt;
 Begin
   P := VmPmPtr(fEs, fEdi);
   FillMem(P, 48, $FF);
   F := VmMemFree - 8 * 1048576;
+  If F > VsDpmiMB * 1048576 - DpMemUsed Then F := VsDpmiMB * 1048576 - DpMemUsed;
   If F < 0 Then F := 0;
   MemL[0:P] := F;
   MemL[0:P + 4] := F Div 4096; MemL[0:P + 8] := F Div 4096;
@@ -21148,7 +21816,8 @@ Begin
       H := I;
       Break;
     End;
-  If (H < 0) Or (Size <= 0) Or (Size > VmMemFree - 8 * 1048576) Then
+  If (H < 0) Or (Size <= 0) Or (Size > VmMemFree - 8 * 1048576) Or
+     (Size > VsDpmiMB * 1048576 - DpMemUsed) Then
     Exit;
   Own := VmHeapOwn; VmHeapOwn := 1;
   A := VmKAlloc(Size + 4096);
@@ -22113,6 +22782,7 @@ Begin
     $11 : VS(fEax, MemW[0:VmBda($10)]);
     $12 : VS(fEax, MemW[0:VmBda($13)]);
     $13 : VmInt13;
+    $19 : If VmBoot <> 0 Then VmQuit(0);
     $14 : VSH(fEax, $80);
     $15 : VmInt15;
     $16 : VmInt16;
@@ -22254,7 +22924,11 @@ Begin
   Mem[0:A + $FFFE] := $FC;
   { zone de donnees du BIOS }
   MemW[0:VmBda($10)] := $0026;
-  MemW[0:VmBda($13)] := 640;
+  { DOS_RMSIZE : memoire conventionnelle (Ko) ; un cadre EMS sous
+    A000h (EMS_FRAME_LOCATION 8000h a 9C00h) la raccourcit }
+  VmRmTop := VsRmKB * 64;
+  If (VsEmsKB > 0) And (VsEmsSeg >= $8000) And (VsEmsSeg < VmRmTop) Then VmRmTop := VsEmsSeg;
+  MemW[0:VmBda($13)] := VmRmTop Div 64;
   MemW[0:VmBda($1A)] := $1E; MemW[0:VmBda($1C)] := $1E;
   MemW[0:VmBda($80)] := $1E; MemW[0:VmBda($82)] := $3E;
   VgMode := 3; VgStart := 0; VgHwGfx := False; VgSaved := False;
@@ -22266,7 +22940,9 @@ Begin
   FillMem(A + VmXmsO, $20, $F4);
   FillMem(A + VmPmDefO, $106, $F4);
   Mem[0:A + VmRetfO] := $CB; Mem[0:A + VmPmRetfO] := $CB;
-  PutPStr(A + $0A, 'EMMXXXX0', 9);
+  { EMS_MEMORY_LIMIT=0 : pas de nom de pilote (les programmes cherchent
+    EMMXXXX0 a l'adresse du vecteur 67h) }
+  If VsEmsKB > 0 Then PutPStr(A + $0A, 'EMMXXXX0', 9);
   VmSetMode($83);
   MemW[0:VmBda($63)] := $3D4;
   Mem[0:VmBda($65)] := $29; Mem[0:VmBda($66)] := $30;
@@ -22282,7 +22958,7 @@ Begin
   MemW[0:D + VmLolO - 2] := VmFirstMcb;
   MemL[0:D + VmLolO] := -1; MemL[0:D + VmLolO + 4] := -1;
   MemW[0:D + VmLolO + $10] := 512;
-  Mem[0:D + VmLolO + $20] := 2; Mem[0:D + VmLolO + $21] := 26;
+  Mem[0:D + VmLolO + $20] := 2; Mem[0:D + VmLolO + $21] := VsLastDrv;
   MemL[0:D + VmLolO + $22] := -1;
   MemW[0:D + VmLolO + $26] := $8004;
   PutPStr(D + VmLolO + $2C, 'NUL     ', 9);
@@ -22301,7 +22977,7 @@ Begin
   MemW[0:McbA(VmRootEnv - 1) + 3] := EnvP;
   Mem[0:McbA(Z)] := Ord('Z');
   MemW[0:McbA(Z) + 1] := 0;
-  MemW[0:McbA(Z) + 3] := $9FFF - Z;
+  MemW[0:McbA(Z) + 3] := VmRmTop - 1 - Z;
   { variables du systeme ; COMSPEC : l'interpreteur de la machine }
   A := VmLin(VmRootEnv, 0);
   I := 0; S := 0;
@@ -22352,7 +23028,8 @@ Begin
   VmPort61 := 0; VmRetr := 0;
   VmMouCellA := 0;
   VmMouReset; VmMouBusy := 0; VmMouBtn := 0;
-  VmStrat := 0; VmBreak := 0; VmVerify := 0; VmLastErr := 0;
+  VmStrat := 0; VmBreak := Ord(VsBreak); VmVerify := 0; VmLastErr := 0;
+  VsIdleT := VmMsNow;
   VmPendScan := -1; VmLineOk := False; VmLine := ''; VmRetCode := 0;
   VmIdleN := 0; VmFlHi := 0;
   VmTrace := EnvFind('DOSTRACE') <> 0;
@@ -22380,6 +23057,8 @@ Begin
       FindClose(VmFindH[I]);
       VmFindH[I] := 0;
     End;
+  If VmBoot = 2 Then CloseHandle(VmBootH);
+  VmBoot := 0;
   VmRam := -1;      { DpEnd : ne plus toucher a la memoire de la machine }
   DpEnd;
   VmRam := 0;
@@ -22435,6 +23114,141 @@ Begin
   VmLog('DOS : fin de la machine virtuelle');
 End;
 
+{ DOS_STARTUP_DRIVE : ouvrir l'unite d'amorce, charger son secteur 0 en
+  0000:7C00 et l'executer (la machine est deja creee par VmSetup) ;
+  sans disquette ou sans secteur d'amorce, un message dans la session
+  plutot qu'un arret de la machine }
+Procedure VmBootRun;
+Var Msg, P : String; H, Got, Sz, I, Err : LongInt;
+Begin
+  Msg := '';
+  VmBoot := 0;
+  VmBootRo := False;
+  P := UpStr(Trim(VmBootPath));
+  If (P = 'A') Or (P = 'A:') Or (P = 'A:\') Then
+  Begin
+    If Not FdOk Then
+      Msg := VmL('Aucune unit'#130' de disquette A: sur cet ordinateur.',
+                 'There is no diskette drive A: on this computer.',
+                 'Kein Diskettenlaufwerk A: vorhanden.',
+                 'Nessuna unit'#133' disco A: su questo computer.',
+                 'No hay unidad de disquete A: en este ordenador.')
+    Else
+    Begin
+      Port[$3F2] := $1C;
+      FdMounted := False;
+      FlpSecLba := -1;
+      If Not FdProbe Then
+        Msg := VmL('Ins'#130'rez une disquette de d'#130'marrage DOS dans l''unit'#130' A:',
+                   'Insert a DOS startup diskette in drive A:',
+                   'Legen Sie eine DOS-Startdiskette in Laufwerk A: ein.',
+                   'Inserire un disco di avvio DOS nell''unit'#133' A:',
+                   'Inserte un disquete de arranque DOS en la unidad A:')
+      Else
+      Begin
+        VmBoot := 1;
+        VmBootDrv := 0;
+        VmBSpt := FdSpt; VmBHeads := FdHeads; VmBSecs := FdSecs;
+        If VmBSecs <= 0 Then VmBSecs := FdSpt * FdHeads * 80;
+        VmBCyls := VmBSecs Div (FdSpt * FdHeads);
+        MoveMem(FlpSec, LongInt(@VmBootBuf), 512);
+      End;
+    End;
+  End
+  Else If (Length(P) <= 3) And (Length(P) >= 2) And (P[2] = ':') Then
+    Msg := VmL('DOS_STARTUP_DRIVE : seule l''unit'#130' A: ou un fichier image (ex. C:\DOS.IMG) est accept'#130'.',
+               'DOS_STARTUP_DRIVE: only drive A: or an image file (e.g. C:\DOS.IMG) is supported.',
+               'DOS_STARTUP_DRIVE: nur Laufwerk A: oder eine Imagedatei (z.B. C:\DOS.IMG).',
+               'DOS_STARTUP_DRIVE: solo l''unit'#133' A: o un file immagine (es. C:\DOS.IMG).',
+               'DOS_STARTUP_DRIVE: solo la unidad A: o un archivo de imagen (ej. C:\DOS.IMG).')
+  Else
+  Begin
+    H := KOpenFile(VmBootPath, True, 3);
+    If H = INVALID_HANDLE Then
+    Begin
+      H := KOpenFile(VmBootPath, False, 3);
+      VmBootRo := True;
+    End;
+    If H = INVALID_HANDLE Then
+      Msg := VmL('Fichier image introuvable : ', 'Image file not found: ',
+                 'Imagedatei nicht gefunden: ', 'File immagine non trovato: ',
+                 'Archivo de imagen no encontrado: ') + VmBootPath
+    Else
+    Begin
+      Sz := GetFileSize(H, 0);
+      Got := 0;
+      If (Sz < 512) Or Not KReadFile(H, LongInt(@VmBootBuf), 512, Got) Or (Got <> 512) Then
+      Begin
+        Msg := VmL('Fichier image illisible : ', 'Cannot read image file: ',
+                   'Imagedatei nicht lesbar: ', 'File immagine illeggibile: ',
+                   'No se puede leer la imagen: ') + VmBootPath;
+        CloseHandle(H);
+      End
+      Else
+      Begin
+        VmBootH := H;
+        VmBoot := 2;
+        VmBootGeo(Sz);
+        If VmBootRo Then VmLog('DOS : ' + VmBootPath + ' en lecture seule');
+      End;
+    End;
+  End;
+  If (Msg = '') And ((VmBootBuf[510] <> $55) Or (VmBootBuf[511] <> $AA)) Then
+    Msg := VmL('Ce disque n''est pas un disque de d'#130'marrage DOS (pas de secteur d''amorce).',
+               'This is not a DOS startup disk (no boot sector).',
+               'Kein DOS-Startdatentraeger (kein Bootsektor).',
+               'Questo non '#138' un disco di avvio DOS (nessun settore di avvio).',
+               'No es un disco de arranque DOS (sin sector de arranque).');
+  If Msg <> '' Then
+  Begin
+    If VmBoot = 2 Then CloseHandle(VmBootH);
+    VmBoot := 0;
+    VmLog('DOS : demarrage de ' + VmBootPath + ' impossible');
+    VmConStr(#13#10'DOS_STARTUP_DRIVE=' + VmBootPath + #13#10#13#10 + Msg + #13#10#13#10 +
+             VmL('Appuyez sur une touche pour fermer la session.',
+                 'Press any key to close the session.',
+                 'Eine Taste druecken, um die Sitzung zu schliessen.',
+                 'Premere un tasto per chiudere la sessione.',
+                 'Pulse una tecla para cerrar la sesion.') + #13#10);
+    VmWaitKey;
+    DosStop;
+    KillCurrentProcess(1);
+  End;
+  { zone de donnees du BIOS : une disquette (bit 0 du mot d'equipement)
+    ou un disque dur ; table des parametres de disquette (INT 1Eh) }
+  If VmBootDrv = 0 Then
+  Begin
+    MemW[0:VmBda($10)] := MemW[0:VmBda($10)] Or 1;
+    Mem[0:VmBda($75)] := 0;
+  End
+  Else Mem[0:VmBda($75)] := 1;
+  Mem[0:VmBda($41)] := 0; Mem[0:VmBda($74)] := 0;
+  For I := 0 To 10 Do
+    Mem[0:VmRam + $F0000 + VmDptO + I] :=
+      Ord(Copy(#$DF#$02#$25#$02#$12#$1B#$FF#$6C#$F6#$0F#$08, I + 1, 1)[1]);
+  If VmBootDrv = 0 Then Mem[0:VmRam + $F0000 + VmDptO + 4] := VmBSpt;
+  MemL[0:VmRam + $1E * 4] := (LongInt(VmBios) Shl 16) + VmDptO;
+  { secteur d'amorce en 0000:7C00, DL = unite, pile sous le secteur }
+  VmClearScr;
+  MoveMem(LongInt(@VmBootBuf), VmLin(0, $7C00), 512);
+  FillMem(LongInt(@VmImg), SizeOf(VmImg), 0);
+  VmImg[fEip Div 4] := $7C00; VmImg[fCs Div 4] := 0;
+  VmImg[fFl Div 4] := $20202;
+  VmImg[fEsp Div 4] := $7C00; VmImg[fSs Div 4] := 0;
+  VmImg[fEs Div 4] := 0; VmImg[fDs Div 4] := 0;
+  VmImg[fEdx Div 4] := VmBootDrv;
+  VmIF := True;
+  VmLastMs := VmMsNow;
+  VmLog('DOS : demarrage de ' + VmBootPath + ' (unite ' + HexStr(VmBootDrv, 2) + 'h, ' +
+        IntStr(VmBCyls) + '/' + IntStr(VmBHeads) + '/' + IntStr(VmBSpt) + ', ' +
+        IntStr(VmBSecs) + ' secteurs)');
+  VmRun;
+  Err := VmExitCode;
+  VmLog('DOS : fin du DOS demarre de ' + VmBootPath + ' (code ' + IntStr(Err) + ')');
+  DosStop;
+  KillCurrentProcess(Err);
+End;
+
 { Tache de la machine (fil 1 du processus) : creer la machine, charger
   le programme puis l'executer }
 Procedure DosMain;
@@ -22467,6 +23281,11 @@ Begin
     KillCurrentProcess(8);
   End;
   VmSetCur(0, C0, R0);
+  If VmBootPath <> '' Then
+  Begin
+    VmBootRun;
+    Exit;
+  End;
   Err := VmLoad(VmProg, VmArgs, 0, 0, 0, 0, Psp, Cs, Ip, Ss, Sp);
   If Err <> 0 Then
   Begin
@@ -22563,7 +23382,7 @@ End;
 { Charger un programme MS-DOS : processus (une seule machine a la fois)
   dont le fil 1 est DosMain ; rend le numero de processus ou -1 }
 Function LoadDosProgram(Path, CmdLine : String) : LongInt;
-Var Pid, I, Phys, PhysSize, P : LongInt; A : String;
+Var Pid, I, Phys, PhysSize, P : LongInt; A, Vs, Sh : String;
 Begin
   LoadDosProgram := -1;
   If VmOn Then
@@ -22650,6 +23469,59 @@ Begin
   End;
   A := Trim(A);
   If A <> '' Then VmArgs := ' ' + A Else VmArgs := '';
+  { parametres DOS de la machine : defauts de Warp, SET DOS_... du systeme,
+    parametres de l'objet programme (bloc d'environnement, CreateProcessA) }
+  Vs := VsLoad;
+  If Vs <> '' Then VmLog('DOS : parametres' + Vs);
+  { DOS_STARTUP_DRIVE : un vrai DOS demarre de A: ou d'une image ; ni
+    DOS_SHELL ni DOS_AUTOEXEC (c'est son CONFIG.SYS et son AUTOEXEC.BAT) }
+  VmBootPath := VsStartup;
+  If VmBootPath <> '' Then
+  Begin
+    VsShell := '';
+    VsAutoexec := '';
+  End;
+  { DOS_SHELL : un autre interpreteur que COMMAND.COM (le premier mot ;
+    la suite : ses parametres) }
+  If (VsShell <> '') And (UpStr(BaseName(Path)) = 'COMMAND.COM') Then
+  Begin
+    Sh := VsShell;
+    P := Pos(' ', Sh);
+    If P > 0 Then
+    Begin
+      A := Trim(Copy(Sh, P + 1, 255));
+      Sh := Copy(Sh, 1, P - 1);
+    End
+    Else A := '';
+    If (UpStr(BaseName(Sh)) <> 'COMMAND.COM') And FileExists(Sh) And IsDosFile(Sh) Then
+    Begin
+      Path := Sh;
+      If A <> '' Then VmArgs := ' ' + A + VmArgs;
+    End;
+  End;
+  { DOS_AUTOEXEC : l'interpreteur integre execute le fichier de commandes
+    avant son invite ; un autre programme est lance par l'interpreteur
+    integre apres le fichier, puis la session se ferme (EXIT) }
+  ShQN := 0; ShQI := 0; ShEcho := True; ShQuiet := False;
+  If VsAutoexec <> '' Then
+  Begin
+    If UpStr(BaseName(Path)) = 'COMMAND.COM' Then
+    Begin
+      If Not ShLoadBat(VsAutoexec) Then VmLog('DOS : DOS_AUTOEXEC ' + VsAutoexec + ' introuvable');
+    End
+    Else If FileExists('C:\COMMAND.COM') Then
+      VmLog('DOS : DOS_AUTOEXEC ignore (C:\COMMAND.COM n''est pas l''interpreteur integre)')
+    Else If ShLoadBat(VsAutoexec) Then
+    Begin
+      ShQ[ShQN] := Copy(Path + VmArgs, 1, 127);
+      ShQ[ShQN + 1] := 'EXIT';
+      ShQN := ShQN + 2;
+      ShQuiet := True;
+      Path := 'C:\COMMAND.COM';
+      VmArgs := '';
+    End
+    Else VmLog('DOS : DOS_AUTOEXEC ' + VsAutoexec + ' introuvable');
+  End;
   VmProg := Path;
   TraceEv(7, 1, 'session DOS : ' + Path);
   VmOn := True;

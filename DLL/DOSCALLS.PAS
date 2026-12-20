@@ -5206,7 +5206,10 @@ Begin
   { EXEC_TRACE, EXEC_ASYNCRESULTDB : l'enfant est debogue par l'appelant
     (il s'arrete a son point d'entree ; KrnTaskCtl 60 a 69) }
   If (Flags = 3) Or (Flags = EXEC_ASYNCRESULTDB) Then A := KTaskCtl(60, 0, 0, 0);
-  If KCreateProcessA(0, Z(Cmd, 1), 0, 0, 1, 0, 0, 0, LongInt(@StartInfo), LongInt(@ProcInfo)) = 0 Then
+  { pEnv : bloc d'environnement de l'enfant ; le noyau y prend les
+    parametres DOS (DOS_RMSIZE=..., comme les sessions DOS d'OS/2) quand
+    l'enfant est un programme MS-DOS (CreateProcessA, VsTake) }
+  If KCreateProcessA(0, Z(Cmd, 1), 0, 0, 1, 0, PEnv, 0, LongInt(@StartInfo), LongInt(@ProcInfo)) = 0 Then
   Begin
     R := KErr;
     PutStr(PObj, Prog, CbObj);

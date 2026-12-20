@@ -4208,6 +4208,38 @@ mode reel, le noyau vide le controleur 8042 : une touche relachee
 pendant l'appel (Alt+Echap vers une session DOS graphique) ne bloque
 plus le clavier ni la souris.
 
+Parametres DOS d'un objet programme (comme OS/2 Warp 3)
+--------------------------------------------------------
+Menu contextuel -> Proprietes d'un programme, de Fenetre DOS, DOS plein
+ecran ou DOS a partir de A: : carnet Parametres a trois onglets
+(Programme : chemin, parametres, repertoire de travail ; Session : genre
+de session, fermeture de la fenetre a la fin, bouton Parametres DOS... ;
+General : titre). Parametres DOS... ouvre la boite des categories
+(Clavier, Memoire, Souris et ecran tactile, Imprimante, Affichage,
+Autres, Tous), puis la liste des 52 parametres DOS de Warp 3 avec leur
+valeur et leur description (boutons Enregistrer, Par defaut, Annuler,
+Imprimer..., Charger..., Aide). Les valeurs sont gardees dans OS2.INI
+(PMSHELL_PGM) et passees a la machine virtuelle DOS au lancement (bloc
+d'environnement de DosExecPgm), apres les SET DOS_...= du systeme.
+Appliques par la machine : DOS_RMSIZE, DOS_FILES, DOS_LASTDRIVE,
+DOS_BREAK, DOS_VERSION, DOS_AUTOEXEC, DOS_SHELL, DOS_STARTUP_DRIVE,
+DOS_BACKGROUND_EXECUTION, EMS_MEMORY_LIMIT, EMS_FRAME_LOCATION,
+XMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MINIMUM_HMA, DPMI_MEMORY_LIMIT,
+HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY, KBD_CTRL_BYPASS. Les autres
+(DOS_HIGH, DOS_UMB, DPMI_DOS_API, COM_*, VIDEO_*...) sont gardes mais pas
+encore appliques. MEM affiche la vraie memoire conventionnelle
+(DOS_RMSIZE).
+
+DOS a partir de A: (DOS_STARTUP_DRIVE)
+--------------------------------------
+L'objet DOS a partir de A: du dossier Systeme OS2-Zero ouvre une session
+DOS plein ecran qui demarre le DOS de la disquette A: (secteur d'amorce
+en 0000:7C00, INT 13h sur la disquette, INT 19h termine la session) au
+lieu du DOS integre. DOS_STARTUP_DRIVE peut aussi nommer une image de
+disquette (jusqu'a 2,88 Mo) ou de disque dur. Une seule machine DOS a la
+fois : fermer cette session avant d'ouvrir Fenetre DOS ou DOS plein
+ecran.
+
 Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)
 ------------------------------------------------------
 Le noyau charge les executables LX d'OS/2 2.x (objets, pages iterees,

@@ -8,6 +8,8 @@ OS2-Zero exécute d'autres programmes que les siens : les programmes **MS-DOS** 
 - [Presse-papiers du système : plein écran, Fenêtre OS/2, bash, Bloc-notes](#presse-papiers-du-système--plein-écran-fenêtre-os2-bash-bloc-notes)
 - [VMware Workstation : VMware Tools d'OS/2-0](#vmware-workstation--vmware-tools-dos2-0)
 - [Sessions DOS : machine virtuelle 8086 (Turbo Pascal, DPMI, EMS, XMS)](#sessions-dos--machine-virtuelle-8086-turbo-pascal-dpmi-ems-xms)
+- [Paramètres DOS d'un objet programme (comme OS/2 Warp 3)](#paramètres-dos-dun-objet-programme-comme-os2-warp-3)
+- [DOS à partir de A: (DOS_STARTUP_DRIVE)](#dos-à-partir-de-a-dos_startup_drive)
 - [Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)](#programmes-dos2-2x-lx-et-dos2-1x-ne-16-bits)
 - [IBM Works sous OS/2-0](#ibm-works-sous-os2-0)
 - [Virtualisation (APPS/VIRTUAL.PAS) : machines de VirtualBox par AMD-V, Intel VT-x ou mode V86](#virtualisation-appsvirtualpas--machines-de-virtualbox-par-amd-v-intel-vt-x-ou-mode-v86)
@@ -237,6 +239,63 @@ Comme OS/2 2.0, OS/2-0 exécute les programmes <b>MS-DOS</b> (fichiers <b>.COM</
 Limites : une seule session DOS à la fois ; les modes graphiques s'affichent en plein écran seulement (pas dans une fenêtre) ; la disquette est en lecture seule ; pas de carte son émulée pour la machine (le haut-parleur seulement) ; pas de modes VESA pour les programmes DOS ; la zone haute (HMA) n'est pas disponible ; seuls des clients DPMI 16 bits (Borland Pascal) ont été essayés.
 
 <b>.EXE sans en-tête MZ et clavier après une bascule.</b> Comme MS-DOS, la machine charge comme un .COM un fichier .EXE qui ne commence pas par <b>MZ</b> : des jeux des années 1980 sont des images .COM renommées en .EXE (un module OS/2 nu, LX, LE, NE ou PE, n'en est pas un ; <b>DosQueryAppType</b> rend alors « programme DOS »). Les jeux CGA de cette époque (mode 4, 320 x 200 en 4 couleurs, palette par le port 3D9h, haut-parleur par les ports 42h, 43h et 61h, cadence par INT 1Ah) fonctionnent dans la session plein écran. Le noyau vide en outre le contrôleur 8042 après chaque appel du BIOS en mode réel : KERNEL/BIOSCALL.ASM réinitialise les 8259 autour de l'appel, et une touche relâchée pendant ce temps (Alt+Échap vers une session DOS graphique, dont le mode est remis par le BIOS) perdait son interruption, ce qui bloquait le clavier et la souris.
+
+## Paramètres DOS d'un objet programme (comme OS/2 Warp 3)
+
+
+<b>Nouveau.</b> Comme sous OS/2 Warp 3, un objet programme du bureau (un .EXE ou un .COM d'un dossier, <b>Fenêtre DOS</b>, <b>DOS plein écran</b>, <b>DOS à partir de A:</b>) a un carnet <b>Paramètres</b> (menu contextuel -&gt; <b>Propriétés</b>) avec trois onglets :
+
+<ul>
+<li><b>Programme</b> : chemin et nom du fichier, paramètres, répertoire de travail ;</li>
+<li><b>Session</b> : OS/2 plein écran, Fenêtre OS/2, DOS plein écran, Fenêtre DOS ou Presentation Manager (selon le genre du programme), « Fermer la fenêtre à la fin » et, pour un programme DOS, le bouton <b>Paramètres DOS...</b> ;</li>
+<li><b>Général</b> : titre de l'objet (et de sa session).</li>
+</ul>
+
+<b>Paramètres DOS...</b> ouvre d'abord, comme Warp 3, la boîte des <b>catégories</b> (Clavier, Mémoire, Souris et écran tactile, Imprimante, Affichage, Autres paramètres DOS, Tous les paramètres DOS), puis la boîte des paramètres : la liste à gauche, la valeur (Activé/Désactivé, nombre avec + et -, liste de choix, texte ou liste de lignes) et une description à droite, qui dit aussi ce qu'OS2-Zero fait du paramètre (« appliqué » ou « pas encore appliqué »). Les boutons : <b>Enregistrer</b>, <b>Par défaut</b>, <b>Annuler</b>, <b>Imprimer...</b> (la liste dans un fichier texte NOM=VALEUR, par défaut PARAMDOS.TXT), <b>Charger...</b> (relit un tel fichier) et <b>Aide</b>. La boîte connaît les <b>52 paramètres DOS de Warp 3</b> (sans les WIN_* de WIN-OS/2), avec leurs valeurs par défaut et leurs bornes.
+
+Les valeurs différentes du défaut sont gardées dans <b>OS2.INI</b> (application PMSHELL_PGM, clé « objet nom »). Au lancement, le bureau les passe dans le bloc d'environnement de <b>DosExecPgm</b> (lignes NOM=VALEUR) ; le noyau les retire de l'environnement (CreateProcessA, VsTake) et les applique à la machine virtuelle DOS (LoadDosProgram, VsLoad), après les <code>SET DOS_RMSIZE=...</code> du système (CONFIG.SYS ou invite de commandes), qui valent pour toutes les sessions DOS.
+
+<table>
+	<tr><th>Appliqués par la machine virtuelle (19)</th><td>KBD_CTRL_BYPASS, DOS_RMSIZE, DPMI_MEMORY_LIMIT, EMS_FRAME_LOCATION, EMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MEMORY_LIMIT, XMS_MINIMUM_HMA, DOS_AUTOEXEC, DOS_BACKGROUND_EXECUTION, DOS_BREAK, DOS_FILES, DOS_LASTDRIVE, DOS_SHELL, DOS_STARTUP_DRIVE, DOS_VERSION, HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY</td></tr>
+	<tr><th>Gardés avec l'objet, pas encore appliqués (33)</th><td>KBD_ALTHOME_BYPASS, KBD_BUFFER_EXTEND, KBD_RATE_LOCK, DOS_HIGH, DOS_UMB, DPMI_DOS_API, DPMI_NETWORK_BUFF_SIZE, EMS_HIGH_OS_MAP_REGION, EMS_LOW_OS_MAP_REGION, MEM_EXCLUDE_REGIONS, MEM_INCLUDE_REGIONS, MOUSE_EXCLUSIVE_ACCESS, TOUCH_EXCLUSIVE_ACCESS, PRINT_SEPARATE_OUTPUT, PRINT_TIMEOUT, VIDEO_8514A_XGA_IOTRAP, VIDEO_FASTPASTE, VIDEO_MODE_RESTRICTION, VIDEO_ONDEMAND_MEMORY, VIDEO_RETRACE_EMULATION, VIDEO_ROM_EMULATION, VIDEO_SWITCH_NOTIFICATION, VIDEO_WINDOW_REFRESH, COM_DIRECT_ACCESS, COM_HOLD, COM_RECEIVE_BUFFER_FLUSH, COM_SELECT, DOS_DEVICE, DOS_FCBS, DOS_FCBS_KEEP, HW_ROM_TO_RAM, HW_TIMER, INT_DURING_IO</td></tr>
+</table>
+
+Essai dans QEMU : DOS_RMSIZE ramené de 640 à 512 Ko (bouton - huit fois, Enregistrer), puis DOS plein écran et <b>MEM</b> : 524 288 octets de mémoire conventionnelle et 517 472 disponibles (655 360 et 648 544 avec la valeur par défaut). La commande MEM de l'interpréteur intégré affiche maintenant la vraie taille de la mémoire conventionnelle (DOS_RMSIZE) au lieu d'un 655 360 fixe.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_PROGRAMME.png" width="400" alt="Carnet Paramètres, onglet Programme"><br><i>Paramètres de « DOS plein écran » : onglet Programme</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_SESSION.png" width="400" alt="Onglet Session"><br><i>Onglet Session et bouton Paramètres DOS...</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_CATEGORIES.png" width="400" alt="Catégories des paramètres DOS"><br><i>Les catégories, comme dans OS/2 Warp 3</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_TOUS.png" width="400" alt="Tous les paramètres DOS"><br><i>Tous les paramètres DOS : valeur et description</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_RMSIZE.png" width="400" alt="DOS_RMSIZE à 512"><br><i>DOS_RMSIZE ramené à 512 Ko (valeur modifiée)</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSSET_MEM.png" width="400" alt="MEM dans la session DOS"><br><i>MEM dans la session lancée ensuite : 524 288 octets</i></td>
+	</tr>
+</table>
+
+Limites : DOS_HIGH, DOS_UMB, DPMI_DOS_API et les autres paramètres de la seconde ligne du tableau sont gardés et transmis à la session, mais la machine virtuelle ne s'en sert pas encore (elle n'a ni zone haute HMA ni blocs UMB) ; la conservation des valeurs après un redémarrage n'a pas encore été vérifiée.
+
+## DOS à partir de A: (DOS_STARTUP_DRIVE)
+
+
+<b>Nouveau.</b> Le dossier Système OS2-Zero a l'objet <b>DOS à partir de A:</b> (une disquette devant une invite A&gt;), comme OS/2 Warp 3 : une session DOS plein écran dont le paramètre <b>DOS_STARTUP_DRIVE</b> vaut <b>A:</b>. Au lieu du DOS intégré, la machine virtuelle lit le secteur d'amorce de la disquette, le place en 0000:7C00 et l'exécute : un vrai DOS (MS-DOS, PC DOS, FreeDOS...) démarre dans la session, à côté d'OS/2. L'INT 13h de la machine lit et écrit la disquette ; l'INT 21h n'est plus servie par le noyau mais par le DOS démarré ; un redémarrage (INT 19h) termine la session. DOS_STARTUP_DRIVE peut aussi nommer une <b>image</b> (ex. <code>C:\DOS\DOS622.IMG</code>) : jusqu'à 2,88 Mo une disquette (unité 00h), au-delà un disque dur (unité 80h). Sans disquette ou sans secteur d'amorce, la session l'indique et attend une touche.
+
+<table>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSA_OBJET.png" width="400" alt="Objet DOS à partir de A:"><br><i>L'objet « DOS à partir de A: » dans Système OS2-Zero</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSA_PARAM.png" width="400" alt="DOS_STARTUP_DRIVE"><br><i>Le paramètre DOS_STARTUP_DRIVE de l'objet (A:)</i></td>
+	</tr>
+	<tr>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSA_DISQUETTE.png" width="400" alt="DOS démarré de la disquette"><br><i>Une disquette de démarrage DOS (essai) : invite A:\&gt;, VER et DIR</i></td>
+		<td align="center"><img src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/DOSA_SANS.png" width="400" alt="Sans disquette"><br><i>Sans disquette dans A: : message de la session</i></td>
+	</tr>
+</table>
+
+Limites : une seule machine DOS à la fois (fermer la session DOS de A: avant d'ouvrir Fenêtre DOS ou DOS plein écran : l'objet ne s'ouvre pas tant qu'elle tourne) ; la souris et DPMI sous un DOS démarré de A:, les images de disque dur, DOS_AUTOEXEC et KBD_CTRL_BYPASS dans cette session n'ont pas encore été essayés.
 
 ## Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)
 
