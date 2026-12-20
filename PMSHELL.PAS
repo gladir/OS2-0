@@ -323,6 +323,10 @@ Const
   { Developer Kit : Zero Node.js Developer (APPS/NODEDEV.PAS, EDI de
     NODE.EXE, NPM.EXE et NPX.EXE) : hexagone vert portant JS en blanc }
   IC_NODEDEV = 200;
+  { Systeme OS2-Zero : Cleorium (CLEORIUM.PAS, gestionnaire de mots de
+    passe, bases KeePass) : cadenas jaune ; Emulateur NES (NES.PAS) :
+    manette grise a croix noire et boutons rouges }
+  IC_CLEORIUM = 201; IC_NES = 202;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -10449,6 +10453,14 @@ Begin
           tester, copier, deplacer, supprimer }
         If FileExists('C:\ARCHIVE.EXE') Then
           Dummy := NewItem(V, IC_ARCHIVE, OB_GAME, 'Archive compress'#130, 'C:\ARCHIVE.EXE');
+        { Cleorium : gestionnaire de mots de passe (bases KeePass .KDBX
+          et .KDB, exemple C:\CLEORIUM\EXEMPLE.KDB) }
+        If FileExists('C:\CLEORIUM.EXE') Then
+          Dummy := NewItem(V, IC_CLEORIUM, OB_GAME, 'Cl'#130'orium', 'C:\CLEORIUM.EXE');
+        { Emulateur NES : console NES (ROM .NES, manette, son ;
+          demonstration C:\NES\OS2DEMO.NES) }
+        If FileExists('C:\NES.EXE') Then
+          Dummy := NewItem(V, IC_NES, OB_GAME, #144'mulateur NES', 'C:\NES.EXE');
         Dummy := NewItem(V, IC_HELP, OB_HELP, 'Aide du bureau', '');
         Dummy := NewItem(V, IC_SHUTDOWN, OB_SHUTDOWN, 'Arr'#136't', '');
         Dummy := NewItem(V, IC_CMD, OB_CMDWIN, 'Fen'#136'tre OS/2', '');
@@ -14227,6 +14239,32 @@ Begin
         GLn(Hps, X + 13, Y + 5, X + 18, Y + 5, CLR_GREEN);
         GLn(Hps, X + 14, Y + 4, X + 17, Y + 4, CLR_DARKGREEN);
         FBox(Hps, X + 2, Y + 0, X + 29, Y + 3, CLR_PALEGRAY, CLR_BLACK);
+      End;
+    IC_CLEORIUM :
+      Begin
+        { cadenas : anse grise, corps jaune, trou de serrure noir }
+        GBox(Hps, X + 9, Y + 16, X + 23, Y + 29, CLR_DARKGRAY, DRO_OUTLINE);
+        GBox(Hps, X + 10, Y + 17, X + 22, Y + 28, CLR_DARKGRAY, DRO_OUTLINE);
+        GBox(Hps, X + 11, Y + 18, X + 21, Y + 27, CLR_PALEGRAY, DRO_OUTLINE);
+        FBox(Hps, X + 5, Y + 2, X + 27, Y + 18, CLR_YELLOW, CLR_BLACK);
+        GLn(Hps, X + 6, Y + 16, X + 26, Y + 16, CLR_WHITE);
+        GLn(Hps, X + 6, Y + 3, X + 26, Y + 3, CLR_BROWN);
+        GDisc(Hps, X + 16, Y + 12, 2, CLR_BLACK);
+        GBox(Hps, X + 15, Y + 6, X + 17, Y + 11, CLR_BLACK, DRO_FILL);
+      End;
+    IC_NES :
+      Begin
+        { manette grise : croix noire, Select et Start, deux boutons
+          rouges, cordon }
+        GLn(Hps, X + 16, Y + 22, X + 16, Y + 30, CLR_BLACK);
+        FBox(Hps, X + 1, Y + 8, X + 30, Y + 22, CLR_PALEGRAY, CLR_BLACK);
+        GLn(Hps, X + 2, Y + 21, X + 29, Y + 21, CLR_WHITE);
+        GBox(Hps, X + 4, Y + 14, X + 12, Y + 16, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 7, Y + 11, X + 9, Y + 19, CLR_BLACK, DRO_FILL);
+        GBox(Hps, X + 13, Y + 13, X + 15, Y + 14, CLR_DARKGRAY, DRO_FILL);
+        GBox(Hps, X + 17, Y + 13, X + 19, Y + 14, CLR_DARKGRAY, DRO_FILL);
+        GDisc(Hps, X + 22, Y + 13, 2, CLR_RED);
+        GDisc(Hps, X + 27, Y + 16, 2, CLR_RED);
       End;
     IC_ARCHIVE :
       Begin

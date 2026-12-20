@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé et Bash. Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES et Bash. Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -13,6 +13,8 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Grep pour OS2Zero (APPS/ZGREP.PAS)](#grep-pour-os2zero-appszgreppas)
 - [Éditeur Hex (APPS/HEXEDIT.PAS)](#éditeur-hex-appshexeditpas)
 - [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
+- [Cléorium (CLEORIUM.PAS) : gestionnaire de mots de passe](#cléorium-cleoriumpas--gestionnaire-de-mots-de-passe)
+- [Émulateur NES (NES.PAS)](#émulateur-nes-nespas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -418,3 +420,55 @@ ARCHIVE /TEST                                essai automatique de tous les forma
 Origine du code : la lecture des ZIP (Shrink, Reduce, Implode) vient d'UNZIP.PAS d'OS2-Zero, la compression Deflate de la zlib portée en Pascal de TOOLS/MKZEXE.PAS, les méthodes ARJ d'ARJ.PAS, lh1 de LHICE.PAS ; GZIP, TAR, BZIP2, XZ et CPIO suivent GZIP.PAS, TAR.PAS, BZIP2.PAS, XZ.PAS et CPIO.PAS du dépôt LINUX-0 de l'auteur ; ZOO, ARC, COMPRESS et lh4 à lh7 sont écrits d'après les descriptions publiques des formats. Le moteur et la ligne de commande se compilent aussi avec Free Pascal (<code>fpc -Mtp -O1 APPS/ARCHIVE.PAS</code>) pour les essais sous Linux.
 
 Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai des CRC, extraction et comparaison, ajout à une archive existante et suppression dans chaque format, puis les niveaux, les méthodes et les mots de passe bons ou mauvais) réussit dans OS2-Zero (QEMU) en 19 s ; 98 essais d'interopérabilité sous Linux avec zip, 7z, arj, jlha, arc, zoo, gzip, tar, bzip2, compress et xz (archives faites par ces outils lues par ARCHIVE, et l'inverse) ; 25 archives faites sous Linux testées sans erreur dans OS2-Zero ; environ 1 300 archives abîmées au hasard ouvertes sans plantage. Dans QEMU : ouverture et parcours de ZIP, LZH et TGZ, extraction avec progression, Décompresser ici, Tester l'archive et Ajouter à l'archive (en ARJ) depuis l'Explorateur, lancement depuis le dossier Système OS2-Zero. Non vérifié : Ctrl+clic (le moniteur de QEMU n'envoie pas une touche tenue pendant un clic).
+
+## Cléorium (CLEORIUM.PAS) : gestionnaire de mots de passe
+
+<b>Cléorium</b> (objet « Cléorium » du dossier <b>Système OS2-Zero</b>, <code>CLEORIUM.EXE</code>) est un gestionnaire de mots de passe dans le genre de KeePass, avec les menus et l'apparence d'OS/2 Warp 3. Il <b>lit et écrit les bases de KeePass</b> : tout le code (cryptographie, XML, interface) est dans le seul fichier <code>CLEORIUM.PAS</code>, compilé par OS2PC.
+
+<img width="640" height="480" alt="OS2-Zero : objets Cléorium et Émulateur NES dans le dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/SYSTEME_CLEORIUM_NES.png" />
+
+<ul>
+	<li><b>Formats</b> : KDBX 4.x (lecture et écriture, format par défaut), KDBX 3.1 (lecture et écriture), KeePass 1.x <code>.kdb</code> (lecture, AES ou Twofish ; enregistrée ensuite en KDBX 4, avec un message).</li>
+	<li><b>Cryptographie écrite en Pascal</b> : AES-256-CBC, ChaCha20, Twofish-256-CBC ; dérivation de la clé AES-KDF, Argon2d et Argon2id ; SHA-256, SHA-512, HMAC-SHA-256, BLAKE2b ; blocs HMAC (KDBX 4) ou hachés (KDBX 3.1) ; valeurs protégées par ChaCha20 ou Salsa20 ; compression gzip. Argon2 se calcule dans un fil séparé avec une boîte de progression (le bureau reste vivant) ; une base qui demande trop de mémoire est refusée proprement.</li>
+	<li><b>Clé composée</b> : mot de passe et/ou fichier clé (XML 1.0 et 2.0, 32 octets, 64 chiffres hexadécimaux, ou tout fichier) ; <code>CLEORIUM /KEYFILE</code> crée un fichier clé <code>.keyx</code>.</li>
+	<li><b>Contenu</b> : groupes (arbre), entrées (titre, utilisateur, mot de passe, URL, notes, champs personnalisés, pièces jointes, étiquettes, expiration, icône parmi les 69 icônes standard redessinées), historique des versions, corbeille ; les éléments XML inconnus sont gardés, un aller-retour ne perd rien.</li>
+	<li><b>Fenêtre</b> : menus Fichier, Groupe, Entrée, Rechercher, Affichage, Outils, Aide ; barre d'outils et recherche (Ctrl+F) ; arbre des groupes, liste triable (mots de passe masqués), volet des détails, barre d'état. Le carnet d'une entrée a quatre onglets (Entrée, Avancé, Propriétés, Historique).</li>
+	<li><b>Outils</b> : générateur de mots de passe et de phrases de passe (256 mots français) avec la qualité en bits ; copie dans le presse-papiers effacée après 12 secondes ; verrouillage manuel ou après inactivité ; glisser une entrée sur un groupe ; import et export CSV (l'export avertit que les mots de passe sont en clair) ; Paramètres de la base (chiffrement, dérivation, mémoire, itérations) ; options dans <code>CLEORIUM.INI</code>.</li>
+	<li><b>Ligne de commande</b> : <code>CLEORIUM [base]</code>, <code>/TEST</code> (essais des algorithmes), <code>/DUMP</code>, <code>/NEW</code>, <code>/CONVERT</code>, <code>/KEYFILE</code> (voir <code>CLEORIUM /?</code>).</li>
+	<li><b>Exemple</b> : <code>C:\CLEORIUM\EXEMPLE.KDB</code> (KDBX 4, AES-256, Argon2d), mot de passe <code>demo</code>, données entièrement fictives (domaines <code>exemple.test</code>, adresse de documentation 192.0.2.1).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Cléorium, base d exemple ouverte (groupes, entrées, détails)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, boîte de la clé maître" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_CLE.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, carnet d une entrée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_ENTREE.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, générateur de mots de passe" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_GENERATEUR.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, base verrouillée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_VERROU.png" />
+<img width="640" height="480" alt="OS2-Zero : Cléorium, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CLEORIUM_APROPOS.png" />
+
+<b>Limites</b> : pas d'écriture au format <code>.kdb</code> 1.x ; les champs de saisie de PM s'arrêtent à 255 caractères (des notes plus longues sont gardées intactes mais en lecture seule dans le carnet) ; une base verrouillée reste déchiffrée en mémoire (seuls l'affichage et l'accès sont bloqués) ; la saisie automatique (AutoType) et les icônes personnalisées sont gardées dans la base mais pas utilisées.
+
+<b>Essais</b> : <code>CLEORIUM /TEST</code> dans QEMU : 18 réussis sur 18 (vecteurs officiels SHA-256, SHA-512, HMAC, AES, Twofish, ChaCha20, Salsa20, Argon2d/i/id, inflate/deflate, Base64 ; base d'exemple ouverte, enregistrée et relue en KDBX 4 et 3.1). Sous Linux (même source compilé par Free Pascal), les bases d'essai de pykeepass et de KeePassXC s'ouvrent ; après <code>/CONVERT</code>, pykeepass retrouve un contenu identique, et keepassxc-cli lit les bases écrites par Cléorium. Dans QEMU, la base d'exemple s'ouvre par l'objet du bureau avec le mot de passe <code>demo</code>.
+
+## Émulateur NES (NES.PAS)
+
+<b>Émulateur NES</b> (objet du dossier <b>Système OS2-Zero</b>, <code>NES.EXE</code>) émule la console NES. C'est le portage pour Presentation Manager de l'émulateur <code>NES.PAS</code> du dépôt DEV-COOLS, en un seul fichier, avec les menus et l'apparence d'OS/2 Warp 3, la <b>manette de jeu</b> et le <b>son</b>.
+
+<ul>
+	<li><b>Émulation</b> : processeur 6502 complet (instructions non officielles comprises) ; PPU ligne par ligne (NMI, sprite 0, dépassement de sprites, défilement, palette de 64 couleurs et accentuation) ; APU (deux carrés, triangle, bruit, DMC, compteur de trames et IRQ) ; mappers 0, 1, 2, 3, 4 (MMC3 avec IRQ), 7, 11, 34, 66 et 71 ; formats iNES et NES 2.0 ; la mémoire sauvegardée par pile de la cartouche va dans un <code>.SAV</code> à côté de la ROM.</li>
+	<li><b>Sauvegardes rapides</b> : F5 (sauver) et F7 (charger), dix emplacements (<code>.SS0</code> à <code>.SS9</code>, contrôlés par CRC).</li>
+	<li><b>Fenêtre</b> : menus Fichier (Ouvrir une ROM, ROM récentes), Émulation (Pause, Réinitialiser, Mise sous tension, Vitesse, sauvegardes), Affichage (taille, plein écran par Alt+Entrée), Options (Manettes et clavier, Son, Répertoire des ROM), Aide ; ligne d'état (marche, ROM et mapper, son). L'image passe par <code>GpiDrawBits</code> en 24 bits, 8 bits ou tramée pour 16 couleurs.</li>
+	<li><b>Manettes</b> : clavier redéfinissable pour les joueurs 1 et 2, et manettes de jeu USB (pilote GAMEPAD.DLL d'OS2-Zero).</li>
+	<li><b>Son</b> : les canaux de l'APU (chacun peut être coupé) et le volume, joués par la carte son d'OS2-Zero.</li>
+	<li><b>Démonstration</b> : <code>C:\NES\OS2DEMO.NES</code>, une ROM originale écrite pour OS2-Zero (logo, défilement scindé, vaisseau piloté à la manette, tir sonore, musique) ; aucune ROM commerciale n'est fournie.</li>
+	<li><b>Ligne de commande</b> : <code>NES [rom.nes]</code>, <code>NES /?</code>, <code>NES /TEST rom [journal]</code> (essai sans fenêtre, sur COM1).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, ROM de démonstration OS2DEMO.NES" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_DEMO.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, menu Émulation" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, menu Options" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_MENU_OPTIONS.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, Manettes et clavier" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_MANETTES.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, réglages du son" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_SON.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, ouvrir une ROM" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_OUVRIR.png" />
+<img width="640" height="480" alt="OS2-Zero : Émulateur NES, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_APROPOS.png" />
+
+<b>Essais</b> : dans QEMU, <code>NES /TEST</code> donne 0 différence sur les 8 991 lignes du journal de référence nestest, « All 16 tests passed » pour les instructions officielles et « Passed » pour un essai du MMC3 ; sans affichage, environ 101 images par seconde ; dans la fenêtre, 59 images par seconde. Clavier, manette (essayée avec une tablette USB de QEMU) et son (Sound Blaster 16, enregistré par QEMU) vérifiés. Restent imparfaits : trois essais de précision (minutage des lignes du MMC3, cadences du DMC, instant exact du vblank) et de petits trous dans le son quand l'émulation tombe sous 60 images par seconde.

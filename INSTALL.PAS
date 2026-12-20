@@ -3706,6 +3706,11 @@ Begin
             commande LINK (editeur de liens de DEV-COOLS, objets de MASM) }
           (U = 'CALENDAR.EXE') Or (U = 'HORLOGE.EXE') Or (U = 'HEXEDIT.EXE') Or (U = 'LINK.EXE') Or
           (U = 'ARCHIVE.EXE') Or
+          { dossier Systeme OS2-Zero : Cleorium (gestionnaire de mots de
+            passe, bases KeePass ; exemple C:\CLEORIUM\EXEMPLE.KDB) et
+            Emulateur NES (ROM de demonstration C:\NES\OS2DEMO.NES ; les
+            fichiers des sous-repertoires sont toujours copies) }
+          (U = 'CLEORIUM.EXE') Or (U = 'NES.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

@@ -571,6 +571,15 @@ Exemples MATH "$ROOT"/IMAGE/MATH/*.M "$ROOT"/IMAGE/MATH/*.NB
 echo "== StormView (OS2PC : APPS/STORMVW.PAS, d'apres STORMVIEW.PAS du depot METEOPOLIS)"
 "$W/os2pc" -Q "$ROOT/APPS/STORMVW.PAS" "$W/cd/STORMVW.EXE" > "$W/STORMVW.log" 2>&1 || { cat "$W/STORMVW.log"; exit 1; }
 Exemples STORMVW "$ROOT"/IMAGE/STORMVW/*.SVR "$ROOT"/IMAGE/STORMVW/*.ASC "$ROOT"/IMAGE/STORMVW/QC_ASC.LST
+# Dossier Systeme OS2-Zero : Cleorium (CLEORIUM.PAS, compile avec les
+# programmes de la racine), gestionnaire de mots de passe qui lit et ecrit
+# les bases KeePass ; base d'exemple IMAGE/CLEORIUM/EXEMPLE.KDBX (donnees
+# fictives, mot de passe demo) dans C:\CLEORIUM (EXEMPLE.KDB en 8.3)
+Exemples CLEORIUM "$ROOT"/IMAGE/CLEORIUM/EXEMPLE.KDBX
+# Dossier Systeme OS2-Zero : Emulateur NES (NES.PAS, compile avec les
+# programmes de la racine, portage du NES.PAS de DEV-COOLS) ; ROM de
+# demonstration originale IMAGE/NES/OS2DEMO.NES dans C:\NES
+Exemples NES "$ROOT"/IMAGE/NES/*.NES
 # Dossier Science (suite) : Statistiques de temperature (TEMP.PAS), d'apres
 # TEMP.PAS et CONVERS.PAS du depot METEOPOLIS : 249 pays (moyennes, minimums
 # et maximums mensuels en constantes du source), graphiques en colonnes,

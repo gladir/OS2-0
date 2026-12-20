@@ -4559,6 +4559,28 @@ s'ouvre comme un dossier.
     /D (suppression) ; sortie sur COM1 et dans C:\ARCHIVE.LOG ;
   - options dans C:\ARCHIVE.INI ; ARCHIVE /TEST : 137 etapes sur COM1.
 
+Cleorium (CLEORIUM.EXE, dossier Systeme OS2-Zero)
+--------------------------------------------------
+Gestionnaire de mots de passe dans le genre de KeePass, avec les menus
+d'OS/2. Lit et ecrit les bases KeePass KDBX 4.x et 3.1, lit KeePass 1.x
+(.kdb, enregistree ensuite en KDBX 4). AES-256, ChaCha20, Twofish ;
+AES-KDF, Argon2d, Argon2id (calcul dans un fil, avec progression) ;
+mot de passe et/ou fichier cle. Groupes, entrees, champs personnalises,
+pieces jointes, historique, corbeille ; generateur de mots de passe ;
+presse-papiers efface apres 12 s ; verrouillage ; import et export CSV.
+Exemple : C:\CLEORIUM\EXEMPLE.KDB, mot de passe demo (donnees fictives).
+CLEORIUM /? : /TEST, /DUMP, /NEW, /CONVERT, /KEYFILE.
+
+Emulateur NES (NES.EXE, dossier Systeme OS2-Zero)
+-------------------------------------------------
+Emulateur de la console NES, portage pour Presentation Manager du NES.PAS
+de DEV-COOLS : 6502, PPU, APU (son), mappers 0, 1, 2, 3, 4 (MMC3), 7, 11,
+34, 66 et 71, iNES et NES 2.0, .SAV des cartouches a pile, sauvegardes
+rapides F5/F7 (10 emplacements), manettes de jeu USB et clavier
+redefinissable, plein ecran (Alt+Entree). Fichier - Ouvrir une ROM ;
+demonstration originale C:\NES\OS2DEMO.NES (aucune ROM commerciale).
+NES /? ; NES /TEST rom [journal] : essai sans fenetre sur COM1.
+
 Calendrier (CALENDAR.EXE, dossier Productivite)
 -----------------------------------------------
 Calendrier gregorien des annees 1 a 9999 aux menus d'OS/2 : vues Mois

@@ -123,6 +123,14 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Archive compressé (dossier Système OS2-Zero du bureau) : gestionnaire d'archives dans le genre de WinZip ou 7-Zip, avec les menus d'OS/2 Warp 3 ; lit et écrit ZIP, ARJ, LZH, ARC, ZOO, GZIP, TAR, TAR.GZ, TAR.BZ2, BZIP2, COMPRESS (.Z), XZ et PAK, lit CPIO et LZMA ; ouvre une archive comme un dossier, ajoute, extrait, teste, supprime, dans un fil de travail avec une boîte de progression ; menu contextuel des archives dans l'Explorateur OS2-Zero (Visualiser, Décompresser ici, Décompresser..., Tester, Ajouter à l'archive) ; ligne de commande <code>/L /X /T /A /D</code> et essai automatique <code>/TEST</code>. Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
 		</tr>
 		<tr>
+			<td><b>CLEORIUM.PAS</b></td>
+			<td>Cléorium (dossier Système OS2-Zero du bureau) : gestionnaire de mots de passe dans le genre de KeePass, avec les menus d'OS/2 ; lit et écrit les bases KeePass KDBX 4.x et 3.1, lit KeePass 1.x (.kdb) ; AES-256, ChaCha20, Twofish, Argon2d/id, AES-KDF, fichiers clés ; groupes, entrées, historique, pièces jointes, générateur de mots de passe, verrouillage, import et export CSV ; exemple <code>C:\CLEORIUM\EXEMPLE.KDB</code> (données fictives, mot de passe demo, IMAGE/CLEORIUM). Se compile aussi avec Free Pascal pour les essais sous Linux.</td>
+		</tr>
+		<tr>
+			<td><b>NES.PAS</b></td>
+			<td>Émulateur NES (dossier Système OS2-Zero du bureau) : portage pour Presentation Manager du NES.PAS de DEV-COOLS ; 6502, PPU, APU, mappers 0, 1, 2, 3, 4, 7, 11, 34, 66 et 71, sauvegardes rapides, manette de jeu et son, menus d'OS/2 ; ROM de démonstration originale <code>C:\NES\OS2DEMO.NES</code> (IMAGE/NES) ; <code>/TEST</code> sur COM1.</td>
+		</tr>
+		<tr>
 			<td><b>FDISK.PAS</b></td>
 			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
 		</tr>
