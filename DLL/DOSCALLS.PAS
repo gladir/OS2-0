@@ -6554,6 +6554,27 @@ Begin
     7  : Begin DateFmt := 1; Cur := 'RUB'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;   { Russie }
     785 : Begin DateFmt := 1; Cur := 'SAR'; DS := '/'; CurFmt := 3; TimeFmt := 1; End;                       { pays arabes }
     40 : Begin DateFmt := 1; Cur := 'lei'; Th := '.'; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;   { Roumanie }
+    { pays ajoutes avec les trente-deux langues (2026-12) }
+    880 : Begin DateFmt := 1; Cur := 'Tk'; DS := '-'; TimeFmt := 0; End;                                   { Bangladesh }
+    359 : Begin DateFmt := 1; Cur := 'lv'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;   { Bulgarie }
+    385 : Begin DateFmt := 1; Cur := 'EUR'; Th := '.'; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;  { Croatie }
+    30 : Begin DateFmt := 1; Cur := 'EUR'; Th := '.'; Dc := ','; DS := '/'; CurFmt := 3; TimeFmt := 1; End;   { Grece }
+    972 : Begin DateFmt := 1; Cur := 'NIS'; DS := '.'; CurFmt := 2; TimeFmt := 1; End;                       { Israel }
+    91 : Begin DateFmt := 1; Cur := 'Rs'; DS := '-'; CurFmt := 2; TimeFmt := 0; End;                         { Inde }
+    36 : Begin DateFmt := 2; Cur := 'Ft'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;    { Hongrie }
+    62 : Begin DateFmt := 1; Cur := 'Rp'; Th := '.'; Dc := ','; DS := '/'; Dec := 0; TimeFmt := 1; End;       { Indonesie }
+    997 : Begin DateFmt := 1; Cur := 'KZT'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;  { Kazakhstan }
+    370 : Begin DateFmt := 2; Cur := 'EUR'; Th := ' '; Dc := ','; DS := '-'; CurFmt := 3; TimeFmt := 1; End;  { Lituanie }
+    60 : Begin DateFmt := 1; Cur := 'RM'; DS := '/'; TimeFmt := 0; End;                                     { Malaisie }
+    92 : Begin DateFmt := 1; Cur := 'Rs'; DS := '/'; CurFmt := 2; TimeFmt := 0; End;                         { Pakistan }
+    48 : Begin DateFmt := 1; Cur := 'zl'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;    { Pologne }
+    422 : Begin DateFmt := 1; Cur := 'EUR'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;  { Slovaquie }
+    386 : Begin DateFmt := 1; Cur := 'EUR'; Th := '.'; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;  { Slovenie }
+    421 : Begin DateFmt := 1; Cur := 'Kc'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;   { Tchequie }
+    66 : Begin DateFmt := 1; Cur := 'THB'; DS := '/'; TimeFmt := 1; End;                                    { Thailande }
+    90 : Begin DateFmt := 1; Cur := 'TL'; Th := '.'; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;    { Turquie }
+    380 : Begin DateFmt := 1; Cur := 'UAH'; Th := ' '; Dc := ','; DS := '.'; CurFmt := 3; TimeFmt := 1; End;  { Ukraine }
+    84 : Begin DateFmt := 1; Cur := 'VND'; Th := '.'; Dc := ','; DS := '/'; CurFmt := 3; Dec := 0; TimeFmt := 1; End; { Viet Nam }
   End;
   FillB(P, 44, 0);
   PokeL(P, Ctry);
@@ -6575,11 +6596,17 @@ End;
   44 Royaume-Uni, 45 Danemark, 46 Suede, 47 Norvege, 49 Allemagne,
   55 Bresil, 61 Australie, 81 Japon, 82 Coree du Sud, 86 Chine,
   351 Portugal, 355 Albanie, 358 Finlande, 7 Russie, 785 pays arabes,
-  40 Roumanie }
+  40 Roumanie ; ajoutes avec les trente-deux langues : 30 Grece,
+  36 Hongrie, 48 Pologne, 60 Malaisie, 62 Indonesie, 66 Thailande,
+  84 Viet Nam, 90 Turquie, 91 Inde, 92 Pakistan, 359 Bulgarie,
+  370 Lituanie, 380 Ukraine, 385 Croatie, 386 Slovenie, 421 Tchequie,
+  422 Slovaquie (numeros de COUNTRY.SYS de MS-DOS 7), 880 Bangladesh,
+  972 Israel, 997 Kazakhstan (le 7 est la Russie) }
 Function CtryValid(C : LongInt) : Boolean;
 Begin
   Case C Of
     1, 2, 3, 7, 31, 32, 33, 34, 39, 40, 41, 44, 45, 46, 47, 49, 55, 61, 81, 82, 86, 351, 355, 358, 785 : CtryValid := True;
+    30, 36, 48, 60, 62, 66, 84, 90, 91, 92, 359, 370, 380, 385, 386, 421, 422, 880, 972, 997 : CtryValid := True;
   Else
     CtryValid := False;
   End;
@@ -6608,6 +6635,21 @@ Begin
   CpDbcs := (Cp = 932) Or (Cp = 1381) Or (Cp = 949);
 End;
 
+{ pages a un octet dont PMWIN et PMGPI ont les polices : 866 cyrillique,
+  864 arabe, 852 Europe centrale, et celles des trente-deux langues :
+  857 turc, 869 grec, 862 hebreu, 874 thai, 921 lituanien, 1125
+  ukrainien, 1048 kazakh, 1258 vietnamien, 1006 ourdou, 57002 a 57011
+  ISCII (ecritures de l'Inde, ISCII.DLL) }
+Function CpSbNew(Cp : LongInt) : Boolean;
+Begin
+  Case Cp Of
+    852, 857, 862, 864, 866, 869, 874, 921, 1006, 1048, 1125, 1258,
+    57002, 57003, 57004, 57005, 57007, 57008, 57009, 57010, 57011 : CpSbNew := True;
+  Else
+    CpSbNew := False;
+  End;
+End;
+
 Function ResolveCountry(Pcc : LongInt; Var Ctry, Cp : LongInt) : LongInt;
 Begin
   Ctry := 0; Cp := 0;
@@ -6623,7 +6665,7 @@ Begin
     ResolveCountry := 396;            { ERROR_NLS_NO_COUNTRY_FILE / pays inconnu }
     Exit;
   End;
-  If (Cp <> 437) And (Cp <> 850) And (Cp <> 852) And (Cp <> 863) And (Cp <> 866) And (Cp <> 864) And Not CpDbcs(Cp) Then
+  If (Cp <> 437) And (Cp <> 850) And (Cp <> 863) And Not CpSbNew(Cp) And Not CpDbcs(Cp) Then
   Begin
     ResolveCountry := ERROR_INVALID_CODE_PAGE;
     Exit;
@@ -6653,9 +6695,95 @@ Begin
   DosGetCtryInfo := DosQueryCtryInfo(Cb, Pcc, Pci, PcbActual);
 End;
 
+{ --- debut des majuscules des pages (TOOLS/MKSBCS.PY) --- }
+{ Pages ajoutees en 2026-12 (UpNewCp) et majuscule de chaque octet
+  80h a FFh (UpNewTab[page * 128 + octet - 128]), tirees des tables
+  Unicode de Python. Ecrit par TOOLS/MKSBCS.PY : ne pas modifier a la
+  main. Les pages ISCII (57002 a 57011, ecritures de lInde) nont
+  pas de majuscules. }
+Const
+  UpNewN = 9;
+  UpNewCp : Array[0..8] Of LongInt = (
+    857, 869, 862, 874, 921, 1125, 1048, 1258, 1006);
+  UpNewTab : Array[0..1151] Of Byte = (
+    $80, $9A, $90, $B6, $8E, $B7, $8F, $80, $D2, $D3, $D4, $D8, $D7, $49, $8E, $8F,
+    $90, $92, $92, $E2, $99, $E3, $EA, $EB, $98, $99, $9A, $9D, $9C, $9D, $9E, $9E,
+    $B5, $D6, $E0, $E9, $A5, $A5, $A6, $A6, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BE, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C7, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $E0, $E1, $E2, $E3, $E5, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $DE, $ED, $EE, $EF,
+    $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF,
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $86, $9C, $8D, $8F, $90,
+    $91, $A1, $92, $95, $A4, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BE, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $A4, $A5, $A6, $D9, $DA, $DB, $DC, $A7, $A8, $DF,
+    $A9, $AA, $AC, $AD, $B5, $B6, $B7, $B8, $BD, $BE, $C6, $C7, $CF, $CF, $D0, $EF,
+    $F0, $F1, $D1, $D2, $D3, $F5, $D4, $F7, $F8, $F9, $D5, $96, $FC, $98, $FE, $FF,
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $9C, $9D, $9E, $9F,
+    $A0, $A1, $A2, $A3, $A5, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BE, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $E0, $E1, $E2, $E3, $E4, $E4, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $E8, $EE, $EF,
+    $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF,
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $9C, $9D, $9E, $9F,
+    $A0, $A1, $A2, $A3, $A4, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BE, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $E0, $E1, $E2, $E3, $E4, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $ED, $EE, $EF,
+    $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF,
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $9C, $9D, $9E, $9F,
+    $A0, $A1, $A2, $A3, $A4, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $A8, $B9, $AA, $BB, $BC, $BD, $BE, $AF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $F7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $FF,
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $9C, $9D, $9E, $9F,
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BE, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $9C, $9D, $9E, $9F,
+    $F0, $F0, $F2, $F2, $F4, $F4, $F6, $F6, $F8, $F8, $FA, $FB, $FC, $FD, $FE, $FF,
+    $80, $81, $82, $81, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $80, $91, $92, $93, $94, $95, $96, $97, $98, $99, $8A, $9B, $8C, $8D, $8E, $8F,
+    $A0, $A1, $A1, $A3, $A4, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B2, $A5, $B5, $B6, $B7, $A8, $B9, $AA, $BB, $A3, $BD, $BD, $AF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $8C, $9D, $9E, $9F,
+    $A0, $A1, $A2, $A3, $A4, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BE, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $EC, $CD, $CE, $CF,
+    $D0, $D1, $F2, $D3, $D4, $D5, $D6, $F7, $D8, $D9, $DA, $DB, $DC, $DD, $FE, $9F,
+    $80, $81, $82, $83, $84, $85, $86, $87, $88, $89, $8A, $8B, $8C, $8D, $8E, $8F,
+    $90, $91, $92, $93, $94, $95, $96, $97, $98, $99, $9A, $9B, $9C, $9D, $9E, $9F,
+    $A0, $A1, $A2, $A3, $A4, $A5, $A6, $A7, $A8, $A9, $AA, $AB, $AC, $AD, $AE, $AF,
+    $B0, $B1, $B2, $B3, $B4, $B5, $B6, $B7, $B8, $B9, $BA, $BB, $BC, $BD, $BE, $BF,
+    $C0, $C1, $C2, $C3, $C4, $C5, $C6, $C7, $C8, $C9, $CA, $CB, $CC, $CD, $CE, $CF,
+    $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8, $D9, $DA, $DB, $DC, $DD, $DE, $DF,
+    $E0, $E1, $E2, $E3, $E4, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $ED, $EE, $EF,
+    $F0, $F1, $F2, $F3, $F4, $F5, $F6, $F7, $F8, $F9, $FA, $FB, $FC, $FD, $FE, $FF);
+{ --- fin des majuscules des pages --- }
+
 { Majuscules des lettres accentuees (page de codes 850, et 437/863 :
   lettre sans accent si la majuscule n'existe pas) }
 Function UpperChar(C, Cp : LongInt) : LongInt;
+Var I : LongInt;
 Begin
   UpperChar := C;
   If (C >= 97) And (C <= 122) Then
@@ -6700,6 +6828,16 @@ Begin
     End
   Else If Cp = 864 Then
     { arabe : pas de majuscules }
+  Else If Cp >= 57002 Then
+    { ISCII : pas de majuscules }
+  Else If (Cp = 857) Or (Cp = 869) Or (Cp = 862) Or (Cp = 874) Or (Cp = 921) Or (Cp = 1125) Or
+          (Cp = 1048) Or (Cp = 1258) Or (Cp = 1006) Then
+  Begin
+    { pages des trente-deux langues : table UpNewTab }
+    If C >= 128 Then
+      For I := 0 To UpNewN - 1 Do
+        If UpNewCp[I] = Cp Then UpperChar := UpNewTab[I * 128 + C - 128];
+  End
   Else If CpDbcs(Cp) Then
     { pages a double octet : octets hauts inchanges }
   Else
@@ -6725,7 +6863,10 @@ Begin
     DosMapCase := R;
     Exit;
   End;
-  For I := 0 To Cb - 1 Do PokeB(PCh + I, UpperChar(PeekB(PCh + I), Cp));
+  For I := 0 To Cb - 1 Do
+    If (Cp = 857) And (Ctry = 90) And (PeekB(PCh + I) = Ord('i')) Then
+      PokeB(PCh + I, $98)                 { turc : i -> I pointe (page 857) }
+    Else PokeB(PCh + I, UpperChar(PeekB(PCh + I), Cp));
   DosMapCase := NO_ERROR;
 End;
 
@@ -6870,12 +7011,14 @@ End;
   les pages a double octet 932, 1381 et 949 (pour le programme
   d'installation en japonais, chinois ou coreen), ainsi que 866
   (cyrillique), 864 (arabe) et 852 (roumain), dont PMWIN et PMGPI ont
-  les polices }
+  les polices ; depuis les trente-deux langues, aussi 857, 869, 862,
+  874, 921, 1125, 1048, 1258, 1006 et les pages ISCII 57002 a 57011
+  (CpSbNew) }
 Function DosSetProcessCp(Cp : LongInt) : LongInt;
 Var K, I : LongInt; Ok : Boolean;
 Begin
   K := CpList;
-  Ok := CpDbcs(Cp) Or (Cp = 866) Or (Cp = 864) Or (Cp = 852);
+  Ok := CpDbcs(Cp) Or CpSbNew(Cp);
   For I := 0 To K - 1 Do
     If CpTab[I] = Cp Then Ok := True;
   If Not Ok Then
