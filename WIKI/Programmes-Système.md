@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash et WIN-OS/2 (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Émulateur PS1, Bash, WIN-OS/2, Zero PowerSheller et Atari ST (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -17,6 +17,8 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Émulateur NES (NES.PAS)](#émulateur-nes-nespas)
 - [Émulateur PS1 (PS1.PAS)](#émulateur-ps1-ps1pas)
 - [Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)](#système-os2-zero--win-os2-appswinos2pas)
+- [Zero PowerSheller (ZPSHELL.PAS)](#zero-powersheller-zpshellpas)
+- [Atari ST (APPS/ATARIST.PAS)](#atari-st-appsataristpas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -618,3 +620,210 @@ Les statistiques des jeux sont gardées dans <code>C:\WINOS2\JEUX.INI</code>. Qu
 <b>Essais</b> (QEMU) : chaque programme a été lancé et essayé : mise en forme d'une lettre enregistrée puis rouverte ; dessin enregistré en BMP et rouvert ; Terminal en telnet vers l'hôte (négociation vue dans le journal du serveur) et sur COM2 dans les deux sens ; Fiches et Agenda enregistrés puis rouverts, alarme sonnée à l'heure ; macro de 24 événements enregistrée, arrêtée par Ctrl+Alt+Fin, enregistrée en <code>.REC</code>, rouverte et rejouée par sa touche ; paquet <code>*CLOCK</code> activé (l'Horloge s'ouvre) ; partie de Terrain miné gagnée et meilleur temps inscrit ; parties de Sept colonnes (la victoire a été essayée avec une donne arrangée dans une version d'essai, retirée ensuite) ; ancien <code>PROGMAN.INI</code> complété sans perte. WIN-OS/2 plein écran : groupe Accessoires et Dessin essayés. <code>WINOS2.EXE</code> fait 1 348 608 octets, 359 089 une fois compressé par MKZEXE. Pas essayés : fichier de capture et envoi d'un fichier du Terminal, Fusionner et Imprimer des Fiches, impression de l'Agenda, lecture « au plus vite » de l'Enregistreur.
 
 <b>Limites</b> : copier et coller du texte se limitent à 255 caractères ; pas d'OLE ; COM1 n'est pas offert au Terminal ; le Traitement de texte n'a pas de polices TrueType. Défauts vus pendant les essais (non comparés avec la version précédente) : le libellé d'une fenêtre réduite reste dessiné après sa restauration ; choisir un groupe par le menu Fenêtre ne l'ouvre pas toujours (le double clic sur son icône, lui, l'ouvre) ; les lettres soulignées ne choisissent pas un élément d'un menu déroulant.
+
+<b>Corrigé (menus qui restaient affichés).</b> Dans WIN-OS/2, surtout en plein écran, passer d'un menu à l'autre (cliquer sur Fichier, puis Edition, puis Recherche...) laissait les menus précédents dessinés par-dessus la fenêtre, jusqu'à la fermeture du dernier menu. Un menu déroulant fermé ne faisait qu'invalider la zone qu'il cachait ; or la fenêtre du dessous appartient à la tâche qui suit le menu et ne peut pas se redessiner avant la fin du suivi. Comme les menus de Windows 3.1 (« save bits »), chaque menu déroulant garde maintenant les points qu'il cache à son ouverture et les remet à sa fermeture ; la zone est ensuite redessinée normalement. Essai (QEMU) : WIN-OS/2 plein écran, Bloc-notes, menus Fichier, Edition, Recherche puis Aide ouverts l'un après l'autre : seul le menu Aide reste affiché ; la même suite dans le Gestionnaire de programmes et en fenêtre ; à la fermeture, la fenêtre est intacte.
+
+<img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran avant la correction : les menus Fichier, Edition et Recherche restaient affichés" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_MENUS_AVANT.png" />
+<img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran après la correction : seul le menu Aide est affiché" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_MENUS_PLEINECRAN.png" />
+
+## Zero PowerSheller (ZPSHELL.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : Zero PowerSheller en fenêtre : Get-Command -Verb, tube Get-ChildItem | Sort-Object | Select-Object et ConvertTo-Json" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZPSHELL_FENETRE.png" />
+
+**Zero PowerSheller** (`ZPSHELL.EXE`, source [`ZPSHELL.PAS`](https://github.com/gladir/OS2-0/blob/main/ZPSHELL.PAS)) est un interpréteur de commandes à objets dont le langage et les applets de commande sont ceux de PowerShell. Il est écrit en Pascal, dans un seul fichier, et compilé par OS2PC. Le nom « Zero PowerSheller » rappelle qu'il ne s'agit pas du produit de Microsoft : c'est une réalisation propre à OS2-Zero. Il reprend des idées de deux programmes de l'auteur : `PS.PAS` du dépôt corail (premier clone, ses commandes et son historique) et l'interpréteur intégré au terminal de `DEVENV.PAS` du dépôt DEV-COOLS (Format-Hex, conversions JSON, CSV et HTML, Compare-Object, Compress-Archive et Expand-Archive). L'analyseur, l'évaluateur, le tube d'objets et la mise en forme sont nouveaux.
+
+Le dossier **Système OS2-Zero** a deux objets : **Zero PowerSheller plein écran** (nouvelle session plein écran) et **Zero PowerSheller en fenêtre** (fenêtre de Presentation Manager, par PMVIOP.DLL). On peut aussi taper `ZPSHELL` à l'invite de CMD.EXE. L'écran prend les couleurs habituelles de ce genre de console : fond bleu foncé, texte gris clair, erreurs en rouge, avertissements en jaune. L'invite est `PS C:\>` (ou la fonction `prompt` de l'utilisateur).
+
+<img width="640" height="480" alt="OS2-Zero : objets Zero PowerSheller plein écran et Zero PowerSheller en fenêtre du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZPSHELL_DOSSIER.png" />
+
+Les commandes produisent des **objets** que le tube `|` passe à la commande suivante. Le dernier résultat est mis en forme automatiquement : en tableau jusqu'à quatre propriétés, en liste au-delà, et en vue « Répertoire » pour les fichiers.
+
+<ul>
+<li><b>Langage</b> :
+<ul>
+<li>variables et portées (<code>$global:</code>, <code>$script:</code>, <code>$local:</code>, <code>$env:</code>) ;</li>
+<li>types et conversions (<code>[int]</code>, <code>[pscustomobject]</code>, <code>[ordered]</code>) ;</li>
+<li>chaînes développées <code>"$x $(...)"</code> et chaînes ici (here-strings) ;</li>
+<li>tableaux, tables de hachage et intervalles <code>1..10</code> ;</li>
+<li>opérateurs <code>-eq -like -match -replace -split -join -f</code>, opérateurs binaires, <code>??</code> et <code>?:</code> ;</li>
+<li>if, switch (<code>-regex</code>, <code>-wildcard</code>), for, foreach, while, do, break et continue avec étiquettes ;</li>
+<li>try/catch/finally, trap et throw ;</li>
+<li>fonctions et filtres avec <code>param()</code> (types, valeurs par défaut, <code>[switch]</code>, <code>[CmdletBinding()]</code>), begin/process/end ;</li>
+<li>scripts <code>.ps1</code> ;</li>
+<li><code>$_</code>, <code>$args</code>, <code>$LASTEXITCODE</code>, <code>$?</code>, <code>$Error</code>, <code>$Matches</code> ;</li>
+<li>membres .NET courants : String, Array, Hashtable, DateTime, TimeSpan, <code>[math]</code>, <code>[convert]</code>, <code>[regex]</code>, <code>[IO.Path]</code>, <code>[IO.File]</code>.</li>
+</ul></li>
+<li><b>136 applets et 107 alias</b> :
+<ul>
+<li>fichiers : Get-ChildItem (<code>dir</code>, <code>ls</code>), Get-Content (<code>cat</code>), Set-Content, Copy-Item, Move-Item, Remove-Item, Test-Path, Join-Path ;</li>
+<li>objets : Where-Object, ForEach-Object, Select-Object, Sort-Object, Group-Object, Measure-Object, Compare-Object, Get-Member ;</li>
+<li>mise en forme : Format-Table, Format-List, Format-Wide, Format-Hex, Out-File, Out-String ;</li>
+<li>conversions : JSON, CSV, HTML et StringData ;</li>
+<li>empreintes : Get-FileHash (SHA256, SHA1, MD5) ;</li>
+<li>archives ZIP : Compress-Archive et Expand-Archive ;</li>
+<li>presse-papiers : Get-Clipboard et Set-Clipboard ;</li>
+<li>système : processus (Get-Process, Stop-Process, Start-Process), Get-ComputerInfo, Get-WmiObject et Get-CimInstance (quelques classes Win32_*), Get-PSDrive, Get-Volume.</li>
+</ul></li>
+<li><b>Réseau</b> :
+<ul>
+<li>Invoke-WebRequest (<code>iwr</code>, <code>curl</code>, <code>wget</code>) et Invoke-RestMethod (<code>irm</code>) en HTTP et en HTTPS, par TCPIP32.DLL et TLS32.DLL : redirections, transferts par blocs (chunked), <code>-OutFile</code>, <code>Links</code>, <code>Headers</code> ;</li>
+<li>le JSON reçu par <code>irm</code> devient des objets ;</li>
+<li>Test-Connection, Test-NetConnection, Resolve-DnsName, Get-NetIPAddress, Get-NetIPConfiguration, Get-NetAdapter.</li>
+</ul></li>
+<li><b>Programmes externes</b> (.EXE, .CMD, .BAT), tubes vers et depuis eux, redirections <code>&gt;</code>, <code>&gt;&gt;</code> et <code>2&gt;</code>.</li>
+<li><b>Ligne de commande</b> :
+<ul>
+<li>historique par les flèches et F8, gardé dans <code>C:\ZPSHIST.TXT</code> ;</li>
+<li>complétion par Tab et Maj+Tab : applets, paramètres <code>-xxx</code>, variables, <code>$env:</code> et fichiers ;</li>
+<li>Échap ; Ctrl+C, pendant la saisie comme pendant l'exécution ; Ctrl+L ;</li>
+<li>profil <code>C:\ZPROFILE.PS1</code>.</li>
+</ul></li>
+<li><b>Aide en français</b> : <code>Get-Help</code> (<code>help</code>, <code>man</code>), <code>Get-Help nom -Examples</code>, les rubriques <code>about_Langage</code>, <code>about_Tubes</code> et <code>about_Touches</code>, <code>Get-Command</code> (avec <code>-Verb</code>, <code>-Noun</code>, <code>-CommandType</code>), <code>Get-Member</code>.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : aide en français de Zero PowerSheller (help Get-ChildItem -Full)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZPSHELL_AIDE.png" />
+
+<img width="720" height="400" alt="OS2-Zero : Zero PowerSheller plein écran : Get-Process, Measure-Object, avertissement en jaune et erreur en rouge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ZPSHELL_PLEIN.png" />
+
+Options : `ZPSHELL [-NoLogo] [-NoProfile] [-NoExit] [-Command texte] [-File script.ps1 [arguments]]`, ou `ZPSHELL script.ps1 arguments`. Quand l'entrée standard est redirigée, les lignes sont lues comme un script. `ZPSHELL /TEST` exécute les essais `C:\ZPSHELL\TESTS.PS1` : le détail va sur COM1, l'écran n'en montre que le résumé, et le code de sortie est le nombre d'échecs. Quelques usages sont dans `C:\ZPSHELL\EXEMPLE.PS1`. Le programme se compile aussi avec Free Pascal (`fpc -O1 ZPSHELL.PAS`) pour des essais sous Linux.
+
+**Essais (QEMU).** `ZPSHELL /TEST` réussit les 42 essais :
+<ul>
+<li>langage ;</li>
+<li>le tube <code>Get-ChildItem C:\ -File | Where-Object | Sort-Object | Select-Object</code> ;</li>
+<li>les empreintes SHA256, SHA1 et MD5 de « abc », comparées aux vecteurs officiels ;</li>
+<li>un aller-retour ZIP, l'UTF-16, JSON et CSV ;</li>
+<li>le tube <code>CMD.EXE /C TYPE ... | SORT.EXE</code> et une redirection ;</li>
+<li>Get-Process, Get-PSDrive, Get-ComputerInfo ;</li>
+<li>Invoke-WebRequest et Invoke-RestMethod vers un serveur HTTP de l'hôte (10.0.2.2), Test-NetConnection.</li>
+</ul>
+<ul>
+<li><b>HTTPS</b> : un serveur à certificat auto-signé a répondu à Invoke-WebRequest et à Invoke-RestMethod.</li>
+<li><b>Lancement par les deux objets du dossier</b> : en fenêtre, <code>Get-FileHash</code> d'un fichier du CD donne la même empreinte SHA256 que sous Linux, puis <code>exit</code> ferme la fenêtre. En plein écran : Get-PSDrive et Get-Command.</li>
+</ul>
+
+**Limites :**
+<ul>
+<li>Pas de classes ni d'énumérations, pas de <code>[xml]</code>, pas de travaux en arrière-plan ni de communication à distance.</li>
+<li>Get-Service ne donne qu'un avertissement ; Out-GridView équivaut à Out-Host, et Write-Progress n'affiche rien.</li>
+<li>Set-Date, Get-EventLog, Restart-Computer, Stop-Computer, les transcriptions, ConvertTo-Xml et Out-Printer répondent qu'ils ne sont pas pris en charge.</li>
+<li>Les nombres s'affichent à la façon invariante (<code>3.14</code>).</li>
+<li>TLS32.DLL ne vérifie pas encore les certificats des serveurs.</li>
+<li>Non essayés sur OS2-Zero : Test-Connection (ping ICMP), Resolve-DnsName vers un vrai serveur DNS, et le presse-papiers.</li>
+</ul>
+
+## Atari ST (APPS/ATARIST.PAS)
+
+<img width="640" height="480" alt="OS2-Zero : bureau GEM de l'Atari ST en basse résolution (disquettes A et B, disque C, corbeille)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_BUREAU.png" />
+
+**ATARIST.EXE** (source [`APPS/ATARIST.PAS`](https://github.com/gladir/OS2-0/blob/main/APPS/ATARIST.PAS), un seul fichier) émule un Atari ST. Il ne sert qu'à lancer les programmes de l'Atari ST (.PRG, .TOS, .TTP et accessoires .ACC). Il émule l'électronique du ST :
+<ul>
+<li>le processeur 68000 complet ;</li>
+<li>la mémoire, de 512 Ko à 4 Mo, et les variables système ;</li>
+<li>le Shifter : basse résolution (320 × 200 en 16 couleurs), moyenne (640 × 200 en 4 couleurs) et haute (640 × 400 monochrome), avec la palette ;</li>
+<li>le MFP 68901 (minuteries, interruptions) ;</li>
+<li>l'ACIA et le clavier IKBD (souris, manette, horloge) ;</li>
+<li>le son YM2149, synthétisé et joué par MDM.DLL.</li>
+</ul>
+
+Il n'utilise **aucune ROM d'Atari**. Le TOS (GEMDOS, BIOS, XBIOS, Line-A) et le GEM (AES, VDI et bureau, en français) sont réécrits en Pascal, avec des polices dessinées pour OS2-Zero. Il ne contient ni logo ni mention de droits d'Atari, de Digital Research ou d'OSS.
+
+**Disques :**
+<ul>
+<li>le disque C: du ST est le répertoire <code>C:\ATARIST</code> d'OS2-Zero (noms 8.3) ;</li>
+<li>A: et B: reçoivent des images de disquette .ST ou .MSA (menu Fichier : insérer, éjecter, nouvelle disquette vierge).</li>
+</ul>
+
+Le dossier **Système OS2-Zero** a deux objets :
+<ul>
+<li><b>Fenêtre Atari ST</b> : une fenêtre de Presentation Manager, avec les menus Fichier, Machine (réinitialiser, pause, résolution, mémoire, vitesse), Options (manette, pavé numérique comme manette, son) et Aide.</li>
+<li><b>Atari ST plein écran</b> (<code>ATARIST /FS</code>) : sa propre session, en VESA 640 × 480 en 256 couleurs, ou en VGA avec <code>/VGA</code>. Ctrl+Échap revient au bureau d'OS2-Zero.</li>
+</ul>
+Un programme du ST lancé du bureau GEM s'exécute dans la même fenêtre ou le même écran.
+
+<img width="640" height="480" alt="OS2-Zero : objets Fenêtre Atari ST et Atari ST plein écran du dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_DOSSIER.png" />
+<img width="640" height="480" alt="OS2-Zero : Fenêtre Atari ST : BONJOUR.PRG, programme GEM écrit en Personal Pascal, lancé depuis le disque C:" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_FENETRE.png" />
+
+**Le bureau GEM** reprend les fonctions du bureau d'origine :
+<ul>
+<li>fenêtres de répertoires et copie par glisser-déposer ;</li>
+<li>Nouveau dossier, Montrer infos (renommer, lecture seule), Formater ;</li>
+<li>Installer une application, Installer un lecteur ;</li>
+<li>Préférences (dont la résolution) et Masque des fichiers ;</li>
+<li>Enregistrer le Bureau (<code>DESKTOP.INF</code>) ;</li>
+<li>la corbeille, et les accessoires du menu Bureau.</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : copie par glisser-déposer" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_COPIE.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : Montrer infos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_INFOS.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : Installer une application" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_INSTALL.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : Préférences" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PREFS.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : Supprimer les éléments (corbeille)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_CORBEIL.png" />
+<img width="640" height="480" alt="OS2-Zero : bureau GEM : nouvelle disquette vierge dans A: avec un fichier copié" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_DISQUETTE.png" />
+<img width="640" height="480" alt="OS2-Zero : menu Machine -> Résolution de la Fenêtre Atari ST" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU.png" />
+<img width="640" height="480" alt="OS2-Zero : fenêtre du disque C: en moyenne résolution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MOYENNE.png" />
+<img width="640" height="480" alt="OS2-Zero : fenêtre du disque C: en haute résolution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_HAUTE.png" />
+<img width="640" height="480" alt="OS2-Zero : Atari ST plein écran (VESA), Horloge ouverte" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PLEIN.png" />
+
+### OSS Personal Pascal
+
+Le compilateur de Personal Pascal d'`OSSPAS.PAS` (dépôt DEV-COOLS) est intégré à ATARIST, avec son éditeur de liens, sa bibliothèque d'exécution et GEMSUBS. **C:\PASCAL.PRG** ouvre l'environnement intégré :
+<ul>
+<li>édition ;</li>
+<li>Compiler (F9), Compiler et lier (F10), Exécuter (F8), Tout faire et exécuter (Ctrl+R) ;</li>
+<li>messages du compilateur ;</li>
+<li>le type de programme (GEM, TOS ou accessoire) se choisit dans le menu Options.</li>
+</ul>
+L'environnement demande la moyenne ou la haute résolution, car son éditeur a 80 colonnes.
+
+<img width="640" height="480" alt="OS2-Zero : OSS Personal Pascal : menu Compilateur" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_PASCAL.png" />
+<img width="640" height="480" alt="OS2-Zero : programme GEM compilé dans Personal Pascal, puis exécuté" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_GEM.png" />
+<img width="640" height="480" alt="OS2-Zero : programme TOS compilé et lancé depuis Personal Pascal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_TOS.png" />
+
+Les programmes livrés dans `C:\ATARIST` sont écrits en Personal Pascal et compilés par ce compilateur ; leurs sources sont à côté. `ATARIST /COMPILE source destination` les reproduit à l'identique.
+<ul>
+<li><b>Accessoires</b> : Panneau de contrôle (heure, date, clic, sonnerie, répétition, palette), Horloge, Imprimante, Port série RS232, Terminal VT52.</li>
+<li><b>Programmes</b> :
+<ul>
+<li>BONJOUR : premier programme GEM ;</li>
+<li>DEMOGEM : lignes, Lissajous, cercles, motifs, texte, palette ;</li>
+<li>DEMOTOS : console VT52, Mandelbrot, crible ;</li>
+<li>SERPENT : jeu à la manette d'OS2-Zero ou au clavier.</li>
+</ul></li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : accessoire Panneau de contrôle" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_CONTROLE.png" />
+<img width="640" height="480" alt="OS2-Zero : accessoire Horloge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_HORLOGE.png" />
+<img width="640" height="480" alt="OS2-Zero : jeu SERPENT (manette ou pavé numérique)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_SERPENT.png" />
+<img width="640" height="480" alt="OS2-Zero : DEMOGEM en moyenne résolution" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_DEMOGEM.png" />
+
+**Essais (QEMU).**
+<ul>
+<li>Les trois résolutions et le changement de résolution.</li>
+<li>Le bureau GEM :
+<ul>
+<li>ouverture de C:, masque <code>*.PRG</code>, Nouveau dossier ;</li>
+<li>copie par glisser-déposer vers un dossier et vers la disquette A: ;</li>
+<li>Montrer infos avec renommage, corbeille ;</li>
+<li>Installer une application, Préférences, Enregistrer le Bureau ;</li>
+<li>nouvelle disquette vierge, puis lancement de BONJOUR depuis A:.</li>
+</ul></li>
+<li>Les accessoires.</li>
+<li>SERPENT au pavé numérique, et DEMOGEM.</li>
+<li>Dans Personal Pascal, un programme TOS et un programme GEM écrits, compilés, liés et lancés.</li>
+<li><code>ATARIST /COMPILE</code> des neuf programmes : <code>COMP</code> ne trouve aucune différence avec les binaires livrés.</li>
+<li>Plein écran en VESA : souris, menus, Ctrl+Échap et retour.</li>
+<li>Lancement par les deux objets du dossier : en fenêtre, ouverture de C: et de BONJOUR.PRG ; en plein écran, Ctrl+Échap revient au bureau d'OS2-Zero.</li>
+</ul>
+Non essayés : le son, une vraie manette, <code>/FS /VGA</code>, la souris absolue de VirtualBox et VMware, un disque dur installé.
+
+**Limites :**
+<ul>
+<li>Les disquettes sont lues et écrites par l'hôte (FAT12) : le contrôleur WD1772 et le DMA ne sont pas émulés, et un programme qui pilote lui-même le lecteur ne fonctionne pas.</li>
+<li>L'imprimante est recopiée dans <code>C:\ATARIST\IMPRIM.TXT</code>.</li>
+<li>Le son n'est joué qu'à la vitesse normale.</li>
+<li>Le pointeur du GEM est dessiné par l'hôte.</li>
+<li>Sur le CD en direct, un fichier livré dans <code>C:\ATARIST</code> ne peut pas être remplacé : un source modifié s'enregistre sous un autre nom.</li>
+<li>En moyenne résolution, le texte des menus déroulants touche le bord droit ; en basse résolution, la ligne d'information des fenêtres étroites est coupée.</li>
+<li>Deux défauts d'OS2PC sont contournés dans le source (<code>Round</code> et <code>Trunc</code> vers Int64 au-delà de 2<sup>31</sup>, et une fonction à résultat String suivie d'<code>Exit</code>).</li>
+</ul>

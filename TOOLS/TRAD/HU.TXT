@@ -1,0 +1,512 @@
+# Magyar (HU) - page de codes 852 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Ország
+02E2C3	Billentyűzet
+AD13E3	Nyelv
+F499E9	Egér
+663A16	Soros eszközök támogatása
+40B2A9	Elsődleges képernyő
+A10C39	Másodlagos képernyő
+631851	Fejlett energiagazdálkodás
+74D2F0	PCMCIA-támogatás
+2EB59D	CD-ROM-támogatás
+F14071	Nyomtató
+FEA79B	Multimédiás eszközök támogatása
+E69434	SCSI-csatolók támogatása
+0CCA61	Támogatás nincs telepítve
+4A6FDC	PS/2 mutatóeszköz
+B15878	Nincs egér
+BEC39F	színes
+A2AFF1	Nincs
+63FFE2	Támogatás telepítve
+991A24	Egyéb
+00F3F3	Nincs csatlakoztatott nyomtató
+645C0B	Automatikus felismerés
+9317C9	Az OS/2-0 telepítése
+FC6E09	Vissza
+B5F392	Súgó
+CBE329	Kiterjesztett
+020A4E	Szabad terület
+1DE714	indítható
+BAC044	Mégse
+76582F	Üdvözöljük
+39F60F	Rendszerbeállítás
+28342F	A merevlemez particionálása
+E9056A	Formázás
+B916F5	Összetevők kiválasztása
+A077FE	Fájlok átvitele
+26646A	A telepítés befejeződött
+16A4D0	Egyszerű telepítés
+FD9550	Speciális telepítés
+3B2B30	Kilépés
+7AE5CD	Létrehozás
+BE79B1	Törlés
+215BAD	Telepítés erre a partícióra
+979E65	Következő lemez
+C58ED1	HPFS - nagy teljesítményű fájlrendszer (ajánlott)
+647288	NTFS - közös a Windowszal és a Linuxszal (NTFS.IFS)
+4A3738	FAT32 - mindenhol olvasható: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Nincs formázás: a meglévő fájlok megmaradnak (HPFS, NTFS, FAT32)
+1677E9	Formázás
+9227FF	Alaprendszer és Presentation Manager
+C22C2D	Asztal (Workplace Shell) és LaunchPad
+8E746F	Segédprogramok (ATTRIB, XCOPY, EDLIN...)
+026021	Könyvtártesztelő programok (TEST*.EXE)
+DB984E	Virtuális lemez a memóriában (4 MB)
+D16575	Játékok és szórakozás (Klondike, Sakk, Astromancie, Onirologie...)
+9F4E7B	Multimédia (Digitális hang, MP3-lejátszó, Notator, hangkártyák)
+95C331	TCP/IP-hálózat (PRO/1000, PCnet ; Outlink, SMB-hálózati meghajtók, PING)
+7784E5	Telepítés
+441B9B	Újraindítás
+6CCC19	Üdvözli az OS/2-0
+F645B9	Ez a program telepíti az OS/2-0-t a számítógép merevlemezére. Ezután az OS/2-0 a merevlemezről indul, CD-ROM nélkül.
+B0B470	Egyszerű telepítés: az OS/2-0 az első merevlemezt használja (meglévő HPFS-partíció vagy az összes szabad terület) és az alapértelmezett beállításokat. Speciális telepítés: ön particionálja a lemezt, és választja a formázást és az összetevőket.
+E9F7B6	Nem található IDE vagy SATA merevlemez.
+363CAA	Ha az alábbi hardver- és országbeállítások helyesek, válassza az OK gombot. Egy beállítás módosításához válassza a mellette lévő ikont.
+2CC3AE	Területi beállítások
+E114BD	Rendszer
+EA28CE	Jelenleg telepített eszközök
+332130	Válassza ki a partíciót, amelyre az OS/2-0 települ. HPFS-partíció létrehozásához válasszon szabad területet, írja be a méretet MB-ban, és válassza a Létrehozás gombot.
+C795DB	Nincs IDE vagy SATA merevlemez.
+AFF5B0	Lemez
+49CD06	Partíció / típus / meghajtó / méret
+40723C	Méret (MB):
+AD2973	Kiválasztott partíció:
+6EDAB4	lemez
+8AC079	Fájlrendszer:
+FABC42	Kötetcímke:
+FD60B0	Figyelem: a formázás a partíció összes adatát törli.
+422BA5	Válassza ki a telepítendő OS/2-0-összetevőket, meghajtó:
+5E721F	Szükséges hely:
+469037	Szabad hely:
+6822F1	Fájlok átvitele a merevlemezre.
+B4649D	Kérem, várjon...
+E0158C	Aktuális fájl:
+6B1FD5	A telepítés sikertelen.
+E0A7EF	Az OS/2-0 telepítése befejeződött.
+B6E5A7	 fájl átmásolva (
+F12C1C	A merevlemez most az OS/2-0-t indítja: a(z) % partíció lesz a C: meghajtó.
+35ED7C	Vegye ki a CD-ROM-ot a meghajtóból, és válassza az Újraindítás gombot. A nyelv (%) és a többi beállítás később a Rendszerbeállításokban módosítható.
+5926EA	A partíciós tábla megtelt.
+D04699	Egy partícióhoz legalább 16 MB kell.
+FF09A5	Lemezírási hiba.
+E09D83	Először válasszon szabad területet.
+3354CB	Törli a partíciót:
+0C3B2B	Minden adata elvész.
+20182E	A lemez elejének (2 MB) szabadnak kell lennie az OS/2-0 rendszerindító területe számára: törölje és hozza létre újra a partíciókat.
+2B776D	Válasszon HPFS-partíciót (07h), vagy hozzon létre egyet a szabad területen.
+2378B7	A formázás sikertelen (hiba:
+A197F0	Nincs szabad terület az első merevlemezen: használja a speciális telepítést.
+F565A5	 nem található a CD-ROM-on.
+9129B5	A rendszerindító terület (a lemez eleje) túl kicsi.
+48AAFD	 nem olvasható.
+08A794	Nem másolható:
+B26B28	A lemez megtelt vagy írásvédett:
+30BE2D	A CONFIG.SYS nem írható.
+B635AD	A lemez rendszerindító területe
+E9A753	Válassza ki egy beállítás ikonját vagy címét az értékek megtekintéséhez; a nyilas mezők a nyílbillentyűkkel módosíthatók. A nyelvből SET LANGUAGE= sor lesz a CONFIG.SYS fájlban.
+CFBF7B	Az OS/2-0 elsődleges HPFS-partícióra (07h) települ. A lemez első 4 MB-ja szabad marad a rendszerindító terület számára (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	Az alapértelmezés a HPFS, az OS/2 fájlrendszere. Az NTFS megkönnyíti a fájlcserét a Windowszal és a Linuxszal; az OS/2-0 mindkettőről indul. Nincs formázás: újratelepítés a fájlok megtartásával.
+A698FC	Használja az egeret vagy a Tab és Enter billentyűt.
+B4084A	Kilép a telepítésből, és újraindítja a számítógépet?
+AFF6BD	Formázza a partíciót? Minden adata elvész.
+5C0AA1	Formázás, kérem, várjon...
+[BUREAU]
+446D9C	(CMD.EXE és parancsok).
+04CC1F	(VirtualBox: jobb Ctrl+Del)
+718B5D	12 órás
+93BE1F	24 órás
+4DE71F	3 másodperc
+539758	5 másodperc
+114AFC	Kiosztások
+A44A1C	Beszélgető ügynök
+A32B9F	Súgó
+906AF2	Súgó - Ország
+B7383E	Súgó - Egér
+CED88C	Az asztal súgója
+B94043	~Súgó
+E079CA	Albánia
+8D23A7	Németország
+EEDC4B	Holdraszállás
+CF8FFC	Latin-Amerika
+BD3257	Anagramma
+C970CD	A keringési rendszer 3D anatómiája
+7565B3	Angolszász
+5128AB	Év, hónap, nap (ÉÉÉÉ/HH/NN)
+41EBAD	Mégse
+6FB9EE	Előnézet:
+F47AFC	Alkalmaz
+FC1AB5	Nyomja meg a Ctrl+Alt+Del billentyűt a
+FB1D04	Délután (PM):
+A88502	Architektúra
+D1269C	Tömörített archívum
+2FFEB8	Ezüst
+8B6A8D	Leállítás
+0FB535	Leállítás...
+4C8369	Asztromancia
+3C2B2C	Csillagászat
+B63715	Digitális hang
+C14DCB	Ausztrália
+8A5D4D	Délelőtt (AM):
+DA1ECE	Repülés 1942
+A5F8AF	~Leállítás...
+C97733	Háború
+12F1FE	Tankcsata
+18E76D	Torpedó
+BDBF4D	Belgium
+F22869	Biliárd
+316353	Fehér
+7167BF	Kék
+FBF1EC	Sötétkék
+0C6E4D	Jegyzettömb
+0A4D4F	Akasztófa
+8C75E3	1. gomb: kijelölés, megnyitás
+4F5EBF	2. gomb: menük, húzás
+48F8F4	Brazília
+44BCBF	Bronz
+188C06	Iratmegsemmisítő
+6E3278	Barna
+C3DBF2	Asztal
+23A596	Számológép
+283F69	Naptár
+68B224	Kamera
+9459D6	Kanada
+B1C7CF	Képességek
+6B97D8	A képernyő képességei
+4C67DD	Téglatörő
+EBC640	Nyilas rejtvény
+B59DE7	Ez a számítógép használatban van
+9AB137	Módosítás
+4FC17A	FTP-ügyfél
+6548BB	GitHub-ügyfél
+7F6E99	Gopher-ügyfél
+F7601F	IRC-ügyfél
+8FAE70	SSH-ügyfél
+9BFF00	SVN-ügyfél
+5331B3	Torrent-ügyfél
+58C9A0	Usenet-ügyfél
+D0CCF0	Beillesztés
+D2C540	~Parancsikon beillesztése
+97DAFC	Üstökös
+E20C8A	Rakétavédelem
+85C743	Decibelmérő
+9CEE22	Beállítás
+03F3AF	Gombok beállítása:
+AF5DEE	Rendszerbeállítás
+57C56B	Megerősítések
+82089B	Távoli asztali kapcsolat
+BC24C7	Videoformátum-átalakító
+9A3061	Lemezmásolás
+4DC39E	Az asztal háttérszíne:
+79919D	Színek:
+E58BA1	Az asztal színei
+DB5D6D	Érvadász
+73FC48	Rövid
+011673	~Lemez másolása...
+45E91A	~Még egy létrehozása
+6763BD	~Parancsikon létrehozása
+A42411	Cukorkafaló
+296DA9	Ciánkék
+CF18F1	Sötét ciánkék
+847939	DOS teljes képernyőn
+427EE5	Dámajáték
+28EF55	Dánia
+AC9844	Dátum
+3060C5	Tizedesjegyek:
+3A02F5	Megerősítés kérése:
+A4C7B3	Kémiai rajz
+D9D240	~HTML-dokumentum
+AEB3DB	~Szöveges dokumentum
+26892A	Dominó
+F5D9AB	Mappa
+34B8F9	Dupla kattintás
+7BDB7D	Dupla kattintás: mozgassa a csúszkát, majd kattintson duplán a próbaterületre (színt vált, ha a dupla kattintást felismeri). Sebesség: a mutató útja ugyanakkora egérmozdulatnál.
+E6DC20	Sakk
+42ED30	Képernyő
+09923F	Hexadecimális szerkesztő
+317FFC	Bevitel
+9F843D	Spanyolország
+957619	OpenGL-teszt
+5379E9	Próbálja ki itt
+BB629A	Egyesült Államok
+EC36D4	Kotrógép
+B1D88A	OS2-Zero Intéző
+EA3C2E	Ablak
+DC6766	DOS-ablak
+1E4DE8	OS/2-ablak
+DCC2FC	Kijelentkezés...
+D2BA7E	Parancsfájl
+D44451	Adatfájl
+58A46B	Finnország
+0D229C	Időformátum:
+A9A124	Formázás
+0A2082	Franciaország
+948196	Frissítési gyakoriság:
+5FCD0C	Általános
+BECA62	Eszközkezelő
+9C00E6	Feladatkezelő
+0C4D76	Húzás és ejtés:
+8AC485	Húzza az objektumot az iratmegsemmisítőre (2. egérgomb) a törléshez.
+6CA81B	Fehérvérsejt
+D8EF1A	Béka
+604CEC	Grep az OS2Zero-hoz
+72CF23	Világosszürke
+901666	Sötétszürke
+6B0BC3	Fraktálgenerátor
+45FC3F	Szudokugenerátor
+0B6D6C	Útvesztőgenerátor
+F2ECA2	Keresztrejtvény-generátor
+B2C7BC	Idő
+02AF3E	Történelem
+A64380	Egy kis farm története
+B0CDE4	Jégkorong - Sarkvidéki Nemzeti Liga
+274651	Óra
+86FEA8	Az objektum ide nem ejthető.
+0EA2EF	Rendszerinformáció
+BD3FEE	Űrinvázió
+F805DA	OS/2 parancssor
+775B13	Olaszország
+6574F4	Japán
+675ED6	Sárga
+671A33	Játékok
+C705F2	Nap, hónap, év (NN/HH/ÉÉÉÉ)
+F3D005	A Smilingsek apokalipszise
+48892E	A nyelvet a CONFIG.SYS tárolja
+FB70B8	Nyelv
+A63D9C	A programok nyelve (SET LANGUAGE=):
+382DC5	A Feladatkezelő (TASKMGR.EXE) nem található.
+72ECA2	Vízvezeték-szerelő
+5012C4	A: meghajtó
+87168B	MP3-lejátszó
+6BC60A	Meghajtók
+8CC25E	Lassú
+9624C7	Smilingsek
+B6FA92	A marslakó buborékjai
+64F95D	Téli játékok
+3D2E43	Ablaklista
+D3E3DB	Ablaklista:
+9B9A76	Embléma az asztal indulásakor:
+CEACEF	Szabadidő
+CBCED9	Hosszú
+7FE620	A nyom hossza
+331BBB	Sötétbíbor
+7FF225	Shift + kattintás az 1. gombbal
+06164A	Botkormány
+15AB73	Matematika
+EE8096	Szómester
+5D3DD0	Kódmester
+CA757B	Helyi menük:
+233BD8	Telegram-üzenetek
+E99CC5	Mértékegységek
+E27865	Metrikus
+3EA31E	Százlábú
+74FE9D	Időjárás
+0057D4	Sablonok
+D58D52	Hónap, nap, év (HH/NN/ÉÉÉÉ)
+61B09D	Az én állatkertem
+B075E8	Multimédia
+AF0542	Webböngésző
+30BCF1	Fekete
+84E3FB	Számok
+44AF98	Norvégia
+092AB4	Új
+CD4CBC	OS2-Zero hibakereső
+934CF5	Álmoskönyvek
+335125	Arany
+661A41	A számítógép zárolva
+141008	Dátum sorrendje:
+210EE8	Áttelepítő eszköz
+2BBBB2	MI-eszközök
+B817CA	Hálózati eszközök
+CFA91F	Bejelentkezve: Felhasználó
+1A1B2B	Már megnyitott objektum megnyitásakor:
+8D0354	Megnyitás az ~Intézőben
+BBAB13	Festés
+F542D6	Alapértelmezés
+1AA670	~Betűrend
+A42789	~Kategória szerint
+52A33E	Lemez particionálása
+F7C821	Nincs egér.
+ED7DBD	Pasziánsz
+AD9390	Ország
+AB63BB	Ország: az ország kódjai és formátumai (COUNTRY= sor a CONFIG.SYS-ben). Idő, Dátum, Számok: a Presentation Manager programjainak formátumai (OS2.INI, PM_National). Mégse: a megnyitáskori értékek; Alapértelmezés: az ország értékei.
+36F9C5	Hollandia
+29C264	Üstökösmutató (a mutató nyoma)
+D550A4	Mutatók
+D900F8	Portugália
+D4907A	A szimbólum helye:
+BAD1AF	Termelékenység
+C2DDAB	Tulajdonságok
+D3DDCC	Négy egy sorban
+1A7274	Ha van azonos nevű objektum:
+B871A8	Teke
+A63DE5	Gyors
+AB5A03	Parancskézikönyv
+F13E79	Átnevezés
+091653	Képernyőfelbontás:
+47C373	Siker
+EA4EEF	Piros
+1733A3	Sötétpiros
+79FF78	Rulett
+2F4007	Egyesült Királyság
+07BDB0	Automatikus összefoglaló (Sumy)
+AA0834	Tudomány
+A6F4B9	Elválasztó:
+53657A	Listaelválasztó:
+17C5C5	Tizedesjel:
+9023ED	Ezreselválasztó:
+A37F73	Távoliasztal-kiszolgáló
+5502C4	SSH-kiszolgáló
+FBF2BB	Webkiszolgáló
+46CF9A	Játékkiszolgáló
+F4C5CF	Bolygószimulátor
+399900	Labdarúgás
+6CCEF9	Pasziánsz - Klondike
+A0755E	Szélcsatorna
+4989B0	Egér - dupla kattintás késleltetése:
+012AC6	Egér: kattintás kijelöl, dupla kattintás megnyit, a 2. gomb menüt nyit. Billentyűzet: nyilak, Enter, Shift+F10 (menü), Ctrl+Esc (ablakok), F5, Del, Backspace, Alt+F4.
+2B6B9E	Statisztika
+4EDAE3	Játékstatisztika
+50AC22	A játékstatisztika nem érhető el (hiányzik a GAMERS.DLL)
+B415D8	Hőmérséklet-statisztika
+30C201	Svédország
+B96527	Svájc
+9EF7A4	Törlés
+AED420	Pénznem jele:
+874AD9	Rendszer
+FE0408	OS2-Zero rendszer
+0322D6	OS/2 biztonság
+D319EE	Periódusos rendszer
+1F7BCA	A mutató mérete:
+EBDB68	Nyomkövetési puffer
+1DB9A3	Technológia
+2267D5	Terheléses teszt
+906A50	Jogosítványvizsga
+7FF5E0	Amőba
+45D61B	Amőba 3D
+B668B0	Cím
+FD968B	Cím:
+E569CC	Az objektum címe:
+E4F979	Hanoi tornyai
+3D4B16	Fordító
+F1CAEE	Egérfogó
+0ABAF4	Túl sok megnyitott ablak. Zárjon be egyet.
+99361B	Túl sok munkamenet: zárjon be egy programot.
+1D24E3	Trófeák:
+4D7C76	Egy mappa nem ejthető önmagába.
+F8999A	Meghajtó nem helyezhető át és nem másolható; a Ctrl+Shift parancsikont hoz létre.
+E73590	UniPascal-adminisztráció
+1B6DB8	A Feladatkezelővel zárja be
+40AE63	VCCTL - Cement és beton
+1CEB72	Számítógép zárolása
+5F28F8	Zöld
+CA4249	Sötétzöld
+5CAD78	Virtualizálás
+B6ADA7	Képnézegető
+805F12	Videonézegető
+121D3C	A mutató sebessége
+8008C6	Kezdő nulla (0,5)
+B2FB42	a meglévő ablak megjelenítése
+A3B80A	szám hozzáadása a névhez
+AAF376	a nem válaszoló alkalmazást.
+424DDB	nincs
+5C361E	figyelmeztetés, nincs létrehozás
+0A6393	fehér, fekete szegély
+7F3406	csak az 1. gomb
+DB6A08	2. gomb (és 1. gomb)
+EF1C2C	felcserélt gombok (balkezes)
+349F09	kattintás a 2. gombbal
+6F0453	kattintás a 3. (középső) gombbal
+6BC7F3	dupla kattintás az 1. gombbal az asztalon
+2E500F	jobbkezes
+F03C5E	részletek...
+3704B3	feloldásához.
+2DC28B	és zárolva van.
+4D7BCA	és a később indított programok használják
+34E4CF	függőleges frekvencia Hz-ben
+3153D2	balkezes
+D0D57A	nagy (32 x 32)
+5F26E9	kattintásig
+98A28C	a rendszer leállítása előtt
+3750A1	mappa törlése előtt
+5F8A2B	fájl vagy parancsikon törlése előtt
+FDE5B8	szélesség x magasság x színek száma
+70CC50	fekete, fehér szegély
+5D5FA7	normál (16 x 16)
+E714E9	új ablak megnyitása
+5AA565	0.1-es verzió
+4DC5AB	Lemez ~ellenőrzése/javítása...
+615A1E	~Mappa
+FC5485	~Szülőmappa
+62F0F9	OS2-Zero ~Intéző
+7DE11E	Statisztika e~xportálása
+50DAD2	~Bezárás
+01920D	~Parancsfájl
+A99ABA	Lemez ~formázása...
+56C913	~Feladatkezelő
+D28B87	~Bittérképes kép
+EB3054	Statisztika ~importálása...
+B75141	~Rendszerinformáció
+030353	Kijelölés ~megfordítása
+C551C8	Parancs~sor itt
+DA6CFE	~Ablaklista
+7CCCBA	S~zerkesztés (Jegyzettömb)
+E8BDBB	~Webböngésző
+0BC427	~Rendezetlen
+9DA901	Ú~j
+12208E	~Megnyitás
+F3B83B	~Rendszerbeállítások...
+712D72	~Tulajdonságok
+2CC71D	~Elrendezés
+B45354	Részletes ~statisztika...
+C8B353	~Rendezés
+ECE909	Beállítások
+4995E8	1. oldal / 1
+8873B5	Az asztal azonnal nyelvet vált.
+5EE4B7	~Kivágás
+2D3397	Más~olás
+79C9BA	~Beillesztés
+DA5AF8	~Az összes kijelölése
+7DDEC1	F~rissítés
+CB7ACA	~Törlés...
+11AB0E	Át~nevezés...
+70E7E5	Bash teljes képernyőn
+8D4F99	Bash-ablak
+F35553	WIN-OS/2 teljes képernyőn
+2FE9EB	WIN-OS/2-ablak
+CE79F9	Zero PowerSheller teljes képernyőn
+B0CF5B	Zero PowerSheller-ablak
+355AD3	DOS az A: meghajtóról
+84E2FE	Atari ST teljes képernyőn
+4C3B6C	Atari ST-ablak
+[LAUNCHPAD]
+247EAE	Frissítés
+FFE849	Hozzáadás a LaunchPadhez
+259B8F	Hozzáadás a fiókhoz
+9B6D59	Hozzáadás a fiókhoz...
+134F5F	Program vagy mappa hozzáadása...
+B8B92C	Feladat megszakítása
+CA6F9C	Nincs várakozó feladat.
+93042D	Enter: feloldás
+E20B29	LaunchPad bezárása
+B05F62	Bezárja a LaunchPadet? (a következő indításkor visszatér)
+B72B2C	Nyomtatandó fájl:
+AFC07A	Nyomtató
+9A3696	Nyomtató - sor
+A64FFA	Fájl nyomtatása
+EFA6EF	Nyomtatás...
+D818CD	Az asztal (PMSHELL) nem válaszol.
+983FE6	Maszk: * és ? (példa: *.CMD)
+F2423D	Jelszó (üres: nincs):
+9078EC	A zárolási jelszó mentve.
+C2FC80	Zárolási jelszó...
+4A4298	Hibás jelszó
+D9CD48	Jelszó, majd Enter:
+235303	Név:
+8EAE91	OS/2 - a rendszer zárolva
+D5E52D	Program, fájl vagy mappa (teljes elérési út):
+5F3FF3	Keresés
+627FD8	Objektumok keresése
+BC6164	Objektum eltávolítása
+DAB551	Zárolás
+A73119	Zárolás jelszó nélkül.

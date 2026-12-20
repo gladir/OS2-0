@@ -1,0 +1,512 @@
+# Turkce (TR) - page de codes 857 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Ülke
+02E2C3	Klavye
+AD13E3	Dil
+F499E9	Fare
+663A16	Seri aygıt desteği
+40B2A9	Birincil ekran
+A10C39	İkincil ekran
+631851	Gelişmiş güç yönetimi
+74D2F0	PCMCIA desteği
+2EB59D	CD-ROM desteği
+F14071	Yazıcı
+FEA79B	Çoklu ortam aygıtı desteği
+E69434	SCSI bağdaştırıcı desteği
+0CCA61	Destek kurulu değil
+4A6FDC	PS/2 işaretleme aygıtı
+B15878	Fare yok
+BEC39F	renkli
+A2AFF1	Yok
+63FFE2	Destek kurulu
+991A24	Diğer
+00F3F3	Bağlı yazıcı yok
+645C0B	Otomatik algılama
+9317C9	OS/2-0 Kurulumu
+FC6E09	Geri
+B5F392	Yardım
+CBE329	Genişletilmiş
+020A4E	Boş alan
+1DE714	önyüklenebilir
+BAC044	İptal
+76582F	Hoş geldiniz
+39F60F	Sistem yapılandırması
+28342F	Sabit diski bölümleme
+E9056A	Biçimlendirme
+B916F5	Bileşen seçimi
+A077FE	Dosya aktarımı
+26646A	Kurulum tamamlandı
+16A4D0	Kolay kurulum
+FD9550	Gelişmiş kurulum
+3B2B30	Çıkış
+7AE5CD	Oluştur
+BE79B1	Sil
+215BAD	Bu bölüme kur
+979E65	Sonraki disk
+C58ED1	HPFS - yüksek performanslı dosya sistemi (önerilen)
+647288	NTFS - Windows ve Linux ile paylaşılır (NTFS.IFS)
+4A3738	FAT32 - her yerde okunur: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Biçimlendirme: var olan dosyaları koru (HPFS, NTFS, FAT32)
+1677E9	Biçimlendir
+9227FF	Temel sistem ve Presentation Manager
+C22C2D	Masaüstü (Workplace Shell) ve LaunchPad
+8E746F	Yardımcı programlar (ATTRIB, XCOPY, EDLIN...)
+026021	Kitaplık sınama programları (TEST*.EXE)
+DB984E	Bellekte sanal disk (4 MB)
+D16575	Oyunlar ve eğlence (Klondike, Satranç, Astromancie, Onirologie...)
+9F4E7B	Çoklu ortam (Sayısal ses, MP3 çalar, Notator, ses kartları)
+95C331	TCP/IP ağı (PRO/1000, PCnet ; Outlink, SMB ağ sürücüleri, PING)
+7784E5	Kur
+441B9B	Yeniden başlat
+6CCC19	OS/2-0'a hoş geldiniz
+F645B9	Bu program OS/2-0'ı bilgisayarınızın sabit diskine kurar. OS/2-0 daha sonra CD-ROM olmadan sabit diskten başlar.
+B0B470	Kolay kurulum: OS/2-0 ilk sabit diski (var olan HPFS bölümü veya tüm boş alan) ve varsayılan seçimleri kullanır. Gelişmiş kurulum: diski siz bölümler, biçimlendirmeyi ve bileşenleri seçersiniz.
+E9F7B6	IDE veya SATA sabit disk bulunamadı.
+363CAA	Aşağıdaki donanım ve ülke seçimleri doğruysa Tamam'ı seçin. Bir seçimi değiştirmek için yanındaki simgeyi seçin.
+2CC3AE	Bölgesel ayarlar
+E114BD	Sistem
+EA28CE	Şu anda kurulu aygıtlar
+332130	OS/2-0'ın kurulacağı bölümü seçin. Bir HPFS bölümü oluşturmak için boş alanı seçin, boyutu MB olarak yazın ve Oluştur'u seçin.
+C795DB	IDE veya SATA sabit disk yok.
+AFF5B0	Disk
+49CD06	Bölüm / tür / sürücü / boyut
+40723C	Boyut (MB):
+AD2973	Seçili bölüm:
+6EDAB4	disk
+8AC079	Dosya sistemi:
+FABC42	Birim etiketi:
+FD60B0	Uyarı: biçimlendirme bölümdeki tüm verileri siler.
+422BA5	Şu sürücüye kurulacak OS/2-0 bileşenlerini seçin:
+5E721F	Gereken alan:
+469037	Kullanılabilir alan:
+6822F1	Dosyalar sabit diske aktarılıyor.
+B4649D	Lütfen bekleyin...
+E0158C	Geçerli dosya:
+6B1FD5	Kurulum başarısız oldu.
+E0A7EF	OS/2-0 kurulumu tamamlandı.
+B6E5A7	 dosya kopyalandı (
+F12C1C	Sabit disk artık OS/2-0'ı başlatıyor: % bölümü C: sürücüsü olacak.
+35ED7C	CD-ROM'u sürücüden çıkarın ve Yeniden başlat'ı seçin. Dil (%) ve diğer ayarlar daha sonra Sistem ayarlarından değiştirilebilir.
+5926EA	Bölüm tablosu dolu.
+D04699	Bir bölüm en az 16 MB gerektirir.
+FF09A5	Disk yazma hatası.
+E09D83	Önce bir boş alan seçin.
+3354CB	Bölüm silinsin mi:
+0C3B2B	Tüm verileri kaybolacak.
+20182E	OS/2-0 önyükleme alanı için diskin başı (2 MB) boş olmalıdır: bölümleri silip yeniden oluşturun.
+2B776D	Bir HPFS bölümü (07h) seçin veya boş alanda bir tane oluşturun.
+2378B7	Biçimlendirme başarısız oldu (hata
+A197F0	İlk sabit diskte boş alan yok: gelişmiş kurulumu kullanın.
+F565A5	 CD-ROM'da bulunamadı.
+9129B5	Önyükleme alanı (diskin başı) çok küçük.
+48AAFD	 okunamıyor.
+08A794	Kopyalanamıyor:
+B26B28	Disk dolu veya yazmaya karşı korumalı:
+30BE2D	CONFIG.SYS yazılamıyor.
+B635AD	Disk önyükleme alanı
+E9A753	Değerleri görmek için bir seçimin simgesini veya başlığını seçin; oklu alanlar ok tuşlarıyla değiştirilir. Dil, CONFIG.SYS dosyasında SET LANGUAGE= olur.
+CFBF7B	OS/2-0 birincil bir HPFS bölümüne (07h) kurulur. Diskin ilk 4 MB'ı önyükleme alanı için boş kalır (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	Varsayılan HPFS'dir, OS/2'nin dosya sistemi. NTFS, Windows ve Linux ile dosya paylaşımını kolaylaştırır; OS/2-0 ikisinden de başlar. Biçimlendirme: dosyaları koruyarak yeniden kurulum.
+A698FC	Fareyi veya Tab ve Enter tuşlarını kullanın.
+B4084A	Kurulumdan çıkıp bilgisayar yeniden başlatılsın mı?
+AFF6BD	Bölüm biçimlendirilsin mi? Tüm verileri kaybolacak.
+5C0AA1	Biçimlendiriliyor, lütfen bekleyin...
+[BUREAU]
+446D9C	(CMD.EXE ve komutlar).
+04CC1F	(VirtualBox: sağ Ctrl+Del)
+718B5D	12 saat
+93BE1F	24 saat
+4DE71F	3 saniye
+539758	5 saniye
+114AFC	Atamalar
+A44A1C	Sohbet aracısı
+A32B9F	Yardım
+906AF2	Yardım - Ülke
+B7383E	Yardım - Fare
+CED88C	Masaüstü yardımı
+B94043	~Yardım
+E079CA	Arnavutluk
+8D23A7	Almanya
+EEDC4B	Ay'a iniş
+CF8FFC	Latin Amerika
+BD3257	Anagram
+C970CD	Dolaşım sistemi 3B anatomisi
+7565B3	Anglosakson
+5128AB	Yıl, ay, gün (YYYY/AA/GG)
+41EBAD	İptal
+6FB9EE	Önizleme:
+F47AFC	Uygula
+FC1AB5	Kilidi açmak için Ctrl+Alt+Del
+FB1D04	Öğleden sonra (PM):
+A88502	Mimari
+D1269C	Sıkıştırılmış arşiv
+2FFEB8	Gümüş
+8B6A8D	Kapatma
+0FB535	Kapat...
+4C8369	Astromansi
+3C2B2C	Gökbilim
+B63715	Sayısal ses
+C14DCB	Avustralya
+8A5D4D	Öğleden önce (AM):
+DA1ECE	Havacılık 1942
+A5F8AF	~Kapat...
+C97733	Savaş
+12F1FE	Tank savaşı
+18E76D	Amiral battı
+BDBF4D	Belçika
+F22869	Bilardo
+316353	Beyaz
+7167BF	Mavi
+FBF1EC	Koyu mavi
+0C6E4D	Not defteri
+0A4D4F	Adam asmaca
+8C75E3	Düğme 1: seçme, açma
+4F5EBF	Düğme 2: menüler, sürükleme
+48F8F4	Brezilya
+44BCBF	Bronz
+188C06	Kağıt öğütücü
+6E3278	Kahverengi
+C3DBF2	Masaüstü
+23A596	Hesap makinesi
+283F69	Takvim
+68B224	Kamera
+9459D6	Kanada
+B1C7CF	Yetenekler
+6B97D8	Ekran yetenekleri
+4C67DD	Tuğla kırıcı
+EBC640	Oklu bulmaca
+B59DE7	Bu bilgisayar kullanımda
+9AB137	Değiştir
+4FC17A	FTP istemcisi
+6548BB	GitHub istemcisi
+7F6E99	Gopher istemcisi
+F7601F	IRC istemcisi
+8FAE70	SSH istemcisi
+9BFF00	SVN istemcisi
+5331B3	Torrent istemcisi
+58C9A0	Usenet istemcisi
+D0CCF0	Yapıştır
+D2C540	~Kısayol yapıştır
+97DAFC	Kuyrukluyıldız
+E20C8A	Füze savunması
+85C743	Desibelmetre
+9CEE22	Yapılandırma
+03F3AF	Düğme yapılandırması:
+AF5DEE	Sistem yapılandırması
+57C56B	Onaylar
+82089B	Uzak masaüstü bağlantısı
+BC24C7	Video biçimi dönüştürücü
+9A3061	Disket kopyalama
+4DC39E	Masaüstü arka plan rengi:
+79919D	Renkler:
+E58BA1	Masaüstü renkleri
+DB5D6D	Damar avcısı
+73FC48	Kısa
+011673	Disketi ~kopyala...
+45E91A	~Bir tane daha oluştur
+6763BD	~Kısayol oluştur
+A42411	Şeker yiyici
+296DA9	Camgöbeği
+CF18F1	Koyu camgöbeği
+847939	Tam ekran DOS
+427EE5	Dama
+28EF55	Danimarka
+AC9844	Tarih
+3060C5	Ondalık basamak:
+3A02F5	Şundan önce onay iste:
+A4C7B3	Kimyasal çizim
+D9D240	~HTML belgesi
+AEB3DB	~Metin belgesi
+26892A	Domino
+F5D9AB	Klasör
+34B8F9	Çift tıklama
+7BDB7D	Çift tıklama: kaydırıcıyı taşıyın, sonra deneme alanına çift tıklayın (çift tıklama algılanınca renk değişir). Hız: aynı fare hareketinde işaretçinin aldığı yol.
+E6DC20	Satranç
+42ED30	Ekran
+09923F	Onaltılık düzenleyici
+317FFC	Giriş
+9F843D	İspanya
+957619	OpenGL testi
+5379E9	Burada deneyin
+BB629A	Amerika Birleşik Devletleri
+EC36D4	Ekskavatör
+B1D88A	OS2-Zero Gezgini
+EA3C2E	Pencere
+DC6766	DOS penceresi
+1E4DE8	OS/2 penceresi
+DCC2FC	Oturumu kapat...
+D2BA7E	Komut dosyası
+D44451	Veri dosyası
+58A46B	Finlandiya
+0D229C	Saat biçimi:
+A9A124	Biçimlendirme
+0A2082	Fransa
+948196	Yenileme hızı:
+5FCD0C	Genel
+BECA62	Aygıt yöneticisi
+9C00E6	Görev yöneticisi
+0C4D76	Sürükle ve bırak:
+8AC485	Silmek için bir nesneyi öğütücüye sürükleyin (fare düğmesi 2).
+6CA81B	Akyuvar
+D8EF1A	Kurbağa
+604CEC	OS2Zero için Grep
+72CF23	Açık gri
+901666	Koyu gri
+6B0BC3	Fraktal üreteci
+45FC3F	Sudoku üreteci
+0B6D6C	Labirent üreteci
+F2ECA2	Bulmaca üreteci
+B2C7BC	Saat
+02AF3E	Tarih bilimi
+A64380	Küçük bir çiftliğin öyküsü
+B0CDE4	Hokey - Arktik Ulusal Lig
+274651	Saat
+86FEA8	Nesne buraya bırakılamaz.
+0EA2EF	Sistem bilgisi
+BD3FEE	Uzay istilası
+F805DA	OS/2 komut istemi
+775B13	İtalya
+6574F4	Japonya
+675ED6	Sarı
+671A33	Oyunlar
+C705F2	Gün, ay, yıl (GG/AA/YYYY)
+F3D005	Smilings Kıyameti
+48892E	Dil CONFIG.SYS'te saklanır
+FB70B8	Dil
+A63D9C	Programların dili (SET LANGUAGE=):
+382DC5	Görev yöneticisi (TASKMGR.EXE) bulunamadı.
+72ECA2	Tesisatçı
+5012C4	A sürücüsü
+87168B	MP3 çalar
+6BC60A	Sürücüler
+8CC25E	Yavaş
+9624C7	Smilings'ler
+B6FA92	Marslının baloncukları
+64F95D	Kış oyunları
+3D2E43	Pencere listesi
+D3E3DB	Pencere listesi:
+9B9A76	Masaüstü açılışında logo:
+CEACEF	Eğlence
+CBCED9	Uzun
+7FE620	İz uzunluğu
+331BBB	Koyu eflatun
+7FF225	Shift + düğme 1 ile tıklama
+06164A	Oyun çubuğu
+15AB73	Matematik
+EE8096	Kelime ustası
+5D3DD0	Şifre ustası
+CA757B	Bağlam menüleri:
+233BD8	Telegram iletileri
+E99CC5	Ölçüler
+E27865	Metrik
+3EA31E	Kırkayak
+74FE9D	Hava durumu
+0057D4	Şablonlar
+D58D52	Ay, gün, yıl (AA/GG/YYYY)
+61B09D	Hayvanat bahçem
+B075E8	Çoklu ortam
+AF0542	Web tarayıcısı
+30BCF1	Siyah
+84E3FB	Sayılar
+44AF98	Norveç
+092AB4	Yeni
+CD4CBC	OS2-Zero hata ayıklayıcı
+934CF5	Rüya tabirleri
+335125	Altın
+661A41	Bilgisayar kilitli
+141008	Tarih sırası:
+210EE8	Taşıma aracı
+2BBBB2	YZ araçları
+B817CA	Ağ araçları
+CFA91F	Oturum açan: Kullanıcı
+1A1B2B	Zaten açık bir nesne açılırken:
+8D0354	~Gezginde aç
+BBAB13	Boyama
+F542D6	Varsayılan
+1AA670	~Alfabetik sıra
+A42789	~Kategoriye göre
+52A33E	Disk bölümleme
+F7C821	Fare yok.
+ED7DBD	Solitaire
+AD9390	Ülke
+AB63BB	Ülke: ülke kodları ve biçimleri (CONFIG.SYS'teki COUNTRY= satırı). Saat, Tarih, Sayılar: Presentation Manager programlarının biçimleri (OS2.INI, PM_National). İptal: açılıştaki değerler; Varsayılan: ülkenin değerleri.
+36F9C5	Hollanda
+29C264	Kuyrukluyıldız işaretçi (işaretçi izi)
+D550A4	İşaretçiler
+D900F8	Portekiz
+D4907A	Simgenin konumu:
+BAD1AF	Verimlilik
+C2DDAB	Özellikler
+D3DDCC	Dört bağlama
+1A7274	Aynı adlı bir nesne olduğunda:
+B871A8	Bovling
+A63DE5	Hızlı
+AB5A03	Komut kılavuzu
+F13E79	Yeniden adlandır
+091653	Ekran çözünürlüğü:
+47C373	Başarı
+EA4EEF	Kırmızı
+1733A3	Koyu kırmızı
+79FF78	Rulet
+2F4007	Birleşik Krallık
+07BDB0	Otomatik özet (Sumy)
+AA0834	Bilim
+A6F4B9	Ayırıcı:
+53657A	Liste ayırıcı:
+17C5C5	Ondalık ayırıcı:
+9023ED	Binlik ayırıcı:
+A37F73	Uzak masaüstü sunucusu
+5502C4	SSH sunucusu
+FBF2BB	Web sunucusu
+46CF9A	Oyun sunucusu
+F4C5CF	Gezegen benzetimi
+399900	Futbol
+6CCEF9	Solitaire - Klondike
+A0755E	Rüzgar tüneli
+4989B0	Fare - çift tıklama gecikmesi:
+012AC6	Fare: tıklama seçer, çift tıklama açar, düğme 2 menüyü açar. Klavye: oklar, Enter, Shift+F10 (menü), Ctrl+Esc (pencereler), F5, Del, Backspace, Alt+F4.
+2B6B9E	İstatistik
+4EDAE3	Oyun istatistikleri
+50AC22	Oyun istatistikleri yok (GAMERS.DLL eksik)
+B415D8	Sıcaklık istatistikleri
+30C201	İsveç
+B96527	İsviçre
+9EF7A4	Sil
+AED420	Para birimi simgesi:
+874AD9	Sistem
+FE0408	OS2-Zero Sistemi
+0322D6	OS/2 güvenliği
+D319EE	Periyodik tablo
+1F7BCA	İşaretçi boyutu:
+EBDB68	İzleme arabelleği
+1DB9A3	Teknoloji
+2267D5	Yük testi
+906A50	Ehliyet sınavı
+7FF5E0	XOX
+45D61B	XOX 3B
+B668B0	Başlık
+FD968B	Başlık:
+E569CC	Nesne başlığı:
+E4F979	Hanoi kuleleri
+3D4B16	Çevirmen
+F1CAEE	Fare kapanı
+0ABAF4	Çok fazla açık pencere. Birini kapatın.
+99361B	Çok fazla oturum: bir programı kapatın.
+1D24E3	Kupalar:
+4D7C76	Bir klasör kendi içine bırakılamaz.
+F8999A	Sürücü taşınamaz veya kopyalanamaz; Ctrl+Shift kısayol oluşturur.
+E73590	UniPascal yönetimi
+1B6DB8	Görev yöneticisiyle kapatın:
+40AE63	VCCTL - Çimento ve beton
+1CEB72	Bilgisayarı kilitle
+5F28F8	Yeşil
+CA4249	Koyu yeşil
+5CAD78	Sanallaştırma
+B6ADA7	Resim görüntüleyici
+805F12	Video görüntüleyici
+121D3C	İşaretçi hızı
+8008C6	Baştaki sıfır (0,5)
+B2FB42	var olan pencereyi göster
+A3B80A	ada bir numara ekle
+AAF376	yanıt vermeyen uygulamayı.
+424DDB	yok
+5C361E	uyar ve nesneyi oluşturma
+0A6393	beyaz, siyah kenar
+7F3406	yalnızca düğme 1
+DB6A08	düğme 2 (ve düğme 1)
+EF1C2C	düğmeler değiştirilmiş (solak)
+349F09	düğme 2 ile tıklama
+6F0453	düğme 3 (orta) ile tıklama
+6BC7F3	masaüstünde düğme 1 ile çift tıklama
+2E500F	sağ elini kullanan
+F03C5E	ayrıntılı...
+3704B3	tuşlayın.
+2DC28B	ve kilitli.
+4D7BCA	ve sonradan başlatılan programlarca kullanılır
+34E4CF	Hz cinsinden dikey frekans
+3153D2	solak
+D0D57A	büyük (32 x 32)
+5F26E9	tıklamaya kadar
+98A28C	sistemi kapatma
+3750A1	bir klasörü silme
+5F8A2B	bir dosyayı veya kısayolu silme
+FDE5B8	genişlik x yükseklik x renk sayısı
+70CC50	siyah, beyaz kenar
+5D5FA7	normal (16 x 16)
+E714E9	yeni pencere aç
+5AA565	sürüm 0.1
+4DC5AB	Diski ~denetle/onar...
+615A1E	~Klasör
+FC5485	Üst ~klasör
+62F0F9	OS2-Zero ~Gezgini
+7DE11E	İstatistikleri ~dışa aktar
+50DAD2	~Kapat
+01920D	~Komut dosyası
+A99ABA	Diski ~biçimlendir...
+56C913	~Görev yöneticisi
+D28B87	~Bit eşlem resim
+EB3054	İstatistikleri ~içe aktar...
+B75141	~Sistem bilgisi
+030353	Seçimi ~ters çevir
+C551C8	Burada komut ~istemi
+DA6CFE	~Pencere listesi
+7CCCBA	~Düzenle (Not defteri)
+E8BDBB	~Web tarayıcısı
+0BC427	~Sırasız
+9DA901	~Yeni
+12208E	~Aç
+F3B83B	~Sistem ayarları...
+712D72	~Özellikler
+2CC71D	~Düzenle
+B45354	Ayrıntılı ~istatistikler...
+C8B353	~Sırala
+ECE909	Ayarlar
+4995E8	Sayfa 1 / 1
+8873B5	Masaüstü dili hemen değiştirir.
+5EE4B7	~Kes
+2D3397	K~opyala
+79C9BA	~Yapıştır
+DA5AF8	~Tümünü seç
+7DDEC1	~Yenile
+CB7ACA	~Sil...
+11AB0E	Yeniden ~adlandır...
+70E7E5	Tam ekran Bash
+8D4F99	Bash penceresi
+F35553	Tam ekran WIN-OS/2
+2FE9EB	WIN-OS/2 penceresi
+CE79F9	Tam ekran Zero PowerSheller
+B0CF5B	Zero PowerSheller penceresi
+355AD3	A: sürücüsünden DOS
+84E2FE	Tam ekran Atari ST
+4C3B6C	Atari ST penceresi
+[LAUNCHPAD]
+247EAE	Yenile
+FFE849	LaunchPad'e ekle
+259B8F	Çekmeceye ekle
+9B6D59	Çekmeceye ekle...
+134F5F	Program veya klasör ekle...
+B8B92C	İşi iptal et
+CA6F9C	Kuyrukta iş yok.
+93042D	Enter: kilidi aç
+E20B29	LaunchPad'i kapat
+B05F62	LaunchPad kapatılsın mı? (sonraki başlatmada geri gelir)
+B72B2C	Yazdırılacak dosya:
+AFC07A	Yazıcı
+9A3696	Yazıcı - kuyruk
+A64FFA	Dosya yazdır
+EFA6EF	Yazdır...
+D818CD	Masaüstü (PMSHELL) yanıt vermiyor.
+983FE6	Maske: * ve ? (örnek: *.CMD)
+F2423D	Parola (boş: yok):
+9078EC	Kilit parolası kaydedildi.
+C2FC80	Kilit parolası...
+4A4298	Yanlış parola
+D9CD48	Parola, sonra Enter:
+235303	Ad:
+8EAE91	OS/2 - sistem kilitli
+D5E52D	Program, dosya veya klasör (tam yol):
+5F3FF3	Ara
+627FD8	Nesne ara
+BC6164	Bu nesneyi kaldır
+DAB551	Kilit
+A73119	Parolasız kilit.

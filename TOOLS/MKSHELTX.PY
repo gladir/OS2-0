@@ -28,6 +28,11 @@
 # L'outil signale les textes des appels d'affichage de PMSHELL.PAS
 # (NewItem, MenuAdd, NbText, ShowMsg...) qui n'ont pas de traduction (ils
 # restent en francais) et refuse une chaine de plus de 255 octets.
+#
+# Les trente-deux autres langues (bengali a vietnamien, numeros 15 a 46)
+# ont leurs textes dans TOOLS/TRAD/*.TXT, ecrits dans PMSHELL.PAS et
+# LAUNCHPAD.PAS par TOOLS/MKLANGS.PY (fonction NtText) ; cette table-ci
+# sert de reference (texte francais -> cle) pour MKLANGS.
 import os, re, sys, importlib.machinery
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -85,8 +90,15 @@ T = [ ('(CMD.EXE et les commandes).', '(CMD.EXE and the commands).', '(CMD.EXE u
  ('Badugi', 'Badugi', 'Badugi', 'Badugi', 'Badugi', 'Badugi', 'Badugi', 'Badugi', 'Badugi', 'バドゥギ', 'Badugi', '바둑이', 'Бадуги', 'بادوجي', 'Badugi'),
  ('Barbu', 'Barbu', 'Barbu', 'Barbu', 'Barbu', 'Barbu', 'Barbu', 'Barbu', 'Barbu', 'Barbu', 'Barbu', 'Barbu', 'Барбю', 'باربو', 'Barbu'),
  ('Baseball', 'Baseball', 'Baseball', 'Béisbol', 'Baseball', 'Bejsboll', 'Basebol', 'Baseboll', 'Baseball', '野球', '棒球', '야구', 'Бейсбол', 'البيسبول', 'Baseball'),
+ ('DOS à partir de A:', 'DOS from A:', 'DOS von A:', 'DOS desde A:', 'DOS da A:', 'DOS nga A:', 'DOS a partir de A:', 'DOS från A:', 'DOS fra A:', 'A: から DOS', '从 A: 启动 DOS', 'A:에서 DOS', 'DOS с диска A:', 'DOS من A:', 'DOS de pe A:'),
+ ('Atari ST plein écran', 'Atari ST Full Screen', 'Atari ST-Vollbild', 'Atari ST pantalla completa', 'Atari ST a schermo intero', 'Atari ST në ekran të plotë', 'Atari ST em ecrã inteiro', 'Atari ST i helskärm', 'Atari ST i fuld skærm', 'Atari ST 全画面', 'Atari ST 全屏', 'Atari ST 전체 화면', 'Atari ST на весь экран', 'Atari ST ملء الشاشة', 'Atari ST pe tot ecranul'),
+ ('Fenêtre Atari ST', 'Atari ST Window', 'Atari ST-Fenster', 'Ventana Atari ST', 'Finestra Atari ST', 'Dritare Atari ST', 'Janela Atari ST', 'Atari ST-fönster', 'Atari ST-vindue', 'Atari ST ウィンドウ', 'Atari ST 窗口', 'Atari ST 창', 'Окно Atari ST', 'نافذة Atari ST', 'Fereastră Atari ST'),
  ('Bash en fenêtre', 'Bash Window', 'Bash im Fenster', 'Bash en ventana', 'Bash in finestra', 'Bash në dritare', 'Bash em janela', 'Bash i fönster', 'Bash i vindue', 'Bash (ウィンドウ)', 'Bash 窗口', 'Bash 창', 'Bash в окне', 'Bash في نافذة', 'Fereastră Bash'),
  ('Bash plein écran', 'Bash Full Screen', 'Bash-Vollbild', 'Bash pantalla completa', 'Bash a schermo intero', 'Bash në ekran të plotë', 'Bash em ecrã inteiro', 'Bash i helskärm', 'Bash i fuld skærm', 'Bash (全画面)', 'Bash 全屏', 'Bash 전체 화면', 'Bash на весь экран', 'Bash ملء الشاشة', 'Bash pe tot ecranul'),
+ ('WIN-OS/2 en fenêtre', 'WIN-OS/2 Window', 'WIN-OS/2 im Fenster', 'WIN-OS/2 en ventana', 'WIN-OS/2 in finestra', 'WIN-OS/2 në dritare', 'WIN-OS/2 em janela', 'WIN-OS/2 i fönster', 'WIN-OS/2 i vindue', 'WIN-OS/2 (ウィンドウ)', 'WIN-OS/2 窗口', 'WIN-OS/2 창', 'WIN-OS/2 в окне', 'WIN-OS/2 في نافذة', 'Fereastră WIN-OS/2'),
+ ('WIN-OS/2 plein écran', 'WIN-OS/2 Full Screen', 'WIN-OS/2-Vollbild', 'WIN-OS/2 pantalla completa', 'WIN-OS/2 a schermo intero', 'WIN-OS/2 në ekran të plotë', 'WIN-OS/2 em ecrã inteiro', 'WIN-OS/2 i helskärm', 'WIN-OS/2 i fuld skærm', 'WIN-OS/2 (全画面)', 'WIN-OS/2 全屏', 'WIN-OS/2 전체 화면', 'WIN-OS/2 на весь экран', 'WIN-OS/2 ملء الشاشة', 'WIN-OS/2 pe tot ecranul'),
+ ('Zero PowerSheller en fenêtre', 'Zero PowerSheller Window', 'Zero PowerSheller im Fenster', 'Zero PowerSheller en ventana', 'Zero PowerSheller in finestra', 'Zero PowerSheller në dritare', 'Zero PowerSheller em janela', 'Zero PowerSheller i fönster', 'Zero PowerSheller i vindue', 'Zero PowerSheller (ウィンドウ)', 'Zero PowerSheller 窗口', 'Zero PowerSheller 창', 'Zero PowerSheller в окне', 'Zero PowerSheller في نافذة', 'Fereastră Zero PowerSheller'),
+ ('Zero PowerSheller plein écran', 'Zero PowerSheller Full Screen', 'Zero PowerSheller-Vollbild', 'Zero PowerSheller pantalla completa', 'Zero PowerSheller a schermo intero', 'Zero PowerSheller në ekran të plotë', 'Zero PowerSheller em ecrã inteiro', 'Zero PowerSheller i helskärm', 'Zero PowerSheller i fuld skærm', 'Zero PowerSheller (全画面)', 'Zero PowerSheller 全屏', 'Zero PowerSheller 전체 화면', 'Zero PowerSheller на весь экран', 'Zero PowerSheller ملء الشاشة', 'Zero PowerSheller pe tot ecranul'),
  ('Bataille', 'War', 'Krieg', 'Guerra', 'Battaglia', 'Beteja', 'Batalha', 'Krig', 'Krig', '戦争 (トランプ)', '比大小', '전쟁 (카드)', 'Пьяница', 'الحرب', 'Război'),
  ('Bataille de chars', 'Tank Battle', 'Panzerschlacht', 'Batalla de tanques', 'Battaglia di carri', 'Beteja e tankeve', 'Batalha de tanques', 'Stridsvagnsstrid', 'Kampvognskamp', '戦車戦', '坦克大战', '탱크 전투', 'Танковый бой', 'معركة الدبابات', 'Luptă de tancuri'),
  ('Bataille navale', 'Battleship', 'Schiffe versenken', 'Hundir la flota', 'Battaglia navale', 'Beteja detare', 'Batalha naval', 'Sänka skepp', 'Sænke slagskibe', '海戦ゲーム', '海战棋', '해전 게임', 'Морской бой', 'معركة بحرية', 'Vaporașe'),

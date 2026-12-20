@@ -6367,6 +6367,54 @@ Var
   PopMenu, PopWin, PopSel : Array[0..MaxLev - 1] Of LongInt;
   PopN : LongInt;
   MenuCls : LongInt;
+  { points de l'ecran caches par chaque menu deroulant (comme les
+    CS_SAVEBITS de Windows 3.1) : la fenetre du dessous appartient a la
+    tache qui suit le menu et ne peut pas se redessiner avant la fin du
+    suivi ; sans cela, passer d'un menu a l'autre laissait les anciens
+    menus affiches (tres visible en plein ecran) }
+  PopSave : Array[0..MaxLev - 1] Of PBytes;
+  PopSX, PopSY, PopSW, PopSH : Array[0..MaxLev - 1] Of LongInt;
+
+{ garder les points du rectangle (X, Y, Wd, Ht) sous le menu du niveau L }
+Procedure PopSaveBits(L, X, Y, Wd, Ht : LongInt);
+Var R, I, Src, Dst : LongInt;
+Begin
+  If PopSave[L] <> Nil Then
+  Begin
+    FreeMem(PopSave[L], PopSW[L] * PopSH[L]);
+    PopSave[L] := Nil;
+  End;
+  If X + Wd > ScrW Then Wd := ScrW - X;
+  If Y + Ht > ScrH Then Ht := ScrH - Y;
+  If (Wd <= 0) Or (Ht <= 0) Then Exit;
+  GetMem(PopSave[L], Wd * Ht);
+  If PopSave[L] = Nil Then Exit;
+  PopSX[L] := X; PopSY[L] := Y; PopSW[L] := Wd; PopSH[L] := Ht;
+  Dst := 0;
+  For R := 0 To Ht - 1 Do
+  Begin
+    Src := PixIdx(X, Y + R);
+    For I := 0 To Wd - 1 Do PopSave[L]^[Dst + I] := Fb^[Src + I];
+    Dst := Dst + Wd;
+  End;
+End;
+
+{ remettre les points gardes sous le menu du niveau L (et les liberer) }
+Procedure PopRestoreBits(L : LongInt);
+Var R, I, Src, Dst : LongInt;
+Begin
+  If PopSave[L] = Nil Then Exit;
+  Src := 0;
+  For R := 0 To PopSH[L] - 1 Do
+  Begin
+    Dst := PixIdx(PopSX[L], PopSY[L] + R);
+    For I := 0 To PopSW[L] - 1 Do Fb^[Dst + I] := PopSave[L]^[Src + I];
+    Src := Src + PopSW[L];
+  End;
+  Dirty(PopSX[L], PopSY[L], PopSX[L] + PopSW[L], PopSY[L] + PopSH[L]);
+  FreeMem(PopSave[L], PopSW[L] * PopSH[L]);
+  PopSave[L] := Nil;
+End;
 
 Function ItemH(K : LongInt) : LongInt;
 Begin
@@ -6450,6 +6498,7 @@ Begin
   If Y < 0 Then Y := 0;
   W := NewWin;
   If W = 0 Then Exit;
+  PopSaveBits(L, X, Y, Wd, Ht);
   WStyle[W] := WS_POPUP Or WS_VISIBLE;
   WExStyle[W] := WS_EX_TOPMOST;
   WClass[W] := MenuCls;
@@ -6479,8 +6528,10 @@ Begin
       Unlink(W);
       WUsed[W] := False;
       MapDirty := True;
+      PopRestoreBits(L);
       Expose(X1, Y1, X2, Y2);
     End;
+    PopRestoreBits(L);
     PopWin[L] := 0;
   End;
   If FromL < PopN Then PopN := FromL;

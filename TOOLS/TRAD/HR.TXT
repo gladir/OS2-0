@@ -1,0 +1,512 @@
+# Hrvatski (HR) - page de codes 852 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Država
+02E2C3	Tipkovnica
+AD13E3	Jezik
+F499E9	Miš
+663A16	Podrška za serijske uređaje
+40B2A9	Glavni zaslon
+A10C39	Dodatni zaslon
+631851	Napredno upravljanje napajanjem
+74D2F0	Podrška za PCMCIA
+2EB59D	Podrška za CD-ROM
+F14071	Pisač
+FEA79B	Podrška za multimedijske uređaje
+E69434	Podrška za SCSI prilagodnike
+0CCA61	Podrška nije instalirana
+4A6FDC	PS/2 pokazivački uređaj
+B15878	Bez miša
+BEC39F	boja
+A2AFF1	Ništa
+63FFE2	Podrška instalirana
+991A24	Ostalo
+00F3F3	Nema priključenih pisača
+645C0B	Automatsko otkrivanje
+9317C9	Instalacija sustava OS/2-0
+FC6E09	Natrag
+B5F392	Pomoć
+CBE329	Proširena
+020A4E	Slobodan prostor
+1DE714	pokretljiva
+BAC044	Odustani
+76582F	Dobro došli
+39F60F	Konfiguracija sustava
+28342F	Particioniranje tvrdog diska
+E9056A	Formatiranje
+B916F5	Odabir komponenti
+A077FE	Prijenos datoteka
+26646A	Instalacija dovršena
+16A4D0	Jednostavna instalacija
+FD9550	Napredna instalacija
+3B2B30	Izlaz
+7AE5CD	Stvori
+BE79B1	Izbriši
+215BAD	Instaliraj na ovu particiju
+979E65	Sljedeći disk
+C58ED1	HPFS - datotečni sustav visokih performansi (preporučeno)
+647288	NTFS - dijeljen s Windowsom i Linuxom (NTFS.IFS)
+4A3738	FAT32 - čitljiv svugdje: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Ne formatiraj: zadrži postojeće datoteke (HPFS, NTFS, FAT32)
+1677E9	Formatiraj
+9227FF	Osnovni sustav i Presentation Manager
+C22C2D	Radna površina (Workplace Shell) i LaunchPad
+8E746F	Uslužni programi (ATTRIB, XCOPY, EDLIN...)
+026021	Programi za ispitivanje biblioteka (TEST*.EXE)
+DB984E	Virtualni disk u memoriji (4 MB)
+D16575	Igre i razonoda (Klondike, Šah, Astromancie, Onirologie...)
+9F4E7B	Multimedija (Digitalni zvuk, MP3 svirač, Notator, zvučne kartice)
+95C331	TCP/IP mreža (PRO/1000, PCnet ; Outlink, SMB mrežni pogoni, PING)
+7784E5	Instaliraj
+441B9B	Ponovno pokreni
+6CCC19	Dobro došli u OS/2-0
+F645B9	Ovaj program instalira OS/2-0 na tvrdi disk vašeg računala. OS/2-0 će se zatim pokretati s tvrdog diska, bez CD-ROM-a.
+B0B470	Jednostavna instalacija: OS/2-0 koristi prvi tvrdi disk (postojeću HPFS particiju ili sav slobodan prostor) i zadane odabire. Napredna instalacija: vi particionirate disk i birate formatiranje i komponente.
+E9F7B6	Nije pronađen IDE ni SATA tvrdi disk.
+363CAA	Ako su sljedeći odabiri hardvera i države ispravni, odaberite U redu. Za promjenu odabira odaberite ikonu pokraj njega.
+2CC3AE	Regionalne postavke
+E114BD	Sustav
+EA28CE	Trenutačno instalirani uređaji
+332130	Odaberite particiju na koju će se instalirati OS/2-0. Za stvaranje HPFS particije odaberite slobodan prostor, upišite veličinu u MB i odaberite Stvori.
+C795DB	Nema IDE ni SATA tvrdog diska.
+AFF5B0	Disk
+49CD06	Particija / vrsta / pogon / veličina
+40723C	Veličina (MB):
+AD2973	Odabrana particija:
+6EDAB4	disk
+8AC079	Datotečni sustav:
+FABC42	Oznaka volumena:
+FD60B0	Upozorenje: formatiranje briše sve podatke na particiji.
+422BA5	Odaberite komponente OS/2-0 za instalaciju na pogon
+5E721F	Potreban prostor:
+469037	Dostupan prostor:
+6822F1	Prijenos datoteka na tvrdi disk.
+B4649D	Pričekajte...
+E0158C	Trenutačna datoteka:
+6B1FD5	Instalacija nije uspjela.
+E0A7EF	Instalacija sustava OS/2-0 je dovršena.
+B6E5A7	 datoteka kopirano (
+F12C1C	Tvrdi disk sada pokreće OS/2-0: particija % bit će pogon C:.
+35ED7C	Izvadite CD-ROM iz pogona i odaberite Ponovno pokreni. Jezik (%) i ostale postavke mogu se kasnije promijeniti u Postavkama sustava.
+5926EA	Tablica particija je puna.
+D04699	Particiji treba najmanje 16 MB.
+FF09A5	Pogreška pri pisanju na disk.
+E09D83	Najprije odaberite slobodan prostor.
+3354CB	Izbrisati particiju
+0C3B2B	Svi njezini podaci bit će izgubljeni.
+20182E	Početak diska mora biti slobodan (2 MB) za područje pokretanja sustava OS/2-0: izbrišite i ponovno stvorite particije.
+2B776D	Odaberite HPFS particiju (07h) ili je stvorite u slobodnom prostoru.
+2378B7	Formatiranje nije uspjelo (pogreška
+A197F0	Na prvom tvrdom disku nema slobodnog prostora: koristite naprednu instalaciju.
+F565A5	 nije pronađeno na CD-ROM-u.
+9129B5	Područje pokretanja (početak diska) je premalo.
+48AAFD	 nije moguće pročitati.
+08A794	Nije moguće kopirati
+B26B28	Disk je pun ili se na njega ne može pisati:
+30BE2D	Nije moguće zapisati CONFIG.SYS.
+B635AD	Područje pokretanja diska
+E9A753	Odaberite ikonu ili naslov odabira da biste vidjeli vrijednosti; polja sa strelicama mijenjaju se strelicama. Jezik postaje SET LANGUAGE= u datoteci CONFIG.SYS.
+CFBF7B	OS/2-0 se instalira na primarnu HPFS particiju (07h). Prva 4 MB diska ostaju slobodna za područje pokretanja (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, datotečni sustav OS/2, zadani je. NTFS olakšava dijeljenje datoteka s Windowsom i Linuxom; OS/2-0 se pokreće s oba. Ne formatiraj: ponovna instalacija uz zadržavanje datoteka.
+A698FC	Koristite miš ili Tab i Enter.
+B4084A	Izaći iz instalacije i ponovno pokrenuti računalo?
+AFF6BD	Formatirati particiju? Svi njezini podaci bit će izgubljeni.
+5C0AA1	Formatiranje, pričekajte...
+[BUREAU]
+446D9C	(CMD.EXE i naredbe).
+04CC1F	(VirtualBox: desni Ctrl+Del)
+718B5D	12 sati
+93BE1F	24 sata
+4DE71F	3 sekunde
+539758	5 sekundi
+114AFC	Dodjele
+A44A1C	Agent za razgovor
+A32B9F	Pomoć
+906AF2	Pomoć - Država
+B7383E	Pomoć - Miš
+CED88C	Pomoć za radnu površinu
+B94043	~Pomoć
+E079CA	Albanija
+8D23A7	Njemačka
+EEDC4B	Slijetanje na Mjesec
+CF8FFC	Latinska Amerika
+BD3257	Anagram
+C970CD	3D anatomija krvožilnog sustava
+7565B3	Anglosaksonske
+5128AB	Godina, mjesec, dan (GGGG/MM/DD)
+41EBAD	Odustani
+6FB9EE	Pregled:
+F47AFC	Primijeni
+FC1AB5	Pritisnite Ctrl+Alt+Del za
+FB1D04	Poslijepodne (PM):
+A88502	Arhitektura
+D1269C	Komprimirana arhiva
+2FFEB8	Srebro
+8B6A8D	Isključivanje
+0FB535	Isključi...
+4C8369	Astromancija
+3C2B2C	Astronomija
+B63715	Digitalni zvuk
+C14DCB	Australija
+8A5D4D	Prijepodne (AM):
+DA1ECE	Zrakoplovstvo 1942.
+A5F8AF	~Isključi...
+C97733	Rat
+12F1FE	Bitka tenkova
+18E76D	Potapanje brodova
+BDBF4D	Belgija
+F22869	Biljar
+316353	Bijela
+7167BF	Plava
+FBF1EC	Tamnoplava
+0C6E4D	Blok za pisanje
+0A4D4F	Vješala
+8C75E3	Tipka 1: odabir, otvaranje
+4F5EBF	Tipka 2: izbornici, povlačenje
+48F8F4	Brazil
+44BCBF	Bronca
+188C06	Drobilica
+6E3278	Smeđa
+C3DBF2	Radna površina
+23A596	Kalkulator
+283F69	Kalendar
+68B224	Kamera
+9459D6	Kanada
+B1C7CF	Mogućnosti
+6B97D8	Mogućnosti zaslona
+4C67DD	Razbijač cigli
+EBC640	Zagonetka sa strelicama
+B59DE7	Ovo računalo je u upotrebi
+9AB137	Promijeni
+4FC17A	FTP klijent
+6548BB	GitHub klijent
+7F6E99	Gopher klijent
+F7601F	IRC klijent
+8FAE70	SSH klijent
+9BFF00	SVN klijent
+5331B3	Torrent klijent
+58C9A0	Usenet klijent
+D0CCF0	Zalijepi
+D2C540	Zalijepi ~prečac
+97DAFC	Komet
+E20C8A	Proturaketna obrana
+85C743	Mjerač decibela
+9CEE22	Postavke
+03F3AF	Postavke tipki:
+AF5DEE	Postavke sustava
+57C56B	Potvrde
+82089B	Veza s udaljenom radnom površinom
+BC24C7	Pretvarač video formata
+9A3061	Kopiranje diska
+4DC39E	Boja pozadine radne površine:
+79919D	Boje:
+E58BA1	Boje radne površine
+DB5D6D	Lovac na žile
+73FC48	Kratko
+011673	~Kopiraj disk...
+45E91A	Stvori ~još jedan
+6763BD	Stvori ~prečac
+A42411	Izjelica slatkiša
+296DA9	Cijan
+CF18F1	Tamnocijan
+847939	DOS preko cijelog zaslona
+427EE5	Dama
+28EF55	Danska
+AC9844	Datum
+3060C5	Decimale:
+3A02F5	Traži potvrdu prije:
+A4C7B3	Kemijski crtež
+D9D240	~HTML dokument
+AEB3DB	~Tekstni dokument
+26892A	Domino
+F5D9AB	Mapa
+34B8F9	Dvoklik
+7BDB7D	Dvoklik: povucite klizač, zatim dvokliknite u ispitno područje (mijenja boju ako je dvoklik prepoznat). Brzina: put koji pokazivač prijeđe za isti pokret miša.
+E6DC20	Šah
+42ED30	Zaslon
+09923F	Heksadecimalni uređivač
+317FFC	Ulaz
+9F843D	Španjolska
+957619	Ispitivanje OpenGL-a
+5379E9	Isprobajte ovdje
+BB629A	Sjedinjene Države
+EC36D4	Bager
+B1D88A	OS2-Zero preglednik
+EA3C2E	Prozor
+DC6766	DOS prozor
+1E4DE8	OS/2 prozor
+DCC2FC	Odjava...
+D2BA7E	Naredbena datoteka
+D44451	Podatkovna datoteka
+58A46B	Finska
+0D229C	Oblik vremena:
+A9A124	Formatiranje
+0A2082	Francuska
+948196	Frekvencija osvježavanja:
+5FCD0C	Općenito
+BECA62	Upravitelj uređaja
+9C00E6	Upravitelj zadataka
+0C4D76	Povuci i ispusti:
+8AC485	Povucite objekt na drobilicu (tipka miša 2) da biste ga izbrisali.
+6CA81B	Bijela krvna stanica
+D8EF1A	Žaba
+604CEC	Grep za OS2Zero
+72CF23	Svijetlosiva
+901666	Tamnosiva
+6B0BC3	Generator fraktala
+45FC3F	Generator sudokua
+0B6D6C	Generator labirinata
+F2ECA2	Generator križaljki
+B2C7BC	Vrijeme
+02AF3E	Povijest
+A64380	Priča o maloj farmi
+B0CDE4	Hokej - Arktička nacionalna liga
+274651	Sat
+86FEA8	Ovdje se ne može ispustiti objekt.
+0EA2EF	Podaci o sustavu
+BD3FEE	Svemirska invazija
+F805DA	OS/2 naredbeni redak
+775B13	Italija
+6574F4	Japan
+675ED6	Žuta
+671A33	Igre
+C705F2	Dan, mjesec, godina (DD/MM/GGGG)
+F3D005	Apokalipsa Smilingsa
+48892E	Jezik se čuva u CONFIG.SYS
+FB70B8	Jezik
+A63D9C	Jezik programa (SET LANGUAGE=):
+382DC5	Upravitelj zadataka (TASKMGR.EXE) nije pronađen.
+72ECA2	Vodoinstalater
+5012C4	Pogon A
+87168B	MP3 svirač
+6BC60A	Pogoni
+8CC25E	Sporo
+9624C7	Smilingsi
+B6FA92	Marsovčevi mjehurići
+64F95D	Zimske igre
+3D2E43	Popis prozora
+D3E3DB	Popis prozora:
+9B9A76	Logotip pri pokretanju radne površine:
+CEACEF	Razonoda
+CBCED9	Dugo
+7FE620	Duljina traga
+331BBB	Tamnomagenta
+7FF225	Shift + klik tipkom 1
+06164A	Igraća palica
+15AB73	Matematika
+EE8096	Majstor riječi
+5D3DD0	Majstor koda
+CA757B	Kontekstni izbornici:
+233BD8	Telegram poruke
+E99CC5	Mjere
+E27865	Metričke
+3EA31E	Stonoga
+74FE9D	Vremena
+0057D4	Predlošci
+D58D52	Mjesec, dan, godina (MM/DD/GGGG)
+61B09D	Moj zoološki vrt
+B075E8	Multimedija
+AF0542	Web preglednik
+30BCF1	Crna
+84E3FB	Brojevi
+44AF98	Norveška
+092AB4	Novo
+CD4CBC	OS2-Zero program za ispravljanje pogrešaka
+934CF5	Tumačenje snova
+335125	Zlato
+661A41	Računalo zaključano
+141008	Redoslijed datuma:
+210EE8	Alat za migraciju
+2BBBB2	AI alati
+B817CA	Mrežni alati
+CFA91F	Prijavljen kao: Korisnik
+1A1B2B	Pri otvaranju već otvorenog objekta:
+8D0354	Otvori u ~pregledniku
+BBAB13	Bojanje
+F542D6	Zadano
+1AA670	~Abecedni redoslijed
+A42789	Po ~kategoriji
+52A33E	Particioniranje diska
+F7C821	Nema miša.
+ED7DBD	Pasijans
+AD9390	Država
+AB63BB	Država: kodovi i oblici države (redak COUNTRY= u CONFIG.SYS). Vrijeme, Datum, Brojevi: oblici programa Presentation Managera (OS2.INI, PM_National). Odustani: vrijednosti pri otvaranju; Zadano: vrijednosti države.
+36F9C5	Nizozemska
+29C264	Pokazivač komet (trag pokazivača)
+D550A4	Pokazivači
+D900F8	Portugal
+D4907A	Položaj simbola:
+BAD1AF	Produktivnost
+C2DDAB	Svojstva
+D3DDCC	Četiri u nizu
+1A7274	Kada postoji objekt s istim nazivom:
+B871A8	Kuglanje
+A63DE5	Brzo
+AB5A03	Priručnik naredbi
+F13E79	Preimenuj
+091653	Razlučivost zaslona:
+47C373	Uspjeh
+EA4EEF	Crvena
+1733A3	Tamnocrvena
+79FF78	Rulet
+2F4007	Ujedinjeno Kraljevstvo
+07BDB0	Automatski sažetak (Sumy)
+AA0834	Znanost
+A6F4B9	Razdjelnik:
+53657A	Razdjelnik popisa:
+17C5C5	Decimalni razdjelnik:
+9023ED	Razdjelnik tisućica:
+A37F73	Poslužitelj udaljene radne površine
+5502C4	SSH poslužitelj
+FBF2BB	Web poslužitelj
+46CF9A	Poslužitelj igara
+F4C5CF	Simulator planeta
+399900	Nogomet
+6CCEF9	Pasijans - Klondike
+A0755E	Zračni tunel
+4989B0	Miš - kašnjenje dvoklika:
+012AC6	Miš: klik za odabir, dvoklik za otvaranje, tipka 2 za izbornik. Tipkovnica: strelice, Enter, Shift+F10 (izbornik), Ctrl+Esc (prozori), F5, Del, Backspace, Alt+F4.
+2B6B9E	Statistika
+4EDAE3	Statistika igara
+50AC22	Statistika igara nije dostupna (nedostaje GAMERS.DLL)
+B415D8	Statistika temperature
+30C201	Švedska
+B96527	Švicarska
+9EF7A4	Izbriši
+AED420	Simbol valute:
+874AD9	Sustav
+FE0408	Sustav OS2-Zero
+0322D6	Sigurnost OS/2
+D319EE	Periodni sustav
+1F7BCA	Veličina pokazivača:
+EBDB68	Međuspremnik praćenja
+1DB9A3	Tehnologija
+2267D5	Ispitivanje opterećenja
+906A50	Vozački ispit
+7FF5E0	Križić-kružić
+45D61B	Križić-kružić 3D
+B668B0	Naslov
+FD968B	Naslov:
+E569CC	Naslov objekta:
+E4F979	Hanojski tornjevi
+3D4B16	Prevoditelj
+F1CAEE	Mišolovka
+0ABAF4	Previše otvorenih prozora. Zatvorite jedan.
+99361B	Previše sesija: zatvorite program.
+1D24E3	Trofeji za
+4D7C76	Mapa se ne može ispustiti u samu sebe.
+F8999A	Pogon se ne može premjestiti ni kopirati; Ctrl+Shift stvara prečac.
+E73590	Administracija UniPascala
+1B6DB8	Upraviteljem zadataka zatvorite
+40AE63	VCCTL - Cement i beton
+1CEB72	Zaključaj računalo
+5F28F8	Zelena
+CA4249	Tamnozelena
+5CAD78	Virtualizacija
+B6ADA7	Preglednik slika
+805F12	Preglednik videozapisa
+121D3C	Brzina pokazivača
+8008C6	Početna nula (0,5)
+B2FB42	prikaži postojeći prozor
+A3B80A	dodaj broj nazivu
+AAF376	aplikaciju koja ne reagira.
+424DDB	ništa
+5C361E	upozori i ne stvaraj objekt
+0A6393	bijela, crni rub
+7F3406	samo tipka 1
+DB6A08	tipka 2 (i tipka 1)
+EF1C2C	zamijenjene tipke (ljevak)
+349F09	klik tipkom 2
+6F0453	klik tipkom 3 (srednjom)
+6BC7F3	dvoklik tipkom 1 na radnoj površini
+2E500F	dešnjak
+F03C5E	detaljno...
+3704B3	otključavanje.
+2DC28B	i zaključano je.
+4D7BCA	i koriste ga kasnije pokrenuti programi
+34E4CF	okomita frekvencija u Hz
+3153D2	ljevak
+D0D57A	veliki (32 x 32)
+5F26E9	do klika
+98A28C	isključivanja sustava
+3750A1	brisanja mape
+5F8A2B	brisanja datoteke ili prečaca
+FDE5B8	širina x visina x broj boja
+70CC50	crna, bijeli rub
+5D5FA7	obični (16 x 16)
+E714E9	otvori novi prozor
+5AA565	inačica 0.1
+4DC5AB	~Analiziraj/popravi disk...
+615A1E	~Mapa
+FC5485	~Nadređena mapa
+62F0F9	OS2-Zero ~preglednik
+7DE11E	~Izvezi statistiku
+50DAD2	~Zatvori
+01920D	~Naredbena datoteka
+A99ABA	~Formatiraj disk...
+56C913	~Upravitelj zadataka
+D28B87	~Bitmapna slika
+EB3054	U~vezi statistiku...
+B75141	Podaci o ~sustavu
+030353	~Obrni odabir
+C551C8	Naredbeni ~redak ovdje
+DA6CFE	~Popis prozora
+7CCCBA	~Uredi (Blok za pisanje)
+E8BDBB	~Web preglednik
+0BC427	~Nerazvrstano
+9DA901	~Novo
+12208E	~Otvori
+F3B83B	Postavke ~sustava...
+712D72	~Svojstva
+2CC71D	~Razmjesti
+B45354	~Detaljna statistika...
+C8B353	~Razvrstaj
+ECE909	Postavke
+4995E8	Stranica 1 od 1
+8873B5	Radna površina odmah mijenja jezik.
+5EE4B7	~Izreži
+2D3397	~Kopiraj
+79C9BA	~Zalijepi
+DA5AF8	Odaberi ~sve
+7DDEC1	~Osvježi
+CB7ACA	~Izbriši...
+11AB0E	~Preimenuj...
+70E7E5	Bash preko cijelog zaslona
+8D4F99	Bash prozor
+F35553	WIN-OS/2 preko cijelog zaslona
+2FE9EB	WIN-OS/2 prozor
+CE79F9	Zero PowerSheller preko cijelog zaslona
+B0CF5B	Zero PowerSheller prozor
+355AD3	DOS s A:
+84E2FE	Atari ST preko cijelog zaslona
+4C3B6C	Atari ST prozor
+[LAUNCHPAD]
+247EAE	Osvježi
+FFE849	Dodaj u LaunchPad
+259B8F	Dodaj u ladicu
+9B6D59	Dodaj u ladicu...
+134F5F	Dodaj program ili mapu...
+B8B92C	Otkaži posao
+CA6F9C	Nema poslova na čekanju.
+93042D	Enter: otključaj
+E20B29	Zatvori LaunchPad
+B05F62	Zatvoriti LaunchPad? (vraća se pri sljedećem pokretanju)
+B72B2C	Datoteka za ispis:
+AFC07A	Pisač
+9A3696	Pisač - red čekanja
+A64FFA	Ispiši datoteku
+EFA6EF	Ispiši...
+D818CD	Radna površina (PMSHELL) ne reagira.
+983FE6	Maska: * i ? (primjer: *.CMD)
+F2423D	Lozinka (prazno: nema):
+9078EC	Lozinka za zaključavanje spremljena.
+C2FC80	Lozinka za zaključavanje...
+4A4298	Netočna lozinka
+D9CD48	Lozinka, zatim Enter:
+235303	Naziv:
+8EAE91	OS/2 - sustav zaključan
+D5E52D	Program, datoteka ili mapa (puna putanja):
+5F3FF3	Traži
+627FD8	Traži objekte
+BC6164	Ukloni ovaj objekt
+DAB551	Zaključavanje
+A73119	Zaključavanje bez lozinke.

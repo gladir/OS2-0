@@ -344,6 +344,16 @@ Const
     petite fenetre de style Windows 3.1 (titre bleu fonce, barre de
     menus, icones de groupe) ; plein ecran : la meme dans un moniteur }
   OB_WINOS2FS = 61; OB_WINOS2WIN = 62; IC_WINOS2FS = 231; IC_WINOS2WIN = 232;
+  { Systeme OS2-Zero : Zero PowerSheller plein ecran et en fenetre
+    (ZPSHELL.PAS, interpreteur de commandes a objets) : ecran de console
+    bleu fonce dans un cadre gris, chevron > et curseur gris clair }
+  OB_ZPSFS = 63; OB_ZPSWIN = 64; IC_ZPSHELL = 233;
+  { Systeme OS2-Zero : Fenetre Atari ST et Atari ST plein ecran
+    (APPS/ATARIST.PAS, emulateur du ST, TOS et GEM recrits en Pascal) :
+    ordinateur a clavier gris clair et moniteur dont l'ecran vert montre
+    une barre de menus blanche et deux icones ; plein ecran : le meme
+    moniteur sans bordure de fenetre }
+  OB_ATARIFS = 65; OB_ATARIWIN = 66; IC_ATARIST = 234; IC_ATARISTFS = 235;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -544,6 +554,10 @@ Function WinSetCapture(HDesk, H : LongInt) : LongInt; External 'PMWIN';
 Function WinSetWindowText(H, P : LongInt) : LongInt; External 'PMWIN';
 Function WinMessageBox(HPar, HOwn, PText, PCap, Id, Fl : LongInt) : LongInt; External 'PMWIN';
 Function WinSetCp(Hmq, Cp : LongInt) : LongInt; External 'PMWIN';
+{ thai, vietnamien, ecritures de l'Inde : largeur et coupure d'une
+  etiquette par PMWIN (-1 : page simple, un octet par cellule) }
+Function WinCxWidth(Cp, PS : LongInt) : LongInt; External 'PMWIN' Name 'WINCXWIDTH';
+Function WinCxCut(Cp, PS, W, PNx : LongInt) : LongInt; External 'PMWIN' Name 'WINCXCUT';
 Function KTrapCtl(Op, P1, P2, P3 : LongInt) : LongInt; External 'DOSCALLS' Name 'KrnTaskCtl';
 Function WinCreateMenu(HPar, P : LongInt) : LongInt; External 'PMWIN';
 Function WinPopupMenu(HPar, HOwn, HMenu, X, Y, Id, Fs : LongInt) : LongInt; External 'PMWIN';
@@ -907,739 +921,750 @@ Begin
   Case H Mod 512 Of
     0 :
       If S = 'Albanie' Then TrIdx := 14
-      Else If S = '~Navigateur Web' Then TrIdx := 415;
+      Else If S = '~Navigateur Web' Then TrIdx := 422;
     2 :
-      If S = 'Essai OpenGL' Then TrIdx := 139
-      Else If S = 'Navigateur Web' Then TrIdx := 234;
+      If S = 'Essai OpenGL' Then TrIdx := 146
+      Else If S = 'Navigateur Web' Then TrIdx := 241;
     3 :
-      If S = 'Les jeux d'#39'hiver' Then TrIdx := 205
-      Else If S = 'Or' Then TrIdx := 247;
+      If S = 'Les jeux d'#39'hiver' Then TrIdx := 212
+      Else If S = 'Or' Then TrIdx := 254;
     4 :
       If S = 'Astromancie' Then TrIdx := 32
-      Else If S = 'Document ~HTML' Then TrIdx := 128;
+      Else If S = 'Document ~HTML' Then TrIdx := 135;
     9 :
-      If S = '~Param'#$8A'tres du syst'#$8A'me...' Then TrIdx := 419;
+      If S = '~Param'#$8A'tres du syst'#$8A'me...' Then TrIdx := 426;
     11 :
-      If S = 'Gestionnaire de p'#$82'riph'#$82'riques' Then TrIdx := 160
-      Else If S = 'Royaume-Uni' Then TrIdx := 293
-      Else If S = 'd'#$82'verrouiller.' Then TrIdx := 384;
+      If S = 'Gestionnaire de p'#$82'riph'#$82'riques' Then TrIdx := 167
+      Else If S = 'Royaume-Uni' Then TrIdx := 300
+      Else If S = 'd'#$82'verrouiller.' Then TrIdx := 391;
     12 :
-      If S = 'Cr'#$82'er un ~raccourci' Then TrIdx := 115
-      Else If S = 'Syst'#$8A'me OS2-Zero' Then TrIdx := 326
-      Else If S = '~Exporter les statistiques' Then TrIdx := 403;
+      If S = 'Cr'#$82'er un ~raccourci' Then TrIdx := 122
+      Else If S = 'Syst'#$8A'me OS2-Zero' Then TrIdx := 333
+      Else If S = '~Exporter les statistiques' Then TrIdx := 410;
     14 :
-      If S = 'Fen'#$88'tre' Then TrIdx := 145
-      Else If S = 'FreeCell' Then TrIdx := 156;
+      If S = 'Fen'#$88'tre' Then TrIdx := 152
+      Else If S = 'FreeCell' Then TrIdx := 163;
     15 :
       If S = 'Appliquer' Then TrIdx := 24
-      Else If S = 'Bingo' Then TrIdx := 52
-      Else If S = 'Python 3' Then TrIdx := 282;
+      Else If S = 'Bingo' Then TrIdx := 59
+      Else If S = 'Python 3' Then TrIdx := 289;
     17 :
       If S = '(CMD.EXE et les commandes).' Then TrIdx := 0
-      Else If S = 'Immopolis' Then TrIdx := 180
-      Else If S = 'Patience' Then TrIdx := 268;
+      Else If S = 'Immopolis' Then TrIdx := 187
+      Else If S = 'Patience' Then TrIdx := 275;
     18 :
       If S = 'Badugi' Then TrIdx := 42
-      Else If S = 'Double clic' Then TrIdx := 132
-      Else If S = 'Pays-Bas' Then TrIdx := 271
-      Else If S = '~Formater le disque...' Then TrIdx := 406;
+      Else If S = 'Double clic' Then TrIdx := 139
+      Else If S = 'Pays-Bas' Then TrIdx := 278
+      Else If S = '~Formater le disque...' Then TrIdx := 413;
     19 :
-      If S = '~Importer les statistiques...' Then TrIdx := 409;
+      If S = '~Importer les statistiques...' Then TrIdx := 416;
     20 :
-      If S = 'Histoire de petite ferme' Then TrIdx := 177;
+      If S = 'Histoire de petite ferme' Then TrIdx := 184;
     21 :
-      If S = 'Notator for OS2-Zero' Then TrIdx := 240;
+      If S = 'Notator for OS2-Zero' Then TrIdx := 247;
     22 :
-      If S = 'Fen'#$88'tre DOS' Then TrIdx := 146;
+      If S = 'Fen'#$88'tre DOS' Then TrIdx := 153;
     26 :
-      If S = '~Modifier (Bloc-notes)' Then TrIdx := 414;
+      If S = '~Modifier (Bloc-notes)' Then TrIdx := 421;
     29 :
-      If S = 'Tic-Tac-Toe 3D' Then TrIdx := 336;
+      If S = 'Tic-Tac-Toe 3D' Then TrIdx := 343;
     30 :
-      If S = 'Dames' Then TrIdx := 121;
+      If S = 'Dames' Then TrIdx := 128;
     31 :
-      If S = 'Ouvert en tant que : Utilisateur' Then TrIdx := 255
-      Else If S = 'PhotoEditor' Then TrIdx := 272;
+      If S = 'Ouvert en tant que : Utilisateur' Then TrIdx := 262
+      Else If S = 'PhotoEditor' Then TrIdx := 279;
     33 :
       If S = 'Appuyez sur Ctrl+Alt+Suppr pour le' Then TrIdx := 25;
     34 :
-      If S = 'Cam'#$82'ra' Then TrIdx := 77
-      Else If S = 'Zero C# Developer' Then TrIdx := 366;
+      If S = 'Cam'#$82'ra' Then TrIdx := 84
+      Else If S = 'Zero C# Developer' Then TrIdx := 373;
     35 :
-      If S = 'Verrouiller l'#39'ordinateur' Then TrIdx := 352;
+      If S = 'Verrouiller l'#39'ordinateur' Then TrIdx := 359;
     36 :
-      If S = '~Inverser la s'#$82'lection' Then TrIdx := 411;
+      If S = '~Inverser la s'#$82'lection' Then TrIdx := 418;
     38 :
       If S = '24 heures' Then TrIdx := 3;
     39 :
-      If S = 'normale (16 x 16)' Then TrIdx := 396;
+      If S = 'normale (16 x 16)' Then TrIdx := 403;
     40 :
-      If S = 'Outlink' Then TrIdx := 254;
+      If S = 'Outlink' Then TrIdx := 261;
     41 :
       If S = 'Astronomie' Then TrIdx := 33;
     42 :
-      If S = 'Compteur de d'#$82'cibels' Then TrIdx := 98;
+      If S = 'Compteur de d'#$82'cibels' Then TrIdx := 105;
     44 :
-      If S = 'Longue' Then TrIdx := 212;
+      If S = 'Longue' Then TrIdx := 219;
     51 :
-      If S = 'Client SSH' Then TrIdx := 90
-      Else If S = 'Visionneuse d'#39'images' Then TrIdx := 356;
+      If S = 'Client SSH' Then TrIdx := 97
+      Else If S = 'Visionneuse d'#39'images' Then TrIdx := 363;
     53 :
       If S = 'Aide - Pays' Then TrIdx := 10
-      Else If S = 'Jaune' Then TrIdx := 188
-      Else If S = 'TCP/IP' Then TrIdx := 328;
+      Else If S = 'Jaune' Then TrIdx := 195
+      Else If S = 'TCP/IP' Then TrIdx := 335;
     54 :
-      If S = 'Outils IA' Then TrIdx := 252;
+      If S = 'Outils IA' Then TrIdx := 259;
     55 :
       If S = 'Ai~de' Then TrIdx := 13;
     59 :
-      If S = 'France' Then TrIdx := 155;
+      If S = 'France' Then TrIdx := 162;
     60 :
-      If S = 'Cr'#$82'er un ~autre' Then TrIdx := 114
-      Else If S = 'Essai ici' Then TrIdx := 140
-      Else If S = 'Grep pour OS2Zero' Then TrIdx := 167;
+      If S = 'Cr'#$82'er un ~autre' Then TrIdx := 121
+      Else If S = 'Essai ici' Then TrIdx := 147
+      Else If S = 'Grep pour OS2Zero' Then TrIdx := 174;
     61 :
-      If S = 'Lights' Then TrIdx := 206;
+      If S = 'Lights' Then TrIdx := 213;
     62 :
-      If S = 'Paint' Then TrIdx := 259;
+      If S = 'Paint' Then TrIdx := 266;
     64 :
-      If S = '~Informations syst'#$8A'me' Then TrIdx := 410;
+      If S = '~Informations syst'#$8A'me' Then TrIdx := 417;
     66 :
-      If S = 'UniPascal Administration' Then TrIdx := 349;
+      If S = 'UniPascal Administration' Then TrIdx := 356;
     68 :
-      If S = 'Science' Then TrIdx := 298;
+      If S = 'Science' Then TrIdx := 305;
     70 :
-      If S = 'Glissez un objet sur le broyeur (bouton 2 de la souris) pour le supprimer.' Then TrIdx := 163
-      Else If S = 'Mesures' Then TrIdx := 226;
+      If S = 'Glissez un objet sur le broyeur (bouton 2 de la souris) pour le supprimer.' Then TrIdx := 170
+      Else If S = 'Mesures' Then TrIdx := 233;
     72 :
-      If S = '~Analyser/R'#$82'parer le disque...' Then TrIdx := 399
-      Else If S = '~Non tri'#$82 Then TrIdx := 416;
+      If S = '~Analyser/R'#$82'parer le disque...' Then TrIdx := 406
+      Else If S = '~Non tri'#$82 Then TrIdx := 423;
     73 :
-      If S = 'Statistiques de jeu non disponibles (GAMERS.DLL absente)' Then TrIdx := 317;
+      If S = 'Statistiques de jeu non disponibles (GAMERS.DLL absente)' Then TrIdx := 324;
     75 :
-      If S = 'Langue des programmes (SET LANGUAGE=) :' Then TrIdx := 196
-      Else If S = 'Ma'#$8C'tre du code' Then TrIdx := 223
-      Else If S = 'S'#$82'parateur d'#$82'cimal :' Then TrIdx := 301;
+      If S = 'Langue des programmes (SET LANGUAGE=) :' Then TrIdx := 203
+      Else If S = 'Ma'#$8C'tre du code' Then TrIdx := 230
+      Else If S = 'S'#$82'parateur d'#$82'cimal :' Then TrIdx := 308;
     76 :
-      If S = 'Horloge' Then TrIdx := 179;
+      If S = 'Horloge' Then TrIdx := 186;
     77 :
       If S = 'Am'#$82'rique latine' Then TrIdx := 17
-      Else If S = 'Statistiques de temp'#$82'rature' Then TrIdx := 318;
+      Else If S = 'Statistiques de temp'#$82'rature' Then TrIdx := 325;
     79 :
-      If S = 'News Master' Then TrIdx := 235;
+      If S = 'News Master' Then TrIdx := 242;
     80 :
-      If S = 'Pointeur com'#$8A'te (tra'#$8C'n'#$82'e du pointeur)' Then TrIdx := 273;
+      If S = 'Pointeur com'#$8A'te (tra'#$8C'n'#$82'e du pointeur)' Then TrIdx := 280;
     82 :
       If S = 'Aide du bureau' Then TrIdx := 12
-      Else If S = 'Italie' Then TrIdx := 186;
+      Else If S = 'Italie' Then TrIdx := 193;
     83 :
-      If S = 'Quilles' Then TrIdx := 284;
+      If S = 'Quilles' Then TrIdx := 291;
     87 :
-      If S = 'Tours de Hano'#$8B Then TrIdx := 341;
+      If S = 'Tours de Hano'#$8B Then TrIdx := 348;
     88 :
-      If S = 'Calculatrice' Then TrIdx := 75;
+      If S = 'Calculatrice' Then TrIdx := 82;
     90 :
-      If S = 'Courte' Then TrIdx := 111;
+      If S = 'Courte' Then TrIdx := 118;
     91 :
-      If S = 'C>' Then TrIdx := 70
-      Else If S = 'CHAIRGUN' Then TrIdx := 72;
+      If S = 'C>' Then TrIdx := 77
+      Else If S = 'CHAIRGUN' Then TrIdx := 79;
     94 :
-      If S = 'BlackJack' Then TrIdx := 53
-      Else If S = 'Portugal' Then TrIdx := 276
-      Else If S = 'afficher la fen'#$88'tre existante' Then TrIdx := 370;
+      If S = 'BlackJack' Then TrIdx := 60
+      Else If S = 'Portugal' Then TrIdx := 283
+      Else If S = 'afficher la fen'#$88'tre existante' Then TrIdx := 377;
     96 :
-      If S = 'Ordre de la date :' Then TrIdx := 249;
+      If S = 'Ordre de la date :' Then TrIdx := 256;
     97 :
-      If S = 'Pointeurs' Then TrIdx := 274;
+      If S = 'Pointeurs' Then TrIdx := 281;
     98 :
-      If S = 'CorailDRAW' Then TrIdx := 106;
+      If S = 'CorailDRAW' Then TrIdx := 113;
     99 :
-      If S = 'Bash en fen'#$88'tre' Then TrIdx := 45
-      Else If S = 'Ouvrir dans l'#39'~Explorateur' Then TrIdx := 257;
+      If S = 'Bash en fen'#$88'tre' Then TrIdx := 48
+      Else If S = 'Ouvrir dans l'#39'~Explorateur' Then TrIdx := 264;
     101 :
-      If S = 'Longueur de la tra'#$8C'n'#$82'e' Then TrIdx := 213;
+      If S = 'Longueur de la tra'#$8C'n'#$82'e' Then TrIdx := 220;
     102 :
-      If S = 'G'#$82'n'#$82'rateur de Fractal' Then TrIdx := 170;
+      If S = 'G'#$82'n'#$82'rateur de Fractal' Then TrIdx := 177;
     103 :
       If S = 'Ann'#$82'e, mois, jour (AAAA/MM/JJ)' Then TrIdx := 21;
     108 :
-      If S = 'Liste des fen'#$88'tres' Then TrIdx := 207;
+      If S = 'Liste des fen'#$88'tres' Then TrIdx := 214;
     109 :
-      If S = '~Dossier' Then TrIdx := 400;
+      If S = '~Dossier' Then TrIdx := 407;
     111 :
-      If S = 'COMSOL' Then TrIdx := 74;
+      If S = 'COMSOL' Then TrIdx := 81;
     112 :
       If S = 'Baseball' Then TrIdx := 44;
     116 :
-      If S = 'Outils r'#$82'seau' Then TrIdx := 253
-      Else If S = 'Titre de l'#39'objet :' Then TrIdx := 340;
+      If S = 'Outils r'#$82'seau' Then TrIdx := 260
+      Else If S = 'Titre de l'#39'objet :' Then TrIdx := 347;
     117 :
-      If S = 'Vert fonc'#$82 Then TrIdx := 354;
+      If S = 'Vert fonc'#$82 Then TrIdx := 361;
     120 :
-      If S = 'Test de conduite' Then TrIdx := 334;
+      If S = 'Test de conduite' Then TrIdx := 341;
     122 :
-      If S = 'Troph'#$82'es de' Then TrIdx := 346;
+      If S = 'Troph'#$82'es de' Then TrIdx := 353;
     124 :
-      If S = 'Co~pier le disque...' Then TrIdx := 112
-      Else If S = 'D'#$82'cimales :' Then TrIdx := 124
-      Else If S = 'OS/2-0  Workplace Shell' Then TrIdx := 243
-      Else If S = 'et sert aux programmes lanc'#$82's ensuite' Then TrIdx := 386;
+      If S = 'Co~pier le disque...' Then TrIdx := 119
+      Else If S = 'D'#$82'cimales :' Then TrIdx := 131
+      Else If S = 'OS/2-0  Workplace Shell' Then TrIdx := 250
+      Else If S = 'et sert aux programmes lanc'#$82's ensuite' Then TrIdx := 393;
     126 :
-      If S = 'Suisse' Then TrIdx := 322;
+      If S = 'Suisse' Then TrIdx := 329;
     128 :
-      If S = #$90'checs' Then TrIdx := 134;
+      If S = #$90'checs' Then TrIdx := 141;
     130 :
-      If S = 'Golf' Then TrIdx := 165;
+      If S = 'Golf' Then TrIdx := 172;
     131 :
-      If S = 'Commandement des missiles' Then TrIdx := 97;
+      If S = 'Commandement des missiles' Then TrIdx := 104;
     133 :
-      If S = 'Client IRC' Then TrIdx := 89
-      Else If S = 'Maximilien CRM' Then TrIdx := 221
-      Else If S = 'Ordinateur verrouill'#$82 Then TrIdx := 248;
+      If S = 'Client IRC' Then TrIdx := 96
+      Else If S = 'Maximilien CRM' Then TrIdx := 228
+      Else If S = 'Ordinateur verrouill'#$82 Then TrIdx := 255;
     134 :
       If S = 'Aviation de 1942' Then TrIdx := 37
-      Else If S = 'Mon Zoo' Then TrIdx := 232;
+      Else If S = 'Mon Zoo' Then TrIdx := 239;
     136 :
-      If S = 'Lecteur MP3' Then TrIdx := 200
-      Else If S = 'clic du bouton 3 (milieu)' Then TrIdx := 380;
+      If S = 'Lecteur MP3' Then TrIdx := 207
+      Else If S = 'clic du bouton 3 (milieu)' Then TrIdx := 387;
     137 :
-      If S = 'Magenta' Then TrIdx := 215
-      Else If S = 'OpenVSP' Then TrIdx := 246;
+      If S = 'Magenta' Then TrIdx := 222
+      Else If S = 'OpenVSP' Then TrIdx := 253;
     140 :
-      If S = 'Titre :' Then TrIdx := 339;
+      If S = 'Titre :' Then TrIdx := 346;
     141 :
-      If S = 'Tampon de tra'#$87'age' Then TrIdx := 331;
+      If S = 'Tampon de tra'#$87'age' Then TrIdx := 338;
     144 :
-      If S = 'Flight' Then TrIdx := 152;
+      If S = 'Flight' Then TrIdx := 159;
     147 :
-      If S = 'Mois, jour, ann'#$82'e (MM/JJ/AAAA)' Then TrIdx := 231;
+      If S = 'Mois, jour, ann'#$82'e (MM/JJ/AAAA)' Then TrIdx := 238;
     148 :
-      If S = #$90'tats-Unis' Then TrIdx := 141
-      Else If S = 'Menus contextuels :' Then TrIdx := 224;
+      If S = #$90'tats-Unis' Then TrIdx := 148
+      Else If S = 'Menus contextuels :' Then TrIdx := 231;
     150 :
-      If S = 'Client SVN' Then TrIdx := 91
-      Else If S = 'Pascal Developer' Then TrIdx := 265
-      Else If S = 'Rouge' Then TrIdx := 290;
+      If S = 'Client SVN' Then TrIdx := 98
+      Else If S = 'Pascal Developer' Then TrIdx := 272
+      Else If S = 'Rouge' Then TrIdx := 297;
     152 :
-      If S = 'CLOCHE.WAV' Then TrIdx := 73;
+      If S = 'CLOCHE.WAV' Then TrIdx := 80;
     153 :
-      If S = 'VCCTL - Ciment et b'#$82'ton' Then TrIdx := 351;
+      If S = 'VCCTL - Ciment et b'#$82'ton' Then TrIdx := 358;
     154 :
-      If S = 'Bleu' Then TrIdx := 55
-      Else If S = 'Bureau' Then TrIdx := 68
-      Else If S = 'l'#39'arr'#$88't du syst'#$8A'me' Then TrIdx := 391;
+      If S = 'Bleu' Then TrIdx := 62
+      Else If S = 'Bureau' Then TrIdx := 75
+      Else If S = 'l'#39'arr'#$88't du syst'#$8A'me' Then TrIdx := 398;
     155 :
-      If S = 'la suppression d'#39'un fichier ou d'#39'un raccourci' Then TrIdx := 393;
+      If S = 'la suppression d'#39'un fichier ou d'#39'un raccourci' Then TrIdx := 400;
     156 :
-      If S = 'Cannonball' Then TrIdx := 79
-      Else If S = 'Soufflerie' Then TrIdx := 312;
+      If S = 'Cannonball' Then TrIdx := 86
+      Else If S = 'Soufflerie' Then TrIdx := 319;
+    159 :
+      If S = 'WIN-OS/2 en fen'#$88'tre' Then TrIdx := 50;
     160 :
-      If S = 'Ma'#$8C'tre des mots' Then TrIdx := 222
-      Else If S = 'et a '#$82't'#$82' verrouill'#$82'.' Then TrIdx := 385;
+      If S = 'Ma'#$8C'tre des mots' Then TrIdx := 229
+      Else If S = 'et a '#$82't'#$82' verrouill'#$82'.' Then TrIdx := 392;
     162 :
-      If S = 'Changer' Then TrIdx := 85
-      Else If S = 'grande (32 x 32)' Then TrIdx := 389;
+      If S = 'Changer' Then TrIdx := 92
+      Else If S = 'grande (32 x 32)' Then TrIdx := 396;
     164 :
-      If S = 'Aper'#$87'u :' Then TrIdx := 23;
+      If S = 'Aper'#$87'u :' Then TrIdx := 23
+      Else If S = 'WIN-OS/2 plein '#$82'cran' Then TrIdx := 51;
     170 :
-      If S = 'OS/2-0' Then TrIdx := 242
-      Else If S = 'largeur x hauteur x nombre de couleurs' Then TrIdx := 394;
+      If S = 'OS/2-0' Then TrIdx := 249
+      Else If S = 'largeur x hauteur x nombre de couleurs' Then TrIdx := 401;
     171 :
-      If S = 'Client Usenet' Then TrIdx := 93
-      Else If S = 'Dossier' Then TrIdx := 131
-      Else If S = 'version 0.1' Then TrIdx := 398;
+      If S = 'Client Usenet' Then TrIdx := 100
+      Else If S = 'Dossier' Then TrIdx := 138
+      Else If S = 'version 0.1' Then TrIdx := 405;
     174 :
-      If S = 'Couleurs :' Then TrIdx := 108;
+      If S = 'Couleurs :' Then TrIdx := 115;
     181 :
-      If S = 'Zero QBasic' Then TrIdx := 367;
+      If S = 'Zero QBasic' Then TrIdx := 374;
     182 :
-      If S = 'Grenouille' Then TrIdx := 166;
+      If S = 'Grenouille' Then TrIdx := 173;
     183 :
-      If S = 'Par d'#$82'faut' Then TrIdx := 260
-      Else If S = 'Sudoku' Then TrIdx := 320;
+      If S = 'Par d'#$82'faut' Then TrIdx := 267
+      Else If S = 'Sudoku' Then TrIdx := 327;
     184 :
-      If S = 'Fichier de donn'#$82'es' Then TrIdx := 150;
+      If S = 'Fichier de donn'#$82'es' Then TrIdx := 157;
     185 :
-      If S = 'Coller' Then TrIdx := 94;
+      If S = 'Coller' Then TrIdx := 101;
     187 :
-      If S = 'Keno' Then TrIdx := 191;
+      If S = 'Keno' Then TrIdx := 198;
     190 :
-      If S = 'Confirmations' Then TrIdx := 102
-      Else If S = #$90'diteur Hex' Then TrIdx := 136;
+      If S = 'Confirmations' Then TrIdx := 109
+      Else If S = #$90'diteur Hex' Then TrIdx := 143;
     191 :
-      If S = 'Connexion Bureau '#$85' distance' Then TrIdx := 103
-      Else If S = 'Espagne' Then TrIdx := 138;
+      If S = 'Connexion Bureau '#$85' distance' Then TrIdx := 110
+      Else If S = 'Espagne' Then TrIdx := 145;
     192 :
-      If S = 'Virtualisation' Then TrIdx := 355;
+      If S = 'Virtualisation' Then TrIdx := 362;
     193 :
-      If S = 'bouton 2 (et bouton 1)' Then TrIdx := 377;
+      If S = 'bouton 2 (et bouton 1)' Then TrIdx := 384;
     194 :
-      If S = 'Globule blanc' Then TrIdx := 164
-      Else If S = 'Informations syst'#$8A'me' Then TrIdx := 183;
+      If S = 'Globule blanc' Then TrIdx := 171
+      Else If S = 'Informations syst'#$8A'me' Then TrIdx := 190;
     195 :
       If S = 'Anglo-saxonnes' Then TrIdx := 20;
     196 :
-      If S = 'Taille du pointeur :' Then TrIdx := 330
-      Else If S = 'Trappe de souris' Then TrIdx := 343;
+      If S = 'Taille du pointeur :' Then TrIdx := 337
+      Else If S = 'Trappe de souris' Then TrIdx := 350;
     197 :
       If S = 'Annuler' Then TrIdx := 22
       Else If S = 'A~rr'#$88't...' Then TrIdx := 38;
     199 :
-      If S = 'C:>' Then TrIdx := 69
-      Else If S = 'G'#$82'n'#$82'rateur de mots crois'#$82's' Then TrIdx := 173;
+      If S = 'C:>' Then TrIdx := 76
+      Else If S = 'G'#$82'n'#$82'rateur de mots crois'#$82's' Then TrIdx := 180;
     200 :
-      If S = 'Imperium' Then TrIdx := 181;
+      If S = 'Imperium' Then TrIdx := 188;
     201 :
       If S = 'Aide' Then TrIdx := 9
-      Else If S = 'Su'#$8A'de' Then TrIdx := 321
-      Else If S = 'Technologie' Then TrIdx := 332;
+      Else If S = 'Su'#$8A'de' Then TrIdx := 328
+      Else If S = 'Technologie' Then TrIdx := 339;
     202 :
-      If S = 'Fermer la session...' Then TrIdx := 148
-      Else If S = 'Noir' Then TrIdx := 236
-      Else If S = 'droitier' Then TrIdx := 382;
+      If S = 'Fermer la session...' Then TrIdx := 155
+      Else If S = 'Noir' Then TrIdx := 243
+      Else If S = 'droitier' Then TrIdx := 389;
     203 :
-      If S = 'Mahjongg Solitaire' Then TrIdx := 217
-      Else If S = 'Sample Accounting' Then TrIdx := 296
-      Else If S = '~Supprimer...' Then TrIdx := 432;
+      If S = 'Mahjongg Solitaire' Then TrIdx := 224
+      Else If S = 'Sample Accounting' Then TrIdx := 303
+      Else If S = '~Supprimer...' Then TrIdx := 439;
     204 :
-      If S = 'Billard' Then TrIdx := 51
-      Else If S = 'Visual Pascal' Then TrIdx := 358;
+      If S = 'Billard' Then TrIdx := 58
+      Else If S = 'Visual Pascal' Then TrIdx := 365;
     207 :
-      If S = 'Finlande' Then TrIdx := 151
-      Else If S = 'Impossible de d'#$82'poser un objet ici.' Then TrIdx := 182;
+      If S = 'Finlande' Then TrIdx := 158
+      Else If S = 'Impossible de d'#$82'poser un objet ici.' Then TrIdx := 189;
     211 :
-      If S = 'Jour, mois, ann'#$82'e (JJ/MM/AAAA)' Then TrIdx := 190;
+      If S = 'Jour, mois, ann'#$82'e (JJ/MM/AAAA)' Then TrIdx := 197;
     212 :
-      If S = 'Les Smilings' Then TrIdx := 203;
+      If S = 'Les Smilings' Then TrIdx := 210;
     214 :
-      If S = 'Configuration' Then TrIdx := 99;
+      If S = 'Configuration' Then TrIdx := 106;
     217 :
       If S = 'Acrodoc' Then TrIdx := 6;
     219 :
-      If S = 'Syst'#$8A'me' Then TrIdx := 325
-      Else If S = '~Propri'#$82't'#$82's' Then TrIdx := 420;
+      If S = 'Syst'#$8A'me' Then TrIdx := 332
+      Else If S = '~Propri'#$82't'#$82's' Then TrIdx := 427;
     220 :
-      If S = 'Z'#$82'ro avant la virgule (0,5)' Then TrIdx := 368;
+      If S = 'Z'#$82'ro avant la virgule (0,5)' Then TrIdx := 375;
     223 :
-      If S = 'Utilisez le Gestionnaire des t'#$83'ches pour fermer une' Then TrIdx := 350
-      Else If S = 'la suppression d'#39'un dossier' Then TrIdx := 392;
+      If S = 'Utilisez le Gestionnaire des t'#$83'ches pour fermer une' Then TrIdx := 357
+      Else If S = 'la suppression d'#39'un dossier' Then TrIdx := 399;
     224 :
-      If S = 'Serveur Web' Then TrIdx := 305;
+      If S = 'Serveur Web' Then TrIdx := 312;
     227 :
       If S = 'Anagramme' Then TrIdx := 18
-      Else If S = 'Norv'#$8A'ge' Then TrIdx := 239;
+      Else If S = 'Norv'#$8A'ge' Then TrIdx := 246;
     228 :
-      If S = 'Logo affich'#$82' au d'#$82'marrage du bureau :' Then TrIdx := 210;
+      If S = 'Logo affich'#$82' au d'#$82'marrage du bureau :' Then TrIdx := 217;
     231 :
-      If S = 'Bonhomme pendu' Then TrIdx := 59
-      Else If S = 'Cyan fonc'#$82 Then TrIdx := 118
+      If S = 'Bonhomme pendu' Then TrIdx := 66
+      Else If S = 'Cyan fonc'#$82 Then TrIdx := 125
       Else If S = 'Double clic : faites glisser le curseur, puis double-cliquez dans la zone d'#39
         + 'essai (elle change de couleur si le double clic est reconnu). Vitesse de d'#$82
-        + 'placement : distance parcourue par le pointeur pour un m'#$88'me mouvement de la souris.' Then TrIdx := 133
-      Else If S = 'Puissance 4' Then TrIdx := 281;
+        + 'placement : distance parcourue par le pointeur pour un m'#$88'me mouvement de la souris.' Then TrIdx := 140
+      Else If S = 'Puissance 4' Then TrIdx := 288;
     232 :
-      If S = 'Bataille' Then TrIdx := 47
-      Else If S = '~Explorateur OS2-Zero' Then TrIdx := 402;
+      If S = 'Bataille' Then TrIdx := 54
+      Else If S = '~Explorateur OS2-Zero' Then TrIdx := 409;
     233 :
-      If S = 'Ouverture d'#39'un objet d'#$82'j'#$85' ouvert :' Then TrIdx := 256
-      Else If S = 'Param'#$8A'tres' Then TrIdx := 424;
+      If S = 'Ouverture d'#39'un objet d'#$82'j'#$85' ouvert :' Then TrIdx := 263
+      Else If S = 'Param'#$8A'tres' Then TrIdx := 431;
     235 :
-      If S = 'Pays' Then TrIdx := 269;
+      If S = 'Pays' Then TrIdx := 276;
     237 :
       If S = 'Arr'#$88't' Then TrIdx := 30;
     238 :
-      If S = 'Canada' Then TrIdx := 78;
+      If S = 'Canada' Then TrIdx := 85;
     240 :
-      If S = '~Copier' Then TrIdx := 428;
+      If S = '~Copier' Then TrIdx := 435;
     241 :
-      If S = 'GW-BASIC' Then TrIdx := 158;
+      If S = 'GW-BASIC' Then TrIdx := 165;
     242 :
-      If S = 'Titre' Then TrIdx := 338
-      Else If S = '~Gestionnaire des t'#$83'ches' Then TrIdx := 407;
+      If S = 'Titre' Then TrIdx := 345
+      Else If S = '~Gestionnaire des t'#$83'ches' Then TrIdx := 414;
     245 :
       If S = 'Argent' Then TrIdx := 29;
     246 :
       If S = 'Baby' Then TrIdx := 39;
     247 :
       If S = 'Agent conversationnel' Then TrIdx := 8
-      Else If S = 'Souris - d'#$82'lai du double clic :' Then TrIdx := 313;
+      Else If S = 'Souris - d'#$82'lai du double clic :' Then TrIdx := 320;
     250 :
       If S = 'Alunissage' Then TrIdx := 16
-      Else If S = 'Co~uper' Then TrIdx := 427;
+      Else If S = 'Co~uper' Then TrIdx := 434;
     251 :
-      If S = 'Productivit'#$82 Then TrIdx := 279;
+      If S = 'Productivit'#$82 Then TrIdx := 286;
+    252 :
+      If S = 'Zero PowerSheller plein '#$82'cran' Then TrIdx := 53;
     254 :
-      If S = 'Bleu fonc'#$82 Then TrIdx := 56;
+      If S = 'Bleu fonc'#$82 Then TrIdx := 63;
     257 :
-      If S = 'Xiangqi' Then TrIdx := 364;
+      If S = 'Xiangqi' Then TrIdx := 371;
     259 :
-      If S = '~Actualiser' Then TrIdx := 431;
+      If S = '~Actualiser' Then TrIdx := 438;
     260 :
       If S = 'Audio num'#$82'rique' Then TrIdx := 34;
     261 :
-      If S = 'S'#$82'parateur de liste :' Then TrIdx := 300;
+      If S = 'S'#$82'parateur de liste :' Then TrIdx := 307;
+    263 :
+      If S = 'DOS '#$85' partir de A:' Then TrIdx := 45;
     265 :
-      If S = 'Brun' Then TrIdx := 66
-      Else If S = 'Rapide' Then TrIdx := 285
-      Else If S = 'Serveur de jeux' Then TrIdx := 306;
+      If S = 'Brun' Then TrIdx := 73
+      Else If S = 'Rapide' Then TrIdx := 292
+      Else If S = 'Serveur de jeux' Then TrIdx := 313;
     266 :
-      If S = 'Configuration des boutons :' Then TrIdx := 100
-      Else If S = 'L'#39'Apocalypse des Smilings' Then TrIdx := 192;
+      If S = 'Configuration des boutons :' Then TrIdx := 107
+      Else If S = 'L'#39'Apocalypse des Smilings' Then TrIdx := 199;
     270 :
-      If S = 'Minutage' Then TrIdx := 229
-      Else If S = 'StormView' Then TrIdx := 319
-      Else If S = 'ajouter un num'#$82'ro au nom' Then TrIdx := 371;
+      If S = 'Fen'#$88'tre Atari ST' Then TrIdx := 47
+      Else If S = 'Minutage' Then TrIdx := 236
+      Else If S = 'StormView' Then TrIdx := 326
+      Else If S = 'ajouter un num'#$82'ro au nom' Then TrIdx := 378;
     273 :
-      If S = 'Calendrier' Then TrIdx := 76;
+      If S = 'Calendrier' Then TrIdx := 83;
     276 :
-      If S = 'Roulette' Then TrIdx := 292;
+      If S = 'Roulette' Then TrIdx := 299;
     278 :
-      If S = 'Statistiques de jeu' Then TrIdx := 316;
+      If S = 'Statistiques de jeu' Then TrIdx := 323;
     279 :
-      If S = 'S'#$82'parateur :' Then TrIdx := 299;
+      If S = 'S'#$82'parateur :' Then TrIdx := 306;
     280 :
-      If S = 'Fr'#$82'quence de balayage :' Then TrIdx := 157;
+      If S = 'Fr'#$82'quence de balayage :' Then TrIdx := 164;
     286 :
-      If S = 'Langue' Then TrIdx := 195
-      Else If S = 'ZeroSpace' Then TrIdx := 369;
+      If S = 'Langue' Then TrIdx := 202
+      Else If S = 'ZeroSpace' Then TrIdx := 376;
     287 :
-      If S = 'Lent' Then TrIdx := 202
-      Else If S = 'Quand un objet du m'#$88'me nom existe d'#$82'j'#$85' :' Then TrIdx := 283;
+      If S = 'Lent' Then TrIdx := 209
+      Else If S = 'Quand un objet du m'#$88'me nom existe d'#$82'j'#$85' :' Then TrIdx := 290;
     288 :
       If S = 'Backgammon' Then TrIdx := 41;
     290 :
-      If S = 'Serveur Bureau '#$85' distance' Then TrIdx := 303;
+      If S = 'Serveur Bureau '#$85' distance' Then TrIdx := 310;
     291 :
-      If S = 'Coller le ra~ccourci' Then TrIdx := 95;
+      If S = 'Coller le ra~ccourci' Then TrIdx := 102;
     292 :
-      If S = 'S'#$82'curit'#$82' d'#39'OS/2' Then TrIdx := 327;
+      If S = 'S'#$82'curit'#$82' d'#39'OS/2' Then TrIdx := 334;
     295 :
-      If S = 'Croque-Bonbons' Then TrIdx := 116
-      Else If S = 'Les bulles du marsien' Then TrIdx := 204;
+      If S = 'Croque-Bonbons' Then TrIdx := 123
+      Else If S = 'Les bulles du marsien' Then TrIdx := 211;
     296 :
-      If S = 'Broyeur' Then TrIdx := 65
-      Else If S = 'Math' Then TrIdx := 220;
+      If S = 'Broyeur' Then TrIdx := 72
+      Else If S = 'Math' Then TrIdx := 227;
     299 :
-      If S = 'Heure' Then TrIdx := 174
-      Else If S = 'blanc, bord noir' Then TrIdx := 375;
+      If S = 'Heure' Then TrIdx := 181
+      Else If S = 'blanc, bord noir' Then TrIdx := 382;
     300 :
-      If S = 'Blanc' Then TrIdx := 54;
+      If S = 'Blanc' Then TrIdx := 61;
     301 :
-      If S = 'gaucher' Then TrIdx := 388;
+      If S = 'gaucher' Then TrIdx := 395;
     302 :
-      If S = 'Multim'#$82'dia' Then TrIdx := 233;
+      If S = 'Multim'#$82'dia' Then TrIdx := 240;
     303 :
-      If S = 'Trop de fen'#$88'tres ouvertes. Fermez-en une.' Then TrIdx := 344
-      Else If S = 'clic du bouton 2' Then TrIdx := 379;
+      If S = 'Trop de fen'#$88'tres ouvertes. Fermez-en une.' Then TrIdx := 351
+      Else If S = 'clic du bouton 2' Then TrIdx := 386;
     304 :
-      If S = 'Couleur du fond du bureau :' Then TrIdx := 107
-      Else If S = 'Gestionnaire des t'#$83'ches' Then TrIdx := 161;
+      If S = 'Couleur du fond du bureau :' Then TrIdx := 114
+      Else If S = 'Gestionnaire des t'#$83'ches' Then TrIdx := 168;
     306 :
-      If S = 'Bouton 2 : menus, glisser' Then TrIdx := 62
-      Else If S = 'Mod'#$8A'les' Then TrIdx := 230
-      Else If S = '~Image bitmap' Then TrIdx := 408;
+      If S = 'Bouton 2 : menus, glisser' Then TrIdx := 69
+      Else If S = 'Mod'#$8A'les' Then TrIdx := 237
+      Else If S = '~Image bitmap' Then TrIdx := 415;
     307 :
       If S = 'Avant-midi (AM) :' Then TrIdx := 36;
     308 :
-      If S = 'jusqu'#39#$85' un clic' Then TrIdx := 390;
+      If S = 'jusqu'#39#$85' un clic' Then TrIdx := 397;
     309 :
-      If S = 'Craps' Then TrIdx := 113;
+      If S = 'Craps' Then TrIdx := 120;
     310 :
-      If S = 'bouton 1 seulement' Then TrIdx := 376;
+      If S = 'bouton 1 seulement' Then TrIdx := 383;
     314 :
-      If S = '~R'#$82'organiser' Then TrIdx := 421
-      Else If S = 'Le bureau change de langue aussit'#$93't.' Then TrIdx := 426;
+      If S = '~R'#$82'organiser' Then TrIdx := 428
+      Else If S = 'Le bureau change de langue aussit'#$93't.' Then TrIdx := 433;
     315 :
-      If S = 'Pascal/4 Developer' Then TrIdx := 266;
+      If S = 'Pascal/4 Developer' Then TrIdx := 273;
     316 :
-      If S = 'R'#$82'f'#$82'rence des commandes' Then TrIdx := 286
-      Else If S = 'Solitaire - Klondike' Then TrIdx := 311;
+      If S = 'R'#$82'f'#$82'rence des commandes' Then TrIdx := 293
+      Else If S = 'Solitaire - Klondike' Then TrIdx := 318;
     317 :
-      If S = 'Loisirs' Then TrIdx := 211;
+      If S = 'Loisirs' Then TrIdx := 218;
     318 :
-      If S = 'Jeux' Then TrIdx := 189;
+      If S = 'Jeux' Then TrIdx := 196;
     320 :
-      If S = 'Developer Kit' Then TrIdx := 127
-      Else If S = 'Invasion de l'#39'espace' Then TrIdx := 184
-      Else If S = 'Un dossier ne peut pas '#$88'tre d'#$82'pos'#$82' dans lui-m'#$88'me.' Then TrIdx := 347;
+      If S = 'Developer Kit' Then TrIdx := 134
+      Else If S = 'Invasion de l'#39'espace' Then TrIdx := 191
+      Else If S = 'Un dossier ne peut pas '#$88'tre d'#$82'pos'#$82' dans lui-m'#$88'me.' Then TrIdx := 354;
     321 :
-      If S = 'Page 1 sur 1' Then TrIdx := 425;
+      If S = 'Page 1 sur 1' Then TrIdx := 432;
     323 :
-      If S = 'Cyan' Then TrIdx := 117
-      Else If S = 'Mille-pattes' Then TrIdx := 228
-      Else If S = 'R'#$82'sum'#$82' automatique (Sumy)' Then TrIdx := 294;
+      If S = 'Cyan' Then TrIdx := 124
+      Else If S = 'Mille-pattes' Then TrIdx := 235
+      Else If S = 'R'#$82'sum'#$82' automatique (Sumy)' Then TrIdx := 301;
     324 :
-      If S = 'S'#$82'lectionner ~tout' Then TrIdx := 430;
+      If S = 'S'#$82'lectionner ~tout' Then TrIdx := 437;
     325 :
-      If S = 'Test de charge' Then TrIdx := 333;
+      If S = 'Test de charge' Then TrIdx := 340;
     326 :
-      If S = 'Visionneuse vid'#$82'o' Then TrIdx := 357;
+      If S = 'Visionneuse vid'#$82'o' Then TrIdx := 364;
     327 :
-      If S = 'Hex 2048' Then TrIdx := 175;
+      If S = 'Zero PowerSheller en fen'#$88'tre' Then TrIdx := 52
+      Else If S = 'Hex 2048' Then TrIdx := 182;
     329 :
-      If S = 'noir, bord blanc' Then TrIdx := 395;
+      If S = 'noir, bord blanc' Then TrIdx := 402;
     331 :
-      If S = 'M'#$82'trique' Then TrIdx := 227;
+      If S = 'M'#$82'trique' Then TrIdx := 234;
     333 :
-      If S = 'Lorenzo' Then TrIdx := 214;
+      If S = 'Lorenzo' Then TrIdx := 221;
     335 :
       If S = '(VirtualBox : Ctrl droit+Suppr)' Then TrIdx := 1
-      Else If S = 'Position du symbole :' Then TrIdx := 277;
+      Else If S = 'Position du symbole :' Then TrIdx := 284;
     337 :
-      If S = 'Vert' Then TrIdx := 353;
+      If S = 'Vert' Then TrIdx := 360;
     338 :
-      If S = 'Copie de disque' Then TrIdx := 105;
+      If S = 'Copie de disque' Then TrIdx := 112;
     341 :
-      If S = 'R'#$82'solution de l'#39#$82'cran :' Then TrIdx := 288;
+      If S = 'R'#$82'solution de l'#39#$82'cran :' Then TrIdx := 295;
     345 :
       If S = 'Anatomie 3D du syst'#$8A'me circulatoire' Then TrIdx := 19;
     346 :
-      If S = 'Messagerie Telegram' Then TrIdx := 225
-      Else If S = 'PascalFlow' Then TrIdx := 267;
+      If S = 'Messagerie Telegram' Then TrIdx := 232
+      Else If S = 'PascalFlow' Then TrIdx := 274;
     349 :
-      If S = 'Couleurs du bureau' Then TrIdx := 109;
+      If S = 'Couleurs du bureau' Then TrIdx := 116;
     352 :
-      If S = 'Bash plein '#$82'cran' Then TrIdx := 46;
+      If S = 'Bash plein '#$82'cran' Then TrIdx := 49;
     353 :
-      If S = 'C~oller' Then TrIdx := 429;
+      If S = 'C~oller' Then TrIdx := 436;
     354 :
       If S = 'Archive compress'#$82 Then TrIdx := 28;
     356 :
       If S = 'Australie' Then TrIdx := 35
-      Else If S = 'S'#$82'parateur des milliers :' Then TrIdx := 302;
+      Else If S = 'S'#$82'parateur des milliers :' Then TrIdx := 309;
     359 :
       If S = '12 heures' Then TrIdx := 2;
     361 :
-      If S = 'application qui ne r'#$82'pond pas.' Then TrIdx := 372;
+      If S = 'application qui ne r'#$82'pond pas.' Then TrIdx := 379;
     362 :
-      If S = 'Entr'#$82'e' Then TrIdx := 137
-      Else If S = 'Explorateur OS2-Zero' Then TrIdx := 144
-      Else If S = 'Pas de souris.' Then TrIdx := 264
-      Else If S = '~Fichier de commandes' Then TrIdx := 405
-      Else If S = '~Liste des fen'#$88'tres' Then TrIdx := 413;
+      If S = 'Entr'#$82'e' Then TrIdx := 144
+      Else If S = 'Explorateur OS2-Zero' Then TrIdx := 151
+      Else If S = 'Pas de souris.' Then TrIdx := 271
+      Else If S = '~Fichier de commandes' Then TrIdx := 412
+      Else If S = '~Liste des fen'#$88'tres' Then TrIdx := 420;
     364 :
-      If S = #$90'cran' Then TrIdx := 135;
+      If S = #$90'cran' Then TrIdx := 142;
     365 :
-      If S = 'Hockey - La ligne nationale de l'#39'Arctique' Then TrIdx := 178;
+      If S = 'Hockey - La ligne nationale de l'#39'Arctique' Then TrIdx := 185;
     367 :
       If S = '3 secondes' Then TrIdx := 4;
     368 :
-      If S = 'Viv'#$82'o' Then TrIdx := 360;
+      If S = 'Viv'#$82'o' Then TrIdx := 367;
     370 :
       If S = 'Une unit'#$82' ne peut '#$88'tre ni d'#$82'plac'#$82'e ni copi'#$82'e ; Ctrl+Maj cr'#$82
-        + 'e un raccourci.' Then TrIdx := 348;
+        + 'e un raccourci.' Then TrIdx := 355;
     371 :
       If S = 'Architecture' Then TrIdx := 27;
     375 :
-      If S = 'WorDium' Then TrIdx := 362;
+      If S = 'WorDium' Then TrIdx := 369;
     376 :
-      If S = 'Bubble Shooter' Then TrIdx := 67;
+      If S = 'Bubble Shooter' Then TrIdx := 74;
     377 :
-      If S = 'ouvrir une nouvelle fen'#$88'tre' Then TrIdx := 397;
+      If S = 'ouvrir une nouvelle fen'#$88'tre' Then TrIdx := 404;
     378 :
-      If S = 'Com'#$8A'te' Then TrIdx := 96;
+      If S = 'Com'#$8A'te' Then TrIdx := 103;
     379 :
-      If S = 'Par ~cat'#$82'gorie' Then TrIdx := 262;
+      If S = 'Par ~cat'#$82'gorie' Then TrIdx := 269;
     380 :
-      If S = 'G'#$82'n'#$82'rateur de Sodoku' Then TrIdx := 171
-      Else If S = 'd'#$82'taill'#$82'es...' Then TrIdx := 383;
+      If S = 'G'#$82'n'#$82'rateur de Sodoku' Then TrIdx := 178
+      Else If S = 'd'#$82'taill'#$82'es...' Then TrIdx := 390;
     381 :
       If S = 'Souris : clic pour choisir, double clic pour ouvrir, bouton 2 pour le menu. Clavier : fl'#$8A
         + 'ches, Entr'#$82'e, Maj+F10 (menu), Ctrl+'#$90'chap (fen'#$88'tres), F5, Suppr, Retour arri'#$8A
-        + 're, Alt+F4.' Then TrIdx := 314;
+        + 're, Alt+F4.' Then TrIdx := 321;
     383 :
-      If S = '~Statistiques d'#$82'taill'#$82'es...' Then TrIdx := 422;
+      If S = '~Statistiques d'#$82'taill'#$82'es...' Then TrIdx := 429;
     384 :
-      If S = 'Symbole mon'#$82'taire :' Then TrIdx := 324;
+      If S = 'Symbole mon'#$82'taire :' Then TrIdx := 331;
     385 :
-      If S = 'Supprimer' Then TrIdx := 323;
+      If S = 'Supprimer' Then TrIdx := 330;
     386 :
-      If S = 'Client Gopher' Then TrIdx := 88
-      Else If S = 'Soko-Ban' Then TrIdx := 309;
+      If S = 'Client Gopher' Then TrIdx := 95
+      Else If S = 'Soko-Ban' Then TrIdx := 316;
     388 :
-      If S = 'Br'#$82'sil' Then TrIdx := 63;
+      If S = 'Br'#$82'sil' Then TrIdx := 70;
     389 :
-      If S = '~Fermer' Then TrIdx := 404;
+      If S = '~Fermer' Then TrIdx := 411;
     390 :
       If S = 'Barbu' Then TrIdx := 43
-      Else If S = 'Liste des fen'#$88'tres :' Then TrIdx := 208;
+      Else If S = 'Liste des fen'#$88'tres :' Then TrIdx := 215;
     392 :
-      If S = 'Formatage' Then TrIdx := 154
-      Else If S = 'aucun' Then TrIdx := 373;
+      If S = 'Formatage' Then TrIdx := 161
+      Else If S = 'aucun' Then TrIdx := 380;
     393 :
-      If S = 'Soccer' Then TrIdx := 308;
+      If S = 'Soccer' Then TrIdx := 315;
     397 :
-      If S = 'Client FTP' Then TrIdx := 86;
+      If S = 'Client FTP' Then TrIdx := 93;
     398 :
-      If S = 'G'#$82'n'#$82'ral' Then TrIdx := 159;
+      If S = 'G'#$82'n'#$82'ral' Then TrIdx := 166;
     399 :
-      If S = 'L25' Then TrIdx := 193;
+      If S = 'L25' Then TrIdx := 200;
     400 :
-      If S = 'avertir et ne pas cr'#$82'er l'#39'objet' Then TrIdx := 374;
+      If S = 'avertir et ne pas cr'#$82'er l'#39'objet' Then TrIdx := 381;
     401 :
-      If S = 'Partitionnement des disques' Then TrIdx := 263;
+      If S = 'Partitionnement des disques' Then TrIdx := 270;
     403 :
       If S = 'Affectations' Then TrIdx := 7;
     404 :
-      If S = 'Capacit'#$82's de l'#39#$82'cran' Then TrIdx := 81
-      Else If S = 'DOS plein '#$82'cran' Then TrIdx := 120
-      Else If S = 'Format de l'#39'heure :' Then TrIdx := 153
-      Else If S = 'Serveur SSH' Then TrIdx := 304;
+      If S = 'Capacit'#$82's de l'#39#$82'cran' Then TrIdx := 88
+      Else If S = 'DOS plein '#$82'cran' Then TrIdx := 127
+      Else If S = 'Format de l'#39'heure :' Then TrIdx := 160
+      Else If S = 'Serveur SSH' Then TrIdx := 311;
     406 :
-      If S = 'Invite de commandes OS/2' Then TrIdx := 185;
+      If S = 'Invite de commandes OS/2' Then TrIdx := 192;
     408 :
-      If S = 'Japon' Then TrIdx := 187;
+      If S = 'Japon' Then TrIdx := 194;
     409 :
-      If S = 'Fen'#$88'tre OS/2' Then TrIdx := 147
-      Else If S = 'Gris fonc'#$82 Then TrIdx := 169
-      Else If S = '~Nouveau' Then TrIdx := 417;
+      If S = 'Fen'#$88'tre OS/2' Then TrIdx := 154
+      Else If S = 'Gris fonc'#$82 Then TrIdx := 176
+      Else If S = '~Nouveau' Then TrIdx := 424;
     412 :
-      If S = 'SolderRun-BPM' Then TrIdx := 310;
+      If S = 'SolderRun-BPM' Then TrIdx := 317;
     413 :
-      If S = 'North Commander' Then TrIdx := 238;
+      If S = 'North Commander' Then TrIdx := 245;
     415 :
-      If S = 'Document ~texte' Then TrIdx := 129;
+      If S = 'Document ~texte' Then TrIdx := 136;
     416 :
-      If S = 'Convertisseur de format vid'#$82'o' Then TrIdx := 104;
+      If S = 'Convertisseur de format vid'#$82'o' Then TrIdx := 111;
     417 :
-      If S = 'Renommer' Then TrIdx := 287;
+      If S = 'Renommer' Then TrIdx := 294;
     418 :
-      If S = '~Invite de commandes ici' Then TrIdx := 412;
+      If S = '~Invite de commandes ici' Then TrIdx := 419;
     419 :
       If S = 'Baccarat' Then TrIdx := 40;
+    424 :
+      If S = 'Atari ST plein '#$82'cran' Then TrIdx := 46;
     426 :
-      If S = 'Dessin de chimie' Then TrIdx := 126
-      Else If S = 'Excavateur' Then TrIdx := 142
-      Else If S = 'Nombres' Then TrIdx := 237;
+      If S = 'Dessin de chimie' Then TrIdx := 133
+      Else If S = 'Excavateur' Then TrIdx := 149
+      Else If S = 'Nombres' Then TrIdx := 244;
     428 :
-      If S = 'TileMan' Then TrIdx := 337;
+      If S = 'TileMan' Then TrIdx := 344;
     429 :
       If S = '5 secondes' Then TrIdx := 5
-      Else If S = 'Casse-t'#$88'te de fl'#$8A'ches' Then TrIdx := 83
-      Else If S = 'Magenta fonc'#$82 Then TrIdx := 216
-      Else If S = 'Maj + clic du bouton 1' Then TrIdx := 218;
+      Else If S = 'Casse-t'#$88'te de fl'#$8A'ches' Then TrIdx := 90
+      Else If S = 'Magenta fonc'#$82 Then TrIdx := 223
+      Else If S = 'Maj + clic du bouton 1' Then TrIdx := 225;
     431 :
-      If S = 'CEMGEMS' Then TrIdx := 71;
+      If S = 'CEMGEMS' Then TrIdx := 78;
     432 :
       If S = 'Pays : codes et formats du pays (ligne COUNTRY= de CONFIG.SYS). Heure, Date, Nombres : formats utilis'#$82
         + 's par les programmes de Presentation Manager (OS2.INI, PM_National). Annuler : valeurs '#$85
-        + ' l'#39'ouverture du carnet ; Par d'#$82'faut : valeurs du pays.' Then TrIdx := 270;
+        + ' l'#39'ouverture du carnet ; Par d'#$82'faut : valeurs du pays.' Then TrIdx := 277;
     434 :
-      If S = 'Bouton 1 : choisir, ouvrir' Then TrIdx := 61
-      Else If S = 'Simulateur de plan'#$8A'te' Then TrIdx := 307;
+      If S = 'Bouton 1 : choisir, ouvrir' Then TrIdx := 68
+      Else If S = 'Simulateur de plan'#$8A'te' Then TrIdx := 314;
     435 :
-      If S = 'Trop de sessions : fermez un programme.' Then TrIdx := 345;
+      If S = 'Trop de sessions : fermez un programme.' Then TrIdx := 352;
     437 :
-      If S = 'PresentPoint' Then TrIdx := 278;
+      If S = 'PresentPoint' Then TrIdx := 285;
     438 :
-      If S = 'Bataille de chars' Then TrIdx := 48;
+      If S = 'Bataille de chars' Then TrIdx := 55;
     440 :
-      If S = 'Client GitHub' Then TrIdx := 87
-      Else If S = 'SQL Developer' Then TrIdx := 295;
+      If S = 'Client GitHub' Then TrIdx := 94
+      Else If S = 'SQL Developer' Then TrIdx := 302;
     441 :
-      If S = 'Onirologie' Then TrIdx := 245;
+      If S = 'Onirologie' Then TrIdx := 252;
     442 :
-      If S = 'Bronze' Then TrIdx := 64
-      Else If S = '~Trier' Then TrIdx := 423;
+      If S = 'Bronze' Then TrIdx := 71
+      Else If S = '~Trier' Then TrIdx := 430;
     443 :
-      If S = 'Client Torrent' Then TrIdx := 92
-      Else If S = 'Lecteurs' Then TrIdx := 201;
+      If S = 'Client Torrent' Then TrIdx := 99
+      Else If S = 'Lecteurs' Then TrIdx := 208;
     444 :
       If S = 'Apr'#$8A's-midi (PM) :' Then TrIdx := 26;
     445 :
-      If S = 'Demander une confirmation avant :' Then TrIdx := 125
-      Else If S = 'Table des '#$82'l'#$82'ments' Then TrIdx := 329
-      Else If S = '~Dossier parent' Then TrIdx := 401;
+      If S = 'Demander une confirmation avant :' Then TrIdx := 132
+      Else If S = 'Table des '#$82'l'#$82'ments' Then TrIdx := 336
+      Else If S = '~Dossier parent' Then TrIdx := 408;
     446 :
-      If S = 'Par ordre ~alphabetique' Then TrIdx := 261
-      Else If S = 'Web Developer' Then TrIdx := 361;
+      If S = 'Par ordre ~alphabetique' Then TrIdx := 268
+      Else If S = 'Web Developer' Then TrIdx := 368;
     449 :
-      If S = 'Glisser-d'#$82'poser :' Then TrIdx := 162
-      Else If S = 'Manette de jeu' Then TrIdx := 219;
+      If S = 'Glisser-d'#$82'poser :' Then TrIdx := 169
+      Else If S = 'Manette de jeu' Then TrIdx := 226;
     450 :
-      If S = 'boutons invers'#$82's (gaucher)' Then TrIdx := 378;
+      If S = 'boutons invers'#$82's (gaucher)' Then TrIdx := 385;
     454 :
       If S = 'Allemagne' Then TrIdx := 15;
     459 :
-      If S = 'Logo' Then TrIdx := 209;
+      If S = 'Logo' Then TrIdx := 216;
     461 :
       If S = 'Aide - Souris' Then TrIdx := 11;
     462 :
-      If S = 'Date' Then TrIdx := 123;
+      If S = 'Date' Then TrIdx := 130;
     463 :
-      If S = 'Bataille navale' Then TrIdx := 49
-      Else If S = 'Histoire' Then TrIdx := 176;
+      If S = 'Bataille navale' Then TrIdx := 56
+      Else If S = 'Histoire' Then TrIdx := 183;
     464 :
-      If S = 'Excelsior' Then TrIdx := 143;
+      If S = 'Excelsior' Then TrIdx := 150;
     465 :
-      If S = 'G'#$82'n'#$82'rateur de labyrinthe' Then TrIdx := 172;
+      If S = 'G'#$82'n'#$82'rateur de labyrinthe' Then TrIdx := 179;
     467 :
-      If S = 'Blox' Then TrIdx := 58;
+      If S = 'Blox' Then TrIdx := 65;
     468 :
       If S = 'Arr'#$88'ter...' Then TrIdx := 31;
     469 :
-      If S = 'Le Plombier' Then TrIdx := 198;
+      If S = 'Le Plombier' Then TrIdx := 205;
     470 :
-      If S = 'Belgique' Then TrIdx := 50
-      Else If S = 'Gris clair' Then TrIdx := 168;
+      If S = 'Belgique' Then TrIdx := 57
+      Else If S = 'Gris clair' Then TrIdx := 175;
     471 :
-      If S = 'Nouveau' Then TrIdx := 241;
+      If S = 'Nouveau' Then TrIdx := 248;
     473 :
-      If S = 'Lecteur A' Then TrIdx := 199
-      Else If S = 'Poker' Then TrIdx := 275;
+      If S = 'Lecteur A' Then TrIdx := 206
+      Else If S = 'Poker' Then TrIdx := 282;
     474 :
-      If S = 'OS2-Zero Debugger' Then TrIdx := 244
-      Else If S = 'ScanDisk' Then TrIdx := 297;
+      If S = 'OS2-Zero Debugger' Then TrIdx := 251
+      Else If S = 'ScanDisk' Then TrIdx := 304;
     476 :
-      If S = 'Cet ordinateur est en cours d'#39'utilisation' Then TrIdx := 84;
+      If S = 'Cet ordinateur est en cours d'#39'utilisation' Then TrIdx := 91;
     477 :
-      If S = 'Propri'#$82't'#$82's' Then TrIdx := 280
-      Else If S = 'fr'#$82'quence verticale en Hz' Then TrIdx := 387;
+      If S = 'Propri'#$82't'#$82's' Then TrIdx := 287
+      Else If S = 'fr'#$82'quence verticale en Hz' Then TrIdx := 394;
     478 :
-      If S = 'Le Gestionnaire des t'#$83'ches (TASKMGR.EXE) est introuvable.' Then TrIdx := 197
-      Else If S = 'Outil de migration' Then TrIdx := 251;
+      If S = 'Le Gestionnaire des t'#$83'ches (TASKMGR.EXE) est introuvable.' Then TrIdx := 204
+      Else If S = 'Outil de migration' Then TrIdx := 258;
     479 :
-      If S = 'La langue est gard'#$82'e dans CONFIG.SYS' Then TrIdx := 194;
+      If S = 'La langue est gard'#$82'e dans CONFIG.SYS' Then TrIdx := 201;
     481 :
-      If S = 'Danemark' Then TrIdx := 122;
+      If S = 'Danemark' Then TrIdx := 129;
     483 :
-      If S = 'Coureur de filons' Then TrIdx := 110;
+      If S = 'Coureur de filons' Then TrIdx := 117;
     484 :
-      If S = 'R'#$82'ussi' Then TrIdx := 289;
+      If S = 'R'#$82'ussi' Then TrIdx := 296;
     485 :
-      If S = 'Statistiques' Then TrIdx := 315;
+      If S = 'Statistiques' Then TrIdx := 322;
     486 :
-      If S = 'Workplace Shell' Then TrIdx := 363
-      Else If S = 'Yahtzee' Then TrIdx := 365;
+      If S = 'Workplace Shell' Then TrIdx := 370
+      Else If S = 'Yahtzee' Then TrIdx := 372;
     487 :
-      If S = 'Vitesse de d'#$82'placement' Then TrIdx := 359;
+      If S = 'Vitesse de d'#$82'placement' Then TrIdx := 366;
     489 :
-      If S = '~Ouvrir' Then TrIdx := 418;
+      If S = '~Ouvrir' Then TrIdx := 425;
     491 :
-      If S = 'Dominos' Then TrIdx := 130;
+      If S = 'Dominos' Then TrIdx := 137;
     492 :
-      If S = 'Fichier de commandes' Then TrIdx := 149;
+      If S = 'Fichier de commandes' Then TrIdx := 156;
     493 :
-      If S = 'Boston' Then TrIdx := 60
-      Else If S = 'Othello' Then TrIdx := 250;
+      If S = 'Boston' Then TrIdx := 67
+      Else If S = 'Othello' Then TrIdx := 257;
     494 :
-      If S = 'Casse-Brique' Then TrIdx := 82
-      Else If S = 'DEMARRE.WAV' Then TrIdx := 119
-      Else If S = 'double clic du bouton 1 sur le bureau' Then TrIdx := 381;
+      If S = 'Casse-Brique' Then TrIdx := 89
+      Else If S = 'DEMARRE.WAV' Then TrIdx := 126
+      Else If S = 'double clic du bouton 1 sur le bureau' Then TrIdx := 388;
     496 :
-      If S = 'Capacit'#$82's' Then TrIdx := 80
-      Else If S = 'PMREXX' Then TrIdx := 258;
+      If S = 'Capacit'#$82's' Then TrIdx := 87
+      Else If S = 'PMREXX' Then TrIdx := 265;
     498 :
-      If S = 'Bloc-notes' Then TrIdx := 57;
+      If S = 'Bloc-notes' Then TrIdx := 64;
     500 :
-      If S = 'Tic-Tac-Toe' Then TrIdx := 335;
+      If S = 'Tic-Tac-Toe' Then TrIdx := 342;
     501 :
-      If S = 'Re~nommer...' Then TrIdx := 433;
+      If S = 'Re~nommer...' Then TrIdx := 440;
     502 :
-      If S = 'Configuration du syst'#$8A'me' Then TrIdx := 101;
+      If S = 'Configuration du syst'#$8A'me' Then TrIdx := 108;
     506 :
-      If S = 'Rouge fonc'#$82 Then TrIdx := 291
-      Else If S = 'Traducteur de langue' Then TrIdx := 342;
+      If S = 'Rouge fonc'#$82 Then TrIdx := 298
+      Else If S = 'Traducteur de langue' Then TrIdx := 349;
   End;
 End;
 
@@ -2421,6 +2446,57 @@ Begin
       End;
     45 :
       Case Lg Of
+        1 : R := 'DOS from A:';
+        2 : R := 'DOS von A:';
+        3 : R := 'DOS desde A:';
+        4 : R := 'DOS da A:';
+        5 : R := 'DOS nga A:';
+        6 : R := 'DOS a partir de A:';
+        7 : R := 'DOS fr'#$86'n A:';
+        8 : R := 'DOS fra A:';
+        9 : R := 'A: '#$82#$A9#$82#$E7' DOS';
+        10 : R := #$B4#$D3' A: '#$C6#$F4#$B6#$AF' DOS';
+        11 : R := 'A:'#$BF#$A1#$BC#$AD' DOS';
+        12 : R := 'DOS '#$E1' '#$A4#$A8#$E1#$AA#$A0' A:';
+        13 : R := ':A '#$F2#$E5' DOS';
+        14 : R := 'DOS de pe A:';
+      End;
+    46 :
+      Case Lg Of
+        1 : R := 'Atari ST Full Screen';
+        2 : R := 'Atari ST-Vollbild';
+        3 : R := 'Atari ST pantalla completa';
+        4 : R := 'Atari ST a schermo intero';
+        5 : R := 'Atari ST n'#$89' ekran t'#$89' plot'#$89;
+        6 : R := 'Atari ST em ecr'#$C6' inteiro';
+        7 : R := 'Atari ST i helsk'#$84'rm';
+        8 : R := 'Atari ST i fuld sk'#$91'rm';
+        9 : R := 'Atari ST '#$91'S'#$89#$E6#$96#$CA;
+        10 : R := 'Atari ST '#$C8#$AB#$C6#$C1;
+        11 : R := 'Atari ST '#$C0#$FC#$C3#$BC' '#$C8#$AD#$B8#$E9;
+        12 : R := 'Atari ST '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$ED#$AA#$E0#$A0#$AD;
+        13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$C1#$FB#$E5' Atari ST';
+        14 : R := 'Atari ST pe tot ecranul';
+      End;
+    47 :
+      Case Lg Of
+        1 : R := 'Atari ST Window';
+        2 : R := 'Atari ST-Fenster';
+        3 : R := 'Ventana Atari ST';
+        4 : R := 'Finestra Atari ST';
+        5 : R := 'Dritare Atari ST';
+        6 : R := 'Janela Atari ST';
+        7 : R := 'Atari ST-f'#$94'nster';
+        8 : R := 'Atari ST-vindue';
+        9 : R := 'Atari ST '#$83'E'#$83'B'#$83#$93#$83'h'#$83'E';
+        10 : R := 'Atari ST '#$B4#$B0#$BF#$DA;
+        11 : R := 'Atari ST '#$C3#$A2;
+        12 : R := #$8E#$AA#$AD#$AE' Atari ST';
+        13 : R := 'Atari ST '#$C9#$D0#$E1#$A8#$E6;
+        14 : R := 'Fereastr'#$C7' Atari ST';
+      End;
+    48 :
+      Case Lg Of
         1 : R := 'Bash Window';
         2 : R := 'Bash im Fenster';
         3 : R := 'Bash en ventana';
@@ -2436,7 +2512,7 @@ Begin
         13 : R := #$C9#$D0#$E1#$A8#$E6' '#$F6#$E1' Bash';
         14 : R := 'Fereastr'#$C7' Bash';
       End;
-    46 :
+    49 :
       Case Lg Of
         1 : R := 'Bash Full Screen';
         2 : R := 'Bash-Vollbild';
@@ -2453,7 +2529,75 @@ Begin
         13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$C1#$FB#$E5' Bash';
         14 : R := 'Bash pe tot ecranul';
       End;
-    47 :
+    50 :
+      Case Lg Of
+        1 : R := 'WIN-OS/2 Window';
+        2 : R := 'WIN-OS/2 im Fenster';
+        3 : R := 'WIN-OS/2 en ventana';
+        4 : R := 'WIN-OS/2 in finestra';
+        5 : R := 'WIN-OS/2 n'#$89' dritare';
+        6 : R := 'WIN-OS/2 em janela';
+        7 : R := 'WIN-OS/2 i f'#$94'nster';
+        8 : R := 'WIN-OS/2 i vindue';
+        9 : R := 'WIN-OS/2 ('#$83'E'#$83'B'#$83#$93#$83'h'#$83'E)';
+        10 : R := 'WIN-OS/2 '#$B4#$B0#$BF#$DA;
+        11 : R := 'WIN-OS/2 '#$C3#$A2;
+        12 : R := 'WIN-OS/2 '#$A2' '#$AE#$AA#$AD#$A5;
+        13 : R := #$C9#$D0#$E1#$A8#$E6' '#$F6#$E1' WIN-OS/2';
+        14 : R := 'Fereastr'#$C7' WIN-OS/2';
+      End;
+    51 :
+      Case Lg Of
+        1 : R := 'WIN-OS/2 Full Screen';
+        2 : R := 'WIN-OS/2-Vollbild';
+        3 : R := 'WIN-OS/2 pantalla completa';
+        4 : R := 'WIN-OS/2 a schermo intero';
+        5 : R := 'WIN-OS/2 n'#$89' ekran t'#$89' plot'#$89;
+        6 : R := 'WIN-OS/2 em ecr'#$C6' inteiro';
+        7 : R := 'WIN-OS/2 i helsk'#$84'rm';
+        8 : R := 'WIN-OS/2 i fuld sk'#$91'rm';
+        9 : R := 'WIN-OS/2 ('#$91'S'#$89#$E6#$96#$CA')';
+        10 : R := 'WIN-OS/2 '#$C8#$AB#$C6#$C1;
+        11 : R := 'WIN-OS/2 '#$C0#$FC#$C3#$BC' '#$C8#$AD#$B8#$E9;
+        12 : R := 'WIN-OS/2 '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$ED#$AA#$E0#$A0#$AD;
+        13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$C1#$FB#$E5' WIN-OS/2';
+        14 : R := 'WIN-OS/2 pe tot ecranul';
+      End;
+    52 :
+      Case Lg Of
+        1 : R := 'Zero PowerSheller Window';
+        2 : R := 'Zero PowerSheller im Fenster';
+        3 : R := 'Zero PowerSheller en ventana';
+        4 : R := 'Zero PowerSheller in finestra';
+        5 : R := 'Zero PowerSheller n'#$89' dritare';
+        6 : R := 'Zero PowerSheller em janela';
+        7 : R := 'Zero PowerSheller i f'#$94'nster';
+        8 : R := 'Zero PowerSheller i vindue';
+        9 : R := 'Zero PowerSheller ('#$83'E'#$83'B'#$83#$93#$83'h'#$83'E)';
+        10 : R := 'Zero PowerSheller '#$B4#$B0#$BF#$DA;
+        11 : R := 'Zero PowerSheller '#$C3#$A2;
+        12 : R := 'Zero PowerSheller '#$A2' '#$AE#$AA#$AD#$A5;
+        13 : R := #$C9#$D0#$E1#$A8#$E6' '#$F6#$E1' Zero PowerSheller';
+        14 : R := 'Fereastr'#$C7' Zero PowerSheller';
+      End;
+    53 :
+      Case Lg Of
+        1 : R := 'Zero PowerSheller Full Screen';
+        2 : R := 'Zero PowerSheller-Vollbild';
+        3 : R := 'Zero PowerSheller pantalla completa';
+        4 : R := 'Zero PowerSheller a schermo intero';
+        5 : R := 'Zero PowerSheller n'#$89' ekran t'#$89' plot'#$89;
+        6 : R := 'Zero PowerSheller em ecr'#$C6' inteiro';
+        7 : R := 'Zero PowerSheller i helsk'#$84'rm';
+        8 : R := 'Zero PowerSheller i fuld sk'#$91'rm';
+        9 : R := 'Zero PowerSheller ('#$91'S'#$89#$E6#$96#$CA')';
+        10 : R := 'Zero PowerSheller '#$C8#$AB#$C6#$C1;
+        11 : R := 'Zero PowerSheller '#$C0#$FC#$C3#$BC' '#$C8#$AD#$B8#$E9;
+        12 : R := 'Zero PowerSheller '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$ED#$AA#$E0#$A0#$AD;
+        13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$C1#$FB#$E5' Zero PowerSheller';
+        14 : R := 'Zero PowerSheller pe tot ecranul';
+      End;
+    54 :
       Case Lg Of
         1 : R := 'War';
         2 : R := 'Krieg';
@@ -2470,7 +2614,7 @@ Begin
         13 : R := #$A9#$D1#$CD#$E4#$C7;
         14 : R := 'R'#$C7'zboi';
       End;
-    48 :
+    55 :
       Case Lg Of
         1 : R := 'Tank Battle';
         2 : R := 'Panzerschlacht';
@@ -2487,7 +2631,7 @@ Begin
         13 : R := #$AA#$A8#$C8#$A8#$C8#$CF#$E4#$C7' '#$C9#$E3#$D1#$EC#$E5;
         14 : R := 'Lupt'#$C7' de tancuri';
       End;
-    49 :
+    56 :
       Case Lg Of
         1 : R := 'Battleship';
         2 : R := 'Schiffe versenken';
@@ -2504,7 +2648,7 @@ Begin
         13 : R := #$C9#$EA#$D1#$CD#$C8' '#$C9#$E3#$D1#$EC#$E5;
         14 : R := 'Vapora'#$AD'e';
       End;
-    50 :
+    57 :
       Case Lg Of
         1 : R := 'Belgium';
         2 : R := 'Belgien';
@@ -2521,7 +2665,7 @@ Begin
         13 : R := #$A8#$E3#$EA#$CC#$E4#$C8;
         14 : R := 'Belgia';
       End;
-    51 :
+    58 :
       Case Lg Of
         1 : R := 'Billiards';
         2 : R := 'Billard';
@@ -2538,7 +2682,7 @@ Begin
         13 : R := #$E8#$CF#$D1#$A8#$EA#$E4#$C8#$E4#$C7;
         14 : R := 'Biliard';
       End;
-    52 :
+    59 :
       Case Lg Of
         1 : R := 'Bingo';
         2 : R := 'Bingo';
@@ -2555,7 +2699,7 @@ Begin
         13 : R := #$E8#$F7#$E6#$EA#$C8;
         14 : R := 'Bingo';
       End;
-    53 :
+    60 :
       Case Lg Of
         1 : R := 'BlackJack';
         2 : R := 'BlackJack';
@@ -2572,7 +2716,7 @@ Begin
         13 : R := #$FC#$A8#$CC' '#$FC#$9E#$C8;
         14 : R := 'BlackJack';
       End;
-    54 :
+    61 :
       Case Lg Of
         1 : R := 'White';
         2 : R := 'Wei'#$E1;
@@ -2589,7 +2733,7 @@ Begin
         13 : R := #$EB#$EA#$C8#$C3;
         14 : R := 'Alb';
       End;
-    55 :
+    62 :
       Case Lg Of
         1 : R := 'Blue';
         2 : R := 'Blau';
@@ -2606,7 +2750,7 @@ Begin
         13 : R := #$F8#$D1#$D2#$C3;
         14 : R := 'Albastru';
       End;
-    56 :
+    63 :
       Case Lg Of
         1 : R := 'Dark Blue';
         2 : R := 'Dunkelblau';
@@ -2623,7 +2767,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$F8#$D1#$D2#$C3;
         14 : R := 'Bleumarin';
       End;
-    57 :
+    64 :
       Case Lg Of
         1 : R := 'Notepad';
         2 : R := 'Editor';
@@ -2640,7 +2784,7 @@ Begin
         13 : R := #$C9#$D1#$E3#$E1#$E5#$E4#$C7;
         14 : R := 'Notepad';
       End;
-    58 :
+    65 :
       Case Lg Of
         1 : R := 'Blox';
         2 : R := 'Blox';
@@ -2657,7 +2801,7 @@ Begin
         13 : R := 'Blox';
         14 : R := 'Blox';
       End;
-    59 :
+    66 :
       Case Lg Of
         1 : R := 'Hangman';
         2 : R := 'Galgenm'#$84'nnchen';
@@ -2674,7 +2818,7 @@ Begin
         13 : R := #$F8#$E8#$E6#$D4#$E5#$E4#$C7' '#$FB#$CC#$D1#$E4#$C7;
         14 : R := 'Sp'#$83'nzur'#$C7'toarea';
       End;
-    60 :
+    67 :
       Case Lg Of
         1 : R := 'Boston';
         2 : R := 'Boston';
@@ -2691,7 +2835,7 @@ Begin
         13 : R := #$F2#$D7#$D3#$E8#$C8;
         14 : R := 'Boston';
       End;
-    61 :
+    68 :
       Case Lg Of
         1 : R := 'Button 1: select, open';
         2 : R := 'Taste 1: ausw'#$84'hlen, '#$94'ffnen';
@@ -2709,7 +2853,7 @@ Begin
         13 : R := #$AE#$CA#$E1' '#$AC#$CF#$EA#$CF#$CD#$CA' :1 '#$D1#$D2#$E4#$C7;
         14 : R := 'Buton 1: selectare, deschidere';
       End;
-    62 :
+    69 :
       Case Lg Of
         1 : R := 'Button 2: menus, drag';
         2 : R := 'Taste 2: Men'#$81's, ziehen';
@@ -2729,7 +2873,7 @@ Begin
         + #$C7;
         14 : R := 'Buton 2: meniuri, tragere';
       End;
-    63 :
+    70 :
       Case Lg Of
         1 : R := 'Brazil';
         2 : R := 'Brasilien';
@@ -2746,7 +2890,7 @@ Begin
         13 : R := #$FB#$EA#$D2#$C7#$D1#$C8#$E4#$C7;
         14 : R := 'Brazilia';
       End;
-    64 :
+    71 :
       Case Lg Of
         1 : R := 'Bronze';
         2 : R := 'Bronze';
@@ -2763,7 +2907,7 @@ Begin
         13 : R := #$D2#$E6#$E8#$D1#$C8;
         14 : R := 'Bronz';
       End;
-    65 :
+    72 :
       Case Lg Of
         1 : R := 'Shredder';
         2 : R := 'Rei'#$E1'wolf';
@@ -2780,7 +2924,7 @@ Begin
         13 : R := #$F8#$EA#$D2#$E5#$CA#$E4#$C7' '#$C9#$E4#$C2;
         14 : R := 'Distrug'#$C7'tor';
       End;
-    66 :
+    73 :
       Case Lg Of
         1 : R := 'Brown';
         2 : R := 'Braun';
@@ -2797,7 +2941,7 @@ Begin
         13 : R := #$F6#$E6#$C8;
         14 : R := 'Maro';
       End;
-    67 :
+    74 :
       Case Lg Of
         1 : R := 'Bubble Shooter';
         2 : R := 'Bubble Shooter';
@@ -2814,7 +2958,7 @@ Begin
         13 : R := 'Bubble Shooter';
         14 : R := 'Bubble Shooter';
       End;
-    68 :
+    75 :
       Case Lg Of
         1 : R := 'Desktop';
         2 : R := 'Arbeitsoberfl'#$84'che';
@@ -2831,7 +2975,7 @@ Begin
         13 : R := #$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3;
         14 : R := 'Desktop';
       End;
-    69 :
+    76 :
       Case Lg Of
         1 : R := 'C:>';
         2 : R := 'C:>';
@@ -2848,7 +2992,7 @@ Begin
         13 : R := '<:C';
         14 : R := 'C:>';
       End;
-    70 :
+    77 :
       Case Lg Of
         1 : R := 'C>';
         2 : R := 'C>';
@@ -2865,7 +3009,7 @@ Begin
         13 : R := '<C';
         14 : R := 'C>';
       End;
-    71 :
+    78 :
       Case Lg Of
         1 : R := 'CEMGEMS';
         2 : R := 'CEMGEMS';
@@ -2882,7 +3026,7 @@ Begin
         13 : R := 'CEMGEMS';
         14 : R := 'CEMGEMS';
       End;
-    72 :
+    79 :
       Case Lg Of
         1 : R := 'CHAIRGUN';
         2 : R := 'CHAIRGUN';
@@ -2899,7 +3043,7 @@ Begin
         13 : R := 'CHAIRGUN';
         14 : R := 'CHAIRGUN';
       End;
-    73 :
+    80 :
       Case Lg Of
         1 : R := 'CLOCHE.WAV';
         2 : R := 'CLOCHE.WAV';
@@ -2916,7 +3060,7 @@ Begin
         13 : R := 'CLOCHE.WAV';
         14 : R := 'CLOCHE.WAV';
       End;
-    74 :
+    81 :
       Case Lg Of
         1 : R := 'COMSOL';
         2 : R := 'COMSOL';
@@ -2933,7 +3077,7 @@ Begin
         13 : R := 'COMSOL';
         14 : R := 'COMSOL';
       End;
-    75 :
+    82 :
       Case Lg Of
         1 : R := 'Calculator';
         2 : R := 'Rechner';
@@ -2950,7 +3094,7 @@ Begin
         13 : R := #$C9#$C8#$D3#$A8#$CD#$E4#$C7' '#$C9#$E4#$F9#$C7;
         14 : R := 'Calculator';
       End;
-    76 :
+    83 :
       Case Lg Of
         1 : R := 'Calendar';
         2 : R := 'Kalender';
@@ -2967,7 +3111,7 @@ Begin
         13 : R := #$EF#$EA#$E8#$E2#$CA#$E4#$C7;
         14 : R := 'Calendar';
       End;
-    77 :
+    84 :
       Case Lg Of
         1 : R := 'Camera';
         2 : R := 'Kamera';
@@ -2984,7 +3128,7 @@ Begin
         13 : R := #$C7#$D1#$EA#$E5#$A8#$E3#$E4#$C7;
         14 : R := 'Camer'#$C7;
       End;
-    78 :
+    85 :
       Case Lg Of
         1 : R := 'Canada';
         2 : R := 'Kanada';
@@ -3001,7 +3145,7 @@ Begin
         13 : R := #$C7#$CF#$E6#$E3;
         14 : R := 'Canada';
       End;
-    79 :
+    86 :
       Case Lg Of
         1 : R := 'Cannonball';
         2 : R := 'Cannonball';
@@ -3018,7 +3162,7 @@ Begin
         13 : R := #$C5#$E1#$CF#$E5#$E4#$C7' '#$C9#$E1#$EA#$D0#$E2;
         14 : R := 'Cannonball';
       End;
-    80 :
+    87 :
       Case Lg Of
         1 : R := 'Capabilities';
         2 : R := 'F'#$84'higkeiten';
@@ -3035,7 +3179,7 @@ Begin
         13 : R := #$AA#$A8#$EA#$E6#$A8#$E3#$E5#$9D#$C7;
         14 : R := 'Func'#$EE'ii';
       End;
-    81 :
+    88 :
       Case Lg Of
         1 : R := 'Display Capabilities';
         2 : R := 'Bildschirmf'#$84'higkeiten';
@@ -3052,7 +3196,7 @@ Begin
         13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$AA#$A8#$EA#$E6#$A8#$E3#$E5#$C7;
         14 : R := 'Capabilit'#$C7#$EE'ile ecranului';
       End;
-    82 :
+    89 :
       Case Lg Of
         1 : R := 'Brick Breaker';
         2 : R := 'Mauerbrecher';
@@ -3069,7 +3213,7 @@ Begin
         13 : R := #$A9#$E8#$D7#$E4#$C7' '#$EF#$EA#$D7#$CD#$CA;
         14 : R := 'Sparge c'#$C7'r'#$C7'mizi';
       End;
-    83 :
+    90 :
       Case Lg Of
         1 : R := 'Arrow Puzzle';
         2 : R := 'Pfeil-Puzzle';
@@ -3087,7 +3231,7 @@ Begin
         13 : R := #$EF#$F4#$D3#$99#$C7' '#$D2#$F7#$E4;
         14 : R := 'Puzzle cu s'#$C7'ge'#$EE'i';
       End;
-    84 :
+    91 :
       Case Lg Of
         1 : R := 'This computer is in use';
         2 : R := 'Dieser Computer wird verwendet';
@@ -3109,7 +3253,7 @@ Begin
         + #$C7' '#$C7#$D0#$E7;
         14 : R := 'Acest computer este '#$8C'n uz';
       End;
-    85 :
+    92 :
       Case Lg Of
         1 : R := 'Change';
         2 : R := #$8E'ndern';
@@ -3126,7 +3270,7 @@ Begin
         13 : R := #$D1#$EA#$EA#$F7#$CA;
         14 : R := 'Schimb'#$C7;
       End;
-    86 :
+    93 :
       Case Lg Of
         1 : R := 'FTP Client';
         2 : R := 'FTP-Client';
@@ -3143,7 +3287,7 @@ Begin
         13 : R := 'FTP '#$FB#$EA#$E5#$D9;
         14 : R := 'Client FTP';
       End;
-    87 :
+    94 :
       Case Lg Of
         1 : R := 'GitHub Client';
         2 : R := 'GitHub-Client';
@@ -3160,7 +3304,7 @@ Begin
         13 : R := 'GitHub '#$FB#$EA#$E5#$D9;
         14 : R := 'Client GitHub';
       End;
-    88 :
+    95 :
       Case Lg Of
         1 : R := 'Gopher Client';
         2 : R := 'Gopher-Client';
@@ -3177,7 +3321,7 @@ Begin
         13 : R := 'Gopher '#$FB#$EA#$E5#$D9;
         14 : R := 'Client Gopher';
       End;
-    89 :
+    96 :
       Case Lg Of
         1 : R := 'IRC Client';
         2 : R := 'IRC-Client';
@@ -3194,7 +3338,7 @@ Begin
         13 : R := 'IRC '#$FB#$EA#$E5#$D9;
         14 : R := 'Client IRC';
       End;
-    90 :
+    97 :
       Case Lg Of
         1 : R := 'SSH Client';
         2 : R := 'SSH-Client';
@@ -3211,7 +3355,7 @@ Begin
         13 : R := 'SSH '#$FB#$EA#$E5#$D9;
         14 : R := 'Client SSH';
       End;
-    91 :
+    98 :
       Case Lg Of
         1 : R := 'SVN Client';
         2 : R := 'SVN-Client';
@@ -3228,7 +3372,7 @@ Begin
         13 : R := 'SVN '#$FB#$EA#$E5#$D9;
         14 : R := 'Client SVN';
       End;
-    92 :
+    99 :
       Case Lg Of
         1 : R := 'Torrent Client';
         2 : R := 'Torrent-Client';
@@ -3245,7 +3389,7 @@ Begin
         13 : R := 'Torrent '#$FB#$EA#$E5#$D9;
         14 : R := 'Client Torrent';
       End;
-    93 :
+    100 :
       Case Lg Of
         1 : R := 'Usenet Client';
         2 : R := 'Usenet-Client';
@@ -3262,7 +3406,7 @@ Begin
         13 : R := 'Usenet '#$FB#$EA#$E5#$D9;
         14 : R := 'Client Usenet';
       End;
-    94 :
+    101 :
       Case Lg Of
         1 : R := 'Paste';
         2 : R := 'Einf'#$81'gen';
@@ -3279,7 +3423,7 @@ Begin
         13 : R := #$F8#$D5#$E4;
         14 : R := 'Lipe'#$AD'te';
       End;
-    95 :
+    102 :
       Case Lg Of
         1 : R := 'Paste s~hortcut';
         2 : R := 'Verkn'#$81'pfung ~einf'#$81'gen';
@@ -3297,7 +3441,7 @@ Begin
         13 : R := '(~T)'#$D1#$A8#$D5#$CA#$CE#$9D#$C7' '#$F8#$D5#$E4;
         14 : R := 'Lipe'#$AD'te ~scurt'#$C7'tura';
       End;
-    96 :
+    103 :
       Case Lg Of
         1 : R := 'Comet';
         2 : R := 'Komet';
@@ -3314,7 +3458,7 @@ Begin
         13 : R := #$A9#$E6#$D0#$E5#$E4#$C7;
         14 : R := 'Comet'#$C7;
       End;
-    97 :
+    104 :
       Case Lg Of
         1 : R := 'Missile Defense';
         2 : R := 'Raketenabwehr';
@@ -3331,7 +3475,7 @@ Begin
         13 : R := #$AF#$EA#$D1#$C7#$E8#$D5#$E4#$C7' '#$C9#$CF#$A8#$EA#$E2;
         14 : R := 'Ap'#$C7'rare antirachet'#$C7;
       End;
-    98 :
+    105 :
       Case Lg Of
         1 : R := 'Decibel Meter';
         2 : R := 'Dezibelmesser';
@@ -3348,7 +3492,7 @@ Begin
         13 : R := #$FB#$C8#$EA#$D3#$EA#$CF#$E4#$C7' '#$BC#$A8#$EA#$E2#$E5;
         14 : R := 'Decibelmetru';
       End;
-    99 :
+    106 :
       Case Lg Of
         1 : R := 'Setup';
         2 : R := 'Konfiguration';
@@ -3365,7 +3509,7 @@ Begin
         13 : R := #$F2#$EA#$E8#$E3#$CA#$E4#$C7;
         14 : R := 'Configurare';
       End;
-    100 :
+    107 :
       Case Lg Of
         1 : R := 'Button setup:';
         2 : R := 'Tastenbelegung:';
@@ -3382,7 +3526,7 @@ Begin
         13 : R := ':'#$D1#$C7#$D1#$D2#$99#$C7' '#$F2#$EA#$E8#$E3#$CA;
         14 : R := 'Setare butoane:';
       End;
-    101 :
+    108 :
       Case Lg Of
         1 : R := 'System Setup';
         2 : R := 'Systemkonfiguration';
@@ -3399,7 +3543,7 @@ Begin
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7' '#$F2#$EA#$E8#$E3#$CA;
         14 : R := 'Configurare sistem';
       End;
-    102 :
+    109 :
       Case Lg Of
         1 : R := 'Confirmations';
         2 : R := 'Best'#$84'tigungen';
@@ -3416,7 +3560,7 @@ Begin
         13 : R := #$AA#$C7#$CF#$EA#$E3#$A5#$CA#$E4#$C7;
         14 : R := 'Confirm'#$C7'ri';
       End;
-    103 :
+    110 :
       Case Lg Of
         1 : R := 'Remote Desktop Connection';
         2 : R := 'Remotedesktopverbindung';
@@ -3436,7 +3580,7 @@ Begin
         + #$A8#$D5#$CA#$C7;
         14 : R := 'Conexiune desktop la distan'#$EE#$C7;
       End;
-    104 :
+    111 :
       Case Lg Of
         1 : R := 'Video Format Converter';
         2 : R := 'Videoformat-Konverter';
@@ -3455,7 +3599,7 @@ Begin
         + #$E5;
         14 : R := 'Convertor format video';
       End;
-    105 :
+    112 :
       Case Lg Of
         1 : R := 'Disk Copy';
         2 : R := 'Datentr'#$84'ger kopieren';
@@ -3472,7 +3616,7 @@ Begin
         13 : R := #$BE#$D1#$E2#$E4#$C7' '#$AF#$D3#$E6;
         14 : R := 'Copiere disc';
       End;
-    106 :
+    113 :
       Case Lg Of
         1 : R := 'CorailDRAW';
         2 : R := 'CorailDRAW';
@@ -3489,7 +3633,7 @@ Begin
         13 : R := 'CorailDRAW';
         14 : R := 'CorailDRAW';
       End;
-    107 :
+    114 :
       Case Lg Of
         1 : R := 'Desktop background color:';
         2 : R := 'Hintergrundfarbe des Desktops:';
@@ -3508,7 +3652,7 @@ Begin
         + #$E8#$E4;
         14 : R := 'Culoarea fundalului desktopului:';
       End;
-    108 :
+    115 :
       Case Lg Of
         1 : R := 'Colors:';
         2 : R := 'Farben:';
@@ -3525,7 +3669,7 @@ Begin
         13 : R := ':'#$F2#$C7#$E8#$E4#$99#$C7;
         14 : R := 'Culori:';
       End;
-    109 :
+    116 :
       Case Lg Of
         1 : R := 'Desktop Colors';
         2 : R := 'Desktop-Farben';
@@ -3543,7 +3687,7 @@ Begin
         13 : R := #$A9#$CA#$E3#$E5#$E4#$C7' '#$AE#$D7#$D3' '#$F2#$C7#$E8#$E4#$C3;
         14 : R := 'Culori desktop';
       End;
-    110 :
+    117 :
       Case Lg Of
         1 : R := 'Lode Chaser';
         2 : R := 'Erzader-L'#$84'ufer';
@@ -3560,7 +3704,7 @@ Begin
         13 : R := #$EF#$CC#$A8#$E6#$E5#$E4#$C7' '#$C1#$C7#$CF#$D9;
         14 : R := 'Goana dup'#$C7' aur';
       End;
-    111 :
+    118 :
       Case Lg Of
         1 : R := 'Short';
         2 : R := 'Kurz';
@@ -3577,7 +3721,7 @@ Begin
         13 : R := #$D1#$EA#$D5#$E2;
         14 : R := 'Scurt'#$C7;
       End;
-    112 :
+    119 :
       Case Lg Of
         1 : R := 'Cop~y disk...';
         2 : R := 'Datentr'#$84'ger ~kopieren...';
@@ -3594,7 +3738,7 @@ Begin
         13 : R := '...(~C)'#$BE#$D1#$E2#$E4#$C7' '#$AF#$D3#$E6;
         14 : R := 'Co~piaz'#$C7' discul...';
       End;
-    113 :
+    120 :
       Case Lg Of
         1 : R := 'Craps';
         2 : R := 'Craps';
@@ -3611,7 +3755,7 @@ Begin
         13 : R := #$BC#$C8#$C7#$D1#$E3;
         14 : R := 'Craps';
       End;
-    114 :
+    121 :
       Case Lg Of
         1 : R := 'Create ~another';
         2 : R := 'Weiteres ~erstellen';
@@ -3628,7 +3772,7 @@ Begin
         13 : R := '(~N)'#$D1#$CE#$C2' '#$C1#$A8#$D4#$E6#$C7;
         14 : R := 'Creeaz'#$C7' ~altul';
       End;
-    115 :
+    122 :
       Case Lg Of
         1 : R := 'Create ~shortcut';
         2 : R := 'Verkn'#$81'pfung ~erstellen';
@@ -3646,7 +3790,7 @@ Begin
         13 : R := '(~R)'#$D1#$A8#$D5#$CA#$CE#$C7' '#$C1#$A8#$D4#$E6#$C7;
         14 : R := 'Creeaz'#$C7' ~scurt'#$C7'tur'#$C7;
       End;
-    116 :
+    123 :
       Case Lg Of
         1 : R := 'Candy Muncher';
         2 : R := 'Bonbonfresser';
@@ -3663,7 +3807,7 @@ Begin
         13 : R := #$E9#$E8#$E4#$CD#$E4#$C7' '#$FB#$E3#$C2;
         14 : R := 'M'#$C7'n'#$83'nc'#$C7'-bomboane';
       End;
-    117 :
+    124 :
       Case Lg Of
         1 : R := 'Cyan';
         2 : R := 'Cyan';
@@ -3680,7 +3824,7 @@ Begin
         13 : R := #$FD#$E8#$A8#$E5#$D3;
         14 : R := 'Cyan';
       End;
-    118 :
+    125 :
       Case Lg Of
         1 : R := 'Dark Cyan';
         2 : R := 'Dunkelcyan';
@@ -3697,7 +3841,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$FD#$E8#$A8#$E5#$D3;
         14 : R := 'Cyan '#$8C'nchis';
       End;
-    119 :
+    126 :
       Case Lg Of
         1 : R := 'DEMARRE.WAV';
         2 : R := 'DEMARRE.WAV';
@@ -3714,7 +3858,7 @@ Begin
         13 : R := 'DEMARRE.WAV';
         14 : R := 'DEMARRE.WAV';
       End;
-    120 :
+    127 :
       Case Lg Of
         1 : R := 'DOS Full Screen';
         2 : R := 'DOS-Vollbild';
@@ -3731,7 +3875,7 @@ Begin
         13 : R := #$C9#$D4#$A8#$D4#$E4#$C7' '#$C1#$FB#$E5' DOS';
         14 : R := 'DOS pe tot ecranul';
       End;
-    121 :
+    128 :
       Case Lg Of
         1 : R := 'Checkers';
         2 : R := 'Dame';
@@ -3748,7 +3892,7 @@ Begin
         13 : R := #$A8#$E5#$C7#$CF#$E4#$C7;
         14 : R := 'Dame';
       End;
-    122 :
+    129 :
       Case Lg Of
         1 : R := 'Denmark';
         2 : R := 'D'#$84'nemark';
@@ -3765,7 +3909,7 @@ Begin
         13 : R := #$FC#$D1#$A8#$E5#$E6#$CF#$E4#$C7;
         14 : R := 'Danemarca';
       End;
-    123 :
+    130 :
       Case Lg Of
         1 : R := 'Date';
         2 : R := 'Datum';
@@ -3782,7 +3926,7 @@ Begin
         13 : R := #$AF#$EA#$D1#$A8#$CA#$E4#$C7;
         14 : R := 'Dat'#$C7;
       End;
-    124 :
+    131 :
       Case Lg Of
         1 : R := 'Decimals:';
         2 : R := 'Dezimalstellen:';
@@ -3799,7 +3943,7 @@ Begin
         13 : R := ':'#$C9#$EA#$D1#$D4#$EC#$E4#$C7' '#$FB#$D2#$A8#$E6#$E5#$E4#$C7;
         14 : R := 'Zecimale:';
       End;
-    125 :
+    132 :
       Case Lg Of
         1 : R := 'Confirm before:';
         2 : R := 'Best'#$84'tigung anfordern vor:';
@@ -3820,7 +3964,7 @@ Begin
         13 : R := ':'#$FB#$C8#$E2' '#$CF#$EA#$E3#$A5#$CA#$E4#$C7' '#$A9#$E4#$D7;
         14 : R := 'Confirm'#$C7' '#$8C'nainte de:';
       End;
-    126 :
+    133 :
       Case Lg Of
         1 : R := 'Chemistry Drawing';
         2 : R := 'Chemie-Zeichnung';
@@ -3837,7 +3981,7 @@ Begin
         13 : R := #$F6#$C6#$A8#$EA#$E5#$EA#$E3#$E4#$C7' '#$EF#$D3#$D1#$E4#$C7;
         14 : R := 'Desen chimic';
       End;
-    127 :
+    134 :
       Case Lg Of
         1 : R := 'Developer Kit';
         2 : R := 'Developer Kit';
@@ -3854,7 +3998,7 @@ Begin
         13 : R := 'Developer Kit';
         14 : R := 'Developer Kit';
       End;
-    128 :
+    135 :
       Case Lg Of
         1 : R := '~HTML document';
         2 : R := '~HTML-Dokument';
@@ -3871,7 +4015,7 @@ Begin
         13 : R := '(HTML(~H '#$CF#$E6#$CA#$D3#$E5;
         14 : R := 'Document ~HTML';
       End;
-    129 :
+    136 :
       Case Lg Of
         1 : R := '~Text document';
         2 : R := '~Textdokument';
@@ -3888,7 +4032,7 @@ Begin
         13 : R := '(~T)'#$F6#$D5#$E6' '#$CF#$E6#$CA#$D3#$E5;
         14 : R := 'Document ~text';
       End;
-    130 :
+    137 :
       Case Lg Of
         1 : R := 'Dominoes';
         2 : R := 'Domino';
@@ -3905,7 +4049,7 @@ Begin
         13 : R := #$E8#$E6#$EA#$E5#$E8#$CF#$E4#$C7;
         14 : R := 'Domino';
       End;
-    131 :
+    138 :
       Case Lg Of
         1 : R := 'Folder';
         2 : R := 'Ordner';
@@ -3922,7 +4066,7 @@ Begin
         13 : R := #$CF#$E4#$CC#$E5;
         14 : R := 'Dosar';
       End;
-    132 :
+    139 :
       Case Lg Of
         1 : R := 'Double-click';
         2 : R := 'Doppelklick';
@@ -3939,7 +4083,7 @@ Begin
         13 : R := #$AD#$E8#$CF#$D2#$E5#$E4#$C7' '#$D1#$E2#$E6#$E4#$C7;
         14 : R := 'Dublu clic';
       End;
-    133 :
+    140 :
       Case Lg Of
         1 : R := 'Double-click: drag the slider, then double-click in the test area (it changes color if the double-click is recognized). Tracking speed: distance the pointer travels for the same mouse movement.';
         2 : R := 'Doppelklick: Regler ziehen, dann im Testbereich doppelklicken (er '#$84
@@ -4007,7 +4151,7 @@ Begin
         + ' de deplasare: distan'#$EE'a parcurs'#$C7' de indicator pentru aceea'#$AD
         + 'i mi'#$AD'care a mouse-ului.';
       End;
-    134 :
+    141 :
       Case Lg Of
         1 : R := 'Chess';
         2 : R := 'Schach';
@@ -4024,7 +4168,7 @@ Begin
         13 : R := #$AD#$E6#$D1#$D7#$D4#$E4#$C7;
         14 : R := #$B8'ah';
       End;
-    135 :
+    142 :
       Case Lg Of
         1 : R := 'Display';
         2 : R := 'Bildschirm';
@@ -4041,7 +4185,7 @@ Begin
         13 : R := #$C9#$D4#$A8#$D4#$E4#$C7;
         14 : R := 'Ecran';
       End;
-    136 :
+    143 :
       Case Lg Of
         1 : R := 'Hex Editor';
         2 : R := 'Hex-Editor';
@@ -4058,7 +4202,7 @@ Begin
         13 : R := 'Hex '#$D1#$D1#$CD#$E5;
         14 : R := 'Editor hex';
       End;
-    137 :
+    144 :
       Case Lg Of
         1 : R := 'Input';
         2 : R := 'Eingabe';
@@ -4075,7 +4219,7 @@ Begin
         13 : R := #$FB#$A8#$CE#$CF#$9D#$C7;
         14 : R := 'Intrare';
       End;
-    138 :
+    145 :
       Case Lg Of
         1 : R := 'Spain';
         2 : R := 'Spanien';
@@ -4092,7 +4236,7 @@ Begin
         13 : R := #$A8#$EA#$E6#$A8#$C8#$D3#$C7;
         14 : R := 'Spania';
       End;
-    139 :
+    146 :
       Case Lg Of
         1 : R := 'OpenGL Test';
         2 : R := 'OpenGL-Test';
@@ -4109,7 +4253,7 @@ Begin
         13 : R := 'OpenGL '#$D1#$A8#$C8#$CA#$CE#$C7;
         14 : R := 'Test OpenGL';
       End;
-    140 :
+    147 :
       Case Lg Of
         1 : R := 'Test here';
         2 : R := 'Hier testen';
@@ -4126,7 +4270,7 @@ Begin
         13 : R := #$A8#$E6#$E7' '#$D1#$C8#$CA#$CE#$C7;
         14 : R := 'Test aici';
       End;
-    141 :
+    148 :
       Case Lg Of
         1 : R := 'United States';
         2 : R := 'Vereinigte Staaten';
@@ -4143,7 +4287,7 @@ Begin
         13 : R := #$C9#$CF#$CD#$CA#$E5#$E4#$C7' '#$AA#$A8#$EA#$9D#$E8#$E4#$C7;
         14 : R := 'Statele Unite';
       End;
-    142 :
+    149 :
       Case Lg Of
         1 : R := 'Excavator';
         2 : R := 'Bagger';
@@ -4160,7 +4304,7 @@ Begin
         13 : R := #$D1#$A8#$E1#$CD#$E4#$C7;
         14 : R := 'Excavator';
       End;
-    143 :
+    150 :
       Case Lg Of
         1 : R := 'Excelsior';
         2 : R := 'Excelsior';
@@ -4177,7 +4321,7 @@ Begin
         13 : R := 'Excelsior';
         14 : R := 'Excelsior';
       End;
-    144 :
+    151 :
       Case Lg Of
         1 : R := 'OS2-Zero Explorer';
         2 : R := 'OS2-Zero-Explorer';
@@ -4194,7 +4338,7 @@ Begin
         13 : R := 'OS2-Zero '#$BA#$D4#$E3#$CA#$D3#$E5;
         14 : R := 'Exploratorul OS2-Zero';
       End;
-    145 :
+    152 :
       Case Lg Of
         1 : R := 'Window';
         2 : R := 'Fenster';
@@ -4211,7 +4355,7 @@ Begin
         13 : R := #$C9#$D0#$E1#$A8#$E6#$E4#$C7;
         14 : R := 'Fereastr'#$C7;
       End;
-    146 :
+    153 :
       Case Lg Of
         1 : R := 'DOS Window';
         2 : R := 'DOS-Fenster';
@@ -4228,7 +4372,7 @@ Begin
         13 : R := 'DOS '#$C9#$D0#$E1#$A8#$E6;
         14 : R := 'Fereastr'#$C7' DOS';
       End;
-    147 :
+    154 :
       Case Lg Of
         1 : R := 'OS/2 Window';
         2 : R := 'OS/2-Fenster';
@@ -4245,7 +4389,7 @@ Begin
         13 : R := 'OS/2 '#$C9#$D0#$E1#$A8#$E6;
         14 : R := 'Fereastr'#$C7' OS/2';
       End;
-    148 :
+    155 :
       Case Lg Of
         1 : R := 'Log off...';
         2 : R := 'Abmelden...';
@@ -4262,7 +4406,7 @@ Begin
         13 : R := '...'#$AD#$E8#$D1#$CE#$E4#$C7' '#$FB#$EA#$CC#$D3#$CA;
         14 : R := 'Deconectare...';
       End;
-    149 :
+    156 :
       Case Lg Of
         1 : R := 'Command File';
         2 : R := 'Befehlsdatei';
@@ -4279,7 +4423,7 @@ Begin
         13 : R := #$D1#$E5#$C7#$E8#$C3' '#$BA#$E4#$E5;
         14 : R := 'Fi'#$AD'ier de comenzi';
       End;
-    150 :
+    157 :
       Case Lg Of
         1 : R := 'Data File';
         2 : R := 'Datendatei';
@@ -4296,7 +4440,7 @@ Begin
         13 : R := #$AA#$A8#$E6#$A8#$EA#$C8' '#$BA#$E4#$E5;
         14 : R := 'Fi'#$AD'ier de date';
       End;
-    151 :
+    158 :
       Case Lg Of
         1 : R := 'Finland';
         2 : R := 'Finnland';
@@ -4313,7 +4457,7 @@ Begin
         13 : R := #$C7#$CF#$E6#$E4#$E6#$E1;
         14 : R := 'Finlanda';
       End;
-    152 :
+    159 :
       Case Lg Of
         1 : R := 'Flight';
         2 : R := 'Flight';
@@ -4330,7 +4474,7 @@ Begin
         13 : R := 'Flight';
         14 : R := 'Flight';
       End;
-    153 :
+    160 :
       Case Lg Of
         1 : R := 'Time format:';
         2 : R := 'Zeitformat:';
@@ -4347,7 +4491,7 @@ Begin
         13 : R := ':'#$AA#$E2#$E8#$E4#$C7' '#$F8#$EA#$D3#$E6#$CA;
         14 : R := 'Format or'#$C7':';
       End;
-    154 :
+    161 :
       Case Lg Of
         1 : R := 'Format';
         2 : R := 'Formatieren';
@@ -4364,7 +4508,7 @@ Begin
         13 : R := #$C9#$C6#$EA#$F4#$CA#$E4#$C7;
         14 : R := 'Formatare';
       End;
-    155 :
+    162 :
       Case Lg Of
         1 : R := 'France';
         2 : R := 'Frankreich';
@@ -4381,7 +4525,7 @@ Begin
         13 : R := #$A8#$D3#$E6#$D1#$E1;
         14 : R := 'Fran'#$EE'a';
       End;
-    156 :
+    163 :
       Case Lg Of
         1 : R := 'FreeCell';
         2 : R := 'FreeCell';
@@ -4398,7 +4542,7 @@ Begin
         13 : R := 'FreeCell';
         14 : R := 'FreeCell';
       End;
-    157 :
+    164 :
       Case Lg Of
         1 : R := 'Refresh rate:';
         2 : R := 'Bildwiederholrate:';
@@ -4415,7 +4559,7 @@ Begin
         13 : R := ':'#$AB#$EA#$CF#$CD#$CA#$E4#$C7' '#$FB#$CF#$EC#$E5;
         14 : R := 'Frecven'#$EE#$C7':';
       End;
-    158 :
+    165 :
       Case Lg Of
         1 : R := 'GW-BASIC';
         2 : R := 'GW-BASIC';
@@ -4432,7 +4576,7 @@ Begin
         13 : R := 'GW-BASIC';
         14 : R := 'GW-BASIC';
       End;
-    159 :
+    166 :
       Case Lg Of
         1 : R := 'General';
         2 : R := 'Allgemein';
@@ -4449,7 +4593,7 @@ Begin
         13 : R := #$EF#$A8#$D9;
         14 : R := 'General';
       End;
-    160 :
+    167 :
       Case Lg Of
         1 : R := 'Device Manager';
         2 : R := 'Ger'#$84'te-Manager';
@@ -4467,7 +4611,7 @@ Begin
         13 : R := #$C9#$D2#$F4#$CC#$99#$C7' '#$C9#$D1#$C7#$CF#$C7;
         14 : R := 'Manager dispozitive';
       End;
-    161 :
+    168 :
       Case Lg Of
         1 : R := 'Task Manager';
         2 : R := 'Task-Manager';
@@ -4484,7 +4628,7 @@ Begin
         13 : R := #$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7;
         14 : R := 'Manager activit'#$C7#$EE'i';
       End;
-    162 :
+    169 :
       Case Lg Of
         1 : R := 'Drag and drop:';
         2 : R := 'Ziehen und Ablegen:';
@@ -4501,7 +4645,7 @@ Begin
         13 : R := ':'#$AA#$9E#$E1#$9D#$C7#$E8' '#$A9#$CD#$D3#$E4#$C7;
         14 : R := 'Tragere '#$AD'i plasare:';
       End;
-    163 :
+    170 :
       Case Lg Of
         1 : R := 'Drag an object onto the shredder (mouse button 2) to delete it.';
         2 : R := 'Ziehen Sie ein Objekt auf den Rei'#$E1'wolf (Maustaste 2), um es zu l'#$94
@@ -4533,7 +4677,7 @@ Begin
         14 : R := 'Trage'#$EE'i un obiect pe distrug'#$C7'tor (butonul 2 al mouse-ului) pentru a-l '#$AD
         + 'terge.';
       End;
-    164 :
+    171 :
       Case Lg Of
         1 : R := 'White Blood Cell';
         2 : R := 'Wei'#$E1'es Blutk'#$94'rperchen';
@@ -4550,7 +4694,7 @@ Begin
         13 : R := #$C1#$A8#$D6#$EA#$C8#$E4#$C7' '#$EF#$CF#$E4#$C7' '#$C9#$EA#$D1#$E3;
         14 : R := 'Globul'#$C7' alb'#$C7;
       End;
-    165 :
+    172 :
       Case Lg Of
         1 : R := 'Golf';
         2 : R := 'Golf';
@@ -4567,7 +4711,7 @@ Begin
         13 : R := #$BA#$E4#$E8#$F7#$E4#$C7;
         14 : R := 'Golf';
       End;
-    166 :
+    173 :
       Case Lg Of
         1 : R := 'Frog';
         2 : R := 'Frosch';
@@ -4584,7 +4728,7 @@ Begin
         13 : R := #$DF#$CF#$E1#$D6#$E4#$C7;
         14 : R := 'Broasc'#$C7;
       End;
-    167 :
+    174 :
       Case Lg Of
         1 : R := 'Grep for OS2Zero';
         2 : R := 'Grep f'#$81'r OS2Zero';
@@ -4601,7 +4745,7 @@ Begin
         13 : R := 'OS2Zero '#$FB#$CC#$C3' '#$F2#$E5' Grep';
         14 : R := 'Grep pentru OS2Zero';
       End;
-    168 :
+    175 :
       Case Lg Of
         1 : R := 'Light Gray';
         2 : R := 'Hellgrau';
@@ -4618,7 +4762,7 @@ Begin
         13 : R := #$AE#$CA#$A8#$E1' '#$FD#$CF#$A8#$E5#$D1;
         14 : R := 'Gri deschis';
       End;
-    169 :
+    176 :
       Case Lg Of
         1 : R := 'Dark Gray';
         2 : R := 'Dunkelgrau';
@@ -4635,7 +4779,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$FD#$CF#$A8#$E5#$D1;
         14 : R := 'Gri '#$8C'nchis';
       End;
-    170 :
+    177 :
       Case Lg Of
         1 : R := 'Fractal Generator';
         2 : R := 'Fraktalgenerator';
@@ -4653,7 +4797,7 @@ Begin
         13 : R := #$AA#$A8#$EA#$D1#$E8#$D3#$E3#$E4#$C7' '#$CF#$E4#$E8#$E5;
         14 : R := 'Generator de fractali';
       End;
-    171 :
+    178 :
       Case Lg Of
         1 : R := 'Sudoku Generator';
         2 : R := 'Sudoku-Generator';
@@ -4670,7 +4814,7 @@ Begin
         13 : R := #$E8#$E3#$E8#$CF#$E8#$D3' '#$CF#$E4#$E8#$E5;
         14 : R := 'Generator de Sudoku';
       End;
-    172 :
+    179 :
       Case Lg Of
         1 : R := 'Maze Generator';
         2 : R := 'Labyrinth-Generator';
@@ -4688,7 +4832,7 @@ Begin
         13 : R := #$AA#$A8#$E7#$A8#$CA#$E5#$E4#$C7' '#$CF#$E4#$E8#$E5;
         14 : R := 'Generator de labirint';
       End;
-    173 :
+    180 :
       Case Lg Of
         1 : R := 'Crossword Generator';
         2 : R := 'Kreuzwortr'#$84'tsel-Generator';
@@ -4707,7 +4851,7 @@ Begin
         + #$E4#$E8#$E5;
         14 : R := 'Generator de rebusuri';
       End;
-    174 :
+    181 :
       Case Lg Of
         1 : R := 'Time';
         2 : R := 'Uhrzeit';
@@ -4724,7 +4868,7 @@ Begin
         13 : R := #$AA#$E2#$E8#$E4#$C7;
         14 : R := 'Or'#$C7;
       End;
-    175 :
+    182 :
       Case Lg Of
         1 : R := 'Hex 2048';
         2 : R := 'Hex 2048';
@@ -4741,7 +4885,7 @@ Begin
         13 : R := 'Hex 2048';
         14 : R := 'Hex 2048';
       End;
-    176 :
+    183 :
       Case Lg Of
         1 : R := 'History';
         2 : R := 'Geschichte';
@@ -4758,7 +4902,7 @@ Begin
         13 : R := #$AF#$EA#$D1#$A8#$CA#$E4#$C7;
         14 : R := 'Istoric';
       End;
-    177 :
+    184 :
       Case Lg Of
         1 : R := 'Little Farm Story';
         2 : R := 'Kleine Hofgeschichte';
@@ -4776,7 +4920,7 @@ Begin
         13 : R := #$C9#$D1#$EA#$F7#$D5' '#$C9#$D9#$D1#$D2#$E5' '#$C9#$D5#$E2;
         14 : R := 'Povestea micii ferme';
       End;
-    178 :
+    185 :
       Case Lg Of
         1 : R := 'Hockey - The Arctic National League';
         2 : R := 'Hockey - Die Arktische Nationalliga';
@@ -4797,7 +4941,7 @@ Begin
         + #$C7' '#$FD#$D1#$E8#$CF#$E4#$C7' - '#$F6#$E3#$E8#$F4#$E4#$C7;
         14 : R := 'Hochei - Liga Na'#$EE'ional'#$C7' Arctic'#$C7;
       End;
-    179 :
+    186 :
       Case Lg Of
         1 : R := 'Clock';
         2 : R := 'Uhr';
@@ -4814,7 +4958,7 @@ Begin
         13 : R := #$C9#$D9#$A8#$D3#$E4#$C7;
         14 : R := 'Ceas';
       End;
-    180 :
+    187 :
       Case Lg Of
         1 : R := 'Immopolis';
         2 : R := 'Immopolis';
@@ -4831,7 +4975,7 @@ Begin
         13 : R := 'Immopolis';
         14 : R := 'Immopolis';
       End;
-    181 :
+    188 :
       Case Lg Of
         1 : R := 'Imperium';
         2 : R := 'Imperium';
@@ -4848,7 +4992,7 @@ Begin
         13 : R := 'Imperium';
         14 : R := 'Imperium';
       End;
-    182 :
+    189 :
       Case Lg Of
         1 : R := 'An object cannot be dropped here.';
         2 : R := 'Hier kann kein Objekt abgelegt werden.';
@@ -4871,7 +5015,7 @@ Begin
         + ' '#$9D;
         14 : R := 'Aici nu se poate plasa un obiect.';
       End;
-    183 :
+    190 :
       Case Lg Of
         1 : R := 'System Information';
         2 : R := 'Systeminformationen';
@@ -4889,7 +5033,7 @@ Begin
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$A8#$E5#$E8#$E4#$EC#$E5;
         14 : R := 'Informa'#$EE'ii sistem';
       End;
-    184 :
+    191 :
       Case Lg Of
         1 : R := 'Space Invasion';
         2 : R := 'Weltrauminvasion';
@@ -4907,7 +5051,7 @@ Begin
         13 : R := #$C1#$A8#$D6#$E1#$E4#$C7' '#$E8#$D2#$DA;
         14 : R := 'Invazia spa'#$EE'ial'#$C7;
       End;
-    185 :
+    192 :
       Case Lg Of
         1 : R := 'OS/2 Command Prompt';
         2 : R := 'OS/2-Eingabeaufforderung';
@@ -4925,7 +5069,7 @@ Begin
         13 : R := 'OS/2 '#$D1#$E5#$C7#$E8#$C3' '#$F3#$CC#$E8#$E5;
         14 : R := 'Prompt de comand'#$C7' OS/2';
       End;
-    186 :
+    193 :
       Case Lg Of
         1 : R := 'Italy';
         2 : R := 'Italien';
@@ -4942,7 +5086,7 @@ Begin
         13 : R := #$A8#$EA#$E4#$A8#$D7#$EA#$C7;
         14 : R := 'Italia';
       End;
-    187 :
+    194 :
       Case Lg Of
         1 : R := 'Japan';
         2 : R := 'Japan';
@@ -4959,7 +5103,7 @@ Begin
         13 : R := #$F2#$A8#$C8#$A8#$EA#$E4#$C7;
         14 : R := 'Japonia';
       End;
-    188 :
+    195 :
       Case Lg Of
         1 : R := 'Yellow';
         2 : R := 'Gelb';
@@ -4976,7 +5120,7 @@ Begin
         13 : R := #$D1#$E1#$D5#$C3;
         14 : R := 'Galben';
       End;
-    189 :
+    196 :
       Case Lg Of
         1 : R := 'Games';
         2 : R := 'Spiele';
@@ -4993,7 +5137,7 @@ Begin
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7;
         14 : R := 'Jocuri';
       End;
-    190 :
+    197 :
       Case Lg Of
         1 : R := 'Day, month, year (DD/MM/YYYY)';
         2 : R := 'Tag, Monat, Jahr (TT/MM/JJJJ)';
@@ -5011,7 +5155,7 @@ Begin
         13 : R := '(DD/MM/YYYY) '#$C9#$E6#$D3' '#$AC#$D1#$F4#$D4' '#$AC#$EF#$E8#$EA;
         14 : R := 'Zi, lun'#$C7', an (ZZ/LL/AAAA)';
       End;
-    191 :
+    198 :
       Case Lg Of
         1 : R := 'Keno';
         2 : R := 'Keno';
@@ -5028,7 +5172,7 @@ Begin
         13 : R := #$E8#$E6#$EA#$E3;
         14 : R := 'Keno';
       End;
-    192 :
+    199 :
       Case Lg Of
         1 : R := 'The Smilings Apocalypse';
         2 : R := 'Die Smilings-Apokalypse';
@@ -5045,7 +5189,7 @@ Begin
         13 : R := 'Smilings '#$C9#$E5#$A8#$EA#$E2;
         14 : R := 'Apocalipsa Smilings';
       End;
-    193 :
+    200 :
       Case Lg Of
         1 : R := 'L25';
         2 : R := 'L25';
@@ -5062,7 +5206,7 @@ Begin
         13 : R := 'L25';
         14 : R := 'L25';
       End;
-    194 :
+    201 :
       Case Lg Of
         1 : R := 'The language is kept in CONFIG.SYS';
         2 : R := 'Die Sprache steht in CONFIG.SYS';
@@ -5081,7 +5225,7 @@ Begin
         13 : R := 'CONFIG.SYS '#$F6#$E1' '#$C9#$F7#$E4#$E4#$C7' '#$D8#$E1#$CD#$CA;
         14 : R := 'Limba este p'#$C7'strat'#$C7' '#$8C'n CONFIG.SYS';
       End;
-    195 :
+    202 :
       Case Lg Of
         1 : R := 'Language';
         2 : R := 'Sprache';
@@ -5098,7 +5242,7 @@ Begin
         13 : R := #$C9#$F7#$E4#$E4#$C7;
         14 : R := 'Limb'#$C7;
       End;
-    196 :
+    203 :
       Case Lg Of
         1 : R := 'Program language (SET LANGUAGE=):';
         2 : R := 'Programmsprache (SET LANGUAGE=):';
@@ -5115,7 +5259,7 @@ Begin
         13 : R := ':(=SET LANGUAGE) '#$AD#$E5#$C7#$D1#$C8#$E4#$C7' '#$C9#$F7#$E4;
         14 : R := 'Limba programelor (SET LANGUAGE=):';
       End;
-    197 :
+    204 :
       Case Lg Of
         1 : R := 'The Task Manager (TASKMGR.EXE) cannot be found.';
         2 : R := 'Der Task-Manager (TASKMGR.EXE) wurde nicht gefunden.';
@@ -5137,7 +5281,7 @@ Begin
         + #$E4#$D9' '#$D1#$E8#$CB#$EC#$E4#$C7' '#$D1#$D0#$EC#$CA;
         14 : R := 'Managerul de activit'#$C7#$EE'i (TASKMGR.EXE) nu a fost g'#$C7'sit.';
       End;
-    198 :
+    205 :
       Case Lg Of
         1 : R := 'The Plumber';
         2 : R := 'Der Klempner';
@@ -5154,7 +5298,7 @@ Begin
         13 : R := #$FC#$A8#$C8#$D3#$E4#$C7;
         14 : R := 'Instalatorul';
       End;
-    199 :
+    206 :
       Case Lg Of
         1 : R := 'Drive A';
         2 : R := 'Laufwerk A';
@@ -5171,7 +5315,7 @@ Begin
         13 : R := 'A '#$BE#$C7#$D1#$E2#$99#$C7' '#$FC#$D1#$CD#$E5;
         14 : R := 'Unitate A';
       End;
-    200 :
+    207 :
       Case Lg Of
         1 : R := 'MP3 Player';
         2 : R := 'MP3-Player';
@@ -5188,7 +5332,7 @@ Begin
         13 : R := 'MP3 '#$FB#$F7#$D4#$E5;
         14 : R := 'Player MP3';
       End;
-    201 :
+    208 :
       Case Lg Of
         1 : R := 'Drives';
         2 : R := 'Laufwerke';
@@ -5205,7 +5349,7 @@ Begin
         13 : R := #$BE#$C7#$D1#$E2#$99#$C7' '#$AA#$A8#$E3#$D1#$CD#$E5;
         14 : R := 'Unit'#$C7#$EE'i';
       End;
-    202 :
+    209 :
       Case Lg Of
         1 : R := 'Slow';
         2 : R := 'Langsam';
@@ -5222,7 +5366,7 @@ Begin
         13 : R := #$C1#$F6#$D7#$C8;
         14 : R := 'Lent';
       End;
-    203 :
+    210 :
       Case Lg Of
         1 : R := 'The Smilings';
         2 : R := 'Die Smilings';
@@ -5239,7 +5383,7 @@ Begin
         13 : R := 'Smilings';
         14 : R := 'Smilings';
       End;
-    204 :
+    211 :
       Case Lg Of
         1 : R := 'The Martian'#39's Bubbles';
         2 : R := 'Die Blasen des Marsianers';
@@ -5256,7 +5400,7 @@ Begin
         13 : R := #$F6#$CE#$EA#$D1#$E5#$E4#$C7' '#$AA#$A8#$D9#$A8#$E2#$E1;
         14 : R := 'Bulele mar'#$EE'ianului';
       End;
-    205 :
+    212 :
       Case Lg Of
         1 : R := 'Winter Games';
         2 : R := 'Winterspiele';
@@ -5273,7 +5417,7 @@ Begin
         13 : R := #$C9#$EA#$E8#$CA#$D4#$E4#$C7' '#$A9#$A8#$EC#$E4#$99#$C7;
         14 : R := 'Jocuri de iarn'#$C7;
       End;
-    206 :
+    213 :
       Case Lg Of
         1 : R := 'Lights';
         2 : R := 'Lights';
@@ -5290,7 +5434,7 @@ Begin
         13 : R := #$C1#$C7#$E8#$D6#$99#$C7;
         14 : R := 'Lights';
       End;
-    207 :
+    214 :
       Case Lg Of
         1 : R := 'Window List';
         2 : R := 'Fensterliste';
@@ -5307,7 +5451,7 @@ Begin
         13 : R := #$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
         14 : R := 'List'#$C7' ferestre';
       End;
-    208 :
+    215 :
       Case Lg Of
         1 : R := 'Window list:';
         2 : R := 'Fensterliste:';
@@ -5324,7 +5468,7 @@ Begin
         13 : R := ':'#$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
         14 : R := 'List'#$C7' ferestre:';
       End;
-    209 :
+    216 :
       Case Lg Of
         1 : R := 'Logo';
         2 : R := 'Logo';
@@ -5341,7 +5485,7 @@ Begin
         13 : R := #$D1#$A8#$EC#$D4#$E4#$C7;
         14 : R := 'Logo';
       End;
-    210 :
+    217 :
       Case Lg Of
         1 : R := 'Logo shown at desktop startup:';
         2 : R := 'Logo beim Start des Desktops:';
@@ -5363,7 +5507,7 @@ Begin
         + ' '#$D1#$A8#$EC#$D4#$E4#$C7;
         14 : R := 'Logo afi'#$AD'at la pornirea desktopului:';
       End;
-    211 :
+    218 :
       Case Lg Of
         1 : R := 'Leisure';
         2 : R := 'Freizeit';
@@ -5380,7 +5524,7 @@ Begin
         13 : R := #$C9#$EA#$E4#$D3#$CA#$E4#$C7;
         14 : R := 'Timp liber';
       End;
-    212 :
+    219 :
       Case Lg Of
         1 : R := 'Long';
         2 : R := 'Lang';
@@ -5397,7 +5541,7 @@ Begin
         13 : R := #$FB#$EA#$E8#$D7;
         14 : R := 'Lung'#$C7;
       End;
-    213 :
+    220 :
       Case Lg Of
         1 : R := 'Trail length';
         2 : R := 'Spurl'#$84'nge';
@@ -5414,7 +5558,7 @@ Begin
         13 : R := #$D1#$CB#$99#$C7' '#$FB#$E8#$D7;
         14 : R := 'Lungimea urmei';
       End;
-    214 :
+    221 :
       Case Lg Of
         1 : R := 'Lorenzo';
         2 : R := 'Lorenzo';
@@ -5431,7 +5575,7 @@ Begin
         13 : R := 'Lorenzo';
         14 : R := 'Lorenzo';
       End;
-    215 :
+    222 :
       Case Lg Of
         1 : R := 'Magenta';
         2 : R := 'Magenta';
@@ -5448,7 +5592,7 @@ Begin
         13 : R := #$F6#$E6#$C7#$E8#$CC#$D1#$C3;
         14 : R := 'Magenta';
       End;
-    216 :
+    223 :
       Case Lg Of
         1 : R := 'Dark Magenta';
         2 : R := 'Dunkelmagenta';
@@ -5465,7 +5609,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$F6#$E6#$C7#$E8#$CC#$D1#$C3;
         14 : R := 'Magenta '#$8C'nchis';
       End;
-    217 :
+    224 :
       Case Lg Of
         1 : R := 'Mahjongg Solitaire';
         2 : R := 'Mahjongg-Solit'#$84'r';
@@ -5482,7 +5626,7 @@ Begin
         13 : R := #$ED#$E6#$E8#$CC#$A8#$E5' '#$D1#$EA#$CA#$EA#$E4#$E8#$D3;
         14 : R := 'Mahjongg Solitaire';
       End;
-    218 :
+    225 :
       Case Lg Of
         1 : R := 'Shift + button 1 click';
         2 : R := 'Umschalt + Klick mit Taste 1';
@@ -5500,7 +5644,7 @@ Begin
         13 : R := '1 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6' + Shift';
         14 : R := 'Shift + clic pe butonul 1';
       End;
-    219 :
+    226 :
       Case Lg Of
         1 : R := 'Joystick';
         2 : R := 'Joystick';
@@ -5517,7 +5661,7 @@ Begin
         13 : R := #$EF#$E3#$CD#$CA#$E4#$C7' '#$DF#$C7#$D1#$D0;
         14 : R := 'Joystick';
       End;
-    220 :
+    227 :
       Case Lg Of
         1 : R := 'Math';
         2 : R := 'Mathe';
@@ -5534,7 +5678,7 @@ Begin
         13 : R := #$AA#$A8#$EA#$D6#$A8#$EA#$D1#$E4#$C7;
         14 : R := 'Math';
       End;
-    221 :
+    228 :
       Case Lg Of
         1 : R := 'Maximilien CRM';
         2 : R := 'Maximilien CRM';
@@ -5551,7 +5695,7 @@ Begin
         13 : R := 'Maximilien CRM';
         14 : R := 'Maximilien CRM';
       End;
-    222 :
+    229 :
       Case Lg Of
         1 : R := 'Word Master';
         2 : R := 'Wortmeister';
@@ -5568,7 +5712,7 @@ Begin
         13 : R := #$AA#$A8#$E5#$E4#$E3#$E4#$C7' '#$CF#$EA#$D3;
         14 : R := 'Maestrul cuvintelor';
       End;
-    223 :
+    230 :
       Case Lg Of
         1 : R := 'Code Master';
         2 : R := 'Codemeister';
@@ -5585,7 +5729,7 @@ Begin
         13 : R := #$C9#$D1#$E1#$D4#$E4#$C7' '#$CF#$EA#$D3;
         14 : R := 'Maestrul codului';
       End;
-    224 :
+    231 :
       Case Lg Of
         1 : R := 'Context menus:';
         2 : R := 'Kontextmen'#$81's:';
@@ -5603,7 +5747,7 @@ Begin
         13 : R := ':'#$C9#$E2#$CB#$C8#$E6#$E5#$E4#$C7' '#$EF#$C6#$C7#$E8#$E2#$E4#$C7;
         14 : R := 'Meniuri contextuale:';
       End;
-    225 :
+    232 :
       Case Lg Of
         1 : R := 'Telegram Messenger';
         2 : R := 'Telegram-Messenger';
@@ -5620,7 +5764,7 @@ Begin
         13 : R := 'Telegram '#$C9#$E4#$D3#$C7#$D1#$E5;
         14 : R := 'Mesagerie Telegram';
       End;
-    226 :
+    233 :
       Case Lg Of
         1 : R := 'Measurements';
         2 : R := 'Ma'#$E1'einheiten';
@@ -5637,7 +5781,7 @@ Begin
         13 : R := #$AA#$A8#$D3#$A8#$EA#$E2#$E4#$C7;
         14 : R := 'M'#$C7'sur'#$C7'tori';
       End;
-    227 :
+    234 :
       Case Lg Of
         1 : R := 'Metric';
         2 : R := 'Metrisch';
@@ -5654,7 +5798,7 @@ Begin
         13 : R := #$C9#$EA#$D1#$CA#$E5#$E4#$C7;
         14 : R := 'Metric';
       End;
-    228 :
+    235 :
       Case Lg Of
         1 : R := 'Centipede';
         2 : R := 'Tausendf'#$81#$E1'ler';
@@ -5671,7 +5815,7 @@ Begin
         13 : R := #$F2#$EA#$EC#$C8#$D1#$C3#$E8' '#$C5#$C8#$D1#$C3' '#$EF#$C3;
         14 : R := 'Miriapodul';
       End;
-    229 :
+    236 :
       Case Lg Of
         1 : R := 'Timing';
         2 : R := 'Zeitsteuerung';
@@ -5688,7 +5832,7 @@ Begin
         13 : R := #$AA#$EA#$E2#$E8#$CA#$E4#$C7;
         14 : R := 'Timpi';
       End;
-    230 :
+    237 :
       Case Lg Of
         1 : R := 'Templates';
         2 : R := 'Schablonen';
@@ -5705,7 +5849,7 @@ Begin
         13 : R := #$A9#$E4#$C7#$E8#$E2#$E4#$C7;
         14 : R := #$B8'abloane';
       End;
-    231 :
+    238 :
       Case Lg Of
         1 : R := 'Month, day, year (MM/DD/YYYY)';
         2 : R := 'Monat, Tag, Jahr (MM/TT/JJJJ)';
@@ -5723,7 +5867,7 @@ Begin
         13 : R := '(MM/DD/YYYY) '#$C9#$E6#$D3' '#$AC#$EF#$E8#$EA' '#$AC#$D1#$F4#$D4;
         14 : R := 'Lun'#$C7', zi, an (LL/ZZ/AAAA)';
       End;
-    232 :
+    239 :
       Case Lg Of
         1 : R := 'My Zoo';
         2 : R := 'Mein Zoo';
@@ -5740,7 +5884,7 @@ Begin
         13 : R := #$F6#$CA#$A8#$E6#$C7#$E8#$EA#$CD' '#$C9#$E2#$EA#$CF#$CD;
         14 : R := 'Zoo-ul meu';
       End;
-    233 :
+    240 :
       Case Lg Of
         1 : R := 'Multimedia';
         2 : R := 'Multimedia';
@@ -5757,7 +5901,7 @@ Begin
         13 : R := #$C9#$CF#$CF#$EC#$CA#$E5#$E4#$C7' '#$D7#$C6#$A8#$D3#$E8#$E4#$C7;
         14 : R := 'Multimedia';
       End;
-    234 :
+    241 :
       Case Lg Of
         1 : R := 'Web Browser';
         2 : R := 'Webbrowser';
@@ -5774,7 +5918,7 @@ Begin
         13 : R := #$A9#$EA#$E8#$E4#$C7' '#$AE#$E1#$D5#$CA#$E5;
         14 : R := 'Navigator web';
       End;
-    235 :
+    242 :
       Case Lg Of
         1 : R := 'News Master';
         2 : R := 'News Master';
@@ -5791,7 +5935,7 @@ Begin
         13 : R := 'News Master';
         14 : R := 'News Master';
       End;
-    236 :
+    243 :
       Case Lg Of
         1 : R := 'Black';
         2 : R := 'Schwarz';
@@ -5808,7 +5952,7 @@ Begin
         13 : R := #$CF#$E8#$D3#$C3;
         14 : R := 'Negru';
       End;
-    237 :
+    244 :
       Case Lg Of
         1 : R := 'Numbers';
         2 : R := 'Zahlen';
@@ -5825,7 +5969,7 @@ Begin
         13 : R := #$EF#$A8#$E2#$D1#$99#$C7;
         14 : R := 'Numere';
       End;
-    238 :
+    245 :
       Case Lg Of
         1 : R := 'North Commander';
         2 : R := 'North Commander';
@@ -5842,7 +5986,7 @@ Begin
         13 : R := 'North Commander';
         14 : R := 'North Commander';
       End;
-    239 :
+    246 :
       Case Lg Of
         1 : R := 'Norway';
         2 : R := 'Norwegen';
@@ -5859,7 +6003,7 @@ Begin
         13 : R := #$AD#$EA#$E8#$D1#$E6#$E4#$C7;
         14 : R := 'Norvegia';
       End;
-    240 :
+    247 :
       Case Lg Of
         1 : R := 'Notator for OS2-Zero';
         2 : R := 'Notator for OS2-Zero';
@@ -5876,7 +6020,7 @@ Begin
         13 : R := 'Notator for OS2-Zero';
         14 : R := 'Notator for OS2-Zero';
       End;
-    241 :
+    248 :
       Case Lg Of
         1 : R := 'New';
         2 : R := 'Neu';
@@ -5893,7 +6037,7 @@ Begin
         13 : R := #$CF#$EA#$CF#$CC;
         14 : R := 'Nou';
       End;
-    242 :
+    249 :
       Case Lg Of
         1 : R := 'OS/2-0';
         2 : R := 'OS/2-0';
@@ -5910,7 +6054,7 @@ Begin
         13 : R := 'OS/2-0';
         14 : R := 'OS/2-0';
       End;
-    243 :
+    250 :
       Case Lg Of
         1 : R := 'OS/2-0  Workplace Shell';
         2 : R := 'OS/2-0  Workplace Shell';
@@ -5927,7 +6071,7 @@ Begin
         13 : R := 'OS/2-0  Workplace Shell';
         14 : R := 'OS/2-0  Workplace Shell';
       End;
-    244 :
+    251 :
       Case Lg Of
         1 : R := 'OS2-Zero Debugger';
         2 : R := 'OS2-Zero Debugger';
@@ -5944,7 +6088,7 @@ Begin
         13 : R := 'OS2-Zero Debugger';
         14 : R := 'OS2-Zero Debugger';
       End;
-    245 :
+    252 :
       Case Lg Of
         1 : R := 'Oneirology';
         2 : R := 'Oneirologie';
@@ -5961,7 +6105,7 @@ Begin
         13 : R := #$EF#$9E#$CD#$99#$C7' '#$D1#$EA#$D3#$E1#$CA;
         14 : R := 'Onirologie';
       End;
-    246 :
+    253 :
       Case Lg Of
         1 : R := 'OpenVSP';
         2 : R := 'OpenVSP';
@@ -5978,7 +6122,7 @@ Begin
         13 : R := 'OpenVSP';
         14 : R := 'OpenVSP';
       End;
-    247 :
+    254 :
       Case Lg Of
         1 : R := 'Gold';
         2 : R := 'Gold';
@@ -5995,7 +6139,7 @@ Begin
         13 : R := #$A9#$E7#$D0;
         14 : R := 'Aur';
       End;
-    248 :
+    255 :
       Case Lg Of
         1 : R := 'Computer Locked';
         2 : R := 'Computer gesperrt';
@@ -6014,7 +6158,7 @@ Begin
         13 : R := #$FB#$E1#$E2#$E5' '#$A9#$E8#$D3#$A8#$CD#$E4#$C7;
         14 : R := 'Computer blocat';
       End;
-    249 :
+    256 :
       Case Lg Of
         1 : R := 'Date order:';
         2 : R := 'Datumsreihenfolge:';
@@ -6031,7 +6175,7 @@ Begin
         13 : R := ':'#$AF#$EA#$D1#$A8#$CA#$E4#$C7' '#$A9#$EA#$CA#$D1#$CA;
         14 : R := 'Ordinea datei:';
       End;
-    250 :
+    257 :
       Case Lg Of
         1 : R := 'Othello';
         2 : R := 'Othello';
@@ -6048,7 +6192,7 @@ Begin
         13 : R := #$E8#$E4#$EA#$CB#$E8#$C3;
         14 : R := 'Othello';
       End;
-    251 :
+    258 :
       Case Lg Of
         1 : R := 'Migration Tool';
         2 : R := 'Migrationstool';
@@ -6065,7 +6209,7 @@ Begin
         13 : R := #$FB#$EA#$CD#$D1#$CA#$E4#$C7' '#$C9#$C7#$CF#$C3;
         14 : R := 'Utilitar de migrare';
       End;
-    252 :
+    259 :
       Case Lg Of
         1 : R := 'AI Tools';
         2 : R := 'KI-Tools';
@@ -6083,7 +6227,7 @@ Begin
         + #$CF#$C3;
         14 : R := 'Unelte IA';
       End;
-    253 :
+    260 :
       Case Lg Of
         1 : R := 'Network Tools';
         2 : R := 'Netzwerk-Tools';
@@ -6100,7 +6244,7 @@ Begin
         13 : R := #$C9#$E3#$C8#$D4#$E4#$C7' '#$AA#$C7#$E8#$CF#$C3;
         14 : R := 'Unelte de re'#$EE'ea';
       End;
-    254 :
+    261 :
       Case Lg Of
         1 : R := 'Outlink';
         2 : R := 'Outlink';
@@ -6117,7 +6261,7 @@ Begin
         13 : R := 'Outlink';
         14 : R := 'Outlink';
       End;
-    255 :
+    262 :
       Case Lg Of
         1 : R := 'Logged on as: User';
         2 : R := 'Angemeldet als: Benutzer';
@@ -6136,7 +6280,7 @@ Begin
         + #$E4#$C7' '#$FB#$CC#$D3#$E5;
         14 : R := 'Conectat ca: Utilizator';
       End;
-    256 :
+    263 :
       Case Lg Of
         1 : R := 'Opening an object already open:';
         2 : R := #$99'ffnen eines bereits offenen Objekts:';
@@ -6158,7 +6302,7 @@ Begin
         + #$CA#$E1;
         14 : R := 'Deschiderea unui obiect deja deschis:';
       End;
-    257 :
+    264 :
       Case Lg Of
         1 : R := 'Open in ~Explorer';
         2 : R := 'Im ~Explorer '#$94'ffnen';
@@ -6178,7 +6322,7 @@ Begin
         13 : R := '(~E)'#$BA#$D4#$E3#$CA#$D3#$E5#$E4#$C7' '#$F6#$E1' '#$AE#$CA#$E1;
         14 : R := 'Deschide '#$8C'n ~Explorator';
       End;
-    258 :
+    265 :
       Case Lg Of
         1 : R := 'PMREXX';
         2 : R := 'PMREXX';
@@ -6195,7 +6339,7 @@ Begin
         13 : R := 'PMREXX';
         14 : R := 'PMREXX';
       End;
-    259 :
+    266 :
       Case Lg Of
         1 : R := 'Paint';
         2 : R := 'Paint';
@@ -6212,7 +6356,7 @@ Begin
         13 : R := 'Paint';
         14 : R := 'Paint';
       End;
-    260 :
+    267 :
       Case Lg Of
         1 : R := 'Default';
         2 : R := 'Standard';
@@ -6229,7 +6373,7 @@ Begin
         13 : R := #$F6#$D6#$C7#$D1#$CA#$E1#$C7;
         14 : R := 'Implicit';
       End;
-    261 :
+    268 :
       Case Lg Of
         1 : R := '~Alphabetical order';
         2 : R := '~Alphabetisch';
@@ -6246,7 +6390,7 @@ Begin
         13 : R := '(~A)'#$A8#$EA#$CF#$CC#$C8#$C3;
         14 : R := 'Ordine ~alfabetic'#$C7;
       End;
-    262 :
+    269 :
       Case Lg Of
         1 : R := 'By ~category';
         2 : R := 'Nach ~Kategorie';
@@ -6263,7 +6407,7 @@ Begin
         13 : R := '(~C)'#$C9#$C6#$E1#$E4#$C7' '#$A9#$D3#$CD;
         14 : R := 'Dup'#$C7' ~categorie';
       End;
-    263 :
+    270 :
       Case Lg Of
         1 : R := 'Disk Partitioning';
         2 : R := 'Festplattenpartitionierung';
@@ -6281,7 +6425,7 @@ Begin
         13 : R := #$BE#$C7#$D1#$E2#$99#$C7' '#$EF#$EA#$D3#$E2#$CA;
         14 : R := 'Parti'#$EE'ionare discuri';
       End;
-    264 :
+    271 :
       Case Lg Of
         1 : R := 'No mouse.';
         2 : R := 'Keine Maus.';
@@ -6299,7 +6443,7 @@ Begin
         13 : R := '.'#$C9#$D1#$A5#$E1' '#$CF#$CC#$E8#$CA' '#$9D;
         14 : R := 'F'#$C7'r'#$C7' mouse.';
       End;
-    265 :
+    272 :
       Case Lg Of
         1 : R := 'Pascal Developer';
         2 : R := 'Pascal Developer';
@@ -6316,7 +6460,7 @@ Begin
         13 : R := 'Pascal Developer';
         14 : R := 'Pascal Developer';
       End;
-    266 :
+    273 :
       Case Lg Of
         1 : R := 'Pascal/4 Developer';
         2 : R := 'Pascal/4 Developer';
@@ -6333,7 +6477,7 @@ Begin
         13 : R := 'Pascal/4 Developer';
         14 : R := 'Pascal/4 Developer';
       End;
-    267 :
+    274 :
       Case Lg Of
         1 : R := 'PascalFlow';
         2 : R := 'PascalFlow';
@@ -6350,7 +6494,7 @@ Begin
         13 : R := 'PascalFlow';
         14 : R := 'PascalFlow';
       End;
-    268 :
+    275 :
       Case Lg Of
         1 : R := 'Patience';
         2 : R := 'Patience';
@@ -6367,7 +6511,7 @@ Begin
         13 : R := #$D1#$C8#$D5#$E4#$C7;
         14 : R := 'Pasien'#$EE#$C7;
       End;
-    269 :
+    276 :
       Case Lg Of
         1 : R := 'Country';
         2 : R := 'Land';
@@ -6384,7 +6528,7 @@ Begin
         13 : R := #$CF#$E4#$C8#$E4#$C7;
         14 : R := #$DD'ar'#$C7;
       End;
-    270 :
+    277 :
       Case Lg Of
         1 : R := 'Country: country codes and formats (COUNTRY= line in CONFIG.SYS). Time, Date, Numbers: formats used by Presentation Manager programs (OS2.INI, PM_National). Cancel: values when the notebook was opened; Default: country values.';
         2 : R := 'Land: Codes und Formate des Landes (Zeile COUNTRY= in CONFIG.SYS). Uhrzeit, Datum, Zahlen: Formate der Presentation-Manager-Programme (OS2.INI, PM_National). Abbrechen: Werte beim '#$99
@@ -6446,7 +6590,7 @@ Begin
         + ', Dat'#$C7', Numere: formate folosite de programele Presentation Manager (OS2.INI, PM_National). Anulare: valorile de la deschiderea carnetului; Implicit: valorile '#$EE
         + #$C7'rii.';
       End;
-    271 :
+    278 :
       Case Lg Of
         1 : R := 'Netherlands';
         2 : R := 'Niederlande';
@@ -6463,7 +6607,7 @@ Begin
         13 : R := #$C7#$CF#$E6#$E4#$E8#$E7;
         14 : R := #$DD#$C7'rile de Jos';
       End;
-    272 :
+    279 :
       Case Lg Of
         1 : R := 'PhotoEditor';
         2 : R := 'PhotoEditor';
@@ -6480,7 +6624,7 @@ Begin
         13 : R := 'PhotoEditor';
         14 : R := 'PhotoEditor';
       End;
-    273 :
+    280 :
       Case Lg Of
         1 : R := 'Comet cursor (pointer trail)';
         2 : R := 'Kometenzeiger (Zeigerspur)';
@@ -6501,7 +6645,7 @@ Begin
         + #$D4#$C4#$E5;
         14 : R := 'Indicator comet'#$C7' (urma indicatorului)';
       End;
-    274 :
+    281 :
       Case Lg Of
         1 : R := 'Pointers';
         2 : R := 'Zeiger';
@@ -6518,7 +6662,7 @@ Begin
         13 : R := #$AA#$C7#$D1#$D4#$C4#$E5#$E4#$C7;
         14 : R := 'Indicatori';
       End;
-    275 :
+    282 :
       Case Lg Of
         1 : R := 'Poker';
         2 : R := 'Poker';
@@ -6535,7 +6679,7 @@ Begin
         13 : R := #$D1#$E3#$E8#$C8#$E4#$C7;
         14 : R := 'Poker';
       End;
-    276 :
+    283 :
       Case Lg Of
         1 : R := 'Portugal';
         2 : R := 'Portugal';
@@ -6552,7 +6696,7 @@ Begin
         13 : R := #$FB#$A8#$F7#$CA#$D1#$C8#$E4#$C7;
         14 : R := 'Portugalia';
       End;
-    277 :
+    284 :
       Case Lg Of
         1 : R := 'Symbol position:';
         2 : R := 'Symbolposition:';
@@ -6569,7 +6713,7 @@ Begin
         13 : R := ':'#$D2#$E5#$D1#$E4#$C7' '#$C5#$D6#$E8#$E5;
         14 : R := 'Pozi'#$EE'ia simbolului:';
       End;
-    278 :
+    285 :
       Case Lg Of
         1 : R := 'PresentPoint';
         2 : R := 'PresentPoint';
@@ -6586,7 +6730,7 @@ Begin
         13 : R := 'PresentPoint';
         14 : R := 'PresentPoint';
       End;
-    279 :
+    286 :
       Case Lg Of
         1 : R := 'Productivity';
         2 : R := 'Produktivit'#$84't';
@@ -6603,7 +6747,7 @@ Begin
         13 : R := #$C9#$EA#$CC#$A8#$CA#$E6#$9D#$C7;
         14 : R := 'Productivitate';
       End;
-    280 :
+    287 :
       Case Lg Of
         1 : R := 'Properties';
         2 : R := 'Eigenschaften';
@@ -6620,7 +6764,7 @@ Begin
         13 : R := #$BE#$C6#$A8#$D5#$CE;
         14 : R := 'Propriet'#$C7#$EE'i';
       End;
-    281 :
+    288 :
       Case Lg Of
         1 : R := 'Four in a Row';
         2 : R := 'Vier gewinnt';
@@ -6637,7 +6781,7 @@ Begin
         13 : R := #$BA#$D5' '#$F6#$E1' '#$C9#$EC#$C8#$D1#$C3;
         14 : R := 'Patru '#$8C'n linie';
       End;
-    282 :
+    289 :
       Case Lg Of
         1 : R := 'Python 3';
         2 : R := 'Python 3';
@@ -6654,7 +6798,7 @@ Begin
         13 : R := 'Python 3';
         14 : R := 'Python 3';
       End;
-    283 :
+    290 :
       Case Lg Of
         1 : R := 'When an object with the same name exists:';
         2 : R := 'Wenn ein gleichnamiges Objekt existiert:';
@@ -6675,7 +6819,7 @@ Begin
         + #$E8' '#$CF#$E6#$D9;
         14 : R := 'C'#$83'nd exist'#$C7' deja un obiect cu acela'#$AD'i nume:';
       End;
-    284 :
+    291 :
       Case Lg Of
         1 : R := 'Bowling';
         2 : R := 'Kegeln';
@@ -6692,7 +6836,7 @@ Begin
         13 : R := #$AD#$E6#$EA#$E4#$E8#$C8#$E4#$C7;
         14 : R := 'Popice';
       End;
-    285 :
+    292 :
       Case Lg Of
         1 : R := 'Fast';
         2 : R := 'Schnell';
@@ -6709,7 +6853,7 @@ Begin
         13 : R := #$C5#$EA#$D1#$D3;
         14 : R := 'Rapid';
       End;
-    286 :
+    293 :
       Case Lg Of
         1 : R := 'Command Reference';
         2 : R := 'Befehlsreferenz';
@@ -6727,7 +6871,7 @@ Begin
         13 : R := #$D1#$E5#$C7#$E8#$99#$C7' '#$C5#$CC#$D1#$E5;
         14 : R := 'Referin'#$EE'a comenzilor';
       End;
-    287 :
+    294 :
       Case Lg Of
         1 : R := 'Rename';
         2 : R := 'Umbenennen';
@@ -6744,7 +6888,7 @@ Begin
         13 : R := #$C9#$EA#$E5#$D3#$CA' '#$C9#$CF#$A8#$D9#$C7;
         14 : R := 'Redenumire';
       End;
-    288 :
+    295 :
       Case Lg Of
         1 : R := 'Screen resolution:';
         2 : R := 'Bildschirmaufl'#$94'sung:';
@@ -6761,7 +6905,7 @@ Begin
         13 : R := ':'#$C9#$D4#$A8#$D4#$E4#$C7' '#$C9#$E2#$CF;
         14 : R := 'Rezolu'#$EE'ia ecranului:';
       End;
-    289 :
+    296 :
       Case Lg Of
         1 : R := 'Success';
         2 : R := 'Erfolg';
@@ -6778,7 +6922,7 @@ Begin
         13 : R := #$AE#$CC#$E6;
         14 : R := 'Reu'#$AD'it';
       End;
-    290 :
+    297 :
       Case Lg Of
         1 : R := 'Red';
         2 : R := 'Rot';
@@ -6795,7 +6939,7 @@ Begin
         13 : R := #$D1#$E5#$CD#$C3;
         14 : R := 'Ro'#$AD'u';
       End;
-    291 :
+    298 :
       Case Lg Of
         1 : R := 'Dark Red';
         2 : R := 'Dunkelrot';
@@ -6812,7 +6956,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$D1#$E5#$CD#$C3;
         14 : R := 'Ro'#$AD'u '#$8C'nchis';
       End;
-    292 :
+    299 :
       Case Lg Of
         1 : R := 'Roulette';
         2 : R := 'Roulette';
@@ -6829,7 +6973,7 @@ Begin
         13 : R := #$AA#$EA#$E4#$E8#$D1#$E4#$C7;
         14 : R := 'Rulet'#$C7;
       End;
-    293 :
+    300 :
       Case Lg Of
         1 : R := 'United Kingdom';
         2 : R := 'Gro'#$E1'britannien';
@@ -6846,7 +6990,7 @@ Begin
         13 : R := #$C9#$CF#$CD#$CA#$E5#$E4#$C7' '#$C9#$E3#$E4#$E5#$E5#$E4#$C7;
         14 : R := 'Regatul Unit';
       End;
-    294 :
+    301 :
       Case Lg Of
         1 : R := 'Auto Summary (Sumy)';
         2 : R := 'Auto-Zusammenfassung (Sumy)';
@@ -6863,7 +7007,7 @@ Begin
         13 : R := '(Sumy) '#$F6#$E4#$C2' '#$BE#$EA#$CE#$E4#$CA;
         14 : R := 'Rezumat automat (Sumy)';
       End;
-    295 :
+    302 :
       Case Lg Of
         1 : R := 'SQL Developer';
         2 : R := 'SQL Developer';
@@ -6880,7 +7024,7 @@ Begin
         13 : R := 'SQL Developer';
         14 : R := 'SQL Developer';
       End;
-    296 :
+    303 :
       Case Lg Of
         1 : R := 'Sample Accounting';
         2 : R := 'Sample Accounting';
@@ -6897,7 +7041,7 @@ Begin
         13 : R := 'Sample Accounting';
         14 : R := 'Sample Accounting';
       End;
-    297 :
+    304 :
       Case Lg Of
         1 : R := 'ScanDisk';
         2 : R := 'ScanDisk';
@@ -6914,7 +7058,7 @@ Begin
         13 : R := 'ScanDisk';
         14 : R := 'ScanDisk';
       End;
-    298 :
+    305 :
       Case Lg Of
         1 : R := 'Science';
         2 : R := 'Wissenschaft';
@@ -6931,7 +7075,7 @@ Begin
         13 : R := #$EF#$E8#$E4#$EC#$E4#$C7;
         14 : R := #$B8'tiin'#$EE#$C7;
       End;
-    299 :
+    306 :
       Case Lg Of
         1 : R := 'Separator:';
         2 : R := 'Trennzeichen:';
@@ -6948,7 +7092,7 @@ Begin
         13 : R := ':'#$FB#$D5#$A8#$E1#$E4#$C7;
         14 : R := 'Separator:';
       End;
-    300 :
+    307 :
       Case Lg Of
         1 : R := 'List separator:';
         2 : R := 'Listentrennzeichen:';
@@ -6966,7 +7110,7 @@ Begin
         13 : R := ':'#$C9#$E5#$C6#$A8#$E2#$E4#$C7' '#$FB#$D5#$A8#$E1;
         14 : R := 'Separator de list'#$C7':';
       End;
-    301 :
+    308 :
       Case Lg Of
         1 : R := 'Decimal separator:';
         2 : R := 'Dezimaltrennzeichen:';
@@ -6984,7 +7128,7 @@ Begin
         13 : R := ':'#$FD#$D1#$D4#$EC#$E4#$C7' '#$FB#$D5#$A8#$E1#$E4#$C7;
         14 : R := 'Separator zecimal:';
       End;
-    302 :
+    309 :
       Case Lg Of
         1 : R := 'Thousands separator:';
         2 : R := 'Tausendertrennzeichen:';
@@ -7001,7 +7145,7 @@ Begin
         13 : R := ':'#$BA#$9D#$F9#$C7' '#$FB#$D5#$A8#$E1;
         14 : R := 'Separator de mii:';
       End;
-    303 :
+    310 :
       Case Lg Of
         1 : R := 'Remote Desktop Server';
         2 : R := 'Remotedesktop-Server';
@@ -7021,7 +7165,7 @@ Begin
         + #$CF#$A8#$CE;
         14 : R := 'Server desktop la distan'#$EE#$C7;
       End;
-    304 :
+    311 :
       Case Lg Of
         1 : R := 'SSH Server';
         2 : R := 'SSH-Server';
@@ -7038,7 +7182,7 @@ Begin
         13 : R := 'SSH '#$EF#$CF#$A8#$CE;
         14 : R := 'Server SSH';
       End;
-    305 :
+    312 :
       Case Lg Of
         1 : R := 'Web Server';
         2 : R := 'Webserver';
@@ -7055,7 +7199,7 @@ Begin
         13 : R := #$A9#$EA#$E8#$E4#$C7' '#$EF#$CF#$A8#$CE;
         14 : R := 'Server Web';
       End;
-    306 :
+    313 :
       Case Lg Of
         1 : R := 'Game Server';
         2 : R := 'Spieleserver';
@@ -7072,7 +7216,7 @@ Begin
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7' '#$EF#$CF#$A8#$CE;
         14 : R := 'Server de jocuri';
       End;
-    307 :
+    314 :
       Case Lg Of
         1 : R := 'Planet Simulator';
         2 : R := 'Planetensimulator';
@@ -7089,7 +7233,7 @@ Begin
         13 : R := #$A9#$E3#$C7#$E8#$E3#$E4#$C7' '#$F6#$E3#$A8#$CD#$E5;
         14 : R := 'Simulator de planet'#$C7;
       End;
-    308 :
+    315 :
       Case Lg Of
         1 : R := 'Soccer';
         2 : R := 'Fu'#$E1'ball';
@@ -7106,7 +7250,7 @@ Begin
         13 : R := #$EF#$CF#$E2#$E4#$C7' '#$C9#$D1#$E3;
         14 : R := 'Fotbal';
       End;
-    309 :
+    316 :
       Case Lg Of
         1 : R := 'Soko-Ban';
         2 : R := 'Soko-Ban';
@@ -7123,7 +7267,7 @@ Begin
         13 : R := #$F2#$A8#$C8#$E8#$E3#$E8#$D3;
         14 : R := 'Soko-Ban';
       End;
-    310 :
+    317 :
       Case Lg Of
         1 : R := 'SolderRun-BPM';
         2 : R := 'SolderRun-BPM';
@@ -7140,7 +7284,7 @@ Begin
         13 : R := 'SolderRun-BPM';
         14 : R := 'SolderRun-BPM';
       End;
-    311 :
+    318 :
       Case Lg Of
         1 : R := 'Solitaire - Klondike';
         2 : R := 'Solit'#$84'r - Klondike';
@@ -7159,7 +7303,7 @@ Begin
         13 : R := #$FC#$EA#$C7#$CF#$E6#$E8#$E4#$E3' - '#$D1#$EA#$CA#$EA#$E4#$E8#$D3;
         14 : R := 'Solitaire - Klondike';
       End;
-    312 :
+    319 :
       Case Lg Of
         1 : R := 'Wind Tunnel';
         2 : R := 'Windkanal';
@@ -7177,7 +7321,7 @@ Begin
         13 : R := #$F6#$C6#$C7#$E8#$F4#$E4#$C7' '#$F8#$E1#$E6#$E4#$C7;
         14 : R := 'Suflerie';
       End;
-    313 :
+    320 :
       Case Lg Of
         1 : R := 'Mouse - double-click delay:';
         2 : R := 'Maus - Doppelklickverz'#$94'gerung:';
@@ -7198,7 +7342,7 @@ Begin
         + ' - '#$C9#$D1#$A5#$E1#$E4#$C7;
         14 : R := 'Mouse - '#$8C'nt'#$83'rziere dublu clic:';
       End;
-    314 :
+    321 :
       Case Lg Of
         1 : R := 'Mouse: click to select, double-click to open, button 2 for the menu. Keyboard: arrows, Enter, Shift+F10 (menu), Ctrl+Esc (windows), F5, Del, Backspace, Alt+F4.';
         2 : R := 'Maus: Klick zum Ausw'#$84'hlen, Doppelklick zum '#$99'ffnen, Taste 2 f'#$81
@@ -7246,7 +7390,7 @@ Begin
         14 : R := 'Mouse: clic pentru selectare, dublu clic pentru deschidere, butonul 2 pentru meniu. Tastatur'#$C7
         + ': s'#$C7'ge'#$EE'i, Enter, Shift+F10 (meniu), Ctrl+Esc (ferestre), F5, Del, Backspace, Alt+F4.';
       End;
-    315 :
+    322 :
       Case Lg Of
         1 : R := 'Statistics';
         2 : R := 'Statistik';
@@ -7263,7 +7407,7 @@ Begin
         13 : R := #$AA#$A8#$EA#$C6#$A8#$D5#$CD#$9D#$C7;
         14 : R := 'Statistici';
       End;
-    316 :
+    323 :
       Case Lg Of
         1 : R := 'Game Statistics';
         2 : R := 'Spielstatistik';
@@ -7280,7 +7424,7 @@ Begin
         13 : R := #$A9#$A8#$EC#$E4#$99#$C7' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
         14 : R := 'Statistici de joc';
       End;
-    317 :
+    324 :
       Case Lg Of
         1 : R := 'Game statistics not available (GAMERS.DLL missing)';
         2 : R := 'Spielstatistik nicht verf'#$81'gbar (GAMERS.DLL fehlt)';
@@ -7303,7 +7447,7 @@ Begin
         + ' '#$A9#$A8#$EC#$E4#$99#$C7' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
         14 : R := 'Statistici de joc indisponibile (lipse'#$AD'te GAMERS.DLL)';
       End;
-    318 :
+    325 :
       Case Lg Of
         1 : R := 'Temperature Statistics';
         2 : R := 'Temperaturstatistik';
@@ -7322,7 +7466,7 @@ Begin
         + #$CD#$C7;
         14 : R := 'Statistici de temperatur'#$C7;
       End;
-    319 :
+    326 :
       Case Lg Of
         1 : R := 'StormView';
         2 : R := 'StormView';
@@ -7339,7 +7483,7 @@ Begin
         13 : R := 'StormView';
         14 : R := 'StormView';
       End;
-    320 :
+    327 :
       Case Lg Of
         1 : R := 'Sudoku';
         2 : R := 'Sudoku';
@@ -7356,7 +7500,7 @@ Begin
         13 : R := #$E8#$E3#$E8#$CF#$E8#$D3;
         14 : R := 'Sudoku';
       End;
-    321 :
+    328 :
       Case Lg Of
         1 : R := 'Sweden';
         2 : R := 'Schweden';
@@ -7373,7 +7517,7 @@ Begin
         13 : R := #$CF#$EA#$E8#$D3#$E4#$C7;
         14 : R := 'Suedia';
       End;
-    322 :
+    329 :
       Case Lg Of
         1 : R := 'Switzerland';
         2 : R := 'Schweiz';
@@ -7390,7 +7534,7 @@ Begin
         13 : R := #$C7#$D1#$D3#$EA#$E8#$D3;
         14 : R := 'Elve'#$EE'ia';
       End;
-    323 :
+    330 :
       Case Lg Of
         1 : R := 'Delete';
         2 : R := 'L'#$94'schen';
@@ -7407,7 +7551,7 @@ Begin
         13 : R := #$BA#$D0#$CD;
         14 : R := #$B8'terge';
       End;
-    324 :
+    331 :
       Case Lg Of
         1 : R := 'Currency symbol:';
         2 : R := 'W'#$84'hrungssymbol:';
@@ -7424,7 +7568,7 @@ Begin
         13 : R := ':'#$C9#$E4#$E5#$EC#$E4#$C7' '#$D2#$E5#$D1;
         14 : R := 'Simbol monetar:';
       End;
-    325 :
+    332 :
       Case Lg Of
         1 : R := 'System';
         2 : R := 'System';
@@ -7441,7 +7585,7 @@ Begin
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7;
         14 : R := 'Sistem';
       End;
-    326 :
+    333 :
       Case Lg Of
         1 : R := 'OS2-Zero System';
         2 : R := 'OS2-Zero-System';
@@ -7458,7 +7602,7 @@ Begin
         13 : R := 'OS2-Zero '#$EF#$A8#$D8#$E6;
         14 : R := 'Sistem OS2-Zero';
       End;
-    327 :
+    334 :
       Case Lg Of
         1 : R := 'OS/2 Security';
         2 : R := 'OS/2-Sicherheit';
@@ -7475,7 +7619,7 @@ Begin
         13 : R := 'OS/2 '#$F2#$A8#$E5#$C3;
         14 : R := 'Securitate OS/2';
       End;
-    328 :
+    335 :
       Case Lg Of
         1 : R := 'TCP/IP';
         2 : R := 'TCP/IP';
@@ -7492,7 +7636,7 @@ Begin
         13 : R := 'TCP/IP';
         14 : R := 'TCP/IP';
       End;
-    329 :
+    336 :
       Case Lg Of
         1 : R := 'Periodic Table';
         2 : R := 'Periodensystem';
@@ -7509,7 +7653,7 @@ Begin
         13 : R := #$D1#$D5#$A8#$E6#$EC#$E4#$C7' '#$FB#$E8#$CF#$CC;
         14 : R := 'Tabelul periodic';
       End;
-    330 :
+    337 :
       Case Lg Of
         1 : R := 'Pointer size:';
         2 : R := 'Zeigergr'#$94#$E1'e:';
@@ -7526,7 +7670,7 @@ Begin
         13 : R := ':'#$D1#$D4#$C4#$E5#$E4#$C7' '#$EF#$CC#$CD;
         14 : R := 'M'#$C7'rime indicator:';
       End;
-    331 :
+    338 :
       Case Lg Of
         1 : R := 'Trace Buffer';
         2 : R := 'Trace-Puffer';
@@ -7543,7 +7687,7 @@ Begin
         13 : R := #$C5#$C8#$CA#$CA#$E4#$C7' '#$F2#$D2#$CE#$E5;
         14 : R := 'Tampon de trasare';
       End;
-    332 :
+    339 :
       Case Lg Of
         1 : R := 'Technology';
         2 : R := 'Technologie';
@@ -7560,7 +7704,7 @@ Begin
         13 : R := #$A8#$EA#$CC#$E8#$E4#$E8#$E6#$E3#$CA#$E4#$C7;
         14 : R := 'Tehnologie';
       End;
-    333 :
+    340 :
       Case Lg Of
         1 : R := 'Load Test';
         2 : R := 'Lasttest';
@@ -7577,7 +7721,7 @@ Begin
         13 : R := #$FB#$E5#$CD#$E4#$C7' '#$D1#$A8#$C8#$CA#$CE#$C7;
         14 : R := 'Test sarcin'#$C7;
       End;
-    334 :
+    341 :
       Case Lg Of
         1 : R := 'Driving Test';
         2 : R := 'Fahrpr'#$81'fung';
@@ -7594,7 +7738,7 @@ Begin
         13 : R := #$C9#$CF#$A8#$EA#$E2#$E4#$C7' '#$D1#$A8#$C8#$CA#$CE#$C7;
         14 : R := 'Test conducere';
       End;
-    335 :
+    342 :
       Case Lg Of
         1 : R := 'Tic-Tac-Toe';
         2 : R := 'Tic-Tac-Toe';
@@ -7611,7 +7755,7 @@ Begin
         13 : R := #$E8#$C3' '#$BC#$E3#$C7;
         14 : R := 'Tic-Tac-Toe';
       End;
-    336 :
+    343 :
       Case Lg Of
         1 : R := 'Tic-Tac-Toe 3D';
         2 : R := 'Tic-Tac-Toe 3D';
@@ -7628,7 +7772,7 @@ Begin
         13 : R := '3D '#$E8#$C3' '#$BC#$E3#$C7;
         14 : R := 'Tic-Tac-Toe 3D';
       End;
-    337 :
+    344 :
       Case Lg Of
         1 : R := 'TileMan';
         2 : R := 'TileMan';
@@ -7645,7 +7789,7 @@ Begin
         13 : R := 'TileMan';
         14 : R := 'TileMan';
       End;
-    338 :
+    345 :
       Case Lg Of
         1 : R := 'Title';
         2 : R := 'Titel';
@@ -7662,7 +7806,7 @@ Begin
         13 : R := #$F2#$C7#$E8#$E6#$EC#$E4#$C7;
         14 : R := 'Titlu';
       End;
-    339 :
+    346 :
       Case Lg Of
         1 : R := 'Title:';
         2 : R := 'Titel:';
@@ -7679,7 +7823,7 @@ Begin
         13 : R := ':'#$F2#$C7#$E8#$E6#$EC#$E4#$C7;
         14 : R := 'Titlu:';
       End;
-    340 :
+    347 :
       Case Lg Of
         1 : R := 'Object title:';
         2 : R := 'Objekttitel:';
@@ -7697,7 +7841,7 @@ Begin
         13 : R := ':'#$F2#$C6#$A8#$E3#$E4#$C7' '#$F2#$C7#$E8#$E6#$D9;
         14 : R := 'Titlul obiectului:';
       End;
-    341 :
+    348 :
       Case Lg Of
         1 : R := 'Towers of Hanoi';
         2 : R := 'T'#$81'rme von Hanoi';
@@ -7714,7 +7858,7 @@ Begin
         13 : R := #$FD#$E8#$E6#$A8#$E7' '#$AD#$C7#$D1#$C8#$C3;
         14 : R := 'Turnurile din Hanoi';
       End;
-    342 :
+    349 :
       Case Lg Of
         1 : R := 'Language Translator';
         2 : R := 'Sprach'#$81'bersetzer';
@@ -7731,7 +7875,7 @@ Begin
         13 : R := #$AA#$A8#$F7#$E4#$E4#$C7' '#$EF#$CC#$D1#$CA#$E5;
         14 : R := 'Traduc'#$C7'tor de limbi';
       End;
-    343 :
+    350 :
       Case Lg Of
         1 : R := 'Mouse Trap';
         2 : R := 'Mausefalle';
@@ -7748,7 +7892,7 @@ Begin
         13 : R := #$F2#$C7#$D1#$C6#$E1#$E4#$C7' '#$C9#$CF#$EA#$D5#$E5;
         14 : R := 'Capcan'#$C7' '#$AD'oareci';
       End;
-    344 :
+    351 :
       Case Lg Of
         1 : R := 'Too many windows open. Close one.';
         2 : R := 'Zu viele Fenster ge'#$94'ffnet. Schlie'#$E1'en Sie eines.';
@@ -7773,7 +7917,7 @@ Begin
         + #$EA#$CB#$E3' '#$C9#$CD#$E8#$CA#$E1#$E5' '#$D0#$E1#$C7#$E8#$E6;
         14 : R := 'Prea multe ferestre deschise. '#$D7'nchide'#$EE'i una.';
       End;
-    345 :
+    352 :
       Case Lg Of
         1 : R := 'Too many sessions: close a program.';
         2 : R := 'Zu viele Sitzungen: Programm schlie'#$E1'en.';
@@ -7798,7 +7942,7 @@ Begin
         + #$D1#$EA#$CB#$E3' '#$AA#$A8#$D3#$E4#$CC;
         14 : R := 'Prea multe sesiuni: '#$8C'nchide'#$EE'i un program.';
       End;
-    346 :
+    353 :
       Case Lg Of
         1 : R := 'Trophies for';
         2 : R := 'Troph'#$84'en von';
@@ -7815,7 +7959,7 @@ Begin
         13 : R := #$A9#$D9#$9E#$E4#$C7' '#$D2#$C6#$C7#$E8#$CC;
         14 : R := 'Trofee pentru';
       End;
-    347 :
+    354 :
       Case Lg Of
         1 : R := 'A folder cannot be dropped into itself.';
         2 : R := 'Ein Ordner kann nicht in sich selbst abgelegt werden.';
@@ -7839,7 +7983,7 @@ Begin
         + #$C7' '#$F2#$E3#$E5#$EA' '#$9D;
         14 : R := 'Un dosar nu poate fi plasat '#$8C'n el '#$8C'nsu'#$AD'i.';
       End;
-    348 :
+    355 :
       Case Lg Of
         1 : R := 'A drive can be neither moved nor copied; Ctrl+Shift creates a shortcut.';
         2 : R := 'Ein Laufwerk kann weder verschoben noch kopiert werden; Strg+Umschalt erstellt eine Verkn'#$81
@@ -7873,7 +8017,7 @@ Begin
         14 : R := 'O unitate nu poate fi nici mutat'#$C7', nici copiat'#$C7'; Ctrl+Shift creeaz'#$C7
         + ' o scurt'#$C7'tur'#$C7'.';
       End;
-    349 :
+    356 :
       Case Lg Of
         1 : R := 'UniPascal Administration';
         2 : R := 'UniPascal Administration';
@@ -7890,7 +8034,7 @@ Begin
         13 : R := 'UniPascal Administration';
         14 : R := 'UniPascal Administration';
       End;
-    350 :
+    357 :
       Case Lg Of
         1 : R := 'Use the Task Manager to close an';
         2 : R := 'Verwenden Sie den Task-Manager, um eine';
@@ -7913,7 +8057,7 @@ Begin
         + #$CF#$CE#$CA#$D3#$C7;
         14 : R := #$D7'nchide'#$EE'i cu Managerul de activit'#$C7#$EE'i o';
       End;
-    351 :
+    358 :
       Case Lg Of
         1 : R := 'VCCTL - Cement and Concrete';
         2 : R := 'VCCTL - Zement und Beton';
@@ -7932,7 +8076,7 @@ Begin
         13 : R := #$C9#$E6#$A8#$D3#$D1#$CE#$E4#$C7#$E8' '#$AA#$E6#$E5#$D3#$9D#$C7' - VCCTL';
         14 : R := 'VCCTL - Ciment '#$AD'i beton';
       End;
-    352 :
+    359 :
       Case Lg Of
         1 : R := 'Lock Computer';
         2 : R := 'Computer sperren';
@@ -7951,7 +8095,7 @@ Begin
         13 : R := #$A9#$E8#$D3#$A8#$CD#$E4#$C7' '#$FB#$E1#$E2;
         14 : R := 'Blocare computer';
       End;
-    353 :
+    360 :
       Case Lg Of
         1 : R := 'Green';
         2 : R := 'Gr'#$81'n';
@@ -7968,7 +8112,7 @@ Begin
         13 : R := #$D1#$D6#$CE#$C3;
         14 : R := 'Verde';
       End;
-    354 :
+    361 :
       Case Lg Of
         1 : R := 'Dark Green';
         2 : R := 'Dunkelgr'#$81'n';
@@ -7985,7 +8129,7 @@ Begin
         13 : R := #$F2#$E3#$C7#$CF' '#$D1#$D6#$CE#$C3;
         14 : R := 'Verde '#$8C'nchis';
       End;
-    355 :
+    362 :
       Case Lg Of
         1 : R := 'Virtualization';
         2 : R := 'Virtualisierung';
@@ -8002,7 +8146,7 @@ Begin
         13 : R := #$C9#$EA#$D6#$C7#$D1#$CA#$E1#$9D#$C7' '#$C9#$A8#$E3#$A8#$CD#$E5#$E4#$C7;
         14 : R := 'Virtualizare';
       End;
-    356 :
+    363 :
       Case Lg Of
         1 : R := 'Image Viewer';
         2 : R := 'Bildbetrachter';
@@ -8020,7 +8164,7 @@ Begin
         13 : R := #$D1#$E8#$D5#$E4#$C7' '#$EB#$D1#$A8#$D9;
         14 : R := 'Vizor de imagini';
       End;
-    357 :
+    364 :
       Case Lg Of
         1 : R := 'Video Viewer';
         2 : R := 'Videobetrachter';
@@ -8037,7 +8181,7 @@ Begin
         13 : R := #$E8#$EA#$CF#$EA#$E1#$E4#$C7' '#$EB#$D1#$A8#$D9;
         14 : R := 'Vizor video';
       End;
-    358 :
+    365 :
       Case Lg Of
         1 : R := 'Visual Pascal';
         2 : R := 'Visual Pascal';
@@ -8054,7 +8198,7 @@ Begin
         13 : R := 'Visual Pascal';
         14 : R := 'Visual Pascal';
       End;
-    359 :
+    366 :
       Case Lg Of
         1 : R := 'Tracking speed';
         2 : R := 'Zeigergeschwindigkeit';
@@ -8072,7 +8216,7 @@ Begin
         13 : R := #$C9#$E3#$D1#$CD#$E4#$C7' '#$C9#$D9#$D1#$D3;
         14 : R := 'Vitez'#$C7' de deplasare';
       End;
-    360 :
+    367 :
       Case Lg Of
         1 : R := 'Viv'#$82'o';
         2 : R := 'Viv'#$82'o';
@@ -8089,7 +8233,7 @@ Begin
         13 : R := 'Viveo';
         14 : R := 'Viv'#$82'o';
       End;
-    361 :
+    368 :
       Case Lg Of
         1 : R := 'Web Developer';
         2 : R := 'Web Developer';
@@ -8106,7 +8250,7 @@ Begin
         13 : R := 'Web Developer';
         14 : R := 'Web Developer';
       End;
-    362 :
+    369 :
       Case Lg Of
         1 : R := 'WorDium';
         2 : R := 'WorDium';
@@ -8123,7 +8267,7 @@ Begin
         13 : R := 'WorDium';
         14 : R := 'WorDium';
       End;
-    363 :
+    370 :
       Case Lg Of
         1 : R := 'Workplace Shell';
         2 : R := 'Workplace Shell';
@@ -8140,7 +8284,7 @@ Begin
         13 : R := 'Workplace Shell';
         14 : R := 'Workplace Shell';
       End;
-    364 :
+    371 :
       Case Lg Of
         1 : R := 'Xiangqi';
         2 : R := 'Xiangqi';
@@ -8157,7 +8301,7 @@ Begin
         13 : R := #$F6#$D4#$CA#$F7#$E6#$A8#$EA#$D4;
         14 : R := 'Xiangqi';
       End;
-    365 :
+    372 :
       Case Lg Of
         1 : R := 'Yahtzee';
         2 : R := 'Yahtzee';
@@ -8174,7 +8318,7 @@ Begin
         13 : R := #$FD#$D2#$CA#$A8#$EA;
         14 : R := 'Yahtzee';
       End;
-    366 :
+    373 :
       Case Lg Of
         1 : R := 'Zero C# Developer';
         2 : R := 'Zero C# Developer';
@@ -8191,7 +8335,7 @@ Begin
         13 : R := 'Zero C# Developer';
         14 : R := 'Zero C# Developer';
       End;
-    367 :
+    374 :
       Case Lg Of
         1 : R := 'Zero QBasic';
         2 : R := 'Zero QBasic';
@@ -8208,7 +8352,7 @@ Begin
         13 : R := 'Zero QBasic';
         14 : R := 'Zero QBasic';
       End;
-    368 :
+    375 :
       Case Lg Of
         1 : R := 'Leading zero (0.5)';
         2 : R := 'F'#$81'hrende Null (0,5)';
@@ -8225,7 +8369,7 @@ Begin
         13 : R := '(0,5) '#$C9#$E4#$D5#$A8#$E1#$E4#$C7' '#$FB#$C8#$E2' '#$D1#$E1#$D5;
         14 : R := 'Zero ini'#$EE'ial (0,5)';
       End;
-    369 :
+    376 :
       Case Lg Of
         1 : R := 'ZeroSpace';
         2 : R := 'ZeroSpace';
@@ -8242,7 +8386,7 @@ Begin
         13 : R := 'ZeroSpace';
         14 : R := 'ZeroSpace';
       End;
-    370 :
+    377 :
       Case Lg Of
         1 : R := 'show the existing window';
         2 : R := 'vorhandenes Fenster anzeigen';
@@ -8262,7 +8406,7 @@ Begin
         + #$D9;
         14 : R := 'afi'#$AD'eaz'#$C7' fereastra existent'#$C7;
       End;
-    371 :
+    378 :
       Case Lg Of
         1 : R := 'add a number to the name';
         2 : R := 'Nummer an den Namen anh'#$84'ngen';
@@ -8280,7 +8424,7 @@ Begin
         13 : R := #$EF#$D3#$9D#$C7' '#$F5#$E4#$C7' '#$EF#$E2#$D1' '#$C9#$E1#$A8#$D6#$C7;
         14 : R := 'adaug'#$C7' un num'#$C7'r la nume';
       End;
-    372 :
+    379 :
       Case Lg Of
         1 : R := 'application that is not responding.';
         2 : R := 'nicht reagierende Anwendung zu beenden.';
@@ -8301,7 +8445,7 @@ Begin
         13 : R := '.'#$A9#$EA#$CC#$CA#$D3#$EA' '#$9D' '#$F8#$EA#$C8#$D7#$CA;
         14 : R := 'aplica'#$EE'ie care nu r'#$C7'spunde.';
       End;
-    373 :
+    380 :
       Case Lg Of
         1 : R := 'none';
         2 : R := 'keines';
@@ -8318,7 +8462,7 @@ Begin
         13 : R := #$C1#$F6#$D4' '#$9D;
         14 : R := 'niciunul';
       End;
-    374 :
+    381 :
       Case Lg Of
         1 : R := 'warn and do not create the object';
         2 : R := 'warnen und Objekt nicht erstellen';
@@ -8339,7 +8483,7 @@ Begin
         + #$EA#$D0#$CD#$CA#$E4#$C7;
         14 : R := 'avertizeaz'#$C7' '#$AD'i nu crea obiectul';
       End;
-    375 :
+    382 :
       Case Lg Of
         1 : R := 'white, black border';
         2 : R := 'wei'#$E1', schwarzer Rand';
@@ -8356,7 +8500,7 @@ Begin
         13 : R := #$C1#$C7#$CF#$E8#$D3' '#$C9#$E1#$A8#$CD' '#$AC#$EB#$EA#$C8#$C3;
         14 : R := 'alb, margine neagr'#$C7;
       End;
-    376 :
+    383 :
       Case Lg Of
         1 : R := 'button 1 only';
         2 : R := 'nur Taste 1';
@@ -8373,7 +8517,7 @@ Begin
         13 : R := #$D7#$E2#$E1' 1 '#$D1#$D2#$E4#$C7;
         14 : R := 'doar butonul 1';
       End;
-    377 :
+    384 :
       Case Lg Of
         1 : R := 'button 2 (and button 1)';
         2 : R := 'Taste 2 (und Taste 1)';
@@ -8391,7 +8535,7 @@ Begin
         13 : R := '(1 '#$D1#$D2#$E4#$C7#$E8') 2 '#$D1#$D2#$E4#$C7;
         14 : R := 'butonul 2 ('#$AD'i butonul 1)';
       End;
-    378 :
+    385 :
       Case Lg Of
         1 : R := 'swapped buttons (left-handed)';
         2 : R := 'vertauschte Tasten (Linksh'#$84'nder)';
@@ -8411,7 +8555,7 @@ Begin
         13 : R := '('#$D1#$D3#$D9#$C3') '#$C9#$D3#$E8#$E3#$EC#$E5' '#$D1#$C7#$D1#$D2#$C3;
         14 : R := 'butoane inversate (st'#$83'ngaci)';
       End;
-    379 :
+    386 :
       Case Lg Of
         1 : R := 'button 2 click';
         2 : R := 'Klick mit Taste 2';
@@ -8428,7 +8572,7 @@ Begin
         13 : R := '2 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6;
         14 : R := 'clic pe butonul 2';
       End;
-    380 :
+    387 :
       Case Lg Of
         1 : R := 'button 3 click (middle)';
         2 : R := 'Klick mit Taste 3 (Mitte)';
@@ -8447,7 +8591,7 @@ Begin
         13 : R := '('#$D7#$D3#$E8#$99#$C7') 3 '#$D1#$D2#$E4#$C7' '#$D1#$E2#$E6;
         14 : R := 'clic pe butonul 3 (mijloc)';
       End;
-    381 :
+    388 :
       Case Lg Of
         1 : R := 'button 1 double-click on the desktop';
         2 : R := 'Doppelklick mit Taste 1 auf den Desktop';
@@ -8468,7 +8612,7 @@ Begin
         + #$A8#$C8' '#$AD#$E8#$CF#$D2#$E5' '#$D1#$E2#$E6;
         14 : R := 'dublu clic cu butonul 1 pe desktop';
       End;
-    382 :
+    389 :
       Case Lg Of
         1 : R := 'right-handed';
         2 : R := 'Rechtsh'#$84'nder';
@@ -8485,7 +8629,7 @@ Begin
         13 : R := #$F2#$E5#$EA#$C3;
         14 : R := 'dreptaci';
       End;
-    383 :
+    390 :
       Case Lg Of
         1 : R := 'in detail...';
         2 : R := 'im Detail...';
@@ -8502,7 +8646,7 @@ Begin
         13 : R := '...'#$C9#$E4#$D5#$E1#$E5#$E4#$C7;
         14 : R := 'detaliate...';
       End;
-    384 :
+    391 :
       Case Lg Of
         1 : R := 'unlock it.';
         2 : R := 'zu entsperren.';
@@ -8519,7 +8663,7 @@ Begin
         13 : R := '.'#$F3#$E4#$E1#$E2;
         14 : R := 'debloca'#$EE'i.';
       End;
-    385 :
+    392 :
       Case Lg Of
         1 : R := 'and has been locked.';
         2 : R := 'und wurde gesperrt.';
@@ -8537,7 +8681,7 @@ Begin
         13 : R := '.'#$F3#$E4#$E1#$E2' '#$EF#$CA' '#$CF#$E2#$E8;
         14 : R := #$AD'i a fost blocat.';
       End;
-    386 :
+    393 :
       Case Lg Of
         1 : R := 'and is used by programs started later';
         2 : R := 'und gilt f'#$81'r danach gestartete Programme';
@@ -8559,7 +8703,7 @@ Begin
         + #$C8#$E4#$E4' '#$EF#$CF#$CE#$CA#$D3#$EA#$E8;
         14 : R := #$AD'i este folosit'#$C7' de programele pornite ulterior';
       End;
-    387 :
+    394 :
       Case Lg Of
         1 : R := 'vertical frequency in Hz';
         2 : R := 'Vertikalfrequenz in Hz';
@@ -8578,7 +8722,7 @@ Begin
         + #$CA#$E4#$C7;
         14 : R := 'frecven'#$EE'a vertical'#$C7' '#$8C'n Hz';
       End;
-    388 :
+    395 :
       Case Lg Of
         1 : R := 'left-handed';
         2 : R := 'Linksh'#$84'nder';
@@ -8595,7 +8739,7 @@ Begin
         13 : R := #$D1#$D3#$D9#$C3;
         14 : R := 'st'#$83'ngaci';
       End;
-    389 :
+    396 :
       Case Lg Of
         1 : R := 'large (32 x 32)';
         2 : R := 'gro'#$E1' (32 x 32)';
@@ -8612,7 +8756,7 @@ Begin
         13 : R := '(32 x 32) '#$D1#$EA#$C8#$E3;
         14 : R := 'mare (32 x 32)';
       End;
-    390 :
+    397 :
       Case Lg Of
         1 : R := 'until a click';
         2 : R := 'bis zu einem Klick';
@@ -8629,7 +8773,7 @@ Begin
         13 : R := #$D1#$E2#$E6#$E4#$C7' '#$F5#$CA#$CD;
         14 : R := 'p'#$83'n'#$C7' la un clic';
       End;
-    391 :
+    398 :
       Case Lg Of
         1 : R := 'shutting down the system';
         2 : R := 'dem Herunterfahren';
@@ -8648,7 +8792,7 @@ Begin
         13 : R := #$EF#$A8#$D8#$E6#$E4#$C7' '#$FB#$EA#$F7#$D4#$CA' '#$BA#$A8#$E2#$EA#$C7;
         14 : R := 'oprirea sistemului';
       End;
-    392 :
+    399 :
       Case Lg Of
         1 : R := 'deleting a folder';
         2 : R := 'dem L'#$94'schen eines Ordners';
@@ -8665,7 +8809,7 @@ Begin
         13 : R := #$CF#$E4#$CC#$E5' '#$BA#$D0#$CD;
         14 : R := #$AD'tergerea unui dosar';
       End;
-    393 :
+    400 :
       Case Lg Of
         1 : R := 'deleting a file or a shortcut';
         2 : R := 'dem L'#$94'schen einer Datei/Verkn'#$81'pfung';
@@ -8685,7 +8829,7 @@ Begin
         13 : R := #$D1#$A8#$D5#$CA#$CE#$C7' '#$E8#$C3' '#$BA#$E4#$E5' '#$BA#$D0#$CD;
         14 : R := #$AD'tergerea unui fi'#$AD'ier sau scurt'#$C7'turi';
       End;
-    394 :
+    401 :
       Case Lg Of
         1 : R := 'width x height x number of colors';
         2 : R := 'Breite x H'#$94'he x Anzahl der Farben';
@@ -8704,7 +8848,7 @@ Begin
         + ' x '#$EB#$D1#$EC#$E4#$C7;
         14 : R := 'l'#$C7#$EE'ime x '#$8C'n'#$C7'l'#$EE'ime x num'#$C7'r de culori';
       End;
-    395 :
+    402 :
       Case Lg Of
         1 : R := 'black, white border';
         2 : R := 'schwarz, wei'#$E1'er Rand';
@@ -8721,7 +8865,7 @@ Begin
         13 : R := #$C1#$A8#$D6#$EA#$C8' '#$C9#$E1#$A8#$CD' '#$AC#$CF#$E8#$D3#$C3;
         14 : R := 'negru, margine alb'#$C7;
       End;
-    396 :
+    403 :
       Case Lg Of
         1 : R := 'normal (16 x 16)';
         2 : R := 'normal (16 x 16)';
@@ -8738,7 +8882,7 @@ Begin
         13 : R := '(16 x 16) '#$FD#$CF#$A8#$D9;
         14 : R := 'normal'#$C7' (16 x 16)';
       End;
-    397 :
+    404 :
       Case Lg Of
         1 : R := 'open a new window';
         2 : R := 'neues Fenster '#$94'ffnen';
@@ -8756,7 +8900,7 @@ Begin
         13 : R := #$C9#$CF#$EA#$CF#$CC' '#$C9#$D0#$E1#$A8#$E6' '#$AE#$CA#$E1;
         14 : R := 'deschide o fereastr'#$C7' nou'#$C7;
       End;
-    398 :
+    405 :
       Case Lg Of
         1 : R := 'version 0.1';
         2 : R := 'Version 0.1';
@@ -8773,7 +8917,7 @@ Begin
         13 : R := '0.1 '#$D1#$C7#$CF#$D5#$9D#$C7;
         14 : R := 'versiunea 0.1';
       End;
-    399 :
+    406 :
       Case Lg Of
         1 : R := '~Analyze/Repair disk...';
         2 : R := 'Datentr'#$84'ger ~pr'#$81'fen/reparieren...';
@@ -8791,7 +8935,7 @@ Begin
         13 : R := '...(~A)'#$BE#$D1#$E2#$E4#$C7' '#$AE#$9E#$D5#$C7'/'#$BE#$CD#$E1;
         14 : R := '~Analizeaz'#$C7'/Repar'#$C7' discul...';
       End;
-    400 :
+    407 :
       Case Lg Of
         1 : R := '~Folder';
         2 : R := '~Ordner';
@@ -8808,7 +8952,7 @@ Begin
         13 : R := '(~F)'#$CF#$E4#$CC#$E5;
         14 : R := '~Dosar';
       End;
-    401 :
+    408 :
       Case Lg Of
         1 : R := '~Parent folder';
         2 : R := #$9A'~bergeordneter Ordner';
@@ -8825,7 +8969,7 @@ Begin
         13 : R := '(~P)'#$FB#$D5#$99#$C7' '#$CF#$E4#$CC#$E5#$E4#$C7;
         14 : R := 'Dosarul ~p'#$C7'rinte';
       End;
-    402 :
+    409 :
       Case Lg Of
         1 : R := 'OS2-Zero ~Explorer';
         2 : R := 'OS2-Zero-~Explorer';
@@ -8842,7 +8986,7 @@ Begin
         13 : R := '(OS2-Zero(~E '#$BA#$D4#$E3#$CA#$D3#$E5;
         14 : R := '~Exploratorul OS2-Zero';
       End;
-    403 :
+    410 :
       Case Lg Of
         1 : R := '~Export statistics';
         2 : R := 'Statistik ~exportieren';
@@ -8859,7 +9003,7 @@ Begin
         13 : R := '(~E)'#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$9D#$C7' '#$D1#$EA#$CF#$D5#$CA;
         14 : R := '~Export'#$C7' statisticile';
       End;
-    404 :
+    411 :
       Case Lg Of
         1 : R := '~Close';
         2 : R := '~Schlie'#$E1'en';
@@ -8876,7 +9020,7 @@ Begin
         13 : R := '(~C)'#$F8#$9E#$DA#$C7;
         14 : R := #$D7'n~chide';
       End;
-    405 :
+    412 :
       Case Lg Of
         1 : R := '~Command file';
         2 : R := '~Befehlsdatei';
@@ -8893,7 +9037,7 @@ Begin
         13 : R := '(~C)'#$D1#$E5#$C7#$E8#$C3' '#$BA#$E4#$E5;
         14 : R := 'Fi'#$AD'ier de ~comenzi';
       End;
-    406 :
+    413 :
       Case Lg Of
         1 : R := '~Format disk...';
         2 : R := 'Datentr'#$84'ger ~formatieren...';
@@ -8912,7 +9056,7 @@ Begin
         13 : R := '...(~F)'#$BE#$D1#$E2#$E4#$C7' '#$C9#$C6#$EA#$F4#$CA;
         14 : R := '~Formateaz'#$C7' discul...';
       End;
-    407 :
+    414 :
       Case Lg Of
         1 : R := '~Task Manager';
         2 : R := '~Task-Manager';
@@ -8929,7 +9073,7 @@ Begin
         13 : R := '(~T)'#$EF#$A8#$F4#$E5#$E4#$C7' '#$C9#$D1#$C7#$CF#$C7;
         14 : R := '~Manager activit'#$C7#$EE'i';
       End;
-    408 :
+    415 :
       Case Lg Of
         1 : R := '~Bitmap image';
         2 : R := '~Bitmap-Bild';
@@ -8947,7 +9091,7 @@ Begin
         13 : R := '(~B)'#$C9#$EA#$D7#$E2#$E6' '#$C9#$D1#$E8#$D5;
         14 : R := 'Imagine ~bitmap';
       End;
-    409 :
+    416 :
       Case Lg Of
         1 : R := '~Import statistics...';
         2 : R := 'Statistik ~importieren...';
@@ -8965,7 +9109,7 @@ Begin
         + #$C7;
         14 : R := '~Import'#$C7' statisticile...';
       End;
-    410 :
+    417 :
       Case Lg Of
         1 : R := 'System ~information';
         2 : R := 'System~informationen';
@@ -8983,7 +9127,7 @@ Begin
         13 : R := '(~I)'#$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$A8#$E5#$E8#$E4#$EC#$E5;
         14 : R := '~Informa'#$EE'ii sistem';
       End;
-    411 :
+    418 :
       Case Lg Of
         1 : R := '~Invert selection';
         2 : R := 'Auswahl ~umkehren';
@@ -9000,7 +9144,7 @@ Begin
         13 : R := '(~I)'#$CF#$EA#$CF#$CD#$CA#$E4#$C7' '#$BC#$E3#$D9;
         14 : R := '~Inverseaz'#$C7' selec'#$EE'ia';
       End;
-    412 :
+    419 :
       Case Lg Of
         1 : R := 'Command prompt ~here';
         2 : R := 'Eingabe~aufforderung hier';
@@ -9021,7 +9165,7 @@ Begin
         13 : R := '(~I)'#$A8#$E6#$E7' '#$D1#$E5#$C7#$E8#$99#$C7' '#$F3#$CC#$E8#$E5;
         14 : R := 'Prompt de comand'#$C7' ~aici';
       End;
-    413 :
+    420 :
       Case Lg Of
         1 : R := 'Window ~list';
         2 : R := 'Fenster~liste';
@@ -9038,7 +9182,7 @@ Begin
         13 : R := '(~W)'#$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
         14 : R := '~List'#$C7' ferestre';
       End;
-    414 :
+    421 :
       Case Lg Of
         1 : R := '~Edit (Notepad)';
         2 : R := '~Bearbeiten (Editor)';
@@ -9055,7 +9199,7 @@ Begin
         13 : R := '(~M)('#$C9#$D1#$E3#$E1#$E5#$E4#$C7') '#$D1#$EA#$D1#$CD#$CA;
         14 : R := '~Editeaz'#$C7' (Notepad)';
       End;
-    415 :
+    422 :
       Case Lg Of
         1 : R := '~Web Browser';
         2 : R := '~Webbrowser';
@@ -9072,7 +9216,7 @@ Begin
         13 : R := '(~B)'#$A9#$EA#$E8#$E4#$C7' '#$AE#$E1#$D5#$CA#$E5;
         14 : R := '~Navigator web';
       End;
-    416 :
+    423 :
       Case Lg Of
         1 : R := '~Unsorted';
         2 : R := '~Unsortiert';
@@ -9089,7 +9233,7 @@ Begin
         13 : R := '(~U)'#$D2#$D1#$E1' '#$F2#$E8#$CF#$C8;
         14 : R := '~Nesortat';
       End;
-    417 :
+    424 :
       Case Lg Of
         1 : R := '~New';
         2 : R := '~Neu';
@@ -9106,7 +9250,7 @@ Begin
         13 : R := '(~N)'#$CF#$EA#$CF#$CC;
         14 : R := '~Nou';
       End;
-    418 :
+    425 :
       Case Lg Of
         1 : R := '~Open';
         2 : R := #$99'~ffnen';
@@ -9123,7 +9267,7 @@ Begin
         13 : R := '(~O)'#$AE#$CA#$E1;
         14 : R := '~Deschide';
       End;
-    419 :
+    426 :
       Case Lg Of
         1 : R := 'System ~settings...';
         2 : R := 'System~einstellungen...';
@@ -9140,7 +9284,7 @@ Begin
         13 : R := '...(~S)'#$EF#$A8#$D8#$E6#$E4#$C7' '#$AA#$C7#$CF#$C7#$CF#$D9#$C7;
         14 : R := '~Set'#$C7'ri sistem...';
       End;
-    420 :
+    427 :
       Case Lg Of
         1 : R := '~Properties';
         2 : R := '~Eigenschaften';
@@ -9157,7 +9301,7 @@ Begin
         13 : R := '(~P)'#$BE#$C6#$A8#$D5#$CE;
         14 : R := '~Propriet'#$C7#$EE'i';
       End;
-    421 :
+    428 :
       Case Lg Of
         1 : R := '~Arrange';
         2 : R := '~Anordnen';
@@ -9174,7 +9318,7 @@ Begin
         13 : R := '(~R)'#$A9#$EA#$CA#$D1#$CA#$E4#$C7' '#$C9#$CF#$A8#$D9#$C7;
         14 : R := '~Aranjeaz'#$C7;
       End;
-    422 :
+    429 :
       Case Lg Of
         1 : R := '~Detailed statistics...';
         2 : R := '~Detaillierte Statistik...';
@@ -9192,7 +9336,7 @@ Begin
         13 : R := '...(~S)'#$C9#$E4#$D5#$E1#$E5' '#$AA#$A8#$EA#$C6#$A8#$D5#$CD#$C7;
         14 : R := 'Statistici ~detaliate...';
       End;
-    423 :
+    430 :
       Case Lg Of
         1 : R := 'S~ort';
         2 : R := '~Sortieren';
@@ -9209,7 +9353,7 @@ Begin
         13 : R := '(~S)'#$D2#$D1#$E1;
         14 : R := '~Sorteaz'#$C7;
       End;
-    424 :
+    431 :
       Case Lg Of
         1 : R := 'Settings';
         2 : R := 'Einstellungen';
@@ -9226,7 +9370,7 @@ Begin
         13 : R := #$AA#$C7#$CF#$C7#$CF#$D9#$9D#$C7;
         14 : R := 'Set'#$C7'ri';
       End;
-    425 :
+    432 :
       Case Lg Of
         1 : R := 'Page 1 of 1';
         2 : R := 'Seite 1 von 1';
@@ -9243,7 +9387,7 @@ Begin
         13 : R := '1 '#$F2#$E5' 1 '#$C9#$CD#$E1#$D5#$E4#$C7;
         14 : R := 'Pagina 1 din 1';
       End;
-    426 :
+    433 :
       Case Lg Of
         1 : R := 'The desktop changes language at once.';
         2 : R := 'Der Desktop wechselt sofort die Sprache.';
@@ -9264,7 +9408,7 @@ Begin
         + #$E4' '#$D1#$EA#$F7#$CA#$CA;
         14 : R := 'Desktopul '#$8C#$AD'i schimb'#$C7' limba imediat.';
       End;
-    427 :
+    434 :
       Case Lg Of
         1 : R := 'Cu~t';
         2 : R := '~Ausschneiden';
@@ -9281,7 +9425,7 @@ Begin
         13 : R := '(~T)'#$BE#$E2;
         14 : R := '~Taie';
       End;
-    428 :
+    435 :
       Case Lg Of
         1 : R := '~Copy';
         2 : R := '~Kopieren';
@@ -9298,7 +9442,7 @@ Begin
         13 : R := '(~C)'#$AF#$D3#$E6;
         14 : R := '~Copiaz'#$C7;
       End;
-    429 :
+    436 :
       Case Lg Of
         1 : R := '~Paste';
         2 : R := '~Einf'#$81'gen';
@@ -9315,7 +9459,7 @@ Begin
         13 : R := '(~P)'#$F8#$D5#$E4;
         14 : R := '~Lipe'#$AD'te';
       End;
-    430 :
+    437 :
       Case Lg Of
         1 : R := 'Select ~all';
         2 : R := '~Alles ausw'#$84'hlen';
@@ -9332,7 +9476,7 @@ Begin
         13 : R := '(~A)'#$FB#$E3#$E4#$C7' '#$CF#$EA#$CF#$CD#$CA;
         14 : R := 'Selecteaz'#$C7' t~otul';
       End;
-    431 :
+    438 :
       Case Lg Of
         1 : R := '~Refresh';
         2 : R := '~Aktualisieren';
@@ -9349,7 +9493,7 @@ Begin
         13 : R := '(~R)'#$AB#$EA#$CF#$CD#$CA;
         14 : R := '~Actualizeaz'#$C7;
       End;
-    432 :
+    439 :
       Case Lg Of
         1 : R := '~Delete...';
         2 : R := '~L'#$94'schen...';
@@ -9366,7 +9510,7 @@ Begin
         13 : R := '...(~D)'#$BA#$D0#$CD;
         14 : R := #$B8'te~rge...';
       End;
-    433 :
+    440 :
       Case Lg Of
         1 : R := 'Re~name...';
         2 : R := '~Umbenennen...';
@@ -9388,13 +9532,8492 @@ Begin
 End;
 { --- fin des traductions du bureau --- }
 
+{ --- debut des trente-deux langues (TOOLS/MKLANGS.PY) --- }
+{ ECRIT PAR TOOLS/MKLANGS.PY (donnees de TOOLS/LANGUES.PY et
+  TOOLS/TRAD/*.TXT) : ne pas modifier a la main.
+  Les 47 langues : LxCode (SET LANGUAGE=), LxCp (page de codes de
+  l'affichage), LxCtry (pays, code de COUNTRY=), LxRtl (1 : ecriture
+  de droite a gauche, texte en ordre visuel), LxLatin (nom en lettres
+  latines), LxNative (nom dans sa propre ecriture, octets de la page
+  LxCp), LxOrder (ordre de la liste des langues : ecritures latines,
+  grec, cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est). }
+Const
+  LxN = 47;
+  LxCode : Array[0..46] Of String[4] = (
+    'FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN', 'KR', 'RU', 'AR', 'RO', 'BN', 'BG', 'CA', 'HR', 'FI', 'EL', 'GU', 'HE', 'HI', 'HU', 'ID', 'KN', 'KK', 'LT', 'MS', 'ML', 'MR', 'NL', 'NO', 'OR', 'UR', 'PA', 'PL', 'SK', 'SL', 'TA', 'CS', 'TE', 'TH', 'TR', 'UA', 'VI');
+  LxCp : Array[0..46] Of LongInt = (
+    850, 850, 850, 850, 850, 850, 850, 850, 850, 932, 1381, 949, 866, 864, 852, 57003, 866, 850, 852, 850, 869, 57010, 862, 57002, 852, 850, 57008, 1048, 921, 850, 57009, 57002, 850, 850, 57007, 1006, 57011, 852, 852, 852, 57004, 852, 57005, 874, 857, 1125, 1258);
+  LxCtry : Array[0..46] Of LongInt = (
+    33, 1, 49, 34, 39, 355, 351, 46, 45, 81, 86, 82, 7, 785, 40, 880, 359, 34, 385, 358, 30, 91, 972, 91, 36, 62, 91, 997, 370, 60, 91, 91, 31, 47, 91, 92, 91, 48, 422, 386, 91, 421, 91, 66, 90, 380, 84);
+  LxRtl : Array[0..46] Of Byte = (
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+  LxOrder : Array[0..46] Of Byte = (
+    25, 29, 17, 41, 8, 2, 1, 3, 0, 18, 4, 28, 24, 32, 33, 37, 6, 14, 5, 38, 39, 19, 7, 46, 44, 20, 16, 27, 12, 45, 22, 13, 35, 15, 21, 23, 26, 30, 31, 34, 36, 40, 42, 43, 11, 9, 10);
+  LxLatin : Array[0..46] Of String[20] = (
+    'Francais',
+    'English',
+    'Deutsch',
+    'Espanol',
+    'Italiano',
+    'Shqip',
+    'Portugues',
+    'Svenska',
+    'Dansk',
+    'Nihongo',
+    'Zhongwen',
+    'Hangugeo',
+    'Russkiy',
+    'Arabiya',
+    'Romana',
+    'Bangla',
+    'Balgarski',
+    'Catala',
+    'Hrvatski',
+    'Suomi',
+    'Ellinika',
+    'Gujarati',
+    'Ivrit',
+    'Hindi',
+    'Magyar',
+    'Bahasa Indonesia',
+    'Kannada',
+    'Qazaq tili',
+    'Lietuviu',
+    'Bahasa Melayu',
+    'Malayalam',
+    'Marathi',
+    'Nederlands',
+    'Norsk',
+    'Odia',
+    'Urdu',
+    'Panjabi',
+    'Polski',
+    'Slovencina',
+    'Slovenscina',
+    'Tamil',
+    'Cestina',
+    'Telugu',
+    'Thai',
+    'Turkce',
+    'Ukrainska',
+    'Tieng Viet');
+  LxNative : Array[0..46] Of String[40] = (
+    'Fran'#$87'ais',   { FR }
+    'English',   { EN }
+    'Deutsch',   { GR }
+    'Espa'#$A4'ol',   { SP }
+    'Italiano',   { IT }
+    'Shqip',   { ALB }
+    'Portugu'#$88's',   { PT }
+    'Svenska',   { SE }
+    'Dansk',   { DK }
+    #$93#$FA#$96'{'#$8C#$EA,   { JP }
+    #$D6#$D0#$CE#$C4,   { CN }
+    #$C7#$D1#$B1#$B9#$BE#$EE,   { KR }
+    #$90#$E3#$E1#$E1#$AA#$A8#$A9,   { RU }
+    #$C9#$EA#$C8#$D1#$EC#$E4#$C7,   { AR }
+    'Rom'#$83'n'#$C7,   { RO }
+    #$CA#$DA#$A2#$D1#$DA,   { BN }
+    #$81#$EA#$AB#$A3#$A0#$E0#$E1#$AA#$A8,   { BG }
+    'Catal'#$85,   { CA }
+    'Hrvatski',   { HR }
+    'Suomi',   { FI }
+    #$A8#$E5#$E5#$E1#$E7#$E3#$E4#$9B,   { EL }
+    #$B5#$DD#$BA#$CF#$DA#$C2#$DC,   { GU }
+    #$9A#$89#$98#$81#$92,   { HE }
+    #$D8#$DB#$C6#$E8#$C4#$DC,   { HI }
+    'Magyar',   { HU }
+    'Bahasa Indonesia',   { ID }
+    #$B3#$C6#$E8#$C6#$BF,   { KN }
+    #$8D#$E0#$E7#$E0#$9D' '#$F2#$B3#$EB#$B3,   { KK }
+    'Lietuvi'#$F8,   { LT }
+    'Bahasa Melayu',   { MS }
+    #$CC#$D1#$CD#$DA#$D2#$A2,   { ML }
+    #$CC#$CF#$DA#$BE#$DC,   { MR }
+    'Nederlands',   { NL }
+    'Norsk',   { NO }
+    #$B0#$BF#$E9#$DB#$A5,   { OR }
+    #$F0#$C6#$C9#$B0,   { UR }
+    #$C8#$80#$BA#$DA#$CA#$DC,   { PA }
+    'Polski',   { PL }
+    'Sloven'#$9F'ina',   { SK }
+    'Sloven'#$E7#$9F'ina',   { SL }
+    #$C2#$CC#$DB#$D3#$E8,   { TA }
+    #$AC'e'#$E7'tina',   { CS }
+    #$C2#$E0#$D1#$DD#$B5#$DD,   { TE }
+    #$E4#$B7#$C2,   { TH }
+    'T'#$81'rk'#$87'e',   { TR }
+    #$93#$AA#$E0#$A0#$F9#$AD#$E1#$EC#$AA#$A0,   { UA }
+    'Ti'#$EA#$EC'ng Vi'#$EA#$F2't');   { VI }
+
+{ numero de la langue du code S (en majuscules) de SET LANGUAGE=, ou
+  d'un code aussi reconnu ; -1 s'il est inconnu }
+Function LxOfCode(S : String) : LongInt;
+Var K : LongInt;
+Begin
+  LxOfCode := -1;
+  If S = 'DE' Then S := 'GR';
+  If S = 'ES' Then S := 'SP';
+  If S = 'SQ' Then S := 'ALB';
+  If S = 'PRT' Then S := 'PT';
+  If S = 'SWE' Then S := 'SE';
+  If S = 'DNK' Then S := 'DK';
+  If S = 'JPN' Then S := 'JP';
+  If S = 'JA' Then S := 'JP';
+  If S = 'ZH' Then S := 'CN';
+  If S = 'CHN' Then S := 'CN';
+  If S = 'ZHO' Then S := 'CN';
+  If S = 'KO' Then S := 'KR';
+  If S = 'KOR' Then S := 'KR';
+  If S = 'RUS' Then S := 'RU';
+  If S = 'ARA' Then S := 'AR';
+  If S = 'ROU' Then S := 'RO';
+  If S = 'RUM' Then S := 'RO';
+  If S = 'BEN' Then S := 'BN';
+  If S = 'BUL' Then S := 'BG';
+  If S = 'CAT' Then S := 'CA';
+  If S = 'HRV' Then S := 'HR';
+  If S = 'CRO' Then S := 'HR';
+  If S = 'FIN' Then S := 'FI';
+  If S = 'ELL' Then S := 'EL';
+  If S = 'GRE' Then S := 'EL';
+  If S = 'GUJ' Then S := 'GU';
+  If S = 'HEB' Then S := 'HE';
+  If S = 'IW' Then S := 'HE';
+  If S = 'HIN' Then S := 'HI';
+  If S = 'HUN' Then S := 'HU';
+  If S = 'IND' Then S := 'ID';
+  If S = 'KAN' Then S := 'KN';
+  If S = 'KAZ' Then S := 'KK';
+  If S = 'KZ' Then S := 'KK';
+  If S = 'LIT' Then S := 'LT';
+  If S = 'MSA' Then S := 'MS';
+  If S = 'MAY' Then S := 'MS';
+  If S = 'MAL' Then S := 'ML';
+  If S = 'MAR' Then S := 'MR';
+  If S = 'NLD' Then S := 'NL';
+  If S = 'DUT' Then S := 'NL';
+  If S = 'NOR' Then S := 'NO';
+  If S = 'NB' Then S := 'NO';
+  If S = 'ORI' Then S := 'OR';
+  If S = 'ORY' Then S := 'OR';
+  If S = 'URD' Then S := 'UR';
+  If S = 'PAN' Then S := 'PA';
+  If S = 'PUN' Then S := 'PA';
+  If S = 'POL' Then S := 'PL';
+  If S = 'SLK' Then S := 'SK';
+  If S = 'SLO' Then S := 'SK';
+  If S = 'SLV' Then S := 'SL';
+  If S = 'TAM' Then S := 'TA';
+  If S = 'CZ' Then S := 'CS';
+  If S = 'CES' Then S := 'CS';
+  If S = 'CZE' Then S := 'CS';
+  If S = 'TEL' Then S := 'TE';
+  If S = 'THA' Then S := 'TH';
+  If S = 'TUR' Then S := 'TR';
+  If S = 'UKR' Then S := 'UA';
+  If S = 'VIE' Then S := 'VI';
+  If S = 'VN' Then S := 'VI';
+  For K := 0 To LxN - 1 Do
+    If LxCode[K] = S Then LxOfCode := K;
+End;
+
+{ textes du bureau dans les langues 15 a 46 : NtOfs[(langue - 15) * NtN
+  + K] (K : numero de TrIdx ; -1 : pas de traduction, texte anglais) }
+Const
+  NtN = 441;
+  NtBlob : Array[0..775] Of String[254] = (
+    #$13'(CMD.EXE '#$B0' '#$B3#$CC#$DA#$C6#$E8#$BF')'#$EA#$1A'(VirtualBox: '#$BF
+    + #$DA#$C6' Ctrl+Del)'#$08'12 '#$B6#$C1#$E8#$BD#$DA#$08'24 '#$B6#$C1#$E8#$BD
+    + #$DA#$09'3 '#$D7#$E1#$B3#$E1#$C6#$E8#$BF#$09'5 '#$D7#$E1#$B3#$E1#$C6#$E8
+    + #$BF#$06#$CA#$CF#$DA#$C4#$E8#$C4#$0E#$B3#$C3#$E5#$C8#$B3#$C3#$C6' '#$AC
+    + #$BA#$E1#$C6#$E8#$BD#$07#$D7#$DA#$D8#$DA#$CD#$E8#$CD#$0D#$D7#$DA#$D8#$DA
+    + #$CD#$E8#$CD' - '#$C4#$E1#$D5#$0E#$D7#$DA#$D8#$DA#$CD#$E8#$CD' - '#$CC#$DA
+    + #$A8#$D7#$0F#$BF#$E1#$D7#$E8#$B3#$BD#$C8' '#$D7#$DA#$D8#$DA#$CD#$E8#$CD
+    + #$0B#$D7#$DA#$D8#$DA#$CD#$E8#$CD'(~H)'#$09#$A5#$D1#$CA#$E1#$C6#$DB#$CD#$E9
+    + #$DA#$08#$BA#$DA#$CF#$E8#$CC#$DA#$C6#$DB#$0B#$B8#$DA#$A1#$C4#$E1' '#$A4
+    + #$CA#$C2#$CF#$C1#$0D#$D1#$DA#$C2#$DB#$C6' '#$A5#$CC#$E1#$CF#$DB#$B3#$DA
+    + #$06#$D5#$CA#$E8#$C4#$BA#$BD' '#$CF#$B3#$E8#$C2#$D7#$A2#$CA#$D8#$C6' '#$C2
+    + #$C6#$E8#$C2#$E8#$CF#$E1#$CF' 3D '#$D5#$DA#$CF#$DC#$CF#$D7#$E8,
+    #$C3#$DA#$C6#$10#$A4#$E8#$CD#$DA#$A2#$D1#$E5'-'#$D7#$E8#$CD#$DA#$B3#$E8
+    + #$D7#$C6#$1A#$CA#$B9#$CF', '#$CC#$DA#$D7', '#$C4#$DB#$C6' (YYYY/MM/DD)'#$05
+    + #$CA#$DA#$C2#$DB#$D1#$0B#$C8#$DE#$CF#$E8#$CA#$C4#$CF#$E8#$D5#$C6':'#$0C
+    + #$C8#$E8#$CF#$CD#$E9#$E5#$B5' '#$B3#$CF#$DD#$C6#$12#$B4#$DD#$D1#$C2#$E1
+    + ' Ctrl+Alt+Del'#$11#$C4#$DD#$C8#$DD#$CF#$E1#$CF' '#$C8#$CF#$E1' (PM):'#$08
+    + #$D7#$E8#$C3#$DA#$C8#$C2#$E8#$CD#$0F#$D7#$A2#$B3#$DD#$B8#$DB#$C2' '#$A5
+    + #$CF#$E8#$B3#$DA#$A6#$CB#$04#$CF#$DD#$C8#$DA#$08#$CA#$C6#$E8#$C5' '#$B3
+    + #$CF#$DA#$0C#$CA#$C6#$E8#$C5' '#$B3#$CF#$DD#$C6'...'#$07#$BA#$E8#$CD#$E5
+    + #$C2#$DB#$D6#$0F#$BA#$E8#$CD#$E5#$C2#$DB#$CF#$E8#$CA#$DB#$BA#$E8#$BC#$DA
+    + #$C6#$0C#$BF#$DB#$BA#$DB#$BD#$DA#$D1' '#$D5#$CA#$E8#$C4#$0C#$A4#$D7#$E8
+    + #$BD#$E8#$CF#$E1#$D1#$DB#$CD#$E9#$DA#$11#$C4#$DD#$C8#$DD#$CF#$E1#$CF' '#$A5
+    + #$B5#$E1' (AM):'#$10#$CA#$DB#$CC#$DA#$C6' '#$B8#$DA#$D1#$C6#$DA' 1942'#$10
+    + #$CA,
+    #$C6#$E8#$C5' '#$B3#$CF#$DD#$C6'(~D)...'#$0B'A: '#$C3#$E1#$B3#$E1' DOS'#$16
+    + #$C8#$DE#$CF#$E8#$C1' '#$C8#$CF#$E8#$C4#$DA#$CD#$E9' Atari ST'#$0F'Atari ST '#$A8
+    + #$A6#$C6#$E8#$BF#$E5#$0B'Bash '#$A8#$A6#$C6#$E8#$BF#$E5#$12#$C8#$DE#$CF
+    + #$E8#$C1' '#$C8#$CF#$E8#$C4#$DA#$CD#$E9' Bash'#$0F'WIN-OS/2 '#$A8#$A6#$C6
+    + #$E8#$BF#$E5#$16#$C8#$DE#$CF#$E8#$C1' '#$C8#$CF#$E8#$C4#$DA#$CD#$E9' WIN-OS/2'#$18
+    + 'Zero PowerSheller '#$A8#$A6#$C6#$E8#$BF#$E5#$1F#$C8#$DE#$CF#$E8#$C1' '#$C8
+    + #$CF#$E8#$C4#$DA#$CD#$E9' Zero PowerSheller'#$05#$CD#$DD#$C4#$E8#$C5#$0E
+    + #$BD#$E8#$CD#$DA#$A2#$B3#$E1#$CF' '#$D1#$BF#$E9#$DA#$A6#$07#$C6#$E6#$CD
+    + #$DD#$C4#$E8#$C5#$09#$CA#$E1#$D1#$BA#$DB#$CD#$E9#$DA#$CC#$0A#$CA#$DB#$D1
+    + #$DB#$CD#$E9#$DA#$CF#$E8#$BF#$04#$D7#$DA#$C4#$DA#$03#$C6#$DC#$D1#$08#$B5,
+    #$DA#$C0#$E9' '#$C6#$DC#$D1#$08#$C6#$E5#$BD#$C8#$E8#$CD#$DA#$BF#$05#$C9
+    + #$DA#$A1#$D7#$DB#$17#$CA#$E5#$C2#$DA#$CC' 1: '#$C6#$DB#$CF#$E8#$CA#$DA#$B8
+    + #$C6', '#$B4#$E5#$D1#$DA#$13#$CA#$E5#$C2#$DA#$CC' 2: '#$CC#$E1#$C6#$DD', '#$BD
+    + #$DA#$C6#$DA#$07#$CA#$E8#$CF#$DA#$BA#$DB#$D1#$07#$CA#$E8#$CF#$E5#$BC#$E8
+    + #$BA#$07#$D5#$E8#$CF#$E1#$BF#$DA#$CF#$06#$CA#$DA#$C4#$DA#$CC#$DB#$07#$BF
+    + #$E1#$D7#$E8#$B3#$BD#$C8#$0B#$B3#$E8#$CD#$DA#$D1#$B3#$DD#$D1#$E1#$BD#$CF
+    + #$0B#$B3#$E8#$CD#$DA#$D1#$E1#$C6#$E8#$BF#$DA#$CF#$08#$B3#$E8#$CD#$DA#$CC
+    + #$E1#$CF#$DA#$06#$B3#$DA#$C6#$DA#$BF#$DA#$07#$D7#$B3#$E8#$D6#$CC#$C2#$DA
+    + #$0E#$C8#$CF#$E8#$C4#$DA#$CF' '#$D7#$B3#$E8#$D6#$CC#$C2#$DA#$07#$A6#$BD
+    + ' '#$CB#$DA#$B7#$DA#$0B#$C2#$DC#$CF#$E1#$CF' '#$C5#$DA#$A1#$C5#$DA#$1A#$AC
+    + #$A6' '#$B3#$CC#$E8#$C8#$DB#$A8#$BD#$DA#$CF' '#$CA#$E8#$CD#$CA#$D8#$DF#$C2
+    + ' '#$D8#$B8#$E8#$B9#$E1#$05#$CA#$C4#$D1#$DA#$C6#$0E'FTP '#$B3#$E8#$D1#$DA
+    + #$CD#$E9#$E1#$C6#$E8#$BD#$11'GitHub '#$B3#$E8#$D1#$DA#$CD#$E9#$E1#$C6#$E8
+    + #$BD,
+    #$11'Gopher '#$B3#$E8#$D1#$DA#$CD#$E9#$E1#$C6#$E8#$BD#$0E'IRC '#$B3#$E8
+    + #$D1#$DA#$CD#$E9#$E1#$C6#$E8#$BD#$0E'SSH '#$B3#$E8#$D1#$DA#$CD#$E9#$E1#$C6
+    + #$E8#$BD#$0E'SVN '#$B3#$E8#$D1#$DA#$CD#$E9#$E1#$C6#$E8#$BD#$12'Torrent '#$B3
+    + #$E8#$D1#$DA#$CD#$E9#$E1#$C6#$E8#$BD#$11'Usenet '#$B3#$E8#$D1#$DA#$CD#$E9
+    + #$E1#$C6#$E8#$BD#$06#$D7#$DA#$A1#$BD#$DD#$C6#$12#$D5#$CF#$E8#$BD#$B3#$DA
+    + #$BD' '#$D7#$DA#$A1#$BD#$DD#$C6'(~H)'#$07#$C5#$DE#$CC#$B3#$E1#$C2#$DD#$17
+    + #$B3#$E8#$D6#$E1#$C8#$C1#$DA#$D7#$E8#$C2#$E8#$CF' '#$C8#$E8#$CF#$C2#$DB
+    + #$CF#$B3#$E8#$D6#$DA#$0C#$BF#$E1#$D7#$DB#$CA#$E1#$D1' '#$CC#$DA#$C8#$B3
+    + #$07#$CA#$DB#$C6#$E8#$CD#$DA#$D7#$0E#$CA#$E5#$C2#$DA#$CC' '#$CA#$DB#$C6
+    + #$E8#$CD#$DA#$D7':'#$0F#$D7#$DB#$D7#$E8#$BD#$E1#$CC' '#$CA#$DB#$C6#$E8#$CD
+    + #$DA#$D7#$0A#$C6#$DB#$D5#$E8#$B8#$DB#$C2#$B3#$CF#$C1#$16#$C4#$DE#$CF#$CA
+    + #$CF#$E8#$C2#$DC' '#$BF#$E1#$D7#$E8#$B3#$BD#$C8' '#$D7#$A2#$CD#$E5#$B5#$17
+    + #$CB#$DB#$BF#$DB#$B0' '#$CA#$DB#$C6,
+    #$E8#$CD#$DA#$D7' '#$CF#$DE#$C8#$DA#$C6#$E8#$C2#$CF#$B3#$0E#$C9#$E8#$D1
+    + #$C8#$DB#$CF' '#$A4#$C6#$DD#$D1#$DB#$C8#$DB#$15#$BF#$E1#$D7#$E8#$B3#$BD
+    + #$C8#$E1#$CF' '#$C8#$BD#$CB#$DE#$CC#$DB#$CF' '#$CF#$A2':'#$03#$CF#$A2':'#$0C
+    + #$BF#$E1#$D7#$E8#$B3#$BD#$C8#$E1#$CF' '#$CF#$A2#$0B#$D5#$DB#$CF#$DA' '#$D5
+    + #$DB#$B3#$DA#$CF#$DB#$03#$B9#$E5#$BD#$15#$C9#$E8#$D1#$C8#$DB' '#$B3#$C8
+    + #$DB' '#$B3#$CF#$DD#$C6'(~Y)...'#$14#$A5#$CF#$E1#$B3#$BD#$DB' '#$C2#$E2
+    + #$CF#$DB' '#$B3#$CF#$DD#$C6'(~A)'#$15#$D5#$CF#$E8#$BD#$B3#$DA#$BD' '#$C2
+    + #$E2#$CF#$DB' '#$B3#$CF#$DD#$C6'(~S)'#$0B#$D1#$BA#$E1#$C6#$E8#$D7' '#$B4
+    + #$DA#$C4#$B3#$0A#$C6#$DC#$D1#$DA#$CB' '#$D7#$CA#$DD#$BA#$0F#$B5#$DA#$C0
+    + #$E9' '#$C6#$DC#$D1#$DA#$CB' '#$D7#$CA#$DD#$BA#$11#$C8#$DE#$CF#$E8#$C1' '#$C8
+    + #$CF#$E8#$C4#$DA#$CD#$E9' DOS'#$07#$B8#$E1#$B3#$DA#$CF#$E8#$D7#$08#$BF#$E1
+    + #$C6#$CC#$DA#$CF#$E8#$B3#$05#$C2#$DA#$CF#$DB#$B4#$0B#$C4#$D5#$CC#$DB#$B3
+    + ' '#$A4#$B7#$E8#$B3':'#$19#$AC#$CF' '#$A5#$B5#$E1' '#$C6#$DB#$D5#$E8#$B8,
+    #$DB#$C2' '#$B3#$CF#$C2#$E1' '#$CA#$D1#$DD#$C6':'#$0F#$CF#$DA#$D7#$DA#$CD
+    + #$E9#$C6#$DB#$B3' '#$A4#$B7#$E8#$B3#$C6#$0C'HTML '#$C6#$C3#$DB'(~H)'#$0D
+    + #$D1#$E1#$B4#$DA#$CF' '#$C6#$C3#$DB'(~T)'#$06#$BF#$E5#$CC#$DB#$C6#$E5#$07
+    + #$C9#$E5#$D1#$E8#$BF#$DA#$CF#$0A#$BF#$DA#$CA#$D1' '#$B3#$E8#$D1#$DB#$B3
+    + #$88#$BF#$DA#$CA#$D1' '#$B3#$E8#$D1#$DB#$B3': '#$D7#$E8#$D1#$DA#$A6#$BF
+    + #$DA#$CF' '#$D7#$CF#$DA#$C6', '#$C2#$DA#$CF#$C8#$CF' '#$C8#$CF#$DC#$B3#$E8
+    + #$D6#$DA#$CF' '#$BA#$DA#$CD#$E9#$B5#$DA#$CD#$E9' '#$BF#$DA#$CA#$D1' '#$B3
+    + #$E8#$D1#$DB#$B3' '#$B3#$CF#$DD#$C6' ('#$B8#$E1#$C6#$DA' '#$B5#$E1#$D1#$E1
+    + ' '#$CF#$A2' '#$CA#$C4#$D1#$DA#$CD#$E9')'#$EA' '#$B5#$C2#$DB': '#$CC#$DA
+    + #$A8#$D7#$E1#$CF' '#$AC#$B3#$A6' '#$C6#$BF#$E9#$DA#$B8#$BF#$E9#$DA#$CD#$E9
+    + ' '#$C8#$CD#$E9#$E1#$C6#$E8#$BD#$DA#$CF#$E1#$CF' '#$C4#$DE#$CF#$C2#$E8#$CA
+    + #$EA#$04#$C4#$DA#$CA#$DA#$05#$C8#$CF#$E8#$C4#$DA#$15#$D8#$E1#$B3#$E8#$D7
+    + #$DA#$BF#$E1#$D7#$DB#$CC#$DA#$D1' '#$D7#$CC#$E8#$C8#$DA#$C4#$B3#$05#$A6,
+    #$C6#$C8#$DD#$BD#$05#$D7#$E8#$C8#$E1#$C6#$0E'OpenGL '#$C8#$CF#$DC#$B3#$E8
+    + #$D6#$DA#$11#$AC#$B4#$DA#$C6#$E1' '#$B8#$E1#$D6#$E8#$BD#$DA' '#$B3#$CF#$DD
+    + #$C6#$14#$CC#$DA#$CF#$E8#$B3#$DB#$C6' '#$CD#$DD#$B3#$E8#$C2#$CF#$DA#$D6
+    + #$E8#$BD#$E8#$CF#$09#$B4#$C6#$C6#$CD#$C6#$E8#$C2#$E8#$CF#$14'OS2-Zero '#$AC
+    + #$B3#$E8#$D7#$C8#$E8#$D1#$E5#$CF#$DA#$CF#$06#$A8#$A6#$C6#$E8#$BF#$E5#$0A
+    + 'DOS '#$A8#$A6#$C6#$E8#$BF#$E5#$0B'OS/2 '#$A8#$A6#$C6#$E8#$BF#$E5#$08#$D1
+    + #$B5' '#$A4#$C9'...'#$0B#$B3#$CC#$DA#$C6#$E8#$BF' '#$C9#$DA#$A6#$D1#$09
+    + #$C2#$C3#$E8#$CD' '#$C9#$DA#$A6#$D1#$0A#$C9#$DB#$C6#$D1#$E8#$CD#$DA#$C6
+    + #$E8#$BF#$0F#$D7#$CC#$CD#$E9#$E1#$CF' '#$CA#$DB#$C6#$E8#$CD#$DA#$D7':'#$07
+    + #$C9#$CF#$CC#$E8#$CD#$DA#$BD#$07#$C9#$E8#$CF#$DA#$C6#$E8#$D7#$0C#$CF#$DB
+    + #$C9#$E8#$CF#$E1#$D5' '#$D8#$DA#$CF':'#$06#$D7#$DA#$C5#$DA#$CF#$C1#$11#$CD
+    + #$C6#$E8#$C2#$E8#$CF' '#$CA#$E8#$CD#$CA#$D7#$E8#$C3#$DA#$C8#$B3#$0E#$B3
+    + #$DA#$BA' '#$CA#$E8#$CD#$CA#$D7#$E8#$C3#$DA#$C8#$B3#$10#$BD,
+    #$E1#$C6#$E1' '#$AC#$C6#$E1' '#$B9#$DA#$BF#$E9#$DD#$C6':8'#$B3#$E5#$C6#$E5
+    + ' '#$CA#$D7#$E8#$C2#$DD' '#$CC#$DD#$B9#$C2#$E1' '#$D7#$E1#$BD#$DB' '#$D5
+    + #$E8#$CF#$E1#$BF#$DA#$CF#$E1' '#$BD#$E1#$C6#$E1' '#$A5#$C6#$DD#$C6' ('#$CC
+    + #$DA#$A8#$D7' '#$CA#$E5#$C2#$DA#$CC' 2)'#$EA#$0F#$D5#$E8#$CA#$E1#$C2' '#$CF
+    + #$B3#$E8#$C2#$B3#$C1#$DB#$B3#$DA#$05#$CA#$E8#$CD#$DA#$B7#$14'OS2Zero '#$AC
+    + #$CF' '#$BA#$C6#$E8#$CD' Grep'#$0A#$D8#$DA#$D1#$B3#$DA' '#$C5#$DE#$D7#$CF
+    + #$09#$B5#$DA#$C0#$E9' '#$C5#$DE#$D7#$CF#$14#$C9#$E8#$CF#$E8#$CD#$DA#$B3
+    + #$E8#$BD#$DA#$D1' '#$C6#$DB#$CF#$E8#$CC#$DA#$C2#$DA#$0F#$D7#$DD#$BF#$E5
+    + #$B3#$DD' '#$C6#$DB#$CF#$E8#$CC#$DA#$C2#$DA#$12#$B5#$E5#$D1#$B3#$C5#$DA
+    + #$A1#$C5#$DA' '#$C6#$DB#$CF#$E8#$CC#$DA#$C2#$DA#$0F#$D5#$CA#$E8#$C4#$B9
+    + #$B3' '#$C6#$DB#$CF#$E8#$CC#$DA#$C2#$DA#$04#$D7#$CC#$CD#$E9#$06#$A6#$C2
+    + #$DB#$D8#$DA#$D7#$15#$AC#$B3#$BD#$DB' '#$B9#$E5#$BD' '#$B4#$DA#$CC#$DA#$CF
+    + #$E1#$CF' '#$B5#$D1#$E8#$C8#$18#$D8#$B3#$DB' - '#$A5#$CF#$E8#$B3#$BD,
+    #$DB#$B3' '#$BA#$DA#$C2#$DC#$CD#$E9' '#$D1#$DB#$B5#$04#$B6#$BF#$E9#$DB#$1C
+    + #$CA#$D7#$E8#$C2#$DD#$BD#$DB' '#$AC#$B4#$DA#$C6#$E1' '#$B9#$DA#$BF#$E9#$DA
+    + ' '#$CD#$DA#$CD#$E9' '#$C6#$DA#$EA#$0E#$D7#$DB#$D7#$E8#$BD#$E1#$CC#$E1#$CF
+    + ' '#$C2#$C3#$E8#$CD#$0D#$CC#$D8#$DA#$B3#$DA#$D5' '#$A5#$B3#$E8#$CF#$CC#$C1
+    + #$13'OS/2 '#$B3#$CC#$DA#$C6#$E8#$BF' '#$C8#$E8#$CF#$CC#$E8#$C8#$BD#$05#$A6
+    + #$C2#$DA#$D1#$DB#$05#$BA#$DA#$C8#$DA#$C6#$04#$D8#$D1#$DD#$C4#$04#$B4#$E1
+    + #$D1#$DA#$1A#$C4#$DB#$C6', '#$CC#$DA#$D7', '#$CA#$B9#$CF' (DD/MM/YYYY)'#$15
+    + 'Smilings '#$AC#$CF' '#$CC#$D8#$DA#$C8#$E8#$CF#$D1#$CD#$E9#$1A#$CB#$DA#$D6
+    + #$DA' CONFIG.SYS '#$AC' '#$CF#$DA#$B4#$DA' '#$D8#$CD#$E9#$04#$CB#$DA#$D6
+    + #$DA'!'#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$E1#$CF' '#$CB#$DA#$D6#$DA' (SET LANGUAGE=):+'#$B3
+    + #$DA#$BA' '#$CA#$E8#$CD#$CA#$D7#$E8#$C3#$DA#$C8#$B3' (TASK',
+    'MGR.EXE) '#$C8#$DA#$B0#$CD#$E9#$DA' '#$CD#$DA#$CD#$E9#$C6#$DB#$EA#$09#$C8
+    + #$E8#$D1#$DA#$CC#$E8#$CA#$DA#$CF#$08#$BF#$E8#$CF#$DA#$A6#$CB' A'#$0C'MP3 '#$C8
+    + #$E8#$D1#$E1#$CD#$E9#$DA#$CF#$06#$BF#$E8#$CF#$DA#$A6#$CB#$03#$C5#$DC#$CF
+    + #$08'Smilings'#$11#$CC#$B7#$E8#$B5#$D1#$CA#$DA#$D7#$DC#$CF' '#$CA#$DD#$C4
+    + #$CA#$DD#$C4#$0D#$D5#$DC#$C2#$B3#$DA#$D1#$DC#$C6' '#$B4#$E1#$D1#$DA#$0D
+    + #$A8#$A6#$C6#$E8#$BF#$E5' '#$C2#$DA#$D1#$DB#$B3#$DA#$0E#$A8#$A6#$C6#$E8
+    + #$BF#$E5' '#$C2#$DA#$D1#$DB#$B3#$DA':'#$18#$BF#$E1#$D7#$E8#$B3#$BD#$C8' '#$B8
+    + #$DA#$D1#$DD#$CF' '#$D7#$CC#$CD#$E9' '#$D1#$E5#$B5#$E5':'#$04#$A4#$CA#$D7
+    + #$CF#$05#$D1#$CC#$E8#$CA#$DA#$0F#$B8#$DB#$D8#$E8#$C6#$E1#$CF' '#$C4#$E2
+    + #$CF#$E8#$B6#$E8#$CD#$0F#$B5#$DA#$C0#$E9' '#$CC#$E8#$CD#$DA#$BA#$E1#$C6
+    + #$E8#$BD#$DA#$17'Shift + '#$CA#$E5#$C2#$DA#$CC' 1 '#$AC' '#$B3#$E8#$D1#$DB
+    + #$B3#$08#$BA#$CD#$E9#$D7#$E8#$BD#$DB#$B3#$04#$B5#$C1#$DB#$C2#$0B#$D5#$CA
+    + #$E8#$C4#$E1#$CF' '#$B5#$DD#$CF#$DD,
+    #$0A#$B3#$E5#$BF#$E1#$CF' '#$B5#$DD#$CF#$DD#$0D#$C8#$E8#$CF#$D7#$B7#$E8
+    + #$B5' '#$CC#$E1#$C6#$DD':'#$0F'Telegram '#$CA#$DA#$CF#$E8#$C2#$DA#$06#$C8
+    + #$CF#$DB#$CC#$DA#$C8#$07#$CC#$E1#$BD#$E8#$CF#$DB#$B3#$06#$B3#$E1#$C6#$E8
+    + #$C6#$E5#$08#$A5#$CA#$D8#$DA#$B0#$CD#$E9#$DA#$04#$B9#$DA#$A1#$B8#$1A#$CC
+    + #$DA#$D7', '#$C4#$DB#$C6', '#$CA#$B9#$CF' (MM/DD/YYYY)'#$11#$A5#$CC#$DA
+    + #$CF' '#$B8#$DB#$BF#$E9#$DB#$CD#$E9#$DA#$B4#$DA#$C6#$DA#$0D#$CC#$DA#$D1
+    + #$E8#$BD#$DB#$CC#$DB#$BF#$DB#$CD#$E9#$DA#$0E#$B0#$CD#$E9#$E1#$CA' '#$CA
+    + #$E8#$CF#$DA#$A8#$BA#$DA#$CF#$04#$B3#$DA#$D1#$E5#$06#$D7#$A2#$B4#$E8#$CD
+    + #$DA#$06#$C6#$CF#$B0#$CD#$E9#$E1#$04#$C6#$C2#$DD#$C6#$10'OS2-Zero '#$BF
+    + #$DB#$CA#$DA#$B5#$DA#$CF#$08#$D7#$E8#$CA#$C8#$E8#$C6#$C9#$D1#$04#$D7#$E5
+    + #$C6#$DA#$12#$B3#$CC#$E8#$C8#$DB#$A8#$BD#$DA#$CF' '#$C2#$DA#$D1#$DA#$CA
+    + #$C4#$E8#$C5#$0D#$C2#$DA#$CF#$DB#$B4#$E1#$CF' '#$B3#$E8#$CF#$CC':'#$12#$D7
+    + #$E8#$C3#$DA#$C6#$DA#$C6#$E8#$C2#$CF' '#$D7#$CF#$BC,
+    #$E8#$BA#$DA#$CC#$0A'AI '#$D7#$CF#$BC#$E8#$BA#$DA#$CC#$12#$C6#$E1#$BD#$B0
+    + #$CD#$E9#$DA#$CF#$E8#$B3' '#$D7#$CF#$BC#$E8#$BA#$DA#$CC#$12#$D1#$B5' '#$A6
+    + #$C6': '#$CA#$E8#$CD#$CA#$D8#$DA#$CF#$B3#$DA#$CF#$DC#$1A#$A5#$B5#$E1' '#$C3
+    + #$E1#$B3#$E1' '#$B4#$E5#$D1#$DA' '#$CA#$D7#$E8#$C2#$DD' '#$B4#$DD#$D1#$D1
+    + #$E1':'#$16#$AC#$B3#$E8#$D7#$C8#$E8#$D1#$E5#$CF#$DA#$CF#$E1' '#$B4#$DD#$D1
+    + #$DD#$C6'(~E)'#$06#$CF#$A2' '#$B3#$CF#$DA#$06#$BF#$DB#$C9#$D1#$E8#$BD#$0F
+    + #$CA#$CF#$E8#$C1#$DA#$C6#$DD#$B3#$E8#$CF#$CC'(~A)'#$13#$D5#$E8#$CF#$E1#$C1
+    + #$DB' '#$A4#$C6#$DD#$CD#$DA#$CD#$E9#$DC'(~C)'#$0C#$BF#$DB#$D7#$E8#$B3' '#$CA
+    + #$DB#$CB#$DA#$BA#$C6#$09#$CC#$DA#$A8#$D7' '#$C6#$E1#$A6#$EA#$09#$D7#$D1
+    + #$DB#$BD#$E1#$CD#$E9#$DA#$CF#$03#$C4#$E1#$D5#$B9#$C4#$E1#$D5': '#$C4#$E1
+    + #$D5#$E1#$CF' '#$B3#$E5#$BF' '#$B0' '#$CA#$DB#$C6#$E8#$CD#$DA#$D7' (CONFIG.SYS '#$AC
+    + #$CF' COUNTRY= '#$D1#$DA#$A6#$C6')'#$EA' '#$D7#$CC#$CD#$E9', '#$C2,
+    #$DA#$CF#$DB#$B4', '#$D7#$A2#$B4#$E8#$CD#$DA': Presentation Manager '#$C8
+    + #$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$E1#$CF' '#$CA#$DB#$C6#$E8#$CD#$DA#$D7
+    + ' (OS2.INI, PM_National)'#$EA' '#$CA#$DA#$C2#$DB#$D1': '#$B4#$E5#$D1#$DA
+    + #$CF' '#$D7#$CC#$CD#$E9#$E1#$CF' '#$CC#$DA#$C6'; '#$BF#$DB#$C9#$D1#$E8#$BD
+    + ': '#$C4#$E1#$D5#$E1#$CF' '#$CC#$DA#$C6#$EA#$0D#$C6#$E1#$C4#$DA#$CF#$D1
+    + #$E8#$CD#$DA#$C6#$E8#$BF#$D7'%'#$C5#$DE#$CC#$B3#$E1#$C2#$DD' '#$C8#$CD#$E9
+    + #$E1#$C6#$E8#$BD#$DA#$CF' ('#$C8#$CD#$E9#$E1#$C6#$E8#$BD#$DA#$CF#$E1#$CF
+    + ' '#$B8#$DB#$D8#$E8#$C6')'#$09#$C8#$CD#$E9#$E1#$C6#$E8#$BD#$DA#$CF#$08#$C8
+    + #$CF#$E8#$C2#$DD#$B5#$DA#$D1#$11#$C8#$E8#$CF#$C2#$DC#$B3#$E1#$CF' '#$A4
+    + #$CA#$D7#$E8#$C3#$DA#$C6':'#$0B#$A8#$80#$C8#$DA#$C4#$C6#$D5#$DC#$D1#$C2
+    + #$DA#$09#$CA#$E2#$D5#$DB#$D6#$E8#$BD#$E8#$CD#$0D#$AC#$B3' '#$D7#$DA#$CF
+    + #$DB#$C2#$E1' '#$B8#$DA#$CF#$16#$AC#$B3#$A6' '#$C6#$DA,
+    #$CC#$E1#$CF' '#$CA#$D7#$E8#$C2#$DD' '#$C3#$DA#$B3#$D1#$E1':'#$05#$CA#$E5
+    + #$D1#$DB#$A2#$05#$C4#$E8#$CF#$DD#$C2#$11#$B3#$CC#$DA#$C6#$E8#$BF' '#$C6
+    + #$DB#$CF#$E8#$C4#$E1#$D5#$DB#$B3#$DA#$09#$C6#$DA#$CC' '#$CA#$C4#$D1#$DA
+    + #$C6#$11#$C8#$CF#$E8#$C4#$DA#$CF' '#$CF#$E1#$BA#$E5#$D1#$DB#$A8#$D5#$C6
+    + ':'#$06#$D7#$DA#$C9#$D1#$E8#$CD#$03#$D1#$DA#$D1#$08#$B5#$DA#$C0#$E9' '#$D1
+    + #$DA#$D1#$05#$CF#$DD#$D1#$E1#$BD#$0A#$CD#$DD#$B3#$E8#$C2#$CF#$DA#$BA#$E8
+    + #$CD#$1A#$D7#$E8#$CA#$CD#$E9#$A2#$B3#$E8#$CF#$DB#$CD#$E9' '#$D7#$DA#$CF
+    + #$DA#$A2#$D5' (Sumy)'#$07#$CA#$DB#$BA#$E8#$BC#$DA#$C6#$07#$CA#$DB#$CB#$DA
+    + #$BA#$B3':'#$0E#$C2#$DA#$D1#$DB#$B3#$DA' '#$CA#$DB#$CB#$DA#$BA#$B3':'#$0D
+    + #$C4#$D5#$CC#$DB#$B3' '#$CA#$DB#$CB#$DA#$BA#$B3':'#$0D#$D8#$DA#$BA#$DA#$CF
+    + ' '#$CA#$DB#$CB#$DA#$BA#$B3':'#$18#$C4#$DE#$CF#$CA#$CF#$E8#$C2#$DC' '#$BF
+    + #$E1#$D7#$E8#$B3#$BD#$C8' '#$D7#$DA#$CF#$E8#$CB#$DA#$CF#$0B'SSH '#$D7#$DA
+    + #$CF#$E8#$CB#$DA#$CF#$0D#$B0#$CD#$E9#$E1#$CA' '#$D7#$DA#$CF#$E8#$CB#$DA
+    + #$CF#$0D#$B4#$E1#$D1#$DA#$CF,
+    ' '#$D7#$DA#$CF#$E8#$CB#$DA#$CF#$0C#$B5#$E8#$CF#$D8' '#$A4#$C6#$DD#$B3#$DA
+    + #$CF#$B3#$05#$C9#$DD#$BD#$CA#$D1#$14#$D7#$D1#$DB#$BD#$E1#$CD#$E9#$DA#$CF
+    + ' - Klondike'#$0D#$CA#$DA#$CD#$E9#$DD' '#$D7#$DD#$BF#$E9#$B7#$E8#$B5#$1B
+    + #$CC#$DA#$A8#$D7' - '#$BF#$DA#$CA#$D1' '#$B3#$E8#$D1#$DB#$B3#$E1#$CF' '#$CA
+    + #$DB#$D1#$CC#$E8#$CA':'#$8E#$CC#$DA#$A8#$D7': '#$B3#$E8#$D1#$DB#$B3#$E1
+    + ' '#$C6#$DB#$CF#$E8#$CA#$DA#$B8#$C6', '#$BF#$DA#$CA#$D1' '#$B3#$E8#$D1#$DB
+    + #$B3#$E1' '#$B4#$E5#$D1#$DA', '#$CA#$E5#$C2#$DA#$CC' 2 '#$AC' '#$CC#$E1
+    + #$C6#$DD#$EA' '#$B3#$DC#$CA#$E5#$CF#$E8#$BF': '#$C2#$DC#$CF', Enter, Shift+F10 ('#$CC
+    + #$E1#$C6#$DD'), Ctrl+Esc ('#$A8#$A6#$C6#$E8#$BF#$E5'), F5, Del, Backspace, Alt+F4'#$EA
+    + #$0A#$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CD#$DA#$C6#$10#$B4#$E1#$D1#$DA#$CF' '#$C8
+    + #$CF#$DB,
+    #$D7#$A2#$B4#$E8#$CD#$DA#$C6'%'#$B4#$E1#$D1#$DA#$CF' '#$C8#$CF#$DB#$D7#$A2
+    + #$B4#$E8#$CD#$DA#$C6' '#$C6#$E1#$A6' (GAMERS.DLL '#$C6#$E1#$A6')'#$15#$C2
+    + #$DA#$C8#$CC#$DA#$C2#$E8#$CF#$DA#$CF' '#$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CD
+    + #$DA#$C6#$06#$D7#$DD#$A6#$BF#$E1#$C6#$0D#$D7#$DD#$A6#$BA#$DA#$CF#$D1#$E8
+    + #$CD#$DA#$C6#$E8#$BF#$05#$CC#$DD#$B9#$DD#$C6#$0F#$CC#$DD#$C4#$E8#$CF#$DA
+    + #$CF' '#$C8#$E8#$CF#$C2#$DC#$B3':'#$07#$D7#$DB#$D7#$E8#$BD#$E1#$CC#$10'OS2-Zero '#$D7
+    + #$DB#$D7#$E8#$BD#$E1#$CC#$0E'OS/2 '#$C6#$DB#$CF#$DA#$C8#$C2#$E8#$C2#$DA
+    + #$0D#$C8#$CF#$E8#$CD#$DA#$CD#$E9' '#$D7#$DA#$CF#$C1#$DB#$11#$C8#$CD#$E9
+    + #$E1#$C6#$E8#$BD#$DA#$CF#$E1#$CF' '#$A5#$B3#$DA#$CF':'#$0C#$A4#$C6#$DD#$D7
+    + #$CF#$C1' '#$CA#$DA#$C9#$DA#$CF#$09#$C8#$E8#$CF#$CD#$DD#$B3#$E8#$C2#$DB
+    + #$0B#$B8#$DA#$C8' '#$C8#$CF#$DC#$B3#$E8#$D6#$DA#$10#$BF#$E8#$CF#$DA#$A6
+    + #$CB#$DB#$A2' '#$C8#$CF#$DC#$B3#$E8#$D6#$DA#$08#$B3#$DA#$BD#$DA#$B3#$DD
+    + #$BD#$DB#$0B#$B3#$DA#$BD#$DA#$B3#$DD#$BD#$DB' 3',
+    'D'#$07#$D5#$DB#$CF#$E5#$C6#$DA#$CC#$08#$D5#$DB#$CF#$E5#$C6#$DA#$CC':'#$0F
+    + #$CA#$D7#$E8#$C2#$DD#$CF' '#$D5#$DB#$CF#$E5#$C6#$DA#$CC':'#$0F#$D8#$E8#$CD
+    + #$DA#$C6#$CD#$E9#$E1#$CF' '#$CC#$DB#$C6#$DA#$CF#$07#$A4#$C6#$DD#$CA#$DA
+    + #$C4#$B3#$0F#$A6#$A1#$C4#$DD#$CF' '#$C5#$CF#$DA#$CF' '#$C9#$DA#$A1#$C4'&'#$A4
+    + #$C6#$E1#$B3' '#$CA#$E1#$D5#$DB' '#$A8#$A6#$C6#$E8#$BF#$E5' '#$B4#$E5#$D1
+    + #$DA#$EA' '#$AC#$B3#$BD#$DB' '#$CA#$C6#$E8#$C5' '#$B3#$CF#$DD#$C6#$EA')'#$A4
+    + #$C6#$E1#$B3' '#$CA#$E1#$D5#$DB' '#$D7#$E1#$D5#$C6': '#$AC#$B3#$BD#$DB' '#$C8
+    + #$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC' '#$CA#$C6#$E8#$C5' '#$B3#$CF#$DD#$C6#$EA
+    + #$06#$BD#$E8#$CF#$C9#$DB':"'#$C9#$E5#$D1#$E8#$BF#$DA#$CF' '#$C6#$DB#$BA
+    + #$E1#$CF' '#$CB#$E1#$C2#$CF#$E1' '#$B9#$DA#$BF#$E9#$DA' '#$CD#$DA#$CD#$E9
+    + ' '#$C6#$DA#$EA'='#$BF#$E8#$CF#$DA#$A6#$CB' '#$D7#$CF#$DA#$C6#$E5' '#$CA
+    + #$DA' '#$B3#$C8#$DB' '#$B3#$CF#$DA' '#$CD#$DA#$CD#$E9' '#$C6#$DA'; Ctrl+Shift '#$D5
+    + #$CF#$E8#$BD#$B3#$DA#$BD' '#$C2#$E2#$CF#$DB,
+    ' '#$B3#$CF#$E1#$EA#$11'UniPascal '#$C8#$E8#$CF#$D5#$DA#$D7#$C6#$1F#$B3
+    + #$DA#$BA' '#$CA#$E8#$CD#$CA#$D7#$E8#$C3#$DA#$C8#$B3' '#$C4#$DB#$CD#$E9#$E1
+    + ' '#$CA#$C6#$E8#$C5' '#$B3#$CF#$DD#$C6':'#$19'VCCTL - '#$D7#$DB#$CC#$E1
+    + #$C6#$E8#$BD' '#$B0' '#$B3#$A2#$B3#$E8#$CF#$DB#$BD#$17#$B3#$CC#$E8#$C8#$DB
+    + #$A8#$BD#$DA#$CF' '#$C2#$DA#$D1#$DA#$CA#$C4#$E8#$C5' '#$B3#$CF#$DD#$C6#$04
+    + #$D7#$CA#$DD#$BA#$09#$B5#$DA#$C0#$E9' '#$D7#$CA#$DD#$BA#$10#$CB#$DA#$CF
+    + #$E8#$B8#$DD#$CD#$E9#$DA#$D1#$DA#$A6#$BA#$E1#$D5#$C6#$09#$B9#$CA#$DB' '#$C4
+    + #$CF#$E8#$D5#$B3#$0B#$CB#$DB#$BF#$DB#$B0' '#$C4#$CF#$E8#$D5#$B3#$0F#$C8
+    + #$CD#$E9#$E1#$C6#$E8#$BD#$DA#$CF#$E1#$CF' '#$B5#$C2#$DB#$11#$D5#$DD#$CF
+    + #$DD#$CF' '#$D5#$DE#$C6#$E8#$CD' (0,5)'#$14#$CA#$CF#$E8#$C2#$CC#$DA#$C6
+    + ' '#$A8#$A6#$C6#$E8#$BF#$E5' '#$C4#$E1#$B4#$DA#$C6#$14#$C6#$DA#$CC#$E1' '#$D7
+    + #$A2#$B4#$E8#$CD#$DA' '#$CD#$E5#$B5' '#$B3#$CF#$DD#$C6#$1A#$D7#$DA#$BF#$E9
+    + #$DA' '#$C6#$DA' '#$C4#$E1#$B0#$CD#$E9#$DA' '#$C8#$E8,
+    #$CF#$E5#$B5#$E8#$CF#$DA#$CC#$EA#$07#$B3#$DB#$B9#$DD' '#$C6#$DA#$1A#$D7
+    + #$C2#$CF#$E8#$B3' '#$B3#$CF#$DD#$C6', '#$CA#$D7#$E8#$C2#$DD' '#$C2#$E2#$CF
+    + #$DB' '#$C6#$CD#$E9#$11#$D7#$DA#$C4#$DA', '#$B3#$DA#$D1#$E5' '#$B3#$DB#$C6
+    + #$DA#$CF#$DA#$0C#$D5#$DD#$C5#$DD' '#$CA#$E5#$C2#$DA#$CC' 1'#$13#$CA#$E5
+    + #$C2#$DA#$CC' 2 ('#$B0' '#$CA#$E5#$C2#$DA#$CC' 1)'#$16#$A4#$C4#$D1#$CA#$C4
+    + #$D1' '#$CA#$E5#$C2#$DA#$CC' ('#$CA#$DA#$A1#$D8#$DA#$C2#$DB')'#$0F#$CA#$E5
+    + #$C2#$DA#$CC' 2 '#$AC' '#$B3#$E8#$D1#$DB#$B3#$17#$CA#$E5#$C2#$DA#$CC' 3 ('#$CC
+    + #$DA#$BB#$E1#$CF') '#$AC' '#$B3#$E8#$D1#$DB#$B3#$1D#$BF#$E1#$D7#$E8#$B3
+    + #$BD#$C8#$E1' '#$CA#$E5#$C2#$DA#$CC' 1 '#$AC' '#$BF#$DA#$CA#$D1' '#$B3#$E8
+    + #$D1#$DB#$B3#$07#$BF#$DA#$C6#$D8#$DA#$C2#$DB#$0C#$CA#$DB#$D7#$E8#$C2#$DA
+    + #$CF#$DB#$C2'...'#$06#$B8#$DA#$C8#$DD#$C6#$EA#$0D#$AC#$CA#$A2' '#$C2#$DA
+    + #$D1#$DA#$CA#$C4#$E8#$C5#$EA','#$AC#$CA#$A2' '#$C8#$CF#$E1' '#$B8#$DA#$D1
+    + #$DD' '#$D8#$B0#$CD#$E9#$DA' '#$C8#$E8#$CF#$E5#$B5,
+    #$E8#$CF#$DA#$CC' '#$AC#$BD#$DB' '#$CA#$E8#$CD#$CA#$D8#$DA#$CF' '#$B3#$CF
+    + #$E1#$15#$A8#$D1#$E8#$D1#$CC#$E8#$CA' '#$B3#$CC#$E8#$C8#$DA#$B7#$E8#$B3
+    + ' Hz '#$AC#$07#$CA#$DA#$A1#$D8#$DA#$C2#$DB#$0D#$CA#$BF#$E9' (32 x 32)'#$0D
+    + #$B3#$E8#$D1#$DB#$B3' '#$C8#$CF#$E8#$CD#$C6#$E8#$C2#$10#$D7#$DB#$D7#$E8
+    + #$BD#$E1#$CC' '#$CA#$C6#$E8#$C5' '#$B3#$CF#$DA#$0C#$C9#$E5#$D1#$E8#$BF#$DA
+    + #$CF' '#$CC#$E5#$B9#$DA#$14#$C9#$DA#$A6#$D1' '#$CA#$DA' '#$D5#$CF#$E8#$BD
+    + #$B3#$DA#$BD' '#$CC#$E5#$B9#$DA#$1D#$C8#$E8#$CF#$D7#$E8#$C3' x '#$A8#$B8
+    + #$E8#$B8#$C2#$DA' x '#$CF#$B7#$E1#$CF' '#$D7#$A2#$B4#$E8#$CD#$DA#$11#$B3
+    + #$DA#$D1#$E5', '#$D7#$DA#$C4#$DA' '#$B3#$DB#$C6#$DA#$CF#$DA#$10#$D7#$DA
+    + #$C5#$DA#$CF#$C1' (16 x 16)'#$11#$C6#$C2#$DD#$C6' '#$A8#$A6#$C6#$E8#$BF
+    + #$E5' '#$B4#$DD#$D1#$DD#$C6#$0B#$D7#$A2#$D7#$E8#$B3#$CF#$C1' 0.1'#$1B#$BF
+    + #$DB#$D7#$E8#$B3' '#$C8#$CF#$DC#$B3#$E8#$D6#$DA'/'#$CC#$E1#$CF#$DA#$CC#$C2
+    + '(~A)...'#$0B#$C9,
+    #$E5#$D1#$E8#$BF#$DA#$CF'(~F)'#$0F#$CC#$DE#$D1' '#$C9#$E5#$D1#$E8#$BF#$DA
+    + #$CF'(~P)'#$18'OS2-Zero '#$AC#$B3#$E8#$D7#$C8#$E8#$D1#$E5#$CF#$DA#$CF'(~E)'#$16
+    + #$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CD#$DA#$C6' '#$CF#$C8#$E8#$C2#$DA#$C6#$DB
+    + '(~E)'#$0D#$CA#$C6#$E8#$C5' '#$B3#$CF#$DD#$C6'(~C)'#$0F#$B3#$CC#$DA#$C6
+    + #$E8#$BF' '#$C9#$DA#$A6#$D1'(~C)'#$14#$BF#$DB#$D7#$E8#$B3' '#$C9#$CF#$CC
+    + #$E8#$CD#$DA#$BD'(~F)...'#$12#$B3#$DA#$BA' '#$CA#$E8#$CD#$CA#$D7#$E8#$C3
+    + #$DA#$C8#$B3'(~T)'#$10#$CA#$DB#$BD#$CC#$E8#$CD#$DA#$C8' '#$B9#$CA#$DB'(~B)'#$18
+    + #$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CD#$DA#$C6' '#$A5#$CC#$C4#$DA#$C6#$DB'(~I)...'#$12
+    + #$D7#$DB#$D7#$E8#$BD#$E1#$CC#$E1#$CF' '#$C2#$C3#$E8#$CD'(~I)'#$13#$C6#$DB
+    + #$CF#$E8#$CA#$DA#$B8#$C6' '#$A8#$D1#$E8#$BD#$DA#$C6'(~I)'#$18#$AC#$B4#$DA
+    + #$C6#$E1' '#$B3#$CC#$DA#$C6#$E8#$BF' '#$C8#$E8#$CF#$CC#$E8#$C8#$BD'(~H)'#$11
+    + #$A8#$A6#$C6,
+    #$E8#$BF#$E5' '#$C2#$DA#$D1#$DB#$B3#$DA'(~L)'#$17#$D7#$CC#$E8#$C8#$DA#$C4
+    + #$C6#$DA' ('#$C6#$E5#$BD#$C8#$E8#$CD#$DA#$BF')(~E)'#$12#$B0#$CD#$E9#$E1
+    + #$CA' '#$CA#$E8#$CF#$DA#$A8#$BA#$DA#$CF'(~W)'#$0B#$A4#$D7#$DA#$BA#$DA#$C6
+    + #$E5'(~U)'#$08#$C6#$C2#$DD#$C6'(~N)'#$09#$B4#$DD#$D1#$DD#$C6'(~O)'#$15#$D7
+    + #$DB#$D7#$E8#$BD#$E1#$CC' '#$D7#$E1#$BD#$DB#$A2#$D7'(~S)...'#$0D#$CA#$E2
+    + #$D5#$DB#$D6#$E8#$BD#$E8#$CD'(~P)'#$09#$D7#$DA#$BA#$DA#$C6'(~A)'#$1B#$CA
+    + #$DB#$D7#$E8#$C2#$DA#$CF#$DB#$C2' '#$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CD#$DA
+    + #$C6'(~D)...'#$15#$B3#$E8#$CF#$CC#$DA#$C6#$DD#$D7#$DA#$CF#$E1' '#$D7#$DA
+    + #$BA#$DA#$C6'(~O)'#$06#$D7#$E1#$BD#$DB#$A2#$D7#$0C#$C8#$DF#$D6#$E8#$BE#$DA
+    + ' 1 / 1 '#$BF#$E1#$D7#$E8#$B3#$BD#$C8' '#$D7#$B7#$E8#$B5#$E1' '#$D7#$B7
+    + #$E8#$B5#$E1' '#$CB#$DA#$D6#$DA' '#$CA#$C4#$D1#$DA#$CD#$E9#$EA#$09#$B3#$DA
+    + #$BD#$DD#$C6'(~T)'#$0C#$B3#$C8#$DB' '#$B3#$CF,
+    #$DD#$C6'(~C)'#$0A#$D7#$DA#$A1#$BD#$DD#$C6'(~P)'#$0F#$D7#$CA' '#$C6#$DB
+    + #$CF#$E8#$CA#$DA#$B8#$C6'(~A)'#$0B#$CF#$DB#$C9#$E8#$CF#$E1#$D5'(~R)'#$0C
+    + #$CC#$DD#$B9#$DD#$C6'(~D)...'#$10#$C6#$DA#$CC' '#$CA#$C4#$D1#$DA#$C6'(~N)...'#$14
+    + '(CMD.EXE '#$A8' '#$AA#$AE#$AC#$A0#$AD#$A4#$A8').'#$1C'(VirtualBox: '#$A4
+    + #$A5#$E1#$A5#$AD' Ctrl+Del)'#$07'12 '#$E7#$A0#$E1#$A0#$07'24 '#$E7#$A0#$E1
+    + #$A0#$09'3 '#$E1#$A5#$AA#$E3#$AD#$A4#$A8#$09'5 '#$E1#$A5#$AA#$E3#$AD#$A4
+    + #$A8#$0D#$90#$A0#$A7#$AF#$E0#$A5#$A4#$A5#$AB#$A5#$AD#$A8#$EF#$11#$80#$A3
+    + #$A5#$AD#$E2' '#$A7#$A0' '#$E0#$A0#$A7#$A3#$AE#$A2#$AE#$E0#$05#$8F#$AE#$AC
+    + #$AE#$E9#$0F#$8F#$AE#$AC#$AE#$E9' - '#$84#$EA#$E0#$A6#$A0#$A2#$A0#$0D#$8F
+    + #$AE#$AC#$AE#$E9' - '#$8C#$A8#$E8#$AA#$A0#$16#$8F#$AE#$AC#$AE#$E9' '#$A7
+    + #$A0' '#$E0#$A0#$A1#$AE#$E2#$AD#$A8#$EF' '#$AF#$AB#$AE#$E2#$06'~',
+    #$8F#$AE#$AC#$AE#$E9#$07#$80#$AB#$A1#$A0#$AD#$A8#$EF#$08#$83#$A5#$E0#$AC
+    + #$A0#$AD#$A8#$EF#$10#$8A#$A0#$E6#$A0#$AD#$A5' '#$AD#$A0' '#$8B#$E3#$AD#$A0
+    + #$E2#$A0#$10#$8B#$A0#$E2#$A8#$AD#$E1#$AA#$A0' '#$80#$AC#$A5#$E0#$A8#$AA
+    + #$A0#$08#$80#$AD#$A0#$A3#$E0#$A0#$AC#$A0'#3D '#$A0#$AD#$A0#$E2#$AE#$AC#$A8
+    + #$EF' '#$AD#$A0' '#$AA#$E0#$EA#$A2#$AE#$AD#$AE#$E1#$AD#$A0#$E2#$A0' '#$E1
+    + #$A8#$E1#$E2#$A5#$AC#$A0#$0E#$80#$AD#$A3#$AB#$AE#$E1#$A0#$AA#$E1#$AE#$AD
+    + #$E1#$AA#$A8#$1F#$83#$AE#$A4#$A8#$AD#$A0', '#$AC#$A5#$E1#$A5#$E6', '#$A4
+    + #$A5#$AD' ('#$83#$83#$83#$83'/'#$8C#$8C'/'#$84#$84')'#$05#$8E#$E2#$AA#$A0
+    + #$A7#$08#$8F#$E0#$A5#$A3#$AB#$A5#$A4':'#$07#$8F#$E0#$A8#$AB#$AE#$A6#$A8
+    + #$1D#$8D#$A0#$E2#$A8#$E1#$AD#$A5#$E2#$A5' Ctrl+Alt+Del, '#$A7#$A0' '#$A4
+    + #$A0#$0F#$91#$AB#$A5#$A4' '#$AE#$A1#$EF#$A4' (PM):'#$0B#$80#$E0#$E5#$A8
+    + #$E2#$A5#$AA#$E2#$E3#$E0#$A0#$11#$8A#$AE#$AC#$AF#$E0#$A5#$E1#$A8#$E0#$A0
+    + #$AD' '#$A0#$E0#$E5#$A8#$A2#$06#$91#$E0#$A5#$A1#$E0#$AE,
+    #$0A#$88#$A7#$AA#$AB#$EE#$E7#$A2#$A0#$AD#$A5#$0A#$88#$A7#$AA#$AB#$EE#$E7
+    + #$A8'...'#$0B#$80#$E1#$E2#$E0#$AE#$AC#$A0#$AD#$E2#$A8#$EF#$0A#$80#$E1#$E2
+    + #$E0#$AE#$AD#$AE#$AC#$A8#$EF#$0B#$96#$A8#$E4#$E0#$AE#$A2' '#$A7#$A2#$E3
+    + #$AA#$09#$80#$A2#$E1#$E2#$E0#$A0#$AB#$A8#$EF#$10#$8F#$E0#$A5#$A4#$A8' '#$AE
+    + #$A1#$EF#$A4' (AM):'#$0C#$80#$A2#$A8#$A0#$E6#$A8#$EF' 1942'#$0B'~'#$88#$A7
+    + #$AA#$AB#$EE#$E7#$A8'...'#$09'DOS '#$AE#$E2' A:'#$15'Atari ST '#$AD#$A0
+    + ' '#$E6#$EF#$AB' '#$A5#$AA#$E0#$A0#$AD#$11#$8F#$E0#$AE#$A7#$AE#$E0#$A5#$E6
+    + ' Atari ST'#$0D#$8F#$E0#$AE#$A7#$AE#$E0#$A5#$E6' Bash'#$11'Bash '#$AD#$A0
+    + ' '#$E6#$EF#$AB' '#$A5#$AA#$E0#$A0#$AD#$11#$8F#$E0#$AE#$A7#$AE#$E0#$A5#$E6
+    + ' WIN-OS/2'#$15'WIN-OS/2 '#$AD#$A0' '#$E6#$EF#$AB' '#$A5#$AA#$E0#$A0#$AD
+    + #$1A#$8F#$E0#$AE#$A7#$AE#$E0#$A5#$E6' Zero PowerShe',
+    'ller'#$1E'Zero PowerSheller '#$AD#$A0' '#$E6#$EF#$AB' '#$A5#$AA#$E0#$A0
+    + #$AD#$05#$82#$AE#$A9#$AD#$A0#$0D#$92#$A0#$AD#$AA#$AE#$A2#$A0' '#$A1#$A8
+    + #$E2#$AA#$A0#$0A#$8C#$AE#$E0#$E1#$AA#$A8' '#$E8#$A0#$E5#$06#$81#$A5#$AB
+    + #$A3#$A8#$EF#$06#$81#$A8#$AB#$EF#$E0#$A4#$03#$81#$EF#$AB#$03#$91#$A8#$AD
+    + #$08#$92#$EA#$AC#$AD#$AE#$E1#$A8#$AD#$08#$81#$A5#$AB#$A5#$A6#$AD#$A8#$AA
+    + #$08#$81#$A5#$E1#$A5#$AD#$A8#$E6#$A0#$18#$81#$E3#$E2#$AE#$AD' 1: '#$A8#$A7
+    + #$A1#$AE#$E0', '#$AE#$E2#$A2#$A0#$E0#$EF#$AD#$A5#$19#$81#$E3#$E2#$AE#$AD
+    + ' 2: '#$AC#$A5#$AD#$EE#$E2#$A0', '#$AF#$AB#$EA#$A7#$A3#$A0#$AD#$A5#$08#$81
+    + #$E0#$A0#$A7#$A8#$AB#$A8#$EF#$05#$81#$E0#$AE#$AD#$A7#$06#$98#$E0#$A5#$A4
+    + #$A5#$E0#$05#$8A#$A0#$E4#$EF#$A2#$0C#$90#$A0#$A1#$AE#$E2#$A5#$AD' '#$AF
+    + #$AB#$AE#$E2#$0A#$8A#$A0#$AB#$AA#$E3#$AB#$A0#$E2#$AE#$E0#$08#$8A#$A0#$AB
+    + #$A5#$AD#$A4#$A0#$E0#$06#$8A#$A0#$AC#$A5#$E0#$A0#$06#$8A#$A0#$AD#$A0#$A4
+    + #$A0#$0B#$82#$EA#$A7#$AC#$AE#$A6#$AD#$AE#$E1#$E2#$A8#$15,
+    #$82#$EA#$A7#$AC#$AE#$A6#$AD#$AE#$E1#$E2#$A8' '#$AD#$A0' '#$A5#$AA#$E0#$A0
+    + #$AD#$A0#$11#$90#$A0#$A7#$A1#$A8#$A2#$A0#$E7' '#$AD#$A0' '#$E2#$E3#$E5#$AB
+    + #$A8#$11#$8F#$EA#$A7#$A5#$AB' '#$E1#$EA#$E1' '#$E1#$E2#$E0#$A5#$AB#$AA#$A8
+    + #$19#$92#$AE#$A7#$A8' '#$AA#$AE#$AC#$AF#$EE#$E2#$EA#$E0' '#$E1#$A5' '#$A8
+    + #$A7#$AF#$AE#$AB#$A7#$A2#$A0#$07#$8F#$E0#$AE#$AC#$A5#$AD#$A8#$0A'FTP '#$AA
+    + #$AB#$A8#$A5#$AD#$E2#$0D'GitHub '#$AA#$AB#$A8#$A5#$AD#$E2#$0D'Gopher '#$AA
+    + #$AB#$A8#$A5#$AD#$E2#$0A'IRC '#$AA#$AB#$A8#$A5#$AD#$E2#$0A'SSH '#$AA#$AB
+    + #$A8#$A5#$AD#$E2#$0A'SVN '#$AA#$AB#$A8#$A5#$AD#$E2#$0E'Torrent '#$AA#$AB
+    + #$A8#$A5#$AD#$E2#$0D'Usenet '#$AA#$AB#$A8#$A5#$AD#$E2#$07#$8F#$AE#$E1#$E2
+    + #$A0#$A2#$A8#$11#$8F#$AE#$E1#$E2#$A0#$A2#$A8' ~'#$AF#$E0#$EF#$AA' '#$AF
+    + #$EA#$E2#$06#$8A#$AE#$AC#$A5#$E2#$A0#$16#$8F#$E0#$AE#$E2#$A8#$A2#$AE#$E0
+    + #$A0#$AA#$A5#$E2#$AD#$A0' '#$AE#$E2#$A1#$E0#$A0#$AD#$A0#$0D#$84#$A5#$E6
+    + #$A8#$A1,
+    #$A5#$AB#$AE#$AC#$A5#$E2#$EA#$E0#$0C#$8A#$AE#$AD#$E4#$A8#$A3#$E3#$E0#$A0
+    + #$E6#$A8#$EF#$16#$8D#$A0#$E1#$E2#$E0#$AE#$A9#$AA#$A0' '#$AD#$A0' '#$A1#$E3
+    + #$E2#$AE#$AD#$A8#$E2#$A5':'#$19#$8A#$AE#$AD#$E4#$A8#$A3#$E3#$E0#$A0#$E6
+    + #$A8#$EF' '#$AD#$A0' '#$E1#$A8#$E1#$E2#$A5#$AC#$A0#$E2#$A0#$0C#$8F#$AE#$E2
+    + #$A2#$EA#$E0#$A6#$A4#$A5#$AD#$A8#$EF#$1F#$82#$E0#$EA#$A7#$AA#$A0' '#$E1
+    + ' '#$AE#$E2#$A4#$A0#$AB#$A5#$E7#$A5#$AD' '#$E0#$A0#$A1#$AE#$E2#$A5#$AD' '#$AF
+    + #$AB#$AE#$E2#$1E#$8F#$E0#$A5#$AE#$A1#$E0#$A0#$A7#$E3#$A2#$A0#$E2#$A5#$AB
+    + ' '#$AD#$A0' '#$A2#$A8#$A4#$A5#$AE#$E4#$AE#$E0#$AC#$A0#$E2#$A8#$10#$8A#$AE
+    + #$AF#$A8#$A5' '#$AD#$A0' '#$A4#$A8#$E1#$AA#$A5#$E2#$A0#$1E#$96#$A2#$EF#$E2
+    + ' '#$AD#$A0' '#$E4#$AE#$AD#$A0' '#$AD#$A0' '#$E0#$A0#$A1#$AE#$E2#$AD#$A8
+    + #$EF' '#$AF#$AB#$AE#$E2':'#$08#$96#$A2#$A5#$E2#$AE#$A2#$A5':'#$18#$96#$A2
+    + #$A5#$E2#$AE#$A2#$A5' '#$AD#$A0' '#$E0#$A0#$A1#$AE#$E2#$AD#$A8#$EF' '#$AF
+    + #$AB#$AE#$E2#$0D#$8B#$AE#$A2#$A5#$E6' '#$AD#$A0' '#$A2#$A5#$AD#$A8#$06#$8A
+    + #$E0#$A0#$E2#$AA#$AE#$13'~'#$8A#$AE#$AF,
+    #$A8#$E0#$A0#$A9' '#$A4#$A8#$E1#$AA#$A5#$E2#$A0'...'#$10#$91#$EA#$A7#$A4
+    + #$A0#$A9' ~'#$AE#$E9#$A5' '#$A5#$A4#$A8#$AD#$10#$91#$EA#$A7#$A4#$A0#$A9
+    + ' ~'#$AF#$E0#$EF#$AA' '#$AF#$EA#$E2#$0F#$9F#$A4#$A0#$E7' '#$AD#$A0' '#$A1
+    + #$AE#$AD#$A1#$AE#$AD#$A8#$04#$96#$A8#$A0#$AD#$0A#$92#$EA#$AC#$A5#$AD' '#$E6
+    + #$A8#$A0#$AD#$10'DOS '#$AD#$A0' '#$E6#$EF#$AB' '#$A5#$AA#$E0#$A0#$AD#$04
+    + #$84#$A0#$AC#$A0#$05#$84#$A0#$AD#$A8#$EF#$04#$84#$A0#$E2#$A0#$10#$84#$A5
+    + #$E1#$A5#$E2#$A8#$E7#$AD#$A8' '#$A7#$AD#$A0#$E6#$A8':'#$19#$88#$E1#$AA#$A0
+    + #$A9' '#$AF#$AE#$E2#$A2#$EA#$E0#$A6#$A4#$A5#$AD#$A8#$A5' '#$AF#$E0#$A5#$A4
+    + #$A8':'#$0F#$95#$A8#$AC#$A8#$E7#$AD#$A0' '#$E0#$A8#$E1#$E3#$AD#$AA#$A0#$0E
+    + #$84#$AE#$AA#$E3#$AC#$A5#$AD#$E2' ~HTML'#$11'~'#$92#$A5#$AA#$E1#$E2#$AE
+    + #$A2' '#$A4#$AE#$AA#$E3#$AC#$A5#$AD#$E2#$06#$84#$AE#$AC#$A8#$AD#$AE#$05
+    + #$8F#$A0#$AF#$AA#$A0#$0F#$84#$A2#$AE#$A9#$AD#$AE' '#$E9#$E0#$A0#$AA#$A2
+    + #$A0#$AD#$A5#$C6#$84#$A2#$AE#$A9#$AD#$AE' '#$E9#$E0#$A0#$AA#$A2#$A0#$AD
+    + #$A5': '#$AF,
+    #$E0#$A5#$AC#$A5#$E1#$E2#$A5#$E2#$A5' '#$AF#$AB#$EA#$A7#$A3#$A0#$E7#$A0
+    + ', '#$AF#$AE#$E1#$AB#$A5' '#$E9#$E0#$A0#$AA#$AD#$A5#$E2#$A5' '#$A4#$A2#$E3
+    + #$AA#$E0#$A0#$E2#$AD#$AE' '#$A2' '#$AF#$E0#$AE#$A1#$AD#$A0#$E2#$A0' '#$A7
+    + #$AE#$AD#$A0' ('#$E1#$AC#$A5#$AD#$EF' '#$E6#$A2#$A5#$E2#$A0', '#$AA#$AE
+    + #$A3#$A0#$E2#$AE' '#$A4#$A2#$AE#$A9#$AD#$AE#$E2#$AE' '#$E9#$E0#$A0#$AA#$A2
+    + #$A0#$AD#$A5' '#$A5' '#$E0#$A0#$A7#$AF#$AE#$A7#$AD#$A0#$E2#$AE'). '#$91
+    + #$AA#$AE#$E0#$AE#$E1#$E2': '#$AF#$EA#$E2#$EF#$E2' '#$AD#$A0' '#$AF#$AE#$AA
+    + #$A0#$A7#$A0#$AB#$A5#$E6#$A0' '#$AF#$E0#$A8' '#$A5#$A4#$AD#$AE' '#$A8' '#$E1
+    + #$EA#$E9#$AE' '#$A4#$A2#$A8#$A6#$A5#$AD#$A8#$A5' '#$AD#$A0' '#$AC#$A8#$E8
+    + #$AA#$A0#$E2#$A0'.'#$03#$98#$A0#$E5#$05#$85#$AA#$E0#$A0#$AD#$18#$98#$A5
+    + #$E1#$E2#$AD#$A0#$A4#$A5#$E1#$A5#$E2#$A8#$E7#$A5#$AD' '#$E0#$A5#$A4#$A0
+    + #$AA#$E2#$AE#$E0#$04#$82#$E5#$AE#$A4#$07#$88#$E1#$AF#$A0#$AD#$A8#$EF#$0E
+    + #$92#$A5#$E1#$E2' '#$AD#$A0' OpenGL'#$0C#$8E#$AF#$A8#$E2#$A0#$A9#$E2#$A5
+    + ' '#$E2,
+    #$E3#$AA#$0E#$91#$EA#$A5#$A4#$A8#$AD#$A5#$AD#$A8' '#$E9#$A0#$E2#$A8#$05
+    + #$81#$A0#$A3#$A5#$E0#$15#$88#$A7#$E1#$AB#$A5#$A4#$AE#$A2#$A0#$E2#$A5#$AB
+    + ' OS2-Zero'#$08#$8F#$E0#$AE#$A7#$AE#$E0#$A5#$E6#$0C#$8F#$E0#$AE#$A7#$AE
+    + #$E0#$A5#$E6' DOS'#$0D#$8F#$E0#$AE#$A7#$AE#$E0#$A5#$E6' OS/2'#$0B#$88#$A7
+    + #$AB#$A8#$A7#$A0#$AD#$A5'...'#$0D#$8A#$AE#$AC#$A0#$AD#$A4#$A5#$AD' '#$E4
+    + #$A0#$A9#$AB#$0C#$94#$A0#$A9#$AB' '#$E1' '#$A4#$A0#$AD#$AD#$A8#$09#$94#$A8
+    + #$AD#$AB#$A0#$AD#$A4#$A8#$EF#$0F#$94#$AE#$E0#$AC#$A0#$E2' '#$AD#$A0' '#$E7
+    + #$A0#$E1#$A0':'#$0B#$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0#$A0#$AD#$A5#$07#$94
+    + #$E0#$A0#$AD#$E6#$A8#$EF#$17#$97#$A5#$E1#$E2#$AE#$E2#$A0' '#$AD#$A0' '#$AE
+    + #$AF#$E0#$A5#$E1#$AD#$EF#$A2#$A0#$AD#$A5':'#$04#$8E#$A1#$E9#$A8#$18#$84
+    + #$A8#$E1#$AF#$A5#$E7#$A5#$E0' '#$AD#$A0' '#$E3#$E1#$E2#$E0#$AE#$A9#$E1#$E2
+    + #$A2#$A0#$E2#$A0#$14#$84#$A8#$E1#$AF#$A5#$E7#$A5#$E0' '#$AD#$A0' '#$A7#$A0
+    + #$A4#$A0#$E7#$A8#$E2#$A5#$13#$8F#$AB#$EA#$A7#$A3#$A0#$AD#$A5' '#$A8' '#$AF,
+    #$E3#$E1#$AA#$A0#$AD#$A5':E'#$8F#$AB#$EA#$A7#$AD#$A5#$E2#$A5' '#$AE#$A1
+    + #$A5#$AA#$E2' '#$A2#$EA#$E0#$E5#$E3' '#$E8#$E0#$A5#$A4#$A5#$E0#$A0' ('#$A1
+    + #$E3#$E2#$AE#$AD' 2 '#$AD#$A0' '#$AC#$A8#$E8#$AA#$A0#$E2#$A0'), '#$A7#$A0
+    + ' '#$A4#$A0' '#$A3#$AE' '#$A8#$A7#$E2#$E0#$A8#$A5#$E2#$A5'.'#$11#$81#$EF
+    + #$AB#$AE' '#$AA#$E0#$EA#$A2#$AD#$AE' '#$E2#$A5#$AB#$E6#$A5#$04#$86#$A0#$A1
+    + #$A0#$0F'Grep '#$A7#$A0' OS2Zero'#$09#$91#$A2#$A5#$E2#$AB#$AE#$E1#$A8#$A2
+    + #$08#$92#$EA#$AC#$AD#$AE#$E1#$A8#$A2#$15#$83#$A5#$AD#$A5#$E0#$A0#$E2#$AE
+    + #$E0' '#$AD#$A0' '#$E4#$E0#$A0#$AA#$E2#$A0#$AB#$A8#$13#$83#$A5#$AD#$A5#$E0
+    + #$A0#$E2#$AE#$E0' '#$AD#$A0' '#$E1#$E3#$A4#$AE#$AA#$E3#$16#$83#$A5#$AD#$A5
+    + #$E0#$A0#$E2#$AE#$E0' '#$AD#$A0' '#$AB#$A0#$A1#$A8#$E0#$A8#$AD#$E2#$A8#$1A
+    + #$83#$A5#$AD#$A5#$E0#$A0#$E2#$AE#$E0' '#$AD#$A0' '#$AA#$E0#$EA#$E1#$E2#$AE
+    + #$E1#$AB#$AE#$A2#$A8#$E6#$A8#$03#$97#$A0#$E1#$07#$88#$E1#$E2#$AE#$E0#$A8
+    + #$EF#$1B#$88#$E1#$E2#$AE#$E0#$A8#$EF' '#$AD#$A0' '#$A5#$A4#$AD,
+    #$A0' '#$AC#$A0#$AB#$AA#$A0' '#$E4#$A5#$E0#$AC#$A0'"'#$95#$AE#$AA#$A5#$A9
+    + ' - '#$80#$E0#$AA#$E2#$A8#$E7#$A5#$E1#$AA#$A0' '#$AD#$A0#$E6#$A8#$AE#$AD
+    + #$A0#$AB#$AD#$A0' '#$AB#$A8#$A3#$A0#$08#$97#$A0#$E1#$AE#$A2#$AD#$A8#$AA
+    + #$1E#$92#$E3#$AA' '#$AD#$A5' '#$AC#$AE#$A6#$A5' '#$A4#$A0' '#$E1#$A5' '#$AF
+    + #$E3#$E1#$AD#$A5' '#$AE#$A1#$A5#$AA#$E2'.'#$17#$88#$AD#$E4#$AE#$E0#$AC#$A0
+    + #$E6#$A8#$EF' '#$A7#$A0' '#$E1#$A8#$E1#$E2#$A5#$AC#$A0#$E2#$A0#$14#$8A#$AE
+    + #$E1#$AC#$A8#$E7#$A5#$E1#$AA#$AE' '#$AD#$A0#$E8#$A5#$E1#$E2#$A2#$A8#$A5
+    + #$11#$8A#$AE#$AC#$A0#$AD#$A4#$A5#$AD' '#$E0#$A5#$A4' OS/2'#$06#$88#$E2#$A0
+    + #$AB#$A8#$EF#$06#$9F#$AF#$AE#$AD#$A8#$EF#$04#$86#$EA#$AB#$E2#$04#$88#$A3
+    + #$E0#$A8#$1F#$84#$A5#$AD', '#$AC#$A5#$E1#$A5#$E6', '#$A3#$AE#$A4#$A8#$AD
+    + #$A0' ('#$84#$84'/'#$8C#$8C'/'#$83#$83#$83#$83')'#$19#$80#$AF#$AE#$AA#$A0
+    + #$AB#$A8#$AF#$E1#$A8#$E1#$EA#$E2' '#$AD#$A0' Smilings'#$1B#$85#$A7#$A8#$AA
+    + #$EA#$E2' '#$E1#$A5' '#$AF#$A0#$A7#$A8' '#$A2' CON',
+    'FIG.SYS'#$04#$85#$A7#$A8#$AA'#'#$85#$A7#$A8#$AA' '#$AD#$A0' '#$AF#$E0#$AE
+    + #$A3#$E0#$A0#$AC#$A8#$E2#$A5' (SET LANGUAGE=):2'#$84#$A8#$E1#$AF#$A5#$E7
+    + #$A5#$E0#$EA#$E2' '#$AD#$A0' '#$A7#$A0#$A4#$A0#$E7#$A8#$E2#$A5' (TASKMGR.EXE) '#$AD
+    + #$A5' '#$A5' '#$AD#$A0#$AC#$A5#$E0#$A5#$AD'.'#$0D#$82#$AE#$A4#$AE#$AF#$E0
+    + #$AE#$A2#$AE#$A4#$E7#$A8#$AA#$0C#$93#$E1#$E2#$E0#$AE#$A9#$E1#$E2#$A2#$AE
+    + ' A'#$0A'MP3 '#$AF#$AB#$A5#$A9#$EA#$E0#$0A#$93#$E1#$E2#$E0#$AE#$A9#$E1#$E2
+    + #$A2#$A0#$05#$81#$A0#$A2#$AD#$AE#$08'Smilings'#$19#$8C#$A5#$E5#$E3#$E0#$E7
+    + #$A5#$E2#$A0#$E2#$A0' '#$AD#$A0' '#$AC#$A0#$E0#$E1#$A8#$A0#$AD#$A5#$E6#$A0
+    + #$0A#$87#$A8#$AC#$AD#$A8' '#$A8#$A3#$E0#$A8#$14#$91#$AF#$A8#$E1#$EA#$AA
+    + ' '#$AD#$A0' '#$AF#$E0#$AE#$A7#$AE#$E0#$E6#$A8#$E2#$A5#$15#$91#$AF#$A8#$E1
+    + #$EA#$AA' '#$AD#$A0' '#$AF#$E0#$AE#$A7#$AE#$E0#$E6#$A8#$E2#$A5':('#$85#$AC
+    + #$A1#$AB#$A5#$AC#$A0' '#$AF#$E0,
+    #$A8' '#$E1#$E2#$A0#$E0#$E2#$A8#$E0#$A0#$AD#$A5' '#$AD#$A0' '#$E0#$A0#$A1
+    + #$AE#$E2#$AD#$A8#$EF' '#$AF#$AB#$AE#$E2':'#$0E#$91#$A2#$AE#$A1#$AE#$A4#$AD
+    + #$AE' '#$A2#$E0#$A5#$AC#$A5#$05#$84#$EA#$AB#$A3#$AE#$12#$84#$EA#$AB#$A6
+    + #$A8#$AD#$A0' '#$AD#$A0' '#$E1#$AB#$A5#$A4#$A0#$E2#$A0#$0D#$92#$EA#$AC#$AD
+    + #$AE#$AF#$E3#$E0#$AF#$E3#$E0#$A5#$AD#$1A'Shift + '#$E9#$E0#$A0#$AA#$A2#$A0
+    + #$AD#$A5' '#$E1' '#$A1#$E3#$E2#$AE#$AD' 1'#$08#$84#$A6#$AE#$A9#$E1#$E2#$A8
+    + #$AA#$0A#$8C#$A0#$E2#$A5#$AC#$A0#$E2#$A8#$AA#$A0#$11#$8C#$A0#$A9#$E1#$E2
+    + #$AE#$E0' '#$AD#$A0' '#$A4#$E3#$AC#$A8#$E2#$A5#$0F#$8C#$A0#$A9#$E1#$E2#$AE
+    + #$E0' '#$AD#$A0' '#$AA#$AE#$A4#$A0#$12#$8A#$AE#$AD#$E2#$A5#$AA#$E1#$E2#$AD
+    + #$A8' '#$AC#$A5#$AD#$EE#$E2#$A0':'#$12#$91#$EA#$AE#$A1#$E9#$A5#$AD#$A8#$EF
+    + ' Telegram'#$05#$8C#$A5#$E0#$AA#$A8#$08#$8C#$A5#$E2#$E0#$A8#$E7#$AD#$A8
+    + #$08#$91#$E2#$AE#$AD#$AE#$A6#$AA#$A0#$07#$82#$E0#$A5#$AC#$A5#$E2#$AE#$07
+    + #$98#$A0#$A1#$AB#$AE#$AD#$A8#$1F#$8C#$A5#$E1#$A5#$E6', '#$A4#$A5#$AD,
+    ', '#$A3#$AE#$A4#$A8#$AD#$A0' ('#$8C#$8C'/'#$84#$84'/'#$83#$83#$83#$83')'#$0C
+    + #$8C#$AE#$EF#$E2' '#$A7#$AE#$AE#$AF#$A0#$E0#$AA#$0A#$8C#$E3#$AB#$E2#$A8
+    + #$AC#$A5#$A4#$A8#$EF#$0B#$93#$A5#$A1' '#$A1#$E0#$A0#$E3#$A7#$EA#$E0#$05
+    + #$97#$A5#$E0#$A5#$AD#$05#$97#$A8#$E1#$AB#$A0#$08#$8D#$AE#$E0#$A2#$A5#$A3
+    + #$A8#$EF#$03#$8D#$AE#$A2#$10#$84#$A5#$A1#$EA#$A3#$A5#$E0' OS2-Zero'#$09
+    + #$91#$EA#$AD#$AE#$A2#$AD#$A8#$E6#$A8#$05#$87#$AB#$A0#$E2#$AE#$15#$8A#$AE
+    + #$AC#$AF#$EE#$E2#$EA#$E0#$EA#$E2' '#$A5' '#$A7#$A0#$AA#$AB#$EE#$E7#$A5#$AD
+    + #$0E#$90#$A5#$A4' '#$AD#$A0' '#$A4#$A0#$E2#$A0#$E2#$A0':'#$16#$88#$AD#$E1
+    + #$E2#$E0#$E3#$AC#$A5#$AD#$E2' '#$A7#$A0' '#$AC#$A8#$A3#$E0#$A0#$E6#$A8#$EF
+    + #$11#$88#$AD#$E1#$E2#$E0#$E3#$AC#$A5#$AD#$E2#$A8' '#$A7#$A0' '#$88#$88#$13
+    + #$8C#$E0#$A5#$A6#$AE#$A2#$A8' '#$A8#$AD#$E1#$E2#$E0#$E3#$AC#$A5#$AD#$E2
+    + #$A8#$17#$82#$AB#$A5#$A7#$AB#$A8' '#$AA#$A0#$E2#$AE': '#$8F#$AE#$E2#$E0
+    + #$A5#$A1#$A8#$E2#$A5#$AB'#'#$8F#$E0#$A8' '#$AE#$E2#$A2#$A0#$E0#$EF#$AD#$A5
+    + ' '#$AD#$A0' ',
+    #$A2#$A5#$E7#$A5' '#$AE#$E2#$A2#$AE#$E0#$A5#$AD' '#$AE#$A1#$A5#$AA#$E2':'#$17
+    + #$8E#$E2#$A2#$AE#$E0#$A8' '#$A2' ~'#$88#$A7#$E1#$AB#$A5#$A4#$AE#$A2#$A0
+    + #$E2#$A5#$AB#$EF#$08#$90#$A8#$E1#$E3#$A2#$A0#$AD#$A5#$0F#$8F#$AE' '#$AF
+    + #$AE#$A4#$E0#$A0#$A7#$A1#$A8#$E0#$A0#$AD#$A5#$0C'~'#$80#$A7#$A1#$E3#$E7
+    + #$A5#$AD' '#$E0#$A5#$A4#$0D#$8F#$AE' ~'#$AA#$A0#$E2#$A5#$A3#$AE#$E0#$A8
+    + #$EF#$12#$90#$A0#$A7#$A4#$A5#$AB#$EF#$AD#$A5' '#$AD#$A0' '#$A4#$A8#$E1#$AA
+    + #$A0#$0B#$8D#$EF#$AC#$A0' '#$AC#$A8#$E8#$AA#$A0'.'#$07#$8F#$A0#$E1#$A8#$A0
+    + #$AD#$E1#$07#$84#$EA#$E0#$A6#$A0#$A2#$A0#$E3#$84#$EA#$E0#$A6#$A0#$A2#$A0
+    + ': '#$AA#$AE#$A4#$AE#$A2#$A5' '#$A8' '#$E4#$AE#$E0#$AC#$A0#$E2#$A8' '#$AD
+    + #$A0' '#$A4#$EA#$E0#$A6#$A0#$A2#$A0#$E2#$A0' ('#$E0#$A5#$A4' COUNTRY= '#$A2
+    + ' CONFIG.SYS). '#$97#$A0#$E1', '#$84#$A0#$E2#$A0', '#$97#$A8#$E1#$AB#$A0
+    + ': '#$E4#$AE#$E0#$AC#$A0#$E2#$A8' '#$AD#$A0' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC
+    + #$A8#$E2#$A5' '#$AD#$A0' ',
+    'Presentation Manager (OS2.INI, PM_National). '#$8E#$E2#$AA#$A0#$A7': '#$E1
+    + #$E2#$AE#$A9#$AD#$AE#$E1#$E2#$A8' '#$AF#$E0#$A8' '#$AE#$E2#$A2#$A0#$E0#$EF
+    + #$AD#$A5'; '#$8F#$AE' '#$AF#$AE#$A4#$E0#$A0#$A7#$A1#$A8#$E0#$A0#$AD#$A5
+    + ': '#$E1#$E2#$AE#$A9#$AD#$AE#$E1#$E2#$A8' '#$AD#$A0' '#$A4#$EA#$E0#$A6#$A0
+    + #$A2#$A0#$E2#$A0'.'#$0B#$8D#$A8#$A4#$A5#$E0#$AB#$A0#$AD#$A4#$A8#$EF'&'#$8F
+    + #$AE#$AA#$A0#$A7#$A0#$AB#$A5#$E6' '#$AA#$AE#$AC#$A5#$E2#$A0' ('#$E1#$AB
+    + #$A5#$A4#$A0' '#$AD#$A0' '#$AF#$AE#$AA#$A0#$A7#$A0#$AB#$A5#$E6#$A0')'#$09
+    + #$8F#$AE#$AA#$A0#$A7#$A0#$AB#$E6#$A8#$0A#$8F#$AE#$E0#$E2#$E3#$A3#$A0#$AB
+    + #$A8#$EF#$11#$8C#$EF#$E1#$E2#$AE' '#$AD#$A0' '#$E1#$A8#$AC#$A2#$AE#$AB#$A0
+    + ':'#$10#$8F#$E0#$AE#$A8#$A7#$A2#$AE#$A4#$A8#$E2#$A5#$AB#$AD#$AE#$E1#$E2
+    + #$08#$91#$A2#$AE#$A9#$E1#$E2#$A2#$A0#$0F#$97#$A5#$E2#$A8#$E0#$A8' '#$A2
+    + ' '#$E0#$A5#$A4#$A8#$E6#$A0' '#$8A#$AE#$A3#$A0#$E2,
+    #$AE' '#$A8#$AC#$A0' '#$AE#$A1#$A5#$AA#$E2' '#$E1#$EA#$E1' '#$E1#$EA#$E9
+    + #$AE#$E2#$AE' '#$A8#$AC#$A5':'#$07#$81#$AE#$E3#$AB#$A8#$AD#$A3#$05#$81#$EA
+    + #$E0#$A7#$AE#$18#$90#$EA#$AA#$AE#$A2#$AE#$A4#$E1#$E2#$A2#$AE' '#$A7#$A0
+    + ' '#$AA#$AE#$AC#$A0#$AD#$A4#$A8#$E2#$A5#$0B#$8F#$E0#$A5#$A8#$AC#$A5#$AD
+    + #$E3#$A2#$A0#$A9#$18#$90#$A0#$A7#$A4#$A5#$AB#$A8#$E2#$A5#$AB#$AD#$A0' '#$E1
+    + #$AF#$AE#$E1#$AE#$A1#$AD#$AE#$E1#$E2':'#$0A#$8F#$AE#$E1#$E2#$A8#$A6#$A5
+    + #$AD#$A8#$A5#$06#$97#$A5#$E0#$A2#$A5#$AD#$0B#$92#$EA#$AC#$AD#$AE#$E7#$A5
+    + #$E0#$A2#$A5#$AD#$07#$90#$E3#$AB#$A5#$E2#$AA#$A0#$12#$8E#$A1#$A5#$A4#$A8
+    + #$AD#$A5#$AD#$AE' '#$AA#$E0#$A0#$AB#$E1#$E2#$A2#$AE#$19#$80#$A2#$E2#$AE
+    + #$AC#$A0#$E2#$A8#$E7#$AD#$AE' '#$E0#$A5#$A7#$EE#$AC#$A5' (Sumy)'#$05#$8D
+    + #$A0#$E3#$AA#$A0#$0B#$90#$A0#$A7#$A4#$A5#$AB#$A8#$E2#$A5#$AB':'#$15#$90
+    + #$A0#$A7#$A4#$A5#$AB#$A8#$E2#$A5#$AB' '#$AD#$A0' '#$E1#$AF#$A8#$E1#$EA#$AA
+    + ':'#$15#$84#$A5#$E1#$A5#$E2#$A8#$E7#$A5#$AD' '#$E0#$A0#$A7#$A4#$A5#$AB#$A8
+    + #$E2#$A5#$AB':'#$17#$90#$A0#$A7#$A4#$A5,
+    #$AB#$A8#$E2#$A5#$AB' '#$AD#$A0' '#$E5#$A8#$AB#$EF#$A4#$A8#$E2#$A5': '#$91
+    + #$EA#$E0#$A2#$EA#$E0' '#$A7#$A0' '#$AE#$E2#$A4#$A0#$AB#$A5#$E7#$A5#$AD' '#$E0
+    + #$A0#$A1#$AE#$E2#$A5#$AD' '#$AF#$AB#$AE#$E2#$0A'SSH '#$E1#$EA#$E0#$A2#$EA
+    + #$E0#$0A#$93#$A5#$A1' '#$E1#$EA#$E0#$A2#$EA#$E0#$0E#$91#$EA#$E0#$A2#$EA
+    + #$E0' '#$A7#$A0' '#$A8#$A3#$E0#$A8#$14#$91#$A8#$AC#$E3#$AB#$A0#$E2#$AE#$E0
+    + ' '#$AD#$A0' '#$AF#$AB#$A0#$AD#$A5#$E2#$A8#$06#$94#$E3#$E2#$A1#$AE#$AB#$12
+    + #$8F#$A0#$E1#$A8#$A0#$AD#$E1' - Klondike'#$13#$80#$A5#$E0#$AE#$A4#$A8#$AD
+    + #$A0#$AC#$A8#$E7#$A5#$AD' '#$E2#$E3#$AD#$A5#$AB'&'#$8C#$A8#$E8#$AA#$A0' - '#$A7
+    + #$A0#$A1#$A0#$A2#$EF#$AD#$A5' '#$AD#$A0' '#$A4#$A2#$AE#$A9#$AD#$AE#$E2#$AE
+    + ' '#$E9#$E0#$A0#$AA#$A2#$A0#$AD#$A5':'#$A5#$8C#$A8#$E8#$AA#$A0': '#$E9#$E0
+    + #$A0#$AA#$A2#$A0#$AD#$A5' '#$A8#$A7#$A1#$A8#$E0#$A0', '#$A4#$A2#$AE#$A9
+    + #$AD#$AE' '#$E9#$E0#$A0#$AA#$A2#$A0#$AD#$A5' '#$AE#$E2#$A2#$A0#$E0#$EF', '#$A1
+    + #$E3#$E2#$AE#$AD' 2 '#$AE#$E2#$A2,
+    #$A0#$E0#$EF' '#$AC#$A5#$AD#$EE#$E2#$AE'. '#$8A#$AB#$A0#$A2#$A8#$A0#$E2
+    + #$E3#$E0#$A0': '#$E1#$E2#$E0#$A5#$AB#$AA#$A8', Enter, Shift+F10 ('#$AC#$A5
+    + #$AD#$EE'), Ctrl+Esc ('#$AF#$E0#$AE#$A7#$AE#$E0#$E6#$A8'), F5, Del, Backspace, Alt+F4.'#$0A
+    + #$91#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0#$14#$91#$E2#$A0#$E2#$A8#$E1#$E2
+    + #$A8#$AA#$A0' '#$AD#$A0' '#$A8#$A3#$E0#$A8#$E2#$A5'8'#$91#$E2#$A0#$E2#$A8
+    + #$E1#$E2#$A8#$AA#$A0#$E2#$A0' '#$AD#$A0' '#$A8#$A3#$E0#$A8#$E2#$A5' '#$AD
+    + #$A5' '#$A5' '#$A4#$AE#$E1#$E2#$EA#$AF#$AD#$A0' ('#$AB#$A8#$AF#$E1#$A2#$A0
+    + ' GAMERS.DLL)'#$1B#$91#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0' '#$AD#$A0' '#$E2
+    + #$A5#$AC#$AF#$A5#$E0#$A0#$E2#$E3#$E0#$A0#$E2#$A0#$06#$98#$A2#$A5#$E6#$A8
+    + #$EF#$09#$98#$A2#$A5#$A9#$E6#$A0#$E0#$A8#$EF#$06#$88#$A7#$E2#$E0#$A8#$A9
+    + #$13#$91#$A8#$AC#$A2#$AE#$AB,
+    ' '#$AD#$A0' '#$A2#$A0#$AB#$E3#$E2#$A0#$E2#$A0':'#$07#$91#$A8#$E1#$E2#$A5
+    + #$AC#$A0#$10#$91#$A8#$E1#$E2#$A5#$AC#$A0' OS2-Zero'#$11#$91#$A8#$A3#$E3
+    + #$E0#$AD#$AE#$E1#$E2' '#$AD#$A0' OS/2'#$12#$8F#$A5#$E0#$A8#$AE#$A4#$A8#$E7
+    + #$AD#$A0' '#$E2#$A0#$A1#$AB#$A8#$E6#$A0#$15#$90#$A0#$A7#$AC#$A5#$E0' '#$AD
+    + #$A0' '#$AF#$AE#$AA#$A0#$A7#$A0#$AB#$A5#$E6#$A0':'#$15#$81#$E3#$E4#$A5#$E0
+    + ' '#$A7#$A0' '#$AF#$E0#$AE#$E1#$AB#$A5#$A4#$EF#$A2#$A0#$AD#$A5#$0A#$92#$A5
+    + #$E5#$AD#$AE#$AB#$AE#$A3#$A8#$A8#$14#$92#$A5#$E1#$E2' '#$AF#$AE#$A4' '#$AD
+    + #$A0#$E2#$AE#$A2#$A0#$E0#$A2#$A0#$AD#$A5#$19#$88#$A7#$AF#$A8#$E2' '#$A7
+    + #$A0' '#$E8#$AE#$E4#$EC#$AE#$E0#$E1#$AA#$A0' '#$AA#$AD#$A8#$A6#$AA#$A0#$0A
+    + #$8C#$AE#$E0#$E1#$AA#$A8' '#$E8#$A0#$E5#$0D#$8C#$AE#$E0#$E1#$AA#$A8' '#$E8
+    + #$A0#$E5' 3D'#$08#$87#$A0#$A3#$AB#$A0#$A2#$A8#$A5#$09#$87#$A0#$A3#$AB#$A0
+    + #$A2#$A8#$A5':'#$13#$87#$A0#$A3#$AB#$A0#$A2#$A8#$A5' '#$AD#$A0' '#$AE#$A1
+    + #$A5#$AA#$E2#$A0':'#$0D#$95#$A0#$AD#$AE#$A9#$E1#$AA#$A8' '#$AA#$E3#$AB,
+    #$A8#$08#$8F#$E0#$A5#$A2#$AE#$A4#$A0#$E7#$0E#$8A#$A0#$AF#$A0#$AD' '#$A7
+    + #$A0' '#$AC#$A8#$E8#$AA#$A8'/'#$92#$A2#$EA#$E0#$A4#$A5' '#$AC#$AD#$AE#$A3
+    + #$AE' '#$AE#$E2#$A2#$AE#$E0#$A5#$AD#$A8' '#$AF#$E0#$AE#$A7#$AE#$E0#$E6#$A8
+    + '. '#$87#$A0#$E2#$A2#$AE#$E0#$A5#$E2#$A5' '#$A5#$A4#$A8#$AD'.'#39#$92#$A2
+    + #$EA#$E0#$A4#$A5' '#$AC#$AD#$AE#$A3#$AE' '#$E1#$A5#$E1#$A8#$A8': '#$A7#$A0
+    + #$E2#$A2#$AE#$E0#$A5#$E2#$A5' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$A0'.'#$09#$92
+    + #$E0#$AE#$E4#$A5#$A8' '#$AD#$A0'+'#$8F#$A0#$AF#$AA#$A0' '#$AD#$A5' '#$AC
+    + #$AE#$A6#$A5' '#$A4#$A0' '#$E1#$A5' '#$AF#$E3#$E1#$AD#$A5' '#$A2' '#$E1
+    + #$A0#$AC#$A0#$E2#$A0' '#$E1#$A5#$A1#$A5' '#$E1#$A8'.J'#$93#$E1#$E2#$E0#$AE
+    + #$A9#$E1#$E2#$A2#$AE' '#$AD#$A5' '#$AC#$AE#$A6#$A5' '#$A4#$A0' '#$E1#$A5
+    + ' '#$AF#$E0#$A5#$AC#$A5#$E1#$E2#$A8' '#$A8#$AB#$A8' '#$AA#$AE#$AF#$A8#$E0
+    + #$A0'; Ctrl+Shift '#$E1#$EA#$A7#$A4#$A0#$A2#$A0' '#$AF#$E0#$EF#$AA' '#$AF
+    + #$EA#$E2'.'#$1B#$80#$A4#$AC#$A8#$AD#$A8#$E1#$E2#$E0#$A8#$E0,
+    #$A0#$AD#$A5' '#$AD#$A0' UniPascal!'#$91' '#$A4#$A8#$E1#$AF#$A5#$E7#$A5
+    + #$E0#$A0' '#$AD#$A0' '#$A7#$A0#$A4#$A0#$E7#$A8#$E2#$A5' '#$A7#$A0#$E2#$A2
+    + #$AE#$E0#$A5#$E2#$A5#$16'VCCTL - '#$96#$A8#$AC#$A5#$AD#$E2' '#$A8' '#$A1
+    + #$A5#$E2#$AE#$AD#$11#$87#$A0#$AA#$AB#$EE#$E7#$A8' '#$AA#$AE#$AC#$AF#$EE
+    + #$E2#$EA#$E0#$A0#$05#$87#$A5#$AB#$A5#$AD#$0A#$92#$EA#$AC#$AD#$AE#$A7#$A5
+    + #$AB#$A5#$AD#$0D#$82#$A8#$E0#$E2#$E3#$A0#$AB#$A8#$A7#$A0#$E6#$A8#$EF#$16
+    + #$8F#$E0#$A5#$A3#$AB#$A5#$A4' '#$AD#$A0' '#$A8#$A7#$AE#$A1#$E0#$A0#$A6#$A5
+    + #$AD#$A8#$EF#$10#$8F#$E0#$A5#$A3#$AB#$A5#$A4' '#$AD#$A0' '#$A2#$A8#$A4#$A5
+    + #$AE#$15#$91#$AA#$AE#$E0#$AE#$E1#$E2' '#$AD#$A0' '#$AF#$AE#$AA#$A0#$A7#$A0
+    + #$AB#$A5#$E6#$A0#$11#$82#$AE#$A4#$A5#$E9#$A0' '#$AD#$E3#$AB#$A0' (0,5)'#$1D
+    + #$AF#$AE#$AA#$A0#$A6#$A8' '#$E1#$EA#$E9#$A5#$E1#$E2#$A2#$E3#$A2#$A0#$E9
+    + #$A8#$EF' '#$AF#$E0#$AE#$A7#$AE#$E0#$A5#$E6#$16#$A4#$AE#$A1#$A0#$A2#$A8
+    + ' '#$AD#$AE#$AC#$A5#$E0' '#$AA#$EA#$AC' '#$A8#$AC#$A5#$E2,
+    #$AE' '#$AF#$E0#$A8#$AB#$AE#$A6#$A5#$AD#$A8#$A5#$E2#$AE', '#$AA#$AE#$A5
+    + #$E2#$AE' '#$AD#$A5' '#$AE#$E2#$A3#$AE#$A2#$A0#$E0#$EF'.'#$04#$AD#$A8#$E9
+    + #$AE#$1E#$AF#$E0#$A5#$A4#$E3#$AF#$E0#$A5#$A4#$A8' '#$A8' '#$AD#$A5' '#$E1
+    + #$EA#$A7#$A4#$A0#$A2#$A0#$A9' '#$AE#$A1#$A5#$AA#$E2#$0E#$A1#$EF#$AB', '#$E7
+    + #$A5#$E0#$A5#$AD' '#$E0#$EA#$A1#$0C#$E1#$A0#$AC#$AE' '#$A1#$E3#$E2#$AE#$AD
+    + ' 1'#$13#$A1#$E3#$E2#$AE#$AD' 2 ('#$A8' '#$A1#$E3#$E2#$AE#$AD' 1)'#$1A#$E0
+    + #$A0#$A7#$AC#$A5#$AD#$A5#$AD#$A8' '#$A1#$E3#$E2#$AE#$AD#$A8' ('#$AB#$A5
+    + #$A2#$A8#$E7#$A0#$E0')'#$12#$E9#$E0#$A0#$AA#$A2#$A0#$AD#$A5' '#$E1' '#$A1
+    + #$E3#$E2#$AE#$AD' 2'#$1B#$E9#$E0#$A0#$AA#$A2#$A0#$AD#$A5' '#$E1' '#$A1#$E3
+    + #$E2#$AE#$AD' 3 ('#$E1#$E0#$A5#$A4#$A5#$AD')-'#$A4#$A2#$AE#$A9#$AD#$AE' '#$E9
+    + #$E0#$A0#$AA#$A2#$A0#$AD#$A5' '#$E1' '#$A1#$E3#$E2#$AE#$AD' 1 '#$A2#$EA
+    + #$E0#$E5#$E3' '#$E0#$A0#$A1#$AE#$E2#$AD#$A8#$EF' '#$AF#$AB#$AE#$E2#$08#$A4
+    + #$A5#$E1#$AD#$A8#$E7#$A0#$E0#$0B#$AF#$AE#$A4#$E0#$AE#$A1,
+    #$AD#$AE'...'#$0A#$AE#$E2#$AA#$AB#$EE#$E7#$A8#$E2#$A5'.'#$0D#$A8' '#$A5
+    + ' '#$A7#$A0#$AA#$AB#$EE#$E7#$A5#$AD'.-'#$A8' '#$E1#$A5' '#$A8#$A7#$AF#$AE
+    + #$AB#$A7#$A2#$A0' '#$AE#$E2' '#$E1#$E2#$A0#$E0#$E2#$A8#$E0#$A0#$AD#$A8' '#$AF
+    + #$AE'-'#$AA#$EA#$E1#$AD#$AE' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$A8#$17#$A2#$A5
+    + #$E0#$E2#$A8#$AA#$A0#$AB#$AD#$A0' '#$E7#$A5#$E1#$E2#$AE#$E2#$A0' '#$A2' Hz'#$07
+    + #$AB#$A5#$A2#$A8#$E7#$A0#$E0#$0F#$A3#$AE#$AB#$EF#$AC' (32 x 32)'#$0B#$A4
+    + #$AE' '#$E9#$E0#$A0#$AA#$A2#$A0#$AD#$A5#$17#$A8#$A7#$AA#$AB#$EE#$E7#$A2
+    + #$A0#$AD#$A5' '#$AD#$A0' '#$E1#$A8#$E1#$E2#$A5#$AC#$A0#$E2#$A0#$12#$A8#$A7
+    + #$E2#$E0#$A8#$A2#$A0#$AD#$A5' '#$AD#$A0' '#$AF#$A0#$AF#$AA#$A0#$1E#$A8#$A7
+    + #$E2#$E0#$A8#$A2#$A0#$AD#$A5' '#$AD#$A0' '#$E4#$A0#$A9#$AB' '#$A8#$AB#$A8
+    + ' '#$AF#$E0#$EF#$AA' '#$AF#$EA#$E2' '#$E8#$A8#$E0#$A8#$AD#$A0' x '#$A2#$A8
+    + #$E1#$AE#$E7#$A8#$AD#$A0' x '#$A1#$E0#$AE#$A9' '#$E6#$A2#$A5#$E2#$AE#$A2
+    + #$A5#$0E#$E7#$A5#$E0#$A5#$AD', '#$A1#$EF#$AB,
+    ' '#$E0#$EA#$A1#$13#$AE#$A1#$A8#$AA#$AD#$AE#$A2#$A5#$AD' (16 x 16)'#$13
+    + #$AE#$E2#$A2#$AE#$E0#$A8' '#$AD#$AE#$A2' '#$AF#$E0#$AE#$A7#$AE#$E0#$A5#$E6
+    + #$0A#$A2#$A5#$E0#$E1#$A8#$EF' 0.1'#$19'~'#$8F#$E0#$AE#$A2#$A5#$E0#$A8'/'#$AF
+    + #$AE#$AF#$E0#$A0#$A2#$A8' '#$A4#$A8#$E1#$AA#$A0'...'#$06'~'#$8F#$A0#$AF
+    + #$AA#$A0#$11'~'#$90#$AE#$A4#$A8#$E2#$A5#$AB#$E1#$AA#$A0' '#$AF#$A0#$AF#$AA
+    + #$A0#$16'~'#$88#$A7#$E1#$AB#$A5#$A4#$AE#$A2#$A0#$E2#$A5#$AB' OS2-Zero'#$17
+    + '~'#$85#$AA#$E1#$AF#$AE#$E0#$E2#$A8#$E0#$A0#$A9' '#$E1#$E2#$A0#$E2#$A8#$E1
+    + #$E2#$A8#$AA#$A0#$08'~'#$87#$A0#$E2#$A2#$AE#$E0#$A8#$0E'~'#$8A#$AE#$AC#$A0
+    + #$AD#$A4#$A5#$AD' '#$E4#$A0#$A9#$AB#$13'~'#$94#$AE#$E0#$AC#$A0#$E2#$A8#$E0
+    + #$A0#$A9' '#$A4#$A8#$E1#$AA'...'#$15'~'#$84#$A8#$E1#$AF#$A5#$E7#$A5#$E0
+    + ' '#$AD#$A0' '#$A7#$A0#$A4#$A0#$E7#$A8#$E2#$A5#$15'~'#$90#$A0#$E1#$E2#$A5
+    + #$E0#$AD#$AE' '#$A8#$A7#$AE#$A1#$E0#$A0#$A6#$A5#$AD#$A8#$A5#$19'~'#$88#$AC
+    + #$AF#$AE#$E0#$E2#$A8#$E0#$A0#$A9' ',
+    #$E1#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0'...'#$18#$88#$AD#$E4#$AE#$E0#$AC
+    + #$A0#$E6#$A8#$EF' '#$A7#$A0' ~'#$E1#$A8#$E1#$E2#$A5#$AC#$A0#$E2#$A0#$0E
+    + '~'#$8E#$A1#$EA#$E0#$AD#$A8' '#$A8#$A7#$A1#$AE#$E0#$A0#$11#$8A#$AE#$AC#$A0
+    + #$AD#$A4#$A5#$AD' ~'#$E0#$A5#$A4' '#$E2#$E3#$AA#$15'~'#$91#$AF#$A8#$E1#$EA
+    + #$AA' '#$AD#$A0' '#$AF#$E0#$AE#$A7#$AE#$E0#$E6#$A8#$E2#$A5#$16'~'#$90#$A5
+    + #$A4#$A0#$AA#$E2#$A8#$E0#$A0#$A9' ('#$81#$A5#$AB#$A5#$A6#$AD#$A8#$AA')'#$0C
+    + '~'#$93#$A5#$A1' '#$A1#$E0#$A0#$E3#$A7#$EA#$E0#$0C'~'#$8D#$A5#$AF#$AE#$A4
+    + #$E0#$A5#$A4#$A5#$AD#$A8#$04'~'#$8D#$AE#$A2#$07'~'#$8E#$E2#$A2#$AE#$E0#$A8
+    + #$1A'~'#$8D#$A0#$E1#$E2#$E0#$AE#$A9#$AA#$A8' '#$AD#$A0' '#$E1#$A8#$E1#$E2
+    + #$A5#$AC#$A0#$E2#$A0'...'#$09'~'#$91#$A2#$AE#$A9#$E1#$E2#$A2#$A0#$08'~'#$8F
+    + #$AE#$A4#$E0#$A5#$A4#$A8#$17#$8F#$AE#$A4#$E0#$AE#$A1#$AD#$A0' ~'#$E1#$E2
+    + #$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0'...'#$09'~'#$91#$AE#$E0#$E2#$A8#$E0#$A0
+    + #$A9#$09#$8D#$A0#$E1#$E2#$E0#$AE#$A9#$AA#$A8#$0F#$91#$E2#$E0#$A0#$AD#$A8
+    + #$E6#$A0,
+    ' 1 '#$AE#$E2' 1#'#$90#$A0#$A1#$AE#$E2#$AD#$A8#$EF#$E2' '#$AF#$AB#$AE#$E2
+    + ' '#$E1#$AC#$A5#$AD#$EF' '#$A5#$A7#$A8#$AA#$A0' '#$A2#$A5#$A4#$AD#$A0#$A3
+    + #$A0'.'#$07'~'#$88#$A7#$E0#$A5#$A6#$A8#$08'~'#$8A#$AE#$AF#$A8#$E0#$A0#$A9
+    + #$08'~'#$8F#$AE#$E1#$E2#$A0#$A2#$A8#$0E#$88#$A7#$A1#$A5#$E0#$A8' ~'#$A2
+    + #$E1#$A8#$E7#$AA#$AE#$07#$8E'~'#$A1#$AD#$AE#$A2#$A8#$0A'~'#$88#$A7#$E2#$E0
+    + #$A8#$A9'...'#$0F#$8F#$E0#$A5#$A8'~'#$AC#$A5#$AD#$E3#$A2#$A0#$A9'...'#$17
+    + '(CMD.EXE i les ordres).'#$1C'(VirtualBox: Ctrl dret+Supr)'#$08'12 hores'#$08
+    + '24 hores'#$08'3 segons'#$08'5 segons'#$0C'Assignacions'#$14'Agent conversacional'#$05
+    + 'Ajuda'#$0C'Ajuda',
+    ' - Pa'#$A1's'#$0E'Ajuda - Ratol'#$A1#$15'Ajuda de l'#39'escriptori'#$06
+    + 'A~juda'#$07'Alb'#$85'nia'#$08'Alemanya'#$09'Allunatge'#$0F'Am'#$8A'rica Llatina'#$08
+    + 'Anagrama#Anatomia 3D del sistema circulatori'#$0C'Anglosaxones'#$1A'Any, mes, dia (AAAA/MM/DD)'#$09
+    + 'Cancel'#$FA'la'#$15'Visualitzaci'#$A2' pr'#$8A'via:'#$06'Aplica'#$18'Premeu Ctrl+Alt+Supr per'#$0B
+    + 'Tarda (PM)',
+    ':'#$0C'Arquitectura'#$0F'Arxiu comprimit'#$05'Plata'#$05'Atura'#$08'Atura...'#$0B
+    + 'Astrom'#$85'ncia'#$0A'Astronomia'#$0D#$B7'udio digital'#$09'Austr'#$85
+    + 'lia'#$0A'Mat'#$A1' (AM):'#$0F'Aviaci'#$A2' de 1942'#$09'A~tura...'#$0C
+    + 'DOS des d'#39'A:'#$1C'Atari ST a pantalla completa'#$11'Finestra Atari ST'#$0D
+    + 'Finestra Bash'#$18'Bash a pantalla completa'#$11'Finestra WIN-OS/2'#$1C
+    + 'W',
+    'IN-OS/2 a pantalla completa'#$1A'Finestra Zero PowerSheller%Zero PowerSheller a pantalla completa'#$07
+    + 'Batalla'#$10'Batalla de tancs'#$0D'Batalla naval'#$07'B'#$8A'lgica'#$06
+    + 'Billar'#$05'Blanc'#$04'Blau'#$09'Blau fosc'#$0D'Bloc de notes'#$06'Penjat'#$12
+    + 'Bot'#$A2' 1: tria, obre'#$18'Bot'#$A2' 2: men'#$A3's, arrossega'#$06'Brasil'#$0B
+    + 'Trituradora'#$05'Ma',
+    'rr'#$A2#$0A'Escriptori'#$0B'Calculadora'#$09'Calendari'#$06'C'#$85'mera'#$0A
+    + 'Capacitats'#$19'Capacitats de la pantalla'#$0A'Trencamurs'#$19'Trencaclosques de fletxes'#$1B
+    + 'Aquest ordinador est'#$85' en '#$A3's'#$06'Canvia'#$0A'Client FTP'#$0D
+    + 'Client GitHub'#$0D'Client Gopher'#$0A'Client IRC'#$0A'Client SSH'#$0A'Client SVN'#$0E
+    + 'Client Torrent'#$0D'Client Usenet'#$07,
+    'Enganxa'#$13'Enganxa la ~drecera'#$06'Cometa'#$13'Defensa antim'#$A1'ssils'#$15
+    + 'Mesurador de decibels'#$0C'Configuraci'#$A2#$19'Configuraci'#$A2' dels botons:'#$18
+    + 'Configuraci'#$A2' del sistema'#$0D'Confirmacions'#$1B'Connexi'#$A2' d'#39
+    + 'escriptori remot'#$1E'Convertidor de format de v'#$A1'deo'#$0D'C'#$95'pia de disc'#$1F
+    + 'Color del fons de l'#39'escrip',
+    'tori:'#$07'Colors:'#$16'Colors de l'#39'escriptori'#$11'Ca'#$87'ador de filons'#$05
+    + 'Curta'#$11'Co~pia el disc...'#$10'Crea'#39'n un ~altre'#$11'Crea una ~drecera'#$11
+    + 'Menjallaminadures'#$09'Cian fosc'#$17'DOS a pantalla completa'#$05'Dames'#$09
+    + 'Dinamarca'#$04'Data'#$09'Decimals:'#$1C'Demana confirmaci'#$A2' abans de:'#$11
+    + 'Dibuix de qu'#$A1'mica'#$0E'Document ~',
+    'HTML'#$11'Document de ~text'#$06'D'#$95'mino'#$07'Carpeta'#$0A'Doble clic'#$B7
+    + 'Doble clic: arrossegueu el cursor i feu doble clic a la zona de prova (canvia de color si es reconeix). Velocitat: dist'#$85
+    + 'ncia que recorre el punter per a un mateix moviment del ratol'#$A1'.'#$06
+    + 'Escacs'#$08'Pantalla'#$12'Edito',
+    'r hexadecimal'#$07'Entrada'#$07'Espanya'#$0E'Prova d'#39'OpenGL'#$0B'Proveu aqu'#$A1
+    + #$0C'Estats Units'#$0A'Excavadora'#$15'Explorador d'#39'OS2-Zero'#$08'Finestra'#$0C
+    + 'Finestra DOS'#$0D'Finestra OS/2'#$12'Tanca la sessi'#$A2'...'#$0F'Fitxer d'#39
+    + 'ordres'#$0F'Fitxer de dades'#$09'Finl'#$85'ndia'#$11'Format de l'#39'hora:'#$0A
+    + 'Formataci'#$A2#$06'Fran'#$87'a'#$16'Freq'#$81#$8A'ncia de refr',
+    'esc:'#$07'General'#$15'Gestor de dispositius'#$11'Gestor de tasques'#$17
+    + 'Arrossega i deixa anar:LArrossegueu un objecte a la trituradora (bot'#$A2
+    + ' 2 del ratol'#$A1') per suprimir-lo.'#$0C'Gl'#$95'bul blanc'#$07'Granota'#$12
+    + 'Grep per a OS2Zero'#$09'Gris clar'#$09'Gris fosc'#$15'Generador de fractals'#$14
+    + 'Generador de sudok',
+    'us'#$16'Generador de laberints'#$1B'Generador de mots encreuats'#$04'Hora'#$08
+    + 'Hist'#$95'ria'#$1C'Hist'#$95'ria d'#39'una petita granja%Hoquei - La lliga nacional de l'#39
+    + #$B7'rtic'#$08'Rellotge'#39'Aqu'#$A1' no es pot deixar anar cap objecte.'#$16
+    + 'Informaci'#$A2' del sistema'#$12'Invasi'#$A2' de l'#39'espai'#$17'Indicador d'#39
+    + 'ordres OS/2'#$06'It'#$85'l',
+    'ia'#$04'Jap'#$A2#$04'Groc'#$04'Jocs'#$1A'Dia, mes, any (DD/MM/AAAA)'#$1A
+    + 'L'#39'Apocalipsi dels Smilings'#$1D'L'#39'idioma es desa a CONFIG.SYS'#$06
+    + 'Idioma&Idioma dels programes (SET LANGUAGE=):/No es troba el Gestor de tasques (TASKMGR.EXE).'#$0B
+    + 'El lampista'#$08'Unitat A'#$0F'Reproductor MP3'#$07'Unitats'#$05'Lenta'#$0C
+    + 'Els Smi',
+    'lings'#$18'Les bombolles del marci'#$85#$0D'Jocs d'#39'hivern'#$13'Llista de finestres'#$14
+    + 'Llista de finestres:"Logotip a l'#39'inici de l'#39'escriptori:'#$06'Lleure'#$06
+    + 'Llarga'#$13'Llargada del rastre'#$0C'Magenta fosc'#$15'Maj + clic del bot'#$A2
+    + ' 1'#$12'Comandament de joc'#$0C'Matem'#$85'tiques'#$16'Mestre de les paraules'#$0F
+    + 'Mestre de',
+    'l codi'#$12'Men'#$A3's contextuals:'#$14'Missatgeria Telegram'#$07'Mesures'#$09
+    + 'M'#$8A'triques'#$08'Centpeus'#$05'Temps'#$0A'Plantilles'#$1A'Mes, dia, any (MM/DD/AAAA)'#$0A
+    + 'El meu zoo'#$0A'Multim'#$8A'dia'#$0D'Navegador web'#$05'Negre'#$07'Nombres'#$07
+    + 'Noruega'#$03'Nou'#$14'Depurador d'#39'OS2-Zero'#$0B'Oneirologia'#$02'Or'#$13
+    + 'Ordinador bloquejat'#$11'Ordre de la data:'#$10,
+    'Eina de migraci'#$A2#$0A'Eines d'#39'IA'#$0E'Eines de xarxa'#$1B'Sessi'#$A2
+    + ' oberta com a: Usuari'#$1D'En obrir un objecte ja obert:'#$14'Obre a l'#39
+    + '~Explorador'#$07'Pintura'#$0B'Per defecte'#$10'Ordre ~alfab'#$8A'tic'#$0E
+    + 'Per ~categoria'#$13'Particions del disc'#$0D'Sense ratol'#$A1'.'#$08'Solitari'#$04
+    + 'Pa'#$A1's'#$E0'Pa'#$A1's: codis i formats del pa'#$A1's (',
+    'l'#$A1'nia COUNTRY= de CONFIG.SYS). Hora, Data, Nombres: formats dels programes de Presentation Manager (OS2.INI, PM_National). Cancel'#$FA
+    + 'la: valors en obrir la llibreta; Per defecte: valors del pa'#$A1's.'#$0D
+    + 'Pa'#$8B'sos Baixos!Cursor cometa (rastre del punter)'#$07'Punters'#$08
+    + 'Portu',
+    'gal'#$13'Posici'#$A2' del s'#$A1'mbol:'#$0D'Productivitat'#$0A'Propietats'#$10
+    + 'Quatre en ratlla+Quan existeix un objecte amb el mateix nom:'#$07'Bitlles'#$06
+    + 'R'#$85'pida'#$13'Refer'#$8A'ncia d'#39'ordres'#$0D'Canvia el nom'#$16'Resoluci'#$A2
+    + ' de pantalla:'#$04#$D4'xit'#$07'Vermell'#$0C'Vermell fosc'#$06'Ruleta'#$0A
+    + 'Regne Unit'#$16'Resum autom'#$85'tic (Sumy)'#$07'Ci'#$8A'nc',
+    'ia'#$0A'Separador:'#$14'Separador de llista:'#$12'Separador decimal:'#$14
+    + 'Separador de milers:'#$1B'Servidor d'#39'escriptori remot'#$0C'Servidor SSH'#$0C
+    + 'Servidor web'#$10'Servidor de jocs'#$13'Simulador planetari'#$06'Futbol'#$13
+    + 'Solitari - Klondike'#$0D'T'#$A3'nel de vent'#$1E'Ratol'#$A1' - temps del doble clic:'#$9C
+    + 'Ratol'#$A1': clic per',
+    ' triar, doble clic per obrir, bot'#$A2' 2 per al men'#$A3'. Teclat: fletxes, Retorn, Maj+F10 (men'#$A3
+    + '), Ctrl+Esc (finestres), F5, Supr, Retroc'#$82's, Alt+F4.'#$0D'Estad'#$A1
+    + 'stiques'#$14'Estad'#$A1'stiques de joc6Estad'#$A1'stiques de joc no disponibles (falta GAMERS.DLL)'#$1C
+    + 'Estad'#$A1'stiques de temper',
+    'atura'#$06'Su'#$8A'cia'#$06'Su'#$8B'ssa'#$09'Suprimeix'#$10'S'#$A1'mbol monetari:'#$07
+    + 'Sistema'#$10'Sistema OS2-Zero'#$10'Seguretat d'#39'OS/2'#$0F'Taula peri'#$95
+    + 'dica'#$10'Mida del punter:'#$10'Mem'#$95'ria de tra'#$87'a'#$0A'Tecnologia'#$10
+    + 'Prova de c'#$85'rrega'#$12'Prova de conducci'#$A2#$0E'Tres en ratlla'#$11
+    + 'Tres en ratlla 3D'#$05'T'#$A1'tol'#$06'T'#$A1'tol:'#$13'T'#$A1'tol de l'#39
+    + 'objecte:'#$0F'To',
+    'rres de Hanoi'#$13'Traductor d'#39'idiomes'#$15'Trampa per a ratolins(Massa finestres obertes. Tanqueu-ne una.$Massa sessions: tanqueu un programa.'#$0A
+    + 'Trofeus de5Una carpeta no es pot deixar anar dins de si mateixa.@Una unitat no es pot moure ni copiar; Ctrl+Maj crea una',
+    ' drecera.'#$19'Administraci'#$A2' d'#39'UniPascal.Feu servir el Gestor de tasques per tancar una'#$18
+    + 'VCCTL - Ciment i formig'#$A2#$14'Bloqueja l'#39'ordinador'#$04'Verd'#$09
+    + 'Verd fosc'#$0E'Virtualitzaci'#$A2#$0F'Visor d'#39'imatges'#$0E'Visor de v'#$A1
+    + 'deo'#$14'Velocitat del punter'#$12'Zero inicial (0,5)'#$1B'mostra la finestra exist',
+    'ent'#$18'afegeix un n'#$A3'mero al nom'#$18'aplicaci'#$A2' que no respon.'#$03
+    + 'cap'#$1A'avisa i no cre'#$8B's l'#39'objecte'#$11'blanc, vora negra'#$0C
+    + 'nom'#$82's bot'#$A2' 1'#$11'bot'#$A2' 2 (i bot'#$A2' 1)'#$1F'botons intercanviats (esquerr'#$85
+    + ')'#$0F'clic del bot'#$A2' 2'#$19'clic del bot'#$A2' 3 (central)$doble clic del bot'#$A2
+    + ' 1 a l'#39'escriptori'#$05'dret'#$85#$0C'en ',
+    'detall...'#$10'desbloquejar-lo.'#$11'i s'#39'ha bloquejat..i la fan servir els programes iniciats despr'#$82
+    + 's'#$19'freq'#$81#$8A'ncia vertical en Hz'#$08'esquerr'#$85#$0E'gran (32 x 32)'#$0E
+    + 'fins a un clic'#$11'aturar el sistema'#$14'suprimir una carpeta suprimir un fitxer o una drecera#amplada x al'#$87
+    + 'ada x nombre',
+    ' de colors'#$12'negre, vora blanca'#$10'normal (16 x 16)'#$16'obre una finestra nova'#$0A
+    + 'versi'#$A2' 0.1'#$1B'~Analitza/repara el disc...'#$08'~Carpeta'#$0D'Carpeta ~pare'#$16
+    + '~Explorador d'#39'OS2-Zero'#$1A'~Exporta les estad'#$A1'stiques'#$06'~Tanca'#$10
+    + 'Fitxer d'#39'~ordres'#$13'~Formata el disc...'#$12'~Gestor de tasques'#$17
+    + '~Imatge d',
+    'e mapa de bits'#$1D'~Importa les estad'#$A1'stiques...'#$17'~Informaci'#$A2
+    + ' del sistema'#$16'~Inverteix la selecci'#$A2#$18'~Indicador d'#39'ordres aqu'#$A1
+    + #$14'~Llista de finestres'#$16'~Edita (Bloc de notes)'#$0E'~Navegador web'#$0E
+    + '~Sense ordenar'#$04'~Nou'#$05'~Obre'#$1A'~Par'#$85'metres del sistema...'#$0B
+    + '~Propietats'#$0C'~Reorganitza'#$1C,
+    'Estad'#$A1'stiques ~detallades...'#$07'~Ordena'#$0A'Par'#$85'metres'#$0D
+    + 'P'#$85'gina 1 de 1(L'#39'escriptori canvia d'#39'idioma de seguida.'#$08
+    + '~Retalla'#$06'~Copia'#$08'~Enganxa'#$12'Selecciona-ho ~tot'#$0B'~Actualitza'#$0D
+    + '~Suprimeix...'#$11'Canvia el ~nom...'#$14'(CMD.EXE i naredbe).'#$1C'(VirtualBox: desni Ctrl+Del)'#$07
+    + '12 sati'#$07'24 sa',
+    'ta'#$09'3 sekunde'#$09'5 sekundi'#$07'Dodjele'#$11'Agent za razgovor'#$05
+    + 'Pomo'#$86#$0E'Pomo'#$86' - Dr'#$A7'ava'#$0B'Pomo'#$86' - Mi'#$E7#$17'Pomo'#$86
+    + ' za radnu povr'#$E7'inu'#$06'~Pomo'#$86#$08'Albanija'#$08'Njema'#$9F'ka'#$14
+    + 'Slijetanje na Mjesec'#$10'Latinska Amerika'#$07'Anagram'#$1F'3D anatomija krvo'#$A7
+    + 'ilnog sustava'#$0E'Anglosaksonske Godina, mjesec, dan (GGGG/MM/D',
+    'D)'#$08'Odustani'#$08'Pregled:'#$09'Primijeni'#$1A'Pritisnite Ctrl+Alt+Del za'#$12
+    + 'Poslijepodne (PM):'#$0B'Arhitektura'#$13'Komprimirana arhiva'#$06'Srebro'#$0D
+    + 'Isklju'#$9F'ivanje'#$0B'Isklju'#$9F'i...'#$0C'Astromancija'#$0B'Astronomija'#$0E
+    + 'Digitalni zvuk'#$0A'Australija'#$10'Prijepodne (AM):'#$13'Zrakoplovstvo 1942.'#$0C
+    + '~Isklju'#$9F'i...'#$08'DOS s A:'#$1E'At',
+    'ari ST preko cijelog zaslona'#$0F'Atari ST prozor'#$0B'Bash prozor'#$1A
+    + 'Bash preko cijelog zaslona'#$0F'WIN-OS/2 prozor'#$1E'WIN-OS/2 preko cijelog zaslona'#$18
+    + 'Zero PowerSheller prozor'#39'Zero PowerSheller preko cijelog zaslona'#$03
+    + 'Rat'#$0D'Bitka tenkova'#$11'Potapanje brodova'#$07'Belgija'#$06'Biljar'#$06
+    + 'Bijela'#$05,
+    'Plava'#$0A'Tamnoplava'#$0F'Blok za pisanje'#$07'Vje'#$E7'ala'#$1A'Tipka 1: odabir, otvaranje'#$1E
+    + 'Tipka 2: izbornici, povla'#$9F'enje'#$06'Brazil'#$06'Bronca'#$09'Drobilica'#$05
+    + 'Sme'#$D0'a'#$0E'Radna povr'#$E7'ina'#$0A'Kalkulator'#$08'Kalendar'#$06
+    + 'Kamera'#$06'Kanada'#$0A'Mogu'#$86'nosti'#$12'Mogu'#$86'nosti zaslona'#$0E
+    + 'Razbija'#$9F' cigli'#$17'Zagonetka sa strelicama'#$1A'Ovo ra'#$9F,
+    'unalo je u upotrebi'#$09'Promijeni'#$0B'FTP klijent'#$0E'GitHub klijent'#$0E
+    + 'Gopher klijent'#$0B'IRC klijent'#$0B'SSH klijent'#$0B'SVN klijent'#$0F
+    + 'Torrent klijent'#$0E'Usenet klijent'#$08'Zalijepi'#$10'Zalijepi ~pre'#$9F
+    + 'ac'#$05'Komet'#$13'Proturaketna obrana'#$0F'Mjera'#$9F' decibela'#$08'Postavke'#$0F
+    + 'Postavke tipki:'#$10'Postavke sustava'#$07'Potvr',
+    'de!Veza s udaljenom radnom povr'#$E7'inom'#$17'Pretvara'#$9F' video formata'#$0F
+    + 'Kopiranje diska'#$1D'Boja pozadine radne povr'#$E7'ine:'#$05'Boje:'#$13
+    + 'Boje radne povr'#$E7'ine'#$0D'Lovac na '#$A7'ile'#$06'Kratko'#$10'~Kopiraj disk...'#$11
+    + 'Stvori ~jo'#$E7' jedan'#$0E'Stvori ~pre'#$9F'ac'#$11'Izjelica slatki'#$E7
+    + 'a'#$05'Cijan'#$0A'Tamnocijan'#$19'DOS preko cijel',
+    'og zaslona'#$04'Dama'#$06'Danska'#$05'Datum'#$09'Decimale:'#$14'Tra'#$A7
+    + 'i potvrdu prije:'#$0E'Kemijski crte'#$A7#$0E'~HTML dokument'#$11'~Tekstni dokument'#$06
+    + 'Domino'#$04'Mapa'#$07'Dvoklik'#$9F'Dvoklik: povucite kliza'#$9F', zatim dvokliknite u ispitno podru'#$9F
+    + 'je (mijenja boju ako je dvoklik prepoznat). Brzina: put koji pokaz',
+    'iva'#$9F' prije'#$D0'e za isti pokret mi'#$E7'a.'#$03#$E6'ah'#$06'Zaslon'#$17
+    + 'Heksadecimalni ure'#$D0'iva'#$9F#$04'Ulaz'#$0A#$E6'panjolska'#$14'Ispitivanje OpenGL-a'#$10
+    + 'Isprobajte ovdje'#$11'Sjedinjene Dr'#$A7'ave'#$05'Bager'#$13'OS2-Zero preglednik'#$06
+    + 'Prozor'#$0A'DOS prozor'#$0B'OS/2 prozor'#$09'Odjava...'#$12'Naredbena datoteka'#$13
+    + 'Podatkovna datoteka'#$06'Finska'#$0E'O',
+    'blik vremena:'#$0C'Formatiranje'#$09'Francuska'#$19'Frekvencija osvje'#$A7
+    + 'avanja:'#$08'Op'#$86'enito'#$12'Upravitelj ure'#$D0'aja'#$13'Upravitelj zadataka'#$11
+    + 'Povuci i ispusti:BPovucite objekt na drobilicu (tipka mi'#$E7'a 2) da biste ga izbrisali.'#$14
+    + 'Bijela krvna stanica'#$04#$A6'aba'#$0F'Grep za OS2Zero'#$0C'Svijetlosiva'#$09
+    + 'Tam',
+    'nosiva'#$12'Generator fraktala'#$11'Generator sudokua'#$14'Generator labirinata'#$13
+    + 'Generator kri'#$A7'aljki'#$07'Vrijeme'#$08'Povijest'#$13'Pri'#$9F'a o maloj farmi Hokej - Arkti'#$9F
+    + 'ka nacionalna liga'#$03'Sat"Ovdje se ne mo'#$A7'e ispustiti objekt.'#$10
+    + 'Podaci o sustavu'#$12'Svemirska invazija'#$14'OS/2 naredbeni redak'#$07
+    + 'Ita',
+    'lija'#$05'Japan'#$04#$A6'uta'#$04'Igre Dan, mjesec, godina (DD/MM/GGGG)'#$14
+    + 'Apokalipsa Smilingsa'#$1A'Jezik se '#$9F'uva u CONFIG.SYS'#$05'Jezik'#$1F
+    + 'Jezik programa (SET LANGUAGE=):0Upravitelj zadataka (TASKMGR.EXE) nije prona'#$D0
+    + 'en.'#$0E'Vodoinstalater'#$07'Pogon A'#$0A'MP3 svira'#$9F#$06'Pogoni'#$05
+    + 'Sporo'#$09'Smilingsi'#$14'Marsov'#$9F'e',
+    'vi mjehuri'#$86'i'#$0B'Zimske igre'#$0D'Popis prozora'#$0E'Popis prozora:&Logotip pri pokretanju radne povr'#$E7
+    + 'ine:'#$08'Razonoda'#$04'Dugo'#$0D'Duljina traga'#$0C'Tamnomagenta'#$15
+    + 'Shift + klik tipkom 1'#$0D'Igra'#$86'a palica'#$0A'Matematika'#$0E'Majstor rije'#$9F
+    + 'i'#$0C'Majstor koda'#$15'Kontekstni izbornici:'#$0F'Telegram poruke'#$05
+    + 'Mjere'#$08'M',
+    'etri'#$9F'ke'#$07'Stonoga'#$07'Vremena'#$09'Predlo'#$E7'ci Mjesec, dan, godina (MM/DD/GGGG)'#$10
+    + 'Moj zoolo'#$E7'ki vrt'#$0B'Multimedija'#$0E'Web preglednik'#$04'Crna'#$07
+    + 'Brojevi'#$08'Norve'#$E7'ka'#$04'Novo*OS2-Zero program za ispravljanje pogre'#$E7
+    + 'aka'#$0F'Tuma'#$9F'enje snova'#$05'Zlato'#$13'Ra'#$9F'unalo zaklju'#$9F
+    + 'ano'#$12'Redoslijed datuma:'#$11'Alat za migr',
+    'aciju'#$08'AI alati'#$0C'Mre'#$A7'ni alati'#$18'Prijavljen kao: Korisnik$Pri otvaranju ve'#$86
+    + ' otvorenog objekta:'#$15'Otvori u ~pregledniku'#$07'Bojanje'#$06'Zadano'#$14
+    + '~Abecedni redoslijed'#$0E'Po ~kategoriji'#$15'Particioniranje diska'#$0A
+    + 'Nema mi'#$E7'a.'#$08'Pasijans'#$06'Dr'#$A7'ava'#$D5'Dr'#$A7'ava: kodovi i oblici dr'#$A7
+    + 'ave (redak COUN',
+    'TRY= u CONFIG.SYS). Vrijeme, Datum, Brojevi: oblici programa Presentation Managera (OS2.INI, PM_National). Odustani: vrijednosti pri otvaranju; Zadano: vrijednosti dr'#$A7
+    + 'ave.'#$0A'Nizozemska!Pokaziva'#$9F' komet (trag pokaziva'#$9F'a)'#$0A'Pokaziva'#$9F
+    + 'i'#$08'Portugal'#$10'Polo'#$A7'aj simbola:'#$0D,
+    'Produktivnost'#$08'Svojstva'#$0D#$AC'etiri u nizu$Kada postoji objekt s istim nazivom:'#$08
+    + 'Kuglanje'#$04'Brzo'#$11'Priru'#$9F'nik naredbi'#$09'Preimenuj'#$14'Razlu'#$9F
+    + 'ivost zaslona:'#$06'Uspjeh'#$06'Crvena'#$0B'Tamnocrvena'#$05'Rulet'#$16
+    + 'Ujedinjeno Kraljevstvo'#$19'Automatski sa'#$A7'etak (Sumy)'#$07'Znanost'#$0B
+    + 'Razdjelnik:'#$12'Razdjelnik popis',
+    'a:'#$15'Decimalni razdjelnik:'#$14'Razdjelnik tisu'#$86'ica:#Poslu'#$A7
+    + 'itelj udaljene radne povr'#$E7'ine'#$0F'SSH poslu'#$A7'itelj'#$0F'Web poslu'#$A7
+    + 'itelj'#$11'Poslu'#$A7'itelj igara'#$11'Simulator planeta'#$07'Nogomet'#$13
+    + 'Pasijans - Klondike'#$0C'Zra'#$9F'ni tunel'#$19'Mi'#$E7' - ka'#$E7'njenje dvoklika:'#$A2
+    + 'Mi'#$E7': klik za odabir, dvoklik za otvar',
+    'anje, tipka 2 za izbornik. Tipkovnica: strelice, Enter, Shift+F10 (izbornik), Ctrl+Esc (prozori), F5, Del, Backspace, Alt+F4.'#$0A
+    + 'Statistika'#$10'Statistika igara5Statistika igara nije dostupna (nedostaje GAMERS.DLL)'#$16
+    + 'Statistika temperature'#$07#$E6'vedska'#$09#$E6'vicarska'#$07'Izbri',
+    #$E7'i'#$0E'Simbol valute:'#$06'Sustav'#$0F'Sustav OS2-Zero'#$0E'Sigurnost OS/2'#$0F
+    + 'Periodni sustav'#$14'Veli'#$9F'ina pokaziva'#$9F'a:'#$15'Me'#$D0'uspremnik pra'#$86
+    + 'enja'#$0B'Tehnologija'#$17'Ispitivanje optere'#$86'enja'#$0D'Voza'#$9F
+    + 'ki ispit'#$0D'Kri'#$A7'i'#$86'-kru'#$A7'i'#$86#$10'Kri'#$A7'i'#$86'-kru'#$A7
+    + 'i'#$86' 3D'#$06'Naslov'#$07'Naslov:'#$0F'Naslov objekta:'#$11'Hanojski tornjevi'#$0B
+    + 'Prevodite',
+    'lj'#$09'Mi'#$E7'olovka+Previ'#$E7'e otvorenih prozora. Zatvorite jedan."Previ'#$E7
+    + 'e sesija: zatvorite program.'#$0A'Trofeji za&Mapa se ne mo'#$A7'e ispustiti u samu sebe.CPogon se ne mo'#$A7
+    + 'e premjestiti ni kopirati; Ctrl+Shift stvara pre'#$9F'ac.'#$19'Administracija UniPascala'#$1F
+    + 'Upraviteljem zadat',
+    'aka zatvorite'#$16'VCCTL - Cement i beton'#$12'Zaklju'#$9F'aj ra'#$9F'unalo'#$06
+    + 'Zelena'#$0B'Tamnozelena'#$0E'Virtualizacija'#$10'Preglednik slika'#$16
+    + 'Preglednik videozapisa'#$11'Brzina pokaziva'#$9F'a'#$12'Po'#$9F'etna nula (0,5)'#$18
+    + 'prika'#$A7'i postoje'#$86'i prozor'#$11'dodaj broj nazivu'#$1B'aplikaciju koja ne reagira.'#$05
+    + 'ni'#$E7'ta'#$1B'upozori i ',
+    'ne stvaraj objekt'#$10'bijela, crni rub'#$0C'samo tipka 1'#$13'tipka 2 (i tipka 1)'#$1A
+    + 'zamijenjene tipke (ljevak)'#$0D'klik tipkom 2'#$18'klik tipkom 3 (srednjom)#dvoklik tipkom 1 na radnoj povr'#$E7
+    + 'ini'#$07'de'#$E7'njak'#$0B'detaljno...'#$0E'otklju'#$9F'avanje.'#$10'i zaklju'#$9F
+    + 'ano je.'#39'i koriste ga kasnije pokrenuti p',
+    'rogrami'#$18'okomita frekvencija u Hz'#$06'ljevak'#$10'veliki (32 x 32)'#$08
+    + 'do klika'#$15'isklju'#$9F'ivanja sustava'#$0D'brisanja mape'#$1D'brisanja datoteke ili pre'#$9F
+    + 'aca'#$1B#$E7'irina x visina x broj boja'#$10'crna, bijeli rub'#$10'obi'#$9F
+    + 'ni (16 x 16)'#$12'otvori novi prozor'#$0B'ina'#$9F'ica 0.1'#$1B'~Analiziraj/popravi disk...'#$05
+    + '~',
+    'Mapa'#$0F'~Nadre'#$D0'ena mapa'#$14'OS2-Zero ~preglednik'#$12'~Izvezi statistiku'#$08
+    + '~Zatvori'#$13'~Naredbena datoteka'#$13'~Formatiraj disk...'#$14'~Upravitelj zadataka'#$0F
+    + '~Bitmapna slika'#$14'U~vezi statistiku...'#$11'Podaci o ~sustavu'#$0D'~Obrni odabir'#$16
+    + 'Naredbeni ~redak ovdje'#$0E'~Popis prozora'#$18'~Uredi (Blok za ',
+    'pisanje)'#$0F'~Web preglednik'#$0D'~Nerazvrstano'#$05'~Novo'#$07'~Otvori'#$14
+    + 'Postavke ~sustava...'#$09'~Svojstva'#$0A'~Razmjesti'#$17'~Detaljna statistika...'#$0A
+    + '~Razvrstaj'#$08'Postavke'#$0F'Stranica 1 od 1#Radna povr'#$E7'ina odmah mijenja jezik.'#$07
+    + '~Izre'#$A7'i'#$08'~Kopiraj'#$09'~Zalijepi'#$0C'Odaberi ~sve'#$08'~Osvje'#$A7
+    + 'i'#$0B'~Izbri'#$E7'i...'#$0D'~P',
+    'reimenuj...'#$16'(CMD.EXE ja komennot).'#$1C'(VirtualBox: oikea Ctrl+Del)'#$09
+    + '12 tuntia'#$09'24 tuntia'#$0A'3 sekuntia'#$0A'5 sekuntia'#$0B'M'#$84#$84
+    + 'ritykset'#$11'Keskusteluagentti'#$04'Ohje'#$0A'Ohje - Maa'#$0C'Ohje - Hiiri'#$0E
+    + 'Ty'#$94'p'#$94'yd'#$84'n ohje'#$05'~Ohje'#$07'Albania'#$05'Saksa'#$10'Kuulaskeutuminen'#$15
+    + 'Latinalainen Amerikka'#$09'Anagrammi Veren',
+    'kiertoelimist'#$94'n 3D-anatomia'#$0C'Brittil'#$84'iset#Vuosi, kuukausi, p'#$84
+    + 'iv'#$84' (VVVV/KK/PP)'#$07'Peruuta'#$0B'Esikatselu:'#$05'K'#$84'yt'#$84
+    + #$12'Paina Ctrl+Alt+Del'#$0F'Iltap'#$84'iv'#$84' (PM):'#$0D'Arkkitehtuuri'#$0F
+    + 'Pakattu arkisto'#$05'Hopea'#$07'Sammuta'#$0A'Sammuta...'#$0B'Astromantia'#$0A
+    + 'T'#$84'htitiede'#$11'Digitaalinen '#$84#$84'ni'#$09'Australia'#$0F'Aamup'#$84
+    + 'iv'#$84' ',
+    '(AM):'#$0C'Ilmailu 1942'#$0B'~Sammuta...'#$12'DOS levykkeelt'#$84' A:'#$16
+    + 'Atari ST koko n'#$84'yt'#$94'ss'#$84#$0F'Atari ST-ikkuna'#$0B'Bash-ikkuna'#$12
+    + 'Bash koko n'#$84'yt'#$94'ss'#$84#$0F'WIN-OS/2-ikkuna'#$16'WIN-OS/2 koko n'#$84
+    + 'yt'#$94'ss'#$84#$18'Zero PowerSheller-ikkuna'#$1F'Zero PowerSheller koko n'#$84
+    + 'yt'#$94'ss'#$84#$04'Sota'#$10'Panssaritaistelu'#$0C'Laivanupotus'#$06'Bel',
+    'gia'#$08'Biljardi'#$09'Valkoinen'#$07'Sininen'#$0D'Tummansininen'#$07'Muistio'#$08
+    + 'Hirsipuu'#$18'Painike 1: valitse, avaa'#$18'Painike 2: valikot, ved'#$84
+    + #$08'Brasilia'#$07'Pronssi'#$08'Silppuri'#$06'Ruskea'#$08'Ty'#$94'p'#$94
+    + 'yt'#$84#$06'Laskin'#$09'Kalenteri'#$06'Kamera'#$06'Kanada'#$0C'Ominaisuudet'#$13
+    + 'N'#$84'yt'#$94'n ominaisuudet'#$0D'Tiilenrikkoja'#$0A'Nuolipulma'#$1A'T'#$84
+    + 'm'#$84' tietok',
+    'one on k'#$84'yt'#$94'ss'#$84#$05'Muuta'#$0B'FTP-asiakas'#$0E'GitHub-asiakas'#$0E
+    + 'Gopher-asiakas'#$0B'IRC-asiakas'#$0B'SSH-asiakas'#$0B'SVN-asiakas'#$0F
+    + 'Torrent-asiakas'#$0E'Usenet-asiakas'#$05'Liit'#$84#$11'Liit'#$84' ~pikakuvake'#$08
+    + 'Komeetta'#$0E'Ohjuspuolustus'#$0F'Desibelimittari'#$09'Asetukset'#$17'Painikkeiden asetukset:'#$16
+    + 'J'#$84'rjestelm'#$84'n asetukset'#$0C'Va',
+    'hvistukset'#$11'Et'#$84'ty'#$94'p'#$94'yt'#$84'yhteys'#$15'Videomuotojen muunnin'#$0F
+    + 'Levyn kopiointi'#$15'Ty'#$94'p'#$94'yd'#$84'n taustav'#$84'ri:'#$06'V'#$84
+    + 'rit:'#$0F'Ty'#$94'p'#$94'yd'#$84'n v'#$84'rit'#$12'Suonien j'#$84'ljitt'#$84
+    + 'j'#$84#$05'Lyhyt'#$0F'~Kopioi levy...'#$0B'Luo ~toinen'#$0F'Luo ~pikakuvake'#$0C
+    + 'Karkkisy'#$94'pp'#$94#$06'Syaani'#$0C'Tumma syaani'#$11'DOS koko n'#$84
+    + 'yt'#$94'ss'#$84#$05'Tammi'#$06'Tanska'#$0A'P'#$84'iv'#$84'm'#$84#$84'r',
+    #$84#$0B'Desimaalit:'#$15'Kysy vahvistus ennen:'#$0E'Kemian piirros'#$0F
+    + '~HTML-asiakirja'#$10'~Tekstiasiakirja'#$06'Domino'#$06'Kansio'#$10'Kaksoisnapsautus'#$BA
+    + 'Kaksoisnapsautus: ved'#$84' liukus'#$84#$84'dint'#$84' ja kaksoisnapsauta testialuetta (se vaihtaa v'#$84
+    + 'ri'#$84', jos kaksoisnapsautus tunnistetaan). Nopeus: matka, ',
+    'jonka osoitin kulkee samalla hiiren liikkeell'#$84'.'#$06'Shakki'#$06'N'#$84
+    + 'ytt'#$94#$0C'Heksaeditori'#$05'Sy'#$94'te'#$07'Espanja'#$0C'OpenGL-testi'#$0C
+    + 'Testaa t'#$84'ss'#$84#$0B'Yhdysvallat'#$0A'Kaivinkone'#$1B'OS2-Zero-resurssienhallinta'#$06
+    + 'Ikkuna'#$0A'DOS-ikkuna'#$0B'OS/2-ikkuna'#$10'Kirjaudu ulos...'#$0F'Komentotiedosto'#$0C
+    + 'Datatiedosto'#$05'Suomi'#$0B'Ajan m',
+    'uoto:'#$07'Alustus'#$06'Ranska'#$11'Virkistystaajuus:'#$07'Yleiset'#$0D
+    + 'Laitehallinta'#$11'Teht'#$84'vienhallinta'#$0F'Ved'#$84' ja pudota:<Ved'#$84
+    + ' objekti silppuriin (hiiren painike 2) poistaaksesi sen.'#$09'Valkosolu'#$08
+    + 'Sammakko'#$0F'Grep OS2Zerolle'#$0D'Vaaleanharmaa'#$0C'Tummanharmaa'#$15
+    + 'Fraktaaligeneraattori'#$12'Sudokugeneraat',
+    'tori'#$13'Sokkelogeneraattori'#$14'Ristikkogeneraattori'#$04'Aika'#$08
+    + 'Historia'#$16'Pienen maatilan tarina&J'#$84#$84'kiekko - Arktinen kansallinen liiga'#$05
+    + 'Kello'#$1F'Objektia ei voi pudottaa t'#$84'h'#$84'n.'#$11'J'#$84'rjestelm'#$84
+    + 'tiedot'#$13'Avaruuden valloitus'#$12'OS/2-komentokehote'#$06'Italia'#$06
+    + 'Japani'#$09'Keltainen'#$05'Pelit#P'#$84'iv'#$84', ',
+    'kuukausi, vuosi (PP/KK/VVVV)'#$18'Smilingien maailmanloppu(Kieli tallennetaan CONFIG.SYS-tiedostoon'#$05
+    + 'Kieli Ohjelmien kieli (SET LANGUAGE=):*Teht'#$84'vienhallintaa (TASKMGR.EXE) ei l'#$94
+    + 'ydy.'#$09'Putkimies'#$07'Asema A'#$0A'MP3-soitin'#$06'Asemat'#$05'Hidas'#$09
+    + 'Smilingit'#$12'Marsilaisen kuplat'#$0A'Talvip',
+    'elit'#$0E'Ikkunaluettelo'#$0F'Ikkunaluettelo:'#$04'Logo*Ty'#$94'p'#$94
+    + 'yd'#$84'n k'#$84'ynnistyksess'#$84' n'#$84'ytett'#$84'v'#$84' logo:'#$0A
+    + 'Vapaa-aika'#$05'Pitk'#$84#$0D'J'#$84'ljen pituus'#$0D'Tumma magenta'#$1F
+    + 'Vaihto + painikkeen 1 napsautus'#$0A'Peliohjain'#$0C'Matematiikka'#$0B
+    + 'Sanamestari'#$0C'Koodimestari'#$0C'Pikavalikot:'#$10'Telegram-viestin'#$0C
+    + 'Mittayksik'#$94't'#$08'M',
+    'etrinen'#$0E'Tuhatjalkainen'#$07'Ajoitus'#$06'Mallit#Kuukausi, p'#$84'iv'#$84
+    + ', vuosi (KK/PP/VVVV)'#$0E'Oma el'#$84'intarha'#$0A'Multimedia'#$0C'Verkkoselain'#$05
+    + 'Musta'#$05'Luvut'#$05'Norja'#$04'Uusi'#$18'OS2-Zero-virheenj'#$84'ljitin'#$0E
+    + 'Unien tulkinta'#$05'Kulta'#$11'Tietokone lukittu'#$16'P'#$84'iv'#$84'm'#$84
+    + #$84'r'#$84'n j'#$84'rjestys:'#$0D'Siirtoty'#$94'kalu'#$0F'Teko'#$84'lyty'#$94
+    + 'kalut'#$0E'V',
+    'erkkoty'#$94'kalut'#$15'Kirjautunut: K'#$84'ytt'#$84'j'#$84'&Jo avoinna olevaa objektia avattaessa:'#$1B
+    + 'Avaa ~resurssienhallinnassa'#$06'Piirto'#$06'Oletus'#$10'~Aakkosj'#$84
+    + 'rjestys'#$0B'~Luokittain'#$0E'Levyn osiointi'#$0A'Ei hiirt'#$84'.'#$09
+    + 'Pasianssi'#$03'Maa'#$C7'Maa: maakoodit ja -muodot (CONFIG.SYS-tiedoston COUNTRY=-rivi). Aika',
+    ', P'#$84'iv'#$84'm'#$84#$84'r'#$84', Luvut: Presentation Managerin ohjelmien muodot (OS2.INI, PM_National). Peruuta: arvot avattaessa; Oletus: maan arvot.'#$0A
+    + 'Alankomaat"Komeettaosoitin (osoittimen j'#$84'lki)'#$0A'Osoittimet'#$06
+    + 'Pokeri'#$09'Portugali'#$10'Symbolin paikka:'#$0A'Tuottavuus'#$0C'Ominaisuudet'#$0C
+    + 'Nelj'#$84'n ',
+    'suora%Kun samanniminen objekti on olemassa:'#$08'Keilailu'#$05'Nopea'#$10
+    + 'Komentohakemisto'#$0F'Nime'#$84' uudelleen'#$10'N'#$84'yt'#$94'n tarkkuus:'#$08
+    + 'Onnistui'#$08'Punainen'#$0E'Tummanpunainen'#$07'Ruletti'#$18'Yhdistynyt kuningaskunta Automaattinen tiivistelm'#$84
+    + ' (Sumy)'#$05'Tiede'#$07'Erotin:'#$11'Luettelon erotin:'#$10'Desimaalieroti',
+    'n:'#$0C'Tuhaterotin:'#$13'Et'#$84'ty'#$94'p'#$94'yt'#$84'palvelin'#$0C
+    + 'SSH-palvelin'#$0E'Verkkopalvelin'#$0C'Pelipalvelin'#$15'Planeettasimulaattori'#$0A
+    + 'Jalkapallo'#$14'Pasianssi - Klondike'#$0C'Tuulitunneli"Hiiri - kaksoisnapsautuksen viive:'#$B3
+    + 'Hiiri: napsauta valitaksesi, kaksoisnapsauta avataksesi, painike 2 valikkoo',
+    'n. N'#$84'pp'#$84'imist'#$94': nuolet, Enter, Vaihto+F10 (valikko), Ctrl+Esc (ikkunat), F5, Del, Askelpalautin, Alt+F4.'#$08
+    + 'Tilastot'#$0C'Pelitilastot4Pelitilastoja ei ole saatavilla (GAMERS.DLL puuttuu)'#$11
+    + 'L'#$84'mp'#$94'tilatilastot'#$06'Ruotsi'#$07'Sveitsi'#$06'Poista'#$10'Valuuttasymboli:'#$0B
+    + 'J'#$84'rjestelm'#$84#$14'OS2-Z',
+    'ero-j'#$84'rjestelm'#$84#$0E'OS/2:n suojaus'#$17'Jaksollinen j'#$84'rjestelm'#$84
+    + #$10'Osoittimen koko:'#$0F'J'#$84'ljityspuskuri'#$09'Tekniikka'#$0E'Kuormitustesti'#$06
+    + 'Ajokoe'#$0A'Ristinolla'#$0D'Ristinolla 3D'#$07'Otsikko'#$08'Otsikko:'#$11
+    + 'Objektin otsikko:'#$0D'Hanoin tornit'#$0E'Kielenk'#$84#$84'nt'#$84'j'#$84
+    + #$0C'Hiirenloukku%Liian monta ikkunaa auki. Sulje ',
+    'yksi.$Liian monta istuntoa: sulje ohjelma.'#$0A'Palkinnot:"Kansiota ei voi pudottaa itseens'#$84
+    + '.CAsemaa ei voi siirt'#$84#$84' eik'#$84' kopioida; Ctrl+Vaihto luo pikakuvakkeen.'#$12
+    + 'UniPascal-hallinta'#$1A'Sulje Teht'#$84'vienhallinnalla'#$1A'VCCTL - Sementti ja betoni'#$11
+    + 'Lukitse tietokone'#$06'Vihre'#$84,
+    #$0C'Tummanvihre'#$84#$0E'Virtualisointi'#$0D'Kuvankatselin'#$0D'Videokatselin'#$11
+    + 'Osoittimen nopeus'#$0E'Etunolla (0,5)'#$1B'n'#$84'yt'#$84' olemassa oleva ikkuna'#$13
+    + 'lis'#$84#$84' nimeen numero'#$19'sovellus, joka ei vastaa.'#$09'ei mit'#$84
+    + #$84'n'#$1A'varoita '#$84'l'#$84'k'#$84' luo objektia'#$16'valkoinen, musta reuna'#$0E
+    + 'vain painike 1'#$18'painike 2 (ja p',
+    'ainike 1)#vaihdetut painikkeet (vasenk'#$84'tinen)'#$16'painikkeen 2 napsautus'#$1E
+    + 'painikkeen 3 napsautus (keski))painikkeen 1 kaksoisnapsautus ty'#$94'p'#$94
+    + 'yd'#$84'll'#$84#$0C'oikeak'#$84'tinen'#$0C'tarkemmin...'#$16'avataksesi lukituksen.'#$0E
+    + 'ja on lukittu.4ja my'#$94'hemmin k'#$84'ynnistett'#$84'v'#$84't ohjelmat k'#$84
+    + 'ytt'#$84'v'#$84't ',
+    'sit'#$84#$16'pystytaajuus hertsein'#$84#$0C'vasenk'#$84'tinen'#$0F'suuri (32 x 32)'#$12
+    + 'napsautukseen asti'#$1A'j'#$84'rjestelm'#$84'n sammuttaminen'#$13'kansion poistaminen'#39
+    + 'tiedoston tai pikakuvakkeen poistaminen'#$1F'leveys x korkeus x v'#$84
+    + 'rien m'#$84#$84'r'#$84#$16'musta, valkoinen reuna'#$12'normaali (16 x 16)'#$10
+    + 'avaa uusi ikkuna'#$0A,
+    'versio 0.1'#$18'~Analysoi/korjaa levy...'#$07'~Kansio'#$0A'~Yl'#$84'kansio'#$1C
+    + 'OS2-Zero-~resurssienhallinta'#$0D'~Vie tilastot'#$06'~Sulje'#$10'~Komentotiedosto'#$0F
+    + '~Alusta levy...'#$12'~Teht'#$84'vienhallinta'#$10'~Bittikarttakuva'#$10
+    + '~Tuo tilastot...'#$12'J'#$84'rjestelm'#$84'~tiedot'#$13'~K'#$84#$84'nteinen valinta'#$14
+    + 'Komento~kehote t'#$84'h'#$84'n'#$0F'~Ik',
+    'kunaluettelo'#$12'~Muokkaa (Muistio)'#$0D'~Verkkoselain'#$0F'~Lajittelematon'#$05
+    + '~Uusi'#$05'~Avaa'#$1A'J'#$84'rjestelm'#$84'n ~asetukset...'#$0D'~Ominaisuudet'#$09
+    + '~J'#$84'rjest'#$84#$1E'~Yksityiskohtaiset tilastot...'#$0A'~Lajittele'#$09
+    + 'Asetukset'#$08'Sivu 1/1'#$1D'Ty'#$94'p'#$94'yd'#$84'n kieli vaihtuu heti.'#$08
+    + '~Leikkaa'#$07'~Kopioi'#$06'L~iit'#$84#$0F'Valitse ~kaikk',
+    'i'#$08'~P'#$84'ivit'#$84#$0A'~Poista...'#$13'~Nime'#$84' uudelleen...'#$16
+    + '(CMD.EXE '#$E4#$D6#$E3' '#$DE#$E7#$EE#$E9#$E5#$9D#$ED').'#$1B'(VirtualBox: '#$DD
+    + #$DE#$E8#$9F' Ctrl+Del)'#$07'12 '#$FA#$EB#$FD#$E7#$07'24 '#$FA#$EB#$FD#$E7
+    + #$0E'3 '#$DD#$DE#$F2#$EE#$DE#$EB#$A2#$E5#$DE#$EA#$EE#$D6#$0E'5 '#$DD#$DE
+    + #$F2#$EE#$DE#$EB#$A2#$E5#$DE#$EA#$EE#$D6#$09#$A4#$E7#$D6#$E2#$9D#$EC#$DE
+    + #$E3#$ED#$14#$C6#$EB#$9B#$E4#$EE#$E9#$EB#$D6#$ED' '#$EC#$F2#$E7#$E9#$E6
+    + #$E3#$E5#$9F#$D6#$ED#$07#$A5#$E9#$9E#$E2#$DE#$E3#$D6#$0E#$A5#$E9#$9E#$E2
+    + #$DE#$E3#$D6' - '#$D3#$FD#$EB#$D6#$11#$A5#$E9#$9E#$E2#$DE#$E3#$D6' - '#$C6
+    + #$E9#$E7#$EE#$9F#$E4#$E3#$1B#$A5#$E9#$9E#$E2#$DE#$E3#$D6' '#$DE#$EA#$E3
+    + #$F3#$9B#$E7#$DE#$E3#$D6#$ED' '#$DE#$EB#$D8#$D6#$EC#$9F#$D6#$ED#$08'~'#$A5
+    + #$E9#$9E#$E2#$DE#$E3#$D6#$07#$A4#$E5#$D7#$D6#$E7#$9F,
+    #$D6#$08#$A6#$DE#$EB#$E6#$D6#$E7#$9F#$D6#$0C#$C6#$EB#$E9#$EC#$EC#$DE#$E5
+    + #$9E#$E7#$FA#$EC#$E1#$10#$B6#$D6#$EE#$E3#$E7#$E3#$E4#$9E' '#$A4#$E6#$DE
+    + #$EB#$E3#$E4#$9E#$0F#$A4#$E7#$D6#$D8#$EB#$D6#$E6#$E6#$D6#$EE#$E3#$EC#$E6
+    + #$A2#$ED'&'#$D0#$EB#$E3#$EC#$DD#$E3#$9B#$EC#$EE#$D6#$EE#$E1' '#$D6#$E7#$D6
+    + #$EE#$E9#$E6#$9F#$D6' '#$EE#$E9#$F2' '#$E4#$F2#$E4#$E5#$E9#$F3#$E9#$EB#$E3
+    + #$E4#$E9#$A3#$0E#$A4#$D8#$D8#$E5#$E9#$EC#$D6#$E8#$E9#$E7#$E3#$E4#$9D#$ED
+    + #$1F#$8D#$EE#$E9#$ED', '#$E6#$9E#$E7#$D6#$ED', '#$E1#$E6#$9D#$EB#$D6' ('#$A8
+    + #$A8#$A8#$A8'/'#$B7#$B7'/'#$AA#$AA')'#$05#$86#$E4#$F2#$EB#$E9#$0E#$C6#$EB
+    + #$E9#$DE#$EA#$E3#$EC#$E4#$A2#$EA#$E1#$EC#$E1':'#$08#$A8#$F3#$D6#$EB#$E6
+    + #$E9#$D8#$9E#$18#$C6#$D6#$EE#$9E#$EC#$EE#$DE' Ctrl+Alt+Del '#$D8#$E3#$D6
+    + #$16#$B7#$DE#$EE#$9B' '#$EE#$E9' '#$E6#$DE#$EC#$E1#$E6#$9D#$EB#$E3' (PM):'#$0D
+    + #$A4#$EB#$F4#$E3#$EE#$DE#$E4#$EE#$E9#$E7#$E3#$E4#$9E#$12#$CF#$F2#$E6#$EA
+    + #$E3#$DE#$EC#$E6#$9D#$E7#$E9' '#$D6#$EB#$F4#$DE#$9F#$E9#$05,
+    #$A4#$EC#$9E#$E6#$E3#$0B#$D0#$DE#$EB#$E6#$D6#$EE#$E3#$EC#$E6#$A2#$ED#$0E
+    + #$D0#$DE#$EB#$E6#$D6#$EE#$E3#$EC#$E6#$A2#$ED'...'#$0C#$A4#$EC#$EE#$EB#$E9
+    + #$E6#$D6#$E7#$EE#$DE#$9F#$D6#$0A#$A4#$EC#$EE#$EB#$E9#$E7#$E9#$E6#$9F#$D6
+    + #$0D#$D4#$E1#$F3#$E3#$D6#$E4#$A2#$ED' '#$9E#$F4#$E9#$ED#$09#$A4#$F2#$EC
+    + #$EE#$EB#$D6#$E5#$9F#$D6#$16#$C6#$EB#$E3#$E7' '#$EE#$E9' '#$E6#$DE#$EC#$E1
+    + #$E6#$9D#$EB#$E3' (AM):'#$0E#$A4#$DE#$EB#$E9#$EA#$E9#$EB#$9F#$D6' 1942'#$0F
+    + '~'#$D0#$DE#$EB#$E6#$D6#$EE#$E3#$EC#$E6#$A2#$ED'...'#$0D'DOS '#$D6#$EA#$A2
+    + ' '#$EE#$E9' A:'#$17'Atari ST '#$EC#$DE' '#$EA#$E5#$9E#$EB#$E1' '#$E9#$E2
+    + #$A2#$E7#$E1#$11#$C6#$D6#$EB#$9B#$E2#$F2#$EB#$E9' Atari ST'#$0D#$C6#$D6
+    + #$EB#$9B#$E2#$F2#$EB#$E9' Bash'#$13'Bash '#$EC#$DE' '#$EA#$E5#$9E#$EB#$E1
+    + ' '#$E9#$E2#$A2#$E7#$E1#$11#$C6#$D6#$EB#$9B#$E2#$F2#$EB#$E9' WIN-OS/2'#$17
+    + 'WIN-OS/2 '#$EC#$DE,
+    ' '#$EA#$E5#$9E#$EB#$E1' '#$E9#$E2#$A2#$E7#$E1#$1A#$C6#$D6#$EB#$9B#$E2#$F2
+    + #$EB#$E9' Zero PowerSheller Zero PowerSheller '#$EC#$DE' '#$EA#$E5#$9E#$EB
+    + #$E1' '#$E9#$E2#$A2#$E7#$E1#$07#$C6#$A2#$E5#$DE#$E6#$E9#$ED#$0C#$B7#$9B
+    + #$F4#$E1' '#$D6#$EB#$E6#$9B#$EE#$FA#$E7#$08#$B8#$D6#$F2#$E6#$D6#$F4#$9F
+    + #$D6#$06#$A5#$9D#$E5#$D8#$E3#$E9#$09#$B7#$EA#$E3#$E5#$E3#$9B#$EB#$DD#$E9
+    + #$05#$B6#$DE#$F2#$E4#$A2#$04#$B7#$EA#$E5#$DE#$0B#$CF#$E4#$E9#$A3#$EB#$E9
+    + ' '#$E6#$EA#$E5#$DE#$0D#$CF#$E1#$E6#$DE#$E3#$FA#$E6#$D6#$EE#$9B#$EB#$E3
+    + #$E9#$07#$B5#$EB#$DE#$E6#$9B#$E5#$D6#$1A#$B5#$E9#$F2#$E6#$EA#$9F' 1: '#$DE
+    + #$EA#$E3#$E5#$E9#$D8#$9E', '#$9B#$E7#$E9#$E3#$D8#$E6#$D6#$18#$B5#$E9#$F2
+    + #$E6#$EA#$9F' 2: '#$E6#$DE#$E7#$E9#$A3', '#$EC#$A3#$EB#$EC#$E3#$E6#$E9#$08
+    + #$A5#$EB#$D6#$E0#$E3#$E5#$9F#$D6#$06#$D3#$D6#$E5#$E4#$A2#$ED#$0C#$B5#$D6
+    + #$EE#$D6#$EC#$EE#$EB#$E9#$F3#$9D#$D6#$ED#$04#$B5#$D6#$F3#$9D#$12#$A8#$EA
+    + #$E3,
+    #$F3#$9B#$E7#$DE#$E3#$D6' '#$DE#$EB#$D8#$D6#$EC#$9F#$D6#$ED#$0C#$A4#$EB
+    + #$E3#$E2#$E6#$E9#$E6#$E1#$F4#$D6#$E7#$9E#$0A#$AA#$E6#$DE#$EB#$E9#$E5#$A2
+    + #$D8#$E3#$E9#$06#$B5#$9B#$E6#$DE#$EB#$D6#$07#$B5#$D6#$E7#$D6#$DD#$9B#$ED
+    + #$0B#$A7#$F2#$E7#$D6#$EE#$A2#$EE#$E1#$EE#$DE#$ED#$12#$A7#$F2#$E7#$D6#$EE
+    + #$A2#$EE#$E1#$EE#$DE#$ED' '#$E9#$E2#$A2#$E7#$E1#$ED#$0F#$CF#$EA#$9B#$EC
+    + #$EE#$E1#$ED' '#$EE#$E9#$A3#$D7#$E5#$FA#$E7#$0E#$A6#$EB#$9F#$F3#$E9#$ED
+    + ' '#$E6#$DE' '#$D7#$9D#$E5#$E1#$1D#$BE' '#$F2#$EA#$E9#$E5#$E9#$D8#$E3#$EC
+    + #$EE#$9E#$ED' '#$F4#$EB#$E1#$EC#$E3#$E6#$E9#$EA#$E9#$E3#$DE#$9F#$EE#$D6
+    + #$E3#$06#$A4#$E5#$E5#$D6#$D8#$9E#$15#$C6#$EB#$A2#$D8#$EB#$D6#$E6#$E6#$D6
+    + '-'#$EA#$DE#$E5#$9B#$EE#$E1#$ED' FTP'#$18#$C6#$EB#$A2#$D8#$EB#$D6#$E6#$E6
+    + #$D6'-'#$EA#$DE#$E5#$9B#$EE#$E1#$ED' GitHub'#$18#$C6#$EB#$A2#$D8#$EB#$D6
+    + #$E6#$E6#$D6'-'#$EA#$DE#$E5#$9B#$EE#$E1#$ED' Gopher'#$15#$C6#$EB#$A2#$D8
+    + #$EB#$D6#$E6#$E6#$D6'-'#$EA#$DE#$E5#$9B#$EE#$E1#$ED' IRC'#$15#$C6#$EB#$A2
+    + #$D8#$EB#$D6,
+    #$E6#$E6#$D6'-'#$EA#$DE#$E5#$9B#$EE#$E1#$ED' SSH'#$15#$C6#$EB#$A2#$D8#$EB
+    + #$D6#$E6#$E6#$D6'-'#$EA#$DE#$E5#$9B#$EE#$E1#$ED' SVN'#$19#$C6#$EB#$A2#$D8
+    + #$EB#$D6#$E6#$E6#$D6'-'#$EA#$DE#$E5#$9B#$EE#$E1#$ED' Torrent'#$18#$C6#$EB
+    + #$A2#$D8#$EB#$D6#$E6#$E6#$D6'-'#$EA#$DE#$E5#$9B#$EE#$E1#$ED' Usenet'#$0A
+    + #$A8#$EA#$E3#$E4#$A2#$E5#$E5#$E1#$EC#$E1#$17#$A8#$EA#$E3#$E4#$A2#$E5#$E5
+    + #$E1#$EC#$E1' ~'#$EC#$F2#$E7#$EE#$A2#$E6#$DE#$F2#$EC#$E1#$ED#$07#$B5#$E9
+    + #$E6#$9E#$EE#$E1#$ED#$13#$A4#$E7#$EE#$E3#$EA#$F2#$EB#$D6#$F2#$E5#$E3#$E4
+    + #$9E' '#$9B#$E6#$F2#$E7#$D6#$0F#$B8#$EE#$DE#$EC#$E3#$E6#$EA#$DE#$E5#$A2
+    + #$E6#$DE#$EE#$EB#$E9#$0A#$A7#$E3#$D6#$E6#$A2#$EB#$F3#$FA#$EC#$E1#$11#$C7
+    + #$A3#$E2#$E6#$E3#$EC#$E1' '#$E4#$E9#$F2#$E6#$EA#$E3#$FD#$E7':'#$15#$A7#$E3
+    + #$D6#$E6#$A2#$EB#$F3#$FA#$EC#$E1' '#$EC#$F2#$EC#$EE#$9E#$E6#$D6#$EE#$E9
+    + #$ED#$0D#$A8#$EA#$E3#$D7#$DE#$D7#$D6#$E3#$FD#$EC#$DE#$E3#$ED'!'#$CF#$A3
+    + #$E7#$DD#$DE#$EC#$E1' '#$D6#$EA#$E9#$E6#$D6#$E4#$EB#$F2#$EC#$E6#$9D#$E7
+    + #$E1,
+    #$ED' '#$DE#$EA#$E3#$F3#$9B#$E7#$DE#$E3#$D6#$ED#$19#$B7#$DE#$EE#$D6#$EE
+    + #$EB#$E9#$EA#$9D#$D6#$ED' '#$E6#$E9#$EB#$F3#$FD#$E7' '#$D7#$9F#$E7#$EE#$DE
+    + #$E9#$12#$A4#$E7#$EE#$9F#$D8#$EB#$D6#$F3#$E9' '#$DD#$E3#$EC#$E4#$9D#$EE
+    + #$D6#$ED#$18#$D3#$EB#$FD#$E6#$D6' '#$F3#$A2#$E7#$EE#$E9#$F2' '#$DE#$EA#$E3
+    + #$F3#$9B#$E7#$DE#$E3#$D6#$ED':'#$08#$D3#$EB#$FD#$E6#$D6#$EE#$D6':'#$1B#$D3
+    + #$EB#$FD#$E6#$D6#$EE#$D6' '#$DE#$EA#$E3#$F3#$9B#$E7#$DE#$E3#$D6#$ED' '#$DE
+    + #$EB#$D8#$D6#$EC#$9F#$D6#$ED#$0E#$B5#$F2#$E7#$E1#$D8#$A2#$ED' '#$F3#$E5
+    + #$DE#$D7#$FD#$E7#$07#$CF#$A3#$E7#$EE#$E9#$E6#$E9#$16'~'#$A4#$E7#$EE#$E3
+    + #$D8#$EB#$D6#$F3#$9E' '#$DD#$E3#$EC#$E4#$9D#$EE#$D6#$ED'...'#$11#$A7#$E1
+    + #$E6#$E3#$E9#$F2#$EB#$D8#$9F#$D6' ~'#$9B#$E5#$E5#$E9#$F2#$17#$A7#$E1#$E6
+    + #$E3#$E9#$F2#$EB#$D8#$9F#$D6' ~'#$EC#$F2#$E7#$EE#$A2#$E6#$DE#$F2#$EC#$E1
+    + #$ED#$0F#$D2#$D6#$D8#$9B#$ED' '#$E4#$D6#$EB#$D6#$E6#$DE#$E5#$FD#$E7#$05
+    + #$B5#$F2#$D6#$E7#$A2#$0C#$CF#$E4#$E9#$A3#$EB#$E9' '#$E4#$F2#$D6#$E7#$A2
+    + #$12'DOS '#$EC#$DE' '#$EA#$E5#$9E#$EB,
+    #$E1' '#$E9#$E2#$A2#$E7#$E1#$05#$B8#$EE#$9B#$E6#$D6#$05#$A7#$D6#$E7#$9F
+    + #$D6#$0A#$AA#$E6#$DE#$EB#$E9#$E6#$E1#$E7#$9F#$D6#$0F#$A7#$DE#$E4#$D6#$DD
+    + #$E3#$E4#$9B' '#$F6#$E1#$F3#$9F#$D6':'#$15#$A8#$EA#$E3#$D7#$DE#$D7#$D6#$9F
+    + #$FA#$EC#$E1' '#$EA#$EB#$E3#$E7' '#$D6#$EA#$A2':'#$0D#$D3#$E1#$E6#$E3#$E4
+    + #$A2' '#$EC#$F4#$9D#$DD#$E3#$E9#$0D#$8D#$D8#$D8#$EB#$D6#$F3#$E9' ~HTML'#$11
+    + #$8D#$D8#$D8#$EB#$D6#$F3#$E9' ~'#$E4#$DE#$E3#$E6#$9D#$E7#$E9#$F2#$07#$B8
+    + #$EE#$A2#$E6#$E3#$E7#$E9#$07#$D2#$9B#$E4#$DE#$E5#$E9#$ED#$0A#$A7#$E3#$EA
+    + #$E5#$A2' '#$E4#$E5#$E3#$E4#$B0#$A7#$E3#$EA#$E5#$A2' '#$E4#$E5#$E3#$E4': '#$E6
+    + #$DE#$EE#$D6#$E4#$E3#$E7#$9E#$EC#$EE#$DE' '#$EE#$E9#$E7' '#$E9#$E5#$E3#$EC
+    + #$E2#$E1#$EE#$9E' '#$E4#$D6#$E3' '#$E4#$9B#$E7#$EE#$DE' '#$DD#$E3#$EA#$E5
+    + #$A2' '#$E4#$E5#$E3#$E4' '#$EC#$EE#$E1' '#$E0#$FD#$E7#$E1' '#$DD#$E9#$E4
+    + #$E3#$E6#$9E#$ED' ('#$D6#$E5#$E5#$9B#$E0#$DE#$E3' '#$F4#$EB#$FD#$E6#$D6
+    + ' '#$A2#$EE#$D6#$E7' '#$D6#$E7#$D6#$D8#$E7#$FA#$EB#$E3#$EC#$EE#$DE#$9F'). '#$D0
+    + #$D6,
+    #$F4#$A3#$EE#$E1#$EE#$D6': '#$E1' '#$DD#$E3#$D6#$DD#$EB#$E9#$E6#$9E' '#$EE
+    + #$E9#$F2' '#$DD#$DE#$9F#$E4#$EE#$E1' '#$D8#$E3#$D6' '#$EE#$E1#$E7' '#$9F
+    + #$DD#$E3#$D6' '#$E4#$9F#$E7#$E1#$EC#$E1' '#$EE#$E9#$F2' '#$EA#$E9#$E7#$EE
+    + #$E3#$E4#$E3#$E9#$A3'.'#$05#$CF#$E4#$9B#$E4#$E3#$05#$BE#$E2#$A2#$E7#$E1
+    + #$19#$A7#$DE#$E4#$D6#$DE#$E8#$D6#$DD#$E3#$E4#$A2#$ED' '#$DE#$EA#$DE#$E8
+    + #$DE#$EB#$D8#$D6#$EC#$EE#$9E#$ED#$07#$A8#$9F#$EC#$E9#$DD#$E9#$ED#$07#$AD
+    + #$EC#$EA#$D6#$E7#$9F#$D6#$0D#$A7#$E9#$E4#$E3#$E6#$9E' OpenGL'#$0D#$A7#$E9
+    + #$E4#$E3#$E6#$9B#$EC#$EE#$DE' '#$DE#$DD#$FD#$12#$AA#$E7#$FA#$E6#$9D#$E7
+    + #$DE#$ED' '#$C6#$E9#$E5#$E3#$EE#$DE#$9F#$DE#$ED#$09#$A8#$E4#$EC#$E4#$D6
+    + #$F3#$9D#$D6#$ED#$13#$A8#$E8#$DE#$EB#$DE#$A3#$E7#$E1#$EC#$E1' OS2-Zero'#$08
+    + #$C6#$D6#$EB#$9B#$E2#$F2#$EB#$E9#$0C#$C6#$D6#$EB#$9B#$E2#$F2#$EB#$E9' DOS'#$0D
+    + #$C6#$D6#$EB#$9B#$E2#$F2#$EB#$E9' OS/2'#$0D#$A4#$EA#$E9#$EC#$A3#$E7#$DD
+    + #$DE#$EC#$E1'...'#$0E#$A4#$EB#$F4#$DE#$9F#$E9' '#$DE,
+    #$E7#$EE#$E9#$E5#$FD#$E7#$10#$A4#$EB#$F4#$DE#$9F#$E9' '#$DD#$DE#$DD#$E9
+    + #$E6#$9D#$E7#$FA#$E7#$09#$D2#$E3#$E7#$E5#$D6#$E7#$DD#$9F#$D6#$0B#$B7#$E9
+    + #$EB#$F3#$9E' '#$FD#$EB#$D6#$ED':'#$0B#$B7#$E9#$EB#$F3#$E9#$EA#$E9#$9F#$E1
+    + #$EC#$E1#$06#$A6#$D6#$E5#$E5#$9F#$D6#$11#$C7#$F2#$E2#$E6#$A2#$ED' '#$D6
+    + #$E7#$D6#$E7#$9D#$FA#$EC#$E1#$ED':'#$06#$A6#$DE#$E7#$E3#$E4#$9B#$13#$A7
+    + #$E3#$D6#$F4#$DE#$9F#$EB#$E3#$EC#$E1' '#$EC#$F2#$EC#$E4#$DE#$F2#$FD#$E7
+    + #$13#$A7#$E3#$D6#$F4#$DE#$9F#$EB#$E3#$EC#$E1' '#$DE#$EB#$D8#$D6#$EC#$E3
+    + #$FD#$E7#$15#$B7#$DE#$EE#$D6#$F3#$E9#$EB#$9B' '#$E4#$D6#$E3' '#$D6#$EA#$A2
+    + #$E2#$DE#$EC#$E1':N'#$CF#$A3#$EB#$DE#$EE#$DE' '#$9D#$E7#$D6' '#$D6#$E7#$EE
+    + #$E3#$E4#$DE#$9F#$E6#$DE#$E7#$E9' '#$EC#$EE#$E9#$E7' '#$E4#$D6#$EE#$D6#$EC
+    + #$EE#$EB#$E9#$F3#$9D#$D6' ('#$E4#$E9#$F2#$E6#$EA#$9F' 2 '#$EE#$E9#$F2' '#$EA
+    + #$E9#$E7#$EE#$E3#$E4#$E3#$E9#$A3') '#$D8#$E3#$D6' '#$DD#$E3#$D6#$D8#$EB
+    + #$D6#$F3#$9E'.'#$11#$B6#$DE#$F2#$E4#$A2' '#$D6#$E3#$E6#$E9#$EC#$F3#$D6#$9F
+    + #$EB#$E3#$E9#$08#$A5#$9B#$EE#$EB#$D6,
+    #$F4#$E9#$ED#$13'Grep '#$D8#$E3#$D6' '#$EE#$E9' OS2Zero'#$0C#$A4#$E7#$E9
+    + #$E3#$F4#$EE#$A2' '#$D8#$E4#$EB#$E3#$0B#$CF#$E4#$E9#$A3#$EB#$E9' '#$D8#$E4
+    + #$EB#$E3#$11#$A6#$DE#$E7#$E7#$9E#$EE#$EB#$E3#$D6' '#$F3#$EB#$9B#$E4#$EE
+    + #$D6#$E5#$13#$A6#$DE#$E7#$E7#$9E#$EE#$EB#$E3#$D6' '#$EC#$E9#$F2#$E7#$EE
+    + #$A2#$E4#$E9#$F2#$14#$A6#$DE#$E7#$E7#$9E#$EE#$EB#$E3#$D6' '#$E5#$D6#$D7
+    + #$F2#$EB#$9F#$E7#$E2#$FA#$E7#$15#$A6#$DE#$E7#$E7#$9E#$EE#$EB#$E3#$D6' '#$EC
+    + #$EE#$D6#$F2#$EB#$E9#$E5#$9D#$E8#$FA#$E7#$03#$98#$EB#$D6#$07#$AD#$EC#$EE
+    + #$E9#$EB#$9F#$D6#$1A#$AD#$EC#$EE#$E9#$EB#$9F#$D6' '#$E6#$E3#$D6#$ED' '#$E6
+    + #$E3#$E4#$EB#$9E#$ED' '#$F3#$9B#$EB#$E6#$D6#$ED#$1C#$D3#$A2#$E4#$DE#$A0
+    + ' - '#$A4#$EB#$E4#$EE#$E3#$E4#$9E' '#$A8#$E2#$E7#$E3#$E4#$9E' '#$B6#$9F
+    + #$D8#$E4#$D6#$05#$C7#$E9#$E5#$A2#$E3#$18#$A7#$DE#$E7' '#$D8#$9F#$E7#$DE
+    + #$EE#$D6#$E3' '#$D6#$EA#$A2#$E2#$DE#$EC#$E1' '#$DE#$DD#$FD'.'#$16#$C6#$E5
+    + #$E1#$EB#$E9#$F3#$E9#$EB#$9F#$DE#$ED' '#$EC#$F2#$EC#$EE#$9E#$E6#$D6#$EE
+    + #$E9#$ED#$12#$A7#$E3,
+    #$D6#$EC#$EE#$E1#$E6#$E3#$E4#$9E' '#$DE#$E3#$EC#$D7#$E9#$E5#$9E#$13#$A6
+    + #$EB#$D6#$E6#$E6#$9E' '#$DE#$E7#$EE#$E9#$E5#$FD#$E7' OS/2'#$06#$AD#$EE#$D6
+    + #$E5#$9F#$D6#$07#$AD#$D6#$EA#$FA#$E7#$9F#$D6#$07#$B5#$9F#$EE#$EB#$E3#$E7
+    + #$E9#$09#$C6#$D6#$E3#$F4#$E7#$9F#$DD#$E3#$D6#$1F#$AA#$E6#$9D#$EB#$D6', '#$E6
+    + #$9E#$E7#$D6#$ED', '#$9D#$EE#$E9#$ED' ('#$AA#$AA'/'#$B7#$B7'/'#$A8#$A8#$A8
+    + #$A8')'#$18#$AA' '#$D6#$EA#$E9#$E4#$9B#$E5#$F2#$F6#$E1' '#$EE#$FA#$E7' Smilings"'#$AA
+    + ' '#$D8#$E5#$FD#$EC#$EC#$D6' '#$F3#$F2#$E5#$9B#$EC#$EC#$DE#$EE#$D6#$E3' '#$EC
+    + #$EE#$E9' CONFIG.SYS'#$06#$A6#$E5#$FD#$EC#$EC#$D6'$'#$A6#$E5#$FD#$EC#$EC
+    + #$D6' '#$EA#$EB#$E9#$D8#$EB#$D6#$E6#$E6#$9B#$EE#$FA#$E7' (SET LANGUAGE=):0'#$AA
+    + ' '#$A7#$E3#$D6#$F4#$DE#$9F#$EB#$E3#$EC#$E1' '#$DE#$EB#$D8#$D6#$EC#$E3#$FD
+    + #$E7' (TASKMGR.EXE) '#$DD#$DE#$E7' '#$D7#$EB#$9D#$E2#$E1#$E4#$DE'.',
+    #$0A#$D1#$DD#$EB#$D6#$F2#$E5#$E3#$E4#$A2#$ED#$08#$B7#$E9#$E7#$9B#$DD#$D6
+    + ' A'#$0D#$C6#$EB#$A2#$D8#$EB#$D6#$E6#$E6#$D6' MP3'#$07#$B7#$E9#$E7#$9B#$DD
+    + #$DE#$ED#$04#$A4#$EB#$D8#$9B#$08'Smilings'#$19#$BE#$E3' '#$F3#$F2#$EC#$D6
+    + #$E5#$9F#$DD#$DE#$ED' '#$EE#$E9#$F2' '#$A4#$EB#$DE#$E3#$D6#$E7#$E9#$A3#$11
+    + #$D3#$DE#$E3#$E6#$DE#$EB#$E3#$E7#$E9#$9F' '#$D6#$D8#$FD#$E7#$DE#$ED#$0F
+    + #$B6#$9F#$EC#$EE#$D6' '#$EA#$D6#$EB#$D6#$E2#$A3#$EB#$FA#$E7#$10#$B6#$9F
+    + #$EC#$EE#$D6' '#$EA#$D6#$EB#$D6#$E2#$A3#$EB#$FA#$E7':'#$17#$B6#$E9#$D8#$A2
+    + #$EE#$F2#$EA#$E9' '#$EC#$EE#$E1#$E7' '#$DE#$E4#$E4#$9F#$E7#$E1#$EC#$E1':'#$09
+    + #$D4#$F2#$F4#$D6#$D8#$FA#$D8#$9F#$D6#$05#$B7#$D6#$E4#$EB#$A3#$0C#$B7#$9E
+    + #$E4#$E9#$ED' '#$9F#$F4#$E7#$E9#$F2#$ED#$0F#$CF#$E4#$E9#$A3#$EB#$E9' '#$E6
+    + #$D6#$EE#$E0#$9D#$E7#$EE#$D6#$1B'Shift + '#$E4#$E5#$E3#$E4' '#$E6#$DE' '#$EE
+    + #$E9' '#$E4#$E9#$F2#$E6#$EA#$9F' 1'#$0B#$D3#$DE#$E3#$EB#$E3#$EC#$EE#$9E
+    + #$EB#$E3#$E9#$0A#$B7#$D6#$E2#$E1#$E6#$D6#$EE#$E3#$E4#$9B#$0F,
+    #$A7#$9B#$EC#$E4#$D6#$E5#$E9#$ED' '#$E5#$9D#$E8#$DE#$FA#$E7#$0F#$A7#$9B
+    + #$EC#$E4#$D6#$E5#$E9#$ED' '#$E4#$FD#$DD#$E3#$E4#$D6#$14#$B7#$DE#$E7#$E9
+    + #$A3' '#$EA#$DE#$EB#$E3#$D7#$9B#$E5#$E5#$E9#$E7#$EE#$E9#$ED':'#$11#$B7#$E1
+    + #$E7#$A3#$E6#$D6#$EE#$D6' Telegram'#$10#$B7#$E9#$E7#$9B#$DD#$DE#$ED' '#$E6
+    + #$9D#$EE#$EB#$E1#$EC#$E1#$ED#$08#$B7#$DE#$EE#$EB#$E3#$E4#$9D#$ED#$10#$CF
+    + #$D6#$EB#$D6#$E7#$EE#$D6#$EA#$E9#$DD#$D6#$EB#$E9#$A3#$EC#$D6#$06#$B5#$D6
+    + #$E3#$EB#$A2#$ED#$07#$C6#$EB#$A2#$EE#$F2#$EA#$D6#$1F#$B7#$9E#$E7#$D6#$ED
+    + ', '#$E1#$E6#$9D#$EB#$D6', '#$9D#$EE#$E9#$ED' ('#$B7#$B7'/'#$AA#$AA'/'#$A8
+    + #$A8#$A8#$A8')'#$16#$BE' '#$E0#$FA#$E9#$E5#$E9#$D8#$E3#$E4#$A2#$ED' '#$E6
+    + #$E9#$F2' '#$E4#$9E#$EA#$E9#$ED#$08#$C6#$E9#$E5#$F2#$E6#$9D#$EC#$D6#$14
+    + #$C6#$EB#$A2#$D8#$EB#$D6#$E6#$E6#$D6' '#$EA#$DE#$EB#$E3#$9E#$D8#$E1#$EC
+    + #$E1#$ED#$05#$B7#$D6#$A3#$EB#$E9#$07#$A4#$EB#$E3#$E2#$E6#$E9#$9F#$08#$B8
+    + #$E9#$EB#$D7#$E1#$D8#$9F#$D6#$03#$B8#$9D#$E9#$17#$A4#$EA#$E9#$EC#$F3#$D6
+    + #$E5#$E6#$D6#$EE#$FA#$EE#$9E,
+    #$ED' OS2-Zero'#$0C#$BE#$E7#$DE#$E3#$EB#$E9#$E4#$EB#$9F#$EE#$DE#$ED#$05
+    + #$D3#$EB#$F2#$EC#$A2#$18#$BE' '#$F2#$EA#$E9#$E5#$E9#$D8#$E3#$EC#$EE#$9E
+    + #$ED' '#$E4#$E5#$DE#$E3#$DD#$FD#$E2#$E1#$E4#$DE#$12#$CF#$DE#$E3#$EB#$9B
+    + ' '#$E1#$E6#$DE#$EB#$E9#$E6#$E1#$E7#$9F#$D6#$ED':'#$12#$A8#$EB#$D8#$D6#$E5
+    + #$DE#$9F#$E9' '#$E6#$DE#$EE#$9B#$D7#$D6#$EC#$E1#$ED#$0B#$A8#$EB#$D8#$D6
+    + #$E5#$DE#$9F#$D6' '#$D0#$B8#$10#$A8#$EB#$D8#$D6#$E5#$DE#$9F#$D6' '#$DD#$E3
+    + #$E4#$EE#$A3#$E9#$F2#$18#$CF#$F2#$E7#$DD#$DE#$DD#$DE#$E6#$9D#$E7#$E9#$ED
+    + ' '#$FA#$ED': '#$D3#$EB#$9E#$EC#$EE#$E1#$ED'&'#$CF#$EE#$E9' '#$9B#$E7#$E9
+    + #$E3#$D8#$E6#$D6' '#$9E#$DD#$E1' '#$D6#$E7#$E9#$E3#$F4#$EE#$E9#$A3' '#$D6
+    + #$E7#$EE#$E3#$E4#$DE#$E3#$E6#$9D#$E7#$E9#$F2':'#$18#$86#$E7#$E9#$E3#$D8
+    + #$E6#$D6' '#$EC#$EE#$E1#$E7' ~'#$A8#$E8#$DE#$EB#$DE#$A3#$E7#$E1#$EC#$E1
+    + #$09#$A9#$FA#$D8#$EB#$D6#$F3#$E3#$E4#$9E#$0A#$C6#$EB#$E9#$DE#$EA#$E3#$E5
+    + #$E9#$D8#$9E#$11'~'#$A4#$E5#$F3#$D6#$D7#$E1#$EE#$E3#$E4#$9E' '#$EC#$DE#$E3
+    + #$EB#$9B#$0F#$B5#$D6#$EE#$9B,
+    ' ~'#$E4#$D6#$EE#$E1#$D8#$E9#$EB#$9F#$D6#$12#$A7#$E3#$D6#$E6#$DE#$EB#$E3
+    + #$EC#$E6#$A2#$ED' '#$DD#$9F#$EC#$E4#$E9#$F2#$14#$A7#$DE#$E7' '#$F2#$EA#$9B
+    + #$EB#$F4#$DE#$E3' '#$EA#$E9#$E7#$EE#$9F#$E4#$E3'.'#$09#$C6#$D6#$EC#$E3#$9D
+    + #$E7#$EE#$EC#$D6#$04#$D3#$FD#$EB#$D6#$C7#$D3#$FD#$EB#$D6': '#$E4#$FA#$DD
+    + #$E3#$E4#$E9#$9F' '#$E4#$D6#$E3' '#$E6#$E9#$EB#$F3#$9D#$ED' '#$EE#$E1#$ED
+    + ' '#$F4#$FD#$EB#$D6#$ED' ('#$D8#$EB#$D6#$E6#$E6#$9E' COUNTRY= '#$EC#$EE
+    + #$E9' CONFIG.SYS). '#$98#$EB#$D6', '#$AA#$E6#$DE#$EB#$E9#$E6#$E1#$E7#$9F
+    + #$D6', '#$A4#$EB#$E3#$E2#$E6#$E9#$9F': '#$E6#$E9#$EB#$F3#$9D#$ED' '#$EE
+    + #$FA#$E7' '#$EA#$EB#$E9#$D8#$EB#$D6#$E6#$E6#$9B#$EE#$FA#$E7' PM (OS2.INI, PM_National). '#$86
+    + #$E4#$F2#$EB#$E9': '#$EE#$E3#$E6#$9D#$ED' '#$D6#$E7#$E9#$9F#$D8#$E6#$D6
+    + #$EE#$E9#$ED#$88' '#$C6#$EB#$E9#$DE#$EA#$E3#$E5#$E9#$D8#$9E': '#$EE#$E3
+    + #$E6#$9D,
+    #$ED' '#$EE#$E1#$ED' '#$F4#$FD#$EB#$D6#$ED'.'#$08#$BE#$E5#$E5#$D6#$E7#$DD
+    + #$9F#$D6#$1E#$A7#$DE#$9F#$E4#$EE#$E1#$ED' '#$E4#$E9#$E6#$9E#$EE#$E1#$ED
+    + ' ('#$9F#$F4#$E7#$E9#$ED' '#$DD#$DE#$9F#$E4#$EE#$E1')'#$07#$A7#$DE#$9F#$E4
+    + #$EE#$DE#$ED#$0A#$C6#$E9#$EB#$EE#$E9#$D8#$D6#$E5#$9F#$D6#$12#$AC#$9D#$EC
+    + #$E1' '#$EE#$E9#$F2' '#$EC#$F2#$E6#$D7#$A2#$E5#$E9#$F2':'#$0E#$C6#$D6#$EB
+    + #$D6#$D8#$FA#$D8#$E3#$E4#$A2#$EE#$E1#$EE#$D6#$09#$AD#$DD#$E3#$A2#$EE#$E1
+    + #$EE#$DE#$ED#$11#$D0#$9D#$EC#$EC#$DE#$EB#$D6' '#$EC#$EE#$E1' '#$EC#$DE#$E3
+    + #$EB#$9B#39#$92#$EE#$D6#$E7' '#$F2#$EA#$9B#$EB#$F4#$DE#$E3' '#$D6#$E7#$EE
+    + #$E3#$E4#$DE#$9F#$E6#$DE#$E7#$E9' '#$E6#$DE' '#$9F#$DD#$E3#$E9' '#$A2#$E7
+    + #$E9#$E6#$D6':'#$0A#$B7#$EA#$A2#$E9#$F2#$E5#$E3#$E7#$D8#$E4#$07#$A6#$EB
+    + #$9E#$D8#$E9#$EB#$D6#$12#$A8#$D8#$F4#$DE#$E3#$EB#$9F#$DD#$E3#$E9' '#$DE
+    + #$E7#$EE#$E9#$E5#$FD#$E7#$0B#$B7#$DE#$EE#$E9#$E7#$E9#$E6#$D6#$EC#$9F#$D6
+    + #$0F#$A4#$E7#$9B#$E5#$F2#$EC#$E1' '#$E9#$E2#$A2#$E7#$E1#$ED':'#$09#$A8#$EA
+    + #$9F#$EE#$DE#$F2#$D8#$E6#$D6#$07#$B5#$A2#$E4#$E4,
+    #$E3#$E7#$E9#$0E#$CF#$E4#$E9#$A3#$EB#$E9' '#$E4#$A2#$E4#$E4#$E3#$E7#$E9
+    + #$07#$C7#$E9#$F2#$E5#$9D#$EE#$D6#$10#$AA#$E7#$FA#$E6#$9D#$E7#$E9' '#$A5
+    + #$D6#$EC#$9F#$E5#$DE#$E3#$E9#$18#$A4#$F2#$EE#$A2#$E6#$D6#$EE#$E1' '#$EA
+    + #$DE#$EB#$9F#$E5#$E1#$F6#$E1' (Sumy)'#$08#$A8#$EA#$E3#$EC#$EE#$9E#$E6#$E1
+    + #$0D#$A7#$E3#$D6#$F4#$FA#$EB#$E3#$EC#$EE#$E3#$E4#$A2':'#$14#$A7#$E3#$D6
+    + #$F4#$FA#$EB#$E3#$EC#$EE#$E3#$E4#$A2' '#$E5#$9F#$EC#$EE#$D6#$ED':'#$0C#$D1
+    + #$EA#$E9#$DD#$E3#$D6#$EC#$EE#$E9#$E5#$9E':'#$16#$A7#$E3#$D6#$F4#$FA#$EB
+    + #$E3#$EC#$EE#$E3#$E4#$A2' '#$F4#$E3#$E5#$E3#$9B#$DD#$FA#$E7':%'#$A7#$E3
+    + #$D6#$E4#$E9#$E6#$E3#$EC#$EE#$9E#$ED' '#$D6#$EA#$E9#$E6#$D6#$E4#$EB#$F2
+    + #$EC#$E6#$9D#$E7#$E1#$ED' '#$DE#$EA#$E3#$F3#$9B#$E7#$DE#$E3#$D6#$ED#$0F
+    + #$A7#$E3#$D6#$E4#$E9#$E6#$E3#$EC#$EE#$9E#$ED' SSH'#$0F#$A7#$E3#$D6#$E4#$E9
+    + #$E6#$E3#$EC#$EE#$9E#$ED' Web'#$16#$A7#$E3#$D6#$E4#$E9#$E6#$E3#$EC#$EE#$9E
+    + #$ED' '#$EA#$D6#$E3#$F4#$E7#$E3#$DD#$E3#$FD#$E7#$15#$C6#$EB#$E9#$EC#$E9
+    + #$E6#$E9#$E3#$FA#$EE#$9E#$ED,
+    ' '#$EA#$E5#$D6#$E7#$E1#$EE#$FD#$E7#$0A#$C6#$E9#$DD#$A2#$EC#$F3#$D6#$E3
+    + #$EB#$E9#$14#$C6#$D6#$EC#$E3#$9D#$E7#$EE#$EC#$D6' - Klondike'#$0B#$A4#$DE
+    + #$EB#$E9#$EC#$9E#$EB#$D6#$D8#$D8#$D6'"'#$C6#$E9#$E7#$EE#$9F#$E4#$E3' - '#$E4
+    + #$D6#$E2#$F2#$EC#$EE#$9D#$EB#$E1#$EC#$E1' '#$DD#$E3#$EA#$E5#$E9#$A3' '#$E4
+    + #$E5#$E3#$E4':'#$A2#$C6#$E9#$E7#$EE#$9F#$E4#$E3': '#$E4#$E5#$E3#$E4' '#$DE
+    + #$EA#$E3#$E5#$9D#$D8#$DE#$E3', '#$DD#$E3#$EA#$E5#$A2' '#$E4#$E5#$E3#$E4
+    + ' '#$D6#$E7#$E9#$9F#$D8#$DE#$E3', '#$E4#$E9#$F2#$E6#$EA#$9F' 2 '#$D6#$E7
+    + #$E9#$9F#$D8#$DE#$E3' '#$E6#$DE#$E7#$E9#$A3'. '#$C6#$E5#$E1#$E4#$EE#$EB
+    + #$E9#$E5#$A2#$D8#$E3#$E9': '#$D7#$9D#$E5#$E1', Enter, Shift+F10 ('#$E6#$DE
+    + #$E7#$E9#$A3'), Ctrl+Esc ('#$EA#$D6#$EB#$9B#$E2#$F2#$EB#$D6'), F5, Del, Backspace, Alt+F4.'#$0A
+    + #$CF#$EE,
+    #$D6#$EE#$E3#$EC#$EE#$E3#$E4#$9B#$15#$CF#$EE#$D6#$EE#$E3#$EC#$EE#$E3#$E4
+    + #$9B' '#$EA#$D6#$E3#$F4#$E7#$E3#$DD#$E3#$FD#$E7'9'#$CF#$EE#$D6#$EE#$E3#$EC
+    + #$EE#$E3#$E4#$9B' '#$EA#$D6#$E3#$F4#$E7#$E3#$DD#$E3#$FD#$E7' '#$E6#$E1' '#$DD
+    + #$E3#$D6#$E2#$9D#$EC#$E3#$E6#$D6' ('#$E5#$DE#$9F#$EA#$DE#$E3' '#$EE#$E9
+    + ' GAMERS.DLL)'#$17#$CF#$EE#$D6#$EE#$E3#$EC#$EE#$E3#$E4#$9B' '#$E2#$DE#$EB
+    + #$E6#$E9#$E4#$EB#$D6#$EC#$9F#$D6#$ED#$07#$CF#$E9#$F2#$E1#$DD#$9F#$D6#$07
+    + #$A8#$E5#$D7#$DE#$EE#$9F#$D6#$08#$A7#$E3#$D6#$D8#$EB#$D6#$F3#$9E#$13#$CF
+    + #$A3#$E6#$D7#$E9#$E5#$E9' '#$E7#$E9#$E6#$9F#$EC#$E6#$D6#$EE#$E9#$ED':'#$07
+    + #$CF#$A3#$EC#$EE#$E1#$E6#$D6#$10#$CF#$A3#$EC#$EE#$E1#$E6#$D6' OS2-Zero'#$0D
+    + #$A4#$EC#$F3#$9B#$E5#$DE#$E3#$D6' OS/2'#$12#$C6#$DE#$EB#$E3#$E9#$DD#$E3
+    + #$E4#$A2#$ED' '#$EA#$9F#$E7#$D6#$E4#$D6#$ED#$0F#$B7#$9D#$D8#$DE#$E2#$E9
+    + #$ED' '#$DD#$DE#$9F#$E4#$EE#$E1':'#$16#$A8#$E7#$DD#$E3#$9B#$E6#$DE#$EC#$E1
+    + ' '#$E6#$E7#$9E#$E6#$E1' '#$9F#$F4#$E7#$E9#$F2#$ED,
+    #$0A#$D0#$DE#$F4#$E7#$E9#$E5#$E9#$D8#$9F#$D6#$0D#$A7#$E9#$E4#$E3#$E6#$9E
+    + ' '#$F3#$A2#$EB#$EE#$E9#$F2#$12#$A8#$E8#$DE#$EE#$9B#$EC#$DE#$E3#$ED' '#$E9
+    + #$DD#$9E#$D8#$E1#$EC#$E1#$ED#$07#$D0#$EB#$9F#$E5#$E3#$E0#$D6#$0A#$D0#$EB
+    + #$9F#$E5#$E3#$E0#$D6' 3D'#$06#$D0#$9F#$EE#$E5#$E9#$ED#$07#$D0#$9F#$EE#$E5
+    + #$E9#$ED':'#$14#$D0#$9F#$EE#$E5#$E9#$ED' '#$D6#$E7#$EE#$E3#$E4#$DE#$E3#$E6
+    + #$9D#$E7#$E9#$F2':'#$0F#$C6#$A3#$EB#$D8#$E9#$E3' '#$EE#$E9#$F2' '#$A4#$E7
+    + #$A2#$E3#$0B#$B7#$DE#$EE#$D6#$F3#$EB#$D6#$EC#$EE#$9E#$ED#$0D#$C6#$E9#$E7
+    + #$EE#$E3#$E4#$E9#$EA#$D6#$D8#$9F#$DD#$D6')'#$C6#$9B#$EB#$D6' '#$EA#$E9#$E5
+    + #$E5#$9B' '#$D6#$E7#$E9#$E3#$F4#$EE#$9B' '#$EA#$D6#$EB#$9B#$E2#$F2#$EB#$D6
+    + '. '#$B5#$E5#$DE#$9F#$EC#$EE#$DE' '#$9D#$E7#$D6'.-'#$C6#$9B#$EB#$D6' '#$EA
+    + #$E9#$E5#$E5#$9D#$ED' '#$EC#$F2#$E7#$DE#$DD#$EB#$9F#$DE#$ED': '#$E4#$E5
+    + #$DE#$9F#$EC#$EE#$DE' '#$9D#$E7#$D6' '#$EA#$EB#$A2#$D8#$EB#$D6#$E6#$E6#$D6
+    + '.'#$0B#$D0#$EB#$A2#$EA#$D6#$E3#$D6' '#$D8#$E3#$D6'+'#$8D#$E7#$D6#$ED' '#$F3
+    + #$9B#$E4#$DE#$E5#$E9#$ED,
+    ' '#$DD#$DE#$E7' '#$D6#$EA#$E9#$EE#$9F#$E2#$DE#$EE#$D6#$E3' '#$EC#$EE#$E9
+    + #$E7' '#$DE#$D6#$F2#$EE#$A2' '#$EE#$E9#$F2'.S'#$B7#$E3#$D6' '#$E6#$E9#$E7
+    + #$9B#$DD#$D6' '#$DD#$DE#$E7' '#$E6#$DE#$EE#$D6#$E4#$E3#$E7#$DE#$9F#$EE#$D6
+    + #$E3' '#$E9#$A3#$EE#$DE' '#$D6#$E7#$EE#$E3#$D8#$EB#$9B#$F3#$DE#$EE#$D6#$E3
+    + #$88' '#$EE#$E9' Ctrl+Shift '#$DD#$E1#$E6#$E3#$E9#$F2#$EB#$D8#$DE#$9F' '#$EC
+    + #$F2#$E7#$EE#$A2#$E6#$DE#$F2#$EC#$E1'.'#$14#$A7#$E3#$D6#$F4#$DE#$9F#$EB
+    + #$E3#$EC#$E1' UniPascal!'#$B7#$DE' '#$EE#$E1' '#$A7#$E3#$D6#$F4#$DE#$9F
+    + #$EB#$E3#$EC#$E1' '#$DE#$EB#$D8#$D6#$EC#$E3#$FD#$E7' '#$E4#$E5#$DE#$9F#$EC
+    + #$EE#$DE#$1E'VCCTL - '#$D0#$EC#$E3#$E6#$9D#$E7#$EE#$E9' '#$E4#$D6#$E3' '#$EC
+    + #$E4#$F2#$EB#$A2#$DD#$DE#$E6#$D6#$13#$B5#$E5#$DE#$9F#$DD#$FA#$E6#$D6' '#$F2
+    + #$EA#$E9#$E5#$E9#$D8#$E3#$EC#$EE#$9E#$07#$C6#$EB#$9B#$EC#$E3#$E7#$E9#$0E
+    + #$CF#$E4#$E9#$A3#$EB#$E9' '#$EA#$EB#$9B#$EC#$E3#$E7#$E9#$0E#$A8#$E3#$E4
+    + #$E9#$E7#$E3#$E4#$E9#$EA,
+    #$E9#$9F#$E1#$EC#$E1#$0F#$C6#$EB#$E9#$D7#$E9#$E5#$9E' '#$DE#$E3#$E4#$A2
+    + #$E7#$FA#$E7#$0E#$C6#$EB#$E9#$D7#$E9#$E5#$9E' '#$D7#$9F#$E7#$EE#$DE#$E9
+    + #$0F#$D0#$D6#$F4#$A3#$EE#$E1#$EE#$D6' '#$DD#$DE#$9F#$E4#$EE#$E1#$12#$A4
+    + #$EB#$F4#$E3#$E4#$A2' '#$E6#$E1#$DD#$9D#$E7' (0,5)!'#$DE#$E6#$F3#$9B#$E7
+    + #$E3#$EC#$E1' '#$EE#$E9#$F2' '#$F2#$EA#$9B#$EB#$F4#$E9#$E7#$EE#$E9#$ED' '#$EA
+    + #$D6#$EB#$D6#$E2#$A3#$EB#$E9#$F2#$1A#$EA#$EB#$E9#$EC#$E2#$9E#$E4#$E1' '#$D6
+    + #$EB#$E3#$E2#$E6#$E9#$A3' '#$EC#$EE#$E9' '#$A2#$E7#$E9#$E6#$D6'!'#$EE#$E1
+    + #$E7' '#$DE#$F3#$D6#$EB#$E6#$E9#$D8#$9E' '#$EA#$E9#$F2' '#$DD#$DE#$E7' '#$D6
+    + #$EA#$E9#$E4#$EB#$9F#$E7#$DE#$EE#$D6#$E3'.'#$06#$E4#$D6#$E7#$9D#$E7#$D6
+    + #$1E#$EA#$EB#$E9#$DE#$E3#$DD#$E9#$EA#$E9#$9F#$E1#$EC#$E1' '#$F4#$FA#$EB
+    + #$9F#$ED' '#$DD#$E1#$E6#$E3#$E9#$F2#$EB#$D8#$9F#$D6#$17#$E5#$DE#$F2#$E4
+    + #$A2', '#$E6#$D6#$A3#$EB#$E9' '#$EA#$DE#$EB#$9F#$D8#$EB#$D6#$E6#$E6#$D6
+    + #$0D#$E6#$A2#$E7#$E9' '#$E4#$E9#$F2#$E6#$EA#$9F' 1'#$17#$E4#$E9#$F2#$E6
+    + #$EA#$9F' 2 ('#$E4,
+    #$D6#$E3' '#$E4#$E9#$F2#$E6#$EA#$9F' 1)&'#$D6#$E7#$EE#$DE#$EC#$EE#$EB#$D6
+    + #$E6#$E6#$9D#$E7#$D6' '#$E4#$E9#$F2#$E6#$EA#$E3#$9B' ('#$D6#$EB#$E3#$EC
+    + #$EE#$DE#$EB#$A2#$F4#$DE#$E3#$EB#$D6#$ED')'#$13#$E4#$E5#$E3#$E4' '#$E6#$DE
+    + ' '#$EE#$E9' '#$E4#$E9#$F2#$E6#$EA#$9F' 2'#$1C#$E4#$E5#$E3#$E4' '#$E6#$DE
+    + ' '#$EE#$E9' '#$E4#$E9#$F2#$E6#$EA#$9F' 3 ('#$E6#$DE#$EC#$D6#$9F#$E9')('#$DD
+    + #$E3#$EA#$E5#$A2' '#$E4#$E5#$E3#$E4' '#$E6#$DE' '#$EE#$E9' '#$E4#$E9#$F2
+    + #$E6#$EA#$9F' 1 '#$EC#$EE#$E1#$E7' '#$DE#$EA#$E3#$F3#$9B#$E7#$DE#$E3#$D6
+    + #$0B#$DD#$DE#$E8#$E3#$A2#$F4#$DE#$E3#$EB#$D6#$ED#$0F#$E5#$DE#$EA#$EE#$E9
+    + #$E6#$9D#$EB#$DE#$E3#$DE#$ED'...'#$0B#$E8#$DE#$E4#$E5#$DE#$9F#$DD#$FA#$E6
+    + #$D6'.'#$16#$E4#$D6#$E3' '#$DE#$9F#$E7#$D6#$E3' '#$E4#$E5#$DE#$E3#$DD#$FA
+    + #$E6#$9D#$E7#$E9#$ED'.8'#$E4#$D6#$E3' '#$F4#$EB#$E1#$EC#$E3#$E6#$E9#$EA
+    + #$E9#$E3#$DE#$9F#$EE#$D6#$E3' '#$D6#$EA#$A2' '#$EE#$D6' '#$EA#$EB#$E9#$D8
+    + #$EB#$9B#$E6#$E6#$D6#$EE#$D6' '#$EA#$E9#$F2' '#$E8#$DE#$E4#$E3#$E7#$E9,
+    #$A3#$E7' '#$E6#$DE#$EE#$9B#$1A#$E4#$D6#$EE#$D6#$E4#$A2#$EB#$F2#$F3#$E1
+    + ' '#$EC#$F2#$F4#$E7#$A2#$EE#$E1#$EE#$D6' '#$EC#$DE' Hz'#$0E#$D6#$EB#$E3
+    + #$EC#$EE#$DE#$EB#$A2#$F4#$DE#$E3#$EB#$D6#$ED#$10#$E6#$DE#$D8#$9B#$E5#$E9
+    + ' (32 x 32)'#$0D#$E6#$9D#$F4#$EB#$E3' '#$EE#$E9' '#$E4#$E5#$E3#$E4#$19#$EE
+    + #$DE#$EB#$E6#$D6#$EE#$E3#$EC#$E6#$A2' '#$EE#$E9#$F2' '#$EC#$F2#$EC#$EE#$9E
+    + #$E6#$D6#$EE#$E9#$ED#$10#$DD#$E3#$D6#$D8#$EB#$D6#$F3#$9E' '#$F3#$D6#$E4
+    + #$9D#$E5#$E9#$F2#$1E#$DD#$E3#$D6#$D8#$EB#$D6#$F3#$9E' '#$D6#$EB#$F4#$DE
+    + #$9F#$E9#$F2' '#$9E' '#$EC#$F2#$E7#$EE#$A2#$E6#$DE#$F2#$EC#$E1#$ED' '#$EA
+    + #$E5#$9B#$EE#$E9#$ED' x '#$A3#$F6#$E9#$ED' x '#$D6#$EB#$E3#$E2#$E6#$A2#$ED
+    + ' '#$F4#$EB#$FA#$E6#$9B#$EE#$FA#$E7#$17#$E6#$D6#$A3#$EB#$E9', '#$E5#$DE
+    + #$F2#$E4#$A2' '#$EA#$DE#$EB#$9F#$D8#$EB#$D6#$E6#$E6#$D6#$12#$E4#$D6#$E7
+    + #$E9#$E7#$E3#$E4#$A2' (16 x 16)'#$16#$9B#$E7#$E9#$E3#$D8#$E6#$D6' '#$E7
+    + #$9D#$E9#$F2' '#$EA#$D6#$EB#$D6#$E2#$A3#$EB#$E9#$F2#$0A,
+    #$9D#$E4#$DD#$E9#$EC#$E1' 0.1'#$1B'~'#$8D#$E5#$DE#$D8#$F4#$E9#$ED'/'#$DE
+    + #$EA#$E3#$EC#$E4#$DE#$F2#$9E' '#$DD#$9F#$EC#$E4#$E9#$F2'...'#$08'~'#$D2
+    + #$9B#$E4#$DE#$E5#$E9#$ED#$10'~'#$A6#$E9#$E7#$E3#$E4#$A2#$ED' '#$F3#$9B#$E4
+    + #$DE#$E5#$E9#$ED#$14'~'#$A8#$E8#$DE#$EB#$DE#$A3#$E7#$E1#$EC#$E1' OS2-Zero'#$14
+    + #$A8'~'#$E8#$D6#$D8#$FA#$D8#$9E' '#$EC#$EE#$D6#$EE#$E3#$EC#$EE#$E3#$E4#$FD
+    + #$E7#$09'~'#$B5#$E5#$DE#$9F#$EC#$E3#$E6#$E9#$0F#$A4#$EB#$F4#$DE#$9F#$E9
+    + ' '#$DE'~'#$E7#$EE#$E9#$E5#$FD#$E7#$16'~'#$B7#$E9#$EB#$F3#$E9#$EA#$E9#$9F
+    + #$E1#$EC#$E1' '#$DD#$9F#$EC#$E4#$E9#$F2'...'#$14'~'#$A7#$E3#$D6#$F4#$DE
+    + #$9F#$EB#$E3#$EC#$E1' '#$DE#$EB#$D8#$D6#$EC#$E3#$FD#$E7#$0E#$A8#$E3'~'#$E4
+    + #$A2#$E7#$D6' bitmap'#$18#$A8'~'#$E3#$EC#$D6#$D8#$FA#$D8#$9E' '#$EC#$EE
+    + #$D6#$EE#$E3#$EC#$EE#$E3#$E4#$FD#$E7'...'#$17'~'#$C6#$E5#$E1#$EB#$E9#$F3
+    + #$E9#$EB#$9F#$DE#$ED' '#$EC#$F2#$EC#$EE#$9E#$E6#$D6#$EE#$E9#$ED#$14#$A4
+    + '~'#$E7#$EE#$E3#$EC#$EE#$EB#$E9#$F3#$9E' '#$DE,
+    #$EA#$E3#$E5#$E9#$D8#$9E#$ED#$13#$A6#$EB#$D6#$E6#$E6#$9E' '#$DE'~'#$E7#$EE
+    + #$E9#$E5#$FD#$E7' '#$DE#$DD#$FD#$10'~'#$B6#$9F#$EC#$EE#$D6' '#$EA#$D6#$EB
+    + #$D6#$E2#$A3#$EB#$FA#$E7#$1C#$A8'~'#$EA#$DE#$E8#$DE#$EB#$D8#$D6#$EC#$9F
+    + #$D6' ('#$CF#$E1#$E6#$DE#$E3#$FA#$E6#$D6#$EE#$9B#$EB#$E3#$E9')'#$15#$C6
+    + #$EB#$A2#$D8#$EB#$D6#$E6#$E6#$D6' ~'#$EA#$DE#$EB#$E3#$9E#$D8#$E1#$EC#$E1
+    + #$ED#$11'~'#$D3#$FA#$EB#$9F#$ED' '#$EE#$D6#$E8#$E3#$E7#$A2#$E6#$E1#$EC#$E1
+    + #$04'~'#$B8#$9D#$E9#$08'~'#$86#$E7#$E9#$E3#$D8#$E6#$D6#$18'~'#$C7#$F2#$E2
+    + #$E6#$9F#$EC#$DE#$E3#$ED' '#$EC#$F2#$EC#$EE#$9E#$E6#$D6#$EE#$E9#$ED'...'#$0A
+    + '~'#$AD#$DD#$E3#$A2#$EE#$E1#$EE#$DE#$ED#$0C'~'#$D0#$D6#$E4#$EE#$E9#$EA#$E9
+    + #$9F#$E1#$EC#$E1#$18#$A4#$E7#$D6#$E5#$F2#$EE#$E3#$E4#$9B' ~'#$EC#$EE#$D6
+    + #$EE#$E3#$EC#$EE#$E3#$E4#$9B'...'#$0B#$D0#$D6'~'#$E8#$E3#$E7#$A2#$E6#$E1
+    + #$EC#$E1#$09#$C7#$F2#$E2#$E6#$9F#$EC#$DE#$E3#$ED#$0E#$CF#$DE#$E5#$9F#$DD
+    + #$D6' 1 '#$D6#$EA#$A2' 1"'#$AA' '#$DE#$EA#$E3#$F3#$9B#$E7#$DE#$E3#$D6' '#$D6
+    + #$E5#$E5,
+    #$9B#$E0#$DE#$E3' '#$D8#$E5#$FD#$EC#$EC#$D6' '#$D6#$E6#$9D#$EC#$FA#$ED'.'#$08
+    + '~'#$A4#$EA#$E9#$E4#$E9#$EA#$9E#$0A#$A4'~'#$E7#$EE#$E3#$D8#$EB#$D6#$F3#$9E
+    + #$0B#$A8#$EA#$E3'~'#$E4#$A2#$E5#$E5#$E1#$EC#$E1#$0D#$A8#$EA#$E3#$E5#$E9
+    + #$D8#$9E' ~'#$A2#$E5#$FA#$E7#$09#$A4#$E7#$D6'~'#$E7#$9D#$FA#$EC#$E1#$0C
+    + '~'#$A7#$E3#$D6#$D8#$EB#$D6#$F3#$9E'...'#$0F#$B7#$DE'~'#$EE#$E9#$E7#$E9
+    + #$E6#$D6#$EC#$9F#$D6'...'#$14'(CMD.EXE '#$A4#$C6#$E1' '#$A5#$C4#$E1#$D5
+    + #$E5').'#$1C'(VirtualBox: '#$BA#$CC#$C1#$DD#$A2' Ctrl+Del)'#$07'12 '#$B3
+    + #$D1#$DA#$B3#$07'24 '#$B3#$D1#$DA#$B3#$08'3 '#$D7#$E1#$B3#$C6#$E8#$BF#$08
+    + '5 '#$D7#$E1#$B3#$C6#$E8#$BF#$06#$C9#$DA#$D2#$D4#$C1#$DC#$0C#$D4#$DA#$C2
+    + #$B8#$DC#$C2' '#$AC#$BA#$C6#$E8#$BD#$03#$CC#$C4#$C4#$09#$CC#$C4#$C4' - '#$C4
+    + #$E1#$D5#$0A#$CC#$C4#$C4' - '#$CC#$DA#$A8#$D7#$0C#$BF#$E1#$D7#$E8#$B3#$BD
+    + #$E5#$C8' '#$CC#$C4#$C4#$07#$CC#$C4#$C4'(~H)',
+    #$09#$A4#$D1#$E8#$CA#$E1#$C6#$DB#$CD#$DA#$06#$BA#$CF#$E8#$CC#$C6#$DC#$0E
+    + #$B8#$A2#$C4#$E8#$CF' '#$C8#$CF' '#$A8#$C2#$CF#$DA#$C1#$0D#$D1#$E1#$BD#$DB
+    + #$C6' '#$A4#$CC#$E1#$CF#$DB#$B3#$DA#$0B#$D5#$CA#$E8#$C4' '#$C9#$E1#$CF#$CA
+    + #$C4#$D1' '#$CF#$DD#$C5#$DB#$CF#$DA#$CB#$DB#$D7#$CF#$C1' '#$C2#$A2#$C2#$E8
+    + #$CF#$C6#$DC' 3D '#$D5#$CF#$DC#$CF' '#$CF#$B8#$C6#$DA#$0D#$AC#$A2#$B5#$E8
+    + #$D1#$E5'-'#$D7#$E1#$B3#$E8#$D7#$C6#$1E#$D4#$CF#$E8#$D6', '#$CC#$D8#$DB
+    + #$C6#$E5', '#$C4#$DB#$D4#$D7' (YYYY/MM/DD)'#$06#$CF#$C4' '#$B3#$CF#$E5#$0C
+    + #$C8#$DE#$CF#$E8#$D4#$DA#$D4#$D1#$E5#$B3#$C6':'#$08#$D1#$DA#$B5#$DD' '#$B3
+    + #$CF#$E5#$12#$B4#$E5#$D1#$D4#$DA' Ctrl+Alt+Del'#$0E#$CA#$C8#$E5#$CF' '#$C8
+    + #$B9#$DC' (PM):'#$08#$D7#$E8#$C3#$DA#$C8#$C2#$E8#$CD#$0F#$D7#$A2#$B3#$DD
+    + #$B8#$DB#$C2' '#$A5#$CF#$E8#$B3#$DA#$A6#$D4#$05#$B8#$DA#$A2#$C4#$DC#$09
+    + #$CA#$A2#$C5' '#$B3#$CF#$D4#$DD#$A2#$0A#$CA#$A2#$C5' '#$B3#$CF#$E5'...'#$07
+    + #$BA#$E8,
+    #$CD#$E5#$C2#$DB#$D6#$0B#$B4#$B5#$E5#$D2#$D5#$DA#$D7#$E8#$C2#$E8#$CF#$0B
+    + #$BF#$DB#$BA#$DB#$BD#$D1' '#$A4#$D4#$DA#$BA#$0B#$B0#$D7#$E8#$BD#$E8#$CF
+    + #$E1#$D1#$DB#$CD#$DA#$11#$CA#$C8#$E5#$CF' '#$C8#$D8#$E1#$D1#$DA#$A2' (AM):'#$0B
+    + #$A8#$BF#$E8#$BF#$CD#$C6' 1942'#$0E#$CA#$A2#$C5' '#$B3#$CF#$E5'(~D)...'#$09
+    + 'A: '#$C3#$DC' DOS'#$16#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6
+    + ' Atari ST'#$0F'Atari ST '#$D4#$DB#$C6#$E8#$BF#$E5#$0B'Bash '#$D4#$DB#$C6
+    + #$E8#$BF#$E5#$12#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6' Bash'#$0F
+    + 'WIN-OS/2 '#$D4#$DB#$C6#$E8#$BF#$E5#$16#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3
+    + #$E8#$CF#$DC#$C6' WIN-OS/2'#$18'Zero PowerSheller '#$D4#$DB#$C6#$E8#$BF
+    + #$E5#$1F#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6' Zero Powe',
+    'rSheller'#$05#$CD#$DD#$C4#$E8#$C5#$0D#$BD#$E1#$C6#$E8#$B3#$E5#$C6#$DC' '#$D1
+    + #$BF#$DA#$A7#$0A#$C6#$E6#$B3#$DA' '#$CD#$DD#$C4#$E8#$C5#$08#$CA#$E1#$D1
+    + #$E8#$BA#$DB#$CD#$CC#$08#$CA#$DB#$D1#$DB#$CD#$CF#$E8#$BF#$04#$D7#$C9#$E1
+    + #$C4#$05#$D4#$DA#$C4#$D2#$DC#$0A#$B6#$E1#$CF#$E5' '#$D4#$DA#$C4#$D2#$DC
+    + #$06#$C6#$E5#$BD#$C8#$E1#$BF#$05#$C9#$DA#$A2#$D7#$DC#$15#$CA#$BD#$C6' 1: '#$C8
+    + #$D7#$A2#$C4#$B5#$DC', '#$B4#$E5#$D1#$D4#$DD#$A2#$14#$CA#$BD#$C6' 2: '#$CC
+    + #$E1#$C6#$DD', '#$B4#$E1#$A2#$B8#$D4#$DD#$A2#$07#$CA#$E8#$CF#$DA#$BB#$DB
+    + #$D1#$06#$B3#$DA#$A2#$D7#$DD#$A2#$06#$D5#$E8#$CF#$E1#$BF#$CF#$05#$B3#$C3
+    + #$E8#$C3#$A7#$08#$BF#$E1#$D7#$E8#$B3#$BD#$E5#$C8#$0C#$B3#$E1#$D1#$E8#$B3
+    + #$E8#$CD#$DD#$D1#$E1#$BD#$CF#$08#$B3#$E1#$D1#$E1#$C6#$E8#$BF#$CF#$06#$B3
+    + #$E1#$CC#$E1#$CF#$DA#$06#$B3#$E1#$C6#$E1#$BF#$DA#$07#$B3#$E8#$D6#$CC#$C2
+    + #$DA#$B0#$11#$D7#$E8#$B3#$E8#$CF#$DC#$C6#$C6#$DC' '#$B3#$E8#$D6#$CC#$C2
+    + #$DA#$B0#$07#$A7#$A2#$BD' '#$C2#$E5#$BF#$0B#$C2#$DC#$CF#$C6#$DC' '#$B3#$E5
+    + #$CD#$BF#$E5,
+    #$17#$A5' '#$B3#$CC#$E8#$C8#$E8#$CD#$DD#$BD#$CF' '#$D4#$C8#$CF#$DA#$D5#$CC
+    + #$DA#$A2' '#$B9#$E1#$04#$CA#$C4#$D1#$E5#$0C'FTP '#$B3#$E8#$D1#$DA#$CD#$C6
+    + #$E8#$BD#$0F'GitHub '#$B3#$E8#$D1#$DA#$CD#$C6#$E8#$BD#$0F'Gopher '#$B3#$E8
+    + #$D1#$DA#$CD#$C6#$E8#$BD#$0C'IRC '#$B3#$E8#$D1#$DA#$CD#$C6#$E8#$BD#$0C'SSH '#$B3
+    + #$E8#$D1#$DA#$CD#$C6#$E8#$BD#$0C'SVN '#$B3#$E8#$D1#$DA#$CD#$C6#$E8#$BD#$10
+    + 'Torrent '#$B3#$E8#$D1#$DA#$CD#$C6#$E8#$BD#$0F'Usenet '#$B3#$E8#$D1#$DA
+    + #$CD#$C6#$E8#$BD#$07#$B8#$E5#$A2#$BD#$DA#$BF#$E5#$13#$D5#$E5#$CF#$E8#$BD
+    + #$B3#$BD' '#$B8#$E5#$A2#$BD#$DA#$BF#$E5'(~H)'#$07#$C5#$DE#$CC#$B3#$E1#$C2
+    + #$DD#$0E#$CC#$DB#$D7#$DA#$A6#$D1' '#$D7#$A2#$CF#$B3#$E8#$D6#$C1#$0B#$BF
+    + #$E1#$D7#$DB#$CA#$D1' '#$CC#$DA#$C8#$B3#$06#$B5#$E5#$BE#$D4#$C1#$DC#$0B
+    + #$CA#$BD#$C6' '#$B5#$E5#$BE#$D4#$C1#$DC':'#$0D#$D7#$DB#$D7#$E8#$BD#$CC' '#$B5
+    + #$E5#$BE#$D4#$C1#$DC#$07#$C8#$DD#$D6#$E8#$BD#$DB#$B0#$15#$C4#$DE#$CF,
+    #$D7#$E8#$C3' '#$BF#$E1#$D7#$E8#$B3#$BD#$E5#$C8' '#$BA#$E5#$BF#$DA#$C1#$17
+    + #$D4#$DB#$BF#$DB#$CD#$E5' '#$C9#$E5#$CF#$E8#$CC#$E1#$BD' '#$C8#$CF#$DB#$D4
+    + #$CF#$E8#$C2#$B3#$0C#$C9#$E8#$D1#$E5#$C8#$DC#$C6#$DC' '#$C6#$B3#$D1#$17
+    + #$BF#$E1#$D7#$E8#$B3#$BD#$E5#$C8' '#$C8#$DF#$D6#$E8#$BE#$CB#$DE#$CC#$DB
+    + ' '#$CF#$A2#$B5':'#$05#$CF#$A2#$B5#$E5':'#$0F#$BF#$E1#$D7#$E8#$B3#$BD#$E5
+    + #$C8#$C6#$DA' '#$CF#$A2#$B5#$E5#$09#$C6#$D7' '#$D5#$DB#$B3#$DA#$CF#$DC#$06
+    + #$BD#$DE#$A2#$B3#$DD#$A2#$15#$C9#$E8#$D1#$E5#$C8#$DC' '#$C6#$B3#$D1' '#$B3
+    + #$CF#$E5'(~Y)...'#$0F#$CA#$DC#$BA#$DD#$A2' '#$CA#$C6#$DA#$D4#$E5'(~A)'#$11
+    + #$D5#$E5#$CF#$E8#$BD#$B3#$BD' '#$CA#$C6#$DA#$D4#$E5'(~S)'#$08#$B5#$E5#$D2
+    + #$DC' '#$B4#$DA#$A8#$06#$A5#$D7#$CC#$DA#$C6#$DC#$0B#$B6#$E1#$CF#$E5' '#$A5
+    + #$D7#$CC#$DA#$C6#$DC#$11#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC
+    + #$C6' DOS'#$06#$B8#$E1#$B3#$CF#$E8#$D7#$08#$BF#$E1#$C6#$CC#$DA#$CF#$E8#$B3
+    + #$05#$C2#$DA#$CF#$DC#$B4#$0B#$C4#$D5#$DA#$A2#$D5' '#$A4#$A2#$B3#$E5':',
+    #$15#$A5' '#$C8#$D8#$E1#$D1#$DA#$A2' '#$C8#$DD#$D6#$E8#$BD#$DB' '#$CC#$DA
+    + #$B5#$E5':'#$0E#$CF#$DA#$D7#$DA#$CD#$C1#$DB#$B3' '#$A5#$B3#$DF#$C2#$DB#$11
+    + 'HTML '#$C4#$D7#$E8#$C2#$DA#$D4#$E1#$BA'(~H)'#$11#$D1#$B4#$DA#$C1' '#$C4
+    + #$D7#$E8#$C2#$DA#$D4#$E1#$BA'(~T)'#$06#$BF#$E5#$CC#$DB#$C6#$E5#$06#$C9#$E5
+    + #$D1#$E8#$BF#$CF#$0C#$CA#$E1#$D4#$BF#$DD#$A2' '#$B3#$E8#$D1#$DB#$B3#$89
+    + #$CA#$E1#$D4#$BF#$DD#$A2' '#$B3#$E8#$D1#$DB#$B3': '#$D7#$E8#$D1#$DA#$A6
+    + #$BF#$CF' '#$B4#$D7#$E1#$BF#$E5', '#$C8#$B9#$DC' '#$B8#$B3#$DA#$D7#$C1#$DC
+    + ' '#$B3#$E8#$D6#$E1#$C2#$E8#$CF#$CC#$DA#$A2' '#$CA#$E1#$D4#$BF#$DD#$A2' '#$B3
+    + #$E8#$D1#$DB#$B3' '#$B3#$CF#$E5' ('#$B0#$D2#$B4#$DA#$CD' '#$C2#$E8#$CD#$DA
+    + #$CF#$E1' '#$CF#$A2#$B5' '#$CA#$C4#$D1#$DA#$CD'). '#$BB#$BF#$C8': '#$CC
+    + #$DA#$A8#$D7#$C6#$DC' '#$AC#$B3' '#$BA' '#$D8#$DB#$D1#$B8#$DA#$D1#$CC#$DA
+    + #$A2' '#$C8#$E5#$A6#$C6#$E8#$BD#$CF#$C6#$DD#$A2' '#$A4#$A2#$C2#$CF'.'#$05
+    + #$D5#$C2#$CF#$A2#$BA#$07#$D7#$E8#$B3#$E8#$CF#$DC#$C6#$13#$D8,
+    #$E1#$B3#$E8#$D7#$DA#$BF#$E1#$D7#$DB#$CC#$D1' '#$D7#$A2#$C8#$DA#$C4#$B3
+    + #$05#$A6#$C6#$C8#$DD#$BD#$05#$D7#$E8#$C8#$E1#$C6#$0D'OpenGL '#$B8#$B3#$DA
+    + #$D7#$C1#$DC#$0B#$A4#$D8#$DC#$A2' '#$A4#$BA#$CC#$DA#$D4#$E5#$15#$D7#$A2
+    + #$CD#$DD#$B3#$E8#$C2' '#$CF#$DA#$BA#$E8#$CD' '#$A4#$CC#$E1#$CF#$DB#$B3#$DA
+    + #$0C#$B4#$E5#$C4#$B3#$DA#$CC' '#$CD#$A2#$C2#$E8#$CF#$13'OS2-Zero '#$AC#$B3
+    + #$E8#$D7#$C8#$E8#$D1#$E5#$CF#$CF#$06#$D4#$DB#$C6#$E8#$BF#$E5#$0A'DOS '#$D4
+    + #$DB#$C6#$E8#$BF#$E5#$0B'OS/2 '#$D4#$DB#$C6#$E8#$BF#$E5#$09#$D1#$E5#$B5
+    + ' '#$B0#$C9'...'#$09#$A5#$C4#$E1#$D5' '#$C9#$DA#$A6#$D1#$09#$BF#$E1#$BD
+    + #$DA' '#$C9#$DA#$A6#$D1#$08#$C9#$DB#$C6#$D1#$E1#$C6#$E8#$BF#$0E#$D7#$CC
+    + #$CD#$C6#$DD#$A2' '#$D7#$E8#$D4#$CF#$DE#$C8':'#$07#$C9#$E5#$CF#$E8#$CC#$E1
+    + #$BD#$07#$C9#$E8#$CF#$DA#$C6#$E8#$D7#$09#$C2#$DA#$BA#$B5#$DC' '#$C4#$CF
+    + ':'#$07#$D7#$DA#$CC#$DA#$C6#$E8#$CD#$10#$A8#$C8#$B3#$CF#$C1' '#$D4#$E8#$CD
+    + #$D4#$D7#$E8#$C3#$DA#$C8#$B3#$10#$B3#$DA#$CF#$E8#$CD' '#$D4,
+    #$E8#$CD#$D4#$D7#$E8#$C3#$DA#$C8#$B3#$0F#$B4#$E1#$A2#$B8#$E5' '#$A4#$C6
+    + #$E1' '#$B9#$E5#$BF#$E5':.'#$D4#$D7#$E8#$C2#$DD' '#$B3#$DA#$C0#$D4#$DA' '#$C2
+    + #$E1#$C6#$E1' '#$D5#$E8#$CF#$E1#$BF#$CF' '#$C8#$CF' '#$B4#$E1#$A2#$B8#$E5
+    + ' ('#$CC#$DA#$A8#$D7' '#$CA#$BD#$C6' 2).'#$0C#$D5#$E8#$D4#$E1#$C2' '#$CF
+    + #$B3#$E8#$C2#$B3#$C1#$05#$C4#$E1#$BF#$B3#$E5#$11'OS2Zero '#$CC#$DA#$BD#$E1
+    + ' Grep'#$0A#$A5#$B9#$E5' '#$CF#$DA#$B4#$E5#$BF#$DC#$0B#$B6#$E1#$CF#$E5' '#$CF
+    + #$DA#$B4#$E5#$BF#$DC#$0E#$C9#$E8#$CF#$E1#$B3#$E8#$BD#$D1' '#$D7#$CF#$E8
+    + #$BA#$B3#$0C#$D7#$DD#$BF#$E5#$B3#$DD' '#$D7#$CF#$E8#$BA#$B3#$10#$CB#$DD
+    + #$D1#$CB#$DD#$D1#$DA#$CC#$C1#$DC' '#$D7#$CF#$E8#$BA#$B3#$10#$D5#$CA#$E8
+    + #$C4' '#$B3#$E5#$CD#$BF#$E5' '#$D7#$CF#$E8#$BA#$B3#$03#$D7#$CC#$CD#$06#$A6
+    + #$C2#$DB#$D8#$DA#$D7#$15#$AC#$B3' '#$C6#$DA#$C6#$DA' '#$B4#$E1#$C2#$CF#$C6
+    + #$DC' '#$D4#$DA#$CF#$E8#$C2#$DA#$1C#$D8#$E5#$B3#$DC' - '#$A5#$CF#$E8#$B3
+    + #$BD#$DB#$B3' '#$CF#$DA#$D6#$E8#$BD#$E8#$CF#$DC#$CD' '#$D1,
+    #$DC#$B5#$06#$B6#$BF#$DB#$CD#$DA#$D2#$1A#$D4#$D7#$E8#$C2#$DD' '#$A4#$D8
+    + #$DC#$A2' '#$B9#$E5#$BF#$DC' '#$D5#$B3#$DA#$C2#$DC' '#$C6#$C3#$DC'.'#$0D
+    + #$D7#$DB#$D7#$E8#$BD#$CC' '#$CC#$DA#$D8#$DB#$C2#$DC#$0D#$A4#$D4#$B3#$DA
+    + #$D5#$DC' '#$A5#$B3#$E8#$CF#$CC#$C1#$13'OS/2 '#$A5#$C4#$E1#$D5' '#$C8#$E8
+    + #$CF#$E5#$CC#$E8#$C8#$E8#$BD#$05#$A6#$BD#$DA#$D1#$DC#$05#$BA#$DA#$C8#$DA
+    + #$C6#$04#$C8#$DC#$D2#$E5#$04#$CF#$CC#$C2#$E5#$1E#$C4#$DB#$D4#$D7', '#$CC
+    + #$D8#$DB#$C6#$E5', '#$D4#$CF#$E8#$D6' (DD/MM/YYYY)'#$11'Smilings '#$C6#$E5
+    + ' '#$C8#$E8#$CF#$D1#$CD#$1B#$CB#$DA#$D6#$DA' CONFIG.SYS '#$CC#$DA#$A2' '#$CF
+    + #$B4#$DA#$CD' '#$B9#$E1#$04#$CB#$DA#$D6#$DA'"'#$C8#$E8#$CF#$E5#$B5#$E8#$CF
+    + #$DA#$CC#$E5#$C6#$DC' '#$CB#$DA#$D6#$DA' (SET LANGUAGE=):)'#$B3#$DA#$CF
+    + #$E8#$CD' '#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$DA#$C8#$B3' (TASKMGR.EXE)',
+    ' '#$CC#$D2#$E8#$CD#$E5' '#$C6#$C3#$DC'.'#$07#$C8#$E8#$D1#$CC#$E8#$CA#$CF
+    + #$08#$BF#$E8#$CF#$DA#$A6#$D4' A'#$0A'MP3 '#$C8#$E8#$D1#$E1#$CD#$CF#$06#$BF
+    + #$E8#$CF#$DA#$A6#$D4#$05#$C5#$DC#$CC#$DD#$A2#$08'Smilings'#$11#$CC#$A2#$B5
+    + #$D2#$D4#$DA#$D7#$DC#$C6#$DA' '#$C8#$CF#$C8#$E5#$BD#$DA#$0B#$D5#$DB#$CD
+    + #$DA#$D2#$DD' '#$CF#$CC#$C2#$E5#$0B#$D4#$DB#$C6#$E8#$BF#$E5' '#$CD#$DA#$C4
+    + #$DC#$0C#$D4#$DB#$C6#$E8#$BF#$E5' '#$CD#$DA#$C4#$DC':'#$17#$BF#$E1#$D7#$E8
+    + #$B3#$BD#$E5#$C8' '#$D5#$CF#$DE' '#$C3#$C2#$DA#$A2' '#$D1#$E5#$B5#$E5':'#$07
+    + #$CC#$C6#$E5#$CF#$A2#$BA#$C6#$06#$D1#$DA#$A2#$CA#$DD#$A2#$0D#$C6#$DB#$D5
+    + #$DA#$C6#$C6#$DC' '#$D1#$A2#$CA#$DA#$A7#$0B#$B6#$E1#$CF#$E5' '#$B3#$DB#$CF
+    + #$CC#$BA#$DC#$16'Shift + '#$CA#$BD#$C6' 1 '#$C3#$DC' '#$B3#$E8#$D1#$DB#$B3
+    + #$08#$BA#$E5#$CD#$D7#$E8#$BD#$DB#$B3#$04#$B5#$C1#$DB#$C2#$09#$D5#$CA#$E8
+    + #$C4' '#$B5#$DD#$CF#$DD#$08#$B3#$E5#$BF' '#$B5#$DD#$CF#$DD#$0C#$D7#$A2#$C4
+    + #$CF#$E8#$CB' '#$CC#$E1#$C6#$DD':'#$0F'Tel',
+    'egram '#$D7#$A2#$C4#$E1#$D5#$DA#$03#$CC#$DA#$C8#$07#$CC#$E1#$BD#$E8#$CF
+    + #$DB#$B3#$08#$B3#$DA#$C6#$B4#$BA#$DE#$CF#$E5#$06#$D8#$D4#$DA#$CC#$DA#$C6
+    + #$05#$C0#$DA#$A2#$B8#$DA#$1E#$CC#$D8#$DB#$C6#$E5', '#$C4#$DB#$D4#$D7', '#$D4
+    + #$CF#$E8#$D6' (MM/DD/YYYY)'#$15#$CC#$DA#$CF#$DD#$A2' '#$C8#$E8#$CF#$DA#$C1
+    + #$DC#$D7#$A2#$B5#$E8#$CF#$D8#$DA#$D1#$CD#$0B#$CC#$D1#$E8#$BD#$DB#$CC#$DC
+    + #$BF#$DB#$CD#$DA#$0B#$D4#$E1#$CA' '#$CA#$E8#$CF#$DA#$A8#$BB#$CF#$04#$B3
+    + #$DA#$D2#$E5#$07#$D7#$A2#$B4#$E8#$CD#$DA#$B0#$06#$C6#$E5#$CF#$E8#$D4#$E1
+    + #$04#$C6#$D4#$DD#$A2#$0E'OS2-Zero '#$BF#$DC#$CA#$B5#$CF#$08#$D7#$E8#$D4
+    + #$C8#$E8#$C6#$C9#$D2#$05#$D7#$E5#$C6#$DD#$A2#$11#$B3#$CC#$E8#$C8#$E8#$CD
+    + #$DD#$BD#$CF' '#$C2#$DA#$D2#$DA#$CA#$A2#$C5#$0D#$C2#$DA#$CF#$DC#$B4#$C6
+    + #$E5' '#$B3#$E8#$CF#$CC':'#$0D#$D7#$E8#$C3#$D2#$DA#$A2#$C2#$CF' '#$D7#$DA
+    + #$C5#$C6#$08'AI '#$D7#$DA#$C5#$C6#$E5#$0D#$C6#$E1#$BD#$D4#$CF#$E8#$B3' '#$D7
+    + #$DA#$C5#$C6#$E5#$12#$D1#$E5#$B5' '#$A6#$C6,
+    ': '#$D4#$C8#$CF#$DA#$D5#$B3#$CF#$E8#$C2#$DA#$1C#$C8#$D8#$E1#$D1#$E1#$C3
+    + #$DC' '#$B4#$DD#$D1#$E8#$D1#$DC' '#$D4#$D7#$E8#$C2#$DD' '#$B4#$E5#$D1#$C2
+    + #$DA#$A2':'#$16#$AC#$B3#$E8#$D7#$C8#$E8#$D1#$E5#$CF#$CF#$CC#$DA#$A2' '#$B4
+    + #$E5#$D1#$E5'(~E)'#$08#$B8#$DB#$C2#$E8#$CF#$B3#$DA#$CC#$03#$CC#$DE#$D2#$0F
+    + #$D4#$CF#$E8#$C1#$DA#$C6#$DD#$B3#$E8#$CF#$CC'(~A)'#$12#$D5#$E8#$CF#$E1#$C1
+    + #$DC' '#$C8#$E8#$CF#$CC#$DA#$C1#$E1'(~C)'#$0C#$BF#$DB#$D7#$E8#$B3' '#$D4
+    + #$DB#$CB#$DA#$BA#$C6#$09#$CC#$DA#$A8#$D7' '#$C6#$C3#$DC'.'#$07#$D7#$E5#$D1
+    + #$DB#$BD#$E1#$CF#$03#$C4#$E1#$D5#$C3#$C4#$E1#$D5': '#$C4#$E1#$D5#$C6#$DA
+    + ' '#$B3#$E5#$BF' '#$A4#$C6#$E1' '#$D7#$E8#$D4#$CF#$DE#$C8#$E5' (CONFIG.SYS '#$CC
+    + #$DA#$A2' COUNTRY= '#$D1#$DC#$BD#$DC'). '#$D7#$CC#$CD', '#$C2#$DA#$CF#$DC
+    + #$B4', '#$D7#$A2#$B4#$E8#$CD#$DA#$B0': Presentation Manager '#$C8#$E8#$CF
+    + #$E5#$B5,
+    #$E8#$CF#$DA#$CC#$E5#$C6#$DA#$A2' '#$D7#$E8#$D4#$CF#$DE#$C8#$E5' (OS2.INI, PM_National). '#$CF
+    + #$C4' '#$B3#$CF#$E5': '#$B4#$E5#$D1#$C2#$DC' '#$D4#$B4#$C2#$C6#$DA#$A2' '#$CC
+    + #$DE#$D1#$E8#$CD#$E5'; '#$CC#$DE#$D2': '#$C4#$E1#$D5#$C6#$DA#$A2' '#$CC
+    + #$DE#$D1#$E8#$CD#$E5'.'#$0B#$C6#$E1#$C5#$CF#$D1#$E1#$C6#$E8#$BF#$E8#$D7
+    + '"'#$C5#$DE#$CC#$B3#$E1#$C2#$DD' '#$C8#$E5#$A6#$C6#$E8#$BD#$CF' ('#$C8#$E5
+    + #$A6#$C6#$E8#$BD#$CF#$C6#$DD#$A2' '#$C6#$DB#$D5#$DA#$C6')'#$07#$C8#$E5#$A6
+    + #$C6#$E8#$BD#$CF#$08#$C8#$E5#$CF#$E8#$BD#$DD#$B5#$D1#$0F#$B8#$DB#$D8#$E8
+    + #$C6#$C6#$DD#$A2' '#$D7#$E8#$C3#$DA#$C6':'#$09#$A8#$C2#$E8#$C8#$DA#$C4#$B3
+    + #$C2#$DA#$08#$B5#$DD#$C1#$C5#$CF#$E8#$CC#$E5#$0E#$AC#$B3' '#$D8#$CF#$E5
+    + #$D2#$CC#$DA#$A2' '#$B8#$DA#$CF#$1C#$D7#$CC#$DA#$C6' '#$C6#$DA#$CC#$C6#$DC
+    + ' '#$D4#$D7#$E8#$C2#$DD' '#$D8#$E5#$CD' '#$C2#$E8#$CD#$DA#$CF#$E1':'#$06
+    + #$CA#$E5#$D1#$DB#$A2#$B5#$04#$BB#$BF#$C8#$DC#$0D#$A5#$C4#$E1#$D5' '#$C8
+    + #$DD#$D7#$E8,
+    #$C2#$DB#$B3#$DA#$08#$C6#$DA#$CC' '#$CA#$C4#$D1#$E5#$13#$D7#$E8#$B3#$E8
+    + #$CF#$DC#$C6' '#$CF#$DB#$BB#$E5#$D1#$E8#$CD#$DD#$D5#$C6':'#$06#$D7#$DB#$C4
+    + #$E8#$C5#$DB#$03#$D1#$DA#$D1#$08#$B6#$E1#$CF#$E5' '#$D1#$DA#$D1#$05#$CF
+    + #$DE#$D1#$E1#$BD#$0F#$CD#$DD#$C6#$DA#$A6#$BD#$E1#$BF' '#$B3#$DB#$A2#$B5
+    + #$BF#$CC#$18#$D7#$E8#$D4#$CD#$A2#$B8#$DA#$D1#$DB#$C2' '#$D7#$DA#$CF#$DA
+    + #$A2#$D5' (Sumy)'#$07#$D4#$DB#$BA#$E8#$BC#$DA#$C6#$07#$D4#$DB#$CB#$DA#$BA
+    + #$B3':'#$0C#$CD#$DA#$C4#$DC' '#$D4#$DB#$CB#$DA#$BA#$B3':'#$0D#$C4#$D5#$DA
+    + #$A2#$D5' '#$D4#$DB#$CB#$DA#$BA#$B3':'#$0C#$D8#$BA#$DA#$CF' '#$D4#$DB#$CB
+    + #$DA#$BA#$B3':'#$15#$C4#$DE#$CF#$D7#$E8#$C3' '#$BF#$E1#$D7#$E8#$B3#$BD#$E5
+    + #$C8' '#$D7#$CF#$E8#$D4#$CF#$09'SSH '#$D7#$CF#$E8#$D4#$CF#$09#$D4#$E1#$CA
+    + ' '#$D7#$CF#$E8#$D4#$CF#$09#$CF#$CC#$C2' '#$D7#$CF#$E8#$D4#$CF#$0C#$B5#$E8
+    + #$CF#$D8' '#$A4#$C6#$DD#$B3#$DA#$CF#$B3#$06#$C9#$DE#$BD#$CA#$E5#$D1#$12
+    + #$D7#$E5#$D1#$DB#$BD#$E1#$CF' - Klondike'#$07#$C8#$D4#$C6' '#$BD#$C6,
+    #$D1#$1B#$CC#$DA#$A8#$D7' - '#$CA#$E1#$D4#$BF#$DA' '#$B3#$E8#$D1#$DB#$B3
+    + #$C6#$E5' '#$D4#$DB#$D1#$A2#$CA':'#$90#$CC#$DA#$A8#$D7': '#$B3#$E8#$D1#$DB
+    + #$B3#$C3#$DC' '#$C8#$D7#$A2#$C4#$B5#$DC', '#$CA#$E1#$D4#$BF#$DA' '#$B3#$E8
+    + #$D1#$DB#$B3#$C3#$DC' '#$B4#$E5#$D1#$D4#$DD#$A2', '#$CA#$BD#$C6' 2 '#$C3
+    + #$DC' '#$CC#$E1#$C6#$DD'. '#$B3#$DC#$CA#$E5#$CF#$E8#$BF': '#$C2#$DC#$CF
+    + ', Enter, Shift+F10 ('#$CC#$E1#$C6#$DD'), Ctrl+Esc ('#$D4#$DB#$C6#$E8#$BF
+    + #$E5'), F5, Del, Backspace, Alt+F4.'#$05#$A5#$A2#$B3#$BF#$DA#$0C#$CF#$CC
+    + #$C2#$E5#$C6#$DA' '#$A5#$A2#$B3#$BF#$DA'('#$CF#$CC#$C2#$E5#$C6#$DA' '#$A5
+    + #$A2#$B3#$BF#$DA' '#$A8#$C8#$D1#$CA#$E8#$C5' '#$C6#$C3#$DC' (GAMERS.DLL '#$C6
+    + #$C3#$DC')'#$0E#$C2#$DA#$C8#$CC#$DA#$C6#$C6#$DA' '#$A5#$A2#$B3#$BF#$DA#$06
+    + #$D7#$E8#$D4#$DC,
+    #$BF#$C6#$0E#$D7#$E8#$D4#$DB#$BD#$E8#$BB#$CF#$E8#$D1#$E1#$C6#$E8#$BF#$09
+    + #$B3#$DA#$C0#$DC' '#$C6#$DA#$B4#$E5#$0A#$B8#$D1#$C1' '#$B8#$DB#$D8#$E8#$C6
+    + ':'#$06#$D7#$DB#$D7#$E8#$BD#$CC#$0F'OS2-Zero '#$D7#$DB#$D7#$E8#$BD#$CC#$0C
+    + 'OS/2 '#$D7#$DD#$CF#$B3#$E8#$D6#$DA#$0C#$A5#$D4#$CF#$E8#$C2' '#$B3#$E5#$D6
+    + #$E8#$BD#$B3#$0E#$C8#$E5#$A6#$C6#$E8#$BD#$CF#$C6#$DD#$A2' '#$B3#$C4':'#$0A
+    + #$A4#$C6#$DD#$D7#$CF#$C1' '#$CA#$C9#$CF#$09#$BD#$E1#$B3#$C6#$E5#$D1#$E5
+    + #$BA#$DC#$0A#$CB#$DA#$CF' '#$B8#$B3#$DA#$D7#$C1#$DC#$11#$BF#$E8#$CF#$DA
+    + #$A6#$D4#$DB#$A2#$B5' '#$C8#$CF#$DC#$B3#$E8#$D6#$DA#$0C#$B8#$E5#$B3#$BF
+    + #$DC'-'#$CC#$DC#$A2#$BF#$DD#$A2#$0F#$B8#$E5#$B3#$BF#$DC'-'#$CC#$DC#$A2#$BF
+    + #$DD#$A2' 3D'#$06#$D5#$DC#$CF#$E8#$D6#$B3#$07#$D5#$DC#$CF#$E8#$D6#$B3':'#$10
+    + #$D4#$D7#$E8#$C2#$DD#$C6#$DD#$A2' '#$D5#$DC#$CF#$E8#$D6#$B3':'#$0D#$D8#$C6
+    + #$E5#$A7#$C6#$DA' '#$CC#$DB#$C6#$DA#$CF#$DA#$07#$A4#$C6#$DD#$D4#$DA#$C4
+    + #$B3#$0D#$A8#$A2#$C4#$CF#$C6#$E5' '#$C8#$DB#$A2#$BA#$CF#$E5'%'#$B6#$C1#$DC
+    + ' ',
+    #$CA#$C5#$DC' '#$D4#$DB#$C6#$E8#$BF#$E5' '#$B4#$DD#$D1#$E8#$D1#$DC' '#$B9
+    + #$E1'. '#$AC#$B3' '#$CA#$A2#$C5' '#$B3#$CF#$E5'.'#39#$B6#$C1#$DA#$A2' '#$CA
+    + #$C5#$DA#$A2' '#$D7#$C2#$E8#$CF#$E5': '#$B3#$E5#$A7' '#$C8#$E8#$CF#$E5#$B5
+    + #$E8#$CF#$DA#$CC' '#$CA#$A2#$C5' '#$B3#$CF#$E5'.'#$07#$BD#$E8#$CF#$E5#$C9
+    + #$DC':!'#$C9#$E5#$D1#$E8#$BF#$CF' '#$C8#$E5#$C2#$DA#$C6#$DA#$CC#$DA#$A2
+    + ' '#$B9#$E5#$BF#$DC' '#$D5#$B3#$DA#$C2#$DD#$A2' '#$C6#$C3#$DC'.?'#$BF#$E8
+    + #$CF#$DA#$A6#$D4' '#$B4#$D7#$E1#$BF#$DC' '#$B3#$E1' '#$C6#$B3#$D1' '#$B3
+    + #$CF#$DC' '#$D5#$B3#$DA#$C2#$DC' '#$C6#$C3#$DC'; Ctrl+Shift '#$D5#$E5#$CF
+    + #$E8#$BD#$B3#$BD' '#$CA#$C6#$DA#$D4#$E1' '#$B9#$E1'.'#$0F'UniPascal '#$D4
+    + #$D8#$DC#$D4#$BD#$1B#$B3#$DA#$CF#$E8#$CD' '#$D4#$E8#$CD#$D4#$D7#$E8#$C3
+    + #$DA#$C8#$B3#$C3#$DC' '#$CA#$A2#$C5' '#$B3#$CF#$E5':'#$1C'VCCTL - '#$D7
+    + #$DB#$CC#$E1#$C6#$E8#$BD' '#$A4#$C6#$E1' '#$B3#$E5#$A2#$B3#$E8#$CF#$DB#$BD
+    + #$15#$B3,
+    #$CC#$E8#$C8#$E8#$CD#$DD#$BD#$CF' '#$C2#$DA#$D2#$DA#$CA#$A2#$C5' '#$B3#$CF
+    + #$E5#$04#$D1#$DC#$D1#$E5#$09#$B6#$E1#$CF#$E5' '#$D1#$DC#$D1#$E5#$08#$A5
+    + #$CB#$DA#$D7#$DC#$B3#$CF#$C1#$0B#$B8#$DB#$C2#$E8#$CF' '#$C4#$CF#$E8#$D5
+    + #$B3#$0C#$D4#$DB#$BF#$DB#$CD#$E5' '#$C4#$CF#$E8#$D5#$B3#$0D#$C8#$E5#$A6
+    + #$C6#$E8#$BD#$CF#$C6#$DC' '#$BB#$BF#$C8#$14#$D5#$CF#$DE#$A5#$C2#$C6#$DD
+    + #$A2' '#$D5#$DE#$C6#$E8#$CD' (0,5)'#$12#$D8#$DA#$D1#$C6#$DC' '#$D4#$DB#$C6
+    + #$E8#$BF#$E5' '#$CA#$C2#$DA#$D4#$E5#$14#$C6#$DA#$CC#$CC#$DA#$A2' '#$B3#$E8
+    + #$CF#$CC#$DA#$A2#$B3' '#$A8#$CC#$E1#$CF#$E5#$1A#$C8#$E8#$CF#$C2#$DB#$D7
+    + #$DA#$C4' '#$C6' '#$A5#$C8#$C2#$E5' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC
+    + '.'#$08#$B3#$A2#$A7' '#$C6#$D8#$DC#$A2#$14#$B8#$E1#$C2#$D4#$E5', '#$D4#$D7
+    + #$E8#$C2#$DD' '#$C6' '#$CA#$C6#$DA#$D4#$E5#$11#$D7#$C9#$E1#$C4', '#$B3#$DA
+    + #$D2#$DC' '#$B3#$DB#$C6#$DA#$CF#$DC#$0A#$C9#$B3#$E8#$C2' '#$CA#$BD#$C6' 1'#$11
+    + #$CA#$BD#$C6' 2 ('#$A4#$C6#$E1' '#$CA#$BD#$C6' 1)'#$14#$A4#$C4#$D1#$DA#$CA,
+    #$C4#$D1' '#$CA#$BD#$C6' ('#$BF#$DA#$CA#$E5#$BF#$DC')'#$0E#$CA#$BD#$C6' 2 '#$C3
+    + #$DC' '#$B3#$E8#$D1#$DB#$B3#$19#$CA#$BD#$C6' 3 ('#$D4#$B8#$E8#$B8#$E1#$C6
+    + #$DD#$A2') '#$C3#$DC' '#$B3#$E8#$D1#$DB#$B3'!'#$BF#$E1#$D7#$E8#$B3#$BD#$E5
+    + #$C8' '#$C8#$CF' '#$CA#$BD#$C6' 1 '#$C3#$DC' '#$CA#$E1#$D4#$BF#$DD#$A2' '#$B3
+    + #$E8#$D1#$DB#$B3#$06#$BA#$CC#$C1#$E1#$CF#$DC#$08#$D4#$DB#$B5#$C2#$E5'...'#$06
+    + #$C4#$CA#$DA#$D4#$E5'.'#$0F#$A4#$C6#$E1' '#$C2#$DA#$D2#$DA#$CA#$A2#$C5' '#$B9
+    + #$E1'.%'#$A4#$C6#$E1' '#$C8#$B9#$DC' '#$D5#$CF#$DE' '#$C3#$C2#$DA' '#$C8
+    + #$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC' '#$C2#$E1' '#$D4#$DA#$C8#$CF#$E1' '#$B9
+    + #$E1#$12#$A9#$CB#$DC' '#$A5#$D4#$DF#$C2#$E8#$C2#$DB' Hz '#$CC#$DA#$A2#$06
+    + #$BF#$DA#$CA#$E5#$BF#$DC#$0F#$CC#$E5#$BD#$DD#$A2' (32 x 32)'#$0A#$B3#$E8
+    + #$D1#$DB#$B3' '#$D7#$DD#$C5#$DC#$0F#$D7#$DB#$D7#$E8#$BD#$CC' '#$CA#$A2#$C5
+    + ' '#$B3#$CF#$D4#$DA#$0C#$C9#$E5#$D1#$E8#$BF#$CF' '#$B3#$DA#$C0#$D4#$DA#$15
+    + #$C9#$DA#$A6#$D1,
+    ' '#$B3#$E1' '#$D5#$E5#$CF#$E8#$BD#$B3#$BD' '#$B3#$DA#$C0#$D4#$DA#$1E#$C8
+    + #$D8#$E5#$D2#$DA#$A7' x '#$A9#$A2#$B8#$DA#$A7' x '#$CF#$A2#$B5#$E5#$C6#$DC
+    + ' '#$D7#$A2#$B4#$E8#$CD#$DA#$11#$B3#$DA#$D2#$E5', '#$D7#$C9#$E1#$C4' '#$B3
+    + #$DB#$C6#$DA#$CF#$DC#$11#$D7#$DA#$CC#$DA#$C6#$E8#$CD' (16 x 16)'#$0F#$C6
+    + #$D4#$DC' '#$D4#$DB#$C6#$E8#$BF#$E5' '#$B4#$E5#$D1#$E5#$0B#$A5#$D4#$DF#$C2
+    + #$E8#$C2#$DB' 0.1'#$19#$BF#$DB#$D7#$E8#$B3' '#$B8#$B3#$DA#$D7#$E5'/'#$D7
+    + #$DD#$C5#$DA#$CF#$E5'(~A)...'#$0A#$C9#$E5#$D1#$E8#$BF#$CF'(~F)'#$0E#$CC
+    + #$DE#$D2' '#$C9#$E5#$D1#$E8#$BF#$CF'(~P)'#$17'OS2-Zero '#$AC#$B3#$E8#$D7
+    + #$C8#$E8#$D1#$E5#$CF#$CF'(~E)'#$13#$A5#$A2#$B3#$BF#$DA' '#$C6#$DB#$B3#$DA
+    + #$D7' '#$B3#$CF#$E5'(~E)'#$0B#$CA#$A2#$C5' '#$B3#$CF#$E5'(~C)'#$0D#$A5#$C4
+    + #$E1#$D5' '#$C9#$DA#$A6#$D1'(~C)'#$18#$BF#$DB#$D7#$E8#$B3' '#$C9#$E5#$CF
+    + #$E8#$CC#$E1#$BD' '#$B3#$CF#$E5'(~',
+    'F)...'#$14#$B3#$DA#$CF#$E8#$CD' '#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$DA#$C8#$B3
+    + '(~T)'#$10#$CA#$DB#$BD#$CC#$E1#$C8' '#$B8#$DB#$C2#$E8#$CF'(~B)'#$15#$A5
+    + #$A2#$B3#$BF#$DA' '#$A5#$CD#$DA#$C2' '#$B3#$CF#$E5'(~I)...'#$11#$D7#$DB
+    + #$D7#$E8#$BD#$CC' '#$CC#$DA#$D8#$DB#$C2#$DC'(~I)'#$11#$C8#$D7#$A2#$C4#$B5
+    + #$DC' '#$A8#$D1#$BD#$DA#$D4#$E5'(~I)'#$17#$A4#$D8#$DC#$A2' '#$A5#$C4#$E1
+    + #$D5' '#$C8#$E8#$CF#$E5#$CC#$E8#$C8#$E8#$BD'(~H)'#$0F#$D4#$DB#$C6#$E8#$BF
+    + #$E5' '#$CD#$DA#$C4#$DC'(~L)'#$13#$D7#$A2#$C8#$DA#$C4#$C6' ('#$C6#$E5#$BD
+    + #$C8#$E1#$BF')(~E)'#$0F#$D4#$E1#$CA' '#$CA#$E8#$CF#$DA#$A8#$BB#$CF'(~W)'#$0D
+    + #$B3#$E8#$CF#$CC' '#$D4#$DB#$C6#$DA'(~U)'#$08#$C6#$D4#$DD#$A2'(~N)'#$08
+    + #$B4#$E5#$D1#$E5'(~O)'#$16#$D7#$DB#$D7#$E8#$BD#$CC' '#$D7#$E1#$BD#$DB#$A2
+    + #$B5#$E8#$D7'(~S)...'#$0C#$B5#$DD#$C1#$C5#$CF#$E8#$CC#$E5'(~P)'#$09#$B5
+    + #$E5#$BE#$D4#$E5'(~A',
+    ')'#$14#$D4#$DB#$B5#$C2#$D4#$DA#$CF' '#$A5#$A2#$B3#$BF#$DA'(~D)...'#$11
+    + #$B3#$E8#$CF#$CC#$CC#$DA#$A2' '#$B5#$E5#$BE#$D4#$E5'(~O)'#$08#$D7#$E1#$BD
+    + #$DB#$A2#$B5#$E8#$D7#$0B#$C8#$DA#$C6#$DD#$A2' 1 / 1'#$1A#$BF#$E1#$D7#$E8
+    + #$B3#$BD#$E5#$C8' '#$C2#$CF#$C2' '#$CB#$DA#$D6#$DA' '#$CA#$C4#$D1#$E1' '#$B9
+    + #$E1'.'#$08#$B3#$DA#$C8#$E5'(~T)'#$0B#$C6#$B3#$D1' '#$B3#$CF#$E5'(~C)'#$0B
+    + #$B8#$E5#$A2#$BD#$DA#$BF#$E5'(~P)'#$11#$CA#$C5#$DD#$A2' '#$C8#$D7#$A2#$C4
+    + ' '#$B3#$CF#$E5'(~A)'#$0D#$C2#$DA#$BA#$DD#$A2' '#$B3#$CF#$E5'(~R)'#$10#$B3
+    + #$DA#$C0#$DC' '#$C6#$DA#$B4#$E5'(~D)...'#$0F#$C6#$DA#$CC' '#$CA#$C4#$D1
+    + #$E5'(~N)...'#$12'.('#$9A#$85#$83#$85#$97#$94#$85' CMD.EXE)'#$1B'(Del+'#$89
+    + #$90#$8E#$89' VirtualBox: Ctrl)'#$07#$9A#$85#$92#$99' 12'#$07#$9A#$85#$92
+    + #$99' 24'#$07#$9A#$85#$89#$90,
+    #$99' 3'#$07#$9A#$85#$89#$90#$99' 5'#$06#$9A#$85#$80#$96#$97#$84#$09#$84
+    + #$87#$89#$99' '#$8F#$8B#$85#$91#$04#$84#$98#$86#$92#$0C#$84#$90#$89#$83
+    + #$8E' - '#$84#$98#$86#$92#$0B#$98#$81#$8B#$92' - '#$84#$98#$86#$92#$12#$84
+    + #$83#$85#$81#$92#$84' '#$8F#$87#$8C#$85#$99#$8C' '#$84#$98#$86#$92#$08'(~H)'#$84
+    + #$98#$86#$92#$06#$84#$89#$90#$81#$8C#$80#$06#$84#$89#$90#$8E#$98#$82#$0D
+    + #$87#$98#$89#$84' '#$8C#$92' '#$84#$9A#$89#$87#$90#$0E#$9A#$89#$90#$89#$88
+    + #$8C#$84' '#$84#$97#$89#$98#$8E#$80#$06#$84#$8E#$98#$82#$90#$80#$1E#$8D
+    + #$83#$84' '#$98#$85#$86#$87#$8E' '#$8C#$99' '#$9A#$89#$83#$8E#$8E'-'#$9A
+    + #$8C#$9A' '#$84#$89#$8E#$85#$88#$90#$80#$0C#$9A#$85#$89#$91#$97#$91'-'#$85
+    + #$8C#$82#$90#$80#$1B'(YYYY/MM/DD) '#$8D#$85#$89' ,'#$99#$83#$85#$87' ,'#$84
+    + #$90#$99#$05#$8C#$85#$88#$89#$81#$0D':'#$84#$8E#$89#$83#$97#$8E' '#$84#$82
+    + #$85#$96#$9A#$03#$8C#$87#$84#$16#$89#$83#$8B' Ctrl+Alt+Del '#$85#$99#$89
+    + #$97,
+    #$84#$11':(PM) '#$8D#$89#$89#$98#$84#$96#$84' '#$98#$87#$80#$0A#$84#$98
+    + #$85#$88#$97#$88#$89#$8B#$98#$80#$0B#$91#$85#$87#$83' '#$8F#$85#$89#$8B
+    + #$98#$80#$03#$93#$91#$8B#$05#$89#$85#$81#$89#$8B#$08'...'#$89#$85#$81#$89
+    + #$8B#$0A#$84#$89#$88#$90#$8E#$85#$98#$88#$91#$80#$0A#$84#$89#$8E#$85#$90
+    + #$85#$98#$88#$91#$80#$0C#$89#$8C#$88#$89#$82#$89#$83' '#$8C#$89#$8C#$96
+    + #$08#$84#$89#$8C#$98#$88#$91#$85#$80#$12':(AM) '#$8D#$89#$89#$98#$84#$96
+    + #$84' '#$89#$90#$94#$8C#$0A'1942 '#$84#$94#$85#$92#$9A#$0C'...(~D)'#$89
+    + #$85#$81#$89#$8B#$08':A-'#$8E' DOS'#$11#$80#$8C#$8E' '#$8A#$91#$8E#$81' Atari ST'#$0D
+    + 'Atari ST '#$8F#$85#$8C#$87#$09'Bash '#$8F#$85#$8C#$87#$0D#$80#$8C#$8E' '#$8A
+    + #$91#$8E#$81' Bash'#$0D'WIN-OS/2 '#$8F#$85#$8C#$87#$11#$80#$8C#$8E' '#$8A
+    + #$91#$8E#$81' WIN-OS/2'#$16'Zero Pow',
+    'erSheller '#$8F#$85#$8C#$87#$1A#$80#$8C#$8E' '#$8A#$91#$8E#$81' Zero PowerSheller'#$05
+    + #$84#$8E#$87#$8C#$8E#$09#$8D#$89#$97#$90#$88' '#$81#$98#$97#$0A#$9A#$85
+    + #$90#$89#$94#$91' '#$81#$98#$97#$05#$84#$89#$82#$8C#$81#$07#$83#$98#$80
+    + #$89#$8C#$89#$81#$03#$8F#$81#$8C#$04#$8C#$85#$87#$8B#$08#$84#$84#$8B' '#$8C
+    + #$85#$87#$8B#$0B#$9A#$85#$8E#$89#$99#$98' '#$91#$97#$90#$94#$08#$89#$85
+    + #$8C#$9A' '#$99#$89#$80#$14#$84#$87#$89#$9A#$94' ,'#$84#$98#$89#$87#$81
+    + ' :1 '#$8F#$96#$87#$8C#$16#$84#$98#$89#$98#$82' ,'#$8D#$89#$88#$89#$98#$94
+    + #$9A' :2 '#$8F#$96#$87#$8C#$05#$8C#$89#$86#$98#$81#$03#$83#$98#$80#$05#$84
+    + #$91#$98#$82#$8E#$03#$8D#$85#$87#$0C#$84#$83#$85#$81#$92#$84' '#$8F#$87
+    + #$8C#$85#$99#$06#$8F#$85#$81#$99#$87#$8E#$07#$84#$90#$99' '#$87#$85#$8C
+    + #$05#$84#$8E#$8C#$96#$8E#$04#$84#$83#$90#$97#$06#$9A#$85#$8C#$85#$8B#$89
+    + #$0B#$8A#$91#$8E#$84' '#$9A#$85#$8C#$85#$8B#$89#$0A#$8D#$89#$90#$81#$8C
+    + ' '#$98#$81#$85#$99,
+    #$09#$8D#$89#$96#$87' '#$9A#$83#$89#$87#$0E#$99#$85#$8E#$89#$99#$81' '#$84
+    + #$86' '#$81#$99#$87#$8E#$05#$89#$85#$90#$89#$99#$08'FTP '#$87#$85#$97#$8C
+    + #$0B'GitHub '#$87#$85#$97#$8C#$0B'Gopher '#$87#$85#$97#$8C#$08'IRC '#$87
+    + #$85#$97#$8C#$08'SSH '#$87#$85#$97#$8C#$08'SVN '#$87#$85#$97#$8C#$0C'Torrent '#$87
+    + #$85#$97#$8C#$0B'Usenet '#$87#$85#$97#$8C#$05#$84#$97#$81#$83#$84#$13'(~H)'#$8A
+    + #$98#$83' '#$98#$85#$96#$89#$97' '#$9A#$97#$81#$83#$84#$04#$88#$89#$81#$99
+    + #$0E#$8D#$89#$8C#$89#$88' '#$83#$82#$90' '#$84#$90#$82#$84#$0A#$8D#$89#$8C
+    + #$81#$89#$96#$83' '#$83#$8E#$05#$84#$98#$85#$96#$9A#$0D':'#$8D#$89#$90#$96
+    + #$87#$8C' '#$9A#$98#$83#$82#$84#$0C#$9A#$8B#$98#$92#$8E#$84' '#$9A#$98#$85
+    + #$96#$9A#$07#$8D#$89#$98#$85#$99#$89#$80#$18#$97#$87#$85#$98#$8E' '#$84
+    + #$83#$85#$81#$92' '#$8F#$87#$8C#$85#$99#$8C' '#$98#$85#$81#$89#$87#$11#$85
+    + #$80#$83#$89#$85' '#$9A#$85#$89#$90#$81#$9A' '#$98,
+    #$89#$8E#$8E#$0D#$8F#$85#$88#$89#$8C#$97#$9A' '#$9A#$97#$9A#$92#$84#$19
+    + ':'#$84#$83#$85#$81#$92#$84' '#$8F#$87#$8C#$85#$99' '#$8C#$99' '#$92#$97
+    + #$98#$84' '#$92#$81#$96#$06':'#$8D#$89#$92#$81#$96#$11#$84#$83#$85#$81#$92
+    + #$84' '#$8F#$87#$8C#$85#$99' '#$89#$92#$81#$96#$0B#$8D#$89#$83#$89#$98#$85
+    + ' '#$83#$89#$89#$96#$03#$98#$96#$97#$14'...(~Y)'#$8F#$85#$88#$89#$8C#$97
+    + #$9A' '#$9A#$97#$9A#$92#$84#$11'(~A)'#$83#$87#$80' '#$83#$85#$92' '#$9A
+    + #$98#$89#$96#$89#$13'(~S)'#$8A#$98#$83' '#$98#$85#$96#$89#$97' '#$9A#$98
+    + #$89#$96#$89#$0C#$8D#$89#$97#$9A#$8E#$8E#$84' '#$8C#$8B#$85#$80#$04#$8F
+    + #$80#$89#$96#$08#$84#$84#$8B' '#$8F#$80#$89#$96#$0C#$80#$8C#$8E' '#$8A#$91
+    + #$8E#$81' DOS'#$04#$84#$97#$8E#$83#$05#$97#$98#$8E#$90#$83#$05#$8A#$89#$98
+    + #$80#$9A#$0F':'#$9A#$85#$89#$90#$85#$98#$99#$92' '#$9A#$85#$98#$94#$91#$10
+    + ':'#$89#$90#$94#$8C' '#$98#$85#$99#$89#$80' '#$9A#$99#$97#$81#$0A#$89#$8E
+    + #$89#$8B' '#$88#$85#$88#$98#$99#$0D'(HTML(~H ',
+    #$8A#$8E#$91#$8E#$0D'(~T)'#$88#$91#$97#$88' '#$8A#$8E#$91#$8E#$06#$85#$90
+    + #$89#$8E#$85#$83#$06#$84#$89#$89#$97#$89#$9A#$0B#$84#$8C#$85#$94#$8B' '#$84
+    + #$96#$89#$87#$8C#$8B'.'#$98#$81#$8B#$92' '#$9A#$92#$85#$90#$9A' '#$84#$9A
+    + #$85#$80#$81' '#$98#$81#$85#$92' '#$92#$89#$81#$96#$8E#$84#$99' '#$8A#$98
+    + #$83#$84' :'#$9A#$85#$98#$89#$84#$8E' .('#$84#$84#$85#$86#$8E' '#$84#$8C
+    + #$85#$94#$8B#$84' '#$84#$96#$89#$87#$8C#$84#$99#$8B' '#$84#$90#$9A#$99#$8E
+    + ' '#$92#$81#$96#$84') '#$8F#$85#$89#$91#$89#$90#$84' '#$98#$85#$86#$80#$81
+    + ' '#$8D#$89#$89#$8E#$92#$94' '#$85#$96#$87#$8C' '#$86#$80#$85' ,'#$8F#$85
+    + #$85#$87#$8E#$84' '#$9A#$80' '#$85#$86#$89#$86#$84' :'#$84#$8C#$85#$94#$8B
+    + ' '#$84#$96#$89#$87#$8C#$04#$88#$8E#$87#$99#$03#$8A#$91#$8E#$0E#$89#$8C
+    + #$8E#$89#$96#$83#$91#$97#$84' '#$8A#$98#$85#$92#$03#$88#$8C#$97#$04#$83
+    + #$98#$94#$91#$0C'OpenGL '#$9A#$97#$89#$83#$81#$07#$8F#$80#$8B' '#$85#$91
+    + #$90#$0B#$9A#$89#$98#$81#$84' '#$9A#$85#$96#$98#$80#$04#$98#$94#$87,
+    #$8E#$0D'OS2-Zero '#$98#$89#$89#$91#$04#$8F#$85#$8C#$87#$08'DOS '#$8F#$85
+    + #$8C#$87#$09'OS/2 '#$8F#$85#$8C#$87#$0A'...'#$9A#$85#$97#$9A#$90#$9A#$84
+    + #$0B#$9A#$85#$83#$85#$97#$94' '#$95#$81#$85#$97#$0B#$8D#$89#$90#$85#$9A
+    + #$90' '#$95#$81#$85#$97#$06#$83#$90#$8C#$90#$89#$94#$0A':'#$84#$92#$99' '#$9A
+    + #$89#$90#$81#$9A#$05#$88#$85#$8E#$98#$94#$04#$9A#$94#$98#$96#$0A':'#$8F
+    + #$85#$90#$92#$98' '#$81#$96#$97#$04#$89#$8C#$8C#$8B#$0C#$8D#$89#$90#$97
+    + #$9A#$84#$84' '#$8C#$84#$90#$8E#$0C#$9A#$85#$8E#$89#$99#$8E#$84' '#$8C#$84
+    + #$90#$8E#$0D':'#$98#$85#$98#$87#$99#$85' '#$84#$98#$89#$98#$82'0.'#$85#$9A
+    + #$85#$80' '#$97#$85#$87#$8E#$8C' '#$89#$83#$8B' (2 '#$98#$81#$8B#$92' '#$8F
+    + #$96#$87#$8C') '#$84#$91#$98#$82#$8E#$84' '#$8C#$80' '#$8D#$96#$92' '#$85
+    + #$98#$98#$82#$09#$8F#$81#$8C' '#$8D#$83' '#$80#$9A#$05#$92#$83#$98#$94#$96
+    + #$0E'OS2Zero-'#$8C' Grep'#$09#$98#$89#$84#$81' '#$98#$85#$94#$80#$08#$84
+    + #$84#$8B' ',
+    #$98#$85#$94#$80#$0D#$8D#$89#$8C#$88#$97#$98#$94' '#$8C#$8C#$85#$87#$8E
+    + #$0C#$85#$97#$85#$83#$85#$91' '#$8C#$8C#$85#$87#$8E#$0C#$8D#$89#$8B#$85
+    + #$81#$8E' '#$8C#$8C#$85#$87#$8E#$0C#$8D#$89#$96#$81#$99#$9A' '#$8C#$8C#$85
+    + #$87#$8E#$03#$84#$92#$99#$08#$84#$89#$98#$85#$88#$91#$89#$84#$13#$84#$90
+    + #$88#$97' '#$84#$85#$85#$87' '#$8C#$99' '#$84#$98#$85#$94#$89#$91#$1C#$9A
+    + #$89#$88#$97#$98#$80#$84' '#$9A#$89#$8E#$85#$80#$8C#$84' '#$84#$82#$89#$8C
+    + #$84' - '#$89#$97#$85#$84#$04#$8F#$85#$92#$99#$16'.'#$8F#$80#$8B' '#$8D
+    + #$96#$92' '#$98#$98#$87#$99#$8C' '#$8F#$9A#$89#$90' '#$80#$8C#$0E#$9A#$8B
+    + #$98#$92#$8E#$84' '#$8C#$92' '#$92#$83#$89#$8E#$0B#$8C#$8C#$87#$84#$8E' '#$84
+    + #$99#$89#$8C#$94#$12'OS/2 '#$8C#$99' '#$84#$83#$85#$97#$94' '#$9A#$98#$85
+    + #$99#$06#$84#$89#$8C#$88#$89#$80#$03#$8F#$94#$89#$04#$81#$85#$84#$96#$06
+    + #$8D#$89#$97#$87#$99#$8E#$1B'(DD/MM/YYYY) '#$84#$90#$99' ,'#$99#$83#$85
+    + #$87' ,'#$8D#$85#$89#$16'Smilings ',
+    #$8C#$99' '#$84#$91#$94#$89#$8C#$97#$85#$94#$80#$84#$17'CONFIG.SYS-'#$81
+    + ' '#$9A#$98#$8E#$99#$90' '#$84#$94#$99#$84#$03#$84#$94#$99#$1D':(=SET LANGUAGE) '#$9A
+    + #$85#$89#$90#$8B#$85#$9A#$84' '#$9A#$94#$99'#.'#$80#$96#$8E#$90' '#$80#$8C
+    + ' (TASKMGR.EXE) '#$9A#$85#$8E#$89#$99#$8E#$84' '#$8C#$84#$90#$8E#$06#$81
+    + #$98#$81#$98#$99#$84#$06'A '#$8F#$90#$85#$8B#$07'MP3 '#$8F#$82#$90#$06#$8D
+    + #$89#$90#$90#$85#$8B#$04#$89#$88#$89#$80#$08'Smilings'#$14#$8D#$89#$83#$80
+    + #$8E#$84' '#$99#$89#$80' '#$8C#$99' '#$9A#$85#$92#$85#$81#$84#$0A#$93#$98
+    + #$85#$87' '#$89#$97#$87#$99#$8E#$0C#$9A#$85#$90#$85#$8C#$87' '#$9A#$8E#$89
+    + #$99#$98#$0D':'#$9A#$85#$90#$85#$8C#$87' '#$9A#$8E#$89#$99#$98#$18':'#$84
+    + #$83#$85#$81#$92#$84' '#$8F#$87#$8C#$85#$99' '#$9A#$8C#$92#$94#$84#$81' '#$8C
+    + #$8E#$91#$04#$89#$80#$90#$94#$04#$8A#$85#$98#$80#$0A#$8C#$81#$85#$99#$84
+    + ' '#$8A#$98#$85,
+    #$80#$0A#$84#$84#$8B' '#$84#$88#$90#39#$82#$8E#$15'1 '#$8F#$96#$87#$8C#$81
+    + ' '#$84#$96#$89#$87#$8C' + Shift'#$08#$97#$89#$88#$91#$89#$85#39#$82#$07
+    + #$84#$97#$89#$88#$8E#$9A#$8E#$0A#$8D#$89#$8C#$89#$8E#$84' '#$8F#$8E#$80
+    + #$08#$83#$85#$97#$84' '#$8F#$8E#$80#$0C':'#$98#$99#$97#$84' '#$89#$88#$89
+    + #$98#$94#$9A#$0F'Telegram '#$9A#$85#$92#$83#$85#$84#$05#$9A#$85#$83#$89
+    + #$8E#$06#$9A#$85#$89#$98#$88#$8E#$03#$8C#$83#$90#$09#$98#$89#$85#$85#$80
+    + ' '#$82#$86#$8E#$06#$9A#$85#$89#$90#$81#$9A#$1B'(MM/DD/YYYY) '#$84#$90#$99
+    + ' ,'#$8D#$85#$89' ,'#$99#$83#$85#$87#$0C#$89#$8C#$99' '#$9A#$85#$89#$87
+    + #$84' '#$8F#$82#$09#$84#$89#$83#$8E#$89#$88#$8C#$85#$8E#$0D#$88#$90#$98
+    + #$88#$90#$89#$80' '#$8F#$94#$83#$94#$83#$04#$98#$85#$87#$99#$06#$8D#$89
+    + #$98#$94#$91#$8E#$08#$84#$89#$82#$85#$85#$98#$85#$90#$03#$99#$83#$87#$18
+    + 'OS2-Zero '#$8C#$99' '#$9A#$85#$80#$89#$82#$99#$84' '#$84#$94#$90#$8E#$0C
+    + #$9A#$85#$8E#$85,
+    #$8C#$87' '#$89#$98#$9A#$85#$94#$03#$81#$84#$86#$0A#$8C#$85#$92#$90' '#$81
+    + #$99#$87#$8E#$84#$0B':'#$8A#$89#$98#$80#$9A#$84' '#$98#$83#$91#$09#$84#$98
+    + #$89#$82#$84' '#$89#$8C#$8B#$11#$9A#$89#$9A#$85#$8B#$80#$8C#$8E' '#$84#$90
+    + #$89#$81' '#$89#$8C#$8B#$07#$9A#$99#$98' '#$89#$8C#$8B#$11#$99#$8E#$9A#$99
+    + #$8E' :'#$98#$85#$9A#$81' '#$98#$81#$85#$87#$8E#$15':'#$87#$85#$9A#$94' '#$98
+    + #$81#$8B#$99' '#$8D#$96#$92' '#$9A#$87#$89#$9A#$94#$81#$0F'(~E)'#$98#$89
+    + #$89#$91#$81' '#$84#$87#$89#$9A#$94#$04#$98#$85#$89#$96#$0A#$8C#$83#$87
+    + #$8E' '#$9A#$98#$89#$98#$81#$0F'(~A)'#$89#$9A#$89#$81#$94#$8C#$80' '#$98
+    + #$83#$91#$0F'(~C)'#$84#$89#$98#$85#$82#$88#$97' '#$89#$94#$8C#$0B#$97#$91
+    + #$89#$83#$84' '#$9A#$97#$85#$8C#$87#$09'.'#$98#$81#$8B#$92' '#$8F#$89#$80
+    + #$06#$98#$88#$89#$8C#$85#$91#$05#$84#$90#$89#$83#$8E#$B9'.'#$84#$90#$89
+    + #$83#$8E#$84' '#$89#$8B#$98#$92' :'#$8C#$83#$87#$8E' '#$9A#$98#$89#$98#$81
+    + ' ;'#$84#$87#$89#$9A#$94#$84' '#$89#$8B#$98#$92' :'#$8C#$85#$88#$89,
+    #$81' .(Presentation Manager (OS2.INI, PM_National '#$9A#$85#$89#$90#$8B
+    + #$85#$9A' '#$9A#$85#$89#$90#$81#$9A' :'#$8D#$89#$98#$94#$91#$8E' ,'#$8A
+    + #$89#$98#$80#$9A' ,'#$84#$92#$99' .(CONFIG.SYS-'#$81' =COUNTRY '#$9A#$98
+    + #$85#$99') '#$84#$90#$89#$83#$8E#$84' '#$8C#$99' '#$9A#$85#$89#$90#$81#$9A
+    + #$85' '#$8D#$89#$83#$85#$97' :'#$84#$90#$89#$83#$8E#$05#$83#$90#$8C#$85
+    + #$84#$18'('#$92#$89#$81#$96#$8E#$84' '#$8C#$81#$85#$99') '#$88#$89#$81#$99
+    + ' '#$92#$89#$81#$96#$8E#$07#$8D#$89#$92#$89#$81#$96#$8E#$07#$8C#$82#$85
+    + #$88#$98#$85#$94#$0B':'#$8C#$8E#$91#$84' '#$8D#$85#$97#$89#$8E#$0C#$9A#$85
+    + #$89#$81#$89#$88#$97#$85#$83#$85#$98#$94#$08#$8D#$89#$90#$89#$89#$94#$80
+    + #$8E#$0A#$84#$98#$85#$99#$81' '#$92#$81#$98#$80#$14':'#$8D#$99' '#$85#$9A
+    + #$85#$80#$81' '#$8D#$96#$92' '#$8D#$89#$89#$97#$99,
+    #$8B#$07#$82#$90#$89#$8C#$85#$80#$81#$04#$98#$89#$84#$8E#$0D#$9A#$85#$83
+    + #$85#$97#$94#$84' '#$8A#$89#$98#$83#$8E#$08#$8D#$99' '#$89#$85#$90#$89#$99
+    + #$0E':'#$8A#$91#$8E' '#$9A#$89#$89#$96#$85#$8C#$85#$86#$98#$04#$82#$99#$89
+    + #$84#$04#$8D#$85#$83#$80#$08#$84#$84#$8B' '#$8D#$85#$83#$80#$05#$84#$88
+    + #$8C#$85#$98#$0E#$9A#$83#$87#$85#$80#$8E#$84' '#$84#$8B#$8C#$8E#$8E#$84
+    + #$14'(Sumy) '#$89#$88#$8E#$85#$88#$85#$80' '#$8D#$85#$8B#$89#$91#$03#$92
+    + #$83#$8E#$06':'#$83#$89#$98#$94#$8E#$0C':'#$84#$8E#$89#$99#$98' '#$83#$89
+    + #$98#$94#$8E#$0D':'#$89#$90#$85#$98#$99#$92' '#$83#$89#$98#$94#$8E#$0C':'#$8D
+    + #$89#$94#$8C#$80' '#$83#$89#$98#$94#$8E#$15#$97#$87#$85#$98#$8E' '#$84#$83
+    + #$85#$81#$92' '#$8F#$87#$8C#$85#$99' '#$9A#$98#$99#$07'SSH '#$9A#$98#$99
+    + #$0B#$88#$90#$98#$88#$90#$89#$80' '#$9A#$98#$99#$0A#$8D#$89#$97#$87#$99
+    + #$8E' '#$9A#$98#$99#$0E#$9A#$8B#$8C' '#$89#$81#$8B#$85#$8B' '#$84#$8E#$83
+    + #$8E#$06#$8C#$82#$98#$85#$83#$8B#$11'Klondike - '#$98#$88#$89,
+    #$8C#$85#$91#$09#$87#$85#$98' '#$9A#$98#$84#$90#$8E#$1A':'#$84#$8C#$85#$94
+    + #$8B' '#$84#$96#$89#$87#$8C' '#$9A#$89#$89#$84#$99#$84' - '#$98#$81#$8B
+    + #$92#$8E'.F5, Del, Backspace, Alt+F4 ,('#$9A#$85#$90#$85#$8C#$87') Ctrl+Esc ,('#$88
+    + #$89#$98#$94#$9A') Enter, Shift+F10 ,'#$8D#$89#$96#$87' :'#$9A#$83#$8C#$97
+    + #$8E' .'#$88#$89#$98#$94#$9A' '#$87#$9A#$85#$94' 2 '#$8F#$96#$87#$8C' ,'#$9A
+    + #$87#$9A#$85#$94' '#$84#$8C#$85#$94#$8B' '#$84#$96#$89#$87#$8C' ,'#$9A#$98
+    + #$87#$85#$81' '#$84#$96#$89#$87#$8C' :'#$98#$81#$8B#$92#$09#$84#$97#$89
+    + #$88#$91#$89#$88#$88#$91#$10#$8D#$89#$97#$87#$99#$8E' '#$9A#$97#$89#$88
+    + #$91#$89#$88#$88#$91'-(GAMERS.DLL '#$98#$91#$87') '#$84#$90#$89#$8E#$86
+    + ' '#$84#$90#$89#$80' '#$8D#$89#$97#$87#$99#$8E#$84' '#$9A#$97#$89#$88#$91
+    + #$89#$88,
+    #$88#$91#$12#$84#$98#$85#$88#$98#$94#$8E#$88' '#$9A#$97#$89#$88#$91#$89
+    + #$88#$88#$91#$06#$84#$89#$83#$85#$85#$99#$06#$95#$89#$89#$85#$85#$99#$05
+    + #$84#$97#$89#$87#$8E#$0A':'#$92#$81#$88#$8E#$84' '#$8C#$8E#$91#$05#$9A#$8B
+    + #$98#$92#$8E#$0E'OS2-Zero '#$9A#$8B#$98#$92#$8E#$0A'OS/2 '#$9A#$87#$88#$81
+    + #$80#$0E#$9A#$89#$98#$85#$86#$87#$8E#$84' '#$84#$8C#$81#$88#$84#$0C':'#$92
+    + #$89#$81#$96#$8E#$84' '#$8C#$83#$85#$82#$09#$81#$97#$92#$8E' '#$98#$82#$80
+    + #$8E#$09#$84#$89#$82#$85#$8C#$85#$90#$8B#$88#$0A#$91#$8E#$85#$92' '#$9A
+    + #$97#$89#$83#$81#$0A#$84#$82#$89#$84#$90' '#$8F#$87#$81#$8E#$0A#$8C#$85
+    + #$82#$89#$92' '#$91#$97#$89#$80#$13#$89#$83#$8E#$8E'-'#$9A#$8C#$9A' '#$8C
+    + #$85#$82#$89#$92' '#$91#$97#$89#$80#$05#$9A#$98#$9A#$85#$8B#$06':'#$9A#$98
+    + #$9A#$85#$8B#$0B':'#$8D#$96#$92#$84' '#$9A#$98#$9A#$85#$8B#$0B#$89#$85#$90
+    + #$80#$84' '#$89#$8C#$83#$82#$8E#$05#$8D#$82#$98#$9A#$8E#$0D#$8D#$89#$98
+    + #$81#$8B#$92' '#$9A#$83#$85#$8B#$8C#$8E'!.'#$83#$87#$80' '#$85#$98#$82#$91
+    + ' .',
+    #$8D#$89#$87#$85#$9A#$94' '#$9A#$85#$90#$85#$8C#$87' '#$89#$83#$8E' '#$98
+    + #$9A#$85#$89#$1D'.'#$9A#$89#$90#$8B#$85#$9A' '#$85#$98#$82#$91' :'#$9A#$85
+    + #$8C#$92#$94#$84' '#$89#$83#$8E' '#$98#$9A#$85#$89#$09#$8C#$99' '#$8D#$89
+    + #$92#$89#$81#$82#$1F'.'#$84#$8E#$96#$92' '#$8A#$85#$9A#$8C' '#$84#$89#$89
+    + #$97#$89#$9A' '#$98#$98#$87#$99#$8C' '#$8F#$9A#$89#$90' '#$80#$8C'9.'#$8A
+    + #$98#$83' '#$98#$85#$96#$89#$97' '#$98#$96#$85#$89' Ctrl+Shift ;'#$8F#$90
+    + #$85#$8B' '#$97#$89#$9A#$92#$84#$8C' '#$85#$80' '#$98#$89#$81#$92#$84#$8C
+    + ' '#$8F#$9A#$89#$90' '#$80#$8C#$0F'UniPascal '#$8C#$85#$84#$89#$90#$12#$9A
+    + #$85#$8E#$89#$99#$8E#$84' '#$8C#$84#$90#$8E#$81' '#$85#$98#$82#$91#$11#$8F
+    + #$85#$88#$81#$85' '#$88#$8C#$8E' - VCCTL'#$0B#$81#$99#$87#$8E#$84' '#$9A
+    + #$8C#$89#$92#$90#$04#$97#$85#$98#$89#$08#$84#$84#$8B' '#$97#$85#$98#$89
+    + #$0C#$84#$89#$96#$86#$89#$8C#$80#$85#$88#$98#$89#$85#$0B#$9A#$85#$90#$85
+    + #$8E#$9A' '#$82#$89,
+    #$96#$8E#$0A#$85#$80#$83#$89#$85' '#$82#$89#$96#$8E#$0D#$92#$89#$81#$96
+    + #$8E#$84' '#$9A#$85#$98#$89#$84#$8E#$0F'(0,5) '#$8C#$89#$81#$85#$8E' '#$91
+    + #$94#$80#$10#$8D#$89#$89#$97#$84' '#$8F#$85#$8C#$87#$84' '#$9A#$82#$96#$84
+    + #$0E#$8D#$99#$8C' '#$98#$94#$91#$8E' '#$9A#$94#$91#$85#$84#$11'.'#$81#$89
+    + #$82#$8E' '#$85#$90#$89#$80#$99' '#$8D#$85#$99#$89#$89#$04#$8D#$85#$8C#$8B
+    + #$15#$8D#$96#$92#$84' '#$9A#$98#$89#$96#$89' '#$80#$8C#$8C#$85' '#$84#$98
+    + #$84#$86#$80#$10#$84#$98#$85#$87#$99' '#$9A#$98#$82#$91#$8E' ,'#$8F#$81
+    + #$8C#$0B#$83#$81#$8C#$81' 1 '#$8F#$96#$87#$8C#$10'(1 '#$8F#$96#$87#$8C#$85
+    + ') 2 '#$8F#$96#$87#$8C#$16'('#$89#$8C#$80#$8E#$99') '#$8D#$89#$94#$8C#$87
+    + #$85#$8E' '#$8D#$89#$90#$96#$87#$8C#$0D'2 '#$8F#$96#$87#$8C#$81' '#$84#$96
+    + #$89#$87#$8C#$15'('#$89#$92#$96#$8E#$80') 3 '#$8F#$96#$87#$8C#$81' '#$84
+    + #$96#$89#$87#$8C'#'#$84#$83#$85#$81#$92#$84' '#$8F#$87#$8C#$85#$99' '#$8C
+    + #$92' 1 '#$8F#$96#$87#$8C#$81' '#$84#$8C#$85#$94,
+    #$8B' '#$84#$96#$89#$87#$8C#$04#$89#$90#$8E#$89#$08'...'#$8D#$89#$88#$98
+    + #$94#$0F'.'#$84#$8C#$89#$92#$90#$84' '#$9A#$80' '#$8C#$88#$81#$8C#$0A'.'#$8C
+    + #$85#$92#$90' '#$80#$85#$84#$85#$1E#$8A#$8B' '#$98#$87#$80' '#$9A#$85#$8C
+    + #$92#$94#$85#$8E#$99' '#$9A#$85#$89#$90#$8B#$85#$9A' '#$9A#$99#$8E#$99#$8E
+    + #$85#$0D'Hz-'#$81' '#$89#$8B#$90#$80' '#$98#$83#$9A#$05#$89#$8C#$80#$8E
+    + #$99#$0E'(32 x 32) '#$8C#$85#$83#$82#$09#$84#$96#$89#$87#$8C#$8C' '#$83
+    + #$92#$0C#$9A#$8B#$98#$92#$8E#$84' '#$89#$85#$81#$89#$8B#$0C#$84#$89#$89
+    + #$97#$89#$9A' '#$9A#$97#$89#$87#$8E#$17#$8A#$98#$83' '#$98#$85#$96#$89#$97
+    + ' '#$85#$80' '#$95#$81#$85#$97' '#$9A#$97#$89#$87#$8E#$18#$8D#$89#$92#$81
+    + #$96' '#$98#$94#$91#$8E' x '#$84#$81#$85#$82' x '#$81#$87#$85#$98#$10#$84
+    + #$90#$81#$8C' '#$9A#$98#$82#$91#$8E' ,'#$98#$85#$87#$99#$0E'(16 x 16) '#$8C
+    + #$89#$82#$98#$0E#$99#$83#$87' '#$8F#$85#$8C#$87' '#$9A#$87#$89#$9A#$94#$08
+    + '0.1 '#$84#$91#$98,
+    #$82#$17'...(~A)'#$97#$91#$89#$83' '#$8F#$85#$97#$89#$9A'/'#$84#$97#$89
+    + #$83#$81#$0A'(~F)'#$84#$89#$89#$97#$89#$9A#$0D'(~P)'#$81#$80' '#$9A#$89
+    + #$89#$97#$89#$9A#$11'(OS2-Zero(~E '#$98#$89#$89#$91#$13'(~E)'#$84#$97#$89
+    + #$88#$91#$89#$88#$88#$91' '#$80#$85#$96#$89#$89#$09'(~C)'#$84#$98#$89#$82
+    + #$91#$0F'(~C)'#$9A#$85#$83#$85#$97#$94' '#$95#$81#$85#$97#$11'...(~F)'#$97
+    + #$91#$89#$83' '#$88#$85#$8E#$98#$94#$10'(~T)'#$9A#$85#$8E#$89#$99#$8E#$84
+    + ' '#$8C#$84#$90#$8E#$14'(~B)'#$9A#$85#$89#$81#$89#$91' '#$9A#$94#$8E' '#$9A
+    + #$90#$85#$8E#$9A#$16'...(~I)'#$84#$97#$89#$88#$91#$89#$88#$88#$91' '#$80
+    + #$85#$81#$89#$89#$12'(~I)'#$9A#$8B#$98#$92#$8E#$84' '#$8C#$92' '#$92#$83
+    + #$89#$8E#$10'(~I)'#$84#$98#$89#$87#$81#$84' '#$8A#$85#$94#$89#$84#$12'(~H)'#$8F
+    + #$80#$8B' '#$84#$83#$85#$97#$94' '#$9A#$98#$85#$99#$10'(~L)'#$9A,
+    #$85#$90#$85#$8C#$87' '#$9A#$8E#$89#$99#$98#$17'(~E)('#$9A#$85#$8E#$89#$99
+    + #$98' '#$91#$97#$90#$94') '#$84#$8B#$89#$98#$92#$11'(~W)'#$88#$90#$98#$88
+    + #$90#$89#$80' '#$8F#$94#$83#$94#$83#$0C'(~U)'#$8F#$85#$89#$8E' '#$80#$8C
+    + #$8C#$07'(~N)'#$99#$83#$87#$09'(~O)'#$84#$87#$89#$9A#$94#$14'...(~S)'#$9A
+    + #$8B#$98#$92#$8E#$84' '#$9A#$85#$98#$83#$82#$84#$0C'(~P)'#$8D#$89#$90#$89
+    + #$89#$94#$80#$8E#$09'(~A)'#$98#$85#$83#$89#$91#$17'...(~D)'#$9A#$88#$98
+    + #$85#$94#$8E' '#$84#$97#$89#$88#$91#$89#$88#$88#$91#$08'(~O)'#$8F#$85#$89
+    + #$8E#$06#$9A#$85#$98#$83#$82#$84#$0D'1 '#$8A#$85#$9A#$8E' 1 '#$83#$85#$8E
+    + #$92#$1B'.'#$83#$89#$8E' '#$84#$94#$99' '#$93#$89#$8C#$87#$8E' '#$84#$83
+    + #$85#$81#$92#$84' '#$8F#$87#$8C#$85#$99#$09'(~T)'#$84#$98#$89#$86#$82#$09
+    + '(~C)'#$84#$97#$9A#$92#$84#$09'(~P)'#$84#$97#$81#$83#$84#$0E'(~A)'#$8C#$85
+    + #$8B#$84' '#$9A#$98#$89#$87,
+    #$81#$09'(~R)'#$8F#$85#$90#$92#$98#$0C'...(~D)'#$84#$97#$89#$87#$8E#$0F
+    + '...(~N)'#$8D#$99' '#$89#$85#$90#$89#$99#$13'(CMD.EXE '#$B1#$CF' '#$B3#$CC
+    + #$DA#$A2#$BF')'#$EA#$1C'(VirtualBox: '#$C4#$DA#$CD#$DA#$A1' Ctrl+Del)'#$07
+    + '12 '#$B6#$A2#$BD#$E1#$07'24 '#$B6#$A2#$BD#$E1#$07'3 '#$D7#$E1#$B3#$A2#$BF
+    + #$07'5 '#$D7#$E1#$B3#$A2#$BF#$05#$A5#$D4#$A2#$BD#$C6#$0F#$D4#$DA#$CF#$E8
+    + #$C2#$DA#$D1#$DA#$C8' '#$AC#$BA#$E1#$A2#$BD#$06#$D7#$D8#$DA#$CD#$C2#$DA
+    + #$0C#$D7#$D8#$DA#$CD#$C2#$DA' - '#$C4#$E1#$D5#$0D#$D7#$D8#$DA#$CD#$C2#$DA
+    + ' - '#$CC#$DA#$A8#$D7#$0F#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8' '#$D7#$D8#$DA
+    + #$CD#$C2#$DA#$0A#$D7#$D8#$DA#$CD#$C2#$DA'(~H)'#$09#$A4#$D1#$E8#$CA#$DA#$C6
+    + #$DB#$CD#$DA#$06#$BA#$CF#$E8#$CC#$C6#$DC#$0D#$B8#$DA#$A1#$C4' '#$C8#$CF
+    + ' '#$A8#$C2#$CF#$C6#$DA#$0D#$D1#$E2#$BD#$DB#$C6' '#$A4#$CC#$E1#$CF#$DB#$B3
+    + #$DA#$0C#$D4#$DB#$C8#$CF,
+    #$E8#$CD#$CD' '#$D5#$CA#$E8#$C4' '#$CF#$B3#$E8#$C2' '#$D7#$A2#$B8#$DA#$CF
+    + ' '#$C2#$A2#$C2#$E8#$CF' '#$B3#$DC' 3D '#$D5#$CF#$DC#$CF' '#$CF#$B8#$C6
+    + #$DA#$0D#$AC#$A2#$B5#$E8#$D1#$E5'-'#$D7#$E2#$B3#$E8#$D7#$C6#$1B#$D4#$CF
+    + #$E8#$D6', '#$CC#$DA#$D8', '#$C4#$DB#$C6' (YYYY/MM/DD)'#$09#$CF#$C4#$E8
+    + #$C4' '#$B3#$CF#$E1#$A2#$0C#$C8#$DE#$CF#$E8#$D4#$DA#$D4#$D1#$E5#$B3#$C6
+    + ':'#$09#$D1#$DA#$B5#$DE' '#$B3#$CF#$E1#$A2#$19#$B4#$E5#$D1#$C6#$E1' '#$B3
+    + #$E1' '#$D1#$DB#$AC' Ctrl+Alt+Del'#$0F#$C4#$E5#$C8#$D8#$CF' '#$CA#$DA#$C4
+    + ' (PM):'#$09#$D4#$DA#$D7#$E8#$C2#$DD#$B3#$D1#$DA#$0F#$D7#$A2#$C8#$DC#$BF
+    + #$E9#$DB#$C2' '#$D7#$A2#$B5#$E8#$CF#$D8#$05#$B8#$DA#$A1#$C4#$DC#$08#$CA
+    + #$A2#$C4' '#$B3#$CF#$C6#$DA#$0B#$CA#$A2#$C4' '#$B3#$CF#$E1#$A2'...'#$07
+    + #$BA#$E8#$CD#$E5#$C2#$DB#$D6#$0B#$B4#$B5#$E5#$D1#$D5#$DA#$D7#$E8#$C2#$E8
+    + #$CF#$0C#$BF#$DB#$BA#$DB#$BD#$D1' '#$C5#$E8#$D4#$C6#$DB#$0B#$B2#$D7#$E8
+    + #$BD#$E8#$CF#$E1#$D1#$DB,
+    #$CD#$DA#$11#$C4#$E5#$C8#$D8#$CF' '#$C8#$DE#$CF#$E8#$D4' (AM):'#$0B#$D4
+    + #$DB#$CC#$DA#$C6#$C6' 1942'#$0F#$CA#$A2#$C4' '#$B3#$CF#$E1#$A2'(~D)...'#$09
+    + 'A: '#$D7#$E1' DOS'#$16#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6
+    + ' Atari ST'#$0E'Atari ST '#$D4#$DB#$A2#$BF#$E5#$0A'Bash '#$D4#$DB#$A2#$BF
+    + #$E5#$12#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6' Bash'#$0E'WIN-OS/2 '#$D4
+    + #$DB#$A2#$BF#$E5#$16#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6
+    + ' WIN-OS/2'#$17'Zero PowerSheller '#$D4#$DB#$A2#$BF#$E5#$1F#$C8#$DE#$CF
+    + #$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6' Zero PowerSheller'#$05#$CD#$DD
+    + #$C4#$E8#$C5#$0F#$BD#$E2#$A2#$B3#$E5#$A2' '#$B3#$DC' '#$D1#$BF#$E9#$DA#$A7
+    + #$0D#$C6#$E6#$D7#$E2#$C6#$DB#$B3' '#$CD#$DD#$C4,
+    #$E8#$C5#$08#$CA#$E1#$D1#$E8#$BA#$DB#$CD#$CC#$0A#$CA#$DB#$D1#$DB#$CD#$CF
+    + #$E8#$BF#$E8#$D7#$05#$D7#$C9#$E9#$E1#$C4#$04#$C6#$DC#$D1#$DA#$09#$B5#$D8
+    + #$CF#$DA' '#$C6#$DC#$D1#$DA#$06#$C6#$E5#$BD#$C8#$E2#$BF#$05#$C9#$DA#$A1
+    + #$D7#$DC#$11#$CA#$BD#$C6' 1: '#$B8#$CD#$C6', '#$B4#$E5#$D1#$C6#$DA#$13#$CA
+    + #$BD#$C6' 2: '#$CC#$E1#$C6#$DE', '#$B4#$DC#$A2#$B8#$C6#$DA#$08#$CA#$E8#$CF
+    + #$DA#$BA#$E9#$DC#$D1#$05#$B3#$DA#$A1#$D7#$DA#$06#$D5#$E8#$CF#$E1#$BF#$CF
+    + #$04#$CB#$DE#$CF#$DA#$08#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8#$09#$B3#$E2#$D1
+    + #$B3#$DD#$D1#$E1#$BD#$CF#$07#$B3#$E2#$D1#$E1#$A2#$BF#$CF#$05#$B3#$E2#$CC
+    + #$CF#$DA#$05#$B3#$C6#$DA#$BF#$DA#$08#$B3#$E8#$D6#$CC#$C2#$DA#$AC#$A1#$13
+    + #$D7#$E8#$B3#$E8#$CF#$DC#$C6' '#$B3#$DC' '#$B3#$E8#$D6#$CC#$C2#$DA#$AC#$A1
+    + #$08#$A7#$A2#$BD' '#$C2#$E5#$BF#$E9#$09#$C2#$DC#$CF' '#$C8#$D8#$E1#$D1#$DC
+    + #$18#$CD#$D8' '#$B3#$A2#$C8#$E8#$CD#$DE#$BD#$CF' '#$A8#$C8#$CD#$E5#$B5' '#$CC
+    + #$E1#$A2' '#$D8#$E2#$05#$CA#$C4#$D1#$E1#$A2#$0B'FTP '#$B3#$E8#$D1#$DA#$A6
+    + #$A2#$BD#$0E'Gi',
+    'tHub '#$B3#$E8#$D1#$DA#$A6#$A2#$BD#$0E'Gopher '#$B3#$E8#$D1#$DA#$A6#$A2
+    + #$BD#$0B'IRC '#$B3#$E8#$D1#$DA#$A6#$A2#$BD#$0B'SSH '#$B3#$E8#$D1#$DA#$A6
+    + #$A2#$BD#$0B'SVN '#$B3#$E8#$D1#$DA#$A6#$A2#$BD#$0F'Torrent '#$B3#$E8#$D1
+    + #$DA#$A6#$A2#$BD#$0E'Usenet '#$B3#$E8#$D1#$DA#$A6#$A2#$BD#$07#$B8#$DB#$C8
+    + #$B3#$DA#$AC#$A1#$13#$D5#$E7#$CF#$E8#$BD#$B3#$BD' '#$B8#$DB#$C8#$B3#$DA
+    + #$AC#$A1'(~H)'#$07#$C5#$DE#$CC#$B3#$E1#$C2#$DD#$0C#$CC#$DB#$D7#$DA#$A6#$D1
+    + ' '#$CF#$B3#$E8#$D6#$DA#$0B#$BF#$E1#$D7#$DB#$CA#$D1' '#$CC#$DA#$C8#$DC#$07
+    + #$D4#$DB#$C6#$E8#$CD#$DA#$D7#$0C#$CA#$BD#$C6' '#$D4#$DB#$C6#$E8#$CD#$DA
+    + #$D7':'#$0E#$D7#$DB#$D7#$E8#$BD#$CC' '#$D4#$DB#$C6#$E8#$CD#$DA#$D7#$09#$C8
+    + #$DD#$D6#$E8#$BD#$DB#$CD#$DA#$A1#$17#$C4#$DE#$CF#$D7#$E8#$C3' '#$BF#$E1
+    + #$D7#$E8#$B3#$BD#$E7#$C8' '#$B3#$C6#$E1#$B3#$E8#$D5#$C6#$17#$D4#$DC#$BF
+    + #$DB#$CD#$E5' '#$C8#$E8#$CF#$DA#$CF#$DE#$C8' '#$C8#$CF#$DB#$D4#$CF#$E8#$C2
+    + #$B3#$0D#$C9#$E9#$E8#$D1,
+    #$E7#$C8#$DC' '#$C8#$E8#$CF#$C2#$DB#$17#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8
+    + ' '#$C8#$DF#$D6#$E8#$BE#$CB#$DE#$CC#$DB' '#$CF#$A2#$B5':'#$04#$CF#$A2#$B5
+    + ':'#$0F#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8' '#$B3#$E1' '#$CF#$A2#$B5#$09#$C6
+    + #$D7' '#$D5#$DB#$B3#$DA#$CF#$DC#$04#$B9#$E5#$BD#$DA#$18#$C9#$E9#$E8#$D1
+    + #$E7#$C8#$DC' '#$B3#$E7#$C8#$DC' '#$B3#$CF#$E1#$A2'(~Y)...'#$0F#$AC#$B3
+    + ' '#$B1#$CF' '#$CA#$C6#$DA#$AC#$A1'(~A)'#$11#$D5#$E7#$CF#$E8#$BD#$B3#$BD
+    + ' '#$CA#$C6#$DA#$AC#$A1'(~S)'#$09#$BD#$E7#$C9#$E9#$DC' '#$B4#$DA#$A9#$05
+    + #$D7#$DB#$CD#$DA#$C6#$0A#$B5#$D8#$CF#$DA' '#$D7#$DB#$CD#$DA#$C6#$11#$C8
+    + #$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6' DOS'#$06#$B8#$E1#$B3#$CF
+    + #$E8#$D7#$08#$BF#$E1#$C6#$CC#$DA#$CF#$E8#$B3#$05#$C2#$DA#$CF#$DC#$B4#$0A
+    + #$C4#$D5#$CC#$D1#$D4' '#$A4#$A2#$B3':'#$18#$A6#$D7#$D7#$E1' '#$C8#$D8#$D1
+    + #$E1' '#$C8#$DD#$D6#$E8#$BD#$DB' '#$CC#$DA#$A1#$B5#$E1#$A2':'#$0E#$CF#$DA
+    + #$D7#$DA#$CD#$C6#$DB#$B3' '#$B8#$DB#$C2#$E8#$CF#$12'HTML '#$C4#$D7,
+    #$E8#$C2#$DA#$D4#$E1#$BA#$E9'(~H)'#$11#$C8#$DA#$BE' '#$C4#$D7#$E8#$C2#$DA
+    + #$D4#$E1#$BA#$E9'(~T)'#$06#$BF#$E5#$CC#$DB#$C6#$E5#$07#$C9#$E9#$E5#$D1#$E8
+    + #$BF#$CF#$09#$BF#$CA#$D1' '#$B3#$E8#$D1#$DB#$B3#$8A#$BF#$CA#$D1' '#$B3#$E8
+    + #$D1#$DB#$B3': '#$D7#$E8#$D1#$DA#$A6#$BF#$CF' '#$B4#$DB#$D7#$B3#$DA#$AC
+    + #$A1', '#$C9#$DB#$CF' '#$C8#$CF#$DC#$B3#$E8#$D6#$C1' '#$B3#$E8#$D6#$E1#$C2
+    + #$E8#$CF' '#$CC#$E1#$A2' '#$BF#$CA#$D1' '#$B3#$E8#$D1#$DB#$B3' '#$B3#$CF
+    + #$E1#$A2' ('#$C8#$D8#$B8#$DA#$C6' '#$D8#$E5#$C6#$E1' '#$C8#$CF' '#$CF#$A2
+    + #$B5' '#$CA#$C4#$D1#$C2#$DA' '#$D8#$E2')'#$EA' '#$B5#$C2#$DB': '#$CC#$DA
+    + #$A8#$D7' '#$B3#$DC' '#$AC#$B3' '#$D8#$DC' '#$B5#$C2#$DB' '#$C8#$CF' '#$C8
+    + #$E7#$A6#$A2#$BD#$CF' '#$B3#$DC' '#$C4#$DE#$CF#$DC#$EA#$05#$D5#$C2#$CF#$A2
+    + #$BA#$07#$D7#$E8#$B3#$E8#$CF#$DC#$C6#$13#$D8#$E1#$B3#$E8#$D7#$DA#$BF#$E1
+    + #$D7#$DB#$CC#$D1' '#$D7#$A2#$C8#$DA#$C4#$B3#$05#$A6#$C6#$C8#$DD#$BD#$05
+    + #$D7#$E8#$C8#$E1#$C6#$0E'OpenGL '#$C8#$CF#$DC#$B3#$E8#$D6#$C1,
+    #$0C#$CD#$D8#$DA#$A1' '#$A5#$BA#$E9#$CC#$DA#$AC#$A1#$15#$D7#$A2#$CD#$DD
+    + #$B3#$E8#$C2' '#$CF#$DA#$BA#$E8#$CD' '#$A4#$CC#$E1#$CF#$DB#$B3#$DA#$0A#$B4
+    + #$DD#$C4#$DA#$A7' '#$CC#$D5#$DC#$C6#$13'OS2-Zero '#$AC#$B3#$E8#$D7#$C8#$E8
+    + #$D1#$E5#$CF#$CF#$05#$D4#$DB#$A2#$BF#$E5#$09'DOS '#$D4#$DB#$A2#$BF#$E5#$0A
+    + 'OS/2 '#$D4#$DB#$A2#$BF#$E5#$0A#$D1#$E7#$B5' '#$B2#$C9#$E9'...'#$0B#$B3
+    + #$CC#$DA#$A2#$BF' '#$C9#$E9#$DA#$A6#$D1#$0A#$BF#$E1#$BD#$DA' '#$C9#$E9#$DA
+    + #$A6#$D1#$08#$C9#$E9#$DB#$C6#$D1#$E2#$A2#$BF#$0C#$D7#$CC#$CD' '#$C8#$E8
+    + #$CF#$DA#$CF#$DE#$C8':'#$08#$C9#$E9#$E7#$CF#$E8#$CC#$E2#$BD#$07#$C9#$E9
+    + #$E8#$CF#$DA#$A2#$D7#$09#$C2#$DA#$BA#$E9#$DA' '#$C4#$CF':'#$07#$D7#$DA#$CC
+    + #$DA#$C6#$E8#$CD#$0D#$A8#$C8#$B3#$CF#$C1' '#$C8#$E8#$CF#$CA#$A2#$C5#$B3
+    + #$0D#$B3#$DA#$CF#$E8#$CD' '#$C8#$E8#$CF#$CA#$A2#$C5#$B3#$11#$B4#$DC#$A2
+    + #$B8#$E1#$A2' '#$B1#$CF' '#$B9#$E5#$BF#$E9#$E1#$A2':='#$B3#$DB#$D7#$DC' '#$D4
+    + #$D7#$E8#$C2#$DD' '#$B3#$E5' '#$D8#$BD#$DA#$C6#$E1' '#$B3#$E1' ',
+    #$D1#$DB#$AC' '#$A8#$D7#$E1' '#$D5#$E8#$CF#$E1#$BF#$CF' '#$C8#$CF' '#$B4
+    + #$DC#$A2#$B8#$E1#$A2' ('#$CC#$DA#$A8#$D7' '#$CA#$BD#$C6' 2)'#$EA#$11#$D5
+    + #$E8#$D4#$E1#$C2' '#$CF#$B3#$E8#$C2' '#$B3#$E5#$D5#$DB#$B3#$DA#$05#$CC#$E1
+    + #$A2#$C0#$B3#$13'OS2Zero '#$B3#$E1' '#$D1#$DB#$AC' Grep'#$0A#$D8#$D1#$E8
+    + #$B3#$DA' '#$C5#$DE#$D7#$CF#$09#$B5#$D8#$CF#$DA' '#$C5#$DE#$D7#$CF#$0C#$C9
+    + #$E8#$CF#$E2#$B3#$E8#$BD#$D1' '#$BA#$C6#$B3#$0A#$D7#$DD#$BF#$E5#$B3#$DE
+    + ' '#$BA#$C6#$B3#$0D#$CB#$DE#$D1#$CB#$DD#$D1#$E2#$CD#$DA' '#$BA#$C6#$B3#$0E
+    + #$D4#$CF#$E8#$B5' '#$C8#$D8#$E1#$D1#$DC' '#$BA#$C6#$B3#$03#$D7#$CC#$CD#$06
+    + #$A6#$C2#$DB#$D8#$DA#$D7#$17#$AC#$B3' '#$B9#$E5#$BD#$E1' '#$C9#$E9#$DA#$CF
+    + #$E8#$CC' '#$B3#$DC' '#$B3#$D8#$DA#$C6#$DC#$1C#$D8#$E7#$B3#$DC' - '#$A5
+    + #$CF#$E8#$B3#$BD#$DB#$B3' '#$CF#$DA#$D6#$E8#$BD#$E8#$CF#$DC#$CD' '#$D1#$DC
+    + #$B5#$04#$B6#$BF#$E9#$DC#$1E#$D4#$D7#$E8#$C2#$DD' '#$CD#$D8#$DA#$A1' '#$C6
+    + #$D8#$DC#$A2' '#$B9#$E5#$BF#$E9#$DC' '#$BA#$DA' '#$D7#$B3#$C2,
+    #$DC#$EA#$0E#$D7#$DB#$D7#$E8#$BD#$CC' '#$BA#$DA#$C6#$B3#$DA#$CF#$DC#$0F
+    + #$A4#$A2#$C2#$CF#$DB#$B3#$E8#$D6' '#$A5#$B3#$E8#$CF#$CC#$C1#$14'OS/2 '#$B3
+    + #$CC#$DA#$A2#$BF' '#$C8#$E8#$CF#$E7#$CC#$E8#$C8#$E8#$BD#$04#$A6#$BD#$D1
+    + #$DC#$05#$BA#$DA#$C8#$DA#$C6#$04#$C8#$DC#$D1#$DA#$03#$B4#$E1#$D1#$1B#$C4
+    + #$DB#$C6', '#$CC#$DA#$D8', '#$D4#$CF#$E8#$D6' (DD/MM/YYYY)'#$11'Smilings '#$B3
+    + #$DA' '#$C8#$E8#$CF#$D1#$CD#$1F#$CB#$DA#$D6#$DA' CONFIG.SYS '#$CC#$E1#$A2
+    + ' '#$CF#$B4#$DC' '#$BA#$DA#$C2#$DC' '#$D8#$E2#$04#$CB#$DA#$D6#$DA'$'#$C8
+    + #$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$E5#$A2' '#$B3#$DC' '#$CB#$DA#$D6#$DA' (SET LANGUAGE=):&'#$B3
+    + #$DA#$CF#$E8#$CD' '#$C8#$E8#$CF#$CA#$A2#$C5#$B3' (TASKMGR.EXE) '#$C6#$D8
+    + #$DC#$A2' '#$CC#$DB#$D1#$DA#$EA#$06#$C8#$E8#$D1#$A2#$CA#$CF#$08#$BF#$E8
+    + #$CF#$DA#$A6#$D4' A'#$0A'MP3 ',
+    #$C8#$E8#$D1#$E1#$CD#$CF#$06#$BF#$E8#$CF#$DA#$A6#$D4#$04#$C5#$DC#$CC#$DA
+    + #$08'Smilings'#$13#$CC#$A2#$B5#$D1#$D4#$DA#$D7#$DC' '#$B3#$E1' '#$CA#$DD
+    + #$D1#$CA#$DD#$D1#$E1#$0C#$D5#$DC#$C2#$B3#$DA#$D1#$DC#$C6' '#$B4#$E1#$D1
+    + #$0A#$D4#$DB#$A2#$BF#$E5' '#$D7#$DE#$B8#$DC#$0B#$D4#$DB#$A2#$BF#$E5' '#$D7
+    + #$DE#$B8#$DC':'#$16#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8' '#$A5#$CF#$A2#$CB' '#$C8
+    + #$CF' '#$D1#$E5#$B5#$E5':'#$07#$CC#$C6#$E5#$CF#$A2#$BA#$C6#$04#$D1#$A2#$CA
+    + #$DA#$0E#$C6#$DB#$D5#$DA#$C6' '#$B3#$DC' '#$D1#$A2#$CA#$DA#$A7#$0C#$B5#$D8
+    + #$CF#$DA' '#$CC#$E2#$BA#$E1#$A2#$BD#$DA#$16'Shift + '#$CA#$BD#$C6' 1 '#$D7
+    + #$E1' '#$B3#$E8#$D1#$DB#$B3#$08#$BA#$E7#$CD#$D7#$E8#$BD#$DB#$B3#$04#$B5
+    + #$C1#$DB#$C2#$09#$D5#$CA#$E8#$C4' '#$B5#$DD#$CF#$DD#$08#$B3#$E5#$BF' '#$B5
+    + #$DD#$CF#$DD#$0C#$D7#$A2#$C4#$CF#$E8#$CB' '#$CC#$E1#$C6#$DE':'#$0E'Telegram '#$D7
+    + #$A2#$C4#$E1#$D5#$03#$CC#$DA#$C8#$07#$CC#$DC#$BD#$E8#$CF#$DB#$B3#$07#$B3
+    + #$C6#$B4#$BA#$DE#$CF#$DA#$04#$CC#$E6,
+    #$D7#$CC#$05#$D7#$DA#$A1#$B8#$E1#$1B#$CC#$DA#$D8', '#$C4#$DB#$C6', '#$D4
+    + #$CF#$E8#$D6' (MM/DD/YYYY)'#$0E#$CC#$E1#$CF#$DA' '#$B8#$DB#$BF#$E9#$DB#$CD
+    + #$DA#$B6#$CF#$0B#$CC#$D1#$E8#$BD#$DC#$CC#$DC#$BF#$DB#$CD#$DA#$0C#$D4#$E1
+    + #$CA' '#$CA#$E8#$CF#$DA#$A8#$BA#$E9#$CF#$04#$B3#$DA#$D1#$DA#$08#$D7#$A2
+    + #$B4#$E8#$CD#$DA#$AC#$A1#$06#$C6#$E7#$CF#$E8#$D4#$E1#$03#$C6#$CD#$DA#$0E
+    + 'OS2-Zero '#$BF#$DC#$CA#$B5#$CF#$09#$D7#$E8#$D4#$C8#$E8#$C6' '#$C9#$D1#$04
+    + #$D7#$E5#$C6#$DA#$0F#$B3#$A2#$C8#$E8#$CD#$DE#$BD#$CF' '#$D1#$E7#$B3' '#$D8
+    + #$E2#$0E#$C2#$DA#$CF#$DC#$B4' '#$B3#$DA' '#$B3#$E8#$CF#$CC':'#$10#$D7#$E8
+    + #$C3#$DA#$C6#$DA#$A2#$C2#$CF#$C1' '#$A8#$C8#$B3#$CF#$C1#$08'AI '#$A8#$C8
+    + #$B3#$CF#$C1#$0D#$C6#$E1#$BD#$D4#$CF#$E8#$B3' '#$A8#$C8#$B3#$CF#$C1#$12
+    + #$D1#$E7#$B5' '#$A6#$C6': '#$A8#$C8#$CD#$E5#$B5#$B3#$CF#$E8#$C2#$DA#$1C
+    + #$C8#$D8#$D1#$E1' '#$D7#$E1' '#$B4#$DD#$D1#$DC' '#$D4#$D7#$E8#$C2#$DD' '#$B4
+    + #$E5#$D1#$C6#$E1' '#$C8#$CF':'#$18#$AC#$B3#$E8,
+    #$D7#$C8#$E8#$D1#$E5#$CF#$CF' '#$CC#$E1#$A2' '#$B4#$E5#$D1#$E1#$A2'(~E)'#$09
+    + #$B8#$DB#$C2#$E8#$CF#$B3#$DA#$CF#$DC#$08#$BF#$DB#$C9#$E9#$E7#$D1#$E8#$BD
+    + #$0F#$D4#$CF#$E8#$C1#$DA#$C6#$DD#$B3#$E8#$CF#$CC'(~A)'#$14#$D5#$E8#$CF#$E1
+    + #$C1#$DC' '#$B3#$E1' '#$A4#$C6#$DD#$D7#$DA#$CF'(~C)'#$0C#$BF#$DB#$D7#$E8
+    + #$B3' '#$D4#$DB#$CB#$DA#$BA#$C6#$0D#$CC#$DA#$A8#$D7' '#$C6#$D8#$DC#$A2' '#$D8
+    + #$E2#$EA#$08#$D7#$E7#$D1#$DB#$BD#$E1#$CD#$CF#$03#$C4#$E1#$D5#$C9#$C4#$E1
+    + #$D5': '#$C4#$E1#$D5' '#$B3#$E1' '#$B3#$E5#$BF' '#$B1#$CF' '#$C8#$E8#$CF
+    + #$DA#$CF#$DE#$C8' (CONFIG.SYS '#$CC#$E1#$A2' COUNTRY= '#$C8#$A2#$B3#$E8
+    + #$C2#$DB')'#$EA' '#$D7#$CC#$CD', '#$C2#$DA#$CF#$DC#$B4', '#$D7#$A2#$B4#$E8
+    + #$CD#$DA#$AC#$A1': Presentation Manager '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA
+    + #$CC#$E5#$A2' '#$B3#$E1' '#$C8#$E8#$CF#$DA#$CF#$DE#$C8' (OS2.INI,',
+    ' PM_National)'#$EA' '#$CF#$C4#$E8#$C4' '#$B3#$CF#$E1#$A2': '#$B4#$E5#$D1
+    + #$C2#$E1' '#$D7#$CC#$CD' '#$B3#$E1' '#$CC#$DA#$C6'; '#$BF#$DB#$C9#$E9#$E7
+    + #$D1#$E8#$BD': '#$C4#$E1#$D5' '#$B3#$E1' '#$CC#$DA#$C6#$EA#$08#$C6#$DC#$C4
+    + #$CF#$D1#$E2#$A2#$BF' '#$C5#$DE#$CC#$B3#$E1#$C2#$DD' '#$C8#$E7#$A6#$A2#$BD
+    + #$CF' ('#$C8#$E7#$A6#$A2#$BD#$CF' '#$B3#$DA' '#$C6#$DB#$D5#$DA#$C6')'#$06
+    + #$C8#$E7#$A6#$A2#$BD#$CF#$08#$C8#$DD#$CF#$E8#$C2#$B5#$DA#$D1#$10#$B8#$DB
+    + #$D8#$E8#$C6' '#$B3#$DC' '#$D7#$E8#$C3#$DB#$C2#$DB':'#$09#$A8#$C2#$E8#$C8
+    + #$DA#$C4#$B3#$C2#$DA#$03#$B5#$DD#$C1#$11#$B8#$DA#$CF' '#$AC#$B3' '#$C8#$A2
+    + #$B3#$E8#$C2#$DB' '#$CC#$E1#$A2#$18#$BA#$CA' '#$D7#$CC#$DA#$C6' '#$C6#$DA
+    + #$CC' '#$B3#$DC' '#$D4#$D7#$E8#$C2#$DD' '#$D8#$E5':'#$06#$CA#$E7#$D1#$DB
+    + #$A2#$B5#$04#$C2#$E1#$BA#$E9#$0E#$B3#$CC#$DA#$A2#$BF' '#$C8#$DD#$D7#$E8
+    + #$C2#$DB#$B3#$DA#$09#$C6#$DA#$CC' '#$CA#$C4#$D1#$E1#$A2#$14#$D7#$E8#$B3
+    + #$E8#$CF#$DC#$C6' '#$CF#$DB#$BA#$E9#$E7#$D1#$E8#$CD#$DE#$D5#$C6,
+    ':'#$07#$A8#$C8#$D1#$CA#$E8#$C5#$DB#$03#$D1#$DA#$D1#$08#$B5#$D8#$CF#$DA
+    + ' '#$D1#$DA#$D1#$04#$CF#$DE#$D1#$E1#$0F#$CD#$DE#$C6#$DA#$A6#$BD#$E1#$BF
+    + ' '#$B3#$DB#$A2#$B5#$BF#$CC#$16#$D7#$E8#$D4#$B8#$DA#$D1#$DB#$C2' '#$D7#$DA
+    + #$CF#$DA#$A2#$D5' (Sumy)'#$07#$D4#$DB#$BA#$E8#$BC#$DA#$C6#$07#$D4#$DB#$CB
+    + #$DA#$BA#$B3':'#$0C#$D7#$DE#$B8#$DC' '#$D4#$DB#$CB#$DA#$BA#$B3':'#$0D#$C4
+    + #$D5#$CC#$D1#$D4' '#$D4#$DB#$CB#$DA#$BA#$B3':'#$0D#$D8#$BA#$E9#$DA#$CF' '#$D4
+    + #$DB#$CB#$DA#$BA#$B3':'#$15#$C4#$DE#$CF#$D7#$E8#$C3' '#$BF#$E1#$D7#$E8#$B3
+    + #$BD#$E7#$C8' '#$D7#$CF#$E8#$D4#$CF#$09'SSH '#$D7#$CF#$E8#$D4#$CF#$09#$D4
+    + #$E1#$CA' '#$D7#$CF#$E8#$D4#$CF#$09#$B4#$E1#$D1' '#$D7#$CF#$E8#$D4#$CF#$0C
+    + #$B5#$E8#$CF#$D8' '#$A4#$C6#$DD#$B3#$DA#$CF#$B3#$07#$C9#$E9#$DD#$BD#$CA
+    + #$E7#$D1#$13#$D7#$E7#$D1#$DB#$BD#$E1#$CD#$CF' - Klondike'#$09#$C8#$D4#$C6
+    + ' '#$D7#$DD#$CF#$A2#$B5#$17#$CC#$DA#$A8#$D7' - '#$BF#$CA#$D1' '#$B3#$E8
+    + #$D1#$DB#$B3' '#$D4#$DB#$D1#$A2#$CA':'#$8B#$CC#$DA#$A8,
+    #$D7': '#$B3#$E8#$D1#$DB#$B3' '#$D7#$E1' '#$B8#$CD#$C6', '#$BF#$CA#$D1' '#$B3
+    + #$E8#$D1#$DB#$B3' '#$D7#$E1' '#$B4#$E5#$D1#$C6#$DA', '#$CA#$BD#$C6' 2 '#$D7
+    + #$E1' '#$CC#$E1#$C6#$DE#$EA' '#$B3#$DC#$CA#$E5#$CF#$E8#$BF': '#$C2#$DC#$CF
+    + ', Enter, Shift+F10 ('#$CC#$E1#$C6#$DE'), Ctrl+Esc ('#$D4#$DB#$A2#$BF#$E5
+    + '), F5, Del, Backspace, Alt+F4'#$EA#$06#$A5#$A1#$B3#$BF#$E9#$E1#$0D#$B4
+    + #$E1#$D1' '#$B3#$E1' '#$A5#$A1#$B3#$BF#$E9#$E1'.'#$B4#$E1#$D1' '#$B3#$E1
+    + ' '#$A5#$A1#$B3#$BF#$E9#$E1' '#$A8#$C8#$D1#$CA#$E8#$C5' '#$C6#$D8#$DC#$A2
+    + ' (GAMERS.DLL '#$C6#$D8#$DC#$A2' '#$D8#$E2')'#$10#$C2#$DA#$C8#$CC#$DA#$C6
+    + ' '#$B3#$E1' '#$A5#$A1#$B3#$BF#$E9#$E1#$06#$D7#$E8#$D4#$DC#$BF#$C6#$0D#$D7
+    + #$E8#$D4#$DB#$BD#$E8#$BA#$E9#$CF#$D1#$E2#$A2#$BF#$05#$D8#$BD#$DA#$AC#$A1
+    + #$0D#$CC#$DD#$C4#$E8#$CF,
+    #$DA' '#$B8#$DB#$D8#$E8#$C6':'#$06#$D7#$DB#$D7#$E8#$BD#$CC#$0F'OS2-Zero '#$D7
+    + #$DB#$D7#$E8#$BD#$CC#$0C'OS/2 '#$D7#$DD#$CF#$B3#$E8#$D6#$DA#$0B#$A5#$D4
+    + #$CF#$E8#$C2' '#$D7#$DA#$CF#$C1#$DC#$0F#$C8#$E7#$A6#$A2#$BD#$CF' '#$B3#$DA
+    + ' '#$A5#$B3#$DA#$CF':'#$0C#$A4#$C6#$DD#$CF#$E1#$B4#$C1' '#$CA#$C9#$E9#$CF
+    + #$0C#$C8#$E8#$CF#$E6#$C4#$E8#$CD#$E5#$B5#$DB#$B3#$DC#$0B#$CB#$DA#$CF' '#$C8
+    + #$CF#$DC#$B3#$E8#$D6#$C1#$11#$BF#$E8#$CF#$DA#$A6#$D4#$DB#$A2#$B5' '#$C8
+    + #$CF#$DC#$B3#$E8#$D6#$DA#$0A#$B3#$DA#$BD#$DA'-'#$D5#$DE#$C6#$E8#$CD#$0D
+    + #$B3#$DA#$BD#$DA'-'#$D5#$DE#$C6#$E8#$CD' 3D'#$06#$D5#$DC#$CF#$E8#$D6#$B3
+    + #$07#$D5#$DC#$CF#$E8#$D6#$B3':'#$10#$D4#$D7#$E8#$C2#$DD' '#$B3#$DA' '#$D5
+    + #$DC#$CF#$E8#$D6#$B3':'#$0F#$D8#$C6#$E5#$A7' '#$B3#$DC' '#$CC#$DC#$C6#$DA
+    + #$CF#$E1#$A2#$07#$A4#$C6#$DD#$D4#$DA#$C4#$B3#$08#$B8#$DE#$D8#$E1#$C4#$DA
+    + #$C6#$DC'&'#$CA#$D8#$DD#$C2' '#$A4#$C5#$DB#$B3' '#$D4#$DB#$A2#$BF#$E5' '#$B4
+    + #$DD#$D1#$DC' '#$D8#$E2#$A2#$EA' '#$AC#$B3' '#$CA#$A2#$C4' '#$B3#$CF,
+    #$E1#$A2#$EA#39#$CA#$D8#$DD#$C2' '#$A4#$C5#$DB#$B3' '#$D7#$C2#$E8#$CF': '#$B3
+    + #$E5#$A7' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC' '#$CA#$A2#$C4' '#$B3#$CF
+    + #$E1#$A2#$EA#$0B#$BD#$E8#$CF#$E7#$C9#$E9#$DB#$CD#$DA#$A1':&'#$C9#$E9#$E5
+    + #$D1#$E8#$BF#$CF' '#$B3#$E5' '#$A8#$D7#$DC' '#$CC#$E1#$A2' '#$C6#$D8#$DC
+    + #$A2' '#$B9#$E5#$BF#$E9#$DA' '#$BA#$DA' '#$D7#$B3#$C2#$DA#$EA'G'#$BF#$E8
+    + #$CF#$DA#$A6#$D4' '#$B3#$E5' '#$D8#$BD#$DA#$CD#$DA' '#$CD#$DA' '#$B3#$E7
+    + #$C8#$DC' '#$C6#$D8#$DC#$A2' '#$B3#$DB#$CD#$DA' '#$BA#$DA' '#$D7#$B3#$C2
+    + #$DA'; Ctrl+Shift '#$D5#$E7#$CF#$E8#$BD#$B3#$BD' '#$CA#$C6#$DA#$C2#$DA' '#$D8
+    + #$E2#$EA#$11'UniPascal '#$C8#$E8#$CF#$D5#$DA#$D7#$C6#$1A#$B3#$DA#$CF#$E8
+    + #$CD' '#$C8#$E8#$CF#$CA#$A2#$C5#$B3' '#$D7#$E1' '#$CA#$A2#$C4' '#$B3#$CF
+    + #$E1#$A2':'#$19'VCCTL - '#$D7#$DC#$CC#$E1#$A2#$BD' '#$B1#$CF' '#$B3#$A2
+    + #$B3#$E8#$CF#$DC#$BD#$11#$B3#$A2#$C8#$E8#$CD#$DE#$BD#$CF' '#$D1#$E7#$B3
+    + ' '#$B3#$CF#$E1,
+    #$A2#$03#$D8#$CF#$DA#$08#$B5#$D8#$CF#$DA' '#$D8#$CF#$DA#$08#$A5#$CB#$DA
+    + #$D7#$DC#$B3#$CF#$C1#$0B#$B8#$DB#$C2#$E8#$CF' '#$C4#$CF#$E8#$D5#$B3#$0C
+    + #$D4#$DC#$BF#$DB#$CD#$E5' '#$C4#$CF#$E8#$D5#$B3#$0D#$C8#$E7#$A6#$A2#$BD
+    + #$CF' '#$B3#$DC' '#$B5#$C2#$DB#$12#$A5#$CF#$A2#$CB#$DB#$B3' '#$D5#$DE#$C6
+    + #$E8#$CD' (0,5)'#$13#$CC#$E6#$BA#$DE#$C4#$DA' '#$D4#$DB#$A2#$BF#$E5' '#$C4
+    + #$DB#$B4#$DA#$AC#$A1#$15#$C6#$DA#$CC' '#$CC#$E1#$A2' '#$D7#$A2#$B4#$E8#$CD
+    + #$DA' '#$BA#$E5#$BF#$E9#$E1#$A2#$1B#$BA#$D4#$DA#$CA' '#$C6' '#$C4#$E1#$C6
+    + #$E1' '#$D4#$DA#$D1#$DA' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$EA#$08#$B3
+    + #$DD#$B9' '#$C6#$D8#$DC#$A2#$1A#$B8#$E1#$C2#$DA#$D4#$C6#$DC' '#$C4#$E1#$A2
+    + ', '#$D4#$D7#$E8#$C2#$DD' '#$C6' '#$CA#$C6#$DA#$AC#$A1#$12#$D7#$C9#$E9#$E1
+    + #$C4', '#$B3#$DA#$D1#$DC' '#$B3#$DB#$C6#$DA#$CF#$DC#$0A#$B3#$E1#$D4#$D1
+    + ' '#$CA#$BD#$C6' 1'#$10#$CA#$BD#$C6' 2 ('#$B1#$CF' '#$CA#$BD#$C6' 1)'#$17
+    + #$CA#$C4#$D1#$E1' '#$D8#$DD#$AC' '#$CA#$BD#$C6' ('#$CA#$DA#$AC#$A1' ',
+    #$D8#$DA#$C3')'#$0E#$CA#$BD#$C6' 2 '#$D7#$E1' '#$B3#$E8#$D1#$DB#$B3#$14
+    + #$CA#$BD#$C6' 3 ('#$CA#$DC#$B8') '#$D7#$E1' '#$B3#$E8#$D1#$DB#$B3#$1E#$BF
+    + #$E1#$D7#$E8#$B3#$BD#$E7#$C8' '#$C8#$CF' '#$CA#$BD#$C6' 1 '#$D7#$E1' '#$BF
+    + #$CA#$D1' '#$B3#$E8#$D1#$DB#$B3#$0D#$C4#$DA#$AC#$A1' '#$D8#$DA#$C3' '#$D4
+    + #$DA#$D1#$DA#$08#$D4#$DB#$D4#$CF#$C1'...'#$06#$C4#$CA#$DA#$AC#$A1#$EA#$0A
+    + #$B1#$CF' '#$D1#$E7#$B3' '#$D8#$E2#$EA'0'#$B1#$CF' '#$CA#$DA#$C4' '#$CC
+    + #$E1#$A2' '#$D5#$DD#$CF#$DE' '#$D8#$E5#$C6#$E1' '#$D4#$DA#$D1#$E1' '#$C8
+    + #$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC' '#$A6#$D7#$E1' '#$D1#$E1#$C2#$E1' '#$D8
+    + #$E2#$A2#$15#$A9#$CF#$E8#$C5#$E8#$D4' '#$A5#$D4#$DF#$C2#$E8#$C2#$DB' Hz '#$CC
+    + #$E1#$A2#$0D#$CA#$DA#$AC#$A1' '#$D8#$DA#$C3' '#$D4#$DA#$D1#$DA#$0E#$CA#$BF
+    + #$E9#$DA' (32 x 32)'#$08#$B3#$E8#$D1#$DB#$B3' '#$C2#$B3#$0F#$D7#$DB#$D7
+    + #$E8#$BD#$CC' '#$CA#$A2#$C4' '#$B3#$CF#$C6#$E1#$0D#$C9#$E9#$E5#$D1#$E8#$BF
+    + #$CF' '#$D8#$BD#$DA#$C6#$E1#$16#$C9#$E9,
+    #$DA#$A6#$D1' '#$CD#$DA' '#$D5#$E7#$CF#$E8#$BD#$B3#$BD' '#$D8#$BD#$DA#$C6
+    + #$E1' '#$B8#$E6#$BF#$E9#$DA#$A7' x '#$A9#$A1#$B8#$DA#$A7' x '#$CF#$A2#$B5
+    + #$E5#$A2' '#$B3#$DC' '#$D7#$A2#$B4#$E8#$CD#$DA#$12#$B3#$DA#$D1#$DA', '#$D7
+    + #$C9#$E9#$E1#$C4' '#$B3#$DB#$C6#$DA#$CF#$DC#$11#$D7#$DA#$CC#$DA#$C6#$E8
+    + #$CD' (16 x 16)'#$0E#$C6#$A7' '#$D4#$DB#$A2#$BF#$E5' '#$B4#$E5#$D1#$E1#$A2
+    + #$0B#$D7#$A2#$D7#$E8#$B3#$CF#$C1' 0.1'#$1C#$BF#$DB#$D7#$E8#$B3' '#$BA#$DA
+    + #$A1#$B8#$E1#$A2'/'#$BE#$DC#$B3' '#$B3#$CF#$E1#$A2'(~A)...'#$0B#$C9#$E9
+    + #$E5#$D1#$E8#$BF#$CF'(~F)'#$0F#$CC#$DE#$D1' '#$C9#$E9#$E5#$D1#$E8#$BF#$CF
+    + '(~P)'#$17'OS2-Zero '#$AC#$B3#$E8#$D7#$C8#$E8#$D1#$E5#$CF#$CF'(~E)'#$17
+    + #$A5#$A1#$B3#$BF#$E9#$E1' '#$C6#$DB#$CF#$E8#$CD#$DA#$C2' '#$B3#$CF#$E1#$A2
+    + '(~E)'#$0C#$CA#$A2#$C4' '#$B3#$CF#$E1#$A2'(~C)'#$0F#$B3#$CC#$DA#$A2#$BF
+    + ' '#$C9#$E9#$DA#$A6#$D1'(~C)'#$1A#$BF#$DB,
+    #$D7#$E8#$B3' '#$C9#$E9#$E7#$CF#$E8#$CC#$E2#$BD' '#$B3#$CF#$E1#$A2'(~F)...'#$11
+    + #$B3#$DA#$CF#$E8#$CD' '#$C8#$E8#$CF#$CA#$A2#$C5#$B3'(~T)'#$10#$CA#$DB#$BD
+    + #$CC#$E2#$C8' '#$B8#$DB#$C2#$E8#$CF'(~B)'#$17#$A5#$A1#$B3#$BF#$E9#$E1' '#$A5
+    + #$CD#$DA#$C2' '#$B3#$CF#$E1#$A2'(~I)...'#$12#$D7#$DB#$D7#$E8#$BD#$CC' '#$BA
+    + #$DA#$C6#$B3#$DA#$CF#$DC'(~I)'#$0D#$B8#$CD#$C6' '#$A8#$D1#$BD#$E1#$A2'(~I)'#$18
+    + #$CD#$D8#$DA#$A1' '#$B3#$CC#$DA#$A2#$BF' '#$C8#$E8#$CF#$E7#$CC#$E8#$C8#$E8
+    + #$BD'(~H)'#$0E#$D4#$DB#$A2#$BF#$E5' '#$D7#$DE#$B8#$DC'(~L)'#$19#$D7#$A2
+    + #$C8#$DA#$C4#$DB#$C2' '#$B3#$CF#$E1#$A2' ('#$C6#$E5#$BD#$C8#$E2#$BF')(~E)'#$10
+    + #$D4#$E1#$CA' '#$CA#$E8#$CF#$DA#$A8#$BA#$E9#$CF'(~W)'#$0D#$CA#$DB#$C6#$DA
+    + ' '#$B3#$E8#$CF#$CC'(~U)'#$07#$C6#$CD#$DA'(~N)'#$09#$B4#$E5#$D1#$E1#$A2
+    + '(~O)'#$14#$D7#$DB#$D7#$E8#$BD#$CC' '#$D7#$E1#$BD#$DB#$A2#$B5'(~S)...'#$07
+    + #$B5,
+    #$DD#$C1'(~P)'#$12#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$DB#$C2' '#$B3#$CF#$E1#$A2
+    + '(~A)'#$15#$D4#$DB#$D7#$E8#$C2#$DF#$C2' '#$A5#$A1#$B3#$BF#$E9#$E1'(~D)...'#$11
+    + #$B3#$E8#$CF#$CC#$CA#$C4#$E8#$C5' '#$B3#$CF#$E1#$A2'(~O)'#$06#$D7#$E1#$BD
+    + #$DB#$A2#$B5#$0B#$C8#$DF#$D6#$E8#$BE' 1 / 1'#$1D#$BF#$E1#$D7#$E8#$B3#$BD
+    + #$E7#$C8' '#$C2#$DD#$CF#$A2#$C2' '#$CB#$DA#$D6#$DA' '#$CA#$C4#$D1#$C2#$DA
+    + ' '#$D8#$E2#$EA#$09#$B3#$DA#$BD#$E1#$A2'(~T)'#$0D#$B3#$E7#$C8#$DC' '#$B3
+    + #$CF#$E1#$A2'(~C)'#$0B#$B8#$DB#$C8#$B3#$DA#$AC#$A1'(~P)'#$0C#$D7#$CA' '#$B8
+    + #$DD#$C6#$E1#$A2'(~A)'#$0E#$C2#$DA#$BA#$E9#$DA' '#$B3#$CF#$E1#$A2'(~R)'#$0C
+    + #$D8#$BD#$DA#$AC#$A1'(~D)...'#$10#$C6#$DA#$CC' '#$CA#$C4#$D1#$E1#$A2'(~N)...'#$17
+    + '(CMD.EXE '#$82's parancsok).'#$1B'(VirtualBox: jobb Ctr',
+    'l+Del)'#$07'12 '#$A2'r'#$A0's'#$07'24 '#$A2'r'#$A0's'#$0B'3 m'#$A0'sodperc'#$0B
+    + '5 m'#$A0'sodperc'#$0A'Kioszt'#$A0'sok'#$11'Besz'#$82'lget'#$8B' '#$81'gyn'#$94
+    + 'k'#$04'S'#$A3'g'#$A2#$0D'S'#$A3'g'#$A2' - Orsz'#$A0'g'#$0B'S'#$A3'g'#$A2
+    + ' - Eg'#$82'r'#$10'Az asztal s'#$A3'g'#$A2'ja'#$05'~S'#$A3'g'#$A2#$07'Alb'#$A0
+    + 'nia'#$0B'N'#$82'metorsz'#$A0'g'#$0D'Holdrasz'#$A0'll'#$A0's'#$0D'Latin-Amerika'#$09
+    + 'Anagramma"A kering'#$82'si rendszer 3D anat'#$A2'mi'#$A0'ja'#$0A'Angolsz'#$A0
+    + 'sz'#$1B#$90'v, h'#$A2'nap, nap ('#$90#$90#$90#$90,
+    '/HH/NN)'#$05'M'#$82'gse'#$09'El'#$8B'n'#$82'zet:'#$08'Alkalmaz&Nyomja meg a Ctrl+Alt+Del billenty'#$FB
+    + 't a'#$0D'D'#$82'lut'#$A0'n (PM):'#$0C'Architekt'#$A3'ra'#$13'T'#$94'm'#$94
+    + 'r'#$A1'tett arch'#$A1'vum'#$05'Ez'#$81'st'#$09'Le'#$A0'll'#$A1't'#$A0's'#$0C
+    + 'Le'#$A0'll'#$A1't'#$A0's...'#$0C'Asztromancia'#$0C'Csillag'#$A0'szat'#$0E
+    + 'Digit'#$A0'lis hang'#$0A'Ausztr'#$A0'lia'#$0E'D'#$82'lel'#$8B'tt (AM):'#$0C
+    + 'Rep'#$81'l'#$82's 1942'#$0D'~Le'#$A0'll'#$A1't'#$A0's...'#$15'DOS az A: me',
+    'ghajt'#$A2'r'#$A2'l'#$19'Atari ST teljes k'#$82'perny'#$8B'n'#$0E'Atari ST-ablak'#$0A
+    + 'Bash-ablak'#$15'Bash teljes k'#$82'perny'#$8B'n'#$0E'WIN-OS/2-ablak'#$19
+    + 'WIN-OS/2 teljes k'#$82'perny'#$8B'n'#$17'Zero PowerSheller-ablak"Zero PowerSheller teljes k'#$82
+    + 'perny'#$8B'n'#$06'H'#$A0'bor'#$A3#$09'Tankcsata'#$07'Torped'#$A2#$07'Belgium'#$07
+    + 'Bili'#$A0'rd'#$05'Feh'#$82'r'#$03'K'#$82'k'#$08'S'#$94't'#$82'tk'#$82'k'#$0B
+    + 'Jegyzett'#$94'm',
+    'b'#$09'Akaszt'#$A2'fa'#$1D'1. gomb: kijel'#$94'l'#$82's, megnyit'#$A0's'#$15
+    + '2. gomb: men'#$81'k, h'#$A3'z'#$A0's'#$08'Braz'#$A1'lia'#$05'Bronz'#$10
+    + 'Iratmegsemmis'#$A1't'#$8B#$05'Barna'#$06'Asztal'#$0A'Sz'#$A0'mol'#$A2'g'#$82
+    + 'p'#$06'Napt'#$A0'r'#$06'Kamera'#$06'Kanada'#$0A'K'#$82'pess'#$82'gek'#$15
+    + 'A k'#$82'perny'#$8B' k'#$82'pess'#$82'gei'#$09'T'#$82'glat'#$94'r'#$8B
+    + #$0F'Nyilas rejtv'#$82'ny Ez a sz'#$A0'm'#$A1't'#$A2'g'#$82'p haszn'#$A0
+    + 'latban van'#$09'M'#$A2'dos'#$A1't'#$A0's'#$0A'FTP-'#$81'gyf'#$82'l'#$0D,
+    'GitHub-'#$81'gyf'#$82'l'#$0D'Gopher-'#$81'gyf'#$82'l'#$0A'IRC-'#$81'gyf'#$82
+    + 'l'#$0A'SSH-'#$81'gyf'#$82'l'#$0A'SVN-'#$81'gyf'#$82'l'#$0E'Torrent-'#$81
+    + 'gyf'#$82'l'#$0D'Usenet-'#$81'gyf'#$82'l'#$0B'Beilleszt'#$82's'#$19'~Parancsikon beilleszt'#$82
+    + 'se'#$07#$9A'st'#$94'k'#$94's'#$0D'Rak'#$82'tav'#$82'delem'#$0B'Decibelm'#$82
+    + 'r'#$8B#$09'Be'#$A0'll'#$A1't'#$A0's'#$12'Gombok be'#$A0'll'#$A1't'#$A0
+    + 'sa:'#$11'Rendszerbe'#$A0'll'#$A1't'#$A0's'#$0D'Meger'#$8B's'#$A1't'#$82
+    + 'sek'#$18'T'#$A0'voli asztali kapcsolat'#$17'Videof',
+    'orm'#$A0'tum-'#$A0'talak'#$A1't'#$A2#$0C'Lemezm'#$A0'sol'#$A0's'#$16'Az asztal h'#$A0
+    + 'tt'#$82'rsz'#$A1'ne:'#$07'Sz'#$A1'nek:'#$10'Az asztal sz'#$A1'nei'#$08
+    + #$90'rvad'#$A0'sz'#$05'R'#$94'vid'#$12'~Lemez m'#$A0'sol'#$A0'sa...'#$14
+    + '~M'#$82'g egy l'#$82'trehoz'#$A0'sa'#$18'~Parancsikon l'#$82'trehoz'#$A0
+    + 'sa'#$0B'Cukorkafal'#$A2#$07'Ci'#$A0'nk'#$82'k'#$0D'S'#$94't'#$82't ci'#$A0
+    + 'nk'#$82'k'#$14'DOS teljes k'#$82'perny'#$8B'n'#$09'D'#$A0'maj'#$A0't'#$82
+    + 'k'#$05'D'#$A0'nia'#$05'D'#$A0'tum'#$0E'Tizedesjegyek:'#$13'Meg',
+    'er'#$8B's'#$A1't'#$82's k'#$82'r'#$82'se:'#$0B'K'#$82'miai rajz'#$10'~HTML-dokumentum'#$14
+    + '~Sz'#$94'veges dokumentum'#$06'Domin'#$A2#$05'Mappa'#$0F'Dupla kattint'#$A0
+    + 's'#$B1'Dupla kattint'#$A0's: mozgassa a cs'#$A3'szk'#$A0't, majd kattintson dupl'#$A0
+    + 'n a pr'#$A2'bater'#$81'letre (sz'#$A1'nt v'#$A0'lt, ha a dupla kattint'#$A0
+    + 'st felismeri). Sebess'#$82'g: a mutat'#$A2' '#$A3'tja ugyanakko',
+    'ra eg'#$82'rmozdulatn'#$A0'l.'#$04'Sakk'#$08'K'#$82'perny'#$8B#$18'Hexadecim'#$A0
+    + 'lis szerkeszt'#$8B#$07'Bevitel'#$0D'Spanyolorsz'#$A0'g'#$0C'OpenGL-teszt'#$0F
+    + 'Pr'#$A2'b'#$A0'lja ki itt'#$10'Egyes'#$81'lt '#$B5'llamok'#$08'Kotr'#$A2
+    + 'g'#$82'p'#$0F'OS2-Zero Int'#$82'z'#$8B#$05'Ablak'#$09'DOS-ablak'#$0A'OS/2-ablak'#$10
+    + 'Kijelentkez'#$82's...'#$0B'Parancsf'#$A0'jl'#$08'Adatf'#$A0'jl'#$0A'Finnorsz'#$A0
+    + 'g'#$0C'Id'#$8B'form'#$A0'tum:'#$08'Form'#$A0'z'#$A0's'#$0D'Fran',
+    'ciaorsz'#$A0'g'#$16'Friss'#$A1't'#$82'si gyakoris'#$A0'g:'#$09#$B5'ltal'#$A0
+    + 'nos'#$0C'Eszk'#$94'zkezel'#$8B#$0D'Feladatkezel'#$8B#$0F'H'#$A3'z'#$A0
+    + 's '#$82's ejt'#$82's:DH'#$A3'zza az objektumot az iratmegsemmis'#$A1't'#$8B
+    + 're (2. eg'#$82'rgomb) a t'#$94'rl'#$82'shez.'#$0C'Feh'#$82'rv'#$82'rsejt'#$04
+    + 'B'#$82'ka'#$13'Grep az OS2Zero-hoz'#$0D'Vil'#$A0'gossz'#$81'rke'#$0B'S'#$94
+    + 't'#$82'tsz'#$81'rke'#$10'Frakt'#$A0'lgener'#$A0'tor'#$10'Szudokugener'#$A0
+    + 'tor'#$11#$E9,
+    'tveszt'#$8B'gener'#$A0'tor'#$19'Keresztrejtv'#$82'ny-gener'#$A0'tor'#$03
+    + 'Id'#$8B#$0A'T'#$94'rt'#$82'nelem'#$16'Egy kis farm t'#$94'rt'#$82'nete#J'#$82
+    + 'gkorong - Sarkvid'#$82'ki Nemzeti Liga'#$03#$E0'ra'#$1C'Az objektum ide nem ejthet'#$8B
+    + '.'#$12'Rendszerinform'#$A0'ci'#$A2#$09#$EB'rinv'#$A0'zi'#$A2#$0F'OS/2 parancssor'#$0B
+    + 'Olaszorsz'#$A0'g'#$05'Jap'#$A0'n'#$05'S'#$A0'rga'#$07'J'#$A0't'#$82'kok'#$1B
+    + 'Nap, h'#$A2'nap, '#$82'v (NN/HH/'#$90#$90#$90#$90')',
+    #$1A'A Smilingsek apokalipszise'#$1E'A nyelvet a CONFIG.SYS t'#$A0'rolja'#$05
+    + 'Nyelv#A programok nyelve (SET LANGUAGE=):,A Feladatkezel'#$8B' (TASKMGR.EXE) nem tal'#$A0
+    + 'lhat'#$A2'.'#$12'V'#$A1'zvezet'#$82'k-szerel'#$8B#$0B'A: meghajt'#$A2#$0C
+    + 'MP3-lej'#$A0'tsz'#$A2#$09'Meghajt'#$A2'k'#$05'Lass'#$A3#$0A'Smilingsek'#$15
+    + 'A marslak'#$A2' bubor'#$82'kjai'#$0C'T'#$82'li j'#$A0't'#$82'kok'#$0A'Ab',
+    'laklista'#$0B'Ablaklista:'#$1E'Embl'#$82'ma az asztal indul'#$A0'sakor:'#$09
+    + 'Szabadid'#$8B#$06'Hossz'#$A3#$0D'A nyom hossza'#$0A'S'#$94't'#$82'tb'#$A1
+    + 'bor'#$1F'Shift + kattint'#$A0's az 1. gombbal'#$0A'Botkorm'#$A0'ny'#$0A
+    + 'Matematika'#$09'Sz'#$A2'mester'#$09'K'#$A2'dmester'#$0C'Helyi men'#$81
+    + 'k:'#$11'Telegram-'#$81'zenetek'#$0E'M'#$82'rt'#$82'kegys'#$82'gek'#$08
+    + 'Metrikus'#$08'Sz'#$A0'zl'#$A0'b'#$A3#$08'Id'#$8B'j'#$A0'r'#$A0's'#$08'Sablonok'#$1B
+    + 'H'#$A2'na',
+    'p, nap, '#$82'v (HH/NN/'#$90#$90#$90#$90')'#$11'Az '#$82'n '#$A0'llatkertem'#$0A
+    + 'Multim'#$82'dia'#$0B'Webb'#$94'ng'#$82'sz'#$8B#$06'Fekete'#$06'Sz'#$A0
+    + 'mok'#$08'Norv'#$82'gia'#$02#$E9'j'#$13'OS2-Zero hibakeres'#$8B#$0C#$B5
+    + 'lmosk'#$94'nyvek'#$05'Arany'#$14'A sz'#$A0'm'#$A1't'#$A2'g'#$82'p z'#$A0
+    + 'rolva'#$10'D'#$A0'tum sorrendje:'#$11#$B5'ttelep'#$A1't'#$8B' eszk'#$94
+    + 'z'#$0B'MI-eszk'#$94'z'#$94'k'#$11'H'#$A0'l'#$A2'zati eszk'#$94'z'#$94'k'#$1A
+    + 'Bejelentkezve: Felhaszn'#$A0'l'#$A2'&M'#$A0'r megnyit',
+    'ott objektum megnyit'#$A0'sakor:'#$17'Megnyit'#$A0's az ~Int'#$82'z'#$8B
+    + 'ben'#$06'Fest'#$82's'#$0E'Alap'#$82'rtelmez'#$82's'#$09'~Bet'#$FB'rend'#$12
+    + '~Kateg'#$A2'ria szerint'#$14'Lemez particion'#$A0'l'#$A0'sa'#$0B'Nincs eg'#$82
+    + 'r.'#$09'Paszi'#$A0'nsz'#$06'Orsz'#$A0'g'#$E6'Orsz'#$A0'g: az orsz'#$A0
+    + 'g k'#$A2'djai '#$82's form'#$A0'tumai (COUNTRY= sor a CONFIG.SYS-ben). Id'#$8B
+    + ', D'#$A0'tum, Sz'#$A0'mok: a Present',
+    'ation Manager programjainak form'#$A0'tumai (OS2.INI, PM_National). M'#$82
+    + 'gse: a megnyit'#$A0'skori '#$82'rt'#$82'kek; Alap'#$82'rtelmez'#$82's: az orsz'#$A0
+    + 'g '#$82'rt'#$82'kei.'#$09'Hollandia'#$1E#$9A'st'#$94'k'#$94'smutat'#$A2
+    + ' (a mutat'#$A2' nyoma)'#$07'Mutat'#$A2'k'#$0A'Portug'#$A0'lia'#$12'A szimb'#$A2
+    + 'lum helye:'#$0E'Termel'#$82'kenys'#$82'g'#$0D'Tulajdons'#$A0'gok'#$0F'N'#$82
+    + 'gy egy sorban'#$1C,
+    'Ha van azonos nev'#$FB' objektum:'#$04'Teke'#$05'Gyors'#$10'Parancsk'#$82
+    + 'zik'#$94'nyv'#$09#$B5'tnevez'#$82's'#$12'K'#$82'perny'#$8B'felbont'#$A0
+    + 's:'#$05'Siker'#$05'Piros'#$0A'S'#$94't'#$82'tpiros'#$06'Rulett'#$12'Egyes'#$81
+    + 'lt Kir'#$A0'lys'#$A0'g'#$1F'Automatikus '#$94'sszefoglal'#$A2' (Sumy)'#$08
+    + 'Tudom'#$A0'ny'#$0B'Elv'#$A0'laszt'#$A2':'#$10'Listaelv'#$A0'laszt'#$A2
+    + ':'#$0B'Tizedesjel:'#$10'Ezreselv'#$A0'laszt'#$A2':'#$17'T'#$A0'voliasztal-kiszolg',
+    #$A0'l'#$A2#$0E'SSH-kiszolg'#$A0'l'#$A2#$0D'Webkiszolg'#$A0'l'#$A2#$0F'J'#$A0
+    + 't'#$82'kkiszolg'#$A0'l'#$A2#$10'Bolyg'#$A2'szimul'#$A0'tor'#$0A'Labdar'#$A3
+    + 'g'#$A0's'#$14'Paszi'#$A0'nsz - Klondike'#$0C'Sz'#$82'lcsatorna$Eg'#$82
+    + 'r - dupla kattint'#$A0's k'#$82'sleltet'#$82'se:'#$A6'Eg'#$82'r: kattint'#$A0
+    + 's kijel'#$94'l, dupla kattint'#$A0's megnyit, a 2. gomb men'#$81't nyit. Billenty'#$FB
+    + 'zet: nyilak, Enter, Shift',
+    '+F10 (men'#$81'), Ctrl+Esc (ablakok), F5, Del, Backspace, Alt+F4.'#$0B
+    + 'Statisztika'#$10'J'#$A0't'#$82'kstatisztika8A j'#$A0't'#$82'kstatisztika nem '#$82
+    + 'rhet'#$8B' el (hi'#$A0'nyzik a GAMERS.DLL)'#$17'H'#$8B'm'#$82'rs'#$82'klet-statisztika'#$0A
+    + 'Sv'#$82'dorsz'#$A0'g'#$05'Sv'#$A0'jc'#$06'T'#$94'rl'#$82's'#$0D'P'#$82
+    + 'nznem jele:'#$08'Rendszer'#$11'OS2-Zero rendszer'#$0E'OS/2 biztons'#$A0
+    + 'g'#$13'Per',
+    'i'#$A2'dusos rendszer'#$10'A mutat'#$A2' m'#$82'rete:'#$13'Nyomk'#$94'vet'#$82
+    + 'si puffer'#$0B'Technol'#$A2'gia'#$10'Terhel'#$82'ses teszt'#$11'Jogos'#$A1
+    + 'tv'#$A0'nyvizsga'#$05'Am'#$8B'ba'#$08'Am'#$8B'ba 3D'#$03'C'#$A1'm'#$04
+    + 'C'#$A1'm:'#$11'Az objektum c'#$A1'me:'#$0D'Hanoi tornyai'#$07'Ford'#$A1
+    + 't'#$A2#$08'Eg'#$82'rfog'#$A2'*T'#$A3'l sok megnyitott ablak. Z'#$A0'rjon be egyet.,T'#$A3
+    + 'l sok munkamenet: z'#$A0'rjon be egy pro',
+    'gramot.'#$08'Tr'#$A2'fe'#$A0'k:'#$1F'Egy mappa nem ejthet'#$8B' '#$94'nmag'#$A0
+    + 'ba.QMeghajt'#$A2' nem helyezhet'#$8B' '#$A0't '#$82's nem m'#$A0'solhat'#$A2
+    + '; a Ctrl+Shift parancsikont hoz l'#$82'tre.'#$18'UniPascal-adminisztr'#$A0
+    + 'ci'#$A2#$1B'A Feladatkezel'#$8B'vel z'#$A0'rja be'#$17'VCCTL - Cement '#$82
+    + 's beton'#$13'Sz'#$A0'm'#$A1't'#$A2'g'#$82'p z'#$A0'rol'#$A0'sa'#$04'Z'#$94
+    + 'ld'#$09'S'#$94't'#$82'tz'#$94'ld'#$0D'Virtualiz'#$A0'l',
+    #$A0's'#$0B'K'#$82'pn'#$82'zeget'#$8B#$0D'Videon'#$82'zeget'#$8B#$12'A mutat'#$A2
+    + ' sebess'#$82'ge'#$11'Kezd'#$8B' nulla (0,5)'#$1D'a megl'#$82'v'#$8B' ablak megjelen'#$A1
+    + 't'#$82'se'#$18'sz'#$A0'm hozz'#$A0'ad'#$A0'sa a n'#$82'vhez'#$1C'a nem v'#$A0
+    + 'laszol'#$A2' alkalmaz'#$A0'st.'#$05'nincs figyelmeztet'#$82's, nincs l'#$82
+    + 'trehoz'#$A0's'#$15'feh'#$82'r, fekete szeg'#$82'ly'#$0F'csak az 1. gomb'#$14
+    + '2. gomb ('#$82's 1. gomb)'#$1C'felcse',
+    'r'#$82'lt gombok (balkezes)'#$16'kattint'#$A0's a 2. gombbal kattint'#$A0
+    + 's a 3. (k'#$94'z'#$82'ps'#$8B') gombbal)dupla kattint'#$A0's az 1. gombbal az asztalon'#$09
+    + 'jobbkezes'#$0C'r'#$82'szletek...'#$0D'felold'#$A0's'#$A0'hoz.'#$0F#$82
+    + 's z'#$A0'rolva van.)'#$82's a k'#$82's'#$8B'bb ind'#$A1'tott programok haszn'#$A0
+    + 'lj'#$A0'k'#$1C'f'#$81'gg'#$8B'leges frekvencia Hz-ben'#$08'balkezes'#$0E,
+    'nagy (32 x 32)'#$0B'kattint'#$A0'sig'#$1B'a rendszer le'#$A0'll'#$A1't'#$A0
+    + 'sa el'#$8B'tt'#$13'mappa t'#$94'rl'#$82'se el'#$8B'tt#f'#$A0'jl vagy parancsikon t'#$94
+    + 'rl'#$82'se el'#$8B'tt#sz'#$82'less'#$82'g x magass'#$A0'g x sz'#$A1'nek sz'#$A0
+    + 'ma'#$15'fekete, feh'#$82'r szeg'#$82'ly'#$10'norm'#$A0'l (16 x 16)'#$13
+    + #$A3'j ablak megnyit'#$A0'sa'#$0D'0.1-es verzi'#$A2#$1E'Lemez ~ellen'#$8B
+    + 'rz'#$82'se/jav'#$A1't'#$A0'sa...'#$06'~Ma',
+    'ppa'#$0B'~Sz'#$81'l'#$8B'mappa'#$10'OS2-Zero ~Int'#$82'z'#$8B#$18'Statisztika e~xport'#$A0
+    + 'l'#$A0'sa'#$08'~Bez'#$A0'r'#$A0's'#$0C'~Parancsf'#$A0'jl'#$13'Lemez ~form'#$A0
+    + 'z'#$A0'sa...'#$0E'~Feladatkezel'#$8B#$10'~Bitt'#$82'rk'#$82'pes k'#$82
+    + 'p'#$1B'Statisztika ~import'#$A0'l'#$A0'sa...'#$13'~Rendszerinform'#$A0
+    + 'ci'#$A2#$17'Kijel'#$94'l'#$82's ~megford'#$A1't'#$A0'sa'#$0F'Parancs~sor itt'#$0B
+    + '~Ablaklista'#$1A'S~zerkeszt'#$82's (Jegyzett',
+    #$94'mb)'#$0C'~Webb'#$94'ng'#$82'sz'#$8B#$0C'~Rendezetlen'#$03#$E9'~j'#$0A
+    + '~Megnyit'#$A0's'#$17'~Rendszerbe'#$A0'll'#$A1't'#$A0'sok...'#$0E'~Tulajdons'#$A0
+    + 'gok'#$0B'~Elrendez'#$82's'#$19'R'#$82'szletes ~statisztika...'#$09'~Rendez'#$82
+    + 's'#$0B'Be'#$A0'll'#$A1't'#$A0'sok'#$0C'1. oldal / 1'#$1F'Az asztal azonnal nyelvet v'#$A0
+    + 'lt.'#$08'~Kiv'#$A0'g'#$A0's'#$08'M'#$A0's~ol'#$A0's'#$0C'~Beilleszt'#$82
+    + 's'#$15'~Az '#$94'sszes kijel'#$94'l'#$82'se'#$0A'F~riss'#$A1't'#$82's'#$0A,
+    '~T'#$94'rl'#$82's...'#$0D#$B5't~nevez'#$82's...#(CMD.EXE dan perintah-perintahnya).'#$1C
+    + '(VirtualBox: Ctrl kanan+Del)'#$06'12 jam'#$06'24 jam'#$07'3 detik'#$07
+    + '5 detik'#$08'Pemetaan'#$0F'Agen percakapan'#$07'Bantuan'#$10'Bantuan - Negara'#$11
+    + 'Bantuan - Tetikus'#$0F'Bantuan desktop'#$08'~Bantuan'#$07'Albania'#$06
+    + 'Jerman'#$13'Pendaratan di Bulan'#$0D'Amerik',
+    'a Latin'#$07'Anagram!Anatomi 3D sistem peredaran darah'#$08'Imperial'#$1F
+    + 'Tahun, bulan, hari (TTTT/BB/HH)'#$05'Batal'#$0A'Pratinjau:'#$08'Terapkan'#$18
+    + 'Tekan Ctrl+Alt+Del untuk'#$0B'Siang (PM):'#$0A'Arsitektur'#$11'Arsip terkompresi'#$05
+    + 'Perak'#$07'Matikan'#$0A'Matikan...'#$0A'Astromansi'#$09'Astronomi'#$0D
+    + 'Audio digital'#$09'Australia'#$0A'P',
+    'agi (AM):'#$10'Penerbangan 1942'#$0B'~Matikan...'#$0B'DOS dari A:'#$14
+    + 'Atari ST layar penuh'#$10'Jendela Atari ST'#$0C'Jendela Bash'#$10'Bash layar penuh'#$10
+    + 'Jendela WIN-OS/2'#$14'WIN-OS/2 layar penuh'#$19'Jendela Zero PowerSheller'#$1D
+    + 'Zero PowerSheller layar penuh'#$06'Perang'#$10'Pertempuran tank'#$0C'Perang kapal'#$06
+    + 'Belg',
+    'ia'#$06'Biliar'#$05'Putih'#$04'Biru'#$08'Biru tua'#$07'Notepad'#$0A'Tebak kata'#$15
+    + 'Tombol 1: pilih, buka'#$15'Tombol 2: menu, seret'#$06'Brasil'#$08'Perunggu'#$0A
+    + 'Penghancur'#$07'Cokelat'#$07'Desktop'#$0A'Kalkulator'#$08'Kalender'#$06
+    + 'Kamera'#$09'Kemampuan'#$0F'Kemampuan layar'#$0C'Pemecah bata'#$0F'Teka-teki panah'#$1B
+    + 'Komputer ini sedang dipakai'#$04'Ubah'#$09'Kli',
+    'en FTP'#$0C'Klien GitHub'#$0C'Klien Gopher'#$09'Klien IRC'#$09'Klien SSH'#$09
+    + 'Klien SVN'#$0D'Klien Torrent'#$0C'Klien Usenet'#$06'Tempel'#$10'Tempel ~pintasan'#$05
+    + 'Komet'#$10'Pertahanan rudal'#$10'Pengukur desibel'#$0A'Pengaturan'#$12
+    + 'Pengaturan tombol:'#$11'Pengaturan sistem'#$0A'Konfirmasi'#$1A'Koneksi desktop jarak jauh'#$18
+    + 'Pengonversi fo',
+    'rmat video'#$0C'Salin cakram'#$14'Warna latar desktop:'#$06'Warna:'#$0D
+    + 'Warna desktop'#$12'Pemburu urat bijih'#$06'Pendek'#$10'~Salin cakram...'#$0A
+    + 'Buat ~lagi'#$0E'Buat ~pintasan'#$0E'Pemakan permen'#$08'Sian tua'#$0F'DOS layar penuh'#$03
+    + 'Dam'#$07'Denmark'#$07'Tanggal'#$08'Desimal:'#$19'Minta konfirmasi sebelum:'#$0C
+    + 'Gambar kimia'#$0D'Dokumen ~HT',
+    'ML'#$0D'Dokumen ~teks'#$06'Domino'#$06'Folder'#$0A'Klik ganda'#$AE'Klik ganda: geser penggeser, lalu klik ganda di area uji (warnanya berubah jika klik ganda dikenali). Kecepatan: jarak yang ditempuh penunjuk untuk gerakan tetikus yang sama.'#$05
+    + 'Catur'#$05'Layar'#$10'Penyunting heksa'#$07'Masukan'#$07,
+    'Spanyol'#$0A'Uji OpenGL'#$0B'Uji di sini'#$0F'Amerika Serikat'#$0A'Ekskavator'#$13
+    + 'Penjelajah OS2-Zero'#$07'Jendela'#$0B'Jendela DOS'#$0C'Jendela OS/2'#$0E
+    + 'Keluar sesi...'#$0F'Berkas perintah'#$0B'Berkas data'#$09'Finlandia'#$0D
+    + 'Format waktu:'#$0B'Pemformatan'#$07'Prancis'#$15'Kecepatan penyegaran:'#$04
+    + 'Umum'#$13'Pengelola perangkat'#$0F'Pengelola',
+    ' tugas'#$10'Seret dan lepas:@Seret objek ke penghancur (tombol tetikus 2) untuk menghapusnya.'#$0F
+    + 'Sel darah putih'#$05'Katak'#$12'Grep untuk OS2Zero'#$0C'Abu-abu muda'#$0B
+    + 'Abu-abu tua'#$0F'Pembuat fraktal'#$0E'Pembuat Sudoku'#$0F'Pembuat labirin'#$18
+    + 'Pembuat teka-teki silang'#$05'Waktu'#$07'Sejarah'#$16'Kisah peterna',
+    'kan kecil'#$1B'Hoki - Liga nasional Arktik'#$03'Jam"Objek tidak dapat dilepas di sini.'#$10
+    + 'Informasi sistem'#$13'Invasi luar angkasa'#$14'Prompt perintah OS/2'#$06
+    + 'Italia'#$06'Jepang'#$06'Kuning'#$09'Permainan'#$1F'Hari, bulan, tahun (HH/BB/TTTT)'#$14
+    + 'Kiamat para Smilings'#$1D'Bahasa disimpan di CONFIG.SYS'#$06'Bahas',
+    'a'#$1F'Bahasa program (SET LANGUAGE=):.Pengelola tugas (TASKMGR.EXE) tidak ditemukan.'#$10
+    + 'Si Tukang Ledeng'#$07'Drive A'#$0B'Pemutar MP3'#$05'Drive'#$06'Lambat'#$0D
+    + 'Para Smilings'#$11'Gelembung si Mars'#$16'Permainan musim dingin'#$0E'Daftar jendela'#$0F
+    + 'Daftar jendela:'#$1A'Logo saat desktop dimulai:'#$07'Hiburan'#$07'Pa',
+    'njang'#$0D'Panjang jejak'#$0B'Magenta tua'#$15'Shift + klik tombol 1'#$0E
+    + 'Stik permainan'#$0A'Matematika'#$09'Ahli kata'#$09'Ahli kode'#$0D'Menu konteks:'#$0E
+    + 'Pesan Telegram'#$0D'Satuan ukuran'#$06'Metrik'#$05'Lipan'#$09'Pewaktuan'#$07
+    + 'Templat'#$1F'Bulan, hari, tahun (BB/HH/TTTT)'#$10'Kebun binatangku'#$0A
+    + 'Multimedia'#$0C'Peramban web'#$05'Hitam'#$05'A',
+    'ngka'#$08'Norwegia'#$04'Baru'#$11'Debugger OS2-Zero'#$0C'Tafsir mimpi'#$04
+    + 'Emas'#$11'Komputer terkunci'#$0F'Urutan tanggal:'#$0C'Alat migrasi'#$07
+    + 'Alat AI'#$0D'Alat jaringan'#$17'Masuk sebagai: Pengguna&Saat membuka objek yang sudah terbuka:'#$13
+    + 'Buka di ~Penjelajah'#$07'Melukis'#$06'Bawaan'#$0D'Urutan ~abjad'#$11'Menurut ~kategori'#$0E,
+    'Partisi cakram'#$0E'Tanpa tetikus.'#$09'Kesabaran'#$06'Negara'#$C6'Negara: kode dan format negara (baris COUNTRY= di CONFIG.SYS). Waktu, Tanggal, Angka: format program Presentation Manager (OS2.INI, PM_National). Batal: nilai saat buku dibuka; Bawaan: nilai negara.'#$07
+    + 'Belanda'#$1F,
+    'Penunjuk komet (jejak penunjuk)'#$08'Penunjuk'#$08'Portugal'#$0E'Posisi simbol:'#$0D
+    + 'Produktivitas'#$08'Properti'#$0D'Empat sebaris%Jika ada objek dengan nama yang sama:'#$05
+    + 'Cepat'#$12'Referensi perintah'#$0A'Ganti nama'#$0F'Resolusi layar:'#$08
+    + 'Berhasil'#$05'Merah'#$09'Merah tua'#$05'Rolet'#$0D'Britania Raya'#$19'Ringkasan otomati',
+    's (Sumy)'#$05'Sains'#$08'Pemisah:'#$0F'Pemisah daftar:'#$10'Pemisah desimal:'#$0F
+    + 'Pemisah ribuan:'#$19'Server desktop jarak jauh'#$0A'Server SSH'#$0A'Server web'#$10
+    + 'Server permainan'#$10'Simulator planet'#$0A'Sepak bola'#$14'Solitaire - Klondike'#$10
+    + 'Terowongan angin'#$1A'Tetikus - jeda klik ganda:'#$A8'Tetikus: klik untuk mem',
+    'ilih, klik ganda untuk membuka, tombol 2 untuk menu. Papan ketik: panah, Enter, Shift+F10 (menu), Ctrl+Esc (jendela), F5, Del, Backspace, Alt+F4.'#$09
+    + 'Statistik'#$13'Statistik permainan9Statistik permainan tidak tersedia (GAMERS.DLL tidak ada)'#$0E
+    + 'Statistik suhu'#$06'Swedi',
+    'a'#$05'Swiss'#$05'Hapus'#$11'Simbol mata uang:'#$06'Sistem'#$0F'Sistem OS2-Zero'#$0D
+    + 'Keamanan OS/2'#$0E'Tabel periodik'#$10'Ukuran penunjuk:'#$0F'Penyangga jejak'#$09
+    + 'Teknologi'#$09'Uji beban'#$0D'Uji mengemudi'#$0C'Tiga sebaris'#$0F'Tiga sebaris 3D'#$05
+    + 'Judul'#$06'Judul:'#$0C'Judul objek:'#$0C'Menara Hanoi'#$11'Penerjemah bahasa'#$0F
+    + 'Perangkap tikus+T',
+    'erlalu banyak jendela terbuka. Tutup satu.*Terlalu banyak sesi: tutup sebuah program.'#$0B
+    + 'Trofi untuk4Folder tidak dapat dilepas ke dalam dirinya sendiri.HDrive tidak dapat dipindahkan atau disalin; Ctrl+Shift membuat pintasan.'#$16
+    + 'Administrasi UniPascal%Gunakan',
+    ' Pengelola tugas untuk menutup'#$17'VCCTL - Semen dan beton'#$0E'Kunci komputer'#$05
+    + 'Hijau'#$09'Hijau tua'#$0C'Virtualisasi'#$0F'Penampil gambar'#$0E'Penampil video'#$12
+    + 'Kecepatan penunjuk'#$12'Nol di depan (0,5)'#$1A'tampilkan jendela yang ada'#$19
+    + 'tambahkan nomor pada nama'#$1E'aplikasi yang tidak merespons.'#$09'ti',
+    'dak ada!peringatkan dan jangan buat objek'#$11'putih, tepi hitam'#$0E'hanya tombol 1'#$17
+    + 'tombol 2 (dan tombol 1)'#$16'tombol ditukar (kidal)'#$0D'klik tombol 2'#$16
+    + 'klik tombol 3 (tengah)'#$1E'klik ganda tombol 1 di desktop'#$0C'tangan kanan'#$0D
+    + 'terperinci...'#$11'membuka kuncinya.'#$12'dan telah dikunci.1',
+    'dan dipakai oleh program yang dijalankan kemudian'#$1B'frekuensi vertikal dalam Hz'#$05
+    + 'kidal'#$0F'besar (32 x 32)'#$0F'sampai ada klik'#$10'mematikan sistem'#$10
+    + 'menghapus folder'#$1E'menghapus berkas atau pintasan'#$1D'lebar x tinggi x jumlah warna'#$11
+    + 'hitam, tepi putih'#$10'normal (16 x 16)'#$11'buka jen',
+    'dela baru'#$09'versi 0.1'#$1C'~Analisis/perbaiki cakram...'#$07'~Folder'#$0D
+    + 'Folder ~induk'#$14'~Penjelajah OS2-Zero'#$11'~Ekspor statistik'#$06'~Tutup'#$10
+    + 'Berkas ~perintah'#$11'~Format cakram...'#$10'Pengelola ~tugas'#$0E'Gambar ~bitmap'#$13
+    + '~Impor statistik...'#$11'~Informasi sistem'#$0E'Balik ~pilihan'#$18'Prompt ~perintah ',
+    'di sini'#$0F'~Daftar jendela'#$12'~Sunting (Notepad)'#$0D'Peramban ~web'#$10
+    + '~Tidak diurutkan'#$05'~Baru'#$05'~Buka'#$15'~Pengaturan sistem...'#$09
+    + 'P~roperti'#$0B'~Atur ulang'#$18'Statistik ~terperinci...'#$08'~Urutkan'#$0A
+    + 'Pengaturan'#$10'Halaman 1 dari 1 Bahasa desktop langsung berubah.'#$07
+    + '~Potong'#$06'~Salin'#$07'~Tempel'#$0C'Pilih ',
+    '~semua'#$09'~Segarkan'#$09'~Hapus...'#$0E'Ganti ~nama...'#$14'(CMD.EXE, '#$A5
+    + #$BA#$E8#$BC#$E0#$B5#$D2#$DD').'#$19'(VirtualBox: '#$CA#$D1' Ctrl+Del)'#$07
+    + '12 '#$B5#$A2#$BD#$E0#$07'24 '#$B5#$A2#$BD#$E0#$09'3 '#$D7#$E0#$B3#$E0#$A2
+    + #$BF#$DD#$09'5 '#$D7#$E0#$B3#$E0#$A2#$BF#$DD#$09#$D8#$A2#$B8#$DB#$B3#$E0
+    + #$B5#$D2#$DD#$0E#$D7#$A2#$CB#$DA#$D6#$C1#$DA' '#$AC#$BA#$E0#$A2#$BD#$E8
+    + #$04#$D7#$D8#$DA#$CD#$0A#$D7#$D8#$DA#$CD' - '#$C4#$E1#$D5#$0B#$D7#$D8#$DA
+    + #$CD' - '#$CC#$E6#$D7#$E8#$10#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8
+    + ' '#$D7#$D8#$DA#$CD#$08#$D7#$D8#$DA#$CD'(~H)'#$09#$A4#$D1#$E8#$CA#$E1#$C6
+    + #$DB#$CD#$DA#$06#$BA#$CF#$E8#$CC#$C6#$DB#$15#$B8#$A2#$C4#$E8#$CF#$C6' '#$CC
+    + #$E1#$D1#$E0' '#$A6#$D2#$DB#$CD#$DD#$D4#$DB#$B3#$E0#$0F#$D1#$E8#$CD#$DA
+    + #$BD#$DB#$C6#$E8' '#$A4#$CC,
+    #$E0#$CF#$DB#$B3#$0E#$A4#$B3#$E8#$D6#$CF' '#$A4#$C4#$D1#$DD#$CA#$C4#$D1
+    + #$DD'!'#$CF#$B3#$E8#$C2' '#$C8#$CF#$DB#$B8#$D1#$C6#$DA' '#$D4#$E8#$CD#$D4
+    + #$D7#$E8#$C3#$E0#$CD' 3D '#$A4#$A2#$B5#$CF#$B8#$C6#$E0#$10#$A5#$A2#$B5#$E8
+    + #$D1#$E5'-'#$D7#$E8#$CD#$DA#$B3#$E8#$D7#$C6#$E8#$1E#$D4#$CF#$E8#$D6', '#$C2
+    + #$DB#$A2#$B5#$D2#$DD', '#$C4#$DB#$C6' (YYYY/MM/DD)'#$05#$CF#$C4#$E8#$C4
+    + #$DD#$08#$CC#$DD#$C6#$E8#$C6#$E5#$BD':'#$08#$A4#$C6#$E8#$D4#$CD#$DB#$D7
+    + #$DD#$14#$C2#$E0#$CF#$E0#$CD#$D1#$DD' Ctrl+Alt+Del'#$14#$CC#$C5#$E8#$CD
+    + #$DA#$D8#$E8#$C6#$C4' '#$C6#$A2#$C2#$CF' (PM):'#$0B#$D4#$DA#$D7#$E8#$C2
+    + #$DD#$D5#$DB#$D1#$E8#$C8#$0E#$D7#$A2#$B3#$DD#$B8#$DB#$C2' '#$D7#$A2#$B5
+    + #$E8#$CF#$D8#$06#$CA#$E0#$D2#$E8#$D2#$DB#$06#$D7#$E8#$C3#$B5#$DB#$C2#$0F
+    + #$D7#$E8#$C3#$B5#$DB#$C2#$B5#$E4#$D2#$DB#$D7#$DD'...'#$09#$BA#$E8#$CD#$E5
+    + #$C2#$DB#$D6#$E8#$CD#$0B#$B4#$B5#$E5#$D2#$D5#$DA#$D7#$E8#$C2#$E8#$CF#$0D
+    + #$BF#$DB#$BA#$DB#$BD#$D1#$E8,
+    ' '#$C5#$E8#$D4#$C6#$DB#$0B#$A5#$D7#$E8#$BD#$E8#$CF#$E1#$D1#$DB#$CD#$DA
+    + #$15#$CC#$C5#$E8#$CD#$DA#$D8#$E8#$C6#$C4' '#$CC#$E4#$C4#$D1#$DD' (AM):'#$0C
+    + #$D4#$DA#$CD#$DD#$CD#$DA#$C6' 1942'#$13#$D7#$E8#$C3#$B5#$DB#$C2#$B5#$E4
+    + #$D2#$DB#$D7#$DD'(~D)...'#$0B'A: '#$C6#$DB#$A2#$C4' DOS'#$13#$C8#$DE#$CF
+    + #$E8#$C1' '#$C8#$CF#$C4#$E0' Atari ST'#$0E'Atari ST '#$B3#$DB#$BD#$B3#$DB
+    + #$0A'Bash '#$B3#$DB#$BD#$B3#$DB#$0F#$C8#$DE#$CF#$E8#$C1' '#$C8#$CF#$C4#$E0
+    + ' Bash'#$0E'WIN-OS/2 '#$B3#$DB#$BD#$B3#$DB#$13#$C8#$DE#$CF#$E8#$C1' '#$C8
+    + #$CF#$C4#$E0' WIN-OS/2'#$17'Zero PowerSheller '#$B3#$DB#$BD#$B3#$DB#$1C
+    + #$C8#$DE#$CF#$E8#$C1' '#$C8#$CF#$C4#$E0' Zero PowerSheller'#$05#$CD#$DD
+    + #$C4#$E8#$C5#$0C#$BD#$E8#$CD#$DA#$A2#$B3#$E8' '#$B3#$DA#$D2#$B5,
+    #$0A#$C6#$E6#$B3#$DA' '#$CD#$DD#$C4#$E8#$C5#$08#$CA#$E0#$D1#$E8#$BA#$DB
+    + #$CD#$A2#$0B#$CA#$DB#$D1#$DB#$CD#$CF#$E8#$BF#$E8#$D7#$E8#$04#$CA#$DB#$D2
+    + #$DB#$04#$C6#$DC#$D1#$DB#$08#$B3#$BF#$DD' '#$C6#$DC#$D1#$DB#$0E#$BD#$DB
+    + #$C8#$E8#$C8#$C1#$DB' '#$C8#$DD#$D7#$E8#$C2#$B3#$07#$C6#$E1#$C1#$DD#$B5
+    + #$A2#$CA#$1A#$B5#$DD#$A2#$BF#$DB' 1: '#$A5#$CD#$E8#$B3#$E0', '#$C2#$E0#$CF
+    + #$E0#$CD#$DD#$D4#$DB#$B3#$E0#$18#$B5#$DD#$A2#$BF#$DB' 2: '#$CC#$E0#$C6#$DD
+    + ', '#$AB#$D2#$E0#$CD#$DD#$D4#$DB#$B3#$E0#$08#$CA#$E8#$CF#$E0#$BA#$DB#$D1
+    + #$E8#$04#$B3#$A2#$B8#$DD#$0C#$D8#$CF#$DB#$CD#$DD#$D4' '#$CD#$A2#$C2#$E8
+    + #$CF#$04#$B3#$A2#$C4#$DD#$0B#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8
+    + #$08#$B5#$C1#$B3#$CD#$A2#$C2#$E8#$CF#$06#$C8#$A2#$B8#$DA#$A2#$B5#$08#$B3
+    + #$E8#$CD#$DA#$CC#$E0#$CF#$DA#$05#$B3#$E0#$C6#$BF#$DA#$0B#$D7#$DA#$CC#$CF
+    + #$E8#$C3#$E8#$CD#$B5#$D2#$DD#$11#$C8#$CF#$C4#$E0#$CD' '#$D7#$DA#$CC#$CF
+    + #$E8#$C3#$E8#$CD#$B5#$D2#$DD#$11#$A6#$BD#$E8#$BD#$DB#$B5#$E0' '#$AF#$BF
+    + #$E0#$CD#$DD#$D4#$DB#$B3#$E0#$0A#$CA#$DA#$C1#$B5,
+    #$D2' '#$AF#$B5#$BD#$DD#$11#$A7' '#$B5#$C1#$B3' '#$CA#$D2#$B3#$E0#$CD#$D1
+    + #$E8#$D1#$DB#$C4#$E0#$06#$CA#$C4#$D1#$DB#$D7#$DD#$0B'FTP '#$B3#$E8#$D1#$E2
+    + #$A2#$BD#$E8#$0E'GitHub '#$B3#$E8#$D1#$E2#$A2#$BD#$E8#$0E'Gopher '#$B3#$E8
+    + #$D1#$E2#$A2#$BD#$E8#$0B'IRC '#$B3#$E8#$D1#$E2#$A2#$BD#$E8#$0B'SSH '#$B3
+    + #$E8#$D1#$E2#$A2#$BD#$E8#$0B'SVN '#$B3#$E8#$D1#$E2#$A2#$BD#$E8#$0F'Torrent '#$B3
+    + #$E8#$D1#$E2#$A2#$BD#$E8#$0E'Usenet '#$B3#$E8#$D1#$E2#$A2#$BD#$E8#$06#$A4
+    + #$A2#$BD#$DB#$D7#$DD#$15#$D5#$DA#$CF#$E8#$BD#$E8#$E8#$B3#$BD#$E8' '#$A4
+    + #$A2#$BD#$DB#$D7#$DD'(~H)'#$07#$C5#$DE#$CC#$B3#$E1#$C2#$DD#$0E#$B3#$E8#$D6
+    + #$DB#$C8#$C1#$DB' '#$CF#$B3#$E8#$D6#$C1#$E0#$0D#$BF#$E0#$D7#$DB#$CA#$E0
+    + #$D1#$E8' '#$CC#$DA#$C8#$B3#$06#$D7#$A2#$CF#$B8#$C6#$E0#$0F#$B5#$DD#$A2
+    + #$BF#$DB#$B5#$D2' '#$D7#$A2#$CF#$B8#$C6#$E0':'#$10#$D4#$E8#$CD#$D4#$D7#$E8
+    + #$C3#$E0#$CD' '#$D7#$A2#$CF#$B8#$C6#$E0#$0A#$C4#$DF#$C0#$DC#$B3#$CF#$C1,
+    #$B5#$D2#$DD#$16#$C4#$DE#$CF' '#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8
+    + #$E8' '#$D7#$A2#$C8#$CF#$E8#$B3#$13#$D4#$DC#$BF#$DB#$CD#$E4' '#$CF#$DE#$C8
+    + ' '#$C8#$CF#$DB#$D4#$CF#$E8#$C2#$B3#$0B#$C9#$E8#$D1#$DA#$C8#$DB' '#$C6#$B3
+    + #$D1#$DD#$1A#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$D8#$DB#$C6
+    + #$E8#$C6#$E0#$D1#$E0' '#$CA#$C1#$E8#$C1':'#$08#$CA#$C1#$E8#$C1#$B5#$D2#$DD
+    + ':'#$13#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$CA#$C1#$E8#$C1#$B5
+    + #$D2#$DD#$0A#$C6#$CF' '#$CA#$E1#$BD#$E0#$B5#$DA#$CF#$04#$D7#$C1#$E8#$C1
+    + #$14#$C9#$E8#$D1#$DA#$C8#$DB' '#$C6#$B3#$D1#$DB#$D7#$DD'(~Y)...'#$12#$A6
+    + #$C6#$E8#$C6#$E4#$A2#$C4#$DD' '#$CF#$B8#$DB#$D7#$DD'(~A)'#$14#$D5#$DA#$CF
+    + #$E8#$BD#$E8#$E8#$B3#$BD#$E8' '#$CF#$B8#$DB#$D7#$DD'(~S)'#$0D#$D7#$DB#$D8
+    + #$DB' '#$C2#$DB#$C6#$E8#$C6#$DD#$D4#$D4#$09#$D8#$D7#$DB#$CF#$DD#$C6#$DC
+    + #$D1#$DB#$0D#$B3#$BF#$DD' '#$D8#$D7#$DB#$CF#$DD#$C6#$DC#$D1#$DB#$0E#$C8
+    + #$DE#$CF#$E8#$C1' '#$C8#$CF#$C4#$E0' DOS'#$07#$B8#$E0#$B3#$CF#$E8#$D7#$E8
+    + #$0A#$BF,
+    #$E0#$C6#$E8#$CC#$DA#$CF#$E8#$B3#$E8#$06#$C4#$DB#$C6#$DA#$A2#$B3#$0F#$C4
+    + #$D5#$CC#$DA#$A2#$D5' '#$A4#$A2#$B3#$DB#$B5#$D2#$DD':'#$17#$A6#$C4#$CF' '#$CC
+    + #$E4#$C4#$D1#$DD' '#$C4#$DF#$C0#$DC#$B3#$CF#$C1' '#$B3#$E1#$D2#$DD':'#$0E
+    + #$CF#$DA#$D7#$DA#$CD#$C6#$DB#$B3' '#$B8#$DB#$C2#$E8#$CF#$0E'HTML '#$C4#$DA
+    + #$B4#$D1#$E0'(~H)'#$0E#$C8#$BE#$E8#$CD' '#$C4#$DA#$B4#$D1#$E0'(~T)'#$06
+    + #$BF#$E4#$CC#$DB#$C6#$E4#$06#$B3#$BF#$C2#$B3#$E5#$D5#$0B#$AB#$CF#$BF#$DD
+    + ' '#$B3#$E8#$D1#$DB#$B3#$E8#$89#$AB#$CF#$BF#$DD' '#$B3#$E8#$D1#$DB#$B3#$E8
+    + ': '#$BA#$DA#$CF#$DD#$B3#$D4#$C6#$E8#$C6#$DD' '#$D7#$CF#$DB#$D7#$DB', '#$C8
+    + #$CF#$DC#$B3#$E8#$D6#$DA' '#$C8#$E8#$CF#$C4#$E1#$D5#$C4#$D1#$E8#$D1#$DB
+    + ' '#$AB#$CF#$BF#$DD' '#$CA#$DA#$CF#$DB' '#$B3#$E8#$D1#$DB#$B3#$E8' '#$CC
+    + #$DA#$BF#$DB' ('#$B5#$DD#$CF#$DD#$C2#$DB#$D7#$DB#$C4#$DA#$B5' '#$CA#$C1
+    + #$E8#$C1' '#$CA#$C4#$D1#$DA#$B5#$DD#$C2#$E8#$C2#$C4#$E0'). '#$D4#$E1#$B5
+    + ': '#$AF#$A2#$C4#$E1' '#$CC#$E6#$D7#$E8' '#$B8#$D1#$C6#$E0#$B5#$E0,
+    ' '#$D7#$DE#$B8#$B3#$C4' '#$C4#$DE#$CF'.'#$06#$B8#$C4#$DD#$CF#$A2#$B5#$04
+    + #$C8#$CF#$C4#$E0#$14#$D8#$E0#$B3#$E8#$D7#$DA#$BF#$E0#$D7#$DB#$CC#$D1#$E8
+    + ' '#$D7#$A2#$C8#$DA#$C4#$B3#$07#$AF#$D2#$D8#$CF#$DB#$D4#$DD#$06#$D7#$E8
+    + #$C8#$E1#$C6#$E8#$0E'OpenGL '#$C8#$CF#$DC#$B3#$E8#$D6#$E0#$10#$A6#$D1#$E8
+    + #$D1#$DB' '#$C8#$E8#$CF#$CD#$C2#$E8#$C6#$DB#$D7#$DB#$16#$A4#$CC#$E0#$CF
+    + #$DB#$B3' '#$D7#$A2#$CD#$DD#$B3#$E8#$C2' '#$D7#$A2#$D7#$E8#$C3#$DA#$C6#$0C
+    + #$A4#$B5#$E0#$CD#$DD#$D4' '#$CD#$A2#$C2#$E8#$CF#$10'OS2-Zero '#$A4#$C6#$E8
+    + #$D4#$E1#$D6#$B3#$05#$B3#$DB#$BD#$B3#$DB#$09'DOS '#$B3#$DB#$BD#$B3#$DB#$0A
+    + 'OS/2 '#$B3#$DB#$BD#$B3#$DB#$0A#$C6#$DB#$CF#$E8#$B5#$CC#$C6'...'#$09#$A5
+    + #$BA#$E8#$BC#$DA' '#$B3#$BF#$C2#$0B#$C4#$C2#$E8#$C2#$DA#$A2#$D5' '#$B3#$BF
+    + #$C2#$0C#$C9#$DB#$C6#$E8#$E8#$D1#$E8#$CD#$DA#$A2#$BF#$E8#$09#$D7#$CC#$CD
+    + #$C4' '#$CF#$DE#$C8':'#$0A#$C9#$DA#$CF#$E8#$CC#$E8#$CD#$DA#$BD#$E8#$08#$C9
+    + #$E8#$CF#$DA#$C6#$E8#$D7#$E8#$0A#$C6#$D4#$DC#$B3#$CF#$C1,
+    ' '#$C4#$CF':'#$07#$D7#$DA#$CC#$DA#$C6#$E8#$CD#$0D#$D7#$DA#$C5#$C6' '#$C6
+    + #$DB#$CF#$E8#$D4#$DA#$D8#$B3#$0E#$B3#$DA#$CF#$E8#$CD' '#$C6#$DB#$CF#$E8
+    + #$D4#$DA#$D8#$B3#$0B#$AB#$D2#$E0#$C4#$DD' '#$CA#$DB#$BF#$DD'::'#$D4#$D7
+    + #$E8#$C2#$DD#$D4#$C6#$E8#$C6#$DD' '#$A4#$D2#$DB#$D7#$D1#$DD' '#$D8#$CF#$DB
+    + #$CD#$DD#$D4' '#$CD#$A2#$C2#$E8#$CF#$B3#$E8#$B3#$E0' '#$AB#$D2#$E0#$CD#$DB
+    + #$CF#$DB' ('#$CC#$E6#$D7#$E8' '#$B5#$DD#$A2#$BF#$DB' 2).'#$0B#$CA#$DB#$D2
+    + #$DB' '#$CF#$B3#$E8#$C2#$B3#$C1#$05#$B3#$C8#$E8#$C8#$E0#$11'OS2Zero '#$B5
+    + #$DA#$B5#$DB' Grep'#$09#$C2#$DB#$D2#$DB' '#$CA#$DE#$C4#$DD#$08#$B3#$BF#$DD
+    + ' '#$CA#$DE#$C4#$DD#$0F#$C9#$E8#$CF#$E8#$CD#$DA#$B3#$E8#$BD#$D1#$E8' '#$BA
+    + #$C6#$B3#$0A#$D7#$DD#$BF#$E4#$B3#$DD' '#$BA#$C6#$B3#$0D#$B8#$B3#$E8#$CF
+    + #$D4#$E8#$CD#$DE#$D8' '#$BA#$C6#$B3#$09#$C8#$C4#$CA#$A2#$C5' '#$BA#$C6#$B3
+    + #$03#$D7#$CC#$CD#$06#$A6#$C2#$DB#$D8#$DA#$D7#$13#$AF#$A2#$C4#$DD' '#$C8
+    + #$DD#$BD#$E8#$BD' '#$C2#$E5#$BD#$C4' '#$B3#$C3#$E0#$1F#$D8#$DA#$B3#$DB,
+    ' - '#$A5#$CF#$E8#$B3#$E8#$BD#$DB#$B3#$E8' '#$CF#$DA#$D6#$E8#$BD#$E8#$CF
+    + #$DC#$CD' '#$D1#$DC#$B5#$E8#$06#$B5#$BF#$DB#$CD#$DA#$CF#$1A#$D4#$D7#$E8
+    + #$C2#$DD#$D4#$C6#$E8#$C6#$DD' '#$A6#$D1#$E8#$D1#$DB' '#$CA#$DB#$BF#$D1#$DA
+    + #$B5#$C4#$DD'.'#$10#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$E0#$CD' '#$CC#$DA#$D8#$DB
+    + #$C2#$DB#$10#$CA#$DA#$D8#$E8#$CD#$DA#$B3#$DA#$D5' '#$A5#$B3#$E8#$CF#$CC
+    + #$C1#$0F'OS/2 '#$A5#$BA#$E8#$BC#$DA' '#$D7#$DA#$D1#$DD#$04#$A6#$BD#$D1#$DB
+    + #$05#$BA#$C8#$DA#$C6#$E8#$04#$D8#$D2#$C4#$DB#$05#$A5#$BD#$B5#$D2#$DD#$1E
+    + #$C4#$DB#$C6', '#$C2#$DB#$A2#$B5#$D2#$DD', '#$D4#$CF#$E8#$D6' (DD/MM/YYYY)'#$0E
+    + 'Smilings '#$C8#$E8#$CF#$D2#$CD'!'#$CB#$DA#$D6#$E0' CONFIG.SYS '#$C6#$D1
+    + #$E8#$D1#$DB' '#$A6#$BF#$D1#$DA#$B5#$DD#$C2#$E8#$C2#$C4#$E0#$04#$CB#$DA
+    + #$D6#$E0'!'#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$A2#$B5#$D2' '#$CB#$DA#$D6#$E0
+    + ' (SET LANGUAGE=):&'#$B3,
+    #$DA#$CF#$E8#$CD' '#$C6#$DB#$CF#$E8#$D4#$DA#$D8#$B3' (TASKMGR.EXE) '#$D7
+    + #$DB#$B5#$D1#$DB#$D1#$E8#$D1'.'#$09#$B3#$E4#$D2#$DA#$CD#$DB#$B5#$DA#$CF
+    + #$08#$BF#$E8#$CF#$E2#$D4#$E8' A'#$0B'MP3 '#$C8#$E8#$D1#$E1#$CD#$CF#$E8#$0A
+    + #$BF#$E8#$CF#$E2#$D4#$E8#$E8#$B5#$D2#$DD#$05#$C6#$DB#$C5#$DA#$C6#$08'Smilings'#$13
+    + #$CC#$A2#$B5#$D2#$D4#$DA#$D7#$DB#$CD' '#$B5#$DD#$D2#$E8#$D2#$E0#$B5#$D2
+    + #$DD#$0D#$B8#$D2#$DB#$B5#$DA#$D1#$C4' '#$A5#$BD#$B5#$D2#$DD#$0B#$B3#$DB
+    + #$BD#$B3#$DB' '#$C8#$BD#$E8#$BD#$DB#$0C#$B3#$DB#$BD#$B3#$DB' '#$C8#$BD#$E8
+    + #$BD#$DB':'#$1C#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$A5#$CF#$A2
+    + #$CB#$C4#$D1#$E8#$D1#$DB' '#$D1#$DA#$A2#$B9#$C6':'#$05#$D4#$DB#$CF#$DA#$CC
+    + #$04#$A8#$C4#$E8#$C4#$0A#$BA#$DA#$BF#$DB#$C6' '#$A8#$C4#$E8#$C4#$09#$B3
+    + #$BF#$DD' '#$C6#$E1#$CF#$D2#$E0#$16'Shift + '#$B5#$DD#$A2#$BF#$DB' 1 '#$B3
+    + #$E8#$D1#$DB#$B3#$E8#$0B#$BA#$DA#$CD#$E8#$E8#$D7#$E8#$BD#$DB#$B3#$E8#$04
+    + #$B5#$C1#$DB#$C2,
+    #$08#$C8#$C4' '#$C8#$A2#$BF#$DB#$C2#$0B#$D7#$A2#$B3#$E1#$C2' '#$C8#$A2#$BF
+    + #$DB#$C2#$0F#$D7#$A2#$C4#$CF#$E8#$CB' '#$CC#$E0#$C6#$DD#$B5#$D2#$DD':'#$11
+    + 'Telegram '#$D7#$A2#$C4#$E1#$D5#$B5#$D2#$DD#$07#$A4#$D2#$C2#$E0#$B5#$D2
+    + #$DD#$08#$CC#$E0#$BD#$E8#$CF#$DB#$B3#$E8#$05#$D5#$C2#$C8#$C4#$DB#$06#$D8
+    + #$D4#$DA#$CC#$DA#$C6#$08#$C6#$CC#$DE#$C6#$E0#$B5#$D2#$DD#$1E#$C2#$DB#$A2
+    + #$B5#$D2#$DD', '#$C4#$DB#$C6', '#$D4#$CF#$E8#$D6' (MM/DD/YYYY)'#$0B#$C6
+    + #$C6#$E8#$C6' '#$CC#$DF#$B5#$DA#$D1#$CD#$09#$CA#$D8#$DD#$CC#$DA#$C5#$E8
+    + #$CD#$CC#$0A#$BA#$DA#$D1' '#$D4#$DC#$B3#$E8#$D6#$B3#$05#$B3#$C8#$E8#$C8
+    + #$DD#$09#$D7#$A2#$B4#$E8#$CD#$E0#$B5#$D2#$DD#$06#$C6#$DA#$CF#$E8#$D4#$E0
+    + #$05#$D8#$E4#$D7#$C4#$DD#$12'OS2-Zero '#$C4#$E5#$D6#$C6#$DB#$D4#$DA#$CF
+    + #$B3#$0B#$B3#$C6#$D7#$DB#$C6' '#$C9#$D1#$B5#$D2#$DD#$05#$B8#$DB#$C6#$E8
+    + #$C6#$0B#$B5#$C1#$B3#$B3#$E8#$B3#$E0' '#$CA#$DC#$B5#$0D#$C4#$DB#$C6#$DA
+    + #$A2#$B3#$C4' '#$B3#$E8#$CF#$CC':'#$09#$D4#$D1#$D7,
+    #$E0' '#$D7#$DA#$C5#$C6#$0A'AI '#$D7#$DA#$C5#$C6#$B5#$D2#$DD#$0B#$BA#$DA
+    + #$D1' '#$D7#$DA#$C5#$C6#$B5#$D2#$DD#$0F#$C8#$E8#$CF#$D4#$E1#$D5': '#$CA
+    + #$D2#$B3#$E0#$C4#$DA#$CF#$1D#$A7#$B5#$DA#$B5#$D1#$E1' '#$C2#$E0#$CF#$E0
+    + #$C4' '#$D4#$D7#$E8#$C2#$DD' '#$C2#$E0#$CF#$E0#$CD#$DD#$D4#$DA#$B5':'#$15
+    + #$A4#$C6#$E8#$D4#$E1#$D6#$B3#$C4#$D1#$E8#$D1#$DB' '#$C2#$E0#$CF#$E0'(~E)'#$08
+    + #$B8#$DB#$C2#$E8#$CF#$B3#$D1#$E0#$0C#$C8#$DE#$CF#$E8#$D4#$C6#$DB#$CD#$E5
+    + #$BA#$DB#$C2#$11#$D4#$CF#$E8#$C1#$CC#$DA#$D1#$E0' '#$B3#$E8#$CF#$CC'(~A)'#$10
+    + #$D4#$CF#$E8#$B5#$C4' '#$C8#$E8#$CF#$B3#$DA#$CF'(~C)'#$0D#$BF#$DB#$D7#$E8
+    + #$B3#$E8' '#$D4#$DB#$CB#$BA#$C6#$E0#$0A#$CC#$E6#$D7#$E8' '#$A6#$D1#$E8#$D1
+    + '.'#$08#$D7#$DA#$D1#$DB#$BD#$E1#$CF#$E8#$03#$C4#$E1#$D5#$BA#$C4#$E1#$D5
+    + ': '#$C4#$E1#$D5#$C4' '#$D7#$A2#$B3#$E1#$C2', '#$CF#$DE#$C8#$B5#$D2#$DD
+    + ' (CONFIG.SYS '#$C6' COUNTRY= '#$D7#$DA#$D1#$DD'). '#$D7#$CC#$CD', '#$C4
+    + #$DB,
+    #$C6#$DA#$A2#$B3', '#$D7#$A2#$B4#$E8#$CD#$E0': Presentation Manager '#$C8
+    + #$E8#$CF#$E5#$B5#$E8#$CF#$DA#$A2' '#$CF#$DE#$C8#$B5#$D2#$DD' (OS2.INI, PM_National). '#$CF
+    + #$C4#$E8#$C4#$DD': '#$C2#$E0#$CF#$E0#$C4#$DA#$B5#$DB#$C6' '#$CC#$E6#$D1
+    + #$E8#$CD'; '#$C8#$DE#$CF#$E8#$D4#$C6#$DB#$CD#$E5#$BA#$DB#$C2': '#$C4#$E1
+    + #$D5#$C4' '#$CC#$E6#$D1#$E8#$CD'.'#$0F#$C6#$E0#$C4#$CF#$E8#$E8#$D1#$E8#$CD
+    + #$DA#$A2#$BF#$E8#$D7#$E8#$19#$C5#$DE#$CC#$B3#$E1#$C2#$DD' '#$D7#$DE#$B8
+    + #$B3' ('#$D7#$DE#$B8#$B3#$C4' '#$BA#$DA#$BF#$DD')'#$07#$D7#$DE#$B8#$B3#$B5
+    + #$D2#$DD#$09#$C8#$E5#$CF#$E8#$B8#$DD#$B5#$D1#$E8#$0E#$B8#$DB#$D8#$E8#$C6
+    + #$E0#$CD' '#$D7#$E8#$C3#$DA#$C6':'#$09#$A8#$C2#$E8#$C8#$DA#$C4#$B3#$C2#$E0
+    + #$0B#$B5#$DD#$C1#$D1#$B3#$E8#$D6#$C1#$B5#$D2#$DD#$10#$D7#$DA#$D1#$DB#$C6
+    + #$D1#$E8#$D1#$DB' '#$C6#$DA#$D1#$E8#$B3#$DD#$18#$A4#$C4#$E1' '#$D8#$E0#$D7
+    + #$CF#$DB#$C6' '#$D4#$D7#$E8,
+    #$C2#$DD' '#$A6#$C4#$E8#$C4#$CF#$E0':'#$07#$CA#$E6#$D1#$DB#$A2#$B5#$E8#$03
+    + #$D4#$E1#$B5#$0C#$A5#$BA#$E8#$BC#$DA' '#$B3#$E2#$C8#$DB#$BF#$DB#$0C#$D8
+    + #$E0#$D7#$CF#$DD' '#$CA#$C4#$D1#$DB#$D7#$DD#$0F#$C8#$CF#$C4#$E0#$CD' '#$D7
+    + #$E8#$C8#$D6#$E8#$BD#$C2#$E0':'#$05#$D7#$DA#$C5#$C6#$E0#$05#$B3#$E0#$A2
+    + #$C8#$DD#$09#$B3#$BF#$DD' '#$B3#$E0#$A2#$C8#$DD#$06#$CF#$DE#$D1#$E0#$BD
+    + #$E8#$12#$CD#$DD#$C6#$E2#$BD#$E0#$BF#$E8' '#$B3#$DB#$A2#$B5#$E8#$E8#$BF
+    + #$CC#$E8#$13#$D7#$E8#$D4#$CD#$A2' '#$D7#$DA#$CF#$DA#$A2#$D5' (Sumy)'#$07
+    + #$D4#$DB#$BA#$E8#$BC#$DA#$C6#$06#$D4#$DB#$CB#$BA#$B3':'#$0C#$C8#$BD#$E8
+    + #$BD#$DB' '#$D4#$DB#$CB#$BA#$B3':'#$0D#$C4#$D5#$CC#$DA#$A2#$D5' '#$D4#$DB
+    + #$CB#$BA#$B3':'#$0C#$D7#$DA#$D4#$DB#$CF' '#$D4#$DB#$CB#$BA#$B3':'#$17#$C4
+    + #$DE#$CF' '#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$C8#$CF#$DB#$B8
+    + #$DA#$CF#$B3#$0B'SSH '#$C8#$CF#$DB#$B8#$DA#$CF#$B3#$0B#$BA#$DA#$D1' '#$C8
+    + #$CF#$DB#$B8#$DA#$CF#$B3#$0B#$A5#$BD#$C4' '#$C8#$CF#$DB#$B8#$DA#$CF#$B3
+    + #$0C#$B5#$E8#$CF#$D8' '#$A4,
+    #$C6#$DD#$B3#$CF#$C1#$E0#$09#$C9#$DD#$BD#$E8#$E8#$CA#$DA#$D1#$E8#$13#$D7
+    + #$DA#$D1#$DB#$BD#$E1#$CF#$E8' - Klondike'#$0A#$B5#$DA#$D2#$DB' '#$D7#$DD
+    + #$CF#$A2#$B5#$19#$CC#$E6#$D7#$E8' - '#$AB#$CF#$BF#$DD' '#$B3#$E8#$D1#$DB
+    + #$B3#$E8' '#$D4#$DB#$D2#$A2#$CA':'#$94#$CC#$E6#$D7#$E8': '#$B3#$E8#$D1#$DB
+    + #$B3#$E8' '#$A5#$CD#$E8#$B3#$E0', '#$AB#$CF#$BF#$DD' '#$B3#$E8#$D1#$DB#$B3
+    + #$E8' '#$C2#$E0#$CF#$E0#$CD#$DD#$D4#$DB#$B3#$E0', '#$B5#$DD#$A2#$BF#$DB
+    + ' 2 '#$CC#$E0#$C6#$DD'. '#$B3#$DC#$D1#$DB#$CC#$C1#$E0': '#$CA#$DA#$C1#$B5
+    + #$D2#$DD', Enter, Shift+F10 ('#$CC#$E0#$C6#$DD'), Ctrl+Esc ('#$B3#$DB#$BD
+    + #$B3#$DB#$B5#$D2#$DD'), F5, Del, Backspace, Alt+F4.'#$07#$A4#$A2#$B3#$DB
+    + #$A4#$A2#$D5#$0B#$A5#$BD#$C4' '#$A4#$A2#$B3#$DB#$A4#$A2#$D5#39#$A5#$BD#$C4
+    + ' '#$A4#$A2#$B3#$DB#$A4#$A2#$D5,
+    ' '#$D1#$CB#$E8#$CD#$D4#$DB#$D1#$E8#$D1' (GAMERS.DLL '#$A6#$D1#$E8#$D1')'#$0E
+    + #$C2#$DA#$C8#$CC#$DA#$C6' '#$A4#$A2#$B3#$DB#$A4#$A2#$D5#$07#$D7#$E8#$D4
+    + #$DC#$BF#$C6#$E8#$11#$D7#$E8#$D4#$DB#$BD#$E8#$BA#$CF#$E8#$E8#$D1#$E8#$CD
+    + #$DA#$A2#$BF#$E8#$05#$A4#$D2#$DB#$D7#$DD#$0B#$D8#$C1#$C4' '#$B8#$DB#$D8
+    + #$E8#$C6#$E0':'#$08#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$E0#$11'OS2-Zero '#$D4#$E8
+    + #$CD#$D4#$D7#$E8#$C3#$E0#$0B'OS/2 '#$CB#$C4#$E8#$CF#$C2#$E0#$0C#$A5#$D4
+    + #$CF#$E8#$C2' '#$B3#$E5#$D6#$E8#$BD#$B3#$0C#$D7#$DE#$B8#$B3#$C4' '#$B5#$DA
+    + #$C2#$E8#$CF':'#$09#$BA#$DA#$BF#$DD' '#$CA#$C9#$CF#$E8#$0A#$C2#$A2#$C2#$E8
+    + #$CF#$BA#$E8#$BC#$DA#$C6#$0B#$CB#$DA#$CF' '#$C8#$CF#$DC#$B3#$E8#$D6#$E0
+    + #$0D#$B8#$DA#$D1#$C6#$DA' '#$C8#$CF#$DC#$B3#$E8#$D6#$E0#$0D#$D7#$E4#$C6
+    + #$E8#$C6#$E0'-'#$B5#$DD#$C1#$DB#$D7#$DD#$10#$D7#$E4#$C6#$E8#$C6#$E0'-'#$B5
+    + #$DD#$C1#$DB#$D7#$DD' 3D'#$08#$D5#$DC#$CF#$E8#$D6#$DB#$B3#$E0#$09#$D5#$DC
+    + #$CF#$E8#$D6#$DB#$B3#$E0':'#$12#$D4#$D7#$E8#$C2,
+    #$DD#$D4#$DB#$C6' '#$D5#$DC#$CF#$E8#$D6#$DB#$B3#$E0':'#$0E#$D8#$C6#$E4#$CD
+    + #$E8' '#$B5#$E5#$C8#$DD#$CF#$B5#$D2#$DD#$07#$A4#$C6#$DD#$D4#$DA#$C4#$B3
+    + #$08#$A6#$D1#$DB' '#$CA#$E5#$C6#$DD'('#$C2#$DD#$A2#$CA#$DA' '#$B3#$DB#$BD
+    + #$B3#$DB#$B5#$D2#$DD' '#$C2#$E0#$CF#$E0#$C4#$DB#$D4#$E0'. '#$AF#$A2#$C4
+    + #$C6#$E8#$C6#$DD' '#$CC#$DD#$B8#$E8#$B8#$DB'.('#$C2#$DD#$A2#$CA#$DA' '#$A4
+    + #$C5#$DB#$D4#$E1#$D5#$C6#$B5#$D2#$DD': '#$AF#$A2#$C4#$DD' '#$C8#$E8#$CF
+    + #$E5#$B5#$E8#$CF#$DA#$A2' '#$CC#$DD#$B8#$E8#$B8#$DB'.'#$0A#$BD#$E8#$CF#$E5
+    + #$C9#$DB#$B5#$D2#$DD':'#$1E#$B3#$BF#$C2#$B3#$E5#$D5#$D4#$C6#$E8#$C6#$DD
+    + ' '#$C2#$C6#$E8#$C6#$E4#$D2#$B5#$E1' '#$CA#$DB#$BF#$D1#$DA#$B5#$C4#$DD'.B'#$BF
+    + #$E8#$CF#$E2#$D4#$E8' '#$D7#$CF#$DB#$D7#$D1#$DD' '#$A4#$C3#$D4#$DA' '#$C6
+    + #$B3#$D1#$DB#$D7#$D1#$DD' '#$A5#$B5#$C4#$DD'; Ctrl+Shift '#$D5#$DA#$CF#$E8
+    + #$BD#$E8#$E8#$B3#$BD#$E8' '#$CF#$B8#$DB#$D7#$DD#$C2#$E8#$C2#$C4#$E0'.'#$0F
+    + 'UniPascal '#$A5#$BF#$D2#$DB#$C2#$1A,
+    #$B3#$DA#$CF#$E8#$CD' '#$C6#$DB#$CF#$E8#$D4#$DA#$D8#$B3#$C4#$DB#$A2#$C4
+    + ' '#$CC#$DD#$B8#$E8#$B8#$DB':'#$1A'VCCTL - '#$D7#$DB#$CC#$E0#$A2#$BD#$E8
+    + ', '#$B3#$DA#$A2#$B3#$E8#$CF#$DC#$BD#$E8#$10#$B5#$C1#$B3#$B3#$E8#$B3#$E0
+    + ' '#$CA#$DC#$B5' '#$D8#$DA#$B3#$DD#$05#$D8#$D7#$DB#$CF#$DD#$09#$B3#$BF#$DD
+    + ' '#$D8#$D7#$DB#$CF#$DD#$0A#$D4#$DA#$D7#$E8#$C2#$D4#$DC#$B3#$CF#$C1#$0C
+    + #$B8#$DB#$C2#$E8#$CF' '#$D4#$DC#$B3#$E8#$D6#$B3#$0D#$D4#$DC#$BF#$DB#$CD
+    + #$E4' '#$D4#$DC#$B3#$E8#$D6#$B3#$09#$D7#$DE#$B8#$B3#$C4' '#$D4#$E1#$B5#$11
+    + #$CC#$E4#$C4#$D1' '#$D7#$E4#$C6#$E8#$C6#$E0' (0,5)'#$11#$A6#$CF#$DD#$D4
+    + ' '#$B3#$DB#$BD#$B3#$DB' '#$C2#$E5#$CF#$DB#$D7#$DD#$15#$D8#$E0#$D7#$CF#$DB
+    + #$B5#$E0' '#$D7#$A2#$B4#$E8#$CD#$E0' '#$D7#$E1#$CF#$DB#$D7#$DD#$19#$D7#$E8
+    + #$C8#$A2#$C4#$DB#$D7#$C4' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$A2' '#$A4#$C6
+    + #$E8#$C6#$DD'.'#$08#$AC#$C6#$DE' '#$A6#$D1#$E8#$D1#$17#$AB#$B8#$E8#$B8#$CF
+    + #$DB#$D7#$DD', '#$D4#$D7#$E8#$C2#$DD' '#$CF#$B8#$DB#$D7#$CA#$E1#$BF#$10
+    + #$CA#$DB,
+    #$D2#$DB', '#$B3#$C8#$E8#$C8#$DD' '#$A4#$A2#$B8#$DD#$0D#$B5#$DD#$A2#$BF
+    + #$DB' 1 '#$CC#$DA#$C2#$E8#$CF#$17#$B5#$DD#$A2#$BF#$DB' 2 ('#$CC#$C2#$E8
+    + #$C2#$DD' '#$B5#$DD#$A2#$BF#$DB' 1)'#$17#$CA#$C4#$D1#$DB#$D7#$DB#$C4' '#$B5
+    + #$DD#$A2#$BF#$DB#$B5#$D2#$DD' ('#$AB#$BF#$B5#$E2')'#$0E#$B5#$DD#$A2#$BF
+    + #$DB' 2 '#$B3#$E8#$D1#$DB#$B3#$E8#$15#$B5#$DD#$A2#$BF#$DB' 3 ('#$CC#$C5
+    + #$E8#$CD') '#$B3#$E8#$D1#$DB#$B3#$E8'$'#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD
+    + #$DA#$C8#$E8' '#$CC#$E1#$D1#$E0' '#$B5#$DD#$A2#$BF#$DB' 1 '#$AB#$CF#$BF
+    + #$DD' '#$B3#$E8#$D1#$DB#$B3#$E8#$04#$CA#$D1#$B5#$E2#$07#$D4#$DB#$D4#$CF
+    + '...'#$06#$AF#$C2#$E8#$C2#$DB'.'#$14#$CC#$C2#$E8#$C2#$DD' '#$CA#$DC#$B5
+    + ' '#$D8#$DA#$B3#$D1#$DA#$B5#$DB#$C4#$E0'..'#$CC#$C2#$E8#$C2#$DD' '#$C6#$A2
+    + #$C2#$CF' '#$C8#$E8#$CF#$DA#$CF#$A2#$CB#$D4#$DA#$B5#$DD#$D4' '#$C8#$E8#$CF
+    + #$E5#$B5#$E8#$CF#$DA#$A2#$B5#$D2#$DD' '#$CA#$D2#$D7#$DD#$C2#$E8#$C2#$D4
+    + #$E0#$13#$D1#$A2#$CA' '#$A5#$D4#$CF#$E8#$C2#$C6' Hz '#$C6,
+    #$D1#$E8#$D1#$DB#$04#$AB#$BF#$B5#$E2#$11#$C4#$E4#$BF#$E8#$BF#$C4#$DD' (32 x 32)'#$0A
+    + #$B3#$E8#$D1#$DB#$B3#$E8' '#$C2#$C6#$B3#$0F#$D4#$E8#$CD#$D4#$D7#$E8#$C3
+    + #$E0' '#$D7#$E8#$C3#$B5#$DB#$C2#$10#$B3#$BF#$C2#$B3#$E5#$D5' '#$A4#$D2#$DB
+    + #$D7#$DD#$D4#$DB#$B3#$E0#$1D#$B3#$BF#$C2' '#$A4#$C3#$D4#$DA' '#$D5#$DA#$CF
+    + #$E8#$BD#$E8#$E8#$B3#$BD#$E8' '#$A4#$D2#$DB#$D7#$DD#$D4#$DB#$B3#$E0#$1B
+    + #$A4#$B5#$D1' x '#$AB#$C2#$E8#$C2#$CF' x '#$CA#$C1#$E8#$C1#$B5#$D2' '#$D7
+    + #$A2#$B4#$E8#$CD#$E0#$10#$B3#$C8#$E8#$C8#$DD', '#$CA#$DB#$D2#$DB' '#$A4
+    + #$A2#$B8#$DD#$11#$D7#$DA#$CC#$DA#$C6#$E8#$CD' (16 x 16)'#$0E#$D8#$E4#$D7
+    + ' '#$B3#$DB#$BD#$B3#$DB' '#$C2#$E0#$CF#$E0#$0B#$A5#$D4#$DF#$C2#$E8#$C2#$DB
+    + ' 0.1'#$1D#$BF#$DB#$D7#$E8#$B3#$E8' '#$C8#$CF#$DC#$B3#$E8#$D6#$E0'/'#$C4
+    + #$DD#$CF#$D7#$E8#$C2#$DB'(~A)...'#$0A#$B3#$BF#$C2#$B3#$E5#$D5'(~F)'#$10
+    + #$CC#$E1#$D1#$DB#$C6' '#$B3#$BF#$C2#$B3#$E5#$D5'(~P)'#$14'OS2-',
+    'Zero '#$A4#$C6#$E8#$D4#$E1#$D6#$B3'(~E)'#$11#$A4#$A2#$B3#$DB#$A4#$A2#$D5
+    + ' '#$CF#$C9#$E8#$C2#$DD'(~E)'#$0A#$CC#$DD#$B8#$E8#$B8#$DD'(~C)'#$0D#$A5
+    + #$BA#$E8#$BC#$DA' '#$B3#$BF#$C2'(~C)'#$18#$BF#$DB#$D7#$E8#$B3#$E8' '#$C9
+    + #$DA#$CF#$E8#$CC#$E8#$CD#$DA#$BD#$E8'(~F)...'#$12#$B3#$DA#$CF#$E8#$CD' '#$C6
+    + #$DB#$CF#$E8#$D4#$DA#$D8#$B3'(~T)'#$15#$CA#$DB#$BD#$E8#$E8#$CC#$E8#$CD#$DA
+    + #$C8#$E8' '#$B8#$DB#$C2#$E8#$CF'(~B)'#$13#$A4#$A2#$B3#$DB#$A4#$A2#$D5' '#$A5
+    + #$CC#$C4#$DD'(~I)...'#$14#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$E0#$CD' '#$CC#$DA
+    + #$D8#$DB#$C2#$DB'(~I)'#$12#$A5#$CD#$E8#$B3#$E0' '#$C2#$DB#$CF#$DD#$B5#$DB
+    + #$D7#$DD'(~I)'#$14#$A6#$D1#$E8#$D1#$DB' '#$A5#$BA#$E8#$BC#$DA' '#$D7#$DA
+    + #$D1#$DD'(~H)'#$0F#$B3#$DB#$BD#$B3#$DB' '#$C8#$BD#$E8#$BD#$DB'(~L)'#$1D
+    + #$D7#$A2#$C8#$DA#$C4#$DB#$D7#$DD' ('#$BD#$DB#$C8#$E8#$C8#$C1#$DB' '#$C8
+    + #$DD#$D7#$E8#$C2#$B3')(~E)'#$0E#$BA,
+    #$DA#$D1' '#$D4#$DC#$B3#$E8#$D6#$B3'(~W)'#$0F#$B3#$E8#$CF#$CC#$D4#$DB#$D1
+    + #$E8#$D1#$C4#$E0'(~U)'#$09#$D8#$E4#$D7#$C4#$DD'(~N)'#$08#$C2#$E0#$CF#$E0
+    + '(~O)'#$1A#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$E0' '#$D7#$A2#$CD#$E5#$BA#$C6#$E0
+    + #$B5#$D2#$DD'(~S)...'#$0F#$B5#$DD#$C1#$D1#$B3#$E8#$D6#$C1#$B5#$D2#$DD'(~P)'#$0A
+    + #$BA#$E5#$BF#$DB#$D7#$DD'(~A)'#$16#$D4#$DB#$D4#$CF#$D4#$DA#$C4' '#$A4#$A2
+    + #$B3#$DB#$A4#$A2#$D5'(~D)...'#$0C#$D4#$DB#$A2#$B5#$BF#$DB#$D7#$DD'(~O)'#$0A
+    + #$D7#$A2#$CD#$E5#$BA#$C6#$E0#$B5#$D2#$DD#$09#$C8#$DD#$BD' 1 / 1#'#$BF#$E0
+    + #$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$B3#$DE#$BF#$D1#$E1' '#$CB#$DA#$D6
+    + #$E0' '#$CA#$C4#$D1#$DB#$D7#$DD#$C2#$E8#$C2#$C4#$E0'.'#$0C#$B3#$C2#$E8#$C2
+    + #$CF#$DB#$D7#$DD'(~T)'#$0A#$C6#$B3#$D1#$DB#$D7#$DD'(~C)'#$0A#$A4#$A2#$BD
+    + #$DB#$D7#$DD'(~P)'#$0E#$AB#$D1#$E8#$D1' '#$A5#$CF#$DB#$D7#$DD'(~A)'#$0C
+    + #$C6#$D4#$DC#$B3#$CF#$DB#$D7#$DD,
+    '(~R)'#$0C#$A4#$D2#$DB#$D7#$DD'(~D)...'#$13#$D8#$E0#$D7#$CF#$DD' '#$CA#$C4
+    + #$D1#$DB#$D7#$DD'(~N)...'#$1A'(CMD.EXE '#$E6#$BC#$ED#$E5' '#$EA#$EE#$EC
+    + #$E0#$ED#$E4#$E0#$EB#$E0#$F0').'#$19'(VirtualBox: '#$EE#$BE' Ctrl+Del)'#$08
+    + '12 '#$F1#$E0#$BA#$E0#$F2#$08'24 '#$F1#$E0#$BA#$E0#$F2#$08'3 '#$F1#$E5#$EA
+    + #$F3#$ED#$E4#$08'5 '#$F1#$E5#$EA#$F3#$ED#$E4#$0D#$D2#$E0#$BA#$E0#$E9#$FB
+    + #$ED#$E4#$E0#$F3#$EB#$E0#$F0#$0E#$D1#$B4#$E9#$EB#$E5#$F1#$F3' '#$E0#$E3
+    + #$E5#$ED#$F2#$B3#$08#$C0#$ED#$FB#$9D#$F2#$E0#$EC#$E0#$0D#$C0#$ED#$FB#$9D
+    + #$F2#$E0#$EC#$E0' - '#$C5#$EB#$12#$C0#$ED#$FB#$9D#$F2#$E0#$EC#$E0' - '#$D2
+    + #$B3#$ED#$F2#$F3#$B3#$F0#$1A#$C6#$A2#$EC#$FB#$F1' '#$BF#$F1#$F2#$E5#$EB
+    + #$B3#$ED#$B3#$BE' '#$E0#$ED#$FB#$9D#$F2#$E0#$EC#$E0#$F1#$FB#$09'~'#$C0#$ED
+    + #$FB#$9D#$F2#$E0#$EC#$E0#$07#$C0#$EB#$E1#$E0#$ED#$E8#$FF#$08#$C3#$E5#$F0
+    + #$EC#$E0#$ED#$E8#$FF#$09#$C0#$E9,
+    #$BA#$E0' '#$9D#$EE#$ED#$F3#$0F#$CB#$E0#$F2#$FB#$ED' '#$C0#$EC#$E5#$F0#$E8
+    + #$EA#$E0#$F1#$FB#$09#$C0#$ED#$E0#$E3#$F0#$E0#$EC#$EC#$E0'"'#$8D#$E0#$ED
+    + #$E0#$E9#$ED#$E0#$EB#$FB#$EC' '#$E6#$BF#$E9#$E5#$F1#$B3#$ED#$B3#$BE' 3D '#$E0
+    + #$ED#$E0#$F2#$EE#$EC#$E8#$FF#$F1#$FB#$11#$C0#$BA#$FB#$EB#$F8#$FB#$ED'-'#$F1
+    + #$E0#$EA#$F1#$EE#$ED#$E4#$FB#$9D#$19#$C6#$FB#$EB', '#$E0#$E9', '#$EA#$BF
+    + #$ED' ('#$C6#$C6#$C6#$C6'/'#$C0#$C0'/'#$CA#$CA')'#$09#$C1#$E0#$F1' '#$F2
+    + #$E0#$F0#$F2#$F3#$10#$C0#$EB#$E4#$FB#$ED' '#$E0#$EB#$E0' '#$9D#$E0#$F0#$E0
+    + #$F3':'#$07#$8D#$EE#$EB#$E4#$E0#$ED#$F3#$15'Ctrl+Alt+Del '#$E1#$E0#$F1#$FB
+    + #$BE#$FB#$E7':'#$12#$D2#$BF#$F1#$F2#$E5#$ED' '#$EA#$E5#$E9#$B3#$ED' (PM):'#$0B
+    + #$C0#$F0#$F5#$E8#$F2#$E5#$EA#$F2#$F3#$F0#$E0#$10#$D1#$FB#$BA#$FB#$EB#$BA
+    + #$E0#$ED' '#$EC#$A2#$F0#$E0#$BA#$E0#$F2#$05#$CA#$BF#$EC#$B3#$F1#$05#$A5
+    + #$F8#$B3#$F0#$F3#$08#$A5#$F8#$B3#$F0#$F3'...'#$0B#$C0#$F1#$F2#$F0#$EE#$EC
+    + #$E0#$ED#$F2#$E8#$FF#$0A#$C0#$F1#$F2,
+    #$F0#$EE#$ED#$EE#$EC#$E8#$FF#$0C#$D1#$E0#$ED#$E4#$FB#$9D' '#$E4#$FB#$E1
+    + #$FB#$F1#$09#$C0#$F3#$F1#$F2#$F0#$E0#$EB#$E8#$FF#$11#$D2#$BF#$F1#$EA#$E5
+    + ' '#$E4#$E5#$E9#$B3#$ED' (AM):'#$0C#$C0#$E2#$E8#$E0#$F6#$E8#$FF' 1942'#$09
+    + '~'#$A5#$F8#$B3#$F0#$F3'...'#$11'A: '#$E4#$E8#$F1#$EA#$B3#$F1#$B3#$ED#$E5
+    + #$ED' DOS'#$16#$D2#$EE#$EB#$FB#$9D' '#$FD#$EA#$F0#$E0#$ED#$E4#$FB' Atari ST'#$11
+    + 'Atari ST '#$F2#$E5#$F0#$E5#$E7#$E5#$F1#$B3#$0D'Bash '#$F2#$E5#$F0#$E5#$E7
+    + #$E5#$F1#$B3#$12#$D2#$EE#$EB#$FB#$9D' '#$FD#$EA#$F0#$E0#$ED#$E4#$FB' Bash'#$11
+    + 'WIN-OS/2 '#$F2#$E5#$F0#$E5#$E7#$E5#$F1#$B3#$16#$D2#$EE#$EB#$FB#$9D' '#$FD
+    + #$EA#$F0#$E0#$ED#$E4#$FB' WIN-OS/2'#$1A'Zero PowerSheller '#$F2#$E5#$F0
+    + #$E5#$E7#$E5#$F1#$B3#$1F#$D2#$EE#$EB#$FB#$9D' '#$FD#$EA#$F0#$E0#$ED#$E4
+    + #$FB' Zero Pow',
+    'erSheller'#$05#$D1#$EE#$BA#$FB#$F1#$0C#$D2#$E0#$ED#$EA' '#$F8#$E0#$E9#$9D
+    + #$E0#$F1#$FB#$0D#$D2#$E5#$BE#$B3#$E7' '#$F8#$E0#$E9#$9D#$E0#$F1#$FB#$07
+    + #$C1#$E5#$EB#$FC#$E3#$E8#$FF#$07#$C1#$E8#$EB#$FC#$FF#$F0#$E4#$02#$C0#$9D
+    + #$03#$CA#$B4#$EA#$07#$8D#$EE#$FE' '#$EA#$B4#$EA#$07#$C1#$EB#$EE#$EA#$ED
+    + #$EE#$F2#$09#$C4#$E0#$F0' '#$E0#$BA#$E0#$F8#$FB#$14'1-'#$F2#$BF#$E9#$EC
+    + #$E5': '#$F2#$E0#$BE#$E4#$E0#$F3', '#$E0#$F8#$F3#$19'2-'#$F2#$BF#$E9#$EC
+    + #$E5': '#$EC#$BC#$E7#$B3#$F0#$EB#$E5#$F0', '#$F1#$BF#$E9#$F0#$E5#$F3#$08
+    + #$C1#$F0#$E0#$E7#$E8#$EB#$E8#$FF#$04#$8D#$EE#$EB#$E0#$09#$A1#$F1#$E0#$9D
+    + #$F2#$E0#$BA#$FB#$F8#$05#$8D#$EE#$BE#$FB#$F0#$0C#$C6#$A2#$EC#$FB#$F1' '#$BF
+    + #$F1#$F2#$E5#$EB#$B3#$0B#$CA#$E0#$EB#$FC#$EA#$F3#$EB#$FF#$F2#$EE#$F0#$08
+    + #$CA#$BF#$ED#$F2#$B3#$E7#$E1#$E5#$06#$CA#$E0#$EC#$E5#$F0#$E0#$06#$CA#$E0
+    + #$ED#$E0#$E4#$E0#$0C#$CC#$BF#$EC#$EA#$B3#$ED#$E4#$B3#$EA#$F2#$E5#$F0#$13
+    + #$DD#$EA#$F0#$E0#$ED' '#$EC#$BF#$EC#$EA#$B3#$ED#$E4#$B3#$EA#$F2#$E5#$F0
+    + #$B3#$0D#$CA#$B3#$F0#$EF,
+    #$B3#$F8' '#$E1#$A2#$E7#$BA#$FB#$F8#$11#$CA#$B4#$F0#$F1#$E5#$F2#$EA#$B3
+    + #$EB#$B3' '#$E6#$A2#$EC#$E1#$E0#$9D#$1B#$C1#$A2#$EB' '#$EA#$EE#$EC#$EF#$FC
+    + #$FE#$F2#$E5#$F0' '#$EF#$E0#$E9#$E4#$E0#$EB#$E0#$ED#$FB#$EB#$F3#$E4#$E0
+    + #$07#$A5#$E7#$E3#$E5#$F0#$F2#$F3#$0B'FTP '#$EA#$EB#$E8#$E5#$ED#$F2#$B3#$0E
+    + 'GitHub '#$EA#$EB#$E8#$E5#$ED#$F2#$B3#$0E'Gopher '#$EA#$EB#$E8#$E5#$ED#$F2
+    + #$B3#$0B'IRC '#$EA#$EB#$E8#$E5#$ED#$F2#$B3#$0B'SSH '#$EA#$EB#$E8#$E5#$ED
+    + #$F2#$B3#$0B'SVN '#$EA#$EB#$E8#$E5#$ED#$F2#$B3#$0F'Torrent '#$EA#$EB#$E8
+    + #$E5#$ED#$F2#$B3#$0E'Usenet '#$EA#$EB#$E8#$E5#$ED#$F2#$B3#$09#$CA#$B3#$F0
+    + #$B3#$F1#$F2#$B3#$F0#$F3#$13'~'#$C6#$E0#$F0#$EB#$FB#$9D#$F2#$FB' '#$EA#$B3
+    + #$F0#$B3#$F1#$F2#$B3#$F0#$F3#$0F#$8D#$A2#$E9#$F0#$FB#$9D#$F2#$FB' '#$E6
+    + #$A2#$EB#$E4#$FB#$E7#$18#$C7#$FB#$EC#$FB#$F0#$E0#$ED#$BA#$E0' '#$9D#$E0
+    + #$F0#$F1#$FB' '#$9D#$EE#$F0#$BA#$E0#$ED#$FB#$F1#$0B#$C4#$E5#$F6#$E8#$E1
+    + #$E5#$EB#$EC#$E5#$F2,
+    #$F0#$0C#$CA#$EE#$ED#$F4#$E8#$E3#$F3#$F0#$E0#$F6#$E8#$FF#$12#$D2#$BF#$E9
+    + #$EC#$E5#$EB#$E5#$F0#$E4#$B3' '#$E1#$E0#$EF#$F2#$E0#$F3':'#$13#$C6#$BF#$E9
+    + #$E5' '#$EA#$EE#$ED#$F4#$E8#$E3#$F3#$F0#$E0#$F6#$E8#$FF#$F1#$FB#$09#$D0
+    + #$E0#$F1#$F2#$E0#$F3#$EB#$E0#$F0#$1F#$8D#$E0#$F8#$FB#$9D#$F2#$E0#$BA#$FB
+    + ' '#$E6#$A2#$EC#$FB#$F1' '#$BF#$F1#$F2#$E5#$EB#$B3#$ED#$E5' '#$9D#$EE#$F1
+    + #$FB#$EB#$F3#$1D#$C1#$E5#$E9#$ED#$E5' '#$EF#$B3#$F8#$B3#$EC#$E4#$E5#$F0
+    + #$B3#$ED' '#$F2#$BF#$F0#$EB#$E5#$ED#$E4#$B3#$F0#$E3#$B3#$F8#$14#$C4#$E8
+    + #$F1#$EA#$E5#$F2#$E0#$ED#$FB#$BE' '#$EA#$B4#$F8#$B3#$F0#$EC#$E5#$F1#$B3
+    + #$1D#$C6#$A2#$EC#$FB#$F1' '#$BF#$F1#$F2#$E5#$EB#$B3#$ED#$B3#$BE' '#$E0#$FF
+    + #$F1#$FB#$ED#$FB#$BE' '#$F2#$BF#$F1#$B3':'#$07#$D2#$BF#$F1#$F2#$E5#$F0':'#$17
+    + #$C6#$A2#$EC#$FB#$F1' '#$BF#$F1#$F2#$E5#$EB#$B3#$ED#$B3#$BE' '#$F2#$BF#$F1
+    + #$F2#$E5#$F0#$B3#$0C#$D2#$E0#$EC#$FB#$F0' '#$E0#$BE#$F8#$FB#$F1#$FB#$05
+    + #$8D#$FB#$F1#$9D#$E0#$14#$C4#$E8#$F1#$EA#$E5#$F2#$E0#$ED#$FB' ~'#$EA#$B4
+    + #$F8#$B3#$F0#$F3'...'#$13'~'#$D2#$E0#$BA#$FB,
+    ' '#$E1#$B3#$F0#$E5#$F3#$B3#$ED' '#$E6#$E0#$F1#$E0#$F3#$0D'~'#$C6#$E0#$F0
+    + #$EB#$FB#$9D' '#$E6#$E0#$F1#$E0#$F3#$0C#$CA#$BC#$EC#$EF#$E8#$F2' '#$E6#$E5
+    + #$E3#$B3#$F8#$08#$CA#$B4#$E3#$B3#$EB#$E4#$B3#$F0#$0C#$8D#$EE#$FE' '#$EA
+    + #$B4#$E3#$B3#$EB#$E4#$B3#$F0#$11#$D2#$EE#$EB#$FB#$9D' '#$FD#$EA#$F0#$E0
+    + #$ED#$E4#$FB' DOS'#$05#$C4#$EE#$E9#$E1#$FB#$05#$C4#$E0#$ED#$E8#$FF#$04#$CA
+    + #$BF#$ED#$B3#$0F#$CE#$ED#$E4#$FB#$9D' '#$F2#$E0#$BE#$E1#$E0#$EB#$E0#$F0
+    + ':!'#$CC#$FB#$ED#$E0' '#$BC#$F0#$E5#$EA#$E5#$F2' '#$E0#$EB#$E4#$FB#$ED#$E4
+    + #$E0' '#$F0#$E0#$F1#$F2#$E0#$F3' '#$F1#$A2#$F0#$E0#$F3':'#$0E#$D5#$E8#$EC
+    + #$E8#$FF#$EB#$FB#$9D' '#$F1#$FB#$E7#$E1#$E0#$0C'~HTML '#$9D#$A2#$E6#$E0
+    + #$F2#$FB#$0F'~'#$CC#$BC#$F2#$B3#$ED#$E4#$B3#$EA' '#$9D#$A2#$E6#$E0#$F2#$06
+    + #$C4#$EE#$EC#$E8#$ED#$EE#$04#$C1#$F3#$EC#$E0#$09#$8D#$EE#$F1' '#$F8#$E5
+    + #$F0#$F2#$F3#$A5#$8D#$EE#$F1' '#$F8#$E5#$F0#$F2#$F3': '#$E6#$BF#$E3#$B3
+    + #$F0#$F2#$EA#$B3#$ED#$B3' '#$E6#$FB#$EB#$E6#$FB#$F2#$FB#$EF', '#$F1#$FB
+    + #$ED#$E0#$9D' '#$E0,
+    #$E9#$EC#$E0#$BA#$FB#$ED#$E4#$E0' '#$E5#$EA#$B3' '#$F0#$E5#$F2' '#$F8#$E5
+    + #$F0#$F2#$B3#$BE#$B3#$E7' ('#$9D#$EE#$F1' '#$F8#$E5#$F0#$F2#$F3' '#$F2#$E0
+    + #$ED#$FB#$EB#$BA#$E0#$ED#$E4#$E0' '#$F2#$BF#$F1#$B3' '#$B4#$E7#$E3#$E5#$F0
+    + #$E5#$E4#$B3'). '#$C6#$FB#$EB#$E4#$E0#$EC#$E4#$FB#$9D': '#$F2#$B3#$ED#$F2
+    + #$F3#$B3#$F0#$E4#$B3#$BE' '#$E1#$B3#$F0#$E4#$E5#$E9' '#$9D#$EE#$E7#$BA#$E0
+    + #$EB#$FB#$F1#$FB#$ED#$E4#$E0#$BA#$FB' '#$EA#$B4#$F0#$F1#$E5#$F2#$EA#$B3
+    + #$F8#$F2#$B3#$BE' '#$E6#$EE#$EB#$FB'.'#$06#$D8#$E0#$F5#$EC#$E0#$F2#$05#$DD
+    + #$EA#$F0#$E0#$ED#$12#$CE#$ED' '#$E0#$EB#$F2#$FB#$EB#$FB#$9D' '#$B4#$BE#$E4
+    + #$E5#$E3#$B3#$F8#$06#$C5#$ED#$E3#$B3#$E7#$F3#$07#$C8#$F1#$EF#$E0#$ED#$E8
+    + #$FF#$0D'OpenGL '#$F1#$FB#$ED#$E0#$BA#$FB#$14#$CC#$A2#$ED#$E4#$E0' '#$E1
+    + #$E0#$E9#$9D#$E0#$EF' '#$EA#$B4#$F0#$B3#$BE#$B3#$E7#$0E#$8D#$A2#$F0#$E0
+    + #$EC#$E0' '#$D8#$F2#$E0#$F2#$F2#$E0#$F0#$0A#$DD#$EA#$F1#$EA#$E0#$E2#$E0
+    + #$F2#$EE#$F0#$10'OS2-Zero '#$F8#$EE#$EB#$BA#$FB#$F8#$FB#$06#$D2#$E5,
+    #$F0#$E5#$E7#$E5#$0C'DOS '#$F2#$E5#$F0#$E5#$E7#$E5#$F1#$B3#$0D'OS/2 '#$F2
+    + #$E5#$F0#$E5#$E7#$E5#$F1#$B3#$0F#$C6#$BF#$E9#$E5#$E4#$E5#$ED' '#$F8#$FB
+    + #$BA#$F3'...'#$0F#$CA#$EE#$EC#$E0#$ED#$E4#$E0#$EB#$FB#$9D' '#$F4#$E0#$E9
+    + #$EB#$0E#$C4#$E5#$F0#$E5#$EA#$F2#$E5#$F0' '#$F4#$E0#$E9#$EB#$FB#$09#$D4
+    + #$E8#$ED#$EB#$FF#$ED#$E4#$E8#$FF#$0D#$D3#$E0#$9D#$FB#$F2' '#$EF#$B3#$F8
+    + #$B3#$EC#$B3':'#$08#$CF#$B3#$F8#$B3#$EC#$E4#$E5#$F3#$07#$D4#$F0#$E0#$ED
+    + #$F6#$E8#$FF#$10#$C6#$E0#$BE#$E0#$F0#$F2#$F3' '#$E6#$E8#$B3#$EB#$B3#$E3
+    + #$B3':'#$05#$C6#$E0#$EB#$EF#$FB#$14#$8D#$A2#$F0#$FB#$EB#$BA#$FB#$EB#$E0
+    + #$F0' '#$EC#$E5#$ED#$E5#$E4#$E6#$E5#$F0#$B3#$15#$D2#$E0#$EF#$F1#$FB#$F0
+    + #$EC#$E0#$EB#$E0#$F0' '#$EC#$E5#$ED#$E5#$E4#$E6#$E5#$F0#$B3#$0D#$D1#$BF
+    + #$E9#$F0#$E5#$EF' '#$E0#$EF#$E0#$F0#$F3':A'#$CD#$FB#$F1#$E0#$ED#$E4#$FB
+    + ' '#$E6#$EE#$FE' '#$BF#$F8#$B3#$ED' '#$EE#$ED#$FB' '#$A2#$F1#$E0#$9D#$F2
+    + #$E0#$BA#$FB#$F8#$9D#$E0' ('#$F2#$B3#$ED#$F2#$F3#$B3#$F0#$E4#$B3#$BE' 2-'#$F2
+    + #$BF#$E9#$EC#$E5#$F1#$B3,
+    ') '#$F1#$BF#$E9#$F0#$E5#$BE#$B3#$E7'.'#$10#$C0#$9D' '#$9D#$E0#$ED' '#$F2
+    + #$BF#$E9#$B3#$F0#$F8#$B3#$E3#$B3#$04#$C1#$E0#$9D#$E0#$11'OS2Zero '#$BF#$F8
+    + #$B3#$ED' Grep'#$08#$C0#$F8#$FB#$9D' '#$F1#$A2#$F0#$07#$8D#$EE#$FE' '#$F1
+    + #$A2#$F0#$12#$D4#$F0#$E0#$EA#$F2#$E0#$EB' '#$E3#$E5#$ED#$E5#$F0#$E0#$F2
+    + #$EE#$F0#$FB#$11#$D1#$F3#$E4#$EE#$EA#$F3' '#$E3#$E5#$ED#$E5#$F0#$E0#$F2
+    + #$EE#$F0#$FB#$13#$CB#$E0#$E1#$E8#$F0#$E8#$ED#$F2' '#$E3#$E5#$ED#$E5#$F0
+    + #$E0#$F2#$EE#$F0#$FB#$14#$D1#$B4#$E7#$E6#$A2#$EC#$E1#$E0#$9D' '#$E3#$E5
+    + #$ED#$E5#$F0#$E0#$F2#$EE#$F0#$FB#$05#$D3#$E0#$9D#$FB#$F2#$05#$D2#$E0#$F0
+    + #$E8#$F5#$12#$D8#$E0#$BA#$FB#$ED' '#$F4#$E5#$F0#$EC#$E0' '#$F2#$E0#$F0#$E8
+    + #$F5#$FB#$1E#$D5#$EE#$EA#$EA#$E5#$E9' - '#$C0#$F0#$EA#$F2#$E8#$EA#$E0' '#$A2
+    + #$EB#$F2#$F2#$FB#$9D' '#$EB#$E8#$E3#$E0#$F1#$FB#$05#$D1#$E0#$BA#$E0#$F2
+    + ' '#$CD#$FB#$F1#$E0#$ED#$E4#$FB' '#$EC#$A2#$ED#$E4#$E0' '#$F2#$E0#$F1#$F2
+    + #$E0#$F3#$BA#$E0' '#$E1#$EE#$EB#$EC#$E0#$E9#$E4#$FB'.'#$16#$C6#$BF#$E9#$E5
+    + ' '#$F2,
+    #$F3#$F0#$E0#$EB#$FB' '#$EC#$BC#$EB#$B3#$EC#$E5#$F2#$F2#$E5#$F0#$0F#$AA
+    + #$E0#$F0#$FB#$F8#$F2#$FB#$9D' '#$F8#$E0#$E1#$F3#$FB#$EB#$14'OS/2 '#$EA#$EE
+    + #$EC#$E0#$ED#$E4#$E0#$EB#$FB#$9D' '#$E6#$EE#$EB#$FB#$06#$C8#$F2#$E0#$EB
+    + #$E8#$FF#$07#$C6#$E0#$EF#$EE#$ED#$E8#$FF#$04#$D1#$E0#$F0#$FB#$07#$CE#$E9
+    + #$FB#$ED#$E4#$E0#$F0#$19#$CA#$BF#$ED', '#$E0#$E9', '#$E6#$FB#$EB' ('#$CA
+    + #$CA'/'#$C0#$C0'/'#$C6#$C6#$C6#$C6')'#$13'Smilings '#$E0#$9D#$FB#$F0#$E7
+    + #$E0#$EC#$E0#$ED#$FB#$1F#$D2#$B3#$EB' CONFIG.SYS '#$B3#$F8#$B3#$ED#$E4#$E5
+    + ' '#$F1#$E0#$9D#$F2#$E0#$EB#$E0#$E4#$FB#$03#$D2#$B3#$EB'#'#$C1#$E0#$BA#$E4
+    + #$E0#$F0#$EB#$E0#$EC#$E0#$EB#$E0#$F0' '#$F2#$B3#$EB#$B3' (SET LANGUAGE=):.'#$D2
+    + #$E0#$EF#$F1#$FB#$F0#$EC#$E0#$EB#$E0#$F0' '#$EC#$E5#$ED#$E5#$E4#$E6#$E5
+    + #$F0#$B3' (TASKMGR.EXE) '#$F2#$E0#$E1#$FB#$EB#$EC#$E0#$E4#$FB'.'#$09#$D1
+    + #$E0#$ED#$F2#$E5#$F5#$ED,
+    #$E8#$EA#$09'A '#$E4#$E8#$F1#$EA#$B3#$F1#$B3#$0C'MP3 '#$EE#$E9#$ED#$E0#$F2
+    + #$9D#$FB#$F8#$08#$C4#$E8#$F1#$EA#$B3#$EB#$E5#$F0#$04#$C1#$E0#$FF#$F3#$08
+    + 'Smilings'#$17#$CC#$E0#$F0#$F1#$F2#$FB#$9D#$F2#$FB#$BE' '#$EA#$B4#$EF#$B3
+    + #$F0#$F8#$B3#$EA#$F2#$E5#$F0#$B3#$0D#$8D#$FB#$F1#$9D#$FB' '#$EE#$E9#$FB
+    + #$ED#$E4#$E0#$F0#$10#$D2#$E5#$F0#$E5#$E7#$E5#$EB#$E5#$F0' '#$F2#$B3#$E7
+    + #$B3#$EC#$B3#$11#$D2#$E5#$F0#$E5#$E7#$E5#$EB#$E5#$F0' '#$F2#$B3#$E7#$B3
+    + #$EC#$B3':'#39#$C6#$A2#$EC#$FB#$F1' '#$BF#$F1#$F2#$E5#$EB#$B3' '#$B3#$F1
+    + #$EA#$E5' '#$9D#$EE#$F1#$FB#$EB#$BA#$E0#$ED#$E4#$E0#$BA#$FB' '#$EB#$EE#$E3
+    + #$EE#$F2#$E8#$EF':'#$07#$C4#$E5#$EC#$E0#$EB#$FB#$F1#$04#$A1#$E7#$FB#$ED
+    + #$0B#$B2#$E7' '#$A2#$E7#$FB#$ED#$E4#$FB#$BA#$FB#$0F#$8D#$EE#$FE' '#$9D#$FB
+    + #$E7#$FB#$EB' '#$EA#$BF#$F0#$E5#$BE#$18'Shift + 1-'#$F2#$BF#$E9#$EC#$E5
+    + #$EC#$E5#$ED' '#$F8#$E5#$F0#$F2#$F3#$08#$C4#$E6#$EE#$E9#$F1#$F2#$E8#$EA
+    + #$0A#$CC#$E0#$F2#$E5#$EC#$E0#$F2#$E8#$EA#$E0#$0A#$D1#$B4#$E7' '#$F8#$E5,
+    #$E1#$E5#$F0#$B3#$0A#$CA#$EE#$E4' '#$F8#$E5#$E1#$E5#$F0#$B3#$14#$CA#$EE
+    + #$ED#$F2#$E5#$EA#$F1#$F2#$B3#$EA' '#$EC#$BC#$E7#$B3#$F0#$EB#$E5#$F0':'#$12
+    + 'Telegram '#$F5#$E0#$E1#$E0#$F0#$EB#$E0#$F0#$FB#$08#$A5#$EB#$F8#$E5#$EC
+    + #$E4#$E5#$F0#$07#$CC#$E5#$F2#$F0#$EB#$B3#$EA#$06#$C6#$BF#$E7#$E0#$FF#$9D
+    + #$08#$C0#$F3#$E0' '#$F0#$E0#$E9#$FB#$07#$AF#$EB#$E3#$B3#$EB#$E5#$F0#$19
+    + #$C0#$E9', '#$EA#$BF#$ED', '#$E6#$FB#$EB' ('#$C0#$C0'/'#$CA#$CA'/'#$C6#$C6
+    + #$C6#$C6')'#$17#$CC#$E5#$ED#$B3#$BE' '#$F5#$E0#$E9#$F3#$E0#$ED#$E0#$F2#$F2
+    + #$E0#$F0' '#$E1#$E0#$BA#$FB#$EC#$0B#$CC#$F3#$EB#$FC#$F2#$E8#$EC#$E5#$E4
+    + #$E8#$E0#$0A#$C2#$E5#$E1'-'#$F8#$EE#$EB#$BA#$FB#$F8#$04#$8D#$E0#$F0#$E0
+    + #$06#$D1#$E0#$ED#$E4#$E0#$F0#$08#$CD#$EE#$F0#$E2#$E5#$E3#$E8#$FF#$04#$C6
+    + #$E0#$BE#$E0#$13'OS2-Zero '#$E6#$B4#$ED#$E4#$E5#$F3#$F8#$B3#$F1#$B3#$0D
+    + #$D2#$BF#$F1' '#$E6#$EE#$F0#$F3#$F8#$FB#$EB#$E0#$F0#$05#$C0#$EB#$F2#$FB
+    + #$ED#$15#$CA#$EE#$EC#$EF#$FC#$FE#$F2#$E5#$F0' '#$9D#$A2#$EB#$FB#$EF#$F2
+    + #$E0#$EB,
+    #$BA#$E0#$ED#$09#$CA#$BF#$ED' '#$F0#$E5#$F2#$B3':'#$0D#$CA#$B4#$F8#$B3#$F0
+    + #$F3' '#$9D#$A2#$F0#$E0#$EB#$FB#$0C#$C6#$C8' '#$9D#$A2#$F0#$E0#$EB#$E4#$E0
+    + #$F0#$FB#$0E#$C6#$E5#$EB#$B3' '#$9D#$A2#$F0#$E0#$EB#$E4#$E0#$F0#$FB#$13
+    + #$CA#$B3#$F0#$E3#$E5#$ED': '#$CF#$E0#$E9#$E4#$E0#$EB#$E0#$ED#$F3#$F8#$FB
+    + #$1B#$C0#$F8#$FB#$9D' '#$ED#$FB#$F1#$E0#$ED#$E4#$FB' '#$9D#$E0#$E9#$F2#$E0
+    + ' '#$E0#$F8#$9D#$E0#$ED#$E4#$E0':'#$0D'~'#$D8#$EE#$EB#$BA#$FB#$F8#$F2#$E0
+    + ' '#$E0#$F8#$F3#$0A#$D1#$F3#$F0#$E5#$F2' '#$F1#$E0#$EB#$F3#$06#$A3#$E4#$E5
+    + #$EF#$EA#$B3#$0F'~'#$A3#$EB#$B3#$EF#$E1#$E8' '#$E1#$EE#$E9#$FB#$ED#$F8#$E0
+    + #$0E'~'#$D1#$E0#$ED#$E0#$F2' '#$E1#$EE#$E9#$FB#$ED#$F8#$E0#$0C#$C4#$E8#$F1
+    + #$EA#$B3#$ED#$B3' '#$E1#$B4#$EB#$F3#$0C#$D2#$B3#$ED#$F2#$F3#$B3#$F0' '#$E6
+    + #$EE#$9D'.'#$07#$CF#$E0#$F1#$FC#$FF#$ED#$F1#$02#$C5#$EB#$D6#$C5#$EB': '#$E5
+    + #$EB#$E4#$B3#$BE' '#$EA#$EE#$E4#$F2#$E0#$F0#$FB' '#$EC#$E5#$ED' '#$EF#$B3
+    + #$F8#$B3#$EC#$E4#$E5#$F0#$B3' (CONFIG.SYS '#$B3#$F8#$B3#$ED#$E4#$E5,
+    #$E3#$B3' COUNTRY= '#$E6#$EE#$EB#$FB'). '#$D3#$E0#$9D#$FB#$F2', '#$CA#$BF
+    + #$ED#$B3', '#$D1#$E0#$ED#$E4#$E0#$F0': Presentation Manager '#$E1#$E0#$BA
+    + #$E4#$E0#$F0#$EB#$E0#$EC#$E0#$EB#$E0#$F0#$FB#$ED#$FB#$BE' '#$EF#$B3#$F8
+    + #$B3#$EC#$E4#$E5#$F0#$B3' (OS2.INI, PM_National). '#$C1#$E0#$F1' '#$F2#$E0
+    + #$F0#$F2#$F3': '#$E0#$F8#$9D#$E0#$ED#$E4#$E0#$BA#$FB' '#$EC#$BC#$ED#$E4
+    + #$E5#$F0'; '#$A3#$E4#$E5#$EF#$EA#$B3': '#$E5#$EB#$E4#$B3#$BE' '#$EC#$BC
+    + #$ED#$E4#$E5#$F0#$B3'.'#$09#$CD#$E8#$E4#$E5#$F0#$EB#$E0#$ED#$E4'*'#$8D#$A2
+    + #$E9#$F0#$FB#$9D#$F2#$FB' '#$E6#$A2#$EB#$E4#$FB#$E7' '#$EA#$B4#$F0#$F1#$E5
+    + #$F2#$EA#$B3#$F8#$B3' ('#$EA#$B4#$F0#$F1#$E5#$F2#$EA#$B3#$F8' '#$B3#$E7
+    + #$B3')'#$0C#$CA#$B4#$F0#$F1#$E5#$F2#$EA#$B3#$F8#$F2#$E5#$F0#$0A#$CF#$EE
+    + #$F0#$F2#$F3#$E3#$E0#$EB#$E8#$FF#$0E#$D2#$E0#$BE#$E1#$E0#$ED#$FB#$BE' '#$EE
+    + #$F0#$ED,
+    #$FB':'#$09#$A5#$ED#$B3#$EC#$E4#$B3#$EB#$B3#$EA#$09#$8D#$E0#$F1#$E8#$E5
+    + #$F2#$F2#$E5#$F0#$10#$8D#$E0#$F2#$E0#$F0#$FB#$ED#$E0#$ED' '#$F2#$B4#$F0
+    + #$F2#$E5#$F3#$19#$C0#$F2#$F2#$E0#$F1' '#$ED#$FB#$F1#$E0#$ED' '#$E1#$E0#$F0
+    + ' '#$E1#$EE#$EB#$BA#$E0#$ED#$E4#$E0':'#$07#$C1#$EE#$F3#$EB#$E8#$ED#$E3#$06
+    + #$C6#$FB#$EB#$E4#$E0#$EC#$15#$CA#$EE#$EC#$E0#$ED#$E4#$E0#$EB#$E0#$F0' '#$ED
+    + #$A2#$F1#$9D#$E0#$F3#$EB#$FB#$BA#$FB#$0C#$C0#$F2#$FB#$ED' '#$B4#$E7#$E3
+    + #$E5#$F0#$F2#$F3#$15#$DD#$EA#$F0#$E0#$ED' '#$E0#$E6#$FB#$F0#$E0#$F2#$FB
+    + #$EC#$E4#$FB#$EB#$FB#$BA#$FB':'#$08#$C6#$E5#$F2#$B3#$F1#$F2#$B3#$EA#$05
+    + #$8D#$FB#$E7#$FB#$EB#$09#$8D#$EE#$FE' '#$9D#$FB#$E7#$FB#$EB#$07#$D0#$F3
+    + #$EB#$E5#$F2#$EA#$E0#$0B#$A1#$EB#$FB#$E1#$F0#$E8#$F2#$E0#$ED#$E8#$FF#$1A
+    + #$C0#$E2#$F2#$EE#$EC#$E0#$F2#$F2#$FB' '#$F2#$BF#$E9#$B3#$ED#$E4#$E5#$EC
+    + #$E5' (Sumy)'#$05#$AA#$FB#$EB#$FB#$EC#$07#$C1#$B4#$EB#$E3#$B3#$F8':'#$0E
+    + #$D2#$B3#$E7#$B3#$EC' '#$E1#$B4#$EB#$E3#$B3#$F8#$B3':'#$0D#$CE#$ED#$E4#$FB
+    + #$9D' '#$E1#$B4#$EB#$E3#$B3#$F8':'#$0E#$CC,
+    #$FB#$BE#$E4#$FB#$9D' '#$E1#$B4#$EB#$E3#$B3#$F8':'#$1E#$8D#$E0#$F8#$FB#$9D
+    + #$F2#$E0#$BA#$FB' '#$E6#$A2#$EC#$FB#$F1' '#$BF#$F1#$F2#$E5#$EB#$B3' '#$F1
+    + #$E5#$F0#$E2#$E5#$F0#$B3#$0B'SSH '#$F1#$E5#$F0#$E2#$E5#$F0#$B3#$0A#$C2#$E5
+    + #$E1'-'#$F1#$E5#$F0#$E2#$E5#$F0#$0C#$CE#$E9#$FB#$ED' '#$F1#$E5#$F0#$E2#$E5
+    + #$F0#$B3#$13#$AA#$E0#$EB#$E0#$EC#$F8#$E0#$F0' '#$F1#$E8#$EC#$F3#$EB#$FF
+    + #$F2#$EE#$F0#$FB#$06#$D4#$F3#$F2#$E1#$EE#$EB#$12#$CF#$E0#$F1#$FC#$FF#$ED
+    + #$F1' - Klondike'#$15#$C0#$FD#$F0#$EE#$E4#$E8#$ED#$E0#$EC#$E8#$EA#$E0#$EB
+    + #$FB#$9D' '#$9D#$A2#$E1#$FB#$F0#$1D#$D2#$B3#$ED#$F2#$F3#$B3#$F0' - '#$9D
+    + #$EE#$F1' '#$F8#$E5#$F0#$F2#$F3' '#$EA#$B3#$E4#$B3#$F0#$B3#$F1#$B3':'#$A5
+    + #$D2#$B3#$ED#$F2#$F3#$B3#$F0': '#$F8#$E5#$F0#$F2#$F3' '#$F2#$E0#$BE#$E4
+    + #$E0#$E9#$E4#$FB', '#$9D#$EE#$F1' '#$F8#$E5#$F0#$F2#$F3' '#$E0#$F8#$E0#$E4
+    + #$FB', 2-'#$F2#$BF#$E9#$EC#$E5' '#$EC#$BC#$E7#$B3#$F0#$E4#$B3' '#$E0#$F8
+    + #$E0#$E4#$FB'. '#$CF#$E5#$F0#$ED#$E5#$F2#$E0#$9D#$F2#$E0,
+    ': '#$EA#$B4#$F0#$F1#$E5#$F2#$EA#$B3#$EB#$E5#$F0', Enter, Shift+F10 ('#$EC
+    + #$BC#$E7#$B3#$F0'), Ctrl+Esc ('#$F2#$E5#$F0#$E5#$E7#$E5#$EB#$E5#$F0'), F5, Del, Backspace, Alt+F4.'#$0A
+    + #$D1#$F2#$E0#$F2#$E8#$F1#$F2#$E8#$EA#$E0#$11#$CE#$E9#$FB#$ED' '#$F1#$F2
+    + #$E0#$F2#$E8#$F1#$F2#$E8#$EA#$E0#$F1#$FB'.'#$CE#$E9#$FB#$ED' '#$F1#$F2#$E0
+    + #$F2#$E8#$F1#$F2#$E8#$EA#$E0#$F1#$FB' '#$9D#$EE#$EB#$E6#$E5#$F2#$B3#$EC
+    + #$F1#$B3#$E7' (GAMERS.DLL '#$E6#$EE#$9D')'#$18#$D2#$E5#$EC#$EF#$E5#$F0#$E0
+    + #$F2#$F3#$F0#$E0' '#$F1#$F2#$E0#$F2#$E8#$F1#$F2#$E8#$EA#$E0#$F1#$FB#$06
+    + #$D8#$E2#$E5#$F6#$E8#$FF#$09#$D8#$E2#$E5#$E9#$F6#$E0#$F0#$E8#$FF#$03#$C6
+    + #$EE#$FE#$0F#$C2#$E0#$EB#$FE#$F2#$E0' '#$F2#$E0#$BE#$E1#$E0#$F1#$FB':'#$04
+    + #$C6#$BF#$E9#$E5#$0F'OS2-Zero '#$E6#$BF#$E9#$E5#$F1#$B3#$11'OS/2',
+    ' '#$9D#$E0#$F3#$B3#$EF#$F1#$B3#$E7#$E4#$B3#$E3#$B3#$0F#$CF#$E5#$F0#$E8
+    + #$EE#$E4#$F2#$FB#$9D' '#$EA#$E5#$F1#$F2#$E5#$11#$CA#$B4#$F0#$F1#$E5#$F2
+    + #$EA#$B3#$F8' '#$B4#$EB#$F8#$E5#$EC#$B3':'#$0E#$C1#$E0#$9D#$FB#$EB#$E0#$F3
+    + ' '#$E1#$F3#$F4#$E5#$F0#$B3#$0A#$D2#$E5#$F5#$ED#$EE#$EB#$EE#$E3#$E8#$FF
+    + #$0E#$C6#$BF#$EA#$F2#$E5#$EC#$E5' '#$F1#$FB#$ED#$E0#$BA#$FB#$12#$C6#$BF
+    + #$F0#$E3#$B3#$E7#$F3#$F8#$B3' '#$E5#$EC#$F2#$E8#$F5#$E0#$ED#$FB#$0A#$C0
+    + #$E9#$9D#$FB#$F8'-'#$ED#$EE#$EB#$FC#$0D#$C0#$E9#$9D#$FB#$F8'-'#$ED#$EE#$EB
+    + #$FC' 3D'#$05#$C0#$F2#$E0#$F3#$FB#$06#$C0#$F2#$E0#$F3#$FB':'#$0C#$CD#$FB
+    + #$F1#$E0#$ED' '#$E0#$F2#$E0#$F3#$FB':'#$10#$D5#$E0#$ED#$EE#$E9' '#$EC#$A2
+    + #$ED#$E0#$F0#$E0#$EB#$E0#$F0#$FB#$09#$C0#$F3#$E4#$E0#$F0#$EC#$E0#$F8#$FB
+    + #$0E#$D2#$FB#$F8#$9D#$E0#$ED' '#$9D#$E0#$9D#$EF#$E0#$ED#$FB'('#$C0#$F8#$FB
+    + #$9D' '#$F2#$E5#$F0#$E5#$E7#$E5#$EB#$E5#$F0' '#$F2#$FB#$EC' '#$EA#$B4#$EF
+    + '. '#$C1#$B3#$F0#$E5#$F3#$B3#$ED' '#$E6#$E0#$E1#$FB#$BE#$FB#$E7'.'#39#$D1
+    + #$E5#$E0#$ED#$F1#$F2#$E0#$F0' '#$F2#$FB#$EC,
+    ' '#$EA#$B4#$EF': '#$E1#$E0#$BA#$E4#$E0#$F0#$EB#$E0#$EC#$E0#$ED#$FB' '#$E6
+    + #$E0#$E1#$FB#$BE#$FB#$E7'.'#$09#$C6#$BF#$EB#$E4#$E5#$EB#$E5#$F0':&'#$C1
+    + #$F3#$EC#$E0#$ED#$FB' '#$B4#$E7#$B3#$ED#$B3#$BE' '#$B3#$F8#$B3#$ED#$E5' '#$F2
+    + #$E0#$F1#$F2#$E0#$F3#$BA#$E0' '#$E1#$EE#$EB#$EC#$E0#$E9#$E4#$FB'.B'#$C4
+    + #$E8#$F1#$EA#$B3#$ED#$B3' '#$E6#$FB#$EB#$E6#$FB#$F2#$F3#$BA#$E0' '#$ED#$E5
+    + ' '#$EA#$B4#$F8#$B3#$F0#$F3#$E3#$E5' '#$E1#$EE#$EB#$EC#$E0#$E9#$E4#$FB'; Ctrl+Shift '#$E6
+    + #$E0#$F0#$EB#$FB#$9D' '#$E6#$E0#$F1#$E0#$E9#$E4#$FB'.'#$14'UniPascal '#$BC
+    + #$EA#$B3#$EC#$F8#$B3#$EB#$B3#$E3#$B3'!'#$D2#$E0#$EF#$F1#$FB#$F0#$EC#$E0
+    + #$EB#$E0#$F0' '#$EC#$E5#$ED#$E5#$E4#$E6#$E5#$F0#$B3#$EC#$E5#$ED' '#$E6#$E0
+    + #$E1#$FB#$BE#$FB#$E7':'#$19'VCCTL - '#$D6#$E5#$EC#$E5#$ED#$F2' '#$E6#$BC
+    + #$ED#$E5' '#$E1#$E5#$F2#$EE#$ED#$14#$CA#$EE#$EC#$EF#$FC#$FE#$F2#$E5#$F0
+    + #$E4#$B3' '#$9D#$A2#$EB#$FB#$EF#$F2#$E0#$F3#$05#$C6#$E0#$F1#$FB#$EB#$09
+    + #$8D#$EE,
+    #$FE' '#$E6#$E0#$F1#$FB#$EB#$0D#$C2#$E8#$F0#$F2#$F3#$E0#$EB#$E8#$E7#$E0
+    + #$F6#$E8#$FF#$17#$D1#$F3#$F0#$E5#$F2#$F2#$E5#$F0#$E4#$B3' '#$9D#$E0#$F0
+    + #$E0#$F3' '#$9D#$A2#$F0#$E0#$EB#$FB#$14#$C1#$E5#$E9#$ED#$E5#$ED#$B3' '#$9D
+    + #$E0#$F0#$E0#$F3' '#$9D#$A2#$F0#$E0#$EB#$FB#$14#$CA#$B4#$F0#$F1#$E5#$F2
+    + #$EA#$B3#$F8' '#$E6#$FB#$EB#$E4#$E0#$EC#$E4#$FB#$BA#$FB#$12#$C1#$E0#$F1
+    + #$F2#$E0#$EF#$9D#$FB' '#$ED#$B4#$EB' (0,5)'#$14#$E1#$E0#$F0' '#$F2#$E5#$F0
+    + #$E5#$E7#$E5#$ED#$B3' '#$EA#$B4#$F0#$F1#$E5#$F2#$F3#$0F#$E0#$F2#$9D#$E0
+    + ' '#$ED#$B4#$EC#$B3#$F0' '#$9D#$EE#$F1#$F3#$1B#$E6#$E0#$F3#$E0#$EF' '#$E1
+    + #$E5#$F0#$EC#$E5#$E9#$F2#$B3#$ED' '#$9D#$EE#$EB#$E4#$E0#$ED#$E1#$E0#$ED
+    + #$FB'.'#$06#$E5#$F8#$F2#$E5#$BE#$E5#$19#$E5#$F1#$EA#$E5#$F0#$F2#$B3#$EF
+    + ', '#$ED#$FB#$F1#$E0#$ED#$E4#$FB' '#$E6#$E0#$F1#$E0#$EC#$E0#$F3#$0D#$E0
+    + #$9D', '#$9D#$E0#$F0#$E0' '#$E6#$E8#$E5#$EA#$0B#$F2#$E5#$EA' 1-'#$F2#$BF
+    + #$E9#$EC#$E5#$16'2-'#$F2#$BF#$E9#$EC#$E5' ('#$E6#$BC#$ED#$E5' 1-'#$F2#$BF
+    + #$E9#$EC#$E5')'#$1F,
+    #$E0#$F3#$FB#$F1#$F2#$FB#$F0#$FB#$EB#$BA#$E0#$ED' '#$F2#$BF#$E9#$EC#$E5
+    + #$EB#$E5#$F0' ('#$F1#$EE#$EB#$E0#$9D#$E0#$E9')'#$10'2-'#$F2#$BF#$E9#$EC
+    + #$E5#$EC#$E5#$ED' '#$F8#$E5#$F0#$F2#$F3#$1A'3-'#$F2#$BF#$E9#$EC#$E5#$EC
+    + #$E5#$ED' ('#$EE#$F0#$F2#$E0#$BE#$BA#$FB') '#$F8#$E5#$F0#$F2#$F3'$'#$E6
+    + #$A2#$EC#$FB#$F1' '#$BF#$F1#$F2#$E5#$EB#$B3#$ED#$E4#$E5' 1-'#$F2#$BF#$E9
+    + #$EC#$E5#$EC#$E5#$ED' '#$9D#$EE#$F1' '#$F8#$E5#$F0#$F2#$F3#$05#$EE#$BE#$9D
+    + #$E0#$E9#$0C#$F2#$EE#$EB#$FB#$BA#$FB#$F0#$E0#$9D'...'#$0F#$9D#$A2#$EB#$FB
+    + #$EF#$F2#$FB' '#$E0#$F8#$FB#$BE#$FB#$E7'.'#$11#$E6#$BC#$ED#$E5' '#$9D#$A2
+    + #$EB#$FB#$EF#$F2#$E0#$EB#$BA#$E0#$ED'.2'#$E6#$BC#$ED#$E5' '#$EA#$E5#$E9
+    + #$B3#$ED' '#$B3#$F1#$EA#$E5' '#$9D#$EE#$F1#$FB#$EB#$BA#$E0#$ED' '#$E1#$E0
+    + #$BA#$E4#$E0#$F0#$EB#$E0#$EC#$E0#$EB#$E0#$F0' '#$EF#$E0#$E9#$E4#$E0#$EB
+    + #$E0#$ED#$E0#$E4#$FB#$0E#$F2#$B3#$EA' '#$E6#$E8#$B3#$EB#$B3#$EA', '#$C3
+    + #$F6#$07#$F1#$EE#$EB#$E0#$9D#$E0#$E9#$0F#$BF#$EB#$EA#$E5#$ED' (32 x 32',
+    ')'#$0F#$F8#$E5#$F0#$F2#$EA#$E5#$ED#$E3#$E5' '#$E4#$E5#$E9#$B3#$ED#$0C#$E6
+    + #$BF#$E9#$E5#$ED#$B3' '#$B4#$F8#$B3#$F0#$F3#$0A#$E1#$F3#$EC#$E0#$ED#$FB
+    + ' '#$E6#$EE#$FE#$16#$F4#$E0#$E9#$EB#$E4#$FB' '#$ED#$E5' '#$E6#$E0#$F0#$EB
+    + #$FB#$9D#$F2#$FB' '#$E6#$EE#$FE#$1C#$E5#$ED#$B3' x '#$E1#$E8#$B3#$EA#$F2
+    + #$B3#$E3#$B3' x '#$F2#$BF#$F1#$F2#$E5#$F0' '#$F1#$E0#$ED#$FB#$0D#$9D#$E0
+    + #$F0#$E0', '#$E0#$9D' '#$E6#$E8#$E5#$EA#$11#$9D#$E0#$EB#$FB#$EF#$F2#$FB
+    + ' (16 x 16)'#$0F#$E6#$E0#$BE#$E0' '#$F2#$E5#$F0#$E5#$E7#$E5' '#$E0#$F8#$F3
+    + #$0B'0.1 '#$ED#$A2#$F1#$9D#$E0#$F1#$FB#$1A#$C4#$E8#$F1#$EA#$B3#$ED#$B3' ~'#$F2
+    + #$E5#$EA#$F1#$E5#$F0#$F3'/'#$E6#$B4#$ED#$E4#$E5#$F3'...'#$05'~'#$C1#$F3
+    + #$EC#$E0#$0C'~'#$C0#$F2#$E0#$EB#$FB#$9D' '#$E1#$F3#$EC#$E0#$11'OS2-Zero ~'#$F8
+    + #$EE#$EB#$BA#$FB#$F8#$FB#$18#$D1#$F2#$E0#$F2#$E8#$F1#$F2#$E8#$EA#$E0#$ED
+    + #$FB' ~'#$FD#$EA#$F1#$EF#$EE#$F0#$F2#$F2#$E0#$F3#$05'~'#$C6#$E0#$E1#$F3
+    + #$10'~'#$CA#$EE#$EC#$E0,
+    #$ED#$E4#$E0#$EB#$FB#$9D' '#$F4#$E0#$E9#$EB#$14#$C4#$E8#$F1#$EA#$B3#$ED
+    + #$B3' ~'#$EF#$B3#$F8#$B3#$EC#$E4#$E5#$F3'...'#$16'~'#$D2#$E0#$EF#$F1#$FB
+    + #$F0#$EC#$E0#$EB#$E0#$F0' '#$EC#$E5#$ED#$E5#$E4#$E6#$E5#$F0#$B3#$0F'~'#$D0
+    + #$E0#$F1#$F2#$F0#$EB#$FB#$9D' '#$F1#$F3#$F0#$E5#$F2#$1A#$D1#$F2#$E0#$F2
+    + #$E8#$F1#$F2#$E8#$EA#$E0#$ED#$FB' ~'#$E8#$EC#$EF#$EE#$F0#$F2#$F2#$E0#$F3
+    + '...'#$0C#$C6#$BF#$E9#$E5' ~'#$F2#$F3#$F0#$E0#$EB#$FB#$11#$D2#$E0#$BE#$E4
+    + #$E0#$F3#$E4#$FB' ~'#$EA#$E5#$F0#$B3#$EB#$E5#$F3#$16#$CE#$F1#$FB#$ED#$E4
+    + #$E0' '#$EA#$EE#$EC#$E0#$ED#$E4#$E0#$EB#$FB#$9D' ~'#$E6#$EE#$EB#$11#$D2
+    + #$E5#$F0#$E5#$E7#$E5#$EB#$E5#$F0' ~'#$F2#$B3#$E7#$B3#$EC#$B3#$10#$A5'~'#$BE
+    + #$E4#$E5#$F3' ('#$C1#$EB#$EE#$EA#$ED#$EE#$F2')'#$0B'~'#$C2#$E5#$E1'-'#$F8
+    + #$EE#$EB#$BA#$FB#$F8#$0E'~'#$D1#$A2#$F0#$FB#$EF#$F2#$E0#$EB#$EC#$E0#$BA
+    + #$E0#$ED#$05'~'#$C6#$E0#$BE#$E0#$04'~'#$C0#$F8#$F3#$15#$C6#$BF#$E9#$E5' ~'#$EF
+    + #$E0#$F0#$E0#$EC#$E5#$F2#$F0#$EB#$E5#$F0#$B3'...'#$0A'~'#$8D#$E0#$F1#$E8
+    + #$E5,
+    #$F2#$F2#$E5#$F0#$07'~'#$D0#$E5#$F2#$F2#$E5#$F3#$14#$D2#$EE#$EB#$FB#$9D
+    + ' ~'#$F1#$F2#$E0#$F2#$E8#$F1#$F2#$E8#$EA#$E0'...'#$09#$D1'~'#$A2#$F0#$FB
+    + #$EF#$F2#$E0#$F3#$0B#$CF#$E0#$F0#$E0#$EC#$E5#$F2#$F0#$EB#$E5#$F0#$09'1 / 1 '#$E1
+    + #$E5#$F2'$'#$C6#$A2#$EC#$FB#$F1' '#$BF#$F1#$F2#$E5#$EB#$B3' '#$F2#$B3#$EB
+    + #$E4#$B3' '#$E1#$B3#$F0#$E4#$E5#$ED' '#$B4#$E7#$E3#$E5#$F0#$F2#$E5#$E4#$B3
+    + '.'#$09'~'#$8D#$E8#$FB#$EF' '#$E0#$EB#$F3#$07'~'#$CA#$B4#$F8#$B3#$F0#$F3
+    + #$0A#$CA#$B3#$F0#$B3'~'#$F1#$F2#$B3#$F0#$F3#$10'~'#$C1#$E0#$F0#$EB#$FB#$BA
+    + #$FB#$ED' '#$F2#$E0#$BE#$E4#$E0#$F3#$08#$C6'~'#$E0#$BE#$E0#$F0#$F2#$F3#$07
+    + #$C6'~'#$EE#$FE'...'#$10#$C0#$F2#$FB#$ED' ~'#$B4#$E7#$E3#$E5#$F0#$F2#$F3
+    + '...'#$16'(CMD.EXE ir komandos). (VirtualBox: de'#$F0'inysis Ctrl+Del)'#$0A
+    + '12 valand'#$F8#$0B'24 v',
+    'alandos'#$0A'3 sekund'#$EB's'#$0A'5 sekund'#$EB's'#$0B'Priskyrimai'#$10
+    + 'Pokalbi'#$F8' agentas'#$07#$DE'inynas'#$0F#$DE'inynas - '#$D0'alis'#$0E
+    + #$DE'inynas - Pel'#$EB#$13'Darbalaukio '#$FE'inynas'#$08#$DE'~inynas'#$08
+    + 'Albanija'#$09'Vokietija'#$15'Nusileidimas M'#$EB'nulyje'#$0E'Lotyn'#$F8
+    + ' Amerika'#$08'Anagrama!Kraujotakos sistemos 3D anatomija'#$0D'Anglosaksi'#$F0
+    + 'ki Metai, m'#$EB'nuo, ',
+    'diena (MMMM/MM/DD)'#$08'At'#$F0'aukti'#$09'Per'#$FE'i'#$FB'ra:'#$07'Taikyti'#$1D
+    + 'Paspauskite Ctrl+Alt+Del, kad'#$0E'Po piet'#$F8' (PM):'#$0C'Architekt'#$FB
+    + 'ra'#$15'Suglaudintas archyvas'#$08'Sidabras'#$0A'I'#$F0'jungimas'#$0B'I'#$F0
+    + 'jungti...'#$0C'Astromantija'#$0B'Astronomija'#$13'Skaitmeninis garsas'#$0A
+    + 'Australija'#$12'Prie'#$F0' pietus (AM):'#$0D'Aviacija 1942'#$0C'~I'#$F0
+    + 'jung',
+    'ti...'#$09'DOS i'#$F0' A:'#$16'Atari ST visame ekrane'#$0F'Atari ST langas'#$0B
+    + 'Bash langas'#$12'Bash visame ekrane'#$0F'WIN-OS/2 langas'#$16'WIN-OS/2 visame ekrane'#$18
+    + 'Zero PowerSheller langas'#$1F'Zero PowerSheller visame ekrane'#$05'Karas'#$0B
+    + 'Tank'#$F8' m'#$FB#$F0'is'#$0B'Laiv'#$F8' m'#$FB#$F0'is'#$07'Belgija'#$09
+    + 'Biliardas'#$05'Balta'#$06'M'#$EB'lyna'#$0E'Tamsiai m'#$EB'l',
+    'yna'#$08'U'#$FE'ra'#$F0'in'#$EB#$08'Kartuv'#$EB's'#$1B'1 mygtukas: '#$FE
+    + 'ym'#$EB'ti, atverti'#$1B'2 mygtukas: meniu, vilkimas'#$09'Brazilija'#$06
+    + 'Bronza'#$0C'Smulkintuvas'#$04'Ruda'#$0B'Darbalaukis'#$0D'Skai'#$E8'iuotuvas'#$0B
+    + 'Kalendorius'#$06'Kamera'#$06'Kanada'#$09'Galimyb'#$EB's'#$10'Ekrano galimyb'#$EB
+    + 's'#$10'Plyt'#$F8' dau'#$FE'ytojas'#$13'Rodykli'#$F8' galvos'#$FB'kis'#$1A
+    + #$D0'is kompiuteris naudojama',
+    's'#$06'Keisti'#$0C'FTP klientas'#$0F'GitHub klientas'#$0F'Gopher klientas'#$0C
+    + 'IRC klientas'#$0C'SSH klientas'#$0C'SVN klientas'#$10'Torrent klientas'#$0F
+    + 'Usenet klientas'#$09#$C1'klijuoti'#$12#$C1'klijuoti ~nuorod'#$E0#$06'Kometa'#$14
+    + 'Prie'#$F0'raketin'#$EB' gynyba'#$12'Decibel'#$F8' matuoklis'#$0D'Konfig'#$FB
+    + 'racija'#$16'Mygtuk'#$F8' konfig'#$FB'racija:'#$16'Sistemos konfig',
+    #$FB'racija'#$0D'Patvirtinimai'#$1C'Nuotolinio darbalaukio ry'#$F0'ys'#$18
+    + 'Vaizdo format'#$F8' keitiklis'#$0F'Diskelio kopija'#$18'Darbalaukio fono spalva:'#$08
+    + 'Spalvos:'#$13'Darbalaukio spalvos'#$11'Gysl'#$F8' med'#$FE'iotojas'#$07
+    + 'Trumpas'#$15'~Kopijuoti diskel'#$E1'...'#$12'Sukurti ~dar vien'#$E0#$10
+    + 'Sukurti ~nuorod'#$E0#$11'Saldaini'#$F8' rijikas'#$05#$DE'ydra'#$0D,
+    'Tamsiai '#$FE'ydra'#$11'DOS visame ekrane'#$06#$D0'a'#$F0'k'#$EB's'#$06
+    + 'Danija'#$04'Data'#$13'De'#$F0'imtain'#$EB's vietos:'#$1B'Pra'#$F0'yti patvirtinimo prie'#$F0
+    + ':'#$11'Cheminis br'#$EB#$FE'inys'#$10'~HTML dokumentas'#$15'~Tekstinis dokumentas'#$06
+    + 'Domino'#$08'Aplankas'#$16'Dvigubas spustel'#$EB'jimas'#$C6'Dvigubas spustel'#$EB
+    + 'jimas: pastumkite slankikl'#$E1', tada dukart s',
+    'pustel'#$EB'kite bandymo srityje (pakei'#$E8'ia spalv'#$E0', kai atpa'#$FE
+    + #$E1'stamas dvigubas spustel'#$EB'jimas). Greitis: '#$FE'ymiklio kelias tam pa'#$E8
+    + 'iam pel'#$EB's judesiui.'#$09#$D0'achmatai'#$07'Ekranas'#$1A#$D0'e'#$F0
+    + 'ioliktainis redaktorius'#$07#$C1'vestis'#$08'Ispanija'#$0F'OpenGL bandymas'#$0F
+    + 'I'#$F0'bandykite '#$E8'ia'#$13'Jungtin'#$EB's Valstijos'#$0D,
+    'Ekskavatorius'#$11'OS2-Zero nar'#$F0'ykl'#$EB#$06'Langas'#$0A'DOS langas'#$0B
+    + 'OS/2 langas'#$0D'Atsijungti...'#$0E'Komand'#$F8' failas'#$0E'Duomen'#$F8
+    + ' failas'#$07'Suomija'#$0F'Laiko formatas:'#$0C'Formatavimas'#$0A'Pranc'#$FB
+    + 'zija'#$13'Atnaujinimo da'#$FE'nis:'#$06'Bendra'#$14#$C1'rengini'#$F8' tvarkytuv'#$EB
+    + #$13'U'#$FE'duo'#$E8'i'#$F8' tvarkytuv'#$EB#$12'Vilkti ir numesti:JNuvilkite obj',
+    'ekt'#$E0' ant smulkintuvo (2 pel'#$EB's mygtukas), kad j'#$E1' i'#$F0'trintum'#$EB
+    + 'te.'#$17'Baltasis kraujo k'#$FB'nelis'#$05'Varl'#$EB#$13'Grep skirta OS2Zero'#$0E
+    + #$D0'viesiai pilka'#$0D'Tamsiai pilka'#$15'Fraktal'#$F8' generatorius'#$13
+    + 'Sudoku generatorius'#$16'Labirint'#$F8' generatorius'#$19'Kry'#$FE'ia'#$FE
+    + 'od'#$FE'i'#$F8' generatorius'#$06'Laikas'#$08'Istorija'#$12'Ma'#$FE'o '#$FB,
+    'kio istorija'#39'Ledo ritulys - Arkties nacionalin'#$EB' lyga'#$09'Laikrodis'#$1D
+    + #$C8'ia objekto numesti negalima.'#$14'Sistemos informacija'#$10'Kosmin'#$EB
+    + ' invazija'#$13'OS/2 komand'#$F8' eilut'#$EB#$07'Italija'#$08'Japonija'#$07
+    + 'Geltona'#$08#$DE'aidimai Diena, m'#$EB'nuo, metai (DD/MM/MMMM)'#$14'Smilings'#$F8
+    + ' apokalips'#$EB#$18'Kalba saugoma C',
+    'ONFIG.SYS'#$05'Kalba'#$1F'Program'#$F8' kalba (SET LANGUAGE=):*U'#$FE'duo'#$E8
+    + 'i'#$F8' tvarkytuv'#$EB' (TASKMGR.EXE) nerasta.'#$0C'Santechnikas'#$08'Diskas A'#$0C
+    + 'MP3 grotuvas'#$06'Diskai'#$05'L'#$EB'tai'#$0A'Smilingsai'#$12'Marsie'#$E8
+    + 'io burbulai'#$0F#$DE'iemos '#$FE'aidyn'#$EB's'#$0D'Lang'#$F8' s'#$E0'ra'#$F0
+    + 'as'#$0E'Lang'#$F8' s'#$E0'ra'#$F0'as:!Logotipas paleid'#$FE'iant darbalauk'#$E1
+    + ':'#$0C'Laisva',
+    'laikis'#$05'Ilgas'#$0D'P'#$EB'dsako ilgis'#$11'Tamsiai purpurin'#$EB#$1F
+    + 'Shift + spustel'#$EB'jimas 1 mygtuku'#$0A'Vairalazd'#$EB#$0A'Matematika'#$0F
+    + #$DE'od'#$FE'i'#$F8' meistras'#$0D'Kodo meistras'#$14'Kontekstiniai meniu:'#$10
+    + 'Telegram '#$FE'inut'#$EB's'#$05'Matai'#$09'Metriniai'#$0A#$D0'imtakojis'#$04
+    + 'Orai'#$08#$D0'ablonai M'#$EB'nuo, diena, metai (MM/DD/MMMM)'#$15'Mano zoologij',
+    'os sodas'#$10'Daugialyp'#$EB' terp'#$EB#$15#$DE'iniatinklio nar'#$F0'ykl'#$EB
+    + #$05'Juoda'#$08'Skai'#$E8'iai'#$09'Norvegija'#$06'Naujas'#$12'OS2-Zero derintuv'#$EB
+    + #$0B'Sapnininkai'#$06'Auksas'#$16'Kompiuteris u'#$FE'rakintas'#$0D'Datos tvarka:'#$11
+    + 'Perk'#$EB'limo '#$E1'rankis'#$0B'DI '#$E1'rankiai'#$0F'Tinklo '#$E1'rankiai'#$1C
+    + 'Prisijung'#$E6's kaip: Naudotojas'#$1E'Atveriant jau atvert'#$E0' ob',
+    'jekt'#$E0':'#$13'Atverti ~nar'#$F0'ykl'#$EB'je'#$08'Pie'#$F0'imas'#$0B
+    + 'Numatytasis'#$10'~Ab'#$EB'c'#$EB'l'#$EB's tvarka'#$11'Pagal ~kategorij'#$E0
+    + #$0F'Disko skaidymas'#$0B'Pel'#$EB's n'#$EB'ra.'#$09'Pasjansas'#$05#$D0
+    + 'alis'#$D4#$D0'alis: '#$F0'alies kodai ir formatai (eilut'#$EB' COUNTRY= faile CONFIG.SYS). Laikas, Data, Skai'#$E8
+    + 'iai: Presentation Manager program'#$F8' forma',
+    'tai (OS2.INI, PM_National). At'#$F0'aukti: reik'#$F0'm'#$EB's atv'#$EB
+    + 'rus; Numatytasis: '#$F0'alies reik'#$F0'm'#$EB's.'#$0B'Nyderlandai$Kometos '#$FE
+    + 'ymiklis ('#$FE'ymiklio p'#$EB'dsakas)'#$09#$DE'ymikliai'#$0B'Portugalija'#$0F
+    + 'Simbolio vieta:'#$0D'Produktyvumas'#$08'Ypatyb'#$EB's'#$0D'Keturi eil'#$EB
+    + 'je&Kai yra objektas tuo pa'#$E8'iu pavadinimu:'#$09'Bouli',
+    'ngas'#$07'Greitai'#$0F'Komand'#$F8' vadovas'#$0A'Pervardyti'#$0D'Ekrano skyra:'#$0A
+    + 'Pasiekimas'#$07'Raudona'#$0F'Tamsiai raudona'#$06'Rulet'#$EB#$12'Jungtin'#$EB
+    + ' Karalyst'#$EB#$1B'Automatin'#$EB' santrauka (Sumy)'#$07'Mokslas'#$0A'Skyriklis:'#$11
+    + 'S'#$E0'ra'#$F0'o skyriklis:'#$16'De'#$F0'imtainis skyriklis:'#$15'T'#$FB
+    + 'kstan'#$E8'i'#$F8' skyriklis:'#$1F'Nuotolinio darbalaukio server',
+    'is'#$0C'SSH serveris'#$15#$DE'iniatinklio serveris'#$10#$DE'aidim'#$F8
+    + ' serveris'#$13'Planet'#$F8' imitatorius'#$08'Futbolas'#$14'Pasjansas - Klondike'#$15
+    + 'Aerodinaminis tunelis"Pel'#$EB' - dvigubo spustel'#$EB'jimo delsa:'#$B2
+    + 'Pel'#$EB': spustel'#$EB'jimas '#$FE'ymi, dvigubas spustel'#$EB'jimas atveria, 2 mygtukas atveria meniu. Klaviat'#$FB,
+    'ra: rodykl'#$EB's, Enter, Shift+F10 (meniu), Ctrl+Esc (langai), F5, Del, Backspace, Alt+F4.'#$0A
+    + 'Statistika'#$12#$DE'aidim'#$F8' statistika3'#$DE'aidim'#$F8' statistika neprieinama (tr'#$FB
+    + 'ksta GAMERS.DLL)'#$17'Temperat'#$FB'ros statistika'#$07#$D0'vedija'#$0A
+    + #$D0'veicarija'#$08'I'#$F0'trinti'#$12'Valiutos simbolis:'#$07'Sistema'#$10
+    + 'OS2-Ze',
+    'ro sistema'#$0A'OS/2 sauga'#$11'Periodin'#$EB' lentel'#$EB#$0F#$DE'ymiklio dydis:'#$0E
+    + 'Sekimo buferis'#$0D'Technologijos'#$11'Apkrovos bandymas'#$13'Vairavimo egzaminas'#$12
+    + 'Kry'#$FE'iukai nuliukai'#$15'Kry'#$FE'iukai nuliukai 3D'#$0B'Pavadinimas'#$0C
+    + 'Pavadinimas:'#$14'Objekto pavadinimas:'#$10'Hanojaus bok'#$F0'tai'#$08
+    + 'Vert'#$EB'jas'#$0A'Pel'#$EB'kautai(Per dau',
+    'g atvert'#$F8' lang'#$F8'. U'#$FE'verkite vien'#$E0'.$Per daug seans'#$F8
+    + ': u'#$FE'verkite program'#$E0'.'#$09'Trof'#$EB'jai:#Aplanko negalima numesti '#$E1
+    + ' j'#$E1' pat'#$E1'.ADisko negalima perkelti ar kopijuoti; Ctrl+Shift sukuria nuorod'#$E0
+    + '.'#$19'UniPascal administravimas'#$1D'U'#$FE'duo'#$E8'i'#$F8' tvarkytuve u'#$FE
+    + 'verkite'#$1B'VCCTL - Cementa',
+    's ir betonas'#$14'U'#$FE'rakinti kompiuter'#$E1#$05#$DE'alia'#$0D'Tamsiai '#$FE
+    + 'alia'#$0E'Virtualizacija'#$0F'Vaizd'#$F8' per'#$FE'i'#$FB'ra'#$15'Vaizdo '#$E1
+    + 'ra'#$F0#$F8' per'#$FE'i'#$FB'ra'#$10#$DE'ymiklio greitis'#$14'Pradinis nulis (0,5)'#$12
+    + 'rodyti esam'#$E0' lang'#$E0#$1E'prid'#$EB'ti numer'#$E1' prie pavadinimo'#$16
+    + 'neatsakan'#$E8'i'#$E0' program'#$E0'.'#$05'nieko'#$19#$E1'sp'#$EB'ti ir nekurti objekto'#$16
+    + 'balt',
+    'as, juodas kra'#$F0'tas'#$0E'tik 1 mygtukas'#$1A'2 mygtukas (ir 1 mygtukas)!sukeisti mygtukai (kairiarankiui)'#$17
+    + 'spustel'#$EB'jimas 2 mygtuku#spustel'#$EB'jimas 3 (viduriniu) mygtuku-dvigubas spustel'#$EB
+    + 'jimas 1 mygtuku darbalaukyje'#$0D'de'#$F0'iniarankis'#$0B'i'#$F0'samiai...'#$0E
+    + 'atrakintum'#$EB'te.'#$12'ir yra u'#$FE'rak',
+    'intas.)ir naudojamas v'#$EB'liau paleid'#$FE'iam'#$F8' program'#$F8#$16
+    + 'vertikalusis da'#$FE'nis Hz'#$0C'kairiarankis'#$11'didelis (32 x 32)'#$10
+    + 'iki spustel'#$EB'jimo'#$12'sistemos i'#$F0'jungim'#$E0#$0F'aplanko trynim'#$E0
+    + #$19'failo ar nuorodos trynim'#$E0'"plotis x auk'#$F0'tis x spalv'#$F8' skai'#$E8
+    + 'ius'#$16'juodas, baltas kra'#$F0'tas'#$12#$E1'prastas (16 x ',
+    '16)'#$13'atverti nauj'#$E0' lang'#$E0#$0B'versija 0.1'#$1A'~Tikrinti/taisyti disk'#$E0
+    + '...'#$09'~Aplankas'#$11'~T'#$EB'vinis aplankas'#$12'OS2-Zero ~nar'#$F0
+    + 'ykl'#$EB#$17'~Eksportuoti statistik'#$E0#$08'~U'#$FE'verti'#$0F'~Komand'#$F8
+    + ' failas'#$14'~Formatuoti disk'#$E0'...'#$14'~U'#$FE'duo'#$E8'i'#$F8' tvarkytuv'#$EB
+    + #$12'~Rastrinis vaizdas'#$19'~Importuoti statistik'#$E0'...'#$15'~Sistemo',
+    's informacija'#$12'~Apversti '#$FE'ym'#$EB'jim'#$E0#$13'Komand'#$F8' ~eilut'#$EB
+    + ' '#$E8'ia'#$0E'~Lang'#$F8' s'#$E0'ra'#$F0'as'#$15'~Redaguoti (U'#$FE'ra'#$F0
+    + 'in'#$EB')'#$16'~'#$DE'iniatinklio nar'#$F0'ykl'#$EB#$0B'~Nerikiuota'#$07
+    + '~Naujas'#$08'~Atverti'#$17'~Sistemos nustatymai...'#$09'~Ypatyb'#$EB's'#$0A
+    + '~I'#$F0'd'#$EB'styti'#$15'I'#$F0'sami ~statistika...'#$09'~Rikiuoti'#$0A
+    + 'Nustatymai'#$0F'Puslapis 1 i'#$F0' 1"Darbalau',
+    'kis i'#$F0'kart pakei'#$E8'ia kalb'#$E0'.'#$09'I'#$F0'~kirpti'#$0A'~Kopijuoti'#$0A
+    + #$C1'~klijuoti'#$0D#$DE'ym'#$EB'ti ~visk'#$E0#$0B'Atn~aujinti'#$0C'I'#$F0
+    + '~trinti...'#$0E'~Pervardyti...#(CMD.EXE dan perintah-perintahnya).'#$1C
+    + '(VirtualBox: Ctrl kanan+Del)'#$06'12 jam'#$06'24 jam'#$07'3 detik'#$07
+    + '5 detik'#$08'Pemetaan'#$0F'Agen percakapan'#$07'Bantuan'#$10'Bantuan - Neg',
+    'ara'#$11'Bantuan - Tetikus'#$0F'Bantuan desktop'#$08'~Bantuan'#$07'Albania'#$06
+    + 'Jerman'#$13'Pendaratan di Bulan'#$0D'Amerika Latin'#$07'Anagram!Anatomi 3D sistem peredaran darah'#$08
+    + 'Imperial'#$1F'Tahun, bulan, hari (TTTT/BB/HH)'#$05'Batal'#$0A'Pratonton:'#$04
+    + 'Guna'#$18'Tekan Ctrl+Alt+Del untuk'#$0B'Siang (PM):'#$0A'Arsitektur'#$11
+    + 'Arsip',
+    ' terkompresi'#$05'Perak'#$0C'Tutup sistem'#$0F'Tutup sistem...'#$0A'Astromansi'#$09
+    + 'Astronomi'#$0D'Audio digital'#$09'Australia'#$0A'Pagi (AM):'#$10'Penerbangan 1942'#$10
+    + '~Tutup sistem...'#$0B'DOS dari A:'#$14'Atari ST skrin penuh'#$12'Tetingkap Atari ST'#$0E
+    + 'Tetingkap Bash'#$10'Bash skrin penuh'#$12'Tetingkap WIN-OS/2'#$14'WIN-OS/2 skri',
+    'n penuh'#$1B'Tetingkap Zero PowerSheller'#$1D'Zero PowerSheller skrin penuh'#$06
+    + 'Perang'#$10'Pertempuran tank'#$0C'Perang kapal'#$07'Belgium'#$06'Biliar'#$05
+    + 'Putih'#$04'Biru'#$08'Biru tua'#$07'Notepad'#$0A'Tebak kata'#$15'Butang 1: pilih, buka'#$15
+    + 'Butang 2: menu, seret'#$06'Brazil'#$08'Perunggu'#$0A'Pencincang'#$06'Coklat'#$07
+    + 'Desktop'#$0A'Kalkulator'#$08,
+    'Kalender'#$06'Kamera'#$09'Keupayaan'#$0F'Keupayaan skrin'#$0C'Pemecah bata'#$0F
+    + 'Teka-teki panah'#$1B'Komputer ini sedang dipakai'#$05'Tukar'#$09'Klien FTP'#$0C
+    + 'Klien GitHub'#$0C'Klien Gopher'#$09'Klien IRC'#$09'Klien SSH'#$09'Klien SVN'#$0D
+    + 'Klien Torrent'#$0C'Klien Usenet'#$06'Tampal'#$10'Tampal ~pintasan'#$05
+    + 'Komet'#$10'Pertahanan rudal'#$10'Pengukur ',
+    'desibel'#$07'Tetapan'#$0F'Tetapan butang:'#$0E'Tetapan sistem'#$0A'Konfirmasi'#$1A
+    + 'Koneksi desktop jarak jauh'#$18'Pengonversi format video'#$0C'Salin cakera'#$14
+    + 'Warna latar desktop:'#$06'Warna:'#$0D'Warna desktop'#$12'Pemburu urat bijih'#$06
+    + 'Pendek'#$10'~Salin cakera...'#$0B'Cipta ~lagi'#$0F'Cipta ~pintasan'#$0E
+    + 'Pemakan permen'#$08'Sia',
+    'n tua'#$0F'DOS skrin penuh'#$03'Dam'#$07'Denmark'#$06'Tarikh'#$08'Desimal:'#$19
+    + 'Minta konfirmasi sebelum:'#$0C'Gambar kimia'#$0D'Dokumen ~HTML'#$0D'Dokumen ~teks'#$06
+    + 'Domino'#$06'Folder'#$07'Dwiklik'#$A4'Dwiklik: geser penggeser, lalu dwiklik di area uji (warnanya berubah jika dwiklik dikenali). Kelajuan: jarak yang d',
+    'itempuh penunjuk untuk gerakan tetikus yang sama.'#$05'Catur'#$05'Skrin'#$10
+    + 'Penyunting heksa'#$05'Input'#$08'Sepanyol'#$0A'Uji OpenGL'#$0B'Uji di sini'#$10
+    + 'Amerika Syarikat'#$0A'Ekskavator'#$11'Peneroka OS2-Zero'#$09'Tetingkap'#$0D
+    + 'Tetingkap DOS'#$0E'Tetingkap OS/2'#$0D'Log keluar...'#$0D'Fail perintah'#$09
+    + 'Fail data'#$07'Finland'#$0C'Format',
+    ' masa:'#$0B'Pemformatan'#$08'Perancis'#$14'Kelajuan penyegaran:'#$04'Umum'#$10
+    + 'Pengurus peranti'#$0E'Pengurus tugas'#$10'Seret dan lepas:@Seret objek ke pencincang (butang tetikus 2) untuk menghapusnya.'#$0F
+    + 'Sel darah putih'#$05'Katak'#$12'Grep untuk OS2Zero'#$0B'Kelabu muda'#$0A
+    + 'Kelabu tua'#$0F'Pembuat fraktal'#$0E'Pembua',
+    't Sudoku'#$0F'Pembuat labirin'#$18'Pembuat teka-teki silang'#$04'Masa'#$07
+    + 'Sejarah'#$16'Kisah peternakan kecil'#$1B'Hoki - Liga nasional Arktik'#$03
+    + 'Jam%Objek tidak boleh dilepaskan di sini.'#$10'Informasi sistem'#$13'Invasi luar angkasa'#$14
+    + 'Prompt perintah OS/2'#$05'Itali'#$05'Jepun'#$06'Kuning'#$09'Permainan'#$1F
+    + 'Hari, bulan',
+    ', tahun (HH/BB/TTTT)'#$14'Kiamat para Smilings'#$1D'Bahasa disimpan di CONFIG.SYS'#$06
+    + 'Bahasa'#$1F'Bahasa program (SET LANGUAGE=):,Pengurus tugas (TASKMGR.EXE) tidak dijumpai.'#$10
+    + 'Si Tukang Ledeng'#$08'Pemacu A'#$0A'Pemain MP3'#$06'Pemacu'#$06'Lambat'#$0D
+    + 'Para Smilings'#$11'Gelembung si Mars'#$16'Permainan musim',
+    ' dingin'#$10'Daftar tetingkap'#$11'Daftar tetingkap:'#$1C'Logo semasa desktop dimulai:'#$08
+    + 'Rekreasi'#$07'Panjang'#$0D'Panjang jejak'#$0B'Magenta tua'#$15'Shift + klik butang 1'#$0E
+    + 'Stik permainan'#$0A'Matematika'#$09'Ahli kata'#$08'Ahli kod'#$0D'Menu konteks:'#$0E
+    + 'Pesan Telegram'#$0D'Satuan ukuran'#$06'Metrik'#$05'Lipan'#$08'Pemasaan'#$07
+    + 'Templat',
+    #$1F'Bulan, hari, tahun (BB/HH/TTTT)'#$08'Zoo saya'#$0A'Multimedia'#$0B
+    + 'Pelayar web'#$05'Hitam'#$06'Nombor'#$06'Norway'#$04'Baru'#$11'Debugger OS2-Zero'#$0E
+    + 'Tafsiran mimpi'#$04'Emas'#$11'Komputer terkunci'#$0F'Susunan tarikh:'#$0C
+    + 'Alat migrasi'#$07'Alat AI'#$0E'Alat rangkaian'#$1B'Log masuk sebagai: Pengguna&Saat membuka objek yang suda',
+    'h terbuka:'#$11'Buka di ~Peneroka'#$07'Melukis'#$05'Lalai'#$0E'Susunan ~abjad'#$11
+    + 'Menurut ~kategori'#$10'Partisyen cakera'#$0E'Tanpa tetikus.'#$09'Kesabaran'#$06
+    + 'Negara'#$C5'Negara: kod dan format negara (baris COUNTRY= di CONFIG.SYS). Masa, Tarikh, Nombor: format program Presentation Manager (OS2.INI,',
+    ' PM_National). Batal: nilai semasa buku dibuka; Lalai: nilai negara.'#$07
+    + 'Belanda'#$1F'Penunjuk komet (jejak penunjuk)'#$08'Penunjuk'#$08'Portugal'#$0E
+    + 'Posisi simbol:'#$0D'Produktivitas'#$08'Properti'#$0D'Empat sebaris%Jika ada objek dengan nama yang sama:'#$05
+    + 'Cepat'#$12'Referensi perintah'#$0E'Namakan semu',
+    'la'#$0F'Resolusi skrin:'#$08'Berhasil'#$05'Merah'#$09'Merah tua'#$05'Rolet'#$0E
+    + 'United Kingdom'#$19'Ringkasan otomatis (Sumy)'#$05'Sains'#$08'Pemisah:'#$0F
+    + 'Pemisah daftar:'#$10'Pemisah desimal:'#$0F'Pemisah ribuan:'#$19'Server desktop jarak jauh'#$0A
+    + 'Server SSH'#$0A'Server web'#$10'Server permainan'#$10'Simulator planet'#$0A
+    + 'Bola sepak'#$14'Solita',
+    'ire - Klondike'#$10'Terowongan angin'#$17'Tetikus - jeda dwiklik:'#$A9
+    + 'Tetikus: klik untuk memilih, dwiklik untuk membuka, butang 2 untuk menu. Papan kekunci: panah, Enter, Shift+F10 (menu), Ctrl+Esc (tetingkap), F5, Del, Backspace, Alt+F4.'#$09
+    + 'Statistik'#$13'Statistik permaina',
+    'n5Statistik permainan tidak tersedia (GAMERS.DLL tiada)'#$0E'Statistik suhu'#$06
+    + 'Sweden'#$0B'Switzerland'#$05'Padam'#$11'Simbol mata uang:'#$06'Sistem'#$0F
+    + 'Sistem OS2-Zero'#$0D'Keamanan OS/2'#$0E'Tabel periodik'#$10'Ukuran penunjuk:'#$0F
+    + 'Penyangga jejak'#$09'Teknologi'#$09'Uji beban'#$0D'Uji mengemudi'#$0C'Tiga sebaris'#$0F
+    + 'Tiga seb',
+    'aris 3D'#$05'Judul'#$06'Judul:'#$0C'Judul objek:'#$0C'Menara Hanoi'#$11
+    + 'Penerjemah bahasa'#$0F'Perangkap tikus-Terlalu banyak tetingkap terbuka. Tutup satu.*Terlalu banyak sesi: tutup sebuah program.'#$0B
+    + 'Trofi untuk7Folder tidak boleh dilepaskan ke dalam dirinya sendiri.JPemacu tidak bol',
+    'eh dipindahkan atau disalin; Ctrl+Shift mencipta pintasan.'#$16'Administrasi UniPascal$Gunakan Pengurus tugas untuk menutup'#$17
+    + 'VCCTL - Semen dan beton'#$0E'Kunci komputer'#$05'Hijau'#$09'Hijau tua'#$0C
+    + 'Virtualisasi'#$0E'Pemapar gambar'#$0D'Pemapar video'#$11'Kelajuan penunjuk'#$12
+    + 'Nol di depan (0,5)'#$1C't',
+    'ampilkan tetingkap yang ada'#$19'tambahkan nomor pada nama'#$1E'aplikasi yang tidak merespons.'#$05
+    + 'tiada"peringatkan dan jangan cipta objek'#$11'putih, tepi hitam'#$0E'hanya butang 1'#$17
+    + 'butang 2 (dan butang 1)'#$16'butang ditukar (kidal)'#$0D'klik butang 2'#$16
+    + 'klik butang 3 (tengah)'#$1B'dwiklik but',
+    'ang 1 di desktop'#$0C'tangan kanan'#$0D'terperinci...'#$11'membuka kuncinya.'#$12
+    + 'dan telah dikunci.1dan dipakai oleh program yang dijalankan kemudian'#$1B
+    + 'frekuensi vertikal dalam Hz'#$05'kidal'#$0F'besar (32 x 32)'#$0F'sampai ada klik'#$10
+    + 'mematikan sistem'#$0E'memadam folder'#$1A'memadam fail atau pintasa',
+    'n'#$1D'lebar x tinggi x jumlah warna'#$11'hitam, tepi putih'#$10'normal (16 x 16)'#$13
+    + 'buka tetingkap baru'#$09'versi 0.1'#$1C'~Analisis/perbaiki cakera...'#$07
+    + '~Folder'#$0D'Folder ~induk'#$12'~Peneroka OS2-Zero'#$11'~Ekspor statistik'#$06
+    + '~Tutup'#$0E'Fail ~perintah'#$11'~Format cakera...'#$0F'Pengurus ~tugas'#$0E
+    + 'Gambar ~bitma',
+    'p'#$13'~Impor statistik...'#$11'~Informasi sistem'#$0E'Balik ~pilihan'#$18
+    + 'Prompt ~perintah di sini'#$11'~Daftar tetingkap'#$12'~Sunting (Notepad)'#$0C
+    + 'Pelayar ~web'#$10'~Tidak diurutkan'#$05'~Baru'#$05'~Buka'#$12'~Tetapan sistem...'#$09
+    + 'P~roperti'#$0B'~Atur ulang'#$18'Statistik ~terperinci...'#$08'~Urutkan'#$07
+    + 'Tetapan'#$10'Halaman 1 da',
+    'ri 1 Bahasa desktop langsung berubah.'#$07'~Potong'#$06'~Salin'#$07'~Tampal'#$0C
+    + 'Pilih ~semua'#$0D'~Segar semula'#$09'~Padam...'#$12'Namakan ~semula...'#$14
+    + '(CMD.EXE, '#$B3#$CC#$DA#$81#$BF#$DD#$B3#$84').'#$1B'(VirtualBox: '#$D4
+    + #$D1#$C2#$E8' Ctrl+Del)'#$0B'12 '#$CC#$C1#$DB#$B3#$E8#$B3#$DE#$82#$0B'24 '#$CC
+    + #$C1#$DB#$B3#$E8#$B3#$DE#$82#$0A'3 '#$D7#$E0#$B3#$E8#$B3#$81#$BF#$E8#$0A
+    + '5 '#$D7#$E0#$B3#$E8#$B3#$81#$BF#$E8#$0A#$C8#$B7#$E8#$B3#$DB#$BD#$D1#$DD
+    + #$B3#$84#$0D#$D7#$A2#$CB#$DA#$D6#$C1' '#$AC#$BA#$C6#$E8#$D0#$E8#$05#$D7
+    + #$D8#$DA#$CD#$A2#$0E#$D7#$D8#$DA#$CD#$A2' - '#$CF#$DA#$BA,
+    #$E8#$CD#$A2#$0C#$D7#$D8#$DA#$CD#$A2' - '#$CC#$86#$D7#$E8#$12#$BF#$E0#$D7
+    + #$E8#$B3#$E8#$BD#$E5#$C8#$E8#$C8#$E8' '#$D7#$D8#$DA#$CD#$A2#$09#$D7#$D8
+    + #$DA#$CD#$A2'(~H)'#$07#$A4#$83#$CA#$E1#$C6#$DB#$CD#$07#$BA#$82#$CC#$E8#$CC
+    + #$C6#$DB#$10#$B8#$C6#$E8#$C4#$E8#$CF#$C6#$DB#$83' '#$A6#$D0#$B7#$E8#$B7
+    + #$83#$10#$D1#$DA#$D0#$E8#$D0#$DB#$81' '#$A4#$CC#$E1#$CF#$DB#$B3#$E8#$B3
+    + #$0B#$A4#$B3#$E8#$D6#$CF#$CC#$DA#$D0#$E8#$D0#$A2'"'#$CF#$B3#$E8#$C2#$B8
+    + #$A2#$B3#$E8#$CF#$CC#$C1' '#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$CD#$DD#$BD#$E0
+    + ' 3D '#$D5#$CF#$DC#$CF#$B6#$BD#$C6#$0D#$A5#$A2#$B5#$E8#$D1#$E5'-'#$D7#$DA
+    + #$B3#$E8#$D7#$80#$1E#$D4#$82#$D6#$A2', '#$CC#$DA#$D7#$A2', '#$C4#$DB#$D4
+    + #$D7#$A2' (YYYY/MM/DD)'#$0A#$D0#$C4#$E8#$C4#$DA#$B3#$E8#$B3#$DD#$B3#$09
+    + #$CC#$DD#$81#$B3#$DA#$D3#$E8#$B8':'#$0C#$C8#$E8#$CF#$CD#$E5#$B5#$DB#$B3
+    + #$E8#$B3#$DD#$B3#$15#$C2#$DD#$D0#$B3#$E8#$B3#$DA#$81' Ctrl+Alt+Del'#$15
+    + #$A8#$B8#$E8#$B8#$CD#$E8#$B3#$E8#$B3#$E8,
+    ' '#$D5#$E1#$D6#$A2' (PM):'#$0B#$D4#$DA#$D7#$E8#$C2#$DD#$D4#$DB#$C4#$E8
+    + #$CD#$0F#$B8#$DD#$CF#$DD#$B3#$E8#$B3#$DB#$CD' '#$D5#$E1#$B4#$CF#$A2#$06
+    + #$D4#$E0#$D2#$E8#$D2#$DB#$07#$C6#$DB#$82#$C2#$E8#$C2#$83#$0B#$C6#$DB#$82
+    + #$C2#$E8#$C2#$DD#$B3'...'#$08#$BA#$E8#$CD#$E5#$C2#$DB#$D6#$A2#$0E#$BA#$E8
+    + #$CD#$E5#$C2#$DB#$D5#$DA#$D7#$E8#$C2#$E8#$CF#$A2#$0E#$BF#$DB#$BA#$DB#$D0
+    + #$E8#$D0#$83' '#$D5#$CA#$E8#$C4#$A2#$0A#$B0#$D7#$E8#$BD#$E8#$CF#$E1#$D1
+    + #$DB#$CD#$17#$A8#$B8#$E8#$B8#$CD#$E8#$B3#$E8#$B3#$E8' '#$CC#$DD#$CC#$E8
+    + #$C8#$E8' (AM):'#$0E#$D4#$E8#$CD#$E5#$CC#$CD#$DA#$C6#$A2' 1942'#$0F#$C6
+    + #$DB#$82#$C2#$E8#$C2#$DD#$B3'(~D)...'#$0F'A: '#$83' '#$C6#$DB#$C6#$E8#$C6
+    + #$E8' DOS'#$17#$C8#$DE#$82#$C1#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$81' Atari ST'#$0E
+    + 'Atari ST '#$BA#$DA#$D1#$B3#$A2#$0A'Bash '#$BA#$DA#$D1#$B3#$A2#$13#$C8#$DE
+    + #$82#$C1#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$81' B',
+    'ash'#$0E'WIN-OS/2 '#$BA#$DA#$D1#$B3#$A2#$17#$C8#$DE#$82#$C1#$E8#$C1' '#$D7
+    + #$E8#$B3#$E8#$CF#$DC#$81' WIN-OS/2'#$17'Zero PowerSheller '#$BA#$DA#$D1
+    + #$B3#$A2' '#$C8#$DE#$82#$C1#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$81' Zero PowerSheller'#$06
+    + #$CD#$DD#$C4#$E8#$C5#$A2#$0D#$BD#$DA#$B7#$E8#$B3#$E8' '#$CD#$DD#$C4#$E8
+    + #$C5#$A2#$0C#$C6#$DA#$D4#$DB#$B3' '#$CD#$DD#$C4#$E8#$C5#$A2#$07#$CA#$E0
+    + #$83#$BA#$DB#$CD#$A2#$0B#$CA#$DB#$D1#$E8#$CD#$DA#$82#$BF#$E8#$D7#$E8#$05
+    + #$D4#$E0#$D2#$E8#$D2#$03#$C6#$DC#$D1#$08#$B3#$BD#$DD#$A2' '#$C6#$DC#$D1
+    + #$10#$B3#$DD#$D0#$DB#$C8#$E8#$C8#$E8' '#$C8#$DD#$D7#$E8#$C2#$B3#$A2#$09
+    + #$C2#$DE#$B3#$E8#$B3#$DD#$CC#$CF#$A2#$1F#$CA#$BD#$E8#$BD#$80' 1: '#$C2#$DB
+    + #$CF#$BC#$E8#$BC#$E0#$BD#$DD#$B3#$E8#$B3#$83', '#$C2#$DD#$D0#$B3#$E8#$B3
+    + #$83#$16#$CA#$BD#$E8#$BD#$80' 2: '#$CC#$E0#$C6#$DD', '#$D4#$D1#$DB#$B3#$E8
+    + #$B3#$83,
+    #$06#$CA#$E8#$CF#$D7#$DC#$83#$07#$D4#$E0#$B7#$E8#$B3#$D1#$A2#$13#$C8#$E4
+    + #$BD#$DB#$B3#$E8#$B3#$DD#$C6#$E8#$C6' '#$CD#$C6#$E8#$C2#$E8#$CF#$A2#$07
+    + #$C2#$D4#$DB#$BD#$E8#$BD#$E8#$0C#$BF#$E0#$D7#$E8#$B3#$E8#$BD#$E5#$C8#$E8
+    + #$C8#$E8#$0D#$B3#$DA#$83#$B3#$E8#$B3#$DD#$D1#$E1#$D0#$E8#$D0#$82#$06#$B3
+    + #$D1#$C1#$E8#$BD#$82#$06#$B3#$E8#$CD#$DA#$CC#$D0#$04#$B3#$DA#$C6#$BF#$07
+    + #$B3#$D3#$DB#$D4#$DD#$B3#$84#$14#$D7#$E8#$B3#$E8#$CF#$DC#$C6#$DB#$C6#$E8
+    + #$D0#$E0' '#$B3#$D3#$DB#$D4#$DD#$B3#$84#$0E#$A6#$D6#$E8#$BD#$DB#$B3' '#$C2
+    + #$B3#$82#$B3#$E8#$B3#$83#$11#$A4#$CC#$E8#$C8#$DD#$B3#$D2#$DD#$BD#$E0' '#$B3
+    + #$BD#$B7#$E8#$B3#$C3#$1B#$A7' '#$B3#$CC#$E8#$C8#$E8#$CD#$DE#$BD#$E8#$BD
+    + #$82' '#$A8#$C8#$CD#$E5#$B5#$C2#$E8#$C2#$DB#$D1#$DA#$C1#$E8#$07#$CC#$DA
+    + #$D0#$E8#$D0#$DD#$B3#$0C'FTP '#$B3#$E8#$D1#$CD#$C6#$E8#$D0#$E8#$0F'GitHub '#$B3
+    + #$E8#$D1#$CD#$C6#$E8#$D0#$E8#$0F'Gopher '#$B3#$E8#$D1#$CD#$C6#$E8#$D0#$E8
+    + #$0C'IRC '#$B3#$E8#$D1#$CD#$C6#$E8#$D0#$E8#$0C'SSH '#$B3#$E8#$D1#$CD,
+    #$C6#$E8#$D0#$E8#$0C'SVN '#$B3#$E8#$D1#$CD#$C6#$E8#$D0#$E8#$10'Torrent '#$B3
+    + #$E8#$D1#$CD#$C6#$E8#$D0#$E8#$0F'Usenet '#$B3#$E8#$D1#$CD#$C6#$E8#$D0#$E8
+    + #$0A#$AF#$BD#$E8#$BD#$DB#$B3#$E8#$B3#$DD#$B3#$1A#$B3#$DD#$D0#$DD#$B3#$E8
+    + #$B3#$DD#$D4#$D3#$DB' '#$AF#$BD#$E8#$BD#$DB#$B3#$E8#$B3#$DD#$B3'(~H)'#$0B
+    + #$D4#$DA#$83#$C6#$B3#$E8#$D6#$C2#$E8#$CF#$A2#$0F#$CC#$DB#$D7#$E2#$83' '#$C8
+    + #$E8#$CF#$C2#$DB#$CF#$E5#$C5#$A2#$0E#$BF#$E0#$D7#$DB#$CA#$E0#$83' '#$CC
+    + #$DC#$D0#$E8#$D0#$82#$09#$B3#$E8#$CF#$CC#$DC#$B3#$CF#$C1#$A2#$10#$CA#$BD
+    + #$E8#$BD#$80' '#$B3#$E8#$CF#$CC#$DC#$B3#$CF#$C1#$A2':'#$12#$D7#$DB#$D7#$E8
+    + #$D0#$E8#$D0#$A2' '#$B3#$E8#$CF#$CC#$DC#$B3#$CF#$C1#$A2#$0D#$D7#$E8#$C3
+    + #$DB#$CF#$DC#$B3#$CF#$C1#$B7#$E8#$B7#$84#$19#$D4#$DB#$C4#$DE#$CF' '#$BF
+    + #$E0#$D7#$E8#$B3#$E8#$BD#$E5#$C8#$E8#$C8#$E8' '#$B3#$C1#$B3#$E8#$D6#$81
+    + #$11#$D4#$DC#$BF#$DB#$CD#$E5' '#$C8#$CF#$DB#$D4#$82#$C2#$E8#$C2#$B3#$81
+    + #$10#$C9#$E8#$D1#$E5#$C8#$E8#$C8#$DB' '#$C8#$B3#$82#$C8#$E8#$C8#$E8#$1C
+    + #$BF,
+    #$E0#$D7#$E8#$B3#$E8#$BD#$E5#$C8#$E8#$C8#$E8' '#$C8#$D5#$E8#$B8#$DA#$C2
+    + #$E8#$C2#$D1' '#$C6#$DB#$D0#$A2':'#$08#$C6#$DB#$D0#$B7#$E8#$B7#$84':'#$14
+    + #$BF#$E0#$D7#$E8#$B3#$E8#$BD#$E5#$C8#$E8#$C8#$E8' '#$C6#$DB#$D0#$B7#$E8
+    + #$B7#$84#$13#$C6#$E8#$CD#$DE#$D0#$E5#$80' '#$D4#$E1#$BD#$E8#$BD#$B3#$E8
+    + #$B3#$DA#$CF#$81#$06#$B8#$E0#$D0#$DD#$C2#$E8#$18#$C9#$E8#$D1#$E5#$C8#$E8
+    + #$C8#$DB' '#$C8#$B3#$82#$C2#$E8#$C2#$DD#$B3'(~Y)...'#$19#$CC#$D0#$E8#$D0
+    + #$E4#$C6#$E8#$C6#$E8' '#$D7#$DF#$D6#$E8#$BD#$DB#$B3#$E8#$B3#$DD#$B3'(~A)'#$1B
+    + #$B3#$DD#$D0#$DD#$B3#$E8#$B3#$DD#$D4#$D3#$DB' '#$D7#$DF#$D6#$E8#$BD#$DB
+    + #$B3#$E8#$B3#$DD#$B3'(~S)'#$11#$CC#$C5#$DD#$CF#$A2' '#$C2#$DB#$C6#$E8#$C6
+    + #$DD#$C6#$E8#$C6#$D4#$81#$05#$D7#$DB#$CD#$DA#$81#$0A#$B3#$BD#$DD#$A2' '#$D7
+    + #$DB#$CD#$DA#$81#$12#$C8#$DE#$82#$C1#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC
+    + #$81' DOS'#$0A#$B8#$E0#$B3#$E8#$B3#$E1#$D3#$E8#$D7#$E8#$0B#$BF#$E0#$C6#$E8
+    + #$CC#$DA#$82#$B3#$E8#$B3#$E8#$05#$C2#$DC#$CD#$C2#$DB#$0F#$C4#$D5#$DA#$A2
+    + #$D5' '#$A4,
+    #$B3#$E8#$B3#$B7#$E8#$B7#$84':"'#$A6#$C2#$DB#$C6#$E8' '#$CC#$DD#$CC#$E8
+    + #$C8#$E8' '#$D7#$E8#$C3#$DB#$CF#$DC#$B3#$CF#$C1#$A2' '#$B8#$E5#$C4#$DB#$B3
+    + #$E8#$B3#$DD#$B3':'#$0E#$CF#$DA#$D7' '#$B8#$DB#$C2#$E8#$CF#$DC#$B3#$CF#$C1
+    + #$A2#$10'HTML '#$C8#$E8#$CF#$CC#$DA#$C1#$A2'(~H)'#$16#$BD#$E0#$B3#$E8#$D7
+    + #$E8#$D0#$E8#$D0#$E8' '#$C8#$E8#$CF#$CC#$DA#$C1#$A2'(~T)'#$06#$BF#$E5#$CC
+    + #$DB#$C6#$E5#$05#$C9#$E5#$84#$BF#$82#$0E#$A6#$CF#$BD#$E8#$BD' '#$B3#$E8
+    + #$D1#$DB#$B3#$E8#$B3#$E8#$8E#$A6#$CF#$BD#$E8#$BD' '#$B3#$E8#$D1#$DB#$B3
+    + #$E8#$B3#$E8': '#$D7#$E8#$D1#$E2#$BF#$82' '#$C6#$DC#$B3#$E8#$B3#$DB' '#$C8
+    + #$CF#$DC#$B3#$E8#$D6#$C1' '#$A6#$BD#$C2#$E8#$C2#$DB#$83' '#$A6#$CF#$BD#$E8
+    + #$BD' '#$B3#$E8#$D1#$DB#$B3#$E8#$B3#$E8' '#$B8#$E0#$CD#$E8#$CD#$DD#$B3' ('#$C2
+    + #$DB#$CF#$DB#$B8#$E8#$B8#$D0#$DB#$BC#$E8#$BC#$DA#$83' '#$C6#$DB#$D0#$A2
+    + ' '#$CC#$DA#$D0#$DD#$A2'). '#$D4#$E1#$B5#$A2': '#$AF#$CF#$E1' '#$CC#$86
+    + #$D7#$E8' '#$B8#$D1#$C6#$C2#$E8#$C2#$DB#$C6#$E8' '#$C8#$E5#$CD#$DB,
+    #$C6#$E8#$D0#$D0#$DB#$C6#$E8#$D0#$E0' '#$C4#$DE#$CF#$A2'.'#$06#$B8#$E0#$D7
+    + #$E8#$D7#$E8#$07#$D7#$E8#$B3#$E8#$CF#$DC#$81#$14#$D8#$E0#$B3#$E8#$D7#$DA
+    + #$BF#$E0#$D7#$DB#$CC#$83' '#$AB#$BF#$DB#$D0#$E8#$D0#$82#$08#$A6#$81#$C8
+    + #$DD#$BD#$E8#$BD#$E8#$07#$D7#$E8#$C8#$E0#$CD#$DB#$81#$0F'OpenGL '#$C8#$CF
+    + #$DC#$B3#$E8#$D6#$C1#$A2#$12#$A6#$D4#$DB#$BD#$E0' '#$C8#$CF#$DC#$B3#$E8
+    + #$D6#$DB#$B3#$E8#$B3#$DD#$B3#$14#$A4#$CC#$E1#$CF#$DB#$B3#$E8#$B3#$81' '#$AD
+    + #$B3#$E8#$CD#$C6#$DA#$BD#$DD#$B3#$84#$09#$B4#$C6#$C6#$B3#$E8#$B3#$DA#$CF
+    + #$81#$14'OS2-Zero '#$AB#$B3#$E8#$D7#$E8#$C8#$E8#$D1#$E5#$D0#$82#$05#$BA
+    + #$DA#$D1#$B3#$A2#$09'DOS '#$BA#$DA#$D1#$B3#$A2#$0A'OS/2 '#$BA#$DA#$D1#$B3
+    + #$A2#$10#$C8#$DD#$D0#$C2#$E8#$C2#$DD#$B3#$BD#$B3#$E8#$B3#$83'...'#$0A#$B3
+    + #$CC#$DA#$81#$BF#$E8' '#$C9#$CD#$83#$09#$BF#$DA#$D0#$E8#$D0' '#$C9#$CD#$83
+    + #$07#$C9#$DB#$81#$D1#$81#$BF#$E8#$09#$D7#$CC#$CD' '#$CF#$DE#$C8#$A2':'#$09
+    + #$C9#$E5#$82#$CC#$DA#$D0#$E8#$D0#$E8#$07#$C9#$E8#$CF#$DA#$81,
+    #$D7#$E8#$11#$C8#$DD#$C2#$DD#$B3#$E8#$B3#$83' '#$C6#$DB#$CF#$B3#$E8#$B3
+    + #$E8':'#$09#$C8#$E4#$C2#$DD#$D4#$DA#$CD#$C2#$E8#$0C#$A8#$C8#$B3#$CF#$C1
+    + ' '#$CC#$DA#$C6#$E1#$BA#$82#$0D#$BD#$DA#$D7#$E8#$B3#$E8' '#$CC#$DA#$C6#$E1
+    + #$BA#$82#$0A#$D4#$D1#$DB#$B8#$E8#$B8#$DB#$BD#$83':R'#$AF#$CF#$DD' '#$D4
+    + #$D7#$E8#$C2#$DD' '#$C6#$D5#$DB#$C8#$E8#$C8#$DB#$B3#$E8#$B3#$DA#$81' '#$A4
+    + #$C2#$DB#$C6#$E0' '#$C8#$E4#$BD#$DB#$B3#$E8#$B3#$DD#$C6#$E8#$C6' '#$CD#$C6
+    + #$E8#$C2#$E8#$CF#$C2#$E8#$C2#$DB#$D1#$E1#$B3#$E8#$B3#$E8' '#$D4#$D1#$DB
+    + #$B3#$E8#$B3#$DD#$B3' ('#$CC#$86#$D7#$E8' '#$CA#$BD#$E8#$BD#$80' 2).'#$0C
+    + #$D5#$E8#$D4#$E1#$C2#$CF#$B3#$E8#$C2#$DA#$C1#$DD#$03#$C2#$D4#$D2#$16'OS2Zero '#$CD
+    + #$E8#$B3#$E8#$B3#$DD#$D2#$E8#$D2' Grep'#$08#$A6#$D2#$A2' '#$B8#$DA#$CF#$A2
+    + #$09#$B3#$BD#$DD#$A2' '#$B8#$DA#$CF#$A2#$11#$C9#$E8#$CF#$DA#$B3#$E8#$BD
+    + #$83' '#$BA#$C6#$D0#$E1#$D0#$E8#$D0#$82#$11#$D7#$DD#$BF#$E5#$B3#$E8#$B3
+    + #$DD' '#$BA#$C6#$D0#$E1#$D0#$E8#$D0#$82#$0F#$D4#$E8#$CD#$DE#$D8#$A2' ',
+    #$BA#$C6#$D0#$E1#$D0#$E8#$D0#$82#$12#$C8#$C4#$C8#$E8#$CF#$D5#$E8#$C6#$A2
+    + ' '#$BA#$C6#$D0#$E1#$D0#$E8#$D0#$82#$04#$D7#$CC#$CD#$A2#$07#$B8#$CF#$DB
+    + #$C2#$E8#$CF#$A2#$1A#$AF#$CF#$DD' '#$B8#$E0#$D0#$DB#$CD' '#$C2#$E5#$BD#$E8
+    + #$BD#$C2#$E8#$C2#$DB#$C6#$E8#$D0#$E0' '#$B3#$C3#$1C#$D8#$E5#$B3#$E8#$B3
+    + #$DB' - '#$A5#$82#$BD#$E8#$BD#$DB#$B3#$E8' '#$C4#$E1#$D5#$DC#$CD' '#$D1
+    + #$DC#$B5#$E8#$07#$B6#$BD#$DB#$B3#$DA#$CF#$A2#$17#$D4#$D7#$E8#$C2#$DD' '#$A6
+    + #$D4#$DB#$BD#$E0' '#$A6#$BD#$DA#$C6#$DA#$B3#$DB#$D1#$E8#$D1'.'#$0E#$D7#$DB
+    + #$D7#$E8#$D0#$E8#$D0#$A2' '#$D4#$DB#$D4#$CF#$A2#$10#$CA#$D8#$DB#$CF#$DA
+    + #$B3#$DA#$D5' '#$A5#$B3#$E8#$CF#$CC#$C1#$A2#$0F'OS/2 '#$B3#$CC#$DA#$81#$BF
+    + #$E8' '#$D1#$E2#$81#$06#$A6#$D0#$E8#$D0#$D1#$DB#$06#$BA#$C8#$E8#$C8#$DA
+    + #$81#$04#$CC#$BC#$E8#$BC#$05#$B3#$D2#$DB#$B3#$84#$1E#$C4#$DB#$D4#$D7#$A2
+    + ', '#$CC#$DA#$D7#$A2', '#$D4#$82#$D6#$A2' (DD/MM/YYYY)'#$14'Smilings '#$C6
+    + #$E8#$D0#$E0' '#$C8#$E8#$CF#$D2#$CD#$A2' ',
+    #$CB#$DA#$D6' CONFIG.SYS '#$83' '#$D7#$A2#$CF#$B3#$E8#$D6#$DB#$B3#$E8#$B3
+    + #$DD#$C6#$E8#$C6#$DD#$03#$CB#$DA#$D6'$'#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA
+    + #$CC#$DD#$B3#$D2#$DD#$BD#$E0' '#$CB#$DA#$D6' (SET LANGUAGE=):+'#$BD#$DA
+    + #$D7#$E8#$B3#$E8' '#$CC#$DA#$C6#$E1#$BA#$82' (TASKMGR.EXE) '#$B3#$C1#$E8
+    + #$BD#$E0#$C2#$E8#$C2#$DB#$CD#$DB#$D1#$E8#$D1'.'#$06#$C8#$E8#$D1#$A2#$CA
+    + #$82#$08#$BF#$E8#$CF#$E2#$D4#$E8' A'#$0A'MP3 '#$C8#$E8#$D1#$E0#$CD#$82#$08
+    + #$BF#$E8#$CF#$E2#$D4#$DD#$B3#$84#$07#$D7#$DA#$D4#$C5#$DA#$C6#$A2#$08'Smilings'#$16
+    + #$B8#$E4#$D4#$E8#$D4#$B3#$E8#$B3#$DA#$CF#$C6#$E8#$D0#$E0' '#$B3#$DD#$CC
+    + #$DB#$D2#$B3#$84#$0E#$D5#$E2#$C2#$E8#$CD#$B3#$DA#$D1' '#$B3#$D2#$DB#$B3
+    + #$84#$0B#$BA#$DA#$D1#$B3' '#$C8#$BD#$E8#$BD#$DB#$B3#$0C#$BA#$DA#$D1#$B3
+    + ' '#$C8#$BD#$E8#$BD#$DB#$B3':'#$1C#$BF#$E0#$D7#$E8#$B3#$E8#$BD#$E5#$C8#$E8
+    + #$C8#$E8' '#$A5#$CF#$A2#$CB#$C2#$E8#$C2,
+    #$DB#$83' '#$D1#$E5#$B5#$E5':'#$06#$D4#$DB#$C6#$E5#$C4#$A2#$04#$C6#$DC#$D2
+    + #$A2#$0C#$C8#$DA#$C2#$CD#$DD#$BD#$E0' '#$C6#$DC#$D2#$A2#$0A#$B3#$BD#$DD
+    + #$A2' '#$CC#$BA#$C6#$E8#$C2#$18'Shift + '#$CA#$BD#$E8#$BD#$80' 1 '#$B3#$E8
+    + #$D1#$DB#$B3#$E8#$B3#$E8#$0E#$BA#$E5#$CD#$E8#$D7#$E8#$D0#$E8#$D0#$DB#$B3
+    + #$E8#$B3#$E8#$05#$B5#$C1#$DB#$C2#$A2#$0E#$D4#$DA#$B3#$E8#$B3#$E8' '#$D4
+    + #$DB#$C4#$B5#$E8#$C5#$81#$0C#$B3#$E5#$BF#$E8' '#$D4#$DB#$C4#$B5#$E8#$C5
+    + #$81#$0E#$D7#$C6#$E8#$C4#$82#$CB' '#$CC#$E0#$C6#$DD#$B3#$84':'#$13'Telegram '#$D7
+    + #$C6#$E8#$C4#$E1#$D5#$B7#$E8#$B7#$84#$06#$A4#$D2#$D4#$DD#$B3#$84#$08#$CC
+    + #$E0#$BD#$E8#$CF#$DB#$B3#$E8#$06#$C8#$D3#$DD#$C2#$DA#$CF#$08#$B3#$DA#$D1
+    + #$DA#$D4#$D7#$E8#$C3#$07#$CC#$DA#$C2#$DF#$B3#$B3#$84#$1E#$CC#$DA#$D7#$A2
+    + ', '#$C4#$DB#$D4#$D7#$A2', '#$D4#$82#$D6#$A2' (MM/DD/YYYY)'#$0C#$AB#$C6
+    + #$E8#$D0#$E0' '#$CC#$DF#$B5#$D5#$DA#$D1#$0B#$CC#$84#$BD#$E8#$BD#$DB#$CC
+    + #$DC#$BF#$DB#$CD#$0B#$D4#$E0#$CA#$E8,
+    ' '#$CA#$E8#$CF#$86#$D7#$82#$07#$B3#$D0#$DD#$C8#$E8#$C8#$E8#$07#$D7#$A2
+    + #$B4#$E8#$CD#$B3#$84#$05#$C6#$E5#$82#$D4#$E1#$07#$C8#$DD#$C2#$DB#$CD#$C2
+    + #$E8#$10'OS2-Zero '#$BF#$DC#$CA#$B5#$E8#$B5#$82#$0C#$D7#$E8#$D4#$C8#$E8
+    + #$C6#$C9#$D1#$B7#$E8#$B7#$84#$08#$D7#$E8#$D4#$82#$C1#$E8#$C1#$A2#$12#$B3
+    + #$CC#$E8#$C8#$E8#$CD#$DE#$BD#$E8#$BD#$82' '#$C8#$DE#$BD#$E8#$BD#$E8#$10
+    + #$C2#$DC#$CD#$C2#$DB#$CD#$DD#$BD#$E0' '#$B3#$E8#$CF#$CC#$A2':'#$0C#$CC#$DA
+    + #$D0#$E8#$D0' '#$A8#$C8#$B3#$CF#$C1#$A2#$0C'AI '#$A8#$C8#$B3#$CF#$C1#$B7
+    + #$E8#$B7#$84#$0F#$D5#$DF#$A2#$B4#$D1' '#$A8#$C8#$B3#$CF#$C1#$B7#$E8#$B7
+    + #$84#$11#$D1#$E5#$B5#$DB#$81': '#$A8#$C8#$CD#$E5#$B3#$E8#$C2#$DA#$D4#$E8
+    + '"'#$C2#$DD#$D0#$C6#$E8#$C6' '#$D4#$D7#$E8#$C2#$DD' '#$D4#$DC#$C1#$E8#$BD
+    + #$DD#$A2' '#$C2#$DD#$D0#$B3#$E8#$B3#$DD#$CC#$E8#$C8#$E5#$84':'#$1A#$AB#$B3
+    + #$E8#$D7#$E8#$C8#$E8#$D1#$E5#$D0#$D0#$DB#$83' '#$C2#$DD#$D0#$B3#$E8#$B3
+    + #$DD#$B3'(~E)'#$08#$B8#$DB#$C2#$E8#$CF#$CF#$B8#$C6#$06#$D7#$E8#$C3#$DB#$CF
+    + #$A2#$12#$A4#$B3#$E8,
+    #$D6#$CF#$CC#$DA#$D1' '#$B3#$E8#$CF#$CC#$A2'(~A)'#$15#$D4#$DB#$CB#$DA#$B5
+    + #$A2' '#$A4#$C6#$DD#$D7#$CF#$DB#$B8#$E8#$B8#$E8'(~C)'#$0D#$BF#$DB#$D7#$E8
+    + #$B3#$E8' '#$D4#$DB#$CB#$BA#$C6#$A2#$0A#$CC#$86#$D7#$E8' '#$A6#$D1#$E8#$D1
+    + '.'#$09#$D7#$E5#$D2#$DB#$D0#$E8#$D0#$CD#$82#$06#$CF#$DA#$BA#$E8#$CD#$A2
+    + #$AF#$CF#$DA#$BA#$E8#$CD#$A2': '#$CF#$DA#$BA#$E8#$CD' '#$B3#$E5#$BF#$E8
+    + ', '#$CF#$DE#$C8#$B7#$E8#$B7#$84' (CONFIG.SYS '#$D1#$E0' COUNTRY=). '#$D7
+    + #$CC#$CD#$A2', '#$C2#$DC#$CD#$C2#$DB', '#$D7#$A2#$B4#$E8#$CD': Presentation Manager '#$CF
+    + #$DE#$C8#$B7#$E8#$B7#$84' (OS2.INI, PM_National). '#$D0#$C4#$E8#$C4#$DA
+    + #$B3#$E8#$B3#$DD#$B3': '#$C8#$D3#$CD' '#$CC#$DE#$D1#$E8#$CD#$A2'; '#$D7
+    + #$E8#$C3#$DB#$CF#$A2': '#$CF#$DA#$BA#$E8#$CD#$C2#$E8#$C2#$DB#$C6#$E8#$D0
+    + #$E1#$C2#$E8,
+    '.'#$0A#$C6#$E0#$C2#$82#$D1#$81#$BF#$E8#$D7#$E8#39#$D4#$DA#$83#$C6#$B3#$E8
+    + #$D6#$C2#$E8#$CF' '#$C8#$E5#$CD#$DB#$C6#$E8#$D0#$82' ('#$C8#$E5#$CD#$DB
+    + #$C6#$E8#$D0#$D0#$DB#$C6#$E8#$D0#$E0' '#$C8#$DA#$C2')'#$0B#$C8#$E5#$CD#$DB
+    + #$C6#$E8#$D0#$D0#$DD#$B3#$84#$09#$C8#$E5#$82#$B8#$E8#$B8#$DD#$B5#$83#$15
+    + #$B8#$DB#$D8#$E8#$C6#$C2#$E8#$C2#$DB#$C6#$E8#$D0#$E0' '#$D7#$E8#$C3#$DA
+    + #$C6#$A2':'#$0B#$A8#$83#$C8#$DA#$C4#$C6#$B3#$E8#$D6#$CC#$C2#$07#$B5#$DD
+    + #$C1#$B7#$E8#$B7#$84#$0B#$D4#$CF#$DB#$CD#$DB#$83' '#$C6#$DA#$D1#$E8#$1D
+    + #$AF#$CF#$E1' '#$C8#$E1#$CF#$DD#$D2#$E8#$D2' '#$D4#$D7#$E8#$C2#$DD' '#$A8
+    + #$C1#$E8#$BD#$E0#$B7#$E8#$B3#$DB#$83':'#$06#$CA#$86#$D2#$DB#$B7#$E8#$04
+    + #$D4#$E1#$B5#$A2#$0D#$B3#$CC#$DA#$81#$BF#$E8' '#$D0#$C9#$D0#$81#$D7#$E8
+    + #$0C#$C8#$E1#$CF#$E8' '#$CC#$DA#$D0#$E8#$D0#$DD#$B3#$12#$D7#$E8#$B3#$E8
+    + #$CF#$DC#$81' '#$D0#$E0#$D7#$D1#$E8#$CD#$DE#$D6#$81':'#$07#$C8#$E8#$CF#$B3
+    + #$BD#$C6#$A2#$07#$B8#$DD#$D4#$C8#$E8#$C8#$E8#$0C#$B3#$BD#$DD#$A2' '#$B8
+    + #$DD#$D4#$C8#$E8#$C8#$E8#$07#$D0#$86#$D1#$D0#$E8#$D0#$E8#$10,
+    #$CD#$DD#$C1#$E2#$D0#$E8#$D0#$BF#$E8' '#$B3#$DB#$B7#$E8#$BF#$A2#$14#$D7
+    + #$E8#$D4#$CD#$A2' '#$D7#$A2#$B5#$E8#$CF#$D8#$A2' (Sumy)'#$08#$D5#$DA#$D7
+    + #$E8#$C2#$E8#$CF#$A2#$0A#$D4#$E1#$82#$C2#$DB#$CF#$DB#$D4#$E8':'#$11#$C8
+    + #$BD#$E8#$BD#$DB#$B3' '#$D4#$E1#$82#$C2#$DB#$CF#$DB#$D4#$E8':'#$10#$C4#$D5
+    + #$DA#$A2#$D5' '#$D4#$E1#$82#$C2#$DB#$CF#$DB#$D4#$E8':'#$16#$A5#$CD#$DB#$CF
+    + #$B7#$E8#$B7#$D2#$DD#$BD#$E0' '#$D4#$E1#$82#$C2#$DB#$CF#$DB#$D4#$E8':'#$18
+    + #$D4#$DB#$C4#$DE#$CF' '#$BF#$E0#$D7#$E8#$B3#$E8#$BD#$E5#$C8#$E8#$C8#$E8
+    + ' '#$D7#$E0#$82#$D4#$82#$09'SSH '#$D7#$E0#$82#$D4#$82#$0A#$D4#$E0#$CA#$E8
+    + ' '#$D7#$E0#$82#$D4#$82#$09#$B3#$D2#$DB' '#$D7#$E0#$82#$D4#$82#$0C#$B5#$E8
+    + #$CF#$D8' '#$A4#$C6#$DD#$B3#$CF#$C1#$A2#$07#$C9#$DD#$BD#$E8#$CA#$E5#$84
+    + #$14#$D7#$E5#$D2#$DB#$D0#$E8#$D0#$CD#$82' - Klondike'#$0E#$B3#$DA#$D0#$E8
+    + #$D0#$E8' '#$C2#$DD#$CF#$B7#$E8#$B3#$A2#$1C#$CC#$86#$D7#$E8' - '#$A6#$CF
+    + #$BD#$E8#$BD' '#$B3#$E8#$D1#$DB#$B3#$E8#$B3#$E8' '#$A6#$BD#$D4,
+    #$E1#$D2':'#$A1#$CC#$86#$D7#$E8': '#$B3#$E8#$D1#$DB#$B3#$E8#$B3#$E8' '#$C2
+    + #$DB#$CF#$BC#$E8#$BC#$E0#$BD#$DD#$B3#$E8#$B3#$DD#$A2', '#$A6#$CF#$BD#$E8
+    + #$BD' '#$B3#$E8#$D1#$DB#$B3#$E8#$B3#$E8' '#$C2#$DD#$D0#$B3#$E8#$B3#$DD#$A2
+    + ', '#$CA#$BD#$E8#$BD#$80' 2 '#$CC#$E0#$C6#$DD'. '#$B3#$DC#$CA#$E5#$82#$BF
+    + #$E8': '#$A4#$CC#$E8#$C8#$DD#$B3#$84', Enter, Shift+F10 ('#$CC#$E0#$C6#$DD
+    + '), Ctrl+Esc ('#$BA#$DA#$D1#$B3#$B7#$E8#$B7#$84'), F5, Del, Backspace, Alt+F4.'#$0B
+    + #$D7#$E8#$C3#$DB#$C2#$DB#$D4#$DB#$D4#$CF#$A2#$0F#$B3#$D2#$DB' '#$D7#$E8
+    + #$C3#$DB#$C2#$DB#$D4#$DB#$D4#$CF#$A2'*'#$B3#$D2#$DB' '#$D7#$E8#$C3#$DB#$C2
+    + #$DB#$D4#$DB#$D4#$CF#$A2' '#$D1#$CB#$E8#$CD#$CC#$D1#$E8#$D1' (GAMERS.DLL '#$A6
+    + #$D1#$E8#$D1')'#$12#$C2#$DA#$C8#$C6#$DB#$D1' '#$D7#$E8#$C3#$DB#$C2#$DB#$D4
+    + #$DB#$D4#$CF,
+    #$A2#$06#$D7#$E8#$D4#$DC#$BF#$81#$0E#$D7#$E8#$D4#$DB#$D0#$E8#$D0#$E8#$D7
+    + #$82#$D1#$81#$BF#$E8#$0C#$A6#$D1#$E8#$D1#$DA#$C2#$DA#$B3#$E8#$B3#$DD#$B3
+    + #$0C#$C6#$DA#$C1#$CD' '#$B8#$DB#$D8#$E8#$C6#$A2':'#$08#$D7#$DB#$D7#$E8#$D0
+    + #$E8#$D0#$A2#$11'OS2-Zero '#$D7#$DB#$D7#$E8#$D0#$E8#$D0#$A2#$0B'OS/2 '#$D7
+    + #$DD#$CF#$B3#$E8#$D6#$0E#$A5#$D4#$82#$C2#$E8#$C2#$C6' '#$C8#$BD#$E8#$BD
+    + #$DB#$B3#$16#$C8#$E5#$CD#$DB#$C6#$E8#$D0#$D0#$DB#$C6#$E8#$D0#$E0' '#$D4
+    + #$D1#$DB#$C8#$E8#$C8#$A2':'#$07#$C8#$DA#$C2' '#$CA#$C9#$82#$0E#$D7#$DA#$B7
+    + #$E8#$B3#$E1#$C2#$DB#$B3#$D4#$DB#$C4#$E8#$CD#$0C#$CB#$DA#$CF' '#$C8#$CF
+    + #$DC#$B3#$E8#$D6#$C1#$A2#$11#$BF#$E8#$CF#$E2#$D4#$DB#$B7#$E8' '#$C8#$CF
+    + #$DC#$B3#$E8#$D6#$C1#$A2#$0C#$C8#$DE#$BA#$E8#$CD#$A2'-'#$B5#$DD#$C1#$C6
+    + #$A2#$0F#$C8#$DE#$BA#$E8#$CD#$A2'-'#$B5#$DD#$C1#$C6#$A2' 3D'#$0A#$C2#$D1
+    + #$B3#$E8#$B3#$E0#$BD#$E8#$BD#$E8#$0B#$C2#$D1#$B3#$E8#$B3#$E0#$BD#$E8#$BD
+    + #$E8':'#$17#$D4#$D7#$E8#$C2#$DD#$D4#$DB#$C6#$E8#$D0#$E0' '#$C2#$D1#$B3#$E8
+    + #$B3#$E0#$BD#$E8#$BD,
+    #$E8':'#$0F#$D8#$C6#$E5#$CD#$E8' '#$B5#$E5#$C8#$DD#$CF#$B7#$E8#$B7#$84#$09
+    + #$D4#$DB#$D4#$82#$C2#$E8#$C2#$B3#$81#$09#$AB#$D1#$DB#$B3#$E8#$B3#$E0#$C1
+    + #$DB'6'#$D4#$D2#$CF#$E0#$CD#$C5#$DB#$B3#$A2' '#$BA#$DA#$D1#$B3#$B7#$E8#$B7
+    + #$84' '#$C2#$DD#$D0#$C6#$E8#$C6#$DB#$CF#$DB#$B3#$E8#$B3#$DD#$C6#$E8#$C6
+    + #$DD'. '#$AF#$C6#$E8#$C6#$E8' '#$A4#$BD#$CD#$E8#$B3#$E8#$B3#$DD#$B3'.+'#$D4
+    + #$D2#$CF#$E0#$CD#$C5#$DB#$B3#$A2' '#$D7#$E0#$D6#$C6#$DD#$B3#$84': '#$AF
+    + #$CF#$DD' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$A2' '#$A4#$BD#$CD#$E8#$B3#$E8
+    + #$B3#$DD#$B3'.'#$09#$BD#$E8#$CF#$E5#$C9#$DB#$B3#$84':"'#$C9#$E5#$84#$BF
+    + #$82' '#$A4#$C2#$DB#$C6#$DD#$D2#$E8#$D2#$DB#$83' '#$C2#$C6#$E8#$C6#$E0' '#$A6
+    + #$BD#$DA#$C6#$DA#$B3#$DB#$D1#$E8#$D1'.E'#$BF#$E8#$CF#$E2#$D4#$E8' '#$C6
+    + #$DC#$B3#$E8#$B3#$DA#$C6#$E5' '#$C8#$B3#$82#$C2#$E8#$C2#$DA#$C6#$E5' '#$A5
+    + #$B3#$DB#$D1#$E8#$D1'; Ctrl+Shift '#$B3#$DD#$D0#$DD#$B3#$E8#$B3#$DD#$D4
+    + #$D3#$DB' '#$D7#$DF#$D6#$E8#$BD#$DB#$B3#$E8#$B3#$DD#$A2'.'#$0E'U',
+    'niPascal '#$CB#$CF#$C1#$A2'!'#$BD#$DA#$D7#$E8#$B3#$E8' '#$CC#$DA#$C6#$E1
+    + #$BA#$D0#$DB#$83' '#$C6#$DB#$C6#$E8#$C6#$E8' '#$A4#$BD#$CD#$E8#$B3#$E8#$B3
+    + #$DD#$B3':'#$1C'VCCTL - '#$D7#$DB#$CC#$C6#$E8#$D0#$E8', '#$B3#$E5#$80#$B3
+    + #$E8#$CF#$DC#$D0#$E8#$D0#$E8#$13#$B3#$CC#$E8#$C8#$E8#$CD#$DE#$BD#$E8#$BD
+    + #$82' '#$C8#$DE#$BD#$E8#$BD#$DD#$B3#$04#$C8#$B8#$E8#$B8#$09#$B3#$BD#$DD
+    + #$A2' '#$C8#$B8#$E8#$B8#$0C#$D4#$E0#$82#$B8#$E8#$D4#$D1#$E2#$D7#$E1#$D6
+    + #$81#$0C#$B8#$DB#$C2#$E8#$CF' '#$C4#$82#$D5#$DB#$C6#$DB#$0D#$D4#$DC#$BF
+    + #$DB#$CD#$E5' '#$C4#$82#$D5#$DB#$C6#$DB#$12#$C8#$E5#$CD#$DB#$C6#$E8#$D0
+    + #$D0#$DB#$C6#$E8#$D0#$E0' '#$D4#$E1#$B5#$A2#$14#$CC#$DD#$C6#$E8#$C6#$DB
+    + #$83' '#$C8#$DE#$BA#$E8#$CD#$A2' (0,5)'#$1A#$C6#$DB#$D1#$D4#$DB#$D1#$DD
+    + #$D2#$E8#$D2' '#$BA#$DA#$D1#$B3#$A2' '#$B3#$DA#$C1#$DB#$B3#$E8#$B3#$DD#$B3
+    + #$14#$C8#$E1#$CF#$DB#$83' '#$C6#$CC#$E8#$C8#$82' '#$B8#$E1#$82#$B3#$E8#$B3
+    + #$DD#$B3#$1A#$C8#$E8#$CF#$C2#$DB#$B3#$CF#$DB#$B3#$E8#$B3#$DA#$C2#$E8,
+    #$C2' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$A2'.'#$0A#$AF#$C6#$E8#$C6#$DD#$CC
+    + #$DB#$D1#$E8#$D1'"'#$CC#$DD#$C6#$E8#$C6#$D0#$DB#$CD#$DB#$C8#$E8#$C8#$E8
+    + ', '#$D4#$D7#$E8#$C2#$DD' '#$D7#$DF#$D6#$E8#$BD#$DB#$B3#$E8#$B3#$CF#$DD
+    + #$C2#$E8#$13#$D4#$E0#$D2#$E8#$D2', '#$B3#$D0#$DD#$C2#$E8#$C2' '#$A4#$CF
+    + #$DB#$B3#$E8#$0E#$CA#$BD#$E8#$BD#$80' 1 '#$CC#$DA#$C2#$E8#$CF#$A2#$14#$CA
+    + #$BD#$E8#$BD#$80' 2 ('#$CA#$BD#$E8#$BD#$80' 1 '#$A8#$A2')'#$18#$CC#$DA#$D0
+    + #$E8#$D0#$DB#$CD' '#$CA#$BD#$E8#$BD#$C1#$DD#$B3#$84' ('#$A6#$BD#$A2#$B3
+    + #$E2')'#$10#$CA#$BD#$E8#$BD#$80' 2 '#$B3#$E8#$D1#$DB#$B3#$E8#$B3#$E8#$1A
+    + #$CA#$BD#$E8#$BD#$80' 3 ('#$C6#$BD#$DD#$D4#$DB#$D1#$E0') '#$B3#$E8#$D1#$DB
+    + #$B3#$E8#$B3#$E8'$'#$BF#$E0#$D7#$E8#$B3#$E8#$BD#$E5#$C8#$E8#$C8#$DB#$83
+    + ' '#$CA#$BD#$E8#$BD#$80' 1 '#$A6#$CF#$BD#$E8#$BD' '#$B3#$E8#$D1#$DB#$B3
+    + #$E8#$B3#$E8#$05#$D4#$D1#$A2#$B3#$E2#$0B#$D4#$DB#$D5#$C4#$DA#$A2#$D5#$A2
+    + '...'#$09#$A4#$CC#$82#$C2#$E8#$C2#$DD#$B3'.'#$13#$C8#$DE#$BD#$E8#$BD,
+    #$DB#$CD#$DB#$CF#$DB#$B3#$E8#$B3#$DD#$C6#$E8#$C6#$DD'..'#$C8#$DB#$C6#$E8
+    + #$C6#$DC#$BD#$E8' '#$A5#$CF#$A2#$CB#$DB#$B3#$E8#$B3#$DD#$C6#$E8#$C6' '#$C8
+    + #$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$DD#$B3#$84' '#$A8#$C8#$CD#$E5#$B5#$DB
+    + #$B3#$E8#$B3#$DD#$A2#$10#$D1#$A2#$CA' '#$A5#$D4#$DF#$C2#$E8#$C2#$DB' Hz '#$83
+    + #$05#$A6#$BD#$A2#$B3#$E2#$0F#$D4#$D1#$DD#$C2#$E8' (32 x 32)'#$0C#$B3#$E8
+    + #$D1#$DB#$B3#$E8#$B3#$E8' '#$D4#$CF#$E0#$10#$D7#$DB#$D7#$E8#$D0#$E8#$D0
+    + #$A2' '#$C6#$DB#$82#$C2#$E8#$C2#$83#$11#$C9#$E5#$84#$BF#$82' '#$A6#$D1#$E8
+    + #$D1#$DA#$C2#$DA#$B3#$E8#$B3#$83'&'#$C9#$CD#$83' '#$A4#$D1#$E8#$D1#$E0#$B7
+    + #$E8#$B3#$DB#$83' '#$B3#$DD#$D0#$DD#$B3#$E8#$B3#$DD#$D4#$D3#$DB' '#$A6#$D1
+    + #$E8#$D1#$DA#$C2#$DA#$B3#$E8#$B3#$83#$1E#$D4#$DC#$C2#$DB' x '#$A8#$CD#$CF
+    + #$A2' x '#$C6#$DB#$D0#$B7#$E8#$B7#$D2#$DD#$BD#$E0' '#$AB#$C1#$E8#$C1#$A2
+    + #$16#$B3#$D0#$DD#$C8#$E8#$C8#$E8', '#$D4#$E0#$D2#$DD#$C2#$E8#$C2' '#$A4
+    + #$CF#$DB#$B3#$E8#$10#$D7#$DA#$C5#$DA#$CF#$C1' (16 x',
+    ' 16)'#$14#$C8#$DD#$C2#$DB#$CD' '#$BA#$DA#$D1#$B3#$A2' '#$C2#$DD#$D0#$B3
+    + #$E8#$B3#$DD#$B3#$0B#$C8#$C2#$DB#$C8#$E8#$C8#$E8' 0.1'#$1F#$BF#$DB#$D7#$E8
+    + #$B3#$E8' '#$C8#$CF#$DB#$D5#$E5#$C5#$C6'/'#$C6#$C6#$E8#$C6#$DA#$B3#$E8#$B3
+    + #$83'(~A)...'#$09#$C9#$E5#$84#$BF#$82'(~F)'#$11#$CC#$DD#$B3#$D2#$DB#$D1
+    + #$E0' '#$C9#$E5#$84#$BF#$82'(~P)'#$18'OS2-Zero '#$AB#$B3#$E8#$D7#$E8#$C8
+    + #$E8#$D1#$E5#$D0#$82'(~E)'#$19#$D7#$E8#$C3#$DB#$C2#$DB#$D4#$DB#$D4#$CF#$A2
+    + ' '#$B3#$CD#$D0#$E8#$D0#$DD#$CC#$C2#$DB'(~E)'#$0D#$A4#$BD#$CD#$E8#$B3#$E8
+    + #$B3#$DD#$B3'(~C)'#$0E#$B3#$CC#$DA#$81#$BF#$E8' '#$C9#$CD#$83'(~C)'#$17
+    + #$BF#$DB#$D7#$E8#$B3#$E8' '#$C9#$E5#$82#$CC#$DA#$D0#$E8#$D0#$E8'(~F)...'#$11
+    + #$BD#$DA#$D7#$E8#$B3#$E8' '#$CC#$DA#$C6#$E1#$BA#$82'(~T)'#$17#$CA#$DB#$D0
+    + #$E8#$D0#$E8#$CC#$DA#$C8#$E8#$C8#$E8' '#$B8#$DB#$C2#$E8#$CF#$A2'(~B)'#$1C
+    + #$D7#$E8#$C3#$DB#$C2#$DB#$D4#$DB#$D4#$CF,
+    #$A2' '#$A6#$D0#$B3#$E8#$B3#$DD#$CC#$C2#$DB'(~I)...'#$12#$D7#$DB#$D7#$E8
+    + #$D0#$E8#$D0#$A2' '#$D4#$DB#$D4#$CF#$A2'(~I)'#$1B#$C2#$DB#$CF#$BC#$E8#$BC
+    + #$E0#$BD#$DD#$C8#$E8#$C8#$E8' '#$C2#$DB#$CF#$DB#$B3#$E8#$B3#$DD#$B3'(~I)'#$14
+    + #$A6#$D4#$DB#$BD#$E0' '#$B3#$CC#$DA#$81#$BF#$E8' '#$D1#$E2#$81'(~H)'#$0F
+    + #$BA#$DA#$D1#$B3' '#$C8#$BD#$E8#$BD#$DB#$B3'(~L) '#$C2#$DB#$CF#$DD#$C2#$E8
+    + #$C2#$DD#$B3' ('#$B3#$DD#$D0#$DB#$C8#$E8#$C8#$E8' '#$C8#$DD#$D7#$E8#$C2
+    + #$B3#$A2')(~E)'#$0F#$D4#$E0#$CA#$E8' '#$CA#$E8#$CF#$86#$D7#$82'(~W)'#$10
+    + #$B3#$E8#$CF#$CC#$CC#$DB#$D1#$E8#$D1#$DA#$C2#$E0'(~U)'#$0B#$C8#$DD#$C2#$DB
+    + #$CD#$C2#$E8'(~N)'#$0C#$C2#$DD#$D0#$B3#$E8#$B3#$DD#$B3'(~O)'#$19#$D7#$DB
+    + #$D7#$E8#$D0#$E8#$D0#$A2' '#$B3#$E8#$CF#$CC#$DC#$B3#$CF#$C1#$A2'(~S)...'#$0B
+    + #$B5#$DD#$C1#$B7#$E8#$B7#$84'(~P)'#$11#$B3#$E8#$CF#$CC#$DC#$B3#$CF#$DB#$B3
+    + #$E8#$B3#$DD#$B3'(~A)'#$1A#$D4#$DB#$D5#$C4,
+    #$CC#$DA#$CD' '#$D7#$E8#$C3#$DB#$C2#$DB#$D4#$DB#$D4#$CF#$A2'(~D)...'#$0C
+    + #$A4#$BD#$DD#$B3#$E8#$B3#$DD#$B3'(~O)'#$0C#$B3#$E8#$CF#$CC#$DC#$B3#$CF#$C1
+    + #$B7#$E8#$B7#$84#$0A#$C8#$E1#$BA#$E8' 1 / 1'#$1D#$BF#$E0#$D7#$E8#$B3#$E8
+    + #$BD#$E5#$C8#$E8#$C8#$E8' '#$A8#$BD#$81' '#$CB#$DA#$D6' '#$CC#$DA#$D0#$E8
+    + #$D0#$DD#$A2'.'#$0D#$CC#$DD#$D0#$DB#$B3#$E8#$B3#$DD#$B3'(~T)'#$0C#$C8#$B3
+    + #$82#$C2#$E8#$C2#$DD#$B3'(~C)'#$0E#$AF#$BD#$E8#$BD#$DB#$B3#$E8#$B3#$DD#$B3
+    + '(~P)'#$19#$AB#$D1#$E8#$D1#$DA#$A2' '#$C2#$DB#$CF#$BC#$E8#$BC#$E0#$BD#$DD
+    + #$B3#$E8#$B3#$DD#$B3'(~A)'#$0D#$C8#$DD#$C2#$DD#$B3#$E8#$B3#$DD#$B3'(~R)'#$13
+    + #$A6#$D1#$E8#$D1#$DA#$C2#$DA#$B3#$E8#$B3#$DD#$B3'(~D)...'#$13#$C8#$E1#$CF
+    + #$E8' '#$CC#$DA#$D0#$E8#$D0#$DD#$B3'(~N)...'#$14'(CMD.EXE '#$A5#$C1#$DB
+    + ' '#$A5#$BA#$E8#$BC#$DA').'#$1B'(VirtualBox: '#$A8#$BA#$D4#$DA' Ctr',
+    'l+Del)'#$06'12 '#$C2#$DA#$D7#$06'24 '#$C2#$DA#$D7#$07'3 '#$D7#$E1#$B3#$A2
+    + #$C4#$07'5 '#$D7#$E1#$B3#$A2#$C4#$04#$D4#$DA#$BD#$C8#$0A#$D7#$A2#$D4#$DA
+    + #$C4' '#$AC#$BA#$A2#$BD#$03#$CC#$C4#$C2#$09#$CC#$C4#$C2' - '#$C4#$E1#$D5
+    + #$0A#$CC#$C4#$C2' - '#$CC#$DA#$A8#$D7#$0C#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8
+    + ' '#$CC#$C4#$C2#$07#$CC#$C4#$C2'(~H)'#$09#$A4#$D1#$E8#$CA#$E1#$C6#$DB#$CD
+    + #$DA#$06#$BA#$CF#$E8#$CC#$C6#$DC#$0E#$B8#$A2#$C4#$E8#$CF#$DA#$D4#$CF' '#$A8
+    + #$C2#$CF#$C1#$E1#$0D#$D1#$E3#$BD#$DB#$C6' '#$A4#$CC#$E1#$CF#$DB#$B3#$DA
+    + #$11#$A4#$B3#$E8#$D6#$CF#$DA#$A2#$B8#$DC' '#$A4#$C4#$D1#$DA#$CA#$C4#$D1
+    + #$1F#$CF#$B3#$E8#$C2#$DA#$CB#$DB#$D7#$CF#$C1' '#$D7#$A2#$D7#$E8#$C3#$E1
+    + #$B8#$DC' 3D '#$D5#$CF#$DC#$CF#$CF#$B8#$C6#$DA#$0D#$A4#$A1#$B5#$E8#$D1#$E5
+    + '-'#$D7#$E3#$B3#$E8#$D7#$C6#$1E#$D4#$CF#$E8#$D6', '#$CC#$D8#$DB#$C6#$DA
+    + ', '#$C4#$DB#$D4#$D7' (YYYY/MM/DD)'#$08#$CF#$C4#$E8#$C4' '#$B3#$CF#$DA#$0C
+    + #$C8#$DE#$CF#$E8#$D4,
+    #$DA#$D4#$D1#$E5#$B3#$C6':'#$08#$D1#$DA#$B5#$DE' '#$B3#$CF#$DA#$18#$A8#$B6
+    + #$BF#$C1#$E8#$CD#$DA#$D7#$DA#$BE#$DC' Ctrl+Alt+Del'#$0F#$C4#$DD#$C8#$DA
+    + #$CF#$C6#$A2#$C2#$CF' (PM):'#$0A#$D4#$DA#$D7#$E8#$C2#$DD#$CF#$B8#$C6#$DA
+    + #$0E#$D7#$A2#$B3#$DD#$B8#$DB#$C2' '#$D7#$A2#$B5#$E8#$CF#$D8#$05#$B8#$DA
+    + #$A2#$C4#$DC#$08#$CA#$A2#$C4' '#$B3#$CF#$C1#$E1#$0A#$CA#$A2#$C4' '#$B3#$CF
+    + #$DA'...'#$07#$BA#$E8#$CD#$E5#$C2#$DB#$D6#$0B#$B4#$B5#$E5#$D1#$D5#$DA#$D7
+    + #$E8#$C2#$E8#$CF#$0C#$BF#$DB#$BA#$DB#$BD#$D1' '#$C5#$E8#$D4#$C6#$DC#$0B
+    + #$B2#$D7#$E8#$BD#$E8#$CF#$E1#$D1#$DB#$CD#$DA#$11#$C4#$DD#$C8#$DA#$CF#$C8
+    + #$DE#$CF#$E8#$D4#$DC' (AM):'#$0E#$D4#$DB#$CC#$DA#$C6#$B8#$DA#$D1#$C6' 1942'#$0E
+    + #$CA#$A2#$C4' '#$B3#$CF#$DA'(~D)...'#$0B'A: '#$D4#$CF#$DE#$C6' DOS'#$16
+    + #$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6' Atari ST'#$0E'Atari ST '#$B4
+    + #$DB#$BF#$B3#$DC#$0A'B',
+    'ash '#$B4#$DB#$BF#$B3#$DC#$12#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF
+    + #$DC#$C6' Bash'#$0E'WIN-OS/2 '#$B4#$DB#$BF#$B3#$DC#$16#$C8#$DE#$CF#$E8#$C1
+    + ' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6' WIN-OS/2'#$17'Zero PowerSheller '#$B4#$DB
+    + #$BF#$B3#$DC#$1F#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8#$B3#$E8#$CF#$DC#$C6' Zero PowerSheller'#$05
+    + #$CD#$DD#$C4#$E8#$C5#$10#$CF#$C1#$B5#$DA#$BF#$E8#$CD#$DA#$A2#$B8#$DC' '#$D1
+    + #$C0#$DA#$A7#$0A#$C6#$E6#$C4#$D1' '#$CD#$DD#$C4#$E8#$C5#$08#$CA#$E1#$D1
+    + #$E8#$BA#$DB#$CD#$CC#$0A#$CA#$DB#$D1#$DB#$CD#$CF#$E8#$BF#$E8#$D7#$06#$C8
+    + #$DA#$A2#$C0#$CF#$DA#$04#$C6#$DB#$D2#$DA#$08#$B5#$BF#$C4' '#$C6#$DB#$D2
+    + #$DA#$06#$C6#$E5#$BD#$C8#$E3#$BF#$04#$C9#$DA#$D5#$DC#$12#$CA#$BD#$C1' 1: '#$C6
+    + #$DB#$D4#$BF', '#$A8#$B6#$BF#$C1#$E1#$11#$CA#$BD#$C1' 2: '#$CC#$E1#$C6#$DE
+    + ', '#$B0#$C0#$C1#$E1#$07#$CA#$E8#$CF#$DA#$BB#$DC#$D1,
+    #$06#$B3#$DA#$A2#$D7#$E8#$CD#$06#$D5#$E8#$CF#$E1#$BF#$CF#$06#$C2#$C8#$B3
+    + #$DB#$CF#$DC#$08#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8#$08#$B5#$C1#$B3#$CD#$A2
+    + #$C2#$E8#$CF#$0A#$C4#$DB#$C6#$C4#$CF#$E8#$D5#$DB#$B3#$DA#$06#$B3#$E3#$CC
+    + #$E1#$CF#$DA#$05#$B3#$E3#$C6#$BF#$DA#$06#$B3#$E8#$D6#$CC#$C2#$DA#$12#$D7
+    + #$E8#$B3#$E8#$CF#$DC#$C6#$B8#$E8#$CD#$DA' '#$B3#$E8#$D6#$CC#$C2#$DA#$07
+    + #$D4#$DC#$BD' '#$C9#$E5#$BF#$0C#$CA#$DA#$C1#$DA#$A2#$B8#$E1' '#$B3#$E5#$BF
+    + #$E1#$13#$D8#$DA' '#$D7#$A2#$B5#$C1#$B3' '#$D4#$DA#$C8#$CF#$DA#$C2' '#$A5
+    + #$D8#$E1#$04#$CA#$C4#$D1#$DA#$0B'FTP '#$B3#$E8#$D1#$DA#$CD#$A2#$BD#$0E'GitHub '#$B3
+    + #$E8#$D1#$DA#$CD#$A2#$BD#$0E'Gopher '#$B3#$E8#$D1#$DA#$CD#$A2#$BD#$0B'IRC '#$B3
+    + #$E8#$D1#$DA#$CD#$A2#$BD#$0B'SSH '#$B3#$E8#$D1#$DA#$CD#$A2#$BD#$0B'SVN '#$B3
+    + #$E8#$D1#$DA#$CD#$A2#$BD#$0F'Torrent '#$B3#$E8#$D1#$DA#$CD#$A2#$BD#$0E'Usenet '#$B3
+    + #$E8#$D1#$DA#$CD#$A2#$BD#$06#$B8#$DB#$B3#$BD#$D4#$DA#$12#$D5#$E7,
+    #$CF#$E8#$BD#$B3#$BD' '#$B8#$DB#$B3#$BD#$D4#$DA'(~H)'#$07#$C5#$DE#$CC#$B3
+    + #$E1#$C2#$DE#$14#$B3#$E8#$D6#$E1#$C8#$C1#$DA#$D7#$E8#$C2#$E8#$CF' '#$D7
+    + #$A2#$CF#$B3#$E8#$D6#$C1#$0B#$BF#$E1#$D7#$DB#$CA#$D1' '#$CC#$DA#$C8#$B3
+    + #$06#$D7#$A2#$CF#$B8#$C6#$DA#$0F#$CA#$BD#$C1#$DA#$A2#$B8#$DC' '#$D7#$A2
+    + #$CF#$B8#$C6#$DA':'#$0E#$C8#$E8#$CF#$C1#$DA#$D1#$DC' '#$D7#$A2#$CF#$B8#$C6
+    + #$DA#$0A#$C8#$DD#$D6#$E8#$BD#$DC#$B3#$CF#$C1#$E1#$15#$C4#$DE#$CF#$D7#$E8
+    + #$C3' '#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8' '#$BA#$E5#$BF#$C1#$DC#$17#$D4#$E8
+    + #$D8#$DB#$BF#$DB#$B0' '#$D7#$E8#$D4#$CF#$DE#$C8' '#$CF#$DE#$C8#$DA#$A2#$C2
+    + #$CF#$B3#$0D#$C9#$E8#$D1#$E7#$C8#$DC#$B8#$DC' '#$C8#$E8#$CF#$C2#$19#$BF
+    + #$E1#$D7#$E8#$B3#$BD#$E7#$C8' '#$C8#$DA#$CF#$E8#$D5#$E8#$D4#$CB#$DE#$CC
+    + #$DC' '#$CF#$A2#$B5':'#$04#$CF#$A2#$B5':'#$0E#$BF#$E1#$D7#$E8#$B3#$BD#$E7
+    + #$C8#$B8#$E1' '#$CF#$A2#$B5#$0B#$D5#$DB#$CF#$DA' '#$D5#$DB#$B3#$DA#$CF#$DC
+    + #$04#$D1#$D8#$DA#$C6#$16#$C9#$E8#$D1#$E7#$C8#$DC' '#$B3#$E7#$C8#$DC' '#$B3
+    + #$CF#$DA'(~Y)...'#$14#$A5,
+    #$C1#$B4#$DC' '#$AC#$B3' '#$C2#$CD#$DA#$CF' '#$B3#$CF#$DA'(~A)'#$14#$D5
+    + #$E7#$CF#$E8#$BD#$B3#$BD' '#$C2#$CD#$DA#$CF' '#$B3#$CF#$DA'(~S)'#$0D#$B5
+    + #$E5#$D2#$E8#$CD#$DA' '#$B4#$DA#$C1#$DA#$CF#$DA#$05#$C6#$DB#$D2#$D7#$CF
+    + #$09#$B5#$BF#$C4' '#$C6#$DB#$D2#$D7#$CF#$11#$C8#$DE#$CF#$E8#$C1' '#$D7#$E8
+    + #$B3#$E8#$CF#$DC#$C6' DOS'#$06#$B8#$E1#$B3#$CF#$E8#$D7#$09#$BF#$E1#$C6#$E8
+    + #$CC#$DA#$CF#$E8#$B3#$06#$C4#$DB#$C6#$DA#$A2#$B3#$0A#$C4#$D5#$DA#$A2#$D5
+    + ' '#$A4#$A2#$B3':'#$14#$CD#$DA#$A5#$C5#$DC' '#$C8#$DD#$D6#$E8#$BD#$DC' '#$D4
+    + #$DB#$B8#$DA#$CF#$DA':'#$0E#$CF#$DA#$D7#$DA#$CD#$C6#$DB#$B3' '#$A5#$B3#$DF
+    + #$C2#$DC#$10'HTML '#$C4#$D7#$E8#$C2#$AD#$D4#$BA'(~H)'#$11#$CC#$BA#$B3#$DE
+    + #$CF' '#$C4#$D7#$E8#$C2#$AD#$D4#$BA'(~T)'#$06#$BF#$E5#$CC#$DB#$C6#$E5#$06
+    + #$C9#$E5#$D1#$E8#$BF#$CF#$0C#$C4#$DD#$D8#$E1#$CF#$DC' '#$B3#$E8#$D1#$DB
+    + #$B3#$85#$C4#$DD#$D8#$E1#$CF#$DC' '#$B3#$E8#$D1#$DB#$B3': '#$D7#$E8#$D1
+    + #$DA#$CD#$BF#$CF' '#$D8#$D1#$D4#$DA', '#$CC#$B5' '#$B8,
+    #$DA#$B8#$C1#$DC' '#$B3#$E8#$D6#$E1#$C2#$E8#$CF#$DA#$C2' '#$C4#$DD#$D8#$E1
+    + #$CF#$DC' '#$B3#$E8#$D1#$DB#$B3' '#$B3#$CF#$DA' ('#$B0#$D2#$B4' '#$BB#$DA
+    + #$D1#$E8#$CD#$DA#$D4#$CF' '#$CF#$A2#$B5' '#$CA#$C4#$D1#$C2#$E5'). '#$D4
+    + #$E1#$B5': '#$CC#$DA#$A8#$D7#$B8#$E8#$CD#$DA' '#$C2#$E8#$CD#$DA#$B8' '#$D8
+    + #$DA#$D1#$B8#$DA#$D1#$DC#$C2' '#$C8#$E7#$A6#$A2#$BD#$CF#$B8#$E1' '#$A4#$A2
+    + #$C2#$CF'.'#$08#$CA#$DD#$C4#$E8#$C5#$DB#$CA#$D2#$07#$D7#$E8#$B3#$E8#$CF
+    + #$DC#$C6#$0E#$D6#$E5#$BF#$D5#$CC#$DA#$C6' '#$D7#$A2#$C8#$DA#$C4#$B3#$05
+    + #$A6#$C6#$C8#$DD#$BD#$05#$D7#$E8#$C8#$E1#$C6#$0C'OpenGL '#$B8#$DA#$B8#$C1
+    + #$DC#$10#$CD#$E1#$C3#$E1' '#$D4#$DA#$C8#$CF#$DE#$C6' '#$C8#$DA#$D8#$DA#$1A
+    + #$A4#$CC#$E1#$CF#$DB#$B3#$E1#$B8#$DC' '#$D7#$A2#$CD#$DD#$B3#$E8#$C2' '#$D7
+    + #$A2#$D7#$E8#$C3#$DA#$C6#$E1#$0C#$B4#$E5#$C4#$B3#$DA#$CC' '#$CD#$A2#$C2
+    + #$E8#$CF#$13'OS2-Zero '#$AC#$B3#$E8#$D7#$C8#$E8#$D1#$E5#$CF#$CF#$05#$B4
+    + #$DB#$BF#$B3#$DC#$09'DOS '#$B4#$DB#$BF#$B3#$DC#$0A'OS',
+    '/2 '#$B4#$DB#$BF#$B3#$DC#$09#$D1#$E7#$B5' '#$B2#$C9'...'#$0A#$A5#$BA#$E8
+    + #$BC#$DA' '#$C9#$DA#$A6#$D1#$09#$BF#$E1#$BD#$DA' '#$C9#$DA#$A6#$D1#$06#$C9
+    + #$DB#$C6#$D1#$A2#$BF#$0E#$D4#$E1#$D2#$E1#$B8#$E1' '#$D7#$E8#$D4#$CF#$DE
+    + #$C8':'#$06#$C9#$E7#$CF#$CC#$E3#$BD#$07#$C9#$E8#$CF#$DA#$C6#$E8#$D7#$0B
+    + #$CF#$DB#$C9#$E8#$CF#$E1#$D5' '#$C4#$CF':'#$07#$D7#$DA#$CC#$DA#$C6#$E8#$CD
+    + #$10#$A8#$C8#$B3#$CF#$C1' '#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$DA#$C8#$B3#$10
+    + #$B3#$DA#$CF#$E8#$CD' '#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$DA#$C8#$B3#$0D#$B0
+    + #$C0#$DA' '#$A5#$C1#$DB' '#$D7#$E5#$BF#$DA':/'#$D4#$D7#$E8#$C2#$DE' '#$D8
+    + #$BD#$D4#$C1#$E8#$CD#$DA#$D7#$DA#$BE#$DC' '#$C2#$DC' '#$D5#$E8#$CF#$E1#$BF
+    + #$CF#$D4#$CF' '#$B0#$C0#$DA' ('#$CC#$DA#$A8#$D7' '#$CA#$BD#$C1' 2).'#$0F
+    + #$C8#$DA#$A2#$C0#$CF#$DC' '#$CF#$B3#$E8#$C2#$C8#$E1#$D5#$DC#$05#$CA#$E1
+    + #$BF#$DE#$B3#$11'OS2Zero '#$D7#$DA#$BE#$DC' Grep'#$0B#$C9#$DB#$B3#$BD' '#$CF
+    + #$DA#$B4#$DA#$BF#$DC#$0A#$B5#$BF#$C4' '#$CF#$DA#$B4#$DA#$BF,
+    #$DC#$11#$C9#$E8#$CF#$E3#$B3#$E8#$BD#$D1' '#$C6#$DB#$CF#$E8#$CC#$DA#$C2
+    + #$DA#$0F#$D7#$DD#$BF#$E5#$B3#$DE' '#$C6#$DB#$CF#$E8#$CC#$DA#$C2#$DA#$12
+    + #$B8#$B3#$E8#$CF#$D4#$E8#$CD#$DE#$D8' '#$C6#$DB#$CF#$E8#$CC#$DA#$C2#$DA
+    + #$11#$D5#$CA#$E8#$C4#$B3#$E5#$BF#$E1' '#$C6#$DB#$CF#$E8#$CC#$DA#$C2#$DA
+    + #$03#$D4#$E1#$D2#$06#$A6#$C2#$DB#$D8#$DA#$D7#$17#$AC#$B3#$DA' '#$B9#$E5
+    + #$BD#$E8#$CD#$DA' '#$D5#$E1#$C2#$DA#$B8#$DC' '#$B5#$E5#$D6#$E8#$BD#$1D#$D8
+    + #$E7#$B3#$DC' - '#$A5#$CF#$E8#$B3#$E8#$BD#$DB#$B3' '#$CF#$DA#$D6#$E8#$BD
+    + #$E8#$CF#$DC#$CD' '#$D1#$DC#$B5#$06#$B6#$BF#$E8#$CD#$DA#$D2#$1A#$D4#$D7
+    + #$E8#$C2#$DE' '#$CD#$E1#$C3#$E1' '#$D7#$E5#$BF#$C2#$DA' '#$CD#$E1#$C2' '#$C6
+    + #$DA#$D8#$DC'.'#$0E#$C8#$E8#$CF#$C1#$DA#$D1#$DC' '#$CC#$DA#$D8#$DB#$C2#$DC
+    + #$10#$A4#$D4#$B3#$DA#$D5#$DA#$C2#$DC#$D1' '#$A5#$B3#$E8#$CF#$CC#$C1#$0D
+    + 'OS/2 '#$A5#$BA#$E8#$BC#$DA' '#$B0#$D2#$04#$A6#$BD#$D1#$DC#$04#$BA#$C8#$DA
+    + #$C6#$05#$C8#$DB#$D4#$D2#$DA#$03#$B4#$E1#$D2#$1E#$C4#$DB#$D4#$D7', '#$CC
+    + #$D8#$DB#$C6#$DA', '#$D4#$CF#$E8,
+    #$D6' (DD/MM/YYYY)'#$11'Smilings '#$B8#$DA' '#$C8#$E8#$CF#$D1#$CD' '#$CB
+    + #$DA#$D6#$DA' CONFIG.SYS '#$CC#$C5#$E8#$CD#$E1' '#$BE#$E1#$D4#$D1#$DC' '#$BA
+    + #$DA#$C2#$E1#$04#$CB#$DA#$D6#$DA'!'#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC
+    + #$B8#$DC' '#$CB#$DA#$D6#$DA' (SET LANGUAGE=):+'#$B3#$DA#$CF#$E8#$CD' '#$D4
+    + #$E8#$CD#$D4#$D7#$E8#$C3#$DA#$C8#$B3' (TASKMGR.EXE) '#$D7#$DA#$C8#$BF#$D1
+    + #$DA' '#$C6#$DA#$D8#$DC'.'#$06#$C8#$E8#$D1#$A2#$CA#$CF#$0A#$BF#$E8#$CF#$DA
+    + #$A6#$D4#$E8#$D8' A'#$0A'MP3 '#$C8#$E8#$D1#$E1#$CD#$CF#$08#$BF#$E8#$CF#$DA
+    + #$A6#$D4#$E8#$D8#$03#$D8#$D2#$DE#$08'Smilings'#$14#$CC#$A2#$B5#$D2#$D4#$DA
+    + #$D7#$DC#$CD#$DA#$B8#$E1' '#$CA#$DD#$BF#$CA#$DD#$BF#$E1#$0A#$D8#$DB#$D4
+    + #$DA#$D2#$DC' '#$B4#$E1#$D2#$0F#$B4#$DB#$BF#$B3#$E8#$CD#$DA#$A2#$B8#$DC
+    + ' '#$CD#$DA#$C4#$DC#$10#$B4#$DB#$BF#$B3#$E8#$CD,
+    #$DA#$A2#$B8#$DC' '#$CD#$DA#$C4#$DC':'#$1A#$BF#$E1#$D7#$E8#$B3#$BD#$E7#$C8
+    + ' '#$D7#$DD#$CF#$DE' '#$D8#$E5#$C2#$DA#$C6#$DA' '#$D1#$E5#$B5#$E5':'#$08
+    + #$D4#$DB#$CF#$A2#$B5#$DD#$D2#$DA#$04#$D1#$DA#$A2#$CA#$0C#$CC#$DA#$B5#$DA
+    + #$B8#$DC' '#$D1#$DA#$A2#$CA#$DC#$0B#$B5#$BF#$C4' '#$B3#$DB#$CF#$CC#$DB#$BA
+    + #$DC#$16'Shift + '#$CA#$BD#$C1' 1 '#$C6#$E1' '#$B3#$E8#$D1#$DB#$B3#$08#$BA
+    + #$E7#$CD#$D7#$E8#$BD#$DB#$B3#$04#$B5#$C1#$DB#$C2#$09#$D5#$CA#$E8#$C4' '#$B5
+    + #$DD#$CF#$DD#$08#$B3#$E5#$BF' '#$B5#$DD#$CF#$DD#$0C#$D7#$A2#$C4#$CF#$E8
+    + #$CB' '#$CC#$E1#$C6#$DE':'#$0E'Telegram '#$D7#$A2#$C4#$E1#$D5#$04#$CC#$DA
+    + #$C8#$E1#$07#$CC#$E1#$BD#$E8#$CF#$DB#$B3#$03#$B5#$E5#$CC#$06#$D8#$D4#$DA
+    + #$CC#$DA#$C6#$04#$D7#$DA#$B8#$E1#$1E#$CC#$D8#$DB#$C6#$DA', '#$C4#$DB#$D4
+    + #$D7', '#$D4#$CF#$E8#$D6' (MM/DD/YYYY)'#$14#$CC#$DA#$BB#$E1' '#$C8#$E8#$CF
+    + #$DA#$C1#$DB#$D7#$A2#$B5#$E8#$CF#$D8#$DA#$D1#$CD#$0B#$CC#$D1#$E8#$BD#$DB
+    + #$CC#$DC#$BF#$DB#$CD#$DA#$0B,
+    #$D4#$E1#$CA' '#$CA#$E8#$CF#$DA#$A8#$BB#$CF#$04#$B3#$DA#$D2#$DA#$06#$D7
+    + #$A2#$B4#$E8#$CD#$DA#$06#$C6#$E7#$CF#$E8#$D4#$E1#$04#$C6#$D4#$DC#$C6#$0E
+    + 'OS2-Zero '#$BF#$DC#$CA#$B5#$CF#$08#$D7#$E8#$D4#$C8#$E8#$C6#$C9#$D1#$04
+    + #$D7#$E5#$C6#$E1#$0E#$D7#$A2#$B5#$C1#$B3' '#$B3#$DD#$D1#$DE#$C8#$CA#$A2
+    + #$C4#$0F#$C4#$DB#$C6#$DA#$A2#$B3#$DA#$B8#$DA' '#$B3#$E8#$CF#$CC':'#$0D#$D7
+    + #$E8#$C3#$D1#$DA#$A2#$C2#$CF' '#$D7#$DA#$C5#$C6#$08'AI '#$D7#$DA#$C5#$C6
+    + #$E1#$0D#$C6#$E1#$BD#$D4#$CF#$E8#$B3' '#$D7#$DA#$C5#$C6#$E1#$11#$D1#$E7
+    + #$B5' '#$A6#$C6': '#$D4#$DA#$C8#$CF#$B3#$CF#$E8#$C2#$DA#$18#$A5#$C5#$DC
+    + #$B8' '#$A8#$B6#$BF#$DC' '#$D4#$D7#$E8#$C2#$DE' '#$A8#$B6#$BF#$C2#$DA#$C6
+    + #$DA':'#$18#$AC#$B3#$E8#$D7#$C8#$E8#$D1#$E5#$CF#$CF#$CC#$C5#$E8#$CD#$E1
+    + ' '#$A8#$B6#$BF#$DA'(~E)'#$06#$CF#$A2#$B5#$B3#$DA#$CC#$03#$CC#$DE#$D2#$0C
+    + #$D4#$CF#$E8#$C1#$B3#$E8#$CF#$CC'(~A)'#$0E#$D4#$CF#$E8#$B5#$DA#$C6#$DD#$D7
+    + #$DA#$CF'(~C)'#$0C#$BF#$DB#$D7#$E8#$B3' '#$D4#$DB#$CB#$DA#$BA#$C6#$0A#$CC,
+    #$DA#$A8#$D7' '#$C6#$DA#$D8#$DC'.'#$08#$D7#$E7#$D1#$DB#$BD#$E1#$A4#$CF#$03
+    + #$C4#$E1#$D5#$BE#$C4#$E1#$D5': '#$C4#$E1#$D5#$DA#$B8#$E1' '#$B3#$E5#$BF
+    + ' '#$D4' '#$D7#$E8#$D4#$CF#$DE#$C8#$E1' (CONFIG.SYS '#$CC#$C5#$DC#$D1' COUNTRY= '#$B0
+    + #$D2'). '#$D4#$E1#$D2', '#$C4#$DB#$C6#$DA#$A2#$B3', '#$D7#$A2#$B4#$E8#$CD
+    + #$DA': Presentation Manager '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$B8#$DC
+    + ' '#$D7#$E8#$D4#$CF#$DE#$C8#$E1' (OS2.INI, PM_National). '#$CF#$C4#$E8#$C4
+    + ' '#$B3#$CF#$DA': '#$A8#$B6#$BF#$C2#$DA#$C6#$DA#$B8#$DC' '#$CC#$DE#$D1#$E8
+    + #$CD#$E1'; '#$CC#$DE#$D2': '#$C4#$E1#$D5#$DA#$B8#$DC' '#$CC#$DE#$D1#$E8
+    + #$CD#$E1'.'#$09#$C6#$E1#$C4#$CF#$D1#$A1#$BF#$E8#$D7#$1D#$C5#$DE#$CC#$B3
+    + #$E1#$C2#$DE' '#$C8#$E7#$A6#$A2#$BD#$CF' ('#$C8#$E7#$A6#$A2#$BD#$CF#$B8
+    + #$DA' '#$CC#$DA#$B5')'#$06,
+    #$C8#$E7#$A6#$A2#$BD#$CF#$09#$C8#$E5#$CF#$E8#$C2#$DD#$B5#$DA#$D1#$0F#$B8
+    + #$DB#$C6#$E8#$D8#$DA#$B8#$E1' '#$D7#$E8#$C3#$DA#$C6':'#$09#$A8#$C2#$E8#$C8
+    + #$DA#$C4#$B3#$C2#$DA#$07#$B5#$DD#$C1#$C5#$CF#$E8#$CC#$0C#$AC#$B3#$DA' '#$B0
+    + #$D2#$DC#$C2' '#$B8#$DA#$CF#$1B#$C2#$E8#$CD#$DA#$B8' '#$C6#$DA#$D4#$DA#$B8
+    + #$DC' '#$D4#$D7#$E8#$C2#$DE' '#$A4#$D7#$D1#$E8#$CD#$DA#$D7':'#$06#$CA#$E7
+    + #$D1#$DB#$A2#$B5#$03#$BA#$D1#$C4#$0E#$A5#$BA#$E8#$BC#$DA' '#$C8#$DD#$D7
+    + #$E8#$C2#$DB#$B3#$DA#$08#$C6#$DA#$D4' '#$CA#$C4#$D1#$DA#$13#$D7#$E8#$B3
+    + #$E8#$CF#$DC#$C6' '#$CF#$DB#$BB#$E5#$D1#$E8#$CD#$DE#$D5#$C6':'#$02#$CD#$D5
+    + #$03#$D1#$DA#$D1#$07#$B5#$BF#$C4' '#$D1#$DA#$D1#$05#$CF#$DE#$D1#$E1#$BD
+    + #$0F#$CD#$DD#$C6#$DA#$CD#$BD#$E1#$BF' '#$B3#$DB#$A2#$B5#$BF#$CC#$17#$D7
+    + #$E8#$D4#$CD#$A2#$B8#$D1#$DB#$C2' '#$D7#$DA#$CF#$DA#$A2#$D5' (Sumy)'#$07
+    + #$D4#$DB#$BA#$E8#$BC#$DA#$C6#$07#$D4#$DB#$CB#$DA#$BA#$B3':'#$0C#$CD#$DA
+    + #$C4#$DC' '#$D4#$DB#$CB#$DA#$BA#$B3':'#$0D#$C4#$D5#$DA#$A2#$D5' '#$D4#$DB
+    + #$CB#$DA#$BA#$B3':'#$0C#$D8#$BA#$DA,
+    #$CF' '#$D4#$DB#$CB#$DA#$BA#$B3':'#$17#$C4#$DE#$CF#$D7#$E8#$C3' '#$BF#$E1
+    + #$D7#$E8#$B3#$BD#$E7#$C8' '#$D7#$CF#$E8#$D4#$E8#$D8#$CF#$0B'SSH '#$D7#$CF
+    + #$E8#$D4#$E8#$D8#$CF#$0B#$D4#$E1#$CA' '#$D7#$CF#$E8#$D4#$E8#$D8#$CF#$0B
+    + #$B4#$E1#$D2' '#$D7#$CF#$E8#$D4#$E8#$D8#$CF#$0F#$B5#$E8#$CF#$D8' '#$D7#$DB
+    + #$CC#$E8#$CD#$DD#$D1#$E1#$BD#$CF#$06#$C9#$DD#$BD#$CA#$E7#$D1#$13#$D7#$E7
+    + #$D1#$DB#$BD#$E1#$A4#$CF' - Klondike'#$0A#$D4#$DA#$CD#$DE' '#$CA#$E5#$B5
+    + #$C4#$DA#$1A#$CC#$DA#$A8#$D7' - '#$C4#$DD#$D8#$E1#$CF#$DC' '#$B3#$E8#$D1
+    + #$DB#$B3' '#$D4#$DB#$D1#$A2#$CA':'#$8F#$CC#$DA#$A8#$D7': '#$B3#$E8#$D1#$DB
+    + #$B3#$C6#$E1' '#$C6#$DB#$D4#$BF', '#$C4#$DD#$D8#$E1#$CF#$DC' '#$B3#$E8#$D1
+    + #$DB#$B3#$C6#$E1' '#$A8#$B6#$BF#$C1#$E1', '#$CA#$BD#$C1' 2 '#$C6#$E1' '#$CC
+    + #$E1#$C6#$DE'. '#$B3#$DC#$CA#$E5#$CF#$E8#$BF': '#$CA#$DA#$C1', Enter, Shift+F10 ('#$CC
+    + #$E1#$C6#$DE'), Ctrl+Es',
+    'c ('#$B4#$DB#$BF#$B3#$E8#$CD#$DA'), F5, Del, Backspace, Alt+F4.'#$08#$A5
+    + #$B3#$BF#$E1#$D4#$DA#$CF#$DC#$10#$B4#$E1#$D2#$DA#$A2#$B8#$DC' '#$A5#$B3
+    + #$BF#$E1#$D4#$DA#$CF#$DC'.'#$B4#$E1#$D2#$DA#$A2#$B8#$DC' '#$A5#$B3#$BF#$E1
+    + #$D4#$DA#$CF#$DC' '#$A8#$C8#$D1#$CA#$E8#$C5' '#$C6#$DA#$D8#$DC' (GAMERS.DLL '#$C6
+    + #$DA#$D8#$DC')'#$12#$C2#$DA#$C8#$CC#$DA#$C6#$DA#$B8#$DC' '#$A5#$B3#$BF#$E1
+    + #$D4#$DA#$CF#$DC#$06#$D7#$E8#$D4#$DC#$BF#$C6#$0C#$D7#$E8#$D4#$DB#$C2#$E8
+    + #$BB#$CF#$E8#$D1#$A2#$BF#$04#$D8#$BD#$D4#$DA#$0A#$B8#$D1#$C6' '#$B8#$DB
+    + #$C6#$E8#$D8':'#$07#$C8#$E8#$CF#$C1#$DA#$D1#$DC#$10'OS2-Zero '#$C8#$E8#$CF
+    + #$C1#$DA#$D1#$DC#$0C'OS/2 '#$D7#$DD#$CF#$B3#$E8#$D6#$DA#$0B#$A5#$D4#$CF
+    + #$E8#$C2' '#$D7#$DA#$CF#$C1#$DC#$0E#$C8#$E7#$A6#$A2#$BD#$CF#$B8#$DA' '#$A5
+    + #$B3#$DA#$CF':'#$0A#$CC#$DA#$B5#$E5#$D4#$DA' '#$CA#$C9#$CF#$0A#$C2#$A2#$C2
+    + #$E8#$CF#$BA#$E8#$BC#$DA,
+    #$C6#$09#$CB#$DA#$CF' '#$B8#$DA#$B8#$C1#$DC#$13#$D4#$DA#$D8#$C6' '#$C8#$CF
+    + #$D4#$DA#$C6#$DA' '#$C8#$CF#$DC#$B3#$E8#$D6#$DA#$09#$C9#$DD#$D1#$DC'-'#$B5
+    + #$E5#$D2#$DA#$0C#$C9#$DD#$D1#$DC'-'#$B5#$E5#$D2#$DA' 3D'#$06#$D5#$DC#$CF
+    + #$E8#$D6#$B3#$07#$D5#$DC#$CF#$E8#$D6#$B3':'#$0F#$D4#$D7#$E8#$C2#$DE#$B8
+    + #$E1' '#$D5#$DC#$CF#$E8#$D6#$B3':'#$0C#$D8#$C6#$E5#$A7#$B8#$E1' '#$CC#$C6
+    + #$E5#$CF#$E1#$07#$A4#$C6#$DD#$D4#$DA#$C4#$B3#$0D#$A8#$A2#$C4#$CF#$DA#$B8
+    + #$DA' '#$D7#$DA#$C8#$D2#$DA'$'#$B4#$DE#$C8' '#$B4#$DB#$BF#$B3#$E8#$CD#$DA
+    + ' '#$A8#$B6#$BF#$E8#$CD#$DA' '#$A5#$D8#$E1#$C2'. '#$AC#$B3' '#$CA#$A2#$C4
+    + ' '#$B3#$CF#$DA'.#'#$B4#$DE#$C8' '#$D7#$C2#$E8#$CF#$E1': '#$AC#$B4#$DA#$C4
+    + #$DA' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC' '#$CA#$A2#$C4' '#$B3#$CF#$DA
+    + '.'#$04#$B8#$D6#$B3':!'#$C9#$E5#$D1#$E8#$BF#$CF' '#$D7#$E8#$D4#$C2#$A3#$CC
+    + #$C5#$E8#$CD#$E1' '#$D7#$E5#$BF#$C2#$DA' '#$CD#$E1#$C2' '#$C6#$DA#$D8#$DC
+    + '.F'#$BF#$E8#$CF#$DA#$A6#$D4#$E8#$D8' '#$D8#$D1#$D4#$C2#$DA' '#$B3#$DB#$A2
+    + #$D4#$DA' ',
+    #$B3#$E7#$C8#$DC' '#$B3#$CF#$C2#$DA' '#$CD#$E1#$C2' '#$C6#$DA#$D8#$DC'; Ctrl+Shift '#$D5
+    + #$E7#$CF#$E8#$BD#$B3#$BD' '#$C2#$CD#$DA#$CF' '#$B3#$CF#$C2#$E1'.'#$11'UniPascal '#$C8
+    + #$E8#$CF#$D5#$DA#$D7#$C6#$1C#$B3#$DA#$CF#$E8#$CD' '#$D4#$E8#$CD#$D4#$D7
+    + #$E8#$C3#$DA#$C8#$B3#$DA#$C6#$E1' '#$CA#$A2#$C4' '#$B3#$CF#$DA':'#$1B'VCCTL - '#$D7
+    + #$DB#$CC#$E1#$A2#$BD' '#$A5#$C1#$DB' '#$B3#$DA#$A1#$B3#$E8#$CF#$DC#$BD#$12
+    + #$D7#$A2#$B5#$C1#$B3' '#$B3#$DD#$D1#$DE#$C8#$CA#$A2#$C4' '#$B3#$CF#$DA#$05
+    + #$D8#$DB#$CF#$D4#$DA#$09#$B5#$BF#$C4' '#$D8#$DB#$CF#$D4#$DA#$08#$A5#$CB
+    + #$DA#$D7#$DC#$B3#$CF#$C1#$0B#$B8#$DB#$C2#$E8#$CF' '#$C4#$CF#$E8#$D5#$B3
+    + #$0D#$D4#$E8#$D8#$DB#$BF#$DB#$B0' '#$C4#$CF#$E8#$D5#$B3#$0C#$C8#$E7#$A6
+    + #$A2#$BD#$CF#$B8#$DA' '#$D4#$E1#$B5#$16#$D7#$DD#$CF#$DD#$D4#$DA#$C2#$DC
+    + #$B8#$E1' '#$D5#$DE#$C6#$E8#$CD' (0,5)'#$13#$D7#$C5#$E8#$CD#$DA#$B8#$DC
+    + ' '#$B4#$DB#$BF#$B3#$DC' '#$C4#$DA#$B4#$D4#$DA#$12#$C6#$DA#$D4,
+    #$DA#$C2' '#$B3#$E8#$CF#$CC#$DA#$A2#$B3' '#$BA#$E5#$BF#$DA#$1C#$C8#$E8#$CF
+    + #$C2#$DB#$D7#$DA#$C4' '#$C6' '#$C4#$E1#$C1#$DA#$CF#$DA' '#$C8#$E8#$CF#$E5
+    + #$B5#$E8#$CF#$DA#$CC'.'#$0B#$B3#$DA#$D8#$DC#$D8#$DC' '#$C6#$DA#$D8#$DC#$1E
+    + #$D7#$DE#$B8#$C6#$DA' '#$C4#$E8#$CD#$DA', '#$D4#$D7#$E8#$C2#$DE' '#$C2#$CD
+    + #$DA#$CF' '#$B3#$CF#$DE' '#$C6#$B3#$DA#$10#$C8#$DA#$A2#$C0#$CF#$DA', '#$B3
+    + #$DA#$D2#$DC' '#$B3#$BF#$DA#$0A#$C9#$B3#$E8#$C2' '#$CA#$BD#$C1' 1'#$11#$CA
+    + #$BD#$C1' 2 ('#$A5#$C1#$DB' '#$CA#$BD#$C1' 1)'#$1D#$A4#$C4#$D1#$DA#$CA#$C4
+    + #$D1' '#$B3#$E1#$D1#$E1#$D1#$DC' '#$CA#$BD#$C1#$E1' ('#$BF#$DA#$D4#$B4#$DD
+    + #$CF#$DA')'#$0E#$CA#$BD#$C1' 2 '#$C6#$E1' '#$B3#$E8#$D1#$DB#$B3#$15#$CA
+    + #$BD#$C1' 3 ('#$CC#$C5#$D1#$E1') '#$C6#$E1' '#$B3#$E8#$D1#$DB#$B3' '#$BF
+    + #$E1#$D7#$E8#$B3#$BD#$E7#$C8#$D4#$CF' '#$CA#$BD#$C1' 1 '#$C6#$E1' '#$C4
+    + #$DD#$D8#$E1#$CF#$DC' '#$B3#$E8#$D1#$DB#$B3#$07#$A8#$BA#$D4#$B4#$DD#$CF
+    + #$DA#$08#$C2#$C8#$D5#$DC#$D1'...'#$05#$C4#$DA#$CA,
+    #$DA'.'#$11#$A5#$C1#$DB' '#$B3#$DD#$D1#$DE#$C8#$CA#$A2#$C4' '#$A5#$D8#$E1
+    + '.)'#$A5#$C1#$DB' '#$C6#$A2#$C2#$CF' '#$D7#$DD#$CF#$DE' '#$D8#$E5#$C1#$DA
+    + #$CF#$E1' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC' '#$C2#$DC' '#$D4#$DA#$C8
+    + #$CF#$C2#$DA#$C2#$16#$A8#$CB#$DC' '#$D4#$DA#$CF#$A2#$D4#$DA#$CF#$C2#$DA
+    + ' Hz '#$CC#$C5#$E8#$CD#$E1#$07#$BF#$DA#$D4#$B4#$DD#$CF#$DA#$0E#$CC#$E5#$BE
+    + #$DA' (32 x 32)'#$0F#$B3#$E8#$D1#$DB#$B3' '#$D8#$E5#$A7#$C8#$CF#$E8#$CD
+    + #$A2#$C2#$12#$C8#$E8#$CF#$C1#$DA#$D1#$DC' '#$CA#$A2#$C4' '#$B3#$CF#$C1#$E8
+    + #$CD#$DA#$0E#$C9#$E5#$D1#$E8#$BF#$CF' '#$D8#$BD#$D4#$C1#$E8#$CD#$DA#$1A
+    + #$C9#$DA#$A6#$D1' '#$B3#$DB#$A2#$D4#$DA' '#$D5#$E7#$CF#$E8#$BD#$B3#$BD' '#$D8
+    + #$BD#$D4#$C1#$E8#$CD#$DA#$1D#$CF#$DD#$A2#$C4#$DC' x '#$A8#$A2#$B8#$DC' x '#$CF
+    + #$A2#$B5#$DA#$A2#$B8#$DC' '#$D7#$A2#$B4#$E8#$CD#$DA#$10#$B3#$DA#$D2#$DA
+    + ', '#$C8#$DA#$A2#$C0#$CF#$DC' '#$B3#$BF#$DA#$11#$D7#$DA#$CC#$DA#$C6#$E8
+    + #$CD' (16 x 16)'#$0F#$C6#$D4#$DC,
+    #$C6' '#$B4#$DB#$BF#$B3#$DC' '#$A8#$B6#$BF#$DA#$0B#$A5#$D4#$DF#$C2#$E8#$C2
+    + #$DC' 0.1'#$1E#$BF#$DB#$D7#$E8#$B3' '#$C2#$C8#$DA#$D7#$DA'/'#$C4#$DD#$CF
+    + #$DD#$D7#$E8#$C2' '#$B3#$CF#$DA'(~A)...'#$0A#$C9#$E5#$D1#$E8#$BF#$CF'(~F)'#$0E
+    + #$CC#$DE#$D2' '#$C9#$E5#$D1#$E8#$BF#$CF'(~P)'#$17'OS2-Zero '#$AC#$B3#$E8
+    + #$D7#$C8#$E8#$D1#$E5#$CF#$CF'(~E)'#$18#$A5#$B3#$BF#$E1#$D4#$DA#$CF#$DC' '#$C6
+    + #$DB#$CF#$E8#$CD#$DA#$C2' '#$B3#$CF#$DA'(~E)'#$0B#$CA#$A2#$C4' '#$B3#$CF
+    + #$DA'(~C)'#$0E#$A5#$BA#$E8#$BC#$DA' '#$C9#$DA#$A6#$D1'(~C)'#$17#$BF#$DB
+    + #$D7#$E8#$B3' '#$C9#$E7#$CF#$CC#$E3#$BD' '#$B3#$CF#$DA'(~F)...'#$14#$B3
+    + #$DA#$CF#$E8#$CD' '#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$DA#$C8#$B3'(~T)'#$10#$CA
+    + #$DB#$BD#$CC#$E3#$C8' '#$B8#$DB#$C2#$E8#$CF'(~B)'#$18#$A5#$B3#$BF#$E1#$D4
+    + #$DA#$CF#$DC' '#$A5#$CD#$DA#$C2' '#$B3#$CF#$DA'(~I)...'#$12#$C8#$E8#$CF
+    + #$C1#$DA#$D1#$DC' '#$CC,
+    #$DA#$D8#$DB#$C2#$DC'(~I)'#$0D#$C6#$DB#$D4#$BF' '#$A8#$D1#$BD#$DA'(~I)'#$11
+    + #$CD#$E1#$C3#$E1' '#$A5#$BA#$E8#$BC#$DA' '#$B0#$D2'(~H)'#$13#$B4#$DB#$BF
+    + #$B3#$E8#$CD#$DA#$A2#$B8#$DC' '#$CD#$DA#$C4#$DC'(~L)'#$18#$D7#$A2#$C8#$DA
+    + #$C4#$DB#$C2' '#$B3#$CF#$DA' ('#$C6#$E5#$BD#$C8#$E3#$BF')(~E)'#$0F#$D4#$E1
+    + #$CA' '#$CA#$E8#$CF#$DA#$A8#$BB#$CF'(~W)'#$0C#$B3#$E8#$CF#$CC#$CF#$D8#$DB
+    + #$C2'(~U)'#$08#$C6#$D4#$DC#$C6'(~N)'#$08#$A8#$B6#$BF#$DA'(~O)'#$17#$C8#$E8
+    + #$CF#$C1#$DA#$D1#$DC' '#$D7#$E1#$BD#$DB#$A2#$B5#$E8#$BA'(~S)...'#$0B#$B5
+    + #$DD#$C1#$C5#$CF#$E8#$CC'(~P)'#$0E#$CC#$DA#$A2#$BF#$C1#$DC' '#$B3#$CF#$DA
+    + '(~A)'#$18#$C2#$C8#$D5#$DC#$D1#$D4#$DA#$CF' '#$A5#$B3#$BF#$E1#$D4#$DA#$CF
+    + #$DC'(~D)...'#$10#$B3#$E8#$CF#$CC#$D4#$DA#$CF' '#$D1#$DA#$D4#$DA'(~O)'#$08
+    + #$D7#$E1#$BD#$DB#$A2#$B5#$E8#$BA#$09#$C8#$DA#$C6' 1 / 1'#$19#$BF#$E1#$D7
+    + #$E8#$B3#$BD#$E7#$C8,
+    ' '#$D1#$B5#$E1#$B8' '#$CB#$DA#$D6#$DA' '#$CA#$C4#$D1#$C2#$E5'.'#$08#$B3
+    + #$DA#$C8#$DA'(~T)'#$0C#$B3#$E7#$C8#$DC' '#$B3#$CF#$DA'(~C)'#$0A#$B8#$DB
+    + #$B3#$BD#$D4#$DA'(~P)'#$0E#$D7#$CF#$E8#$D4' '#$C6#$DB#$D4#$BF#$DA'(~A)'#$0F
+    + #$CF#$DB#$C9#$E8#$CF#$E1#$D5' '#$B3#$CF#$DA'(~R)'#$0B#$D8#$BD#$D4#$DA'(~D)...'#$0F
+    + #$C6#$DA#$D4' '#$CA#$C4#$D1#$DA'(~N)...'#$1B'(CMD.EXE en de opdrachten).'#$1E
+    + '(VirtualBox: rechter Ctrl+Del)'#$06'12 uur'#$06'24 uur'#$0A'3 seconden'#$0A
+    + '5 seconden'#$0C'Toewijzingen'#$09'Chatagent'#$04'Help'#$0B'Help - Land'#$0B
+    + 'Help - Mu',
+    'is'#$17'Help bij het bureaublad'#$05'~Help'#$07'Albani'#$89#$09'Duitsland'#$0B
+    + 'Maanlanding'#$0F'Latijns-Amerika'#$07'Anagram'#$1F'3D-anatomie van de bloedsomloop'#$0D
+    + 'Engelse maten'#$1D'Jaar, maand, dag (JJJJ/MM/DD)'#$09'Annuleren'#$0A'Voorbeeld:'#$09
+    + 'Toepassen'#$17'Druk op Ctrl+Alt+Del om'#$0C'Middag (PM):'#$0C'Architectuur'#$15
+    + 'Gecomprime',
+    'erd archief'#$06'Zilver'#$09'Afsluiten'#$0C'Afsluiten...'#$0B'Astromantie'#$0C
+    + 'Sterrenkunde'#$0E'Digitale audio'#$09'Australi'#$89#$0D'Ochtend (AM):'#$0F
+    + 'Luchtvaart 1942'#$0D'~Afsluiten...'#$0C'DOS vanaf A:'#$18'Atari ST volledig scherm'#$10
+    + 'Atari ST-venster'#$0C'Bash-venster'#$14'Bash volledig scherm'#$10'WIN-OS/2-venster'#$18
+    + 'WIN-OS/2 vol',
+    'ledig scherm'#$19'Zero PowerSheller-venster!Zero PowerSheller volledig scherm'#$08
+    + 'Oorlogje'#$0B'Tankgevecht'#$07'Zeeslag'#$06'Belgi'#$89#$07'Biljart'#$03
+    + 'Wit'#$05'Blauw'#$0B'Donkerblauw'#$08'Kladblok'#$06'Galgje'#$1A'Knop 1: selecteren, openen'#$16
+    + 'Knop 2: menu'#39's, slepen'#$08'Brazili'#$89#$05'Brons'#$13'Papierversnipperaar'#$05
+    + 'Bruin'#$0A'Bureaubl',
+    'ad'#$0C'Rekenmachine'#$08'Kalender'#$06'Camera'#$0D'Mogelijkheden'#$1C
+    + 'Mogelijkheden van het scherm'#$0B'Steenbreker'#$0C'Pijlenpuzzel'#$1B'Deze computer is in gebruik'#$08
+    + 'Wijzigen'#$07'Plakken'#$16'~Snelkoppeling plakken'#$06'Komeet'#$10'Raketverdediging'#$0C
+    + 'Decibelmeter'#$0C'Instellingen'#$11'Knopinstellingen:'#$13'Systeeminstellinge',
+    'n'#$0D'Bevestigingen Verbinding met extern bureaublad'#$15'Videoformaatconverter'#$0F
+    + 'Schijf kopi'#$89'ren$Achtergrondkleur van het bureaublad:'#$08'Kleuren:'#$1A
+    + 'Kleuren van het bureaublad'#$09'Aderjager'#$04'Kort'#$13'Schijf ~kopi'#$89
+    + 'ren...'#$0E'Nog een ~maken'#$14'~Snelkoppeling maken'#$0B'Snoepvreter'#$0B
+    + 'Donkercyaan',
+    #$13'DOS volledig scherm'#$06'Dammen'#$0A'Denemarken'#$05'Datum'#$0A'Decimalen:'#$18
+    + 'Bevestiging vragen voor:'#$15'Scheikundige tekening'#$0E'~HTML-document'#$0E
+    + '~Tekstdocument'#$06'Domino'#$03'Map'#$0D'Dubbelklikken'#$C6'Dubbelklikken: sleep de schuifregelaar en dubbelklik in het testgebied (het verandert van kleur ',
+    'als de dubbelklik wordt herkend). Snelheid: afstand die de aanwijzer aflegt bij dezelfde muisbeweging.'#$07
+    + 'Schaken'#$0B'Beeldscherm'#$0A'Hex-editor'#$06'Invoer'#$06'Spanje'#$0B'OpenGL-test'#$0B
+    + 'Hier testen'#$10'Verenigde Staten'#$0C'Graafmachine'#$12'OS2-Zero Verkenner'#$07
+    + 'Venster'#$0B'DOS-venster'#$0C'OS/2-venster'#$0B,
+    'Afmelden...'#$0F'Opdrachtbestand'#$0F'Gegevensbestand'#$07'Finland'#$0C
+    + 'Tijdnotatie:'#$0B'Formatteren'#$09'Frankrijk'#$17'Vernieuwingsfrequentie:'#$08
+    + 'Algemeen'#$0E'Apparaatbeheer'#$0A'Taakbeheer'#$15'Slepen en neerzetten:JSleep een object naar de versnipperaar (muisknop 2) om het te verwijderen.'#$0E
+    + 'Witte bloed',
+    'cel'#$06'Kikker'#$11'Grep voor OS2Zero'#$0A'Lichtgrijs'#$0B'Donkergrijs'#$10
+    + 'Fractalgenerator'#$0F'Sudokugenerator'#$10'Doolhofgenerator'#$13'Kruiswoordgenerator'#$04
+    + 'Tijd'#$0C'Geschiedenis Verhaal van een kleine boerderij*Hockey - De Arctische nationale competitie'#$04
+    + 'Klok&Hier kan geen object worden neerg',
+    'ezet.'#$11'Systeeminformatie'#$0E'Ruimte-invasie'#$13'OS/2-opdrachtprompt'#$06
+    + 'Itali'#$89#$05'Japan'#$04'Geel'#$07'Spellen'#$1D'Dag, maand, jaar (DD/MM/JJJJ)'#$1C
+    + 'De Apocalyps van de Smilings#De taal wordt bewaard in CONFIG.SYS'#$04'Taal%Taal van programma'#39
+    + 's (SET LANGUAGE=):*Taakbeheer (TASKMGR.EXE) is nie',
+    't gevonden.'#$0D'De loodgieter'#$09'Station A'#$0A'MP3-speler'#$08'Stations'#$08
+    + 'Langzaam'#$0B'De Smilings'#$1D'De bellen van de marsmannetje'#$0C'Winterspelen'#$0C
+    + 'Vensterlijst'#$0D'Vensterlijst:(Logo bij het starten van het bureaublad:'#$0A
+    + 'Vrije tijd'#$04'Lang'#$14'Lengte van het spoor'#$0D'Donkermagenta'#$17
+    + 'Shift + klik me',
+    't knop 1'#$08'Joystick'#$08'Wiskunde'#$0C'Woordmeester'#$0B'Codemeester'#$0E
+    + 'Contextmenu'#39's:'#$12'Telegram Messenger'#$0C'Maateenheden'#$08'Metrisch'#$0B
+    + 'Duizendpoot'#$0F'Tijdsinstelling'#$09'Sjablonen'#$1D'Maand, dag, jaar (MM/DD/JJJJ)'#$0F
+    + 'Mijn dierentuin'#$0A'Multimedia'#$0A'Webbrowser'#$05'Zwart'#$08'Getallen'#$09
+    + 'Noorwegen'#$05'Nieuw'#$11'OS2-Zero ',
+    'Debugger'#$0C'Droomduiding'#$04'Goud'#$14'Computer vergrendeld'#$0E'Datumvolgorde:'#$12
+    + 'Migratiehulpmiddel'#$0F'AI-hulpmiddelen'#$13'Netwerkhulpmiddelen'#$18'Aangemeld als: Gebruiker)Bij het openen van een al geopend object:'#$14
+    + 'Openen in ~Verkenner'#$07'Tekenen'#$09'Standaard'#$16'~Alfabetische volgorde'#$0E
+    + 'Per ~ca',
+    'tegorie'#$14'Schijf partitioneren'#$0A'Geen muis.'#$08'Patience'#$04'Land'#$DC
+    + 'Land: landcodes en notaties (regel COUNTRY= in CONFIG.SYS). Tijd, Datum, Getallen: notaties van Presentation Manager-programma'#39
+    + 's (OS2.INI, PM_National). Annuleren: waarden bij het openen; Standaard: w',
+    'aarden van het land.'#$09'Nederland(Komeetaanwijzer (spoor van de aanwijzer)'#$0A
+    + 'Aanwijzers'#$08'Portugal'#$18'Positie van het symbool:'#$0E'Productiviteit'#$0D
+    + 'Eigenschappen'#$0F'Vier op een rij,Als er een object met dezelfde naam bestaat:'#$06
+    + 'Bowlen'#$04'Snel'#$13'Opdrachtenoverzicht'#$0D'Naam wijzigen'#$10'S',
+    'chermresolutie:'#$06'Gelukt'#$04'Rood'#$0A'Donkerrood'#$13'Verenigd Koninkrijk Automatische samenvatting (Sumy)'#$0A
+    + 'Wetenschap'#$10'Scheidingsteken:'#$15'Lijstscheidingsteken:'#$0E'Decimaalteken:'#$14
+    + 'Duizendtalscheiding:'#$1D'Server voor extern bureaublad'#$0A'SSH-server'#$09
+    + 'Webserver'#$0A'Spelserver'#$10'Planeetsimulat',
+    'or'#$07'Voetbal'#$13'Patience - Klondike'#$0A'Windtunnel'#$1D'Muis - vertraging dubbelklik:'#$AA
+    + 'Muis: klik om te selecteren, dubbelklik om te openen, knop 2 voor het menu. Toetsenbord: pijlen, Enter, Shift+F10 (menu), Ctrl+Esc (vensters), F5, Del, Backspace, Alt+F4.'#$0C
+    + 'Statistieke',
+    'n'#$10'Spelstatistieken8Spelstatistieken niet beschikbaar (GAMERS.DLL ontbreekt)'#$17
+    + 'Temperatuurstatistieken'#$06'Zweden'#$0B'Zwitserland'#$0B'Verwijderen'#$0E
+    + 'Valutasymbool:'#$07'Systeem'#$10'OS2-Zero-systeem'#$10'OS/2-beveiliging'#$11
+    + 'Periodiek systeem'#$19'Grootte van de aanwijzer:'#$0D'Traceerbuffer'#$0B
+    + 'Technolo',
+    'gie'#$0E'Belastingstest'#$07'Rijtest'#$15'Boter, kaas en eieren'#$18'Boter, kaas en eieren 3D'#$05
+    + 'Titel'#$06'Titel:'#$15'Titel van het object:'#$10'Torens van Hanoi'#$08
+    + 'Vertaler'#$09'Muizenval'#39'Te veel vensters geopend. Sluit er een.%Te veel sessies: sluit een programma.'#$0C
+    + 'Trofee'#$89'n van.Een map kan niet i',
+    'n zichzelf worden neergezet.YEen station kan niet worden verplaatst of gekopieerd; Ctrl+Shift maakt een snelkoppeling.'#$10
+    + 'UniPascal-beheer'#$19'Gebruik Taakbeheer om een'#$17'VCCTL - Cement en beton'#$15
+    + 'Computer vergrendelen'#$05'Groen'#$0B'Donkergroen'#$0D'Virtualisatie'#$11
+    + 'Afbeeldingsvie',
+    'wer'#$0B'Videoviewer'#$19'Snelheid van de aanwijzer'#$11'Voorloopnul (0,5)'#$1B
+    + 'het bestaande venster tonen een nummer aan de naam toevoegen(toepassing die niet reageert te sluiten.'#$04
+    + 'geen$waarschuwen en het object niet maken'#$10'wit, zwarte rand'#$0D'alleen knop 1'#$12
+    + 'knop 2 (en knop 1)!',
+    'verwisselde knoppen (linkshandig)'#$0F'klik met knop 2'#$18'klik met knop 3 (midden)'#39
+    + 'dubbelklik met knop 1 op het bureaublad'#$0C'rechtshandig'#$0C'in detail...'#$10
+    + 'te ontgrendelen.'#$12'en is vergrendeld.1en wordt gebruikt door later gestarte programma'#39
+    + 's'#$1A'verticale frequentie in Hz'#$0B,
+    'linkshandig'#$0F'groot (32 x 32)'#$0C'tot een klik'#$15'het systeem afsluiten'#$13
+    + 'een map verwijderen(een bestand of snelkoppeling verwijderen!breedte x hoogte x aantal kleuren'#$11
+    + 'zwart, witte rand'#$11'normaal (16 x 16)'#$18'een nieuw venster openen'#$0A
+    + 'versie 0.1 Schijf ~analyseren/herst',
+    'ellen...'#$04'~Map'#$12'~Bovenliggende map'#$13'OS2-Zero ~Verkenner'#$18
+    + 'Statistieken ~exporteren'#$08'~Sluiten'#$10'~Opdrachtbestand'#$16'Schijf ~formatteren...'#$0B
+    + '~Taakbeheer'#$11'~Bitmapafbeelding'#$1B'Statistieken ~importeren...'#$12
+    + 'Systeem~informatie'#$11'Selectie ~omkeren'#$14'Opdracht~prompt hier'#$0D
+    + '~Vensterlij',
+    'st'#$14'~Bewerken (Kladblok)'#$0B'~Webbrowser'#$10'~Niet gesorteerd'#$06
+    + '~Nieuw'#$07'~Openen'#$17'Systeem~instellingen...'#$0E'~Eigenschappen'#$0D
+    + '~Rangschikken'#$1F'~Gedetailleerde statistieken...'#$09'~Sorteren'#$0C
+    + 'Instellingen'#$0E'Pagina 1 van 1'#39'Het bureaublad wisselt meteen van taal.'#$08
+    + 'K~nippen'#$09'~Kopi'#$89'ren'#$08'~Pla',
+    'kken'#$11'~Alles selecteren'#$0B'~Vernieuwen'#$0F'~Verwijderen...'#$11
+    + '~Naam wijzigen...'#$19'(CMD.EXE og kommandoene).'#$1C'(VirtualBox: h'#$9B
+    + 'yre Ctrl+Del)'#$08'12 timer'#$08'24 timer'#$0A'3 sekunder'#$0A'5 sekunder'#$0C
+    + 'Tilordninger'#$0C'Samtaleagent'#$05'Hjelp'#$0C'Hjelp - Land'#$0B'Hjelp - Mus'#$16
+    + 'Hjelp for skrivebordet'#$06'~Hjelp'#$07'Alb',
+    'ania'#$08'Tyskland'#$0B'M'#$86'nelanding'#$0D'Latin-Amerika'#$07'Anagram'#$19
+    + '3D-anatomi av blodoml'#$9B'pet'#$0C'Britiske m'#$86'l'#$1B#$8F'r, m'#$86
+    + 'ned, dag ('#$8F#$8F#$8F#$8F'/MM/DD)'#$06'Avbryt'#$10'Forh'#$86'ndsvisning:'#$04
+    + 'Bruk'#$18'Trykk Ctrl+Alt+Del for '#$86#$11'Ettermiddag (PM):'#$0A'Arkitektur'#$10
+    + 'Komprimert arkiv'#$04'S'#$9B'lv'#$06'Sl'#$86' av'#$09'Sl'#$86' av...'#$0A
+    + 'Astromanti'#$09'Astron',
+    'omi'#$0B'Digital lyd'#$09'Australia'#$0F'Formiddag (AM):'#$0D'Luftfart 1942'#$0A
+    + '~Sl'#$86' av...'#$0A'DOS fra A:'#$13'Atari ST fullskjerm'#$0E'Atari ST-vindu'#$0A
+    + 'Bash-vindu'#$0F'Bash fullskjerm'#$0E'WIN-OS/2-vindu'#$13'WIN-OS/2 fullskjerm'#$17
+    + 'Zero PowerSheller-vindu'#$1C'Zero PowerSheller fullskjerm'#$04'Krig'#$0E
+    + 'Stridsvognslag'#$08'Slagsk',
+    'ip'#$06'Belgia'#$07'Biljard'#$04'Hvit'#$03'Bl'#$86#$08'M'#$9B'rkebl'#$86
+    + #$0A'Notisblokk'#$0A'Hengt mann'#$13'Knapp 1: velg, '#$86'pne'#$14'Knapp 2: menyer, dra'#$06
+    + 'Brasil'#$09'Makulator'#$04'Brun'#$0A'Skrivebord'#$0A'Kalkulator'#$08'Kalender'#$06
+    + 'Kamera'#$0A'Egenskaper'#$10'Skjermegenskaper'#$09'Murknuser'#$0D'Pilpuslespill'#$1C
+    + 'Denne datamaskinen er i bruk'#$05'Endre'#$0A'FTP-klie',
+    'nt'#$0D'GitHub-klient'#$0D'Gopher-klient'#$0A'IRC-klient'#$0A'SSH-klient'#$0A
+    + 'SVN-klient'#$0E'Torrent-klient'#$0D'Usenet-klient'#$07'Lim inn'#$10'Lim inn ~snarvei'#$05
+    + 'Komet'#$0D'Missilforsvar'#$0C'Desibelm'#$86'ler'#$07'Oppsett'#$0E'Knappeoppsett:'#$0D
+    + 'Systemoppsett'#$0C'Bekreftelser"Tilkobling til eksternt skrivebord'#$16
+    + 'Videoformatkonvert',
+    'erer'#$0D'Diskkopiering'#$1F'Bakgrunnsfarge p'#$86' skrivebordet:'#$07
+    + 'Farger:'#$11'Skrivebordsfarger'#$09'Malmjeger'#$04'Kort'#$0F'~Kopier disk...'#$0F
+    + 'Opprett en ~til'#$10'Opprett ~snarvei'#$0D'Godterispiser'#$09'M'#$9B'rk cyan'#$0E
+    + 'DOS fullskjerm'#$03'Dam'#$07'Danmark'#$04'Dato'#$0A'Desimaler:'#$16'Be om bekreftelse f'#$9B
+    + 'r:'#$0C'Kjemitegning'#$0E'~HTML-doku',
+    'ment'#$0E'~Tekstdokument'#$06'Domino'#$05'Mappe'#$0C'Dobbeltklikk'#$B4
+    + 'Dobbeltklikk: dra glidebryteren, og dobbeltklikk i testomr'#$86'det (det skifter farge n'#$86
+    + 'r dobbeltklikket gjenkjennes). Hastighet: avstanden pekeren flytter seg for samme musebevegelse.'#$05
+    + 'Sjakk'#$06'Skjerm'#$0D'Heksredigerer'#$07,
+    'Inndata'#$06'Spania'#$0B'OpenGL-test'#$08'Test her'#$03'USA'#$0B'Gravemaskin'#$12
+    + 'OS2-Zero Utforsker'#$05'Vindu'#$09'DOS-vindu'#$0A'OS/2-vindu'#$0A'Logg av...'#$0B
+    + 'Kommandofil'#$07'Datafil'#$07'Finland'#$0B'Tidsformat:'#$0B'Formatering'#$09
+    + 'Frankrike'#$15'Oppdateringsfrekvens:'#$08'Generelt'#$10'Enhetsbehandling'#$11
+    + 'Oppgavebehandling'#$0D'Dra og slipp:=Dra',
+    ' et objekt til makulatoren (museknapp 2) for '#$86' slette det.'#$10'Hvitt blodlegeme'#$05
+    + 'Frosk'#$10'Grep for OS2Zero'#$07'Lysegr'#$86#$08'M'#$9B'rkegr'#$86#$10
+    + 'Fraktalgenerator'#$0F'Sudokugenerator'#$11'Labyrintgenerator'#$11'Kryssordgenerator'#$0B
+    + 'Klokkeslett'#$08'Historie'#$1A'Historien om en liten g'#$86'rd&Hockey - Den arktiske',
+    ' nasjonale ligaen'#$06'Klokke'#$1F'Et objekt kan ikke slippes her.'#$11
+    + 'Systeminformasjon'#$09'Romangrep'#$0E'OS/2-ledetekst'#$06'Italia'#$05'Japan'#$03
+    + 'Gul'#$05'Spill'#$1B'Dag, m'#$86'ned, '#$86'r (DD/MM/'#$8F#$8F#$8F#$8F')'#$14
+    + 'Smilings-apokalypsen'#$1B'Spr'#$86'ket lagres i CONFIG.SYS'#$05'Spr'#$86
+    + 'k'#$1D'Programspr'#$86'k (SET LANGUAGE=):,Finner ikke Oppgav',
+    'ebehandling (TASKMGR.EXE).'#$0B'R'#$9B'rleggeren'#$09'Stasjon A'#$0B'MP3-spiller'#$09
+    + 'Stasjoner'#$07'Langsom'#$0A'Smilingene'#$12'Marsboerens bobler'#$0B'Vinterleker'#$0B
+    + 'Vindusliste'#$0C'Vindusliste:"Logo ved oppstart av skrivebordet:'#$06'Fritid'#$04
+    + 'Lang'#$0A'Sporlengde'#$0C'M'#$9B'rk magenta'#$19'Skift + klikk med knapp 1'#$09
+    + 'Styrespak'#$0A'M',
+    'atematikk'#$09'Ordmester'#$0A'Kodemester'#$0D'Hurtigmenyer:'#$12'Telegram Messenger'#$0A
+    + 'M'#$86'lesystem'#$07'Metrisk'#$09'Tusenbein'#$0F'Tidsinnstilling'#$05'Maler'#$1B
+    + 'M'#$86'ned, dag, '#$86'r (MM/DD/'#$8F#$8F#$8F#$8F')'#$0C'Min dyrehage'#$0A
+    + 'Multimedia'#$09'Nettleser'#$05'Svart'#$04'Tall'#$05'Norge'#$02'Ny'#$12
+    + 'OS2-Zero feils'#$9B'ker'#$0D'Dr'#$9B'mmetydning'#$04'Gull'#$14'Datamaskinen er l'#$86
+    + 's',
+    't'#$0F'Datorekkef'#$9B'lge:'#$11'Migreringsverkt'#$9B'y'#$0A'KI-verkt'#$9B
+    + 'y'#$10'Nettverksverkt'#$9B'y'#$15'Logget p'#$86' som: Bruker+N'#$86'r et objekt som allerede er '#$86
+    + 'pent, '#$86'pnes:'#$11#$8F'pne i ~Utforsker'#$07'Tegning'#$08'Standard'#$16
+    + '~Alfabetisk rekkef'#$9B'lge'#$0F'Etter ~kategori'#$12'Diskpartisjonering'#$0A
+    + 'Ingen mus.'#$05'Kabal'#$04'Land'#$D0'Land: lan',
+    'dkoder og formater (linjen COUNTRY= i CONFIG.SYS). Klokkeslett, Dato, Tall: formater for Presentation Manager-programmer (OS2.INI, PM_National). Avbryt: verdier ved '#$86
+    + 'pning; Standard: landets verdier.'#$09'Nederland'#$16'Kometpeker (pekerspor)'#$06
+    + 'Pekere'#$08'Portugal'#$15'Symbo',
+    'lets plassering:'#$0D'Produktivitet'#$0A'Egenskaper'#$0B'Fire p'#$86' rad$N'#$86
+    + 'r et objekt med samme navn finnes:'#$07'Bowling'#$04'Rask'#$10'Kommandooversikt'#$0C
+    + 'Gi nytt navn'#$11'Skjermoppl'#$9B'sning:'#$09'Vellykket'#$03'R'#$9B'd'#$08
+    + 'M'#$9B'rker'#$9B'd'#$06'Rulett'#$0D'Storbritannia'#$1C'Automatisk sammendrag (Sumy)'#$09
+    + 'Vitenskap'#$0B'Skilletegn:'#$10'Listesk',
+    'illetegn:'#$0C'Desimaltegn:'#$10'Tusenskilletegn:'#$1E'Server for eksternt skrivebord'#$0A
+    + 'SSH-server'#$09'Webserver'#$0B'Spillserver'#$0F'Planetsimulator'#$07'Fotball'#$10
+    + 'Kabal - Klondike'#$0A'Vindtunnel#Mus - forsinkelse for dobbeltklikk:'#$9C
+    + 'Mus: klikk for '#$86' velge, dobbeltklikk for '#$86' '#$86'pne, knapp 2 for m',
+    'enyen. Tastatur: piler, Enter, Skift+F10 (meny), Ctrl+Esc (vinduer), F5, Del, Tilbake, Alt+F4.'#$0A
+    + 'Statistikk'#$0F'Spillstatistikk9Spillstatistikk er ikke tilgjengelig (GAMERS.DLL mangler)'#$14
+    + 'Temperaturstatistikk'#$07'Sverige'#$06'Sveits'#$05'Slett'#$0D'Valutasymbol:'#$06
+    + 'System'#$0F'OS2-Zero-sy',
+    'stem'#$0E'OS/2-sikkerhet'#$0F'Periodesystemet'#$0F'Pekerst'#$9B'rrelse:'#$0E
+    + 'Sporingsbuffer'#$09'Teknologi'#$0F'Belastningstest'#$09'Kj'#$9B'retest'#$0A
+    + 'Bondesjakk'#$0D'Bondesjakk 3D'#$06'Tittel'#$07'Tittel:'#$0D'Objekttittel:'#$0B
+    + 'Hanois t'#$86'rn'#$0F'Spr'#$86'koversetter'#$09'Musefelle!For mange '#$86
+    + 'pne vinduer. Lukk ett.!For mange '#$9B'kter: lukk et ',
+    'program.'#$0B'Trofeer for%En mappe kan ikke slippes i seg selv.NEn stasjon kan verken flyttes eller kopieres; Ctrl+Skift oppretter en snarvei.'#$18
+    + 'UniPascal-administrasjon%Bruk Oppgavebehandling for '#$86' lukke en'#$18
+    + 'VCCTL - Sement og betong'#$10'L'#$86's datamaskinen'#$05'Gr'#$9B'nn'#$0A
+    + 'M'#$9B'rke',
+    'gr'#$9B'nn'#$0E'Virtualisering'#$0A'Bildeviser'#$0A'Videoviser'#$0E'Pekerhastighet'#$15
+    + 'Innledende null (0,5)'#$1C'vis det eksisterende vinduet'#$19'legg til et tall i navnet'#$1C
+    + 'applikasjon som ikke svarer.'#$05'ingen'#$1E'advar og ikke opprett objektet'#$10
+    + 'hvit, svart kant'#$0C'bare knapp 1'#$14'knapp 2 (og knapp 1)'#$1E'by',
+    'ttede knapper (venstrehendt)'#$11'klikk med knapp 2'#$1A'klikk med knapp 3 (midten)(dobbeltklikk med knapp 1 p'#$86
+    + ' skrivebordet'#$0A'h'#$9B'yrehendt'#$0B'i detalj...'#$0D'l'#$86'se den opp.'#$0B
+    + 'og er l'#$86'st.*og brukes av programmer som startes senere'#$16'vertikal frekvens i Hz'#$0C
+    + 'venstrehendt'#$0E'stor (32 x ',
+    '32)'#$0C'til et klikk'#$16'avslutning av systemet'#$14'sletting av en mappe sletting av en fil eller snarvei'#$1E
+    + 'bredde x h'#$9B'yde x antall farger'#$10'svart, hvit kant'#$10'normal (16 x 16)'#$12
+    + #$86'pne et nytt vindu'#$0B'versjon 0.1'#$19'~Analyser/reparer disk...'#$06
+    + '~Mappe'#$11'~Overordnet mappe'#$13'OS2-Zero ~Utf',
+    'orsker'#$15'~Eksporter statistikk'#$05'~Lukk'#$0C'~Kommandofil'#$11'~Formater disk...'#$12
+    + '~Oppgavebehandling'#$12'~Punktgrafikkbilde'#$17'~Importer statistikk...'#$12
+    + 'System~informasjon'#$11'~Inverter merking'#$0E'~Ledetekst her'#$0C'~Vindusliste'#$15
+    + '~Rediger (Notisblokk)'#$0A'~Nettleser'#$09'~Usortert'#$03'~Ny'#$05#$8F
+    + '~pne'#$17'System~i',
+    'nnstillinger...'#$0B'~Egenskaper'#$06'~Ordne'#$18'~Detaljert statistikk...'#$07
+    + '~Sorter'#$0D'Innstillinger'#$0B'Side 1 av 1&Skrivebordet bytter spr'#$86
+    + 'k med en gang.'#$09'K~lipp ut'#$07'~Kopier'#$08'~Lim inn'#$09'Merk ~alt'#$09
+    + 'O~ppdater'#$09'~Slett...'#$10'Gi ~nytt navn...'#$15'(CMD.EXE, '#$C6#$DB
+    + #$CF#$E8#$C4#$E8#$C4#$E1#$D5')'#$EA#$1C'(VirtualBox: '#$BF#$DA#$D8#$DA#$C1
+    + ' Ctrl+D',
+    'el)'#$08'12 '#$B6#$C1#$E8#$BD#$DA#$08'24 '#$B6#$C1#$E8#$BD#$DA#$09'3 '#$D7
+    + #$E1#$B3#$E1#$C1#$E8#$BF#$09'5 '#$D7#$E1#$B3#$E1#$C1#$E8#$BF#$07#$A4#$A2
+    + #$D5#$DC#$C4#$DA#$CF#$0E#$B3#$C3#$E5#$C8#$B3#$C3#$C6' '#$AC#$BA#$E1#$C1
+    + #$E8#$BD#$07#$D7#$DA#$D8#$DA#$CD#$E8#$CE#$0D#$D7#$DA#$D8#$DA#$CD#$E8#$CE
+    + ' - '#$C4#$E1#$D5#$0E#$D7#$DA#$D8#$DA#$CD#$E8#$CE' - '#$CC#$DA#$A8#$D7#$0F
+    + #$BF#$E1#$D7#$E8#$B3#$BD#$C8' '#$D7#$DA#$D8#$DA#$CD#$E8#$CE#$0B#$D7#$DA
+    + #$D8#$DA#$CD#$E8#$CE'(~H)'#$07#$A5#$D1#$CA#$DA#$C6#$DB#$A5#$07#$BA#$CF#$E8
+    + #$CC#$DA#$C6#$DC#$0E#$B8#$C6#$E8#$C4#$E8#$CF#$CF#$E1' '#$A4#$CA#$C2#$CF
+    + #$C1#$0D#$D1#$DA#$BD#$DB#$C6' '#$A5#$CC#$E1#$CF#$DB#$B3#$DA#$0D#$A4#$B3
+    + #$E8#$D6#$CF' '#$B0#$D1#$BD#$C8#$DA#$D1#$BD#$1F#$CF#$B3#$E8#$C2#$D7#$BC
+    + #$E8#$B8#$DA#$D2#$C6' '#$C2#$C6#$E8#$C2#$E8#$CF#$CF' 3D '#$D5#$CF#$DC#$CF
+    + #$CF#$B8#$C6#$DA#$0E#$A5#$B7#$E8#$B5#$E8#$D1#$E5'-'#$D7#$DA#$B3#$E8#$D7
+    + #$C6#$1B#$CA#$CF#$E8#$D6', '#$CC#$DA#$D7', '#$C4#$DB#$C6' (YY',
+    'YY/MM/DD)'#$05#$CA#$DA#$C2#$DB#$D1#$0C#$C8#$DE#$CF#$E8#$CA#$DA#$CA#$D1
+    + #$E5#$B3#$C6':'#$06#$C8#$E8#$CF#$CE#$E5#$B5#$15#$B4#$E5#$D1#$DB#$CA#$DA
+    + #$B3#$DD' Ctrl+Alt+Del'#$0D#$A4#$C8#$CF#$DA#$D8#$E8#$C6' (PM):'#$08#$D7
+    + #$E8#$C3#$DA#$C8#$C2#$E8#$CE#$0F#$D7#$B7#$E8#$B3#$DD#$B8#$DB#$C2' '#$D7
+    + #$A2#$B5#$E8#$CF#$D8#$04#$CF#$DE#$C8#$DA#$04#$CA#$C6#$E8#$C4#$0E#$CA#$C6
+    + #$E8#$C4' '#$B3#$CF#$C6#$E8#$C2#$DD'...'#$07#$BA#$E8#$CE#$E5#$C2#$DB#$D6
+    + #$0F#$BA#$E8#$CE#$E5#$C2#$DB#$CF#$E8#$CA#$DB#$BA#$E8#$BC#$DA#$C6#$0D#$BF
+    + #$DB#$BA#$DB#$BD#$DA#$D1' '#$C5#$E8#$80#$C6#$DB#$0A#$A4#$D6#$E8#$BD#$E8
+    + #$CF#$E1#$D1#$DB#$A5#$0F#$C8#$DE#$CF#$E8#$CA#$DA#$D8#$E8#$C6' (AM):'#$0F
+    + #$CA#$DB#$CC#$DA#$C6#$B8#$DA#$D2#$C6#$DA' 1942'#$12#$CA#$C6#$E8#$C4' '#$B3
+    + #$CF#$C6#$E8#$C2#$DD'(~D)...'#$09'A: '#$CF#$DD' DOS'#$15#$C8#$DE#$CF#$E8
+    + #$C1#$E8#$C1' '#$C8#$CF#$C4#$DA' Atari ST'#$0F,
+    'Atari ST '#$80#$DB#$C1#$E8#$BF#$E5#$0B'Bash '#$80#$DB#$C1#$E8#$BF#$E5#$11
+    + #$C8#$DE#$CF#$E8#$C1#$E8#$C1' '#$C8#$CF#$C4#$DA' Bash'#$0F'WIN-OS/2 '#$80
+    + #$DB#$C1#$E8#$BF#$E5#$15#$C8#$DE#$CF#$E8#$C1#$E8#$C1' '#$C8#$CF#$C4#$DA
+    + ' WIN-OS/2'#$18'Zero PowerSheller '#$80#$DB#$C1#$E8#$BF#$E5#$1E#$C8#$DE
+    + #$CF#$E8#$C1#$E8#$C1' '#$C8#$CF#$C4#$DA' Zero PowerSheller'#$05#$CD#$DD
+    + #$C4#$E8#$C5#$0D#$BD#$E8#$CE#$DA#$B7#$E8#$B3' '#$CD#$DD#$C4#$E8#$C5#$08
+    + #$C6#$E6' '#$CD#$DD#$C4#$E8#$C5#$07#$CA#$E1#$D1#$BA#$DB#$CE#$CC#$08#$CA
+    + #$DB#$D1#$DB#$CE#$CF#$E8#$BF#$03#$C5#$D2#$DA#$03#$C6#$DC#$D2#$08#$B5#$DA
+    + #$C0#$E9' '#$C6#$DC#$D2#$07#$C6#$E5#$BD' '#$CA#$D8#$DB#$04#$C9#$DA#$D5#$DC
+    + #$12#$CA#$BD#$C6' 1: '#$B8#$CE#$C6', '#$B4#$E5#$D1#$DB#$CA#$DA#$13#$CA#$BD
+    + #$C6' 2: '#$CC#$E1#$C6#$DD', '#$BD#$DA#$C1#$DB#$CA#$DA,
+    #$07#$CA#$E8#$CF#$DA#$BA#$DB#$D1#$06#$C8#$DB#$C2#$E8#$C2#$D2#$0E#$B8#$DE
+    + #$CF#$E8#$C1#$E8#$C1' '#$CD#$C6#$E8#$C2#$E8#$CF#$06#$CA#$DA#$C4#$DA#$CC
+    + #$DC#$07#$BF#$E1#$D7#$E8#$B3#$BD#$C8#$03#$B5#$C1#$B3#$07#$C8#$BC#$E8#$BA
+    + #$DB#$B3#$DA#$08#$B3#$E8#$CE#$DA#$CC#$E1#$CF#$DA#$06#$B3#$DA#$C6#$DA#$BF
+    + #$DA#$06#$B3#$E8#$D6#$CC#$C2#$DA#$0C#$C8#$CF#$C4#$DA#$CF' '#$B3#$E8#$D6
+    + #$CC#$C2#$DA#$09#$A6#$BD#$DA' '#$CB#$B7#$E8#$B5#$DA#$09#$C2#$DC#$CF' '#$C8
+    + #$D8#$E1#$D1#$DB#$1B#$AC#$D8#$DB' '#$B3#$CC#$E8#$C8#$E8#$CE#$DD#$BD#$CF
+    + ' '#$CA#$E8#$CE#$CA#$D8#$DA#$CF#$CF#$E1' '#$A4#$B9#$DB#$08#$CA#$C4#$D2#$DA
+    + #$C6#$E8#$C2#$DD#$0C'FTP '#$B3#$E8#$D1#$DA#$AC#$C1#$E8#$BD#$0F'GitHub '#$B3
+    + #$E8#$D1#$DA#$AC#$C1#$E8#$BD#$0F'Gopher '#$B3#$E8#$D1#$DA#$AC#$C1#$E8#$BD
+    + #$0C'IRC '#$B3#$E8#$D1#$DA#$AC#$C1#$E8#$BD#$0C'SSH '#$B3#$E8#$D1#$DA#$AC
+    + #$C1#$E8#$BD#$0C'SVN '#$B3#$E8#$D1#$DA#$AC#$C1#$E8#$BD#$10'Torrent '#$B3
+    + #$E8#$D1#$DA#$AC#$C1#$E8#$BD#$0F'Us',
+    'enet '#$B3#$E8#$D1#$DA#$AC#$C1#$E8#$BD#$07#$D1#$B5#$DA#$C6#$E8#$C2#$DD
+    + #$12#$D7#$CF#$E8#$BD#$B3#$BD' '#$D1#$B5#$DA#$C6#$E8#$C2#$DD'(~H)'#$07#$C5
+    + #$DE#$CC#$B3#$E1#$C2#$DD#$17#$B3#$E8#$D6#$E1#$C8#$C1#$DA#$D7#$E8#$C2#$E8
+    + #$CF' '#$C8#$E8#$CF#$C2#$DB#$CF#$B3#$E8#$D6#$DA#$0C#$BF#$E1#$D7#$DB#$CA
+    + #$E1#$D1' '#$CC#$DA#$C8#$B3#$07#$CA#$DB#$C6#$E8#$CE#$DA#$D7#$0C#$CA#$BD
+    + #$C6' '#$CA#$DB#$C6#$E8#$CE#$DA#$D7':'#$0E#$D7#$DB#$D6#$E8#$BD#$CC' '#$CA
+    + #$DB#$C6#$E8#$CE#$DA#$D7#$0A#$C6#$DB#$D5#$E8#$B8#$DB#$C2#$B3#$CF#$C1#$11
+    + #$C4#$DE#$CF' '#$BF#$E1#$D7#$E8#$B3#$BD#$C8' '#$D7#$A2#$CD#$E5#$B5#$0F#$CB
+    + #$DB#$BF#$DB#$B0' '#$CF#$DE#$C8#$DA#$C6#$E8#$C2#$CF#$B3#$09#$C9#$E8#$D1
+    + #$C8#$DB' '#$C6#$B3#$D1#$17#$BF#$E1#$D7#$E8#$B3#$BD#$C8' '#$C8#$DF#$D6#$E8
+    + #$BE#$CB#$DE#$CC#$DB' '#$CF#$B7#$E8#$B5':'#$05#$CF#$B7#$E8#$B5':'#$0C#$BF
+    + #$E1#$D7#$E8#$B3#$BD#$C8' '#$CF#$B7#$E8#$B5#$0D#$D7#$E8#$C6#$DA#$CE#$DD
+    + ' '#$D5#$DB#$B3#$DA#$CF#$DC#$03#$B9#$E5#$BD#$17#$C9#$E8#$D1#$C8#$DB' '#$C6
+    + #$B3#$D1' '#$B3#$CF#$C6#$E8#$C2#$DD,
+    '(~Y)...'#$10#$A5#$A8' '#$AC#$B3' '#$D7#$DF#$D6#$E8#$BD#$DB'(~A)'#$11#$D7
+    + #$CF#$E8#$BD#$B3#$BD' '#$D7#$DF#$D6#$E8#$BD#$DB'(~S)'#$08#$CC#$DB#$BE#$DA
+    + ' '#$B4#$DB#$A5#$05#$D7#$DA#$CE#$DA#$C6#$0A#$B5#$DA#$C0#$E9' '#$D7#$DA#$CE
+    + #$DA#$C6#$10#$C8#$DE#$CF#$E8#$C1#$E8#$C1' '#$C8#$CF#$C4#$DA' DOS'#$06#$B8
+    + #$E1#$B3#$CF#$E8#$D7#$08#$BF#$E1#$C6#$CC#$DA#$CF#$E8#$B3#$05#$C2#$DA#$CF
+    + #$DB#$B4#$0B#$C4#$D5#$CC#$DB#$B3' '#$A4#$B7#$E8#$B3':'#$1F#$AC#$D8#$DA' '#$C8
+    + #$DE#$CF#$E8#$CA#$CF#$DD' '#$C6#$DB#$D5#$E8#$B8#$DB#$C2#$B3#$CF#$C1' '#$CC
+    + #$DA#$B5#$C6#$E8#$C2#$DD':'#$0E#$CF#$DA#$D7#$DA#$CE#$C6#$DB#$B3' '#$B8#$DB
+    + #$C2#$E8#$CF#$0D'HTML '#$C4#$D1#$DB#$D1'(~H)'#$0E#$C8#$DA#$BE#$E8#$CE' '#$C4
+    + #$D1#$DB#$D1'(~T)'#$06#$BF#$E5#$CC#$DB#$C6#$E5#$06#$C9#$E5#$D1#$E8#$BF#$CF
+    + #$09#$BF#$CA#$D1' '#$B3#$E8#$D1#$DB#$B3'y'#$BF#$CA#$D1' '#$B3#$E8#$D1#$DB
+    + #$B3': '#$D7#$E8#$D1#$DA#$A6#$BF#$CF' '#$B6#$DD#$BC#$E8#$B8#$DA#$A6' '#$C8
+    + #$CF#$DC#$B3#$E8#$D6#$DA,
+    ' '#$D7#$E8#$C3#$DA#$C6#$CF#$E1' '#$BF#$CA#$D1' '#$B3#$E8#$D1#$DB#$B3' '#$B3
+    + #$CF#$C6#$E8#$C2#$DD' ('#$B8#$DB#$D8#$E8#$C6#$BD' '#$D8#$E1#$D1#$E1' '#$CF
+    + #$B7#$E8#$B5' '#$CA#$C4#$D2#$E1')'#$EA' '#$B5#$C2#$DB': '#$D7#$CC#$DA#$C6
+    + ' '#$CC#$DA#$A8#$D7' '#$B5#$C2#$DB' '#$C8#$DA#$A6#$A1' '#$D7#$DE#$B8#$B3
+    + #$CF' '#$C4#$DE#$CF#$C2#$DA#$EA#$03#$B8#$E1#$D7#$04#$C8#$CF#$C4#$DA#$15
+    + #$D8#$E1#$B3#$E8#$D7#$DA#$BF#$E1#$D7#$DB#$CC#$DA#$D1' '#$D7#$CC#$E8#$C8
+    + #$DA#$C4#$B3#$05#$A6#$C6#$C8#$DD#$BD#$05#$D7#$E8#$C8#$E1#$C6#$0E'OpenGL '#$C8
+    + #$CF#$DC#$B3#$E8#$D6#$DA#$14#$AC#$BE#$DA#$CF#$E1' '#$C8#$CF#$DC#$B3#$E8
+    + #$D6#$DA' '#$B3#$CF#$C6#$E8#$C2#$DD#$14#$CD#$DD#$B3#$E8#$C2#$CF#$DA#$D6
+    + #$E8#$BD#$E8#$CF' '#$A5#$CC#$E1#$CF#$DB#$B3#$DA#$07#$B4#$C6#$C6#$B3#$DA
+    + #$CF#$DC#$13'OS2-Zero '#$AC#$B3#$E8#$D7#$C8#$E8#$D1#$E5#$CF#$CF#$06#$80
+    + #$DB#$C1#$E8#$BF#$E5#$0A'DOS '#$80#$DB#$C1#$E8#$BF#$E5#$0B'OS/2 '#$80#$DB
+    + #$C1#$E8#$BF#$E5#$0B#$C8#$E8#$CF#$D7#$E8#$C3#$DA#$C6,
+    '...'#$0E#$C6#$DB#$CF#$E8#$C4#$E8#$C4#$E1#$D5' '#$C9#$DA#$A6#$D1#$09#$C2
+    + #$C3#$E8#$CE' '#$C9#$DA#$A6#$D1#$0A#$C9#$DB#$C6#$D1#$E8#$CE#$DA#$C1#$E8
+    + #$BF#$08#$D7#$CC#$CE' '#$CF#$DE#$C8':'#$06#$C9#$CF#$E8#$CC#$DA#$BD#$07#$C9
+    + #$E8#$CF#$DA#$C6#$E8#$D7#$09#$D7#$C2#$E1#$BA' '#$D8#$DA#$CF':'#$06#$D7#$DA
+    + #$C5#$DA#$CF#$C1#$0D#$A8#$C8#$B3#$CF#$C1' '#$C8#$CF#$DB#$B8#$DA#$D2#$B3
+    + #$0F#$B3#$DA#$CF#$E8#$CD#$E8#$CE' '#$C8#$CF#$DB#$B8#$DA#$D2#$B3#$0D#$BD
+    + #$DA#$C1#$DB' '#$B9#$DA#$BF#$E9#$DB#$CA#$DA':9'#$CA#$D7#$E8#$C2#$DD' '#$C6
+    + #$D6#$E8#$BD' '#$B3#$CF#$DB#$CA#$DA#$B3#$DD' '#$B8#$DE#$CF#$E8#$C1#$E8#$C1
+    + ' '#$CD#$C6#$E8#$C2#$E8#$CF#$B3#$DD' '#$BD#$DA#$C1#$C6#$E8#$C2#$DD' ('#$CC
+    + #$DA#$A8#$D7' '#$CA#$BD#$C6' 2)'#$EA#$0F#$D5#$E8#$80#$E1#$C2' '#$CF#$B3
+    + #$E8#$C2#$B3#$C1#$DB#$B3#$DA#$05#$CA#$E1#$B7#$E8#$B5#$11'OS2Zero '#$C8#$DA
+    + #$A6#$A1' Grep'#$0B#$D8#$DA#$D1#$DD#$B3#$DA' '#$C5#$DE#$D7#$CF#$09#$B5#$DA
+    + #$C0#$E9' '#$C5#$DE#$D7#$CF#$12#$C9#$E8#$CF#$DA#$B3#$E8#$BD#$DA#$D1,
+    ' '#$BA#$E1#$C6#$E1#$CF#$E1#$BD#$CF#$0F#$D7#$DD#$BF#$E5#$B3#$DD' '#$BA#$E1
+    + #$C6#$E1#$CF#$E1#$BD#$CF#$12#$CB#$DD#$D1#$CB#$DD#$D1#$E1#$CE#$DA' '#$BA
+    + #$E1#$C6#$E1#$CF#$E1#$BD#$CF#$10#$D5#$CA#$E8#$C4#$BA#$DA#$D1' '#$BA#$E1
+    + #$C6#$E1#$CF#$E1#$BD#$CF#$03#$D7#$CC#$CE#$06#$A6#$C2#$DB#$D8#$DA#$D7#$14
+    + #$AC#$B3' '#$B9#$E5#$BD' '#$CA#$B5#$DB#$B8#$DA#$CF' '#$B3#$DA#$D8#$DA#$C1
+    + #$DC#$17#$D8#$B3#$DB' - '#$A5#$CF#$E8#$B3#$BD#$DB#$B3' '#$BA#$DA#$C2#$DC
+    + #$CE' '#$D1#$DB#$B5#$05#$B6#$C1#$E8#$BD#$DA#$1C#$CA#$D7#$E8#$C2#$DD' '#$AC
+    + #$BE#$DA#$CF#$E1' '#$B9#$DA#$BF#$E9#$DB' '#$D8#$E1#$CA' '#$C6#$DA#$D8#$DB
+    + #$A1#$EA#$0C#$D7#$DB#$D6#$E8#$BD#$CC' '#$D7#$DE#$B8#$C6#$DA#$0D#$CC#$D8
+    + #$DA#$B3#$DA#$D5' '#$A5#$B3#$E8#$CF#$CC#$C1#$14'OS/2 '#$C6#$DB#$CF#$E8#$C4
+    + #$E8#$C4#$E1#$D5' '#$C5#$DA#$BF#$E9#$DB#$05#$A6#$BD#$DA#$D1#$DC#$05#$BA
+    + #$DA#$C8#$DA#$C6#$05#$D8#$D2#$C4#$DB#$A5#$03#$B4#$E1#$D2#$1B#$C4#$DB#$C6
+    + ', '#$CC#$DA#$D7', '#$CA#$CF#$E8#$D6' (DD/MM/YYYY)'#$0E'Smi',
+    'lings '#$CA#$C6#$E8#$CE#$DA#$1B#$CB#$DA#$D6#$DA' CONFIG.SYS '#$CF#$E1' '#$D7
+    + #$A2#$CF#$B3#$E8#$D6#$DB#$C2#$04#$CB#$DA#$D6#$DA' '#$C8#$E8#$CF#$E5#$B5
+    + #$E8#$CF#$DA#$CC#$CF' '#$CB#$DA#$D6#$DA' (SET LANGUAGE=):+'#$B3#$DA#$CF
+    + #$E8#$CD#$E8#$CE' '#$C8#$CF#$DB#$B8#$DA#$D2#$B3' (TASKMGR.EXE) '#$CC#$DB
+    + #$D2#$DB#$D1#$DA' '#$C6#$DA#$D8#$DB#$A1#$EA#$07#$C8#$E8#$D1#$CC#$E8#$CA
+    + #$CF#$08#$BF#$E8#$CF#$DA#$A6#$CB' A'#$0A'MP3 '#$C8#$E8#$D1#$E1#$CE#$CF#$06
+    + #$BF#$E8#$CF#$DA#$A6#$CB#$03#$C5#$DC#$CF#$08'Smilings'#$10#$CC#$B7#$E8#$B5
+    + #$D2#$CA#$DA#$D7#$DC#$CF' '#$C9#$DD#$BD#$B3#$DA#$0C#$D5#$DC#$C2#$B3#$DA
+    + #$D2#$DC#$C6' '#$B4#$E1#$D2#$0D#$80#$DB#$C1#$E8#$BF#$E5' '#$C2#$DA#$D1#$DB
+    + #$B3#$DA#$0E#$80#$DB#$C1#$E8#$BF#$E5' '#$C2#$DA#$D1#$DB#$B3#$DA':'#$15#$BF
+    + #$E1#$D7#$E8#$B3#$BD#$C8' '#$A5#$CF#$CC#$E8#$CB#$CF#$E1' '#$D1#$E5#$B5#$E5
+    + ':'#$05#$A4#$CA#$B3,
+    #$DA#$D5#$04#$D1#$CC#$E8#$CA#$08#$C8#$C3#$CF' '#$D1#$CC#$E8#$CA#$0D#$B5
+    + #$DA#$C0#$E9' '#$CC#$DA#$BA#$E1#$C1#$E8#$BD#$DA#$13'Shift + '#$CA#$BD#$C6
+    + ' 1 '#$B3#$E8#$D1#$DB#$B3#$07#$BA#$CE#$D6#$E8#$BD#$DB#$B3#$04#$B5#$C1#$DB
+    + #$C2#$0B#$D5#$CA#$E8#$C4' '#$CA#$DB#$D5#$DA#$CF#$C4#$0D#$D7#$B7#$E8#$B3
+    + #$E1#$C2' '#$CA#$DB#$D5#$DA#$CF#$C4#$0D#$C8#$E8#$CF#$D7#$B7#$E8#$B5' '#$CC
+    + #$E1#$C6#$DD':'#$11'Telegram '#$CA#$DA#$CF#$E8#$C2#$E8#$C2#$DA#$03#$CC#$DA
+    + #$C8#$07#$CC#$E1#$BD#$E8#$CF#$DB#$B3#$05#$D5#$C2#$C8#$C4#$DC#$07#$C8#$DA
+    + #$C1#$DB#$C8#$DA#$B5#$05#$C6#$CC#$DD#$C6#$DA#$1B#$CC#$DA#$D7', '#$C4#$DB
+    + #$C6', '#$CA#$CF#$E8#$D6' (MM/DD/YYYY)'#$0D#$CC#$E5' '#$B8#$DB#$BF#$E9#$DB
+    + #$A5#$B4#$DA#$C6#$DA#$0A#$CC#$D1#$E8#$BD#$DB#$CC#$DB#$BF#$DB#$A5#$0B#$80
+    + #$E1#$CA' '#$CA#$E8#$CF#$DA#$A8#$BA#$CF#$03#$B3#$D2#$DA#$06#$D7#$A2#$B4
+    + #$E8#$CE#$DA#$04#$C6#$CF#$80#$E1#$03#$C6#$DE#$A5#$0E'OS2-Zero '#$BF#$DB
+    + #$CA#$B5#$CF#$09,
+    #$D7#$E8#$80#$C8#$E8#$C6' '#$C9#$D2#$04#$D7#$DD#$C6#$DA#$0E#$B3#$CC#$E8
+    + #$C8#$E8#$CE#$DD#$BD#$CF' '#$C2#$DA#$D1#$DA#$0B#$C2#$DA#$CF#$DB#$B4' '#$B3
+    + #$E8#$CF#$CC':'#$10#$D7#$E8#$C3#$DA#$C6#$DA#$C6#$E8#$C2#$CF' '#$A8#$C8#$B3
+    + #$CF#$C1#$08'AI '#$A8#$C8#$B3#$CF#$C1#$0D#$C6#$E1#$BD#$80#$CF#$E8#$B3' '#$A8
+    + #$C8#$B3#$CF#$C1#$14#$C8#$E8#$CF#$CA#$E1#$D5': '#$A8#$C8#$CD#$E5#$B5#$B3
+    + #$CF#$E8#$C2#$E8#$C2#$DA#$1C#$B4#$E5#$D1#$DA' '#$CA#$D7#$E8#$C2#$DD' '#$C8
+    + #$DD#$C1#$DB' '#$B4#$E5#$D1#$DB#$CA#$DA' '#$CA#$E1#$D2#$E1':'#$18#$AC#$B3
+    + #$E8#$D7#$C8#$E8#$D1#$E5#$CF#$CF#$CF#$E1' '#$B4#$E5#$D1#$C6#$E8#$C2#$DD
+    + '(~E)'#$0A#$B8#$DB#$C2#$E8#$CF#$DA#$B7#$E8#$B3#$C6#$06#$BF#$DB#$C9#$D1#$E8
+    + #$BD#$11#$CA#$CF#$E8#$C1#$E8#$C1#$DA#$C6#$DD#$B3#$E8#$CF#$CC'(~A)'#$10#$CA
+    + #$CF#$E8#$B5' '#$A4#$C6#$DD#$D7#$DA#$CF#$E1'(~C)'#$0C#$BF#$DB#$D7#$E8#$B3
+    + ' '#$CA#$DB#$CB#$DA#$BA#$C6#$0B#$CC#$DA#$A8#$D7' '#$C6#$DA#$D8#$DB#$A1#$EA
+    + #$08#$D7#$D1#$DB#$BD#$E1#$CE#$DA#$CF#$03#$C4#$E1#$D5#$9A#$C4#$E1#$D5': '#$C4,
+    #$E1#$D5' '#$D7#$A2#$B3#$E1#$C2' '#$B0' '#$CF#$DE#$C8' (CONFIG.SYS '#$CF
+    + ' COUNTRY=)'#$EA' '#$D7#$CC#$CE', '#$C2#$DA#$CF#$DB#$B4', '#$D7#$A2#$B4
+    + #$E8#$CE#$DA': Presentation Manager '#$CF#$DE#$C8' (OS2.INI, PM_National)'#$EA
+    + ' '#$CA#$DA#$C2#$DB#$D1': '#$C8#$DE#$CF#$E8#$CA' '#$CC#$DE#$D1#$E8#$CE'; '#$BF
+    + #$DB#$C9#$D1#$E8#$BD': '#$C4#$E1#$D5#$CF' '#$CC#$DE#$D1#$E8#$CE#$EA#$0B
+    + #$C6#$E1#$C4#$CF#$D1#$E8#$CE#$DA#$C1#$E8#$BF#$17#$C5#$DE#$CC#$B3#$E1#$C2
+    + #$DD' '#$D7#$DE#$B8#$B3' ('#$D7#$DE#$B8#$B3#$CF' '#$C8#$C3')'#$04#$D7#$DE
+    + #$B8#$B3#$0A#$C8#$CF#$E8#$C2#$E8#$C2#$DD#$B5#$DA#$D1#$0D#$B8#$DB#$D8#$E8
+    + #$C6#$CF' '#$D7#$E8#$C3#$DA#$C6':'#$09#$A8#$C2#$E8#$C8#$DA#$C4#$B3#$C2#$DA
+    + #$07#$B5#$DD#$C1#$C5#$CF#$E8#$CC#$0C#$C5#$DA#$BF#$E9#$DB#$CF#$E1' '#$B8
+    + #$DA#$CF#$DB#$15#$D7#$E1#$D8#$DB' '#$C6#$DA#$CC,
+    #$CF' '#$CA#$D7#$E8#$C2#$DD' '#$C3#$DB#$D1#$E1':'#$05#$CA#$E5#$D1#$DB#$A2
+    + #$03#$B5#$C2#$DB#$11#$C6#$DB#$CF#$E8#$C4#$E8#$C4#$E1#$D5' '#$D7#$C6#$E8
+    + #$C4#$CF#$E8#$CB#$0C#$C6#$DA#$CC' '#$CA#$C4#$D2#$DA#$C6#$E8#$C2#$DD#$10
+    + #$C8#$CF#$C4#$DA' '#$CF#$E1#$BA#$E5#$D1#$E8#$CE#$DD#$D7#$C6':'#$0D#$B3#$DA
+    + #$CF#$E8#$CD#$E8#$CE#$C4#$B3#$E8#$D6#$C2#$DA#$03#$D1#$DA#$D1#$08#$B5#$DA
+    + #$C0#$E9' '#$D1#$DA#$D1#$05#$CF#$DD#$D1#$E1#$BD#$0A#$CD#$DD#$B3#$E8#$C2
+    + #$CF#$DA#$BA#$E8#$CE#$13#$D7#$E8#$80#$CE#$A2' '#$D7#$DA#$CF#$DA#$A2#$D5
+    + ' (Sumy)'#$07#$CA#$DB#$BA#$E8#$BC#$DA#$C6#$07#$CA#$DB#$CB#$DA#$BA#$B3':'#$0E
+    + #$C2#$DA#$D1#$DB#$B3#$DA' '#$CA#$DB#$CB#$DA#$BA#$B3':'#$0D#$C4#$D5#$CC#$DB
+    + #$B3' '#$CA#$DB#$CB#$DA#$BA#$B3':'#$0C#$D8#$BA#$DA#$CF' '#$CA#$DB#$CB#$DA
+    + #$BA#$B3':'#$11#$C4#$DE#$CF' '#$BF#$E1#$D7#$E8#$B3#$BD#$C8' '#$D7#$CF#$E8
+    + #$CB#$CF#$09'SSH '#$D7#$CF#$E8#$CB#$CF#$09#$80#$E1#$CA' '#$D7#$CF#$E8#$CB
+    + #$CF#$09#$B4#$E1#$D2' '#$D7#$CF#$E8#$CB#$CF#$0B#$B5#$E8#$CF#$D8' '#$A4#$C6
+    + #$DD#$B3#$CF#$C1#$05,
+    #$C9#$DD#$BD#$CA#$D1#$13#$D7#$D1#$DB#$BD#$E1#$CE#$DA#$CF' - Klondike'#$0B
+    + #$C8#$CA#$C6' '#$D7#$DD#$BF#$E9#$B7#$E8#$B5#$18#$CC#$DA#$A8#$D7' - '#$BF
+    + #$CA#$D1' '#$B3#$E8#$D1#$DB#$B3' '#$CA#$DB#$D2#$CC#$E8#$CA':'#$82#$CC#$DA
+    + #$A8#$D7': '#$B3#$E8#$D1#$DB#$B3' '#$B8#$CE#$C6', '#$BF#$CA#$D1' '#$B3#$E8
+    + #$D1#$DB#$B3' '#$B4#$E5#$D1#$E1', '#$CA#$BD#$C6' 2 '#$CC#$E1#$C6#$DD#$EA
+    + ' '#$B3#$DB#$CA#$E5#$CF#$E8#$BF': '#$C2#$DC#$CF', Enter, Shift+F10 ('#$CC
+    + #$E1#$C6#$DD'), Ctrl+Esc ('#$80#$DB#$C1#$E8#$BF#$E5'), F5, Del, Backspace, Alt+F4'#$EA
+    + #$0A#$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CE#$DA#$C6#$0E#$B4#$E1#$D2' '#$C8#$CF
+    + #$DB#$D7#$A2#$B4#$E8#$CE#$DA#$C6'.'#$B4#$E1#$D2' '#$C8#$CF#$DB#$D7#$A2#$B4
+    + #$E8#$CE#$DA#$C6' '#$A8#$C8#$D1#$CA#$E8#$C5' '#$C6#$DA#$D8#$DB#$A1' (GAMER',
+    'S.DLL '#$C6#$DA#$D8#$DB#$A1')'#$14#$C2#$DA#$C8#$CC#$DA#$C2#$E8#$CF#$DA
+    + ' '#$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CE#$DA#$C6#$07#$D7#$E8#$80#$DB#$BF#$E1
+    + #$C6#$0D#$D7#$E8#$80#$DB#$BA#$CF#$D1#$E8#$CE#$DA#$C1#$E8#$BF#$05#$CA#$DB
+    + #$D1#$E5#$C8#$0D#$CC#$DD#$C4#$E8#$CF#$DA' '#$B8#$DB#$D8#$E8#$C6':'#$06#$D7
+    + #$DB#$D6#$E8#$BD#$CC#$0F'OS2-Zero '#$D7#$DB#$D6#$E8#$BD#$CC#$0C'OS/2 '#$D7
+    + #$DD#$CF#$B3#$E8#$D6#$DA#$0E#$C8#$CF#$E8#$CD#$E8#$CE#$DA#$CE' '#$D7#$DA
+    + #$CF#$C1#$DC#$0B#$D7#$DE#$B8#$B3#$CF' '#$A5#$B3#$DA#$CF':'#$06#$C8#$C3' '#$CA
+    + #$C9#$CF#$0F#$C8#$E8#$CF#$CD#$DD#$B3#$E8#$C2#$DB#$CA#$DB#$C4#$E8#$CE#$DA
+    + #$0B#$CB#$DA#$CF' '#$C8#$CF#$DC#$B3#$E8#$D6#$DA#$0D#$B8#$DA#$D2#$C6#$DA
+    + ' '#$C8#$CF#$DC#$B3#$E8#$D6#$DA#$0A#$D5#$DE#$C6#$E8#$CE'-'#$B5#$DD#$C1#$C6
+    + #$0D#$D5#$DE#$C6#$E8#$CE'-'#$B5#$DD#$C1#$C6' 3D'#$08#$D5#$DB#$CF#$E5#$C6
+    + #$DA#$CC#$DA#$09#$D5#$DB#$CF#$E5#$C6#$DA#$CC#$DA':'#$10#$CA#$D7#$E8#$C2
+    + #$DD#$CF' '#$D5#$DB#$CF#$E5#$C6#$DA#$CC#$DA':'#$0C#$D8#$DA#$C6#$E5#$A6,
+    ' '#$B5#$CC#$E8#$CA#$DD#$BA#$07#$A4#$C6#$DD#$CA#$DA#$C4#$B3#$0A#$CC#$DE
+    + #$D6#$DA' '#$C9#$DA#$C6#$E8#$C4#39#$A4#$C2#$E8#$CE#$C5#$DB#$B3' '#$80#$DB
+    + #$C1#$E8#$BF#$E5' '#$B4#$E5#$D1#$DA#$EA' '#$B5#$E5#$BD#$DB#$AC' '#$CA#$C6
+    + #$E8#$C4' '#$B3#$CF#$C6#$E8#$C2#$DD#$EA'-'#$A4#$C2#$E8#$CE#$C5#$DB#$B3' '#$A4
+    + #$C5#$DB#$CA#$E1#$D5#$C6': '#$B5#$E5#$BD#$DB#$AC' '#$C8#$E8#$CF#$E5#$B5
+    + #$E8#$CF#$DA#$CC' '#$CA#$C6#$E8#$C4' '#$B3#$CF#$C6#$E8#$C2#$DD#$EA#$06#$BD
+    + #$E8#$CF#$C9#$DB':#'#$C9#$E5#$D1#$E8#$BF#$CF#$B3#$DD' '#$C6#$DB#$BA' '#$CB
+    + #$DB#$C2#$CF#$E1' '#$B9#$DA#$BF#$E9#$DB' '#$D8#$E1#$CA' '#$C6#$DA#$D8#$DB
+    + #$A1#$EA'B'#$BF#$E8#$CF#$DA#$A6#$CB' '#$B6#$DD#$BC#$E8#$B8#$DA#$A6' '#$CA
+    + #$DA' '#$C6#$B3#$D1' '#$B3#$CF#$DB' '#$D8#$E1#$CA' '#$C6#$DA#$D8#$DB#$A1
+    + '; Ctrl+Shift '#$D7#$CF#$E8#$BD#$B3#$BD' '#$D7#$DF#$D6#$E8#$BD#$DB' '#$B3
+    + #$CF#$E1#$EA#$11'UniPascal '#$C8#$E8#$CF#$D5#$DA#$D7#$C6#$1E#$B3#$DA#$CF
+    + #$E8#$CD#$E8#$CE' '#$C8#$CF#$DB#$B8#$DA,
+    #$D2#$B3#$CF#$DD' '#$CA#$C6#$E8#$C4' '#$B3#$CF#$C6#$E8#$C2#$DD':'#$19'VCCTL - '#$D7
+    + #$DB#$CC#$E1#$C1#$E8#$BD' '#$B0' '#$B3#$A2#$B3#$E8#$CF#$DB#$BD#$16#$B3#$CC
+    + #$E8#$C8#$E8#$CE#$DD#$BD#$CF' '#$C2#$DA#$D1#$DA' '#$C4#$DB#$A4#$C6#$E8#$C2
+    + #$DD#$04#$D7#$CA#$DD#$BA#$09#$B5#$DA#$C0#$E9' '#$D7#$CA#$DD#$BA#$0D#$CB
+    + #$CF#$E8#$B8#$DD#$A5#$D1#$DA#$A6#$BA#$E1#$D7#$C6#$0B#$B8#$DB#$C2#$E8#$CF
+    + ' '#$C4#$CF#$E8#$D5#$B3#$0B#$CB#$DB#$BF#$DB#$B0' '#$C4#$CF#$E8#$D5#$B3#$09
+    + #$D7#$DE#$B8#$B3#$CF' '#$B5#$C2#$DB#$10#$A5#$B5#$CF#$E1' '#$D5#$DE#$C6#$E8
+    + #$CE' (0,5)'#$14#$C3#$DB#$CA#$DA' '#$80#$DB#$C1#$E8#$BF#$E5' '#$C4#$E1#$B4
+    + #$DA#$C6#$E8#$C2#$DD#$15#$C6#$DA#$CC#$CF#$E1' '#$D7#$A2#$B4#$E8#$CE#$DA
+    + ' '#$CD#$E5#$BF#$E9#$C6#$E8#$C2#$DD#$19#$A8#$C2#$E8#$C2#$CF' '#$C4#$E1#$A8
+    + #$C6#$C3#$DB#$CA#$DA' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$EA#$0A#$B3
+    + #$DB#$B9#$DB' '#$C6#$DA#$D8#$DB#$A1'"'#$B8#$E1#$C2#$DA#$CA#$C6#$DC', '#$CA
+    + #$D7#$E8#$C2#$DD' '#$D7#$DF#$D6#$E8#$BD#$DB' '#$B3#$CF#$C6#$E8#$C2,
+    #$DD' '#$C6#$DA#$D8#$DB#$A1#$0C#$C5#$D2#$DA', '#$B3#$D2#$DA' '#$C5#$DA#$CF
+    + #$0A#$B3#$E1#$CA#$D2' '#$CA#$BD#$C6' 1'#$0F#$CA#$BD#$C6' 2 ('#$B0' '#$CA
+    + #$BD#$C6' 1)'#$14#$A4#$C4#$D2#$CA#$C4#$D2' '#$CA#$BD#$C6' ('#$CA#$DA#$CC
+    + #$D8#$DA#$C2#$DC')'#$0B#$CA#$BD#$C6' 2 '#$B3#$E8#$D1#$DB#$B3#$11#$CA#$BD
+    + #$C6' 3 ('#$CC#$BB#$DB') '#$B3#$E8#$D1#$DB#$B3#$19#$BF#$E1#$D7#$E8#$B3#$BD
+    + #$C8#$CF#$E1' '#$CA#$BD#$C6' 1 '#$BF#$CA#$D1' '#$B3#$E8#$D1#$DB#$B3#$09
+    + #$BF#$DA#$D8#$DA#$C1#$D8#$DA#$C2#$DC#$09#$CA#$DB#$CA#$CF#$C1#$DC'...'#$08
+    + #$C4#$CA#$DA#$C6#$E8#$C2#$DD#$EA#$0C#$C2#$DA#$D1#$DA' '#$C8#$BF#$E9#$DB
+    + #$B9#$DB#$EA'+'#$B0' '#$C8#$CF#$E1' '#$A5#$CF#$CC#$E8#$CB' '#$D8#$E1#$A8
+    + #$C3#$DB#$CA#$DA' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC' '#$CA#$E8#$CE#$CA
+    + #$D8#$DA#$CF' '#$B3#$CF#$DB#$CA#$E1#$13#$A8#$D1#$CC#$E8#$CA' '#$A5#$CA#$DF
+    + #$C2#$E8#$C2#$DB' Hz '#$CF#$E1#$07#$CA#$DA#$CC#$D8#$DA#$C2#$DC#$0D#$CA#$BF
+    + #$E9' (32 x 32)'#$0F#$B3,
+    #$E8#$D1#$DB#$B3' '#$C8#$CF#$E8#$CD#$E8#$CE#$C6#$E8#$C2#$0B#$D7#$DB#$D6
+    + #$E8#$BD#$CC' '#$CA#$C6#$E8#$C4#$0C#$C9#$E5#$D1#$E8#$BF#$CF' '#$CA#$DB#$D1
+    + #$E5#$C8#$14#$C9#$DA#$A6#$D1' '#$CA#$DA' '#$D7#$CF#$E8#$BD#$B3#$BD' '#$CA
+    + #$DB#$D1#$E5#$C8#$1D#$C8#$E8#$CF#$D7#$E8#$C3' x '#$A8#$B8#$E8#$B8#$C2#$DA
+    + ' x '#$CF#$B7#$E8#$B5' '#$D7#$A2#$B4#$E8#$CE#$DA#$0C#$B3#$D2#$DA', '#$C5
+    + #$D2#$DA' '#$C5#$DA#$CF#$10#$D7#$DA#$C5#$DA#$CF#$C1' (16 x 16)'#$12#$C6
+    + #$DE#$A5' '#$80#$DB#$C1#$E8#$BF#$E5' '#$B4#$E5#$D1#$C6#$E8#$C2#$DD#$0B#$D7
+    + #$A2#$D7#$E8#$B3#$CF#$C1' 0.1'#$19#$BF#$DB#$D7#$E8#$B3' '#$CD#$DA#$BC#$E8
+    + #$B8'/'#$CC#$CF#$DA#$CC#$C2#$DB'(~A)...'#$0A#$C9#$E5#$D1#$E8#$BF#$CF'(~F)'#$0E
+    + #$A8#$C8#$CF' '#$C9#$E5#$D1#$E8#$BF#$CF'(~P)'#$17'OS2-Zero '#$AC#$B3#$E8
+    + #$D7#$C8#$E8#$D1#$E5#$CF#$CF'(~E)'#$16#$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CE#$DA
+    + #$C6' '#$CF#$C8#$E8#$C2#$DA#$C6#$DB'(~E)'#$08#$CA#$C6#$E8,
+    #$C4'(~C)'#$12#$C6#$DB#$CF#$E8#$C4#$E8#$C4#$E1#$D5' '#$C9#$DA#$A6#$D1'(~C)'#$13
+    + #$BF#$DB#$D7#$E8#$B3' '#$C9#$CF#$E8#$CC#$DA#$BD'(~F)...'#$13#$B3#$DA#$CF
+    + #$E8#$CD#$E8#$CE' '#$C8#$CF#$DB#$B8#$DA#$D2#$B3'(~T)'#$12#$CA#$DB#$BD#$CC
+    + #$E8#$CE#$DA#$C8' '#$B8#$DB#$C2#$E8#$CF'(~B)'#$18#$C8#$CF#$DB#$D7#$A2#$B4
+    + #$E8#$CE#$DA#$C6' '#$A5#$CC#$C4#$DA#$C6#$DB'(~I)...'#$10#$D7#$DB#$D6#$E8
+    + #$BD#$CC' '#$D7#$DE#$B8#$C6#$DA'(~I)'#$10#$B8#$CE#$C6' '#$B0#$D1#$BD#$DA
+    + #$C6#$E8#$C2#$DD'(~I)'#$19#$AC#$BE#$DA#$CF#$E1' '#$C6#$DB#$CF#$E8#$C4#$E8
+    + #$C4#$E1#$D5' '#$C5#$DA#$BF#$E9#$DB'(~H)'#$11#$80#$DB#$C1#$E8#$BF#$E5' '#$C2
+    + #$DA#$D1#$DB#$B3#$DA'(~L)'#$15#$D7#$CC#$E8#$C8#$DA#$C4#$C6' ('#$C6#$E5#$BD
+    + ' '#$CA#$D8#$DB')(~E)'#$0F#$80#$E1#$CA' '#$CA#$E8#$CF#$DA#$A8#$BA#$CF'(~W)'#$0B
+    + #$B3#$E8#$CF#$CC#$D8#$DC#$C6'(~U)'#$07#$C6#$DE#$A5'(~N)'#$0B#$B4#$E5#$D1
+    + #$C6#$E8#$C2#$DD'(~',
+    'O)'#$14#$D7#$DB#$D6#$E8#$BD#$CC' '#$D7#$E1#$BD#$DB#$A2#$D7'(~S)...'#$0B
+    + #$B5#$DD#$C1#$C5#$CF#$E8#$CC'(~P)'#$0B#$D7#$BA#$DA#$C6#$E8#$C2#$DD'(~A)'#$19
+    + #$CA#$DB#$D7#$E8#$C2#$DF#$C2' '#$C8#$CF#$DB#$D7#$A2#$B4#$E8#$CE#$DA#$C6
+    + '(~D)...'#$12#$B3#$E8#$CF#$CC#$CF#$E1' '#$D7#$BA#$DA#$C6#$E8#$C2#$DD'(~O)'#$06
+    + #$D7#$E1#$BD#$DB#$A2#$D7#$0C#$C8#$DF#$D6#$E8#$BE#$DA' 1 / 1'#$1A#$BF#$E1
+    + #$D7#$E8#$B3#$BD#$C8' '#$C2#$DD#$CF#$C6#$E8#$C2' '#$CB#$DA#$D6#$DA' '#$CA
+    + #$C4#$D2#$DA#$AC#$EA#$0B#$B3#$DA#$BD#$C6#$E8#$C2#$DD'(~T)'#$07#$C6#$B3#$D1
+    + '(~C)'#$0B#$D1#$B5#$DA#$C6#$E8#$C2#$DD'(~P)'#$0F#$D7#$CA#$DD' '#$CA#$DA
+    + #$B9#$C6#$E8#$C2#$DD'(~A)'#$08#$D7#$C2#$E1#$BA'(~R)'#$0C#$CA#$DB#$D1#$E5
+    + #$C8'(~D)...'#$13#$C6#$DA#$CC' '#$CA#$C4#$D2#$DA#$C6#$E8#$C2#$DD'(~N)...'#$15
+    + '.('#$CB#$C7#$EE#$B2#$EB#$E4' '#$C9#$F0#$B0' CMD.EXE)'#$1C'(C',
+    'trl+Del '#$EC#$B2#$FB#$B0#$C6' :VirtualBox)'#$08#$FD#$BB#$EE#$F4#$E6' 12'#$08
+    + #$FD#$BB#$EE#$F4#$E6' 24'#$07#$C7#$EE#$E4#$FB#$CE' 3'#$07#$C7#$EE#$E4#$FB
+    + #$CE' 5'#$07#$B8#$B2#$D4#$FB#$F0#$E0#$B9#$0E#$BA#$EE#$BF#$FB#$B0' '#$B2
+    + #$E4' '#$F0#$E6#$B9#$E0#$E6#$03#$C6#$C6#$EB#$09#$E3#$E9#$EB' - '#$C6#$C6
+    + #$EB#$0A#$CD#$EF#$B2#$EB' - '#$C6#$C6#$EB#$0F#$C6#$C6#$EB' '#$FA#$E4' '#$B5
+    + #$B2#$BB' '#$E3#$CE#$FB#$C7#$07'(~H)'#$C6#$C6#$EB#$07#$F1#$FB#$EE#$B2#$B4
+    + #$E8#$B0#$05#$FA#$EE#$EB#$C9#$BF#$0D#$B2#$EE#$C9#$B9#$B0' '#$C9#$B6' '#$C6
+    + #$EE#$B2#$C1#$0D#$F1#$E4#$FB#$C9#$EB#$B0' '#$FA#$EE#$FB#$D5#$B2#$E8#$08
+    + #$C9#$FB#$F4#$B6' '#$BA#$E8#$B0'$'#$FA#$EB#$F0#$BB#$B2#$EE#$B0' '#$FA#$B9
+    + #$F3#$BF' '#$F1#$CE' '#$FA#$E4' '#$EA#$B2#$D6#$EE' '#$FD#$E4' '#$ED#$F0
+    + #$C5' '#$ED#$B0#$C9#$F0#$C6#$0C#$ED#$CE#$E4#$FB#$CE' '#$F0#$E9#$E6#$EE#$FB
+    + #$B0#$1B'(YYYY/MM/DD) '#$ED#$C6' '#$AB#$F1#$EE#$FB,
+    #$F3#$EB' '#$AB#$E7#$B2#$CE#$05#$C4#$F0#$CE#$EE#$EB#$09':'#$C9#$D6#$EE#$EB
+    + ' '#$CF#$FB#$B6#$09#$EC#$FB#$C9#$E4' '#$F0#$E6#$B2#$E8#$1A'Ctrl+Alt+Del '#$FD
+    + #$FB#$E8' '#$FD#$E4' '#$FD#$EE#$E8#$F0#$F4#$E4#$12':(PM) '#$C6#$DA#$B4' '#$FD
+    + #$E4' '#$C9#$F3#$B6#$F0#$C6#$08#$C9#$FB#$EB#$DA#$B9' '#$ED#$E0#$11#$F0#$FB
+    + #$F8#$B2#$E4#$C9#$AF' '#$B0#$F0#$F2' '#$B0#$CA#$FB#$E4#$CE#$05#$F9#$C6#$EE
+    + #$B2#$C1#$08#$B2#$EE#$C9#$E4' '#$C6#$EE#$B4#$0B'...'#$EC#$FB#$C9#$E4' '#$C6
+    + #$EE#$B4#$04#$EA#$F0#$BF#$EE#$06#$B8#$B2#$FB#$E4#$E9#$E0#$0B#$CB#$B0#$F0
+    + #$AF' '#$E7#$BB#$FB#$BF#$FB#$C7#$08#$B2#$FB#$E9#$FB#$C9#$BB#$CE#$AF#$13
+    + ':(AM) '#$FD#$E9#$F3#$B6' '#$FD#$CE' '#$C9#$F3#$B6#$F0#$C6#$0D'1942 '#$F9
+    + #$CB#$B2#$B4' '#$B0#$F0#$F2#$0F'...(~D)'#$EC#$FB#$C9#$E4' '#$C6#$EE#$B4
+    + #$09'DOS '#$FD#$CE' :A'#$17'Atari ST '#$C9#$B6' '#$ED#$FB#$C9#$E4#$CE#$B0
+    + ' '#$F9#$C9#$F0#$B6#$0D#$F0#$C7#$EE,
+    #$F0' Atari ST'#$09#$F0#$C7#$EE#$F0' Bash'#$13'Bash '#$C9#$B6' '#$ED#$FB
+    + #$C9#$E4#$CE#$B0' '#$F9#$C9#$F0#$B6#$0D#$F0#$C7#$EE#$F0' WIN-OS/2'#$17'WIN-OS/2 '#$C9
+    + #$B6' '#$ED#$FB#$C9#$E4#$CE#$B0' '#$F9#$C9#$F0#$B6#$16#$F0#$C7#$EE#$F0' Zero PowerSheller Zero PowerSheller '#$C9
+    + #$B6' '#$ED#$FB#$C9#$E4#$CE#$B0' '#$F9#$C9#$F0#$B6#$03#$E5#$EE#$BF#$0F#$FA
+    + #$F8#$B0#$CA#$E8' '#$FA#$E4' '#$EC#$F0#$E4#$EE#$FB#$BB#$08#$E5#$EE#$BF' '#$F9
+    + #$C9#$C3#$B4#$06#$EA#$FB#$BF#$E9#$FB#$B4#$06#$C7#$C9#$F8#$FB#$E9#$B4#$04
+    + #$C6#$FB#$E0#$CE#$04#$B2#$E9#$FB#$EE#$09#$B2#$E9#$FB#$EE' '#$B0#$C9#$F3
+    + #$E6#$07#$C7#$FB#$B6' '#$BA#$F0#$EE#$06#$FA#$CE#$EE#$B2#$F4#$B6#$15#$B2
+    + #$EE#$E8#$F0#$F4#$E4' '#$AB#$B3#$B2#$C5#$B9#$EE#$B0' :1 '#$ED#$BB#$B4#$14
+    + #$B2#$EE#$BB#$FB#$CE#$F4#$E6' '#$AB#$F0#$EE#$FB#$EB' :2 '#$ED#$BB,
+    #$B4#$06#$E7#$FB#$CB#$B0#$C9#$B4#$05#$FA#$CE#$EE#$B2#$E4#$05#$FA#$EE#$C9
+    + #$B9#$E4#$05#$B0#$C9#$F0#$F4#$B4#$08#$B5#$B2#$BB' '#$E3#$CE#$FB#$C7#$09
+    + #$C9#$BB#$FB#$E8#$F0#$E4#$E9#$FB#$E4#$06#$C9#$C7#$EE#$E9#$FB#$E4#$05#$B0
+    + #$C9#$EB#$FB#$E4#$06#$B0#$C7#$FB#$EE#$FB#$E4#$08#$EC#$FB#$B9#$FB#$C3#$B2
+    + #$E9#$D2#$12#$EC#$FB#$B9#$FB#$C3#$B2#$E9#$D2' '#$FA#$E4' '#$ED#$FB#$C9#$E4
+    + #$CE#$B0#$08#$CA#$F0#$B9' '#$BA#$EE#$FB#$B0#$0E#$FA#$E9#$FB#$F3#$B6' '#$FA
+    + #$E4' '#$EC#$F0#$C9#$FB#$B9#$19#$FD#$F2' '#$E7#$B2#$EB#$DA#$B9#$CE#$B0' '#$C9
+    + #$FB#$CB' '#$C9#$BB#$F0#$FB#$B6#$EB#$E4' '#$F1#$FB#$05#$EC#$FB#$E8#$C6#$B4
+    + #$0A#$BA#$EE#$F8#$B2#$E9#$E4' FTP'#$0D#$BA#$EE#$F8#$B2#$E9#$E4' GitHub'#$0D
+    + #$BA#$EE#$F8#$B2#$E9#$E4' Gopher'#$0A#$BA#$EE#$F8#$B2#$E9#$E4' IRC'#$0A
+    + #$BA#$EE#$F8#$B2#$E9#$E4' SSH'#$0A#$BA#$EE#$F8#$B2#$E9#$E4' SVN'#$0E#$BA
+    + #$EE#$F8#$B2#$E9#$E4' Torrent'#$0D#$BA#$EE#$F8#$B2#$E9#$E4' Usenet'#$0A
+    + #$EC#$FB#$C9,
+    #$E4' '#$EC#$B2#$B6#$CE#$C1#$16'(~H)'#$EC#$FB#$C9#$E4' '#$EC#$B2#$B6#$CE
+    + #$C1' '#$BA#$E4' '#$BA#$C9#$B2#$D0#$0B#$F1#$C9#$B2#$B9#$CE' '#$C9#$B0#$C6
+    + #$EB#$C6#$0B#$D7#$B2#$E0#$C6' '#$E7#$F8#$B0#$CB#$FB#$EB#$0C#$C9#$BB#$FB
+    + #$EB' '#$E7#$B4' '#$FA#$CE#$FB#$C7#$05#$E7#$FB#$E4#$D0#$B9#$0F':'#$E7#$FB
+    + #$E4#$D0#$B9' '#$FA#$E4' '#$EC#$F0#$EE#$BB#$B4#$0D#$E7#$FB#$E4#$D0#$B9' '#$FA
+    + #$E4' '#$EA#$B2#$D6#$EE#$07#$EC#$FB#$E2#$FB#$C6#$D2#$B9#$1A#$F1#$D5#$B4
+    + #$B0#$C9' '#$FD#$CE' '#$B5#$B2#$BB' '#$E3#$CE#$FB#$C7' '#$CB#$B0#$C9#$C6
+    + ' '#$C9#$F0#$C6#$18#$F1#$C6#$EE#$EE#$E4' '#$E7#$FB#$C6#$B4#$B9' '#$BA#$FB
+    + #$EB#$C9#$B2#$E0' '#$F0#$FB#$C7#$FB#$F0#$0C#$E7#$E2#$EE' '#$FA#$E4' '#$FA
+    + #$B6#$B2#$E9#$E0#$1B':'#$E5#$EE#$C9' '#$B2#$E4' '#$C9#$D6#$EE#$EB' '#$CD
+    + #$B6' '#$FD#$E4' '#$B5#$B2#$BB' '#$E3#$CE#$FB#$C7#$04':'#$E5#$EE#$C9#$0F
+    + #$E5#$EE#$C9' '#$FD#$E4' '#$B5#$B2#$BB' '#$E3#$CE#$FB#$C7#$0D#$F9#$C9#$B2
+    + #$E4#$D0' '#$B2#$E4' '#$EC#$F0#$E6#$C9#$05#$C9#$D2#$B9#$C5#$EB#$15'...(~Y)'#$EC,
+    #$FB#$C9#$E4' '#$E7#$E2#$EE' '#$FA#$B6#$B2#$E9#$E0#$12'(~A)'#$EC#$FB#$F8
+    + #$B2#$EE#$B4' '#$C9#$F0#$B0' '#$E3#$FB#$B0#$12'(~S)'#$EC#$FB#$F8#$B2#$EE
+    + #$B4' '#$BA#$E4' '#$BA#$C9#$B2#$D0#$08#$C9#$F0#$C5' '#$FA#$E0#$B2#$BB#$06
+    + #$F9#$CB#$F0#$C9#$FB#$E0#$0B#$F9#$CB#$F0#$C9#$FB#$E0' '#$B0#$C9#$F3#$E6
+    + #$12'DOS '#$C9#$B6' '#$ED#$FB#$C9#$E4#$CE#$B0' '#$F9#$C9#$F0#$B6#$06#$CD
+    + #$BB#$E0#$B0#$C9#$C7#$06#$E3#$C9#$B2#$EB#$EE#$C7#$05#$C4#$FB#$C9#$B2#$B9
+    + #$0D':'#$FD#$CE#$C6#$EE#$F2' '#$F9#$C9#$B2#$D0#$D9#$B0#$18':'#$EC#$FB#$E6
+    + #$EE#$B2#$EB' '#$E1#$FB#$C6#$D2#$B9' '#$FD#$E9#$F3#$B6' '#$FD#$CE' '#$CD
+    + #$B0#$0C#$F1#$E4#$B2#$C5' '#$FA#$F8#$B2#$FB#$EB#$FB#$E4#$10'(~H)'#$CB#$FB
+    + #$F0#$B2#$B9#$CE#$C6' HTML'#$10'(~T)'#$CB#$FB#$F0#$B2#$B9#$CE#$C6' '#$FA
+    + #$EE#$B9#$EB#$06#$F0#$EE#$FB#$EB#$F0#$C7#$05#$C9#$C7#$E8#$F0#$E0#$09#$E3
+    + #$E9#$E4' '#$B0#$C9#$F2#$F0#$C6#$A4'.'#$F1#$E9#$D2#$B2#$E0' '#$F1#$C6#$D0
+    + ' '#$FD#$D5' '#$B2#$E4' '#$C9#$E6' '#$F1#$C9#$B2#$D0#$B0' ',
+    #$C9#$B6' '#$B8#$E4#$C9#$C3' '#$FA#$F2' '#$E3#$FB#$B0' '#$FA#$E4' '#$CD
+    + #$EF#$B2#$EB' :'#$C9#$B2#$B9#$E0#$C9' .('#$FD#$F2' '#$B2#$B9#$E8#$C6#$B4
+    + ' '#$E5#$EE#$C9' '#$F0#$B9' '#$FD#$F8#$B2#$BF' '#$B2#$EE#$B2#$C1#$F3#$B6
+    + ' '#$E3#$E9#$E4' '#$B0#$C9#$F2#$F0#$C6') '#$EC#$FB#$C9#$E4' '#$E3#$E9#$E4
+    + ' '#$C9#$B2#$B4' '#$F0#$C6' '#$EC#$FB#$EB' '#$FD#$EE#$B2#$C5' '#$FA#$D0
+    + #$F8#$B2#$EB#$CB#$AF' '#$C9#$F4#$B6' '#$AB#$EC#$FB#$F8#$B2#$E4#$C9#$CE' '#$F0
+    + #$E4' '#$C9#$C7#$FB#$F8#$B2#$E9#$CE' :'#$E3#$E9#$E4' '#$B0#$C9#$F2#$F0#$C6
+    + #$05#$BE#$EE#$C9#$D5#$D0#$06#$ED#$FB#$C9#$E4#$CE#$B0#$11#$C9#$FB#$C6#$EB
+    + ' '#$E7#$EB#$FB#$CE#$FB#$C7' '#$B2#$CE#$E4#$FB#$F2#$06#$BE#$B0#$C9#$C6#$EE
+    + #$B0#$07#$F1#$FB#$EE#$B2#$B6#$CE#$F2#$0B#$C0#$EE#$B2#$BF' OpenGL'#$0C#$EC
+    + #$FB#$F8#$B2#$EB#$CB#$AF' '#$EC#$B2#$F3#$FB#$0F#$F1#$C6#$C3#$B9#$EB' '#$FD
+    + #$F8#$B2#$F3#$B9#$CE#$B2#$FB#$C9#$0B#$ED#$FB#$D0#$EB' '#$FA#$F8#$B0#$C6
+    + #$F4#$E4#$12#$C9#$C9#$F0#$E9#$B6#$CE#$E4#$FB#$B0' OS2-Ze',
+    'ro'#$04#$F0#$C7#$EE#$F0#$08#$F0#$C7#$EE#$F0' DOS'#$09#$F0#$C7#$EE#$F0' OS/2'#$09
+    + '...'#$DF#$AF' '#$E5#$B2#$E8#$0A#$E7#$F8#$B2#$E0' '#$C7#$EE#$B2#$EB#$E4
+    + #$09#$E7#$F8#$B2#$E0' '#$B2#$BB#$FB#$C7#$07#$C7#$EE#$FB#$E8' '#$ED#$E0#$0B
+    + ':'#$E7#$E4#$D0' '#$FA#$E4' '#$B8#$E2#$F0#$08#$E5#$EE#$BB#$FB#$EB#$C9#$B2
+    + #$E0#$05#$CD#$EE#$B0#$C9#$E0#$11':'#$C2#$C9#$D0' '#$FA#$E4' '#$F9#$C9#$B2
+    + #$E4' '#$F1#$CB#$B2#$B9#$05#$FA#$EB#$F0#$EB#$D9#$0D#$EA#$D6#$B9#$EE#$EB
+    + ' '#$B2#$E4' '#$B8#$B2#$E8#$AF#$0E#$EA#$D6#$B9#$EE#$EB' '#$B2#$E4' '#$EC
+    + #$F0#$EB#$B2#$E4#$13':'#$EC#$FB#$CA#$F0#$F4#$C1' '#$C9#$F0#$B0' '#$EC#$FB
+    + #$BB#$FB#$CE#$F4#$E6'8.(2 '#$ED#$BB#$B4' '#$CD#$EF#$B2#$EB') '#$EC#$FB#$BB
+    + #$FB#$CE#$F4#$E6' '#$C9#$B6' '#$FA#$EE#$C9#$B9#$E4' '#$FD#$FB#$E8' '#$FD
+    + #$E4' '#$FD#$EE#$C9#$E4' '#$DF#$C8#$C3' '#$F0#$E4' '#$FD#$D0' '#$FA#$CE
+    + #$E4#$0E#$F1#$FB#$E9#$C5' '#$FA#$EE#$F0#$C5' '#$C6#$FB#$E0#$CE#$05#$E3#$C7
+    + #$EE#$FB#$EB#$13'Grep '#$FD#$FB#$E8' '#$FD,
+    #$E4' OS2Zero'#$0A#$FA#$BB#$FB#$E9#$CE' '#$B2#$E4#$E9#$F2#$0A#$FA#$BB#$FB
+    + #$E9#$CE' '#$B0#$C9#$F3#$E6#$0A#$CB#$B2#$CE' '#$E7#$BB#$E4#$FB#$C9#$E0#$0A
+    + #$CB#$B2#$CE' '#$F0#$E4#$F0#$C7#$F0#$CE#$0F#$CB#$B2#$CE' '#$EC#$B2#$FB#$E9
+    + #$F4#$B4' '#$E7#$F0#$F4#$B4#$08#$CB#$B2#$CE' '#$F1#$EB#$DA#$EB#$03#$B8#$E2
+    + #$F0#$05#$C4#$FB#$C9#$B2#$B9#$17#$FA#$EE#$B2#$F3#$E4' '#$FA#$E4' '#$EA#$C9
+    + #$B2#$E0' '#$FD#$BB#$F0#$F4#$C1' '#$E3#$FB#$B0#$15#$E5#$FB#$E8' '#$FA#$EB
+    + #$F0#$E2' '#$E3#$BB#$E4#$C9#$AF' - '#$FA#$E4#$B2#$F2#$04#$F9#$CA#$F4#$E6
+    + #$1B'.'#$FA#$B9#$E4#$CE' '#$B2#$BF' '#$F9#$CA#$F0#$F4#$C1' '#$EC#$FB#$F3
+    + #$EE' '#$FD#$D0' '#$EC#$B2#$F3#$FB#$0F#$B8#$B2#$EB#$F0#$E9#$DA#$EB' '#$FA
+    + #$E4' '#$EA#$B2#$D6#$EE#$0A#$F1#$E9#$EB#$C3' '#$FA#$F8#$B2#$E9#$C5#$11#$BA
+    + #$B6#$EB#$B0#$C9#$B6' '#$C7#$EE#$B2#$EB#$E4' OS/2'#$04#$FA#$E9#$BB#$B0#$05
+    + #$ED#$B2#$B6#$B2#$BF#$04#$B2#$E9#$FB#$B6#$04#$E7#$FB#$F4#$E4#$1B'(DD/MM/YYYY) '#$E7
+    + #$B2#$CE' '#$AB#$F1#$EE,
+    #$FB#$F3#$EB' '#$AB#$ED#$C6#$11#$B8#$EB#$B2#$FB#$E2' '#$FA#$E4' Smilings!'#$FD
+    + #$F2' '#$FA#$B9#$F0#$F2' '#$D6#$F0#$E0#$C3#$EB' '#$EC#$FB#$EB' CONFIG.SYS '#$ED
+    + #$B2#$B4#$CB#$04#$ED#$B2#$B4#$CB'":(=SET LANGUAGE) '#$ED#$B2#$B4#$CB' '#$FA
+    + #$E4' '#$EC#$F0#$EB#$B0#$C9#$E6#$F0#$C9#$B6'&.'#$B2#$E9#$EB' '#$EC#$FB#$F3
+    + #$EE' (TASKMGR.EXE) '#$EA#$D6#$B9#$EE#$EB' '#$B2#$E4' '#$EC#$F0#$EB#$B2
+    + #$E4#$05#$C9#$B4#$EB#$E9#$B6#$08'A '#$F0#$FB#$F8#$B0#$C9#$C7#$09#$C9#$F8
+    + #$FB#$E9#$B6' MP3'#$07#$CB#$F0#$FB#$F8#$B0#$C9#$C7#$05#$F1#$B9#$CE#$F2#$AF
+    + #$08'Smilings'#$0E#$FD#$E9#$B4#$E9#$B4' '#$FD#$E4' '#$FA#$C5#$FB#$C9#$EB
+    + #$0B#$E7#$FB#$F4#$E4' '#$FA#$F8#$B2#$EB#$C9#$CE#$0E#$B8#$CE#$C9#$F3#$E0
+    + ' '#$FA#$E4' '#$CB#$F0#$C7#$EE#$F0#$0F':'#$B8#$CE#$C9#$F3#$E0' '#$FA#$E4
+    + ' '#$CB#$F0#$C7#$EE#$F0#$19':'#$ED#$B2#$D0#$EE' '#$C9#$B6' ',
+    #$CB#$B2#$DD#$AF' '#$FD#$E4' '#$B5#$B2#$BB' '#$E3#$CE#$FB#$C7#$05#$C2#$FB
+    + #$C9#$E0#$B9#$04#$B2#$B4#$EB#$E8#$0E#$FA#$F8#$B2#$B4#$EB#$E8' '#$FA#$E4
+    + ' '#$ED#$B2#$D0#$EE#$0C#$FA#$EE#$B0#$F0#$DD#$C9#$B0' '#$B0#$C9#$F3#$E6#$14
+    + #$E3#$E9#$E4' '#$FD#$CE' 1 '#$ED#$BB#$B4' + Shift'#$0A#$E3#$BB#$CE#$B0' '#$FD
+    + #$F8#$B0#$F0#$BF#$05#$FA#$D4#$B2#$FB#$C9#$0D#$C9#$F2#$B2#$EB' '#$B2#$E4
+    + ' '#$EC#$F0#$D6#$E0#$E8#$0B#$C9#$F2#$B2#$EB' '#$B2#$E4' '#$C7#$F0#$E4#$0B
+    + ':'#$F0#$EE#$FB#$EB' '#$FA#$E2#$B2#$FB#$CE#$10#$B8#$B2#$EB#$B2#$DE#$FB#$B6
+    + ' Telegram'#$08#$EC#$FB#$D0#$F8#$B2#$EB#$FB#$B6#$05#$E3#$C9#$BB#$FB#$EB
+    + #$08#$B0#$C9#$F0#$BF#$F4#$E4#$EE#$E4#$04#$EA#$CE#$F0#$EB#$05#$FD#$C1#$EE
+    + #$B2#$CE#$1B'(MM/DD/YYYY) '#$E7#$B2#$CE' '#$AB#$ED#$C6' '#$AB#$F1#$EE#$FB
+    + #$F3#$EB#$0D#$C9#$F4#$E6' '#$B2#$FB#$CA#$C1' '#$B0#$C9#$FB#$EB#$0A#$B2#$FB
+    + #$C7#$FB#$EB' '#$FA#$BB#$E9#$EB#$0A#$C9#$CB#$EF#$B0#$C9#$B4' '#$B3#$FB#$F0
+    + #$04#$F1#$B2#$FB#$CE#$05#$C6,
+    #$B0#$C6#$D9#$B0#$05#$FD#$F0#$C9#$B2#$EE#$03#$B2#$FB#$EE#$0E#$C9#$E6#$B4
+    + #$FB#$C7' OS2-Zero'#$0F#$C9#$FB#$B4#$DA#$B9' '#$FA#$E4' '#$EC#$F0#$B4#$B0
+    + #$F0#$C5#$04#$B2#$EE#$F0#$CE#$0F#$FD#$F2' '#$E7#$E0#$E2#$EB' '#$C9#$BB#$F0
+    + #$FB#$B6#$EB#$E4#$0F':'#$B3#$FB#$B9#$C9#$B9' '#$FA#$E4' '#$C4#$FB#$C9#$B2
+    + #$B9#$0D#$F1#$E8#$AF' '#$B2#$E4' '#$FA#$E9#$E2#$B9#$EE#$EB#$14#$B8#$B2#$E8
+    + #$AF' '#$FD#$E4' '#$B8#$EE#$B2#$F2#$C8' '#$FA#$D9#$F0#$EE#$D2#$EB#$0F#$B8
+    + #$B2#$E8#$AF' '#$FD#$E4' '#$E3#$C9#$F0' '#$BA#$FB#$EE#$0F#$E7#$C5#$B0#$C6
+    + ' '#$DF#$C9#$B2#$D2' :'#$C9#$F0#$D5#$B4#$1B':'#$B8#$E2#$F0' '#$FD#$B9#$E8
+    + #$F0#$F4#$E4' '#$FD#$D0' '#$FA#$E9#$F4#$E4' '#$FD#$CE' '#$FD#$E9#$F3#$B6
+    + #$18'(~E)'#$EC#$FB#$E8#$F0#$F4#$E4' '#$EC#$FB#$EB' '#$C9#$C9#$F0#$E9#$B6
+    + #$CE#$E4#$FB#$B0#$05#$F9#$C9#$F0#$D2#$EB#$06#$F1#$C6#$D0' '#$FD#$D5#$16
+    + '(~A)'#$B3#$FB#$B9#$C9#$B9' '#$FA#$E4' '#$FA#$BF#$F3#$B9' '#$DF#$F0#$C9
+    + #$C3#$13'(~C)'#$FD#$CE' '#$D6#$B2#$C3#$E8' '#$FD#$E4' ',
+    #$FD#$C9#$EB#$CB#$0C#$EA#$FB#$CE#$E2#$B9' '#$FA#$E4' '#$E3#$CE#$C7#$0F'.'#$EC
+    + #$FB#$F3#$EE' '#$CD#$EF#$B2#$EB' '#$FA#$F8#$F0#$E4#$08#$C9#$F8#$FB#$BB#$FB
+    + #$E8#$F0#$CE#$03#$E3#$E9#$EB#$BD'.'#$EC#$FB#$C9#$C6#$E2' '#$FA#$E4' '#$E3
+    + #$E9#$EB' :'#$F1#$C6#$D0' '#$FD#$D5' '#$AC#$EC#$FB#$C9#$C6#$E2' '#$FA#$E4
+    + ' '#$B8#$E2#$F0' '#$FD#$B9#$E8#$F0#$F4#$E4' :'#$C4#$F0#$CE#$EE#$EB' .(OS2.INI, PM_National) '#$EC
+    + #$FB#$E9#$E4#$D0' '#$FA#$E4' '#$EC#$F0#$EB#$B0#$C9#$E6#$F0#$C9#$B6' Presentation Manager :'#$C6
+    + #$B0#$C6#$D9#$B0' '#$AB#$C4#$FB#$C9#$B2#$B9' '#$AB#$B8#$E2#$F0' .('#$C9
+    + #$D5#$CE' =COUNTRY '#$EC#$FB#$EB' CONFIG.SYS) '#$EC#$FB#$E9#$E4#$D0' '#$C9
+    + #$F0#$B0' '#$C7#$F0#$E4' '#$FD#$E4' '#$E3#$E9#$EB' :'#$E3#$E9#$EB#$09#$CB
+    + #$C7#$EE#$FB#$E8#$C9#$C6#$FB#$EE'!('#$ED#$B2#$D0#$EE' '#$B2,
+    #$E4' '#$C9#$E6' '#$F1#$C9#$B2#$D0#$B0') '#$C9#$E6' '#$F1#$C9#$B2#$D0#$B0
+    + ' '#$C9#$B0#$C6#$EB#$C6#$08#$C9#$E6' '#$F1#$C9#$B2#$D0#$B0#$06#$E7#$B2#$E6
+    + #$B9#$C9#$B6#$0D':'#$F1#$E6#$BF' '#$FA#$E4' '#$B8#$EB#$B2#$E9#$D9#$09#$B8
+    + #$FB#$C9#$B0#$F0#$B0#$C6#$FB#$B6#$07#$B8#$B2#$FB#$D2#$F0#$D2#$C5#$10#$EC
+    + #$FB#$EB' '#$C9#$B2#$D5#$E2' '#$E3#$FB#$B0' '#$C9#$B2#$C1#$1A':'#$F0#$F2
+    + ' '#$C6#$F0#$BF#$F0#$EB' '#$FD#$D0' '#$FA#$E4' '#$EA#$B2#$EE' '#$FA#$CE
+    + #$B0' '#$B3#$BF#$05#$E5#$EE#$E8#$F0#$B4#$03#$CB#$FB#$B9#$14#$B3#$B2#$B9
+    + #$E4' '#$B2#$EB#$EE#$F2#$C9' '#$FA#$E4' '#$CB#$C7#$EE#$B2#$EB#$E4#$09#$EC
+    + #$FB#$E8#$C6#$B4' '#$EA#$B2#$EE#$13':'#$ED#$D0#$F0#$E8#$F0#$CB#$FB#$C9' '#$FA
+    + #$E4' '#$ED#$FB#$C9#$E4#$CE#$B0#$07#$FA#$B4#$B2#$FB#$EB#$B2#$E4#$03#$C4
+    + #$C9#$CE#$08#$C4#$C9#$CE' '#$B0#$C9#$F3#$E6#$05#$BA#$FB#$E8#$F0#$C9#$07
+    + #$F1#$FB#$EE#$B2#$D5#$C9#$B4#$13'(Sumy) '#$F1#$D2#$B2#$E9#$C5' '#$C9#$B2
+    + #$E4#$C6#$F0#$C5#$05#$CD#$EE#$F8#$B2#$CE#$08':'#$C9#$B2#$E4' '#$B0#$C6#$BF
+    + #$0E':'#$C9#$B2#$E4,
+    ' '#$B0#$C6#$BF' '#$B8#$CE#$C9#$F3#$E0#$0F':'#$C9#$B2#$E4' '#$B0#$C6#$BF
+    + ' '#$F9#$C9#$B2#$D0#$D9#$B0#$10':'#$C9#$B2#$E4' '#$B0#$C6#$BF' '#$B2#$E4
+    + ' '#$C9#$B0#$CB#$F2#$16#$C9#$F0#$C9#$CE' '#$B5#$B2#$BB' '#$E3#$CE#$FB#$C7
+    + ' '#$CB#$B0#$C9#$C6' '#$C9#$F0#$C6#$08#$C9#$F0#$C9#$CE' SSH'#$08#$C9#$F0
+    + #$C9#$CE' '#$B3#$FB#$F0#$0E#$C9#$F0#$C9#$CE' '#$B2#$E4' '#$EC#$F0#$E9#$FB
+    + #$F4#$E4#$0F#$FA#$E8#$B2#$E2#$EE' '#$FA#$E4' '#$EC#$F0#$C9#$B2#$FB#$CE#$06
+    + #$E7#$B2#$B4' '#$BA#$E0#$13'Klondike - '#$C9#$F8#$FB#$BB#$FB#$E8#$F0#$CE
+    + #$0A#$E5#$EE#$C9#$CE' '#$FA#$F8#$B0#$F0#$F2#$1A':'#$C9#$FB#$C5#$B2#$B9' '#$FA
+    + #$E4' '#$E3#$E9#$E4' '#$FD#$C9#$F2#$F0#$C6' - '#$CD#$EF#$B2#$EB#$92'.Alt+F4 '#$AB
+    + 'Backspace '#$AB'Del '#$AB'F5 '#$AB'('#$CB#$F0#$C7#$EE#$F0') Ctrl+Esc '#$AB
+    + '('#$F0#$EE#$FB#$EB') Shift+F10 '#$AB'Enter '#$AB#$C9,
+    #$FB#$B9' :'#$C7#$C9#$F0#$B4' '#$FA#$E4' .'#$FD#$F2' '#$B2#$B9#$E8#$F0#$F4
+    + #$E4' '#$F0#$EE#$FB#$EB' 2 '#$ED#$BB#$B4' '#$AB#$FD#$F2' '#$B2#$B9#$E8#$F0
+    + #$F4#$E4' '#$E3#$E9#$E4' '#$B0#$C9#$F2#$F0#$C6' '#$AB#$FD#$F2' '#$B2#$B9
+    + #$EE#$C1' '#$E3#$E9#$E4' :'#$CD#$EF#$B2#$EB#$07#$B8#$B2#$FB#$C9#$B2#$EB
+    + #$D0#$11#$B8#$B2#$FB#$C9#$B2#$EB#$D0' '#$FA#$E4' '#$EC#$F0#$E9#$FB#$F4#$E4
+    + '/('#$B3#$F8#$B2#$DD' GAMERS.DLL) '#$EC#$FB#$F3#$EE' '#$B3#$B2#$FB#$B9#$CE
+    + #$C6' '#$B8#$B2#$FB#$C9#$B2#$EB#$D0' '#$FA#$E4' '#$EC#$F0#$E9#$FB#$F4#$E4
+    + #$15#$B8#$B2#$FB#$C9#$B2#$EB#$D0' '#$FA#$E4' '#$B8#$C9#$B0#$C9#$C3' '#$F1
+    + #$BF#$C9#$C6#$05#$ED#$C7#$FB#$F0#$CE#$0A#$C7#$EE#$FB#$E8#$C9#$CB#$BB#$F8
+    + #$F0#$CE#$08#$EC#$FB#$C9#$E4' '#$DF#$C8#$C3#$0F':'#$B8#$EB#$B2#$E9#$D9' '#$FA
+    + #$E4' '#$FA#$CE#$EE#$C9#$E4#$04#$EA#$B2#$D6#$EE#$0D#$EA#$B2#$D6#$EE' OS2-Zero'#$0D
+    + #$B8#$D6#$B2#$E0#$C3' '#$FA#$E4' OS/2'#$09#$E7#$F0#$C6#$BF' '#$F9#$C9#$F0
+    + #$C6,
+    #$11':'#$CB#$F8#$B2#$CE' '#$B2#$E4' '#$C9#$E6' '#$F1#$C9#$B2#$D0#$B0#$08
+    + #$C9#$E0#$B4' '#$DB#$B0#$C9#$CE#$09#$FA#$BF#$F0#$E8#$B2#$EE#$E4#$FB#$BB
+    + #$0C#$C0#$EE#$B2#$BF' '#$FA#$E4' '#$F4#$BF#$F0#$B4#$0F#$ED#$B2#$C3#$B9#$EB
+    + #$B0' '#$E5#$EE#$F0#$FB#$F8#$B0#$C9#$C7#$09#$B2#$BB#$B2#$E4' '#$F0#$C9#$FB
+    + #$CB#$0C'3D '#$B2#$BB#$B2#$E4' '#$F0#$C9#$FB#$CB#$05#$ED#$B0#$F0#$EE#$D9
+    + #$06':'#$ED#$B0#$F0#$EE#$D9#$0C':'#$ED#$B0#$F0#$EE#$D9' '#$B2#$E4' '#$FD
+    + #$D0#$0E#$C9#$B2#$EE#$FB#$EB' '#$FD#$E4' '#$FA#$F8#$F0#$EE#$F2#$05#$EA#$BF
+    + #$C9#$B9#$EB#$08#$ED#$B0#$C6' '#$FD#$F2#$F0#$C1#39'.'#$EC#$FB#$C9#$E4' '#$C6
+    + #$EE#$B4' '#$E3#$FB#$B0' .'#$EC#$FB#$F2' '#$FA#$E9#$F4#$E4' '#$CB#$F0#$C7
+    + #$EE#$F0' '#$F1#$C6#$B2#$FB#$CB' '#$B8#$F3#$B4'&.'#$EC#$FB#$C9#$E4' '#$C6
+    + #$EE#$B4' '#$EA#$B0#$C9#$E6#$F0#$C9#$B6' '#$FA#$F8#$F0#$E4' :'#$ED#$D0#$FB
+    + #$CE' '#$F1#$C6#$B2#$FB#$CB' '#$B8#$F3#$B4#$08':'#$EC#$B2#$FB#$E0#$B0#$C9
+    + #$BB'$.'#$B2#$B9#$E4#$CE' '#$B2#$BF' '#$B0#$CA#$F0#$F4#$C1' '#$EC#$FB#$F3
+    + #$EE' ',
+    #$EC#$FB#$EB' '#$FA#$CE#$B0' '#$F0#$E4' '#$C9#$C7#$E8#$F0#$E0'>.'#$FD#$F2
+    + ' '#$B2#$B9#$B2#$EE#$B4' '#$BA#$E4' '#$BA#$C9#$B2#$D0' Ctrl+Shift '#$AC
+    + #$FA#$B9#$E4#$CE' '#$F0#$F2' '#$EC#$FB#$F3#$EE' '#$E7#$E2#$EE' '#$B2#$FB
+    + ' '#$E7#$E2#$B9#$EE#$EB' '#$F0#$FB#$F8#$B0#$C9#$C7#$12#$F1#$FB#$EB#$B2#$D6
+    + #$B9#$EE#$B0' UniPascal'#$1B':'#$EC#$FB#$C9#$E4' '#$C6#$EE#$B4' '#$FD#$CE
+    + ' '#$EA#$D6#$B9#$EE#$EB' '#$FD#$E4' '#$EC#$F0#$EB#$B2#$E4#$18#$BA#$FB#$C9
+    + #$E4#$EE#$E4' '#$C9#$F0#$B0' '#$BA#$EE#$EB#$FB#$CE' - VCCTL'#$11#$EC#$FB
+    + #$C9#$E4' '#$E7#$E0#$E2#$EB' '#$C9#$BB#$F0#$FB#$B6#$EB#$E4#$03#$CB#$B4#$CE
+    + #$08#$CB#$B4#$CE' '#$B0#$C9#$F3#$E6#$06#$B8#$FB#$CB#$B2#$BF#$EB#$0A#$C9
+    + #$D6#$B2#$EE' '#$C9#$FB#$F0#$D2#$B9#$0A#$C9#$D6#$B2#$EE' '#$F0#$FB#$C7#$FB
+    + #$F0#$11#$C9#$B2#$B9#$E0#$C9' '#$FA#$E4' '#$C9#$E6' '#$F1#$C9#$B2#$D0#$B0
+    + #$11'(0,5) '#$C9#$E0#$D2' '#$FA#$F8#$B0#$C6#$B9#$B4#$B0#$13#$EC#$FB#$F8
+    + #$B2#$F4#$E4,
+    #$C6' '#$F0#$C7#$EE#$F0' '#$F1#$C6#$F0#$BF#$F0#$EB#$12#$EC#$FB#$CA#$F0#$BF
+    + ' '#$C9#$B4#$EB#$EE' '#$EC#$FB#$EB' '#$EA#$B2#$EE#$1A'.'#$EA#$B0#$C9#$E6
+    + #$F0#$C9#$B6' '#$B2#$E8#$B0#$F0' '#$FD#$EE#$FB#$C6' '#$F1#$EE' '#$B3#$B0
+    + #$F0#$BF#$08#$EC#$FB#$F3#$EE' '#$F4#$C1#$E4#$1C#$EC#$FB#$F8#$B2#$EE#$B4
+    + ' '#$F1#$EE' '#$FD#$D0' '#$C9#$F0#$B0' '#$EC#$FB#$C9#$E4' '#$C9#$B0#$C6
+    + #$C9#$B4#$C5#$10#$F1#$C9#$B2#$EE#$E4' '#$F1#$B2#$FB#$CE' '#$AB#$C6#$FB#$E0
+    + #$CE#$09'1 '#$ED#$BB#$B4' '#$DF#$C9#$D2#$11'(1 '#$ED#$BB#$B4' '#$C9#$F0
+    + #$B0') 2 '#$ED#$BB#$B4#$1A'('#$F4#$B9#$B2#$F2' '#$EC#$FB#$F8#$B2#$B4') '#$ED
+    + #$BB#$B4' '#$FD#$F8#$F0#$F2' '#$FD#$E8#$C6#$B4#$0C#$E3#$E9#$E4' '#$FD#$CE
+    + ' 2 '#$ED#$BB#$B4#$16#$E3#$E9#$E4' '#$FD#$CE' ('#$FA#$EE#$B2#$FB#$EB#$C9
+    + #$C6') 3 '#$ED#$BB#$B4#$1E#$E3#$E9#$E4' '#$B0#$C9#$F2#$F0#$C6' '#$FD#$CE
+    + ' 1 '#$ED#$BB#$B4' '#$C9#$B6' '#$B5#$B2#$BB' '#$E3#$CE#$FB#$C7#$0F#$B2#$E8
+    + #$B0#$F0' '#$F4#$B9#$B2#$F2' '#$EC#$FB#$F8#$B0#$C6#$08'.',
+    '..'#$E7#$FB#$D2#$E0#$B9#$07'.'#$EC#$FB#$F8#$B2#$B4#$C6#$0C'.'#$FD#$F2' '#$E7
+    + #$E0#$E2#$EB' '#$C9#$F0#$B0'.'#$EC#$FB#$F2' '#$FD#$B9#$C9#$E4' '#$E7#$B2
+    + #$EB#$DA#$B9#$CE#$B0' '#$EA#$B0#$C9#$E6#$F0#$C9#$B6' '#$FD#$E8#$B0#$F0' '#$FD
+    + #$EE#$E9#$C1' '#$EC#$FB#$EB' '#$C6#$DA#$B4' '#$C9#$F0#$B0#$11#$EC#$FB#$EB
+    + ' Hz '#$C6#$C6#$DA#$B9' '#$F9#$C6#$F0#$EB#$D9#$0F#$B2#$E8#$B0#$F0' '#$F4
+    + #$B9#$B2#$F2' '#$EC#$FB#$F8#$B2#$B4#$0D'(32 x 32) '#$B0#$CA#$B4#$06#$E3
+    + #$B9' '#$E3#$E9#$E4#$0D#$FD#$EE#$C9#$E4' '#$C6#$EE#$B4' '#$EA#$B2#$D6#$EE
+    + #$0E#$FD#$EE#$C9#$E4' '#$DF#$C8#$C3' '#$C9#$C7#$E8#$F0#$E0#$18#$FD#$EE#$C9
+    + #$E4' '#$DF#$C8#$C3' '#$BA#$E4' '#$BA#$C9#$B2#$D0' '#$B2#$FB' '#$E7#$F8
+    + #$B2#$E0'!'#$C6#$B0#$C6#$DA#$B9' '#$FA#$E4' '#$EC#$F0#$E6#$EE#$C9' x '#$FA
+    + #$F8#$B2#$C1#$EE#$F0#$B0' x '#$FA#$F8#$B0#$CA#$F0#$C1#$10#$F1#$C9#$B2#$EE
+    + #$E4' '#$C6#$FB#$E0#$CE' '#$AB#$F1#$B2#$FB#$CE#$0D'(16 x 16) '#$EA#$B2#$D9
+    + #$0F#$EC#$FB#$E8#$F0,
+    #$F4#$E4' '#$F0#$C7#$EE#$F0' '#$FA#$F8#$EE#$08'0.1 '#$F1#$C5#$CE#$EE#$1B
+    + '...(~A)'#$EC#$FB#$C9#$E4' '#$B8#$CE#$C9#$C6'/'#$EC#$FB#$C1#$EE#$B2#$BF
+    + ' '#$E3#$CE#$C7#$09'(~F)'#$C9#$C7#$E8#$F0#$E0#$10'(~P)'#$C9#$C7#$E8#$F0
+    + #$E0' '#$FA#$F8#$B2#$E8#$B2#$B4#$16'(~E)'#$C9#$C9#$F0#$E9#$B6#$CE#$E4#$FB
+    + #$B0' OS2-Zero'#$16'(~E)'#$EC#$FB#$C9#$E4' '#$C6#$EB#$AF#$C9#$B4' '#$B8
+    + #$B2#$FB#$C9#$B2#$EB#$D0#$0C'(~C)'#$EC#$FB#$C9#$E4' '#$C6#$EE#$B4#$0E'(~C)'#$E7
+    + #$F8#$B2#$E0' '#$C7#$EE#$B2#$EB#$E4#$16'...(~F)'#$EC#$FB#$C9#$E4' '#$BA
+    + #$FB#$EB#$C9#$B2#$E0' '#$E3#$CE#$C7#$12'(~T)'#$EA#$D6#$B9#$EE#$EB' '#$B2
+    + #$E4' '#$EC#$F0#$EB#$B2#$E4#$10'(~B)'#$C9#$FB#$F0#$D2#$B9' '#$B5#$FB#$EB
+    + ' '#$BA#$B4#$19'...(~I)'#$EC#$FB#$C9#$E4' '#$C6#$EB#$AF#$C9#$C6' '#$B8#$B2
+    + #$FB#$C9#$B2#$EB#$D0#$13'(~I)'#$B8#$B2#$EB#$F0#$E9#$DA#$EB' '#$FA#$E4' '#$EA
+    + #$B2#$D6#$EE,
+    #$10'(~I)'#$EC#$FB#$BB#$E8#$B0' '#$B3#$B2#$C5#$B9#$EE#$B0#$15'(~H)'#$BA
+    + #$B6#$EB#$B0#$C9#$B6' '#$C7#$EE#$B2#$EB#$E4' '#$EC#$B2#$F3#$FB#$12'(~L)'#$B8
+    + #$CE#$C9#$F3#$E0' '#$FA#$E4' '#$CB#$F0#$C7#$EE#$F0#$13'(~E)('#$C7#$FB#$B6
+    + ' '#$BA#$F0#$EE') '#$EA#$FB#$EB#$C9#$B9#$0E'(~W)'#$C9#$CB#$EF#$B0#$C9#$B4
+    + ' '#$B3#$FB#$F0#$0C'(~U)'#$B3#$FB#$B9#$C9#$B9' '#$FD#$B4#$07'(~N)'#$B2#$FB
+    + #$EE#$0A'(~O)'#$EC#$FB#$E8#$F0#$F4#$E4#$16'...(~S)'#$B8#$B2#$B4#$FB#$B9
+    + #$C9#$B9' '#$FA#$E4' '#$EA#$B2#$D6#$EE#$0B'(~P)'#$B8#$B2#$FB#$D2#$F0#$D2
+    + #$C5#$0D'(~A)'#$EC#$FB#$C6' '#$B3#$FB#$B9#$C9#$B9#$15'...(~D)'#$B8#$B2#$FB
+    + #$C9#$B2#$EB#$D0' '#$FA#$E9#$FB#$D2#$E0#$B9#$0B'(~O)'#$EC#$FB#$BB#$EE#$B2
+    + #$F4#$C1#$07#$B8#$B2#$B4#$FB#$B9#$C9#$B9#$0B'1 '#$CB#$B0' 1 '#$F1#$C3#$E0
+    + #$D2#$1F'.'#$FD#$F2' '#$B2#$B9#$FB#$C6' '#$E7#$C6#$B4' '#$ED#$B2#$B4#$CB
+    + ' '#$B0#$C9#$F0#$E0' '#$B5#$B2,
+    #$BB' '#$E3#$CE#$FB#$C7#$09'(~T)'#$EC#$FB#$BB#$B2#$E4#$0C'(~C)'#$EC#$FB
+    + #$C9#$E4' '#$E7#$E2#$EE#$0E'(~P)'#$EC#$FB#$C9#$E4' '#$EC#$B2#$B6#$CE#$C1
+    + #$11'(~A)'#$EC#$FB#$C9#$E4' '#$B3#$C5#$B9#$EE#$EB' '#$B3#$CE#$0D'(~R)'#$EC
+    + #$FB#$C9#$E4' '#$F1#$CB#$B2#$B9#$0F'...(~D)'#$EC#$FB#$C9#$E4' '#$DF#$C8
+    + #$C3#$10'...(~N)'#$EC#$FB#$E8#$C6#$B4' '#$EA#$B2#$EE#$16'(CMD.EXE '#$A4
+    + #$C2#$E1' '#$B3#$CC#$DA#$A2#$BF#$DA#$A2')'#$EA#$1B'(VirtualBox: '#$D7#$81
+    + #$BA#$DA' Ctrl+Del)'#$07'12 '#$B6#$80#$BD#$E1#$07'24 '#$B6#$80#$BD#$E1#$07
+    + '3 '#$D7#$B3#$DB#$80#$BD#$07'5 '#$D7#$B3#$DB#$80#$BD#$03#$D4#$80#$BF#$0B
+    + #$B5#$81#$D1#$CA#$DA#$C2' '#$AC#$BA#$80#$BD#$03#$CC#$C4#$C4#$0A#$CC#$C4
+    + #$C4' - '#$C4#$E1#$D7#$E9#$0A#$CC#$C4#$C4' - '#$CC#$DA#$A9#$D7#$0B#$BF#$E2
+    + #$D7#$B3#$BD#$DA#$C8' '#$CC#$C4#$C4#$07#$CC#$C4#$C4'(~H)',
+    #$07#$A4#$D1#$CA#$DA#$C6#$DC#$A5#$05#$BA#$CF#$CC#$C6#$DC#$0E#$B8#$80#$C6
+    + ' '#$A8#$81#$C2#$E1' '#$A8#$C2#$CF#$C6#$DA#$0D#$D1#$DA#$C2#$DC#$C6#$DC' '#$A4
+    + #$CC#$CF#$DC#$B3#$DA#$0C#$A4#$81#$B4#$CF' '#$A8#$D1#$BD'-'#$C9#$E1#$CF'!'#$B4
+    + #$DE#$C6' '#$D7#$80#$B8#$DA#$CF' '#$C8#$E8#$CF#$C1#$DA#$D1#$DC' '#$C4#$DC
+    + ' 3D '#$D7#$CF#$DC#$CF' '#$CF#$B8#$C6#$DA#$0B#$AD#$A2#$B5#$D1#$E5'-'#$D7
+    + #$E2#$B3#$D7#$C6#$1C#$D7#$DA#$D1', '#$CC#$D8#$DC#$C6#$DA', '#$C4#$DB#$C6
+    + ' (YYYY/MM/DD)'#$07#$CF#$81#$C4' '#$B3#$CF#$E5#$04#$BB#$D1#$B3':'#$08#$D1
+    + #$DA#$B5#$DE' '#$B3#$CF#$E5#$16#$B4#$E5#$D1#$E8#$D8#$C1' '#$D1#$A7' Ctrl+Alt+Del'#$11
+    + #$C4#$DD#$C8#$D8#$DB#$CF' '#$CA#$DA#$A4#$C4' (PM):'#$0A#$CB#$D4#$C6' '#$C6
+    + #$DB#$CF#$CC#$DA#$C1#$0F#$D7#$80#$B3#$DD#$B8#$DB#$C2' '#$C8#$DD#$CF#$DA
+    + #$D1#$E1#$B4#$05#$B8#$DA#$A2#$C4#$DC#$08#$CA#$80#$C4' '#$B3#$CF#$C6#$DA
+    + #$0A#$CA#$80#$C4' '#$B3#$CF#$E5'...'#$06#$BA#$E5#$C2#$DB#$D7#$E9,
+    #$0B#$B4#$B5#$E5#$D1' '#$D4#$DB#$B5#$DB#$A5#$C6#$0B#$BF#$DB#$BA#$DC#$BD
+    + #$D1' '#$C5#$DD#$C6#$DC#$09#$A5#$D7#$BD#$E8#$CF#$E1#$D1#$DC#$A5#$17#$C4
+    + #$DD#$C8#$D8#$DB#$CF' '#$C2#$E5#$A2' '#$C8#$D8#$DB#$D1#$DA#$A2' (AM):'#$0D
+    + #$D8#$D4#$DA#$CA#$DA#$BA#$E9#$DC' 1942'#$0E#$CA#$80#$C4' '#$B3#$CF#$E5'(~D)...'#$0A
+    + 'A: '#$C2#$E5#$A2' DOS'#$13#$C8#$DE#$CF#$DC' '#$D7#$B3#$CF#$DC#$C6' Atari ST'#$0E
+    + 'Atari ST '#$D4#$DB#$80#$BF#$E5#$0A'Bash '#$D4#$DB#$80#$BF#$E5#$0F#$C8#$DE
+    + #$CF#$DC' '#$D7#$B3#$CF#$DC#$C6' Bash'#$0E'WIN-OS/2 '#$D4#$DB#$80#$BF#$E5
+    + #$13#$C8#$DE#$CF#$DC' '#$D7#$B3#$CF#$DC#$C6' WIN-OS/2'#$17'Zero PowerSheller '#$D4
+    + #$DB#$80#$BF#$E5#$1C#$C8#$DE#$CF#$DC' '#$D7#$B3#$CF#$DC#$C6' Zero PowerSheller'#$03
+    + #$BA#$80#$B5#$0E#$BD,
+    #$E2#$A2#$B3#$DA#$A2' '#$C4#$DC' '#$D1#$82#$DA#$A7#$0B#$D7#$CC#$DD#$80#$C4
+    + #$CF#$DC' '#$BA#$80#$B5#$07#$CA#$E2#$D1#$BA#$DC#$A4#$CC#$07#$CA#$DB#$D1
+    + #$DC#$A4#$CF#$BF#$05#$B8#$DB#$81#$BD#$DA#$04#$C6#$DC#$D1#$DA#$0B#$B5#$DE
+    + #$82#$E8#$D8#$DA' '#$C6#$DC#$D1#$DA#$06#$C6#$E5#$BD#$C8#$E2#$BF#$05#$C9
+    + #$DA#$A2#$D7#$DC#$13#$CA#$BD#$C6' 1: '#$B8#$E5#$C1', '#$B4#$E5#$D1#$E8#$D8
+    + #$C1#$DA#$13#$CA#$BD#$C6' 2: '#$CC#$DC#$C6#$DE', '#$B6#$D7#$DC#$BD#$C1#$DA
+    + #$08#$CA#$E8#$CF#$DA#$BA#$E9#$DC#$D1#$05#$B3#$DA#$A2#$D7#$DC#$07#$D7#$E9
+    + #$E8#$CF#$E2#$BF#$CF#$04#$CB#$DE#$CF#$DA#$07#$BF#$E2#$D7#$B3#$BD#$DA#$C8
+    + #$09#$B3#$E2#$D1#$B3#$DD#$D1#$E1#$BD#$CF#$06#$B3#$E2#$D1#$80#$BF#$CF#$05
+    + #$B3#$E2#$CC#$CF#$DA#$06#$B3#$E2#$C6#$E1#$BF#$DA#$09#$D7#$CC#$CF#$81#$C3
+    + #$DA#$D4#$DA#$A2#$14#$D7#$B3#$CF#$DC#$C6' '#$C4#$DC#$A5#$A2' '#$D7#$CC#$CF
+    + #$81#$C3#$DA#$D4#$DA#$A2#$07#$A6#$81#$BD' '#$C2#$E5#$82#$0F#$C2#$DC#$CF
+    + #$DA#$A2' '#$C4#$DC' '#$CA#$DD#$BB#$DA#$CF#$C2#$18#$A6#$D8' '#$B3#$80#$C8
+    + #$DB#$A9#$BD#$CF' '#$D4#$CF#$C2#$E5,
+    #$A2' '#$D4#$DB#$81#$B8' '#$D8#$E2#$04#$CA#$C4#$D1#$E5#$0A'FTP '#$B3#$D1
+    + #$DA#$A6#$80#$BD#$0D'GitHub '#$B3#$D1#$DA#$A6#$80#$BD#$0D'Gopher '#$B3#$D1
+    + #$DA#$A6#$80#$BD#$0A'IRC '#$B3#$D1#$DA#$A6#$80#$BD#$0A'SSH '#$B3#$D1#$DA
+    + #$A6#$80#$BD#$0A'SVN '#$B3#$D1#$DA#$A6#$80#$BD#$0E'Torrent '#$B3#$D1#$DA
+    + #$A6#$80#$BD#$0D'Usenet '#$B3#$D1#$DA#$A6#$80#$BD#$06#$B8#$DB#$C8#$B3#$DA
+    + #$B0#$13#$D7#$E9#$DA#$CF#$BD#$B3#$81#$BD' '#$B8#$DB#$C8#$B3#$DA#$B0'(~H)'#$09
+    + #$C8#$DE#$B9#$D1' '#$C2#$DA#$CF#$DA#$0D#$CC#$DB#$BA#$E9#$DA#$A7#$D1' '#$CF
+    + #$81#$B4#$DB#$A5#$0B#$BF#$E2#$D7#$DC#$CA#$D1' '#$CC#$DA#$C8#$B3#$06#$D7
+    + #$80#$CF#$B8#$C6#$DA#$0B#$CA#$BD#$C6' '#$D7#$80#$CF#$B8#$C6#$DA':'#$0C#$D7
+    + #$DB#$D7#$BD#$CC' '#$D7#$80#$CF#$B8#$C6#$DA#$08#$C8#$DD#$D7#$E9#$BD#$DC
+    + #$A5#$A2#$14#$C4#$DE#$CF' '#$BF#$E2#$D7#$B3#$BD#$DA#$C8' '#$B3#$DD#$C6#$E2
+    + #$B3#$D7#$E9#$C6#$16#$D4#$DC#$BF#$DC#$B0' '#$C9#$DA#$CF#$CC#$E2#$BD' ',
+    #$CA#$C4#$D1#$C1' '#$D4#$DA#$D1#$DA#$0D#$C9#$D1#$DA#$C8#$DC' '#$C4#$DC' '#$B3
+    + #$DA#$C8#$DC#$13#$BF#$E2#$D7#$B3#$BD#$DA#$C8' '#$C8#$DB#$B9#$E5#$B3#$82
+    + ' '#$CF#$80#$B5':'#$04#$CF#$80#$B5':'#$0E#$BF#$E2#$D7#$B3#$BD#$DA#$C8' '#$C4
+    + #$E1' '#$CF#$80#$B5#$0B#$C6#$DA#$82' '#$D7#$E9#$DB#$B3#$DA#$CF#$DC#$04#$B9
+    + #$E5#$BD#$DA#$15#$C9#$D1#$DA#$C8#$DC' '#$B3#$DA#$C8#$DC' '#$B3#$CF#$E5'(~Y)...'#$10
+    + #$A6#$81#$B3' '#$D8#$E5#$CF' '#$CA#$C1#$DA#$B0'(~A)'#$11#$D7#$E9#$DA#$CF
+    + #$BD#$B3#$81#$BD' '#$CA#$C1#$DA#$B0'(~S)'#$0D#$BD#$DA#$C9#$DC' '#$B4#$DA
+    + #$C1' '#$D4#$DA#$D1#$DA#$06#$A4#$D7#$CC#$DA#$C6#$DC#$0D#$B5#$DE#$82#$E8
+    + #$D8#$DA' '#$A4#$D7#$CC#$DA#$C6#$DC#$0E#$C8#$DE#$CF#$DC' '#$D7#$B3#$CF#$DC
+    + #$C6' DOS'#$06#$B8#$E2#$B3#$CF#$BA#$E9#$07#$BF#$E2#$C6#$CC#$DA#$CF#$B3#$04
+    + #$CC#$DB#$C2#$DC#$0B#$C4#$D7#$E9#$CC#$D1#$D4' '#$A4#$80#$B3':'#$1A#$A6#$D7
+    + ' '#$C2#$E5#$A2' '#$C8#$D8#$DB#$D1#$DA#$A2' '#$C8#$DD#$D7#$E9#$BD#$DC' '#$CC
+    + #$80#$B5#$E5':'#$0C#$CF#$D7#$DA#$A6#$C1#$B3' ',
+    #$B8#$DB#$81#$C2#$CF#$11'HTML '#$C4#$D7#$C2#$DA#$D4#$E1#$BA#$E9'(~H)'#$11
+    + #$D1#$DB#$B4#$C2' '#$C4#$D7#$C2#$DA#$D4#$E1#$BA#$E9'(~T)'#$06#$BF#$E5#$CC
+    + #$DC#$C6#$E5#$05#$C9#$E5#$D1#$BF#$CF#$0B#$C4#$E5#$D8#$CF#$DA' '#$B3#$D1
+    + #$DB#$81#$B3#$85#$C4#$E5#$D8#$CF#$DA' '#$B3#$D1#$DB#$81#$B3': '#$D7#$D1
+    + #$DA#$A7#$BF#$CF' '#$B4#$DB#$D7#$B3#$DA#$B0', '#$C9#$DB#$CF' '#$BA#$DA#$A2
+    + #$B8' '#$B4#$E1#$C2#$CF' '#$D4#$DB#$81#$B8' '#$C4#$E5#$D8#$CF#$DA' '#$B3
+    + #$D1#$DB#$81#$B3' '#$B3#$CF#$E5' ('#$C8#$B9#$DA#$C1' '#$D8#$E5#$C1' '#$C2
+    + #$E1' '#$CF#$80#$B5' '#$CA#$C4#$D1#$C4#$DA' '#$D8#$E2')'#$EA' '#$B5#$C2
+    + #$DC': '#$CC#$DA#$A9#$D7' '#$C4#$DC' '#$A6#$81#$B3#$E5' '#$D8#$CF#$B3#$C2
+    + ' '#$C2#$E1' '#$C8#$DD#$A5#$A6#$80#$BD#$CF' '#$C4#$DC' '#$C4#$DE#$CF#$DC
+    + #$EA#$06#$D7#$E9#$C2#$CF#$80#$BA#$05#$D7#$B3#$CF#$DC#$C6#$12#$D8#$E2#$B3
+    + #$D7#$DA#$BF#$E2#$D7#$DC#$CC#$D1' '#$D7#$80#$C8#$DA#$C4#$B3#$05#$A6#$C6
+    + #$C8#$DD#$BD#$04#$D7#$C8#$E1#$C6#$0B'OpenGL '#$BA#$DA#$A2,
+    #$B8#$0B#$A6#$81#$C3#$E1' '#$A4#$BA#$E9#$CC#$DA#$B0#$11#$D7#$80#$CD#$DD
+    + #$B3#$C2' '#$CF#$DA#$BA' '#$A4#$CC#$CF#$DC#$B3#$DA#$0B#$B4#$DD#$C4#$DA#$A7
+    + ' '#$CC#$D7#$E9#$DC#$C6#$11'OS2-Zero '#$AD#$B3#$D7#$C8#$D1#$E5#$CF#$CF#$05
+    + #$D4#$DB#$80#$BF#$E5#$09'DOS '#$D4#$DB#$80#$BF#$E5#$0A'OS/2 '#$D4#$DB#$80
+    + #$BF#$E5#$0A#$D1#$E6#$B5' '#$A5#$C9#$E9'...'#$0A#$B3#$CC#$DA#$A2#$BF' '#$C9
+    + #$DA#$A7#$D1#$09#$BF#$DA#$BD#$DA' '#$C9#$DA#$A7#$D1#$07#$C9#$DB#$C6#$D1
+    + #$E2#$A2#$BF#$0C#$D7#$CC#$E1#$A2' '#$C4#$DA' '#$CF#$DE#$C8':'#$06#$C9#$DA
+    + #$CF#$CC#$E2#$BD#$06#$C9#$E9#$CF#$DA#$A2#$D7#$09#$C2#$DA#$BA#$E9#$DA' '#$C4
+    + #$CF':'#$02#$A5#$CC#$0C#$BA#$80#$C2#$CF' '#$C8#$E8#$CF#$CA#$80#$C5#$B3#$0C
+    + #$B3#$DA#$CF#$BA' '#$C8#$E8#$CF#$CA#$80#$C5#$B3#$0F#$B6#$D7#$DC#$BD#$E5
+    + ' '#$A4#$C2#$E1' '#$B9#$81#$BF#$E5':8'#$B3#$DB#$D7#$E1' '#$D4#$D7#$C2#$DE
+    + ' '#$C6#$DE#$80' '#$CC#$DB#$BD#$DA#$A8#$C1' '#$D1#$A7' '#$D7#$E9#$E8#$CF
+    + #$E2#$BF#$CF' '#$A8#$81#$C2#$E1' '#$B6#$D7#$DC#$BD#$E5' ',
+    '('#$CC#$DA#$A9#$D7' '#$CA#$BD#$C6' 2)'#$EA#$0C#$B8#$DB#$81#$BD#$DA' '#$D1
+    + #$D8#$DE' '#$B3#$C1#$04#$BF#$81#$BF#$DE#$0F'OS2Zero '#$D1#$A7' Grep'#$0A
+    + #$D8#$D1#$B3#$DA' '#$D7#$D1#$E1#$BD#$DC#$0C#$B5#$DE#$82#$E8#$D8#$DA' '#$D7
+    + #$D1#$E1#$BD#$DC#$0D#$C9#$E8#$CF#$E2#$B3#$BD#$D1' '#$D7#$DB#$CF#$BA#$B3
+    + #$0C#$D7#$DD#$BF#$E5#$B3#$DD' '#$D7#$DB#$CF#$BA#$B3#$0C#$CB#$DD#$D1#$E1
+    + #$B4#$DA' '#$D7#$DB#$CF#$BA#$B3#$11#$D7#$E9#$CA#$C4' '#$CA#$DD#$BB#$DA#$CF
+    + #$C2' '#$D7#$DB#$CF#$BA#$B3#$04#$D7#$CC#$DA#$A2#$06#$A6#$C2#$DB#$D8#$DA
+    + #$D7#$16#$A6#$81#$B3' '#$B9#$E5#$BD#$E1' '#$C9#$DA#$CF#$CC' '#$C4#$DC' '#$B3
+    + #$D8#$DA#$C1#$DC#$16#$D8#$DA#$B3#$DC' - '#$A5#$CF#$B3#$BD#$DB#$B3' '#$B3
+    + #$E6#$CC#$DC' '#$D1#$DC#$B5#$03#$B6#$82#$DC#$1C#$D4#$D7#$C2#$DE' '#$A6#$81
+    + #$C3#$E1' '#$C6#$D8#$DC#$A2' '#$B9#$81#$BF#$DC' '#$BA#$DA' '#$D7#$B3#$C4
+    + #$DC#$EA#$0D#$D7#$DB#$D7#$BD#$CC' '#$BA#$DA#$C1#$B3#$DA#$CF#$DC#$0B#$C8
+    + #$DD#$D1#$DA#$82#$DC' '#$D8#$CC#$D1#$DA#$12'OS/2 '#$B3#$CC,
+    #$DA#$A2#$BF' '#$C8#$E8#$CF#$E5#$A2#$C8#$BD#$04#$A6#$BD#$D1#$DC#$04#$BA
+    + #$C8#$DA#$C6#$04#$C8#$DC#$D1#$DA#$05#$B4#$E1#$BF#$DA#$A2#$1C#$C4#$DB#$C6
+    + ', '#$CC#$D8#$DC#$C6#$DA', '#$D7#$DA#$D1' (DD/MM/YYYY)'#$10'Smilings '#$C4
+    + #$DC' '#$C8#$CF#$D1#$E5'#'#$CB#$DA#$D7#$E9#$DA' CONFIG.SYS '#$D4#$DB#$81
+    + #$B8' '#$CF#$81#$B4#$DC' '#$BA#$DA#$A2#$C4#$DC' '#$D8#$E2#$05#$CB#$DA#$D7
+    + #$E9#$DA'$'#$C8#$E8#$CF#$E5#$B5#$CF#$DA#$CC#$DA#$A2' '#$C4#$DC' '#$CB#$DA
+    + #$D7#$E9#$DA' (SET LANGUAGE=):&'#$B3#$DA#$CF#$BA' '#$C8#$E8#$CF#$CA#$80
+    + #$C5#$B3' (TASKMGR.EXE) '#$C6#$D8#$DC#$A2' '#$D1#$81#$CB#$DB#$A5#$EA#$05
+    + #$C8#$D1#$80#$CA#$CF#$07#$BF#$CF#$DA#$A7#$D4' A'#$09'MP3 '#$C8#$D1#$E1#$A4
+    + #$CF#$07#$BF#$CF#$DA#$A7#$D4#$DA#$A2#$04#$D8#$E6#$D1#$DC#$08'Smilings'#$14
+    + #$CC#$80#$B5#$D1' '#$D4#$DA#$D7#$DC' '#$C4,
+    #$E1' '#$CA#$DD#$D1#$CA#$DD#$D1#$E1#$0E#$D7#$CF#$C4' '#$CF#$DD#$81#$C2' '#$B4
+    + #$E1#$BF#$DA#$A2#$0A#$D4#$DB#$80#$BF#$E5' '#$D7#$DE#$B8#$DC#$0B#$D4#$DB
+    + #$80#$BF#$E5' '#$D7#$DE#$B8#$DC':'#$19#$BF#$E2#$D7#$B3#$BD#$DA#$C8' '#$B8
+    + #$DA#$D1#$DE' '#$D8#$E5#$C1' '#$C2#$E1' '#$D1#$E5#$B5#$E5':'#$07#$CC#$C6
+    + #$E5#$CF#$80#$BA#$C6#$04#$D1#$80#$CC#$DA#$0F#$C6#$DB#$D7#$E9#$DA#$C6' '#$C4
+    + #$DC' '#$D1#$80#$CA#$DA#$A7#$0D#$B5#$DE#$82#$E8#$D8#$DA' '#$B3#$DB#$CF#$CC
+    + #$B8#$DC#$17'Shift + '#$CA#$BD#$C6' 1 '#$C6#$DA#$D1' '#$B3#$D1#$DB#$81#$B3
+    + #$07#$BA#$E6#$A6#$D7#$BD#$DB#$B3#$04#$B5#$C1#$DB#$C2#$0A#$D7#$E9#$CA#$C4
+    + ' '#$A8#$D7#$C2#$DA#$C4#$09#$B3#$E5#$BF' '#$A8#$D7#$C2#$DA#$C4#$0C#$C8#$E8
+    + #$CF#$D7#$80#$B5' '#$CC#$DC#$C6#$DE':'#$0F'Telegram '#$D7#$DD#$C6#$E1#$D8
+    + #$E1#$03#$CC#$DA#$C8#$07#$CC#$DC#$BD#$E8#$CF#$DB#$B3#$08#$B3#$80#$C6#$B4
+    + #$BA#$DE#$CF#$DA#$04#$CC#$E6#$D7#$CC#$05#$C6#$CC#$DE#$C6#$E1#$1C#$CC#$D8
+    + #$DC#$C6#$DA', '#$C4#$DB#$C6', '#$D7#$DA#$D1' (M',
+    'M/DD/YYYY)'#$0C#$CC#$E1#$CF#$DA' '#$B8#$DB#$82#$DC#$A5#$B6#$CF#$09#$CC
+    + #$D1#$BD#$DC#$CC#$DC#$BF#$DC#$A5#$0D#$D4#$E2#$81#$CA' '#$CA#$E8#$CF#$DA
+    + #$A9#$BA#$E9#$CF#$04#$B3#$DA#$D1#$DA#$03#$A4#$80#$B3#$05#$C6#$DA#$CF#$D4
+    + #$E1#$04#$C6#$D4#$DA#$A2#$0F'OS2-Zero '#$BF#$DC#$CA#$81#$B5#$CF#$0D#$D7
+    + #$DD#$C8#$C6#$DB#$A5#$A2' '#$C4#$DA' '#$C9#$D1#$04#$D7#$E5#$C6#$DA#$0F#$B3
+    + #$80#$C8#$DB#$A9#$BD#$CF' '#$C2#$DA#$D1#$DA#$CA#$80#$C4#$0D#$CC#$DB#$C2
+    + #$DC' '#$C4#$DA' '#$B3#$E8#$CF#$CC':'#$0A#$C2#$CA#$DA#$C4#$D1#$DA' '#$D7
+    + #$80#$C4#$06'AI '#$D7#$80#$C4#$0B#$C6#$E2#$81#$BD#$D4#$CF#$B3' '#$D7#$80
+    + #$C4#$10#$D1#$E6#$B5' '#$A6#$C6': '#$D4#$CF#$C2#$E5#$A2#$B3#$DA#$CF'"'#$C8
+    + #$D8#$DB#$D1#$DA#$A2' '#$C2#$E5#$A2' '#$B4#$DD#$81#$D1#$E8#$D8#$DC' '#$D4
+    + #$D7#$C2#$DE' '#$B4#$E5#$D1#$E8#$D8#$C1' '#$C2#$E1':'#$18#$AD#$B3#$D7#$C8
+    + #$D1#$E5#$CF#$CF' '#$D4#$DB#$81#$B8' '#$B4#$E5#$D1#$E8#$D8#$E5'(~E)'#$09
+    + #$B8#$DB#$81#$C2#$CF#$B3#$DA#$CF#$DC#$03#$CC#$DE#$D1#$10,
+    #$D4#$CF#$C1#$CC#$DA#$D1#$DA' '#$B3#$E8#$CF#$CC'(~A)'#$12#$D7#$E9#$E8#$CF
+    + #$E1#$C1#$DC' '#$A4#$C6#$DD#$D7#$DA#$CF'(~C)'#$08#$BF#$DB#$D7#$B3' '#$D4
+    + #$80#$BF#$0A#$CC#$DA#$A9#$D7' '#$C6#$D8#$DC#$A2#$EA#$08#$D7#$E5#$D1#$DC
+    + #$BD#$E1#$A4#$CF#$04#$C4#$E1#$D7#$E9#$BA#$C4#$E1#$D7#$E9': '#$C4#$E1#$D7
+    + #$E9' '#$C4#$E1' '#$B3#$E5#$BF' '#$A4#$C2#$E1' '#$CF#$DE#$C8' (CONFIG.SYS '#$D4
+    + #$DB#$81#$B8' COUNTRY= '#$D7#$C2#$CF')'#$EA' '#$D7#$CC#$DA#$A2', '#$CC#$DB
+    + #$C2#$DC', '#$A4#$80#$B3': Presentation Manager '#$C8#$E8#$CF#$E5#$B5#$CF
+    + #$DA#$CC#$DA#$A2' '#$C4#$E1' '#$CF#$DE#$C8' (OS2.INI, PM_National)'#$EA
+    + ' '#$CF#$81#$C4' '#$B3#$CF#$E5': '#$B4#$E5#$D1#$E8#$D8#$C1' '#$D4#$E1#$D1
+    + #$E1' '#$C4#$E1' '#$CC#$DD#$81#$D1'; '#$CC#$DE#$D1': '#$C4#$E1#$D7#$E9' '#$C4
+    + #$E1' '#$CC#$DD#$81,
+    #$D1#$EA#$08#$C6#$DC#$C4#$CF#$D1#$E2#$A2#$BF'%'#$C8#$DE#$B9#$D1' '#$C2#$DA
+    + #$CF#$DA' '#$C8#$DD#$A5#$A6#$80#$BD#$CF' ('#$C8#$DD#$A5#$A6#$80#$BD#$CF
+    + ' '#$C4#$DA' '#$C6#$DB#$D7#$E9#$DA#$C6')'#$07#$C8#$DD#$A5#$A6#$80#$BD#$CF
+    + #$07#$C8#$DD#$CF#$C2#$B5#$DA#$D1#$0E#$B8#$DB#$80#$C6#$E8#$D8' '#$C4#$DC
+    + ' '#$C3#$DA#$A2':'#$08#$A8#$C2#$C8#$DA#$C4#$B3#$C2#$DA#$03#$B5#$DD#$C1#$11
+    + #$A6#$81#$B3' '#$B3#$C2#$DA#$CF' '#$D4#$DB#$81#$B8' '#$B8#$DA#$CF#$1B#$BA
+    + #$C4#$E5#$A2' '#$A6#$81#$B3#$E5' '#$C6#$DA#$A2' '#$C4#$DC' '#$D4#$D7#$C2
+    + #$DE' '#$D8#$E5#$D4#$E1':'#$06#$CA#$E6#$D1#$DB#$80#$B5#$04#$C2#$E1#$BA#$E9
+    + #$0D#$B3#$CC#$DA#$A2#$BF' '#$B3#$DB#$C2#$DA#$CA#$B8#$DA#$08#$C6#$DA#$A2
+    + ' '#$CA#$C4#$D1#$E5#$12#$D7#$B3#$CF#$DC#$C6' '#$CF#$E2#$BA#$E9#$E5#$D1#$DB
+    + #$A9#$D7#$E9#$C6':'#$07#$C8#$E8#$CF#$DA#$C8#$C2#$DC#$03#$D1#$DA#$D1#$0A
+    + #$B5#$DE#$82#$E8#$D8#$DA' '#$D1#$DA#$D1#$05#$CF#$DE#$D1#$E1#$BD#$0F#$D7
+    + #$80#$CD#$DD#$B3#$C2' '#$CA#$DA#$C4#$D7#$E9#$DA#$D8#$DC#$12#$A5#$C8#$C1
+    + #$E1' '#$A5#$C8' '#$D7#$DA#$CF' (Su',
+    'my)'#$06#$D4#$DB#$B5#$DB#$A5#$C6#$07#$D4#$DB#$CB#$DA#$BA#$B3':'#$0C#$D7
+    + #$DE#$B8#$DC' '#$D4#$DB#$CB#$DA#$BA#$B3':'#$0E#$C4#$D7#$E9#$CC#$D1#$D4' '#$D4
+    + #$DB#$CB#$DA#$BA#$B3':'#$0D#$D8#$BA#$E9#$DA#$CF' '#$D4#$DB#$CB#$DA#$BA#$B3
+    + ':'#$10#$C4#$DE#$CF' '#$BF#$E2#$D7#$B3#$BD#$DA#$C8' '#$D7#$CF#$D4#$CF#$08
+    + 'SSH '#$D7#$CF#$D4#$CF#$09#$D4#$E2#$81#$CA' '#$D7#$CF#$D4#$CF#$08#$B4#$E1
+    + #$BF' '#$D7#$CF#$D4#$CF#$0E#$B5#$E8#$CF#$D8#$DB' '#$D7#$DB#$CC#$DE#$D1#$E1
+    + #$BD#$CF#$07#$C9#$DD#$81#$BD#$CA#$DA#$D1#$13#$D7#$E5#$D1#$DC#$BD#$E1#$A4
+    + #$CF' - Klondike'#$09#$D8#$D4#$DA' '#$D7#$DD#$CF#$80#$B5#$1B#$CC#$DA#$A9
+    + #$D7' - '#$C4#$E5#$D8#$CF#$E1' '#$B3#$D1#$DB#$81#$B3' '#$C4#$DC' '#$C4#$E1
+    + #$CF#$DC':'#$91#$CC#$DA#$A9#$D7': '#$B3#$D1#$DB#$81#$B3' '#$C6#$DA#$D1' '#$B8
+    + #$E5#$C1', '#$C4#$E5#$D8#$CF#$E1' '#$B3#$D1#$DB#$81#$B3' '#$C6#$DA#$D1' '#$B4
+    + #$E5#$D1#$E8#$D8#$C1#$DA', '#$CA#$BD#$C6' 2 '#$C6#$DA#$D1' '#$CC#$DC#$C6
+    + #$DE#$EA' '#$B3#$DC#$CA#$E5#$CF,
+    #$BF': '#$C2#$DC#$CF', Enter, Shift+F10 ('#$CC#$DC#$C6#$DE'), Ctrl+Esc ('#$D4
+    + #$DB#$80#$BF#$E5'), F5, Del, Backspace, Alt+F4'#$EA#$05#$A4#$80#$B3#$82
+    + #$E1#$0E#$B4#$E1#$BF#$DA#$A2' '#$C4#$E1' '#$A4#$80#$B3#$82#$E1'+'#$B4#$E1
+    + #$BF#$DA#$A2' '#$C4#$E1' '#$A4#$80#$B3#$82#$E1' '#$A8#$C8#$D1#$CA#$C5' '#$C6
+    + #$D8#$DC#$A2' (GAMERS.DLL '#$C6#$D8#$DC#$A2')'#$0F#$C2#$DA#$C8#$CC#$DA#$C6
+    + ' '#$C4#$E1' '#$A4#$80#$B3#$82#$E1#$05#$D7#$D4#$DC#$BF#$C6#$0B#$D7#$D4#$DB
+    + #$BD#$BA#$E9#$CF#$D1#$E2#$A2#$BF#$05#$CC#$DB#$BD#$DA#$B0#$0D#$CC#$DD#$C4
+    + #$CF#$DA' '#$B8#$DB#$80#$C6#$E8#$D8':'#$05#$D7#$DB#$D7#$BD#$CC#$0E'OS2-Zero '#$D7
+    + #$DB#$D7#$BD#$CC#$0C'OS/2 '#$D7#$DD#$CF#$81#$B4#$DB#$A5#$0B#$A5#$D4#$CF
+    + #$C2#$DC' '#$D7#$DA#$CF#$C1#$DC#$10#$C8#$DD#$A5#$A6#$80#$BD#$CF' '#$C4#$DA,
+    ' '#$A5#$B3#$DA#$CF':'#$08#$C8#$E2#$82' '#$CA#$C9#$E9#$CF#$08#$C2#$B3#$C6
+    + #$DA#$D1#$E5#$BA#$DC#$08#$CB#$DA#$CF' '#$BA#$DA#$A2#$B8#$10#$BF#$CF#$DA
+    + #$A7#$D4#$DB#$80#$B5' '#$A6#$CC#$C2#$DB#$D8#$DA#$C6#$0A#$B3#$DA#$BD#$DA
+    + '-'#$D7#$DB#$C9#$E9#$CF#$0D#$B3#$DA#$BD#$DA'-'#$D7#$DB#$C9#$E9#$CF' 3D'#$06
+    + #$D7#$DB#$CF#$D1#$E1#$B4#$07#$D7#$DB#$CF#$D1#$E1#$B4':'#$0F#$D4#$D7#$C2
+    + #$DE' '#$C4#$DA' '#$D7#$DB#$CF#$D1#$E1#$B4':'#$0D#$D8#$C6#$E5#$A7' '#$C4
+    + #$E1' '#$CC#$DC#$C6#$DA#$CF#$07#$A4#$C6#$DD#$D4#$DA#$C4#$B3#$08#$B8#$DE
+    + #$D8#$E1#$C4#$DA#$C6#$DC','#$CA#$D8#$DD#$C2' '#$D7#$DA#$CF#$DC#$A5#$A2' '#$D4
+    + #$DB#$80#$BF#$E5' '#$B4#$DD#$81#$D1#$E8#$D8#$DC#$A5#$A2' '#$D8#$C6#$EA' '#$A6
+    + #$81#$B3' '#$CA#$80#$C4' '#$B3#$CF#$E5#$EA'&'#$CA#$D8#$DD#$C2' '#$D7#$DA
+    + #$CF#$E1' '#$D7#$E2#$D7#$E9#$C6': '#$B3#$E5#$A7' '#$C8#$E8#$CF#$E5#$B5#$CF
+    + #$DA#$CC' '#$CA#$80#$C4' '#$B3#$CF#$E5#$EA#$08#$BD#$CF#$DA#$C9#$DC#$A5#$A2
+    + ':&'#$C9#$E5#$D1#$BF#$CF' '#$A5#$C8#$C1#$E1' '#$A5#$C8' '#$D4#$DB#$81#$B8
+    + ' '#$C6#$D8#$DC#$A2,
+    ' '#$B9#$81#$BF#$DB#$A5' '#$BA#$DA' '#$D7#$B3#$C4#$DA#$EA'G'#$BF#$CF#$DA
+    + #$A7#$D4' '#$D8#$DB#$D1#$DA#$A7' '#$BA#$DA#$A2' '#$B3#$DA#$C8#$DC' '#$C6
+    + #$D8#$DC#$A2' '#$B3#$DC#$C2#$DC' '#$BA#$DA' '#$D7#$B3#$C4#$DC'; Ctrl+Shift '#$D7
+    + #$E9#$DA#$CF#$BD#$B3#$81#$BD' '#$CA#$C1#$DA#$A8#$A2#$C4#$DA' '#$D8#$E2#$EA
+    + #$12'UniPascal '#$C8#$E8#$CF#$D7#$E9#$DA#$D7#$C6#$19#$B3#$DA#$CF#$BA' '#$C8
+    + #$E8#$CF#$CA#$80#$C5#$B3' '#$C6#$DA#$D1' '#$CA#$80#$C4' '#$B3#$CF#$E5':'#$19
+    + 'VCCTL - '#$D7#$DC#$CC#$DB#$80#$BD' '#$A4#$C2#$E1' '#$B3#$80#$B3#$CF#$DC
+    + #$BD#$13#$B3#$80#$C8#$DB#$A9#$BD#$CF' '#$C2#$DA#$D1#$DA#$CA#$80#$C4' '#$B3
+    + #$CF#$E5#$03#$D8#$CF#$DA#$0A#$B5#$DE#$82#$E8#$D8#$DA' '#$D8#$CF#$DA#$08
+    + #$A5#$CB#$DA#$D7#$DC#$B3#$CF#$C6#$0B#$C2#$D7#$D4#$DC#$CF' '#$C4#$CF#$D7
+    + #$E9#$B3#$0B#$D4#$DC#$BF#$DC#$B0' '#$C4#$CF#$D7#$E9#$B3#$0E#$C8#$DD#$A5
+    + #$A6#$80#$BD#$CF' '#$C4#$DC' '#$B5#$C2#$DC#$14#$D7#$E9#$DD#$CF#$DE#$A5#$C2
+    + #$DC' '#$D7#$DB#$C9,
+    #$E9#$CF' (0,5)'#$12#$CC#$E6#$BA#$DE#$C4#$DA' '#$D4#$DB#$80#$BF#$E5' '#$D4
+    + #$DB#$B4#$DA#$B0#$12#$C6#$DA#$A2' '#$D4#$DB#$81#$B8' '#$C6#$80#$CA#$CF' '#$BA
+    + #$E5#$82#$E5#$1A#$BA#$D4#$DA#$CA' '#$C6#$DA' '#$C4#$E1#$C1' '#$D4#$DA#$D1
+    + #$DA' '#$C8#$E8#$CF#$E5#$B5#$CF#$DA#$CC#$EA#$08#$B3#$DD#$BB' '#$C6#$D8#$DC
+    + #$A2#$19#$B8#$E1#$C2#$DA#$D4#$C6#$DC' '#$C4#$DB#$B0', '#$D4#$D7#$C2#$DE
+    + ' '#$C6#$DA' '#$CA#$C1#$DA#$B0#$12#$B8#$DB#$81#$BD#$DA', '#$B3#$DA#$D1#$DA
+    + ' '#$B3#$DB#$C6#$DA#$CF#$DA#$0B#$D7#$DB#$CF#$C9#$E9' '#$CA#$BD#$C6' 1'#$11
+    + #$CA#$BD#$C6' 2 ('#$A4#$C2#$E1' '#$CA#$BD#$C6' 1)'#$13#$CA#$C4#$D1#$E1' '#$D8
+    + #$E5#$AC' '#$CA#$BD#$C6' ('#$B4#$81#$CA#$DE')'#$0F#$CA#$BD#$C6' 2 '#$C6
+    + #$DA#$D1' '#$B3#$D1#$DB#$81#$B3#$1A#$CA#$BD#$C6' 3 ('#$D4#$DB#$B8#$B3#$DA
+    + #$CF#$D1#$E1') '#$C6#$DA#$D1' '#$B3#$D1#$DB#$81#$B3'"'#$BF#$E2#$D7#$B3#$BD
+    + #$DA#$C8' '#$A8#$81#$C2#$E1' '#$CA#$BD#$C6' 1 '#$C6#$DA#$D1' '#$C4#$E5#$D8
+    + #$CF#$DA' '#$B3#$D1#$DB#$81,
+    #$B3#$04#$D7#$81#$BA#$DE#$08#$D4#$E1#$CF#$D4#$DA'...'#$05#$C4#$81#$CA#$E5
+    + #$EA#$0F#$A4#$C2#$E1' '#$C2#$DA#$D1#$DA#$CA#$80#$C4' '#$D8#$E2#$EA'0'#$A4
+    + #$C2#$E1' '#$CA#$DA#$A4#$C4' '#$D4#$DB#$81#$B8' '#$B8#$81#$D1#$C1' '#$D4
+    + #$DA#$D1#$E1' '#$C8#$E8#$CF#$E5#$B5#$CF#$DA#$CC' '#$A6#$D7' '#$C6#$DE#$80
+    + ' '#$D4#$CF#$C2#$C4#$E1' '#$D8#$C6#$16#$B4#$82#$E8#$D8#$D4#$DC#$A2' '#$A5
+    + #$D4#$DB#$CF#$C2#$DC' Hz '#$D4#$DB#$81#$B8#$04#$B4#$81#$CA#$DE#$0E#$D4#$81
+    + #$BF#$DA' (32 x 32)'#$09#$B3#$D1#$DB#$81#$B3' '#$C2#$81#$B3#$0D#$D7#$DB
+    + #$D7#$BD#$CC' '#$CA#$80#$C4' '#$B3#$CF#$C6#$0C#$C9#$E5#$D1#$BF#$CF' '#$CC
+    + #$DB#$BD#$DA#$A8#$C1#$18#$C9#$DA#$A7#$D1' '#$BA#$DA#$A2' '#$D7#$E9#$DA#$CF
+    + #$BD#$B3#$81#$BD' '#$CC#$DB#$BD#$DA#$A8#$C1#$1D#$B8#$E6#$82#$DA#$A7' x '#$A8
+    + #$B8#$DA#$A7' x '#$CF#$80#$B5#$DA#$A2' '#$C4#$DC' '#$B5#$DB#$C1#$C2#$DC
+    + #$12#$B3#$DA#$D1#$DA', '#$B8#$DB#$81#$BD#$DA' '#$B3#$DB#$C6#$DA#$CF#$DA
+    + #$0C#$A5#$CC' (16 x 16)'#$11,
+    #$C6#$D4#$DC#$A2' '#$D4#$DB#$80#$BF#$E5' '#$B4#$E5#$D1#$E8#$D8#$E5#$0A#$D7
+    + #$80#$D7#$B3#$CF#$C1' 0.1'#$19#$BF#$DB#$D7#$B3' '#$BA#$DA#$A2#$B8#$E5'/'#$BE
+    + #$DC#$B3' '#$B3#$CF#$E5'(~A)...'#$09#$C9#$E5#$D1#$BF#$CF'(~F)'#$0D#$CC#$DE
+    + #$D1' '#$C9#$E5#$D1#$BF#$CF'(~P)'#$15'OS2-Zero '#$AD#$B3#$D7#$C8#$D1#$E5
+    + #$CF#$CF'(~E)'#$13#$A4#$80#$B3#$82#$E1' '#$CA#$CF#$DA#$CC#$C4' '#$B3#$CF
+    + #$E5'(~E)'#$0B#$CA#$80#$C4' '#$B3#$CF#$E5'(~C)'#$0E#$B3#$CC#$DA#$A2#$BF
+    + ' '#$C9#$DA#$A7#$D1'(~C)'#$16#$BF#$DB#$D7#$B3' '#$C9#$DA#$CF#$CC#$E2#$BD
+    + ' '#$B3#$CF#$E5'(~F)...'#$10#$B3#$DA#$CF#$BA' '#$C8#$E8#$CF#$CA#$80#$C5
+    + #$B3'(~T)'#$10#$CA#$DB#$BD#$CC#$E2#$C8' '#$C2#$D7#$D4#$DC#$CF'(~B)'#$16
+    + #$A4#$80#$B3#$82#$E1' '#$C4#$CF#$DA#$CC#$C4' '#$B3#$CF#$E5'(~I)...'#$11
+    + #$D7#$DB#$D7#$BD#$CC' '#$BA#$DA#$C1#$B3#$DA#$CF#$DC'(~I)'#$0D#$B8#$E5#$C1
+    + ' '#$A8#$D1#$BD#$DA,
+    #$B0'(~I)'#$16#$A6#$81#$C3#$E1' '#$B3#$CC#$DA#$A2#$BF' '#$C8#$E8#$CF#$E5
+    + #$A2#$C8#$BD'(~H)'#$0E#$D4#$DB#$80#$BF#$E5' '#$D7#$DE#$B8#$DC'(~L)'#$11
+    + #$D7#$E5#$C5#$E5' ('#$C6#$E5#$BD#$C8#$E2#$BF')(~E)'#$11#$D4#$E2#$81#$CA
+    + ' '#$CA#$E8#$CF#$DA#$A9#$BA#$E9#$CF'(~W)'#$0E#$CA#$DB#$C6#$DA#$A2' '#$B3
+    + #$E8#$CF#$CC'(~U)'#$08#$C6#$D4#$DA#$A2'(~N)'#$0A#$B4#$E5#$D1#$E8#$D8#$E5
+    + '(~O)'#$15#$D7#$DB#$D7#$BD#$CC' '#$D7#$E2#$BD#$DB#$80#$B5#$DA#$A2'(~S)...'#$07
+    + #$B5#$DD#$C1'(~P)'#$0D#$C2#$CF#$C2#$DC#$CA' '#$C4#$DB#$B0'(~A)'#$15#$D4
+    + #$DB#$D7#$C2#$E8#$CF#$DB#$C2' '#$A4#$80#$B3#$82#$E1'(~D)...'#$0F#$B3#$E8
+    + #$CF#$CC#$CA#$81#$C5' '#$B3#$CF#$E5'(~O)'#$08#$D7#$E2#$BD#$DB#$80#$B5#$DA
+    + #$A2#$0A#$D7#$C9#$E9#$DA' 1 / 1'#$1D#$BF#$E2#$D7#$B3#$BD#$DA#$C8' '#$C2
+    + #$DD#$CF#$80#$C2' '#$CB#$DA#$D7#$E9#$DA' '#$CA#$C4#$D1#$C4#$DA' '#$D8#$E2
+    + #$EA#$08#$B3#$81#$BD#$E5'(~T',
+    ')'#$0C#$B3#$DA#$C8#$DC' '#$B3#$CF#$E5'(~C)'#$0A#$B8#$DB#$C8#$B3#$DA#$B0
+    + '(~P)'#$0B#$D7#$CB' '#$B8#$DD#$C1#$E5'(~A)'#$0D#$C2#$DA#$BA#$E9#$DA' '#$B3
+    + #$CF#$E5'(~R)'#$0C#$CC#$DB#$BD#$DA#$B0'(~D)...'#$0F#$C6#$DA#$A2' '#$CA#$C4
+    + #$D1#$E5'(~N)...'#$16'(CMD.EXE i polecenia).'#$1C'(VirtualBox: prawy Ctrl+Del)'#$09
+    + '12 godzin'#$0A'24 godziny'#$09'3 sekundy'#$08'5 sekund'#$0A'Przydzia'#$88
+    + 'y'#$0D'Agent rozmowy'#$05'Pomoc'#$0C'Pomoc - Kraj'#$0C'Pomoc - Mysz'#$0D
+    + 'Pomoc pulpitu'#$06'~Pomoc'#$07'Alb',
+    'ania'#$06'Niemcy'#$15'L'#$A5'dowanie na Ksi'#$A9#$BE'ycu'#$10'Ameryka '#$9D
+    + 'aci'#$E4'ska'#$07'Anagram'#$1B'Anatomia 3D uk'#$88'adu kr'#$A5#$BE'enia'#$0B
+    + 'Anglosaskie Rok, miesi'#$A5'c, dzie'#$E4' (RRRR/MM/DD)'#$06'Anuluj'#$08
+    + 'Podgl'#$A5'd:'#$08'Zastosuj'#$1A'Naci'#$98'nij Ctrl+Alt+Del, aby'#$11'Po po'#$88
+    + 'udniu (PM):'#$0C'Architektura'#$16'Archiwum skompresowane'#$06'Srebro'#$09
+    + 'Zamykanie',
+    #$11'Zamknij system...'#$0B'Astromancja'#$0A'Astronomia'#$0E'D'#$AB'wi'#$A9
+    + 'k cyfrowy'#$09'Australia'#$15'Przed po'#$88'udniem (AM):'#$0E'Lotnictwo 1942'#$12
+    + '~Zamknij system...'#$12'DOS z dyskietki A:'#$1A'Atari ST na pe'#$88'nym ekranie'#$0D
+    + 'Okno Atari ST'#$09'Okno Bash'#$16'Bash na pe'#$88'nym ekranie'#$0D'Okno WIN-OS/2'#$1A
+    + 'WIN-OS/2 na pe'#$88'nym ekran',
+    'ie'#$16'Okno Zero PowerSheller#Zero PowerSheller na pe'#$88'nym ekranie'#$05
+    + 'Wojna'#$0D'Bitwa czo'#$88'g'#$A2'w'#$06'Statki'#$06'Belgia'#$06'Bilard'#$05
+    + 'Bia'#$88'y'#$09'Niebieski'#$0F'Ciemnoniebieski'#$08'Notatnik'#$08'Wisielec'#$1B
+    + 'Przycisk 1: zaznacz, otw'#$A2'rz'#$1E'Przycisk 2: menu, przeci'#$A5'ganie'#$08
+    + 'Brazylia'#$04'Br'#$A5'z'#$0A'Niszczarka'#$07'Br'#$A5'zowy'#$06'Pulpit'#$0A
+    + 'Ka',
+    'lkulator'#$09'Kalendarz'#$06'Kamera'#$06'Kanada'#$0A'Mo'#$BE'liwo'#$98
+    + 'ci'#$11'Mo'#$BE'liwo'#$98'ci ekranu'#$10'Rozbijacz cegie'#$88#$18#$9D'amig'#$88
+    + #$A2'wka ze strza'#$88'kami'#$19'Ten komputer jest u'#$BE'ywany'#$05'Zmie'#$E4
+    + #$0A'Klient FTP'#$0D'Klient GitHub'#$0D'Klient Gopher'#$0A'Klient IRC'#$0A
+    + 'Klient SSH'#$0A'Klient SVN'#$0E'Klient Torrent'#$0D'Klient Usenet'#$05
+    + 'Wklej'#$0C'Wklej ~skr'#$A2,
+    't'#$06'Kometa'#$17'Obrona przeciwrakietowa'#$10'Miernik decybeli'#$0C'Konfiguracja'#$18
+    + 'Konfiguracja przycisk'#$A2'w:'#$14'Konfiguracja systemu'#$0D'Potwierdzenia'#$1B
+    + 'Po'#$88#$A5'czenie pulpitu zdalnego'#$18'Konwerter format'#$A2'w wideo'#$0F
+    + 'Kopia dyskietki'#$12'Kolor t'#$88'a pulpitu:'#$07'Kolory:'#$0E'Kolory pulpitu'#$09
+    + #$9D'owca '#$BE'y'#$88#$06'Kr'#$A2'tko'#$14'~Ko',
+    'piuj dyskietk'#$A9'...'#$0F'Utw'#$A2'rz ~kolejny'#$0D'Utw'#$A2'rz ~skr'#$A2
+    + 't'#$12'Po'#$BE'eracz cukierk'#$A2'w'#$05'Cyjan'#$0E'Ciemnocyjanowy'#$15
+    + 'DOS na pe'#$88'nym ekranie'#$07'Warcaby'#$05'Dania'#$04'Data'#$13'Miejsca dziesi'#$A9
+    + 'tne:'#$1C'Pytaj o potwierdzenie przed:'#$11'Rysunek chemiczny'#$0E'Dokument ~HTML'#$12
+    + 'Dokument ~tekstowy'#$06'Domino'#$06'Folder'#$07'Dwuklik'#$A9'Dw',
+    'uklik: przesu'#$E4' suwak, a potem kliknij dwukrotnie w polu pr'#$A2'bnym (zmienia kolor, gdy dwuklik zostanie rozpoznany). Szybko'#$98
+    + #$86': droga wska'#$AB'nika przy tym samym ruchu myszy.'#$06'Szachy'#$05
+    + 'Ekran'#$13'Edytor szesnastkowy'#$07'Wej'#$98'cie'#$09'Hiszpania'#$0B'Test OpenGL'#$0E
+    + 'Wypr'#$A2'buj tutaj'#$11'Stany Zj',
+    'ednoczone'#$07'Koparka'#$14'Eksplorator OS2-Zero'#$04'Okno'#$08'Okno DOS'#$09
+    + 'Okno OS/2'#$0A'Wyloguj...'#$0C'Plik polece'#$E4#$0B'Plik danych'#$09'Finlandia'#$0F
+    + 'Format godziny:'#$0C'Formatowanie'#$07'Francja'#$1A'Cz'#$A9'stotliwo'#$98
+    + #$86' od'#$98'wie'#$BE'ania:'#$06'Og'#$A2'lne'#$11'Mened'#$BE'er urz'#$A5
+    + 'dze'#$E4#$0E'Mened'#$BE'er zada'#$E4#$14'Przeci'#$A5'gnij i upu'#$98#$86
+    + ':CPrzeci'#$A5'gnij obiekt n',
+    'a niszczark'#$A9' (przycisk myszy 2), aby go usun'#$A5#$86'.'#$0D'Bia'#$88
+    + 'a krwinka'#$04#$BD'aba'#$10'Grep dla OS2Zero'#$0A'Jasnoszary'#$0B'Ciemnoszary'#$12
+    + 'Generator fraktali'#$10'Generator sudoku'#$14'Generator labirynt'#$A2'w'#$13
+    + 'Generator krzy'#$BE#$A2'wek'#$07'Godzina'#$08'Historia'#$14'Historia ma'#$88
+    + 'ej farmy'#$1F'Hokej - Arktyczna Liga Narodowa'#$05,
+    'Zegar'#$1D'Nie mo'#$BE'na tu upu'#$98'ci'#$86' obiektu.'#$15'Informacje o systemie'#$11
+    + 'Inwazja z kosmosu'#$13'Wiersz polece'#$E4' OS/2'#$06'W'#$88'ochy'#$07'Japonia'#$05
+    + #$BD#$A2#$88'ty'#$03'Gry Dzie'#$E4', miesi'#$A5'c, rok (DD/MM/RRRR)'#$15
+    + 'Apokalipsa Smilings'#$A2'w"J'#$A9'zyk jest zapisywany w CONFIG.SYS'#$05
+    + 'J'#$A9'zyk J'#$A9'zyk program'#$A2'w (SET LANGUAGE=):-Nie ',
+    'znaleziono Mened'#$BE'era zada'#$E4' (TASKMGR.EXE).'#$09'Hydraulik'#$07
+    + 'Nap'#$A9'd A'#$0E'Odtwarzacz MP3'#$06'Nap'#$A9'dy'#$05'Wolno'#$09'Smilingsy'#$10
+    + 'Ba'#$E4'ki Marsjanina'#$0F'Igrzyska zimowe'#$0B'Lista okien'#$0C'Lista okien:'#$1F
+    + 'Logo przy uruchamianiu pulpitu:'#$08'Rozrywka'#$05'D'#$88'ugo'#$0D'D'#$88
+    + 'ugo'#$98#$86' '#$98'ladu'#$0F'Ciemnopurpurowy Shift + klikni'#$A9'cie pr',
+    'zyciskiem 1'#$08'Joystick'#$0A'Matematyka'#$0B'Mistrz s'#$88#$A2'w'#$0B
+    + 'Mistrz kodu'#$11'Menu kontekstowe:'#$13'Wiadomo'#$98'ci Telegram'#$05'Miary'#$09
+    + 'Metryczne'#$07'Stonoga'#$06'Pogoda'#$08'Szablony Miesi'#$A5'c, dzie'#$E4
+    + ', rok (MM/DD/RRRR)'#$08'Moje zoo'#$0A'Multimedia'#$10'Przegl'#$A5'darka WWW'#$06
+    + 'Czarny'#$06'Liczby'#$08'Norwegia'#$04'Nowy'#$10'Debuger OS2-Zero'#$07'Senni',
+    'ki'#$05'Z'#$88'oto'#$14'Komputer zablokowany'#$0F'Kolejno'#$98#$86' daty:'#$12
+    + 'Narz'#$A9'dzie migracji'#$0C'Narz'#$A9'dzia SI'#$12'Narz'#$A9'dzia sieciowe'#$1B
+    + 'Zalogowany jako: U'#$BE'ytkownik&Przy otwieraniu ju'#$BE' otwartego obiektu:'#$17
+    + 'Otw'#$A2'rz w ~Eksploratorze'#$09'Malowanie'#$08'Domy'#$98'lne'#$17'Kolejno'#$98
+    + #$86' ~alfabetyczna'#$11'Wed'#$88'ug ~kategorii'#$15'Party',
+    'cjonowanie dysku'#$0B'Brak myszy.'#$07'Pasjans'#$04'Kraj'#$C8'Kraj: kody i formaty kraju (wiersz COUNTRY= w CONFIG.SYS). Godzina, Data, Liczby: formaty program'#$A2
+    + 'w Presentation Managera (OS2.INI, PM_National). Anuluj: warto'#$98'ci z otwarcia; Domy'#$98
+    + 'lne: warto'#$98'ci kraju.'#$08'Holandia Ws',
+    'ka'#$AB'nik kometa ('#$98'lad wska'#$AB'nika)'#$09'Wska'#$AB'niki'#$0A
+    + 'Portugalia'#$12'Po'#$88'o'#$BE'enie symbolu:'#$0D'Produktywno'#$98#$86
+    + #$0B'W'#$88'a'#$98'ciwo'#$98'ci'#$07'Czw'#$A2'rki'#39'Gdy istnieje obiekt o tej samej nazwie:'#$06
+    + 'Kr'#$A9'gle'#$06'Szybko'#$12'Podr'#$A9'cznik polece'#$E4#$0B'Zmie'#$E4
+    + ' nazw'#$A9#$15'Rozdzielczo'#$98#$86' ekranu:'#$06'Sukces'#$08'Czerwony'#$0E
+    + 'Ciemnoczerwony'#$07'Ruletka'#$0F'Wie',
+    'lka Brytania Automatyczne streszczenie (Sumy)'#$05'Nauka'#$0A'Separator:'#$10
+    + 'Separator listy:'#$15'Separator dziesi'#$A9'tny:'#$12'Separator tysi'#$A9
+    + 'cy:'#$17'Serwer pulpitu zdalnego'#$0A'Serwer SSH'#$0A'Serwer WWW'#$0B'Serwer gier'#$10
+    + 'Symulator planet'#$0B'Pi'#$88'ka no'#$BE'na'#$12'Pasjans - Klondike'#$14
+    + 'Tunel aerodynamiczny'#$1B'Mysz -',
+    ' op'#$A2#$AB'nienie dwukliku:'#$A0'Mysz: klikni'#$A9'cie zaznacza, dwuklik otwiera, przycisk 2 otwiera menu. Klawiatura: strza'#$88
+    + 'ki, Enter, Shift+F10 (menu), Ctrl+Esc (okna), F5, Del, Backspace, Alt+F4.'#$0A
+    + 'Statystyka'#$0F'Statystyki gier-Statystyki gier niedost'#$A9'pne (brak GAMERS.DLL',
+    ')'#$16'Statystyki temperatury'#$07'Szwecja'#$0A'Szwajcaria'#$04'Usu'#$E4
+    + #$0E'Symbol waluty:'#$06'System'#$0F'System OS2-Zero'#$13'Bezpiecze'#$E4
+    + 'stwo OS/2'#$0E'Uk'#$88'ad okresowy'#$12'Rozmiar wska'#$AB'nika:'#$0F'Bufor '#$98
+    + 'ledzenia'#$0B'Technologia'#$0F'Test obci'#$A5#$BE'enia'#$16'Egzamin na prawo jazdy'#$0F
+    + 'K'#$A2#$88'ko i krzy'#$BE'yk'#$12'K'#$A2#$88'ko i krzy'#$BE'yk 3D'#$05
+    + 'Tytu'#$88#$06'Tytu'#$88,
+    ':'#$0E'Tytu'#$88' obiektu:'#$0B'Wie'#$BE'e Hanoi'#$07'T'#$88'umacz'#$10
+    + 'Pu'#$88'apka na myszy'#39'Za du'#$BE'o otwartych okien. Zamknij jedno.'#$1F
+    + 'Za du'#$BE'o sesji: zamknij program.'#$0A'Trofea dla&Nie mo'#$BE'na upu'#$98
+    + 'ci'#$86' folderu w nim samym.BNap'#$A9'du nie mo'#$BE'na przenie'#$98#$86
+    + ' ani skopiowa'#$86'; Ctrl+Shift tworzy skr'#$A2't.'#$17'Administrac',
+    'ja UniPascal'#$18'Mened'#$BE'erem zada'#$E4' zamknij'#$16'VCCTL - Cement i beton'#$11
+    + 'Zablokuj komputer'#$07'Zielony'#$0D'Ciemnozielony'#$0D'Wirtualizacja'#$14
+    + 'Przegl'#$A5'darka obraz'#$A2'w'#$12'Przegl'#$A5'darka wideo'#$12'Szybko'#$98
+    + #$86' wska'#$AB'nika'#$16'Zero na pocz'#$A5'tku (0,5)'#$15'poka'#$BE' istniej'#$A5
+    + 'ce okno'#$14'dodaj numer do nazwy'#$1D'program, kt'#$A2'ry',
+    ' nie odpowiada.'#$04'brak'#$1B'ostrze'#$BE' i nie tw'#$A2'rz obiektu'#$15
+    + 'bia'#$88'y, czarna kraw'#$A9'd'#$AB#$10'tylko przycisk 1'#$19'przycisk 2 (i przycisk 1)!zamienione przyciski (lewor'#$A9
+    + 'czny)'#$18'klikni'#$A9'cie przyciskiem 2$klikni'#$A9'cie przyciskiem 3 ('#$98
+    + 'rodkowym)!dwuklik przyciskiem 1 na pulpicie'#$0B'prawor'#$A9'czn',
+    'y'#$0C'szczeg'#$A2#$88'y...'#$0B'odblokowa'#$86'.'#$13'i jest zablokowany.,i u'#$BE
+    + 'ywany przez p'#$A2#$AB'niej uruchamiane programy'#$1A'cz'#$A9'stotliwo'#$98
+    + #$86' pionowa w Hz'#$0A'lewor'#$A9'czny'#$0E'du'#$BE'y (32 x 32)'#$0D'do klikni'#$A9
+    + 'cia'#$11'zamykania systemu'#$11'usuni'#$A9'cia folderu'#$1A'usuni'#$A9
+    + 'cia pliku lub skr'#$A2'tu%szeroko'#$98#$86' x wysoko'#$98#$86' x liczba ko',
+    'lor'#$A2'w'#$15'czarny, bia'#$88'a kraw'#$A9'd'#$AB#$10'zwyk'#$88'y (16 x 16)'#$10
+    + 'otw'#$A2'rz nowe okno'#$0A'wersja 0.1'#$17'~Sprawd'#$AB'/napraw dysk...'#$07
+    + '~Folder'#$11'Folder ~nadrz'#$A9'dny'#$15'~Eksplorator OS2-Zero'#$15'~Eksportuj statystyki'#$08
+    + '~Zamknij'#$0D'Plik ~polece'#$E4#$11'~Formatuj dysk...'#$0F'~Mened'#$BE
+    + 'er zada'#$E4#$10'Obraz ~bitmapowy'#$17'~Importuj sta',
+    'tystyki...'#$16'~Informacje o systemie'#$13'~Odwr'#$A2#$86' zaznaczenie'#$15
+    + '~Wiersz polece'#$E4' tutaj'#$0C'~Lista okien'#$12'~Edytuj (Notatnik)'#$11
+    + '~Przegl'#$A5'darka WWW'#$0F'~Nieposortowane'#$05'~Nowy'#$07'~Otw'#$A2'rz'#$16
+    + '~Ustawienia systemu...'#$0C'W'#$88'~a'#$98'ciwo'#$98'ci'#$0B'~Uporz'#$A5
+    + 'dkuj'#$1A'Szczeg'#$A2#$88'owe ~statystyki...'#$07'~Sortuj'#$0A'Ustawienia'#$0C
+    + 'Stro',
+    'na 1 z 1!Pulpit natychmiast zmienia j'#$A9'zyk.'#$07'~Wytnij'#$07'~Kopiuj'#$06
+    + 'Wk~lej'#$11'Zaznacz ~wszystko'#$08'O~d'#$98'wie'#$BE#$08'~Usu'#$E4'...'#$0F
+    + 'Zmie'#$E4' ~nazw'#$A9'...'#$14'(CMD.EXE a pr'#$A1'kazy).'#$1C'(VirtualBox: prav'#$EC
+    + ' Ctrl+Del)'#$08'12 hod'#$A1'n'#$08'24 hod'#$A1'n'#$09'3 sekundy'#$08'5 sek'#$A3
+    + 'nd'#$07'Pr'#$A1'dely'#$11'Konverza'#$9F'n'#$EC' agent'#$08'Pomocn'#$A1
+    + 'k'#$12'Pomocn'#$A1'k - Kra',
+    'jina'#$0E'Pomocn'#$A1'k - My'#$E7#$19'Pomocn'#$A1'k pracovnej plochy'#$09
+    + '~Pomocn'#$A1'k'#$08'Alb'#$A0'nsko'#$07'Nemecko'#$14'Prist'#$A0'tie na Mesiaci'#$10
+    + 'Latinsk'#$A0' Amerika'#$09'Pre'#$E7'my'#$9F'ka'#$1C'3D anat'#$A2'mia obehovej s'#$A3
+    + 'stavy'#$0A'Anglosask'#$82#$1D'Rok, mesiac, de'#$E5' (RRRR/MM/DD)'#$06'Zru'#$E7
+    + 'i'#$9C#$07'Uk'#$A0#$A7'ka:'#$06'Pou'#$A7'i'#$9C#$17'Stla'#$9F'te Ctrl+Alt+Del na'#$0F
+    + 'Popoludn'#$A1' (PM):'#$0C'A',
+    'rchitekt'#$A3'ra'#$13'Komprimovan'#$EC' arch'#$A1'v'#$08'Striebro'#$08
+    + 'Vypnutie'#$09'Vypn'#$A3#$9C'...'#$0B'Astromancia'#$0A'Astron'#$A2'mia'#$0E
+    + 'Digit'#$A0'lny zvuk'#$09'Austr'#$A0'lia'#$10'Dopoludnia (AM):'#$0D'Letectvo 1942'#$0A
+    + '~Vypn'#$A3#$9C'...'#$08'DOS z A:'#$1A'Atari ST na cel'#$A3' obrazovku'#$0D
+    + 'Okno Atari ST'#$09'Okno Bash'#$16'Bash na cel'#$A3' obrazovku'#$0D'Okno WIN-OS/2'#$1A
+    + 'WIN-OS/',
+    '2 na cel'#$A3' obrazovku'#$16'Okno Zero PowerSheller#Zero PowerSheller na cel'#$A3
+    + ' obrazovku'#$05'Vojna'#$0C'Bitka tankov'#$04'Lode'#$08'Belgicko'#$07'Biliard'#$05
+    + 'Biela'#$05'Modr'#$A0#$0A'Tmavomodr'#$A0#$0F'Pozn'#$A0'mkov'#$EC' blok'#$08
+    + 'Obesenec'#$1C'Tla'#$9F'idlo 1: v'#$EC'ber, otvorenie'#$1B'Tla'#$9F'idlo 2: ponuky, '#$9C
+    + 'ahanie'#$08'Braz'#$A1'lia'#$05'Bronz'#$0B'Skartova'#$9F'ka'#$05'Hn',
+    'ed'#$A0#$0F'Pracovn'#$A0' plocha'#$0A'Kalkula'#$9F'ka'#$08'Kalend'#$A0
+    + 'r'#$06'Kamera'#$06'Kanada'#$0A'Schopnosti'#$14'Schopnosti obrazovky'#$0E
+    + 'Rozb'#$A1'ja'#$9F' teh'#$A0'l'#$13'Hlavolam so '#$E7#$A1'pkami'#$18'Tento po'#$9F
+    + #$A1'ta'#$9F' sa pou'#$A7#$A1'va'#$06'Zmeni'#$9C#$0A'Klient FTP'#$0D'Klient GitHub'#$0D
+    + 'Klient Gopher'#$0A'Klient IRC'#$0A'Klient SSH'#$0A'Klient SVN'#$0E'Klient Torrent'#$0D
+    + 'Klient Usenet'#$08,
+    'Prilepi'#$9C#$0F'Prilepi'#$9C' ~odkaz'#$06'Kom'#$82'ta'#$14'Protiraketov'#$A0
+    + ' obrana'#$0F'Mera'#$9F' decibelov'#$0C'Konfigur'#$A0'cia'#$15'Nastavenie tla'#$9F
+    + 'idiel:'#$14'Konfigur'#$A0'cia syst'#$82'mu'#$0A'Potvrdenia'#$1E'Pripojenie k vzdialenej ploche'#$18
+    + 'Prevodn'#$A1'k video form'#$A0'tov'#$0D'K'#$A2'pia diskety'#$15'Farba pozadia plochy:'#$06
+    + 'Farby:'#$0C'Farby plochy'#$09'Lovec ',
+    #$A7#$A1'l'#$06'Kr'#$A0'tka'#$15'~Kop'#$A1'rova'#$9C' disketu...'#$0F'Vytvori'#$9C
+    + ' ~'#$D4'al'#$E7#$A1#$0F'Vytvori'#$9C' ~odkaz'#$10'Pojeda'#$9F' cukr'#$A1
+    + 'kov'#$07'Az'#$A3'rov'#$A0#$0C'Tmavoaz'#$A3'rov'#$A0#$15'DOS na cel'#$A3
+    + ' obrazovku'#$04'D'#$A0'ma'#$06'D'#$A0'nsko'#$05'D'#$A0'tum'#$11'Desatinn'#$82
+    + ' miesta:'#$17#$A6'iada'#$9C' potvrdenie pred:'#$0F'Chemick'#$EC' n'#$A0
+    + 'kres'#$0E'Dokument ~HTML'#$11'~Textov'#$EC' dokument'#$06'Domino'#$09'Prie'#$9F
+    + 'inok'#$08'Dvo',
+    'jklik'#$9F'Dvojklik: posu'#$E5'te jazdec a dvakr'#$A0't kliknite do sk'#$A3
+    + #$E7'obnej oblasti (zmen'#$A1' farbu, ke'#$D4' sa dvojklik rozpozn'#$A0
+    + '). R'#$EC'chlos'#$9C': dr'#$A0'ha ukazovate'#$96'a pri rovnakom pohybe my'#$E7
+    + 'i.'#$04#$E6'ach'#$09'Obrazovka'#$14'Hexadecim'#$A0'lny editor'#$05'Vstup'#$0A
+    + #$E6'panielsko'#$0B'Test OpenGL'#$0D'Vysk'#$A3#$E7'ajte tu'#$0D'Spojen'#$82
+    + ' '#$E7,
+    't'#$A0'ty'#$05'Bager'#$14'Prieskumn'#$A1'k OS2-Zero'#$04'Okno'#$08'Okno DOS'#$09
+    + 'Okno OS/2'#$0B'Odhl'#$A0'si'#$9C'...'#$0D'D'#$A0'vkov'#$EC' s'#$A3'bor'#$0C
+    + 'D'#$A0'tov'#$EC' s'#$A3'bor'#$06'F'#$A1'nsko'#$0C'Form'#$A0't '#$9F'asu:'#$0C
+    + 'Form'#$A0'tovanie'#$0A'Franc'#$A3'zsko'#$17'Obnovovacia frekvencia:'#$09
+    + 'V'#$E7'eobecn'#$82#$11'Spr'#$A0'vca zariaden'#$A1#$0C'Spr'#$A0'vca '#$A3
+    + 'loh'#$11'Presunutie my'#$E7'ou:HPresu'#$E5'te objekt na skartova'#$9F'ku (',
+    'tla'#$9F'idlo my'#$E7'i 2), aby ste ho odstr'#$A0'nili.'#$0D'Biela krvinka'#$04
+    + #$A6'aba'#$10'Grep pre OS2Zero'#$0A'Svetlosiv'#$A0#$09'Tmavosiv'#$A0#$13
+    + 'Gener'#$A0'tor frakt'#$A0'lov'#$10'Gener'#$A0'tor sudoku'#$11'Gener'#$A0
+    + 'tor blud'#$A1'sk'#$13'Gener'#$A0'tor kr'#$A1#$A7'oviek'#$03#$AC'as'#$08
+    + 'Hist'#$A2'ria'#$12'Pr'#$A1'beh malej farmy'#$1D'Hokej - Arktick'#$A0' n'#$A0
+    + 'rodn'#$A0' liga'#$06'Hodiny'#$1A'Sem nemo'#$A7'no ',
+    'objekt pusti'#$9C'.'#$14'Inform'#$A0'cie o syst'#$82'me'#$10'Vesm'#$A1
+    + 'rna inv'#$A0'zia'#$15'Pr'#$A1'kazov'#$EC' riadok OS/2'#$09'Taliansko'#$08
+    + 'Japonsko'#$04#$A6'lt'#$A0#$03'Hry'#$1D'De'#$E5', mesiac, rok (DD/MM/RRRR)'#$15
+    + 'Apokalypsa Smilingsov'#$1D'Jazyk sa uklad'#$A0' do CONFIG.SYS'#$05'Jazyk Jazyk programov (SET LANGUAGE=):'#39
+    + 'Spr'#$A0'vca '#$A3'loh (TASKMGR.EXE) sa ',
+    'nena'#$E7'iel.'#$0A'In'#$E7'talat'#$82'r'#$0A'Jednotka A'#$0D'Prehr'#$A0
+    + 'va'#$9F' MP3'#$08'Jednotky'#$06'Pomaly'#$0C'Smilingsovia'#$0F'Bubliny Mar'#$9C
+    + 'ana'#$09'Zimn'#$82' hry'#$0C'Zoznam okien'#$0D'Zoznam okien:'#$19'Logo pri spusten'#$A1
+    + ' plochy:'#$09'Vo'#$96'n'#$EC' '#$9F'as'#$04'Dlh'#$A0#$0B'D'#$92#$A7'ka stopy'#$0E
+    + 'Tmavopurpurov'#$A0#$1D'Shift + kliknutie tla'#$9F'idlom 1'#$08'Joystick'#$0A
+    + 'Matematika'#$0C'Majster ',
+    'slov'#$0C'Majster k'#$A2'du'#$12'Kontextov'#$82' ponuky:'#$0F'Spr'#$A0
+    + 'vy Telegram'#$05'Miery'#$08'Metrick'#$82#$08'Stono'#$A7'ka'#$07'Po'#$9F
+    + 'asie'#$07#$E6'abl'#$A2'ny'#$1D'Mesiac, de'#$E5', rok (MM/DD/RRRR)'#$08
+    + 'Moja zoo'#$0A'Multim'#$82'di'#$A0#$11'Webov'#$EC' prehliada'#$9F#$06#$AC
+    + 'ierna'#$05#$AC#$A1'sla'#$06'N'#$A2'rsko'#$04'Nov'#$EC#$18'Ladiaci program OS2-Zero'#$0B
+    + 'V'#$EC'klad snov'#$05'Zlato'#$10'Po'#$9F#$A1'ta'#$9F' zamknut'#$EC#$0F
+    + 'Poradie ',
+    'd'#$A0'tumu:'#$13'N'#$A0'stroj na migr'#$A0'ciu'#$0B'N'#$A0'stroje AI'#$10
+    + 'Sie'#$9C'ov'#$82' n'#$A0'stroje'#$1A'Prihl'#$A0'sen'#$EC' ako: Pou'#$A7
+    + #$A1'vate'#$96'#Pri otvoren'#$A1' u'#$A7' otvoren'#$82'ho objektu:'#$19
+    + 'Otvori'#$9C' v ~Prieskumn'#$A1'kovi'#$09'Ma'#$96'ovanie'#$0A'Predvolen'#$82
+    + #$11'~Abecedn'#$82' poradie'#$10'Pod'#$96'a ~kateg'#$A2'rie'#$10'Rozdelenie disku'#$0B
+    + #$A6'iadna my'#$E7'.'#$07'Solit'#$82'r'#$07'Krajina'#$CD'Krajina',
+    ': k'#$A2'dy a form'#$A0'ty krajiny (riadok COUNTRY= v CONFIG.SYS). '#$AC
+    + 'as, D'#$A0'tum, '#$AC#$A1'sla: form'#$A0'ty programov Presentation Managera (OS2.INI, PM_National). Zru'#$E7
+    + 'i'#$9C': hodnoty pri otvoren'#$A1'; Predvolen'#$82': hodnoty krajiny.'#$09
+    + 'Holandsko%Ukazovate'#$96' kom'#$82'ta (stopa ukazovate'#$96'a)'#$0B'Ukazova',
+    'tele'#$0B'Portugalsko'#$14'Umiestnenie symbolu:'#$0C'Produktivita'#$0A
+    + 'Vlastnosti'#$0C#$E6'tyri v rade%Ak existuje objekt s rovnak'#$EC'm n'#$A0
+    + 'zvom:'#$05'Kolky'#$06'R'#$EC'chlo'#$11'Pr'#$A1'ru'#$9F'ka pr'#$A1'kazov'#$0A
+    + 'Premenova'#$9C#$15'Rozl'#$A1#$E7'enie obrazovky:'#$06#$E9'spech'#$07#$AC
+    + 'erven'#$A0#$0C'Tmavo'#$9F'erven'#$A0#$06'Ruleta'#$12'Spojen'#$82' kr'#$A0
+    + #$96'ovstvo'#$1B'Automatick'#$82' zhrnutie (S',
+    'umy)'#$04'Veda'#$0A'Odde'#$96'ova'#$9F':'#$12'Odde'#$96'ova'#$9F' zoznamu:'#$14
+    + 'Desatinn'#$EC' odde'#$96'ova'#$9F':'#$12'Odde'#$96'ova'#$9F' tis'#$A1'cov:'#$18
+    + 'Server vzdialenej plochy'#$0A'Server SSH'#$0D'Webov'#$EC' server'#$0C'Hern'#$EC
+    + ' server'#$10'Simul'#$A0'tor plan'#$82't'#$06'Futbal'#$12'Solit'#$82'r - Klondike'#$13
+    + 'Aerodynamick'#$EC' tunel'#$1C'My'#$E7' - oneskorenie dvojkliku:'#$9C'My'#$E7
+    + ': kliknutie vybe',
+    'r'#$A0', dvojklik otv'#$A0'ra, tla'#$9F'idlo 2 otv'#$A0'ra ponuku. Kl'#$A0
+    + 'vesnica: '#$E7#$A1'pky, Enter, Shift+F10 (ponuka), Ctrl+Esc (okn'#$A0'), F5, Del, Backspace, Alt+F4.'#$0A
+    + #$E6'tatistika'#$0F#$E6'tatistiky hier2'#$E6'tatistiky hier nie s'#$A3' dostupn'#$82
+    + ' (ch'#$EC'ba GAMERS.DLL)'#$12#$E6'tatistiky teploty'#$07#$E6'v'#$82'dsko'#$0B
+    + #$E6'vaj'#$9F'iarsko',
+    #$09'Odstr'#$A0'ni'#$9C#$0C'Symbol meny:'#$06'Syst'#$82'm'#$0F'Syst'#$82
+    + 'm OS2-Zero'#$11'Zabezpe'#$9F'enie OS/2'#$12'Periodick'#$A0' tabu'#$96'ka'#$14
+    + 'Ve'#$96'kos'#$9C' ukazovate'#$96'a:'#$1D'Sledovacia vyrovn'#$A0'vacia pam'#$84
+    + #$9C#$0B'Technol'#$A2'gia'#$0D'Z'#$A0#$9C'a'#$A7'ov'#$EC' test'#$09'Auto'#$E7
+    + 'kola'#$09'Pi'#$E7'kvorky'#$0C'Pi'#$E7'kvorky 3D'#$05'N'#$A0'zov'#$06'N'#$A0
+    + 'zov:'#$0E'N'#$A0'zov objektu:'#$0D'Hanojsk'#$82' ve'#$A7'e'#$09'Preklada'#$9F
+    + #$0D'Pasca na',
+    ' my'#$E7'i-Pr'#$A1'li'#$E7' ve'#$96'a otvoren'#$EC'ch okien. Jedno zatvorte.&Pr'#$A1
+    + 'li'#$E7' ve'#$96'a rel'#$A0'ci'#$A1': zatvorte program.'#$0B'Trofeje pre(Prie'#$9F
+    + 'inok nemo'#$A7'no pusti'#$9C' do neho sam'#$82'ho.CJednotku nemo'#$A7'no presun'#$A3
+    + #$9C' ani skop'#$A1'rova'#$9C'; Ctrl+Shift vytvor'#$A1' odkaz.'#$11'Spr'#$A0
+    + 'va UniPascalu'#$16'Spr'#$A0'vcom '#$A3'loh zatvorte'#$16'V',
+    'CCTL - Cement a bet'#$A2'n'#$0F'Zamkn'#$A3#$9C' po'#$9F#$A1'ta'#$9F#$06
+    + 'Zelen'#$A0#$0B'Tmavozelen'#$A0#$0D'Virtualiz'#$A0'cia'#$13'Prehliada'#$9F
+    + ' obr'#$A0'zkov'#$10'Prehliada'#$9F' videa'#$14'R'#$EC'chlos'#$9C' ukazovate'#$96
+    + 'a'#$11#$E9'vodn'#$A0' nula (0,5)'#$18'zobrazi'#$9C' existuj'#$A3'ce okno'#$14
+    + 'prida'#$9C' k n'#$A0'zvu '#$9F#$A1'slo'#$1C'aplik'#$A0'ciu, ktor'#$A0' neodpoved'#$A0
+    + '.'#$06#$A7'iadne'#$1D'upozorni'#$9C' a nevytv'#$A0'ra'#$9C' ob',
+    'jekt'#$13'biely, '#$9F'ierny okraj'#$0E'len tla'#$9F'idlo 1'#$19'tla'#$9F
+    + 'idlo 2 (a tla'#$9F'idlo 1)'#$19'vymenen'#$82' tla'#$9F'idl'#$A0' ('#$96
+    + 'av'#$A0'k)'#$15'kliknutie tla'#$9F'idlom 2 kliknutie tla'#$9F'idlom 3 (stredn'#$EC
+    + 'm)'#$1E'dvojklik tla'#$9F'idlom 1 na ploche'#$06'prav'#$A0'k'#$0E'podrobnosti...'#$0B
+    + 'odomknutie.'#$0E'a je zamknut'#$EC'.'#39'a pou'#$A7#$A1'vaj'#$A3' ho nesk'#$93
+    + 'r spust',
+    'en'#$82' programy'#$16'zvisl'#$A0' frekvencia v Hz'#$05#$96'av'#$A0'k'#$0F
+    + 've'#$96'k'#$EC' (32 x 32)'#$0C'do kliknutia'#$10'vypnut'#$A1'm syst'#$82
+    + 'mu'#$15'odstr'#$A0'nen'#$A1'm prie'#$9F'inka'#$1F'odstr'#$A0'nen'#$A1'm s'#$A3
+    + 'boru alebo odkazu'#$1C#$E7#$A1'rka x v'#$EC#$E7'ka x po'#$9F'et farieb'#$13
+    + #$9F'ierny, biely okraj'#$12'norm'#$A0'lny (16 x 16)'#$11'otvori'#$9C' nov'#$82
+    + ' okno'#$0A'verzia 0.1'#$19'~Kontrola/oprav',
+    'a disku...'#$0A'~Prie'#$9F'inok'#$14'~Nadraden'#$EC' prie'#$9F'inok'#$15
+    + '~Prieskumn'#$A1'k OS2-Zero'#$16'~Exportova'#$9C' '#$E7'tatistiky'#$09'~Zatvori'#$9C
+    + #$0E'~D'#$A0'vkov'#$EC' s'#$A3'bor'#$13'~Form'#$A0'tova'#$9C' disk...'#$0D
+    + 'Spr'#$A0'vca '#$A3'~loh'#$11'~Rastrov'#$EC' obr'#$A0'zok'#$19'~Importova'#$9C
+    + ' '#$E7'tatistiky...'#$15'~Inform'#$A0'cie o syst'#$82'me'#$0E'~Obr'#$A0
+    + 'ti'#$9C' v'#$EC'ber'#$14'Pr'#$A1'kazov'#$EC' ria~dok tu'#$0D'~Zozn',
+    'am okien'#$1A'~Upravi'#$9C' (Pozn'#$A0'mkov'#$EC' blok)'#$12'~Webov'#$EC
+    + ' prehliada'#$9F#$0B'~Nezoraden'#$82#$05'~Nov'#$EC#$08'~Otvori'#$9C#$16
+    + '~Nastavenia syst'#$82'mu...'#$0B'~Vlastnosti'#$0B'Usp~oriada'#$9C#$17'Podrobn'#$82
+    + ' ~'#$E7'tatistiky...'#$08'~Zoradi'#$9C#$0A'Nastavenia'#$0C'Strana 1 z 1'#$1C
+    + 'Plocha okam'#$A7'ite zmen'#$A1' jazyk.'#$0B'Vys~trihn'#$A3#$9C#$0A'~Kop'#$A1
+    + 'rova'#$9C#$09'Pri~lepi'#$9C#$0E'Vybra'#$9C,
+    ' ~v'#$E7'etko'#$08'O~bnovi'#$9C#$0D'Odst~r'#$A0'ni'#$9C'...'#$0E'Pr~emenova'#$9C
+    + '...'#$13'(CMD.EXE in ukazi).'#$1C'(VirtualBox: desni Ctrl+Del)'#$05'12 ur'#$05
+    + '24 ur'#$09'3 sekunde'#$08'5 sekund'#$09'Dodelitve'#$0F'Pogovorni agent'#$05
+    + 'Pomo'#$9F#$0E'Pomo'#$9F' - Dr'#$A7'ava'#$0D'Pomo'#$9F' - Mi'#$E7'ka'#$10
+    + 'Pomo'#$9F' za namizje'#$06'~Pomo'#$9F#$08'Albanija'#$07'Nem'#$9F'ija'#$11
+    + 'Pristanek na Luni'#$10'Latinsk',
+    'a Amerika'#$0A'Premetanka'#$14'3D anatomija obto'#$9F'il'#$0A'Anglosa'#$E7
+    + 'ke'#$1D'Leto, mesec, dan (LLLL/MM/DD)'#$08'Prekli'#$9F'i'#$0A'Predogled:'#$07
+    + 'Uporabi'#$1A'Pritisnite Ctrl+Alt+Del za'#$0E'Popoldne (PM):'#$0B'Arhitektura'#$0E
+    + 'Stisnjen arhiv'#$06'Srebro'#$0B'Zaustavitev'#$0B'Zaustavi...'#$0C'Astromantija'#$0B
+    + 'Astronomija'#$0E'Digitalni zvok'#$0A'Avs',
+    'tralija'#$0E'Dopoldne (AM):'#$0E'Letalstvo 1942'#$0C'~Zaustavi...'#$08
+    + 'DOS z A:'#$17'Atari ST '#$9F'ez cel zaslon'#$0D'Okno Atari ST'#$09'Okno Bash'#$13
+    + 'Bash '#$9F'ez cel zaslon'#$0D'Okno WIN-OS/2'#$17'WIN-OS/2 '#$9F'ez cel zaslon'#$16
+    + 'Okno Zero PowerSheller Zero PowerSheller '#$9F'ez cel zaslon'#$05'Vojna'#$0C
+    + 'Bitka tankov'#$12'Potapljanje l',
+    'adjic'#$07'Belgija'#$07'Biljard'#$04'Bela'#$05'Modra'#$0A'Temnomodra'#$09
+    + 'Bele'#$A7'nica'#$08'Obe'#$E7'anka'#$19'Gumb 1: izbira, odpiranje'#$18'Gumb 2: meniji, vle'#$9F
+    + 'enje'#$09'Brazilija'#$04'Bron'#$0B'Uni'#$9F'evalnik'#$05'Rjava'#$07'Namizje'#$0A
+    + 'Kalkulator'#$07'Koledar'#$06'Kamera'#$06'Kanada'#$09'Zmo'#$A7'nosti'#$11
+    + 'Zmo'#$A7'nosti zaslona'#$0F'Razbijalec opek'#$12'Uganka s pu'#$E7#$9F'icami'#$1A
+    + 'Ta ',
+    'ra'#$9F'unalnik je v uporabi'#$08'Spremeni'#$0D'Odjemalec FTP'#$10'Odjemalec GitHub'#$10
+    + 'Odjemalec Gopher'#$0D'Odjemalec IRC'#$0D'Odjemalec SSH'#$0D'Odjemalec SVN'#$11
+    + 'Odjemalec Torrent'#$10'Odjemalec Usenet'#$07'Prilepi'#$12'Prilepi ~bli'#$A7
+    + 'njico'#$05'Komet'#$14'Protiraketna obramba'#$12'Merilnik decibelov'#$0D
+    + 'Konfiguracija'#$12'Nastavite',
+    'v gumbov:'#$15'Konfiguracija sistema'#$09'Potrditve'#$1E'Povezava z oddaljenim namizjem'#$19
+    + 'Pretvornik video formatov'#$0E'Kopija diskete'#$15'Barva ozadja namizja:'#$06
+    + 'Barve:'#$0D'Barve namizja'#$0D'Lovec na '#$A7'ile'#$06'Kratka'#$13'~Kopiraj disketo...'#$11
+    + 'Ustvari ~'#$E7'e enega'#$12'Ustvari ~bli'#$A7'njico'#$12'Po'#$A7'iralec bonbonov'#$04,
+    'Cian'#$0A'Temni cian'#$12'DOS '#$9F'ez cel zaslon'#$04'Dama'#$06'Danska'#$05
+    + 'Datum'#$10'Decimalna mesta:'#$18'Zahtevaj potrditev pred:'#$0E'Kemijska risba'#$0E
+    + 'Dokument ~HTML'#$13'~Besedilni dokument'#$06'Domine'#$04'Mapa'#$07'Dvoklik'#$96
+    + 'Dvoklik: premaknite drsnik, nato dvokliknite v preizkusno polje (spremeni barvo, ko je dv',
+    'oklik prepoznan). Hitrost: pot kazalca pri enakem gibu mi'#$E7'ke.'#$03
+    + #$E6'ah'#$06'Zaslon'#$19#$E6'estnajsti'#$E7'ki urejevalnik'#$04'Vhod'#$07
+    + #$E6'panija'#$0F'Preizkus OpenGL'#$11'Preizkusite tukaj'#$0F'Zdru'#$A7'ene dr'#$A7
+    + 'ave'#$05'Bager'#$15'Raziskovalec OS2-Zero'#$04'Okno'#$08'Okno DOS'#$09
+    + 'Okno OS/2'#$09'Odjava...'#$10'Paketna datoteka'#$13'Podatkovna da',
+    'toteka'#$06'Finska'#$0C'Oblika '#$9F'asa:'#$0C'Formatiranje'#$08'Francija'#$14
+    + 'Hitrost osve'#$A7'evanja:'#$07'Splo'#$E7'no'#$11'Upravitelj naprav'#$12
+    + 'Upravitelj opravil'#$12'Povleci in spusti:APovlecite predmet na uni'#$9F
+    + 'evalnik (gumb mi'#$E7'ke 2), da ga izbri'#$E7'ete.'#$0D'Bela krvni'#$9F
+    + 'ka'#$04#$A6'aba'#$0F'Grep za OS2Zero'#$0B'Svetlo siva'#$0A'Temno s',
+    'iva'#$13'Generator fraktalov'#$12'Generator sudokuja'#$14'Generator labirintov'#$11
+    + 'Generator kri'#$A7'ank'#$03#$AC'as'#$09'Zgodovina'#$13'Zgodba male kmetije Hokej - Arkti'#$9F
+    + 'na nacionalna liga'#$03'Ura Predmeta ni mogo'#$9F'e spustiti sem.'#$11
+    + 'Podatki o sistemu'#$12'Vesoljska invazija'#$13'Ukazna vrstica OS/2'#$07
+    + 'Italija'#$08'Jap',
+    'onska'#$06'Rumena'#$04'Igre'#$1D'Dan, mesec, leto (DD/MM/LLLL)'#$15'Apokalipsa Smilingsov'#$1C
+    + 'Jezik se shrani v CONFIG.SYS'#$05'Jezik Jezik programov (SET LANGUAGE=):7Upravitelja opravil (TASKMGR.EXE) ni bilo mogo'#$9F
+    + 'e najti.'#$09'Vodovodar'#$07'Pogon A'#$10'Predvajalnik MP3'#$06'Pogoni'#$06
+    + 'Po'#$9F'asi'#$09'Smilingsi'#$13'M',
+    'arsov'#$9F'evi mehur'#$9F'ki'#$0B'Zimske igre'#$0B'Seznam oken'#$0C'Seznam oken:'#$1A
+    + 'Logotip ob zagonu namizja:'#$0A'Prosti '#$9F'as'#$05'Dolga'#$0D'Dol'#$A7
+    + 'ina sledi'#$0E'Temno '#$E7'krlatna'#$17'Shift + klik z gumbom 1'#$0E'Igralna palica'#$0A
+    + 'Matematika'#$0D'Mojster besed'#$0C'Mojster kode'#$10'Priro'#$9F'ni meniji:'#$12
+    + 'Sporo'#$9F'ila Telegram'#$04'Mere'#$08'Metri'#$9F'n',
+    'e'#$07'Stonoga'#$05'Vreme'#$08'Predloge'#$1D'Mesec, dan, leto (MM/DD/LLLL)'#$10
+    + 'Moj '#$A7'ivalski vrt'#$0F'Ve'#$9F'predstavnost'#$11'Spletni brskalnik'#$04
+    + #$AC'rna'#$07#$E6'tevila'#$08'Norve'#$E7'ka'#$03'Nov'#$18'Razhro'#$E7#$9F
+    + 'evalnik OS2-Zero'#$0E'Sanjske knjige'#$05'Zlato'#$14'Ra'#$9F'unalnik zaklenjen'#$12
+    + 'Vrstni red datuma:'#$11'Orodje za selitev'#$09'Orodja UI'#$0E'Omre'#$A7
+    + 'na ',
+    'orodja'#$19'Prijavljen kot: Uporabnik"Ob odpiranju '#$A7'e odprtega predmeta:'#$15
+    + 'Odpri v ~Raziskovalcu'#$08'Slikanje'#$08'Privzeto'#$14'~Abecedni vrstni red'#$0E
+    + 'Po ~kategoriji'#$10'Razdelitev diska'#$09'Ni mi'#$E7'ke.'#$08'Pasjansa'#$06
+    + 'Dr'#$A7'ava'#$CF'Dr'#$A7'ava: kode in oblike dr'#$A7'ave (vrstica COUNTRY= v CONFIG.SYS). '#$AC
+    + 'as,',
+    ' Datum, '#$E6'tevila: oblike programov Presentation Managerja (OS2.INI, PM_National). Prekli'#$9F
+    + 'i: vrednosti ob odprtju; Privzeto: vrednosti dr'#$A7'ave.'#$0A'Nizozemska'#$1C
+    + 'Kazalec komet (sled kazalca)'#$07'Kazalci'#$0B'Portugalska'#$10'Polo'#$A7
+    + 'aj simbola:'#$0D'Produktivnost'#$09'Lastnosti'#$0D#$E6'tiri v vrst',
+    'o"Ko obstaja predmet z istim imenom:'#$09'Kegljanje'#$05'Hitro'#$10'Priro'#$9F
+    + 'nik ukazov'#$09'Preimenuj'#$13'Lo'#$9F'ljivost zaslona:'#$05'Uspeh'#$05
+    + 'Rde'#$9F'a'#$0B'Temno rde'#$9F'a'#$06'Ruleta'#$13'Zdru'#$A7'eno kraljestvo'#$19
+    + 'Samodejni povzetek (Sumy)'#$07'Znanost'#$07'Lo'#$9F'ilo:'#$0F'Lo'#$9F'ilo seznama:'#$11
+    + 'Decimalno lo'#$9F'ilo:'#$0F'Lo'#$9F'ilo tiso'#$9F'ic:'#$1C'Stre'#$A7'nik od',
+    'daljenega namizja'#$0C'Stre'#$A7'nik SSH'#$10'Spletni stre'#$A7'nik'#$10
+    + 'Igralni stre'#$A7'nik'#$12'Simulator planetov'#$07'Nogomet'#$13'Pasjansa - Klondike'#$09
+    + 'Vetrovnik'#$1C'Mi'#$E7'ka - zakasnitev dvoklika:'#$90'Mi'#$E7'ka: klik izbere, dvoklik odpre, gumb 2 odpre meni. Tipkovnica: pu'#$E7
+    + #$9F'ice, Enter, Shift+F10 (meni), Ctr',
+    'l+Esc (okna), F5, Del, Backspace, Alt+F4.'#$0A'Statistika'#$0F'Statistika iger/Statistika iger ni na voljo (manjka GAMERS.DLL)'#$16
+    + 'Statistika temperature'#$07#$E6'vedska'#$05#$E6'vica'#$07'Izbri'#$E7'i'#$0E
+    + 'Simbol valute:'#$06'Sistem'#$0F'Sistem OS2-Zero'#$0C'Varnost OS/2'#$0F
+    + 'Periodni sistem'#$11'Velikost kazalca:'#$15'Medpomn',
+    'ilnik sledenja'#$0B'Tehnologija'#$16'Obremenitveni preizkus'#$0E'Vozni'#$E7
+    + 'ki izpit'#$10'Kri'#$A7'ci in kro'#$A7'ci'#$13'Kri'#$A7'ci in kro'#$A7'ci 3D'#$06
+    + 'Naslov'#$07'Naslov:'#$10'Naslov predmeta:'#$0F'Hanojski stolpi'#$0B'Prevajalnik'#$09
+    + 'Mi'#$E7'olovka!Preve'#$9F' odprtih oken. Zaprite eno.'#$1C'Preve'#$9F' sej: zaprite program.'#$09
+    + 'Pokali za'#$1D'Mape ni m',
+    'ogo'#$9F'e spustiti vase.GPogona ni mogo'#$9F'e premakniti ali kopirati; Ctrl+Shift ustvari bli'#$A7
+    + 'njico.'#$15'Skrbni'#$E7'tvo UniPascala'#$1E'Z upraviteljem opravil zaprite'#$17
+    + 'VCCTL - Cement in beton'#$12'Zakleni ra'#$9F'unalnik'#$06'Zelena'#$0C'Temno zelena'#$0E
+    + 'Virtualizacija'#$13'Pregledovalnik slik'#$14'Pregledova',
+    'lnik videa'#$0F'Hitrost kazalca'#$13'Vodilna ni'#$9F'la (0,5)'#$15'poka'#$A7
+    + 'i obstoje'#$9F'e okno'#$14'imenu dodaj '#$E7'tevilko'#$19'program, ki se ne odziva.'#$03
+    + 'ni'#$9F#$1E'opozori in ne ustvari predmeta'#$0C'bel, '#$9F'rn rob'#$0B
+    + 'samo gumb 1'#$12'gumb 2 (in gumb 1)'#$19'zamenjana gumba (levi'#$9F'ar)'#$0F
+    + 'klik z gumbom 2'#$1A'klik z gumbom 3 (',
+    'srednjim)'#$1D'dvoklik z gumbom 1 na namizju'#$08'desni'#$9F'ar'#$0B'podrobno...'#$0B
+    + 'odklepanje.'#$10'in je zaklenjen.*in ga uporabljajo pozneje zagnani programi'#$17
+    + 'navpi'#$9F'na frekvenca v Hz'#$07'levi'#$9F'ar'#$0F'velik (32 x 32)'#$08
+    + 'do klika'#$15'zaustavitvijo sistema'#$0E'brisanjem mape brisanjem datoteke ali bli'#$A7,
+    'njice'#$1E#$E7'irina x vi'#$E7'ina x '#$E7'tevilo barv'#$0C#$9F'rn, bel rob'#$11
+    + 'navaden (16 x 16)'#$0F'odpri novo okno'#$0D'razli'#$9F'ica 0.1'#$18'~Preveri/popravi disk...'#$05
+    + '~Mapa'#$0F'~Nadrejena mapa'#$16'~Raziskovalec OS2-Zero'#$12'~Izvozi statistiko'#$06
+    + '~Zapri'#$11'~Paketna datoteka'#$13'~Formatiraj disk...'#$13'~Upravitelj opravil'#$0C
+    + '~B',
+    'itna slika'#$14'Uv~ozi statistiko...'#$12'Podatki o ~sistemu'#$0C'~Obrni izbor'#$15
+    + 'Ukazna ~vrstica tukaj'#$0C'~Seznam oken'#$12'~Uredi (Bele'#$A7'nica)'#$12
+    + 'Spletni ~brskalnik'#$0D'~Nerazvr'#$E7#$9F'eno'#$04'~Nov'#$06'~Odpri'#$16
+    + '~Nastavitve sistema...'#$0A'~Lastnosti'#$0A'~Razporedi'#$17'Podrobna ~statistika...'#$09
+    + 'Ra~zvrsti'#$0A'Nastavitve'#$0C'S',
+    'tran 1 od 1'#$1C'Namizje takoj zamenja jezik.'#$07'~Izre'#$A7'i'#$08'~Kopiraj'#$08
+    + '~Prilepi'#$0B'Izberi ~vse'#$07'Os~ve'#$A7'i'#$0B'Iz~bri'#$E7'i...'#$0D
+    + 'Preim~enuj...'#$15'(CMD.EXE, '#$B3#$BD#$E8#$BD#$D2#$E2#$B3#$D2#$E8').'#$1B
+    + '(VirtualBox: '#$D4#$D1#$C2#$DD' Ctrl+Del)'#$06'12 '#$CC#$C1#$DB#$06'24 '#$CC
+    + #$C1#$DB#$08'3 '#$D4#$DB#$C7#$DA#$BD#$DB#$08'5 '#$D4#$DB#$C7#$DA#$BD#$DB
+    + #$0C#$AF#$C2#$DD#$B3#$E8#$B3#$DC#$BD#$DD#$B3#$D2#$E8#$0F#$A8#$CF#$E2#$CD
+    + #$DA#$BD#$D1#$E8' '#$CC#$DD#$B3#$D4#$CF#$E8#$04#$A8#$C2#$D4#$DB#$0B#$A8
+    + #$C2#$D4#$DB' - '#$C6#$DA#$BD#$DD#$0D#$A8#$C2#$D4#$DB' - '#$B8#$DD#$BD#$E8
+    + #$BD#$DB,
+    #$0D#$CC#$E1#$B8#$E2#$C2#$E8#$C2#$D2' '#$A8#$C2#$D4#$DB#$08#$A8#$C2#$D4
+    + #$DB'(~H)'#$09#$A4#$D1#$E8#$C8#$E1#$C7#$DB#$CD#$DA#$07#$BA#$E0#$CF#$E8#$CC
+    + #$C7#$DB#$11#$C6#$DB#$D1#$D4#$DB#$D1#$E8' '#$A6#$D0#$B7#$E8#$B3#$DD#$C2
+    + #$D1#$E8#$12#$A6#$D1#$C2#$E8#$C2#$DC#$C7#$E8' '#$A4#$CC#$E0#$CF#$DB#$B3
+    + #$E8#$B3#$DA#$0E#$AB#$D3#$DD#$C2#$E8#$C2#$DD' '#$CC#$DA#$D0#$E8#$D0#$DD
+    + '#'#$B3#$DD#$CF#$DD#$C2#$DB' '#$B0#$BD#$E8#$BD' '#$CC#$C1#$E8#$BD#$D1#$C2
+    + #$E8#$C2#$DB#$C7#$E8' 3D '#$A8#$BD#$D0#$E8#$B3#$DE#$D0#$DD#$0F#$A5#$B7#$E8
+    + #$B3#$DB#$D1#$E5'-'#$B8#$DA#$B3#$E8#$B8#$C7#$E8#$1F#$A5#$C1#$E8#$BD#$DD
+    + ', '#$CC#$DA#$C2#$CC#$E8', '#$C6#$DA#$D2#$E8' (YYYY/MM/DD)'#$05#$CF#$C2
+    + #$E8#$C2#$DD#$0C#$CC#$DD#$C7#$E8#$C7#$E5#$BD#$E8#$BD#$CC#$E8':'#$0B#$C8
+    + #$CD#$C7#$E8#$C8#$BD#$DD#$C2#$E8#$C2#$DD#$13#$C2#$DB#$D0#$B3#$E8#$B3' Ctrl+Alt+Del'#$0E
+    + #$C8#$DB#$D0#$E8#$C8#$B3#$D1#$E8' (PM):'#$0A#$B3#$BD#$E8#$BD#$CC#$E2#$C8
+    + #$E8#$C8#$DD,
+    #$12#$B8#$DD#$CF#$DD#$B3#$E8#$B3#$DB#$CD' '#$B3#$DA#$C8#$E8#$C8#$B3#$CC
+    + #$E8#$06#$D4#$E0#$D2#$E8#$D2#$DB#$08#$A4#$C1#$E2#$C2#$E8#$C2#$D1#$E8#$06
+    + #$A4#$C1#$E2'...'#$07#$B8#$E5#$C2#$DB#$BD#$CC#$E8#$07#$D4#$DA#$C7#$DB#$CD
+    + #$D1#$E8#$0A#$AB#$C1#$E8#$C1#$DB#$CC' '#$AF#$D1#$DB#$0B#$A5#$D7#$E8#$C2
+    + #$DB#$CF#$E1#$D1#$DB#$CD#$DA#$0E#$CC#$DD#$D0#$E8#$C8#$B3#$D1#$E8' (AM):'#$15
+    + #$D4#$DA#$C7#$E8#$C8#$E5#$B3#$E8#$B3#$DD#$D4#$CF#$C2#$E8#$C2#$DD' 1942'#$0A
+    + #$A4#$C1#$E2'(~D)...'#$10'A: '#$A6#$D1#$DB#$CF#$DD#$C6#$E8#$C2#$DD' DOS'#$13
+    + #$CC#$DD#$D3#$DD#$C2#$E8#$C2#$DB#$CF#$E2' Atari ST'#$0F'Atari ST '#$B8#$DA
+    + #$D2#$CF#$CC#$E8#$0B'Bash '#$B8#$DA#$D2#$CF#$CC#$E8#$0F#$CC#$DD#$D3#$DD
+    + #$C2#$E8#$C2#$DB#$CF#$E2' Bash'#$0F'WIN-OS/2 '#$B8#$DA#$D2#$CF#$CC#$E8#$13
+    + #$CC#$DD#$D3#$DD#$C2#$E8#$C2#$DB#$CF#$E2' WIN-OS/2'#$18'Zero Po',
+    'werSheller '#$B8#$DA#$D2#$CF#$CC#$E8#$1C#$CC#$DD#$D3#$DD#$C2#$E8#$C2#$DB
+    + #$CF#$E2' Zero PowerSheller'#$04#$C8#$E5#$CF#$E8#$0E#$C8#$DC#$CF#$B7#$E8
+    + #$B3#$DB#$C8#$E8' '#$C8#$E5#$CF#$E8#$08#$B3#$BD#$D0#$E8#$C8#$E5#$CF#$E8
+    + #$09#$C8#$E0#$D1#$E8#$BA#$DB#$CD#$CC#$E8#$0D#$C8#$DB#$D1#$E8#$D1#$DB#$CD
+    + #$CF#$E8#$BD#$E8#$D7#$E8#$06#$D4#$E0#$D2#$E8#$D2#$E2#$05#$C6#$DC#$D1#$CC
+    + #$E8#$0A#$A4#$BD#$CF#$E8' '#$C6#$DC#$D1#$CC#$E8#$0A#$B3#$DD#$D0#$DB#$C8
+    + #$E8#$C8#$E1#$BD#$DD#$0A#$C2#$DE#$B3#$E8#$B3#$DD#$CC#$CF#$CC#$E8#$1B#$C8
+    + #$E4#$C2#$E8#$C2#$DA#$C7#$E8' 1: '#$C2#$E1#$CF#$E8#$D4#$DD', '#$C2#$DB#$D0
+    + #$C8#$E8#$C8#$DD#$1D#$C8#$E4#$C2#$E8#$C2#$DA#$C7#$E8' 2: '#$C8#$BD#$E8#$BD
+    + #$DB#$CD#$D1#$E8', '#$A6#$D3#$DD#$C8#$E8#$C8#$DD#$08#$C8#$DB#$CF#$E1#$B8
+    + #$DB#$D1#$E8#$08#$D4#$E0#$C1#$E8#$B3#$D1#$CC#$E8#$09#$A4#$D3#$DB#$C8#$E8
+    + #$C8#$DA#$C7#$E8#$07#$C8#$D3#$DD#$C8#$E8#$C8#$DD#$0A#$CC#$E1#$B8#$E2#$C2
+    + #$E8#$C2#$D2#$CC#$E8#$09#$B3#$C1#$DB,
+    #$C8#$E8#$C8#$DA#$C7#$E8#$0A#$C6#$DA#$BD#$E8#$B3#$DA#$BD#$E8#$BD#$DB#$09
+    + #$C8#$BD#$B3#$E8#$B3#$CF#$DD#$D4#$DB#$04#$B3#$C7#$BD#$DA#$08#$C2#$DB#$D0
+    + #$C7#$E8#$B3#$D2#$E8#$11#$C2#$DB#$CF#$E2#$CD#$DB#$C7#$E8' '#$C2#$DB#$D0
+    + #$C7#$E8#$B3#$D2#$E8#$0F#$B8#$E0#$B7#$E8#$B3#$D1#$E8' '#$A8#$BD#$E2#$C8
+    + #$E8#$C8#$DD#$0E#$A4#$CC#$E8#$C8#$DD#$C8#$E8' '#$C8#$DD#$C2#$DB#$CF#$E8
+    + ' '#$A6#$C6#$E8#$C2#$B3#$E8' '#$B3#$C1#$DB#$C7#$DB' '#$C8#$CD#$C7#$E8#$C8
+    + #$DA#$BD#$E8#$BD#$DB#$D1#$E8' '#$A8#$D2#$E8#$D2#$C2#$DD#$06#$CC#$DA#$D0
+    + #$E8#$D0#$DD#$0B'FTP '#$B3#$DB#$D2#$E2#$CD#$C7#$E8#$0E'GitHub '#$B3#$DB
+    + #$D2#$E2#$CD#$C7#$E8#$0E'Gopher '#$B3#$DB#$D2#$E2#$CD#$C7#$E8#$0B'IRC '#$B3
+    + #$DB#$D2#$E2#$CD#$C7#$E8#$0B'SSH '#$B3#$DB#$D2#$E2#$CD#$C7#$E8#$0B'SVN '#$B3
+    + #$DB#$D2#$E2#$CD#$C7#$E8#$0F'Torrent '#$B3#$DB#$D2#$E2#$CD#$C7#$E8#$0E'Usenet '#$B3
+    + #$DB#$D2#$E2#$CD#$C7#$E8#$05#$AF#$BD#$E8#$BD#$DD#$17#$B3#$DD#$D0#$DD#$B3
+    + #$E8#$B3#$DD,
+    #$D4#$D3#$DB#$CD#$E2' '#$AF#$BD#$E8#$BD#$DD'(~H)'#$0C#$D4#$DA#$D1#$E8#$D4
+    + #$DB#$C1#$E8#$CC#$DC#$C7#$E8#$10#$AC#$D4#$DD#$B3#$C1#$E2#$C2#$E8' '#$C2
+    + #$BD#$DD#$C8#$E8#$C8#$DD#$0C#$BD#$E0#$B8#$DB#$C8#$D1#$E8' '#$A4#$D2#$D4
+    + #$DB#$05#$A4#$CC#$E2#$D4#$DD#$0F#$C8#$E4#$C2#$E8#$C2#$DA#$C7#$E8' '#$A4
+    + #$CC#$E2#$D4#$DD':'#$0B#$B3#$C1#$DB#$C7#$DB' '#$A4#$CC#$E2#$D4#$DD#$12#$A8
+    + #$D0#$DD#$C2#$DB#$C8#$E8#$C8#$BD#$DD#$C2#$E8#$C2#$D1#$E8#$B3#$D2#$E8#$15
+    + #$C2#$E4#$D1#$E2' '#$CC#$E1#$B8#$E2#$C2#$E8#$C2#$D2' '#$A6#$C1#$E2#$C8#$E8
+    + #$C8#$DD#$12#$B3#$DA#$C1#$E4#$D2#$DB' '#$D4#$BD#$DB#$D4' '#$CC#$DA#$D0#$E8
+    + #$D0#$DB#$10#$C6#$E0#$B3#$DB#$D3#$E8#$D4#$BD#$E8#$BD#$DD' '#$C6#$B3#$D1
+    + #$E8#$19#$CC#$E1#$B8#$E2#$C2#$E8#$C2#$D2#$C8#$E8' '#$C8#$DB#$C7#$E8#$C7
+    + #$C1#$DB' '#$C6#$DB#$D0#$CC#$E8':'#$09#$C6#$DB#$D0#$B7#$E8#$B3#$D2#$E8':'#$11
+    + #$CC#$E1#$B8#$E2#$C2#$E8#$C2#$D2' '#$C6#$DB#$D0#$B7#$E8#$B3#$D2#$E8#$0D
+    + #$C6#$CF#$CC#$E8#$C8#$DD' '#$D4#$E1#$BD#$E8#$BD#$E2#$07#$B3#$DD#$D0#$DD
+    + #$B3#$DB#$CD#$19#$C6#$E0#$B3#$DB#$D3#$E8#$D4#$BD,
+    #$E8#$BD#$E2' '#$C6#$B3#$D1#$E0#$BD#$DD'(~Y)...'#$17#$A6#$C7#$E8#$C7#$E4
+    + #$C7#$E8#$D0#$DD' '#$A8#$CF#$DD#$D4#$DA#$B3#$E8#$B3#$DD'(~A)'#$19#$B3#$DD
+    + #$D0#$DD#$B3#$E8#$B3#$DD#$D4#$D3#$DB' '#$A8#$CF#$DD#$D4#$DA#$B3#$E8#$B3
+    + #$DD'(~S)'#$0F#$CC#$DB#$BD#$E8#$BD#$DA#$CD#$E8' '#$C2#$DB#$C7#$E8#$C7#$DB
+    + #$0A#$C6#$DC#$D1#$C8#$E8#$C8#$B8#$E8#$B8#$E2#$0F#$A4#$BD#$CF#$E8' '#$C6
+    + #$DC#$D1#$C8#$E8#$C8#$B8#$E8#$B8#$E2#$0E#$CC#$DD#$D3#$DD#$C2#$E8#$C2#$DB
+    + #$CF#$E2' DOS'#$05#$C2#$DA#$CD#$CC#$E8#$0A#$BD#$E0#$C7#$E8#$CC#$DA#$CF#$E8
+    + #$B3#$E8#$04#$C2#$E1#$C2#$DB#$0F#$C2#$B8#$CC' '#$A6#$D1#$B3#$E8#$B3#$B7
+    + #$E8#$B3#$D2#$E8':'#$17#$A6#$C2#$D0#$E8#$B3#$DD' '#$CC#$DD#$C7#$E8' '#$A8
+    + #$D0#$DD#$C2#$DB' '#$B3#$E1#$D2#$E8':'#$11#$D4#$E1#$C2#$DB#$CD#$DB#$CD#$D1
+    + #$E8' '#$D4#$CF#$E2#$C8#$BD#$CC#$E8#$0E'HTML '#$A5#$D4#$C1#$CC#$E8'(~H)'#$0D
+    + #$A8#$CF#$E2' '#$A5#$D4#$C1#$CC#$E8'(~T)'#$06#$BD#$E5#$CC#$DB#$C7#$E5#$08
+    + #$B3#$E5#$C8#$E8#$C8#$DD#$D0#$E2#$11#$A6#$CF#$BD,
+    #$E8#$BD#$E2#$B8#$E8' '#$B8#$E4#$BD#$DD#$B3#$E8#$B3#$DD#$96#$A6#$CF#$BD
+    + #$E8#$BD#$E2#$B8#$E8' '#$B8#$E4#$BD#$DD#$B3#$E8#$B3#$DD': '#$C6#$D3#$DD
+    + #$D4#$DB#$CD#$E2' '#$C6#$B3#$CF#$E8#$C2#$E8#$C2#$DB', '#$B8#$E5#$C2#$C7
+    + #$E2#$C8#$E8' '#$C8#$B3#$DD#$C2#$DB#$CD#$DB#$D1#$E8' '#$A6#$CF#$DD#$CC#$DD
+    + #$D0#$E2' '#$B8#$E4#$BD#$DD#$B3#$E8#$B3#$DD#$B3' ('#$A4#$D0#$DB#$C6#$E8
+    + #$C2#$C2#$DD#$CC#$E8' '#$C6#$DB#$D0#$CC#$E8' '#$CC#$DA#$D0#$DD#$CC#$E8'). '#$D4
+    + #$E1#$B3#$CC#$E8': '#$AF#$CF#$E1' '#$B8#$DD#$BD#$E8#$BD#$DB' '#$A4#$B8#$E2
+    + #$D4#$DB#$D1#$E8' '#$B3#$DD#$D0#$DB#$CC#$DD#$D2#$E8' '#$B8#$E0#$D1#$E8#$D1
+    + #$DD#$CC#$E8' '#$C2#$DE#$CF#$CC#$E8'.'#$09#$B8#$C2#$DD#$CF#$B7#$E8#$B3#$CC
+    + #$E8#$04#$C2#$DB#$CF#$E2#$10#$C8#$C2#$DB#$C7#$D0#$DD#$CC' '#$AB#$BD#$DB
+    + #$BD#$E8#$BD#$CF#$E8#$07#$A8#$D2#$E8#$D2#$DC#$BD#$DD#$08#$D7#$E8#$C8#$E0
+    + #$CD#$DB#$C7#$E8#$0C'OpenGL '#$B8#$E5#$C2#$C7#$E2#$0C#$A6#$B7#$E8#$B3#$E1
+    + ' '#$CC#$DD#$CD#$D1#$E8#$B3#$17#$A4#$CC#$E0#$CF#$DB#$B3#$E8#$B3' '#$AD#$B3
+    + #$E8#$B3,
+    #$DB#$CD' '#$C6#$DA#$BD#$DD#$B3#$D2#$E8#$10#$A4#$B3#$D3#$E8#$D4#$DD' '#$A6
+    + #$CD#$C6#$E8#$C2#$DB#$CF#$CC#$E8#$0E'OS2-Zero '#$A8#$D1#$DA#$D4#$DB#$06
+    + #$B8#$DA#$D2#$CF#$CC#$E8#$0A'DOS '#$B8#$DA#$D2#$CF#$CC#$E8#$0B'OS/2 '#$B8
+    + #$DA#$D2#$CF#$CC#$E8#$0B#$D4#$E0#$D2#$DB#$CD#$E1#$D0#$DD'...'#$0F#$B3#$BD
+    + #$E8#$BD#$D2#$E2#$B3#$E8' '#$B3#$E5#$C8#$E8#$C8#$DD#$0D#$C2#$CF#$D4#$DD
+    + #$B3#$E8' '#$B3#$E5#$C8#$E8#$C8#$DD#$0A#$C8#$DB#$C7#$E8#$D1#$DA#$C6#$E8
+    + #$C2#$DD#$0B#$C6#$E1#$CF' '#$D4#$BD#$DB#$D4#$CC#$E8':'#$0A#$D4#$BD#$DB#$D4
+    + #$CC#$E2#$C8#$E8#$C8#$DD#$08#$C8#$DB#$CF#$DA#$C7#$E8#$D7#$E8#$13#$C8#$DD
+    + #$C2#$DD#$C8#$E8#$C8#$DB#$C8#$E8#$C8#$DD' '#$D4#$DC#$C2#$CC#$E8':'#$04#$C8
+    + #$E4#$C2#$DD#$0C#$B8#$DA#$C2#$C7' '#$CC#$E1#$D1#$DA#$D2#$CF#$E8#$0B#$C8
+    + #$C1#$DB' '#$CC#$E1#$D1#$DA#$D2#$CF#$E8#$0D#$A6#$D3#$DD#$C2#$E8#$C2#$DD
+    + ' '#$D4#$DB#$BD#$DD':<'#$C8#$E4#$CF#$DD#$D2#$E2' '#$C6#$DC#$B3#$E8#$B3' '#$A4
+    + #$D3#$DB#$C8#$E8#$C8#$DA#$C7#$DD#$B3#$E8#$B3#$DD' '#$A6#$D3#$DD#$B3#$E8,
+    #$B3#$D4#$DD#$CC#$E8' ('#$B8#$DD#$BD#$E8#$BD#$DB#$C8#$E8' '#$C8#$E4#$C2
+    + #$E8#$C2#$DA#$C7#$E8' 2).'#$0A#$D4#$E0#$D2#$E8#$D2#$E2' '#$A4#$C1#$DD#$04
+    + #$C2#$D4#$D2#$E2#$12'OS2Zero '#$B3#$E8#$B3#$DA#$C7' Grep'#$0E#$D4#$E0#$D2
+    + #$DB#$CF#$E8' '#$B8#$DA#$CC#$E8#$C8#$D1#$E8#$0C#$A4#$BD#$CF#$E8' '#$B8#$DA
+    + #$CC#$E8#$C8#$D1#$E8#$10#$C8#$B3#$DD#$D4#$D1#$E8' '#$A8#$CF#$DD#$D4#$DA
+    + #$B3#$E8#$B3#$DB#$10#$B8#$DD#$BD#$E5#$B3#$DD' '#$A8#$CF#$DD#$D4#$DA#$B3
+    + #$E8#$B3#$DB#$13#$C8#$DD#$C2#$DB#$CF#$E8#$D4#$D3#$DB' '#$A8#$CF#$DD#$D4
+    + #$DA#$B3#$E8#$B3#$DB#$18#$B3#$DD#$D0#$DD#$B3#$E8#$B3#$E0#$D3#$DD#$C2#$E8
+    + #$C2#$DD' '#$A8#$CF#$DD#$D4#$DA#$B3#$E8#$B3#$DB#$05#$C6#$E1#$CF#$CC#$E8
+    + #$06#$D4#$CF#$D1#$DA#$D0#$DD#$17#$AF#$CF#$DD' '#$B8#$DB#$D0#$DB#$CD' '#$C8
+    + #$C1#$E8#$C1#$E2#$CD#$DB#$C7#$E8' '#$B3#$C2#$E2' '#$D8#$DA#$B3#$E8#$B3#$DB
+    + ' - '#$A5#$CF#$E8#$B3#$E8#$BD#$DB#$B3#$E8' '#$C2#$E1#$B8#$DB#$CD#$B3#$E8
+    + ' '#$B3#$D3#$B3#$CC#$E8#$08#$B3#$BD#$DB#$B3#$DA#$CF#$CC#$E8#$18#$C8#$E4
+    + #$CF#$DD,
+    #$D2#$E2' '#$A6#$B7#$E8#$B3#$E1' '#$D4#$DB#$BD' '#$A6#$CD#$D1#$DA#$C2#$DD
+    + '.'#$0D#$B3#$C1#$DB#$C7#$DB#$C2#$E8' '#$C2#$B3#$D4#$D1#$E8#$16#$D4#$DB#$C1
+    + #$E8#$D4#$E0#$D2#$DB#$C8#$E8' '#$C8#$BD#$E2#$CD#$E0#$BD#$DD#$C8#$E8#$C8
+    + #$DD#$0F'OS/2 '#$B3#$BD#$E8#$BD#$D2#$E2' '#$D4#$CF#$DB#$07#$A6#$C2#$E8#$C2
+    + #$DA#$D1#$DB#$07#$BA#$C8#$E8#$C8#$DA#$C7#$E8#$06#$CC#$BC#$E8#$B8#$D2#$E8
+    + #$0D#$D4#$DB#$D2#$E2#$CD#$DA#$BD#$E8#$BD#$DD#$B3#$D2#$E8#$1F#$C6#$DA#$D2
+    + #$E8', '#$CC#$DA#$C2#$CC#$E8', '#$A5#$C1#$E8#$BD#$DD' (DD/MM/YYYY)'#$17
+    + 'Smilings '#$A6#$C7#$E8' '#$A9#$D3#$DB#$B3#$E8#$B3#$DA#$D1#$CC#$E8'"'#$CC
+    + #$E4#$D3#$DB' CONFIG.SYS '#$A6#$D1#$E8' '#$B8#$E1#$CC#$DB#$B3#$E8#$B3#$C8
+    + #$E8#$C8#$BD#$DD#$CC#$E8#$04#$CC#$E4#$D3#$DB' '#$C6#$DB#$CF#$D1#$E8#$B3
+    + #$D2#$DB#$C7#$E8' '#$CC#$E4#$D3#$DB' (SET LANGUAGE=): '#$C8#$C1#$DB' '#$CC
+    + #$E1#$D1#$DA#$D2#$CF#$E8' (T',
+    'ASKMGR.EXE) '#$A6#$D1#$E8#$D1#$E2'.'#$11#$B3#$DD#$D3#$DA#$CD#$E8#$C8#$E8
+    + ' '#$C8#$C1#$DB#$CD#$DA#$D2#$CF#$E8#$0A#$A6#$CD#$B3#$E8#$B3#$B3#$CC#$E8
+    + ' A'#$0A'MP3 '#$A6#$CD#$B3#$E8#$B3#$DB#$0B#$A6#$CD#$B3#$E8#$B3#$B3#$B7#$E8
+    + #$B3#$D2#$E8#$07#$CC#$E0#$C2#$DD#$D4#$DA#$B3#$08'Smilings'#$1A#$B8#$E0#$D4
+    + #$E8#$D4#$DA#$CD#$E8#$D4#$DA#$B8#$DB#$CD#$DB#$C7#$E8' '#$B3#$DD#$CC#$DB
+    + #$D3#$E8#$B3#$D2#$E8#$17#$B3#$DD#$D2#$DB#$CF#$E8#$B3#$DA#$D1' '#$D4#$DB
+    + #$D2#$E2#$CD#$DA#$BD#$E8#$BD#$DD#$B3#$D2#$E8#$0F#$B8#$DA#$D2#$CF#$C8#$E8
+    + ' '#$C8#$BD#$E8#$BD#$DB#$CD#$D1#$E8#$10#$B8#$DA#$D2#$CF#$C8#$E8' '#$C8#$BD
+    + #$E8#$BD#$DB#$CD#$D1#$E8': '#$CC#$E1#$B8#$E2#$C2#$E8#$C2#$D2#$C2#$E8' '#$C2
+    + #$E4#$BD#$B3#$E8#$B3#$C2#$E8#$C2#$DB#$D1#$E8' '#$B8#$DB#$C7#$E8#$C7#$CC
+    + #$E8':'#$0C#$C8#$E4#$D3#$DD#$C2#$DD#$C8#$E5#$B3#$E8#$B3#$DD#$05#$C6#$DC
+    + #$C1#$E8#$BD#$0E#$C2#$BD#$C2#$E8#$C2#$DB#$C7#$E8' '#$C6#$DC#$D2#$CC#$E8
+    + #$0E#$A4#$BD#$CF#$E8' '#$B8#$E0#$C6#$E8#$C6#$DC#$D1#$CC#$E8#$1B,
+    'Shift + '#$C8#$E4#$C2#$E8#$C2#$DA#$C7#$E8' 1 '#$B8#$E4#$BD#$DD#$B3#$E8
+    + #$B3#$DD#$0A#$A6#$CD#$B3#$E8#$B3#$DD#$C8#$DB#$BD#$DB#$06#$B3#$C1#$DB#$C2
+    + #$CC#$E8#$0D#$B8#$E4#$D1#$E8' '#$D4#$D1#$E8#$D1#$DD#$C6#$CF#$E8#$13#$B3
+    + #$DD#$D0#$DB#$CD#$DC#$BD#$E8#$BD#$DD' '#$D4#$D1#$E8#$D1#$DD#$C6#$CF#$E8
+    + #$12#$B8#$DE#$D3#$D1#$E8' '#$C8#$BD#$E8#$BD#$DB#$CD#$D1#$E8#$B3#$D2#$E8
+    + ':'#$12'Telegram '#$B8#$E0#$CD#$E8#$C2#$DB#$B3#$D2#$E8#$07#$A4#$D2#$D4#$E2
+    + #$B3#$D2#$E8#$08#$CC#$E0#$BD#$E8#$CF#$DB#$B3#$E8#$06#$C8#$DE#$CF#$DA#$C7
+    + #$E8#$06#$D4#$DA#$C7#$DB#$D1#$E2#$0F#$D4#$DA#$CF#$E8#$C8#$E8#$C8#$DD#$CF
+    + #$DD#$B3#$E8#$B3#$D2#$E8#$1F#$CC#$DA#$C2#$CC#$E8', '#$C6#$DA#$D2#$E8', '#$A5
+    + #$C1#$E8#$BD#$DD' (MM/DD/YYYY)'#$18#$AB#$C7#$E8' '#$D4#$DB#$D1#$B7#$E8#$B3
+    + #$DD#$B3#$E8' '#$B3#$DA#$BD#$E8#$B8#$DB#$CD#$B3#$CC#$E8#$09#$C8#$D1#$E8
+    + #$D1#$DE#$BD#$B3#$CC#$E8#$0A#$A6#$C1#$E2#$CD' '#$A8#$D1#$DA#$D4#$DB#$07
+    + #$B3#$CF#$DD#$C8#$E8#$C8#$DD#$06#$AB#$C1#$E8,
+    #$B3#$D2#$E8#$06#$C6#$DA#$CF#$E8#$D4#$E1#$07#$C8#$DD#$C2#$DB#$CD#$C2#$DD
+    + #$12'OS2-Zero '#$D4#$D3#$DD#$C6#$DC#$B3#$E8#$B3#$DB#$0E#$B3#$C7#$D4#$DD
+    + #$C8#$E8' '#$C8#$D1#$C7#$E8#$B3#$D2#$E8#$06#$C2#$B7#$E8#$B3#$CC#$E8#$13
+    + #$B3#$C1#$DB#$C7#$DB' '#$C8#$DE#$BD#$E8#$BD#$C8#$E8#$C8#$BD#$E8#$BD#$C2
+    + #$DD#$0B#$C2#$E1#$C2#$DB' '#$D4#$CF#$DB#$B8#$E2':'#$0F#$A6#$BD#$CC#$DA#$D0
+    + #$E8#$D0#$B3#$E8' '#$B3#$CF#$DD#$D4#$DB#$0B'AI '#$B3#$CF#$DD#$D4#$DB#$B3
+    + #$D2#$E8#$15#$D4#$D1#$E2#$CD#$CC#$E2#$C8#$E8#$C8#$DD#$B3#$E8' '#$B3#$CF
+    + #$DD#$D4#$DB#$B3#$D2#$E8#$10#$A8#$D2#$E8#$C6#$DD#$D3#$E2#$D4#$DD': '#$C8
+    + #$CD#$C7#$CF#$E8'&'#$AC#$D0#$E8#$B3#$C7#$D4#$E1' '#$C2#$DB#$D0#$C6#$E8#$C2
+    + ' '#$C8#$E4#$CF#$DD#$D2#$E2#$C2#$E8' '#$C2#$DB#$D0#$B3#$E8#$B3#$DD#$CC#$E8
+    + #$C8#$E5#$C2#$DD':'#$11#$A8#$D1#$DA#$D4#$DB#$CD#$DB#$D1#$E8' '#$C2#$DB#$D0
+    + '(~E)'#$06#$B0#$D4#$DB#$CD#$CC#$E8#$06#$A6#$CD#$D1#$E8#$C8#$DD#$0D#$A4#$B3
+    + #$CF' '#$D4#$CF#$DB#$B8#$E2'(~A)'#$0C#$D4#$B3#$E2#$C8#$E8#$C8#$BD#$DB'(~',
+    'C)'#$10#$D4#$BD#$E8#$BD#$DD#$C8#$E8' '#$C8#$DB#$CF#$DB#$C8#$E8#$C8#$DD
+    + #$0D#$B8#$DD#$BD#$E8#$BD#$DB' '#$A6#$D1#$E8#$D1#$E2'.'#$08#$B8#$DA#$D1#$DB
+    + #$BD#$E1#$CF#$E8#$04#$C6#$DA#$BD#$DD#$CF#$C6#$DA#$BD#$DD': '#$C6#$DA#$BD
+    + #$E8#$BD#$DB#$C7#$E8' '#$B3#$DD#$D0#$DB#$CD#$DC#$BD#$DD#$B3#$D2#$E8', '#$D4
+    + #$BD#$DB#$D4#$B7#$E8#$B3#$D2#$E8' (CONFIG.SYS '#$A6#$D1#$E8' COUNTRY= '#$D4
+    + #$CF#$DB'). '#$C6#$E1#$CF#$CC#$E8', '#$C2#$E1#$C2#$DB', '#$AB#$C1#$E8#$B3
+    + #$D2#$E8': Presentation Manager '#$C6#$DB#$CF#$D1#$E8' '#$D4#$BD#$DB#$D4
+    + #$B7#$E8#$B3#$D2#$E8' (OS2.INI, PM_National). '#$CF#$C2#$E8#$C2#$DD': '#$C2
+    + #$DB#$D0#$C6#$E8#$C2#$C8#$E5#$C2#$DD' '#$CC#$C2#$DB#$C8#$E8#$C8#$DD#$B3
+    + #$D2#$E8'; '#$A6#$CD#$D1#$E8#$C8#$DD': '#$C6#$DA#$BD#$E8#$BD#$DD' '#$CC
+    + #$C2#$DB#$C8#$E8#$C8#$DD#$B3#$D2#$E8,
+    '.'#$0B#$C6#$E0#$C2#$CF#$E8#$D1#$DA#$C6#$E8#$C2#$DD#$1C#$D4#$DA#$D1#$E8
+    + #$D4#$DB#$C1#$E8#$CC#$DC#$C7#$E8' '#$B3#$DD#$D0#$DB#$CC#$DD#$D2#$E8' ('#$C2
+    + #$BD#$CC#$E8')'#$0B#$B3#$DD#$D0#$DB#$CC#$DD#$BD#$E8#$B3#$D2#$E8#$0B#$C8
+    + #$E5#$CF#$E8#$B8#$E8#$B8#$DD#$B3#$D1#$E8#$0E#$B3#$DD#$D0#$DB#$CD#$DB#$C7
+    + #$E8' '#$A6#$BD#$CC#$E8':'#$0F#$A8#$D0#$E8#$C8#$C2#$E8#$C2#$DB#$C2#$E8#$C2
+    + #$DB#$D0#$C7#$E8#$08#$C8#$C1#$E8#$C8#$DD#$B3#$D2#$E8#$10#$D4#$CF#$DB#$B8
+    + #$E2#$CD#$DB#$D1#$E8' '#$C6#$DA#$C7#$E8#$B3#$DD#$1D#$A4#$C2#$E1' '#$C8#$E0
+    + #$CD#$CF#$DB#$D1#$E8' '#$C8#$E4#$CF#$DD#$D2#$E8' '#$A6#$CF#$DD#$C6#$E8#$C2
+    + #$DA#$D1#$E8':'#$06#$C8#$E6#$D1#$DB#$B7#$E8#$06#$D4#$E1#$B3#$CC#$DA#$B3
+    + #$0F#$B3#$BD#$E8#$BD#$D2#$E2#$B3#$E8' '#$B3#$E2#$CD#$E1#$BD#$DD#$0B#$C8
+    + #$E0#$CD#$CF#$E8#$CC#$DA#$D0#$E8#$D0#$DD#$15#$C2#$DB#$CF#$E2#$C2#$E8' '#$C2
+    + #$E0#$D2#$DB#$D4#$DD#$C2#$E8#$C2#$DB#$D0#$C7#$E8':'#$05#$B8#$DA#$C2#$C7
+    + #$E2#$07#$B8#$DB#$D4#$C8#$E8#$C8#$DD#$0C#$A4#$BD#$CF#$E8' '#$B8#$DB#$D4
+    + #$C8#$E8#$C8#$DD#$0D#$B8#$DD#$D3#$D1#$E8' '#$B8#$B3#$E8,
+    #$B3#$CF#$CC#$E8#$11#$AD#$B3#$E8#$B3#$DB#$CD' '#$A6#$CF#$DA#$B8#$E8#$B8
+    + #$DB#$CD#$CC#$E8#$1A#$C2#$DA#$C7#$DB#$CD#$B7#$E8#$B3#$DD' '#$B8#$DD#$CF
+    + #$DD#$B3#$E8#$B3#$CC#$E8' (Sumy)'#$08#$A4#$D0#$DB#$D4#$DB#$CD#$D1#$E8#$0B
+    + #$C8#$DB#$CF#$DB#$C8#$E8#$C8#$DA#$C7#$E8':'#$14#$C8#$BD#$E8#$BD#$DB#$CD
+    + #$D1#$E8' '#$C8#$DB#$CF#$DB#$C8#$E8#$C8#$DA#$C7#$E8':'#$11#$C2#$B8#$CC#$C8
+    + #$E8' '#$C8#$DB#$CF#$DB#$C8#$E8#$C8#$DA#$C7#$E8':'#$12#$A5#$CD#$DB#$CF#$C8
+    + #$E8' '#$C8#$DB#$CF#$DB#$C8#$E8#$C8#$DA#$C7#$E8':'#$16#$C2#$E4#$D1#$E2' '#$CC
+    + #$E1#$B8#$E2#$C2#$E8#$C2#$D2' '#$B8#$E1#$D4#$E2#$CD#$B3#$CC#$E8#$0C'SSH '#$B8
+    + #$E1#$D4#$E2#$CD#$B3#$CC#$E8#$0D#$A6#$C1#$E2#$CD' '#$B8#$E1#$D4#$E2#$CD
+    + #$B3#$CC#$E8#$13#$D4#$DB#$D2#$E2#$CD#$DA#$BD#$E8#$BD#$DD' '#$B8#$E1#$D4
+    + #$E2#$CD#$B3#$CC#$E8#$10#$B3#$E5#$D2#$E8' '#$C8#$DA#$D4#$C7#$E2#$CD#$DA
+    + #$B3#$E8#$B3#$DB#$09#$B3#$DA#$D1#$E8#$C8#$C6#$E8#$C2#$DD#$13#$B8#$DA#$D1
+    + #$DB#$BD#$E1#$CF#$E8' - Klondike'#$11#$B3#$DA#$D0#$E8#$D0#$DD#$B8#$E8,
+    ' '#$B8#$DD#$CF#$B7#$E8#$B3#$CC#$E8'#'#$B8#$DD#$BD#$E8#$BD#$DB' - '#$A6
+    + #$CF#$BD#$E8#$BD#$E2#$B8#$E8' '#$B8#$E4#$BD#$DD#$B3#$E8#$B3#$DD' '#$A6#$BD
+    + #$E2#$D4#$E0#$D2#$DB':'#$AD#$B8#$DD#$BD#$E8#$BD#$DB': '#$B8#$E4#$BD#$DD
+    + #$B3#$E8#$B3#$DD' '#$C2#$E1#$CF#$E8#$D4#$DD', '#$A6#$CF#$BD#$E8#$BD#$E2
+    + #$B8#$E8' '#$B8#$E4#$BD#$DD#$B3#$E8#$B3#$DD' '#$C2#$DB#$D0#$C8#$E8#$C8#$DD
+    + ', '#$C8#$E4#$C2#$E8#$C2#$DA#$C7#$E8' 2 '#$C8#$BD#$E8#$BD#$DB#$CD#$D1#$E8
+    + '. '#$D4#$DB#$B8#$E2#$C8#$E8#$C8#$D1#$B3#$E2': '#$A4#$CC#$E8#$C8#$DD#$B3
+    + #$D2#$E8', Enter, Shift+F10 ('#$C8#$BD#$E8#$BD#$DB#$CD#$D1#$E8'), Ctrl+Esc ('#$B8
+    + #$DA#$D2#$CF#$B7#$E8#$B3#$D2#$E8'), F5, Del, Backspace, Alt+F4.'#$0C#$C8
+    + #$DD#$D2#$E8#$D2#$DB#$D4#$DB#$D4#$CF#$CC#$E8#$19#$D4#$DB#$D2#$E2#$CD#$DA
+    + #$BD#$E8#$BD#$DD#$C8#$E8' '#$C8#$DD#$D2#$E8#$D2#$DB#$D4#$DB,
+    #$D4#$CF#$CC#$E8'2'#$D4#$DB#$D2#$E2#$CD#$DA#$BD#$E8#$BD#$DD#$C8#$E8' '#$C8
+    + #$DD#$D2#$E8#$D2#$DB#$D4#$DB#$D4#$CF#$CC#$E8' '#$A6#$D1#$E8#$D1#$E2' (GAMERS.DLL '#$A6
+    + #$D1#$E8#$D1#$E2')'#$18#$D4#$E0#$C8#$E8#$C8#$C6#$DB#$D1#$E2#$C8#$E8' '#$C8
+    + #$DD#$D2#$E8#$D2#$DB#$D4#$DB#$D4#$CF#$CC#$E8#$07#$B8#$DD#$D4#$DC#$BD#$C7
+    + #$E8#$0F#$B8#$DD#$D4#$DB#$BD#$E8#$B8#$CF#$E8#$D1#$DA#$C6#$E8#$C2#$DD#$06
+    + #$C6#$DC#$B3#$E8#$B3#$DD#$0C#$C6#$DA#$C1#$CD#$B3#$E8' '#$B3#$DD#$D0#$DB
+    + ':'#$05#$B3#$C1#$DB#$C7#$DB#$0E'OS2-Zero '#$B3#$C1#$DB#$C7#$DB#$0F'OS/2 '#$C8
+    + #$DA#$C2#$DD#$B3#$DA#$C8#$E8#$C8#$DD#$0C#$C2#$C7#$DB#$CC' '#$A4#$BD#$E8
+    + #$BD#$D4#$C1#$E2#$0E#$B3#$DD#$D0#$DB#$CC#$DD#$D2#$E8' '#$A4#$D2#$D4#$DD
+    + ':'#$0D#$C2#$BD#$CC#$D0#$DB' '#$A6#$BD#$E2#$CD#$B3#$CC#$E8#$0D#$C2#$E4#$D3
+    + #$DB#$D1#$E8#$C6#$DD#$BD#$E8#$C8#$CC#$E8#$0C#$B8#$DD#$CC#$E2#$B8#$E8' '#$B8
+    + #$E5#$C2#$C7#$E2#$0F#$B0#$BD#$E8#$BD#$DD#$C6#$CF#$E8' '#$C2#$E1#$CF#$E8
+    + #$D4#$DD#$11#$B8#$DD#$D3#$DB#$CD#$CC#$E8,
+    '-'#$C8#$E0#$CF#$DD#$B3#$E8#$B3#$D1#$E8#$14#$B8#$DD#$D3#$DB#$CD#$CC#$E8
+    + '-'#$C8#$E0#$CF#$DD#$B3#$E8#$B3#$D1#$E8' 3D'#$07#$C2#$D1#$E2#$C8#$E8#$C8
+    + #$DD#$08#$C2#$D1#$E2#$C8#$E8#$C8#$DD':'#$11#$C8#$E4#$CF#$DD#$D2#$DB#$C7
+    + #$E8' '#$C2#$D1#$E2#$C8#$E8#$C8#$DD':'#$10#$D8#$C7#$E5#$CD#$E8' '#$B3#$E5
+    + #$C8#$DD#$CF#$B7#$E8#$B3#$D2#$E8#$10#$CC#$E4#$D3#$DB#$C8#$E0#$CD#$CF#$E8
+    + #$C8#$E8#$C8#$DA#$D2#$CF#$E8#$09#$AB#$D1#$DB#$C8#$E8#$C8#$E4#$D0#$DB'.'#$CC
+    + #$DB#$B3' '#$A4#$C2#$DB#$B3#$B8#$E8' '#$B8#$DA#$D2#$CF#$B7#$E8#$B3#$D2#$E8
+    + ' '#$C2#$DB#$D0#$C6#$E8#$C2#$DD#$D2#$E8#$D2#$C7'. '#$AF#$C7#$E8#$D0#$E2
+    + ' '#$CC#$DE#$BD#$DD#$B3'.$'#$CC#$DB#$B3' '#$A4#$C2#$DB#$B3' '#$A4#$CC#$CF
+    + #$E8#$D4#$DD#$B3#$D2#$E8': '#$AF#$CF#$DD' '#$C6#$DB#$CF#$D1#$E2' '#$CC#$DE
+    + #$BD#$DD#$B3'.'#$0A#$B3#$E5#$C8#$E8#$C8#$E2#$B3#$D2#$E8':%'#$B3#$E5#$C8
+    + #$E8#$C8#$DD#$D0#$E2#$CD#$E2#$C2#$E8' '#$C2#$C7#$B3#$E8#$B3#$DD#$D2#$E8
+    + #$D2#$E1#$CD#$E1' '#$D4#$DB#$BD' '#$A6#$CD#$D1#$DA#$C2#$DD'.L'#$A6#$CD#$B3
+    + #$E8#$B3#$B3#$C2#$E8#$C2#$E2,
+    ' '#$C6#$B3#$CF#$E8#$C2#$E8#$C2#$D4#$E5' '#$C6#$B3#$D1#$E0#$BD#$DD#$B3#$E8
+    + #$B3#$D4#$E5' '#$A6#$CD#$D1#$DA#$C2#$DD'; Ctrl+Shift '#$B3#$DD#$D0#$DD#$B3
+    + #$E8#$B3#$DD#$D4#$D3#$DB' '#$A8#$CF#$DD#$D4#$DA#$B3#$E8#$B3#$DD#$CC#$E8
+    + '.'#$13'UniPascal '#$C6#$DB#$CF#$E8#$D4#$DA#$B3#$CC#$E8#$14#$C8#$C1#$DB
+    + ' '#$CC#$E1#$D1#$DA#$D2#$CF#$DA#$D1#$E8' '#$CC#$DE#$BD#$DD#$B3':'#$1C'VCCTL - '#$B8
+    + #$DB#$CC#$E0#$C1#$E8#$BD#$E8', '#$B3#$DA#$C7#$E8#$B3#$DB#$CF#$DC#$BD#$E8
+    + #$10#$B3#$C1#$DB#$C7#$DB#$CD#$E2#$C8#$E8' '#$C8#$DE#$BD#$E8#$BD#$DD#$05
+    + #$C8#$B8#$E8#$B8#$E2#$0A#$A4#$BD#$CF#$E8' '#$C8#$B8#$E8#$B8#$E2#$0E#$CC
+    + #$E0#$CD#$E8#$C6#$DB#$B3#$CF#$DA#$B3#$E8#$B3#$CC#$E8#$0B#$C8#$BD#$B3#$E8
+    + ' '#$B3#$DA#$BD#$E8#$B8#$DB#$0F#$B3#$DA#$C1#$E4#$D2#$DB#$B3#$E8' '#$B3#$DA
+    + #$BD#$E8#$B8#$DB#$0E#$B3#$DD#$D0#$DB#$CC#$DD#$D2#$E8' '#$D4#$E1#$B3#$CC
+    + #$E8#$19#$CC#$DD#$C7#$E8#$C7#$C1#$DB#$C8#$E8' '#$C8#$DE#$BA#$E8#$BA#$DB
+    + #$CD#$CC#$E8' (0,5)',
+    #$16#$A8#$D2#$E8#$D2' '#$B8#$DA#$D2#$CF#$C2#$E8#$C2#$E2#$B3#$E8' '#$B3#$DA
+    + #$BD#$E8#$BD#$DD#$10#$C8#$E0#$CD#$CF#$DB#$D1#$E8' '#$AB#$C1#$E8' '#$B8#$E1
+    + #$CF#$E8#$12#$C8#$C2#$DB#$D1#$D2#$DB#$B3#$E8#$B3#$DA#$C2' '#$C6#$DB#$CF
+    + #$D1#$E2'.'#$09#$AC#$C2#$DD#$CC#$DB#$D1#$E8#$D1#$E2#$1A#$AB#$B8#$E8#$B8
+    + #$CF#$DB', '#$C8#$E4#$CF#$DD#$D2#$E2' '#$A8#$CF#$DD#$D4#$DA#$B3#$E8#$B3
+    + #$DA#$C2#$E1#$14#$D4#$E0#$D2#$E8#$D2#$E2', '#$B3#$CF#$DD#$C8#$E8#$C8#$DD
+    + ' '#$B0#$CF#$CC#$E8#$12#$C8#$E4#$C2#$E8#$C2#$DA#$C7#$E8' 1 '#$CC#$BD#$E8
+    + #$BD#$DD#$CC#$E8#$16#$C8#$E4#$C2#$E8#$C2#$DA#$C7#$E8' 2 ('#$CC#$D0#$E8#$D0
+    + #$DD#$CC#$E8' 1)'#$1C#$CC#$DA#$D0#$E8#$D0#$DB#$CD' '#$C8#$E4#$C2#$E8#$C2
+    + #$DA#$C7#$E8#$B3#$D2#$E8' ('#$A6#$BD#$B3#$E8#$B3#$E2')'#$13#$C8#$E4#$C2
+    + #$E8#$C2#$DA#$C7#$E8' 2 '#$B8#$E4#$BD#$DD#$B3#$E8#$B3#$DD#$19#$C8#$E4#$C2
+    + #$E8#$C2#$DA#$C7#$E8' 3 ('#$C6#$BD#$DD') '#$B8#$E4#$BD#$DD#$B3#$E8#$B3#$DD
+    + '+'#$CC#$E1#$B8#$E2#$C2#$E8#$C2#$D2#$C2#$E8#$C2#$DB#$D1#$E8' '#$C8#$E4#$C2
+    + #$E8,
+    #$C2#$DA#$C7#$E8' 1 '#$A6#$CF#$BD#$E8#$BD#$E2#$B8#$E8' '#$B8#$E4#$BD#$DD
+    + #$B3#$E8#$B3#$DD#$06#$D4#$D1#$B3#$E8#$B3#$E2#$09#$D4#$DB#$D4#$CF#$CC#$E8
+    + '...'#$09#$A4#$D3#$DD#$C2#$E8#$C2#$DD#$B3'.'#$19#$CC#$E1#$D1#$DD#$CC#$E8
+    + ' '#$C8#$DE#$BD#$E8#$BD#$C8#$E8#$C8#$BD#$E8#$BD#$DD#$D2#$E8#$D2#$C2#$DD
+    + '.0'#$C8#$DB#$C7#$E8#$C7#$CF#$E8' '#$C2#$E4#$BD#$B7#$E8#$B3#$DD#$CC#$E8
+    + ' '#$C6#$DB#$CF#$D1#$E8#$B3#$D2#$DD#$CC#$E8' '#$A6#$C2#$E2#$C8#$E8' '#$C8
+    + #$CD#$C7#$E8#$C8#$BD#$DD#$C2#$E8#$C2#$DD#$CC#$E8#$1B#$B8#$E0#$B7#$E8#$B3
+    + #$DD#$C2#$E8#$C2#$DD' '#$A4#$C2#$DB#$CF#$E8#$D4#$E0#$C1#$E8' Hz '#$A6#$D1
+    + #$E8#$06#$A6#$BD#$B3#$E8#$B3#$E2#$11#$C8#$E0#$CF#$DB#$CD#$C2#$DD' (32 x 32)'#$0E
+    + #$B8#$E4#$BD#$DD#$B3#$E8#$B3#$DD#$CC#$E8' '#$D4#$CF#$E2#$10#$B3#$C1#$DB
+    + #$C7#$DB#$CD#$E2' '#$A4#$C1#$E2#$C2#$E8#$C2#$D1#$E8#$10#$B3#$E5#$C8#$E8
+    + #$C8#$DD#$D0#$E2' '#$C6#$DC#$B3#$E8#$B3#$D1#$E8'!'#$B3#$E5#$C8#$E8#$C8#$DD
+    + ' '#$A4#$D1#$E8#$D1#$C2#$DD' '#$B3#$DD#$D0#$DD#$B3#$E8#$B3#$DD#$D4#$D3#$DB,
+    ' '#$C6#$DC#$B3#$E8#$B3#$D1#$E8#$1D#$A4#$B3#$D1#$CC#$E8' x '#$A8#$CD#$CF
+    + #$CC#$E8' x '#$C6#$DB#$D0' '#$AB#$C1#$E8#$C1#$DB#$B3#$E8#$B3#$E2#$14#$B3
+    + #$CF#$DD#$C8#$E8#$C8#$DD', '#$D4#$E0#$D2#$E8#$D2#$E2' '#$B0#$CF#$CC#$E8
+    + #$11#$A6#$CD#$D1#$E8#$C8#$DA#$C7' (16 x 16)'#$10#$C8#$DD#$C2#$DB#$CD' '#$B8
+    + #$DA#$D2#$CF#$CC#$E8' '#$C2#$DB#$D0#$0B#$C8#$C2#$DB#$C8#$E8#$C8#$DD' 0.1'#$1B
+    + #$D4#$BD#$E8#$BD#$E2#$B8#$E8' '#$B8#$E5#$C2#$DB'/'#$B8#$CF#$DB#$B8#$E0#$CD
+    + #$E8'(~A)...'#$0C#$B3#$E5#$C8#$E8#$C8#$DD#$D0#$E2'(~F)'#$11#$CC#$E1#$D1
+    + #$E8' '#$B3#$E5#$C8#$E8#$C8#$DD#$D0#$E2'(~P)'#$12'OS2-Zero '#$A8#$D1#$DA
+    + #$D4#$DB'(~E)'#$17#$C8#$DD#$D2#$E8#$D2#$DB#$D4#$DB#$D4#$CF' '#$AC#$D0#$E8
+    + #$D0#$DD#$CC#$C2#$DB'(~E)'#$08#$CC#$DE#$BD#$DD'(~C)'#$13#$B3#$BD#$E8#$BD
+    + #$D2#$E2#$B3#$E8' '#$B3#$E5#$C8#$E8#$C8#$DD'(~C)'#$13#$D4#$BD#$E8#$BD#$E2
+    + ' '#$D4#$BD#$DB#$D4#$CC#$E2'(~F)',
+    '...'#$0F#$C8#$C1#$DB' '#$CC#$E1#$D1#$DA#$D2#$CF#$E8'(~T)'#$11#$C8#$DB#$BD
+    + #$E8#$CC#$E1#$C8#$E8' '#$C8#$BD#$CC#$E8'(~B)'#$1B#$C8#$DD#$D2#$E8#$D2#$DB
+    + #$D4#$DB#$D4#$CF' '#$A6#$D0#$B3#$E8#$B3#$DD#$CC#$C2#$DB'(~I)...'#$11#$B3
+    + #$C1#$DB#$C7#$DB#$C2#$E8' '#$C2#$B3#$D4#$D1#$E8'(~I)'#$18#$C2#$E1#$CF#$E8
+    + #$D4#$E2#$C2#$E8' '#$C2#$D1#$E2#$B3#$DC#$D3#$DA#$B3#$E8#$B3#$DD'(~I)'#$14
+    + #$A6#$B7#$E8#$B3#$E1' '#$B3#$BD#$E8#$BD#$D2#$E2' '#$D4#$CF#$DB'(~H)'#$13
+    + #$B8#$DA#$D2#$CF#$C8#$E8' '#$C8#$BD#$E8#$BD#$DB#$CD#$D1#$E8'(~L)'#$19#$C2
+    + #$DB#$CF#$DD#$C2#$E8#$C2#$DD' ('#$B3#$DD#$D0#$DB#$C8#$E8#$C8#$E1#$BD#$DD
+    + ')(~E)'#$0E#$A6#$C1#$E2#$CD' '#$A8#$D1#$DA#$D4#$DB'(~W)'#$0F#$D4#$CF#$DB
+    + #$B8#$E2#$CD#$DB#$C7#$E8#$D0#$DB'(~U)'#$0B#$C8#$DD#$C2#$DB#$CD#$C2#$DD'(~N)'#$07
+    + #$C2#$DB#$D0'(~O)'#$17#$B3#$C1#$DB#$C7#$DB' '#$A4#$CC#$E2#$C8#$E8#$C8#$DD
+    + #$B3#$D2#$E8'(~S)...'#$0C#$C8#$C1#$E8,
+    #$C8#$DD#$B3#$D2#$E8'(~P)'#$12#$AF#$D3#$DD#$B7#$E8#$B3#$DD#$C8#$BD#$DD#$C2
+    + #$E8#$C2#$DD'(~A)'#$1B#$D4#$DB#$CF#$DB#$D4#$DA#$C7' '#$C8#$DD#$D2#$E8#$D2
+    + #$DB#$D4#$DB#$D4#$CF#$CC#$E8'(~D)...'#$12#$D4#$CF#$DB#$B8#$E2#$C8#$E8#$C8
+    + #$BD#$DD#$C2#$E8#$C2#$DD'(~O)'#$0A#$A4#$CC#$E2#$C8#$E8#$C8#$DD#$B3#$D2#$E8
+    + #$0C#$C8#$B3#$E8#$B3#$CC#$E8' 1 / 1 '#$CC#$E1#$B8#$E2#$C2#$E8#$C2#$D2#$CC
+    + #$E8' '#$A8#$BD#$C7#$E1' '#$CC#$E4#$D3#$DB#$CD#$E2' '#$CC#$DA#$D0#$E8#$D0
+    + #$DD#$CC#$E8'.'#$0A#$D4#$E0#$BD#$E8#$BD#$DD'(~T)'#$0A#$C6#$B3#$D1#$E0#$BD
+    + #$DD'(~C)'#$09#$AF#$BD#$E8#$BD#$DD'(~P)'#$12#$A4#$C7#$E2#$C2#$E8#$C2#$DD
+    + #$CC#$E8' '#$C2#$E1#$CF#$E8'(~A)'#$0C#$C8#$DD#$C2#$DD#$C8#$E8#$C8#$DB'(~R)'#$0D
+    + #$C6#$DC#$B3#$E8#$B3#$DD'(~D)...'#$12#$C8#$E0#$CD#$CF#$E8#$CC#$DA#$D0#$E8
+    + #$D0#$DD'(~N)...'#$14'(CMD.EXE a p'#$FD#$A1'kazy).'#$1C'(Vi',
+    'rtualBox: prav'#$EC' Ctrl+Del)'#$08'12 hodin'#$08'24 hodin'#$09'3 sekundy'#$08
+    + '5 sekund'#$09'P'#$FD'id'#$D8'len'#$A1#$11'Konverza'#$9F'n'#$A1' agent'#$08
+    + 'N'#$A0'pov'#$D8'da'#$0F'N'#$A0'pov'#$D8'da - Zem'#$D8#$0E'N'#$A0'pov'#$D8
+    + 'da - My'#$E7#$10'N'#$A0'pov'#$D8'da k plo'#$E7'e'#$09'~N'#$A0'pov'#$D8
+    + 'da'#$07'Alb'#$A0'nie'#$07'N'#$D8'mecko'#$12'P'#$FD'ist'#$A0'n'#$A1' na M'#$D8
+    + 's'#$A1'ci'#$10'Latinsk'#$A0' Amerika'#$09'P'#$FD'esmy'#$9F'ka'#$1C'3D anatomie ob'#$D8
+    + 'hov'#$82' soustavy'#$0A'Anglo',
+    'sask'#$82#$1C'Rok, m'#$D8's'#$A1'c, den (RRRR/MM/DD)'#$06'Storno'#$07'N'#$A0
+    + 'hled:'#$06'Pou'#$A7#$A1't'#$1A'Stiskn'#$D8'te Ctrl+Alt+Del pro'#$0F'Odpoledne (PM):'#$0C
+    + 'Architektura'#$13'Komprimovan'#$EC' archiv'#$07'St'#$FD#$A1'bro'#$07'Vypnut'#$A1
+    + #$0A'Vypnout...'#$0B'Astromancie'#$0A'Astronomie'#$0E'Digit'#$A0'ln'#$A1
+    + ' zvuk'#$09'Austr'#$A0'lie'#$0F'Dopoledne (AM):'#$0D'Letectv'#$A1' 1942'#$0B
+    + '~Vypnout...'#$08'DOS ',
+    'z A:'#$1B'Atari ST na celou obrazovku'#$0D'Okno Atari ST'#$09'Okno Bash'#$17
+    + 'Bash na celou obrazovku'#$0D'Okno WIN-OS/2'#$1B'WIN-OS/2 na celou obrazovku'#$16
+    + 'Okno Zero PowerSheller$Zero PowerSheller na celou obrazovku'#$05'V'#$A0
+    + 'lka'#$0B'Bitva tank'#$85#$04'Lod'#$D8#$06'Belgie'#$08'Kule'#$9F'n'#$A1
+    + 'k'#$04'B'#$A1'l'#$A0#$05'Modr'#$A0#$0A'Tmavomodr'#$A0#$0F'Pozn'#$A0'mkov'#$EC,
+    ' blok'#$08#$E6'ibenice'#$1B'Tla'#$9F#$A1'tko 1: v'#$EC'b'#$D8'r, otev'#$FD
+    + 'en'#$A1#$1B'Tla'#$9F#$A1'tko 2: nab'#$A1'dky, ta'#$A7'en'#$A1#$08'Braz'#$A1
+    + 'lie'#$05'Bronz'#$0B'Skartova'#$9F'ka'#$05'Hn'#$D8'd'#$A0#$06'Plocha'#$0A
+    + 'Kalkula'#$9F'ka'#$08'Kalend'#$A0#$FD#$06'Kamera'#$06'Kanada'#$0A'Schopnosti'#$14
+    + 'Schopnosti obrazovky'#$0E'Rozb'#$A1'je'#$9F' cihel'#$13'Hlavolam se '#$E7
+    + 'ipkami'#$18'Tento po'#$9F#$A1'ta'#$9F' se pou'#$A7#$A1'v'#$A0#$06'Zm'#$D8
+    + 'nit'#$0A'Klient FTP',
+    #$0D'Klient GitHub'#$0D'Klient Gopher'#$0A'Klient IRC'#$0A'Klient SSH'#$0A
+    + 'Klient SVN'#$0E'Klient Torrent'#$0D'Klient Usenet'#$06'Vlo'#$A7'it'#$10
+    + 'Vlo'#$A7'it ~z'#$A0'stupce'#$06'Kometa'#$14'Protiraketov'#$A0' obrana'#$0E
+    + 'M'#$D8#$FD'i'#$9F' decibel'#$85#$0B'Konfigurace'#$13'Nastaven'#$A1' tla'#$9F
+    + #$A1'tek:'#$13'Konfigurace syst'#$82'mu'#$09'Potvrzen'#$A1#$1B'P'#$FD'ipojen'#$A1
+    + ' ke vzd'#$A0'len'#$82' plo'#$E7'e'#$17'P'#$FD'evod',
+    'n'#$A1'k video form'#$A0't'#$85#$0D'Kopie diskety'#$14'Barva pozad'#$A1
+    + ' plochy:'#$06'Barvy:'#$0C'Barvy plochy'#$09'Lovec '#$A7'il'#$06'Kr'#$A0
+    + 'tk'#$A0#$15'~Kop'#$A1'rovat disketu...'#$0F'Vytvo'#$FD'it ~dal'#$E7#$A1
+    + #$12'Vytvo'#$FD'it ~z'#$A0'stupce'#$0F'Poj'#$A1'da'#$9F' bonbon'#$85#$07
+    + 'Azurov'#$A0#$0D'Tmav'#$D8' azurov'#$A0#$16'DOS na celou obrazovku'#$04
+    + 'D'#$A0'ma'#$06'D'#$A0'nsko'#$05'Datum'#$10'Desetinn'#$A0' m'#$A1'sta:'#$15
+    + #$A6#$A0'dat potvr',
+    'zen'#$A1' p'#$FD'ed:'#$0F'Chemick'#$EC' n'#$A0'kres'#$0E'Dokument ~HTML'#$11
+    + '~Textov'#$EC' dokument'#$06'Domino'#$06'Slo'#$A7'ka'#$09'Poklep'#$A0'n'#$A1
+    + #$9A'Poklep'#$A0'n'#$A1': posu'#$E5'te jezdec a poklepejte do zku'#$E7'ebn'#$A1
+    + ' oblasti (zm'#$D8'n'#$A1' barvu, kdy'#$A7' je poklep'#$A0'n'#$A1' rozpozn'#$A0
+    + 'no). Rychlost: dr'#$A0'ha ukazatele p'#$FD'i stejn'#$82'm pohybu my'#$E7
+    + 'i.'#$05#$E6'achy'#$09'Obrazovka',
+    #$14'Hexadecim'#$A0'ln'#$A1' editor'#$05'Vstup'#$09#$E6'pan'#$D8'lsko'#$0B
+    + 'Test OpenGL'#$0F'Vyzkou'#$E7'ejte zde'#$0D'Spojen'#$82' st'#$A0'ty'#$04
+    + 'Bagr'#$13'Pr'#$85'zkumn'#$A1'k OS2-Zero'#$04'Okno'#$08'Okno DOS'#$09'Okno OS/2'#$0B
+    + 'Odhl'#$A0'sit...'#$0E'D'#$A0'vkov'#$EC' soubor'#$0D'Datov'#$EC' soubor'#$06
+    + 'Finsko'#$0C'Form'#$A0't '#$9F'asu:'#$0B'Form'#$A0'tov'#$A0'n'#$A1#$07'Francie'#$15
+    + 'Obnovovac'#$A1' frekvence:'#$06'Obecn'#$82#$10'Spr'#$A0'vce za'#$FD#$A1
+    + 'zen',
+    #$A1#$0C'Spr'#$A0'vce '#$A3'loh'#$0A'P'#$FD'eta'#$A7'en'#$A1':JP'#$FD'et'#$A0
+    + 'hn'#$D8'te objekt na skartova'#$9F'ku (tla'#$9F#$A1'tko my'#$E7'i 2), abyste jej odstranili.'#$0C
+    + 'B'#$A1'l'#$A0' krvinka'#$04#$A6#$A0'ba'#$10'Grep pro OS2Zero'#$0B'Sv'#$D8
+    + 'tle '#$E7'ed'#$A0#$0A'Tmav'#$D8' '#$E7'ed'#$A0#$12'Gener'#$A0'tor frakt'#$A0
+    + 'l'#$85#$10'Gener'#$A0'tor sudoku'#$11'Gener'#$A0'tor bludi'#$E7#$9C#$12
+    + 'Gener'#$A0'tor k'#$FD#$A1#$A7'ovek'#$03#$AC'as'#$08'Historie'#$11'P'#$FD
+    + #$A1'b'#$D8'h ma',
+    'l'#$82' farmy'#$1D'Hokej - Arktick'#$A0' n'#$A0'rodn'#$A1' liga'#$06'Hodiny'#$18
+    + 'Sem nelze objekt pustit.'#$13'Informace o syst'#$82'mu'#$0F'Vesm'#$A1'rn'#$A0
+    + ' invaze'#$14'P'#$FD#$A1'kazov'#$EC' '#$FD#$A0'dek OS/2'#$06'It'#$A0'lie'#$08
+    + 'Japonsko'#$05#$A6'lut'#$A0#$03'Hry'#$1C'Den, m'#$D8's'#$A1'c, rok (DD/MM/RRRR)'#$14
+    + 'Apokalypsa Smilings'#$85#$1D'Jazyk se ukl'#$A0'd'#$A0' do CONFIG.SYS'#$05
+    + 'Jazyk'#$1F'Jazyk program'#$85,
+    ' (SET LANGUAGE=):)Spr'#$A0'vce '#$A3'loh (TASKMGR.EXE) nebyl nalezen.'#$0A
+    + 'Instalat'#$82'r'#$0A'Jednotka A'#$0D'P'#$FD'ehr'#$A0'va'#$9F' MP3'#$08
+    + 'Jednotky'#$06'Pomalu'#$0B'Smilingsov'#$82#$0F'Bubliny Mar'#$9C'ana'#$09
+    + 'Zimn'#$A1' hry'#$0B'Seznam oken'#$0C'Seznam oken:'#$19'Logo p'#$FD'i spu'#$E7
+    + 't'#$D8'n'#$A1' plochy:'#$09'Voln'#$EC' '#$9F'as'#$06'Dlouh'#$A0#$0B'D'#$82
+    + 'lka stopy'#$0F'Tmav'#$D8' purpurov'#$A0#$1C'Shift + ',
+    'klepnut'#$A1' tla'#$9F#$A1'tkem 1'#$08'Joystick'#$0A'Matematika'#$0A'Mistr slov'#$0A
+    + 'Mistr k'#$A2'du'#$0F'M'#$A1'stn'#$A1' nab'#$A1'dky:'#$0F'Zpr'#$A0'vy Telegram'#$04
+    + 'M'#$A1'ry'#$08'Metrick'#$82#$08'Stono'#$A7'ka'#$06'Po'#$9F'as'#$A1#$07
+    + #$E6'ablony'#$1C'M'#$D8's'#$A1'c, den, rok (MM/DD/RRRR)'#$08'Moje zoo'#$0A
+    + 'Multim'#$82'dia'#$10'Webov'#$EC' prohl'#$A1#$A7'e'#$9F#$05#$AC'ern'#$A0
+    + #$05#$AC#$A1'sla'#$06'Norsko'#$04'Nov'#$EC#$17'Ladic'#$A1' program OS2-Zero'#$0A
+    + 'V'#$EC'klad ',
+    'sn'#$85#$05'Zlato'#$0E'Po'#$9F#$A1'ta'#$9F' zam'#$9F'en'#$0C'Po'#$FD'ad'#$A1
+    + ' data:'#$13'N'#$A0'stroj pro migraci'#$0B'N'#$A0'stroje AI'#$0F'S'#$A1
+    + #$9C'ov'#$82' n'#$A0'stroje'#$18'P'#$FD'ihl'#$A0#$E7'en jako: U'#$A7'ivatel$P'#$FD
+    + 'i otev'#$FD'en'#$A1' ji'#$A7' otev'#$FD'en'#$82'ho objektu:'#$16'Otev'#$FD
+    + #$A1't v ~Pr'#$85'zkumn'#$A1'ku'#$08'Malov'#$A0'n'#$A1#$07'V'#$EC'choz'#$A1
+    + #$10'~Abecedn'#$A1' po'#$FD'ad'#$A1#$10'Podle ~kategorie'#$0F'Rozd'#$D8
+    + 'len'#$A1' disku'#$0A#$A6#$A0'dn'#$A0' my'#$E7'.'#$07'Solit',
+    #$82'r'#$04'Zem'#$D8#$BF'Zem'#$D8': k'#$A2'dy a form'#$A0'ty zem'#$D8' ('#$FD
+    + #$A0'dek COUNTRY= v CONFIG.SYS). '#$AC'as, Datum, '#$AC#$A1'sla: form'#$A0
+    + 'ty program'#$85' Presentation Manageru (OS2.INI, PM_National). Storno: hodnoty p'#$FD
+    + 'i otev'#$FD'en'#$A1'; V'#$EC'choz'#$A1': hodnoty zem'#$D8'.'#$0A'Nizozemsko!Ukazatel kometa (stopa ukazatele)'#$09
+    + 'Ukazatele',
+    #$0B'Portugalsko'#$11'Um'#$A1'st'#$D8'n'#$A1' symbolu:'#$0C'Produktivita'#$0A
+    + 'Vlastnosti'#$0C#$AC'ty'#$FD'i v '#$FD'ad'#$D8'(Pokud existuje objekt se stejn'#$EC
+    + 'm n'#$A0'zvem:'#$07'Ku'#$A7'elky'#$06'Rychle'#$10'P'#$FD#$A1'ru'#$9F'ka p'#$FD
+    + #$A1'kaz'#$85#$0B'P'#$FD'ejmenovat'#$14'Rozli'#$E7'en'#$A1' obrazovky:'#$06
+    + #$E9'sp'#$D8'ch'#$07#$AC'erven'#$A0#$0D'Tmav'#$D8' '#$9F'erven'#$A0#$06
+    + 'Ruleta'#$12'Spojen'#$82' kr'#$A0'lovstv'#$A1#$1A'Automatick'#$82' shrnut'#$A1
+    + ' (Sumy',
+    ')'#$04'V'#$D8'da'#$0A'Odd'#$D8'lova'#$9F':'#$12'Odd'#$D8'lova'#$9F' seznamu:'#$14
+    + 'Desetinn'#$EC' odd'#$D8'lova'#$9F':'#$11'Odd'#$D8'lova'#$9F' tis'#$A1'c'#$85
+    + ':'#$16'Server vzd'#$A0'len'#$82' plochy'#$0A'Server SSH'#$0D'Webov'#$EC
+    + ' server'#$0C'Hern'#$A1' server'#$10'Simul'#$A0'tor planet'#$06'Fotbal'#$12
+    + 'Solit'#$82'r - Klondike'#$13'Aerodynamick'#$EC' tunel'#$19'My'#$E7' - prodleva poklep'#$A0
+    + 'n'#$A1':'#$A0'My'#$E7': klepnut'#$A1' vyb'#$A1'r'#$A0', poklep',
+    #$A0'n'#$A1' otev'#$A1'r'#$A0', tla'#$9F#$A1'tko 2 otev'#$A1'r'#$A0' nab'#$A1
+    + 'dku. Kl'#$A0'vesnice: '#$E7'ipky, Enter, Shift+F10 (nab'#$A1'dka), Ctrl+Esc (okna), F5, Del, Backspace, Alt+F4.'#$0A
+    + 'Statistika'#$0E'Statistiky her1Statistiky her nejsou dostupn'#$82' (chyb'#$A1
+    + ' GAMERS.DLL)'#$12'Statistiky teploty'#$07#$E6'v'#$82'dsko'#$09#$E6'v'#$EC
+    + 'carsko'#$09'Odstrani',
+    't'#$0C'Symbol m'#$D8'ny:'#$06'Syst'#$82'm'#$0F'Syst'#$82'm OS2-Zero'#$10
+    + 'Zabezpe'#$9F'en'#$A1' OS/2'#$12'Periodick'#$A0' tabulka'#$13'Velikost ukazatele:'#$1B
+    + 'Trasovac'#$A1' vyrovn'#$A0'vac'#$A1' pam'#$D8#$9C#$0B'Technologie'#$0D
+    + 'Z'#$A0't'#$D8#$A7'ov'#$EC' test'#$09'Auto'#$E7'kola'#$09'Pi'#$E7'kvorky'#$0C
+    + 'Pi'#$E7'kvorky 3D'#$05'N'#$A0'zev'#$06'N'#$A0'zev:'#$0E'N'#$A0'zev objektu:'#$0D
+    + 'Hanojsk'#$82' v'#$D8#$A7'e'#$09'P'#$FD'eklada'#$9F#$0C'Past na my'#$E7
+    + 'i,P'#$FD#$A1'li'#$E7' m',
+    'noho otev'#$FD'en'#$EC'ch oken. Jedno zav'#$FD'ete.%P'#$FD#$A1'li'#$E7
+    + ' mnoho relac'#$A1': zav'#$FD'ete program.'#$0B'Trofeje pro'#$1F'Slo'#$A7
+    + 'ku nelze pustit do n'#$A1' sam'#$82'.EJednotku nelze p'#$FD'esunout ani zkop'#$A1
+    + 'rovat; Ctrl+Shift vytvo'#$FD#$A1' z'#$A0'stupce.'#$11'Spr'#$A0'va UniPascalu'#$15
+    + 'Spr'#$A0'vcem '#$A3'loh zav'#$FD'ete'#$16'VCCTL - Cement a beton'#$10'Za',
+    'mknout po'#$9F#$A1'ta'#$9F#$06'Zelen'#$A0#$0C'Tmav'#$D8' zelen'#$A0#$0C
+    + 'Virtualizace'#$11'Prohl'#$A1#$A7'e'#$9F' obr'#$A0'zk'#$85#$0F'Prohl'#$A1
+    + #$A7'e'#$9F' videa'#$12'Rychlost ukazatele'#$11#$E9'vodn'#$A1' nula (0,5)'#$18
+    + 'zobrazit existuj'#$A1'c'#$A1' okno'#$14'p'#$FD'idat k n'#$A0'zvu '#$9F
+    + #$A1'slo'#$1B'aplikaci, kter'#$A0' neodpov'#$A1'd'#$A0'.'#$05#$A7#$A0'dn'#$82
+    + #$1D'upozornit a nevytv'#$A0#$FD'et objekt'#$11'b'#$A1'l'#$EC', '#$9F'ern'#$EC
+    + ' okraj'#$0E'jen tla',
+    #$9F#$A1'tko 1'#$19'tla'#$9F#$A1'tko 2 (a tla'#$9F#$A1'tko 1)'#$1A'prohozen'#$A0
+    + ' tla'#$9F#$A1'tka (lev'#$A0'k)'#$14'klepnut'#$A1' tla'#$9F#$A1'tkem 2"klepnut'#$A1
+    + ' tla'#$9F#$A1'tkem 3 (prost'#$FD'edn'#$A1'm)'#$1E'poklep'#$A0'n'#$A1' tla'#$9F
+    + #$A1'tkem 1 na plo'#$E7'e'#$06'prav'#$A0'k'#$0E'podrobnosti...'#$0A'odemknut'#$A1
+    + '.'#$0C'a je zam'#$9F'en.)a pou'#$A7#$A1'vaj'#$A1' jej pozd'#$D8'ji spu'#$E7
+    + 't'#$D8'n'#$82' programy'#$15'svisl'#$A0' frekvence v',
+    ' Hz'#$05'lev'#$A0'k'#$0F'velk'#$EC' (32 x 32)'#$0B'do klepnut'#$A1#$10
+    + 'vypnut'#$A1'm syst'#$82'mu'#$12'odstran'#$D8'n'#$A1'm slo'#$A7'ky!odstran'#$D8
+    + 'n'#$A1'm souboru nebo z'#$A0'stupce'#$1B#$E7#$A1#$FD'ka x v'#$EC#$E7'ka x po'#$9F
+    + 'et barev'#$11#$9F'ern'#$EC', b'#$A1'l'#$EC' okraj'#$12'norm'#$A0'ln'#$A1
+    + ' (16 x 16)'#$11'otev'#$FD#$A1't nov'#$82' okno'#$09'verze 0.1'#$19'~Kontrola/oprava disku...'#$07
+    + '~Slo'#$A7'ka'#$11'~Nad'#$FD'azen'#$A0' slo'#$A7'ka'#$14'~',
+    'Pr'#$85'zkumn'#$A1'k OS2-Zero'#$16'~Exportovat statistiky'#$07'~Zav'#$FD
+    + #$A1't'#$0F'~D'#$A0'vkov'#$EC' soubor'#$13'~Form'#$A0'tovat disk...'#$0D
+    + 'Spr'#$A0'vce '#$A3'~loh'#$11'~Rastrov'#$EC' obr'#$A0'zek'#$19'~Importovat statistiky...'#$14
+    + '~Informace o syst'#$82'mu'#$0E'~Obr'#$A0'tit v'#$EC'b'#$D8'r'#$14'P'#$FD
+    + #$A1'kazov'#$EC' '#$FD#$A0'~dek zde'#$0C'~Seznam oken'#$1A'~Upravit (Pozn'#$A0
+    + 'mkov'#$EC' blok)'#$11'~Webov'#$EC' proh',
+    'l'#$A1#$A7'e'#$9F#$0B'~Nese'#$FD'azeno'#$05'~Nov'#$EC#$08'~Otev'#$FD#$A1
+    + 't'#$15'~Nastaven'#$A1' syst'#$82'mu...'#$0B'~Vlastnosti'#$0A'~Uspo'#$FD
+    + #$A0'dat'#$17'Podrobn'#$82' ~statistiky...'#$08'Se~'#$FD'adit'#$09'Nastaven'#$A1
+    + #$0C'Strana 1 z 1'#$1C'Plocha okam'#$A7'it'#$D8' zm'#$D8'n'#$A1' jazyk.'#$08
+    + 'Vyj~mout'#$0A'~Kop'#$A1'rovat'#$07'V~lo'#$A7'it'#$0B'Vybrat ~v'#$E7'e'#$0D
+    + '~Aktualizovat'#$0D'Odst~ranit...'#$0F'P'#$FD'~ejmenovat...'#$13'(CMD.EX',
+    'E, '#$A5#$C4#$E1#$D5#$DA#$D1#$DD').'#$1B'(VirtualBox: '#$B3#$DD#$BF#$DB
+    + ' Ctrl+Del)'#$08'12 '#$B5#$A2#$BD#$D1#$DD#$08'24 '#$B5#$A2#$BD#$D1#$DD#$09
+    + '3 '#$D7#$E0#$B3#$C6#$E8#$D1#$DD#$09'5 '#$D7#$E0#$B3#$C6#$E8#$D1#$DD#$0B
+    + #$B3#$E1#$BD#$DA#$CD#$DB#$A2#$C8#$DD#$D1#$DD#$0D#$D7#$A2#$CB#$DA#$D6#$C1
+    + ' '#$AC#$BA#$E0#$A2#$BD#$E8#$05#$D7#$D8#$DA#$CD#$A2#$0C#$D7#$D8#$DA#$CD
+    + #$A2' - '#$C4#$E1#$D5#$A2#$0C#$D7#$D8#$DA#$CD#$A2' - '#$CC#$E6#$D7#$E8#$11
+    + #$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$D7#$D8#$DA#$CD#$A2#$09
+    + #$D7#$D8#$DA#$CD#$A2'(~H)'#$09#$A4#$D1#$E8#$CA#$E1#$C6#$DB#$CD#$DA#$06#$BA
+    + #$CF#$E8#$CC#$C6#$DC#$10#$B8#$A2#$C4#$E8#$CF#$DD#$C6#$DB#$C8#$E2' '#$C4
+    + #$DB#$B5#$BF#$A2#$0E#$D1#$DA#$BD#$DB#$C6#$E8' '#$A4#$CC#$E0#$CF#$DB#$B3
+    + #$DA#$0E#$A4#$B3#$E8#$D6#$CF' '#$CC#$DA#$CF#$E8#$C8#$DB#$BF#$DB'$'#$CF#$B3
+    + #$E8#$C2' '#$C8#$E8#$CF#$D7#$CF#$C1' '#$D4#$E8#$CD#$D4#$D7#$E8#$C3' 3D '#$D5
+    + #$CF,
+    #$DC#$CF' '#$C6#$DB#$CF#$E8#$CC#$DA#$C1#$A2#$0E#$A5#$A2#$B5#$E8#$D1#$E5
+    + '-'#$D7#$DA#$B3#$E8#$D7#$C6#$E8' '#$D7#$A2#$D4#$C2#$E8#$D7#$CF#$A2', '#$C6
+    + #$E0#$D1', '#$CF#$E5#$BA#$DD' (YYYY/MM/DD)'#$05#$CF#$C4#$E8#$C4#$DD#$09
+    + #$CC#$DD#$C6#$DD#$BA#$DE#$C8#$DD':'#$08#$D4#$CF#$E8#$C2#$DB#$A2#$B8#$DD
+    + #$17#$C2#$E0#$CF#$D4#$BF#$DA#$C6#$DB#$B3#$DB' Ctrl+Alt+Del'#$16#$CC#$C5
+    + #$E8#$CD#$DA#$D8#$E8#$C6#$A2' '#$C2#$CF#$E8#$D4#$DA#$C2' (PM):'#$10#$C6
+    + #$DB#$CF#$E8#$CC#$DA#$C1' '#$D5#$DA#$D7#$E8#$C2#$E8#$CF#$A2#$10#$B3#$DD
+    + #$C4#$DB#$A2#$B8#$DB#$C6' '#$A5#$CF#$E8#$B3#$E2#$D4#$E8#$05#$D4#$E0#$A2
+    + #$BF#$DB#$06#$A5#$C8#$DB#$D4#$E1#$C2#$0A#$A5#$C8#$DB#$D4#$E1#$CD#$DB'...'#$0A
+    + #$BA#$E8#$CD#$E5#$C2#$DB#$D6#$E8#$CD#$A2#$0D#$B4#$B5#$E5#$D2' '#$D5#$DA
+    + #$D7#$E8#$C2#$E8#$CF#$A2#$0D#$BF#$DB#$BA#$DB#$BD#$D1#$E8' '#$C5#$E8#$D4
+    + #$C6#$DB#$0B#$A5#$D7#$E8#$BD#$E8#$CF#$E1#$D1#$DB#$CD#$DA#$15#$CC#$C5#$E8
+    + #$CD#$DA#$D8#$E8#$C6#$A2' '#$CC#$DD#$A2,
+    #$C4#$DD' (AM):'#$0E#$D4#$DB#$CC#$DA#$C6#$CD#$DA#$C6#$A2' 1942'#$0E#$A5
+    + #$C8#$DB#$D4#$E1#$CD#$DB'(~D)...'#$0C'A: '#$C6#$DD#$A2#$BF#$DB' DOS'#$13
+    + #$C8#$DE#$CF#$E8#$C2#$DB' '#$C2#$E0#$CF' Atari ST'#$0E'Atari ST '#$D4#$DB
+    + #$A2#$BF#$E5#$0A'Bash '#$D4#$DB#$A2#$BF#$E5#$0F#$C8#$DE#$CF#$E8#$C2#$DB
+    + ' '#$C2#$E0#$CF' Bash'#$0E'WIN-OS/2 '#$D4#$DB#$A2#$BF#$E5#$13#$C8#$DE#$CF
+    + #$E8#$C2#$DB' '#$C2#$E0#$CF' WIN-OS/2'#$17'Zero PowerSheller '#$D4#$DB#$A2
+    + #$BF#$E5#$1C#$C8#$DE#$CF#$E8#$C2#$DB' '#$C2#$E0#$CF' Zero PowerSheller'#$06
+    + #$CD#$DD#$C4#$E8#$C5#$A2#$0D#$BD#$E8#$CD#$DA#$A2#$B3#$DD#$D1' '#$C8#$E5
+    + #$CF#$DD#$0B#$C6#$E6#$B3#$DA' '#$CD#$DD#$C4#$E8#$C5#$A2#$08#$CA#$E0#$D1
+    + #$E8#$BA#$DB#$CD#$A2#$0B#$CA#$DB#$D1#$DB#$CD#$CF#$E8#$BF#$E8#$D7,
+    #$E8#$06#$C2#$E0#$D1#$DD#$C8#$DD#$04#$C6#$DC#$D1#$A2#$0B#$CC#$DD#$C4#$DD
+    + #$CF#$DD' '#$C6#$DC#$D1#$A2#$0B#$C6#$E5#$BD#$E8#$E8#$C8#$E8#$CD#$DA#$BF
+    + #$E8#$03#$A8#$CF#$DB#$15#$CA#$BD#$C6#$E8' 1: '#$AB#$A2#$C8#$DB#$B3', '#$C2
+    + #$E0#$CF#$D4#$BF#$A2#$15#$CA#$BD#$C6#$E8' 2: '#$CC#$E0#$C6#$DE#$D1#$DD', '#$D1
+    + #$DA#$B5#$BF#$A2#$08#$CA#$E8#$CF#$E0#$BA#$DB#$D1#$E8#$04#$B3#$A2#$B8#$DD
+    + #$0C#$B8#$DB#$A2#$C8#$E1' '#$CD#$A2#$C2#$E8#$CF#$A2#$05#$B5#$E5#$C5#$DD
+    + #$CC#$0B#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8#$0A#$B5#$C1#$C6' '#$CD
+    + #$A2#$C2#$E8#$CF#$A2#$0A#$B3#$E8#$CD#$DA#$D1#$E0#$A2#$BF#$CF#$E8#$06#$B3
+    + #$E0#$CC#$E0#$CF#$DA#$05#$B3#$E0#$C6#$BF#$DA#$0B#$D7#$DA#$CC#$CF#$E8#$C3
+    + #$E8#$CD#$DA#$D1#$DD#$0F#$C2#$E0#$CF' '#$D7#$DA#$CC#$CF#$E8#$C3#$E8#$CD
+    + #$DA#$D1#$DD#$0F#$A6#$BD#$DD#$B3' '#$C8#$B5#$DD#$D1#$B5#$E4#$BD#$E8#$BD
+    + #$DD#$0B#$CA#$DA#$C1#$DA#$D1' '#$C8#$BA#$DB#$D1#$E8#$18#$A7' '#$B3#$A2#$C8
+    + #$E8#$CD#$DE#$BD#$CF#$E8' '#$D4#$DA#$BF#$DD#$B3#$D1#$E5' '#$A8#$A2#$C4#$DB
+    + #$06#$CC#$DA#$CF#$E8#$B8#$DD#$0C,
+    'FTP '#$B3#$E8#$D1#$CD#$DB#$A2#$BD#$E8#$0F'GitHub '#$B3#$E8#$D1#$CD#$DB
+    + #$A2#$BD#$E8#$0F'Gopher '#$B3#$E8#$D1#$CD#$DB#$A2#$BD#$E8#$0C'IRC '#$B3
+    + #$E8#$D1#$CD#$DB#$A2#$BD#$E8#$0C'SSH '#$B3#$E8#$D1#$CD#$DB#$A2#$BD#$E8#$0C
+    + 'SVN '#$B3#$E8#$D1#$CD#$DB#$A2#$BD#$E8#$10'Torrent '#$B3#$E8#$D1#$CD#$DB
+    + #$A2#$BD#$E8#$0F'Usenet '#$B3#$E8#$D1#$CD#$DB#$A2#$BD#$E8#$08#$A4#$C2#$DB
+    + #$B3#$DB#$A2#$B8#$DD#$18#$D7#$C2#$E8#$D4#$CF#$CC#$DA#$CF#$E8#$B5#$A2' '#$A4
+    + #$C2#$DB#$B3#$DB#$A2#$B8#$DD'(~H)'#$08#$C2#$E5#$B3#$B8#$DD#$B3#$E8#$B3#$0D
+    + #$B3#$E8#$D6#$DB#$C8#$C1#$DB' '#$CF#$B3#$E8#$D6#$C1#$0E#$BF#$E0#$D7#$DB
+    + #$CA#$E0#$D1#$E8' '#$CC#$DC#$BD#$CF#$E8#$05#$A4#$CC#$CF#$DB#$B3#$0B#$CA
+    + #$BD#$C6#$E8' '#$A4#$CC#$CF#$DB#$B3':'#$0D#$D4#$E8#$CD#$D4#$D7#$E8#$C3' '#$A4
+    + #$CC#$CF#$DB#$B3#$0A#$C6#$DB#$CF#$E8#$C5#$DA#$CF#$C1#$D1#$DD#$19#$C4#$DE
+    + #$CF' '#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$A4#$C6#$DD#$D7#$A2
+    + #$C5,
+    #$DA#$C6#$A2#$18#$D4#$DC#$BF#$DB#$CD#$E5' '#$C9#$DA#$CF#$E8#$CC#$DA#$BD
+    + #$E8' '#$CC#$DA#$CF#$E8#$C8#$DB#$BF#$DB#$0B#$C9#$E8#$D1#$DA#$C8#$DC' '#$C6
+    + #$B3#$D1#$DD#$18#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$C6#$E1
+    + #$C8#$C3#$E8#$CD' '#$CF#$A2#$B5#$DD':'#$07#$CF#$A2#$B5#$DD#$D1#$DD':'#$12
+    + #$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$CF#$A2#$B5#$DD#$D1#$DD
+    + #$0C#$D7#$DB#$CF#$D1' '#$D4#$E1#$BD#$B5#$DA#$BF#$DD#$05#$B8#$DB#$C6#$E8
+    + #$C6#$17#$C9#$E8#$D1#$DA#$C8#$DC' '#$C6#$B3#$D1#$DD' '#$B8#$E1#$CD#$DB'(~Y)...'#$14
+    + #$CC#$CF#$E4#$B3#$BD#$DB' '#$D7#$DF#$D6#$E8#$BD#$DB#$A2#$B8#$DD'(~A)'#$19
+    + #$D7#$C2#$E8#$D4#$CF#$CC#$DA#$CF#$E8#$B5#$A2' '#$D7#$DF#$D6#$E8#$BD#$DB
+    + #$A2#$B8#$DD'(~S)'#$0F#$CC#$DB#$BE#$DA#$CD#$DB' '#$C2#$DB#$C6#$E1#$D4#$DA
+    + #$BF#$DD#$0C#$C6#$DC#$D1#$DB' '#$A5#$B3#$DD#$C8#$B8#$E8#$B8#$13#$CC#$DD
+    + #$C4#$DD#$CF#$DD' '#$C6#$DC#$D1#$DB' '#$A5#$B3#$DD#$C8#$B8#$E8#$B8#$0E#$C8
+    + #$DE#$CF#$E8#$C2#$DB' '#$C2#$E0#$CF' DOS'#$07#$B8#$E0#$B3#$CF#$E8#$D7#$E8,
+    #$0A#$BF#$E0#$C6#$E8#$CC#$DA#$CF#$E8#$B3#$E8#$04#$C2#$E1#$C4#$DC#$0D#$C4
+    + #$D5#$DA#$A2#$D5' '#$A4#$A2#$B3#$E0#$D1#$DD':'#$1C#$C4#$DC#$C6#$DB#$B3#$DB
+    + ' '#$CC#$DD#$A2#$C4#$DD' '#$C6#$DB#$CF#$E8#$C5#$DA#$CF#$C1' '#$A4#$BF#$DD
+    + #$B5#$DD':'#$0C#$CF#$D7#$DA#$CD#$C6' '#$B8#$DB#$C2#$E8#$CF#$A2#$0E'HTML '#$C8
+    + #$C2#$E8#$CF#$A2'(~H)'#$0F#$C8#$DA#$BE#$E8#$CD' '#$C8#$C2#$E8#$CF#$A2'(~T)'#$06
+    + #$BF#$E4#$CC#$DB#$C6#$E5#$07#$C9#$E5#$D1#$E8#$BF#$CF#$E8#$0C#$BF#$CA#$DD
+    + #$D1#$E8' '#$B3#$E8#$D1#$DB#$B3#$E8#$86#$BF#$CA#$DD#$D1#$E8' '#$B3#$E8#$D1
+    + #$DB#$B3#$E8': '#$D7#$E8#$D1#$E2#$BF#$CF#$E8' '#$BA#$CF#$DB#$C8#$DB', '#$C8
+    + #$CF#$DC#$B3#$E8#$D6' '#$C8#$E8#$CF#$DA#$A2#$C2#$A2#$D1#$E5' '#$BF#$CA#$DD
+    + #$D1#$E8' '#$B3#$E8#$D1#$DB#$B3#$E8' '#$B8#$E1#$CD#$A2#$BF#$DB' ('#$B5#$DD
+    + #$CF#$E8#$C2#$DB#$A2#$B8#$B5#$DA#$C6#$E1' '#$CF#$A2#$B5#$DD' '#$CC#$DA#$CF
+    + #$DD#$C2#$DD#$A2#$C4#$DB'). '#$D4#$E1#$B5#$A2': '#$AF#$B3#$E1' '#$CC#$E6
+    + #$D7#$E8' '#$B3#$C4#$D1#$DB#$B3#$B3#$DD' '#$C8#$DA,
+    #$CD#$DB#$A2#$BD#$CF#$E8' '#$C4#$DE#$CF#$A2'.'#$06#$B8#$C4#$CF#$A2#$B5#$A2
+    + #$03#$C2#$E0#$CF#$14#$D8#$E0#$B3#$E8#$D7#$DA#$BF#$E0#$D7#$DB#$CC#$D1#$E8
+    + ' '#$AB#$BF#$DB#$BD#$CF#$E8#$08#$A6#$C6#$E8#$E8#$C8#$DD#$BD#$E8#$08#$D7
+    + #$E8#$C8#$E0#$CD#$DB#$C6#$E8#$0D'OpenGL '#$C8#$CF#$DC#$B3#$E8#$D6#$13#$A6
+    + #$B3#$E8#$B3#$BF' '#$C8#$E8#$CF#$CD#$C2#$E8#$C6#$DB#$A2#$B8#$A2#$BF#$DB
+    + #$1A#$A4#$CC#$E0#$CF#$DB#$B3#$DA' '#$D7#$A2#$CD#$DD#$B3#$E8#$C2' '#$CF#$DA
+    + #$D6#$E8#$BD#$E8#$CF#$DA#$D1#$DD#$0C#$C2#$D4#$E8#$D4#$E1' '#$CD#$A2#$C2
+    + #$E8#$CF#$A2#$16'OS2-Zero '#$AB#$B3#$E8#$D7#$E8#$E8#$C8#$E8#$D1#$E5#$CF
+    + #$CF#$E8#$05#$D4#$DB#$A2#$BF#$E5#$09'DOS '#$D4#$DB#$A2#$BF#$E5#$0A'OS/2 '#$D4
+    + #$DB#$A2#$BF#$E5#$0B#$D1#$DA#$B5#$E8' '#$A5#$C9#$E8'...'#$09#$A5#$C4#$E1
+    + #$D5' '#$C9#$E2#$D1#$E8#$09#$BF#$E1#$BD#$DA' '#$C9#$E2#$D1#$E8#$09#$C9#$DB
+    + #$C6#$E8#$D1#$DA#$A2#$BF#$E8#$09#$D7#$CC#$CD' '#$CF#$DE#$C8#$A2':'#$08#$C9
+    + #$DA#$CF#$E8#$CC#$DA#$BD#$E8#$08#$C9#$E8#$CF#$DA#$C6#$E8,
+    #$D7#$E8#$0E#$CF#$DB#$C9#$E8#$CF#$E0#$D6#$E8' '#$CF#$E1#$BD#$DD':'#$06#$D7
+    + #$DA#$C5#$DA#$CF#$C1#$0F#$C8#$CF#$DB#$B3#$CF' '#$C6#$DB#$CF#$E8#$D4#$DA
+    + #$D8#$B3#$DB#$0D#$C8#$C6#$DB' '#$C6#$DB#$CF#$E8#$D4#$DA#$D8#$B3#$DB#$0B
+    + #$D1#$DA#$B5#$DB' '#$D4#$C4#$DD#$D1#$DD':>'#$D4#$D7#$E8#$C2#$DD#$D4#$DD
+    + #$C6#$DD' '#$C2#$E4#$D1#$B5#$DB#$A2#$B8#$BF#$DA#$C6#$DB#$B3#$DB' '#$B8#$DB
+    + #$A2#$C8#$E1' '#$CD#$A2#$C2#$E8#$CF#$A2#$C8#$E2#$B3#$DB' '#$D1#$DA#$B5#$A2
+    + #$BF#$DB' ('#$CC#$E6#$D7#$E8' '#$CA#$BD#$C6#$E8' 2).'#$0E#$C2#$E0#$D1#$E8
+    + #$D1' '#$CF#$B3#$E8#$C2' '#$B3#$C1#$A2#$04#$B3#$C8#$E8#$C8#$11'OS2Zero '#$B3
+    + #$E5#$D7#$A2' Grep'#$09#$D1#$E1#$C2' '#$CA#$DE#$BF#$DB#$C4#$0C#$CC#$DD#$C4
+    + #$DD#$CF#$DD' '#$CA#$DE#$BF#$DB#$C4#$14#$C9#$E8#$CF#$DA#$B3#$E8#$BD#$D1
+    + #$E8' '#$D7#$DF#$D6#$E8#$BD#$DB#$B3#$CF#$E8#$C2#$11#$D7#$DD#$BF#$E5#$B3
+    + #$DD' '#$D7#$DF#$D6#$E8#$BD#$DB#$B3#$CF#$E8#$C2#$15#$B8#$DB#$B3#$E8#$B3
+    + #$DD#$C4#$DA#$CF#$DB' '#$D7#$DF#$D6#$E8#$BD#$DB#$B3#$CF#$E8#$C2#$11#$C8
+    + #$C4,
+    #$CA#$A2#$C5#$A2' '#$D7#$DF#$D6#$E8#$BD#$DB#$B3#$CF#$E8#$C2#$04#$D7#$CC
+    + #$CD#$A2#$06#$B8#$CF#$DB#$C2#$E8#$CF#$10#$AF#$B3' '#$B8#$DB#$C6#$E8#$C6
+    + ' '#$C8#$E4#$D1#$A2' '#$B3#$C3#$1B#$D8#$DA#$B3#$DC' - '#$A5#$CF#$E8#$B3
+    + #$DB#$BD#$DB#$B3#$E8' '#$BA#$DA#$C2#$DC#$CD' '#$D1#$DC#$B5#$E8#$07#$B5#$BF
+    + #$DB#$CD#$DA#$CF#$A2#$18#$D4#$D7#$E8#$C2#$DD#$D4#$DD#$C6#$DD' '#$A6#$B3
+    + #$E8#$B3#$BF' '#$D4#$C4#$D1#$D1#$E1#$CC#$DD'.'#$0F#$D4#$E8#$CD#$D4#$D7#$E8
+    + #$C3' '#$D7#$CC#$DA#$B8#$DA#$CF#$A2#$11#$A4#$A2#$C2#$CF#$DB#$B3#$E8#$D6
+    + ' '#$C4#$A2#$BF#$CD#$DA#$C2#$E8#$CF#$10'OS/2 '#$A5#$C4#$E1#$D5' '#$C8#$A2
+    + #$B3#$E8#$C2#$DB#$04#$A6#$BD#$D1#$DC#$05#$BA#$C8#$DA#$C6#$E8#$05#$C8#$D7
+    + #$DD#$C8#$DD#$04#$A5#$BD#$D1#$DD' '#$CF#$E5#$BA#$DD', '#$C6#$E0#$D1', '#$D7
+    + #$A2#$D4#$C2#$E8#$D7#$CF#$A2' (DD/MM/YYYY)'#$0F'Smilings '#$C8#$E8#$CF#$D2
+    + #$CD#$A2#$1D#$CB#$DA#$D6' CONFIG.SYS '#$D1#$E5' '#$A8#$A2#$B8#$CA#$BF#$DD
+    + #$C2#$DD,
+    #$A2#$C4#$DB#$03#$CB#$DA#$D6'!'#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$E8
+    + #$E8#$D1' '#$CB#$DA#$D6' (SET LANGUAGE=):%'#$C8#$C6#$DB' '#$C6#$DB#$CF#$E8
+    + #$D4#$DA#$D8#$B3#$DB' (TASKMGR.EXE) '#$B3#$C6#$CA#$BF#$D1#$E1#$C4#$DD'.'#$07
+    + #$C8#$E8#$D1#$A2#$CA#$CF#$E8#$08#$BF#$E8#$CF#$E2#$D4#$E8' A'#$0B'MP3 '#$C8
+    + #$E8#$D1#$E1#$CD#$CF#$E8#$09#$BF#$E8#$CF#$E2#$D4#$E8#$E8#$D1#$DD#$09#$C6
+    + #$E0#$CC#$E8#$CC#$C4#$DB#$B5#$DA#$08'Smilings'#$11#$A4#$A2#$B5#$DA#$CF#$B3
+    + #$D4#$DA#$D7#$DB' '#$CA#$DD#$BF#$B5#$D1#$DD#$0C#$D5#$DC#$C2#$DA#$B3#$DA
+    + #$D1' '#$A5#$BD#$D1#$DD#$0C#$D4#$DB#$A2#$BF#$E5' '#$BA#$DA#$CA#$DB#$C2#$DA
+    + #$0D#$D4#$DB#$A2#$BF#$E5' '#$BA#$DA#$CA#$DB#$C2#$DA':'#$1C#$BF#$E0#$D7#$E8
+    + #$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$C8#$E8#$CF#$DA#$CF#$A2#$CB#$A2#$D1#$E5
+    + ' '#$D1#$E5#$B5#$E5':'#$06#$D4#$DB#$C6#$E5#$C4#$A2#$06#$C8#$E4#$BF#$D4#$E2
+    + #$C6#$09#$BA#$DA#$BF' '#$C8#$E4#$BF#$D4#$DD#$0A#$CC#$DD#$C4#$DD#$CF,
+    #$DD' '#$A9#$C4#$DA#$15'Shift + '#$CA#$BD#$C6#$E8' 1 '#$B3#$E8#$D1#$DB#$B3
+    + #$E8#$0B#$BA#$DA#$CD#$E8#$E8#$D7#$E8#$BD#$DB#$B3#$E8#$05#$B5#$C1#$DB#$C2
+    + #$A2#$0B#$C8#$C4' '#$C6#$DB#$C8#$DD#$C1#$DD#$BF#$DD#$0D#$B3#$E5#$BF#$E8
+    + ' '#$C6#$DB#$C8#$DD#$C1#$DD#$BF#$DD#$0E#$D7#$A2#$C4#$CF#$E8#$CB' '#$CC#$E0
+    + #$C6#$DE#$D1#$DD':'#$11'Telegram '#$D7#$A2#$C4#$E1#$D5#$DA#$D1#$DD#$06#$B3
+    + #$E4#$D1#$C2#$D1#$DD#$08#$CC#$E0#$BD#$E8#$CF#$DB#$B3#$E8#$06#$BA#$E0#$CF
+    + #$E8#$CF#$DB#$08#$D4#$DA#$C2#$DA#$D4#$CF#$C1#$A2#$05#$CC#$DE#$D7#$D1#$DD
+    + ' '#$C6#$E0#$D1', '#$CF#$E5#$BA#$DD', '#$D7#$A2#$D4#$C2#$E8#$D7#$CF#$A2
+    + ' (MM/DD/YYYY)'#$12#$C6#$DA' '#$BA#$A2#$C2#$DD#$C8#$E8#$CF#$C4#$CF#$E8#$D5
+    + #$C6#$D5#$DA#$D1#$0B#$CC#$D1#$E8#$BD#$DC#$CC#$DC#$BF#$DB#$CD#$DA#$0C#$D4
+    + #$E0#$CA#$E8' '#$CA#$E8#$CF#$E6#$BA#$CF#$E8#$05#$C6#$D1#$DD#$C8#$DD#$07
+    + #$D7#$A2#$B4#$E8#$CD#$D1#$DD#$06#$C6#$DA#$CF#$E8#$D4#$E1#$05#$B3#$E4#$C2
+    + #$E8#$C2#$11'OS2-Zer',
+    'o '#$BF#$DC#$CA#$B5#$E8#$B5#$CF#$E8#$0C#$D7#$E8#$D4#$C8#$E8#$C6' '#$C9
+    + #$D1#$DA#$D1#$DD#$06#$CA#$A2#$B5#$DA#$CF#$A2#$18#$B3#$A2#$C8#$E8#$CD#$DE
+    + #$BD#$CF#$E8' '#$C2#$DA#$D2#$A2' '#$D4#$E1#$CD#$CA#$BF#$DB#$A2#$C4#$DB#$0B
+    + #$C2#$E1#$C4#$DC' '#$B3#$E8#$CF#$CC#$A2':'#$0B#$CA#$C4#$DB#$D1#$DC' '#$D7
+    + #$DA#$C5#$C6#$A2#$0A'AI '#$D7#$DA#$C5#$C6#$DA#$D1#$DD#$12#$C6#$E0#$BD#$E8
+    + #$E8#$D4#$CF#$E8#$B3#$E8' '#$D7#$DA#$C5#$C6#$DA#$D1#$DD#$13#$D1#$DA#$B5
+    + #$DB#$C6#$E8': '#$D4#$DB#$C6#$DB#$CD#$E5#$B5#$C4#$DA#$CF#$DD#39#$A6#$C8
+    + #$E8#$C8#$BD#$DB#$B3#$E1' '#$C2#$E0#$CF#$DB#$B8#$DB#$C6' '#$D4#$D7#$E8#$C2
+    + #$DD#$D4#$DD' '#$C2#$E0#$CF#$DB#$B8#$DB#$C6#$C8#$E8#$C8#$DD#$BF#$DD':'#$1B
+    + #$AB#$B3#$E8#$D7#$E8#$E8#$C8#$E8#$D1#$E5#$CF#$CF#$E8#$E8#$D1#$E5' '#$C2
+    + #$E0#$CF#$DD#$D4#$DD'(~E)'#$0A#$B8#$DB#$C2#$E8#$CF#$D1#$E1#$B4#$C6#$A2#$08
+    + #$A4#$C8#$E8#$CF#$CC#$E1#$CD#$A2#$0F#$A4#$B3#$E8#$D6#$CF' '#$B3#$E8#$CF
+    + #$CC#$A2'(~A)'#$11#$D4#$CF#$E8#$B5#$A2' '#$C8#$E8#$CF#$B3#$DA#$CF#$A2'(~C)'#$0C
+    + #$BF#$DB,
+    #$D7#$E8#$B3#$E8' '#$D4#$DB#$CB#$BA#$C6#$0A#$CC#$E6#$D7#$E8' '#$D1#$E1#$C4
+    + #$DD'.'#$08#$D7#$DA#$D1#$DB#$BD#$E1#$CF#$E8#$04#$C4#$E1#$D5#$A2#$C2#$C4
+    + #$E1#$D5#$A2': '#$C4#$E1#$D5' '#$B3#$E5#$BF#$E8#$E8#$D1#$DD', '#$CF#$DE
+    + #$C8#$DA#$D1#$DD' (CONFIG.SYS '#$D1#$E5' COUNTRY= '#$C8#$A2#$B3#$E8#$C2
+    + #$DB'). '#$D7#$CC#$CD#$A2', '#$C2#$E1#$C4#$DC', '#$D7#$A2#$B4#$E8#$CD#$D1
+    + #$DD': Presentation Manager '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$E8' '#$CF
+    + #$DE#$C8#$DA#$D1#$DD' (OS2.INI, PM_National). '#$CF#$C4#$E8#$C4#$DD': '#$C2
+    + #$E0#$CF#$DB#$B8#$DB#$C6#$C8#$E8#$C8#$BD#$DB' '#$D4#$DB#$D1#$DD#$D4#$D1
+    + #$DD'; '#$A4#$C8#$E8#$CF#$CC#$E1#$CD#$A2': '#$C4#$E1#$D5' '#$D4#$DB#$D1
+    + #$DD#$D4#$D1#$DD'.'#$0C#$C6#$E0#$C4#$CF#$E8#$D1#$DA#$A2#$BF#$E8#$D7#$E8
+    + ' '#$C2#$E5#$B3#$B8#$DD#$B3#$E8#$B3' '#$C8,
+    #$DA#$CD#$DB#$A2#$BD#$CF#$E8' ('#$C8#$DA#$CD#$DB#$A2#$BD#$CF#$E8' '#$BA
+    + #$DA#$BF')'#$0A#$C8#$DA#$CD#$DB#$A2#$BD#$CF#$E8#$D1#$DD#$09#$C8#$E5#$CF
+    + #$E8#$B8#$DD#$B5#$D1#$E8#$0E#$B8#$DB#$D8#$E8#$C6#$A2' '#$D7#$E8#$C3#$DA
+    + #$C6#$A2':'#$08#$A8#$C2#$E8#$C8#$DA#$C4#$B3#$C2#$08#$D1#$B3#$E8#$D6#$C1
+    + #$DA#$D1#$DD#$0D#$D4#$CF#$DD#$D7#$B5#$DA' '#$C6#$DA#$D1#$DD#$B5#$DD#$18
+    + #$A4#$C4#$E1' '#$C8#$E1#$CF#$DD#$C2#$E5' '#$D4#$D7#$E8#$C2#$DD#$D4#$DD' '#$A8
+    + #$A2#$BD#$E1':'#$07#$CA#$E6#$D1#$DB#$A2#$B5#$E8#$06#$D4#$E1#$B5#$A2#$B5
+    + #$DA#$0E#$A5#$C4#$E1#$D5#$DA#$D1' '#$B3#$CF#$C4#$DC#$C8#$DB#$B3#$0B#$C8
+    + #$E1#$CF#$DD' '#$CC#$DA#$CF#$E8#$B8#$DD#$0C#$C2#$E0#$CF' '#$D7#$E8#$C8#$D6
+    + #$E8#$BD#$C2':'#$05#$D4#$DB#$BA#$CD#$A2#$05#$AB#$CF#$DD#$C8#$DD#$0C#$CC
+    + #$DD#$C4#$DD#$CF#$DD' '#$AB#$CF#$DD#$C8#$DD#$06#$CF#$E6#$D1#$E0#$BD#$E8
+    + #$12#$CD#$DD#$C6#$E2#$BD#$E0#$BF#$E8' '#$B3#$DB#$A2#$B5#$E8#$E8#$BF#$CC
+    + #$E8#$18#$D7#$E8#$D4#$CD#$A2#$B8#$DA#$D1#$B3' '#$D7#$DA#$CF#$DA#$A2#$D5
+    + #$A2' (Sumy)'#$08#$D4#$DB#$BA#$E8#$BC#$DA#$C6,
+    #$A2#$08#$D4#$DB#$CB#$DA#$BA#$B3#$A2':'#$0F#$BA#$DA#$CA#$DB#$C2#$DA' '#$D4
+    + #$DB#$CB#$DA#$BA#$B3#$A2':'#$0E#$C4#$D5#$DA#$A2#$D5' '#$D4#$DB#$CB#$DA#$BA
+    + #$B3#$A2':'#$0C#$D4#$E1#$D1' '#$D4#$DB#$CB#$DA#$BA#$B3#$A2':'#$16#$C4#$DE
+    + #$CF' '#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8' '#$D7#$CF#$E8#$D4#$CF
+    + #$E8#$0A'SSH '#$D7#$CF#$E8#$D4#$CF#$E8#$0B#$D4#$E0#$CA#$E8' '#$D7#$CF#$E8
+    + #$D4#$CF#$E8#$0A#$A5#$BD#$D1' '#$D7#$CF#$E8#$D4#$CF#$E8#$0B#$B5#$E8#$CF
+    + #$D8' '#$A4#$C6#$DD#$B3#$CF#$C1#$09#$C9#$DD#$BD#$E8#$E8#$CA#$DA#$D1#$E8
+    + #$13#$D7#$DA#$D1#$DB#$BD#$E1#$CF#$E8' - Klondike'#$0B#$B5#$DA#$D1#$DB' '#$D7
+    + #$E4#$CF#$A2#$B5#$A2#$1B#$CC#$E6#$D7#$E8' - '#$BF#$CA#$DD#$D1#$E8' '#$B3
+    + #$E8#$D1#$DB#$B3#$E8' '#$A5#$D1#$D7#$E8#$CD#$A2':'#$90#$CC#$E6#$D7#$E8': '#$B3
+    + #$E8#$D1#$DB#$B3#$E8' '#$AB#$A2#$C8#$DB#$B3', '#$BF#$CA#$DD#$D1#$E8' '#$B3
+    + #$E8#$D1#$DB#$B3#$E8' '#$C2#$E0#$CF#$D4#$BF#$A2', '#$CA#$BD#$C6#$E8' 2 '#$CC
+    + #$E0#$C6#$DE'. '#$B3#$DC#$CA#$E5#$CF#$E8,
+    #$BF#$E8': '#$CA#$DA#$C1#$DA#$D1#$DD', Enter, Shift+F10 ('#$CC#$E0#$C6#$DE
+    + '), Ctrl+Esc ('#$D4#$DB#$A2#$BF#$E5#$D1#$DD'), F5, Del, Backspace, Alt+F4.'#$08
+    + #$B5#$C1#$DA#$A2#$B3#$DA#$D1#$DD#$0C#$A5#$BD#$D1' '#$B5#$C1#$DA#$A2#$B3
+    + #$DA#$D1#$DD'#'#$A5#$BD#$D1' '#$B5#$C1#$DA#$A2#$B3#$DA#$D1#$DD' '#$D1#$E1
+    + #$D4#$DD' (GAMERS.DLL '#$D1#$E1#$C4#$DD')'#$12#$A8#$D6#$E8#$C1#$E5#$B5#$E8
+    + #$CF#$C2' '#$B5#$C1#$DA#$A2#$B3#$DA#$D1#$DD#$07#$D7#$E8#$D4#$DC#$BF#$C6
+    + #$E8#$0E#$D7#$E8#$D4#$DB#$BD#$E8#$BA#$CF#$E8#$D1#$DA#$A2#$BF#$E8#$08#$C2
+    + #$E4#$D1#$B5#$DB#$A2#$B8#$DD#$0F#$B3#$CF#$E0#$C6#$E8#$D7#$DC' '#$B8#$DB
+    + #$D8#$E8#$C6#$A2':'#$07#$D4#$E8#$CD#$D4#$D7#$E8#$C3#$10'OS2-Zero '#$D4#$E8
+    + #$CD#$D4#$D7#$E8#$C3#$0A'OS/2 '#$CB#$C4#$E8#$CF#$C2#$0D#$A5#$D4#$CF#$E8
+    + #$C2#$C6' '#$C8,
+    #$BD#$E8#$BD#$DB#$B3#$11#$C8#$DA#$CD#$DB#$A2#$BD#$CF#$E8' '#$C8#$CF#$DB
+    + #$CC#$DA#$C1#$A2':'#$08#$BA#$DA#$BF' '#$CA#$C9#$CF#$E8#$09#$D7#$DA#$A2#$B3
+    + #$E1#$C2#$DB#$B3#$C2#$0A#$CB#$DA#$CF' '#$C8#$CF#$DC#$B3#$E8#$D6#$10#$BF
+    + #$E8#$CF#$E2#$D4#$DB#$A2#$B5#$E8' '#$C8#$CF#$DC#$B3#$E8#$D6#$0E#$D7#$DD
+    + #$C6#$E8#$C6#$DA'-'#$B5#$DD#$C1#$B3#$DA#$CF#$A2#$11#$D7#$DD#$C6#$E8#$C6
+    + #$DA'-'#$B5#$DD#$C1#$B3#$DA#$CF#$A2' 3D'#$07#$D5#$DC#$CF#$E8#$D6#$DB#$B3
+    + #$08#$D5#$DC#$CF#$E8#$D6#$DB#$B3':'#$10#$D4#$D7#$E8#$C2#$DD#$D4#$DD' '#$D5
+    + #$DC#$CF#$E8#$D6#$DB#$B3':'#$0E#$D8#$C6#$E5#$CD#$DB' '#$B5#$E5#$C8#$DD#$CF
+    + #$DA#$D1#$DD#$0A#$A4#$C6#$DD#$D4#$DA#$C4#$B3#$DD#$BF#$DD#$0A#$AB#$D1#$DD
+    + #$B3#$D1' '#$CA#$E5#$C6#$DD'-'#$B8#$DA#$D1#$DA' '#$D4#$DB#$A2#$BF#$E5#$D1
+    + #$DD' '#$C2#$E0#$CF#$DB#$B8#$DB' '#$A8#$C6#$E8#$C6#$DA#$CD#$DB'. '#$AF#$B3
+    + #$BD#$DB' '#$CC#$DE#$D7#$DB#$D4#$E1#$CD#$A2#$BF#$DB'.'#39#$B8#$DA#$D1#$DA
+    + ' '#$D7#$E0#$D6#$C6#$E8#$D1#$DD': '#$AF#$B3' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF
+    + #$DA#$CC#$E8' '#$CC#$DE#$D7#$DB#$D4,
+    #$E1#$CD#$A2#$BF#$DB'.'#$09#$BD#$E8#$CF#$E5#$C9#$DC#$D1#$DD':'#$1C#$C9#$E5
+    + #$D1#$E8#$BF#$CF#$E8#$E8#$C6#$DD' '#$C4#$DA#$C6#$DB#$D1#$E5#$C6#$E1' '#$D4
+    + #$C4#$D1#$D1#$E1#$CC#$DD'.J'#$BF#$E8#$CF#$E2#$D4#$E8#$E8#$C6#$DD' '#$BA
+    + #$CF#$C8#$D1#$E1#$CC#$DD' '#$D1#$E1#$C4#$DA' '#$C6#$B3#$D1#$DD' '#$B8#$E1
+    + #$CD#$D1#$E1#$CC#$DD'; Ctrl+Shift '#$D7#$C2#$E8#$D4#$CF#$CC#$DA#$CF#$E8
+    + #$B5#$A2' '#$D7#$DF#$D6#$E8#$BD#$DB#$D7#$E8#$C2#$DD#$A2#$C4#$DB'.'#$11'UniPascal '#$C6
+    + #$DB#$CF#$E8#$D4#$D8#$C1#$1B#$C8#$C6#$DB' '#$C6#$DB#$CF#$E8#$D4#$DA#$D8
+    + #$B3#$DB#$C2#$E5' '#$CC#$DE#$D7#$DB#$D4#$E1#$CD#$A2#$BF#$DB':'#$1A'VCCTL - '#$D7
+    + #$DB#$CC#$E0#$A2#$BD#$E8', '#$B3#$DA#$A2#$B3#$E8#$CF#$DC#$BD#$E8#$16#$B3
+    + #$A2#$C8#$E8#$CD#$DE#$BD#$CF#$E8#$E8#$B3#$DD' '#$C2#$DA#$D2#$A2' '#$D4#$E1
+    + #$CD#$DB#$07#$A5#$B3#$DD#$C8#$B8#$E8#$B8#$0E#$CC#$DD#$C4#$DD#$CF#$DD' '#$A5
+    + #$B3#$DD#$C8#$B8#$E8#$B8#$0D#$D4#$CF#$E8#$B8#$DD#$D4#$D1#$E2#$BA#$E1#$D6
+    + #$C6#$E8#$0D,
+    #$B8#$DB#$C2#$E8#$CF' '#$D4#$DC#$B3#$E8#$D6#$B3#$DB#$0E#$D4#$DC#$BF#$DB
+    + #$CD#$E5' '#$D4#$DC#$B3#$E8#$D6#$B3#$DB#$0D#$C8#$DA#$CD#$DB#$A2#$BD#$CF
+    + #$E8' '#$D4#$E1#$B5#$A2#$12#$CC#$DD#$A2#$C4#$DD' '#$D7#$DD#$C6#$E8#$C6#$DA
+    + ' (0,5)'#$0F#$A8#$C6#$E8#$C6' '#$D4#$DB#$A2#$BF#$E5' '#$B8#$DE#$C8#$DD#$14
+    + #$C8#$E1#$CF#$DD#$B3#$DD' '#$D7#$A2#$B4#$E8#$CD' '#$BA#$E5#$BF#$DB#$A2#$B8
+    + #$DD#$19#$D7#$E8#$C8#$A2#$C4#$DB#$A2#$B8#$C6#$DB' '#$C8#$E8#$CF#$E5#$B5
+    + #$E8#$CF#$DA#$CC#$E8#$E8#$C6#$DD'.'#$08#$AC#$CC#$DC' '#$D1#$E1#$C4#$DD#$1E
+    + #$D8#$E0#$B8#$E8#$B8#$CF#$DB#$A2#$B8#$DD', '#$D4#$D7#$E8#$C2#$DD#$D4#$DD
+    + ' '#$D7#$DF#$D6#$E8#$BD#$DB#$A2#$B8#$B3#$DD#$11#$C2#$E0#$D1#$DD#$C8#$DD
+    + ', '#$C6#$D1#$E8#$D1' '#$A4#$A2#$B8#$DD#$0E#$CA#$BD#$C6#$E8' 1 '#$CC#$DA
+    + #$C2#$E8#$CF#$CC#$E1#$15#$CA#$BD#$C6#$E8' 2 ('#$CC#$CF#$DB#$CD#$DD' '#$CA
+    + #$BD#$C6#$E8' 1)'#$18#$CC#$DA#$CF#$E8#$B8#$DB#$C6' '#$CA#$BD#$C6#$E8#$D1
+    + #$DD' ('#$AB#$BF#$CC#$B8#$E1#$C2#$DB')'#$0D#$CA#$BD#$C6#$E8' 2 '#$B3#$E8,
+    #$D1#$DB#$B3#$E8#$14#$CA#$BD#$C6#$E8' 3 ('#$CC#$C5#$E8#$CD') '#$B3#$E8#$D1
+    + #$DB#$B3#$E8'"'#$BF#$E0#$D7#$E8#$B3#$E8#$E8#$BD#$DA#$C8#$E8#$E8#$C8#$E2
+    + ' '#$CA#$BD#$C6#$E8' 1 '#$BF#$CA#$DD#$D1#$E8' '#$B3#$E8#$D1#$DB#$B3#$E8
+    + #$08#$B3#$DD#$BF#$DB#$B8#$E1#$C2#$DB#$0A#$D4#$DB#$D4#$CF#$DA#$D1#$DD'...'#$09
+    + #$C6#$E4#$B3#$E8#$B3#$A2#$BF#$DB'.'#$15#$CC#$CF#$DB#$CD#$DD' '#$C2#$DA#$D2
+    + #$A2' '#$D4#$E1#$CD#$CA#$BF#$DB#$A2#$C4#$DB'./'#$CC#$CF#$DB#$CD#$DD' '#$C2
+    + #$CF#$E8#$D4#$DA#$C2' '#$C8#$E8#$CF#$DA#$CF#$A2#$CB#$CC#$CD#$E8#$CD#$E1
+    + ' '#$C8#$E8#$CF#$E5#$B5#$E8#$CF#$DA#$CC#$E8#$E8#$D1#$DD' '#$D4#$DA#$BF#$C2
+    + #$DA#$CD#$DB#$17#$C6#$DB#$D1#$DD#$D4#$DD' '#$C8#$E6#$C6#$A3#$C8#$DD#$C6
+    + #$E8#$CD#$A2' Hz '#$D1#$E5#$07#$AB#$BF#$CC#$B8#$E1#$C2#$DB#$11#$C8#$E0#$C4
+    + #$E8#$C4#$C4#$DB' (32 x 32)'#$0B#$B3#$E8#$D1#$DB#$B3#$E8' '#$D4#$CF#$B3
+    + #$DD#$0E#$D4#$E8#$CD#$D4#$D7#$E8#$C3' '#$A5#$C8#$DB#$D4#$E1#$C2#$10#$C9
+    + #$E5#$D1#$E8#$BF#$CF#$E8' '#$C2#$E4#$D1#$B5#$DB#$A2#$C8#$DD,
+    #$1E#$C9#$E2#$D1#$E8' '#$D1#$E1#$C4#$DA' '#$D7#$C2#$E8#$D4#$CF#$CC#$DA#$CF
+    + #$E8#$B5#$A2' '#$C2#$E4#$D1#$B5#$DB#$A2#$C8#$DD#$1D#$D4#$E0#$BF#$D1#$E8
+    + #$C8#$DD' x '#$AB#$C2#$E8#$C2#$DD' x '#$CF#$A2#$B5#$DD#$D1' '#$D7#$A2#$B4
+    + #$E8#$CD#$11#$C6#$D1#$DD#$C8#$DD', '#$C2#$E0#$D1#$E8#$D1' '#$A4#$A2#$B8
+    + #$DD#$10#$D7#$DA#$C5#$DA#$CF#$C1' (16 x 16)'#$12#$B3#$E4#$C2#$E8#$C2' '#$D4
+    + #$DB#$A2#$BF#$E5' '#$C2#$E0#$CF#$DD#$D4#$DD#$0B#$D7#$A2#$D7#$E8#$B3#$CF
+    + #$C1' 0.1'#$1C#$BF#$DB#$D7#$E8#$B3#$E8' '#$C8#$CF#$DC#$B3#$E8#$D6'/'#$CC
+    + #$CF#$CC#$E8#$CC#$C2#$DD'(~A)...'#$0B#$C9#$E5#$D1#$E8#$BF#$CF#$E8'(~F)'#$0E
+    + #$C8#$E2' '#$C9#$E5#$D1#$E8#$BF#$CF#$E8'(~P)'#$1A'OS2-Zero '#$AB#$B3#$E8
+    + #$D7#$E8#$E8#$C8#$E8#$D1#$E5#$CF#$CF#$E8'(~E)'#$12#$B5#$C1#$DA#$A2#$B3#$DA
+    + #$D1' '#$AB#$B5#$DD#$CC#$C2#$DB'(~E)'#$0C#$CC#$DE#$D7#$DB#$D4#$E1#$CD#$DB
+    + '(~C)'#$0D#$A5#$C4#$E1#$D5' '#$C9#$E2#$D1#$E8'(~',
+    'C)'#$16#$BF#$DB#$D7#$E8#$B3#$E8' '#$C9#$DA#$CF#$E8#$CC#$DA#$BD#$E8'(~F)...'#$11
+    + #$C8#$C6#$DB' '#$C6#$DB#$CF#$E8#$D4#$DA#$D8#$B3#$DB'(~T)'#$16#$CA#$DB#$BD
+    + #$E8#$E8#$CC#$E8#$CD#$DA#$C8#$E8' '#$B8#$DB#$C2#$E8#$CF#$A2'(~B)'#$16#$B5
+    + #$C1#$DA#$A2#$B3#$DA#$D1' '#$C4#$DB#$B5#$DD#$CC#$C2#$DB'(~I)...'#$13#$D4
+    + #$E8#$CD#$D4#$D7#$E8#$C3' '#$D7#$CC#$DA#$B8#$DA#$CF#$A2'(~I)'#$12#$AB#$A2
+    + #$C8#$DB#$B3' '#$C2#$DB#$CF#$B5#$D4#$E1#$CD#$DB'(~I)'#$15#$A6#$B3#$E8#$B3
+    + #$BF' '#$A5#$C4#$E1#$D5' '#$C8#$A2#$B3#$E8#$C2#$DB'(~H)'#$10#$D4#$DB#$A2
+    + #$BF#$E5' '#$BA#$DA#$CA#$DB#$C2#$DA'(~L)'#$19#$D7#$D4#$CF#$DB#$A2#$B8#$DD
+    + ' ('#$C6#$E5#$BD#$E8#$E8#$C8#$E8#$CD#$DA#$BF#$E8')(~E)'#$10#$D4#$E0#$CA
+    + #$E8' '#$CA#$E8#$CF#$E6#$BA#$CF#$E8'(~W)'#$11#$B3#$E8#$CF#$CC#$A2' '#$D1
+    + #$E1#$B3#$DD#$A2#$BF#$DA'(~U)'#$09#$B3#$E4#$C2#$E8#$C2'(~N)'#$0A#$C2#$E0
+    + #$CF#$DD#$D4#$DD'(~O)'#$16#$D4#$E8#$CD#$D4,
+    #$D7#$E8#$C3' '#$A4#$CC#$CF#$DB#$B3#$D1#$DD'(~S)...'#$0C#$D1#$B3#$E8#$D6
+    + #$C1#$DA#$D1#$DD'(~P)'#$0A#$A4#$CC#$CF#$E8#$B8#$DD'(~A)'#$17#$D4#$DB#$D4
+    + #$CF#$CC#$E2#$C6' '#$B5#$C1#$DA#$A2#$B3#$DA#$D1#$DD'(~D)...'#$13#$B3#$E8
+    + #$CF#$CC#$CA#$C4#$E8#$C5#$DC#$B3#$CF#$DB#$A2#$B8#$DD'(~O)'#$07#$A4#$CC#$CF
+    + #$DB#$B3#$D1#$DD#$0A#$C8#$E1#$BA#$DC' 1 / 1#'#$BF#$E0#$D7#$E8#$B3#$E8#$E8
+    + #$BD#$DA#$C8#$E8' '#$D4#$E0#$A2#$BD#$C6#$E1' '#$CB#$DA#$D6' '#$CC#$DA#$CF
+    + #$DD#$D7#$E8#$C2#$DD#$A2#$C4#$DB'.'#$0E#$B3#$C2#$E8#$C2#$DB#$CF#$DB#$A2
+    + #$B8#$DD'(~T)'#$08#$C6#$B3#$D1#$DD'(~C)'#$0C#$A4#$C2#$DB#$B3#$DB#$A2#$B8
+    + #$DD'(~P)'#$10#$A4#$C6#$E8#$C6#$DC' '#$AB#$A2#$B8#$DD#$B3#$E5'(~A)'#$0C
+    + #$CF#$DB#$C9#$E8#$CF#$E0#$D6#$E8'(~R)'#$0F#$C2#$E4#$D1#$B5#$DB#$A2#$B8#$DD
+    + '(~D)...'#$12#$C8#$E1#$CF#$DD' '#$CC#$DA#$CF#$E8#$B8#$DD'(~N)...'#$13'(CMD.EXE '#$E1,
+    #$C5#$D0#$A4#$D3#$CA#$D1#$E8#$A7')'#$1A'(VirtualBox: Ctrl '#$A2#$C7#$D2
+    + '+Del)'#$0A'12 '#$AA#$D1#$E8#$C7#$E2#$C1#$A7#$0A'24 '#$AA#$D1#$E8#$C7#$E2
+    + #$C1#$A7#$08'3 '#$C7#$D4#$B9#$D2#$B7#$D5#$08'5 '#$C7#$D4#$B9#$D2#$B7#$D5
+    + #$08#$A1#$D2#$C3#$A1#$D3#$CB#$B9#$B4#$0B#$B5#$D1#$C7#$E1#$B7#$B9#$CA#$B9
+    + #$B7#$B9#$D2#$07#$C7#$D4#$B8#$D5#$E3#$AA#$E9#$10#$C7#$D4#$B8#$D5#$E3#$AA
+    + #$E9' - '#$BB#$C3#$D0#$E0#$B7#$C8#$0F#$C7#$D4#$B8#$D5#$E3#$AA#$E9' - '#$E0
+    + #$C1#$D2#$CA#$EC#$10#$C7#$D4#$B8#$D5#$E3#$AA#$E9#$E0#$B4#$CA#$A1#$EC#$B7
+    + #$E7#$CD#$BB#$0B#$C7#$D4#$B8#$D5#$E3#$AA#$E9'(~H)'#$09#$E1#$CD#$C5#$E0#$BA
+    + #$E0#$B9#$D5#$C2#$07#$E0#$C2#$CD#$C3#$C1#$B9#$D5#$10#$C5#$A7#$A8#$CD#$B4
+    + #$BA#$B9#$B4#$C7#$A7#$A8#$D1#$B9#$B7#$C3#$EC#$0C#$C5#$D0#$B5#$D4#$B9#$CD
+    + #$E0#$C1#$C3#$D4#$A1#$D2#$09#$CD#$D1#$A1#$C9#$C3#$E4#$A2#$C7#$E9'#'#$A1
+    + #$D2#$C2#$C7#$D4#$C0#$D2#$A4' 3 '#$C1#$D4#$B5#$D4#$A2#$CD#$A7#$C3#$D0#$BA
+    + #$BA#$E4#$CB#$C5#$E0#$C7#$D5,
+    #$C2#$B9#$E2#$C5#$CB#$D4#$B5#$0D#$E1#$CD#$A7#$E2#$A1#$C5'-'#$E1#$AB#$A1
+    + #$AB#$CD#$B9#$1B#$BB#$D5', '#$E0#$B4#$D7#$CD#$B9', '#$C7#$D1#$B9' (YYYY/MM/DD)'#$06
+    + #$C2#$A1#$E0#$C5#$D4#$A1#$09#$B5#$D1#$C7#$CD#$C2#$E8#$D2#$A7':'#$07#$B9
+    + #$D3#$E4#$BB#$E3#$AA#$E9#$15#$A1#$B4' Ctrl+Alt+Del '#$E0#$BE#$D7#$E8#$CD
+    + #$10#$CB#$C5#$D1#$A7#$E0#$B7#$D5#$E8#$C2#$A7' (PM):'#$0B#$CA#$B6#$D2#$BB
+    + #$D1#$B5#$C2#$A1#$C3#$C3#$C1#$0A#$E1#$BF#$E9#$C1#$BA#$D5#$BA#$CD#$D1#$B4
+    + #$04#$E0#$A7#$D4#$B9#$0A#$BB#$D4#$B4#$E0#$A4#$C3#$D7#$E8#$CD#$A7#$0D#$BB
+    + #$D4#$B4#$E0#$A4#$C3#$D7#$E8#$CD#$A7'...'#$0A#$E2#$CB#$C3#$D2#$C8#$D2#$CA
+    + #$B5#$C3#$EC#$0A#$B4#$D2#$C3#$D2#$C8#$D2#$CA#$B5#$C3#$EC#$0C#$E0#$CA#$D5
+    + #$C2#$A7#$B4#$D4#$A8#$D4#$B7#$D1#$C5#$0A#$CD#$CD#$CA#$E0#$B5#$C3#$E0#$C5
+    + #$D5#$C2#$10#$A1#$E8#$CD#$B9#$E0#$B7#$D5#$E8#$C2#$A7' (AM):'#$0B#$A1#$D2
+    + #$C3#$BA#$D4#$B9' 1942'#$11#$BB#$D4#$B4#$E0#$A4#$C3#$D7#$E8#$CD#$A7'(~',
+    'D)...'#$0A'DOS '#$A8#$D2#$A1' A:'#$0F'Atari ST '#$E0#$B5#$E7#$C1#$A8#$CD
+    + #$11#$CB#$B9#$E9#$D2#$B5#$E8#$D2#$A7' Atari ST'#$0D#$CB#$B9#$E9#$D2#$B5
+    + #$E8#$D2#$A7' Bash'#$0B'Bash '#$E0#$B5#$E7#$C1#$A8#$CD#$11#$CB#$B9#$E9#$D2
+    + #$B5#$E8#$D2#$A7' WIN-OS/2'#$0F'WIN-OS/2 '#$E0#$B5#$E7#$C1#$A8#$CD#$1A#$CB
+    + #$B9#$E9#$D2#$B5#$E8#$D2#$A7' Zero PowerSheller'#$18'Zero PowerSheller '#$E0
+    + #$B5#$E7#$C1#$A8#$CD#$06#$CA#$A7#$A4#$C3#$D2#$C1#$08#$C8#$D6#$A1#$C3#$B6
+    + #$B6#$D1#$A7#$06#$E0#$C3#$D7#$CD#$C3#$BA#$08#$E0#$BA#$C5#$E0#$C2#$D5#$C2
+    + #$C1#$08#$BA#$D4#$C5#$E0#$C5#$D5#$C2#$B4#$03#$A2#$D2#$C7#$07#$B9#$E9#$D3
+    + #$E0#$A7#$D4#$B9#$0B#$B9#$E9#$D3#$E0#$A7#$D4#$B9#$E0#$A2#$E9#$C1#$0A#$CA
+    + #$C1#$D8#$B4#$BA#$D1#$B9#$B7#$D6#$A1#$06#$E1#$A2#$C7#$B9#$A4#$CD#$13#$BB
+    + #$D8#$E8#$C1' 1: ',
+    #$E0#$C5#$D7#$CD#$A1', '#$E0#$BB#$D4#$B4#$11#$BB#$D8#$E8#$C1' 2: '#$E0#$C1
+    + #$B9#$D9', '#$C5#$D2#$A1#$06#$BA#$C3#$D2#$AB#$D4#$C5#$06#$B7#$CD#$A7#$E1
+    + #$B4#$A7#$0C#$E0#$A4#$C3#$D7#$E8#$CD#$A7#$B7#$D3#$C5#$D2#$C2#$06#$B9#$E9
+    + #$D3#$B5#$D2#$C5#$09#$E0#$B4#$CA#$A1#$EC#$B7#$E7#$CD#$BB#$0D#$E0#$A4#$C3
+    + #$D7#$E8#$CD#$A7#$A4#$D4#$B4#$E0#$C5#$A2#$06#$BB#$AF#$D4#$B7#$D4#$B9#$05
+    + #$A1#$C5#$E9#$CD#$A7#$06#$E1#$A4#$B9#$D2#$B4#$D2#$0A#$A4#$C7#$D2#$C1#$CA
+    + #$D2#$C1#$D2#$C3#$B6#$12#$A4#$C7#$D2#$C1#$CA#$D2#$C1#$D2#$C3#$B6#$A2#$CD
+    + #$A7#$A8#$CD#$C0#$D2#$BE#$06#$B7#$D8#$BA#$CD#$D4#$B0#$0B#$BB#$C3#$D4#$C8
+    + #$B9#$D2#$C5#$D9#$A1#$C8#$C3#$19#$A4#$CD#$C1#$BE#$D4#$C7#$E0#$B5#$CD#$C3
+    + #$EC#$B9#$D5#$E9#$A1#$D3#$C5#$D1#$A7#$E3#$AA#$E9#$A7#$D2#$B9#$07#$E0#$BB
+    + #$C5#$D5#$E8#$C2#$B9#$0C#$E4#$A4#$C5#$E0#$CD#$B9#$B5#$EC' FTP'#$0F#$E4#$A4
+    + #$C5#$E0#$CD#$B9#$B5#$EC' GitHub'#$0F#$E4#$A4#$C5#$E0#$CD#$B9#$B5#$EC' Gopher'#$0C
+    + #$E4#$A4#$C5#$E0#$CD#$B9#$B5#$EC' IRC'#$0C#$E4#$A4#$C5#$E0#$CD,
+    #$B9#$B5#$EC' SSH'#$0C#$E4#$A4#$C5#$E0#$CD#$B9#$B5#$EC' SVN'#$10#$E4#$A4
+    + #$C5#$E0#$CD#$B9#$B5#$EC' Torrent'#$0F#$E4#$A4#$C5#$E0#$CD#$B9#$B5#$EC' Usenet'#$03
+    + #$C7#$D2#$A7#$0D#$C7#$D2#$A7#$B7#$D2#$A7#$C5#$D1#$B4'(~H)'#$06#$B4#$D2#$C7
+    + #$CB#$D2#$A7#$0F#$BB#$E9#$CD#$A7#$A1#$D1#$B9#$A2#$D5#$BB#$B9#$D2#$C7#$D8
+    + #$B8#$11#$E0#$A4#$C3#$D7#$E8#$CD#$A7#$C7#$D1#$B4#$E0#$B4#$AB#$D4#$E0#$BA
+    + #$C5#$0B#$A1#$D2#$C3#$A1#$D3#$CB#$B9#$B4#$A4#$E8#$D2#$0D#$A1#$D2#$C3#$A1
+    + #$D3#$CB#$B9#$B4#$BB#$D8#$E8#$C1':'#$0F#$A1#$D2#$C3#$A1#$D3#$CB#$B9#$B4
+    + #$A4#$E8#$D2#$C3#$D0#$BA#$BA#$09#$A1#$D2#$C3#$C2#$D7#$B9#$C2#$D1#$B9#$1C
+    + #$A1#$D2#$C3#$E0#$AA#$D7#$E8#$CD#$C1#$B5#$E8#$CD#$E0#$B4#$CA#$A1#$EC#$B7
+    + #$E7#$CD#$BB#$C3#$D0#$C2#$D0#$E4#$A1#$C5#$13#$B5#$D1#$C7#$E1#$BB#$C5#$A7
+    + #$C3#$D9#$BB#$E1#$BA#$BA#$C7#$D4#$B4#$D5#$E2#$CD#$0E#$CA#$D3#$E0#$B9#$D2
+    + #$E1#$BC#$E8#$B9#$B4#$D4#$CA#$A1#$EC#$14#$CA#$D5#$BE#$D7#$E9#$B9#$CB#$C5
+    + #$D1#$A7#$E0#$B4#$CA#$A1#$EC#$B7#$E7#$CD#$BB':'#$03#$CA#$D5':'#$0B,
+    #$CA#$D5#$E0#$B4#$CA#$A1#$EC#$B7#$E7#$CD#$BB#$0F#$B9#$D1#$A1#$C5#$E8#$D2
+    + #$E0#$CA#$E9#$B9#$E0#$C5#$D7#$CD#$B4#$04#$CA#$D1#$E9#$B9#$16#$A4#$D1#$B4
+    + #$C5#$CD#$A1#$E1#$BC#$E8#$B9#$B4#$D4#$CA#$A1#$EC'(~Y)...'#$0F#$CA#$C3#$E9
+    + #$D2#$A7#$CD#$D5#$A1#$CD#$D1#$B9'(~A)'#$0F#$CA#$C3#$E9#$D2#$A7#$B7#$D2#$A7
+    + #$C5#$D1#$B4'(~S)'#$0B#$B9#$D1#$A1#$A1#$D4#$B9#$C5#$D9#$A1#$CD#$C1#$0A#$BF
+    + #$E9#$D2#$CD#$C1#$E0#$A2#$D5#$C2#$C7#$0E#$BF#$E9#$D2#$CD#$C1#$E0#$A2#$D5
+    + #$C2#$C7#$E0#$A2#$E9#$C1#$0A'DOS '#$E0#$B5#$E7#$C1#$A8#$CD#$07#$CB#$C1#$D2
+    + #$A1#$CE#$CD#$CA#$08#$E0#$B4#$B9#$C1#$D2#$C3#$EC#$A1#$06#$C7#$D1#$B9#$B7
+    + #$D5#$E8#$0E#$B5#$D3#$E1#$CB#$B9#$E8#$A7#$B7#$C8#$B9#$D4#$C2#$C1':'#$10
+    + #$A2#$CD#$A1#$D2#$C3#$C2#$D7#$B9#$C2#$D1#$B9#$A1#$E8#$CD#$B9':'#$0A#$C0
+    + #$D2#$BE#$C7#$D2#$B4#$E0#$A4#$C1#$D5#$0F#$E0#$CD#$A1#$CA#$D2#$C3' HTML(~H)'#$11
+    + #$E0#$CD#$A1#$CA#$D2#$C3#$A2#$E9#$CD#$A4#$C7#$D2#$C1'(~T)'#$06#$E2#$B4#$C1
+    + #$D4#$E2#$B9#$08#$E2#$BF#$C5#$E0#$B4#$CD#$C3#$EC#$0B,
+    #$B4#$D1#$BA#$E0#$BA#$D4#$C5#$A4#$C5#$D4#$A1#$95#$B4#$D1#$BA#$E0#$BA#$D4
+    + #$C5#$A4#$C5#$D4#$A1': '#$E0#$C5#$D7#$E8#$CD#$B9#$E1#$B6#$BA#$E0#$C5#$D7
+    + #$E8#$CD#$B9' '#$E1#$C5#$E9#$C7#$B4#$D1#$BA#$E0#$BA#$D4#$C5#$A4#$C5#$D4
+    + #$A1#$E3#$B9#$BE#$D7#$E9#$B9#$B7#$D5#$E8#$B7#$B4#$CA#$CD#$BA' ('#$CA#$D5
+    + #$E0#$BB#$C5#$D5#$E8#$C2#$B9#$E0#$C1#$D7#$E8#$CD#$A8#$B4#$A8#$D3#$B4#$D1
+    + #$BA#$E0#$BA#$D4#$C5#$A4#$C5#$D4#$A1#$E4#$B4#$E9') '#$A4#$C7#$D2#$C1#$E0
+    + #$C3#$E7#$C7': '#$C3#$D0#$C2#$D0#$B7#$D5#$E8#$B5#$D1#$C7#$AA#$D5#$E9#$E0
+    + #$A4#$C5#$D7#$E8#$CD#$B9#$E4#$BB' '#$B5#$E8#$CD#$A1#$D2#$C3#$A2#$C2#$D1
+    + #$BA#$E0#$C1#$D2#$CA#$EC#$E0#$B7#$E8#$D2#$A1#$D1#$B9#$07#$CB#$C1#$D2#$A1
+    + #$C3#$D8#$A1#$05#$A8#$CD#$C0#$D2#$BE#$13#$B5#$D1#$C7#$E1#$A1#$E9#$E4#$A2
+    + #$E0#$C5#$A2#$B0#$D2#$B9#$CA#$D4#$BA#$CB#$A1#$0A#$BB#$E9#$CD#$B9#$A2#$E9
+    + #$CD#$C1#$D9#$C5#$04#$CA#$E0#$BB#$B9#$0C#$B7#$B4#$CA#$CD#$BA' OpenGL'#$09
+    + #$C5#$CD#$A7#$B7#$D5#$E8#$B9#$D5#$E8#$0C#$CA#$CB#$C3#$D1#$B0#$CD#$E0#$C1
+    + #$C3#$D4#$A1#$D2#$05#$C3#$B6#$A2#$D8#$B4#$11,
+    #$B5#$D1#$C7#$CA#$D3#$C3#$C7#$A8' OS2-Zero'#$08#$CB#$B9#$E9#$D2#$B5#$E8
+    + #$D2#$A7#$0C#$CB#$B9#$E9#$D2#$B5#$E8#$D2#$A7' DOS'#$0D#$CB#$B9#$E9#$D2#$B5
+    + #$E8#$D2#$A7' OS/2'#$0D#$CD#$CD#$A1#$A8#$D2#$A1#$C3#$D0#$BA#$BA'...'#$0A
+    + #$E1#$BF#$E9#$C1#$A4#$D3#$CA#$D1#$E8#$A7#$0A#$E1#$BF#$E9#$C1#$A2#$E9#$CD
+    + #$C1#$D9#$C5#$08#$BF#$D4#$B9#$E1#$C5#$B9#$B4#$EC#$0B#$C3#$D9#$BB#$E1#$BA
+    + #$BA#$E0#$C7#$C5#$D2':'#$0A#$A1#$D2#$C3#$BF#$CD#$C3#$EC#$E1#$C1#$B5#$08
+    + #$BD#$C3#$D1#$E8#$A7#$E0#$C8#$CA#$0C#$CD#$D1#$B5#$C3#$D2#$C3#$D5#$E0#$BF
+    + #$C3#$AA':'#$06#$B7#$D1#$E8#$C7#$E4#$BB#$10#$B5#$D1#$C7#$A8#$D1#$B4#$A1
+    + #$D2#$C3#$CD#$D8#$BB#$A1#$C3#$B3#$EC#$0C#$B5#$D1#$C7#$A8#$D1#$B4#$A1#$D2
+    + #$C3#$A7#$D2#$B9#$0A#$C5#$D2#$A1#$E1#$C5#$D0#$C7#$D2#$A7':/'#$C5#$D2#$A1
+    + #$C7#$D1#$B5#$B6#$D8#$E4#$BB#$B7#$D5#$E8#$E0#$A4#$C3#$D7#$E8#$CD#$A7#$B7
+    + #$D3#$C5#$D2#$C2' ('#$BB#$D8#$E8#$C1#$E0#$C1#$D2#$CA#$EC' 2) '#$E0#$BE#$D7
+    + #$E8#$CD#$C5#$BA#$0C#$E0#$C1#$E7#$B4#$E0#$C5#$D7#$CD#$B4#$A2#$D2#$C7#$02
+    + #$A1,
+    #$BA#$13'Grep '#$CA#$D3#$CB#$C3#$D1#$BA' OS2Zero'#$07#$E0#$B7#$D2#$CD#$E8
+    + #$CD#$B9#$07#$E0#$B7#$D2#$E0#$A2#$E9#$C1#$10#$B5#$D1#$C7#$CA#$C3#$E9#$D2
+    + #$A7#$E1#$BF#$C3#$E7#$A1#$B7#$D1#$C5#$0E#$B5#$D1#$C7#$CA#$C3#$E9#$D2#$A7
+    + #$AB#$D9#$E2#$B4#$A1#$D8#$0F#$B5#$D1#$C7#$CA#$C3#$E9#$D2#$A7#$E0#$A2#$D2
+    + #$C7#$A7#$A1#$B5#$11#$B5#$D1#$C7#$CA#$C3#$E9#$D2#$A7#$CD#$D1#$A1#$C9#$C3
+    + #$E4#$A2#$C7#$E9#$04#$E0#$C7#$C5#$D2#$0D#$BB#$C3#$D0#$C7#$D1#$B5#$D4#$C8
+    + #$D2#$CA#$B5#$C3#$EC#$16#$E0#$C3#$D7#$E8#$CD#$A7#$C3#$D2#$C7#$A2#$CD#$A7
+    + #$BF#$D2#$C3#$EC#$C1#$E0#$C5#$E7#$A1#$E6#$1C#$CE#$CD#$A1#$A1#$D5#$E9' - '#$C5
+    + #$D5#$A1#$E1#$CB#$E8#$A7#$AA#$D2#$B5#$D4#$CD#$D2#$C3#$EC#$A1#$B5#$D4#$A1
+    + #$06#$B9#$D2#$CC#$D4#$A1#$D2#$14#$C7#$D2#$A7#$C7#$D1#$B5#$B6#$D8#$B7#$D5
+    + #$E8#$B9#$D5#$E8#$E4#$C1#$E8#$E4#$B4#$E9#$0A#$A2#$E9#$CD#$C1#$D9#$C5#$C3
+    + #$D0#$BA#$BA#$11#$A1#$D2#$C3#$C3#$D8#$A1#$C3#$D2#$B9#$A8#$D2#$A1#$CD#$C7
+    + #$A1#$D2#$C8#$11#$BE#$C3#$CD#$C1#$B5#$EC#$A4#$D3#$CA#$D1#$E8#$A7' OS/2'#$06
+    + #$CD#$D4#$B5#$D2,
+    #$C5#$D5#$07#$AD#$D5#$E8#$BB#$D8#$E8#$B9#$06#$E0#$CB#$C5#$D7#$CD#$A7#$03
+    + #$E0#$A1#$C1#$1B#$C7#$D1#$B9', '#$E0#$B4#$D7#$CD#$B9', '#$BB#$D5' (DD/MM/YYYY)'#$16
+    + #$C7#$D1#$B9#$CA#$D4#$E9#$B9#$E2#$C5#$A1#$A2#$CD#$A7' Smilings'#$18#$C0
+    + #$D2#$C9#$D2#$E0#$A1#$E7#$BA#$E4#$C7#$E9#$E3#$B9' CONFIG.SYS'#$04#$C0#$D2
+    + #$C9#$D2#$1F#$C0#$D2#$C9#$D2#$A2#$CD#$A7#$E2#$BB#$C3#$E1#$A1#$C3#$C1' (SET LANGUAGE=):'#$1F
+    + #$E4#$C1#$E8#$BE#$BA#$B5#$D1#$C7#$A8#$D1#$B4#$A1#$D2#$C3#$A7#$D2#$B9' (TASKMGR.EXE)'#$09
+    + #$AA#$E8#$D2#$A7#$BB#$C3#$D0#$BB#$D2#$07#$E4#$B4#$C3#$BF#$EC' A'#$0F#$E0
+    + #$A4#$C3#$D7#$E8#$CD#$A7#$E0#$C5#$E8#$B9' MP3'#$05#$E4#$B4#$C3#$BF#$EC#$03
+    + #$AA#$E9#$D2#$08'Smilings'#$16#$BF#$CD#$A7#$CA#$BA#$D9#$E8#$A2#$CD#$A7#$AA
+    + #$D2#$C7#$B4#$D2#$C7#$CD#$D1#$A7#$A4#$D2#$C3#$0B#$A1#$D5#$CC#$D2#$C4#$B4
+    + #$D9#$CB#$B9#$D2#$C7,
+    #$0E#$C3#$D2#$C2#$A1#$D2#$C3#$CB#$B9#$E9#$D2#$B5#$E8#$D2#$A7#$0F#$C3#$D2
+    + #$C2#$A1#$D2#$C3#$CB#$B9#$E9#$D2#$B5#$E8#$D2#$A7':'#$19#$E2#$C5#$E2#$A1
+    + #$E9#$E0#$C1#$D7#$E8#$CD#$E0#$C3#$D4#$E8#$C1#$E0#$B4#$CA#$A1#$EC#$B7#$E7
+    + #$CD#$BB':'#$09#$CA#$D1#$B9#$B7#$B9#$D2#$A1#$D2#$C3#$03#$C2#$D2#$C7#$0A
+    + #$A4#$C7#$D2#$C1#$C2#$D2#$C7#$C3#$CD#$C2#$0B#$C1#$E8#$C7#$A7#$E1#$B4#$A7
+    + #$E0#$A2#$E9#$C1#$12'Shift + '#$A4#$C5#$D4#$A1#$BB#$D8#$E8#$C1' 1'#$07#$A8
+    + #$CD#$C2#$CA#$B5#$D4#$A1#$0A#$A4#$B3#$D4#$B5#$C8#$D2#$CA#$B5#$C3#$EC#$0B
+    + #$BB#$C3#$C1#$D2#$A8#$D2#$C3#$C2#$EC#$A4#$D3#$0D#$BB#$C3#$C1#$D2#$A8#$D2
+    + #$C3#$C2#$EC#$C3#$CB#$D1#$CA#$0A#$E0#$C1#$B9#$D9#$BA#$C3#$D4#$BA#$B7':'#$10
+    + #$A2#$E9#$CD#$A4#$C7#$D2#$C1' Telegram'#$08#$CB#$B9#$E8#$C7#$C2#$C7#$D1
+    + #$B4#$06#$E0#$C1#$B5#$C3#$D4#$A1#$05#$B5#$D0#$A2#$D2#$BA#$09#$CA#$C0#$D2
+    + #$BE#$CD#$D2#$A1#$D2#$C8#$06#$E1#$C1#$E8#$E1#$BA#$BA#$1B#$E0#$B4#$D7#$CD
+    + #$B9', '#$C7#$D1#$B9', '#$BB#$D5' (MM/DD/YYYY)'#$0E,
+    #$CA#$C7#$B9#$CA#$D1#$B5#$C7#$EC#$A2#$CD#$A7#$A9#$D1#$B9#$0B#$C1#$D1#$C5
+    + #$B5#$D4#$C1#$D5#$E0#$B4#$D5#$C2#$0F#$E0#$C7#$E7#$BA#$E0#$BA#$C3#$D2#$C7
+    + #$EC#$E0#$AB#$CD#$C3#$EC#$02#$B4#$D3#$06#$B5#$D1#$C7#$E0#$C5#$A2#$08#$B9
+    + #$CD#$C3#$EC#$E0#$C7#$C2#$EC#$04#$E3#$CB#$C1#$E8#$11#$B5#$D1#$C7#$B4#$D5
+    + #$BA#$D1#$A1' OS2-Zero'#$0C#$B5#$D3#$C3#$D2#$B7#$D3#$B9#$D2#$C2#$BD#$D1
+    + #$B9#$03#$B7#$CD#$A7#$12#$A4#$CD#$C1#$BE#$D4#$C7#$E0#$B5#$CD#$C3#$EC#$B6
+    + #$D9#$A1#$C5#$E7#$CD#$A1#$0C#$C5#$D3#$B4#$D1#$BA#$C7#$D1#$B9#$B7#$D5#$E8
+    + ':'#$12#$E0#$A4#$C3#$D7#$E8#$CD#$A7#$C1#$D7#$CD#$C2#$E9#$D2#$C2#$C3#$D0
+    + #$BA#$BA#$0D#$E0#$A4#$C3#$D7#$E8#$CD#$A7#$C1#$D7#$CD' AI'#$14#$E0#$A4#$C3
+    + #$D7#$E8#$CD#$A7#$C1#$D7#$CD' '#$E0#$A4#$C3#$D7#$CD#$A2#$E8#$D2#$C2#$14
+    + #$E0#$A2#$E9#$D2#$C3#$D0#$BA#$BA#$E0#$BB#$E7#$B9': '#$BC#$D9#$E9#$E3#$AA
+    + #$E9#$1E#$E0#$C1#$D7#$E8#$CD#$E0#$BB#$D4#$B4#$C7#$D1#$B5#$B6#$D8#$B7#$D5
+    + #$E8#$E0#$BB#$D4#$B4#$CD#$C2#$D9#$E8#$E1#$C5#$E9#$C7':'#$12#$E0#$BB#$D4
+    + #$B4#$E3#$B9#$B5#$D1#$C7#$CA#$D3#$C3#$C7#$A8,
+    '(~E)'#$07#$C3#$D0#$BA#$D2#$C2#$CA#$D5#$0B#$A4#$E8#$D2#$E0#$C3#$D4#$E8#$C1
+    + #$B5#$E9#$B9#$11#$B5#$D2#$C1#$C5#$D3#$B4#$D1#$BA#$CD#$D1#$A1#$C9#$C3'(~A)'#$0D
+    + #$B5#$D2#$C1#$BB#$C3#$D0#$E0#$C0#$B7'(~C)'#$15#$A1#$D2#$C3#$E1#$BA#$E8#$A7
+    + #$BE#$D2#$C3#$EC#$B5#$D4#$AA#$D1#$B9#$B4#$D4#$CA#$A1#$EC#$0A#$E4#$C1#$E8
+    + #$C1#$D5#$E0#$C1#$D2#$CA#$EC#$0B#$E4#$BE#$E8#$E2#$AB#$C5#$D4#$E1#$B7#$C3
+    + #$EC#$06#$BB#$C3#$D0#$E0#$B7#$C8#$BC#$BB#$C3#$D0#$E0#$B7#$C8': '#$C3#$CB
+    + #$D1#$CA#$E1#$C5#$D0#$C3#$D9#$BB#$E1#$BA#$BA#$A2#$CD#$A7#$BB#$C3#$D0#$E0
+    + #$B7#$C8' ('#$BA#$C3#$C3#$B7#$D1#$B4' COUNTRY= '#$E3#$B9' CONFIG.SYS) '#$E0
+    + #$C7#$C5#$D2' '#$C7#$D1#$B9#$B7#$D5#$E8' '#$B5#$D1#$C7#$E0#$C5#$A2': '#$C3
+    + #$D9#$BB#$E1#$BA#$BA#$A2#$CD#$A7#$E2#$BB#$C3#$E1#$A1#$C3#$C1' Presentation Manager (OS2.INI, PM_National) '#$C2,
+    #$A1#$E0#$C5#$D4#$A1': '#$A4#$E8#$D2#$B5#$CD#$B9#$E0#$BB#$D4#$B4' '#$A4
+    + #$E8#$D2#$E0#$C3#$D4#$E8#$C1#$B5#$E9#$B9': '#$A4#$E8#$D2#$A2#$CD#$A7#$BB
+    + #$C3#$D0#$E0#$B7#$C8#$0C#$E0#$B9#$E0#$B8#$CD#$C3#$EC#$E1#$C5#$B9#$B4#$EC
+    + #$1B#$B5#$D1#$C7#$AA#$D5#$E9#$B4#$D2#$C7#$CB#$D2#$A7' ('#$C3#$CD#$C2#$A2
+    + #$CD#$A7#$B5#$D1#$C7#$AA#$D5#$E9')'#$06#$B5#$D1#$C7#$AA#$D5#$E9#$08#$E2
+    + #$BB#$C3#$B5#$D8#$E0#$A1#$CA#$11#$B5#$D3#$E1#$CB#$B9#$E8#$A7#$CA#$D1#$AD
+    + #$C5#$D1#$A1#$C9#$B3#$EC':'#$0E#$A1#$D2#$C3#$E0#$BE#$D4#$E8#$C1#$BC#$C5
+    + #$BC#$C5#$D4#$B5#$09#$A4#$D8#$B3#$CA#$C1#$BA#$D1#$B5#$D4#$08#$E0#$C3#$D5
+    + #$C2#$A7#$CA#$D5#$E8#$19#$E0#$C1#$D7#$E8#$CD#$C1#$D5#$C7#$D1#$B5#$B6#$D8
+    + #$AA#$D7#$E8#$CD#$E0#$B4#$D5#$C2#$C7#$A1#$D1#$B9':'#$08#$E2#$BA#$C7#$EC
+    + #$C5#$D4#$E8#$A7#$04#$E0#$C3#$E7#$C7#$0C#$A4#$D9#$E8#$C1#$D7#$CD#$A4#$D3
+    + #$CA#$D1#$E8#$A7#$0B#$E0#$BB#$C5#$D5#$E8#$C2#$B9#$AA#$D7#$E8#$CD#$11#$A4
+    + #$C7#$D2#$C1#$C5#$D0#$E0#$CD#$D5#$C2#$B4#$A8#$CD#$C0#$D2#$BE':'#$0A#$A4
+    + #$C7#$D2#$C1#$CA#$D3#$E0#$C3#$E7#$A8#$03#$E1#$B4#$A7#$07#$E1#$B4#$A7,
+    #$E0#$A2#$E9#$C1#$06#$C3#$D9#$E0#$C5#$E7#$B5#$0D#$CA#$CB#$C3#$D2#$AA#$CD
+    + #$D2#$B3#$D2#$A8#$D1#$A1#$C3#$14#$CA#$C3#$D8#$BB#$CD#$D1#$B5#$E2#$B9#$C1
+    + #$D1#$B5#$D4' (Sumy)'#$0B#$C7#$D4#$B7#$C2#$D2#$C8#$D2#$CA#$B5#$C3#$EC#$08
+    + #$B5#$D1#$C7#$A4#$D1#$E8#$B9':'#$0E#$B5#$D1#$C7#$A4#$D1#$E8#$B9#$C3#$D2
+    + #$C2#$A1#$D2#$C3':'#$0E#$B5#$D1#$C7#$A4#$D1#$E8#$B9#$B7#$C8#$B9#$D4#$C2
+    + #$C1':'#$0F#$B5#$D1#$C7#$A4#$D1#$E8#$B9#$CB#$C5#$D1#$A1#$BE#$D1#$B9':'#$1B
+    + #$E0#$AB#$D4#$C3#$EC#$BF#$E0#$C7#$CD#$C3#$EC#$E0#$B4#$CA#$A1#$EC#$B7#$E7
+    + #$CD#$BB#$C3#$D0#$C2#$D0#$E4#$A1#$C5#$0F#$E0#$AB#$D4#$C3#$EC#$BF#$E0#$C7
+    + #$CD#$C3#$EC' SSH'#$0F#$E0#$C7#$E7#$BA#$E0#$AB#$D4#$C3#$EC#$BF#$E0#$C7#$CD
+    + #$C3#$EC#$0E#$E0#$AB#$D4#$C3#$EC#$BF#$E0#$C7#$CD#$C3#$EC#$E0#$A1#$C1#$16
+    + #$E0#$A4#$C3#$D7#$E8#$CD#$A7#$A8#$D3#$C5#$CD#$A7#$B4#$D2#$C7#$E0#$A4#$C3
+    + #$D2#$D0#$CB#$EC#$06#$BF#$D8#$B5#$BA#$CD#$C5#$16#$E4#$BE#$E8#$E2#$AB#$C5
+    + #$D4#$E1#$B7#$C3#$EC' - Klondike'#$09#$CD#$D8#$E2#$C1#$A7#$A4#$EC#$C5#$C1
+    + #$18#$E0#$C1,
+    #$D2#$CA#$EC' - '#$AA#$E8#$C7#$A7#$B4#$D1#$BA#$E0#$BA#$D4#$C5#$A4#$C5#$D4
+    + #$A1':'#$95#$E0#$C1#$D2#$CA#$EC': '#$A4#$C5#$D4#$A1#$E0#$BE#$D7#$E8#$CD
+    + #$E0#$C5#$D7#$CD#$A1' '#$B4#$D1#$BA#$E0#$BA#$D4#$C5#$A4#$C5#$D4#$A1#$E0
+    + #$BE#$D7#$E8#$CD#$E0#$BB#$D4#$B4' '#$BB#$D8#$E8#$C1' 2 '#$E0#$BB#$D4#$B4
+    + #$E0#$C1#$B9#$D9' '#$E1#$BB#$E9#$B9#$BE#$D4#$C1#$BE#$EC': '#$C5#$D9#$A1
+    + #$C8#$C3', Enter, Shift+F10 ('#$E0#$C1#$B9#$D9'), Ctrl+Esc ('#$CB#$B9#$E9
+    + #$D2#$B5#$E8#$D2#$A7'), F5, Del, Backspace, Alt+F4'#$05#$CA#$B6#$D4#$B5
+    + #$D4#$08#$CA#$B6#$D4#$B5#$D4#$E0#$A1#$C1' '#$E4#$C1#$E8#$C1#$D5#$CA#$B6
+    + #$D4#$B5#$D4#$E0#$A1#$C1' ('#$E4#$C1#$E8#$C1#$D5' GAMERS.DLL)'#$0D#$CA#$B6
+    + #$D4#$B5#$D4#$CD#$D8#$B3#$CB#$C0#$D9#$C1#$D4#$06#$CA#$C7#$D5#$E0#$B4#$B9
+    + #$0E#$CA#$C7#$D4#$B5#$E0#$AB#$CD#$C3#$EC#$E1#$C5#$B9,
+    #$B4#$EC#$02#$C5#$BA#$12#$CA#$D1#$AD#$C5#$D1#$A1#$C9#$B3#$EC#$CA#$A1#$D8
+    + #$C5#$E0#$A7#$D4#$B9':'#$04#$C3#$D0#$BA#$BA#$0D#$C3#$D0#$BA#$BA' OS2-Zero'#$10
+    + #$A4#$C7#$D2#$C1#$BB#$C5#$CD#$B4#$C0#$D1#$C2' OS/2'#$09#$B5#$D2#$C3#$D2
+    + #$A7#$B8#$D2#$B5#$D8#$0B#$A2#$B9#$D2#$B4#$B5#$D1#$C7#$AA#$D5#$E9':'#$11
+    + #$BA#$D1#$BF#$E0#$BF#$CD#$C3#$EC#$A1#$D2#$C3#$B5#$D4#$B4#$B5#$D2#$C1#$09
+    + #$E0#$B7#$A4#$E2#$B9#$E2#$C5#$C2#$D5#$09#$B7#$B4#$CA#$CD#$BA#$C0#$D2#$C3
+    + #$D0#$0B#$CA#$CD#$BA#$E3#$BA#$A2#$D1#$BA#$A2#$D5#$E8#$07#$E2#$CD#$E0#$CD
+    + #$A1#$AB#$EC#$0E#$E2#$CD#$E0#$CD#$A1#$AB#$EC' 3 '#$C1#$D4#$B5#$D4#$0A#$AA
+    + #$D7#$E8#$CD#$E0#$C3#$D7#$E8#$CD#$A7#$0B#$AA#$D7#$E8#$CD#$E0#$C3#$D7#$E8
+    + #$CD#$A7':'#$0A#$AA#$D7#$E8#$CD#$C7#$D1#$B5#$B6#$D8':'#$0A#$CB#$CD#$A4#$CD
+    + #$C2#$CE#$D2#$B9#$CD#$C2#$06#$B9#$D1#$A1#$E1#$BB#$C5#$09#$A1#$D1#$BA#$B4
+    + #$D1#$A1#$CB#$B9#$D9')'#$E0#$BB#$D4#$B4#$CB#$B9#$E9#$D2#$B5#$E8#$D2#$A7
+    + #$C1#$D2#$A1#$E0#$A1#$D4#$B9#$E4#$BB' '#$BB#$D4#$B4#$CA#$D1#$A1#$CB#$B9
+    + #$D6#$E8#$A7#$CB#$B9#$E9,
+    #$D2#$B5#$E8#$D2#$A7#$1B#$E0#$AB#$CA#$AA#$D1#$B9#$C1#$D2#$A1#$E0#$A1#$D4
+    + #$B9#$E4#$BB': '#$BB#$D4#$B4#$E2#$BB#$C3#$E1#$A1#$C3#$C1#$0D#$B6#$E9#$C7
+    + #$C2#$C3#$D2#$A7#$C7#$D1#$C5#$A2#$CD#$A7#$1B#$C7#$D2#$A7#$E2#$BF#$C5#$E0
+    + #$B4#$CD#$C3#$EC#$C5#$A7#$E3#$B9#$B5#$D1#$C7#$E0#$CD#$A7#$E4#$C1#$E8#$E4
+    + #$B4#$E9'1'#$C2#$E9#$D2#$C2#$CB#$C3#$D7#$CD#$A4#$D1#$B4#$C5#$CD#$A1#$E4
+    + #$B4#$C3#$BF#$EC#$E4#$C1#$E8#$E4#$B4#$E9'; Ctrl+Shift '#$CA#$C3#$E9#$D2
+    + #$A7#$B7#$D2#$A7#$C5#$D1#$B4#$11#$A1#$D2#$C3#$B4#$D9#$E1#$C5' UniPascal'#$12
+    + #$E3#$AA#$E9#$B5#$D1#$C7#$A8#$D1#$B4#$A1#$D2#$C3#$A7#$D2#$B9#$BB#$D4#$B4
+    + #$19'VCCTL - '#$AB#$D5#$E0#$C1#$B9#$B5#$EC#$E1#$C5#$D0#$A4#$CD#$B9#$A1#$C3
+    + #$D5#$B5#$0F#$C5#$E7#$CD#$A1#$A4#$CD#$C1#$BE#$D4#$C7#$E0#$B5#$CD#$C3#$EC
+    + #$05#$E0#$A2#$D5#$C2#$C7#$09#$E0#$A2#$D5#$C2#$C7#$E0#$A2#$E9#$C1#$0E#$A1
+    + #$D2#$C3#$A8#$D3#$C5#$CD#$A7#$E0#$CA#$C1#$D7#$CD#$B9#$08#$B5#$D1#$C7#$B4
+    + #$D9#$C0#$D2#$BE#$0B#$B5#$D1#$C7#$B4#$D9#$C7#$D4#$B4#$D5,
+    #$E2#$CD#$0E#$A4#$C7#$D2#$C1#$E0#$C3#$E7#$C7#$B5#$D1#$C7#$AA#$D5#$E9#$11
+    + #$C8#$D9#$B9#$C2#$EC#$B9#$D3#$CB#$B9#$E9#$D2' (0,5)'#$15#$E1#$CA#$B4#$A7
+    + #$CB#$B9#$E9#$D2#$B5#$E8#$D2#$A7#$B7#$D5#$E8#$C1#$D5#$CD#$C2#$D9#$E8#$16
+    + #$E0#$B5#$D4#$C1#$CB#$C1#$D2#$C2#$E0#$C5#$A2#$B5#$E8#$CD#$B7#$E9#$D2#$C2
+    + #$AA#$D7#$E8#$CD#$14#$E2#$BB#$C3#$E1#$A1#$C3#$C1#$B7#$D5#$E8#$E4#$C1#$E8
+    + #$B5#$CD#$BA#$CA#$B9#$CD#$A7#$05#$E4#$C1#$E8#$C1#$D5#$16#$E0#$B5#$D7#$CD
+    + #$B9' '#$E1#$C5#$D0#$E4#$C1#$E8#$CA#$C3#$E9#$D2#$A7#$C7#$D1#$B5#$B6#$D8
+    + #$09#$A2#$D2#$C7' '#$A2#$CD#$BA#$B4#$D3#$0F#$BB#$D8#$E8#$C1' 1 '#$E0#$B7
+    + #$E8#$D2#$B9#$D1#$E9#$B9#$12#$BB#$D8#$E8#$C1' 2 ('#$E1#$C5#$D0#$BB#$D8#$E8
+    + #$C1' 1)'#$13#$CA#$C5#$D1#$BA#$BB#$D8#$E8#$C1' ('#$B6#$B9#$D1#$B4#$AB#$E9
+    + #$D2#$C2')'#$0A#$A4#$C5#$D4#$A1#$BB#$D8#$E8#$C1' 2'#$11#$A4#$C5#$D4#$A1
+    + #$BB#$D8#$E8#$C1' 3 ('#$A1#$C5#$D2#$A7')'#$1D#$B4#$D1#$BA#$E0#$BA#$D4#$C5
+    + #$A4#$C5#$D4#$A1#$BB#$D8#$E8#$C1' 1 '#$BA#$B9#$E0#$B4#$CA#$A1#$EC#$B7#$E7
+    + #$CD#$BB,
+    #$07#$B6#$B9#$D1#$B4#$A2#$C7#$D2#$0D#$C3#$D2#$C2#$C5#$D0#$E0#$CD#$D5#$C2
+    + #$B4'...'#$07#$BB#$C5#$B4#$C5#$E7#$CD#$A1#$0E#$E1#$C5#$D0#$B6#$D9#$A1#$C5
+    + #$E7#$CD#$A1#$CD#$C2#$D9#$E8'#'#$E1#$C5#$D0#$E2#$BB#$C3#$E1#$A1#$C3#$C1
+    + #$B7#$D5#$E8#$E0#$C3#$D4#$E8#$C1#$C0#$D2#$C2#$CB#$C5#$D1#$A7#$E3#$AA#$E9
+    + #$C0#$D2#$C9#$D2#$B9#$D5#$E9#$15#$A4#$C7#$D2#$C1#$B6#$D5#$E8#$E1#$B9#$C7
+    + #$B5#$D1#$E9#$A7#$E0#$BB#$E7#$B9' Hz'#$08#$B6#$B9#$D1#$B4#$AB#$E9#$D2#$C2
+    + #$0E#$E3#$CB#$AD#$E8' (32 x 32)'#$0C#$A8#$B9#$A1#$C7#$E8#$D2#$A8#$D0#$A4
+    + #$C5#$D4#$A1#$07#$BB#$D4#$B4#$C3#$D0#$BA#$BA#$0A#$C5#$BA#$E2#$BF#$C5#$E0
+    + #$B4#$CD#$C3#$EC#$10#$C5#$BA#$E1#$BF#$E9#$C1#$CB#$C3#$D7#$CD#$B7#$D2#$A7
+    + #$C5#$D1#$B4#$15#$A1#$C7#$E9#$D2#$A7' x '#$CA#$D9#$A7' x '#$A8#$D3#$B9#$C7
+    + #$B9#$CA#$D5#$09#$B4#$D3' '#$A2#$CD#$BA#$A2#$D2#$C7#$0E#$BB#$A1#$B5#$D4
+    + ' (16 x 16)'#$10#$E0#$BB#$D4#$B4#$CB#$B9#$E9#$D2#$B5#$E8#$D2#$A7#$E3#$CB
+    + #$C1#$E8#$08#$C3#$D8#$E8#$B9' 0.1'#$15#$B5#$C3#$C7#$A8,
+    '/'#$AB#$E8#$CD#$C1#$B4#$D4#$CA#$A1#$EC'(~A)...'#$0C#$E2#$BF#$C5#$E0#$B4
+    + #$CD#$C3#$EC'(~F)'#$0F#$E2#$BF#$C5#$E0#$B4#$CD#$C3#$EC#$E1#$C1#$E8'(~P)'#$15
+    + #$B5#$D1#$C7#$CA#$D3#$C3#$C7#$A8' OS2-Zero(~E)'#$0F#$CA#$E8#$A7#$CD#$CD
+    + #$A1#$CA#$B6#$D4#$B5#$D4'(~E)'#$07#$BB#$D4#$B4'(~C)'#$0E#$E1#$BF#$E9#$C1
+    + #$A4#$D3#$CA#$D1#$E8#$A7'(~C)'#$13#$BF#$CD#$C3#$EC#$E1#$C1#$B5#$B4#$D4#$CA
+    + #$A1#$EC'(~F)...'#$10#$B5#$D1#$C7#$A8#$D1#$B4#$A1#$D2#$C3#$A7#$D2#$B9'(~T)'#$0D
+    + #$C0#$D2#$BE#$BA#$D4#$B5#$E1#$C1#$BB'(~B)'#$12#$B9#$D3#$E0#$A2#$E9#$D2#$CA
+    + #$B6#$D4#$B5#$D4'(~I)...'#$0E#$A2#$E9#$CD#$C1#$D9#$C5#$C3#$D0#$BA#$BA'(~I)'#$10
+    + #$A1#$C5#$D1#$BA#$A1#$D2#$C3#$E0#$C5#$D7#$CD#$A1'(~I)'#$16#$BE#$C3#$CD#$C1
+    + #$B5#$EC#$A4#$D3#$CA#$D1#$E8#$A7#$B7#$D5#$E8#$B9#$D5#$E8'(~H)'#$12#$C3#$D2
+    + #$C2#$A1#$D2#$C3#$CB#$B9#$E9#$D2#$B5#$E8#$D2#$A7'(~L)'#$16#$E1#$A1,
+    #$E9#$E4#$A2' ('#$CA#$C1#$D8#$B4#$BA#$D1#$B9#$B7#$D6#$A1')(~E)'#$13#$E0
+    + #$C7#$E7#$BA#$E0#$BA#$C3#$D2#$C7#$EC#$E0#$AB#$CD#$C3#$EC'(~W)'#$11#$E4#$C1
+    + #$E8#$E0#$C3#$D5#$C2#$A7#$C5#$D3#$B4#$D1#$BA'(~U)'#$08#$E3#$CB#$C1#$E8'(~N)'#$08
+    + #$E0#$BB#$D4#$B4'(~O)'#$15#$A1#$D2#$C3#$B5#$D1#$E9#$A7#$A4#$E8#$D2#$C3#$D0
+    + #$BA#$BA'(~S)...'#$0D#$A4#$D8#$B3#$CA#$C1#$BA#$D1#$B5#$D4'(~P)'#$0C#$A8
+    + #$D1#$B4#$E0#$C3#$D5#$C2#$A7'(~A)'#$16#$CA#$B6#$D4#$B5#$D4#$E2#$B4#$C2#$C5
+    + #$D0#$E0#$CD#$D5#$C2#$B4'(~D)...'#$0E#$E0#$C3#$D5#$C2#$A7#$C5#$D3#$B4#$D1
+    + #$BA'(~O)'#$0A#$A1#$D2#$C3#$B5#$D1#$E9#$A7#$A4#$E8#$D2#$0C#$CB#$B9#$E9#$D2
+    + ' 1 '#$A8#$D2#$A1' 1'#$19#$E0#$B4#$CA#$A1#$EC#$B7#$E7#$CD#$BB#$E0#$BB#$C5
+    + #$D5#$E8#$C2#$B9#$C0#$D2#$C9#$D2#$B7#$D1#$B9#$B7#$D5#$07#$B5#$D1#$B4'(~T)'#$0A
+    + #$A4#$D1#$B4#$C5#$CD#$A1'(~C)'#$07#$C7#$D2#$A7'(~P)'#$10#$E0#$C5#$D7#$CD
+    + #$A1#$B7#$D1#$E9#$A7#$CB#$C1#$B4'(',
+    '~A)'#$0A#$C3#$D5#$E0#$BF#$C3#$AA'(~R)'#$09#$C5#$BA'(~D)...'#$12#$E0#$BB
+    + #$C5#$D5#$E8#$C2#$B9#$AA#$D7#$E8#$CD'(~N)...'#$16'(CMD.EXE ve komutlar).'#$1A
+    + '(VirtualBox: sa'#$A7' Ctrl+Del)'#$07'12 saat'#$07'24 saat'#$08'3 saniye'#$08
+    + '5 saniye'#$08'Atamalar'#$0E'Sohbet arac'#$8D's'#$8D#$06'Yard'#$8D'm'#$0D
+    + 'Yard'#$8D'm - '#$9A'lke'#$0D'Yard'#$8D'm - Fare'#$10'Masa'#$81'st'#$81
+    + ' yard'#$8D'm'#$8D#$07'~Yard'#$8D'm'#$0A'Arnavutluk'#$07'Almanya'#$09'Ay'#39
+    + 'a ini'#$9F#$0D'Latin Amerika',
+    #$07'Anagram'#$1C'Dola'#$9F#$8D'm sistemi 3B anatomisi'#$0B'Anglosakson'#$19
+    + 'Y'#$8D'l, ay, g'#$81'n (YYYY/AA/GG)'#$05#$98'ptal'#$09#$99'nizleme:'#$06
+    + 'Uygula'#$1E'Kilidi a'#$87'mak i'#$87'in Ctrl+Alt+Del'#$13#$99#$A7'leden sonra (PM):'#$06
+    + 'Mimari'#$13'S'#$8D'k'#$8D#$9F't'#$8D'r'#$8D'lm'#$8D#$9F' ar'#$9F'iv'#$05
+    + 'G'#$81'm'#$81#$9F#$07'Kapatma'#$08'Kapat...'#$0A'Astromansi'#$08'G'#$94
+    + 'kbilim'#$0B'Say'#$8D'sal ses'#$0A'Avustralya'#$12#$99#$A7'leden '#$94'nc',
+    'e (AM):'#$0E'Havac'#$8D'l'#$8D'k 1942'#$09'~Kapat...'#$13'A: s'#$81'r'#$81
+    + 'c'#$81's'#$81'nden DOS'#$12'Tam ekran Atari ST'#$12'Atari ST penceresi'#$0E
+    + 'Bash penceresi'#$0E'Tam ekran Bash'#$12'WIN-OS/2 penceresi'#$12'Tam ekran WIN-OS/2'#$1B
+    + 'Zero PowerSheller penceresi'#$1B'Tam ekran Zero PowerSheller'#$05'Sava'#$9F
+    + #$0B'Tank sava'#$9F#$8D#$0C'Amiral batt'#$8D#$07'Bel'#$87'ika'#$07,
+    'Bilardo'#$05'Beyaz'#$04'Mavi'#$09'Koyu mavi'#$0B'Not defteri'#$0B'Adam asmaca'#$14
+    + 'D'#$81#$A7'me 1: se'#$87'me, a'#$87'ma'#$1B'D'#$81#$A7'me 2: men'#$81'ler, s'#$81
+    + 'r'#$81'kleme'#$08'Brezilya'#$05'Bronz'#$0D'Ka'#$A7#$8D't '#$94#$A7#$81
+    + 't'#$81'c'#$81#$0A'Kahverengi'#$08'Masa'#$81'st'#$81#$0E'Hesap makinesi'#$06
+    + 'Takvim'#$06'Kamera'#$06'Kanada'#$0A'Yetenekler'#$11'Ekran yetenekleri'#$0C
+    + 'Tu'#$A7'la k'#$8D'r'#$8D'c'#$8D#$0C'Oklu bulmaca'#$18'Bu bilgisaya',
+    'r kullan'#$8D'mda'#$08'De'#$A7'i'#$9F'tir'#$0D'FTP istemcisi'#$10'GitHub istemcisi'#$10
+    + 'Gopher istemcisi'#$0D'IRC istemcisi'#$0D'SSH istemcisi'#$0D'SVN istemcisi'#$11
+    + 'Torrent istemcisi'#$10'Usenet istemcisi'#$08'Yap'#$8D#$9F't'#$8D'r'#$11
+    + '~K'#$8D'sayol yap'#$8D#$9F't'#$8D'r'#$0E'Kuyrukluy'#$8D'ld'#$8D'z'#$0E
+    + 'F'#$81'ze savunmas'#$8D#$0C'Desibelmetre'#$0C'Yap'#$8D'land'#$8D'rma'#$15
+    + 'D'#$81#$A7'me yap'#$8D'land'#$8D'rmas'#$8D':'#$15'Si',
+    'stem yap'#$8D'land'#$8D'rmas'#$8D#$07'Onaylar'#$18'Uzak masa'#$81'st'#$81
+    + ' ba'#$A7'lant'#$8D's'#$8D#$18'Video bi'#$87'imi d'#$94'n'#$81#$9F't'#$81
+    + 'r'#$81'c'#$81#$10'Disket kopyalama'#$19'Masa'#$81'st'#$81' arka plan rengi:'#$08
+    + 'Renkler:'#$11'Masa'#$81'st'#$81' renkleri'#$0C'Damar avc'#$8D's'#$8D#$04
+    + 'K'#$8D'sa'#$13'Disketi ~kopyala...'#$16'~Bir tane daha olu'#$9F'tur'#$10
+    + '~K'#$8D'sayol olu'#$9F'tur'#$0C#$9E'eker yiyici'#$09'Camg'#$94'be'#$A7
+    + 'i'#$0E'Koyu ',
+    'camg'#$94'be'#$A7'i'#$0D'Tam ekran DOS'#$04'Dama'#$09'Danimarka'#$05'Tarih'#$10
+    + 'Ondal'#$8D'k basamak:'#$16#$9E'undan '#$94'nce onay iste:'#$0E'Kimyasal '#$87
+    + 'izim'#$0D'~HTML belgesi'#$0E'~Metin belgesi'#$06'Domino'#$06'Klas'#$94
+    + 'r'#$0C#$80'ift t'#$8D'klama'#$A1#$80'ift t'#$8D'klama: kayd'#$8D'r'#$8D
+    + 'c'#$8D'y'#$8D' ta'#$9F#$8D'y'#$8D'n, sonra deneme alan'#$8D'na '#$87'ift t'#$8D
+    + 'klay'#$8D'n ('#$87'ift t'#$8D'klama alg'#$8D'lan'#$8D'nca re',
+    'nk de'#$A7'i'#$9F'ir). H'#$8D'z: ayn'#$8D' fare hareketinde i'#$9F'aret'#$87
+    + 'inin ald'#$8D#$A7#$8D' yol.'#$07'Satran'#$87#$05'Ekran'#$15'Onalt'#$8D
+    + 'l'#$8D'k d'#$81'zenleyici'#$05'Giri'#$9F#$07#$98'spanya'#$0C'OpenGL testi'#$0E
+    + 'Burada deneyin'#$1B'Amerika Birle'#$9F'ik Devletleri'#$0A'Ekskavat'#$94
+    + 'r'#$10'OS2-Zero Gezgini'#$07'Pencere'#$0D'DOS penceresi'#$0E'OS/2 penceresi'#$10
+    + 'Oturumu kapat...'#$0D'Ko',
+    'mut dosyas'#$8D#$0C'Veri dosyas'#$8D#$0A'Finlandiya'#$0C'Saat bi'#$87'imi:'#$0D
+    + 'Bi'#$87'imlendirme'#$06'Fransa'#$0E'Yenileme h'#$8D'z'#$8D':'#$05'Genel'#$10
+    + 'Ayg'#$8D't y'#$94'neticisi'#$10'G'#$94'rev y'#$94'neticisi'#$11'S'#$81
+    + 'r'#$81'kle ve b'#$8D'rak:>Silmek i'#$87'in bir nesneyi '#$94#$A7#$81't'#$81
+    + 'c'#$81'ye s'#$81'r'#$81'kleyin (fare d'#$81#$A7'mesi 2).'#$07'Akyuvar'#$07
+    + 'Kurba'#$A7'a'#$11'OS2Zero i'#$87'in Grep'#$08'A'#$87#$8D'k gri'#$08'Koyu ',
+    'gri'#$0F'Fraktal '#$81'reteci'#$0E'Sudoku '#$81'reteci'#$10'Labirent '#$81
+    + 'reteci'#$0F'Bulmaca '#$81'reteci'#$04'Saat'#$0C'Tarih bilimi'#$1A'K'#$81
+    + #$87#$81'k bir '#$87'iftli'#$A7'in '#$94'yk'#$81's'#$81#$19'Hokey - Arktik Ulusal Lig'#$04
+    + 'Saat'#$19'Nesne buraya b'#$8D'rak'#$8D'lamaz.'#$0E'Sistem bilgisi'#$0D
+    + 'Uzay istilas'#$8D#$11'OS/2 komut istemi'#$06#$98'talya'#$07'Japonya'#$04
+    + 'Sar'#$8D#$07'Oyunlar'#$19'G'#$81'n, ay, ',
+    'y'#$8D'l (GG/AA/YYYY)'#$11'Smilings K'#$8D'yameti'#$1A'Dil CONFIG.SYS'#39
+    + 'te saklan'#$8D'r'#$03'Dil"Programlar'#$8D'n dili (SET LANGUAGE=):*G'#$94
+    + 'rev y'#$94'neticisi (TASKMGR.EXE) bulunamad'#$8D'.'#$09'Tesisat'#$87#$8D
+    + #$0A'A s'#$81'r'#$81'c'#$81's'#$81#$09'MP3 '#$87'alar'#$09'S'#$81'r'#$81
+    + 'c'#$81'ler'#$05'Yava'#$9F#$0C'Smilings'#39'ler'#$16'Marsl'#$8D'n'#$8D'n baloncuklar'#$8D
+    + #$0C'K'#$8D#$9F' oyunlar'#$8D#$0F'Pencere listes',
+    'i'#$10'Pencere listesi:'#$19'Masa'#$81'st'#$81' a'#$87#$8D'l'#$8D#$9F#$8D
+    + 'nda logo:'#$07'E'#$A7'lence'#$04'Uzun'#$0B#$98'z uzunlu'#$A7'u'#$0C'Koyu eflatun'#$1B
+    + 'Shift + d'#$81#$A7'me 1 ile t'#$8D'klama'#$0B'Oyun '#$87'ubu'#$A7'u'#$09
+    + 'Matematik'#$0D'Kelime ustas'#$8D#$0C#$9E'ifre ustas'#$8D#$10'Ba'#$A7'lam men'#$81
+    + 'leri:'#$12'Telegram iletileri'#$07#$99'l'#$87#$81'ler'#$06'Metrik'#$08
+    + 'K'#$8D'rkayak'#$0B'Hava durumu'#$09#$9E'ablonlar'#$19'Ay, g'#$81'n, y'#$8D
+    + 'l',
+    ' (AA/GG/YYYY)'#$0F'Hayvanat bah'#$87'em'#$0B#$80'oklu ortam'#$0E'Web taray'#$8D
+    + 'c'#$8D's'#$8D#$05'Siyah'#$07'Say'#$8D'lar'#$06'Norve'#$87#$04'Yeni'#$18
+    + 'OS2-Zero hata ay'#$8D'klay'#$8D'c'#$8D#$0E'R'#$81'ya tabirleri'#$05'Alt'#$8D
+    + 'n'#$12'Bilgisayar kilitli'#$0D'Tarih s'#$8D'ras'#$8D':'#$0C'Ta'#$9F#$8D
+    + 'ma arac'#$8D#$0B'YZ ara'#$87'lar'#$8D#$0B'A'#$A7' ara'#$87'lar'#$8D#$16
+    + 'Oturum a'#$87'an: Kullan'#$8D'c'#$8D#$1F'Zaten a'#$87#$8D'k bir nesne a'#$87
+    + #$8D'l'#$8D'rken:'#$0C,
+    '~Gezginde a'#$87#$06'Boyama'#$0A'Varsay'#$8D'lan'#$0F'~Alfabetik s'#$8D
+    + 'ra'#$10'~Kategoriye g'#$94're'#$0E'Disk b'#$94'l'#$81'mleme'#$09'Fare yok.'#$09
+    + 'Solitaire'#$04#$9A'lke'#$D9#$9A'lke: '#$81'lke kodlar'#$8D' ve bi'#$87
+    + 'imleri (CONFIG.SYS'#39'teki COUNTRY= sat'#$8D'r'#$8D'). Saat, Tarih, Say'#$8D
+    + 'lar: Presentation Manager programlar'#$8D'n'#$8D'n bi'#$87'imleri (OS2.INI, PM_Na',
+    'tional). '#$98'ptal: a'#$87#$8D'l'#$8D#$9F'taki de'#$A7'erler; Varsay'#$8D
+    + 'lan: '#$81'lkenin de'#$A7'erleri.'#$08'Hollanda&Kuyrukluy'#$8D'ld'#$8D
+    + 'z i'#$9F'aret'#$87'i (i'#$9F'aret'#$87'i izi)'#$0B#$98#$9F'aret'#$87'iler'#$08
+    + 'Portekiz'#$10'Simgenin konumu:'#$0A'Verimlilik'#$0A#$99'zellikler'#$0C
+    + 'D'#$94'rt ba'#$A7'lama'#$1E'Ayn'#$8D' adl'#$8D' bir nesne oldu'#$A7'unda:'#$07
+    + 'Bovling'#$05'H'#$8D'zl'#$8D#$0E'Komut k'#$8D'lavuzu'#$10'Yenid',
+    'en adland'#$8D'r'#$12'Ekran '#$87#$94'z'#$81'n'#$81'rl'#$81#$A7#$81':'#$06
+    + 'Ba'#$9F'ar'#$8D#$07'K'#$8D'rm'#$8D'z'#$8D#$0C'Koyu k'#$8D'rm'#$8D'z'#$8D
+    + #$05'Rulet'#$10'Birle'#$9F'ik Krall'#$8D'k'#$14'Otomatik '#$94'zet (Sumy)'#$05
+    + 'Bilim'#$08'Ay'#$8D'r'#$8D'c'#$8D':'#$0E'Liste ay'#$8D'r'#$8D'c'#$8D':'#$10
+    + 'Ondal'#$8D'k ay'#$8D'r'#$8D'c'#$8D':'#$0F'Binlik ay'#$8D'r'#$8D'c'#$8D
+    + ':'#$16'Uzak masa'#$81'st'#$81' sunucusu'#$0C'SSH sunucusu'#$0C'Web sunucusu'#$0D
+    + 'Oyun sunucusu'#$11'Gezegen benzetimi'#$06'Futbol'#$14,
+    'Solitaire - Klondike'#$0D'R'#$81'zgar t'#$81'neli'#$1E'Fare - '#$87'ift t'#$8D
+    + 'klama gecikmesi:'#$97'Fare: t'#$8D'klama se'#$87'er, '#$87'ift t'#$8D'klama a'#$87
+    + 'ar, d'#$81#$A7'me 2 men'#$81'y'#$81' a'#$87'ar. Klavye: oklar, Enter, Shift+F10 (men'#$81
+    + '), Ctrl+Esc (pencereler), F5, Del, Backspace, Alt+F4.'#$0A#$98'statistik'#$13
+    + 'Oyun istatistikleri*Oyun ',
+    'istatistikleri yok (GAMERS.DLL eksik)'#$17'S'#$8D'cakl'#$8D'k istatistikleri'#$05
+    + #$98'sve'#$87#$07#$98'svi'#$87're'#$03'Sil'#$14'Para birimi simgesi:'#$06
+    + 'Sistem'#$10'OS2-Zero Sistemi'#$0E'OS/2 g'#$81'venli'#$A7'i'#$0F'Periyodik tablo'#$10
+    + #$98#$9F'aret'#$87'i boyutu:'#$11#$98'zleme arabelle'#$A7'i'#$09'Teknoloji'#$09
+    + 'Y'#$81'k testi'#$0E'Ehliyet s'#$8D'nav'#$8D#$03'XOX'#$06'XOX 3B'#$06'Ba'#$9F
+    + 'l'#$8D'k'#$07'Ba'#$9F'l'#$8D'k:'#$0E'Ne',
+    'sne ba'#$9F'l'#$8D#$A7#$8D':'#$0E'Hanoi kuleleri'#$08#$80'evirmen'#$0B
+    + 'Fare kapan'#$8D#39#$80'ok fazla a'#$87#$8D'k pencere. Birini kapat'#$8D
+    + 'n.'#39#$80'ok fazla oturum: bir program'#$8D' kapat'#$8D'n.'#$08'Kupalar:#Bir klas'#$94
+    + 'r kendi i'#$87'ine b'#$8D'rak'#$8D'lamaz.AS'#$81'r'#$81'c'#$81' ta'#$9F
+    + #$8D'namaz veya kopyalanamaz; Ctrl+Shift k'#$8D'sayol olu'#$9F'turur.'#$12
+    + 'UniPascal y'#$94'ne',
+    'timi'#$1C'G'#$94'rev y'#$94'neticisiyle kapat'#$8D'n:'#$18'VCCTL - '#$80
+    + 'imento ve beton'#$13'Bilgisayar'#$8D' kilitle'#$05'Ye'#$9F'il'#$0A'Koyu ye'#$9F
+    + 'il'#$0D'Sanalla'#$9F't'#$8D'rma'#$13'Resim g'#$94'r'#$81'nt'#$81'leyici'#$13
+    + 'Video g'#$94'r'#$81'nt'#$81'leyici'#$0D#$98#$9F'aret'#$87'i h'#$8D'z'#$8D
+    + #$13'Ba'#$9F'taki s'#$8D'f'#$8D'r (0,5)'#$19'var olan pencereyi g'#$94'ster'#$13
+    + 'ada bir numara ekle'#$1A'yan'#$8D't vermeyen uygulamay',
+    #$8D'.'#$03'yok'#$19'uyar ve nesneyi olu'#$9F'turma'#$12'beyaz, siyah kenar'#$10
+    + 'yaln'#$8D'zca d'#$81#$A7'me 1'#$14'd'#$81#$A7'me 2 (ve d'#$81#$A7'me 1)'#$1E
+    + 'd'#$81#$A7'meler de'#$A7'i'#$9F'tirilmi'#$9F' (solak)'#$13'd'#$81#$A7'me 2 ile t'#$8D
+    + 'klama'#$1A'd'#$81#$A7'me 3 (orta) ile t'#$8D'klama$masa'#$81'st'#$81'nde d'#$81
+    + #$A7'me 1 ile '#$87'ift t'#$8D'klama'#$12'sa'#$A7' elini kullanan'#$0C'ayr'#$8D
+    + 'nt'#$8D'l'#$8D'...'#$09'tu'#$9F'lay'#$8D'n.'#$0B've kili',
+    'tli..ve sonradan ba'#$9F'lat'#$8D'lan programlarca kullan'#$8D'l'#$8D'r'#$1A
+    + 'Hz cinsinden dikey frekans'#$05'solak'#$0F'b'#$81'y'#$81'k (32 x 32)'#$0F
+    + 't'#$8D'klamaya kadar'#$0F'sistemi kapatma'#$11'bir klas'#$94'r'#$81' silme'#$1F
+    + 'bir dosyay'#$8D' veya k'#$8D'sayolu silme"geni'#$9F'lik x y'#$81'kseklik x renk say'#$8D
+    + 's'#$8D#$12'siyah, beyaz kenar'#$10'normal (16 x 16)'#$0F,
+    'yeni pencere a'#$87#$09's'#$81'r'#$81'm 0.1'#$16'Diski ~denetle/onar...'#$07
+    + '~Klas'#$94'r'#$0B#$9A'st ~klas'#$94'r'#$11'OS2-Zero ~Gezgini'#$1A#$98'statistikleri ~d'#$8D
+    + #$9F'a aktar'#$06'~Kapat'#$0E'~Komut dosyas'#$8D#$15'Diski ~bi'#$87'imlendir...'#$11
+    + '~G'#$94'rev y'#$94'neticisi'#$10'~Bit e'#$9F'lem resim'#$1C#$98'statistikleri ~i'#$87
+    + 'e aktar...'#$0F'~Sistem bilgisi'#$12'Se'#$87'imi ~ters '#$87'ev',
+    'ir'#$14'Burada komut ~istemi'#$10'~Pencere listesi'#$16'~D'#$81'zenle (Not defteri)'#$0F
+    + '~Web taray'#$8D'c'#$8D's'#$8D#$08'~S'#$8D'ras'#$8D'z'#$05'~Yeni'#$03'~A'#$87
+    + #$13'~Sistem ayarlar'#$8D'...'#$0B'~'#$99'zellikler'#$08'~D'#$81'zenle'#$1B
+    + 'Ayr'#$8D'nt'#$8D'l'#$8D' ~istatistikler...'#$07'~S'#$8D'rala'#$07'Ayarlar'#$0B
+    + 'Sayfa 1 / 1'#$1F'Masa'#$81'st'#$81' dili hemen de'#$A7'i'#$9F'tirir.'#$04
+    + '~Kes'#$08'K~opyala'#$09'~Yap'#$8D#$9F't'#$8D'r'#$0B'~T',
+    #$81'm'#$81'n'#$81' se'#$87#$07'~Yenile'#$07'~Sil...'#$14'Yeniden ~adland'#$8D
+    + 'r...'#$14'(CMD.EXE '#$F7' '#$AA#$AE#$AC#$A0#$AD#$A4#$A8').'#$1D'(VirtualBox: '#$AF
+    + #$E0#$A0#$A2#$A8#$A9' Ctrl+Del)'#$08'12 '#$A3#$AE#$A4#$A8#$AD#$09'24 '#$A3
+    + #$AE#$A4#$A8#$AD#$A8#$09'3 '#$E1#$A5#$AA#$E3#$AD#$A4#$A8#$08'5 '#$E1#$A5
+    + #$AA#$E3#$AD#$A4#$0B#$8F#$E0#$A8#$A7#$AD#$A0#$E7#$A5#$AD#$AD#$EF#$0F#$90
+    + #$AE#$A7#$AC#$AE#$A2#$AD#$A8#$A9' '#$A0#$A3#$A5#$AD#$E2#$07#$84#$AE#$A2
+    + #$F7#$A4#$AA#$A0#$10#$84#$AE#$A2#$F7#$A4#$AA#$A0' - '#$8A#$E0#$A0#$F9#$AD
+    + #$A0#$0E#$84#$AE#$A2#$F7#$A4#$AA#$A0' - '#$8C#$A8#$E8#$A0#$16#$84#$AE#$A2
+    + #$F7#$A4#$AA#$A0' '#$E0#$AE#$A1#$AE#$E7#$AE#$A3#$AE' '#$E1#$E2#$AE#$AB#$E3
+    + #$08'~'#$84#$AE#$A2#$F7#$A4#$AA#$A0#$07#$80#$AB#$A1#$A0#$AD#$F7#$EF#$09
+    + #$8D#$F7#$AC#$A5#$E7#$E7#$A8#$AD#$A0#$11,
+    #$8F#$AE#$E1#$A0#$A4#$AA#$A0' '#$AD#$A0' '#$8C#$F7#$E1#$EF#$E6#$EC#$11#$8B
+    + #$A0#$E2#$A8#$AD#$E1#$EC#$AA#$A0' '#$80#$AC#$A5#$E0#$A8#$AA#$A0#$08#$80
+    + #$AD#$A0#$A3#$E0#$A0#$AC#$A0#$1F'3D-'#$A0#$AD#$A0#$E2#$AE#$AC#$F7#$EF' '#$AA
+    + #$E0#$AE#$A2#$AE#$AD#$AE#$E1#$AD#$AE#$F9' '#$E1#$A8#$E1#$E2#$A5#$AC#$A8
+    + #$0F#$80#$AD#$A3#$AB#$AE#$E1#$A0#$AA#$E1#$AE#$AD#$E1#$EC#$AA#$F7#$1E#$90
+    + #$F7#$AA', '#$AC#$F7#$E1#$EF#$E6#$EC', '#$A4#$A5#$AD#$EC' ('#$90#$90#$90
+    + #$90'/'#$8C#$8C'/'#$84#$84')'#$09#$91#$AA#$A0#$E1#$E3#$A2#$A0#$E2#$A8#$09
+    + #$8F#$A5#$E0#$A5#$A3#$AB#$EF#$A4':'#$0B#$87#$A0#$E1#$E2#$AE#$E1#$E3#$A2
+    + #$A0#$E2#$A8#$1B#$8D#$A0#$E2#$A8#$E1#$AD#$F7#$E2#$EC' Ctrl+Alt+Del, '#$E9
+    + #$AE#$A1#$13#$8F#$F7#$E1#$AB#$EF' '#$AF#$AE#$AB#$E3#$A4#$AD#$EF' (PM):'#$0B
+    + #$80#$E0#$E5#$F7#$E2#$A5#$AA#$E2#$E3#$E0#$A0#$0F#$91#$E2#$A8#$E1#$AD#$A5
+    + #$AD#$A8#$A9' '#$A0#$E0#$E5#$F7#$A2#$06#$91#$E0#$F7#$A1#$AB#$AE#$09#$82
+    + #$A8#$AC#$AA#$AD#$A5#$AD#$AD#$EF#$0B#$82#$A8#$AC#$AA#$AD,
+    #$E3#$E2#$A8'...'#$0B#$80#$E1#$E2#$E0#$AE#$AC#$A0#$AD#$E2#$F7#$EF#$0A#$80
+    + #$E1#$E2#$E0#$AE#$AD#$AE#$AC#$F7#$EF#$0D#$96#$A8#$E4#$E0#$AE#$A2#$A8#$A9
+    + ' '#$A7#$A2#$E3#$AA#$09#$80#$A2#$E1#$E2#$E0#$A0#$AB#$F7#$EF#$10#$84#$AE
+    + ' '#$AF#$AE#$AB#$E3#$A4#$AD#$EF' (AM):'#$0C#$80#$A2#$F7#$A0#$E6#$F7#$EF
+    + ' 1942'#$0C'~'#$82#$A8#$AC#$AA#$AD#$E3#$E2#$A8'...'#$0E'DOS '#$A7' '#$A4
+    + #$A8#$E1#$AA#$A0' A:'#$16'Atari ST '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$A5#$AA
+    + #$E0#$A0#$AD#$0E#$82#$F7#$AA#$AD#$AE' Atari ST'#$0A#$82#$F7#$AA#$AD#$AE
+    + ' Bash'#$12'Bash '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$A5#$AA#$E0#$A0#$AD#$0E
+    + #$82#$F7#$AA#$AD#$AE' WIN-OS/2'#$16'WIN-OS/2 '#$AD#$A0' '#$A2#$A5#$E1#$EC
+    + ' '#$A5#$AA#$E0#$A0#$AD#$17#$82#$F7#$AA#$AD#$AE' Zero PowerSheller'#$1F
+    + 'Zero PowerSh',
+    'eller '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$A5#$AA#$E0#$A0#$AD#$05#$82#$F7#$A9
+    + #$AD#$A0#$0D#$92#$A0#$AD#$AA#$AE#$A2#$A0' '#$A1#$A8#$E2#$A2#$A0#$0C#$8C
+    + #$AE#$E0#$E1#$EC#$AA#$A8#$A9' '#$A1#$F7#$A9#$07#$81#$A5#$AB#$EC#$A3#$F7
+    + #$EF#$07#$81#$F7#$AB#$EC#$EF#$E0#$A4#$05#$81#$F7#$AB#$A8#$A9#$05#$91#$A8
+    + #$AD#$F7#$A9#$0B#$92#$A5#$AC#$AD#$AE'-'#$E1#$A8#$AD#$F7#$A9#$07#$81#$AB
+    + #$AE#$AA#$AD#$AE#$E2#$08#$98#$A8#$A1#$A5#$AD#$A8#$E6#$EF#$1A#$8A#$AD#$AE
+    + #$AF#$AA#$A0' 1: '#$A2#$A8#$A1#$F7#$E0', '#$A2#$F7#$A4#$AA#$E0#$A8#$E2#$E2
+    + #$EF#$1D#$8A#$AD#$AE#$AF#$AA#$A0' 2: '#$AC#$A5#$AD#$EE', '#$AF#$A5#$E0#$A5
+    + #$E2#$EF#$A3#$E3#$A2#$A0#$AD#$AD#$EF#$08#$81#$E0#$A0#$A7#$A8#$AB#$F7#$EF
+    + #$06#$81#$E0#$AE#$AD#$A7#$A0#$08#$87#$AD#$A8#$E9#$E3#$A2#$A0#$E7#$0A#$8A
+    + #$AE#$E0#$A8#$E7#$AD#$A5#$A2#$A8#$A9#$0C#$90#$AE#$A1#$AE#$E7#$A8#$A9' '#$E1
+    + #$E2#$F7#$AB#$0B#$8A#$A0#$AB#$EC#$AA#$E3#$AB#$EF#$E2#$AE#$E0#$08#$8A#$A0
+    + #$AB#$A5#$AD#$A4#$A0#$E0#$06#$8A#$A0#$AC#$A5#$E0#$A0#$06#$8A#$A0#$AD#$A0
+    + #$A4#$A0#$0A#$8C#$AE#$A6,
+    #$AB#$A8#$A2#$AE#$E1#$E2#$F7#$11#$8C#$AE#$A6#$AB#$A8#$A2#$AE#$E1#$E2#$F7
+    + ' '#$A5#$AA#$E0#$A0#$AD#$A0#$10#$90#$E3#$A9#$AD#$F7#$A2#$AD#$A8#$AA' '#$E6
+    + #$A5#$A3#$AB#$A8#$AD#$18#$83#$AE#$AB#$AE#$A2#$AE#$AB#$AE#$AC#$AA#$A0' '#$A7
+    + #$F7' '#$E1#$E2#$E0#$F7#$AB#$AA#$A0#$AC#$A8#$1E#$96#$A5#$A9' '#$AA#$AE#$AC
+    + #$AF#39#$EE#$E2#$A5#$E0' '#$A2#$A8#$AA#$AE#$E0#$A8#$E1#$E2#$AE#$A2#$E3#$F5
+    + #$E2#$EC#$E1#$EF#$07#$87#$AC#$F7#$AD#$A8#$E2#$A8#$0A#$8A#$AB#$F7#$F5#$AD
+    + #$E2' FTP'#$0D#$8A#$AB#$F7#$F5#$AD#$E2' GitHub'#$0D#$8A#$AB#$F7#$F5#$AD
+    + #$E2' Gopher'#$0A#$8A#$AB#$F7#$F5#$AD#$E2' IRC'#$0A#$8A#$AB#$F7#$F5#$AD
+    + #$E2' SSH'#$0A#$8A#$AB#$F7#$F5#$AD#$E2' SVN'#$0E#$8A#$AB#$F7#$F5#$AD#$E2
+    + ' Torrent'#$0D#$8A#$AB#$F7#$F5#$AD#$E2' Usenet'#$08#$82#$E1#$E2#$A0#$A2
+    + #$A8#$E2#$A8#$0F#$82#$E1#$E2#$A0#$A2#$A8#$E2#$A8' ~'#$EF#$E0#$AB#$A8#$AA
+    + #$06#$8A#$AE#$AC#$A5#$E2#$A0#$14#$8F#$E0#$AE#$E2#$A8#$E0#$A0#$AA#$A5#$E2
+    + #$AD#$A0' '#$AE,
+    #$A1#$AE#$E0#$AE#$AD#$A0#$0B#$84#$A5#$E6#$A8#$A1#$A5#$AB#$AC#$A5#$E2#$E0
+    + #$0C#$8A#$AE#$AD#$E4#$F7#$A3#$E3#$E0#$A0#$E6#$F7#$EF#$14#$8D#$A0#$AB#$A0
+    + #$E8#$E2#$E3#$A2#$A0#$AD#$AD#$EF' '#$AA#$AD#$AE#$AF#$AE#$AA':'#$14#$8A#$AE
+    + #$AD#$E4#$F7#$A3#$E3#$E0#$A0#$E6#$F7#$EF' '#$E1#$A8#$E1#$E2#$A5#$AC#$A8
+    + #$0D#$8F#$F7#$A4#$E2#$A2#$A5#$E0#$A4#$A6#$A5#$AD#$AD#$EF')'#$8F#$F7#$A4
+    + #$AA#$AB#$EE#$E7#$A5#$AD#$AD#$EF' '#$A4#$AE' '#$A2#$F7#$A4#$A4#$A0#$AB#$A5
+    + #$AD#$AE#$A3#$AE' '#$E0#$AE#$A1#$AE#$E7#$AE#$A3#$AE' '#$E1#$E2#$AE#$AB#$E3
+    + #$1A#$8F#$A5#$E0#$A5#$E2#$A2#$AE#$E0#$EE#$A2#$A0#$E7' '#$A2#$F7#$A4#$A5
+    + #$AE#$E4#$AE#$E0#$AC#$A0#$E2#$F7#$A2#$0D#$8A#$AE#$AF#$F7#$EF' '#$A4#$A8
+    + #$E1#$AA#$A5#$E2#$A8#$19#$8A#$AE#$AB#$F7#$E0' '#$E2#$AB#$A0' '#$E0#$AE#$A1
+    + #$AE#$E7#$AE#$A3#$AE' '#$E1#$E2#$AE#$AB#$E3':'#$08#$8A#$AE#$AB#$EC#$AE#$E0
+    + #$A8':'#$16#$8A#$AE#$AB#$EC#$AE#$E0#$A8' '#$E0#$AE#$A1#$AE#$E7#$AE#$A3#$AE
+    + ' '#$E1#$E2#$AE#$AB#$E3#$11#$8C#$A8#$E1#$AB#$A8#$A2#$A5#$E6#$EC' '#$AD#$A0
+    + ' '#$A2#$A5#$AD#$A8#$08#$8A#$AE#$E0#$AE#$E2#$AA#$A8,
+    #$A9#$15'~'#$8A#$AE#$AF#$F7#$EE#$A2#$A0#$E2#$A8' '#$A4#$A8#$E1#$AA#$A5#$E2
+    + #$E3'...'#$11#$91#$E2#$A2#$AE#$E0#$A8#$E2#$A8' ~'#$E9#$A5' '#$AE#$A4#$A8
+    + #$AD#$0F#$91#$E2#$A2#$AE#$E0#$A8#$E2#$A8' ~'#$EF#$E0#$AB#$A8#$AA#$0E#$8F
+    + #$AE#$F9#$A4#$A0#$E7' '#$E6#$E3#$AA#$A5#$E0#$AE#$AA#$09#$81#$AB#$A0#$AA
+    + #$A8#$E2#$AD#$A8#$A9#$0F#$92#$A5#$AC#$AD#$AE'-'#$A1#$AB#$A0#$AA#$A8#$E2
+    + #$AD#$A8#$A9#$11'DOS '#$AD#$A0' '#$A2#$A5#$E1#$EC' '#$A5#$AA#$E0#$A0#$AD
+    + #$05#$98#$A0#$E8#$AA#$A8#$05#$84#$A0#$AD#$F7#$EF#$04#$84#$A0#$E2#$A0#$10
+    + #$84#$A5#$E1#$EF#$E2#$AA#$AE#$A2#$F7' '#$A7#$AD#$A0#$AA#$A8':'#$1C#$8F#$E0
+    + #$AE#$E1#$A8#$E2#$A8' '#$AF#$F7#$A4#$E2#$A2#$A5#$E0#$A4#$A6#$A5#$AD#$AD
+    + #$EF' '#$AF#$A5#$E0#$A5#$A4':'#$11#$95#$F7#$AC#$F7#$E7#$AD#$A5' '#$AA#$E0
+    + #$A5#$E1#$AB#$A5#$AD#$AD#$EF#$0E#$84#$AE#$AA#$E3#$AC#$A5#$AD#$E2' ~HTML'#$13
+    + '~'#$92#$A5#$AA#$E1#$E2#$AE#$A2#$A8#$A9' '#$A4#$AE#$AA#$E3#$AC#$A5#$AD#$E2
+    + #$06#$84#$AE#$AC#$F7#$AD#$AE#$04#$92#$A5#$AA#$A0#$11#$8F#$AE#$A4#$A2#$F7
+    + #$A9#$AD#$A5' ',
+    #$AA#$AB#$A0#$E6#$A0#$AD#$AD#$EF#$B3#$8F#$AE#$A4#$A2#$F7#$A9#$AD#$A5' '#$AA
+    + #$AB#$A0#$E6#$A0#$AD#$AD#$EF': '#$AF#$A5#$E0#$A5#$E1#$E3#$AD#$EC#$E2#$A5
+    + ' '#$AF#$AE#$A2#$A7#$E3#$AD#$AE#$AA', '#$AF#$AE#$E2#$F7#$AC' '#$A4#$A2#$F7
+    + #$E7#$F7' '#$AA#$AB#$A0#$E6#$AD#$F7#$E2#$EC' '#$E3' '#$AF#$E0#$AE#$A1#$AD
+    + #$F7#$A9' '#$A7#$AE#$AD#$F7' ('#$A7#$AC#$F7#$AD#$EE#$F5' '#$AA#$AE#$AB#$F7
+    + #$E0', '#$AA#$AE#$AB#$A8' '#$AF#$AE#$A4#$A2#$F7#$A9#$AD#$A5' '#$AA#$AB#$A0
+    + #$E6#$A0#$AD#$AD#$EF' '#$E0#$AE#$A7#$AF#$F7#$A7#$AD#$A0#$AD#$AE'). '#$98
+    + #$A2#$A8#$A4#$AA#$F7#$E1#$E2#$EC': '#$E8#$AB#$EF#$E5' '#$A2#$AA#$A0#$A7
+    + #$F7#$A2#$AD#$A8#$AA#$A0' '#$A7#$A0' '#$E2#$AE#$A3#$AE' '#$E1#$A0#$AC#$AE
+    + #$A3#$AE' '#$E0#$E3#$E5#$E3' '#$AC#$A8#$E8#$F7'.'#$04#$98#$A0#$E5#$A8#$05
+    + #$85#$AA#$E0#$A0#$AD#$18#$98#$F7#$E1#$E2#$AD#$A0#$A4#$E6#$EF#$E2#$AA#$AE
+    + #$A2#$A8#$A9' '#$E0#$A5#$A4#$A0#$AA#$E2#$AE#$E0#$08#$82#$A2#$A5#$A4#$A5
+    + #$AD#$AD#$EF#$07#$F6#$E1#$AF#$A0#$AD#$F7#$EF#$0B#$92#$A5#$E1#$E2' OpenGL'#$0D,
+    #$91#$AF#$E0#$AE#$A1#$E3#$A9#$E2#$A5' '#$E2#$E3#$E2#$0F#$91#$AF#$AE#$AB
+    + #$E3#$E7#$A5#$AD#$F7' '#$98#$E2#$A0#$E2#$A8#$0A#$85#$AA#$E1#$AA#$A0#$A2
+    + #$A0#$E2#$AE#$E0#$12#$8F#$E0#$AE#$A2#$F7#$A4#$AD#$A8#$AA' OS2-Zero'#$05
+    + #$82#$F7#$AA#$AD#$AE#$09#$82#$F7#$AA#$AD#$AE' DOS'#$0A#$82#$F7#$AA#$AD#$AE
+    + ' OS/2'#$11#$82#$A8#$A9#$E2#$A8' '#$A7' '#$E1#$A5#$A0#$AD#$E1#$E3'...'#$0E
+    + #$8A#$AE#$AC#$A0#$AD#$A4#$AD#$A8#$A9' '#$E4#$A0#$A9#$AB#$0A#$94#$A0#$A9
+    + #$AB' '#$A4#$A0#$AD#$A8#$E5#$09#$94#$F7#$AD#$AB#$EF#$AD#$A4#$F7#$EF#$0C
+    + #$94#$AE#$E0#$AC#$A0#$E2' '#$E7#$A0#$E1#$E3':'#$0C#$94#$AE#$E0#$AC#$A0#$E2
+    + #$E3#$A2#$A0#$AD#$AD#$EF#$07#$94#$E0#$A0#$AD#$E6#$F7#$EF#$12#$97#$A0#$E1
+    + #$E2#$AE#$E2#$A0' '#$AE#$AD#$AE#$A2#$AB#$A5#$AD#$AD#$EF':'#$08#$87#$A0#$A3
+    + #$A0#$AB#$EC#$AD#$F7#$13#$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$AF#$E0
+    + #$A8#$E1#$E2#$E0#$AE#$F9#$A2#$11#$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$A7
+    + #$A0#$A2#$A4#$A0#$AD#$EC#$0E#$8F#$A5#$E0#$A5#$E2#$EF#$A3#$E3#$A2#$A0#$AD
+    + #$AD#$EF,
+    ':B'#$8F#$A5#$E0#$A5#$E2#$EF#$A3#$AD#$F7#$E2#$EC' '#$AE#$A1#39#$F5#$AA#$E2
+    + ' '#$AD#$A0' '#$A7#$AD#$A8#$E9#$E3#$A2#$A0#$E7' ('#$AA#$AD#$AE#$AF#$AA#$A0
+    + ' '#$AC#$A8#$E8#$F7' 2), '#$E9#$AE#$A1' '#$A2#$A8#$A4#$A0#$AB#$A8#$E2#$A8
+    + ' '#$A9#$AE#$A3#$AE'.'#$08#$8B#$A5#$A9#$AA#$AE#$E6#$A8#$E2#$04#$86#$A0#$A1
+    + #$A0#$10'Grep '#$A4#$AB#$EF' OS2Zero'#$0C#$91#$A2#$F7#$E2#$AB#$AE'-'#$E1
+    + #$F7#$E0#$A8#$A9#$0B#$92#$A5#$AC#$AD#$AE'-'#$E1#$F7#$E0#$A8#$A9#$13#$83
+    + #$A5#$AD#$A5#$E0#$A0#$E2#$AE#$E0' '#$E4#$E0#$A0#$AA#$E2#$A0#$AB#$F7#$A2
+    + #$10#$83#$A5#$AD#$A5#$E0#$A0#$E2#$AE#$E0' '#$E1#$E3#$A4#$AE#$AA#$E3#$14
+    + #$83#$A5#$AD#$A5#$E0#$A0#$E2#$AE#$E0' '#$AB#$A0#$A1#$F7#$E0#$A8#$AD#$E2
+    + #$F7#$A2#$14#$83#$A5#$AD#$A5#$E0#$A0#$E2#$AE#$E0' '#$AA#$E0#$AE#$E1#$A2
+    + #$AE#$E0#$A4#$F7#$A2#$03#$97#$A0#$E1#$07#$F6#$E1#$E2#$AE#$E0#$F7#$EF#$17
+    + #$F6#$E1#$E2#$AE#$E0#$F7#$EF' '#$AC#$A0#$AB#$A5#$AD#$EC#$AA#$AE#$F9' '#$E4
+    + #$A5#$E0#$AC#$A8'!'#$95#$AE#$AA#$A5#$A9' - '#$80#$E0#$AA#$E2#$A8#$E7,
+    #$AD#$A0' '#$AD#$A0#$E6#$F7#$AE#$AD#$A0#$AB#$EC#$AD#$A0' '#$AB#$F7#$A3#$A0
+    + #$08#$83#$AE#$A4#$A8#$AD#$AD#$A8#$AA#$1C#$91#$EE#$A4#$A8' '#$AD#$A5' '#$AC
+    + #$AE#$A6#$AD#$A0' '#$AA#$A8#$AD#$E3#$E2#$A8' '#$AE#$A1#39#$F5#$AA#$E2'.'#$15
+    + #$82#$F7#$A4#$AE#$AC#$AE#$E1#$E2#$F7' '#$AF#$E0#$AE' '#$E1#$A8#$E1#$E2#$A5
+    + #$AC#$E3#$13#$8A#$AE#$E1#$AC#$F7#$E7#$AD#$A5' '#$A2#$E2#$AE#$E0#$A3#$AD
+    + #$A5#$AD#$AD#$EF#$14#$8A#$AE#$AC#$A0#$AD#$A4#$AD#$A8#$A9' '#$E0#$EF#$A4
+    + #$AE#$AA' OS/2'#$06#$F6#$E2#$A0#$AB#$F7#$EF#$06#$9F#$AF#$AE#$AD#$F7#$EF
+    + #$06#$86#$AE#$A2#$E2#$A8#$A9#$04#$F6#$A3#$E0#$A8#$1E#$84#$A5#$AD#$EC', '#$AC
+    + #$F7#$E1#$EF#$E6#$EC', '#$E0#$F7#$AA' ('#$84#$84'/'#$8C#$8C'/'#$90#$90#$90
+    + #$90')'#$14#$80#$AF#$AE#$AA#$A0#$AB#$F7#$AF#$E1#$A8#$E1' Smilings'#$1E#$8C
+    + #$AE#$A2#$A0' '#$A7#$A1#$A5#$E0#$F7#$A3#$A0#$F5#$E2#$EC#$E1#$EF' '#$A2' CONFIG.SYS'#$04
+    + #$8C#$AE#$A2#$A0#$1D#$8C#$AE#$A2#$A0' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC' (SET L',
+    'ANGUAGE=):,'#$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$A7#$A0#$A2#$A4#$A0
+    + #$AD#$EC' (TASKMGR.EXE) '#$AD#$A5' '#$A7#$AD#$A0#$A9#$A4#$A5#$AD#$AE'.'#$09
+    + #$91#$A0#$AD#$E2#$A5#$E5#$AD#$F7#$AA#$06#$84#$A8#$E1#$AA' A'#$0D'MP3-'#$AF
+    + #$E0#$AE#$A3#$E0#$A0#$A2#$A0#$E7#$05#$84#$A8#$E1#$AA#$A8#$08#$8F#$AE#$A2
+    + #$F7#$AB#$EC#$AD#$AE#$08'Smilings'#$14#$81#$E3#$AB#$EC#$A1#$A0#$E8#$AA#$A8
+    + ' '#$AC#$A0#$E0#$E1#$F7#$A0#$AD#$A8#$AD#$A0#$0B#$87#$A8#$AC#$AE#$A2#$F7
+    + ' '#$F7#$A3#$E0#$A8#$0C#$91#$AF#$A8#$E1#$AE#$AA' '#$A2#$F7#$AA#$AE#$AD#$0D
+    + #$91#$AF#$A8#$E1#$AE#$AA' '#$A2#$F7#$AA#$AE#$AD':'#39#$85#$AC#$A1#$AB#$A5
+    + #$AC#$A0' '#$AF#$F7#$A4' '#$E7#$A0#$E1' '#$A7#$A0#$AF#$E3#$E1#$AA#$E3' '#$E0
+    + #$AE#$A1#$AE#$E7#$AE#$A3#$AE' '#$E1#$E2#$AE#$AB#$E3':'#$08#$84#$AE#$A7#$A2
+    + #$F7#$AB#$AB#$EF#$06#$84#$AE#$A2#$A3#$A8#$A9#$0D#$84#$AE#$A2#$A6#$A8#$AD
+    + #$A0' '#$E1#$AB#$F7#$A4#$E3#$10#$92#$A5#$AC#$AD#$AE'-'#$AF#$E3#$E0#$AF#$E3
+    + #$E0#$AE,
+    #$A2#$A8#$A9#$1A'Shift + '#$AA#$AB#$A0#$E6#$A0#$AD#$AD#$EF' '#$AA#$AD#$AE
+    + #$AF#$AA#$AE#$EE' 1'#$08#$84#$A6#$AE#$A9#$E1#$E2#$A8#$AA#$0A#$8C#$A0#$E2
+    + #$A5#$AC#$A0#$E2#$A8#$AA#$A0#$0C#$8C#$A0#$A9#$E1#$E2#$A5#$E0' '#$E1#$AB
+    + #$F7#$A2#$0C#$8C#$A0#$A9#$E1#$E2#$A5#$E0' '#$AA#$AE#$A4#$E3#$10#$8A#$AE
+    + #$AD#$E2#$A5#$AA#$E1#$E2#$AD#$F7' '#$AC#$A5#$AD#$EE':'#$15#$8F#$AE#$A2#$F7
+    + #$A4#$AE#$AC#$AB#$A5#$AD#$AD#$EF' Telegram'#$04#$8C#$F7#$E0#$A8#$08#$8C
+    + #$A5#$E2#$E0#$A8#$E7#$AD#$F7#$08#$91#$E2#$AE#$AD#$F7#$A6#$AA#$A0#$06#$8F
+    + #$AE#$A3#$AE#$A4#$A0#$07#$98#$A0#$A1#$AB#$AE#$AD#$A8#$1E#$8C#$F7#$E1#$EF
+    + #$E6#$EC', '#$A4#$A5#$AD#$EC', '#$E0#$F7#$AA' ('#$8C#$8C'/'#$84#$84'/'#$90
+    + #$90#$90#$90')'#$0B#$8C#$F7#$A9' '#$A7#$AE#$AE#$AF#$A0#$E0#$AA#$0B#$8C#$E3
+    + #$AB#$EC#$E2#$A8#$AC#$A5#$A4#$F7#$A0#$0B#$82#$A5#$A1'-'#$A1#$E0#$A0#$E3
+    + #$A7#$A5#$E0#$06#$97#$AE#$E0#$AD#$A8#$A9#$05#$97#$A8#$E1#$AB#$A0#$08#$8D
+    + #$AE#$E0#$A2#$A5#$A3#$F7#$EF#$05#$8D#$AE#$A2#$A8#$A9#$15#$8D#$A0#$AB#$A0
+    + #$A3,
+    #$AE#$A4#$A6#$E3#$A2#$A0#$E7' OS2-Zero'#$07#$91#$AE#$AD#$AD#$A8#$AA#$A8
+    + #$06#$87#$AE#$AB#$AE#$E2#$AE#$15#$8A#$AE#$AC#$AF#39#$EE#$E2#$A5#$E0' '#$A7
+    + #$A0#$A1#$AB#$AE#$AA#$AE#$A2#$A0#$AD#$AE#$0D#$8F#$AE#$E0#$EF#$A4#$AE#$AA
+    + ' '#$A4#$A0#$E2#$A8':'#$0E#$87#$A0#$E1#$F7#$A1' '#$AC#$F7#$A3#$E0#$A0#$E6
+    + #$F7#$F9#$09#$87#$A0#$E1#$AE#$A1#$A8' '#$98#$F6#$0F#$8C#$A5#$E0#$A5#$A6
+    + #$A5#$A2#$F7' '#$A7#$A0#$E1#$AE#$A1#$A8#$13#$82#$E5#$F7#$A4' '#$EF#$AA': '#$8A
+    + #$AE#$E0#$A8#$E1#$E2#$E3#$A2#$A0#$E7')'#$8F#$F7#$A4' '#$E7#$A0#$E1' '#$A2
+    + #$F7#$A4#$AA#$E0#$A8#$E2#$E2#$EF' '#$A2#$A6#$A5' '#$A2#$F7#$A4#$AA#$E0#$A8
+    + #$E2#$AE#$A3#$AE' '#$AE#$A1#39#$F5#$AA#$E2#$A0':'#$16#$82#$F7#$A4#$AA#$E0
+    + #$A8#$E2#$A8' '#$A2' ~'#$8F#$E0#$AE#$A2#$F7#$A4#$AD#$A8#$AA#$E3#$09#$8C
+    + #$A0#$AB#$EE#$A2#$A0#$AD#$AD#$EF#$06#$92#$A8#$AF#$AE#$A2#$AE#$0B#$87#$A0
+    + ' ~'#$A0#$A1#$A5#$E2#$AA#$AE#$EE#$0E#$87#$A0' ~'#$AA#$A0#$E2#$A5#$A3#$AE
+    + #$E0#$F7#$F5#$EE#$0E#$90#$AE#$A7#$A1#$A8#$E2#$E2#$EF' '#$A4#$A8#$E1#$AA
+    + #$A0#$0B#$8D,
+    #$A5#$AC#$A0#$F5' '#$AC#$A8#$E8#$F7'.'#$07#$8F#$A0#$E1#$EC#$EF#$AD#$E1#$06
+    + #$8A#$E0#$A0#$F9#$AD#$A0#$CC#$8A#$E0#$A0#$F9#$AD#$A0': '#$AA#$AE#$A4#$A8
+    + ' '#$E2#$A0' '#$E4#$AE#$E0#$AC#$A0#$E2#$A8' '#$AA#$E0#$A0#$F9#$AD#$A8' ('#$E0
+    + #$EF#$A4#$AE#$AA' COUNTRY= '#$E3' CONFIG.SYS). '#$97#$A0#$E1', '#$84#$A0
+    + #$E2#$A0', '#$97#$A8#$E1#$AB#$A0': '#$E4#$AE#$E0#$AC#$A0#$E2#$A8' '#$AF
+    + #$E0#$AE#$A3#$E0#$A0#$AC' Presentation Manager (OS2.INI, PM_National). '#$91
+    + #$AA#$A0#$E1#$E3#$A2#$A0#$E2#$A8': '#$A7#$AD#$A0#$E7#$A5#$AD#$AD#$EF' '#$AF
+    + #$F7#$A4' '#$E7#$A0#$E1' '#$A2#$F7#$A4#$AA#$E0#$A8#$E2#$E2#$EF'; '#$92#$A8
+    + #$AF#$AE#$A2#$AE': '#$A7#$AD#$A0#$E7#$A5#$AD#$AD#$EF' '#$AA#$E0#$A0#$F9
+    + #$AD#$A8'.'#$0A#$8D#$F7#$A4#$A5#$E0#$AB#$A0#$AD#$A4#$A8'"'#$82#$AA#$A0#$A7
+    + #$F7#$A2#$AD#$A8#$AA'-'#$AA#$AE,
+    #$AC#$A5#$E2#$A0' ('#$E1#$AB#$F7#$A4' '#$A2#$AA#$A0#$A7#$F7#$A2#$AD#$A8
+    + #$AA#$A0')'#$0A#$82#$AA#$A0#$A7#$F7#$A2#$AD#$A8#$AA#$A8#$0A#$8F#$AE#$E0
+    + #$E2#$E3#$A3#$A0#$AB#$F7#$EF#$15#$90#$AE#$A7#$E2#$A0#$E8#$E3#$A2#$A0#$AD
+    + #$AD#$EF' '#$E1#$A8#$AC#$A2#$AE#$AB#$E3':'#$0E#$8F#$E0#$AE#$A4#$E3#$AA#$E2
+    + #$A8#$A2#$AD#$F7#$E1#$E2#$EC#$0B#$82#$AB#$A0#$E1#$E2#$A8#$A2#$AE#$E1#$E2
+    + #$F7#$0C#$97#$AE#$E2#$A8#$E0#$A8' '#$A2' '#$E0#$EF#$A4'$'#$8A#$AE#$AB#$A8
+    + ' '#$F5' '#$AE#$A1#39#$F5#$AA#$E2' '#$F7#$A7' '#$E2#$A0#$AA#$AE#$EE' '#$E1
+    + #$A0#$AC#$AE#$EE' '#$AD#$A0#$A7#$A2#$AE#$EE':'#$07#$81#$AE#$E3#$AB#$F7#$AD
+    + #$A3#$06#$98#$A2#$A8#$A4#$AA#$AE#$0F#$84#$AE#$A2#$F7#$A4#$AD#$A8#$AA' '#$AA
+    + #$AE#$AC#$A0#$AD#$A4#$0D#$8F#$A5#$E0#$A5#$A9#$AC#$A5#$AD#$E3#$A2#$A0#$E2
+    + #$A8#$1B#$90#$AE#$A7#$A4#$F7#$AB#$EC#$AD#$A0' '#$A7#$A4#$A0#$E2#$AD#$F7
+    + #$E1#$E2#$EC' '#$A5#$AA#$E0#$A0#$AD#$A0':'#$0A#$84#$AE#$E1#$EF#$A3#$AD#$A5
+    + #$AD#$AD#$EF#$08#$97#$A5#$E0#$A2#$AE#$AD#$A8#$A9#$0E#$92#$A5#$AC#$AD#$AE
+    + '-'#$E7#$A5#$E0#$A2#$AE#$AD#$A8#$A9#$07#$90#$E3,
+    #$AB#$A5#$E2#$AA#$A0#$0F#$82#$A5#$AB#$A8#$AA#$A0' '#$81#$E0#$A8#$E2#$A0
+    + #$AD#$F7#$EF#$1C#$80#$A2#$E2#$AE#$AC#$A0#$E2#$A8#$E7#$AD#$A8#$A9' '#$AF
+    + #$F7#$A4#$E1#$E3#$AC#$AE#$AA' (Sumy)'#$05#$8D#$A0#$E3#$AA#$A0#$0B#$90#$AE
+    + #$A7#$A4#$F7#$AB#$EC#$AD#$A8#$AA':'#$12#$90#$AE#$A7#$A4#$F7#$AB#$EC#$AD
+    + #$A8#$AA' '#$E1#$AF#$A8#$E1#$AA#$E3':'#$16#$84#$A5#$E1#$EF#$E2#$AA#$AE#$A2
+    + #$A8#$A9' '#$E0#$AE#$A7#$A4#$F7#$AB#$EC#$AD#$A8#$AA':'#$11#$90#$AE#$A7#$A4
+    + #$F7#$AB#$EC#$AD#$A8#$AA' '#$E2#$A8#$E1#$EF#$E7':!'#$91#$A5#$E0#$A2#$A5
+    + #$E0' '#$A2#$F7#$A4#$A4#$A0#$AB#$A5#$AD#$AE#$A3#$AE' '#$E0#$AE#$A1#$AE#$E7
+    + #$AE#$A3#$AE' '#$E1#$E2#$AE#$AB#$E3#$0A#$91#$A5#$E0#$A2#$A5#$E0' SSH'#$0A
+    + #$82#$A5#$A1'-'#$E1#$A5#$E0#$A2#$A5#$E0#$0E#$F6#$A3#$E0#$AE#$A2#$A8#$A9
+    + ' '#$E1#$A5#$E0#$A2#$A5#$E0#$10#$91#$A8#$AC#$E3#$AB#$EF#$E2#$AE#$E0' '#$AF
+    + #$AB#$A0#$AD#$A5#$E2#$06#$94#$E3#$E2#$A1#$AE#$AB#$12#$8F#$A0#$E1#$EC#$EF
+    + #$AD#$E1' - Klondike'#$13#$80#$A5#$E0#$AE#$A4#$A8#$AD#$A0#$AC#$F7#$E7,
+    #$AD#$A0' '#$E2#$E0#$E3#$A1#$A0'$'#$8C#$A8#$E8#$A0' - '#$A7#$A0#$E2#$E0
+    + #$A8#$AC#$AA#$A0' '#$AF#$AE#$A4#$A2#$F7#$A9#$AD#$AE#$A3#$AE' '#$AA#$AB#$A0
+    + #$E6#$A0#$AD#$AD#$EF':'#$A9#$8C#$A8#$E8#$A0': '#$AA#$AB#$A0#$E6#$A0#$AD
+    + #$AD#$EF' '#$A2#$A8#$A1#$A8#$E0#$A0#$F5', '#$AF#$AE#$A4#$A2#$F7#$A9#$AD
+    + #$A5' '#$AA#$AB#$A0#$E6#$A0#$AD#$AD#$EF' '#$A2#$F7#$A4#$AA#$E0#$A8#$A2#$A0
+    + #$F5', '#$AA#$AD#$AE#$AF#$AA#$A0' 2 '#$A2#$F7#$A4#$AA#$E0#$A8#$A2#$A0#$F5
+    + ' '#$AC#$A5#$AD#$EE'. '#$8A#$AB#$A0#$A2#$F7#$A0#$E2#$E3#$E0#$A0': '#$E1
+    + #$E2#$E0#$F7#$AB#$AA#$A8', Enter, Shift+F10 ('#$AC#$A5#$AD#$EE'), Ctrl+Esc ('#$A2
+    + #$F7#$AA#$AD#$A0'), F5, Del, Backspace, Alt+F4.'#$0A#$91#$E2#$A0#$E2#$A8
+    + #$E1#$E2#$A8#$AA#$A0#$0F#$91#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0' '#$F7
+    + #$A3#$AE#$E0'.'#$91#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0' ',
+    #$F7#$A3#$AE#$E0' '#$AD#$A5#$A4#$AE#$E1#$E2#$E3#$AF#$AD#$A0' ('#$A1#$E0
+    + #$A0#$AA#$E3#$F5' GAMERS.DLL)'#$16#$91#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0
+    + ' '#$E2#$A5#$AC#$AF#$A5#$E0#$A0#$E2#$E3#$E0#$A8#$06#$98#$A2#$A5#$E6#$F7
+    + #$EF#$09#$98#$A2#$A5#$A9#$E6#$A0#$E0#$F7#$EF#$08#$82#$A8#$A4#$A0#$AB#$A8
+    + #$E2#$A8#$0E#$91#$A8#$AC#$A2#$AE#$AB' '#$A2#$A0#$AB#$EE#$E2#$A8':'#$07#$91
+    + #$A8#$E1#$E2#$A5#$AC#$A0#$10#$91#$A8#$E1#$E2#$A5#$AC#$A0' OS2-Zero'#$0C
+    + #$81#$A5#$A7#$AF#$A5#$AA#$A0' OS/2'#$12#$8F#$A5#$E0#$F7#$AE#$A4#$A8#$E7
+    + #$AD#$A0' '#$E2#$A0#$A1#$AB#$A8#$E6#$EF#$12#$90#$AE#$A7#$AC#$F7#$E0' '#$A2
+    + #$AA#$A0#$A7#$F7#$A2#$AD#$A8#$AA#$A0':'#$10#$81#$E3#$E4#$A5#$E0' '#$E2#$E0
+    + #$A0#$E1#$E3#$A2#$A0#$AD#$AD#$EF#$0A#$92#$A5#$E5#$AD#$AE#$AB#$AE#$A3#$F7
+    + #$F9#$15#$8D#$A0#$A2#$A0#$AD#$E2#$A0#$A6#$E3#$A2#$A0#$AB#$EC#$AD#$A8#$A9
+    + ' '#$E2#$A5#$E1#$E2#$18#$F6#$E1#$AF#$A8#$E2' '#$AD#$A0' '#$A2#$AE#$A4#$F7
+    + #$A9#$E1#$EC#$AA#$F7' '#$AF#$E0#$A0#$A2#$A0#$0F#$95#$E0#$A5,
+    #$E1#$E2#$A8#$AA#$A8'-'#$AD#$E3#$AB#$A8#$AA#$A8#$12#$95#$E0#$A5#$E1#$E2
+    + #$A8#$AA#$A8'-'#$AD#$E3#$AB#$A8#$AA#$A8' 3D'#$05#$8D#$A0#$A7#$A2#$A0#$06
+    + #$8D#$A0#$A7#$A2#$A0':'#$0E#$8D#$A0#$A7#$A2#$A0' '#$AE#$A1#39#$F5#$AA#$E2
+    + #$A0':'#$0E#$95#$A0#$AD#$AE#$A9#$E1#$EC#$AA#$F7' '#$A2#$A5#$A6#$F7#$0A#$8F
+    + #$A5#$E0#$A5#$AA#$AB#$A0#$A4#$A0#$E7#$09#$8C#$A8#$E8#$AE#$AB#$AE#$A2#$AA
+    + #$A0'('#$87#$A0#$A1#$A0#$A3#$A0#$E2#$AE' '#$A2#$F7#$A4#$AA#$E0#$A8#$E2#$A8
+    + #$E5' '#$A2#$F7#$AA#$AE#$AD'. '#$87#$A0#$AA#$E0#$A8#$A9#$E2#$A5' '#$AE#$A4
+    + #$AD#$A5'.$'#$87#$A0#$A1#$A0#$A3#$A0#$E2#$AE' '#$E1#$A5#$A0#$AD#$E1#$F7
+    + #$A2': '#$A7#$A0#$AA#$E0#$A8#$A9#$E2#$A5' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC
+    + #$E3'.'#$0A#$92#$E0#$AE#$E4#$A5#$F9' '#$A4#$AB#$EF'!'#$92#$A5#$AA#$E3' '#$AD
+    + #$A5' '#$AC#$AE#$A6#$AD#$A0' '#$AA#$A8#$AD#$E3#$E2#$A8' '#$E1#$A0#$AC#$E3
+    + ' '#$A2' '#$E1#$A5#$A1#$A5'.B'#$84#$A8#$E1#$AA' '#$AD#$A5' '#$AC#$AE#$A6
+    + #$AD#$A0' '#$AF#$A5#$E0#$A5#$AC#$F7#$E1#$E2#$A8#$E2#$A8' '#$E7#$A8' '#$E1
+    + #$AA#$AE#$AF#$F7#$EE,
+    #$A2#$A0#$E2#$A8'; Ctrl+Shift '#$E1#$E2#$A2#$AE#$E0#$EE#$F5' '#$EF#$E0#$AB
+    + #$A8#$AA'.'#$19#$80#$A4#$AC#$F7#$AD#$F7#$E1#$E2#$E0#$E3#$A2#$A0#$AD#$AD
+    + #$EF' UniPascal'#$1C#$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0#$AE#$AC' '#$A7
+    + #$A0#$A2#$A4#$A0#$AD#$EC' '#$A7#$A0#$AA#$E0#$A8#$A9#$E2#$A5#$16'VCCTL - '#$96
+    + #$A5#$AC#$A5#$AD#$E2' '#$F7' '#$A1#$A5#$E2#$AE#$AD#$15#$87#$A0#$A1#$AB#$AE
+    + #$AA#$E3#$A2#$A0#$E2#$A8' '#$AA#$AE#$AC#$AF#39#$EE#$E2#$A5#$E0#$07#$87#$A5
+    + #$AB#$A5#$AD#$A8#$A9#$0D#$92#$A5#$AC#$AD#$AE'-'#$A7#$A5#$AB#$A5#$AD#$A8
+    + #$A9#$0D#$82#$F7#$E0#$E2#$E3#$A0#$AB#$F7#$A7#$A0#$E6#$F7#$EF#$14#$8F#$A5
+    + #$E0#$A5#$A3#$AB#$EF#$A4#$A0#$E7' '#$A7#$AE#$A1#$E0#$A0#$A6#$A5#$AD#$EC
+    + #$10#$8F#$A5#$E0#$A5#$A3#$AB#$EF#$A4#$A0#$E7' '#$A2#$F7#$A4#$A5#$AE#$14
+    + #$98#$A2#$A8#$A4#$AA#$F7#$E1#$E2#$EC' '#$A2#$AA#$A0#$A7#$F7#$A2#$AD#$A8
+    + #$AA#$A0#$15#$8F#$AE#$E7#$A0#$E2#$AA#$AE#$A2#$A8#$A9' '#$AD#$E3#$AB#$EC
+    + ' (0,5)'#$15#$AF#$AE#$AA#$A0#$A7,
+    #$A0#$E2#$A8' '#$AD#$A0#$EF#$A2#$AD#$A5' '#$A2#$F7#$AA#$AD#$AE#$15#$A4#$AE
+    + #$A4#$A0#$E2#$A8' '#$AD#$AE#$AC#$A5#$E0' '#$A4#$AE' '#$AD#$A0#$A7#$A2#$A8
+    + #$1B#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$E3', '#$E9#$AE' '#$AD#$A5' '#$A2#$F7#$A4
+    + #$AF#$AE#$A2#$F7#$A4#$A0#$F5'.'#$06#$AD#$F7#$E7#$AE#$A3#$AE'!'#$AF#$AE#$AF
+    + #$A5#$E0#$A5#$A4#$A8#$E2#$A8' '#$A9' '#$AD#$A5' '#$E1#$E2#$A2#$AE#$E0#$EE
+    + #$A2#$A0#$E2#$A8' '#$AE#$A1#39#$F5#$AA#$E2#$12#$A1#$F7#$AB#$A8#$A9', '#$E7
+    + #$AE#$E0#$AD#$A0' '#$E0#$A0#$AC#$AA#$A0#$0D#$AB#$A8#$E8#$A5' '#$AA#$AD#$AE
+    + #$AF#$AA#$A0' 1'#$15#$AA#$AD#$AE#$AF#$AA#$A0' 2 ('#$F7' '#$AA#$AD#$AE#$AF
+    + #$AA#$A0' 1)'#$1C#$AF#$A5#$E0#$A5#$E1#$E2#$A0#$A2#$AB#$A5#$AD#$F7' '#$AA
+    + #$AD#$AE#$AF#$AA#$A8' ('#$E8#$E3#$AB#$EC#$A3#$A0')'#$12#$AA#$AB#$A0#$E6
+    + #$A0#$AD#$AD#$EF' '#$AA#$AD#$AE#$AF#$AA#$AE#$EE' 2'#$1E#$AA#$AB#$A0#$E6
+    + #$A0#$AD#$AD#$EF' '#$AA#$AD#$AE#$AF#$AA#$AE#$EE' 3 ('#$E1#$A5#$E0#$A5#$A4
+    + #$AD#$EC#$AE#$EE')-'#$AF#$AE#$A4#$A2#$F7#$A9#$AD#$A5' '#$AA#$AB#$A0,
+    #$E6#$A0#$AD#$AD#$EF' '#$AA#$AD#$AE#$AF#$AA#$AE#$EE' 1 '#$AD#$A0' '#$E0
+    + #$AE#$A1#$AE#$E7#$AE#$AC#$E3' '#$E1#$E2#$AE#$AB#$F7#$06#$AF#$E0#$A0#$A2
+    + #$E8#$A0#$0B#$A4#$AE#$AA#$AB#$A0#$A4#$AD#$AE'...'#$0D#$E0#$AE#$A7#$A1#$AB
+    + #$AE#$AA#$E3#$A2#$A0#$E2#$A8'.'#$13#$F7' '#$A2#$F7#$AD' '#$A7#$A0#$A1#$AB
+    + #$AE#$AA#$AE#$A2#$A0#$AD#$A8#$A9'.1'#$F7' '#$A2#$A8#$AA#$AE#$E0#$A8#$E1
+    + #$E2#$AE#$A2#$E3#$F5#$E2#$EC#$E1#$EF' '#$AF#$E0#$AE#$A3#$E0#$A0#$AC#$A0
+    + #$AC#$A8', '#$A7#$A0#$AF#$E3#$E9#$A5#$AD#$A8#$AC#$A8' '#$AF#$F7#$A7#$AD
+    + #$F7#$E8#$A5#$18#$A2#$A5#$E0#$E2#$A8#$AA#$A0#$AB#$EC#$AD#$A0' '#$E7#$A0
+    + #$E1#$E2#$AE#$E2#$A0' '#$A2' '#$83#$E6#$06#$E8#$E3#$AB#$EC#$A3#$A0#$11#$A2
+    + #$A5#$AB#$A8#$AA#$A8#$A9' (32 x 32)'#$0B#$A4#$AE' '#$AA#$AB#$A0#$E6#$A0
+    + #$AD#$AD#$EF#$12#$A2#$A8#$AC#$AA#$AD#$A5#$AD#$AD#$EF#$AC' '#$E1#$A8#$E1
+    + #$E2#$A5#$AC#$A8#$0F#$A2#$A8#$A4#$A0#$AB#$A5#$AD#$AD#$EF#$AC' '#$E2#$A5
+    + #$AA#$A8#$1A#$A2#$A8#$A4#$A0#$AB#$A5#$AD#$AD#$EF#$AC' '#$E4#$A0#$A9#$AB
+    + #$E3' '#$E7#$A8' ',
+    #$EF#$E0#$AB#$A8#$AA#$A0'$'#$E8#$A8#$E0#$A8#$AD#$A0' x '#$A2#$A8#$E1#$AE
+    + #$E2#$A0' x '#$AA#$F7#$AB#$EC#$AA#$F7#$E1#$E2#$EC' '#$AA#$AE#$AB#$EC#$AE
+    + #$E0#$F7#$A2#$12#$E7#$AE#$E0#$AD#$A8#$A9', '#$A1#$F7#$AB#$A0' '#$E0#$A0
+    + #$AC#$AA#$A0#$13#$A7#$A2#$A8#$E7#$A0#$A9#$AD#$A8#$A9' (16 x 16)'#$13#$A2
+    + #$F7#$A4#$AA#$E0#$A8#$E2#$A8' '#$AD#$AE#$A2#$A5' '#$A2#$F7#$AA#$AD#$AE#$0A
+    + #$A2#$A5#$E0#$E1#$F7#$EF' 0.1'#$1D'~'#$8F#$A5#$E0#$A5#$A2#$F7#$E0#$A8#$E2
+    + #$A8'/'#$A2#$A8#$AF#$E0#$A0#$A2#$A8#$E2#$A8' '#$A4#$A8#$E1#$AA'...'#$05
+    + '~'#$92#$A5#$AA#$A0#$11'~'#$81#$A0#$E2#$EC#$AA#$F7#$A2#$E1#$EC#$AA#$A0' '#$E2
+    + #$A5#$AA#$A0#$13'~'#$8F#$E0#$AE#$A2#$F7#$A4#$AD#$A8#$AA' OS2-Zero'#$18'~'#$85
+    + #$AA#$E1#$AF#$AE#$E0#$E2#$E3#$A2#$A0#$E2#$A8' '#$E1#$E2#$A0#$E2#$A8#$E1
+    + #$E2#$A8#$AA#$E3#$08'~'#$87#$A0#$AA#$E0#$A8#$E2#$A8#$0F'~'#$8A#$AE#$AC#$A0
+    + #$AD#$A4#$AD#$A8#$A9' '#$E4#$A0#$A9#$AB#$14'~'#$94#$AE#$E0#$AC#$A0#$E2#$E3
+    + #$A2#$A0#$E2#$A8' '#$A4#$A8#$E1,
+    #$AA'...'#$12'~'#$84#$A8#$E1#$AF#$A5#$E2#$E7#$A5#$E0' '#$A7#$A0#$A2#$A4
+    + #$A0#$AD#$EC#$14'~'#$90#$A0#$E1#$E2#$E0#$AE#$A2#$A5' '#$A7#$AE#$A1#$E0#$A0
+    + #$A6#$A5#$AD#$AD#$EF#$1A'~'#$F6#$AC#$AF#$AE#$E0#$E2#$E3#$A2#$A0#$E2#$A8
+    + ' '#$E1#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$E3'...'#$16#$82#$F7#$A4#$AE#$AC
+    + #$AE#$E1#$E2#$F7' '#$AF#$E0#$AE' ~'#$E1#$A8#$E1#$E2#$A5#$AC#$E3#$13'~'#$8E
+    + #$A1#$A5#$E0#$AD#$E3#$E2#$A8' '#$A2#$A8#$A4#$F7#$AB#$A5#$AD#$AD#$EF#$14
+    + #$8A#$AE#$AC#$A0#$AD#$A4#$AD#$A8#$A9' ~'#$E0#$EF#$A4#$AE#$AA' '#$E2#$E3
+    + #$E2#$0D'~'#$91#$AF#$A8#$E1#$AE#$AA' '#$A2#$F7#$AA#$AE#$AD#$15'~'#$90#$A5
+    + #$A4#$A0#$A3#$E3#$A2#$A0#$E2#$A8' ('#$81#$AB#$AE#$AA#$AD#$AE#$E2')'#$0C
+    + '~'#$82#$A5#$A1'-'#$A1#$E0#$A0#$E3#$A7#$A5#$E0#$0F'~'#$8D#$A5#$A2#$AF#$AE
+    + #$E0#$EF#$A4#$AA#$AE#$A2#$A0#$AD#$AE#$06'~'#$8D#$AE#$A2#$A8#$A9#$09'~'#$82
+    + #$F7#$A4#$AA#$E0#$A8#$E2#$A8#$15'~'#$8F#$A0#$E0#$A0#$AC#$A5#$E2#$E0#$A8
+    + ' '#$E1#$A8#$E1#$E2#$A5#$AC#$A8'...'#$0C#$82'~'#$AB#$A0#$E1#$E2#$A8#$A2
+    + #$AE#$E1#$E2#$F7#$0D'~',
+    #$93#$AF#$AE#$E0#$EF#$A4#$AA#$E3#$A2#$A0#$E2#$A8#$17#$84#$AE#$AA#$AB#$A0
+    + #$A4#$AD#$A0' ~'#$E1#$E2#$A0#$E2#$A8#$E1#$E2#$A8#$AA#$A0'...'#$0A'~'#$91
+    + #$AE#$E0#$E2#$E3#$A2#$A0#$E2#$A8#$09#$8F#$A0#$E0#$A0#$AC#$A5#$E2#$E0#$A8
+    + #$0E#$91#$E2#$AE#$E0#$F7#$AD#$AA#$A0' 1 '#$A7' 1 '#$90#$AE#$A1#$AE#$E7#$A8
+    + #$A9' '#$E1#$E2#$F7#$AB' '#$AE#$A4#$E0#$A0#$A7#$E3' '#$A7#$AC#$F7#$AD#$EE
+    + #$F5' '#$AC#$AE#$A2#$E3'.'#$09'~'#$82#$A8#$E0#$F7#$A7#$A0#$E2#$A8#$0A'~'#$8A
+    + #$AE#$AF#$F7#$EE#$A2#$A0#$E2#$A8#$09#$82#$E1#$E2'~'#$A0#$A2#$A8#$E2#$A8
+    + #$0D#$82#$A8#$A4#$F7#$AB#$A8#$E2#$A8' ~'#$A2#$E1#$A5#$08#$8E'~'#$AD#$AE
+    + #$A2#$A8#$E2#$A8#$0C#$82#$A8'~'#$A4#$A0#$AB#$A8#$E2#$A8'...'#$11#$8F#$A5
+    + #$E0#$A5'~'#$A9#$AC#$A5#$AD#$E3#$A2#$A0#$E2#$A8'...'#$17'(CMD.EXE v'#$E0
+    + ' c'#$E1'c l'#$EA#$F2'nh).'#$1C'(VirtualBox: Ctrl pha'#$D2'i+Del)'#$07'12 gi'#$F5
+    + #$CC#$07'24',
+    ' gi'#$F5#$CC#$06'3 gi'#$E2'y'#$06'5 gi'#$E2'y'#$09'Ph'#$E2'n c'#$F4'ng'#$14
+    + 'T'#$E1'c t'#$FD#$D2' tro'#$CC' chuy'#$EA#$F2'n'#$09'Tr'#$F5#$F2' gi'#$FA
+    + 'p'#$15'Tr'#$F5#$F2' gi'#$FA'p - Qu'#$F4#$EC'c gia'#$12'Tr'#$F5#$F2' gi'#$FA
+    + 'p - Chu'#$F4#$F2't'#$18'Tr'#$F5#$F2' gi'#$FA'p m'#$E0'n hi'#$CC'nh n'#$EA
+    + #$CC'n'#$0A'Tr'#$F5#$F2' ~gi'#$FA'p'#$07'Albania'#$04#$D0#$FD#$EC'c'#$15
+    + #$D0#$E1'p xu'#$F4#$EC'ng M'#$E3#$F2't Tr'#$E3'ng'#$0A'My'#$DE' Latinh'#$09
+    + #$D0'a'#$D2'o ch'#$FD#$DE#$1D'Gia'#$D2'i ph'#$E2#$DE'u 3D h'#$EA#$F2' tu'#$E2
+    + #$CC'n ho'#$E0'n'#$07'Anh-My'#$DE#$1D'N'#$E3'm, th'#$E1'ng, ng'#$E0'y (YYYY',
+    '/MM/DD)'#$04'Hu'#$D2'y'#$0B'Xem tr'#$FD#$F5#$EC'c:'#$08#$C1'p du'#$F2'ng'#$16
+    + 'Nh'#$E2#$EC'n Ctrl+Alt+Del '#$F0#$EA#$D2#$0C'Chi'#$EA#$CC'u (PM):'#$0A
+    + 'Ki'#$EA#$EC'n tr'#$FA'c'#$08'T'#$EA#$F2'p n'#$E9'n'#$04'Ba'#$F2'c'#$08
+    + 'T'#$E3#$EC't m'#$E1'y'#$0B'T'#$E3#$EC't m'#$E1'y...'#$0A'Chi'#$EA'm tinh'#$0E
+    + 'Thi'#$EA'n v'#$E3'n ho'#$F2'c'#$0C#$C2'm thanh s'#$F4#$EC#$02#$DA'c'#$0A
+    + 'S'#$E1'ng (AM):'#$0F'H'#$E0'ng kh'#$F4'ng 1942'#$0C'~T'#$E3#$EC't m'#$E1
+    + 'y...'#$0A'DOS t'#$FD#$CC' A:'#$17'Atari ST to'#$E0'n m'#$E0'n hi'#$CC'nh'#$11
+    + 'C'#$FD#$D2'a s'#$F4#$D2' Atari ST'#$0D'C'#$FD#$D2,
+    'a s'#$F4#$D2' Bash'#$13'Bash to'#$E0'n m'#$E0'n hi'#$CC'nh'#$11'C'#$FD
+    + #$D2'a s'#$F4#$D2' WIN-OS/2'#$17'WIN-OS/2 to'#$E0'n m'#$E0'n hi'#$CC'nh'#$1A
+    + 'C'#$FD#$D2'a s'#$F4#$D2' Zero PowerSheller Zero PowerSheller to'#$E0'n m'#$E0
+    + 'n hi'#$CC'nh'#$0C'Chi'#$EA#$EC'n tranh'#$0D'Tr'#$E2#$F2'n xe t'#$E3'ng'#$08
+    + 'B'#$E3#$EC'n t'#$E0'u'#$03'Bi'#$D2#$04'Bi-a'#$06'Tr'#$E3#$EC'ng'#$0A'Xanh d'#$FD
+    + #$F5'ng'#$09'Xanh '#$F0#$E2#$F2'm'#$0C'S'#$F4#$D2' ghi ch'#$E9'p'#$08'Treo c'#$F4
+    + #$D2#$11'N'#$FA't 1: cho'#$F2'n, m'#$F5#$D2#$10'N'#$FA't 2: m',
+    'enu, k'#$E9'o'#$06'Brasil'#$05#$D0#$F4#$CC'ng'#$08'M'#$E1'y hu'#$D2'y'#$03
+    + 'N'#$E2'u'#$0E'M'#$E0'n hi'#$CC'nh n'#$EA#$CC'n'#$08'M'#$E1'y t'#$ED'nh'#$05
+    + 'Li'#$F2'ch'#$08'M'#$E1'y a'#$D2'nh'#$06'Canada'#$09'Kha'#$D2' n'#$E3'ng'#$13
+    + 'Kha'#$D2' n'#$E3'ng m'#$E0'n hi'#$CC'nh'#$09'Ph'#$E1' ga'#$F2'ch'#$10'C'#$E2
+    + 'u '#$F0#$F4#$EC' mu'#$DE'i t'#$EA'n'#$1C'M'#$E1'y t'#$ED'nh n'#$E0'y '#$F0
+    + 'ang '#$F0#$FD#$F5#$F2'c d'#$F9'ng'#$09'Thay '#$F0#$F4#$D2'i'#$10'Tri'#$CC
+    + 'nh kh'#$E1'ch FTP'#$13'Tri'#$CC'nh kh'#$E1'ch GitHub'#$13'Tri'#$CC'nh kh'#$E1
+    + 'ch Gopher'#$10'Tri'#$CC'nh kh'#$E1'ch IRC'#$10'Tri',
+    #$CC'nh kh'#$E1'ch SSH'#$10'Tri'#$CC'nh kh'#$E1'ch SVN'#$14'Tri'#$CC'nh kh'#$E1
+    + 'ch Torrent'#$13'Tri'#$CC'nh kh'#$E1'ch Usenet'#$03'D'#$E1'n'#$0E'D'#$E1
+    + 'n ~l'#$F4#$EC'i t'#$E3#$EC't'#$09'Sao ch'#$F4#$D2'i'#$14'Pho'#$CC'ng thu'#$D2
+    + ' t'#$EA'n l'#$FD#$D2'a'#$0E'M'#$E1'y '#$F0'o decibel'#$0A'C'#$E2#$EC'u hi'#$CC
+    + 'nh'#$0F'C'#$E2#$EC'u hi'#$CC'nh n'#$FA't:'#$15'C'#$E2#$EC'u hi'#$CC'nh h'#$EA
+    + #$F2' th'#$F4#$EC'ng'#$09'X'#$E1'c nh'#$E2#$F2'n'#$1A'K'#$EA#$EC't n'#$F4
+    + #$EC'i m'#$E0'n hi'#$CC'nh t'#$FD#$CC' xa'#$1D'B'#$F4#$F2' chuy'#$EA#$D2
+    + 'n '#$F0'i'#$F2'nh da'#$F2'ng video'#$12'S',
+    'ao ch'#$E9'p '#$F0'i'#$DE'a m'#$EA#$CC'm'#$13'M'#$E0'u n'#$EA#$CC'n m'#$E0
+    + 'n hi'#$CC'nh:'#$04'M'#$E0'u:'#$12'M'#$E0'u m'#$E0'n hi'#$CC'nh n'#$EA#$CC
+    + 'n'#$14'Th'#$F5#$F2' s'#$E3'n ti'#$DE'nh ma'#$F2'ch'#$05'Ng'#$E3#$EC'n'#$12
+    + '~Ch'#$E9'p '#$F0'i'#$DE'a m'#$EA#$CC'm...'#$0F'Ta'#$F2'o ~th'#$EA'm m'#$F4
+    + #$F2't'#$0F'Ta'#$F2'o ~l'#$F4#$EC'i t'#$E3#$EC't'#$0B'Ke'#$D2' '#$E3'n ke'#$F2
+    + 'o'#$08'Lu'#$F2'c lam'#$0D'Lu'#$F2'c lam '#$F0#$E2#$F2'm'#$12'DOS to'#$E0
+    + 'n m'#$E0'n hi'#$CC'nh'#$07'C'#$F5#$CC' '#$F0'am'#$09#$D0'an Ma'#$F2'ch'#$04
+    + 'Ng'#$E0'y'#$18'S'#$F4#$EC' ch'#$FD#$DE' s'#$F4#$EC' th'#$E2#$F2'p ph'#$E2
+    + 'n:'#$1A'Ho'#$D2'i x'#$E1'c nh'#$E2,
+    #$F2'n tr'#$FD#$F5#$EC'c khi:'#$11'Ba'#$D2'n ve'#$DE' h'#$F3'a ho'#$F2'c'#$0F
+    + 'T'#$E0'i li'#$EA#$F2'u ~HTML'#$13'T'#$E0'i li'#$EA#$F2'u ~v'#$E3'n ba'#$D2
+    + 'n'#$08#$D0#$F4'-mi-n'#$F4#$08'Th'#$FD' mu'#$F2'c'#$09'Nh'#$E2#$EC'p '#$F0
+    + #$FA'p'#$A6'Nh'#$E2#$EC'p '#$F0#$FA'p: k'#$E9'o thanh tr'#$FD#$F5#$F2't r'#$F4
+    + #$CC'i nh'#$E2#$EC'p '#$F0#$FA'p v'#$E0'o v'#$F9'ng th'#$FD#$D2' ('#$F0
+    + #$F4#$D2'i m'#$E0'u khi nh'#$E2#$F2'n ra nh'#$E2#$EC'p '#$F0#$FA'p). T'#$F4
+    + #$EC'c '#$F0#$F4#$F2': qua'#$DE'ng '#$F0#$FD#$F5#$CC'ng con tro'#$D2' '#$F0
+    + 'i '#$F0#$FD#$F5#$F2'c v'#$F5#$EC'i c'#$F9'ng m'#$F4#$F2't c'#$FD#$D2' '#$F0
+    + #$F4#$F2'n',
+    'g chu'#$F4#$F2't.'#$07'C'#$F5#$CC' vua'#$09'M'#$E0'n hi'#$CC'nh'#$1B'Tri'#$CC
+    + 'nh s'#$FD#$D2'a th'#$E2#$F2'p lu'#$F2'c ph'#$E2'n'#$05'Nh'#$E2#$F2'p'#$0B
+    + 'T'#$E2'y Ban Nha'#$0B'Th'#$FD#$D2' OpenGL'#$0B'Th'#$FD#$D2' '#$F5#$D2' '#$F0
+    + #$E2'y'#$07'Hoa Ky'#$CC#$07'M'#$E1'y x'#$FA'c'#$1B'Tri'#$CC'nh duy'#$EA
+    + #$F2't t'#$EA#$F2'p OS2-Zero'#$08'C'#$FD#$D2'a s'#$F4#$D2#$0C'C'#$FD#$D2
+    + 'a s'#$F4#$D2' DOS'#$0D'C'#$FD#$D2'a s'#$F4#$D2' OS/2'#$0D#$D0#$E3'ng xu'#$E2
+    + #$EC't...'#$0A'T'#$EA#$F2'p l'#$EA#$F2'nh'#$0E'T'#$EA#$F2'p d'#$FD#$DE' li'#$EA
+    + #$F2'u'#$09'Ph'#$E2#$CC'n Lan'#$11#$D0'i'#$F2'nh da'#$F2'ng gi'#$F5#$CC
+    + ':'#$0B#$D0'i'#$F2'nh da',
+    #$F2'ng'#$04'Ph'#$E1'p'#$12'T'#$E2#$CC'n s'#$F4#$EC' l'#$E0'm t'#$FD#$F5
+    + 'i:'#$05'Chung'#$1B'Tri'#$CC'nh qua'#$D2'n ly'#$EC' thi'#$EA#$EC't bi'#$F2
+    + #$18'Tri'#$CC'nh qua'#$D2'n ly'#$EC' t'#$E1'c vu'#$F2#$0C'K'#$E9'o v'#$E0
+    + ' tha'#$D2':<K'#$E9'o m'#$F4#$F2't '#$F0#$F4#$EC'i t'#$FD#$F5#$F2'ng v'#$E0
+    + 'o m'#$E1'y hu'#$D2'y (n'#$FA't chu'#$F4#$F2't 2) '#$F0#$EA#$D2' x'#$F3
+    + 'a n'#$F3'.'#$0A'Ba'#$F2'ch c'#$E2#$CC'u'#$04#$CA#$EC'ch'#$10'Grep cho OS2Zero'#$09
+    + 'X'#$E1'm nha'#$F2't'#$08'X'#$E1'm '#$F0#$E2#$F2'm'#$0F'Ta'#$F2'o ph'#$E2
+    + 'n da'#$F2'ng'#$0B'Ta'#$F2'o sudoku'#$0C'Ta'#$F2'o m'#$EA' cung'#$0B,
+    'Ta'#$F2'o '#$F4' ch'#$FD#$DE#$04'Gi'#$F5#$CC#$09'Li'#$F2'ch s'#$FD#$D2
+    + #$1D'Chuy'#$EA#$F2'n m'#$F4#$F2't trang tra'#$F2'i nho'#$D2')Kh'#$FA'c c'#$F4
+    + 'n c'#$E2#$CC'u - Gia'#$D2'i qu'#$F4#$EC'c gia B'#$E3#$EC'c C'#$FD#$F2'c'#$09
+    + #$D0#$F4#$CC'ng h'#$F4#$CC'$Kh'#$F4'ng th'#$EA#$D2' tha'#$D2' '#$F0#$F4
+    + #$EC'i t'#$FD#$F5#$F2'ng v'#$E0'o '#$F0#$E2'y.'#$14'Th'#$F4'ng tin h'#$EA
+    + #$F2' th'#$F4#$EC'ng'#$14'X'#$E2'm l'#$FD#$F5#$F2'c kh'#$F4'ng gian'#$15
+    + 'D'#$E2#$EC'u nh'#$E3#$EC'c l'#$EA#$F2'nh OS/2'#$02'Y'#$EC#$0A'Nh'#$E2#$F2
+    + 't Ba'#$D2'n'#$04'V'#$E0'ng'#$09'Tro'#$CC' ch'#$F5'i'#$1D'Ng'#$E0'y, th'#$E1
+    + 'ng, n'#$E3,
+    'm (DD/MM/YYYY)'#$1C'Ng'#$E0'y t'#$E2#$F2'n th'#$EA#$EC' cu'#$D2'a Smilings$Ng'#$F4
+    + 'n ng'#$FD#$DE' '#$F0#$FD#$F5#$F2'c l'#$FD'u trong CONFIG.SYS'#$09'Ng'#$F4
+    + 'n ng'#$FD#$DE'(Ng'#$F4'n ng'#$FD#$DE' ch'#$FD#$F5'ng tri'#$CC'nh (SET LANGUAGE=):8Kh'#$F4
+    + 'ng ti'#$CC'm th'#$E2#$EC'y Tri'#$CC'nh qua'#$D2'n ly'#$EC' t'#$E1'c vu'#$F2
+    + ' (TASKMGR.EXE).'#$14'Th'#$F5#$F2' s'#$FD#$D2'a '#$F4#$EC'ng n'#$FD#$F5
+    + #$EC'c'#$04#$D4#$D2' A'#$0F'Tri'#$CC'nh ph'#$E1't MP3'#$07#$D4#$D2' '#$F0
+    + 'i'#$DE'a'#$05'Ch'#$E2#$F2'm'#$0F'Nh'#$FD#$DE'ng Sm',
+    'ilings'#$19'Bong b'#$F3'ng ng'#$FD#$F5#$CC'i sao Ho'#$D2'a'#$17'Th'#$EA
+    + #$EC' v'#$E2#$F2'n h'#$F4#$F2'i m'#$F9'a '#$F0#$F4'ng'#$12'Danh s'#$E1'ch c'#$FD
+    + #$D2'a s'#$F4#$D2#$13'Danh s'#$E1'ch c'#$FD#$D2'a s'#$F4#$D2':$Logo khi kh'#$F5
+    + #$D2'i '#$F0#$F4#$F2'ng m'#$E0'n hi'#$CC'nh n'#$EA#$CC'n:'#$09'Gia'#$D2
+    + 'i tr'#$ED#$03'D'#$E0'i'#$0C#$D0#$F4#$F2' d'#$E0'i v'#$EA#$F2't'#$0C#$D0
+    + 'o'#$D2' t'#$ED'a '#$F0#$E2#$F2'm'#$13'Shift + nh'#$E2#$EC'p n'#$FA't 1'#$11
+    + 'C'#$E2#$CC'n '#$F0'i'#$EA#$CC'u khi'#$EA#$D2'n'#$09'To'#$E1'n ho'#$F2'c'#$13
+    + 'B'#$E2#$F2'c th'#$E2#$CC'y t'#$FD#$CC' ng'#$FD#$DE#$13'B'#$E2#$F2'c th'#$E2
+    + #$CC'y m'#$E2,
+    #$F2't ma'#$DE#$10'Menu ng'#$FD#$DE' ca'#$D2'nh:'#$12'Tin nh'#$E3#$EC'n Telegram'#$0A
+    + #$D0#$F5'n vi'#$F2' '#$F0'o'#$07'H'#$EA#$F2' m'#$E9't'#$08'Con r'#$EA#$EC
+    + 't'#$0B'Th'#$F5#$CC'i ti'#$EA#$EC't'#$04'M'#$E2#$DE'u'#$1D'Th'#$E1'ng, ng'#$E0
+    + 'y, n'#$E3'm (MM/DD/YYYY)'#$10'S'#$F5#$D2' th'#$FA' cu'#$D2'a t'#$F4'i'#$0F
+    + #$D0'a ph'#$FD#$F5'ng ti'#$EA#$F2'n'#$11'Tri'#$CC'nh duy'#$EA#$F2't web'#$03
+    + #$D0'en'#$03'S'#$F4#$EC#$05'Na Uy'#$04'M'#$F5#$EC'i'#$18'Tri'#$CC'nh g'#$F5
+    + #$DE' l'#$F4#$DE'i OS2-Zero'#$0B'Gia'#$D2'i m'#$F4#$F2'ng'#$08'V'#$E0'ng kim'#$11
+    + 'M'#$E1'y t'#$ED'nh '#$F0'a'#$DE' kh'#$F3'a'#$0E'Th',
+    #$FD#$EC' t'#$FD#$F2' ng'#$E0'y:'#$13'C'#$F4'ng cu'#$F2' di chuy'#$EA#$D2
+    + 'n'#$0B'C'#$F4'ng cu'#$F2' AI'#$0E'C'#$F4'ng cu'#$F2' ma'#$F2'ng'#$1A#$D0
+    + #$E3'ng nh'#$E2#$F2'p l'#$E0': Ng'#$FD#$F5#$CC'i d'#$F9'ng"Khi m'#$F5#$D2
+    + ' m'#$F4#$F2't '#$F0#$F4#$EC'i t'#$FD#$F5#$F2'ng '#$F0'ang m'#$F5#$D2':'#$1D
+    + 'M'#$F5#$D2' trong ~tri'#$CC'nh duy'#$EA#$F2't t'#$EA#$F2'p'#$03'Ve'#$DE
+    + #$0A'M'#$E3#$F2'c '#$F0'i'#$F2'nh'#$12'Th'#$FD#$EC' t'#$FD#$F2' ~ch'#$FD
+    + #$DE' c'#$E1'i'#$0B'Theo ~loa'#$F2'i'#$0E'Ph'#$E2'n v'#$F9'ng '#$F0'i'#$DE
+    + 'a'#$10'Kh'#$F4'ng c'#$F3' chu'#$F4#$F2't.'#$08'X'#$EA#$EC'p b'#$E0'i'#$09
+    + 'Qu'#$F4#$EC'c gia'#$E8'Qu'#$F4#$EC'c',
+    ' gia: ma'#$DE' v'#$E0' '#$F0'i'#$F2'nh da'#$F2'ng qu'#$F4#$EC'c gia (do'#$CC
+    + 'ng COUNTRY= trong CONFIG.SYS). Gi'#$F5#$CC', Ng'#$E0'y, S'#$F4#$EC': '#$F0
+    + 'i'#$F2'nh da'#$F2'ng cu'#$D2'a c'#$E1'c ch'#$FD#$F5'ng tri'#$CC'nh Presentation Manager (OS2.INI, PM_National). Hu'#$D2
+    + 'y: gi'#$E1' tri'#$F2' l'#$FA'c m'#$F5#$D2'; M'#$E3#$F2'c '#$F0'i'#$F2'nh: gi'#$E1
+    + ' tri'#$F2' cu'#$D2'a qu'#$F4#$EC'c gia.'#$06'H'#$E0' Lan"Con tro'#$D2' sao ch'#$F4
+    + #$D2'i ',
+    '(v'#$EA#$F2't con tro'#$D2')'#$08'Con tro'#$D2#$0B'B'#$F4#$CC' '#$D0#$E0
+    + 'o Nha'#$12'Vi'#$F2' tr'#$ED' ky'#$EC' hi'#$EA#$F2'u:'#$0A'N'#$E3'ng su'#$E2
+    + #$EC't'#$0B'Thu'#$F4#$F2'c t'#$ED'nh'#$14'B'#$F4#$EC'n trong m'#$F4#$F2
+    + 't h'#$E0'ng'#$1C'Khi c'#$F3' '#$F0#$F4#$EC'i t'#$FD#$F5#$F2'ng c'#$F9'ng t'#$EA
+    + 'n:'#$07'Bowling'#$05'Nhanh'#$0D'S'#$F4#$D2' tay l'#$EA#$F2'nh'#$08#$D0
+    + #$F4#$D2'i t'#$EA'n'#$19#$D0#$F4#$F2' ph'#$E2'n gia'#$D2'i m'#$E0'n hi'#$CC
+    + 'nh:'#$0A'Th'#$E0'nh t'#$ED'ch'#$03#$D0'o'#$D2#$08#$D0'o'#$D2' '#$F0#$E2
+    + #$F2'm'#$08'Co'#$CC' quay'#$0F'V'#$FD#$F5'ng qu'#$F4#$EC'c Anh'#$19'T'#$F3
+    + 'm t'#$E3#$EC't t'#$FD#$F2' ',
+    #$F0#$F4#$F2'ng (Sumy)'#$09'Khoa ho'#$F2'c'#$0F'D'#$E2#$EC'u ph'#$E2'n c'#$E1
+    + 'ch:'#$19'D'#$E2#$EC'u ph'#$E2'n c'#$E1'ch danh s'#$E1'ch:'#$10'D'#$E2#$EC
+    + 'u th'#$E2#$F2'p ph'#$E2'n:'#$1B'D'#$E2#$EC'u ph'#$E2'n c'#$E1'ch h'#$E0
+    + 'ng nghi'#$CC'n:'#$19'M'#$E1'y chu'#$D2' m'#$E0'n hi'#$CC'nh t'#$FD#$CC
+    + ' xa'#$0C'M'#$E1'y chu'#$D2' SSH'#$0C'M'#$E1'y chu'#$D2' web'#$12'M'#$E1
+    + 'y chu'#$D2' tro'#$CC' ch'#$F5'i'#$13'M'#$F4' pho'#$D2'ng h'#$E0'nh tinh'#$07
+    + 'B'#$F3'ng '#$F0#$E1#$13'X'#$EA#$EC'p b'#$E0'i - Klondike'#$08'H'#$E2#$CC
+    + 'm gi'#$F3#$1C'Chu'#$F4#$F2't - '#$F0#$F4#$F2' tr'#$EA,
+    #$DE' nh'#$E2#$EC'p '#$F0#$FA'p:'#$99'Chu'#$F4#$F2't: nh'#$E2#$EC'p '#$F0
+    + #$EA#$D2' cho'#$F2'n, nh'#$E2#$EC'p '#$F0#$FA'p '#$F0#$EA#$D2' m'#$F5#$D2
+    + ', n'#$FA't 2 m'#$F5#$D2' menu. B'#$E0'n ph'#$ED'm: mu'#$DE'i t'#$EA'n, Enter, Shift+F10 (menu), Ctrl+Esc (c'#$FD
+    + #$D2'a s'#$F4#$D2'), F5, Del, Backspace, Alt+F4.'#$09'Th'#$F4#$EC'ng k'#$EA
+    + #$13'Th'#$F4#$EC'ng k'#$EA' tro'#$CC' ch'#$F5'i0Kh'#$F4'ng c'#$F3' th'#$F4
+    + #$EC'ng k'#$EA' tro'#$CC' ch'#$F5'i (thi'#$EA#$EC'u GAMERS.DLL)'#$14'Th'#$F4
+    + #$EC'ng k',
+    #$EA' nhi'#$EA#$F2't '#$F0#$F4#$F2#$0B'Thu'#$F2'y '#$D0'i'#$EA#$D2'n'#$09
+    + 'Thu'#$F2'y Si'#$DE#$03'X'#$F3'a'#$14'Ky'#$EC' hi'#$EA#$F2'u ti'#$EA#$CC
+    + 'n t'#$EA#$F2':'#$0A'H'#$EA#$F2' th'#$F4#$EC'ng'#$13'H'#$EA#$F2' th'#$F4
+    + #$EC'ng OS2-Zero'#$0E'Ba'#$D2'o m'#$E2#$F2't OS/2'#$10'Ba'#$D2'ng tu'#$E2
+    + #$CC'n ho'#$E0'n'#$15'K'#$ED'ch th'#$FD#$F5#$EC'c con tro'#$D2':'#$12'B'#$F4
+    + #$F2' '#$F0#$EA#$F2'm theo v'#$EA#$EC't'#$0A'C'#$F4'ng ngh'#$EA#$F2#$09
+    + 'Th'#$FD#$D2' ta'#$D2'i'#$0D'Thi b'#$E3#$CC'ng l'#$E1'i'#$09'C'#$F5#$CC
+    + ' ca-r'#$F4#$0C'C'#$F5#$CC' ca-r'#$F4' 3D'#$08'Ti'#$EA'u '#$F0#$EA#$CC#$09
+    + 'Ti'#$EA'u '#$F0#$EA#$CC':'#$15'Ti'#$EA'u '#$F0#$EA#$CC' '#$F0#$F4#$EC'i',
+    ' t'#$FD#$F5#$F2'ng:'#$0C'Th'#$E1'p H'#$E0' N'#$F4#$F2'i'#$0C'Tri'#$CC'nh di'#$F2
+    + 'ch'#$0B'B'#$E2#$DE'y chu'#$F4#$F2't6Qu'#$E1' nhi'#$EA#$CC'u c'#$FD#$D2
+    + 'a s'#$F4#$D2' '#$F0'ang m'#$F5#$D2'. Ha'#$DE'y '#$F0#$F3'ng m'#$F4#$F2
+    + 't c'#$FD#$D2'a s'#$F4#$D2'./Qu'#$E1' nhi'#$EA#$CC'u phi'#$EA'n: ha'#$DE
+    + 'y '#$F0#$F3'ng m'#$F4#$F2't ch'#$FD#$F5'ng tri'#$CC'nh.'#$08'C'#$FA'p cu'#$D2
+    + 'a+Kh'#$F4'ng th'#$EA#$D2' tha'#$D2' m'#$F4#$F2't th'#$FD' mu'#$F2'c v'#$E0
+    + 'o ch'#$ED'nh n'#$F3'.BKh'#$F4'ng th'#$EA#$D2' di chuy'#$EA#$D2'n hay ch'#$E9
+    + 'p '#$F4#$D2' '#$F0'i'#$DE'a; Ctrl+Shift ',
+    'ta'#$F2'o l'#$F4#$EC'i t'#$E3#$EC't.'#$14'Qua'#$D2'n tri'#$F2' UniPascal&D'#$F9
+    + 'ng Tri'#$CC'nh qua'#$D2'n ly'#$EC' t'#$E1'c vu'#$F2' '#$F0#$EA#$D2' '#$F0
+    + #$F3'ng'#$1A'VCCTL - Xi m'#$E3'ng v'#$E0' b'#$EA' t'#$F4'ng'#$0D'Kh'#$F3
+    + 'a m'#$E1'y t'#$ED'nh'#$07'Xanh l'#$E1#$0C'Xanh l'#$E1' '#$F0#$E2#$F2'm'#$07
+    + 'A'#$D2'o h'#$F3'a'#$0F'Tri'#$CC'nh xem a'#$D2'nh'#$10'Tri'#$CC'nh xem video'#$11
+    + 'T'#$F4#$EC'c '#$F0#$F4#$F2' con tro'#$D2#$13'S'#$F4#$EC' 0 '#$F5#$D2' '#$F0
+    + #$E2#$CC'u (0,5)'#$16'hi'#$EA#$F2'n c'#$FD#$D2'a s'#$F4#$D2' '#$F0'ang c'#$F3
+    + #$10'th'#$EA'm s'#$F4#$EC' v'#$E0'o t',
+    #$EA'n'#$1C#$FD#$EC'ng du'#$F2'ng kh'#$F4'ng pha'#$D2'n h'#$F4#$CC'i.'#$05
+    + 'kh'#$F4'ng#ca'#$D2'nh b'#$E1'o v'#$E0' kh'#$F4'ng ta'#$F2'o '#$F0#$F4#$EC
+    + 'i t'#$FD#$F5#$F2'ng'#$11'tr'#$E3#$EC'ng, vi'#$EA#$CC'n '#$F0'en'#$0A'chi'#$D2
+    + ' n'#$FA't 1'#$10'n'#$FA't 2 (v'#$E0' n'#$FA't 1)'#$13#$F0'a'#$D2'o n'#$FA
+    + 't (tay tr'#$E1'i)'#$0B'nh'#$E2#$EC'p n'#$FA't 2'#$13'nh'#$E2#$EC'p n'#$FA
+    + 't 3 (gi'#$FD#$DE'a)#nh'#$E2#$EC'p '#$F0#$FA'p n'#$FA't 1 tr'#$EA'n m'#$E0
+    + 'n hi'#$CC'nh n'#$EA#$CC'n'#$09'tay pha'#$D2'i'#$0C'chi ti'#$EA#$EC't...'#$09
+    + 'm'#$F5#$D2' kh'#$F3'a.'#$10'v'#$E0' '#$F0'a'#$DE' bi'#$F2' kh',
+    #$F3'a.)v'#$E0' '#$F0#$FD#$F5#$F2'c c'#$E1'c ch'#$FD#$F5'ng tri'#$CC'nh cha'#$F2
+    + 'y sau d'#$F9'ng'#$1B't'#$E2#$CC'n s'#$F4#$EC' do'#$F2'c t'#$ED'nh b'#$E3
+    + #$CC'ng Hz'#$08'tay tr'#$E1'i'#$0E'l'#$F5#$EC'n (32 x 32)'#$12'cho '#$F0
+    + #$EA#$EC'n khi nh'#$E2#$EC'p'#$0F't'#$E3#$EC't h'#$EA#$F2' th'#$F4#$EC'ng'#$0C
+    + 'x'#$F3'a th'#$FD' mu'#$F2'c'#$18'x'#$F3'a t'#$EA#$F2'p ho'#$E3#$F2'c l'#$F4
+    + #$EC'i t'#$E3#$EC't'#$15'r'#$F4#$F2'ng x cao x s'#$F4#$EC' m'#$E0'u'#$11
+    + #$F0'en, vi'#$EA#$CC'n tr'#$E3#$EC'ng'#$11'th'#$FD#$F5#$CC'ng (16 x 16)'#$11
+    + 'm'#$F5#$D2' c'#$FD#$D2'a s'#$F4#$D2' m'#$F5#$EC'i'#$0E'phi'#$EA'n b',
+    'a'#$D2'n 0.1'#$17'~Ki'#$EA#$D2'm tra/s'#$FD#$D2'a '#$F0'i'#$DE'a...'#$09
+    + '~Th'#$FD' mu'#$F2'c'#$0D'Th'#$FD' mu'#$F2'c ~cha'#$1C'~Tri'#$CC'nh duy'#$EA
+    + #$F2't t'#$EA#$F2'p OS2-Zero'#$10'~Xu'#$E2#$EC't th'#$F4#$EC'ng k'#$EA#$05
+    + #$D0#$F3'~ng'#$0B'T'#$EA#$F2'p ~l'#$EA#$F2'nh'#$14#$D0'i'#$F2'nh ~da'#$F2
+    + 'ng '#$F0'i'#$DE'a...'#$19'Tri'#$CC'nh qua'#$D2'n ly'#$EC' t'#$E1'c ~vu'#$F2
+    + #$0C'A'#$D2'nh ~bitmap'#$13'~Nh'#$E2#$F2'p th'#$F4#$EC'ng k'#$EA'...'#$15
+    + 'Th'#$F4'ng tin ~h'#$EA#$F2' th'#$F4#$EC'ng'#$10#$D0'a'#$D2'~o v'#$F9'ng cho'#$F2
+    + 'n'#$18'D'#$E2#$EC'u nh'#$E3#$EC'c l'#$EA#$F2'n',
+    'h '#$F5#$D2' '#$F0#$E2'~y'#$13'Danh ~s'#$E1'ch c'#$FD#$D2'a s'#$F4#$D2
+    + #$14'~S'#$FD#$D2'a (S'#$F4#$D2' ghi ch'#$E9'p)'#$12'Tri'#$CC'nh duy'#$EA
+    + #$F2't ~web'#$10'~Kh'#$F4'ng s'#$E3#$EC'p x'#$EA#$EC'p'#$05'~M'#$F5#$EC
+    + 'i'#$04'~M'#$F5#$D2#$1A'Thi'#$EA#$EC't l'#$E2#$F2'p ~h'#$EA#$F2' th'#$F4
+    + #$EC'ng...'#$0C'Thu'#$F4#$F2'c ~t'#$ED'nh'#$0A'S'#$E3#$EC'~p '#$F0#$E3#$F2
+    + 't'#$17'Th'#$F4#$EC'ng k'#$EA' ~chi ti'#$EA#$EC't...'#$0A'S'#$E3#$EC'p ~x'#$EA
+    + #$EC'p'#$0B'Thi'#$EA#$EC't l'#$E2#$F2'p'#$0B'Trang 1 / 1-M'#$E0'n hi'#$CC
+    + 'nh n'#$EA#$CC'n '#$F0#$F4#$D2'i ng'#$F4'n ng'#$FD#$DE' ngay l'#$E2#$F2
+    + 'p t'#$FD#$EC'c.'#$05,
+    '~C'#$E3#$EC't'#$09'S~ao ch'#$E9'p'#$04'~D'#$E1'n'#$0F'Cho'#$F2'n ~t'#$E2
+    + #$EC't ca'#$D2#$09'L'#$E0'm ~t'#$FD#$F5'i'#$07'~X'#$F3'a...'#$0C#$D0#$F4
+    + #$D2'i ~t'#$EA'n...');
+  NtOfs : Array[0..14111] Of LongInt = (
+    0, 20, 47, 56, 65, 75, -1, 85, 92, 107, 115, 129,
+    144, 160, 172, 182, 191, 203, 217, 224, 257, 274, 301, 307,
+    319, 332, 351, 369, 378, 394, 399, 408, 421, 429, 445, 458,
+    471, 489, 506, -1, -1, -1, -1, -1, -1, 523, 535, 558,
+    574, 586, 605, 621, 644, 669, 701, 707, 722, 730, 740, -1,
+    -1, 751, 756, 760, 769, -1, 778, -1, 784, 808, 828, 836,
+    844, 852, -1, 859, -1, -1, -1, -1, -1, -1, 867, 879,
+    891, 900, -1, 907, 915, 930, 938, 950, 977, 983, 998, 1016,
+    1034, 1049, 1064, 1079, 1098, 1116, 1123, 1142, 1150, 1174, 1187, 1195,
+    1210, 1226, 1237, 1260, 1284, -1, 1299, 1321, 1325, 1338, 1350, 1354,
+    -1, 1376, 1397, 1419, 1431, 1442, -1, 1458, 1476, 1484, 1493, 1499,
+    1511, 1537, -1, 1553, 1566, 1580, 1587, 1595, 1606, 1743, 1748, 1754,
+    1776, 1782, 1788, 1803, 1821, 1842, -1, 1852, 1873, 1880, 1891, 1903,
+    1912, 1924, 1934, -1, 1945, 1961, 1969, -1, 1977, -1, 1990, 1997,
+    2015, 2030, 2047, 2104, -1, 2120, 2126, 2147, 2158, 2168, 2189, 2205,
+    2224, 2240, -1, 2245, 2252, 2274, 2299, -1, -1, 2304, 2333, 2348,
+    2362, 2382, 2388, 2394, 2399, 2404, -1, 2431, -1, 2453, 2480, 2485,
+    2519, 2563, 2573, 2582, 2595, 2602, 2606, 2615, 2633, -1, 2647, 2661,
+    -1, 2676, 2701, 2706, 2712, -1, -1, 2728, -1, 2744, 2768, 2777,
+    -1, 2782, 2794, 2805, 2819, 2835, 2842, 2850, 2857, 2866, 2871, 2898,
+    2916, 2930, -1, 2945, 2950, -1, 2957, -1, 2964, -1, -1, 2969,
+    2986, -1, 2995, 3000, 3019, -1, 3033, 3052, 3063, -1, 3082, 3101,
+    3128, -1, 3151, 3158, 3165, 3181, 3201, 3214, -1, -1, -1, 3224,
+    3234, 3238, 3424, -1, 3438, 3476, -1, 3486, 3495, -1, 3513, 3525,
+    3535, -1, 3549, 3572, 3578, 3584, 3602, 3612, 3630, 3637, 3641, 3650,
+    3656, 3667, -1, -1, -1, 3694, 3702, 3710, 3725, 3739, 3753, 3778,
+    3790, 3804, 3818, 3831, -1, -1, 3837, 3858, 3872, 3900, 4043, 4054,
+    4071, 4109, -1, -1, 4131, 4138, 4152, 4158, 4174, 4182, 4199, -1,
+    4214, 4228, 4246, 4259, 4269, 4281, 4298, 4307, -1, 4319, 4327, 4336,
+    4352, 4368, 4376, 4392, 4431, 4473, 4480, 4515, 4577, 4595, 4627, 4653,
+    4677, 4682, 4692, 4709, 4719, -1, 4731, -1, -1, -1, -1, -1,
+    -1, -1, -1, 4747, -1, 4765, 4786, 4807, 4834, 4842, 4869, 4887,
+    4900, 4920, 4943, 4959, 4983, 5013, 5021, 5034, 5041, 5055, 5100, 5122,
+    5130, 5144, 5158, 5175, 5188, 5209, 5239, 5257, 5274, 5292, 5304, 5332,
+    5344, 5360, 5385, 5408, 5422, 5438, 5459, 5478, 5495, 5520, 5539, 5559,
+    5584, 5602, 5626, 5645, 5657, 5666, 5676, 5698, 5712, 5722, 5750, 5772,
+    5779, 5792, 5825, 5835, 5848, 5859, 5875, 5887, 5900, 5917, 5938, 5967,
+    5975, 5983, 5993, -1, 6003, 6017, 6035, 6041, 6057, 6071, 6094, 6101,
+    6109, 6118, 6135, 6152, 6161, 6197, 6212, 6244, 6250, 6259, 6267, 6297,
+    6313, 6325, 6343, 6350, 6361, 6372, 6384, 6395, 6407, 6417, 6434, 6447,
+    -1, -1, -1, -1, -1, -1, 6459, 6469, 6491, 6509, 6523, 6541,
+    6559, 6581, 6608, 6639, 6645, 6659, 6670, 6677, -1, -1, 6684, 6688,
+    6692, 6701, -1, 6710, -1, 6719, 6744, 6770, 6779, 6785, 6792, -1,
+    6798, -1, -1, -1, -1, -1, -1, 6811, 6822, 6831, 6838, -1,
+    6845, 6857, 6879, 6897, 6915, 6941, 6949, 6960, 6974, 6988, 6999, 7010,
+    7021, 7036, 7050, 7058, 7076, 7083, 7106, 7120, 7133, 7156, 7182, 7195,
+    7227, 7258, -1, 7275, 7306, 7315, 7340, 7354, 7361, -1, 7381, 7398,
+    7415, 7431, 7436, -1, 7447, 7464, 7469, 7475, 7480, 7497, 7523, -1,
+    7539, 7554, 7572, 7579, 7585, 7601, 7800, 7804, 7810, 7835, 7840, 7848,
+    7863, 7876, 7891, -1, 7897, 7919, 7928, 7941, 7955, 7967, 7981, 7994,
+    -1, 8004, 8020, 8032, -1, 8040, -1, 8064, 8069, 8094, 8115, 8135,
+    8205, -1, 8223, 8228, 8244, 8254, 8263, 8285, 8305, 8328, 8355, -1,
+    8359, 8367, 8395, 8430, -1, -1, 8439, 8470, 8494, 8515, 8533, 8540,
+    8547, 8552, 8557, -1, 8589, -1, 8615, 8643, 8648, 8684, 8735, 8749,
+    8762, 8773, 8784, 8790, 8799, 8825, -1, 8836, 8857, -1, 8879, 8920,
+    8935, 8941, -1, -1, 8960, -1, 8974, 9001, 9010, -1, 9021, 9039,
+    9055, 9074, 9093, 9099, 9108, 9117, 9125, 9133, 9165, 9178, 9189, -1,
+    9201, 9207, -1, 9213, -1, 9222, -1, -1, 9226, 9243, -1, 9253,
+    9259, 9281, -1, 9296, 9319, 9337, -1, 9357, 9381, 9417, -1, 9441,
+    9450, 9466, 9479, 9493, 9512, -1, -1, -1, 9524, 9532, 9540, 9768,
+    -1, 9780, 9819, -1, 9829, 9840, -1, 9858, 9875, 9884, -1, 9900,
+    9933, 9941, 9947, 9972, 9984, 10009, 10020, 10027, 10039, 10047, 10066, -1,
+    -1, -1, 10092, 10098, 10110, 10132, 10154, 10178, 10211, 10222, 10233, 10248,
+    10269, -1, -1, 10276, 10295, 10315, 10354, 10520, 10531, 10552, 10609, -1,
+    -1, 10637, 10644, 10654, 10661, 10681, 10689, 10706, -1, 10724, 10743, 10765,
+    10787, 10798, 10819, 10845, 10856, -1, 10870, 10879, 10889, 10909, 10923, 10932,
+    10947, 10995, 11035, 11045, 11089, 11164, 11192, 11226, 11249, 11267, 11273, 11284,
+    11298, 11321, -1, 11338, -1, -1, -1, -1, -1, -1, -1, -1,
+    11360, -1, 11378, 11408, 11431, 11464, 11469, 11500, 11515, 11528, 11548, 11575,
+    11594, 11622, 11668, 11677, 11689, 11700, 11714, 11760, 11784, 11792, 11808, 11820,
+    11844, 11863, 11894, 11927, 11942, 11962, 11982, 11993, 12019, 12026, 12044, 12067,
+    12091, 12100, 12115, 12135, 12157, 12179, 12205, 12230, 12245, 12263, 12285, 12308,
+    12321, 12334, 12339, 12347, 12374, 12384, 12393, 12417, 12427, 12437, 12453, 12489,
+    12497, 12506, 12515, 12530, 12538, 12549, 12565, 12589, 12618, 12627, 12636, 12645,
+    -1, 12654, 12667, 12688, 12694, 12707, 12722, 12744, 12751, 12759, 12768, 12778,
+    12794, 12803, 12839, 12852, 12879, 12889, 12911, 12918, 12943, 12955, 12968, 12984,
+    12990, 12996, 13005, 13017, 13028, 13042, 13052, 13063, 13079, -1, -1, -1,
+    -1, -1, -1, 13089, 13102, 13131, 13149, 13163, 13188, 13206, 13235, 13262,
+    13300, 13308, 13325, 13339, 13347, -1, -1, 13354, 13360, 13365, 13375, -1,
+    13389, -1, 13396, 13415, 13440, -1, 13447, 13459, -1, 13465, -1, -1,
+    -1, -1, -1, -1, 13476, 13488, 13498, -1, -1, 13505, 13516, 13542,
+    13553, 13579, 13607, 13614, 13625, 13639, 13653, 13664, 13675, 13686, 13701, 13715,
+    13723, 13743, 13750, 13770, 13792, 13805, 13831, 13856, 13870, 13898, 13929, -1,
+    13943, 13975, 13983, 14006, 14024, 14030, -1, 14048, 14065, 14083, -1, 14101,
+    -1, 14111, 14135, 14141, 14151, 14156, 14166, 14195, -1, 14213, 14228, 14246,
+    14253, 14261, 14272, 14456, 14463, 14472, 14491, 14499, 14507, 14522, 14534, 14547,
+    -1, 14558, 14580, 14589, 14602, 14616, 14635, 14651, 14667, -1, 14677, 14695,
+    14706, -1, 14713, -1, 14736, 14744, 14766, 14784, 14808, 14885, -1, 14898,
+    14906, 14925, 14935, 14945, 14967, 14988, 15011, 15039, -1, 15044, 15053, 15082,
+    15120, -1, -1, 15129, 15169, 15192, 15211, 15235, 15242, 15247, 15252, 15257,
+    -1, 15284, -1, 15311, 15341, 15348, 15387, 15435, 15447, 15456, 15472, 15480,
+    15486, 15499, 15524, -1, 15538, 15558, -1, 15579, 15614, 15621, 15628, -1,
+    -1, 15648, -1, 15661, 15683, 15702, -1, 15715, 15738, 15754, 15773, 15794,
+    15802, 15812, 15821, 15827, 15838, 15865, 15876, 15887, -1, 15901, 15907, -1,
+    15915, -1, 15923, -1, -1, 15927, 15948, -1, 15960, 15963, 15983, -1,
+    16001, 16018, 16029, -1, 16044, 16072, 16102, -1, 16123, 16131, 16143, 16160,
+    16175, 16195, -1, -1, -1, 16209, 16218, 16223, 16448, -1, 16462, 16496,
+    -1, 16504, 16513, -1, 16533, 16547, 16558, -1, 16575, 16619, 16627, 16634,
+    16654, 16668, 16691, 16696, 16704, 16717, 16724, 16735, -1, -1, -1, 16758,
+    16766, 16777, 16798, 16817, 16838, 16866, 16879, 16892, 16909, 16929, -1, -1,
+    16936, 16956, 16970, 17001, 17158, 17172, 17193, 17248, -1, -1, 17277, 17284,
+    17291, 17301, 17318, 17326, 17343, -1, 17360, 17376, 17393, 17410, 17421, 17438,
+    17457, 17472, -1, 17490, 17496, 17503, 17523, 17539, 17559, 17581, 17622, 17659,
+    17670, 17724, 17789, 17815, 17862, 17887, 17908, 17913, 17923, 17938, 17954, -1,
+    17969, -1, -1, -1, -1, -1, -1, -1, -1, 17990, -1, 18009,
+    18037, 18062, 18087, 18091, 18118, 18136, 18149, 18167, 18199, 18215, 18241, 18278,
+    18284, 18297, 18314, 18332, 18379, 18405, 18414, 18429, 18444, 18462, 18483, 18516,
+    18552, 18571, 18588, 18611, 18622, 18650, 18659, 18673, 18696, 18723, 18730, 18747,
+    18767, 18786, 18810, 18840, 18864, 18887, 18912, 18933, 18956, 18971, 18986, 18991,
+    18997, 19024, 19036, 19049, 19078, 19086, 19097, 19111, 19152, 19161, 19168, 19177,
+    19196, 19208, 19222, 19240, 19261, 19290, 19298, 19306, 19316, -1, 19326, 19334,
+    19352, 19358, 19373, 19385, 19409, 19416, 19425, 19434, 19455, 19472, 19480, 19512,
+    19527, 19560, 19569, 19578, 19588, 19615, 19634, 19646, 19666, 19673, 19687, 19699,
+    19712, 19724, 19739, 19750, 19767, 19787, -1, -1, -1, -1, -1, -1,
+    19800, 19809, 19840, 19856, 19868, 19895, 19911, 19942, 19967, 20007, 20011, 20025,
+    20043, 20051, -1, -1, 20058, 20065, 20071, 20082, -1, 20098, -1, 20106,
+    20133, 20164, 20171, 20178, 20188, -1, 20194, -1, -1, -1, -1, -1,
+    -1, 20209, 20220, 20229, 20236, -1, 20243, 20254, 20273, 20288, 20312, 20339,
+    20349, 20361, 20376, 20391, 20403, 20415, 20427, 20443, 20458, 20467, 20484, 20490,
+    20510, 20526, 20535, 20551, 20568, 20576, 20610, 20634, -1, 20650, 20680, 20686,
+    20706, 20720, 20727, -1, 20744, 20762, 20777, 20795, 20801, -1, 20812, 20838,
+    20843, 20850, 20856, 20866, 20887, -1, 20902, 20917, 20935, 20942, 20947, 20955,
+    21115, 21119, 21126, 21150, 21155, 21166, 21187, 21204, 21222, -1, 21228, 21248,
+    21255, 21266, 21278, 21288, 21307, 21327, -1, 21334, 21349, 21362, -1, 21372,
+    -1, 21398, 21407, 21426, 21446, 21464, 21531, -1, 21552, 21557, 21573, 21586,
+    21596, 21615, 21633, 21654, 21674, -1, 21682, 21691, 21711, 21744, -1, -1,
+    21748, 21783, 21800, 21819, 21840, 21848, 21854, 21859, 21864, -1, 21897, -1,
+    21918, 21945, 21951, 21983, 22032, 22047, 22055, 22066, 22073, 22079, 22089, 22110,
+    -1, 22122, 22136, -1, 22151, 22190, 22199, 22204, -1, -1, 22218, -1,
+    22231, 22253, 22267, -1, 22278, 22293, 22306, 22328, 22344, 22350, 22359, 22367,
+    22375, 22385, 22418, 22435, 22447, -1, 22462, 22467, -1, 22475, -1, 22484,
+    -1, -1, 22489, 22532, -1, 22548, 22554, 22574, -1, 22593, 22611, 22620,
+    -1, 22633, 22658, 22695, -1, 22717, 22725, 22732, 22753, 22768, 22790, -1,
+    -1, -1, 22801, 22810, 22817, 23031, -1, 23042, 23076, -1, 23087, 23096,
+    -1, 23113, 23127, 23136, -1, 23150, 23187, 23196, 23201, 23219, 23229, 23250,
+    23257, 23264, 23276, 23282, 23305, -1, -1, -1, 23331, 23339, 23351, 23370,
+    23392, 23413, 23449, 23465, 23481, 23499, 23517, -1, -1, 23525, 23545, 23558,
+    23584, 23747, 23758, 23775, 23829, -1, -1, 23852, 23860, 23870, 23878, 23893,
+    23900, 23916, -1, 23931, 23947, 23968, 23990, 24002, 24026, 24040, 24054, -1,
+    24071, 24078, 24086, 24102, 24120, 24132, 24142, 24186, 24221, 24232, 24271, 24339,
+    24365, 24397, 24420, 24439, 24446, 24458, 24473, 24490, -1, 24513, -1, -1,
+    -1, -1, -1, -1, -1, -1, 24531, -1, 24550, 24575, 24593, 24621,
+    24627, 24655, 24672, 24685, 24705, 24732, 24746, 24771, 24807, 24815, 24827, 24842,
+    24859, 24899, 24924, 24931, 24948, 24957, 24979, 24993, 25023, 25051, 25068, 25085,
+    25104, 25116, 25144, 25150, 25166, 25187, 25206, 25215, 25235, 25255, 25276, 25292,
+    25313, 25331, 25345, 25368, 25383, 25408, 25424, 25438, 25444, 25452, 25473, 25483,
+    25494, 25518, 25529, 25538, 25554, 25590, 25598, 25607, 25617, 25630, 25639, 25651,
+    25665, 25688, 25717, 25727, 25737, 25748, -1, 25759, 25771, 25789, 25794, 25805,
+    25818, 25833, 25839, 25847, 25853, 25870, 25892, 25902, 25935, 25948, 25984, 25992,
+    26004, 26010, 26029, 26045, 26059, 26075, 26081, 26089, 26100, 26112, 26123, 26141,
+    26151, 26167, 26180, -1, -1, -1, -1, -1, -1, 26192, 26211, 26234,
+    26250, 26262, 26281, 26297, 26320, 26345, 26377, 26382, 26399, 26412, 26419, -1,
+    -1, 26428, 26438, 26446, 26460, -1, 26468, -1, 26477, 26502, 26527, 26536,
+    26544, 26553, -1, 26560, -1, -1, -1, -1, -1, -1, 26569, 26576,
+    26586, 26593, -1, 26600, 26613, 26633, 26647, 26658, 26685, 26691, 26703, 26718,
+    26733, 26745, 26757, 26769, 26785, 26800, 26806, 26824, 26833, 26848, 26864, 26874,
+    26898, 26921, 26934, 26952, 26974, -1, 26990, 27012, 27019, 27035, 27054, 27060,
+    -1, 27076, 27088, 27104, 27117, 27124, -1, 27137, 27155, 27161, 27168, 27179,
+    27191, 27213, -1, 27228, 27244, 27261, 27268, 27275, 27292, 27479, 27486, 27493,
+    27506, 27512, 27520, 27533, 27546, 27558, -1, 27569, 27597, 27604, 27615, 27627,
+    27644, 27660, 27673, -1, 27679, 27691, 27699, -1, 27706, -1, 27724, 27732,
+    27746, 27764, 27780, 27841, -1, 27851, 27860, 27876, 27890, 27903, 27925, 27944,
+    27964, 27985, -1, 27990, 27999, 28022, 28061, -1, -1, 28067, 28099, 28117,
+    28137, 28156, 28163, 28170, 28180, 28186, -1, 28222, -1, 28247, 28288, 28294,
+    28327, 28370, 28380, 28388, 28399, 28406, 28412, 28422, 28441, -1, 28452, 28467,
+    28483, 28488, 28531, 28542, 28548, -1, -1, 28562, -1, 28576, 28608, 28619,
+    -1, 28632, 28644, 28657, 28670, 28687, 28700, 28709, 28724, 28732, 28739, 28775,
+    28790, 28801, -1, 28814, 28820, -1, 28826, -1, 28832, -1, -1, 28837,
+    28862, -1, 28877, 28883, 28901, -1, 28924, 28938, 28954, -1, 28969, 28991,
+    29030, -1, 29058, 29065, 29072, 29089, 29101, 29116, -1, -1, -1, 29127,
+    29137, 29141, 29341, -1, 29352, 29387, 29398, 29405, 29415, -1, 29432, 29443,
+    29456, -1, 29469, 29507, 29516, 29522, 29539, 29555, 29572, 29581, 29590, 29605,
+    29613, 29638, -1, -1, -1, 29671, 29677, 29685, 29703, 29720, 29733, 29753,
+    29766, 29781, 29794, 29816, -1, -1, 29827, 29848, 29861, 29896, 30076, 30085,
+    30098, 30151, -1, -1, 30169, 30176, 30184, 30191, 30208, 30220, 30241, -1,
+    30256, 30280, 30297, 30313, 30323, 30338, 30345, 30356, -1, 30370, 30378, 30387,
+    30405, 30419, 30434, 30447, 30485, 30522, 30533, 30568, 30636, 30655, 30682, 30709,
+    30727, 30734, 30747, 30762, 30776, -1, 30790, -1, -1, -1, -1, -1,
+    -1, -1, -1, 30808, -1, 30823, 30851, 30871, 30897, 30907, 30934, 30957,
+    30972, 30997, 31033, 31056, 31087, 31129, 31142, 31155, 31178, 31193, 31246, 31269,
+    31282, 31298, 31317, 31344, 31364, 31404, 31436, 31459, 31478, 31495, 31506, 31531,
+    31539, 31550, 31579, 31593, 31600, 31617, 31633, 31652, 31669, 31686, 31705, 31725,
+    31746, 31762, 31781, 31795, 31811, 31817, 31823, 31850, 31864, 31874, 31905, 31916,
+    31926, 31935, 31965, 31974, 31982, 31989, 32005, 32014, 32025, 32045, 32068, 32096,
+    32104, 32112, 32127, -1, 32142, 32152, 32173, 32181, 32196, 32214, 32242, 32251,
+    32259, 32268, 32281, 32298, 32314, 32353, 32368, 32400, 32406, 32421, 32430, 32455,
+    32478, 32492, 32511, 32517, 32529, 32544, 32557, 32568, 32582, 32592, 32615, 32630,
+    -1, -1, -1, -1, -1, -1, 32646, 32660, 32684, 32702, 32716, 32736,
+    32754, 32778, 32805, 32838, 32846, 32859, 32868, 32875, -1, -1, 32885, 32891,
+    32896, 32908, -1, 32922, -1, 32930, 32957, 32982, 32991, 32998, 33011, -1,
+    33016, -1, -1, -1, -1, -1, -1, 33035, 33048, 33059, 33066, -1,
+    33074, 33086, 33105, 33121, 33136, 33166, 33173, 33195, 33220, 33245, 33267, 33289,
+    33311, 33337, 33362, 33373, 33397, 33405, 33425, 33441, 33452, 33470, 33492, 33506,
+    33540, 33566, -1, 33585, 33610, 33619, 33647, 33662, 33670, -1, 33693, 33711,
+    33735, 33751, 33757, -1, 33770, 33789, 33795, 33801, 33812, 33828, 33850, -1,
+    33864, 33878, 33896, 33904, 33912, 33923, 34100, 34106, 34112, 34138, 34146, 34154,
+    34168, 34182, 34201, -1, 34211, 34231, 34240, 34253, 34267, 34281, 34296, 34313,
+    -1, 34323, 34335, 34347, -1, 34354, -1, 34372, 34379, 34399, 34419, 34441,
+    34520, -1, 34538, 34547, 34567, 34580, 34592, 34610, 34630, 34651, 34673, -1,
+    34677, 34685, 34712, 34741, -1, -1, 34747, 34772, 34795, 34814, 34834, 34841,
+    34849, 34857, 34867, -1, 34899, -1, 34924, 34959, 34966, 35003, 35052, 35063,
+    35072, 35086, 35094, 35099, 35108, 35134, -1, 35152, 35168, -1, 35185, 35209,
+    35219, 35225, -1, -1, 35238, -1, 35254, 35282, 35294, -1, 35305, 35321,
+    35337, 35358, 35376, 35393, 35402, 35419, 35426, 35434, 35466, 35489, 35498, -1,
+    35519, 35525, -1, 35533, -1, 35542, -1, -1, 35546, 35570, -1, 35583,
+    35589, 35614, -1, 35633, 35652, 35664, -1, 35681, 35706, 35745, -1, 35770,
+    35780, 35791, 35809, 35825, 35844, -1, -1, -1, 35865, 35875, 35880, 36080,
+    -1, 36089, 36120, -1, 36128, 36139, -1, 36158, 36173, 36183, -1, 36201,
+    36241, 36252, 36260, 36279, 36291, 36307, 36317, 36325, 36340, 36348, 36365, -1,
+    -1, -1, 36390, 36399, 36413, 36434, 36447, 36470, 36508, 36524, 36540, 36563,
+    36585, -1, -1, 36596, 36617, 36629, 36664, 36827, 36838, 36860, 36918, -1,
+    -1, 36942, 36950, 36958, 36967, 36987, 36995, 37012, -1, 37026, 37045, 37061,
+    37084, 37095, 37109, 37128, 37136, -1, 37147, 37154, 37162, 37183, 37199, 37211,
+    37225, 37267, 37313, 37325, 37369, 37453, 37474, 37508, 37539, 37559, 37567, 37582,
+    37597, 37613, -1, 37628, -1, -1, -1, -1, -1, -1, -1, -1,
+    37644, -1, 37663, 37697, 37724, 37758, 37765, 37796, 37820, 37834, 37858, 37897,
+    37917, 37946, 37987, 37999, 38015, 38027, 38050, 38107, 38134, 38149, 38166, 38180,
+    38206, 38223, 38254, 38287, 38311, 38330, 38353, 38364, 38392, 38401, 38418, 38439,
+    38460, 38470, 38486, 38509, 38530, 38545, 38570, 38594, 38615, 38635, 38652, 38681,
+    38703, 38721, 38726, 38735, 38760, 38771, 38784, 38809, 38821, 38831, 38846, 38881,
+    38890, 38901, 38913, 38927, 38937, 38950, 38966, 38987, 39016, 39024, 39032, 39041,
+    -1, 39050, 39057, 39070, 39074, 39084, 39095, 39108, 39116, 39126, 39133, 39148,
+    39162, 39174, 39207, 39221, 39252, 39259, 39272, 39281, 39300, 39315, 39324, 39340,
+    39346, 39356, 39367, 39375, 39387, 39399, 39411, 39429, 39441, -1, -1, -1,
+    -1, -1, -1, 39456, 39466, 39489, 39505, 39517, 39536, 39552, 39575, 39600,
+    39632, 39638, 39652, 39663, 39672, -1, -1, 39681, 39686, 39692, 39703, -1,
+    39710, -1, 39716, 39738, 39759, 39767, 39774, 39781, -1, 39787, -1, -1,
+    -1, -1, -1, -1, 39796, 39809, 39818, 39825, -1, 39832, 39840, 39858,
+    39866, 39878, 39902, 39907, 39920, 39936, 39952, 39965, 39978, 39991, 40008, 40024,
+    40032, 40052, 40060, 40075, 40087, 40094, 40106, 40120, 40128, 40150, 40174, -1,
+    40187, 40211, 40217, 40233, 40243, 40250, -1, 40272, 40288, 40306, 40315, 40322,
+    -1, 40334, 40352, 40359, 40368, 40374, 40386, 40408, -1, 40423, 40441, 40459,
+    40466, 40473, 40486, 40624, 40630, 40638, 40658, 40664, 40670, 40684, 40696, 40718,
+    -1, 40731, 40751, 40758, 40769, 40781, 40791, 40801, 40811, -1, 40820, 40835,
+    40843, -1, 40851, -1, 40861, 40869, 40886, 40903, 40919, 40966, -1, 40979,
+    40985, 41003, 41014, 41026, 41041, 41054, 41071, 41088, -1, 41092, 41099, 41121,
+    41150, -1, -1, 41157, 41184, 41198, 41212, 41232, 41238, 41244, 41249, 41254,
+    -1, 41285, -1, 41303, 41331, 41336, 41371, 41413, 41421, 41430, 41441, 41448,
+    41454, 41463, 41481, -1, 41493, 41505, -1, 41518, 41542, 41550, 41557, -1,
+    -1, 41571, -1, 41583, 41606, 41615, -1, 41620, 41630, 41639, 41652, 41668,
+    41672, 41680, 41689, 41696, 41702, 41733, 41755, 41767, -1, 41779, 41784, -1,
+    41792, -1, 41799, -1, -1, 41804, 41819, -1, 41828, 41834, 41852, -1,
+    41866, 41880, 41889, -1, 41903, 41922, 41951, -1, 41974, 41983, 41987, 42003,
+    42022, 42035, -1, -1, -1, 42045, 42053, 42057, 42253, -1, 42265, 42300,
+    -1, 42308, 42317, -1, 42333, 42343, 42352, -1, 42367, 42396, 42403, 42408,
+    42422, 42431, 42451, 42458, 42462, 42471, 42477, 42493, -1, -1, -1, 42518,
+    42526, 42534, 42547, 42561, 42574, 42596, 42606, 42616, 42626, 42639, -1, -1,
+    42646, 42665, 42673, 42701, 42846, 42852, 42865, 42906, -1, -1, 42921, 42928,
+    42943, 42953, 42964, 42971, 42987, -1, 43000, 43013, 43028, 43039, 43049, 43060,
+    43078, 43091, -1, 43107, 43114, 43122, 43139, 43153, 43161, 43175, 43213, 43253,
+    43261, 43295, 43359, 43375, 43403, 43432, 43454, 43459, 43469, 43478, 43490, -1,
+    43503, -1, -1, -1, -1, -1, -1, -1, -1, 43517, -1, 43538,
+    43557, 43578, 43605, 43614, 43635, 43653, 43664, 43682, 43703, 43718, 43744, 43778,
+    43785, 43794, 43801, 43817, 43855, 43874, 43881, 43897, 43908, 43924, 43937, 43959,
+    43990, 44008, 44026, 44042, 44054, 44080, 44091, 44106, 44130, 44150, 44162, 44176,
+    44201, 44222, 44239, 44261, 44279, 44297, 44321, 44337, 44357, 44373, 44387, 44396,
+    44405, 44428, 44441, 44451, 44472, 44490, 44499, 44511, 44538, 44547, 44559, 44571,
+    44589, 44603, 44620, 44636, 44655, 44683, 44691, 44699, 44707, -1, 44715, 44722,
+    44732, 44737, 44750, 44762, 44781, 44790, 44797, 44804, 44818, 44833, 44840, 44871,
+    44884, 44912, 44918, 44932, 44936, 44959, 44977, 44988, 45000, 45004, 45010, 45019,
+    45030, 45041, 45054, 45063, 45082, 45093, -1, -1, -1, -1, -1, -1,
+    45106, 45115, 45133, 45147, 45157, 45171, 45185, 45203, 45226, 45253, 45259, 45269,
+    45280, 45286, -1, -1, 45294, 45298, 45303, 45312, -1, 45324, -1, 45333,
+    45354, 45377, 45383, 45387, 45393, -1, 45397, -1, -1, -1, -1, -1,
+    -1, 45410, 45417, 45425, 45431, -1, 45436, 45443, 45455, 45466, 45476, 45491,
+    45497, 45506, 45518, 45530, 45539, 45548, 45557, 45570, 45582, 45588, 45608, 45613,
+    45628, 45639, 45645, 45659, 45672, 45680, 45705, 45723, -1, 45737, 45763, 45770,
+    45788, 45800, 45804, -1, 45825, 45843, 45863, 45876, 45881, -1, 45890, 45903,
+    45908, 45914, 45920, 45936, 45953, -1, 45964, 45978, 45992, 45999, 46006, 46018,
+    46158, 46163, 46167, 46182, 46186, 46191, 46204, 46212, 46224, -1, 46229, 46243,
+    46248, 46257, 46267, 46278, 46290, 46302, -1, 46309, 46320, 46326, -1, 46331,
+    -1, 46342, 46347, 46360, 46373, 46387, 46436, -1, 46446, 46452, 46467, 46477,
+    46486, 46500, 46513, 46526, 46539, -1, 46543, 46552, 46572, 46601, -1, -1,
+    46606, 46629, 46644, 46656, 46675, 46682, 46686, 46691, 46698, -1, 46726, -1,
+    46749, 46773, 46777, 46807, 46843, 46850, 46857, 46865, 46872, 46877, 46886, 46907,
+    -1, 46918, 46931, -1, 46945, 46970, 46975, 46980, -1, -1, 46991, -1,
+    47002, 47024, 47033, -1, 47041, 47052, 47061, 47074, 47090, 47096, 47103, 47107,
+    47117, 47124, 47152, 47165, 47175, -1, 47189, 47194, -1, 47201, -1, 47210,
+    -1, -1, 47214, 47239, -1, 47252, 47256, 47267, -1, 47279, 47289, 47307,
+    -1, 47315, 47333, 47355, -1, 47371, 47376, 47387, 47403, 47419, 47431, -1,
+    -1, -1, 47441, 47448, 47454, 47640, -1, 47646, 47671, -1, 47679, 47687,
+    -1, 47699, 47712, 47721, -1, 47732, 47753, 47761, 47766, 47780, 47789, 47804,
+    47809, 47814, 47823, 47829, 47844, -1, -1, -1, 47865, 47869, 47876, 47889,
+    47903, 47916, 47938, 47946, 47958, 47969, 47984, -1, -1, 47991, 48009, 48019,
+    48046, 48189, 48199, 48216, 48262, -1, -1, 48281, 48288, 48295, 48301, 48312,
+    48318, 48333, -1, 48344, 48359, 48372, 48382, 48392, 48403, 48414, 48425, -1,
+    48445, 48451, 48458, 48470, 48482, 48488, 48502, 48536, 48566, 48576, 48608, 48666,
+    48682, 48701, 48719, 48731, 48736, 48745, 48758, 48770, -1, 48781, -1, -1,
+    -1, -1, -1, -1, -1, -1, 48795, -1, 48811, 48828, 48843, 48861,
+    48866, 48888, 48905, 48917, 48934, 48957, 48971, 48993, 49029, 49034, 49043, 49059,
+    49070, 49101, 49115, 49121, 49136, 49146, 49159, 49172, 49196, 49221, 49238, 49253,
+    49268, 49277, 49301, 49312, 49326, 49344, 49364, 49374, 49390, 49408, 49425, 49446,
+    49469, 49488, 49505, 49524, 49541, 49565, 49583, 49596, 49604, 49614, 49635, 49648,
+    49658, 49682, 49691, 49698, 49712, 49740, 49750, 49760, 49770, 49785, 49795, 49808,
+    49824, 49844, 49873, 49881, 49889, 49897, -1, 49905, 49911, 49927, 49934, 49947,
+    49961, 49977, 49988, 49998, 50005, 50019, 50033, 50046, 50079, 50093, 50121, 50131,
+    50144, 50154, 50180, 50196, 50206, 50222, 50228, 50237, 50249, 50257, 50269, 50282,
+    50294, 50312, 50324, -1, -1, -1, -1, -1, -1, 50340, 50350, 50373,
+    50388, 50399, 50418, 50433, 50456, 50480, 50512, 50518, 50534, 50548, 50557, -1,
+    -1, 50568, 50574, 50579, 50589, -1, 50596, -1, 50602, 50620, 50640, 50649,
+    50655, 50662, -1, 50667, -1, -1, -1, -1, -1, -1, 50676, 50686,
+    50694, 50700, -1, 50706, 50715, 50735, 50744, 50754, 50779, 50785, 50797, 50812,
+    50827, 50839, 50851, 50863, 50879, 50894, 50902, 50922, 50930, 50943, 50955, 50963,
+    50976, 50991, 51001, 51025, 51049, -1, 51063, 51087, 51092, 51108, 51118, 51123,
+    -1, 51148, 51164, 51182, 51192, 51198, -1, 51209, 51227, 51234, 51243, 51249,
+    51260, 51285, -1, 51300, 51319, 51337, 51344, 51352, 51362, 51501, 51507, 51515,
+    51535, 51541, 51547, 51562, 51575, 51597, -1, 51608, 51628, 51634, 51644, 51655,
+    51666, 51678, 51689, -1, 51698, 51711, 51720, -1, 51728, -1, 51738, 51746,
+    51760, 51774, 51792, 51854, -1, 51872, 51878, 51898, 51909, 51919, 51932, 51943,
+    51957, 51972, -1, 51976, 51983, 52007, 52036, -1, -1, 52041, 52072, 52087,
+    52103, 52124, 52129, 52135, 52140, 52144, -1, 52172, -1, 52190, 52222, 52227,
+    52264, 52303, 52310, 52319, 52330, 52337, 52342, 52351, 52371, -1, 52384, 52395,
+    -1, 52407, 52430, 52438, 52443, -1, -1, 52458, -1, 52471, 52494, 52503,
+    -1, 52508, 52518, 52527, 52540, 52555, 52559, 52567, 52575, 52580, 52586, 52614,
+    52629, 52641, -1, 52654, 52659, -1, 52668, -1, 52675, -1, -1, 52679,
+    52694, -1, 52704, 52709, 52725, -1, 52740, 52757, 52766, -1, 52780, 52799,
+    52828, -1, 52853, 52863, 52872, 52888, 52909, 52922, -1, -1, -1, 52936,
+    52945, 52949, 53151, -1, 53160, 53193, -1, 53200, 53209, -1, 53226, 53236,
+    53240, -1, 53258, 53283, 53290, 53295, 53310, 53320, 53341, 53349, 53353, 53362,
+    53367, 53383, -1, -1, -1, 53406, 53414, 53422, 53435, 53449, 53463, 53485,
+    53495, 53505, 53515, 53528, -1, -1, 53536, 53556, 53566, 53590, 53730, 53737,
+    53751, 53798, -1, -1, 53815, 53822, 53836, 53842, 53856, 53863, 53879, -1,
+    53892, 53904, 53920, 53933, 53946, 53958, 53976, 53987, -1, 54001, 54008, 54016,
+    54033, 54049, 54057, 54066, 54105, 54145, 54157, 54196, 54268, 54286, 54313, 54339,
+    54357, 54361, 54370, 54379, 54391, -1, 54404, -1, -1, -1, -1, -1,
+    -1, -1, -1, 54418, -1, 54437, 54457, 54479, 54507, 54516, 54543, 54562,
+    54573, 54590, 54614, 54629, 54650, 54681, 54695, 54704, 54711, 54722, 54771, 54793,
+    54807, 54822, 54831, 54847, 54861, 54884, 54917, 54936, 54954, 54969, 54981, 55010,
+    55022, 55038, 55062, 55086, 55099, 55115, 55142, 55160, 55177, 55201, 55220, 55234,
+    55259, 55274, 55300, 55317, 55331, 55339, 55349, 55370, 55378, 55397, 55419, 55437,
+    55444, 55456, 55486, 55496, 55510, 55522, 55535, 55550, 55563, 55580, 55604, 55632,
+    55640, 55648, 55660, -1, 55672, 55683, 55701, 55706, 55720, 55732, 55749, 55755,
+    55763, 55775, 55789, 55803, 55813, 55848, 55859, 55887, 55893, 55903, 55912, 55951,
+    55965, 55978, 55998, 56004, 56014, 56027, 56040, 56053, 56068, 56079, 56094, 56107,
+    -1, -1, -1, -1, -1, -1, 56121, 56143, 56169, 56184, 56195, 56217,
+    56232, 56258, 56282, 56317, 56324, 56334, 56342, 56350, -1, -1, 56358, 56364,
+    56368, 56377, -1, 56389, -1, 56399, 56429, 56451, 56460, 56466, 56483, -1,
+    56489, -1, -1, -1, -1, -1, -1, 56496, 56507, 56514, 56521, -1,
+    56528, 56539, 56561, 56571, 56587, 56620, 56630, 56641, 56655, 56669, 56680, 56691,
+    56702, 56717, 56731, 56743, 56769, 56777, 56791, 56803, 56813, 56832, 56850, 56864,
+    56889, 56913, -1, 56926, 56949, 56957, 56974, 56983, 56989, -1, 57008, 57029,
+    57054, 57066, 57074, -1, 57088, 57109, 57119, 57125, 57131, 57146, 57166, -1,
+    57178, 57195, 57216, 57223, 57229, 57245, 57423, 57428, 57437, 57462, 57470, 57484,
+    57497, 57513, 57530, -1, 57539, 57555, 57561, 57571, 57582, 57599, 57611, 57620,
+    -1, 57631, 57644, 57653, -1, 57667, -1, 57690, 57700, 57713, 57727, 57743,
+    57812, -1, 57825, 57830, 57850, 57864, 57876, 57893, 57910, 57928, 57954, -1,
+    57958, 57969, 57992, 58028, -1, -1, 58032, 58061, 58080, 58090, 58106, 58118,
+    58124, 58130, 58138, -1, 58166, -1, 58193, 58224, 58230, 58266, 58311, 58330,
+    58342, 58355, 58365, 58371, 58382, 58404, -1, 58417, 58428, -1, 58440, 58471,
+    58481, 58488, -1, -1, 58502, -1, 58513, 58545, 58556, -1, 58567, 58577,
+    58587, 58600, 58618, 58633, 58642, 58651, 58660, 58669, 58697, 58715, 58726, -1,
+    58738, 58745, -1, 58752, -1, 58761, -1, -1, 58764, 58784, -1, 58797,
+    58803, 58824, -1, 58841, 58859, 58871, -1, 58889, 58916, 58955, -1, 58979,
+    58986, 59001, 59011, 59030, 59051, -1, -1, -1, 59063, 59073, 59080, 59311,
+    -1, 59321, 59352, -1, 59360, 59371, -1, 59390, 59405, 59419, -1, 59435,
+    59464, 59469, 59475, 59492, 59502, 59521, 59527, 59533, 59544, 59551, 59570, -1,
+    -1, -1, 59602, 59611, 59623, 59640, 59652, 59669, 59693, 59708, 59722, 59738,
+    59755, -1, -1, 59766, 59787, 59800, 59837, 60004, 60016, 60033, 60090, -1,
+    -1, 60114, 60125, 60131, 60138, 60152, 60161, 60179, -1, 60194, 60214, 60231,
+    60251, 60263, 60280, 60298, 60304, -1, 60313, 60317, 60322, 60340, 60354, 60362,
+    60371, 60414, 60459, 60468, 60500, 60582, 60607, 60635, 60659, 60679, 60684, 60694,
+    60708, 60720, -1, 60734, -1, -1, -1, -1, -1, -1, -1, -1,
+    60753, -1, 60771, 60801, 60826, 60855, 60861, 60894, 60916, 60932, 60953, 60982,
+    61005, 61038, 61080, 61090, 61103, 61117, 61133, 61175, 61204, 61213, 61228, 61240,
+    61268, 61288, 61324, 61360, 61382, 61399, 61419, 61433, 61464, 61471, 61483, 61500,
+    61525, 61534, 61547, 61567, 61582, 61599, 61627, 61647, 61671, 61687, 61699, 61726,
+    61739, 61752, 61756, 61767, 61791, 61806, 61818, 61844, 61854, 61866, 61879, 61911,
+    61920, 61929, 61942, 61964, 61975, 61986, 62000, 62036, 62065, 62072, 62079, 62087,
+    -1, 62095, 62104, 62120, 62128, 62145, 62163, 62179, 62188, 62196, 62203, 62223,
+    62237, 62245, 62279, 62288, 62320, 62326, 62337, 62346, 62371, 62383, 62394, 62412,
+    62418, 62426, 62437, 62448, 62458, 62472, 62482, 62493, 62510, -1, -1, -1,
+    -1, -1, -1, 62522, 62534, 62555, 62572, 62585, 62602, 62619, 62640, 62666,
+    62696, 62703, 62720, 62733, 62740, -1, -1, 62747, 62753, 62758, 62767, -1,
+    62775, -1, 62786, 62808, 62830, 62837, 62846, 62857, -1, 62865, -1, -1,
+    -1, -1, -1, -1, 62873, 62884, 62893, -1, -1, 62900, 62910, 62926,
+    62939, 62955, 62983, 62988, 62998, 63011, 63024, 63034, 63044, 63054, 63068, 63081,
+    63088, 63105, 63111, 63128, 63145, 63156, 63175, 63193, 63204, 63231, 63256, -1,
+    63269, 63290, 63297, 63311, 63330, 63337, -1, 63354, 63365, 63380, -1, 63395,
+    -1, 63404, 63420, 63424, 63432, 63440, 63449, 63475, -1, 63488, 63502, 63516,
+    63523, 63530, 63541, 63716, 63722, 63728, 63745, 63753, 63761, 63772, 63784, 63800,
+    -1, 63811, 63831, 63839, 63851, 63864, 63879, 63895, 63907, -1, 63917, 63931,
+    63943, -1, 63951, -1, 63973, 63978, 63998, 64014, 64031, 64096, -1, 64112,
+    64118, 64137, 64150, 64162, 64178, 64193, 64209, 64234, -1, 64240, 64248, 64271,
+    64299, -1, -1, 64303, 64338, 64355, 64375, 64396, 64403, 64410, 64417, 64427,
+    -1, 64459, -1, 64480, 64510, 64517, 64549, 64596, 64613, 64621, 64633, 64639,
+    64646, 64660, 64678, -1, 64701, 64716, -1, 64732, 64759, 64767, 64775, -1,
+    -1, 64789, -1, 64801, 64823, 64838, -1, 64849, 64859, 64869, 64883, 64898,
+    64912, 64919, 64925, 64935, 64943, 64975, 64992, 65003, -1, 65016, 65022, -1,
+    65028, -1, 65037, -1, -1, 65042, 65060, -1, 65073, 65078, 65096, -1,
+    65112, 65125, 65133, -1, 65147, 65171, 65210, -1, 65230, 65238, 65245, 65259,
+    65277, 65292, -1, -1, -1, 65307, 65317, 65324, 65523, -1, 65531, 65563,
+    -1, 65572, 65581, -1, 65596, 65610, 65619, -1, 65633, -1, 65671, 65677,
+    65696, 65707, 65723, 65732, 65738, 65748, 65754, 65768, -1, -1, -1, 65794,
+    65800, 65809, 65825, 65842, 65858, 65884, 65895, 65906, 65923, 65940, -1, -1,
+    65951, 65972, 65989, 66016, 66185, 66195, 66215, 66273, -1, -1, 66288, 66295,
+    66301, 66307, 66325, 66332, 66348, -1, 66362, 66377, 66394, 66410, 66420, 66430,
+    66444, 66457, -1, 66473, 66479, 66486, 66499, 66512, 66530, 66546, 66590, 66633,
+    66645, 66698, 66771, 66794, 66832, 66856, 66871, 66877, 66887, 66900, 66916, -1,
+    66931, -1, -1, -1, -1, -1, -1, -1, -1, 66950, -1, 66969,
+    66996, 67022, 67053, 67063, 67097, 67115, 67130, 67154, 67177, 67191, 67214, 67245,
+    67258, 67272, 67290, 67309, 67359, 67387, 67393, 67409, 67425, 67442, 67459, 67490,
+    67520, 67538, 67555, 67573, 67583, 67612, 67620, 67634, 67655, 67673, 67680, 67697,
+    67715, 67732, 67747, 67767, 67785, 67800, 67825, 67841, 67860, 67874, 67891, 67897,
+    67903, 67925, 67935, 67947, 67972, 67981, 67992, 68009, 68042, 68050, 68057, 68065,
+    68078, 68088, 68098, 68113, 68134, 68160, 68168, 68176, 68186, -1, 68196, 68206,
+    68221, 68226, 68237, 68249, 68266, 68275, 68285, 68292, 68314, 68330, 68345, 68379,
+    68396, 68427, 68433, 68442, 68451, 68472, 68493, 68505, 68520, 68527, 68534, 68550,
+    68560, 68572, 68586, 68598, 68620, 68633, -1, -1, -1, -1, -1, -1,
+    68653, 68665, 68685, 68700, 68711, 68727, 68742, 68762, 68786, 68815, 68821, 68834,
+    68845, 68854, -1, -1, 68866, 68871, 68876, 68885, -1, 68900, -1, 68908,
+    68935, 68960, 68969, 68974, 68987, -1, 68992, -1, -1, -1, -1, -1,
+    -1, 69004, 69013, 69020, 69029, -1, 69035, 69047, 69065, 69083, 69094, 69112,
+    69119, 69131, 69146, 69161, 69173, 69185, 69197, 69213, 69228, 69235, 69257, 69265,
+    69280, 69294, 69301, 69317, 69334, 69345, 69368, 69388, -1, 69400, 69427, 69436,
+    69456, 69467, 69472, -1, 69493, 69512, 69533, 69547, 69557, -1, 69571, 69586,
+    69594, 69605, 69612, 69628, 69652, -1, 69667, 69682, 69697, 69704, 69711, 69723,
+    69861, 69868, 69873, 69894, 69902, 69909, 69924, 69941, 69964, -1, 69977, 69994,
+    70000, 70010, 70021, 70032, 70042, 70054, -1, 70067, 70077, 70088, -1, 70097,
+    -1, 70108, 70116, 70130, 70145, 70157, 70216, -1, 70228, 70234, 70252, 70262,
+    70271, 70287, 70298, 70312, 70322, -1, 70326, 70333, 70353, 70385, -1, -1,
+    70392, 70419, 70436, 70453, 70469, 70474, 70480, 70485, 70491, -1, 70522, -1,
+    70537, 70571, 70576, 70610, 70649, 70659, 70668, 70680, 70691, 70697, 70706, 70726,
+    -1, 70740, 70752, -1, 70765, 70794, 70800, 70805, -1, -1, 70816, -1,
+    70826, 70849, 70861, -1, 70866, 70875, 70887, 70903, 70921, 70929, 70938, 70944,
+    70951, 70960, 70991, 71003, 71013, -1, 71024, 71030, -1, 71040, -1, 71047,
+    -1, -1, 71053, 71072, -1, 71084, 71090, 71102, -1, 71116, 71126, 71137,
+    -1, 71149, 71165, 71195, -1, 71217, 71226, 71239, 71257, 71274, 71288, -1,
+    -1, -1, 71299, 71308, 71312, 71499, -1, 71515, 71541, -1, 71549, 71559,
+    -1, 71574, 71584, 71596, -1, 71613, 71638, 71646, 71650, 71663, 71676, 71692,
+    71698, 71704, 71714, 71721, 71740, -1, -1, -1, 71760, 71768, 71775, 71788,
+    71802, 71815, 71839, 71851, 71863, 71875, 71888, -1, -1, 71898, 71918, 71929,
+    71955, 72104, 72112, 72124, 72164, -1, -1, 72179, 72187, 72205, 72211, 72223,
+    72232, 72250, -1, 72262, 72275, 72288, 72298, 72309, 72321, 72335, 72349, -1,
+    72366, 72375, 72385, 72404, 72419, 72427, 72436, 72477, 72518, 72529, 72560, 72627,
+    72643, 72670, 72697, 72714, 72720, 72730, 72741, 72754, -1, 72768, -1, -1,
+    -1, -1, -1, -1, -1, -1, 72778, -1, 72796, 72814, 72836, 72862,
+    72871, 72895, 72912, 72926, 72950, 72974, 72989, 73011, 73048, 73053, 73061, 73068,
+    73089, 73136, 73156, 73161, 73179, 73190, 73206, 73223, 73253, 73281, 73298, 73316,
+    73331, 73343, 73373, 73384, 73401, 73422, 73440, 73451, 73465, 73490, 73509, 73531,
+    73551, 73572, 73591, 73612, 73628, 73658, 73673, 73689, 73699, 73708, 73735, 73751,
+    73762, 73785, 73798, 73809, 73819, 73855, 73868, 73879, 73890, 73905, 73918, 73931,
+    73951, 73978, 74004, 74013, 74022, 74031, -1, 74040, 74054, 74069, 74078, 74092,
+    74111, 74138, 74148, 74156, 74165, 74175, 74191, 74201, 74236, 74254, 74280, 74290,
+    74307, 74315, 74337, 74356, 74368, 74385, 74391, 74397, 74406, 74418, 74429, 74442,
+    74452, 74470, 74483, -1, -1, -1, -1, -1, -1, 74493, 74511, 74534,
+    74552, 74566, 74585, 74603, 74626, 74653, 74685, 74691, 74704, 74718, 74726, -1,
+    -1, 74734, 74737, 74741, 74749, -1, 74757, -1, 74767, 74788, 74814, 74823,
+    74828, 74838, -1, 74844, -1, -1, -1, -1, -1, -1, 74857, 74869,
+    74878, 74885, -1, 74892, 74905, 74925, 74939, 74957, 74985, 74993, 75005, 75020,
+    75035, 75047, 75059, 75071, 75087, 75102, 75112, 75132, 75148, 75173, 75185, 75198,
+    75217, 75237, 75247, 75279, 75309, -1, 75330, 75360, 75368, 75392, 75405, 75411,
+    -1, 75432, 75452, 75466, 75479, 75488, -1, 75501, 75519, 75525, 75531, 75536,
+    75552, 75586, -1, 75601, 75614, 75630, 75637, 75642, 75652, 75818, 75825, 75831,
+    75850, 75857, 75865, 75879, 75900, 75915, -1, 75926, 75943, 75950, 75963, 75977,
+    75993, 76009, 76024, -1, 76034, 76048, 76057, -1, 76065, -1, 76082, 76088,
+    76109, 76131, 76145, 76211, -1, 76228, 76233, 76251, 76260, 76268, 76287, 76305,
+    76325, 76346, -1, 76352, 76358, 76377, 76408, -1, -1, 76414, 76447, 76470,
+    76486, 76507, 76514, 76522, 76527, 76535, -1, 76561, -1, 76581, 76613, 76617,
+    76653, 76700, 76710, 76720, 76733, 76742, 76747, 76756, 76780, -1, 76794, 76811,
+    -1, 76829, 76869, 76877, 76882, -1, -1, 76894, -1, 76910, 76935, 76944,
+    -1, 76955, 76966, 76977, 76998, 77017, 77026, 77034, 77041, 77050, 77058, 77084,
+    77108, 77120, -1, 77131, 77136, -1, 77143, -1, 77152, -1, -1, 77157,
+    77177, -1, 77191, 77197, 77219, -1, 77229, 77243, 77256, -1, 77271, 77291,
+    77319, -1, 77333, 77344, 77351, 77367, 77382, 77395, -1, -1, -1, 77408,
+    77416, 77419, 77634, -1, 77644, 77687, -1, 77700, 77711, -1, 77726, 77736,
+    77746, -1, 77763, 77789, 77797, 77804, 77826, 77839, 77861, 77870, 77876, 77886,
+    77894, 77906, -1, -1, -1, 77933, 77939, 77947, 77962, 77976, 77991, 78022,
+    78034, 78045, 78058, 78078, -1, -1, 78085, 78104, 78126, 78156, 78322, 78333,
+    78351, 78398, -1, -1, 78423, 78430, 78440, 78444, 78460, 78465, 78481, -1,
+    78499, 78515, 78533, 78548, 78559, 78574, 78593, 78604, -1, 78618, 78624, 78631,
+    78644, 78661, 78671, 78686, 78727, 78767, 78777, 78816, 78883, 78904, 78938, 78964,
+    78985, 78991, 79001, 79015, 79039, -1, 79060, -1, -1, -1, -1, -1,
+    -1, -1, -1, 79081, -1, 79100, 79121, 79137, 79165, 79172, 79198, 79212,
+    79224, 79247, 79279, 79296, 79323, 79360, 79366, 79379, 79395, 79413, 79464, 79479,
+    79487, 79503, 79519, 79532, 79543, 79566, 79595, 79609, 79627, 79643, 79655, 79682,
+    79688, 79701, 79719, 79744, 79750, 79767, 79788, 79811, 79827, 79854, 79867, 79885,
+    79908, 79926, 79943, 79955, 79970, 79976, 79981, 80003, 80014, 80022, 80043, 80053,
+    80065, 80075, 80112, 80122, 80130, 80141, 80158, 80167, 80175, 80192, 80215, 80248,
+    80259, 80271, 80282, -1, 80293, 80305, 80322, 80330, 80346, 80361, 80381, 80390,
+    80399, 80409, 80431, 80446, 80455, 80489, 80503, 80536, 80545, 80555, 80563, 80593,
+    80608, 80621, 80643, 80652, 80663, 80675, 80688, 80700, 80720, 80731, 80750, 80764,
+    -1, -1, -1, -1, -1, -1, 80777, 80787, 80810, 80826, 80838, 80857,
+    80873, 80896, 80921, 80953, 80959, 80971, 80983, 80991, -1, -1, 81001, 81007,
+    81014, 81029, -1, 81038, -1, 81047, 81075, 81103, 81113, 81120, 81133, -1,
+    81138, -1, -1, -1, -1, -1, -1, 81150, 81164, 81176, 81183, -1,
+    81190, 81200, 81217, 81234, 81254, 81281, 81288, 81301, 81317, 81333, 81346, 81359,
+    81372, 81389, 81405, 81415, 81434, 81441, 81462, 81481, 81495, 81518, 81541, 81555,
+    81584, 81609, -1, 81625, 81650, 81659, 81679, 81697, 81705, -1, 81727, 81746,
+    81763, 81781, 81787, -1, 81801, 81819, 81826, 81833, 81838, 81858, 81886, -1,
+    81904, 81921, 81943, 81950, 81959, 81982, 82181, 82191, 82199, 82226, 82234, 82243,
+    82259, 82275, 82295, -1, 82309, 82327, 82334, 82345, 82357, 82371, 82386, 82401,
+    -1, 82409, 82425, 82438, -1, 82449, -1, 82469, 82476, 82497, 82517, 82536,
+    82611, -1, 82635, 82641, 82661, 82676, 82690, 82712, 82732, 82755, 82781, -1,
+    82788, 82797, 82816, 82856, -1, -1, 82866, 82896, 82917, 82934, 82954, 82962,
+    82971, 82979, 82988, -1, 83021, -1, 83042, 83067, 83073, 83105, 83148, 83161,
+    83170, 83183, 83190, 83196, 83207, 83226, -1, 83242, 83256, -1, 83271, 83305,
+    83318, 83324, -1, -1, 83338, -1, 83356, 83388, 83399, -1, 83410, 83426,
+    83440, 83461, 83478, 83484, 83494, 83505, 83510, 83519, 83552, 83574, 83591, -1,
+    83613, 83619, -1, 83628, -1, 83638, -1, -1, 83645, 83664, -1, 83676,
+    83683, 83706, -1, 83720, 83738, 83750, -1, 83766, 83795, 83826, -1, 83846,
+    83855, 83867, 83884, 83902, 83918, -1, -1, -1, 83930, 83940, 83946, 84159,
+    -1, 84171, 84208, -1, 84218, 84230, -1, 84246, 84260, 84269, -1, 84283,
+    84322, 84332, 84340, 84356, 84367, 84381, 84392, 84400, 84416, 84423, 84442, -1,
+    -1, -1, 84470, 84478, 84489, 84507, 84530, 84552, 84584, 84597, 84619, 84636,
+    84656, -1, -1, 84665, 84686, 84708, 84743, 84922, 84933, 84952, 85004, -1,
+    -1, 85028, 85036, 85047, 85056, 85075, 85083, 85100, -1, 85111, 85129, 85145,
+    85160, 85174, 85192, 85212, 85231, -1, 85253, 85265, 85278, 85299, 85316, 85325,
+    85336, 85377, 85414, 85424, 85460, 85526, 85552, 85582, 85610, 85631, 85637, 85651,
+    85666, 85682, -1, 85704, -1, -1, -1, -1, -1, -1, -1, -1,
+    85721, -1, 85742, 85761, 85792, 85815, 85821, 85847, 85870, 85885, 85912, 85946,
+    85970, 86006, 86052, 86066, 86078, 86093, 86112, 86154, 86177, 86190, 86208, 86225,
+    86244, 86260, 86286, 86321, 86344, 86363, 86383, 86395, 86422, 86432, 86450, 86469,
+    86493, 86502, 86518, 86539, 86560, 86579, 86605, 86627, 86646, 86666, 86681, 86703,
+    86726, 86738, 86746, 86755, 86779, 86789, 86800, 86822, 86832, 86843, 86859, 86894,
+    86904, 86915, 86926, 86940, 86952, 86965, 86980, 87016, 87045, 87052, 87059, 87067,
+    -1, 87075, 87084, 87100, 87108, 87125, 87143, 87159, 87168, 87176, 87183, 87203,
+    87217, 87225, 87259, 87268, 87300, 87306, 87317, 87322, 87347, 87359, 87370, 87388,
+    87394, 87407, 87423, 87434, 87444, 87458, 87468, 87479, 87496, -1, -1, -1,
+    -1, -1, -1, 87513, 87525, 87546, 87565, 87580, 87597, 87616, 87637, 87665,
+    87695, 87702, 87719, 87732, 87740, -1, -1, 87747, 87753, 87758, 87767, -1,
+    87775, -1, 87786, 87808, 87830, 87837, 87846, 87857, -1, 87864, -1, -1,
+    -1, -1, -1, -1, 87872, 87883, 87892, -1, -1, 87899, 87909, 87925,
+    87938, 87954, 87982, 87988, 87998, 88011, 88024, 88034, 88044, 88054, 88068, 88081,
+    88088, 88105, 88111, 88128, 88145, 88153, 88169, 88184, 88195, 88222, 88247, -1,
+    88260, 88281, 88288, 88302, 88321, 88328, -1, 88345, 88357, 88373, -1, 88388,
+    -1, 88397, 88413, 88417, 88425, 88432, 88441, 88467, -1, 88480, 88494, 88508,
+    88515, 88522, 88530, 88695, 88701, 88707, 88724, 88730, 88739, 88750, 88762, 88779,
+    -1, 88790, 88808, 88818, 88832, 88847, 88861, 88875, 88885, -1, 88893, 88906,
+    88918, -1, 88927, -1, 88948, 88953, 88970, 88985, 89002, 89067, -1, 89083,
+    89089, 89108, 89120, 89131, 89147, 89162, 89178, 89203, -1, 89208, 89216, 89239,
+    89267, -1, -1, 89271, 89309, 89326, 89346, 89367, 89373, 89379, 89386, 89396,
+    -1, 89428, -1, 89449, 89479, 89486, 89518, 89563, 89580, 89589, 89600, 89607,
+    89614, 89628, 89646, -1, 89669, 89686, -1, 89704, 89733, 89742, 89750, -1,
+    -1, 89764, -1, 89776, 89798, 89813, -1, 89824, 89834, 89843, 89857, 89872,
+    89886, 89893, 89899, 89908, 89916, 89948, 89957, 89968, -1, 89980, 89986, -1,
+    89993, -1, 90000, -1, -1, 90005, 90023, -1, 90038, 90043, 90061, -1,
+    90077, 90090, 90098, -1, 90113, 90141, 90180, -1, 90198, 90206, 90212, 90227,
+    90245, 90262, -1, -1, -1, 90277, 90287, 90294, 90492, -1, 90500, 90532,
+    -1, 90541, 90550, -1, 90565, 90579, 90588, -1, 90602, -1, 90640, 90646,
+    90665, 90680, 90696, 90705, 90711, 90721, 90727, 90742, -1, -1, -1, 90768,
+    90774, 90783, 90799, 90816, 90832, 90858, 90869, 90880, 90897, 90914, -1, -1,
+    90925, 90946, 90963, 90987, 91157, 91167, 91187, 91241, -1, -1, 91256, 91263,
+    91275, 91281, 91299, 91306, 91322, -1, 91336, 91351, 91368, 91384, 91394, 91404,
+    91418, 91431, -1, 91447, 91453, 91460, 91473, 91486, 91504, 91520, 91566, 91609,
+    91621, 91677, 91752, 91775, 91812, 91836, 91851, 91857, 91867, 91880, 91895, -1,
+    91909, -1, -1, -1, -1, -1, -1, -1, -1, 91927, -1, 91946,
+    91975, 92001, 92032, 92038, 92073, 92091, 92106, 92130, 92153, 92167, 92190, 92218,
+    92231, 92245, 92263, 92282, 92332, 92360, 92366, 92382, 92398, 92415, 92430, 92457,
+    92487, 92505, 92522, 92542, 92552, 92581, 92589, 92603, 92622, 92640, 92647, 92662,
+    92680, 92696, 92711, 92731, 92749, 92764, 92789, 92807, 92826, 92839, 92856, 92862,
+    92868, 92887, 92897, 92909, 92934, 92943, 92951, 92968, 93001, 93009, 93016, 93024,
+    93037, 93051, 93061, 93080, 93101, 93129, 93141, 93153, 93164, -1, 93175, 93186,
+    93200, 93206, 93221, 93234, 93253, 93263, 93271, 93279, 93296, 93313, 93325, 93360,
+    93374, 93405, 93416, 93426, 93439, 93461, 93483, 93495, 93511, 93518, 93526, 93538,
+    93547, 93562, 93577, 93588, 93612, 93627, -1, -1, -1, -1, -1, -1,
+    93643, 93659, 93683, 93698, 93709, 93729, 93744, 93768, 93792, 93825, 93832, 93846,
+    93859, 93867, -1, -1, 93879, 93885, 93889, 93898, -1, 93915, -1, 93925,
+    93957, 93980, 93987, 93995, 94015, -1, 94023, -1, -1, -1, -1, -1,
+    -1, 94036, 94050, 94057, 94064, -1, 94069, 94077, 94098, 94113, 94131, 94159,
+    94167, 94180, 94196, 94212, 94225, 94238, 94251, 94268, 94284, 94295, 94322, 94334,
+    94350, 94365, 94375, 94392, 94411, 94425, 94451, 94469, -1, 94486, 94515, 94524,
+    94545, 94565, 94572, -1, 94597, 94623, 94651, 94669, 94675, -1, 94686, 94705,
+    94716, 94728, 94734, 94750, 94785, -1, 94800, 94817, 94840, 94847, 94853, 94868,
+    95011, 95018, 95026, 95047, 95056, 95064, 95080, 95099, 95120, -1, 95130, 95151,
+    95157, 95167, 95178, 95195, 95206, 95216, -1, 95224, 95234, 95244, -1, 95252,
+    -1, 95270, 95280, 95293, 95307, 95318, 95401, -1, 95414, 95418, 95441, 95450,
+    95460, 95478, 95496, 95512, 95531, -1, 95536, 95544, 95571, 95600, -1, -1,
+    95608, 95632, 95647, 95664, 95680, 95687, 95694, 95699, 95705, -1, 95736, -1,
+    95757, 95790, 95794, 95831, 95875, 95882, 95891, 95902, 95911, 95919, 95928, 95951,
+    -1, 95966, 95978, -1, 95991, 96020, 96027, 96032, -1, -1, 96045, -1,
+    96056, 96081, 96096, -1, 96102, 96117, 96130, 96145, 96165, 96172, 96181, 96188,
+    96197, 96205, 96236, 96249, 96261, -1, 96273, 96281, -1, 96289, -1, 96295,
+    -1, -1, 96303, 96320, -1, 96333, 96342, 96361, -1, 96378, 96391, 96404,
+    -1, 96420, 96438, 96473, -1, 96500, 96509, 96516, 96535, 96557, 96571, -1,
+    -1, -1, 96582, 96592, 96599, 96775, -1, 96786, 96826, -1, 96838, 96848,
+    -1, 96870, 96882, 96890, -1, 96902, 96932, 96939, 96944, 96958, 96971, 96990,
+    96998, 97006, 97019, 97027, 97044, -1, -1, -1, 97065, 97074, 97085, 97103,
+    97120, 97143, 97168, 97178, 97189, 97199, 97212, -1, -1, 97220, 97241, 97256,
+    97285, 97447, 97459, 97475, 97518, -1, -1, 97537, 97544, 97559, 97572, 97585,
+    97594, 97612, -1, 97624, 97639, 97662, 97670, 97685, 97698, 97716, 97729, -1,
+    97745, 97756, 97768, 97792, 97808, 97818, 97828, 97883, 97927, 97937, 97972, 98042,
+    98057, 98091, 98120, 98140, 98145, 98155, 98168, 98181, -1, 98195, -1, -1,
+    -1, -1, -1, -1, -1, -1, 98214, -1, 98235, 98262, 98283, 98310,
+    98321, 98356, 98376, 98391, 98412, 98437, 98454, 98481, 98518, 98524, 98536, 98546,
+    98566, 98613, 98630, 98636, 98652, 98665, 98682, 98700, 98739, 98770, 98793, 98810,
+    98831, 98843, 98875, 98885, 98903, 98928, 98954, 98968, 98983, 99007, 99025, 99049,
+    99078, 99097, 99125, 99146, 99162, 99195, 99211, 99228, 99240, 99253, 99279, 99291,
+    99309, 99336, 99349, 99362, 99373, 99403, 99417, 99430, 99445, 99471, 99485, 99505,
+    99525, 99546, 99574, 99581, 99588, 99596, -1, 99604, 99609, 99620, 99624, 99634,
+    99645, 99658, 99666, 99676, 99683, 99698, 99712, 99730, 99762, 99776, 99807, 99816,
+    99829, 99838, 99863, 99879, 99890, 99905, 99911, 99920, 99931, 99939, 99951, 99964,
+    99976, 99994, 100009, -1, -1, -1, -1, -1, -1, 100024, 100036, 100059,
+    100074, 100085, 100104, 100119, 100142, 100166, 100198, 100204, 100221, 100232, 100241, -1,
+    -1, 100252, 100259, 100264, 100273, -1, 100280, -1, 100285, 100304, 100322, 100330,
+    100337, 100344, -1, 100351, -1, -1, -1, -1, -1, -1, 100360, 100369,
+    100380, 100387, -1, 100393, 100400, 100419, 100427, 100440, 100460, 100465, 100477, 100492,
+    100507, 100519, 100531, 100543, 100559, 100574, 100581, 100600, 100608, 100629, 100641, 100648,
+    100664, 100679, 100690, 100712, 100736, -1, 100750, 100776, 100781, 100796, 100808, 100813,
+    -1, 100836, 100857, 100878, 100892, 100898, -1, 100908, 100926, 100933, 100943, 100950,
+    100961, 100982, -1, 100997, 101014, 101032, 101039, 101046, 101059, 101193, 101202, 101210,
+    101225, 101231, 101237, 101250, 101267, 101294, -1, 101307, 101327, 101333, 101343, 101354,
+    101364, 101375, 101385, -1, 101392, 101407, 101414, -1, 101422, -1, 101434, 101442,
+    101459, 101476, 101490, 101538, -1, 101554, 101560, 101578, 101590, 101601, 101619, 101635,
+    101654, 101672, -1, 101676, 101683, 101707, 101737, -1, -1, 101744, 101771, 101786,
+    101803, 101817, 101822, 101827, 101833, 101837, -1, 101868, -1, 101886, 101919, 101924,
+    101958, 102002, 102009, 102020, 102031, 102040, 102044, 102053, 102074, -1, 102085, 102101,
+    -1, 102118, 102145, 102154, 102159, -1, -1, 102172, -1, 102184, 102207, 102216,
+    -1, 102221, 102231, 102240, 102253, 102268, 102273, 102281, 102285, 102292, 102297, 102328,
+    102349, 102361, -1, 102373, 102378, -1, 102385, -1, 102392, -1, -1, 102397,
+    102412, -1, 102421, 102426, 102441, -1, 102457, 102471, 102480, -1, 102494, 102512,
+    102537, -1, 102562, 102569, 102573, 102586, 102601, 102614, -1, -1, -1, 102625,
+    102634, 102638, 102829, -1, 102839, 102869, -1, 102876, 102886, -1, 102902, 102912,
+    102920, -1, 102933, 102961, 102968, 102972, 102987, 102996, 103016, 103019, 103023, 103031,
+    103037, 103053, -1, -1, -1, 103077, 103085, 103093, 103106, 103120, 103133, 103157,
+    103169, 103181, 103193, 103209, -1, -1, 103216, 103236, 103247, 103274, 103418, 103427,
+    103444, 103491, -1, -1, 103510, 103517, 103530, 103535, 103546, 103554, 103571, -1,
+    103584, 103596, 103611, 103622, 103633, 103643, 103663, 103673, -1, 103686, 103693, 103701,
+    103717, 103730, 103738, 103752, 103789, 103825, 103830, 103864, 103935, 103953, 103982, 104010,
+    104029, 104035, 104045, 104054, 104066, -1, 104080, -1, -1, -1, -1, -1,
+    -1, -1, -1, 104093, -1, 104116, 104136, 104155, 104184, 104196, 104227, 104244,
+    104255, 104273, 104303, 104318, 104340, 104373, 104381, 104390, 104396, 104414, 104456, 104479,
+    104487, 104502, 104518, 104537, 104552, 104579, 104609, 104626, 104644, 104660, 104672, 104703,
+    104714, 104729, 104753, 104778, 104790, 104805, 104829, 104850, 104867, 104892, 104911, 104925,
+    104943, 104963, 104988, 105004, 105017, 105026, 105035, 105059, 105071, 105086, 105111, 105128,
+    105137, 105147, 105173, 105182, 105195, 105206, 105221, 105237, 105249, 105265, 105293, 105324,
+    105331, 105338, 105349, -1, 105360, 105373, 105383, 105388, 105400, 105412, 105436, 105442,
+    105450, 105460, 105472, 105488, 105496, 105528, 105542, 105572, 105582, 105593, 105603, 105627,
+    105640, 105653, 105675, 105682, 105692, 105705, 105717, 105730, 105745, 105755, 105769, 105785,
+    -1, -1, -1, -1, -1, -1, 105799, 105812, 105837, 105854, 105867, 105888,
+    105905, 105930, 105956, 105990, 105999, 106011, 106019, 106026, -1, -1, 106034, 106038,
+    106044, 106056, -1, 106065, -1, 106072, 106099, 106122, 106131, 106137, 106157, -1,
+    106163, -1, -1, -1, -1, -1, -1, 106174, 106187, 106196, -1, -1,
+    106203, 106217, 106246, 106258, 106271, 106299, -1, -1, -1, -1, -1, -1,
+    -1, -1, 106308, 106316, 106339, 106346, 106363, 106376, 106389, 106407, 106427, 106441,
+    106474, 106496, -1, 106512, 106549, 106558, 106585, 106595, 106600, -1, 106620, 106635,
+    106656, -1, 106668, -1, 106680, 106700, 106707, 106718, 106724, 106735, 106760, -1,
+    106782, 106797, 106812, 106819, 106823, 106837, 107036, 107044, 107056, 107067, 107074, 107081,
+    107093, 107105, 107122, -1, 107135, 107154, 107162, 107174, 107187, 107199, 107215, 107231,
+    -1, 107239, 107252, 107264, -1, 107274, -1, 107298, 107307, 107322, 107333, 107355,
+    107430, -1, 107445, 107452, 107470, 107481, 107493, 107510, 107526, 107543, 107563, -1,
+    107568, 107581, 107614, 107657, -1, -1, 107662, 107701, 107719, 107734, 107754, 107761,
+    107767, 107772, 107780, -1, 107810, -1, 107839, 107875, 107880, 107918, 107961, 107975,
+    107985, 107996, 108005, 108014, 108026, 108056, -1, 108069, 108082, -1, 108096, 108137,
+    108148, 108153, -1, -1, 108174, -1, 108188, 108212, 108221, -1, 108230, 108243,
+    108255, 108270, 108289, 108302, 108311, 108323, 108339, 108349, 108379, 108395, 108406, -1,
+    108417, 108423, -1, 108432, -1, 108442, -1, -1, 108448, 108466, -1, 108479,
+    108484, 108505, -1, 108520, 108539, 108555, -1, 108575, 108600, 108642, -1, 108663,
+    108671, 108681, 108704, 108719, 108740, -1, -1, -1, 108751, 108760, 108765, 108986,
+    -1, 108996, 109037, -1, 109048, 109057, -1, 109082, 109097, 109111, -1, 109127,
+    109172, 109179, 109184, 109204, 109218, 109235, 109242, 109247, -1, 109258, 109278, -1,
+    -1, -1, 109311, 109322, 109339, 109361, 109376, 109397, 109427, 109438, 109448, 109459,
+    109476, -1, -1, 109484, 109504, 109515, 109545, 109716, 109729, 109746, 109803, -1,
+    -1, 109827, 109834, 109846, 109858, 109873, 109881, 109898, -1, 109915, 109933, 109959,
+    109973, 109985, 110000, 110008, 110030, -1, 110055, 110061, 110068, 110090, 110107, 110116,
+    110126, 110166, 110204, 110217, 110264, 110354, 110371, 110397, 110421, 110443, 110449, 110461,
+    110475, 110493, -1, 110505, -1, -1, -1, -1, -1, -1, -1, -1,
+    110531, -1, 110549, 110577, 110610, 110651, 110656, 110693, 110710, 110724, 110743, 110777,
+    110793, 110818, 110858, 110871, 110884, 110901, 110920, 110970, 110997, 111009, 111025, 111038,
+    111060, 111080, 111121, 111155, 111173, 111191, 111216, 111227, 111260, 111265, 111284, 111304,
+    111329, 111338, 111355, 111378, 111390, 111408, 111436, 111455, 111473, 111494, 111508, 111529,
+    111541, 111558, 111565, 111573, 111597, 111612, 111626, 111658, 111668, 111681, 111696, 111736,
+    111745, 111755, 111764, 111782, 111794, 111810, 111828, 111854, 111883, 111892, 111901, 111912,
+    -1, 111923, 111936, 111949, 111955, 111968, 111980, 112003, 112010, 112018, 112027, 112039,
+    112053, 112061, 112087, 112100, 112128, 112135, 112152, 112157, 112182, 112200, 112211, 112228,
+    112233, 112240, 112250, 112261, 112271, 112283, 112293, 112309, 112323, -1, -1, -1,
+    -1, -1, -1, 112334, 112345, 112365, 112380, 112391, 112407, 112422, 112442, 112466,
+    112495, 112500, 112515, 112524, 112531, -1, -1, 112539, 112544, 112548, 112557, -1,
+    112568, -1, 112579, 112599, 112620, -1, 112627, 112637, -1, 112642, -1, -1,
+    -1, -1, -1, -1, 112653, 112664, 112673, -1, -1, 112680, 112691, 112708,
+    112718, 112732, 112761, 112767, 112778, 112792, 112806, 112817, 112828, 112839, 112854, 112868,
+    112876, 112893, 112899, 112913, 112926, 112934, 112949, 112963, 112976, 113011, 113034, -1,
+    113048, 113080, 113088, 113106, 113116, 113121, -1, 113137, 113153, 113170, -1, 113184,
+    -1, 113194, 113209, 113213, 113221, 113226, 113237, 113260, -1, 113273, 113288, 113303,
+    113310, 113316, 113329, 113510, 113516, 113523, 113537, 113545, 113552, 113564, 113573, 113577,
+    -1, 113589, 113608, 113614, 113624, 113635, 113646, 113658, 113666, -1, 113674, 113686,
+    113698, -1, 113708, -1, 113730, 113739, 113756, 113774, 113788, 113850, -1, 113867,
+    113873, 113890, 113898, 113907, 113924, 113940, 113958, 113976, -1, 113988, 113997, 114024,
+    114063, -1, -1, 114070, 114102, 114120, 114130, 114145, 114152, 114158, 114162, 114168,
+    -1, 114196, -1, 114217, 114245, 114251, 114281, 114326, 114338, 114348, 114360, 114370,
+    114378, 114389, 114408, -1, 114420, 114432, -1, 114445, 114480, 114487, 114492, -1,
+    -1, 114503, -1, 114516, 114542, 114552, -1, 114563, 114573, 114584, 114598, 114617,
+    114628, 114636, 114646, 114662, 114668, 114696, 114709, 114720, -1, 114730, 114736, -1,
+    114741, -1, 114747, -1, -1, 114750, 114769, -1, 114783, 114788, 114809, -1,
+    114825, 114843, 114854, -1, 114871, 114893, 114937, -1, 114955, 114963, 114972, 114995,
+    115011, 115030, -1, -1, -1, 115041, 115047, 115052, 115261, -1, 115271, 115294,
+    -1, 115301, 115310, -1, 115332, 115346, 115357, -1, 115369, 115406, 115414, 115419,
+    115436, 115449, 115467, 115477, 115481, 115490, 115497, 115511, -1, -1, -1, 115540,
+    115550, 115562, 115579, 115592, 115609, 115640, 115651, 115661, 115673, 115689, -1, -1,
+    115697, 115714, 115725, 115761, 115918, 115929, 115945, 116003, -1, -1, 116024, 116032,
+    116039, 116045, 116059, 116066, 116082, -1, 116097, 116113, 116129, 116144, 116154, 116170,
+    116180, 116191, -1, 116205, 116212, 116220, 116234, 116246, 116262, 116272, 116306, 116340,
+    116352, 116390, 116469, 116494, 116532, 116557, 116574, 116580, 116591, 116606, 116617, -1,
+    116628, -1, -1, -1, -1, -1, -1, -1, -1, 116643, -1, 116665,
+    116694, 116720, 116749, 116755, 116786, 116803, 116816, 116837, 116868, 116886, 116913, 116954,
+    116965, 116977, 116991, 117003, 117046, 117069, 117082, 117097, 117110, 117133, 117154, 117187,
+    117218, 117235, 117252, 117271, 117283, 117309, 117316, 117334, 117354, 117376, 117382, 117395,
+    117413, 117432, 117451, 117475, 117494, 117512, 117527, 117540, 117562, 117573, 117583, 117587,
+    117593, 117617, 117629, 117636, 117661, 117669, 117683, 117695, 117734, 117744, 117752, 117761,
+    117771, 117781, 117791, 117808, 117830, 117859, 117868, 117877, 117887, -1, 117897, 117905,
+    117920, 117928, 117942, 117957, 117973, 117985, 117993, 118001, 118016, 118030, 118044, 118076,
+    118091, 118119, 118125, 118138, 118145, 118167, 118181, 118190, 118206, 118211, 118216, 118231,
+    118239, 118255, 118269, 118280, 118296, 118312, -1, -1, -1, -1, -1, -1,
+    118331, 118341, 118363, 118379, 118391, 118409, 118425, 118447, 118472, 118503, 118509, 118523,
+    118532, 118540, -1, -1, 118549, 118553, 118557, 118566, -1, 118574, -1, 118579,
+    118598, 118618, 118626, 118633, 118648, -1, 118655, -1, -1, -1, -1, -1,
+    -1, 118663, 118667, 118675, 118684, -1, 118691, 118698, 118711, 118721, 118731, 118759,
+    118768, 118781, 118797, 118813, 118826, 118839, 118852, 118869, 118885, 118893, 118912, 118920,
+    118944, 118957, 118965, 118978, 118993, 119004, 119022, 119038, -1, 119048, 119072, 119078,
+    119091, 119105, 119109, -1, 119133, 119150, 119168, 119177, 119183, -1, 119194, 119211,
+    119218, 119227, 119233, 119245, 119277, -1, 119292, 119306, 119321, 119328, 119335, 119345,
+    119467, 119471, 119476, 119498, 119504, 119510, 119525, 119546, 119567, -1, 119575, 119595,
+    119602, 119613, 119625, 119637, 119652, 119662, -1, 119673, 119682, 119689, -1, 119697,
+    -1, 119707, 119714, 119728, 119744, 119758, 119816, -1, 119832, 119838, 119856, 119868,
+    119878, 119897, 119913, 119932, 119949, -1, 119953, 119960, 119981, 120005, -1, -1,
+    120011, 120040, 120053, 120067, 120088, 120094, 120100, 120106, 120110, -1, 120138, -1,
+    120153, 120181, 120186, 120219, 120263, 120271, 120280, 120291, 120298, 120302, 120311, 120328,
+    -1, 120341, 120355, -1, 120370, 120392, 120398, 120403, -1, -1, 120412, -1,
+    120426, 120446, 120454, -1, 120459, 120471, 120485, 120499, 120517, 120521, 120529, 120535,
+    120543, 120549, 120577, 120591, 120602, -1, 120614, 120618, -1, 120625, -1, 120630,
+    -1, -1, 120634, 120649, -1, 120659, 120664, 120679, -1, 120691, 120708, 120717,
+    -1, 120731, 120752, 120781, -1, 120806, 120817, 120824, 120842, 120859, 120872, -1,
+    -1, -1, 120884, 120893, 120897, 121052, -1, 121064, 121088, -1, 121093, 121104,
+    -1, 121118, 121128, 121136, -1, 121149, 121171, 121177, 121181, 121199, 121212, 121229,
+    121243, 121247, 121256, 121262, 121273, -1, -1, -1, 121293, 121301, 121309, 121324,
+    121338, 121351, 121369, 121379, 121389, 121399, 121411, -1, -1, 121417, 121437, 121449,
+    121474, 121605, 121616, 121631, 121678, -1, -1, 121699, 121707, 121721, 121727, 121741,
+    121748, 121764, -1, 121777, 121792, 121804, 121811, 121827, 121839, 121853, 121864, -1,
+    121878, 121887, 121897, 121914, 121927, 121935, 121946, 121986, 122032, 122039, 122075, 122142,
+    122160, 122191, 122217, 122240, 122245, 122255, 122269, 122281, -1, 122293, -1, -1,
+    -1, -1, -1, -1, -1, -1, 122303, -1, 122320, 122341, 122363, 122389,
+    122400, 122435, 122448, 122459, 122475, 122496, 122508, 122526, 122552, 122562, 122572, 122581,
+    122594, 122638, 122658, 122666, 122680, 122696, 122708, 122721, 122742, 122772, 122785, 122802,
+    122821, 122833, 122859, 122870, 122885, 122909, 122932, 122941, 122960, 122980, 123000, 123019,
+    123044, 123061, 123078, 123104, 123122, 123144, 123160, 123172, 123180, 123192, 123213, 123225,
+    123237, 123263, 123282, 123289, 123302, 123329, 123341, 123349, 123361, 123377, 123386, 123399,
+    123419, 123441, 123470, 123479, 123488, 123496, -1, 123504, 123512, 123527, 123531, 123541,
+    123552, 123568, 123576, 123584, 123590, 123604, 123618, 123627, 123664, 123677, 123705, 123711,
+    123721, 123731, 123758, 123777, 123786, 123804, 123810, 123819, 123831, 123836, 123843, 123855,
+    123864, 123884, 123898, -1, -1, -1, -1, -1, -1, 123914, 123924, 123948,
+    123962, 123972, 123992, 124006, 124030, 124053, 124086, 124090, 124106, 124115, 124122, -1,
+    -1, 124129, 124134, 124139, 124149, -1, 124157, -1, 124164, 124186, 124207, 124214,
+    124220, 124226, -1, 124232, -1, -1, -1, -1, -1, -1, 124241, 124251,
+    124258, 124264, -1, 124271, 124280, 124299, 124308, 124323, 124349, 124355, 124366, 124380,
+    124394, 124405, 124416, 124427, 124442, 124456, 124467, 124490, 124502, 124514, 124527, 124533,
+    124549, 124563, 124571, 124598, 124623, -1, 124636, 124664, 124669, 124685, 124699, 124705,
+    -1, 124727, 124746, 124765, 124774, 124781, -1, 124793, 124812, 124819, 124826, 124832,
+    124846, 124871, -1, 124884, 124901, 124918, 124925, 124931, 124941, 125106, 125112, 125119,
+    125137, 125144, 125152, 125164, 125177, 125193, -1, 125205, 125224, 125229, 125238, 125248,
+    125258, 125269, 125279, -1, 125287, 125299, 125308, -1, 125314, -1, 125332, 125338,
+    125352, 125367, 125387, 125444, -1, 125459, 125465, 125485, 125496, 125507, 125518, 125529,
+    125545, 125554, -1, 125558, 125564, 125588, 125610, -1, -1, 125615, 125643, 125659,
+    125670, 125688, 125693, 125699, 125704, 125709, -1, 125737, -1, 125755, 125789, 125794,
+    125829, 125868, 125874, 125883, 125893, 125901, 125907, 125916, 125931, -1, 125943, 125958,
+    -1, 125974, 126000, 126006, 126011, -1, -1, 126026, -1, 126039, 126060, 126071,
+    -1, 126077, 126091, 126103, 126115, 126132, 126141, 126147, 126156, 126161, 126167, 126195,
+    126209, 126220, -1, 126231, 126236, -1, 126242, -1, 126248, -1, -1, 126252,
+    126267, -1, 126283, 126288, 126304, -1, 126320, 126334, 126355, -1, 126371, 126387,
+    126415, -1, 126440, 126446, 126453, 126476, 126496, 126509, -1, -1, -1, 126525,
+    126534, 126538, 126728, -1, 126738, 126772, -1, 126781, 126788, -1, 126802, 126812,
+    126820, -1, 126837, 126864, 126870, 126874, 126895, 126905, 126925, 126933, 126937, 126946,
+    126952, 126960, -1, -1, -1, 126980, 126986, 126995, 127010, 127026, 127043, 127066,
+    127075, 127084, 127099, 127115, -1, -1, 127122, 127142, 127153, 127180, 127327, 127335,
+    127353, 127401, -1, -1, 127423, 127429, 127440, 127449, 127465, 127470, 127484, -1,
+    127498, 127508, 127526, 127535, 127545, 127558, 127574, 127584, -1, 127597, 127603, 127610,
+    127623, 127638, 127644, 127653, 127693, 127732, 127741, 127778, 127841, 127860, 127888, 127913,
+    127931, 127935, 127944, 127951, 127962, -1, 127973, -1, -1, -1, -1, -1,
+    -1, -1, -1, 127991, -1, 128009, 128029, 128048, 128075, 128084, 128113, 128130,
+    128140, 128158, 128185, 128198, 128221, 128252, 128268, 128277, 128285, 128298, 128345, 128363,
+    128379, 128393, 128400, 128414, 128429, 128454, 128488, 128505, 128519, 128535, 128544, 128572,
+    128582, 128599, 128622, 128645, 128658, 128673, 128696, 128715, 128732, 128758, 128778, 128795,
+    128817, 128836, 128856, 128871, 128884, 128892, 128903, 128926, 128938, 128952, 128974, 128986,
+    128994, 129006, 129038, 129048, 129061, 129076, 129094, 129108, 129124, 129141, 129164, 129192,
+    129200, 129208, 129216, -1, 129224, 129228, 129240, 129244, 129255, 129266, 129278, 129286,
+    129294, 129300, 129315, 129329, 129342, 129376, 129388, 129417, 129425, 129430, 129439, 129462,
+    129480, 129491, 129507, 129513, 129522, 129533, 129540, 129552, 129564, 129574, 129598, 129612,
+    -1, -1, -1, -1, -1, -1, 129627, 129638, 129658, 129673, 129684, 129700,
+    129715, 129735, 129759, 129788, 129792, 129807, 129819, 129827, -1, -1, 129835, 129841,
+    129846, 129858, -1, 129865, -1, 129871, 129891, 129911, 129920, 129926, 129934, -1,
+    129939, -1, -1, -1, -1, -1, -1, 129947, 129957, 129964, 129970, -1,
+    129977, 129987, 130008, 130016, 130032, 130057, 130062, 130073, 130087, 130101, 130112, 130123,
+    130134, 130149, 130163, 130170, 130190, 130200, 130214, 130226, 130233, 130245, 130258, 130267,
+    130288, 130311, -1, 130325, 130345, 130350, 130365, 130377, 130382, -1, 130404, 130421,
+    130439, 130453, 130460, -1, 130474, 130489, 130496, 130504, 130509, 130521, 130548, -1,
+    130561, 130579, 130597, 130604, 130610, 130622, 130756, 130763, 130769, 130788, 130794, 130799,
+    130811, 130823, 130841, -1, 130853, 130871, 130877, 130887, 130898, 130909, 130920, 130930,
+    -1, 130938, 130951, 130958, -1, 130965, -1, 130975, 130978, 130991, 131004, 131020,
+    131077, -1, 131090, 131095, 131111, 131122, 131135, 131149, 131162, 131175, 131193, -1,
+    131198, 131205, 131228, 131251, -1, -1, 131255, 131284, 131298, 131310, 131329, 131334,
+    131339, 131344, 131350, -1, 131379, -1, 131396, 131432, 131438, 131475, 131514, 131520,
+    131528, 131538, 131546, 131551, 131560, 131581, -1, 131596, 131607, -1, 131619, 131645,
+    131653, 131658, -1, -1, 131674, -1, 131688, 131712, 131720, -1, 131725, 131736,
+    131746, 131759, 131775, 131779, 131787, 131796, 131801, 131807, 131836, 131849, 131859, -1,
+    131873, 131878, -1, 131882, -1, 131888, -1, -1, 131893, 131909, -1, 131923,
+    131928, 131944, -1, 131958, 131969, 131976, -1, 131988, 132005, 132040, -1, 132065,
+    132075, 132079, 132096, 132115, 132124, -1, -1, -1, 132135, 132144, 132149, 132336,
+    -1, 132345, 132383, -1, 132391, 132399, -1, 132414, 132423, 132427, -1, 132445,
+    132473, 132480, 132485, 132499, 132508, 132527, 132535, 132539, 132550, 132556, 132572, -1,
+    -1, -1, 132591, 132598, 132606, 132619, 132634, 132648, 132665, 132674, 132684, 132693,
+    132708, -1, -1, 132716, 132736, 132746, 132774, 132920, 132926, 132941, 132985, -1,
+    -1, 133001, 133007, 133019, 133025, 133039, 133045, 133060, -1, 133073, 133085, 133102,
+    133111, 133120, 133129, 133146, 133157, -1, 133171, 133178, 133186, 133202, 133216, 133224,
+    133233, 133278, 133317, 133326, 133365, 133437, 133456, 133482, 133508, 133528, 133532, 133543,
+    133552, 133564, -1, 133576, -1, -1, -1, -1, -1, -1, -1, -1,
+    133591, -1, 133612, 133631, 133650, 133677, 133686, 133712, 133731, 133743, 133761, 133781,
+    133797, 133824, 133859, 133864, 133873, 133879, 133895, 133944, 133967, 133972, 133987, 133997,
+    134011, 134024, 134049, 134079, 134098, 134111, 134129, 134140, 134166, 134176, 134190, 134212,
+    134232, 134244, 134259, 134282, 134299, 134316, 134339, 134357, 134371, 134394, 134409, 134427,
+    134445, 134460, 134469, 134480, 134502, 134510, 134524, 134546, 134562, 134571, 134582, 134612,
+    134621, 134634, 134645, 134657, 134671, 134684, 134700, 134723, 134752, 134762, 134773, 134783,
+    -1, 134792, 134803, 134817, 134823, 134836, 134849, 134863, 134870, 134878, 134885, 134907,
+    134924, 134932, 134960, 134972, 135005, 135012, 135021, 135030, 135057, 135075, 135088, 135111,
+    135118, 135128, 135146, 135158, 135169, 135184, 135194, 135216, 135231, -1, -1, -1,
+    -1, -1, -1, 135250, 135269, 135296, 135310, 135320, 135343, 135357, 135384, 135407,
+    135443, 135449, 135463, 135470, 135477, -1, -1, 135484, 135490, 135500, 135516, -1,
+    135525, -1, 135534, 135562, 135593, 135602, 135607, 135618, -1, 135626, -1, -1,
+    -1, -1, -1, -1, 135633, 135644, 135654, 135661, -1, 135668, 135679, 135697,
+    135714, 135739, 135765, 135771, 135782, 135796, 135810, 135821, 135832, 135843, 135858, 135872,
+    135878, 135891, 135898, 135922, 135939, 135952, 135977, 135998, 136012, 136040, 136065, -1,
+    136081, 136100, 136108, 136123, 136133, 136140, -1, 136161, 136177, 136191, 136210, 136216,
+    -1, 136231, 136253, 136261, 136267, 136272, 136292, 136321, -1, 136339, 136354, 136373,
+    136380, 136387, 136395, 136565, 136572, 136578, 136598, 136606, 136616, 136628, 136643, 136661,
+    -1, 136669, 136690, 136695, 136704, 136714, 136725, 136738, 136750, -1, 136760, 136776,
+    136789, -1, 136797, -1, 136824, 136831, 136849, 136864, 136885, 136953, -1, 136967,
+    136972, 136989, 137000, 137012, 137031, 137048, 137069, 137089, -1, 137097, 137106, 137127,
+    137159, -1, -1, 137165, 137195, 137217, 137235, 137255, 137262, 137270, 137276, 137280,
+    -1, 137313, -1, 137335, 137370, 137376, 137409, 137455, 137465, 137473, 137488, 137495,
+    137501, 137511, 137528, -1, 137544, 137556, -1, 137569, 137601, 137610, 137616, -1,
+    -1, 137630, -1, 137646, 137679, 137688, -1, 137699, 137711, 137723, 137741, 137761,
+    137767, 137777, 137785, 137792, 137801, 137834, 137843, 137854, -1, 137871, 137878, -1,
+    137885, -1, 137894, -1, -1, 137899, 137916, -1, 137924, 137930, 137951, -1,
+    137967, 137986, 137999, -1, 138018, 138046, 138085, -1, 138109, 138119, 138128, 138152,
+    138170, 138192, -1, -1, -1, 138204, 138212, 138217, 138418, -1, 138427, 138460,
+    -1, 138470, 138481, -1, 138500, 138514, 138526, -1, 138534, 138574, 138581, 138588,
+    138607, 138619, 138641, 138648, 138657, 138672, 138680, 138696, -1, -1, -1, 138729,
+    138735, 138746, 138763, 138785, 138804, 138828, 138839, 138850, 138862, 138879, -1, -1,
+    138891, 138910, 138931, 138959, 139120, 139131, 139147, 139193, -1, -1, 139216, 139224,
+    139235, 139240, 139255, 139262, 139278, -1, 139298, 139313, 139332, 139348, 139360, 139376,
+    139399, 139415, -1, 139434, 139440, 139447, 139462, 139474, 139482, 139499, 139539, 139571,
+    139582, 139621, 139688, 139712, 139737, 139760, 139778, 139786, 139800, 139814, 139835, -1,
+    139854, -1, -1, -1, -1, -1, -1, -1, -1, 139873, -1, 139896,
+    139918, 139939, 139969, 139974, 140002, 140024, 140041, 140067, 140101, 140126, 140163, 140197,
+    140209, 140222, 140234, 140254, 140299, 140326, 140337, 140352, 140366, 140384, 140402, 140429,
+    140467, 140489, 140506, 140523, 140534, 140558, 140566, 140584, 140606, 140628, 140637, 140651,
+    140669, 140685, 140702, 140726, 140749, 140769, 140791, 140804, 140823, 140841, 140857, 140863,
+    140871, 140894, 140907, 140919, 140946, 140954, 140965, 140978, 141012, 141020, 141028, 141035,
+    141053, 141062, 141071, 141087, 141108, 141137, 141146, 141155, 141165, -1, 141174, 141182,
+    141200, 141209, 141228, 141243, 141269, 141279, 141288, 141296, 141317, 141334, 141344, 141373,
+    141384, 141414, 141421, 141429, 141436, 141460, 141476, 141489, 141509, 141518, 141527, 141537,
+    141549, 141560, 141575, 141585, 141602, 141616, -1, -1, -1, -1, -1, -1,
+    141627, 141636, 141663, 141677, 141687, 141710, 141724, 141751, 141774, 141810, 141816, 141829,
+    141834, 141843, -1, -1, 141851, 141857, 141863, 141874, -1, 141890, -1, 141899,
+    141928, 141956, 141965, 141971, 141983, -1, 141989, -1, -1, -1, -1, -1,
+    -1, 142005, 142016, 142025, 142032, -1, 142039, 142050, 142071, 142086, 142106, 142131,
+    142138, 142149, 142163, 142177, 142188, 142199, 142210, 142225, 142239, 142248, 142264, 142271,
+    142292, 142308, 142321, 142343, 142364, 142375, 142406, 142431, -1, 142445, 142467, 142474,
+    142487, 142497, 142504, -1, 142526, 142542, 142558, 142575, 142583, -1, 142596, 142618,
+    142623, 142630, 142636, 142654, 142678, -1, 142694, 142709, 142727, 142734, 142744, 142753,
+    142913, 142918, 142928, 142949, 142955, 142966, 142978, 142992, 143006, -1, 143012, 143033,
+    143038, 143047, 143057, 143069, 143083, 143096, -1, 143103, 143116, 143129, -1, 143140,
+    -1, 143164, 143174, 143192, 143205, 143223, 143296, -1, 143310, 143315, 143332, 143343,
+    143353, 143373, 143390, 143408, 143428, -1, 143432, 143441, 143460, 143490, -1, -1,
+    143497, 143524, 143545, 143562, 143584, 143594, 143603, 143608, 143612, -1, 143642, -1,
+    143664, 143694, 143700, 143733, 143773, 143784, 143795, 143809, 143818, 143825, 143838, 143854,
+    -1, 143864, 143877, -1, 143891, 143917, 143927, 143932, -1, -1, 143944, -1,
+    143959, 143989, 143998, -1, 144009, 144022, 144035, 144054, 144070, 144076, 144085, 144094,
+    144102, 144110, 144140, 144149, 144160, -1, 144178, 144185, -1, 144191, -1, 144198,
+    -1, -1, 144203, 144228, -1, 144240, 144246, 144263, -1, 144279, 144299, 144311,
+    -1, 144328, 144355, 144391, -1, 144417, 144427, 144438, 144456, 144473, 144490, -1,
+    -1, -1, 144502, 144510, 144518, 144724, -1, 144734, 144772, -1, 144784, 144796,
+    -1, 144817, 144830, 144841, -1, 144854, 144892, 144898, 144905, 144923, 144934, 144956,
+    144963, 144971, 144984, 144991, 145010, -1, -1, -1, 145038, 145043, 145054, 145073,
+    145094, 145113, 145138, 145149, 145163, 145176, 145193, -1, -1, 145200, 145219, 145239,
+    145268, 145425, 145436, 145452, 145503, -1, -1, 145522, 145530, 145542, 145552, 145565,
+    145572, 145588, -1, 145606, 145625, 145646, 145676, 145688, 145702, 145712, 145722, -1,
+    145735, 145741, 145748, 145763, 145777, 145787, 145801, 145847, 145886, 145898, 145939, 146007,
+    146025, 146048, 146071, 146087, 146094, 146106, 146120, 146140, -1, 146157, -1, -1,
+    -1, -1, -1, -1, -1, -1, 146178, -1, 146196, 146221, 146242, 146271,
+    146278, 146308, 146328, 146343, 146369, 146395, 146417, 146450, 146481, 146488, 146503, 146515,
+    146530, 146570, 146593, 146599, 146615, 146628, 146645, 146667, 146699, 146728, 146748, 146767,
+    146785, 146796, 146822, 146833, 146854, 146876, 146899, 146909, 146924, 146944, 146958, 146976,
+    147002, 147024, 147039, 147060, 147074, 147101, 147120, 147132, 147138, 147147, 147170, 147182,
+    147194, 147218, 147227, 147238, 147251, 147280, 147292, 147303, 147313, 147328, 147337, 147351,
+    147366, 147386, 147415, 147421, 147427, 147437, -1, 147446, 147456, 147472, 147478, 147493,
+    147507, 147524, 147531, 147540, 147548, 147566, 147583, 147594, 147615, 147626, 147656, 147665,
+    147676, 147684, 147711, 147726, 147738, 147753, 147760, 147772, 147784, 147797, 147809, 147824,
+    147835, 147850, 147865, -1, -1, -1, -1, -1, -1, 147878, 147887, 147911,
+    147925, 147935, 147955, 147969, 147993, 148016, 148049, 148055, 148068, 148087, 148095, -1,
+    -1, 148103, 148108, 148114, 148125, -1, 148135, -1, 148144, 148170, 148195, 148205,
+    148210, 148222, -1, 148228, -1, -1, -1, -1, -1, -1, 148236, 148247,
+    148255, 148262, -1, 148269, 148279, 148297, 148313, 148332, 148359, 148368, 148382, 148399,
+    148416, 148430, 148444, 148458, 148476, 148493, 148501, 148520, 148526, 148547, 148566, 148580,
+    148599, 148621, 148631, 148662, 148688, -1, 148703, 148725, 148732, 148746, 148760, 148767,
+    -1, 148787, 148805, 148824, 148843, 148848, -1, 148859, 148878, 148883, 148890, 148896,
+    148913, 148938, -1, 148953, 148968, 148988, 148995, 149000, 149008, 149159, 149163, 149170,
+    149196, 149201, 149209, 149225, 149243, 149259, -1, 149265, 149287, 149292, 149301, 149311,
+    149321, 149338, 149358, -1, 149365, 149378, 149391, -1, 149400, -1, 149421, 149429,
+    149447, 149466, 149485, 149551, -1, 149565, 149570, 149586, 149598, 149609, 149629, 149648,
+    149669, 149687, -1, 149691, 149701, 149721, 149754, -1, -1, 149758, 149791, 149809,
+    149828, 149848, 149856, 149865, 149872, 149877, -1, 149907, -1, 149929, 149958, 149964,
+    149997, 150053, 150063, 150071, 150088, 150095, 150102, 150112, 150132, -1, 150144, 150156,
+    -1, 150169, 150196, 150207, 150213, -1, -1, 150227, -1, 150242, 150266, 150281,
+    -1, 150292, 150306, 150319, 150336, 150355, 150360, 150369, 150377, 150383, 150392, 150422,
+    150439, 150455, -1, 150473, 150478, -1, 150486, -1, 150495, -1, -1, 150499,
+    150524, -1, 150539, 150545, 150566, -1, 150585, 150603, 150613, -1, 150628, 150654,
+    150689, -1, 150711, 150720, 150729, 150750, 150765, 150782, -1, -1, -1, 150792,
+    150801, 150808, 151016, -1, 151027, 151056, -1, 151064, 151076, -1, 151093, 151107,
+    151117, -1, 151131, 151166, 151176, 151182, 151199, 151209, 151229, 151235, 151241, 151253,
+    151260, 151280, -1, -1, -1, 151306, 151314, 151322, 151338, 151356, 151372, 151401,
+    151414, 151431, 151448, 151467, -1, -1, 151475, 151495, 151505, 151534, 151679, 151690,
+    151706, 151754, -1, -1, 151777, 151785, 151791, 151799, 151814, 151821, 151837, -1,
+    151850, 151866, 151884, 151906, 151918, 151941, 151956, 151973, -1, 151993, 152000, 152008,
+    152025, 152041, 152053, 152063, 152097, 152126, 152136, 152166, 152238, 152260, 152291, 152315,
+    152334, 152341, 152354, 152369, 152389, -1, 152410, -1, -1, -1, -1, -1,
+    -1, -1, -1, 152426, -1, 152446, 152468, 152489, 152515, 152519, 152550, 152563,
+    152575, 152594, 152620, 152636, 152663, 152693, 152702, 152714, 152726, 152743, 152786, 152810,
+    152818, 152834, 152843, 152865, 152880, 152913, 152944, 152957, 152975, 152991, 153005, 153030,
+    153036, 153052, 153075, 153094, 153101, 153119, 153139, 153159, 153172, 153193, 153212, 153225,
+    153247, 153260, 153279, 153298, 153312, 153317, 153324, 153347, 153358, 153369, 153393, 153403,
+    153414, 153427, 153456, 153464, 153473, 153482, 153494, 153502, 153514, 153528, 153550, 153578,
+    153585, 153592, 153601, -1, 153610, 153623, 153639, 153644, 153656, 153670, 153684, 153693,
+    153703, 153711, 153729, 153748, 153763, 153799, 153815, 153847, 153853, 153866, 153878, 153898,
+    153913, 153924, 153943, 153950, 153959, 153966, 153974, 153982, 153993, 154005, 154020, 154042,
+    -1, -1, -1, -1, -1, -1, 154053, 154070, 154090, 154106, 154118, 154134,
+    154150, 154170, 154195, 154224, 154229, 154244, 154253, 154263, -1, -1, 154277, 154284,
+    154290, 154301, -1, 154312, -1, 154323, 154351, 154381, 154390, 154399, 154409, -1,
+    154417, -1, -1, -1, -1, -1, -1, 154428, 154438, 154449, 154459, -1,
+    154464, 154473, 154491, 154507, 154522, 154555, 154562, 154574, 154589, 154604, 154616, 154628,
+    154640, 154656, 154671, 154677, 154701, 154714, 154731, 154744, 154750, 154766, 154778, 154797,
+    154819, 154838, -1, 154855, 154881, 154891, 154909, 154923, 154931, -1, 154957, 154981,
+    155007, 155023, 155034, -1, 155050, 155065, 155071, 155082, 155087, 155103, 155127, -1,
+    155145, 155160, 155174, 155181, 155190, 155208, 155359, 155369, 155374, 155391, 155399, 155408,
+    155421, 155434, 155458, -1, 155475, 155490, 155497, 155508, 155520, 155532, 155548, 155562,
+    -1, 155573, 155585, 155596, -1, 155605, -1, 155625, 155630, 155643, 155655, 155669,
+    155730, -1, 155741, 155746, 155765, 155780, 155793, 155810, 155827, 155847, 155872, -1,
+    155878, 155885, 155909, 155942, -1, -1, 155951, 155976, 155990, 156013, 156029, 156037,
+    156045, 156052, 156066, -1, 156098, -1, 156122, 156157, 156162, 156195, 156228, 156246,
+    156257, 156268, 156280, 156288, 156297, 156324, -1, 156348, 156364, -1, 156381, 156414,
+    156427, 156433, -1, -1, 156448, -1, 156463, 156491, 156502, -1, 156509, 156523,
+    156543, 156562, 156581, 156589, 156598, 156605, 156612, 156628, 156660, 156685, 156695, -1,
+    156706, 156714, -1, 156721, -1, 156728, -1, -1, 156736, 156755, -1, 156770,
+    156777, 156797, -1, 156809, 156825, 156837, -1, 156859, 156876, 156915, -1, 156933,
+    156940, 156947, 156961, 156974, 156991, -1, -1, -1, 157005, 157014, 157019, 157227,
+    -1, 157239, 157268, -1, 157280, 157292, -1, 157307, 157323, 157332, -1, 157349,
+    157379, 157386, 157393, 157409, 157421, 157443, 157449, 157457, 157470, 157484, 157502, -1,
+    -1, -1, 157529, 157538, 157550, 157571, 157589, 157608, 157631, 157644, 157658, 157678,
+    157695, -1, -1, 157705, 157725, 157743, 157779, 157953, 157966, 157992, 158043, -1,
+    -1, 158068, 158076, 158092, 158099, 158112, 158118, 158133, -1, 158149, 158162, 158177,
+    158191, 158205, 158218, 158234, 158252, -1, 158273, 158281, 158290, 158308, 158325, 158342,
+    158352, 158399, 158436, 158447, 158485, 158562, 158582, 158603, 158632, 158649, 158655, 158666,
+    158681, 158693, -1, 158709, -1, -1, -1, -1, -1, -1, -1, -1,
+    158724, -1, 158750, 158773, 158790, 158809, 158819, 158846, 158867, 158886, 158909, 158938,
+    158958, 158984, 159028, 159035, 159045, 159055, 159081, 159130, 159158, 159165, 159183, 159198,
+    159215, 159232, 159266, 159296, 159317, 159335, 159352, 159364, 159392, 159405, 159423, 159442,
+    159466, 159475, 159495, 159515, 159531, 159549, 159577, 159595, 159620, 159641, 159661, 159687,
+    159702, 159718, 159730, 159738, 159762, 159775, 159794, 159822, 159841, 159852, 159865, 159898,
+    159909, 159920, 159930, 159949, 159962, 159976, 159995, 160016, 160045, 160054, 160063, 160073,
+    -1, 160082, 160092, 160110, 160119, 160135, 160150, 160167, 160177, 160185, 160193, 160212,
+    160229, 160239, 160268, 160279, 160308, 160315, 160323, 160330, 160357, 160373, 160386, 160406,
+    160414, 160422, 160433, 160445, 160456, 160471, 160481, 160497, 160511, -1, -1, -1,
+    -1, -1, -1, 160523, 160532, 160560, 160574, 160584, 160608, 160622, 160650, 160673,
+    160710, 160716, 160728, 160733, 160740, -1, -1, 160749, 160754, 160760, 160771, -1,
+    160787, -1, 160796, 160824, 160852, 160861, 160867, 160879, -1, 160885, -1, -1,
+    -1, -1, -1, -1, 160892, 160903, 160912, 160919, -1, 160926, 160937, 160958,
+    160973, 160993, 161018, 161025, 161036, 161050, 161064, 161075, 161086, 161097, 161112, 161126,
+    161133, 161150, 161157, 161178, 161193, 161205, 161225, 161245, 161255, 161283, 161307, -1,
+    161321, 161342, 161349, 161362, 161372, 161379, -1, 161401, 161417, 161436, 161452, 161460,
+    -1, 161474, 161497, 161502, 161509, 161515, 161532, 161554, -1, 161570, 161585, 161603,
+    161610, 161617, 161627, 161782, 161788, 161798, 161819, 161825, 161835, 161847, 161863, 161877,
+    -1, 161882, 161902, 161907, 161916, 161926, 161938, 161953, 161967, -1, 161974, 161987,
+    161999, -1, 162007, -1, 162029, 162036, 162053, 162066, 162077, 162152, -1, 162165,
+    162170, 162187, 162199, 162210, 162229, 162246, 162264, 162283, -1, 162287, 162296, 162314,
+    162344, -1, -1, 162351, 162376, 162396, 162412, 162433, 162440, 162449, 162455, 162459,
+    -1, 162488, -1, 162509, 162539, 162545, 162577, 162619, 162630, 162641, 162655, 162664,
+    162671, 162683, 162699, -1, 162709, 162721, -1, 162734, 162760, 162770, 162777, -1,
+    -1, 162789, -1, 162805, 162834, 162843, -1, 162854, 162865, 162876, 162892, 162908,
+    162913, 162922, 162931, 162938, 162946, 162975, 162984, 162995, -1, 163012, 163018, -1,
+    163024, -1, 163031, -1, -1, 163036, 163060, -1, 163071, 163077, 163092, -1,
+    163105, 163125, 163137, -1, 163153, 163178, 163215, -1, 163238, 163247, 163255, 163272,
+    163289, 163305, -1, -1, -1, 163316, 163324, 163329, 163521, -1, 163532, 163566,
+    -1, 163576, 163588, -1, 163606, 163619, 163630, -1, 163643, 163684, 163692, 163699,
+    163716, 163728, 163749, 163756, 163764, 163778, 163785, 163804, -1, -1, -1, 163831,
+    163836, 163847, 163866, 163887, 163905, 163928, 163939, 163953, 163966, 163983, -1, -1,
+    163990, 164009, 164029, 164055, 164216, 164227, 164242, 164292, -1, -1, 164311, 164319,
+    164329, 164339, 164352, 164359, 164375, -1, 164392, 164411, 164431, 164459, 164471, 164485,
+    164495, 164505, -1, 164518, 164524, 164531, 164546, 164560, 164570, 164583, 164628, 164666,
+    164678, 164710, 164780, 164798, 164820, 164843, 164860, 164867, 164880, 164893, 164911, -1,
+    164927, -1, -1, -1, -1, -1, -1, -1, -1, 164946, -1, 164964,
+    164989, 165010, 165038, 165044, 165074, 165092, 165107, 165133, 165160, 165181, 165216, 165247,
+    165254, 165269, 165280, 165293, 165335, 165357, 165363, 165379, 165391, 165408, 165427, 165461,
+    165489, 165507, 165526, 165544, 165554, 165580, 165588, 165606, 165627, 165650, 165658, 165674,
+    165694, 165708, 165726, 165752, 165773, 165788, 165809, 165822, 165849, 165867, 165879, 165885,
+    165894, 165916, 165928, 165939, 165963, 165972, 165982, 165995, 166024, 166033, 166044, 166052,
+    166064, 166078, 166092, 166108, 166128, 166156, 166165, 166174, 166184, -1, 166194, 166206,
+    166220, 166226, 166239, 166252, 166270, 166280, 166290, 166297, 166314, 166329, 166344, 166381,
+    166396, 166429, 166435, 166445, 166454, 166478, 166501, 166518, 166535, 166541, 166548, 166559,
+    166570, 166584, 166598, 166610, 166632, 166647, -1, -1, -1, -1, -1, -1,
+    166662, 166675, 166695, 166710, 166721, 166737, 166752, 166772, 166796, 166825, 166832, 166846,
+    166858, 166867, -1, -1, 166879, 166886, 166891, 166903, -1, 166915, -1, 166919,
+    166941, 166963, 166972, 166977, 166990, -1, 166996, -1, -1, -1, -1, -1,
+    -1, 167008, 167019, 167030, 167037, -1, 167043, 167055, 167071, 167087, 167099, 167124,
+    167131, 167144, 167160, 167176, 167189, 167202, 167215, 167232, 167248, 167257, 167282, 167291,
+    167305, 167320, 167326, 167338, 167352, 167363, 167389, 167414, -1, 167426, 167451, 167459,
+    167478, 167491, 167497, -1, 167521, 167542, 167568, 167584, 167597, -1, 167617, 167632,
+    167640, 167651, 167656, 167670, 167699, -1, 167712, 167727, 167743, 167750, 167758, 167771,
+    167906, 167913, 167917, 167938, 167947, 167956, 167970, 167990, 168017, -1, 168030, 168053,
+    168059, 168069, 168080, 168092, 168102, 168112, -1, 168122, 168132, 168141, -1, 168150,
+    -1, 168165, 168172, 168188, 168202, 168214, 168277, -1, 168292, 168297, 168315, 168325,
+    168338, 168359, 168377, 168399, 168417, -1, 168422, 168429, 168446, 168474, -1, -1,
+    168482, 168507, 168523, 168541, 168558, 168563, 168569, 168575, 168580, -1, 168613, -1,
+    168629, 168659, 168663, 168697, 168735, 168743, 168752, 168764, 168774, 168784, 168793, 168811,
+    -1, 168824, 168837, -1, 168851, 168880, 168887, 168894, -1, -1, 168904, -1,
+    168915, 168937, 168949, -1, 168955, 168967, 168981, 168996, 169014, 169021, 169030, 169037,
+    169046, 169052, 169085, 169104, 169116, -1, 169129, 169135, -1, 169143, -1, 169150,
+    -1, -1, 169156, 169174, -1, 169187, 169194, 169219, -1, 169231, 169243, 169254,
+    -1, 169273, 169293, 169333, -1, 169361, 169372, 169381, 169397, 169415, 169428, -1,
+    -1, -1, 169439, 169448, 169453, 169648, -1, 169661, 169694, -1, 169705, 169715,
+    -1, 169730, 169739, 169748, -1, 169762, 169787, 169795, 169802, 169817, 169829, 169842,
+    169848, 169854, 169867, 169874, 169893, -1, -1, -1, 169918, 169927, 169936, 169952,
+    169967, 169980, 170003, 170014, 170026, 170037, 170049, -1, -1, 170059, 170079, 170091,
+    170119, 170264, 170273, 170286, 170322, -1, -1, 170341, 170349, 170364, 170373, 170389,
+    170397, 170414, -1, 170425, 170439, 170457, 170466, 170476, 170487, 170504, 170519, -1,
+    170537, 170545, 170554, 170571, 170586, 170597, 170608, 170654, 170694, 170704, 170733, 170808,
+    170826, 170854, 170881, 170904, 170912, 170927, 170941, 170955, -1, 170970, -1, -1,
+    -1, -1, -1, -1, -1, -1, 170984, -1, 171003, 171019, 171040, 171066,
+    171075, 171106, 171124, 171139, 171161, 171186, 171200, 171221, 171256, 171265, 171276, 171286,
+    171308, 171356, 171380, 171388, 171406, 171418, 171433, 171450, 171481, 171511, 171529, 171546,
+    171565, 171577, 171606, 171618, 171633, 171660, 171679, 171692, 171706, 171729, 171747, 171770,
+    171793, 171813, 171832, 171854, 171871, 171897, 171914, 171932, 171942, 171953, 171976, 171989,
+    172000, 172024, 172044, 172052, 172063, 172099, 172114, 172123, 172136, 172153, 172166, 172182,
+    172201, 172221, 172248, 172259, 172270, 172279, -1, 172288, 172297, 172309, 172317, 172334,
+    172350, 172367, 172379, 172389, 172397, 172414, 172427, 172437, 172473, 172487, 172515, 172522,
+    172532, 172540, 172562, 172579, 172591, 172602, 172607, 172618, 172632, 172643, 172654, 172667,
+    172678, 172695, 172707, -1, -1, -1, -1, -1, -1, 172725, 172736, 172752,
+    172770, 172784, 172796, 172814, 172830, 172857, 172882, 172889, 172898, 172905, 172914, -1,
+    -1, 172923, 172927, 172935, 172947, -1, 172958, -1, 172965, 172985, 173003, 173010,
+    173017, 173030, -1, 173037, -1, -1, -1, -1, -1, -1, 173047, 173061,
+    173068, 173074, -1, 173081, 173092, 173111, 173118, 173130, 173156, 173164, 173177, 173193,
+    173209, 173222, 173235, 173248, 173265, 173281, 173285, 173299, 173306, 173322, 173340, 173352,
+    173366, 173382, 173392, 173421, 173441, -1, 173456, 173477, 173481, 173493, 173509, 173514,
+    -1, 173537, 173553, 173569, 173581, 173592, -1, 173607, 173618, 173626, 173635, 173642,
+    173657, 173674, -1, 173685, 173701, 173719, 173726, 173735, 173747, 173897, 173905, 173911,
+    173931, 173942, 173947, 173960, 173970, 173983, -1, 173989, 174007, 174016, 174029, 174043,
+    174057, 174068, 174079, -1, 174088, 174100, 174111, -1, 174120, -1, 174133, 174140,
+    174157, 174170, 174181, 174229, -1, 174242, 174245, 174265, 174273, 174281, 174298, 174313,
+    174329, 174347, -1, 174352, 174366, 174389, 174418, -1, -1, 174425, 174446, 174457,
+    174475, 174493, 174500, 174508, 174515, 174519, -1, 174547, -1, 174570, 174595, 174600,
+    174632, 174664, 174674, 174682, 174698, 174704, 174708, 174717, 174740, -1, 174752, 174767,
+    -1, 174783, 174809, 174819, 174823, -1, -1, 174834, -1, 174846, 174865, 174873,
+    -1, 174884, 174896, 174910, 174921, 174938, 174947, 174954, 174960, 174970, 174977, 175005,
+    175020, 175032, -1, 175048, 175051, -1, 175058, -1, 175067, -1, -1, 175072,
+    175090, -1, 175103, 175107, 175126, -1, 175139, 175158, 175172, -1, 175193, 175214,
+    175245, -1, 175264, 175272, 175284, 175302, 175316, 175338, -1, -1, -1, 175349,
+    175361, 175368, 175557, -1, 175570, 175598, -1, 175605, 175614, -1, 175632, 175647,
+    175657, -1, 175666, 175692, 175701, 175706, 175719, 175731, 175749, 175760, 175764, 175772,
+    175779, 175793, -1, -1, -1, 175814, 175826, 175835, 175850, 175865, 175881, 175909,
+    175925, 175941, 175956, 175979, -1, -1, 175986, 176009, 176019, 176044, 176194, 176200,
+    176209, 176242, -1, -1, 176256, 176263, 176278, 176281, 176300, 176305, 176319, -1,
+    176336, 176346, 176358, 176376, 176386, 176396, 176408, 176416, -1, 176431, 176442, 176454,
+    176465, 176476, 176483, 176493, 176535, 176563, 176577, 176605, 176655, 176673, 176692, 176718,
+    176734, 176740, 176750, 176765, 176774, -1, 176786, -1, -1, -1, -1, -1,
+    -1, -1, -1, 176801, -1, 176819, 176841, 176864, 176885, 176891, 176914, 176924,
+    176940, 176959, 176979, 176990, 177008, 177038, 177046, 177060, 177068, 177083, 177119, 177141,
+    177150, 177165, 177178, 177186, 177197, 177214, 177236, 177246, 177261, 177278, 177287, 177309,
+    177322, 177338, 177360, 177376, 177384, 177399, 177419, 177436, 177450, 177469, 177484, 177501,
+    177524, 177543, 177566, 177586, 177604, 177613, 177622, 177644, 177658, 177671, 177694, 177709,
+    177720, 177733, 177759, 177767, 177778, 177786, 177803, 177814, 177824, 177843, 177866, 177893,
+    177901, 177909, 177918, -1, 177927, 177936, 177951, 177958, 177972, 177986, 178003, 178011,
+    178022, 178030, 178040, 178054, 178062, 178091, 178103, 178129, 178135, 178145, 178152, 178183,
+    178203, 178210, 178230, 178236, 178244, 178253, 178264, 178273, 178285, 178296, 178315, 178330,
+    -1, -1, -1, -1, -1, -1, 178340, 178360, 178379, 178398, 178413, 178428,
+    178447, 178466, 178494, 178522, 178528, 178540, 178553, 178561, -1, -1, 178569, 178575,
+    178580, 178590, -1, 178602, -1, 178614, 178635, 178663, 178672, 178678, 178692, -1,
+    178703, -1, -1, -1, -1, -1, -1, 178712, 178727, 178734, 178741, -1,
+    178748, 178759, 178777, 178790, 178803, 178828, 178837, 178851, 178868, 178885, 178899, 178913,
+    178927, 178945, 178962, 178971, 178989, 179004, 179019, 179032, 179045, 179067, 179089, 179097,
+    179122, 179147, -1, 179164, 179190, 179199, 179217, 179230, 179235, -1, 179255, 179278,
+    179295, 179308, 179318, -1, 179333, 179347, 179352, 179362, 179368, 179385, 179408, -1,
+    179423, 179437, 179452, 179459, 179466, 179479, 179641, 179649, 179655, 179677, 179683, 179691,
+    179704, 179719, 179747, -1, 179758, 179775, 179783, 179797, 179812, 179829, 179843, 179856,
+    -1, 179867, 179880, 179894, -1, 179901, -1, 179916, 179922, 179939, 179956, 179974,
+    180037, -1, 180045, 180053, 180071, 180080, 180089, 180105, 180120, 180137, 180153, -1,
+    180158, 180171, 180198, 180224, -1, -1, 180229, 180255, 180270, 180284, 180302, 180309,
+    180317, 180322, 180330, -1, 180356, -1, 180374, 180401, 180405, 180440, 180483, 180493,
+    180504, 180514, 180524, 180530, 180543, 180566, -1, 180579, 180595, -1, 180612, 180638,
+    180646, 180651, -1, -1, 180663, -1, 180676, 180704, 180716, -1, 180726, 180740,
+    180753, 180770, 180789, 180797, 180804, 180813, 180825, 180835, 180861, 180877, 180889, -1,
+    180904, 180910, -1, 180918, -1, 180925, -1, -1, 180930, 180955, -1, 180970,
+    180976, 180995, -1, 181009, 181022, 181034, -1, 181046, 181069, 181101, -1, 181114,
+    181121, 181132, 181148, 181165, 181180, -1, -1, -1, 181190, 181200, 181205, 181423,
+    -1, 181432, 181471, -1, 181483, 181492, -1, 181509, 181520, 181531, -1, 181544,
+    181575, 181583, 181589, 181604, 181621, 181640, 181647, 181655, 181668, 181674, 181691, -1,
+    -1, -1, 181712, 181718, 181727, 181742, 181759, 181775, 181798, 181811, 181824, 181838,
+    181856, -1, -1, 181863, 181884, 181898, 181929, 182081, 182092, 182112, 182155, -1,
+    -1, 182179, 182185, 182193, 182197, 182218, 182225, 182242, -1, 182257, 182273, 182290,
+    182308, 182318, 182328, 182343, 182347, -1, 182354, 182361, 182369, 182384, 182399, 182408,
+    182420, 182460, 182500, 182509, 182545, 182611, 182630, 182659, 182684, 182704, 182710, 182721,
+    182735, 182755, -1, 182775, -1, -1, -1, -1, -1, -1, -1, -1,
+    182789, -1, 182809, 182835, 182855, 182882, 182886, 182912, 182931, 182948, 182969, 183000,
+    183020, 183047, 183084, 183103, 183116, 183126, 183138, 183185, 183212, 183218, 183234, 183250,
+    183266, 183284, 183316, 183351, 183370, 183387, 183403, 183413, 183436, 183444, 183456, 183474,
+    183501, 183508, 183523, 183545, 183563, 183580, 183609, 183625, 183644, 183665, 183682, 183705,
+    183721, 183730, 183736, 183740, 183760, 183772, 183781, 183809, 183817, 183825, 183837, 183869,
+    183874, 183883, 183893, 183905, 183913, 183921, 183942, 183963, 183993, 184002, 184012, 184022,
+    -1, 184031, 184043, 184059, 184067, 184084, 184099, 184122, 184131, 184139, 184149, 184167,
+    184185, 184194, 184226, 184242, 184273, 184283, 184293, 184305, 184333, 184353, 184365, 184381,
+    184388, 184398, 184410, 184422, 184433, 184447, 184457, 184474, 184487, -1, -1, -1,
+    -1, -1, -1, 184500, 184515, 184538, 184553, 184564, 184583, 184598, 184621, 184645,
+    184677, 184683, 184697, 184710, 184718, -1, -1, 184726, 184732, 184738, 184750, -1,
+    184758, -1, 184767, 184794, 184824, 184833, 184840, 184849, -1, 184860, -1, -1,
+    -1, -1, -1, -1, 184873, 184885, 184894, 184901, -1, 184908, 184919, 184937,
+    184954, 184979, 185010, 185018, 185029, 185043, 185057, 185068, 185079, 185090, 185105, 185119,
+    185128, 185144, 185151, 185172, 185184, 185197, 185218, 185239, 185253, 185295, 185322, -1,
+    185336, 185362, 185371, 185394, 185412, 185421, -1, 185443, 185461, 185477, 185492, 185502,
+    -1, 185518, 185536, 185542, 185548, 185553, 185570, 185599, -1, 185617, 185632, 185652,
+    185659, 185664, 185682, 185862, 185867, 185873, 185898, 185907, 185915, 185927, 185941, 185957,
+    -1, 185968, 185987, 185993, 186003, 186014, 186032, 186047, 186058, -1, 186068, 186081,
+    186094, -1, 186102, -1, 186121, 186130, 186150, 186168, 186183, 186250, -1, 186259,
+    186264, 186281, 186294, 186306, 186326, 186343, 186364, 186385, -1, 186389, 186397, 186421,
+    186455, -1, -1, 186464, 186493, 186515, 186535, 186556, 186563, 186570, 186577, 186582,
+    -1, 186613, -1, 186634, 186665, 186670, 186700, 186745, 186755, 186762, 186776, 186782,
+    186791, 186800, 186821, -1, 186833, 186846, -1, 186860, 186900, 186909, 186916, -1,
+    -1, 186930, -1, 186947, 186974, 186983, -1, 186994, 187007, 187020, 187037, 187059,
+    187064, 187073, 187082, 187089, 187097, 187128, 187140, 187152, -1, 187164, 187171, -1,
+    187177, -1, 187186, -1, -1, 187192, 187214, -1, 187222, 187229, 187251, -1,
+    187265, 187280, 187290, -1, 187306, 187326, 187368, -1, 187391, 187401, 187408, 187420,
+    187435, 187450, -1, -1, -1, 187462, 187470, 187477, 187682, -1, 187693, 187728,
+    -1, 187739, 187750, -1, 187772, 187787, 187799, -1, 187812, 187849, 187857, 187864,
+    187880, 187894, 187922, 187933, 187942, 187957, 187965, 187981, -1, -1, -1, 188010,
+    188016, 188028, 188047, 188070, 188088, 188122, 188133, 188144, 188159, 188176, -1, -1,
+    188183, 188202, 188222, 188259, 188429, 188440, 188456, 188503, -1, -1, 188526, 188533,
+    188543, 188552, 188567, 188575, 188592, -1, 188605, 188624, 188643, 188660, 188671, 188693,
+    188718, 188734, -1, 188753, 188759, 188766, 188781, 188796, 188807, 188817, 188858, 188895,
+    188906, 188940, 189007, 189033, 189062, 189085, 189107, 189115, 189129, 189143, 189164, -1,
+    189181, -1, -1, -1, -1, -1, -1, -1, -1, 189202, -1, 189224,
+    189246, 189268, 189296, 189303, 189337, 189356, 189370, 189392, 189421, 189440, 189471, 189517,
+    189524, 189536, 189550, 189570, 189620, 189645, 189652, 189670, 189682, 189701, 189717, 189744,
+    189781, 189800, 189820, 189840, 189851, 189881, 189887, 189905, 189925, 189950, 189959, 189975,
+    189996, 190015, 190036, 190063, 190086, 190106, 190127, 190141, 190163, 190176, 190192, 190199,
+    190209, 190231, 190244, 190258, 190282, 190293, 190303, 190318, 190351, 190361, 190372, 190382,
+    190396, 190405, 190418, 190436, 190460, 190489, 190497, 190505, 190512, -1, 190519, 190529,
+    190550, 190560, 190582, 190601, 190626, 190637, 190645, 190650, 190672, 190683, 190693, 190723,
+    190731, 190761, 190766, 190778, 190787, 190810, 190823, 190834, 190843, 190848, 190857, 190869,
+    190880, 190895, 190908, 190911, 190922, 190938, -1, -1, -1, -1, -1, -1,
+    190951, 190962, 190986, 191004, 191018, 191038, 191056, 191080, 191107, 191140, 191153, 191167,
+    191176, 191180, -1, -1, 191185, 191192, 191203, 191213, -1, 191226, -1, 191235,
+    191253, 191270, 191277, 191283, 191292, -1, 191296, -1, -1, -1, -1, -1,
+    -1, 191311, 191320, 191326, 191335, -1, 191342, 191352, 191372, 191382, 191399, 191428,
+    191438, 191455, 191475, 191495, 191512, 191529, 191546, 191567, 191587, 191591, 191606, 191616,
+    191637, 191652, 191663, 191679, 191701, 191711, 191738, 191768, -1, 191787, 191807, 191812,
+    191831, 191852, 191858, -1, 191877, 191893, 191909, 191921, 191930, -1, 191944, 191963,
+    191971, 191981, 191986, 192011, 192038, -1, 192056, 192072, 192092, 192101, 192110, 192120,
+    192287, 192295, 192305, 192333, 192339, 192351, 192363, 192375, 192383, -1, 192391, 192419,
+    192428, 192441, 192455, 192469, 192480, 192495, -1, 192505, 192523, 192535, -1, 192540,
+    -1, 192559, 192565, 192593, 192618, 192631, 192692, -1, 192703, 192708, 192725, 192735,
+    192744, 192760, 192772, 192785, 192797, -1, 192802, 192812, 192842, 192884, -1, -1,
+    192894, 192931, 192952, 192973, 192995, 192998, 193009, 193014, 193024, -1, 193054, -1,
+    193083, 193120, 193130, 193171, 193228, 193249, 193254, 193270, 193278, 193284, 193300, 193326,
+    -1, 193350, 193369, -1, 193389, 193426, 193436, 193440, -1, -1, 193453, -1,
+    193466, 193486, 193504, -1, 193514, 193534, 193554, 193571, 193590, 193601, 193609, 193618,
+    193630, 193635, 193665, 193682, 193698, -1, 193716, 193720, -1, 193724, -1, 193730,
+    -1, -1, 193735, 193760, -1, 193772, 193781, 193799, -1, 193814, 193834, 193846,
+    -1, 193861, 193888, 193923, -1, 193953, 193957, 193968, 193987, 193999, 194014, -1,
+    -1, -1, 194031, 194040, 194050, 194283, -1, 194290, 194325, -1, 194334, 194346,
+    -1, 194365, 194376, 194388, -1, 194409, 194438, 194446, 194452, 194466, 194475, 194501,
+    194512, 194516, 194525, 194534, 194550, -1, -1, -1, 194576, 194586, 194602, 194628,
+    194645, 194673, 194699, 194712, 194725, 194744, 194764, -1, -1, 194772, 194792, 194801,
+    194830, 194984, 194994, 195014, 195063, -1, -1, 195084, 195096, 195106, 195110, 195131,
+    195142, 195162, -1, 195177, 195194, 195216, 195235, 195246, 195256, 195270, 195280, -1,
+    195293, 195302, 195312, 195334, 195347, 195360, 195372, 195427, 195475, 195484, 195528, 195595,
+    195616, 195655, 195682, 195696, 195704, 195717, 195725, 195741, -1, 195758, -1, -1,
+    -1, -1, -1, -1, -1, -1, 195776, -1, 195796, 195819, 195836, 195865,
+    195871, 195907, 195925, 195936, 195953, 195973, 195985, 196005, 196041, 196051, 196064, 196074,
+    196091, 196133, 196161, 196170, 196185, 196204, 196220, 196233, 196258, 196280, 196298, 196316,
+    196334, 196349, 196373, 196383, 196397, 196426, 196443, 196449, 196461, 196482, 196508, 196521,
+    196541, 196563, 196580, 196605, 196625, 196646, 196665, 196682, 196688, 196693, 196720, 196733,
+    196744, 196768, 196779, 196791, 196803, 196849, 196855, 196865, 196870, 196886, 196896, 196904);
+
+{ texte qui commence a l'octet O de NtBlob (longueur, puis octets) }
+Function NtGet(O : LongInt) : String;
+Var R : String; N, J : LongInt;
+Begin
+  N := Ord(NtBlob[O Div 254][O Mod 254 + 1]);
+  R := '';
+  For J := 1 To N Do R := R + NtBlob[(O + J) Div 254][(O + J) Mod 254 + 1];
+  NtGet := R;
+End;
+
+{ texte K (numero de TrIdx) dans la langue Lg (15 a 46) ; '' sans
+  traduction }
+Function NtText(K, Lg : LongInt) : String;
+Begin
+  NtText := '';
+  If (Lg < 15) Or (Lg >= LxN) Or (K < 0) Or (K >= NtN) Then Exit;
+  If NtOfs[(Lg - 15) * NtN + K] >= 0 Then NtText := NtGet(NtOfs[(Lg - 15) * NtN + K]);
+End;
+{ --- fin des trente-deux langues --- }
+
 Function Tr(S : String) : String;
 Var K : LongInt;
 Begin
   Tr := S;
   If (LangTr <= 0) Or (S = '') Then Exit;
   K := TrIdx(S);
-  If K >= 0 Then Tr := TrGet(K, LangTr);
+  { trente-deux langues ajoutees (NtText, TOOLS/MKLANGS.PY) : sans
+    traduction, le texte anglais }
+  If (K >= 0) And (LangTr >= 15) Then
+  Begin
+    Tr := NtText(K, LangTr);
+    If NtText(K, LangTr) = '' Then Tr := TrGet(K, 1);
+  End
+  Else If K >= 0 Then Tr := TrGet(K, LangTr);
 End;
 
 { titre d'une fenetre : "Systeme - Parametres" -> deux parties traduites }
@@ -9410,16 +18033,15 @@ End;
 { page de codes de l'affichage de la langue N }
 Function LangCpOf(N : LongInt) : LongInt;
 Begin
-  Case N Of
-    9 : LangCpOf := 932;
-    10 : LangCpOf := 1381;
-    11 : LangCpOf := 949;
-    12 : LangCpOf := 866;
-    13 : LangCpOf := 864;
-    14 : LangCpOf := 852;
-  Else
-    LangCpOf := 850;
-  End;
+  { 47 langues : table LxCp (TOOLS/MKLANGS.PY) }
+  If (N >= 0) And (N < LxN) Then LangCpOf := LxCp[N] Else LangCpOf := 850;
+End;
+
+{ langue du bureau ecrite de droite a gauche (arabe, hebreu, ourdou :
+  textes en ordre visuel) }
+Function TrRtl : Boolean;
+Begin
+  TrRtl := (LangTr >= 0) And (LangTr < LxN) And (LxRtl[LangTr] <> 0);
 End;
 
 { langue N pour le dessin du bureau : la file de messages de PMSHELL
@@ -9997,6 +18619,9 @@ Begin
     OB_BASHFS, OB_BASHWIN : Icon := IC_BASH;
     OB_WINOS2FS : Icon := IC_WINOS2FS;
     OB_WINOS2WIN : Icon := IC_WINOS2WIN;
+    OB_ZPSFS, OB_ZPSWIN : Icon := IC_ZPSHELL;
+    OB_ATARIFS : Icon := IC_ATARISTFS;
+    OB_ATARIWIN : Icon := IC_ATARIST;
     OB_SHUTDOWN : Icon := IC_SHUTDOWN;
     OB_WINLIST : Icon := IC_WINLIST;
     OB_INFO : Icon := IC_INFO;
@@ -10507,6 +19132,21 @@ Begin
         Begin
           Dummy := NewItem(V, IC_WINOS2FS, OB_WINOS2FS, 'WIN-OS/2 plein '#130'cran', '');
           Dummy := NewItem(V, IC_WINOS2WIN, OB_WINOS2WIN, 'WIN-OS/2 en fen'#136'tre', '');
+        End;
+        { Zero PowerSheller (ZPSHELL.PAS) : interpreteur de commandes a
+          objets, plein ecran ou dans une fenetre de PM (PMVIOP.DLL) }
+        If FileExists('C:\ZPSHELL.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_ZPSHELL, OB_ZPSFS, 'Zero PowerSheller plein '#130'cran', '');
+          Dummy := NewItem(V, IC_ZPSHELL, OB_ZPSWIN, 'Zero PowerSheller en fen'#136'tre', '');
+        End;
+        { Atari ST (APPS/ATARIST.PAS) : emulateur du ST dont le TOS, le GEM
+          et OSS Personal Pascal sont recrits en Pascal ; fenetre de PM ou
+          sa propre session plein ecran (VESA 640 x 480) }
+        If FileExists('C:\ATARIST.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_ATARIST, OB_ATARIWIN, 'Fen'#136'tre Atari ST', '');
+          Dummy := NewItem(V, IC_ATARISTFS, OB_ATARIFS, 'Atari ST plein '#130'cran', '');
         End;
       End;
     VK_MM :
@@ -11099,11 +19739,23 @@ Begin
 End;
 
 { texte tel quel (etiquettes deja traduites) }
+{ largeur (pels) du texte S : 8 par octet, ou celle que PMWIN calcule
+  pour une page a ecriture complexe (les glyphes de l'Inde font jusqu'a
+  16 points : un rectangle de 8 points par octet coupait la derniere
+  lettre, "Khel" devenait "Khe") }
+Function TxtPel(Var S : String) : LongInt;
+Var W : LongInt;
+Begin
+  W := WinCxWidth(0, LongInt(@S));
+  If W < Length(S) * 8 Then W := Length(S) * 8;
+  TxtPel := W;
+End;
+
 Procedure GTextRaw(Hps, X, Y : LongInt; S : String; Fg, Bg : LongInt);
 Var Rc : Array[0..3] Of LongInt; B : Array[0..259] Of Byte;
 Begin
   PutZ(LongInt(@B), S);
-  Rc[0] := X; Rc[1] := Y; Rc[2] := X + Length(S) * 8; Rc[3] := Y + 16;
+  Rc[0] := X; Rc[1] := Y; Rc[2] := X + TxtPel(S); Rc[3] := Y + 16;
   Dummy := WinDrawText(Hps, Length(S), LongInt(@B), LongInt(@Rc), Fg, Bg, 0);
 End;
 
@@ -11113,7 +19765,7 @@ Var Rc : Array[0..3] Of LongInt; B : Array[0..259] Of Byte;
 Begin
   S := Tr(S);
   PutZ(LongInt(@B), S);
-  Rc[0] := X; Rc[1] := Y; Rc[2] := X + Length(S) * 8; Rc[3] := Y + 16;
+  Rc[0] := X; Rc[1] := Y; Rc[2] := X + TxtPel(S); Rc[3] := Y + 16;
   Dummy := WinDrawText(Hps, Length(S), LongInt(@B), LongInt(@Rc), Fg, Bg, 0);
 End;
 
@@ -14264,6 +22916,54 @@ Begin
         GLn(Hps, X + 16, Y + 16, X + 19, Y + 7, CLR_RED);
         GDisc(Hps, X + 16, Y + 16, 1, CLR_RED);
       End;
+    IC_ATARIST, IC_ATARISTFS :
+      Begin
+        { moniteur gris a ecran vert (bureau GEM : barre de menus blanche,
+          deux icones de disquette), pose sur un ordinateur a clavier gris
+          clair ; plein ecran : le moniteur seul, plus grand, sur son pied }
+        If Icon = IC_ATARISTFS Then
+        Begin
+          FBox(Hps, X + 1, Y + 7, X + 30, Y + 30, CLR_DARKGRAY, CLR_BLACK);
+          GBox(Hps, X + 12, Y + 4, X + 19, Y + 6, CLR_PALEGRAY, DRO_FILL);
+          GBox(Hps, X + 7, Y + 2, X + 24, Y + 3, CLR_PALEGRAY, DRO_FILL);
+          GBox(Hps, X + 3, Y + 9, X + 28, Y + 28, CLR_DARKGREEN, DRO_FILL);
+          GBox(Hps, X + 3, Y + 25, X + 28, Y + 28, CLR_WHITE, DRO_FILL);
+          GLn(Hps, X + 3, Y + 24, X + 28, Y + 24, CLR_BLACK);
+          GLn(Hps, X + 5, Y + 26, X + 9, Y + 26, CLR_BLACK);
+          GLn(Hps, X + 12, Y + 26, X + 15, Y + 26, CLR_BLACK);
+          GLn(Hps, X + 18, Y + 26, X + 22, Y + 26, CLR_BLACK);
+          FBox(Hps, X + 5, Y + 16, X + 10, Y + 21, CLR_PALEGRAY, CLR_BLACK);
+          FBox(Hps, X + 5, Y + 11, X + 10, Y + 14, CLR_PALEGRAY, CLR_BLACK);
+          FBox(Hps, X + 16, Y + 12, X + 26, Y + 21, CLR_WHITE, CLR_BLACK);
+          GBox(Hps, X + 17, Y + 20, X + 25, Y + 20, CLR_DARKGRAY, DRO_FILL);
+        End
+        Else
+        Begin
+          FBox(Hps, X + 7, Y + 13, X + 26, Y + 30, CLR_DARKGRAY, CLR_BLACK);
+          GBox(Hps, X + 9, Y + 15, X + 24, Y + 28, CLR_DARKGREEN, DRO_FILL);
+          GBox(Hps, X + 9, Y + 26, X + 24, Y + 28, CLR_WHITE, DRO_FILL);
+          GLn(Hps, X + 9, Y + 25, X + 24, Y + 25, CLR_BLACK);
+          FBox(Hps, X + 11, Y + 19, X + 14, Y + 22, CLR_PALEGRAY, CLR_BLACK);
+          FBox(Hps, X + 18, Y + 17, X + 22, Y + 23, CLR_WHITE, CLR_BLACK);
+          { boitier a clavier : dessus gris clair, rangees de touches }
+          FBox(Hps, X + 0, Y + 1, X + 31, Y + 11, CLR_PALEGRAY, CLR_BLACK);
+          For R := 0 To 2 Do
+            GLn(Hps, X + 3 + R, Y + 8 - R * 2, X + 24 - R, Y + 8 - R * 2, CLR_DARKGRAY);
+          GBox(Hps, X + 26, Y + 4, X + 29, Y + 8, CLR_DARKGRAY, DRO_FILL);
+        End;
+      End;
+    IC_ZPSHELL :
+      Begin
+        { console : cadre gris, ecran bleu fonce, chevron > gris clair
+          et curseur souligne }
+        FBox(Hps, X + 1, Y + 4, X + 30, Y + 28, CLR_DARKBLUE, CLR_PALEGRAY);
+        GBox(Hps, X + 2, Y + 25, X + 29, Y + 27, CLR_DARKGRAY, DRO_FILL);
+        GLn(Hps, X + 5, Y + 20, X + 11, Y + 15, CLR_PALEGRAY);
+        GLn(Hps, X + 6, Y + 20, X + 12, Y + 15, CLR_PALEGRAY);
+        GLn(Hps, X + 11, Y + 15, X + 5, Y + 10, CLR_PALEGRAY);
+        GLn(Hps, X + 12, Y + 15, X + 6, Y + 10, CLR_PALEGRAY);
+        GBox(Hps, X + 15, Y + 9, X + 24, Y + 10, CLR_WHITE, DRO_FILL);
+      End;
     IC_WINOS2WIN, IC_WINOS2FS :
       Begin
         If Icon = IC_WINOS2FS Then
@@ -14832,9 +23532,28 @@ Var K : LongInt;
     End;
   End;
 
+  { thai, vietnamien, ecritures de l'Inde : premiere ligne de S d'au plus
+    W cellules, coupee par PMWIN sans separer une consonne de ses signes
+    (S garde le reste) }
+  Function CxFit(Var S : String; W : LongInt) : String;
+  Var E, Nx : LongInt;
+  Begin
+    E := WinCxCut(0, LongInt(@S), W, LongInt(@Nx));
+    CxFit := Copy(S, 1, E);
+    S := Copy(S, Nx, 255);
+  End;
+
 Begin
   L2 := ''; L3 := '';
-  If (LangTr = 13) And (Length(S) > 13) Then
+  If WinCxWidth(0, LongInt(@S)) >= 0 Then
+  Begin
+    L1 := CxFit(S, 13);
+    If S <> '' Then L2 := CxFit(S, 14);
+    If S <> '' Then L3 := CxFit(S, 14);
+    If S <> '' Then L3 := CxFit(L3, 12) + '..';
+    Exit;
+  End;
+  If TrRtl And (Length(S) > 13) Then
   Begin
     L1 := TakeRight(S, 13);
     L2 := TakeRight(S, 14);
@@ -14903,6 +23622,16 @@ Begin
   End;
 End;
 
+{ largeur en pels d'une ligne d'etiquette (thai, vietnamien, Inde : par
+  PMWIN ; sinon 8 pels par octet) }
+Function LabPel(S : String) : LongInt;
+Var W : LongInt;
+Begin
+  W := WinCxWidth(0, LongInt(@S));
+  If W < 0 Then W := Length(S) * 8;
+  LabPel := W;
+End;
+
 Procedure DrawItem(Hps, K, Fg, Bg : LongInt);
 Var X1, Y1, X2, Y2, V : LongInt; L1, L2, L3 : String; Sel : Boolean;
 Begin
@@ -14920,9 +23649,9 @@ Begin
   Begin
     Fg := CLR_WHITE; Bg := CLR_DARKBLUE;
   End;
-  GTextRaw(Hps, X1 + (CW - Length(L1) * 8) Div 2, Y2 - 56, L1, Fg, Bg);
-  If L2 <> '' Then GTextRaw(Hps, X1 + (CW - Length(L2) * 8) Div 2, Y2 - 72, L2, Fg, Bg);
-  If L3 <> '' Then GTextRaw(Hps, X1 + (CW - Length(L3) * 8) Div 2, Y2 - 88, L3, Fg, Bg);
+  GTextRaw(Hps, X1 + (CW - LabPel(L1)) Div 2, Y2 - 56, L1, Fg, Bg);
+  If L2 <> '' Then GTextRaw(Hps, X1 + (CW - LabPel(L2)) Div 2, Y2 - 72, L2, Fg, Bg);
+  If L3 <> '' Then GTextRaw(Hps, X1 + (CW - LabPel(L3)) Div 2, Y2 - 88, L3, Fg, Bg);
 End;
 
 { ==================================================================== }
@@ -16240,6 +24969,10 @@ Begin
     OB_BASHWIN : T := T + ' : interpr'#130'teur bash C:\BASH.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
     OB_WINOS2FS : T := T + ' : Windows 3.1 (programmes Windows 16 bits) dans sa propre session plein '#130'cran.';
     OB_WINOS2WIN : T := T + ' : Windows 3.1 (programmes Windows 16 bits) dans une fen'#136'tre de PM (session commune).';
+    OB_ATARIWIN : T := T + ' : '#130'mulateur Atari ST C:\ATARIST.EXE (TOS, GEM et Personal Pascal) dans une fen'#136'tre de PM.';
+    OB_ATARIFS : T := T + ' : '#130'mulateur Atari ST C:\ATARIST.EXE dans sa propre session plein '#130'cran (Ctrl+'#144'chap revient au bureau).';
+    OB_ZPSFS : T := T + ' : interpr'#130'teur de commandes '#133' objets C:\ZPSHELL.EXE (plein '#130'cran).';
+    OB_ZPSWIN : T := T + ' : interpr'#130'teur de commandes '#133' objets C:\ZPSHELL.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
   Else
     T := T + ' : objet du syst'#138'me.';
   End;
@@ -17065,6 +25798,34 @@ Begin
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
         RunWindowOf('C:\BASH.EXE', 'Bash', P);
       End;
+    OB_ATARIWIN :
+      Begin
+        { Fenetre Atari ST : ATARIST.EXE, programme de PM }
+        RunPm('C:\ATARIST.EXE', '');
+      End;
+    OB_ATARIFS :
+      Begin
+        { Atari ST plein ecran : ATARIST.EXE /FS dans sa propre session
+          (VESA 640 x 480 en 256 couleurs ; Ctrl+Echap revient au bureau) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunTitle := 'Atari ST';
+        RunProgram('C:\ATARIST.EXE', '/FS', P, False);
+        RunTitle := '';
+      End;
+    OB_ZPSFS :
+      Begin
+        { Zero PowerSheller plein ecran : ZPSHELL.EXE dans une nouvelle
+          session }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunProgram('C:\ZPSHELL.EXE', '', P, False);
+      End;
+    OB_ZPSWIN :
+      Begin
+        { Zero PowerSheller en fenetre : ZPSHELL.EXE dans une fenetre de
+          PM (PMVIOP.DLL) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunWindowOf('C:\ZPSHELL.EXE', 'Zero PowerSheller', P);
+      End;
     OB_WINOS2FS :
       Begin
         { WIN-OS/2 plein ecran : WINOS2.EXE /FS dans sa propre session
@@ -17116,7 +25877,11 @@ Begin
       { jeu lance du dossier Jeux : GAMERS.DLL compte les lancements }
       If (Vw(It(K)^.View)^.Kind = VK_GAMES) And (UpStr(It(K)^.Path) <> GameStatPath) Then
         BanLaunched(It(K)^.Name);
-      If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
+      { Reference des commandes : VIEW ouvre directement le livre
+        CMDREF.INF (sans argument, il n'affichait que sa syntaxe) }
+      If (UpStr(It(K)^.Path) = 'C:\VIEW.EXE') And FileExists('C:\CMDREF.INF') Then
+        RunPm(It(K)^.Path, 'C:\CMDREF.INF')
+      Else If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
       Else RunWindowOf(It(K)^.Path, It(K)^.Name, DirOf(It(K)^.Path));
     End;
     OB_MMFOLDER : OpenFolder(VK_MM, '', 'Multim'#130'dia');
@@ -18081,14 +26846,12 @@ Const
     PRT, SWE, DNK, JPN, JA, ZH, CHN, ZHO, KO, KOR, RUS, ARA, ROU, RUM ;
     japonais, chinois, coreen, russe, arabe et roumain : CODEPAGE=850,932
     (1381, 949, 866, 864, 852) dans CONFIG.SYS }
-  NLang = 15;
-  LangCodes : Array[0..NLang - 1] Of String[3] = ('FR', 'EN', 'GR', 'SP', 'IT', 'ALB', 'PT', 'SE', 'DK', 'JP', 'CN',
-                                                  'KR', 'RU', 'AR', 'RO');
-  LangNames : Array[0..NLang - 1] Of String[24] = ('Francais (FR)', 'English (EN)', 'Deutsch (GR)', 'Espanol (SP)',
-                                                   'Italiano (IT)', 'Shqip (ALB)', 'Portugues (PT)', 'Svenska (SE)',
-                                                   'Dansk (DK)', 'Nihongo (JP)', 'Zhongwen (CN)',
-                                                   'Hangugeo (KR)', 'Russkiy (RU)', 'Arabiya (AR)',
-                                                   'Romana (RO)');
+  { 47 langues (nouveau : les trente-deux langues de TOOLS/LANGUES.PY,
+    BN, BG, CA, HR, FI, EL, GU, HE, HI, HU, ID, KN, KK, LT, MS, ML, MR,
+    NL, NO, OR, UR, PA, PL, SK, SL, TA, CS, TE, TH, TR, UA, VI) : codes,
+    pages de codes et noms dans les tables Lx* (TOOLS/MKLANGS.PY) }
+  NLang = 47;
+  LS_OWNERDRAW = 2;
   ClrName : Array[0..15] Of String[16] = ('Cyan fonc'#130, 'Bleu fonc'#130, 'Vert fonc'#130, 'Rouge fonc'#130, 'Magenta fonc'#130,
                                           'Brun', 'Gris clair', 'Gris fonc'#130, 'Bleu', 'Vert', 'Cyan', 'Rouge', 'Magenta',
                                           'Jaune', 'Blanc', 'Noir');
@@ -18354,25 +27117,8 @@ End;
 
 { langue courante (variable LANGUAGE de l'environnement) }
 Function CurLang : LongInt;
-Var S : String; K, R : LongInt;
 Begin
-  S := UpStr(GetEnvS('LANGUAGE'));
-  If S = 'ES' Then S := 'SP';
-  If S = 'DE' Then S := 'GR';
-  If S = 'SQ' Then S := 'ALB';
-  If S = 'PRT' Then S := 'PT';
-  If S = 'SWE' Then S := 'SE';
-  If S = 'DNK' Then S := 'DK';
-  If (S = 'JPN') Or (S = 'JA') Then S := 'JP';
-  If (S = 'ZH') Or (S = 'CHN') Or (S = 'ZHO') Then S := 'CN';
-  If (S = 'KO') Or (S = 'KOR') Then S := 'KR';
-  If S = 'RUS' Then S := 'RU';
-  If S = 'ARA' Then S := 'AR';
-  If (S = 'ROU') Or (S = 'RUM') Then S := 'RO';
-  R := 0;
-  For K := 0 To NLang - 1 Do
-    If S = LangCodes[K] Then R := K;
-  CurLang := R;
+  CurLang := MaxI(LxOfCode(UpStr(GetEnvS('LANGUAGE'))), 0);
 End;
 
 { nouvelle langue : environnement du systeme (programmes lances ensuite)
@@ -18450,7 +27196,13 @@ End;
   latines }
 Function LangLabel(N : LongInt) : String;
 Begin
-  LangLabel := LangNames[N];
+  LangLabel := LxLatin[N] + ' (' + LxCode[N] + ')';
+  { meme page de codes que le bureau : nom dans son ecriture }
+  If (N >= 15) And (LxCp[N] = LangCpOf(LangTr)) Then
+  Begin
+    If LxRtl[N] <> 0 Then LangLabel := '(' + LxCode[N] + ') ' + LxNative[N]
+    Else LangLabel := LxNative[N] + ' (' + LxCode[N] + ')';
+  End;
   Case LangTr * 16 + N Of
     9 * 16 + 9 : LangLabel := #$93#$FA#$96#$7B#$8C#$EA' (JP)';
     9 * 16 + 10 : LangLabel := #$92#$86#$8D#$91#$8C#$EA' (CN)';
@@ -18465,6 +27217,41 @@ Begin
     13 * 16 + 13 : LangLabel := '(AR) '#$C9#$EA#$C8#$D1#$EC#$E4#$C7;
     14 * 16 + 14 : LangLabel := 'Rom'#$83'n'#$C7' (RO)';   { page 852 }
   End;
+End;
+
+{ onglet Langue : nom de la langue dans sa propre ecriture ; la file de
+  messages passe le temps du dessin a la page de codes de la langue
+  (WinSetCp), puis revient a celle du bureau ; le code (FR, HI...) est
+  ecrit devant dans la page du bureau. OWNERITEM : hps en +4, fsState en
+  +8 (1 : choisi), rclItem en +24, idItem en +40. Rend TRUE (tout est
+  dessine ; PMWIN a deja peint le fond, choisi ou non). }
+Function LangItem(Oi : LongInt) : LongInt;
+Var Rc : Array[0..3] Of LongInt; N, Hps, Fg, Bg, X : LongInt; S : String;
+Begin
+  LangItem := 1;
+  N := RdL(Oi + 40);
+  If (N < 0) Or (N >= NLang) Then Exit;
+  N := LxOrder[N];
+  Hps := RdL(Oi + 4);
+  If RdL(Oi + 8) <> 0 Then
+  Begin
+    Fg := -33; Bg := -32;
+  End
+  Else
+  Begin
+    Fg := -17; Bg := -20;
+  End;
+  X := RdL(Oi + 24) + 8;
+  S := '(' + LxCode[N] + ') ';
+  PutZ(LongInt(@NameZ2), S);
+  Rc[0] := X; Rc[1] := RdL(Oi + 28); Rc[2] := X + Length(S) * 8; Rc[3] := RdL(Oi + 36);
+  Dummy := WinDrawText(Hps, Length(S), LongInt(@NameZ2), LongInt(@Rc), Fg, Bg, $400);
+  X := X + 8 * 6;
+  Dummy := WinSetCp(Hmq, LxCp[N]);
+  PutZ(LongInt(@NameZ2), LxNative[N]);
+  Rc[0] := X; Rc[2] := RdL(Oi + 32);
+  Dummy := WinDrawText(Hps, Length(LxNative[N]), LongInt(@NameZ2), LongInt(@Rc), Fg, Bg, $400);
+  Dummy := WinSetCp(Hmq, LangCpOf(LangTr));
 End;
 
 { le bureau passe dans la langue LangTr : titres des fenetres ouvertes,
@@ -18487,9 +27274,9 @@ End;
 
 Procedure SetLanguage(N : LongInt);
 Begin
-  PutZ(LongInt(@NameZ2), LangCodes[N]);
+  PutZ(LongInt(@NameZ2), LxCode[N]);
   Dummy := KSetEnv(Z('LANGUAGE'), LongInt(@NameZ2));
-  SetCfgLine('SET LANGUAGE=', 'SET LANGUAGE=' + LangCodes[N]);
+  SetCfgLine('SET LANGUAGE=', 'SET LANGUAGE=' + LxCode[N]);
   { page a double octet preparee pour le japonais, le chinois, le coreen ;
     page 866 (russe), 864 (arabe), 852 (roumain) }
   Case N Of
@@ -18499,11 +27286,17 @@ Begin
     12 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,866');
     13 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,864');
     14 : SetCfgLine('CODEPAGE=', 'CODEPAGE=850,852');
+    { trente-deux langues ajoutees : page de la langue si elle n'est pas
+      850 (852, 857, 862, 866, 869, 874, 921, 1006, 1048, 1125, 1258,
+      57002 a 57011) }
+    15..46 : If LxCp[N] <> 850 Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,' + IStr(LxCp[N]))
+             Else If Pos(',437', GetEnvS('CODEPAGE')) = 0 Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
   Else
     { retour a une langue latine : la page de la langue est retiree }
     If (Pos('932', GetEnvS('CODEPAGE')) > 0) Or (Pos('1381', GetEnvS('CODEPAGE')) > 0) Or
        (Pos('949', GetEnvS('CODEPAGE')) > 0) Or (Pos('866', GetEnvS('CODEPAGE')) > 0) Or
-       (Pos('864', GetEnvS('CODEPAGE')) > 0) Or (Pos('852', GetEnvS('CODEPAGE')) > 0) Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
+       (Pos('864', GetEnvS('CODEPAGE')) > 0) Or (Pos('852', GetEnvS('CODEPAGE')) > 0) Or
+       ((GetEnvS('CODEPAGE') <> '') And (Pos(',437', GetEnvS('CODEPAGE')) = 0)) Then SetCfgLine('CODEPAGE=', 'CODEPAGE=850,437');
   End;
   { le bureau change de langue aussitot }
   LangApply(N);
@@ -19305,9 +28098,17 @@ Begin
     7 :
       Begin
         NbText(0, 0, 330, 'Langue des programmes (SET LANGUAGE=) :');
-        Lb := NbList(10, 22, 220, 168, 380);
-        For K := 0 To NLang - 1 Do NbItem(Lb, LangLabel(K));
-        Dummy := WinSendMsg(Lb, LM_SELECTITEM, CurLang, 1);
+        { 47 langues, chacune dans son ecriture (liste dessinee par le
+          carnet, LangItem) ; ordre LxOrder : ecritures latines, grec,
+          cyrillique, hebreu, arabe, Inde, thai, Asie de l'Est }
+        Lb := NbAdd(WC_LISTBOX, WS_TABSTOP Or LS_OWNERDRAW, 10, 22, 220, 168, 380, '');
+        For K := 0 To NLang - 1 Do
+        Begin
+          PutZ(LongInt(@NameZ2), LxCode[LxOrder[K]]);
+          Dummy := WinSendMsg(Lb, LM_INSERTITEM, -1, LongInt(@NameZ2));
+        End;
+        For K := 0 To NLang - 1 Do
+          If LxOrder[K] = CurLang Then Dummy := WinSendMsg(Lb, LM_SELECTITEM, K, 1);
         Dummy := WinSetFocus(HWND_DESKTOP, Lb);
         NbText(0, 200, 330, 'La langue est gard'#130'e dans CONFIG.SYS');
         NbText(0, 218, 330, 'et sert aux programmes lanc'#130's ensuite');
@@ -20273,7 +29074,8 @@ Begin
     380 : If (Code = LN_SELECT) Or (Code = LN_ENTER) Then
           Begin
             Sel := WinSendMsg(WinWindowFromID(NbClient, 380), LM_QUERYSELECTION, -1, 0);
-            If (Sel >= 0) And (Sel < NLang) And (Sel <> CurLang) Then SetLanguage(Sel);
+            If (Sel >= 0) And (Sel < NLang) Then
+              If LxOrder[Sel] <> CurLang Then SetLanguage(LxOrder[Sel]);
           End;
     300 : If Code = LN_ENTER Then
           Begin
@@ -20569,7 +29371,8 @@ Begin
         X := RdL(Mp2 + 24); Y := RdL(Mp2 + 28);
         DrawFlag(RdL(Mp2 + 4), X + 4, Y + 2, RdL(Mp2 + 40));
         WrL(Mp2 + 24, X + 28);
-      End;
+      End
+      Else If Lo16(Mp1) = 380 Then NotebookProc := LangItem(Mp2);
     WM_COMMAND : NbCommand(Lo16(Mp1));
     WM_CHAR :
       Begin

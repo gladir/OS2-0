@@ -1,0 +1,512 @@
+# Polski (PL) - page de codes 852 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Kraj
+02E2C3	Klawiatura
+AD13E3	Język
+F499E9	Mysz
+663A16	Obsługa urządzeń szeregowych
+40B2A9	Ekran główny
+A10C39	Ekran dodatkowy
+631851	Zaawansowane zarządzanie energią
+74D2F0	Obsługa PCMCIA
+2EB59D	Obsługa CD-ROM
+F14071	Drukarka
+FEA79B	Obsługa urządzeń multimedialnych
+E69434	Obsługa kart SCSI
+0CCA61	Obsługa nie zainstalowana
+4A6FDC	Urządzenie wskazujące PS/2
+B15878	Bez myszy
+BEC39F	kolor
+A2AFF1	Brak
+63FFE2	Obsługa zainstalowana
+991A24	Inne
+00F3F3	Brak podłączonych drukarek
+645C0B	Wykrywanie automatyczne
+9317C9	Instalacja systemu OS/2-0
+FC6E09	Wstecz
+B5F392	Pomoc
+CBE329	Rozszerzona
+020A4E	Wolne miejsce
+1DE714	rozruchowa
+BAC044	Anuluj
+76582F	Witamy
+39F60F	Konfiguracja systemu
+28342F	Partycjonowanie dysku twardego
+E9056A	Formatowanie
+B916F5	Wybór składników
+A077FE	Przenoszenie plików
+26646A	Instalacja zakończona
+16A4D0	Instalacja łatwa
+FD9550	Instalacja zaawansowana
+3B2B30	Zakończ
+7AE5CD	Utwórz
+BE79B1	Usuń
+215BAD	Instaluj na tej partycji
+979E65	Następny dysk
+C58ED1	HPFS - wydajny system plików (zalecany)
+647288	NTFS - wspólny z Windows i Linuksem (NTFS.IFS)
+4A3738	FAT32 - czytelny wszędzie: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Nie formatuj: zachowaj istniejące pliki (HPFS, NTFS, FAT32)
+1677E9	Formatuj
+9227FF	System podstawowy i Presentation Manager
+C22C2D	Pulpit (Workplace Shell) i LaunchPad
+8E746F	Narzędzia (ATTRIB, XCOPY, EDLIN...)
+026021	Programy testujące biblioteki (TEST*.EXE)
+DB984E	Dysk wirtualny w pamięci (4 MB)
+D16575	Gry i rozrywka (Klondike, Szachy, Astromancie, Onirologie...)
+9F4E7B	Multimedia (Dźwięk cyfrowy, odtwarzacz MP3, Notator, karty dźwiękowe)
+95C331	Sieć TCP/IP (PRO/1000, PCnet ; Outlink, dyski sieciowe SMB, PING)
+7784E5	Instaluj
+441B9B	Uruchom ponownie
+6CCC19	Witamy w OS/2-0
+F645B9	Ten program instaluje OS/2-0 na dysku twardym komputera. OS/2-0 będzie następnie uruchamiany z dysku twardego, bez CD-ROM.
+B0B470	Instalacja łatwa: OS/2-0 używa pierwszego dysku twardego (istniejącej partycji HPFS lub całego wolnego miejsca) i wyborów domyślnych. Instalacja zaawansowana: dzielisz dysk i wybierasz formatowanie oraz składniki.
+E9F7B6	Nie znaleziono dysku twardego IDE ani SATA.
+363CAA	Jeśli poniższe ustawienia sprzętu i kraju są poprawne, wybierz OK. Aby zmienić ustawienie, wybierz ikonę obok niego.
+2CC3AE	Ustawienia regionalne
+E114BD	System
+EA28CE	Obecnie zainstalowane urządzenia
+332130	Wybierz partycję, na której zostanie zainstalowany OS/2-0. Aby utworzyć partycję HPFS, wybierz wolne miejsce, wpisz rozmiar w MB i wybierz Utwórz.
+C795DB	Brak dysku twardego IDE ani SATA.
+AFF5B0	Dysk
+49CD06	Partycja / typ / napęd / rozmiar
+40723C	Rozmiar (MB):
+AD2973	Wybrana partycja:
+6EDAB4	dysk
+8AC079	System plików:
+FABC42	Etykieta woluminu:
+FD60B0	Uwaga: formatowanie usuwa wszystkie dane z partycji.
+422BA5	Wybierz składniki OS/2-0 do zainstalowania na napędzie
+5E721F	Wymagane miejsce:
+469037	Dostępne miejsce:
+6822F1	Przenoszenie plików na dysk twardy.
+B4649D	Proszę czekać...
+E0158C	Bieżący plik:
+6B1FD5	Instalacja nie powiodła się.
+E0A7EF	Instalacja systemu OS/2-0 została zakończona.
+B6E5A7	 plików skopiowanych (
+F12C1C	Dysk twardy uruchamia teraz OS/2-0: partycja % będzie napędem C:.
+35ED7C	Wyjmij CD-ROM z napędu i wybierz Uruchom ponownie. Język (%) i inne ustawienia można później zmienić w Ustawieniach systemu.
+5926EA	Tablica partycji jest pełna.
+D04699	Partycja wymaga co najmniej 16 MB.
+FF09A5	Błąd zapisu na dysk.
+E09D83	Najpierw wybierz wolne miejsce.
+3354CB	Usunąć partycję
+0C3B2B	Wszystkie jej dane zostaną utracone.
+20182E	Początek dysku musi być wolny (2 MB) na obszar rozruchowy OS/2-0: usuń i utwórz ponownie partycje.
+2B776D	Wybierz partycję HPFS (07h) lub utwórz ją w wolnym miejscu.
+2378B7	Formatowanie nie powiodło się (błąd
+A197F0	Brak wolnego miejsca na pierwszym dysku twardym: użyj instalacji zaawansowanej.
+F565A5	 nie znaleziono na CD-ROM.
+9129B5	Obszar rozruchowy (początek dysku) jest za mały.
+48AAFD	 nie można odczytać.
+08A794	Nie można skopiować
+B26B28	Dysk pełny lub zabezpieczony przed zapisem:
+30BE2D	Nie można zapisać pliku CONFIG.SYS.
+B635AD	Obszar rozruchowy dysku
+E9A753	Wybierz ikonę lub tytuł ustawienia, aby zobaczyć wartości; pola ze strzałkami zmienia się strzałkami. Język staje się SET LANGUAGE= w pliku CONFIG.SYS.
+CFBF7B	OS/2-0 instaluje się na podstawowej partycji HPFS (07h). Pierwsze 4 MB dysku pozostają wolne na obszar rozruchowy (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, system plików OS/2, jest domyślny. NTFS ułatwia wymianę plików z Windows i Linuksem; OS/2-0 uruchamia się z obu. Nie formatuj: ponowna instalacja z zachowaniem plików.
+A698FC	Użyj myszy lub klawiszy Tab i Enter.
+B4084A	Zakończyć instalację i uruchomić ponownie komputer?
+AFF6BD	Sformatować partycję? Wszystkie jej dane zostaną utracone.
+5C0AA1	Formatowanie, proszę czekać...
+[BUREAU]
+446D9C	(CMD.EXE i polecenia).
+04CC1F	(VirtualBox: prawy Ctrl+Del)
+718B5D	12 godzin
+93BE1F	24 godziny
+4DE71F	3 sekundy
+539758	5 sekund
+114AFC	Przydziały
+A44A1C	Agent rozmowy
+A32B9F	Pomoc
+906AF2	Pomoc - Kraj
+B7383E	Pomoc - Mysz
+CED88C	Pomoc pulpitu
+B94043	~Pomoc
+E079CA	Albania
+8D23A7	Niemcy
+EEDC4B	Lądowanie na Księżycu
+CF8FFC	Ameryka Łacińska
+BD3257	Anagram
+C970CD	Anatomia 3D układu krążenia
+7565B3	Anglosaskie
+5128AB	Rok, miesiąc, dzień (RRRR/MM/DD)
+41EBAD	Anuluj
+6FB9EE	Podgląd:
+F47AFC	Zastosuj
+FC1AB5	Naciśnij Ctrl+Alt+Del, aby
+FB1D04	Po południu (PM):
+A88502	Architektura
+D1269C	Archiwum skompresowane
+2FFEB8	Srebro
+8B6A8D	Zamykanie
+0FB535	Zamknij system...
+4C8369	Astromancja
+3C2B2C	Astronomia
+B63715	Dźwięk cyfrowy
+C14DCB	Australia
+8A5D4D	Przed południem (AM):
+DA1ECE	Lotnictwo 1942
+A5F8AF	~Zamknij system...
+C97733	Wojna
+12F1FE	Bitwa czołgów
+18E76D	Statki
+BDBF4D	Belgia
+F22869	Bilard
+316353	Biały
+7167BF	Niebieski
+FBF1EC	Ciemnoniebieski
+0C6E4D	Notatnik
+0A4D4F	Wisielec
+8C75E3	Przycisk 1: zaznacz, otwórz
+4F5EBF	Przycisk 2: menu, przeciąganie
+48F8F4	Brazylia
+44BCBF	Brąz
+188C06	Niszczarka
+6E3278	Brązowy
+C3DBF2	Pulpit
+23A596	Kalkulator
+283F69	Kalendarz
+68B224	Kamera
+9459D6	Kanada
+B1C7CF	Możliwości
+6B97D8	Możliwości ekranu
+4C67DD	Rozbijacz cegieł
+EBC640	Łamigłówka ze strzałkami
+B59DE7	Ten komputer jest używany
+9AB137	Zmień
+4FC17A	Klient FTP
+6548BB	Klient GitHub
+7F6E99	Klient Gopher
+F7601F	Klient IRC
+8FAE70	Klient SSH
+9BFF00	Klient SVN
+5331B3	Klient Torrent
+58C9A0	Klient Usenet
+D0CCF0	Wklej
+D2C540	Wklej ~skrót
+97DAFC	Kometa
+E20C8A	Obrona przeciwrakietowa
+85C743	Miernik decybeli
+9CEE22	Konfiguracja
+03F3AF	Konfiguracja przycisków:
+AF5DEE	Konfiguracja systemu
+57C56B	Potwierdzenia
+82089B	Połączenie pulpitu zdalnego
+BC24C7	Konwerter formatów wideo
+9A3061	Kopia dyskietki
+4DC39E	Kolor tła pulpitu:
+79919D	Kolory:
+E58BA1	Kolory pulpitu
+DB5D6D	Łowca żył
+73FC48	Krótko
+011673	~Kopiuj dyskietkę...
+45E91A	Utwórz ~kolejny
+6763BD	Utwórz ~skrót
+A42411	Pożeracz cukierków
+296DA9	Cyjan
+CF18F1	Ciemnocyjanowy
+847939	DOS na pełnym ekranie
+427EE5	Warcaby
+28EF55	Dania
+AC9844	Data
+3060C5	Miejsca dziesiętne:
+3A02F5	Pytaj o potwierdzenie przed:
+A4C7B3	Rysunek chemiczny
+D9D240	Dokument ~HTML
+AEB3DB	Dokument ~tekstowy
+26892A	Domino
+F5D9AB	Folder
+34B8F9	Dwuklik
+7BDB7D	Dwuklik: przesuń suwak, a potem kliknij dwukrotnie w polu próbnym (zmienia kolor, gdy dwuklik zostanie rozpoznany). Szybkość: droga wskaźnika przy tym samym ruchu myszy.
+E6DC20	Szachy
+42ED30	Ekran
+09923F	Edytor szesnastkowy
+317FFC	Wejście
+9F843D	Hiszpania
+957619	Test OpenGL
+5379E9	Wypróbuj tutaj
+BB629A	Stany Zjednoczone
+EC36D4	Koparka
+B1D88A	Eksplorator OS2-Zero
+EA3C2E	Okno
+DC6766	Okno DOS
+1E4DE8	Okno OS/2
+DCC2FC	Wyloguj...
+D2BA7E	Plik poleceń
+D44451	Plik danych
+58A46B	Finlandia
+0D229C	Format godziny:
+A9A124	Formatowanie
+0A2082	Francja
+948196	Częstotliwość odświeżania:
+5FCD0C	Ogólne
+BECA62	Menedżer urządzeń
+9C00E6	Menedżer zadań
+0C4D76	Przeciągnij i upuść:
+8AC485	Przeciągnij obiekt na niszczarkę (przycisk myszy 2), aby go usunąć.
+6CA81B	Biała krwinka
+D8EF1A	Żaba
+604CEC	Grep dla OS2Zero
+72CF23	Jasnoszary
+901666	Ciemnoszary
+6B0BC3	Generator fraktali
+45FC3F	Generator sudoku
+0B6D6C	Generator labiryntów
+F2ECA2	Generator krzyżówek
+B2C7BC	Godzina
+02AF3E	Historia
+A64380	Historia małej farmy
+B0CDE4	Hokej - Arktyczna Liga Narodowa
+274651	Zegar
+86FEA8	Nie można tu upuścić obiektu.
+0EA2EF	Informacje o systemie
+BD3FEE	Inwazja z kosmosu
+F805DA	Wiersz poleceń OS/2
+775B13	Włochy
+6574F4	Japonia
+675ED6	Żółty
+671A33	Gry
+C705F2	Dzień, miesiąc, rok (DD/MM/RRRR)
+F3D005	Apokalipsa Smilingsów
+48892E	Język jest zapisywany w CONFIG.SYS
+FB70B8	Język
+A63D9C	Język programów (SET LANGUAGE=):
+382DC5	Nie znaleziono Menedżera zadań (TASKMGR.EXE).
+72ECA2	Hydraulik
+5012C4	Napęd A
+87168B	Odtwarzacz MP3
+6BC60A	Napędy
+8CC25E	Wolno
+9624C7	Smilingsy
+B6FA92	Bańki Marsjanina
+64F95D	Igrzyska zimowe
+3D2E43	Lista okien
+D3E3DB	Lista okien:
+9B9A76	Logo przy uruchamianiu pulpitu:
+CEACEF	Rozrywka
+CBCED9	Długo
+7FE620	Długość śladu
+331BBB	Ciemnopurpurowy
+7FF225	Shift + kliknięcie przyciskiem 1
+06164A	Joystick
+15AB73	Matematyka
+EE8096	Mistrz słów
+5D3DD0	Mistrz kodu
+CA757B	Menu kontekstowe:
+233BD8	Wiadomości Telegram
+E99CC5	Miary
+E27865	Metryczne
+3EA31E	Stonoga
+74FE9D	Pogoda
+0057D4	Szablony
+D58D52	Miesiąc, dzień, rok (MM/DD/RRRR)
+61B09D	Moje zoo
+B075E8	Multimedia
+AF0542	Przeglądarka WWW
+30BCF1	Czarny
+84E3FB	Liczby
+44AF98	Norwegia
+092AB4	Nowy
+CD4CBC	Debuger OS2-Zero
+934CF5	Senniki
+335125	Złoto
+661A41	Komputer zablokowany
+141008	Kolejność daty:
+210EE8	Narzędzie migracji
+2BBBB2	Narzędzia SI
+B817CA	Narzędzia sieciowe
+CFA91F	Zalogowany jako: Użytkownik
+1A1B2B	Przy otwieraniu już otwartego obiektu:
+8D0354	Otwórz w ~Eksploratorze
+BBAB13	Malowanie
+F542D6	Domyślne
+1AA670	Kolejność ~alfabetyczna
+A42789	Według ~kategorii
+52A33E	Partycjonowanie dysku
+F7C821	Brak myszy.
+ED7DBD	Pasjans
+AD9390	Kraj
+AB63BB	Kraj: kody i formaty kraju (wiersz COUNTRY= w CONFIG.SYS). Godzina, Data, Liczby: formaty programów Presentation Managera (OS2.INI, PM_National). Anuluj: wartości z otwarcia; Domyślne: wartości kraju.
+36F9C5	Holandia
+29C264	Wskaźnik kometa (ślad wskaźnika)
+D550A4	Wskaźniki
+D900F8	Portugalia
+D4907A	Położenie symbolu:
+BAD1AF	Produktywność
+C2DDAB	Właściwości
+D3DDCC	Czwórki
+1A7274	Gdy istnieje obiekt o tej samej nazwie:
+B871A8	Kręgle
+A63DE5	Szybko
+AB5A03	Podręcznik poleceń
+F13E79	Zmień nazwę
+091653	Rozdzielczość ekranu:
+47C373	Sukces
+EA4EEF	Czerwony
+1733A3	Ciemnoczerwony
+79FF78	Ruletka
+2F4007	Wielka Brytania
+07BDB0	Automatyczne streszczenie (Sumy)
+AA0834	Nauka
+A6F4B9	Separator:
+53657A	Separator listy:
+17C5C5	Separator dziesiętny:
+9023ED	Separator tysięcy:
+A37F73	Serwer pulpitu zdalnego
+5502C4	Serwer SSH
+FBF2BB	Serwer WWW
+46CF9A	Serwer gier
+F4C5CF	Symulator planet
+399900	Piłka nożna
+6CCEF9	Pasjans - Klondike
+A0755E	Tunel aerodynamiczny
+4989B0	Mysz - opóźnienie dwukliku:
+012AC6	Mysz: kliknięcie zaznacza, dwuklik otwiera, przycisk 2 otwiera menu. Klawiatura: strzałki, Enter, Shift+F10 (menu), Ctrl+Esc (okna), F5, Del, Backspace, Alt+F4.
+2B6B9E	Statystyka
+4EDAE3	Statystyki gier
+50AC22	Statystyki gier niedostępne (brak GAMERS.DLL)
+B415D8	Statystyki temperatury
+30C201	Szwecja
+B96527	Szwajcaria
+9EF7A4	Usuń
+AED420	Symbol waluty:
+874AD9	System
+FE0408	System OS2-Zero
+0322D6	Bezpieczeństwo OS/2
+D319EE	Układ okresowy
+1F7BCA	Rozmiar wskaźnika:
+EBDB68	Bufor śledzenia
+1DB9A3	Technologia
+2267D5	Test obciążenia
+906A50	Egzamin na prawo jazdy
+7FF5E0	Kółko i krzyżyk
+45D61B	Kółko i krzyżyk 3D
+B668B0	Tytuł
+FD968B	Tytuł:
+E569CC	Tytuł obiektu:
+E4F979	Wieże Hanoi
+3D4B16	Tłumacz
+F1CAEE	Pułapka na myszy
+0ABAF4	Za dużo otwartych okien. Zamknij jedno.
+99361B	Za dużo sesji: zamknij program.
+1D24E3	Trofea dla
+4D7C76	Nie można upuścić folderu w nim samym.
+F8999A	Napędu nie można przenieść ani skopiować; Ctrl+Shift tworzy skrót.
+E73590	Administracja UniPascal
+1B6DB8	Menedżerem zadań zamknij
+40AE63	VCCTL - Cement i beton
+1CEB72	Zablokuj komputer
+5F28F8	Zielony
+CA4249	Ciemnozielony
+5CAD78	Wirtualizacja
+B6ADA7	Przeglądarka obrazów
+805F12	Przeglądarka wideo
+121D3C	Szybkość wskaźnika
+8008C6	Zero na początku (0,5)
+B2FB42	pokaż istniejące okno
+A3B80A	dodaj numer do nazwy
+AAF376	program, który nie odpowiada.
+424DDB	brak
+5C361E	ostrzeż i nie twórz obiektu
+0A6393	biały, czarna krawędź
+7F3406	tylko przycisk 1
+DB6A08	przycisk 2 (i przycisk 1)
+EF1C2C	zamienione przyciski (leworęczny)
+349F09	kliknięcie przyciskiem 2
+6F0453	kliknięcie przyciskiem 3 (środkowym)
+6BC7F3	dwuklik przyciskiem 1 na pulpicie
+2E500F	praworęczny
+F03C5E	szczegóły...
+3704B3	odblokować.
+2DC28B	i jest zablokowany.
+4D7BCA	i używany przez później uruchamiane programy
+34E4CF	częstotliwość pionowa w Hz
+3153D2	leworęczny
+D0D57A	duży (32 x 32)
+5F26E9	do kliknięcia
+98A28C	zamykania systemu
+3750A1	usunięcia folderu
+5F8A2B	usunięcia pliku lub skrótu
+FDE5B8	szerokość x wysokość x liczba kolorów
+70CC50	czarny, biała krawędź
+5D5FA7	zwykły (16 x 16)
+E714E9	otwórz nowe okno
+5AA565	wersja 0.1
+4DC5AB	~Sprawdź/napraw dysk...
+615A1E	~Folder
+FC5485	Folder ~nadrzędny
+62F0F9	~Eksplorator OS2-Zero
+7DE11E	~Eksportuj statystyki
+50DAD2	~Zamknij
+01920D	Plik ~poleceń
+A99ABA	~Formatuj dysk...
+56C913	~Menedżer zadań
+D28B87	Obraz ~bitmapowy
+EB3054	~Importuj statystyki...
+B75141	~Informacje o systemie
+030353	~Odwróć zaznaczenie
+C551C8	~Wiersz poleceń tutaj
+DA6CFE	~Lista okien
+7CCCBA	~Edytuj (Notatnik)
+E8BDBB	~Przeglądarka WWW
+0BC427	~Nieposortowane
+9DA901	~Nowy
+12208E	~Otwórz
+F3B83B	~Ustawienia systemu...
+712D72	Wł~aściwości
+2CC71D	~Uporządkuj
+B45354	Szczegółowe ~statystyki...
+C8B353	~Sortuj
+ECE909	Ustawienia
+4995E8	Strona 1 z 1
+8873B5	Pulpit natychmiast zmienia język.
+5EE4B7	~Wytnij
+2D3397	~Kopiuj
+79C9BA	Wk~lej
+DA5AF8	Zaznacz ~wszystko
+7DDEC1	O~dśwież
+CB7ACA	~Usuń...
+11AB0E	Zmień ~nazwę...
+70E7E5	Bash na pełnym ekranie
+8D4F99	Okno Bash
+F35553	WIN-OS/2 na pełnym ekranie
+2FE9EB	Okno WIN-OS/2
+CE79F9	Zero PowerSheller na pełnym ekranie
+B0CF5B	Okno Zero PowerSheller
+355AD3	DOS z dyskietki A:
+84E2FE	Atari ST na pełnym ekranie
+4C3B6C	Okno Atari ST
+[LAUNCHPAD]
+247EAE	Odśwież
+FFE849	Dodaj do LaunchPada
+259B8F	Dodaj do szuflady
+9B6D59	Dodaj do szuflady...
+134F5F	Dodaj program lub folder...
+B8B92C	Anuluj zadanie
+CA6F9C	Brak zadań w kolejce.
+93042D	Enter: odblokuj
+E20B29	Zamknij LaunchPad
+B05F62	Zamknąć LaunchPad? (wróci przy następnym uruchomieniu)
+B72B2C	Plik do wydrukowania:
+AFC07A	Drukarka
+9A3696	Drukarka - kolejka
+A64FFA	Drukuj plik
+EFA6EF	Drukuj...
+D818CD	Pulpit (PMSHELL) nie odpowiada.
+983FE6	Maska: * i ? (przykład: *.CMD)
+F2423D	Hasło (puste: brak):
+9078EC	Hasło blokady zapisane.
+C2FC80	Hasło blokady...
+4A4298	Nieprawidłowe hasło
+D9CD48	Hasło, a potem Enter:
+235303	Nazwa:
+8EAE91	OS/2 - system zablokowany
+D5E52D	Program, plik lub folder (pełna ścieżka):
+5F3FF3	Szukaj
+627FD8	Szukaj obiektów
+BC6164	Usuń ten obiekt
+DAB551	Blokada
+A73119	Blokada bez hasła.

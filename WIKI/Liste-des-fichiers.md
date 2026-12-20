@@ -467,6 +467,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>WIN-OS/2 (dossier Système OS2-Zero du bureau, objets « WIN-OS/2 plein écran » et « WIN-OS/2 en fenêtre ») : Windows 3.1 écrit en Pascal pour les programmes Windows 16 bits (NE) ; modules KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL, TOOLHELP, MMSYSTEM... en Pascal ; sessions isolées (un processus par session) en fenêtre de PM ou plein écran, session commune ou distincte (<code>/SEP</code>) ; Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin, Gestionnaire de fichiers, Liste des tâches, et (nouveau) Panneau de configuration (WIN.INI, CONTROL.INI, SYSTEM.INI), Gestionnaire d'impression (PMSPL), Presse-papiers (.CLP, suit celui d'OS2-Zero), Invite MS-DOS, Installation de Windows, Éditeur de PIF (format de 545 octets, réglages transmis à la session DOS), groupe Démarrage, et (nouveau) les accessoires Traitement de texte (.TTX), Dessin (.BMP), Terminal (VT100/ANSI, telnet, COM2 à COM4), Enregistreur (.REC), Fiches (.CRD), Agenda (.CAL), Empaqueteur d'objets (.PKG) et les jeux originaux Sept colonnes et Terrain miné ; aucun fichier de Microsoft. Le noyau (partie 13g) lui confie les programmes Windows lancés de CMD ou du bureau.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/ATARIST.PAS</b></td>
+			<td>Atari ST (dossier Système OS2-Zero, objets « Fenêtre Atari ST » et « Atari ST plein écran ») : émulateur du 68000 et de l'électronique du ST (Shifter, MFP, IKBD, YM2149) ; TOS, GEM (AES, VDI, bureau en français) et OSS Personal Pascal (compilateur d'OSSPAS.PAS de DEV-COOLS) réécrits en Pascal, sans ROM d'Atari. Programmes du ST en Personal Pascal (sources et binaires) dans <code>C:\ATARIST</code>, le disque C: du ST.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
 			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 25 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés, Windows 3.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
 		</tr>
@@ -612,7 +616,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKSBCS.PY</b></td>
-			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin.</td>
+			<td>Outil hôte (nouveau) : écrit les polices des pages de codes 866 (cyrillique), 864 (arabe), 852 (roumain) et 850 (lettres absentes de la police du VGA, page 437 : ã, õ, ø...), 4 x 128 caractères de 8 x 16 points de GNU Unifont, dans DLL/PMWIN.PAS et DLL/PMGPI.PAS (tableau <code>SbFontL</code>) ; <code>python3 TOOLS/MKSBCS.PY /usr/share/unifont .</code> ; la construction n'en a pas besoin. Nouveau : aussi les pages 857, 869, 862, 874, 921, 1125, 1048, 1258 et 1006 des trente-deux langues (<code>SbNewMap</code>, <code>SbZwMap</code>, glyphes précomposés du vietnamien <code>VnKey</code>, <code>VnFontL</code>) et les majuscules de ces pages dans DLL/DOSCALLS.PAS (<code>UpNewTab</code>).</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/CP864.PY</b></td>
@@ -621,6 +625,26 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>TOOLS/MKSHELTX.PY</b></td>
 			<td>Outil hôte (nouveau) : traductions du bureau en 14 langues (anglais, allemand, espagnol, italien, albanais, portugais, suédois, danois, japonais, chinois, coréen, russe, arabe, roumain), écrites en octets de leur page de codes dans PMSHELL.PAS et LAUNCHPAD.PAS (fonctions <code>TrIdx</code> et <code>TrGet</code>) ; signale les textes affichés qui n'ont pas de traduction.</td>
+		</tr>
+		<tr>
+			<td><b>DLL/ISCII.PAS</b></td>
+			<td>ISCII.DLL (nouveau) : écritures de l'Inde, pages de codes ISCII 57002 à 57011 (devanagari, bengali, tamoul, télougou, odia, kannada, malayalam, gujarati, gurmukhi) : 689 glyphes de 16 x 16 de GNU Unifont (OFL 1.1) et classes des octets pour la mise en forme ; fonctions IsciiGlyph, IsciiTable et IsciiScript, chargée par PMWIN (voir <a href="Presentation-Manager#écritures-de-linde-thaï-et-vietnamien-nouveau">Écritures de l'Inde, thaï et vietnamien</a>). Écrite par TOOLS/MKISCII.PY.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKISCII.PY</b></td>
+			<td>Outil hôte (nouveau) : écrit DLL/ISCII.PAS (glyphes de GNU Unifont et classes des caractères des neuf écritures ISCII) ; la construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/LANGUES.PY</b></td>
+			<td>Module hôte (nouveau) : description des trente-deux nouvelles langues (code, codes aussi reconnus, page de codes, pays, clavier, nom dans son écriture), conversion d'un texte dans la page de la langue (857, 869, 862 et 1006 en ordre visuel, 874, 921, 1048, 1125, 1258 décomposée, ISCII), formes de l'ourdou, clefs des textes ; utilisé par MKLANGS.PY et MKISCII.PY.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKLANGS.PY</b></td>
+			<td>Outil hôte (nouveau) : lit les traductions de <code>TOOLS/TRAD/*.TXT</code> et les écrit, en octets de la page de chaque langue, dans INSTALL.PAS (<code>NxText</code>, liste des langues), PMSHELL.PAS et LAUNCHPAD.PAS (<code>NtText</code>) ; refuse une clef inconnue ou un texte trop long, compte les textes sans traduction ; <code>--ref</code> écrit la liste des textes à traduire. La construction n'en a pas besoin.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/TRAD/</b></td>
+			<td>Traductions (nouveau) : un fichier UTF-8 par langue (<code>BN.TXT</code> ... <code>VI.TXT</code>, 32 fichiers), sections <code>[INSTALL]</code> (111 textes de l'installation), <code>[BUREAU]</code> (434 textes du bureau) et <code>[LAUNCHPAD]</code> (36 textes), une ligne par texte : clef hexadécimale, tabulation, traduction. Lues par TOOLS/MKLANGS.PY.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/UPADMIN.PAS</b></td>
@@ -709,5 +733,9 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>XDFCOPY.PAS</b></td>
 			<td>Cette commande permet de copier une disquette par un fichier image : <code>XDFCOPY A: fichier</code> (disquette vers image), <code>XDFCOPY fichier A:</code> (image vers disquette, vérifiée piste par piste) ou <code>XDFCOPY A: fichier A:</code> (les deux : copie de disquette par une image). Les disquettes XDF de 1,86 Mo d'IBM ne sont pas lisibles (secteurs de 512 octets seulement).</td>
+		</tr>
+		<tr>
+			<td><b>ZPSHELL.PAS</b></td>
+			<td>Zero PowerSheller : interpréteur de commandes à objets (langage et applets de PowerShell), écrit en Pascal : tubes d'objets, 136 applets et 107 alias, Invoke-WebRequest et Invoke-RestMethod (HTTP, HTTPS), JSON, CSV, ZIP, Get-FileHash, aide en français. Objets « Zero PowerSheller plein écran » et « Zero PowerSheller en fenêtre » du dossier Système OS2-Zero ; essais <code>ZPSHELL /TEST</code> (<code>C:\ZPSHELL\TESTS.PS1</code>).</td>
 		</tr>
 	</table>

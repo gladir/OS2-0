@@ -72,6 +72,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>WGET</b></td><td>Télécharger une page ou un fichier par HTTP ou HTTPS (TCPIP32.DLL, TLS32.DLL).</td></tr>
 	<tr><td><b>XCOPY</b></td><td>Cette commande permet d'effectuer la copie étendue avec sous-répertoire de fichier(s) vers un nouvel emplacement.</td></tr>
 	<tr><td><b>XDFCOPY</b></td><td>Cette commande permet de copier une disquette par un fichier image : <code>XDFCOPY A: fichier</code> (disquette vers image), <code>XDFCOPY fichier A:</code> (image vers disquette, vérifiée piste par piste) ou <code>XDFCOPY A: fichier A:</code> (les deux : copie de disquette par une image). Les disquettes XDF de 1,86 Mo d'IBM ne sont pas lisibles (secteurs de 512 octets seulement).</td></tr>
+	<tr><td><b>ZPSHELL</b></td><td>Zero PowerSheller : interpréteur de commandes à objets (langage et applets de PowerShell) : tubes d'objets, 136 applets, Invoke-WebRequest et Invoke-RestMethod, aide en français. Objets « Zero PowerSheller plein écran » et « Zero PowerSheller en fenêtre » du dossier Système OS2-Zero. Voir <a href="Programmes-Système#zero-powersheller-zpshellpas">Zero PowerSheller</a>.</td></tr>
 </table>
 
 **Sur cette page :**
@@ -634,6 +635,10 @@ VIEW avec la Référence des commandes (CMDREF.INF) :
 <img width="640" height="480" alt="OS2-Zero : VIEW, Référence des commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW1.png" />
 
 <img width="640" height="480" alt="OS2-Zero : VIEW, recherche dans la Référence des commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW2.png" />
+
+<b>Nouveau.</b> L'objet « Référence des commandes » du dossier Système OS2-Zero ouvre maintenant directement le livre <code>C:\CMDREF.INF</code> (Référence des commandes OS2-Zero) ; auparavant, VIEW était lancé sans argument et n'affichait que sa syntaxe dans la boîte « Visualisateur d'aide ». <code>VIEW</code> tapé seul à l'invite garde ce comportement. Essai (QEMU) : un clic sur l'objet, puis Entrée, ouvre la table des matières et la page d'accueil du livre.
+
+<img width="640" height="480" alt="OS2-Zero : l'objet Référence des commandes ouvre directement CMDREF.INF" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW_CMDREF_DOSSIER.png" />
 
 ## Commandes du dépôt corail : ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC
 

@@ -307,6 +307,15 @@ echo "== Bibliotheques DOSCALLS.DLL, FKA.DLL, HPFS.IFS, NTFS.IFS, VIOCALLS.DLL, 
 "$W/os2pc" -Q "$ROOT/DLL/DBCSJPN.PAS" "$W/cd/DBCSJPN.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/DBCSCHS.PAS" "$W/cd/DBCSCHS.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/DBCSKOR.PAS" "$W/cd/DBCSKOR.DLL"
+# Ecritures de l'Inde (ISCII.DLL, DLL/ISCII.PAS) : glyphes de 16 x 16 des
+# neuf ecritures ISCII (devanagari, bengali, gurmukhi, gujarati, odia,
+# tamoul, telougou, kannada, malayalam ; pages 57002 a 57011), classes des
+# caracteres et mise en forme minimale (voyelles placees avant la
+# consonne, signes au-dessus et au-dessous) ; glyphes de GNU Unifont
+# (OFL 1.1) ecrits dans le source par TOOLS/MKISCII.PY. PMWIN la
+# charge quand la page de codes d'un processus est une page ISCII
+# (installation et bureau en hindi, bengali, tamoul...)
+"$W/os2pc" -Q "$ROOT/DLL/ISCII.PAS" "$W/cd/ISCII.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/TESTUNI.PAS" "$W/cd/TESTUNI.EXE"
 "$W/os2pc" -Q "$ROOT/DLL/PMDRAG.PAS" "$W/cd/PMDRAG.DLL"
 "$W/os2pc" -Q "$ROOT/DLL/TESTDRG.PAS" "$W/cd/TESTDRG.EXE"
@@ -585,6 +594,10 @@ Exemples NES "$ROOT"/IMAGE/NES/*.NES
 # et OS2DEMO.ISO (produites par TOOLS/MKPS1DEM.PAS, outil hote Free Pascal :
 # fpc -Mtp -O1 -omkps1dem TOOLS/MKPS1DEM.PAS ; mkps1dem IMAGE/PS1) dans C:\PS1
 Exemples PS1 "$ROOT"/IMAGE/PS1/OS2DEMO.EXE "$ROOT"/IMAGE/PS1/OS2DEMO.ISO
+# Dossier Systeme OS2-Zero : Zero PowerSheller (ZPSHELL.PAS, compile avec les
+# programmes de la racine) ; scripts d'essai (ZPSHELL /TEST) et d'exemple
+# IMAGE/ZPSHELL/*.PS1 dans C:\ZPSHELL
+Exemples ZPSHELL "$ROOT"/IMAGE/ZPSHELL/*.PS1
 # Dossier Science (suite) : Statistiques de temperature (TEMP.PAS), d'apres
 # TEMP.PAS et CONVERS.PAS du depot METEOPOLIS : 249 pays (moyennes, minimums
 # et maximums mensuels en constantes du source), graphiques en colonnes,
@@ -757,6 +770,18 @@ Exemples FLIGHT "$ROOT"/IMAGE/FLIGHT/*.FLT
 # confie a WINOS2.EXE un programme Windows lance de CMD ou du bureau
 echo "== WIN-OS/2 (OS2PC : APPS/WINOS2.PAS)"
 "$W/os2pc" -Q "$ROOT/APPS/WINOS2.PAS" "$W/cd/WINOS2.EXE" > "$W/WINOS2.log" 2>&1 || { cat "$W/WINOS2.log"; exit 1; }
+# Atari ST (dossier Systeme OS2-Zero : Fenetre Atari ST et Atari ST plein
+# ecran) : un seul source, APPS/ATARIST.PAS ; processeur 68000, Shifter,
+# MFP, IKBD, YM2149, et a la place de la ROM d'Atari, TOS (GEMDOS, BIOS,
+# XBIOS, Line-A), GEM (AES, VDI, bureau) et OSS Personal Pascal (compilateur
+# d'OSSPAS.PAS de DEV-COOLS) recrits en Pascal. Les programmes du ST livres
+# (accessoires, demonstrations, jeu SERPENT, lanceur PASCAL.PRG) sont ecrits
+# en Personal Pascal ; IMAGE/ATARIST (sources et binaires, que
+# "ATARIST /COMPILE source destination" reproduit a l'identique) va dans
+# C:\ATARIST, le disque C: du ST
+echo "== Atari ST (OS2PC : APPS/ATARIST.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/ATARIST.PAS" "$W/cd/ATARIST.EXE" > "$W/ATARIST.log" 2>&1 || { cat "$W/ATARIST.log"; exit 1; }
+Exemples ATARIST "$ROOT"/IMAGE/ATARIST/*.*
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
@@ -774,7 +799,7 @@ echo "== Programmes compresses (MKZEXE, .EXE de plus de 755000 octets)"
 
 echo "== CD-ROM amorcable"
 "$W/makeiso" "$ROOT/IMAGE/OS2CD.ISO" /BOOT:"$W/cd/OS2BOOT" /LABEL:OS2_0 "$W/cd/*"
-for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL GAMERS.DLL GAMENET.DLL DBCSJPN.DLL DBCSCHS.DLL DBCSKOR.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
+for F in OS2BOOT OS2LDR OS2KRNL CMD.EXE PMSHELL.EXE LAUNCHPD.EXE DOSCALLS.DLL FKA.DLL HPFS.IFS NTFS.IFS FAT32.IFS SMB.IFS VBOXSF.IFS OPENGL.DLL VIOCALLS.DLL MOUCALLS.DLL NLS.DLL KBDCALLS.DLL MONCALLS.DLL MSG.DLL NAMPIPES.DLL SESMGR.DLL QUECALLS.DLL SPOOLCP.DLL RMINFO.DLL OS2SM.DLL HELPMGR.DLL LIBUNI.DLL PMDRAG.DLL PMWIN.DLL PMGPI.DLL PMMERGE.DLL PMPIC.DLL PMSHAPI.DLL PMSPL.DLL PMVIOP.DLL API16.DLL PMWP.DLL PMCTLS.DLL MDM.DLL SBAUDIO.DLL ICHAUDIO.DLL ESAUDIO.DLL VBOXGST.DLL VMWTOOLS.DLL TCPIP32.DLL TLS32.DLL E1000.DLL PCNET.DLL ENA.DLL XENNET.DLL GAMEPAD.DLL CAMERA.DLL GAMERS.DLL GAMENET.DLL DBCSJPN.DLL DBCSCHS.DLL DBCSKOR.DLL ISCII.DLL; do cp "$W/cd/$F" "$ROOT/IMAGE/SYSTEM/$F"; done
 echo "== CD-ROM d'installation"
 rm -rf "$W/cdinst"; mkdir -p "$W/cdinst"
 # -r : avec les repertoires des exemples (OPENVSP, SOUFFLE...)

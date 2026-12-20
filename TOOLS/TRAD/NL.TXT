@@ -1,0 +1,501 @@
+# Nederlands (NL) - page de codes 850 - TOOLS/MKLANGS.PY
+[INSTALL]
+CEF0FA	Land
+02E2C3	Toetsenbord
+AD13E3	Taal
+F499E9	Muis
+663A16	Ondersteuning seriële apparaten
+40B2A9	Primair beeldscherm
+A10C39	Secundair beeldscherm
+631851	Geavanceerd energiebeheer
+74D2F0	PCMCIA-ondersteuning
+2EB59D	Ondersteuning cd-romstations
+F14071	Printer
+FEA79B	Ondersteuning multimedia
+E69434	Ondersteuning SCSI-adapters
+0CCA61	Geen ondersteuning geïnstalleerd
+4A6FDC	PS/2-aanwijsapparaat
+B15878	Geen muis
+BEC39F	kleuren
+A2AFF1	Geen
+63FFE2	Ondersteuning geïnstalleerd
+991A24	Overige
+00F3F3	Geen printers aangesloten
+645C0B	Automatische detectie
+9317C9	Installatie van OS/2-0
+FC6E09	Vorige
+B5F392	Help
+CBE329	Uitgebreid
+020A4E	Vrije ruimte
+1DE714	opstartbaar
+BAC044	Annuleren
+76582F	Welkom
+39F60F	Systeemconfiguratie
+28342F	Vaste schijf partitioneren
+E9056A	Formatteren
+B916F5	Componenten kiezen
+A077FE	Bestanden overzetten
+26646A	Installatie voltooid
+16A4D0	Eenvoudige installatie
+FD9550	Geavanceerde installatie
+3B2B30	Afsluiten
+7AE5CD	Maken
+BE79B1	Verwijderen
+215BAD	Op deze partitie installeren
+979E65	Volgende schijf
+C58ED1	HPFS - High Performance File System (aanbevolen)
+647288	NTFS - gedeeld met Windows en Linux (NTFS.IFS)
+4A3738	FAT32 - overal leesbaar: DOS, Windows, Linux (FAT32.IFS)
+C88F9E	Niet formatteren: bestaande bestanden behouden (HPFS, NTFS, FAT32)
+1677E9	Formatteren
+9227FF	Basissysteem en Presentation Manager
+C22C2D	Bureaublad (Workplace Shell) en LaunchPad
+8E746F	Hulpprogramma's (ATTRIB, XCOPY, EDLIN...)
+026021	Testprogramma's van de bibliotheken (TEST*.EXE)
+DB984E	Virtuele schijf in het geheugen (4 MB)
+D16575	Spellen en vrije tijd (Klondike, Schaken, Astromancie, Onirologie...)
+9F4E7B	Multimedia (Digitale audio, MP3-speler, Notator, geluidskaarten)
+95C331	TCP/IP-netwerk (PRO/1000, PCnet ; Outlink, SMB-netwerkstations, PING)
+7784E5	Installeren
+441B9B	Opnieuw starten
+6CCC19	Welkom bij OS/2-0
+F645B9	Dit programma installeert OS/2-0 op een vaste schijf van uw computer. OS/2-0 start daarna vanaf de vaste schijf, zonder de cd-rom.
+B0B470	Eenvoudige installatie: OS/2-0 gebruikt de eerste vaste schijf (bestaande HPFS-partitie of alle vrije ruimte) en de standaardkeuzes. Geavanceerde installatie: u partitioneert de schijf en kiest de formattering en de componenten.
+E9F7B6	Er is geen IDE- of SATA-schijf gevonden.
+363CAA	Als de volgende keuzes voor apparatuur en land juist zijn, selecteert u OK. Selecteer het pictogram naast een keuze om deze te wijzigen.
+2CC3AE	Landinstellingen
+E114BD	Systeem
+EA28CE	Geïnstalleerde randapparatuur
+332130	Selecteer de partitie waarop OS/2-0 wordt geïnstalleerd. Om een HPFS-partitie te maken, selecteert u vrije ruimte, typt u de grootte in MB en selecteert u Maken.
+C795DB	Geen IDE- of SATA-schijf.
+AFF5B0	Schijf
+49CD06	Partitie / type / station / grootte
+40723C	Grootte (MB):
+AD2973	Geselecteerde partitie:
+6EDAB4	schijf
+8AC079	Bestandssysteem:
+FABC42	Volumelabel:
+FD60B0	Waarschuwing: formatteren wist alle gegevens op de partitie.
+422BA5	Kies de onderdelen van OS/2-0 voor station
+5E721F	Benodigde ruimte:
+469037	Beschikbare ruimte:
+6822F1	Bestanden worden naar de vaste schijf overgezet.
+B4649D	Even geduld...
+E0158C	Huidig bestand:
+6B1FD5	De installatie is mislukt.
+E0A7EF	De installatie van OS/2-0 is voltooid.
+B6E5A7	 bestanden gekopieerd (
+F12C1C	De vaste schijf start nu OS/2-0: de partitie % wordt station C:.
+35ED7C	Haal de cd-rom uit het station en selecteer Opnieuw starten. De taal (%) en de andere instellingen kunnen later in Systeeminstellingen worden gewijzigd.
+5926EA	De partitietabel is vol.
+D04699	Een partitie heeft minstens 16 MB nodig.
+FF09A5	Schrijffout op de schijf.
+E09D83	Selecteer eerst vrije ruimte.
+3354CB	Partitie verwijderen:
+0C3B2B	Alle gegevens gaan verloren.
+20182E	Het begin van de schijf moet vrij zijn (2 MB) voor het opstartgebied van OS/2-0: verwijder de partities en maak ze opnieuw.
+2B776D	Selecteer een HPFS-partitie (07h) of maak er een in vrije ruimte.
+2378B7	Formatteren mislukt (fout
+A197F0	Geen vrije ruimte op de eerste vaste schijf: gebruik de geavanceerde installatie.
+F565A5	 niet gevonden op de cd-rom.
+9129B5	Het opstartgebied (begin van de schijf) is te klein.
+48AAFD	 kan niet worden gelezen.
+08A794	Kan niet kopiëren:
+B26B28	De schijf is vol of kan niet worden beschreven:
+30BE2D	Kan CONFIG.SYS niet schrijven.
+B635AD	Opstartgebied van de schijf
+E9A753	Selecteer het pictogram of de titel van een keuze om de waarden te zien; velden met pijlen veranderen met de pijlen. De taal wordt SET LANGUAGE= in CONFIG.SYS.
+CFBF7B	OS/2-0 wordt geïnstalleerd op een primaire HPFS-partitie (07h). De eerste 4 MB van de schijf blijven vrij voor het opstartgebied (OS2LDR, OS2KRNL, HPFS.IFS).
+287B91	HPFS, het bestandssysteem van OS/2, is de standaard. NTFS maakt delen met Windows en Linux eenvoudiger; OS/2-0 start vanaf beide. Niet formatteren: opnieuw installeren en bestanden behouden.
+A698FC	Gebruik de muis, of Tab en Enter.
+B4084A	Installatie afsluiten en de computer opnieuw starten?
+AFF6BD	De partitie formatteren? Alle gegevens gaan verloren.
+5C0AA1	Bezig met formatteren, even geduld...
+[BUREAU]
+446D9C	(CMD.EXE en de opdrachten).
+04CC1F	(VirtualBox: rechter Ctrl+Del)
+718B5D	12 uur
+93BE1F	24 uur
+4DE71F	3 seconden
+539758	5 seconden
+114AFC	Toewijzingen
+A44A1C	Chatagent
+A32B9F	Help
+906AF2	Help - Land
+B7383E	Help - Muis
+CED88C	Help bij het bureaublad
+B94043	~Help
+E079CA	Albanië
+8D23A7	Duitsland
+EEDC4B	Maanlanding
+CF8FFC	Latijns-Amerika
+BD3257	Anagram
+C970CD	3D-anatomie van de bloedsomloop
+7565B3	Engelse maten
+5128AB	Jaar, maand, dag (JJJJ/MM/DD)
+41EBAD	Annuleren
+6FB9EE	Voorbeeld:
+F47AFC	Toepassen
+FC1AB5	Druk op Ctrl+Alt+Del om
+FB1D04	Middag (PM):
+A88502	Architectuur
+D1269C	Gecomprimeerd archief
+2FFEB8	Zilver
+8B6A8D	Afsluiten
+0FB535	Afsluiten...
+4C8369	Astromantie
+3C2B2C	Sterrenkunde
+B63715	Digitale audio
+C14DCB	Australië
+8A5D4D	Ochtend (AM):
+DA1ECE	Luchtvaart 1942
+A5F8AF	~Afsluiten...
+C97733	Oorlogje
+12F1FE	Tankgevecht
+18E76D	Zeeslag
+BDBF4D	België
+F22869	Biljart
+316353	Wit
+7167BF	Blauw
+FBF1EC	Donkerblauw
+0C6E4D	Kladblok
+0A4D4F	Galgje
+8C75E3	Knop 1: selecteren, openen
+4F5EBF	Knop 2: menu's, slepen
+48F8F4	Brazilië
+44BCBF	Brons
+188C06	Papierversnipperaar
+6E3278	Bruin
+C3DBF2	Bureaublad
+23A596	Rekenmachine
+283F69	Kalender
+68B224	Camera
+B1C7CF	Mogelijkheden
+6B97D8	Mogelijkheden van het scherm
+4C67DD	Steenbreker
+EBC640	Pijlenpuzzel
+B59DE7	Deze computer is in gebruik
+9AB137	Wijzigen
+D0CCF0	Plakken
+D2C540	~Snelkoppeling plakken
+97DAFC	Komeet
+E20C8A	Raketverdediging
+85C743	Decibelmeter
+9CEE22	Instellingen
+03F3AF	Knopinstellingen:
+AF5DEE	Systeeminstellingen
+57C56B	Bevestigingen
+82089B	Verbinding met extern bureaublad
+BC24C7	Videoformaatconverter
+9A3061	Schijf kopiëren
+4DC39E	Achtergrondkleur van het bureaublad:
+79919D	Kleuren:
+E58BA1	Kleuren van het bureaublad
+DB5D6D	Aderjager
+73FC48	Kort
+011673	Schijf ~kopiëren...
+45E91A	Nog een ~maken
+6763BD	~Snelkoppeling maken
+A42411	Snoepvreter
+CF18F1	Donkercyaan
+847939	DOS volledig scherm
+427EE5	Dammen
+28EF55	Denemarken
+AC9844	Datum
+3060C5	Decimalen:
+3A02F5	Bevestiging vragen voor:
+A4C7B3	Scheikundige tekening
+D9D240	~HTML-document
+AEB3DB	~Tekstdocument
+26892A	Domino
+F5D9AB	Map
+34B8F9	Dubbelklikken
+7BDB7D	Dubbelklikken: sleep de schuifregelaar en dubbelklik in het testgebied (het verandert van kleur als de dubbelklik wordt herkend). Snelheid: afstand die de aanwijzer aflegt bij dezelfde muisbeweging.
+E6DC20	Schaken
+42ED30	Beeldscherm
+09923F	Hex-editor
+317FFC	Invoer
+9F843D	Spanje
+957619	OpenGL-test
+5379E9	Hier testen
+BB629A	Verenigde Staten
+EC36D4	Graafmachine
+B1D88A	OS2-Zero Verkenner
+EA3C2E	Venster
+DC6766	DOS-venster
+1E4DE8	OS/2-venster
+DCC2FC	Afmelden...
+D2BA7E	Opdrachtbestand
+D44451	Gegevensbestand
+58A46B	Finland
+0D229C	Tijdnotatie:
+A9A124	Formatteren
+0A2082	Frankrijk
+948196	Vernieuwingsfrequentie:
+5FCD0C	Algemeen
+BECA62	Apparaatbeheer
+9C00E6	Taakbeheer
+0C4D76	Slepen en neerzetten:
+8AC485	Sleep een object naar de versnipperaar (muisknop 2) om het te verwijderen.
+6CA81B	Witte bloedcel
+D8EF1A	Kikker
+604CEC	Grep voor OS2Zero
+72CF23	Lichtgrijs
+901666	Donkergrijs
+6B0BC3	Fractalgenerator
+45FC3F	Sudokugenerator
+0B6D6C	Doolhofgenerator
+F2ECA2	Kruiswoordgenerator
+B2C7BC	Tijd
+02AF3E	Geschiedenis
+A64380	Verhaal van een kleine boerderij
+B0CDE4	Hockey - De Arctische nationale competitie
+274651	Klok
+86FEA8	Hier kan geen object worden neergezet.
+0EA2EF	Systeeminformatie
+BD3FEE	Ruimte-invasie
+F805DA	OS/2-opdrachtprompt
+775B13	Italië
+6574F4	Japan
+675ED6	Geel
+671A33	Spellen
+C705F2	Dag, maand, jaar (DD/MM/JJJJ)
+F3D005	De Apocalyps van de Smilings
+48892E	De taal wordt bewaard in CONFIG.SYS
+FB70B8	Taal
+A63D9C	Taal van programma's (SET LANGUAGE=):
+382DC5	Taakbeheer (TASKMGR.EXE) is niet gevonden.
+72ECA2	De loodgieter
+5012C4	Station A
+87168B	MP3-speler
+6BC60A	Stations
+8CC25E	Langzaam
+9624C7	De Smilings
+B6FA92	De bellen van de marsmannetje
+64F95D	Winterspelen
+3D2E43	Vensterlijst
+D3E3DB	Vensterlijst:
+9B9A76	Logo bij het starten van het bureaublad:
+CEACEF	Vrije tijd
+CBCED9	Lang
+7FE620	Lengte van het spoor
+331BBB	Donkermagenta
+7FF225	Shift + klik met knop 1
+06164A	Joystick
+15AB73	Wiskunde
+EE8096	Woordmeester
+5D3DD0	Codemeester
+CA757B	Contextmenu's:
+233BD8	Telegram Messenger
+E99CC5	Maateenheden
+E27865	Metrisch
+3EA31E	Duizendpoot
+74FE9D	Tijdsinstelling
+0057D4	Sjablonen
+D58D52	Maand, dag, jaar (MM/DD/JJJJ)
+61B09D	Mijn dierentuin
+B075E8	Multimedia
+AF0542	Webbrowser
+30BCF1	Zwart
+84E3FB	Getallen
+44AF98	Noorwegen
+092AB4	Nieuw
+CD4CBC	OS2-Zero Debugger
+934CF5	Droomduiding
+335125	Goud
+661A41	Computer vergrendeld
+141008	Datumvolgorde:
+210EE8	Migratiehulpmiddel
+2BBBB2	AI-hulpmiddelen
+B817CA	Netwerkhulpmiddelen
+CFA91F	Aangemeld als: Gebruiker
+1A1B2B	Bij het openen van een al geopend object:
+8D0354	Openen in ~Verkenner
+BBAB13	Tekenen
+F542D6	Standaard
+1AA670	~Alfabetische volgorde
+A42789	Per ~categorie
+52A33E	Schijf partitioneren
+F7C821	Geen muis.
+ED7DBD	Patience
+AD9390	Land
+AB63BB	Land: landcodes en notaties (regel COUNTRY= in CONFIG.SYS). Tijd, Datum, Getallen: notaties van Presentation Manager-programma's (OS2.INI, PM_National). Annuleren: waarden bij het openen; Standaard: waarden van het land.
+36F9C5	Nederland
+29C264	Komeetaanwijzer (spoor van de aanwijzer)
+D550A4	Aanwijzers
+D900F8	Portugal
+D4907A	Positie van het symbool:
+BAD1AF	Productiviteit
+C2DDAB	Eigenschappen
+D3DDCC	Vier op een rij
+1A7274	Als er een object met dezelfde naam bestaat:
+B871A8	Bowlen
+A63DE5	Snel
+AB5A03	Opdrachtenoverzicht
+F13E79	Naam wijzigen
+091653	Schermresolutie:
+47C373	Gelukt
+EA4EEF	Rood
+1733A3	Donkerrood
+2F4007	Verenigd Koninkrijk
+07BDB0	Automatische samenvatting (Sumy)
+AA0834	Wetenschap
+A6F4B9	Scheidingsteken:
+53657A	Lijstscheidingsteken:
+17C5C5	Decimaalteken:
+9023ED	Duizendtalscheiding:
+A37F73	Server voor extern bureaublad
+5502C4	SSH-server
+FBF2BB	Webserver
+46CF9A	Spelserver
+F4C5CF	Planeetsimulator
+399900	Voetbal
+6CCEF9	Patience - Klondike
+A0755E	Windtunnel
+4989B0	Muis - vertraging dubbelklik:
+012AC6	Muis: klik om te selecteren, dubbelklik om te openen, knop 2 voor het menu. Toetsenbord: pijlen, Enter, Shift+F10 (menu), Ctrl+Esc (vensters), F5, Del, Backspace, Alt+F4.
+2B6B9E	Statistieken
+4EDAE3	Spelstatistieken
+50AC22	Spelstatistieken niet beschikbaar (GAMERS.DLL ontbreekt)
+B415D8	Temperatuurstatistieken
+30C201	Zweden
+B96527	Zwitserland
+9EF7A4	Verwijderen
+AED420	Valutasymbool:
+874AD9	Systeem
+FE0408	OS2-Zero-systeem
+0322D6	OS/2-beveiliging
+D319EE	Periodiek systeem
+1F7BCA	Grootte van de aanwijzer:
+EBDB68	Traceerbuffer
+1DB9A3	Technologie
+2267D5	Belastingstest
+906A50	Rijtest
+7FF5E0	Boter, kaas en eieren
+45D61B	Boter, kaas en eieren 3D
+B668B0	Titel
+FD968B	Titel:
+E569CC	Titel van het object:
+E4F979	Torens van Hanoi
+3D4B16	Vertaler
+F1CAEE	Muizenval
+0ABAF4	Te veel vensters geopend. Sluit er een.
+99361B	Te veel sessies: sluit een programma.
+1D24E3	Trofeeën van
+4D7C76	Een map kan niet in zichzelf worden neergezet.
+F8999A	Een station kan niet worden verplaatst of gekopieerd; Ctrl+Shift maakt een snelkoppeling.
+E73590	UniPascal-beheer
+1B6DB8	Gebruik Taakbeheer om een
+40AE63	VCCTL - Cement en beton
+1CEB72	Computer vergrendelen
+5F28F8	Groen
+CA4249	Donkergroen
+5CAD78	Virtualisatie
+B6ADA7	Afbeeldingsviewer
+805F12	Videoviewer
+121D3C	Snelheid van de aanwijzer
+8008C6	Voorloopnul (0,5)
+B2FB42	het bestaande venster tonen
+A3B80A	een nummer aan de naam toevoegen
+AAF376	toepassing die niet reageert te sluiten.
+424DDB	geen
+5C361E	waarschuwen en het object niet maken
+0A6393	wit, zwarte rand
+7F3406	alleen knop 1
+DB6A08	knop 2 (en knop 1)
+EF1C2C	verwisselde knoppen (linkshandig)
+349F09	klik met knop 2
+6F0453	klik met knop 3 (midden)
+6BC7F3	dubbelklik met knop 1 op het bureaublad
+2E500F	rechtshandig
+F03C5E	in detail...
+3704B3	te ontgrendelen.
+2DC28B	en is vergrendeld.
+4D7BCA	en wordt gebruikt door later gestarte programma's
+34E4CF	verticale frequentie in Hz
+3153D2	linkshandig
+D0D57A	groot (32 x 32)
+5F26E9	tot een klik
+98A28C	het systeem afsluiten
+3750A1	een map verwijderen
+5F8A2B	een bestand of snelkoppeling verwijderen
+FDE5B8	breedte x hoogte x aantal kleuren
+70CC50	zwart, witte rand
+5D5FA7	normaal (16 x 16)
+E714E9	een nieuw venster openen
+5AA565	versie 0.1
+4DC5AB	Schijf ~analyseren/herstellen...
+615A1E	~Map
+FC5485	~Bovenliggende map
+62F0F9	OS2-Zero ~Verkenner
+7DE11E	Statistieken ~exporteren
+50DAD2	~Sluiten
+01920D	~Opdrachtbestand
+A99ABA	Schijf ~formatteren...
+56C913	~Taakbeheer
+D28B87	~Bitmapafbeelding
+EB3054	Statistieken ~importeren...
+B75141	Systeem~informatie
+030353	Selectie ~omkeren
+C551C8	Opdracht~prompt hier
+DA6CFE	~Vensterlijst
+7CCCBA	~Bewerken (Kladblok)
+E8BDBB	~Webbrowser
+0BC427	~Niet gesorteerd
+9DA901	~Nieuw
+12208E	~Openen
+F3B83B	Systeem~instellingen...
+712D72	~Eigenschappen
+2CC71D	~Rangschikken
+B45354	~Gedetailleerde statistieken...
+C8B353	~Sorteren
+ECE909	Instellingen
+4995E8	Pagina 1 van 1
+8873B5	Het bureaublad wisselt meteen van taal.
+5EE4B7	K~nippen
+2D3397	~Kopiëren
+79C9BA	~Plakken
+DA5AF8	~Alles selecteren
+7DDEC1	~Vernieuwen
+CB7ACA	~Verwijderen...
+11AB0E	~Naam wijzigen...
+70E7E5	Bash volledig scherm
+8D4F99	Bash-venster
+F35553	WIN-OS/2 volledig scherm
+2FE9EB	WIN-OS/2-venster
+CE79F9	Zero PowerSheller volledig scherm
+B0CF5B	Zero PowerSheller-venster
+355AD3	DOS vanaf A:
+84E2FE	Atari ST volledig scherm
+4C3B6C	Atari ST-venster
+[LAUNCHPAD]
+247EAE	Vernieuwen
+FFE849	Toevoegen aan LaunchPad
+259B8F	Toevoegen aan lade
+9B6D59	Toevoegen aan lade...
+134F5F	Programma of map toevoegen...
+B8B92C	Taak annuleren
+CA6F9C	Geen wachtende taken.
+93042D	Enter: ontgrendelen
+E20B29	LaunchPad sluiten
+B05F62	LaunchPad sluiten? (komt terug bij de volgende start)
+B72B2C	Af te drukken bestand:
+AFC07A	Printer
+9A3696	Printer - wachtrij
+A64FFA	Een bestand afdrukken
+EFA6EF	Afdrukken...
+D818CD	Het bureaublad (PMSHELL) reageert niet.
+983FE6	Masker: * en ? (voorbeeld: *.CMD)
+F2423D	Wachtwoord (leeg: geen):
+9078EC	Vergrendelingswachtwoord opgeslagen.
+C2FC80	Vergrendelingswachtwoord...
+4A4298	Onjuist wachtwoord
+D9CD48	Wachtwoord, dan Enter:
+235303	Naam:
+8EAE91	OS/2 - systeem vergrendeld
+D5E52D	Programma, bestand of map (volledig pad):
+5F3FF3	Zoeken
+627FD8	Objecten zoeken
+BC6164	Dit object verwijderen
+DAB551	Vergrendelen
+A73119	Vergrendelen zonder wachtwoord.
