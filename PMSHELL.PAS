@@ -17116,7 +17116,11 @@ Begin
       { jeu lance du dossier Jeux : GAMERS.DLL compte les lancements }
       If (Vw(It(K)^.View)^.Kind = VK_GAMES) And (UpStr(It(K)^.Path) <> GameStatPath) Then
         BanLaunched(It(K)^.Name);
-      If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
+      { Reference des commandes : VIEW ouvre directement le livre
+        CMDREF.INF (sans argument, il n'affichait que sa syntaxe) }
+      If (UpStr(It(K)^.Path) = 'C:\VIEW.EXE') And FileExists('C:\CMDREF.INF') Then
+        RunPm(It(K)^.Path, 'C:\CMDREF.INF')
+      Else If IsPmProgram(It(K)^.Path) Then RunPm(It(K)^.Path, '')
       Else RunWindowOf(It(K)^.Path, It(K)^.Name, DirOf(It(K)^.Path));
     End;
     OB_MMFOLDER : OpenFolder(VK_MM, '', 'Multim'#130'dia');

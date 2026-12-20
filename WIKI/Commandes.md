@@ -635,6 +635,10 @@ VIEW avec la Référence des commandes (CMDREF.INF) :
 
 <img width="640" height="480" alt="OS2-Zero : VIEW, recherche dans la Référence des commandes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW2.png" />
 
+<b>Nouveau.</b> L'objet « Référence des commandes » du dossier Système OS2-Zero ouvre maintenant directement le livre <code>C:\CMDREF.INF</code> (Référence des commandes OS2-Zero) ; auparavant, VIEW était lancé sans argument et n'affichait que sa syntaxe dans la boîte « Visualisateur d'aide ». <code>VIEW</code> tapé seul à l'invite garde ce comportement. Essai (QEMU) : un clic sur l'objet, puis Entrée, ouvre la table des matières et la page d'accueil du livre.
+
+<img width="640" height="480" alt="OS2-Zero : l'objet Référence des commandes ouvre directement CMDREF.INF" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/VIEW_CMDREF_DOSSIER.png" />
+
 ## Commandes du dépôt corail : ARJ, LHICE, UNZIP, DISKPC, UNDISKPC et WC
 
 

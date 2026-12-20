@@ -5705,3 +5705,10 @@ En passant d'un menu a l'autre (surtout en plein ecran), les menus
 deroulants precedents restaient dessines par-dessus la fenetre jusqu'a
 la fermeture du dernier menu. Comme dans Windows 3.1, chaque menu garde
 maintenant les points qu'il cache et les remet a sa fermeture.
+
+Reference des commandes : ouverture directe de CMDREF.INF
+---------------------------------------------------------
+
+L'objet "Reference des commandes" du dossier Systeme OS2-Zero ouvre
+maintenant directement le livre C:\CMDREF.INF, au lieu de lancer VIEW
+sans argument (qui n'affichait que sa syntaxe).
