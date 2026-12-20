@@ -810,7 +810,7 @@ Begin
     'eur|IfsDrive(chemin)|IfsPrep : nom, CDFSI');
   ArCmd('B|218|132|196|97|M|TBlk (8 au plus)|BlkAta, BlkRam|secteurs du volume|FSH_DoVolIO -> BlkIO' +
     '|128 secteurs par appel|bit 0 de Op : '#130'crire');
-  ArCmd('B|422|132|196|97|G|Lecteurs sp'#130'ciaux|C: du CD : ISO 9660 +|  fichiers en m'#130'moire|A: disque' +
+  ArCmd('B|422|132|196|97|G|Lecteurs sp'#130'ciaux|C: CD ISO 9660 + RAM|  (copie sur '#130'criture)|A: disque' +
     'tte (FAT)|CdMount : CD001|RAM : /RAMDISK:n');
   ArCmd('B|6|244|196|154|B|Locaux (disques)|HPFS.IFS, NTFS.IFS|FAT32.IFS (43 FS_*)|07h, 0Bh, 0Ch, ' +
     '06h..|  ou disque entier|IDE PIO 1F0h/170h|AHCI DMA|BIOS INT 13h (USB)');

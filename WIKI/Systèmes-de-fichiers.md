@@ -10,6 +10,7 @@ Les commandes qui préparent les disques (FDISK, FORMAT, CHKDSK) sont décrites 
 - [Système de fichiers FAT32.IFS](#système-de-fichiers-fat32ifs)
 - [Lecteurs réseau : Connecter un lecteur réseau (SMB.IFS, Windows Server, Samba)](#lecteurs-réseau--connecter-un-lecteur-réseau-smbifs-windows-server-samba)
 - [Dossiers partagés de VirtualBox (VBOXSF.IFS)](#dossiers-partagés-de-virtualbox-vboxsfifs)
+- [CD en direct : fichiers du CD modifiables (copie sur écriture)](#cd-en-direct--fichiers-du-cd-modifiables-copie-sur-écriture)
 
 ## CD-ROM après un démarrage du disque dur
 
@@ -153,3 +154,14 @@ Dans une machine virtuelle VirtualBox, les dossiers de <b>Configuration → Doss
 </table>
 
 Essais : QEMU n'a pas de VMMDev ; un transport d'essai de VBOXSF.IFS (<code>VBOXSFTEST</code>, appelé seulement par le programme d'essai) envoie les mêmes requêtes HGCM, avec le contenu de leurs tampons, à un simulateur de l'hôte écrit d'après shflsvc.h (un dossier Linux partagé sous le nom BACKUP). Depuis OS/2-0 dans QEMU : NET USE, DIR (racine, sous-dossiers, nom accentué), TYPE, COPY dans les deux sens (fichier de 200 Ko identique), MD, RD, REN, DEL, ATTRIB +R, refus d'effacer un fichier en lecture seule, dossier inconnu, et la boîte de l'Explorateur. Le chemin du vrai VMMDev (port d'entrée-sortie) est celui de VBOXGST.DLL ; il n'a pas pu être essayé ici, faute de VirtualBox.
+
+## CD en direct : fichiers du CD modifiables (copie sur écriture)
+
+<b>Nouveau.</b> Sur le CD en direct, un fichier de C: venu du CD-ROM peut maintenant être modifié, remplacé, effacé, renommé ou changé d'attributs. Le noyau le recopie dans le disque virtuel à la première écriture (ouvrir en écriture ne copie rien) ; la copie masque celle du CD. Un fichier effacé reste caché par une entrée « supprimée ». Tout est perdu à l'arrêt ; le disque virtuel a 128 entrées. Les répertoires du CD restent en lecture seule. COPY de CMD.EXE signale maintenant les erreurs (« Impossible de créer … », « Erreur d'écriture dans … ») au lieu d'annoncer « 1 fichier copié ». Essais : COPY, DEL, REN, ECHO >, ECHO >>, Bloc-notes et Personal Pascal d'ATARIST (C:\ATARIST\BONJOUR.PAS modifié, recompilé et exécuté).
+
+<img width="640" height="480" alt="Bloc-notes : fichier du CD modifié" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CDDIRECT_BLOCNOTES.png" />
+<img width="640" height="480" alt="Personal Pascal : source du CD recompilé" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/CDDIRECT_PERSPASCAL.png" />
+
+Limites : une autre poignée déjà ouverte en lecture continue de lire le CD ; les répertoires du CD ne se suppriment ni ne se renomment ; chaque copie, masque ou fichier en mémoire prend une des 128 entrées du disque virtuel. Le schéma 14 de l'application Architecture (Systèmes de fichiers → Routeur IFS) le mentionne dans la boîte « Lecteurs spéciaux ».
+
+<img width="640" height="480" alt="Architecture : routeur IFS, C: du CD en copie sur écriture" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ARCHITEC_VUE14_IFS.png" />

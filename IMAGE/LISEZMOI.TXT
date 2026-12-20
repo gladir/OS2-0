@@ -1518,6 +1518,21 @@ une plage aux bornes variables (Lo..Hi) est comparee aux deux bornes. La
 Camera (WEBCAM.EXE) est recompilee : ses touches 1 a 4 choisissent de
 nouveau la camera.
 
+OS2PC : Round/Trunc vers Int64, Exit, Chr(0) (corrige)
+------------------------------------------------------
+Round et Trunc d'un reel donnent la valeur exacte quand le resultat va
+dans un Int64 (au-dela de 2^31 : 12e9 donnait -2147483648). Une fonction
+String qui affecte son resultat puis sort par Exit plus tard ne rend plus
+une chaine abimee. Chr(0) converti en chaine donne une chaine d'un
+caractere et Insert(Chr(K), S, P) insere aussi le caractere 0.
+
+CD en direct : fichiers modifiables
+-----------------------------------
+Sur le CD en direct, les fichiers de C: venus du CD-ROM peuvent etre
+modifies, remplaces, effaces ou renommes : le noyau les recopie dans le
+disque virtuel a la premiere ecriture. Les changements sont perdus a
+l'arret. COPY signale maintenant les erreurs d'ecriture.
+
 CMD.EXE : %VARIABLE% a l'invite et avec CMD /C (nouveau)
 --------------------------------------------------------
 Les %VARIABLE% sont maintenant remplacees aussi a l'invite et dans

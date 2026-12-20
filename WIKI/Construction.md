@@ -40,6 +40,9 @@ Un programme est un seul fichier `.PAS`, autonome, sans unité partagée ni fich
 - [OS2PC : Delete sur une AnsiString qui contient des #0 (corrigé)](#os2pc--delete-sur-une-ansistring-qui-contient-des-0-corrigé)
 - [OS2PC : constante chaîne indexée, NOM[i] (corrigé)](#os2pc--constante-chaîne-indexée-nomi-corrigé)
 - [OS2PC : plage de Case calculée, Ord('0')..Ord('9') (corrigé)](#os2pc--plage-de-case-calculée-ord0ord9-corrigé)
+- [OS2PC : Round et Trunc vers un Int64 (corrigé)](#os2pc--round-et-trunc-vers-un-int64-corrigé)
+- [OS2PC : fonction String qui sort tard par Exit (corrigé)](#os2pc--fonction-string-qui-sort-tard-par-exit-corrigé)
+- [OS2PC : Chr(0) en chaîne et Insert d'un caractère (corrigé)](#os2pc--chr0-en-chaîne-et-insert-dun-caractère-corrigé)
 - [Compiler une commande avec Free Pascal ou Turbo Pascal](#compiler-une-commande-avec-free-pascal-ou-turbo-pascal)
 
 ## Le compilateur OS2PC
@@ -170,6 +173,20 @@ Les 328 programmes du dépôt ont été compilés avec l'ancien et le nouvel OS2
 	<li>un seul change de comportement : la <b>Caméra</b> (<code>WEBCAM.PAS</code>), dont les touches <b>1</b> à <b>4</b> ne choisissaient pas la caméra.</li>
 </ul>
 Les ensembles (<code>B In [Ord('A')..Ord('Z')]</code>, utilisés par Paint) n'avaient pas le défaut. Zero Node.js (<code>NODE.PAS</code>), où le défaut a été trouvé, garde ses bornes numériques.
+
+## OS2PC : Round et Trunc vers un Int64 (corrigé)
+
+<b>Corrigé.</b> Hors <code>{$MODE OBJFPC}</code>, <code>Round</code> et <code>Trunc</code> d'un réel passaient par un entier de 32 bits : au-delà de 2³¹, un Int64 recevait −2147483648 (12000000000.0 donnait FFFFFFFF80000000h). Les routines <code>_TPRT_FROUND64</code> et <code>_TPRT_FTRUNC64</code> calculent maintenant la valeur sur 64 bits ; le résultat 32 bits ne change pas (un LongInt reçoit toujours 80000000h hors limites), mais la valeur exacte est prise quand le résultat va dans un Int64 ou un LongWord, dans <code>Int64(...)</code>, un paramètre Int64, une opération avec un Int64 ou un réel, <code>-Round(x)</code>, <code>Write</code>, <code>Str</code> ou une comparaison avec un entier (<code>If Round(X) > 1000</code>). <code>Round(X) * 2</code> reste un calcul 32 bits, comme en Turbo Pascal : écrire <code>Int64(Round(X)) * 2</code>. Essais dans QEMU : 12e9, −12e9, 1e15, 9e18, paramètres, tableaux, pointeurs, résultats de fonction, LongWord (3000000000) et comparaisons justes ; arrondis 32 bits inchangés.
+
+## OS2PC : fonction String qui sort tard par Exit (corrigé)
+
+<b>Corrigé.</b> Le résultat d'une fonction String était copié dès <code>F := X</code> dans l'anneau des 256 chaînes temporaires : après 256 autres chaînes temporaires (puis <code>Exit</code>), la case était réutilisée et la fonction rendait une valeur abîmée (souvent vide). Le résultat est maintenant gardé dans un tampon de 260 octets du cadre de la fonction et recopié dans l'anneau seulement au retour. Le défaut a été trouvé avec <code>PasBuild</code> d'ATARIST.
+
+## OS2PC : Chr(0) en chaîne et Insert d'un caractère (corrigé)
+
+<b>Corrigé.</b> Un Char devenait une chaîne en passant par un tampon terminé par #0 : <code>S := Chr(0)</code>, <code>S + Chr(0)</code>, un Char #0 passé à un paramètre String donnaient une chaîne vide ou tronquée, et <code>Insert(Chr(K), S, P)</code> n'insérait rien pour K = 0. La conversion fait maintenant une chaîne Pascal d'un caractère, la concaténation de ShortString suit les longueurs (<code>PCONCAT</code>) et <code>Insert</code> a ses routines <code>PINSERT</code> (ShortString) et <code>ASTRINSERT</code> (AnsiString). Essais en <code>{$H-}</code> et en <code>{$MODE OBJFPC}</code> : mêmes résultats que Free Pascal. <code>Copy</code> et <code>Delete</code> d'une ShortString s'arrêtent encore au premier #0.
+
+Essai de contrôle refait par le coordinateur dans QEMU (même programme compilé par l'ancien et le nouvel OS2PC) : <code>Round(12e9)</code> → −2147483648 / 12000000000, <code>Trunc(−12e9−0,75)</code> → −2147483648 / −12000000000, <code>Length(Chr(0))</code> → 0 / 1, <code>Insert(Chr(0), 'ab', 2)</code> → longueur 2 / 3, fonction String qui sort par <code>Exit</code> après 400 chaînes temporaires → <code>[W]</code> / <code>[Message initial]</code>. Les 342 sources du dépôt ont été recompilés avec l'ancien et le nouvel OS2PC : mêmes codes de retour ; le bureau, Bash, GIT, Soko-Ban, ZPSHELL <code>/TEST</code> (42 réussis) et <code>ATARIST /COMPILE</code> (sorties identiques) fonctionnent avec le nouveau compilateur. Les contournements déjà écrits dans ATARIST.PAS (<code>Round64</code>) et ZPSHELL.PAS (<code>ChrS</code>) restent en place, sans effet sur le fonctionnement.
 
 ## Compiler une commande avec Free Pascal ou Turbo Pascal
 

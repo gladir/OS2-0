@@ -192,10 +192,15 @@ Begin
  GetDiskLabel:=''
 End;
 
+Function GetErrorMessage(Code:Word):String;Forward;
+
+{ copie d'un fichier ; les erreurs de creation et d'ecriture de la cible
+  sont signalees (sur le CD en direct, COPY annoncait " 1 fichier copie "
+  quand l'ecriture etait refusee) }
 Function CopyFile(Source,Target:String;ShowProgression:Boolean):Boolean;
 Var
  SourceFile,TargetFile:File;
- RecordsRead:Integer;
+ RecordsRead,Written,E:Integer;
  Buffer:Array[1..1000]of Byte;
 Begin
  CopyFile:=False;
@@ -206,18 +211,38 @@ Begin
   Exit;
  End;
  Assign(TargetFile,Target);
- {$I-}Rewrite(TargetFile,1);
+ {$I-}Rewrite(TargetFile,1);{$I+}
+ E:=IOResult;
+ If E<>0Then Begin
+  WriteLn('Impossible de cr'#130'er ',Target,' : ',GetErrorMessage(E));
+  {$I-}Close(SourceFile);{$I+}
+  If IOResult<>0Then;
+  Exit;
+ End;
  If(ShowProgression)Then WriteLn('. = 1000 octets de copies');
+ {$I-}
  BlockRead(SourceFile,Buffer,SizeOf(Buffer),RecordsRead);
- While RecordsRead>0 do Begin
+ E:=IOResult;
+ While(E=0)and(RecordsRead>0)do Begin
   If(ShowProgression)Then Write('.');
-  BlockWrite(TargetFile,Buffer,RecordsRead);
+  BlockWrite(TargetFile,Buffer,RecordsRead,Written);
+  E:=IOResult;
+  If(E=0)and(Written<>RecordsRead)Then E:=101;
+  If E<>0Then Break;
   BlockRead(SourceFile,Buffer,SizeOf(Buffer),RecordsRead);
+  E:=IOResult;
  End;
  If(ShowProgression)Then WriteLn;
  Close(SourceFile);
+ If IOResult<>0Then;
  Close(TargetFile);
+ If E=0Then E:=IOResult
+       Else If IOResult<>0Then;
  {$I+}
+ If E<>0Then Begin
+  WriteLn('Erreur d'''#130'criture dans ',Target,' : ',GetErrorMessage(E));
+  Exit;
+ End;
  CopyFile:=True;
 End;
 
