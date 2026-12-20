@@ -223,6 +223,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette application, Compteur de décibels (dossier Multimédia, DBMETER.EXE), montre tout de suite le niveau sonore reçu au micro ou à l'entrée ligne de la carte son, ou contenu dans un fichier son (WAV, AIFF, AU, VOC, FLAC, MP3, RAW), et le situe dans un tableau de comparaison de 0 à 180 dB illustré à gauche ; crête, RMS, crête vraie, sonie LUFS (EBU R128), plage LRA, pondérations A, C et Z, temps Rapide, Lent et Impulsion, dB SPL estimé avec étalonnage, historique, calculateur de décibels, signaux d'essai, rapport.</td>
 		</tr>
 		<tr>
+			<td><b>GRAVEUR.PAS</b></td>
+			<td>Cette application, Graveur CD/DVD (dossier Multimédia, GRAVEUR.EXE), fabrique des disques de données (ISO 9660 niveau 1, noms longs Joliet, amorçables El Torito) et des CD audio à partir de fichiers WAV, crée et grave des images ISO et BIN/CUE, copie et efface des disques, et décrit le disque et le graveur ; commandes MMC envoyées au lecteur ATAPI (IDE ou SATA AHCI) par KrnDiskCtl 23 et 24 du noyau.</td>
+		</tr>
+		<tr>
 			<td><b>GLOBULE.PAS</b></td>
 			<td>Ce jeu, Globule blanc (dossier Jeux), est un jeu de poursuite original : un globule blanc qui mange les virus et les méchantes bactéries dans les vaisseaux sanguins (roses, aux parois courbes) du corps humain. Le globule reste au centre de la fenêtre et le corps défile sous lui ; à droite, le corps humain complet avec un rectangle qui montre la partie affichée. Le plomb est mortel, les globules rouges et les bonnes bactéries font perdre des points, le sel, les minéraux et le sucre n'ont presque pas d'effet ; indicateur de contamination (0 % : partie gagnée) ; trophées et pointages inscrits dans GAMERS.DLL ; manette de jeu (GAMEPAD.DLL).</td>
 		</tr>

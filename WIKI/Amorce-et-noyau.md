@@ -22,6 +22,8 @@ OS2-0 possède son propre noyau OS/2 32 bits écrit en Pascal. Comme sous OS/2, 
 
 <img width="720" height="400" alt="OS/2-0 : CMD.EXE sous le noyau OS2KRNL" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/OS2-0.png" />
 
+<b>Nouveau : commandes ATAPI (MMC) des programmes.</b> <code>KrnDiskCtl</code> <b>23</b> décrit les lecteurs ATAPI de CD/DVD (IDE en PIO et SATA AHCI ; <code>p1 = -1</code> rend 4D4D4300h + leur nombre) et <b>24</b> envoie une commande ATAPI de 12 octets à l'un d'eux, avec ses données (lecture ou écriture) et l'état de détection (clé, ASC, ASCQ) : c'est ce qu'utilise le [Graveur CD/DVD](Programmes-Multimédia#graveur-cddvd-graveurpas) pour lire, graver, copier et effacer les disques (fonctions <code>MmcInfo</code> et <code>MmcPass</code> du noyau).
+
 ## Multitâche et sessions
 
 

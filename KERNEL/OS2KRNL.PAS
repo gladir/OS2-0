@@ -4288,6 +4288,286 @@ Begin
 End;
 
 { ==================================================================== }
+{ Passage de commandes ATAPI (MMC) : graveurs de CD et de DVD          }
+{ ==================================================================== }
+{ KrnDiskCtl 23 et 24 (Graveur CD/DVD, GRAVEUR.EXE) : un programme
+  envoie a un lecteur ATAPI un paquet de 12 octets (commandes MMC :
+  INQUIRY, GET CONFIGURATION, READ DISC INFORMATION, MODE SELECT,
+  WRITE(10), SYNCHRONIZE CACHE, CLOSE TRACK/SESSION, BLANK...), sans
+  donnees, en lecture ou en ecriture (64 Ko au plus par commande), et
+  recoit les donnees de REQUEST SENSE quand le lecteur refuse (CHECK
+  CONDITION). Lecteurs : les quatre places IDE (1F0h/170h, maitre et
+  esclave ; mode PIO, sans interruption), puis les ports ATAPI du
+  controleur SATA AHCI (DMA dans AhciBuf). Le delai d'une commande est
+  donne par l'appelant (10 s par defaut, 120 s au plus) : les longues
+  operations (effacement, fermeture de session) se lancent avec le bit
+  IMMED et l'appelant attend avec TEST UNIT READY. Apres une commande
+  qui peut changer le disque (ecriture, effacement, fermeture, ejection,
+  formatage), l'antememoire du CD-ROM du noyau est videe. }
+
+Const
+  MmcMax = 8;
+  MmcPB : Array[0..3] Of LongInt = ($1F0, $1F0, $170, $170);
+  MmcPC : Array[0..3] Of LongInt = ($3F6, $3F6, $376, $376);
+
+Var
+  MmcScanned : Boolean;
+  MmcN       : LongInt;
+  MmcBase    : Array[0..MmcMax - 1] Of LongInt;   { >= AhciTag : port AHCI }
+  MmcCtrl    : Array[0..MmcMax - 1] Of LongInt;
+  MmcSlave   : Array[0..MmcMax - 1] Of Boolean;
+
+{ Lecteurs ATAPI (une seule fois) : le lecteur du noyau, puis les autres
+  places IDE qui repondent a IDENTIFY PACKET DEVICE, puis l'AHCI }
+Procedure MmcScan;
+Var I, SB, SC : LongInt; SS, SF, Sl, Ok : Boolean;
+Begin
+  If MmcScanned Then Exit;
+  MmcScanned := True;
+  MmcN := 0;
+  SB := AtaBase; SC := AtaCtrl; SS := AtaSlave; SF := AtaFound;
+  For I := 0 To 3 Do
+  Begin
+    Sl := (I And 1) = 1;
+    If SF And (SB = MmcPB[I]) And (SS = Sl) Then Ok := True
+    Else Ok := AtaProbe(MmcPB[I], MmcPC[I], Sl);
+    If Ok And (MmcN < MmcMax) Then
+    Begin
+      MmcBase[MmcN] := MmcPB[I]; MmcCtrl[MmcN] := MmcPC[I]; MmcSlave[MmcN] := Sl;
+      Inc(MmcN);
+    End;
+  End;
+  AtaBase := SB; AtaCtrl := SC; AtaSlave := SS; AtaFound := SF;
+  AtaSelect;
+  AhciScan;
+  If AhciAbar <> 0 Then
+    For I := 0 To AhciMaxP - 1 Do
+      If (AhciKind[I] = 2) And (MmcN < MmcMax) Then
+      Begin
+        MmcBase[MmcN] := AhciTag + I; MmcCtrl[MmcN] := 0; MmcSlave[MmcN] := False;
+        Inc(MmcN);
+      End;
+End;
+
+{ Attendre que BSY retombe (au plus Ms millisecondes) ; etat ou -1 }
+Function MmcWait(Base, Ms : LongInt) : LongInt;
+Var N, St, T0 : LongInt;
+Begin
+  N := 0;
+  T0 := Ticks;
+  Repeat
+    St := Port[Base + 7];
+    If (St And $80) = 0 Then
+    Begin
+      MmcWait := St;
+      Exit;
+    End;
+    Inc(N);
+  Until ((Ticks - T0) * 10 > Ms) Or ((Ticks = T0) And (N > Ms * 2000));
+  MmcWait := -1;
+End;
+
+{ Commande PACKET sur un lecteur IDE, mode PIO : 0 acceptee, 1 refusee
+  (ERR : CHECK CONDITION), 2 delai ou lecteur absent. Done : octets
+  transferes (les octets demandes au-dela de Len sont lus et perdus, ou
+  ecrits a zero) }
+Function MmcIde(Base, Ctrl : LongInt; Slave : Boolean; Pk, Dir, Buf, Len, Ms : LongInt; Var Done : LongInt) : LongInt;
+Var St, Cnt, I, W, B, Lim, Nw : LongInt;
+Begin
+  Done := 0;
+  MmcIde := 2;
+  If Slave Then Port[Base + 6] := $B0 Else Port[Base + 6] := $A0;
+  For I := 1 To 4 Do St := Port[Ctrl];
+  If MmcWait(Base, 2000) < 0 Then Exit;
+  Lim := Len;
+  If (Lim <= 0) Or (Lim > $F800) Then Lim := $F800;
+  Port[Base + 1] := 0;                        { PIO }
+  Port[Base + 4] := Lim And $FF;
+  Port[Base + 5] := (Lim Shr 8) And $FF;
+  Port[Base + 7] := $A0;                      { PACKET }
+  For I := 1 To 4 Do St := Port[Ctrl];
+  St := MmcWait(Base, 2000);
+  If St < 0 Then Exit;
+  If (St And 1) <> 0 Then
+  Begin
+    MmcIde := 1;
+    Exit;
+  End;
+  If (St And 8) = 0 Then Exit;
+  For I := 0 To 5 Do PortW[Base] := Mem[0:Pk + I * 2] Or (Mem[0:Pk + I * 2 + 1] Shl 8);
+  Repeat
+    For I := 1 To 4 Do St := Port[Ctrl];
+    St := MmcWait(Base, Ms);
+    If St < 0 Then Exit;
+    If (St And 1) <> 0 Then
+    Begin
+      MmcIde := 1;
+      Exit;
+    End;
+    If (St And 8) = 0 Then Break;
+    Cnt := Port[Base + 4] Or (Port[Base + 5] Shl 8);
+    If Cnt <= 0 Then Break;
+    Nw := (Cnt + 1) Div 2;
+    If (Dir = 2) And (Done + Nw * 2 <= Len) Then
+    Begin
+      B := Buf + Done;
+      asm
+        push esi
+        mov esi,B
+        mov ecx,Nw
+        mov edx,Base
+        cld
+        rep outsw
+        pop esi
+      end;
+    End
+    Else If Dir = 2 Then
+    Begin
+      For I := 0 To Nw - 1 Do
+      Begin
+        W := 0;
+        If Done + I * 2 < Len Then W := Mem[0:Buf + Done + I * 2];
+        If Done + I * 2 + 1 < Len Then W := W Or (Mem[0:Buf + Done + I * 2 + 1] Shl 8);
+        PortW[Base] := W;
+      End;
+    End
+    Else If (Dir = 1) And (Done + Nw * 2 <= Len) Then
+    Begin
+      B := Buf + Done;
+      asm
+        push edi
+        mov edi,B
+        mov ecx,Nw
+        mov edx,Base
+        cld
+        rep insw
+        pop edi
+      end;
+    End
+    Else
+    Begin
+      For I := 0 To Nw - 1 Do
+      Begin
+        W := PortW[Base];
+        If (Dir = 1) And (Done + I * 2 < Len) Then Mem[0:Buf + Done + I * 2] := W And $FF;
+        If (Dir = 1) And (Done + I * 2 + 1 < Len) Then Mem[0:Buf + Done + I * 2 + 1] := (W Shr 8) And $FF;
+      End;
+    End;
+    Done := Done + Cnt;
+  Until False;
+  If Done > Len Then Done := Len;
+  St := Port[Base + 7];
+  If (St And 1) <> 0 Then MmcIde := 1 Else MmcIde := 0;
+End;
+
+{ Une commande sur le lecteur Ix (sans REQUEST SENSE) }
+Function MmcRun(Ix, Pk, Dir, Buf, Len, Ms : LongInt; Var Done : LongInt) : LongInt;
+Var P, F : LongInt;
+Begin
+  Done := 0;
+  If MmcBase[Ix] < AhciTag Then
+  Begin
+    MmcRun := MmcIde(MmcBase[Ix], MmcCtrl[Ix], MmcSlave[Ix], Pk, Dir, Buf, Len, Ms, Done);
+    Exit;
+  End;
+  P := MmcBase[Ix] - AhciTag;
+  If (Dir = 2) And (Len > 0) Then MoveMem(Buf, AhciBuf, Len);
+  F := 0;
+  If Len > 0 Then F := 1;                     { DMA }
+  If AhciCmd(P, $A0, (Len And $FFFF) Shl 8, 0, F, Pk, Len, Dir = 2) Then
+  Begin
+    Done := MemL[0:AhciMem[P] + 4];           { PRDBC : octets transferes }
+    If (Done <= 0) Or (Done > Len) Then Done := Len;
+    If (Dir = 1) And (Done > 0) Then MoveMem(AhciBuf, Buf, Done);
+    MmcRun := 0;
+  End
+  Else
+    MmcRun := 1;
+End;
+
+{ KrnDiskCtl 24 : bloc Blk = [paquet (12 octets), sens (0 sans donnees,
+  1 lecture, 2 ecriture), tampon, longueur, sense (18 octets ou 0),
+  delai en ms (0 : 10 s), octets transferes (rendu)] ; rend 0 (acceptee),
+  1 (refusee : sense rempli), 2 (delai ou erreur du bus), 15 (lecteur
+  inconnu), 87 (parametre) }
+Function MmcPass(Ix, Blk : LongInt) : LongInt;
+Var Pk, Dir, Buf, Len, Sns, Ms, R, Done, D2, I, Op, Key : LongInt;
+    Rq : Array[0..11] Of Byte; Sn : Array[0..31] Of Byte;
+Begin
+  MmcScan;
+  MmcPass := 15;
+  If (Ix < 0) Or (Ix >= MmcN) Then Exit;
+  MmcPass := 87;
+  If Blk = 0 Then Exit;
+  Pk := MemL[0:Blk]; Dir := MemL[0:Blk + 4]; Buf := MemL[0:Blk + 8]; Len := MemL[0:Blk + 12];
+  Sns := MemL[0:Blk + 16]; Ms := MemL[0:Blk + 20];
+  MemL[0:Blk + 24] := 0;
+  If (Pk = 0) Or (Dir < 0) Or (Dir > 2) Or (Len < 0) Or (Len > 65536) Then Exit;
+  If (Len > 0) And (Buf = 0) Then Exit;
+  If Dir = 0 Then Len := 0;
+  If Ms <= 0 Then Ms := 10000;
+  If Ms > 120000 Then Ms := 120000;
+  For I := 0 To 31 Do Sn[I] := 0;
+  R := MmcRun(Ix, Pk, Dir, Buf, Len, Ms, Done);
+  If R = 1 Then
+  Begin
+    { REQUEST SENSE : cle, ASC, ASCQ ; a defaut, la cle du registre
+      d'erreur IDE (bits 7-4) }
+    Key := 0;
+    If MmcBase[Ix] < AhciTag Then Key := (Port[MmcBase[Ix] + 1] Shr 4) And $0F;
+    For I := 0 To 11 Do Rq[I] := 0;
+    Rq[0] := $03; Rq[4] := 18;
+    If MmcRun(Ix, LongInt(@Rq), 1, LongInt(@Sn), 18, 2000, D2) <> 0 Then
+    Begin
+      For I := 0 To 31 Do Sn[I] := 0;
+      Sn[0] := $70; Sn[2] := Key; Sn[7] := 10;
+      If (Key = 0) And (MmcBase[Ix] >= AhciTag) Then R := 2;
+    End
+    Else If (MmcBase[Ix] >= AhciTag) And ((Sn[2] And $0F) = 0) And (Sn[12] = 0) Then R := 2;
+    If Sns <> 0 Then
+      For I := 0 To 17 Do Mem[0:Sns + I] := Sn[I];
+  End;
+  MemL[0:Blk + 24] := Done;
+  Op := Mem[0:Pk];
+  If (Dir = 2) Or (Op = $A1) Or (Op = $5B) Or (Op = $1B) Or (Op = $04) Or (Op = $5D) Or (Op = $53) Then
+  Begin
+    For I := 0 To CacheSlots - 1 Do CacheLba[I] := -1;
+    CdRaCnt := 0;
+    CdChkT := 0;
+  End;
+  AtaSelect;
+  MmcPass := R;
+End;
+
+{ KrnDiskCtl 23 : P1 = -1 : 4D4D4300h + nombre de lecteurs ATAPI ;
+  P1 = lecteur : P2 = [bus (1 IDE, 2 AHCI), port de base IDE ou numero
+  du port AHCI, esclave (0/1), 1 si c'est le lecteur de CD-ROM lu par le
+  noyau] ; rend 0, ou 15 (lecteur inconnu) }
+Function MmcInfo(Ix, P : LongInt) : LongInt;
+Begin
+  MmcScan;
+  If Ix = -1 Then
+  Begin
+    MmcInfo := $4D4D4300 Or MmcN;
+    Exit;
+  End;
+  MmcInfo := 15;
+  If (Ix < 0) Or (Ix >= MmcN) Or (P = 0) Then Exit;
+  If MmcBase[Ix] >= AhciTag Then
+  Begin
+    MemL[0:P] := 2; MemL[0:P + 4] := MmcBase[Ix] - AhciTag; MemL[0:P + 8] := 0;
+  End
+  Else
+  Begin
+    MemL[0:P] := 1; MemL[0:P + 4] := MmcBase[Ix]; MemL[0:P + 8] := Ord(MmcSlave[Ix]);
+  End;
+  MemL[0:P + 12] := 0;
+  If AtaFound And (AtaBase = MmcBase[Ix]) And ((AtaBase >= AhciTag) Or (AtaSlave = MmcSlave[Ix])) Then
+    MemL[0:P + 12] := 1;
+  MmcInfo := 0;
+End;
+
+{ ==================================================================== }
 { Partie 9b - Peripheriques bloc : disques durs IDE et disque virtuel  }
 { ==================================================================== }
 { Les volumes des systemes de fichiers installables (IFS) sont sur des
@@ -14182,7 +14462,14 @@ End;
    22 formater l'unite montee p1 (3 = D:...) par un pilote IFS : p2 =
       systeme de fichiers ASCIIZ ('HPFS', 'FAT32', 'NTFS' ; 0 : celui de
       l'unite), nom de volume ASCIIZ (ou 0) ; l'unite reste montee sur la
-      meme lettre (FORMAT, disque virtuel) }
+      meme lettre (FORMAT, disque virtuel)
+   23 lecteurs ATAPI (graveurs de CD/DVD) : p1 = -1 rend 4D4D4300h + leur
+      nombre ; p1 = lecteur : p2 = [bus (1 IDE, 2 AHCI), port, esclave,
+      1 si c'est le lecteur de CD-ROM du noyau] (Graveur CD/DVD)
+   24 commande ATAPI (MMC) au lecteur p1 : p2 = [paquet de 12 octets, sens
+      (0 aucun, 1 lecture, 2 ecriture), tampon, longueur (64 Ko au plus),
+      sense (18 octets), delai en ms, octets transferes] ; rend 0, 1 (CHECK
+      CONDITION), 2 (delai), 15 ou 87 }
 Function KrnDiskCtl(Op, P1, P2 : LongInt) : LongInt;
 Var R, B, D, N, Done, K : LongInt;
 Begin
@@ -14352,6 +14639,8 @@ Begin
           MemL[0:P2 + 20] := IfsCnt;
         End;
    20 : KrnDiskCtl := FdDirect(P1, P2);
+   23 : KrnDiskCtl := MmcInfo(P1, P2);
+   24 : KrnDiskCtl := MmcPass(P1, P2);
    21 : If (P1 < 0) Or (P1 >= NDisk) Or (P2 = 0) Or (NIfs = 0) Then KrnDiskCtl := 15
         Else
         Begin

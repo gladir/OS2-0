@@ -331,6 +331,10 @@ Const
     DOS demarre de la disquette dans la machine virtuelle) : disquette
     3,5 pouces bleue (volet metallique, etiquette) devant une invite A> }
   OB_DOSA = 60; IC_DOSBOOT = 230;
+  { Multimedia : Graveur CD/DVD (GRAVEUR.PAS, images ISO et BIN/CUE,
+    gravure par KrnDiskCtl 23/24) : disque argente aux reflets colores
+    et flamme orange }
+  IC_GRAVEUR = 250;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -10519,6 +10523,11 @@ Begin
           estimation dB SPL et tableau de comparaison de 0 a 180 dB }
         If FileExists('C:\DBMETER.EXE') Then
           Dummy := NewItem(V, IC_DBMETER, OB_GAME, 'Compteur de d'#130'cibels', 'C:\DBMETER.EXE');
+        { Graveur CD/DVD : projets de donnees (ISO 9660, Joliet, El Torito)
+          et CD audio (WAV), images ISO et BIN/CUE, gravure, copie et
+          effacement de disques par les commandes MMC du lecteur }
+        If FileExists('C:\GRAVEUR.EXE') Then
+          Dummy := NewItem(V, IC_GRAVEUR, OB_GAME, 'Graveur CD/DVD', 'C:\GRAVEUR.EXE');
         If FileExists('C:\DEMARRE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'DEMARRE.WAV', 'C:\DEMARRE.WAV');
         If FileExists('C:\CLOCHE.WAV') Then Dummy := NewItem(V, IC_WAVE, OB_SOUND, 'CLOCHE.WAV', 'C:\CLOCHE.WAV');
       End;
@@ -14096,6 +14105,24 @@ Begin
         GBox(Hps, X + 20, Y + 11, X + 21, Y + 18, CLR_RED, DRO_FILL);
         GBox(Hps, X + 10, Y + 4, X + 13, Y + 6, CLR_PALEGRAY, DRO_FILL);
         GBox(Hps, X + 19, Y + 4, X + 22, Y + 6, CLR_RED, DRO_FILL);
+      End;
+    IC_GRAVEUR :
+      Begin
+        { disque argente (bord noir, anneaux cyan et magenta, trou
+          central) et flamme orange et jaune en bas a droite }
+        GDisc(Hps, X + 13, Y + 18, 12, CLR_BLACK);
+        GDisc(Hps, X + 13, Y + 18, 11, CLR_PALEGRAY);
+        GDisc(Hps, X + 13, Y + 18, 9, CLR_CYAN);
+        GDisc(Hps, X + 13, Y + 18, 7, CLR_PALEGRAY);
+        GDisc(Hps, X + 13, Y + 18, 5, CLR_PINK);
+        GDisc(Hps, X + 13, Y + 18, 3, CLR_WHITE);
+        GDisc(Hps, X + 13, Y + 18, 1, CLR_BLACK);
+        GDisc(Hps, X + 24, Y + 6, 6, CLR_RED);
+        GDisc(Hps, X + 24, Y + 6, 4, CLR_YELLOW);
+        GLn(Hps, X + 24, Y + 12, X + 24, Y + 15, CLR_RED);
+        GLn(Hps, X + 21, Y + 11, X + 20, Y + 13, CLR_RED);
+        GLn(Hps, X + 27, Y + 11, X + 28, Y + 13, CLR_RED);
+        GDisc(Hps, X + 24, Y + 5, 2, CLR_WHITE);
       End;
     IC_CAMERA :
       Begin

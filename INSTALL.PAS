@@ -3582,6 +3582,8 @@ Begin
           { Compteur de decibels (DBMETER.PAS) : micro, entree ligne et
             fichiers son }
           (U = 'DBMETER.EXE') Or
+          { Graveur CD/DVD (GRAVEUR.PAS) : images ISO, BIN/CUE et gravure }
+          (U = 'GRAVEUR.EXE') Or
           { Visionneuse video (VIDPLAY.PAS) ; ses exemples sont dans C:\VIDPLAY }
           (U = 'VIDPLAY.EXE') Or
           (Pos('.MP3', U) > 0) Then Wanted := OptMM <> 0

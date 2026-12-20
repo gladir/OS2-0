@@ -2878,6 +2878,22 @@ remet dans son etat d'origine (pour un OS/2 d'origine).
   MKZEXE [/SEUIL:n] [/D] [/Q] dossier|fichier
 Architecture : schema 25, Applications -> Programmes compresses.
 
+Graveur CD/DVD (GRAVEUR.EXE, dossier Multimedia)
+------------------------------------------------
+Le Graveur CD/DVD fabrique des disques de donnees (ISO 9660 niveau 1,
+noms longs Joliet, CD amorcable El Torito sans emulation ou en
+emulation de disquette) et des CD audio a partir de fichiers WAV PCM
+(convertis au format du CD au besoin). Il cree des images ISO et
+BIN/CUE, grave un projet ou une image ISO, copie un disque (dans un
+fichier .ISO ou vers un graveur), efface les disques reinscriptibles et
+decrit le disque et le graveur (lecteurs ATAPI IDE ou SATA AHCI).
+Menus Fichier, Projet, Graveur, Options et Aide ; projets .GRV ;
+options simulation, verification, finalisation, ejection, methode
+Auto/DAO/TAO, vitesse. Le noyau passe les commandes MMC au lecteur
+(KrnDiskCtl 23 et 24). La gravure reelle n'a pas encore ete essayee sur
+un vrai graveur (QEMU n'en emule pas) : la creation et la copie
+d'images ont ete verifiees.
+
 Compteur de decibels (DBMETER.EXE, dossier Multimedia)
 ------------------------------------------------------
 Le Compteur de decibels montre tout de suite le niveau sonore recu au

@@ -529,7 +529,7 @@ Begin
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
     ' pseudo-terminaux (SSHSRV)');
-  ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire et '#130'crire|5/11/22 formater, 20 disquette 765' +
+  ArCmd('B|6|305|306|93|G|KrnDiskCtl(op, p1, p2)|0/1 disques, 2/3 lire et '#130'crire|5/11/22 formater, 20 disq., 23/24 MMC' +
     '|6/7/21 monter, 8 vider, 9 red'#130'marrer|13-15 distants, 16 S5, 17-19 CHKDSK');
   ArCmd('B|320|305|306|93|B|Autres exports Krn*|KrnVideo : VBE, mode BIOS, '#130'tat VGA|KrnKbdRead/Ctl ' +
     ': touches, 5 injecter|KrnMouRead, KrnMonIo (moniteurs)|KrnVirt : SVM, VMX, V86, Xen');
@@ -544,7 +544,7 @@ Begin
     '|IRQ 6  26h disquette 765 (DMA 2)|IRQ 12 2Ch souris PS/2, molette|masques initiaux F8h et ' +
     'FFh|disques, CD, r'#130'seau, USB : sans IRQ');
   ArCmd('B|6|157|300|112|B|Stockage|IDE PIO 1F0h/170h, LBA 28, rep insw|AHCI (PCI 010601h, BAR5) DM' +
-    'A 25h/35h|ATAPI A0h : READ(10) 32 Ko, TUR+SENSE|INT 13h '#130'tendue (cl'#130's USB) : BIOS|disquette : ' +
+    'A 25h/35h|ATAPI A0h : READ(10), TUR, MMC 23/24|INT 13h '#130'tendue (cl'#130's USB) : BIOS|disquette : ' +
     '500/1000/250/300 kbit/s|cache CD 16 x 2 Ko, avance 32 Ko');
   ArCmd('B|6|277|300|121|Y|Bus et divers|PCI m'#130'canisme 1 : CF8h/CFCh|CMOS 70h/71h : horloge, disque' +
     'tte|haut-parleur : PIT canal 2, port 61h|Ctrl+Alt+Suppr sans bureau : 64h=FEh|FPU : CR0.NE' +
