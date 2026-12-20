@@ -3700,6 +3700,9 @@ Begin
           { dossier Systeme OS2-Zero : Bash plein ecran et Bash en fenetre
             (BASH.PAS, interpreteur bash) }
           (U = 'BASH.EXE') Or
+          { dossier Systeme OS2-Zero : Zero PowerSheller plein ecran et en
+            fenetre (ZPSHELL.PAS, interpreteur de commandes a objets) }
+          (U = 'ZPSHELL.EXE') Or
           { dossier Systeme OS2-Zero : Grep pour OS2Zero (recherche de texte
             dans les fichiers, ouvert aussi par l'Explorateur) }
           (U = 'ZGREP.EXE') Or

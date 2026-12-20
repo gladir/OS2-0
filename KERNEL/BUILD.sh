@@ -585,6 +585,10 @@ Exemples NES "$ROOT"/IMAGE/NES/*.NES
 # et OS2DEMO.ISO (produites par TOOLS/MKPS1DEM.PAS, outil hote Free Pascal :
 # fpc -Mtp -O1 -omkps1dem TOOLS/MKPS1DEM.PAS ; mkps1dem IMAGE/PS1) dans C:\PS1
 Exemples PS1 "$ROOT"/IMAGE/PS1/OS2DEMO.EXE "$ROOT"/IMAGE/PS1/OS2DEMO.ISO
+# Dossier Systeme OS2-Zero : Zero PowerSheller (ZPSHELL.PAS, compile avec les
+# programmes de la racine) ; scripts d'essai (ZPSHELL /TEST) et d'exemple
+# IMAGE/ZPSHELL/*.PS1 dans C:\ZPSHELL
+Exemples ZPSHELL "$ROOT"/IMAGE/ZPSHELL/*.PS1
 # Dossier Science (suite) : Statistiques de temperature (TEMP.PAS), d'apres
 # TEMP.PAS et CONVERS.PAS du depot METEOPOLIS : 249 pays (moyennes, minimums
 # et maximums mensuels en constantes du source), graphiques en colonnes,

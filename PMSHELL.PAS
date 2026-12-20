@@ -344,6 +344,10 @@ Const
     petite fenetre de style Windows 3.1 (titre bleu fonce, barre de
     menus, icones de groupe) ; plein ecran : la meme dans un moniteur }
   OB_WINOS2FS = 61; OB_WINOS2WIN = 62; IC_WINOS2FS = 231; IC_WINOS2WIN = 232;
+  { Systeme OS2-Zero : Zero PowerSheller plein ecran et en fenetre
+    (ZPSHELL.PAS, interpreteur de commandes a objets) : ecran de console
+    bleu fonce dans un cadre gris, chevron > et curseur gris clair }
+  OB_ZPSFS = 63; OB_ZPSWIN = 64; IC_ZPSHELL = 233;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -9997,6 +10001,7 @@ Begin
     OB_BASHFS, OB_BASHWIN : Icon := IC_BASH;
     OB_WINOS2FS : Icon := IC_WINOS2FS;
     OB_WINOS2WIN : Icon := IC_WINOS2WIN;
+    OB_ZPSFS, OB_ZPSWIN : Icon := IC_ZPSHELL;
     OB_SHUTDOWN : Icon := IC_SHUTDOWN;
     OB_WINLIST : Icon := IC_WINLIST;
     OB_INFO : Icon := IC_INFO;
@@ -10507,6 +10512,13 @@ Begin
         Begin
           Dummy := NewItem(V, IC_WINOS2FS, OB_WINOS2FS, 'WIN-OS/2 plein '#130'cran', '');
           Dummy := NewItem(V, IC_WINOS2WIN, OB_WINOS2WIN, 'WIN-OS/2 en fen'#136'tre', '');
+        End;
+        { Zero PowerSheller (ZPSHELL.PAS) : interpreteur de commandes a
+          objets, plein ecran ou dans une fenetre de PM (PMVIOP.DLL) }
+        If FileExists('C:\ZPSHELL.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_ZPSHELL, OB_ZPSFS, 'Zero PowerSheller plein '#130'cran', '');
+          Dummy := NewItem(V, IC_ZPSHELL, OB_ZPSWIN, 'Zero PowerSheller en fen'#136'tre', '');
         End;
       End;
     VK_MM :
@@ -14264,6 +14276,18 @@ Begin
         GLn(Hps, X + 16, Y + 16, X + 19, Y + 7, CLR_RED);
         GDisc(Hps, X + 16, Y + 16, 1, CLR_RED);
       End;
+    IC_ZPSHELL :
+      Begin
+        { console : cadre gris, ecran bleu fonce, chevron > gris clair
+          et curseur souligne }
+        FBox(Hps, X + 1, Y + 4, X + 30, Y + 28, CLR_DARKBLUE, CLR_PALEGRAY);
+        GBox(Hps, X + 2, Y + 25, X + 29, Y + 27, CLR_DARKGRAY, DRO_FILL);
+        GLn(Hps, X + 5, Y + 20, X + 11, Y + 15, CLR_PALEGRAY);
+        GLn(Hps, X + 6, Y + 20, X + 12, Y + 15, CLR_PALEGRAY);
+        GLn(Hps, X + 11, Y + 15, X + 5, Y + 10, CLR_PALEGRAY);
+        GLn(Hps, X + 12, Y + 15, X + 6, Y + 10, CLR_PALEGRAY);
+        GBox(Hps, X + 15, Y + 9, X + 24, Y + 10, CLR_WHITE, DRO_FILL);
+      End;
     IC_WINOS2WIN, IC_WINOS2FS :
       Begin
         If Icon = IC_WINOS2FS Then
@@ -16240,6 +16264,8 @@ Begin
     OB_BASHWIN : T := T + ' : interpr'#130'teur bash C:\BASH.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
     OB_WINOS2FS : T := T + ' : Windows 3.1 (programmes Windows 16 bits) dans sa propre session plein '#130'cran.';
     OB_WINOS2WIN : T := T + ' : Windows 3.1 (programmes Windows 16 bits) dans une fen'#136'tre de PM (session commune).';
+    OB_ZPSFS : T := T + ' : interpr'#130'teur de commandes '#133' objets C:\ZPSHELL.EXE (plein '#130'cran).';
+    OB_ZPSWIN : T := T + ' : interpr'#130'teur de commandes '#133' objets C:\ZPSHELL.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
   Else
     T := T + ' : objet du syst'#138'me.';
   End;
@@ -17064,6 +17090,20 @@ Begin
         { Bash en fenetre : BASH.EXE dans une fenetre de PM (PMVIOP.DLL) }
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
         RunWindowOf('C:\BASH.EXE', 'Bash', P);
+      End;
+    OB_ZPSFS :
+      Begin
+        { Zero PowerSheller plein ecran : ZPSHELL.EXE dans une nouvelle
+          session }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunProgram('C:\ZPSHELL.EXE', '', P, False);
+      End;
+    OB_ZPSWIN :
+      Begin
+        { Zero PowerSheller en fenetre : ZPSHELL.EXE dans une fenetre de
+          PM (PMVIOP.DLL) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunWindowOf('C:\ZPSHELL.EXE', 'Zero PowerSheller', P);
       End;
     OB_WINOS2FS :
       Begin

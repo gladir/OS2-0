@@ -5712,3 +5712,22 @@ Reference des commandes : ouverture directe de CMDREF.INF
 L'objet "Reference des commandes" du dossier Systeme OS2-Zero ouvre
 maintenant directement le livre C:\CMDREF.INF, au lieu de lancer VIEW
 sans argument (qui n'affichait que sa syntaxe).
+
+Zero PowerSheller (ZPSHELL.EXE)
+-------------------------------
+
+Interpreteur de commandes a objets, compatible avec le langage de
+PowerShell, ecrit en Pascal (dossier Systeme OS2-Zero : "Zero
+PowerSheller plein ecran" et "Zero PowerSheller en fenetre"). Le nom
+rappelle qu'il ne s'agit pas du produit de Microsoft. Les applets
+(Get-ChildItem, Where-Object, Sort-Object, Select-Object, Format-Table,
+Get-Content, Get-FileHash, Compress-Archive, ConvertTo-Json,
+Invoke-WebRequest, Invoke-RestMethod, Test-Connection, Get-Process,
+Get-ComputerInfo...) produisent des objets que le tube | passe a la
+commande suivante. Langage : variables, tableaux, tables de hachage,
+if, switch, for, foreach, while, try/catch, fonctions avec param(),
+scripts .PS1. Programmes externes, redirections > >> 2>, historique,
+completion par Tab, Ctrl+C, aide en francais (Get-Help). Options :
+ZPSHELL -Command texte, ZPSHELL -File script.ps1, ZPSHELL /TEST (essais
+C:\ZPSHELL\TESTS.PS1, resultat sur COM1). Exemples dans
+C:\ZPSHELL\EXEMPLE.PS1.

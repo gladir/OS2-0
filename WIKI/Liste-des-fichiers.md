@@ -710,4 +710,8 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td><b>XDFCOPY.PAS</b></td>
 			<td>Cette commande permet de copier une disquette par un fichier image : <code>XDFCOPY A: fichier</code> (disquette vers image), <code>XDFCOPY fichier A:</code> (image vers disquette, vérifiée piste par piste) ou <code>XDFCOPY A: fichier A:</code> (les deux : copie de disquette par une image). Les disquettes XDF de 1,86 Mo d'IBM ne sont pas lisibles (secteurs de 512 octets seulement).</td>
 		</tr>
+		<tr>
+			<td><b>ZPSHELL.PAS</b></td>
+			<td>Zero PowerSheller : interpréteur de commandes à objets (langage et applets de PowerShell), écrit en Pascal : tubes d'objets, 136 applets et 107 alias, Invoke-WebRequest et Invoke-RestMethod (HTTP, HTTPS), JSON, CSV, ZIP, Get-FileHash, aide en français. Objets « Zero PowerSheller plein écran » et « Zero PowerSheller en fenêtre » du dossier Système OS2-Zero ; essais <code>ZPSHELL /TEST</code> (<code>C:\ZPSHELL\TESTS.PS1</code>).</td>
+		</tr>
 	</table>

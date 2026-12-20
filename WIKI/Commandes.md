@@ -72,6 +72,7 @@ L'interpréteur de commandes d'OS2-Zero est **CMD.EXE** (`CMD.PAS`). Il s'ouvre 
 	<tr><td><b>WGET</b></td><td>Télécharger une page ou un fichier par HTTP ou HTTPS (TCPIP32.DLL, TLS32.DLL).</td></tr>
 	<tr><td><b>XCOPY</b></td><td>Cette commande permet d'effectuer la copie étendue avec sous-répertoire de fichier(s) vers un nouvel emplacement.</td></tr>
 	<tr><td><b>XDFCOPY</b></td><td>Cette commande permet de copier une disquette par un fichier image : <code>XDFCOPY A: fichier</code> (disquette vers image), <code>XDFCOPY fichier A:</code> (image vers disquette, vérifiée piste par piste) ou <code>XDFCOPY A: fichier A:</code> (les deux : copie de disquette par une image). Les disquettes XDF de 1,86 Mo d'IBM ne sont pas lisibles (secteurs de 512 octets seulement).</td></tr>
+	<tr><td><b>ZPSHELL</b></td><td>Zero PowerSheller : interpréteur de commandes à objets (langage et applets de PowerShell) : tubes d'objets, 136 applets, Invoke-WebRequest et Invoke-RestMethod, aide en français. Objets « Zero PowerSheller plein écran » et « Zero PowerSheller en fenêtre » du dossier Système OS2-Zero. Voir <a href="Programmes-Système#zero-powersheller-zpshellpas">Zero PowerSheller</a>.</td></tr>
 </table>
 
 **Sur cette page :**
