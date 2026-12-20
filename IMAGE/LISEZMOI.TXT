@@ -4241,10 +4241,24 @@ Appliques par la machine : DOS_RMSIZE, DOS_FILES, DOS_LASTDRIVE,
 DOS_BREAK, DOS_VERSION, DOS_AUTOEXEC, DOS_SHELL, DOS_STARTUP_DRIVE,
 DOS_BACKGROUND_EXECUTION, EMS_MEMORY_LIMIT, EMS_FRAME_LOCATION,
 XMS_MEMORY_LIMIT, XMS_HANDLES, XMS_MINIMUM_HMA, DPMI_MEMORY_LIMIT,
-HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY, KBD_CTRL_BYPASS. Les autres
-(DOS_HIGH, DOS_UMB, DPMI_DOS_API, COM_*, VIDEO_*...) sont gardes mais pas
-encore appliques. MEM affiche la vraie memoire conventionnelle
-(DOS_RMSIZE).
+HW_NOSOUND, IDLE_SECONDS, IDLE_SENSITIVITY, KBD_CTRL_BYPASS, et
+maintenant DOS_HIGH, DOS_UMB et DPMI_DOS_API (voir plus bas). Les autres
+(COM_*, VIDEO_*...) sont gardes mais pas encore appliques. MEM affiche
+la vraie memoire conventionnelle (DOS_RMSIZE).
+
+Parametres DOS : DOS_HIGH, DOS_UMB et DPMI_DOS_API
+--------------------------------------------------
+DOS_UMB=ON : la memoire libre de C800h a EFFFh (hors cadre EMS ; 96 Ko
+avec le cadre en E000h, 160 Ko sans EMS) devient des blocs de memoire
+superieure geres par le DOS : LOADHIGH (LH) y charge un programme,
+INT 21h 5802h/5803h les lie, MEM les affiche. DOS_UMB=OFF : le pilote
+XMS les donne aux programmes (fonctions 10h a 12h).
+DOS_HIGH=ON : INT 21h 3306h et le pilote XMS signalent DOS en HMA, MEM
+l'affiche ; le DOS integre est dans le noyau, la memoire conventionnelle
+libre ne change pas.
+DPMI_DOS_API : AUTO traduit l'INT 21h du mode protege ; ENABLED traduit
+aussi les services du BIOS a tampon (INT 10h, 15h C0h) ; DISABLED ne
+traduit rien (le programme passe par l'appel DPMI 0300h).
 
 DOS a partir de A: (DOS_STARTUP_DRIVE)
 --------------------------------------
@@ -4643,6 +4657,10 @@ Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin,
 Gestionnaire de fichiers, Liste des taches (double clic sur le fond).
 Aucun fichier de Microsoft n'est fourni. Pas encore : WinHelp,
 impression, son.
+Plein ecran : mode VESA 640 x 480 x 8 a memoire lineaire s'il existe
+(rapide, notamment sous VirtualBox), sinon VGA 16 couleurs ;
+WINOS2 /FS /VGA force le VGA. Sous VirtualBox et VMware, la souris
+integree (position absolue) fonctionne aussi en plein ecran.
 
 Calendrier (CALENDAR.EXE, dossier Productivite)
 -----------------------------------------------
@@ -5628,3 +5646,54 @@ Limites
   (gestionnaires d'exceptions...) suivent la convention _System : avec
   OS2PC, une fonction de rappel a plusieurs parametres les declare dans
   l'ordre inverse.
+
+Emulateur PS1 (PS1.EXE, dossier Systeme OS2-Zero)
+-------------------------------------------------
+Emule la console PlayStation (PS1) : processeur R3000A, GTE, GPU, SPU,
+CD-ROM (XA-ADPCM, CD audio), MDEC, deux manettes et deux cartes memoire
+(C:\PS1\CARTE1.MCR et CARTE2.MCR). Ouvre les images de CD (.CUE/.BIN/.ISO),
+le lecteur de CD-ROM et les executables PS-X. Aucun BIOS de Sony n'est
+fourni : le BIOS simule (ecrit en Pascal) demarre les disques ;
+Options - BIOS permet d'utiliser celui de sa console (512 Ko). F5/F7 :
+sauvegarde et chargement rapides (10 emplacements) ; Alt+Entree : plein
+ecran. Demonstration originale : C:\PS1\OS2DEMO.EXE (Fichier - Ouvrir un
+EXE PS-X, Ctrl+E) ou OS2DEMO.ISO (Ctrl+O). La vitesse depend de la
+machine ; les jeux commerciaux n'ont pas ete essayes.
+PS1 /? ; PS1 /TEST [fichier [journal]] : essais sans fenetre sur COM1.
+
+WIN-OS/2 : applications du groupe Principal
+-------------------------------------------
+Le Gestionnaire de programmes de WIN-OS/2 contient maintenant, comme
+Windows 3.1 : Gestionnaire de fichiers, Panneau de configuration,
+Gestionnaire d'impression, Presse-papiers, Invite MS-DOS, Installation
+de Windows, Editeur de PIF, Lisez-moi, Liste des taches et Executer,
+plus un groupe Demarrage lance a l'ouverture. Fichier offre Nouveau,
+Deplacer (F7), Copier (F8), Supprimer, Proprietes (Alt+Entree) et
+Quitter Windows ; les elements (description, ligne de commande,
+repertoire, touche Ctrl+Alt, icone) sont gardes dans
+C:\WINOS2\PROGMAN.INI. Le Panneau de configuration ecrit WIN.INI,
+CONTROL.INI et SYSTEM.INI. Le Gestionnaire d'impression imprime par le
+spouleur d'OS2-Zero. Le Presse-papiers lit et ecrit les fichiers .CLP
+et suit le presse-papiers d'OS2-Zero. L'Editeur de PIF lit et ecrit le
+format de 545 octets ; lancer un .PIF transmet ses reglages (memoire,
+EMS, XMS, plein ecran) a la session DOS.
+
+WIN-OS/2 : accessoires et jeux
+------------------------------
+
+Les groupes Accessoires et Jeux de WIN-OS/2 sont complets, comme dans
+Windows 3.1, avec des programmes ecrits en Pascal dans WINOS2.EXE :
+Traitement de texte (gras, italique, souligne, trois tailles de police,
+alignement ; fichiers .TTX et .TXT ; impression par le spouleur), Dessin
+(crayon, pinceau, aerographe, ligne, rectangle, ellipse, remplissage,
+gomme, texte, selection, palette ; fichiers .BMP), Terminal (VT100/ANSI,
+telnet par TCPIP32, ports COM2 a COM4 ; COM1 est la console du noyau),
+Enregistreur (macros du clavier et de la souris, touches de raccourci,
+Ctrl+Alt+Fin arrete ; fichiers .REC), Fiches (vue fiches et vue liste ;
+fichiers .CRD), Agenda (vue jour avec alarmes, vue mois ; fichiers .CAL)
+et Empaqueteur d'objets (fichier ou commande avec une icone ; fichiers
+.PKG ; pas d'OLE). Deux jeux originaux : Sept colonnes (reussite a sept
+colonnes, une ou trois cartes, trois niveaux, statistiques) et Terrain
+mine (quatre niveaux, meilleurs temps). Les statistiques des jeux sont
+dans C:\WINOS2\JEUX.INI ; un PROGMAN.INI existant recoit les nouveaux
+elements. Copier et coller du texte se limitent a 255 caracteres.

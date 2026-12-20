@@ -135,6 +135,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Émulateur NES (dossier Système OS2-Zero du bureau) : portage pour Presentation Manager du NES.PAS de DEV-COOLS ; 6502, PPU, APU, mappers 0, 1, 2, 3, 4, 7, 11, 34, 66 et 71, sauvegardes rapides, manette de jeu et son, menus d'OS/2 ; ROM de démonstration originale <code>C:\NES\OS2DEMO.NES</code> (IMAGE/NES) ; <code>/TEST</code> sur COM1.</td>
 		</tr>
 		<tr>
+			<td><b>PS1.PAS</b></td>
+			<td>Émulateur PS1 (dossier Système OS2-Zero du bureau, nouveau) : console PlayStation ; R3000A, GTE, GPU, SPU, CD-ROM (XA, CD audio), MDEC, manettes et cartes mémoire, BIOS simulé en Pascal ou BIOS de l'utilisateur, images .CUE/.BIN/.ISO, lecteur de CD-ROM, EXE PS-X, sauvegardes rapides, menus d'OS/2 ; démonstration originale <code>C:\PS1\OS2DEMO.EXE</code> et <code>.ISO</code> (IMAGE/PS1) ; <code>/TEST</code> sur COM1. Se compile aussi avec Free Pascal (banc d'essai sous Linux).</td>
+		</tr>
+		<tr>
 			<td><b>FDISK.PAS</b></td>
 			<td>Cette commande permet de gérer les partitions d'un disque dur ou d'un fichier image de disque (créer, supprimer, activer, afficher, effacer la table), en menu interactif ou en ligne de commande (<code>list</code>, <code>create</code>, <code>delete</code>, <code>activate</code>, <code>init</code>, <code>image</code>, <code>/DISK:n</code>). Importée de MSDOS-0, elle passe par le noyau (<code>KrnDiskCtl</code>) au lieu de l'INT 13h du BIOS.</td>
 		</tr>
@@ -460,7 +464,7 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		</tr>
 		<tr>
 			<td><b>APPS/WINOS2.PAS</b></td>
-			<td>WIN-OS/2 (dossier Système OS2-Zero du bureau, objets « WIN-OS/2 plein écran » et « WIN-OS/2 en fenêtre ») : Windows 3.1 écrit en Pascal pour les programmes Windows 16 bits (NE) ; modules KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL, TOOLHELP, MMSYSTEM... en Pascal ; sessions isolées (un processus par session) en fenêtre de PM ou plein écran, session commune ou distincte (<code>/SEP</code>) ; Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin, Gestionnaire de fichiers, Liste des tâches ; aucun fichier de Microsoft. Le noyau (partie 13g) lui confie les programmes Windows lancés de CMD ou du bureau.</td>
+			<td>WIN-OS/2 (dossier Système OS2-Zero du bureau, objets « WIN-OS/2 plein écran » et « WIN-OS/2 en fenêtre ») : Windows 3.1 écrit en Pascal pour les programmes Windows 16 bits (NE) ; modules KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL, TOOLHELP, MMSYSTEM... en Pascal ; sessions isolées (un processus par session) en fenêtre de PM ou plein écran, session commune ou distincte (<code>/SEP</code>) ; Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin, Gestionnaire de fichiers, Liste des tâches, et (nouveau) Panneau de configuration (WIN.INI, CONTROL.INI, SYSTEM.INI), Gestionnaire d'impression (PMSPL), Presse-papiers (.CLP, suit celui d'OS2-Zero), Invite MS-DOS, Installation de Windows, Éditeur de PIF (format de 545 octets, réglages transmis à la session DOS), groupe Démarrage, et (nouveau) les accessoires Traitement de texte (.TTX), Dessin (.BMP), Terminal (VT100/ANSI, telnet, COM2 à COM4), Enregistreur (.REC), Fiches (.CRD), Agenda (.CAL), Empaqueteur d'objets (.PKG) et les jeux originaux Sept colonnes et Terrain miné ; aucun fichier de Microsoft. Le noyau (partie 13g) lui confie les programmes Windows lancés de CMD ou du bureau.</td>
 		</tr>
 		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
@@ -601,6 +605,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 		<tr>
 			<td><b>TOOLS/MKCJKTX.PY</b></td>
 			<td>Outil hôte (nouveau) : textes japonais, chinois et coréens du programme d'installation (UTF-8), recopiés dans INSTALL.PAS (fonction <code>CjkText</code>) en octets des pages 932, 1381 et 949 ; aussi les textes russes (page 866), arabes (page 864, par TOOLS/CP864.PY) et roumains (page 852), et (corrigé) portugais, suédois et danois (page 850, table <code>PSD</code>) ; signale les textes anglais sans traduction.</td>
+		</tr>
+		<tr>
+			<td><b>TOOLS/MKPS1DEM.PAS</b></td>
+			<td>Outil hôte (Free Pascal, nouveau) : produit la démonstration PS-X originale de l'Émulateur PS1, <code>IMAGE/PS1/OS2DEMO.EXE</code> et <code>OS2DEMO.ISO</code> (assembleur MIPS intégré, aucune donnée de Sony) : <code>fpc -Mtp -O1 -omkps1dem TOOLS/MKPS1DEM.PAS</code> puis <code>mkps1dem IMAGE/PS1</code> ; la construction n'en a pas besoin.</td>
 		</tr>
 		<tr>
 			<td><b>TOOLS/MKSBCS.PY</b></td>

@@ -43,6 +43,9 @@ Program WINOS2;
     WINOS2.EXE /SEP PROG.EXE         toujours dans une nouvelle session
                                      (session distincte)
     WINOS2.EXE /TEST PROG.EXE        essai : journal sur le port COM1
+    WINOS2.EXE /FS /VGA              plein ecran en VGA 16 couleurs (plans)
+                                     meme si un mode VESA 640 x 480 x 8 a
+                                     memoire lineaire existe
 
   Le noyau (partie 13g, KrnTaskCtl 220 a 227) ne donne que le mecanisme :
   selecteurs de la LDT dans la fenetre du processus, porte d'appel des
@@ -70,20 +73,40 @@ Program WINOS2;
     Partie 9 - Affichage : fenetre de PM ou plein ecran ; programme
                principal
     Partie 10 - Gestionnaire de programmes (groupes Principal,
-               Accessoires, Jeux, Applications ; PROGMAN.INI), Liste
-               des taches, Executer, Bloc-notes, Horloge, Calculatrice,
-               Taquin, Gestionnaire de fichiers : fenetres natives (en
-               Pascal, sans code 16 bits) de la tache 0 ; initialisation
+               Accessoires, Jeux, Demarrage, Applications ; PROGMAN.INI),
+               Liste des taches, Executer, Bloc-notes, Horloge,
+               Calculatrice, Taquin, Gestionnaire de fichiers, Panneau
+               de configuration, Gestionnaire d'impression,
+               Presse-papiers, Invite MS-DOS, Installation de Windows,
+               Editeur de PIF : fenetres natives (en Pascal, sans code
+               16 bits) de la tache 0 ; initialisation
 
   Le Gestionnaire de programmes s'ouvre au demarrage de la session
   (reduit en icone si la session a ete ouverte pour un programme). Un
   double clic sur le fond du bureau Windows ouvre la Liste des taches
   (Basculer vers, Fin de tache, Cascade, Mosaique). WINOS2 NOTEPAD,
-  CLOCK, CALC, TAQUIN, WINFILE, PROGMAN, TASKMAN et README ouvrent ces
-  accessoires (sauf si un vrai programme Windows de ce nom existe).
+  CLOCK, CALC, TAQUIN, WINFILE, PROGMAN, TASKMAN, README, CONTROL,
+  PRINTMAN, CLIPBRD, DOSPRMPT, SETUP et PIFEDIT ouvrent ces programmes
+  (sauf si un vrai programme Windows de ce nom existe).
   Les programmes Windows trouves dans C:\WINOS2 et C:\ (format NE)
-  vont dans le groupe Applications ; les elements ajoutes par Fichier ->
-  Nouveau sont gardes dans C:\WINOS2\PROGMAN.INI.
+  vont dans le groupe Applications. Version 2 de C:\WINOS2\PROGMAN.INI :
+  groupes (position, fichier .GRP), elements (titre, commande,
+  repertoire, touche de raccourci Ctrl+Alt+touche, icone, reduit a
+  l'utilisation), elements fournis par WIN-OS/2 supprimes ; un fichier de
+  la version 1 est relu et converti. Les elements du groupe Demarrage
+  sont lances a l'ouverture de la session.
+
+  Panneau de configuration : couleurs, motif et papier peint (BMP),
+  souris, clavier, international, date et heure, son, imprimantes, ports
+  sont gardes dans C:\WINOS2\WIN.INI (sections [colors], [windows],
+  [Desktop], [intl], [devices], [ports]...), CONTROL.INI et SYSTEM.INI,
+  relus a chaque demarrage (CplLoad) ; GetProfileString et GetSysColor
+  des programmes Windows les voient. Gestionnaire d'impression : files
+  du spouleur d'OS2-Zero (PMSPL.DLL, chargee a la demande). Presse-papiers
+  : texte echange avec le presse-papiers du systeme (KrnTaskCtl 140 a
+  142, page 850), fichiers .CLP. Programmes DOS et fichiers PIF : session
+  DOS d'OS2-Zero ; les reglages du PIF deviennent les parametres DOS de
+  la machine virtuelle (DOS_RMSIZE, EMS_MEMORY_LIMIT...).
 
   Clavier : dans une session en fenetre, Alt+F4 va au programme Windows
   actif (PM le change en SC_CLOSE pour le cadre : il est rendu a la
@@ -153,7 +176,12 @@ Function DosExecPgm(PObj, CbObj, Flags, PArg, PEnv, PRes, PName : LongInt) : Lon
 Function DosCreateThread(PTid, PFn, Param, Flags, CbStack : LongInt) : LongInt; External 'DOSCALLS' Name 'DosCreateThread';
 Function DosScanEnv(PName, PPVal : LongInt) : LongInt; External 'DOSCALLS' Name 'DosScanEnv';
 Function DosQueryCurrentDisk(PDisk, PLogical : LongInt) : LongInt; External 'DOSCALLS' Name 'DosQueryCurrentDisk';
+Function DosLoadModule(PObj, CbObj, PName, PHmod : LongInt) : LongInt; External 'DOSCALLS' Name 'DosLoadModule';
+Function DosQueryProcAddr(HMod, Ordinal, PName, PPfn : LongInt) : LongInt; External 'DOSCALLS' Name 'DosQueryProcAddr';
 Function VioGetFont(PInfo, H : LongInt) : LongInt; External 'VIOCALLS' Name 'VioGetFont';
+Function DosSetDateTime(P : LongInt) : LongInt; External 'DOSCALLS' Name 'DosSetDateTime';
+Function DosSetCurrentDir(PName : LongInt) : LongInt; External 'DOSCALLS' Name 'DosSetCurrentDir';
+Function DosSetDefaultDisk(Disk : LongInt) : LongInt; External 'DOSCALLS' Name 'DosSetDefaultDisk';
 
 Var
   Dummy : LongInt;
@@ -3469,6 +3497,7 @@ End;
 
 Procedure DrawNC(W : LongInt); Forward;
 Procedure DeskPaint(X1, Y1, X2, Y2 : LongInt); Forward;
+Procedure DeskDecor(X1, Y1, X2, Y2 : LongInt); Forward;
 
 { repeindre tout ce qui est visible dans un rectangle de l'ecran : bords
   tout de suite, zones clientes par WM_PAINT }
@@ -3559,7 +3588,11 @@ Begin
   If (S And WS_MINIMIZE) <> 0 Then
   Begin
     If IsChild_(W) Then CFill(X1, Y1, X2, Y2, SysC(COLOR_APPWORKSPACE))
-    Else CFill(X1, Y1, X2, Y2, SysC(COLOR_BACKGROUND));
+    Else
+    Begin
+      CFill(X1, Y1, X2, Y2, Nearest(DeskColor));
+      DeskDecor(X1, Y1, X2, Y2);
+    End;
     DrawIconAt(X1, Y1, ClassIcon(W));
     Exit;
   End;
@@ -4489,14 +4522,23 @@ End;
 { ==================================================================== }
 
 Const
-  MaxCls = 64;
+  MaxCls = 96;
   CS_VREDRAW = 1; CS_HREDRAW = 2; CS_DBLCLKS = 8; CS_OWNDC = $20; CS_GLOBALCLASS = $4000; CS_PARENTDC = $80; CS_SAVEBITS = $800;
   NP_BUTTON = 1; NP_EDIT = 2; NP_STATIC = 3; NP_LISTBOX = 4; NP_SCROLLBAR = 5; NP_COMBOBOX = 6;
   NP_DIALOG = 7; NP_MDICLIENT = 8; NP_MENU = 9; NP_COMBOLBOX = 10; NP_DESKTOP = 11;
   { gestionnaire de programmes et accessoires (partie 16) }
   NP_PROGMAN = 12; NP_PMGROUP = 13; NP_NOTEPAD = 14; NP_CLOCK = 15; NP_CALC = 16; NP_TAQUIN = 17;
   NP_FILEMAN = 18;
-  NNative = 19;
+  { Panneau de configuration, Gestionnaire d'impression, Presse-papiers,
+    Editeur de PIF, Installation de Windows et leurs controles propres }
+  NP_CONTROL = 19; NP_PRINTMAN = 20; NP_CLIPBRD = 21; NP_PIFEDIT = 22; NP_SETUP = 23;
+  NP_PREVIEW = 24; NP_ICOGRID = 25; NP_HOTKEY = 26;
+  { accessoires et jeux ajoutes (Traitement de texte, Dessin, Terminal,
+    Enregistreur, Fiches, Agenda, Empaqueteur d'objets, Sept colonnes,
+    Terrain mine) }
+  NP_WRITE = 27; NP_PAINT = 28; NP_TERMINAL = 29; NP_RECORDER = 30; NP_CARDFILE = 31;
+  NP_CALENDAR = 32; NP_PACKAGER = 33; NP_COLONNES = 34; NP_TERRAIN = 35;
+  NNative = 36;
   SqLen = 128;
   MaxTimer = 64;
   VK_LBUTTON = 1; VK_RBUTTON = 2; VK_CANCEL = 3; VK_MBUTTON = 4; VK_BACK = 8; VK_TAB = 9;
@@ -4517,6 +4559,21 @@ Var
   MouseX, MouseY, MouseBtn, KeyShift : LongInt;
   KeyDown : Array[0..255] Of Boolean;
   HostReq : LongInt;         { demande au fil de l'hote (3 : liste des taches) }
+  { reglages du Panneau de configuration (WIN.INI, relus au demarrage) :
+    delai du double clic, clignotement du curseur, vitesse de la souris
+    (plein ecran, 0 a 4), boutons inverses, sons du systeme ; touches de
+    raccourci des elements du Gestionnaire de programmes (Ctrl+Alt+touche,
+    HotVk = touche virtuelle, 0 : aucune) }
+  DblMs, CaretMs, MouSpeed : LongInt;
+  MouSwap, BeepOff : Boolean;
+  HotN : LongInt;
+  HotVk : Array[0..95] Of LongInt;
+  { bureau : motif (8 octets) ou papier peint (image en indices de la
+    palette, WallW x WallH, en mosaique ou centree) }
+  DeskPatOn : Boolean;
+  DeskPat : Array[0..7] Of Byte;
+  WallBuf, WallW, WallH : LongInt;
+  WallTile : Boolean;
   DeskClkT : LongInt;
   LastClkT, LastClkX, LastClkY, LastClkW, LastClkMsg : LongInt;
   LastKeyChar, LastKeyLp : Array[0..MaxTask - 1] Of LongInt;
@@ -5058,11 +5115,11 @@ Begin
   P := 1;
   If IsChild_(W) And WUsed[WParent[W]] Then P := WParent[W];
   X0 := WCX1[P]; Y0 := WCY2[P]; Wd := WCX2[P] - WCX1[P];
-  Per := (Wd - 16) Div 76;
+  Per := (Wd - 16) Div 104;
   If Per < 1 Then Per := 1;
   N := 0;
   Repeat
-    X := X0 + 8 + (N Mod Per) * 76 + 22;
+    X := X0 + 8 + (N Mod Per) * 104 + 36;
     Y := Y0 - 56 - (N Div Per) * 64;
     Used := False;
     C := WChild[P];
@@ -5229,7 +5286,8 @@ End;
 Procedure CaretTick;
 Begin
   If (CaretW = 0) Or (CaretShow <= 0) Then Exit;
-  If KTicks - CaretT >= 500 Then
+  If CaretMs <= 0 Then CaretMs := 530;
+  If KTicks - CaretT >= CaretMs Then
   Begin
     CaretT := KTicks;
     CaretXor;
@@ -5400,7 +5458,7 @@ Begin
       M := K;
       If (K = WM_LBUTTONDOWN) Or (K = WM_RBUTTONDOWN) Then
       Begin
-        If (LastClkW = W) And (LastClkMsg = K) And (SqT[(SqHead + SqLen - 1) Mod SqLen] - LastClkT < 500) And
+        If (LastClkW = W) And (LastClkMsg = K) And (SqT[(SqHead + SqLen - 1) Mod SqLen] - LastClkT < Max(DblMs, 100)) And
            (Abs(A - LastClkX) <= 4) And (Abs(B - LastClkY) <= 4) And
            ((Ht <> HTCLIENT) Or ((WClass[W] >= 0) And ((ClsStyle[WClass[W]] And CS_DBLCLKS) <> 0))) Then
         Begin
@@ -5585,6 +5643,8 @@ Begin
   GetMsgOnce := False;
 End;
 
+Procedure ClipSync; Forward;
+
 { attendre un message ; False si WM_QUIT }
 Function GetMsg(FW, Lo, Hi : LongInt) : Boolean;
 Var T : LongInt;
@@ -5600,6 +5660,8 @@ Begin
       Exit;
     End;
     If (T > 0) And TkKill[T] Then AppError(T, '');
+    { boucles modales de l'hote (boites, menus) : echange du presse-papiers }
+    If T = 0 Then ClipSync;
     TaskYield(10);
   End;
   GetMsg := MsgM <> WM_QUIT;
@@ -5674,8 +5736,8 @@ End;
 { ==================================================================== }
 
 Const
-  MaxMenu = 96;
-  MaxMItem = 1200;
+  MaxMenu = 160;
+  MaxMItem = 1500;
   MenuBase = $4800;
   MF_GRAYED = 1; MF_DISABLED = 2; MF_BITMAP = 4; MF_CHECKED = 8; MF_POPUP = $10;
   MF_MENUBARBREAK = $20; MF_MENUBREAK = $40; MF_END = $80; MF_OWNERDRAW = $100;
@@ -5808,12 +5870,54 @@ End;
 
 { ---- bureau ---- }
 
+{ papier peint (en mosaique ou centre) ou motif de 8 x 8 points, dessines
+  par-dessus la couleur du bureau (Panneau de configuration -> Bureau) }
+Procedure DeskDecor(X1, Y1, X2, Y2 : LongInt);
+Var X, Y, Ox, Oy, Sx, Sy, B, Cf : LongInt;
+Begin
+  If X1 < 0 Then X1 := 0;
+  If Y1 < 0 Then Y1 := 0;
+  If X2 > ScrW Then X2 := ScrW;
+  If Y2 > ScrH Then Y2 := ScrH;
+  If (WallBuf <> 0) And (WallW > 0) And (WallH > 0) Then
+  Begin
+    Ox := 0; Oy := 0;
+    If Not WallTile Then
+    Begin
+      Ox := (ScrW - WallW) Div 2; Oy := (ScrH - WallH) Div 2;
+    End;
+    For Y := Y1 To Y2 - 1 Do
+    Begin
+      If WallTile Then Sy := Y Mod WallH Else Sy := Y - Oy;
+      If (Sy >= 0) And (Sy < WallH) Then
+        For X := X1 To X2 - 1 Do
+        Begin
+          If WallTile Then Sx := X Mod WallW Else Sx := X - Ox;
+          If (Sx >= 0) And (Sx < WallW) Then CPix(X, Y, PB(WallBuf + Sy * WallW + Sx)^);
+        End;
+    End;
+    Dirty(X1, Y1, X2, Y2);
+    Exit;
+  End;
+  If Not DeskPatOn Then Exit;
+  Cf := Nearest(SysColor[COLOR_WINDOWTEXT]);
+  For Y := Y1 To Y2 - 1 Do
+  Begin
+    B := DeskPat[Y And 7];
+    If B <> 0 Then
+      For X := X1 To X2 - 1 Do
+        If (B And ($80 Shr (X And 7))) <> 0 Then CPix(X, Y, Cf);
+  End;
+  Dirty(X1, Y1, X2, Y2);
+End;
+
 Procedure DeskPaint(X1, Y1, X2, Y2 : LongInt);
 Var C, Tw, Tx : LongInt; T : String;
 Begin
   MapCheck;
   ClipSet(1, X1, Y1, X2, Y2);
   CFill(X1, Y1, X2, Y2, Nearest(DeskColor));
+  DeskDecor(X1, Y1, X2, Y2);
   { titres des fenetres reduites }
   C := WChild[1];
   While C <> 0 Do
@@ -8786,6 +8890,13 @@ Begin
     WM_CREATE :
       Begin
         SetCD(W, 32, Max(WY2[W] - WY1[W], ComboH + 40));
+        { WS_VSCROLL / WS_HSCROLL d'une boite combinee valent pour sa liste
+          (Windows) : la boite elle-meme n'a pas de barre de defilement }
+        If (WStyle[W] And (WS_VSCROLL Or WS_HSCROLL)) <> 0 Then
+        Begin
+          WStyle[W] := WStyle[W] And Not (WS_VSCROLL Or WS_HSCROLL);
+          CalcClient(W);
+        End;
         M := XMark;
         X := $00200000 Or WS_POPUP Or WS_BORDER;
         If (WStyle[W] And CBS_SORT) <> 0 Then X := X Or LBS_SORT;
@@ -9144,6 +9255,39 @@ Begin
         SetCD(W, 28, Wp); SetCD(W, 32, (Lp Shr 16) And $FFFF); SetCD(W, 36, 1);
       End
       Else If (CD(W, 16) <> 0) And (Wp >= IDOK) And (Wp <= IDNO) Then EndDlg(W, Wp);
+    WM_HSCROLL, WM_VSCROLL :
+      If CD(W, 16) = 2 Then
+      Begin
+        { boite de l'hote : la barre de defilement (curseur de reglage)
+          avance elle-meme, puis la commande est retenue (code en CD+32) }
+        C := WOf(Lp Shr 16);
+        If (C > 0) And (WCtl[C] = NP_SCROLLBAR) Then
+        Begin
+          R := WSbPos[C, 0];
+          D := (WSbMax[C, 0] - WSbMin[C, 0]) Div 8;
+          If D < 1 Then D := 1;
+          Case Wp Of
+            0 : Dec(R);
+            1 : Inc(R);
+            2 : R := R - D;
+            3 : R := R + D;
+            4, 5 : R := S16(Lp);
+            6 : R := WSbMin[C, 0];
+            7 : R := WSbMax[C, 0];
+          End;
+          If R < WSbMin[C, 0] Then R := WSbMin[C, 0];
+          If R > WSbMax[C, 0] Then R := WSbMax[C, 0];
+          If R <> WSbPos[C, 0] Then
+          Begin
+            WSbPos[C, 0] := R;
+            InvalW(C, WCX1[C], WCY1[C], WCX2[C], WCY2[C], True);
+          End;
+          If Wp <> 8 Then
+          Begin
+            SetCD(W, 28, WIdM[C]); SetCD(W, 32, Wp); SetCD(W, 36, 1);
+          End;
+        End;
+      End;
     WM_SETFOCUS : Begin
                     C := CD(W, 4);
                     If (C = 0) Or Not WUsed[C] Or (WParent[C] <> W) Then C := FirstTab(W);
@@ -10005,21 +10149,65 @@ Begin
     WM_MDISETMENU : MdiProc := 0;
     WM_MDICASCADE, WM_MDITILE, WM_MDIICONARRANGE :
       Begin
-        N := MdiChildCount(W);
-        If N = 0 Then Exit;
+        { fenetres ouvertes (ni reduites ni cachees), de la plus haute a la
+          plus basse ; la mosaique les dispose cote a cote comme Windows 3.1
+          (MDITILE_VERTICAL : colonnes ; wParam 1 MDITILE_HORIZONTAL : rangees),
+          en laissant la place d'une rangee d'icones s'il y a des fenetres
+          reduites }
+        N := 0; A := 0;
         C := WChild[W];
-        K := N - 1;
-        Cx := WCX2[W] - WCX1[W]; Cy := WCY2[W] - WCY1[W];
         While C <> 0 Do
         Begin
-          If (WStyle[C] And WS_MINIMIZE) = 0 Then
+          If (WStyle[C] And WS_VISIBLE) <> 0 Then
+          Begin
+            If (WStyle[C] And WS_MINIMIZE) = 0 Then Inc(N) Else A := 1;
+          End;
+          C := WNext[C];
+        End;
+        If N = 0 Then Exit;
+        Cx := WCX2[W] - WCX1[W]; Cy := WCY2[W] - WCY1[W];
+        If (A <> 0) And (Msg = WM_MDITILE) And (Cy > 160) Then Cy := Cy - 70;
+        If N <= 3 Then St := N
+        Else
+        Begin
+          St := 1;
+          While St * St < N Do Inc(St);
+        End;
+        If (Msg = WM_MDITILE) And ((Wp And 1) <> 0) Then
+        Begin
+          { rangees : on echange les roles }
+          X := Cx; Cx := Cy; Cy := X;
+        End;
+        C := WChild[W];
+        K := 0;
+        While C <> 0 Do
+        Begin
+          If ((WStyle[C] And WS_MINIMIZE) = 0) And ((WStyle[C] And WS_VISIBLE) <> 0) Then
           Begin
             If Msg = WM_MDITILE Then
-              MoveWin(C, WCX1[W], WCY1[W] + K * Cy Div N, WCX2[W], WCY1[W] + (K + 1) * Cy Div N, True)
+            Begin
+              { colonne X, case Y ; les premieres colonnes ont une case de
+                plus quand N n'est pas un multiple de St }
+              X := K Mod St; Y := K Div St;
+              Mk := N Div St;
+              If X < (N Mod St) Then Inc(Mk);
+              If Mk < 1 Then Mk := 1;
+              If (WStyle[C] And WS_MAXIMIZE) <> 0 Then ShowWin(C, 9);
+              If (Wp And 1) <> 0 Then
+                MoveWin(C, WCX1[W] + Y * Cy Div Mk, WCY1[W] + X * Cx Div St, WCX1[W] + (Y + 1) * Cy Div Mk,
+                        WCY1[W] + (X + 1) * Cx Div St, True)
+              Else
+                MoveWin(C, WCX1[W] + X * Cx Div St, WCY1[W] + Y * Cy Div Mk, WCX1[W] + (X + 1) * Cx Div St,
+                        WCY1[W] + (Y + 1) * Cy Div Mk, True);
+            End
             Else If Msg = WM_MDICASCADE Then
-              MoveWin(C, WCX1[W] + K * 20, WCY1[W] + K * 20, WCX1[W] + K * 20 + Cx * 3 Div 4, WCY1[W] + K * 20 + Cy * 3 Div 4, True);
+            Begin
+              If (WStyle[C] And WS_MAXIMIZE) <> 0 Then ShowWin(C, 9);
+              X := (N - 1 - K) * 22;
+              MoveWin(C, WCX1[W] + X, WCY1[W] + X, WCX1[W] + X + Cx * 3 Div 4, WCY1[W] + X + Cy * 3 Div 4, True);
+            End;
+            Inc(K);
           End;
-          Dec(K);
           C := WNext[C];
         End;
         Mk := 0;
@@ -10059,6 +10247,23 @@ Function ClockProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
 Function CalcProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
 Function TaquinProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
 Function FilemanProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function ControlProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function PrintmanProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function ClipbrdProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function PifProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function SetupProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function PreviewProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function IcoGridProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function HotkeyProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function WriteProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function PaintProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function TermProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function RecProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function CardProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function AgendaProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function PackProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function KlonProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
+Function MineProc(W, Msg, Wp, Lp : LongInt) : LongInt; Forward;
 
 Function NativeProcCall(K, W, Msg, Wp, Lp : LongInt) : LongInt;
 Begin
@@ -10083,6 +10288,23 @@ Begin
     NP_CALC : NativeProcCall := CalcProc(W, Msg, Wp, Lp);
     NP_TAQUIN : NativeProcCall := TaquinProc(W, Msg, Wp, Lp);
     NP_FILEMAN : NativeProcCall := FilemanProc(W, Msg, Wp, Lp);
+    NP_CONTROL : NativeProcCall := ControlProc(W, Msg, Wp, Lp);
+    NP_PRINTMAN : NativeProcCall := PrintmanProc(W, Msg, Wp, Lp);
+    NP_CLIPBRD : NativeProcCall := ClipbrdProc(W, Msg, Wp, Lp);
+    NP_PIFEDIT : NativeProcCall := PifProc(W, Msg, Wp, Lp);
+    NP_SETUP : NativeProcCall := SetupProc(W, Msg, Wp, Lp);
+    NP_PREVIEW : NativeProcCall := PreviewProc(W, Msg, Wp, Lp);
+    NP_ICOGRID : NativeProcCall := IcoGridProc(W, Msg, Wp, Lp);
+    NP_HOTKEY : NativeProcCall := HotkeyProc(W, Msg, Wp, Lp);
+    NP_WRITE : NativeProcCall := WriteProc(W, Msg, Wp, Lp);
+    NP_PAINT : NativeProcCall := PaintProc(W, Msg, Wp, Lp);
+    NP_TERMINAL : NativeProcCall := TermProc(W, Msg, Wp, Lp);
+    NP_RECORDER : NativeProcCall := RecProc(W, Msg, Wp, Lp);
+    NP_CARDFILE : NativeProcCall := CardProc(W, Msg, Wp, Lp);
+    NP_CALENDAR : NativeProcCall := AgendaProc(W, Msg, Wp, Lp);
+    NP_PACKAGER : NativeProcCall := PackProc(W, Msg, Wp, Lp);
+    NP_COLONNES : NativeProcCall := KlonProc(W, Msg, Wp, Lp);
+    NP_TERRAIN : NativeProcCall := MineProc(W, Msg, Wp, Lp);
   Else
     NativeProcCall := DefWnd(W, Msg, Wp, Lp);
   End;
@@ -13119,6 +13341,9 @@ Var
   ClipF : Array[0..15] Of LongInt;
   HookN : LongInt;
 
+Procedure SysBeep(T : LongInt); Forward;
+Function SpiCall(A, B, C, E : LongInt) : LongInt; Forward;
+
 Procedure WRect(A, X1, Y1, X2, Y2 : LongInt);
 Begin
   If A = 0 Then Exit;
@@ -13811,8 +14036,8 @@ Begin
     17 : Begin A := Lin(AL); If A <> 0 Then Begin WrW(A, MouseX); WrW(A + 2, MouseY); End; Ret(0); End;
     18 : Begin A := AW; Ret(HW(CaptureW)); CaptureW := WOf(A); End;
     19 : Begin CaptureW := 0; Ret(0); End;
-    20 : Begin DblClickMs := AW; Ret(0); End;
-    21 : Ret(DblClickMs);
+    20 : Begin A := AW; If A <= 0 Then A := 500; DblMs := A; Ret(0); End;    { SetDoubleClickTime }
+    21 : Ret(Max(DblMs, 100));
     22 : Begin A := AW; Ret(HW(FocusW)); If A = 0 Then SetFocusW(0) Else If WOf(A) > 0 Then SetFocusW(WOf(A)); End;
     23 : Ret(HW(FocusW));
     24, 25, 26 :
@@ -14226,7 +14451,7 @@ Begin
         End;
       End;
     103 : Begin B := Lin(AL); A := AW; If B <> 0 Then WRect(B, RL(B) * 2, RT(B) * 2, RR(B) * 2, RB(B) * 2); End;
-    104 : Begin A := AW; Dummy := DosBeep(880, 60); End;
+    104 : Begin A := AW; SysBeep(A); End;                         { MessageBeep }
     105 : Begin B := AW; A := AW; Ret(0); End;
     106, 249 : Begin A := AW; Ret(KeyStateOf(A)); End;
     107 : Begin E := AL; C := AW; B := AW; A := AW; W := WOf(A); If W > 0 Then Ret(DefWnd(W, B, C, E)) Else Ret(0); End;
@@ -14444,8 +14669,8 @@ Begin
     165 : Begin Y := AI; X := AI; If CaretOn <> 0 Then CaretXor; CaretX := X; CaretY := Y; End;
     166 : Begin A := AW; If (CaretW <> 0) And ((A = 0) Or (WOf(A) = CaretW)) Then Begin Dec(CaretShow); HideCaretNow; End; End;
     167 : Begin A := AW; If (CaretW <> 0) And ((A = 0) Or (WOf(A) = CaretW)) Then Begin Inc(CaretShow); If CaretShow > 1 Then CaretShow := 1; End; End;
-    168 : Begin A := AW; End;
-    169 : Ret(530);
+    168 : Begin A := AW; If A > 0 Then CaretMs := A; End;         { SetCaretBlinkTime }
+    169 : Ret(Max(CaretMs, 100));
     183 : Begin A := Lin(AL); If A <> 0 Then Begin WrW(A, CaretX); WrW(A + 2, CaretY); End; End;
     170 : Begin A := AW; Ret(0); End;
     171 : Begin                                                 { WinHelp }
@@ -14502,7 +14727,7 @@ Begin
             End;
             Ret(1);
           End;
-    186 : Begin A := AW; Ret(0); End;
+    186 : Begin A := AW; Ret(Ord(MouSwap)); MouSwap := A <> 0; End;   { SwapMouseButton }
     187 : Ret(0);
     188 : Begin A := AW; Ret(0); End;
     189 : Ret(0);
@@ -14834,7 +15059,7 @@ Begin
     451 : Begin B := AL; A := AW; Ret(0); End;
     455 : Begin A := AW; Ret(0); End;
     457, 458 : Begin A := AW; Ret(1); End;
-    483 : Begin E := AW; C := AL; B := AW; A := AW; Ret(0); End;
+    483 : Begin E := AW; C := AL; B := AW; A := AW; Ret(SpiCall(A, B, C, E)); End;  { SystemParametersInfo }
   Else
     Ret(0);
     Log('USER.' + IStr(O) + ' non implant'#130'e');
@@ -15493,7 +15718,7 @@ Begin
   Case O Of
     2 : Begin                                                   { sndPlaySound }
           B := AW; A := AL;
-          Dummy := DosBeep(660, 60);
+          If Not BeepOff Then Dummy := DosBeep(660, 60);
           Ret(1);
         End;
     5 : Ret($030A);
@@ -15780,9 +16005,19 @@ Const
 
 { touche : code de balayage, caractere (page 850), etat (1 Maj, 2 Ctrl,
   4 Alt), touche virtuelle de PM (0 si aucune) }
+{ Enregistreur : enregistrement des entrees, touches de raccourci des
+  macros (corps plus loin) }
+Function RcKeyHook(Sc, Ch, Mods, PmVk, Vk : LongInt) : Boolean; Forward;
+Procedure RcMouseHook(X, Y, Btn : LongInt); Forward;
+Procedure RcHostCmd(C : LongInt); Forward;
+
 Procedure KeyIn(Sc, Ch, Mods, PmVk : LongInt);
 Var Vk, C : LongInt;
 Begin
+  { Ctrl+Attn (Ctrl+Pause) arrive selon le clavier comme Attn, Pause,
+    Verr Num ou Arret defil : arret de l'Enregistreur }
+  If ((Mods And 2) <> 0) And ((PmVk = 4) Or (PmVk = $0D) Or (PmVk = $1C) Or (PmVk = $1D)) Then
+    If RcKeyHook(Sc, Ch, Mods, PmVk, VK_CANCEL) Then Exit;
   Vk := 0;
   Case PmVk Of
     $05 : Vk := 8;  $06, $07 : Vk := 9;  $08, $1E : Vk := $0D;  $0D : Vk := $13;  $0F : Vk := $1B;
@@ -15795,7 +16030,18 @@ Begin
     Vk := VkOfChar(Ch);
   If (Vk = 0) And (Sc > 0) And (Sc <= 88) Then Vk := ScanVkTab[Sc];
   If (Vk = 0) And (Ch <> 0) Then Vk := VkOfChar(Ch);
+  If (Vk = 0) And (PmVk = 4) Then Vk := VK_CANCEL;   { Ctrl+Attn }
   If Vk = 0 Then Exit;
+  If RcKeyHook(Sc, Ch, Mods, PmVk, Vk) Then Exit;
+  { Ctrl+Alt+touche : touche de raccourci d'un element du Gestionnaire de
+    programmes (le fil de l'hote lance ou active l'element) }
+  If (Mods And 6) = 6 Then
+    For C := 0 To HotN - 1 Do
+      If HotVk[C] = Vk Then
+      Begin
+        HostReq := 1000 + C;
+        Exit;
+      End;
   C := 0;
   If (Ch <> 0) And (Ch <> $E0) Then C := OemToAnsiCh(Ch);
   If ((Mods And 2) <> 0) And (C >= 97) And (C <= 122) Then C := C - 96
@@ -15813,6 +16059,7 @@ End;
 Procedure MouseIn(X, Y, Btn : LongInt);
 Var Old : LongInt;
 Begin
+  RcMouseHook(X, Y, Btn);
   If X < 0 Then X := 0;
   If Y < 0 Then Y := 0;
   If X >= ScrW Then X := ScrW - 1;
@@ -15823,6 +16070,8 @@ Begin
     MouseX := X; MouseY := Y;
     SqPut(WM_MOUSEMOVE, X, Y, 0);
   End;
+  { boutons inverses (Panneau de configuration -> Souris) }
+  If MouSwap And (((Btn And 1) <> 0) <> ((Btn And 2) <> 0)) Then Btn := Btn Xor 3;
   MouseBtn := Btn;
   If ((Old And 1) = 0) And ((Btn And 1) <> 0) Then SqPut(WM_LBUTTONDOWN, X, Y, 0);
   If ((Old And 1) <> 0) And ((Btn And 1) = 0) Then SqPut(WM_LBUTTONUP, X, Y, 0);
@@ -15913,6 +16162,104 @@ Begin
   Dummy := WinPostMsg(MainCl, PWM_QUIT, 0, 0);
 End;
 
+{ ---- appel d'une fonction _System chargee dynamiquement (PMVIOP.DLL,
+  PMSPL.DLL) : arguments empiles du dernier au premier, retires par
+  l'appelant ---- }
+
+Function CallSys4(F, A1, A2, A3, A4 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,A4
+    push eax
+    mov eax,A3
+    push eax
+    mov eax,A2
+    push eax
+    mov eax,A1
+    push eax
+    mov eax,F
+    call eax
+    add esp,16
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  CallSys4 := R;
+End;
+
+Function CallSys7(F, A1, A2, A3, A4, A5, A6, A7 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,A7
+    push eax
+    mov eax,A6
+    push eax
+    mov eax,A5
+    push eax
+    mov eax,A4
+    push eax
+    mov eax,A3
+    push eax
+    mov eax,A2
+    push eax
+    mov eax,A1
+    push eax
+    mov eax,F
+    call eax
+    add esp,28
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  CallSys7 := R;
+End;
+
+{ adresse d'une fonction d'une DLL chargee a la demande (0 si absente) }
+Function DynProc(Dll, Name : String) : LongInt;
+Var Fail : Array[0..63] Of Byte; H, F : LongInt;
+Begin
+  DynProc := 0;
+  H := 0; F := 0;
+  If DosLoadModule(LongInt(@Fail), 64, Z(Dll), LongInt(@H)) <> 0 Then Exit;
+  If DosQueryProcAddr(H, 0, Z(Name), LongInt(@F)) <> 0 Then Exit;
+  DynProc := F;
+End;
+
+{ session DOS dans une fenetre de PM (PMVIOP.DLL), demandee par le fil de
+  la session (DosWinS = numero de session + 1) et ouverte par ce fil-ci,
+  qui possede la file de messages de PM ; sans PMVIOP, la session passe
+  au premier plan (plein ecran) }
+Var
+  DosWinS, DosShield : LongInt;
+  DosWinT : String;
+
+Procedure PmDosWin;
+Var S, F, Hc : LongInt;
+Begin
+  S := DosWinS - 1;
+  DosWinS := 0;
+  If S < 0 Then Exit;
+  If DosShield = 0 Then
+  Begin
+    F := DynProc('PMVIOP', 'WININITSHIELD');
+    If F <> 0 Then Dummy := CallSys4(F, Hab, Hmq, 0, 0);
+    DosShield := 1;
+  End;
+  F := DynProc('PMVIOP', 'WINCREATECONSOLE');
+  Hc := 0;
+  If (F = 0) Or (CallSys4(F, 1, Z(DosWinT), 1 Or 2 Or (S Shl 8), LongInt(@Hc)) <> 0) Then Dummy := KSes(3, S, 0);
+End;
+
 Function MainProc(H, Msg, Mp1, Mp2 : LongInt) : LongInt;
 Var Hps, Fl, Ch, Vk, Sc, Mods, X, Y : LongInt; Rc : Array[0..3] Of LongInt;
 Begin
@@ -15932,6 +16279,7 @@ Begin
           Dummy := WinPostMsg(H, PWM_QUIT, 0, 0);
           Exit;
         End;
+        If DosWinS <> 0 Then PmDosWin;
         { le fil de la session marque les zones a recopier pendant que ce
           fil-ci les recopie : une zone marquee entre la lecture et la
           remise a zero peut se perdre ; une recopie complete suit donc
@@ -16098,62 +16446,305 @@ Begin
   End;
 End;
 
+{ ---- affichage plein ecran ----
+  Deux facons d'ecrire l'image de WIN-OS/2 (Fb, 8 bits par pel, couleurs
+  0 a 15) dans l'ecran :
+  - mode VESA 640 x 480 en 256 couleurs a memoire lineaire (KrnVideo 2 et
+    3, comme PM) : chaque ligne est recopiee telle quelle, quatre pels a
+    la fois ; la palette (DAC) recoit les 16 couleurs du VGA. C'est le
+    cas de VirtualBox, de QEMU et de la plupart des cartes ;
+  - sinon VGA 12h (640 x 480, 16 couleurs en quatre plans) : les pels
+    sont convertis en plans par une table (FsTab : 8 decalages pour 8
+    pels et les 4 plans a la fois), compares a une copie de l'ecran
+    (FsShad) et seuls les mots de 32 bits changes sont ecrits ; le
+    registre de masque des plans n'est reecrit que s'il change.
+  Avant, chaque ligne etait reecrite octet par octet dans les 4 plans,
+  avec 8 ecritures de ports par ligne : sous VirtualBox, ou chaque acces
+  a la memoire du VGA est emule, l'ecran se dessinait tres lentement. }
+
+Type
+  TFsShad = Array[0..3, 0..9599] Of LongInt;   { dans le tas (image < 4 Mo) }
+
+Var
+  FsLfb, FsPitch, FsVbe, FsVbeLfb, FsMask : LongInt;
+  FsShadOk, FsNoVbe : Boolean;
+  FsTab : Array[0..255] Of LongInt;
+  FsShad : ^TFsShad;
+  FsPl : Array[0..3, 0..19] Of LongInt;
+
+{ un mode VESA 640 x 480 x 8 a memoire lineaire ; 0 s'il n'y en a pas }
+Procedure FsFindVbe;
+Var I, N : LongInt; E : Array[0..12] Of LongInt;
+Begin
+  FsVbe := 0; FsLfb := 0; FsVbeLfb := 0; FsPitch := 0;
+  If FsNoVbe Then Exit;
+  If KVideo(0, 0, 0) = 0 Then Exit;
+  N := KVideo(1, 0, 0);
+  For I := 0 To N - 1 Do
+    If (FsVbe = 0) And (KVideo(2, I, LongInt(@E)) <> 0) Then
+      If (E[1] = 640) And (E[2] = 480) And (E[3] = 8) And (E[5] <> 0) And (E[4] >= 640) Then
+      Begin
+        FsVbe := E[0]; FsPitch := E[4]; FsVbeLfb := E[5];
+      End;
+End;
+
+{ table de conversion : bit P de la couleur -> bit 0 de l'octet P }
+Procedure FsInitTab;
+Var C : LongInt;
+Begin
+  For C := 0 To 255 Do
+  Begin
+    FsTab[C] := 0;
+    If (C And 1) <> 0 Then FsTab[C] := FsTab[C] Or $00000001;
+    If (C And 2) <> 0 Then FsTab[C] := FsTab[C] Or $00000100;
+    If (C And 4) <> 0 Then FsTab[C] := FsTab[C] Or $00010000;
+    If (C And 8) <> 0 Then FsTab[C] := FsTab[C] Or $01000000;
+  End;
+End;
+
+{ mettre la session en mode graphique : VESA 8 bits, sinon VGA 12h }
+Procedure FsSetMode;
+Var I : LongInt;
+Begin
+  FsShadOk := False; FsMask := -1;
+  If FsShad = Nil Then GetMem(FsShad, SizeOf(TFsShad));
+  If (FsVbe <> 0) And (KVideo(3, FsVbe, 0) = 0) Then
+  Begin
+    FsLfb := FsVbeLfb;
+    { 256 couleurs : la valeur du pel est l'entree du DAC }
+    OutB($3C8, 0);
+    For I := 0 To 15 Do
+    Begin
+      OutB($3C9, (VgaRGB[I] And $FF) Shr 2);
+      OutB($3C9, ((VgaRGB[I] Shr 8) And $FF) Shr 2);
+      OutB($3C9, ((VgaRGB[I] Shr 16) And $FF) Shr 2);
+    End;
+    Exit;
+  End;
+  FsLfb := 0;
+  Dummy := KVideo(4, $12, 0);
+  FsPalette;
+End;
+
+{ la ligne Y de l'image, pointeur compris, dans FsLine[Xa..Xb-1] }
+Procedure FsBuildLine(Y, Xa, Xb : LongInt);
+Var X, Src, Cy, Cx, K, M : LongInt;
+Begin
+  Src := PixIdx(0, Y);
+  For X := Xa To Xb - 1 Do FsLine[X] := Fb^[Src + X];
+  Cy := Y - FsCurY;
+  If (Cy >= 0) And (Cy < 19) And (CursorCount >= 0) Then
+    For K := 0 To 15 Do
+    Begin
+      Cx := FsCurX + K;
+      If (Cx >= Xa) And (Cx < Xb) And (Cx < ScrW) Then
+      Begin
+        M := $8000 Shr K;
+        If (CurImg[Cy] And M) <> 0 Then FsLine[Cx] := 15
+        Else If (CurMask[Cy] And M) <> 0 Then FsLine[Cx] := 0;
+      End;
+    End;
+End;
+
 Procedure FsFlushRect(X1, Y1, X2, Y2 : LongInt);
-Var Y, X, P, Xb1, Xb2, B, K, Src, Bit, A, Cy, Cx, M : LongInt;
+Var Y, X, P, Xd1, Xd2, D, G, K, A, Acc, W : LongInt; Dif : Boolean;
 Begin
   If X1 < 0 Then X1 := 0;
   If Y1 < 0 Then Y1 := 0;
   If X2 > ScrW Then X2 := ScrW;
   If Y2 > ScrH Then Y2 := ScrH;
   If (X1 >= X2) Or (Y1 >= Y2) Then Exit;
-  Xb1 := X1 Shr 3; Xb2 := (X2 + 7) Shr 3;
+  { mots de 32 bits : 4 pels (VESA) ou 32 pels (plans du VGA) }
+  If FsLfb <> 0 Then
+  Begin
+    Xd1 := X1 And Not 3; Xd2 := (X2 + 3) And Not 3;
+    For Y := Y1 To Y2 - 1 Do
+    Begin
+      FsBuildLine(Y, Xd1, Xd2);
+      A := FsLfb + Y * FsPitch;
+      X := Xd1;
+      While X < Xd2 Do
+      Begin
+        PL(A + X)^ := PL(LongInt(@FsLine[X]))^;
+        Inc(X, 4);
+      End;
+    End;
+    Exit;
+  End;
+  Xd1 := X1 Shr 5; Xd2 := (X2 + 31) Shr 5;
+  If Xd2 > 20 Then Xd2 := 20;
   OutB($3CE, 5); OutB($3CF, 0);      { mode d'ecriture 0 }
   OutB($3CE, 1); OutB($3CF, 0);      { pas de set/reset }
   OutB($3CE, 3); OutB($3CF, 0);
   OutB($3CE, 8); OutB($3CF, $FF);    { tous les bits }
   For Y := Y1 To Y2 - 1 Do
   Begin
-    Src := PixIdx(0, Y);
-    For X := Xb1 * 8 To Xb2 * 8 - 1 Do FsLine[X] := Fb^[Src + X];
-    { pointeur de la souris }
-    Cy := Y - FsCurY;
-    If (Cy >= 0) And (Cy < 19) And (CursorCount >= 0) Then
-      For K := 0 To 15 Do
-      Begin
-        Cx := FsCurX + K;
-        If (Cx >= Xb1 * 8) And (Cx < Xb2 * 8) And (Cx < ScrW) Then
-        Begin
-          M := $8000 Shr K;
-          If (CurImg[Cy] And M) <> 0 Then FsLine[Cx] := 15
-          Else If (CurMask[Cy] And M) <> 0 Then FsLine[Cx] := 0;
-        End;
-      End;
-    A := $A0000 + Y * 80;
-    For P := 0 To 3 Do
+    FsBuildLine(Y, Xd1 * 32, Xd2 * 32);
+    { 8 pels -> un octet de chacun des 4 plans }
+    For D := Xd1 To Xd2 - 1 Do
     Begin
-      OutB($3C4, 2); OutB($3C5, 1 Shl P);
-      Bit := 1 Shl P;
-      For X := Xb1 To Xb2 - 1 Do
+      For P := 0 To 3 Do FsPl[P, D] := 0;
+      For G := 0 To 3 Do
       Begin
-        B := 0;
-        For K := 0 To 7 Do
-          If (FsLine[X * 8 + K] And Bit) <> 0 Then B := B Or ($80 Shr K);
-        PB(A + X)^ := B;
+        Acc := 0;
+        X := D * 32 + G * 8;
+        For K := 0 To 7 Do Acc := (Acc Shl 1) Or FsTab[FsLine[X + K]];
+        For P := 0 To 3 Do
+          FsPl[P, D] := FsPl[P, D] Or (((Acc Shr (P * 8)) And $FF) Shl (G * 8));
       End;
     End;
+    A := $A0000 + Y * 80;
+    W := Y * 20;
+    For P := 0 To 3 Do
+      For D := Xd1 To Xd2 - 1 Do
+      Begin
+        If (FsShad = Nil) Or Not FsShadOk Then Dif := True Else Dif := FsShad^[P, W + D] <> FsPl[P, D];
+        If Dif Then
+        Begin
+          If FsMask <> P Then
+          Begin
+            OutB($3C4, 2); OutB($3C5, 1 Shl P);
+            FsMask := P;
+          End;
+          PL(A + D * 4)^ := FsPl[P, D];
+          If FsShad <> Nil Then FsShad^[P, W + D] := FsPl[P, D];
+        End;
+      End;
   End;
-  OutB($3C4, 2); OutB($3C5, $F);
+  If (X1 = 0) And (Y1 = 0) And (X2 = ScrW) And (Y2 = ScrH) Then FsShadOk := True;
+End;
+
+{ ---- souris integree de VirtualBox et de VMware (plein ecran) ----
+  Sous VirtualBox avec l'integration de la souris (et sous VMware avec
+  les VMware Tools), le pointeur de l'hote est cache par VBOXGST.DLL et
+  les paquets PS/2 ne portent plus de deplacement : la position est
+  absolue (0..65535) et se lit par la fonction 1 de VBOXGST.DLL (ou
+  VMWTOOLS.DLL), commande 2, comme le fait MOUCALLS.DLL pour les
+  sessions en mode texte. Sans cela, le pointeur de WIN-OS/2 plein ecran
+  restait immobile au centre (ou semblait disparaitre). Les paquets du
+  Serveur Bureau a distance (bit 16) sont aussi absolus. }
+
+Var
+  FsAbFn : LongInt;
+  FsAbPk : Array[0..7] Of LongInt;
+  FsAbName : Array[0..15] Of Byte;
+  FsAbFail : Array[0..63] Of Byte;
+
+Function FsCallPtr1(F, A1 : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  asm
+    push ebx
+    push esi
+    push edi
+    mov eax,A1
+    push eax
+    mov eax,F
+    call eax
+    add esp,4
+    mov R,eax
+    pop edi
+    pop esi
+    pop ebx
+  end;
+  FsCallPtr1 := R;
+End;
+
+{ lecture d'un mot de configuration PCI (bus 0, fonction 0) }
+Function FsPciId(D : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := $80000000 Or (D Shl 11);
+  asm
+    mov edx,3320
+    mov eax,V
+    out dx,eax
+    mov edx,3324
+    in eax,dx
+    mov V,eax
+  end;
+  FsPciId := V;
+End;
+
+{ le VMMDev de VirtualBox (PCI 80EEh:CAFEh) est-il present ? }
+Function FsVmmDev : Boolean;
+Var D : LongInt;
+Begin
+  FsVmmDev := False;
+  For D := 0 To 31 Do
+    If FsPciId(D) = LongInt($CAFE80EE) Then FsVmmDev := True;
+End;
+
+{ porte derobee de VMware (port 5658h) et carte VMware SVGA II
+  (PCI 15ADh:0405h) ; QEMU repond aussi a la porte derobee }
+Function FsVmware : Boolean;
+Var A, B, D : LongInt; R : Boolean;
+Begin
+  A := 0; B := 0;
+  asm
+    push ebx
+    mov eax,1447909480
+    mov ebx,-1
+    mov ecx,10
+    mov edx,22104
+    in eax,dx
+    mov A,eax
+    mov B,ebx
+    pop ebx
+  end;
+  R := (B = 1447909480) And (A <> -1);
+  If R Then
+  Begin
+    R := False;
+    For D := 0 To 31 Do
+      If FsPciId(D) = $040515AD Then R := True;
+  End;
+  FsVmware := R;
+End;
+
+{ position absolue (0..65535) ; faux si la souris n'est pas integree
+  (machine reelle, QEMU, ou souris capturee par l'hote) }
+Function FsAbs(Var X, Y, Bt : LongInt) : Boolean;
+Var H, F, K : LongInt; S : String;
+Begin
+  FsAbs := False;
+  If FsAbFn = 0 Then
+  Begin
+    FsAbFn := -1;
+    If FsVmmDev Then S := 'VBOXGST'
+    Else If FsVmware Then S := 'VMWTOOLS'
+    Else Exit;
+    For K := 1 To Length(S) Do FsAbName[K - 1] := Ord(S[K]);
+    FsAbName[Length(S)] := 0;
+    H := 0; F := 0;
+    If DosLoadModule(LongInt(@FsAbFail), 64, LongInt(@FsAbName), LongInt(@H)) = 0 Then
+      If (DosQueryProcAddr(H, 1, 0, LongInt(@F)) = 0) And (F <> 0) Then
+      Begin
+        FsAbPk[0] := 1;
+        If FsCallPtr1(F, LongInt(@FsAbPk)) <> 0 Then FsAbFn := F;
+      End;
+  End;
+  If FsAbFn = -1 Then Exit;
+  FsAbPk[0] := 2; FsAbPk[3] := 0; FsAbPk[4] := 0;
+  If FsCallPtr1(FsAbFn, LongInt(@FsAbPk)) = 0 Then Exit;
+  X := FsAbPk[1]; Y := FsAbPk[2];
+  { VMware : les boutons viennent aussi de la souris absolue }
+  If FsAbPk[4] <> 0 Then Bt := FsAbPk[3] And 7;
+  FsAbs := True;
 End;
 
 Procedure FsRun;
-Var Mine : Boolean; Ep, E, Sa, K, Sc, Ch, St, Mods, Bt, X, Y : LongInt;
+Var Mine : Boolean; Ep, E, Sa, K, Sc, Ch, St, Mods, Bt, X, Y, B, Ax, Ay, T0, Fx, Fy, Mul : LongInt;
     Kb : Array[0..3] Of LongInt; Mo : Array[0..3] Of LongInt; Sx : Array[0..15] Of LongInt;
 Begin
   Dummy := KSes(8, 1, 0);           { la session est graphique }
+  FsInitTab;
+  FsFindVbe;
   Sa := KSes(15, 0, 0);
   Mine := False; Ep := -1;
   FsCurX := ScrW Div 2; FsCurY := ScrH Div 2;
   MouseX := FsCurX; MouseY := FsCurY;
+  Fx := 0; Fy := 0;
   While Not SessionEnd Do
   Begin
     If KSes(9, 0, 0) = 1 Then
@@ -16162,11 +16753,15 @@ Begin
       If Not Mine Or (E <> Ep) Then
       Begin
         Mine := True; Ep := E;
-        Dummy := KVideo(4, $12, 0);
-        FsPalette;
+        FsSetMode;
         DirtyOn := False;
         FullAt := 0;
+        T0 := KTicks;
         FsFlushRect(0, 0, ScrW, ScrH);
+        If FsLfb <> 0 Then
+          Log('Plein ecran : VESA 640 x 480 x 8 (mode ' + IStr(FsVbe) + '), recopie de l''ecran ' + IStr(KTicks - T0) + ' ms')
+        Else
+          Log('Plein ecran : VGA 640 x 480 x 16 (plans), recopie de l''ecran ' + IStr(KTicks - T0) + ' ms');
         While KMouRead(LongInt(@Mo)) = 1 Do ;
       End;
       { clavier }
@@ -16185,17 +16780,60 @@ Begin
       K := 0;
       While (K < 64) And (KMouRead(LongInt(@Mo)) = 1) Do
       Begin
-        X := X + Mo[0]; Y := Y + Mo[1];
+        B := Mo[2];
+        If (B And $10000) <> 0 Then
+        Begin
+          { paquet absolu du Serveur Bureau a distance }
+          X := (Mo[0] * ScrW) Div 65536; Y := (Mo[1] * ScrH) Div 65536;
+        End
+        Else If FsAbs(Ax, Ay, B) Then
+        Begin
+          { souris integree : le paquet PS/2 ne porte que les boutons }
+          X := (Ax * ScrW) Div 65536; Y := (Ay * ScrH) Div 65536;
+        End
+        Else
+        Begin
+          { vitesse du pointeur (Panneau de configuration -> Souris) :
+            0 a 4 -> facteur 2/4 a 8/4, reste garde dans Fx, Fy }
+          Case MouSpeed Of
+            0 : Mul := 2;
+            1 : Mul := 3;
+            3 : Mul := 6;
+            4 : Mul := 8;
+          Else
+            Mul := 4;
+          End;
+          Fx := Fx + Mo[0] * Mul; Fy := Fy + Mo[1] * Mul;
+          X := X + Fx Div 4; Y := Y + Fy Div 4;
+          Fx := Fx Mod 4; Fy := Fy Mod 4;
+        End;
+        B := B And 7;
         If X < 0 Then X := 0;
         If Y < 0 Then Y := 0;
         If X >= ScrW Then X := ScrW - 1;
         If Y >= ScrH Then Y := ScrH - 1;
-        If (Mo[2] And 7) <> Bt Then
+        If B <> Bt Then
         Begin
-          MouseIn(X, Y, Mo[2] And 7);
-          Bt := Mo[2] And 7;
+          MouseIn(X, Y, B);
+          Bt := B;
         End;
         Inc(K);
+      End;
+      { souris integree : la position peut changer sans paquet PS/2 }
+      If K = 0 Then
+      Begin
+        B := Bt;
+        If FsAbs(Ax, Ay, B) Then
+        Begin
+          X := (Ax * ScrW) Div 65536; Y := (Ay * ScrH) Div 65536;
+          If X >= ScrW Then X := ScrW - 1;
+          If Y >= ScrH Then Y := ScrH - 1;
+          If B <> Bt Then
+          Begin
+            MouseIn(X, Y, B);
+            Bt := B;
+          End;
+        End;
       End;
       If (X <> FsCurX) Or (Y <> FsCurY) Then
       Begin
@@ -16232,6 +16870,8 @@ Procedure ProgmanInit; Forward;
 Procedure ProgmanShow; Forward;
 Procedure RunDialog; Forward;
 Procedure TaskListDialog; Forward;
+Procedure HotkeyRun(I : LongInt); Forward;
+Procedure PmStartup; Forward;
 
 Function RunBuiltin(Cmd : String) : Boolean; Forward;
 
@@ -16248,19 +16888,31 @@ Begin
   Dummy := MsgBox(0, S, 'WIN-OS/2', $10);
 End;
 
+Var
+  RunDir : String;          { repertoire de travail du prochain RunCmd ('' : celui du programme) }
+  RunShow : LongInt;        { nCmdShow du prochain RunCmd (7 : en icone) }
+
 Procedure RunCmd(Cmd : String);
 Var R, K : LongInt; P : String;
 Begin
   Cmd := Trim(Cmd);
   If Cmd = '' Then Exit;
-  { accessoires integres (Bloc-notes, Horloge...) et documents }
-  If RunBuiltin(Cmd) Then Exit;
+  If RunShow = 0 Then RunShow := 1;
+  { accessoires integres (Bloc-notes, Horloge...), documents, programmes MS-DOS }
+  If RunBuiltin(Cmd) Then
+  Begin
+    { element a reduire a l'utilisation : la fenetre ouverte passe en icone }
+    If (RunShow = 7) And (ActiveW > 1) And WUsed[ActiveW] And (WTask[ActiveW] = 0) And (WCtl[ActiveW] <> NP_PROGMAN) Then
+      ShowWin(ActiveW, 7);
+    Exit;
+  End;
   P := Cmd;
   K := Pos(' ', P);
   If K > 0 Then P := Copy(P, 1, K - 1);
   P := FindProgram(P);
-  If (P <> '') And (Pos('\', P) > 0) Then CurDir := DirName(P);
-  R := StartTask(Cmd, 1);
+  If RunDir <> '' Then CurDir := RunDir
+  Else If (P <> '') And (Pos('\', P) > 0) Then CurDir := DirName(P);
+  R := StartTask(Cmd, RunShow);
   If (R >= 0) And (R < 32) Then StartError(Cmd, R);
 End;
 
@@ -16271,6 +16923,8 @@ Begin
   W16Lock(0);
   HostRunning := True;
   ProgmanInit;
+  { groupe Demarrage, puis le programme demande sur la ligne de commande }
+  PmStartup;
   If StartCmd <> '' Then RunCmd(StartCmd);
   Last := 0;
   While Not SessionEnd Do
@@ -16293,7 +16947,26 @@ Begin
       1 : Begin HostCmd := 0; RunDialog; End;
       2 : Begin HostCmd := 0; ProgmanShow; End;
       3 : Begin HostCmd := 0; TaskListDialog; End;
+    Else
+      If HostCmd >= 1999 Then
+      Begin
+        { Enregistreur : fin de l'enregistrement (1999), macro (2000 + n) }
+        Last := HostCmd;
+        HostCmd := 0;
+        RcHostCmd(Last);
+        Last := KTicks;
+      End
+      Else If HostCmd >= 1000 Then
+      Begin
+        { touche de raccourci Ctrl+Alt d'un element (KeyIn) }
+        Last := HostCmd - 1000;
+        HostCmd := 0;
+        HotkeyRun(Last);
+        Last := KTicks;
+      End;
     End;
+    { presse-papiers de WIN-OS/2 <-> presse-papiers du systeme }
+    ClipSync;
     If GetMsgOnce(0, 0, 0, 0, True) Then
     Begin
       If MsgM = WM_QUIT Then Continue;
@@ -16316,12 +16989,17 @@ End;
 { ==================================================================== }
 
 Const
-  MaxGrp = 8;
-  MaxItem = 96;
+  MaxGrp = 16;
+  MaxItem = 96;            { = taille de HotVk (partie 6) }
   MaxNp = 8;
+  MaxRetire = 32;
+  MaxIcB = 48;             { icones dessinees de WIN-OS/2 (IcTab) }
   { commandes du gestionnaire de programmes }
   cPmNew = 200; cPmOpen = 201; cPmDelete = 202; cPmProps = 203; cPmRun = 204; cPmExit = 205;
-  cPmMinRun = 210; cPmCascade = 220; cPmTile = 221; cPmArrange = 222; cPmHelp = 230; cPmAbout = 231;
+  cPmMove = 206; cPmCopy = 207;
+  cPmMinRun = 210; cPmAutoArr = 211; cPmSaveExit = 212;
+  cPmCascade = 220; cPmTile = 221; cPmArrange = 222;
+  cPmHelp = 230; cPmAbout = 231; cPmHelpSearch = 232; cPmHelpUse = 233;
   cPmGroup0 = 300;
   { bloc-notes }
   cNpNew = 1; cNpOpen = 2; cNpSave = 3; cNpSaveAs = 4; cNpExit = 5; cNpCut = 10; cNpCopy = 11; cNpPaste = 12;
@@ -16338,14 +17016,33 @@ Var
   PmWin, PmClient, PmMenuH, PmWinMenu : LongInt;
   GrpN : LongInt;
   GrpName : Array[0..MaxGrp - 1] Of String[39];
+  GrpFile : Array[0..MaxGrp - 1] Of String[12];
   GrpWin, GrpSel : Array[0..MaxGrp - 1] Of LongInt;
+  { position enregistree d'un groupe (GrpSt : 0 aucune, 1 ouvert, 2 en icone) }
+  GrpX, GrpY, GrpCx, GrpCy, GrpSt : Array[0..MaxGrp - 1] Of LongInt;
   ItN : LongInt;
   ItGrp, ItIcon : Array[0..MaxItem - 1] Of LongInt;
-  ItUser : Array[0..MaxItem - 1] Of Boolean;
+  { ItKind : 0 fourni par WIN-OS/2, 1 ajoute ou modifie (PROGMAN.INI), 2
+    programme Windows trouve dans C:\WINOS2 ou C:\ }
+  ItKind : Array[0..MaxItem - 1] Of LongInt;
+  ItMin : Array[0..MaxItem - 1] Of Boolean;
   ItTitle : Array[0..MaxItem - 1] Of String[39];
   ItCmd : Array[0..MaxItem - 1] Of String[127];
+  ItDir : Array[0..MaxItem - 1] Of String[63];
+  { icone : '' celle de la commande, '#n' icone n de WIN-OS/2 (IcTab),
+    'FICHIER,n' n-ieme icone d'un programme Windows }
+  ItIco : Array[0..MaxItem - 1] Of String[79];
+  { elements et groupes fournis par WIN-OS/2 que l'utilisateur a supprimes }
+  RetireN : LongInt;
+  Retire : Array[0..MaxRetire - 1] Of String[39];
   IcPm, IcGroup, IcNote, IcClock, IcCalc, IcTaquin, IcFile, IcTasks, IcRead, IcRun : LongInt;
-  PmMinOnRun : Boolean;
+  IcCtl, IcPrn, IcClp, IcDos, IcSetup, IcPif, IcCol, IcFnt, IcPort, IcMou, IcDesk, IcKbd, IcPrns, IcIntl,
+  IcDate, IcSnd, Ic386, IcDrv : LongInt;
+  IcWrite, IcPaint, IcTerm, IcRec, IcCard, IcCal, IcPack, IcKlon, IcMine : LongInt;
+  IcTab : Array[0..MaxIcB - 1] Of LongInt;
+  IcTabN : LongInt;
+  PmMinOnRun, PmAutoArr, PmSaveExit : Boolean;
+  IcSpace : LongInt;
   LastRun : String;
   PmIniName : String;
   NpUsed : Array[0..MaxNp - 1] Of Boolean;
@@ -16394,6 +17091,386 @@ Begin
   IcoRect(I, X1, Y1, X2, Y2, C_WHITE);
   IcoRect(I, X1, Y1, X2, Y1 + 3, Cap);
   IcoFrame(I, X1, Y1, X2, Y2, C_BLACK);
+End;
+
+{ petit ecran (moniteur) dans une icone : cadre gris, ecran de couleur C }
+Procedure IcoScreen(I, X1, Y1, X2, Y2, C : LongInt);
+Begin
+  IcoRect(I, X1, Y1, X2, Y2, C_LTGRAY);
+  IcoFrame(I, X1, Y1, X2, Y2, C_BLACK);
+  IcoRect(I, X1 + 2, Y1 + 2, X2 - 2, Y2 - 3, C);
+  IcoFrame(I, X1 + 2, Y1 + 2, X2 - 2, Y2 - 3, C_GRAY);
+End;
+
+{ imprimante : corps, feuille sortante (Feuille : avec du texte) }
+Procedure IcoPrinter(I, Dx, Dy : LongInt);
+Var K : LongInt;
+Begin
+  IcoRect(I, Dx + 7, Dy + 2, Dx + 22, Dy + 13, C_WHITE);
+  IcoFrame(I, Dx + 7, Dy + 2, Dx + 22, Dy + 13, C_BLACK);
+  For K := 0 To 3 Do IcoLine(I, Dx + 9, Dy + 4 + K * 2, Dx + 20 - (K Mod 2) * 4, Dy + 4 + K * 2, C_NAVY);
+  IcoRect(I, Dx + 2, Dy + 12, Dx + 27, Dy + 24, C_LTGRAY);
+  IcoFrame(I, Dx + 2, Dy + 12, Dx + 27, Dy + 24, C_BLACK);
+  IcoLine(I, Dx + 3, Dy + 23, Dx + 26, Dy + 23, C_GRAY);
+  IcoRect(I, Dx + 6, Dy + 16, Dx + 23, Dy + 17, C_BLACK);
+  IcoRect(I, Dx + 22, Dy + 19, Dx + 24, Dy + 20, C_LIME);
+End;
+
+{ icones des nouveaux programmes du groupe Principal et du Panneau de
+  configuration (dessins propres a OS2-Zero) }
+Procedure MakePmIcons2;
+Var I, K, X, Y : LongInt;
+Begin
+  { panneau de configuration : ecran et tableau de curseurs de reglage }
+  I := NewIcon; IcCtl := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoScreen(I, 1, 1, 22, 18, C_TEAL);
+    IcoRect(I, 8, 18, 15, 20, C_GRAY);
+    IcoRect(I, 12, 13, 31, 30, C_LTGRAY);
+    IcoFrame(I, 12, 13, 31, 30, C_BLACK);
+    For K := 0 To 3 Do
+    Begin
+      X := 15 + K * 4;
+      IcoLine(I, X, 16, X, 27, C_BLACK);
+      Y := 17 + ((K * 5) Mod 9);
+      IcoRect(I, X - 1, Y, X + 1, Y + 2, C_RED + (K Mod 2) * (C_BLUE - C_RED));
+    End;
+  End;
+  { gestionnaire d'impression : imprimante et file de feuilles }
+  I := NewIcon; IcPrn := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoPrinter(I, 0, 4);
+    For K := 0 To 2 Do IcoRect(I, 27 + K - 2, 2 + K * 3, 30, 3 + K * 3, C_NAVY);
+  End;
+  { presse-papiers : planchette, pince et feuille }
+  I := NewIcon; IcClp := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 5, 4, 26, 31, C_OLIVE);
+    IcoFrame(I, 5, 4, 26, 31, C_BLACK);
+    IcoRect(I, 8, 8, 23, 28, C_WHITE);
+    IcoFrame(I, 8, 8, 23, 28, C_GRAY);
+    For K := 0 To 4 Do IcoLine(I, 10, 12 + K * 3, 21 - (K Mod 2) * 5, 12 + K * 3, C_NAVY);
+    IcoRect(I, 11, 1, 20, 6, C_LTGRAY);
+    IcoFrame(I, 11, 1, 20, 6, C_BLACK);
+    IcoRect(I, 14, 2, 17, 3, C_GRAY);
+  End;
+  { invite MS-DOS : ecran noir et invite C> avec curseur }
+  I := NewIcon; IcDos := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoScreen(I, 1, 3, 30, 26, C_BLACK);
+    IcoRect(I, 10, 26, 21, 28, C_GRAY);
+    IcoRect(I, 6, 29, 25, 30, C_LTGRAY);
+    IcoFrame(I, 6, 29, 25, 30, C_BLACK);
+    { C }
+    IcoLine(I, 6, 8, 9, 8, C_WHITE); IcoLine(I, 5, 9, 5, 13, C_WHITE); IcoLine(I, 6, 14, 9, 14, C_WHITE);
+    { > }
+    IcoLine(I, 11, 8, 14, 11, C_WHITE); IcoLine(I, 14, 11, 11, 14, C_WHITE);
+    { curseur }
+    IcoRect(I, 16, 13, 20, 14, C_WHITE);
+    IcoLine(I, 5, 18, 14, 18, C_GRAY);
+  End;
+  { installation : disquette et fleche vers l'ordinateur }
+  I := NewIcon; IcSetup := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 2, 2, 22, 22, C_NAVY);
+    IcoFrame(I, 2, 2, 22, 22, C_BLACK);
+    IcoRect(I, 7, 2, 17, 8, C_LTGRAY);
+    IcoRect(I, 13, 3, 15, 7, C_NAVY);
+    IcoRect(I, 5, 12, 19, 22, C_WHITE);
+    IcoLine(I, 7, 15, 17, 15, C_GRAY); IcoLine(I, 7, 18, 14, 18, C_GRAY);
+    For K := 0 To 4 Do IcoLine(I, 20 + K, 24 - K, 30 - K, 24 - K, C_LIME);
+    For K := 0 To 3 Do IcoLine(I, 25, 25 + K, 25, 24 - K, C_LIME);
+    IcoRect(I, 23, 25, 27, 30, C_LIME);
+  End;
+  { editeur de PIF : etiquette nouee a un petit ecran DOS }
+  I := NewIcon; IcPif := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoScreen(I, 1, 1, 18, 14, C_BLACK);
+    IcoLine(I, 4, 5, 7, 5, C_WHITE); IcoLine(I, 8, 5, 10, 7, C_WHITE); IcoLine(I, 10, 7, 8, 9, C_WHITE);
+    For K := 0 To 11 Do IcoLine(I, 10 + K Div 2, 16 + K, 30, 16 + K, C_YELLOW);
+    IcoRect(I, 16, 28, 30, 30, C_YELLOW);
+    IcoLine(I, 10, 16, 16, 28, C_BLACK); IcoLine(I, 10, 16, 30, 16, C_BLACK);
+    IcoLine(I, 30, 16, 30, 30, C_BLACK); IcoLine(I, 16, 30, 30, 30, C_BLACK); IcoLine(I, 16, 28, 16, 30, C_BLACK);
+    IcoDisk(I, 15, 19, 2, C_WHITE, C_BLACK);
+    IcoLine(I, 12, 13, 15, 18, C_RED);
+    IcoLine(I, 18, 23, 27, 23, C_NAVY); IcoLine(I, 19, 26, 27, 26, C_NAVY);
+  End;
+  { couleurs : palette de peintre }
+  I := NewIcon; IcCol := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoDisk(I, 16, 16, 14, C_OLIVE, C_BLACK);
+    IcoDisk(I, 21, 22, 3, C_WHITE, C_BLACK);
+    IcoDisk(I, 9, 10, 3, C_RED, C_RED);
+    IcoDisk(I, 16, 7, 3, C_YELLOW, C_YELLOW);
+    IcoDisk(I, 23, 10, 3, C_BLUE, C_BLUE);
+    IcoDisk(I, 8, 18, 3, C_LIME, C_LIME);
+    IcoDisk(I, 13, 24, 3, C_FUCHSIA, C_FUCHSIA);
+  End;
+  { polices : deux lettres }
+  I := NewIcon; IcFnt := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoChar(I, 0, -2, 'A', C_NAVY);
+    IcoChar(I, 15, 2, 'a', C_RED);
+  End;
+  { ports : fiche a neuf broches }
+  I := NewIcon; IcPort := HIcon(I);
+  If I >= 0 Then
+  Begin
+    For K := 0 To 11 Do IcoLine(I, 3 + K Div 3, 9 + K, 28 - K Div 3, 9 + K, C_LTGRAY);
+    IcoLine(I, 3, 9, 28, 9, C_BLACK); IcoLine(I, 3, 9, 7, 20, C_BLACK); IcoLine(I, 28, 9, 24, 20, C_BLACK);
+    IcoLine(I, 7, 20, 24, 20, C_BLACK);
+    For K := 0 To 4 Do IcoRect(I, 7 + K * 4, 12, 8 + K * 4, 13, C_BLACK);
+    For K := 0 To 3 Do IcoRect(I, 9 + K * 4, 16, 10 + K * 4, 17, C_BLACK);
+    IcoRect(I, 13, 21, 18, 26, C_GRAY);
+    IcoRect(I, 15, 27, 16, 31, C_BLACK);
+  End;
+  { souris : corps, deux boutons, fil }
+  I := NewIcon; IcMou := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 8, 9, 23, 29, C_LTGRAY);
+    IcoFrame(I, 8, 9, 23, 29, C_BLACK);
+    IcoLine(I, 8, 16, 23, 16, C_BLACK);
+    IcoLine(I, 15, 9, 15, 16, C_BLACK);
+    IcoRect(I, 9, 10, 14, 15, C_WHITE);
+    IcoLine(I, 15, 8, 15, 4, C_BLACK); IcoLine(I, 15, 4, 20, 1, C_BLACK); IcoLine(I, 20, 1, 27, 1, C_BLACK);
+  End;
+  { bureau : ecran avec motif et deux fenetres }
+  I := NewIcon; IcDesk := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoScreen(I, 1, 2, 30, 26, C_TEAL);
+    For Y := 4 To 22 Do
+      For X := 3 To 28 Do
+        If ((X + Y) Mod 4) = 0 Then IcoPix(I, X, Y, C_GREEN);
+    IcoWin(I, 5, 6, 17, 15, C_NAVY);
+    IcoWin(I, 13, 11, 26, 21, C_NAVY);
+    IcoRect(I, 11, 26, 20, 28, C_GRAY);
+    IcoRect(I, 6, 29, 25, 30, C_LTGRAY);
+  End;
+  { clavier : rangees de touches }
+  I := NewIcon; IcKbd := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 1, 10, 30, 25, C_LTGRAY);
+    IcoFrame(I, 1, 10, 30, 25, C_BLACK);
+    For Y := 0 To 2 Do
+      For X := 0 To 8 Do IcoRect(I, 3 + X * 3 + Y, 12 + Y * 4, 4 + X * 3 + Y, 14 + Y * 4, C_GRAY);
+    IcoRect(I, 8, 22, 22, 23, C_GRAY);
+    IcoLine(I, 15, 9, 15, 4, C_BLACK); IcoLine(I, 15, 4, 24, 4, C_BLACK);
+  End;
+  { imprimantes : imprimante et fiche }
+  I := NewIcon; IcPrns := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoPrinter(I, 0, 2);
+    IcoLine(I, 28, 18, 30, 18, C_BLACK); IcoLine(I, 30, 18, 30, 30, C_BLACK);
+    IcoRect(I, 26, 28, 31, 31, C_GRAY);
+  End;
+  { international : globe }
+  I := NewIcon; IcIntl := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoDisk(I, 16, 16, 14, C_BLUE, C_NAVY);
+    IcoRect(I, 8, 8, 13, 14, C_GREEN); IcoRect(I, 10, 15, 14, 22, C_GREEN);
+    IcoRect(I, 18, 7, 24, 11, C_GREEN); IcoRect(I, 19, 12, 22, 20, C_GREEN);
+    For K := 0 To 2 Do IcoLine(I, 4, 9 + K * 7, 27, 9 + K * 7, C_AQUA);
+    IcoLine(I, 16, 3, 16, 29, C_AQUA);
+  End;
+  { date et heure : feuille de calendrier et petite horloge }
+  I := NewIcon; IcDate := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 2, 3, 21, 26, C_WHITE);
+    IcoFrame(I, 2, 3, 21, 26, C_BLACK);
+    IcoRect(I, 2, 3, 21, 8, C_RED);
+    For Y := 0 To 3 Do
+      For X := 0 To 4 Do IcoRect(I, 4 + X * 4, 11 + Y * 4, 5 + X * 4, 12 + Y * 4, C_GRAY);
+    IcoDisk(I, 22, 22, 9, C_WHITE, C_NAVY);
+    IcoLine(I, 22, 22, 22, 16, C_BLACK); IcoLine(I, 22, 22, 26, 24, C_BLACK);
+  End;
+  { son : haut-parleur et ondes }
+  I := NewIcon; IcSnd := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 3, 12, 9, 20, C_GRAY);
+    IcoFrame(I, 3, 12, 9, 20, C_BLACK);
+    For K := 0 To 6 Do IcoLine(I, 10 + K, 12 - K, 10 + K, 20 + K, C_LTGRAY);
+    IcoLine(I, 10, 12, 16, 6, C_BLACK); IcoLine(I, 10, 20, 16, 26, C_BLACK); IcoLine(I, 16, 6, 16, 26, C_BLACK);
+    For K := 0 To 2 Do
+    Begin
+      IcoLine(I, 20 + K * 4, 12 - K * 3, 22 + K * 4, 16, C_NAVY);
+      IcoLine(I, 22 + K * 4, 16, 20 + K * 4, 20 + K * 3, C_NAVY);
+    End;
+  End;
+  { mode etendu 386 : puce et ses pattes }
+  I := NewIcon; Ic386 := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 6, 6, 25, 25, C_GRAY);
+    IcoFrame(I, 6, 6, 25, 25, C_BLACK);
+    For K := 0 To 4 Do
+    Begin
+      IcoRect(I, 8 + K * 4, 2, 9 + K * 4, 5, C_LTGRAY); IcoRect(I, 8 + K * 4, 26, 9 + K * 4, 29, C_LTGRAY);
+      IcoRect(I, 2, 8 + K * 4, 5, 9 + K * 4, C_LTGRAY); IcoRect(I, 26, 8 + K * 4, 29, 9 + K * 4, C_LTGRAY);
+    End;
+    IcoRect(I, 10, 10, 21, 21, C_BLACK);
+    IcoLine(I, 12, 13, 19, 13, C_WHITE); IcoLine(I, 12, 16, 19, 16, C_WHITE); IcoLine(I, 12, 19, 19, 19, C_WHITE);
+  End;
+  { table des icones (ordre fixe : '#n' de PROGMAN.INI) }
+  IcTab[0] := IcPm; IcTab[1] := IcGroup; IcTab[2] := IcNote; IcTab[3] := IcClock; IcTab[4] := IcCalc;
+  IcTab[5] := IcTaquin; IcTab[6] := IcFile; IcTab[7] := IcTasks; IcTab[8] := IcRead; IcTab[9] := IcRun;
+  IcTab[10] := IcCtl; IcTab[11] := IcPrn; IcTab[12] := IcClp; IcTab[13] := IcDos; IcTab[14] := IcSetup;
+  IcTab[15] := IcPif; IcTab[16] := IcCol; IcTab[17] := IcFnt; IcTab[18] := IcPort; IcTab[19] := IcMou;
+  IcTab[20] := IcDesk; IcTab[21] := IcKbd; IcTab[22] := IcPrns; IcTab[23] := IcIntl; IcTab[24] := IcDate;
+  IcTab[25] := IcSnd; IcTab[26] := Ic386;
+  For K := 0 To 4 Do IcTab[27 + K] := SysIcon(K);
+  IcTabN := 32;
+End;
+
+{ icones des accessoires et des jeux ajoutes au groupe Accessoires et au
+  groupe Jeux (dessins propres a OS2-Zero, aucune image reprise) }
+Procedure MakePmIcons3;
+Var I, K, X, Y : LongInt;
+Begin
+  { traitement de texte : page, lettres de tailles differentes, plume }
+  I := NewIcon; IcWrite := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 3, 1, 24, 30, C_WHITE);
+    IcoFrame(I, 3, 1, 24, 30, C_BLACK);
+    IcoRect(I, 6, 4, 8, 10, C_NAVY); IcoRect(I, 9, 4, 11, 10, C_NAVY); IcoLine(I, 6, 4, 11, 4, C_NAVY);
+    IcoLine(I, 14, 8, 20, 8, C_BLACK); IcoLine(I, 14, 10, 21, 10, C_BLACK);
+    For K := 0 To 5 Do IcoLine(I, 6, 14 + K * 3, 21 - (K Mod 3) * 3, 14 + K * 3, C_GRAY);
+    IcoLine(I, 30, 6, 19, 25, C_MAROON); IcoLine(I, 31, 7, 20, 26, C_RED); IcoLine(I, 29, 6, 18, 25, C_MAROON);
+    IcoLine(I, 18, 25, 17, 28, C_BLACK); IcoLine(I, 20, 26, 17, 28, C_BLACK);
+  End;
+  { dessin : chevalet, toile et pinceau }
+  I := NewIcon; IcPaint := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoLine(I, 8, 30, 14, 2, C_MAROON); IcoLine(I, 24, 30, 18, 2, C_MAROON); IcoLine(I, 16, 2, 16, 30, C_MAROON);
+    IcoRect(I, 5, 6, 27, 21, C_WHITE);
+    IcoFrame(I, 5, 6, 27, 21, C_BLACK);
+    IcoDisk(I, 12, 13, 4, C_YELLOW, C_YELLOW);
+    IcoRect(I, 17, 10, 24, 17, C_BLUE);
+    For K := 0 To 5 Do IcoLine(I, 7 + K, 20, 7 + K + 3, 15, C_GREEN);
+    IcoLine(I, 3, 22, 29, 22, C_OLIVE);
+    IcoLine(I, 23, 31, 30, 24, C_BLACK); IcoLine(I, 30, 24, 31, 23, C_RED);
+  End;
+  { terminal : ecran, texte vert et fil vers une fiche }
+  I := NewIcon; IcTerm := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoScreen(I, 1, 2, 24, 22, C_BLACK);
+    For K := 0 To 3 Do IcoLine(I, 5, 6 + K * 3, 18 - (K Mod 2) * 6, 6 + K * 3, C_LIME);
+    IcoRect(I, 5, 18, 7, 18, C_LIME);
+    IcoRect(I, 8, 22, 17, 24, C_GRAY);
+    IcoRect(I, 4, 25, 21, 27, C_LTGRAY); IcoFrame(I, 4, 25, 21, 27, C_BLACK);
+    IcoLine(I, 24, 12, 28, 12, C_BLACK); IcoLine(I, 28, 12, 28, 26, C_BLACK);
+    IcoRect(I, 26, 26, 30, 30, C_GRAY); IcoFrame(I, 26, 26, 30, 30, C_BLACK);
+  End;
+  { enregistreur : boitier, deux bobines et point rouge d'enregistrement }
+  I := NewIcon; IcRec := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 1, 6, 30, 26, C_GRAY);
+    IcoFrame(I, 1, 6, 30, 26, C_BLACK);
+    IcoRect(I, 4, 9, 27, 19, C_LTGRAY);
+    IcoDisk(I, 10, 14, 4, C_WHITE, C_BLACK);
+    IcoDisk(I, 21, 14, 4, C_WHITE, C_BLACK);
+    IcoRect(I, 9, 13, 10, 14, C_BLACK); IcoRect(I, 20, 13, 21, 14, C_BLACK);
+    IcoLine(I, 10, 18, 21, 18, C_MAROON);
+    IcoDisk(I, 6, 23, 2, C_RED, C_RED);
+    For K := 0 To 2 Do IcoRect(I, 12 + K * 5, 22, 15 + K * 5, 24, C_BLACK);
+  End;
+  { fiches : trois fiches decalees, ligne d'index rouge }
+  I := NewIcon; IcCard := HIcon(I);
+  If I >= 0 Then
+  Begin
+    For K := 2 Downto 0 Do
+    Begin
+      X := 2 + K * 4; Y := 12 - K * 5;
+      IcoRect(I, X, Y, X + 19, Y + 16, C_WHITE);
+      IcoFrame(I, X, Y, X + 19, Y + 16, C_BLACK);
+      IcoLine(I, X + 1, Y + 4, X + 18, Y + 4, C_RED);
+    End;
+    IcoLine(I, 4, 16, 14, 16, C_NAVY);
+    For K := 0 To 2 Do IcoLine(I, 4, 20 + K * 2, 18 - K * 3, 20 + K * 2, C_GRAY);
+  End;
+  { agenda : carnet a anneaux, page d'heures et cloche d'alarme }
+  I := NewIcon; IcCal := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 4, 3, 25, 30, C_WHITE);
+    IcoFrame(I, 4, 3, 25, 30, C_BLACK);
+    IcoRect(I, 4, 3, 25, 7, C_TEAL);
+    For K := 0 To 4 Do IcoRect(I, 6 + K * 4, 1, 7 + K * 4, 5, C_GRAY);
+    For K := 0 To 5 Do
+    Begin
+      IcoLine(I, 6, 10 + K * 3, 8, 10 + K * 3, C_RED);
+      IcoLine(I, 10, 10 + K * 3, 22 - (K Mod 2) * 6, 10 + K * 3, C_NAVY);
+    End;
+    IcoDisk(I, 26, 23, 5, C_YELLOW, C_OLIVE);
+    IcoRect(I, 25, 28, 27, 29, C_OLIVE);
+  End;
+  { empaqueteur d'objets : colis ficele avec une etiquette }
+  I := NewIcon; IcPack := HIcon(I);
+  If I >= 0 Then
+  Begin
+    For K := 0 To 5 Do IcoLine(I, 4 + K, 10 - K, 24 + K, 10 - K, C_YELLOW);
+    IcoRect(I, 4, 10, 24, 28, C_OLIVE);
+    For K := 0 To 5 Do IcoLine(I, 24 + K, 10 - K, 24 + K, 28 - K, C_MAROON);
+    IcoFrame(I, 4, 10, 24, 28, C_BLACK);
+    IcoLine(I, 4, 10, 9, 5, C_BLACK); IcoLine(I, 24, 10, 29, 5, C_BLACK); IcoLine(I, 9, 5, 29, 5, C_BLACK);
+    IcoLine(I, 14, 10, 14, 28, C_RED); IcoLine(I, 15, 10, 15, 28, C_RED);
+    IcoLine(I, 4, 19, 24, 19, C_RED);
+    IcoRect(I, 17, 21, 23, 26, C_WHITE); IcoFrame(I, 17, 21, 23, 26, C_BLACK);
+  End;
+  { sept colonnes : deux cartes en eventail (dessins propres) }
+  I := NewIcon; IcKlon := HIcon(I);
+  If I >= 0 Then
+  Begin
+    IcoRect(I, 3, 3, 19, 26, C_TEAL);
+    IcoFrame(I, 3, 3, 19, 26, C_BLACK);
+    For Y := 5 To 24 Do
+      For X := 5 To 17 Do
+        If ((X + Y) Mod 4) = 0 Then IcoPix(I, X, Y, C_YELLOW);
+    IcoRect(I, 12, 6, 28, 30, C_WHITE);
+    IcoFrame(I, 12, 6, 28, 30, C_BLACK);
+    IcoDisk(I, 18, 17, 3, C_RED, C_RED); IcoDisk(I, 23, 17, 3, C_RED, C_RED);
+    For K := 0 To 5 Do IcoLine(I, 15 + K, 19 + K, 26 - K, 19 + K, C_RED);
+    IcoLine(I, 14, 8, 14, 11, C_RED); IcoLine(I, 15, 8, 15, 11, C_RED);
+  End;
+  { terrain mine : carreaux de gazon, une mine a pointes et une balise }
+  I := NewIcon; IcMine := HIcon(I);
+  If I >= 0 Then
+  Begin
+    For Y := 0 To 3 Do
+      For X := 0 To 3 Do
+      Begin
+        If ((X + Y) Mod 2) = 0 Then IcoRect(I, X * 8, Y * 8, X * 8 + 7, Y * 8 + 7, C_GREEN)
+        Else IcoRect(I, X * 8, Y * 8, X * 8 + 7, Y * 8 + 7, C_LIME);
+      End;
+    IcoRect(I, 16, 16, 31, 31, C_LTGRAY);
+    IcoLine(I, 23, 17, 23, 30, C_BLACK); IcoLine(I, 17, 23, 30, 23, C_BLACK);
+    IcoLine(I, 18, 18, 28, 28, C_BLACK); IcoLine(I, 28, 18, 18, 28, C_BLACK);
+    IcoDisk(I, 23, 23, 4, C_BLACK, C_BLACK);
+    IcoRect(I, 21, 21, 22, 22, C_WHITE);
+    IcoLine(I, 6, 4, 6, 14, C_BLACK);
+    IcoRect(I, 7, 4, 12, 8, C_YELLOW); IcoFrame(I, 7, 4, 12, 8, C_BLACK);
+  End;
+  IcTab[32] := IcWrite; IcTab[33] := IcPaint; IcTab[34] := IcTerm; IcTab[35] := IcRec; IcTab[36] := IcCard;
+  IcTab[37] := IcCal; IcTab[38] := IcPack; IcTab[39] := IcKlon; IcTab[40] := IcMine;
+  IcTabN := 41;
 End;
 
 { icones propres de WIN-OS/2 (dessinees ici, aucune image reprise) }
@@ -16516,6 +17593,8 @@ Begin
     For K := 0 To 5 Do IcoLine(I, 1, 14 + K, 12, 14 + K, C_GREEN);
     For K := 0 To 6 Do IcoLine(I, 12 + K, 10 + K, 12 + K, 23 - K, C_GREEN);
   End;
+  MakePmIcons2;
+  MakePmIcons3;
 End;
 
 Procedure MAdd(H, Id : LongInt; S : String);
@@ -16644,6 +17723,443 @@ Begin
   If K = 0 Then ExtOf := '' Else ExtOf := UpStr(Copy(S, K + 1, 3));
 End;
 
+{ ---- reglages du Panneau de configuration (WIN.INI, CONTROL.INI,
+  SYSTEM.INI de C:\WINOS2) : relus au demarrage par CplLoad, appliques
+  aussitot par les boites du Panneau de configuration ; les programmes
+  Windows les lisent par GetProfileString / GetSysColor ---- }
+
+Const
+  ColKey : Array[0..20] Of String[18] = ('Scrollbar', 'Background', 'ActiveTitle', 'InactiveTitle', 'Menu', 'Window',
+    'WindowFrame', 'MenuText', 'WindowText', 'TitleText', 'ActiveBorder', 'InactiveBorder', 'AppWorkspace', 'Hilight',
+    'HilightText', 'ButtonFace', 'ButtonShadow', 'GrayText', 'ButtonText', 'InactiveTitleText', 'ButtonHilight');
+  ColName : Array[0..20] Of String[28] = ('Barre de d'#130'filement', 'Bureau', 'Barre de titre active',
+    'Barre de titre inactive', 'Barre de menus', 'Fond de fen'#136'tre', 'Cadre de fen'#136'tre', 'Texte des menus',
+    'Texte des fen'#136'tres', 'Texte du titre actif', 'Bordure active', 'Bordure inactive', 'Fond d''application',
+    'S'#130'lection', 'Texte s'#130'lectionn'#130, 'Face des boutons', 'Ombre des boutons', 'Texte estomp'#130,
+    'Texte des boutons', 'Texte du titre inactif', 'Reflet des boutons');
+  { jeux de couleurs : un indice de la palette VGA (0-F) par element }
+  SchemeN = 10;
+  SchemeName : Array[0..9] Of String[24] = ('Windows par d'#130'faut', 'Oc'#130'an', 'Bordeaux', 'D'#130'sert',
+    'Vert '#130'meraude', 'Prune', 'Contraste '#130'lev'#130, 'Monochrome', 'Nuit', 'Pastel');
+  SchemeCol : Array[0..9] Of String[21] = ('731FFF000F7771F78800F', '7137FF000F3773F78800F', '7447FF000F4784F78800F',
+    '7667FF000F6776F78800F', '7227FF000F2772F78800F', '7557FF000F5775F78800F', '005000FFFF7705F08AFEF',
+    '780FFF000F7770F78800F', '7018FF000F7781F7880FF', '7B9FFF000F7779F78800F');
+  { motifs du bureau (8 octets, comme [patterns] de CONTROL.INI) }
+  PatN = 11;
+  PatName : Array[0..10] Of String[22] = ('(Aucun)', 'Trame 50 %', 'Trame 25 %', 'Rayures horizontales',
+    'Rayures verticales', 'Diagonales', 'Briques', 'Quadrillage', 'Losanges', 'Pois', 'Croisillons');
+  PatBits : Array[0..10] Of String[32] = ('', '170 85 170 85 170 85 170 85', '136 34 136 34 136 34 136 34',
+    '255 0 0 0 255 0 0 0', '136 136 136 136 136 136 136 136', '1 2 4 8 16 32 64 128', '255 128 128 128 255 8 8 8',
+    '255 128 128 128 128 128 128 128', '24 36 66 129 129 66 36 24', '0 0 24 60 60 24 0 0', '129 66 36 24 24 36 66 129');
+  CtryN = 7;
+  CtryName : Array[0..6] Of String[22] = ('Canada (fran'#135'ais)', 'France', 'Belgique', 'Suisse', 'Etats-Unis',
+    'Royaume-Uni', 'Allemagne');
+  CtryCode : Array[0..6] Of LongInt = (2, 33, 32, 41, 1, 44, 49);
+
+Var
+  { International ([intl] de WIN.INI) }
+  IntlCtry, IntlDate, IntlTime, IntlMeasure : LongInt;
+  IntlName : String[31];
+  IntlSDate, IntlSTime, IntlDec, IntlThou : String[3];
+  Intl1159, Intl2359, IntlCur : String[7];
+  KbdDelay, KbdSpeed : LongInt;
+  { cles d'une section (IniKeys) }
+  KeyN : LongInt;
+  KeyName : Array[0..31] Of String[47];
+
+{ cles d'une section d'un fichier INI -> KeyN, KeyName }
+Procedure IniKeys(F, Sec : String);
+Var P, I : LongInt; S, Nm : String; InSec : Boolean;
+Begin
+  KeyN := 0;
+  IniLoad(F);
+  P := 0; InSec := False;
+  While P < IniLen Do
+  Begin
+    S := IniLine(P);
+    If IsSect(S, Nm) Then InSec := Nm = UpStr(Sec)
+    Else If InSec Then
+    Begin
+      I := Pos('=', S);
+      If (I > 1) And (Copy(Trim(S), 1, 1) <> ';') And (KeyN < 32) Then
+      Begin
+        KeyName[KeyN] := Trim(Copy(S, 1, I - 1));
+        Inc(KeyN);
+      End;
+    End;
+  End;
+End;
+
+Function YesNo(S : String; Def : Boolean) : Boolean;
+Begin
+  S := UpStr(Trim(S));
+  If (S = 'YES') Or (S = 'OUI') Or (S = '1') Or (S = 'TRUE') Or (S = 'ON') Then YesNo := True
+  Else If (S = 'NO') Or (S = 'NON') Or (S = '0') Or (S = 'FALSE') Or (S = 'OFF') Then YesNo := False
+  Else YesNo := Def;
+End;
+
+{ 'R G B' -> COLORREF }
+Function RgbParse(S : String; Def : LongInt) : LongInt;
+Var V : Array[0..2] Of LongInt; I, K : LongInt;
+Begin
+  RgbParse := Def;
+  S := Trim(S);
+  If S = '' Then Exit;
+  For I := 0 To 2 Do
+  Begin
+    S := Trim(S);
+    K := Pos(' ', S);
+    If K = 0 Then K := Length(S) + 1;
+    V[I] := ValInt(Copy(S, 1, K - 1), -1);
+    If (V[I] < 0) Or (V[I] > 255) Then Exit;
+    S := Copy(S, K + 1, 255);
+  End;
+  RgbParse := V[0] Or (V[1] Shl 8) Or (V[2] Shl 16);
+End;
+
+Function RgbStr(C : LongInt) : String;
+Begin
+  RgbStr := IStr(C And 255) + ' ' + IStr((C Shr 8) And 255) + ' ' + IStr((C Shr 16) And 255);
+End;
+
+Function HexDig(C : Char) : LongInt;
+Begin
+  If (C >= '0') And (C <= '9') Then HexDig := Ord(C) - 48
+  Else If (C >= 'A') And (C <= 'F') Then HexDig := Ord(C) - 55
+  Else HexDig := 0;
+End;
+
+{ motif '8 nombres' -> PatTmp (False : aucun motif) }
+Var
+  PatTmp : Array[0..7] Of Byte;
+
+Function PatParse(S : String) : Boolean;
+Var I, K, V, Nz : LongInt;
+Begin
+  PatParse := False;
+  Nz := 0;
+  For I := 0 To 7 Do PatTmp[I] := 0;
+  S := Trim(S);
+  If (S = '') Or (S[1] = '(') Then Exit;
+  For I := 0 To 7 Do
+  Begin
+    S := Trim(S);
+    K := Pos(' ', S);
+    If K = 0 Then K := Length(S) + 1;
+    V := ValInt(Copy(S, 1, K - 1), 0) And 255;
+    PatTmp[I] := V;
+    Nz := Nz Or V;
+    S := Copy(S, K + 1, 255);
+  End;
+  PatParse := Nz <> 0;
+End;
+
+{ papier peint : image BMP non compressee (1, 4, 8 ou 24 bits) convertie en
+  indices de la palette ; '' ou '(Aucun)' l'enleve }
+Function WallLoad(F : String) : Boolean;
+Var P, Size, A, Bits, W, H, Bpp, X, Y, Dm, C : LongInt; Q : Pointer;
+Begin
+  WallLoad := False;
+  If WallBuf <> 0 Then FreeMem(Pointer(WallBuf), WallW * WallH);
+  WallBuf := 0; WallW := 0; WallH := 0;
+  F := Trim(F);
+  If (F = '') Or (F[1] = '(') Then Exit;
+  If Pos('\', F) = 0 Then
+  Begin
+    If FileExistsZ(WinDir + '\' + F) Then F := WinDir + '\' + F Else F := 'C:\' + F;
+  End;
+  P := ReadFileAll(F, Size);
+  If P = 0 Then Exit;
+  If (Size > 54) And (RdW(P) = $4D42) And (RdL(P + 14) = 40) And (RdL(P + 30) = 0) Then
+  Begin
+    A := P + 14;
+    W := RdL(A + 4); H := RdL(A + 8); Bpp := RdW(A + 14);
+    Bits := P + RdL(P + 10);
+    If (W > 0) And (H > 0) And (W <= 1024) And (H <= 768) And ((Bpp = 1) Or (Bpp = 4) Or (Bpp = 8) Or (Bpp = 24)) And
+       (RdL(P + 10) + ((W * Bpp + 31) Div 32) * 4 * H <= Size) Then
+    Begin
+      If W > ScrMaxW Then W := ScrMaxW;
+      If H > ScrMaxH Then H := ScrMaxH;
+      GetMem(Q, W * H);
+      If Q <> Nil Then
+      Begin
+        For Y := 0 To H - 1 Do
+          For X := 0 To W - 1 Do
+          Begin
+            C := DibColor(A, Bits, RdL(A + 4), RdL(A + 8), Bpp, X, Y, Dm);
+            PB(LongInt(Q) + Y * W + X)^ := Nearest(C);
+          End;
+        WallBuf := LongInt(Q); WallW := W; WallH := H;
+        WallLoad := True;
+      End;
+    End;
+  End;
+  FreeMem(Pointer(P), Size + 16);
+End;
+
+{ pays : valeurs de [intl] de Windows 3.1 pour ce pays }
+Procedure CtrySet(K : LongInt);
+Begin
+  If (K < 0) Or (K >= CtryN) Then K := 0;
+  IntlCtry := CtryCode[K]; IntlName := CtryName[K];
+  IntlTime := 1; IntlSTime := ':'; Intl1159 := ''; Intl2359 := ''; IntlMeasure := 0;
+  IntlDec := ','; IntlThou := ' '; IntlCur := '$';
+  Case K Of
+    0 : Begin IntlDate := 2; IntlSDate := '-'; End;
+    1 : Begin IntlDate := 1; IntlSDate := '/'; IntlCur := 'EUR'; End;
+    2 : Begin IntlDate := 1; IntlSDate := '/'; IntlThou := '.'; IntlCur := 'EUR'; End;
+    3 : Begin IntlDate := 1; IntlSDate := '.'; IntlDec := '.'; IntlThou := ''''; IntlCur := 'Fr.'; End;
+    4 : Begin IntlDate := 0; IntlSDate := '/'; IntlTime := 0; Intl1159 := 'AM'; Intl2359 := 'PM'; IntlDec := '.';
+              IntlThou := ','; IntlMeasure := 1; End;
+    5 : Begin IntlDate := 1; IntlSDate := '/'; IntlDec := '.'; IntlThou := ','; IntlCur := #156; End;
+    6 : Begin IntlDate := 1; IntlSDate := '.'; IntlThou := '.'; IntlCur := 'EUR'; End;
+  End;
+End;
+
+Function CtryIndex(Code : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  CtryIndex := 0;
+  For K := 0 To CtryN - 1 Do
+    If CtryCode[K] = Code Then CtryIndex := K;
+End;
+
+{ date et heure selon [intl] (Horloge, Bloc-notes) }
+Function FmtDate(D, Mo, Y : LongInt) : String;
+Begin
+  Case IntlDate Of
+    0 : FmtDate := Pad2(Mo) + IntlSDate + Pad2(D) + IntlSDate + IStr(Y);
+    2 : FmtDate := IStr(Y) + IntlSDate + Pad2(Mo) + IntlSDate + Pad2(D);
+  Else
+    FmtDate := Pad2(D) + IntlSDate + Pad2(Mo) + IntlSDate + IStr(Y);
+  End;
+End;
+
+Function FmtTime(H, M, S : LongInt; Sec : Boolean) : String;
+Var T : String; H2 : LongInt;
+Begin
+  If IntlTime = 1 Then T := Pad2(H)
+  Else
+  Begin
+    H2 := H Mod 12;
+    If H2 = 0 Then H2 := 12;
+    T := IStr(H2);
+  End;
+  T := T + IntlSTime + Pad2(M);
+  If Sec Then T := T + IntlSTime + Pad2(S);
+  If IntlTime = 0 Then
+  Begin
+    If H < 12 Then T := T + ' ' + Intl1159 Else T := T + ' ' + Intl2359;
+  End;
+  FmtTime := T;
+End;
+
+{ nombre avec separateurs de [intl] (exemple de la boite International) }
+Function IntlNum(V, Dec : LongInt) : String;
+Var S, T : String; K : LongInt;
+Begin
+  S := IStr(V);
+  T := '';
+  K := 0;
+  While Length(S) > 0 Do
+  Begin
+    If (K > 0) And (K Mod 3 = 0) Then T := IntlThou + T;
+    T := S[Length(S)] + T;
+    S := Copy(S, 1, Length(S) - 1);
+    Inc(K);
+  End;
+  IntlNum := T + IntlDec + Pad2(Dec);
+End;
+
+Procedure IntlLoad;
+Var K : LongInt;
+Begin
+  K := ValInt(IniGet('WIN.INI', 'intl', 'iCountry', '2'), 2);
+  CtrySet(CtryIndex(K));
+  IntlCtry := K;
+  IntlName := IniGet('WIN.INI', 'intl', 'sCountry', IntlName);
+  IntlDate := ValInt(IniGet('WIN.INI', 'intl', 'iDate', IStr(IntlDate)), IntlDate);
+  If (IntlDate < 0) Or (IntlDate > 2) Then IntlDate := 1;
+  IntlSDate := Copy(IniGet('WIN.INI', 'intl', 'sDate', IntlSDate), 1, 3);
+  IntlTime := ValInt(IniGet('WIN.INI', 'intl', 'iTime', IStr(IntlTime)), IntlTime);
+  IntlSTime := Copy(IniGet('WIN.INI', 'intl', 'sTime', IntlSTime), 1, 3);
+  Intl1159 := Copy(IniGet('WIN.INI', 'intl', 's1159', Intl1159), 1, 7);
+  Intl2359 := Copy(IniGet('WIN.INI', 'intl', 's2359', Intl2359), 1, 7);
+  IntlDec := Copy(IniGet('WIN.INI', 'intl', 'sDecimal', IntlDec), 1, 3);
+  IntlThou := Copy(IniGet('WIN.INI', 'intl', 'sThousand', IntlThou), 1, 3);
+  IntlCur := Copy(IniGet('WIN.INI', 'intl', 'sCurrency', IntlCur), 1, 7);
+  IntlMeasure := ValInt(IniGet('WIN.INI', 'intl', 'iMeasure', IStr(IntlMeasure)), IntlMeasure);
+End;
+
+Procedure IntlSave;
+Var F : String;
+Begin
+  IniPut('WIN.INI', 'intl', 'iCountry', IStr(IntlCtry), False, False);
+  IniPut('WIN.INI', 'intl', 'sCountry', IntlName, False, False);
+  IniPut('WIN.INI', 'intl', 'iDate', IStr(IntlDate), False, False);
+  IniPut('WIN.INI', 'intl', 'sDate', IntlSDate, False, False);
+  Case IntlDate Of
+    0 : F := 'MM' + IntlSDate + 'dd' + IntlSDate + 'yyyy';
+    2 : F := 'yyyy' + IntlSDate + 'MM' + IntlSDate + 'dd';
+  Else
+    F := 'dd' + IntlSDate + 'MM' + IntlSDate + 'yyyy';
+  End;
+  IniPut('WIN.INI', 'intl', 'sShortDate', F, False, False);
+  IniPut('WIN.INI', 'intl', 'iTime', IStr(IntlTime), False, False);
+  IniPut('WIN.INI', 'intl', 'sTime', IntlSTime, False, False);
+  IniPut('WIN.INI', 'intl', 's1159', Intl1159, False, False);
+  IniPut('WIN.INI', 'intl', 's2359', Intl2359, False, False);
+  IniPut('WIN.INI', 'intl', 'sDecimal', IntlDec, False, False);
+  IniPut('WIN.INI', 'intl', 'sThousand', IntlThou, False, False);
+  IniPut('WIN.INI', 'intl', 'sCurrency', IntlCur, False, False);
+  IniPut('WIN.INI', 'intl', 'iMeasure', IStr(IntlMeasure), False, False);
+End;
+
+{ cadence de repetition du clavier (KrnKbdCtl 9 : delai 0-3, vitesse 0-31) }
+Procedure KbdApply;
+Begin
+  If KbdDelay < 0 Then KbdDelay := 0;
+  If KbdDelay > 3 Then KbdDelay := 3;
+  If KbdSpeed < 0 Then KbdSpeed := 0;
+  If KbdSpeed > 31 Then KbdSpeed := 31;
+  Dummy := KKbdCtl(9, (KbdDelay Shl 8) Or (31 - KbdSpeed));
+End;
+
+{ relecture des reglages au demarrage (appele par SysColorInit) }
+Procedure CplLoad;
+Var I : LongInt; S : String;
+Begin
+  For I := 0 To 20 Do SysColor[I] := RgbParse(IniGet('WIN.INI', 'colors', ColKey[I], ''), SysColor[I]);
+  DeskColor := SysColor[COLOR_BACKGROUND];
+  DblMs := ValInt(IniGet('WIN.INI', 'windows', 'DoubleClickSpeed', '500'), 500);
+  If (DblMs < 100) Or (DblMs > 2000) Then DblMs := 500;
+  CaretMs := ValInt(IniGet('WIN.INI', 'windows', 'CursorBlinkRate', '530'), 530);
+  If (CaretMs < 100) Or (CaretMs > 2000) Then CaretMs := 530;
+  MouSpeed := ValInt(IniGet('WIN.INI', 'windows', 'MouseSpeed', '2'), 2);
+  If (MouSpeed < 0) Or (MouSpeed > 4) Then MouSpeed := 2;
+  MouSwap := YesNo(IniGet('WIN.INI', 'windows', 'SwapMouseButtons', 'no'), False);
+  BeepOff := Not YesNo(IniGet('WIN.INI', 'windows', 'Beep', 'yes'), True);
+  KbdDelay := 1; KbdSpeed := 20;
+  I := KKbdCtl(9, -1);
+  If I >= 0 Then
+  Begin
+    KbdDelay := (I Shr 8) And 3;
+    KbdSpeed := 31 - (I And 31);
+  End;
+  S := IniGet('WIN.INI', 'windows', 'KeyboardSpeed', '');
+  If S <> '' Then
+  Begin
+    KbdSpeed := ValInt(S, KbdSpeed);
+    KbdDelay := ValInt(IniGet('WIN.INI', 'windows', 'KeyboardDelay', IStr(KbdDelay)), KbdDelay);
+    KbdApply;
+  End;
+  DeskPatOn := PatParse(IniGet('WIN.INI', 'Desktop', 'Pattern', '(None)'));
+  For I := 0 To 7 Do DeskPat[I] := PatTmp[I];
+  WallTile := YesNo(IniGet('WIN.INI', 'Desktop', 'TileWallpaper', '0'), False);
+  Dummy := Ord(WallLoad(IniGet('WIN.INI', 'Desktop', 'Wallpaper', '(None)')));
+  IcSpace := ValInt(IniGet('WIN.INI', 'Desktop', 'IconSpacing', '112'), 112);
+  If (IcSpace < 64) Or (IcSpace > 160) Then IcSpace := 112;
+  IntlLoad;
+  { Installation de Windows : affichage VGA 16 couleurs impose en plein ecran }
+  If UpStr(IniGet('SYSTEM.INI', 'boot', 'display.drv', '')) = 'VGA.DRV' Then FsNoVbe := True;
+End;
+
+{ couleurs modifiees : brosses du systeme, ecran, programmes Windows }
+Procedure ColorsApply;
+Var C : LongInt;
+Begin
+  DeskColor := SysColor[COLOR_BACKGROUND];
+  SysBrushRefresh;
+  MapDirty := True;
+  Expose(0, 0, ScrW, ScrH);
+  C := WChild[1];
+  While C <> 0 Do
+  Begin
+    If WTask[C] <> 0 Then Dummy := Ord(PostMsg(C, WM_SYSCOLORCHANGE, 0, 0));
+    C := WNext[C];
+  End;
+End;
+
+Procedure ColorsSave(Scheme : String);
+Var I : LongInt;
+Begin
+  For I := 0 To 20 Do IniPut('WIN.INI', 'colors', ColKey[I], RgbStr(SysColor[I]), False, False);
+  If Scheme <> '' Then IniPut('CONTROL.INI', 'current', 'color schemes', Scheme, False, False);
+End;
+
+{ son du systeme (MessageBeep, sndPlaySound) : une note par type de
+  message, rien si les sons sont coupes (Panneau de configuration, Son) }
+Procedure SysBeep(T : LongInt);
+Var F : LongInt;
+Begin
+  If BeepOff Then Exit;
+  Case T And $F0 Of
+    $10 : F := 440;
+    $20 : F := 660;
+    $30 : F := 880;
+    $40 : F := 1046;
+  Else
+    F := 784;
+  End;
+  Dummy := DosBeep(F, 80);
+End;
+
+{ SystemParametersInfo (USER 483) : A uAction, B uParam, C lpvParam
+  (adresse 16:16), E fuWinIni (1 : ecrire dans WIN.INI) }
+Function SpiCall(A, B, C, E : LongInt) : LongInt;
+Var L : LongInt; S : String;
+Begin
+  SpiCall := 1;
+  L := 0;
+  If C <> 0 Then L := Lin(C);
+  B := B And $FFFF;
+  Case A Of
+    1 : If L <> 0 Then WrW(L, Ord(Not BeepOff));                          { SPI_GETBEEP }
+    2 : Begin                                                             { SPI_SETBEEP }
+          BeepOff := B = 0;
+          If (E And 1) <> 0 Then
+            If BeepOff Then IniPut('WIN.INI', 'windows', 'Beep', 'no', False, False)
+            Else IniPut('WIN.INI', 'windows', 'Beep', 'yes', False, False);
+        End;
+    3 : If L <> 0 Then                                                    { SPI_GETMOUSE }
+        Begin
+          WrW(L, 6); WrW(L + 2, 10); WrW(L + 4, Min(MouSpeed, 2));
+        End;
+    4 : If L <> 0 Then MouSpeed := RdW(L + 4) * 2;                        { SPI_SETMOUSE }
+    5 : If L <> 0 Then WrW(L, 3);                                         { SPI_GETBORDER }
+    10 : If L <> 0 Then WrW(L, KbdSpeed);                                 { SPI_GETKEYBOARDSPEED }
+    11 : Begin KbdSpeed := B; KbdApply; End;
+    13, 24 : If L <> 0 Then WrW(L, IcSpace)                               { SPI_ICONHORIZONTALSPACING }
+             Else If (A = 13) And (B >= 32) Then IcSpace := B;
+    14 : If L <> 0 Then WrW(L, 0);                                        { SPI_GETSCREENSAVETIMEOUT }
+    16 : If L <> 0 Then WrW(L, 0);                                        { SPI_GETSCREENSAVEACTIVE }
+    20 : Begin                                                            { SPI_SETDESKWALLPAPER }
+           S := '';
+           If L <> 0 Then S := GetZ(L);
+           If S = '' Then S := IniGet('WIN.INI', 'Desktop', 'Wallpaper', '(None)');
+           Dummy := Ord(WallLoad(S));
+           If (E And 1) <> 0 Then IniPut('WIN.INI', 'Desktop', 'Wallpaper', S, False, False);
+           MapDirty := True;
+           Expose(0, 0, ScrW, ScrH);
+         End;
+    21 : Begin                                                            { SPI_SETDESKPATTERN }
+           If (B = $FFFF) Or (L = 0) Then S := IniGet('WIN.INI', 'Desktop', 'Pattern', '(None)') Else S := GetZ(L);
+           DeskPatOn := PatParse(S);
+           For L := 0 To 7 Do DeskPat[L] := PatTmp[L];
+           MapDirty := True;
+           Expose(0, 0, ScrW, ScrH);
+         End;
+    22 : If L <> 0 Then WrW(L, KbdDelay);                                 { SPI_GETKEYBOARDDELAY }
+    23 : Begin KbdDelay := B; KbdApply; End;
+    25 : If L <> 0 Then WrW(L, 1);                                        { SPI_GETICONTITLEWRAP }
+    27 : If L <> 0 Then WrW(L, 0);                                        { SPI_GETMENUDROPALIGNMENT }
+    32 : Begin If B < 100 Then DblMs := 500 Else DblMs := B; End;         { SPI_SETDOUBLECLICKTIME }
+    33 : MouSwap := B <> 0;                                               { SPI_SETMOUSEBUTTONSWAP }
+  Else
+    SpiCall := 0;
+  End;
+End;
+
 { ---- boites de dialogue de l'hote ---- }
 
 Function HostInput(Owner : LongInt; Title, Prompt : String; Var S : String) : Boolean;
@@ -16709,43 +18225,350 @@ End;
 
 { ---- groupes et elements ---- }
 
-Function AddGroup(N : String) : LongInt;
+Var
+  { icones des programmes Windows (ressources NE) deja extraites }
+  NiN : LongInt;
+  NiKey : Array[0..63] Of String[83];
+  NiH : Array[0..63] Of LongInt;
+  { choix d'icones (boite Changer d'icone, controle ICOGRID) }
+  IgN, IgSel : LongInt;
+  IgIco : Array[0..63] Of LongInt;
+  PmWinFixed : LongInt;               { elements fixes du menu Fenetre }
+  PmPos : Array[0..4] Of LongInt;     { Fenetre=x,y,cx,cy,etat (etat 0 : aucune) }
+
+Function GrpFileOf(N : String) : String;
+Var I : LongInt; S : String;
+Begin
+  S := '';
+  N := UpStr(N);
+  For I := 1 To Length(N) Do
+    If (Length(S) < 8) And (((N[I] >= 'A') And (N[I] <= 'Z')) Or ((N[I] >= '0') And (N[I] <= '9'))) Then S := S + N[I];
+  If S = '' Then S := 'GROUPE';
+  GrpFileOf := S + '.GRP';
+End;
+
+Function FindGroup(N : String) : LongInt;
 Var I : LongInt;
 Begin
+  FindGroup := -1;
   For I := 0 To GrpN - 1 Do
     If UpStr(GrpName[I]) = UpStr(N) Then
     Begin
-      AddGroup := I;
+      FindGroup := I;
       Exit;
     End;
-  AddGroup := -1;
+End;
+
+Function AddGroup(N : String) : LongInt;
+Var I : LongInt;
+Begin
+  I := FindGroup(N);
+  AddGroup := I;
+  If I >= 0 Then Exit;
   If GrpN >= MaxGrp Then Exit;
   GrpName[GrpN] := N;
+  GrpFile[GrpN] := GrpFileOf(N);
   GrpWin[GrpN] := 0;
   GrpSel[GrpN] := -1;
+  GrpX[GrpN] := 0; GrpY[GrpN] := 0; GrpCx[GrpN] := 0; GrpCy[GrpN] := 0; GrpSt[GrpN] := 0;
   AddGroup := GrpN;
   Inc(GrpN);
 End;
 
-Function AddItem(G : LongInt; Title, Cmd : String; Icon : LongInt; User : Boolean) : LongInt;
+{ ---- icones des programmes Windows (table des ressources NE) ---- }
+
+{ N-ieme groupe d'icones (RT_GROUP_ICON) d'un programme NE : la meilleure
+  image (32 x 32, 16 couleurs de preference) devient une icone de
+  WIN-OS/2 ; Count : nombre de groupes d'icones du fichier }
+Function NeIconScan(Path : String; N : LongInt; Var Count : LongInt) : LongInt;
+Var P, Size, Ne, Rt, Sh, T, Cnt, K, Gi, Ga, Gn, J, E, Best, BestSc, Sc, W, Ia, Il : LongInt;
+Begin
+  NeIconScan := 0;
+  Count := 0;
+  If Path = '' Then Exit;
+  P := ReadFileAll(Path, Size);
+  If P = 0 Then Exit;
+  If (Size > $40) And (RdW(P) = $5A4D) Then
+  Begin
+    Ne := RdL(P + $3C);
+    If (Ne > 0) And (Ne + $40 < Size) And (RdW(P + Ne) = $454E) And (RdW(P + Ne + $24) <> RdW(P + Ne + $26)) Then
+    Begin
+      Rt := Ne + RdW(P + Ne + $24);
+      Sh := RdW(P + Rt);
+      If Sh > 12 Then Sh := 4;
+      Gi := 0; Ga := 0;
+      T := Rt + 2;
+      While (T + 8 < Size) And (RdW(P + T) <> 0) Do
+      Begin
+        Cnt := RdW(P + T + 2);
+        If RdW(P + T) = $800E Then
+          For K := 0 To Cnt - 1 Do
+          Begin
+            If (Gi = N) And (T + 8 + K * 12 + 12 <= Size) Then Ga := RdW(P + T + 8 + K * 12) Shl Sh;
+            Inc(Gi);
+          End;
+        T := T + 8 + Cnt * 12;
+      End;
+      Count := Gi;
+      If (Ga > 0) And (Ga + 6 < Size) Then
+      Begin
+        Gn := RdW(P + Ga + 4);
+        Best := -1; BestSc := -1;
+        For J := 0 To Gn - 1 Do
+          If Ga + 6 + J * 14 + 14 <= Size Then
+          Begin
+            E := P + Ga + 6 + J * 14;
+            W := RdB(E);
+            If W = 0 Then W := 256;
+            If W = 32 Then Sc := 100 Else If W > 32 Then Sc := 50 Else Sc := 20;
+            If (RdB(E + 2) = 16) Or (RdW(E + 6) = 4) Then Sc := Sc + 10
+            Else If RdW(E + 6) = 8 Then Sc := Sc + 8
+            Else If (RdB(E + 2) = 2) Or (RdW(E + 6) = 1) Then Sc := Sc + 2
+            Else Sc := Sc + 5;
+            If Sc > BestSc Then
+            Begin
+              BestSc := Sc;
+              Best := RdW(E + 12) And $7FFF;
+            End;
+          End;
+        T := Rt + 2;
+        While (Best >= 0) And (T + 8 < Size) And (RdW(P + T) <> 0) Do
+        Begin
+          Cnt := RdW(P + T + 2);
+          If RdW(P + T) = $8003 Then
+            For K := 0 To Cnt - 1 Do
+              If (T + 8 + K * 12 + 12 <= Size) And ((RdW(P + T + 8 + K * 12 + 6) And $7FFF) = Best) Then
+              Begin
+                Ia := RdW(P + T + 8 + K * 12) Shl Sh;
+                Il := RdW(P + T + 8 + K * 12 + 2) Shl Sh;
+                If (Ia > 0) And (Il >= 40) And (Ia + Il <= Size) And (RdL(P + Ia) = 40) Then
+                Begin
+                  NeIconScan := IconFromDib(P + Ia);
+                  Best := -1;
+                End;
+              End;
+          T := T + 8 + Cnt * 12;
+        End;
+      End;
+    End;
+  End;
+  FreeMem(Pointer(P), Size + 16);
+End;
+
+Function NeIconCount(Path : String) : LongInt;
+Var C : LongInt;
+Begin
+  Dummy := NeIconScan(Path, 99999, C);
+  NeIconCount := C;
+End;
+
+{ icone N d'un programme Windows (memorisee : une icone n'est creee qu'une fois) }
+Function NeIcon(Path : String; N : LongInt) : LongInt;
+Var K, C, H : LongInt; Key : String;
+Begin
+  Key := UpStr(Path) + ',' + IStr(N);
+  For K := 0 To NiN - 1 Do
+    If NiKey[K] = Key Then
+    Begin
+      NeIcon := NiH[K];
+      Exit;
+    End;
+  H := NeIconScan(Path, N, C);
+  If NiN < 64 Then
+  Begin
+    NiKey[NiN] := Key;
+    NiH[NiN] := H;
+    Inc(NiN);
+  End;
+  NeIcon := H;
+End;
+
+{ programme Windows (NE, systeme cible Windows) ? }
+Function IsWinExe(Path : String) : Boolean;
+Var H, Act, Got, NewP : Array[0..3] Of LongInt; B : Array[0..63] Of Byte; Rc, Ofs : LongInt;
+Begin
+  IsWinExe := False;
+  Rc := DosOpen(Z(Path), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0);
+  If Rc <> 0 Then Exit;
+  Got[0] := 0;
+  If (DosRead(H[0], LongInt(@B), 64, LongInt(@Got)) = 0) And (Got[0] = 64) And (B[0] = $4D) And (B[1] = $5A) And
+     (B[$18] >= $40) Then
+  Begin
+    Ofs := B[$3C] + B[$3D] * 256 + B[$3E] * 65536;
+    If DosSetFilePtr(H[0], Ofs, 0, LongInt(@NewP)) = 0 Then
+      If (DosRead(H[0], LongInt(@B), 64, LongInt(@Got)) = 0) And (Got[0] >= $38) And (B[0] = $4E) And (B[1] = $45) Then
+        IsWinExe := (B[$36] = 2) Or (B[$36] = 0) And ((B[$0C] And $8000) = 0);
+  End;
+  Dummy := DosClose(H[0]);
+End;
+
+{ programme MS-DOS (MZ sans en-tete NE, PE, LX ou LE) ? }
+Function IsDosExe(Path : String) : Boolean;
+Var H, Act, Got, NewP : Array[0..3] Of LongInt; B : Array[0..63] Of Byte; Rc, Ofs : LongInt;
+Begin
+  IsDosExe := False;
+  Rc := DosOpen(Z(Path), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0);
+  If Rc <> 0 Then Exit;
+  Got[0] := 0;
+  If (DosRead(H[0], LongInt(@B), 64, LongInt(@Got)) = 0) And (Got[0] >= 28) And
+     (((B[0] = $4D) And (B[1] = $5A)) Or ((B[0] = $5A) And (B[1] = $4D))) Then
+  Begin
+    IsDosExe := True;
+    If (Got[0] = 64) And (B[$18] >= $40) Then
+    Begin
+      Ofs := B[$3C] + B[$3D] * 256 + B[$3E] * 65536;
+      If (Ofs > 0) And (DosSetFilePtr(H[0], Ofs, 0, LongInt(@NewP)) = 0) Then
+        If (DosRead(H[0], LongInt(@B), 4, LongInt(@Got)) = 0) And (Got[0] = 4) Then
+          If ((B[0] = $4E) And (B[1] = $45)) Or ((B[0] = $50) And (B[1] = $45)) Or ((B[0] = $4C) And (B[1] = $58)) Or
+             ((B[0] = $4C) And (B[1] = $45)) Then IsDosExe := False;
+    End;
+  End;
+  Dummy := DosClose(H[0]);
+End;
+
+{ icone d'un programme integre ('*NOM' ou nom equivalent de Windows) }
+Function BuiltinIcon(N : String) : LongInt;
+Begin
+  N := UpStr(N);
+  If (N <> '') And (N[1] = '*') Then N := Copy(N, 2, 255);
+  N := NoExt(BaseName(N));
+  If (N = 'WINFILE') Or (N = 'FICHIERS') Then BuiltinIcon := IcFile
+  Else If (N = 'CONTROL') Or (N = 'CONFIG') Then BuiltinIcon := IcCtl
+  Else If (N = 'PRINTMAN') Or (N = 'IMPRIM') Then BuiltinIcon := IcPrn
+  Else If (N = 'CLIPBRD') Or (N = 'PRESSEPA') Then BuiltinIcon := IcClp
+  Else If (N = 'DOSPRMPT') Or (N = 'COMMAND') Or (N = 'DOS') Then BuiltinIcon := IcDos
+  Else If (N = 'SETUP') Or (N = 'INSTALL') Then BuiltinIcon := IcSetup
+  Else If (N = 'PIFEDIT') Then BuiltinIcon := IcPif
+  Else If (N = 'README') Then BuiltinIcon := IcRead
+  Else If (N = 'TASKMAN') Or (N = 'TASKS') Then BuiltinIcon := IcTasks
+  Else If (N = 'RUN') Then BuiltinIcon := IcRun
+  Else If (N = 'NOTEPAD') Or (N = 'BLOCNOTE') Then BuiltinIcon := IcNote
+  Else If (N = 'CLOCK') Or (N = 'HORLOGE') Then BuiltinIcon := IcClock
+  Else If (N = 'CALC') Or (N = 'CALCUL') Then BuiltinIcon := IcCalc
+  Else If (N = 'TAQUIN') Then BuiltinIcon := IcTaquin
+  Else If (N = 'PROGMAN') Then BuiltinIcon := IcPm
+  Else If (N = 'WRITE') Or (N = 'TEXTE') Then BuiltinIcon := IcWrite
+  Else If (N = 'PBRUSH') Or (N = 'DESSIN') Then BuiltinIcon := IcPaint
+  Else If (N = 'TERMINAL') Then BuiltinIcon := IcTerm
+  Else If (N = 'RECORDER') Or (N = 'ENREG') Then BuiltinIcon := IcRec
+  Else If (N = 'CARDFILE') Or (N = 'FICHES') Then BuiltinIcon := IcCard
+  Else If (N = 'CALENDAR') Or (N = 'AGENDA') Then BuiltinIcon := IcCal
+  Else If (N = 'PACKAGER') Or (N = 'EMBALL') Then BuiltinIcon := IcPack
+  Else If (N = 'COLONNES') Then BuiltinIcon := IcKlon
+  Else If (N = 'TERRAIN') Then BuiltinIcon := IcMine
+  Else BuiltinIcon := 0;
+End;
+
+{ icone d'une ligne de commande : programme integre, icone du programme
+  Windows, programme MS-DOS ou document }
+Function CmdIcon(Cmd : String) : LongInt;
+Var P, F, E : String; K, H : LongInt;
+Begin
+  CmdIcon := SysIcon(0);
+  Cmd := Trim(Cmd);
+  If Cmd = '' Then Exit;
+  P := Cmd;
+  K := Pos(' ', P);
+  If K > 0 Then P := Copy(P, 1, K - 1);
+  If P[1] = '*' Then
+  Begin
+    H := BuiltinIcon(P);
+    If H <> 0 Then CmdIcon := H;
+    Exit;
+  End;
+  E := ExtOf(P);
+  F := FindProgram(P);
+  If (F = '') And FileExistsZ(FullPath(P)) Then F := FullPath(P);
+  If (F <> '') And ((E = 'EXE') Or (E = '')) And IsWinExe(F) Then
+  Begin
+    H := NeIcon(F, 0);
+    If H <> 0 Then CmdIcon := H;
+    Exit;
+  End;
+  If (E = 'PIF') Or (E = 'COM') Or (E = 'BAT') Or ((F <> '') And (E = 'EXE') And IsDosExe(F)) Then
+  Begin
+    CmdIcon := IcDos;
+    Exit;
+  End;
+  H := BuiltinIcon(P);
+  If H <> 0 Then CmdIcon := H
+  Else If (E = 'TXT') Or (E = 'INI') Or (E = 'LOG') Or (E = 'DOC') Or (E = 'ME') Then CmdIcon := IcNote
+  Else If E = 'TTX' Then CmdIcon := IcWrite
+  Else If E = 'BMP' Then CmdIcon := IcPaint
+  Else If E = 'REC' Then CmdIcon := IcRec
+  Else If E = 'CRD' Then CmdIcon := IcCard
+  Else If E = 'CAL' Then CmdIcon := IcCal
+  Else If E = 'PKG' Then CmdIcon := IcPack;
+End;
+
+{ icone de l'element I d'apres ItIco ('', '#n' ou 'FICHIER,n') }
+Function ItemIconOf(I : LongInt) : LongInt;
+Var S, F : String; K, N, H : LongInt;
+Begin
+  S := ItIco[I];
+  ItemIconOf := CmdIcon(ItCmd[I]);
+  If S = '' Then Exit;
+  If S[1] = '#' Then
+  Begin
+    N := ValInt(Copy(S, 2, 255), -1);
+    If (N >= 0) And (N < IcTabN) And (IcTab[N] <> 0) Then ItemIconOf := IcTab[N];
+    Exit;
+  End;
+  K := Length(S);
+  While (K > 0) And (S[K] <> ',') Do Dec(K);
+  If K = 0 Then
+  Begin
+    F := S; N := 0;
+  End
+  Else
+  Begin
+    F := Copy(S, 1, K - 1);
+    N := ValInt(Copy(S, K + 1, 255), 0);
+  End;
+  H := NeIcon(F, N);
+  If H <> 0 Then ItemIconOf := H;
+End;
+
+Procedure ItemIconSet(I : LongInt);
+Begin
+  If (I >= 0) And (I < ItN) Then ItIcon[I] := ItemIconOf(I);
+End;
+
+Function AddItem(G : LongInt; Title, Cmd : String; Icon, Kind : LongInt) : LongInt;
 Begin
   AddItem := -1;
-  If (ItN >= MaxItem) Or (G < 0) Then Exit;
-  ItGrp[ItN] := G; ItTitle[ItN] := Title; ItCmd[ItN] := Cmd; ItIcon[ItN] := Icon; ItUser[ItN] := User;
+  If (ItN >= MaxItem) Or (G < 0) Or (G >= GrpN) Then Exit;
+  ItGrp[ItN] := G; ItTitle[ItN] := Title; ItCmd[ItN] := Cmd; ItKind[ItN] := Kind;
+  ItDir[ItN] := ''; ItIco[ItN] := ''; ItMin[ItN] := False; HotVk[ItN] := 0;
+  If Icon = 0 Then Icon := CmdIcon(Cmd);
+  ItIcon[ItN] := Icon;
   AddItem := ItN;
   Inc(ItN);
+  HotN := ItN;
+End;
+
+Procedure ItCopy(S, D : LongInt);
+Begin
+  ItGrp[D] := ItGrp[S]; ItTitle[D] := ItTitle[S]; ItCmd[D] := ItCmd[S]; ItIcon[D] := ItIcon[S];
+  ItKind[D] := ItKind[S]; ItMin[D] := ItMin[S]; ItDir[D] := ItDir[S]; ItIco[D] := ItIco[S]; HotVk[D] := HotVk[S];
 End;
 
 Procedure DelItem(K : LongInt);
 Var I : LongInt;
 Begin
   If (K < 0) Or (K >= ItN) Then Exit;
-  For I := K To ItN - 2 Do
-  Begin
-    ItGrp[I] := ItGrp[I + 1]; ItTitle[I] := ItTitle[I + 1]; ItCmd[I] := ItCmd[I + 1];
-    ItIcon[I] := ItIcon[I + 1]; ItUser[I] := ItUser[I + 1];
-  End;
+  For I := K To ItN - 2 Do ItCopy(I + 1, I);
   Dec(ItN);
+  HotN := ItN;
+End;
+
+{ l'element K passe a la fin de la liste (dernier de son groupe) }
+Procedure ItemToEnd(K : LongInt);
+Var I : LongInt;
+Begin
+  If (K < 0) Or (K >= ItN - 1) Or (ItN >= MaxItem) Then Exit;
+  ItCopy(K, ItN);
+  For I := K To ItN - 1 Do ItCopy(I + 1, I);
 End;
 
 { K-ieme element du groupe G (indice global, -1 si absent) }
@@ -16775,23 +18598,153 @@ Begin
   GrpCount := N;
 End;
 
-{ programme Windows (NE, systeme cible Windows) ? }
-Function IsWinExe(Path : String) : Boolean;
-Var H, Act, Got, NewP : Array[0..3] Of LongInt; B : Array[0..63] Of Byte; Rc, Ofs : LongInt;
+{ supprime le groupe G et ses elements (la fenetre est detruite par l'appelant) }
+Procedure DelGroup(G : LongInt);
+Var I : LongInt;
 Begin
-  IsWinExe := False;
-  Rc := DosOpen(Z(Path), LongInt(@H), LongInt(@Act), 0, 0, 1, $40, 0);
-  If Rc <> 0 Then Exit;
-  Got[0] := 0;
-  If (DosRead(H[0], LongInt(@B), 64, LongInt(@Got)) = 0) And (Got[0] = 64) And (B[0] = $4D) And (B[1] = $5A) And
-     (B[$18] >= $40) Then
+  If (G < 0) Or (G >= GrpN) Then Exit;
+  For I := ItN - 1 Downto 0 Do
+    If ItGrp[I] = G Then DelItem(I);
+  For I := 0 To ItN - 1 Do
+    If ItGrp[I] > G Then Dec(ItGrp[I]);
+  For I := G To GrpN - 2 Do
   Begin
-    Ofs := B[$3C] + B[$3D] * 256 + B[$3E] * 65536;
-    If DosSetFilePtr(H[0], Ofs, 0, LongInt(@NewP)) = 0 Then
-      If (DosRead(H[0], LongInt(@B), 64, LongInt(@Got)) = 0) And (Got[0] >= $38) And (B[0] = $4E) And (B[1] = $45) Then
-        IsWinExe := (B[$36] = 2) Or (B[$36] = 0) And ((B[$0C] And $8000) = 0);
+    GrpName[I] := GrpName[I + 1]; GrpFile[I] := GrpFile[I + 1]; GrpWin[I] := GrpWin[I + 1]; GrpSel[I] := GrpSel[I + 1];
+    GrpX[I] := GrpX[I + 1]; GrpY[I] := GrpY[I + 1]; GrpCx[I] := GrpCx[I + 1]; GrpCy[I] := GrpCy[I + 1];
+    GrpSt[I] := GrpSt[I + 1];
+    If (GrpWin[I] > 0) And WUsed[GrpWin[I]] Then SetCD(GrpWin[I], 0, I + 1);
   End;
-  Dummy := DosClose(H[0]);
+  Dec(GrpN);
+End;
+
+Function ItemByCmd(C : String) : LongInt;
+Var I : LongInt;
+Begin
+  ItemByCmd := -1;
+  C := UpStr(Trim(C));
+  For I := 0 To ItN - 1 Do
+    If UpStr(ItCmd[I]) = C Then
+    Begin
+      ItemByCmd := I;
+      Exit;
+    End;
+End;
+
+Function Retired(S : String) : Boolean;
+Var I : LongInt;
+Begin
+  Retired := False;
+  S := UpStr(S);
+  For I := 0 To RetireN - 1 Do
+    If UpStr(Retire[I]) = S Then
+    Begin
+      Retired := True;
+      Exit;
+    End;
+End;
+
+Procedure AddRetire(S : String);
+Begin
+  If (S = '') Or Retired(S) Or (RetireN >= MaxRetire) Then Exit;
+  Retire[RetireN] := S;
+  Inc(RetireN);
+End;
+
+{ groupes fournis par WIN-OS/2, dans l'ordre de Windows 3.1 }
+Function DefGroup(K : LongInt; Var N, F : String) : Boolean;
+Begin
+  DefGroup := True;
+  Case K Of
+    0 : Begin N := 'Principal'; F := 'MAIN.GRP'; End;
+    1 : Begin N := 'Accessoires'; F := 'ACCESSOR.GRP'; End;
+    2 : Begin N := 'Jeux'; F := 'GAMES.GRP'; End;
+    3 : Begin N := 'D'#130'marrage'; F := 'STARTUP.GRP'; End;
+    4 : Begin N := 'Applications'; F := 'APPLICAT.GRP'; End;
+  Else
+    DefGroup := False;
+  End;
+End;
+
+{ elements fournis par WIN-OS/2 : K -> groupe, titre, commande }
+Function DefItem(K : LongInt; Var G, T, C : String) : Boolean;
+Begin
+  DefItem := True;
+  G := 'Principal';
+  Case K Of
+    0 : Begin T := 'Gestionnaire de fichiers'; C := '*WINFILE'; End;
+    1 : Begin T := 'Panneau de configuration'; C := '*CONTROL'; End;
+    2 : Begin T := 'Gestionnaire d''impression'; C := '*PRINTMAN'; End;
+    3 : Begin T := 'Presse-papiers'; C := '*CLIPBRD'; End;
+    4 : Begin T := 'Invite MS-DOS'; C := '*DOSPRMPT'; End;
+    5 : Begin T := 'Installation de Windows'; C := '*SETUP'; End;
+    6 : Begin T := #144'diteur de PIF'; C := '*PIFEDIT'; End;
+    7 : Begin T := 'Lisez-moi WIN-OS/2'; C := '*README'; End;
+    8 : Begin T := 'Liste des t'#131'ches'; C := '*TASKMAN'; End;
+    9 : Begin T := 'Ex'#130'cuter...'; C := '*RUN'; End;
+    10 : Begin G := 'Accessoires'; T := 'Traitement de texte'; C := '*WRITE'; End;
+    11 : Begin G := 'Accessoires'; T := 'Dessin'; C := '*PBRUSH'; End;
+    12 : Begin G := 'Accessoires'; T := 'Terminal'; C := '*TERMINAL'; End;
+    13 : Begin G := 'Accessoires'; T := 'Bloc-notes'; C := '*NOTEPAD'; End;
+    14 : Begin G := 'Accessoires'; T := 'Enregistreur'; C := '*RECORDER'; End;
+    15 : Begin G := 'Accessoires'; T := 'Fiches'; C := '*CARDFILE'; End;
+    16 : Begin G := 'Accessoires'; T := 'Agenda'; C := '*CALENDAR'; End;
+    17 : Begin G := 'Accessoires'; T := 'Calculatrice'; C := '*CALC'; End;
+    18 : Begin G := 'Accessoires'; T := 'Horloge'; C := '*CLOCK'; End;
+    19 : Begin G := 'Accessoires'; T := 'Empaqueteur d''objets'; C := '*PACKAGER'; End;
+    20 : Begin G := 'Jeux'; T := 'Sept colonnes'; C := '*COLONNES'; End;
+    21 : Begin G := 'Jeux'; T := 'Terrain min'#130; C := '*TERRAIN'; End;
+    22 : Begin G := 'Jeux'; T := 'Taquin'; C := '*TAQUIN'; End;
+  Else
+    DefItem := False;
+  End;
+End;
+
+Function IsDefGroup(N : String) : Boolean;
+Var K : LongInt; G, F : String;
+Begin
+  IsDefGroup := False;
+  K := 0;
+  While DefGroup(K, G, F) Do
+  Begin
+    If UpStr(G) = UpStr(N) Then IsDefGroup := True;
+    Inc(K);
+  End;
+End;
+
+Function IsDefCmd(C : String) : Boolean;
+Var K : LongInt; G, T, D : String;
+Begin
+  IsDefCmd := False;
+  K := 0;
+  While DefItem(K, G, T, D) Do
+  Begin
+    If UpStr(D) = UpStr(Trim(C)) Then IsDefCmd := True;
+    Inc(K);
+  End;
+End;
+
+{ groupes et elements fournis par WIN-OS/2 qui manquent (sauf ceux que
+  l'utilisateur a supprimes) }
+Procedure PmDefaults;
+Var K, G : LongInt; N, F, T, C : String;
+Begin
+  K := 0;
+  While DefGroup(K, N, F) Do
+  Begin
+    If (FindGroup(N) < 0) And Not Retired('#' + N) Then
+    Begin
+      G := AddGroup(N);
+      If G >= 0 Then GrpFile[G] := F;
+    End;
+    Inc(K);
+  End;
+  K := 0;
+  While DefItem(K, N, T, C) Do
+  Begin
+    G := FindGroup(N);
+    If (G >= 0) And Not Retired(C) And (ItemByCmd(C) < 0) Then Dummy := AddItem(G, T, C, 0, 0);
+    Inc(K);
+  End;
 End;
 
 { programmes Windows d'un repertoire -> groupe G }
@@ -16806,12 +18759,12 @@ Begin
     For I := 0 To Buf[28] - 1 Do Nm := Nm + Chr(Buf[29 + I]);
     Nm := UpStr(Nm);
     P := Dir + '\' + Nm;
-    If (Nm <> 'WINOS2.EXE') And IsWinExe(P) Then
+    If (Nm <> 'WINOS2.EXE') And Not Retired(P) And (ItemByCmd(P) < 0) And IsWinExe(P) Then
     Begin
       Nm := NoExt(Nm);
       For I := 2 To Length(Nm) Do
         If (Nm[I] >= 'A') And (Nm[I] <= 'Z') Then Nm[I] := Chr(Ord(Nm[I]) + 32);
-      Dummy := AddItem(G, Nm, P, SysIcon(0), False);
+      Dummy := AddItem(G, Nm, P, 0, 2);
     End;
     N := 1;
     Rc := DosFindNext(H, LongInt(@Buf), 300, LongInt(@N));
@@ -16819,66 +18772,240 @@ Begin
   If H <> -1 Then Dummy := DosFindClose(H);
 End;
 
-{ PROGMAN.INI : elements ajoutes par l'utilisateur (Groupe|Titre|Commande) }
+{ PROGMAN.INI
+  Version 2 (ecrite par cette version) :
+    Version=2, Reduire=, Reorganiser=, Enregistrer=, Fenetre=x,y,cx,cy,etat
+    Groupe=Nom|FICHIER.GRP|x,y,cx,cy,etat
+    Element=Groupe|Titre|Commande
+    Options=Repertoire|Touche|Icone|Reduit   (de l'element qui precede)
+    Retire=*COMMANDE ou #Groupe              (fourni par WIN-OS/2, supprime)
+  Version 1 (versions precedentes) : Reduire=1 et des lignes
+  Groupe|Titre|Commande : relue telle quelle, les elements fournis par
+  WIN-OS/2 viennent d'abord. }
 Procedure PmLoadIni;
-Var P, Size, I, K, G : LongInt; L, S, Gn, Tt : String;
-Begin
-  P := ReadFileAll(PmIniName, Size);
-  If P = 0 Then Exit;
-  L := '';
-  For I := 0 To Size Do
+Var P, Size, Last : LongInt; V2 : Boolean;
+
+  Function Field(Var S : String) : String;
+  Var K : LongInt;
   Begin
-    If (I = Size) Or (RdB(P + I) = 10) Or (RdB(P + I) = 13) Then
+    K := Pos('|', S);
+    If K = 0 Then
     Begin
-      L := Trim(L);
-      If UpStr(L) = 'REDUIRE=1' Then PmMinOnRun := True;
-      K := Pos('|', L);
-      If (K > 1) And (L[1] <> ';') Then
-      Begin
-        Gn := Copy(L, 1, K - 1);
-        S := Copy(L, K + 1, 255);
-        K := Pos('|', S);
-        If K > 1 Then
-        Begin
-          Tt := Copy(S, 1, K - 1);
-          S := Copy(S, K + 1, 255);
-          G := AddGroup(Gn);
-          If (G >= 0) And (Trim(S) <> '') Then Dummy := AddItem(G, Tt, Trim(S), SysIcon(0), True);
-        End;
-      End;
-      L := '';
+      Field := S;
+      S := '';
     End
-    Else If Length(L) < 250 Then L := L + Chr(RdB(P + I));
+    Else
+    Begin
+      Field := Copy(S, 1, K - 1);
+      S := Copy(S, K + 1, 255);
+    End;
   End;
-  FreeMem(Pointer(P), Size + 16);
+
+  Function Num(Var S : String) : LongInt;
+  Var K : LongInt;
+  Begin
+    K := Pos(',', S);
+    If K = 0 Then
+    Begin
+      Num := ValInt(S, 0);
+      S := '';
+    End
+    Else
+    Begin
+      Num := ValInt(Copy(S, 1, K - 1), 0);
+      S := Copy(S, K + 1, 255);
+    End;
+  End;
+
+  Procedure Line(L : String; Pass : LongInt);
+  Var K, B, G, I : LongInt; Key, V, Gn, T, F : String;
+  Begin
+    L := Trim(L);
+    If (L = '') Or (L[1] = ';') Or (L[1] = '[') Then Exit;
+    K := Pos('=', L);
+    B := Pos('|', L);
+    If (B > 1) And ((K = 0) Or (B < K)) Then
+    Begin
+      { ligne de la version 1 : Groupe|Titre|Commande }
+      If (Pass <> 2) Or V2 Then Exit;
+      Gn := Field(L);
+      T := Field(L);
+      L := Trim(L);
+      G := AddGroup(Gn);
+      If (G >= 0) And (L <> '') And (ItemByCmd(L) < 0) Then Dummy := AddItem(G, T, L, 0, 1);
+      Exit;
+    End;
+    If K < 2 Then Exit;
+    Key := UpStr(Trim(Copy(L, 1, K - 1)));
+    V := Trim(Copy(L, K + 1, 255));
+    If Pass = 1 Then
+    Begin
+      If Key = 'VERSION' Then V2 := ValInt(V, 1) >= 2
+      Else If Key = 'REDUIRE' Then PmMinOnRun := V = '1'
+      Else If Key = 'REORGANISER' Then PmAutoArr := V = '1'
+      Else If Key = 'ENREGISTRER' Then PmSaveExit := V = '1'
+      Else If Key = 'FENETRE' Then
+        For I := 0 To 4 Do PmPos[I] := Num(V)
+      Else If Key = 'RETIRE' Then AddRetire(V);
+      Exit;
+    End;
+    If Not V2 Then Exit;
+    If Key = 'GROUPE' Then
+    Begin
+      Gn := Field(V);
+      F := Trim(Field(V));
+      If Gn = '' Then Exit;
+      G := AddGroup(Gn);
+      If G < 0 Then Exit;
+      If F <> '' Then GrpFile[G] := F;
+      GrpX[G] := Num(V); GrpY[G] := Num(V); GrpCx[G] := Num(V); GrpCy[G] := Num(V); GrpSt[G] := Num(V);
+      If (GrpCx[G] < 60) Or (GrpCy[G] < 40) Then GrpSt[G] := 0;
+    End
+    Else If Key = 'ELEMENT' Then
+    Begin
+      Gn := Field(V);
+      T := Field(V);
+      V := Trim(V);
+      Last := -1;
+      G := AddGroup(Gn);
+      If (G >= 0) And (V <> '') Then Last := AddItem(G, T, V, 0, 1);
+    End
+    Else If (Key = 'OPTIONS') And (Last >= 0) Then
+    Begin
+      ItDir[Last] := Trim(Field(V));
+      HotVk[Last] := ValInt(Field(V), 0);
+      ItIco[Last] := Trim(Field(V));
+      ItMin[Last] := Trim(Field(V)) = '1';
+      If ItIco[Last] <> '' Then ItemIconSet(Last);
+      Last := -1;
+    End;
+  End;
+
+  Procedure Scan(Pass : LongInt);
+  Var I : LongInt; L : String;
+  Begin
+    If P = 0 Then Exit;
+    L := '';
+    For I := 0 To Size Do
+    Begin
+      If (I = Size) Or (RdB(P + I) = 10) Or (RdB(P + I) = 13) Then
+      Begin
+        If L <> '' Then Line(L, Pass);
+        L := '';
+      End
+      Else If Length(L) < 254 Then L := L + Chr(RdB(P + I));
+    End;
+  End;
+
+Var G : LongInt;
+Begin
+  GrpN := 0; ItN := 0; HotN := 0; RetireN := 0; Last := -1;
+  For G := 0 To 4 Do PmPos[G] := 0;
+  V2 := False;
+  P := ReadFileAll(PmIniName, Size);
+  Scan(1);
+  If V2 Then
+  Begin
+    Scan(2);
+    PmDefaults;
+  End
+  Else
+  Begin
+    PmDefaults;
+    Scan(2);
+  End;
+  If P <> 0 Then FreeMem(Pointer(P), Size + 16);
+  { programmes Windows trouves dans C:\WINOS2 et C:\ }
+  G := FindGroup('Applications');
+  If G >= 0 Then
+  Begin
+    ScanWinApps(WinDir, G);
+    ScanWinApps('C:', G);
+  End;
+End;
+
+{ position des fenetres de groupe (pour Enregistrer la configuration) }
+Procedure PmGrabPos;
+Var G, C : LongInt;
+Begin
+  If (PmWin <= 0) Or Not WUsed[PmWin] Or (PmClient <= 0) Or Not WUsed[PmClient] Then Exit;
+  If (WStyle[PmWin] And WS_MINIMIZE) = 0 Then
+  Begin
+    PmPos[0] := WX1[PmWin]; PmPos[1] := WY1[PmWin];
+    PmPos[2] := WX2[PmWin] - WX1[PmWin]; PmPos[3] := WY2[PmWin] - WY1[PmWin];
+    PmPos[4] := 1 + Ord((WStyle[PmWin] And WS_MAXIMIZE) <> 0);
+  End;
+  For G := 0 To GrpN - 1 Do
+  Begin
+    C := GrpWin[G];
+    If (C <= 0) Or Not WUsed[C] Then Continue;
+    If (WStyle[C] And WS_MINIMIZE) <> 0 Then
+    Begin
+      If GrpSt[G] <> 0 Then GrpSt[G] := 2;
+    End
+    Else
+    Begin
+      GrpX[G] := WX1[C] - WCX1[PmClient]; GrpY[G] := WY1[C] - WCY1[PmClient];
+      GrpCx[G] := WX2[C] - WX1[C]; GrpCy[G] := WY2[C] - WY1[C];
+      GrpSt[G] := 1;
+    End;
+  End;
 End;
 
 Procedure PmSaveIni;
-Var B : Array[0..8191] Of Byte; N, I : LongInt; S : String;
+Var B, N, I, G : LongInt; P : Pointer;
 
   Procedure Put(S : String);
   Var K : LongInt;
   Begin
     For K := 1 To Length(S) Do
-      If N < 8190 Then
+      If N < 32760 Then
       Begin
-        B[N] := Ord(S[K]);
+        WrB(B + N, Ord(S[K]));
         Inc(N);
       End;
   End;
 
+  Function B01(V : Boolean) : String;
+  Begin
+    If V Then B01 := '1' Else B01 := '0';
+  End;
+
 Begin
+  GetMem(P, 32768);
+  If P = Nil Then Exit;
+  B := LongInt(P);
   N := 0;
-  Put('; Gestionnaire de programmes de WIN-OS/2 (OS2-Zero)' + #13#10);
-  Put('; Groupe|Titre|Ligne de commande' + #13#10);
-  If PmMinOnRun Then Put('Reduire=1' + #13#10) Else Put('Reduire=0' + #13#10);
+  Put('; Gestionnaire de programmes de WIN-OS/2 (OS2-Zero)'#13#10);
+  Put('; Groupe=Nom|Fichier|x,y,largeur,hauteur,etat (0 aucun, 1 ouvert, 2 en icone)'#13#10);
+  Put('; Element=Groupe|Titre|Commande'#13#10);
+  Put('; Options=Repertoire|Touche (Ctrl+Alt)|Icone (#n ou FICHIER,n)|Reduit'#13#10);
+  Put('; Retire=element (*COMMANDE) ou groupe (#Nom) fourni par WIN-OS/2 et supprime'#13#10);
+  Put('[Parametres]'#13#10);
+  Put('Version=2'#13#10);
+  Put('Reduire=' + B01(PmMinOnRun) + #13#10);
+  Put('Reorganiser=' + B01(PmAutoArr) + #13#10);
+  Put('Enregistrer=' + B01(PmSaveExit) + #13#10);
+  If PmPos[4] <> 0 Then
+    Put('Fenetre=' + IStr(PmPos[0]) + ',' + IStr(PmPos[1]) + ',' + IStr(PmPos[2]) + ',' + IStr(PmPos[3]) + ',' + IStr(PmPos[4]) + #13#10);
+  Put('[Groupes]'#13#10);
+  For G := 0 To GrpN - 1 Do
+    Put('Groupe=' + GrpName[G] + '|' + GrpFile[G] + '|' + IStr(GrpX[G]) + ',' + IStr(GrpY[G]) + ',' + IStr(GrpCx[G]) + ',' +
+        IStr(GrpCy[G]) + ',' + IStr(GrpSt[G]) + #13#10);
+  Put('[Elements]'#13#10);
   For I := 0 To ItN - 1 Do
-    If ItUser[I] Then
+    If ItKind[I] <> 2 Then
     Begin
-      S := GrpName[ItGrp[I]] + '|' + ItTitle[I] + '|' + ItCmd[I] + #13#10;
-      Put(S);
+      Put('Element=' + GrpName[ItGrp[I]] + '|' + ItTitle[I] + '|' + ItCmd[I] + #13#10);
+      Put('Options=' + ItDir[I] + '|' + IStr(HotVk[I]) + '|' + ItIco[I] + '|' + B01(ItMin[I]) + #13#10);
     End;
-  Dummy := Ord(WriteFileAll(PmIniName, LongInt(@B), N));
+  If RetireN > 0 Then
+  Begin
+    Put('[Retires]'#13#10);
+    For I := 0 To RetireN - 1 Do Put('Retire=' + Retire[I] + #13#10);
+  End;
+  Dummy := Ord(WriteFileAll(PmIniName, B, N));
+  FreeMem(P, 32768);
 End;
 
 { ---- disposition des icones d'un groupe ---- }
@@ -16886,7 +19013,8 @@ End;
 Function GrpCols(W : LongInt) : LongInt;
 Var C : LongInt;
 Begin
-  C := (WCX2[W] - WCX1[W]) Div 88;
+  If IcSpace < 64 Then IcSpace := 112;
+  C := (WCX2[W] - WCX1[W]) Div IcSpace;
   If C < 1 Then C := 1;
   GrpCols := C;
 End;
@@ -16895,7 +19023,7 @@ Procedure GrpCell(W, K : LongInt; Var X, Y : LongInt);
 Var C : LongInt;
 Begin
   C := GrpCols(W);
-  X := WCX1[W] + 4 + (K Mod C) * 88;
+  X := WCX1[W] + 4 + (K Mod C) * IcSpace;
   Y := WCY1[W] + 4 + (K Div C) * 68;
 End;
 
@@ -16914,7 +19042,7 @@ Begin
   For K := 0 To N - 1 Do
   Begin
     GrpCell(W, K, Cx, Cy);
-    If (X >= Cx + 8) And (X < Cx + 80) And (Y >= Cy) And (Y < Cy + 66) Then
+    If (X >= Cx + IcSpace Div 2 - 38) And (X < Cx + IcSpace Div 2 + 38) And (Y >= Cy) And (Y < Cy + 66) Then
     Begin
       GrpHit := K;
       Exit;
@@ -16922,36 +19050,44 @@ Begin
   End;
 End;
 
+{ titre d'une icone sur une ou deux lignes de N caracteres au plus
+  (coupure au dernier espace ou trait d'union qui tient sur la ligne) }
+Procedure IconTitle(T : String; N : LongInt; Var L1, L2 : String);
+Var J : LongInt;
+Begin
+  L2 := '';
+  If N < 6 Then N := 6;
+  If Length(T) > N Then
+  Begin
+    J := N;
+    While (J > 0) And (T[J] <> ' ') And (T[J] <> '-') Do Dec(J);
+    If J = 0 Then
+    Begin
+      J := Pos(' ', T);
+      If (J = 0) Or (J > N + 2) Then J := N;
+    End;
+    L1 := Trim(Copy(T, 1, J));
+    L2 := Trim(Copy(T, J + 1, 255));
+    If Length(L2) > N Then L2 := Copy(L2, 1, N - 1) + '.';
+  End
+  Else L1 := T;
+End;
+
 Procedure GrpPaint(W : LongInt);
-Var G, K, N, X, Y, I, J, Tw, Fg, Bg : LongInt; T, L1, L2 : String;
+Var G, K, N, X, Y, I, Tw, Fg, Bg, Hx : LongInt; L1, L2 : String;
 Begin
   G := GrpOf(W);
   If (G < 0) Or Not WVisible(W) Then Exit;
   MapCheck;
   ClipSet(W, WCX1[W], WCY1[W], WCX2[W], WCY2[W]);
   N := GrpCount(G);
+  Hx := IcSpace Div 2;
   For K := 0 To N - 1 Do
   Begin
     I := GrpItem(G, K);
     GrpCell(W, K, X, Y);
-    DrawIconAt(X + 28, Y + 2, ItIcon[I]);
-    T := ItTitle[I];
-    L2 := '';
-    If Length(T) > 12 Then
-    Begin
-      { coupure au dernier espace des 12 premiers caracteres }
-      J := 12;
-      While (J > 0) And (T[J] <> ' ') Do Dec(J);
-      If J = 0 Then
-      Begin
-        J := Pos(' ', T);
-        If (J = 0) Or (J > 14) Then J := 12;
-      End;
-      L1 := Trim(Copy(T, 1, J));
-      L2 := Trim(Copy(T, J + 1, 255));
-      If Length(L2) > 12 Then L2 := Copy(L2, 1, 11) + '.';
-    End
-    Else L1 := T;
+    DrawIconAt(X + Hx - 16, Y + 2, ItIcon[I]);
+    IconTitle(ItTitle[I], (IcSpace - 4) Div 8, L1, L2);
     If (K = GrpSel[G]) And (RdL(WCD[PmClient]) = W) Then
     Begin
       Fg := SysC(COLOR_HIGHLIGHTTEXT); Bg := SysC(COLOR_HIGHLIGHT);
@@ -16961,20 +19097,68 @@ Begin
       Fg := SysC(COLOR_WINDOWTEXT); Bg := -1;
     End;
     Tw := TextW(L1, False);
-    Dummy := CText(X + 44 - Tw Div 2, Y + 36, L1, Fg, Bg, False);
+    Dummy := CText(X + Hx - Tw Div 2, Y + 36, L1, Fg, Bg, False);
     If L2 <> '' Then
     Begin
       Tw := TextW(L2, False);
-      Dummy := CText(X + 44 - Tw Div 2, Y + 52, L2, Fg, Bg, False);
+      Dummy := CText(X + Hx - Tw Div 2, Y + 52, L2, Fg, Bg, False);
     End;
   End;
+End;
+
+{ groupe et element selectionnes (indice global, -1) }
+Function SelItem : LongInt;
+Var C, G : LongInt;
+Begin
+  SelItem := -1;
+  If (PmClient <= 0) Or Not WUsed[PmClient] Then Exit;
+  C := RdL(WCD[PmClient]);
+  If (C <= 0) Or Not WUsed[C] Or ((WStyle[C] And WS_MINIMIZE) <> 0) Then Exit;
+  G := GrpOf(C);
+  If (G < 0) Or (GrpSel[G] < 0) Then Exit;
+  SelItem := GrpItem(G, GrpSel[G]);
+End;
+
+Function ActiveGroup : LongInt;
+Var C : LongInt;
+Begin
+  ActiveGroup := -1;
+  If (PmClient <= 0) Or Not WUsed[PmClient] Then Exit;
+  C := RdL(WCD[PmClient]);
+  If (C > 0) And WUsed[C] Then ActiveGroup := GrpOf(C);
 End;
 
 Procedure RunItem(I : LongInt);
 Begin
   If (I < 0) Or (I >= ItN) Then Exit;
   If PmMinOnRun And (PmWin > 0) And WUsed[PmWin] And (Copy(ItCmd[I], 1, 1) <> '*') Then ShowWin(PmWin, 6);
+  RunDir := ItDir[I];
+  If ItMin[I] Then RunShow := 7 Else RunShow := 1;
   RunCmd(ItCmd[I]);
+  RunDir := '';
+  RunShow := 1;
+End;
+
+{ touche de raccourci (Ctrl+Alt+touche) : active la fenetre de l'element
+  si elle est ouverte, sinon lance l'element }
+Procedure HotkeyRun(I : LongInt);
+Var C : LongInt; T : String;
+Begin
+  If (I < 0) Or (I >= ItN) Then Exit;
+  T := UpStr(ItTitle[I]);
+  C := WChild[1];
+  While C <> 0 Do
+  Begin
+    If ((WStyle[C] And WS_VISIBLE) <> 0) And ((WStyle[C] And WS_CAPTION) = WS_CAPTION) And (C <> PmWin) And
+       (T <> '') And (Pos(T, UpStr(WText(C))) > 0) Then
+    Begin
+      If (WStyle[C] And WS_MINIMIZE) <> 0 Then ShowWin(C, 9);
+      SetActive(C, False);
+      Exit;
+    End;
+    C := WNext[C];
+  End;
+  RunItem(I);
 End;
 
 Function GroupProc(W, Msg, Wp, Lp : LongInt) : LongInt;
@@ -17004,6 +19188,9 @@ Begin
         End;
         If (Msg = WM_LBUTTONDBLCLK) And (K >= 0) Then RunItem(GrpItem(G, K));
       End;
+    WM_SYSKEYDOWN :
+      If Wp = VK_RETURN Then Dummy := Ord(PostMsg(PmWin, WM_COMMAND, cPmProps, 0))
+      Else GroupProc := DefWnd(W, Msg, Wp, Lp);
     WM_KEYDOWN :
       If G >= 0 Then
       Begin
@@ -17019,9 +19206,13 @@ Begin
           VK_END : K := N - 1;
           VK_RETURN : If K >= 0 Then RunItem(GrpItem(G, K));
           VK_DELETE : Dummy := Ord(PostMsg(PmWin, WM_COMMAND, cPmDelete, 0));
+          $73 : If KeyDown[VK_SHIFT] Then Dummy := Ord(PostMsg(PmWin, WM_COMMAND, cPmTile, 0));
+          $74 : If KeyDown[VK_SHIFT] Then Dummy := Ord(PostMsg(PmWin, WM_COMMAND, cPmCascade, 0));
+          $76 : Dummy := Ord(PostMsg(PmWin, WM_COMMAND, cPmMove, 0));
+          $77 : Dummy := Ord(PostMsg(PmWin, WM_COMMAND, cPmCopy, 0));
         End;
-        If K < 0 Then K := 0;
         If K >= N Then K := N - 1;
+        If (K < 0) And (N > 0) Then K := 0;
         If K <> GrpSel[G] Then
         Begin
           GrpSel[G] := K;
@@ -17069,7 +19260,7 @@ Procedure ArrangeIcons(P : LongInt);
 Var C, N, Per, X, Y : LongInt;
 Begin
   If (P <= 0) Or Not WUsed[P] Then Exit;
-  Per := (WCX2[P] - WCX1[P] - 16) Div 76;
+  Per := (WCX2[P] - WCX1[P] - 16) Div 104;
   If Per < 1 Then Per := 1;
   N := 0;
   C := WChild[P];
@@ -17077,7 +19268,7 @@ Begin
   Begin
     If ((WStyle[C] And WS_MINIMIZE) <> 0) And ((WStyle[C] And WS_VISIBLE) <> 0) Then
     Begin
-      X := WCX1[P] + 8 + (N Mod Per) * 76 + 22;
+      X := WCX1[P] + 8 + (N Mod Per) * 104 + 36;
       Y := WCY2[P] - 56 - (N Div Per) * 64;
       MoveWin(C, X, Y, X + 32, Y + 32, True);
       Inc(N);
@@ -17087,60 +19278,382 @@ Begin
   If P = 1 Then Expose(0, 0, ScrW, ScrH) Else InvalClient(P);
 End;
 
-{ groupe et element selectionnes (indice global, -1) }
-Function SelItem : LongInt;
-Var C, G : LongInt;
+Procedure RefreshGroup(G : LongInt);
 Begin
-  SelItem := -1;
-  If (PmClient <= 0) Or Not WUsed[PmClient] Then Exit;
-  C := RdL(WCD[PmClient]);
-  If (C <= 0) Or Not WUsed[C] Or ((WStyle[C] And WS_MINIMIZE) <> 0) Then Exit;
-  G := GrpOf(C);
-  If (G < 0) Or (GrpSel[G] < 0) Then Exit;
-  SelItem := GrpItem(G, GrpSel[G]);
+  If (G >= 0) And (G < GrpN) And (GrpWin[G] > 0) And WUsed[GrpWin[G]] Then InvalClient(GrpWin[G]);
 End;
 
-Function ActiveGroup : LongInt;
-Var C : LongInt;
+{ liste des groupes du menu Fenetre }
+Procedure PmWinList;
+Var M, I, G : LongInt;
 Begin
-  ActiveGroup := -1;
-  If (PmClient <= 0) Or Not WUsed[PmClient] Then Exit;
-  C := RdL(WCD[PmClient]);
-  If (C > 0) And WUsed[C] Then ActiveGroup := GrpOf(C);
+  If PmWinMenu = 0 Then Exit;
+  M := MnOf(PmWinMenu);
+  If M < 0 Then Exit;
+  While MnN[M] > PmWinFixed Do MenuRemove(PmWinMenu, MnN[M] - 1);
+  For I := 0 To GrpN - 1 Do MAdd(PmWinMenu, cPmGroup0 + I, '&' + IStr(I + 1) + ' ' + GrpName[I]);
+  G := ActiveGroup;
+  If G >= 0 Then MCheck(PmWinMenu, cPmGroup0 + G, True);
 End;
 
-{ Nouvel element / Proprietes : Description, Ligne de commande, Groupe }
-Function ItemDialog(Title : String; Var T, Cmd : String; Var G : LongInt) : Boolean;
-Var D, Et, Ec, Cb, Id, I : LongInt; S : String;
+{ ---- touche de raccourci (controle HOTKEY des boites de l'hote) ---- }
+
+Function HotName(V : LongInt) : String;
 Begin
-  ItemDialog := False;
-  D := HostDlgNew(PmWin, Title, 440, 150);
+  If V = 0 Then HotName := 'Aucune'
+  Else If (V >= $70) And (V <= $7B) Then HotName := 'Ctrl+Alt+F' + IStr(V - $6F)
+  Else HotName := 'Ctrl+Alt+' + Chr(V);
+End;
+
+Function HotkeyProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var X1, Y1, X2, Y2, F : LongInt;
+Begin
+  HotkeyProc := 0;
+  Case Msg Of
+    WM_GETDLGCODE : HotkeyProc := DLGC_WANTCHARS Or DLGC_WANTARROWS;
+    WM_PAINT :
+      Begin
+        HotkeyProc := DefWnd(W, Msg, Wp, Lp);
+        If Not WVisible(W) Then Exit;
+        MapCheck;
+        X1 := WCX1[W]; Y1 := WCY1[W]; X2 := WCX2[W]; Y2 := WCY2[W];
+        ClipSet(W, X1, Y1, X2, Y2);
+        CFill(X1, Y1, X2, Y2, SysC(COLOR_WINDOW));
+        CRect(X1, Y1, X2, Y2, C_BLACK);
+        F := SysC(COLOR_WINDOWTEXT);
+        If FocusW = W Then
+        Begin
+          Dummy := CText(X1 + 4, Y1 + (Y2 - Y1 - 16) Div 2, HotName(CD(W, 0)), SysC(COLOR_HIGHLIGHTTEXT), SysC(COLOR_HIGHLIGHT), False);
+        End
+        Else Dummy := CText(X1 + 4, Y1 + (Y2 - Y1 - 16) Div 2, HotName(CD(W, 0)), F, -1, False);
+        Dirty(X1, Y1, X2, Y2);
+      End;
+    WM_ERASEBKGND : HotkeyProc := 1;
+    WM_LBUTTONDOWN : SetFocusW(W);
+    WM_SETFOCUS, WM_KILLFOCUS : InvalW(W, WX1[W], WY1[W], WX2[W], WY2[W], False);
+    WM_KEYDOWN :
+      Begin
+        F := -1;
+        If ((Wp >= $41) And (Wp <= $5A)) Or ((Wp >= $30) And (Wp <= $39)) Or ((Wp >= $70) And (Wp <= $7B)) Then F := Wp
+        Else If (Wp = VK_BACK) Or (Wp = VK_DELETE) Or (Wp = VK_SPACE) Then F := 0;
+        If F >= 0 Then
+        Begin
+          SetCD(W, 0, F);
+          InvalW(W, WX1[W], WY1[W], WX2[W], WY2[W], False);
+        End
+        Else HotkeyProc := DefWnd(W, Msg, Wp, Lp);
+      End;
+    WM_CHAR : ;
+  Else
+    HotkeyProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+{ ---- grille d'icones (boite Changer d'icone) ---- }
+
+Function IcoGridProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var X1, Y1, X2, Y2, K, Cols, X, Y, Old : LongInt;
+Begin
+  IcoGridProc := 0;
+  Cols := (WCX2[W] - WCX1[W]) Div 42;
+  If Cols < 1 Then Cols := 1;
+  Case Msg Of
+    WM_GETDLGCODE : IcoGridProc := DLGC_WANTARROWS;
+    WM_PAINT :
+      Begin
+        IcoGridProc := DefWnd(W, Msg, Wp, Lp);
+        If Not WVisible(W) Then Exit;
+        MapCheck;
+        X1 := WCX1[W]; Y1 := WCY1[W]; X2 := WCX2[W]; Y2 := WCY2[W];
+        ClipSet(W, X1, Y1, X2, Y2);
+        CFill(X1, Y1, X2, Y2, SysC(COLOR_WINDOW));
+        CRect(X1, Y1, X2, Y2, C_BLACK);
+        For K := 0 To IgN - 1 Do
+        Begin
+          X := X1 + 2 + (K Mod Cols) * 42; Y := Y1 + 2 + (K Div Cols) * 42 - CD(W, 4) * 42;
+          If (Y + 42 <= Y1) Or (Y >= Y2) Then Continue;
+          If K = IgSel Then
+          Begin
+            CFill(X, Y, X + 42, Y + 42, SysC(COLOR_HIGHLIGHT));
+            If FocusW = W Then CRect(X, Y, X + 42, Y + 42, C_BLACK);
+          End;
+          DrawIconAt(X + 5, Y + 5, IgIco[K]);
+        End;
+        Dirty(X1, Y1, X2, Y2);
+      End;
+    WM_ERASEBKGND : IcoGridProc := 1;
+    WM_SETFOCUS, WM_KILLFOCUS : InvalW(W, WX1[W], WY1[W], WX2[W], WY2[W], False);
+    WM_LBUTTONDOWN, WM_LBUTTONDBLCLK :
+      Begin
+        SetFocusW(W);
+        X := (S16(Lp) - 2) Div 42; Y := (S16(Lp Shr 16) - 2) Div 42 + CD(W, 4);
+        K := Y * Cols + X;
+        If (X >= 0) And (X < Cols) And (K >= 0) And (K < IgN) Then
+        Begin
+          IgSel := K;
+          InvalW(W, WX1[W], WY1[W], WX2[W], WY2[W], False);
+          Dummy := Ord(PostMsg(WParent[W], WM_COMMAND, WIdM[W], MkLong(HW(W), 1 + Ord(Msg = WM_LBUTTONDBLCLK))));
+        End;
+      End;
+    WM_KEYDOWN :
+      Begin
+        Old := IgSel;
+        Case Wp Of
+          VK_LEFT : Dec(IgSel);
+          VK_RIGHT : Inc(IgSel);
+          VK_UP : IgSel := IgSel - Cols;
+          VK_DOWN : IgSel := IgSel + Cols;
+          VK_HOME : IgSel := 0;
+          VK_END : IgSel := IgN - 1;
+        Else
+          IcoGridProc := DefWnd(W, Msg, Wp, Lp);
+        End;
+        If IgSel >= IgN Then IgSel := IgN - 1;
+        If IgSel < 0 Then IgSel := 0;
+        If IgSel <> Old Then
+        Begin
+          { la rangee choisie reste visible }
+          K := (WCY2[W] - WCY1[W] - 4) Div 42;
+          If K < 1 Then K := 1;
+          If IgSel Div Cols < CD(W, 4) Then SetCD(W, 4, IgSel Div Cols);
+          If IgSel Div Cols >= CD(W, 4) + K Then SetCD(W, 4, IgSel Div Cols - K + 1);
+          InvalW(W, WX1[W], WY1[W], WX2[W], WY2[W], False);
+        End;
+      End;
+  Else
+    IcoGridProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+{ icones offertes pour le fichier F : celles du programme Windows F, ou
+  celles de WIN-OS/2 (F vide, PROGMAN.EXE, ou fichier sans icone) ;
+  rend True pour les icones d'un programme }
+Function IconChoices(F : String) : Boolean;
+Var K, C, H : LongInt;
+Begin
+  IconChoices := False;
+  IgN := 0;
+  If (F <> '') And (UpStr(BaseName(F)) <> 'PROGMAN.EXE') Then
+  Begin
+    C := NeIconCount(F);
+    For K := 0 To C - 1 Do
+      If IgN < 64 Then
+      Begin
+        H := NeIcon(F, K);
+        If H = 0 Then H := SysIcon(0);
+        IgIco[IgN] := H;
+        Inc(IgN);
+      End;
+  End;
+  If IgN > 0 Then
+  Begin
+    IconChoices := True;
+    Exit;
+  End;
+  For K := 0 To IcTabN - 1 Do
+  Begin
+    IgIco[IgN] := IcTab[K];
+    Inc(IgN);
+  End;
+End;
+
+{ boite Changer d'icone : Ico = '' (icone de la commande), '#n' (icone n de
+  WIN-OS/2) ou 'FICHIER,n' (n-ieme icone d'un programme Windows) }
+Function IconDialog(Owner : LongInt; Cmd : String; Var Ico : String) : Boolean;
+Var D, Ed, Gd, Id, K : LongInt; F, Cur, S, P : String; Prog : Boolean;
+
+  Procedure Load(Name : String);
+  Begin
+    Prog := IconChoices(Name);
+    If Not Prog Then Name := 'PROGMAN.EXE';
+    Cur := Name;
+    CtlText(Ed, Name);
+    IgSel := 0;
+    SetCD(Gd, 4, 0);
+    InvalW(Gd, WX1[Gd], WY1[Gd], WX2[Gd], WY2[Gd], False);
+  End;
+
+Begin
+  IconDialog := False;
+  { fichier montre d'abord }
+  F := '';
+  K := 0;
+  If (Ico <> '') And (Ico[1] <> '#') Then
+  Begin
+    K := Length(Ico);
+    While (K > 0) And (Ico[K] <> ',') Do Dec(K);
+    If K > 0 Then
+    Begin
+      F := Copy(Ico, 1, K - 1);
+      K := ValInt(Copy(Ico, K + 1, 255), 0);
+    End
+    Else F := Ico;
+  End
+  Else
+  Begin
+    P := Trim(Cmd);
+    If Pos(' ', P) > 0 Then P := Copy(P, 1, Pos(' ', P) - 1);
+    If (P <> '') And (P[1] <> '*') Then
+    Begin
+      S := FindProgram(P);
+      If (S <> '') And IsWinExe(S) And (NeIconCount(S) > 0) Then F := S;
+    End;
+  End;
+  D := HostDlgNew(Owner, 'Changer d''ic'#147'ne', 404, 168);
   If D = 0 Then Exit;
-  Dummy := HostCtl(D, 'STATIC', '&Description :', 0, 12, 14, 150, 16, $FFFF);
-  Et := HostCtl(D, 'EDIT', T, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, 172, 10, 150, 22, 100);
-  Dummy := HostCtl(D, 'STATIC', '&Ligne de commande :', 0, 12, 46, 158, 16, $FFFF);
-  Ec := HostCtl(D, 'EDIT', Cmd, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, 172, 42, 150, 22, 101);
-  Dummy := HostCtl(D, 'STATIC', '&Groupe :', 0, 12, 78, 150, 16, $FFFF);
-  Cb := HostCtl(D, 'COMBOBOX', '', WS_TABSTOP Or WS_VSCROLL Or CBS_DROPDOWNLIST, 172, 74, 150, 120, 102);
-  For I := 0 To GrpN - 1 Do CbAdd(Cb, GrpName[I]);
-  If G < 0 Then G := 0;
-  Dummy := SendMsg(Cb, $40E, G, 0);
-  Dummy := HostCtl(D, 'BUTTON', 'OK', WS_TABSTOP Or WS_GROUP Or 1, 336, 8, 92, 26, IDOK);
-  Dummy := HostCtl(D, 'BUTTON', 'Annuler', WS_TABSTOP, 336, 40, 92, 26, IDCANCEL);
-  Dummy := HostCtl(D, 'BUTTON', '&Parcourir...', WS_TABSTOP, 336, 72, 92, 26, 103);
+  Dummy := HostCtl(D, 'STATIC', 'Nom du &fichier :', 0, 12, 12, 140, 16, $FFFF);
+  Ed := HostCtl(D, 'EDIT', '', WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, 12, 30, 264, 22, 100);
+  Dummy := HostCtl(D, 'STATIC', 'Ic'#147'ne &actuelle :', 0, 12, 62, 140, 16, $FFFF);
+  Gd := HostCtl(D, 'ICOGRID', '', WS_TABSTOP, 12, 80, 264, 88 - 2, 101);
+  Dummy := HostCtl(D, 'BUTTON', 'OK', WS_TABSTOP Or WS_GROUP Or 1, 290, 8, 102, 26, IDOK);
+  Dummy := HostCtl(D, 'BUTTON', 'Annuler', WS_TABSTOP, 290, 40, 102, 26, IDCANCEL);
+  Dummy := HostCtl(D, 'BUTTON', '&Parcourir...', WS_TABSTOP, 290, 72, 102, 26, 102);
+  Dummy := HostCtl(D, 'BUTTON', 'Ai&de', WS_TABSTOP, 290, 104, 102, 26, 103);
   SetCD(D, 0, IDOK);
-  SetCD(D, 4, Et);
-  If Not HostDlgBegin(D, PmWin) Then Exit;
+  SetCD(D, 4, Gd);
+  If F = '' Then F := 'PROGMAN.EXE';
+  Prog := IconChoices(F);
+  If Not Prog Then F := 'PROGMAN.EXE';
+  Cur := F;
+  CtlText(Ed, F);
+  IgSel := 0;
+  If Prog And (Ico <> '') And (Ico[1] <> '#') Then IgSel := K
+  Else If (Ico <> '') And (Ico[1] = '#') Then IgSel := ValInt(Copy(Ico, 2, 255), 0)
+  Else If Not Prog Then
+  Begin
+    { icone actuelle de la commande parmi celles de WIN-OS/2 }
+    K := CmdIcon(Cmd);
+    For Id := 0 To IgN - 1 Do If IgIco[Id] = K Then IgSel := Id;
+  End;
+  If (IgSel < 0) Or (IgSel >= IgN) Then IgSel := 0;
+  If Not HostDlgBegin(D, Owner) Then Exit;
   Repeat
     Id := HostDlgWait(D);
-    If Id = 103 Then
+    If Id = 102 Then
     Begin
       S := '';
       If HostFileName(D, False, 'Parcourir', 'Programmes (*.EXE)|*.EXE|Tous les fichiers (*.*)|*.*|', S) Then
       Begin
-        CtlText(Ec, S);
-        If Trim(WText(Et)) = '' Then CtlText(Et, NoExt(BaseName(S)));
+        Load(S);
+        If Not Prog Then
+          Dummy := MsgBox(HW(D), S + ' ne contient aucune ic'#147'ne.' + #13 + 'Choisissez une des ic'#147'nes de WIN-OS/2.',
+                          'Changer d''ic'#147'ne', $40);
       End;
+    End
+    Else If Id = 103 Then
+      Dummy := MsgBox(HW(D), 'Choisissez une ic'#147'ne dans la liste, puis OK.' + #13 +
+        'Tapez le nom d''un programme Windows (.EXE) et OK pour voir ses ic'#147'nes, ou PROGMAN.EXE pour celles de WIN-OS/2.',
+        'Aide - Changer d''ic'#147'ne', $40)
+    Else If (Id = 101) And (CD(D, 32) = 2) Then Id := IDOK;
+    If Id = IDOK Then
+    Begin
+      S := Trim(WText(Ed));
+      If UpStr(S) <> UpStr(Cur) Then
+      Begin
+        { nouveau fichier : ses icones sont montrees, la boite reste ouverte }
+        Load(S);
+        If Not Prog Then
+          Dummy := MsgBox(HW(D), S + ' ne contient aucune ic'#147'ne.', 'Changer d''ic'#147'ne', $40);
+        Id := 0;
+      End;
+    End;
+  Until (Id = IDOK) Or (Id = IDCANCEL) Or (Id < 0);
+  If (Id = IDOK) And (IgSel >= 0) And (IgSel < IgN) Then
+  Begin
+    If Prog Then Ico := Cur + ',' + IStr(IgSel) Else Ico := '#' + IStr(IgSel);
+    IconDialog := True;
+  End;
+  HostDlgEnd(D);
+End;
+
+{ Proprietes de l'element de programme (Windows 3.1) }
+Function ItemDialog(Title : String; Var T, Cmd, Dir, Ico : String; Var Hot : LongInt; Var Mn : Boolean) : Boolean;
+Var D, Et, Ec, Ed, Hk, Pv, Ck, Id : LongInt; S, Ic2 : String;
+
+  Procedure ShowIcon;
+  Var Sv : String; H : LongInt;
+  Begin
+    H := 0;
+    If Ic2 <> '' Then
+    Begin
+      { meme calcul que ItemIconOf, sur un element provisoire }
+      Sv := Trim(WText(Ec));
+      If Ic2[1] = '#' Then
+      Begin
+        H := ValInt(Copy(Ic2, 2, 255), -1);
+        If (H >= 0) And (H < IcTabN) Then H := IcTab[H] Else H := 0;
+      End
+      Else
+      Begin
+        H := Length(Ic2);
+        While (H > 0) And (Ic2[H] <> ',') Do Dec(H);
+        If H > 0 Then H := NeIcon(Copy(Ic2, 1, H - 1), ValInt(Copy(Ic2, H + 1, 255), 0)) Else H := 0;
+      End;
+    End;
+    If H = 0 Then H := CmdIcon(Trim(WText(Ec)));
+    SetCD(Pv, 4, H);
+    InvalW(Pv, WX1[Pv], WY1[Pv], WX2[Pv], WY2[Pv], True);
+  End;
+
+Begin
+  ItemDialog := False;
+  Ic2 := Ico;
+  D := HostDlgNew(PmWin, Title, 540, 178);
+  If D = 0 Then Exit;
+  Dummy := HostCtl(D, 'STATIC', '&Description :', 0, 12, 14, 180, 16, $FFFF);
+  Et := HostCtl(D, 'EDIT', T, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, 202, 10, 160, 22, 100);
+  Dummy := HostCtl(D, 'STATIC', '&Ligne de commande :', 0, 12, 44, 180, 16, $FFFF);
+  Ec := HostCtl(D, 'EDIT', Cmd, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, 202, 40, 160, 22, 101);
+  Dummy := HostCtl(D, 'STATIC', '&R'#130'pertoire de travail :', 0, 12, 74, 184, 16, $FFFF);
+  Ed := HostCtl(D, 'EDIT', Dir, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, 202, 70, 160, 22, 102);
+  Dummy := HostCtl(D, 'STATIC', '&Touche de raccourci :', 0, 12, 104, 180, 16, $FFFF);
+  Hk := HostCtl(D, 'HOTKEY', '', WS_TABSTOP, 202, 100, 160, 22, 103);
+  SetCD(Hk, 0, Hot);
+  Pv := HostCtl(D, 'CPLPREV', '', 0, 36, 132, 40, 40, 104);
+  SetCD(Pv, 0, 1);
+  Ck := HostCtl(D, 'BUTTON', 'R'#130'&duire '#133' l''utilisation', WS_TABSTOP Or 3, 140, 142, 220, 18, 105);
+  If Mn Then Dummy := SendMsg(Ck, $401, 1, 0);
+  Dummy := HostCtl(D, 'BUTTON', 'OK', WS_TABSTOP Or WS_GROUP Or 1, 370, 8, 154, 26, IDOK);
+  Dummy := HostCtl(D, 'BUTTON', 'Annuler', WS_TABSTOP, 370, 40, 154, 26, IDCANCEL);
+  Dummy := HostCtl(D, 'BUTTON', '&Parcourir...', WS_TABSTOP, 370, 72, 154, 26, 106);
+  Dummy := HostCtl(D, 'BUTTON', '&Changer d''ic'#147'ne...', WS_TABSTOP, 370, 104, 154, 26, 107);
+  Dummy := HostCtl(D, 'BUTTON', 'Ai&de', WS_TABSTOP, 370, 136, 154, 26, 108);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Et);
+  ShowIcon;
+  If Not HostDlgBegin(D, PmWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    Case Id Of
+      101 : If (CD(D, 32) = $200) And (Ic2 = '') Then ShowIcon;      { EN_KILLFOCUS }
+      106 : Begin
+              S := '';
+              If HostFileName(D, False, 'Parcourir', 'Programmes (*.EXE;*.PIF;*.COM;*.BAT)|*.EXE;*.PIF;*.COM;*.BAT|' +
+                              'Tous les fichiers (*.*)|*.*|', S) Then
+              Begin
+                CtlText(Ec, S);
+                If Trim(WText(Et)) = '' Then CtlText(Et, NoExt(BaseName(S)));
+                If Trim(WText(Ed)) = '' Then CtlText(Ed, DirName(S));
+                Ic2 := '';
+                ShowIcon;
+              End;
+            End;
+      107 : Begin
+              S := Ic2;
+              If IconDialog(D, Trim(WText(Ec)), S) Then
+              Begin
+                Ic2 := S;
+                ShowIcon;
+              End;
+            End;
+      108 : Dummy := MsgBox(HW(D), 'Description : titre affich'#130' sous l''ic'#147'ne.' + #13 +
+              'Ligne de commande : programme Windows (.EXE), programme MS-DOS (.EXE, .COM, .BAT, .PIF), document ou ' +
+              'accessoire de WIN-OS/2 (*NOTEPAD, *CONTROL...).' + #13 +
+              'R'#130'pertoire de travail : r'#130'pertoire courant du programme.' + #13 +
+              'Touche de raccourci : tapez une lettre, un chiffre ou une touche F1-F12 (Ctrl+Alt+touche) ; Retour arri'#138're ' +
+              'pour Aucune.' + #13 +
+              'R'#130'duire '#133' l''utilisation : le programme d'#130'marre en ic'#147'ne.',
+              'Aide - Propri'#130't'#130's de l'''#130'l'#130'ment de programme', $40);
     End;
     If (Id = IDOK) And (Trim(WText(Ec)) = '') Then
     Begin
@@ -17153,75 +19666,269 @@ Begin
     Cmd := Trim(WText(Ec));
     T := Trim(WText(Et));
     If T = '' Then T := NoExt(BaseName(Cmd));
-    G := SendMsg(Cb, $407, 0, 0);
-    If (G < 0) Or (G >= GrpN) Then G := 0;
+    Dir := Trim(WText(Ed));
+    Hot := CD(Hk, 0);
+    Mn := SendMsg(Ck, $400, 0, 0) <> 0;
+    Ico := Ic2;
     ItemDialog := True;
   End;
   HostDlgEnd(D);
 End;
 
-Procedure RefreshGroup(G : LongInt);
+{ Proprietes du groupe de programmes : Description, Fichier du groupe }
+Function GroupDialog(Title : String; Var N, F : String) : Boolean;
+Var D, En, Ef, Id : LongInt;
 Begin
-  If (G >= 0) And (G < GrpN) And (GrpWin[G] > 0) And WUsed[GrpWin[G]] Then InvalClient(GrpWin[G]);
+  GroupDialog := False;
+  D := HostDlgNew(PmWin, Title, 444, 100);
+  If D = 0 Then Exit;
+  Dummy := HostCtl(D, 'STATIC', '&Description :', 0, 12, 14, 150, 16, $FFFF);
+  En := HostCtl(D, 'EDIT', N, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, 166, 10, 160, 22, 100);
+  Dummy := HostCtl(D, 'STATIC', '&Fichier du groupe :', 0, 12, 44, 150, 16, $FFFF);
+  Ef := HostCtl(D, 'EDIT', F, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, 166, 40, 160, 22, 101);
+  Dummy := HostCtl(D, 'BUTTON', 'OK', WS_TABSTOP Or WS_GROUP Or 1, 340, 8, 92, 26, IDOK);
+  Dummy := HostCtl(D, 'BUTTON', 'Annuler', WS_TABSTOP, 340, 40, 92, 26, IDCANCEL);
+  Dummy := HostCtl(D, 'BUTTON', 'Ai&de', WS_TABSTOP, 340, 72, 92, 26, 102);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, En);
+  If Not HostDlgBegin(D, PmWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If Id = 102 Then
+      Dummy := MsgBox(HW(D), 'Description : nom du groupe (titre de sa fen'#136'tre).' + #13 +
+        'Fichier du groupe : nom du fichier .GRP du groupe sous Windows 3.1 ; WIN-OS/2 enregistre les groupes dans ' +
+        WinDir + '\PROGMAN.INI.', 'Aide - Propri'#130't'#130's du groupe', $40);
+    If (Id = IDOK) And (Trim(WText(En)) = '') Then
+    Begin
+      Dummy := MsgBox(HW(D), 'Indiquez la description du groupe.', Title, $30);
+      Id := 0;
+    End;
+    If (Id = IDOK) And (Pos('|', WText(En)) > 0) Then
+    Begin
+      Dummy := MsgBox(HW(D), 'La description ne peut pas contenir le caract'#138're |.', Title, $30);
+      Id := 0;
+    End;
+  Until (Id = IDOK) Or (Id = IDCANCEL) Or (Id < 0);
+  If Id = IDOK Then
+  Begin
+    N := Trim(WText(En));
+    F := UpStr(Trim(WText(Ef)));
+    If F = '' Then F := GrpFileOf(N);
+    GroupDialog := True;
+  End;
+  HostDlgEnd(D);
+End;
+
+Procedure PmMsg(S, T : String);
+Begin
+  Dummy := MsgBox(HW(PmWin), S, T, $40);
+End;
+
+Procedure PmNewGroup;
+Var N, F : String; G : LongInt;
+Begin
+  N := ''; F := '';
+  If Not GroupDialog('Propri'#130't'#130's du groupe de programmes', N, F) Then Exit;
+  If FindGroup(N) >= 0 Then
+  Begin
+    PmMsg('Le groupe ' + N + ' existe d'#130'j'#133'.', 'Nouveau groupe');
+    Exit;
+  End;
+  G := AddGroup(N);
+  If G < 0 Then
+  Begin
+    PmMsg('Le nombre maximal de groupes est atteint.', 'Nouveau groupe');
+    Exit;
+  End;
+  GrpFile[G] := F;
+  If NewGroupWin(G, 20 + G * 12, 20 + G * 12, Min(WCX2[PmClient] - WCX1[PmClient] - 60, 400),
+                 Min(WCY2[PmClient] - WCY1[PmClient] - 100, 170), False) > 0 Then MdiActivate(PmClient, GrpWin[G]);
+  PmWinList;
+  PmSaveIni;
 End;
 
 Procedure PmNewItem;
-Var T, C : String; G, K : LongInt;
+Var T, C, Dr, Ic : String; G, K, Hot : LongInt; Mn : Boolean;
 Begin
-  T := ''; C := '';
   G := ActiveGroup;
-  If Not ItemDialog('Nouvel '#130'l'#130'ment de programme', T, C, G) Then Exit;
-  K := AddItem(G, T, C, SysIcon(0), True);
-  If K < 0 Then
+  If G < 0 Then
   Begin
-    Dummy := MsgBox(HW(PmWin), 'Le nombre maximal d'''#130'l'#130'ments est atteint.', 'Gestionnaire de programmes', $30);
+    PmMsg('Ouvrez d''abord le groupe qui recevra l'''#130'l'#130'ment.', 'Nouvel '#130'l'#130'ment de programme');
     Exit;
   End;
+  T := ''; C := ''; Dr := ''; Ic := ''; Hot := 0; Mn := False;
+  If Not ItemDialog('Propri'#130't'#130's de l'''#130'l'#130'ment de programme', T, C, Dr, Ic, Hot, Mn) Then Exit;
+  K := AddItem(G, T, C, 0, 1);
+  If K < 0 Then
+  Begin
+    PmMsg('Le nombre maximal d'''#130'l'#130'ments est atteint.', 'Gestionnaire de programmes');
+    Exit;
+  End;
+  ItDir[K] := Dr; ItIco[K] := Ic; HotVk[K] := Hot; ItMin[K] := Mn;
+  ItemIconSet(K);
+  GrpSel[G] := GrpCount(G) - 1;
   PmSaveIni;
   RefreshGroup(G);
 End;
 
+{ Fichier -> Nouveau : groupe de programmes ou element de programme }
+Procedure PmNew;
+Var D, R1, R2, Id : LongInt; Item : Boolean;
+Begin
+  D := HostDlgNew(PmWin, 'Nouvel objet du Gestionnaire de programmes', 392, 96);
+  If D = 0 Then Exit;
+  Dummy := HostCtl(D, 'BUTTON', 'Nouveau', 7, 10, 4, 256, 82, $FFFF);
+  R1 := HostCtl(D, 'BUTTON', '&Groupe de programmes', WS_TABSTOP Or WS_GROUP Or 9, 22, 28, 236, 18, 100);
+  R2 := HostCtl(D, 'BUTTON', #144'&l'#130'ment de programme', 9, 22, 54, 236, 18, 101);
+  Dummy := HostCtl(D, 'BUTTON', 'OK', WS_TABSTOP Or WS_GROUP Or 1, 282, 8, 98, 26, IDOK);
+  Dummy := HostCtl(D, 'BUTTON', 'Annuler', WS_TABSTOP, 282, 40, 98, 26, IDCANCEL);
+  If ActiveGroup >= 0 Then Dummy := SendMsg(R2, $401, 1, 0) Else Dummy := SendMsg(R1, $401, 1, 0);
+  SetCD(D, 0, IDOK);
+  If ActiveGroup >= 0 Then SetCD(D, 4, R2) Else SetCD(D, 4, R1);
+  If Not HostDlgBegin(D, PmWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+  Until (Id = IDOK) Or (Id = IDCANCEL) Or (Id < 0);
+  Item := SendMsg(R2, $400, 0, 0) <> 0;
+  HostDlgEnd(D);
+  If Id <> IDOK Then Exit;
+  If Item Then PmNewItem Else PmNewGroup;
+End;
+
 Procedure PmProps;
-Var I, G, Og : LongInt; T, C : String;
+Var I, G : LongInt; T, C, Dr, Ic, N, F : String; Hot : LongInt; Mn : Boolean;
 Begin
   I := SelItem;
   If I < 0 Then
   Begin
-    Dummy := MsgBox(HW(PmWin), 'S'#130'lectionnez d''abord un '#130'l'#130'ment de programme.', 'Propri'#130't'#130's', $40);
+    G := ActiveGroup;
+    If G < 0 Then
+    Begin
+      PmMsg('S'#130'lectionnez d''abord un '#130'l'#130'ment ou un groupe de programmes.', 'Propri'#130't'#130's');
+      Exit;
+    End;
+    N := GrpName[G]; F := GrpFile[G];
+    If Not GroupDialog('Propri'#130't'#130's du groupe de programmes', N, F) Then Exit;
+    If (UpStr(N) <> UpStr(GrpName[G])) And (FindGroup(N) >= 0) Then
+    Begin
+      PmMsg('Le groupe ' + N + ' existe d'#130'j'#133'.', 'Propri'#130't'#130's du groupe de programmes');
+      Exit;
+    End;
+    If (UpStr(N) <> UpStr(GrpName[G])) And IsDefGroup(GrpName[G]) Then AddRetire('#' + GrpName[G]);
+    GrpName[G] := N; GrpFile[G] := F;
+    If (GrpWin[G] > 0) And WUsed[GrpWin[G]] Then
+    Begin
+      SetWStr(GrpWin[G], N);
+      DrawNC(GrpWin[G]);
+      InvalClient(PmClient);
+    End;
+    PmWinList;
+    PmSaveIni;
     Exit;
   End;
-  If Not ItUser[I] Then
+  T := ItTitle[I]; C := ItCmd[I]; Dr := ItDir[I]; Ic := ItIco[I]; Hot := HotVk[I]; Mn := ItMin[I];
+  If Not ItemDialog('Propri'#130't'#130's de l'''#130'l'#130'ment de programme', T, C, Dr, Ic, Hot, Mn) Then Exit;
+  { la commande d'un element fourni ou trouve change : l'ancien ne revient pas }
+  If (UpStr(C) <> UpStr(ItCmd[I])) And (IsDefCmd(ItCmd[I]) Or (ItKind[I] = 2)) Then AddRetire(ItCmd[I]);
+  ItTitle[I] := T; ItCmd[I] := C; ItDir[I] := Dr; ItIco[I] := Ic; HotVk[I] := Hot; ItMin[I] := Mn;
+  ItKind[I] := 1;
+  ItemIconSet(I);
+  PmSaveIni;
+  RefreshGroup(ItGrp[I]);
+End;
+
+{ Deplacer (F7) ou Copier (F8) l'element selectionne vers un autre groupe }
+Procedure PmMoveCopy(Copy_ : Boolean);
+Var I, D, Cb, Id, G, Og, K : LongInt; T : String;
+Begin
+  I := SelItem;
+  If Copy_ Then T := 'Copier l'''#130'l'#130'ment de programme' Else T := 'D'#130'placer l'''#130'l'#130'ment de programme';
+  If I < 0 Then
   Begin
-    Dummy := MsgBox(HW(PmWin), ItTitle[I] + #13 + 'Ligne de commande : ' + ItCmd[I] + #13#13 +
-      'Cet '#130'l'#130'ment est fourni par WIN-OS/2 et ne peut pas '#136'tre modifi'#130'.', 'Propri'#130't'#130's', $40);
+    PmMsg('S'#130'lectionnez d''abord un '#130'l'#130'ment de programme.', T);
     Exit;
   End;
-  T := ItTitle[I]; C := ItCmd[I]; G := ItGrp[I]; Og := G;
-  If Not ItemDialog('Propri'#130't'#130's de l'''#130'l'#130'ment', T, C, G) Then Exit;
-  ItTitle[I] := T; ItCmd[I] := C; ItGrp[I] := G;
-  If G <> Og Then GrpSel[Og] := -1;
+  Og := ItGrp[I];
+  D := HostDlgNew(PmWin, T, 420, 118);
+  If D = 0 Then Exit;
+  If Copy_ Then Dummy := HostCtl(D, 'STATIC', 'Copier l'''#130'l'#130'ment :', 0, 12, 10, 150, 16, $FFFF)
+  Else Dummy := HostCtl(D, 'STATIC', 'D'#130'placer l'''#130'l'#130'ment :', 0, 12, 10, 150, 16, $FFFF);
+  Dummy := HostCtl(D, 'STATIC', ItTitle[I], 0, 164, 10, 140, 16, $FFFF);
+  Dummy := HostCtl(D, 'STATIC', 'Du groupe :', 0, 12, 32, 150, 16, $FFFF);
+  Dummy := HostCtl(D, 'STATIC', GrpName[Og], 0, 164, 32, 140, 16, $FFFF);
+  Dummy := HostCtl(D, 'STATIC', '&Vers le groupe :', 0, 12, 60, 150, 16, $FFFF);
+  Cb := HostCtl(D, 'COMBOBOX', '', WS_TABSTOP Or WS_VSCROLL Or CBS_DROPDOWNLIST, 12, 80, 290, 150, 100);
+  For G := 0 To GrpN - 1 Do CbAdd(Cb, GrpName[G]);
+  Dummy := SendMsg(Cb, $40E, Og, 0);
+  Dummy := HostCtl(D, 'BUTTON', 'OK', WS_TABSTOP Or WS_GROUP Or 1, 316, 8, 92, 26, IDOK);
+  Dummy := HostCtl(D, 'BUTTON', 'Annuler', WS_TABSTOP, 316, 40, 92, 26, IDCANCEL);
+  Dummy := HostCtl(D, 'BUTTON', 'Ai&de', WS_TABSTOP, 316, 72, 92, 26, 101);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Cb);
+  If Not HostDlgBegin(D, PmWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If Id = 101 Then
+      Dummy := MsgBox(HW(D), 'Choisissez le groupe qui recevra l'''#130'l'#130'ment, puis OK.' + #13 +
+        'D'#130'placer (F7) retire l'''#130'l'#130'ment de son groupe ; Copier (F8) en fait un double.', 'Aide - ' + T, $40);
+  Until (Id = IDOK) Or (Id = IDCANCEL) Or (Id < 0);
+  G := SendMsg(Cb, $407, 0, 0);
+  HostDlgEnd(D);
+  If (Id <> IDOK) Or (G < 0) Or (G >= GrpN) Then Exit;
+  If Copy_ Then
+  Begin
+    K := AddItem(G, ItTitle[I], ItCmd[I], ItIcon[I], 1);
+    If K < 0 Then
+    Begin
+      PmMsg('Le nombre maximal d'''#130'l'#130'ments est atteint.', T);
+      Exit;
+    End;
+    ItDir[K] := ItDir[I]; ItIco[K] := ItIco[I]; ItMin[K] := ItMin[I];
+    { la touche de raccourci n'est pas copiee (elle doit rester unique) }
+  End
+  Else
+  Begin
+    If G = Og Then Exit;
+    ItGrp[I] := G;
+    ItKind[I] := 1;
+    ItemToEnd(I);
+    GrpSel[Og] := -1;
+  End;
   PmSaveIni;
   RefreshGroup(Og);
   RefreshGroup(G);
 End;
 
 Procedure PmDelete;
-Var I, G : LongInt;
+Var I, G, C : LongInt;
 Begin
   I := SelItem;
-  If I < 0 Then Exit;
-  If Not ItUser[I] Then
+  If I >= 0 Then
   Begin
-    Dummy := MsgBox(HW(PmWin), 'L'''#130'l'#130'ment ' + ItTitle[I] + ' est fourni par WIN-OS/2 et ne peut pas '#136'tre supprim'#130'.',
-      'Supprimer', $40);
+    If MsgBox(HW(PmWin), 'Voulez-vous vraiment supprimer l'''#130'l'#130'ment ' + ItTitle[I] + ' ?', 'Supprimer', $34) <> IDYES Then Exit;
+    G := ItGrp[I];
+    If IsDefCmd(ItCmd[I]) Or (ItKind[I] = 2) Then AddRetire(ItCmd[I]);
+    DelItem(I);
+    GrpSel[G] := -1;
+    If GrpCount(G) > 0 Then GrpSel[G] := 0;
+    PmSaveIni;
+    RefreshGroup(G);
     Exit;
   End;
-  If MsgBox(HW(PmWin), 'Voulez-vous vraiment supprimer l'''#130'l'#130'ment ' + ItTitle[I] + ' ?', 'Supprimer', $24) <> IDYES Then Exit;
-  G := ItGrp[I];
-  DelItem(I);
-  GrpSel[G] := -1;
+  G := ActiveGroup;
+  If G < 0 Then Exit;
+  If MsgBox(HW(PmWin), 'Voulez-vous vraiment supprimer le groupe ' + GrpName[G] + ' et ses ' + IStr(GrpCount(G)) +
+            ' '#130'l'#130'ment(s) ?', 'Supprimer', $34) <> IDYES Then Exit;
+  If IsDefGroup(GrpName[G]) Then AddRetire('#' + GrpName[G]);
+  For I := 0 To ItN - 1 Do
+    If (ItGrp[I] = G) And ((ItKind[I] = 2) Or IsDefCmd(ItCmd[I])) Then AddRetire(ItCmd[I]);
+  C := GrpWin[G];
+  GrpWin[G] := 0;
+  DelGroup(G);
+  If (C > 0) And WUsed[C] Then Dummy := SendMsg(PmClient, WM_MDIDESTROY, HW(C), 0);
+  PmWinList;
+  ArrangeIcons(PmClient);
   PmSaveIni;
-  RefreshGroup(G);
 End;
 
 Procedure PmAbout;
@@ -17235,11 +19942,69 @@ End;
 
 Procedure PmHelp;
 Begin
-  Dummy := MsgBox(HW(PmWin), 'Double-cliquez sur une ic'#147'ne pour lancer le programme.' + #13 +
-    'Fichier > Ex'#130'cuter lance un programme Windows par sa ligne de commande.' + #13 +
-    'Fichier > Nouveau ajoute un programme '#133' un groupe (enregistr'#130' dans PROGMAN.INI).' + #13 +
-    'Un double-clic sur le fond du bureau ouvre la Liste des t'#131'ches.' + #13 +
-    'Fichier > Quitter Windows ferme la session WIN-OS/2.', 'Aide du Gestionnaire de programmes', $40);
+  Dummy := MsgBox(HW(PmWin), 'Double-cliquez sur une ic'#147'ne (ou Entr'#130'e) pour lancer le programme.' + #13 +
+    'Fichier > Nouveau cr'#130'e un groupe ou un '#130'l'#130'ment de programme ; Propri'#130't'#130's (Alt+Entr'#130'e) les modifie,' +
+    ' y compris les '#130'l'#130'ments fournis par WIN-OS/2.' + #13 +
+    'D'#130'placer (F7), Copier (F8), Supprimer (Suppr) agissent sur l'''#130'l'#130'ment choisi.' + #13 +
+    'Fen'#136'tre > Mosa'#139'que (Maj+F4) place les groupes ouverts c'#147't'#130' '#133' c'#147't'#130'.' + #13 +
+    'Les '#130'l'#130'ments du groupe D'#130'marrage sont lanc'#130's '#133' l''ouverture de la session.' + #13 +
+    'Configuration : ' + WinDir + '\PROGMAN.INI.', 'Aide du Gestionnaire de programmes', $40);
+End;
+
+{ Aide -> Rechercher l'aide sur... : liste de sujets }
+Function HelpTopic(K : LongInt; Var T, S : String) : Boolean;
+Begin
+  HelpTopic := True;
+  Case K Of
+    0 : Begin T := 'Cr'#130'er un groupe'; S := 'Fichier > Nouveau, Groupe de programmes, puis la description du groupe.'; End;
+    1 : Begin T := 'Ajouter un programme'; S := 'Ouvrez le groupe, puis Fichier > Nouveau, '#144'l'#130'ment de programme. ' +
+          'Parcourir... choisit le programme ; Changer d''ic'#147'ne... son ic'#147'ne.'; End;
+    2 : Begin T := 'Touche de raccourci'; S := 'Dans les propri'#130't'#130's d''un '#130'l'#130'ment, tapez une lettre : Ctrl+Alt+lettre ' +
+          'lance le programme, ou active sa fen'#136'tre s''il est d'#130'j'#133' ouvert.'; End;
+    3 : Begin T := 'Groupe D'#130'marrage'; S := 'Les '#130'l'#130'ments du groupe D'#130'marrage sont lanc'#130's chaque fois que la ' +
+          'session WIN-OS/2 s''ouvre. Copiez-y (F8) les programmes voulus.'; End;
+    4 : Begin T := 'R'#130'organiser les fen'#136'tres'; S := 'Fen'#136'tre > Cascade (Maj+F5) superpose les groupes ouverts ; ' +
+          'Mosa'#139'que (Maj+F4) les place c'#147't'#130' '#133' c'#147't'#130'.'; End;
+    5 : Begin T := 'Programmes MS-DOS'; S := 'Un .COM, .BAT, .EXE MS-DOS ou .PIF ouvre une session DOS d''OS2-Zero ; ' +
+          'l'''#144'diteur de PIF fixe la m'#130'moire et les options (param'#138'tres DOS d''OS2-Zero).'; End;
+    6 : Begin T := 'Panneau de configuration'; S := 'Couleurs, Bureau, Souris, Clavier, International... sont enregistr'#130's ' +
+          'dans WIN.INI et CONTROL.INI et relus au d'#130'marrage.'; End;
+    7 : Begin T := 'Quitter Windows'; S := 'Fichier > Quitter Windows ferme la session. Options > Enregistrer la ' +
+          'configuration en quittant garde la place des groupes.'; End;
+  Else
+    HelpTopic := False;
+  End;
+End;
+
+Procedure PmHelpSearch;
+Var D, Lb, Id, K : LongInt; T, S : String;
+Begin
+  D := HostDlgNew(PmWin, 'Rechercher l''aide sur', 420, 190);
+  If D = 0 Then Exit;
+  Dummy := HostCtl(D, 'STATIC', '&Sujets :', 0, 12, 10, 200, 16, $FFFF);
+  Lb := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 12, 30, 290, 150, 100);
+  K := 0;
+  While HelpTopic(K, T, S) Do
+  Begin
+    Dummy := LbInsert(Lb, -1, T, 0);
+    Inc(K);
+  End;
+  LbSetCur(Lb, 0, False);
+  Dummy := HostCtl(D, 'BUTTON', '&Afficher', WS_TABSTOP Or WS_GROUP Or 1, 316, 30, 92, 26, IDOK);
+  Dummy := HostCtl(D, 'BUTTON', 'Fermer', WS_TABSTOP, 316, 62, 92, 26, IDCANCEL);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Lb);
+  If Not HostDlgBegin(D, PmWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id = IDOK) Or ((Id = 100) And (CD(D, 32) = LBN_DBLCLK)) Then
+    Begin
+      K := CD(Lb, 16);
+      If HelpTopic(K, T, S) Then Dummy := MsgBox(HW(D), S, T, $40);
+      Id := 0;
+    End;
+  Until (Id = IDCANCEL) Or (Id < 0);
+  HostDlgEnd(D);
 End;
 
 Procedure PmExitWindows;
@@ -17248,6 +20013,11 @@ Begin
   S := 'Cette op'#130'ration met fin '#133' votre session WIN-OS/2.';
   If TaskCount > 0 Then S := S + #13 + IStr(TaskCount) + ' programme(s) Windows sont ouverts : leurs donn'#130'es non enregistr'#130'es seront perdues.';
   If MsgBox(HW(PmWin), S, 'Quitter Windows', $31) <> IDOK Then Exit;
+  If PmSaveExit Then
+  Begin
+    PmGrabPos;
+    PmSaveIni;
+  End;
   SessionEnd := True;
 End;
 
@@ -17265,8 +20035,10 @@ Begin
     WM_SIZE : PmLayout(W);
     WM_COMMAND :
       Case Wp Of
-        cPmNew : PmNewItem;
+        cPmNew : PmNew;
         cPmOpen : RunItem(SelItem);
+        cPmMove : PmMoveCopy(False);
+        cPmCopy : PmMoveCopy(True);
         cPmDelete : PmDelete;
         cPmProps : PmProps;
         cPmRun : RunDialog;
@@ -17276,10 +20048,25 @@ Begin
                      MCheck(PmMenuH, cPmMinRun, PmMinOnRun);
                      PmSaveIni;
                    End;
+        cPmAutoArr : Begin
+                      PmAutoArr := Not PmAutoArr;
+                      MCheck(PmMenuH, cPmAutoArr, PmAutoArr);
+                      If PmAutoArr Then For G := 0 To GrpN - 1 Do RefreshGroup(G);
+                      PmSaveIni;
+                    End;
+        cPmSaveExit : Begin
+                       PmSaveExit := Not PmSaveExit;
+                       MCheck(PmMenuH, cPmSaveExit, PmSaveExit);
+                       PmSaveIni;
+                     End;
         cPmCascade : Dummy := SendMsg(PmClient, WM_MDICASCADE, 0, 0);
         cPmTile : Dummy := SendMsg(PmClient, WM_MDITILE, 0, 0);
         cPmArrange : ArrangeIcons(PmClient);
         cPmHelp : PmHelp;
+        cPmHelpSearch : PmHelpSearch;
+        cPmHelpUse : Dummy := MsgBox(HW(PmWin), 'L''aide de WIN-OS/2 s''affiche dans des bo'#140'tes de message : lisez le ' +
+                       'texte puis OK. Aide > Rechercher l''aide sur... donne la liste des sujets ; le bouton Aide des ' +
+                       'bo'#140'tes de dialogue explique leurs champs.', 'Utilisation de l''aide', $40);
         cPmAbout : PmAbout;
       Else
         If (Wp >= cPmGroup0) And (Wp < cPmGroup0 + MaxGrp) Then
@@ -17292,6 +20079,12 @@ Begin
             MdiActivate(PmClient, C);
           End;
         End;
+      End;
+    WM_INITMENUPOPUP :
+      Begin
+        If Wp = PmWinMenu Then
+          For G := 0 To GrpN - 1 Do MCheck(PmWinMenu, cPmGroup0 + G, G = ActiveGroup);
+        ProgmanProc := DefWnd(W, Msg, Wp, Lp);
       End;
     WM_CLOSE : PmExitWindows;
     WM_NCACTIVATE :
@@ -17321,39 +20114,54 @@ Begin
 End;
 
 Procedure ProgmanCreate(Iconic : Boolean);
-Var M, Mf, Mo, Mw, Ma, A, L, Mk, G, Cx, Cy, I : LongInt;
+Var M, Mf, Mo, Mw, Ma, A, L, Mk, G, Cx, Cy, X, Y, W, H : LongInt;
 Begin
   M := NewMenu;
   Mf := NewMenu;
   MAdd(Mf, cPmNew, '&Nouveau...');
   MAdd(Mf, cPmOpen, '&Ouvrir'#9'Entr'#130'e');
+  MAdd(Mf, cPmMove, '&D'#130'placer...'#9'F7');
+  MAdd(Mf, cPmCopy, '&Copier...'#9'F8');
   MAdd(Mf, cPmDelete, '&Supprimer'#9'Suppr');
-  MAdd(Mf, cPmProps, '&Propri'#130't'#130's...');
+  MAdd(Mf, cPmProps, '&Propri'#130't'#130's...'#9'Alt+Entr'#130'e');
   MSep(Mf);
   MAdd(Mf, cPmRun, '&Ex'#130'cuter...');
   MSep(Mf);
   MAdd(Mf, cPmExit, '&Quitter Windows...');
   MPop(M, Mf, '&Fichier');
   Mo := NewMenu;
-  MAdd(Mo, cPmMinRun, '&R'#130'duire '#133' l''utilisation');
+  MAdd(Mo, cPmAutoArr, '&R'#130'organisation automatique');
+  MAdd(Mo, cPmMinRun, 'R'#130'&duire '#133' l''utilisation');
+  MAdd(Mo, cPmSaveExit, '&Enregistrer la configuration en quittant');
   MPop(M, Mo, '&Options');
   Mw := NewMenu;
-  MAdd(Mw, cPmCascade, '&Cascade');
-  MAdd(Mw, cPmTile, '&Mosa'#139'que');
+  MAdd(Mw, cPmCascade, '&Cascade'#9'Maj+F5');
+  MAdd(Mw, cPmTile, '&Mosa'#139'que'#9'Maj+F4');
   MAdd(Mw, cPmArrange, '&R'#130'organiser les ic'#147'nes');
   MSep(Mw);
-  For I := 0 To GrpN - 1 Do MAdd(Mw, cPmGroup0 + I, '&' + IStr(I + 1) + ' ' + GrpName[I]);
+  PmWinFixed := 4;
   MPop(M, Mw, 'Fe&n'#136'tre');
   Ma := NewMenu;
   MAdd(Ma, cPmHelp, '&Sommaire');
+  MAdd(Ma, cPmHelpSearch, '&Rechercher l''aide sur...');
+  MAdd(Ma, cPmHelpUse, '&Utilisation de l''aide');
   MSep(Ma);
   MAdd(Ma, cPmAbout, '&A propos du Gestionnaire de programmes...');
   MPop(M, Ma, '&Aide');
   PmMenuH := M;
   PmWinMenu := Mw;
+  PmWinList;
   MCheck(M, cPmMinRun, PmMinOnRun);
+  MCheck(M, cPmAutoArr, PmAutoArr);
+  MCheck(M, cPmSaveExit, PmSaveExit);
+  X := 8; Y := 6; W := ScrW - 16; H := ScrH - 84;
+  If (PmPos[4] <> 0) And (PmPos[2] >= 200) And (PmPos[3] >= 120) And (PmPos[0] >= 0) And (PmPos[1] >= 0) And
+     (PmPos[0] + PmPos[2] <= ScrW) And (PmPos[1] + PmPos[3] <= ScrH) Then
+  Begin
+    X := PmPos[0]; Y := PmPos[1]; W := PmPos[2]; H := PmPos[3];
+  End;
   PmWin := NatWin('PROGMAN', 'Gestionnaire de programmes', WS_CAPTION Or WS_SYSMENU Or WS_THICKFRAME Or WS_MINIMIZEBOX Or
-                  WS_MAXIMIZEBOX Or WS_CLIPCHILDREN, 8, 6, ScrW - 16, ScrH - 84, M);
+                  WS_MAXIMIZEBOX Or WS_CLIPCHILDREN, X, Y, W, H, M);
   If PmWin <= 0 Then Exit;
   { zone MDI }
   Mk := XMark;
@@ -17366,12 +20174,20 @@ Begin
   Cx := WCX2[PmWin] - WCX1[PmWin]; Cy := WCY2[PmWin] - WCY1[PmWin];
   For G := GrpN - 1 Downto 0 Do
   Begin
-    If G = 0 Then Dummy := NewGroupWin(G, 8, 8, Min(Cx - 24, 440), Min(Cy - 90, 160), False)
+    If (GrpSt[G] <> 0) And (GrpX[G] >= 0) And (GrpY[G] >= 0) And (GrpX[G] + GrpCx[G] <= Cx + 8) And (GrpY[G] + GrpCy[G] <= Cy + 8) Then
+      Dummy := NewGroupWin(G, GrpX[G], GrpY[G], GrpCx[G], GrpCy[G], GrpSt[G] = 2)
+    Else If G = 0 Then Dummy := NewGroupWin(G, 8, 8, Min(Cx - 16, 5 * IcSpace + 14), Min(Cy - 84, 172), False)
     Else Dummy := NewGroupWin(G, 30 + G * 20, 30 + G * 16, Min(Cx - 60, 400), Min(Cy - 100, 150), True);
   End;
   ArrangeIcons(PmClient);
-  If (GrpWin[0] > 0) And WUsed[GrpWin[0]] Then MdiActivate(PmClient, GrpWin[0]);
+  If (GrpN > 0) And (GrpWin[0] > 0) And WUsed[GrpWin[0]] And ((WStyle[GrpWin[0]] And WS_MINIMIZE) = 0) Then
+    MdiActivate(PmClient, GrpWin[0])
+  Else
+    For G := 0 To GrpN - 1 Do
+      If (ActiveGroup < 0) And (GrpWin[G] > 0) And WUsed[GrpWin[G]] And ((WStyle[GrpWin[G]] And WS_MINIMIZE) = 0) Then
+        MdiActivate(PmClient, GrpWin[G]);
   ShowWin(PmWin, 1);
+  If PmPos[4] = 2 Then ShowWin(PmWin, 3);
   If Iconic Then ShowWin(PmWin, 6);
 End;
 
@@ -17383,6 +20199,21 @@ Begin
     SetActive(PmWin, False);
   End
   Else ProgmanCreate(False);
+End;
+
+{ elements du groupe Demarrage : lances a l'ouverture de la session }
+Procedure PmStartup;
+Var G, I : LongInt;
+Begin
+  G := FindGroup('D'#130'marrage');
+  If G < 0 Then G := FindGroup('StartUp');
+  If G < 0 Then Exit;
+  For I := 0 To ItN - 1 Do
+    If (ItGrp[I] = G) And (I < ItN) Then
+    Begin
+      RunItem(I);
+      TaskYield(50);
+    End;
 End;
 
 { ---- Executer ---- }
@@ -17736,7 +20567,7 @@ Begin
                 End;
         cNpTime : Begin
                    NowTime(H, Mi, S, D, Mo, Y, Wd);
-                   EdInsertStr(Ed, Pad2(H) + ':' + Pad2(Mi) + ' ' + Pad2(D) + '/' + Pad2(Mo) + '/' + IStr(Y));
+                   EdInsertStr(Ed, FmtTime(H, Mi, S, False) + ' ' + FmtDate(D, Mo, Y));
                  End;
         cNpFind : Begin
                    F := NpFind;
@@ -17845,11 +20676,26 @@ Begin
   Put('  WINOS2 PROG.EXE         lance PROG.EXE dans la session commune');
   Put('  WINOS2 /SEP PROG.EXE    lance PROG.EXE dans une session distincte');
   Put('');
-  Put('Accessoires int'#130'gr'#130's : Bloc-notes, Horloge, Calculatrice, Gestionnaire');
-  Put('de fichiers et le jeu du Taquin. Les programmes Windows trouv'#130's dans');
-  Put(WinDir + ' et ' + 'C:\ sont ajout'#130's au groupe Applications.');
+  Put('Groupe Principal : Gestionnaire de fichiers, Panneau de configuration,');
+  Put('Gestionnaire d''impression, Presse-papiers, Invite MS-DOS, Installation');
+  Put('de Windows, '#144'diteur de PIF, Lisez-moi, Liste des t'#131'ches, Ex'#130'cuter.');
+  Put('Accessoires : Bloc-notes, Horloge, Calculatrice ; Jeux : Taquin.');
+  Put('Les '#130'l'#130'ments du groupe D'#130'marrage sont lanc'#130's '#133' l''ouverture de la session.');
+  Put('Les programmes Windows trouv'#130's dans ' + WinDir + ' et C:\ sont ajout'#130's au');
+  Put('groupe Applications ; Installation de Windows en cherche d''autres.');
   Put('');
-  Put('Fichiers : ' + WinDir + '\WIN.INI, SYSTEM.INI, PROGMAN.INI.');
+  Put('Fichier > Propri'#130't'#130's (Alt+Entr'#130'e) modifie un '#130'l'#130'ment : description,');
+  Put('ligne de commande, r'#130'pertoire, touche de raccourci (Ctrl+Alt+touche),');
+  Put('ic'#147'ne, r'#130'duire '#133' l''utilisation. Tout est gard'#130' dans PROGMAN.INI.');
+  Put('');
+  Put('Programmes DOS (.COM, .EXE DOS, .BAT) et fichiers PIF : session DOS');
+  Put('d''OS2-Zero ; les r'#130'glages du PIF (m'#130'moire, EMS, XMS, plein '#130'cran)');
+  Put('deviennent les param'#138'tres DOS de la session.');
+  Put('');
+  Put('Le Presse-papiers partage le texte avec les programmes d''OS2-Zero ;');
+  Put('le Gestionnaire d''impression montre les files du spouleur (PMSPL).');
+  Put('');
+  Put('Fichiers : ' + WinDir + '\WIN.INI, CONTROL.INI, SYSTEM.INI, PROGMAN.INI.');
   Put('Double-clic sur le fond du bureau : Liste des t'#131'ches.');
   { texte montre dans un Bloc-notes (sans fichier : le CD est en lecture seule) }
   NotepadOpen('');
@@ -17923,7 +20769,7 @@ Begin
     CFill(Cx - 2, Cy - 2, Cx + 3, Cy + 3, C_BLACK);
     If CkDate Then
     Begin
-      T := Pad2(D) + '/' + Pad2(Mo) + '/' + IStr(Y);
+      T := FmtDate(D, Mo, Y);
       Tw := TextW(T, False);
       Dummy := CText((X1 + X2 - Tw) Div 2, Y2 - 20, T, C_BLACK, -1, False);
     End;
@@ -17931,8 +20777,7 @@ Begin
   Else
   Begin
     { numerique : chiffres agrandis }
-    T := Pad2(H) + ':' + Pad2(M);
-    If CkSec Then T := T + ':' + Pad2(S);
+    T := FmtTime(H, M, S, CkSec);
     N := 3;
     While (N > 1) And (Length(T) * 8 * N > X2 - X1 - 8) Do Dec(N);
     Tw := Length(T) * 8 * N;
@@ -17942,7 +20787,7 @@ Begin
     For K := 1 To Length(T) Do BigChar(Px + (K - 1) * 8 * N, Py, Ord(T[K]), N, C_NAVY);
     If CkDate Then
     Begin
-      T := DayName(Wd) + ' ' + IStr(D) + '/' + Pad2(Mo) + '/' + IStr(Y);
+      T := DayName(Wd) + ' ' + FmtDate(D, Mo, Y);
       Tw := TextW(T, False);
       Dummy := CText((X1 + X2 - Tw) Div 2, Py + 16 * N + 8, T, C_BLACK, -1, False);
     End;
@@ -18468,7 +21313,7 @@ Procedure OpenFile(F : String);
 Var E : String;
 Begin
   E := ExtOf(F);
-  If (E = 'TXT') Or (E = 'INI') Or (E = 'LOG') Or (E = 'BAT') Or (E = 'CMD') Or (E = 'SYS') Or (E = 'DOC') Or
+  If (E = 'TXT') Or (E = 'INI') Or (E = 'LOG') Or (E = 'CMD') Or (E = 'SYS') Or (E = 'DOC') Or
      (E = 'PAS') Or (E = 'C') Or (E = 'H') Or (E = 'ME') Then NotepadOpen(F)
   Else RunCmd(F);
 End;
@@ -18597,7 +21442,7 @@ End;
 Procedure FilemanOpen;
 Var W, M, Mf, Mv, Ma, Cw, Ch : LongInt;
 Begin
-  If (FmWin > 0) And WUsed[FmWin] And (WCtl[FmWin] = NP_FILEMAN) Then
+  If (FmWin > 0) And WUsed[FmWin] And (NativeOf(WProc[FmWin]) = NP_FILEMAN) Then
   Begin
     If (WStyle[FmWin] And WS_MINIMIZE) <> 0 Then ShowWin(FmWin, 9);
     SetActive(FmWin, False);
@@ -18640,13 +21485,12268 @@ Begin
 End;
 
 { ==================================================================== }
+{ Panneau de configuration                                              }
+{ ==================================================================== }
+
+Const
+  cCp0 = 100; cCpExit = 130; cCpHelp = 131; cCpAbout = 132;
+  CpN = 12;
+  CpName : Array[0..11] Of String[20] = ('Couleurs', 'Polices', 'Ports', 'Souris', 'Bureau', 'Clavier', 'Imprimantes',
+    'International', 'Date/Heure', 'Mode '#130'tendu 386', 'Pilotes', 'Son');
+  CpDesc : Array[0..11] Of String[60] = ('Modifie les couleurs de l'''#130'cran',
+    'Ajoute ou supprime des polices', 'R'#138'gle les ports s'#130'rie (COM1 '#133' COM4)',
+    'R'#138'gle la vitesse de la souris et du double-clic', 'Motif, papier peint, ic'#147'nes et curseur du bureau',
+    'R'#138'gle la r'#130'p'#130'tition des touches', 'Installe les imprimantes et choisit celle par d'#130'faut',
+    'Pays et formats de date, d''heure et de nombres', 'R'#138'gle la date et l''heure de l''ordinateur',
+    'Gestion des t'#131'ches et m'#130'moire (renseignements)', 'Pilotes de p'#130'riph'#130'riques install'#130's',
+    'Sons du syst'#138'me associ'#130's aux '#130'v'#130'nements');
+
+Var
+  CpWin, CpSel : LongInt;
+  { apercu des boites (controle CPLPREV) }
+  PvCol : Array[0..20] Of LongInt;
+  PvPat : Array[0..7] Of Byte;
+  PvPatOn : Boolean;
+
+Function CpIcon(K : LongInt) : LongInt;
+Begin
+  Case K Of
+    0 : CpIcon := IcCol;  1 : CpIcon := IcFnt;  2 : CpIcon := IcPort;  3 : CpIcon := IcMou;
+    4 : CpIcon := IcDesk; 5 : CpIcon := IcKbd;  6 : CpIcon := IcPrns;  7 : CpIcon := IcIntl;
+    8 : CpIcon := IcDate; 9 : CpIcon := Ic386; 10 : CpIcon := IcDrv;
+  Else
+    CpIcon := IcSnd;
+  End;
+End;
+
+{ ---- petits outils des boites de dialogue ---- }
+
+Procedure Lbl(D : LongInt; T : String; X, Y, W : LongInt);
+Begin
+  Dummy := HostCtl(D, 'STATIC', T, 0, X, Y, W, 16, $FFFF);
+End;
+
+Function Btn(D : LongInt; T : String; X, Y, W, Id : LongInt; Def : Boolean) : LongInt;
+Begin
+  If Def Then Btn := HostCtl(D, 'BUTTON', T, WS_TABSTOP Or WS_GROUP Or 1, X, Y, W, 26, Id)
+  Else Btn := HostCtl(D, 'BUTTON', T, WS_TABSTOP, X, Y, W, 26, Id);
+End;
+
+Function Edt(D : LongInt; T : String; X, Y, W, Id : LongInt) : LongInt;
+Begin
+  Edt := HostCtl(D, 'EDIT', T, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, X, Y, W, 22, Id);
+End;
+
+Function Chk(D : LongInt; T : String; X, Y, W, Id : LongInt; On : Boolean) : LongInt;
+Var C : LongInt;
+Begin
+  C := HostCtl(D, 'BUTTON', T, WS_TABSTOP Or 3, X, Y, W, 18, Id);
+  If On Then Dummy := SendMsg(C, $401, 1, 0);
+  Chk := C;
+End;
+
+Function Rad(D : LongInt; T : String; X, Y, W, Id : LongInt; On, First : Boolean) : LongInt;
+Var C : LongInt;
+Begin
+  If First Then C := HostCtl(D, 'BUTTON', T, WS_TABSTOP Or WS_GROUP Or 9, X, Y, W, 18, Id)
+  Else C := HostCtl(D, 'BUTTON', T, 9, X, Y, W, 18, Id);
+  If On Then Dummy := SendMsg(C, $401, 1, 0);
+  Rad := C;
+End;
+
+Function IsChk(C : LongInt) : Boolean;
+Begin
+  IsChk := SendMsg(C, $400, 0, 0) <> 0;
+End;
+
+Procedure SetChk(C : LongInt; On : Boolean);
+Begin
+  Dummy := SendMsg(C, $401, Ord(On), 0);
+End;
+
+Function Grp(D : LongInt; T : String; X, Y, W, H : LongInt) : LongInt;
+Begin
+  Grp := HostCtl(D, 'BUTTON', T, 7, X, Y, W, H, $FFFF);
+End;
+
+Function Combo(D, X, Y, W, Id : LongInt) : LongInt;
+Begin
+  Combo := HostCtl(D, 'COMBOBOX', '', WS_TABSTOP Or CBS_DROPDOWNLIST, X, Y, W, 160, Id);
+End;
+
+Function CbSel(C : LongInt) : LongInt;
+Begin
+  CbSel := SendMsg(C, $407, 0, 0);
+End;
+
+Procedure CbSet(C, K : LongInt);
+Begin
+  Dummy := SendMsg(C, $40E, K, 0);
+End;
+
+{ barre de reglage horizontale (Min..Max) }
+Function Slider(D, X, Y, W, Id, Mn, Mx, P : LongInt) : LongInt;
+Var C : LongInt;
+Begin
+  C := HostCtl(D, 'SCROLLBAR', '', WS_TABSTOP, X, Y, W, 18, Id);
+  If C > 0 Then
+  Begin
+    WSbMin[C, 0] := Mn; WSbMax[C, 0] := Mx;
+    If P < Mn Then P := Mn;
+    If P > Mx Then P := Mx;
+    WSbPos[C, 0] := P;
+    InvalW(C, WX1[C], WY1[C], WX2[C], WY2[C], True);
+  End;
+  Slider := C;
+End;
+
+Function CbText(C, I : LongInt) : String;
+Begin
+  CbText := LbStr(CD(C, 0), I);
+End;
+
+Function HexVal(S : String) : LongInt;
+Var I, V : LongInt;
+Begin
+  V := 0;
+  S := UpStr(Trim(S));
+  For I := 1 To Length(S) Do V := V * 16 + HexDig(S[I]);
+  HexVal := V;
+End;
+
+Procedure Inval(C : LongInt);
+Begin
+  If (C > 0) And WUsed[C] Then InvalW(C, WX1[C], WY1[C], WX2[C], WY2[C], True);
+End;
+
+Function DlgDone(Id : LongInt) : Boolean;
+Begin
+  DlgDone := (Id = IDOK) Or (Id = IDCANCEL) Or (Id < 0);
+End;
+
+Procedure CpHelpBox(D : LongInt; T, S : String);
+Begin
+  Dummy := MsgBox(HW(D), S, 'Aide - ' + T, $40);
+End;
+
+{ ---- controle d'apercu (CPLPREV) : CD+0 mode ; 1 icone (CD+4), 2 jeu de
+  couleurs (PvCol), 3 couleurs de base (choix en CD+8), 4 zone d'essai du
+  double-clic, 5 exemple de police, 6 motif du bureau (PvPat) ---- }
+
+Procedure PvScheme(W : LongInt);
+Var X1, Y1, X2, Y2, Ax, Ay, Bx, By, Tx : LongInt;
+
+  Function P(I : LongInt) : LongInt;
+  Begin
+    P := Nearest(PvCol[I]);
+  End;
+
+Begin
+  X1 := WCX1[W]; Y1 := WCY1[W]; X2 := WCX2[W]; Y2 := WCY2[W];
+  CFill(X1, Y1, X2, Y2, P(COLOR_BACKGROUND));
+  CRect(X1, Y1, X2, Y2, C_BLACK);
+  { fenetre inactive }
+  Ax := X1 + 8; Ay := Y1 + 6; Bx := X2 - 40; By := Y1 + 60;
+  CFill(Ax, Ay, Bx, By, P(COLOR_INACTIVEBORDER));
+  CRect(Ax, Ay, Bx, By, P(COLOR_WINDOWFRAME));
+  CFill(Ax + 3, Ay + 3, Bx - 3, Ay + 21, P(COLOR_INACTIVECAPTION));
+  Dummy := CText(Ax + 8, Ay + 4, 'Inactive', P(COLOR_INACTIVECAPTIONTEXT), -1, False);
+  CFill(Ax + 3, Ay + 21, Bx - 3, By - 3, P(COLOR_APPWORKSPACE));
+  { fenetre active }
+  Ax := X1 + 22; Ay := Y1 + 30; Bx := X2 - 8; By := Y2 - 8;
+  CFill(Ax, Ay, Bx, By, P(COLOR_ACTIVEBORDER));
+  CRect(Ax, Ay, Bx, By, P(COLOR_WINDOWFRAME));
+  CFill(Ax + 3, Ay + 3, Bx - 3, Ay + 21, P(COLOR_ACTIVECAPTION));
+  Dummy := CText(Ax + 8, Ay + 4, 'Active', P(COLOR_CAPTIONTEXT), -1, False);
+  CFill(Ax + 3, Ay + 21, Bx - 3, Ay + 39, P(COLOR_MENU));
+  Tx := Ax + 6 + CText(Ax + 6, Ay + 22, 'Normal', P(COLOR_MENUTEXT), -1, False) + 8;
+  Tx := Tx + CText(Tx, Ay + 22, 'Gris', P(COLOR_GRAYTEXT), -1, False) + 8;
+  Dummy := CText(Tx, Ay + 22, 'Choisi', P(COLOR_HIGHLIGHTTEXT), P(COLOR_HIGHLIGHT), False);
+  CFill(Ax + 3, Ay + 39, Bx - 19, By - 3, P(COLOR_WINDOW));
+  CHLine(Ax + 3, Bx - 3, Ay + 39, P(COLOR_WINDOWFRAME));
+  Dummy := CText(Ax + 8, Ay + 44, 'Fen'#136'tre', P(COLOR_WINDOWTEXT), -1, False);
+  { barre de defilement }
+  CFill(Bx - 19, Ay + 40, Bx - 3, By - 3, P(COLOR_SCROLLBAR));
+  CVLine(Bx - 19, Ay + 40, By - 3, P(COLOR_WINDOWFRAME));
+  { bouton }
+  Tx := Ax + 8; Ay := By - 32;
+  CFill(Tx, Ay, Tx + 48, Ay + 24, P(COLOR_BTNFACE));
+  CRect(Tx - 1, Ay - 1, Tx + 49, Ay + 25, P(COLOR_WINDOWFRAME));
+  CHLine(Tx, Tx + 47, Ay, P(COLOR_BTNHIGHLIGHT)); CVLine(Tx, Ay, Ay + 23, P(COLOR_BTNHIGHLIGHT));
+  CHLine(Tx, Tx + 47, Ay + 23, P(COLOR_BTNSHADOW)); CVLine(Tx + 47, Ay, Ay + 23, P(COLOR_BTNSHADOW));
+  Dummy := CText(Tx + 16, Ay + 4, 'OK', P(COLOR_BTNTEXT), -1, False);
+End;
+
+Function PreviewProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var X1, Y1, X2, Y2, K, X, Y, C, B, Md : LongInt;
+Begin
+  PreviewProc := 0;
+  Md := CD(W, 0);
+  Case Msg Of
+    WM_PAINT :
+      Begin
+        PreviewProc := DefWnd(W, Msg, Wp, Lp);
+        If Not WVisible(W) Then Exit;
+        MapCheck;
+        X1 := WCX1[W]; Y1 := WCY1[W]; X2 := WCX2[W]; Y2 := WCY2[W];
+        ClipSet(W, X1, Y1, X2, Y2);
+        Case Md Of
+          1 : Begin
+                CFill(X1, Y1, X2, Y2, SysC(COLOR_BTNFACE));
+                If CD(W, 4) <> 0 Then DrawIconAt((X1 + X2) Div 2 - 16, (Y1 + Y2) Div 2 - 16, CD(W, 4));
+              End;
+          2 : PvScheme(W);
+          3 : Begin
+                CFill(X1, Y1, X2, Y2, SysC(COLOR_BTNFACE));
+                For K := 0 To 15 Do
+                Begin
+                  X := X1 + (K Mod 8) * 28; Y := Y1 + (K Div 8) * 28;
+                  CFill(X + 3, Y + 3, X + 25, Y + 25, K);
+                  CRect(X + 3, Y + 3, X + 25, Y + 25, C_BLACK);
+                  If K = CD(W, 8) Then
+                  Begin
+                    CRect(X, Y, X + 28, Y + 28, C_BLACK);
+                    CRect(X + 1, Y + 1, X + 27, Y + 27, C_BLACK);
+                  End;
+                End;
+              End;
+          4 : Begin
+                If CD(W, 8) <> 0 Then C := SysC(COLOR_HIGHLIGHT) Else C := SysC(COLOR_WINDOW);
+                CFill(X1, Y1, X2, Y2, C);
+                CRect(X1, Y1, X2, Y2, C_BLACK);
+                If CD(W, 8) <> 0 Then B := SysC(COLOR_HIGHLIGHTTEXT) Else B := SysC(COLOR_WINDOWTEXT);
+                Dummy := CText((X1 + X2) Div 2 - 16, (Y1 + Y2) Div 2 - 8, 'ESSAI', B, -1, False);
+              End;
+          5 : Begin
+                CFill(X1, Y1, X2, Y2, SysC(COLOR_WINDOW));
+                CRect(X1, Y1, X2, Y2, C_BLACK);
+                Dummy := CText(X1 + 6, Y1 + 6, 'AaBbCcDdEe 0123456789', SysC(COLOR_WINDOWTEXT), -1, False);
+                Dummy := CText(X1 + 6, Y1 + 24, #130#138#133#135#147#136' '#144' !?@#$%&*()', SysC(COLOR_WINDOWTEXT), -1, False);
+              End;
+          6 : Begin
+                C := Nearest(PvCol[1]);
+                B := Nearest(SysColor[COLOR_WINDOWTEXT]);
+                CFill(X1, Y1, X2, Y2, C);
+                If PvPatOn Then
+                  For Y := Y1 To Y2 - 1 Do
+                  Begin
+                    K := PvPat[((Y - Y1) Div 2) And 7];
+                    If K <> 0 Then
+                      For X := X1 To X2 - 1 Do
+                        If (K And ($80 Shr (((X - X1) Div 2) And 7))) <> 0 Then CPix(X, Y, B);
+                  End;
+                CRect(X1, Y1, X2, Y2, C_BLACK);
+              End;
+        End;
+        Dirty(X1, Y1, X2, Y2);
+      End;
+    WM_ERASEBKGND : PreviewProc := 1;
+    WM_LBUTTONDOWN, WM_LBUTTONDBLCLK :
+      Begin
+        If Md = 3 Then
+        Begin
+          X := S16(Lp) Div 28; Y := S16(Lp Shr 16) Div 28;
+          If (X >= 0) And (X < 8) And (Y >= 0) And (Y < 2) Then
+          Begin
+            SetCD(W, 8, Y * 8 + X);
+            Inval(W);
+            Dummy := Ord(PostMsg(WParent[W], WM_COMMAND, WIdM[W], MkLong(HW(W), 1)));
+          End;
+        End
+        Else If (Md = 4) And (Msg = WM_LBUTTONDBLCLK) Then
+        Begin
+          SetCD(W, 8, 1 - CD(W, 8));
+          Inval(W);
+        End;
+      End;
+  Else
+    PreviewProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+{ ---- Couleurs ---- }
+
+Procedure SchemeGet(K : LongInt);
+Var I : LongInt; S : String;
+Begin
+  If K < SchemeN Then
+  Begin
+    For I := 0 To 20 Do PvCol[I] := VgaRGB[HexDig(SchemeCol[K][I + 1])];
+    Exit;
+  End;
+  { jeu enregistre dans CONTROL.INI : 21 couleurs hexadecimales BBGGRR }
+  S := IniGet('CONTROL.INI', 'color schemes', KeyName[K - SchemeN], '');
+  For I := 0 To 20 Do
+  Begin
+    If Pos(',', S) > 0 Then
+    Begin
+      PvCol[I] := HexVal(Copy(S, 1, Pos(',', S) - 1));
+      S := Copy(S, Pos(',', S) + 1, 255);
+    End
+    Else
+    Begin
+      If S <> '' Then PvCol[I] := HexVal(S);
+      S := '';
+    End;
+  End;
+End;
+
+Procedure CplColors;
+Var D, Cs, Pv, El, Sw, Id, I, K, N : LongInt; S, Cur : String;
+
+  Procedure FillSchemes;
+  Var I : LongInt;
+  Begin
+    Dummy := SendMsg(Cs, $40B, 0, 0);
+    For I := 0 To SchemeN - 1 Do CbAdd(Cs, SchemeName[I]);
+    IniKeys('CONTROL.INI', 'color schemes');
+    For I := 0 To KeyN - 1 Do CbAdd(Cs, KeyName[I]);
+    N := SchemeN + KeyN;
+  End;
+
+Begin
+  For I := 0 To 20 Do PvCol[I] := SysColor[I];
+  D := HostDlgNew(CpWin, 'Couleurs', 560, 290);
+  If D = 0 Then Exit;
+  Lbl(D, '&Jeux de couleurs :', 10, 8, 200);
+  Cs := Combo(D, 10, 26, 270, 100);
+  Dummy := Btn(D, '&Enregistrer sous...', 10, 56, 168, 101, False);
+  Dummy := Btn(D, '&Supprimer', 182, 56, 98, 102, False);
+  Pv := HostCtl(D, 'CPLPREV', '', 0, 10, 90, 270, 190, 103);
+  SetCD(Pv, 0, 2);
+  Lbl(D, #144'l'#130'ment de l'''#130'&cran :', 300, 8, 200);
+  El := Combo(D, 300, 26, 250, 104);
+  For I := 0 To 20 Do CbAdd(El, ColName[I]);
+  CbSet(El, 1);
+  Lbl(D, 'Couleurs de &base :', 300, 60, 200);
+  Sw := HostCtl(D, 'CPLPREV', '', WS_TABSTOP, 300, 80, 224, 56, 105);
+  SetCD(Sw, 0, 3);
+  SetCD(Sw, 8, Nearest(PvCol[1]));
+  Lbl(D, 'Choisissez l'''#130'l'#130'ment, puis sa', 300, 150, 250);
+  Lbl(D, 'couleur ; OK applique le jeu.', 300, 168, 250);
+  Dummy := Btn(D, 'OK', 300, 252, 76, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 384, 252, 84, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 476, 252, 74, 106, False);
+  FillSchemes;
+  Cur := IniGet('CONTROL.INI', 'current', 'color schemes', '');
+  K := -1;
+  For I := 0 To SchemeN - 1 Do If UpStr(SchemeName[I]) = UpStr(Cur) Then K := I;
+  For I := 0 To KeyN - 1 Do If UpStr(KeyName[I]) = UpStr(Cur) Then K := SchemeN + I;
+  If (K < 0) And (Cur = '') Then K := 0;
+  If K >= 0 Then CbSet(Cs, K);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Cs);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    Case Id Of
+      100 : If CD(D, 32) = 1 Then
+            Begin
+              K := CbSel(Cs);
+              If (K >= 0) And (K < N) Then
+              Begin
+                SchemeGet(K);
+                Cur := WText(Cs);
+                If K < SchemeN Then Cur := SchemeName[K] Else Cur := KeyName[K - SchemeN];
+                SetCD(Sw, 8, Nearest(PvCol[Max(CbSel(El), 0)]));
+                Inval(Pv); Inval(Sw);
+              End;
+            End;
+      104 : If CD(D, 32) = 1 Then
+            Begin
+              SetCD(Sw, 8, Nearest(PvCol[Max(CbSel(El), 0)]));
+              Inval(Sw);
+            End;
+      105 : Begin
+              K := CbSel(El);
+              If (K >= 0) And (K <= 20) Then
+              Begin
+                PvCol[K] := VgaRGB[CD(Sw, 8) And 15];
+                Cur := '';
+                Inval(Pv);
+              End;
+            End;
+      101 : Begin
+              S := Cur;
+              If HostInput(D, 'Enregistrer le jeu', 'Nom du jeu de couleurs :', S) And (Trim(S) <> '') And (Pos('=', S) = 0) Then
+              Begin
+                S := Trim(S);
+                Cur := '';
+                For I := 0 To 20 Do
+                Begin
+                  If I > 0 Then Cur := Cur + ',';
+                  Cur := Cur + HexN(PvCol[I] And $FFFFFF, 6);
+                End;
+                IniPut('CONTROL.INI', 'color schemes', S, Cur, False, False);
+                Cur := S;
+                FillSchemes;
+                IniKeys('CONTROL.INI', 'color schemes');
+                For I := 0 To KeyN - 1 Do If UpStr(KeyName[I]) = UpStr(S) Then CbSet(Cs, SchemeN + I);
+              End;
+            End;
+      102 : Begin
+              K := CbSel(Cs);
+              If K < SchemeN Then
+                Dummy := MsgBox(HW(D), 'Les jeux fournis par WIN-OS/2 ne peuvent pas '#136'tre supprim'#130's.', 'Couleurs', $40)
+              Else If MsgBox(HW(D), 'Supprimer le jeu de couleurs ' + KeyName[K - SchemeN] + ' ?', 'Couleurs', $24) = IDYES Then
+              Begin
+                IniPut('CONTROL.INI', 'color schemes', KeyName[K - SchemeN], '', True, False);
+                FillSchemes;
+                CbSet(Cs, 0);
+              End;
+            End;
+      106 : CpHelpBox(D, 'Couleurs', 'Choisissez un jeu de couleurs, ou un '#130'l'#130'ment de l'''#130'cran puis une couleur de ' +
+              'base. OK applique les couleurs '#133' WIN-OS/2 et aux programmes Windows (GetSysColor) et les enregistre dans ' +
+              WinDir + '\WIN.INI, section [colors]. Enregistrer le jeu l''ajoute '#133' CONTROL.INI.');
+    End;
+  Until DlgDone(Id);
+  HostDlgEnd(D);
+  If Id <> IDOK Then Exit;
+  For I := 0 To 20 Do SysColor[I] := PvCol[I];
+  ColorsSave(Cur);
+  ColorsApply;
+End;
+
+{ ---- Polices ---- }
+
+Procedure CplFonts;
+Var D, Lb, Pv, Id, K : LongInt; S, F : String;
+
+  Procedure Fill;
+  Var I : LongInt;
+  Begin
+    LbClear(Lb);
+    Dummy := LbInsert(Lb, -1, 'Syst'#138'me (8 x 16, page de code 850)', 0);
+    Dummy := LbInsert(Lb, -1, 'Terminal (8 x 16)', 0);
+    IniKeys('WIN.INI', 'fonts');
+    For I := 0 To KeyN - 1 Do Dummy := LbInsert(Lb, -1, KeyName[I], 0);
+    LbSetCur(Lb, 0, False);
+  End;
+
+Begin
+  D := HostDlgNew(CpWin, 'Polices', 470, 230);
+  If D = 0 Then Exit;
+  Lbl(D, '&Polices install'#130'es :', 10, 8, 250);
+  Lb := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 10, 26, 330, 120, 100);
+  Lbl(D, 'Exemple :', 10, 152, 100);
+  Pv := HostCtl(D, 'CPLPREV', '', 0, 10, 170, 330, 48, 101);
+  SetCD(Pv, 0, 5);
+  Dummy := Btn(D, 'Fermer', 352, 26, 106, IDCANCEL, True);
+  Dummy := Btn(D, '&Ajouter...', 352, 58, 106, 102, False);
+  Dummy := Btn(D, '&Supprimer', 352, 90, 106, 103, False);
+  Dummy := Btn(D, 'Ai&de', 352, 122, 106, 104, False);
+  Fill;
+  SetCD(D, 0, IDCANCEL);
+  SetCD(D, 4, Lb);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    Case Id Of
+      102 : Begin
+              F := '';
+              If HostFileName(D, False, 'Ajouter des polices', 'Polices (*.FON;*.FOT;*.TTF)|*.FON;*.FOT;*.TTF|' +
+                              'Tous les fichiers (*.*)|*.*|', F) Then
+              Begin
+                S := NoExt(BaseName(F));
+                For K := 2 To Length(S) Do If (S[K] >= 'A') And (S[K] <= 'Z') Then S[K] := Chr(Ord(S[K]) + 32);
+                IniPut('WIN.INI', 'fonts', S + ' (' + UpStr(ExtOf(F)) + ')', F, False, False);
+                Fill;
+              End;
+            End;
+      103 : Begin
+              K := CD(Lb, 16);
+              If K < 2 Then
+                Dummy := MsgBox(HW(D), 'Les polices du syst'#138'me ne peuvent pas '#136'tre supprim'#130'es.', 'Polices', $40)
+              Else
+              Begin
+                IniKeys('WIN.INI', 'fonts');
+                If (K - 2 < KeyN) And (MsgBox(HW(D), 'Supprimer la police ' + KeyName[K - 2] + ' ?', 'Polices', $24) = IDYES) Then
+                Begin
+                  IniPut('WIN.INI', 'fonts', KeyName[K - 2], '', True, False);
+                  Fill;
+                End;
+              End;
+            End;
+      104 : CpHelpBox(D, 'Polices', 'La liste vient de la section [fonts] de WIN.INI. WIN-OS/2 dessine tout le texte avec ' +
+              'la police 8 x 16 du syst'#138'me : une police ajout'#130'e est inscrite dans WIN.INI pour les programmes qui la ' +
+              'cherchent, mais l''affichage reste celui de la police du syst'#138'me.');
+    End;
+  Until (Id = IDCANCEL) Or (Id < 0) Or (Id = IDOK);
+  HostDlgEnd(D);
+End;
+
+{ ---- Ports ---- }
+
+Procedure PortSetup(Owner, N : LongInt);
+Const Bauds : Array[0..7] Of String[6] = ('110', '300', '1200', '2400', '4800', '9600', '19200', '38400');
+Var D, Cb, Cbd, Cp, Cs, Cf, Id, I : LongInt; S, V : String;
+
+  Function Part(K : LongInt) : String;
+  Var T : String; J : LongInt;
+  Begin
+    T := V + ',';
+    For J := 0 To K - 1 Do T := Copy(T, Pos(',', T) + 1, 255);
+    Part := UpStr(Trim(Copy(T, 1, Pos(',', T) - 1)));
+  End;
+
+Begin
+  V := IniGet('WIN.INI', 'ports', 'COM' + IStr(N) + ':', '9600,n,8,1,x');
+  D := HostDlgNew(Owner, 'Param'#138'tres de COM' + IStr(N) + ':', 380, 170);
+  If D = 0 Then Exit;
+  Lbl(D, '&D'#130'bit en bauds :', 10, 12, 160);
+  Cb := Combo(D, 170, 8, 100, 100);
+  For I := 0 To 7 Do CbAdd(Cb, Bauds[I]);
+  Lbl(D, '&Bits de donn'#130'es :', 10, 42, 160);
+  Cbd := Combo(D, 170, 38, 100, 101);
+  For I := 4 To 8 Do CbAdd(Cbd, IStr(I));
+  Lbl(D, '&Parit'#130' :', 10, 72, 160);
+  Cp := Combo(D, 170, 68, 100, 102);
+  CbAdd(Cp, 'Paire'); CbAdd(Cp, 'Impaire'); CbAdd(Cp, 'Aucune'); CbAdd(Cp, 'Marque'); CbAdd(Cp, 'Espace');
+  Lbl(D, 'Bits d''a&rr'#136't :', 10, 102, 160);
+  Cs := Combo(D, 170, 98, 100, 103);
+  CbAdd(Cs, '1'); CbAdd(Cs, '1,5'); CbAdd(Cs, '2');
+  Lbl(D, '&Contr'#147'le de flux :', 10, 132, 160);
+  Cf := Combo(D, 170, 128, 100, 104);
+  CbAdd(Cf, 'Xon/Xoff'); CbAdd(Cf, 'Mat'#130'riel'); CbAdd(Cf, 'Aucun');
+  For I := 0 To 7 Do If Part(0) = Bauds[I] Then CbSet(Cb, I);
+  CbSet(Cbd, ValInt(Part(2), 8) - 4);
+  S := Part(1);
+  If S = 'E' Then CbSet(Cp, 0) Else If S = 'O' Then CbSet(Cp, 1) Else If S = 'M' Then CbSet(Cp, 3)
+  Else If S = 'S' Then CbSet(Cp, 4) Else CbSet(Cp, 2);
+  S := Part(3);
+  If S = '1.5' Then CbSet(Cs, 1) Else If S = '2' Then CbSet(Cs, 2) Else CbSet(Cs, 0);
+  S := Part(4);
+  If S = 'P' Then CbSet(Cf, 1) Else If S = 'X' Then CbSet(Cf, 0) Else CbSet(Cf, 2);
+  Dummy := Btn(D, 'OK', 284, 8, 84, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 284, 40, 84, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 284, 72, 84, 105, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Cb);
+  If Not HostDlgBegin(D, Owner) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If Id = 105 Then CpHelpBox(D, 'Ports', 'Les r'#130'glages sont '#130'crits dans la section [ports] de WIN.INI ' +
+      '(COM1:=9600,n,8,1,x) ; les programmes Windows qui ouvrent le port les lisent.');
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    I := CbSel(Cb); If I < 0 Then I := 5;
+    S := Bauds[I] + ',';
+    Case CbSel(Cp) Of 0 : S := S + 'e'; 1 : S := S + 'o'; 3 : S := S + 'm'; 4 : S := S + 's'; Else S := S + 'n'; End;
+    S := S + ',' + IStr(Max(CbSel(Cbd), 0) + 4) + ',';
+    Case CbSel(Cs) Of 1 : S := S + '1.5'; 2 : S := S + '2'; Else S := S + '1'; End;
+    Case CbSel(Cf) Of 0 : S := S + ',x'; 1 : S := S + ',p'; Else S := S + ',n'; End;
+    IniPut('WIN.INI', 'ports', 'COM' + IStr(N) + ':', S, False, False);
+  End;
+  HostDlgEnd(D);
+End;
+
+Procedure CplPorts;
+Var D, Lb, Id, K : LongInt;
+
+  Procedure Fill;
+  Var I : LongInt;
+  Begin
+    LbClear(Lb);
+    For I := 1 To 4 Do
+      Dummy := LbInsert(Lb, -1, 'COM' + IStr(I) + ':   ' + IniGet('WIN.INI', 'ports', 'COM' + IStr(I) + ':', '9600,n,8,1,x'), 0);
+  End;
+
+Begin
+  D := HostDlgNew(CpWin, 'Ports', 400, 130);
+  If D = 0 Then Exit;
+  Lbl(D, '&Port s'#130'rie :', 10, 8, 200);
+  Lb := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 10, 26, 270, 92, 100);
+  Fill;
+  LbSetCur(Lb, 0, False);
+  Dummy := Btn(D, 'Fermer', 290, 26, 100, IDCANCEL, False);
+  Dummy := Btn(D, '&Param'#138'tres...', 290, 58, 100, 101, True);
+  Dummy := Btn(D, 'Ai&de', 290, 90, 100, 102, False);
+  SetCD(D, 0, 101);
+  SetCD(D, 4, Lb);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id = 101) Or ((Id = 100) And (CD(D, 32) = LBN_DBLCLK)) Then
+    Begin
+      K := CD(Lb, 16);
+      If K < 0 Then K := 0;
+      PortSetup(D, K + 1);
+      Fill;
+      LbSetCur(Lb, K, False);
+    End
+    Else If Id = 102 Then CpHelpBox(D, 'Ports', 'Choisissez un port puis Param'#138'tres pour r'#130'gler sa vitesse, ' +
+      'sa parit'#130', ses bits de donn'#130'es et d''arr'#136't et le contr'#147'le de flux.');
+  Until (Id = IDCANCEL) Or (Id = IDOK) Or (Id < 0);
+  HostDlgEnd(D);
+End;
+
+{ ---- Souris ---- }
+
+Procedure CplMouse;
+Var D, Sp, Dc, Ts, Ck, Id, OldDbl, OldSp : LongInt; OldSw : Boolean;
+Begin
+  OldDbl := DblMs; OldSp := MouSpeed; OldSw := MouSwap;
+  D := HostDlgNew(CpWin, 'Souris', 440, 200);
+  If D = 0 Then Exit;
+  Dummy := Grp(D, '&Vitesse du pointeur', 10, 6, 300, 56);
+  Lbl(D, 'Lente', 20, 26, 48);
+  Sp := Slider(D, 70, 26, 170, 100, 0, 4, MouSpeed);
+  Lbl(D, 'Rapide', 246, 26, 56);
+  Dummy := Grp(D, 'Vitesse du &double-clic', 10, 68, 300, 56);
+  Lbl(D, 'Lente', 20, 88, 48);
+  Dc := Slider(D, 70, 88, 170, 101, 0, 8, (900 - DblMs) Div 100);
+  Lbl(D, 'Rapide', 246, 88, 56);
+  Ts := HostCtl(D, 'CPLPREV', '', 0, 160, 136, 64, 32, 102);
+  SetCD(Ts, 0, 4);
+  Lbl(D, 'Double-cliquez :', 20, 144, 136);
+  Ck := Chk(D, '&Inverser les boutons gauche et droit', 20, 176, 300, 103, MouSwap);
+  Dummy := Btn(D, 'OK', 326, 8, 104, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 326, 40, 104, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 326, 72, 104, 104, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Sp);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    Case Id Of
+      100 : MouSpeed := WSbPos[Sp, 0];
+      101 : DblMs := 900 - WSbPos[Dc, 0] * 100;
+      103 : MouSwap := IsChk(Ck);
+      104 : CpHelpBox(D, 'Souris', 'Les r'#130'glages s''appliquent tout de suite (essayez le double-clic sur ESSAI). ' +
+              'La vitesse du pointeur agit en plein '#130'cran ; dans une fen'#136'tre, c''est celle de Presentation Manager. ' +
+              'Enregistr'#130' dans WIN.INI, section [windows].');
+    End;
+  Until DlgDone(Id);
+  HostDlgEnd(D);
+  If Id <> IDOK Then
+  Begin
+    DblMs := OldDbl; MouSpeed := OldSp; MouSwap := OldSw;
+    Exit;
+  End;
+  IniPut('WIN.INI', 'windows', 'MouseSpeed', IStr(MouSpeed), False, False);
+  IniPut('WIN.INI', 'windows', 'DoubleClickSpeed', IStr(DblMs), False, False);
+  If MouSwap Then IniPut('WIN.INI', 'windows', 'SwapMouseButtons', '1', False, False)
+  Else IniPut('WIN.INI', 'windows', 'SwapMouseButtons', '0', False, False);
+End;
+
+{ ---- Bureau ---- }
+
+Procedure CplDesktop;
+Var D, Cp, Cw, Rc, Rt, Es, Cb, Pv, Id, I, K, H, N : LongInt; Buf : Array[0..299] Of Byte; S, Cur : String;
+
+  Procedure AddBmp(Dir : String);
+  Var Rc, I : LongInt; Nm : String;
+  Begin
+    H := -1; N := 1;
+    Rc := DosFindFirst(Z(Dir + '\*.BMP'), LongInt(@H), 1 Or 2 Or 4 Or $20, LongInt(@Buf), 300, LongInt(@N), 1);
+    While (Rc = 0) And (N > 0) Do
+    Begin
+      Nm := '';
+      For I := 0 To Buf[28] - 1 Do Nm := Nm + Chr(Buf[29 + I]);
+      CbAdd(Cw, Dir + '\' + UpStr(Nm));
+      N := 1;
+      Rc := DosFindNext(H, LongInt(@Buf), 300, LongInt(@N));
+    End;
+    If H <> -1 Then Dummy := DosFindClose(H);
+  End;
+
+  Procedure PatShow;
+  Var I, K : LongInt;
+  Begin
+    K := CbSel(Cp);
+    If K < 0 Then K := 0;
+    PvPatOn := PatParse(PatBits[K]);
+    For I := 0 To 7 Do PvPat[I] := PatTmp[I];
+    Inval(Pv);
+  End;
+
+Begin
+  PvCol[1] := SysColor[COLOR_BACKGROUND];
+  D := HostDlgNew(CpWin, 'Bureau', 520, 300);
+  If D = 0 Then Exit;
+  Dummy := Grp(D, 'Motif', 10, 6, 384, 82);
+  Lbl(D, '&Nom :', 20, 28, 60);
+  Cp := Combo(D, 80, 24, 190, 100);
+  For I := 0 To PatN - 1 Do CbAdd(Cp, PatName[I]);
+  Pv := HostCtl(D, 'CPLPREV', '', 0, 282, 22, 100, 58, 101);
+  SetCD(Pv, 0, 6);
+  Dummy := Grp(D, 'Papier peint', 10, 94, 384, 82);
+  Lbl(D, '&Fichier :', 20, 116, 60);
+  Cw := Combo(D, 80, 112, 300, 102);
+  CbAdd(Cw, '(Aucun)');
+  AddBmp(WinDir);
+  AddBmp('C:');
+  Rc := Rad(D, '&Centr'#130, 80, 146, 100, 103, Not WallTile, True);
+  Rt := Rad(D, '&Mosa'#139'que', 200, 146, 120, 104, WallTile, False);
+  Dummy := Grp(D, 'Ic'#147'nes', 10, 182, 384, 50);
+  Lbl(D, '&Espacement :', 20, 204, 110);
+  Es := Edt(D, IStr(IcSpace), 132, 200, 50, 105);
+  Lbl(D, 'points (64 '#133' 160)', 190, 204, 180);
+  Dummy := Grp(D, 'Vitesse de clignotement du curseur', 10, 238, 384, 54);
+  Lbl(D, 'Lente', 20, 262, 48);
+  Cb := Slider(D, 72, 262, 230, 106, 0, 10, (1200 - CaretMs) Div 100);
+  Lbl(D, 'Rapide', 310, 262, 60);
+  Dummy := Btn(D, 'OK', 406, 8, 104, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 406, 40, 104, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 406, 72, 104, 107, False);
+  { motif et papier peint actuels }
+  Cur := IniGet('WIN.INI', 'Desktop', 'Pattern', '(None)');
+  K := 0;
+  For I := 1 To PatN - 1 Do If PatBits[I] = Trim(Cur) Then K := I;
+  CbSet(Cp, K);
+  PatShow;
+  Cur := UpStr(IniGet('WIN.INI', 'Desktop', 'Wallpaper', '(None)'));
+  CbSet(Cw, 0);
+  For I := 1 To SendMsg(Cw, $406, 0, 0) - 1 Do
+  Begin
+    S := UpStr(CbText(Cw, I));
+    If (S = Cur) Or (BaseName(S) = Cur) Then CbSet(Cw, I);
+  End;
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Cp);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id = 100) And (CD(D, 32) = 1) Then PatShow;
+    If Id = 107 Then CpHelpBox(D, 'Bureau', 'Le motif est dessin'#130' avec la couleur du texte des fen'#136'tres sur la couleur ' +
+      'du bureau ; le papier peint est une image BMP non compress'#130'e (ramen'#130'e aux 16 couleurs). L''espacement r'#138'gle ' +
+      'les ic'#147'nes des groupes. Enregistr'#130' dans WIN.INI, section [Desktop].');
+    If (Id = IDOK) And ((ValInt(WText(Es), 0) < 64) Or (ValInt(WText(Es), 0) > 160)) Then
+    Begin
+      Dummy := MsgBox(HW(D), 'L''espacement des ic'#147'nes doit '#136'tre compris entre 64 et 160.', 'Bureau', $30);
+      Id := 0;
+    End;
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    K := CbSel(Cp);
+    If K < 0 Then K := 0;
+    If K = 0 Then IniPut('WIN.INI', 'Desktop', 'Pattern', '(None)', False, False)
+    Else IniPut('WIN.INI', 'Desktop', 'Pattern', PatBits[K], False, False);
+    DeskPatOn := PatParse(PatBits[K]);
+    For I := 0 To 7 Do DeskPat[I] := PatTmp[I];
+    WallTile := IsChk(Rt);
+    K := CbSel(Cw);
+    If K <= 0 Then S := '(None)' Else S := CbText(Cw, K);
+    IniPut('WIN.INI', 'Desktop', 'Wallpaper', S, False, False);
+    IniPut('WIN.INI', 'Desktop', 'TileWallpaper', IStr(Ord(WallTile)), False, False);
+    If (K > 0) And Not WallLoad(S) Then
+      Dummy := MsgBox(HW(D), 'Impossible de lire l''image ' + S + ' (BMP non compress'#130'e attendue).', 'Bureau', $30);
+    If K <= 0 Then Dummy := Ord(WallLoad(''));
+    IcSpace := ValInt(WText(Es), 88);
+    IniPut('WIN.INI', 'Desktop', 'IconSpacing', IStr(IcSpace), False, False);
+    CaretMs := 1200 - WSbPos[Cb, 0] * 100;
+    IniPut('WIN.INI', 'windows', 'CursorBlinkRate', IStr(CaretMs), False, False);
+  End;
+  HostDlgEnd(D);
+  If Id = IDOK Then
+  Begin
+    MapDirty := True;
+    Expose(0, 0, ScrW, ScrH);
+  End;
+End;
+
+{ ---- Clavier ---- }
+
+Procedure CplKeyboard;
+Var D, Sd, Ss, Ed, Id, OldD, OldS : LongInt;
+Begin
+  OldD := KbdDelay; OldS := KbdSpeed;
+  D := HostDlgNew(CpWin, 'Clavier', 430, 176);
+  If D = 0 Then Exit;
+  Dummy := Grp(D, 'R'#130'p'#130'tition des touches', 10, 6, 300, 112);
+  Lbl(D, '&D'#130'lai avant r'#130'p'#130'tition :', 20, 26, 280);
+  Lbl(D, 'Long', 20, 46, 40);
+  Sd := Slider(D, 64, 46, 180, 100, 0, 3, 3 - KbdDelay);
+  Lbl(D, 'Court', 250, 46, 50);
+  Lbl(D, '&Vitesse de r'#130'p'#130'tition :', 20, 72, 280);
+  Lbl(D, 'Lente', 20, 92, 40);
+  Ss := Slider(D, 64, 92, 180, 101, 0, 31, KbdSpeed);
+  Lbl(D, 'Rapide', 250, 92, 56);
+  Lbl(D, '&Essai (maintenez une touche) :', 10, 126, 300);
+  Ed := Edt(D, '', 10, 144, 300, 102);
+  Dummy := Btn(D, 'OK', 320, 8, 100, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 320, 40, 100, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 320, 72, 100, 103, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Sd);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    Case Id Of
+      100, 101 : Begin
+                   KbdDelay := 3 - WSbPos[Sd, 0];
+                   KbdSpeed := WSbPos[Ss, 0];
+                   KbdApply;
+                 End;
+      103 : CpHelpBox(D, 'Clavier', 'Les r'#130'glages agissent tout de suite sur le clavier de l''ordinateur ' +
+              '(KrnKbdCtl, comme MODE CON RATE=... DELAY=...) et sont enregistr'#130's dans WIN.INI (KeyboardDelay, KeyboardSpeed).');
+    End;
+  Until DlgDone(Id);
+  HostDlgEnd(D);
+  If Id <> IDOK Then
+  Begin
+    KbdDelay := OldD; KbdSpeed := OldS;
+    KbdApply;
+    Exit;
+  End;
+  IniPut('WIN.INI', 'windows', 'KeyboardDelay', IStr(KbdDelay), False, False);
+  IniPut('WIN.INI', 'windows', 'KeyboardSpeed', IStr(KbdSpeed), False, False);
+End;
+
+{ ---- Imprimantes ---- }
+
+Function PrnDefault : String;
+Var S : String;
+Begin
+  S := IniGet('WIN.INI', 'windows', 'device', '');
+  If Pos(',', S) > 0 Then S := Copy(S, 1, Pos(',', S) - 1);
+  PrnDefault := Trim(S);
+End;
+
+Procedure PrnAdd(Owner : LongInt);
+Const Models : Array[0..5] Of String[32] = ('G'#130'n'#130'rique / Texte seul', 'HP LaserJet III', 'HP DeskJet 500',
+  'Epson LQ-1050', 'IBM Proprinter', 'PostScript g'#130'n'#130'rique');
+  Drvs : Array[0..5] Of String[8] = ('TTY', 'HPPCL', 'HPDSKJET', 'EPSON24', 'PROPRINT', 'PSCRIPT');
+Var D, Lb, Cp, Id, K, P : LongInt; N, Port : String;
+Begin
+  D := HostDlgNew(Owner, 'Ajouter une imprimante', 420, 176);
+  If D = 0 Then Exit;
+  Lbl(D, '&Mod'#138'le :', 10, 8, 200);
+  Lb := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 10, 26, 290, 104, 100);
+  For K := 0 To 5 Do Dummy := LbInsert(Lb, -1, Models[K], 0);
+  LbSetCur(Lb, 0, False);
+  Lbl(D, '&Port :', 10, 146, 60);
+  Cp := Combo(D, 70, 142, 120, 101);
+  CbAdd(Cp, 'LPT1:'); CbAdd(Cp, 'LPT2:'); CbAdd(Cp, 'LPT3:'); CbAdd(Cp, 'COM1:'); CbAdd(Cp, 'COM2:'); CbAdd(Cp, 'FILE:');
+  CbSet(Cp, 0);
+  Dummy := Btn(D, '&Installer', 312, 26, 98, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 312, 58, 98, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Lb);
+  If Not HostDlgBegin(D, Owner) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id = 100) And (CD(D, 32) = LBN_DBLCLK) Then Id := IDOK;
+  Until DlgDone(Id);
+  K := CD(Lb, 16);
+  P := CbSel(Cp);
+  HostDlgEnd(D);
+  If (Id <> IDOK) Or (K < 0) Then Exit;
+  If P < 0 Then P := 0;
+  Case P Of 0 : Port := 'LPT1:'; 1 : Port := 'LPT2:'; 2 : Port := 'LPT3:'; 3 : Port := 'COM1:'; 4 : Port := 'COM2:'; Else Port := 'FILE:'; End;
+  N := Models[K];
+  IniPut('WIN.INI', 'devices', N, Drvs[K] + ',' + Port, False, False);
+  IniPut('WIN.INI', 'PrinterPorts', N, Drvs[K] + ',' + Port + ',15,45', False, False);
+  If PrnDefault = '' Then IniPut('WIN.INI', 'windows', 'device', N + ',' + Drvs[K] + ',' + Port, False, False);
+End;
+
+Procedure CplPrinters;
+Var D, Lb, Ck, Id, K : LongInt; S, N : String;
+
+  Procedure Fill;
+  Var I : LongInt; Df : String;
+  Begin
+    LbClear(Lb);
+    Df := UpStr(PrnDefault);
+    IniKeys('WIN.INI', 'devices');
+    For I := 0 To KeyN - 1 Do
+    Begin
+      S := IniGet('WIN.INI', 'devices', KeyName[I], '');
+      If Pos(',', S) > 0 Then S := Copy(S, Pos(',', S) + 1, 255);
+      S := KeyName[I] + ' sur ' + S;
+      If UpStr(KeyName[I]) = Df Then S := S + ' (par d'#130'faut)';
+      Dummy := LbInsert(Lb, -1, S, 0);
+    End;
+    If KeyN > 0 Then LbSetCur(Lb, 0, False);
+  End;
+
+Begin
+  D := HostDlgNew(CpWin, 'Imprimantes', 500, 200);
+  If D = 0 Then Exit;
+  Lbl(D, 'Imprimante par d'#130'faut :', 10, 8, 380);
+  Lbl(D, '&Imprimantes install'#130'es :', 10, 30, 380);
+  Lb := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 10, 48, 360, 110, 100);
+  Ck := Chk(D, '&Utiliser le Gestionnaire d''impression', 10, 168, 360, 101,
+            YesNo(IniGet('WIN.INI', 'windows', 'Spooler', 'yes'), True));
+  Dummy := Btn(D, 'Fermer', 382, 8, 108, IDCANCEL, True);
+  Dummy := Btn(D, '&Par d'#130'faut', 382, 40, 108, 102, False);
+  Dummy := Btn(D, '&Ajouter...', 382, 72, 108, 103, False);
+  Dummy := Btn(D, '&Supprimer', 382, 104, 108, 104, False);
+  Dummy := Btn(D, 'Ai&de', 382, 136, 108, 105, False);
+  Fill;
+  SetCD(D, 0, IDCANCEL);
+  SetCD(D, 4, Lb);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    K := CD(Lb, 16);
+    IniKeys('WIN.INI', 'devices');
+    N := '';
+    If (K >= 0) And (K < KeyN) Then N := KeyName[K];
+    Case Id Of
+      101 : If IsChk(Ck) Then IniPut('WIN.INI', 'windows', 'Spooler', 'yes', False, False)
+            Else IniPut('WIN.INI', 'windows', 'Spooler', 'no', False, False);
+      102 : If N <> '' Then
+            Begin
+              IniPut('WIN.INI', 'windows', 'device', N + ',' + IniGet('WIN.INI', 'devices', N, ''), False, False);
+              Fill;
+            End;
+      103 : Begin
+              PrnAdd(D);
+              Fill;
+            End;
+      104 : If (N <> '') And (MsgBox(HW(D), 'Supprimer l''imprimante ' + N + ' ?', 'Imprimantes', $24) = IDYES) Then
+            Begin
+              IniPut('WIN.INI', 'devices', N, '', True, False);
+              IniPut('WIN.INI', 'PrinterPorts', N, '', True, False);
+              If UpStr(PrnDefault) = UpStr(N) Then IniPut('WIN.INI', 'windows', 'device', '', True, False);
+              Fill;
+            End;
+      105 : CpHelpBox(D, 'Imprimantes', 'Les imprimantes de WIN-OS/2 sont inscrites dans WIN.INI ([devices], ' +
+              '[PrinterPorts], device= de [windows]). Le Gestionnaire d''impression montre les files d''attente du ' +
+              'spouleur d''OS2-Zero (PMSPL.DLL), qui impriment r'#130'ellement.');
+    End;
+  Until (Id = IDCANCEL) Or (Id = IDOK) Or (Id < 0);
+  HostDlgEnd(D);
+End;
+
+{ ---- International ---- }
+
+Procedure CplIntl;
+Var D, Cc, Cbd, Es, R12, R24, Et, Ea, Ep, Edc, Eth, Ecu, Cm, Id, K : LongInt;
+
+  Procedure Show;
+  Begin
+    CbSet(Cbd, IntlDate);
+    CtlText(Es, IntlSDate);
+    SetChk(R12, IntlTime = 0); SetChk(R24, IntlTime = 1);
+    CtlText(Et, IntlSTime); CtlText(Ea, Intl1159); CtlText(Ep, Intl2359);
+    CtlText(Edc, IntlDec); CtlText(Eth, IntlThou); CtlText(Ecu, IntlCur);
+    CbSet(Cm, IntlMeasure);
+  End;
+
+Begin
+  D := HostDlgNew(CpWin, 'International', 540, 254);
+  If D = 0 Then Exit;
+  Lbl(D, '&Pays :', 10, 12, 120);
+  Cc := Combo(D, 140, 8, 220, 100);
+  For K := 0 To CtryN - 1 Do CbAdd(Cc, CtryName[K]);
+  CbSet(Cc, CtryIndex(IntlCtry));
+  Lbl(D, '&Unit'#130's :', 10, 42, 120);
+  Cm := Combo(D, 140, 38, 220, 101);
+  CbAdd(Cm, 'M'#130'triques'); CbAdd(Cm, 'Anglo-saxonnes');
+  Dummy := Grp(D, 'Date', 10, 70, 250, 80);
+  Lbl(D, '&Ordre :', 20, 94, 70);
+  Cbd := Combo(D, 96, 90, 154, 102);
+  CbAdd(Cbd, 'Mois Jour Ann'#130'e'); CbAdd(Cbd, 'Jour Mois Ann'#130'e'); CbAdd(Cbd, 'Ann'#130'e Mois Jour');
+  Lbl(D, '&S'#130'parateur :', 20, 122, 100);
+  Es := Edt(D, '', 130, 118, 40, 103);
+  Dummy := Grp(D, 'Heure', 270, 70, 260, 80);
+  R12 := Rad(D, '&12 heures', 280, 90, 110, 104, False, True);
+  R24 := Rad(D, '&24 heures', 400, 90, 110, 105, False, False);
+  Lbl(D, 'S'#130'p. :', 280, 122, 48);
+  Et := Edt(D, '', 330, 118, 30, 106);
+  Lbl(D, 'AM/PM :', 366, 122, 56);
+  Ea := Edt(D, '', 424, 118, 48, 107);
+  Ep := Edt(D, '', 476, 118, 48, 108);
+  Dummy := Grp(D, 'Nombres et monnaie', 10, 156, 520, 54);
+  Lbl(D, 'D'#130'ci&male :', 20, 180, 80);
+  Edc := Edt(D, '', 104, 176, 30, 109);
+  Lbl(D, '&Milliers :', 146, 180, 80);
+  Eth := Edt(D, '', 228, 176, 30, 110);
+  Lbl(D, '&Monnaie :', 272, 180, 80);
+  Ecu := Edt(D, '', 356, 176, 60, 111);
+  Dummy := Btn(D, 'OK', 376, 8, 74, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 456, 8, 74, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 456, 38, 74, 112, False);
+  Lbl(D, 'L''Horloge et le Bloc-notes suivent ces formats.', 10, 222, 520);
+  Show;
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Cc);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id = 100) And (CD(D, 32) = 1) Then
+    Begin
+      K := CbSel(Cc);
+      If K >= 0 Then
+      Begin
+        CtrySet(K);
+        Show;
+      End;
+    End;
+    If Id = 112 Then CpHelpBox(D, 'International', 'Choisir un pays donne ses formats habituels ; chacun peut ensuite ' +
+      #136'tre chang'#130'. Enregistr'#130' dans WIN.INI, section [intl] (iCountry, iDate, sDate, iTime, sTime, sDecimal...), ' +
+      'lue par les programmes Windows.');
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    K := CbSel(Cc);
+    If K < 0 Then K := 0;
+    IntlCtry := CtryCode[K]; IntlName := CtryName[K];
+    IntlDate := Max(CbSel(Cbd), 0);
+    IntlSDate := Copy(WText(Es), 1, 3);
+    If IsChk(R12) Then IntlTime := 0 Else IntlTime := 1;
+    IntlSTime := Copy(WText(Et), 1, 3);
+    Intl1159 := Copy(WText(Ea), 1, 7); Intl2359 := Copy(WText(Ep), 1, 7);
+    IntlDec := Copy(WText(Edc), 1, 3); IntlThou := Copy(WText(Eth), 1, 3); IntlCur := Copy(WText(Ecu), 1, 7);
+    IntlMeasure := Max(CbSel(Cm), 0);
+    IntlSave;
+  End
+  Else IntlLoad;
+  HostDlgEnd(D);
+End;
+
+{ ---- Date/Heure ---- }
+
+Procedure CplDate;
+Var D, Ed, Em, Ey, Eh, Ei, Es, Id, Dd, Mo, Y, H, M, S, Wd : LongInt; B : Array[0..15] Of Byte; Ok : Boolean;
+Begin
+  NowTime(H, M, S, Dd, Mo, Y, Wd);
+  D := HostDlgNew(CpWin, 'Date et heure', 380, 124);
+  If D = 0 Then Exit;
+  Lbl(D, '&Date (jour, mois, ann'#130'e) :', 10, 12, 240);
+  Ed := Edt(D, Pad2(Dd), 10, 30, 36, 100);
+  Em := Edt(D, Pad2(Mo), 52, 30, 36, 101);
+  Ey := Edt(D, IStr(Y), 94, 30, 56, 102);
+  Lbl(D, '&Heure (heures, minutes, secondes) :', 10, 64, 270);
+  Eh := Edt(D, Pad2(H), 10, 82, 36, 103);
+  Ei := Edt(D, Pad2(M), 52, 82, 36, 104);
+  Es := Edt(D, Pad2(S), 94, 82, 36, 105);
+  Lbl(D, FmtDate(Dd, Mo, Y), 160, 34, 110);
+  Lbl(D, FmtTime(H, M, S, True), 160, 86, 110);
+  Dummy := Btn(D, 'OK', 284, 8, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 284, 40, 86, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 284, 72, 86, 106, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Ed);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If Id = 106 Then CpHelpBox(D, 'Date/Heure', 'Change la date et l''heure de l''ordinateur (DosSetDateTime) : ' +
+      'tout OS2-Zero en profite, pas seulement WIN-OS/2.');
+    If Id = IDOK Then
+    Begin
+      Dd := ValInt(WText(Ed), 0); Mo := ValInt(WText(Em), 0); Y := ValInt(WText(Ey), 0);
+      H := ValInt(WText(Eh), -1); M := ValInt(WText(Ei), -1); S := ValInt(WText(Es), -1);
+      Ok := (Dd >= 1) And (Dd <= 31) And (Mo >= 1) And (Mo <= 12) And (Y >= 1980) And (Y <= 2099) And (H >= 0) And (H <= 23) And
+            (M >= 0) And (M <= 59) And (S >= 0) And (S <= 59);
+      If Not Ok Then
+      Begin
+        Dummy := MsgBox(HW(D), 'Date ou heure non valable.', 'Date et heure', $30);
+        Id := 0;
+      End;
+    End;
+  Until DlgDone(Id);
+  HostDlgEnd(D);
+  If Id <> IDOK Then Exit;
+  FillChar(B, SizeOf(B), 0);
+  Dummy := DosGetDateTime(LongInt(@B));
+  B[0] := H; B[1] := M; B[2] := S; B[3] := 0; B[4] := Dd; B[5] := Mo; B[6] := Y And 255; B[7] := Y Shr 8;
+  If DosSetDateTime(LongInt(@B)) <> 0 Then
+    Dummy := MsgBox(HW(CpWin), 'Le syst'#138'me a refus'#130' la nouvelle date ou heure.', 'Date et heure', $10);
+End;
+
+{ ---- Mode etendu 386 ---- }
+
+Procedure Cpl386;
+Var D, Ef, Eb, Et, Ck, Id : LongInt;
+Begin
+  D := HostDlgNew(CpWin, 'Mode '#130'tendu 386', 470, 236);
+  If D = 0 Then Exit;
+  Dummy := Grp(D, 'Ordonnancement (programmes MS-DOS)', 10, 6, 340, 104);
+  Lbl(D, 'Windows au premier &plan :', 20, 28, 220);
+  Ef := Edt(D, IniGet('SYSTEM.INI', '386Enh', 'WinTimeSlice', '100,50'), 240, 24, 96, 100);
+  Ck := Chk(D, 'Windows en mode e&xclusif', 20, 56, 300, 101, YesNo(IniGet('SYSTEM.INI', '386Enh', 'WinExclusive', '0'), False));
+  Lbl(D, 'Tranche de temps &minimale (ms) :', 20, 84, 230);
+  Et := Edt(D, IniGet('SYSTEM.INI', '386Enh', 'MinTimeSlice', '20'), 260, 80, 76, 102);
+  Dummy := Grp(D, 'M'#130'moire virtuelle', 10, 116, 340, 84);
+  Lbl(D, 'Fichier d'''#130'change : aucun (WIN-OS/2 utilise', 20, 136, 320);
+  Lbl(D, 'la m'#130'moire d''OS2-Zero ; tranches de 30 ms,', 20, 154, 320);
+  Lbl(D, 'chaque session est un processus distinct).', 20, 172, 320);
+  Eb := 0;
+  Lbl(D, 'R'#130'glages enregistr'#130's dans SYSTEM.INI [386Enh] (renseignements).', 10, 210, 450);
+  Dummy := Btn(D, 'OK', 362, 8, 98, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 362, 40, 98, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 362, 72, 98, 103, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Ef);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If Id = 103 Then CpHelpBox(D, 'Mode '#130'tendu 386', 'Sous OS2-Zero, l''ordonnanceur du noyau partage le temps ' +
+      'entre toutes les sessions (100 Hz, tranches de 30 ms) : ces r'#130'glages sont conserv'#130's dans SYSTEM.INI pour ' +
+      'les programmes qui les lisent, sans changer l''ordonnancement.');
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    IniPut('SYSTEM.INI', '386Enh', 'WinTimeSlice', Trim(WText(Ef)), False, False);
+    IniPut('SYSTEM.INI', '386Enh', 'MinTimeSlice', Trim(WText(Et)), False, False);
+    IniPut('SYSTEM.INI', '386Enh', 'WinExclusive', IStr(Ord(IsChk(Ck))), False, False);
+  End;
+  HostDlgEnd(D);
+  Dummy := Eb;
+End;
+
+{ ---- Pilotes ---- }
+
+Procedure CplDrivers;
+Var D, Lb, Id, I : LongInt;
+Begin
+  D := HostDlgNew(CpWin, 'Pilotes', 470, 190);
+  If D = 0 Then Exit;
+  Lbl(D, '&Pilotes install'#130's :', 10, 8, 250);
+  Lb := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 10, 26, 340, 150, 100);
+  If FullScr Then Dummy := LbInsert(Lb, -1, 'Affichage : VGA / VESA plein '#130'cran (WIN-OS/2)', 0)
+  Else Dummy := LbInsert(Lb, -1, 'Affichage : fen'#136'tre de Presentation Manager', 0);
+  Dummy := LbInsert(Lb, -1, 'Clavier : clavier d''OS2-Zero (KrnKbdCtl)', 0);
+  Dummy := LbInsert(Lb, -1, 'Souris : souris d''OS2-Zero', 0);
+  Dummy := LbInsert(Lb, -1, 'Son : haut-parleur du PC (DosBeep)', 0);
+  Dummy := LbInsert(Lb, -1, 'Minuterie : horloge du noyau (100 Hz)', 0);
+  Dummy := LbInsert(Lb, -1, 'Imprimante : spouleur d''OS2-Zero (PMSPL.DLL)', 0);
+  IniKeys('SYSTEM.INI', 'drivers');
+  For I := 0 To KeyN - 1 Do Dummy := LbInsert(Lb, -1, KeyName[I] + ' = ' + IniGet('SYSTEM.INI', 'drivers', KeyName[I], ''), 0);
+  LbSetCur(Lb, 0, False);
+  Dummy := Btn(D, 'Fermer', 362, 26, 98, IDCANCEL, True);
+  Dummy := Btn(D, '&Configurer...', 362, 58, 98, 101, False);
+  Dummy := Btn(D, 'Ai&de', 362, 90, 98, 102, False);
+  SetCD(D, 0, IDCANCEL);
+  SetCD(D, 4, Lb);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id = 101) Or (Id = 102) Then CpHelpBox(D, 'Pilotes', 'Les p'#130'riph'#130'riques de WIN-OS/2 sont ceux d''OS2-Zero : ' +
+      'ils se r'#130'glent dans CONFIG.SYS et le Panneau de configuration (Souris, Clavier, Son). La section [drivers] de ' +
+      'SYSTEM.INI est montr'#130'e pour les programmes Windows qui la lisent.');
+  Until (Id = IDCANCEL) Or (Id = IDOK) Or (Id < 0);
+  HostDlgEnd(D);
+End;
+
+{ ---- Son ---- }
+
+Procedure CplSound;
+Const Ev : Array[0..5] Of String[22] = ('Ast'#130'risque', 'Exclamation', 'Question', 'Son par d'#130'faut',
+  'D'#130'marrage de Windows', 'Fin de Windows');
+  EvKey : Array[0..5] Of String[18] = ('SystemAsterisk', 'SystemExclamation', 'SystemQuestion', 'SystemDefault',
+  'SystemStart', 'SystemExit');
+  EvBeep : Array[0..5] Of LongInt = ($40, $30, $20, 0, $40, $10);
+Var D, Le, Lf, Ck, Id, K, H, N, Rc, I : LongInt; Buf : Array[0..299] Of Byte; S, Nm : String; Old : Boolean;
+
+  Procedure ShowFile;
+  Var K, I : LongInt; F : String;
+  Begin
+    K := CD(Le, 16);
+    If K < 0 Then Exit;
+    F := IniGet('WIN.INI', 'sounds', EvKey[K], '');
+    If Pos(',', F) > 0 Then F := Copy(F, 1, Pos(',', F) - 1);
+    F := UpStr(Trim(F));
+    LbSetCur(Lf, 0, False);
+    For I := 1 To 63 Do
+      If (I < LbN(Lf)) And (UpStr(LbStr(Lf, I)) = F) Then LbSetCur(Lf, I, False);
+  End;
+
+Begin
+  Old := BeepOff;
+  D := HostDlgNew(CpWin, 'Son', 520, 220);
+  If D = 0 Then Exit;
+  Lbl(D, #144'&v'#130'nements :', 10, 8, 200);
+  Le := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 10, 26, 190, 120, 100);
+  For K := 0 To 5 Do Dummy := LbInsert(Le, -1, Ev[K], 0);
+  Lbl(D, '&Fichiers :', 210, 8, 200);
+  Lf := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 210, 26, 190, 120, 101);
+  Dummy := LbInsert(Lf, -1, '<aucun>', 0);
+  H := -1; N := 1;
+  Rc := DosFindFirst(Z('C:\*.WAV'), LongInt(@H), 1 Or 2 Or 4 Or $20, LongInt(@Buf), 300, LongInt(@N), 1);
+  While (Rc = 0) And (N > 0) Do
+  Begin
+    Nm := '';
+    For I := 0 To Buf[28] - 1 Do Nm := Nm + Chr(Buf[29 + I]);
+    Dummy := LbInsert(Lf, -1, 'C:\' + UpStr(Nm), 0);
+    N := 1;
+    Rc := DosFindNext(H, LongInt(@Buf), 300, LongInt(@N));
+  End;
+  If H <> -1 Then Dummy := DosFindClose(H);
+  Ck := Chk(D, '&Activer les sons du syst'#138'me', 10, 160, 300, 102, Not BeepOff);
+  Lbl(D, 'WIN-OS/2 joue une note du haut-parleur pour chaque '#130'v'#130'nement.', 10, 190, 500);
+  Dummy := Btn(D, 'OK', 412, 26, 98, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 412, 58, 98, IDCANCEL, False);
+  Dummy := Btn(D, '&Tester', 412, 90, 98, 103, False);
+  Dummy := Btn(D, 'Ai&de', 412, 122, 98, 104, False);
+  LbSetCur(Le, 0, False);
+  ShowFile;
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Le);
+  If Not HostDlgBegin(D, CpWin) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    K := CD(Le, 16);
+    Case Id Of
+      100 : If CD(D, 32) = 1 Then ShowFile Else If CD(D, 32) = LBN_DBLCLK Then SysBeep(EvBeep[Max(K, 0)]);
+      101 : If (K >= 0) And (CD(D, 32) = 1) Then
+            Begin
+              I := CD(Lf, 16);
+              If I <= 0 Then S := 'none' Else S := LbStr(Lf, I);
+              IniPut('WIN.INI', 'sounds', EvKey[K], S + ',' + Ev[K], False, False);
+            End;
+      102 : BeepOff := Not IsChk(Ck);
+      103 : If K >= 0 Then
+            Begin
+              If BeepOff Then Dummy := MsgBox(HW(D), 'Les sons du syst'#138'me sont d'#130'sactiv'#130's.', 'Son', $40)
+              Else SysBeep(EvBeep[K]);
+            End;
+      104 : CpHelpBox(D, 'Son', 'Associez un fichier .WAV '#133' un '#130'v'#130'nement (section [sounds] de WIN.INI, lue par ' +
+              'les programmes Windows). WIN-OS/2 n''a pas de pilote audio : MessageBeep et sndPlaySound jouent une note ' +
+              'du haut-parleur, ou rien si les sons sont d'#130'sactiv'#130's (Beep=no).');
+    End;
+  Until DlgDone(Id);
+  HostDlgEnd(D);
+  If Id <> IDOK Then
+  Begin
+    BeepOff := Old;
+    Exit;
+  End;
+  If BeepOff Then IniPut('WIN.INI', 'windows', 'Beep', 'no', False, False)
+  Else IniPut('WIN.INI', 'windows', 'Beep', 'yes', False, False);
+End;
+
+Procedure CplRun(K : LongInt);
+Begin
+  Case K Of
+    0 : CplColors;
+    1 : CplFonts;
+    2 : CplPorts;
+    3 : CplMouse;
+    4 : CplDesktop;
+    5 : CplKeyboard;
+    6 : CplPrinters;
+    7 : CplIntl;
+    8 : CplDate;
+    9 : Cpl386;
+    10 : CplDrivers;
+    11 : CplSound;
+  End;
+End;
+
+{ ---- fenetre du Panneau de configuration ---- }
+
+Function CpCols(W : LongInt) : LongInt;
+Begin
+  CpCols := Max((WCX2[W] - WCX1[W]) Div 108, 1);
+End;
+
+Function CpHit(W, X, Y : LongInt) : LongInt;
+Var K, C : LongInt;
+Begin
+  CpHit := -1;
+  C := CpCols(W);
+  X := X - 4; Y := Y - 4;
+  If (X < 0) Or (Y < 0) Then Exit;
+  K := (Y Div 68) * C + X Div 108;
+  If (X Div 108 < C) And (K < CpN) Then CpHit := K;
+End;
+
+Procedure CpPaint(W : LongInt);
+Var X1, Y1, X2, Y2, K, C, X, Y, Tw, Fg, Bg : LongInt; L1, L2 : String;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  X1 := WCX1[W]; Y1 := WCY1[W]; X2 := WCX2[W]; Y2 := WCY2[W];
+  ClipSet(W, X1, Y1, X2, Y2);
+  CFill(X1, Y1, X2, Y2 - 22, SysC(COLOR_WINDOW));
+  C := CpCols(W);
+  For K := 0 To CpN - 1 Do
+  Begin
+    X := X1 + 4 + (K Mod C) * 108; Y := Y1 + 4 + (K Div C) * 68;
+    DrawIconAt(X + 38, Y + 2, CpIcon(K));
+    IconTitle(CpName[K], 13, L1, L2);
+    If K = CpSel Then
+    Begin
+      Fg := SysC(COLOR_HIGHLIGHTTEXT); Bg := SysC(COLOR_HIGHLIGHT);
+    End
+    Else
+    Begin
+      Fg := SysC(COLOR_WINDOWTEXT); Bg := -1;
+    End;
+    Tw := TextW(L1, False);
+    Dummy := CText(X + 54 - Tw Div 2, Y + 36, L1, Fg, Bg, False);
+    If L2 <> '' Then
+    Begin
+      Tw := TextW(L2, False);
+      Dummy := CText(X + 54 - Tw Div 2, Y + 52, L2, Fg, Bg, False);
+    End;
+  End;
+  { ligne d'etat }
+  CFill(X1, Y2 - 22, X2, Y2, SysC(COLOR_BTNFACE));
+  CHLine(X1, X2 - 1, Y2 - 22, C_BLACK);
+  CHLine(X1 + 4, X2 - 5, Y2 - 19, C_GRAY);
+  CHLine(X1 + 4, X2 - 5, Y2 - 3, C_WHITE);
+  If (CpSel >= 0) And (CpSel < CpN) Then Dummy := CText(X1 + 8, Y2 - 19, CpDesc[CpSel], C_BLACK, -1, False);
+  Dirty(X1, Y1, X2, Y2);
+End;
+
+Function ControlProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var K, C : LongInt;
+Begin
+  ControlProc := 0;
+  Case Msg Of
+    WM_PAINT :
+      Begin
+        ControlProc := DefWnd(W, Msg, Wp, Lp);
+        CpPaint(W);
+      End;
+    WM_ERASEBKGND : ControlProc := 1;
+    WM_LBUTTONDOWN, WM_LBUTTONDBLCLK :
+      Begin
+        K := CpHit(W, S16(Lp), S16(Lp Shr 16));
+        If K <> CpSel Then
+        Begin
+          CpSel := K;
+          InvalClient(W);
+        End;
+        If (Msg = WM_LBUTTONDBLCLK) And (K >= 0) Then CplRun(K);
+      End;
+    WM_KEYDOWN :
+      Begin
+        C := CpCols(W);
+        K := CpSel;
+        Case Wp Of
+          VK_LEFT : Dec(K);
+          VK_RIGHT : Inc(K);
+          VK_UP : K := K - C;
+          VK_DOWN : K := K + C;
+          VK_HOME : K := 0;
+          VK_END : K := CpN - 1;
+          VK_RETURN : If CpSel >= 0 Then CplRun(CpSel);
+        End;
+        If K < 0 Then K := 0;
+        If K >= CpN Then K := CpN - 1;
+        If K <> CpSel Then
+        Begin
+          CpSel := K;
+          InvalClient(W);
+        End;
+      End;
+    WM_COMMAND :
+      If (Wp >= cCp0) And (Wp < cCp0 + CpN) Then
+      Begin
+        CpSel := Wp - cCp0;
+        InvalClient(W);
+        CplRun(Wp - cCp0);
+      End
+      Else
+        Case Wp Of
+          cCpExit : DestroyWin(W);
+          cCpHelp : Dummy := MsgBox(HW(W), 'Double-cliquez sur une ic'#147'ne (ou choisissez-la dans le menu Param'#138'tres) ' +
+                     'pour ouvrir le r'#130'glage. Les r'#130'glages sont enregistr'#130's dans ' + WinDir + '\WIN.INI, CONTROL.INI ' +
+                     'et SYSTEM.INI et relus '#133' chaque ouverture de WIN-OS/2.', 'Aide du Panneau de configuration', $40);
+          cCpAbout : Dummy := MsgBox(HW(W), 'Panneau de configuration' + #13 + 'WIN-OS/2 d''OS2-Zero, compatible Windows 3.1',
+                      'A propos du Panneau de configuration', $40);
+        End;
+    WM_DESTROY : CpWin := 0;
+  Else
+    ControlProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure ControlOpen;
+Var M, Mp, Ma, K : LongInt;
+Begin
+  If (CpWin > 0) And WUsed[CpWin] And (NativeOf(WProc[CpWin]) = NP_CONTROL) Then
+  Begin
+    If (WStyle[CpWin] And WS_MINIMIZE) <> 0 Then ShowWin(CpWin, 9);
+    SetActive(CpWin, False);
+    Exit;
+  End;
+  M := NewMenu;
+  Mp := NewMenu;
+  For K := 0 To CpN - 1 Do MAdd(Mp, cCp0 + K, '&' + CpName[K] + '...');
+  MSep(Mp);
+  MAdd(Mp, cCpExit, '&Quitter');
+  MPop(M, Mp, '&Param'#138'tres');
+  Ma := NewMenu;
+  MAdd(Ma, cCpHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cCpAbout, '&A propos du Panneau de configuration...');
+  MPop(M, Ma, '&Aide');
+  CpSel := 0;
+  CpWin := NatWin('CONTROL', 'Panneau de configuration', WS_CAPTION Or WS_SYSMENU Or WS_THICKFRAME Or WS_MINIMIZEBOX Or
+                  WS_MAXIMIZEBOX, 40, 40, Min(ScrW - 60, 556), Min(ScrH - 60, 286), M);
+  If CpWin <= 0 Then Exit;
+  ShowWin(CpWin, 1);
+  SetFocusW(CpWin);
+End;
+
+{ ==================================================================== }
+{ Gestionnaire d'impression : files d'attente du spouleur d'OS2-Zero   }
+{ (PMSPL.DLL, chargee a la demande)                                     }
+{ ==================================================================== }
+
+Const
+  cPrHold = 1001; cPrRel = 1002; cPrDel = 1003;
+  cPrTime = 1010; cPrSize = 1011; cPrRefresh = 1012; cPrExit = 1013;
+  cPrLow = 1020; cPrMed = 1021; cPrHigh = 1022; cPrFile = 1023;
+  cPrHelp = 1030; cPrAbout = 1031;
+  MaxPrL = 96;
+
+Var
+  PrWin, PrPri, PrN : LongInt;
+  PrShowTime, PrShowSize, PrInit : Boolean;
+  PrLineQ, PrLineJ : Array[0..MaxPrL - 1] Of LongInt;   { file (indice) et travail (-1 : ligne de la file) }
+  PrQName : Array[0..15] Of String[39];
+  PrQHeld : Array[0..15] Of Boolean;
+  PrQN : LongInt;
+  SplList, SplJobs, SplHoldQ, SplRelQ, SplHoldJ, SplRelJ, SplCancel, SplPrty, SplWrite : LongInt;
+  SplTried : Boolean;
+  PrZ, PrZ2, PrZ3 : Array[0..259] Of Byte;
+
+Function SplReady : Boolean;
+Begin
+  If Not SplTried Then
+  Begin
+    SplTried := True;
+    SplList := DynProc('PMSPL', 'SPLQMLISTQUEUES');
+    SplJobs := DynProc('PMSPL', 'SPLQMLISTJOBS');
+    SplHoldQ := DynProc('PMSPL', 'SPLQMHOLDQUEUE');
+    SplRelQ := DynProc('PMSPL', 'SPLQMRELEASEQUEUE');
+    SplHoldJ := DynProc('PMSPL', 'SPLQMHOLDJOB');
+    SplRelJ := DynProc('PMSPL', 'SPLQMRELEASEJOB');
+    SplCancel := DynProc('PMSPL', 'SPLQMCANCELJOB');
+    SplPrty := DynProc('PMSPL', 'SPLQMCHANGEJOBPRTY');
+    SplWrite := DynProc('PMSPL', 'SPLQMWRITEFILE');
+  End;
+  SplReady := (SplList <> 0) And (SplJobs <> 0);
+End;
+
+{ secondes depuis 1970 -> date et heure }
+Function UnixStr(T : LongInt) : String;
+Var D, S, Y, M, Dd, A, B, C, E, H, Mi : LongInt;
+Begin
+  If T <= 0 Then
+  Begin
+    UnixStr := '';
+    Exit;
+  End;
+  D := T Div 86400; S := T Mod 86400;
+  H := S Div 3600; Mi := (S Mod 3600) Div 60;
+  { jours -> date civile }
+  A := D + 2440588 + 32044;
+  B := (4 * A + 3) Div 146097;
+  C := A - (146097 * B) Div 4;
+  E := (4 * C + 3) Div 1461;
+  Dd := C - (1461 * E) Div 4;
+  M := (5 * Dd + 2) Div 153;
+  Dd := Dd - (153 * M + 2) Div 5 + 1;
+  Y := 100 * B + E - 4800 + M Div 10;
+  M := M + 3 - 12 * (M Div 10);
+  UnixStr := FmtTime(H, Mi, 0, False) + ' ' + FmtDate(Dd, M, Y);
+End;
+
+Procedure PrFill(W : LongInt);
+Var Lb, Buf, Buf2, Rc, Ret, Tot, Need, Q, J, Jr, Jt, Jn, A, St, Old, K : LongInt; S, Nm : String; P : Pointer;
+
+  Procedure Line(S : String; Qi, Ji : LongInt);
+  Begin
+    If PrN >= MaxPrL Then Exit;
+    Dummy := LbInsert(Lb, -1, S, 0);
+    PrLineQ[PrN] := Qi; PrLineJ[PrN] := Ji;
+    Inc(PrN);
+  End;
+
+Begin
+  Lb := DlgItem(W, 90);
+  If Lb = 0 Then Exit;
+  Old := CD(Lb, 16);
+  LbClear(Lb);
+  PrN := 0; PrQN := 0;
+  If Not SplReady Then
+  Begin
+    { sans spouleur : imprimantes de WIN.INI }
+    IniKeys('WIN.INI', 'devices');
+    For K := 0 To KeyN - 1 Do Line(KeyName[K] + ' sur ' + IniGet('WIN.INI', 'devices', KeyName[K], '') +
+                                   ' : spouleur indisponible', -1, -1);
+    If KeyN = 0 Then Line('Aucune imprimante (spouleur PMSPL.DLL indisponible)', -1, -1);
+    CtlText(DlgItem(W, 91), 'Spouleur d''OS2-Zero indisponible.');
+    Exit;
+  End;
+  GetMem(P, 24576);
+  If P = Nil Then Exit;
+  Buf := LongInt(P); Buf2 := Buf + 8192;
+  Ret := 0; Tot := 0; Need := 0;
+  Rc := CallSys7(SplList, 3, Buf, 8192, LongInt(@Ret), LongInt(@Tot), LongInt(@Need), 0);
+  If (Rc <> 0) And (Rc <> 234) Then Ret := 0;
+  For Q := 0 To Ret - 1 Do
+  Begin
+    If PrQN >= 16 Then Break;
+    A := Buf + Q * 44;
+    Nm := GetZ(RdL(A));
+    PrQName[PrQN] := Nm;
+    St := RdW(A + 28);
+    PrQHeld[PrQN] := (St And 1) <> 0;
+    S := Nm;
+    If GetZ(RdL(A + 32)) <> '' Then S := S + ' sur ' + GetZ(RdL(A + 32));
+    If PrQHeld[PrQN] Then S := S + '  [Suspendue]' Else S := S + '  [Active]';
+    Line(S, PrQN, -1);
+    PutZ(LongInt(@PrZ), Nm, 256);
+    Jr := 0; Jt := 0; Need := 0;
+    Rc := CallSys7(SplJobs, LongInt(@PrZ), 2, Buf2, 16384, LongInt(@Jr), LongInt(@Jt), LongInt(@Need));
+    If (Rc <> 0) And (Rc <> 234) Then Jr := 0;
+    For J := 0 To Jr - 1 Do
+    Begin
+      A := Buf2 + J * 28;
+      Jn := RdW(A);
+      St := RdW(A + 10);
+      S := '    ' + IStr(RdW(A + 8)) + '. ' + GetZ(RdL(A + 24));
+      If Length(S) > 30 Then S := Copy(S, 1, 30);
+      While Length(S) < 31 Do S := S + ' ';
+      If PrShowSize Then S := S + IStr((RdL(A + 16) + 1023) Div 1024) + ' Ko ';
+      If PrShowTime Then S := S + UnixStr(RdL(A + 12)) + ' ';
+      Case St And 3 Of
+        1 : S := S + '[Suspendu]';
+        2 : S := S + '[Mise en file]';
+        3 : S := S + '[Impression]';
+      Else
+        S := S + '[En attente]';
+      End;
+      If (St And $400) <> 0 Then S := S + ' [Erreur]';
+      Line(S, PrQN, Jn);
+    End;
+    Inc(PrQN);
+  End;
+  FreeMem(P, 24576);
+  If PrQN = 0 Then Line('Aucune file d''attente d''impression', -1, -1);
+  If (Old >= 0) And (Old < PrN) Then LbSetCur(Lb, Old, False);
+  S := 'Imprimante par d'#130'faut de WIN-OS/2 : ' + PrnDefault;
+  If PrnDefault = '' Then S := 'Files du spouleur d''OS2-Zero (PMSPL.DLL)';
+  CtlText(DlgItem(W, 91), S);
+End;
+
+Function PrSelQ(W : LongInt; Var Q, J : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  PrSelQ := False;
+  Q := -1; J := -1;
+  K := CD(DlgItem(W, 90), 16);
+  If (K < 0) Or (K >= PrN) Then Exit;
+  Q := PrLineQ[K]; J := PrLineJ[K];
+  If (Q < 0) Or (Q >= PrQN) Then Exit;
+  PutZ(LongInt(@PrZ), PrQName[Q], 256);
+  PrSelQ := True;
+End;
+
+Procedure PrPrintFile(W : LongInt);
+Var F : String; Q, J, Job, Rc : LongInt;
+Begin
+  F := '';
+  If Not HostFileName(W, False, 'Imprimer un fichier', 'Tous les fichiers (*.*)|*.*|Textes (*.TXT)|*.TXT|', F) Then Exit;
+  If Not SplReady Or (SplWrite = 0) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Le spouleur d''OS2-Zero (PMSPL.DLL) est indisponible.', 'Gestionnaire d''impression', $30);
+    Exit;
+  End;
+  If Not PrSelQ(W, Q, J) Then PutZ(LongInt(@PrZ), '', 256);
+  PutZ(LongInt(@PrZ2), F, 256);
+  PutZ(LongInt(@PrZ3), BaseName(F), 256);
+  Job := 0;
+  Rc := CallSys4(SplWrite, LongInt(@PrZ), LongInt(@PrZ2), LongInt(@PrZ3), LongInt(@Job));
+  If Rc <> 0 Then
+    Dummy := MsgBox(HW(W), 'Impossible d''imprimer ' + F + ' (erreur ' + IStr(Rc) + ').', 'Gestionnaire d''impression', $10)
+  Else If (SplPrty <> 0) And (PrPri <> 50) Then
+    Dummy := CallSys4(SplPrty, LongInt(@PrZ), Job, PrPri, 0);
+  PrFill(W);
+End;
+
+Procedure PrMenus(W : LongInt);
+Begin
+  MCheck(WMenu[W], cPrTime, PrShowTime);
+  MCheck(WMenu[W], cPrSize, PrShowSize);
+  MCheck(WMenu[W], cPrLow, PrPri = 1);
+  MCheck(WMenu[W], cPrMed, PrPri = 50);
+  MCheck(WMenu[W], cPrHigh, PrPri = 99);
+End;
+
+Function PrintmanProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var Q, J, Rc, Cw, Ch : LongInt;
+Begin
+  PrintmanProc := 0;
+  Case Msg Of
+    WM_SIZE :
+      If ((WStyle[W] And WS_MINIMIZE) = 0) And (DlgItem(W, 90) <> 0) Then
+      Begin
+        Cw := WCX2[W] - WCX1[W]; Ch := WCY2[W] - WCY1[W];
+        MoveWin(DlgItem(W, 91), WCX1[W] + 300, WCY1[W] + 10, WCX2[W] - 4, WCY1[W] + 26, True);
+        MoveWin(DlgItem(W, 90), WCX1[W] + 4, WCY1[W] + 40, WCX2[W] - 4, WCY2[W] - 4, True);
+        Dummy := Cw + Ch;
+      End;
+    WM_TIMER : If (WStyle[W] And WS_MINIMIZE) = 0 Then PrFill(W);
+    WM_SETFOCUS : If DlgItem(W, 90) <> 0 Then SetFocusW(DlgItem(W, 90));
+    WM_COMMAND :
+      Case Wp Of
+        cPrHold, cPrRel, cPrDel :
+          Begin
+            If Not SplReady Then Exit;
+            If Not PrSelQ(W, Q, J) Then
+            Begin
+              Dummy := MsgBox(HW(W), 'Choisissez d''abord une file ou un document.', 'Gestionnaire d''impression', $40);
+              Exit;
+            End;
+            Rc := 0;
+            If J < 0 Then
+            Begin
+              If Wp = cPrHold Then Rc := CallSys4(SplHoldQ, LongInt(@PrZ), 0, 0, 0)
+              Else If Wp = cPrRel Then Rc := CallSys4(SplRelQ, LongInt(@PrZ), 0, 0, 0)
+              Else Dummy := MsgBox(HW(W), 'Choisissez le document '#133' supprimer.', 'Gestionnaire d''impression', $40);
+            End
+            Else If Wp = cPrHold Then Rc := CallSys4(SplHoldJ, LongInt(@PrZ), J, 0, 0)
+            Else If Wp = cPrRel Then Rc := CallSys4(SplRelJ, LongInt(@PrZ), J, 0, 0)
+            Else If MsgBox(HW(W), 'Voulez-vous supprimer ce document de la file d''attente ?', 'Gestionnaire d''impression', $24) = IDYES Then
+              Rc := CallSys4(SplCancel, LongInt(@PrZ), J, 0, 0);
+            If Rc <> 0 Then Dummy := MsgBox(HW(W), 'Le spouleur a refus'#130' l''op'#130'ration (erreur ' + IStr(Rc) + ').',
+                                             'Gestionnaire d''impression', $30);
+            PrFill(W);
+          End;
+        cPrTime : Begin PrShowTime := Not PrShowTime; PrMenus(W); PrFill(W); End;
+        cPrSize : Begin PrShowSize := Not PrShowSize; PrMenus(W); PrFill(W); End;
+        cPrRefresh : PrFill(W);
+        cPrExit : DestroyWin(W);
+        cPrLow, cPrMed, cPrHigh :
+          Begin
+            Case Wp Of cPrLow : PrPri := 1; cPrMed : PrPri := 50; Else PrPri := 99; End;
+            PrMenus(W);
+            If SplReady And (SplPrty <> 0) And PrSelQ(W, Q, J) And (J >= 0) Then
+            Begin
+              Dummy := CallSys4(SplPrty, LongInt(@PrZ), J, PrPri, 0);
+              PrFill(W);
+            End;
+          End;
+        cPrFile : PrPrintFile(W);
+        cPrHelp : Dummy := MsgBox(HW(W), 'Le Gestionnaire d''impression montre les files d''attente du spouleur d''OS2-Zero ' +
+                   '(PMSPL.DLL) et leurs documents. Suspendre et Reprendre agissent sur la file ou le document choisi ; ' +
+                   'Supprimer retire le document. Options > Imprimer un fichier envoie un fichier '#224' la file choisie ' +
+                   '(ou par d'#130'faut).', 'Aide du Gestionnaire d''impression', $40);
+        cPrAbout : Dummy := MsgBox(HW(W), 'Gestionnaire d''impression' + #13 + 'WIN-OS/2 d''OS2-Zero, compatible Windows 3.1',
+                    'A propos du Gestionnaire d''impression', $40);
+      End;
+    WM_DESTROY : Begin Dummy := Ord(KillTimer_(W, 1)); PrWin := 0; End;
+  Else
+    PrintmanProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure PrintmanOpen;
+Var W, M, Mv, Mo, Ma, Cw, Ch : LongInt;
+Begin
+  If (PrWin > 0) And WUsed[PrWin] And (NativeOf(WProc[PrWin]) = NP_PRINTMAN) Then
+  Begin
+    If (WStyle[PrWin] And WS_MINIMIZE) <> 0 Then ShowWin(PrWin, 9);
+    SetActive(PrWin, False);
+    Exit;
+  End;
+  If Not PrInit Then
+  Begin
+    PrInit := True;
+    PrShowTime := True; PrShowSize := True; PrPri := 50;
+  End;
+  M := NewMenu;
+  Mv := NewMenu;
+  MAdd(Mv, cPrTime, '&Heure/Date d''envoi');
+  MAdd(Mv, cPrSize, '&Taille du fichier');
+  MSep(Mv);
+  MAdd(Mv, cPrRefresh, '&Actualiser'#9'F5');
+  MSep(Mv);
+  MAdd(Mv, cPrExit, '&Quitter');
+  MPop(M, Mv, '&Affichage');
+  Mo := NewMenu;
+  MAdd(Mo, cPrLow, 'Priorit'#130' &basse');
+  MAdd(Mo, cPrMed, 'Priorit'#130' &moyenne');
+  MAdd(Mo, cPrHigh, 'Priorit'#130' &haute');
+  MSep(Mo);
+  MAdd(Mo, cPrFile, '&Imprimer un fichier...');
+  MPop(M, Mo, '&Options');
+  Ma := NewMenu;
+  MAdd(Ma, cPrHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cPrAbout, '&A propos du Gestionnaire d''impression...');
+  MPop(M, Ma, '&Aide');
+  W := NatWin('PRINTMAN', 'Gestionnaire d''impression', WS_CAPTION Or WS_SYSMENU Or WS_THICKFRAME Or WS_MINIMIZEBOX Or
+              WS_MAXIMIZEBOX Or WS_CLIPCHILDREN, 30, 30, Min(ScrW - 40, 600), Min(ScrH - 100, 300), M);
+  If W <= 0 Then Exit;
+  PrWin := W;
+  Cw := WCX2[W] - WCX1[W]; Ch := WCY2[W] - WCY1[W];
+  Dummy := NatChild(W, 'BUTTON', '&Suspendre', WS_TABSTOP, 4, 6, 92, 26, cPrHold);
+  Dummy := NatChild(W, 'BUTTON', '&Reprendre', WS_TABSTOP, 100, 6, 92, 26, cPrRel);
+  Dummy := NatChild(W, 'BUTTON', 'S&upprimer', WS_TABSTOP, 196, 6, 92, 26, cPrDel);
+  Dummy := NatChild(W, 'STATIC', '', 0, 300, 10, Cw - 304, 16, 91);
+  Dummy := NatChild(W, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 4, 40, Cw - 8, Ch - 44, 90);
+  PrMenus(W);
+  PrFill(W);
+  LbSetCur(DlgItem(W, 90), 0, False);
+  Dummy := SetTimer_(W, 1, 2000, 0);
+  ShowWin(W, 1);
+  SetFocusW(DlgItem(W, 90));
+End;
+
+{ ==================================================================== }
+{ Presse-papiers : visionneuse et echange avec le presse-papiers du     }
+{ systeme (KrnTaskCtl 140 a 142, texte en page 850)                     }
+{ ==================================================================== }
+
+Const
+  cCvOpen = 1101; cCvSave = 1102; cCvExit = 1103; cCvDel = 1110;
+  cCvAuto = 1120; cCvText = 1121; cCvOem = 1122; cCvBmp = 1123;
+  cCvHelp = 1130; cCvAbout = 1131;
+
+Var
+  CvWin, CvMode, CvSig : LongInt;
+  ClipSeq, ClipLastT : LongInt;
+  ClipLast : String;
+
+{ libere un format du presse-papiers (bitmap : objet GDI, sinon bloc) }
+Procedure ClipDrop(I : LongInt);
+Var G : LongInt;
+Begin
+  If ClipH[I] = 0 Then Exit;
+  G := -1;
+  If ClipF[I] = 2 Then G := GOf(ClipH[I]);
+  If G >= 0 Then DelGdi(G) Else GFree(ClipH[I]);
+End;
+
+Function ClipSigOf : LongInt;
+Var I, S : LongInt;
+Begin
+  S := Length(Clip);
+  For I := 1 To Length(Clip) Do S := S * 7 + Ord(Clip[I]);
+  For I := 0 To 15 Do S := S * 3 + ClipH[I] + ClipF[I];
+  ClipSigOf := S;
+End;
+
+{ visionneuse ouverte : la redessiner }
+Procedure ClipView;
+Begin
+  If (CvWin > 0) And WUsed[CvWin] And (NativeOf(WProc[CvWin]) = NP_CLIPBRD) Then
+  Begin
+    CvSig := ClipSigOf;
+    InvalClient(CvWin);
+  End;
+End;
+
+{ fil de l'hote : texte de WIN-OS/2 -> systeme quand il change, texte du
+  systeme -> WIN-OS/2 quand un autre programme l'a change }
+Procedure ClipSync;
+Var V, N, I : LongInt; B : Array[0..259] Of Byte; S : String;
+Begin
+  If KTicks - ClipLastT < 300 Then Exit;
+  ClipLastT := KTicks;
+  If Clip <> ClipLast Then
+  Begin
+    ClipLast := Clip;
+    If Clip <> '' Then
+    Begin
+      For I := 1 To Length(Clip) Do B[I - 1] := AnsiToOemCh(Ord(Clip[I]));
+      B[Length(Clip)] := 0;
+      Dummy := KTask(140, LongInt(@B), Length(Clip), 0);
+    End;
+    ClipSeq := KTask(142, 0, 0, 0);
+    ClipView;
+    Exit;
+  End;
+  V := KTask(142, 0, 0, 0);
+  If V = ClipSeq Then Exit;
+  ClipSeq := V;
+  N := KTask(141, LongInt(@B), 256, 0);
+  If N <= 0 Then Exit;
+  If N > 255 Then N := 255;
+  S := '';
+  For I := 0 To N - 1 Do
+    If B[I] <> 0 Then S := S + Chr(OemToAnsiCh(B[I]));
+  If S = Clip Then Exit;
+  { nouveau texte du systeme : il remplace le contenu de WIN-OS/2 }
+  Clip := S;
+  ClipLast := S;
+  For I := 0 To 15 Do
+    If ClipH[I] <> 0 Then
+    Begin
+      ClipDrop(I);
+      ClipH[I] := 0;
+    End;
+  ClipView;
+End;
+
+Function ClipBmp : LongInt;
+Var I, G : LongInt;
+Begin
+  ClipBmp := -1;
+  I := ClipSlot(2, False);
+  If I < 0 Then Exit;
+  G := GOf(ClipH[I]);
+  If (G >= 0) And (GKind[G] = OB_BITMAP) And (GBits[G] <> 0) Then ClipBmp := G;
+End;
+
+Function ClipDib : LongInt;
+Var I, A : LongInt;
+Begin
+  A := 0;
+  I := ClipSlot(8, False);
+  If I >= 0 Then A := SegLin(ClipH[I], 0);
+  If (A <> 0) And (RdL(A) <> 40) Then A := 0;
+  ClipDib := A;
+End;
+
+Procedure CvPaint(W : LongInt);
+Var X1, Y1, X2, Y2, X, Y, K, G, A, Bits, Bw, Bh, Bpp, Dm, Md : LongInt; S, L : String;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  X1 := WCX1[W]; Y1 := WCY1[W]; X2 := WCX2[W]; Y2 := WCY2[W];
+  ClipSet(W, X1, Y1, X2, Y2);
+  CFill(X1, Y1, X2, Y2, SysC(COLOR_WINDOW));
+  Md := CvMode;
+  If Md = 0 Then
+  Begin
+    If Clip <> '' Then Md := 1
+    Else If (ClipBmp >= 0) Or (ClipDib <> 0) Then Md := 3;
+  End;
+  If (Md = 1) Or (Md = 2) Then
+  Begin
+    S := Clip;
+    Y := Y1 + 4;
+    L := '';
+    For K := 1 To Length(S) + 1 Do
+    Begin
+      If (K > Length(S)) Or (S[K] = #10) Then
+      Begin
+        Dummy := CText(X1 + 4, Y, L, SysC(COLOR_WINDOWTEXT), -1, False);
+        Y := Y + 16;
+        L := '';
+      End
+      Else If S[K] = #9 Then L := L + '    '
+      Else If S[K] <> #13 Then
+      Begin
+        If Md = 2 Then L := L + Chr(OemToAnsiCh(AnsiToOemCh(Ord(S[K])))) Else L := L + S[K];
+      End;
+    End;
+  End
+  Else If Md = 3 Then
+  Begin
+    G := ClipBmp;
+    If G >= 0 Then
+    Begin
+      For Y := 0 To Min(GB[G], Y2 - Y1) - 1 Do
+        For X := 0 To Min(GA[G], X2 - X1) - 1 Do CPix(X1 + X, Y1 + Y, PB(GBits[G] + Y * GA[G] + X)^);
+    End
+    Else
+    Begin
+      A := ClipDib;
+      If A <> 0 Then
+      Begin
+        Bw := RdL(A + 4); Bh := RdL(A + 8); Bpp := RdW(A + 14);
+        Bits := A + 40 + DibPal(A, Bpp) * 4;
+        If (Bw > 0) And (Bh > 0) And (Bw <= 2048) And (Bh <= 2048) Then
+          For Y := 0 To Min(Bh, Y2 - Y1) - 1 Do
+            For X := 0 To Min(Bw, X2 - X1) - 1 Do CPix(X1 + X, Y1 + Y, Nearest(DibColor(A, Bits, Bw, Bh, Bpp, X, Y, Dm)));
+      End;
+    End;
+  End;
+  Dirty(X1, Y1, X2, Y2);
+End;
+
+Procedure CvMenus(W : LongInt);
+Begin
+  MCheck(WMenu[W], cCvAuto, CvMode = 0);
+  MCheck(WMenu[W], cCvText, CvMode = 1);
+  MCheck(WMenu[W], cCvOem, CvMode = 2);
+  MCheck(WMenu[W], cCvBmp, CvMode = 3);
+End;
+
+{ fichier .CLP de Windows 3.1 : mot C350h, nombre de formats, puis par
+  format : numero (mot), longueur et position (doubles mots), nom (79) }
+Procedure CvSave(W : LongInt);
+Var F : String; N, I, K, Ofs, Size, B, G, Bw, Bh, St, X, Y, V, Hdr : LongInt; P : Pointer; Fmt, Len : Array[0..2] Of LongInt;
+Begin
+  F := '';
+  If Not HostFileName(W, True, 'Enregistrer sous', 'Presse-papiers (*.CLP)|*.CLP|', F) Then Exit;
+  If ExtOf(F) = '' Then F := F + '.CLP';
+  G := ClipBmp;
+  N := 0;
+  If Clip <> '' Then
+  Begin
+    Fmt[N] := 1; Len[N] := Length(Clip) + 1; Inc(N);
+    Fmt[N] := 7; Len[N] := Length(Clip) + 1; Inc(N);
+  End;
+  Bw := 0; Bh := 0; St := 0;
+  If G >= 0 Then
+  Begin
+    Bw := GA[G]; Bh := GB[G]; St := ((Bw * 4 + 31) Div 32) * 4;
+    Fmt[N] := 8; Len[N] := 40 + 64 + St * Bh; Inc(N);
+  End;
+  If N = 0 Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Le Presse-papiers est vide.', 'Enregistrer sous', $40);
+    Exit;
+  End;
+  Hdr := 4 + N * 89;
+  Size := Hdr;
+  For I := 0 To N - 1 Do Size := Size + Len[I];
+  GetMem(P, Size + 16);
+  If P = Nil Then Exit;
+  B := LongInt(P);
+  FillChar(P^, Size, 0);
+  WrW(B, $C350); WrW(B + 2, N);
+  Ofs := Hdr;
+  For I := 0 To N - 1 Do
+  Begin
+    WrW(B + 4 + I * 89, Fmt[I]); WrL(B + 6 + I * 89, Len[I]); WrL(B + 10 + I * 89, Ofs);
+    Case Fmt[I] Of
+      1 : For K := 1 To Length(Clip) Do WrB(B + Ofs + K - 1, Ord(Clip[K]));
+      7 : For K := 1 To Length(Clip) Do WrB(B + Ofs + K - 1, AnsiToOemCh(Ord(Clip[K])));
+      8 : Begin
+            WrL(B + Ofs, 40); WrL(B + Ofs + 4, Bw); WrL(B + Ofs + 8, Bh); WrW(B + Ofs + 12, 1); WrW(B + Ofs + 14, 4);
+            WrL(B + Ofs + 20, St * Bh); WrL(B + Ofs + 32, 16);
+            For K := 0 To 15 Do
+            Begin
+              WrB(B + Ofs + 40 + K * 4, (VgaRGB[K] Shr 16) And 255);
+              WrB(B + Ofs + 41 + K * 4, (VgaRGB[K] Shr 8) And 255);
+              WrB(B + Ofs + 42 + K * 4, VgaRGB[K] And 255);
+            End;
+            For Y := 0 To Bh - 1 Do
+              For X := 0 To Bw - 1 Do
+              Begin
+                V := PB(GBits[G] + Y * Bw + X)^ And 15;
+                K := B + Ofs + 104 + (Bh - 1 - Y) * St + X Div 2;
+                If (X And 1) = 0 Then WrB(K, RdB(K) Or (V Shl 4)) Else WrB(K, RdB(K) Or V);
+              End;
+          End;
+    End;
+    Ofs := Ofs + Len[I];
+  End;
+  If Not WriteFileAll(F, B, Size) Then Dummy := MsgBox(HW(W), 'Impossible d'''#130'crire ' + F + '.', 'Enregistrer sous', $10);
+  FreeMem(P, Size + 16);
+End;
+
+Procedure CvOpen(W : LongInt);
+Var F, S, T : String; P, Size, N, I, Fm, Ln, Of_, K, A, Bw, Bh, Bpp, Bits, G, X, Y, Dm : LongInt;
+Begin
+  F := '';
+  If Not HostFileName(W, False, 'Ouvrir', 'Presse-papiers (*.CLP)|*.CLP|Tous les fichiers (*.*)|*.*|', F) Then Exit;
+  P := ReadFileAll(F, Size);
+  If P = 0 Then Exit;
+  If (Size < 4) Or (RdW(P) <> $C350) Then
+  Begin
+    FreeMem(Pointer(P), Size + 16);
+    Dummy := MsgBox(HW(W), F + ' n''est pas un fichier de Presse-papiers de Windows.', 'Ouvrir', $30);
+    Exit;
+  End;
+  If MsgBox(HW(W), 'Effacer le contenu du Presse-papiers ?', 'Presse-papiers', $24) <> IDYES Then
+  Begin
+    FreeMem(Pointer(P), Size + 16);
+    Exit;
+  End;
+  Clip := '';
+  For I := 0 To 15 Do
+    If ClipH[I] <> 0 Then
+    Begin
+      ClipDrop(I);
+      ClipH[I] := 0;
+    End;
+  N := RdW(P + 2);
+  S := ''; T := '';
+  For I := 0 To N - 1 Do
+  Begin
+    If 4 + I * 89 + 89 > Size Then Break;
+    Fm := RdW(P + 4 + I * 89); Ln := RdL(P + 6 + I * 89); Of_ := RdL(P + 10 + I * 89);
+    If (Of_ < 0) Or (Ln < 0) Or (Of_ + Ln > Size) Then Continue;
+    If (Fm = 1) Or (Fm = 7) Then
+    Begin
+      For K := 0 To Min(Ln, 255) - 1 Do
+        If RdB(P + Of_ + K) <> 0 Then
+        Begin
+          If Fm = 1 Then S := S + Chr(RdB(P + Of_ + K)) Else T := T + Chr(OemToAnsiCh(RdB(P + Of_ + K)));
+        End
+        Else Break;
+    End
+    Else If (Fm = 8) And (Ln > 40) And (RdL(P + Of_) = 40) Then
+    Begin
+      A := P + Of_;
+      Bw := RdL(A + 4); Bh := RdL(A + 8); Bpp := RdW(A + 14);
+      If (Bw > 0) And (Bh > 0) And (Bw <= 1024) And (Bh <= 1024) And (RdL(A + 16) = 0) Then
+      Begin
+        G := NewBitmap(Bw, Bh, 8);
+        If G >= 0 Then
+        Begin
+          Bits := A + 40 + DibPal(A, Bpp) * 4;
+          For Y := 0 To Bh - 1 Do
+            For X := 0 To Bw - 1 Do PB(GBits[G] + Y * Bw + X)^ := Nearest(DibColor(A, Bits, Bw, Bh, Bpp, X, Y, Dm));
+          GOwner[G] := -1;
+          K := ClipSlot(2, True);
+          If K >= 0 Then ClipH[K] := GdiBase + G;
+        End;
+      End;
+    End;
+  End;
+  If S <> '' Then Clip := S Else Clip := T;
+  FreeMem(Pointer(P), Size + 16);
+  InvalClient(W);
+End;
+
+Function ClipbrdProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  ClipbrdProc := 0;
+  Case Msg Of
+    WM_PAINT :
+      Begin
+        ClipbrdProc := DefWnd(W, Msg, Wp, Lp);
+        CvPaint(W);
+      End;
+    WM_ERASEBKGND : ClipbrdProc := 1;
+    WM_TIMER :
+      If ClipSigOf <> CvSig Then
+      Begin
+        CvSig := ClipSigOf;
+        InvalClient(W);
+      End;
+    WM_KEYDOWN : If Wp = VK_DELETE Then Dummy := Ord(PostMsg(W, WM_COMMAND, cCvDel, 0));
+    WM_COMMAND :
+      Case Wp Of
+        cCvOpen : CvOpen(W);
+        cCvSave : CvSave(W);
+        cCvExit : DestroyWin(W);
+        cCvDel : If MsgBox(HW(W), 'Effacer le contenu du Presse-papiers ?', 'Presse-papiers', $24) = IDYES Then
+                 Begin
+                   Clip := '';
+                   ClipLast := '';
+                   For I := 0 To 15 Do
+                     If ClipH[I] <> 0 Then
+                     Begin
+                       ClipDrop(I);
+                       ClipH[I] := 0;
+                     End;
+                   PrZ[0] := 0;
+                   Dummy := KTask(140, LongInt(@PrZ), 0, 0);
+                   ClipSeq := KTask(142, 0, 0, 0);
+                   InvalClient(W);
+                 End;
+        cCvAuto, cCvText, cCvOem, cCvBmp :
+          Begin
+            CvMode := Wp - cCvAuto;
+            CvMenus(W);
+            InvalClient(W);
+          End;
+        cCvHelp : Dummy := MsgBox(HW(W), 'Le Presse-papiers montre ce que les programmes ont copi'#130' (texte ou image). ' +
+                   'Le texte est partag'#130' avec le presse-papiers d''OS2-Zero (Presentation Manager, sessions). ' +
+                   'Fichier > Enregistrer sous '#130'crit un fichier .CLP de Windows 3.1 ; Ouvrir le relit.',
+                   'Aide du Presse-papiers', $40);
+        cCvAbout : Dummy := MsgBox(HW(W), 'Presse-papiers' + #13 + 'WIN-OS/2 d''OS2-Zero, compatible Windows 3.1',
+                    'A propos du Presse-papiers', $40);
+      End;
+    WM_DESTROY : Begin Dummy := Ord(KillTimer_(W, 1)); CvWin := 0; End;
+  Else
+    ClipbrdProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure ClipbrdOpen;
+Var M, Mf, Me, Mv, Ma : LongInt;
+Begin
+  If (CvWin > 0) And WUsed[CvWin] And (NativeOf(WProc[CvWin]) = NP_CLIPBRD) Then
+  Begin
+    If (WStyle[CvWin] And WS_MINIMIZE) <> 0 Then ShowWin(CvWin, 9);
+    SetActive(CvWin, False);
+    Exit;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cCvOpen, '&Ouvrir...');
+  MAdd(Mf, cCvSave, '&Enregistrer sous...');
+  MSep(Mf);
+  MAdd(Mf, cCvExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Me := NewMenu;
+  MAdd(Me, cCvDel, '&Supprimer'#9'Suppr');
+  MPop(M, Me, '&Edition');
+  Mv := NewMenu;
+  MAdd(Mv, cCvAuto, '&Automatique');
+  MSep(Mv);
+  MAdd(Mv, cCvText, '&Texte');
+  MAdd(Mv, cCvOem, 'Texte &OEM');
+  MAdd(Mv, cCvBmp, '&Bitmap');
+  MPop(M, Mv, '&Affichage');
+  Ma := NewMenu;
+  MAdd(Ma, cCvHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cCvAbout, '&A propos du Presse-papiers...');
+  MPop(M, Ma, '&Aide');
+  CvWin := NatWin('CLIPBRD', 'Presse-papiers', WS_CAPTION Or WS_SYSMENU Or WS_THICKFRAME Or WS_MINIMIZEBOX Or WS_MAXIMIZEBOX,
+                  60, 50, Min(ScrW - 80, 480), Min(ScrH - 120, 280), M);
+  If CvWin <= 0 Then Exit;
+  CvMenus(CvWin);
+  CvSig := ClipSigOf;
+  Dummy := SetTimer_(CvWin, 1, 500, 0);
+  ShowWin(CvWin, 1);
+  SetFocusW(CvWin);
+End;
+
+{ ==================================================================== }
+{ Programmes DOS : sessions DOS d'OS2-Zero (machine virtuelle V86)      }
+{ ==================================================================== }
+
+{ Les programmes DOS (.COM, .EXE DOS, .BAT, .PIF) ne tournent pas dans
+  WIN-OS/2 : chacun recoit une session DOS d'OS2-Zero (KrnSesCtl 4, 12),
+  lancee par DosExecPgm comme le fait le bureau. Les reglages d'un fichier
+  PIF passent dans le bloc d'environnement sous la forme des "Parametres
+  DOS" d'OS/2 (DOS_RMSIZE, EMS_MEMORY_LIMIT, XMS_MEMORY_LIMIT, DOS_HIGH,
+  DOS_BACKGROUND_EXECUTION, IDLE_SENSITIVITY, KBD_CTRL_BYPASS,
+  DOS_AUTOEXEC) : le noyau les garde pour la machine qu'il cree (VsTake)
+  et les note sur COM1. Fenetre : console de PM (PMVIOP.DLL) ouverte par
+  le fil de PM (DosWinS) ; en plein ecran, la session passe au premier
+  plan (Ctrl+Echap pour revenir). }
+
+Const
+  PifSize = 545;
+  P386 = $19D;
+  P286 = $21B;
+
+Var
+  EnvB : Array[0..1023] Of Byte;
+  EnvN : LongInt;
+  DosArg : Array[0..299] Of Byte;
+  DosFailB : Array[0..63] Of Byte;
+  DosNameZ : Array[0..259] Of Byte;
+
+Function DirOfPath(P : String) : String;
+Var I : LongInt;
+Begin
+  I := Length(P);
+  While (I > 0) And (P[I] <> '\') Do Dec(I);
+  If I <= 0 Then DirOfPath := ''
+  Else If (I = 3) And (P[2] = ':') Then DirOfPath := Copy(P, 1, 3)
+  Else DirOfPath := Copy(P, 1, I - 1);
+End;
+
+Procedure EnvClear;
+Begin
+  EnvN := 0;
+  EnvB[0] := 0; EnvB[1] := 0;
+End;
+
+Procedure EnvAdd(S : String);
+Var I : LongInt;
+Begin
+  If EnvN + Length(S) + 2 >= SizeOf(EnvB) Then Exit;
+  For I := 1 To Length(S) Do EnvB[EnvN + I - 1] := Ord(S[I]);
+  EnvN := EnvN + Length(S);
+  EnvB[EnvN] := 0;
+  Inc(EnvN);
+  EnvB[EnvN] := 0;
+End;
+
+{ session DOS : Prog (chemin), Params, repertoire, titre ; Pause : la
+  session attend une touche a la fin ; Windowed : console de PM }
+Function DosRun(Prog, Params, Dir, Title : String; UseEnv, Pause, Windowed : Boolean) : Boolean;
+Var Res : Array[0..1] Of LongInt; Rc, K, S, E : LongInt; D : String;
+Begin
+  DosRun := False;
+  If Dir <> '' Then
+  Begin
+    If (Length(Dir) >= 2) And (Dir[2] = ':') Then Dummy := DosSetDefaultDisk(Ord(UpCase(Dir[1])) - 64);
+    D := Dir;
+    If (Length(D) > 3) And (D[Length(D)] = '\') Then D := Copy(D, 1, Length(D) - 1);
+    Dummy := DosSetCurrentDir(Z(D));
+  End;
+  If Title = '' Then Title := UpStr(BaseName(Prog));
+  PutZ(LongInt(@DosArg), Prog, 128);
+  K := Length(Prog) + 1;
+  PutZ(LongInt(@DosArg) + K, Params, 128);
+  DosArg[K + Length(Params) + 1] := 0;
+  S := KSes(4, Z(Title), 0);
+  If S < 0 Then
+  Begin
+    Dummy := MsgBox(0, 'Trop de sessions : fermez un programme.', Title, $30);
+    Exit;
+  End;
+  If Pause Then Dummy := KSes(16, S, 1);
+  Dummy := KSes(12, S, 0);
+  PutZ(LongInt(@DosNameZ), Prog, 256);
+  Res[0] := 0; Res[1] := 0;
+  If UseEnv And (EnvN > 0) Then E := LongInt(@EnvB) Else E := 0;
+  Rc := DosExecPgm(LongInt(@DosFailB), 64, 4, LongInt(@DosArg), E, LongInt(@Res), LongInt(@DosNameZ));
+  Dummy := DosSetCurrentDir(Z('C:\'));
+  If Rc <> 0 Then
+  Begin
+    Dummy := KSes(12, -1, 0);
+    Dummy := KSes(17, S, 0);
+    Dummy := MsgBox(0, 'Impossible de lancer ' + Prog + ' (erreur ' + IStr(Rc) + ').', Title, $10);
+    Exit;
+  End;
+  Log('Session DOS ' + IStr(S) + ' : ' + Prog + ' ' + Params);
+  If Windowed And Not FullScr Then
+  Begin
+    DosWinT := Title;
+    DosWinS := S + 1;
+  End
+  Else Dummy := KSes(3, S, 0);
+  DosRun := True;
+End;
+
+{ ---- fichiers PIF de Windows 3.1 (545 octets) ----
+  0     reserve (0)          1     somme des octets 2 a 170h
+  2     titre (30, blancs)   20h   memoire maximale (Ko)
+  22h   memoire minimale     24h   programme (63)
+  63h   options (10h : fermer la fenetre en quittant ; 02h : mode
+        Standard en texte)
+  65h   repertoire (64)      A5h   parametres (64)
+  171h  'MICROSOFT PIFEX', suivant, position, longueur (22 octets)
+  187h  'WINDOWS 386 3.0' -> donnees en 19Dh (68h octets) : memoire
+        souhaitee, requise, priorites premier plan / arriere-plan, EMS
+        limite/requise, XMS limite/requise, options, memoire, video,
+        parametres (19Dh + 22h)
+  205h  'WINDOWS 286 3.0' -> donnees en 21Bh (6 octets) : XMS limite,
+        requise, options.
+  Les bits secondaires (touches reservees, ports directs...) suivent la
+  disposition connue du format ; les bits que l'editeur ne connait pas
+  sont gardes tels quels. }
+
+Function PfStrA(A, Ofs, Len : LongInt) : String;
+Var I : LongInt; S : String;
+Begin
+  S := '';
+  For I := 0 To Len - 1 Do
+  Begin
+    If RdB(A + Ofs + I) = 0 Then Break;
+    S := S + Chr(RdB(A + Ofs + I));
+  End;
+  PfStrA := Trim(S);
+End;
+
+Procedure PfPutA(A, Ofs, Len : LongInt; S : String; Blank : Boolean);
+Var I : LongInt;
+Begin
+  For I := 0 To Len - 1 Do
+    If I < Length(S) Then WrB(A + Ofs + I, Ord(S[I + 1]))
+    Else If Blank Then WrB(A + Ofs + I, 32)
+    Else WrB(A + Ofs + I, 0);
+End;
+
+{ champ de texte termine par un zero : inchange si le texte est le meme ;
+  sinon le texte, un zero, et le reste du champ garde tel quel (comme
+  l'editeur de Windows, ce qui laisse un PIF relu puis enregistre sans
+  changement identique a l'original, octet pour octet) }
+Procedure PfPutS(A, Ofs, Len : LongInt; S : String);
+Var I : LongInt;
+Begin
+  S := Trim(S);
+  If PfStrA(A, Ofs, Len) = S Then Exit;
+  If Length(S) > Len - 1 Then S := Copy(S, 1, Len - 1);
+  For I := 1 To Length(S) Do WrB(A + Ofs + I - 1, Ord(S[I]));
+  WrB(A + Ofs + Length(S), 0);
+End;
+
+Procedure PfDefaultA(A : LongInt);
+Begin
+  FillChar(PB(A)^, PifSize, 0);
+  PfPutA(A, 2, 30, '', True);
+  WrW(A + $20, 640); WrW(A + $22, 128);
+  WrB(A + $63, $12);
+  WrB(A + $E6, 1); WrB(A + $E7, 0); WrB(A + $E8, $FF); WrB(A + $E9, 25); WrB(A + $EA, 80);
+  PfPutA(A, $171, 16, 'MICROSOFT PIFEX', False);
+  WrW(A + $181, $187); WrW(A + $183, 0); WrW(A + $185, $171);
+  PfPutA(A, $187, 16, 'WINDOWS 386 3.0', False);
+  WrW(A + $197, $205); WrW(A + $199, P386); WrW(A + $19B, $68);
+  PfPutA(A, $205, 16, 'WINDOWS 286 3.0', False);
+  WrW(A + $215, $FFFF); WrW(A + $217, P286); WrW(A + $219, 6);
+  WrW(A + P386, 640); WrW(A + P386 + 2, 128);
+  WrW(A + P386 + 4, 100); WrW(A + P386 + 6, 50);
+  WrW(A + P386 + 8, 1024); WrW(A + P386 + $A, 0);
+  WrW(A + P386 + $C, 1024); WrW(A + P386 + $E, 0);
+  WrW(A + P386 + $10, $1000);
+  WrW(A + P386 + $12, 0);
+  WrW(A + P386 + $14, $10);
+  WrW(A + P286, 1024); WrW(A + P286 + 2, 0); WrW(A + P286 + 4, 0);
+End;
+
+{ fichier PIF -> tampon de 545 octets a l'adresse A (format de Windows 3.0
+  et 3.1 : les sections 386 et 286 sont cherchees dans la chaine des
+  en-tetes) }
+Function PfLoadA(F : String; A : LongInt) : Boolean;
+Var P, Size, Q, N, Ofs, Len, I : LongInt; Sig : String;
+Begin
+  PfLoadA := False;
+  P := ReadFileAll(F, Size);
+  If P = 0 Then Exit;
+  If Size < $171 Then
+  Begin
+    FreeMem(Pointer(P), Size + 16);
+    Exit;
+  End;
+  PfDefaultA(A);
+  For I := 0 To $170 Do WrB(A + I, RdB(P + I));
+  Q := $171; N := 0;
+  While (Q > 0) And (Q + 22 <= Size) And (N < 8) Do
+  Begin
+    Sig := PfStrA(P, Q, 16);
+    Ofs := RdW(P + Q + 18); Len := RdW(P + Q + 20);
+    If (Sig = 'WINDOWS 386 3.0') And (Ofs + Len <= Size) Then
+      For I := 0 To Min(Len, $68) - 1 Do WrB(A + P386 + I, RdB(P + Ofs + I))
+    Else If (Sig = 'WINDOWS 286 3.0') And (Ofs + Len <= Size) Then
+      For I := 0 To Min(Len, 6) - 1 Do WrB(A + P286 + I, RdB(P + Ofs + I));
+    Q := RdW(P + Q + 16);
+    If Q = $FFFF Then Q := 0;
+    Inc(N);
+  End;
+  FreeMem(Pointer(P), Size + 16);
+  PfLoadA := True;
+End;
+
+Function PfSaveA(F : String; A : LongInt) : Boolean;
+Var I, S : LongInt;
+Begin
+  S := 0;
+  For I := 2 To $170 Do S := S + RdB(A + I);
+  WrB(A, 0);
+  WrB(A + 1, S And 255);
+  PfSaveA := WriteFileAll(F, A, PifSize);
+End;
+
+{ lance un fichier PIF (Args remplace les parametres ; '?' les demande) }
+Procedure PifRun(F, Args : String);
+Var B : Array[0..PifSize + 3] Of Byte; A, Opt, V, Ems, Xms, Rm : LongInt; Prog, Par, Dir, T, E : String;
+    Pause, Win : Boolean;
+Begin
+  A := LongInt(@B);
+  If Not PfLoadA(F, A) Then
+  Begin
+    Dummy := MsgBox(0, 'Le fichier ' + F + ' n''est pas un fichier PIF valable.', 'WIN-OS/2', $10);
+    Exit;
+  End;
+  Prog := PfStrA(A, $24, 63);
+  Par := PfStrA(A, P386 + $22, 64);
+  If Par = '' Then Par := PfStrA(A, $A5, 64);
+  If Args <> '' Then Par := Args;
+  Dir := PfStrA(A, $65, 64);
+  T := PfStrA(A, 2, 30);
+  If Prog = '' Then
+  Begin
+    Dummy := MsgBox(0, 'Le fichier ' + F + ' ne donne pas de programme.', 'WIN-OS/2', $30);
+    Exit;
+  End;
+  If Par = '?' Then
+  Begin
+    Par := '';
+    If Not HostInput(0, T, 'Param'#138'tres de ' + BaseName(Prog) + ' :', Par) Then Exit;
+  End;
+  If T = '' Then T := UpStr(NoExt(BaseName(Prog)));
+  Opt := RdW(A + P386 + $10);
+  EnvClear;
+  { memoire conventionnelle : memoire souhaitee (Ko) }
+  Rm := S16(RdW(A + P386));
+  If (Rm >= 128) And (Rm < 640) Then EnvAdd('DOS_RMSIZE=' + IStr(Rm));
+  Ems := S16(RdW(A + P386 + 8));
+  If Ems < 0 Then Ems := 32768;
+  If Ems <> 2048 Then EnvAdd('EMS_MEMORY_LIMIT=' + IStr(Min(Ems, 32768)));
+  Xms := S16(RdW(A + P386 + $C));
+  If Xms < 0 Then Xms := 16384;
+  If Xms <> 2048 Then EnvAdd('XMS_MEMORY_LIMIT=' + IStr(Min(Xms, 16384)));
+  If (Opt And 2) = 0 Then EnvAdd('DOS_BACKGROUND_EXECUTION=OFF');
+  If (Opt And $2000) <> 0 Then EnvAdd('DOS_HIGH=ON');
+  If (Opt And $1000) = 0 Then EnvAdd('IDLE_SENSITIVITY=100');
+  If (Opt And $800) <> 0 Then EnvAdd('KBD_CTRL_BYPASS=CTRL_ESC')
+  Else If (Opt And $40) <> 0 Then EnvAdd('KBD_CTRL_BYPASS=ALT_ESC');
+  E := UpStr(ExtOf(Prog));
+  If E = 'BAT' Then
+  Begin
+    EnvAdd('DOS_AUTOEXEC=' + FullPath(Prog));
+    Prog := 'C:\COMMAND.COM';
+    Par := '';
+  End
+  Else
+  Begin
+    V := Pos(' ', Prog);
+    If V = 0 Then
+    Begin
+      If FindProgram(Prog) <> '' Then Prog := FindProgram(Prog)
+      Else If (Dir <> '') And FileExistsZ(NormPath(Dir + '\' + Prog)) Then Prog := NormPath(Dir + '\' + Prog);
+    End;
+  End;
+  Pause := (RdB(A + $63) And $10) = 0;
+  Win := (Opt And 8) = 0;
+  Dummy := Ord(DosRun(Prog, Par, Dir, T, True, Pause, Win));
+End;
+
+{ programme DOS lance par WIN-OS/2 : un PIF du meme nom (dans son
+  repertoire ou dans C:\WINOS2) donne ses reglages }
+Procedure DosProgRun(Path, Args : String);
+Var Pf, E : String;
+Begin
+  E := UpStr(ExtOf(Path));
+  If E = 'PIF' Then
+  Begin
+    PifRun(Path, Args);
+    Exit;
+  End;
+  Pf := NoExt(Path) + '.PIF';
+  If Not FileExistsZ(Pf) Then Pf := WinDir + '\' + NoExt(BaseName(Path)) + '.PIF';
+  If FileExistsZ(Pf) Then
+  Begin
+    PifRun(Pf, Args);
+    Exit;
+  End;
+  EnvClear;
+  If E = 'BAT' Then
+  Begin
+    EnvAdd('DOS_AUTOEXEC=' + Path);
+    Dummy := Ord(DosRun('C:\COMMAND.COM', '', DirOfPath(Path), UpStr(BaseName(Path)), True, False, True));
+  End
+  Else Dummy := Ord(DosRun(Path, Args, DirOfPath(Path), UpStr(BaseName(Path)), False, True, True));
+End;
+
+{ Invite MS-DOS : DOSPRMPT.PIF de C:\WINOS2 s'il existe, sinon
+  l'interpreteur de commandes DOS d'OS2-Zero }
+Procedure DosPrompt;
+Begin
+  If FileExistsZ(WinDir + '\DOSPRMPT.PIF') Then PifRun(WinDir + '\DOSPRMPT.PIF', '')
+  Else
+  Begin
+    EnvClear;
+    Dummy := Ord(DosRun('C:\COMMAND.COM', '', 'C:\', 'Invite MS-DOS', False, False, True));
+  End;
+End;
+
+{ ==================================================================== }
+{ Editeur de PIF                                                        }
+{ ==================================================================== }
+
+Const
+  cPfNew = 1201; cPfOpen = 1202; cPfSave = 1203; cPfSaveAs = 1204; cPfExit = 1205;
+  cPf386 = 1210; cPfStd = 1211; cPfHelp = 1220; cPfAbout = 1221; cPfAdv = 140;
+
+Var
+  PfWin, PfMode : LongInt;
+  PfBuf : Array[0..PifSize + 3] Of Byte;
+  PfFile : String;
+  PfSaved : Array[0..PifSize + 3] Of Byte;
+
+Function PfA : LongInt;
+Begin
+  PfA := LongInt(@PfBuf);
+End;
+
+Procedure PfLbl(W : LongInt; T : String; X, Y, Wd : LongInt);
+Begin
+  Dummy := NatChild(W, 'STATIC', T, 0, X, Y + 3, Wd, 16, $FFFF);
+End;
+
+Procedure PfEdt(W : LongInt; T : String; X, Y, Wd, Id : LongInt);
+Begin
+  Dummy := NatChild(W, 'EDIT', T, WS_BORDER Or WS_TABSTOP Or ES_AUTOHSCROLL, X, Y, Wd, 22, Id);
+End;
+
+Procedure PfChk(W : LongInt; T : String; X, Y, Wd, Id : LongInt; On : Boolean);
+Var C : LongInt;
+Begin
+  C := NatChild(W, 'BUTTON', T, WS_TABSTOP Or 3, X, Y, Wd, 18, Id);
+  If On And (C > 0) Then Dummy := SendMsg(C, $401, 1, 0);
+End;
+
+Procedure PfRad(W : LongInt; T : String; X, Y, Wd, Id : LongInt; On : Boolean);
+Var C : LongInt;
+Begin
+  C := NatChild(W, 'BUTTON', T, WS_TABSTOP Or 9, X, Y, Wd, 18, Id);
+  If On And (C > 0) Then Dummy := SendMsg(C, $401, 1, 0);
+End;
+
+Function PfIsChk(W, Id : LongInt) : Boolean;
+Var C : LongInt;
+Begin
+  C := DlgItem(W, Id);
+  PfIsChk := (C > 0) And (SendMsg(C, $400, 0, 0) <> 0);
+End;
+
+Function PfTxt(W, Id : LongInt) : String;
+Var C : LongInt;
+Begin
+  C := DlgItem(W, Id);
+  If C > 0 Then PfTxt := Trim(WText(C)) Else PfTxt := '';
+End;
+
+Function PfBit(V, M : LongInt; On : Boolean) : LongInt;
+Begin
+  If On Then PfBit := V Or M Else PfBit := V And Not M;
+End;
+
+Function PfNum(W, Id, Mn, Mx, Def : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := ValInt(PfTxt(W, Id), Def);
+  If V < Mn Then V := Mn;
+  If V > Mx Then V := Mx;
+  PfNum := V;
+End;
+
+Procedure WinTitle(W : LongInt; S : String);
+Var M : LongInt;
+Begin
+  M := XMark;
+  Dummy := SendMsg(W, WM_SETTEXT, 0, XStr(S));
+  XRelease(M);
+End;
+
+Procedure PfTitle(W : LongInt);
+Var S : String;
+Begin
+  If PfFile = '' Then S := '(Sans titre)' Else S := UpStr(BaseName(PfFile));
+  If PfMode = 0 Then S := S + ' - Mode 386 '#130'tendu' Else S := S + ' - Mode Standard';
+  WinTitle(W, #144'diteur de PIF - ' + S);
+End;
+
+{ commandes -> tampon }
+Procedure PfGet(W : LongInt);
+Var A, V : LongInt;
+Begin
+  If DlgItem(W, 101) = 0 Then Exit;
+  A := PfA;
+  PfPutS(A, $24, 63, PfTxt(W, 101));
+  If PfStrA(A, 2, 30) <> Trim(PfTxt(W, 102)) Then PfPutA(A, 2, 30, PfTxt(W, 102), True);
+  { parametres : ceux du mode affiche (386 en 19Dh + 22h, standard en A5h) }
+  If PfMode <> 0 Then PfPutS(A, $A5, 64, PfTxt(W, 103));
+  PfPutS(A, $65, 64, PfTxt(W, 104));
+  WrB(A + $63, PfBit(RdB(A + $63), $10, PfIsChk(W, 134)));
+  If PfMode = 0 Then
+  Begin
+    PfPutS(A, P386 + $22, 64, PfTxt(W, 103));
+    V := RdW(A + P386 + $14) And Not $70;
+    If PfIsChk(W, 112) Then V := V Or $40 Else If PfIsChk(W, 111) Then V := V Or $20 Else V := V Or $10;
+    WrW(A + P386 + $14, V);
+    WrW(A + P386 + 2, PfNum(W, 120, -1, 640, 128) And $FFFF);
+    WrW(A + P386, PfNum(W, 121, -1, 640, 640) And $FFFF);
+    WrW(A + P386 + $A, PfNum(W, 122, 0, 16384, 0));
+    WrW(A + P386 + 8, PfNum(W, 123, -1, 16384, 1024) And $FFFF);
+    WrW(A + P386 + $E, PfNum(W, 124, 0, 16384, 0));
+    WrW(A + P386 + $C, PfNum(W, 125, -1, 16384, 1024) And $FFFF);
+    V := RdW(A + P386 + $10);
+    V := PfBit(V, 8, PfIsChk(W, 130));
+    V := PfBit(V, 2, PfIsChk(W, 132));
+    V := PfBit(V, 4, PfIsChk(W, 133));
+    WrW(A + P386 + $10, V);
+  End
+  Else
+  Begin
+    WrB(A + $63, PfBit(RdB(A + $63), $02, Not PfIsChk(W, 111)));
+    WrW(A + $22, PfNum(W, 120, -1, 640, 128) And $FFFF);
+    WrW(A + P286 + 2, PfNum(W, 124, 0, 16384, 0));
+    WrW(A + P286, PfNum(W, 125, -1, 16384, 1024) And $FFFF);
+    V := RdB(A + $63);
+    V := PfBit(V, $04, PfIsChk(W, 150));
+    V := PfBit(V, $08, PfIsChk(W, 151));
+    V := PfBit(V, $01, PfIsChk(W, 154));
+    V := PfBit(V, $40, PfIsChk(W, 155));
+    V := PfBit(V, $20, PfIsChk(W, 156));
+    WrB(A + $63, V);
+    V := RdW(A + P286 + 4);
+    V := PfBit(V, $40, PfIsChk(W, 152));
+    V := PfBit(V, $80, PfIsChk(W, 153));
+    V := PfBit(V, 1, PfIsChk(W, 160));
+    V := PfBit(V, 2, PfIsChk(W, 161));
+    V := PfBit(V, 4, PfIsChk(W, 162));
+    V := PfBit(V, 8, PfIsChk(W, 163));
+    V := PfBit(V, $10, PfIsChk(W, 164));
+    WrW(A + P286 + 4, V);
+  End;
+End;
+
+{ tampon -> commandes (recreees pour le mode choisi) }
+Procedure PfBuild(W : LongInt);
+Var A, V, O, H, Ex, X2 : LongInt; P : String;
+Begin
+  A := PfA;
+  While WChild[W] <> 0 Do DestroyWin(WChild[W]);
+  P := PfStrA(A, P386 + $22, 64);
+  If PfMode <> 0 Then P := PfStrA(A, $A5, 64);
+  PfLbl(W, 'Nom du &programme :', 8, 8, 202);
+  PfEdt(W, PfStrA(A, $24, 63), 210, 8, 260, 101);
+  PfLbl(W, 'Titre de la &fen'#136'tre :', 8, 36, 202);
+  PfEdt(W, PfStrA(A, 2, 30), 210, 36, 260, 102);
+  PfLbl(W, 'Param'#138'tres &facultatifs :', 8, 64, 202);
+  PfEdt(W, P, 210, 64, 260, 103);
+  PfLbl(W, 'R'#130'pertoire de &d'#130'marrage :', 8, 92, 202);
+  PfEdt(W, PfStrA(A, $65, 64), 210, 92, 260, 104);
+  If PfMode = 0 Then
+  Begin
+    V := RdW(A + P386 + $14);
+    PfLbl(W, 'M'#130'moire vid'#130'o :', 8, 122, 176);
+    PfRad(W, '&Texte', 184, 124, 66, 110, (V And $60) = 0);
+    PfRad(W, '&Basse r'#130'sol.', 252, 124, 112, 111, (V And $60) = $20);
+    PfRad(W, '&Haute r'#130'sol.', 366, 124, 112, 112, (V And $40) <> 0);
+    PfLbl(W, 'M'#130'moire requise (Ko) :', 8, 150, 176);
+    PfEdt(W, IStr(S16(RdW(A + P386 + 2))), 184, 150, 56, 120);
+    PfLbl(W, 'Souhait'#130'e :', 260, 150, 100);
+    PfEdt(W, IStr(S16(RdW(A + P386))), 366, 150, 56, 121);
+    PfLbl(W, 'M'#130'moire EMS (Ko) :', 8, 178, 176);
+    PfEdt(W, IStr(S16(RdW(A + P386 + $A))), 184, 178, 56, 122);
+    PfLbl(W, 'Limite :', 260, 178, 100);
+    PfEdt(W, IStr(S16(RdW(A + P386 + 8))), 366, 178, 56, 123);
+    PfLbl(W, 'M'#130'moire XMS (Ko) :', 8, 206, 176);
+    PfEdt(W, IStr(S16(RdW(A + P386 + $E))), 184, 206, 56, 124);
+    PfLbl(W, 'Limite :', 260, 206, 100);
+    PfEdt(W, IStr(S16(RdW(A + P386 + $C))), 366, 206, 56, 125);
+    O := RdW(A + P386 + $10);
+    PfLbl(W, 'Affichage :', 8, 234, 176);
+    PfRad(W, 'P&lein '#130'cran', 184, 236, 120, 130, (O And 8) <> 0);
+    PfRad(W, 'Fe&n'#136'tre', 310, 236, 110, 131, (O And 8) = 0);
+    PfLbl(W, 'Ex'#130'cution :', 8, 260, 176);
+    PfChk(W, '&Arri'#138're-plan', 184, 262, 124, 132, (O And 2) <> 0);
+    PfChk(W, '&Exclusive', 310, 262, 110, 133, (O And 4) <> 0);
+    PfChk(W, 'Fermer la fen'#136'tre en &quittant', 8, 290, 260, 134, (RdB(A + $63) And $10) <> 0);
+    Dummy := NatChild(W, 'BUTTON', '&Options avanc'#130'es...', WS_TABSTOP, 300, 286, 170, 26, cPfAdv);
+    H := 320;
+  End
+  Else
+  Begin
+    O := RdB(A + $63);
+    V := RdW(A + P286 + 4);
+    PfLbl(W, 'Mode vid'#130'o :', 8, 122, 176);
+    PfRad(W, '&Texte', 184, 124, 66, 110, (O And 2) <> 0);
+    PfRad(W, '&Graphique/Texte multiple', 252, 124, 216, 111, (O And 2) = 0);
+    PfLbl(W, 'M'#130'moire requise (Ko) :', 8, 150, 176);
+    PfEdt(W, IStr(S16(RdW(A + $22))), 184, 150, 56, 120);
+    PfLbl(W, 'M'#130'moire XMS (Ko) :', 8, 178, 176);
+    PfEdt(W, IStr(S16(RdW(A + P286 + 2))), 184, 178, 56, 124);
+    PfLbl(W, 'Limite :', 260, 178, 100);
+    PfEdt(W, IStr(S16(RdW(A + P286))), 366, 178, 56, 125);
+    PfLbl(W, 'Ports directs :', 8, 206, 176);
+    PfChk(W, 'COM&1', 184, 208, 62, 150, (O And 4) <> 0);
+    PfChk(W, 'COM&2', 248, 208, 62, 151, (O And 8) <> 0);
+    PfChk(W, 'COM&3', 312, 208, 62, 152, (V And $40) <> 0);
+    PfChk(W, 'COM&4', 376, 208, 62, 153, (V And $80) <> 0);
+    PfChk(W, '&Clavier', 184, 230, 100, 154, (O And 1) <> 0);
+    PfChk(W, '&Pas d'''#130'change d'''#130'cran', 8, 254, 260, 155, (O And $40) <> 0);
+    PfChk(W, 'Emp'#136'c&her le changement de programme', 8, 276, 330, 156, (O And $20) <> 0);
+    PfChk(W, 'Fermer la fen'#136'tre en &quittant', 8, 298, 260, 134, (O And $10) <> 0);
+    PfLbl(W, 'Touches r'#130'serv'#130'es :', 8, 322, 176);
+    PfChk(W, 'Alt+Tab', 184, 324, 90, 160, (V And 1) <> 0);
+    PfChk(W, 'Alt+'#144'chap', 276, 324, 100, 161, (V And 2) <> 0);
+    PfChk(W, 'Ctrl+'#144'chap', 378, 324, 100, 162, (V And 4) <> 0);
+    PfChk(W, 'Impr. '#130'cran', 184, 346, 120, 163, (V And 8) <> 0);
+    PfChk(W, 'Alt+Impr. '#130'cran', 306, 346, 150, 164, (V And $10) <> 0);
+    H := 374;
+  End;
+  { la fenetre suit la hauteur du formulaire }
+  Ex := (WY2[W] - WY1[W]) - (WCY2[W] - WCY1[W]);
+  X2 := WX2[W];
+  If WY1[W] + H + Ex > ScrH Then MoveWin(W, WX1[W], Max(ScrH - H - Ex, 0), X2, Max(ScrH - H - Ex, 0) + H + Ex, True)
+  Else MoveWin(W, WX1[W], WY1[W], X2, WY1[W] + H + Ex, True);
+  MCheck(WMenu[W], cPf386, PfMode = 0);
+  MCheck(WMenu[W], cPfStd, PfMode = 1);
+  PfTitle(W);
+  InvalClient(W);
+  If DlgItem(W, 101) <> 0 Then SetFocusW(DlgItem(W, 101));
+End;
+
+{ Options avancees (mode 386 etendu) }
+Procedure PfAdvanced(W : LongInt);
+Var D, Id, A, O, Mf, Vd, Efg, Ebg : LongInt;
+    C : Array[202..217] Of LongInt;
+
+  Function Bit(K : LongInt) : Boolean;
+  Begin
+    Bit := IsChk(C[K]);
+  End;
+
+Begin
+  PfGet(W);
+  A := PfA;
+  O := RdW(A + P386 + $10); Mf := RdW(A + P386 + $12); Vd := RdW(A + P386 + $14);
+  D := HostDlgNew(W, 'Options avanc'#130'es', 470, 384);
+  If D = 0 Then Exit;
+  Dummy := Grp(D, 'Options de multit'#131'che', 8, 6, 360, 102);
+  Lbl(D, 'Priorit'#130' au &premier plan :', 18, 28, 228);
+  Efg := Edt(D, IStr(RdW(A + P386 + 4)), 250, 24, 60, 200);
+  Lbl(D, 'Priorit'#130' en a&rri'#138're-plan :', 18, 54, 228);
+  Ebg := Edt(D, IStr(RdW(A + P386 + 6)), 250, 50, 60, 201);
+  C[202] := Chk(D, '&D'#130'tecter les temps morts', 18, 80, 330, 202, (O And $1000) <> 0);
+  Dummy := Btn(D, 'OK', 378, 8, 84, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 378, 40, 84, IDCANCEL, False);
+  Dummy := Btn(D, 'Ai&de', 378, 72, 84, 218, False);
+  Dummy := Grp(D, 'Options de m'#130'moire', 8, 114, 454, 74);
+  C[203] := Chk(D, 'M'#130'moire &EMS verrouill'#130'e', 18, 134, 214, 203, (O And $8000) <> 0);
+  C[204] := Chk(D, 'M'#130'moire &XMS verrouill'#130'e', 236, 134, 220, 204, (Mf And 1) <> 0);
+  C[205] := Chk(D, 'Utiliser la zone &haute (HMA)', 18, 160, 214, 205, (O And $2000) <> 0);
+  C[206] := Chk(D, '&Verrouiller la m'#130'moire', 236, 160, 220, 206, (Mf And 4) <> 0);
+  Dummy := Grp(D, 'Options d''affichage', 8, 194, 454, 48);
+  C[207] := Chk(D, #144'&muler le mode texte', 18, 214, 214, 207, (Vd And 1) <> 0);
+  C[208] := Chk(D, 'Conser&ver la m'#130'moire vid'#130'o', 236, 214, 220, 208, (Vd And $80) <> 0);
+  Dummy := Grp(D, 'Autres options', 8, 248, 454, 126);
+  C[209] := Chk(D, 'Autoriser le &collage rapide', 18, 268, 214, 209, (Mf And 2) <> 0);
+  C[210] := Chk(D, '&Fermeture pendant l''ex'#130'cution', 236, 268, 220, 210, (O And 1) <> 0);
+  Lbl(D, 'Touches de raccourci r'#130'serv'#130'es :', 18, 294, 300);
+  C[211] := Chk(D, 'Alt+Tab', 18, 316, 100, 211, (O And $20) <> 0);
+  C[212] := Chk(D, 'Alt+'#144'chap', 122, 316, 110, 212, (O And $40) <> 0);
+  C[213] := Chk(D, 'Ctrl+'#144'chap', 236, 316, 110, 213, (O And $800) <> 0);
+  C[214] := Chk(D, 'Impr. '#130'cran', 350, 316, 108, 214, (O And $400) <> 0);
+  C[215] := Chk(D, 'Alt+Impr. '#130'cran', 18, 342, 150, 215, (O And $200) <> 0);
+  C[216] := Chk(D, 'Alt+Espace', 172, 342, 110, 216, (O And $80) <> 0);
+  C[217] := Chk(D, 'Alt+Entr'#130'e', 286, 342, 120, 217, (O And $100) <> 0);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Efg);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If Id = 218 Then CpHelpBox(D, 'Options avanc'#130'es', 'Les priorit'#130's (0 '#133' 10000), les touches r'#130'serv'#130'es ' +
+      '(Alt+'#144'chap, Ctrl+'#144'chap : KBD_CTRL_BYPASS), la zone haute (DOS_HIGH) et la d'#130'tection des temps morts ' +
+      '(IDLE_SENSITIVITY) passent '#133' la session DOS d''OS2-Zero ; les autres options sont gard'#130'es dans le fichier PIF.');
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    WrW(A + P386 + 4, Max(0, Min(10000, ValInt(WText(Efg), 100))));
+    WrW(A + P386 + 6, Max(0, Min(10000, ValInt(WText(Ebg), 50))));
+    O := PfBit(O, $1000, Bit(202));
+    O := PfBit(O, $8000, Bit(203));
+    Mf := PfBit(Mf, 1, Bit(204));
+    O := PfBit(O, $2000, Bit(205));
+    Mf := PfBit(Mf, 4, Bit(206));
+    Vd := PfBit(Vd, 1, Bit(207));
+    Vd := PfBit(Vd, $80, Bit(208));
+    Mf := PfBit(Mf, 2, Bit(209));
+    O := PfBit(O, 1, Bit(210));
+    O := PfBit(O, $20, Bit(211));
+    O := PfBit(O, $40, Bit(212));
+    O := PfBit(O, $800, Bit(213));
+    O := PfBit(O, $400, Bit(214));
+    O := PfBit(O, $200, Bit(215));
+    O := PfBit(O, $80, Bit(216));
+    O := PfBit(O, $100, Bit(217));
+    WrW(A + P386 + $10, O); WrW(A + P386 + $12, Mf); WrW(A + P386 + $14, Vd);
+  End;
+  HostDlgEnd(D);
+End;
+
+Function PfChanged(W : LongInt) : Boolean;
+Var I : LongInt;
+Begin
+  PfGet(W);
+  PfChanged := False;
+  For I := 0 To PifSize - 1 Do
+    If PfBuf[I] <> PfSaved[I] Then
+    Begin
+      PfChanged := True;
+      Exit;
+    End;
+End;
+
+Function PfSaveAs(W : LongInt; Ask : Boolean) : Boolean;
+Var F : String;
+Begin
+  PfSaveAs := False;
+  PfGet(W);
+  If PfStrA(PfA, $24, 63) = '' Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Indiquez le nom du programme.', #144'diteur de PIF', $30);
+    Exit;
+  End;
+  F := PfFile;
+  If Ask Or (F = '') Then
+  Begin
+    If F = '' Then F := NoExt(BaseName(PfStrA(PfA, $24, 63))) + '.PIF';
+    If Not HostFileName(W, True, 'Enregistrer sous', 'Fichiers PIF (*.PIF)|*.PIF|', F) Then Exit;
+    If ExtOf(F) = '' Then F := F + '.PIF';
+  End;
+  If Not PfSaveA(F, PfA) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d'''#130'crire ' + F + '.', #144'diteur de PIF', $10);
+    Exit;
+  End;
+  PfFile := FullPath(F);
+  Move(PfBuf, PfSaved, PifSize);
+  PfTitle(W);
+  PfSaveAs := True;
+End;
+
+{ modifications non enregistrees : True si on peut continuer }
+Function PfQuery(W : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  PfQuery := True;
+  If Not PfChanged(W) Then Exit;
+  R := MsgBox(HW(W), 'Enregistrer les modifications de ' + UpStr(BaseName(PfFile)) + ' ?', #144'diteur de PIF', $23);
+  If R = IDYES Then PfQuery := PfSaveAs(W, False)
+  Else If R = IDCANCEL Then PfQuery := False;
+End;
+
+Procedure PfOpenFile(W : LongInt; F : String);
+Begin
+  If Not PfLoadA(F, PfA) Then
+  Begin
+    Dummy := MsgBox(HW(W), F + ' n''est pas un fichier PIF valable.', #144'diteur de PIF', $30);
+    Exit;
+  End;
+  PfFile := FullPath(F);
+  Move(PfBuf, PfSaved, PifSize);
+  PfBuild(W);
+End;
+
+Function PifProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var F : String; K : LongInt;
+Begin
+  PifProc := 0;
+  Case Msg Of
+    WM_CTLCOLOR :
+      If ((Lp Shr 16) = CTLCOLOR_EDIT) Or ((Lp Shr 16) = CTLCOLOR_LISTBOX) Then PifProc := DefWnd(W, Msg, Wp, Lp)
+      Else
+      Begin
+        { etiquettes, cases et boutons radio sur le fond gris de la fenetre }
+        K := DcOf(Wp);
+        If K >= 0 Then
+        Begin
+          DcTxtC[K] := SysColor[COLOR_BTNTEXT];
+          DcBkC[K] := SysColor[COLOR_BTNFACE];
+        End;
+        PifProc := SysBrush(COLOR_BTNFACE);
+      End;
+    WM_SETFOCUS : If DlgItem(W, 101) <> 0 Then SetFocusW(DlgItem(W, 101));
+    WM_CLOSE : If PfQuery(W) Then DestroyWin(W);
+    WM_COMMAND :
+      Case Wp Of
+        110, 111, 112 :
+          For K := 110 To 112 Do
+            If DlgItem(W, K) <> 0 Then Dummy := SendMsg(DlgItem(W, K), $401, Ord(K = Wp), 0);
+        130, 131 :
+          For K := 130 To 131 Do Dummy := SendMsg(DlgItem(W, K), $401, Ord(K = Wp), 0);
+        cPfAdv : PfAdvanced(W);
+        cPfNew : If PfQuery(W) Then
+                 Begin
+                   PfDefaultA(PfA);
+                   Move(PfBuf, PfSaved, PifSize);
+                   PfFile := '';
+                   PfBuild(W);
+                 End;
+        cPfOpen : If PfQuery(W) Then
+                  Begin
+                    F := '';
+                    If HostFileName(W, False, 'Ouvrir', 'Fichiers PIF (*.PIF)|*.PIF|', F) Then PfOpenFile(W, F);
+                  End;
+        cPfSave : Dummy := Ord(PfSaveAs(W, False));
+        cPfSaveAs : Dummy := Ord(PfSaveAs(W, True));
+        cPfExit : If PfQuery(W) Then DestroyWin(W);
+        cPf386, cPfStd :
+          If Wp - cPf386 <> PfMode Then
+          Begin
+            PfGet(W);
+            PfMode := Wp - cPf386;
+            PfBuild(W);
+          End;
+        cPfHelp : Dummy := MsgBox(HW(W), 'Un fichier PIF dit comment lancer un programme DOS. Mode 386 '#130'tendu et ' +
+                   'Mode Standard montrent les r'#130'glages de chaque mode de Windows 3.1 ; les deux sont gard'#130's dans le ' +
+                   'fichier (545 octets). Dans WIN-OS/2, ouvrir un PIF lance une session DOS d''OS2-Zero avec ses ' +
+                   'r'#130'glages : m'#130'moire, EMS, XMS, plein '#130'cran ou fen'#136'tre, arri'#138're-plan.',
+                   'Aide de l'''#144'diteur de PIF', $40);
+        cPfAbout : Dummy := MsgBox(HW(W), #144'diteur de PIF' + #13 + 'WIN-OS/2 d''OS2-Zero, compatible Windows 3.1',
+                    'A propos de l'''#144'diteur de PIF', $40);
+      End;
+    WM_DESTROY : PfWin := 0;
+  Else
+    PifProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure PifEditOpen(F : String);
+Var M, Mf, Mm, Ma : LongInt;
+Begin
+  If (PfWin > 0) And WUsed[PfWin] And (NativeOf(WProc[PfWin]) = NP_PIFEDIT) Then
+  Begin
+    If (WStyle[PfWin] And WS_MINIMIZE) <> 0 Then ShowWin(PfWin, 9);
+    SetActive(PfWin, False);
+    If (F <> '') And PfQuery(PfWin) Then PfOpenFile(PfWin, F);
+    Exit;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cPfNew, '&Nouveau');
+  MAdd(Mf, cPfOpen, '&Ouvrir...');
+  MAdd(Mf, cPfSave, '&Enregistrer');
+  MAdd(Mf, cPfSaveAs, 'Enregistrer &sous...');
+  MSep(Mf);
+  MAdd(Mf, cPfExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Mm := NewMenu;
+  MAdd(Mm, cPf386, 'Mode 386 &'#130'tendu');
+  MAdd(Mm, cPfStd, 'Mode &Standard');
+  MPop(M, Mm, '&Mode');
+  Ma := NewMenu;
+  MAdd(Ma, cPfHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cPfAbout, '&A propos de l'''#144'diteur de PIF...');
+  MPop(M, Ma, '&Aide');
+  PfWin := NatWin('PIFEDIT', #144'diteur de PIF', WS_CAPTION Or WS_SYSMENU Or WS_MINIMIZEBOX Or WS_CLIPCHILDREN,
+                  Max((ScrW - 488) Div 2, 0), 20, 488, 380, M);
+  If PfWin <= 0 Then Exit;
+  PfMode := 0;
+  PfDefaultA(PfA);
+  PfFile := '';
+  If (F <> '') And PfLoadA(F, PfA) Then PfFile := FullPath(F);
+  Move(PfBuf, PfSaved, PifSize);
+  PfBuild(PfWin);
+  ShowWin(PfWin, 1);
+  If DlgItem(PfWin, 101) <> 0 Then SetFocusW(DlgItem(PfWin, 101));
+End;
+
+{ ==================================================================== }
+{ Installation de Windows                                               }
+{ ==================================================================== }
+
+Const
+  cSuChange = 1301; cSuApps = 1302; cSuComp = 1303; cSuExit = 1304; cSuHelp = 1310; cSuAbout = 1311;
+  SuDisp0 = 'Pilote d''OS2-Zero (VESA, 256 couleurs)';
+  SuDisp1 = 'VGA (640 x 480, 16 couleurs)';
+  MaxSu = 64;
+
+Var
+  SuWin : LongInt;
+  SuN, SuSeen : LongInt;
+  SuPath : Array[0..MaxSu - 1] Of String[79];
+  SuSel : Array[0..MaxSu - 1] Of Boolean;
+  SuL, SuR : Array[0..MaxSu - 1] Of LongInt;
+
+Function SuVga : Boolean;
+Begin
+  SuVga := UpStr(IniGet('SYSTEM.INI', 'boot', 'display.drv', '')) = 'VGA.DRV';
+End;
+
+Function SuInfo(K : LongInt; Var L : String) : String;
+Var S : String;
+Begin
+  Case K Of
+    0 : Begin
+          L := 'Affichage :';
+          If SuVga Then S := SuDisp1 Else S := 'OS2-Zero (VESA, 256 couleurs)';
+          If FullScr Then S := S + ', plein '#130'cran' Else S := S + ', fen'#136'tre ' + IStr(ScrW) + ' x ' + IStr(ScrH);
+        End;
+    1 : Begin
+          L := 'Clavier :';
+          S := IniGet('SYSTEM.INI', 'boot.description', 'keyboard.typ', 'Clavier '#130'tendu 101 ou 102 touches');
+        End;
+    2 : Begin
+          L := 'Souris :';
+          S := IniGet('SYSTEM.INI', 'boot.description', 'mouse.drv', 'Souris d''OS2-Zero (PS/2, VirtualBox, VMware)');
+        End;
+    3 : Begin
+          L := 'R'#130'seau :';
+          S := IniGet('SYSTEM.INI', 'boot.description', 'network.drv', 'Aucun r'#130'seau Windows (r'#130'seau d''OS2-Zero : TCPIP32)');
+        End;
+  Else
+    L := 'Fichier d'''#130'change :';
+    S := 'M'#130'moire virtuelle g'#130'r'#130'e par OS2-Zero';
+  End;
+  SuInfo := S;
+End;
+
+Procedure SuPaint(W : LongInt);
+Var X1, Y1, X2, Y2, K : LongInt; L, S : String;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  X1 := WCX1[W]; Y1 := WCY1[W]; X2 := WCX2[W]; Y2 := WCY2[W];
+  ClipSet(W, X1, Y1, X2, Y2);
+  CFill(X1, Y1, X2, Y2, SysC(COLOR_WINDOW));
+  For K := 0 To 4 Do
+  Begin
+    S := SuInfo(K, L);
+    Dummy := CText(X1 + 10, Y1 + 10 + K * 22, L, SysC(COLOR_WINDOWTEXT), -1, False);
+    Dummy := CText(X1 + 170, Y1 + 10 + K * 22, S, SysC(COLOR_WINDOWTEXT), -1, False);
+  End;
+  Dirty(X1, Y1, X2, Y2);
+End;
+
+Procedure SuChange(W : LongInt);
+Var D, Cbd, Ck, Cm, Cn, Id : LongInt;
+
+  Function One(Y : LongInt; L, S : String; Id : LongInt) : LongInt;
+  Var C : LongInt;
+  Begin
+    Lbl(D, L, 10, Y + 3, 100);
+    C := Combo(D, 112, Y, 330, Id);
+    Dummy := LbInsert(CD(C, 0), -1, S, 0);
+    CbSet(C, 0);
+    One := C;
+  End;
+
+Begin
+  D := HostDlgNew(W, 'Modifier les param'#138'tres du syst'#138'me', 454, 176);
+  If D = 0 Then Exit;
+  Lbl(D, '&Affichage :', 10, 15, 100);
+  Cbd := Combo(D, 112, 12, 330, 100);
+  Dummy := LbInsert(CD(Cbd, 0), -1, SuDisp0, 0);
+  Dummy := LbInsert(CD(Cbd, 0), -1, SuDisp1, 0);
+  CbSet(Cbd, Ord(SuVga));
+  Ck := One(44, '&Clavier :', IniGet('SYSTEM.INI', 'boot.description', 'keyboard.typ', 'Clavier '#130'tendu 101 ou 102 touches'), 101);
+  Cm := One(76, '&Souris :', IniGet('SYSTEM.INI', 'boot.description', 'mouse.drv', 'Souris d''OS2-Zero (PS/2, VirtualBox, VMware)'), 102);
+  Cn := One(108, '&R'#130'seau :', IniGet('SYSTEM.INI', 'boot.description', 'network.drv', 'Aucun r'#130'seau Windows (r'#130'seau d''OS2-Zero : TCPIP32)'), 103);
+  Dummy := Btn(D, 'OK', 260, 142, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 354, 142, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Cbd);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+  Until DlgDone(Id);
+  If (Id = IDOK) And ((CbSel(Cbd) = 1) <> SuVga) Then
+  Begin
+    If CbSel(Cbd) = 1 Then
+    Begin
+      IniPut('SYSTEM.INI', 'boot', 'display.drv', 'vga.drv', False, False);
+      IniPut('SYSTEM.INI', 'boot.description', 'display.drv', SuDisp1, False, False);
+    End
+    Else
+    Begin
+      IniPut('SYSTEM.INI', 'boot', 'display.drv', 'os2zero.drv', False, False);
+      IniPut('SYSTEM.INI', 'boot.description', 'display.drv', SuDisp0, False, False);
+    End;
+    HostDlgEnd(D);
+    InvalClient(W);
+    Dummy := MsgBox(HW(W), 'Le nouvel affichage sera utilis'#130' au prochain d'#130'marrage de WIN-OS/2 en plein '#130'cran.',
+                    'Installation de Windows', $40);
+    Exit;
+  End;
+  HostDlgEnd(D);
+  Dummy := Ck + Cm + Cn;
+End;
+
+{ ---- Installer des applications : programmes Windows (NE) ---- }
+
+Procedure SuScan(Dir : String; Depth : LongInt);
+Var H, N, Rc, I, At : LongInt; Buf : Array[0..299] Of Byte; Nm, P : String;
+Begin
+  If (Depth > 3) Or (SuN >= MaxSu) Or (SuSeen > 4000) Then Exit;
+  H := -1; N := 1;
+  Rc := DosFindFirst(Z(Dir + '\*.*'), LongInt(@H), 1 Or 2 Or 4 Or $10 Or $20, LongInt(@Buf), 300, LongInt(@N), 1);
+  While (Rc = 0) And (N > 0) And (SuN < MaxSu) Do
+  Begin
+    Inc(SuSeen);
+    Nm := '';
+    For I := 0 To Buf[28] - 1 Do Nm := Nm + Chr(Buf[29 + I]);
+    Nm := UpStr(Nm);
+    At := RdL(LongInt(@Buf) + 24);
+    P := Dir + '\' + Nm;
+    If (At And $10) <> 0 Then
+    Begin
+      If (Nm <> '.') And (Nm <> '..') And (Length(P) < 70) Then SuScan(P, Depth + 1);
+    End
+    Else If (ExtOf(Nm) = 'EXE') And (Nm <> 'WINOS2.EXE') And (ItemByCmd(P) < 0) And IsWinExe(P) Then
+    Begin
+      SuPath[SuN] := P;
+      SuSel[SuN] := False;
+      Inc(SuN);
+    End;
+    If SuSeen > 4000 Then Break;
+    N := 1;
+    Rc := DosFindNext(H, LongInt(@Buf), 300, LongInt(@N));
+  End;
+  If H <> -1 Then Dummy := DosFindClose(H);
+End;
+
+Function SuNice(P : String) : String;
+Var I : LongInt; S : String;
+Begin
+  S := NoExt(BaseName(P));
+  For I := 2 To Length(S) Do
+    If (S[I] >= 'A') And (S[I] <= 'Z') Then S[I] := Chr(Ord(S[I]) + 32);
+  SuNice := S;
+End;
+
+Procedure SuFill(Ll, Lr : LongInt);
+Var I, A, B : LongInt;
+Begin
+  LbClear(Ll); LbClear(Lr);
+  A := 0; B := 0;
+  For I := 0 To SuN - 1 Do
+    If SuSel[I] Then
+    Begin
+      Dummy := LbInsert(Lr, -1, SuPath[I], 0);
+      SuR[B] := I;
+      Inc(B);
+    End
+    Else
+    Begin
+      Dummy := LbInsert(Ll, -1, SuPath[I], 0);
+      SuL[A] := I;
+      Inc(A);
+    End;
+  If A > 0 Then LbSetCur(Ll, 0, False);
+  If B > 0 Then LbSetCur(Lr, 0, False);
+End;
+
+Procedure SuApps(W : LongInt);
+Var D, Ed, Ll, Lr, Cg, Id, K, G, N, I : LongInt; S : String;
+Begin
+  D := HostDlgNew(W, 'Installer des applications', 560, 330);
+  If D = 0 Then Exit;
+  Lbl(D, '&Rechercher dans :', 10, 14, 140);
+  Ed := Edt(D, 'C:\', 150, 10, 240, 100);
+  Dummy := Btn(D, 'Re&chercher', 400, 8, 150, 101, False);
+  Lbl(D, 'Applications &trouv'#130'es :', 10, 44, 230);
+  Ll := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 10, 62, 230, 196, 102);
+  Dummy := Btn(D, '&Ajouter ->', 250, 96, 100, 103, False);
+  Dummy := Btn(D, '<- R&etirer', 250, 130, 100, 104, False);
+  Dummy := Btn(D, 'T&out ajouter', 250, 164, 100, 105, False);
+  Lbl(D, 'Applications '#133' a&jouter :', 360, 44, 190);
+  Lr := HostCtl(D, 'LISTBOX', '', WS_BORDER Or WS_VSCROLL Or WS_TABSTOP Or LBS_NOTIFY, 360, 62, 190, 196, 106);
+  Lbl(D, '&Groupe :', 10, 274, 70);
+  Cg := Combo(D, 80, 270, 220, 107);
+  K := 0;
+  For G := 0 To GrpN - 1 Do
+  Begin
+    Dummy := LbInsert(CD(Cg, 0), -1, GrpName[G], 0);
+    If GrpName[G] = 'Applications' Then K := G;
+  End;
+  CbSet(Cg, K);
+  Dummy := Btn(D, 'OK', 368, 294, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 464, 294, 86, IDCANCEL, False);
+  SuN := 0;
+  SetCD(D, 0, 101);
+  SetCD(D, 4, Ed);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    Case Id Of
+      101 : Begin
+              S := NormPath(Trim(WText(Ed)));
+              If (Length(S) > 3) And (S[Length(S)] = '\') Then S := Copy(S, 1, Length(S) - 1);
+              If Length(S) = 3 Then S := Copy(S, 1, 2);
+              SuN := 0; SuSeen := 0;
+              SuScan(S, 0);
+              SuFill(Ll, Lr);
+              SetCD(D, 0, IDOK);
+              If SuN = 0 Then Dummy := MsgBox(HW(D), 'Aucune nouvelle application Windows dans ' + S + '.',
+                                              'Installer des applications', $40);
+            End;
+      102, 103 : If (Id = 103) Or (CD(D, 32) = 2) Then
+                 Begin
+                   K := CD(Ll, 16);
+                   If (K >= 0) And (K < SuN) Then
+                   Begin
+                     SuSel[SuL[K]] := True;
+                     SuFill(Ll, Lr);
+                   End;
+                 End;
+      104, 106 : If (Id = 104) Or (CD(D, 32) = 2) Then
+                 Begin
+                   K := CD(Lr, 16);
+                   If (K >= 0) And (K < SuN) Then
+                   Begin
+                     SuSel[SuR[K]] := False;
+                     SuFill(Ll, Lr);
+                   End;
+                 End;
+      105 : Begin
+              For I := 0 To SuN - 1 Do SuSel[I] := True;
+              SuFill(Ll, Lr);
+            End;
+    End;
+  Until DlgDone(Id);
+  G := CbSel(Cg);
+  HostDlgEnd(D);
+  If (Id <> IDOK) Or (G < 0) Or (G >= GrpN) Then Exit;
+  N := 0;
+  For I := 0 To SuN - 1 Do
+    If SuSel[I] And (ItemByCmd(SuPath[I]) < 0) And (ItN < MaxItem) Then
+    Begin
+      Dummy := AddItem(G, SuNice(SuPath[I]), SuPath[I], 0, 1);
+      Inc(N);
+    End;
+  If N > 0 Then
+  Begin
+    PmSaveIni;
+    RefreshGroup(G);
+    Dummy := MsgBox(HW(W), IStr(N) + ' application(s) ajout'#130'e(s) au groupe ' + GrpName[G] + '.', 'Installer des applications', $40);
+  End;
+End;
+
+{ ---- Ajouter/Supprimer des composants : elements fournis par WIN-OS/2 ---- }
+
+Procedure RetireDel(S : String);
+Var I, J : LongInt;
+Begin
+  For I := RetireN - 1 DownTo 0 Do
+    If UpStr(Retire[I]) = UpStr(S) Then
+    Begin
+      For J := I To RetireN - 2 Do Retire[J] := Retire[J + 1];
+      Dec(RetireN);
+    End;
+End;
+
+Procedure SuComp(W : LongInt);
+Var D, Id, K, N, I : LongInt; C : Array[0..29] Of LongInt; G, T, Cm : String; Ch : Boolean;
+Begin
+  D := HostDlgNew(W, 'Composants de WIN-OS/2', 620, 264);
+  If D = 0 Then Exit;
+  Lbl(D, #144'l'#130'ments fournis par WIN-OS/2 (cochez ceux '#133' garder) :', 10, 8, 600);
+  N := 0;
+  While (N < 30) And DefItem(N, G, T, Cm) Do
+  Begin
+    C[N] := Chk(D, T, 10 + (N Div 8) * 204, 32 + (N Mod 8) * 24, 200, 100 + N, ItemByCmd(Cm) >= 0);
+    Inc(N);
+  End;
+  Dummy := Btn(D, 'OK', 428, 228, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 524, 228, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, C[0]);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    Ch := False;
+    For K := 0 To N - 1 Do
+    Begin
+      Dummy := Ord(DefItem(K, G, T, Cm));
+      I := ItemByCmd(Cm);
+      If IsChk(C[K]) And (I < 0) Then
+      Begin
+        RetireDel(Cm);
+        RetireDel('#' + G);
+        Ch := True;
+      End
+      Else If Not IsChk(C[K]) And (I >= 0) Then
+      Begin
+        DelItem(I);
+        AddRetire(Cm);
+        Ch := True;
+      End;
+    End;
+    If Ch Then
+    Begin
+      PmDefaults;
+      PmSaveIni;
+      For K := 0 To GrpN - 1 Do RefreshGroup(K);
+      PmWinList;
+    End;
+  End;
+  HostDlgEnd(D);
+End;
+
+Function SetupProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Begin
+  SetupProc := 0;
+  Case Msg Of
+    WM_PAINT :
+      Begin
+        SetupProc := DefWnd(W, Msg, Wp, Lp);
+        SuPaint(W);
+      End;
+    WM_ERASEBKGND : SetupProc := 1;
+    WM_COMMAND :
+      Case Wp Of
+        cSuChange : SuChange(W);
+        cSuApps : SuApps(W);
+        cSuComp : SuComp(W);
+        cSuExit : DestroyWin(W);
+        cSuHelp : Dummy := MsgBox(HW(W), 'Installation de Windows montre le mat'#130'riel vu par WIN-OS/2. Options > Modifier ' +
+                   'les param'#138'tres du syst'#138'me choisit l''affichage du plein '#130'cran (VGA 16 couleurs ou pilote VESA ' +
+                   'd''OS2-Zero) ; Installer des applications cherche les programmes Windows et les ajoute '#133' un groupe ; ' +
+                   'Ajouter/Supprimer des composants remet ou retire les '#130'l'#130'ments fournis par WIN-OS/2.',
+                   'Aide de l''Installation de Windows', $40);
+        cSuAbout : Dummy := MsgBox(HW(W), 'Installation de Windows' + #13 + 'WIN-OS/2 d''OS2-Zero, compatible Windows 3.1',
+                    'A propos de l''Installation de Windows', $40);
+      End;
+    WM_DESTROY : SuWin := 0;
+  Else
+    SetupProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure SetupOpen;
+Var M, Mo, Ma : LongInt;
+Begin
+  If (SuWin > 0) And WUsed[SuWin] And (NativeOf(WProc[SuWin]) = NP_SETUP) Then
+  Begin
+    If (WStyle[SuWin] And WS_MINIMIZE) <> 0 Then ShowWin(SuWin, 9);
+    SetActive(SuWin, False);
+    Exit;
+  End;
+  M := NewMenu;
+  Mo := NewMenu;
+  MAdd(Mo, cSuChange, '&Modifier les param'#138'tres du syst'#138'me...');
+  MAdd(Mo, cSuApps, '&Installer des applications...');
+  MAdd(Mo, cSuComp, '&Ajouter/Supprimer des composants...');
+  MSep(Mo);
+  MAdd(Mo, cSuExit, '&Quitter');
+  MPop(M, Mo, '&Options');
+  Ma := NewMenu;
+  MAdd(Ma, cSuHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cSuAbout, '&A propos de l''Installation de Windows...');
+  MPop(M, Ma, '&Aide');
+  SuWin := NatWin('SETUP', 'Installation de Windows', WS_CAPTION Or WS_SYSMENU Or WS_MINIMIZEBOX,
+                  Max((ScrW - 600) Div 2, 0), 60, Min(ScrW, 600), 180, M);
+  If SuWin <= 0 Then Exit;
+  ShowWin(SuWin, 1);
+  SetFocusW(SuWin);
+End;
+
+{ ==================================================================== }
 { Commandes integrees et demarrage                                      }
 { ==================================================================== }
 
 { programmes integres : '*NOTEPAD fichier', '*CLOCK'... ; aussi par le nom
   du programme Windows equivalent quand aucun fichier ne le fournit }
+{ ==================================================================== }
+{ Accessoires et jeux ajoutes : Traitement de texte, Dessin, Terminal,  }
+{ Enregistreur, Fiches, Agenda, Empaqueteur d'objets (groupe            }
+{ Accessoires), Sept colonnes et Terrain mine (groupe Jeux). Fenetres   }
+{ natives de la tache 0, une seule fenetre par accessoire : le lancer   }
+{ une deuxieme fois ramene la fenetre ouverte au premier plan.          }
+{ ==================================================================== }
+
+{ ---- outils communs ---- }
+
+{ fenetre principale ouverte d'un accessoire natif (0 si aucune) }
+Function NatFind(Np : LongInt) : LongInt;
+Var W : LongInt;
+Begin
+  NatFind := 0;
+  For W := 2 To MaxWin Do
+    If WUsed[W] And Not IsChild_(W) And (NativeOf(WProc[W]) = Np) Then
+    Begin
+      NatFind := W;
+      Exit;
+    End;
+End;
+
+{ accessoire deja ouvert : le ramener au premier plan (True) }
+Function NatRaise(Np : LongInt) : Boolean;
+Var W : LongInt;
+Begin
+  W := NatFind(Np);
+  NatRaise := W > 0;
+  If W > 0 Then
+  Begin
+    If (WStyle[W] And WS_MINIMIZE) <> 0 Then ShowWin(W, 9);
+    SetActive(W, False);
+  End;
+End;
+
+{ image de 16 couleurs (un octet par point, lignes de haut en bas) dans
+  le decoupage courant (ClipSet) }
+Procedure CBlit(X, Y, Wd, Ht, Src, Stride : LongInt);
+Var Yy, X1, X2, Xx, I, S : LongInt;
+Begin
+  X1 := X; X2 := X + Wd;
+  If X1 < CX1 Then X1 := CX1;
+  If X2 > CX2 Then X2 := CX2;
+  If X1 >= X2 Then Exit;
+  For Yy := Y To Y + Ht - 1 Do
+  Begin
+    If (Yy < CY1) Or (Yy >= CY2) Then Continue;
+    I := PixIdx(X1, Yy);
+    S := Src + (Yy - Y) * Stride + (X1 - X);
+    If CW = 0 Then MemCopy(S, LongInt(@Fb^[I]), X2 - X1)
+    Else
+      For Xx := X1 To X2 - 1 Do
+      Begin
+        If OwnMap^[I] = CW Then Fb^[I] := PB(S)^;
+        Inc(I);
+        Inc(S);
+      End;
+  End;
+  Dirty(X1, Max(Y, CY1), X2, Min(Y + Ht, CY2));
+End;
+
+{ caractere avec style : Sz 0 petit (8 x 8), 1 normal (8 x 16), 2 grand
+  (16 x 32) ; St : 1 gras, 2 italique, 4 souligne }
+Function StyW(Sz : LongInt) : LongInt;
+Begin
+  If Sz = 2 Then StyW := 16 Else StyW := 8;
+End;
+
+Function StyH(Sz : LongInt) : LongInt;
+Begin
+  If Sz = 0 Then StyH := 8 Else If Sz = 2 Then StyH := 32 Else StyH := 16;
+End;
+
+Procedure StyChar(X, Y, Ch, Fg, Sz, St : LongInt);
+Var R, B, Bits, Rr, Sc, Hh, Ox, K, G : LongInt;
+Begin
+  If Sz = 2 Then Sc := 2 Else Sc := 1;
+  Hh := StyH(Sz);
+  If (X + 8 * Sc + 8 <= CX1) Or (X >= CX2) Or (Y + Hh <= CY1) Or (Y >= CY2) Then Exit;
+  G := GlyphMap[Ch And 255] * 16;
+  For R := 0 To Hh - 1 Do
+  Begin
+    If Sz = 0 Then
+    Begin
+      Rr := R * 2;
+      Bits := Font[G + Rr] Or Font[G + Rr + 1];
+    End
+    Else
+    Begin
+      Rr := R Div Sc;
+      Bits := Font[G + Rr];
+    End;
+    If Bits = 0 Then Continue;
+    Ox := 0;
+    If (St And 2) <> 0 Then
+    Begin
+      If Sz = 0 Then Ox := (7 - R) Div 3 Else If Sz = 2 Then Ox := (31 - R) Div 5 Else Ox := (15 - R) Div 4;
+    End;
+    For B := 0 To 7 Do
+      If (Bits And ($80 Shr B)) <> 0 Then
+        For K := 0 To Sc - 1 Do
+        Begin
+          CPix(X + B * Sc + K + Ox, Y + R, Fg);
+          If (St And 1) <> 0 Then CPix(X + B * Sc + K + Ox + 1, Y + R, Fg);
+        End;
+  End;
+  If (St And 4) <> 0 Then CHLine(X, X + 8 * Sc - 1, Y + Hh - 1, Fg);
+  Dirty(X, Y, X + 8 * Sc + 8, Y + Hh);
+End;
+
+{ boite A propos commune }
+Procedure AboutBox(W : LongInt; Nom, Genre, Txt : String);
+Begin
+  Dummy := MsgBox(HW(W), Nom + #13 + Genre + ' de WIN-OS/2 d''OS2-Zero' + #13#13 + Txt, 'A propos de ' + Nom, $40);
+End;
+
+{ aide de plus de 255 caracteres (une chaine Pascal n'en tient pas
+  plus) : le texte est ajoute par morceaux (HlpAdd, #13 = nouveau
+  paragraphe), coupe en lignes de 62 caracteres au plus, puis montre
+  dans une boite (HlpShow) }
+Const
+  HlpMax = 20;
+
+Var
+  HlpL : Array[0..HlpMax - 1] Of String[80];
+  HlpN : LongInt;
+  HlpCur : String;
+
+Procedure HlpBegin;
+Begin
+  HlpN := 0;
+  HlpCur := '';
+End;
+
+Procedure HlpLine(S : String);
+Begin
+  If HlpN < HlpMax Then
+  Begin
+    HlpL[HlpN] := S;
+    Inc(HlpN);
+  End;
+End;
+
+Procedure HlpAdd(S : String);
+Var K, Sp : LongInt;
+Begin
+  For K := 1 To Length(S) Do
+  Begin
+    If S[K] = #13 Then
+    Begin
+      HlpLine(HlpCur);
+      HlpCur := '';
+      Continue;
+    End;
+    If (HlpCur = '') And (S[K] = ' ') Then Continue;
+    HlpCur := HlpCur + S[K];
+    If Length(HlpCur) > 62 Then
+    Begin
+      Sp := Length(HlpCur);
+      While (Sp > 1) And (HlpCur[Sp] <> ' ') Do Dec(Sp);
+      If Sp <= 1 Then Sp := 62;
+      HlpLine(Copy(HlpCur, 1, Sp - 1));
+      HlpCur := Copy(HlpCur, Sp + 1, 255);
+    End;
+  End;
+End;
+
+Procedure HlpShow(W : LongInt; Title : String);
+Var D, Id, K : LongInt;
+Begin
+  If HlpCur <> '' Then HlpLine(HlpCur);
+  HlpCur := '';
+  D := HostDlgNew(W, Title, 528, HlpN * 16 + 64);
+  If D = 0 Then Exit;
+  For K := 0 To HlpN - 1 Do Lbl(D, HlpL[K], 12, 10 + K * 16, 508);
+  Dummy := Btn(D, 'OK', 221, HlpN * 16 + 22, 86, IDOK, True);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+  Until DlgDone(Id);
+  HostDlgEnd(D);
+End;
+
+{ caractere ANSI -> page 850 en gardant les accents ecrits en page 850
+  dans le programme (80h a 9Fh) }
+Function ToOemCh(C : LongInt) : LongInt;
+Begin
+  C := C And 255;
+  If (C >= $80) And (C < $A0) Then ToOemCh := C Else ToOemCh := AnsiToOemCh(C);
+End;
+
+{ fichier : ecriture de mots de 32 bits et de chaines (formats propres
+  des accessoires) dans un tampon }
+Var
+  FbBuf, FbLen, FbCap, FbPos, FbSize : LongInt;
+
+Procedure FbBegin(Cap : LongInt);
+Var P : Pointer;
+Begin
+  GetMem(P, Cap + 16);
+  FbBuf := LongInt(P); FbCap := Cap; FbLen := 0;
+End;
+
+Procedure FbByte(V : LongInt);
+Begin
+  If FbLen < FbCap Then
+  Begin
+    WrB(FbBuf + FbLen, V);
+    Inc(FbLen);
+  End;
+End;
+
+Procedure FbLong(V : LongInt);
+Begin
+  FbByte(V); FbByte(V Shr 8); FbByte(V Shr 16); FbByte(V Shr 24);
+End;
+
+Procedure FbStr(S : String);
+Var I : LongInt;
+Begin
+  FbByte(Length(S));
+  For I := 1 To Length(S) Do FbByte(Ord(S[I]));
+End;
+
+Function FbEnd(F : String) : Boolean;
+Begin
+  FbEnd := WriteFileAll(F, FbBuf, FbLen);
+  FreeMem(Pointer(FbBuf), FbCap + 16);
+  FbBuf := 0;
+End;
+
+{ lecture : FbBuf = fichier lu par ReadFileAll }
+Function FbOpen(F : String) : Boolean;
+Begin
+  FbBuf := ReadFileAll(F, FbSize);
+  FbPos := 0;
+  FbOpen := FbBuf <> 0;
+End;
+
+Function FbGetB : LongInt;
+Begin
+  If FbPos < FbSize Then
+  Begin
+    FbGetB := RdB(FbBuf + FbPos);
+    Inc(FbPos);
+  End
+  Else FbGetB := 0;
+End;
+
+Function FbGetL : LongInt;
+Var V : LongInt;
+Begin
+  V := FbGetB;
+  V := V Or (FbGetB Shl 8);
+  V := V Or (FbGetB Shl 16);
+  V := V Or (FbGetB Shl 24);
+  FbGetL := V;
+End;
+
+Function FbGetS : String;
+Var N, I : LongInt; S : String;
+Begin
+  N := FbGetB;
+  S := '';
+  For I := 1 To N Do S := S + Chr(FbGetB);
+  FbGetS := S;
+End;
+
+Function FbMagic(M : String) : Boolean;
+Var I : LongInt;
+Begin
+  FbMagic := False;
+  If FbSize < Length(M) Then Exit;
+  For I := 1 To Length(M) Do
+    If RdB(FbBuf + I - 1) <> Ord(M[I]) Then Exit;
+  FbPos := Length(M);
+  FbMagic := True;
+End;
+
+Procedure FbClose;
+Begin
+  If FbBuf <> 0 Then FreeMem(Pointer(FbBuf), FbSize + 16);
+  FbBuf := 0;
+End;
+
+{ statistiques et meilleurs temps des jeux : C:\WINOS2\JEUX.INI }
+Function JeuGet(Sec, Key : String; Def : LongInt) : LongInt;
+Begin
+  JeuGet := ValInt(IniGet(WinDir + '\JEUX.INI', Sec, Key, IStr(Def)), Def);
+End;
+
+Procedure JeuPut(Sec, Key : String; V : LongInt);
+Begin
+  IniPut(WinDir + '\JEUX.INI', Sec, Key, IStr(V), False, False);
+End;
+
+{ ports d'entree-sortie (les programmes d'OS2-Zero s'executent a
+  l'anneau 0) }
+Function PortIn(P : LongInt) : LongInt;
+Var V : LongInt;
+Begin
+  V := 0;
+  asm
+    mov edx,P
+    xor eax,eax
+    in al,dx
+    mov V,eax
+  end;
+  PortIn := V;
+End;
+
+Procedure PortOut(P, V : LongInt);
+Begin
+  asm
+    mov edx,P
+    mov eax,V
+    out dx,al
+  end;
+End;
+
+Function MenuOpt(W : LongInt; Id : LongInt; On : Boolean) : Boolean;
+Begin
+  MCheck(WMenu[W], Id, On);
+  MenuOpt := On;
+End;
+
+{ ==================================================================== }
+{ Traitement de texte : texte mis en forme (gras, italique, souligne,   }
+{ trois tailles de police), paragraphes alignes a gauche, au centre ou  }
+{ a droite, interligne simple ou double ; documents .TTX (format propre }
+{ a OS2-Zero) et fichiers .TXT ; impression par le spouleur.           }
+{                                                                       }
+{ Le texte est un tableau de caracteres (TxT) et d'attributs (TxA) ;   }
+{ chaque paragraphe finit par un CR (le dernier aussi, invisible) dont  }
+{ l'attribut garde l'alignement (bits 5-6) et l'interligne (bit 7) ;   }
+{ les bits 0-2 sont le style, 3-4 la taille. La mise en lignes         }
+{ (TxLayout) est refaite a chaque modification.                        }
+{ ==================================================================== }
+
+Const
+  TxMax = 32000;
+  TxMaxL = 3000;
+  TxDefA = 8;
+  cTxNew = 1; cTxOpen = 2; cTxSave = 3; cTxSaveAs = 4; cTxPrint = 5; cTxExit = 6;
+  cTxCut = 10; cTxCopy = 11; cTxPaste = 12; cTxAll = 13; cTxDel = 14;
+  cTxFind = 20; cTxFindNext = 21;
+  cTxNormal = 30; cTxBold = 31; cTxItal = 32; cTxUnder = 33; cTxSmall = 34; cTxMed = 35; cTxBig = 36;
+  cTxLeft = 40; cTxCenter = 41; cTxRight = 42; cTxSingle = 43; cTxDouble = 44;
+  cTxRuler = 50;
+  cTxHelp = 60; cTxAbout = 61;
+
+Type
+  { tableaux du document dans le tas (l'image de WINOS2.EXE doit tenir
+    dans la fenetre de 4 Mo du processus) }
+  TTxB = Array[0..TxMax + 1] Of Byte;
+  TTxL = Array[0..TxMaxL - 1] Of LongInt;
+  TTxC = Array[0..4095] Of Byte;
+
+Var
+  TxWin, TxN, TxCar, TxAnc, TxTop, TxLn, TxCurA, TxDocH, TxClipN : LongInt;
+  TxT, TxA : ^TTxB;
+  TxLS, TxLE, TxLY, TxLH, TxLB, TxLX : ^TTxL;
+  TxClipT, TxClipA : ^TTxC;
+  TxFile, TxFind, TxClipS : String;
+  TxDirty, TxDrag, TxRuler : Boolean;
+
+Function TxSz(A : LongInt) : LongInt;
+Var S : LongInt;
+Begin
+  S := (A Shr 3) And 3;
+  If S > 2 Then S := 1;
+  TxSz := S;
+End;
+
+Function TxCw(A : LongInt) : LongInt;
+Begin
+  TxCw := StyW(TxSz(A));
+End;
+
+Function TxChH(A : LongInt) : LongInt;
+Begin
+  TxChH := StyH(TxSz(A));
+End;
+
+{ zone du texte (points de l'ecran) }
+Procedure TxArea(W : LongInt; Var X1, Y1, X2, Y2 : LongInt);
+Begin
+  X1 := WCX1[W]; Y1 := WCY1[W]; X2 := WCX2[W]; Y2 := WCY2[W];
+  If TxRuler Then Y1 := Y1 + 22;
+End;
+
+{ CR de fin du paragraphe qui contient P }
+Function TxParEnd(P : LongInt) : LongInt;
+Begin
+  While (P < TxN - 1) And (TxT^[P] <> 13) Do Inc(P);
+  TxParEnd := P;
+End;
+
+Procedure TxLayout(W : LongInt);
+Var Wd, I, S, E, J, X, H, LastSp, C, K, Lw, Al, Y, Bh : LongInt;
+Begin
+  If TxN < 1 Then
+  Begin
+    TxT^[0] := 13; TxA^[0] := TxDefA; TxN := 1;
+  End;
+  Wd := WCX2[W] - WCX1[W] - 16;
+  If Wd < 64 Then Wd := 64;
+  TxLn := 0; Y := 0; I := 0;
+  While (I < TxN) And (TxLn < TxMaxL) Do
+  Begin
+    S := I; X := 0; LastSp := -1; J := I;
+    While True Do
+    Begin
+      C := TxT^[J];
+      If (C = 13) Or (J >= TxN - 1) Then
+      Begin
+        E := J + 1;
+        Break;
+      End;
+      If (X + TxCw(TxA^[J]) > Wd) And (J > S) Then
+      Begin
+        If LastSp >= S Then E := LastSp + 1 Else E := J;
+        Break;
+      End;
+      If C = 32 Then LastSp := J;
+      X := X + TxCw(TxA^[J]);
+      Inc(J);
+    End;
+    { hauteur et largeur utile de la ligne }
+    H := 0; Lw := 0;
+    For K := S To E - 1 Do
+    Begin
+      If TxT^[K] <> 13 Then Lw := Lw + TxCw(TxA^[K]);
+      If TxChH(TxA^[K]) > H Then H := TxChH(TxA^[K]);
+    End;
+    K := E - 1;
+    While (K >= S) And ((TxT^[K] = 32) Or (TxT^[K] = 13)) Do
+    Begin
+      If TxT^[K] = 32 Then Lw := Lw - TxCw(TxA^[K]);
+      Dec(K);
+    End;
+    If H = 0 Then H := 16;
+    K := TxParEnd(E - 1);
+    Al := (TxA^[K] Shr 5) And 3;
+    Bh := H;
+    If (TxA^[K] And $80) <> 0 Then H := H * 2;
+    TxLS^[TxLn] := S; TxLE^[TxLn] := E; TxLY^[TxLn] := Y; TxLH^[TxLn] := H; TxLB^[TxLn] := Bh;
+    If Al = 1 Then TxLX^[TxLn] := (Wd - Lw) Div 2
+    Else If Al = 2 Then TxLX^[TxLn] := Wd - Lw
+    Else TxLX^[TxLn] := 0;
+    If TxLX^[TxLn] < 0 Then TxLX^[TxLn] := 0;
+    Y := Y + H;
+    Inc(TxLn);
+    I := E;
+  End;
+  TxDocH := Y;
+End;
+
+Function TxLineOf(P : LongInt) : LongInt;
+Var L : LongInt;
+Begin
+  TxLineOf := TxLn - 1;
+  For L := 0 To TxLn - 1 Do
+    If (P >= TxLS^[L]) And (P < TxLE^[L]) Then
+    Begin
+      TxLineOf := L;
+      Exit;
+    End;
+End;
+
+Function TxXOf(L, P : LongInt) : LongInt;
+Var X, K : LongInt;
+Begin
+  X := TxLX^[L];
+  For K := TxLS^[L] To P - 1 Do
+    If TxT^[K] <> 13 Then X := X + TxCw(TxA^[K]);
+  TxXOf := X;
+End;
+
+{ position du texte la plus proche de X dans la ligne L }
+Function TxPosInLine(L, X : LongInt) : LongInt;
+Var K, Cx, E : LongInt;
+Begin
+  Cx := TxLX^[L];
+  E := TxLE^[L];
+  For K := TxLS^[L] To E - 1 Do
+  Begin
+    If TxT^[K] = 13 Then
+    Begin
+      TxPosInLine := K;
+      Exit;
+    End;
+    If X < Cx + TxCw(TxA^[K]) Div 2 Then
+    Begin
+      TxPosInLine := K;
+      Exit;
+    End;
+    Cx := Cx + TxCw(TxA^[K]);
+  End;
+  { fin d'une ligne coupee : avant l'espace de coupure }
+  If (E > TxLS^[L]) And (TxT^[E - 1] = 32) Then TxPosInLine := E - 1
+  Else TxPosInLine := E;
+End;
+
+Function TxHit(W, Mx, My : LongInt) : LongInt;
+Var X1, Y1, X2, Y2, L, Y : LongInt;
+Begin
+  TxArea(W, X1, Y1, X2, Y2);
+  Y := My - (Y1 - WCY1[W]) - 4 + TxTop;
+  L := 0;
+  While (L < TxLn - 1) And (Y >= TxLY^[L] + TxLH^[L]) Do Inc(L);
+  TxHit := TxPosInLine(L, Mx - 8);
+End;
+
+Procedure TxRulerPaint(W : LongInt);
+Var X, K, Y1 : LongInt;
+Begin
+  Y1 := WCY1[W];
+  CFill(WCX1[W], Y1, WCX2[W], Y1 + 22, C_LTGRAY);
+  CHLine(WCX1[W], WCX2[W], Y1 + 21, C_GRAY);
+  CFill(WCX1[W] + 8, Y1 + 4, WCX2[W] - 8, Y1 + 12, C_WHITE);
+  CRect(WCX1[W] + 8, Y1 + 4, WCX2[W] - 8, Y1 + 12, C_BLACK);
+  K := 0;
+  X := WCX1[W] + 8;
+  While X < WCX2[W] - 8 Do
+  Begin
+    If (K Mod 10) = 0 Then
+    Begin
+      CVLine(X, Y1 + 4, Y1 + 11, C_BLACK);
+      If K > 0 Then StyChar(X - 3, Y1 + 13, Ord('0') + (K Div 10) Mod 10, C_BLACK, 0, 0);
+    End
+    Else If (K Mod 5) = 0 Then CVLine(X, Y1 + 7, Y1 + 11, C_BLACK)
+    Else CVLine(X, Y1 + 9, Y1 + 11, C_GRAY);
+    X := X + 8;
+    Inc(K);
+  End;
+End;
+
+Procedure TxPaint(W : LongInt);
+Var X1, Y1, X2, Y2, L, Y, X, P, A, Sa, Sb, Fg, Ch, Bt, Cl : LongInt;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  ClipSet(W, WCX1[W], WCY1[W], WCX2[W], WCY2[W]);
+  If TxRuler Then TxRulerPaint(W);
+  TxArea(W, X1, Y1, X2, Y2);
+  ClipSet(W, X1, Y1, X2, Y2);
+  CFill(X1, Y1, X2, Y2, C_WHITE);
+  Sa := Min(TxCar, TxAnc); Sb := Max(TxCar, TxAnc);
+  Cl := TxLineOf(TxCar);
+  For L := 0 To TxLn - 1 Do
+  Begin
+    Y := Y1 + 4 + TxLY^[L] - TxTop;
+    If Y + TxLH^[L] < Y1 Then Continue;
+    If Y >= Y2 Then Break;
+    X := X1 + 8 + TxLX^[L];
+    For P := TxLS^[L] To TxLE^[L] - 1 Do
+    Begin
+      If TxT^[P] = 13 Then Break;
+      A := TxA^[P];
+      Ch := TxChH(A);
+      Fg := C_BLACK;
+      If (P >= Sa) And (P < Sb) Then
+      Begin
+        CFill(X, Y, X + TxCw(A), Y + TxLB^[L], C_NAVY);
+        Fg := C_WHITE;
+      End;
+      If TxT^[P] <> 32 Then StyChar(X, Y + TxLB^[L] - Ch, TxT^[P], Fg, TxSz(A), A And 7)
+      Else If (A And 4) <> 0 Then CHLine(X, X + TxCw(A) - 1, Y + TxLB^[L] - 1, Fg);
+      X := X + TxCw(A);
+    End;
+    { selection qui passe le CR : un petit bloc }
+    If (TxLE^[L] > TxLS^[L]) And (TxT^[TxLE^[L] - 1] = 13) And (TxLE^[L] - 1 >= Sa) And (TxLE^[L] - 1 < Sb) Then
+      CFill(X, Y, X + 6, Y + TxLB^[L], C_NAVY);
+    If (L = Cl) And (Sa = Sb) Then
+    Begin
+      { point d'insertion }
+      X := X1 + 8 + TxXOf(L, TxCar);
+      Bt := TxChH(TxCurA);
+      If Bt > TxLB^[L] Then Bt := TxLB^[L];
+      CFill(X, Y + TxLB^[L] - Bt, X + 2, Y + TxLB^[L], C_BLACK);
+    End;
+  End;
+End;
+
+Procedure TxTitle(W : LongInt);
+Var S : String;
+Begin
+  If TxFile = '' Then S := '(Sans titre)' Else S := BaseName(TxFile);
+  SetWStr(W, 'Traitement de texte - ' + S);
+  DrawNC(W);
+End;
+
+Procedure TxMenus(W : LongInt);
+Var A, K : LongInt;
+Begin
+  If TxCar <> TxAnc Then A := TxA^[Min(TxCar, TxAnc)] Else A := TxCurA;
+  Dummy := Ord(MenuOpt(W, cTxBold, (A And 1) <> 0));
+  Dummy := Ord(MenuOpt(W, cTxItal, (A And 2) <> 0));
+  Dummy := Ord(MenuOpt(W, cTxUnder, (A And 4) <> 0));
+  Dummy := Ord(MenuOpt(W, cTxNormal, (A And 7) = 0));
+  Dummy := Ord(MenuOpt(W, cTxSmall, TxSz(A) = 0));
+  Dummy := Ord(MenuOpt(W, cTxMed, TxSz(A) = 1));
+  Dummy := Ord(MenuOpt(W, cTxBig, TxSz(A) = 2));
+  K := TxA^[TxParEnd(Min(TxCar, TxAnc))];
+  Dummy := Ord(MenuOpt(W, cTxLeft, ((K Shr 5) And 3) = 0));
+  Dummy := Ord(MenuOpt(W, cTxCenter, ((K Shr 5) And 3) = 1));
+  Dummy := Ord(MenuOpt(W, cTxRight, ((K Shr 5) And 3) = 2));
+  Dummy := Ord(MenuOpt(W, cTxSingle, (K And $80) = 0));
+  Dummy := Ord(MenuOpt(W, cTxDouble, (K And $80) <> 0));
+  Dummy := Ord(MenuOpt(W, cTxRuler, TxRuler));
+End;
+
+{ apres une modification ou un deplacement : mise en lignes, point
+  d'insertion visible, barre de defilement, dessin }
+Procedure TxUpdate(W : LongInt; Relayout : Boolean);
+Var X1, Y1, X2, Y2, L, Vh, Mx : LongInt;
+Begin
+  If Relayout Then TxLayout(W);
+  TxArea(W, X1, Y1, X2, Y2);
+  Vh := Y2 - Y1 - 8;
+  L := TxLineOf(TxCar);
+  If TxLY^[L] < TxTop Then TxTop := TxLY^[L];
+  If TxLY^[L] + TxLH^[L] > TxTop + Vh Then TxTop := TxLY^[L] + TxLH^[L] - Vh;
+  Mx := TxDocH - Vh;
+  If Mx < 0 Then Mx := 0;
+  If TxTop > Mx Then TxTop := Mx;
+  If TxTop < 0 Then TxTop := 0;
+  SbSet(W, 1, 0, Max(1, Mx), TxTop, True);
+  TxMenus(W);
+  TxPaint(W);
+End;
+
+{ style du caractere avant le point d'insertion }
+Procedure TxPickAttr;
+Begin
+  If (TxCar > 0) And (TxT^[TxCar - 1] <> 13) Then TxCurA := TxA^[TxCar - 1] And $1F
+  Else TxCurA := TxA^[TxCar] And $1F;
+End;
+
+Procedure TxDelRange(A, B : LongInt);
+Var K, N : LongInt;
+Begin
+  If B > TxN - 1 Then B := TxN - 1;
+  If A < 0 Then A := 0;
+  If B <= A Then Exit;
+  { le paragraphe garde l'alignement du CR qui reste }
+  N := B - A;
+  For K := B To TxN - 1 Do
+  Begin
+    TxT^[K - N] := TxT^[K];
+    TxA^[K - N] := TxA^[K];
+  End;
+  TxN := TxN - N;
+  TxCar := A; TxAnc := A;
+  TxDirty := True;
+End;
+
+Function TxDelSel : Boolean;
+Begin
+  TxDelSel := TxCar <> TxAnc;
+  If TxCar <> TxAnc Then TxDelRange(Min(TxCar, TxAnc), Max(TxCar, TxAnc));
+End;
+
+Function TxInsert(C, A : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  TxInsert := False;
+  If TxN >= TxMax Then
+  Begin
+    SysBeep(0);
+    Exit;
+  End;
+  For K := TxN - 1 Downto TxCar Do
+  Begin
+    TxT^[K + 1] := TxT^[K];
+    TxA^[K + 1] := TxA^[K];
+  End;
+  TxT^[TxCar] := C;
+  If C = 13 Then TxA^[TxCar] := (A And $1F) Or (TxA^[TxParEnd(TxCar + 1)] And $E0) Else TxA^[TxCar] := A And $1F;
+  Inc(TxN);
+  Inc(TxCar);
+  TxAnc := TxCar;
+  TxDirty := True;
+  TxInsert := True;
+End;
+
+Procedure TxNewDoc;
+Begin
+  TxN := 1; TxT^[0] := 13; TxA^[0] := TxDefA;
+  TxCar := 0; TxAnc := 0; TxTop := 0; TxCurA := TxDefA;
+  TxDirty := False;
+  TxFile := '';
+End;
+
+{ style sur la selection, ou pour la frappe qui suit }
+Procedure TxApply(W, Mask, V : LongInt);
+Var K : LongInt;
+Begin
+  If TxCar <> TxAnc Then
+  Begin
+    For K := Min(TxCar, TxAnc) To Max(TxCar, TxAnc) - 1 Do
+      TxA^[K] := (TxA^[K] And Not Mask) Or V;
+    TxDirty := True;
+  End;
+  TxCurA := (TxCurA And Not Mask) Or V;
+  TxUpdate(W, True);
+End;
+
+Procedure TxToggle(W, Bit : LongInt);
+Var A : LongInt;
+Begin
+  If TxCar <> TxAnc Then A := TxA^[Min(TxCar, TxAnc)] Else A := TxCurA;
+  If (A And Bit) <> 0 Then TxApply(W, Bit, 0) Else TxApply(W, Bit, Bit);
+End;
+
+{ alignement ou interligne des paragraphes touches par la selection }
+Procedure TxPara(W, Mask, V : LongInt);
+Var P, K, B : LongInt;
+Begin
+  P := Min(TxCar, TxAnc);
+  B := Max(TxCar, TxAnc);
+  Repeat
+    K := TxParEnd(P);
+    TxA^[K] := (TxA^[K] And Not Mask) Or V;
+    P := K + 1;
+  Until (P >= TxN) Or (P >= B);
+  TxDirty := True;
+  TxUpdate(W, True);
+End;
+
+Procedure TxCopy;
+Var K, N : LongInt; S : String;
+Begin
+  If TxCar = TxAnc Then Exit;
+  N := 0; S := '';
+  For K := Min(TxCar, TxAnc) To Max(TxCar, TxAnc) - 1 Do
+  Begin
+    If N < 4096 Then
+    Begin
+      TxClipT^[N] := TxT^[K]; TxClipA^[N] := TxA^[K];
+      Inc(N);
+    End;
+    If TxT^[K] = 13 Then
+    Begin
+      If Length(S) < 253 Then S := S + #13#10;
+    End
+    Else If Length(S) < 255 Then S := S + Chr(TxT^[K]);
+  End;
+  TxClipN := N;
+  Clip := S;
+  TxClipS := S;
+End;
+
+Procedure TxPaste(W : LongInt);
+Var K : LongInt;
+Begin
+  Dummy := Ord(TxDelSel);
+  If (TxClipN > 0) And (Clip = TxClipS) Then
+  Begin
+    For K := 0 To TxClipN - 1 Do
+      If Not TxInsert(TxClipT^[K], TxClipA^[K]) Then Break;
+  End
+  Else
+    For K := 1 To Length(Clip) Do
+      If Clip[K] = #13 Then Dummy := Ord(TxInsert(13, TxCurA))
+      Else If (Clip[K] <> #10) And (Clip[K] >= ' ') Then Dummy := Ord(TxInsert(Ord(Clip[K]), TxCurA));
+  TxUpdate(W, True);
+End;
+
+{ ---- fichiers ---- }
+
+Function TxLoad(W : LongInt; F : String) : Boolean;
+Var I, N, C : LongInt;
+Begin
+  TxLoad := False;
+  If Not FbOpen(F) Then
+  Begin
+    If FileExistsZ(F) Then
+    Begin
+      TxNewDoc;
+      TxFile := F;
+      TxLoad := True;
+    End
+    Else Dummy := MsgBox(HW(W), 'Impossible d''ouvrir le fichier ' + F + '.', 'Traitement de texte', $30);
+    Exit;
+  End;
+  TxN := 0;
+  If FbMagic('OS2ZTTX1') Then
+  Begin
+    N := FbGetL;
+    If (N < 0) Or (N > TxMax - 1) Or (FbPos + 2 * N > FbSize) Then N := 0;
+    For I := 0 To N - 1 Do TxT^[I] := RdB(FbBuf + FbPos + I);
+    For I := 0 To N - 1 Do TxA^[I] := RdB(FbBuf + FbPos + N + I);
+    TxN := N;
+  End
+  Else
+  Begin
+    { texte : CR LF ou LF -> fin de paragraphe ; page 850 -> ANSI }
+    For I := 0 To FbSize - 1 Do
+    Begin
+      If TxN >= TxMax - 1 Then Break;
+      C := RdB(FbBuf + I);
+      If C = 10 Then
+      Begin
+        If (I = 0) Or (RdB(FbBuf + I - 1) <> 13) Then C := 13 Else Continue;
+      End;
+      If C = 9 Then C := 32;
+      If (C < 32) And (C <> 13) Then Continue;
+      If C >= 128 Then C := OemToAnsiCh(C);
+      TxT^[TxN] := C; TxA^[TxN] := TxDefA;
+      Inc(TxN);
+    End;
+  End;
+  FbClose;
+  If (TxN = 0) Or (TxT^[TxN - 1] <> 13) Then
+  Begin
+    TxT^[TxN] := 13; TxA^[TxN] := TxDefA;
+    Inc(TxN);
+  End;
+  TxFile := F;
+  TxCar := 0; TxAnc := 0; TxTop := 0;
+  TxPickAttr;
+  TxDirty := False;
+  TxTitle(W);
+  TxUpdate(W, True);
+  TxLoad := True;
+End;
+
+Function TxSave(W : LongInt; Ask : Boolean) : Boolean;
+Var F : String; I : LongInt;
+Begin
+  TxSave := False;
+  F := TxFile;
+  If Ask Or (F = '') Then
+  Begin
+    If F = '' Then F := '*.TTX';
+    If Not HostFileName(W, True, 'Enregistrer sous', 'Documents (*.TTX)|*.TTX|Fichiers texte (*.TXT)|*.TXT|', F) Then Exit;
+    If ExtOf(F) = '' Then F := F + '.TTX';
+  End;
+  FbBegin(2 * TxN + 64);
+  If ExtOf(F) = 'TXT' Then
+  Begin
+    For I := 0 To TxN - 2 Do
+      If TxT^[I] = 13 Then
+      Begin
+        FbByte(13); FbByte(10);
+      End
+      Else FbByte(ToOemCh(TxT^[I]));
+  End
+  Else
+  Begin
+    For I := 1 To 8 Do FbByte(Ord('OS2ZTTX1'[I]));
+    FbLong(TxN);
+    For I := 0 To TxN - 1 Do FbByte(TxT^[I]);
+    For I := 0 To TxN - 1 Do FbByte(TxA^[I]);
+  End;
+  If Not FbEnd(F) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''enregistrer le fichier ' + F + '.', 'Traitement de texte', $10);
+    Exit;
+  End;
+  TxFile := F;
+  TxDirty := False;
+  TxTitle(W);
+  TxSave := True;
+End;
+
+Function TxQuery(W : LongInt) : Boolean;
+Var R : LongInt; S : String;
+Begin
+  TxQuery := True;
+  If Not TxDirty Then Exit;
+  If TxFile = '' Then S := '(Sans titre)' Else S := TxFile;
+  R := MsgBox(HW(W), 'Le document ' + S + ' a '#130't'#130' modifi'#130'.' + #13#13 + 'Voulez-vous enregistrer les modifications ?',
+              'Traitement de texte', $33);
+  If R = IDCANCEL Then TxQuery := False
+  Else If R = IDYES Then TxQuery := TxSave(W, False);
+End;
+
+{ impression : le texte, mis en lignes de 76 colonnes avec l'alignement
+  des paragraphes, est confie au spouleur d'OS2-Zero (les styles et les
+  tailles ne sont pas imprimes) }
+Procedure TxPrint(W : LongInt);
+Var I, K, Al, Job, Rc, Sp : LongInt; L, Wd, F : String;
+
+  Procedure Emit(S : String; A : LongInt);
+  Var J : LongInt;
+  Begin
+    If A = 1 Then S := Copy('                                                                              ', 1, (76 - Length(S)) Div 2) + S
+    Else If A = 2 Then S := Copy('                                                                              ', 1, 76 - Length(S)) + S;
+    For J := 1 To Length(S) Do FbByte(ToOemCh(Ord(S[J])));
+    FbByte(13); FbByte(10);
+  End;
+
+Begin
+  If Not SplReady Or (SplWrite = 0) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Le spouleur d''OS2-Zero (PMSPL.DLL) est indisponible : impossible d''imprimer.', 'Traitement de texte', $30);
+    Exit;
+  End;
+  FbBegin(2 * TxN + 4096);
+  L := ''; Wd := '';
+  I := 0;
+  While I < TxN Do
+  Begin
+    K := TxParEnd(I);
+    Al := (TxA^[K] Shr 5) And 3;
+    L := '';
+    While I < K Do
+    Begin
+      Wd := '';
+      While (I < K) And (TxT^[I] <> 32) Do
+      Begin
+        If Length(Wd) < 76 Then Wd := Wd + Chr(TxT^[I]);
+        Inc(I);
+      End;
+      If Length(L) + Length(Wd) > 76 Then
+      Begin
+        Emit(L, Al);
+        L := '';
+      End;
+      L := L + Wd;
+      Sp := 0;
+      While (I < K) And (TxT^[I] = 32) Do
+      Begin
+        Inc(Sp);
+        Inc(I);
+      End;
+      If (Sp > 0) And (Length(L) < 76) Then L := L + ' ';
+    End;
+    Emit(L, Al);
+    If (TxA^[K] And $80) <> 0 Then Emit('', 0);
+    I := K + 1;
+  End;
+  F := WinDir + '\IMPRIM.TXT';
+  If Not FbEnd(F) Then Exit;
+  PutZ(LongInt(@PrZ), '', 256);
+  PutZ(LongInt(@PrZ2), F, 256);
+  If TxFile = '' Then PutZ(LongInt(@PrZ3), 'Sans titre', 256) Else PutZ(LongInt(@PrZ3), BaseName(TxFile), 256);
+  Job := 0;
+  Rc := CallSys4(SplWrite, LongInt(@PrZ), LongInt(@PrZ2), LongInt(@PrZ3), LongInt(@Job));
+  If Rc <> 0 Then Dummy := MsgBox(HW(W), 'Impossible d''imprimer (erreur ' + IStr(Rc) + ' du spouleur).', 'Traitement de texte', $10)
+  Else Dummy := MsgBox(HW(W), 'Le document est confi'#130' au spouleur d''OS2-Zero (travail ' + IStr(Job) + ').' + #13 +
+                       'Le Gestionnaire d''impression montre la file d''attente.', 'Traitement de texte', $40);
+End;
+
+Procedure TxFindNext(W : LongInt);
+Var I, J, L : LongInt; Ok : Boolean;
+Begin
+  L := Length(TxFind);
+  If L = 0 Then Exit;
+  For I := Max(TxCar, TxAnc) To TxN - L - 1 Do
+  Begin
+    Ok := True;
+    J := 1;
+    While Ok And (J <= L) Do
+    Begin
+      If UpCh(TxT^[I + J - 1]) <> UpCh(Ord(TxFind[J])) Then Ok := False;
+      Inc(J);
+    End;
+    If Ok Then
+    Begin
+      TxAnc := I; TxCar := I + L;
+      TxUpdate(W, False);
+      Exit;
+    End;
+  End;
+  Dummy := MsgBox(HW(W), 'Impossible de trouver "' + TxFind + '".', 'Traitement de texte', $40);
+End;
+
+{ ---- clavier et souris ---- }
+
+Procedure TxKey(W, Vk : LongInt);
+Var L, X, Ln, Sh, Ct, X1, Y1, X2, Y2, Vh : LongInt; Moved : Boolean;
+Begin
+  Sh := Ord(KeyDown[VK_SHIFT]); Ct := Ord(KeyDown[VK_CONTROL]);
+  If (Ct <> 0) And Not KeyDown[VK_MENU] Then
+  Begin
+    Case Vk Of
+      Ord('X') : Begin TxCopy; If TxDelSel Then TxUpdate(W, True); Exit; End;
+      Ord('C') : Begin TxCopy; Exit; End;
+      Ord('V') : Begin TxPaste(W); Exit; End;
+      Ord('B'), Ord('G') : Begin TxToggle(W, 1); Exit; End;
+      Ord('I') : Begin TxToggle(W, 2); Exit; End;
+      Ord('U') : Begin TxToggle(W, 4); Exit; End;
+      Ord('A') : Begin TxAnc := 0; TxCar := TxN - 1; TxUpdate(W, False); Exit; End;
+      Ord('S') : Begin Dummy := Ord(TxSave(W, False)); Exit; End;
+    End;
+  End;
+  Moved := True;
+  L := TxLineOf(TxCar);
+  TxArea(W, X1, Y1, X2, Y2);
+  Vh := Y2 - Y1 - 8;
+  Case Vk Of
+    VK_LEFT : If TxCar > 0 Then Dec(TxCar);
+    VK_RIGHT : If TxCar < TxN - 1 Then Inc(TxCar);
+    VK_UP, VK_DOWN, VK_PRIOR, VK_NEXT :
+      Begin
+        X := TxXOf(L, TxCar);
+        Ln := L;
+        If Vk = VK_UP Then Dec(Ln)
+        Else If Vk = VK_DOWN Then Inc(Ln)
+        Else
+        Begin
+          While (Ln > 0) And (Ln < TxLn - 1) And (Abs(TxLY^[Ln] - TxLY^[L]) < Vh) Do
+            If Vk = VK_PRIOR Then Dec(Ln) Else Inc(Ln);
+        End;
+        If Ln < 0 Then Ln := 0;
+        If Ln > TxLn - 1 Then Ln := TxLn - 1;
+        If Ln <> L Then TxCar := TxPosInLine(Ln, X)
+        Else If Vk = VK_UP Then TxCar := TxLS^[L]
+        Else If Vk = VK_DOWN Then TxCar := TxN - 1;
+      End;
+    VK_HOME : If Ct <> 0 Then TxCar := 0 Else TxCar := TxLS^[L];
+    VK_END : If Ct <> 0 Then TxCar := TxN - 1 Else TxCar := TxPosInLine(L, 30000);
+    VK_DELETE :
+      Begin
+        Moved := False;
+        If Sh <> 0 Then TxCopy;
+        If Not TxDelSel Then
+          If TxCar < TxN - 1 Then TxDelRange(TxCar, TxCar + 1);
+        TxPickAttr;
+        TxUpdate(W, True);
+        Exit;
+      End;
+    VK_INSERT :
+      Begin
+        If Ct <> 0 Then TxCopy Else If Sh <> 0 Then TxPaste(W);
+        Exit;
+      End;
+    VK_F1 + 2 : Begin TxFindNext(W); Exit; End;
+  Else
+    Moved := False;
+  End;
+  If Not Moved Then Exit;
+  If Sh = 0 Then TxAnc := TxCar;
+  TxPickAttr;
+  TxUpdate(W, False);
+End;
+
+Procedure TxChar(W, C : LongInt);
+Var K : LongInt;
+Begin
+  If KeyDown[VK_CONTROL] And Not KeyDown[VK_MENU] And (C <> 13) And (C <> 8) Then Exit;
+  If C = 8 Then
+  Begin
+    If Not TxDelSel Then
+      If TxCar > 0 Then TxDelRange(TxCar - 1, TxCar);
+    TxPickAttr;
+    TxUpdate(W, True);
+    Exit;
+  End;
+  If C = 9 Then
+  Begin
+    Dummy := Ord(TxDelSel);
+    For K := 1 To 4 Do Dummy := Ord(TxInsert(32, TxCurA));
+    TxUpdate(W, True);
+    Exit;
+  End;
+  If (C <> 13) And (C < 32) Then Exit;
+  Dummy := Ord(TxDelSel);
+  Dummy := Ord(TxInsert(C, TxCurA));
+  TxUpdate(W, True);
+End;
+
+Function WriteProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var F : String; P, Q, Vh, X1, Y1, X2, Y2 : LongInt;
+Begin
+  WriteProc := 0;
+  Case Msg Of
+    WM_PAINT : Begin WriteProc := DefWnd(W, Msg, Wp, Lp); TxPaint(W); End;
+    WM_ERASEBKGND : WriteProc := 1;
+    WM_SIZE : If (WStyle[W] And WS_MINIMIZE) = 0 Then
+              Begin
+                TxLayout(W);
+                InvalClient(W);
+              End;
+    WM_SETFOCUS : ;
+    WM_KEYDOWN : TxKey(W, Wp);
+    WM_CHAR : TxChar(W, Wp And 255);
+    WM_LBUTTONDOWN :
+      Begin
+        TxArea(W, X1, Y1, X2, Y2);
+        If S16(Lp Shr 16) + WCY1[W] < Y1 Then Exit;
+        P := TxHit(W, S16(Lp), S16(Lp Shr 16));
+        TxCar := P;
+        If Not KeyDown[VK_SHIFT] Then TxAnc := P;
+        TxPickAttr;
+        TxDrag := True;
+        CaptureW := W;
+        SetFocusW(W);
+        TxUpdate(W, False);
+      End;
+    WM_MOUSEMOVE :
+      If TxDrag And ((Wp And 1) <> 0) Then
+      Begin
+        P := TxHit(W, S16(Lp), S16(Lp Shr 16));
+        If P <> TxCar Then
+        Begin
+          TxCar := P;
+          TxUpdate(W, False);
+        End;
+      End;
+    WM_LBUTTONUP :
+      Begin
+        TxDrag := False;
+        If CaptureW = W Then CaptureW := 0;
+      End;
+    WM_LBUTTONDBLCLK :
+      Begin
+        { mot entier }
+        P := TxHit(W, S16(Lp), S16(Lp Shr 16));
+        Q := P;
+        While (P > 0) And (TxT^[P - 1] > 32) Do Dec(P);
+        While (Q < TxN - 1) And (TxT^[Q] > 32) Do Inc(Q);
+        TxAnc := P; TxCar := Q;
+        TxUpdate(W, False);
+      End;
+    WM_VSCROLL :
+      Begin
+        TxArea(W, X1, Y1, X2, Y2);
+        Vh := Y2 - Y1 - 8;
+        Case Wp Of
+          0 : TxTop := TxTop - 16;
+          1 : TxTop := TxTop + 16;
+          2 : TxTop := TxTop - Vh;
+          3 : TxTop := TxTop + Vh;
+          4, 5 : TxTop := S16(Lp);
+        End;
+        If TxTop > TxDocH - Vh Then TxTop := TxDocH - Vh;
+        If TxTop < 0 Then TxTop := 0;
+        SbSet(W, 1, 0, Max(1, TxDocH - Vh), TxTop, True);
+        TxPaint(W);
+      End;
+    WM_COMMAND :
+      If Lp = 0 Then
+      Begin
+        Case Wp Of
+          cTxNew : If TxQuery(W) Then
+                   Begin
+                     TxNewDoc;
+                     TxTitle(W);
+                     TxUpdate(W, True);
+                   End;
+          cTxOpen : If TxQuery(W) Then
+                    Begin
+                      F := '*.TTX';
+                      If HostFileName(W, False, 'Ouvrir', 'Documents (*.TTX)|*.TTX|Fichiers texte (*.TXT)|*.TXT|Tous les fichiers (*.*)|*.*|', F) Then
+                        Dummy := Ord(TxLoad(W, F));
+                    End;
+          cTxSave : Dummy := Ord(TxSave(W, False));
+          cTxSaveAs : Dummy := Ord(TxSave(W, True));
+          cTxPrint : TxPrint(W);
+          cTxExit : Dummy := SendMsg(W, WM_CLOSE, 0, 0);
+          cTxCut : Begin TxCopy; If TxDelSel Then TxUpdate(W, True); End;
+          cTxCopy : TxCopy;
+          cTxPaste : TxPaste(W);
+          cTxDel : If TxDelSel Then TxUpdate(W, True);
+          cTxAll : Begin TxAnc := 0; TxCar := TxN - 1; TxUpdate(W, False); End;
+          cTxFind : Begin
+                      F := TxFind;
+                      If HostInput(W, 'Rechercher', '&Rechercher :', F) And (F <> '') Then
+                      Begin
+                        TxFind := F;
+                        TxFindNext(W);
+                      End;
+                    End;
+          cTxFindNext : If TxFind = '' Then Dummy := SendMsg(W, WM_COMMAND, cTxFind, 0) Else TxFindNext(W);
+          cTxNormal : TxApply(W, 7, 0);
+          cTxBold : TxToggle(W, 1);
+          cTxItal : TxToggle(W, 2);
+          cTxUnder : TxToggle(W, 4);
+          cTxSmall : TxApply(W, $18, 0);
+          cTxMed : TxApply(W, $18, 8);
+          cTxBig : TxApply(W, $18, 16);
+          cTxLeft : TxPara(W, $60, 0);
+          cTxCenter : TxPara(W, $60, $20);
+          cTxRight : TxPara(W, $60, $40);
+          cTxSingle : TxPara(W, $80, 0);
+          cTxDouble : TxPara(W, $80, $80);
+          cTxRuler : Begin TxRuler := Not TxRuler; TxUpdate(W, True); InvalClient(W); End;
+          cTxHelp : Begin
+            HlpBegin;
+            HlpAdd('Tapez le texte ; la souris ou Maj+fl'#138'ches s'#130'lectionnent.' +
+              #13 +
+              'Caract'#138're : gras (Ctrl+G ou Ctrl+B), italique (Ctrl+I), soulign'#130' (Ctrl+U), trois tailles.' +
+              #13);
+            HlpAdd('Paragraphe : alignement '#133' gauche, centr'#130' ou '#133' droite, interligne simple ou double.' +
+              #13 +
+              'Fichiers : documents .TTX (mise en forme gard'#130'e) ou texte .TXT (sans mise en forme).' +
+              #13);
+            HlpAdd('Imprimer confie le texte au spouleur d''OS2-Zero, sans les styles.');
+            HlpShow(W, 'Aide - Traitement de texte');
+          End;
+          cTxAbout : AboutBox(W, 'Traitement de texte', 'Accessoire', 'Texte mis en forme : polices, gras, italique, soulign'#130', alignement.' + #13 +
+                       'Documents .TTX propres '#133' OS2-Zero, fichiers .TXT, impression par le spouleur.');
+        End;
+        If (Wp <> cTxExit) And WUsed[W] Then TxMenus(W);
+      End;
+    WM_CLOSE : If TxQuery(W) Then DestroyWin(W);
+    WM_DESTROY : TxWin := 0;
+  Else
+    WriteProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure WriteOpen(F : String);
+Var W, M, Mf, Me, Mr, Mc, Mp, Md, Ma : LongInt;
+Begin
+  If NatRaise(NP_WRITE) Then
+  Begin
+    W := NatFind(NP_WRITE);
+    If (F <> '') And TxQuery(W) Then Dummy := Ord(TxLoad(W, F));
+    Exit;
+  End;
+  If TxT = Nil Then
+  Begin
+    GetMem(TxT, SizeOf(TTxB)); GetMem(TxA, SizeOf(TTxB));
+    GetMem(TxLS, SizeOf(TTxL)); GetMem(TxLE, SizeOf(TTxL)); GetMem(TxLY, SizeOf(TTxL));
+    GetMem(TxLH, SizeOf(TTxL)); GetMem(TxLB, SizeOf(TTxL)); GetMem(TxLX, SizeOf(TTxL));
+    GetMem(TxClipT, SizeOf(TTxC)); GetMem(TxClipA, SizeOf(TTxC));
+    If (TxT = Nil) Or (TxA = Nil) Or (TxLX = Nil) Or (TxClipA = Nil) Then
+    Begin
+      TxT := Nil;
+      Exit;
+    End;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cTxNew, '&Nouveau');
+  MAdd(Mf, cTxOpen, '&Ouvrir...');
+  MAdd(Mf, cTxSave, '&Enregistrer'#9'Ctrl+S');
+  MAdd(Mf, cTxSaveAs, 'Enregistrer &sous...');
+  MSep(Mf);
+  MAdd(Mf, cTxPrint, '&Imprimer');
+  MSep(Mf);
+  MAdd(Mf, cTxExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Me := NewMenu;
+  MAdd(Me, cTxCut, 'Co&uper'#9'Ctrl+X');
+  MAdd(Me, cTxCopy, '&Copier'#9'Ctrl+C');
+  MAdd(Me, cTxPaste, 'C&oller'#9'Ctrl+V');
+  MAdd(Me, cTxDel, '&Supprimer'#9'Suppr');
+  MSep(Me);
+  MAdd(Me, cTxAll, 'S'#130'lectionner &tout'#9'Ctrl+A');
+  MPop(M, Me, '&Edition');
+  Mr := NewMenu;
+  MAdd(Mr, cTxFind, '&Rechercher...');
+  MAdd(Mr, cTxFindNext, 'Rechercher le &suivant'#9'F3');
+  MPop(M, Mr, '&Recherche');
+  Mc := NewMenu;
+  MAdd(Mc, cTxNormal, '&Normal');
+  MAdd(Mc, cTxBold, '&Gras'#9'Ctrl+G');
+  MAdd(Mc, cTxItal, '&Italique'#9'Ctrl+I');
+  MAdd(Mc, cTxUnder, '&Soulign'#130#9'Ctrl+U');
+  MSep(Mc);
+  MAdd(Mc, cTxSmall, '&Petite police (8 x 8)');
+  MAdd(Mc, cTxMed, 'Police &moyenne (8 x 16)');
+  MAdd(Mc, cTxBig, 'Gra&nde police (16 x 32)');
+  MPop(M, Mc, '&Caract'#138're');
+  Mp := NewMenu;
+  MAdd(Mp, cTxLeft, '&A gauche');
+  MAdd(Mp, cTxCenter, '&Centr'#130);
+  MAdd(Mp, cTxRight, 'A &droite');
+  MSep(Mp);
+  MAdd(Mp, cTxSingle, 'Interligne &simple');
+  MAdd(Mp, cTxDouble, 'Interligne d&ouble');
+  MPop(M, Mp, '&Paragraphe');
+  Md := NewMenu;
+  MAdd(Md, cTxRuler, '&R'#138'gle');
+  MPop(M, Md, '&Document');
+  Ma := NewMenu;
+  MAdd(Ma, cTxHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cTxAbout, '&A propos du Traitement de texte...');
+  MPop(M, Ma, '&Aide');
+  W := NatWin('NATWRITE', 'Traitement de texte', WS_CAPTION Or WS_SYSMENU Or WS_THICKFRAME Or WS_MINIMIZEBOX Or WS_MAXIMIZEBOX Or
+              WS_VSCROLL, 30, 24, Min(ScrW - 40, 560), Min(ScrH - 60, 380), M);
+  If W <= 0 Then Exit;
+  TxWin := W;
+  TxRuler := True;
+  TxNewDoc;
+  ShowWin(W, 1);
+  SetFocusW(W);
+  If F <> '' Then Dummy := Ord(TxLoad(W, F))
+  Else
+  Begin
+    TxTitle(W);
+    TxUpdate(W, True);
+  End;
+End;
+
+{ ==================================================================== }
+{ Dessin : image de 16 couleurs (un octet par point, 640 x 480 au plus) }
+{ et boite a outils (selection, gomme, remplissage, aerographe, texte,  }
+{ pinceau, crayon, ligne, rectangle, rectangle plein, ellipse, ellipse  }
+{ pleine), cinq epaisseurs, palette (bouton gauche : couleur du trait,  }
+{ bouton droit : couleur du fond) ; fichiers .BMP (lus en 1, 4, 8 ou   }
+{ 24 bits, enregistres en 16 couleurs) ; selection copiee dans le      }
+{ Presse-papiers comme bitmap.                                         }
+{                                                                       }
+{ PbUnd garde l'image d'avant l'operation en cours : Annuler l'echange  }
+{ avec l'image, et les formes (ligne, rectangle, ellipse) et le        }
+{ deplacement d'une selection repartent de lui a chaque mouvement.     }
+{ ==================================================================== }
+
+Const
+  PbMaxW = 640; PbMaxH = 480;
+  PbTlX = 62;           { debut de la zone de l'image dans la fenetre }
+  PbPalH = 40;          { hauteur de la palette }
+  cPbNew = 1; cPbOpen = 2; cPbSave = 3; cPbSaveAs = 4; cPbExit = 5;
+  cPbUndo = 10; cPbCut = 11; cPbCopy = 12; cPbPaste = 13; cPbDel = 14; cPbAll = 15;
+  cPbAttr = 20; cPbFlipH = 21; cPbFlipV = 22; cPbInv = 23; cPbClear = 24;
+  cPbHelp = 30; cPbAbout = 31;
+  PbWids : Array[0..4] Of LongInt = (1, 2, 3, 5, 8);
+  PbPal : Array[0..15] Of LongInt = (0, 8, 4, 6, 2, 3, 1, 5, 15, 7, 12, 14, 10, 11, 9, 13);
+  PbToolName : Array[0..11] Of String[22] = ('S'#130'lection', 'Gomme', 'Remplissage', 'A'#130'rographe', 'Texte', 'Pinceau',
+    'Crayon', 'Ligne', 'Rectangle', 'Rectangle plein', 'Ellipse', 'Ellipse pleine');
+
+Var
+  PbWin, PbW, PbH, PbBuf, PbUnd, PbTool, PbFg, PbBg, PbWk, PbOx, PbOy : LongInt;
+  PbDown, PbCol, PbX0, PbY0, PbLx, PbLy, PbQx1, PbQy1, PbQx2, PbQy2 : LongInt;
+  PbSelOn, PbMoving, PbPasted, PbLifted : Boolean;
+  PbSx1, PbSy1, PbSx2, PbSy2, PbOrgX, PbOrgY, PbSel, PbSelW, PbSelH : LongInt;
+  PbTxOn : Boolean;
+  PbTxX, PbTxY, PbTxX0 : LongInt;
+  PbFile : String;
+  PbDirty : Boolean;
+  PbStk : LongInt;
+
+{ ---- l'image ---- }
+
+Function PbGet(X, Y : LongInt) : LongInt;
+Begin
+  If (X < 0) Or (Y < 0) Or (X >= PbW) Or (Y >= PbH) Then PbGet := -1 Else PbGet := PB(PbBuf + Y * PbW + X)^;
+End;
+
+Procedure PbPix(X, Y, C : LongInt);
+Begin
+  If (X >= 0) And (Y >= 0) And (X < PbW) And (Y < PbH) Then PB(PbBuf + Y * PbW + X)^ := C;
+End;
+
+{ rectangle plein (bornes comprises) }
+Procedure PbBox(X1, Y1, X2, Y2, C : LongInt);
+Var Y, T : LongInt;
+Begin
+  If X1 > X2 Then Begin T := X1; X1 := X2; X2 := T; End;
+  If Y1 > Y2 Then Begin T := Y1; Y1 := Y2; Y2 := T; End;
+  If X1 < 0 Then X1 := 0;
+  If Y1 < 0 Then Y1 := 0;
+  If X2 >= PbW Then X2 := PbW - 1;
+  If Y2 >= PbH Then Y2 := PbH - 1;
+  If (X1 > X2) Or (Y1 > Y2) Then Exit;
+  For Y := Y1 To Y2 Do MemFill(PbBuf + Y * PbW + X1, X2 - X1 + 1, C);
+End;
+
+Procedure PbStamp(X, Y, C, T : LongInt);
+Begin
+  If T <= 1 Then PbPix(X, Y, C)
+  Else PbBox(X - T Div 2, Y - T Div 2, X - T Div 2 + T - 1, Y - T Div 2 + T - 1, C);
+End;
+
+Procedure PbLine(X1, Y1, X2, Y2, C, T : LongInt);
+Var Dx, Dy, Sx, Sy, E, E2 : LongInt;
+Begin
+  Dx := Abs(X2 - X1); Dy := -Abs(Y2 - Y1);
+  If X1 < X2 Then Sx := 1 Else Sx := -1;
+  If Y1 < Y2 Then Sy := 1 Else Sy := -1;
+  E := Dx + Dy;
+  While True Do
+  Begin
+    PbStamp(X1, Y1, C, T);
+    If (X1 = X2) And (Y1 = Y2) Then Break;
+    E2 := 2 * E;
+    If E2 >= Dy Then Begin E := E + Dy; X1 := X1 + Sx; End;
+    If E2 <= Dx Then Begin E := E + Dx; Y1 := Y1 + Sy; End;
+  End;
+End;
+
+Procedure PbRectO(X1, Y1, X2, Y2, C, T : LongInt);
+Var K : LongInt;
+Begin
+  If X1 > X2 Then Begin K := X1; X1 := X2; X2 := K; End;
+  If Y1 > Y2 Then Begin K := Y1; Y1 := Y2; Y2 := K; End;
+  PbBox(X1, Y1, X2, Y1 + T - 1, C);
+  PbBox(X1, Y2 - T + 1, X2, Y2, C);
+  PbBox(X1, Y1, X1 + T - 1, Y2, C);
+  PbBox(X2 - T + 1, Y1, X2, Y2, C);
+End;
+
+{ demi-largeur d'une ellipse (demi-axes A, B) a la distance Dy du centre }
+Function PbHalf(A, B, Dy : Real; Var H : Real) : Boolean;
+Var T : Real;
+Begin
+  PbHalf := False;
+  H := 0;
+  If (A <= 0) Or (B <= 0) Then Exit;
+  T := Dy / B;
+  If (T > 1) Or (T < -1) Then Exit;
+  H := A * Sqrt(1 - T * T);
+  PbHalf := True;
+End;
+
+Procedure PbEllipse(X1, Y1, X2, Y2, C, T : LongInt; Fill : Boolean);
+Var Y, K, Xa, Xb, Ia, Ib : LongInt; A, B, Cx, Cy, H, Hi, Dy : Real; Inner : Boolean;
+Begin
+  If X1 > X2 Then Begin K := X1; X1 := X2; X2 := K; End;
+  If Y1 > Y2 Then Begin K := Y1; Y1 := Y2; Y2 := K; End;
+  A := (X2 - X1 + 1) / 2; B := (Y2 - Y1 + 1) / 2;
+  Cx := X1 + A; Cy := Y1 + B;
+  For Y := Y1 To Y2 Do
+  Begin
+    Dy := Y + 0.5 - Cy;
+    If Not PbHalf(A, B, Dy, H) Then Continue;
+    Xa := Round(Cx - H); Xb := Round(Cx + H) - 1;
+    If Xb < Xa Then Xb := Xa;
+    Inner := False;
+    If Not Fill And (A - T > 0) And (B - T > 0) Then Inner := PbHalf(A - T, B - T, Dy, Hi);
+    If Inner Then
+    Begin
+      Ia := Round(Cx - Hi); Ib := Round(Cx + Hi) - 1;
+      If Ia > Xa Then PbBox(Xa, Y, Ia - 1, Y, C);
+      If Ib < Xb Then PbBox(Ib + 1, Y, Xb, Y, C);
+      If Ib < Ia Then PbBox(Xa, Y, Xb, Y, C);
+    End
+    Else PbBox(Xa, Y, Xb, Y, C);
+  End;
+End;
+
+{ remplissage par lignes (pile de germes) }
+Procedure PbFlood(X, Y, C : LongInt);
+Const StkN = 16384;
+Var T, Sp, Xl, Xr, Xx, R, D : LongInt; P : Pointer;
+
+  Procedure Push(Px, Py : LongInt);
+  Begin
+    If Sp < StkN Then
+    Begin
+      PL(PbStk + Sp * 4)^ := Py * 65536 + Px;
+      Inc(Sp);
+    End;
+  End;
+
+Begin
+  T := PbGet(X, Y);
+  If (T < 0) Or (T = C) Then Exit;
+  GetMem(P, StkN * 4);
+  If P = Nil Then Exit;
+  PbStk := LongInt(P);
+  Sp := 0;
+  Push(X, Y);
+  While Sp > 0 Do
+  Begin
+    Dec(Sp);
+    X := PL(PbStk + Sp * 4)^ And $FFFF;
+    Y := PL(PbStk + Sp * 4)^ Shr 16;
+    If PbGet(X, Y) <> T Then Continue;
+    Xl := X;
+    While (Xl > 0) And (PbGet(Xl - 1, Y) = T) Do Dec(Xl);
+    Xr := X;
+    While (Xr < PbW - 1) And (PbGet(Xr + 1, Y) = T) Do Inc(Xr);
+    MemFill(PbBuf + Y * PbW + Xl, Xr - Xl + 1, C);
+    For D := 0 To 1 Do
+    Begin
+      R := Y - 1 + D * 2;
+      If (R < 0) Or (R >= PbH) Then Continue;
+      For Xx := Xl To Xr Do
+        If (PbGet(Xx, R) = T) And ((Xx = Xl) Or (PbGet(Xx - 1, R) <> T)) Then Push(Xx, R);
+    End;
+  End;
+  FreeMem(P, StkN * 4);
+End;
+
+Procedure PbSpray(X, Y, C : LongInt);
+Var K, Dx, Dy, R : LongInt;
+Begin
+  R := 6 + PbWids[PbWk] * 2;
+  For K := 1 To 14 Do
+  Begin
+    Dx := Random(2 * R + 1) - R; Dy := Random(2 * R + 1) - R;
+    If Dx * Dx + Dy * Dy <= R * R Then PbPix(X + Dx, Y + Dy, C);
+  End;
+End;
+
+Procedure PbGlyph(X, Y, Ch, C : LongInt);
+Var R, B, Bits : LongInt;
+Begin
+  For R := 0 To 15 Do
+  Begin
+    Bits := Font[GlyphMap[Ch And 255] * 16 + R];
+    For B := 0 To 7 Do
+      If (Bits And ($80 Shr B)) <> 0 Then PbPix(X + B, Y + R, C);
+  End;
+End;
+
+{ copie d'un rectangle de PbUnd vers l'image (bornes comprises) }
+Procedure PbRestore(X1, Y1, X2, Y2 : LongInt);
+Var Y : LongInt;
+Begin
+  If X1 < 0 Then X1 := 0;
+  If Y1 < 0 Then Y1 := 0;
+  If X2 >= PbW Then X2 := PbW - 1;
+  If Y2 >= PbH Then Y2 := PbH - 1;
+  If (X1 > X2) Or (Y1 > Y2) Then Exit;
+  For Y := Y1 To Y2 Do MemCopy(PbUnd + Y * PbW + X1, PbBuf + Y * PbW + X1, X2 - X1 + 1);
+End;
+
+Procedure PbSnap;
+Begin
+  MemCopy(PbBuf, PbUnd, PbW * PbH);
+End;
+
+{ ---- affichage ---- }
+
+Procedure PbView(W : LongInt; Var X1, Y1, X2, Y2 : LongInt);
+Begin
+  X1 := WCX1[W] + PbTlX; Y1 := WCY1[W] + 2;
+  X2 := WCX2[W] - 2; Y2 := WCY2[W] - PbPalH - 2;
+  If X2 < X1 Then X2 := X1;
+  If Y2 < Y1 Then Y2 := Y1;
+End;
+
+{ rectangle de l'image (X1..X2-1, Y1..Y2-1) redessine a l'ecran, avec la
+  selection et le point d'insertion du texte par-dessus }
+Procedure PbShow(W, X1, Y1, X2, Y2 : LongInt);
+Var Vx1, Vy1, Vx2, Vy2, Sx1, Sy1, Sx2, Sy2 : LongInt;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Or (PbBuf = 0) Then Exit;
+  MapCheck;
+  PbView(W, Vx1, Vy1, Vx2, Vy2);
+  If X1 < 0 Then X1 := 0;
+  If Y1 < 0 Then Y1 := 0;
+  If X2 > PbW Then X2 := PbW;
+  If Y2 > PbH Then Y2 := PbH;
+  Sx1 := Max(Vx1, Vx1 + X1 - PbOx); Sy1 := Max(Vy1, Vy1 + Y1 - PbOy);
+  Sx2 := Min(Vx2, Vx1 + X2 - PbOx); Sy2 := Min(Vy2, Vy1 + Y2 - PbOy);
+  If (Sx1 >= Sx2) Or (Sy1 >= Sy2) Then Exit;
+  ClipSet(W, Sx1, Sy1, Sx2, Sy2);
+  CBlit(Vx1 - PbOx, Vy1 - PbOy, PbW, PbH, PbBuf, PbW);
+  If PbSelOn Then CFocus(Vx1 + PbSx1 - PbOx, Vy1 + PbSy1 - PbOy, Vx1 + PbSx2 - PbOx, Vy1 + PbSy2 - PbOy);
+  If PbTxOn Then CInvert(Vx1 + PbTxX - PbOx, Vy1 + PbTxY - PbOy, Vx1 + PbTxX - PbOx + 2, Vy1 + PbTxY - PbOy + 16);
+End;
+
+Procedure PbShowAll(W : LongInt);
+Begin
+  PbShow(W, 0, 0, PbW, PbH);
+End;
+
+Procedure PbToolGlyph(X, Y, T : LongInt);
+Var K : LongInt;
+Begin
+  Case T Of
+    0 : CFocus(X + 4, Y + 4, X + 21, Y + 19);
+    1 : Begin CFill(X + 5, Y + 8, X + 20, Y + 17, C_WHITE); CRect(X + 5, Y + 8, X + 20, Y + 17, C_BLACK);
+              CFill(X + 6, Y + 9, X + 11, Y + 16, C_FUCHSIA); End;
+    2 : Begin
+          For K := 0 To 7 Do CHLine(X + 6 + K Div 2, X + 15 - K Div 2, Y + 8 + K, C_GRAY);
+          CRect(X + 5, Y + 7, X + 17, Y + 16, C_BLACK);
+          CFill(X + 17, Y + 12, X + 20, Y + 19, C_BLUE);
+        End;
+    3 : Begin
+          CFill(X + 5, Y + 10, X + 11, Y + 20, C_GRAY); CRect(X + 5, Y + 10, X + 11, Y + 20, C_BLACK);
+          CFill(X + 7, Y + 7, X + 9, Y + 10, C_BLACK);
+          For K := 0 To 7 Do CPix(X + 13 + (K * 5) Mod 8, Y + 3 + (K * 3) Mod 8, C_BLACK);
+        End;
+    4 : Dummy := CText(X + 9, Y + 4, 'A', C_BLACK, -1, False);
+    5 : Begin
+          CLine(X + 19, Y + 4, X + 11, Y + 14, C_MAROON); CLine(X + 20, Y + 5, X + 12, Y + 15, C_MAROON);
+          CFill(X + 6, Y + 14, X + 12, Y + 20, C_BLACK);
+        End;
+    6 : Begin
+          CLine(X + 19, Y + 4, X + 8, Y + 17, C_OLIVE); CLine(X + 20, Y + 5, X + 9, Y + 18, C_OLIVE);
+          CLine(X + 8, Y + 17, X + 6, Y + 20, C_BLACK);
+        End;
+    7 : CLine(X + 5, Y + 19, X + 20, Y + 4, C_BLACK);
+    8 : CRect(X + 4, Y + 6, X + 21, Y + 18, C_BLACK);
+    9 : Begin CFill(X + 4, Y + 6, X + 21, Y + 18, C_GRAY); CRect(X + 4, Y + 6, X + 21, Y + 18, C_BLACK); End;
+    10, 11 :
+      For K := 0 To 47 Do
+      Begin
+        If T = 11 Then CLine(X + 13, Y + 12, X + 13 + Round(8 * Cos(K * Pi / 24)), Y + 12 + Round(6 * Sin(K * Pi / 24)), C_GRAY);
+        CPix(X + 13 + Round(8 * Cos(K * Pi / 24)), Y + 12 + Round(6 * Sin(K * Pi / 24)), C_BLACK);
+      End;
+  End;
+End;
+
+Procedure PbPaintTools(W : LongInt);
+Var X0, Y0, T, X, Y, K, Ch : LongInt;
+Begin
+  X0 := WCX1[W]; Y0 := WCY1[W];
+  Ch := WCY2[W] - WCY1[W];
+  ClipSet(W, X0, Y0, X0 + PbTlX, WCY2[W] - PbPalH);
+  CFill(X0, Y0, X0 + PbTlX, WCY2[W] - PbPalH, C_LTGRAY);
+  For T := 0 To 11 Do
+  Begin
+    X := X0 + 4 + (T Mod 2) * 27; Y := Y0 + 4 + (T Div 2) * 25;
+    If T = PbTool Then
+    Begin
+      CFill(X, Y, X + 26, Y + 24, C_WHITE);
+      CBevel(X, Y, X + 26, Y + 24, C_GRAY, C_WHITE, 1);
+    End
+    Else CBevel(X, Y, X + 26, Y + 24, C_WHITE, C_GRAY, 1);
+    CRect(X - 1, Y - 1, X + 27, Y + 25, C_BLACK);
+    PbToolGlyph(X, Y, T);
+  End;
+  { epaisseurs }
+  Y := Y0 + 162;
+  CFill(X0 + 4, Y, X0 + 58, Y + 66, C_WHITE);
+  CRect(X0 + 4, Y, X0 + 58, Y + 66, C_BLACK);
+  For K := 0 To 4 Do
+  Begin
+    If K = PbWk Then CFill(X0 + 5, Y + 1 + K * 13, X0 + 57, Y + 14 + K * 13, C_AQUA);
+    CFill(X0 + 12, Y + 7 + K * 13 - PbWids[K] Div 2, X0 + 50, Y + 7 + K * 13 - PbWids[K] Div 2 + PbWids[K], C_BLACK);
+  End;
+End;
+
+Procedure PbPaintPal(W : LongInt);
+Var X0, Y0, K, X, Y : LongInt;
+Begin
+  X0 := WCX1[W]; Y0 := WCY2[W] - PbPalH;
+  ClipSet(W, WCX1[W], Y0, WCX2[W], WCY2[W]);
+  CFill(WCX1[W], Y0, WCX2[W], WCY2[W], C_LTGRAY);
+  CHLine(WCX1[W], WCX2[W], Y0, C_GRAY);
+  { couleurs courantes : fond (grand carre), trait (petit carre) }
+  CFill(X0 + 6, Y0 + 4, X0 + 42, Y0 + 36, PbBg);
+  CRect(X0 + 6, Y0 + 4, X0 + 42, Y0 + 36, C_BLACK);
+  CFill(X0 + 14, Y0 + 11, X0 + 34, Y0 + 29, PbFg);
+  CRect(X0 + 14, Y0 + 11, X0 + 34, Y0 + 29, C_BLACK);
+  For K := 0 To 15 Do
+  Begin
+    X := X0 + 50 + (K Mod 8) * 20; Y := Y0 + 4 + (K Div 8) * 16;
+    CFill(X, Y, X + 18, Y + 14, PbPal[K]);
+    CRect(X, Y, X + 18, Y + 14, C_BLACK);
+  End;
+  Dummy := CText(X0 + 222, Y0 + 12, PbToolName[PbTool], C_BLACK, -1, False);
+End;
+
+Procedure PbPaintBack(W : LongInt);
+Var Vx1, Vy1, Vx2, Vy2 : LongInt;
+Begin
+  PbView(W, Vx1, Vy1, Vx2, Vy2);
+  ClipSet(W, Vx1 - 4, WCY1[W], WCX2[W], Vy2 + 2);
+  CFill(Vx1 - 4, WCY1[W], WCX2[W], Vy2 + 2, C_GRAY);
+End;
+
+Procedure PbScrolls(W : LongInt);
+Var Vx1, Vy1, Vx2, Vy2, Mx, My : LongInt;
+Begin
+  PbView(W, Vx1, Vy1, Vx2, Vy2);
+  Mx := Max(0, PbW - (Vx2 - Vx1)); My := Max(0, PbH - (Vy2 - Vy1));
+  If PbOx > Mx Then PbOx := Mx;
+  If PbOy > My Then PbOy := My;
+  If PbOx < 0 Then PbOx := 0;
+  If PbOy < 0 Then PbOy := 0;
+  SbSet(W, 0, 0, Max(1, Mx), PbOx, True);
+  SbSet(W, 1, 0, Max(1, My), PbOy, True);
+End;
+
+Procedure PbPaint(W : LongInt);
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  PbPaintTools(W);
+  PbPaintPal(W);
+  PbPaintBack(W);
+  PbShowAll(W);
+End;
+
+Procedure PbTitle(W : LongInt);
+Var S : String;
+Begin
+  If PbFile = '' Then S := '(Sans titre)' Else S := BaseName(PbFile);
+  SetWStr(W, 'Dessin - ' + S);
+  DrawNC(W);
+End;
+
+{ ---- image : creation, fichiers ---- }
+
+Function PbAlloc(Wd, Ht : LongInt) : Boolean;
+Var P, Q : Pointer;
+Begin
+  PbAlloc := False;
+  If Wd < 8 Then Wd := 8;
+  If Ht < 8 Then Ht := 8;
+  If Wd > PbMaxW Then Wd := PbMaxW;
+  If Ht > PbMaxH Then Ht := PbMaxH;
+  GetMem(P, Wd * Ht + 16);
+  GetMem(Q, Wd * Ht + 16);
+  If (P = Nil) Or (Q = Nil) Then Exit;
+  If PbBuf <> 0 Then FreeMem(Pointer(PbBuf), PbW * PbH + 16);
+  If PbUnd <> 0 Then FreeMem(Pointer(PbUnd), PbW * PbH + 16);
+  PbBuf := LongInt(P); PbUnd := LongInt(Q);
+  PbW := Wd; PbH := Ht;
+  MemFill(PbBuf, Wd * Ht, PbBg);
+  MemFill(PbUnd, Wd * Ht, PbBg);
+  PbOx := 0; PbOy := 0;
+  PbSelOn := False; PbTxOn := False; PbMoving := False;
+  PbAlloc := True;
+End;
+
+Procedure PbDropSel;
+Begin
+  If PbSel <> 0 Then FreeMem(Pointer(PbSel), PbSelW * PbSelH + 16);
+  PbSel := 0;
+End;
+
+Function PbLoad(W : LongInt; F : String) : Boolean;
+Var P, Size, A, Bits, Bw, Bh, Bpp, X, Y, Dm : LongInt; Ok : Boolean;
+Begin
+  PbLoad := False;
+  Ok := False;
+  P := ReadFileAll(F, Size);
+  If P = 0 Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''ouvrir le fichier ' + F + '.', 'Dessin', $30);
+    Exit;
+  End;
+  If (Size > 54) And (RdW(P) = $4D42) And (RdL(P + 14) = 40) And (RdL(P + 30) = 0) Then
+  Begin
+    A := P + 14;
+    Bw := RdL(A + 4); Bh := RdL(A + 8); Bpp := RdW(A + 14);
+    Bits := P + RdL(P + 10);
+    If (Bw > 0) And (Bh > 0) And (Bw <= 4096) And (Bh <= 4096) And ((Bpp = 1) Or (Bpp = 4) Or (Bpp = 8) Or (Bpp = 24)) And
+       (RdL(P + 10) + ((Bw * Bpp + 31) Div 32) * 4 * Bh <= Size) Then
+    Begin
+      If PbAlloc(Min(Bw, PbMaxW), Min(Bh, PbMaxH)) Then
+      Begin
+        For Y := 0 To PbH - 1 Do
+          For X := 0 To PbW - 1 Do
+            PB(PbBuf + Y * PbW + X)^ := Nearest(DibColor(A, Bits, Bw, Bh, Bpp, X, Y, Dm));
+        PbSnap;
+        Ok := True;
+      End;
+    End;
+  End;
+  FreeMem(Pointer(P), Size + 16);
+  If Not Ok Then
+  Begin
+    Dummy := MsgBox(HW(W), F + ' n''est pas un bitmap (BMP) non compress'#130' de 1, 4, 8 ou 24 bits.', 'Dessin', $30);
+    Exit;
+  End;
+  PbFile := F;
+  PbDirty := False;
+  PbTitle(W);
+  PbScrolls(W);
+  InvalClient(W);
+  PbLoad := True;
+End;
+
+Function PbSave(W : LongInt; Ask : Boolean) : Boolean;
+Var F : String; St, Size, B, K, X, Y, V : LongInt; P : Pointer;
+Begin
+  PbSave := False;
+  F := PbFile;
+  If Ask Or (F = '') Then
+  Begin
+    If F = '' Then F := '*.BMP';
+    If Not HostFileName(W, True, 'Enregistrer sous', 'Bitmaps 16 couleurs (*.BMP)|*.BMP|', F) Then Exit;
+    If ExtOf(F) = '' Then F := F + '.BMP';
+  End;
+  St := ((PbW * 4 + 31) Div 32) * 4;
+  Size := 14 + 40 + 64 + St * PbH;
+  GetMem(P, Size + 16);
+  If P = Nil Then Exit;
+  B := LongInt(P);
+  MemFill(B, Size, 0);
+  WrW(B, $4D42); WrL(B + 2, Size); WrL(B + 10, 14 + 40 + 64);
+  WrL(B + 14, 40); WrL(B + 18, PbW); WrL(B + 22, PbH); WrW(B + 26, 1); WrW(B + 28, 4);
+  WrL(B + 34, St * PbH); WrL(B + 38, 3780); WrL(B + 42, 3780); WrL(B + 46, 16); WrL(B + 50, 16);
+  For K := 0 To 15 Do
+  Begin
+    WrB(B + 54 + K * 4, (VgaRGB[K] Shr 16) And 255);
+    WrB(B + 55 + K * 4, (VgaRGB[K] Shr 8) And 255);
+    WrB(B + 56 + K * 4, VgaRGB[K] And 255);
+  End;
+  For Y := 0 To PbH - 1 Do
+    For X := 0 To PbW - 1 Do
+    Begin
+      V := PB(PbBuf + Y * PbW + X)^ And 15;
+      K := B + 118 + (PbH - 1 - Y) * St + X Div 2;
+      If (X And 1) = 0 Then WrB(K, RdB(K) Or (V Shl 4)) Else WrB(K, RdB(K) Or V);
+    End;
+  If Not WriteFileAll(F, B, Size) Then
+  Begin
+    FreeMem(P, Size + 16);
+    Dummy := MsgBox(HW(W), 'Impossible d''enregistrer le fichier ' + F + '.', 'Dessin', $10);
+    Exit;
+  End;
+  FreeMem(P, Size + 16);
+  PbFile := F;
+  PbDirty := False;
+  PbTitle(W);
+  PbSave := True;
+End;
+
+Function PbQuery(W : LongInt) : Boolean;
+Var R : LongInt; S : String;
+Begin
+  PbQuery := True;
+  If Not PbDirty Then Exit;
+  If PbFile = '' Then S := '(Sans titre)' Else S := PbFile;
+  R := MsgBox(HW(W), 'L''image ' + S + ' a '#130't'#130' modifi'#130'e.' + #13#13 + 'Voulez-vous enregistrer les modifications ?',
+              'Dessin', $33);
+  If R = IDCANCEL Then PbQuery := False
+  Else If R = IDYES Then PbQuery := PbSave(W, False);
+End;
+
+{ ---- selection et presse-papiers ---- }
+
+Procedure PbSelNorm;
+Var T : LongInt;
+Begin
+  If PbSx1 > PbSx2 Then Begin T := PbSx1; PbSx1 := PbSx2; PbSx2 := T; End;
+  If PbSy1 > PbSy2 Then Begin T := PbSy1; PbSy1 := PbSy2; PbSy2 := T; End;
+  If PbSx1 < 0 Then PbSx1 := 0;
+  If PbSy1 < 0 Then PbSy1 := 0;
+  If PbSx2 > PbW Then PbSx2 := PbW;
+  If PbSy2 > PbH Then PbSy2 := PbH;
+End;
+
+{ rectangle concerne par une commande : la selection, sinon l'image }
+Procedure PbTarget(Var X1, Y1, X2, Y2 : LongInt);
+Begin
+  If PbSelOn And (PbSx2 > PbSx1) And (PbSy2 > PbSy1) Then
+  Begin
+    X1 := PbSx1; Y1 := PbSy1; X2 := PbSx2; Y2 := PbSy2;
+  End
+  Else
+  Begin
+    X1 := 0; Y1 := 0; X2 := PbW; Y2 := PbH;
+  End;
+End;
+
+{ contenu de la selection -> PbSel }
+Procedure PbGrab;
+Var Y : LongInt; P : Pointer;
+Begin
+  PbDropSel;
+  PbSelW := PbSx2 - PbSx1; PbSelH := PbSy2 - PbSy1;
+  If (PbSelW <= 0) Or (PbSelH <= 0) Then Exit;
+  GetMem(P, PbSelW * PbSelH + 16);
+  If P = Nil Then Exit;
+  PbSel := LongInt(P);
+  For Y := 0 To PbSelH - 1 Do MemCopy(PbBuf + (PbSy1 + Y) * PbW + PbSx1, PbSel + Y * PbSelW, PbSelW);
+End;
+
+Procedure PbPut(X, Y : LongInt);
+Var I, J : LongInt;
+Begin
+  If PbSel = 0 Then Exit;
+  For J := 0 To PbSelH - 1 Do
+    For I := 0 To PbSelW - 1 Do PbPix(X + I, Y + J, PB(PbSel + J * PbSelW + I)^);
+End;
+
+Procedure PbCopy(W : LongInt);
+Var G, K, Y, I : LongInt;
+Begin
+  If Not PbSelOn Then
+  Begin
+    Dummy := MsgBox(HW(W), 'S'#130'lectionnez d''abord une partie de l''image avec l''outil S'#130'lection.', 'Dessin', $40);
+    Exit;
+  End;
+  PbGrab;
+  If PbSel = 0 Then Exit;
+  { bitmap du Presse-papiers de WIN-OS/2 (vu par les programmes Windows) }
+  G := NewBitmap(PbSelW, PbSelH, 8);
+  If G < 0 Then Exit;
+  For Y := 0 To PbSelH - 1 Do MemCopy(PbSel + Y * PbSelW, GBits[G] + Y * PbSelW, PbSelW);
+  GOwner[G] := -1;
+  Clip := '';
+  For I := 0 To 15 Do
+    If ClipH[I] <> 0 Then
+    Begin
+      ClipDrop(I);
+      ClipH[I] := 0;
+    End;
+  K := ClipSlot(2, True);
+  If K >= 0 Then ClipH[K] := GdiBase + G;
+  ClipView;
+End;
+
+Procedure PbPaste(W : LongInt);
+Var G, Y, Vx1, Vy1, Vx2, Vy2 : LongInt; P : Pointer;
+Begin
+  G := ClipBmp;
+  If G < 0 Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Le Presse-papiers ne contient pas d''image.', 'Dessin', $40);
+    Exit;
+  End;
+  PbDropSel;
+  PbSelW := Min(GA[G], PbMaxW); PbSelH := Min(GB[G], PbMaxH);
+  GetMem(P, PbSelW * PbSelH + 16);
+  If P = Nil Then Exit;
+  PbSel := LongInt(P);
+  For Y := 0 To PbSelH - 1 Do MemCopy(GBits[G] + Y * GA[G], PbSel + Y * PbSelW, PbSelW);
+  PbSnap;
+  PbView(W, Vx1, Vy1, Vx2, Vy2);
+  PbPut(PbOx, PbOy);
+  PbSelOn := True;
+  PbSx1 := PbOx; PbSy1 := PbOy; PbSx2 := PbOx + PbSelW; PbSy2 := PbOy + PbSelH;
+  PbPasted := True;
+  PbTool := 0;
+  PbDirty := True;
+  PbPaint(W);
+End;
+
+{ fin du texte en cours et de la selection flottante }
+Procedure PbCommit(W : LongInt);
+Begin
+  If PbTxOn Then
+  Begin
+    PbTxOn := False;
+    PbShow(W, PbTxX, PbTxY, PbTxX + 2, PbTxY + 16);
+  End;
+  PbPasted := False;
+End;
+
+Procedure PbFlip(W : LongInt; Op : LongInt);
+Var X1, Y1, X2, Y2, X, Y, A, B, T : LongInt;
+Begin
+  PbCommit(W);
+  PbTarget(X1, Y1, X2, Y2);
+  PbSnap;
+  For Y := Y1 To Y2 - 1 Do
+    For X := X1 To X2 - 1 Do
+    Begin
+      A := PbBuf + Y * PbW + X;
+      Case Op Of
+        0 : If X < (X1 + X2) Div 2 Then
+            Begin
+              B := PbBuf + Y * PbW + (X2 - 1 - (X - X1));
+              T := PB(A)^; PB(A)^ := PB(B)^; PB(B)^ := T;
+            End;
+        1 : If Y < (Y1 + Y2) Div 2 Then
+            Begin
+              B := PbBuf + (Y2 - 1 - (Y - Y1)) * PbW + X;
+              T := PB(A)^; PB(A)^ := PB(B)^; PB(B)^ := T;
+            End;
+        2 : PB(A)^ := PB(A)^ Xor 15;
+        3 : PB(A)^ := PbBg;
+      End;
+    End;
+  PbDirty := True;
+  PbShowAll(W);
+End;
+
+Procedure PbAttrDlg(W : LongInt);
+Var D, Ew, Eh, Id, Nw, Nh, Y, Ow, Oh, Ob : LongInt; P : Pointer;
+Begin
+  D := HostDlgNew(W, 'Attributs de l''image', 300, 120);
+  If D = 0 Then Exit;
+  Lbl(D, '&Largeur (8 '#133' 640 points) :', 10, 12, 200);
+  Ew := Edt(D, IStr(PbW), 212, 8, 70, 100);
+  Lbl(D, '&Hauteur (8 '#133' 480 points) :', 10, 44, 200);
+  Eh := Edt(D, IStr(PbH), 212, 40, 70, 101);
+  Dummy := Btn(D, 'OK', 104, 84, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 200, 84, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  SetCD(D, 4, Ew);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    Nw := ValInt(WText(Ew), PbW); Nh := ValInt(WText(Eh), PbH);
+    Nw := Max(8, Min(PbMaxW, Nw)); Nh := Max(8, Min(PbMaxH, Nh));
+    If (Nw <> PbW) Or (Nh <> PbH) Then
+    Begin
+      { l'ancienne image est gardee en haut a gauche }
+      Ow := PbW; Oh := PbH;
+      GetMem(P, Ow * Oh + 16);
+      If P <> Nil Then
+      Begin
+        Ob := LongInt(P);
+        MemCopy(PbBuf, Ob, Ow * Oh);
+        If PbAlloc(Nw, Nh) Then
+          For Y := 0 To Min(Oh, PbH) - 1 Do MemCopy(Ob + Y * Ow, PbBuf + Y * PbW, Min(Ow, PbW));
+        FreeMem(P, Ow * Oh + 16);
+        PbSnap;
+        PbDirty := True;
+        PbScrolls(W);
+      End;
+    End;
+  End;
+  HostDlgEnd(D);
+  InvalClient(W);
+End;
+
+{ ---- souris ---- }
+
+Procedure PbCanvasPt(W, Mx, My : LongInt; Var X, Y : LongInt);
+Begin
+  X := Mx - PbTlX + PbOx;
+  Y := My - 2 + PbOy;
+End;
+
+Procedure PbShapeDraw(X, Y : LongInt);
+Var T : LongInt;
+Begin
+  T := PbWids[PbWk];
+  Case PbTool Of
+    7 : PbLine(PbX0, PbY0, X, Y, PbCol, T);
+    8 : PbRectO(PbX0, PbY0, X, Y, PbCol, T);
+    9 : PbBox(PbX0, PbY0, X, Y, PbCol);
+    10 : PbEllipse(PbX0, PbY0, X, Y, PbCol, T, False);
+    11 : PbEllipse(PbX0, PbY0, X, Y, PbCol, 0, True);
+  End;
+End;
+
+Procedure PbDownAt(W, Mx, My, Btn_ : LongInt);
+Var X, Y, K, Vx1, Vy1, Vx2, Vy2, Ch : LongInt;
+Begin
+  SetFocusW(W);
+  Ch := WCY2[W] - WCY1[W];
+  { boite a outils }
+  If Mx < PbTlX - 4 Then
+  Begin
+    If My < 4 + 6 * 25 Then
+    Begin
+      K := ((My - 4) Div 25) * 2 + Ord(Mx >= 31);
+      If (K >= 0) And (K <= 11) Then
+      Begin
+        PbCommit(W);
+        If (K <> 0) And PbSelOn Then
+        Begin
+          PbSelOn := False;
+          PbShowAll(W);
+        End;
+        PbTool := K;
+        PbPaintTools(W);
+        PbPaintPal(W);
+      End;
+    End
+    Else If (My >= 162) And (My < 162 + 65) Then
+    Begin
+      PbWk := Max(0, Min(4, (My - 163) Div 13));
+      PbPaintTools(W);
+    End;
+    Exit;
+  End;
+  { palette }
+  If My >= Ch - PbPalH Then
+  Begin
+    X := Mx - 50; Y := My - (Ch - PbPalH) - 4;
+    If (X >= 0) And (X < 160) And (Y >= 0) And (Y < 32) Then
+    Begin
+      K := PbPal[(Y Div 16) * 8 + X Div 20];
+      If Btn_ = 1 Then PbFg := K Else PbBg := K;
+      PbPaintPal(W);
+    End;
+    Exit;
+  End;
+  PbView(W, Vx1, Vy1, Vx2, Vy2);
+  If (Mx + WCX1[W] >= Vx2) Or (My + WCY1[W] >= Vy2) Then Exit;
+  PbCanvasPt(W, Mx, My, X, Y);
+  If Btn_ = 1 Then PbCol := PbFg Else PbCol := PbBg;
+  PbDown := Btn_;
+  PbX0 := X; PbY0 := Y; PbLx := X; PbLy := Y;
+  PbQx1 := X; PbQy1 := Y; PbQx2 := X; PbQy2 := Y;
+  CaptureW := W;
+  Case PbTool Of
+    0 : Begin
+          If PbSelOn And (X >= PbSx1) And (X < PbSx2) And (Y >= PbSy1) And (Y < PbSy2) Then
+          Begin
+            { deplacer la selection }
+            If Not PbPasted Then
+            Begin
+              PbGrab;
+              PbSnap;
+              PbLifted := True;
+            End
+            Else PbLifted := False;
+            PbOrgX := PbSx1; PbOrgY := PbSy1;
+            PbMoving := True;
+          End
+          Else
+          Begin
+            PbCommit(W);
+            PbSelOn := True;
+            PbMoving := False;
+            PbSx1 := X; PbSy1 := Y; PbSx2 := X; PbSy2 := Y;
+            PbShowAll(W);
+          End;
+        End;
+    1 : Begin
+          PbSnap;
+          PbStamp(X, Y, PbBg, PbWids[PbWk] * 2 + 6);
+          PbShow(W, X - 12, Y - 12, X + 13, Y + 13);
+        End;
+    2 : Begin
+          PbSnap;
+          PbFlood(X, Y, PbCol);
+          PbShowAll(W);
+        End;
+    3 : Begin
+          PbSnap;
+          PbSpray(X, Y, PbCol);
+          PbShow(W, X - 24, Y - 24, X + 25, Y + 25);
+          Dummy := SetTimer_(W, 2, 60, 0);
+        End;
+    4 : Begin
+          PbCommit(W);
+          PbSnap;
+          PbTxOn := True;
+          PbTxX := X; PbTxY := Y; PbTxX0 := X;
+          PbShow(W, X, Y, X + 2, Y + 16);
+        End;
+    5, 6 : Begin
+             PbSnap;
+             If PbTool = 5 Then PbStamp(X, Y, PbCol, PbWids[PbWk] + 2) Else PbPix(X, Y, PbCol);
+             PbShow(W, X - 8, Y - 8, X + 9, Y + 9);
+           End;
+    7..11 : Begin
+              PbSnap;
+              PbShapeDraw(X, Y);
+              PbShow(W, X - 8, Y - 8, X + 9, Y + 9);
+            End;
+  End;
+  If PbTool <> 0 Then PbDirty := True;
+End;
+
+Procedure PbMoveTo(W, Mx, My : LongInt);
+Var X, Y, T, A1, B1, A2, B2, Nx, Ny : LongInt;
+Begin
+  If PbDown = 0 Then Exit;
+  PbCanvasPt(W, Mx, My, X, Y);
+  Case PbTool Of
+    0 : If PbMoving Then
+        Begin
+          MemCopy(PbUnd, PbBuf, PbW * PbH);
+          If PbLifted Then PbBox(PbOrgX, PbOrgY, PbOrgX + PbSelW - 1, PbOrgY + PbSelH - 1, PbBg);
+          Nx := PbOrgX + X - PbX0; Ny := PbOrgY + Y - PbY0;
+          PbPut(Nx, Ny);
+          PbSx1 := Nx; PbSy1 := Ny; PbSx2 := Nx + PbSelW; PbSy2 := Ny + PbSelH;
+          PbDirty := True;
+          PbShowAll(W);
+        End
+        Else
+        Begin
+          PbSx2 := X; PbSy2 := Y;
+          PbShowAll(W);
+        End;
+    1 : Begin
+          T := PbWids[PbWk] * 2 + 6;
+          PbLine(PbLx, PbLy, X, Y, PbBg, T);
+          PbShow(W, Min(PbLx, X) - T, Min(PbLy, Y) - T, Max(PbLx, X) + T + 1, Max(PbLy, Y) + T + 1);
+        End;
+    3 : Begin
+          PbSpray(X, Y, PbCol);
+          PbShow(W, X - 24, Y - 24, X + 25, Y + 25);
+        End;
+    5, 6 : Begin
+             If PbTool = 5 Then T := PbWids[PbWk] + 2 Else T := 1;
+             PbLine(PbLx, PbLy, X, Y, PbCol, T);
+             PbShow(W, Min(PbLx, X) - T, Min(PbLy, Y) - T, Max(PbLx, X) + T + 1, Max(PbLy, Y) + T + 1);
+           End;
+    7..11 : Begin
+              T := PbWids[PbWk] + 1;
+              PbRestore(PbQx1 - T, PbQy1 - T, PbQx2 + T, PbQy2 + T);
+              PbShapeDraw(X, Y);
+              A1 := Min(PbQx1, Min(PbX0, X)) - T; B1 := Min(PbQy1, Min(PbY0, Y)) - T;
+              A2 := Max(PbQx2, Max(PbX0, X)) + T + 1; B2 := Max(PbQy2, Max(PbY0, Y)) + T + 1;
+              PbQx1 := Min(PbX0, X); PbQy1 := Min(PbY0, Y); PbQx2 := Max(PbX0, X); PbQy2 := Max(PbY0, Y);
+              PbShow(W, A1, B1, A2, B2);
+            End;
+  End;
+  PbLx := X; PbLy := Y;
+End;
+
+Procedure PbUp(W : LongInt);
+Begin
+  If PbDown = 0 Then Exit;
+  PbDown := 0;
+  If CaptureW = W Then CaptureW := 0;
+  Dummy := Ord(KillTimer_(W, 2));
+  If PbTool = 0 Then
+  Begin
+    If PbMoving Then
+    Begin
+      PbMoving := False;
+      PbPasted := False;
+    End
+    Else
+    Begin
+      PbSelNorm;
+      If (PbSx2 - PbSx1 < 2) Or (PbSy2 - PbSy1 < 2) Then PbSelOn := False;
+      PbShowAll(W);
+    End;
+  End;
+End;
+
+Procedure PbKey(W, C : LongInt);
+Begin
+  If Not PbTxOn Then Exit;
+  If C = 13 Then
+  Begin
+    PbShow(W, PbTxX, PbTxY, PbTxX + 2, PbTxY + 16);
+    PbTxX := PbTxX0;
+    PbTxY := PbTxY + 16;
+  End
+  Else If C = 8 Then
+  Begin
+    If PbTxX - 8 >= PbTxX0 Then
+    Begin
+      PbTxX := PbTxX - 8;
+      PbRestore(PbTxX, PbTxY, PbTxX + 9, PbTxY + 15);
+    End;
+  End
+  Else If C = 27 Then
+  Begin
+    PbCommit(W);
+    Exit;
+  End
+  Else If C >= 32 Then
+  Begin
+    PbGlyph(PbTxX, PbTxY, C, PbFg);
+    PbTxX := PbTxX + 8;
+    PbDirty := True;
+  End;
+  PbShow(W, PbTxX - 10, PbTxY - 16, PbTxX + 10, PbTxY + 32);
+End;
+
+Function PaintProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var F : String; X1, T, Vx1, Vy1, Vx2, Vy2 : LongInt;
+Begin
+  PaintProc := 0;
+  Case Msg Of
+    WM_PAINT : Begin PaintProc := DefWnd(W, Msg, Wp, Lp); PbPaint(W); End;
+    WM_ERASEBKGND : PaintProc := 1;
+    WM_SIZE : If (WStyle[W] And WS_MINIMIZE) = 0 Then
+              Begin
+                PbScrolls(W);
+                InvalClient(W);
+              End;
+    WM_LBUTTONDOWN : PbDownAt(W, S16(Lp), S16(Lp Shr 16), 1);
+    WM_RBUTTONDOWN : PbDownAt(W, S16(Lp), S16(Lp Shr 16), 2);
+    WM_MOUSEMOVE : PbMoveTo(W, S16(Lp), S16(Lp Shr 16));
+    WM_LBUTTONUP, WM_RBUTTONUP : PbUp(W);
+    WM_TIMER : If (PbDown <> 0) And (PbTool = 3) Then
+               Begin
+                 PbSpray(PbLx, PbLy, PbCol);
+                 PbShow(W, PbLx - 24, PbLy - 24, PbLx + 25, PbLy + 25);
+               End;
+    WM_CHAR : PbKey(W, Wp And 255);
+    WM_KEYDOWN :
+      If (Wp = VK_DELETE) And PbSelOn And Not PbTxOn Then PbFlip(W, 3);
+    WM_HSCROLL, WM_VSCROLL :
+      Begin
+        PbView(W, Vx1, Vy1, Vx2, Vy2);
+        If Msg = WM_HSCROLL Then Begin T := PbOx; X1 := Vx2 - Vx1; End Else Begin T := PbOy; X1 := Vy2 - Vy1; End;
+        Case Wp Of
+          0 : T := T - 16;
+          1 : T := T + 16;
+          2 : T := T - X1;
+          3 : T := T + X1;
+          4, 5 : T := S16(Lp);
+        End;
+        If Msg = WM_HSCROLL Then PbOx := T Else PbOy := T;
+        PbScrolls(W);
+        PbPaintBack(W);
+        PbShowAll(W);
+      End;
+    WM_COMMAND :
+      If Lp = 0 Then
+      Begin
+        Case Wp Of
+          cPbNew : If PbQuery(W) Then
+                   Begin
+                     If PbAlloc(PbW, PbH) Then ;
+                     PbFile := '';
+                     PbDirty := False;
+                     PbTitle(W);
+                     PbScrolls(W);
+                     InvalClient(W);
+                   End;
+          cPbOpen : If PbQuery(W) Then
+                    Begin
+                      F := '*.BMP';
+                      If HostFileName(W, False, 'Ouvrir', 'Bitmaps (*.BMP)|*.BMP|Tous les fichiers (*.*)|*.*|', F) Then
+                        Dummy := Ord(PbLoad(W, F));
+                    End;
+          cPbSave : Dummy := Ord(PbSave(W, False));
+          cPbSaveAs : Dummy := Ord(PbSave(W, True));
+          cPbExit : Dummy := SendMsg(W, WM_CLOSE, 0, 0);
+          cPbUndo : Begin
+                      PbCommit(W);
+                      T := PbBuf; PbBuf := PbUnd; PbUnd := T;
+                      PbDirty := True;
+                      PbShowAll(W);
+                    End;
+          cPbCopy : PbCopy(W);
+          cPbCut : If PbSelOn Then
+                   Begin
+                     PbCopy(W);
+                     PbFlip(W, 3);
+                   End;
+          cPbPaste : PbPaste(W);
+          cPbDel : If PbSelOn Then PbFlip(W, 3);
+          cPbAll : Begin
+                     PbCommit(W);
+                     PbTool := 0;
+                     PbSelOn := True;
+                     PbSx1 := 0; PbSy1 := 0; PbSx2 := PbW; PbSy2 := PbH;
+                     PbPaint(W);
+                   End;
+          cPbAttr : PbAttrDlg(W);
+          cPbFlipH : PbFlip(W, 0);
+          cPbFlipV : PbFlip(W, 1);
+          cPbInv : PbFlip(W, 2);
+          cPbClear : Begin
+                       PbSelOn := False;
+                       PbFlip(W, 3);
+                     End;
+          cPbHelp : Begin
+            HlpBegin;
+            HlpAdd('Choisissez un outil '#133' gauche et une '#130'paisseur ; bouton gauche de la palette : ' +
+              'couleur du trait, bouton droit : couleur du fond (le bouton droit dessine avec elle).' +
+              #13);
+            HlpAdd('S'#130'lection : tracez un cadre, puis faites-le glisser pour d'#130'placer cette partie ; Edition ' +
+              'copie, coupe ou colle (bitmap du Presse-papiers).' +
+              #13);
+            HlpAdd('Texte : cliquez puis tapez (Entr'#130'e : ligne suivante, Echap : fin).' +
+              #13 +
+              'Annuler revient '#133' l''image d''avant la derni'#138're op'#130'ration.');
+            HlpShow(W, 'Aide - Dessin');
+          End;
+          cPbAbout : AboutBox(W, 'Dessin', 'Accessoire', 'Image de 16 couleurs, douze outils, cinq '#130'paisseurs.' + #13 +
+                      'Fichiers BMP (lus en 1, 4, 8 ou 24 bits, enregistr'#130's en 16 couleurs).');
+        End;
+      End;
+    WM_CLOSE : If PbQuery(W) Then DestroyWin(W);
+    WM_DESTROY :
+      Begin
+        PbWin := 0;
+        PbDropSel;
+        If PbBuf <> 0 Then FreeMem(Pointer(PbBuf), PbW * PbH + 16);
+        If PbUnd <> 0 Then FreeMem(Pointer(PbUnd), PbW * PbH + 16);
+        PbBuf := 0; PbUnd := 0;
+      End;
+  Else
+    PaintProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure PaintOpen(F : String);
+Var W, M, Mf, Me, Mi, Ma, X, Y, Cw, Ch : LongInt;
+Begin
+  If NatRaise(NP_PAINT) Then
+  Begin
+    W := NatFind(NP_PAINT);
+    If (F <> '') And PbQuery(W) Then Dummy := Ord(PbLoad(W, F));
+    Exit;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cPbNew, '&Nouveau');
+  MAdd(Mf, cPbOpen, '&Ouvrir...');
+  MAdd(Mf, cPbSave, '&Enregistrer');
+  MAdd(Mf, cPbSaveAs, 'Enregistrer &sous...');
+  MSep(Mf);
+  MAdd(Mf, cPbExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Me := NewMenu;
+  MAdd(Me, cPbUndo, '&Annuler');
+  MSep(Me);
+  MAdd(Me, cPbCut, 'Co&uper');
+  MAdd(Me, cPbCopy, '&Copier');
+  MAdd(Me, cPbPaste, 'C&oller');
+  MAdd(Me, cPbDel, '&Effacer la s'#130'lection'#9'Suppr');
+  MSep(Me);
+  MAdd(Me, cPbAll, 'S'#130'lectionner &tout');
+  MPop(M, Me, '&Edition');
+  Mi := NewMenu;
+  MAdd(Mi, cPbAttr, '&Attributs...');
+  MSep(Mi);
+  MAdd(Mi, cPbFlipH, 'Retourner &horizontalement');
+  MAdd(Mi, cPbFlipV, 'Retourner &verticalement');
+  MAdd(Mi, cPbInv, '&Inverser les couleurs');
+  MSep(Mi);
+  MAdd(Mi, cPbClear, '&Effacer l''image');
+  MPop(M, Mi, '&Image');
+  Ma := NewMenu;
+  MAdd(Ma, cPbHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cPbAbout, '&A propos de Dessin...');
+  MPop(M, Ma, '&Aide');
+  PbFg := C_BLACK; PbBg := C_WHITE; PbTool := 6; PbWk := 1;
+  PbBuf := 0; PbUnd := 0; PbSel := 0;
+  If Not PbAlloc(400, 280) Then Exit;
+  Cw := PbTlX + PbW + 4; Ch := 2 + PbH + 2 + PbPalH;
+  X := 0; Y := 0;
+  AdjustRect(WS_CAPTION Or WS_SYSMENU Or WS_THICKFRAME Or WS_VSCROLL Or WS_HSCROLL, 0, True, X, Y, Cw, Ch);
+  W := NatWin('NATPAINT', 'Dessin', WS_CAPTION Or WS_SYSMENU Or WS_THICKFRAME Or WS_MINIMIZEBOX Or WS_MAXIMIZEBOX Or
+              WS_VSCROLL Or WS_HSCROLL, 20, 16, Min(ScrW - 24, Cw - X), Min(ScrH - 20, Ch - Y), M);
+  If W <= 0 Then Exit;
+  PbWin := W;
+  PbFile := '';
+  PbDirty := False;
+  ShowWin(W, 1);
+  SetFocusW(W);
+  PbScrolls(W);
+  If F <> '' Then Dummy := Ord(PbLoad(W, F)) Else PbTitle(W);
+End;
+{ ==================================================================== }
+{ Terminal : emulateur de terminal DEC VT-100 (ANSI) ou TTY sur un port  }
+{ serie (COM2 a COM4, le noyau garde COM1 pour son journal et sa        }
+{ console) ou sur une connexion telnet (TCPIP32.DLL, chargee a la       }
+{ demande). Ecran de 80 x 24 caracteres (cases de 7 x 14 points),       }
+{ 200 lignes de defilement arriere, selection a la souris, envoi d'un   }
+{ fichier texte, capture dans un fichier, parametres en .TRM (format    }
+{ INI). Un fil lit le port (scrutation du 16550, sans IRQ) ou la socket }
+{ (non bloquante) et remplit un anneau de 16 Ko ; la minuterie de la    }
+{ fenetre (50 ms) le vide dans l'emulateur et redessine les lignes      }
+{ modifiees.                                                            }
+{ ==================================================================== }
+
+Const
+  cTeNew = 1; cTeOpen = 2; cTeSave = 3; cTeSaveAs = 4; cTeExit = 5;
+  cTeCopy = 10; cTeCopyScr = 11; cTePaste = 12; cTeClearBuf = 13;
+  cTeComm = 20; cTeEmu = 21; cTePref = 22;
+  cTeConnect = 30; cTeHang = 31;
+  cTeSendF = 40; cTeRecvF = 41; cTeStop = 42;
+  cTeHelp = 50; cTeAbout = 51;
+  TeCw = 7; TeChH = 14; TeHistMax = 200; TeStH = 18;
+  TeAnsiVga : Array[0..7] Of Byte = (0, 4, 2, 6, 1, 5, 3, 7);
+  { jeu graphique DEC (ESC ( 0) : 60h a 7Eh -> page 850 }
+  TeGfx : Array[0..31] Of Byte = (4, 177, 9, 12, 13, 10, 248, 241, 10, 11, 217, 191, 218, 192, 197, 196,
+                                  196, 196, 196, 95, 195, 180, 193, 194, 179, 243, 242, 227, 216, 156, 250, 32);
+  TeBauds : Array[0..10] Of LongInt = (110, 300, 600, 1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200);
+  TeBases : Array[1..4] Of LongInt = ($3F8, $2F8, $3E8, $2E8);
+
+Type
+  TTeHc = Array[0..TeHistMax * 80 - 1] Of Byte;
+  TTeHa = Array[0..TeHistMax * 80 - 1] Of Word;
+  TTeImg = Array[0..80 * TeCw * TeChH - 1] Of Byte;
+  TTeRing = Array[0..16383] Of Byte;
+
+Var
+  TeWin, TeKind, TeBaud, TeData, TePari, TeStop, TeFlow, TePort, TeEmu, TeCs : LongInt;
+  TeWrapOpt, TeEcho, TeInCrLf, TeOutCrLf, TeSound, TeBsDel, TeDark, TeTrmDirty : Boolean;
+  TeHost, TeFile : String;
+  { ecran : caractere (page 850) et attribut (encre, fond, souligne) }
+  TeCh : Array[0..1919] Of Byte;
+  TeAt : Array[0..1919] Of Word;
+  TeHc : ^TTeHc;
+  TeHa : ^TTeHa;
+  TeHN, TeHHead, TeView : LongInt;
+  TeCx, TeCy, TeSx, TeSy, TeTop, TeBot, TeFg, TeBg, TeDefFg, TeDefBg : LongInt;
+  TeSFg, TeSBg : LongInt;
+  TeBold, TeRev, TeUl, TeSBold, TeSRev, TeSUl : Boolean;
+  TeWrapP, TeCurOn, TeAppCur, TeAutoWrap, TeGfxOn, TeSGfx : Boolean;
+  TeSt, TePn, TeG : LongInt;
+  TePar : Array[0..15] Of LongInt;
+  TePriv : Boolean;
+  TeRowD : Array[0..23] Of Boolean;
+  TeRowImg : ^TTeImg;
+  { UTF-8 }
+  TeU, TeUN : LongInt;
+  { telnet }
+  TeTs, TeTCmd, TeSbN : LongInt;
+  TeSb : Array[0..31] Of Byte;
+  TeOptDone : Array[0..63] Of Boolean;
+  { liaison : fil de lecture et anneau }
+  TeRing : ^TTeRing;
+  TeRHead, TeRTail : LongInt;
+  TeRun, TeAlive : Boolean;
+  TeState : LongInt;           { 0 hors ligne, 1 connexion, 2 en ligne, 3 echec, 4 fermee par l'hote }
+  TeShown : LongInt;           { dernier etat annonce a l'ecran }
+  TeErr : String;
+  TeBase, TeSock, TeTid, TeT0 : LongInt;
+  TeFRecv, TeFSend, TeFClose, TeFErrno : LongInt;
+  TeNetInit, TeXoff : Boolean;
+  TeTx : Array[0..1023] Of Byte;
+  TeTxN : LongInt;
+  { envoi d'un fichier texte, capture }
+  TeSfBuf, TeSfLen, TeSfPos, TeSfSize, TeCapH, TeCapN : LongInt;
+  TeCapName : String;
+  TeCapB : Array[0..511] Of Byte;
+  { selection : position = ligne virtuelle * 80 + colonne }
+  TeSelA, TeSelB : LongInt;
+  TeSelOn, TeSelDrag : Boolean;
+  TeLastSec, TeCurRow : LongInt;
+
+Function TeAttr : LongInt;
+Var F, B, T : LongInt;
+Begin
+  If TeFg < 0 Then
+  Begin
+    F := TeDefFg;
+    If TeBold And (F = 7) Then F := 15;
+  End
+  Else
+  Begin
+    F := TeAnsiVga[TeFg And 7];
+    If TeBold Or (TeFg >= 8) Then F := F Or 8;
+  End;
+  If TeBg < 0 Then B := TeDefBg Else
+  Begin
+    B := TeAnsiVga[TeBg And 7];
+    If TeBg >= 8 Then B := B Or 8;
+  End;
+  If TeRev Then
+  Begin
+    T := F; F := B; B := T;
+  End;
+  T := F Or (B Shl 4);
+  If TeUl Then T := T Or $100;
+  TeAttr := T;
+End;
+
+{ attribut d'effacement : fond courant }
+Function TeBlank : LongInt;
+Var B : LongInt;
+Begin
+  If TeBg < 0 Then B := TeDefBg Else B := TeAnsiVga[TeBg And 7];
+  If TeRev And (TeBg < 0) Then TeBlank := TeDefBg Or (TeDefFg Shl 4)
+  Else TeBlank := TeDefFg Or (B Shl 4);
+End;
+
+Procedure TeDirtyAll;
+Var K : LongInt;
+Begin
+  For K := 0 To 23 Do TeRowD[K] := True;
+End;
+
+Procedure TeClearCells(A, B : LongInt);
+Var K, T : LongInt;
+Begin
+  T := TeBlank;
+  If A < 0 Then A := 0;
+  If B > 1919 Then B := 1919;
+  For K := A To B Do
+  Begin
+    TeCh[K] := 32;
+    TeAt[K] := T;
+  End;
+  If A <= B Then
+    For K := A Div 80 To B Div 80 Do TeRowD[K] := True;
+End;
+
+Procedure TeResetEmu;
+Begin
+  TeFg := -1; TeBg := -1; TeBold := False; TeRev := False; TeUl := False;
+  TeCx := 0; TeCy := 0; TeTop := 0; TeBot := 23; TeWrapP := False;
+  TeCurOn := True; TeAppCur := False; TeAutoWrap := TeWrapOpt; TeGfxOn := False;
+  TeSx := 0; TeSy := 0; TeSFg := -1; TeSBg := -1; TeSBold := False; TeSRev := False; TeSUl := False; TeSGfx := False;
+  TeSt := 0; TeU := 0; TeUN := 0;
+  If TeDark Then Begin TeDefFg := C_LTGRAY; TeDefBg := C_BLACK; End
+  Else Begin TeDefFg := C_BLACK; TeDefBg := C_WHITE; End;
+  TeClearCells(0, 1919);
+End;
+
+{ ligne 0 de l'ecran -> defilement arriere }
+Procedure TeToHist;
+Var D : LongInt;
+Begin
+  If TeHN < TeHistMax Then
+  Begin
+    D := (TeHHead + TeHN) Mod TeHistMax;
+    Inc(TeHN);
+  End
+  Else
+  Begin
+    D := TeHHead;
+    TeHHead := (TeHHead + 1) Mod TeHistMax;
+  End;
+  MemCopy(LongInt(@TeCh[0]), LongInt(@TeHc^[D * 80]), 80);
+  MemCopy(LongInt(@TeAt[0]), LongInt(@TeHa^[D * 80]), 160);
+  If (TeView > 0) And (TeView < TeHN) Then Inc(TeView);
+End;
+
+Procedure TeScrollUp(T, B, N : LongInt);
+Var K, R : LongInt;
+Begin
+  If (T < 0) Or (B > 23) Or (T > B) Then Exit;
+  For K := 1 To N Do
+  Begin
+    If (T = 0) And (B = 23) Then TeToHist;
+    For R := T To B - 1 Do
+    Begin
+      MemCopy(LongInt(@TeCh[(R + 1) * 80]), LongInt(@TeCh[R * 80]), 80);
+      MemCopy(LongInt(@TeAt[(R + 1) * 80]), LongInt(@TeAt[R * 80]), 160);
+    End;
+    TeClearCells(B * 80, B * 80 + 79);
+  End;
+  For R := T To B Do TeRowD[R] := True;
+End;
+
+Procedure TeScrollDown(T, B, N : LongInt);
+Var K, R : LongInt;
+Begin
+  If (T < 0) Or (B > 23) Or (T > B) Then Exit;
+  For K := 1 To N Do
+  Begin
+    For R := B Downto T + 1 Do
+    Begin
+      MemCopy(LongInt(@TeCh[(R - 1) * 80]), LongInt(@TeCh[R * 80]), 80);
+      MemCopy(LongInt(@TeAt[(R - 1) * 80]), LongInt(@TeAt[R * 80]), 160);
+    End;
+    TeClearCells(T * 80, T * 80 + 79);
+  End;
+  For R := T To B Do TeRowD[R] := True;
+End;
+
+Procedure TeLF;
+Begin
+  If TeCy = TeBot Then TeScrollUp(TeTop, TeBot, 1)
+  Else If TeCy < 23 Then Inc(TeCy);
+End;
+
+Procedure TeCapByte(V : LongInt);
+Var Got : Array[0..1] Of LongInt;
+Begin
+  If TeCapH = 0 Then Exit;
+  TeCapB[TeCapN] := V;
+  Inc(TeCapN);
+  If TeCapN >= 512 Then
+  Begin
+    Dummy := DosWrite(TeCapH, LongInt(@TeCapB), TeCapN, LongInt(@Got));
+    TeCapN := 0;
+  End;
+End;
+
+Procedure TePutCh(C : LongInt);
+Var K : LongInt;
+Begin
+  If TeGfxOn And (C >= $60) And (C <= $7E) Then C := TeGfx[C - $60];
+  If TeWrapP Then
+  Begin
+    TeWrapP := False;
+    If TeAutoWrap Then
+    Begin
+      TeCx := 0;
+      TeLF;
+    End;
+  End;
+  K := TeCy * 80 + TeCx;
+  TeCh[K] := C;
+  TeAt[K] := TeAttr;
+  TeRowD[TeCy] := True;
+  If TeCx >= 79 Then TeWrapP := True Else Inc(TeCx);
+  TeCapByte(OemToAnsiCh(C));
+End;
+
+Procedure TeGoto(X, Y : LongInt);
+Begin
+  If X < 0 Then X := 0;
+  If X > 79 Then X := 79;
+  If Y < 0 Then Y := 0;
+  If Y > 23 Then Y := 23;
+  TeRowD[TeCy] := True;
+  TeCx := X; TeCy := Y; TeWrapP := False;
+  TeRowD[TeCy] := True;
+End;
+
+{ ---- emission ---- }
+
+Procedure TeFlush;
+Var K, N, Lsr : LongInt;
+Begin
+  If TeTxN = 0 Then Exit;
+  If TeState = 2 Then
+  Begin
+    If TeKind = 5 Then
+    Begin
+      If (TeSock >= 0) And (TeFSend <> 0) Then Dummy := CallSys4(TeFSend, TeSock, LongInt(@TeTx), TeTxN, 0);
+    End
+    Else
+      For K := 0 To TeTxN - 1 Do
+      Begin
+        N := 0;
+        Repeat
+          Lsr := PortIn(TeBase + 5);
+          Inc(N);
+        Until ((Lsr And $20) <> 0) Or (N > 200000);
+        If TeFlow = 2 Then
+        Begin
+          N := 0;
+          While ((PortIn(TeBase + 6) And $10) = 0) And (N < 200000) Do Inc(N);
+        End;
+        PortOut(TeBase, TeTx[K]);
+      End;
+  End;
+  TeTxN := 0;
+End;
+
+Procedure TeRaw(V : LongInt);
+Begin
+  If TeTxN >= 1024 Then TeFlush;
+  TeTx[TeTxN] := V And 255;
+  Inc(TeTxN);
+End;
+
+Procedure TeRawS(S : String);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do TeRaw(Ord(S[K]));
+End;
+
+{ un octet de donnees (IAC double en telnet) }
+Procedure TeOut(V : LongInt);
+Begin
+  V := V And 255;
+  TeRaw(V);
+  If (TeKind = 5) And (V = 255) Then TeRaw(255);
+End;
+
+Procedure TeEchoIn(V : LongInt); Forward;
+
+{ caractere tape (ANSI) : code selon le jeu de caracteres choisi }
+Procedure TeOutChar(C : LongInt);
+Var U : LongInt;
+Begin
+  C := C And 255;
+  If C = 13 Then
+  Begin
+    TeOut(13);
+    If TeOutCrLf Then TeOut(10)
+    Else If TeKind = 5 Then TeRaw(0);
+    If TeEcho Then
+    Begin
+      TeEchoIn(13);
+      TeEchoIn(10);
+    End;
+    Exit;
+  End;
+  If C < $80 Then TeOut(C)
+  Else If TeCs = 0 Then
+  Begin
+    U := C;
+    TeOut($C0 Or (U Shr 6));
+    TeOut($80 Or (U And $3F));
+  End
+  Else If TeCs = 1 Then TeOut(C)
+  Else TeOut(AnsiToOemCh(C));
+  If TeEcho Then
+  Begin
+    If C < $80 Then TeEchoIn(C) Else TeEchoIn(AnsiToOemCh(C) Or $1000);
+  End;
+End;
+
+{ ---- telnet : options ---- }
+
+Procedure TeTelCmd(Cmd, Opt : LongInt);
+Begin
+  TeRaw(255); TeRaw(Cmd); TeRaw(Opt);
+End;
+
+Procedure TeNaws;
+Begin
+  TeRaw(255); TeRaw(250); TeRaw(31); TeRaw(0); TeRaw(80); TeRaw(0); TeRaw(24); TeRaw(255); TeRaw(240);
+End;
+
+Procedure TeTelOpt(Cmd, Opt : LongInt);
+Var Fresh : Boolean;
+Begin
+  Fresh := True;
+  If (Opt >= 0) And (Opt < 64) Then
+  Begin
+    Fresh := Not TeOptDone[Opt];
+    TeOptDone[Opt] := True;
+  End;
+  Case Cmd Of
+    253 : { DO }
+      If (Opt = 24) Or (Opt = 31) Or (Opt = 3) Then
+      Begin
+        If Fresh Then TeTelCmd(251, Opt);
+        If Opt = 31 Then TeNaws;
+      End
+      Else TeTelCmd(252, Opt);
+    251 : { WILL }
+      If (Opt = 1) Or (Opt = 3) Then
+      Begin
+        If Fresh Then TeTelCmd(253, Opt);
+        If Opt = 1 Then TeEcho := False;
+      End
+      Else TeTelCmd(254, Opt);
+    254 : TeTelCmd(252, Opt);   { DONT -> WONT }
+    252 : If Opt = 1 Then TeEcho := True;   { WONT ECHO : echo local }
+  End;
+End;
+
+Procedure TeTelSb;
+Begin
+  If (TeSbN >= 2) And (TeSb[0] = 24) And (TeSb[1] = 1) Then
+  Begin
+    TeRaw(255); TeRaw(250); TeRaw(24); TeRaw(0);
+    If TeEmu = 0 Then TeRawS('VT100') Else TeRawS('DUMB');
+    TeRaw(255); TeRaw(240);
+  End;
+End;
+
+{ ---- emulation ---- }
+
+Function TeP(I, Def : LongInt) : LongInt;
+Begin
+  If (I >= TePn) Or (TePar[I] <= 0) Then TeP := Def Else TeP := TePar[I];
+End;
+
+Procedure TeSgr;
+Var I, V : LongInt;
+Begin
+  If TePn = 0 Then
+  Begin
+    TePn := 1;
+    TePar[0] := 0;
+  End;
+  I := 0;
+  While I < TePn Do
+  Begin
+    V := TePar[I];
+    If V < 0 Then V := 0;
+    Case V Of
+      0 : Begin TeFg := -1; TeBg := -1; TeBold := False; TeRev := False; TeUl := False; End;
+      1 : TeBold := True;
+      4 : TeUl := True;
+      5 : ;
+      7 : TeRev := True;
+      22 : TeBold := False;
+      24 : TeUl := False;
+      27 : TeRev := False;
+      30..37 : TeFg := V - 30;
+      39 : TeFg := -1;
+      40..47 : TeBg := V - 40;
+      49 : TeBg := -1;
+      90..97 : TeFg := V - 90 + 8;
+      100..107 : TeBg := V - 100 + 8;
+      38, 48 : { 256 couleurs ou RVB : couleur approchee }
+        Begin
+          If (I + 2 < TePn) And (TePar[I + 1] = 5) Then
+          Begin
+            If TePar[I + 2] < 16 Then
+            Begin
+              If V = 38 Then TeFg := TePar[I + 2] Else TeBg := TePar[I + 2];
+            End;
+            Inc(I, 2);
+          End
+          Else If (I + 4 < TePn) And (TePar[I + 1] = 2) Then Inc(I, 4);
+        End;
+    End;
+    Inc(I);
+  End;
+End;
+
+Procedure TeReply(S : String);
+Begin
+  TeRawS(S);
+End;
+
+Procedure TeCsi(F : LongInt);
+Var N, K, A, B : LongInt;
+Begin
+  Case Chr(F) Of
+    '@' : Begin
+            N := Min(TeP(0, 1), 80 - TeCx);
+            A := TeCy * 80;
+            For K := 79 Downto TeCx + N Do
+            Begin
+              TeCh[A + K] := TeCh[A + K - N];
+              TeAt[A + K] := TeAt[A + K - N];
+            End;
+            TeClearCells(A + TeCx, A + TeCx + N - 1);
+          End;
+    'P' : Begin
+            N := Min(TeP(0, 1), 80 - TeCx);
+            A := TeCy * 80;
+            For K := TeCx To 79 - N Do
+            Begin
+              TeCh[A + K] := TeCh[A + K + N];
+              TeAt[A + K] := TeAt[A + K + N];
+            End;
+            TeClearCells(A + 80 - N, A + 79);
+          End;
+    'X' : TeClearCells(TeCy * 80 + TeCx, TeCy * 80 + Min(79, TeCx + TeP(0, 1) - 1));
+    'L' : If (TeCy >= TeTop) And (TeCy <= TeBot) Then TeScrollDown(TeCy, TeBot, Min(TeP(0, 1), TeBot - TeCy + 1));
+    'M' : If (TeCy >= TeTop) And (TeCy <= TeBot) Then TeScrollUp(TeCy, TeBot, Min(TeP(0, 1), TeBot - TeCy + 1));
+    'S' : TeScrollUp(TeTop, TeBot, TeP(0, 1));
+    'T' : TeScrollDown(TeTop, TeBot, TeP(0, 1));
+    'A' : TeGoto(TeCx, Max(TeCy - TeP(0, 1), 0));
+    'B', 'e' : TeGoto(TeCx, TeCy + TeP(0, 1));
+    'C', 'a' : TeGoto(TeCx + TeP(0, 1), TeCy);
+    'D' : TeGoto(TeCx - TeP(0, 1), TeCy);
+    'E' : TeGoto(0, TeCy + TeP(0, 1));
+    'F' : TeGoto(0, TeCy - TeP(0, 1));
+    'G', '`' : TeGoto(TeP(0, 1) - 1, TeCy);
+    'd' : TeGoto(TeCx, TeP(0, 1) - 1);
+    'H', 'f' : TeGoto(TeP(1, 1) - 1, TeP(0, 1) - 1);
+    'J' : Case TeP(0, 0) Of
+            0 : TeClearCells(TeCy * 80 + TeCx, 1919);
+            1 : TeClearCells(0, TeCy * 80 + TeCx);
+            2, 3 : TeClearCells(0, 1919);
+          End;
+    'K' : Case TeP(0, 0) Of
+            0 : TeClearCells(TeCy * 80 + TeCx, TeCy * 80 + 79);
+            1 : TeClearCells(TeCy * 80, TeCy * 80 + TeCx);
+            2 : TeClearCells(TeCy * 80, TeCy * 80 + 79);
+          End;
+    'm' : TeSgr;
+    'r' : Begin
+            A := TeP(0, 1) - 1; B := TeP(1, 24) - 1;
+            If B > 23 Then B := 23;
+            If A < B Then
+            Begin
+              TeTop := A; TeBot := B;
+            End;
+            TeGoto(0, 0);
+          End;
+    's' : Begin TeSx := TeCx; TeSy := TeCy; End;
+    'u' : TeGoto(TeSx, TeSy);
+    'n' : If TeP(0, 0) = 5 Then TeReply(#27'[0n')
+          Else If TeP(0, 0) = 6 Then TeReply(#27'[' + IStr(TeCy + 1) + ';' + IStr(TeCx + 1) + 'R');
+    'c' : If Not TePriv Then TeReply(#27'[?1;2c');
+    'h', 'l' :
+      If TePriv Then
+        For K := 0 To TePn - 1 Do
+          Case TePar[K] Of
+            1 : TeAppCur := F = Ord('h');
+            7 : TeAutoWrap := F = Ord('h');
+            25 : Begin TeCurOn := F = Ord('h'); TeRowD[TeCy] := True; End;
+            47, 1047, 1049 :
+              Begin
+                If (TePar[K] = 1049) And (F = Ord('h')) Then Begin TeSx := TeCx; TeSy := TeCy; End;
+                TeClearCells(0, 1919);
+                If (TePar[K] = 1049) And (F = Ord('l')) Then TeGoto(TeSx, TeSy);
+              End;
+          End;
+  End;
+End;
+
+Procedure TeSaveCur;
+Begin
+  TeSx := TeCx; TeSy := TeCy; TeSFg := TeFg; TeSBg := TeBg;
+  TeSBold := TeBold; TeSRev := TeRev; TeSUl := TeUl; TeSGfx := TeGfxOn;
+End;
+
+Procedure TeRestCur;
+Begin
+  TeGoto(TeSx, TeSy);
+  TeFg := TeSFg; TeBg := TeSBg; TeBold := TeSBold; TeRev := TeSRev; TeUl := TeSUl; TeGfxOn := TeSGfx;
+End;
+
+{ un caractere decode (page 850, ou commande < 32) }
+Procedure TeEmuCh(C : LongInt);
+Begin
+  Case TeSt Of
+    0 : Begin
+          If C >= 32 Then
+          Begin
+            If C <> 127 Then TePutCh(C);
+            Exit;
+          End;
+          Case C Of
+            7 : If TeSound Then Dummy := DosBeep(880, 60);
+            8 : If TeCx > 0 Then Begin Dec(TeCx); TeWrapP := False; End;
+            9 : Begin
+                  TeCx := Min(79, (TeCx Div 8 + 1) * 8);
+                  TeCapByte(9);
+                End;
+            10, 11, 12 : Begin
+                           TeLF;
+                           TeWrapP := False;
+                           TeCapByte(13); TeCapByte(10);
+                         End;
+            13 : Begin
+                   TeCx := 0;
+                   TeWrapP := False;
+                   If TeInCrLf Then
+                   Begin
+                     TeLF;
+                     TeCapByte(13); TeCapByte(10);
+                   End;
+                 End;
+            14 : TeGfxOn := True;
+            15 : TeGfxOn := False;
+            27 : If TeEmu = 0 Then TeSt := 1;
+          End;
+        End;
+    1 : Begin   { apres ESC }
+          TeSt := 0;
+          Case Chr(C) Of
+            '[' : Begin TeSt := 2; TePn := 0; TePriv := False; TePar[0] := -1; End;
+            ']', 'P', '_', '^' : TeSt := 4;
+            '(' : TeSt := 3;
+            ')', '*', '+', '#' : TeSt := 5;
+            '7' : TeSaveCur;
+            '8' : TeRestCur;
+            'D' : TeLF;
+            'E' : Begin TeCx := 0; TeLF; End;
+            'M' : If TeCy = TeTop Then TeScrollDown(TeTop, TeBot, 1) Else If TeCy > 0 Then TeGoto(TeCx, TeCy - 1);
+            'c' : TeResetEmu;
+          End;
+        End;
+    2 : Begin   { CSI }
+          If (C >= Ord('0')) And (C <= Ord('9')) Then
+          Begin
+            If TePn = 0 Then
+            Begin
+              TePn := 1;
+              TePar[0] := 0;
+            End;
+            If TePar[TePn - 1] < 0 Then TePar[TePn - 1] := 0;
+            If TePar[TePn - 1] < 100000 Then TePar[TePn - 1] := TePar[TePn - 1] * 10 + C - 48;
+          End
+          Else If C = Ord(';') Then
+          Begin
+            If TePn = 0 Then
+            Begin
+              TePn := 1;
+              TePar[0] := -1;
+            End;
+            If TePn < 16 Then
+            Begin
+              TePar[TePn] := -1;
+              Inc(TePn);
+            End;
+          End
+          Else If (C = Ord('?')) Or (C = Ord('>')) Or (C = Ord('=')) Then TePriv := True
+          Else If (C >= $40) And (C <= $7E) Then
+          Begin
+            TeSt := 0;
+            TeCsi(C);
+          End
+          Else If C = 24 Then TeSt := 0
+          Else If C < 32 Then
+          Begin
+            TeSt := 0;
+            TeEmuCh(C);
+            TeSt := 2;
+          End;
+        End;
+    3 : Begin   { ESC ( : jeu G0 }
+          TeGfxOn := C = Ord('0');
+          TeSt := 0;
+        End;
+    4 : Begin   { chaine OSC/DCS : jusqu'a BEL ou ESC \ }
+          If C = 7 Then TeSt := 0
+          Else If C = 27 Then TeSt := 6;
+        End;
+    5 : TeSt := 0;
+    6 : If C = Ord('\') Then TeSt := 0 Else TeSt := 4;
+  End;
+End;
+
+Procedure TeEchoIn(V : LongInt);
+Begin
+  If (V And $1000) <> 0 Then TePutCh(V And 255) Else TeEmuCh(V);
+End;
+
+{ caractere UTF-8 -> page 850 }
+Function TeUni(U : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  If U < 128 Then R := U
+  Else If U < 256 Then R := AnsiToOemCh(U)
+  Else
+    Case U Of
+      $2500, $2501 : R := 196;
+      $2502, $2503 : R := 179;
+      $250C : R := 218; $2510 : R := 191; $2514 : R := 192; $2518 : R := 217;
+      $251C : R := 195; $2524 : R := 180; $252C : R := 194; $2534 : R := 193; $253C : R := 197;
+      $2550 : R := 205; $2551 : R := 186; $2554 : R := 201; $2557 : R := 187; $255A : R := 200; $255D : R := 188;
+      $2588 : R := 219; $2591 : R := 176; $2592 : R := 177; $2593 : R := 178;
+      $2580 : R := 223; $2584 : R := 220;
+      $2018, $2019 : R := 39; $201C, $201D : R := 34; $2013, $2014 : R := 45;
+      $2026 : R := 250; $2022 : R := 7; $20AC : R := Ord('E');
+      $2191 : R := 24; $2193 : R := 25; $2192 : R := 26; $2190 : R := 27;
+    Else R := Ord('?');
+    End;
+  TeUni := R;
+End;
+
+{ octet recu (apres telnet) }
+Procedure TeByte(V : LongInt);
+Begin
+  If TeCs = 0 Then
+  Begin
+    If TeUN > 0 Then
+    Begin
+      If (V And $C0) = $80 Then
+      Begin
+        TeU := (TeU Shl 6) Or (V And $3F);
+        Dec(TeUN);
+        If TeUN = 0 Then TeEmuCh(TeUni(TeU));
+        Exit;
+      End;
+      TeUN := 0;
+      TeEmuCh(Ord('?'));
+    End;
+    If V < $80 Then TeEmuCh(V)
+    Else If (V And $E0) = $C0 Then Begin TeU := V And $1F; TeUN := 1; End
+    Else If (V And $F0) = $E0 Then Begin TeU := V And $0F; TeUN := 2; End
+    Else If (V And $F8) = $F0 Then Begin TeU := V And $07; TeUN := 3; End
+    Else TeEmuCh(Ord('?'));
+  End
+  Else If (TeCs = 1) And (V >= $80) Then
+  Begin
+    If V < $A0 Then TeEmuCh(Ord('?')) Else TeEmuCh(AnsiToOemCh(V));
+  End
+  Else TeEmuCh(V);
+End;
+
+{ octet recu de la liaison }
+Procedure TeRecv(V : LongInt);
+Begin
+  If TeKind <> 5 Then
+  Begin
+    If (TeFlow = 1) And ((V = 17) Or (V = 19)) Then
+    Begin
+      TeXoff := V = 19;
+      Exit;
+    End;
+    TeByte(V);
+    Exit;
+  End;
+  Case TeTs Of
+    0 : If V = 255 Then TeTs := 1 Else TeByte(V);
+    1 : If V = 255 Then
+        Begin
+          TeTs := 0;
+          TeByte(255);
+        End
+        Else If (V >= 251) And (V <= 254) Then
+        Begin
+          TeTCmd := V;
+          TeTs := 2;
+        End
+        Else If V = 250 Then
+        Begin
+          TeSbN := 0;
+          TeTs := 3;
+        End
+        Else TeTs := 0;
+    2 : Begin
+          TeTelOpt(TeTCmd, V);
+          TeTs := 0;
+        End;
+    3 : If V = 255 Then TeTs := 4
+        Else If TeSbN < 32 Then
+        Begin
+          TeSb[TeSbN] := V;
+          Inc(TeSbN);
+        End;
+    4 : If V = 240 Then
+        Begin
+          TeTelSb;
+          TeTs := 0;
+        End
+        Else TeTs := 3;
+  End;
+End;
+
+{ ---- fil de lecture ---- }
+
+Procedure TeRingPut(V : LongInt);
+Var N : LongInt;
+Begin
+  N := (TeRTail + 1) And 16383;
+  If N <> TeRHead Then
+  Begin
+    TeRing^[TeRTail] := V;
+    TeRTail := N;
+  End;
+End;
+
+Function TeResolve(H : String) : LongInt;
+Var P, A, F : LongInt;
+Begin
+  TeResolve := 0;
+  F := DynProc('TCPIP32', 'inet_addr');
+  If F <> 0 Then
+  Begin
+    A := CallSys4(F, Z(H), 0, 0, 0);
+    If (A <> -1) And (A <> 0) Then
+    Begin
+      TeResolve := A;
+      Exit;
+    End;
+  End;
+  F := DynProc('TCPIP32', 'gethostbyname');
+  If F = 0 Then Exit;
+  P := CallSys4(F, Z(H), 0, 0, 0);
+  If P = 0 Then Exit;
+  A := RdL(P + 16);
+  If A = 0 Then Exit;
+  A := RdL(A);
+  If A = 0 Then Exit;
+  TeResolve := RdL(A);
+End;
+
+Function TeThread(Arg : LongInt) : LongInt;
+Var K, N, Ip, F, S, One : LongInt; Buf : Array[0..511] Of Byte; Sa : Array[0..15] Of Byte;
+Begin
+  TeThread := 0;
+  If TeKind = 5 Then
+  Begin
+    If Not TeNetInit Then
+    Begin
+      F := DynProc('TCPIP32', 'sock_init');
+      If (F = 0) Or (CallSys4(F, 0, 0, 0, 0) <> 0) Then
+      Begin
+        TeErr := 'r'#130'seau absent (TCPIP32.DLL ou carte non configur'#130'e)';
+        TeState := 3;
+        TeAlive := False;
+        Exit;
+      End;
+      TeNetInit := True;
+    End;
+    TeFRecv := DynProc('TCPIP32', 'recv');
+    TeFSend := DynProc('TCPIP32', 'send');
+    TeFClose := DynProc('TCPIP32', 'soclose');
+    TeFErrno := DynProc('TCPIP32', 'sock_errno');
+    Ip := TeResolve(TeHost);
+    If Ip = 0 Then
+    Begin
+      TeErr := 'h'#147'te ' + TeHost + ' introuvable';
+      TeState := 3;
+      TeAlive := False;
+      Exit;
+    End;
+    S := CallSys4(DynProc('TCPIP32', 'socket'), 2, 1, 0, 0);
+    If S < 0 Then
+    Begin
+      TeErr := 'socket refus'#130'e';
+      TeState := 3;
+      TeAlive := False;
+      Exit;
+    End;
+    FillChar(Sa, 16, 0);
+    Sa[0] := 16; Sa[1] := 2;
+    Sa[2] := (TePort Shr 8) And 255; Sa[3] := TePort And 255;
+    WrL(LongInt(@Sa) + 4, Ip);
+    If CallSys4(DynProc('TCPIP32', 'connect'), S, LongInt(@Sa), 16, 0) <> 0 Then
+    Begin
+      Dummy := CallSys4(TeFClose, S, 0, 0, 0);
+      TeErr := 'connexion refus'#130'e ou sans r'#130'ponse';
+      TeState := 3;
+      TeAlive := False;
+      Exit;
+    End;
+    One := 1;
+    Dummy := CallSys4(DynProc('TCPIP32', 'ioctl'), S, $8004667E, LongInt(@One), 4);
+    If Not TeRun Then
+    Begin
+      Dummy := CallSys4(TeFClose, S, 0, 0, 0);
+      TeAlive := False;
+      Exit;
+    End;
+    TeSock := S;
+    TeState := 2;
+    While TeRun Do
+    Begin
+      N := CallSys4(TeFRecv, S, LongInt(@Buf), 512, 0);
+      If N > 0 Then
+      Begin
+        For K := 0 To N - 1 Do TeRingPut(Buf[K]);
+        Continue;
+      End;
+      If N = 0 Then
+      Begin
+        TeState := 4;
+        Break;
+      End;
+      If (TeFErrno <> 0) And (CallSys4(TeFErrno, 0, 0, 0, 0) <> 10035) Then
+      Begin
+        TeState := 4;
+        Break;
+      End;
+      Dummy := DosSleep(20);
+    End;
+  End
+  Else
+  Begin
+    TeState := 2;
+    While TeRun Do
+    Begin
+      K := 0;
+      While (K < 2048) And ((PortIn(TeBase + 5) And 1) <> 0) Do
+      Begin
+        TeRingPut(PortIn(TeBase));
+        Inc(K);
+      End;
+      Dummy := DosSleep(5);
+    End;
+  End;
+  TeAlive := False;
+End;
+
+{ ---- affichage ---- }
+
+Function TeVLines : LongInt;
+Begin
+  TeVLines := TeHN + 24;
+End;
+
+{ ligne virtuelle V (0 = plus ancienne du defilement arriere) : adresses
+  des caracteres et des attributs }
+Procedure TeLineAt(V : LongInt; Var Pc, Pa : LongInt);
+Var D : LongInt;
+Begin
+  If V < TeHN Then
+  Begin
+    D := (TeHHead + V) Mod TeHistMax;
+    Pc := LongInt(@TeHc^[D * 80]); Pa := LongInt(@TeHa^[D * 80]);
+  End
+  Else
+  Begin
+    Pc := LongInt(@TeCh[(V - TeHN) * 80]); Pa := LongInt(@TeAt[(V - TeHN) * 80]);
+  End;
+End;
+
+Function TeInSel(P : LongInt) : Boolean;
+Var A, B : LongInt;
+Begin
+  TeInSel := False;
+  If Not TeSelOn Then Exit;
+  A := Min(TeSelA, TeSelB); B := Max(TeSelA, TeSelB);
+  TeInSel := (P >= A) And (P < B);
+End;
+
+Procedure TeDrawRow(W, R : LongInt);
+Var V, Pc, Pa, X, C, A, Fg, Bg, Row, Bits, B, Q, T, Ox, Oy : LongInt; Cur : Boolean;
+Begin
+  V := TeHN - TeView + R;
+  TeLineAt(V, Pc, Pa);
+  For X := 0 To 79 Do
+  Begin
+    C := PB(Pc + X)^;
+    A := RdW(Pa + X * 2);
+    Fg := A And 15; Bg := (A Shr 4) And 15;
+    If TeInSel(V * 80 + X) Then
+    Begin
+      T := Fg; Fg := Bg; Bg := T;
+    End;
+    Cur := TeCurOn And (TeView = 0) And (R = TeCy) And (X = TeCx) And (TeState = 2);
+    For Row := 0 To TeChH - 1 Do
+    Begin
+      Bits := Font[C * 16 + Row + 1];
+      If ((A And $100) <> 0) And (Row = TeChH - 1) Then Bits := $FF;
+      If Cur And (Row >= TeChH - 3) Then Bits := Bits Xor $FF;
+      Q := Row * (80 * TeCw) + X * TeCw;
+      For B := 0 To TeCw - 1 Do
+      Begin
+        If (Bits And ($80 Shr B)) <> 0 Then TeRowImg^[Q + B] := Fg Else TeRowImg^[Q + B] := Bg;
+      End;
+    End;
+  End;
+  Ox := WCX1[W]; Oy := WCY1[W] + R * TeChH;
+  ClipSet(W, WCX1[W], WCY1[W], WCX2[W], WCY2[W] - TeStH);
+  CBlit(Ox, Oy, 80 * TeCw, TeChH, LongInt(TeRowImg), 80 * TeCw);
+End;
+
+Function Te2(V : LongInt) : String;
+Begin
+  If V < 10 Then Te2 := '0' + IStr(V) Else Te2 := IStr(V);
+End;
+
+Function TeLinkName : String;
+Var S : String;
+Begin
+  If TeKind = 5 Then S := 'Telnet ' + TeHost + ':' + IStr(TePort)
+  Else
+  Begin
+    S := 'COM' + IStr(TeKind) + ' ' + IStr(TeBaud) + ' ' + IStr(TeData);
+    Case TePari Of
+      0 : S := S + '-N-';
+      1 : S := S + '-O-';
+      2 : S := S + '-E-';
+      3 : S := S + '-M-';
+    Else S := S + '-S-';
+    End;
+    S := S + IStr(TeStop);
+  End;
+  TeLinkName := S;
+End;
+
+Procedure TeStatus(W : LongInt);
+Var S : String; Y, T : LongInt;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  Y := WCY2[W] - TeStH;
+  ClipSet(W, WCX1[W], Y, WCX2[W], WCY2[W]);
+  CFill(WCX1[W], Y, WCX2[W], WCY2[W], C_LTGRAY);
+  CHLine(WCX1[W], WCX2[W] - 1, Y, C_GRAY);
+  S := TeLinkName;
+  Case TeState Of
+    0 : S := S + '  -  hors ligne';
+    1 : S := S + '  -  connexion...';
+    2 : Begin
+          T := (KTicks - TeT0) Div 1000;
+          S := S + '  -  en ligne ' + Te2(T Div 3600) + ':' + Te2((T Div 60) Mod 60) + ':' + Te2(T Mod 60);
+        End;
+    3 : S := S + '  -  '#130'chec';
+    4 : S := S + '  -  ferm'#130'e';
+  End;
+  If TeEmu = 0 Then S := S + '  VT-100' Else S := S + '  TTY';
+  If TeCapH <> 0 Then S := S + '  [capture]';
+  If TeSfBuf <> 0 Then S := S + '  [envoi ' + IStr(TeSfPos * 100 Div Max(1, TeSfLen)) + ' %]';
+  If TeView > 0 Then S := S + '  [historique]';
+  Dummy := CText(WCX1[W] + 4, Y + 1, S, C_BLACK, -1, False);
+End;
+
+Procedure TePaintRows(W : LongInt; All : Boolean);
+Var R : LongInt;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  { le curseur a pu changer de ligne : effacer l'ancien, dessiner le
+    nouveau }
+  If (TeCurRow >= 0) And (TeCurRow < 24) Then TeRowD[TeCurRow] := True;
+  TeRowD[TeCy] := True;
+  TeCurRow := TeCy;
+  For R := 0 To 23 Do
+    If All Or TeRowD[R] Then
+    Begin
+      TeDrawRow(W, R);
+      TeRowD[R] := False;
+    End;
+End;
+
+Procedure TeScrollBar(W : LongInt);
+Begin
+  SbSet(W, 1, 0, Max(1, TeHN), TeHN - TeView, True);
+End;
+
+Procedure TeTitle(W : LongInt);
+Var S : String;
+Begin
+  If TeFile = '' Then S := '(Sans titre)' Else S := BaseName(TeFile);
+  SetWStr(W, 'Terminal - ' + S);
+  DrawNC(W);
+End;
+
+{ ---- liaison ---- }
+
+Procedure TeNote(S : String);
+Var K : LongInt; Sv : Boolean;
+Begin
+  Sv := TeGfxOn;
+  TeGfxOn := False;
+  If TeCx > 0 Then
+  Begin
+    TeCx := 0;
+    TeLF;
+  End;
+  For K := 1 To Length(S) Do TePutCh(Ord(S[K]));
+  TeCx := 0;
+  TeWrapP := False;
+  TeLF;
+  TeGfxOn := Sv;
+End;
+
+Procedure TeHangup(W : LongInt);
+Var K : LongInt;
+Begin
+  TeRun := False;
+  K := 0;
+  While TeAlive And (K < 50) Do
+  Begin
+    Dummy := DosSleep(10);
+    Inc(K);
+  End;
+  If (TeKind = 5) And (TeSock >= 0) And (TeFClose <> 0) And Not TeAlive Then Dummy := CallSys4(TeFClose, TeSock, 0, 0, 0);
+  If (TeKind <> 5) And (TeBase <> 0) Then PortOut(TeBase + 4, 0);
+  TeSock := -1;
+  If TeState <> 0 Then
+  Begin
+    TeState := 0;
+    TeShown := 0;
+    TeNote('*** D'#130'connect'#130' ***');
+  End;
+  If TeSfBuf <> 0 Then
+  Begin
+    FreeMem(Pointer(TeSfBuf), TeSfSize + 16);
+    TeSfBuf := 0;
+  End;
+End;
+
+Function TeConnect(W : LongInt) : Boolean;
+Var D, Lcr : LongInt;
+Begin
+  TeConnect := False;
+  If TeState = 2 Then
+  Begin
+    TeConnect := True;
+    Exit;
+  End;
+  If TeAlive Then
+  Begin
+    Dummy := MsgBox(HW(W), 'La connexion pr'#130'c'#130'dente n''est pas encore ferm'#130'e ; r'#130'essayez dans un instant.', 'Terminal', $30);
+    Exit;
+  End;
+  If TeKind = 1 Then
+  Begin
+    Dummy := MsgBox(HW(W), 'COM1 est r'#130'serv'#130' par le noyau d''OS2-Zero (journal et console s'#130'rie).' + #13 +
+      'Choisissez COM2, COM3 ou COM4, ou une connexion telnet, dans Param'#138'tres - Communications.', 'Terminal', $30);
+    Exit;
+  End;
+  TeRHead := 0; TeRTail := 0; TeTs := 0; TeXoff := False; TeTxN := 0;
+  If TeKind = 5 Then
+  Begin
+    If TeHost = '' Then
+    Begin
+      Dummy := MsgBox(HW(W), 'Indiquez l''h'#147'te telnet dans Param'#138'tres - Communications.', 'Terminal', $30);
+      Exit;
+    End;
+    FillChar(TeOptDone, SizeOf(TeOptDone), 0);
+    TeState := 1;
+    TeShown := 1;
+    TeNote('*** Connexion '#133' ' + TeHost + ' (port ' + IStr(TePort) + ')... ***');
+  End
+  Else
+  Begin
+    TeBase := TeBases[TeKind];
+    PortOut(TeBase + 7, $5A);
+    If PortIn(TeBase + 7) <> $5A Then
+    Begin
+      Dummy := MsgBox(HW(W), 'Aucun port COM' + IStr(TeKind) + ' (16550) '#133' l''adresse ' + HexN(TeBase, 3) + 'h.', 'Terminal', $30);
+      Exit;
+    End;
+    D := 115200 Div TeBaud;
+    PortOut(TeBase + 1, 0);
+    PortOut(TeBase + 3, $80);
+    PortOut(TeBase, D And 255);
+    PortOut(TeBase + 1, D Shr 8);
+    Lcr := TeData - 5;
+    If TeStop = 2 Then Lcr := Lcr Or 4;
+    Case TePari Of
+      1 : Lcr := Lcr Or $08;
+      2 : Lcr := Lcr Or $18;
+      3 : Lcr := Lcr Or $28;
+      4 : Lcr := Lcr Or $38;
+    End;
+    PortOut(TeBase + 3, Lcr);
+    PortOut(TeBase + 2, $C7);
+    PortOut(TeBase + 4, 3);
+    While (PortIn(TeBase + 5) And 1) <> 0 Do Dummy := PortIn(TeBase);
+    TeState := 1;
+  End;
+  TeRun := True;
+  TeAlive := True;
+  TeT0 := KTicks;
+  If DosCreateThread(LongInt(@TeTid), LongInt(@TeThread), 0, 0, 65536) <> 0 Then
+  Begin
+    TeRun := False;
+    TeAlive := False;
+    TeState := 0;
+    Dummy := MsgBox(HW(W), 'Impossible de cr'#130'er le fil de lecture.', 'Terminal', $10);
+    Exit;
+  End;
+  TeConnect := True;
+End;
+
+{ minuterie : vider l'anneau, suivre l'etat, envoyer le fichier }
+Procedure TeTick(W : LongInt);
+Var K, N, S : LongInt; Ch : Boolean;
+Begin
+  If TeState <> TeShown Then
+  Begin
+    TeShown := TeState;
+    Case TeState Of
+      2 : Begin
+            TeT0 := KTicks;
+            TeNote('*** Connect'#130' : ' + TeLinkName + ' ***');
+          End;
+      3 : Begin
+            TeNote('*** Echec : ' + TeErr + ' ***');
+            TeState := 0; TeShown := 0;
+          End;
+      4 : Begin
+            TeNote('*** Connexion ferm'#130'e par l''h'#147'te ***');
+            TeRun := False;
+            If (TeSock >= 0) And (TeFClose <> 0) Then Dummy := CallSys4(TeFClose, TeSock, 0, 0, 0);
+            TeSock := -1;
+            TeState := 0; TeShown := 0;
+          End;
+    End;
+    TeStatus(W);
+  End;
+  N := 0;
+  Ch := False;
+  While (TeRHead <> TeRTail) And (N < 8192) Do
+  Begin
+    TeRecv(TeRing^[TeRHead]);
+    TeRHead := (TeRHead + 1) And 16383;
+    Inc(N);
+    Ch := True;
+  End;
+  { envoi d'un fichier texte : fin de ligne = CR }
+  If (TeSfBuf <> 0) And (TeState = 2) And Not TeXoff Then
+  Begin
+    If TeKind = 5 Then S := 512 Else S := Max(8, TeBaud Div 200);
+    K := 0;
+    While (K < S) And (TeSfPos < TeSfLen) Do
+    Begin
+      N := RdB(TeSfBuf + TeSfPos);
+      Inc(TeSfPos);
+      If N = 10 Then
+      Begin
+        If (TeSfPos < 2) Or (RdB(TeSfBuf + TeSfPos - 2) <> 13) Then TeOutChar(13);
+      End
+      Else If N = 13 Then TeOutChar(13)
+      Else If N <> 26 Then TeOutChar(N);
+      Inc(K);
+    End;
+    If TeSfPos >= TeSfLen Then
+    Begin
+      FreeMem(Pointer(TeSfBuf), TeSfSize + 16);
+      TeSfBuf := 0;
+      TeNote('*** Fichier envoy'#130' ***');
+    End;
+    Ch := True;
+  End;
+  TeFlush;
+  If Ch Then
+  Begin
+    If TeView = 0 Then TePaintRows(W, False) Else TePaintRows(W, True);
+    TeScrollBar(W);
+  End;
+  K := KTicks Div 1000;
+  If K <> TeLastSec Then
+  Begin
+    TeLastSec := K;
+    TeStatus(W);
+  End;
+End;
+
+{ ---- parametres (.TRM : format INI, section [Terminal]) ---- }
+
+Procedure TeDefaults;
+Begin
+  TeKind := 5; TeBaud := 9600; TeData := 8; TePari := 0; TeStop := 1; TeFlow := 0;
+  TeHost := ''; TePort := 23; TeEmu := 0; TeCs := 0;
+  TeWrapOpt := True; TeEcho := False; TeInCrLf := False; TeOutCrLf := False; TeSound := True; TeBsDel := True; TeDark := False;
+End;
+
+Function TeIniB(F, K : String; Def : Boolean) : Boolean;
+Begin
+  TeIniB := ValInt(IniGet(F, 'Terminal', K, IStr(Ord(Def))), Ord(Def)) <> 0;
+End;
+
+Procedure TeLoadTrm(F : String);
+Begin
+  TeKind := Max(1, Min(5, ValInt(IniGet(F, 'Terminal', 'Port', '5'), 5)));
+  TeBaud := ValInt(IniGet(F, 'Terminal', 'Vitesse', '9600'), 9600);
+  If (TeBaud < 50) Or (TeBaud > 115200) Then TeBaud := 9600;
+  TeData := ValInt(IniGet(F, 'Terminal', 'Donnees', '8'), 8);
+  If (TeData < 5) Or (TeData > 8) Then TeData := 8;
+  TePari := Max(0, Min(4, ValInt(IniGet(F, 'Terminal', 'Parite', '0'), 0)));
+  TeStop := Max(1, Min(2, ValInt(IniGet(F, 'Terminal', 'Arret', '1'), 1)));
+  TeFlow := Max(0, Min(2, ValInt(IniGet(F, 'Terminal', 'Flux', '0'), 0)));
+  TeHost := IniGet(F, 'Terminal', 'Hote', '');
+  TePort := Max(1, Min(65535, ValInt(IniGet(F, 'Terminal', 'PortTCP', '23'), 23)));
+  TeEmu := Max(0, Min(1, ValInt(IniGet(F, 'Terminal', 'Emulation', '0'), 0)));
+  TeCs := Max(0, Min(2, ValInt(IniGet(F, 'Terminal', 'Caracteres', '0'), 0)));
+  TeWrapOpt := TeIniB(F, 'Retour', True);
+  TeEcho := TeIniB(F, 'Echo', False);
+  TeInCrLf := TeIniB(F, 'CrLfRecu', False);
+  TeOutCrLf := TeIniB(F, 'CrLfEmis', False);
+  TeSound := TeIniB(F, 'Son', True);
+  TeBsDel := TeIniB(F, 'RetourDel', True);
+  TeDark := TeIniB(F, 'FondNoir', False);
+End;
+
+Procedure TeSaveTrm(F : String);
+Begin
+  IniPut(F, 'Terminal', 'Port', IStr(TeKind), False, False);
+  IniPut(F, 'Terminal', 'Vitesse', IStr(TeBaud), False, False);
+  IniPut(F, 'Terminal', 'Donnees', IStr(TeData), False, False);
+  IniPut(F, 'Terminal', 'Parite', IStr(TePari), False, False);
+  IniPut(F, 'Terminal', 'Arret', IStr(TeStop), False, False);
+  IniPut(F, 'Terminal', 'Flux', IStr(TeFlow), False, False);
+  IniPut(F, 'Terminal', 'Hote', TeHost, False, False);
+  IniPut(F, 'Terminal', 'PortTCP', IStr(TePort), False, False);
+  IniPut(F, 'Terminal', 'Emulation', IStr(TeEmu), False, False);
+  IniPut(F, 'Terminal', 'Caracteres', IStr(TeCs), False, False);
+  IniPut(F, 'Terminal', 'Retour', IStr(Ord(TeWrapOpt)), False, False);
+  IniPut(F, 'Terminal', 'Echo', IStr(Ord(TeEcho)), False, False);
+  IniPut(F, 'Terminal', 'CrLfRecu', IStr(Ord(TeInCrLf)), False, False);
+  IniPut(F, 'Terminal', 'CrLfEmis', IStr(Ord(TeOutCrLf)), False, False);
+  IniPut(F, 'Terminal', 'Son', IStr(Ord(TeSound)), False, False);
+  IniPut(F, 'Terminal', 'RetourDel', IStr(Ord(TeBsDel)), False, False);
+  IniPut(F, 'Terminal', 'FondNoir', IStr(Ord(TeDark)), False, False);
+End;
+
+Function TeSave(W : LongInt; Ask : Boolean) : Boolean;
+Var F : String;
+Begin
+  TeSave := False;
+  F := TeFile;
+  If Ask Or (F = '') Then
+  Begin
+    If F = '' Then F := '*.TRM';
+    If Not HostFileName(W, True, 'Enregistrer sous', 'Param'#138'tres de Terminal (*.TRM)|*.TRM|', F) Then Exit;
+    If ExtOf(F) = '' Then F := F + '.TRM';
+  End;
+  TeSaveTrm(F);
+  TeFile := F;
+  TeTrmDirty := False;
+  TeTitle(W);
+  TeSave := True;
+End;
+
+Function TeQuery(W : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  TeQuery := True;
+  If Not TeTrmDirty Then Exit;
+  R := MsgBox(HW(W), 'Les param'#138'tres ont chang'#130'. Les enregistrer ?', 'Terminal', $33);
+  If R = IDCANCEL Then TeQuery := False
+  Else If R = IDYES Then TeQuery := TeSave(W, False);
+End;
+
+{ ---- boites de dialogue ---- }
+
+Procedure TeCommDlg(W : LongInt);
+Var D, Id, K, Cb, Cd_, Cp, Cs, Cf, Eh, Ep : LongInt; R : Array[1..5] Of LongInt; Was : Boolean;
+Begin
+  D := HostDlgNew(W, 'Communications', 400, 244);
+  If D = 0 Then Exit;
+  Dummy := Grp(D, 'Connexion', 8, 4, 146, 140);
+  For K := 1 To 4 Do R[K] := Rad(D, 'COM' + IStr(K), 16, 4 + K * 20, 132, 200 + K, TeKind = K, K = 1);
+  R[5] := Rad(D, 'Telnet (TCP/IP)', 16, 104, 136, 205, TeKind = 5, False);
+  Lbl(D, '&Vitesse (bauds) :', 160, 10, 136);
+  Cb := Combo(D, 296, 6, 96, 210);
+  For K := 0 To 10 Do
+  Begin
+    CbAdd(Cb, IStr(TeBauds[K]));
+    If TeBauds[K] = TeBaud Then CbSet(Cb, K);
+  End;
+  Lbl(D, '&Bits de donn'#130'es :', 160, 38, 136);
+  Cd_ := Combo(D, 296, 34, 96, 211);
+  CbAdd(Cd_, '7'); CbAdd(Cd_, '8');
+  CbSet(Cd_, Ord(TeData = 8));
+  Lbl(D, '&Parit'#130' :', 160, 66, 136);
+  Cp := Combo(D, 296, 62, 96, 212);
+  CbAdd(Cp, 'Aucune'); CbAdd(Cp, 'Impaire'); CbAdd(Cp, 'Paire'); CbAdd(Cp, 'Marque'); CbAdd(Cp, 'Espace');
+  CbSet(Cp, TePari);
+  Lbl(D, 'Bits d''&arr'#136't :', 160, 94, 136);
+  Cs := Combo(D, 296, 90, 96, 213);
+  CbAdd(Cs, '1'); CbAdd(Cs, '2');
+  CbSet(Cs, TeStop - 1);
+  Lbl(D, '&Contr'#147'le de flux :', 160, 122, 136);
+  Cf := Combo(D, 296, 118, 96, 214);
+  CbAdd(Cf, 'Aucun'); CbAdd(Cf, 'Xon/Xoff'); CbAdd(Cf, 'Mat'#130'riel');
+  CbSet(Cf, TeFlow);
+  Lbl(D, '&H'#147'te telnet :', 8, 160, 110);
+  Eh := Edt(D, TeHost, 120, 156, 170, 215);
+  Lbl(D, 'P&ort :', 300, 160, 48);
+  Ep := Edt(D, IStr(TePort), 348, 156, 44, 216);
+  Lbl(D, 'COM1 : journal du noyau. COM2 '#133' COM4 : scrut'#130's.', 8, 186, 384);
+  Dummy := Btn(D, 'OK', 206, 210, 90, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 302, 210, 90, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id >= 201) And (Id <= 205) Then
+      For K := 1 To 5 Do SetChk(R[K], K = Id - 200);
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    Was := TeState <> 0;
+    If Was Then TeHangup(W);
+    For K := 1 To 5 Do
+      If IsChk(R[K]) Then TeKind := K;
+    K := CbSel(Cb);
+    If (K >= 0) And (K <= 10) Then TeBaud := TeBauds[K];
+    If CbSel(Cd_) = 0 Then TeData := 7 Else TeData := 8;
+    TePari := Max(0, CbSel(Cp));
+    TeStop := Max(0, CbSel(Cs)) + 1;
+    TeFlow := Max(0, CbSel(Cf));
+    TeHost := Trim(WText(Eh));
+    TePort := Max(1, Min(65535, ValInt(WText(Ep), 23)));
+    TeTrmDirty := True;
+    If Was Then Dummy := Ord(TeConnect(W));
+  End;
+  HostDlgEnd(D);
+  TeStatus(W);
+End;
+
+Procedure TeEmuDlg(W : LongInt);
+Var D, Id, R0, R1, C0, C1, C2, Em, Cs : LongInt;
+
+  { deux groupes de boutons radio dans la meme boite : les cocher soi-meme }
+  Procedure Show;
+  Begin
+    SetChk(R0, Em = 0); SetChk(R1, Em = 1);
+    SetChk(C0, Cs = 0); SetChk(C1, Cs = 1); SetChk(C2, Cs = 2);
+  End;
+
+Begin
+  D := HostDlgNew(W, 'Emulation du terminal', 300, 196);
+  If D = 0 Then Exit;
+  Em := TeEmu; Cs := TeCs;
+  Dummy := Grp(D, 'Emulation', 8, 4, 284, 64);
+  R0 := Rad(D, 'DEC &VT-100 (ANSI, couleurs)', 20, 22, 260, 301, Em = 0, True);
+  R1 := Rad(D, '&TTY (texte seul)', 20, 42, 260, 302, Em = 1, False);
+  Dummy := Grp(D, 'Caract'#138'res re'#135'us et envoy'#130's', 8, 74, 284, 84);
+  C0 := Rad(D, '&UTF-8', 20, 92, 260, 303, Cs = 0, False);
+  C1 := Rad(D, '&ISO 8859-1 (ANSI)', 20, 112, 260, 304, Cs = 1, False);
+  C2 := Rad(D, '&Page de codes 850', 20, 132, 260, 305, Cs = 2, False);
+  Dummy := Btn(D, 'OK', 104, 164, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 200, 164, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id = 301) Or (Id = 302) Then Em := Id - 301;
+    If (Id >= 303) And (Id <= 305) Then Cs := Id - 303;
+    If (Id >= 301) And (Id <= 305) Then Show;
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    TeEmu := Em;
+    TeCs := Cs;
+    TeSt := 0;
+    TeTrmDirty := True;
+  End;
+  HostDlgEnd(D);
+  TeStatus(W);
+End;
+
+Procedure TePrefDlg(W : LongInt);
+Var D, Id, K1, K2, K3, K4, K5, K6, K7 : LongInt; Old : Boolean;
+Begin
+  D := HostDlgNew(W, 'Pr'#130'f'#130'rences du terminal', 320, 214);
+  If D = 0 Then Exit;
+  K1 := Chk(D, '&Retour '#133' la ligne automatique', 12, 10, 296, 401, TeWrapOpt);
+  K2 := Chk(D, '&Echo local', 12, 32, 296, 402, TeEcho);
+  K3 := Chk(D, '&CR -> CR/LF en r'#130'ception', 12, 54, 296, 403, TeInCrLf);
+  K4 := Chk(D, 'CR -> CR/LF en '#130'&mission', 12, 76, 296, 404, TeOutCrLf);
+  K5 := Chk(D, '&Son (BEL)', 12, 98, 296, 405, TeSound);
+  K6 := Chk(D, 'Retour arri'#138're envoie &DEL (7Fh)', 12, 120, 296, 406, TeBsDel);
+  K7 := Chk(D, '&Texte clair sur fond noir', 12, 142, 296, 407, TeDark);
+  Dummy := Btn(D, 'OK', 124, 178, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 220, 178, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    TeWrapOpt := IsChk(K1); TeAutoWrap := TeWrapOpt;
+    TeEcho := IsChk(K2); TeInCrLf := IsChk(K3); TeOutCrLf := IsChk(K4);
+    TeSound := IsChk(K5); TeBsDel := IsChk(K6);
+    Old := TeDark;
+    TeDark := IsChk(K7);
+    If Old <> TeDark Then TeResetEmu;
+    TeTrmDirty := True;
+  End;
+  HostDlgEnd(D);
+  InvalClient(W);
+End;
+
+{ ---- selection et presse-papiers ---- }
+
+Procedure TeCopy(W : LongInt; All : Boolean);
+Var A, B, Pc, Pa, L, X1, X2, X, E : LongInt; S : String;
+Begin
+  If All Then
+  Begin
+    A := TeHN * 80; B := TeHN * 80 + 1920;
+  End
+  Else
+  Begin
+    If Not TeSelOn Then Exit;
+    A := Min(TeSelA, TeSelB); B := Max(TeSelA, TeSelB);
+  End;
+  S := '';
+  L := A Div 80;
+  While (L * 80 < B) And (Length(S) < 250) Do
+  Begin
+    TeLineAt(L, Pc, Pa);
+    X1 := 0; X2 := 80;
+    If L * 80 < A Then X1 := A - L * 80;
+    If (L + 1) * 80 > B Then X2 := B - L * 80;
+    E := X2;
+    While (E > X1) And (PB(Pc + E - 1)^ = 32) Do Dec(E);
+    For X := X1 To E - 1 Do
+      If Length(S) < 255 Then S := S + Chr(OemToAnsiCh(PB(Pc + X)^));
+    If (X2 = 80) And ((L + 1) * 80 < B) And (Length(S) < 254) Then S := S + #13#10;
+    Inc(L);
+  End;
+  Clip := S;
+End;
+
+Procedure TeCellAt(W, Mx, My : LongInt; Var P : LongInt);
+Var X, Y : LongInt;
+Begin
+  X := (Mx + TeCw Div 2) Div TeCw;
+  Y := My Div TeChH;
+  If X < 0 Then X := 0;
+  If X > 80 Then X := 80;
+  If Y < 0 Then Y := 0;
+  If Y > 23 Then Y := 23;
+  P := (TeHN - TeView + Y) * 80 + X;
+End;
+
+{ ---- clavier ---- }
+
+Procedure TeKeyDown(W, Vk : LongInt);
+Var S : String;
+Begin
+  S := '';
+  If TeEmu = 0 Then
+    Case Vk Of
+      VK_UP : If TeAppCur Then S := #27'OA' Else S := #27'[A';
+      VK_DOWN : If TeAppCur Then S := #27'OB' Else S := #27'[B';
+      VK_RIGHT : If TeAppCur Then S := #27'OC' Else S := #27'[C';
+      VK_LEFT : If TeAppCur Then S := #27'OD' Else S := #27'[D';
+      VK_HOME : S := #27'[1~';
+      VK_INSERT : If Not KeyDown[VK_SHIFT] And Not KeyDown[VK_CONTROL] Then S := #27'[2~';
+      VK_DELETE : S := #27'[3~';
+      VK_END : S := #27'[4~';
+      VK_PRIOR : If Not KeyDown[VK_SHIFT] Then S := #27'[5~';
+      VK_NEXT : If Not KeyDown[VK_SHIFT] Then S := #27'[6~';
+      VK_F1 : S := #27'OP';
+      VK_F1 + 1 : S := #27'OQ';
+      VK_F1 + 2 : S := #27'OR';
+      VK_F1 + 3 : S := #27'OS';
+    End
+  Else If Vk = VK_DELETE Then S := #127;
+  If (Vk = VK_PRIOR) And KeyDown[VK_SHIFT] Then
+  Begin
+    TeView := Min(TeHN, TeView + 12);
+    TeScrollBar(W);
+    TePaintRows(W, True);
+    TeStatus(W);
+    Exit;
+  End;
+  If (Vk = VK_NEXT) And KeyDown[VK_SHIFT] Then
+  Begin
+    TeView := Max(0, TeView - 12);
+    TeScrollBar(W);
+    TePaintRows(W, True);
+    TeStatus(W);
+    Exit;
+  End;
+  If (Vk = VK_INSERT) And KeyDown[VK_CONTROL] Then
+  Begin
+    TeCopy(W, Not TeSelOn);
+    Exit;
+  End;
+  If (Vk = VK_INSERT) And KeyDown[VK_SHIFT] Then
+  Begin
+    Dummy := SendMsg(W, WM_COMMAND, cTePaste, 0);
+    Exit;
+  End;
+  If S = '' Then Exit;
+  If TeState <> 2 Then Exit;
+  TeRawS(S);
+  TeFlush;
+End;
+
+Procedure TeChar(W, C : LongInt);
+Begin
+  If TeState <> 2 Then
+  Begin
+    If (C = 13) And (TeState = 0) Then Dummy := Ord(TeConnect(W));
+    Exit;
+  End;
+  If TeView <> 0 Then
+  Begin
+    TeView := 0;
+    TeScrollBar(W);
+    TePaintRows(W, True);
+  End;
+  If TeSelOn Then
+  Begin
+    TeSelOn := False;
+    TePaintRows(W, True);
+  End;
+  If C = 8 Then
+  Begin
+    If TeBsDel Then TeOut(127) Else TeOut(8);
+    If TeEcho Then TeEmuCh(8);
+  End
+  Else TeOutChar(C);
+  TeFlush;
+  If TeEcho Then TePaintRows(W, False);
+End;
+
+{ ---- fenetre ---- }
+
+Function TermProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var F : String; T, P : LongInt; H, Act : Array[0..1] Of LongInt;
+Begin
+  TermProc := 0;
+  Case Msg Of
+    WM_PAINT : Begin
+                 TermProc := DefWnd(W, Msg, Wp, Lp);
+                 TePaintRows(W, True);
+                 TeStatus(W);
+               End;
+    WM_ERASEBKGND : TermProc := 1;
+    WM_TIMER : TeTick(W);
+    WM_CHAR : TeChar(W, Wp And 255);
+    WM_KEYDOWN : TeKeyDown(W, Wp);
+    WM_LBUTTONDOWN :
+      Begin
+        If TeSelOn Then TePaintRows(W, True);
+        TeCellAt(W, S16(Lp), S16(Lp Shr 16), P);
+        TeSelA := P; TeSelB := P;
+        TeSelOn := False;
+        TeSelDrag := True;
+        CaptureW := W;
+        TePaintRows(W, True);
+      End;
+    WM_MOUSEMOVE :
+      If TeSelDrag Then
+      Begin
+        TeCellAt(W, S16(Lp), S16(Lp Shr 16), P);
+        If P <> TeSelB Then
+        Begin
+          TeSelB := P;
+          TeSelOn := TeSelA <> TeSelB;
+          TePaintRows(W, True);
+        End;
+      End;
+    WM_LBUTTONUP :
+      Begin
+        TeSelDrag := False;
+        If CaptureW = W Then CaptureW := 0;
+      End;
+    WM_VSCROLL :
+      Begin
+        T := TeHN - TeView;
+        Case Wp Of
+          0 : Dec(T);
+          1 : Inc(T);
+          2 : T := T - 12;
+          3 : T := T + 12;
+          4, 5 : T := S16(Lp);
+        End;
+        T := Max(0, Min(TeHN, T));
+        TeView := TeHN - T;
+        TeScrollBar(W);
+        TePaintRows(W, True);
+        TeStatus(W);
+      End;
+    WM_COMMAND :
+      If Lp = 0 Then
+        Case Wp Of
+          cTeNew : If TeQuery(W) Then
+                   Begin
+                     TeHangup(W);
+                     TeDefaults;
+                     TeFile := '';
+                     TeTrmDirty := False;
+                     TeResetEmu;
+                     TeTitle(W);
+                     InvalClient(W);
+                   End;
+          cTeOpen : If TeQuery(W) Then
+                    Begin
+                      F := '*.TRM';
+                      If HostFileName(W, False, 'Ouvrir', 'Param'#138'tres de Terminal (*.TRM)|*.TRM|Tous les fichiers (*.*)|*.*|', F) Then
+                      Begin
+                        If Not FileExistsZ(F) Then
+                          Dummy := MsgBox(HW(W), 'Fichier introuvable : ' + F, 'Terminal', $30)
+                        Else
+                        Begin
+                          TeHangup(W);
+                          TeLoadTrm(F);
+                          TeFile := F;
+                          TeTrmDirty := False;
+                          TeResetEmu;
+                          TeTitle(W);
+                          InvalClient(W);
+                        End;
+                      End;
+                    End;
+          cTeSave : Dummy := Ord(TeSave(W, False));
+          cTeSaveAs : Dummy := Ord(TeSave(W, True));
+          cTeExit : Dummy := SendMsg(W, WM_CLOSE, 0, 0);
+          cTeCopy : TeCopy(W, False);
+          cTeCopyScr : TeCopy(W, True);
+          cTePaste : If TeState = 2 Then
+                     Begin
+                       For T := 1 To Length(Clip) Do
+                         If Clip[T] <> #10 Then TeOutChar(Ord(Clip[T]));
+                       TeFlush;
+                       TePaintRows(W, False);
+                     End;
+          cTeClearBuf : Begin
+                          TeHN := 0; TeHHead := 0; TeView := 0;
+                          TeSelOn := False;
+                          TeScrollBar(W);
+                          TePaintRows(W, True);
+                        End;
+          cTeComm : TeCommDlg(W);
+          cTeEmu : TeEmuDlg(W);
+          cTePref : TePrefDlg(W);
+          cTeConnect : If TeState = 0 Then Dummy := Ord(TeConnect(W));
+          cTeHang : TeHangup(W);
+          cTeSendF : If TeState <> 2 Then
+                       Dummy := MsgBox(HW(W), 'Connectez-vous d''abord (menu Connexion).', 'Terminal', $40)
+                     Else If TeSfBuf = 0 Then
+                     Begin
+                       F := '*.TXT';
+                       If HostFileName(W, False, 'Envoyer un fichier texte', 'Fichiers texte (*.TXT)|*.TXT|Tous les fichiers (*.*)|*.*|', F) Then
+                       Begin
+                         TeSfBuf := ReadFileAll(F, TeSfSize);
+                         If TeSfBuf = 0 Then Dummy := MsgBox(HW(W), 'Impossible de lire ' + F + '.', 'Terminal', $30)
+                         Else
+                         Begin
+                           TeSfLen := TeSfSize; TeSfPos := 0;
+                           TeStatus(W);
+                         End;
+                       End;
+                     End;
+          cTeRecvF : If TeCapH = 0 Then
+                     Begin
+                       F := 'CAPTURE.TXT';
+                       If HostFileName(W, True, 'Recevoir un fichier texte', 'Fichiers texte (*.TXT)|*.TXT|', F) Then
+                       Begin
+                         If ExtOf(F) = '' Then F := F + '.TXT';
+                         H[0] := 0;
+                         If DosOpen(Z(F), LongInt(@H), LongInt(@Act), 0, 0, $12, $42, 0) <> 0 Then
+                           Dummy := MsgBox(HW(W), 'Impossible de cr'#130'er ' + F + '.', 'Terminal', $30)
+                         Else
+                         Begin
+                           TeCapH := H[0]; TeCapN := 0; TeCapName := F;
+                           MCheck(WMenu[W], cTeRecvF, True);
+                           TeStatus(W);
+                         End;
+                       End;
+                     End;
+          cTeStop : Begin
+                      If TeSfBuf <> 0 Then
+                      Begin
+                        FreeMem(Pointer(TeSfBuf), TeSfSize + 16);
+                        TeSfBuf := 0;
+                      End;
+                      If TeCapH <> 0 Then
+                      Begin
+                        If TeCapN > 0 Then Dummy := DosWrite(TeCapH, LongInt(@TeCapB), TeCapN, LongInt(@Act));
+                        Dummy := DosClose(TeCapH);
+                        TeCapH := 0; TeCapN := 0;
+                        MCheck(WMenu[W], cTeRecvF, False);
+                        TeNote('*** Capture enregistr'#130'e dans ' + TeCapName + ' ***');
+                        TePaintRows(W, False);
+                      End;
+                      TeStatus(W);
+                    End;
+          cTeHelp : Begin
+            HlpBegin;
+            HlpAdd('Param'#138'tres - Communications : port COM2 '#133' COM4 (vitesse, bits, parit'#130', flux) ou ' +
+              'telnet (h'#147'te et port, par TCPIP32). Connexion - Connecter (ou Entr'#130'e) ouvre la liaison.' +
+              #13);
+            HlpAdd('COM1 est r'#130'serv'#130' au noyau. Les ports sont scrut'#130's toutes les 5 ms (sans IRQ) : au-del'#133' de ' +
+              '19200 bauds, une vraie carte peut perdre des caract'#138'res.' +
+              #13);
+            HlpAdd('S'#130'lection '#133' la souris puis Edition - Copier (255 caract'#138'res au plus) ; Maj+PgPr'#130'c/PgSuiv : historique.');
+            HlpShow(W, 'Aide - Terminal');
+          End;
+          cTeAbout : AboutBox(W, 'Terminal', 'Accessoire', 'Emulation DEC VT-100 (ANSI) ou TTY, 80 x 24.' + #13 +
+                      'Liaison s'#130'rie (COM2 '#133' COM4) ou telnet (TCPIP32.DLL).');
+        End;
+    WM_CLOSE : If TeQuery(W) Then
+               Begin
+                 TeHangup(W);
+                 If TeCapH <> 0 Then Dummy := SendMsg(W, WM_COMMAND, cTeStop, 0);
+                 DestroyWin(W);
+               End;
+    WM_DESTROY :
+      Begin
+        Dummy := Ord(KillTimer_(W, 1));
+        If TeCapH <> 0 Then
+        Begin
+          Dummy := DosClose(TeCapH);
+          TeCapH := 0;
+        End;
+        TeWin := 0;
+      End;
+  Else
+    TermProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure TermOpen;
+Var W, M, Mf, Me, Mp, Mc, Mt, Ma, X, Y, Cw, Ch : LongInt;
+Begin
+  If NatRaise(NP_TERMINAL) Then Exit;
+  If TeHc = Nil Then
+  Begin
+    GetMem(TeHc, SizeOf(TTeHc)); GetMem(TeHa, SizeOf(TTeHa));
+    GetMem(TeRowImg, SizeOf(TTeImg)); GetMem(TeRing, SizeOf(TTeRing));
+    If (TeHc = Nil) Or (TeHa = Nil) Or (TeRowImg = Nil) Or (TeRing = Nil) Then
+    Begin
+      TeHc := Nil;
+      Exit;
+    End;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cTeNew, '&Nouveau');
+  MAdd(Mf, cTeOpen, '&Ouvrir...');
+  MAdd(Mf, cTeSave, '&Enregistrer');
+  MAdd(Mf, cTeSaveAs, 'Enregistrer &sous...');
+  MSep(Mf);
+  MAdd(Mf, cTeExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Me := NewMenu;
+  MAdd(Me, cTeCopy, '&Copier'#9'Ctrl+Ins');
+  MAdd(Me, cTeCopyScr, 'Copier l''&'#130'cran');
+  MAdd(Me, cTePaste, 'C&oller'#9'Maj+Ins');
+  MSep(Me);
+  MAdd(Me, cTeClearBuf, '&Effacer l''historique');
+  MPop(M, Me, '&Edition');
+  Mp := NewMenu;
+  MAdd(Mp, cTeComm, '&Communications...');
+  MAdd(Mp, cTeEmu, '&Emulation du terminal...');
+  MAdd(Mp, cTePref, '&Pr'#130'f'#130'rences du terminal...');
+  MPop(M, Mp, '&Param'#138'tres');
+  Mc := NewMenu;
+  MAdd(Mc, cTeConnect, '&Connecter'#9'Entr'#130'e');
+  MAdd(Mc, cTeHang, '&D'#130'connecter');
+  MPop(M, Mc, '&Connexion');
+  Mt := NewMenu;
+  MAdd(Mt, cTeSendF, '&Envoyer un fichier texte...');
+  MAdd(Mt, cTeRecvF, '&Recevoir un fichier texte...');
+  MSep(Mt);
+  MAdd(Mt, cTeStop, '&Arr'#136'ter');
+  MPop(M, Mt, '&Transferts');
+  Ma := NewMenu;
+  MAdd(Ma, cTeHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cTeAbout, '&A propos de Terminal...');
+  MPop(M, Ma, '&Aide');
+  TeDefaults;
+  TeFile := '';
+  If FileExistsZ(WinDir + '\TERMINAL.TRM') Then
+  Begin
+    TeLoadTrm(WinDir + '\TERMINAL.TRM');
+    TeFile := WinDir + '\TERMINAL.TRM';
+  End;
+  TeTrmDirty := False;
+  TeHN := 0; TeHHead := 0; TeView := 0; TeSelOn := False; TeSelDrag := False;
+  TeState := 0; TeShown := 0; TeRun := False; TeAlive := False; TeSock := -1; TeBase := 0;
+  TeSfBuf := 0; TeCapH := 0; TeCapN := 0; TeTxN := 0; TeRHead := 0; TeRTail := 0;
+  TeResetEmu;
+  Cw := 80 * TeCw; Ch := 24 * TeChH + TeStH;
+  X := 0; Y := 0;
+  AdjustRect(WS_CAPTION Or WS_SYSMENU Or WS_VSCROLL, 0, True, X, Y, Cw, Ch);
+  W := NatWin('NATTERM', 'Terminal', WS_CAPTION Or WS_SYSMENU Or WS_MINIMIZEBOX Or WS_VSCROLL,
+              Max(0, (ScrW - (Cw - X)) Div 2), 4, Cw - X, Min(ScrH - 4, Ch - Y), M);
+  If W <= 0 Then Exit;
+  TeWin := W;
+  ShowWin(W, 1);
+  SetFocusW(W);
+  TeTitle(W);
+  TeScrollBar(W);
+  TeNote('Terminal de WIN-OS/2 : Param'#138'tres - Communications,');
+  TeNote('puis Entr'#130'e (ou Connexion - Connecter) pour ouvrir la liaison.');
+  TeNote('Liaison : ' + TeLinkName);
+  Dummy := SetTimer_(W, 1, 50, 0);
+End;
+{ ==================================================================== }
+{ Enregistreur : enregistre les touches et la souris de la session       }
+{ WIN-OS/2 (appels de KeyIn et MouseIn, la ou entrent le clavier et la  }
+{ souris) et les rejoue en appelant les memes fonctions, a la vitesse   }
+{ d'origine ou au plus vite. Chaque macro a un nom et une touche de     }
+{ raccourci (Ctrl, Maj, Alt + touche) reconnue dans KeyIn tant que      }
+{ l'Enregistreur est ouvert ; Ctrl+Alt+Fin (ou Ctrl+Attn quand le      }
+{ clavier la transmet : PM ne la rend pas toujours) arrete un           }
+{ enregistrement ou une lecture ; ramener la fenetre de l'Enregistreur  }
+{ arrete aussi l'enregistrement (le trajet de la souris vers son icone  }
+{ et le double-clic sont retires). Le fil de l'hote recoit les demandes }
+{ (HostReq 1999 : fin d'enregistrement, 2000 + n : macro n) ; la        }
+{ lecture avance a la minuterie de la fenetre (10 ms). Fichiers .REC :  }
+{ 'OS2ZREC1', puis pour chaque macro nom, touche, options et evenements }
+{ (genre, 4 parametres, delai en ms).                                   }
+{ ==================================================================== }
+
+Const
+  cRcNew = 1; cRcOpen = 2; cRcSave = 3; cRcSaveAs = 4; cRcExit = 5;
+  cRcRun = 10; cRcRecord = 11; cRcDel = 12; cRcProps = 13;
+  cRcKeysOn = 20; cRcMinPlay = 21;
+  cRcHelp = 30; cRcAbout = 31;
+  RcMaxM = 32; RcCap = 8000;
+
+Type
+  TRcEv = Array[0..RcCap * 6 - 1] Of LongInt;
+
+Var
+  RcWin, RcN, RcEvN, RcSel, RcRecStart, RcRecT, RcPI, RcPEnd, RcPT0, RcPAcc, RcPM : LongInt;
+  RcName : Array[0..RcMaxM - 1] Of String[40];
+  RcVk, RcMods, RcFast, RcMouse, RcStart, RcCount : Array[0..RcMaxM - 1] Of LongInt;
+  RcEv : ^TRcEv;
+  RcRec, RcPlaying, RcInject, RcKeysOn, RcMinPlay, RcDirty, RcStopReq, RcRecMouse, RcTrim : Boolean;
+  RcNewName : String;
+  RcNewVk, RcNewMods, RcNewFast : LongInt;
+  RcFile : String;
+
+Function RcKeyName(Vk, Mods : LongInt) : String;
+Var S : String;
+Begin
+  S := '';
+  If (Mods And 2) <> 0 Then S := S + 'Ctrl+';
+  If (Mods And 1) <> 0 Then S := S + 'Maj+';
+  If (Mods And 4) <> 0 Then S := S + 'Alt+';
+  If (Vk >= VK_F1) And (Vk <= VK_F1 + 11) Then S := S + 'F' + IStr(Vk - VK_F1 + 1)
+  Else If ((Vk >= 48) And (Vk <= 57)) Or ((Vk >= 65) And (Vk <= 90)) Then S := S + Chr(Vk)
+  Else If Vk = 0 Then S := '(aucune)'
+  Else S := S + '#' + IStr(Vk);
+  RcKeyName := S;
+End;
+
+{ touche n de la liste du choix (F1..F12, A..Z, 0..9) }
+Function RcKeyOfIdx(I : LongInt) : LongInt;
+Begin
+  If I < 12 Then RcKeyOfIdx := VK_F1 + I
+  Else If I < 38 Then RcKeyOfIdx := 65 + I - 12
+  Else RcKeyOfIdx := 48 + I - 38;
+End;
+
+Function RcIdxOfKey(Vk : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  RcIdxOfKey := 0;
+  For I := 0 To 47 Do
+    If RcKeyOfIdx(I) = Vk Then RcIdxOfKey := I;
+End;
+
+{ appele par le fil du clavier }
+Procedure RcAdd(K, A, B, C, D : LongInt);
+Var I, T : LongInt;
+Begin
+  If RcEv = Nil Then Exit;
+  If RcEvN >= RcCap Then
+  Begin
+    RcRec := False;
+    HostReq := 1999;
+    Exit;
+  End;
+  T := KTicks;
+  { deplacements rapproches sans changement des boutons : un seul }
+  If (K = 2) And (RcEvN > RcRecStart) Then
+  Begin
+    I := (RcEvN - 1) * 6;
+    If (RcEv^[I] = 2) And (RcEv^[I + 3] = C) And (T - RcRecT < 40) Then
+    Begin
+      RcEv^[I + 1] := A; RcEv^[I + 2] := B;
+      Exit;
+    End;
+  End;
+  I := RcEvN * 6;
+  RcEv^[I] := K; RcEv^[I + 1] := A; RcEv^[I + 2] := B; RcEv^[I + 3] := C; RcEv^[I + 4] := D;
+  RcEv^[I + 5] := T - RcRecT;
+  RcRecT := T;
+  Inc(RcEvN);
+End;
+
+Function RcKeyHook(Sc, Ch, Mods, PmVk, Vk : LongInt) : Boolean;
+Var M : LongInt;
+Begin
+  RcKeyHook := False;
+  If RcInject Or (RcWin = 0) Then Exit;
+  If ((((Mods And 2) <> 0) And ((Vk = VK_PAUSE) Or (Vk = VK_CANCEL))) Or (((Mods And 6) = 6) And (Vk = $23)))
+     And (RcRec Or RcPlaying) Then
+  Begin
+    If RcRec Then
+    Begin
+      RcRec := False;
+      HostReq := 1999;
+    End
+    Else RcStopReq := True;
+    RcKeyHook := True;
+    Exit;
+  End;
+  If RcRec Then
+  Begin
+    RcAdd(1, Sc, Ch, Mods, PmVk);
+    Exit;
+  End;
+  If RcPlaying Or Not RcKeysOn Then Exit;
+  For M := 0 To RcN - 1 Do
+    If (RcVk[M] = Vk) And (RcMods[M] = (Mods And 7)) And (RcCount[M] > 0) Then
+    Begin
+      HostReq := 2000 + M;
+      RcKeyHook := True;
+      Exit;
+    End;
+End;
+
+Procedure RcMouseHook(X, Y, Btn : LongInt);
+Begin
+  If RcRec And RcRecMouse And Not RcInject Then RcAdd(2, X, Y, Btn, 0);
+End;
+
+Procedure RcStatus(W : LongInt);
+Var Y : LongInt; S : String;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  Y := WCY2[W] - 20;
+  ClipSet(W, WCX1[W], Y, WCX2[W], WCY2[W]);
+  CFill(WCX1[W], Y, WCX2[W], WCY2[W], C_LTGRAY);
+  CHLine(WCX1[W], WCX2[W] - 1, Y, C_GRAY);
+  If RcRec Then S := 'Enregistrement... (Ctrl+Alt+Fin pour arr'#136'ter)'
+  Else If RcPlaying Then S := 'Lecture de ' + RcName[RcPM] + ' (Ctrl+Alt+Fin pour arr'#136'ter)'
+  Else If RcKeysOn Then S := IStr(RcN) + ' macro(s) - touches de raccourci actives'
+  Else S := IStr(RcN) + ' macro(s) - touches de raccourci d'#130'sactiv'#130'es';
+  Dummy := CText(WCX1[W] + 6, Y + 2, S, C_BLACK, -1, False);
+End;
+
+Procedure RcPaint(W : LongInt);
+Var R, Y, Fg : LongInt; S : String;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  ClipSet(W, WCX1[W], WCY1[W], WCX2[W], WCY2[W] - 20);
+  CFill(WCX1[W], WCY1[W], WCX2[W], WCY2[W] - 20, C_WHITE);
+  If RcN = 0 Then
+    Dummy := CText(WCX1[W] + 8, WCY1[W] + 6, 'Aucune macro : Macro - Enregistrer...', C_GRAY, -1, False);
+  For R := 0 To RcN - 1 Do
+  Begin
+    Y := WCY1[W] + 2 + R * 16;
+    If Y + 16 > WCY2[W] - 20 Then Break;
+    Fg := C_BLACK;
+    If R = RcSel Then
+    Begin
+      CFill(WCX1[W] + 2, Y, WCX2[W] - 2, Y + 16, C_NAVY);
+      Fg := C_WHITE;
+    End;
+    S := RcKeyName(RcVk[R], RcMods[R]);
+    Dummy := CText(WCX1[W] + 8, Y, S, Fg, -1, False);
+    Dummy := CText(WCX1[W] + 136, Y, RcName[R], Fg, -1, False);
+  End;
+  RcStatus(W);
+End;
+
+Procedure RcTitle(W : LongInt);
+Var S : String;
+Begin
+  If RcFile = '' Then S := '(Sans titre)' Else S := BaseName(RcFile);
+  SetWStr(W, 'Enregistreur - ' + S);
+  DrawNC(W);
+End;
+
+Procedure RcDelete(M : LongInt);
+Var I, S, N : LongInt;
+Begin
+  If (M < 0) Or (M >= RcN) Then Exit;
+  S := RcStart[M]; N := RcCount[M];
+  For I := S * 6 To (RcEvN - N) * 6 - 1 Do RcEv^[I] := RcEv^[I + N * 6];
+  RcEvN := RcEvN - N;
+  For I := 0 To RcN - 1 Do
+    If RcStart[I] > S Then RcStart[I] := RcStart[I] - N;
+  For I := M To RcN - 2 Do
+  Begin
+    RcName[I] := RcName[I + 1]; RcVk[I] := RcVk[I + 1]; RcMods[I] := RcMods[I + 1];
+    RcFast[I] := RcFast[I + 1]; RcMouse[I] := RcMouse[I + 1];
+    RcStart[I] := RcStart[I + 1]; RcCount[I] := RcCount[I + 1];
+  End;
+  Dec(RcN);
+  If RcSel >= RcN Then RcSel := RcN - 1;
+End;
+
+{ ---- fichiers ---- }
+
+Function RcRead(W : LongInt; F : String) : Boolean;
+Var N, M, K, I, C : LongInt;
+Begin
+  RcRead := False;
+  If Not FbOpen(F) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''ouvrir le fichier ' + F + '.', 'Enregistreur', $30);
+    Exit;
+  End;
+  If Not FbMagic('OS2ZREC1') Then
+  Begin
+    FbClose;
+    Dummy := MsgBox(HW(W), F + ' n''est pas un fichier de macros (.REC).', 'Enregistreur', $30);
+    Exit;
+  End;
+  RcN := 0; RcEvN := 0;
+  N := FbGetL;
+  For M := 1 To N Do
+  Begin
+    If RcN >= RcMaxM Then Break;
+    K := RcN;
+    RcName[K] := Copy(FbGetS, 1, 40);
+    RcVk[K] := FbGetL; RcMods[K] := FbGetL And 7; RcFast[K] := FbGetL; RcMouse[K] := FbGetL;
+    C := FbGetL;
+    If (C < 0) Or (RcEvN + C > RcCap) Then C := 0;
+    RcStart[K] := RcEvN; RcCount[K] := C;
+    For I := 0 To C * 6 - 1 Do RcEv^[RcEvN * 6 + I] := FbGetL;
+    RcEvN := RcEvN + C;
+    Inc(RcN);
+  End;
+  FbClose;
+  RcSel := 0;
+  RcRead := True;
+End;
+
+Function RcSave(W : LongInt; Ask : Boolean) : Boolean;
+Var F : String; K, I : LongInt;
+Begin
+  RcSave := False;
+  F := RcFile;
+  If Ask Or (F = '') Then
+  Begin
+    If F = '' Then F := '*.REC';
+    If Not HostFileName(W, True, 'Enregistrer sous', 'Macros (*.REC)|*.REC|', F) Then Exit;
+    If ExtOf(F) = '' Then F := F + '.REC';
+  End;
+  FbBegin(16 + RcN * 72 + RcEvN * 24);
+  For K := 1 To 8 Do FbByte(Ord('OS2ZREC1'[K]));
+  FbLong(RcN);
+  For K := 0 To RcN - 1 Do
+  Begin
+    FbStr(RcName[K]);
+    FbLong(RcVk[K]); FbLong(RcMods[K]); FbLong(RcFast[K]); FbLong(RcMouse[K]);
+    FbLong(RcCount[K]);
+    For I := RcStart[K] * 6 To (RcStart[K] + RcCount[K]) * 6 - 1 Do FbLong(RcEv^[I]);
+  End;
+  If Not FbEnd(F) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''enregistrer le fichier ' + F + '.', 'Enregistreur', $10);
+    Exit;
+  End;
+  RcFile := F;
+  RcDirty := False;
+  RcTitle(W);
+  RcSave := True;
+End;
+
+Function RcQuery(W : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  RcQuery := True;
+  If Not RcDirty Then Exit;
+  R := MsgBox(HW(W), 'Les macros ont chang'#130'. Les enregistrer ?', 'Enregistreur', $33);
+  If R = IDCANCEL Then RcQuery := False
+  Else If R = IDYES Then RcQuery := RcSave(W, False);
+End;
+
+{ ---- boite d'une macro (nouvelle ou proprietes) ---- }
+
+Function RcDlg(W : LongInt; Title : String; Var Nm : String; Var Vk, Mods, Fast, Mouse : LongInt) : Boolean;
+Var D, Id, En, Ck, Cc, Cs, Ca, R0, R1, Cm, I, Fs : LongInt;
+Begin
+  RcDlg := False;
+  D := HostDlgNew(W, Title, 340, 236);
+  If D = 0 Then Exit;
+  Fs := Fast;
+  Lbl(D, '&Nom de la macro :', 8, 12, 140);
+  En := Edt(D, Nm, 150, 8, 182, 701);
+  Lbl(D, '&Touche :', 8, 44, 80);
+  Ck := Combo(D, 90, 40, 80, 702);
+  For I := 0 To 47 Do CbAdd(Ck, RcKeyName(RcKeyOfIdx(I), 0));
+  CbSet(Ck, RcIdxOfKey(Vk));
+  Cc := Chk(D, '&Ctrl', 180, 42, 56, 703, (Mods And 2) <> 0);
+  Cs := Chk(D, '&Maj', 236, 42, 50, 704, (Mods And 1) <> 0);
+  Ca := Chk(D, '&Alt', 288, 42, 46, 705, (Mods And 4) <> 0);
+  Dummy := Grp(D, 'Lecture', 8, 72, 324, 64);
+  R0 := Rad(D, '&Vitesse de l''enregistrement', 20, 90, 300, 706, Fs = 0, True);
+  R1 := Rad(D, 'Au plus &vite', 20, 110, 300, 707, Fs = 1, False);
+  Cm := Chk(D, 'Enregistrer aussi la &souris', 8, 146, 324, 708, Mouse <> 0);
+  Lbl(D, 'Ctrl+Alt+Fin arr'#136'te l''enregistrement.', 8, 172, 324);
+  Dummy := Btn(D, 'OK', 148, 200, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 244, 200, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id = 706) Or (Id = 707) Then
+    Begin
+      Fs := Id - 706;
+      SetChk(R0, Fs = 0); SetChk(R1, Fs = 1);
+    End;
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    Nm := Copy(Trim(WText(En)), 1, 40);
+    If Nm = '' Then Nm := 'Macro ' + IStr(RcN + 1);
+    I := CbSel(Ck);
+    If I < 0 Then I := 0;
+    Vk := RcKeyOfIdx(I);
+    Mods := 0;
+    If IsChk(Cc) Then Mods := Mods Or 2;
+    If IsChk(Cs) Then Mods := Mods Or 1;
+    If IsChk(Ca) Then Mods := Mods Or 4;
+    Fast := Fs;
+    Mouse := Ord(IsChk(Cm));
+    RcDlg := True;
+  End;
+  HostDlgEnd(D);
+End;
+
+{ ---- enregistrement et lecture ---- }
+
+Procedure RcStopRecord;
+Var W, N, M, I, B, Presses : LongInt;
+Begin
+  W := RcWin;
+  RcRec := False;
+  If W = 0 Then Exit;
+  If RcTrim Then
+  Begin
+    { fenetre ramenee par un double-clic sur son icone : on retire de la
+      fin le trajet de la souris vers l'icone et ce double-clic }
+    RcTrim := False;
+    Presses := 0;
+    I := RcEvN - 1;
+    While (I >= RcRecStart) And (RcEv^[I * 6] = 2) Do
+    Begin
+      B := RcEv^[I * 6 + 3];
+      If Presses >= 2 Then
+      Begin
+        If B <> 0 Then Break;
+        If (I > RcRecStart) And (RcEv^[(I - 1) * 6] = 2) And (RcEv^[(I - 1) * 6 + 3] <> 0) Then Break;
+      End
+      Else If (B <> 0) And ((I = RcRecStart) Or (RcEv^[(I - 1) * 6] <> 2) Or (RcEv^[(I - 1) * 6 + 3] = 0)) Then
+        Inc(Presses);
+      Dec(I);
+    End;
+    RcEvN := I + 1;
+  End;
+  N := RcEvN - RcRecStart;
+  ShowWin(W, 9);
+  SetActive(W, False);
+  RcPaint(W);
+  If N <= 0 Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Rien n''a '#130't'#130' enregistr'#130'.', 'Enregistreur', $40);
+    RcEvN := RcRecStart;
+    Exit;
+  End;
+  If MsgBox(HW(W), 'Enregistrement termin'#130' : ' + IStr(N) + ' '#130'v'#130'nement(s).' + #13 +
+            'Garder la macro ' + RcNewName + ' (' + RcKeyName(RcNewVk, RcNewMods) + ') ?', 'Enregistreur', $24) <> IDYES Then
+  Begin
+    RcEvN := RcRecStart;
+    RcPaint(W);
+    Exit;
+  End;
+  M := RcN;
+  RcName[M] := RcNewName; RcVk[M] := RcNewVk; RcMods[M] := RcNewMods; RcFast[M] := RcNewFast;
+  RcMouse[M] := Ord(RcRecMouse);
+  RcStart[M] := RcRecStart; RcCount[M] := N;
+  { le premier evenement part sans attendre }
+  RcEv^[RcRecStart * 6 + 5] := 0;
+  Inc(RcN);
+  RcSel := M;
+  RcDirty := True;
+  RcPaint(W);
+End;
+
+Procedure RcStartRecord(W : LongInt);
+Var Nm : String; Vk, Mods, Fast, Mouse, I : LongInt;
+Begin
+  If RcN >= RcMaxM Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Il y a d'#130'j'#133' ' + IStr(RcMaxM) + ' macros.', 'Enregistreur', $30);
+    Exit;
+  End;
+  Nm := ''; Vk := VK_F1; Mods := 3; Fast := 0; Mouse := 1;
+  { premiere touche libre Ctrl+Maj+F1.. }
+  For I := RcN Downto 0 Do
+    If I < 12 Then Vk := VK_F1 + I;
+  If Not RcDlg(W, 'Enregistrer une macro', Nm, Vk, Mods, Fast, Mouse) Then Exit;
+  For I := 0 To RcN - 1 Do
+    If (RcVk[I] = Vk) And (RcMods[I] = Mods) Then
+    Begin
+      Dummy := MsgBox(HW(W), 'La touche ' + RcKeyName(Vk, Mods) + ' sert d'#130'j'#133' '#133' la macro ' + RcName[I] + '.', 'Enregistreur', $30);
+      Exit;
+    End;
+  RcNewName := Nm; RcNewVk := Vk; RcNewMods := Mods; RcNewFast := Fast;
+  RcRecMouse := Mouse <> 0;
+  RcRecStart := RcEvN;
+  RcRecT := KTicks;
+  ShowWin(W, 6);
+  RcRec := True;
+End;
+
+Procedure RcPlay(M : LongInt);
+Var W : LongInt;
+Begin
+  W := RcWin;
+  If (W = 0) Or RcRec Or RcPlaying Or (M < 0) Or (M >= RcN) Or (RcCount[M] = 0) Then Exit;
+  RcPM := M;
+  RcPI := RcStart[M]; RcPEnd := RcStart[M] + RcCount[M];
+  RcPT0 := KTicks; RcPAcc := 0;
+  RcStopReq := False;
+  RcPlaying := True;
+  If RcMinPlay And ((WStyle[W] And WS_MINIMIZE) = 0) Then ShowWin(W, 6);
+  RcStatus(W);
+  Dummy := SetTimer_(W, 3, 10, 0);
+End;
+
+Procedure RcPlayEnd(W : LongInt);
+Begin
+  RcPlaying := False;
+  Dummy := Ord(KillTimer_(W, 3));
+  { pas de bouton de souris reste enfonce }
+  If MouseBtn <> 0 Then
+  Begin
+    RcInject := True;
+    MouseIn(MouseX, MouseY, 0);
+    RcInject := False;
+  End;
+  RcStatus(W);
+End;
+
+Procedure RcTick(W : LongInt);
+Var N, I, El : LongInt;
+Begin
+  If Not RcPlaying Then Exit;
+  If RcStopReq Then
+  Begin
+    RcPlayEnd(W);
+    Exit;
+  End;
+  El := KTicks - RcPT0;
+  N := 0;
+  While (RcPI < RcPEnd) And (N < 40) Do
+  Begin
+    I := RcPI * 6;
+    If RcFast[RcPM] = 0 Then
+    Begin
+      If RcPAcc + RcEv^[I + 5] > El Then Break;
+      RcPAcc := RcPAcc + RcEv^[I + 5];
+    End;
+    RcInject := True;
+    If RcEv^[I] = 1 Then KeyIn(RcEv^[I + 1], RcEv^[I + 2], RcEv^[I + 3], RcEv^[I + 4])
+    Else If RcEv^[I] = 2 Then MouseIn(RcEv^[I + 1], RcEv^[I + 2], RcEv^[I + 3]);
+    RcInject := False;
+    Inc(RcPI);
+    Inc(N);
+    { au plus vite : laisser chaque clic arriver avant le suivant }
+    If (RcFast[RcPM] <> 0) And (RcEv^[I] = 2) And (N >= 4) Then Break;
+  End;
+  If RcPI >= RcPEnd Then RcPlayEnd(W);
+End;
+
+Procedure RcHostCmd(C : LongInt);
+Begin
+  If C = 1999 Then RcStopRecord
+  Else If C >= 2000 Then RcPlay(C - 2000);
+End;
+
+Function RecProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var F, Nm : String; R, Vk, Mods, Fast, Mouse : LongInt;
+Begin
+  RecProc := 0;
+  Case Msg Of
+    WM_PAINT : Begin RecProc := DefWnd(W, Msg, Wp, Lp); RcPaint(W); End;
+    WM_ERASEBKGND : RecProc := 1;
+    WM_SIZE : Begin
+                If RcRec And ((WStyle[W] And WS_MINIMIZE) = 0) Then
+                Begin
+                  { fenetre ramenee : fin de l'enregistrement }
+                  RcRec := False;
+                  RcTrim := True;
+                  HostReq := 1999;
+                End;
+                InvalClient(W);
+              End;
+    WM_TIMER : If Wp = 3 Then RcTick(W);
+    WM_LBUTTONDOWN, WM_LBUTTONDBLCLK :
+      Begin
+        R := (S16(Lp Shr 16) - 2) Div 16;
+        If (R >= 0) And (R < RcN) Then
+        Begin
+          RcSel := R;
+          RcPaint(W);
+          If Msg = WM_LBUTTONDBLCLK Then RcPlay(R);
+        End;
+      End;
+    WM_KEYDOWN :
+      Case Wp Of
+        VK_UP : If RcSel > 0 Then Begin Dec(RcSel); RcPaint(W); End;
+        VK_DOWN : If RcSel < RcN - 1 Then Begin Inc(RcSel); RcPaint(W); End;
+        VK_RETURN : RcPlay(RcSel);
+        VK_DELETE : Dummy := SendMsg(W, WM_COMMAND, cRcDel, 0);
+      End;
+    WM_COMMAND :
+      If Lp = 0 Then
+        Case Wp Of
+          cRcNew : If RcQuery(W) Then
+                   Begin
+                     RcN := 0; RcEvN := 0; RcSel := 0; RcFile := ''; RcDirty := False;
+                     RcTitle(W);
+                     RcPaint(W);
+                   End;
+          cRcOpen : If RcQuery(W) Then
+                    Begin
+                      F := '*.REC';
+                      If HostFileName(W, False, 'Ouvrir', 'Macros (*.REC)|*.REC|', F) Then
+                        If RcRead(W, F) Then
+                        Begin
+                          RcFile := F;
+                          RcDirty := False;
+                          RcTitle(W);
+                          RcPaint(W);
+                        End;
+                    End;
+          cRcSave : Dummy := Ord(RcSave(W, False));
+          cRcSaveAs : Dummy := Ord(RcSave(W, True));
+          cRcExit : Dummy := SendMsg(W, WM_CLOSE, 0, 0);
+          cRcRun : If RcN = 0 Then Dummy := MsgBox(HW(W), 'Aucune macro.', 'Enregistreur', $40) Else RcPlay(RcSel);
+          cRcRecord : RcStartRecord(W);
+          cRcDel : If (RcSel >= 0) And (RcSel < RcN) Then
+                     If MsgBox(HW(W), 'Supprimer la macro ' + RcName[RcSel] + ' ?', 'Enregistreur', $24) = IDYES Then
+                     Begin
+                       RcDelete(RcSel);
+                       RcDirty := True;
+                       RcPaint(W);
+                     End;
+          cRcProps : If (RcSel >= 0) And (RcSel < RcN) Then
+                     Begin
+                       Nm := RcName[RcSel]; Vk := RcVk[RcSel]; Mods := RcMods[RcSel]; Fast := RcFast[RcSel]; Mouse := RcMouse[RcSel];
+                       If RcDlg(W, 'Propri'#130't'#130's de la macro', Nm, Vk, Mods, Fast, Mouse) Then
+                       Begin
+                         RcName[RcSel] := Nm; RcVk[RcSel] := Vk; RcMods[RcSel] := Mods; RcFast[RcSel] := Fast;
+                         RcDirty := True;
+                         RcPaint(W);
+                       End;
+                     End;
+          cRcKeysOn : Begin
+                        RcKeysOn := MenuOpt(W, cRcKeysOn, Not RcKeysOn);
+                        RcStatus(W);
+                      End;
+          cRcMinPlay : RcMinPlay := MenuOpt(W, cRcMinPlay, Not RcMinPlay);
+          cRcHelp : Begin
+            HlpBegin;
+            HlpAdd('Macro - Enregistrer : donnez un nom et une touche de raccourci, puis faites les ' +
+              'gestes '#133' enregistrer dans WIN-OS/2 ; Ctrl+Alt+Fin (ou Ctrl+Attn) arr'#136'te, ou bien ramenez la ');
+            HlpAdd('fen'#136'tre de l''Enregistreur (son ic'#147'ne).' +
+              #13 +
+              'La touche de raccourci rejoue la macro tant que l''Enregistreur est ouvert (m'#136'me r'#130'duit) ; ' +
+              'double-clic ou Entr'#130'e la rejoue aussi. Ctrl+Alt+Fin arr'#136'te une lecture.');
+            HlpAdd(#13 +
+              'Les positions de la souris sont celles de l'''#130'cran de la session.');
+            HlpShow(W, 'Aide - Enregistreur');
+          End;
+          cRcAbout : AboutBox(W, 'Enregistreur', 'Accessoire', 'Macros du clavier et de la souris, touches de raccourci.' + #13 +
+                      'Fichiers .REC (format propre d''OS2-Zero).');
+        End;
+    WM_CLOSE : If RcQuery(W) Then DestroyWin(W);
+    WM_DESTROY : Begin
+                   RcRec := False;
+                   RcPlaying := False;
+                   Dummy := Ord(KillTimer_(W, 3));
+                   RcWin := 0;
+                 End;
+  Else
+    RecProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure RecOpen(F : String);
+Var W, M, Mf, Mm, Mo, Ma : LongInt;
+Begin
+  If NatRaise(NP_RECORDER) Then
+  Begin
+    W := NatFind(NP_RECORDER);
+    If (F <> '') And RcQuery(W) And RcRead(W, F) Then
+    Begin
+      RcFile := F;
+      RcDirty := False;
+      RcTitle(W);
+      RcPaint(W);
+    End;
+    Exit;
+  End;
+  If RcEv = Nil Then
+  Begin
+    GetMem(RcEv, SizeOf(TRcEv));
+    If RcEv = Nil Then Exit;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cRcNew, '&Nouveau');
+  MAdd(Mf, cRcOpen, '&Ouvrir...');
+  MAdd(Mf, cRcSave, '&Enregistrer');
+  MAdd(Mf, cRcSaveAs, 'Enregistrer &sous...');
+  MSep(Mf);
+  MAdd(Mf, cRcExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Mm := NewMenu;
+  MAdd(Mm, cRcRun, '&Lancer'#9'Entr'#130'e');
+  MAdd(Mm, cRcRecord, '&Enregistrer...');
+  MAdd(Mm, cRcDel, '&Supprimer'#9'Suppr');
+  MAdd(Mm, cRcProps, '&Propri'#130't'#130's...');
+  MPop(M, Mm, '&Macro');
+  Mo := NewMenu;
+  MAdd(Mo, cRcKeysOn, '&Touches de raccourci');
+  MAdd(Mo, cRcMinPlay, '&R'#130'duire pendant la lecture');
+  MPop(M, Mo, '&Options');
+  Ma := NewMenu;
+  MAdd(Ma, cRcHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cRcAbout, '&A propos de l''Enregistreur...');
+  MPop(M, Ma, '&Aide');
+  RcN := 0; RcEvN := 0; RcSel := 0; RcFile := ''; RcDirty := False;
+  RcRec := False; RcPlaying := False; RcInject := False; RcKeysOn := True; RcMinPlay := False;
+  W := NatWin('NATREC', 'Enregistreur', WS_CAPTION Or WS_SYSMENU Or WS_THICKFRAME Or WS_MINIMIZEBOX,
+              150, 60, 380, 240, M);
+  If W <= 0 Then Exit;
+  MCheck(M, cRcKeysOn, True);
+  If (F <> '') And RcRead(W, F) Then RcFile := F;
+  RcWin := W;
+  ShowWin(W, 1);
+  SetFocusW(W);
+  RcTitle(W);
+  RcPaint(W);
+End;
+{ ==================================================================== }
+{ Fiches : jeu de fiches (200 au plus), chacune avec une ligne de titre }
+{ (40 caracteres) et un texte de 11 lignes de 40 caracteres ; fiches    }
+{ triees par titre. Vue Fiches (la fiche de devant est modifiable, les  }
+{ suivantes sont empilees derriere : un clic sur un titre l'amene       }
+{ devant) et vue Liste (titres). Ajouter, supprimer, dupliquer,         }
+{ atteindre (titre), rechercher (texte), fusionner, imprimer par le     }
+{ spouleur. Fichiers .CRD : 'OS2ZCRD1', nombre, puis titre, longueur et }
+{ texte de chaque fiche.                                                }
+{ ==================================================================== }
+
+Const
+  cFiNew = 1; cFiOpen = 2; cFiSave = 3; cFiSaveAs = 4; cFiMerge = 5; cFiPrint = 6; cFiPrintAll = 7; cFiExit = 8;
+  cFiCopy = 10; cFiPaste = 11; cFiTitle = 12; cFiRestore = 13;
+  cFiCards = 20; cFiList = 21;
+  cFiAdd = 30; cFiDel = 31; cFiDup = 32;
+  cFiGoto = 40; cFiFind = 41; cFiNext = 42;
+  cFiHelp = 50; cFiAbout = 51;
+  FiMax = 200; FiBMax = 440;
+  FiCdW = 332; FiCdH = 206; FiBarH = 24;
+
+Type
+  TFiBody = Array[0..FiMax - 1, 0..FiBMax - 1] Of Byte;
+  TFiTit = Array[0..FiMax - 1] Of String[40];
+
+Var
+  FiWin, FiN, FiCur, FiCar, FiLTop, FiLn : LongInt;
+  FiBody : ^TFiBody;
+  FiTit : ^TFiTit;
+  FiLen : Array[0..FiMax - 1] Of LongInt;
+  FiLb, FiLz : Array[0..63] Of LongInt;
+  FiSaveB : Array[0..FiBMax - 1] Of Byte;
+  FiSaveN : LongInt;
+  FiListV, FiDirty : Boolean;
+  FiFile, FiFindS : String;
+
+{ decoupage du texte de la fiche K en lignes de 40 caracteres au plus }
+Procedure FiLay(K : LongInt);
+Var P, S, Sp, N, L : LongInt;
+Begin
+  N := FiLen[K]; S := 0; L := 0;
+  Repeat
+    P := S; Sp := -1;
+    While (P < N) And (FiBody^[K, P] <> 13) And (P - S < 40) Do
+    Begin
+      If FiBody^[K, P] = 32 Then Sp := P;
+      Inc(P);
+    End;
+    FiLb[L] := S;
+    If P >= N Then
+    Begin
+      FiLz[L] := N;
+      S := -1;
+    End
+    Else If FiBody^[K, P] = 13 Then
+    Begin
+      FiLz[L] := P;
+      S := P + 1;
+    End
+    Else If FiBody^[K, P] = 32 Then
+    Begin
+      FiLz[L] := P;
+      S := P + 1;
+    End
+    Else If Sp >= 0 Then
+    Begin
+      FiLz[L] := Sp + 1;
+      S := Sp + 1;
+    End
+    Else
+    Begin
+      FiLz[L] := P;
+      S := P;
+    End;
+    Inc(L);
+  Until (S < 0) Or (L >= 63);
+  FiLn := L;
+End;
+
+Function FiLineOf(C : LongInt) : LongInt;
+Var L, R : LongInt;
+Begin
+  R := 0;
+  For L := 0 To FiLn - 1 Do
+    If FiLb[L] <= C Then R := L;
+  FiLineOf := R;
+End;
+
+Function FiTitleOf(K : LongInt) : String;
+Begin
+  If FiTit^[K] = '' Then FiTitleOf := '(sans titre)' Else FiTitleOf := FiTit^[K];
+End;
+
+Procedure FiFront(W : LongInt; Var X, Y : LongInt);
+Begin
+  X := WCX1[W] + 10;
+  Y := WCY2[W] - FiCdH - 8;
+End;
+
+Function FiBackN(W : LongInt) : LongInt;
+Var X, Y, N : LongInt;
+Begin
+  FiFront(W, X, Y);
+  N := (Y - WCY1[W] - FiBarH - 6) Div 22;
+  If N > FiN - 1 Then N := FiN - 1;
+  If N < 0 Then N := 0;
+  FiBackN := N;
+End;
+
+Procedure FiCardFrame(X, Y : LongInt; T : String; Front : Boolean);
+Begin
+  CFill(X, Y, X + FiCdW, Y + FiCdH, C_WHITE);
+  CRect(X, Y, X + FiCdW, Y + FiCdH, C_BLACK);
+  CHLine(X, X + FiCdW - 1, Y + 21, C_BLACK);
+  If Front Then CHLine(X, X + FiCdW - 1, Y + 23, C_BLACK);
+  Dummy := CText(X + 6, Y + 3, T, C_BLACK, -1, False);
+End;
+
+Procedure FiStatus(W : LongInt);
+Var Y, X : LongInt; S : String;
+Begin
+  Y := WCY1[W];
+  ClipSet(W, WCX1[W], Y, WCX2[W], Y + FiBarH);
+  CFill(WCX1[W], Y, WCX2[W], Y + FiBarH, C_LTGRAY);
+  CHLine(WCX1[W], WCX2[W] - 1, Y + FiBarH - 1, C_BLACK);
+  If FiListV Then S := 'Vue Liste' Else S := 'Vue Fiches';
+  Dummy := CText(WCX1[W] + 8, Y + 4, S, C_BLACK, -1, False);
+  X := WCX1[W] + 150;
+  CBevel(X, Y + 3, X + 22, Y + 21, C_WHITE, C_GRAY, 1);
+  Dummy := CText(X + 7, Y + 4, #17, C_BLACK, -1, False);
+  CBevel(X + 24, Y + 3, X + 46, Y + 21, C_WHITE, C_GRAY, 1);
+  Dummy := CText(X + 31, Y + 4, #16, C_BLACK, -1, False);
+  If FiN = 1 Then S := '1 fiche' Else S := IStr(FiN) + ' fiches';
+  Dummy := CText(WCX2[W] - 8 - TextW(S, False), Y + 4, S, C_BLACK, -1, False);
+End;
+
+Procedure FiPaintBody(W : LongInt);
+Var X, Y, L, K, Cl : LongInt; S : String;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Or FiListV Then Exit;
+  MapCheck;
+  FiFront(W, X, Y);
+  ClipSet(W, X + 1, Y + 24, X + FiCdW - 1, Y + FiCdH - 1);
+  CFill(X + 1, Y + 24, X + FiCdW - 1, Y + FiCdH - 1, C_WHITE);
+  FiLay(FiCur);
+  For L := 0 To FiLn - 1 Do
+  Begin
+    S := '';
+    For K := FiLb[L] To FiLz[L] - 1 Do
+      If Length(S) < 60 Then S := S + Chr(FiBody^[FiCur, K]);
+    Dummy := CText(X + 6, Y + 28 + L * 16, S, C_BLACK, -1, False);
+  End;
+  If FocusW = W Then
+  Begin
+    L := FiLineOf(FiCar);
+    Cl := Min(FiCar, FiLz[L]) - FiLb[L];
+    CFill(X + 6 + Cl * 8, Y + 28 + L * 16, X + 8 + Cl * 8, Y + 44 + L * 16, C_BLACK);
+  End;
+End;
+
+Procedure FiPaintList(W : LongInt);
+Var Y, K, R, Rows : LongInt;
+Begin
+  Rows := (WCY2[W] - WCY1[W] - FiBarH - 4) Div 16;
+  If FiCur < FiLTop Then FiLTop := FiCur;
+  If FiCur >= FiLTop + Rows Then FiLTop := FiCur - Rows + 1;
+  If FiLTop < 0 Then FiLTop := 0;
+  ClipSet(W, WCX1[W], WCY1[W] + FiBarH, WCX2[W], WCY2[W]);
+  CFill(WCX1[W], WCY1[W] + FiBarH, WCX2[W], WCY2[W], C_WHITE);
+  For R := 0 To Rows - 1 Do
+  Begin
+    K := FiLTop + R;
+    If K >= FiN Then Break;
+    Y := WCY1[W] + FiBarH + 2 + R * 16;
+    If K = FiCur Then
+    Begin
+      CFill(WCX1[W] + 2, Y, WCX2[W] - 2, Y + 16, C_NAVY);
+      Dummy := CText(WCX1[W] + 8, Y, FiTitleOf(K), C_WHITE, -1, False);
+    End
+    Else Dummy := CText(WCX1[W] + 8, Y, FiTitleOf(K), C_BLACK, -1, False);
+  End;
+  SbSet(W, 1, 0, Max(1, FiN - Rows), FiLTop, True);
+End;
+
+Procedure FiPaint(W : LongInt);
+Var X, Y, K, I : LongInt;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  FiStatus(W);
+  If FiListV Then
+  Begin
+    FiPaintList(W);
+    Exit;
+  End;
+  ClipSet(W, WCX1[W], WCY1[W] + FiBarH, WCX2[W], WCY2[W]);
+  CFill(WCX1[W], WCY1[W] + FiBarH, WCX2[W], WCY2[W], C_TEAL);
+  FiFront(W, X, Y);
+  For I := FiBackN(W) Downto 1 Do
+  Begin
+    K := (FiCur + I) Mod FiN;
+    FiCardFrame(X + I * 14, Y - I * 22, FiTitleOf(K), False);
+  End;
+  FiCardFrame(X, Y, FiTitleOf(FiCur), True);
+  FiPaintBody(W);
+End;
+
+Procedure FiTitleBar(W : LongInt);
+Var S : String;
+Begin
+  If FiFile = '' Then S := '(Sans titre)' Else S := BaseName(FiFile);
+  SetWStr(W, 'Fiches - ' + S);
+  DrawNC(W);
+End;
+
+Procedure FiSnap;
+Begin
+  FiSaveN := FiLen[FiCur];
+  MemCopy(LongInt(@FiBody^[FiCur, 0]), LongInt(@FiSaveB), FiBMax);
+  FiCar := 0;
+End;
+
+Procedure FiGo(W, K : LongInt);
+Begin
+  If FiN = 0 Then Exit;
+  K := K Mod FiN;
+  If K < 0 Then K := K + FiN;
+  FiCur := K;
+  FiSnap;
+  FiPaint(W);
+End;
+
+{ comparaison des titres (sans casse) }
+Function FiLess(A, B : LongInt) : Boolean;
+Begin
+  FiLess := UpStr(FiTit^[A]) < UpStr(FiTit^[B]);
+End;
+
+Procedure FiSwap(A, B : LongInt);
+Var T : String[40]; N : LongInt; Tmp : Array[0..FiBMax - 1] Of Byte;
+Begin
+  T := FiTit^[A]; FiTit^[A] := FiTit^[B]; FiTit^[B] := T;
+  N := FiLen[A]; FiLen[A] := FiLen[B]; FiLen[B] := N;
+  MemCopy(LongInt(@FiBody^[A, 0]), LongInt(@Tmp), FiBMax);
+  MemCopy(LongInt(@FiBody^[B, 0]), LongInt(@FiBody^[A, 0]), FiBMax);
+  MemCopy(LongInt(@Tmp), LongInt(@FiBody^[B, 0]), FiBMax);
+End;
+
+{ remettre la fiche K a sa place dans l'ordre des titres ; rend son
+  nouvel indice }
+Function FiPlace(K : LongInt) : LongInt;
+Begin
+  While (K > 0) And FiLess(K, K - 1) Do
+  Begin
+    FiSwap(K, K - 1);
+    Dec(K);
+  End;
+  While (K < FiN - 1) And FiLess(K + 1, K) Do
+  Begin
+    FiSwap(K, K + 1);
+    Inc(K);
+  End;
+  FiPlace := K;
+End;
+
+Procedure FiReset;
+Begin
+  FiN := 1; FiCur := 0; FiCar := 0; FiLTop := 0;
+  FiTit^[0] := ''; FiLen[0] := 0;
+  FiSnap;
+  FiDirty := False;
+End;
+
+Function FiAddCard(T : String) : LongInt;
+Begin
+  FiAddCard := -1;
+  If FiN >= FiMax Then Exit;
+  FiTit^[FiN] := Copy(T, 1, 40);
+  FiLen[FiN] := 0;
+  Inc(FiN);
+  FiAddCard := FiPlace(FiN - 1);
+End;
+
+{ ---- fichiers ---- }
+
+Function FiRead(W : LongInt; F : String; Merge : Boolean) : Boolean;
+Var N, K, L, I, J : LongInt;
+Begin
+  FiRead := False;
+  If Not FbOpen(F) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''ouvrir le fichier ' + F + '.', 'Fiches', $30);
+    Exit;
+  End;
+  If Not FbMagic('OS2ZCRD1') Then
+  Begin
+    FbClose;
+    Dummy := MsgBox(HW(W), F + ' n''est pas un fichier de fiches (.CRD).', 'Fiches', $30);
+    Exit;
+  End;
+  If Not Merge Then FiN := 0;
+  N := FbGetL;
+  For I := 1 To N Do
+  Begin
+    If FiN >= FiMax Then Break;
+    K := FiN;
+    FiTit^[K] := Copy(FbGetS, 1, 40);
+    L := FbGetL;
+    If (L < 0) Or (L > FiBMax) Then L := 0;
+    For J := 0 To L - 1 Do FiBody^[K, J] := FbGetB;
+    FiLen[K] := L;
+    Inc(FiN);
+    Dummy := FiPlace(K);
+  End;
+  FbClose;
+  If FiN = 0 Then FiReset;
+  FiCur := 0;
+  FiSnap;
+  FiRead := True;
+End;
+
+Function FiSave(W : LongInt; Ask : Boolean) : Boolean;
+Var F : String; K, J : LongInt;
+Begin
+  FiSave := False;
+  F := FiFile;
+  If Ask Or (F = '') Then
+  Begin
+    If F = '' Then F := '*.CRD';
+    If Not HostFileName(W, True, 'Enregistrer sous', 'Fiches (*.CRD)|*.CRD|', F) Then Exit;
+    If ExtOf(F) = '' Then F := F + '.CRD';
+  End;
+  FbBegin(16 + FiN * (FiBMax + 48));
+  For K := 1 To 8 Do FbByte(Ord('OS2ZCRD1'[K]));
+  FbLong(FiN);
+  For K := 0 To FiN - 1 Do
+  Begin
+    FbStr(FiTit^[K]);
+    FbLong(FiLen[K]);
+    For J := 0 To FiLen[K] - 1 Do FbByte(FiBody^[K, J]);
+  End;
+  If Not FbEnd(F) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''enregistrer le fichier ' + F + '.', 'Fiches', $10);
+    Exit;
+  End;
+  FiFile := F;
+  FiDirty := False;
+  FiTitleBar(W);
+  FiSave := True;
+End;
+
+Function FiQuery(W : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  FiQuery := True;
+  If Not FiDirty Then Exit;
+  R := MsgBox(HW(W), 'Les fiches ont chang'#130'. Les enregistrer ?', 'Fiches', $33);
+  If R = IDCANCEL Then FiQuery := False
+  Else If R = IDYES Then FiQuery := FiSave(W, False);
+End;
+
+Procedure FiPrint(W : LongInt; All : Boolean);
+Var K, A, B, J, N, Job, Rc : LongInt; F : String; P : Pointer; Bf : LongInt;
+
+  Procedure Put(S : String);
+  Var I : LongInt;
+  Begin
+    For I := 1 To Length(S) Do
+      If N < 200000 Then
+      Begin
+        WrB(Bf + N, Ord(S[I]));
+        Inc(N);
+      End;
+  End;
+
+Begin
+  If Not SplReady Or (SplWrite = 0) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Le spouleur d''OS2-Zero (PMSPL.DLL) est indisponible : impossible d''imprimer.', 'Fiches', $30);
+    Exit;
+  End;
+  GetMem(P, 200016);
+  If P = Nil Then Exit;
+  Bf := LongInt(P); N := 0;
+  If All Then Begin A := 0; B := FiN - 1; End Else Begin A := FiCur; B := FiCur; End;
+  For K := A To B Do
+  Begin
+    Put(FiTitleOf(K) + #13#10);
+    Put('----------------------------------------' + #13#10);
+    FiLay(K);
+    For J := 0 To FiLn - 1 Do
+    Begin
+      For Rc := FiLb[J] To FiLz[J] - 1 Do Put(Chr(AnsiToOemCh(FiBody^[K, Rc])));
+      Put(#13#10);
+    End;
+    Put(#13#10);
+  End;
+  FiLay(FiCur);
+  F := WinDir + '\IMPRIM.TXT';
+  If Not WriteFileAll(F, Bf, N) Then
+  Begin
+    FreeMem(P, 200016);
+    Dummy := MsgBox(HW(W), 'Impossible d'''#130'crire ' + F + '.', 'Fiches', $10);
+    Exit;
+  End;
+  FreeMem(P, 200016);
+  PutZ(LongInt(@PrZ), '', 256);
+  PutZ(LongInt(@PrZ2), F, 256);
+  If FiFile = '' Then PutZ(LongInt(@PrZ3), 'Fiches', 256) Else PutZ(LongInt(@PrZ3), BaseName(FiFile), 256);
+  Job := 0;
+  Rc := CallSys4(SplWrite, LongInt(@PrZ), LongInt(@PrZ2), LongInt(@PrZ3), LongInt(@Job));
+  If Rc <> 0 Then Dummy := MsgBox(HW(W), 'Impossible d''imprimer (erreur ' + IStr(Rc) + ' du spouleur).', 'Fiches', $10)
+  Else Dummy := MsgBox(HW(W), 'Les fiches sont confi'#130'es au spouleur d''OS2-Zero (travail ' + IStr(Job) + ').', 'Fiches', $40);
+End;
+
+{ ---- edition du texte ---- }
+
+Function FiInsert(C : LongInt) : Boolean;
+Var K, I : LongInt;
+Begin
+  FiInsert := False;
+  K := FiCur;
+  If FiLen[K] >= FiBMax Then Exit;
+  For I := FiLen[K] Downto FiCar + 1 Do FiBody^[K, I] := FiBody^[K, I - 1];
+  FiBody^[K, FiCar] := C;
+  Inc(FiLen[K]);
+  FiLay(K);
+  If FiLn > 11 Then
+  Begin
+    For I := FiCar To FiLen[K] - 2 Do FiBody^[K, I] := FiBody^[K, I + 1];
+    Dec(FiLen[K]);
+    FiLay(K);
+    Exit;
+  End;
+  Inc(FiCar);
+  FiDirty := True;
+  FiInsert := True;
+End;
+
+Procedure FiDelete(P : LongInt);
+Var K, I : LongInt;
+Begin
+  K := FiCur;
+  If (P < 0) Or (P >= FiLen[K]) Then Exit;
+  For I := P To FiLen[K] - 2 Do FiBody^[K, I] := FiBody^[K, I + 1];
+  Dec(FiLen[K]);
+  FiDirty := True;
+End;
+
+Procedure FiVert(D : LongInt);
+Var L, Cl : LongInt;
+Begin
+  FiLay(FiCur);
+  L := FiLineOf(FiCar);
+  Cl := Min(FiCar, FiLz[L]) - FiLb[L];
+  L := L + D;
+  If (L < 0) Or (L >= FiLn) Then Exit;
+  FiCar := FiLb[L] + Min(Cl, FiLz[L] - FiLb[L]);
+End;
+
+Procedure FiTitleDlg(W : LongInt);
+Var S : String;
+Begin
+  S := FiTit^[FiCur];
+  If Not HostInput(W, 'Titre', 'Titre de la fiche (40 caract'#138'res au plus) :', S) Then Exit;
+  FiTit^[FiCur] := Copy(Trim(S), 1, 40);
+  FiCur := FiPlace(FiCur);
+  FiDirty := True;
+  FiPaint(W);
+End;
+
+Function FiSearch(W : LongInt; S : String; InTitle : Boolean) : Boolean;
+Var I, K, P, J, L : LongInt; U, T : String; Ok : Boolean;
+Begin
+  FiSearch := False;
+  U := UpStr(S);
+  L := Length(U);
+  If L = 0 Then Exit;
+  For I := 1 To FiN Do
+  Begin
+    K := (FiCur + I) Mod FiN;
+    If InTitle Then
+    Begin
+      If Pos(U, UpStr(FiTit^[K])) > 0 Then
+      Begin
+        FiGo(W, K);
+        FiSearch := True;
+        Exit;
+      End;
+    End
+    Else
+      For P := 0 To FiLen[K] - L Do
+      Begin
+        Ok := True;
+        J := 1;
+        While Ok And (J <= L) Do
+        Begin
+          T := UpStr(Chr(FiBody^[K, P + J - 1]));
+          If T[1] <> U[J] Then Ok := False;
+          Inc(J);
+        End;
+        If Ok Then
+        Begin
+          FiGo(W, K);
+          FiCar := P + L;
+          FiPaintBody(W);
+          FiSearch := True;
+          Exit;
+        End;
+      End;
+  End;
+  Dummy := MsgBox(HW(W), 'Impossible de trouver "' + S + '".', 'Fiches', $40);
+End;
+
+Procedure FiView(W : LongInt; L : Boolean);
+Begin
+  FiListV := L;
+  MCheck(WMenu[W], cFiCards, Not L);
+  MCheck(WMenu[W], cFiList, L);
+  If Not L Then SbSet(W, 1, 0, 1, 0, True);
+  InvalClient(W);
+End;
+
+Procedure FiKey(W, Vk : LongInt);
+Var Ct : Boolean; L, Rows : LongInt;
+Begin
+  Ct := KeyDown[VK_CONTROL];
+  Case Vk Of
+    VK_F1 + 2 : Dummy := SendMsg(W, WM_COMMAND, cFiNext, 0);
+    VK_F1 + 3 : Dummy := SendMsg(W, WM_COMMAND, cFiGoto, 0);
+    VK_F1 + 5 : Dummy := SendMsg(W, WM_COMMAND, cFiTitle, 0);
+    VK_F1 + 6 : Dummy := SendMsg(W, WM_COMMAND, cFiAdd, 0);
+  End;
+  If FiListV Then
+  Begin
+    Rows := Max(1, (WCY2[W] - WCY1[W] - FiBarH - 4) Div 16);
+    L := FiCur;
+    Case Vk Of
+      VK_UP : Dec(L);
+      VK_DOWN : Inc(L);
+      VK_PRIOR : L := L - Rows;
+      VK_NEXT : L := L + Rows;
+      VK_HOME : L := 0;
+      VK_END : L := FiN - 1;
+      VK_RETURN : Begin FiView(W, False); Exit; End;
+    Else Exit;
+    End;
+    FiCur := Max(0, Min(FiN - 1, L));
+    FiSnap;
+    FiPaint(W);
+    Exit;
+  End;
+  Case Vk Of
+    VK_PRIOR : FiGo(W, FiCur - 1);
+    VK_NEXT : FiGo(W, FiCur + 1);
+    VK_HOME : If Ct Then FiGo(W, 0) Else
+              Begin
+                FiLay(FiCur);
+                FiCar := FiLb[FiLineOf(FiCar)];
+                FiPaintBody(W);
+              End;
+    VK_END : If Ct Then FiGo(W, FiN - 1) Else
+             Begin
+               FiLay(FiCur);
+               FiCar := FiLz[FiLineOf(FiCar)];
+               FiPaintBody(W);
+             End;
+    VK_LEFT : If FiCar > 0 Then Begin Dec(FiCar); FiPaintBody(W); End;
+    VK_RIGHT : If FiCar < FiLen[FiCur] Then Begin Inc(FiCar); FiPaintBody(W); End;
+    VK_UP : Begin FiVert(-1); FiPaintBody(W); End;
+    VK_DOWN : Begin FiVert(1); FiPaintBody(W); End;
+    VK_DELETE : Begin FiDelete(FiCar); FiPaintBody(W); End;
+  End;
+End;
+
+Procedure FiChar(W, C : LongInt);
+Begin
+  If FiListV Then Exit;
+  C := C And 255;
+  If C = 8 Then
+  Begin
+    If FiCar > 0 Then
+    Begin
+      Dec(FiCar);
+      FiDelete(FiCar);
+    End;
+  End
+  Else If (C = 13) Or (C >= 32) Then
+  Begin
+    If Not FiInsert(C) Then Dummy := DosBeep(660, 40);
+  End
+  Else Exit;
+  FiPaintBody(W);
+End;
+
+Procedure FiClick(W, Mx, My : LongInt; Dbl : Boolean);
+Var X, Y, I, R, Sx, Sy : LongInt;
+Begin
+  Sx := WCX1[W] + Mx; Sy := WCY1[W] + My;
+  If My < FiBarH Then
+  Begin
+    X := WCX1[W] + 150;
+    If (Sx >= X) And (Sx < X + 22) Then FiGo(W, FiCur - 1)
+    Else If (Sx >= X + 24) And (Sx < X + 46) Then FiGo(W, FiCur + 1);
+    Exit;
+  End;
+  If FiListV Then
+  Begin
+    R := FiLTop + (My - FiBarH - 2) Div 16;
+    If (R >= 0) And (R < FiN) Then
+    Begin
+      FiCur := R;
+      FiSnap;
+      If Dbl Then FiView(W, False) Else FiPaint(W);
+    End;
+    Exit;
+  End;
+  FiFront(W, X, Y);
+  If (Sx >= X) And (Sx < X + FiCdW) And (Sy >= Y) Then
+  Begin
+    If Sy < Y + 24 Then
+    Begin
+      If Dbl Then FiTitleDlg(W);
+      Exit;
+    End;
+    FiLay(FiCur);
+    R := (Sy - Y - 28) Div 16;
+    If R < 0 Then R := 0;
+    If R >= FiLn Then R := FiLn - 1;
+    I := (Sx - X - 6 + 4) Div 8;
+    If I < 0 Then I := 0;
+    FiCar := FiLb[R] + Min(I, FiLz[R] - FiLb[R]);
+    FiPaintBody(W);
+    Exit;
+  End;
+  For I := 1 To FiBackN(W) Do
+    If (Sx >= X + I * 14) And (Sx < X + I * 14 + FiCdW) And (Sy >= Y - I * 22) And (Sy < Y - I * 22 + 22) Then
+    Begin
+      FiGo(W, FiCur + I);
+      Exit;
+    End;
+End;
+
+Function CardProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var F, S : String; K, T, Rows : LongInt;
+Begin
+  CardProc := 0;
+  Case Msg Of
+    WM_PAINT : Begin CardProc := DefWnd(W, Msg, Wp, Lp); FiPaint(W); End;
+    WM_ERASEBKGND : CardProc := 1;
+    WM_SIZE : InvalClient(W);
+    WM_SETFOCUS, WM_KILLFOCUS : Begin CardProc := DefWnd(W, Msg, Wp, Lp); FiPaintBody(W); End;
+    WM_LBUTTONDOWN : FiClick(W, S16(Lp), S16(Lp Shr 16), False);
+    WM_LBUTTONDBLCLK : FiClick(W, S16(Lp), S16(Lp Shr 16), True);
+    WM_KEYDOWN : FiKey(W, Wp);
+    WM_CHAR : FiChar(W, Wp);
+    WM_VSCROLL :
+      If FiListV Then
+      Begin
+        Rows := Max(1, (WCY2[W] - WCY1[W] - FiBarH - 4) Div 16);
+        T := FiLTop;
+        Case Wp Of
+          0 : Dec(T);
+          1 : Inc(T);
+          2 : T := T - Rows;
+          3 : T := T + Rows;
+          4, 5 : T := S16(Lp);
+        End;
+        FiLTop := Max(0, Min(Max(0, FiN - Rows), T));
+        If FiCur < FiLTop Then FiCur := FiLTop;
+        If FiCur >= FiLTop + Rows Then FiCur := FiLTop + Rows - 1;
+        FiSnap;
+        FiPaint(W);
+      End;
+    WM_COMMAND :
+      If Lp = 0 Then
+        Case Wp Of
+          cFiNew : If FiQuery(W) Then
+                   Begin
+                     FiReset;
+                     FiFile := '';
+                     FiTitleBar(W);
+                     InvalClient(W);
+                   End;
+          cFiOpen, cFiMerge :
+            If (Wp = cFiMerge) Or FiQuery(W) Then
+            Begin
+              F := '*.CRD';
+              If HostFileName(W, False, 'Ouvrir', 'Fiches (*.CRD)|*.CRD|', F) Then
+                If FiRead(W, F, Wp = cFiMerge) Then
+                Begin
+                  If Wp = cFiOpen Then
+                  Begin
+                    FiFile := F;
+                    FiDirty := False;
+                  End
+                  Else FiDirty := True;
+                  FiTitleBar(W);
+                  InvalClient(W);
+                End;
+            End;
+          cFiSave : Dummy := Ord(FiSave(W, False));
+          cFiSaveAs : Dummy := Ord(FiSave(W, True));
+          cFiPrint : FiPrint(W, False);
+          cFiPrintAll : FiPrint(W, True);
+          cFiExit : Dummy := SendMsg(W, WM_CLOSE, 0, 0);
+          cFiCopy : Begin
+                      S := '';
+                      For K := 0 To FiLen[FiCur] - 1 Do
+                        If Length(S) < 254 Then
+                        Begin
+                          If FiBody^[FiCur, K] = 13 Then S := S + #13#10 Else S := S + Chr(FiBody^[FiCur, K]);
+                        End;
+                      Clip := S;
+                    End;
+          cFiPaste : If Not FiListV Then
+                     Begin
+                       For K := 1 To Length(Clip) Do
+                         If (Clip[K] = #13) Or (Clip[K] >= ' ') Then
+                           If Not FiInsert(Ord(Clip[K])) Then Break;
+                       FiPaintBody(W);
+                     End;
+          cFiTitle : FiTitleDlg(W);
+          cFiRestore : Begin
+                         FiLen[FiCur] := FiSaveN;
+                         MemCopy(LongInt(@FiSaveB), LongInt(@FiBody^[FiCur, 0]), FiBMax);
+                         FiCar := 0;
+                         FiPaintBody(W);
+                       End;
+          cFiCards : FiView(W, False);
+          cFiList : FiView(W, True);
+          cFiAdd : If FiN >= FiMax Then
+                     Dummy := MsgBox(HW(W), 'Le jeu contient d'#130'j'#133' ' + IStr(FiMax) + ' fiches.', 'Fiches', $30)
+                   Else
+                   Begin
+                     S := '';
+                     If HostInput(W, 'Ajouter', 'Titre de la nouvelle fiche :', S) Then
+                     Begin
+                       K := FiAddCard(Trim(S));
+                       FiDirty := True;
+                       If K >= 0 Then FiGo(W, K);
+                     End;
+                   End;
+          cFiDel : If MsgBox(HW(W), 'Supprimer la fiche "' + FiTitleOf(FiCur) + '" ?', 'Fiches', $24) = IDYES Then
+                   Begin
+                     If FiN <= 1 Then FiReset
+                     Else
+                     Begin
+                       For K := FiCur To FiN - 2 Do FiSwap(K, K + 1);
+                       Dec(FiN);
+                       If FiCur >= FiN Then FiCur := 0;
+                     End;
+                     FiDirty := True;
+                     FiSnap;
+                     InvalClient(W);
+                   End;
+          cFiDup : If FiN < FiMax Then
+                   Begin
+                     K := FiN;
+                     FiTit^[K] := FiTit^[FiCur];
+                     FiLen[K] := FiLen[FiCur];
+                     MemCopy(LongInt(@FiBody^[FiCur, 0]), LongInt(@FiBody^[K, 0]), FiBMax);
+                     Inc(FiN);
+                     K := FiPlace(K);
+                     FiDirty := True;
+                     FiGo(W, K);
+                   End;
+          cFiGoto : Begin
+                      S := '';
+                      If HostInput(W, 'Atteindre', 'Atteindre la fiche dont le titre contient :', S) Then Dummy := Ord(FiSearch(W, S, True));
+                    End;
+          cFiFind : Begin
+                      S := FiFindS;
+                      If HostInput(W, 'Rechercher', 'Rechercher dans le texte des fiches :', S) Then
+                      Begin
+                        FiFindS := S;
+                        If FiListV Then FiView(W, False);
+                        Dummy := Ord(FiSearch(W, S, False));
+                      End;
+                    End;
+          cFiNext : If FiFindS = '' Then Dummy := SendMsg(W, WM_COMMAND, cFiFind, 0)
+                    Else Dummy := Ord(FiSearch(W, FiFindS, False));
+          cFiHelp : Begin
+            HlpBegin;
+            HlpAdd('La fiche de devant se modifie directement (11 lignes de 40 caract'#138'res). ' +
+              'PgPr'#130'c et PgSuiv passent d''une fiche '#133' l''autre ; un clic sur le titre d''une fiche du dessous ');
+            HlpAdd('l''am'#138'ne devant ; un double-clic sur le titre le modifie (F6).' +
+              #13 +
+              'F7 ajoute une fiche, F4 atteint une fiche par son titre, F3 relance la recherche.' +
+              #13 +
+              'Affichage - Liste montre tous les titres.');
+            HlpShow(W, 'Aide - Fiches');
+          End;
+          cFiAbout : AboutBox(W, 'Fiches', 'Accessoire', 'Jeu de 200 fiches au plus, tri'#130'es par titre.' + #13 +
+                      'Fichiers .CRD (format propre d''OS2-Zero).');
+        End;
+    WM_CLOSE : If FiQuery(W) Then DestroyWin(W);
+    WM_DESTROY : FiWin := 0;
+  Else
+    CardProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure CardOpen(F : String);
+Var W, M, Mf, Me, Mv, Mc, Ms, Ma, X, Y, Cw, Ch : LongInt;
+Begin
+  If NatRaise(NP_CARDFILE) Then
+  Begin
+    W := NatFind(NP_CARDFILE);
+    If (F <> '') And FiQuery(W) And FiRead(W, F, False) Then
+    Begin
+      FiFile := F;
+      FiDirty := False;
+      FiTitleBar(W);
+      InvalClient(W);
+    End;
+    Exit;
+  End;
+  If FiBody = Nil Then
+  Begin
+    GetMem(FiBody, SizeOf(TFiBody));
+    GetMem(FiTit, SizeOf(TFiTit));
+    If (FiBody = Nil) Or (FiTit = Nil) Then
+    Begin
+      FiBody := Nil;
+      Exit;
+    End;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cFiNew, '&Nouveau');
+  MAdd(Mf, cFiOpen, '&Ouvrir...');
+  MAdd(Mf, cFiSave, '&Enregistrer');
+  MAdd(Mf, cFiSaveAs, 'Enregistrer &sous...');
+  MAdd(Mf, cFiMerge, '&Fusionner...');
+  MSep(Mf);
+  MAdd(Mf, cFiPrint, '&Imprimer la fiche');
+  MAdd(Mf, cFiPrintAll, 'Imprimer &toutes les fiches');
+  MSep(Mf);
+  MAdd(Mf, cFiExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Me := NewMenu;
+  MAdd(Me, cFiCopy, '&Copier le texte');
+  MAdd(Me, cFiPaste, 'C&oller');
+  MSep(Me);
+  MAdd(Me, cFiTitle, '&Titre...'#9'F6');
+  MAdd(Me, cFiRestore, '&Restaurer');
+  MPop(M, Me, '&Edition');
+  Mv := NewMenu;
+  MAdd(Mv, cFiCards, '&Fiches');
+  MAdd(Mv, cFiList, '&Liste');
+  MPop(M, Mv, '&Affichage');
+  Mc := NewMenu;
+  MAdd(Mc, cFiAdd, '&Ajouter...'#9'F7');
+  MAdd(Mc, cFiDel, '&Supprimer');
+  MAdd(Mc, cFiDup, '&Dupliquer');
+  MPop(M, Mc, 'F&iche');
+  Ms := NewMenu;
+  MAdd(Ms, cFiGoto, '&Atteindre...'#9'F4');
+  MAdd(Ms, cFiFind, '&Rechercher...');
+  MAdd(Ms, cFiNext, 'Rechercher le &suivant'#9'F3');
+  MPop(M, Ms, '&Rechercher');
+  Ma := NewMenu;
+  MAdd(Ma, cFiHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cFiAbout, '&A propos de Fiches...');
+  MPop(M, Ma, '&Aide');
+  FiReset;
+  FiFile := ''; FiFindS := ''; FiListV := False;
+  Cw := 470; Ch := 350;
+  X := 0; Y := 0;
+  AdjustRect(WS_CAPTION Or WS_SYSMENU Or WS_VSCROLL, 0, True, X, Y, Cw, Ch);
+  W := NatWin('NATCARD', 'Fiches', WS_CAPTION Or WS_SYSMENU Or WS_MINIMIZEBOX Or WS_VSCROLL,
+              60, 20, Cw - X, Min(ScrH - 24, Ch - Y), M);
+  If W <= 0 Then Exit;
+  FiWin := W;
+  MCheck(M, cFiCards, True);
+  ShowWin(W, 1);
+  SetFocusW(W);
+  SbSet(W, 1, 0, 1, 0, True);
+  If (F <> '') And FiRead(W, F, False) Then FiFile := F;
+  FiTitleBar(W);
+  InvalClient(W);
+End;
+{ ==================================================================== }
+{ Agenda : vue Jour (une ligne par tranche de 15, 30 ou 60 minutes,      }
+{ heures speciales en plus, texte tape directement dans la ligne,       }
+{ alarme par rendez-vous) et vue Mois (grille de 6 semaines, jours      }
+{ marques quand ils ont des rendez-vous) ; notes du jour en bas. Les    }
+{ alarmes sont verifiees chaque seconde par la minuterie de la fenetre  }
+{ (avance de 0 a 10 minutes, son) ; la minuterie est arretee pendant la }
+{ boite de rappel. Fichiers .CAL : 'OS2ZCAL1', reglages, puis date,     }
+{ minute (-1 = notes du jour), drapeaux et texte de chaque entree.      }
+{ ==================================================================== }
+
+Const
+  cAgNew = 1; cAgOpen = 2; cAgSave = 3; cAgSaveAs = 4; cAgPrint = 5; cAgExit = 6;
+  cAgCopy = 10; cAgPaste = 11; cAgClear = 12; cAgClearDay = 13; cAgDelSpec = 14;
+  cAgDay = 20; cAgMonth = 21;
+  cAgToday = 30; cAgPrev = 31; cAgNext = 32; cAgDate = 33;
+  cAgAlarm = 40; cAgAlarmCtl = 41;
+  cAgDaySet = 50; cAgSpecial = 51;
+  cAgHelp = 60; cAgAbout = 61;
+  AgMax = 600; AgBarH = 24; AgNoteH = 44;
+  AgMonths : Array[1..12] Of String[9] = ('janvier', 'f'#130'vrier', 'mars', 'avril', 'mai', 'juin', 'juillet',
+                                          'ao'#150't', 'septembre', 'octobre', 'novembre', 'd'#130'cembre');
+  AgWdT : Array[0..11] Of Byte = (0, 3, 2, 5, 0, 3, 5, 1, 4, 6, 2, 4);
+
+Type
+  TAgTxt = Array[0..AgMax - 1] Of String[60];
+
+Var
+  AgWin, AgN, AgY, AgMo, AgDd, AgSel, AgTop, AgRows, AgCar, AgInt, AgStart, AgAdv, AgLastMin : LongInt;
+  AgDt, AgMn : Array[0..AgMax - 1] Of LongInt;
+  AgFl : Array[0..AgMax - 1] Of Byte;        { 1 alarme, 2 sonnee, 4 heure speciale }
+  AgTx : ^TAgTxt;
+  AgRowMin : Array[0..199] Of LongInt;
+  AgMonthV, AgNoteF, AgDirty, AgSound, AgInAlarm : Boolean;
+  AgFile : String;
+
+Function AgLeap(Y : LongInt) : Boolean;
+Begin
+  AgLeap := ((Y Mod 4 = 0) And (Y Mod 100 <> 0)) Or (Y Mod 400 = 0);
+End;
+
+Function AgDays(Y, M : LongInt) : LongInt;
+Begin
+  Case M Of
+    2 : If AgLeap(Y) Then AgDays := 29 Else AgDays := 28;
+    4, 6, 9, 11 : AgDays := 30;
+  Else AgDays := 31;
+  End;
+End;
+
+{ jour de la semaine (0 = dimanche) }
+Function AgWday(Y, M, D : LongInt) : LongInt;
+Begin
+  If M < 3 Then Dec(Y);
+  AgWday := (Y + Y Div 4 - Y Div 100 + Y Div 400 + AgWdT[M - 1] + D) Mod 7;
+End;
+
+Procedure AgAddDays(N : LongInt);
+Begin
+  While N > 0 Do
+  Begin
+    Inc(AgDd);
+    If AgDd > AgDays(AgY, AgMo) Then
+    Begin
+      AgDd := 1;
+      Inc(AgMo);
+      If AgMo > 12 Then Begin AgMo := 1; Inc(AgY); End;
+    End;
+    Dec(N);
+  End;
+  While N < 0 Do
+  Begin
+    Dec(AgDd);
+    If AgDd < 1 Then
+    Begin
+      Dec(AgMo);
+      If AgMo < 1 Then Begin AgMo := 12; Dec(AgY); End;
+      AgDd := AgDays(AgY, AgMo);
+    End;
+    Inc(N);
+  End;
+End;
+
+Function AgKey : LongInt;
+Begin
+  AgKey := AgY * 10000 + AgMo * 100 + AgDd;
+End;
+
+Function Ag2(V : LongInt) : String;
+Begin
+  If V < 10 Then Ag2 := '0' + IStr(V) Else Ag2 := IStr(V);
+End;
+
+Function AgHm(M : LongInt) : String;
+Begin
+  AgHm := Ag2(M Div 60) + ':' + Ag2(M Mod 60);
+End;
+
+Function AgDateStr : String;
+Var D : String;
+Begin
+  If AgDd = 1 Then D := '1er' Else D := IStr(AgDd);
+  AgDateStr := DayName(AgWday(AgY, AgMo, AgDd)) + ' ' + D + ' ' + AgMonths[AgMo] + ' ' + IStr(AgY);
+End;
+
+Function AgFind(Dt, Mn : LongInt) : LongInt;
+Var K : LongInt;
+Begin
+  AgFind := -1;
+  For K := 0 To AgN - 1 Do
+    If (AgDt[K] = Dt) And (AgMn[K] = Mn) Then
+    Begin
+      AgFind := K;
+      Exit;
+    End;
+End;
+
+Function AgNew(Dt, Mn : LongInt) : LongInt;
+Begin
+  AgNew := -1;
+  If AgN >= AgMax Then Exit;
+  AgDt[AgN] := Dt; AgMn[AgN] := Mn; AgFl[AgN] := 0; AgTx^[AgN] := '';
+  AgNew := AgN;
+  Inc(AgN);
+End;
+
+Procedure AgDrop(K : LongInt);
+Begin
+  If (K < 0) Or (K >= AgN) Then Exit;
+  AgDt[K] := AgDt[AgN - 1]; AgMn[K] := AgMn[AgN - 1]; AgFl[K] := AgFl[AgN - 1]; AgTx^[K] := AgTx^[AgN - 1];
+  Dec(AgN);
+End;
+
+{ entree vide sans alarme ni heure speciale : retiree }
+Procedure AgTidy(K : LongInt);
+Begin
+  If (K >= 0) And (K < AgN) And (AgTx^[K] = '') And ((AgFl[K] And 5) = 0) Then AgDrop(K);
+End;
+
+Function AgHasDay(Dt : LongInt) : Boolean;
+Var K : LongInt;
+Begin
+  AgHasDay := False;
+  For K := 0 To AgN - 1 Do
+    If (AgDt[K] = Dt) And (AgMn[K] >= 0) And ((AgTx^[K] <> '') Or ((AgFl[K] And 1) <> 0)) Then
+    Begin
+      AgHasDay := True;
+      Exit;
+    End;
+End;
+
+{ lignes de la journee : tranches reglees + heures speciales }
+Procedure AgBuildRows;
+Var M, K, I, J, T, Dt : LongInt; Found : Boolean;
+Begin
+  AgRows := 0;
+  M := AgStart * 60;
+  While (M < 1440) And (AgRows < 190) Do
+  Begin
+    AgRowMin[AgRows] := M;
+    Inc(AgRows);
+    M := M + AgInt;
+  End;
+  Dt := AgKey;
+  For K := 0 To AgN - 1 Do
+    If (AgDt[K] = Dt) And (AgMn[K] >= 0) And (AgRows < 199) Then
+    Begin
+      Found := False;
+      For I := 0 To AgRows - 1 Do
+        If AgRowMin[I] = AgMn[K] Then Found := True;
+      If Not Found Then
+      Begin
+        AgRowMin[AgRows] := AgMn[K];
+        Inc(AgRows);
+      End;
+    End;
+  For I := 1 To AgRows - 1 Do
+  Begin
+    T := AgRowMin[I];
+    J := I - 1;
+    While (J >= 0) And (AgRowMin[J] > T) Do
+    Begin
+      AgRowMin[J + 1] := AgRowMin[J];
+      Dec(J);
+    End;
+    AgRowMin[J + 1] := T;
+  End;
+  If AgSel >= AgRows Then AgSel := AgRows - 1;
+  If AgSel < 0 Then AgSel := 0;
+End;
+
+Function AgVis(W : LongInt) : LongInt;
+Begin
+  AgVis := Max(1, (WCY2[W] - WCY1[W] - AgBarH - AgNoteH - 4) Div 16);
+End;
+
+{ entree du texte en cours de modification (ligne choisie ou notes) }
+Function AgCurEntry(Make : Boolean) : LongInt;
+Var M, K : LongInt;
+Begin
+  If AgNoteF Then M := -1 Else M := AgRowMin[AgSel];
+  K := AgFind(AgKey, M);
+  If (K < 0) And Make Then K := AgNew(AgKey, M);
+  AgCurEntry := K;
+End;
+
+Procedure AgBell(X, Y, C : LongInt);
+Begin
+  CFill(X + 3, Y + 3, X + 9, Y + 10, C);
+  CFill(X + 2, Y + 9, X + 10, Y + 11, C);
+  CFill(X + 5, Y + 1, X + 7, Y + 3, C);
+  CFill(X + 5, Y + 11, X + 7, Y + 13, C);
+End;
+
+Procedure AgBar(W : LongInt);
+Var H, Mi, S, D, Mo, Y, Wd, X : LongInt; T : String;
+Begin
+  ClipSet(W, WCX1[W], WCY1[W], WCX2[W], WCY1[W] + AgBarH);
+  CFill(WCX1[W], WCY1[W], WCX2[W], WCY1[W] + AgBarH, C_LTGRAY);
+  CHLine(WCX1[W], WCX2[W] - 1, WCY1[W] + AgBarH - 1, C_BLACK);
+  NowTime(H, Mi, S, D, Mo, Y, Wd);
+  Dummy := CText(WCX1[W] + 8, WCY1[W] + 4, Ag2(H) + ':' + Ag2(Mi), C_BLACK, -1, False);
+  X := WCX1[W] + 70;
+  CBevel(X, WCY1[W] + 3, X + 22, WCY1[W] + 21, C_WHITE, C_GRAY, 1);
+  Dummy := CText(X + 7, WCY1[W] + 4, #17, C_BLACK, -1, False);
+  CBevel(X + 24, WCY1[W] + 3, X + 46, WCY1[W] + 21, C_WHITE, C_GRAY, 1);
+  Dummy := CText(X + 31, WCY1[W] + 4, #16, C_BLACK, -1, False);
+  If AgMonthV Then T := AgMonths[AgMo] + ' ' + IStr(AgY) Else T := AgDateStr;
+  Dummy := CText(X + 58, WCY1[W] + 4, T, C_BLACK, -1, False);
+End;
+
+Procedure AgNotes(W : LongInt);
+Var Y, K : LongInt; T : String;
+Begin
+  Y := WCY2[W] - AgNoteH;
+  ClipSet(W, WCX1[W], Y, WCX2[W], WCY2[W]);
+  CFill(WCX1[W], Y, WCX2[W], WCY2[W], C_LTGRAY);
+  CHLine(WCX1[W], WCX2[W] - 1, Y, C_BLACK);
+  Dummy := CText(WCX1[W] + 8, Y + 4, 'Notes du jour :', C_BLACK, -1, False);
+  CFill(WCX1[W] + 8, Y + 22, WCX2[W] - 8, Y + 40, C_WHITE);
+  CRect(WCX1[W] + 7, Y + 21, WCX2[W] - 7, Y + 41, C_GRAY);
+  K := AgFind(AgKey, -1);
+  If K >= 0 Then T := AgTx^[K] Else T := '';
+  Dummy := CText(WCX1[W] + 12, Y + 23, T, C_BLACK, -1, False);
+  If AgNoteF And (FocusW = W) Then
+    CFill(WCX1[W] + 12 + Min(AgCar, Length(T)) * 8, Y + 23, WCX1[W] + 14 + Min(AgCar, Length(T)) * 8, Y + 39, C_BLACK);
+End;
+
+Procedure AgPaintRow(W, R : LongInt);
+Var Y, K, Fg, Bg : LongInt; T : String;
+Begin
+  If (R < AgTop) Or (R >= AgTop + AgVis(W)) Or (R >= AgRows) Then Exit;
+  Y := WCY1[W] + AgBarH + 2 + (R - AgTop) * 16;
+  ClipSet(W, WCX1[W], WCY1[W] + AgBarH, WCX2[W], WCY2[W] - AgNoteH);
+  K := AgFind(AgKey, AgRowMin[R]);
+  If K >= 0 Then T := AgTx^[K] Else T := '';
+  Bg := C_WHITE; Fg := C_BLACK;
+  If (R = AgSel) And Not AgNoteF Then
+  Begin
+    Bg := C_NAVY; Fg := C_WHITE;
+  End;
+  CFill(WCX1[W], Y, WCX2[W], Y + 16, C_WHITE);
+  If (K >= 0) And ((AgFl[K] And 1) <> 0) Then AgBell(WCX1[W] + 4, Y + 1, C_RED);
+  CFill(WCX1[W] + 20, Y, WCX1[W] + 66, Y + 16, Bg);
+  Dummy := CText(WCX1[W] + 22, Y, AgHm(AgRowMin[R]), Fg, -1, False);
+  If (K >= 0) And ((AgFl[K] And 4) <> 0) Then Dummy := CText(WCX1[W] + 62, Y, '*', C_RED, -1, False);
+  Dummy := CText(WCX1[W] + 72, Y, T, C_BLACK, -1, False);
+  CHLine(WCX1[W] + 70, WCX2[W] - 1, Y + 15, C_LTGRAY);
+  If (R = AgSel) And Not AgNoteF And (FocusW = W) Then
+    CFill(WCX1[W] + 72 + Min(AgCar, Length(T)) * 8, Y, WCX1[W] + 74 + Min(AgCar, Length(T)) * 8, Y + 16, C_BLACK);
+End;
+
+Procedure AgPaintDay(W : LongInt);
+Var R, V : LongInt;
+Begin
+  AgBuildRows;
+  V := AgVis(W);
+  If AgSel < AgTop Then AgTop := AgSel;
+  If AgSel >= AgTop + V Then AgTop := AgSel - V + 1;
+  If AgTop > Max(0, AgRows - V) Then AgTop := Max(0, AgRows - V);
+  If AgTop < 0 Then AgTop := 0;
+  ClipSet(W, WCX1[W], WCY1[W] + AgBarH, WCX2[W], WCY2[W] - AgNoteH);
+  CFill(WCX1[W], WCY1[W] + AgBarH, WCX2[W], WCY2[W] - AgNoteH, C_WHITE);
+  CVLine(WCX1[W] + 68, WCY1[W] + AgBarH, WCY2[W] - AgNoteH - 1, C_GRAY);
+  For R := AgTop To Min(AgRows - 1, AgTop + V - 1) Do AgPaintRow(W, R);
+  SbSet(W, 1, 0, Max(1, AgRows - V), AgTop, True);
+End;
+
+Procedure AgCell(W, I : LongInt; Var X1, Y1, X2, Y2 : LongInt);
+Var Cw, Ch : LongInt;
+Begin
+  Cw := (WCX2[W] - WCX1[W] - 8) Div 7;
+  Ch := (WCY2[W] - WCY1[W] - AgBarH - AgNoteH - 24) Div 6;
+  X1 := WCX1[W] + 4 + (I Mod 7) * Cw; X2 := X1 + Cw;
+  Y1 := WCY1[W] + AgBarH + 20 + (I Div 7) * Ch; Y2 := Y1 + Ch;
+End;
+
+Procedure AgPaintMonth(W : LongInt);
+Const Hd : Array[0..6] Of String[3] = ('dim', 'lun', 'mar', 'mer', 'jeu', 'ven', 'sam');
+Var I, F, D, X1, Y1, X2, Y2, Fg, Bg, H, Mi, S, Td, Tm, Ty, Wd : LongInt; T : String;
+Begin
+  ClipSet(W, WCX1[W], WCY1[W] + AgBarH, WCX2[W], WCY2[W] - AgNoteH);
+  CFill(WCX1[W], WCY1[W] + AgBarH, WCX2[W], WCY2[W] - AgNoteH, C_WHITE);
+  NowTime(H, Mi, S, Td, Tm, Ty, Wd);
+  For I := 0 To 6 Do
+  Begin
+    AgCell(W, I, X1, Y1, X2, Y2);
+    Dummy := CText((X1 + X2) Div 2 - 12, WCY1[W] + AgBarH + 2, Hd[I], C_BLACK, -1, False);
+  End;
+  F := AgWday(AgY, AgMo, 1);
+  For I := 0 To 41 Do
+  Begin
+    AgCell(W, I, X1, Y1, X2, Y2);
+    CRect(X1, Y1, X2 + 1, Y2 + 1, C_GRAY);
+    D := I - F + 1;
+    If (D < 1) Or (D > AgDays(AgY, AgMo)) Then Continue;
+    Fg := C_BLACK; Bg := -1;
+    If D = AgDd Then
+    Begin
+      CFill(X1 + 1, Y1 + 1, X2, Y2, C_NAVY);
+      Fg := C_WHITE;
+    End;
+    T := IStr(D);
+    If (D = Td) And (AgMo = Tm) And (AgY = Ty) Then T := '>' + T + '<';
+    Dummy := CText((X1 + X2) Div 2 - Length(T) * 4, (Y1 + Y2) Div 2 - 10, T, Fg, Bg, False);
+    If AgHasDay(AgY * 10000 + AgMo * 100 + D) Then
+      CFill((X1 + X2) Div 2 - 6, Y2 - 6, (X1 + X2) Div 2 + 6, Y2 - 3, C_RED);
+  End;
+  SbSet(W, 1, 0, 1, 0, True);
+End;
+
+Procedure AgPaint(W : LongInt);
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  AgBar(W);
+  If AgMonthV Then AgPaintMonth(W) Else AgPaintDay(W);
+  AgNotes(W);
+End;
+
+Procedure AgTitle(W : LongInt);
+Var S : String;
+Begin
+  If AgFile = '' Then S := '(Sans titre)' Else S := BaseName(AgFile);
+  SetWStr(W, 'Agenda - ' + S);
+  DrawNC(W);
+End;
+
+Procedure AgToday;
+Var H, Mi, S, Wd : LongInt;
+Begin
+  NowTime(H, Mi, S, AgDd, AgMo, AgY, Wd);
+  If (AgY < 1980) Or (AgMo < 1) Or (AgMo > 12) Then Begin AgY := 2026; AgMo := 1; AgDd := 1; End;
+  AgSel := 0; AgTop := 0;
+  AgBuildRows;
+  For S := 0 To AgRows - 1 Do
+    If AgRowMin[S] <= H * 60 + Mi Then AgSel := S;
+  AgCar := 0;
+End;
+
+{ ---- fichiers ---- }
+
+Function AgRead(W : LongInt; F : String) : Boolean;
+Var N, I, K : LongInt;
+Begin
+  AgRead := False;
+  If Not FbOpen(F) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''ouvrir le fichier ' + F + '.', 'Agenda', $30);
+    Exit;
+  End;
+  If Not FbMagic('OS2ZCAL1') Then
+  Begin
+    FbClose;
+    Dummy := MsgBox(HW(W), F + ' n''est pas un fichier d''agenda (.CAL).', 'Agenda', $30);
+    Exit;
+  End;
+  AgInt := FbGetL;
+  If (AgInt <> 15) And (AgInt <> 30) And (AgInt <> 60) Then AgInt := 60;
+  AgStart := Max(0, Min(23, FbGetL));
+  AgAdv := Max(0, Min(10, FbGetL));
+  AgSound := FbGetL <> 0;
+  N := FbGetL;
+  AgN := 0;
+  For I := 1 To N Do
+  Begin
+    If AgN >= AgMax Then Break;
+    K := AgN;
+    AgDt[K] := FbGetL;
+    AgMn[K] := FbGetL;
+    AgFl[K] := FbGetB And 5;
+    AgTx^[K] := Copy(FbGetS, 1, 60);
+    Inc(AgN);
+  End;
+  FbClose;
+  AgRead := True;
+End;
+
+Function AgSave(W : LongInt; Ask : Boolean) : Boolean;
+Var F : String; K : LongInt;
+Begin
+  AgSave := False;
+  F := AgFile;
+  If Ask Or (F = '') Then
+  Begin
+    If F = '' Then F := '*.CAL';
+    If Not HostFileName(W, True, 'Enregistrer sous', 'Agendas (*.CAL)|*.CAL|', F) Then Exit;
+    If ExtOf(F) = '' Then F := F + '.CAL';
+  End;
+  FbBegin(64 + AgN * 80);
+  For K := 1 To 8 Do FbByte(Ord('OS2ZCAL1'[K]));
+  FbLong(AgInt); FbLong(AgStart); FbLong(AgAdv); FbLong(Ord(AgSound));
+  FbLong(AgN);
+  For K := 0 To AgN - 1 Do
+  Begin
+    FbLong(AgDt[K]); FbLong(AgMn[K]); FbByte(AgFl[K] And 5); FbStr(AgTx^[K]);
+  End;
+  If Not FbEnd(F) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''enregistrer le fichier ' + F + '.', 'Agenda', $10);
+    Exit;
+  End;
+  AgFile := F;
+  AgDirty := False;
+  AgTitle(W);
+  AgSave := True;
+End;
+
+Function AgQuery(W : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  AgQuery := True;
+  If Not AgDirty Then Exit;
+  R := MsgBox(HW(W), 'L''agenda a chang'#130'. L''enregistrer ?', 'Agenda', $33);
+  If R = IDCANCEL Then AgQuery := False
+  Else If R = IDYES Then AgQuery := AgSave(W, False);
+End;
+
+Procedure AgPrint(W : LongInt);
+Var R, K, N, Job, Rc : LongInt; F, S : String; B : Array[0..8191] Of Byte;
+
+  Procedure Put(T : String);
+  Var I : LongInt;
+  Begin
+    For I := 1 To Length(T) Do
+      If N < 8190 Then
+      Begin
+        B[N] := Ord(T[I]);
+        Inc(N);
+      End;
+  End;
+
+Begin
+  If Not SplReady Or (SplWrite = 0) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Le spouleur d''OS2-Zero (PMSPL.DLL) est indisponible : impossible d''imprimer.', 'Agenda', $30);
+    Exit;
+  End;
+  N := 0;
+  Put('Agenda - ' + AgDateStr + #13#10#13#10);
+  AgBuildRows;
+  For R := 0 To AgRows - 1 Do
+  Begin
+    K := AgFind(AgKey, AgRowMin[R]);
+    If K >= 0 Then
+    Begin
+      S := AgHm(AgRowMin[R]);
+      If (AgFl[K] And 1) <> 0 Then S := S + ' (alarme)';
+      Put(S + '  ');
+      For Rc := 1 To Length(AgTx^[K]) Do Put(Chr(AnsiToOemCh(Ord(AgTx^[K][Rc]))));
+      Put(#13#10);
+    End;
+  End;
+  K := AgFind(AgKey, -1);
+  If K >= 0 Then
+  Begin
+    Put(#13#10'Notes : ');
+    For Rc := 1 To Length(AgTx^[K]) Do Put(Chr(AnsiToOemCh(Ord(AgTx^[K][Rc]))));
+    Put(#13#10);
+  End;
+  F := WinDir + '\IMPRIM.TXT';
+  If Not WriteFileAll(F, LongInt(@B), N) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d'''#130'crire ' + F + '.', 'Agenda', $10);
+    Exit;
+  End;
+  PutZ(LongInt(@PrZ), '', 256);
+  PutZ(LongInt(@PrZ2), F, 256);
+  PutZ(LongInt(@PrZ3), 'Agenda', 256);
+  Job := 0;
+  Rc := CallSys4(SplWrite, LongInt(@PrZ), LongInt(@PrZ2), LongInt(@PrZ3), LongInt(@Job));
+  If Rc <> 0 Then Dummy := MsgBox(HW(W), 'Impossible d''imprimer (erreur ' + IStr(Rc) + ' du spouleur).', 'Agenda', $10)
+  Else Dummy := MsgBox(HW(W), 'La journ'#130'e est confi'#130'e au spouleur d''OS2-Zero (travail ' + IStr(Job) + ').', 'Agenda', $40);
+End;
+
+{ ---- boites ---- }
+
+Procedure AgDaySetDlg(W : LongInt);
+Var D, Id, R1, R2, R3, Es, Iv : LongInt;
+Begin
+  D := HostDlgNew(W, 'Param'#138'tres du jour', 280, 150);
+  If D = 0 Then Exit;
+  Iv := AgInt;
+  Dummy := Grp(D, 'Intervalle', 8, 4, 264, 44);
+  R1 := Rad(D, '&15 min', 20, 22, 76, 501, Iv = 15, True);
+  R2 := Rad(D, '&30 min', 100, 22, 76, 502, Iv = 30, False);
+  R3 := Rad(D, '&60 min', 180, 22, 76, 503, Iv = 60, False);
+  Lbl(D, '&Premi'#138're heure (0 '#133' 23) :', 8, 64, 190);
+  Es := Edt(D, IStr(AgStart), 204, 60, 60, 504);
+  Dummy := Btn(D, 'OK', 88, 112, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 184, 112, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If (Id >= 501) And (Id <= 503) Then
+    Begin
+      Case Id Of
+        501 : Iv := 15;
+        502 : Iv := 30;
+      Else Iv := 60;
+      End;
+      SetChk(R1, Iv = 15); SetChk(R2, Iv = 30); SetChk(R3, Iv = 60);
+    End;
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    AgInt := Iv;
+    AgStart := Max(0, Min(23, ValInt(WText(Es), AgStart)));
+    AgDirty := True;
+  End;
+  HostDlgEnd(D);
+  InvalClient(W);
+End;
+
+Procedure AgAlarmDlg(W : LongInt);
+Var D, Id, Ea, Cs : LongInt;
+Begin
+  D := HostDlgNew(W, 'Contr'#147'les de l''alarme', 280, 112);
+  If D = 0 Then Exit;
+  Lbl(D, '&Avance (0 '#133' 10 minutes) :', 8, 12, 190);
+  Ea := Edt(D, IStr(AgAdv), 204, 8, 60, 601);
+  Cs := Chk(D, '&Son', 8, 40, 200, 602, AgSound);
+  Dummy := Btn(D, 'OK', 88, 74, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 184, 74, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+  Until DlgDone(Id);
+  If Id = IDOK Then
+  Begin
+    AgAdv := Max(0, Min(10, ValInt(WText(Ea), AgAdv)));
+    AgSound := IsChk(Cs);
+    AgDirty := True;
+  End;
+  HostDlgEnd(D);
+End;
+
+Function AgParseHm(S : String; Var M : LongInt) : Boolean;
+Var P, H, Mi : LongInt;
+Begin
+  AgParseHm := False;
+  S := Trim(S);
+  P := Pos(':', S);
+  If P = 0 Then P := Pos('h', S);
+  If P = 0 Then
+  Begin
+    H := ValInt(S, -1); Mi := 0;
+  End
+  Else
+  Begin
+    H := ValInt(Copy(S, 1, P - 1), -1);
+    Mi := ValInt(Copy(S, P + 1, 2), -1);
+    If Copy(S, P + 1, 2) = '' Then Mi := 0;
+  End;
+  If (H < 0) Or (H > 23) Or (Mi < 0) Or (Mi > 59) Then Exit;
+  M := H * 60 + Mi;
+  AgParseHm := True;
+End;
+
+Function AgParseDate(S : String) : Boolean;
+Var P, Q, D, M, Y : LongInt;
+Begin
+  AgParseDate := False;
+  S := Trim(S);
+  P := Pos('/', S);
+  If P = 0 Then Exit;
+  D := ValInt(Copy(S, 1, P - 1), 0);
+  S := Copy(S, P + 1, 20);
+  Q := Pos('/', S);
+  If Q = 0 Then
+  Begin
+    M := ValInt(S, 0); Y := AgY;
+  End
+  Else
+  Begin
+    M := ValInt(Copy(S, 1, Q - 1), 0);
+    Y := ValInt(Copy(S, Q + 1, 6), 0);
+    If Y < 100 Then Y := Y + 2000;
+  End;
+  If (M < 1) Or (M > 12) Or (Y < 1900) Or (Y > 2099) Then Exit;
+  If (D < 1) Or (D > AgDays(Y, M)) Then Exit;
+  AgY := Y; AgMo := M; AgDd := D;
+  AgParseDate := True;
+End;
+
+{ ---- alarmes ---- }
+
+Procedure AgCheck(W : LongInt);
+Var H, Mi, S, D, Mo, Y, Wd, K, Now_, Dt, Due : LongInt; T : String;
+Begin
+  If AgInAlarm Then Exit;
+  NowTime(H, Mi, S, D, Mo, Y, Wd);
+  Now_ := H * 60 + Mi;
+  If Now_ <> AgLastMin Then
+  Begin
+    AgLastMin := Now_;
+    If WVisible(W) And ((WStyle[W] And WS_MINIMIZE) = 0) Then
+    Begin
+      MapCheck;
+      AgBar(W);
+    End;
+  End;
+  Dt := Y * 10000 + Mo * 100 + D;
+  For K := 0 To AgN - 1 Do
+    If (AgDt[K] = Dt) And (AgMn[K] >= 0) And ((AgFl[K] And 3) = 1) Then
+    Begin
+      Due := AgMn[K] - AgAdv;
+      If (Now_ >= Due) And (Now_ - Due <= 5) Then
+      Begin
+        AgFl[K] := AgFl[K] Or 2;
+        AgInAlarm := True;
+        Dummy := Ord(KillTimer_(W, 1));
+        If AgSound Then
+        Begin
+          Dummy := DosBeep(988, 120);
+          Dummy := DosBeep(784, 120);
+          Dummy := DosBeep(988, 160);
+        End;
+        If (WStyle[W] And WS_MINIMIZE) <> 0 Then ShowWin(W, 9);
+        T := AgTx^[K];
+        If T = '' Then T := '(sans texte)';
+        Dummy := MsgBox(HW(W), 'Rappel : ' + AgHm(AgMn[K]) + #13#13 + T, 'Agenda - alarme', $40);
+        Dummy := SetTimer_(W, 1, 1000, 0);
+        AgInAlarm := False;
+        Exit;
+      End;
+    End;
+End;
+
+{ ---- clavier, souris ---- }
+
+Procedure AgEdit(W, C : LongInt);
+Var K : LongInt; T : String;
+Begin
+  If C = 8 Then
+  Begin
+    K := AgCurEntry(False);
+    If (K < 0) Or (AgCar = 0) Then Exit;
+    T := AgTx^[K];
+    Delete(T, AgCar, 1);
+    AgTx^[K] := T;
+    Dec(AgCar);
+    AgTidy(K);
+  End
+  Else
+  Begin
+    K := AgCurEntry(True);
+    If K < 0 Then
+    Begin
+      Dummy := MsgBox(HW(W), 'L''agenda est plein (' + IStr(AgMax) + ' entr'#130'es).', 'Agenda', $30);
+      Exit;
+    End;
+    T := AgTx^[K];
+    If Length(T) >= 60 Then
+    Begin
+      Dummy := DosBeep(660, 40);
+      Exit;
+    End;
+    If AgCar > Length(T) Then AgCar := Length(T);
+    Insert(Chr(C), T, AgCar + 1);
+    AgTx^[K] := T;
+    Inc(AgCar);
+  End;
+  AgDirty := True;
+  If AgNoteF Then AgNotes(W) Else AgPaintRow(W, AgSel);
+End;
+
+Procedure AgSelRow(W, R : LongInt);
+Var K : LongInt;
+Begin
+  AgNoteF := False;
+  AgSel := Max(0, Min(AgRows - 1, R));
+  K := AgCurEntry(False);
+  If K >= 0 Then AgCar := Length(AgTx^[K]) Else AgCar := 0;
+  AgPaintDay(W);
+  AgNotes(W);
+End;
+
+Procedure AgChangeDay(W, N : LongInt);
+Begin
+  If AgMonthV And (Abs(N) > 1) Then
+  Begin
+    { mois precedent / suivant }
+    If N > 0 Then
+    Begin
+      Inc(AgMo);
+      If AgMo > 12 Then Begin AgMo := 1; Inc(AgY); End;
+    End
+    Else
+    Begin
+      Dec(AgMo);
+      If AgMo < 1 Then Begin AgMo := 12; Dec(AgY); End;
+    End;
+    If AgDd > AgDays(AgY, AgMo) Then AgDd := AgDays(AgY, AgMo);
+  End
+  Else AgAddDays(N);
+  AgCar := 0;
+  AgPaint(W);
+End;
+
+Procedure AgView(W : LongInt; M : Boolean);
+Begin
+  AgMonthV := M;
+  AgNoteF := False;
+  MCheck(WMenu[W], cAgDay, Not M);
+  MCheck(WMenu[W], cAgMonth, M);
+  InvalClient(W);
+End;
+
+Procedure AgKeyDown(W, Vk : LongInt);
+Var K : LongInt; T : String;
+Begin
+  Case Vk Of
+    VK_F1 + 3 : Begin Dummy := SendMsg(W, WM_COMMAND, cAgDate, 0); Exit; End;
+    VK_F1 + 4 : Begin Dummy := SendMsg(W, WM_COMMAND, cAgAlarm, 0); Exit; End;
+    VK_F1 + 6 : Begin Dummy := SendMsg(W, WM_COMMAND, cAgSpecial, 0); Exit; End;
+    VK_F1 + 7 : Begin AgView(W, False); Exit; End;
+    VK_F1 + 8 : Begin AgView(W, True); Exit; End;
+  End;
+  If KeyDown[VK_CONTROL] And ((Vk = VK_PRIOR) Or (Vk = VK_NEXT)) Then
+  Begin
+    If AgMonthV Then K := 30 Else K := 1;
+    If Vk = VK_PRIOR Then K := -K;
+    AgChangeDay(W, K);
+    Exit;
+  End;
+  If Vk = VK_TAB Then
+  Begin
+    AgNoteF := Not AgNoteF;
+    K := AgCurEntry(False);
+    If K >= 0 Then AgCar := Length(AgTx^[K]) Else AgCar := 0;
+    AgPaint(W);
+    Exit;
+  End;
+  If AgMonthV And Not AgNoteF Then
+  Begin
+    Case Vk Of
+      VK_LEFT : AgChangeDay(W, -1);
+      VK_RIGHT : AgChangeDay(W, 1);
+      VK_UP : AgChangeDay(W, -7);
+      VK_DOWN : AgChangeDay(W, 7);
+      VK_PRIOR : AgChangeDay(W, -30);
+      VK_NEXT : AgChangeDay(W, 30);
+      VK_RETURN : AgView(W, False);
+    End;
+    Exit;
+  End;
+  K := AgCurEntry(False);
+  If K >= 0 Then T := AgTx^[K] Else T := '';
+  Case Vk Of
+    VK_LEFT : If AgCar > 0 Then Dec(AgCar);
+    VK_RIGHT : If AgCar < Length(T) Then Inc(AgCar);
+    VK_HOME : AgCar := 0;
+    VK_END : AgCar := Length(T);
+    VK_DELETE : If (K >= 0) And (AgCar < Length(T)) Then
+                Begin
+                  Delete(T, AgCar + 1, 1);
+                  AgTx^[K] := T;
+                  AgTidy(K);
+                  AgDirty := True;
+                End;
+    VK_UP : If Not AgNoteF Then Begin AgSelRow(W, AgSel - 1); Exit; End;
+    VK_DOWN, VK_RETURN : If Not AgNoteF Then Begin AgSelRow(W, AgSel + 1); Exit; End;
+    VK_PRIOR : If Not AgNoteF Then Begin AgSelRow(W, AgSel - AgVis(W)); Exit; End;
+    VK_NEXT : If Not AgNoteF Then Begin AgSelRow(W, AgSel + AgVis(W)); Exit; End;
+  Else Exit;
+  End;
+  If AgNoteF Then AgNotes(W) Else AgPaintRow(W, AgSel);
+End;
+
+Procedure AgClick(W, Mx, My : LongInt; Dbl : Boolean);
+Var X1, Y1, X2, Y2, I, F, D, Sx, Sy : LongInt;
+Begin
+  Sx := WCX1[W] + Mx; Sy := WCY1[W] + My;
+  If My < AgBarH Then
+  Begin
+    I := WCX1[W] + 70;
+    If AgMonthV Then F := 30 Else F := 1;
+    If (Sx >= I) And (Sx < I + 22) Then AgChangeDay(W, -F)
+    Else If (Sx >= I + 24) And (Sx < I + 46) Then AgChangeDay(W, F);
+    Exit;
+  End;
+  If Sy >= WCY2[W] - AgNoteH Then
+  Begin
+    AgNoteF := True;
+    I := AgCurEntry(False);
+    If I >= 0 Then AgCar := Length(AgTx^[I]) Else AgCar := 0;
+    AgPaint(W);
+    Exit;
+  End;
+  If AgMonthV Then
+  Begin
+    F := AgWday(AgY, AgMo, 1);
+    For I := 0 To 41 Do
+    Begin
+      AgCell(W, I, X1, Y1, X2, Y2);
+      D := I - F + 1;
+      If (Sx >= X1) And (Sx < X2) And (Sy >= Y1) And (Sy < Y2) And (D >= 1) And (D <= AgDays(AgY, AgMo)) Then
+      Begin
+        AgDd := D;
+        AgNoteF := False;
+        If Dbl Then AgView(W, False) Else AgPaint(W);
+        Exit;
+      End;
+    End;
+    Exit;
+  End;
+  I := AgTop + (My - AgBarH - 2) Div 16;
+  If (I >= 0) And (I < AgRows) Then
+  Begin
+    If (Mx < 18) And Dbl Then
+    Begin
+      AgSel := I;
+      Dummy := SendMsg(W, WM_COMMAND, cAgAlarm, 0);
+      Exit;
+    End;
+    AgSelRow(W, I);
+    If Mx >= 72 Then
+    Begin
+      F := AgCurEntry(False);
+      If F >= 0 Then AgCar := Max(0, Min(Length(AgTx^[F]), (Mx - 72 + 4) Div 8)) Else AgCar := 0;
+      AgPaintRow(W, AgSel);
+    End;
+  End;
+End;
+
+Function AgendaProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var F, S : String; K, M : LongInt;
+Begin
+  AgendaProc := 0;
+  Case Msg Of
+    WM_PAINT : Begin AgendaProc := DefWnd(W, Msg, Wp, Lp); AgPaint(W); End;
+    WM_ERASEBKGND : AgendaProc := 1;
+    WM_SIZE : InvalClient(W);
+    WM_SETFOCUS, WM_KILLFOCUS : Begin AgendaProc := DefWnd(W, Msg, Wp, Lp); AgPaint(W); End;
+    WM_TIMER : AgCheck(W);
+    WM_LBUTTONDOWN : AgClick(W, S16(Lp), S16(Lp Shr 16), False);
+    WM_LBUTTONDBLCLK : AgClick(W, S16(Lp), S16(Lp Shr 16), True);
+    WM_KEYDOWN : AgKeyDown(W, Wp);
+    WM_CHAR : If ((Wp And 255) >= 32) Or ((Wp And 255) = 8) Then
+                If Not AgMonthV Or AgNoteF Then AgEdit(W, Wp And 255);
+    WM_VSCROLL : If Not AgMonthV Then
+                 Begin
+                   K := AgTop;
+                   Case Wp Of
+                     0 : Dec(K);
+                     1 : Inc(K);
+                     2 : K := K - AgVis(W);
+                     3 : K := K + AgVis(W);
+                     4, 5 : K := S16(Lp);
+                   End;
+                   AgTop := Max(0, Min(Max(0, AgRows - AgVis(W)), K));
+                   If AgSel < AgTop Then AgSel := AgTop;
+                   If AgSel >= AgTop + AgVis(W) Then AgSel := AgTop + AgVis(W) - 1;
+                   AgPaintDay(W);
+                 End;
+    WM_COMMAND :
+      If Lp = 0 Then
+        Case Wp Of
+          cAgNew : If AgQuery(W) Then
+                   Begin
+                     AgN := 0; AgFile := ''; AgDirty := False;
+                     AgTitle(W);
+                     InvalClient(W);
+                   End;
+          cAgOpen : If AgQuery(W) Then
+                    Begin
+                      F := '*.CAL';
+                      If HostFileName(W, False, 'Ouvrir', 'Agendas (*.CAL)|*.CAL|', F) Then
+                        If AgRead(W, F) Then
+                        Begin
+                          AgFile := F;
+                          AgDirty := False;
+                          AgTitle(W);
+                          InvalClient(W);
+                        End;
+                    End;
+          cAgSave : Dummy := Ord(AgSave(W, False));
+          cAgSaveAs : Dummy := Ord(AgSave(W, True));
+          cAgPrint : AgPrint(W);
+          cAgExit : Dummy := SendMsg(W, WM_CLOSE, 0, 0);
+          cAgCopy : Begin
+                      K := AgCurEntry(False);
+                      If K >= 0 Then Clip := AgTx^[K] Else Clip := '';
+                    End;
+          cAgPaste : If Not AgMonthV Or AgNoteF Then
+                       For K := 1 To Length(Clip) Do
+                       Begin
+                         If Clip[K] < ' ' Then Break;
+                         AgEdit(W, Ord(Clip[K]));
+                       End;
+          cAgClear : Begin
+                       K := AgCurEntry(False);
+                       If K >= 0 Then
+                       Begin
+                         AgTx^[K] := '';
+                         AgCar := 0;
+                         AgTidy(K);
+                         AgDirty := True;
+                         AgPaint(W);
+                       End;
+                     End;
+          cAgClearDay : If MsgBox(HW(W), 'Effacer tous les rendez-vous et les notes du ' + AgDateStr + ' ?', 'Agenda', $24) = IDYES Then
+                        Begin
+                          K := 0;
+                          While K < AgN Do
+                            If AgDt[K] = AgKey Then AgDrop(K) Else Inc(K);
+                          AgDirty := True;
+                          AgCar := 0;
+                          AgPaint(W);
+                        End;
+          cAgDelSpec : If Not AgMonthV And Not AgNoteF Then
+                       Begin
+                         K := AgCurEntry(False);
+                         If (K >= 0) And ((AgFl[K] And 4) <> 0) Then
+                         Begin
+                           AgFl[K] := AgFl[K] And Not 4;
+                           AgTidy(K);
+                           AgDirty := True;
+                           AgPaint(W);
+                         End
+                         Else Dummy := MsgBox(HW(W), 'La ligne choisie n''est pas une heure sp'#130'ciale.', 'Agenda', $40);
+                       End;
+          cAgDay : AgView(W, False);
+          cAgMonth : AgView(W, True);
+          cAgToday : Begin AgToday; AgPaint(W); End;
+          cAgPrev : If AgMonthV Then AgChangeDay(W, -30) Else AgChangeDay(W, -1);
+          cAgNext : If AgMonthV Then AgChangeDay(W, 30) Else AgChangeDay(W, 1);
+          cAgDate : Begin
+                      S := IStr(AgDd) + '/' + IStr(AgMo) + '/' + IStr(AgY);
+                      If HostInput(W, 'Afficher la date', 'Date (jour/mois/ann'#130'e) :', S) Then
+                        If AgParseDate(S) Then
+                        Begin
+                          AgCar := 0;
+                          AgPaint(W);
+                        End
+                        Else Dummy := MsgBox(HW(W), 'Date incorrecte : ' + S, 'Agenda', $30);
+                    End;
+          cAgAlarm : If AgMonthV Or AgNoteF Then
+                       Dummy := MsgBox(HW(W), 'Choisissez d''abord une heure dans la vue Jour.', 'Agenda', $40)
+                     Else
+                     Begin
+                       K := AgCurEntry(True);
+                       If K >= 0 Then
+                       Begin
+                         AgFl[K] := (AgFl[K] Xor 1) And Not 2;
+                         AgTidy(K);
+                         AgDirty := True;
+                         AgPaintRow(W, AgSel);
+                       End;
+                     End;
+          cAgAlarmCtl : AgAlarmDlg(W);
+          cAgDaySet : AgDaySetDlg(W);
+          cAgSpecial : If AgMonthV Then
+                         Dummy := MsgBox(HW(W), 'Passez d''abord '#133' la vue Jour (F8).', 'Agenda', $40)
+                       Else
+                       Begin
+                         S := '';
+                         If HostInput(W, 'Heure sp'#130'ciale', 'Heure (hh:mm) :', S) Then
+                           If AgParseHm(S, M) Then
+                           Begin
+                             K := AgFind(AgKey, M);
+                             If K < 0 Then K := AgNew(AgKey, M);
+                             If K >= 0 Then
+                             Begin
+                               AgFl[K] := AgFl[K] Or 4;
+                               AgDirty := True;
+                               AgBuildRows;
+                               For K := 0 To AgRows - 1 Do
+                                 If AgRowMin[K] = M Then AgSel := K;
+                               AgNoteF := False;
+                               AgCar := 0;
+                               AgPaint(W);
+                             End;
+                           End
+                           Else Dummy := MsgBox(HW(W), 'Heure incorrecte : ' + S, 'Agenda', $30);
+                       End;
+          cAgHelp : Begin
+            HlpBegin;
+            HlpAdd('Vue Jour : choisissez une heure et tapez le rendez-vous ; F5 met ou retire l''alarme ' +
+              '(cloche rouge), F7 ajoute une heure sp'#130'ciale, Tab passe aux notes du jour.' +
+              #13);
+            HlpAdd('Vue Mois (F9) : les jours marqu'#130's en rouge ont des rendez-vous ; double-clic : vue Jour.' +
+              #13 +
+              'Ctrl+PgPr'#130'c / Ctrl+PgSuiv : jour (ou mois) pr'#130'c'#130'dent / suivant ; F4 : aller '#133' une date.');
+            HlpShow(W, 'Aide - Agenda');
+          End;
+          cAgAbout : AboutBox(W, 'Agenda', 'Accessoire', 'Rendez-vous par jour, alarmes, vue Mois.' + #13 +
+                      'Fichiers .CAL (format propre d''OS2-Zero).');
+        End;
+    WM_CLOSE : If AgQuery(W) Then DestroyWin(W);
+    WM_DESTROY : Begin
+                   Dummy := Ord(KillTimer_(W, 1));
+                   AgWin := 0;
+                 End;
+  Else
+    AgendaProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure AgendaOpen(F : String);
+Var W, M, Mf, Me, Mv, Ms, Ma, Mo, Mh, X, Y, Cw, Ch : LongInt;
+Begin
+  If NatRaise(NP_CALENDAR) Then
+  Begin
+    W := NatFind(NP_CALENDAR);
+    If (F <> '') And AgQuery(W) And AgRead(W, F) Then
+    Begin
+      AgFile := F;
+      AgDirty := False;
+      AgTitle(W);
+      InvalClient(W);
+    End;
+    Exit;
+  End;
+  If AgTx = Nil Then
+  Begin
+    GetMem(AgTx, SizeOf(TAgTxt));
+    If AgTx = Nil Then Exit;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cAgNew, '&Nouveau');
+  MAdd(Mf, cAgOpen, '&Ouvrir...');
+  MAdd(Mf, cAgSave, '&Enregistrer');
+  MAdd(Mf, cAgSaveAs, 'Enregistrer &sous...');
+  MSep(Mf);
+  MAdd(Mf, cAgPrint, '&Imprimer la journ'#130'e');
+  MSep(Mf);
+  MAdd(Mf, cAgExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Me := NewMenu;
+  MAdd(Me, cAgCopy, '&Copier');
+  MAdd(Me, cAgPaste, 'C&oller');
+  MAdd(Me, cAgClear, '&Effacer le rendez-vous');
+  MSep(Me);
+  MAdd(Me, cAgClearDay, 'Effacer la &journ'#130'e...');
+  MAdd(Me, cAgDelSpec, '&Supprimer l''heure sp'#130'ciale');
+  MPop(M, Me, '&Edition');
+  Mv := NewMenu;
+  MAdd(Mv, cAgDay, '&Jour'#9'F8');
+  MAdd(Mv, cAgMonth, '&Mois'#9'F9');
+  MPop(M, Mv, 'Aff&ichage');
+  Ms := NewMenu;
+  MAdd(Ms, cAgToday, '&Aujourd''hui');
+  MAdd(Ms, cAgPrev, '&Pr'#130'c'#130'dent'#9'Ctrl+PgPr'#130'c');
+  MAdd(Ms, cAgNext, '&Suivant'#9'Ctrl+PgSuiv');
+  MAdd(Ms, cAgDate, '&Date...'#9'F4');
+  MPop(M, Ms, '&Afficher');
+  Mh := NewMenu;
+  MAdd(Mh, cAgAlarm, '&Activer'#9'F5');
+  MAdd(Mh, cAgAlarmCtl, '&Contr'#147'les...');
+  MPop(M, Mh, 'A&larme');
+  Mo := NewMenu;
+  MAdd(Mo, cAgDaySet, '&Param'#138'tres du jour...');
+  MAdd(Mo, cAgSpecial, '&Heure sp'#130'ciale...'#9'F7');
+  MPop(M, Mo, '&Options');
+  Ma := NewMenu;
+  MAdd(Ma, cAgHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cAgAbout, '&A propos de l''Agenda...');
+  MPop(M, Ma, 'Ai&de');
+  AgN := 0; AgInt := 60; AgStart := 7; AgAdv := 0; AgSound := True;
+  AgFile := ''; AgDirty := False; AgMonthV := False; AgNoteF := False; AgInAlarm := False; AgLastMin := -1;
+  If (F <> '') And Not FileExistsZ(F) Then F := '';
+  Cw := 520; Ch := 340;
+  X := 0; Y := 0;
+  AdjustRect(WS_CAPTION Or WS_SYSMENU Or WS_VSCROLL, 0, True, X, Y, Cw, Ch);
+  W := NatWin('NATAGENDA', 'Agenda', WS_CAPTION Or WS_SYSMENU Or WS_MINIMIZEBOX Or WS_VSCROLL,
+              56, 24, Cw - X, Min(ScrH - 28, Ch - Y), M);
+  If W <= 0 Then Exit;
+  AgWin := W;
+  MCheck(M, cAgDay, True);
+  If (F <> '') And AgRead(W, F) Then AgFile := F;
+  AgToday;
+  ShowWin(W, 1);
+  SetFocusW(W);
+  AgTitle(W);
+  InvalClient(W);
+  Dummy := SetTimer_(W, 1, 1000, 0);
+End;
+{ ==================================================================== }
+{ Empaqueteur d'objets : un paquet = une icone, une etiquette et un     }
+{ contenu (un fichier, ouvert par son programme, ou une ligne de        }
+{ commande). Le paquet s'enregistre (.PKG, texte au format INI) et se   }
+{ copie dans le Presse-papiers (texte + image de l'icone) ; Activer     }
+{ execute le contenu. WIN-OS/2 n'a pas d'OLE : le paquet ne s'insere    }
+{ pas comme objet dans un document d'une autre application ; l'aide de  }
+{ la fenetre le dit.                                                    }
+{ ==================================================================== }
+
+Const
+  cPkNew = 1; cPkOpen = 2; cPkSave = 3; cPkSaveAs = 4; cPkImport = 5; cPkExit = 6;
+  cPkCopy = 10; cPkCmd = 11; cPkLabel = 12; cPkIcon = 13;
+  cPkRun = 20;
+  cPkHelp = 30; cPkAbout = 31;
+  bPkIcon = 101; bPkLabel = 102; bPkFile = 103; bPkCmdB = 104; bPkRun = 105;
+
+Var
+  PkWin, PkIcon : LongInt;
+  PkLabel, PkCmd, PkIco, PkFile : String;
+  PkIsFile, PkDirty : Boolean;
+
+{ icone du paquet : '' (celle du contenu), '#n' ou 'FICHIER,n' }
+Procedure PkSetIcon;
+Var S, F : String; K, N, H : LongInt;
+Begin
+  PkIcon := CmdIcon(PkCmd);
+  S := PkIco;
+  If S = '' Then Exit;
+  If S[1] = '#' Then
+  Begin
+    N := ValInt(Copy(S, 2, 255), -1);
+    If (N >= 0) And (N < IcTabN) And (IcTab[N] <> 0) Then PkIcon := IcTab[N];
+    Exit;
+  End;
+  K := Length(S);
+  While (K > 0) And (S[K] <> ',') Do Dec(K);
+  If K = 0 Then Begin F := S; N := 0; End
+  Else Begin F := Copy(S, 1, K - 1); N := ValInt(Copy(S, K + 1, 255), 0); End;
+  H := NeIcon(F, N);
+  If H <> 0 Then PkIcon := H;
+End;
+
+Procedure PkPane(X1, Y1, X2, Y2 : LongInt; T : String);
+Begin
+  CFill(X1, Y1, X2, Y1 + 20, C_LTGRAY);
+  CRect(X1, Y1, X2, Y2, C_BLACK);
+  CHLine(X1, X2 - 1, Y1 + 20, C_BLACK);
+  Dummy := CText(X1 + (X2 - X1 - TextW(T, False)) Div 2, Y1 + 2, T, C_BLACK, -1, False);
+  CFill(X1 + 1, Y1 + 21, X2 - 1, Y2 - 1, C_WHITE);
+End;
+
+Procedure PkPaint(W : LongInt);
+Var X, Y, Mx, Cx, Tw : LongInt; S : String;
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  ClipSet(W, WCX1[W], WCY1[W], WCX2[W], WCY2[W]);
+  CFill(WCX1[W], WCY1[W], WCX2[W], WCY2[W], C_LTGRAY);
+  Mx := WCX1[W] + 200;
+  PkPane(WCX1[W] + 6, WCY1[W] + 6, Mx - 4, WCY2[W] - 44, 'Apparence');
+  PkPane(Mx + 4, WCY1[W] + 6, WCX2[W] - 6, WCY2[W] - 44, 'Contenu');
+  Cx := (WCX1[W] + 6 + Mx - 4) Div 2;
+  Y := WCY1[W] + 60;
+  If PkCmd <> '' Then
+  Begin
+    DrawIconAt(Cx - 16, Y, PkIcon);
+    S := PkLabel;
+    If S = '' Then S := BaseName(PkCmd);
+    Tw := TextW(S, False);
+    If Tw > 180 Then Tw := 180;
+    Dummy := CText(Cx - Tw Div 2, Y + 38, S, C_BLACK, -1, False);
+  End
+  Else Dummy := CText(Cx - 64, Y + 8, '(paquet vide)', C_GRAY, -1, False);
+  X := Mx + 12; Y := WCY1[W] + 34;
+  If PkCmd = '' Then
+  Begin
+    Dummy := CText(X, Y, 'Choisissez un fichier (bouton', C_BLACK, -1, False);
+    Dummy := CText(X, Y + 18, 'Fichier) ou une commande', C_BLACK, -1, False);
+    Dummy := CText(X, Y + 36, '(bouton Commande).', C_BLACK, -1, False);
+  End
+  Else
+  Begin
+    If PkIsFile Then Dummy := CText(X, Y, 'Fichier :', C_BLACK, -1, False)
+    Else Dummy := CText(X, Y, 'Ligne de commande :', C_BLACK, -1, False);
+    Dummy := CText(X, Y + 20, Copy(PkCmd, 1, 36), C_NAVY, -1, False);
+    If Length(PkCmd) > 36 Then Dummy := CText(X, Y + 38, Copy(PkCmd, 37, 36), C_NAVY, -1, False);
+    If PkIsFile And Not FileExistsZ(PkCmd) Then Dummy := CText(X, Y + 62, '(fichier introuvable)', C_RED, -1, False);
+    Dummy := CText(X, Y + 84, 'Activer (Entr'#130'e ou double-clic', C_BLACK, -1, False);
+    Dummy := CText(X, Y + 102, 'sur l''ic'#147'ne) l''ouvre.', C_BLACK, -1, False);
+  End;
+End;
+
+Procedure PkTitle(W : LongInt);
+Var S : String;
+Begin
+  If PkFile = '' Then S := '(Sans titre)' Else S := BaseName(PkFile);
+  SetWStr(W, 'Empaqueteur d''objets - ' + S);
+  DrawNC(W);
+End;
+
+Procedure PkActivate(W : LongInt);
+Begin
+  If PkCmd = '' Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Le paquet est vide.', 'Empaqueteur d''objets', $40);
+    Exit;
+  End;
+  If PkIsFile And Not FileExistsZ(PkCmd) Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Fichier introuvable : ' + PkCmd, 'Empaqueteur d''objets', $30);
+    Exit;
+  End;
+  RunCmd(PkCmd);
+End;
+
+{ Presse-papiers : texte du paquet et image (icone + etiquette) }
+Procedure PkCopy(W : LongInt);
+Var G, K, I, J, Bw, Bh, B, Ic, Mk, X0, Ch, R, Bits : LongInt; S : String;
+Begin
+  If PkCmd = '' Then Exit;
+  S := PkLabel;
+  If S = '' Then S := BaseName(PkCmd);
+  If Length(S) > 20 Then S := Copy(S, 1, 20);
+  Bw := Max(48, Length(S) * 8 + 8); Bh := 56;
+  G := NewBitmap(Bw, Bh, 8);
+  If G < 0 Then Exit;
+  B := GBits[G];
+  MemFill(B, Bw * Bh, C_WHITE);
+  Ic := GOf(PkIcon);
+  If (Ic >= 0) And (GKind[Ic] = OB_ICON) Then
+  Begin
+    Mk := GC[Ic];
+    X0 := (Bw - 32) Div 2;
+    For J := 0 To 31 Do
+      For I := 0 To 31 Do
+        If RdB(Mk + J * 32 + I) = 0 Then WrB(B + (J + 2) * Bw + X0 + I, RdB(GBits[Ic] + J * 32 + I));
+  End;
+  X0 := (Bw - Length(S) * 8) Div 2;
+  For K := 1 To Length(S) Do
+  Begin
+    Ch := GlyphMap[Ord(S[K])] * 16;
+    For R := 0 To 15 Do
+    Begin
+      Bits := Font[Ch + R];
+      For I := 0 To 7 Do
+        If (Bits And ($80 Shr I)) <> 0 Then WrB(B + (38 + R) * Bw + X0 + (K - 1) * 8 + I, C_BLACK);
+    End;
+  End;
+  GOwner[G] := -1;
+  For I := 0 To 15 Do
+    If ClipH[I] <> 0 Then
+    Begin
+      ClipDrop(I);
+      ClipH[I] := 0;
+    End;
+  K := ClipSlot(2, True);
+  If K >= 0 Then ClipH[K] := GdiBase + G;
+  Clip := 'Paquet ' + S + ' : ' + PkCmd;
+  ClipView;
+  Dummy := MsgBox(HW(W), 'Le paquet est dans le Presse-papiers (image de l''ic'#147'ne et texte).' + #13 +
+    'WIN-OS/2 n''a pas d''OLE : on peut le coller comme image ou comme texte, pas comme objet actif.', 'Empaqueteur d''objets', $40);
+End;
+
+Function PkRead(W : LongInt; F : String) : Boolean;
+Begin
+  PkRead := False;
+  If Not FileExistsZ(F) Or (UpStr(IniGet(F, 'Paquet', 'Format', '')) <> 'OS2ZPKG1') Then
+  Begin
+    Dummy := MsgBox(HW(W), F + ' n''est pas un paquet (.PKG).', 'Empaqueteur d''objets', $30);
+    Exit;
+  End;
+  PkLabel := IniGet(F, 'Paquet', 'Etiquette', '');
+  PkCmd := IniGet(F, 'Paquet', 'Contenu', '');
+  PkIco := IniGet(F, 'Paquet', 'Icone', '');
+  PkIsFile := IniGet(F, 'Paquet', 'Genre', 'fichier') = 'fichier';
+  PkSetIcon;
+  PkRead := True;
+End;
+
+Function PkSave(W : LongInt; Ask : Boolean) : Boolean;
+Var F, G : String;
+Begin
+  PkSave := False;
+  F := PkFile;
+  If Ask Or (F = '') Then
+  Begin
+    If F = '' Then F := '*.PKG';
+    If Not HostFileName(W, True, 'Enregistrer sous', 'Paquets (*.PKG)|*.PKG|', F) Then Exit;
+    If ExtOf(F) = '' Then F := F + '.PKG';
+  End;
+  If PkIsFile Then G := 'fichier' Else G := 'commande';
+  Dummy := Ord(WriteFileAll(F, 0, 0));
+  IniPut(F, 'Paquet', 'Format', 'OS2ZPKG1', False, False);
+  IniPut(F, 'Paquet', 'Etiquette', PkLabel, False, False);
+  IniPut(F, 'Paquet', 'Genre', G, False, False);
+  IniPut(F, 'Paquet', 'Contenu', PkCmd, False, False);
+  IniPut(F, 'Paquet', 'Icone', PkIco, False, False);
+  If UpStr(IniGet(F, 'Paquet', 'Format', '')) <> 'OS2ZPKG1' Then
+  Begin
+    Dummy := MsgBox(HW(W), 'Impossible d''enregistrer le fichier ' + F + '.', 'Empaqueteur d''objets', $10);
+    Exit;
+  End;
+  PkFile := F;
+  PkDirty := False;
+  PkTitle(W);
+  PkSave := True;
+End;
+
+Function PkQuery(W : LongInt) : Boolean;
+Var R : LongInt;
+Begin
+  PkQuery := True;
+  If Not PkDirty Then Exit;
+  R := MsgBox(HW(W), 'Le paquet a chang'#130'. L''enregistrer ?', 'Empaqueteur d''objets', $33);
+  If R = IDCANCEL Then PkQuery := False
+  Else If R = IDYES Then PkQuery := PkSave(W, False);
+End;
+
+Procedure PkCommand(W, Id : LongInt);
+Var F, S : String;
+Begin
+  Case Id Of
+    cPkNew : If PkQuery(W) Then
+             Begin
+               PkLabel := ''; PkCmd := ''; PkIco := ''; PkFile := ''; PkIsFile := True; PkDirty := False;
+               PkSetIcon;
+               PkTitle(W);
+               PkPaint(W);
+             End;
+    cPkOpen : If PkQuery(W) Then
+              Begin
+                F := '*.PKG';
+                If HostFileName(W, False, 'Ouvrir', 'Paquets (*.PKG)|*.PKG|', F) Then
+                  If PkRead(W, F) Then
+                  Begin
+                    PkFile := F;
+                    PkDirty := False;
+                    PkTitle(W);
+                    PkPaint(W);
+                  End;
+              End;
+    cPkSave : Dummy := Ord(PkSave(W, False));
+    cPkSaveAs : Dummy := Ord(PkSave(W, True));
+    cPkImport, bPkFile :
+      Begin
+        F := '*.*';
+        If HostFileName(W, False, 'Fichier '#133' empaqueter', 'Tous les fichiers (*.*)|*.*|Documents (*.TXT;*.TTX;*.BMP)|*.TXT|', F) Then
+        Begin
+          { l'etiquette suit le contenu tant qu'elle n'a pas ete changee }
+          If (PkLabel = '') Or (PkLabel = BaseName(PkCmd)) Then PkLabel := BaseName(FullPath(F));
+          PkCmd := FullPath(F);
+          PkIsFile := True;
+          PkIco := '';
+          PkSetIcon;
+          PkDirty := True;
+          PkPaint(W);
+        End;
+      End;
+    cPkExit : Dummy := SendMsg(W, WM_CLOSE, 0, 0);
+    cPkCopy : If PkCmd = '' Then Dummy := MsgBox(HW(W), 'Le paquet est vide.', 'Empaqueteur d''objets', $40) Else PkCopy(W);
+    cPkCmd, bPkCmdB :
+      Begin
+        If PkIsFile Then S := '' Else S := PkCmd;
+        If HostInput(W, 'Ligne de commande', 'Commande et param'#138'tres :', S) Then
+          If Trim(S) <> '' Then
+          Begin
+            If (PkLabel = '') Or (PkLabel = BaseName(PkCmd)) Then PkLabel := BaseName(Trim(S));
+            PkCmd := Trim(S);
+            PkIsFile := False;
+            PkSetIcon;
+            PkDirty := True;
+            PkPaint(W);
+          End;
+      End;
+    cPkLabel, bPkLabel :
+      Begin
+        S := PkLabel;
+        If HostInput(W, #144'tiquette', #144'tiquette affich'#130'e sous l''ic'#147'ne :', S) Then
+        Begin
+          PkLabel := Copy(Trim(S), 1, 40);
+          PkDirty := True;
+          PkPaint(W);
+        End;
+      End;
+    cPkIcon, bPkIcon :
+      Begin
+        S := PkIco;
+        If IconDialog(W, PkCmd, S) Then
+        Begin
+          PkIco := S;
+          PkSetIcon;
+          PkDirty := True;
+          PkPaint(W);
+        End;
+      End;
+    cPkRun, bPkRun : PkActivate(W);
+    cPkHelp : Begin
+      HlpBegin;
+      HlpAdd('Un paquet r'#130'unit une ic'#147'ne, une '#130'tiquette et un contenu : un fichier ' +
+        '(ouvert par le programme qui lui est associ'#130') ou une ligne de commande. Enregistrez-le (.PKG) ou copiez-le ');
+      HlpAdd('dans le Presse-papiers (Edition - Copier le paquet).' +
+        #13 +
+        'Attention : WIN-OS/2 d''OS2-Zero n''a pas d''OLE. Le paquet ne s''ins'#138're pas comme objet dans un document ');
+      HlpAdd('Windows : coll'#130', il n''est qu''une image (ou un texte), sans lien vers son contenu.');
+      HlpShow(W, 'Aide - Empaqueteur d''objets');
+    End;
+    cPkAbout : AboutBox(W, 'Empaqueteur d''objets', 'Accessoire', 'Ic'#147'ne, '#130'tiquette et contenu (fichier ou commande).' + #13 +
+                'Paquets .PKG (format propre d''OS2-Zero) ; sans OLE.');
+  End;
+End;
+
+Function PackProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var Mx, My : LongInt;
+Begin
+  PackProc := 0;
+  Case Msg Of
+    WM_PAINT : Begin PackProc := DefWnd(W, Msg, Wp, Lp); PkPaint(W); End;
+    WM_ERASEBKGND : PackProc := 1;
+    WM_LBUTTONDBLCLK :
+      Begin
+        Mx := S16(Lp); My := S16(Lp Shr 16);
+        If (Mx < 196) And (My > 40) And (My < 140) Then PkActivate(W);
+      End;
+    WM_KEYDOWN : If Wp = VK_RETURN Then PkActivate(W);
+    WM_COMMAND : PkCommand(W, Wp And $FFFF);
+    WM_CLOSE : If PkQuery(W) Then DestroyWin(W);
+    WM_DESTROY : PkWin := 0;
+  Else
+    PackProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure PackOpen(F : String);
+Var W, M, Mf, Me, Mp, Ma, X, Y, Cw, Ch : LongInt;
+Begin
+  If NatRaise(NP_PACKAGER) Then
+  Begin
+    W := NatFind(NP_PACKAGER);
+    If (F <> '') And PkQuery(W) And PkRead(W, F) Then
+    Begin
+      PkFile := F;
+      PkDirty := False;
+      PkTitle(W);
+      PkPaint(W);
+    End;
+    Exit;
+  End;
+  M := NewMenu;
+  Mf := NewMenu;
+  MAdd(Mf, cPkNew, '&Nouveau');
+  MAdd(Mf, cPkOpen, '&Ouvrir...');
+  MAdd(Mf, cPkSave, '&Enregistrer');
+  MAdd(Mf, cPkSaveAs, 'Enregistrer &sous...');
+  MSep(Mf);
+  MAdd(Mf, cPkImport, '&Importer un fichier...');
+  MSep(Mf);
+  MAdd(Mf, cPkExit, '&Quitter');
+  MPop(M, Mf, '&Fichier');
+  Me := NewMenu;
+  MAdd(Me, cPkCopy, '&Copier le paquet');
+  MSep(Me);
+  MAdd(Me, cPkCmd, '&Ligne de commande...');
+  MAdd(Me, cPkLabel, '&'#144'tiquette...');
+  MAdd(Me, cPkIcon, '&Ic'#147'ne...');
+  MPop(M, Me, '&Edition');
+  Mp := NewMenu;
+  MAdd(Mp, cPkRun, '&Activer le contenu'#9'Entr'#130'e');
+  MPop(M, Mp, '&Paquet');
+  Ma := NewMenu;
+  MAdd(Ma, cPkHelp, '&Sommaire');
+  MSep(Ma);
+  MAdd(Ma, cPkAbout, '&A propos de l''Empaqueteur...');
+  MPop(M, Ma, '&Aide');
+  PkLabel := ''; PkCmd := ''; PkIco := ''; PkFile := ''; PkIsFile := True; PkDirty := False;
+  Cw := 520; Ch := 250;
+  X := 0; Y := 0;
+  AdjustRect(WS_CAPTION Or WS_SYSMENU, 0, True, X, Y, Cw, Ch);
+  W := NatWin('NATPACK', 'Empaqueteur d''objets', WS_CAPTION Or WS_SYSMENU Or WS_MINIMIZEBOX,
+              50, 60, Cw - X, Ch - Y, M);
+  If W <= 0 Then Exit;
+  PkWin := W;
+  Dummy := NatChild(W, 'BUTTON', '&Ic'#147'ne...', WS_TABSTOP, 8, Ch - 36, 86, 28, bPkIcon);
+  Dummy := NatChild(W, 'BUTTON', '&'#144'tiquette...', WS_TABSTOP, 100, Ch - 36, 108, 28, bPkLabel);
+  Dummy := NatChild(W, 'BUTTON', '&Fichier...', WS_TABSTOP, 214, Ch - 36, 92, 28, bPkFile);
+  Dummy := NatChild(W, 'BUTTON', '&Commande...', WS_TABSTOP, 312, Ch - 36, 104, 28, bPkCmdB);
+  Dummy := NatChild(W, 'BUTTON', '&Activer', WS_TABSTOP, 424, Ch - 36, 88, 28, bPkRun);
+  If (F <> '') And PkRead(W, F) Then PkFile := F;
+  PkSetIcon;
+  ShowWin(W, 1);
+  SetFocusW(W);
+  PkTitle(W);
+  PkPaint(W);
+End;
+{ ==================================================================== }
+{ Sept colonnes : reussite a sept colonnes (regles classiques du         }
+{ Klondike) : on tire une ou trois cartes du talon, on monte les        }
+{ couleurs sur les quatre piles de l'as au roi, on descend en alternant }
+{ rouge et noir dans les colonnes, une colonne vide ne recoit qu'un roi.}
+{ Trois niveaux (Facile : une carte ; Normal : trois cartes ; Difficile }
+{ : trois cartes, trois passes du talon au plus), points, temps,        }
+{ statistiques par niveau dans C:\WINOS2\JEUX.INI. Cartes dessinees ici }
+{ (dos sarcelle a croisillons et pastille d'OS2-Zero, figures V, D, R   }
+{ propres), rendues dans des images en memoire puis recopiees a         }
+{ l'ecran ; glisser-deposer, double-clic vers les piles, clic droit :   }
+{ tout ranger.                                                          }
+{ ==================================================================== }
+
+Const
+  cKlNew = 1; cKlUndo = 2; cKlAuto = 3; cKlStats = 4; cKlExit = 5;
+  cKlEasy = 10; cKlNormal = 11; cKlHard = 12;
+  cKlHelp = 20; cKlAbout = 21;
+  KlCw = 64; KlCh = 88; KlBw = 548; KlBh = 352; KlTabY = 108;
+  KlRank : Array[0..12] Of String[2] = ('A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'V', 'D', 'R');
+  KlSuitCh : Array[0..3] Of Byte = (3, 4, 5, 6);
+  KlLvlName : Array[0..2] Of String[9] = ('Facile', 'Normal', 'Difficile');
+  { position des points des cartes 2 a 10 : colonne (0..2) * 16 + rangee (0..12) }
+  KlPipN : Array[1..9] Of Byte = (2, 3, 4, 5, 6, 7, 8, 9, 10);
+  KlPips : Array[0..53] Of Byte = (
+    16, 28,                                     { 2 }
+    16, 22, 28,                                 { 3 }
+    0, 32, 12, 44,                              { 4 }
+    0, 32, 12, 44, 22,                          { 5 }
+    0, 32, 6, 38, 12, 44,                       { 6 }
+    0, 32, 6, 38, 12, 44, 19,                   { 7 }
+    0, 32, 6, 38, 12, 44, 19, 25,               { 8 }
+    0, 32, 4, 36, 8, 40, 12, 44, 22,            { 9 }
+    0, 32, 4, 36, 8, 40, 12, 44, 18, 26);       { 10 }
+
+Type
+  TKlBuf = Array[0..KlBw * KlBh - 1] Of Byte;
+  TKlFace = Array[0..53 * KlCw * KlCh - 1] Of Byte;
+
+Var
+  KlWin, KlLvl, KlScore, KlPass, KlT0, KlSecs, KlSeed, KlMoves : LongInt;
+  KlP, KlU : Array[0..12, 0..51] Of Byte;     { carte + 64 si visible }
+  KlN, KlUN : Array[0..12] Of LongInt;
+  KlUScore, KlUPass : LongInt;
+  KlCanUndo, KlOver, KlStarted : Boolean;
+  KlFrm, KlBase : ^TKlBuf;
+  KlFace : ^TKlFace;
+  { glisser }
+  KlDown, KlDrag : Boolean;
+  KlDP, KlDI, KlDx, KlDy, KlMx0, KlMy0 : LongInt;
+  { cible du dessin (image en memoire) }
+  GmBuf, GmW, GmH : LongInt;
+
+{ ---- dessin dans une image en memoire (commun aux deux jeux) ---- }
+
+Procedure GmPix(X, Y, C : LongInt);
+Begin
+  If (X >= 0) And (Y >= 0) And (X < GmW) And (Y < GmH) Then PB(GmBuf + Y * GmW + X)^ := C;
+End;
+
+Procedure GmBox(X1, Y1, X2, Y2, C : LongInt);
+Var Y : LongInt;
+Begin
+  If X1 < 0 Then X1 := 0;
+  If Y1 < 0 Then Y1 := 0;
+  If X2 > GmW Then X2 := GmW;
+  If Y2 > GmH Then Y2 := GmH;
+  If (X1 >= X2) Or (Y1 >= Y2) Then Exit;
+  For Y := Y1 To Y2 - 1 Do MemFill(GmBuf + Y * GmW + X1, X2 - X1, C);
+End;
+
+Procedure GmFrame(X1, Y1, X2, Y2, C : LongInt);
+Begin
+  GmBox(X1, Y1, X2, Y1 + 1, C);
+  GmBox(X1, Y2 - 1, X2, Y2, C);
+  GmBox(X1, Y1, X1 + 1, Y2, C);
+  GmBox(X2 - 1, Y1, X2, Y2, C);
+End;
+
+Procedure GmLine(X1, Y1, X2, Y2, C : LongInt);
+Var Dx, Dy, Sx, Sy, E, E2 : LongInt;
+Begin
+  Dx := Abs(X2 - X1); Dy := -Abs(Y2 - Y1);
+  If X1 < X2 Then Sx := 1 Else Sx := -1;
+  If Y1 < Y2 Then Sy := 1 Else Sy := -1;
+  E := Dx + Dy;
+  While True Do
+  Begin
+    GmPix(X1, Y1, C);
+    If (X1 = X2) And (Y1 = Y2) Then Break;
+    E2 := 2 * E;
+    If E2 >= Dy Then Begin E := E + Dy; X1 := X1 + Sx; End;
+    If E2 <= Dx Then Begin E := E + Dx; Y1 := Y1 + Sy; End;
+  End;
+End;
+
+Procedure GmDisk(Cx, Cy, R, C : LongInt);
+Var X, Y : LongInt;
+Begin
+  For Y := -R To R Do
+    For X := -R To R Do
+      If X * X + Y * Y <= R * R + R Then GmPix(Cx + X, Cy + Y, C);
+End;
+
+{ caractere de la police 8 x 16 agrandi Sc fois (fond transparent) }
+Procedure GmChar(X, Y, Ch, C, Sc : LongInt);
+Var R, B, Bits, I, J : LongInt;
+Begin
+  For R := 0 To 15 Do
+  Begin
+    Bits := Font[(Ch And 255) * 16 + R];
+    If Bits = 0 Then Continue;
+    For B := 0 To 7 Do
+      If (Bits And ($80 Shr B)) <> 0 Then
+        For J := 0 To Sc - 1 Do
+          For I := 0 To Sc - 1 Do GmPix(X + B * Sc + I, Y + R * Sc + J, C);
+  End;
+End;
+
+Procedure GmText(X, Y : LongInt; S : String; C : LongInt);
+Var K : LongInt;
+Begin
+  For K := 1 To Length(S) Do GmChar(X + (K - 1) * 8, Y, Ord(S[K]), C, 1);
+End;
+
+{ copie d'une image (255 = transparent) }
+Procedure GmPut(X, Y, Src, Sw, Sh : LongInt);
+Var I, J, V, D : LongInt;
+Begin
+  For J := 0 To Sh - 1 Do
+  Begin
+    If (Y + J < 0) Or (Y + J >= GmH) Then Continue;
+    D := GmBuf + (Y + J) * GmW;
+    For I := 0 To Sw - 1 Do
+    Begin
+      V := PB(Src + J * Sw + I)^;
+      If (V <> 255) And (X + I >= 0) And (X + I < GmW) Then PB(D + X + I)^ := V;
+    End;
+  End;
+End;
+
+{ ---- cartes ---- }
+
+Function KlRed(C : LongInt) : Boolean;
+Begin
+  KlRed := ((C And 63) Div 13) < 2;
+End;
+
+Function KlRk(C : LongInt) : LongInt;
+Begin
+  KlRk := (C And 63) Mod 13;
+End;
+
+Function KlSt(C : LongInt) : LongInt;
+Begin
+  KlSt := (C And 63) Div 13;
+End;
+
+Procedure KlShape(Fill : LongInt);
+Begin
+  GmBox(0, 0, KlCw, KlCh, 255);
+  GmBox(2, 1, KlCw - 2, KlCh - 1, Fill);
+  GmBox(1, 2, KlCw - 1, KlCh - 2, Fill);
+  GmBox(3, 0, KlCw - 3, 1, C_BLACK);
+  GmBox(3, KlCh - 1, KlCw - 3, KlCh, C_BLACK);
+  GmBox(0, 3, 1, KlCh - 3, C_BLACK);
+  GmBox(KlCw - 1, 3, KlCw, KlCh - 3, C_BLACK);
+  GmPix(1, 2, C_BLACK); GmPix(2, 1, C_BLACK); GmPix(KlCw - 2, 2, C_BLACK); GmPix(KlCw - 3, 1, C_BLACK);
+  GmPix(1, KlCh - 3, C_BLACK); GmPix(2, KlCh - 2, C_BLACK); GmPix(KlCw - 2, KlCh - 3, C_BLACK); GmPix(KlCw - 3, KlCh - 2, C_BLACK);
+End;
+
+{ figure (valet, dame, roi) : portrait encadre, dessin propre }
+Procedure KlFigure(Rk, Su, Col : LongInt);
+Var Robe, K : LongInt;
+Begin
+  GmBox(12, 20, 52, 70, C_YELLOW);
+  GmFrame(12, 20, 52, 70, Col);
+  GmFrame(14, 22, 50, 68, Col);
+  If Col = C_RED Then Robe := C_RED Else Robe := C_NAVY;
+  { buste }
+  For K := 0 To 14 Do GmBox(32 - 4 - K, 52 + K Div 2 - 2, 32 + 4 + K, 53 + K Div 2 - 2, Robe);
+  GmBox(17, 58, 47, 67, Robe);
+  GmBox(30, 50, 34, 66, C_WHITE);
+  { tete }
+  GmDisk(32, 41, 7, C_WHITE);
+  GmPix(29, 40, C_BLACK); GmPix(35, 40, C_BLACK);
+  GmLine(30, 45, 34, 45, C_RED);
+  Case Rk Of
+    12 : Begin   { roi : couronne a trois pointes et barbe }
+           GmBox(24, 30, 41, 34, C_OLIVE);
+           For K := 0 To 2 Do GmBox(24 + K * 7, 26, 27 + K * 7, 30, C_OLIVE);
+           GmPix(25, 27, C_RED); GmPix(32, 27, C_BLUE); GmPix(39, 27, C_RED);
+           GmBox(27, 46, 38, 49, C_GRAY);
+         End;
+    11 : Begin   { dame : longs cheveux et diademe }
+           GmBox(23, 34, 26, 52, C_MAROON);
+           GmBox(38, 34, 41, 52, C_MAROON);
+           GmBox(26, 32, 39, 35, C_MAROON);
+           GmBox(28, 30, 37, 32, C_AQUA);
+           GmPix(32, 29, C_WHITE);
+         End;
+    10 : Begin   { valet : bonnet et plume }
+           GmBox(24, 30, 41, 35, C_GREEN);
+           GmBox(27, 27, 38, 30, C_GREEN);
+           GmLine(40, 30, 46, 23, C_RED);
+           GmLine(41, 30, 47, 24, C_RED);
+         End;
+  End;
+  GmChar(15, 22, KlSuitCh[Su], Col, 1);
+End;
+
+Procedure KlMakeFace(C : LongInt);
+Var Rk, Su, Col, K, P, Cx, Ry, Base : LongInt;
+Begin
+  KlShape(C_WHITE);
+  Rk := C Mod 13; Su := C Div 13;
+  If Su < 2 Then Col := C_RED Else Col := C_BLACK;
+  GmText(4, 2, KlRank[Rk], Col);
+  GmChar(4, 17, KlSuitCh[Su], Col, 1);
+  If Rk = 0 Then GmChar(20, 20, KlSuitCh[Su], Col, 3)
+  Else If Rk >= 10 Then KlFigure(Rk, Su, Col)
+  Else
+  Begin
+    Base := 0;
+    For K := 1 To Rk - 1 Do Base := Base + KlPipN[K];
+    For K := 0 To KlPipN[Rk] - 1 Do
+    Begin
+      P := KlPips[Base + K];
+      Cx := 10 + (P Div 16) * 14;
+      Ry := 20 + (P Mod 16) * 4;
+      GmChar(Cx + 4, Ry, KlSuitCh[Su], Col, 1);
+    End;
+  End;
+End;
+
+{ dos : croisillons sur fond sarcelle, pastille d'OS2-Zero }
+Procedure KlMakeBack;
+Var X, Y : LongInt;
+Begin
+  KlShape(C_NAVY);
+  GmBox(5, 5, KlCw - 5, KlCh - 5, C_TEAL);
+  For Y := 5 To KlCh - 6 Do
+    For X := 5 To KlCw - 6 Do
+      If ((X + Y) Mod 8 = 0) Or ((X - Y + 96) Mod 8 = 0) Then GmPix(X, Y, C_AQUA);
+  GmDisk(KlCw Div 2, KlCh Div 2, 11, C_NAVY);
+  GmDisk(KlCw Div 2, KlCh Div 2, 9, C_YELLOW);
+  GmChar(KlCw Div 2 - 4, KlCh Div 2 - 8, Ord('0'), C_NAVY, 1);
+  GmFrame(7, 7, KlCw - 7, KlCh - 7, C_YELLOW);
+End;
+
+Procedure KlMakeCards;
+Var C : LongInt;
+Begin
+  GmW := KlCw; GmH := KlCh;
+  For C := 0 To 52 Do
+  Begin
+    GmBuf := LongInt(KlFace) + C * KlCw * KlCh;
+    If C = 52 Then KlMakeBack Else KlMakeFace(C);
+  End;
+  { 53 : emplacement vide (cadre) }
+  GmBuf := LongInt(KlFace) + 53 * KlCw * KlCh - KlCw * KlCh;
+End;
+
+Function KlImg(C : LongInt) : LongInt;
+Begin
+  If (C And 64) = 0 Then KlImg := LongInt(KlFace) + 52 * KlCw * KlCh
+  Else KlImg := LongInt(KlFace) + (C And 63) * KlCw * KlCh;
+End;
+
+{ ---- position des cartes ---- }
+
+Function KlPileX(P : LongInt) : LongInt;
+Begin
+  If P = 0 Then KlPileX := 8
+  Else If P = 1 Then KlPileX := 80
+  Else If P <= 5 Then KlPileX := KlBw - 8 - (6 - P) * 72 + 4
+  Else KlPileX := 8 + (P - 6) * 77;
+End;
+
+{ ecart vertical des cartes visibles d'une colonne }
+Function KlUpGap(P : LongInt) : LongInt;
+Var Dn, Up, I, G : LongInt;
+Begin
+  Dn := 0; Up := 0;
+  For I := 0 To KlN[P] - 1 Do
+    If (KlP[P, I] And 64) = 0 Then Inc(Dn) Else Inc(Up);
+  G := 18;
+  If Up > 1 Then G := Min(18, (KlBh - KlTabY - KlCh - 4 - Dn * 6) Div (Up - 1));
+  If G < 6 Then G := 6;
+  KlUpGap := G;
+End;
+
+Procedure KlPos(P, I : LongInt; Var X, Y : LongInt);
+Var K, G, F : LongInt;
+Begin
+  X := KlPileX(P);
+  If P >= 6 Then
+  Begin
+    Y := KlTabY;
+    G := KlUpGap(P);
+    For K := 0 To I - 1 Do
+      If (KlP[P, K] And 64) = 0 Then Y := Y + 6 Else Y := Y + G;
+  End
+  Else
+  Begin
+    Y := 8;
+    If P = 1 Then
+    Begin
+      { trois cartes : les dernieres en eventail }
+      F := KlN[1] - 3;
+      If F < 0 Then F := 0;
+      If (KlLvl > 0) And (I > F) Then X := X + (I - F) * 14;
+    End;
+  End;
+End;
+
+{ ---- etat ---- }
+
+Procedure KlSnap;
+Begin
+  Move(KlP, KlU, SizeOf(KlP));
+  Move(KlN, KlUN, SizeOf(KlN));
+  KlUScore := KlScore; KlUPass := KlPass;
+  KlCanUndo := True;
+End;
+
+Function KlRnd(N : LongInt) : LongInt;
+Begin
+  KlSeed := KlSeed * 1103515245 + 12345;
+  KlRnd := ((KlSeed Shr 16) And $7FFF) Mod N;
+End;
+
+Procedure KlDeal;
+Var D : Array[0..51] Of Byte; I, J, T, K : LongInt;
+Begin
+  For I := 0 To 51 Do D[I] := I;
+  For I := 51 Downto 1 Do
+  Begin
+    J := KlRnd(I + 1);
+    T := D[I]; D[I] := D[J]; D[J] := T;
+  End;
+  For I := 0 To 12 Do KlN[I] := 0;
+  K := 0;
+  For I := 0 To 6 Do
+    For J := 0 To I Do
+    Begin
+      KlP[6 + I, J] := D[K];
+      If J = I Then KlP[6 + I, J] := D[K] Or 64;
+      Inc(K);
+      KlN[6 + I] := J + 1;
+    End;
+  While K < 52 Do
+  Begin
+    KlP[0, KlN[0]] := D[K];
+    Inc(KlN[0]);
+    Inc(K);
+  End;
+  KlScore := 0; KlPass := 0; KlCanUndo := False; KlOver := False; KlStarted := False;
+  KlSecs := 0; KlMoves := 0;
+End;
+
+{ ---- rendu ---- }
+
+Procedure KlSlot(X, Y : LongInt; Mark : LongInt);
+Begin
+  GmFrame(X + 1, Y + 1, X + KlCw - 1, Y + KlCh - 1, C_LIME);
+  If Mark <> 0 Then GmChar(X + KlCw Div 2 - 8, Y + KlCh Div 2 - 16, Mark, C_LIME, 2);
+End;
+
+Procedure KlRender(Skip_P, Skip_I : LongInt);
+Var P, I, X, Y, Lim, F : LongInt;
+Begin
+  GmBuf := LongInt(KlBase); GmW := KlBw; GmH := KlBh;
+  GmBox(0, 0, KlBw, KlBh, C_GREEN);
+  For P := 0 To 12 Do
+  Begin
+    X := KlPileX(P);
+    If P >= 6 Then Y := KlTabY Else Y := 8;
+    If P = 0 Then
+    Begin
+      If (KlLvl = 2) And (KlPass >= 2) Then KlSlot(X, Y, Ord('X')) Else KlSlot(X, Y, Ord('O'));
+    End
+    Else If (P >= 2) And (P <= 5) Then KlSlot(X, Y, Ord('A'))
+    Else KlSlot(X, Y, 0);
+    Lim := KlN[P];
+    If P = Skip_P Then Lim := Skip_I;
+    F := 0;
+    If P = 1 Then
+    Begin
+      F := Lim - 3;
+      If F < 0 Then F := 0;
+    End;
+    If P = 0 Then
+    Begin
+      { talon : un dos par tranche de 8 cartes, pour l'epaisseur }
+      For I := 0 To (Lim - 1) Div 8 Do
+        If Lim > 0 Then GmPut(X + I * 2, Y + I * 2, KlImg(0), KlCw, KlCh);
+      Continue;
+    End;
+    If (P >= 2) And (P <= 5) And (Lim > 1) Then F := Lim - 2;
+    For I := F To Lim - 1 Do
+    Begin
+      KlPos(P, I, X, Y);
+      GmPut(X, Y, KlImg(KlP[P, I]), KlCw, KlCh);
+    End;
+  End;
+End;
+
+Procedure KlShow(W : LongInt);
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Then Exit;
+  MapCheck;
+  ClipSet(W, WCX1[W], WCY1[W], WCX2[W], WCY2[W]);
+  CBlit(WCX1[W], WCY1[W], KlBw, KlBh, LongInt(KlFrm), KlBw);
+End;
+
+Procedure KlRedraw(W : LongInt);
+Begin
+  KlRender(-1, 0);
+  Move(KlBase^, KlFrm^, SizeOf(TKlBuf));
+  KlShow(W);
+End;
+
+Procedure KlTitle(W : LongInt);
+Var S : String;
+Begin
+  S := 'Sept colonnes - ' + KlLvlName[KlLvl] + ' - points : ' + IStr(KlScore) + ' - temps : ' +
+       IStr(KlSecs Div 60) + ':' + Chr(48 + (KlSecs Mod 60) Div 10) + Chr(48 + KlSecs Mod 10);
+  SetWStr(W, S);
+  DrawNC(W);
+End;
+
+{ ---- regles ---- }
+
+Function KlTop(P : LongInt) : LongInt;
+Begin
+  If KlN[P] = 0 Then KlTop := -1 Else KlTop := KlP[P, KlN[P] - 1];
+End;
+
+Function KlOkTab(C, P : LongInt) : Boolean;
+Var T : LongInt;
+Begin
+  T := KlTop(P);
+  If T < 0 Then KlOkTab := KlRk(C) = 12
+  Else KlOkTab := ((T And 64) <> 0) And (KlRed(T) <> KlRed(C)) And (KlRk(T) = KlRk(C) + 1);
+End;
+
+Function KlOkFnd(C, P : LongInt) : Boolean;
+Var T : LongInt;
+Begin
+  T := KlTop(P);
+  If T < 0 Then KlOkFnd := KlRk(C) = 0
+  Else KlOkFnd := (KlSt(T) = KlSt(C)) And (KlRk(C) = KlRk(T) + 1);
+End;
+
+Procedure KlStat(Win : Boolean);
+Var S : String;
+Begin
+  S := KlLvlName[KlLvl];
+  If Win Then
+  Begin
+    JeuPut('SeptColonnes', 'Gagnees' + S, JeuGet('SeptColonnes', 'Gagnees' + S, 0) + 1);
+    If KlScore > JeuGet('SeptColonnes', 'Points' + S, -99999) Then JeuPut('SeptColonnes', 'Points' + S, KlScore);
+    If (JeuGet('SeptColonnes', 'Temps' + S, 0) = 0) Or (KlSecs < JeuGet('SeptColonnes', 'Temps' + S, 0)) Then
+      JeuPut('SeptColonnes', 'Temps' + S, Max(1, KlSecs));
+  End
+  Else JeuPut('SeptColonnes', 'Parties' + S, JeuGet('SeptColonnes', 'Parties' + S, 0) + 1);
+End;
+
+Procedure KlBegin;
+Begin
+  If Not KlStarted Then
+  Begin
+    KlStarted := True;
+    KlT0 := KTicks;
+    KlStat(False);
+  End;
+End;
+
+Procedure KlFlip(P : LongInt);
+Begin
+  If (P >= 6) And (KlN[P] > 0) And ((KlP[P, KlN[P] - 1] And 64) = 0) Then
+  Begin
+    KlP[P, KlN[P] - 1] := KlP[P, KlN[P] - 1] Or 64;
+    KlScore := KlScore + 5;
+  End;
+End;
+
+Procedure KlCheckWin(W : LongInt);
+Var P, N : LongInt; Bonus : LongInt;
+Begin
+  N := 0;
+  For P := 2 To 5 Do N := N + KlN[P];
+  If N < 52 Then Exit;
+  KlOver := True;
+  If KlStarted Then KlSecs := (KTicks - KlT0) Div 1000;
+  Bonus := 0;
+  If KlSecs > 30 Then Bonus := 700000 Div KlSecs;
+  KlScore := KlScore + Bonus;
+  KlStat(True);
+  KlTitle(W);
+  KlRedraw(W);
+  If MsgBox(HW(W), 'Bravo, les quatre piles sont mont'#130'es !' + #13#13 +
+            'Points : ' + IStr(KlScore) + ' (prime de temps : ' + IStr(Bonus) + ')' + #13 +
+            'Temps : ' + IStr(KlSecs) + ' s' + #13#13 + 'Nouvelle partie ?', 'Sept colonnes', $24) = IDYES Then
+  Begin
+    KlDeal;
+    KlTitle(W);
+    KlRedraw(W);
+  End;
+End;
+
+{ deplacer les cartes I.. de la pile S sur la pile D }
+Procedure KlMove(W, S, I, D : LongInt);
+Var K : LongInt;
+Begin
+  KlSnap;
+  KlBegin;
+  For K := I To KlN[S] - 1 Do
+  Begin
+    KlP[D, KlN[D]] := KlP[S, K];
+    Inc(KlN[D]);
+  End;
+  KlN[S] := I;
+  If (D >= 2) And (D <= 5) Then KlScore := KlScore + 10;
+  If (S = 1) And (D >= 6) Then KlScore := KlScore + 5;
+  If (S >= 2) And (S <= 5) Then KlScore := KlScore - 15;
+  If KlScore < 0 Then KlScore := 0;
+  KlFlip(S);
+  Inc(KlMoves);
+  KlTitle(W);
+  KlRedraw(W);
+  KlCheckWin(W);
+End;
+
+Function KlToFnd(W, S : LongInt) : Boolean;
+Var C, F : LongInt;
+Begin
+  KlToFnd := False;
+  C := KlTop(S);
+  If (C < 0) Or ((C And 64) = 0) Then Exit;
+  For F := 2 To 5 Do
+    If KlOkFnd(C, F) Then
+    Begin
+      KlMove(W, S, KlN[S] - 1, F);
+      KlToFnd := True;
+      Exit;
+    End;
+End;
+
+Procedure KlAutoAll(W : LongInt);
+Var Again : Boolean; P : LongInt;
+Begin
+  Repeat
+    Again := False;
+    If KlOver Then Exit;
+    For P := 1 To 12 Do
+      If (P < 2) Or (P > 5) Then
+        If KlToFnd(W, P) Then Again := True;
+  Until Not Again;
+End;
+
+Procedure KlStock(W : LongInt);
+Var K, N : LongInt;
+Begin
+  If KlN[0] > 0 Then
+  Begin
+    KlSnap;
+    KlBegin;
+    If KlLvl = 0 Then N := 1 Else N := 3;
+    For K := 1 To N Do
+      If KlN[0] > 0 Then
+      Begin
+        KlP[1, KlN[1]] := KlP[0, KlN[0] - 1] Or 64;
+        Inc(KlN[1]);
+        Dec(KlN[0]);
+      End;
+  End
+  Else If KlN[1] > 0 Then
+  Begin
+    If (KlLvl = 2) And (KlPass >= 2) Then
+    Begin
+      Dummy := DosBeep(440, 60);
+      Exit;
+    End;
+    KlSnap;
+    For K := KlN[1] - 1 Downto 0 Do
+    Begin
+      KlP[0, KlN[0]] := KlP[1, K] And 63;
+      Inc(KlN[0]);
+    End;
+    KlN[1] := 0;
+    Inc(KlPass);
+    If KlLvl = 0 Then KlScore := KlScore - 50 Else If KlPass > 3 Then KlScore := KlScore - 20;
+    If KlScore < 0 Then KlScore := 0;
+  End;
+  KlTitle(W);
+  KlRedraw(W);
+End;
+
+{ carte sous la souris : pile et rang (-1 : emplacement vide) }
+Function KlHit(Mx, My : LongInt; Var P, I : LongInt) : Boolean;
+Var Q, K, X, Y : LongInt;
+Begin
+  KlHit := False;
+  For Q := 0 To 12 Do
+  Begin
+    If Q >= 6 Then
+    Begin
+      For K := KlN[Q] - 1 Downto 0 Do
+      Begin
+        KlPos(Q, K, X, Y);
+        If (Mx >= X) And (Mx < X + KlCw) And (My >= Y) And (My < Y + KlCh) Then
+        Begin
+          P := Q; I := K;
+          KlHit := True;
+          Exit;
+        End;
+      End;
+      X := KlPileX(Q); Y := KlTabY;
+    End
+    Else
+    Begin
+      If KlN[Q] > 0 Then KlPos(Q, KlN[Q] - 1, X, Y) Else Begin X := KlPileX(Q); Y := 8; End;
+    End;
+    If (Mx >= X) And (Mx < X + KlCw) And (My >= Y) And (My < Y + KlCh) Then
+    Begin
+      P := Q;
+      I := KlN[Q] - 1;
+      If Q >= 6 Then I := -1;
+      KlHit := True;
+      Exit;
+    End;
+  End;
+End;
+
+{ pile visee par la carte deposee en (X, Y) }
+Function KlDropPile(X, Y : LongInt) : LongInt;
+Var Q, Px, Cx, Cy, Best, Bd, D, Ty : LongInt;
+Begin
+  Cx := X + KlCw Div 2; Cy := Y + 20;
+  Best := -1; Bd := 99999;
+  For Q := 1 To 12 Do
+  Begin
+    If Q = 1 Then Continue;
+    Px := KlPileX(Q) + KlCw Div 2;
+    If Q >= 6 Then
+    Begin
+      If KlN[Q] > 0 Then KlPos(Q, KlN[Q] - 1, D, Ty) Else Ty := KlTabY;
+      If Cy < KlTabY - 20 Then Continue;
+      D := Abs(Cx - Px);
+    End
+    Else
+    Begin
+      If Cy > KlTabY - 4 Then Continue;
+      D := Abs(Cx - Px);
+    End;
+    If (D < KlCw) And (D < Bd) Then
+    Begin
+      Bd := D;
+      Best := Q;
+    End;
+  End;
+  KlDropPile := Best;
+End;
+
+Procedure KlMouseDown(W, Mx, My : LongInt);
+Var P, I : LongInt;
+Begin
+  If KlOver Then Exit;
+  If Not KlHit(Mx, My, P, I) Then Exit;
+  If P = 0 Then
+  Begin
+    KlStock(W);
+    Exit;
+  End;
+  If I < 0 Then Exit;
+  If (KlP[P, I] And 64) = 0 Then
+  Begin
+    If (P >= 6) And (I = KlN[P] - 1) Then
+    Begin
+      KlSnap;
+      KlFlip(P);
+      KlTitle(W);
+      KlRedraw(W);
+    End;
+    Exit;
+  End;
+  If (P = 1) Or ((P >= 2) And (P <= 5)) Then I := KlN[P] - 1;
+  KlDown := True; KlDrag := False;
+  KlDP := P; KlDI := I;
+  KlPos(P, I, KlDx, KlDy);
+  KlDx := Mx - KlDx; KlDy := My - KlDy;
+  KlMx0 := Mx; KlMy0 := My;
+  CaptureW := W;
+End;
+
+Procedure KlDrawDrag(W, Mx, My : LongInt);
+Var K, X, Y, G : LongInt;
+Begin
+  Move(KlBase^, KlFrm^, SizeOf(TKlBuf));
+  GmBuf := LongInt(KlFrm); GmW := KlBw; GmH := KlBh;
+  X := Mx - KlDx; Y := My - KlDy;
+  If KlDP >= 6 Then G := KlUpGap(KlDP) Else G := 18;
+  For K := KlDI To KlN[KlDP] - 1 Do
+    GmPut(X, Y + (K - KlDI) * G, KlImg(KlP[KlDP, K]), KlCw, KlCh);
+  KlShow(W);
+End;
+
+Procedure KlMouseMove(W, Mx, My : LongInt);
+Begin
+  If Not KlDown Then Exit;
+  If Not KlDrag Then
+  Begin
+    If (Abs(Mx - KlMx0) < 3) And (Abs(My - KlMy0) < 3) Then Exit;
+    KlDrag := True;
+    KlRender(KlDP, KlDI);
+  End;
+  KlDrawDrag(W, Mx, My);
+End;
+
+Procedure KlMouseUp(W, Mx, My : LongInt);
+Var D, C : LongInt; Ok : Boolean;
+Begin
+  If Not KlDown Then Exit;
+  KlDown := False;
+  If CaptureW = W Then CaptureW := 0;
+  If Not KlDrag Then Exit;
+  KlDrag := False;
+  D := KlDropPile(Mx - KlDx, My - KlDy);
+  C := KlP[KlDP, KlDI];
+  Ok := False;
+  If (D >= 2) And (D <= 5) Then Ok := (KlDI = KlN[KlDP] - 1) And KlOkFnd(C, D)
+  Else If D >= 6 Then Ok := (D <> KlDP) And KlOkTab(C, D);
+  If Ok Then KlMove(W, KlDP, KlDI, D) Else KlRedraw(W);
+End;
+
+Procedure KlDouble(W, Mx, My : LongInt);
+Var P, I : LongInt;
+Begin
+  If KlOver Then Exit;
+  If Not KlHit(Mx, My, P, I) Then Exit;
+  If P = 0 Then
+  Begin
+    KlStock(W);
+    Exit;
+  End;
+  If (I >= 0) And (I = KlN[P] - 1) And ((P = 1) Or (P >= 6)) Then Dummy := Ord(KlToFnd(W, P));
+End;
+
+Procedure KlStatsDlg(W : LongInt);
+Var D, Id, L, Y : LongInt; S : String;
+Begin
+  D := HostDlgNew(W, 'Statistiques - Sept colonnes', 446, 186);
+  If D = 0 Then Exit;
+  Lbl(D, 'Niveau', 8, 10, 90);
+  Lbl(D, 'Parties', 104, 10, 70);
+  Lbl(D, 'Gagn'#130'es', 176, 10, 70);
+  Lbl(D, 'Record', 254, 10, 70);
+  Lbl(D, 'Meilleur temps', 316, 10, 124);
+  For L := 0 To 2 Do
+  Begin
+    Y := 38 + L * 26;
+    S := KlLvlName[L];
+    Lbl(D, S, 8, Y, 90);
+    Lbl(D, IStr(JeuGet('SeptColonnes', 'Parties' + S, 0)), 104, Y, 70);
+    Lbl(D, IStr(JeuGet('SeptColonnes', 'Gagnees' + S, 0)), 176, Y, 70);
+    If JeuGet('SeptColonnes', 'Points' + S, -99999) = -99999 Then Lbl(D, '-', 254, Y, 60)
+    Else Lbl(D, IStr(JeuGet('SeptColonnes', 'Points' + S, 0)), 254, Y, 60);
+    If JeuGet('SeptColonnes', 'Temps' + S, 0) = 0 Then Lbl(D, '-', 316, Y, 100)
+    Else Lbl(D, IStr(JeuGet('SeptColonnes', 'Temps' + S, 0)) + ' s', 316, Y, 100);
+  End;
+  Dummy := Btn(D, '&Remettre '#133' z'#130'ro', 8, 148, 150, 901, False);
+  Dummy := Btn(D, 'OK', 350, 148, 86, IDOK, True);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If Id = 901 Then
+    Begin
+      If MsgBox(HW(D), 'Effacer les statistiques des trois niveaux ?', 'Sept colonnes', $24) = IDYES Then
+      Begin
+        IniPut(WinDir + '\JEUX.INI', 'SeptColonnes', '', '', False, True);
+        Id := IDOK;
+      End;
+    End;
+  Until DlgDone(Id);
+  HostDlgEnd(D);
+End;
+
+Procedure KlSetLvl(W, L : LongInt);
+Begin
+  KlLvl := L;
+  JeuPut('SeptColonnes', 'Niveau', L);
+  MCheck(WMenu[W], cKlEasy, L = 0);
+  MCheck(WMenu[W], cKlNormal, L = 1);
+  MCheck(WMenu[W], cKlHard, L = 2);
+  KlDeal;
+  KlTitle(W);
+  KlRedraw(W);
+End;
+
+Function KlonProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var T : LongInt;
+Begin
+  KlonProc := 0;
+  Case Msg Of
+    WM_PAINT : Begin KlonProc := DefWnd(W, Msg, Wp, Lp); KlShow(W); End;
+    WM_ERASEBKGND : KlonProc := 1;
+    WM_LBUTTONDOWN : KlMouseDown(W, S16(Lp), S16(Lp Shr 16));
+    WM_MOUSEMOVE : KlMouseMove(W, S16(Lp), S16(Lp Shr 16));
+    WM_LBUTTONUP : KlMouseUp(W, S16(Lp), S16(Lp Shr 16));
+    WM_LBUTTONDBLCLK : KlDouble(W, S16(Lp), S16(Lp Shr 16));
+    WM_RBUTTONDOWN : KlAutoAll(W);
+    WM_TIMER : If KlStarted And Not KlOver Then
+               Begin
+                 T := (KTicks - KlT0) Div 1000;
+                 If T <> KlSecs Then
+                 Begin
+                   KlSecs := T;
+                   If (KlSecs Mod 10 = 0) And (KlLvl > 0) And (KlScore >= 2) Then KlScore := KlScore - 2;
+                   KlTitle(W);
+                 End;
+               End;
+    WM_KEYDOWN : If Wp = VK_F1 + 1 Then Dummy := SendMsg(W, WM_COMMAND, cKlNew, 0);
+    WM_CHAR : If (Wp And 255) = 26 Then Dummy := SendMsg(W, WM_COMMAND, cKlUndo, 0);
+    WM_COMMAND :
+      If Lp = 0 Then
+        Case Wp Of
+          cKlNew : Begin
+                     KlDeal;
+                     KlTitle(W);
+                     KlRedraw(W);
+                   End;
+          cKlUndo : If KlCanUndo And Not KlOver Then
+                    Begin
+                      Move(KlU, KlP, SizeOf(KlP));
+                      Move(KlUN, KlN, SizeOf(KlN));
+                      KlScore := KlUScore; KlPass := KlUPass;
+                      KlCanUndo := False;
+                      KlTitle(W);
+                      KlRedraw(W);
+                    End;
+          cKlAuto : KlAutoAll(W);
+          cKlStats : KlStatsDlg(W);
+          cKlExit : DestroyWin(W);
+          cKlEasy : KlSetLvl(W, 0);
+          cKlNormal : KlSetLvl(W, 1);
+          cKlHard : KlSetLvl(W, 2);
+          cKlHelp : Begin
+            HlpBegin;
+            HlpAdd('Montez les quatre couleurs de l''as au roi sur les piles en haut '#133' droite.' +
+              #13 +
+              'Dans les colonnes, on pose une carte sur une carte de rang sup'#130'rieur et de couleur oppos'#130'e ');
+            HlpAdd('(rouge sur noir) ; une colonne vide ne re'#135'oit qu''un roi (R). D = dame, V = valet.' +
+              #13 +
+              'Cliquez le talon pour tirer (une ou trois cartes selon le niveau) ; talon vide : un clic remet ');
+            HlpAdd('les cartes (Difficile : trois passes au plus).' +
+              #13 +
+              'Glissez les cartes ; double-clic : vers les piles ; clic droit : tout ranger ; Ctrl+Z : annuler.' +
+              #13);
+            HlpAdd('Points : +10 sur une pile, +5 du talon vers une colonne, +5 par carte retourn'#130'e.');
+            HlpShow(W, 'Aide - Sept colonnes');
+          End;
+          cKlAbout : AboutBox(W, 'Sept colonnes', 'Jeu', 'R'#130'ussite '#133' sept colonnes, trois niveaux, statistiques.' + #13 +
+                      'Cartes et figures dessin'#130'es pour OS2-Zero.');
+        End;
+    WM_DESTROY : Begin
+                   Dummy := Ord(KillTimer_(W, 1));
+                   KlWin := 0;
+                 End;
+  Else
+    KlonProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure KlonOpen;
+Var W, M, Mg, Ma, X, Y, Cw, Ch : LongInt;
+Begin
+  If NatRaise(NP_COLONNES) Then Exit;
+  If KlFace = Nil Then
+  Begin
+    GetMem(KlFace, SizeOf(TKlFace));
+    GetMem(KlFrm, SizeOf(TKlBuf));
+    GetMem(KlBase, SizeOf(TKlBuf));
+    If (KlFace = Nil) Or (KlFrm = Nil) Or (KlBase = Nil) Then
+    Begin
+      KlFace := Nil;
+      Exit;
+    End;
+    KlMakeCards;
+  End;
+  M := NewMenu;
+  Mg := NewMenu;
+  MAdd(Mg, cKlNew, '&Nouvelle donne'#9'F2');
+  MAdd(Mg, cKlUndo, '&Annuler'#9'Ctrl+Z');
+  MAdd(Mg, cKlAuto, '&Tout ranger');
+  MSep(Mg);
+  MAdd(Mg, cKlEasy, '&Facile (une carte)');
+  MAdd(Mg, cKlNormal, 'N&ormal (trois cartes)');
+  MAdd(Mg, cKlHard, '&Difficile (trois passes)');
+  MSep(Mg);
+  MAdd(Mg, cKlStats, '&Statistiques...');
+  MSep(Mg);
+  MAdd(Mg, cKlExit, '&Quitter');
+  MPop(M, Mg, '&Partie');
+  Ma := NewMenu;
+  MAdd(Ma, cKlHelp, '&R'#138'gles du jeu');
+  MSep(Ma);
+  MAdd(Ma, cKlAbout, '&A propos de Sept colonnes...');
+  MPop(M, Ma, '&Aide');
+  KlSeed := KTicks;
+  KlLvl := Max(0, Min(2, JeuGet('SeptColonnes', 'Niveau', 1)));
+  KlDeal;
+  Cw := KlBw; Ch := KlBh;
+  X := 0; Y := 0;
+  AdjustRect(WS_CAPTION Or WS_SYSMENU, 0, True, X, Y, Cw, Ch);
+  W := NatWin('NATCOLS', 'Sept colonnes', WS_CAPTION Or WS_SYSMENU Or WS_MINIMIZEBOX,
+              Max(0, (ScrW - (Cw - X)) Div 2), 2, Cw - X, Ch - Y, M);
+  If W <= 0 Then Exit;
+  KlWin := W;
+  MCheck(M, cKlEasy, KlLvl = 0);
+  MCheck(M, cKlNormal, KlLvl = 1);
+  MCheck(M, cKlHard, KlLvl = 2);
+  ShowWin(W, 1);
+  SetFocusW(W);
+  KlTitle(W);
+  KlRedraw(W);
+  Dummy := SetTimer_(W, 1, 500, 0);
+End;
+{ ==================================================================== }
+{ Terrain mine : deminage d'un terrain gazonne. Un clic decouvre une    }
+{ parcelle (la premiere n'est jamais minee, ni ses voisines) ; un       }
+{ chiffre donne le nombre de mines des huit parcelles voisines ; clic   }
+{ droit : jalon (puis ? si les marques sont actives) ; clic sur un      }
+{ chiffre dont tous les jalons sont poses, clic du milieu ou des deux   }
+{ boutons : decouvre les voisines. Niveaux Facile 10 x 8 (10 mines),    }
+{ Moyen 16 x 12 (30), Difficile 24 x 16 (70), Personnalise (jusqu'a     }
+{ 30 x 20, selon la place a l'ecran : 30 x 16 dans la fenetre de        }
+{ WIN-OS/2). Meilleurs temps (avec le nom) et parties par niveau dans   }
+{ C:\WINOS2\JEUX.INI. Dessins propres : gazon, mine plate vue de        }
+{ dessus, jalon a fanion jaune, compteurs a diodes en points, demineur  }
+{ casque au milieu (bouton de nouvelle partie).                         }
+{ ==================================================================== }
+
+Const
+  cMnNew = 1; cMnEasy = 2; cMnMed = 3; cMnHard = 4; cMnCustom = 5; cMnMarks = 6;
+  cMnBest = 7; cMnExit = 8; cMnHelp = 20; cMnAbout = 21;
+  MnMaxC = 30; MnMaxR = 20; MnCs = 18; MnTop = 48; MnMar = 10;
+  MnLvlName : Array[0..3] Of String[12] = ('Facile', 'Moyen', 'Difficile', 'Personnalis'#130);
+  MnLvlC : Array[0..2] Of Byte = (10, 16, 24);
+  MnLvlR : Array[0..2] Of Byte = (8, 12, 16);
+  MnLvlM : Array[0..2] Of Byte = (10, 30, 70);
+  MnNumCol : Array[1..8] Of Byte = (C_BLUE, C_GREEN, C_MAROON, C_PURPLE, C_RED, C_TEAL, C_BLACK, C_GRAY);
+  { chiffres a diodes 5 x 7 : 0..9 puis le signe moins }
+  MnLed : Array[0..10, 0..6] Of Byte = (
+    ($0E, $11, $13, $15, $19, $11, $0E), ($04, $0C, $04, $04, $04, $04, $0E),
+    ($0E, $11, $01, $02, $04, $08, $1F), ($1F, $02, $04, $02, $01, $11, $0E),
+    ($02, $06, $0A, $12, $1F, $02, $02), ($1F, $10, $1E, $01, $01, $11, $0E),
+    ($06, $08, $10, $1E, $11, $11, $0E), ($1F, $01, $02, $04, $08, $08, $08),
+    ($0E, $11, $11, $0E, $11, $11, $0E), ($0E, $11, $11, $0F, $01, $02, $0C),
+    ($00, $00, $00, $1F, $00, $00, $00));
+
+Type
+  TMnBuf = Array[0..(MnMaxC * MnCs + 2 * MnMar) * (MnMaxR * MnCs + MnTop + MnMar) - 1] Of Byte;
+
+Var
+  MnWin, MnCols, MnRows, MnMines, MnLvl, MnState, MnT0, MnSecs, MnFlags, MnLeft : LongInt;
+  MnMine : Array[0..MnMaxC - 1, 0..MnMaxR - 1] Of Boolean;
+  MnNb, MnSt : Array[0..MnMaxC - 1, 0..MnMaxR - 1] Of Byte;   { MnSt : 0 couverte, 1 decouverte, 2 jalon, 3 ? }
+  MnBoomX, MnBoomY, MnPx, MnPy, MnSeed : LongInt;
+  MnFaceDn, MnLDown, MnChordDn, MnMarks : Boolean;
+  MnImg : ^TMnBuf;
+  MnBw, MnBh : LongInt;
+  MnStk : Array[0..MnMaxC * MnMaxR + 8] Of Word;
+
+Function MnRnd(N : LongInt) : LongInt;
+Begin
+  MnSeed := MnSeed * 1103515245 + 12345;
+  MnRnd := ((MnSeed Shr 16) And $7FFF) Mod N;
+End;
+
+{ ---- dessin ---- }
+
+Procedure MnBevel(X1, Y1, X2, Y2, Wd : LongInt; Raised : Boolean);
+Var K, Hi, Lo : LongInt;
+Begin
+  If Raised Then Begin Hi := C_WHITE; Lo := C_GRAY; End Else Begin Hi := C_GRAY; Lo := C_WHITE; End;
+  For K := 0 To Wd - 1 Do
+  Begin
+    GmBox(X1 + K, Y1 + K, X2 - K, Y1 + K + 1, Hi);
+    GmBox(X1 + K, Y1 + K, X1 + K + 1, Y2 - K, Hi);
+    GmBox(X1 + K, Y2 - K - 1, X2 - K, Y2 - K, Lo);
+    GmBox(X2 - K - 1, Y1 + K + 1, X2 - K, Y2 - K, Lo);
+  End;
+End;
+
+Procedure MnLeds(X, Y, V : LongInt);
+Var D : Array[0..2] Of LongInt; K, R, B, G : LongInt;
+Begin
+  If V > 999 Then V := 999;
+  If V < -99 Then V := -99;
+  GmBox(X, Y, X + 55, Y + 27, C_BLACK);
+  MnBevel(X - 1, Y - 1, X + 56, Y + 28, 1, False);
+  If V < 0 Then
+  Begin
+    D[0] := 10;
+    D[1] := (-V) Div 10; D[2] := (-V) Mod 10;
+  End
+  Else
+  Begin
+    D[0] := V Div 100; D[1] := (V Div 10) Mod 10; D[2] := V Mod 10;
+  End;
+  For K := 0 To 2 Do
+    For R := 0 To 6 Do
+      For B := 0 To 4 Do
+      Begin
+        If (MnLed[D[K], R] And ($10 Shr B)) <> 0 Then G := C_YELLOW Else G := C_MAROON;
+        If G = C_MAROON Then GmPix(X + 4 + K * 17 + B * 3, Y + 3 + R * 3, G)
+        Else GmBox(X + 4 + K * 17 + B * 3, Y + 3 + R * 3, X + 6 + K * 17 + B * 3, Y + 5 + R * 3, G);
+      End;
+End;
+
+{ le demineur casque : 0 attente, 1 parcelle enfoncee, 2 gagne, 3 perdu }
+Procedure MnFace(X, Y, Mood : LongInt);
+Var K : LongInt;
+Begin
+  GmBox(X, Y, X + 32, Y + 32, C_LTGRAY);
+  MnBevel(X, Y, X + 32, Y + 32, 2, Not MnFaceDn);
+  X := X + Ord(MnFaceDn); Y := Y + Ord(MnFaceDn);
+  GmDisk(X + 16, Y + 18, 9, C_BLACK);
+  GmDisk(X + 16, Y + 18, 8, C_WHITE);
+  { casque }
+  For K := 0 To 6 Do GmBox(X + 16 - 3 - K - (K Div 2), Y + 5 + K, X + 17 + 3 + K + (K Div 2), Y + 6 + K, C_OLIVE);
+  GmBox(X + 4, Y + 12, X + 29, Y + 14, C_GREEN);
+  If Mood = 2 Then GmBox(X + 14, Y + 6, X + 19, Y + 9, C_YELLOW)
+  Else GmBox(X + 15, Y + 7, X + 18, Y + 9, C_LIME);
+  { yeux et bouche }
+  Case Mood Of
+    3 : Begin
+          GmBox(X + 11, Y + 17, X + 15, Y + 18, C_BLACK);
+          GmBox(X + 18, Y + 17, X + 22, Y + 18, C_BLACK);
+          GmLine(X + 12, Y + 24, X + 14, Y + 22, C_BLACK);
+          GmLine(X + 14, Y + 22, X + 18, Y + 22, C_BLACK);
+          GmLine(X + 18, Y + 22, X + 20, Y + 24, C_BLACK);
+          GmPix(X + 9, Y + 20, C_GRAY); GmPix(X + 23, Y + 15, C_GRAY); GmPix(X + 22, Y + 23, C_GRAY);
+        End;
+    1 : Begin
+          GmDisk(X + 13, Y + 17, 1, C_BLACK);
+          GmDisk(X + 20, Y + 17, 1, C_BLACK);
+          GmDisk(X + 16, Y + 23, 2, C_BLACK);
+          GmPix(X + 16, Y + 23, C_RED);
+        End;
+  Else
+    GmBox(X + 12, Y + 16, X + 14, Y + 18, C_BLACK);
+    GmBox(X + 19, Y + 16, X + 21, Y + 18, C_BLACK);
+    If Mood = 2 Then
+    Begin
+      GmLine(X + 11, Y + 21, X + 13, Y + 23, C_BLACK);
+      GmLine(X + 13, Y + 23, X + 19, Y + 23, C_BLACK);
+      GmLine(X + 19, Y + 23, X + 21, Y + 21, C_BLACK);
+      GmPix(X + 10, Y + 19, C_RED); GmPix(X + 22, Y + 19, C_RED);
+    End
+    Else GmBox(X + 13, Y + 22, X + 20, Y + 23, C_BLACK);
+  End;
+End;
+
+Procedure MnMineAt(X, Y : LongInt);
+Begin
+  GmDisk(X + 9, Y + 9, 6, C_BLACK);
+  GmDisk(X + 9, Y + 9, 5, C_OLIVE);
+  GmDisk(X + 9, Y + 9, 3, C_BLACK);
+  GmBox(X + 7, Y + 7, X + 11, Y + 11, C_GRAY);
+  GmPix(X + 7, Y + 7, C_WHITE);
+  GmPix(X + 4, Y + 9, C_YELLOW); GmPix(X + 14, Y + 9, C_YELLOW);
+  GmPix(X + 9, Y + 4, C_YELLOW); GmPix(X + 9, Y + 14, C_YELLOW);
+End;
+
+Procedure MnFlagAt(X, Y : LongInt);
+Var K : LongInt;
+Begin
+  { jalon : piquet brun, fanion jaune borde de rouge }
+  GmBox(X + 5, Y + 2, X + 7, Y + 16, C_MAROON);
+  GmBox(X + 2, Y + 14, X + 11, Y + 16, C_BLACK);
+  For K := 0 To 8 Do GmBox(X + 7, Y + 2 + K, X + 8 + 8 - Abs(K - 4) * 2, Y + 3 + K, C_YELLOW);
+  GmLine(X + 7, Y + 2, X + 15, Y + 6, C_RED);
+  GmLine(X + 15, Y + 6, X + 7, Y + 10, C_RED);
+End;
+
+Procedure MnCell(I, J : LongInt);
+Var X, Y, S, N, K : LongInt; Dn : Boolean;
+Begin
+  X := MnMar + I * MnCs; Y := MnTop + J * MnCs;
+  S := MnSt[I, J];
+  Dn := False;
+  If (S = 0) Or (S = 3) Then
+    If MnLDown And (MnState < 2) Then
+    Begin
+      If MnChordDn Then Dn := (Abs(I - MnPx) <= 1) And (Abs(J - MnPy) <= 1)
+      Else Dn := (I = MnPx) And (J = MnPy);
+    End;
+  If (S = 1) Or Dn Then
+  Begin
+    GmBox(X, Y, X + MnCs, Y + MnCs, C_LTGRAY);
+    GmBox(X, Y, X + MnCs, Y + 1, C_GRAY);
+    GmBox(X, Y, X + 1, Y + MnCs, C_GRAY);
+    If Dn Then Exit;
+    If MnMine[I, J] Then
+    Begin
+      If (I = MnBoomX) And (J = MnBoomY) Then GmBox(X + 1, Y + 1, X + MnCs, Y + MnCs, C_RED);
+      MnMineAt(X, Y);
+    End
+    Else
+    Begin
+      N := MnNb[I, J];
+      If N > 0 Then
+      Begin
+        GmChar(X + 5, Y + 1, 48 + N, MnNumCol[N], 1);
+        GmChar(X + 6, Y + 1, 48 + N, MnNumCol[N], 1);
+      End;
+    End;
+    Exit;
+  End;
+  { gazon }
+  GmBox(X, Y, X + MnCs, Y + MnCs, C_GREEN);
+  GmBox(X, Y, X + MnCs, Y + 2, C_LIME);
+  GmBox(X, Y, X + 2, Y + MnCs, C_LIME);
+  GmBox(X + 1, Y + MnCs - 1, X + MnCs, Y + MnCs, C_BLACK);
+  GmBox(X + MnCs - 1, Y + 1, X + MnCs, Y + MnCs, C_BLACK);
+  For K := 0 To 2 Do
+  Begin
+    N := (I * 7 + J * 13 + K * 5) Mod 11;
+    GmPix(X + 4 + N, Y + 4 + ((N * 3 + K * 4) Mod 10), C_LIME);
+    GmPix(X + 4 + N, Y + 3 + ((N * 3 + K * 4) Mod 10), C_LIME);
+  End;
+  If S = 2 Then
+  Begin
+    MnFlagAt(X, Y);
+    If (MnState = 3) And Not MnMine[I, J] Then
+    Begin
+      GmLine(X + 3, Y + 3, X + 14, Y + 14, C_RED);
+      GmLine(X + 4, Y + 3, X + 15, Y + 14, C_RED);
+      GmLine(X + 14, Y + 3, X + 3, Y + 14, C_RED);
+      GmLine(X + 15, Y + 3, X + 4, Y + 14, C_RED);
+    End;
+  End
+  Else If S = 3 Then
+  Begin
+    GmChar(X + 5, Y + 1, Ord('?'), C_YELLOW, 1);
+    GmChar(X + 6, Y + 1, Ord('?'), C_YELLOW, 1);
+  End
+  Else If (MnState = 3) And MnMine[I, J] Then
+  Begin
+    GmBox(X, Y, X + MnCs, Y + MnCs, C_LTGRAY);
+    GmBox(X, Y, X + MnCs, Y + 1, C_GRAY);
+    GmBox(X, Y, X + 1, Y + MnCs, C_GRAY);
+    MnMineAt(X, Y);
+  End;
+End;
+
+Procedure MnRender;
+Var I, J, Mood : LongInt;
+Begin
+  GmBuf := LongInt(MnImg); GmW := MnBw; GmH := MnBh;
+  GmBox(0, 0, MnBw, MnBh, C_LTGRAY);
+  MnBevel(0, 0, MnBw, MnBh, 2, True);
+  GmBox(MnMar - 2, 6, MnBw - MnMar + 2, MnTop - 6, C_LTGRAY);
+  MnBevel(MnMar - 2, 6, MnBw - MnMar + 2, MnTop - 6, 2, False);
+  MnLeds(MnMar + 6, 10, MnMines - MnFlags);
+  MnLeds(MnBw - MnMar - 62, 10, MnSecs);
+  If MnState = 2 Then Mood := 2
+  Else If MnState = 3 Then Mood := 3
+  Else If MnLDown Then Mood := 1
+  Else Mood := 0;
+  MnFace(MnBw Div 2 - 16, 8, Mood);
+  MnBevel(MnMar - 3, MnTop - 3, MnMar + MnCols * MnCs + 3, MnTop + MnRows * MnCs + 3, 3, False);
+  For J := 0 To MnRows - 1 Do
+    For I := 0 To MnCols - 1 Do MnCell(I, J);
+End;
+
+Procedure MnShow(W : LongInt);
+Begin
+  If Not WVisible(W) Or ((WStyle[W] And WS_MINIMIZE) <> 0) Or (MnImg = Nil) Then Exit;
+  MapCheck;
+  ClipSet(W, WCX1[W], WCY1[W], WCX2[W], WCY2[W]);
+  CBlit(WCX1[W], WCY1[W], MnBw, MnBh, LongInt(MnImg), MnBw);
+End;
+
+Procedure MnRedraw(W : LongInt);
+Begin
+  MnRender;
+  MnShow(W);
+End;
+
+{ ---- regles ---- }
+
+Procedure MnNew;
+Var I, J : LongInt;
+Begin
+  For I := 0 To MnMaxC - 1 Do
+    For J := 0 To MnMaxR - 1 Do
+    Begin
+      MnMine[I, J] := False; MnNb[I, J] := 0; MnSt[I, J] := 0;
+    End;
+  MnState := 0; MnSecs := 0; MnFlags := 0;
+  MnLeft := MnCols * MnRows - MnMines;
+  MnBoomX := -1; MnBoomY := -1;
+  MnLDown := False; MnChordDn := False; MnFaceDn := False;
+End;
+
+{ pose des mines apres le premier clic (FX, FY) : jamais sur la
+  parcelle choisie, ni sur ses voisines quand la place le permet }
+Procedure MnPlace(Fx, Fy : LongInt);
+Var N, I, J, Di, Dj, Free : LongInt; Wide : Boolean;
+Begin
+  Free := MnCols * MnRows - 9;
+  Wide := Free >= MnMines;
+  N := 0;
+  While N < MnMines Do
+  Begin
+    I := MnRnd(MnCols); J := MnRnd(MnRows);
+    If MnMine[I, J] Then Continue;
+    If Wide And (Abs(I - Fx) <= 1) And (Abs(J - Fy) <= 1) Then Continue;
+    If (I = Fx) And (J = Fy) Then Continue;
+    MnMine[I, J] := True;
+    Inc(N);
+  End;
+  For I := 0 To MnCols - 1 Do
+    For J := 0 To MnRows - 1 Do
+    Begin
+      N := 0;
+      For Di := -1 To 1 Do
+        For Dj := -1 To 1 Do
+          If (I + Di >= 0) And (I + Di < MnCols) And (J + Dj >= 0) And (J + Dj < MnRows) Then
+            If MnMine[I + Di, J + Dj] Then Inc(N);
+      MnNb[I, J] := N;
+    End;
+  MnState := 1;
+  MnT0 := KTicks;
+End;
+
+Procedure MnStat(Key : String; Add : LongInt);
+Begin
+  JeuPut('TerrainMine', Key + MnLvlName[MnLvl], JeuGet('TerrainMine', Key + MnLvlName[MnLvl], 0) + Add);
+End;
+
+Procedure MnWon(W : LongInt);
+Var I, J, Best : LongInt; Nm : String;
+Begin
+  MnState := 2;
+  For I := 0 To MnCols - 1 Do
+    For J := 0 To MnRows - 1 Do
+      If MnMine[I, J] Then MnSt[I, J] := 2;
+  MnFlags := MnMines;
+  If MnSecs < 1 Then MnSecs := 1;
+  MnRedraw(W);
+  Dummy := DosBeep(880, 80);
+  Dummy := DosBeep(1175, 120);
+  If MnLvl = 3 Then Exit;
+  MnStat('Gagnees', 1);
+  Best := JeuGet('TerrainMine', 'Temps' + MnLvlName[MnLvl], 9999);
+  If MnSecs < Best Then
+  Begin
+    Nm := IniGet(WinDir + '\JEUX.INI', 'TerrainMine', 'DernierNom', 'Anonyme');
+    If HostInput(W, 'Record - ' + MnLvlName[MnLvl], IStr(MnSecs) + ' s ! Votre nom :', Nm) Then
+    Begin
+      If Nm = '' Then Nm := 'Anonyme';
+      IniPut(WinDir + '\JEUX.INI', 'TerrainMine', 'DernierNom', Nm, False, False);
+      IniPut(WinDir + '\JEUX.INI', 'TerrainMine', 'Nom' + MnLvlName[MnLvl], Nm, False, False);
+      JeuPut('TerrainMine', 'Temps' + MnLvlName[MnLvl], MnSecs);
+    End;
+  End;
+End;
+
+Procedure MnLost(W, I, J : LongInt);
+Begin
+  MnState := 3;
+  MnBoomX := I; MnBoomY := J;
+  MnSt[I, J] := 1;
+  MnRedraw(W);
+  Dummy := DosBeep(110, 150);
+End;
+
+{ decouvre (I, J) ; remplissage par pile pour les zones sans chiffre }
+Procedure MnOpen(W, I, J : LongInt);
+Var Sp, C, X, Y, Di, Dj : LongInt;
+Begin
+  If (MnSt[I, J] = 1) Or (MnSt[I, J] = 2) Then Exit;
+  If MnMine[I, J] Then
+  Begin
+    MnLost(W, I, J);
+    Exit;
+  End;
+  Sp := 0;
+  MnStk[0] := J * MnMaxC + I; Sp := 1;
+  MnSt[I, J] := 1; Dec(MnLeft);
+  While Sp > 0 Do
+  Begin
+    Dec(Sp);
+    C := MnStk[Sp];
+    X := C Mod MnMaxC; Y := C Div MnMaxC;
+    If MnNb[X, Y] <> 0 Then Continue;
+    For Di := -1 To 1 Do
+      For Dj := -1 To 1 Do
+        If (X + Di >= 0) And (X + Di < MnCols) And (Y + Dj >= 0) And (Y + Dj < MnRows) Then
+          If ((MnSt[X + Di, Y + Dj] = 0) Or (MnSt[X + Di, Y + Dj] = 3)) And Not MnMine[X + Di, Y + Dj] Then
+          Begin
+            MnSt[X + Di, Y + Dj] := 1;
+            Dec(MnLeft);
+            MnStk[Sp] := (Y + Dj) * MnMaxC + X + Di;
+            Inc(Sp);
+          End;
+  End;
+End;
+
+Procedure MnChord(W, I, J : LongInt);
+Var Di, Dj, F : LongInt;
+Begin
+  If MnSt[I, J] <> 1 Then Exit;
+  If MnNb[I, J] = 0 Then Exit;
+  F := 0;
+  For Di := -1 To 1 Do
+    For Dj := -1 To 1 Do
+      If (I + Di >= 0) And (I + Di < MnCols) And (J + Dj >= 0) And (J + Dj < MnRows) Then
+        If MnSt[I + Di, J + Dj] = 2 Then Inc(F);
+  If F <> MnNb[I, J] Then Exit;
+  For Di := -1 To 1 Do
+    For Dj := -1 To 1 Do
+      If (I + Di >= 0) And (I + Di < MnCols) And (J + Dj >= 0) And (J + Dj < MnRows) Then
+        If MnState = 1 Then MnOpen(W, I + Di, J + Dj);
+End;
+
+Function MnAt(Mx, My : LongInt; Var I, J : LongInt) : Boolean;
+Begin
+  MnAt := False;
+  If (Mx < MnMar) Or (My < MnTop) Then Exit;
+  I := (Mx - MnMar) Div MnCs; J := (My - MnTop) Div MnCs;
+  MnAt := (I < MnCols) And (J < MnRows);
+End;
+
+Function MnOnFace(Mx, My : LongInt) : Boolean;
+Begin
+  MnOnFace := (Mx >= MnBw Div 2 - 16) And (Mx < MnBw Div 2 + 16) And (My >= 8) And (My < 40);
+End;
+
+Procedure MnAfter(W : LongInt);
+Begin
+  If (MnState = 1) And (MnLeft = 0) Then MnWon(W) Else MnRedraw(W);
+End;
+
+Procedure MnRelease(W, Mx, My : LongInt);
+Var I, J : LongInt; Ch : Boolean;
+Begin
+  Ch := MnChordDn;
+  MnLDown := False; MnChordDn := False;
+  If CaptureW = W Then CaptureW := 0;
+  If MnState >= 2 Then Begin MnRedraw(W); Exit; End;
+  If MnAt(Mx, My, I, J) Then
+  Begin
+    If Ch Or (MnSt[I, J] = 1) Then
+    Begin
+      If MnState = 1 Then MnChord(W, I, J);
+    End
+    Else If MnSt[I, J] <> 2 Then
+    Begin
+      If MnState = 0 Then
+      Begin
+        MnPlace(I, J);
+        MnStat('Parties', 1);
+      End;
+      MnOpen(W, I, J);
+    End;
+  End;
+  MnAfter(W);
+End;
+
+{ taille maximale du terrain : 30 x 20, et ce que l'ecran de la
+  session permet (fenetre de 408 points de haut en WIN-OS/2 en fenetre) }
+Function MnMaxCols : LongInt;
+Begin
+  MnMaxCols := Max(8, Min(MnMaxC, (ScrW - 2 * MnMar - 12) Div MnCs));
+End;
+
+Function MnMaxRows : LongInt;
+Begin
+  MnMaxRows := Max(8, Min(MnMaxR, (ScrH - MnTop - MnMar - 48) Div MnCs));
+End;
+
+Procedure MnSetLvl(W, L, C, R, M : LongInt);
+Var X, Y, Cw, Ch : LongInt;
+Begin
+  MnLvl := L;
+  If L < 3 Then Begin C := MnLvlC[L]; R := MnLvlR[L]; M := MnLvlM[L]; End;
+  MnCols := Max(8, Min(MnMaxCols, C));
+  MnRows := Max(8, Min(MnMaxRows, R));
+  MnMines := Max(1, Min(MnCols * MnRows - 1, M));
+  JeuPut('TerrainMine', 'Niveau', L);
+  JeuPut('TerrainMine', 'Colonnes', MnCols);
+  JeuPut('TerrainMine', 'Rangees', MnRows);
+  JeuPut('TerrainMine', 'Mines', MnMines);
+  MnBw := MnCols * MnCs + 2 * MnMar;
+  MnBh := MnRows * MnCs + MnTop + MnMar;
+  MnNew;
+  If W = 0 Then Exit;
+  MCheck(WMenu[W], cMnEasy, L = 0);
+  MCheck(WMenu[W], cMnMed, L = 1);
+  MCheck(WMenu[W], cMnHard, L = 2);
+  MCheck(WMenu[W], cMnCustom, L = 3);
+  X := 0; Y := 0; Cw := MnBw; Ch := MnBh;
+  AdjustRect(WS_CAPTION Or WS_SYSMENU, 0, True, X, Y, Cw, Ch);
+  Cw := Cw - X; Ch := Ch - Y;
+  X := Max(0, Min(WX1[W], ScrW - Cw)); Y := Max(0, Min(WY1[W], ScrH - Ch));
+  MoveWin(W, X, Y, X + Cw, Y + Ch, True);
+  InvalClient(W);
+  MnRedraw(W);
+End;
+
+Procedure MnCustomDlg(W : LongInt);
+Var D, Id, Ec, Er, Em : LongInt;
+Begin
+  D := HostDlgNew(W, 'Terrain personnalis'#130, 260, 150);
+  If D = 0 Then Exit;
+  Lbl(D, '&Largeur (8 '#133' ' + IStr(MnMaxCols) + ') :', 8, 12, 160);
+  Ec := Edt(D, IStr(MnCols), 176, 8, 60, 801);
+  Lbl(D, '&Hauteur (8 '#133' ' + IStr(MnMaxRows) + ') :', 8, 42, 160);
+  Er := Edt(D, IStr(MnRows), 176, 38, 60, 802);
+  Lbl(D, '&Mines :', 8, 72, 160);
+  Em := Edt(D, IStr(MnMines), 176, 68, 60, 803);
+  Dummy := Btn(D, 'OK', 60, 112, 86, IDOK, True);
+  Dummy := Btn(D, 'Annuler', 156, 112, 86, IDCANCEL, False);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+  Until DlgDone(Id);
+  If Id = IDOK Then
+    MnSetLvl(W, 3, ValInt(WText(Ec), MnCols), ValInt(WText(Er), MnRows), ValInt(WText(Em), MnMines));
+  HostDlgEnd(D);
+End;
+
+Procedure MnBestDlg(W : LongInt);
+Var D, Id, L, Y, T : LongInt; S : String;
+Begin
+  D := HostDlgNew(W, 'Meilleurs temps - Terrain min'#130, 400, 176);
+  If D = 0 Then Exit;
+  Lbl(D, 'Niveau', 8, 10, 90);
+  Lbl(D, 'Temps', 104, 10, 60);
+  Lbl(D, 'Nom', 170, 10, 120);
+  Lbl(D, 'Gagn'#130'es', 300, 10, 90);
+  For L := 0 To 2 Do
+  Begin
+    Y := 38 + L * 26;
+    S := MnLvlName[L];
+    Lbl(D, S, 8, Y, 90);
+    T := JeuGet('TerrainMine', 'Temps' + S, 9999);
+    If T >= 9999 Then Lbl(D, '-', 104, Y, 60) Else Lbl(D, IStr(T) + ' s', 104, Y, 60);
+    Lbl(D, IniGet(WinDir + '\JEUX.INI', 'TerrainMine', 'Nom' + S, '-'), 170, Y, 120);
+    Lbl(D, IStr(JeuGet('TerrainMine', 'Gagnees' + S, 0)) + ' / ' + IStr(JeuGet('TerrainMine', 'Parties' + S, 0)), 300, Y, 90);
+  End;
+  Dummy := Btn(D, '&Remettre '#133' z'#130'ro', 8, 138, 150, 901, False);
+  Dummy := Btn(D, 'OK', 304, 138, 86, IDOK, True);
+  SetCD(D, 0, IDOK);
+  If Not HostDlgBegin(D, W) Then Exit;
+  Repeat
+    Id := HostDlgWait(D);
+    If Id = 901 Then
+      If MsgBox(HW(D), 'Effacer les meilleurs temps et les statistiques ?', 'Terrain min'#130, $24) = IDYES Then
+      Begin
+        For L := 0 To 3 Do
+        Begin
+          S := MnLvlName[L];
+          IniPut(WinDir + '\JEUX.INI', 'TerrainMine', 'Temps' + S, '', True, False);
+          IniPut(WinDir + '\JEUX.INI', 'TerrainMine', 'Nom' + S, '', True, False);
+          IniPut(WinDir + '\JEUX.INI', 'TerrainMine', 'Gagnees' + S, '', True, False);
+          IniPut(WinDir + '\JEUX.INI', 'TerrainMine', 'Parties' + S, '', True, False);
+        End;
+        Id := IDOK;
+      End;
+  Until DlgDone(Id);
+  HostDlgEnd(D);
+End;
+
+Function MineProc(W, Msg, Wp, Lp : LongInt) : LongInt;
+Var Mx, My, I, J, T : LongInt;
+Begin
+  MineProc := 0;
+  Mx := S16(Lp); My := S16(Lp Shr 16);
+  Case Msg Of
+    WM_PAINT : Begin MineProc := DefWnd(W, Msg, Wp, Lp); MnShow(W); End;
+    WM_ERASEBKGND : MineProc := 1;
+    WM_LBUTTONDOWN, WM_LBUTTONDBLCLK :
+      Begin
+        CaptureW := W;
+        If MnOnFace(Mx, My) Then
+        Begin
+          MnFaceDn := True;
+          MnRedraw(W);
+        End
+        Else If (MnState < 2) And MnAt(Mx, My, I, J) Then
+        Begin
+          MnLDown := True;
+          MnChordDn := (MouseBtn And 2) <> 0;
+          MnPx := I; MnPy := J;
+          MnRedraw(W);
+        End;
+      End;
+    WM_MOUSEMOVE :
+      If MnLDown Or MnFaceDn Then
+      Begin
+        If MnLDown Then
+        Begin
+          If MnAt(Mx, My, I, J) Then Begin MnPx := I; MnPy := J; End Else Begin MnPx := -9; MnPy := -9; End;
+          If (MouseBtn And 1) = 0 Then MnLDown := False;
+        End;
+        MnRedraw(W);
+      End;
+    WM_LBUTTONUP :
+      If MnFaceDn Then
+      Begin
+        MnFaceDn := False;
+        If CaptureW = W Then CaptureW := 0;
+        If MnOnFace(Mx, My) Then MnNew;
+        MnRedraw(W);
+      End
+      Else If MnLDown Then MnRelease(W, Mx, My);
+    WM_RBUTTONDOWN :
+      If MnLDown Then
+      Begin
+        MnChordDn := True;
+        MnRedraw(W);
+      End
+      Else If (MnState < 2) And MnAt(Mx, My, I, J) Then
+      Begin
+        Case MnSt[I, J] Of
+          0 : Begin MnSt[I, J] := 2; Inc(MnFlags); End;
+          2 : Begin
+                Dec(MnFlags);
+                If MnMarks Then MnSt[I, J] := 3 Else MnSt[I, J] := 0;
+              End;
+          3 : MnSt[I, J] := 0;
+          1 : If MnState = 1 Then MnChord(W, I, J);
+        End;
+        MnAfter(W);
+      End;
+    WM_MBUTTONDOWN :
+      If (MnState < 2) And MnAt(Mx, My, I, J) Then
+      Begin
+        CaptureW := W;
+        MnLDown := True; MnChordDn := True;
+        MnPx := I; MnPy := J;
+        MnRedraw(W);
+      End;
+    WM_MBUTTONUP : If MnLDown Then MnRelease(W, Mx, My);
+    WM_TIMER : If MnState = 1 Then
+               Begin
+                 T := (KTicks - MnT0) Div 1000 + 1;
+                 If T > 999 Then T := 999;
+                 If T <> MnSecs Then
+                 Begin
+                   MnSecs := T;
+                   If Not MnLDown Then MnRedraw(W);
+                 End;
+               End;
+    WM_KEYDOWN : If Wp = VK_F1 + 1 Then Begin MnNew; MnRedraw(W); End;
+    WM_COMMAND :
+      If Lp = 0 Then
+        Case Wp Of
+          cMnNew : Begin MnNew; MnRedraw(W); End;
+          cMnEasy : MnSetLvl(W, 0, 0, 0, 0);
+          cMnMed : MnSetLvl(W, 1, 0, 0, 0);
+          cMnHard : MnSetLvl(W, 2, 0, 0, 0);
+          cMnCustom : MnCustomDlg(W);
+          cMnMarks : Begin
+                       MnMarks := Not MnMarks;
+                       MCheck(WMenu[W], cMnMarks, MnMarks);
+                       JeuPut('TerrainMine', 'Marques', Ord(MnMarks));
+                     End;
+          cMnBest : MnBestDlg(W);
+          cMnExit : DestroyWin(W);
+          cMnHelp : Begin
+            HlpBegin;
+            HlpAdd('D'#130'couvrez toutes les parcelles sans mine. Le premier clic n''est jamais min'#130'.' +
+              #13 +
+              'Un chiffre indique combien de mines touchent la parcelle (huit voisines).' +
+              #13);
+            HlpAdd('Clic droit : poser un jalon sur une mine suppos'#130'e (puis ? si Marques est coch'#130').' +
+              #13 +
+              'Clic sur un chiffre, clic du milieu ou des deux boutons : si tous ses jalons sont pos'#130's, ' +
+              'd'#130'couvre les voisines.' +
+              #13);
+            HlpAdd('Le d'#130'mineur casqu'#130' ou F2 : nouvelle partie. Compteur de gauche : mines restantes ; '#133' droite : le temps.');
+            HlpShow(W, 'Aide - Terrain min'#130);
+          End;
+          cMnAbout : AboutBox(W, 'Terrain min'#130, 'Jeu', 'D'#130'minage d''un terrain gazonn'#130', quatre niveaux,' + #13 +
+                      'meilleurs temps. Dessins originaux pour OS2-Zero.');
+        End;
+    WM_DESTROY : Begin
+                   Dummy := Ord(KillTimer_(W, 1));
+                   If CaptureW = W Then CaptureW := 0;
+                   MnWin := 0;
+                 End;
+  Else
+    MineProc := DefWnd(W, Msg, Wp, Lp);
+  End;
+End;
+
+Procedure MineOpen;
+Var W, M, Mg, Ma, X, Y, Cw, Ch : LongInt;
+Begin
+  If NatRaise(NP_TERRAIN) Then Exit;
+  If MnImg = Nil Then
+  Begin
+    GetMem(MnImg, SizeOf(TMnBuf));
+    If MnImg = Nil Then Exit;
+  End;
+  M := NewMenu;
+  Mg := NewMenu;
+  MAdd(Mg, cMnNew, '&Nouvelle partie'#9'F2');
+  MSep(Mg);
+  MAdd(Mg, cMnEasy, '&Facile (10 x 8, 10 mines)');
+  MAdd(Mg, cMnMed, '&Moyen (16 x 12, 30 mines)');
+  MAdd(Mg, cMnHard, '&Difficile (24 x 16, 70 mines)');
+  MAdd(Mg, cMnCustom, '&Personnalis'#130'...');
+  MSep(Mg);
+  MAdd(Mg, cMnMarks, 'M&arques (?)');
+  MAdd(Mg, cMnBest, 'Meilleurs &temps...');
+  MSep(Mg);
+  MAdd(Mg, cMnExit, '&Quitter');
+  MPop(M, Mg, '&Partie');
+  Ma := NewMenu;
+  MAdd(Ma, cMnHelp, '&R'#138'gles du jeu');
+  MSep(Ma);
+  MAdd(Ma, cMnAbout, '&A propos de Terrain min'#130'...');
+  MPop(M, Ma, '&Aide');
+  MnSeed := KTicks;
+  MnMarks := JeuGet('TerrainMine', 'Marques', 1) <> 0;
+  MnSetLvl(0, Max(0, Min(3, JeuGet('TerrainMine', 'Niveau', 0))), JeuGet('TerrainMine', 'Colonnes', 10),
+           JeuGet('TerrainMine', 'Rangees', 8), JeuGet('TerrainMine', 'Mines', 10));
+  X := 0; Y := 0; Cw := MnBw; Ch := MnBh;
+  AdjustRect(WS_CAPTION Or WS_SYSMENU, 0, True, X, Y, Cw, Ch);
+  W := NatWin('NATMINES', 'Terrain min'#130, WS_CAPTION Or WS_SYSMENU Or WS_MINIMIZEBOX,
+              Max(0, (ScrW - (Cw - X)) Div 2), Max(0, Min(30, ScrH - (Ch - Y))), Cw - X, Ch - Y, M);
+  If W <= 0 Then Exit;
+  MnWin := W;
+  MCheck(M, cMnEasy, MnLvl = 0);
+  MCheck(M, cMnMed, MnLvl = 1);
+  MCheck(M, cMnHard, MnLvl = 2);
+  MCheck(M, cMnCustom, MnLvl = 3);
+  MCheck(M, cMnMarks, MnMarks);
+  ShowWin(W, 1);
+  SetFocusW(W);
+  MnRedraw(W);
+  Dummy := SetTimer_(W, 1, 250, 0);
+End;
+
+{ ---- lancement des programmes integres ---- }
+
 Function RunBuiltin(Cmd : String) : Boolean;
-Var P, A, A2 : String; K : LongInt;
+Var P, A, A2, E : String; K : LongInt;
 Begin
   RunBuiltin := True;
   Cmd := Trim(Cmd);
@@ -18655,11 +33755,47 @@ Begin
     RunBuiltin := False;
     Exit;
   End;
+  { programme DOS (.COM, .BAT, .EXE DOS) ou fichier PIF : session DOS
+    d'OS2-Zero }
+  If Cmd[1] <> '*' Then
+  Begin
+    K := Pos(' ', Cmd);
+    If K > 0 Then
+    Begin
+      P := Copy(Cmd, 1, K - 1);
+      A := Trim(Copy(Cmd, K + 1, 255));
+    End
+    Else
+    Begin
+      P := Cmd;
+      A := '';
+    End;
+    A2 := UpStr(ExtOf(P));
+    If (A2 = 'PIF') Or (A2 = 'COM') Or (A2 = 'BAT') Or (A2 = 'EXE') Or (A2 = '') Then
+    Begin
+      If A2 = '' Then A2 := FindProgram(P) Else If FileExistsZ(FullPath(P)) Then A2 := FullPath(P) Else A2 := FindProgram(P);
+      If (A2 <> '') And (UpStr(ExtOf(A2)) <> 'DLL') And ((UpStr(ExtOf(A2)) <> 'EXE') Or IsDosExe(A2)) And
+         ((UpStr(ExtOf(A2)) = 'PIF') Or (UpStr(ExtOf(A2)) = 'COM') Or (UpStr(ExtOf(A2)) = 'BAT') Or
+          (UpStr(ExtOf(A2)) = 'EXE')) Then
+      Begin
+        If UpStr(BaseName(A2)) = 'COMMAND.COM' Then DosPrompt Else DosProgRun(A2, A);
+        Exit;
+      End;
+    End;
+  End;
   { document : fichier texte -> Bloc-notes }
   If (Cmd[1] <> '*') And (Pos(' ', Cmd) = 0) And (ExtOf(Cmd) <> 'EXE') And (ExtOf(Cmd) <> '') And (ExtOf(Cmd) <> 'COM') And
      FileExistsZ(FullPath(Cmd)) Then
   Begin
-    NotepadOpen(FullPath(Cmd));
+    E := UpStr(ExtOf(Cmd));
+    If E = 'CLP' Then ClipbrdOpen
+    Else If (E = 'TTX') Then WriteOpen(FullPath(Cmd))
+    Else If (E = 'BMP') Then PaintOpen(FullPath(Cmd))
+    Else If (E = 'REC') Then RecOpen(FullPath(Cmd))
+    Else If (E = 'CRD') Then CardOpen(FullPath(Cmd))
+    Else If (E = 'CAL') Then AgendaOpen(FullPath(Cmd))
+    Else If (E = 'PKG') Then PackOpen(FullPath(Cmd))
+    Else NotepadOpen(FullPath(Cmd));
     Exit;
   End;
   K := Pos(' ', Cmd);
@@ -18692,6 +33828,21 @@ Begin
   Else If (P = 'WINFILE') Or (P = 'FICHIERS') Then FilemanOpen
   Else If (P = 'PROGMAN') Then ProgmanShow
   Else If (P = 'TASKMAN') Or (P = 'TASKS') Then TaskListDialog
+  Else If (P = 'CONTROL') Or (P = 'PANNEAU') Then ControlOpen
+  Else If (P = 'PRINTMAN') Or (P = 'IMPRIM') Then PrintmanOpen
+  Else If (P = 'CLIPBRD') Or (P = 'PRESSEPA') Then ClipbrdOpen
+  Else If (P = 'DOSPRMPT') Or (P = 'INVITDOS') Then DosPrompt
+  Else If (P = 'SETUP') Or (P = 'INSTALWN') Then SetupOpen
+  Else If (P = 'PIFEDIT') Or (P = 'EDITPIF') Then PifEditOpen(A)
+  Else If (P = 'WRITE') Or (P = 'TEXTE') Then WriteOpen(A)
+  Else If (P = 'PBRUSH') Or (P = 'DESSIN') Then PaintOpen(A)
+  Else If P = 'TERMINAL' Then TermOpen
+  Else If (P = 'RECORDER') Or (P = 'ENREG') Then RecOpen(A)
+  Else If (P = 'CARDFILE') Or (P = 'FICHES') Then CardOpen(A)
+  Else If (P = 'CALENDAR') Or (P = 'AGENDA') Then AgendaOpen(A)
+  Else If (P = 'PACKAGER') Or (P = 'EMBALL') Then PackOpen(A)
+  Else If P = 'COLONNES' Then KlonOpen
+  Else If P = 'TERRAIN' Then MineOpen
   Else If P = 'RUN' Then RunDialog
   Else If P = 'README' Then
   Begin
@@ -18713,22 +33864,27 @@ Begin
   K := AddClass('CALC', 0, NativeFp[NP_CALC], 0, 0, 0, IcCalc, 0, SysBrush(COLOR_BTNFACE), 0, True);
   K := AddClass('TAQUIN', 0, NativeFp[NP_TAQUIN], 0, 0, 0, IcTaquin, 0, SysBrush(COLOR_BTNFACE), 0, True);
   K := AddClass('FILEMAN', 0, NativeFp[NP_FILEMAN], 0, 0, 0, IcFile, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('CONTROL', CS_DBLCLKS, NativeFp[NP_CONTROL], 0, 0, 0, IcCtl, 0, SysBrush(COLOR_WINDOW), 0, True);
+  K := AddClass('PRINTMAN', 0, NativeFp[NP_PRINTMAN], 0, 0, 0, IcPrn, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('CLIPBRD', 0, NativeFp[NP_CLIPBRD], 0, 0, 0, IcClp, 0, SysBrush(COLOR_WINDOW), 0, True);
+  K := AddClass('PIFEDIT', 0, NativeFp[NP_PIFEDIT], 0, 0, 0, IcPif, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('SETUP', 0, NativeFp[NP_SETUP], 0, 0, 0, IcSetup, 0, SysBrush(COLOR_WINDOW), 0, True);
+  K := AddClass('CPLPREV', CS_DBLCLKS, NativeFp[NP_PREVIEW], 0, 0, 0, 0, 0, SysBrush(COLOR_WINDOW), 0, True);
+  K := AddClass('ICOGRID', CS_DBLCLKS, NativeFp[NP_ICOGRID], 0, 0, 0, 0, 0, SysBrush(COLOR_WINDOW), 0, True);
+  K := AddClass('HOTKEY', 0, NativeFp[NP_HOTKEY], 0, 0, 0, 0, 0, SysBrush(COLOR_WINDOW), 0, True);
+  K := AddClass('NATWRITE', CS_DBLCLKS, NativeFp[NP_WRITE], 0, 0, 0, IcWrite, 0, SysBrush(COLOR_WINDOW), 0, True);
+  K := AddClass('NATPAINT', CS_DBLCLKS, NativeFp[NP_PAINT], 0, 0, 0, IcPaint, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('NATTERM', 0, NativeFp[NP_TERMINAL], 0, 0, 0, IcTerm, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('NATREC', 0, NativeFp[NP_RECORDER], 0, 0, 0, IcRec, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('NATCARD', CS_DBLCLKS, NativeFp[NP_CARDFILE], 0, 0, 0, IcCard, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('NATAGENDA', CS_DBLCLKS, NativeFp[NP_CALENDAR], 0, 0, 0, IcCal, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('NATPACK', CS_DBLCLKS, NativeFp[NP_PACKAGER], 0, 0, 0, IcPack, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('NATCOLS', CS_DBLCLKS, NativeFp[NP_COLONNES], 0, 0, 0, IcKlon, 0, SysBrush(COLOR_BTNFACE), 0, True);
+  K := AddClass('NATMINES', CS_DBLCLKS, NativeFp[NP_TERRAIN], 0, 0, 0, IcMine, 0, SysBrush(COLOR_BTNFACE), 0, True);
   PmIniName := WinDir + '\PROGMAN.INI';
-  GrpN := 0; ItN := 0;
-  G := AddGroup('Principal');
-  Dummy := AddItem(G, 'Gestionnaire de fichiers', '*WINFILE', IcFile, False);
-  Dummy := AddItem(G, 'Liste des t'#131'ches', '*TASKMAN', IcTasks, False);
-  Dummy := AddItem(G, 'Ex'#130'cuter...', '*RUN', IcRun, False);
-  Dummy := AddItem(G, 'Lisez-moi WIN-OS/2', '*README', IcRead, False);
-  G := AddGroup('Accessoires');
-  Dummy := AddItem(G, 'Bloc-notes', '*NOTEPAD', IcNote, False);
-  Dummy := AddItem(G, 'Horloge', '*CLOCK', IcClock, False);
-  Dummy := AddItem(G, 'Calculatrice', '*CALC', IcCalc, False);
-  G := AddGroup('Jeux');
-  Dummy := AddItem(G, 'Taquin', '*TAQUIN', IcTaquin, False);
-  G := AddGroup('Applications');
-  ScanWinApps(WinDir, G);
-  ScanWinApps('C:', G);
+  GrpN := 0; ItN := 0; RetireN := 0;
+  { groupes et elements : PROGMAN.INI, puis ceux fournis par WIN-OS/2 et
+    les programmes Windows trouves dans C:\WINOS2 et C:\ }
   PmLoadIni;
   { session lancee pour un programme : gestionnaire reduit }
   Iconic := (StartCmd <> '') And Not FullScr;
@@ -18744,6 +33900,8 @@ Var I : LongInt;
 Begin
   For I := 0 To 20 Do SysColor[I] := Def[I];
   DeskColor := SysColor[COLOR_BACKGROUND];
+  { reglages du Panneau de configuration (WIN.INI, SYSTEM.INI) }
+  CplLoad;
 End;
 
 Procedure DesktopInit;
@@ -18787,6 +33945,13 @@ Begin
       If (U = '/TEST') Or (U = '-TEST') Then
       Begin
         TestMode := True;
+        Continue;
+      End;
+      If (U = '/VGA') Or (U = '-VGA') Then
+      Begin
+        { plein ecran : VGA 16 couleurs en plans meme si un mode VESA
+          a memoire lineaire existe (essais, cartes a VESA defectueux) }
+        FsNoVbe := True;
         Continue;
       End;
       If (U = '/WIN') Or (U = '-WIN') Then Continue;

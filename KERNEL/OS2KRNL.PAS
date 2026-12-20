@@ -478,6 +478,7 @@ Var
   VsRmKB, VsFiles, VsLastDrv, VsEmsKB, VsEmsSeg, VsXmsKB, VsXmsH, VsXmsHma : LongInt;
   VsDpmiMB, VsIdleSec, VsIdleSens, VsKbdByp, VsVidRestr, VsIdleT : LongInt;
   VsHigh, VsUmb, VsBreak, VsNoSound, VsBgExec : Boolean;
+  VsDpmiApi        : LongInt;      { DPMI_DOS_API : 0 AUTO, 1 ENABLED, 2 DISABLED }
   VsAutoexec, VsShell : String;
   VsStartup : String;              { DOS_STARTUP_DRIVE : A: ou fichier image }
   VsVerN           : LongInt;
@@ -11408,7 +11409,7 @@ Begin
   VsXmsKB := 2048; VsXmsH := 32; VsXmsHma := 0; VsDpmiMB := 64;
   VsIdleSec := 0; VsIdleSens := 75; VsIdleT := 0; VsKbdByp := 0; VsVidRestr := 0;
   VsHigh := False; VsUmb := False; VsBreak := False; VsNoSound := False;
-  VsBgExec := True;
+  VsBgExec := True; VsDpmiApi := 0;
   VsAutoexec := ''; VsShell := ''; VsStartup := '';
   VsVersions(VsVerDef);
 End;
@@ -11536,6 +11537,13 @@ Begin
   Else If N = 'XMS_HANDLES' Then VsXmsH := VsNum(V, 0, 128, 32)
   Else If N = 'XMS_MINIMUM_HMA' Then VsXmsHma := VsNum(V, 0, 63, 0)
   Else If N = 'DPMI_MEMORY_LIMIT' Then VsDpmiMB := VsNum(V, 0, 512, 64)
+  Else If N = 'DPMI_DOS_API' Then
+  Begin
+    V := UpStr(Trim(V));
+    If (V = 'ENABLED') Or (V = 'ON') Or (V = '1') Then VsDpmiApi := 1
+    Else If (V = 'DISABLED') Or (V = 'OFF') Or (V = '0') Then VsDpmiApi := 2
+    Else VsDpmiApi := 0;
+  End
   Else If N = 'HW_NOSOUND' Then VsNoSound := VsBool(V, False)
   Else If N = 'IDLE_SECONDS' Then VsIdleSec := VsNum(V, 0, 60, 0)
   Else If N = 'IDLE_SENSITIVITY' Then VsIdleSens := VsNum(V, 1, 100, 75)
@@ -11614,6 +11622,8 @@ Begin
   If VsXmsKB <> 2048 Then S := S + ' XMS_MEMORY_LIMIT=' + IntStr(VsXmsKB);
   If VsXmsH <> 32 Then S := S + ' XMS_HANDLES=' + IntStr(VsXmsH);
   If VsDpmiMB <> 64 Then S := S + ' DPMI_MEMORY_LIMIT=' + IntStr(VsDpmiMB);
+  If VsDpmiApi = 1 Then S := S + ' DPMI_DOS_API=ENABLED'
+  Else If VsDpmiApi = 2 Then S := S + ' DPMI_DOS_API=DISABLED';
   If VsNoSound Then S := S + ' HW_NOSOUND=ON';
   If Not VsBgExec Then S := S + ' DOS_BACKGROUND_EXECUTION=OFF';
   If (VsIdleSens <> 75) Or (VsIdleSec <> 0) Then
@@ -15497,6 +15507,17 @@ Var
   ShQN, ShQI : LongInt;
   ShEcho, ShQuiet : Boolean;
   VmRmTop : LongInt;            { fin de la memoire conventionnelle (DOS_RMSIZE) }
+  { memoire superieure (UMB) : zones libres de la machine entre C800h et
+    EFFFh, hors du cadre EMS (VmUmbA..VmUmbE - 1, en segments). DOS_UMB=ON :
+    le DOS les gere (chaine de MCB ; VmUmbSc : bloc 'SC' en fin de memoire
+    conventionnelle qui la relie aux UMB, 0 sans UMB du DOS ; VmLoadHi :
+    LOADHIGH, le prochain EXEC charge le programme en memoire superieure) ;
+    DOS_UMB=OFF : le pilote XMS les donne aux programmes (fonctions 10h a
+    12h ; blocs XuSeg/XuSz) }
+  VmUmbN, VmUmbSc : LongInt;
+  VmUmbA, VmUmbE : Array[0..3] Of LongInt;
+  VmLoadHi : Boolean;
+  XuSeg, XuSz : Array[0..15] Of LongInt;
 
 { ------------------------------------------------------------------ }
 { Registres et memoire de la machine                                 }
@@ -17449,14 +17470,15 @@ Begin
   McbA := VmRam + Seg * 16;
 End;
 
-{ Reunir les blocs libres qui suivent le bloc M }
+{ Reunir les blocs libres qui suivent le bloc M (memoire conventionnelle
+  ou superieure : un bloc 'SC' du systeme separe les zones) }
 Procedure McbMerge(M : LongInt);
 Var N : LongInt;
 Begin
   While Mem[0:McbA(M)] = Ord('M') Do
   Begin
     N := M + 1 + MemW[0:McbA(M) + 3];
-    If (N >= $A000) Or (MemW[0:McbA(N) + 1] <> 0) Then Exit;
+    If (N >= $FFFF) Or (MemW[0:McbA(N) + 1] <> 0) Then Exit;
     If Not (Mem[0:McbA(N)] In [Ord('M'), Ord('Z')]) Then Exit;
     Mem[0:McbA(M)] := Mem[0:McbA(N)];
     MemW[0:McbA(M) + 3] := MemW[0:McbA(M) + 3] + 1 + MemW[0:McbA(N) + 3];
@@ -17479,16 +17501,15 @@ Begin
   McbMerge(N);
 End;
 
-{ Allouer Paras paragraphes ; segment du bloc (0 : echec, Max = plus
-  grand bloc libre) }
-Function McbAlloc(Paras, Owner : LongInt; Var Max : LongInt) : LongInt;
-Var M, Sz, Best, BestSz : LongInt;
+{ Un passage de McbAlloc : blocs libres de la chaine a partir du bloc
+  Start jusqu'au bloc Z (Best, BestSz : bloc choisi selon la strategie ;
+  Max : plus grand bloc libre vu) }
+Procedure McbScan(Start, Paras : LongInt; Var Best, BestSz, Max : LongInt);
+Var M, Sz, K : LongInt;
 Begin
-  McbAlloc := 0;
-  Max := 0;
-  M := VmFirstMcb;
-  Best := 0; BestSz := 0;
-  Repeat
+  M := Start; K := 0;
+  While (M > 0) And (M < $FFFF) And (K < 4096) Do
+  Begin
     If Not (Mem[0:McbA(M)] In [Ord('M'), Ord('Z')]) Then Exit;
     If MemW[0:McbA(M) + 1] = 0 Then
     Begin
@@ -17501,9 +17522,28 @@ Begin
         Best := M; BestSz := Sz;
       End;
     End;
-    If Mem[0:McbA(M)] = Ord('Z') Then Break;
+    If Mem[0:McbA(M)] = Ord('Z') Then Exit;
     M := M + 1 + MemW[0:McbA(M) + 3];
-  Until M >= $A000;
+    Inc(K);
+  End;
+End;
+
+{ Allouer Paras paragraphes ; segment du bloc (0 : echec, Max = plus
+  grand bloc libre). Strategie (INT 21h 5801h) : bits 0-1 premier, meilleur
+  ou dernier bloc ; DOS_UMB=ON : 40h memoire superieure seulement, 80h
+  memoire superieure d'abord puis conventionnelle ; sinon la chaine depuis
+  la memoire conventionnelle (les UMB en font partie quand elles sont
+  liees, INT 21h 5803h) }
+Function McbAlloc(Paras, Owner : LongInt; Var Max : LongInt) : LongInt;
+Var Best, BestSz : LongInt;
+Begin
+  McbAlloc := 0;
+  Max := 0;
+  Best := 0; BestSz := 0;
+  If (VmUmbSc <> 0) And ((VmStrat And $C0) <> 0) Then
+    McbScan(VmUmbSc, Paras, Best, BestSz, Max);
+  If (Best = 0) And ((VmUmbSc = 0) Or ((VmStrat And $40) = 0)) Then
+    McbScan(VmFirstMcb, Paras, Best, BestSz, Max);
   If Best = 0 Then Exit;
   If (VmStrat And 3) = 2 Then
   Begin
@@ -17519,9 +17559,222 @@ Begin
   McbAlloc := Best + 1;
 End;
 
+{ Plus grand bloc libre de la memoire superieure du DOS (paragraphes) }
+Function McbMaxHigh : LongInt;
+Var Best, BestSz, Max : LongInt;
+Begin
+  Max := 0; Best := 0; BestSz := 0;
+  If VmUmbSc <> 0 Then McbScan(VmUmbSc, $FFFF, Best, BestSz, Max);
+  McbMaxHigh := Max;
+End;
+
+{ Bloc suivant pour un parcours complet (MEM, fin d'un programme) : apres
+  le dernier bloc de la memoire conventionnelle, la memoire superieure du
+  DOS meme quand elle n'est pas liee ; 0 a la fin de la chaine }
+Function McbWalk(M : LongInt) : LongInt;
+Var N : LongInt;
+Begin
+  McbWalk := 0;
+  If Mem[0:McbA(M)] = Ord('Z') Then
+  Begin
+    If (VmUmbSc <> 0) And (M < VmUmbSc) Then McbWalk := VmUmbSc;
+    Exit;
+  End;
+  N := M + 1 + MemW[0:McbA(M) + 3];
+  If (N > M) And (N < $FFFF) And (Mem[0:McbA(N)] In [Ord('M'), Ord('Z')]) Then McbWalk := N;
+End;
+
+{ INT 21h 5803h : lier (True) ou delier la memoire superieure ; le
+  dernier bloc de la memoire conventionnelle (celui qui precede le bloc
+  'SC') devient 'M' ou 'Z', comme dans MS-DOS 5 }
+Function McbLink(On : Boolean) : Boolean;
+Var M, N, K : LongInt;
+Begin
+  McbLink := False;
+  If VmUmbSc = 0 Then Exit;
+  M := VmFirstMcb; K := 0;
+  While (M < VmUmbSc) And (K < 4096) Do
+  Begin
+    If Not (Mem[0:McbA(M)] In [Ord('M'), Ord('Z')]) Then Exit;
+    N := M + 1 + MemW[0:McbA(M) + 3];
+    If N = VmUmbSc Then
+    Begin
+      If On Then Mem[0:McbA(M)] := Ord('M') Else Mem[0:McbA(M)] := Ord('Z');
+      Mem[0:VmLin(VmDosSeg, VmLolO + $66)] := Ord(On);
+      McbLink := True;
+      Exit;
+    End;
+    M := N; Inc(K);
+  End;
+End;
+
+{ INT 21h 5802h : memoire superieure liee }
+Function McbLinked : Boolean;
+Begin
+  McbLinked := (VmUmbSc <> 0) And (Mem[0:VmLin(VmDosSeg, VmLolO + $66)] <> 0);
+End;
+
+{ Bloc de memoire (MCB) au segment M : genre ('M' ou 'Z'), proprietaire,
+  taille et nom }
+Procedure McbSet(M, Kind, Owner, Size : LongInt; Nm : String);
+Begin
+  FillMem(McbA(M), 16, 0);
+  Mem[0:McbA(M)] := Kind;
+  MemW[0:McbA(M) + 1] := Owner;
+  MemW[0:McbA(M) + 3] := Size;
+  If Nm <> '' Then PutPStr(McbA(M) + 8, Nm, 8);
+End;
+
+{ Memoire superieure de la machine (VmSetup ; Z : dernier bloc, libre, de
+  la memoire conventionnelle). Zones : de C800h a EFFFh, sauf le cadre EMS
+  (EMS_FRAME_LOCATION entre C000h et E000h, si EMS_MEMORY_LIMIT n'est pas
+  0) ; C000h-C7FFh reste la place du BIOS video, F000h celle du BIOS, comme
+  sur un PC. Cadre E000h (defaut) : une zone de 96 Ko (C800h-DFFFh) ; sans
+  EMS : 160 Ko. DOS_UMB=ON (DOS integre) : comme MS-DOS 5 avec DOS=UMB,
+  un bloc 'SC' du systeme (proprietaire 8) au dernier paragraphe de la
+  memoire conventionnelle couvre l'ecran et la ROM jusqu'a la premiere
+  UMB ; chaque zone est un bloc libre, les trous (cadre EMS) d'autres
+  blocs 'SC' ; les UMB sont deliees au depart (5803h les lie). Liste des
+  listes : +66h lien, +68h segment du bloc 'SC' (FFFFh sans UMB). }
+Procedure VmUmbInit(Z : LongInt);
+Var I, A, E, F : LongInt;
+Begin
+  VmUmbN := 0; VmUmbSc := 0; VmLoadHi := False;
+  For I := 0 To 15 Do
+  Begin
+    XuSeg[I] := 0; XuSz[I] := 0;
+  End;
+  F := 0;
+  If (VsEmsKB > 0) And (VsEmsSeg >= $C000) Then F := VsEmsSeg;
+  A := $C800;
+  While A < $F000 Do
+  Begin
+    If (F <> 0) And (A >= F) And (A < F + $1000) Then
+    Begin
+      A := F + $1000;
+      Continue;
+    End;
+    E := $F000;
+    If (F <> 0) And (F > A) And (F < E) Then E := F;
+    If (E - A >= $40) And (VmUmbN < 4) Then
+    Begin
+      VmUmbA[VmUmbN] := A; VmUmbE[VmUmbN] := E;
+      Inc(VmUmbN);
+    End;
+    A := E;
+  End;
+  Mem[0:VmLin(VmDosSeg, VmLolO + $66)] := 0;
+  MemW[0:VmLin(VmDosSeg, VmLolO + $68)] := $FFFF;
+  { DOS_STARTUP_DRIVE : un vrai DOS ; il demande les UMB au pilote XMS }
+  If Not VsUmb Or (VmUmbN = 0) Or (VmBootPath <> '') Or (VmRmTop - 2 <= Z) Then Exit;
+  VmUmbSc := VmRmTop - 1;
+  MemW[0:McbA(Z) + 3] := VmUmbSc - Z - 1;
+  McbSet(VmUmbSc, Ord('M'), 8, VmUmbA[0] - VmUmbSc - 1, 'SC');
+  For I := 0 To VmUmbN - 1 Do
+  Begin
+    A := VmUmbA[I]; E := VmUmbE[I];
+    If I < VmUmbN - 1 Then
+    Begin
+      McbSet(A, Ord('M'), 0, E - A - 2, '');
+      McbSet(E - 1, Ord('M'), 8, VmUmbA[I + 1] - E, 'SC');
+    End
+    Else McbSet(A, Ord('Z'), 0, E - A - 1, '');
+  End;
+  MemW[0:VmLin(VmDosSeg, VmLolO + $68)] := VmUmbSc;
+End;
+
+{ Memoire superieure du DOS : total des zones, octets libres et plus grand
+  bloc libre (MEM) }
+Procedure VmUmbInfo(Var Tot, Fr, Big : LongInt);
+Var I, M, K, Sz : LongInt;
+Begin
+  Tot := 0; Fr := 0; Big := 0;
+  For I := 0 To VmUmbN - 1 Do Tot := Tot + (VmUmbE[I] - VmUmbA[I]) * 16;
+  If VmUmbSc = 0 Then Exit;
+  M := VmUmbSc; K := 0;
+  While (M <> 0) And (K < 4096) Do
+  Begin
+    If MemW[0:McbA(M) + 1] = 0 Then
+    Begin
+      Sz := MemW[0:McbA(M) + 3] * 16;
+      Fr := Fr + Sz;
+      If Sz > Big Then Big := Sz;
+    End;
+    M := McbWalk(M); Inc(K);
+  End;
+End;
+
+{ ---------------- UMB du pilote XMS (DOS_UMB=OFF) ------------------- }
+
+{ fin du trou qui commence au segment C (zone finissant en E), ou C s'il
+  est dans un bloc deja donne }
+Function XuGap(C, E : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  For I := 0 To 15 Do
+    If XuSz[I] > 0 Then
+    Begin
+      If (C >= XuSeg[I]) And (C < XuSeg[I] + XuSz[I]) Then
+      Begin
+        XuGap := C;
+        Exit;
+      End;
+      If (XuSeg[I] > C) And (XuSeg[I] < E) Then E := XuSeg[I];
+    End;
+  XuGap := E;
+End;
+
+{ XMS 10h : UMB de Paras paragraphes (premier trou assez grand) ;
+  segment, ou 0 (Big : plus grand trou) }
+Function XuAlloc(Paras : LongInt; Var Big : LongInt) : LongInt;
+Var R, I, K, C, G, Slot, Res : LongInt;
+Begin
+  Res := 0; Big := 0; Slot := -1;
+  For I := 15 DownTo 0 Do
+    If XuSz[I] = 0 Then Slot := I;
+  For R := 0 To VmUmbN - 1 Do
+    For K := -1 To 15 Do
+    Begin
+      If K < 0 Then C := VmUmbA[R]
+      Else If XuSz[K] > 0 Then C := XuSeg[K] + XuSz[K]
+      Else Continue;
+      If (C < VmUmbA[R]) Or (C >= VmUmbE[R]) Then Continue;
+      G := XuGap(C, VmUmbE[R]) - C;
+      If G > Big Then Big := G;
+      If (Res = 0) And (Paras > 0) And (G >= Paras) And (Slot >= 0) Then Res := C;
+    End;
+  If Res <> 0 Then
+  Begin
+    XuSeg[Slot] := Res; XuSz[Slot] := Paras;
+  End;
+  XuAlloc := Res;
+End;
+
+{ bloc XMS au segment Seg (-1 : aucun) }
+Function XuFind(Seg : LongInt) : LongInt;
+Var I : LongInt;
+Begin
+  XuFind := -1;
+  For I := 0 To 15 Do
+    If (XuSz[I] > 0) And (XuSeg[I] = Seg) Then
+    Begin
+      XuFind := I;
+      Exit;
+    End;
+End;
+
+{ fin de la zone UMB qui contient le segment Seg (0 : aucune) }
+Function XuZoneEnd(Seg : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  XuZoneEnd := 0;
+  For R := 0 To VmUmbN - 1 Do
+    If (Seg >= VmUmbA[R]) And (Seg < VmUmbE[R]) Then XuZoneEnd := VmUmbE[R];
+End;
+
 Function McbValid(Seg : LongInt) : Boolean;
 Begin
-  McbValid := (Seg > VmFirstMcb) And (Seg < $A000) And
+  McbValid := (Seg > VmFirstMcb) And (Seg < $FFFF) And
               (Mem[0:McbA(Seg - 1)] In [Ord('M'), Ord('Z')]);
 End;
 
@@ -17549,15 +17802,15 @@ Begin
 End;
 
 Procedure McbFreeOwner(Owner : LongInt);
-Var M : LongInt;
+Var M, K : LongInt;
 Begin
-  M := VmFirstMcb;
-  Repeat
+  M := VmFirstMcb; K := 0;
+  While (M <> 0) And (K < 4096) Do
+  Begin
     If Not (Mem[0:McbA(M)] In [Ord('M'), Ord('Z')]) Then Exit;
     If MemW[0:McbA(M) + 1] = Owner Then MemW[0:McbA(M) + 1] := 0;
-    If Mem[0:McbA(M)] = Ord('Z') Then Exit;
-    M := M + 1 + MemW[0:McbA(M) + 3];
-  Until M >= $A000;
+    M := McbWalk(M); Inc(K);
+  End;
 End;
 
 { ------------------------------------------------------------------ }
@@ -17985,9 +18238,13 @@ End;
 Function VmLoad(Path, Tail : String; EnvSeg, Mode, LoadSeg, Reloc : LongInt;
                 Var Psp, Cs, Ip, Ss, Sp : LongInt) : LongInt;
 Var H, Got, I, N, Hdr, Img, MinA, MaxA, Need, Want, Max, Seg, Env,
-    EnvN, Base, R, A, FSize : LongInt; Exe, Sh : Boolean; Nm : String;
+    EnvN, Base, R, A, FSize, St, Hm : LongInt; Exe, Sh, Hi : Boolean; Nm : String;
 Begin
   VmLoad := 2;
+  { LOADHIGH (DOS_UMB=ON) : ce chargement seulement }
+  Hi := VmLoadHi And (VmUmbSc <> 0) And (Mode <> 3);
+  VmLoadHi := False;
+  St := VmStrat;
   Psp := 0;
   H := KOpenFile(Path, False, 3);
   { pas de COMMAND.COM : l'interpreteur integre }
@@ -18053,7 +18310,10 @@ Begin
     { environnement : variables, mot 1, nom complet du programme }
     If EnvSeg = 0 Then EnvSeg := MemW[0:VmLin(VmCurPsp, $2C)];
     EnvN := VmEnvLen(EnvSeg);
+    { LOADHIGH : l'environnement en memoire superieure d'abord }
+    If Hi Then VmStrat := $80 Or (St And 3);
     Env := McbAlloc((EnvN + 3 + Length(Path) + 15) Shr 4, 1, Max);
+    VmStrat := St;
     If Env = 0 Then
     Begin
       If Not Sh Then CloseHandle(H);
@@ -18063,13 +18323,23 @@ Begin
     MoveMem(VmLin(EnvSeg, 0), VmLin(Env, 0), EnvN);
     MemW[0:VmLin(Env, EnvN)] := 1;
     PutPStr(VmLin(Env, EnvN + 2), Path, 128);
-    { bloc du programme : le plus grand possible, au plus MaxAlloc }
+    { bloc du programme : le plus grand possible, au plus MaxAlloc ;
+      LOADHIGH : la plus grande UMB si le programme y tient (sinon la
+      memoire conventionnelle, comme MS-DOS) }
     Need := ((Img + 15) Shr 4) + $10 + MinA;
     Want := ((Img + 15) Shr 4) + $10 + MaxA;
     If Want > $FFFF Then Want := $FFFF;
-    McbAlloc($FFFF, 0, Max);
+    Hm := 0;
+    If Hi Then Hm := McbMaxHigh;
+    If Hi And (Hm >= Need) Then
+    Begin
+      Max := Hm;
+      VmStrat := $40 Or (St And 3);
+    End
+    Else McbAlloc($FFFF, 0, Max);
     If Max < Need Then
     Begin
+      VmStrat := St;
       McbFree(Env);
       If Not Sh Then CloseHandle(H);
       VmLoad := 8;
@@ -18077,6 +18347,7 @@ Begin
     End;
     If Want > Max Then Want := Max;
     Seg := McbAlloc(Want, 1, Max);
+    VmStrat := St;
     If Seg = 0 Then
     Begin
       McbFree(Env);
@@ -18584,7 +18855,7 @@ End;
   /M nom (/MODULE) blocs d'un programme, /P (/PAGE) accepte (sortie
   continue dans la session) }
 Procedure ShMem(Arg : String);
-Var U, W, Nm, Md : String; Opt, M, I, Own, Sz, N, Tot : LongInt; C : Char;
+Var U, W, Nm, Md : String; Opt, M, I, Own, Sz, N, Tot : LongInt; C : Char; Up : Boolean;
 
   Function McbName(Seg : LongInt) : String;
   Var R : String; J : LongInt; B : Byte;
@@ -18605,7 +18876,7 @@ Var U, W, Nm, Md : String; Opt, M, I, Own, Sz, N, Tot : LongInt; C : Char;
     If Own = 0 Then OwnerName := VmL('(libre)', '(free)', '(frei)', '(libero)', '(libre)')
     Else If Own = 8 Then OwnerName := 'IO/DOS'
     Else If Own = VmRootPsp Then OwnerName := 'COMMAND'
-    Else If (Own > 1) And (Own < $A000) And (Mem[0:McbA(Own - 1)] In [Ord('M'), Ord('Z')]) And
+    Else If (Own > 1) And (Own < $FFFF) And (Mem[0:McbA(Own - 1)] In [Ord('M'), Ord('Z')]) And
             (McbName(Own - 1) <> '') Then OwnerName := McbName(Own - 1)
     Else OwnerName := HexStr(Own, 4);
   End;
@@ -18649,19 +18920,30 @@ Begin
              'Name        Segment  Groesse', 'Nome        Segmento Dimensione',
              'Nombre      Segmento Tamano') + #13#10 +
              '----------  -------  ---------'#13#10);
-  M := VmFirstMcb; N := 0; Tot := 0;
+  M := VmFirstMcb; N := 0; Tot := 0; Up := False;
   Repeat
     C := Chr(Mem[0:McbA(M)]);
     If Not (C In ['M', 'Z']) Then Break;
     Own := MemW[0:McbA(M) + 1];
     Sz := MemW[0:McbA(M) + 3] * 16;
     Nm := OwnerName(Own);
+    If (Own = 8) And (McbName(M) = 'SC') Then
+      Nm := VmL('SYSTEME', 'SYSTEM', 'SYSTEM', 'SISTEMA', 'SISTEMA');
+    { DOS_UMB=ON : la memoire superieure suit (liee ou non) }
+    If (VmUmbSc <> 0) And (M >= VmUmbSc) And Not Up Then
+    Begin
+      Up := True;
+      If (Opt And 8) = 0 Then
+        VmConStr(VmL('  -- memoire superieure (UMB) --', '  -- upper memory (UMB) --',
+                     '  -- oberer Speicher (UMB) --', '  -- memoria superiore (UMB) --',
+                     '  -- memoria superior (UMB) --') + #13#10);
+    End;
     If (Opt And 8) <> 0 Then
     Begin
       If (Own <> 0) And (UpStr(Nm) = Md) Then
       Begin
         If Own = M + 1 Then W := VmL('programme', 'program', 'Programm', 'programma', 'programa')
-        Else If (Own < $A000) And (MemW[0:McbA(Own - 1) + 16 + $2C] = M + 1) Then
+        Else If (Own < $FFFF) And (MemW[0:McbA(Own - 1) + 16 + $2C] = M + 1) Then
           W := VmL('environnement', 'environment', 'Umgebung', 'ambiente', 'entorno')
         Else W := VmL('donnees', 'data', 'Daten', 'dati', 'datos');
         VmConStr('  ' + HexStr(M + 1, 4) + 'h  ' + ShPad(ShNum(Sz), 9, True) + '  ' + W + #13#10);
@@ -18680,7 +18962,11 @@ Begin
     Begin
       If Own = 0 Then W := VmL('libre', 'free', 'frei', 'libero', 'libre')
       Else If Own = M + 1 Then W := VmL('programme ', 'program ', 'Programm ', 'programma ', 'programa ') + McbName(M)
-      Else If (Own < $A000) And (Own > 1) And (MemW[0:McbA(Own - 1) + 16 + $2C] = M + 1) Then
+      Else If (Own = 8) And (McbName(M) = 'SC') Then
+        W := VmL('systeme (ecran, ROM, cadre EMS)', 'system (video, ROM, EMS frame)',
+                 'System (Bildschirm, ROM, EMS)', 'sistema (video, ROM, EMS)',
+                 'sistema (video, ROM, EMS)')
+      Else If (Own < $FFFF) And (Own > 1) And (MemW[0:McbA(Own - 1) + 16 + $2C] = M + 1) Then
         W := VmL('environnement de ', 'environment of ', 'Umgebung von ', 'ambiente di ', 'entorno de ') + Nm
       Else W := VmL('donnees de ', 'data of ', 'Daten von ', 'dati di ', 'datos de ') + Nm;
       VmConStr('  ' + HexStr(M + 1, 4) + 'h  ' + ShPad(ShNum(Sz), 9, True) + '  ' +
@@ -18690,14 +18976,58 @@ Begin
     Else If Own <> 0 Then
     Begin
       VmConStr(ShPad(Nm, 10, False) + '  ' + HexStr(M + 1, 4) + 'h  ' + ShPad(ShNum(Sz), 9, True) + #13#10);
-      Tot := Tot + Sz; Inc(N);
+      { les blocs 'SC' (ecran, ROM, cadre EMS) ne sont pas des programmes }
+      If (Own <> 8) Or (McbName(M) <> 'SC') Then
+      Begin
+        Tot := Tot + Sz; Inc(N);
+      End;
     End;
-    If C = 'Z' Then Break;
-    M := M + 1 + MemW[0:McbA(M) + 3];
-  Until M >= $A000;
+    M := McbWalk(M);
+  Until M = 0;
   VmConStr(VmL('Total : ', 'Total: ', 'Summe: ', 'Totale: ', 'Total: ') + ShNum(Tot) +
            VmL(' octets dans ', ' bytes in ', ' Bytes in ', ' byte in ', ' bytes en ') + ShNum(N) +
            VmL(' bloc(s)', ' block(s)', ' Block(en)', ' blocco/i', ' bloque(s)') + #13#10);
+End;
+
+{ MEM : lignes de la memoire superieure. DOS_UMB=ON : total, libre et
+  plus grand bloc des UMB du DOS (LOADHIGH) ; DOS_UMB=OFF : ce que le
+  pilote XMS peut encore donner (fonction 10h) }
+Procedure ShUmbLines;
+Var Tot, Fr, Big, I : LongInt;
+Begin
+  VmUmbInfo(Tot, Fr, Big);
+  If VmUmbSc <> 0 Then
+  Begin
+    VmConStr(ShPad(ShNum(Tot), 11, True) +
+             VmL(' octets de memoire superieure (UMB, DOS_UMB=ON)',
+                 ' bytes total upper memory (UMB, DOS_UMB=ON)',
+                 ' Bytes oberer Speicher (UMB, DOS_UMB=ON)',
+                 ' byte di memoria superiore (UMB, DOS_UMB=ON)',
+                 ' bytes de memoria superior (UMB, DOS_UMB=ON)') + #13#10 +
+             ShPad(ShNum(Fr), 11, True) +
+             VmL(' octets libres en memoire superieure (plus grand bloc : ',
+                 ' bytes free upper memory (largest block: ',
+                 ' Bytes oberer Speicher frei (groesster Block: ',
+                 ' byte liberi di memoria superiore (blocco piu grande: ',
+                 ' bytes libres de memoria superior (bloque mayor: ') + ShNum(Big) + ')'#13#10);
+    If McbLinked Then
+      VmConStr(VmL('Memoire superieure liee a la memoire conventionnelle.',
+                   'Upper memory linked to conventional memory.',
+                   'Oberer Speicher mit konventionellem Speicher verbunden.',
+                   'Memoria superiore collegata alla memoria convenzionale.',
+                   'Memoria superior enlazada con la memoria convencional.') + #13#10);
+  End
+  Else If (VmUmbN > 0) And (VsXmsKB > 0) Then
+  Begin
+    Fr := Tot;
+    For I := 0 To 15 Do Fr := Fr - XuSz[I] * 16;
+    VmConStr(ShPad(ShNum(Fr), 11, True) +
+             VmL(' octets de memoire superieure libres pour XMS (DOS_UMB=OFF)',
+                 ' bytes upper memory free for XMS (DOS_UMB=OFF)',
+                 ' Bytes oberer Speicher frei fuer XMS (DOS_UMB=OFF)',
+                 ' byte di memoria superiore liberi per XMS (DOS_UMB=OFF)',
+                 ' bytes de memoria superior libres para XMS (DOS_UMB=OFF)') + #13#10);
+  End;
 End;
 
 Function Dig2(V : LongInt) : String;
@@ -19109,7 +19439,14 @@ Begin
   Else If Cmd = 'MEM' Then
   Begin
     ShMem(Arg);
-    McbAlloc($FFFF, 0, Max);
+    { plus grand bloc libre de la memoire conventionnelle (les UMB liees
+      n'en font pas partie) }
+    Max := 0; P := VmFirstMcb; I := 0;
+    While (P <> 0) And (P < VmRmTop) And (I < 4096) Do
+    Begin
+      If (MemW[0:McbA(P) + 1] = 0) And (MemW[0:McbA(P) + 3] > Max) Then Max := MemW[0:McbA(P) + 3];
+      P := McbWalk(P); Inc(I);
+    End;
     VmConStr(#13#10 + ShPad(ShNum(VmRmTop * 16), 11, True) +
              VmL(' octets de memoire conventionnelle',
                ' bytes total conventional memory',
@@ -19120,6 +19457,15 @@ Begin
              VmL(' octets disponibles', ' bytes available to MS-DOS',
                ' Bytes verfuegbar', ' byte disponibili',
                ' bytes disponibles') + #13#10);
+    { DOS_UMB : memoire superieure du DOS, ou du pilote XMS }
+    ShUmbLines;
+    { DOS_HIGH : le DOS dans la zone de memoire haute }
+    If VsHigh Then
+      VmConStr(VmL('MS-DOS reside dans la zone de memoire haute (HMA).',
+                   'MS-DOS resident in High Memory Area.',
+                   'MS-DOS befindet sich im hohen Speicherbereich (HMA).',
+                   'MS-DOS e residente nell''area di memoria alta (HMA).',
+                   'MS-DOS reside en el area de memoria alta (HMA).') + #13#10);
   End
   Else If (Cmd = 'HELP') Or (Cmd = '?') Then
     VmConStr('APPEND CD CLS COMMAND COPY DEL DIR ECHO EXIT EXIT_VDM FSACCESS LOADHIGH (LH) MD MEM [/C /D /F /M nom] PATH REN RD ' +
@@ -19155,9 +19501,11 @@ Begin
   Else If Cmd = 'FSACCESS' Then ShFsAccess(Arg)
   Else If (Cmd = 'LOADHIGH') Or (Cmd = 'LH') Then
   Begin
-    { LOADHIGH [/L:region[,taille][;...]] [/S] programme : la memoire
-      superieure n'est pas geree ; les options sont lues et le programme
-      est lance en memoire conventionnelle }
+    { LOADHIGH [/L:region[,taille][;...]] [/S] programme : DOS_UMB=ON,
+      le programme (et son environnement) va dans la plus grande UMB s'il
+      y tient, sinon en memoire conventionnelle, comme MS-DOS ; sans UMB
+      du DOS (DOS_UMB=OFF), en memoire conventionnelle. Les options /L et
+      /S sont lues et ignorees }
     While (Length(Arg) > 1) And (Arg[1] = '/') Do
     Begin
       P := Pos(' ', Arg);
@@ -19169,7 +19517,11 @@ Begin
                    'Syntax: LOADHIGH [/L:Region[,Groesse][;...] [/S]] Programm [Parameter]',
                    'Sintassi: LOADHIGH [/L:regione[,dim][;...] [/S]] programma [parametri]',
                    'Sintaxis: LOADHIGH [/L:region[,tam][;...] [/S]] programa [parametros]') + #13#10)
-    Else ShExec := ShExec(Arg);
+    Else
+    Begin
+      VmLoadHi := VmUmbSc <> 0;
+      If ShExec(Arg) Then ShExec := True Else VmLoadHi := False;
+    End;
   End
   Else If Cmd = 'EXIT_VDM' Then
   Begin
@@ -19513,6 +19865,7 @@ Begin
 End;
 
 Function DpDos(AH, AL : LongInt) : Boolean; Forward;
+Function DpSegSel(Seg : LongInt) : LongInt; Forward;
 
 Procedure VmInt21;
 Var AH, AL, S, H, N, R, P, D, T, Max : LongInt; Path : String;
@@ -19628,7 +19981,9 @@ Begin
       Begin
         VS(fEdx, VR(fEdx));
         Mem[0:VmLin(VmDosSeg, $1F0)] := $F8;
-        VSeg(fDs, VmDosSeg); VS(fEbx, $1F0);
+        { client DPMI : DS en selecteur (traduction de l'API DOS) }
+        If VmPM Then VSeg(fDs, DpSegSel(VmDosSeg)) Else VSeg(fDs, VmDosSeg);
+        VS(fEbx, $1F0);
       End
       Else VSL(fEax, $FF);
     End;
@@ -19977,12 +20332,16 @@ Begin
       End
       Else VmFail(1);
     End;
+    { strategie d'allocation (40h, 80h : memoire superieure) ; 5802h,
+      5803h : lien des UMB (DOS_UMB=ON ; erreur 1 sans UMB du DOS) }
     $58 :
       Case AL Of
         0 : VS(fEax, VmStrat);
-        1 : VmStrat := VR(fEbx);
-        2 : VSL(fEax, 0);
-        3 : ;
+        1 : VmStrat := VR(fEbx) And $C3;
+        2 : VSL(fEax, Ord(McbLinked));
+        3 :
+          If (VmUmbSc = 0) Or (VR(fEbx) > 1) Then VmFail(1)
+          Else McbLink(VR(fEbx) = 1);
       Else
         VmFail(1);
       End;
@@ -20967,12 +21326,15 @@ Var AH, K, H, N, P, Len, Src, Dst, A, B : LongInt;
 Begin
   AH := VRH(fEax);
   Case AH Of
+    { version 3.0 ; DX = 1 : la HMA existe (DOS_HIGH=ON : le DOS l'occupe) }
     $00 :
     Begin
-      VS(fEax, $0300); VS(fEbx, $0301); VS(fEdx, 0);
+      VS(fEax, $0300); VS(fEbx, $0301); VS(fEdx, Ord(VsHigh));
     End;
-    { HMA : la zone haute reste au noyau d'OS2-Zero ; DOS_HIGH=ON : elle
-      est dite occupee par le DOS ; XMS_MINIMUM_HMA : demande trop petite }
+    { HMA : la zone haute reste au noyau d'OS2-Zero (il est lie a 1 Mo, un
+      programme en mode V86 ne peut pas l'adresser) ; DOS_HIGH=ON : elle
+      est occupee par le DOS (91h) ; XMS_MINIMUM_HMA : demande trop petite
+      (92h) }
     $01 :
       If Not VsHigh And (VR(fEdx) <> $FFFF) And (VR(fEdx) < VsXmsHma * 1024) Then XFail($92)
       Else XFail($91);
@@ -21110,11 +21472,66 @@ Begin
         End;
       End;
     End;
+    { UMB (XMS 2.0) : DOS_UMB=OFF, le pilote donne les zones libres de la
+      memoire superieure (C800h-EFFFh hors du cadre EMS) ; DOS_UMB=ON, le
+      DOS les possede deja (comme HIMEM + EMM386 avec DOS=UMB) : aucune }
     $10 :
+      If VmUmbSc <> 0 Then
+      Begin
+        XFail($B1); VS(fEdx, 0);
+      End
+      Else
+      Begin
+        K := XuAlloc(VR(fEdx), N);
+        If K <> 0 Then
+        Begin
+          XOk; VS(fEbx, K);
+          FillMem(VmLin(K, 0), VR(fEdx) * 16, 0);
+        End
+        Else If N > 0 Then
+        Begin
+          XFail($B0); VS(fEdx, N);
+        End
+        Else
+        Begin
+          XFail($B1); VS(fEdx, 0);
+        End;
+      End;
+    $11 :
     Begin
-      XFail($B1); VS(fEdx, 0);
+      K := XuFind(VR(fEdx));
+      If (VmUmbSc <> 0) Or (K < 0) Then XFail($B2)
+      Else
+      Begin
+        XuSz[K] := 0; XuSeg[K] := 0;
+        XOk;
+      End;
     End;
-    $11, $12 : XFail($B2);
+    $12 :
+    Begin
+      { DX segment, BX nouvelle taille (paragraphes) }
+      K := XuFind(VR(fEdx));
+      If (VmUmbSc <> 0) Or (K < 0) Then XFail($B2)
+      Else If VR(fEbx) <= XuSz[K] Then
+      Begin
+        If VR(fEbx) = 0 Then XuSeg[K] := 0;
+        XuSz[K] := VR(fEbx);
+        XOk;
+      End
+      Else
+      Begin
+        N := XuGap(XuSeg[K] + XuSz[K], XuZoneEnd(XuSeg[K])) - XuSeg[K];
+        If N >= VR(fEbx) Then
+        Begin
+          XuSz[K] := VR(fEbx);
+          XOk;
+        End
+        Else
+        Begin
+          XFail($B0); VS(fEdx, N);
+        End;
+      End;
+    End;
   Else
     XFail($80);
   End;
@@ -22487,14 +22904,58 @@ Begin
   VmPmGo(VmPmVSel[N], VmPmVOfs[N]);
 End;
 
+{ DPMI_DOS_API=ENABLED : service du BIOS integre qui prend un tampon en
+  ES:DX, ES:BP ou ES:DI (ou rend un pointeur en ES), servi directement en
+  mode protege (pointeurs traduits par VmPtr, ES rendu en selecteur) quand
+  aucun programme en mode reel n'a detourne le vecteur : INT 10h 1002h,
+  1009h, 1012h, 1017h (palette), 1130h (police), 13h (chaine), 1Bh (etat
+  de l'ecran) ; INT 15h C0h (configuration) }
+Function VmPmBios(N : LongInt) : Boolean;
+Var AH, AL : LongInt;
+Begin
+  VmPmBios := False;
+  If MemL[0:VmRam + N * 4] <> (LongInt(VmBios) Shl 16) + VmStubO + N Then Exit;
+  AH := VRH(fEax); AL := VRL(fEax);
+  If N = $10 Then
+    VmPmBios := ((AH = $10) And (AL In [$02, $09, $12, $17])) Or
+                ((AH = $11) And (AL = $30)) Or (AH = $13) Or (AH = $1B)
+  Else If N = $15 Then VmPmBios := AH = $C0;
+End;
+
 { Gestionnaire par defaut du serveur pour l'interruption N : INT 31h
   (services DPMI), INT 21h (DOS, pointeurs traduits), INT 2Fh 1686h et
   168Ah ; les autres sont reflechies en mode reel. Frame : un cadre IRET
-  du client est sur sa pile (gestionnaire chaine). }
+  du client est sur sa pile (gestionnaire chaine).
+  DPMI_DOS_API (traduction des appels DOS du mode protege, comme OS/2
+  Warp) : AUTO (defaut), l'INT 21h est traduite (pointeurs selecteur:
+  decalage, decalages 32 bits d'un client 32 bits, fonctions propres aux
+  extensions MS-DOS : vecteurs, memoire et PSP en selecteurs, EXEC) et
+  les interruptions du BIOS sont reflechies telles quelles ; ENABLED : la
+  meme traduction, plus celle des services du BIOS a tampon (VmPmBios) ;
+  DISABLED : aucune traduction, l'INT 21h est reflechie en mode reel
+  comme les autres (registres seulement : segments nuls) et l'API
+  'MS-DOS' (INT 2Fh 168Ah) n'existe pas ; le programme passe par l'appel
+  0300h (interruption en mode reel). La fin du programme (INT 21h 4Ch)
+  est toujours servie, comme le demande la norme DPMI. }
 Procedure VmPmDefault(N : LongInt; Frame : Boolean);
 Var T : String; Spec : Boolean;
 Begin
-  Spec := (N = $31) Or (N = $21) Or
+  If (VsDpmiApi = 1) And ((N = $10) Or (N = $15)) And VmPmBios(N) Then
+  Begin
+    If Frame Then VmPmIret;
+    If N = $10 Then VmInt10 Else VmInt15;
+    { pointeur rendu (1130h, C0h) : segment du BIOS -> selecteur }
+    If ((N = $10) And (VRH(fEax) = $11)) Or ((N = $15) And (VR(fEs) = VmBios)) Then
+      VSeg(fEs, DpSegSel(VR(fEs)));
+    Exit;
+  End;
+  If (VsDpmiApi = 2) And (N = $2F) And (VR(fEax) = $168A) Then
+  Begin
+    { pas d'API 'MS-DOS' : AL reste 8Ah }
+    If Frame Then VmPmIret;
+    Exit;
+  End;
+  Spec := (N = $31) Or ((N = $21) And ((VsDpmiApi <> 2) Or (VRH(fEax) = $4C))) Or
           ((N = $2F) And ((VR(fEax) = $1686) Or (VR(fEax) = $168A)));
   If Not Spec Then
   Begin
@@ -23289,6 +23750,8 @@ Begin
   Mem[0:McbA(Z)] := Ord('Z');
   MemW[0:McbA(Z) + 1] := 0;
   MemW[0:McbA(Z) + 3] := VmRmTop - 1 - Z;
+  { memoire superieure : zones libres ; DOS_UMB=ON, chaine du DOS }
+  VmUmbInit(Z);
   { variables du systeme ; COMSPEC : l'interpreteur de la machine }
   A := VmLin(VmRootEnv, 0);
   I := 0; S := 0;

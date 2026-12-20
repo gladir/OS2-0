@@ -842,11 +842,11 @@ Begin
   ArCmd('Z|314|20|312|378|G|Services en Pascal (de Pasdows95)');
   ArCmd('B|322|40|296|82|G|BIOS|INT 10h vid'#130'o, 13h A:/image, 15h|INT 16h clavier, 1Ah horloge|INT 08h' +
     ' et 09h virtuelles|police VGA fournie par le noyau');
-  ArCmd('B|322|130|296|82|N|DOS : VmInt21 (ou DOS de A:)|MCB, PSP, SFT, fichiers du noyau|EXEC 4B00h, 4B01h, 4B03h' +
+  ArCmd('B|322|130|296|82|N|DOS : VmInt21 (ou DOS de A:)|MCB + UMB (DOS_UMB, 5802h), PSP, SFT|EXEC 4B00h, 4B01h, 4B03h' +
     '|COMMAND.COM : VmShell (FSACCESS, LH)|INT 2Fh : XMS 4300h, DPMI 1687h');
   ArCmd('B|322|220|296|82|P|M'#130'moire '#130'tendue|XMS 3.0 (VmXms) : 16 Mo au plus|EMS 4.0 (INT 67h) : cad' +
-    're E000h|INT 2Fh 4310h : entr'#130'e XMS|1er Mo : celui de la session');
-  ArCmd('B|322|310|296|82|M|DPMI 0.9 (INT 31h, DpCall)|INT 2Fh 1687h : point d''entr'#130'e|clients 16 ou' +
+    're E000h|INT 2Fh 4310h : entr'#130'e XMS|UMB C800h-EFFFh (XMS 10h), HMA');
+  ArCmd('B|322|310|296|82|M|DPMI 0.9 (INT 31h, DpCall)|1687h ; DPMI_DOS_API : INT 21h, BIOS|clients 16 ou' +
     ' 32 bits, anneau 3|s'#130'lecteurs dans la LDT (2048)|souris INT 33h : VmInt33');
   ArCmd('A|R|306|175|322|175');
 End;
