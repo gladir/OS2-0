@@ -5697,3 +5697,11 @@ colonnes, une ou trois cartes, trois niveaux, statistiques) et Terrain
 mine (quatre niveaux, meilleurs temps). Les statistiques des jeux sont
 dans C:\WINOS2\JEUX.INI ; un PROGMAN.INI existant recoit les nouveaux
 elements. Copier et coller du texte se limitent a 255 caracteres.
+
+WIN-OS/2 : menus qui restaient affiches (corrige)
+-------------------------------------------------
+
+En passant d'un menu a l'autre (surtout en plein ecran), les menus
+deroulants precedents restaient dessines par-dessus la fenetre jusqu'a
+la fermeture du dernier menu. Comme dans Windows 3.1, chaque menu garde
+maintenant les points qu'il cache et les remet a sa fermeture.
