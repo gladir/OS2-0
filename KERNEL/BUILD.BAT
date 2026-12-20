@@ -547,6 +547,13 @@ IF NOT EXIST ..\BUILD\CD\FLIGHT.EXE GOTO ERREUR
 IF NOT EXIST ..\BUILD\CD\FLIGHT\NUL MD ..\BUILD\CD\FLIGHT
 IF EXIST ..\BUILD\CD\*.FLT DEL ..\BUILD\CD\*.FLT
 COPY ..\IMAGE\FLIGHT\*.FLT ..\BUILD\CD\FLIGHT > NUL
+REM WIN-OS/2 (dossier Systeme OS2-Zero) : APPS\WINOS2.PAS, Windows 3.1 ecrit
+REM en Pascal pour les programmes Windows 16 bits (NE), sessions isolees en
+REM fenetre de PM ou plein ecran ; le noyau (partie 13g) lui confie un
+REM programme Windows lance de CMD ou du bureau
+ECHO == WIN-OS/2 (OS2PC : APPS\WINOS2.PAS)
+..\BUILD\OS2PC -Q ..\APPS\WINOS2.PAS ..\BUILD\CD\WINOS2.EXE
+IF NOT EXIST ..\BUILD\CD\WINOS2.EXE GOTO ERREUR
 ECHO == Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)
 ..\BUILD\OS2PC -Q -CD ..\DLL\TESTVDM.PAS ..\BUILD\CD\TESTVDM.EXE
 COPY ..\IMAGE\SONS\*.WAV ..\BUILD\CD > NUL

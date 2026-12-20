@@ -459,8 +459,12 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>North Commander (dossier Système OS2-Zero du bureau) : gestionnaire de fichiers à deux panneaux d'après NC.PAS du dépôt NORTONCOMMANDER-0, avec les menus et l'apparence d'OS/2 ; panneaux bref, complet, info, arbre et vue rapide, tris, filtres, sélection par groupe ; barre des touches de fonction en bas (F1 à F10, avec Maj, Ctrl et Alt) ; visualiseur ASCII et hexadécimal, éditeur interne, ligne de commande avec historique et écran de sortie, menu utilisateur NC.MNU, extensions NC.EXT, recherche de fichiers, arbre NCD, comparaison des répertoires, configuration NC.INI.</td>
 		</tr>
 		<tr>
+			<td><b>APPS/WINOS2.PAS</b></td>
+			<td>WIN-OS/2 (dossier Système OS2-Zero du bureau, objets « WIN-OS/2 plein écran » et « WIN-OS/2 en fenêtre ») : Windows 3.1 écrit en Pascal pour les programmes Windows 16 bits (NE) ; modules KERNEL, USER, GDI, KEYBOARD, COMMDLG, SHELL, TOOLHELP, MMSYSTEM... en Pascal ; sessions isolées (un processus par session) en fenêtre de PM ou plein écran, session commune ou distincte (<code>/SEP</code>) ; Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin, Gestionnaire de fichiers, Liste des tâches ; aucun fichier de Microsoft. Le noyau (partie 13g) lui confie les programmes Windows lancés de CMD ou du bureau.</td>
+		</tr>
+		<tr>
 			<td><b>APPS/ARCHITEC.PAS</b></td>
-			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 24 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
+			<td>Architecture (dossier Système OS2-Zero du bureau) : schémas techniques de l'architecture d'OS2-Zero dans une fenêtre à menus déroulants d'OS/2 ; vue d'ensemble au démarrage, puis 25 schémas choisis par les menus Noyau, DLL, Systèmes de fichiers (FAT16, HPFS, NTFS, FAT32, routeur IFS), Applications (DOS, OS/2 32 bits, OS/2 1.x, programmes compressés, Windows 3.x), Serveur et Jeux ; dessin dans une image en mémoire recopiée par GpiDrawBits ; ARCHITEC /VUE:n</td>
 		</tr>
 		<tr>
 			<td><b>APPS/TRANSLAT.PAS</b></td>

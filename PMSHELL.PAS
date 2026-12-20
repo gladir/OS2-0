@@ -335,6 +335,11 @@ Const
     gravure par KrnDiskCtl 23/24) : disque argente aux reflets colores
     et flamme orange }
   IC_GRAVEUR = 250;
+  { Systeme OS2-Zero : WIN-OS/2 plein ecran et WIN-OS/2 en fenetre
+    (WINOS2.EXE, programmes Windows 3.x au format NE, sessions isolees) :
+    petite fenetre de style Windows 3.1 (titre bleu fonce, barre de
+    menus, icones de groupe) ; plein ecran : la meme dans un moniteur }
+  OB_WINOS2FS = 61; OB_WINOS2WIN = 62; IC_WINOS2FS = 231; IC_WINOS2WIN = 232;
   WC_COMBOBOX = $FFFF0002; CBS_DROPDOWNLIST = 4; CBS_OWNERDRAW = $0100;
   VK_TEMPL = 6; VK_SETUP = 7; VK_NOTE = 8; VK_GAMES = 9; VK_MM = 10; VK_DEVKIT = 11; VK_PRODUCT = 12;
   VK_LEISURE = 13; VK_SCIENCE = 14; VK_NETTOOLS = 15; VK_AITOOLS = 16; VK_TECHNO = 17;
@@ -9986,6 +9991,8 @@ Begin
     OB_DOSWIN : Icon := IC_CMD;
     OB_DOSA : Icon := IC_DOSBOOT;
     OB_BASHFS, OB_BASHWIN : Icon := IC_BASH;
+    OB_WINOS2FS : Icon := IC_WINOS2FS;
+    OB_WINOS2WIN : Icon := IC_WINOS2WIN;
     OB_SHUTDOWN : Icon := IC_SHUTDOWN;
     OB_WINLIST : Icon := IC_WINLIST;
     OB_INFO : Icon := IC_INFO;
@@ -10484,6 +10491,14 @@ Begin
         Begin
           Dummy := NewItem(V, IC_BASH, OB_BASHFS, 'Bash plein '#130'cran', '');
           Dummy := NewItem(V, IC_BASH, OB_BASHWIN, 'Bash en fen'#136'tre', '');
+        End;
+        { WIN-OS/2 (APPS/WINOS2.PAS) : Windows 3.1 ecrit en Pascal pour les
+          programmes Windows 16 bits (NE), plein ecran (sa propre session)
+          ou dans une fenetre de PM (session commune) }
+        If FileExists('C:\WINOS2.EXE') Then
+        Begin
+          Dummy := NewItem(V, IC_WINOS2FS, OB_WINOS2FS, 'WIN-OS/2 plein '#130'cran', '');
+          Dummy := NewItem(V, IC_WINOS2WIN, OB_WINOS2WIN, 'WIN-OS/2 en fen'#136'tre', '');
         End;
       End;
     VK_MM :
@@ -14241,6 +14256,33 @@ Begin
         GLn(Hps, X + 16, Y + 16, X + 19, Y + 7, CLR_RED);
         GDisc(Hps, X + 16, Y + 16, 1, CLR_RED);
       End;
+    IC_WINOS2WIN, IC_WINOS2FS :
+      Begin
+        If Icon = IC_WINOS2FS Then
+        Begin
+          { moniteur : bord noir, ecran noir, pied gris ; la petite
+            fenetre de WIN-OS/2 occupe l'ecran }
+          FBox(Hps, X + 1, Y + 6, X + 30, Y + 30, CLR_BLACK, CLR_DARKGRAY);
+          GBox(Hps, X + 12, Y + 3, X + 19, Y + 5, CLR_PALEGRAY, DRO_FILL);
+          GBox(Hps, X + 7, Y + 1, X + 24, Y + 2, CLR_PALEGRAY, DRO_FILL);
+          R := 3;
+        End
+        Else R := 0;
+        { fenetre blanche a bord noir, titre bleu fonce avec deux cases
+          grises, barre de menus grise, deux icones de groupe }
+        FBox(Hps, X + 2 + R, Y + 3 + R * 2, X + 29 - R, Y + 28, CLR_WHITE, CLR_BLACK);
+        GBox(Hps, X + 3 + R, Y + 24, X + 28 - R, Y + 27 - R Div 3, CLR_DARKBLUE, DRO_FILL);
+        GBox(Hps, X + 4 + R, Y + 25, X + 6 + R, Y + 26 - R Div 3, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 25 - R, Y + 25, X + 27 - R, Y + 26 - R Div 3, CLR_PALEGRAY, DRO_FILL);
+        GBox(Hps, X + 3 + R, Y + 20, X + 28 - R, Y + 23, CLR_PALEGRAY, DRO_FILL);
+        GLn(Hps, X + 3 + R, Y + 20, X + 28 - R, Y + 20, CLR_BLACK);
+        GLn(Hps, X + 5 + R, Y + 22, X + 9 + R, Y + 22, CLR_BLACK);
+        GLn(Hps, X + 12 + R, Y + 22, X + 16 + R, Y + 22, CLR_BLACK);
+        FBox(Hps, X + 6 + R, Y + 9 + R, X + 12 + R, Y + 15 + R Div 2, CLR_YELLOW, CLR_BLACK);
+        FBox(Hps, X + 17, Y + 9 + R, X + 23, Y + 15 + R Div 2, CLR_CYAN, CLR_BLACK);
+        GLn(Hps, X + 6 + R, Y + 6 + R, X + 12 + R, Y + 6 + R, CLR_DARKGRAY);
+        GLn(Hps, X + 17, Y + 6 + R, X + 23, Y + 6 + R, CLR_DARKGRAY);
+      End;
     IC_BASH :
       Begin
         { ecran de terminal : cadre gris, ecran noir, invite verte $_ }
@@ -15496,12 +15538,13 @@ Begin
       PutZ(LongInt(@B), Vw(K)^.Title);
       Dummy := WinSendMsg(Vw(V)^.List, LM_INSERTITEM, -1, LongInt(@B));
     End;
-  { sessions en mode texte (programmes lances, plein ecran) }
+  { sessions plein ecran (programmes lances, mode texte ou graphique) }
   WlViews := WinSendMsg(Vw(V)^.List, LM_QUERYITEMCOUNT, 0, 0);
   WlNS := 0;
   For K := 0 To 15 Do
     If (WlNS < 32) And (KSes(7, K, LongInt(@Info)) = 1) Then
-      If (Info[3] > 0) And (Info[2] = 0) And (K <> KSes(10, 0, 0)) Then
+      { (les sessions graphiques plein ecran, comme WIN-OS/2, y sont aussi) }
+      If (Info[3] > 0) And (K <> KSes(10, 0, 0)) Then
       Begin
         PutZ(LongInt(@B), GetZ(LongInt(@Info) + 16) + ' (plein '#130'cran)');
         Dummy := WinSendMsg(Vw(V)^.List, LM_INSERTITEM, -1, LongInt(@B));
@@ -16172,6 +16215,8 @@ Begin
     OB_DOSA : T := T + ' : session DOS plein '#130'cran qui d'#130'marre le DOS de la disquette A: (DOS_STARTUP_DRIVE).';
     OB_BASHFS : T := T + ' : interpr'#130'teur bash C:\BASH.EXE (plein '#130'cran).';
     OB_BASHWIN : T := T + ' : interpr'#130'teur bash C:\BASH.EXE dans une fen'#136'tre de PM (PMVIOP.DLL).';
+    OB_WINOS2FS : T := T + ' : Windows 3.1 (programmes Windows 16 bits) dans sa propre session plein '#130'cran.';
+    OB_WINOS2WIN : T := T + ' : Windows 3.1 (programmes Windows 16 bits) dans une fen'#136'tre de PM (session commune).';
   Else
     T := T + ' : objet du syst'#138'me.';
   End;
@@ -16996,6 +17041,20 @@ Begin
         { Bash en fenetre : BASH.EXE dans une fenetre de PM (PMVIOP.DLL) }
         If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
         RunWindowOf('C:\BASH.EXE', 'Bash', P);
+      End;
+    OB_WINOS2FS :
+      Begin
+        { WIN-OS/2 plein ecran : WINOS2.EXE /FS dans sa propre session
+          (VGA 640 x 480 ; Ctrl+Echap revient au bureau) }
+        If Vw(V)^.Kind = VK_DIR Then P := Vw(V)^.Path Else P := '';
+        RunTitle := 'WIN-OS/2';
+        RunProgram('C:\WINOS2.EXE', '/FS', P, False);
+        RunTitle := '';
+      End;
+    OB_WINOS2WIN :
+      Begin
+        { WIN-OS/2 en fenetre : programme de PM, session WIN-OS/2 commune }
+        RunPm('C:\WINOS2.EXE', '');
       End;
     OB_SHUTDOWN : Shutdown;
     OB_WINLIST : OpenWinList;

@@ -43,6 +43,9 @@ Program OS2KRNL;
     Partie 13e- Virtualisation materielle (KrnVirt) : AMD-V (SVM + NPT),
                 Intel VT-x (VMX + EPT, invite sans restriction) ou mode
                 virtuel 8086, pour les machines de VIRTUAL.EXE
+    Partie 13g- Hotes 16 bits de WIN-OS/2 (WINOS2.EXE) : selecteurs de la
+                LDT, appels de code 16 bits a l'anneau 3 et rappels,
+                fautes renvoyees a l'hote, KrnTaskCtl 220-227
     Video     - appel du BIOS en mode reel (KERNEL/BIOSCALL.ASM, recopie
                 en 0000:7000) et modes VESA du BIOS VBE : KrnVideo
                 (liste des modes a memoire lineaire, passage a un mode
@@ -448,6 +451,7 @@ Var
   FpuInit          : Array[0..27] Of LongInt;  { etat x87 initial (FNSAVE, 108 octets) }
   SessNoPde        : Boolean;       { SessSwap sans changer l'entree 0 }
   TkEsp0           : Array[0..MaxTasks - 1] Of LongInt;  { pile de l'anneau 0 (TSS) }
+  W16Tk            : Array[0..MaxTasks - 1] Of Byte;     { fil de code 16 bits d'un hote WIN-OS/2 (partie 13g) }
   TkFs             : Array[0..MaxTasks - 1] Of LongInt;  { selecteur FS (TIB des programmes LX) }
   { temps du processeur (Gestionnaire des taches, KrnTaskCtl 34 et 35) :
     tops de la minuterie passes processeur arrete (hlt), dans le noyau,
@@ -1513,6 +1517,11 @@ Function NeIsOs2(Buf, Size : LongInt) : LongInt; Forward;
 Function NeLoadExe(Path, CmdLine : String; Buf, Size : LongInt) : LongInt; Forward;
 Procedure NeKill(Pid : LongInt); Forward;
 Procedure NeBoot; Forward;
+{ hotes 16 bits WIN-OS/2 (partie 13g) }
+Function W16Ctl(Op, P1, P2, P3 : LongInt) : LongInt; Forward;
+Procedure W16Kill(Pid : LongInt); Forward;
+Function W16IsWin(Buf, Size : LongInt) : Boolean; Forward;
+Function W16Launch(Path, CmdLine : String) : LongInt; Forward;
 Function NeFlat(Sel, Ofs : LongInt) : LongInt; Forward;
 Function GetLogicalDrives : LongInt; Forward;
 
@@ -10201,6 +10210,13 @@ Begin
     KFree(Buf);
     Exit;
   End;
+  { programme de Windows 3.x : une session WIN-OS/2 (partie 13g) }
+  If W16IsWin(Buf, Size) Then
+  Begin
+    KFree(Buf);
+    LoadProgram := W16Launch(Path, CmdLine);
+    Exit;
+  End;
   { programme d'OS/2 au format LX }
   If LxHeader(Buf, Size) <> 0 Then
   Begin
@@ -11194,7 +11210,7 @@ Begin
   TkEsp[T] := E;
   TkProc[T] := Proc; TkStack[T] := StackBlk; TkLastErr[T] := 0; TkTid[T] := Tid;
   TkFn[T] := Fn; TkArg[T] := Arg;
-  TkFs[T] := 0; TkEsp0[T] := 0;
+  TkFs[T] := 0; TkEsp0[T] := 0; W16Tk[T] := 0;
   If (Proc >= 0) And Procs[Proc].IsLx Then TkFs[T] := Procs[Proc].LxFs;
   asm
     cli
@@ -12110,6 +12126,12 @@ Begin
   If (Op >= 60) And (Op <= 70) Then
   Begin
     KrnTaskCtl := KrnDebug(Op, P1, P2);
+    Exit;
+  End;
+  { WIN-OS/2 : hotes 16 bits (partie 13g) }
+  If (Op >= 220) And (Op <= 229) Then
+  Begin
+    KrnTaskCtl := W16Ctl(Op, P1, P2, P3);
     Exit;
   End;
   KrnTaskCtl := 0;
@@ -25123,6 +25145,7 @@ End;
 Procedure NeKill(Pid : LongInt);
 Var I : LongInt;
 Begin
+  W16Kill(Pid);
   If NeGateCode = 0 Then Exit;
   If (Pid < 0) Or (Pid >= MaxProcs) Or Not NeIs[Pid] Then Exit;
   NeIs[Pid] := False;
@@ -25800,6 +25823,553 @@ Begin
   NeLoadExe := Pid;
 End;
 { NE-FIN }
+
+{ ==================================================================== }
+{ Partie 13g - Hotes 16 bits (WIN-OS/2) : selecteurs, appels, fautes   }
+{ ==================================================================== }
+
+{ WIN-OS/2 (WINOS2.EXE) execute les programmes de Windows 3.x (NE,
+  systeme cible 2) dans son propre processus : une session WIN-OS/2 est
+  un processus, avec sa fenetre de memoire (00400000h-007FFFFFh) et ses
+  selecteurs ; un programme Windows qui plante ne fait tomber que sa
+  session. Le noyau ne fournit que le mecanisme (KrnTaskCtl 220 a 229) :
+
+    220 : le processus devient un hote 16 bits ; P1 = fonction des
+          appels d'API (Function(F) : LongInt, F = cadre de la porte),
+          P2 = fonction des fautes (Function(T) : LongInt, T = adresse de
+          trois mots : cadre, vecteur, code d'erreur ; 1 si la faute est
+          traitee et l'execution reprend). Les pages de la fenetre du
+          processus deviennent accessibles a l'anneau 3. Rend le
+          selecteur de la porte des API (mot bas) et celui de la porte de
+          retour des rappels (mot haut).
+    221 : P1 selecteurs consecutifs de la LDT, au processus (0 : plus de
+          selecteur) ; ils sont rendus a la fin du processus.
+    222 : rendre P2 selecteurs a partir de P1.
+    223 : descripteur du selecteur P1 : base P2 (adresse lineaire dans la
+          fenetre du processus), limite et acces en P3 (acces Shl 24 Or
+          limite ; acces d'un segment de l'anneau 3 : FAh code 16 bits,
+          F2h donnees 16 bits, 92h/9Ah : non present (bit 7 a 0)).
+    224 : appel de code 16 bits a l'anneau 3 : P1 = bloc (CS, IP, SS, SP,
+          DS, ES, AX, BX, CX, DX, SI, DI, BP en mots de 32 bits, puis 6
+          mots pour le noyau) ; le code revient par la porte de retour
+          (souche CALL FAR porte:0 placee par l'hote comme adresse de
+          retour) : les registres du bloc recoivent ceux du code 16 bits
+          et la fonction rend DX:AX. Les appels s'imbriquent (rappels
+          pendant un appel d'API).
+    225 : P1 <> 0 : le fil courant execute du code 16 bits (ses fautes a
+          l'anneau 3 vont a l'hote ; il est preemptible meme dans un
+          programme de PM) ; 0 : plus de code 16 bits.
+    226 : abandon : retour immediat de l'appel 224 du bloc P1 (un appel
+          du fil courant), qui rend P2 ; les appels plus profonds sont
+          oublies (fin d'une tache Windows, programme qui plante).
+    227 : session commune : P1 = 1 le processus s'inscrit comme session
+          commune ; 2 deposer la commande P2 (ASCIIZ, 255 car.) pour la
+          session commune (1 : deposee, 0 : pas de session commune ou
+          boite pleine) ; 3 l'hote retire la commande en attente dans P2
+          (1 s'il y en avait une).
+
+  Une porte d'appel de la LDT mene du code 16 bits a W16ApiC : la souche
+  de chaque fonction importee (PUSH DWORD n ; CALL FAR porte:0 ; RETF
+  taille) laisse son numero sur la pile 16 bits ; la porte le copie
+  (un mot double) dans le cadre (apres CS) et le retire au retour (RETF
+  4). Au retour, le bit 0 du mot ESP du cadre (non repris par POPAD)
+  devient la retenue (CF), pour DOS3Call : aucune instruction de la
+  souche ne la modifie ensuite. Les fautes du code 16 bits d'un fil marque (INT 21h,
+  INT 2Fh, INT 31h, CLI... sont des fautes de protection a l'anneau 3)
+  passent par des souches placees devant celles du noyau et de la
+  machine DOS. }
+
+Var
+  W16Host    : Array[0..MaxProcs - 1] Of Boolean;
+  W16Disp    : Array[0..MaxProcs - 1] Of LongInt;
+  W16TrapFn  : Array[0..MaxProcs - 1] Of LongInt;
+  W16Cur     : Array[0..MaxTasks - 1] Of LongInt;
+  W16ApiGate, W16RetGate : LongInt;
+  W16ApiCode, W16RetCode, W16EnterCode, W16LeaveCode : LongInt;
+  W16TrapVec, W16TrapErr : LongInt;
+  W16StubsOk : Boolean;
+  W16ComSer  : LongInt;                     { session commune (numero de serie) }
+  W16ComCmd  : String;
+  W16ComPend : Boolean;
+
+Procedure W16Put(Var A : LongInt; B : LongInt);
+Begin
+  Mem[0:A] := B And $FF;
+  Inc(A);
+End;
+
+Procedure W16PutD(Var A : LongInt; D : LongInt);
+Begin
+  MemL[0:A] := D;
+  A := A + 4;
+End;
+
+{ appel d'une fonction de l'hote (un argument) }
+Function W16CallHost(Fn, Arg : LongInt) : LongInt;
+Var R : LongInt;
+Begin
+  R := 0;
+  asm
+    mov eax,Arg
+    push eax
+    mov eax,Fn
+    call eax
+    add esp,4
+    mov R,eax
+  end;
+  W16CallHost := R;
+End;
+
+{ appel d'API d'un programme 16 bits : cadre (pushad, es, ds, eip, cs,
+  numero, esp, ss de l'anneau 3) }
+Procedure W16ApiC;
+Var F, P, R : LongInt;
+Begin
+  asm
+    mov eax,[ebp+8]
+    mov F,eax
+  end;
+  asm
+    sti
+  end;
+  P := CurProc;
+  R := 0;
+  If (P >= 0) And W16Host[P] And (W16Disp[P] <> 0) Then R := W16CallHost(W16Disp[P], F)
+  Else KillCurrentProcess(-1);
+End;
+
+{ retour d'un rappel 16 bits par la porte de retour }
+Procedure W16RetC;
+Var F, B, E, L : LongInt;
+Begin
+  asm
+    mov eax,[ebp+8]
+    mov F,eax
+  end;
+  B := W16Cur[CurTask];
+  If B = 0 Then
+  Begin
+    KLog('WIN-OS/2 : retour de rappel sans appel en cours');
+    KillCurrentProcess(-1);
+  End;
+  MemL[0:B + 24] := MemL[0:F + 28] And $FFFF;     { AX }
+  MemL[0:B + 28] := MemL[0:F + 16] And $FFFF;     { BX }
+  MemL[0:B + 32] := MemL[0:F + 24] And $FFFF;     { CX }
+  MemL[0:B + 36] := MemL[0:F + 20] And $FFFF;     { DX }
+  MemL[0:B + 40] := MemL[0:F + 4] And $FFFF;      { SI }
+  MemL[0:B + 44] := MemL[0:F] And $FFFF;          { DI }
+  MemL[0:B + 48] := MemL[0:F + 8] And $FFFF;      { BP }
+  MemL[0:B + 16] := MemL[0:F + 36] And $FFFF;     { DS }
+  MemL[0:B + 20] := MemL[0:F + 32] And $FFFF;     { ES }
+  MemL[0:B + 12] := MemL[0:F + 48] And $FFFF;     { SP }
+  MemL[0:B + 8] := MemL[0:F + 52] And $FFFF;      { SS }
+  MemL[0:B + 68] := (MemL[0:B + 24] And $FFFF) Or ((MemL[0:B + 36] And $FFFF) Shl 16);
+  asm
+    cli
+  end;
+  W16Cur[CurTask] := MemL[0:B + 64];
+  E := MemL[0:B + 60];
+  TkEsp0[CurTask] := E;
+  If E <> 0 Then Tss[1] := E;
+  L := W16LeaveCode;
+  asm
+    mov eax,B
+    mov ecx,L
+    jmp ecx
+  end;
+End;
+
+{ faute a l'anneau 3 d'un fil marque : cadre (pushad, es, ds, eip, cs,
+  eflags, esp, ss) }
+Procedure W16TrapC;
+Var F, V, E, P, R, K : LongInt; T : Array[0..2] Of LongInt;
+Begin
+  asm
+    mov eax,[ebp+8]
+    mov F,eax
+  end;
+  V := W16TrapVec; E := W16TrapErr;
+  asm
+    sti
+  end;
+  P := CurProc;
+  R := 0;
+  If (P >= 0) And W16Host[P] And (W16TrapFn[P] <> 0) Then
+  Begin
+    T[0] := F; T[1] := V; T[2] := E;
+    R := W16CallHost(W16TrapFn[P], LongInt(@T));
+  End;
+  If R = 0 Then
+  Begin
+    If P >= 0 Then
+    Begin
+      Inc(TrapSeq);
+      TrapProc := P;
+      If V <= 19 Then K := V Else K := 19;
+      TrapMsg := 'SYS3175 : ' + Procs[P].Name + ' (WIN-OS/2) a provoque une exception et a ete arrete. TRAP ' +
+                 HexStr(V, 4) + ' (' + ExcNames[K] + ')  CS:IP=' + HexStr(MemL[0:F + 44], 4) + ':' +
+                 HexStr(MemL[0:F + 40], 4);
+      KLog(TrapMsg);
+    End;
+    KillCurrentProcess(-1);
+  End;
+  asm
+    cli
+  end;
+End;
+
+{ Souches : entree a l'anneau 3, retour, portes, fautes }
+Const
+  W16StubMax = 4096;
+
+Procedure W16BuildStubs;
+Var A, B, I, V, Err, Orig, Common, J1, J2, J3, J4, OrigL : LongInt;
+Begin
+  If W16StubsOk Then Exit;
+  { 4 Ko : les souches font environ 1100 octets (entree, retour, porte des
+    API et 12 souches de fautes) ; un bloc de 1 Ko debordait sur l'en-tete
+    du bloc suivant du tas du noyau, et le tas etait perdu (erreur 8 au
+    chargement des programmes suivants) }
+  B := KAlloc(W16StubMax + 16);
+  If B = 0 Then Exit;
+  B := (B + 15) And Not 15;
+  { entree : [esp+4] = bloc }
+  A := B;
+  W16EnterCode := A;
+  W16Put(A, $55); W16Put(A, $53); W16Put(A, $56); W16Put(A, $57);
+  W16Put(A, $8B); W16Put(A, $74); W16Put(A, $24); W16Put(A, $14);   { mov esi,[esp+20] }
+  W16Put(A, $FA);                                                   { cli }
+  W16Put(A, $89); W16Put(A, $66); W16Put(A, 56);                    { mov [esi+56],esp }
+  W16Put(A, $8D); W16Put(A, $44); W16Put(A, $24); W16Put(A, $F0);   { lea eax,[esp-16] }
+  W16Put(A, $8B); W16Put(A, $15); W16PutD(A, LongInt(@CurTask));     { mov edx,[CurTask] }
+  W16Put(A, $89); W16Put(A, $04); W16Put(A, $95); W16PutD(A, LongInt(@TkEsp0));  { mov [TkEsp0+edx*4],eax }
+  W16Put(A, $A3); W16PutD(A, TssBase + 4);                          { mov [esp0],eax }
+  W16Put(A, $31); W16Put(A, $C0);                                   { xor eax,eax }
+  W16Put(A, $8E); W16Put(A, $E0); W16Put(A, $8E); W16Put(A, $E8);   { mov fs,ax ; mov gs,ax }
+  W16Put(A, $FF); W16Put(A, $76); W16Put(A, 8);                     { push [esi+8] SS }
+  W16Put(A, $FF); W16Put(A, $76); W16Put(A, 12);                    { push [esi+12] SP }
+  W16Put(A, $68); W16PutD(A, $202);                                 { push 202h }
+  W16Put(A, $FF); W16Put(A, $36);                                   { push [esi] CS }
+  W16Put(A, $FF); W16Put(A, $76); W16Put(A, 4);                     { push [esi+4] IP }
+  W16Put(A, $8B); W16Put(A, $46); W16Put(A, 20);                    { mov eax,[esi+20] }
+  W16Put(A, $8E); W16Put(A, $C0);                                   { mov es,ax }
+  W16Put(A, $8B); W16Put(A, $5E); W16Put(A, 28);                    { mov ebx,[esi+28] }
+  W16Put(A, $8B); W16Put(A, $4E); W16Put(A, 32);                    { mov ecx,[esi+32] }
+  W16Put(A, $8B); W16Put(A, $56); W16Put(A, 36);                    { mov edx,[esi+36] }
+  W16Put(A, $8B); W16Put(A, $7E); W16Put(A, 44);                    { mov edi,[esi+44] }
+  W16Put(A, $8B); W16Put(A, $6E); W16Put(A, 48);                    { mov ebp,[esi+48] }
+  W16Put(A, $FF); W16Put(A, $76); W16Put(A, 16);                    { push [esi+16] DS }
+  W16Put(A, $FF); W16Put(A, $76); W16Put(A, 24);                    { push [esi+24] AX }
+  W16Put(A, $8B); W16Put(A, $76); W16Put(A, 40);                    { mov esi,[esi+40] }
+  W16Put(A, $58); W16Put(A, $1F);                                   { pop eax ; pop ds }
+  W16Put(A, $CF);                                                   { iretd }
+  { sortie : EAX = bloc }
+  A := B + 128;
+  W16LeaveCode := A;
+  W16Put(A, $8B); W16Put(A, $60); W16Put(A, 56);                    { mov esp,[eax+56] }
+  W16Put(A, $5F); W16Put(A, $5E); W16Put(A, $5B); W16Put(A, $5D);
+  W16Put(A, $8B); W16Put(A, $40); W16Put(A, 68);                    { mov eax,[eax+68] }
+  W16Put(A, $FB); W16Put(A, $C3);                                   { sti ; ret }
+  { porte des API }
+  A := B + 160;
+  W16ApiCode := A;
+  W16Put(A, $1E); W16Put(A, $06); W16Put(A, $60);
+  W16Put(A, $66); W16Put(A, $B8); W16Put(A, SelData); W16Put(A, 0);
+  W16Put(A, $8E); W16Put(A, $D8); W16Put(A, $8E); W16Put(A, $C0);
+  W16Put(A, $FC); W16Put(A, $54);
+  W16Put(A, $E8); W16PutD(A, LongInt(@W16ApiC) - (A + 4));
+  W16Put(A, $83); W16Put(A, $C4); W16Put(A, 4);
+  W16Put(A, $0F); W16Put(A, $BA); W16Put(A, $64); W16Put(A, $24); W16Put(A, 12); W16Put(A, 0);  { bt [esp+12],0 }
+  W16Put(A, $61); W16Put(A, $07); W16Put(A, $1F);
+  W16Put(A, $CA); W16Put(A, 4); W16Put(A, 0);                        { retf 4 (le numero) }
+  { porte de retour des rappels }
+  A := B + 224;
+  W16RetCode := A;
+  W16Put(A, $1E); W16Put(A, $06); W16Put(A, $60);
+  W16Put(A, $66); W16Put(A, $B8); W16Put(A, SelData); W16Put(A, 0);
+  W16Put(A, $8E); W16Put(A, $D8); W16Put(A, $8E); W16Put(A, $C0);
+  W16Put(A, $FC); W16Put(A, $54);
+  W16Put(A, $E8); W16PutD(A, LongInt(@W16RetC) - (A + 4));
+  W16Put(A, $F4);                                                   { hlt (jamais atteint) }
+  { partie commune des fautes }
+  A := B + 288;
+  Common := A;
+  W16Put(A, $1E); W16Put(A, $06); W16Put(A, $60);
+  W16Put(A, $66); W16Put(A, $B8); W16Put(A, SelData); W16Put(A, 0);
+  W16Put(A, $8E); W16Put(A, $D8); W16Put(A, $8E); W16Put(A, $C0);
+  W16Put(A, $FC); W16Put(A, $54);
+  W16Put(A, $E8); W16PutD(A, LongInt(@W16TrapC) - (A + 4));
+  W16Put(A, $83); W16Put(A, $C4); W16Put(A, 4);
+  W16Put(A, $61); W16Put(A, $07); W16Put(A, $1F);
+  W16Put(A, $CF);
+  { une souche par vecteur, placee devant le gestionnaire en place }
+  A := B + 352;
+  For I := 0 To 11 Do
+  Begin
+    Case I Of
+      0 : V := 0;  1 : V := 4;  2 : V := 5;  3 : V := 6;  4 : V := 7;
+      5 : V := 10; 6 : V := 11; 7 : V := 12; 8 : V := 13; 9 : V := 14;
+      10 : V := 16;
+    Else
+      V := 17;
+    End;
+    Err := Ord(V In [10..14, 17]);
+    Orig := (LongInt(Idt[V].OfsHi) Shl 16) Or Idt[V].OfsLo;
+    SetGate(V, A);
+    W16Put(A, $F6); W16Put(A, $44); W16Put(A, $24); W16Put(A, 4 + 4 * Err); W16Put(A, 3);   { test cs,3 }
+    W16Put(A, $74); J1 := A; W16Put(A, 0);                                                 { jz orig }
+    W16Put(A, $F6); W16Put(A, $44); W16Put(A, $24); W16Put(A, 10 + 4 * Err); W16Put(A, 2);  { test VM }
+    W16Put(A, $75); J2 := A; W16Put(A, 0);                                                 { jnz orig }
+    W16Put(A, $50);                                                                         { push eax }
+    W16Put(A, $36); W16Put(A, $A1); W16PutD(A, LongInt(@CurTask));                          { mov eax,ss:[CurTask] }
+    W16Put(A, $36); W16Put(A, $80); W16Put(A, $B8); W16PutD(A, LongInt(@W16Tk)); W16Put(A, 0);  { cmp byte [W16Tk+eax],0 }
+    W16Put(A, $58);                                                                         { pop eax }
+    W16Put(A, $74); J3 := A; W16Put(A, 0);                                                 { je orig }
+    If Err <> 0 Then
+    Begin
+      W16Put(A, $36); W16Put(A, $8F); W16Put(A, $05); W16PutD(A, LongInt(@W16TrapErr));
+    End
+    Else
+    Begin
+      W16Put(A, $36); W16Put(A, $C7); W16Put(A, $05); W16PutD(A, LongInt(@W16TrapErr)); W16PutD(A, 0);
+    End;
+    W16Put(A, $36); W16Put(A, $C7); W16Put(A, $05); W16PutD(A, LongInt(@W16TrapVec)); W16PutD(A, V);
+    W16Put(A, $E9); W16PutD(A, Common - (A + 4));
+    OrigL := A;
+    Mem[0:J1] := (OrigL - (J1 + 1)) And $FF;
+    Mem[0:J2] := (OrigL - (J2 + 1)) And $FF;
+    Mem[0:J3] := (OrigL - (J3 + 1)) And $FF;
+    W16Put(A, $E9); W16PutD(A, Orig - (A + 4));
+    J4 := 0;
+  End;
+  If A - B > W16StubMax Then KLog('WIN-OS/2 : souches trop grandes (' + IntStr(A - B) + ' octets)');
+  { portes d'appel 32 bits de l'anneau 3 dans la LDT }
+  NeInit;
+  W16ApiGate := SelAlloc(1);
+  W16RetGate := SelAlloc(1);
+  If (W16ApiGate = 0) Or (W16RetGate = 0) Then Exit;
+  I := (W16ApiGate Shr 3) And $1FFF;
+  Ldt[I * 2] := (W16ApiCode And $FFFF) Or (SelCode Shl 16);
+  Ldt[I * 2 + 1] := (W16ApiCode And LongInt($FFFF0000)) Or $EC01;   { un mot double copie : le numero }
+  I := (W16RetGate Shr 3) And $1FFF;
+  Ldt[I * 2] := (W16RetCode And $FFFF) Or (SelCode Shl 16);
+  Ldt[I * 2 + 1] := (W16RetCode And LongInt($FFFF0000)) Or $EC00;
+  W16StubsOk := True;
+  KLog('WIN-OS/2 : portes ' + HexStr(W16ApiGate, 4) + ' et ' + HexStr(W16RetGate, 4));
+End;
+
+{ appel de code 16 bits (bloc B) }
+Function W16Call(B : LongInt) : LongInt;
+Var C, R : LongInt;
+Begin
+  W16Call := 0;
+  If Not W16StubsOk Then Exit;
+  MemL[0:B + 64] := W16Cur[CurTask];
+  MemL[0:B + 60] := TkEsp0[CurTask];
+  MemL[0:B + 68] := 0;
+  W16Cur[CurTask] := B;
+  C := W16EnterCode;
+  R := 0;
+  asm
+    mov eax,B
+    push eax
+    mov eax,C
+    call eax
+    add esp,4
+    mov R,eax
+  end;
+  W16Call := R;
+End;
+
+{ abandon jusqu'au bloc B (sans retour) }
+Procedure W16Unwind(B, Res : LongInt);
+Var X, E, L : LongInt;
+Begin
+  X := W16Cur[CurTask];
+  While (X <> 0) And (X <> B) Do X := MemL[0:X + 64];
+  If X = 0 Then Exit;
+  asm
+    cli
+  end;
+  MemL[0:B + 68] := Res;
+  W16Cur[CurTask] := MemL[0:B + 64];
+  E := MemL[0:B + 60];
+  TkEsp0[CurTask] := E;
+  If E <> 0 Then Tss[1] := E;
+  L := W16LeaveCode;
+  asm
+    mov eax,B
+    mov ecx,L
+    jmp ecx
+  end;
+End;
+
+{ selecteur du processus courant }
+Function W16Mine(S : LongInt) : Boolean;
+Var I : LongInt;
+Begin
+  I := (S Shr 3) And $1FFF;
+  W16Mine := ((S And 4) <> 0) And (I > 0) And (I < LdtMax) And LdtUsed[I] And
+             (CurProc >= 0) And (NeSelPid[I] = CurProc + 1);
+End;
+
+{ fin d'un processus hote : ses selecteurs, ses fils }
+Procedure W16Kill(Pid : LongInt);
+Var I : LongInt;
+Begin
+  If (Pid < 0) Or (Pid >= MaxProcs) Or Not W16Host[Pid] Then Exit;
+  W16Host[Pid] := False;
+  W16Disp[Pid] := 0; W16TrapFn[Pid] := 0;
+  If (W16ComSer <> 0) And (W16ComSer = Procs[Pid].Serial) Then
+  Begin
+    W16ComSer := 0; W16ComPend := False;
+  End;
+  For I := 1 To MaxTasks - 1 Do
+    If TkProc[I] = Pid Then
+    Begin
+      W16Tk[I] := 0; W16Cur[I] := 0;
+    End;
+  For I := 1 To 2047 Do
+    If NeSelPid[I] = Pid + 1 Then
+    Begin
+      NeSelPid[I] := 0;
+      SelFree((I Shl 3) Or 7, 1);
+    End;
+End;
+
+Function W16Ctl(Op, P1, P2, P3 : LongInt) : LongInt;
+Var P, I, S, L, Acc : LongInt;
+Begin
+  W16Ctl := 0;
+  P := CurProc;
+  If P < 0 Then Exit;
+  Case Op Of
+    220 : Begin
+            If Procs[P].PageTable = 0 Then Exit;
+            W16BuildStubs;
+            If Not W16StubsOk Then Exit;
+            If Not W16Host[P] Then
+              For I := 1 To 2047 Do
+                If NeSelPid[I] = P + 1 Then NeSelPid[I] := 0;
+            W16Host[P] := True;
+            W16Disp[P] := P1; W16TrapFn[P] := P2;
+            For I := 0 To 1023 Do
+              MemL[0:Procs[P].PageTable + I * 4] := MemL[0:Procs[P].PageTable + I * 4] Or 4;
+            FlushTlb;
+            W16Ctl := (W16ApiGate And $FFFF) Or ((W16RetGate And $FFFF) Shl 16);
+          End;
+    221 : If W16Host[P] And (P1 >= 1) And (P1 <= 64) Then
+          Begin
+            S := SelAlloc(P1);
+            If S <> 0 Then
+            Begin
+              For I := 0 To P1 - 1 Do NeSelPid[((S Shr 3) And $1FFF) + I] := P + 1;
+              W16Ctl := S;
+            End;
+          End;
+    222 : If W16Host[P] Then
+            For I := 0 To P2 - 1 Do
+              If W16Mine(P1 + I * 8) Then
+              Begin
+                NeSelPid[((P1 Shr 3) And $1FFF) + I] := 0;
+                SelFree(P1 + I * 8, 1);
+              End;
+    223 : If W16Host[P] And W16Mine(P1) Then
+          Begin
+            Acc := (P3 Shr 24) And $FF;
+            L := P3 And $FFFFFF;
+            If ((Acc And $70) <> $70) Or (P2 < ProcWinBase) Or (P2 + L >= ProcWinBase + ProcWinSize) Then Exit;
+            I := (P1 Shr 3) And $1FFF;
+            DescSet(I, P2, L, Acc);
+            W16Ctl := 1;
+          End;
+    224 : If W16Host[P] Then W16Ctl := W16Call(P1);
+    225 : If W16Host[P] Then
+          Begin
+            If P1 <> 0 Then W16Tk[CurTask] := 1 Else W16Tk[CurTask] := 0;
+            TkPreOk[CurTask] := P1 <> 0;
+            W16Ctl := 1;
+          End;
+    226 : If W16Host[P] Then W16Unwind(P1, P2);
+    227 : If W16Host[P] Or (P1 = 2) Then
+            Case P1 Of
+              1 : Begin
+                    W16ComSer := Procs[P].Serial; W16ComPend := False;
+                    W16Ctl := 1;
+                  End;
+              2 : If (W16ComSer <> 0) And (ProcBySerial(W16ComSer) >= 0) And Not W16ComPend And (P2 <> 0) Then
+                  Begin
+                    W16ComCmd := PStr(P2);
+                    W16ComPend := True;
+                    W16Ctl := 1;
+                  End;
+              3 : If W16ComPend And (W16ComSer = Procs[P].Serial) And (P2 <> 0) Then
+                  Begin
+                    PutPStr(P2, W16ComCmd, 256);
+                    W16ComPend := False;
+                    W16Ctl := 1;
+                  End;
+            End;
+  End;
+End;
+
+{ programme de Windows 3.x (NE, systeme cible 2, ou cible inconnue qui
+  importe KERNEL et USER) }
+Function W16IsWin(Buf, Size : LongInt) : Boolean;
+Var H, N, I, T : LongInt; M : String; K, U : Boolean;
+Begin
+  W16IsWin := False;
+  If (Size < 64) Or (MemW[0:Buf] <> $5A4D) Then Exit;
+  H := MemL[0:Buf + $3C];
+  If (H < 64) Or (H + 64 > Size) Then Exit;
+  If (Mem[0:Buf + H] <> Ord('N')) Or (Mem[0:Buf + H + 1] <> Ord('E')) Then Exit;
+  T := Mem[0:Buf + H + $36];
+  If T = 2 Then
+  Begin
+    W16IsWin := True;
+    Exit;
+  End;
+  If T <> 0 Then Exit;
+  N := MemW[0:Buf + H + $1E];
+  K := False; U := False;
+  For I := 0 To N - 1 Do
+  Begin
+    M := UpStr(NeStrAt(Buf + H + MemW[0:Buf + H + $2A] + MemW[0:Buf + H + MemW[0:Buf + H + $28] + I * 2]));
+    If M = 'KERNEL' Then K := True;
+    If M = 'USER' Then U := True;
+  End;
+  W16IsWin := K And U;
+End;
+
+{ lancement d'un programme Windows : WINOS2.EXE (session commune ou
+  nouvelle session) }
+Function W16Launch(Path, CmdLine : String) : LongInt;
+Var W, Args : String; K : LongInt;
+Begin
+  W16Launch := -1;
+  W := FindProgram('WINOS2.EXE');
+  If W = '' Then
+  Begin
+    ConPutLn('SYS1804: ' + Path + ' est un programme Windows : WINOS2.EXE est introuvable.');
+    LastError := ErrFileNotFound;
+    Exit;
+  End;
+  Args := Trim(CmdLine);
+  If (Length(Args) > 0) And (Args[1] = '"') Then
+  Begin
+    Args := Copy(Args, 2, 255);
+    K := Pos('"', Args);
+    If K > 0 Then Args := Copy(Args, K + 1, 255) Else Args := '';
+  End
+  Else
+  Begin
+    K := Pos(' ', Args);
+    If K > 0 Then Args := Copy(Args, K, 255) Else Args := '';
+  End;
+  Args := Trim(Args);
+  If Pos(' ', Path) > 0 Then Path := '"' + Path + '"';
+  W16Launch := LoadProgram(W, W + ' ' + Path + ' ' + Args);
+End;
 
 { ==================================================================== }
 { Partie 13e - Virtualisation materielle (KrnVirt, VIRTUAL.EXE)        }

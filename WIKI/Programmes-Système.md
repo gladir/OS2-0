@@ -1,4 +1,4 @@
-Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES et Bash. Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
+Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Architecture, Outil de migration, Virtualisation, North Commander, ScanDisk, Formatage, Copie de disque, Partitionnement des disques, Grep pour OS2Zero, Éditeur Hex, Archive compressé, Cléorium, Émulateur NES, Bash et WIN-OS/2 (plein écran et en fenêtre). Bash est décrit avec les [Commandes](Commandes), Virtualisation dans [Compatibilité et virtualisation](Compatibilité-et-virtualisation) et Architecture dans [Architecture](Architecture).
 
 **Sur cette page :**
 
@@ -15,6 +15,7 @@ Le dossier **Système OS2-Zero** du bureau regroupe les outils du système : Arc
 - [Archive compressé (APPS/ARCHIVE.PAS)](#archive-compressé-appsarchivepas)
 - [Cléorium (CLEORIUM.PAS) : gestionnaire de mots de passe](#cléorium-cleoriumpas--gestionnaire-de-mots-de-passe)
 - [Émulateur NES (NES.PAS)](#émulateur-nes-nespas)
+- [Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)](#système-os2-zero--win-os2-appswinos2pas)
 
 ## Système OS2-Zero : ScanDisk (SCANDISK.PAS)
 
@@ -472,3 +473,33 @@ Essais : <code>ARCHIVE /TEST</code> (137 étapes : création, ouverture, essai d
 <img width="640" height="480" alt="OS2-Zero : Émulateur NES, À propos" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/NES_APROPOS.png" />
 
 <b>Essais</b> : dans QEMU, <code>NES /TEST</code> donne 0 différence sur les 8 991 lignes du journal de référence nestest, « All 16 tests passed » pour les instructions officielles et « Passed » pour un essai du MMC3 ; sans affichage, environ 101 images par seconde ; dans la fenêtre, 59 images par seconde. Clavier, manette (essayée avec une tablette USB de QEMU) et son (Sound Blaster 16, enregistré par QEMU) vérifiés. Restent imparfaits : trois essais de précision (minutage des lignes du MMC3, cadences du DMC, instant exact du vblank) et de petits trous dans le son quand l'émulation tombe sous 60 images par seconde.
+
+## Système OS2-Zero : WIN-OS/2 (APPS/WINOS2.PAS)
+
+<b>Nouveau.</b> Comme dans OS/2 Warp 3, le dossier <b>Système OS2-Zero</b> a deux objets <b>WIN-OS/2 plein écran</b> et <b>WIN-OS/2 en fenêtre</b> (<code>C:\WINOS2.EXE</code>). WIN-OS/2 est un Windows 3.1 écrit entièrement en Pascal, en un seul fichier : il exécute les programmes écrits pour <b>Windows 3.0 et 3.1</b> (exécutables 16 bits au format NE, système cible 2, et leurs DLL NE) dans des <b>sessions isolées</b>. Aucun fichier, aucune ressource ni aucun logo de Microsoft n'est fourni : les modules du système Windows sont des fonctions Pascal 32 bits de <code>WINOS2.EXE</code>.
+
+<ul>
+	<li><b>WIN-OS/2 en fenêtre</b> : le bureau Windows s'ouvre dans une fenêtre de Presentation Manager (image 8 bits recopiée par <code>GpiDrawBits</code>) ; c'est la <b>session commune</b>, qui reçoit les programmes Windows lancés ensuite. Le menu système de la fenêtre de PM ferme la session, après une confirmation ; <b>Alt+F4</b> est rendu au programme Windows actif.</li>
+	<li><b>WIN-OS/2 plein écran</b> : <code>WINOS2 /FS</code> dans sa propre session du noyau, en VGA 640 × 480 (16 couleurs), avec la souris et le clavier de la session. <b>Ctrl+Échap</b> revient au bureau ; la session paraît dans la <b>Liste des fenêtres</b> sous le nom « WIN-OS/2 (plein écran) » (<b>Corrigé</b> : la liste ne montrait que les sessions plein écran en mode texte), et <b>Alt+Échap</b> fait le tour des sessions.</li>
+	<li><b>Sessions isolées</b> : une session WIN-OS/2 est un processus <code>WINOS2.EXE</code>. Ses programmes partagent sa mémoire, comme sous Windows 3.1 (une tâche Windows est un fil, un verrou donne le multitâche coopératif de Windows 3.1), mais une autre session est un autre processus. Le code 16 bits tourne à l'anneau 3 ; une faute y fait paraître la boîte <b>Erreur d'application</b> et n'arrête que la tâche fautive : la session, les autres sessions et le bureau continuent.</li>
+	<li><b>Lancement</b> : un programme Windows (un <code>.EXE</code> au format NE de Windows) lancé de CMD.EXE, de l'Explorateur ou du bureau est confié par le noyau à <code>WINOS2.EXE</code> (partie 13g). Ligne de commande : <code>WINOS2 [/FS] [/SEP] [/TEST] [PROG.EXE [arguments]]</code> ; sans <b>/SEP</b>, le programme va dans la session commune si elle existe ; <b>/SEP</b> ouvre toujours une <b>session distincte</b> (titre « WIN-OS/2 (session distincte) ») ; <b>/TEST</b> écrit un journal sur COM1.</li>
+	<li><b>Fonctions de Windows</b> : modules KERNEL (≈ 157 fonctions), USER (≈ 297), GDI (≈ 169), KEYBOARD, SOUND, SYSTEM, WIN87EM, COMMDLG, SHELL, TOOLHELP, VER, LZEXPAND et MMSYSTEM (surtout des souches), appelés par module et ordinal : ressources NE, tas global et local, sélecteurs, rappels, messages, minuteries, presse-papiers, fichiers (INT 21h, DOS3Call), fichiers INI, MDI, boîtes de dialogue et contrôles BUTTON, EDIT, LISTBOX, COMBOBOX, STATIC et SCROLLBAR.</li>
+	<li><b>Gestionnaire de programmes</b> (menus Fichier, Options, Fenêtre, Aide) : groupes <b>Principal</b> (Gestionnaire de fichiers, Liste des tâches, Exécuter..., Lisez-moi WIN-OS/2), <b>Accessoires</b> (Bloc-notes, Horloge, Calculatrice), <b>Jeux</b> (Taquin) et <b>Applications</b> (programmes NE trouvés dans <code>C:\WINOS2</code> et <code>C:\</code>) ; les éléments ajoutés sont gardés dans <code>C:\WINOS2\PROGMAN.INI</code>. Ces programmes sont des fenêtres écrites en Pascal, à l'apparence de Windows 3.1 et en français.</li>
+	<li><b>Liste des tâches</b> (double clic sur le fond du bureau Windows) : Basculer vers, Fin de tâche, Cascade, Mosaïque, Réorganiser.</li>
+	<li><b>Limites</b> : pas d'aide WinHelp ni d'impression ; MMSYSTEM et le son sont surtout des souches ; pas d'OLE ni de DDE avancé ; 16 couleurs en plein écran ; une tâche 16 bits bloquée qui garde le verrou fige sa session (pas les autres) ; sur le CD en direct, C: n'a pas de place libre et l'enregistrement d'un fichier échoue (WIN-OS/2 le signale par une boîte de message).</li>
+</ul>
+
+<img width="640" height="480" alt="OS2-Zero : objets WIN-OS/2 plein écran et WIN-OS/2 en fenêtre dans le dossier Système OS2-Zero" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_OBJETS.png" />
+<img width="640" height="480" alt="OS2-Zero : WIN-OS/2 en fenêtre : Gestionnaire de programmes, groupe Accessoires et Horloge" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_FENETRE.png" />
+<img width="640" height="480" alt="OS2-Zero : un programme Windows 3.x (NE) dans la session WIN-OS/2 en fenêtre" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_DEMO.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Erreur d'application de WIN-OS/2 : seule la tâche fautive est arrêtée" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_ERREUR.png" />
+<img width="640" height="480" alt="OS2-Zero : Liste des tâches de WIN-OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_TACHES.png" />
+<img width="640" height="480" alt="OS2-Zero : Lisez-moi WIN-OS/2 dans le Bloc-notes" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_LISEZMOI.png" />
+<img width="640" height="480" alt="OS2-Zero : Gestionnaire de fichiers de WIN-OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_FICHIERS.png" />
+<img width="640" height="480" alt="OS2-Zero : boîte Quitter Windows de WIN-OS/2" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_QUITTER.png" />
+<img width="640" height="480" alt="OS2-Zero : session WIN-OS/2 distincte (WINOS2 /SEP)" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_DISTINCTE.png" />
+<img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran : Calculatrice" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_PLEINECRAN.png" />
+<img width="640" height="480" alt="OS2-Zero : WIN-OS/2 plein écran : programme Windows 3.x" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_PLEINECRAN_DEMO.png" />
+<img width="640" height="480" alt="OS2-Zero : Liste des fenêtres du bureau avec la session WIN-OS/2 plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/WINOS2_LISTE.png" />
+
+<b>Essais</b> (QEMU, 128 Mo) : les deux objets du dossier ouvrent WIN-OS/2 en fenêtre et en plein écran, en même temps ; Ctrl+Échap, puis la Liste des fenêtres, ramène à la session plein écran. Un programme Windows d'essai, compilé pour Windows 3.1 et non livré, a été lancé en fenêtre, en plein écran, par la boîte Exécuter et depuis CMD (deux fois de suite, confié à la session commune) : fenêtre, menus, dessin GDI, minuterie ; sa faute volontaire (faute de page) donne la boîte Erreur d'application et la session continue. Liste des tâches (Fin de tâche), Bloc-notes, Horloge, Calculatrice (1/7 et 12*12 au clavier en plein écran), Gestionnaire de fichiers (394 fichiers de C:\), session distincte fermée sans toucher la session commune, Quitter Windows. Pas encore essayé : un disque dur installé (enregistrement de fichiers).

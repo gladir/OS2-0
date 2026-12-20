@@ -11,6 +11,7 @@ OS2-Zero exécute d'autres programmes que les siens : les programmes **MS-DOS** 
 - [Paramètres DOS d'un objet programme (comme OS/2 Warp 3)](#paramètres-dos-dun-objet-programme-comme-os2-warp-3)
 - [DOS à partir de A: (DOS_STARTUP_DRIVE)](#dos-à-partir-de-a-dos_startup_drive)
 - [Programmes d'OS/2 2.x (LX) et d'OS/2 1.x (NE 16 bits)](#programmes-dos2-2x-lx-et-dos2-1x-ne-16-bits)
+- [Programmes Windows 3.x (NE) : WIN-OS/2](#programmes-windows-3x-ne--win-os2)
 - [IBM Works sous OS/2-0](#ibm-works-sous-os2-0)
 - [Virtualisation (APPS/VIRTUAL.PAS) : machines de VirtualBox par AMD-V, Intel VT-x ou mode V86](#virtualisation-appsvirtualpas--machines-de-virtualbox-par-amd-v-intel-vt-x-ou-mode-v86)
 
@@ -307,6 +308,16 @@ Pour exécuter les vrais programmes d'OS/2 (pas seulement ceux compilés par OS2
 	<tr><td><b>LX</b> (OS/2 2.x, 32 bits ; partie 13c du noyau)</td><td>Objets et pages (normales, itérées EXEPACK 1 et EXEPACK 2), corrections internes et importations (par ordinal ou par nom), table des points d'entrée, ressources ; programme dans la fenêtre du processus (00400000h), DLL dans la région des DLL (_DLL_InitTerm appelée). Le HMODULE est un en-tête PE synthétique (exportations et ressources), si bien que DosQueryProcAddr, DosGetResource et WinLoadString fonctionnent tels quels ; TIB et PIB par FS, convention _System. Une importation inconnue reçoit une souche qui l'écrit dans le journal du noyau.</td></tr>
 	<tr><td><b>NE</b> (OS/2 1.x, 16 bits ; partie 13d du noyau et <b>DLL/API16.PAS</b>)</td><td>Comme OS/2 2.x, OS/2-0 exécute les programmes 16 bits d'OS/2 1.x : segments (normaux et itérés) dans la fenêtre du processus, un sélecteur de la LDT (16 bits, anneau 3) par segment, corrections internes et importations (DOSHUGEINCR et DOSHUGESHIFT sont des constantes). Le programme s'exécute à l'<b>anneau 3</b> (pile de l'anneau 0 par fil dans la TSS) ; chaque fonction du système qu'il importe reçoit une souche 16 bits (<code>mov ax,n ; call far porte:0 ; retf taille</code>) et une <b>porte d'appel</b> de la LDT mène au noyau, qui appelle la fonction de <b>API16.DLL</b> : arguments lus sur la pile 16 bits (convention Pascal), pointeurs 16:16 convertis (KrnTaskCtl 30), structures de 16 bits traduites (FILESTATUS, FILEFINDBUF...), puis appel des fonctions 32 bits de DOSCALLS, VIOCALLS, KBDCALLS, NLS et MSG. DosAllocSeg, DosReallocSeg, DosFreeSeg, DosCreateThread (fils 16 bits, DS et ES du créateur) et DosExit sont faits par le noyau ; sémaphores en mémoire (DosSemSet, DosSemClear, DosSemWait), fichiers (DosOpen2, DosRead, DosWrite, DosChgFilePtr, DosFindFirst2, DosQPathInfo, DosSetFileInfo...), messages liés au programme (DosGetMessage avec segment de messages), écran et clavier VIO. Environ 50 fonctions sont fournies ; une fonction absente est signalée dans le journal du noyau.</td></tr>
 </table>
+
+## Programmes Windows 3.x (NE) : WIN-OS/2
+
+<b>Nouveau.</b> Les programmes écrits pour <b>Windows 3.0 et 3.1</b> (exécutables NE dont le système cible est Windows) s'exécutent dans <b>WIN-OS/2</b> (<code>APPS/WINOS2.PAS</code>, objets « WIN-OS/2 plein écran » et « WIN-OS/2 en fenêtre » du dossier Système OS2-Zero, décrits dans [Programmes du dossier Système](Programmes-Système#système-os2-zero--win-os2-appswinos2pas)). Comme sous Windows 3.0 et 3.1 dans OS/2 Warp, chaque session WIN-OS/2 est isolée : c'est un processus <code>WINOS2.EXE</code>, avec sa fenêtre de mémoire et ses sélecteurs.
+
+<ul>
+	<li><b>Chargement</b> : <code>LoadProgram</code> reconnaît un NE de Windows (<code>W16IsWin</code>) et le confie à <code>WINOS2.EXE</code> (<code>W16Launch</code>, partie 13g du noyau) : à la session commune si elle est ouverte, sinon à une nouvelle session. Un NE d'OS/2 1.x continue d'aller à API16.DLL (section précédente).</li>
+	<li><b>Mécanisme du noyau</b> (<code>KrnTaskCtl</code> 220 à 227) : 220 portes d'appel et souches de la LDT, 221 à 223 sélecteurs (allouer, libérer, régler la base et la limite), 224 appel de code 16 bits à l'anneau 3, 225 et 226 marque et déroulement pour les rappels imbriqués, 227 session commune (inscrire, confier, prendre). Les appels du programme Windows passent par une porte d'appel vers les modules KERNEL, USER, GDI... écrits en Pascal dans <code>WINOS2.EXE</code> ; une faute de l'anneau 3 est renvoyée à WINOS2, qui n'arrête que la tâche fautive.</li>
+	<li><b>Plein écran</b> : la session a l'écran VGA (mode 12h), la souris (<code>KrnMouRead</code>) et le clavier (<code>KrnKbdRead</code>) du noyau. <b>Corrigé</b> (<code>DLL/MOUCALLS.PAS</code>) : la file de la souris du noyau est commune à toutes les sessions et Presentation Manager la lisait encore en arrière-plan, ce qui faisait perdre des déplacements au programme plein écran ; un programme de la session de PM ne la lit plus quand une autre session a l'écran.</li>
+</ul>
 
 ## IBM Works sous OS/2-0
 

@@ -15,6 +15,7 @@
     DLL           Couches des DLL, Chargement d'un module, Presentation Manager
     Systemes de fichiers   FAT16, HPFS, NTFS, FAT32, Routeur IFS
     Applications  Application DOS, Application OS/2 32 bits, OS/2 1.x (NE),
+                  Application Windows 3.x (WIN-OS/2),
                   Programmes compresses (format OS2Z de MKZEXE)
     Serveur       Pile TCP/IP, Services reseau (WEBSRV, SSHSRV, RDPSRV)
     Jeux          Architecture d'un jeu, Catalogue des jeux, Jeux en ligne
@@ -525,7 +526,7 @@ Begin
   ArCmd('+|#GP -> moniteur de la VDM. API absente : SYS1804.');
   ArCmd('B|6|202|306|97|M|KrnTaskCtl(op, p1, p2, p3)|0 c'#130'der, 1 fil, 2 attendre, 5 tuer|4 sans pr'#130'e' +
     'mption, 15-17 gros blocs|21 texte SYS3175, 30 NE 16:16|34/35 Gest. des t'#131'ches, 37 fil PM|60-70' +
-    ' d'#130'bogueur (DR0, pas '#133' pas)');
+    ' d'#130'bogueur, 220-227 WIN-OS/2');
   ArCmd('B|320|202|306|97|O|KrnSesCtl(op, p1, p2)|3 avant-plan, 4 cr'#130'er, 5 session PM|12 session du' +
     ' prochain lancement|18/19 '#130'cran et touches (PMVIOP)|21 souris DOS, 24 Ctrl+Alt+Suppr|25-29' +
     ' pseudo-terminaux (SSHSRV)');
@@ -1110,7 +1111,7 @@ Begin
 End;
 
 Const
-  NVues = 25;
+  NVues = 26;
 
 { 23. Systemes de fichiers : FAT32 }
 Procedure Vue23;
@@ -1187,6 +1188,27 @@ Begin
   ArCmd('L|6|374|K|MKZEXE /D rend les programmes d''origine (PYTHON3.EXE pour OS/2 Warp)');
 End;
 
+{ 26. Applications : Application Windows 3.x (APPS/WINOS2.PAS, partie
+  13g de KERNEL/OS2KRNL.PAS : W16Launch, KrnTaskCtl 220 a 227) }
+Procedure Vue26;
+Begin
+  ArCmd('H|Application Windows 3.x (NE 16 bits) : WIN-OS/2');
+  ArCmd('B|6|22|196|97|B|Programme Windows|NE, syst'#138'me cible 2|segments 16 bits : LDT|anneau 3, fen'#136'tre du|  processus WINOS2.EXE');
+  ArCmd('B|214|22|196|97|M|Lancement|CMD, bureau, EXPLORER|LoadProgram : NE Win|  -> W16Launch (13g)|WINOS2 [/FS] [/SEP]');
+  ArCmd('B|422|22|204|97|R|Noyau : partie 13g|KrnTaskCtl 220 '#133' 227|s'#130'lecteurs, appel 16 b.|porte d''appel des API|fautes -> WINOS2.EXE');
+  ArCmd('A|K|202|70|214|70');
+  ArCmd('A|K|410|70|422|70');
+  ArCmd('B|6|127|620|82|N|WINOS2.EXE : une session = un processus (fen'#136'tre 00400000h)');
+  ArCmd('+|KERNEL USER GDI KEYBOARD SOUND SYSTEM WIN87EM COMMDLG SHELL TOOLHELP VER|LZEXPAND MMSYSTEM : fonctions Pascal 32 bits (module et ordinal)');
+  ArCmd('+|t'#131'che Windows = fil ; un verrou : multit'#131'che coop'#130'ratif de Windows 3.1');
+  ArCmd('A|R|524|119|524|127');
+  ArCmd('B|6|217|306|112|G|Affichage|en fen'#136'tre : fen'#136'tre de PM|  image 8 bits -> GpiDrawBits|plein '#130'cran : session du noyau|  VGA 12h, KrnMouRead, KrnKbdRead|Alt+F4 rendu '#133' la session');
+  ArCmd('B|320|217|306|112|O|Isolation|faute 16 bits : la t'#131'che seule|  (bo'#140'te Erreur d''application)|session = processus : PM et|  les autres sessions continuent|commune (KrnTaskCtl 227) ou /SEP');
+  ArCmd('A|N|159|209|159|217');
+  ArCmd('A|N|473|209|473|217');
+  ArCmd('B|6|337|620|61|K|Gestionnaire de programmes (t'#131'che 0, fen'#136'tres en Pascal)|Principal, Accessoires, Jeux, Applications ; Bloc-notes, Horloge,|Calculatrice, Taquin, Gestionnaire de fichiers, Liste des t'#131'ches');
+End;
+
 Procedure Vue(N : LongInt);
 Begin
   Case N Of
@@ -1215,6 +1237,7 @@ Begin
     23 : Vue23;
     24 : Vue24;
     25 : Vue25;
+    26 : Vue26;
   End;
 End;
 
@@ -1247,6 +1270,7 @@ Begin
     23 : VueNom := 'FAT32';
     24 : VueNom := 'Jeux en ligne';
     25 : VueNom := 'Programmes compress'#130's';
+    26 : VueNom := 'Application Windows 3.x';
   End;
 End;
 
@@ -1279,6 +1303,7 @@ Begin
     23 : VueMenu := 'Syst'#138'mes de fichiers';
     24 : VueMenu := 'Jeux';
     25 : VueMenu := 'Applications';
+    26 : VueMenu := 'Applications';
   End;
 End;
 
@@ -1477,6 +1502,7 @@ Begin
   MAdd(cmVue + 15, '~Application DOS');
   MAdd(cmVue + 16, '~Application OS/2 32 bits');
   MAdd(cmVue + 17, '~Application OS/2 1.x');
+  MAdd(cmVue + 26, 'Application ~Windows 3.x');
   MAdd(0, '');
   MAdd(cmVue + 25, 'Programmes ~compress'#130's');
   MSubEnd;

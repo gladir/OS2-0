@@ -4629,6 +4629,21 @@ redefinissable, plein ecran (Alt+Entree). Fichier - Ouvrir une ROM ;
 demonstration originale C:\NES\OS2DEMO.NES (aucune ROM commerciale).
 NES /? ; NES /TEST rom [journal] : essai sans fenetre sur COM1.
 
+WIN-OS/2 (WINOS2.EXE, dossier Systeme OS2-Zero)
+-----------------------------------------------
+Windows 3.1 ecrit en Pascal : execute les programmes Windows 3.0 et 3.1
+(16 bits, format NE) dans des sessions isolees. WIN-OS/2 en fenetre ouvre
+le bureau Windows dans une fenetre de PM ; WIN-OS/2 plein ecran l'ouvre
+dans sa propre session (Ctrl+Echap revient au bureau, la Liste des
+fenetres y ramene). Un programme Windows lance de CMD ou du bureau va
+dans la session commune ; WINOS2 /SEP PROG.EXE ouvre une session
+distincte ; WINOS2 /FS : plein ecran ; /TEST : journal sur COM1. Un
+programme qui plante ne ferme que sa tache (boite Erreur d'application).
+Gestionnaire de programmes, Bloc-notes, Horloge, Calculatrice, Taquin,
+Gestionnaire de fichiers, Liste des taches (double clic sur le fond).
+Aucun fichier de Microsoft n'est fourni. Pas encore : WinHelp,
+impression, son.
+
 Calendrier (CALENDAR.EXE, dossier Productivite)
 -----------------------------------------------
 Calendrier gregorien des annees 1 a 9999 aux menus d'OS/2 : vues Mois

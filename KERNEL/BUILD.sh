@@ -744,6 +744,14 @@ echo "== VIEW (OS2PC : APPS/VIEW.PAS ; IPFC : CMDREF.INF, VIEW.INF)"
 echo "== Flight (OS2PC : APPS/FLIGHT.PAS, FLIGHT.PAS du depot AVIONIX)"
 "$W/os2pc" -Q "$ROOT/APPS/FLIGHT.PAS" "$W/cd/FLIGHT.EXE" > "$W/FLIGHT.log" 2>&1 || { cat "$W/FLIGHT.log"; exit 1; }
 Exemples FLIGHT "$ROOT"/IMAGE/FLIGHT/*.FLT
+# WIN-OS/2 (dossier Systeme OS2-Zero) : un seul source, APPS/WINOS2.PAS ;
+# Windows 3.1 ecrit en Pascal pour les programmes Windows 16 bits (NE) :
+# modules KERNEL, USER, GDI... en Pascal, sessions isolees en fenetre de PM
+# ou plein ecran (/FS), session commune ou distincte (/SEP), Gestionnaire de
+# programmes et accessoires ; le noyau (partie 13g, KrnTaskCtl 220 a 227)
+# confie a WINOS2.EXE un programme Windows lance de CMD ou du bureau
+echo "== WIN-OS/2 (OS2PC : APPS/WINOS2.PAS)"
+"$W/os2pc" -Q "$ROOT/APPS/WINOS2.PAS" "$W/cd/WINOS2.EXE" > "$W/WINOS2.log" 2>&1 || { cat "$W/WINOS2.log"; exit 1; }
 echo "== Session DOS : TESTVDM.EXE (programme MS-DOS 16 bits, OS2PC -CD)"
 "$W/os2pc" -Q -CD "$ROOT/DLL/TESTVDM.PAS" "$W/cd/TESTVDM.EXE"
 cp "$ROOT"/IMAGE/SONS/*.WAV "$W/cd/"
