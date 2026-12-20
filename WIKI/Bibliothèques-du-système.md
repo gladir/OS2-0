@@ -34,6 +34,8 @@ Le programme <b>DLL/TESTDOS.PAS</b> vérifie un échantillon de ces fonctions so
 
 <b>Nouveau (roumain).</b> Pays 040 (Roumanie, lei) pour <code>DosQueryCtryInfo</code> et <code>COUNTRY=</code> ; <code>DosSetProcessCp</code> accepte la page 852 et <code>DosMapCase</code> met en majuscules ses lettres (ă -> Ă, ş -> Ş, ţ -> Ţ...). Voir [Roumain](Installation#roumain-nouveau).
 
+<b>Nouveau (trente-deux langues).</b> Vingt pays de plus pour <code>DosQueryCtryInfo</code> et <code>COUNTRY=</code>, chacun avec son format de date, sa monnaie et ses séparateurs : 030 Grèce, 036 Hongrie, 048 Pologne, 060 Malaisie, 062 Indonésie, 066 Thaïlande, 084 Viêt Nam, 090 Turquie, 091 Inde, 092 Pakistan, 359 Bulgarie, 370 Lituanie, 380 Ukraine, 385 Croatie, 386 Slovénie, 421 Tchéquie, 422 Slovaquie, 880 Bangladesh, 972 Israël et 997 Kazakhstan (031 Pays-Bas, 047 Norvège et 358 Finlande existaient déjà). <code>DosSetProcessCp</code> (et donc <code>CHCP</code>) accepte les pages 857 (turc), 869 (grec), 862 (hébreu), 874 (thaï), 921 (balte), 1125 (ukrainien), 1048 (kazakh), 1258 (vietnamien), 1006 (ourdou) et les pages ISCII 57002 à 57011 (écritures de l'Inde), dont PMWIN a les polices (fonction <code>CpSbNew</code>) ; une page inconnue est toujours refusée (<code>CHCP 999</code> : SYS1023). <code>DosMapCase</code> met en majuscules les lettres des neuf nouvelles pages à un octet (table <code>UpNewTab</code>, écrite par [TOOLS/MKSBCS.PY](https://github.com/gladir/OS2-0/blob/main/TOOLS/MKSBCS.PY)) ; l'hébreu, l'ourdou, le thaï et les pages ISCII n'ont pas de casse. Voir [Trente-deux nouvelles langues](Installation#trente-deux-nouvelles-langues-nouveau).
+
 ## Bibliothèque FKA.DLL
 
 
