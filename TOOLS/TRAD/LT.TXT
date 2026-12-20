@@ -470,6 +470,13 @@ DA5AF8	Žymėti ~viską
 7DDEC1	Atn~aujinti
 CB7ACA	Iš~trinti...
 11AB0E	~Pervardyti...
+70E7E5	Bash visame ekrane
+8D4F99	Bash langas
+F35553	WIN-OS/2 visame ekrane
+2FE9EB	WIN-OS/2 langas
+CE79F9	Zero PowerSheller visame ekrane
+B0CF5B	Zero PowerSheller langas
+355AD3	DOS iš A:
 [LAUNCHPAD]
 247EAE	Atnaujinti
 FFE849	Įtraukti į LaunchPad

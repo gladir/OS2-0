@@ -470,6 +470,13 @@ DA5AF8	~Барлығын таңдау
 7DDEC1	Ж~аңарту
 CB7ACA	Ж~ою...
 11AB0E	Атын ~өзгерту...
+70E7E5	Толық экранды Bash
+8D4F99	Bash терезесі
+F35553	Толық экранды WIN-OS/2
+2FE9EB	WIN-OS/2 терезесі
+CE79F9	Толық экранды Zero PowerSheller
+B0CF5B	Zero PowerSheller терезесі
+355AD3	A: дискісінен DOS
 [LAUNCHPAD]
 247EAE	Жаңарту
 FFE849	LaunchPad-қа қосу

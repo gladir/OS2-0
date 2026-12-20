@@ -470,6 +470,13 @@ DA5AF8	Chọn ~tất cả
 7DDEC1	Làm ~tươi
 CB7ACA	~Xóa...
 11AB0E	Đổi ~tên...
+70E7E5	Bash toàn màn hình
+8D4F99	Cửa sổ Bash
+F35553	WIN-OS/2 toàn màn hình
+2FE9EB	Cửa sổ WIN-OS/2
+CE79F9	Zero PowerSheller toàn màn hình
+B0CF5B	Cửa sổ Zero PowerSheller
+355AD3	DOS từ A:
 [LAUNCHPAD]
 247EAE	Làm tươi
 FFE849	Thêm vào LaunchPad

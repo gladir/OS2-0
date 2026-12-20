@@ -470,6 +470,13 @@ DA5AF8	Zaznacz ~wszystko
 7DDEC1	O~dśwież
 CB7ACA	~Usuń...
 11AB0E	Zmień ~nazwę...
+70E7E5	Bash na pełnym ekranie
+8D4F99	Okno Bash
+F35553	WIN-OS/2 na pełnym ekranie
+2FE9EB	Okno WIN-OS/2
+CE79F9	Zero PowerSheller na pełnym ekranie
+B0CF5B	Okno Zero PowerSheller
+355AD3	DOS z dyskietki A:
 [LAUNCHPAD]
 247EAE	Odśwież
 FFE849	Dodaj do LaunchPada

@@ -472,6 +472,13 @@ DA5AF8	เลือกทั้งหมด(~A)
 7DDEC1	รีเฟรช(~R)
 CB7ACA	ลบ(~D)...
 11AB0E	เปลี่ยนชื่อ(~N)...
+70E7E5	Bash เต็มจอ
+8D4F99	หน้าต่าง Bash
+F35553	WIN-OS/2 เต็มจอ
+2FE9EB	หน้าต่าง WIN-OS/2
+CE79F9	Zero PowerSheller เต็มจอ
+B0CF5B	หน้าต่าง Zero PowerSheller
+355AD3	DOS จาก A:
 [LAUNCHPAD]
 247EAE	รีเฟรช
 FFE849	เพิ่มลงใน LaunchPad

@@ -5764,3 +5764,13 @@ completion par Tab, Ctrl+C, aide en francais (Get-Help). Options :
 ZPSHELL -Command texte, ZPSHELL -File script.ps1, ZPSHELL /TEST (essais
 C:\ZPSHELL\TESTS.PS1, resultat sur COM1). Exemples dans
 C:\ZPSHELL\EXEMPLE.PS1.
+
+Langues du bureau : LaunchPad et nouveaux objets (corrige)
+----------------------------------------------------------
+
+Dans les trente-deux nouvelles langues, les textes du LaunchPad
+pouvaient etre pris l'un pour l'autre (tables de TOOLS/MKSHELTX.PY et
+TOOLS/MKLANGS.PY qui ne concordaient plus). Les objets Bash, WIN-OS/2
+et Zero PowerSheller (plein ecran et en fenetre) sont traduits dans ces
+langues, et "DOS a partir de A:" dans les 47 langues (il restait en
+francais, avec un caractere faux en page 852).

@@ -467,6 +467,13 @@ DA5AF8	Selecciona-ho ~tot
 7DDEC1	~Actualitza
 CB7ACA	~Suprimeix...
 11AB0E	Canvia el ~nom...
+70E7E5	Bash a pantalla completa
+8D4F99	Finestra Bash
+F35553	WIN-OS/2 a pantalla completa
+2FE9EB	Finestra WIN-OS/2
+CE79F9	Zero PowerSheller a pantalla completa
+B0CF5B	Finestra Zero PowerSheller
+355AD3	DOS des d'A:
 [LAUNCHPAD]
 247EAE	Actualitza
 FFE849	Afegeix al LaunchPad

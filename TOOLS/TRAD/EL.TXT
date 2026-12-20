@@ -470,6 +470,13 @@ DA5AF8	Επιλογή ~όλων
 7DDEC1	Ανα~νέωση
 CB7ACA	~Διαγραφή...
 11AB0E	Με~τονομασία...
+70E7E5	Bash σε πλήρη οθόνη
+8D4F99	Παράθυρο Bash
+F35553	WIN-OS/2 σε πλήρη οθόνη
+2FE9EB	Παράθυρο WIN-OS/2
+CE79F9	Zero PowerSheller σε πλήρη οθόνη
+B0CF5B	Παράθυρο Zero PowerSheller
+355AD3	DOS από το A:
 [LAUNCHPAD]
 247EAE	Ανανέωση
 FFE849	Προσθήκη στο LaunchPad

@@ -470,6 +470,13 @@ DA5AF8	~Tümünü seç
 7DDEC1	~Yenile
 CB7ACA	~Sil...
 11AB0E	Yeniden ~adlandır...
+70E7E5	Tam ekran Bash
+8D4F99	Bash penceresi
+F35553	Tam ekran WIN-OS/2
+2FE9EB	WIN-OS/2 penceresi
+CE79F9	Tam ekran Zero PowerSheller
+B0CF5B	Zero PowerSheller penceresi
+355AD3	A: sürücüsünden DOS
 [LAUNCHPAD]
 247EAE	Yenile
 FFE849	LaunchPad'e ekle

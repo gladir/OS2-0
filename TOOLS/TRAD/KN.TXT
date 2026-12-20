@@ -470,6 +470,13 @@ DA5AF8	ಎಲ್ಲ ಆರಿಸು(~A)
 7DDEC1	ನವೀಕರಿಸು(~R)
 CB7ACA	ಅಳಿಸು(~D)...
 11AB0E	ಹೆಸರು ಬದಲಿಸು(~N)...
+70E7E5	ಪೂರ್ಣ ಪರದೆ Bash
+8D4F99	Bash ಕಿಟಕಿ
+F35553	ಪೂರ್ಣ ಪರದೆ WIN-OS/2
+2FE9EB	WIN-OS/2 ಕಿಟಕಿ
+CE79F9	ಪೂರ್ಣ ಪರದೆ Zero PowerSheller
+B0CF5B	Zero PowerSheller ಕಿಟಕಿ
+355AD3	A: ನಿಂದ DOS
 [LAUNCHPAD]
 247EAE	ನವೀಕರಿಸು
 FFE849	LaunchPad ಗೆ ಸೇರಿಸು

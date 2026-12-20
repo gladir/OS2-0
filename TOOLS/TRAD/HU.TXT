@@ -470,6 +470,13 @@ DA5AF8	~Az összes kijelölése
 7DDEC1	F~rissítés
 CB7ACA	~Törlés...
 11AB0E	Át~nevezés...
+70E7E5	Bash teljes képernyőn
+8D4F99	Bash-ablak
+F35553	WIN-OS/2 teljes képernyőn
+2FE9EB	WIN-OS/2-ablak
+CE79F9	Zero PowerSheller teljes képernyőn
+B0CF5B	Zero PowerSheller-ablak
+355AD3	DOS az A: meghajtóról
 [LAUNCHPAD]
 247EAE	Frissítés
 FFE849	Hozzáadás a LaunchPadhez

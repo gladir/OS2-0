@@ -367,71 +367,77 @@ Begin
   For J := 1 To Length(S) Do H := (H * 31 + Ord(S[J])) And $FFFF;
   Case H Mod 512 Of
     5 :
-      If S = 'Actualiser' Then TrIdx := 3;
+      If S = 'Actualiser' Then TrIdx := 6;
+    12 :
+      If S = 'Syst'#$8A'me OS2-Zero' Then TrIdx := 5;
     31 :
-      If S = 'Le bureau (PMSHELL) ne r'#$82'pond pas.' Then TrIdx := 18;
+      If S = 'Le bureau (PMSHELL) ne r'#$82'pond pas.' Then TrIdx := 21;
     51 :
-      If S = 'Verrouillage sans mot de passe.' Then TrIdx := 32;
+      If S = 'Verrouillage sans mot de passe.' Then TrIdx := 35;
     72 :
-      If S = 'Imprimante' Then TrIdx := 14;
+      If S = 'Imprimante' Then TrIdx := 17;
+    91 :
+      If S = 'C>' Then TrIdx := 1;
     94 :
-      If S = 'Fichier '#$85' imprimer :' Then TrIdx := 13;
+      If S = 'Fichier '#$85' imprimer :' Then TrIdx := 16;
     97 :
-      If S = 'Mot de passe de verrouillage...' Then TrIdx := 22;
+      If S = 'Mot de passe de verrouillage...' Then TrIdx := 25;
     98 :
-      If S = 'Ajouter au LaunchPad' Then TrIdx := 4;
+      If S = 'Ajouter au LaunchPad' Then TrIdx := 7;
     103 :
-      If S = 'Entr'#$82'e : d'#$82'verrouiller' Then TrIdx := 10;
+      If S = 'Entr'#$82'e : d'#$82'verrouiller' Then TrIdx := 13;
     107 :
-      If S = 'Verrouillage' Then TrIdx := 31;
-    108 :
-      If S = 'Liste des fen'#$88'tres' Then TrIdx := 2;
+      If S = 'Verrouillage' Then TrIdx := 34;
     144 :
-      If S = 'Imprimer un fichier' Then TrIdx := 16;
+      If S = 'Imprimer un fichier' Then TrIdx := 19;
     185 :
-      If S = 'Ajouter au tiroir' Then TrIdx := 5;
-    197 :
-      If S = 'Annuler' Then TrIdx := 0;
+      If S = 'Ajouter au tiroir' Then TrIdx := 8;
+    201 :
+      If S = 'Aide' Then TrIdx := 0;
     223 :
-      If S = 'Imprimante - file d'#39'attente' Then TrIdx := 15;
+      If S = 'Imprimante - file d'#39'attente' Then TrIdx := 18;
     228 :
-      If S = 'Rechercher des objets' Then TrIdx := 29;
-    237 :
-      If S = 'Arr'#$88't' Then TrIdx := 1;
+      If S = 'Rechercher des objets' Then TrIdx := 32;
     247 :
-      If S = 'Imprimer...' Then TrIdx := 17;
+      If S = 'Imprimer...' Then TrIdx := 20;
     259 :
-      If S = 'Aucun travail en attente.' Then TrIdx := 9;
+      If S = 'Aucun travail en attente.' Then TrIdx := 12;
     277 :
-      If S = 'Ajouter au tiroir...' Then TrIdx := 6;
+      If S = 'Ajouter au tiroir...' Then TrIdx := 9;
     298 :
-      If S = 'Programme, fichier ou dossier (chemin complet) :' Then TrIdx := 27;
+      If S = 'Programme, fichier ou dossier (chemin complet) :' Then TrIdx := 30;
+    306 :
+      If S = 'Mod'#$8A'les' Then TrIdx := 4;
     318 :
-      If S = 'Mot de passe, puis Entr'#$82'e :' Then TrIdx := 24;
+      If S = 'Mot de passe, puis Entr'#$82'e :' Then TrIdx := 27;
     328 :
-      If S = 'Mot de passe incorrect' Then TrIdx := 23;
+      If S = 'Mot de passe incorrect' Then TrIdx := 26;
     335 :
-      If S = 'Retirer cet objet' Then TrIdx := 30;
+      If S = 'Retirer cet objet' Then TrIdx := 33;
     364 :
-      If S = 'Mot de passe de verrouillage enregistr'#$82'.' Then TrIdx := 21;
+      If S = 'Mot de passe de verrouillage enregistr'#$82'.' Then TrIdx := 24;
     397 :
-      If S = 'Ajouter un programme ou un dossier...' Then TrIdx := 7;
+      If S = 'Ajouter un programme ou un dossier...' Then TrIdx := 10;
+    406 :
+      If S = 'Invite de commandes OS/2' Then TrIdx := 2;
     415 :
-      If S = 'OS/2 - syst'#$8A'me verrouill'#$82 Then TrIdx := 26;
+      If S = 'OS/2 - syst'#$8A'me verrouill'#$82 Then TrIdx := 29;
     418 :
-      If S = 'Mot de passe (vide : aucun) :' Then TrIdx := 20;
+      If S = 'Mot de passe (vide : aucun) :' Then TrIdx := 23;
+    443 :
+      If S = 'Lecteurs' Then TrIdx := 3;
     453 :
-      If S = 'Annuler le travail' Then TrIdx := 8;
+      If S = 'Annuler le travail' Then TrIdx := 11;
     454 :
-      If S = 'Nom :' Then TrIdx := 25;
+      If S = 'Nom :' Then TrIdx := 28;
     466 :
-      If S = 'Fermer le LaunchPad' Then TrIdx := 11;
+      If S = 'Fermer le LaunchPad' Then TrIdx := 14;
     475 :
-      If S = 'Masque : * et ? (exemple : *.CMD)' Then TrIdx := 19;
+      If S = 'Masque : * et ? (exemple : *.CMD)' Then TrIdx := 22;
     503 :
-      If S = 'Rechercher' Then TrIdx := 28;
+      If S = 'Rechercher' Then TrIdx := 31;
     507 :
-      If S = 'Fermer le LaunchPad ? (il revient au prochain d'#$82'marrage)' Then TrIdx := 12;
+      If S = 'Fermer le LaunchPad ? (il revient au prochain d'#$82'marrage)' Then TrIdx := 15;
   End;
 End;
 
@@ -442,56 +448,108 @@ Begin
   Case K Of
     0 :
       Case Lg Of
-        1 : R := 'Cancel';
-        2 : R := 'Abbrechen';
-        3 : R := 'Cancelar';
-        4 : R := 'Annulla';
-        5 : R := 'Anulo';
-        6 : R := 'Cancelar';
-        7 : R := 'Avbryt';
-        8 : R := 'Annuller';
-        9 : R := #$83'L'#$83#$83#$83#$93#$83'Z'#$83#$8B;
-        10 : R := #$C8#$A1#$CF#$FB;
-        11 : R := #$C3#$EB#$BC#$D2;
-        12 : R := #$8E#$E2#$AC#$A5#$AD#$A0;
-        13 : R := #$C1#$A8#$F7#$E4#$C7;
-        14 : R := 'Anulare';
+        1 : R := 'Help';
+        2 : R := 'Hilfe';
+        3 : R := 'Ayuda';
+        4 : R := 'Aiuto';
+        5 : R := 'Ndihm'#$89;
+        6 : R := 'Ajuda';
+        7 : R := 'Hj'#$84'lp';
+        8 : R := 'Hj'#$91'lp';
+        9 : R := #$83'w'#$83#$8B#$83'v';
+        10 : R := #$B0#$EF#$D6#$FA;
+        11 : R := #$B5#$B5#$BF#$F2#$B8#$BB;
+        12 : R := #$91#$AF#$E0#$A0#$A2#$AA#$A0;
+        13 : R := #$AA#$A8#$E5#$EA#$E4#$EC#$CA;
+        14 : R := 'Ajutor';
       End;
     1 :
       Case Lg Of
-        1 : R := 'Shut down';
-        2 : R := 'Herunterfahren';
-        3 : R := 'Apagar';
-        4 : R := 'Arresto';
-        5 : R := 'Fikja';
-        6 : R := 'Encerrar';
-        7 : R := 'St'#$84'ng av';
-        8 : R := 'Luk ned';
-        9 : R := #$83'V'#$83#$83#$83'b'#$83'g'#$83'_'#$83'E'#$83#$93;
-        10 : R := #$B9#$D8#$BB#$FA;
-        11 : R := #$BD#$C3#$BD#$BA#$C5#$DB' '#$C1#$BE#$B7#$E1;
-        12 : R := #$87#$A0#$A2#$A5#$E0#$E8#$A5#$AD#$A8#$A5' '#$E0#$A0#$A1#$AE#$E2#$EB;
-        13 : R := #$FB#$EA#$F7#$D4#$CA#$E4#$C7' '#$BA#$A8#$E2#$EA#$C7;
-        14 : R := 'Oprire';
+        1 : R := 'C>';
+        2 : R := 'C>';
+        3 : R := 'C>';
+        4 : R := 'C>';
+        5 : R := 'C>';
+        6 : R := 'C>';
+        7 : R := 'C>';
+        8 : R := 'C>';
+        9 : R := 'C>';
+        10 : R := 'C>';
+        11 : R := 'C>';
+        12 : R := 'C>';
+        13 : R := '<C';
+        14 : R := 'C>';
       End;
     2 :
       Case Lg Of
-        1 : R := 'Window List';
-        2 : R := 'Fensterliste';
-        3 : R := 'Lista de ventanas';
-        4 : R := 'Elenco finestre';
-        5 : R := 'Lista e dritareve';
-        6 : R := 'Lista de janelas';
-        7 : R := 'F'#$94'nsterlista';
-        8 : R := 'Vinduesliste';
-        9 : R := #$83'E'#$83'B'#$83#$93#$83'h'#$83'E'#$81'E'#$83#$8A#$83'X'#$83'g';
-        10 : R := #$B4#$B0#$BF#$DA#$C1#$D0#$B1#$ED;
-        11 : R := #$C3#$A2' '#$B8#$F1#$B7#$CF;
-        12 : R := #$91#$AF#$A8#$E1#$AE#$AA' '#$AE#$AA#$AE#$AD;
-        13 : R := #$D0#$E1#$C7#$E8#$E6#$E4#$C7' '#$C9#$E5#$C6#$A8#$E2;
-        14 : R := 'List'#$C7' ferestre';
+        1 : R := 'OS/2 Command Prompt';
+        2 : R := 'OS/2-Eingabeaufforderung';
+        3 : R := 'Indicador de comandos OS/2';
+        4 : R := 'Prompt dei comandi OS/2';
+        5 : R := 'Rreshti i komandave OS/2';
+        6 : R := 'Linha de comandos OS/2';
+        7 : R := 'OS/2-kommandotolk';
+        8 : R := 'OS/2-kommandoprompt';
+        9 : R := 'OS/2 '#$83'R'#$83'}'#$83#$93#$83'h'#$81'E'#$83'v'#$83#$8D#$83#$93#$83'v'#$83
+        + 'g';
+        10 : R := 'OS/2 '#$C3#$FC#$C1#$EE#$CC#$E1#$CA#$BE#$B7#$FB;
+        11 : R := 'OS/2 '#$B8#$ED#$B7#$C9' '#$C7#$C1#$B7#$D2#$C7#$C1#$C6#$AE;
+        12 : R := #$8A#$AE#$AC#$A0#$AD#$A4#$AD#$A0#$EF' '#$E1#$E2#$E0#$AE#$AA#$A0' OS/2';
+        13 : R := 'OS/2 '#$D1#$E5#$C7#$E8#$C3' '#$F3#$CC#$E8#$E5;
+        14 : R := 'Prompt de comand'#$C7' OS/2';
       End;
     3 :
+      Case Lg Of
+        1 : R := 'Drives';
+        2 : R := 'Laufwerke';
+        3 : R := 'Unidades';
+        4 : R := 'Unit'#$85;
+        5 : R := 'Disqet';
+        6 : R := 'Unidades';
+        7 : R := 'Enheter';
+        8 : R := 'Drev';
+        9 : R := #$83'h'#$83#$89#$83'C'#$83'u';
+        10 : R := #$C7#$FD#$B6#$AF#$C6#$F7;
+        11 : R := #$B5#$E5#$B6#$F3#$C0#$CC#$BA#$EA;
+        12 : R := #$84#$A8#$E1#$AA#$A8;
+        13 : R := #$BE#$C7#$D1#$E2#$99#$C7' '#$AA#$A8#$E3#$D1#$CD#$E5;
+        14 : R := 'Unit'#$C7#$EE'i';
+      End;
+    4 :
+      Case Lg Of
+        1 : R := 'Templates';
+        2 : R := 'Schablonen';
+        3 : R := 'Plantillas';
+        4 : R := 'Modelli';
+        5 : R := 'Shabllonet';
+        6 : R := 'Modelos';
+        7 : R := 'Mallar';
+        8 : R := 'Skabeloner';
+        9 : R := #$83'e'#$83#$93#$83'v'#$83#$8C#$81'['#$83'g';
+        10 : R := #$C4#$A3#$B0#$E5;
+        11 : R := #$C5#$DB#$C7#$C3#$B8#$B4;
+        12 : R := #$98#$A0#$A1#$AB#$AE#$AD#$EB;
+        13 : R := #$A9#$E4#$C7#$E8#$E2#$E4#$C7;
+        14 : R := #$B8'abloane';
+      End;
+    5 :
+      Case Lg Of
+        1 : R := 'OS2-Zero System';
+        2 : R := 'OS2-Zero-System';
+        3 : R := 'Sistema OS2-Zero';
+        4 : R := 'Sistema OS2-Zero';
+        5 : R := 'Sistemi OS2-Zero';
+        6 : R := 'Sistema OS2-Zero';
+        7 : R := 'OS2-Zero System';
+        8 : R := 'OS2-Zero System';
+        9 : R := 'OS2-Zero '#$83'V'#$83'X'#$83'e'#$83#$80;
+        10 : R := 'OS2-Zero '#$CF#$B5#$CD#$B3;
+        11 : R := 'OS2-Zero '#$BD#$C3#$BD#$BA#$C5#$DB;
+        12 : R := #$91#$A8#$E1#$E2#$A5#$AC#$A0' OS2-Zero';
+        13 : R := 'OS2-Zero '#$EF#$A8#$D8#$E6;
+        14 : R := 'Sistem OS2-Zero';
+      End;
+    6 :
       Case Lg Of
         1 : R := 'Refresh';
         2 : R := 'Aktualisieren';
@@ -508,7 +566,7 @@ Begin
         13 : R := #$AB#$EA#$CF#$CD#$CA;
         14 : R := 'Actualizeaz'#$C7;
       End;
-    4 :
+    7 :
       Case Lg Of
         1 : R := 'Add to LaunchPad';
         2 : R := 'Zum LaunchPad hinzuf'#$81'gen';
@@ -525,7 +583,7 @@ Begin
         13 : R := 'LaunchPad '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
         14 : R := 'Adaug'#$C7' '#$8C'n LaunchPad';
       End;
-    5 :
+    8 :
       Case Lg Of
         1 : R := 'Add to drawer';
         2 : R := 'Zur Schublade hinzuf'#$81'gen';
@@ -542,7 +600,7 @@ Begin
         13 : R := #$AD#$D1#$CF#$E4#$C7' '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
         14 : R := 'Adaug'#$C7' '#$8C'n sertar';
       End;
-    6 :
+    9 :
       Case Lg Of
         1 : R := 'Add to drawer...';
         2 : R := 'Zur Schublade hinzuf'#$81'gen...';
@@ -559,7 +617,7 @@ Begin
         13 : R := '...'#$AD#$D1#$CF#$E4#$C7' '#$F5#$E4#$C7' '#$C9#$E1#$A8#$D6#$C7;
         14 : R := 'Adaug'#$C7' '#$8C'n sertar...';
       End;
-    7 :
+    10 :
       Case Lg Of
         1 : R := 'Add a program or folder...';
         2 : R := 'Programm oder Ordner hinzuf'#$81'gen...';
@@ -580,7 +638,7 @@ Begin
         + #$D6#$C7;
         14 : R := 'Adaug'#$C7' un program sau un dosar...';
       End;
-    8 :
+    11 :
       Case Lg Of
         1 : R := 'Cancel job';
         2 : R := 'Auftrag abbrechen';
@@ -597,7 +655,7 @@ Begin
         13 : R := #$C9#$E5#$F4#$E5#$E4#$C7' '#$C1#$A8#$F7#$E4#$C7;
         14 : R := 'Anulare lucrare';
       End;
-    9 :
+    12 :
       Case Lg Of
         1 : R := 'No jobs waiting.';
         2 : R := 'Keine Auftr'#$84'ge in der Warteschlange.';
@@ -618,7 +676,7 @@ Begin
         + #$E8#$CA' '#$9D;
         14 : R := 'Nicio lucrare '#$8C'n coad'#$C7'.';
       End;
-    10 :
+    13 :
       Case Lg Of
         1 : R := 'Enter: unlock';
         2 : R := 'Eingabe: entsperren';
@@ -635,7 +693,7 @@ Begin
         13 : R := #$FB#$E1#$E2#$E4#$C7' '#$C1#$A8#$F7#$E4#$C7' :Enter';
         14 : R := 'Enter: deblocare';
       End;
-    11 :
+    14 :
       Case Lg Of
         1 : R := 'Close LaunchPad';
         2 : R := 'LaunchPad schlie'#$E1'en';
@@ -652,7 +710,7 @@ Begin
         13 : R := 'LaunchPad '#$F8#$9E#$DA#$C7;
         14 : R := #$D7'nchide LaunchPad';
       End;
-    12 :
+    15 :
       Case Lg Of
         1 : R := 'Close the LaunchPad? (it returns at next startup)';
         2 : R := 'LaunchPad schlie'#$E1'en? (beim n'#$84'chsten Start wieder da)';
@@ -677,7 +735,7 @@ Begin
         + ' '#$CF#$E8#$EC#$EA') '#$BF'LaunchPad '#$F8#$9E#$DA#$C7;
         14 : R := #$D7'nchide'#$EE'i LaunchPad? (revine la urm'#$C7'toarea pornire)';
       End;
-    13 :
+    16 :
       Case Lg Of
         1 : R := 'File to print:';
         2 : R := 'Zu druckende Datei:';
@@ -695,7 +753,7 @@ Begin
         + #$C7;
         14 : R := 'Fi'#$AD'ier de tip'#$C7'rit:';
       End;
-    14 :
+    17 :
       Case Lg Of
         1 : R := 'Printer';
         2 : R := 'Drucker';
@@ -712,7 +770,7 @@ Begin
         13 : R := #$C9#$EC#$C8#$A8#$D7#$E4#$C7;
         14 : R := 'Imprimant'#$C7;
       End;
-    15 :
+    18 :
       Case Lg Of
         1 : R := 'Printer - job queue';
         2 : R := 'Drucker - Warteschlange';
@@ -732,7 +790,7 @@ Begin
         + #$D7#$E4#$C7;
         14 : R := 'Imprimant'#$C7' - lucr'#$C7'ri';
       End;
-    16 :
+    19 :
       Case Lg Of
         1 : R := 'Print a file';
         2 : R := 'Datei drucken';
@@ -749,7 +807,7 @@ Begin
         13 : R := #$BA#$E4#$E5' '#$C9#$D9#$A8#$C8#$D7;
         14 : R := 'Tip'#$C7'rire fi'#$AD'ier';
       End;
-    17 :
+    20 :
       Case Lg Of
         1 : R := 'Print...';
         2 : R := 'Drucken...';
@@ -766,7 +824,7 @@ Begin
         13 : R := '...'#$C9#$D9#$A8#$C8#$D7;
         14 : R := 'Tip'#$C7'rire...';
       End;
-    18 :
+    21 :
       Case Lg Of
         1 : R := 'The desktop (PMSHELL) is not responding.';
         2 : R := 'Die Arbeitsoberfl'#$84'che (PMSHELL) reagiert nicht.';
@@ -787,7 +845,7 @@ Begin
         + ' '#$AE#$D7#$D3;
         14 : R := 'Desktopul (PMSHELL) nu r'#$C7'spunde.';
       End;
-    19 :
+    22 :
       Case Lg Of
         1 : R := 'Mask: * and ? (example: *.CMD)';
         2 : R := 'Maske: * und ? (Beispiel: *.CMD)';
@@ -804,7 +862,7 @@ Begin
         13 : R := '(CMD.* :'#$FB#$A8#$CB#$E5') ? '#$E8' * :'#$DF#$A8#$E6#$E2#$E4#$C7;
         14 : R := 'Masc'#$C7': * '#$AD'i ? (exemplu: *.CMD)';
       End;
-    20 :
+    23 :
       Case Lg Of
         1 : R := 'Password (empty: none):';
         2 : R := 'Kennwort (leer: keines):';
@@ -822,7 +880,7 @@ Begin
         + ' '#$C9#$E5#$E4#$E3;
         14 : R := 'Parol'#$C7' (goal'#$C7': niciuna):';
       End;
-    21 :
+    24 :
       Case Lg Of
         1 : R := 'Lock password saved.';
         2 : R := 'Sperrkennwort gespeichert.';
@@ -843,7 +901,7 @@ Begin
         + #$CD' '#$EF#$CA;
         14 : R := 'Parol'#$C7' de blocare salvat'#$C7'.';
       End;
-    22 :
+    25 :
       Case Lg Of
         1 : R := 'Lock password...';
         2 : R := 'Sperrkennwort...';
@@ -860,7 +918,7 @@ Begin
         13 : R := '...'#$FB#$E1#$E2#$E4#$C7' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3;
         14 : R := 'Parol'#$C7' de blocare...';
       End;
-    23 :
+    26 :
       Case Lg Of
         1 : R := 'Incorrect password';
         2 : R := 'Falsches Kennwort';
@@ -878,7 +936,7 @@ Begin
         13 : R := #$C9#$C6#$D7#$A8#$CE' '#$D1#$E8#$D1#$E5' '#$C9#$E5#$E4#$E3;
         14 : R := 'Parol'#$C7' incorect'#$C7;
       End;
-    24 :
+    27 :
       Case Lg Of
         1 : R := 'Password, then Enter:';
         2 : R := 'Kennwort, dann Eingabe:';
@@ -895,7 +953,7 @@ Begin
         13 : R := ':Enter '#$EF#$CB' '#$D1#$E8#$D1#$E5#$E4#$C7' '#$C9#$E5#$E4#$E3;
         14 : R := 'Parola, apoi Enter:';
       End;
-    25 :
+    28 :
       Case Lg Of
         1 : R := 'Name:';
         2 : R := 'Name:';
@@ -912,7 +970,7 @@ Begin
         13 : R := ':'#$EF#$D3#$9D#$C7;
         14 : R := 'Nume:';
       End;
-    26 :
+    29 :
       Case Lg Of
         1 : R := 'OS/2 - system locked';
         2 : R := 'OS/2 - System gesperrt';
@@ -930,7 +988,7 @@ Begin
         13 : R := #$FB#$E1#$E2#$E5' '#$EF#$A8#$D8#$E6#$E4#$C7' - OS/2';
         14 : R := 'OS/2 - sistem blocat';
       End;
-    27 :
+    30 :
       Case Lg Of
         1 : R := 'Program, file or folder (full path):';
         2 : R := 'Programm, Datei oder Ordner (vollst'#$84'ndiger Pfad):';
@@ -953,7 +1011,7 @@ Begin
         + #$E5' '#$E8#$C3' '#$BA#$E4#$E5' '#$E8#$C3' '#$AD#$E5#$A8#$E6#$D1#$C8;
         14 : R := 'Program, fi'#$AD'ier sau dosar (cale complet'#$C7'):';
       End;
-    28 :
+    31 :
       Case Lg Of
         1 : R := 'Find';
         2 : R := 'Suchen';
@@ -970,7 +1028,7 @@ Begin
         13 : R := #$AB#$CD#$C8;
         14 : R := 'Caut'#$C7;
       End;
-    29 :
+    32 :
       Case Lg Of
         1 : R := 'Find Objects';
         2 : R := 'Objekte suchen';
@@ -987,7 +1045,7 @@ Begin
         13 : R := #$AA#$A8#$E6#$C6#$A8#$E3' '#$F2#$D9' '#$AB#$CD#$C8#$E4#$C7;
         14 : R := 'Caut'#$C7' obiecte';
       End;
-    30 :
+    33 :
       Case Lg Of
         1 : R := 'Remove this object';
         2 : R := 'Dieses Objekt entfernen';
@@ -1005,7 +1063,7 @@ Begin
         13 : R := #$F2#$C6#$A8#$E3#$E4#$C7' '#$C7#$D0#$E7' '#$C9#$E4#$C7#$D2#$C7;
         14 : R := 'Elimin'#$C7' acest obiect';
       End;
-    31 :
+    34 :
       Case Lg Of
         1 : R := 'Lockup';
         2 : R := 'Sperren';
@@ -1022,7 +1080,7 @@ Begin
         13 : R := #$FB#$E1#$E2#$E4#$C7;
         14 : R := 'Blocare';
       End;
-    32 :
+    35 :
       Case Lg Of
         1 : R := 'Lock without password.';
         2 : R := 'Sperre ohne Kennwort.';

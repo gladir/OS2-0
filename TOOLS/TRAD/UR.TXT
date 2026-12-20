@@ -470,6 +470,13 @@ DA5AF8	سب منتخب کریں(~A)
 7DDEC1	تازه کریں(~R)
 CB7ACA	حذف کریں(~D)...
 11AB0E	نام بدلیں(~N)...
+70E7E5	پوری اسکرین پر Bash
+8D4F99	Bash ونڈو
+F35553	پوری اسکرین پر WIN-OS/2
+2FE9EB	WIN-OS/2 ونڈو
+CE79F9	پوری اسکرین پر Zero PowerSheller
+B0CF5B	Zero PowerSheller ونڈو
+355AD3	A: سے DOS
 [LAUNCHPAD]
 247EAE	تازه کریں
 FFE849	LaunchPad میں شامل کریں

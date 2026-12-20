@@ -470,6 +470,13 @@ DA5AF8	Vybrať ~všetko
 7DDEC1	O~bnoviť
 CB7ACA	Odst~rániť...
 11AB0E	Pr~emenovať...
+70E7E5	Bash na celú obrazovku
+8D4F99	Okno Bash
+F35553	WIN-OS/2 na celú obrazovku
+2FE9EB	Okno WIN-OS/2
+CE79F9	Zero PowerSheller na celú obrazovku
+B0CF5B	Okno Zero PowerSheller
+355AD3	DOS z A:
 [LAUNCHPAD]
 247EAE	Obnoviť
 FFE849	Pridať do LaunchPadu

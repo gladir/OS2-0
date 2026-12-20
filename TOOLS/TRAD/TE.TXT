@@ -470,6 +470,13 @@ DA5AF8	అన్నీ ఎంచుకో(~A)
 7DDEC1	రిఫ్రెష్(~R)
 CB7ACA	తొలగించు(~D)...
 11AB0E	పేరు మార్చు(~N)...
+70E7E5	పూర్తి తెర Bash
+8D4F99	Bash విండో
+F35553	పూర్తి తెర WIN-OS/2
+2FE9EB	WIN-OS/2 విండో
+CE79F9	పూర్తి తెర Zero PowerSheller
+B0CF5B	Zero PowerSheller విండో
+355AD3	A: నుండి DOS
 [LAUNCHPAD]
 247EAE	రిఫ్రెష్
 FFE849	LaunchPad కు జోడించు

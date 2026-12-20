@@ -470,6 +470,13 @@ DA5AF8	அனைத்தும் தேர்(~A)
 7DDEC1	புதுப்பி(~R)
 CB7ACA	நீக்கு(~D)...
 11AB0E	பெயர்மாற்று(~N)...
+70E7E5	முழுத்திரை Bash
+8D4F99	Bash சாளரம்
+F35553	முழுத்திரை WIN-OS/2
+2FE9EB	WIN-OS/2 சாளரம்
+CE79F9	முழுத்திரை Zero PowerSheller
+B0CF5B	Zero PowerSheller சாளரம்
+355AD3	A: இலிருந்து DOS
 [LAUNCHPAD]
 247EAE	புதுப்பி
 FFE849	LaunchPad இல் சேர்

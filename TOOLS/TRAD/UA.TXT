@@ -470,6 +470,13 @@ DA5AF8	Виділити ~все
 7DDEC1	О~новити
 CB7ACA	Ви~далити...
 11AB0E	Пере~йменувати...
+70E7E5	Bash на весь екран
+8D4F99	Вікно Bash
+F35553	WIN-OS/2 на весь екран
+2FE9EB	Вікно WIN-OS/2
+CE79F9	Zero PowerSheller на весь екран
+B0CF5B	Вікно Zero PowerSheller
+355AD3	DOS з диска A:
 [LAUNCHPAD]
 247EAE	Оновити
 FFE849	Додати до LaunchPad

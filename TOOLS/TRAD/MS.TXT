@@ -467,6 +467,13 @@ DA5AF8	Pilih ~semua
 7DDEC1	~Segar semula
 CB7ACA	~Padam...
 11AB0E	Namakan ~semula...
+70E7E5	Bash skrin penuh
+8D4F99	Tetingkap Bash
+F35553	WIN-OS/2 skrin penuh
+2FE9EB	Tetingkap WIN-OS/2
+CE79F9	Zero PowerSheller skrin penuh
+B0CF5B	Tetingkap Zero PowerSheller
+355AD3	DOS dari A:
 [LAUNCHPAD]
 247EAE	Segar semula
 FFE849	Tambahkan ke LaunchPad

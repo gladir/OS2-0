@@ -470,6 +470,13 @@ DA5AF8	Odaberi ~sve
 7DDEC1	~Osvježi
 CB7ACA	~Izbriši...
 11AB0E	~Preimenuj...
+70E7E5	Bash preko cijelog zaslona
+8D4F99	Bash prozor
+F35553	WIN-OS/2 preko cijelog zaslona
+2FE9EB	WIN-OS/2 prozor
+CE79F9	Zero PowerSheller preko cijelog zaslona
+B0CF5B	Zero PowerSheller prozor
+355AD3	DOS s A:
 [LAUNCHPAD]
 247EAE	Osvježi
 FFE849	Dodaj u LaunchPad

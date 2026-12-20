@@ -467,6 +467,13 @@ DA5AF8	Merk ~alt
 7DDEC1	O~ppdater
 CB7ACA	~Slett...
 11AB0E	Gi ~nytt navn...
+70E7E5	Bash fullskjerm
+8D4F99	Bash-vindu
+F35553	WIN-OS/2 fullskjerm
+2FE9EB	WIN-OS/2-vindu
+CE79F9	Zero PowerSheller fullskjerm
+B0CF5B	Zero PowerSheller-vindu
+355AD3	DOS fra A:
 [LAUNCHPAD]
 247EAE	Oppdater
 FFE849	Legg til i LaunchPad

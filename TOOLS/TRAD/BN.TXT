@@ -470,6 +470,13 @@ DA5AF8	সব নির্বাচন(~A)
 7DDEC1	রিফ্রেশ(~R)
 CB7ACA	মুছুন(~D)...
 11AB0E	নাম বদলান(~N)...
+70E7E5	পূর্ণ পর্দায় Bash
+8D4F99	Bash উইন্ডো
+F35553	পূর্ণ পর্দায় WIN-OS/2
+2FE9EB	WIN-OS/2 উইন্ডো
+CE79F9	পূর্ণ পর্দায় Zero PowerSheller
+B0CF5B	Zero PowerSheller উইন্ডো
+355AD3	A: থেকে DOS
 [LAUNCHPAD]
 247EAE	রিফ্রেশ
 FFE849	LaunchPad এ যোগ করুন

@@ -470,6 +470,13 @@ DA5AF8	בחירת הכול(~A)
 7DDEC1	רענון(~R)
 CB7ACA	מחיקה(~D)...
 11AB0E	שינוי שם(~N)...
+70E7E5	Bash במסך מלא
+8D4F99	חלון Bash
+F35553	WIN-OS/2 במסך מלא
+2FE9EB	חלון WIN-OS/2
+CE79F9	Zero PowerSheller במסך מלא
+B0CF5B	חלון Zero PowerSheller
+355AD3	DOS מ-A:
 [LAUNCHPAD]
 247EAE	רענון
 FFE849	הוספה ל-LaunchPad

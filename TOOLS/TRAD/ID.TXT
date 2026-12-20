@@ -467,6 +467,13 @@ DA5AF8	Pilih ~semua
 7DDEC1	~Segarkan
 CB7ACA	~Hapus...
 11AB0E	Ganti ~nama...
+70E7E5	Bash layar penuh
+8D4F99	Jendela Bash
+F35553	WIN-OS/2 layar penuh
+2FE9EB	Jendela WIN-OS/2
+CE79F9	Zero PowerSheller layar penuh
+B0CF5B	Jendela Zero PowerSheller
+355AD3	DOS dari A:
 [LAUNCHPAD]
 247EAE	Segarkan
 FFE849	Tambahkan ke LaunchPad

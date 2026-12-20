@@ -470,6 +470,13 @@ DA5AF8	ਸਭ ਚੁਣੋ(~A)
 7DDEC1	ਤਾਜ਼ਾ ਕਰੋ(~R)
 CB7ACA	ਮਿਟਾਓ(~D)...
 11AB0E	ਨਾਂ ਬਦਲੋ(~N)...
+70E7E5	ਪੂਰੀ ਸਕਰੀਨ Bash
+8D4F99	Bash ਵਿੰਡੋ
+F35553	ਪੂਰੀ ਸਕਰੀਨ WIN-OS/2
+2FE9EB	WIN-OS/2 ਵਿੰਡੋ
+CE79F9	ਪੂਰੀ ਸਕਰੀਨ Zero PowerSheller
+B0CF5B	Zero PowerSheller ਵਿੰਡੋ
+355AD3	A: ਤੋਂ DOS
 [LAUNCHPAD]
 247EAE	ਤਾਜ਼ਾ ਕਰੋ
 FFE849	LaunchPad ਵਿੱਚ ਜੋੜੋ

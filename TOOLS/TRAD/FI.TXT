@@ -472,6 +472,13 @@ DA5AF8	Valitse ~kaikki
 7DDEC1	~Päivitä
 CB7ACA	~Poista...
 11AB0E	~Nimeä uudelleen...
+70E7E5	Bash koko näytössä
+8D4F99	Bash-ikkuna
+F35553	WIN-OS/2 koko näytössä
+2FE9EB	WIN-OS/2-ikkuna
+CE79F9	Zero PowerSheller koko näytössä
+B0CF5B	Zero PowerSheller-ikkuna
+355AD3	DOS levykkeeltä A:
 [LAUNCHPAD]
 247EAE	Päivitä
 FFE849	Lisää LaunchPadiin
