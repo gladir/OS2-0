@@ -5818,3 +5818,14 @@ compiler, lier et executer des programmes GEM et TOS. Accessoires
 (Panneau de controle, Horloge, Imprimante, RS232, Terminal VT52),
 demonstrations et jeu SERPENT (manette) livres avec leurs sources ;
 ATARIST /COMPILE source destination les recompile.
+
+Corrige : dans les menus deroulants du GEM, un article survole restait
+affiche en noir apres le passage du pointeur. L'AES redessine maintenant
+le fond de la boite du menu sous l'article. Le texte des menus ne touche
+plus le bord droit et la ligne d'information des fenetres etroites se
+raccourcit au lieu d'etre coupee.
+
+Nouveau : une icone PERS. PASCAL sur le bureau GEM ouvre directement
+Personal Pascal (C:\PASCAL.PRG) ; un fichier .PAS depose dessus s'ouvre
+dans l'editeur. Elle se deplace comme les autres icones et garde sa place
+dans DESKTOP.INF (Options, Enregistrer le Bureau).

@@ -824,6 +824,18 @@ Non essayés : le son, une vraie manette, <code>/FS /VGA</code>, la souris absol
 <li>Le son n'est joué qu'à la vitesse normale.</li>
 <li>Le pointeur du GEM est dessiné par l'hôte.</li>
 <li>Sur le CD en direct, un fichier livré dans <code>C:\ATARIST</code> ne peut pas être remplacé : un source modifié s'enregistre sous un autre nom.</li>
-<li>En moyenne résolution, le texte des menus déroulants touche le bord droit ; en basse résolution, la ligne d'information des fenêtres étroites est coupée.</li>
+<li>En moyenne résolution, le texte des menus déroulants touche le bord droit ; en basse résolution, la ligne d'information des fenêtres étroites est coupée (corrigé : voir « Corrigé (menus déroulants) » ci-dessous).</li>
 <li>Deux défauts d'OS2PC sont contournés dans le source (<code>Round</code> et <code>Trunc</code> vers Int64 au-delà de 2<sup>31</sup>, et une fonction à résultat String suivie d'<code>Exit</code>).</li>
 </ul>
+
+**Corrigé (menus déroulants)** : dans les menus du GEM (bureau, Personal Pascal, programmes GEM), un article survolé restait affiché en noir une fois que le pointeur l'avait quitté ; après un parcours du menu, tous les articles étaient des blocs noirs. Un article de menu est une chaîne transparente : l'AES le redessinait sans repeindre le fond de sa mise en évidence. L'AES redessine maintenant la boîte du menu sous l'article, et `objc_change` inverse la zone d'un objet transparent (comme le GEM) quand seul son état sélectionné change. Le texte des menus ne touche plus le bord droit de la boîte (menus du bureau et menus créés par `Add_MItem`), et la ligne d'information des fenêtres étroites (basse résolution) se raccourcit au lieu d'être coupée au milieu d'un mot.
+
+<img width="640" height="480" alt="Avant la correction : articles du menu Affichage restés noirs" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU_AVANT.png" />
+<img width="640" height="480" alt="Après la correction : menu Affichage du bureau GEM après un aller-retour" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU_BUREAU.png" />
+<img width="640" height="480" alt="Menu Fichier de Personal Pascal après un parcours complet" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU_IDE.png" />
+<img width="640" height="480" alt="Menu Fichier du bureau GEM en plein écran" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_MENU_PLEIN_ECRAN.png" />
+
+**Nouveau (icône Personal Pascal)** : le bureau GEM porte une icône « PERS. PASCAL » (« PERSONAL PASCAL » dépasserait les 12 caractères d'un nom d'icône de DESKTOP.INF), à côté des disquettes, du disque C et de la corbeille. Un double-clic ouvre directement l'environnement de Personal Pascal (C:\PASCAL.PRG) ; un fichier source déposé sur l'icône s'ouvre dans l'éditeur. L'icône se déplace comme les autres et garde sa place dans DESKTOP.INF (Options → Enregistrer le Bureau) ; un DESKTOP.INF plus ancien la reçoit automatiquement. En basse résolution, Personal Pascal affiche toujours l'alerte qui demande la moyenne ou la haute résolution.
+
+<img width="640" height="480" alt="Bureau GEM avec l'icône Personal Pascal" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_ICONE_PASCAL.png" />
+<img width="640" height="480" alt="Personal Pascal ouvert par son icône" src="https://raw.githubusercontent.com/gladir/OS2-0/main/IMAGE/ATARIST_ICONE_IDE.png" />
