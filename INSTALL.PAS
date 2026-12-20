@@ -3711,6 +3711,8 @@ Begin
             Emulateur NES (ROM de demonstration C:\NES\OS2DEMO.NES ; les
             fichiers des sous-repertoires sont toujours copies) }
           (U = 'CLEORIUM.EXE') Or (U = 'NES.EXE') Or
+          { commande git (Zero Git, GIT.PAS) }
+          (U = 'GIT.EXE') Or
           (U = 'VP.EXE') Then Wanted := True
   Else If (Pos('.EXE', U) > 0) And (U <> 'CMD.EXE') Then Wanted := OptUtil <> 0;
 End;

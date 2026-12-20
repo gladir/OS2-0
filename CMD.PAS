@@ -2821,9 +2821,9 @@ Procedure UnknownCommand;Forward;
 { Commandes externes (programmes en mode texte du CD) montrees par HELP
   quand leur fichier est present (repertoire C:\ ou celui de CMD.EXE) }
 Const
- NExtCmd=69;
+ NExtCmd=70;
  ExtCmdName:Array[1..NExtCmd]of String[8]=(
-  'APPEND','ARJ','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COMMAND','COMP','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','FDISK','FIND','FORMAT','FSACCESS','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','MODE','MORE','MOVE','NET','NODE','NPM','NPX','OS2PC','PASCAL4','PATCH','PING','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
+  'APPEND','ARJ','ASSIGN','ATTRIB','BACKUP','BASH','CACHE','CHKDSK','CMD','COMMAND','COMP','CREATEDD','CSC','CURL','DEBUG','DISKCOMP','DISKCOPY','DISKPC','DOSKEY','EDLIN','EXE2BIN','FDISK','FIND','FORMAT','FSACCESS','GIT','GRAFTABL','GREP','HOST','IFCONFIG','IPCONFIG','JOIN','KEYB','KEYS','LABEL','LHICE','LINK','MAKEINI','MASM','MEM','MODE','MORE','MOVE','NET','NODE','NPM','NPX','OS2PC','PASCAL4','PATCH','PING','PYTHON3','REPLACE','RESTORE','SETVER','SHARE','SORT','SQLCMD','SUBST','SYS','TREE','UNDELETE','UNDISKPC','UNPACK','UNZIP','VMDISK','WC','WGET','XCOPY','XDFCOPY');
  ExtCmdDesc:Array[1..NExtCmd]of String[80]=(
   'Ouvrir des fichiers de r'#130'pertoires indiqu'#130's comme s''ils '#130'taient ici',
   'Cr'#130'er, lire et extraire des archives ARJ',
@@ -2850,6 +2850,7 @@ Const
   'Chercher une cha'#140'ne de caract'#138'res dans des fichiers',
   'Formater un disque (FAT12, FAT16, FAT32, HPFS, NTFS)',
   'Choisir les unit'#130's d''OS/2 que voient les sessions DOS',
+  'Gestion de versions git (Zero Git : clone, commit, push, log...)',
   'Charger la table des caract'#138'res des modes graphiques',
   'Chercher des motifs (expressions r'#130'guli'#138'res) dans des fichiers',
   'Adresse IP d''un nom (DNS)',

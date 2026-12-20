@@ -5363,6 +5363,22 @@ de l'utilisateur n'est jamais efface ; s'il manque, CMD affiche
 entree vide, < CON le clavier ; un nom avec des espaces s'ecrit entre
 guillemets.
 
+Commande GIT (Zero Git, GIT.EXE)
+--------------------------------
+Commande git d'OS2-Zero, compatible avec git 2.47 : memes commandes,
+options principales, sorties et format de depot .git (lisible par le git
+d'origine et inversement). init, clone, add, mv, rm, restore, status,
+clean, log, show, diff, shortlog, blame, grep, describe, range-diff,
+bisect, branch, tag, commit, merge, rebase (-i), cherry-pick, revert,
+reset, switch, checkout, stash, notes, worktree, submodule, fetch, pull,
+push, remote, ls-remote, bundle, format-patch, am, apply, archive, gc,
+fsck, reflog, config et la plomberie. Depots locaux, http:// et https://
+(mandataire : http.proxy ou HTTPS_PROXY ; identifiants : URL,
+GIT_USERNAME/GIT_PASSWORD, GITHUB_TOKEN, .git-credentials ou question a
+la console). git help (en francais), git help -a, git <commande> -h ;
+git gui ouvre le Client GitHub. Pas de ssh://, pas de GPG ; les paquets
+ecrits n'ont pas de deltas.
+
 Commande GREP
 -------------
 GREP [options] motif [fichier...] cherche des motifs (expressions

@@ -75,6 +75,10 @@ Voici la liste des différents fichiers proposés dans OS2-0 :
 			<td>Cette commande permet de préparer une disquette de vidage (<code>CREATEDD A:</code>) : étiquette DUMP DISK 1 et fichier DUMPDATA.001 qui occupe tout l'espace libre en amas consécutifs, avec un en-tête signé 'OS2ZDUMP'.</td>
 		</tr>
 		<tr>
+			<td><b>GIT.PAS</b></td>
+			<td>Zero Git (nouveau) : la commande <code>git</code> d'OS2-Zero, compatible avec git 2.47 (init, clone, add, commit, branch, merge, rebase, log, diff, blame, bisect, stash, tag, worktree, submodule, fetch, pull, push en HTTP et HTTPS, archive, format-patch, am, gc, fsck et la plomberie) ; même dépôt <code>.git</code> que le git d'origine ; aide en français ; <code>git gui</code> ouvre le Client GitHub. Moteur repris de APPS/GITCLI.PAS.</td>
+		</tr>
+		<tr>
 			<td><b>CURL.PAS</b></td>
 			<td>Cette commande transfère une URL (<b>http://</b> et <b>https://</b>), comme la commande curl de Windows 10 : -o, -O, -I, -i, -X, -d, -H, -A, -L, -s, -v, -f, -x (proxy, ou <code>SET HTTPS_PROXY</code>/<code>HTTP_PROXY</code>). Elle est portée de Pasdows 95 : WININET y est remplacé par TCPIP32.DLL et TLS32.DLL (HTTP/1.1, corps « chunked », tunnel CONNECT).</td>
 		</tr>
