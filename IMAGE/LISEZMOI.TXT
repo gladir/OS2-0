@@ -5677,3 +5677,23 @@ spouleur d'OS2-Zero. Le Presse-papiers lit et ecrit les fichiers .CLP
 et suit le presse-papiers d'OS2-Zero. L'Editeur de PIF lit et ecrit le
 format de 545 octets ; lancer un .PIF transmet ses reglages (memoire,
 EMS, XMS, plein ecran) a la session DOS.
+
+WIN-OS/2 : accessoires et jeux
+------------------------------
+
+Les groupes Accessoires et Jeux de WIN-OS/2 sont complets, comme dans
+Windows 3.1, avec des programmes ecrits en Pascal dans WINOS2.EXE :
+Traitement de texte (gras, italique, souligne, trois tailles de police,
+alignement ; fichiers .TTX et .TXT ; impression par le spouleur), Dessin
+(crayon, pinceau, aerographe, ligne, rectangle, ellipse, remplissage,
+gomme, texte, selection, palette ; fichiers .BMP), Terminal (VT100/ANSI,
+telnet par TCPIP32, ports COM2 a COM4 ; COM1 est la console du noyau),
+Enregistreur (macros du clavier et de la souris, touches de raccourci,
+Ctrl+Alt+Fin arrete ; fichiers .REC), Fiches (vue fiches et vue liste ;
+fichiers .CRD), Agenda (vue jour avec alarmes, vue mois ; fichiers .CAL)
+et Empaqueteur d'objets (fichier ou commande avec une icone ; fichiers
+.PKG ; pas d'OLE). Deux jeux originaux : Sept colonnes (reussite a sept
+colonnes, une ou trois cartes, trois niveaux, statistiques) et Terrain
+mine (quatre niveaux, meilleurs temps). Les statistiques des jeux sont
+dans C:\WINOS2\JEUX.INI ; un PROGMAN.INI existant recoit les nouveaux
+elements. Copier et coller du texte se limitent a 255 caracteres.
